@@ -77,7 +77,10 @@ class AutofillManagerTestApi {
     return manager_->form_structures_[id].get();
   }
 
-  void ClearFormStructures() { manager_->form_structures_.clear(); }
+  void ClearFormStructures() {
+    manager_->form_structures_.clear();
+    manager_->field_type_metrics_state_.clear();
+  }
 
   void Reset() { manager_->Reset(); }
 

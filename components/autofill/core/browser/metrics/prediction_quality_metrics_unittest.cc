@@ -5,7 +5,9 @@
 #include "components/autofill/core/browser/metrics/prediction_quality_metrics.h"
 
 #include <ranges>
+#include <string>
 
+#include "base/base64.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "components/autofill/core/browser/autofill_field.h"
@@ -543,6 +545,433 @@ TEST_F(PredictionQualityMetricsTest, FieldTypeAtSubmission) {
           Bucket(get_bucket(PHONE_HOME_CITY_AND_NUMBER,
                             AutofillPredictionSource::kHeuristics),
                  1)));
+
+  // Verify the new `Autofill.FieldType.AtSubmission.*` histograms include
+  // trivial types (`NO_SERVER_DATA`, `UNKNOWN_TYPE`, `EMPTY_TYPE`).
+  EXPECT_THAT(histogram_tester.GetAllSamples(
+                  "Autofill.FieldType.AtSubmission.Heuristic"),
+              BucketsAre(Bucket(UNKNOWN_TYPE, 1), Bucket(NAME_FULL, 1),
+                         Bucket(EMAIL_ADDRESS, 1),
+                         Bucket(PHONE_HOME_CITY_AND_NUMBER, 2)));
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples("Autofill.FieldType.AtSubmission.Server"),
+      BucketsAre(Bucket(NO_SERVER_DATA, 4), Bucket(EMAIL_ADDRESS, 1)));
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples("Autofill.FieldType.AtSubmission.Html"),
+      BucketsAre(Bucket(UNKNOWN_TYPE, 4), Bucket(NAME_FULL, 1)));
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples("Autofill.FieldType.AtSubmission.Overall"),
+      BucketsAre(Bucket(UNKNOWN_TYPE, 1), Bucket(NAME_FULL, 1),
+                 Bucket(EMAIL_ADDRESS, 1), Bucket(PHONE_HOME_COUNTRY_CODE, 1),
+                 Bucket(PHONE_HOME_CITY_AND_NUMBER, 1)));
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples("Autofill.FieldType.AtSubmission.Voted"),
+      BucketsAre(Bucket(EMPTY_TYPE, 5)));
+}
+
+TEST_F(PredictionQualityMetricsTest,
+       FieldTypeAtParsing_FormLoadAndDynamicReparse) {
+  FormData form = test::GetFormData(
+      {.fields = {{.label = u"Full Name",
+                   .name = u"name",
+                   .autocomplete_attribute = "name"},
+                  {.label = u"Address", .name = u"address"},
+                  {.label = u"Email", .name = u"email"},
+                  {.label = u"Unclassified", .name = u"foo"}}});
+  form.set_version(FormVersion(1));
+  autofill_driver().set_frame_token(form.host_frame());
+
+  base::HistogramTester histogram_tester;
+  SeeForm(form);
+
+  // Initial local parse logs to both `AtFormLoad` and `AtParsing`, not
+  // `AtDynamicReparse`.
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples("Autofill.FieldType.AtFormLoad.Heuristic"),
+      BucketsAre(Bucket(UNKNOWN_TYPE, 1), Bucket(NAME_FULL, 1),
+                 Bucket(EMAIL_ADDRESS, 1), Bucket(ADDRESS_HOME_LINE1, 1)));
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples("Autofill.FieldType.AtParsing.Heuristic"),
+      BucketsAre(Bucket(UNKNOWN_TYPE, 1), Bucket(NAME_FULL, 1),
+                 Bucket(EMAIL_ADDRESS, 1), Bucket(ADDRESS_HOME_LINE1, 1)));
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples("Autofill.FieldType.AtFormLoad.Html"),
+      BucketsAre(Bucket(UNKNOWN_TYPE, 3), Bucket(NAME_FULL, 1)));
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples("Autofill.FieldType.AtParsing.Html"),
+      BucketsAre(Bucket(UNKNOWN_TYPE, 3), Bucket(NAME_FULL, 1)));
+  EXPECT_TRUE(
+      histogram_tester
+          .GetAllSamples("Autofill.FieldType.AtDynamicReparse.Heuristic")
+          .empty());
+  EXPECT_TRUE(
+      histogram_tester.GetAllSamples("Autofill.FieldType.AtDynamicReparse.Html")
+          .empty());
+
+  // Deliver initial server predictions.
+  const FormStructure* cached_form =
+      test_api(autofill_manager()).FindCachedFormById(form.global_id());
+  ASSERT_TRUE(cached_form);
+  AutofillQueryResponse response;
+  auto* form_suggestion = response.add_form_suggestions();
+  test::AddFieldPredictionToForm(form.fields()[0], NAME_FULL, form_suggestion);
+  test::AddFieldPredictionToForm(form.fields()[1], ADDRESS_HOME_LINE1,
+                                 form_suggestion);
+  test::AddFieldPredictionToForm(form.fields()[2], EMAIL_ADDRESS,
+                                 form_suggestion);
+  test::AddFieldPredictionToForm(form.fields()[3], NO_SERVER_DATA,
+                                 form_suggestion);
+  std::string serialized_response;
+  ASSERT_TRUE(response.SerializeToString(&serialized_response));
+  std::string encoded_response = base::Base64Encode(serialized_response);
+  const std::vector<FormSignature> initial_signatures =
+      test::GetEncodedSignatures(*cached_form);
+
+  test_api(autofill_manager())
+      .OnLoadedServerPredictions(encoded_response, initial_signatures, {form});
+
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples("Autofill.FieldType.AtFormLoad.Server"),
+      BucketsAre(Bucket(NO_SERVER_DATA, 1), Bucket(NAME_FULL, 1),
+                 Bucket(EMAIL_ADDRESS, 1), Bucket(ADDRESS_HOME_LINE1, 1)));
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples("Autofill.FieldType.AtParsing.Server"),
+      BucketsAre(Bucket(NO_SERVER_DATA, 1), Bucket(NAME_FULL, 1),
+                 Bucket(EMAIL_ADDRESS, 1), Bucket(ADDRESS_HOME_LINE1, 1)));
+  EXPECT_TRUE(histogram_tester
+                  .GetAllSamples("Autofill.FieldType.AtDynamicReparse.Server")
+                  .empty());
+
+  // A repeated server response with an unchanged FormSignature must not re-log.
+  test_api(autofill_manager())
+      .OnLoadedServerPredictions(encoded_response, initial_signatures, {form});
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples("Autofill.FieldType.AtParsing.Server"),
+      BucketsAre(Bucket(NO_SERVER_DATA, 1), Bucket(NAME_FULL, 1),
+                 Bucket(EMAIL_ADDRESS, 1), Bucket(ADDRESS_HOME_LINE1, 1)));
+
+  // Dynamically mutate the form by adding a field (changing FormSignature).
+  const FormData initial_form = form;
+  std::vector<FormFieldData> mutated_fields = form.fields();
+  mutated_fields.push_back(
+      CreateTestFormField("City", "city", "", FormControlType::kInputText));
+  form.set_fields(std::move(mutated_fields));
+  form.set_version(FormVersion(form.version().value() + 1));
+
+  SeeForm(form);
+
+  // `AtFormLoad` stays unchanged; `AtDynamicReparse` and `AtParsing` record the
+  // 5 fields of the mutated form.
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples("Autofill.FieldType.AtFormLoad.Heuristic"),
+      BucketsAre(Bucket(UNKNOWN_TYPE, 1), Bucket(NAME_FULL, 1),
+                 Bucket(EMAIL_ADDRESS, 1), Bucket(ADDRESS_HOME_LINE1, 1)));
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples(
+          "Autofill.FieldType.AtDynamicReparse.Heuristic"),
+      BucketsAre(Bucket(UNKNOWN_TYPE, 1), Bucket(NAME_FULL, 1),
+                 Bucket(EMAIL_ADDRESS, 1), Bucket(ADDRESS_HOME_LINE1, 1),
+                 Bucket(ADDRESS_HOME_CITY, 1)));
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples("Autofill.FieldType.AtParsing.Heuristic"),
+      BucketsAre(Bucket(UNKNOWN_TYPE, 2), Bucket(NAME_FULL, 2),
+                 Bucket(EMAIL_ADDRESS, 2), Bucket(ADDRESS_HOME_LINE1, 2),
+                 Bucket(ADDRESS_HOME_CITY, 1)));
+  EXPECT_THAT(histogram_tester.GetAllSamples(
+                  "Autofill.FieldType.AtDynamicReparse.Html"),
+              BucketsAre(Bucket(UNKNOWN_TYPE, 4), Bucket(NAME_FULL, 1)));
+
+  // Deliver server predictions for the mutated signature.
+  cached_form =
+      test_api(autofill_manager()).FindCachedFormById(form.global_id());
+  ASSERT_TRUE(cached_form);
+  AutofillQueryResponse mutated_response;
+  auto* mutated_suggestion = mutated_response.add_form_suggestions();
+  test::AddFieldPredictionToForm(form.fields()[0], NAME_FULL,
+                                 mutated_suggestion);
+  test::AddFieldPredictionToForm(form.fields()[1], ADDRESS_HOME_LINE1,
+                                 mutated_suggestion);
+  test::AddFieldPredictionToForm(form.fields()[2], EMAIL_ADDRESS,
+                                 mutated_suggestion);
+  test::AddFieldPredictionToForm(form.fields()[3], NO_SERVER_DATA,
+                                 mutated_suggestion);
+  test::AddFieldPredictionToForm(form.fields()[4], ADDRESS_HOME_CITY,
+                                 mutated_suggestion);
+  ASSERT_TRUE(mutated_response.SerializeToString(&serialized_response));
+  std::string mutated_encoded_response =
+      base::Base64Encode(serialized_response);
+
+  test_api(autofill_manager())
+      .OnLoadedServerPredictions(mutated_encoded_response,
+                                 test::GetEncodedSignatures(*cached_form),
+                                 {form});
+
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples("Autofill.FieldType.AtFormLoad.Server"),
+      BucketsAre(Bucket(NO_SERVER_DATA, 1), Bucket(NAME_FULL, 1),
+                 Bucket(EMAIL_ADDRESS, 1), Bucket(ADDRESS_HOME_LINE1, 1)));
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples(
+          "Autofill.FieldType.AtDynamicReparse.Server"),
+      BucketsAre(Bucket(NO_SERVER_DATA, 1), Bucket(NAME_FULL, 1),
+                 Bucket(EMAIL_ADDRESS, 1), Bucket(ADDRESS_HOME_LINE1, 1),
+                 Bucket(ADDRESS_HOME_CITY, 1)));
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples("Autofill.FieldType.AtParsing.Server"),
+      BucketsAre(Bucket(NO_SERVER_DATA, 2), Bucket(NAME_FULL, 2),
+                 Bucket(EMAIL_ADDRESS, 2), Bucket(ADDRESS_HOME_LINE1, 2),
+                 Bucket(ADDRESS_HOME_CITY, 1)));
+
+  // A stale server response (older FormVersion) must not emit metrics.
+  test_api(autofill_manager())
+      .OnLoadedServerPredictions(encoded_response, initial_signatures,
+                                 {initial_form});
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples("Autofill.FieldType.AtParsing.Server"),
+      BucketsAre(Bucket(NO_SERVER_DATA, 2), Bucket(NAME_FULL, 2),
+                 Bucket(EMAIL_ADDRESS, 2), Bucket(ADDRESS_HOME_LINE1, 2),
+                 Bucket(ADDRESS_HOME_CITY, 1)));
+}
+
+TEST_F(PredictionQualityMetricsTest,
+       FieldTypeAtParsing_ServerBeforeLocalHeuristics) {
+  FormData form =
+      test::GetFormData({.fields = {{.label = u"Full Name",
+                                     .name = u"name",
+                                     .autocomplete_attribute = "name"},
+                                    {.label = u"Address", .name = u"address"},
+                                    {.label = u"Email", .name = u"email"}}});
+  form.set_version(FormVersion(1));
+  autofill_driver().set_frame_token(form.host_frame());
+
+  AutofillQueryResponse response;
+  auto* form_suggestion = response.add_form_suggestions();
+  test::AddFieldPredictionToForm(form.fields()[0], NAME_FULL, form_suggestion);
+  test::AddFieldPredictionToForm(form.fields()[1], ADDRESS_HOME_LINE1,
+                                 form_suggestion);
+  test::AddFieldPredictionToForm(form.fields()[2], EMAIL_ADDRESS,
+                                 form_suggestion);
+  std::string serialized_response;
+  ASSERT_TRUE(response.SerializeToString(&serialized_response));
+
+  base::HistogramTester histogram_tester;
+  // Server response arrives first and populates the cache before local parsing.
+  test_api(autofill_manager())
+      .OnLoadedServerPredictions(base::Base64Encode(serialized_response),
+                                 {CalculateFormSignature(form)}, {form});
+  SeeForm(form);
+
+  // Both Server and Heuristic/Html record under `AtFormLoad` (and not
+  // `AtDynamicReparse`).
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples("Autofill.FieldType.AtFormLoad.Server"),
+      BucketsAre(Bucket(NAME_FULL, 1), Bucket(EMAIL_ADDRESS, 1),
+                 Bucket(ADDRESS_HOME_LINE1, 1)));
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples("Autofill.FieldType.AtFormLoad.Heuristic"),
+      BucketsAre(Bucket(NAME_FULL, 1), Bucket(EMAIL_ADDRESS, 1),
+                 Bucket(ADDRESS_HOME_LINE1, 1)));
+  EXPECT_TRUE(histogram_tester
+                  .GetAllSamples("Autofill.FieldType.AtDynamicReparse.Server")
+                  .empty());
+  EXPECT_TRUE(
+      histogram_tester
+          .GetAllSamples("Autofill.FieldType.AtDynamicReparse.Heuristic")
+          .empty());
+}
+
+TEST_F(PredictionQualityMetricsTest, FieldTypeAtSuggestion_FocusOnly) {
+  FormData form = GetAndAddSeenForm(
+      {.fields = {{.role = NAME_FULL,
+                   .server_type = NO_SERVER_DATA,
+                   .autocomplete_attribute = "name"},
+                  {.role = UNKNOWN_TYPE, .server_type = EMAIL_ADDRESS}}});
+
+  base::HistogramTester histogram_tester;
+
+  // Non-focus trigger source (`kTextFieldValueChanged`) should not log.
+  autofill_manager().OnAskForValuesToFill(
+      form, form.fields()[0].global_id(), gfx::Rect(),
+      AutofillSuggestionTriggerSource::kTextFieldValueChanged, std::nullopt,
+      AutofillManagerTestApi::pass_key());
+
+  EXPECT_TRUE(
+      histogram_tester.GetAllSamples("Autofill.FieldType.AtSuggestion.Overall")
+          .empty());
+
+  // Focus trigger source (`kFormControlElementClicked`) logs for the focused
+  // field only.
+  autofill_manager().OnAskForValuesToFill(
+      form, form.fields()[0].global_id(), gfx::Rect(),
+      AutofillSuggestionTriggerSource::kFormControlElementClicked, std::nullopt,
+      AutofillManagerTestApi::pass_key());
+  autofill_manager().OnAskForValuesToFill(
+      form, form.fields()[1].global_id(), gfx::Rect(),
+      AutofillSuggestionTriggerSource::kFormControlElementClicked, std::nullopt,
+      AutofillManagerTestApi::pass_key());
+
+  EXPECT_THAT(histogram_tester.GetAllSamples(
+                  "Autofill.FieldType.AtSuggestion.Heuristic"),
+              BucketsAre(Bucket(UNKNOWN_TYPE, 1), Bucket(NAME_FULL, 1)));
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples("Autofill.FieldType.AtSuggestion.Server"),
+      BucketsAre(Bucket(NO_SERVER_DATA, 1), Bucket(EMAIL_ADDRESS, 1)));
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples("Autofill.FieldType.AtSuggestion.Html"),
+      BucketsAre(Bucket(UNKNOWN_TYPE, 1), Bucket(NAME_FULL, 1)));
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples("Autofill.FieldType.AtSuggestion.Overall"),
+      BucketsAre(Bucket(NAME_FULL, 1), Bucket(EMAIL_ADDRESS, 1)));
+}
+
+TEST_F(PredictionQualityMetricsTest, FieldTypeAtSuggestion_UnionOverallType) {
+  FormData form =
+      GetAndAddSeenForm({.fields = {{.role = ADDRESS_HOME_LINE1,
+                                     .server_type = NO_SERVER_DATA}}});
+  FormStructure* form_structure =
+      test_api(autofill_manager()).FindCachedFormById(form.global_id());
+  ASSERT_TRUE(form_structure);
+  form_structure->field(0)->SetTypeTo(
+      AutofillType({ADDRESS_HOME_LINE1, PASSPORT_NUMBER}),
+      AutofillPredictionSource::kServerCrowdsourcing);
+
+  base::HistogramTester histogram_tester;
+  autofill_manager().OnAskForValuesToFill(
+      form, form.fields()[0].global_id(), gfx::Rect(),
+      AutofillSuggestionTriggerSource::kFormControlElementClicked, std::nullopt,
+      AutofillManagerTestApi::pass_key());
+
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples("Autofill.FieldType.AtSuggestion.Overall"),
+      BucketsAre(Bucket(ADDRESS_HOME_LINE1, 1), Bucket(PASSPORT_NUMBER, 1)));
+}
+
+TEST_F(PredictionQualityMetricsTest,
+       FieldTypeAtParsing_DelayedServerResponseIgnoresAddedFields) {
+  FormData initial_form =
+      test::GetFormData({.fields = {{.label = u"Full Name", .name = u"name"},
+                                    {.label = u"Address", .name = u"address"},
+                                    {.label = u"Email", .name = u"email"}}});
+  initial_form.set_version(FormVersion(1));
+  autofill_driver().set_frame_token(initial_form.host_frame());
+
+  SeeForm(initial_form);
+
+  // Dynamically add a 4th field before the v1 server response arrives.
+  FormData mutated_form = initial_form;
+  std::vector<FormFieldData> mutated_fields = mutated_form.fields();
+  mutated_fields.push_back(
+      CreateTestFormField("City", "city", "", FormControlType::kInputText));
+  mutated_form.set_fields(std::move(mutated_fields));
+  mutated_form.set_version(FormVersion(2));
+  SeeForm(mutated_form);
+
+  AutofillQueryResponse response;
+  auto* form_suggestion = response.add_form_suggestions();
+  test::AddFieldPredictionToForm(initial_form.fields()[0], NAME_FULL,
+                                 form_suggestion);
+  test::AddFieldPredictionToForm(initial_form.fields()[1], ADDRESS_HOME_LINE1,
+                                 form_suggestion);
+  test::AddFieldPredictionToForm(initial_form.fields()[2], EMAIL_ADDRESS,
+                                 form_suggestion);
+  std::string serialized_response;
+  ASSERT_TRUE(response.SerializeToString(&serialized_response));
+
+  base::HistogramTester histogram_tester;
+  // v1 server response arrives after the cache was updated to v2 (4 fields).
+  // Only the 3 fields queried in v1 should be logged (no NO_SERVER_DATA for
+  // the unqueried 4th field).
+  test_api(autofill_manager())
+      .OnLoadedServerPredictions(base::Base64Encode(serialized_response),
+                                 {CalculateFormSignature(initial_form)},
+                                 {initial_form});
+
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples("Autofill.FieldType.AtFormLoad.Server"),
+      BucketsAre(Bucket(NAME_FULL, 1), Bucket(EMAIL_ADDRESS, 1),
+                 Bucket(ADDRESS_HOME_LINE1, 1)));
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples("Autofill.FieldType.AtParsing.Server"),
+      BucketsAre(Bucket(NAME_FULL, 1), Bucket(EMAIL_ADDRESS, 1),
+                 Bucket(ADDRESS_HOME_LINE1, 1)));
+}
+
+TEST_F(PredictionQualityMetricsTest,
+       FieldTypeAtParsing_NoMatchingFieldsStillAdvancesState) {
+  FormData initial_form =
+      test::GetFormData({.fields = {{.label = u"Full Name", .name = u"name"},
+                                    {.label = u"Address", .name = u"address"},
+                                    {.label = u"Email", .name = u"email"}}});
+  initial_form.set_version(FormVersion(1));
+  autofill_driver().set_frame_token(initial_form.host_frame());
+
+  SeeForm(initial_form);
+
+  // Replace every field with new FieldRendererIds and add a 4th field
+  // (changing FormSignature) before the v1 server response arrives.
+  FormData replaced_form = initial_form;
+  std::vector<FormFieldData> replaced_fields = replaced_form.fields();
+  for (FormFieldData& field : replaced_fields) {
+    field.set_renderer_id(test::MakeFieldRendererId());
+  }
+  replaced_fields.push_back(
+      CreateTestFormField("City", "city", "", FormControlType::kInputText));
+  replaced_form.set_fields(std::move(replaced_fields));
+  replaced_form.set_version(FormVersion(2));
+  SeeForm(replaced_form);
+
+  AutofillQueryResponse initial_response;
+  auto* initial_suggestion = initial_response.add_form_suggestions();
+  test::AddFieldPredictionToForm(initial_form.fields()[0], NAME_FULL,
+                                 initial_suggestion);
+  test::AddFieldPredictionToForm(initial_form.fields()[1], ADDRESS_HOME_LINE1,
+                                 initial_suggestion);
+  test::AddFieldPredictionToForm(initial_form.fields()[2], EMAIL_ADDRESS,
+                                 initial_suggestion);
+  std::string serialized_initial_response;
+  ASSERT_TRUE(initial_response.SerializeToString(&serialized_initial_response));
+
+  base::HistogramTester histogram_tester;
+  // v1 server response has no fields matching the cached v2 form, so it logs
+  // nothing but still advances state so v2 is not misclassified as AtFormLoad.
+  test_api(autofill_manager())
+      .OnLoadedServerPredictions(
+          base::Base64Encode(serialized_initial_response),
+          {CalculateFormSignature(initial_form)}, {initial_form});
+  EXPECT_TRUE(
+      histogram_tester.GetAllSamples("Autofill.FieldType.AtFormLoad.Server")
+          .empty());
+  EXPECT_TRUE(
+      histogram_tester.GetAllSamples("Autofill.FieldType.AtParsing.Server")
+          .empty());
+
+  AutofillQueryResponse replaced_response;
+  auto* replaced_suggestion = replaced_response.add_form_suggestions();
+  test::AddFieldPredictionToForm(replaced_form.fields()[0], NAME_FULL,
+                                 replaced_suggestion);
+  test::AddFieldPredictionToForm(replaced_form.fields()[1], ADDRESS_HOME_LINE1,
+                                 replaced_suggestion);
+  test::AddFieldPredictionToForm(replaced_form.fields()[2], EMAIL_ADDRESS,
+                                 replaced_suggestion);
+  test::AddFieldPredictionToForm(replaced_form.fields()[3], ADDRESS_HOME_CITY,
+                                 replaced_suggestion);
+  std::string serialized_replaced_response;
+  ASSERT_TRUE(
+      replaced_response.SerializeToString(&serialized_replaced_response));
+
+  // v2's server response logs under `AtDynamicReparse` (not `AtFormLoad`).
+  test_api(autofill_manager())
+      .OnLoadedServerPredictions(
+          base::Base64Encode(serialized_replaced_response),
+          {CalculateFormSignature(replaced_form)}, {replaced_form});
+  EXPECT_TRUE(
+      histogram_tester.GetAllSamples("Autofill.FieldType.AtFormLoad.Server")
+          .empty());
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples(
+          "Autofill.FieldType.AtDynamicReparse.Server"),
+      BucketsAre(Bucket(NAME_FULL, 1), Bucket(EMAIL_ADDRESS, 1),
+                 Bucket(ADDRESS_HOME_LINE1, 1), Bucket(ADDRESS_HOME_CITY, 1)));
 }
 
 AutofillField CreateAutofillFieldForLowQualityLabelTest(

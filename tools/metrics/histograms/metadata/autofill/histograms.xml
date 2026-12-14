@@ -5414,6 +5414,74 @@ Called by update_autofill_enums.py. This is a manual comment.-->
   </summary>
 </histogram>
 
+<histogram name="Autofill.FieldType.AtSubmission.{PredictionSource}"
+    enum="AutofillFieldType" expires_after="2027-12-12">
+  <owner>jihadghanna@google.com</owner>
+  <owner>chrome-autofill-alerts@google.com</owner>
+  <summary>
+    Records the {PredictionSource} of a field at form submission time (including
+    trivial types such as NO_SERVER_DATA, UNKNOWN_TYPE, and EMPTY_TYPE). Emitted
+    via VotesUploader once per field when a form submission is observed (or once
+    per type in the field's AutofillType / possible_types for the Overall and
+    Voted variants). Because emission is gated on VotesUploader, this excludes
+    WebView and Android 3P Autofill (AndroidAutofillManager), OTR and
+    Autofill-disabled profiles, and users with no saved Autofill data or
+    potential OTP fields.
+  </summary>
+  <token key="PredictionSource">
+    <variant name="Heuristic" summary="local heuristic type"/>
+    <variant name="Html" summary="HTML autocomplete type"/>
+    <variant name="Overall" summary="overall type"/>
+    <variant name="Server" summary="server type"/>
+    <variant name="Voted" summary="voted type"/>
+  </token>
+</histogram>
+
+<histogram name="Autofill.FieldType.AtSuggestion.{PredictionSource}"
+    enum="AutofillFieldType" expires_after="2027-12-12">
+  <owner>jihadghanna@google.com</owner>
+  <owner>chrome-autofill-alerts@google.com</owner>
+  <summary>
+    Records the {PredictionSource} of the triggering field when suggestions are
+    requested via a focus trigger source (including trivial types such as
+    NO_SERVER_DATA and UNKNOWN_TYPE). Emitted for the focused field each time
+    suggestions are triggered on focus/click (or once per type in the field's
+    AutofillType for the Overall variant).
+  </summary>
+  <token key="PredictionSource">
+    <variant name="Heuristic" summary="local heuristic type"/>
+    <variant name="Html" summary="HTML autocomplete type"/>
+    <variant name="Overall" summary="overall type"/>
+    <variant name="Server" summary="server type"/>
+  </token>
+</histogram>
+
+<histogram name="Autofill.FieldType.At{ParsingStage}.{PredictionSource}"
+    enum="AutofillFieldType" expires_after="2027-12-12">
+  <owner>jihadghanna@google.com</owner>
+  <owner>chrome-autofill-alerts@google.com</owner>
+  <summary>
+    Records the {PredictionSource} of a field {ParsingStage} (including trivial
+    types such as NO_SERVER_DATA and UNKNOWN_TYPE). Heuristic and Html variants
+    are emitted when local form parsing determines field types; the Server
+    variant is emitted when server predictions are determined for a new or
+    changed form signature.
+  </summary>
+  <token key="ParsingStage">
+    <variant name="DynamicReparse"
+        summary="on dynamic reparses after the form's initial parse"/>
+    <variant name="FormLoad" summary="on the form's initial parse"/>
+    <variant name="Parsing"
+        summary="every time the form is parsed (initial parse and dynamic
+                 reparses)"/>
+  </token>
+  <token key="PredictionSource">
+    <variant name="Heuristic" summary="local heuristic type"/>
+    <variant name="Html" summary="HTML autocomplete type"/>
+    <variant name="Server" summary="server type"/>
+  </token>
+</histogram>
+
 <histogram name="Autofill.FieldTypeAtSubmission.PreferredSource.Aggregate"
     enum="AutofillPredictionSource2" expires_after="2027-12-12">
   <owner>jihadghanna@google.com</owner>

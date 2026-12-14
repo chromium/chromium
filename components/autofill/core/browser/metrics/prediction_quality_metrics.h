@@ -5,11 +5,19 @@
 #ifndef COMPONENTS_AUTOFILL_CORE_BROWSER_METRICS_PREDICTION_QUALITY_METRICS_H_
 #define COMPONENTS_AUTOFILL_CORE_BROWSER_METRICS_PREDICTION_QUALITY_METRICS_H_
 
+#include <optional>
+
 #include "components/autofill/core/browser/autofill_field.h"
 #include "components/autofill/core/browser/form_parsing/autofill_parsing_util.h"
 #include "components/autofill/core/browser/form_structure.h"
+#include "components/autofill/core/common/aliases.h"
 #include "components/autofill/core/common/dense_set.h"
+#include "components/autofill/core/common/signatures.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
+
+namespace autofill {
+class FormData;
+}
 
 namespace autofill::autofill_metrics {
 
@@ -219,6 +227,32 @@ void LogLocalHeuristicMatchedAttribute(
     DenseSet<MatchAttribute> match_attributes);
 
 void LogFieldPredictionOverlapMetrics(const AutofillField& field);
+
+// Per-form state used by `LogFieldTypeMetricsAtParsing()` to avoid duplicate
+// logging and distinguish initial loads from dynamic reparses.
+struct FieldTypeMetricsState {
+  bool logged_initial_parse = false;
+  std::optional<FormSignature> last_logged_server_signature;
+};
+
+// Records `Autofill.FieldType.At{FormLoad|Parsing|DynamicReparse}.*` when
+// field types are determined for `form_structure`. Skips stale `form` versions
+// and deduplicates server metrics per `FormSignature`.
+void LogFieldTypeMetricsAtParsing(const FormStructure& form_structure,
+                                  const FormData& form,
+                                  FieldTypeSource source,
+                                  FieldTypeMetricsState& state);
+
+// Records `Autofill.FieldType.AtSuggestion.{Heuristic|Server|Overall|Html}`
+// for `field` when suggestions are requested via a focus trigger source.
+void LogFieldTypeMetricsAtSuggestion(
+    const AutofillField& field,
+    AutofillSuggestionTriggerSource trigger_source);
+
+// Records
+// `Autofill.FieldType.AtSubmission.{Heuristic|Server|Overall|Voted|Html}` for
+// every field in `form`.
+void LogFieldTypeMetricsAtSubmission(const FormStructure& form);
 
 // Records the html, server, heuristic, overall and possible type of a field.
 // Also records the prediction source for the overall type of the field.

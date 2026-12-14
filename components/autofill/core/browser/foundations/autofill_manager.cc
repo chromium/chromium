@@ -58,6 +58,7 @@
 #include "components/autofill/core/browser/integrators/custom_form_controls/metrics/custom_form_control_metrics.h"
 #include "components/autofill/core/browser/logging/log_manager.h"
 #include "components/autofill/core/browser/metrics/autofill_metrics.h"
+#include "components/autofill/core/browser/metrics/prediction_quality_metrics.h"
 #include "components/autofill/core/browser/metrics/quality_metrics.h"
 #include "components/autofill/core/browser/ml_model/autofill_ai/autofill_ai_model_cache.h"
 #include "components/autofill/core/browser/ml_model/field_classification_model_handler.h"
@@ -209,6 +210,7 @@ void AutofillManager::OnAutofillDriverLifecycleStateChanged(
 void AutofillManager::Reset() {
   parsing_weak_ptr_factory_.InvalidateWeakPtrs();
   form_structures_.clear();
+  field_type_metrics_state_.clear();
   document_used_web_otp_ = false;
   // TODO(crbug.com/581337039): Reset doesn't run on same document navigations.
   // For scripts that apply a url_filter, loading might not be retried properly.
@@ -299,6 +301,7 @@ void AutofillManager::OnFormsSeen(std::vector<FormData> updated_forms,
     // kAutofillManagerMaxFormCacheSize.
     for (FormGlobalId removed_form : removed_form_ids) {
       form_structures_.erase(removed_form);
+      field_type_metrics_state_.erase(removed_form);
     }
   };
 
@@ -499,6 +502,12 @@ void AutofillManager::OnAskForValuesToFill(
              std::optional<PasswordSuggestionRequest> password_request,
              base::ScopedClosureRunner scoped_on_after_ask_for_values_to_fill,
              AutofillManager& manager, const FormData& form) {
+            if (const AutofillField* autofill_field =
+                    manager.FindFormAndField(form.global_id(), field_id)
+                        .autofill_field) {
+              autofill_metrics::LogFieldTypeMetricsAtSuggestion(*autofill_field,
+                                                                trigger_source);
+            }
             manager.OnAskForValuesToFillImpl(
                 form, field_id, caret_bounds, trigger_source,
                 std::move(password_request),
@@ -1045,8 +1054,12 @@ void AutofillManager::OnFieldTypesDetermined(PredictionContext& context,
   std::vector<FormGlobalId> updated_forms;
   updated_forms.reserve(context.forms.size());
   for (const FormData& form : context.forms) {
-    if (FindCachedFormById(form.global_id())) {
+    if (const FormStructure* form_structure =
+            FindCachedFormById(form.global_id())) {
       updated_forms.push_back(form.global_id());
+      autofill_metrics::LogFieldTypeMetricsAtParsing(
+          *form_structure, form, source,
+          field_type_metrics_state_[form.global_id()]);
     }
   }
   if (!updated_forms.empty()) {

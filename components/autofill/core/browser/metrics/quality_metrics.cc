@@ -211,6 +211,9 @@ void LogPredictionMetrics(
     base::TimeTicks now) {
   const QualityMetricType metric_type =
       observed_submission ? TYPE_SUBMISSION : TYPE_NO_SUBMISSION;
+  if (observed_submission) {
+    LogFieldTypeMetricsAtSubmission(form);
+  }
   for (const std::unique_ptr<AutofillField>& field : form) {
     LogFieldTypeAtSubmissionMetrics(*field);
     LogHeuristicPredictionQualityMetrics(form_interactions_ukm_logger,

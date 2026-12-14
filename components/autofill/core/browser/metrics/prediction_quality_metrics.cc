@@ -13,6 +13,7 @@
 #include <utility>
 
 #include "base/check_op.h"
+#include "base/containers/flat_set.h"
 #include "base/feature_list.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
@@ -24,15 +25,21 @@
 #include "components/autofill/core/browser/form_parsing/autofill_parsing_util.h"
 #include "components/autofill/core/browser/form_structure.h"
 #include "components/autofill/core/browser/metrics/form_interactions_ukm_logger.h"
+#include "components/autofill/core/common/aliases.h"
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/autofill_util.h"
 #include "components/autofill/core/common/dense_set.h"
+#include "components/autofill/core/common/form_data.h"
 #include "components/autofill/core/common/form_field_data.h"
 #include "components/autofill/core/common/html_field_types.h"
 #include "components/autofill/core/common/label_source_util.h"
+#include "components/autofill/core/common/signatures.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
 
 namespace autofill::autofill_metrics {
+
+int GetFieldTypeGroupPredictionQualityMetric(FieldType field_type,
+                                             FieldTypeQualityMetric metric);
 
 namespace {
 
@@ -201,6 +208,418 @@ int GetFieldTypePredictionSourceBucket(
 
   return (std::to_underlying(field_type) << 4) |
          std::to_underlying(prediction_source);
+}
+
+const char* GetQualityMetricPredictionSource(
+    QualityMetricPredictionSource source) {
+  switch (source) {
+    case PREDICTION_SOURCE_UNKNOWN:
+      NOTREACHED();
+    case PREDICTION_SOURCE_HEURISTIC:
+      return "Heuristic";
+    case PREDICTION_SOURCE_SERVER:
+      return "Server";
+    case PREDICTION_SOURCE_OVERALL:
+      return "Overall";
+  }
+}
+
+const char* GetQualityMetricTypeSuffix(QualityMetricType metric_type) {
+  switch (metric_type) {
+    default:
+      NOTREACHED();
+    case TYPE_SUBMISSION:
+      return "";
+    case TYPE_NO_SUBMISSION:
+      return ".NoSubmission";
+    case TYPE_AUTOCOMPLETE_BASED:
+      return ".BasedOnAutocomplete";
+  }
+}
+
+// Check if the value of |field| is same as one of the other autofilled
+// values. This indicates a bad rationalization if |field| has
+// only_fill_when_focused set to true.
+bool DuplicatedFilling(const FormStructure& form, const AutofillField& field) {
+  auto is_autofilled_with_same_value =
+      [&field](const std::unique_ptr<AutofillField>& form_field) {
+        if (field.global_id() == form_field->global_id()) {
+          // When looking for fields in the form that have been filled with
+          // the same value as `field`, skip `field`: `field` would
+          // always have a matching value but does not indicate that a
+          // *duplicate* filling happened.
+          return false;
+        }
+        return field.value_for_import() == form_field->value_for_import() &&
+               form_field->last_modifier() == FieldModifier::kAutofill;
+      };
+  return std::ranges::any_of(form, is_autofilled_with_same_value);
+}
+
+void LogOnlyFillWhenFocusedRationalizationQuality(
+    const std::string& aggregate_histogram,
+    const std::string& type_specific_histogram,
+    FieldType predicted_type,
+    FieldType actual_type,
+    bool is_empty,
+    bool is_ambiguous,
+    bool log_rationalization_metrics,
+    const FormStructure& form,
+    const AutofillField& field) {
+  static constexpr char kRationalizationQualityHistogram[] =
+      "Autofill.Rationalization.OnlyFillWhenFocused.Quality";
+  // If it is filled with values unknown, it is a true negative.
+  if (actual_type == UNKNOWN_TYPE) {
+    // Only log aggregate true negative; do not log type specific metrics
+    // for UNKNOWN/EMPTY.
+    base::UmaHistogramSparse(
+        aggregate_histogram,
+        (is_empty ? TRUE_NEGATIVE_EMPTY
+                  : (is_ambiguous ? TRUE_NEGATIVE_AMBIGUOUS
+                                  : TRUE_NEGATIVE_UNKNOWN)));
+    if (log_rationalization_metrics) {
+      base::UmaHistogramSparse(
+          kRationalizationQualityHistogram,
+          (is_empty ? RATIONALIZATION_GOOD : RATIONALIZATION_OK));
+    }
+    return;
+  }
+
+  // If it is filled with same type as predicted, it is a true positive. We
+  // also log an RATIONALIZATION_BAD by checking if the filled value is filled
+  // already in previous fields, this means autofill could have filled it
+  // automatically if there has been no rationalization.
+  if (predicted_type == actual_type) {
+    base::UmaHistogramSparse(aggregate_histogram, TRUE_POSITIVE);
+    base::UmaHistogramSparse(
+        type_specific_histogram,
+        GetFieldTypeGroupPredictionQualityMetric(actual_type, TRUE_POSITIVE));
+    if (log_rationalization_metrics) {
+      bool duplicated_filling = DuplicatedFilling(form, field);
+      base::UmaHistogramSparse(
+          kRationalizationQualityHistogram,
+          (duplicated_filling ? RATIONALIZATION_BAD : RATIONALIZATION_OK));
+    }
+    return;
+  }
+
+  // Here the prediction is wrong, but user has to provide some value still.
+  // This should be a false negative.
+  base::UmaHistogramSparse(aggregate_histogram, FALSE_NEGATIVE_MISMATCH);
+  // Log FALSE_NEGATIVE_MISMATCH for predicted type if it did predicted
+  // something but actual type is different.
+  if (predicted_type != UNKNOWN_TYPE) {
+    base::UmaHistogramSparse(type_specific_histogram,
+                             GetFieldTypeGroupPredictionQualityMetric(
+                                 predicted_type, FALSE_NEGATIVE_MISMATCH));
+  }
+  if (log_rationalization_metrics) {
+    // Logging RATIONALIZATION_OK despite of type mismatch here because autofill
+    // would have got it wrong with or without rationalization. Rationalization
+    // here does not help, neither does it do any harm.
+    base::UmaHistogramSparse(kRationalizationQualityHistogram,
+                             RATIONALIZATION_OK);
+  }
+}
+
+void LogPredictionQualityMetricsForCommonFields(
+    const std::string& aggregate_histogram,
+    const std::string& type_specific_histogram,
+    FieldType predicted_type,
+    FieldType actual_type,
+    bool is_empty,
+    bool is_ambiguous) {
+  // If the predicted and actual types match then it's either a true positive
+  // or a true negative (if they are both unknown). Do not log type specific
+  // true negatives (instead log a true positive for the "Ambiguous" type).
+  if (predicted_type == actual_type) {
+    if (actual_type == UNKNOWN_TYPE) {
+      // Only log aggregate true negative; do not log type specific metrics
+      // for UNKNOWN/EMPTY.
+      base::UmaHistogramSparse(
+          aggregate_histogram,
+          (is_empty ? TRUE_NEGATIVE_EMPTY
+                    : (is_ambiguous ? TRUE_NEGATIVE_AMBIGUOUS
+                                    : TRUE_NEGATIVE_UNKNOWN)));
+      return;
+    }
+
+    // Log both aggregate and type specific true positive if we correctly
+    // predict that type with which the field was filled.
+    base::UmaHistogramSparse(aggregate_histogram, TRUE_POSITIVE);
+    base::UmaHistogramSparse(
+        type_specific_histogram,
+        GetFieldTypeGroupPredictionQualityMetric(actual_type, TRUE_POSITIVE));
+    return;
+  }
+
+  // Note: At this point predicted_type != actual type
+  // If actual type is UNKNOWN_TYPE then the prediction is a false positive.
+  // Further specialize the type of false positive by whether the field was
+  // empty or contained an unknown value.
+  if (actual_type == UNKNOWN_TYPE) {
+    auto metric = (is_empty ? FALSE_POSITIVE_EMPTY
+                            : (is_ambiguous ? FALSE_POSITIVE_AMBIGUOUS
+                                            : FALSE_POSITIVE_UNKNOWN));
+    base::UmaHistogramSparse(aggregate_histogram, metric);
+    base::UmaHistogramSparse(
+        type_specific_histogram,
+        GetFieldTypeGroupPredictionQualityMetric(predicted_type, metric));
+    return;
+  }
+
+  // Note: At this point predicted_type != actual type, actual_type != UNKNOWN.
+  // If predicted type is UNKNOWN_TYPE then the prediction is a false negative
+  // unknown.
+  if (predicted_type == UNKNOWN_TYPE) {
+    base::UmaHistogramSparse(aggregate_histogram, FALSE_NEGATIVE_UNKNOWN);
+    base::UmaHistogramSparse(type_specific_histogram,
+                             GetFieldTypeGroupPredictionQualityMetric(
+                                 actual_type, FALSE_NEGATIVE_UNKNOWN));
+    return;
+  }
+
+  // Note: At this point predicted_type != actual type, actual_type != UNKNOWN,
+  //       predicted_type != UNKNOWN.
+  // This is a mismatch. From the reference of the actual type, this is a false
+  // negative (it was T, but predicted U). From the reference of the prediction,
+  // this is a false positive (predicted it was T, but it was U).
+  base::UmaHistogramSparse(aggregate_histogram, FALSE_NEGATIVE_MISMATCH);
+  base::UmaHistogramSparse(type_specific_histogram,
+                           GetFieldTypeGroupPredictionQualityMetric(
+                               actual_type, FALSE_NEGATIVE_MISMATCH));
+  base::UmaHistogramSparse(type_specific_histogram,
+                           GetFieldTypeGroupPredictionQualityMetric(
+                               predicted_type, FALSE_POSITIVE_MISMATCH));
+}
+
+// Logs field type prediction quality metrics.  The primary histogram name is
+// constructed based on |prediction_source| The field-specific histogram names
+// also incorporates the possible and predicted types for |field|. A suffix may
+// be appended to the metric name, depending on |metric_type|.
+void LogPredictionQualityMetrics(
+    QualityMetricPredictionSource prediction_source,
+    FieldType predicted_type,
+    FormInteractionsUkmLogger& form_interactions_ukm_logger,
+    ukm::SourceId source_id,
+    const FormStructure& form,
+    const AutofillField& field,
+    QualityMetricType metric_type,
+    bool log_rationalization_metrics,
+    base::TimeTicks now) {
+  // Generate histogram names.
+  const char* source = GetQualityMetricPredictionSource(prediction_source);
+  const char* suffix = GetQualityMetricTypeSuffix(metric_type);
+  std::string raw_data_histogram =
+      base::StrCat({kFieldPredictionMetricPrefix, source, suffix});
+  std::string aggregate_histogram =
+      base::StrCat({kAggregateFieldPredictionMetricPrefix, source, suffix});
+  std::string type_specific_histogram =
+      base::StrCat({kByFieldTypeFieldPredictionMetricPrefix, source, suffix});
+
+  const FieldTypeSet& possible_types =
+      metric_type == TYPE_AUTOCOMPLETE_BASED
+          ? FieldTypeSet{HtmlFieldTypeToBestCorrespondingFieldType(
+                field.html_type())}
+          : field.possible_types();
+
+  // Get the best type classification we can for the field.
+  FieldType actual_type = GetActualFieldType(possible_types, predicted_type);
+
+  DCHECK_LE(predicted_type, UINT16_MAX);
+  DCHECK_LE(actual_type, UINT16_MAX);
+  base::UmaHistogramSparse(raw_data_histogram,
+                           (predicted_type << 16) | actual_type);
+
+  form_interactions_ukm_logger.LogFieldType(
+      source_id, form.form_parsed_timestamp(), form.form_signature(),
+      field.GetFieldSignature(), prediction_source, metric_type, predicted_type,
+      actual_type, now);
+
+  // NO_SERVER_DATA is the equivalent of predicting UNKNOWN.
+  if (predicted_type == NO_SERVER_DATA) {
+    predicted_type = UNKNOWN_TYPE;
+  }
+
+  // The actual type being EMPTY_TYPE is the same as UNKNOWN_TYPE for comparison
+  // purposes, but remember whether or not it was empty for more precise logging
+  // later.
+  bool is_empty = (actual_type == EMPTY_TYPE);
+  bool is_ambiguous = (actual_type == AMBIGUOUS_TYPE);
+  if (is_empty || is_ambiguous) {
+    actual_type = UNKNOWN_TYPE;
+  }
+
+  // Log metrics for a field that is |only_fill_when_focused|==true. Basically
+  // autofill might have a field prediction but it also thinks it should not
+  // be filled automatically unless user focused on the field. This requires
+  // different metrics logging than normal fields.
+  if (field.only_fill_when_focused()) {
+    LogOnlyFillWhenFocusedRationalizationQuality(
+        aggregate_histogram, type_specific_histogram, predicted_type,
+        actual_type, is_empty, is_ambiguous, log_rationalization_metrics, form,
+        field);
+    return;
+  }
+
+  LogPredictionQualityMetricsForCommonFields(
+      aggregate_histogram, type_specific_histogram, predicted_type, actual_type,
+      is_empty, is_ambiguous);
+}
+
+enum class FieldTypeMetricsStage {
+  kFormLoad = 0,
+  kParsing = 1,
+  kDynamicReparse = 2,
+  kSuggestion = 3,
+  kSubmission = 4,
+  kMaxValue = kSubmission,
+};
+
+enum class FieldTypeMetricsSource {
+  kHeuristic = 0,
+  kServer = 1,
+  kOverall = 2,
+  kVoted = 3,
+  kHtml = 4,
+  kMaxValue = kHtml,
+};
+
+std::string_view FieldTypeMetricsStageToString(FieldTypeMetricsStage stage) {
+  switch (stage) {
+    case FieldTypeMetricsStage::kFormLoad:
+      return "AtFormLoad";
+    case FieldTypeMetricsStage::kParsing:
+      return "AtParsing";
+    case FieldTypeMetricsStage::kDynamicReparse:
+      return "AtDynamicReparse";
+    case FieldTypeMetricsStage::kSuggestion:
+      return "AtSuggestion";
+    case FieldTypeMetricsStage::kSubmission:
+      return "AtSubmission";
+  }
+  NOTREACHED();
+}
+
+std::string_view FieldTypeMetricsSourceToString(FieldTypeMetricsSource source) {
+  switch (source) {
+    case FieldTypeMetricsSource::kHeuristic:
+      return "Heuristic";
+    case FieldTypeMetricsSource::kServer:
+      return "Server";
+    case FieldTypeMetricsSource::kOverall:
+      return "Overall";
+    case FieldTypeMetricsSource::kVoted:
+      return "Voted";
+    case FieldTypeMetricsSource::kHtml:
+      return "Html";
+  }
+  NOTREACHED();
+}
+
+bool IsFocusTriggerSource(AutofillSuggestionTriggerSource source) {
+  switch (source) {
+    case AutofillSuggestionTriggerSource::kFormControlElementClicked:
+    case AutofillSuggestionTriggerSource::kTextareaFocusedWithoutClick:
+    case AutofillSuggestionTriggerSource::kContentEditableClicked:
+    case AutofillSuggestionTriggerSource::kPasswordManagerProcessedFocusedField:
+      return true;
+    case AutofillSuggestionTriggerSource::kUnspecified:
+    case AutofillSuggestionTriggerSource::kTextFieldValueChanged:
+    case AutofillSuggestionTriggerSource::kTextFieldDidReceiveKeyDown:
+    case AutofillSuggestionTriggerSource::kOpenTextDataListChooser:
+    case AutofillSuggestionTriggerSource::kPasswordManager:
+    case AutofillSuggestionTriggerSource::kiOS:
+    case AutofillSuggestionTriggerSource::kManualFallbackPasswords:
+    case AutofillSuggestionTriggerSource::kComposeDialogLostFocus:
+    case AutofillSuggestionTriggerSource::kComposeDelayedProactiveNudge:
+    case AutofillSuggestionTriggerSource::kProactivePasswordRecovery:
+    case AutofillSuggestionTriggerSource::kGmailOneTimePasswordAvailable:
+    case AutofillSuggestionTriggerSource::kGlic:
+      return false;
+  }
+  NOTREACHED();
+}
+
+void LogFieldTypeMetrics(const AutofillField& field,
+                         DenseSet<FieldTypeMetricsStage> stages,
+                         DenseSet<FieldTypeMetricsSource> sources) {
+  if (stages.contains_any({FieldTypeMetricsStage::kFormLoad,
+                           FieldTypeMetricsStage::kParsing,
+                           FieldTypeMetricsStage::kDynamicReparse})) {
+    CHECK(!sources.contains_any(
+        {FieldTypeMetricsSource::kOverall, FieldTypeMetricsSource::kVoted}));
+  }
+  if (stages.contains(FieldTypeMetricsStage::kSuggestion)) {
+    CHECK(!sources.contains(FieldTypeMetricsSource::kVoted));
+  }
+
+  auto emit = [](FieldTypeMetricsStage stage, FieldTypeMetricsSource source,
+                 FieldType type) {
+    base::UmaHistogramExactLinear(
+        base::StrCat({"Autofill.FieldType.",
+                      FieldTypeMetricsStageToString(stage), ".",
+                      FieldTypeMetricsSourceToString(source)}),
+        type, MAX_VALID_FIELD_TYPE);
+  };
+
+  for (FieldTypeMetricsStage stage : stages) {
+    for (FieldTypeMetricsSource source : sources) {
+      switch (source) {
+        case FieldTypeMetricsSource::kHeuristic:
+          emit(stage, source, field.heuristic_type());
+          break;
+        case FieldTypeMetricsSource::kServer:
+          emit(stage, source, field.server_type());
+          break;
+        case FieldTypeMetricsSource::kOverall:
+          for (FieldType overall_type : field.Type().GetTypes()) {
+            emit(stage, source, overall_type);
+          }
+          break;
+        case FieldTypeMetricsSource::kVoted:
+          for (FieldType voted_type : field.possible_types()) {
+            emit(stage, source, voted_type);
+          }
+          break;
+        case FieldTypeMetricsSource::kHtml:
+          emit(stage, source,
+               HtmlFieldTypeToBestCorrespondingFieldType(field.html_type()));
+          break;
+      }
+    }
+  }
+}
+
+void LogFieldTypeMetrics(const FormStructure& form,
+                         DenseSet<FieldTypeMetricsStage> stages,
+                         DenseSet<FieldTypeMetricsSource> sources) {
+  for (const std::unique_ptr<AutofillField>& field : form) {
+    LogFieldTypeMetrics(*field, stages, sources);
+  }
+}
+
+// Logs field type metrics for every field of `form_structure` that also
+// appears in `form`.
+void LogFieldTypeMetrics(const FormStructure& form_structure,
+                         const FormData& form,
+                         DenseSet<FieldTypeMetricsStage> stages,
+                         DenseSet<FieldTypeMetricsSource> sources) {
+  if (std::ranges::equal(form_structure.fields(), form.fields(), {},
+                         &FormFieldData::global_id,
+                         &FormFieldData::global_id)) {
+    for (const std::unique_ptr<AutofillField>& field : form_structure) {
+      LogFieldTypeMetrics(*field, stages, sources);
+    }
+    return;
+  }
+  const auto form_field_ids = base::MakeFlatSet<FieldGlobalId>(
+      form.fields(), {}, &FormFieldData::global_id);
+  for (const std::unique_ptr<AutofillField>& field : form_structure) {
+    if (form_field_ids.contains(field->global_id())) {
+      LogFieldTypeMetrics(*field, stages, sources);
+    }
+  }
 }
 
 }  // namespace
@@ -540,267 +959,6 @@ int GetFieldTypeGroupPredictionQualityMetric(FieldType field_type,
   return (group << 8) | metric;
 }
 
-namespace {
-
-const char* GetQualityMetricPredictionSource(
-    QualityMetricPredictionSource source) {
-  switch (source) {
-    case PREDICTION_SOURCE_UNKNOWN:
-      NOTREACHED();
-    case PREDICTION_SOURCE_HEURISTIC:
-      return "Heuristic";
-    case PREDICTION_SOURCE_SERVER:
-      return "Server";
-    case PREDICTION_SOURCE_OVERALL:
-      return "Overall";
-  }
-}
-
-const char* GetQualityMetricTypeSuffix(QualityMetricType metric_type) {
-  switch (metric_type) {
-    default:
-      NOTREACHED();
-    case TYPE_SUBMISSION:
-      return "";
-    case TYPE_NO_SUBMISSION:
-      return ".NoSubmission";
-    case TYPE_AUTOCOMPLETE_BASED:
-      return ".BasedOnAutocomplete";
-  }
-}
-
-// Check if the value of |field| is same as one of the other autofilled
-// values. This indicates a bad rationalization if |field| has
-// only_fill_when_focused set to true.
-bool DuplicatedFilling(const FormStructure& form, const AutofillField& field) {
-  auto is_autofilled_with_same_value =
-      [&field](const std::unique_ptr<AutofillField>& form_field) {
-        if (field.global_id() == form_field->global_id()) {
-          // When looking for fields in the form that have been filled with
-          // the same value as `field`, skip `field`: `field` would
-          // always have a matching value but does not indicate that a
-          // *duplicate* filling happened.
-          return false;
-        }
-        return field.value_for_import() == form_field->value_for_import() &&
-               form_field->last_modifier() == FieldModifier::kAutofill;
-      };
-  return std::ranges::any_of(form, is_autofilled_with_same_value);
-}
-
-void LogOnlyFillWhenFocusedRationalizationQuality(
-    const std::string& aggregate_histogram,
-    const std::string& type_specific_histogram,
-    FieldType predicted_type,
-    FieldType actual_type,
-    bool is_empty,
-    bool is_ambiguous,
-    bool log_rationalization_metrics,
-    const FormStructure& form,
-    const AutofillField& field) {
-  static constexpr char kRationalizationQualityHistogram[] =
-      "Autofill.Rationalization.OnlyFillWhenFocused.Quality";
-  // If it is filled with values unknown, it is a true negative.
-  if (actual_type == UNKNOWN_TYPE) {
-    // Only log aggregate true negative; do not log type specific metrics
-    // for UNKNOWN/EMPTY.
-    base::UmaHistogramSparse(
-        aggregate_histogram,
-        (is_empty ? TRUE_NEGATIVE_EMPTY
-                  : (is_ambiguous ? TRUE_NEGATIVE_AMBIGUOUS
-                                  : TRUE_NEGATIVE_UNKNOWN)));
-    if (log_rationalization_metrics) {
-      base::UmaHistogramSparse(
-          kRationalizationQualityHistogram,
-          (is_empty ? RATIONALIZATION_GOOD : RATIONALIZATION_OK));
-    }
-    return;
-  }
-
-  // If it is filled with same type as predicted, it is a true positive. We
-  // also log an RATIONALIZATION_BAD by checking if the filled value is filled
-  // already in previous fields, this means autofill could have filled it
-  // automatically if there has been no rationalization.
-  if (predicted_type == actual_type) {
-    base::UmaHistogramSparse(aggregate_histogram, TRUE_POSITIVE);
-    base::UmaHistogramSparse(
-        type_specific_histogram,
-        GetFieldTypeGroupPredictionQualityMetric(actual_type, TRUE_POSITIVE));
-    if (log_rationalization_metrics) {
-      bool duplicated_filling = DuplicatedFilling(form, field);
-      base::UmaHistogramSparse(
-          kRationalizationQualityHistogram,
-          (duplicated_filling ? RATIONALIZATION_BAD : RATIONALIZATION_OK));
-    }
-    return;
-  }
-
-  // Here the prediction is wrong, but user has to provide some value still.
-  // This should be a false negative.
-  base::UmaHistogramSparse(aggregate_histogram, FALSE_NEGATIVE_MISMATCH);
-  // Log FALSE_NEGATIVE_MISMATCH for predicted type if it did predicted
-  // something but actual type is different.
-  if (predicted_type != UNKNOWN_TYPE) {
-    base::UmaHistogramSparse(type_specific_histogram,
-                             GetFieldTypeGroupPredictionQualityMetric(
-                                 predicted_type, FALSE_NEGATIVE_MISMATCH));
-  }
-  if (log_rationalization_metrics) {
-    // Logging RATIONALIZATION_OK despite of type mismatch here because autofill
-    // would have got it wrong with or without rationalization. Rationalization
-    // here does not help, neither does it do any harm.
-    base::UmaHistogramSparse(kRationalizationQualityHistogram,
-                             RATIONALIZATION_OK);
-  }
-}
-
-void LogPredictionQualityMetricsForCommonFields(
-    const std::string& aggregate_histogram,
-    const std::string& type_specific_histogram,
-    FieldType predicted_type,
-    FieldType actual_type,
-    bool is_empty,
-    bool is_ambiguous) {
-  // If the predicted and actual types match then it's either a true positive
-  // or a true negative (if they are both unknown). Do not log type specific
-  // true negatives (instead log a true positive for the "Ambiguous" type).
-  if (predicted_type == actual_type) {
-    if (actual_type == UNKNOWN_TYPE) {
-      // Only log aggregate true negative; do not log type specific metrics
-      // for UNKNOWN/EMPTY.
-      base::UmaHistogramSparse(
-          aggregate_histogram,
-          (is_empty ? TRUE_NEGATIVE_EMPTY
-                    : (is_ambiguous ? TRUE_NEGATIVE_AMBIGUOUS
-                                    : TRUE_NEGATIVE_UNKNOWN)));
-      return;
-    }
-
-    // Log both aggregate and type specific true positive if we correctly
-    // predict that type with which the field was filled.
-    base::UmaHistogramSparse(aggregate_histogram, TRUE_POSITIVE);
-    base::UmaHistogramSparse(
-        type_specific_histogram,
-        GetFieldTypeGroupPredictionQualityMetric(actual_type, TRUE_POSITIVE));
-    return;
-  }
-
-  // Note: At this point predicted_type != actual type
-  // If actual type is UNKNOWN_TYPE then the prediction is a false positive.
-  // Further specialize the type of false positive by whether the field was
-  // empty or contained an unknown value.
-  if (actual_type == UNKNOWN_TYPE) {
-    auto metric = (is_empty ? FALSE_POSITIVE_EMPTY
-                            : (is_ambiguous ? FALSE_POSITIVE_AMBIGUOUS
-                                            : FALSE_POSITIVE_UNKNOWN));
-    base::UmaHistogramSparse(aggregate_histogram, metric);
-    base::UmaHistogramSparse(
-        type_specific_histogram,
-        GetFieldTypeGroupPredictionQualityMetric(predicted_type, metric));
-    return;
-  }
-
-  // Note: At this point predicted_type != actual type, actual_type != UNKNOWN.
-  // If predicted type is UNKNOWN_TYPE then the prediction is a false negative
-  // unknown.
-  if (predicted_type == UNKNOWN_TYPE) {
-    base::UmaHistogramSparse(aggregate_histogram, FALSE_NEGATIVE_UNKNOWN);
-    base::UmaHistogramSparse(type_specific_histogram,
-                             GetFieldTypeGroupPredictionQualityMetric(
-                                 actual_type, FALSE_NEGATIVE_UNKNOWN));
-    return;
-  }
-
-  // Note: At this point predicted_type != actual type, actual_type != UNKNOWN,
-  //       predicted_type != UNKNOWN.
-  // This is a mismatch. From the reference of the actual type, this is a false
-  // negative (it was T, but predicted U). From the reference of the prediction,
-  // this is a false positive (predicted it was T, but it was U).
-  base::UmaHistogramSparse(aggregate_histogram, FALSE_NEGATIVE_MISMATCH);
-  base::UmaHistogramSparse(type_specific_histogram,
-                           GetFieldTypeGroupPredictionQualityMetric(
-                               actual_type, FALSE_NEGATIVE_MISMATCH));
-  base::UmaHistogramSparse(type_specific_histogram,
-                           GetFieldTypeGroupPredictionQualityMetric(
-                               predicted_type, FALSE_POSITIVE_MISMATCH));
-}
-
-// Logs field type prediction quality metrics.  The primary histogram name is
-// constructed based on |prediction_source| The field-specific histogram names
-// also incorporates the possible and predicted types for |field|. A suffix may
-// be appended to the metric name, depending on |metric_type|.
-void LogPredictionQualityMetrics(
-    QualityMetricPredictionSource prediction_source,
-    FieldType predicted_type,
-    FormInteractionsUkmLogger& form_interactions_ukm_logger,
-    ukm::SourceId source_id,
-    const FormStructure& form,
-    const AutofillField& field,
-    QualityMetricType metric_type,
-    bool log_rationalization_metrics,
-    base::TimeTicks now) {
-  // Generate histogram names.
-  const char* source = GetQualityMetricPredictionSource(prediction_source);
-  const char* suffix = GetQualityMetricTypeSuffix(metric_type);
-  std::string raw_data_histogram =
-      base::StrCat({kFieldPredictionMetricPrefix, source, suffix});
-  std::string aggregate_histogram =
-      base::StrCat({kAggregateFieldPredictionMetricPrefix, source, suffix});
-  std::string type_specific_histogram =
-      base::StrCat({kByFieldTypeFieldPredictionMetricPrefix, source, suffix});
-
-  const FieldTypeSet& possible_types =
-      metric_type == TYPE_AUTOCOMPLETE_BASED
-          ? FieldTypeSet{HtmlFieldTypeToBestCorrespondingFieldType(
-                field.html_type())}
-          : field.possible_types();
-
-  // Get the best type classification we can for the field.
-  FieldType actual_type = GetActualFieldType(possible_types, predicted_type);
-
-  DCHECK_LE(predicted_type, UINT16_MAX);
-  DCHECK_LE(actual_type, UINT16_MAX);
-  base::UmaHistogramSparse(raw_data_histogram,
-                           (predicted_type << 16) | actual_type);
-
-  form_interactions_ukm_logger.LogFieldType(
-      source_id, form.form_parsed_timestamp(), form.form_signature(),
-      field.GetFieldSignature(), prediction_source, metric_type, predicted_type,
-      actual_type, now);
-
-  // NO_SERVER_DATA is the equivalent of predicting UNKNOWN.
-  if (predicted_type == NO_SERVER_DATA) {
-    predicted_type = UNKNOWN_TYPE;
-  }
-
-  // The actual type being EMPTY_TYPE is the same as UNKNOWN_TYPE for comparison
-  // purposes, but remember whether or not it was empty for more precise logging
-  // later.
-  bool is_empty = (actual_type == EMPTY_TYPE);
-  bool is_ambiguous = (actual_type == AMBIGUOUS_TYPE);
-  if (is_empty || is_ambiguous) {
-    actual_type = UNKNOWN_TYPE;
-  }
-
-  // Log metrics for a field that is |only_fill_when_focused|==true. Basically
-  // autofill might have a field prediction but it also thinks it should not
-  // be filled automatically unless user focused on the field. This requires
-  // different metrics logging than normal fields.
-  if (field.only_fill_when_focused()) {
-    LogOnlyFillWhenFocusedRationalizationQuality(
-        aggregate_histogram, type_specific_histogram, predicted_type,
-        actual_type, is_empty, is_ambiguous, log_rationalization_metrics, form,
-        field);
-    return;
-  }
-
-  LogPredictionQualityMetricsForCommonFields(
-      aggregate_histogram, type_specific_histogram, predicted_type, actual_type,
-      is_empty, is_ambiguous);
-}
-
-}  // namespace
-
 void LogHeuristicPredictionQualityMetrics(
     FormInteractionsUkmLogger& form_interactions_ukm_logger,
     ukm::SourceId source_id,
@@ -1004,6 +1162,62 @@ void LogFieldPredictionOverlapMetrics(const AutofillField& field) {
     base::UmaHistogramEnumeration(
         base::StrCat({prefix, prediction_source, field_type_str}), sample);
   }
+}
+
+void LogFieldTypeMetricsAtParsing(const FormStructure& form_structure,
+                                  const FormData& form,
+                                  FieldTypeSource source,
+                                  FieldTypeMetricsState& state) {
+  if (form.version() < form_structure.last_predicted_version(source)) {
+    return;
+  }
+  switch (source) {
+    case FieldTypeSource::kHeuristicsOrAutocomplete: {
+      const bool is_first_parse =
+          !std::exchange(state.logged_initial_parse, true);
+      LogFieldTypeMetrics(
+          form_structure, form,
+          {FieldTypeMetricsStage::kParsing,
+           is_first_parse ? FieldTypeMetricsStage::kFormLoad
+                          : FieldTypeMetricsStage::kDynamicReparse},
+          {FieldTypeMetricsSource::kHeuristic, FieldTypeMetricsSource::kHtml});
+      break;
+    }
+    case FieldTypeSource::kAutofillServer: {
+      const FormSignature form_signature = CalculateFormSignature(form);
+      if (state.last_logged_server_signature == form_signature) {
+        return;
+      }
+      const bool is_first_parse =
+          !std::exchange(state.last_logged_server_signature, form_signature);
+      LogFieldTypeMetrics(
+          form_structure, form,
+          {FieldTypeMetricsStage::kParsing,
+           is_first_parse ? FieldTypeMetricsStage::kFormLoad
+                          : FieldTypeMetricsStage::kDynamicReparse},
+          {FieldTypeMetricsSource::kServer});
+      break;
+    }
+    case FieldTypeSource::kAutofillAiModel:
+      break;
+  }
+}
+
+void LogFieldTypeMetricsAtSuggestion(
+    const AutofillField& field,
+    AutofillSuggestionTriggerSource trigger_source) {
+  if (!IsFocusTriggerSource(trigger_source)) {
+    return;
+  }
+  LogFieldTypeMetrics(
+      field, {FieldTypeMetricsStage::kSuggestion},
+      {FieldTypeMetricsSource::kHeuristic, FieldTypeMetricsSource::kServer,
+       FieldTypeMetricsSource::kOverall, FieldTypeMetricsSource::kHtml});
+}
+
+void LogFieldTypeMetricsAtSubmission(const FormStructure& form) {
+  LogFieldTypeMetrics(form, {FieldTypeMetricsStage::kSubmission},
+                      DenseSet<FieldTypeMetricsSource>::all());
 }
 
 void LogFieldTypeAtSubmissionMetrics(const AutofillField& field) {

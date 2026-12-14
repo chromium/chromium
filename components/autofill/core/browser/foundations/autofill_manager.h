@@ -44,6 +44,7 @@
 #include "components/autofill/core/browser/foundations/autofill_client.h"
 #include "components/autofill/core/browser/foundations/autofill_driver.h"
 #include "components/autofill/core/browser/heuristic_source.h"
+#include "components/autofill/core/browser/metrics/prediction_quality_metrics.h"
 #include "components/autofill/core/browser/suggestions/suggestion_hiding_reason.h"
 #include "components/autofill/core/common/aliases.h"
 #include "components/autofill/core/common/dense_set.h"
@@ -717,6 +718,11 @@ class AutofillManager
 
   // Our copy of the form data.
   std::map<FormGlobalId, std::unique_ptr<FormStructure>> form_structures_;
+
+  // Per-form state for `Autofill.FieldType.At{FormLoad,Parsing,DynamicReparse}`
+  // metrics.
+  base::flat_map<FormGlobalId, autofill_metrics::FieldTypeMetricsState>
+      field_type_metrics_state_;
 
   // Whether `OnFormsSeen()` has already attempted to load a custom form control
   // script since the last `Reset()`.
