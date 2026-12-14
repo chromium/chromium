@@ -8673,6 +8673,26 @@
             ]
         }
     ],
+    "EnableAccountPreviewSwitchingAccount": [
+        {
+            "platforms": [
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "EnabledInProfileSwitch",
+                    "params": {
+                        "AccountPreviewSwitchingAccountDesktopArm": "in_profile_switch"
+                    },
+                    "enable_features": [
+                        "EnableAccountPreviewSwitchingAccount"
+                    ]
+                }
+            ]
+        }
+    ],
     "EnableAccountPreviewSwitchingAccountIOS": [
         {
             "platforms": [
