@@ -13,11 +13,11 @@ import {WritingDirection} from 'chrome-untrusted://lens-overlay/text.mojom-webui
 import type {TextCopyCallback} from 'chrome-untrusted://lens-overlay/text_layer_base.js';
 import {loadTimeData} from 'chrome-untrusted://resources/js/load_time_data.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
-import {eventToPromise} from 'chrome-untrusted://webui-test/test_util.js';
+import {eventToPromise, microtasksFinished} from 'chrome-untrusted://webui-test/test_util.js';
 
 import {fakeScreenshotBitmap} from '../utils/image_utils.js';
 import {assertWithinThreshold} from '../utils/object_utils.js';
-import {flushTasks, waitAfterNextRender} from '../utils/polymer_test_util.js';
+import {waitAfterNextRender} from '../utils/render_utils.js';
 import {addEmptyRegionTextToPage, addEmptyTextToPage, addGenericRegionWordsToPageNormalized, addGenericWordsToPageNormalized, addRegionTextToPage, createLine, createParagraph, createText, createWord} from '../utils/text_utils.js';
 
 import {TestLensOverlayBrowserProxy} from './test_overlay_browser_proxy.js';
@@ -121,7 +121,7 @@ suite('SimplifiedSelection', function() {
     selectionOverlayRect = new DOMRect(0, 0, 100, 100);
     textLayerElement.setSelectionOverlayRectForTesting(selectionOverlayRect);
     document.body.appendChild(textLayerElement);
-    await waitAfterNextRender(textLayerElement);
+    await waitAfterNextRender();
   });
 
   teardown(() => {
@@ -152,7 +152,7 @@ suite('SimplifiedSelection', function() {
       coordinateType: CenterRotatedBox_CoordinateType.kNormalized,
     };
     textLayerElement.fire('detect-text-in-region', centerRotatedBox);
-    await flushTasks();
+    await microtasksFinished();
   }
 
   test('OnSelectionStartFiresHideContextMenuEvent', async () => {
@@ -202,14 +202,14 @@ suite('SimplifiedSelection', function() {
       coordinateType: CenterRotatedBox_CoordinateType.kNormalized,
     };
     callbackRouterRemote.setPostRegionSelection(selectedRegion);
-    await flushTasks();
+    await microtasksFinished();
 
     // Send region text for an injected image. The words in this response
     // should be ignored for highlighting, but will be stored as the region
     // text.
     await addEmptyRegionTextToPage(
         callbackRouterRemote, /*isInjectedImage=*/ true);
-    await waitAfterNextRender(textLayerElement);
+    await waitAfterNextRender();
 
     // Verify the highlighted lines are from the full text response, not the
     // injected region text response.
@@ -226,14 +226,14 @@ suite('SimplifiedSelection', function() {
       coordinateType: CenterRotatedBox_CoordinateType.kNormalized,
     };
     callbackRouterRemote.setPostRegionSelection(selectedRegion);
-    await flushTasks();
+    await microtasksFinished();
 
     // Send region text for an injected image, but with no words. This
     // simulates the region text response arriving before the full text
     // response.
     await addEmptyRegionTextToPage(
         callbackRouterRemote, /*isInjectedImage=*/ true);
-    await waitAfterNextRender(textLayerElement);
+    await waitAfterNextRender();
 
     // No highlights should be rendered yet.
     let highlightedLineElements: NodeListOf<Element> =
@@ -242,7 +242,7 @@ suite('SimplifiedSelection', function() {
 
     // Now, send the full text response.
     await addGenericWordsToPageNormalized(callbackRouterRemote);
-    await waitAfterNextRender(textLayerElement);
+    await waitAfterNextRender();
 
     // Highlights should now be rendered based on the full text response.
     highlightedLineElements =
@@ -415,7 +415,7 @@ suite('SimplifiedSelection', function() {
           coordinateType: CenterRotatedBox_CoordinateType.kNormalized,
         };
         textLayerElement.fire('detect-text-in-region', largeRegionBox);
-        await flushTasks();
+        await microtasksFinished();
 
         const showSelectedRegionContextMenuEvent =
             await showSelectedRegionContextMenuEventPromise;
@@ -535,7 +535,7 @@ suite('SimplifiedSelection', function() {
     await addEmptyTextToPage(callbackRouterRemote);
     // Add 3 words to the region text response.
     await addGenericRegionWordsToPageNormalized(callbackRouterRemote);
-    await waitAfterNextRender(textLayerElement);
+    await waitAfterNextRender();
 
     const highlightedLineElements: NodeListOf<Element> =
         textLayerElement.shadowRoot.querySelectorAll('.highlighted-line');
@@ -579,7 +579,7 @@ suite('SimplifiedSelection', function() {
     await addEmptyTextToPage(callbackRouterRemote);
     // Add 3 words to the region text response.
     await addGenericRegionWordsToPageNormalized(callbackRouterRemote);
-    await waitAfterNextRender(textLayerElement);
+    await waitAfterNextRender();
     assertEquals(
         2,
         textLayerElement.shadowRoot.querySelectorAll('.highlighted-line')
@@ -587,7 +587,7 @@ suite('SimplifiedSelection', function() {
 
     // Getting a follow-up text response should clear highlights.
     await addEmptyRegionTextToPage(callbackRouterRemote);
-    await waitAfterNextRender(textLayerElement);
+    await waitAfterNextRender();
     assertEquals(
         0,
         textLayerElement.shadowRoot.querySelectorAll('.highlighted-line')
@@ -595,7 +595,7 @@ suite('SimplifiedSelection', function() {
 
     // Add 3 words to the region text response.
     await addRegionTextToPage(callbackRouterRemote, TOP_TO_BOTTOM_TEXT);
-    await waitAfterNextRender(textLayerElement);
+    await waitAfterNextRender();
     assertEquals(
         2,
         textLayerElement.shadowRoot.querySelectorAll('.highlighted-line')
@@ -606,7 +606,7 @@ suite('SimplifiedSelection', function() {
     await addEmptyTextToPage(callbackRouterRemote);
     // Add 3 words with writing direction kTopToBottom.
     await addRegionTextToPage(callbackRouterRemote, CURVED_TEXT);
-    await waitAfterNextRender(textLayerElement);
+    await waitAfterNextRender();
 
     const highlightedLineElements: NodeListOf<HTMLElement> =
         textLayerElement.shadowRoot.querySelectorAll('.highlighted-line');
@@ -649,7 +649,7 @@ suite('SimplifiedSelection', function() {
     await addEmptyTextToPage(callbackRouterRemote);
     // Add 3 words with writing direction kTopToBottom.
     await addRegionTextToPage(callbackRouterRemote, TOP_TO_BOTTOM_TEXT);
-    await waitAfterNextRender(textLayerElement);
+    await waitAfterNextRender();
 
     const highlightedLineElements: NodeListOf<Element> =
         textLayerElement.shadowRoot.querySelectorAll('.highlighted-line');
@@ -691,7 +691,7 @@ suite('SimplifiedSelection', function() {
   test('IgnoreTextReceivedWhileSelectingRegion', async () => {
     await addEmptyTextToPage(callbackRouterRemote);
     // There should no highlighted lines.
-    await waitAfterNextRender(textLayerElement);
+    await waitAfterNextRender();
     assertEquals(
         0,
         textLayerElement.shadowRoot.querySelectorAll('.highlighted-line')
@@ -703,7 +703,7 @@ suite('SimplifiedSelection', function() {
     textLayerElement.onSelectionFinish();
 
     // There should still be no highlighted lines.
-    await waitAfterNextRender(textLayerElement);
+    await waitAfterNextRender();
     assertEquals(
         0,
         textLayerElement.shadowRoot.querySelectorAll('.highlighted-line')
@@ -711,7 +711,7 @@ suite('SimplifiedSelection', function() {
 
     // Text receievd now should render highlighted lines on the overlay.
     await addGenericRegionWordsToPageNormalized(callbackRouterRemote);
-    await waitAfterNextRender(textLayerElement);
+    await waitAfterNextRender();
     assertEquals(
         2,
         textLayerElement.shadowRoot.querySelectorAll('.highlighted-line')
@@ -726,7 +726,7 @@ suite('SimplifiedSelection', function() {
 
     // Add 3 words to the region text response.
     await addGenericWordsToPageNormalized(callbackRouterRemote);
-    await waitAfterNextRender(textLayerElement);
+    await waitAfterNextRender();
 
     const showSelectedRegionContextMenuEvent =
         eventToPromise<SelectedRegionContextMenuEvent>(
@@ -755,7 +755,7 @@ suite('SimplifiedSelection', function() {
     await addEmptyTextToPage(callbackRouterRemote);
     // Add 3 words to the region text response.
     await addGenericRegionWordsToPageNormalized(callbackRouterRemote);
-    await waitAfterNextRender(textLayerElement);
+    await waitAfterNextRender();
 
     assertFalse(textLayerElement.getHasActionedTextForTesting());
     assertEquals(
@@ -770,8 +770,8 @@ suite('SimplifiedSelection', function() {
     assertTrue(textLayerElement.getHasActionedTextForTesting());
 
     callbackRouterRemote.clearAllSelections();
-    await flushTasks();
-    await waitAfterNextRender(textLayerElement);
+    await microtasksFinished();
+    await waitAfterNextRender();
 
     assertFalse(textLayerElement.getHasActionedTextForTesting());
     assertEquals(
@@ -784,7 +784,7 @@ suite('SimplifiedSelection', function() {
     await addEmptyTextToPage(callbackRouterRemote);
     // Add 3 words to the region text response.
     await addGenericRegionWordsToPageNormalized(callbackRouterRemote);
-    await waitAfterNextRender(textLayerElement);
+    await waitAfterNextRender();
 
     assertFalse(textLayerElement.getHasActionedTextForTesting());
     assertEquals(
@@ -799,8 +799,8 @@ suite('SimplifiedSelection', function() {
     assertTrue(textLayerElement.getHasActionedTextForTesting());
 
     callbackRouterRemote.clearRegionSelection();
-    await flushTasks();
-    await waitAfterNextRender(textLayerElement);
+    await microtasksFinished();
+    await waitAfterNextRender();
 
     assertFalse(textLayerElement.getHasActionedTextForTesting());
     assertEquals(
@@ -813,7 +813,7 @@ suite('SimplifiedSelection', function() {
     await addEmptyTextToPage(callbackRouterRemote);
     // Add 3 words to the region text response.
     await addGenericRegionWordsToPageNormalized(callbackRouterRemote);
-    await waitAfterNextRender(textLayerElement);
+    await waitAfterNextRender();
 
     assertFalse(textLayerElement.getHasActionedTextForTesting());
     assertEquals(
@@ -828,8 +828,8 @@ suite('SimplifiedSelection', function() {
     assertTrue(textLayerElement.getHasActionedTextForTesting());
 
     callbackRouterRemote.onOverlayReshown(fakeScreenshotBitmap(100, 100));
-    await flushTasks();
-    await waitAfterNextRender(textLayerElement);
+    await microtasksFinished();
+    await waitAfterNextRender();
 
     assertFalse(textLayerElement.getHasActionedTextForTesting());
     assertEquals(
@@ -858,7 +858,7 @@ suite('SimplifiedSelection', function() {
     // lines are still rendered from the region text response.
     await addRegionTextToPage(
         callbackRouterRemote, TOP_TO_BOTTOM_TEXT, /*isInjectedImage=*/ true);
-    await waitAfterNextRender(textLayerElement);
+    await waitAfterNextRender();
     assertEquals(
         2,
         textLayerElement.shadowRoot.querySelectorAll('.highlighted-line')
@@ -871,7 +871,7 @@ suite('SimplifiedSelection', function() {
     // Add empty region text response (e.g. interaction response returned no
     // words).
     await addEmptyRegionTextToPage(callbackRouterRemote);
-    await waitAfterNextRender(textLayerElement);
+    await waitAfterNextRender();
 
     const showSelectedRegionContextMenuEventPromise =
         eventToPromise<SelectedRegionContextMenuEvent>(

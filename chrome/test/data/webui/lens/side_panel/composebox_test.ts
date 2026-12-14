@@ -18,7 +18,7 @@ import {createAutocompleteResult, createSearchMatch} from 'chrome-untrusted://we
 import {TestMock} from 'chrome-untrusted://webui-test/test_mock.js';
 import {isVisible} from 'chrome-untrusted://webui-test/test_util.js';
 
-import {waitAfterNextRender} from '../utils/polymer_test_util.js';
+import {waitAfterNextRender} from '../utils/render_utils.js';
 
 import {TestLensSidePanelPageHandler} from './test_side_panel_browser_proxy.js';
 
@@ -82,14 +82,14 @@ suite('Composebox', () => {
     lensSidePanelElement = document.createElement('lens-side-panel-app');
     document.body.appendChild(lensSidePanelElement);
 
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
     const composebox =
         lensSidePanelElement.shadowRoot.querySelector<ComposeboxElement>(
             'cr-composebox');
     assertTrue(!!composebox);
 
     pageRemote.setIsOverlayShowing(false);
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
 
     return composebox;
   }
@@ -246,7 +246,7 @@ suite('Composebox', () => {
     const submitContainerShowPromise =
         getTransitionEndPromise(submitContainer, 'opacity');
     input.dispatchEvent(new Event('input', {bubbles: true}));
-    await waitAfterNextRender(composebox);
+    await waitAfterNextRender();
     await Promise.all([
       cancelShowPromise,
       cancelContainerShowPromise,
@@ -262,7 +262,7 @@ suite('Composebox', () => {
     // Clear the input to allow the composebox to collapse.
     input.innerText = '';
     input.dispatchEvent(new Event('input', {bubbles: true}));
-    await waitAfterNextRender(composebox);
+    await waitAfterNextRender();
 
     // Blur the input to collapse the composebox.
     const submitHidePromise =
@@ -270,7 +270,7 @@ suite('Composebox', () => {
     const cancelHidePromise =
         getTransitionEndPromise(cancelButton.parentElement!, 'opacity');
     input.blur();
-    await waitAfterNextRender(composebox);
+    await waitAfterNextRender();
     await Promise.all([submitHidePromise, cancelHidePromise]);
 
     // The buttons should not be visible again.
@@ -304,7 +304,7 @@ suite('Composebox', () => {
     searchboxCallbackRouterRemote.autocompleteResultChanged(
         createAutocompleteResult({matches}));
     await searchboxCallbackRouterRemote.$.flushForTesting();
-    await waitAfterNextRender(composebox);
+    await waitAfterNextRender();
 
     // Verify dropdown is not visible.
     assertFalse(isVisible(dropdown));
@@ -336,7 +336,7 @@ suite('Composebox', () => {
     searchboxCallbackRouterRemote.autocompleteResultChanged(
         createAutocompleteResult({matches}));
     await searchboxCallbackRouterRemote.$.flushForTesting();
-    await waitAfterNextRender(composebox);
+    await waitAfterNextRender();
 
     // Verify dropdown is not visible.
     assertTrue(isVisible(dropdown));
@@ -367,7 +367,7 @@ suite('Composebox', () => {
     searchboxCallbackRouterRemote.autocompleteResultChanged(
         createAutocompleteResult({matches}));
     await searchboxCallbackRouterRemote.$.flushForTesting();
-    await waitAfterNextRender(composebox);
+    await waitAfterNextRender();
 
     // Verify dropdown is visible and above composebox.
     assertTrue(isVisible(dropdown));
@@ -401,14 +401,14 @@ suite('Composebox', () => {
     searchboxCallbackRouterRemote.autocompleteResultChanged(
         createAutocompleteResult({matches}));
     await searchboxCallbackRouterRemote.$.flushForTesting();
-    await waitAfterNextRender(composebox);
+    await waitAfterNextRender();
     assertTrue(isVisible(dropdown));
 
     // Send empty suggestions and assert dropdown is hidden.
     searchboxCallbackRouterRemote.autocompleteResultChanged(
         createAutocompleteResult({matches: []}));
     await searchboxCallbackRouterRemote.$.flushForTesting();
-    await waitAfterNextRender(composebox);
+    await waitAfterNextRender();
     assertFalse(isVisible(dropdown));
   });
 
@@ -459,7 +459,7 @@ suite('Composebox', () => {
     // When text is present, tabbing follows order: input -> cancel -> submit.
     input.innerText = 'some text';
     input.dispatchEvent(new Event('input', {bubbles: true, composed: true}));
-    await waitAfterNextRender(composebox);
+    await waitAfterNextRender();
 
     // The buttons get enabled after an animation. Wait for it.
     const cancelShowPromise = getTransitionEndPromise(cancelButton, 'opacity');
@@ -503,7 +503,7 @@ suite('Composebox', () => {
 
     input.innerText = 'some text';
     input.dispatchEvent(new Event('input', {bubbles: true, composed: true}));
-    await waitAfterNextRender(composebox);
+    await waitAfterNextRender();
 
     // Focusing the clear button and pressing enter should clear the searchbox.
     cancelButton.focus();
@@ -512,14 +512,14 @@ suite('Composebox', () => {
       bubbles: true,
       composed: true,
     }));
-    await waitAfterNextRender(composebox);
+    await waitAfterNextRender();
     assertEquals(input.innerText, '');
 
     // Focusing the submit button and pressing enter should submit the query.
     const query = 'some other text';
     input.innerText = query;
     input.dispatchEvent(new Event('input', {bubbles: true, composed: true}));
-    await waitAfterNextRender(composebox);
+    await waitAfterNextRender();
 
     const matches = [createSearchMatch({
       fillIntoEdit: query,
@@ -533,7 +533,7 @@ suite('Composebox', () => {
           matches: matches,
         }));
     await searchboxCallbackRouterRemote.$.flushForTesting();
-    await waitAfterNextRender(composebox);
+    await waitAfterNextRender();
 
     submitButton.focus();
     submitButton.dispatchEvent(new KeyboardEvent('keydown', {
@@ -565,7 +565,7 @@ suite('Composebox', () => {
 
     // Click the submit container.
     submitContainer.click();
-    await waitAfterNextRender(composebox);
+    await waitAfterNextRender();
 
     // Verify that neither of the submit handlers were called.
     assertEquals(0, mockSearchboxPageHandler.getCallCount('submitQuery'));
@@ -597,24 +597,24 @@ suite('Composebox', () => {
     searchboxCallbackRouterRemote.autocompleteResultChanged(
         createAutocompleteResult({matches}));
     await searchboxCallbackRouterRemote.$.flushForTesting();
-    await waitAfterNextRender(composebox);
+    await waitAfterNextRender();
 
     // Pressing ArrowDown should select the first item and populate the input.
     input.dispatchEvent(new KeyboardEvent(
         'keydown', {key: 'ArrowDown', bubbles: true, composed: true}));
-    await waitAfterNextRender(composebox);
+    await waitAfterNextRender();
     assertEquals(input.innerText, 'match 1');
 
     // Pressing ArrowDown again should select the second item.
     input.dispatchEvent(new KeyboardEvent(
         'keydown', {key: 'ArrowDown', bubbles: true, composed: true}));
-    await waitAfterNextRender(composebox);
+    await waitAfterNextRender();
     assertEquals(input.innerText, 'match 2');
 
     // Pressing ArrowUp should select the first item again.
     input.dispatchEvent(new KeyboardEvent(
         'keydown', {key: 'ArrowUp', bubbles: true, composed: true}));
-    await waitAfterNextRender(composebox);
+    await waitAfterNextRender();
     assertEquals(input.innerText, 'match 1');
   });
 
@@ -662,13 +662,13 @@ suite('Composebox', () => {
 
     // Setting the overlay to not showing should make the button enabled.
     pageRemote.setIsOverlayShowing(true);
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
 
     assertTrue(lensButton.hasAttribute('disabled'));
 
     // Setting the overlay to showing should make the button disabled again.
     pageRemote.setIsOverlayShowing(false);
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
 
     assertFalse(lensButton.hasAttribute('disabled'));
   });
@@ -687,7 +687,7 @@ suite('Composebox', () => {
 
     // Trigger the mojom callback to focus the composebox.
     pageRemote.focusSearchbox();
-    await waitAfterNextRender(composebox);
+    await waitAfterNextRender();
 
     // Verify the input is now focused.
     assertEquals(input, composebox.shadowRoot.activeElement);
@@ -705,7 +705,7 @@ suite('Composebox', () => {
         window, 'innerHeight',
         {writable: true, configurable: true, value: 300});
     window.dispatchEvent(new Event('resize'));
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
 
     // Verify max suggestions is calculated correctly.
     // Note: Composebox height might vary slightly, so we check range or
@@ -718,7 +718,7 @@ suite('Composebox', () => {
         window, 'innerHeight',
         {writable: true, configurable: true, value: 600});
     window.dispatchEvent(new Event('resize'));
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
 
     const maxSuggestions2 = composebox.maxSuggestions!;
     assertTrue(maxSuggestions2 > maxSuggestions1);
@@ -737,7 +737,7 @@ suite('Composebox', () => {
 
     // Set max suggestions to 1.
     composebox.maxSuggestions = 1;
-    await waitAfterNextRender(composebox);
+    await waitAfterNextRender();
 
     // Focus input to expand composebox.
     const input =
@@ -757,7 +757,7 @@ suite('Composebox', () => {
     searchboxCallbackRouterRemote.autocompleteResultChanged(
         createAutocompleteResult({matches}));
     await searchboxCallbackRouterRemote.$.flushForTesting();
-    await waitAfterNextRender(composebox);
+    await waitAfterNextRender();
 
     // Verify only 1 match is rendered in the dropdown.
     const renderedMatches =
@@ -779,7 +779,7 @@ suite('Composebox', () => {
       value: 300,
     });
     window.dispatchEvent(new Event('resize'));
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
 
     // Verify max suggestions is calculated correctly.
     const maxSuggestions1 = composebox.maxSuggestions!;
@@ -792,7 +792,7 @@ suite('Composebox', () => {
       value: 600,
     });
     window.dispatchEvent(new Event('resize'));
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
 
     const maxSuggestions2 = composebox.maxSuggestions!;
     assertTrue(maxSuggestions2 > maxSuggestions1);
@@ -811,7 +811,7 @@ suite('Composebox', () => {
 
     // Set max suggestions to 1.
     composebox.maxSuggestions = 1;
-    await waitAfterNextRender(composebox);
+    await waitAfterNextRender();
 
     // Focus input to expand composebox.
     const input =
@@ -831,7 +831,7 @@ suite('Composebox', () => {
     searchboxCallbackRouterRemote.autocompleteResultChanged(
         createAutocompleteResult({matches}));
     await searchboxCallbackRouterRemote.$.flushForTesting();
-    await waitAfterNextRender(composebox);
+    await waitAfterNextRender();
 
     // Verify only 1 match is rendered in the dropdown.
     const renderedMatches =

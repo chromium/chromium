@@ -4,8 +4,9 @@
 
 import type {Point, RectF} from '//resources/mojo/ui/gfx/geometry/mojom/geometry.mojom-webui.js';
 import type {SelectionOverlayElement} from 'chrome-untrusted://lens-overlay/selection_overlay.js';
+import {microtasksFinished} from 'chrome-untrusted://webui-test/test_util.js';
 
-import {flushTasks, waitAfterNextRender} from './polymer_test_util.js';
+import {waitAfterNextRender} from './render_utils.js';
 
 function createPointerEvent(
     eventType: string, point: Point, button = 0): PointerEvent {
@@ -34,7 +35,7 @@ export function simulateClick(
 
   selectionOverlayElement.dispatchEvent(pointerDownEvent);
   selectionOverlayElement.dispatchEvent(pointerUpEvent);
-  return flushTasks();
+  return microtasksFinished();
 }
 
 export async function simulateDrag(
@@ -44,7 +45,7 @@ export async function simulateDrag(
 
   const pointerUpEvent = createPointerEvent('pointerup', toPoint);
   selectionOverlayElement.dispatchEvent(pointerUpEvent);
-  return flushTasks();
+  return microtasksFinished();
 }
 
 export function simulateStartDrag(
@@ -57,8 +58,8 @@ export function simulateStartDrag(
   selectionOverlayElement.dispatchEvent(pointerMoveEvent);
 
   // Since pointer move responds once per frame, we need to render a frame
-  // instead of just relying on flushTasks.
-  return waitAfterNextRender(selectionOverlayElement);
+  // instead of just relying on microtasksFinished.
+  return waitAfterNextRender();
 }
 
 // Normalizes the given values to the size of the `element` provided..

@@ -9,8 +9,9 @@ import type {LensOverlayAppElement} from 'chrome-untrusted://lens-overlay/lens_o
 import {assertEquals} from 'chrome-untrusted://webui-test/chai_assert.js';
 import type {MetricsTracker} from 'chrome-untrusted://webui-test/metrics_test_support.js';
 import {fakeMetricsPrivate} from 'chrome-untrusted://webui-test/metrics_test_support.js';
+import {microtasksFinished} from 'chrome-untrusted://webui-test/test_util.js';
 
-import {flushTasks, waitAfterNextRender} from '../utils/polymer_test_util.js';
+import {waitAfterNextRender} from '../utils/render_utils.js';
 
 import {TestLensOverlayBrowserProxy} from './test_overlay_browser_proxy.js';
 
@@ -31,17 +32,17 @@ suite('OverlayScreenshot', () => {
 
     lensOverlayElement = document.createElement('lens-overlay-app');
     document.body.appendChild(lensOverlayElement);
-    return waitAfterNextRender(lensOverlayElement);
+    return waitAfterNextRender();
   });
 
   // Verify average FPS gets logged after overlay notify closing.
   test('LogsAverageFps', async () => {
     // Wait for at least one frame.
-    await waitAfterNextRender(lensOverlayElement);
+    await waitAfterNextRender();
 
     // Notify overlay is closing.
     testBrowserProxy.page.notifyOverlayClosing();
-    await flushTasks();
+    await microtasksFinished();
 
     // Verify average FPS gets logged.
     assertEquals(1, metrics.count('Lens.Overlay.Performance.AverageFPS'));

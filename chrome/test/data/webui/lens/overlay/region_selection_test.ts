@@ -15,8 +15,9 @@ import {loadTimeData} from 'chrome-untrusted://resources/js/load_time_data.js';
 import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import type {MetricsTracker} from 'chrome-untrusted://webui-test/metrics_test_support.js';
 import {fakeMetricsPrivate} from 'chrome-untrusted://webui-test/metrics_test_support.js';
+import {microtasksFinished} from 'chrome-untrusted://webui-test/test_util.js';
 
-import {flushTasks, waitAfterNextRender} from '../utils/polymer_test_util.js';
+import {waitAfterNextRender} from '../utils/render_utils.js';
 import {getImageBoundingRect, simulateClick, simulateDrag} from '../utils/selection_utils.js';
 
 import {TestLensOverlayBrowserProxy} from './test_overlay_browser_proxy.js';
@@ -73,8 +74,8 @@ suite('ManualRegionSelection', function() {
     await waitForEvent('initial-flash-animation-end');
     // The first frame triggers our resize handler. Wait another frame for us
     // the changes made by our resize handler to take effect.
-    await waitAfterNextRender(selectionOverlayElement);
-    return waitAfterNextRender(selectionOverlayElement);
+    await waitAfterNextRender();
+    return waitAfterNextRender();
   });
 
   // Normalizes the given values to the size of selection overlay.
@@ -210,7 +211,7 @@ suite('ManualRegionSelection', function() {
     // Resize the selection overlay but keep its proportions.
     selectionOverlayElement.style.width = 'calc(100vw - 100px)';
     selectionOverlayElement.style.height = 'calc(100vh - 100px)';
-    await waitAfterNextRender(selectionOverlayElement);
+    await waitAfterNextRender();
 
     const newImageBounds = getImageBoundingRect(selectionOverlayElement);
     const newPointInOverlay = {
@@ -246,7 +247,7 @@ suite('ManualRegionSelection', function() {
       ['tapRegionWidth']: Math.floor(imageBounds.width + 1),
       ['tapRegionHeight']: Math.floor(imageBounds.height + 1),
     });
-    await flushTasks();
+    await microtasksFinished();
 
     const pointInOverlay = {
       x: imageBounds.left,
@@ -348,7 +349,7 @@ suite('ManualRegionSelection', function() {
         'none');
 
     callbackRouterRemote.clearRegionSelection();
-    await flushTasks();
+    await microtasksFinished();
 
     // Should be displayed after region selection is cleared.
     assertNotEquals(
@@ -557,7 +558,7 @@ suite('ManualRegionSelection', function() {
 
   test('verify canvas resizes', async () => {
     selectionOverlayElement.$.regionSelectionLayer.setCanvasSizeTo(50, 50);
-    await waitAfterNextRender(selectionOverlayElement.$.regionSelectionLayer);
+    await waitAfterNextRender();
     assertEquals(
         50,
         selectionOverlayElement.$.regionSelectionLayer.$.regionSelectionCanvas
@@ -568,7 +569,7 @@ suite('ManualRegionSelection', function() {
             .height);
 
     selectionOverlayElement.$.regionSelectionLayer.setCanvasSizeTo(100, 100);
-    await waitAfterNextRender(selectionOverlayElement.$.regionSelectionLayer);
+    await waitAfterNextRender();
     assertEquals(
         100,
         selectionOverlayElement.$.regionSelectionLayer.$.regionSelectionCanvas

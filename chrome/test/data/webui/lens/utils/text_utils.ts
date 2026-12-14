@@ -7,8 +7,8 @@ import {CenterRotatedBox_CoordinateType} from 'chrome-untrusted://lens-overlay/g
 import type {LensPageRemote} from 'chrome-untrusted://lens-overlay/lens.mojom-webui.js';
 import type {Line, Paragraph, Text, Word} from 'chrome-untrusted://lens-overlay/text.mojom-webui.js';
 import {WritingDirection} from 'chrome-untrusted://lens-overlay/text.mojom-webui.js';
+import {microtasksFinished} from 'chrome-untrusted://webui-test/test_util.js';
 
-import {flushTasks} from './polymer_test_util.js';
 import {normalizeBoxInElement} from './selection_utils.js';
 
 const GENERIC_NORMALIZED_TEXT: Text = createText([
@@ -110,7 +110,7 @@ export async function addGenericRegionWordsToPageNormalized(
 export async function addTextToPage(
     callbackRouterRemote: LensPageRemote, text: Text) {
   callbackRouterRemote.textReceived(text);
-  await flushTasks();
+  await microtasksFinished();
 }
 
 /**
@@ -121,7 +121,7 @@ export async function addTextToPage(
 export async function addRegionTextToPage(
     callbackRouterRemote: LensPageRemote, text: Text, isInjectedImage = false) {
   callbackRouterRemote.regionTextReceived(text, isInjectedImage);
-  await flushTasks();
+  await microtasksFinished();
 }
 
 export function getHighlightedNodesForTesting(textLayerElement: Element):

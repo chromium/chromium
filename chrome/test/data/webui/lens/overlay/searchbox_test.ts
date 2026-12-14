@@ -15,7 +15,7 @@ import {assertEquals, assertFalse, assertNull, assertTrue} from 'chrome-untruste
 import {createAutocompleteResult, createSearchMatch} from 'chrome-untrusted://webui-test/cr_components/searchbox/searchbox_test_utils.js';
 import {isVisible, microtasksFinished} from 'chrome-untrusted://webui-test/test_util.js';
 
-import {waitAfterNextRender} from '../utils/polymer_test_util.js';
+import {waitAfterNextRender} from '../utils/render_utils.js';
 
 import {TestLensOverlayBrowserProxy} from './test_overlay_browser_proxy.js';
 import {TestSearchboxBrowserProxy} from './test_searchbox_browser_proxy.js';
@@ -46,10 +46,10 @@ suite('Searchbox', () => {
 
     lensOverlayElement = document.createElement('lens-overlay-app');
     document.body.appendChild(lensOverlayElement);
-    await waitAfterNextRender(lensOverlayElement);
+    await waitAfterNextRender();
 
     testBrowserProxy.page.shouldShowContextualSearchBox(true);
-    await waitAfterNextRender(lensOverlayElement);
+    await waitAfterNextRender();
     await microtasksFinished();
   });
 
@@ -72,7 +72,7 @@ suite('Searchbox', () => {
       composed: true,
       detail: {isSidePanelOpen: false},
     }));
-    await waitAfterNextRender(lensOverlayElement);
+    await waitAfterNextRender();
 
     assertTrue(focusInputCalled, 'focus input should be called');
   });
@@ -81,7 +81,7 @@ suite('Searchbox', () => {
     assertTrue(isVisible(lensOverlayElement.$.searchbox));
 
     testBrowserProxy.page.notifyResultsPanelOpened();
-    await waitAfterNextRender(lensOverlayElement);
+    await waitAfterNextRender();
 
     assertFalse(isVisible(lensOverlayElement.$.searchbox));
   });
@@ -97,7 +97,7 @@ suite('Searchbox', () => {
       cancelable: true,
       detail: {inputValue: 'hello'},
     }));
-    await waitAfterNextRender(lensOverlayElement);
+    await waitAfterNextRender();
     // Ghost loader should not be visible if the input is not empty.
     assertFalse(isVisible(lensOverlayElement.$.searchboxGhostLoader));
 
@@ -111,7 +111,7 @@ suite('Searchbox', () => {
       },
     });
     lensOverlayElement.handleEscapeSearchboxForTesting(escapeEvent);
-    await waitAfterNextRender(lensOverlayElement);
+    await waitAfterNextRender();
 
     // Simulate the searchbox clearing the input (which would normally trigger
     // zero suggest and show the ghost loader, but it should be suppressed).
@@ -120,7 +120,7 @@ suite('Searchbox', () => {
       cancelable: true,
       detail: {inputValue: ''},
     }));
-    await waitAfterNextRender(lensOverlayElement);
+    await waitAfterNextRender();
 
     // Ghost loader should stay hidden when escape is pressed because it was
     // suppressed.
@@ -133,7 +133,7 @@ suite('Searchbox', () => {
         'Searchbox should be visible');
 
     lensOverlayElement.setSearchboxFocusForTesting(true);
-    await waitAfterNextRender(lensOverlayElement);
+    await waitAfterNextRender();
     assertTrue(
         lensOverlayElement.isSearchboxFocused,
         'Searchbox should be focused after setting focus');
@@ -160,7 +160,7 @@ suite('Searchbox', () => {
       },
     });
     lensOverlayElement.handleEscapeSearchboxForTesting(escapeEvent);
-    await waitAfterNextRender(lensOverlayElement);
+    await waitAfterNextRender();
 
     // Focus should have been removed from the searchbox.
     assertTrue(blurCalled, 'Searchbox should have been blurred');
@@ -178,7 +178,7 @@ suite('Searchbox', () => {
       cancelable: true,
       detail: {inputValue: ''},
     }));
-    await waitAfterNextRender(lensOverlayElement);
+    await waitAfterNextRender();
 
     // Ghost loader should be visible since autocomplete started with empty
     // input.
@@ -192,7 +192,7 @@ suite('Searchbox', () => {
     assertTrue(isVisible(lensOverlayElement.$.searchbox));
 
     lensOverlayElement.setSearchboxFocusForTesting(true);
-    await waitAfterNextRender(lensOverlayElement);
+    await waitAfterNextRender();
     assertTrue(lensOverlayElement.isSearchboxFocused);
 
     // Simulate focus moving to the ghost loader
@@ -200,7 +200,7 @@ suite('Searchbox', () => {
       relatedTarget: lensOverlayElement.$.searchboxGhostLoader,
     });
     lensOverlayElement.$.searchboxContainer.dispatchEvent(focusoutEvent);
-    await waitAfterNextRender(lensOverlayElement);
+    await waitAfterNextRender();
 
     // Searchbox focus should be maintained
     assertTrue(lensOverlayElement.isSearchboxFocused);
@@ -210,7 +210,7 @@ suite('Searchbox', () => {
     assertTrue(isVisible(lensOverlayElement.$.searchbox));
 
     lensOverlayElement.setSearchboxFocusForTesting(true);
-    await waitAfterNextRender(lensOverlayElement);
+    await waitAfterNextRender();
     assertTrue(lensOverlayElement.isSearchboxFocused);
 
     // Simulate focus moving outside the container
@@ -218,7 +218,7 @@ suite('Searchbox', () => {
       relatedTarget: document.body,
     });
     lensOverlayElement.$.searchboxContainer.dispatchEvent(focusoutEvent);
-    await waitAfterNextRender(lensOverlayElement);
+    await waitAfterNextRender();
 
     // Searchbox focus should be lost
     assertFalse(lensOverlayElement.isSearchboxFocused);
@@ -237,7 +237,7 @@ suite('Searchbox', () => {
 
     // Simulate the backend handshake completing.
     testBrowserProxy.page.notifyHandshakeComplete();
-    await waitAfterNextRender(lensOverlayElement);
+    await waitAfterNextRender();
 
     // Dropdown should not show (queryInputAutocomplete should not be called).
     assertFalse(queryAutocompleteCalled);
@@ -253,11 +253,11 @@ suite('Searchbox', () => {
 
     // Simulate the searchbox being focused.
     lensOverlayElement.$.searchbox.fire('focusin');
-    await waitAfterNextRender(lensOverlayElement);
+    await waitAfterNextRender();
 
     // Simulate the backend handshake completing.
     testBrowserProxy.page.notifyHandshakeComplete();
-    await waitAfterNextRender(lensOverlayElement);
+    await waitAfterNextRender();
 
     // Dropdown should show (queryInputAutocomplete should be called).
     assertTrue(queryAutocompleteCalled);
@@ -298,10 +298,10 @@ suite('SearchboxThumbnails', () => {
 
     lensOverlayElement = document.createElement('lens-overlay-app');
     document.body.appendChild(lensOverlayElement);
-    await waitAfterNextRender(lensOverlayElement);
+    await waitAfterNextRender();
 
     testBrowserProxy.page.shouldShowContextualSearchBox(true);
-    await waitAfterNextRender(lensOverlayElement);
+    await waitAfterNextRender();
 
     lensSearchbox = lensOverlayElement.$.searchbox;
     await microtasksFinished();
@@ -572,16 +572,16 @@ suite('SearchboxMotionTweaks', () => {
 
     lensOverlayElement = document.createElement('lens-overlay-app');
     document.body.appendChild(lensOverlayElement);
-    await waitAfterNextRender(lensOverlayElement);
+    await waitAfterNextRender();
 
     testBrowserProxy.page.shouldShowContextualSearchBox(true);
-    await waitAfterNextRender(lensOverlayElement);
+    await waitAfterNextRender();
   });
 
   test('GhostLoaderHiddenWhenDropdownVisible', async () => {
     // Simulate focus to show ghost loader
     lensOverlayElement.$.searchbox.fire('focusin');
-    await waitAfterNextRender(lensOverlayElement);
+    await waitAfterNextRender();
 
     // Assert ghost loader is visible
     const ghostLoader = lensOverlayElement.shadowRoot.querySelector(
@@ -594,7 +594,7 @@ suite('SearchboxMotionTweaks', () => {
 
     // Simulate dropdown becoming visible
     lensOverlayElement.$.searchbox.dropdownIsVisible = true;
-    await waitAfterNextRender(lensOverlayElement);
+    await waitAfterNextRender();
 
     // Verify ghost loader becomes hidden
     assertFalse(isVisible(ghostLoader));

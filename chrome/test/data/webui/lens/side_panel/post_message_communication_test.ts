@@ -10,8 +10,7 @@ import {browserProxyFactory} from 'chrome-untrusted://lens/lens_side_panel.mojom
 import {MessageType, ParamType, PostMessageReceiver} from 'chrome-untrusted://lens/side_panel/post_message_communication.js';
 import {assertDeepEquals, assertEquals} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {MockTimer} from 'chrome-untrusted://webui-test/mock_timer.js';
-
-import {flushTasks} from '../utils/polymer_test_util.js';
+import {microtasksFinished} from 'chrome-untrusted://webui-test/test_util.js';
 
 import {TestLensSidePanelPageHandler} from './test_side_panel_browser_proxy.js';
 
@@ -134,7 +133,7 @@ suite('PostMessageCommunication', () => {
 
     // Call onSendMessage to simulate a message being sent from the browser.
     pageRemote.sendClientMessageToAim(message);
-    await flushTasks();
+    await microtasksFinished();
 
     // Verify that the message was sent to the iframe.
     assertDeepEquals(message, receivedMessage);

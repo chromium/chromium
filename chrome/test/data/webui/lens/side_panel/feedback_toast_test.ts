@@ -13,7 +13,7 @@ import {loadTimeData} from 'chrome-untrusted://resources/js/load_time_data.js';
 import {assertFalse, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {isVisible} from 'chrome-untrusted://webui-test/test_util.js';
 
-import {waitAfterNextRender} from '../utils/polymer_test_util.js';
+import {waitAfterNextRender} from '../utils/render_utils.js';
 
 import {TestLensSidePanelPageHandler} from './test_side_panel_browser_proxy.js';
 
@@ -81,7 +81,7 @@ suite('FeedbackToast', () => {
   test('FeedbackToastDoesNotShowWhenDisabled', async () => {
     loadTimeData.overrideValues({'newFeedbackEnabled': false});
     callbackRouterRemote.setIsLoadingResults(false);
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
 
     assertFalse(isRendered(getFeedbackToast()));
   });
@@ -92,7 +92,7 @@ suite('FeedbackToast', () => {
 
   test('ShowFeedbackToastOnLoadFinished', async () => {
     callbackRouterRemote.setIsLoadingResults(false);
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
 
     assertTrue(isRendered(getFeedbackToast()));
   });
@@ -100,18 +100,18 @@ suite('FeedbackToast', () => {
 
   test('HideFeedbackToastOnNewLoad', async () => {
     callbackRouterRemote.setIsLoadingResults(false);
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
 
     assertTrue(isRendered(getFeedbackToast()));
 
     callbackRouterRemote.setIsLoadingResults(true);
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
     assertFalse(isRendered(getFeedbackToast()));
   });
 
   test('HideFeedbackToastOnCloseButtonClick', async () => {
     callbackRouterRemote.setIsLoadingResults(false);
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
     assertTrue(isRendered(getFeedbackToast()));
 
     // Click the close button, which should hide the feedback toast.
@@ -121,14 +121,14 @@ suite('FeedbackToast', () => {
     assertTrue(closeButton !== null);
     closeButton.click();
 
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
     assertFalse(isRendered(getFeedbackToast()));
   });
 
   test('SendFeedbackButtonClickCallsHandler', async () => {
     // Show the toast first.
     callbackRouterRemote.setIsLoadingResults(false);
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
     assertTrue(isRendered(getFeedbackToast()));
 
     // Click the send feedback button.
@@ -146,12 +146,12 @@ suite('FeedbackToast', () => {
   test('MessageToastHidesFeedbackToast', async () => {
     // Show the feedback toast first.
     callbackRouterRemote.setIsLoadingResults(false);
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
     assertTrue(isRendered(getFeedbackToast()));
 
     // Show a message toast.
     callbackRouterRemote.showToast('Test message');
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
 
     // Feedback toast should be hidden.
     assertFalse(isRendered(getFeedbackToast()));
@@ -161,18 +161,18 @@ suite('FeedbackToast', () => {
   test('FeedbackToastReshowsAfterMessageToastHidesAutomatically', async () => {
     // Show the feedback toast first.
     callbackRouterRemote.setIsLoadingResults(false);
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
     assertTrue(isRendered(getFeedbackToast()));
 
     // Show a message toast.
     callbackRouterRemote.showToast('Test message');
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
     assertFalse(isRendered(getFeedbackToast()));
     assertTrue(isRendered(getMessageToast()));
 
     // Call the timeout.
     reshowFeedbackToastCallback();
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
 
     // Feedback toast should reappear.
     assertTrue(isRendered(getFeedbackToast()));
@@ -183,18 +183,18 @@ suite('FeedbackToast', () => {
       'FeedbackToastReshowsImmediatelyAfterMessageToastDismissed', async () => {
         // Show the feedback toast first.
         callbackRouterRemote.setIsLoadingResults(false);
-        await waitAfterNextRender(lensSidePanelElement);
+        await waitAfterNextRender();
         assertTrue(isRendered(getFeedbackToast()));
 
         // Show a message toast.
         callbackRouterRemote.showToast('Test message');
-        await waitAfterNextRender(lensSidePanelElement);
+        await waitAfterNextRender();
         assertFalse(isRendered(getFeedbackToast()));
         assertTrue(isRendered(getMessageToast()));
 
         // Dismiss the message toast.
         lensSidePanelElement.$.messageToastDismissButton.click();
-        await waitAfterNextRender(lensSidePanelElement);
+        await waitAfterNextRender();
 
         // Feedback toast should reappear immediately.
         assertTrue(isRendered(getFeedbackToast()));
@@ -204,7 +204,7 @@ suite('FeedbackToast', () => {
   test('FeedbackToastDoesNotReshowIfDismissedByUser', async () => {
     // Show the feedback toast first.
     callbackRouterRemote.setIsLoadingResults(false);
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
     assertTrue(isRendered(getFeedbackToast()));
 
     // Click the close button, which should hide the feedback toast.
@@ -213,18 +213,18 @@ suite('FeedbackToast', () => {
             'cr-icon-button');
     assertTrue(closeButton !== null);
     closeButton.click();
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
     assertFalse(isRendered(getFeedbackToast()));
 
     // Show a message toast.
     callbackRouterRemote.showToast('Test message');
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
     assertFalse(isRendered(getFeedbackToast()));
     assertTrue(isRendered(getMessageToast()));
 
     // Call the timeout.
     reshowFeedbackToastCallback();
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
 
     // Feedback toast should not reappear.
     assertFalse(isRendered(getFeedbackToast()));
@@ -233,7 +233,7 @@ suite('FeedbackToast', () => {
   test('FinishingLoadResetsDismissedStateAndShowsFeedbackToast', async () => {
     // Show the feedback toast first.
     callbackRouterRemote.setIsLoadingResults(false);
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
     assertTrue(isRendered(getFeedbackToast()));
 
     // Click the close button, which should hide the feedback toast.
@@ -242,16 +242,16 @@ suite('FeedbackToast', () => {
             'cr-icon-button');
     assertTrue(closeButton !== null);
     closeButton.click();
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
     assertFalse(isRendered(getFeedbackToast()));
 
     // Start and finish a new load.
     callbackRouterRemote.setIsLoadingResults(true);
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
     assertFalse(isRendered(getFeedbackToast()));
 
     callbackRouterRemote.setIsLoadingResults(false);
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
 
     // Feedback toast should reappear because the dismissed state was reset on
     // load finish.
@@ -319,14 +319,14 @@ suite('FeedbackToastUpdated', () => {
   test('ShowFeedbackToastOnLoadFinishedWithDelay', async () => {
     callbackRouterRemote.setIsLoadingResults(false);
     await callbackRouterRemote.$.flushForTesting();
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
 
     // Toast should not be visible immediately.
     assertFalse(isRendered(getFeedbackToast()));
 
     // Call the timeout.
     showFeedbackToastCallback();
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
 
     // Feedback toast should appear.
     assertTrue(isRendered(getFeedbackToast()));
@@ -336,14 +336,14 @@ suite('FeedbackToastUpdated', () => {
     // Show the feedback toast first.
     callbackRouterRemote.setIsLoadingResults(false);
     await callbackRouterRemote.$.flushForTesting();
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
 
     // Toast should not be visible immediately.
     assertFalse(isRendered(getFeedbackToast()));
 
     // Call the timeout.
     showFeedbackToastCallback();
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
 
     // Feedback toast should appear.
     assertTrue(isRendered(getFeedbackToast()));
@@ -354,7 +354,7 @@ suite('FeedbackToastUpdated', () => {
             'cr-icon-button');
     assertTrue(closeButton !== null);
     closeButton.click();
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
     assertFalse(isRendered(getFeedbackToast()));
 
     // Reset the show feedback toast callback.
@@ -363,9 +363,9 @@ suite('FeedbackToastUpdated', () => {
     // Changing to AIM results should reshow the toast.
     callbackRouterRemote.aimResultsChanged(true);
     await callbackRouterRemote.$.flushForTesting();
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
     showFeedbackToastCallback();
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
     assertTrue(isRendered(getFeedbackToast()));
   });
 
@@ -373,13 +373,13 @@ suite('FeedbackToastUpdated', () => {
     // Show the feedback toast first.
     callbackRouterRemote.setIsLoadingResults(false);
     await callbackRouterRemote.$.flushForTesting();
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
     // Toast should not be visible immediately.
     assertFalse(isRendered(getFeedbackToast()));
 
     // Call the timeout.
     showFeedbackToastCallback();
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
 
     // Feedback toast should appear.
     assertTrue(isRendered(getFeedbackToast()));
@@ -390,7 +390,7 @@ suite('FeedbackToastUpdated', () => {
             'cr-icon-button');
     assertTrue(closeButton !== null);
     closeButton.click();
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
     assertFalse(isRendered(getFeedbackToast()));
 
     // Reset the show feedback toast callback.
@@ -400,9 +400,9 @@ suite('FeedbackToastUpdated', () => {
     // Focusing the results frame should reshow the toast.
     callbackRouterRemote.focusResultsFrame();
     await callbackRouterRemote.$.flushForTesting();
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
     showFeedbackToastCallback();
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
     assertTrue(isRendered(getFeedbackToast()));
   });
 });

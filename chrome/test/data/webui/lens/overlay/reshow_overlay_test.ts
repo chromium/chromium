@@ -13,7 +13,7 @@ import {assertFalse, assertTrue} from 'chrome-untrusted://webui-test/chai_assert
 import {eventToPromise} from 'chrome-untrusted://webui-test/test_util.js';
 
 import {fakeScreenshotBitmap, waitForScreenshotRendered} from '../utils/image_utils.js';
-import {waitAfterNextRender} from '../utils/polymer_test_util.js';
+import {waitAfterNextRender} from '../utils/render_utils.js';
 
 import {TestLensOverlayBrowserProxy} from './test_overlay_browser_proxy.js';
 
@@ -25,8 +25,8 @@ suite('ReshowOverlay', function() {
   async function waitForScreenshotResize(): Promise<void> {
     // The first render triggers the ResizeObserver. The second runs the
     // requestAnimationFrame callback queued by the ResizeObserver.
-    await waitAfterNextRender(selectionOverlayElement);
-    await waitAfterNextRender(selectionOverlayElement);
+    await waitAfterNextRender();
+    await waitAfterNextRender();
   }
 
   setup(async () => {
@@ -52,8 +52,8 @@ suite('ReshowOverlay', function() {
     document.body.appendChild(selectionOverlayElement);
     selectionOverlayElement.$.selectionOverlay.style.width = '100%';
     selectionOverlayElement.$.selectionOverlay.style.height = '100%';
-    await waitAfterNextRender(selectionOverlayElement);
-    return waitAfterNextRender(selectionOverlayElement);
+    await waitAfterNextRender();
+    return waitAfterNextRender();
   });
 
   test('verify screenshotDataReceived with side panel open', async () => {

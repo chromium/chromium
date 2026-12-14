@@ -11,7 +11,7 @@ import {loadTimeData} from 'chrome-untrusted://resources/js/load_time_data.js';
 import {assertFalse, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {isVisible} from 'chrome-untrusted://webui-test/test_util.js';
 
-import {waitAfterNextRender} from '../utils/polymer_test_util.js';
+import {waitAfterNextRender} from '../utils/render_utils.js';
 
 import {TestLensSidePanelPageHandler} from './test_side_panel_browser_proxy.js';
 
@@ -34,7 +34,7 @@ suite('ErrorPage', () => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     lensSidePanelElement = document.createElement('lens-side-panel-app');
     document.body.appendChild(lensSidePanelElement);
-    return waitAfterNextRender(lensSidePanelElement);
+    return waitAfterNextRender();
   });
 
   test('ErrorPageIsNotVisibleByDefault', () => {
@@ -44,12 +44,12 @@ suite('ErrorPage', () => {
   test('ErrorPageIsVisibleAndHiddenAfterCallback', async () => {
     callbackRouterRemote.setShowErrorPage(
         true, SidePanelResultStatus.kErrorPageShownOffline);
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
     assertTrue(isVisible(lensSidePanelElement.$.errorPage));
 
     callbackRouterRemote.setShowErrorPage(
         false, SidePanelResultStatus.kResultShown);
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
     assertFalse(isVisible(lensSidePanelElement.$.errorPage));
   });
 
@@ -57,12 +57,12 @@ suite('ErrorPage', () => {
     callbackRouterRemote.setIsLoadingResults(true);
     callbackRouterRemote.setShowErrorPage(
         true, SidePanelResultStatus.kErrorPageShownOffline);
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
     assertTrue(isVisible(lensSidePanelElement.$.errorPage));
 
     callbackRouterRemote.setShowErrorPage(
         false, SidePanelResultStatus.kResultShown);
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
     assertFalse(isVisible(lensSidePanelElement.$.errorPage));
   });
 
@@ -70,7 +70,7 @@ suite('ErrorPage', () => {
     loadTimeData.overrideValues({'enableErrorPage': false});
     callbackRouterRemote.setShowErrorPage(
         true, SidePanelResultStatus.kErrorPageShownOffline);
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
     assertFalse(isVisible(lensSidePanelElement.$.errorPage));
   });
 });

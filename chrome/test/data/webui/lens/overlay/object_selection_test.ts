@@ -15,9 +15,9 @@ import {loadTimeData} from 'chrome-untrusted://resources/js/load_time_data.js';
 import {assertEquals} from 'chrome-untrusted://webui-test/chai_assert.js';
 import type {MetricsTracker} from 'chrome-untrusted://webui-test/metrics_test_support.js';
 import {fakeMetricsPrivate} from 'chrome-untrusted://webui-test/metrics_test_support.js';
+import {microtasksFinished} from 'chrome-untrusted://webui-test/test_util.js';
 
 import {assertBoxesWithinThreshold, createObject} from '../utils/object_utils.js';
-import {flushTasks} from '../utils/polymer_test_util.js';
 import {simulateClick} from '../utils/selection_utils.js';
 
 import {TestLensOverlayBrowserProxy} from './test_overlay_browser_proxy.js';
@@ -53,7 +53,7 @@ suite('ObjectSelection', function() {
     selectionOverlayElement.$.selectionOverlay.style.width = '100%';
     selectionOverlayElement.$.selectionOverlay.style.height = '100%';
     metrics = fakeMetricsPrivate();
-    await flushTasks();
+    await microtasksFinished();
     await addObjects();
   });
 
@@ -84,7 +84,7 @@ suite('ObjectSelection', function() {
                     i.toString(), normalizedBox(rect),
                     /*includeSegmentationMask=*/ i === 0));
     callbackRouterRemote.objectsReceived(objects);
-    return flushTasks();
+    return microtasksFinished();
   }
 
   function getRenderedObjects() {

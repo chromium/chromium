@@ -10,8 +10,9 @@ import type {LensOverlayAppElement} from 'chrome-untrusted://lens-overlay/lens_o
 import {assertEquals, assertFalse, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import type {MetricsTracker} from 'chrome-untrusted://webui-test/metrics_test_support.js';
 import {fakeMetricsPrivate} from 'chrome-untrusted://webui-test/metrics_test_support.js';
+import {microtasksFinished} from 'chrome-untrusted://webui-test/test_util.js';
 
-import {waitAfterNextRender, waitBeforeNextRender} from '../utils/polymer_test_util.js';
+import {waitAfterNextRender} from '../utils/render_utils.js';
 
 import {TestLensOverlayBrowserProxy} from './test_overlay_browser_proxy.js';
 
@@ -33,7 +34,7 @@ suite('OverlayFeedbackButton', () => {
     await testBrowserProxy.handler.whenCalled('getOverlayInvocationSource');
     document.body.appendChild(lensOverlayElement);
     metrics = fakeMetricsPrivate();
-    return waitBeforeNextRender(lensOverlayElement);
+    return microtasksFinished();
   });
 
   test('verify clicking more options toggles more options menu', async () => {
@@ -41,10 +42,10 @@ suite('OverlayFeedbackButton', () => {
     const moreOptionsMenu = lensOverlayElement.$.moreOptionsMenu;
     assertEquals(window.getComputedStyle(moreOptionsMenu).display, 'none');
     lensOverlayElement.$.moreOptionsButton.click();
-    await waitAfterNextRender(lensOverlayElement);
+    await waitAfterNextRender();
     assertEquals(window.getComputedStyle(moreOptionsMenu).display, 'flex');
     lensOverlayElement.$.moreOptionsButton.click();
-    await waitAfterNextRender(lensOverlayElement);
+    await waitAfterNextRender();
     assertEquals(window.getComputedStyle(moreOptionsMenu).display, 'none');
   });
 
@@ -140,14 +141,14 @@ suite('OverlayFeedbackButton', () => {
       async () => {
         const moreOptionsMenu = lensOverlayElement.$.moreOptionsMenu;
         lensOverlayElement.$.moreOptionsButton.click();
-        await waitAfterNextRender(lensOverlayElement);
+        await waitAfterNextRender();
         assertEquals(window.getComputedStyle(moreOptionsMenu).display, 'flex');
         assertTrue(lensOverlayElement.getMoreOptionsMenuVisibleForTesting());
 
         lensOverlayElement.$.moreOptions.dispatchEvent(new FocusEvent(
             'focusout',
             {bubbles: true, relatedTarget: lensOverlayElement.$.closeButton}));
-        await waitAfterNextRender(lensOverlayElement);
+        await waitAfterNextRender();
         assertEquals(window.getComputedStyle(moreOptionsMenu).display, 'none');
         assertFalse(lensOverlayElement.getMoreOptionsMenuVisibleForTesting());
       });
@@ -156,7 +157,7 @@ suite('OverlayFeedbackButton', () => {
       'verify focus leaving the overlay closes more options menu', async () => {
         const moreOptionsMenu = lensOverlayElement.$.moreOptionsMenu;
         lensOverlayElement.$.moreOptionsButton.click();
-        await waitAfterNextRender(lensOverlayElement);
+        await waitAfterNextRender();
         assertEquals(window.getComputedStyle(moreOptionsMenu).display, 'flex');
         assertTrue(lensOverlayElement.getMoreOptionsMenuVisibleForTesting());
 
@@ -165,7 +166,7 @@ suite('OverlayFeedbackButton', () => {
         // focus leaves the document entirely.
         lensOverlayElement.$.moreOptions.dispatchEvent(
             new FocusEvent('focusout', {bubbles: true, relatedTarget: null}));
-        await waitAfterNextRender(lensOverlayElement);
+        await waitAfterNextRender();
         assertEquals(window.getComputedStyle(moreOptionsMenu).display, 'none');
         assertFalse(lensOverlayElement.getMoreOptionsMenuVisibleForTesting());
       });
@@ -175,7 +176,7 @@ suite('OverlayFeedbackButton', () => {
       async () => {
         const moreOptionsMenu = lensOverlayElement.$.moreOptionsMenu;
         lensOverlayElement.$.moreOptionsButton.click();
-        await waitAfterNextRender(lensOverlayElement);
+        await waitAfterNextRender();
         assertEquals(window.getComputedStyle(moreOptionsMenu).display, 'flex');
         assertTrue(lensOverlayElement.getMoreOptionsMenuVisibleForTesting());
 
@@ -185,7 +186,7 @@ suite('OverlayFeedbackButton', () => {
         assertTrue(!!menuItem);
         lensOverlayElement.$.moreOptions.dispatchEvent(new FocusEvent(
             'focusout', {bubbles: true, relatedTarget: menuItem}));
-        await waitAfterNextRender(lensOverlayElement);
+        await waitAfterNextRender();
         assertEquals(window.getComputedStyle(moreOptionsMenu).display, 'flex');
         assertTrue(lensOverlayElement.getMoreOptionsMenuVisibleForTesting());
       });

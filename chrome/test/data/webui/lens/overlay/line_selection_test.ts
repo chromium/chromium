@@ -16,7 +16,7 @@ import {loadTimeData} from 'chrome-untrusted://resources/js/load_time_data.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {microtasksFinished} from 'chrome-untrusted://webui-test/test_util.js';
 
-import {flushTasks, waitAfterNextRender} from '../utils/polymer_test_util.js';
+import {waitAfterNextRender} from '../utils/render_utils.js';
 
 const TEST_WIDTH = 800;
 const TEST_HEIGHT = 500;
@@ -112,7 +112,7 @@ suite('LineSelection', () => {
     document.body.appendChild(el);
     // Set after connecting to mirror Lit property binding timing.
     el.lineSelectionForTouchEnabled = lineSelectionForTouchEnabled;
-    await waitAfterNextRender(el);
+    await waitAfterNextRender();
     return el;
   }
 
@@ -182,7 +182,7 @@ suite('LineSelection', () => {
     postSelectionRenderer.style.width = `${TEST_WIDTH}px`;
     postSelectionRenderer.style.height = `${TEST_HEIGHT}px`;
     document.body.appendChild(postSelectionRenderer);
-    await waitAfterNextRender(postSelectionRenderer);
+    await waitAfterNextRender();
   });
 
   test('LineSelectionEnabled_TriggersPolylineSelection', () => {
@@ -301,8 +301,8 @@ suite('LineSelection', () => {
 
     fakeSelectionHandler.triggerMultiRegionSelectionUpdated(regions);
     postSelectionRenderer.activeRegionId = 'region-a';
-    await flushTasks();
-    await waitAfterNextRender(postSelectionRenderer);
+    await microtasksFinished();
+    await waitAfterNextRender();
 
     // Verify static region cutout for poly-static is rendered with has-polyline
     // attribute set

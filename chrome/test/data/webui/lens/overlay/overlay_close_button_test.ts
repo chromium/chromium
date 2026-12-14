@@ -6,8 +6,7 @@ import 'chrome-untrusted://lens-overlay/lens_overlay_app.js';
 
 import {BrowserProxyImpl} from 'chrome-untrusted://lens-overlay/browser_proxy.js';
 import type {LensOverlayAppElement} from 'chrome-untrusted://lens-overlay/lens_overlay_app.js';
-
-import {waitBeforeNextRender} from '../utils/polymer_test_util.js';
+import {microtasksFinished} from 'chrome-untrusted://webui-test/test_util.js';
 
 import {TestLensOverlayBrowserProxy} from './test_overlay_browser_proxy.js';
 
@@ -26,7 +25,7 @@ suite('OverlayCloseButton', () => {
 
     lensOverlayElement = document.createElement('lens-overlay-app');
     document.body.appendChild(lensOverlayElement);
-    return waitBeforeNextRender(lensOverlayElement);
+    return microtasksFinished();
   });
 
   test('verify clicking close button calls browser proxy', () => {

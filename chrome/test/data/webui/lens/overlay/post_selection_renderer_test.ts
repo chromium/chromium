@@ -17,7 +17,7 @@ import {fakeMetricsPrivate} from 'chrome-untrusted://webui-test/metrics_test_sup
 import {isVisible} from 'chrome-untrusted://webui-test/test_util.js';
 
 import {assertPixelsWithinThreshold, assertWithinThreshold} from '../utils/object_utils.js';
-import {waitAfterNextRender} from '../utils/polymer_test_util.js';
+import {waitAfterNextRender} from '../utils/render_utils.js';
 
 import {TestLensOverlayBrowserProxy} from './test_overlay_browser_proxy.js';
 
@@ -59,14 +59,14 @@ suite('PostSelectionRenderer', () => {
     metrics = fakeMetricsPrivate();
 
     document.body.appendChild(postSelectionRenderer);
-    return waitAfterNextRender(postSelectionRenderer);
+    return waitAfterNextRender();
   });
 
   async function triggerPostSelectionRender(
       boundingBox: PostSelectionBoundingBox): Promise<void> {
     document.dispatchEvent(
         new CustomEvent('render-post-selection', {detail: boundingBox}));
-    return waitAfterNextRender(postSelectionRenderer);
+    return waitAfterNextRender();
   }
 
   // Drags on a corner by xOffset horizontal pixels and yOffset vertical pixels.
@@ -214,7 +214,7 @@ suite('PostSelectionRenderer', () => {
     assertTrue(isVisible(postSelectionRenderer.$.postSelection));
 
     postSelectionRenderer.clearSelection();
-    await waitAfterNextRender(postSelectionRenderer);
+    await waitAfterNextRender();
     assertFalse(isVisible(postSelectionRenderer.$.postSelection));
   });
 
@@ -604,7 +604,7 @@ suite('PostSelectionRenderer', () => {
       height: normalizeY(70),
     });
     postSelectionRenderer.hideHandles = true;
-    await waitAfterNextRender(postSelectionRenderer);
+    await waitAfterNextRender();
 
     const corners = postSelectionRenderer.shadowRoot.querySelector<HTMLElement>(
         '#selectionCorners')!;
@@ -640,7 +640,7 @@ suite('PostSelectionRenderer', () => {
     assertTrue(isVisible(postSelectionRenderer.$.postSelection));
 
     callbackRouterRemote.clearAllSelections();
-    await waitAfterNextRender(postSelectionRenderer);
+    await waitAfterNextRender();
     assertFalse(isVisible(postSelectionRenderer.$.postSelection));
   });
 
@@ -658,7 +658,7 @@ suite('PostSelectionRenderer', () => {
       rotation: 0.0,
       coordinateType: 1,
     });
-    await waitAfterNextRender(postSelectionRenderer);
+    await waitAfterNextRender();
     assertTrue(isVisible(postSelectionRenderer.$.postSelection));
   });
 
@@ -673,47 +673,47 @@ suite('PostSelectionRenderer', () => {
       rotation: 0.0,
       coordinateType: 1,
     });
-    await waitAfterNextRender(postSelectionRenderer);
+    await waitAfterNextRender();
     assertPostSelectionRender(0.10, 0.05, 0.20, 0.10);
 
     // Up or right arrow on top left corner should move left edge right.
     simulateChange('topLeft', 1);
-    await waitAfterNextRender(postSelectionRenderer);
+    await waitAfterNextRender();
     assertPostSelectionRender(0.11, 0.05, 0.19, 0.10);
 
     // Up or right arrow on top right corner should move top edge up.
     simulateChange('topRight', 1);
-    await waitAfterNextRender(postSelectionRenderer);
+    await waitAfterNextRender();
     assertPostSelectionRender(0.11, 0.04, 0.19, 0.11);
 
     // Up or right arrow on bottom right corner should move right edge right.
     simulateChange('bottomRight', 1);
-    await waitAfterNextRender(postSelectionRenderer);
+    await waitAfterNextRender();
     assertPostSelectionRender(0.11, 0.04, 0.20, 0.11);
 
     // Up or right arrow on bottom left corner should move bottom edge up.
     simulateChange('bottomLeft', 1);
-    await waitAfterNextRender(postSelectionRenderer);
+    await waitAfterNextRender();
     assertPostSelectionRender(0.11, 0.04, 0.20, 0.10);
 
     // Down or left arrow on top left corner should move left edge left.
     simulateChange('topLeft', -1);
-    await waitAfterNextRender(postSelectionRenderer);
+    await waitAfterNextRender();
     assertPostSelectionRender(0.10, 0.04, 0.21, 0.10);
 
     // Down or left arrow on top right corner should move top edge down.
     simulateChange('topRight', -1);
-    await waitAfterNextRender(postSelectionRenderer);
+    await waitAfterNextRender();
     assertPostSelectionRender(0.10, 0.05, 0.21, 0.09);
 
     // Down or left arrow on bottom right corner should move right edge left.
     simulateChange('bottomRight', -1);
-    await waitAfterNextRender(postSelectionRenderer);
+    await waitAfterNextRender();
     assertPostSelectionRender(0.10, 0.05, 0.20, 0.09);
 
     // Down or left arrow on bottom left corner should move bottom edge down.
     simulateChange('bottomLeft', -1);
-    await waitAfterNextRender(postSelectionRenderer);
+    await waitAfterNextRender();
     assertPostSelectionRender(0.10, 0.05, 0.20, 0.10);
   });
 
@@ -728,49 +728,49 @@ suite('PostSelectionRenderer', () => {
       rotation: 0.0,
       coordinateType: 1,
     });
-    await waitAfterNextRender(postSelectionRenderer);
+    await waitAfterNextRender();
     assertPostSelectionRender(0.005, 0.008, 0.99, 0.984);
 
     // Down or left arrow on top left corner should not move left edge past 0.
     simulateChange('topLeft', -1);
-    await waitAfterNextRender(postSelectionRenderer);
+    await waitAfterNextRender();
     assertPostSelectionRender(0.005, 0.008, 0.99, 0.984);
 
     // Up or right arrow on top right corner should not move top edge past 0.
     simulateChange('topRight', 1);
-    await waitAfterNextRender(postSelectionRenderer);
+    await waitAfterNextRender();
     assertPostSelectionRender(0.005, 0.008, 0.99, 0.984);
 
     // Up or right arrow on bottom right corner should not move right edge
     // past 1.
     simulateChange('bottomRight', 1);
-    await waitAfterNextRender(postSelectionRenderer);
+    await waitAfterNextRender();
     assertPostSelectionRender(0.005, 0.008, 0.99, 0.984);
 
     // Down or left arrow on bottom left corner should not move bottom edge
     // past 1.
     simulateChange('bottomLeft', -1);
-    await waitAfterNextRender(postSelectionRenderer);
+    await waitAfterNextRender();
     assertPostSelectionRender(0.005, 0.008, 0.99, 0.984);
 
     // Up or right arrow on top left corner should move left edge right.
     simulateChange('topLeft', 1);
-    await waitAfterNextRender(postSelectionRenderer);
+    await waitAfterNextRender();
     assertPostSelectionRender(0.02, 0.008, 0.975, 0.984);
 
     // Down or left arrow on top left corner should move top edge down.
     simulateChange('topRight', -1);
-    await waitAfterNextRender(postSelectionRenderer);
+    await waitAfterNextRender();
     assertPostSelectionRender(0.02, 0.016, 0.975, 0.976);
 
     // Down or left arrow on bottom right corner should move right edge left.
     simulateChange('bottomRight', -1);
-    await waitAfterNextRender(postSelectionRenderer);
+    await waitAfterNextRender();
     assertPostSelectionRender(0.02, 0.016, 0.97, 0.976);
 
     // Up or right arrow on bottom left corner should move bottom edge up.
     simulateChange('bottomLeft', 1);
-    await waitAfterNextRender(postSelectionRenderer);
+    await waitAfterNextRender();
     assertPostSelectionRender(0.02, 0.016, 0.97, 0.968);
   });
 });

@@ -13,7 +13,7 @@ import {fakeMetricsPrivate} from 'chrome-untrusted://webui-test/metrics_test_sup
 import {hasStyle} from 'chrome-untrusted://webui-test/test_util.js';
 
 import {fakeScreenshotBitmap, waitForScreenshotRendered} from '../utils/image_utils.js';
-import {waitAfterNextRender} from '../utils/polymer_test_util.js';
+import {waitAfterNextRender} from '../utils/render_utils.js';
 
 import {TestLensOverlayBrowserProxy} from './test_overlay_browser_proxy.js';
 
@@ -22,7 +22,7 @@ suite('OverlayScreenshot', () => {
   let lensOverlayElement: LensOverlayAppElement;
   let metrics: MetricsTracker;
 
-  setup(() => {
+  setup(async () => {
     // Resetting the HTML needs to be the first thing we do in setup to
     // guarantee that any singleton instances don't change while any UI is still
     // attached to the DOM.
@@ -39,8 +39,8 @@ suite('OverlayScreenshot', () => {
 
     lensOverlayElement = document.createElement('lens-overlay-app');
     document.body.appendChild(lensOverlayElement);
-    waitAfterNextRender(lensOverlayElement);
-    return assertEquals(1, metrics.count('Lens.Overlay.TimeToWebUIReady'));
+    await waitAfterNextRender();
+    assertEquals(1, metrics.count('Lens.Overlay.TimeToWebUIReady'));
   });
 
   // Verify selection overlay is hidden until screenshot data URI is received
@@ -81,7 +81,7 @@ suite('OverlayScreenshot', () => {
     testBrowserProxy.page.screenshotDataReceived(
         fakeScreenshotBitmap(), /*isSidePanelOpen=*/ true);
     await waitForScreenshotRendered(selectionOverlayBeforeScreenshot);
-    await waitAfterNextRender(lensOverlayElement);
+    await waitAfterNextRender();
 
     const appContainer =
         lensOverlayElement.shadowRoot.querySelector('.app-container');

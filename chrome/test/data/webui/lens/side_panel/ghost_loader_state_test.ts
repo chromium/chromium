@@ -12,7 +12,7 @@ import {loadTimeData} from 'chrome-untrusted://resources/js/load_time_data.js';
 import {assertFalse, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {isVisible} from 'chrome-untrusted://webui-test/test_util.js';
 
-import {waitAfterNextRender} from '../utils/polymer_test_util.js';
+import {waitAfterNextRender} from '../utils/render_utils.js';
 
 import {TestLensSidePanelPageHandler} from './test_side_panel_browser_proxy.js';
 
@@ -49,7 +49,7 @@ suite('GhostLoaderState', () => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     lensSidePanelElement = document.createElement('lens-side-panel-app');
     document.body.appendChild(lensSidePanelElement);
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
   });
 
   test('hide ghost loader', async () => {
@@ -57,12 +57,12 @@ suite('GhostLoaderState', () => {
     const ghostLoader = lensSidePanelElement.shadowRoot
                             .querySelector<SearchboxGhostLoaderElement>(
                                 'cr-searchbox-ghost-loader')!;
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
     assertTrue(isVisible(ghostLoader));
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
     // Notify side panel to hide ghost loader.
     pageRemote.suppressGhostLoader();
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
     assertFalse(isVisible(ghostLoader));
   });
 
@@ -72,7 +72,7 @@ suite('GhostLoaderState', () => {
                                 'cr-searchbox-ghost-loader')!;
     ghostLoader.showErrorStateForTesting();
     lensSidePanelElement.makeGhostLoaderVisibleForTesting();
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
     assertTrue(isVisible(ghostLoader.shadowRoot.getElementById('errorState')));
     // Notify side panel to reset the ghost loader to loading state.
     assertTrue(isVisible(lensSidePanelElement.$.searchbox));
@@ -83,7 +83,7 @@ suite('GhostLoaderState', () => {
       detail: {inputValue: ''},
     }));
 
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
     // Ghost loader should show on true empty input.
     assertTrue(isVisible(getSearchboxGhostLoaderElement()));
 
@@ -93,7 +93,7 @@ suite('GhostLoaderState', () => {
       detail: {inputValue: '    '},
     }));
 
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
     // Ghost loader should not show when input is only whitespace.
     assertFalse(isVisible(getSearchboxGhostLoaderElement()));
   });
@@ -104,13 +104,13 @@ suite('GhostLoaderState', () => {
                                 'cr-searchbox-ghost-loader')!;
     ghostLoader.showErrorStateForTesting();
     lensSidePanelElement.makeGhostLoaderVisibleForTesting();
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
     assertTrue(isVisible(ghostLoader.shadowRoot.getElementById('errorState')));
     // Click into the searchbox.
     lensSidePanelElement.$.searchbox.fire(
         'query-autocomplete', {inputValue: ''});
 
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
     // State should be switched back to loading state clicking into searchbox.
     assertTrue(isVisible(getSearchboxGhostLoaderElement()));
   });

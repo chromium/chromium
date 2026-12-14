@@ -12,11 +12,11 @@ import type {LensOverlayAppElement} from 'chrome-untrusted://lens-overlay/lens_o
 import type {SelectionOverlayElement} from 'chrome-untrusted://lens-overlay/selection_overlay.js';
 import {loadTimeData} from 'chrome-untrusted://resources/js/load_time_data.js';
 import {assertEquals, assertFalse, assertStringContains, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
-import {isVisible} from 'chrome-untrusted://webui-test/test_util.js';
+import {isVisible, microtasksFinished} from 'chrome-untrusted://webui-test/test_util.js';
 
 import {fakeScreenshotBitmap, waitForScreenshotRendered} from '../utils/image_utils.js';
 import {createObject} from '../utils/object_utils.js';
-import {flushTasks, waitAfterNextRender} from '../utils/polymer_test_util.js';
+import {waitAfterNextRender} from '../utils/render_utils.js';
 import {simulateStartDrag} from '../utils/selection_utils.js';
 import {createLine, createParagraph, createText, createWord} from '../utils/text_utils.js';
 
@@ -58,7 +58,7 @@ suite('OverlayCursor', () => {
 
     lensOverlayElement = document.createElement('lens-overlay-app');
     document.body.appendChild(lensOverlayElement);
-    await waitAfterNextRender(lensOverlayElement);
+    await waitAfterNextRender();
 
     selectionOverlayElement = lensOverlayElement.$.selectionOverlay;
     cursorTooltip = lensOverlayElement.$.cursorTooltip;
@@ -74,7 +74,7 @@ suite('OverlayCursor', () => {
     // viewport.
     selectionOverlayElement.$.selectionOverlay.style.width = '100%';
     selectionOverlayElement.$.selectionOverlay.style.height = '100%';
-    await waitAfterNextRender(lensOverlayElement);
+    await waitAfterNextRender();
 
     await addWords();
     await addObjects();
@@ -105,7 +105,7 @@ suite('OverlayCursor', () => {
       ]),
     ]);
     callbackRouterRemote.textReceived(text);
-    return flushTasks();
+    return microtasksFinished();
   }
 
   function addObjects(): Promise<void> {
@@ -118,7 +118,7 @@ suite('OverlayCursor', () => {
                 (rect, i) => createObject(
                     i.toString(), normalizedBox(rect), /*isMaskClick=*/ true));
     callbackRouterRemote.objectsReceived(objects);
-    return flushTasks();
+    return microtasksFinished();
   }
 
   async function simulateHover(el: Element) {
@@ -131,19 +131,19 @@ suite('OverlayCursor', () => {
     };
     el.dispatchEvent(new PointerEvent('pointerenter'));
     el.dispatchEvent(new PointerEvent('pointermove', moveDetails));
-    return waitAfterNextRender(lensOverlayElement);
+    return waitAfterNextRender();
   }
 
   async function simulateUnhover(el: Element) {
     el.dispatchEvent(new PointerEvent('pointerleave'));
-    return waitAfterNextRender(lensOverlayElement);
+    return waitAfterNextRender();
   }
 
   async function simulateEnterViewport() {
     const appContainerEl =
         lensOverlayElement.shadowRoot.querySelector('.app-container')!;
     simulateHover(appContainerEl);
-    return waitAfterNextRender(lensOverlayElement);
+    return waitAfterNextRender();
   }
 
   test('Object', async () => {
@@ -226,7 +226,7 @@ suite('OverlayCursor', () => {
       bubbles: true,
       composed: true,
     }));
-    await waitAfterNextRender(lensOverlayElement);
+    await waitAfterNextRender();
     let rect = tooltipEl.getBoundingClientRect();
     assertTrue(rect.left >= 0);
     assertTrue(rect.right <= window.innerWidth);
@@ -238,7 +238,7 @@ suite('OverlayCursor', () => {
       bubbles: true,
       composed: true,
     }));
-    await waitAfterNextRender(lensOverlayElement);
+    await waitAfterNextRender();
     rect = tooltipEl.getBoundingClientRect();
     assertTrue(rect.left >= 0);
     assertTrue(rect.right <= window.innerWidth);
@@ -250,7 +250,7 @@ suite('OverlayCursor', () => {
       bubbles: true,
       composed: true,
     }));
-    await waitAfterNextRender(lensOverlayElement);
+    await waitAfterNextRender();
     rect = tooltipEl.getBoundingClientRect();
     assertTrue(rect.top >= 0);
     assertTrue(rect.bottom <= window.innerHeight);
@@ -287,7 +287,7 @@ suite('OverlayCursor', () => {
 
     // Open the info menu.
     lensOverlayElement.$.moreOptionsButton.click();
-    await flushTasks();
+    await microtasksFinished();
     assertTrue(isVisible(lensOverlayElement.$.moreOptionsMenu));
 
     // Hover the background.

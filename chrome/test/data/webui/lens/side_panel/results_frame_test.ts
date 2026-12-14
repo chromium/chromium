@@ -9,8 +9,9 @@ import type {LensSidePanelPageRemote} from 'chrome-untrusted://lens/lens_side_pa
 import {browserProxyFactory} from 'chrome-untrusted://lens/lens_side_panel.mojom-webui.js';
 import type {LensSidePanelAppElement} from 'chrome-untrusted://lens/side_panel/side_panel_app.js';
 import {assertEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
+import {microtasksFinished} from 'chrome-untrusted://webui-test/test_util.js';
 
-import {flushTasks, waitAfterNextRender} from '../utils/polymer_test_util.js';
+import {waitAfterNextRender} from '../utils/render_utils.js';
 
 import {TestLensSidePanelPageHandler} from './test_side_panel_browser_proxy.js';
 
@@ -39,7 +40,7 @@ suite('SidePanelResultsFrame', () => {
   test('LoadResultsInFrame', async () => {
     const url: Url = 'https://www.google.com/';
     pageRemote.loadResultsInFrame(url);
-    await flushTasks();
+    await microtasksFinished();
     const loadedUrl = new URL(lensSidePanelElement.$.results.src);
     assertTrue(loadedUrl.searchParams.has(VIEWPORT_HEIGHT_KEY));
     assertTrue(loadedUrl.searchParams.has(VIEWPORT_WIDTH_KEY));
@@ -58,7 +59,7 @@ suite('SidePanelResultsFrame', () => {
     assertTrue(loadingZIndex > resultsZIndex);
 
     pageRemote.setIsLoadingResults(false);
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
 
     loadingZIndex = parseInt(
         window.getComputedStyle(lensSidePanelElement.$.ghostLoader).zIndex);
@@ -67,7 +68,7 @@ suite('SidePanelResultsFrame', () => {
     assertTrue(loadingZIndex < resultsZIndex);
 
     pageRemote.setIsLoadingResults(true);
-    await waitAfterNextRender(lensSidePanelElement);
+    await waitAfterNextRender();
 
     loadingZIndex = parseInt(
         window.getComputedStyle(lensSidePanelElement.$.ghostLoader).zIndex);
