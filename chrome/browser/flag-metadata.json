@@ -8958,7 +8958,7 @@
   {
     "name": "show-ready-to-pay-debug-info",
     "owners": [ "//components/payments/OWNERS" ],
-    "expiry_milestone": 160
+    "expiry_milestone": 186
   },
   {
     "name": "show-tab-list-animations",
