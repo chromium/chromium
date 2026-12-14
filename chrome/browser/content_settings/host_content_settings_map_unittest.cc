@@ -13,11 +13,13 @@
 #include "base/auto_reset.h"
 #include "base/command_line.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/scoped_observation.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/simple_test_clock.h"
@@ -1972,6 +1974,104 @@ TEST_F(HostContentSettingsMapTest, AddContentSettingsObserver) {
                 host, host, ContentSettingsType::COOKIES));
   host_content_settings_map->SetContentSettingDefaultScope(
       host, GURL(), ContentSettingsType::COOKIES, CONTENT_SETTING_BLOCK);
+}
+
+TEST_F(HostContentSettingsMapTest,
+       ObserverSelfDestroysOnContentSettingChanged) {
+  class TypeSetCallbackObserver : public content_settings::Observer {
+   public:
+    TypeSetCallbackObserver(HostContentSettingsMap* map,
+                            base::OnceClosure callback)
+        : callback_(std::move(callback)) {
+      observation_.Observe(map);
+    }
+
+    void OnContentSettingChanged(
+        const ContentSettingsPattern& primary_pattern,
+        const ContentSettingsPattern& secondary_pattern,
+        ContentSettingsTypeSet content_type_set) override {
+      if (callback_) {
+        std::move(callback_).Run();
+      }
+    }
+
+   private:
+    base::OnceClosure callback_;
+    base::ScopedObservation<HostContentSettingsMap, content_settings::Observer>
+        observation_{this};
+  };
+
+  class DeprecatedCallbackObserver : public content_settings::Observer {
+   public:
+    DeprecatedCallbackObserver(HostContentSettingsMap* map,
+                               base::OnceClosure callback)
+        : callback_(std::move(callback)) {
+      observation_.Observe(map);
+    }
+
+    void OnContentSettingChanged(
+        const ContentSettingsPattern& primary_pattern,
+        const ContentSettingsPattern& secondary_pattern,
+        ContentSettingsType content_type) override {
+      if (callback_) {
+        std::move(callback_).Run();
+      }
+    }
+
+   private:
+    base::OnceClosure callback_;
+    base::ScopedObservation<HostContentSettingsMap, content_settings::Observer>
+        observation_{this};
+  };
+
+  TestingProfile profile;
+  HostContentSettingsMap* host_content_settings_map =
+      HostContentSettingsMapFactory::GetForProfile(&profile);
+
+  int modern_calls = 0;
+  std::unique_ptr<TypeSetCallbackObserver> modern_observer;
+  modern_observer = std::make_unique<TypeSetCallbackObserver>(
+      host_content_settings_map,
+      base::BindOnce(
+          [](std::unique_ptr<TypeSetCallbackObserver>* observer,
+             int* call_count) {
+            ++(*call_count);
+            observer->reset();
+          },
+          &modern_observer, &modern_calls));
+
+  int deprecated_calls = 0;
+  std::unique_ptr<DeprecatedCallbackObserver> deprecated_observer;
+  deprecated_observer = std::make_unique<DeprecatedCallbackObserver>(
+      host_content_settings_map,
+      base::BindOnce(
+          [](std::unique_ptr<DeprecatedCallbackObserver>* observer,
+             int* call_count) {
+            ++(*call_count);
+            observer->reset();
+          },
+          &deprecated_observer, &deprecated_calls));
+
+  content_settings::MockObserver trailing_observer;
+  base::ScopedObservation<HostContentSettingsMap, content_settings::Observer>
+      trailing_observation(&trailing_observer);
+  trailing_observation.Observe(host_content_settings_map);
+
+  GURL host("http://example.com/");
+  ContentSettingsPattern pattern =
+      ContentSettingsPattern::FromString("[*.]example.com");
+  EXPECT_CALL(
+      trailing_observer,
+      OnContentSettingChanged(pattern, ContentSettingsPattern::Wildcard(),
+                              ContentSettingsType::COOKIES));
+
+  host_content_settings_map->SetContentSettingDefaultScope(
+      host, GURL(), ContentSettingsType::COOKIES, CONTENT_SETTING_BLOCK);
+
+  EXPECT_EQ(modern_calls, 1);
+  EXPECT_EQ(deprecated_calls, 1);
+  EXPECT_EQ(modern_observer, nullptr);
+  EXPECT_EQ(deprecated_observer, nullptr);
 }
 
 // Guest profiles do not exist on Android, so don't run these tests there.
