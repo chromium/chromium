@@ -13,8 +13,10 @@
 
 #include "base/memory/weak_ptr.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/gtest_util.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/actor/actor_test_util.h"
@@ -213,9 +215,9 @@ class FakeHotlSpeechRecognizer : public HotlSpeechRecognizer {
 
   // Like SodaHotlSpeechRecognizer, copies the callback first because the
   // handler may destroy `this`.
-  void SendTranscript(std::u16string_view transcript) {
+  void SendTranscript(std::u16string_view transcript, bool is_final = true) {
     TranscriptCallback callback = on_transcript_;
-    callback.Run(transcript);
+    callback.Run(transcript, is_final);
   }
   void Fail() {
     ErrorCallback callback = std::move(on_error_);
@@ -353,6 +355,84 @@ TEST_F(HotlValidatorSpeechTest, AmbiguousSpeechKeepsListening) {
   EXPECT_FALSE(audio_sink_);
   ExpectTranscriptResults({"ambiguous", "yes"});
   ExpectResolved("approved", "speech");
+}
+
+TEST_F(HotlValidatorSpeechTest,
+       PartialTranscriptsDoNotResolveAndHideRawTextWithoutDebugTools) {
+  base::test::ScopedFeatureList debug_tools;
+  debug_tools.InitAndDisableFeature(kTtcDebugTools);
+
+  base::test::TestFuture<HotlValidator::Result> future;
+  auto validator = StartSpeechValidator(future.GetCallback());
+
+  recognizer_->SendTranscript(
+      l10n_util::GetStringUTF16(IDS_TTC_CONFIRMATION_YES), /*is_final=*/false);
+  recognizer_->SendTranscript(
+      l10n_util::GetStringUTF16(IDS_TTC_CONFIRMATION_NO), /*is_final=*/false);
+
+  EXPECT_FALSE(future.IsReady());
+  ASSERT_TRUE(recognizer_);
+  EXPECT_TRUE(audio_sink_);
+  EXPECT_THAT(recorder_.GetEntries("TtcHotlTranscriptMatched"), IsEmpty());
+
+  const std::vector<ActorJournalRecorder::Entry> partials =
+      recorder_.GetEntries("TtcHotlTranscriptPartial");
+  ASSERT_THAT(partials, SizeIs(2));
+  EXPECT_THAT(partials[0].details, IsEmpty());
+  EXPECT_THAT(partials[1].details, IsEmpty());
+
+  recognizer_->SendTranscript(
+      l10n_util::GetStringUTF16(IDS_TTC_CONFIRMATION_YES), /*is_final=*/true);
+  EXPECT_EQ(future.Get(), HotlValidator::Result::kApproved);
+  ExpectTranscriptResults({"yes"});
+  ExpectResolved("approved", "speech");
+}
+
+TEST_F(HotlValidatorSpeechTest, DebugToolsLogsRawPartialAndFinalTranscripts) {
+  base::test::ScopedFeatureList debug_tools;
+  debug_tools.InitAndEnableFeature(kTtcDebugTools);
+
+  base::test::TestFuture<HotlValidator::Result> first;
+  auto validator = StartSpeechValidator(first.GetCallback());
+
+  recognizer_->SendTranscript(u"ye", /*is_final=*/false);
+  recognizer_->SendTranscript(u"wait S\u00ed", /*is_final=*/true);
+  const std::u16string yes =
+      l10n_util::GetStringUTF16(IDS_TTC_CONFIRMATION_YES);
+  recognizer_->SendTranscript(yes, /*is_final=*/true);
+
+  EXPECT_EQ(first.Get(), HotlValidator::Result::kApproved);
+
+  const std::vector<ActorJournalRecorder::Entry> partials =
+      recorder_.GetEntries("TtcHotlTranscriptPartial");
+  ASSERT_THAT(partials, SizeIs(1));
+  EXPECT_THAT(partials[0].details, ElementsAre(Pair("transcript", "ye")));
+
+  const std::vector<ActorJournalRecorder::Entry> matched =
+      recorder_.GetEntries("TtcHotlTranscriptMatched");
+  ASSERT_THAT(matched, SizeIs(2));
+  EXPECT_THAT(matched[0].details, testing::UnorderedElementsAre(
+                                      Pair("result", "ambiguous"),
+                                      Pair("transcript", "wait S\xc3\xad")));
+  EXPECT_THAT(
+      matched[1].details,
+      testing::UnorderedElementsAre(
+          Pair("result", "yes"), Pair("transcript", base::UTF16ToUTF8(yes))));
+
+  // Verify denied final transcript also logs raw text and "no" result.
+  base::test::TestFuture<HotlValidator::Result> second;
+  validator = StartSpeechValidator(second.GetCallback());
+  const std::u16string no = l10n_util::GetStringUTF16(IDS_TTC_CONFIRMATION_NO);
+  recognizer_->SendTranscript(no, /*is_final=*/true);
+  EXPECT_EQ(second.Get(), HotlValidator::Result::kDenied);
+
+  const std::vector<ActorJournalRecorder::Entry> all_matched =
+      recorder_.GetEntries("TtcHotlTranscriptMatched");
+  ASSERT_THAT(all_matched, SizeIs(3));
+  EXPECT_THAT(
+      all_matched[2].details,
+      testing::UnorderedElementsAre(Pair("result", "no"),
+                                    Pair("transcript", base::UTF16ToUTF8(no))));
 }
 
 TEST_F(HotlValidatorSpeechTest, CallbackCanReplaceValidatorFromSpokenAnswer) {

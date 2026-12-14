@@ -257,20 +257,22 @@ TEST_F(SodaHotlSpeechRecognizerTest, IgnoresAudioChunksWhenNotActiveOrEmpty) {
 }
 
 TEST_F(SodaHotlSpeechRecognizerTest,
-       IgnoresPartialTranscriptsAndEmitsFinalizedTranscripts) {
+       EmitsPartialAndFinalizedTranscriptsAndIgnoresEmpty) {
   SodaHotlSpeechRecognizer recognizer = CreateRecognizer();
 
-  std::vector<std::u16string> final_transcripts;
+  std::vector<std::pair<std::u16string, bool>> transcripts;
   bool error_called = false;
   StartAndWait(recognizer,
-               base::BindLambdaForTesting([&](std::u16string_view transcript) {
-                 final_transcripts.emplace_back(transcript);
-               }),
+               base::BindLambdaForTesting(
+                   [&](std::u16string_view transcript, bool is_final) {
+                     transcripts.emplace_back(transcript, is_final);
+                   }),
                base::BindLambdaForTesting([&]() { error_called = true; }));
 
+  fake_.SendRecognitionEvent("", /*is_final=*/false);
   fake_.SendRecognitionEvent("ye", /*is_final=*/false);
   EXPECT_EQ(fake_.last_continue_reply(), true);
-  EXPECT_THAT(final_transcripts, IsEmpty());
+  EXPECT_THAT(transcripts, ElementsAre(std::pair{u"ye", false}));
 
   fake_.SendRecognitionEvent("", /*is_final=*/true);
   fake_.SendRecognitionEvent("wait", /*is_final=*/true);
@@ -278,15 +280,18 @@ TEST_F(SodaHotlSpeechRecognizerTest,
   fake_.SendRecognitionEvent("S\xc3\xad", /*is_final=*/true);
   fake_.SendRecognitionEvent("\xe3\x81\xaf\xe3\x81\x84", /*is_final=*/true);
   EXPECT_EQ(fake_.last_continue_reply(), true);
-  EXPECT_THAT(final_transcripts,
-              ElementsAre(u"wait", u"yes", u"S\u00ed", u"\u306f\u3044"));
+  EXPECT_THAT(transcripts,
+              ElementsAre(std::pair{u"ye", false}, std::pair{u"wait", true},
+                          std::pair{u"yes", true}, std::pair{u"S\u00ed", true},
+                          std::pair{u"\u306f\u3044", true}));
   EXPECT_FALSE(error_called);
 }
 
 TEST_F(SodaHotlSpeechRecognizerTest, TranscriptCallbackCanCallStop) {
   SodaHotlSpeechRecognizer recognizer = CreateRecognizer();
   int call_count = 0;
-  StartAndWait(recognizer, base::BindLambdaForTesting([&](std::u16string_view) {
+  StartAndWait(recognizer,
+               base::BindLambdaForTesting([&](std::u16string_view, bool) {
                  ++call_count;
                  recognizer.Stop();
                }),
@@ -304,7 +309,7 @@ TEST_F(SodaHotlSpeechRecognizerTest, TranscriptCallbackCanDestroyRecognizer) {
                           base::Unretained(&fake_)));
   int call_count = 0;
   StartAndWait(*recognizer,
-               base::BindLambdaForTesting([&](std::u16string_view) {
+               base::BindLambdaForTesting([&](std::u16string_view, bool) {
                  ++call_count;
                  recognizer.reset();
                }),
@@ -318,9 +323,9 @@ TEST_F(SodaHotlSpeechRecognizerTest, TranscriptCallbackCanDestroyRecognizer) {
 TEST_F(SodaHotlSpeechRecognizerTest, DropsTranscriptsAfterStop) {
   SodaHotlSpeechRecognizer recognizer = CreateRecognizer();
   bool called = false;
-  StartAndWait(recognizer, base::BindLambdaForTesting([&](std::u16string_view) {
-                 called = true;
-               }),
+  StartAndWait(recognizer,
+               base::BindLambdaForTesting(
+                   [&](std::u16string_view, bool) { called = true; }),
                base::DoNothing());
 
   bool reply_invoked = false;
@@ -388,7 +393,8 @@ TEST_F(SodaHotlSpeechRecognizerTest, StopThenStartResetsSessionCleanly) {
   SodaHotlSpeechRecognizer recognizer = CreateRecognizer();
   bool first_transcript_called = false;
   int first_errors = 0;
-  StartAndWait(recognizer, base::BindLambdaForTesting([&](std::u16string_view) {
+  StartAndWait(recognizer,
+               base::BindLambdaForTesting([&](std::u16string_view, bool) {
                  first_transcript_called = true;
                }),
                base::BindLambdaForTesting([&] { ++first_errors; }), "en-US");
@@ -399,9 +405,12 @@ TEST_F(SodaHotlSpeechRecognizerTest, StopThenStartResetsSessionCleanly) {
   std::vector<std::u16string> second_transcripts;
   int second_errors = 0;
   StartAndWait(recognizer,
-               base::BindLambdaForTesting([&](std::u16string_view transcript) {
-                 second_transcripts.emplace_back(transcript);
-               }),
+               base::BindLambdaForTesting(
+                   [&](std::u16string_view transcript, bool is_final) {
+                     if (is_final) {
+                       second_transcripts.emplace_back(transcript);
+                     }
+                   }),
                base::BindLambdaForTesting([&] { ++second_errors; }), "es-ES");
 
   FlushPostedTasks();

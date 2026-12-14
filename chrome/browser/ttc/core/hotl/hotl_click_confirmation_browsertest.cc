@@ -303,11 +303,15 @@ IN_PROC_BROWSER_TEST_F(HotlClickConfirmationBrowserTest,
             nullptr);
   ASSERT_TRUE(on_transcript_);
 
-  on_transcript_.Run(u"let me check first");
-  EXPECT_FALSE(approved.IsReady());
+  on_transcript_.Run(u"yes", /*is_final=*/false);
+  ASSERT_TRUE(on_transcript_);
   EXPECT_EQ(GetClickCount(), 0);
 
-  on_transcript_.Run(u"yes");
+  on_transcript_.Run(u"let me check first", /*is_final=*/true);
+  ASSERT_TRUE(on_transcript_);
+  EXPECT_EQ(GetClickCount(), 0);
+
+  on_transcript_.Run(u"yes", /*is_final=*/true);
   EXPECT_TRUE(approved.Take().Ok());
   EXPECT_EQ(GetClickCount(), 1);
   EXPECT_FALSE(IsConfirmationVisible());
@@ -317,7 +321,7 @@ IN_PROC_BROWSER_TEST_F(HotlClickConfirmationBrowserTest,
   ASSERT_NE(WaitForConfirmationButton(TtcConfirmationView::kNoButtonElementId),
             nullptr);
   ASSERT_TRUE(on_transcript_);
-  on_transcript_.Run(u"no");
+  on_transcript_.Run(u"no", /*is_final=*/true);
   ExpectToolError(denied, actor::mojom::ActionResultCode::kActionsCancelled);
   EXPECT_EQ(GetClickCount(), 1);
   EXPECT_FALSE(IsConfirmationVisible());

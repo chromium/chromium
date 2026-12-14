@@ -22,16 +22,19 @@ namespace ttc {
 // action confirmation.
 class HotlSpeechRecognizer {
  public:
-  using TranscriptCallback = base::RepeatingCallback<void(std::u16string_view)>;
+  using TranscriptCallback =
+      base::RepeatingCallback<void(std::u16string_view transcript,
+                                   bool is_final)>;
   using ErrorCallback = base::OnceClosure;
 
   virtual ~HotlSpeechRecognizer() = default;
 
   // Starts local speech recognition for `locale` (non-empty BCP-47 tag, e.g.
   // "en-US", resolved via `hotl::GetHotlRecognitionLanguage`). Invokes
-  // `on_transcript` whenever a finalized speech segment arrives, or `on_error`
-  // if local recognition cannot start or disconnects. Never runs either
-  // callback synchronously from Start().
+  // `on_transcript` whenever a non-empty partial (`is_final == false`) or
+  // finalized (`is_final == true`) speech segment arrives, or `on_error` if
+  // local recognition cannot start or disconnects. Never runs either callback
+  // synchronously from Start().
   virtual void Start(std::string_view locale,
                      TranscriptCallback on_transcript,
                      ErrorCallback on_error) = 0;

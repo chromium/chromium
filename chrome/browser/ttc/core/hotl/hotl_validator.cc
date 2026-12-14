@@ -7,8 +7,10 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
 #include "chrome/browser/ttc/core/features.h"
 #include "chrome/browser/ttc/core/hotl/hotl_speech_recognizer.h"
@@ -144,13 +146,31 @@ void HotlValidator::OnCapturedAudio(base::span<const int16_t> pcm_data,
   recognizer_->PushAudioChunk(pcm_data, params);
 }
 
-void HotlValidator::OnTranscript(std::u16string_view transcript) {
+void HotlValidator::OnTranscript(std::u16string_view transcript,
+                                 bool is_final) {
+  const bool include_raw_transcript =
+      base::FeatureList::IsEnabled(kTtcDebugTools);
+  if (!is_final) {
+    // Partial hypotheses can still change before SODA finalizes the utterance,
+    // so never resolve the confirmation from them. Only record raw text when
+    // debug tools are enabled so ambient speech is not logged by default.
+    actor::JournalDetailsBuilder details;
+    if (include_raw_transcript) {
+      details.Add("transcript", base::UTF16ToUTF8(transcript));
+    }
+    journal_->Log("TtcHotlTranscriptPartial", std::move(details).Build());
+    return;
+  }
+
   const HotlMatchResult result = MatchHotlTranscript(transcript);
-  // Do not journal `transcript`: it can hold unrelated private speech.
-  journal_->Log("TtcHotlTranscriptMatched",
-                actor::JournalDetailsBuilder()
-                    .Add("result", MatchResultToString(result))
-                    .Build());
+  // Only journal raw transcript text when debug tools are enabled because
+  // local confirmation audio can contain unrelated ambient speech.
+  actor::JournalDetailsBuilder details;
+  details.Add("result", MatchResultToString(result));
+  if (include_raw_transcript) {
+    details.Add("transcript", base::UTF16ToUTF8(transcript));
+  }
+  journal_->Log("TtcHotlTranscriptMatched", std::move(details).Build());
   switch (result) {
     case HotlMatchResult::kYes:
       Resolve(Result::kApproved, Source::kSpeech);

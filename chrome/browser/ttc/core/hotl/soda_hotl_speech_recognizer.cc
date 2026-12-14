@@ -158,14 +158,14 @@ void SodaHotlSpeechRecognizer::OnSpeechRecognitionRecognitionEvent(
     OnSpeechRecognitionRecognitionEventCallback reply) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   std::move(reply).Run(true);
-  if (!result.is_final || result.transcription.empty()) {
+  if (result.transcription.empty()) {
     return;
   }
 
   // Copy the callback in case the handler synchronously calls Stop() or
   // destroys `this`.
   TranscriptCallback callback = on_transcript_;
-  callback.Run(base::UTF8ToUTF16(result.transcription));
+  callback.Run(base::UTF8ToUTF16(result.transcription), result.is_final);
 }
 
 void SodaHotlSpeechRecognizer::OnSpeechRecognitionStopped() {

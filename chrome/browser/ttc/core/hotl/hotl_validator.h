@@ -98,7 +98,7 @@ class HotlValidator {
   void StopSpeech();
   void OnCapturedAudio(base::span<const int16_t> pcm_data,
                        const media::AudioParameters& params);
-  void OnTranscript(std::u16string_view transcript);
+  void OnTranscript(std::u16string_view transcript, bool is_final);
   void OnSpeechError();
   void OnTimeout();
 
