@@ -16141,6 +16141,22 @@
             ]
         }
     ],
+    "PartitionAllocAdjustSizeWhenInForegroundAndroid": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "PartitionAllocAdjustSizeWhenInForeground"
+                    ]
+                }
+            ]
+        }
+    ],
     "PartitionAllocBackupRefPtr": [
         {
             "platforms": [
@@ -16275,24 +16291,6 @@
             "experiments": [
                 {
                     "name": "Enabled",
-                    "enable_features": [
-                        "BlinkUseLargeEmptySlotSpanRingForBufferRoot",
-                        "PartitionAllocAdjustSizeWhenInForeground",
-                        "PartitionAllocLargeEmptySlotSpanRing"
-                    ]
-                }
-            ]
-        }
-    ],
-    "PartitionAllocParameterTuningAndroid": [
-        {
-            "platforms": [
-                "android",
-                "android_desktop"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled_20250305",
                     "enable_features": [
                         "BlinkUseLargeEmptySlotSpanRingForBufferRoot",
                         "PartitionAllocAdjustSizeWhenInForeground",
