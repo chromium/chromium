@@ -2706,6 +2706,13 @@ public class FuseboxMediatorUnitTest {
     }
 
     @Test
+    public void testOnTabPickerResult_otrProfile_doesNotNotifyTabAttachedEvent() {
+        doReturn(true).when(mProfile).isOffTheRecord();
+        mMediator.onTabPickerResult(Activity.RESULT_OK, createTabPickerResultIntent(List.of(101)));
+        verify(mTracker, never()).notifyEvent(EventConstants.FUSEBOX_TAB_PICKER_TAB_ATTACHED);
+    }
+
+    @Test
     public void testOnTabPickerResult_newTabSelected_recordsAttachmentAdded() {
         HistogramWatcher watcher =
                 expectTabPickerOutcome(MobileFuseboxPickerOutcome.ATTACHMENT_ADDED);

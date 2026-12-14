@@ -1181,8 +1181,10 @@ class FuseboxMediator implements BackPressHandler {
         if (!mModelList.getAttachedTabIds().containsAll(selectedTabIds)) {
             FuseboxMetrics.recordTabPickerOutcome(MobileFuseboxPickerOutcome.ATTACHMENT_ADDED);
         }
-        TrackerFactory.getTrackerForProfile(mProfile)
-                .notifyEvent(EventConstants.FUSEBOX_TAB_PICKER_TAB_ATTACHED);
+        if (!mProfile.isOffTheRecord()) {
+            TrackerFactory.getTrackerForProfile(mProfile)
+                    .notifyEvent(EventConstants.FUSEBOX_TAB_PICKER_TAB_ATTACHED);
+        }
         TabLoadingService.getInstance().checkpointLoadDurations(selectedTabIds);
         updateCurrentlyAttachedTabs(selectedTabIds);
         mPopupItemSelected = true;
