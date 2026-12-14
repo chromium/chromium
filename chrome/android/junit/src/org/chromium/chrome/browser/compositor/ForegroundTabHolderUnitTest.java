@@ -539,18 +539,18 @@ public class ForegroundTabHolderUnitTest {
     }
 
     @Test
-    public void testSetTab_otherTab_resetsGeometryChangeFiredOfVirtualKeyboardState() {
-        // Arrange: a holder whose tab was told the keyboard geometry.
+    public void testSetTab_otherTab_resetsIsLastOverlayRectEmptyOfVirtualKeyboardState() {
+        // Arrange: a holder whose tab got a non-empty overlay rect last.
         ForegroundTabHolder holder = createHolderWithTab();
         VirtualKeyboardState keyboardState = holder.getVirtualKeyboardState();
-        keyboardState.setHasGeometryChangeFired(true);
+        keyboardState.setIsLastOverlayRectEmpty(false);
 
         // Act: set another tab.
         holder.setTab(mOtherTab);
 
         // Assert: the holder told its virtual keyboard state that the tab changed, so the flag
         // is reset for the new tab.
-        assertFalse(keyboardState.hasGeometryChangeFired());
+        assertTrue(keyboardState.isLastOverlayRectEmpty());
     }
 
     @Test

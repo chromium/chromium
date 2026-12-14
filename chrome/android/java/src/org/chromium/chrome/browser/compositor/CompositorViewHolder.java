@@ -1420,11 +1420,11 @@ public class CompositorViewHolder extends FrameLayout
         }
 
         boolean keyboardVisible = keyboardHeight > 0;
-        if (!keyboardVisible && !getVirtualKeyboardState().hasGeometryChangeFired()) {
+        if (!keyboardVisible && getVirtualKeyboardState().isLastOverlayRectEmpty()) {
             return;
         }
 
-        getVirtualKeyboardState().setHasGeometryChangeFired(keyboardVisible);
+        getVirtualKeyboardState().setIsLastOverlayRectEmpty(!keyboardVisible);
         if (keyboardVisible) {
             // Fire geometrychange event to JS.
             if (BaseFeatureList.sVirtualKeyboardGeometryAndInsetFixes.isEnabled()) {

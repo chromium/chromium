@@ -211,11 +211,19 @@ final class VirtualKeyboardState {
             createStableWebContentsHeights(mMode);
 
     /**
-     * Tracks whether geometrychange event is fired for the tab when the keyboard is shown/hidden.
-     * When the foreground tab changes, this flag is reset so we can fire geometrychange event for
-     * the new tab when the keyboard shows.
+     * Only used in {@link VirtualKeyboardMode#OVERLAYS_CONTENT} mode. In this mode, {@link
+     * CompositorViewHolder} sends the overlay rect of the virtual keyboard to the WebContents of
+     * the tab, which dispatches a geometrychange JavaScript event to the page. The rect is
+     * non-empty while the keyboard is visible, and empty when the keyboard hides.
+     *
+     * <p>This flag is true if the last rect that was sent is empty, or if no rect was sent yet. It
+     * makes sure that the empty rect is sent only once, and only to a WebContents that got a
+     * non-empty rect before.
+     *
+     * <p>Reset to true when the foreground tab changes, because no rect was sent to the WebContents
+     * of the new tab.
      */
-    private boolean mHasGeometryChangeFired;
+    private boolean mIsLastOverlayRectEmpty = true;
 
     /** Returns the virtual keyboard mode. See {@link #mMode}. */
     @VirtualKeyboardMode.EnumType
@@ -248,23 +256,23 @@ final class VirtualKeyboardState {
         return isOutsetWebContentsMode(mMode);
     }
 
-    /** See {@link #mHasGeometryChangeFired}. */
-    boolean hasGeometryChangeFired() {
-        return mHasGeometryChangeFired;
+    /** See {@link #mIsLastOverlayRectEmpty}. */
+    boolean isLastOverlayRectEmpty() {
+        return mIsLastOverlayRectEmpty;
     }
 
-    /** See {@link #mHasGeometryChangeFired}. */
-    void setHasGeometryChangeFired(boolean hasGeometryChangeFired) {
-        mHasGeometryChangeFired = hasGeometryChangeFired;
+    /** See {@link #mIsLastOverlayRectEmpty}. */
+    void setIsLastOverlayRectEmpty(boolean isLastOverlayRectEmpty) {
+        mIsLastOverlayRectEmpty = isLastOverlayRectEmpty;
     }
 
     /**
-     * Called when the foreground tab changes. Resets whether the geometry change was fired. Keeps
-     * the mode and the stable WebContents heights; {@link CompositorViewHolder} sets the mode of
-     * the new tab afterwards.
+     * Called when the foreground tab changes. Resets {@link #mIsLastOverlayRectEmpty} to true.
+     * Keeps the mode and the stable WebContents heights; {@link CompositorViewHolder} sets the mode
+     * of the new tab afterwards.
      */
     void onTabChanged() {
-        mHasGeometryChangeFired = false;
+        mIsLastOverlayRectEmpty = true;
     }
 
     /**

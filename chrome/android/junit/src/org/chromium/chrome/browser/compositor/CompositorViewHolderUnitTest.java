@@ -1339,6 +1339,62 @@ public class CompositorViewHolderUnitTest {
     }
 
     @Test
+    public void testOverlayGeometry_keyboardStaysShown_pageToldOnEveryUpdate() {
+        // Arrange: the page asked for the keyboard to overlay content, and the keyboard is shown.
+        mCompositorViewHolder.updateVirtualKeyboardMode(VirtualKeyboardMode.OVERLAYS_CONTENT);
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(true);
+        when(mMockKeyboard.calculateTotalKeyboardHeight(any())).thenReturn(KEYBOARD_HEIGHT);
+        mCompositorViewHolder.setWidthForTesting(VIEWPORT_WIDTH);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT);
+        clearInvocations(mCompositorViewJni);
+
+        // Act: update the WebContents size twice while the keyboard stays shown.
+        mCompositorViewHolder.updateWebContentsSize(mTab);
+        mCompositorViewHolder.updateWebContentsSize(mTab);
+
+        // Assert: the page is told the keyboard geometry both times.
+        verify(mCompositorViewJni, times(2))
+                .notifyVirtualKeyboardOverlayRect(
+                        eq(mNativeCompositorView),
+                        eq(mWebContents),
+                        anyInt(),
+                        anyInt(),
+                        anyInt(),
+                        eq(KEYBOARD_HEIGHT));
+    }
+
+    @Test
+    public void testOverlayGeometry_keyboardStaysHidden_pageToldOnce() {
+        // Arrange: the page asked for the keyboard to overlay content. The keyboard is shown, so
+        // the page is told the keyboard geometry.
+        mCompositorViewHolder.updateVirtualKeyboardMode(VirtualKeyboardMode.OVERLAYS_CONTENT);
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(true);
+        when(mMockKeyboard.calculateTotalKeyboardHeight(any())).thenReturn(KEYBOARD_HEIGHT);
+        mCompositorViewHolder.setWidthForTesting(VIEWPORT_WIDTH);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT);
+        mCompositorViewHolder.updateWebContentsSize(mTab);
+        verify(mCompositorViewJni)
+                .notifyVirtualKeyboardOverlayRect(
+                        eq(mNativeCompositorView),
+                        eq(mWebContents),
+                        anyInt(),
+                        anyInt(),
+                        anyInt(),
+                        eq(KEYBOARD_HEIGHT));
+        clearInvocations(mCompositorViewJni);
+
+        // Act: the keyboard hides. Update the WebContents size twice while it stays hidden.
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(false);
+        when(mMockKeyboard.calculateTotalKeyboardHeight(any())).thenReturn(0);
+        mCompositorViewHolder.updateWebContentsSize(mTab);
+        mCompositorViewHolder.updateWebContentsSize(mTab);
+
+        // Assert: the page is told only once that the keyboard is hidden.
+        verify(mCompositorViewJni, times(1))
+                .notifyVirtualKeyboardOverlayRect(mNativeCompositorView, mWebContents, 0, 0, 0, 0);
+    }
+
+    @Test
     public void testWebContentResizeWhenInOSKResizesVisualMode() {
         mCompositorViewHolder.updateVirtualKeyboardMode(VirtualKeyboardMode.RESIZES_VISUAL);
         reset(mWebContents);

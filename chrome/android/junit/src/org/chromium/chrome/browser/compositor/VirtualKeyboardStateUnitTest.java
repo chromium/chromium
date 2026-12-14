@@ -41,11 +41,11 @@ public class VirtualKeyboardStateUnitTest {
         // Act: create a state.
         VirtualKeyboardState state = new VirtualKeyboardState();
 
-        // Assert: the mode is the default, which does not resize the WebContents. The geometry
-        // change was not fired.
+        // Assert: the mode is the default, which does not resize the WebContents. No overlay
+        // rect was sent yet, so the flag for an empty last overlay rect is set.
         assertEquals(VirtualKeyboardMode.RESIZES_VISUAL, state.getMode());
         assertTrue(state.isOutsetWebContentsMode());
-        assertFalse(state.hasGeometryChangeFired());
+        assertTrue(state.isLastOverlayRectEmpty());
     }
 
     @Test
@@ -124,17 +124,17 @@ public class VirtualKeyboardStateUnitTest {
     }
 
     @Test
-    public void testOnTabChanged_resetsGeometryChangeFired() {
-        // Arrange: a state whose tab was told the keyboard geometry.
+    public void testOnTabChanged_resetsIsLastOverlayRectEmpty() {
+        // Arrange: a state whose tab got a non-empty overlay rect last.
         VirtualKeyboardState state = new VirtualKeyboardState();
-        state.setHasGeometryChangeFired(true);
-        assertTrue(state.hasGeometryChangeFired());
+        state.setIsLastOverlayRectEmpty(false);
+        assertFalse(state.isLastOverlayRectEmpty());
 
         // Act: the foreground tab changes.
         state.onTabChanged();
 
-        // Assert: the flag is reset for the new tab.
-        assertFalse(state.hasGeometryChangeFired());
+        // Assert: the flag is reset for the new tab, which got no overlay rect yet.
+        assertTrue(state.isLastOverlayRectEmpty());
     }
 
     @Test
