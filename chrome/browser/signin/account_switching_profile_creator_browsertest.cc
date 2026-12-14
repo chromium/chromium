@@ -134,7 +134,7 @@ class AccountSwitchingProfileCreatorBrowserTest : public SigninBrowserTestBase {
 
   void SetUpOnMainThread() override {
     SigninBrowserTestBase::SetUpOnMainThread();
-    identity_test_env()->SetAutomaticIssueOfAccessTokens(true);
+    EnableAutomaticIssueOfAccessTokensForAllProfiles();
     SetupGaiaResponses();
   }
 

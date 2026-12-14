@@ -11,16 +11,20 @@
 
 #include "base/check.h"
 #include "base/memory/raw_ptr.h"
+#include "base/scoped_observation.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile_manager.h"
+#include "chrome/browser/profiles/profile_manager_observer.h"
 #include "chrome/browser/profiles/profile_test_util.h"
 #include "chrome/browser/profiles/profiles_state.h"
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
 #include "chrome/browser/signin/chrome_signin_client_test_util.h"
+#include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/test/base/platform_browser_test.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
+#include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/trusted_vault/trusted_vault_histograms.h"
 #include "services/network/test/test_url_loader_factory.h"
 
@@ -83,6 +87,17 @@ class SigninBrowserTestBaseT : public T {
     return &test_url_loader_factory_;
   }
 
+  // Enables automatic issuance of OAuth2 access tokens on the current profile
+  // and any regular profiles subsequently added to `ProfileManager`.
+  void EnableAutomaticIssueOfAccessTokensForAllProfiles() {
+    identity_test_env()->SetAutomaticIssueOfAccessTokens(true);
+    if (!auto_issue_access_tokens_observer_) {
+      auto_issue_access_tokens_observer_ =
+          std::make_unique<AutoIssueAccessTokensObserver>(
+              g_browser_process->profile_manager());
+    }
+  }
+
  protected:
   // PlatformBrowserTest:
   void SetUpOnMainThread() override {
@@ -112,6 +127,7 @@ class SigninBrowserTestBaseT : public T {
   }
 
   void TearDownOnMainThread() override {
+    auto_issue_access_tokens_observer_.reset();
     // Must be destroyed before the Profile.
     identity_test_env_profile_adaptor_.reset();
 
@@ -138,8 +154,30 @@ class SigninBrowserTestBaseT : public T {
   }
 
  private:
+  class AutoIssueAccessTokensObserver : public ProfileManagerObserver {
+   public:
+    explicit AutoIssueAccessTokensObserver(ProfileManager* profile_manager) {
+      observation_.Observe(profile_manager);
+    }
+
+    void OnProfileAdded(Profile* profile) override {
+      if (profile->IsRegularProfile()) {
+        signin::IdentityManager* identity_manager =
+            IdentityManagerFactory::GetForProfile(profile);
+        CHECK(identity_manager);
+        signin::SetAutomaticIssueOfAccessTokens(identity_manager, true);
+      }
+    }
+
+   private:
+    base::ScopedObservation<ProfileManager, ProfileManagerObserver>
+        observation_{this};
+  };
+
   std::unique_ptr<IdentityTestEnvironmentProfileAdaptor>
       identity_test_env_profile_adaptor_;
+  std::unique_ptr<AutoIssueAccessTokensObserver>
+      auto_issue_access_tokens_observer_;
   base::CallbackListSubscription create_services_subscription_;
   raw_ptr<Profile, DanglingUntriaged> profile_ = nullptr;
   const bool use_main_profile_;

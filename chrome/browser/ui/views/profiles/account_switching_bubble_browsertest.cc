@@ -57,6 +57,7 @@
 #include "components/sync/test/test_sync_service.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/test/browser_test.h"
+#include "google_apis/gaia/gaia_auth_test_util.h"
 #include "google_apis/gaia/google_service_auth_error.h"
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -949,20 +950,40 @@ class AccountSwitchingBubbleNewProfileArmCreationBrowserTest
 
   void SetUpOnMainThread() override {
     AccountSwitchingBubbleNewProfileArmBrowserTest::SetUpOnMainThread();
-    identity_test_env()->SetAutomaticIssueOfAccessTokens(true);
+    EnableAutomaticIssueOfAccessTokensForAllProfiles();
     test_url_loader_factory()->SetInterceptor(base::BindLambdaForTesting(
-        [factory = test_url_loader_factory()](
+        [this, factory = test_url_loader_factory()](
             const network::ResourceRequest& request) {
           const std::string path = request.url.GetPath();
           if (path == "/GetCheckConnectionInfo") {
             factory->AddResponse(request.url.spec(), "[]");
           } else if (path == "/ListAccounts") {
-            factory->AddResponse(request.url.spec(), std::string());
+            std::vector<gaia::CookieParams> accounts;
+            if (!primary_account_.IsEmpty()) {
+              accounts.push_back({std::string(primary_account_.GetEmail()),
+                                  primary_account_.GetGaiaId(),
+                                  /*valid=*/true, /*signed_out=*/false,
+                                  /*verified=*/true});
+            }
+            if (!target_account_.IsEmpty()) {
+              accounts.push_back({std::string(target_account_.GetEmail()),
+                                  target_account_.GetGaiaId(),
+                                  /*valid=*/true, /*signed_out=*/false,
+                                  /*verified=*/true});
+            }
+            factory->AddResponse(
+                request.url.spec(),
+                gaia::CreateListAccountsResponseInBinaryFormat(accounts));
           } else if (path == "/oauth/multilogin") {
             factory->AddResponse(request.url.spec(),
                                  R"()]}'{"status":"OK","cookies":[]})");
           }
         }));
+  }
+
+  void TearDownOnMainThread() override {
+    test_url_loader_factory()->SetInterceptor({});
+    AccountSwitchingBubbleNewProfileArmBrowserTest::TearDownOnMainThread();
   }
 };
 
