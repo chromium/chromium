@@ -384,7 +384,7 @@ void WebGLFramebuffer::RemoveAttachmentFromBoundFramebuffer(
     CommitWebGL1DepthStencilIfConsistent(target);
 }
 
-GLenum WebGLFramebuffer::CheckDepthStencilStatus(const char** reason) const {
+GLenum WebGLFramebuffer::CheckStatus(const char** reason) const {
   // This function is called any time framebuffer completeness is checked, which
   // makes it the most convenient place to add this check.
   if (opaque_) {

@@ -156,6 +156,35 @@ XRWebGLDrawingBuffer::XRWebGLDrawingBuffer(DrawingBuffer* drawing_buffer,
       weak_factory_(this) {}
 
 void XRWebGLDrawingBuffer::BeginDestruction() {
+  if ((back_color_buffer_ || shared_buffer_scoped_access_) && !ContextLost()) {
+    gpu::gles2::GLES2Interface* gl = drawing_buffer_->ContextGL();
+
+    // Detach the color buffer from the framebuffer before ending access to
+    // prevent access to an orphaned attachment.
+    const GLuint target_framebuffer =
+        WantExplicitResolve() ? resolved_framebuffer_ : framebuffer_;
+    if (target_framebuffer && gl->IsFramebuffer(target_framebuffer)) {
+      DrawingBuffer::Client* client = drawing_buffer_->client();
+      ScopedPixelLocalStorageInterrupt scoped_pls_interrupt(client);
+      gl->BindFramebuffer(GL_FRAMEBUFFER, target_framebuffer);
+      gl->FramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                               GL_TEXTURE_2D, 0, 0);
+      gl->BindFramebuffer(GL_FRAMEBUFFER, 0);
+      if (client) {
+        client->DrawingBufferClientRestoreFramebufferBinding();
+      }
+    }
+  }
+
+  if (shared_buffer_scoped_access_) {
+    gpu::SyncToken sync_token =
+        gpu::SharedImageTexture::ScopedAccess::EndAccess(
+            std::move(shared_buffer_scoped_access_));
+    buffer_shared_image_->UpdateDestructionSyncToken(sync_token);
+    shared_buffer_texture_.reset();
+    buffer_shared_image_.reset();
+  }
+
   if (back_color_buffer_) {
     back_color_buffer_->EndAccess();
     back_color_buffer_ = nullptr;

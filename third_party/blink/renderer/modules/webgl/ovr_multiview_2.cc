@@ -80,6 +80,13 @@ void OVRMultiview2::framebufferTextureMultiviewOVR(GLenum target,
                                         "no framebuffer bound");
     return;
   }
+  // Don't allow modifications to opaque framebuffer attachments.
+  if (framebuffer_binding->Opaque()) {
+    scoped.Context()->SynthesizeGLError(GL_INVALID_OPERATION,
+                                        "framebufferTextureMultiviewOVR",
+                                        "opaque framebuffer bound");
+    return;
+  }
 
   framebuffer_binding->SetAttachmentForBoundFramebuffer(
       target, attachment, textarget, texture, level, base_view_index,

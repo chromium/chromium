@@ -88,11 +88,14 @@ class WebGLFramebuffer final : public WebGLObject {
   void RemoveAttachmentFromBoundFramebuffer(GLenum target, WebGLObject*);
   WebGLObject* GetAttachmentObject(GLenum) const;
 
-  // WebGL 1 specific:
+  // Checks to ensure that the framebuffer is complete and usable.
+  // For WebGL 1 checks:
   //   1) can't allow depth_stencil for depth/stencil attachments, and vice
   //      versa.
   //   2) no conflicting DEPTH/STENCIL/DEPTH_STENCIL attachments.
-  GLenum CheckDepthStencilStatus(const char** reason) const;
+  // For Opaque framebuffers produced by WebXR, checks that the framebuffer is
+  // being used in an valid XRFrame (indicated by opaque completeness).
+  GLenum CheckStatus(const char** reason) const;
 
   bool HasEverBeenBound() const { return Object() && has_ever_been_bound_; }
 
