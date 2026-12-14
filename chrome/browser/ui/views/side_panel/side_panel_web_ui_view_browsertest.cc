@@ -217,19 +217,23 @@ IN_PROC_BROWSER_TEST_F(SidePanelWebUIViewTest,
 
 IN_PROC_BROWSER_TEST_F(SidePanelWebUIViewTest,
                        SidePanelQueryTabsForCurrentWindow) {
-  // Register and show a window scoped side panel.
-  RegisterBrowserSidePanelEntry();
+  // Show the pre-registered Bookmarks side panel, which has `chrome.tabs` API
+  // access.
+  constexpr SidePanelEntry::Id kBookmarksEntryId =
+      SidePanelEntry::Id::kBookmarks;
+  ASSERT_TRUE(SidePanelRegistry::From(browser())->GetEntryForKey(
+      SidePanelEntryKey(kBookmarksEntryId)));
   constexpr char kTestUrl1ForThisBrowser[] = "chrome://bookmarks/";
   constexpr char kTestUrl2ForThisBrowser[] = "chrome://settings/";
   constexpr char kTestUrl1ForNewBrowser[] = "chrome://history/";
   constexpr char kTestUrl2ForNewBrowser[] = "chrome://downloads/";
   SidePanelUI* const side_panel_ui = SidePanelUI::From(browser());
-  side_panel_ui->Show(kTestGlobalEntryId);
+  side_panel_ui->Show(kBookmarksEntryId);
   EXPECT_TRUE(side_panel_ui->IsSidePanelEntryShowing(
-      SidePanelEntryKey(kTestGlobalEntryId)));
+      SidePanelEntryKey(kBookmarksEntryId)));
 
   content::WebContents* side_panel_webui_contents =
-      side_panel_ui->GetWebContentsForTest(kTestGlobalEntryId);
+      side_panel_ui->GetWebContentsForTest(kBookmarksEntryId);
   EXPECT_TRUE(side_panel_webui_contents);
 
   // The browser window interface should be correctly set on the webview's
