@@ -15,6 +15,7 @@
 #include "base/feature_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/path_service.h"
 #include "base/run_loop.h"
@@ -301,7 +302,7 @@ class ProfileMenuViewTestBase {
   void OpenProfileMenu(BrowserWindowInterface* target_browser = nullptr,
                        bool from_avatar_promo = false) {
     if (target_browser == nullptr) {
-      target_browser = target_browser_;
+      target_browser = target_browser_.get();
     }
     ASSERT_NO_FATAL_FAILURE(
         ShowAndWaitForProfileMenu(target_browser, from_avatar_promo));
@@ -313,12 +314,15 @@ class ProfileMenuViewTestBase {
   }
 
   ProfileMenuViewBase* profile_menu_view() {
-    auto* coordinator = ProfileMenuCoordinator::From(target_browser_);
+    if (!target_browser_) {
+      return nullptr;
+    }
+    auto* coordinator = ProfileMenuCoordinator::From(target_browser_.get());
     return coordinator ? coordinator->GetProfileMenuViewBaseForTesting()
                        : nullptr;
   }
   void SetTargetBrowser(BrowserWindowInterface* browser) {
-    target_browser_ = browser;
+    target_browser_ = browser ? browser->GetWeakPtr() : nullptr;
   }
 
   BatchUploadServiceTestHelper& batch_upload_test_helper() {
@@ -413,8 +417,7 @@ class ProfileMenuViewTestBase {
   // e.g. using `SyncTest` base class.
   bool override_testing_factories_ = true;
 
-  raw_ptr<BrowserWindowInterface, AcrossTasksDanglingUntriaged>
-      target_browser_ = nullptr;
+  base::WeakPtr<BrowserWindowInterface> target_browser_;
 
   BatchUploadServiceTestHelper batch_upload_test_helper_;
   network::TestURLLoaderFactory test_url_loader_factory_;
