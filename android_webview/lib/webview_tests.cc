@@ -36,11 +36,6 @@ class AndroidWebViewTestSuite : public base::TestSuite {
     ui::ResourceBundle::InitSharedInstanceWithPakPath(
         pak_path.AppendASCII("android_webview_unittests_resources.pak"));
   }
-
-  void Shutdown() override {
-    ui::ResourceBundle::CleanupSharedInstance();
-    base::TestSuite::Shutdown();
-  }
 };
 
 }  // namespace
