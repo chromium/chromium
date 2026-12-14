@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "base/functional/callback_forward.h"
@@ -51,6 +52,8 @@ struct FakeOnDeviceServiceSettings final {
 
   mojom::PerformanceClass performance_class =
       mojom::PerformanceClass::kVeryHigh;
+
+  std::optional<mojom::GpuBlockedReason> gpu_blocked_reason;
 
   // Initialize VRAM high enough to support audio input capability.
   uint64_t vram_mb = kAudioVramMinMb;

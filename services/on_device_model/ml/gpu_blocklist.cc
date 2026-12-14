@@ -10,6 +10,7 @@
 #include "base/no_destructor.h"
 #include "base/strings/string_number_conversions.h"
 #include "components/crash/core/common/crash_key.h"
+#include "gpu/config/gpu_info.h"
 #include "gpu/config/gpu_info_collector.h"
 #include "gpu/config/gpu_util.h"
 #include "gpu/config/webgpu_blocklist_impl.h"
@@ -25,7 +26,7 @@ const base::FeatureParam<std::string> kGpuBlockList{
     "on_device_model_gpu_block_list",
 #if BUILDFLAG(IS_LINUX)
     "8086:64a0|8086:e20b|"  // TODO(b/456603738): Remove when fixed.
-#endif  // BUILDFLAG(IS_LINUX)
+#endif                      // BUILDFLAG(IS_LINUX)
     // These devices are nearly always crashing or have very low performance.
     "8086:412|8086:a16|8086:41e|8086:416|8086:402|8086:166|8086:1616|8086:22b1|"
     "8086:22b0|8086:1916|8086:5a84|8086:5a85|8086:416|"
@@ -36,11 +37,25 @@ const base::FeatureParam<std::string> kGpuBlockList{
     "1414:8c"  // Microsoft WARP (software-rendering)
 };
 
+DeviceInfo QueryDeviceInfoInternal(const ChromeML& api) {
+  gpu::GPUInfo gpu_info;
+  gpu::CollectBasicGraphicsInfo(&gpu_info);
+  return QueryDeviceInfoWithGpuInfo(api, gpu_info);
+}
+
+}  // namespace
+
+BASE_FEATURE(kOnDeviceModelAllowGpuForTesting,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
+COMPONENT_EXPORT(ON_DEVICE_MODEL_ML)
 void LogGpuBlocked(GpuBlockedReason reason) {
   base::UmaHistogramEnumeration("OnDeviceModel.GpuBlockedReason", reason);
 }
 
-DeviceInfo QueryDeviceInfoInternal(const ChromeML& api) {
+COMPONENT_EXPORT(ON_DEVICE_MODEL_ML)
+DeviceInfo QueryDeviceInfoWithGpuInfo(const ChromeML& api,
+                                      const gpu::GPUInfo& gpu_info) {
   static crash_reporter::CrashKeyString<256> blocklist_key(
       "ChromeML-blocklist");
   blocklist_key.Set(kGpuBlockList.Get());
@@ -54,36 +69,35 @@ DeviceInfo QueryDeviceInfoInternal(const ChromeML& api) {
   // Take a first pass at checking the blocklist. Creating a wgpu::Adapter can
   // crash in some situations, so use gpu::GPUInfo to avoid this. Using
   // wgpu::Adapter should be more accurate, so also check that later.
-  gpu::GPUInfo gpu_info;
-  gpu::CollectBasicGraphicsInfo(&gpu_info);
   const gpu::GPUInfo::GPUDevice* device =
       gpu_info.GetGpuByPreference(gl::GpuPreference::kHighPerformance);
   if (!device) {
     device = &gpu_info.active_gpu();
   }
   DeviceInfo query_device_info;
+  query_device_info.vendor_id = device->vendor_id;
+  query_device_info.device_id = device->device_id;
+  query_device_info.driver_version = device->driver_version;
   if (device->IsSoftwareRenderer()) {
     query_device_info.gpu_blocked_reason =
         GpuBlockedReason::kBlocklistedForCpuAdapter;
     return query_device_info;
   }
-  if (device) {
-    WGPUAdapterInfo adapter_info = {
-        .description = {device->driver_version.c_str(),
-                        device->driver_version.size()},
-        .vendorID = device->vendor_id,
-        .deviceID = device->device_id,
-    };
-    if (gpu::IsWebGPUAdapterBlocklisted(
-            reinterpret_cast<const wgpu::AdapterInfo&>(adapter_info),
-            {
-                .blocklist_string = kGpuBlockList.Get(),
-                .ignores = kIgnoreReasons,
-            })
-            .blocked) {
-      query_device_info.gpu_blocked_reason = GpuBlockedReason::kBlocklisted;
-      return query_device_info;
-    }
+  WGPUAdapterInfo adapter_info = {
+      .description = {device->driver_version.c_str(),
+                      device->driver_version.size()},
+      .vendorID = device->vendor_id,
+      .deviceID = device->device_id,
+  };
+  if (gpu::IsWebGPUAdapterBlocklisted(
+          reinterpret_cast<const wgpu::AdapterInfo&>(adapter_info),
+          {
+              .blocklist_string = kGpuBlockList.Get(),
+              .ignores = kIgnoreReasons,
+          })
+          .blocked) {
+    query_device_info.gpu_blocked_reason = GpuBlockedReason::kBlocklisted;
+    return query_device_info;
   }
 
   if (!api.QueryGPUAdapter(
@@ -122,11 +136,6 @@ DeviceInfo QueryDeviceInfoInternal(const ChromeML& api) {
   }
   return query_device_info;
 }
-
-}  // namespace
-
-BASE_FEATURE(kOnDeviceModelAllowGpuForTesting,
-             base::FEATURE_DISABLED_BY_DEFAULT);
 
 COMPONENT_EXPORT(ON_DEVICE_MODEL_ML)
 DeviceInfo QueryDeviceInfo(const ChromeML& api, bool log_histogram) {

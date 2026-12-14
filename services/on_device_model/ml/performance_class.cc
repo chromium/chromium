@@ -10,6 +10,7 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/strcat.h"
 #include "base/system/sys_info.h"
+#include "base/timer/elapsed_timer.h"
 #include "services/on_device_model/ml/gpu_blocklist.h"
 #include "services/on_device_model/public/cpp/features.h"
 
@@ -74,26 +75,28 @@ uint64_t GetHighRamThresholdMb() {
 COMPONENT_EXPORT(ON_DEVICE_MODEL_ML)
 std::pair<on_device_model::mojom::DevicePerformanceInfoPtr,
           on_device_model::mojom::DeviceInfoPtr>
-GetDeviceAndPerformanceInfo(const ChromeML& chrome_ml) {
+GetDeviceAndPerformanceInfo(const ChromeML& chrome_ml,
+                            const DeviceInfo& query_device_info) {
   auto perf_info = on_device_model::mojom::DevicePerformanceInfo::New();
   auto device_info = on_device_model::mojom::DeviceInfo::New();
 
-  ml::DeviceInfo query_device_info =
-      ml::QueryDeviceInfo(chrome_ml, /*log_histogram=*/true);
+  device_info->vendor_id = query_device_info.vendor_id;
+  device_info->device_id = query_device_info.device_id;
+  device_info->driver_version = query_device_info.driver_version;
+  device_info->supports_fp16 = query_device_info.supports_fp16;
   if (query_device_info.gpu_blocked_reason != GpuBlockedReason::kNotBlocked) {
+    device_info->gpu_blocked_reason = query_device_info.gpu_blocked_reason;
     perf_info->performance_class =
         on_device_model::mojom::PerformanceClass::kGpuBlocked;
     perf_info->vram_mb = 0ul;
     return std::make_pair(std::move(perf_info), std::move(device_info));
   }
 
-  device_info->vendor_id = query_device_info.vendor_id;
-  device_info->device_id = query_device_info.device_id;
-  device_info->driver_version = query_device_info.driver_version;
-  device_info->supports_fp16 = query_device_info.supports_fp16;
-
   ChromeMLPerformanceInfo info;
+  base::ElapsedLiveTimer benchmark_timer;
   bool success = chrome_ml.GetEstimatedPerformance(&info);
+  base::UmaHistogramLongTimes("OnDeviceModel.BenchmarkDuration2",
+                              benchmark_timer.Elapsed());
   base::UmaHistogramBoolean("OnDeviceModel.BenchmarkSuccess", success);
   if (!success) {
     perf_info->performance_class =

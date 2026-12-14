@@ -10,7 +10,6 @@
 #include "base/task/bind_post_task.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
-#include "base/timer/elapsed_timer.h"
 #include "base/trace_event/trace_event.h"
 #include "base/types/expected_macros.h"
 #include "base/uuid.h"
@@ -160,11 +159,7 @@ void OnDeviceModelService::GetDeviceAndPerformanceInfo(
           [](scoped_refptr<Backend> backend)
               -> std::pair<mojom::DevicePerformanceInfoPtr,
                            mojom::DeviceInfoPtr> {
-            base::ElapsedTimer timer;
-            auto info_pair = backend->GetDeviceAndPerformanceInfo();
-            base::UmaHistogramTimes("OnDeviceModel.BenchmarkDuration",
-                                    timer.Elapsed());
-            return info_pair;
+            return backend->GetDeviceAndPerformanceInfo();
           },
           std::move(backend_ref)),  // Pass the strong reference
       base::BindOnce(

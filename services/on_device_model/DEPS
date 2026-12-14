@@ -10,3 +10,9 @@ include_rules = [
   "+components/optimization_guide/core/optimization_guide_util.h",
   "+components/optimization_guide/proto",
 ]
+
+specific_include_rules = {
+  "on_device_model_service_unittest\\.cc": [
+    "+ui/gl/buildflags.h",
+  ],
+}

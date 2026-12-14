@@ -85,6 +85,7 @@ if (use_blink || (is_ios && build_with_internal_optimization_guide)) {
       ":api",
       ":ml_holder_no_internal",
       "//base",
+      "//build:blink_buildflags",
       "//mojo/public/cpp/bindings",
       "//services/on_device_model/public/cpp",
       "//services/on_device_model/public/mojom",

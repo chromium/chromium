@@ -16,6 +16,7 @@
 #include "base/component_export.h"
 #include "base/files/file_path.h"
 #include "base/files/memory_mapped_file.h"
+#include "base/functional/callback.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
@@ -27,6 +28,7 @@
 #include "services/on_device_model/ml/chrome_ml.h"
 #include "services/on_device_model/ml/chrome_ml_api.h"
 #include "services/on_device_model/ml/constraint_factory.h"
+#include "services/on_device_model/ml/gpu_blocklist.h"
 #include "services/on_device_model/ml/session_accessor.h"
 #include "services/on_device_model/public/cpp/model_assets.h"
 #include "services/on_device_model/public/mojom/on_device_model.mojom.h"
@@ -45,7 +47,12 @@ class AsrStreamResponder;
 class COMPONENT_EXPORT(ON_DEVICE_MODEL_ML) BackendImpl final
     : public on_device_model::Backend {
  public:
+  using QueryDeviceInfoFn =
+      base::RepeatingCallback<DeviceInfo(const ChromeML&, bool log_histogram)>;
+
   explicit BackendImpl(const ml::ChromeML* chrome_ml);
+  BackendImpl(const ml::ChromeML* chrome_ml,
+              QueryDeviceInfoFn query_device_info_fn);
 
   // on_device_model::Backend:
   base::expected<void, on_device_model::ServiceDisconnectReason> CanCreate()
@@ -65,6 +72,7 @@ class COMPONENT_EXPORT(ON_DEVICE_MODEL_ML) BackendImpl final
 
  private:
   const raw_ptr<const ml::ChromeML> chrome_ml_;
+  const QueryDeviceInfoFn query_device_info_fn_;
 };
 
 class COMPONENT_EXPORT(ON_DEVICE_MODEL_ML) SessionImpl final

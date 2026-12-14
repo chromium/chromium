@@ -71,6 +71,42 @@ TEST_F(ManifestBrokerServiceCrashTest, RespectsGpuBlockedError) {
   EXPECT_FALSE(fake_.launcher().did_launch_service());
 }
 
+TEST_F(ManifestBrokerServiceCrashTest, RespectsGpuBlockedCpuAdapterError) {
+  ScenarioBuilder::MinimalTestScenario(fake_.component_state());
+  ASSERT_TRUE(fake_.WarmupPrefsAndAssets());
+  fake_.settings().service_disconnect_reason =
+      on_device_model::ServiceDisconnectReason::kGpuBlockedCpuAdapter;
+  auto session = fake_.CreateSession();
+  ASSERT_TRUE(session);
+
+  task_environment_.FastForwardBy(base::Seconds(1));
+  ASSERT_EQ(fake_.client().GetSubscriber("test").unavailable_reason(),
+            mojom::ModelUnavailableReason::kNotSupported);
+
+  fake_.launcher().clear_did_launch_service();
+  session->AddContext(UserInputRequest("baz"));
+  task_environment_.FastForwardBy(base::Seconds(1));
+  EXPECT_FALSE(fake_.launcher().did_launch_service());
+}
+
+TEST_F(ManifestBrokerServiceCrashTest, RespectsGpuConfigError) {
+  ScenarioBuilder::MinimalTestScenario(fake_.component_state());
+  ASSERT_TRUE(fake_.WarmupPrefsAndAssets());
+  fake_.settings().service_disconnect_reason =
+      on_device_model::ServiceDisconnectReason::kGpuConfigError;
+  auto session = fake_.CreateSession();
+  ASSERT_TRUE(session);
+
+  task_environment_.FastForwardBy(base::Seconds(1));
+  ASSERT_EQ(fake_.client().GetSubscriber("test").unavailable_reason(),
+            mojom::ModelUnavailableReason::kNotSupported);
+
+  fake_.launcher().clear_did_launch_service();
+  session->AddContext(UserInputRequest("baz"));
+  task_environment_.FastForwardBy(base::Seconds(1));
+  EXPECT_FALSE(fake_.launcher().did_launch_service());
+}
+
 TEST_F(ManifestBrokerServiceCrashTest, StopsConnectingAfterMultipleDrops) {
   ScenarioBuilder::MinimalTestScenario(fake_.component_state());
   ASSERT_TRUE(fake_.WarmupPrefsAndAssets());

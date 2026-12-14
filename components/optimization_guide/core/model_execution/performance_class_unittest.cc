@@ -4,6 +4,8 @@
 
 #include "components/optimization_guide/core/model_execution/performance_class.h"
 
+#include <optional>
+
 #include "base/memory/safe_ref.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
@@ -226,8 +228,9 @@ TEST_F(PerformanceClassifierTest,
        OnDeviceAndPerformanceInfo_SignificantChange) {
   // Set initial performance class.
   UpdatePerformanceClassPref(&prefs_, OnDeviceModelPerformanceClass::kLow);
-  UpdateDeviceInfoPrefs(&prefs_, on_device_model::mojom::DeviceInfo(
-                                     0x1234, 0x5678, "1.0.0", false));
+  UpdateDeviceInfoPrefs(
+      &prefs_, on_device_model::mojom::DeviceInfo(0x1234, 0x5678, "1.0.0",
+                                                  false, std::nullopt));
 
   // Create performance info with a significant change (Error is always
   // significant).
@@ -254,8 +257,9 @@ TEST_F(PerformanceClassifierTest,
        OnDeviceAndPerformanceInfo_DeviceInfoChanged) {
   // Set initial performance class and device info.
   UpdatePerformanceClassPref(&prefs_, OnDeviceModelPerformanceClass::kMedium);
-  UpdateDeviceInfoPrefs(&prefs_, on_device_model::mojom::DeviceInfo(
-                                     0x1234, 0x5678, "1.0.0", false));
+  UpdateDeviceInfoPrefs(
+      &prefs_, on_device_model::mojom::DeviceInfo(0x1234, 0x5678, "1.0.0",
+                                                  false, std::nullopt));
 
   // Create performance info with same class but different device info.
   auto perf_info = on_device_model::mojom::DevicePerformanceInfo::New();
@@ -284,8 +288,9 @@ TEST_F(PerformanceClassifierTest,
        OnDeviceAndPerformanceInfo_InsignificantChange) {
   // Set initial performance class in VeryLow-VeryHigh range.
   UpdatePerformanceClassPref(&prefs_, OnDeviceModelPerformanceClass::kVeryHigh);
-  UpdateDeviceInfoPrefs(&prefs_, on_device_model::mojom::DeviceInfo(
-                                     0x1234, 0x5678, "1.0.0", false));
+  UpdateDeviceInfoPrefs(
+      &prefs_, on_device_model::mojom::DeviceInfo(0x1234, 0x5678, "1.0.0",
+                                                  false, std::nullopt));
 
   // Create performance info with downgrade to medium, typically this happens
   // when the user is now on battery power.
@@ -312,8 +317,9 @@ TEST_F(PerformanceClassifierTest,
   // A suppressed run-to-run downgrade should still advance the stored browser
   // version so that classification is not re-run on every startup.
   UpdatePerformanceClassPref(&prefs_, OnDeviceModelPerformanceClass::kVeryHigh);
-  UpdateDeviceInfoPrefs(&prefs_, on_device_model::mojom::DeviceInfo(
-                                     0x1234, 0x5678, "1.0.0", false));
+  UpdateDeviceInfoPrefs(
+      &prefs_, on_device_model::mojom::DeviceInfo(0x1234, 0x5678, "1.0.0",
+                                                  false, std::nullopt));
   prefs_.SetString(
       model_execution::prefs::localstate::kOnDevicePerformanceClassVersion,
       "0.0.0.0");
@@ -354,8 +360,9 @@ TEST_F(PerformanceClassifierTest,
   // Same device, moving from a lower to a higher class. An upgrade is always
   // significant, so the performance class should be updated.
   UpdatePerformanceClassPref(&prefs_, OnDeviceModelPerformanceClass::kLow);
-  UpdateDeviceInfoPrefs(&prefs_, on_device_model::mojom::DeviceInfo(
-                                     0x1234, 0x5678, "1.0.0", false));
+  UpdateDeviceInfoPrefs(
+      &prefs_, on_device_model::mojom::DeviceInfo(0x1234, 0x5678, "1.0.0",
+                                                  false, std::nullopt));
 
   auto perf_info = on_device_model::mojom::DevicePerformanceInfo::New();
   perf_info->performance_class =
@@ -380,8 +387,9 @@ TEST_F(PerformanceClassifierTest,
   // Device info changed and moving from a lower to a higher class. The changed
   // device info alone forces an update.
   UpdatePerformanceClassPref(&prefs_, OnDeviceModelPerformanceClass::kLow);
-  UpdateDeviceInfoPrefs(&prefs_, on_device_model::mojom::DeviceInfo(
-                                     0x1234, 0x5678, "1.0.0", false));
+  UpdateDeviceInfoPrefs(
+      &prefs_, on_device_model::mojom::DeviceInfo(0x1234, 0x5678, "1.0.0",
+                                                  false, std::nullopt));
 
   auto perf_info = on_device_model::mojom::DevicePerformanceInfo::New();
   perf_info->performance_class =
@@ -411,8 +419,9 @@ TEST_F(PerformanceClassifierTest,
   // on the same device would be suppressed as run-to-run variation, but a
   // genuine device change must still be recorded.
   UpdatePerformanceClassPref(&prefs_, OnDeviceModelPerformanceClass::kHigh);
-  UpdateDeviceInfoPrefs(&prefs_, on_device_model::mojom::DeviceInfo(
-                                     0x1234, 0x5678, "1.0.0", false));
+  UpdateDeviceInfoPrefs(
+      &prefs_, on_device_model::mojom::DeviceInfo(0x1234, 0x5678, "1.0.0",
+                                                  false, std::nullopt));
 
   auto perf_info = on_device_model::mojom::DevicePerformanceInfo::New();
   perf_info->performance_class = on_device_model::mojom::PerformanceClass::kLow;

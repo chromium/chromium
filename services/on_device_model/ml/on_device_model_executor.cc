@@ -29,6 +29,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/task/bind_post_task.h"
 #include "base/task/thread_pool.h"
@@ -697,7 +698,12 @@ class BatchScorer final {
 };
 
 BackendImpl::BackendImpl(const ml::ChromeML* chrome_ml)
-    : chrome_ml_(chrome_ml) {}
+    : BackendImpl(chrome_ml, base::BindRepeating(&ml::QueryDeviceInfo)) {}
+
+BackendImpl::BackendImpl(const ml::ChromeML* chrome_ml,
+                         QueryDeviceInfoFn query_device_info_fn)
+    : chrome_ml_(chrome_ml),
+      query_device_info_fn_(std::move(query_device_info_fn)) {}
 
 base::expected<void, on_device_model::ServiceDisconnectReason>
 BackendImpl::CanCreate() {
@@ -706,11 +712,23 @@ BackendImpl::CanCreate() {
         on_device_model::ServiceDisconnectReason::kFailedToLoadLibrary);
   }
   ml::DeviceInfo device_info =
-      ml::QueryDeviceInfo(*chrome_ml_, /*log_histogram=*/false);
+      query_device_info_fn_.Run(*chrome_ml_, /*log_histogram=*/false);
   if (!on_device_model::IsCpuCapable() &&
       device_info.gpu_blocked_reason != GpuBlockedReason::kNotBlocked) {
-    return base::unexpected(
-        on_device_model::ServiceDisconnectReason::kGpuBlocked);
+    ml::LogGpuBlocked(device_info.gpu_blocked_reason);
+    switch (device_info.gpu_blocked_reason) {
+      case GpuBlockedReason::kBlocklisted:
+        return base::unexpected(
+            on_device_model::ServiceDisconnectReason::kGpuBlocked);
+      case GpuBlockedReason::kBlocklistedForCpuAdapter:
+        return base::unexpected(
+            on_device_model::ServiceDisconnectReason::kGpuBlockedCpuAdapter);
+      case GpuBlockedReason::kGpuConfigError:
+        return base::unexpected(
+            on_device_model::ServiceDisconnectReason::kGpuConfigError);
+      case GpuBlockedReason::kNotBlocked:
+        NOTREACHED();
+    }
   }
   return base::ok();
 }
@@ -752,7 +770,9 @@ BackendImpl::CreateWithResult(on_device_model::mojom::LoadModelParamsPtr params,
 std::pair<on_device_model::mojom::DevicePerformanceInfoPtr,
           on_device_model::mojom::DeviceInfoPtr>
 BackendImpl::GetDeviceAndPerformanceInfo() {
-  return ml::GetDeviceAndPerformanceInfo(*chrome_ml_);
+  return ml::GetDeviceAndPerformanceInfo(
+      *chrome_ml_,
+      query_device_info_fn_.Run(*chrome_ml_, /*log_histogram=*/true));
 }
 
 BackendImpl::~BackendImpl() = default;

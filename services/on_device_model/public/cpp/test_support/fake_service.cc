@@ -845,6 +845,7 @@ void FakeOnDeviceModelService::GetDeviceAndPerformanceInfo(
   performance_info->performance_class = settings_->performance_class;
   performance_info->vram_mb = settings_->vram_mb;
   auto device_info = mojom::DeviceInfo::New();
+  device_info->gpu_blocked_reason = settings_->gpu_blocked_reason;
   base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
       FROM_HERE,
       base::BindOnce(std::move(callback), std::move(performance_info),

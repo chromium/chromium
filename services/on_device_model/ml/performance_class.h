@@ -11,6 +11,8 @@
 
 namespace ml {
 
+struct DeviceInfo;
+
 // Returns the low threshold of VRAM in Mib. All devices with VRAM under this
 // value are considered `kVeryLow` as their `PerformanceClass`.
 COMPONENT_EXPORT(ON_DEVICE_MODEL_ML)
@@ -25,7 +27,8 @@ uint64_t GetHighRamThresholdMb();
 COMPONENT_EXPORT(ON_DEVICE_MODEL_ML)
 std::pair<on_device_model::mojom::DevicePerformanceInfoPtr,
           on_device_model::mojom::DeviceInfoPtr>
-GetDeviceAndPerformanceInfo(const ChromeML& chrome_ml);
+GetDeviceAndPerformanceInfo(const ChromeML& chrome_ml,
+                            const DeviceInfo& query_device_info);
 
 }  // namespace ml
 

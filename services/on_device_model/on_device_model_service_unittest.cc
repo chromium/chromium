@@ -16,6 +16,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/json/json_reader.h"
 #include "base/location.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/no_destructor.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
@@ -31,7 +32,12 @@
 #include "base/test/test_future.h"
 #include "base/thread_annotations.h"
 #include "base/threading/thread_restrictions.h"
+#include "base/timer/elapsed_timer.h"
 #include "base/values.h"
+#include "build/blink_buildflags.h"
+#include "build/build_config.h"
+#include "mojo/public/cpp/bindings/callback_helpers.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
 #include "services/on_device_model/fake/fake_chrome_ml_api.h"
@@ -40,6 +46,8 @@
 #include "services/on_device_model/ml/chrome_ml_api.h"
 #include "services/on_device_model/ml/chrome_ml_types.h"
 #include "services/on_device_model/ml/gpu_blocklist.h"
+#include "services/on_device_model/ml/on_device_model_executor.h"
+#include "services/on_device_model/ml/performance_class.h"
 #include "services/on_device_model/on_device_model_mojom_impl.h"
 #include "services/on_device_model/public/cpp/features.h"
 #include "services/on_device_model/public/cpp/model_assets.h"
@@ -51,6 +59,11 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
+#include "ui/gl/buildflags.h"
+
+#if BUILDFLAG(USE_BLINK)
+#include "gpu/config/gpu_info.h"
+#endif
 
 namespace on_device_model {
 namespace {
@@ -3915,6 +3928,276 @@ TEST_F(OnDeviceModelServiceTest, AsrStreamDecoderPrefillAloneEnabled) {
   EXPECT_EQ(options->decoder_prefill_backoff, 6);
   EXPECT_EQ(options->final_decoder_prefill_backoff, -2);
 }
+
+#if BUILDFLAG(USE_BLINK)
+TEST_F(OnDeviceModelServiceTest,
+       CanCreateDisconnectsWithSpecificGpuBlockedReasonWhenNotCpuCapable) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{},
+      /*disabled_features=*/{features::kOnDeviceModelCpuBackend,
+                             features::kOnDeviceModelForceCpuBackend});
+
+  struct TestCase {
+    ml::GpuBlockedReason gpu_blocked_reason;
+    ServiceDisconnectReason expected_disconnect_reason;
+  };
+  const TestCase kTestCases[] = {
+      {ml::GpuBlockedReason::kBlocklisted,
+       ServiceDisconnectReason::kGpuBlocked},
+      {ml::GpuBlockedReason::kBlocklistedForCpuAdapter,
+       ServiceDisconnectReason::kGpuBlockedCpuAdapter},
+      {ml::GpuBlockedReason::kGpuConfigError,
+       ServiceDisconnectReason::kGpuConfigError},
+  };
+
+  for (const TestCase& test_case : kTestCases) {
+    base::HistogramTester histogram_tester;
+    ml::DeviceInfo device_info;
+    device_info.gpu_blocked_reason = test_case.gpu_blocked_reason;
+
+    ServiceClient client(base::BindLambdaForTesting(
+        [device_info](
+            mojo::PendingReceiver<mojom::OnDeviceModelService> receiver) {
+          auto backend = base::MakeRefCounted<ml::BackendImpl>(
+              fake_ml::GetFakeChromeML(),
+              base::BindLambdaForTesting(
+                  [device_info](const ml::ChromeML&, bool) {
+                    return device_info;
+                  }));
+          EXPECT_EQ(OnDeviceModelService::Create(std::move(receiver),
+                                                 std::move(backend)),
+                    nullptr);
+        }));
+    base::test::TestFuture<ServiceDisconnectReason> disconnect_future;
+    client.set_on_disconnect_fn(disconnect_future.GetRepeatingCallback());
+
+    base::test::TestFuture<ServiceDisconnectReason,
+                           mojom::DevicePerformanceInfoPtr,
+                           mojom::DeviceInfoPtr>
+        info_future;
+    client.Get()->GetDeviceAndPerformanceInfo(
+        mojo::WrapCallbackWithDefaultInvokeIfNotRun(
+            base::BindLambdaForTesting(
+                [&](mojom::DevicePerformanceInfoPtr perf_info,
+                    mojom::DeviceInfoPtr mojo_device_info) mutable {
+                  info_future.SetValue(client.last_disconnect_reason(),
+                                       std::move(perf_info),
+                                       std::move(mojo_device_info));
+                }),
+            nullptr, nullptr));
+
+    auto [reason_in_callback, perf_info, mojo_device_info] = info_future.Take();
+    EXPECT_EQ(reason_in_callback, test_case.expected_disconnect_reason);
+    EXPECT_FALSE(perf_info);
+    EXPECT_FALSE(mojo_device_info);
+    EXPECT_EQ(disconnect_future.Take(), test_case.expected_disconnect_reason);
+    EXPECT_EQ(client.last_disconnect_reason(),
+              test_case.expected_disconnect_reason);
+
+    histogram_tester.ExpectUniqueSample("OnDeviceModel.GpuBlockedReason",
+                                        test_case.gpu_blocked_reason, 1);
+  }
+}
+
+TEST_F(OnDeviceModelServiceTest,
+       ServiceClientResetsDisconnectReasonOnReconnect) {
+  int launch_count = 0;
+  std::unique_ptr<mojom::OnDeviceModelService> live_service;
+  ServiceClient client(base::BindLambdaForTesting(
+      [&](mojo::PendingReceiver<mojom::OnDeviceModelService> receiver) {
+        ++launch_count;
+        if (launch_count == 1) {
+          auto backend = base::MakeRefCounted<ml::BackendImpl>(nullptr);
+          EXPECT_EQ(OnDeviceModelService::Create(std::move(receiver),
+                                                 std::move(backend)),
+                    nullptr);
+          return;
+        }
+        auto backend = base::MakeRefCounted<ml::BackendImpl>(
+            fake_ml::GetFakeChromeML(),
+            base::BindLambdaForTesting([](const ml::ChromeML&, bool) {
+              ml::DeviceInfo device_info;
+              device_info.gpu_blocked_reason =
+                  ml::GpuBlockedReason::kNotBlocked;
+              return device_info;
+            }));
+        live_service = OnDeviceModelService::Create(std::move(receiver),
+                                                    std::move(backend));
+        ASSERT_TRUE(live_service);
+      }));
+  base::test::TestFuture<ServiceDisconnectReason> disconnect_future;
+  client.set_on_disconnect_fn(disconnect_future.GetRepeatingCallback());
+
+  // First launch fails with kFailedToLoadLibrary; pending reply callback
+  // observes the populated disconnect reason before unwinding.
+  base::test::TestFuture<ServiceDisconnectReason,
+                         mojom::DevicePerformanceInfoPtr, mojom::DeviceInfoPtr>
+      info_future;
+  client.Get()->GetDeviceAndPerformanceInfo(
+      mojo::WrapCallbackWithDefaultInvokeIfNotRun(
+          base::BindLambdaForTesting(
+              [&](mojom::DevicePerformanceInfoPtr perf_info,
+                  mojom::DeviceInfoPtr mojo_device_info) mutable {
+                info_future.SetValue(client.last_disconnect_reason(),
+                                     std::move(perf_info),
+                                     std::move(mojo_device_info));
+              }),
+          nullptr, nullptr));
+  auto [reason_in_callback, perf_info, mojo_device_info] = info_future.Take();
+  EXPECT_EQ(reason_in_callback, ServiceDisconnectReason::kFailedToLoadLibrary);
+  EXPECT_FALSE(perf_info);
+  EXPECT_FALSE(mojo_device_info);
+  EXPECT_EQ(disconnect_future.Take(),
+            ServiceDisconnectReason::kFailedToLoadLibrary);
+  EXPECT_EQ(client.last_disconnect_reason(),
+            ServiceDisconnectReason::kFailedToLoadLibrary);
+
+  // Reconnecting via ServiceClient::Get() resets last_disconnect_reason() to
+  // kUnspecified while the new remote is bound.
+  client.Get().reset_on_idle_timeout(base::Minutes(1));
+  EXPECT_TRUE(client.is_bound());
+  EXPECT_EQ(client.last_disconnect_reason(),
+            ServiceDisconnectReason::kUnspecified);
+
+  // Dropping the bound service without a custom reason reports kUnspecified.
+  live_service.reset();
+  EXPECT_EQ(disconnect_future.Take(), ServiceDisconnectReason::kUnspecified);
+  EXPECT_EQ(client.last_disconnect_reason(),
+            ServiceDisconnectReason::kUnspecified);
+}
+
+TEST_F(OnDeviceModelServiceTest,
+       CanCreateSucceedsWithoutLoggingWhenCpuCapableAndGpuBlocked) {
+  base::test::ScopedFeatureList feature_list(
+      features::kOnDeviceModelForceCpuBackend);
+  base::HistogramTester histogram_tester;
+
+  ml::DeviceInfo blocked_device_info;
+  blocked_device_info.gpu_blocked_reason = ml::GpuBlockedReason::kBlocklisted;
+  auto backend = base::MakeRefCounted<ml::BackendImpl>(
+      fake_ml::GetFakeChromeML(),
+      base::BindLambdaForTesting(
+          [blocked_device_info](const ml::ChromeML&, bool log_histogram) {
+            if (log_histogram) {
+              ml::LogGpuBlocked(blocked_device_info.gpu_blocked_reason);
+            }
+            return blocked_device_info;
+          }));
+
+  mojo::Remote<mojom::OnDeviceModelService> remote;
+  auto service = OnDeviceModelService::Create(
+      remote.BindNewPipeAndPassReceiver(), backend);
+  ASSERT_TRUE(service);
+  histogram_tester.ExpectTotalCount("OnDeviceModel.GpuBlockedReason", 0);
+
+  auto [perf_info, device_info] = backend->GetDeviceAndPerformanceInfo();
+  EXPECT_EQ(perf_info->performance_class, mojom::PerformanceClass::kGpuBlocked);
+  EXPECT_EQ(device_info->gpu_blocked_reason,
+            mojom::GpuBlockedReason::kBlocklisted);
+  histogram_tester.ExpectUniqueSample("OnDeviceModel.GpuBlockedReason",
+                                      ml::GpuBlockedReason::kBlocklisted, 1);
+}
+
+TEST_F(OnDeviceModelServiceTest,
+       GetDeviceAndPerformanceInfoPopulatesDeviceInfoWhenGpuBlocked) {
+  // Case 1: Software renderer (CPU adapter) blocked by the gpu::GPUInfo check.
+  {
+    base::HistogramTester histogram_tester;
+    gpu::GPUInfo gpu_info;
+    gpu_info.gpu.vendor_id = 0x1414;
+    gpu_info.gpu.device_id = 0x008c;
+    gpu_info.gpu.driver_version = "10.0.22621.1";
+    const ml::DeviceInfo query_device_info =
+        ml::QueryDeviceInfoWithGpuInfo(*fake_ml::GetFakeChromeML(), gpu_info);
+    auto [perf_info, device_info] = ml::GetDeviceAndPerformanceInfo(
+        *fake_ml::GetFakeChromeML(), query_device_info);
+    EXPECT_EQ(perf_info->performance_class,
+              mojom::PerformanceClass::kGpuBlocked);
+    EXPECT_EQ(perf_info->vram_mb, 0u);
+    EXPECT_EQ(device_info->vendor_id, 0x1414);
+    EXPECT_EQ(device_info->device_id, 0x008c);
+    EXPECT_EQ(device_info->driver_version, "10.0.22621.1");
+    EXPECT_EQ(device_info->gpu_blocked_reason,
+              mojom::GpuBlockedReason::kBlocklistedForCpuAdapter);
+    histogram_tester.ExpectTotalCount("OnDeviceModel.BenchmarkDuration2", 0);
+  }
+
+  // Case 2: Hardware GPU blocklisted by the gpu::GPUInfo check (Intel HD 4600
+  // 8086:0412).
+  {
+    base::HistogramTester histogram_tester;
+    gpu::GPUInfo gpu_info;
+    gpu_info.gpu.vendor_id = 0x8086;
+    gpu_info.gpu.device_id = 0x0412;
+    gpu_info.gpu.driver_version = "31.0.101.4824";
+    const ml::DeviceInfo query_device_info =
+        ml::QueryDeviceInfoWithGpuInfo(*fake_ml::GetFakeChromeML(), gpu_info);
+    auto [perf_info, device_info] = ml::GetDeviceAndPerformanceInfo(
+        *fake_ml::GetFakeChromeML(), query_device_info);
+    EXPECT_EQ(perf_info->performance_class,
+              mojom::PerformanceClass::kGpuBlocked);
+    EXPECT_EQ(perf_info->vram_mb, 0u);
+    EXPECT_EQ(device_info->vendor_id, 0x8086);
+    EXPECT_EQ(device_info->device_id, 0x0412);
+    EXPECT_EQ(device_info->driver_version, "31.0.101.4824");
+    EXPECT_EQ(device_info->gpu_blocked_reason,
+              mojom::GpuBlockedReason::kBlocklisted);
+    histogram_tester.ExpectTotalCount("OnDeviceModel.BenchmarkDuration2", 0);
+  }
+
+  // Case 3: Intel GPU that passes the gpu::GPUInfo blocklist check.
+  {
+    base::HistogramTester histogram_tester;
+    gpu::GPUInfo gpu_info;
+    gpu_info.gpu.vendor_id = 0x8086;
+    gpu_info.gpu.device_id = 0x9a49;
+    gpu_info.gpu.driver_version = "32.0.101.6078";
+    const ml::DeviceInfo query_device_info =
+        ml::QueryDeviceInfoWithGpuInfo(*fake_ml::GetFakeChromeML(), gpu_info);
+    auto [perf_info, device_info] = ml::GetDeviceAndPerformanceInfo(
+        *fake_ml::GetFakeChromeML(), query_device_info);
+    EXPECT_EQ(perf_info->performance_class,
+              mojom::PerformanceClass::kGpuBlocked);
+    EXPECT_EQ(perf_info->vram_mb, 0u);
+    EXPECT_EQ(device_info->vendor_id, 0x8086);
+    EXPECT_EQ(device_info->device_id, 0x9a49);
+    EXPECT_EQ(device_info->driver_version, "32.0.101.6078");
+#if BUILDFLAG(USE_DAWN)
+    // With Dawn enabled, the gpu::GPUInfo check passes and QueryGPUAdapter()
+    // fails on FakeChromeML with kGpuConfigError.
+    EXPECT_EQ(device_info->gpu_blocked_reason,
+              mojom::GpuBlockedReason::kGpuConfigError);
+#else
+    // Without Dawn enabled, gpu::IsWebGPUAdapterBlocklisted() unconditionally
+    // blocks the adapter during the gpu::GPUInfo check before
+    // QueryGPUAdapter() is invoked.
+    EXPECT_EQ(device_info->gpu_blocked_reason,
+              mojom::GpuBlockedReason::kBlocklisted);
+#endif  // BUILDFLAG(USE_DAWN)
+    histogram_tester.ExpectTotalCount("OnDeviceModel.BenchmarkDuration2", 0);
+  }
+}
+#endif  // BUILDFLAG(USE_BLINK)
+
+#if !BUILDFLAG(IS_CHROMEOS)
+TEST_F(OnDeviceModelServiceTest, BenchmarkDuration2RecordedWhenGpuNotBlocked) {
+  base::ScopedMockElapsedTimersForTest mock_timer;
+  base::HistogramTester histogram_tester;
+
+  base::test::TestFuture<mojom::DevicePerformanceInfoPtr, mojom::DeviceInfoPtr>
+      future;
+  service()->GetDeviceAndPerformanceInfo(future.GetCallback());
+  auto [perf_info, device_info] = future.Take();
+  ASSERT_TRUE(perf_info);
+  ASSERT_TRUE(device_info);
+  EXPECT_EQ(device_info->gpu_blocked_reason, std::nullopt);
+  histogram_tester.ExpectUniqueTimeSample(
+      "OnDeviceModel.BenchmarkDuration2",
+      base::ScopedMockElapsedTimersForTest::kMockElapsedTime, 1);
+  histogram_tester.ExpectTotalCount("OnDeviceModel.BenchmarkDuration", 0);
+}
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 }  // namespace
 }  // namespace on_device_model

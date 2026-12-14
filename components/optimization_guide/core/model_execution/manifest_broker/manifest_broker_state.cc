@@ -369,6 +369,8 @@ void ManifestBrokerState::OnServiceDisconnected(
               "ManifestBrokerState::OnServiceDisconnected", "reason", reason);
   switch (reason) {
     case on_device_model::ServiceDisconnectReason::kGpuBlocked:
+    case on_device_model::ServiceDisconnectReason::kGpuBlockedCpuAdapter:
+    case on_device_model::ServiceDisconnectReason::kGpuConfigError:
       access_controller_.OnGpuBlocked();
       if (asset_manager_) {
         asset_manager_->RefreshSolutions();

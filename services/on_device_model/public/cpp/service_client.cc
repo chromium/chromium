@@ -21,6 +21,7 @@ ServiceClient::~ServiceClient() = default;
 
 ServiceClient::Remote& ServiceClient::Get() {
   if (!remote_) {
+    last_disconnect_reason_ = ServiceDisconnectReason::kUnspecified;
     launch_fn_.Run(remote_.BindNewPipeAndPassReceiver());
     remote_.set_disconnect_with_reason_handler(
         base::BindOnce(&ServiceClient::OnDisconnect, base::Unretained(this))
@@ -38,12 +39,22 @@ ServiceDisconnectReason ServiceClient::OnDisconnect(
              << custom_reason << ", description: " << description;
   switch (custom_reason) {
     case static_cast<uint32_t>(ServiceDisconnectReason::kGpuBlocked):
-      return ServiceDisconnectReason::kGpuBlocked;
+      last_disconnect_reason_ = ServiceDisconnectReason::kGpuBlocked;
+      break;
     case static_cast<uint32_t>(ServiceDisconnectReason::kFailedToLoadLibrary):
-      return ServiceDisconnectReason::kFailedToLoadLibrary;
+      last_disconnect_reason_ = ServiceDisconnectReason::kFailedToLoadLibrary;
+      break;
+    case static_cast<uint32_t>(ServiceDisconnectReason::kGpuBlockedCpuAdapter):
+      last_disconnect_reason_ = ServiceDisconnectReason::kGpuBlockedCpuAdapter;
+      break;
+    case static_cast<uint32_t>(ServiceDisconnectReason::kGpuConfigError):
+      last_disconnect_reason_ = ServiceDisconnectReason::kGpuConfigError;
+      break;
     default:
-      return ServiceDisconnectReason::kUnspecified;
+      last_disconnect_reason_ = ServiceDisconnectReason::kUnspecified;
+      break;
   }
+  return last_disconnect_reason_;
 }
 
 void ServiceClient::AddPendingUsage() {

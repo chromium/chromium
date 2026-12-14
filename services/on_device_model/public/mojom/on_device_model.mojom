@@ -656,6 +656,21 @@ struct DevicePerformanceInfo {
   uint64 vram_mb;
 };
 
+// Detailed reason why the device's GPU is blocked from running the on-device
+// model, or `kNotBlocked` if the GPU is eligible.
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+enum GpuBlockedReason {
+  // Unable to configure or query the WebGPU adapter.
+  kGpuConfigError = 0,
+  // The GPU matched the WebGPU or on-device model GPU blocklist.
+  kBlocklisted = 1,
+  // The adapter is a software/CPU renderer (e.g. SwiftShader or WARP).
+  kBlocklistedForCpuAdapter = 2,
+  // The GPU is not blocked.
+  kNotBlocked = 3,
+};
+
 struct DeviceInfo {
   // Numeric vendor id for the GPU.
   int32 vendor_id;
@@ -666,4 +681,7 @@ struct DeviceInfo {
   string driver_version;
   // Whether the device supports FP16 operations.
   bool supports_fp16;
+  // Detailed reason why the GPU is blocked, or null if not blocked (or not
+  // checked).
+  GpuBlockedReason? gpu_blocked_reason;
 };
