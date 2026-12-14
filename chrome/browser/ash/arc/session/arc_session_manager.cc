@@ -75,6 +75,7 @@
 #include "chromeos/ash/experiences/arc/session/arc_session.h"
 #include "chromeos/ash/experiences/arc/session/arc_session_runner.h"
 #include "chromeos/ash/experiences/arc/session/serial_number_util.h"
+#include "chromeos/ash/experiences/arc/video/gpu_arc_video_service_host.h"
 #include "components/account_id/account_id.h"
 #include "components/exo/wm_helper.h"
 #include "components/prefs/pref_service.h"
@@ -1004,6 +1005,7 @@ void ArcSessionManager::Shutdown() {
   profile_ = nullptr;
   metrics_service_ = nullptr;
   state_ = State::NOT_INITIALIZED;
+  GpuArcVideoServiceHost::Get()->SetBootstrapAllowed(false);
   if (scoped_opt_in_tracker_) {
     scoped_opt_in_tracker_->TrackShutdown();
     scoped_opt_in_tracker_.reset();
@@ -1224,6 +1226,7 @@ void ArcSessionManager::OnVmStarted(
     const vm_tools::concierge::VmStartedSignal& vm_signal) {
   // When ARCVM starts, register GuestOsMountProvider for Play files.
   if (vm_signal.name() == kArcVmName) {
+    GpuArcVideoServiceHost::Get()->SetBootstrapAllowed(true);
     if (arcvm_mount_provider_id_.has_value()) {
       // An old instance of ArcMountProvider can remain registered if the
       // previous ARC session did not finish normally and OnVmStopped() was not
@@ -1248,6 +1251,7 @@ void ArcSessionManager::OnVmStopped(
     const vm_tools::concierge::VmStoppedSignal& vm_signal) {
   // When ARCVM stops, unregister GuestOsMountProvider for Play files.
   if (vm_signal.name() == kArcVmName) {
+    GpuArcVideoServiceHost::Get()->SetBootstrapAllowed(false);
     if (arcvm_mount_provider_id_.has_value()) {
       guest_os::GuestOsServiceFactory::GetForProfile(profile())
           ->MountProviderRegistry()

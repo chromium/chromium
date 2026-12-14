@@ -30,6 +30,11 @@ class GpuArcVideoServiceHost : public mojom::VideoHost {
  public:
   static GpuArcVideoServiceHost* Get();
 
+  // Sets whether bootstrapping a VideoAcceleratorFactory via
+  // OnBootstrapVideoAcceleratorFactory() is currently allowed.
+  void SetBootstrapAllowed(bool allowed);
+  bool is_bootstrap_allowed_for_testing() const { return bootstrap_allowed_; }
+
   // arc::mojom::VideoHost implementation.
   void OnBootstrapVideoAcceleratorFactory(
       OnBootstrapVideoAcceleratorFactoryCallback callback) override;
@@ -48,6 +53,7 @@ class GpuArcVideoServiceHost : public mojom::VideoHost {
   std::unique_ptr<mojom::VideoAcceleratorFactory> video_accelerator_factory_;
   mojo::ReceiverSet<mojom::VideoAcceleratorFactory>
       video_accelerator_factory_receivers_;
+  bool bootstrap_allowed_ = false;
 };
 
 class GpuArcVideoKeyedService : public KeyedService {

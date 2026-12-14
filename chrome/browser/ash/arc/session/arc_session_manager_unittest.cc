@@ -63,6 +63,7 @@
 #include "chromeos/ash/components/browser_context_helper/annotated_account_id.h"
 #include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
 #include "chromeos/ash/components/dbus/concierge/concierge_client.h"
+#include "chromeos/ash/components/dbus/concierge/fake_concierge_client.h"
 #include "chromeos/ash/components/dbus/dlcservice/dlcservice_client.h"
 #include "chromeos/ash/components/dbus/dlcservice/fake_dlcservice_client.h"
 #include "chromeos/ash/components/dbus/resourced/fake_resourced_client.h"
@@ -70,6 +71,7 @@
 #include "chromeos/ash/components/dbus/session_manager/session_manager_client.h"
 #include "chromeos/ash/components/dbus/upstart/fake_upstart_client.h"
 #include "chromeos/ash/components/dbus/upstart/upstart_client.h"
+#include "chromeos/ash/components/dbus/vm_concierge/concierge_service.pb.h"
 #include "chromeos/ash/components/geolocation/live_location_provider.h"
 #include "chromeos/ash/components/geolocation/location_fetcher.h"
 #include "chromeos/ash/components/geolocation/system_location_provider.h"
@@ -85,6 +87,7 @@
 #include "chromeos/ash/experiences/arc/test/arc_util_test_support.h"
 #include "chromeos/ash/experiences/arc/test/fake_arc_platform_support.h"
 #include "chromeos/ash/experiences/arc/test/fake_arc_session.h"
+#include "chromeos/ash/experiences/arc/video/gpu_arc_video_service_host.h"
 #include "chromeos/dbus/power/power_manager_client.h"
 #include "components/account_id/account_id.h"
 #include "components/policy/proto/chrome_device_policy.pb.h"
@@ -578,6 +581,54 @@ TEST_F(ArcSessionManagerTest, BaseWorkflow) {
 
   EXPECT_TRUE(arc_session_manager()->pre_start_time().is_null());
   EXPECT_TRUE(arc_session_manager()->start_time().is_null());
+}
+
+TEST_F(ArcSessionManagerTest, SignalsGpuArcVideoServiceHostBootstrapAllowed) {
+  EXPECT_FALSE(
+      GpuArcVideoServiceHost::Get()->is_bootstrap_allowed_for_testing());
+
+  arc_session_manager()->SetProfile(profile());
+  arc_session_manager()->Initialize(
+      ConsentAuditorFactory::GetForProfile(profile()));
+
+  auto* fake_concierge_client = ash::FakeConciergeClient::Get();
+  ASSERT_NE(fake_concierge_client, nullptr);
+
+  // Non-ARCVM VMs do not enable bootstrap.
+  vm_tools::concierge::VmStartedSignal other_vm_started;
+  other_vm_started.set_name("termina");
+  fake_concierge_client->NotifyVmStarted(other_vm_started);
+  EXPECT_FALSE(
+      GpuArcVideoServiceHost::Get()->is_bootstrap_allowed_for_testing());
+
+  // Starting ARCVM enables bootstrap.
+  vm_tools::concierge::VmStartedSignal arcvm_started;
+  arcvm_started.set_name(kArcVmName);
+  fake_concierge_client->NotifyVmStarted(arcvm_started);
+  EXPECT_TRUE(
+      GpuArcVideoServiceHost::Get()->is_bootstrap_allowed_for_testing());
+
+  // Stopping a non-ARCVM VM leaves bootstrap enabled.
+  vm_tools::concierge::VmStoppedSignal other_vm_stopped;
+  other_vm_stopped.set_name("termina");
+  fake_concierge_client->NotifyVmStopped(other_vm_stopped);
+  EXPECT_TRUE(
+      GpuArcVideoServiceHost::Get()->is_bootstrap_allowed_for_testing());
+
+  // Stopping ARCVM disables bootstrap.
+  vm_tools::concierge::VmStoppedSignal arcvm_stopped;
+  arcvm_stopped.set_name(kArcVmName);
+  fake_concierge_client->NotifyVmStopped(arcvm_stopped);
+  EXPECT_FALSE(
+      GpuArcVideoServiceHost::Get()->is_bootstrap_allowed_for_testing());
+
+  // Shutdown disables bootstrap even if OnVmStopped was not received.
+  fake_concierge_client->NotifyVmStarted(arcvm_started);
+  EXPECT_TRUE(
+      GpuArcVideoServiceHost::Get()->is_bootstrap_allowed_for_testing());
+  arc_session_manager()->Shutdown();
+  EXPECT_FALSE(
+      GpuArcVideoServiceHost::Get()->is_bootstrap_allowed_for_testing());
 }
 
 TEST_F(ArcSessionManagerTest, SignedInWorkflow) {

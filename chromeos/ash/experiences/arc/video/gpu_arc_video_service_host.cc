@@ -12,6 +12,7 @@
 #include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
+#include "base/logging.h"
 #include "base/no_destructor.h"
 #include "base/notreached.h"
 #include "base/rand_util.h"
@@ -21,6 +22,7 @@
 #include "base/threading/thread_checker.h"
 #include "chromeos/ash/experiences/arc/arc_browser_context_keyed_service_factory_base.h"
 #include "chromeos/ash/experiences/arc/arc_features.h"
+#include "chromeos/ash/experiences/arc/arc_util.h"
 #include "chromeos/ash/experiences/arc/mojom/protected_buffer_manager.mojom.h"
 #include "chromeos/ash/experiences/arc/mojom/video_decode_accelerator.mojom.h"
 #include "chromeos/ash/experiences/arc/mojom/video_decoder.mojom.h"
@@ -297,9 +299,21 @@ GpuArcVideoServiceHost* GpuArcVideoServiceHost::GpuArcVideoServiceHost::Get() {
   return instance.get();
 }
 
+void GpuArcVideoServiceHost::SetBootstrapAllowed(bool allowed) {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  bootstrap_allowed_ = allowed;
+}
+
 void GpuArcVideoServiceHost::OnBootstrapVideoAcceleratorFactory(
     OnBootstrapVideoAcceleratorFactoryCallback callback) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+
+  if (IsArcVmEnabled() && !bootstrap_allowed_) {
+    VLOG(1) << "Rejecting OnBootstrapVideoAcceleratorFactory: bootstrap is not "
+               "allowed.";
+    std::move(callback).Run(mojo::PlatformHandle(), std::string());
+    return;
+  }
 
   // Hardcode pid 0 since it is unused in mojo.
   const base::ProcessHandle kUnusedChildProcessHandle =
