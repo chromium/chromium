@@ -44,10 +44,7 @@ ScopedForceMemoryTaggingForTesting::~ScopedForceMemoryTaggingForTesting() {
   g_force_mte_for_testing.store(previous_, std::memory_order_relaxed);
 }
 
-bool IsMemoryTaggingEnabled() {
-  if (g_force_mte_for_testing.load(std::memory_order_relaxed)) {
-    return true;
-  }
+bool IsHardwareMemoryTaggingEnabled() {
 #if defined(CRASHPAD_IOS_HAS_OS_SECURITY_CONFIG)
   // Cache in a constant-initialized lock-free atomic so crash-time callers
   // avoid repeated `__builtin_available()` calls (which invoke
@@ -69,6 +66,13 @@ bool IsMemoryTaggingEnabled() {
 #else
   return false;
 #endif
+}
+
+bool IsMemoryTaggingEnabled() {
+  if (g_force_mte_for_testing.load(std::memory_order_relaxed)) {
+    return true;
+  }
+  return IsHardwareMemoryTaggingEnabled();
 }
 
 }  // namespace internal

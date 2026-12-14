@@ -76,7 +76,7 @@ bool InProcessHandler::Initialize(
   INITIALIZATION_STATE_SET_INITIALIZING(initialized_);
   // Warm up `__builtin_available()` OS version detection and
   // `os_security_config_get()` outside of a crash context.
-  static_cast<void>(IsMemoryTaggingEnabled());
+  static_cast<void>(IsHardwareMemoryTaggingEnabled());
   annotations_ = annotations;
   database_ = CrashReportDatabase::Initialize(database);
   if (!database_) {

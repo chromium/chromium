@@ -809,6 +809,77 @@ TEST_F(ProcessSnapshotIOSIntermediateDumpTest, WriteNoThreads) {
   EXPECT_TRUE(DumpSnapshot(process_snapshot));
 }
 
+TEST_F(ProcessSnapshotIOSIntermediateDumpTest, ModuleMissingOrInvalidUUID) {
+  {
+    IOSIntermediateDumpWriter::ScopedRootMap rootMap(writer());
+    uint8_t version = 1;
+    EXPECT_TRUE(writer()->AddProperty(Key::kVersion, &version));
+    WriteSystemInfo(writer());
+    WriteProcessInfo(writer());
+    IOSIntermediateDumpWriter::ScopedArray moduleArray(writer(), Key::kModules);
+    {
+      // Module with no kUUID property.
+      IOSIntermediateDumpWriter::ScopedArrayMap module(writer());
+      constexpr char kName[] = "/path/to/missing_uuid";
+      uint64_t address = 0x1000;
+      uint64_t vmsize = 0x2000;
+      uint32_t filetype = MH_DYLIB;
+      EXPECT_TRUE(writer()->AddProperty(Key::kName, kName, strlen(kName)));
+      EXPECT_TRUE(writer()->AddProperty(Key::kAddress, &address));
+      EXPECT_TRUE(writer()->AddProperty(Key::kSize, &vmsize));
+      EXPECT_TRUE(writer()->AddProperty(Key::kFileType, &filetype));
+    }
+    {
+      // Module with an invalid (wrong-length) kUUID property.
+      IOSIntermediateDumpWriter::ScopedArrayMap module(writer());
+      constexpr char kName[] = "/path/to/invalid_uuid";
+      uint64_t address = 0x3000;
+      uint64_t vmsize = 0x2000;
+      uint32_t filetype = MH_DYLIB;
+      static constexpr uint8_t kShortUuid[4] = {1, 2, 3, 4};
+      EXPECT_TRUE(writer()->AddProperty(Key::kName, kName, strlen(kName)));
+      EXPECT_TRUE(writer()->AddProperty(Key::kAddress, &address));
+      EXPECT_TRUE(writer()->AddProperty(Key::kSize, &vmsize));
+      EXPECT_TRUE(writer()->AddProperty(Key::kUUID, &kShortUuid));
+      EXPECT_TRUE(writer()->AddProperty(Key::kFileType, &filetype));
+    }
+  }
+  CloseWriter();
+
+  ProcessSnapshotIOSIntermediateDump process_snapshot;
+  ASSERT_TRUE(process_snapshot.InitializeWithFilePath(path(), annotations()));
+  EXPECT_FALSE(IsRegularFile(path()));
+
+  UUID zero_uuid;
+  zero_uuid.InitializeToZero();
+  static constexpr uint8_t kSentinelBytes[16] = {0x55,
+                                                 0x55,
+                                                 0x55,
+                                                 0x55,
+                                                 0x55,
+                                                 0x55,
+                                                 0x55,
+                                                 0x55,
+                                                 0x55,
+                                                 0x55,
+                                                 0x55,
+                                                 0x55,
+                                                 0x55,
+                                                 0x55,
+                                                 0x55,
+                                                 0x55};
+
+  ASSERT_EQ(process_snapshot.Modules().size(), 2u);
+  for (const ModuleSnapshot* module : process_snapshot.Modules()) {
+    UUID uuid;
+    uuid.InitializeFromBytes(kSentinelBytes);
+    uint32_t age = 1;
+    module->UUIDAndAge(&uuid, &age);
+    EXPECT_EQ(uuid, zero_uuid);
+    EXPECT_EQ(age, 0u);
+  }
+}
+
 }  // namespace
 }  // namespace test
 }  // namespace crashpad

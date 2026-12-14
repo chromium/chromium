@@ -22,8 +22,13 @@
 #include <mach-o/ldsyms.h>
 #include <mach-o/loader.h>
 #include <mach-o/nlist.h>
+#include <mach/mach.h>
 #include <stdint.h>
+#include <string.h>
 
+#include <limits>
+
+#include "base/apple/scoped_mach_vm.h"
 #include "base/strings/stringprintf.h"
 #include "build/build_config.h"
 #include "client/crashpad_info.h"
@@ -32,6 +37,7 @@
 #include "snapshot/mac/process_reader_mac.h"
 #include "snapshot/mac/process_types.h"
 #include "test/mac/dyld.h"
+#include "test/mac/mach_errors.h"
 #include "util/misc/from_pointer_cast.h"
 #include "util/misc/implicit_cast.h"
 #include "util/misc/uuid.h"
@@ -642,6 +648,205 @@ TEST(MachOImageReader, Self_DyldImages) {
     }
   }
 #endif
+}
+
+// Tests that an `LC_DYSYMTAB` whose external defined symbols extend beyond the
+// end of the symbol table is rejected, both when `iextdefsym` + `nextdefsym`
+// overflows and when `iextdefsym` itself is out of range.
+TEST(MachOImageReader, DysymtabExtDefSymOutOfRange) {
+  // A synthetic image with room for the largest possible symbol table, so that
+  // the sum of an in-range `iextdefsym` and a small `nextdefsym` overflows. The
+  // image is sparse: only its load commands, its string table, and the end of
+  // its symbol table are accessible.
+  struct LoadCommands {
+    MachHeader header;
+    SegmentCommand text;
+    SegmentCommand linkedit;
+    symtab_command symtab;
+    dysymtab_command dysymtab;
+  };
+  constexpr uint32_t kSymbolCount = std::numeric_limits<uint32_t>::max();
+  constexpr char kStrings[] = "\0_last\0_past_end";
+  constexpr uint32_t kLastStringIndex = 1;
+  constexpr uint32_t kPastEndStringIndex = kLastStringIndex + sizeof("_last");
+  constexpr uint64_t kLastValue = 0x1000;
+  const vm_size_t kStringsOffset = PAGE_SIZE;
+  const vm_size_t kSymbolsOffset = 2 * PAGE_SIZE;
+
+  // Leave room for one entry beyond the end of the symbol table.
+  const vm_size_t kImageSize =
+      kSymbolsOffset + (vm_size_t{kSymbolCount} + 1) * sizeof(Nlist);
+
+  vm_address_t image_address = 0;
+  kern_return_t kr = vm_allocate(
+      mach_task_self(), &image_address, kImageSize, VM_FLAGS_ANYWHERE);
+  ASSERT_EQ(kr, KERN_SUCCESS) << MachErrorMessage(kr, "vm_allocate");
+  base::apple::ScopedMachVM image_owner(image_address, kImageSize);
+
+  // Make the unused middle of the symbol table inaccessible, so that a reader
+  // that walks into it fails immediately instead of copying it.
+  kr = vm_protect(mach_task_self(),
+                  image_address + kSymbolsOffset,
+                  kImageSize - kSymbolsOffset - PAGE_SIZE,
+                  FALSE,
+                  VM_PROT_NONE);
+  ASSERT_EQ(kr, KERN_SUCCESS) << MachErrorMessage(kr, "vm_protect");
+
+  LoadCommands* commands = reinterpret_cast<LoadCommands*>(image_address);
+  commands->header.magic = kMachMagic;
+  commands->header.cputype = kCPUType;
+  commands->header.filetype = MH_BUNDLE;
+  commands->header.ncmds = 4;
+  commands->header.sizeofcmds = sizeof(LoadCommands) - sizeof(MachHeader);
+
+  commands->text.cmd = kSegmentCommand;
+  commands->text.cmdsize = sizeof(commands->text);
+  strlcpy(commands->text.segname, SEG_TEXT, sizeof(commands->text.segname));
+  commands->text.vmsize = kStringsOffset;
+  commands->text.filesize = kStringsOffset;
+
+  commands->linkedit.cmd = kSegmentCommand;
+  commands->linkedit.cmdsize = sizeof(commands->linkedit);
+  strlcpy(commands->linkedit.segname,
+          SEG_LINKEDIT,
+          sizeof(commands->linkedit.segname));
+  commands->linkedit.vmaddr = kStringsOffset;
+  commands->linkedit.vmsize = kImageSize - kStringsOffset;
+  commands->linkedit.fileoff = kStringsOffset;
+  commands->linkedit.filesize = kImageSize - kStringsOffset;
+
+  commands->symtab.cmd = LC_SYMTAB;
+  commands->symtab.cmdsize = sizeof(commands->symtab);
+  commands->symtab.symoff = static_cast<uint32_t>(kSymbolsOffset);
+  commands->symtab.stroff = static_cast<uint32_t>(kStringsOffset);
+  commands->symtab.strsize = sizeof(kStrings);
+
+  commands->dysymtab.cmd = LC_DYSYMTAB;
+  commands->dysymtab.cmdsize = sizeof(commands->dysymtab);
+
+  memcpy(reinterpret_cast<char*>(image_address + kStringsOffset),
+         kStrings,
+         sizeof(kStrings));
+
+  // The last symbol in the largest symbol table, followed by an entry beyond
+  // its end.
+  Nlist* symbols = reinterpret_cast<Nlist*>(image_address + kSymbolsOffset);
+  Nlist& last_symbol = symbols[kSymbolCount - 1];
+  last_symbol.n_un.n_strx = kLastStringIndex;
+  last_symbol.n_type = N_ABS | N_EXT;
+  last_symbol.n_value = kLastValue;
+  Nlist& past_end_symbol = symbols[kSymbolCount];
+  past_end_symbol.n_un.n_strx = kPastEndStringIndex;
+  past_end_symbol.n_type = N_ABS | N_EXT;
+
+  ProcessReaderMac process_reader;
+  ASSERT_TRUE(process_reader.Initialize(mach_task_self()));
+
+  static constexpr struct {
+    uint32_t nsyms;
+    uint32_t iextdefsym;
+    uint32_t nextdefsym;
+    bool valid;
+  } kTestCases[] = {
+      // The last symbol in the symbol table.
+      {kSymbolCount, kSymbolCount - 1, 1, true},
+
+      // The sum overflows to 0, and the second symbol is beyond the end of the
+      // symbol table.
+      {kSymbolCount, kSymbolCount - 1, 2, false},
+
+      // The sum overflows to 0 with a small `iextdefsym` and a large
+      // `nextdefsym`.
+      {kSymbolCount, 1, std::numeric_limits<uint32_t>::max(), false},
+
+      // `iextdefsym` is beyond the end of the symbol table, so `nsyms` -
+      // `iextdefsym` would underflow.
+      {kSymbolCount - 1, kSymbolCount, 1, false},
+  };
+
+  for (const auto& test_case : kTestCases) {
+    SCOPED_TRACE(base::StringPrintf("nsyms %u, iextdefsym %u, nextdefsym %u",
+                                    test_case.nsyms,
+                                    test_case.iextdefsym,
+                                    test_case.nextdefsym));
+
+    commands->symtab.nsyms = test_case.nsyms;
+    commands->dysymtab.iextdefsym = test_case.iextdefsym;
+    commands->dysymtab.nextdefsym = test_case.nextdefsym;
+
+    MachOImageReader image_reader;
+    ASSERT_TRUE(
+        image_reader.Initialize(&process_reader, image_address, "synthetic"));
+
+    mach_vm_address_t value = 0;
+    EXPECT_EQ(image_reader.LookUpExternalDefinedSymbol("_last", &value),
+              test_case.valid);
+    if (test_case.valid) {
+      EXPECT_EQ(value, kLastValue);
+    }
+    EXPECT_FALSE(image_reader.LookUpExternalDefinedSymbol("_past_end", &value));
+  }
+}
+
+// Tests that `MachOImageReader::Initialize()` rejects an `LC_DYSYMTAB` load
+// command whose `cmdsize` is smaller than `dysymtab_command`.
+TEST(MachOImageReader, TruncatedDysymtabCommand) {
+  struct SyntheticImage {
+    MachHeader header;
+    SegmentCommand text;
+    dysymtab_command dysymtab;
+  };
+  static_assert(sizeof(SyntheticImage) == sizeof(MachHeader) +
+                                              sizeof(SegmentCommand) +
+                                              sizeof(dysymtab_command),
+                "unexpected padding in SyntheticImage");
+
+  SyntheticImage image = {};
+  image.header.magic = kMachMagic;
+  image.header.cputype = kCPUType;
+  image.header.filetype = MH_BUNDLE;
+  image.header.ncmds = 2;
+
+  image.text.cmd = kSegmentCommand;
+  image.text.cmdsize = sizeof(image.text);
+  strlcpy(image.text.segname, SEG_TEXT, sizeof(image.text.segname));
+  image.text.vmsize = sizeof(SyntheticImage);
+  image.text.filesize = sizeof(SyntheticImage);
+
+  image.dysymtab.cmd = LC_DYSYMTAB;
+
+  ProcessReaderMac process_reader;
+  ASSERT_TRUE(process_reader.Initialize(mach_task_self()));
+
+  const mach_vm_address_t image_address =
+      FromPointerCast<mach_vm_address_t>(&image);
+
+  static constexpr struct {
+    uint32_t cmdsize;
+    bool valid;
+  } kTestCases[] = {
+      // Exact size of `dysymtab_command`.
+      {sizeof(dysymtab_command), true},
+
+      // `symtab_command` size (previously accepted by mistake).
+      {sizeof(symtab_command), false},
+
+      // Just smaller than `dysymtab_command`.
+      {sizeof(dysymtab_command) - sizeof(uint32_t), false},
+  };
+
+  for (const auto& test_case : kTestCases) {
+    SCOPED_TRACE(base::StringPrintf("cmdsize %u", test_case.cmdsize));
+
+    image.dysymtab.cmdsize = test_case.cmdsize;
+    image.header.sizeofcmds =
+        static_cast<uint32_t>(sizeof(image.text) + test_case.cmdsize);
+
+    MachOImageReader image_reader;
+    EXPECT_EQ(
+        image_reader.Initialize(&process_reader, image_address, "synthetic"),
+        test_case.valid);
+  }
 }
 
 }  // namespace

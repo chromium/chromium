@@ -164,6 +164,21 @@ void WritePropertyCString(IOSIntermediateDumpWriter* writer,
     WriteError(key);
 }
 
+//! \brief Call AddPropertyCStringTruncated with raw error log.
+//!
+//! \param[in] writer The dump writer.
+//! \param[in] key The key to write.
+//! \param[in] max_length The maximum string length.
+//! \param[in] value Memory to be written.
+void WritePropertyCStringTruncated(IOSIntermediateDumpWriter* writer,
+                                   IntermediateDumpKey key,
+                                   size_t max_length,
+                                   const char* value) {
+  if (!writer->AddPropertyCStringTruncated(key, max_length, value)) {
+    WriteError(key);
+  }
+}
+
 kern_return_t MachVMRegionRecurseDeepest(task_t task,
                                          vm_address_t* address,
                                          vm_size_t* size,
@@ -391,12 +406,12 @@ vm_address_t CalculateStackRegion(vm_address_t stack_pointer,
 
     while (try_address += region_size,
            original_try_address = try_address,
-           (kr = MachVMRegionRecurseDeepest(mach_task_self(),
-                                            &try_address,
-                                            &region_size,
-                                            &depth,
-                                            &protection,
-                                            &user_tag) == KERN_SUCCESS) &&
+           ((kr = MachVMRegionRecurseDeepest(mach_task_self(),
+                                             &try_address,
+                                             &region_size,
+                                             &depth,
+                                             &protection,
+                                             &user_tag)) == KERN_SUCCESS) &&
                try_address == original_try_address &&
                (protection & VM_PROT_READ) != 0 &&
                user_tag == VM_MEMORY_STACK) {
@@ -533,20 +548,18 @@ void WriteAppleCrashReporterAnnotations(
   IOSIntermediateDumpWriter::ScopedMap annotation_map(
       writer, IntermediateDumpKey::kAnnotationsCrashInfo);
   if (crash_info->message) {
-    const size_t message_len = strnlen(
-        reinterpret_cast<const char*>(crash_info->message), kMaxMessageSize);
-    WritePropertyBytes(writer,
-                       IntermediateDumpKey::kAnnotationsCrashInfoMessage1,
-                       reinterpret_cast<const void*>(crash_info->message),
-                       message_len);
+    WritePropertyCStringTruncated(
+        writer,
+        IntermediateDumpKey::kAnnotationsCrashInfoMessage1,
+        kMaxMessageSize,
+        reinterpret_cast<const char*>(crash_info->message));
   }
   if (crash_info->message2) {
-    const size_t message_len = strnlen(
-        reinterpret_cast<const char*>(crash_info->message2), kMaxMessageSize);
-    WritePropertyBytes(writer,
-                       IntermediateDumpKey::kAnnotationsCrashInfoMessage2,
-                       reinterpret_cast<const void*>(crash_info->message2),
-                       message_len);
+    WritePropertyCStringTruncated(
+        writer,
+        IntermediateDumpKey::kAnnotationsCrashInfoMessage2,
+        kMaxMessageSize,
+        reinterpret_cast<const char*>(crash_info->message2));
   }
 }
 
@@ -772,10 +785,11 @@ void InProcessIntermediateDumpHandler::WriteThreadInfo(
   }
 
   mach_msg_type_number_t thread_count = 0;
-  thread_act_array_t threads;
+  thread_act_array_t threads = nullptr;
   kr = task_threads(mach_task_self(), &threads, &thread_count);
   if (kr != KERN_SUCCESS) {
     CRASHPAD_RAW_LOG_ERROR(kr, "task_threads");
+    return;
   }
   ScopedTaskThreads threads_vm_owner(threads, thread_count);
 
@@ -830,7 +844,7 @@ void InProcessIntermediateDumpHandler::WriteThreadInfo(
 
     // Thread ID.
 #if defined(ARCH_CPU_ARM64)
-    uint64_t thread_id;
+    uint64_t thread_id = 0;
 #endif
     count = THREAD_IDENTIFIER_INFO_COUNT;
     kr = thread_info(thread,
@@ -855,7 +869,8 @@ void InProcessIntermediateDumpHandler::WriteThreadInfo(
 #if defined(ARCH_CPU_ARM64)
     // For uncaught NSExceptions, use the frames passed from the system rather
     // than the current thread state.
-    if (num_frames > 0 && exception_thread_id == thread_id) {
+    if (num_frames > 0 && exception_thread_id != 0 &&
+        exception_thread_id == thread_id) {
       WriteProperty(writer,
                     IntermediateDumpKey::kThreadUncaughtNSExceptionFrames,
                     frames,
@@ -865,16 +880,16 @@ void InProcessIntermediateDumpHandler::WriteThreadInfo(
 #endif
 
 #if defined(ARCH_CPU_X86_64)
-    x86_thread_state64_t thread_state;
-    x86_float_state64_t float_state;
-    x86_debug_state64_t debug_state;
+    x86_thread_state64_t thread_state = {};
+    x86_float_state64_t float_state = {};
+    x86_debug_state64_t debug_state = {};
     mach_msg_type_number_t thread_state_count = x86_THREAD_STATE64_COUNT;
     mach_msg_type_number_t float_state_count = x86_FLOAT_STATE64_COUNT;
     mach_msg_type_number_t debug_state_count = x86_DEBUG_STATE64_COUNT;
 #elif defined(ARCH_CPU_ARM64)
-    arm_thread_state64_t thread_state;
-    arm_neon_state64_t float_state;
-    arm_debug_state64_t debug_state;
+    arm_thread_state64_t thread_state = {};
+    arm_neon_state64_t float_state = {};
+    arm_debug_state64_t debug_state = {};
     mach_msg_type_number_t thread_state_count = ARM_THREAD_STATE64_COUNT;
     mach_msg_type_number_t float_state_count = ARM_NEON_STATE64_COUNT;
     mach_msg_type_number_t debug_state_count = ARM_DEBUG_STATE64_COUNT;
@@ -884,9 +899,15 @@ void InProcessIntermediateDumpHandler::WriteThreadInfo(
                           kThreadStateFlavor,
                           reinterpret_cast<thread_state_t>(&thread_state),
                           &thread_state_count);
-    if (kr != KERN_SUCCESS) {
+    const bool has_thread_state = (kr == KERN_SUCCESS);
+    if (!has_thread_state) {
       CRASHPAD_RAW_LOG_ERROR(kr, "thread_get_state::kThreadStateFlavor");
+      thread_state = {};
     }
+    // `ThreadSnapshotIOSIntermediateDump::Initialize()` and
+    // `ExceptionSnapshotIOSIntermediateDump::LoadContextFromThread()` require
+    // all three state keys to apply CPU and exception context, so always write
+    // all three states (zero-filled on failure).
     WriteProperty(writer, IntermediateDumpKey::kThreadState, &thread_state);
 
     kr = thread_get_state(thread,
@@ -895,6 +916,7 @@ void InProcessIntermediateDumpHandler::WriteThreadInfo(
                           &float_state_count);
     if (kr != KERN_SUCCESS) {
       CRASHPAD_RAW_LOG_ERROR(kr, "thread_get_state::kFloatStateFlavor");
+      float_state = {};
     }
     WriteProperty(writer, IntermediateDumpKey::kFloatState, &float_state);
 
@@ -904,28 +926,31 @@ void InProcessIntermediateDumpHandler::WriteThreadInfo(
                           &debug_state_count);
     if (kr != KERN_SUCCESS) {
       CRASHPAD_RAW_LOG_ERROR(kr, "thread_get_state::kDebugStateFlavor");
+      debug_state = {};
     }
     WriteProperty(writer, IntermediateDumpKey::kDebugState, &debug_state);
 
+    if (has_thread_state) {
 #if defined(ARCH_CPU_X86_64)
-    vm_address_t stack_pointer = thread_state.__rsp;
+      vm_address_t stack_pointer = thread_state.__rsp;
 #elif defined(ARCH_CPU_ARM64)
-    vm_address_t stack_pointer = arm_thread_state64_get_sp(thread_state);
+      vm_address_t stack_pointer = arm_thread_state64_get_sp(thread_state);
 #endif
 
-    vm_size_t stack_region_size;
-    const vm_address_t stack_region_address =
-        CalculateStackRegion(stack_pointer, &stack_region_size);
-    WriteProperty(writer,
-                  IntermediateDumpKey::kStackRegionAddress,
-                  &stack_region_address);
-    WritePropertyBytes(writer,
-                       IntermediateDumpKey::kStackRegionData,
-                       reinterpret_cast<const void*>(stack_region_address),
-                       stack_region_size);
+      vm_size_t stack_region_size;
+      const vm_address_t stack_region_address =
+          CalculateStackRegion(stack_pointer, &stack_region_size);
+      WriteProperty(writer,
+                    IntermediateDumpKey::kStackRegionAddress,
+                    &stack_region_address);
+      WritePropertyBytes(writer,
+                         IntermediateDumpKey::kStackRegionData,
+                         reinterpret_cast<const void*>(stack_region_address),
+                         stack_region_size);
 
-    // Grab extra memory from context.
-    CaptureMemoryPointedToByThreadState(writer, thread_state);
+      // Grab extra memory from context.
+      CaptureMemoryPointedToByThreadState(writer, thread_state);
+    }
   }
 }
 
@@ -947,6 +972,7 @@ void InProcessIntermediateDumpHandler::WriteModuleInfo(
                                &count);
   if (kr != KERN_SUCCESS) {
     CRASHPAD_RAW_LOG_ERROR(kr, "task_info");
+    return;
   }
 
   ScopedVMRead<dyld_all_image_infos> image_infos;
@@ -1123,31 +1149,48 @@ void InProcessIntermediateDumpHandler::WriteModuleInfoAtAddress(
   for (uint32_t cmd_index = 0, cumulative_cmd_size = 0;
        cmd_index < header->ncmds && cumulative_cmd_size < header->sizeofcmds;
        ++cmd_index) {
-    if (command_vm_read_ptr->cmd == LC_SEGMENT_64) {
+    if (header->sizeofcmds - cumulative_cmd_size < sizeof(load_command) ||
+        command_vm_read_ptr->cmdsize < sizeof(load_command) ||
+        (command_vm_read_ptr->cmdsize % sizeof(uint64_t)) != 0 ||
+        command_vm_read_ptr->cmdsize >
+            header->sizeofcmds - cumulative_cmd_size) {
+      break;
+    }
+    if (command_vm_read_ptr->cmd == LC_SEGMENT_64 &&
+        command_vm_read_ptr->cmdsize >= sizeof(segment_command_64)) {
       const segment_command_64* segment_vm_read_ptr =
           reinterpret_cast<const segment_command_64*>(command_vm_read_ptr);
-      if (strcmp(segment_vm_read_ptr->segname, SEG_TEXT) == 0) {
+      if (strncmp(segment_vm_read_ptr->segname,
+                  SEG_TEXT,
+                  sizeof(segment_vm_read_ptr->segname)) == 0) {
         WriteProperty(
             writer, IntermediateDumpKey::kSize, &segment_vm_read_ptr->vmsize);
         slide = address - segment_vm_read_ptr->vmaddr;
-      } else if (strcmp(segment_vm_read_ptr->segname, SEG_DATA) == 0 ||
+      } else if (strncmp(segment_vm_read_ptr->segname,
+                         SEG_DATA,
+                         sizeof(segment_vm_read_ptr->segname)) == 0 ||
                  // dyld puts __crash_info in __DATA_DIRTY.
-                 strcmp(segment_vm_read_ptr->segname, "__DATA_DIRTY") == 0) {
+                 strncmp(segment_vm_read_ptr->segname,
+                         "__DATA_DIRTY",
+                         sizeof(segment_vm_read_ptr->segname)) == 0) {
         WriteDataSegmentAnnotations(writer, segment_vm_read_ptr, slide);
       }
-    } else if (command_vm_read_ptr->cmd == LC_ID_DYLIB) {
+    } else if (command_vm_read_ptr->cmd == LC_ID_DYLIB &&
+               command_vm_read_ptr->cmdsize >= sizeof(dylib_command)) {
       const dylib_command* dylib_vm_read_ptr =
           reinterpret_cast<const dylib_command*>(command_vm_read_ptr);
       WriteProperty(writer,
                     IntermediateDumpKey::kDylibCurrentVersion,
                     &dylib_vm_read_ptr->dylib.current_version);
-    } else if (command_vm_read_ptr->cmd == LC_SOURCE_VERSION) {
+    } else if (command_vm_read_ptr->cmd == LC_SOURCE_VERSION &&
+               command_vm_read_ptr->cmdsize >= sizeof(source_version_command)) {
       const source_version_command* source_version_vm_read_ptr =
           reinterpret_cast<const source_version_command*>(command_vm_read_ptr);
       WriteProperty(writer,
                     IntermediateDumpKey::kSourceVersion,
                     &source_version_vm_read_ptr->version);
-    } else if (command_vm_read_ptr->cmd == LC_UUID) {
+    } else if (command_vm_read_ptr->cmd == LC_UUID &&
+               command_vm_read_ptr->cmdsize >= sizeof(uuid_command)) {
       const uuid_command* uuid_vm_read_ptr =
           reinterpret_cast<const uuid_command*>(command_vm_read_ptr);
       WriteProperty(
@@ -1167,12 +1210,20 @@ void InProcessIntermediateDumpHandler::WriteDataSegmentAnnotations(
     IOSIntermediateDumpWriter* writer,
     const segment_command_64* segment_vm_read_ptr,
     vm_size_t slide) {
+  if (segment_vm_read_ptr->cmdsize < sizeof(segment_command_64)) {
+    return;
+  }
+  const uint32_t max_sects =
+      (segment_vm_read_ptr->cmdsize - sizeof(segment_command_64)) /
+      sizeof(section_64);
+  const uint32_t nsects = std::min(segment_vm_read_ptr->nsects, max_sects);
   const section_64* section_vm_read_ptr = reinterpret_cast<const section_64*>(
       reinterpret_cast<uint64_t>(segment_vm_read_ptr) +
       sizeof(segment_command_64));
-  for (uint32_t sect_index = 0; sect_index <= segment_vm_read_ptr->nsects;
-       ++sect_index) {
-    if (strcmp(section_vm_read_ptr->sectname, "crashpad_info") == 0) {
+  for (uint32_t sect_index = 0; sect_index < nsects; ++sect_index) {
+    if (strncmp(section_vm_read_ptr->sectname,
+                "crashpad_info",
+                sizeof(section_vm_read_ptr->sectname)) == 0) {
       if (section_vm_read_ptr->size >= sizeof(CrashpadInfo)) {
         ScopedVMRead<CrashpadInfo> crashpad_info;
         if (crashpad_info.Read(section_vm_read_ptr->addr + slide) &&
@@ -1187,7 +1238,9 @@ void InProcessIntermediateDumpHandler::WriteDataSegmentAnnotations(
                                                          crashpad_info.get());
         }
       }
-    } else if (strcmp(section_vm_read_ptr->sectname, "__crash_info") == 0) {
+    } else if (strncmp(section_vm_read_ptr->sectname,
+                       "__crash_info",
+                       sizeof(section_vm_read_ptr->sectname)) == 0) {
       if (section_vm_read_ptr->size >= sizeof(crashreporter_annotations_t)) {
         ScopedVMRead<crashreporter_annotations_t> crash_info;
         if (crash_info.Read(section_vm_read_ptr->addr + slide) &&
@@ -1229,46 +1282,45 @@ void InProcessIntermediateDumpHandler::WriteCrashpadAnnotationsList(
     return;
   }
 
-  for (size_t index = 0;
-       current->link_node() != annotation_list.get()->tail_pointer() &&
-       index < kMaxNumberOfAnnotations;
-       ++index) {
-    ScopedVMRead<Annotation> node;
+  for (size_t index = 0; index < kMaxNumberOfAnnotations; ++index) {
+    Annotation* const live_node = current->GetLinkNode();
+    if (live_node == annotation_list.get()->tail_pointer()) {
+      break;
+    }
 
     // Like above, use vm_read() to ensure that the node in the linked list is
     // valid and copy its memory into a newly-allocated buffer.
     //
     // In the case where the pointer has been clobbered or the memory range is
     // not readable, skip reading this and all further Annotations.
-    if (!node.Read(current->link_node())) {
+    if (!current.Read(live_node)) {
       CRASHPAD_RAW_LOG("Unable to read annotation");
       return;
     }
-    current.Read(current->link_node());
-
-    if (node->size() == 0)
-      continue;
-
-    if (node->size() > Annotation::kValueMaxSize) {
-      CRASHPAD_RAW_LOG("Incorrect annotation length");
-      continue;
-    }
 
     // For Annotations which support guarding reads from concurrent writes, map
-    // their memory read-write using vm_remap(), then declare a ScopedSpinGuard
-    // which lives for the duration of the read.
+    // the live Annotation read-write using vm_remap(), then declare a
+    // ScopedSpinGuard which lives for the duration of the read.
+    // `mapped_node` must be declared before `annotation_guard` so the guard
+    // releases its lock before the mapping is deallocated.
     ScopedVMMap<Annotation> mapped_node;
     std::optional<ScopedSpinGuard> annotation_guard;
-    if (node->concurrent_access_guard_mode() ==
+    const Annotation* annotation = current.get();
+    if (current->concurrent_access_guard_mode() ==
         Annotation::ConcurrentAccessGuardMode::kScopedSpinGuard) {
       constexpr vm_prot_t kDesiredProtection = VM_PROT_WRITE | VM_PROT_READ;
-      if (!mapped_node.Map(node.get()) ||
+      if (!mapped_node.Map(live_node) ||
           (mapped_node.CurrentProtection() & kDesiredProtection) !=
               kDesiredProtection) {
         CRASHPAD_RAW_LOG("Unable to map annotation");
 
         // Skip this annotation rather than giving up entirely, since the linked
         // node should still be valid.
+        continue;
+      }
+
+      if (mapped_node->concurrent_access_guard_mode() !=
+          Annotation::ConcurrentAccessGuardMode::kScopedSpinGuard) {
         continue;
       }
 
@@ -1282,18 +1334,32 @@ void InProcessIntermediateDumpHandler::WriteCrashpadAnnotationsList(
         // don't log here and skip the annotation.
         continue;
       }
+
+      // Read metadata from the locked live annotation so `size()` matches the
+      // buffer contents guarded by `annotation_guard`.
+      annotation = mapped_node.get();
+    }
+
+    const Annotation::ValueSizeType size = annotation->size();
+    if (size == 0) {
+      continue;
+    }
+
+    if (size > Annotation::kValueMaxSize) {
+      CRASHPAD_RAW_LOG("Incorrect annotation length");
+      continue;
     }
 
     IOSIntermediateDumpWriter::ScopedArrayMap annotation_map(writer);
     WritePropertyCString(writer,
                          IntermediateDumpKey::kAnnotationName,
                          Annotation::kNameMaxLength,
-                         reinterpret_cast<const char*>(node->name()));
+                         reinterpret_cast<const char*>(annotation->name()));
     WritePropertyBytes(writer,
                        IntermediateDumpKey::kAnnotationValue,
-                       reinterpret_cast<const void*>(node->value()),
-                       node->size());
-    Annotation::Type type = node->type();
+                       reinterpret_cast<const void*>(annotation->value()),
+                       size);
+    Annotation::Type type = annotation->type();
     WritePropertyBytes(writer,
                        IntermediateDumpKey::kAnnotationType,
                        reinterpret_cast<const void*>(&type),
@@ -1319,8 +1385,19 @@ void InProcessIntermediateDumpHandler::WriteCrashpadExtraMemoryRanges(
 
   SimpleAddressRangeBag::Iterator iterator(*(extra_memory_ranges.get()));
   while (const SimpleAddressRangeBag::Entry* entry = iterator.Next()) {
-    const uint64_t& address = entry->base;
-    const uint64_t& size = entry->size;
+    uint64_t address = entry->base;
+    if (IsMemoryTaggingEnabled()) {
+      if ((address & kNonMTETopByteMask) != 0) {
+        continue;
+      }
+      // Strip the 4-bit MTE tag so minidump extra memory ranges record
+      // canonical untagged addresses matching `MaybeCaptureMemoryAround()`.
+      address &= ~kMTETagMask;
+      if (address == 0) {
+        continue;
+      }
+    }
+    const uint64_t size = entry->size;
     IOSIntermediateDumpWriter::ScopedArrayMap memory_region_map(writer);
     WriteProperty(
         writer, IntermediateDumpKey::kModuleExtraMemoryRegionAddress, &address);
@@ -1353,6 +1430,11 @@ void InProcessIntermediateDumpHandler::
   SimpleAddressRangeBag::Iterator iterator(
       *(intermediate_dump_extra_memory.get()));
   while (const SimpleAddressRangeBag::Entry* entry = iterator.Next()) {
+    // Preserve raw `entry->base` here: consumers such as
+    // `gwp_asan::CrashAnalyzer` match `IntermediateDumpExtraMemory()` entries
+    // by exact address equality against raw pointers in allocator state.
+    // `WritePropertyBytes()` safely reads MTE-tagged addresses via
+    // `ScopedUntaggedVMRemap`.
     const uint64_t& address = entry->base;
     const uint64_t& size = entry->size;
     IOSIntermediateDumpWriter::ScopedArrayMap memory_region_map(writer);

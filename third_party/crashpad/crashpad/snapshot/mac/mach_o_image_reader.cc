@@ -136,7 +136,7 @@ bool MachOImageReader::Initialize(ProcessReaderMac* process_reader,
     },
     {
       &MachOImageReader::ReadDySymTabCommand,
-      process_types::symtab_command::ExpectedSize(process_reader),
+      process_types::dysymtab_command::ExpectedSize(process_reader),
       LC_DYSYMTAB,
       true,
     },

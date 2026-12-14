@@ -442,17 +442,14 @@ TEST(ProcessReaderLinux, ChildWithThreads) {
   test.Run();
 }
 
-// TODO(crbug.com/594922705): Static TLS plus extended CPU state exhaust
-// `PTHREAD_STACK_MIN` on Linux x64 non-optimized builds running on Sapphire
-// Rapids GCE bots.
-#if BUILDFLAG(IS_LINUX) && defined(ARCH_CPU_X86_64) && !defined(NDEBUG)
-#define MAYBE_ChildThreadsWithSmallUserStacks \
-  DISABLED_ChildThreadsWithSmallUserStacks
-#else
-#define MAYBE_ChildThreadsWithSmallUserStacks ChildThreadsWithSmallUserStacks
-#endif
-TEST(ProcessReaderLinux, MAYBE_ChildThreadsWithSmallUserStacks) {
-  ChildThreadTest test(PTHREAD_STACK_MIN);
+TEST(ProcessReaderLinux, ChildThreadsWithSmallUserStacks) {
+  // glibc places the thread descriptor and the static TLS of all initially
+  // loaded modules at the top of a user-provided stack. With many modules using
+  // TLS (e.g. in a component build) and CPUs with larger extended state (e.g.
+  // Sapphire Rapids XSAVE state), that can leave too little of a
+  // PTHREAD_STACK_MIN stack for the thread itself to run, so leave extra room.
+  const size_t kStackSize = PTHREAD_STACK_MIN + 64 * 1024;
+  ChildThreadTest test(kStackSize);
   test.Run();
 }
 

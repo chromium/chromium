@@ -24,20 +24,26 @@ TEST(MemoryTaggingTest, ConsistentCaching) {
   const bool first = internal::IsMemoryTaggingEnabled();
   EXPECT_EQ(internal::IsMemoryTaggingEnabled(), first);
   EXPECT_EQ(internal::IsMemoryTaggingEnabled(), first);
+  EXPECT_EQ(internal::IsHardwareMemoryTaggingEnabled(), first);
 }
 
 TEST(MemoryTaggingTest, ScopedForceForTesting) {
   const bool baseline = internal::IsMemoryTaggingEnabled();
+  EXPECT_EQ(internal::IsHardwareMemoryTaggingEnabled(), baseline);
   {
     internal::ScopedForceMemoryTaggingForTesting force_outer;
     EXPECT_TRUE(internal::IsMemoryTaggingEnabled());
+    EXPECT_EQ(internal::IsHardwareMemoryTaggingEnabled(), baseline);
     {
       internal::ScopedForceMemoryTaggingForTesting force_inner;
       EXPECT_TRUE(internal::IsMemoryTaggingEnabled());
+      EXPECT_EQ(internal::IsHardwareMemoryTaggingEnabled(), baseline);
     }
     EXPECT_TRUE(internal::IsMemoryTaggingEnabled());
+    EXPECT_EQ(internal::IsHardwareMemoryTaggingEnabled(), baseline);
   }
   EXPECT_EQ(internal::IsMemoryTaggingEnabled(), baseline);
+  EXPECT_EQ(internal::IsHardwareMemoryTaggingEnabled(), baseline);
 }
 
 }  // namespace

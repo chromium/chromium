@@ -49,22 +49,24 @@ void RegisterTestEndListener() {
 
 }  // namespace
 
-@interface CPTestUnitTestApplicationDelegate
-    : NSObject <CPTestGoogleTestRunnerDelegate>
+@interface CPTestUnitTestSceneDelegate : UIResponder <UIWindowSceneDelegate>
 @property(nonatomic, readwrite, strong) UIWindow* window;
-- (void)runTests;
 @end
 
-@implementation CPTestUnitTestApplicationDelegate
+@implementation CPTestUnitTestSceneDelegate
 
-- (BOOL)application:(UIApplication*)application
-    didFinishLaunchingWithOptions:(NSDictionary*)launchOptions {
-  self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+- (void)scene:(UIScene*)scene
+    willConnectToSession:(UISceneSession*)session
+                 options:(UISceneConnectionOptions*)connectionOptions {
+  if (![scene isKindOfClass:[UIWindowScene class]]) {
+    return;
+  }
+  self.window =
+      [[UIWindow alloc] initWithWindowScene:static_cast<UIWindowScene*>(scene)];
   self.window.backgroundColor = UIColor.whiteColor;
-  [self.window makeKeyAndVisible];
 
   UIViewController* controller = [[UIViewController alloc] init];
-  [self.window setRootViewController:controller];
+  self.window.rootViewController = controller;
 
   // Add a label with the app name.
   UILabel* label = [[UILabel alloc] initWithFrame:controller.view.bounds];
@@ -73,6 +75,20 @@ void RegisterTestEndListener() {
   label.textColor = UIColor.blackColor;
   [controller.view addSubview:label];
 
+  [self.window makeKeyAndVisible];
+}
+
+@end
+
+@interface CPTestUnitTestApplicationDelegate
+    : NSObject <CPTestGoogleTestRunnerDelegate>
+- (void)runTests;
+@end
+
+@implementation CPTestUnitTestApplicationDelegate
+
+- (BOOL)application:(UIApplication*)application
+    didFinishLaunchingWithOptions:(NSDictionary*)launchOptions {
   // Queue up the test run.
   if (![self supportsRunningGoogleTestsWithXCTest]) {
     // When running in XCTest mode, XCTest will invoke |runGoogleTest| directly.
@@ -103,7 +119,6 @@ void RegisterTestEndListener() {
   // TODO(crbug.com/137010): Figure out how much time is actually needed, and
   // sleep only to make sure that much time has elapsed since launch.
   [NSThread sleepUntilDate:[NSDate dateWithTimeIntervalSinceNow:2.0]];
-  self.window = nil;
 
   // Use the hidden selector to try and cleanly take down the app (otherwise
   // things can think the app crashed even on a zero exit status).

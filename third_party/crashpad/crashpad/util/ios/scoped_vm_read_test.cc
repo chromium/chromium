@@ -92,13 +92,18 @@ TEST(ScopedVMReadTest, MissingMiddleVM) {
                                  VM_FLAGS_ANYWHERE);
   ASSERT_EQ(kr, KERN_SUCCESS) << MachErrorMessage(kr, "vm_allocate");
 
-  base::apple::ScopedMachVM vm_owner(reinterpret_cast<vm_address_t>(region),
-                                     region_size);
+  base::apple::ScopedMachVM vm_page0(reinterpret_cast<vm_address_t>(region),
+                                     page_size);
+  base::apple::ScopedMachVM vm_page1(
+      reinterpret_cast<vm_address_t>(region + page_size), page_size);
+  base::apple::ScopedMachVM vm_page2(
+      reinterpret_cast<vm_address_t>(region + page_size * 2), page_size);
 
   internal::ScopedVMRead<char> vmread_missing_middle;
   ASSERT_TRUE(vmread_missing_middle.Read(region, region_size));
 
   // Dealloc middle page.
+  vm_page1.release();
   kr = vm_deallocate(mach_task_self(),
                      reinterpret_cast<vm_address_t>(region + page_size),
                      page_size);

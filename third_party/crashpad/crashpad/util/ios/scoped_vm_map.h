@@ -65,9 +65,13 @@ class ScopedVMMapInternal {
   vm_prot_t cur_protection_;
 };
 
-//! \brief A scoped wrapper for calls to `vm_remap` and `vm_deallocate`.  Allows
+//! \brief A scoped wrapper for calls to `vm_remap` and `vm_deallocate`. Allows
 //!     in-process handler to safely read and write memory (modulo its
 //!     protection level) for the intermediate dump.
+//!
+//! When hardware MTE is enabled, `Map()` verifies page readability and that all
+//! 16-byte granules in the mapped range match the caller pointer's tag before
+//! restoring the tag on the returned address.
 //!
 //! Note: RUNS-DURING-CRASH.
 template <typename T>

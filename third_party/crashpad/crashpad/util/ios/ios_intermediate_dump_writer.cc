@@ -20,6 +20,7 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <limits>
 #include <ostream>
 
 #include "base/check.h"
@@ -102,7 +103,36 @@ bool IOSIntermediateDumpWriter::AddPropertyCString(IntermediateDumpKey key,
 
   char buffer[kMaxStringBytes];
   size_t string_length;
-  if (ReadCStringInternal(value, buffer, max_length, &string_length)) {
+  if (ReadCStringInternal(value,
+                          buffer,
+                          max_length,
+                          /*allow_truncation=*/false,
+                          &string_length)) {
+    return Property(key, buffer, string_length);
+  }
+  return false;
+}
+
+bool IOSIntermediateDumpWriter::AddPropertyCStringTruncated(
+    IntermediateDumpKey key,
+    size_t max_length,
+    const char* value) {
+  constexpr size_t kMaxTruncatedStringBytes = 4096;
+  if (max_length > kMaxTruncatedStringBytes) {
+    CRASHPAD_RAW_LOG("AddPropertyCStringTruncated max_length too large");
+    return false;
+  }
+  if (max_length == 0) {
+    return Property(key, nullptr, 0);
+  }
+
+  char buffer[kMaxTruncatedStringBytes];
+  size_t string_length;
+  if (ReadCStringInternal(value,
+                          buffer,
+                          max_length,
+                          /*allow_truncation=*/true,
+                          &string_length)) {
     return Property(key, buffer, string_length);
   }
   return false;
@@ -111,11 +141,20 @@ bool IOSIntermediateDumpWriter::AddPropertyCString(IntermediateDumpKey key,
 bool IOSIntermediateDumpWriter::ReadCStringInternal(const char* value,
                                                     char* buffer,
                                                     size_t max_length,
+                                                    bool allow_truncation,
                                                     size_t* string_length) {
   const bool mte_enabled = IsMemoryTaggingEnabled();
+  const vm_address_t base_address = reinterpret_cast<vm_address_t>(value);
   size_t length = 0;
   while (length < max_length) {
-    vm_address_t data_address = reinterpret_cast<vm_address_t>(value) + length;
+    if (base_address > std::numeric_limits<vm_address_t>::max() - length) {
+      if (allow_truncation && length > 0) {
+        *string_length = length;
+        return true;
+      }
+      return false;
+    }
+    vm_address_t data_address = base_address + length;
     // Calculate bytes to read past `data_address`, either the number of bytes
     // to the end of the page, or the remaining bytes in `buffer`, whichever is
     // smaller.
@@ -127,6 +166,7 @@ bool IOSIntermediateDumpWriter::ReadCStringInternal(const char* value,
 
     char* buffer_start = buffer + length;
     size_t bytes_read = 0;
+    kern_return_t kr = KERN_FAILURE;
     if (mte_enabled) {
       // Under hardware MTE, `vm_read_overwrite()` on the original address
       // raises synchronous `EXC_ARM_MTE_TAGCHECK_FAIL` when scanning across
@@ -139,29 +179,31 @@ bool IOSIntermediateDumpWriter::ReadCStringInternal(const char* value,
       ScopedUntaggedVMRemap remap;
       if (!remap.Remap(data_address, bytes_to_read)) {
         CRASHPAD_RAW_LOG("ReadCStringInternal ScopedUntaggedVMRemap failed");
+        if (allow_truncation && length > 0) {
+          *string_length = length;
+          return true;
+        }
         return false;
       }
-      kern_return_t kr =
-          vm_read_overwrite(mach_task_self(),
-                            remap.data(),
-                            bytes_to_read,
-                            reinterpret_cast<vm_address_t>(buffer_start),
-                            &bytes_read);
-      if (kr != KERN_SUCCESS || bytes_read <= 0) {
-        CRASHPAD_RAW_LOG("ReadCStringInternal vm_read_overwrite failed");
-        return false;
-      }
+      kr = vm_read_overwrite(mach_task_self(),
+                             remap.data(),
+                             bytes_to_read,
+                             reinterpret_cast<vm_address_t>(buffer_start),
+                             &bytes_read);
     } else {
-      kern_return_t kr =
-          vm_read_overwrite(mach_task_self(),
-                            data_address,
-                            bytes_to_read,
-                            reinterpret_cast<vm_address_t>(buffer_start),
-                            &bytes_read);
-      if (kr != KERN_SUCCESS || bytes_read <= 0) {
-        CRASHPAD_RAW_LOG("ReadCStringInternal vm_read_overwrite failed");
-        return false;
+      kr = vm_read_overwrite(mach_task_self(),
+                             data_address,
+                             bytes_to_read,
+                             reinterpret_cast<vm_address_t>(buffer_start),
+                             &bytes_read);
+    }
+    if (kr != KERN_SUCCESS || bytes_read == 0) {
+      CRASHPAD_RAW_LOG("ReadCStringInternal vm_read_overwrite failed");
+      if (allow_truncation && length > 0) {
+        *string_length = length;
+        return true;
       }
+      return false;
     }
 
     char* nul = static_cast<char*>(memchr(buffer_start, '\0', bytes_read));
@@ -171,6 +213,10 @@ bool IOSIntermediateDumpWriter::ReadCStringInternal(const char* value,
       return true;
     }
     length += bytes_read;
+  }
+  if (allow_truncation) {
+    *string_length = length;
+    return true;
   }
   CRASHPAD_RAW_LOG("unterminated string");
   return false;

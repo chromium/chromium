@@ -29,12 +29,19 @@ constexpr uint64_t kMTETagMask = 0x0f00000000000000ULL;
 constexpr uint64_t kNonMTETopByteMask = 0xf000000000000000ULL;
 
 //! \brief Returns `true` if ARM64 hardware Memory Tagging Extension (MTE) is
-//!     enabled for the current process.
+//!     enabled for the current process, ignoring any test-only override.
 //!
 //! Because MTE enablement is fixed for the lifetime of a process, the result is
 //! cached in a lock-free atomic on first invocation. Call this once during
 //! initialization (outside of a crash context) so subsequent calls during crash
 //! handling perform only an atomic load and are async-signal-safe.
+//!
+//! Runs during crash once initialized.
+bool IsHardwareMemoryTaggingEnabled();
+
+//! \brief Returns `true` if ARM64 hardware Memory Tagging Extension (MTE) is
+//!     enabled for the current process or forced on by
+//!     `ScopedForceMemoryTaggingForTesting`.
 //!
 //! Runs during crash once initialized.
 bool IsMemoryTaggingEnabled();

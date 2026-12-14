@@ -193,17 +193,45 @@ class IOSIntermediateDumpWriter final {
                           size_t max_length,
                           const char* value);
 
+  //! \brief Adds a NUL-terminated or length-truncated string property.
+  //!
+  //! Reads \a value one page at a time up to a NUL byte or \a max_length bytes,
+  //! whichever comes first, truncating if no NUL byte is found within
+  //! \a max_length or if a subsequent page cannot be read after reading at
+  //! least one byte. The maximum supported \a max_length is `4096`. When
+  //! \a max_length is 0, an empty property is written directly without reading
+  //! \a value.
+  //!
+  //! \param[in] key The key to write.
+  //! \param[in] max_length The maximum number of bytes to read and write.
+  //! \param[in] value Address of the string to read.
+  //! \return `true` if able to read \a value and write a `kProperty` command,
+  //!     otherwise `false`.
+  bool AddPropertyCStringTruncated(IntermediateDumpKey key,
+                                   size_t max_length,
+                                   const char* value);
+
  private:
-  //! \return `true` if able to read \a value into \a buffer (via
-  //!     `vm_read_overwrite`, using an untagged copy-on-write alias from
-  //!     `ScopedUntaggedVMRemap` first when hardware MTE is enabled) while
-  //!     only reading one page at a time up to a NUL byte. Sets the final
-  //!     length of \a buffer to \a string_length. Returns `false` if unable to
-  //!     read \a value or when no NUL byte can be found within \a max_length
-  //!     (unterminated).
+  //! \brief Reads a C-string one page at a time via `vm_read_overwrite`.
+  //!
+  //! Uses an untagged copy-on-write alias from `ScopedUntaggedVMRemap` first
+  //! when hardware MTE is enabled.
+  //!
+  //! \param[in] value Address of the string to read.
+  //! \param[out] buffer Destination buffer of at least \a max_length bytes.
+  //! \param[in] max_length Maximum number of bytes to read.
+  //! \param[in] allow_truncation If `true`, reaching \a max_length without a
+  //!     NUL byte, or hitting a read failure on a subsequent page after reading
+  //!     at least one byte, succeeds with the bytes read so far; if `false`,
+  //!     returns `false` on read failures or an unterminated string.
+  //! \param[out] string_length Number of bytes written to \a buffer on success.
+  //! \return `true` on success, or `false` if unable to read the start of
+  //!     \a value, or if \a allow_truncation is `false` and a read fails or no
+  //!     NUL byte is found within \a max_length.
   bool ReadCStringInternal(const char* value,
                            char* buffer,
                            size_t max_length,
+                           bool allow_truncation,
                            size_t* string_length);
 
   //! \return `true` if able to write a kArrayStart command  with the \a key.

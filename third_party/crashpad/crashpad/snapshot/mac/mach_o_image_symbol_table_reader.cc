@@ -21,6 +21,7 @@
 #include <memory>
 #include <utility>
 
+#include "base/containers/heap_array.h"
 #include "base/logging.h"
 #include "base/strings/stringprintf.h"
 #include "util/mac/checked_mach_address_range.h"
@@ -81,9 +82,11 @@ class MachOImageSymbolTableReaderInitializer {
     // will need to be consulted.
     uint32_t skip_count = 0;
     if (dysymtab_command) {
+      // `iextdefsym` + `nextdefsym` may overflow, so compare without adding.
+      // The first clause keeps the subtraction from underflowing.
       if (dysymtab_command->iextdefsym >= symtab_command->nsyms ||
-          dysymtab_command->iextdefsym + dysymtab_command->nextdefsym >
-              symtab_command->nsyms) {
+          dysymtab_command->nextdefsym >
+              symtab_command->nsyms - dysymtab_command->iextdefsym) {
         LOG(WARNING) << base::StringPrintf(
                             "dysymtab extdefsym %u + %u > symtab nsyms %u",
                             dysymtab_command->iextdefsym,
@@ -106,16 +109,16 @@ class MachOImageSymbolTableReaderInitializer {
       return false;
     }
 
-    std::unique_ptr<process_types::nlist[]> symbols(
-        new process_types::nlist[symtab_command->nsyms]);
+    auto symbols = base::HeapArray<process_types::nlist>::Uninit(symbol_count);
     if (!process_types::nlist::ReadArrayInto(
-            process_reader_, symtab_address, symbol_count, &symbols[0])) {
+            process_reader_, symtab_address, symbols.size(), symbols.data())) {
       LOG(WARNING) << "could not read symbol table" << module_info_;
       return false;
     }
 
     std::unique_ptr<ProcessMemoryMac::MappedMemory> string_table;
-    for (size_t symbol_index = 0; symbol_index < symbol_count; ++symbol_index) {
+    for (size_t symbol_index = 0; symbol_index < symbols.size();
+         ++symbol_index) {
       const process_types::nlist& symbol = symbols[symbol_index];
       std::string symbol_info = base::StringPrintf(", symbol index %zu%s",
                                                    skip_count + symbol_index,

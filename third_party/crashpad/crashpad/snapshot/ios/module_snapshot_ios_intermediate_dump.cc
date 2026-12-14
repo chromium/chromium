@@ -40,6 +40,7 @@ ModuleSnapshotIOSIntermediateDump::ModuleSnapshotIOSIntermediateDump()
       dylib_version_(0),
       source_version_(0),
       filetype_(0),
+      uuid_(),
       initialized_() {}
 
 ModuleSnapshotIOSIntermediateDump::~ModuleSnapshotIOSIntermediateDump() {}

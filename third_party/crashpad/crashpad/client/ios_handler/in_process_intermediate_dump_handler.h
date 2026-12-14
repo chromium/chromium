@@ -27,6 +27,11 @@
 #include "util/mach/mach_extensions.h"
 
 namespace crashpad {
+
+namespace test {
+class InProcessIntermediateDumpHandlerTestPeer;
+}  // namespace test
+
 namespace internal {
 
 //! \brief Dump all in-process data to iOS intermediate dump.
@@ -160,6 +165,8 @@ class InProcessIntermediateDumpHandler final {
   static void WriteCrashpadIntermediateDumpExtraMemoryRanges(
       IOSIntermediateDumpWriter* writer,
       CrashpadInfo* crashpad_info);
+
+  friend class test::InProcessIntermediateDumpHandlerTestPeer;
 };
 
 }  // namespace internal

@@ -2,7 +2,7 @@ Name: Crashpad
 Short Name: crashpad
 URL: https://chromium.googlesource.com/crashpad/crashpad
 Version: N/A
-Revision: a5b4dbdbce2d95e3389f467469547e0b7f09f673
+Revision: 0f578a6ceb5c5f2983802a1f2220f24040d17550
 Update Mechanism: Manual
 License: Apache-2.0
 License File: crashpad/LICENSE
@@ -63,6 +63,3 @@ Local Modifications:
  - The program counter "nearby" check in CaptureContext.CaptureContext is
    skipped on arm64 non-optimized (!NDEBUG) builds. https://crbug.com/574131848
    (crashpad/util/misc/capture_context_test.cc)
- - ProcessReaderLinux.ChildThreadsWithSmallUserStacks is disabled on Linux x64
-   non-optimized (!NDEBUG) builds. https://crbug.com/594922705
-   (crashpad/snapshot/linux/process_reader_linux_test.cc)
