@@ -4,19 +4,11 @@
 
 package org.chromium.chrome.test.util;
 
-import static org.chromium.base.test.transit.Condition.whether;
-
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.test.transit.SimpleConditions;
-import org.chromium.base.test.transit.Triggers;
 import org.chromium.chrome.browser.app.ChromeActivity;
-import org.chromium.chrome.browser.ntp.IncognitoNewTabPage;
-import org.chromium.chrome.browser.ntp.NewTabPage;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabWebContentsObserver;
 import org.chromium.chrome.browser.tabmodel.TabModel;
-import org.chromium.chrome.browser.url_constants.UrlOverrideUtils;
-import org.chromium.chrome.test.transit.page.NativePageCondition;
 import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.content_public.browser.RenderWidgetHostView;
 import org.chromium.content_public.browser.WebContents;
@@ -112,45 +104,5 @@ public class ChromeTabUtils {
 
         RenderWidgetHostView rwhv = webContents.getRenderWidgetHostView();
         return rwhv != null && rwhv.isReady();
-    }
-
-    /**
-     * Waits for the NTP owned by the passed in tab to be fully loaded.
-     *
-     * @param tab The tab to be monitored for NTP loading.
-     * @deprecated Travel to the NTP Station from the current Station, or start at the NTP with an
-     *     entry point such as {@code startOnNtp()}.
-     */
-    // TODO(crbug.com/586569481): Remove once legacy tests that start on the NTP or open NTPs via
-    // the *FromMenu() helpers use a Public Transit entry point or hop on.
-    @Deprecated
-    public static void waitForNtpLoaded(final Tab tab) {
-        if (tab.isIncognito()) {
-            NativePageCondition<IncognitoNewTabPage> nativePage =
-                    new NativePageCondition<>(IncognitoNewTabPage.class, () -> tab);
-            Triggers.noopTo()
-                    .waitFor(
-                            nativePage,
-                            SimpleConditions.uiThreadCondition(
-                                    "Incognito NTP is loaded",
-                                    nativePage,
-                                    ntp -> whether(ntp.isLoadedForTests())));
-        } else if (UrlOverrideUtils.isWebUiNtpOverrideEnabled()) {
-            Triggers.noopTo()
-                    .waitFor(
-                            SimpleConditions.uiThreadCondition(
-                                    "WebUI NTP renderer is ready",
-                                    () -> whether(isRendererReady(tab), "isRendererReady")));
-        } else {
-            NativePageCondition<NewTabPage> nativePage =
-                    new NativePageCondition<>(NewTabPage.class, () -> tab);
-            Triggers.noopTo()
-                    .waitFor(
-                            nativePage,
-                            SimpleConditions.uiThreadCondition(
-                                    "Regular NTP is loaded",
-                                    nativePage,
-                                    ntp -> whether(ntp.isLoadedForTests())));
-        }
     }
 }
