@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<title>CSS Grid: subgrid item measurements do not retain stale fragments</title>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<style>
+* {
+  overflow-anchor: none;
+}
+
+body {
+  margin: 0;
+}
+
+#root {
+  position: relative;
+  height: 80px;
+}
+
+u {
+  display: block;
+  width: 40px;
+  height: 20px;
+  margin-bottom: 20px;
+}
+
+#grid {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 250px;
+  display: grid;
+  grid-template-columns: 200px 50px;
+  font: 20px/20px monospace;
+}
+
+#subgrid {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+}
+
+#scroller {
+  overflow-y: auto;
+  height: 50%;
+  padding-bottom: 10px;
+}
+
+#scroller::-webkit-scrollbar {
+  width: 15px;
+}
+
+#item {
+  container-type: inline-size;
+  min-height: 150%;
+}
+
+#sibling {
+  height: 200px;
+}
+
+@container (min-width: 195px) {
+  span {
+    display: none;
+  }
+}
+</style>
+
+<div id="root">
+  <u></u>
+  <u></u>
+  <div id="grid">
+    <div id="subgrid">
+      <div id="scroller">
+        <div id="item"><span id="first">XXXX</span>y<br><br><span id="last">XXXX</span>y</div>
+      </div>
+      <div id="sibling"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+promise_test(async () => {
+  const next_frame = () =>
+      new Promise(resolve =>
+          requestAnimationFrame(() => setTimeout(resolve)));
+
+  await next_frame();
+  await next_frame();
+
+  const moved_text = [first.firstChild, last.firstChild];
+  grid.style.paddingBottom = "1px";
+  document.body.offsetTop;
+
+  const detached = document.createElement("b");
+  detached.replaceChildren(...moved_text);
+  document.body.offsetTop;
+
+  for (let i = 0; i < 6; ++i)
+    await next_frame();
+
+  assert_equals(scroller.offsetHeight, 110);
+  assert_true(document.elementFromPoint(20, 10).isConnected);
+  assert_true(document.elementFromPoint(20, 50).isConnected);
+}, "Remeasuring a subgrid item does not retain its old fragment");
+</script>

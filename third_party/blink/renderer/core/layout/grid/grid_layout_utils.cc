@@ -128,7 +128,7 @@ const LayoutResult* LayoutGridItemForMeasure(
   std::optional<DisableLayoutSideEffectsScope> disable_side_effects;
   if (!node.GetLayoutBox()->NeedsLayout() &&
       (sizing_constraint != SizingConstraint::kLayout ||
-       grid_item.is_subgridded_to_parent_grid)) {
+       grid_item.is_parent_subgrid)) {
     disable_side_effects.emplace();
   }
   return node.Layout(constraint_space);
