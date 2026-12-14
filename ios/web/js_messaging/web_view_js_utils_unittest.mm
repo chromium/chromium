@@ -6,6 +6,8 @@
 
 #import <WebKit/WebKit.h>
 
+#import <string>
+
 #import "base/apple/foundation_util.h"
 #import "base/test/ios/wait_util.h"
 #import "base/test/task_environment.h"
@@ -164,6 +166,66 @@ TEST_F(WebViewJsUtilsTest, ValueResultFromDictionaryWKResult) {
   EXPECT_NE(nullptr, inner_dictionary);
 
   EXPECT_EQ(42, *inner_dictionary->FindDouble("Key3"));
+}
+
+// Tests that `ValueResultFromWKResult` skips non-`NSString` dictionary keys.
+TEST_F(WebViewJsUtilsTest, ValueResultFromDictionaryWithNonStringKeyWKResult) {
+  NSDictionary* test_dictionary = @{@123 : @"ignored", @"valid" : @"value"};
+
+  std::unique_ptr<base::Value> value =
+      web::ValueResultFromWKResult(test_dictionary);
+  ASSERT_TRUE(value);
+  base::DictValue* dictionary = value->GetIfDict();
+  ASSERT_TRUE(dictionary);
+  EXPECT_EQ(1u, dictionary->size());
+  EXPECT_EQ(nullptr, dictionary->Find(""));
+
+  const std::string* valid_value = dictionary->FindString("valid");
+  ASSERT_TRUE(valid_value);
+  EXPECT_EQ("value", *valid_value);
+}
+
+// Tests that `ValueResultFromWKResult` skips dictionary keys containing
+// unpaired UTF-16 surrogates at any position without overwriting sibling keys,
+// while preserving valid UTF-16 surrogate pairs.
+TEST_F(WebViewJsUtilsTest,
+       ValueResultFromDictionaryWithInvalidUtf16KeyWKResult) {
+  const unichar leading_surrogate[] = {0xD800};
+  const unichar mid_surrogate[] = {'a', 0xD800, 'b'};
+  const unichar trailing_surrogate[] = {'a', 0xDC00};
+  const unichar reversed_surrogates[] = {0xDC00, 0xD800};
+
+  NSString* leading_key = [NSString stringWithCharacters:leading_surrogate
+                                                  length:1];
+  NSString* mid_key = [NSString stringWithCharacters:mid_surrogate length:3];
+  NSString* trailing_key = [NSString stringWithCharacters:trailing_surrogate
+                                                   length:2];
+  NSString* reversed_key = [NSString stringWithCharacters:reversed_surrogates
+                                                   length:2];
+
+  NSDictionary* test_dictionary = @{
+    leading_key : @"ignored_leading",
+    mid_key : @"ignored_mid",
+    trailing_key : @"ignored_trailing",
+    reversed_key : @"ignored_reversed",
+    @"a" : @"legit_value",
+    @"😀" : @"emoji_value",
+  };
+
+  std::unique_ptr<base::Value> value =
+      web::ValueResultFromWKResult(test_dictionary);
+  ASSERT_TRUE(value);
+  base::DictValue* dictionary = value->GetIfDict();
+  ASSERT_TRUE(dictionary);
+  EXPECT_EQ(2u, dictionary->size());
+
+  const std::string* legit_value = dictionary->FindString("a");
+  ASSERT_TRUE(legit_value);
+  EXPECT_EQ("legit_value", *legit_value);
+
+  const std::string* emoji_value = dictionary->FindString("😀");
+  ASSERT_TRUE(emoji_value);
+  EXPECT_EQ("emoji_value", *emoji_value);
 }
 
 // Tests that ValueResultFromWKResult converts NSArray to properly
