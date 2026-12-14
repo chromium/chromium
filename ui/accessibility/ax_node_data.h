@@ -58,8 +58,9 @@ struct AX_BASE_EXPORT AXNodeData final {
   ~AXNodeData();
 
   AXNodeData(const AXNodeData& other);
-  AXNodeData(AXNodeData&& other);
+  AXNodeData(AXNodeData&& other) noexcept;
   AXNodeData& operator=(const AXNodeData& other);
+  AXNodeData& operator=(AXNodeData&& other) noexcept;
 
   // Accessing accessibility attributes:
   //

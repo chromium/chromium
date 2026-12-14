@@ -29,6 +29,7 @@
 #include "base/notreached.h"
 #include "base/observer_list.h"
 #include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/timer/elapsed_timer.h"
 #include "components/crash/core/common/crash_key.h"
 #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
@@ -695,6 +696,14 @@ struct AXTreeUpdateState {
   absl::flat_hash_map<AXNodeID, std::unique_ptr<AXNodeData>>
       old_node_id_to_data;
 
+  // Node IDs from `pending_tree_update->nodes` captured before `UpdateNode()`
+  // potentially moves individual `AXNodeData` entries out of the update.
+  std::vector<AXNodeID> updated_node_ids;
+
+  // True once at least one `AXNodeData` entry has been moved out of
+  // `pending_tree_update->nodes` during `Unserialize(AXTreeUpdate&&)`.
+  bool moved_nodes_from_update = false;
+
   // Optional copy of the old tree data, only populated when the tree data will
   // need to be updated.
   std::optional<AXTreeData> old_tree_data;
@@ -1207,6 +1216,16 @@ const std::set<AXTreeID> AXTree::GetAllChildTreeIds() const {
 }
 
 bool AXTree::Unserialize(const AXTreeUpdate& update) {
+  return UnserializeImpl(update, /*mutable_update=*/nullptr);
+}
+
+bool AXTree::Unserialize(AXTreeUpdate&& update) {
+  return UnserializeImpl(update, &update);
+}
+
+bool AXTree::UnserializeImpl(const AXTreeUpdate& update,
+                             AXTreeUpdate* mutable_update) {
+  CHECK(!mutable_update || mutable_update == &update);
 #if AX_FAIL_FAST_BUILD() && !defined(FUZZING_BUILD_MODE_UNSAFE_FOR_PRODUCTION)
   for (const auto& new_data : update.nodes)
     CHECK(new_data.id != kInvalidAXNodeID)
@@ -1432,14 +1451,22 @@ bool AXTree::Unserialize(const AXTreeUpdate& update) {
              update_state.root_will_be_created, base::NotFatalUntil::M163);
 
     // Update all of the nodes in the update.
-    update_state.node_data_changed_ids.reserve(
-        update_state.pending_tree_update->nodes.size());
-    for (const AXNodeData& updated_node_data :
-         update_state.pending_tree_update->nodes) {
+    const size_t update_nodes_count =
+        update_state.pending_tree_update->nodes.size();
+    update_state.node_data_changed_ids.reserve(update_nodes_count);
+    update_state.updated_node_ids.reserve(update_nodes_count);
+    for (size_t i = 0; i < update_nodes_count; ++i) {
+      const AXNodeData& updated_node_data =
+          update_state.pending_tree_update->nodes[i];
+      AXNodeData* mutable_node_data =
+          mutable_update ? &mutable_update->nodes[i] : nullptr;
+      update_state.updated_node_ids.push_back(updated_node_data.id);
       const bool is_new_root = update_state.root_will_be_created &&
                                updated_node_data.id == update.root_id;
-      if (!UpdateNode(updated_node_data, is_new_root, &update_state))
+      if (!UpdateNode(updated_node_data, mutable_node_data, is_new_root,
+                      &update_state)) {
         return false;
+      }
     }
 
     if (!root_) {
@@ -1452,16 +1479,15 @@ bool AXTree::Unserialize(const AXTreeUpdate& update) {
     if (!ValidatePendingChangesComplete(update_state))
       return false;
 
-    changes.reserve(update_state.pending_tree_update->nodes.size());
+    changes.reserve(update_nodes_count);
 
     // Look for changes to nodes that are a descendant of a table,
     // and invalidate their table info if so.  We have to walk up the
     // ancestry of every node that was updated potentially, so keep track of
     // ids that were checked to eliminate duplicate work.
     absl::flat_hash_set<AXNodeID> table_ids_checked;
-    for (const AXNodeData& node_data :
-         update_state.pending_tree_update->nodes) {
-      AXNode* node = GetFromId(node_data.id);
+    for (AXNodeID node_id : update_state.updated_node_ids) {
+      AXNode* node = GetFromId(node_id);
       while (node) {
         if (table_ids_checked.find(node->id()) != table_ids_checked.end())
           break;
@@ -1486,15 +1512,13 @@ bool AXTree::Unserialize(const AXTreeUpdate& update) {
     // A set to track which nodes have already been added to |changes|, so that
     // nodes aren't added twice.
     absl::flat_hash_set<AXNodeID> visited_observer_changes;
-    visited_observer_changes.reserve(
-        update_state.pending_tree_update->nodes.size());
+    visited_observer_changes.reserve(update_nodes_count);
 
-    for (const AXNodeData& updated_node_data :
-         update_state.pending_tree_update->nodes) {
-      AXNode* node = GetFromId(updated_node_data.id);
-      if (!node ||
-          !visited_observer_changes.emplace(updated_node_data.id).second)
+    for (AXNodeID updated_node_id : update_state.updated_node_ids) {
+      AXNode* node = GetFromId(updated_node_id);
+      if (!node || !visited_observer_changes.emplace(updated_node_id).second) {
         continue;
+      }
 
       bool is_new_node = update_state.IsCreatedNode(node);
       bool is_reparented_node = update_state.IsReparentedNode(node);
@@ -2092,9 +2116,11 @@ bool AXTree::ComputePendingChangesToNode(const AXNodeData& new_data,
 }
 
 bool AXTree::UpdateNode(const AXNodeData& src,
+                        AXNodeData* mutable_src,
                         bool is_new_root,
                         AXTreeUpdateState* update_state) {
   CHECK(GetTreeUpdateInProgressState(), base::NotFatalUntil::M163);
+  CHECK(!mutable_src || mutable_src == &src);
   // This method updates one node in the tree based on serialized data
   // received in an AXTreeUpdate. See AXTreeUpdate for pre and post
   // conditions.
@@ -2122,7 +2148,12 @@ bool AXTree::UpdateNode(const AXNodeData& src,
         update_state->IsReparentedNode(node)) {
       update_state->SaveOldDataForNode(node);
     }
-    node->SetData(src);
+    if (mutable_src) {
+      node->SetData(std::move(*mutable_src));
+      update_state->moved_nodes_from_update = true;
+    } else {
+      node->SetData(src);
+    }
   } else {
     // Node is created.
     if (!is_new_root) {
@@ -2136,7 +2167,12 @@ bool AXTree::UpdateNode(const AXNodeData& src,
 
     node = CreateNode(nullptr, src.id, 0, update_state);
     UpdateReverseRelations(node, src, /*is_new_node*/ true);
-    node->SetData(src);
+    if (mutable_src) {
+      node->SetData(std::move(*mutable_src));
+      update_state->moved_nodes_from_update = true;
+    } else {
+      node->SetData(src);
+    }
   }
 
   // The browser must not trust the renderer to correctly supply the
@@ -2144,28 +2180,34 @@ bool AXTree::UpdateNode(const AXNodeData& src,
   // could omit it to supply out-of-bounds coordinates that bypass clipping,
   // allowing spoofed accessibility focus rings and synthesized taps at
   // arbitrary screen locations. Enforce the attribute unconditionally.
-  if (src.role == ax::mojom::Role::kRootWebArea) {
-    AXNodeData enforced_data = node->data();
+  if (node->data().role == ax::mojom::Role::kRootWebArea &&
+      !node->data().GetBoolAttribute(
+          ax::mojom::BoolAttribute::kClipsChildren)) {
+    AXNodeData enforced_data = node->TakeData();
     enforced_data.AddBoolAttribute(ax::mojom::BoolAttribute::kClipsChildren,
                                    true);
-    node->SetData(enforced_data);
+    node->SetData(std::move(enforced_data));
   }
 
+  const AXNodeData& node_data = node->data();
+
   // If we come across a page breaking object, mark the tree as a paginated root
-  if (src.GetBoolAttribute(ax::mojom::BoolAttribute::kIsPageBreakingObject))
+  if (node_data.GetBoolAttribute(
+          ax::mojom::BoolAttribute::kIsPageBreakingObject)) {
     has_pagination_support_ = true;
+  }
 
   update_state->node_data_changed_ids.insert(node->id());
 
   // First, delete nodes that used to be children of this node but aren't
   // anymore.
-  DeleteOldChildren(node, src.child_ids, update_state);
+  DeleteOldChildren(node, node_data.child_ids, update_state);
 
   // Now build a new children vector, reusing nodes when possible,
   // and swap it in.
   std::vector<raw_ptr<AXNode, DanglingUntriaged>> new_children;
-  bool success = CreateNewChildVector(
-      node, src.child_ids, &new_children, update_state);
+  bool success = CreateNewChildVector(node, node_data.child_ids, &new_children,
+                                      update_state);
   node->SwapChildren(&new_children);
 
   // Update the root of the tree if needed.
@@ -3285,7 +3327,32 @@ void AXTree::RecordError(const AXTreeUpdateState& update_state,
 
   std::ostringstream verbose_error;
   verbose_error << new_error << "\n** Pending tree update **\n"
-                << tree_update_str << "** Root **\n"
+                << tree_update_str;
+  if (update_state.moved_nodes_from_update &&
+      !update_state.updated_node_ids.empty()) {
+    // Entries in `pending_tree_update->nodes` may have been moved from by
+    // `Unserialize(AXTreeUpdate&&)` before this error occurred; include the
+    // applied node IDs here while keeping the `ax_tree_update` crash key
+    // header intact.
+    if (!tree_update_str.empty() && tree_update_str.back() != '\n') {
+      verbose_error << "\n";
+    }
+    verbose_error << "** Updated node IDs **\n[";
+    const size_t limit =
+        std::min<size_t>(update_state.updated_node_ids.size(), 64);
+    for (size_t i = 0; i < limit; ++i) {
+      if (i > 0) {
+        verbose_error << ",";
+      }
+      verbose_error << update_state.updated_node_ids[i];
+    }
+    if (update_state.updated_node_ids.size() > limit) {
+      verbose_error << ",...(" << update_state.updated_node_ids.size()
+                    << " total)";
+    }
+    verbose_error << "]\n";
+  }
+  verbose_error << "** Root **\n"
                 << root() << "\n** AXTreeData **\n"
                 << data_.ToString() + "\n** AXTree **\n"
                 << tree_str.substr(0, 2000);

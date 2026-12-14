@@ -241,7 +241,7 @@ AXNodeData::AXNodeData(const AXNodeData& other) {
   relative_bounds = other.relative_bounds;
 }
 
-AXNodeData::AXNodeData(AXNodeData&& other) {
+AXNodeData::AXNodeData(AXNodeData&& other) noexcept {
   id = other.id;
   role = other.role;
   state = other.state;
@@ -260,6 +260,7 @@ AXNodeData::AXNodeData(AXNodeData&& other) {
   other.role = ax::mojom::Role::kUnknown;
   other.state = AXStates(0U);
   other.actions = 0ULL;
+  other.bool_attributes = {};
 }
 
 AXNodeData& AXNodeData::operator=(const AXNodeData& other) {
@@ -276,6 +277,32 @@ AXNodeData& AXNodeData::operator=(const AXNodeData& other) {
   html_attributes = other.html_attributes;
   child_ids = other.child_ids;
   relative_bounds = other.relative_bounds;
+  return *this;
+}
+
+AXNodeData& AXNodeData::operator=(AXNodeData&& other) noexcept {
+  if (this == &other) {
+    return *this;
+  }
+  id = other.id;
+  role = other.role;
+  state = other.state;
+  actions = other.actions;
+  string_attributes = std::move(other.string_attributes);
+  int_attributes = std::move(other.int_attributes);
+  float_attributes = std::move(other.float_attributes);
+  bool_attributes = std::move(other.bool_attributes);
+  intlist_attributes = std::move(other.intlist_attributes);
+  stringlist_attributes = std::move(other.stringlist_attributes);
+  html_attributes = std::move(other.html_attributes);
+  child_ids = std::move(other.child_ids);
+  relative_bounds = std::move(other.relative_bounds);
+
+  other.id = kInvalidAXNodeID;
+  other.role = ax::mojom::Role::kUnknown;
+  other.state = AXStates(0U);
+  other.actions = 0ULL;
+  other.bool_attributes = {};
   return *this;
 }
 

@@ -4,6 +4,8 @@
 
 #include "ui/accessibility/ax_tree_update_util.h"
 
+#include <utility>
+
 #include "base/metrics/histogram_macros.h"
 #include "ui/accessibility/ax_tree_update.h"
 
@@ -65,21 +67,31 @@ bool MergeAXTreeUpdates(std::vector<AXTreeUpdate>& src,
     return false;
 
   dst->resize(src.size() - merge_count);
-  (*dst)[0] = std::move(src[0]);
   size_t dst_index = 0;
-  for (size_t i = 1; i < src.size(); i++) {
-    // Use (*dst)[dst_index] over src[i-1] for the merge because src[i-1] may
-    // be in an undetermined state after being merged.
-    if (AXTreeUpdatesCanBeMerged((*dst)[dst_index], src[i])) {
-      std::vector<AXNodeData>& dst_nodes = (*dst)[dst_index].nodes;
-      std::vector<AXNodeData>& src_nodes = src[i].nodes;
-      for (auto& src_node : src_nodes) {
-        dst_nodes.emplace_back(src_node);
-      }
-    } else {
-      dst_index++;
-      (*dst)[dst_index] = src[i];
+  size_t i = 0;
+  while (i < src.size()) {
+    // Compute the end of the consecutive run mergeable into `src[i]` so the
+    // final node vector capacity can be reserved once before moving.
+    size_t run_end = i + 1;
+    size_t total_nodes = src[i].nodes.size();
+    while (run_end < src.size() &&
+           AXTreeUpdatesCanBeMerged(src[i], src[run_end])) {
+      total_nodes += src[run_end].nodes.size();
+      ++run_end;
     }
+
+    (*dst)[dst_index] = std::move(src[i]);
+    if (run_end > i + 1) {
+      std::vector<AXNodeData>& dst_nodes = (*dst)[dst_index].nodes;
+      dst_nodes.reserve(total_nodes);
+      for (size_t j = i + 1; j < run_end; ++j) {
+        for (auto& src_node : src[j].nodes) {
+          dst_nodes.push_back(std::move(src_node));
+        }
+      }
+    }
+    ++dst_index;
+    i = run_end;
   }
 
   return true;

@@ -178,6 +178,12 @@ class AX_EXPORT AXTree {
   // should not be trusted any longer.
   virtual bool Unserialize(const AXTreeUpdate& update);
 
+  // Move-enabled overload that steals `AXNodeData` entries from `update.nodes`
+  // during node application to avoid deep-copying node attributes and child
+  // lists. `update` is left in a valid but unspecified state on both success
+  // and failure.
+  virtual bool Unserialize(AXTreeUpdate&& update);
+
   // Used by tests to update the tree data without changing any of the nodes in
   // the tree, notifying all tree observers in the process.
   virtual void UpdateDataForTesting(const AXTreeData& data);
@@ -353,8 +359,18 @@ class AX_EXPORT AXTree {
                                    bool is_new_root,
                                    AXTreeUpdateState* update_state);
 
+  // Shared implementation for `Unserialize(const AXTreeUpdate&)` and
+  // `Unserialize(AXTreeUpdate&&)`. When `mutable_update` is non-null, it points
+  // to the same object as `update` and its `nodes` entries may be moved into
+  // the tree during `UpdateNode()`.
+  bool UnserializeImpl(const AXTreeUpdate& update,
+                       AXTreeUpdate* mutable_update);
+
   // This is called from within Unserialize(), it returns true on success.
+  // When `mutable_src` is non-null, it aliases `src` and may be moved into the
+  // node via `AXNode::SetData(AXNodeData&&)`.
   bool UpdateNode(const AXNodeData& src,
+                  AXNodeData* mutable_src,
                   bool is_new_root,
                   AXTreeUpdateState* update_state);
 

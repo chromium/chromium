@@ -16,9 +16,9 @@ AX_EXPORT bool AXTreeUpdatesCanBeMerged(const AXTreeUpdate& u1,
                                         const AXTreeUpdate& u2);
 
 // If 2 or more tree updates can all be merged into others,
-// process the whole set of tree updates, copying them to |dst|,
-// and returning true.  Otherwise, return false and |dst|
-// is left unchanged.
+// process the whole set of tree updates, moving them to `dst`
+// (leaving `src` in a moved-from state), and returning true.
+// Otherwise, return false and both `src` and `dst` are left unchanged.
 //
 // Merging tree updates helps minimize the overhead of calling
 // Unserialize multiple times.

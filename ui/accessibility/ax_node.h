@@ -265,6 +265,7 @@ class AX_EXPORT AXNode final {
   // Set the node's accessibility data. This may be done during initialization
   // or later when the node data changes.
   void SetData(const AXNodeData& src);
+  void SetData(AXNodeData&& src);
 
   // Update this node's location. This is separate from |SetData| just because
   // changing only the location is common and should be more efficient than

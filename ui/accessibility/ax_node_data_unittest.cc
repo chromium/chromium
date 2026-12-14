@@ -4,18 +4,23 @@
 
 #include "ui/accessibility/ax_node_data.h"
 
+#include <memory>
 #include <string>
+#include <type_traits>
 #include <utility>
 
 #include "base/containers/enum_set.h"
 #include "base/test/gtest_util.h"
 #include "base/test/scoped_feature_list.h"
+#include "testing/gmock/include/gmock/gmock-matchers.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/accessibility/accessibility_features.h"
 #include "ui/accessibility/ax_enum_util.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/accessibility/ax_role_properties.h"
 #include "ui/accessibility/ax_text_attributes.h"
+#include "ui/gfx/geometry/rect_f.h"
+#include "ui/gfx/geometry/transform.h"
 
 namespace ui {
 
@@ -512,6 +517,107 @@ TEST(AXNodeDataTest, IsValidAXNodeDataFromRenderer) {
   EXPECT_TRUE(IsValidAXNodeIDFromRenderer(kFirstGeneratedBrowserNodeID));
   EXPECT_TRUE(invalid_node_id.HasValidAXNodeIDsFromRenderer());
   EXPECT_TRUE(invalid_child_id.HasValidAXNodeIDsFromRenderer());
+}
+
+TEST(AXNodeDataTest, MoveAssignment) {
+  static_assert(std::is_nothrow_move_constructible_v<AXNodeData>);
+  static_assert(std::is_nothrow_move_assignable_v<AXNodeData>);
+
+  AXNodeData src;
+  src.id = 42;
+  src.role = ax::mojom::Role::kButton;
+  src.AddState(ax::mojom::State::kEditable);
+  src.AddAction(ax::mojom::Action::kFocus);
+  src.SetName("Submit");
+  src.AddIntAttribute(ax::mojom::IntAttribute::kColor, 123);
+  src.AddFloatAttribute(ax::mojom::FloatAttribute::kFontSize, 14.5f);
+  src.AddBoolAttribute(ax::mojom::BoolAttribute::kBusy, true);
+  src.AddIntListAttribute(ax::mojom::IntListAttribute::kControlsIds, {7, 8});
+  src.AddStringListAttribute(
+      ax::mojom::StringListAttribute::kCustomActionDescriptions, {"Act"});
+  src.html_attributes.emplace_back("class", "primary");
+  src.child_ids = {10, 11};
+  src.relative_bounds.offset_container_id = 5;
+  src.relative_bounds.bounds = gfx::RectF(1, 2, 30, 40);
+  const gfx::Transform expected_transform =
+      gfx::Transform::MakeTranslation(3.0f, 4.0f);
+  src.relative_bounds.transform =
+      std::make_unique<gfx::Transform>(expected_transform);
+  const gfx::Transform* raw_transform = src.relative_bounds.transform.get();
+
+  AXNodeData dst;
+  dst.id = 99;
+  dst.role = ax::mojom::Role::kStaticText;
+  dst.SetName("Old");
+  dst.child_ids = {1};
+
+  dst = std::move(src);
+  EXPECT_EQ(42, dst.id);
+  EXPECT_EQ(ax::mojom::Role::kButton, dst.role);
+  EXPECT_TRUE(dst.HasState(ax::mojom::State::kEditable));
+  EXPECT_TRUE(dst.HasAction(ax::mojom::Action::kFocus));
+  EXPECT_EQ("Submit",
+            dst.GetStringAttribute(ax::mojom::StringAttribute::kName));
+  EXPECT_EQ(123, dst.GetIntAttribute(ax::mojom::IntAttribute::kColor));
+  EXPECT_FLOAT_EQ(14.5f,
+                  dst.GetFloatAttribute(ax::mojom::FloatAttribute::kFontSize));
+  EXPECT_TRUE(dst.GetBoolAttribute(ax::mojom::BoolAttribute::kBusy));
+  EXPECT_THAT(
+      dst.GetIntListAttribute(ax::mojom::IntListAttribute::kControlsIds),
+      testing::ElementsAre(7, 8));
+  EXPECT_THAT(dst.GetStringListAttribute(
+                  ax::mojom::StringListAttribute::kCustomActionDescriptions),
+              testing::ElementsAre("Act"));
+  EXPECT_THAT(dst.html_attributes,
+              testing::ElementsAre(testing::Pair("class", "primary")));
+  EXPECT_THAT(dst.child_ids, testing::ElementsAre(10, 11));
+  EXPECT_EQ(5, dst.relative_bounds.offset_container_id);
+  EXPECT_EQ(gfx::RectF(1, 2, 30, 40), dst.relative_bounds.bounds);
+  ASSERT_NE(nullptr, dst.relative_bounds.transform);
+  EXPECT_EQ(raw_transform, dst.relative_bounds.transform.get());
+  EXPECT_EQ(expected_transform, *dst.relative_bounds.transform);
+
+  // Moved-from source clears scalar and bitmask fields and releases transform.
+  // NOLINTNEXTLINE(bugprone-use-after-move)
+  EXPECT_EQ(kInvalidAXNodeID, src.id);
+  // NOLINTNEXTLINE(bugprone-use-after-move)
+  EXPECT_EQ(ax::mojom::Role::kUnknown, src.role);
+  // NOLINTNEXTLINE(bugprone-use-after-move)
+  EXPECT_FALSE(src.HasState(ax::mojom::State::kEditable));
+  // NOLINTNEXTLINE(bugprone-use-after-move)
+  EXPECT_FALSE(src.HasAction(ax::mojom::Action::kFocus));
+  // NOLINTNEXTLINE(bugprone-use-after-move)
+  EXPECT_FALSE(src.HasBoolAttribute(ax::mojom::BoolAttribute::kBusy));
+  // NOLINTNEXTLINE(bugprone-use-after-move)
+  EXPECT_EQ(nullptr, src.relative_bounds.transform);
+
+  // Self-move-assignment must leave the node data valid and unchanged.
+  AXNodeData* self = &dst;
+  *self = std::move(dst);
+  EXPECT_EQ(42, dst.id);
+  EXPECT_EQ(ax::mojom::Role::kButton, dst.role);
+  EXPECT_TRUE(dst.GetBoolAttribute(ax::mojom::BoolAttribute::kBusy));
+  EXPECT_EQ("Submit",
+            dst.GetStringAttribute(ax::mojom::StringAttribute::kName));
+  EXPECT_THAT(dst.child_ids, testing::ElementsAre(10, 11));
+  EXPECT_EQ(5, dst.relative_bounds.offset_container_id);
+  EXPECT_EQ(gfx::RectF(1, 2, 30, 40), dst.relative_bounds.bounds);
+  ASSERT_NE(nullptr, dst.relative_bounds.transform);
+  EXPECT_EQ(raw_transform, dst.relative_bounds.transform.get());
+  EXPECT_EQ(expected_transform, *dst.relative_bounds.transform);
+
+  // Move construction likewise transfers ownership and clears bool_attributes.
+  AXNodeData moved_ctor(std::move(dst));
+  EXPECT_EQ(42, moved_ctor.id);
+  EXPECT_TRUE(moved_ctor.GetBoolAttribute(ax::mojom::BoolAttribute::kBusy));
+  EXPECT_EQ(5, moved_ctor.relative_bounds.offset_container_id);
+  ASSERT_NE(nullptr, moved_ctor.relative_bounds.transform);
+  EXPECT_EQ(raw_transform, moved_ctor.relative_bounds.transform.get());
+  EXPECT_EQ(expected_transform, *moved_ctor.relative_bounds.transform);
+  // NOLINTNEXTLINE(bugprone-use-after-move)
+  EXPECT_FALSE(dst.HasBoolAttribute(ax::mojom::BoolAttribute::kBusy));
+  // NOLINTNEXTLINE(bugprone-use-after-move)
+  EXPECT_EQ(nullptr, dst.relative_bounds.transform);
 }
 
 }  // namespace ui

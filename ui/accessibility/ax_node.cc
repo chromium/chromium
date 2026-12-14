@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <string_view>
+#include <utility>
 
 #include "base/memory/raw_ptr.h"
 #include "base/numerics/safe_conversions.h"
@@ -855,6 +856,10 @@ bool AXNode::IsLineBreak() const {
 
 void AXNode::SetData(const AXNodeData& src) {
   data_ = src;
+}
+
+void AXNode::SetData(AXNodeData&& src) {
+  data_ = std::move(src);
 }
 
 void AXNode::SetLocation(AXNodeID offset_container_id,
