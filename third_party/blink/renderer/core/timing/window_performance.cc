@@ -32,6 +32,7 @@
 #include "third_party/blink/renderer/core/timing/window_performance.h"
 
 #include <algorithm>
+#include <cmath>
 #include <optional>
 #include <string>
 
@@ -1253,25 +1254,27 @@ void WindowPerformance::FlushEventTiming(
   CHECK(entry->IsReadyForReporting());
 
   auto* timings = entry->GetEventTimingReportingInfo();
-  base::TimeTicks event_creation_time = timings->creation_time;
   base::TimeTicks processing_start = timings->processing_start_time;
   base::TimeTicks processing_end = timings->processing_end_time;
   base::TimeDelta processing_duration = processing_end - processing_start;
   base::TimeTicks event_end_time = entry->GetEndTime();
   base::TimeDelta time_to_next_paint = event_end_time - processing_end;
 
-  // event_creation_time might be null in certain tests.
-  // CHECK(!event_creation_time.is_null());
   CHECK(!processing_start.is_null());
   CHECK(!processing_end.is_null());
   CHECK(!event_end_time.is_null());
   CHECK(timings->fallback_time.is_null() ||
         timings->fallback_time == event_end_time);
 
-  // Round to 8ms.
-  int rounded_duration =
-      std::round((event_end_time - event_creation_time).InMillisecondsF() / 8) *
-      8;
+  // Subtract coarsened timestamps before rounding to 8ms so duration inherits
+  // the Performance Timeline time resolution.
+  const DOMHighResTimeStamp start_time = entry->startTime();
+  const DOMHighResTimeStamp end_time =
+      MonotonicTimeToDOMHighResTimeStamp(event_end_time);
+  const DOMHighResTimeStamp clamped_duration =
+      std::max(0.0, end_time - start_time);
+  const DOMHighResTimeStamp rounded_duration =
+      std::round(clamped_duration / 8.0) * 8.0;
 
   entry->SetDuration(rounded_duration);
 
