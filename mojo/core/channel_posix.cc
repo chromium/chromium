@@ -254,6 +254,8 @@ void ChannelPosix::ShutDownOnIOThread() {
     }
   }
 
+  ClearDelayedMessagesOnIOThread();
+
   // May destroy the |this| if it was the last reference.
   self_ = nullptr;
 }

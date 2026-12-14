@@ -20,6 +20,7 @@
 #include "base/numerics/safe_math.h"
 #include "base/process/current_process.h"
 #include "base/rand_util.h"
+#include "base/sequence_checker.h"
 #include "base/time/time.h"
 #include "base/trace_event/typed_macros.h"
 #include "build/build_config.h"
@@ -454,6 +455,7 @@ Channel::Channel(Delegate* delegate, DispatchBufferPolicy buffer_policy)
                        ? new ReadBuffer
                        : nullptr) {
   DCHECK(delegate_);
+  DETACH_FROM_SEQUENCE(io_sequence_checker_);
 }
 
 Channel::~Channel() {
@@ -464,7 +466,6 @@ void Channel::ShutDown() {
   ShutDownImpl();
   // `delegate_` is left intact so the Channel can notify it once it's finally
   // being destroyed.
-  delayed_messages_.clear();
 }
 
 void Channel::WriteNextIpczMessage(
@@ -480,6 +481,7 @@ std::optional<bool> Channel::IsImportanceReceiverForTesting() const {
 }
 
 base::span<char> Channel::GetReadBuffer(size_t buffer_capacity) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(io_sequence_checker_);
   DCHECK(read_buffer_);
   if (!buffer_capacity) {
     buffer_capacity = kReadBufferSize;
@@ -488,6 +490,7 @@ base::span<char> Channel::GetReadBuffer(size_t buffer_capacity) {
 }
 
 bool Channel::OnReadComplete(size_t bytes_read, size_t* next_read_size_hint) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(io_sequence_checker_);
   DCHECK(read_buffer_);
   *next_read_size_hint = kReadBufferSize;
   read_buffer_->Claim(bytes_read);
@@ -535,6 +538,7 @@ Channel::DispatchResult Channel::TryDispatchMessage(
     std::optional<std::vector<PlatformHandle>> received_handles,
     scoped_refptr<ipcz_driver::Envelope> envelope,
     size_t* size_hint) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(io_sequence_checker_);
   TRACE_EVENT(TRACE_DISABLED_BY_DEFAULT("toplevel.ipc"),
               "Mojo dispatch message");
   // This has already been validated.
@@ -653,6 +657,7 @@ void Channel::RecordSentMessageMetricsSubsampled(size_t payload_size) {
 }
 
 bool Channel::DispatchDelayedMessages() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(io_sequence_checker_);
   if (!SupportsMultipleNotifiers()) {
     return true;
   }
@@ -683,6 +688,11 @@ bool Channel::DispatchDelayedMessages() {
                                   std::move(delayed_message.envelope));
     }
   }
+}
+
+void Channel::ClearDelayedMessagesOnIOThread() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(io_sequence_checker_);
+  delayed_messages_.clear();
 }
 
 Channel::DelayedMessage::DelayedMessage() = default;

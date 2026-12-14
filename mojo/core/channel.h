@@ -17,7 +17,9 @@
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
+#include "base/sequence_checker.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/thread_annotations.h"
 #include "build/build_config.h"
 #include "mojo/buildflags.h"
 #include "mojo/core/system_impl_export.h"
@@ -46,7 +48,7 @@ constexpr bool IsAlignedForChannelMessage(size_t n) {
 // process. A Channel serves as the driver transport for an ipcz connection.
 //
 // This class (and its subclasses) is generally not thread-safe. However, it
-// allows concurrent calls to Write().
+// allows concurrent calls to Write() and cross-thread calls to ShutDown().
 class MOJO_SYSTEM_IMPL_EXPORT Channel
     : public base::RefCountedThreadSafe<Channel> {
  public:
@@ -404,6 +406,10 @@ class MOJO_SYSTEM_IMPL_EXPORT Channel
   // them until there is a new gap.
   bool DispatchDelayedMessages();
 
+  // Drops any messages buffered for out-of-order dispatch. Must be called on
+  // the IO thread during shutdown.
+  void ClearDelayedMessagesOnIOThread();
+
  private:
   friend class base::RefCountedThreadSafe<Channel>;
 
@@ -437,17 +443,24 @@ class MOJO_SYSTEM_IMPL_EXPORT Channel
   void DelayMessage(uint32_t channel_sequence_number,
                     base::span<const char> data,
                     std::vector<PlatformHandle> handles,
-                    scoped_refptr<ipcz_driver::Envelope> envelope);
+                    scoped_refptr<ipcz_driver::Envelope> envelope)
+      VALID_CONTEXT_REQUIRED(io_sequence_checker_);
+
+  // Ensures receive-buffer handling and message reordering run exclusively on
+  // the channel's IO sequence.
+  SEQUENCE_CHECKER(io_sequence_checker_);
 
   // Number of dispatched messages after restoring the order. Always 0 when
   // multiple notifiers are not supported.
-  uint32_t dispatched_message_count_{0};
+  uint32_t dispatched_message_count_ GUARDED_BY_CONTEXT(io_sequence_checker_) =
+      0;
 
   // Maps channel_sequence_number received with the message to the message
   // contents for delayed dispatch. The assumption is that out-of-order
   // messages appear rarely, so most of the time this map is empty, and
   // occasionally it contains only a handful of elements.
-  absl::flat_hash_map<uint32_t, DelayedMessage> delayed_messages_;
+  absl::flat_hash_map<uint32_t, DelayedMessage> delayed_messages_
+      GUARDED_BY_CONTEXT(io_sequence_checker_);
 
   // Atomically incremented counter during Write, for restoring message order on
   // the receiving side. The very first message sent for a channel gets the
@@ -457,7 +470,8 @@ class MOJO_SYSTEM_IMPL_EXPORT Channel
   class ReadBuffer;
 
   const raw_ptr<Delegate, AcrossTasksDanglingUntriaged> delegate_;
-  const std::unique_ptr<ReadBuffer> read_buffer_;
+  const std::unique_ptr<ReadBuffer> read_buffer_
+      GUARDED_BY_CONTEXT(io_sequence_checker_);
 
   FRIEND_TEST_ALL_PREFIXES(ChannelTest, IpczHeaderCompatibilityTest);
   FRIEND_TEST_ALL_PREFIXES(ChannelTest, TryDispatchMessageWithEnvelope);
