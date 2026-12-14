@@ -285,4 +285,42 @@ TEST_F(NodeRareDataTest, ReentrantEnsureDisplayLockContextPreservesFields) {
   EXPECT_EQ(AtomicString("test-is-value"), rare_data->IsValue());
 }
 
+TEST_F(NodeRareDataTest, ClearPseudoElementsReallocatingRareData) {
+  class ReallocatingPseudoElement : public PseudoElement {
+   public:
+    explicit ReallocatingPseudoElement(Element* parent)
+        : PseudoElement(parent, kPseudoIdBefore) {}
+
+    void Dispose() override {
+      // Adding a 3rd field reallocates NodeRareData during disposal.
+      auto* owner = static_cast<TestElement*>(ParentOrShadowHostElement());
+      owner->RareData()->NodeId().RefreshNodeAndUnwrap(*owner);
+      PseudoElement::Dispose();
+    }
+  };
+
+  auto* node = MakeGarbageCollected<TestElement>(GetDocument());
+  GetDocument().body()->AppendChild(node);
+
+  // Fill kMinimumVectorSize (2) fields so the next addition reallocates.
+  auto* pseudo = MakeGarbageCollected<ReallocatingPseudoElement>(node);
+  NodeRareData* old_rare_data = &node->EnsureRareData();
+  old_rare_data->SetPseudoElement(kPseudoIdBefore, pseudo).RefreshNode(*node);
+  node->RareData()->EnsureOutOfFlowData().RefreshNodeAndUnwrap(*node);
+  ASSERT_EQ(kMinimumVectorSize, GetSize(node->RareData()));
+
+  node->DetachLayoutTree(Node::DetachReason::kRemove);
+
+  // Both fields must be cleared on the reallocated NodeRareData.
+  NodeRareData* new_rare_data = node->RareData();
+  EXPECT_NE(old_rare_data, new_rare_data);
+  EXPECT_EQ(3u, GetSize(new_rare_data));
+  EXPECT_EQ(nullptr, GetField(new_rare_data, FieldId::kPseudoElementData));
+  EXPECT_EQ(nullptr, new_rare_data->GetOutOfFlowData());
+
+  // Force GC to verify ~NodeRareData() doesn't hit the kPseudoElementData
+  // DCHECK.
+  ThreadState::Current()->CollectAllGarbageForTesting();
+}
+
 }  // namespace blink

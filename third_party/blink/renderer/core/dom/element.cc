@@ -5107,6 +5107,8 @@ void Element::DetachLayoutTree(DetachReason reason) {
     if (is_removing) {
       DetachOverscroll();
       data->ClearPseudoElements();
+      // Re-fetch RareData() in case ClearPseudoElements() reallocated it.
+      data = RareData();
       if (ContainerQueryData* cq_data = data->GetContainerQueryData()) {
         if (cq_data->SkippedStyleRecalc()) {
           // We may not revisit a skipped container style recalc if a
