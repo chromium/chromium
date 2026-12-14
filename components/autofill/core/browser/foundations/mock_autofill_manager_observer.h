@@ -50,15 +50,6 @@ class MockAutofillManagerObserver : public AutofillManager::Observer {
               (override));
 
   MOCK_METHOD(void,
-              OnBeforeTextFieldDidScroll,
-              (AutofillManager&, FormGlobalId, FieldGlobalId),
-              (override));
-  MOCK_METHOD(void,
-              OnAfterTextFieldDidScroll,
-              (AutofillManager&, FormGlobalId, FieldGlobalId),
-              (override));
-
-  MOCK_METHOD(void,
               OnBeforeSelectControlSelectionChanged,
               (AutofillManager&, FormGlobalId, FieldGlobalId),
               (override));

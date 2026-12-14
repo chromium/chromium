@@ -43,7 +43,6 @@ class AndroidAutofillProviderBridgeImpl : public AndroidAutofillProviderBridge {
   void OnFocusChanged(const std::optional<FieldInfo>& field) override;
   void OnFormFieldDidChange(const FieldInfo& field) override;
   void OnFormFieldVisibilitiesDidChange(base::span<const int> indices) override;
-  void OnTextFieldDidScroll(const FieldInfo& field) override;
   void OnFormSubmitted(mojom::SubmissionSource submission_source) override;
   void OnDidAutofillForm() override;
   void CancelSession() override;

@@ -552,26 +552,6 @@ TEST_F(AutofillManagerTest_ObserverCalls, OnTextFieldValueChanged) {
   std::move(run_loop).Run();
 }
 
-// Tests that scrolling a text field fires OnBeforeTextFieldDidScroll() and
-// OnAfterTextFieldDidScroll().
-TEST_F(AutofillManagerTest_ObserverCalls, OnTextFieldDidScroll) {
-  FormData form = test::CreateTestAddressFormData();
-  FormFieldData field = form.fields().front();
-  SeeForm(form);
-
-  auto m = Ref(autofill_manager());
-  auto f = Eq(form.global_id());
-  auto ff = Eq(field.global_id());
-
-  base::RunLoop run_loop;
-  EXPECT_CALL(observer(), OnBeforeTextFieldDidScroll(m, f, ff));
-  EXPECT_CALL(observer(), OnAfterTextFieldDidScroll(m, f, ff))
-      .WillOnce(RunClosure(run_loop.QuitClosure()));
-  autofill_manager().OnTextFieldDidScroll(form, field.global_id(),
-                                          AutofillManagerTestApi::pass_key());
-  std::move(run_loop).Run();
-}
-
 // Tests that changing a select control selection fires
 // OnBeforeSelectControlSelectionChanged() and
 // OnAfterSelectControlSelectionChanged().

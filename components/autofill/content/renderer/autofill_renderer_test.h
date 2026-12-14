@@ -74,10 +74,6 @@ class MockAutofillDriver : public mojom::AutofillDriver {
                base::TimeTicks timestamp),
               (override));
   MOCK_METHOD(void,
-              TextFieldDidScroll,
-              (const FormData& form, FieldRendererId field_id),
-              (override));
-  MOCK_METHOD(void,
               SelectControlSelectionChanged,
               (const FormData& form, FieldRendererId field_id),
               (override));

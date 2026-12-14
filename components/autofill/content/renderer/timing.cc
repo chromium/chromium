@@ -19,8 +19,6 @@ std::string_view CallSiteToString(CallTimerState::CallSite call_site) {
       return "ApplyFieldsAction";
     case kBatchSelectOptionChange:
       return "BatchSelectOptionChange";
-    case kDidChangeScrollOffsetImpl:
-      return "DidChangeScrollOffsetImpl";
     case kExtractForm:
       return "ExtractForm";
     case kFocusedElementChanged:

@@ -97,12 +97,6 @@ class AndroidAutofillProviderBridge {
   virtual void OnFormFieldVisibilitiesDidChange(
       base::span<const int> indices) = 0;
 
-  // Informs the Java side that `field` has new `bounds`.
-  // TODO(crbug.com/40929724): Make naming consistent across events, e.g.,
-  // `OnFormFieldDidScroll`.
-  // TODO(crbug.com/40929724): Combine with `OnFormFieldDidChange`?
-  virtual void OnTextFieldDidScroll(const FieldInfo& field) = 0;
-
   // Informs the Java side that the form was submitted.
   virtual void OnFormSubmitted(mojom::SubmissionSource submission_source) = 0;
 

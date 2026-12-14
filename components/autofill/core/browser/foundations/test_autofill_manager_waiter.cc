@@ -170,20 +170,6 @@ void TestAutofillManagerWaiter::OnAfterTextFieldValueChanged(
   OnAfter(Event::kTextFieldValueChanged);
 }
 
-void TestAutofillManagerWaiter::OnBeforeTextFieldDidScroll(
-    AutofillManager& manager,
-    FormGlobalId form,
-    FieldGlobalId field) {
-  OnBefore(Event::kTextFieldDidScroll);
-}
-
-void TestAutofillManagerWaiter::OnAfterTextFieldDidScroll(
-    AutofillManager& manager,
-    FormGlobalId form,
-    FieldGlobalId field) {
-  OnAfter(Event::kTextFieldDidScroll);
-}
-
 void TestAutofillManagerWaiter::OnBeforeSelectControlSelectionChanged(
     AutofillManager& manager,
     FormGlobalId form,

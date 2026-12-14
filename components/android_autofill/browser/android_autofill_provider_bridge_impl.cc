@@ -150,19 +150,6 @@ void AndroidAutofillProviderBridgeImpl::HideDatalistPopup() {
   Java_AutofillProvider_hideDatalistPopup(env, obj);
 }
 
-void AndroidAutofillProviderBridgeImpl::OnTextFieldDidScroll(
-    const FieldInfo& field) {
-  JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
-  if (obj.is_null()) {
-    return;
-  }
-
-  Java_AutofillProvider_onTextFieldDidScroll(
-      env, obj, field.index, field.bounds.x(), field.bounds.y(),
-      field.bounds.width(), field.bounds.height());
-}
-
 void AndroidAutofillProviderBridgeImpl::OnFormFieldDidChange(
     const FieldInfo& field) {
   JNIEnv* env = AttachCurrentThread();

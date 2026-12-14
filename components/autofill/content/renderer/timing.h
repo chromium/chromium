@@ -18,7 +18,6 @@ struct CallTimerState {
   enum class CallSite {
     kApplyFieldsAction,
     kBatchSelectOptionChange,
-    kDidChangeScrollOffsetImpl,
     kExtractForm,
     kFocusedElementChanged,
     kGetFormData,

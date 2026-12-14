@@ -79,12 +79,6 @@ void AutofillObserverImpl::OnAfterTextFieldValueChanged(
   OnFormInteraction();
 }
 
-void AutofillObserverImpl::OnAfterTextFieldDidScroll(autofill::AutofillManager&,
-                                                     autofill::FormGlobalId,
-                                                     autofill::FieldGlobalId) {
-  OnFormInteraction();
-}
-
 void AutofillObserverImpl::OnAfterFormsSeen(
     AutofillManager& manager,
     base::span<const autofill::FormGlobalId> updated_forms,

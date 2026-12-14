@@ -413,8 +413,6 @@ class BrowserAutofillManager : public AutofillManager {
   void OnTextFieldValueChangedImpl(const FormData& form,
                                    const FieldGlobalId& field_id,
                                    const base::TimeTicks timestamp) override;
-  void OnTextFieldDidScrollImpl(const FormData& form,
-                                const FieldGlobalId& field_id) override {}
   void OnAskForValuesToFillImpl(
       const FormData& form,
       const FieldGlobalId& field_id,

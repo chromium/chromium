@@ -77,10 +77,6 @@ class MockAutofillManager : public AutofillManager {
                const FieldGlobalId& field_id,
                const base::TimeTicks timestamp),
               (override));
-  MOCK_METHOD(void,
-              OnTextFieldDidScrollImpl,
-              (const FormData& form, const FieldGlobalId& field_id),
-              (override));
   MOCK_METHOD(
       void,
       OnAskForValuesToFillImpl,

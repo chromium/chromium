@@ -90,9 +90,6 @@ class AndroidAutofillProvider : public AutofillProvider,
                                const FormData& form,
                                const FormFieldData& field,
                                const base::TimeTicks timestamp) override;
-  void OnTextFieldDidScroll(AndroidAutofillManager* manager,
-                            const FormData& form,
-                            const FormFieldData& field) override;
   void OnSelectControlSelectionChanged(AndroidAutofillManager* manager,
                                        const FormData& form,
                                        const FormFieldData& field) override;

@@ -31,7 +31,7 @@ agentic_review {
   capability_groups {
     path_expression: "(?:.*/)?[^/]*(?:browsertest|uitest)[^/]*\\.(?:cc|mm)"
     path_expression_exclusion: "(?:.*/)?renderer/.*"
-    content_patterns: "\\b(?:AutofillManagerTestApi::pass_key|OnFormsSeen|OnFormSubmitted|OnTextFieldValueChanged|OnDidEndTextFieldEditing|OnTextFieldDidScroll|OnSelectControlSelectionChanged|OnSelectFieldOptionsDidChange|OnFocusOnFormField|OnFocusOnNonFormField|OnAskForValuesToFill(?:Test)?|OnHidePopup|OnCaretMovedInFormField|OnDidAutofillForm|SuppressAutomaticRefills|RequestRefill|OnJavaScriptChangedAutofilledValue|OnFormWithEmailVerificationTokenSubmitted|OnDidDetectJavaScriptAutofill)\\b"
+    content_patterns: "\\b(?:AutofillManagerTestApi::pass_key|OnFormsSeen|OnFormSubmitted|OnTextFieldValueChanged|OnDidEndTextFieldEditing|OnSelectControlSelectionChanged|OnSelectFieldOptionsDidChange|OnFocusOnFormField|OnFocusOnNonFormField|OnAskForValuesToFill(?:Test)?|OnHidePopup|OnCaretMovedInFormField|OnDidAutofillForm|SuppressAutomaticRefills|RequestRefill|OnJavaScriptChangedAutofilledValue|OnFormWithEmailVerificationTokenSubmitted|OnDidDetectJavaScriptAutofill)\\b"
     rules: "components/autofill/agents/knowledge_base/do-not-call-autofill-manager-renderer-events-in-browser-tests.md"
   }
   capability_groups {

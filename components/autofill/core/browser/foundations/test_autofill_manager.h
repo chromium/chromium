@@ -79,13 +79,6 @@ class TestAutofillManagerTemplate : public T {
     ASSERT_TRUE(waiter_.Wait(0));
   }
 
-  void OnTextFieldDidScroll(const FormData& form,
-                            const FieldGlobalId& field_id,
-                            T::RendererEventPassKey pass_key) override {
-    AutofillManager::OnTextFieldDidScroll(form, field_id, pass_key);
-    ASSERT_TRUE(waiter_.Wait(0));
-  }
-
   void OnSelectControlSelectionChanged(
       const FormData& form,
       const FieldGlobalId& field_id,

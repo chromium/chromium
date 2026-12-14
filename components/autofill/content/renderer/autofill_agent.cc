@@ -452,10 +452,6 @@ class AutofillAgent::DeferringAutofillDriver : public mojom::AutofillDriver {
     DeferMsg(&mojom::AutofillDriver::TextFieldValueChanged, form, field_id,
              timestamp);
   }
-  void TextFieldDidScroll(const FormData& form,
-                          FieldRendererId field_id) override {
-    DeferMsg(&mojom::AutofillDriver::TextFieldDidScroll, form, field_id);
-  }
   void SelectControlSelectionChanged(const FormData& form,
                                      FieldRendererId field_id) override {
     DeferMsg(&mojom::AutofillDriver::SelectControlSelectionChanged, form,

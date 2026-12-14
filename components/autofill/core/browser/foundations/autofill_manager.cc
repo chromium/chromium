@@ -428,21 +428,6 @@ void AutofillManager::OnTextFieldValueChanged(const FormData& form,
                                         form.global_id(), field.global_id())));
 }
 
-void AutofillManager::OnTextFieldDidScroll(const FormData& form,
-                                           const FieldGlobalId& field_id,
-                                           RendererEventPassKey pass_key) {
-  if (!IsValidFormData(form)) {
-    return;
-  }
-  NotifyObservers(&Observer::OnBeforeTextFieldDidScroll, form.global_id(),
-                  field_id);
-  ParseFormAsync(
-      form,
-      ParsingCallback(&AutofillManager::OnTextFieldDidScrollImpl, field_id)
-          .Then(NotifyObserversCallback(&Observer::OnAfterTextFieldDidScroll,
-                                        form.global_id(), field_id)));
-}
-
 void AutofillManager::OnSelectControlSelectionChanged(
     const FormData& form,
     const FieldGlobalId& field_id,

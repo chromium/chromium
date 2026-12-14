@@ -43,9 +43,6 @@ class AutofillObserverImpl : public autofill::AutofillManager::Observer {
   void OnAfterTextFieldValueChanged(autofill::AutofillManager&,
                                     autofill::FormGlobalId,
                                     autofill::FieldGlobalId) override;
-  void OnAfterTextFieldDidScroll(autofill::AutofillManager&,
-                                 autofill::FormGlobalId,
-                                 autofill::FieldGlobalId) override;
   void OnAfterFormsSeen(autofill::AutofillManager&,
                         base::span<const autofill::FormGlobalId>,
                         base::span<const autofill::FormGlobalId>) override;

@@ -40,9 +40,6 @@ class AutofillProvider : public content::WebContentsUserData<AutofillProvider> {
                                        const FormData& form,
                                        const FormFieldData& field,
                                        const base::TimeTicks timestamp) = 0;
-  virtual void OnTextFieldDidScroll(AndroidAutofillManager* manager,
-                                    const FormData& form,
-                                    const FormFieldData& field) = 0;
   virtual void OnSelectControlSelectionChanged(AndroidAutofillManager* manager,
                                                const FormData& form,
                                                const FormFieldData& field) = 0;

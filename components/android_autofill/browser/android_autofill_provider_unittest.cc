@@ -213,7 +213,6 @@ class MockAndroidAutofillProviderBridge : public AndroidAutofillProviderBridge {
               OnFormFieldVisibilitiesDidChange,
               (base::span<const int>),
               (override));
-  MOCK_METHOD(void, OnTextFieldDidScroll, (const FieldInfo&), (override));
   MOCK_METHOD(void, OnFormSubmitted, (mojom::SubmissionSource), (override));
   MOCK_METHOD(void, OnDidAutofillForm, (), (override));
   MOCK_METHOD(void, CancelSession, (), (override));
@@ -875,46 +874,6 @@ TEST_F(AndroidAutofillProviderTest, OnTextFieldValueChangedInUnrelatedForm) {
   android_autofill_manager().OnTextFieldValueChanged(
       form2, form2.fields()[1].global_id(), base::TimeTicks::Now(),
       AutofillManagerTestApi::pass_key());
-}
-
-// Tests that scrolling events in the form of the Autofill session are
-// propagated to Java.
-TEST_F(AndroidAutofillProviderTest, OnTextFieldDidScroll) {
-  FormData form = CreateFormDataForFrame(
-      CreateTestPersonalInformationFormData(), main_frame_token());
-  android_autofill_manager().OnFormsSeen({form}, /*removed_forms=*/{},
-                                         AutofillManagerTestApi::pass_key());
-
-  // Start the Autofill session.
-  android_autofill_manager().OnAskForValuesToFillTest(
-      form, form.fields()[2].global_id());
-
-  // Simulate scrolling.
-  EXPECT_CALL(provider_bridge(),
-              OnTextFieldDidScroll(EqualsFieldInfo(/*index=*/2)));
-  android_autofill_manager().OnTextFieldDidScroll(
-      form, form.fields()[2].global_id(), AutofillManagerTestApi::pass_key());
-}
-
-// Tests that scrolling envets in a form that is not part of the current
-// Autofill session are ignored.
-TEST_F(AndroidAutofillProviderTest, OnTextFieldDidScrollInUnrelatedForm) {
-  FormData form1 = CreateFormDataForFrame(
-      CreateTestPersonalInformationFormData(), main_frame_token());
-  FormData form2 = CreateFormDataForFrame(
-      CreateTestCreditCardFormData(/*is_https=*/true, /*use_month_type=*/true),
-      main_frame_token());
-  android_autofill_manager().OnFormsSeen({form1, form2}, /*removed_forms=*/{},
-                                         AutofillManagerTestApi::pass_key());
-
-  // Start the Autofill session.
-  android_autofill_manager().OnAskForValuesToFillTest(
-      form1, form1.fields()[1].global_id());
-
-  // Simulate a scroll event in a different form.
-  EXPECT_CALL(provider_bridge(), OnFormFieldDidChange).Times(0);
-  android_autofill_manager().OnTextFieldDidScroll(
-      form2, form2.fields()[1].global_id(), AutofillManagerTestApi::pass_key());
 }
 
 // Tests that a form submission of an ongoing Autofill session is propagated to

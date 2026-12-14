@@ -281,11 +281,6 @@ class AutofillDriverRouter {
       FormData form,
       const FieldGlobalId& field_id,
       const std::u16string& old_value);
-  void TextFieldDidScroll(
-      RoutedCallback<const FormData&, const FieldGlobalId&> callback,
-      AutofillDriver& source,
-      FormData form,
-      const FieldGlobalId& field_id);
   void TextFieldValueChanged(
       RoutedCallback<const FormData&, const FieldGlobalId&, base::TimeTicks>
           callback,

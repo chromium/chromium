@@ -331,7 +331,6 @@ class ContentAutofillDriver : public AutofillDriver,
   void TextFieldValueChanged(const FormData& form,
                              FieldRendererId field_id,
                              base::TimeTicks timestamp) final;
-  void TextFieldDidScroll(const FormData& form, FieldRendererId field_id) final;
   void FormWithEmailVerificationTokenSubmitted(
       const FormData& form,
       FieldRendererId email_field_id) final;

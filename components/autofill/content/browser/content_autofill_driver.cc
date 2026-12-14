@@ -721,12 +721,6 @@ void ContentAutofillDriver::TextFieldValueChanged(const FormData& form,
                  timestamp);
 }
 
-void ContentAutofillDriver::TextFieldDidScroll(const FormData& form,
-                                               FieldRendererId field_id) {
-  RouteToManager(*this, router(), &AutofillDriverRouter::TextFieldDidScroll,
-                 &AutofillManager::OnTextFieldDidScroll, form, field_id);
-}
-
 void ContentAutofillDriver::SelectControlSelectionChanged(
     const FormData& form,
     FieldRendererId field_id) {

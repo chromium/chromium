@@ -55,7 +55,7 @@ public class FormFieldData {
     public final String mOrigin;
 
     // The bounds in the viewport's coordinates
-    private RectF mBounds;
+    private final RectF mBounds;
     // The bounds in the container view's coordinates.
     private @Nullable RectF mBoundsInContainerViewCoordinates;
 
@@ -144,10 +144,6 @@ public class FormFieldData {
 
     public RectF getBounds() {
         return mBounds;
-    }
-
-    public void updateBounds(RectF bounds) {
-        mBounds = bounds;
     }
 
     public void setBoundsInContainerViewCoordinates(RectF bounds) {

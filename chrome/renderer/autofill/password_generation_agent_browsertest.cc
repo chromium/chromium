@@ -105,9 +105,6 @@ class FakeContentAutofillDriver : public mojom::AutofillDriver {
                              FieldRendererId field_id,
                              base::TimeTicks timestamp) override {}
 
-  void TextFieldDidScroll(const FormData& form,
-                          FieldRendererId field_id) override {}
-
   void SelectControlSelectionChanged(const FormData& form,
                                      FieldRendererId field_id) override {}
 

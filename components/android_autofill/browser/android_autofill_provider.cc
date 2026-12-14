@@ -519,26 +519,6 @@ void AndroidAutofillProvider::OnTextFieldValueChanged(
   MaybeFireFormFieldDidChange(manager, form, field);
 }
 
-void AndroidAutofillProvider::OnTextFieldDidScroll(
-    AndroidAutofillManager* manager,
-    const FormData& form,
-    const FormFieldData& field) {
-  DCHECK_CURRENTLY_ON(BrowserThread::UI);
-  FieldInfo field_info;
-  if (!IsLinkedForm(form)) {
-    return;
-  }
-  CHECK(session_state_ && session_state_->form);
-
-  // `IsLinkedForm()` ensures session_state_ and session_state_->form exist.
-  if (!session_state_->form->GetFieldByGlobalId(field, &field_info.index)) {
-    return;
-  }
-
-  field_info.bounds = ToClientAreaBound(field.bounds());
-  bridge_->OnTextFieldDidScroll(field_info);
-}
-
 void AndroidAutofillProvider::OnSelectControlSelectionChanged(
     AndroidAutofillManager* manager,
     const FormData& form,

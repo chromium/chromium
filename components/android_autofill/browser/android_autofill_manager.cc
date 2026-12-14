@@ -186,15 +186,6 @@ void AndroidAutofillManager::OnTextFieldValueChangedImpl(
   }
 }
 
-void AndroidAutofillManager::OnTextFieldDidScrollImpl(
-    const FormData& form,
-    const FieldGlobalId& field_id) {
-  if (auto* provider = GetAutofillProvider())
-    if (const FormFieldData* field = form.FindFieldByGlobalId(field_id)) {
-      provider->OnTextFieldDidScroll(this, form, *field);
-    }
-}
-
 void AndroidAutofillManager::OnAskForValuesToFillImpl(
     const FormData& form,
     const FieldGlobalId& field_id,

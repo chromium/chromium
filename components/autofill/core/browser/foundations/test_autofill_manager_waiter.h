@@ -30,7 +30,6 @@ enum class AutofillManagerEvent {
   kFormsSeen,
   kCaretMovedInFormField,
   kTextFieldValueChanged,
-  kTextFieldDidScroll,
   kSelectControlSelectionChanged,
   kSelectFieldOptionsDidChange,
   kAskForValuesToFill,
@@ -195,13 +194,6 @@ class TestAutofillManagerWaiter : public AutofillManager::Observer {
   void OnAfterTextFieldValueChanged(AutofillManager& manager,
                                     FormGlobalId form,
                                     FieldGlobalId field) override;
-
-  void OnBeforeTextFieldDidScroll(AutofillManager& manager,
-                                  FormGlobalId form,
-                                  FieldGlobalId field) override;
-  void OnAfterTextFieldDidScroll(AutofillManager& manager,
-                                 FormGlobalId form,
-                                 FieldGlobalId field) override;
 
   void OnBeforeSelectControlSelectionChanged(AutofillManager& manager,
                                              FormGlobalId form,
@@ -484,16 +476,6 @@ class TestAutofillManagerSingleEventWaiter::Impl
                                     FormGlobalId form,
                                     FieldGlobalId field) override {
     MaybeQuit(&Observer::OnAfterTextFieldValueChanged, manager, form, field);
-  }
-  void OnBeforeTextFieldDidScroll(AutofillManager& manager,
-                                  FormGlobalId form,
-                                  FieldGlobalId field) override {
-    MaybeQuit(&Observer::OnBeforeTextFieldDidScroll, manager, form, field);
-  }
-  void OnAfterTextFieldDidScroll(AutofillManager& manager,
-                                 FormGlobalId form,
-                                 FieldGlobalId field) override {
-    MaybeQuit(&Observer::OnAfterTextFieldDidScroll, manager, form, field);
   }
   void OnBeforeSelectControlSelectionChanged(AutofillManager& manager,
                                              FormGlobalId form,

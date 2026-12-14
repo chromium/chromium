@@ -463,24 +463,6 @@ public class AutofillProvider {
         }
     }
 
-    /**
-     * Invoked when text field is scrolled.
-     *
-     * @param index index of field in current form.
-     * @param x the boundary of focus field.
-     * @param y the boundary of focus field.
-     * @param width the boundary of focus field.
-     * @param height the boundary of focus field.
-     */
-    @CalledByNative
-    public void onTextFieldDidScroll(int index, float x, float y, float width, float height) {
-        if (mRequest == null) return;
-
-        short shortIndex = (short) index;
-        FormFieldData fieldData = mRequest.getField(shortIndex);
-        if (fieldData != null) fieldData.updateBounds(new RectF(x, y, x + width, y + height));
-    }
-
     // Add a specific method in order to mock it in test.
     protected void initializeNativeAutofillProvider(WebContents webContents) {
         AutofillProviderJni.get().init(this, webContents);

@@ -62,13 +62,6 @@ interface AutofillDriver {
   // TODO(crbug.com/339820079): Eliminate in favour of FocusNoLongerOnForm()?
   DidEndTextFieldEditing();
 
-  // Notification that a form field has scrolled.
-  //
-  // `field_id` must identify a field of `form`. This is enforced by
-  // ContentAutofillDriver.
-  TextFieldDidScroll(FormData form,
-                     FieldRendererId field_id);
-
   // Notification that a form select control has changed.
   //
   // Fired when the selection in a select control changes because either:

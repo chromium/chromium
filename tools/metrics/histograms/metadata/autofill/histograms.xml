@@ -424,7 +424,6 @@ chromium-metrics-reviews@google.com.
 <variants name="Autofill.TimingPrecise.Caller">
   <variant name="ApplyFieldsAction"/>
   <variant name="BatchSelectOptionChange"/>
-  <variant name="DidChangeScrollOffsetImpl"/>
   <variant name="DidDispatchDomContentLoadedEvent"/>
   <variant name="EmitFormIssuesToDevtools"/>
   <variant name="ExtractForm"/>

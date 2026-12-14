@@ -163,13 +163,6 @@ class AutofillManager
                                               FormGlobalId form,
                                               FieldGlobalId field) {}
 
-    virtual void OnBeforeTextFieldDidScroll(AutofillManager& manager,
-                                            FormGlobalId form,
-                                            FieldGlobalId field) {}
-    virtual void OnAfterTextFieldDidScroll(AutofillManager& manager,
-                                           FormGlobalId form,
-                                           FieldGlobalId field) {}
-
     virtual void OnBeforeSelectControlSelectionChanged(AutofillManager& manager,
                                                        FormGlobalId form,
                                                        FieldGlobalId field) {}
@@ -380,9 +373,6 @@ class AutofillManager
                                        const base::TimeTicks timestamp,
                                        RendererEventPassKey pass_key);
   virtual void OnDidEndTextFieldEditing(RendererEventPassKey pass_key);
-  virtual void OnTextFieldDidScroll(const FormData& form,
-                                    const FieldGlobalId& field_id,
-                                    RendererEventPassKey pass_key);
   virtual void OnSelectControlSelectionChanged(const FormData& form,
                                                const FieldGlobalId& field_id,
                                                RendererEventPassKey pass_key);
@@ -576,8 +566,6 @@ class AutofillManager
                                            const FieldGlobalId& field_id,
                                            const base::TimeTicks timestamp) = 0;
   virtual void OnDidEndTextFieldEditingImpl() = 0;
-  virtual void OnTextFieldDidScrollImpl(const FormData& form,
-                                        const FieldGlobalId& field_id) = 0;
   virtual void OnSelectControlSelectionChangedImpl(
       const FormData& form,
       const FieldGlobalId& field_id) = 0;
