@@ -346,20 +346,13 @@ class PublicKeyCredentialOverrider {
     return false;
   }
 
-  // Checks whether the conditional get or conditional create capability was
-  // originally supported by the renderer.
+  // Checks whether the given capability key was originally reported as
+  // supported by the renderer's `getClientCapabilities()`.
   private async checkOriginalCapability(
       key: 'conditionalGet'|'conditionalCreate'): Promise<boolean> {
-    if (this.originalIsConditionalMediationAvailable) {
-      const isAvailable = await this.originalIsConditionalMediationAvailable();
-      if (isAvailable) {
-        return true;
-      }
-    }
-
     if (this.originalGetClientCapabilities) {
       const capabilities = await this.originalGetClientCapabilities();
-      if (capabilities[key]) {
+      if (capabilities?.[key]) {
         return true;
       }
     }
@@ -369,6 +362,12 @@ class PublicKeyCredentialOverrider {
 
   // Returns whether conditional get was originally supported.
   async checkOriginalConditionalGetCapability(): Promise<boolean> {
+    if (this.originalIsConditionalMediationAvailable) {
+      const isAvailable = await this.originalIsConditionalMediationAvailable();
+      if (isAvailable) {
+        return true;
+      }
+    }
     return this.checkOriginalCapability('conditionalGet');
   }
 

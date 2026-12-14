@@ -149,6 +149,26 @@ constexpr char kNavigatorCredentialsGetWithResultPageHtml[] =
     "</script></body></html>";
 constexpr char kAnotherPageHtml[] = "<html><body>Another Page</body></html>";
 
+NSString* const kConditionalGetOnlyNativeCapabilitiesJs =
+    @"if (typeof PublicKeyCredential !== 'undefined') {"
+    @"  Object.defineProperty(PublicKeyCredential, "
+    @"'isConditionalMediationAvailable', {"
+    @"    value: async () => true,"
+    @"    configurable: true,"
+    @"    writable: true"
+    @"  });"
+    @"  Object.defineProperty(PublicKeyCredential, "
+    @"'getClientCapabilities', {"
+    @"    value: async () => ({"
+    @"      conditionalGet: true,"
+    @"      conditionalCreate: false,"
+    @"      userVerifyingPlatformAuthenticator: true"
+    @"    }),"
+    @"    configurable: true,"
+    @"    writable: true"
+    @"  });"
+    @"}";
+
 NSString* const kDisableNativeCapabilitiesJs =
     @"if (typeof PublicKeyCredential !== 'undefined') {"
     @"  Object.defineProperty(PublicKeyCredential, "
@@ -287,6 +307,7 @@ constexpr char kModalTestNameSubstring[] = "Modal";
 constexpr char kConditionalTestNameSubstring[] = "Conditional";
 constexpr char kUnsupportedResolvesWithNullTestNameSubstring[] =
     "UnsupportedResolvesWithNull";
+constexpr char kConditionalGetOnlyTestNameSubstring[] = "OnlyGetAvailable";
 constexpr char kPassthroughNullAttachmentTestNameSubstring[] =
     "PassthroughNullAttachment";
 
@@ -432,6 +453,16 @@ class PasskeyControllerJavaScriptTest : public web::JavascriptTest {
           forMainFrameOnly:NO];
       [web_view().configuration.userContentController
           addUserScript:disableScript];
+    }
+
+    if (test_name.find(kConditionalGetOnlyTestNameSubstring) !=
+        std::string::npos) {
+      WKUserScript* conditional_get_only_script = [[WKUserScript alloc]
+            initWithSource:kConditionalGetOnlyNativeCapabilitiesJs
+             injectionTime:WKUserScriptInjectionTimeAtDocumentStart
+          forMainFrameOnly:NO];
+      [web_view().configuration.userContentController
+          addUserScript:conditional_get_only_script];
     }
 
     if (test_name.find(kPassthroughNullAttachmentTestNameSubstring) !=
@@ -1426,6 +1457,50 @@ TEST_F(PasskeyControllerJavaScriptTest,
   NSDictionary* body = message_handler().lastReceivedMessage.body;
   EXPECT_NSEQ(kLogGetRequestEvent, body[kEventKey]);
   EXPECT_NSEQ(@YES, body[kIsConditionalKey]);
+}
+
+// Tests that `deferToRenderer` for `kConditionalCreate` resolves with `null`
+// when WebKit supports `isConditionalMediationAvailable()` (`conditionalGet`)
+// but `getClientCapabilities().conditionalCreate` is `false`.
+TEST_F(PasskeyControllerJavaScriptTest,
+       NavigatorCredentialsConditionalCreateOnlyGetAvailableResolvesWithNull) {
+  GURL another_url = server().GetURL(kAnotherPageUrl);
+  ASSERT_TRUE(LoadUrl(another_url));
+
+  web::test::ExecuteJavaScriptInWebView(web_view(),
+                                        kTriggerConditionalCreateJs);
+
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForPageLoadTimeout, ^{
+        return message_handler().lastReceivedMessage != nil;
+      }));
+  NSDictionary* body = message_handler().lastReceivedMessage.body;
+  ASSERT_NSEQ(body[kEventKey], kHandleCreateRequestEvent);
+
+  NSString* request_id = body[kRequestIdKey];
+  ASSERT_TRUE(request_id != nil);
+
+  NSString* defer_js = [NSString
+      stringWithFormat:kDeferToRendererFormat, request_id,
+                       static_cast<int>(PasskeyRequestParams::RequestType::
+                                            kConditionalCreate)];
+  web::test::ExecuteJavaScriptInWebView(web_view(), defer_js);
+
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForPageLoadTimeout, ^{
+        NSObject* result =
+            web::test::ExecuteJavaScript(web_view(), kCheckResultReceivedJs);
+        return [result isKindOfClass:[NSNumber class]] &&
+               [(NSNumber*)result boolValue];
+      }));
+
+  NSObject* promise_result =
+      web::test::ExecuteJavaScript(web_view(), kGetPromiseResultJs);
+  EXPECT_NSEQ(promise_result, [NSNull null]);
+
+  NSObject* promise_error =
+      web::test::ExecuteJavaScript(web_view(), kGetPromiseErrorJs);
+  EXPECT_NSEQ(promise_error, nil);
 }
 
 }  // namespace webauthn
