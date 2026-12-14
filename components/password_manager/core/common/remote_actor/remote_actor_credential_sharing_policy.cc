@@ -20,6 +20,7 @@
 #include "base/synchronization/lock.h"
 #include "base/values.h"
 #include "components/password_manager/core/common/remote_actor/remote_actor_features.h"
+#include "net/base/url_util.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 #include "url/url_constants.h"
@@ -148,11 +149,59 @@ std::optional<RemoteActorType> GetConfiguredActorTypeForOrigin(
   return FindActorTypeForOrigin(*cached_actor_by_origin, origin);
 }
 
-bool IsPrintableAsciiIdentifier(std::string_view value) {
-  return std::ranges::all_of(value, &base::IsAsciiPrintable<char>);
+bool IsValidIdentifier(std::string_view value) {
+  return !value.empty() && value.size() <= kMaxRemoteActorIdentifierLength &&
+         std::ranges::all_of(value, [](char c) {
+           return base::IsAsciiPrintable(c) && !base::IsAsciiWhitespace(c);
+         });
+}
+
+// Validates a target domain or HTTPS URL/origin argument before crossing IPC.
+bool IsValidDomainArgument(std::string_view value) {
+  return IsValidIdentifier(value) &&
+         ParseRemoteActorTargetOrigin(value).has_value();
 }
 
 }  // namespace
+
+std::optional<url::Origin> ParseRemoteActorTargetOrigin(
+    std::string_view domain_or_origin) {
+  if (domain_or_origin.empty() || domain_or_origin.contains('\0') ||
+      std::ranges::any_of(domain_or_origin, &base::IsAsciiWhitespace<char>)) {
+    return std::nullopt;
+  }
+
+  const bool has_scheme_separator =
+      domain_or_origin.contains(url::kStandardSchemeSeparator);
+  if (!has_scheme_separator &&
+      (domain_or_origin.starts_with('/') ||
+       domain_or_origin.starts_with('\\') || domain_or_origin.contains(":/") ||
+       domain_or_origin.contains(":\\"))) {
+    return std::nullopt;
+  }
+
+  const GURL url =
+      has_scheme_separator
+          ? GURL(domain_or_origin)
+          : GURL(base::StrCat({url::kHttpsScheme, url::kStandardSchemeSeparator,
+                               domain_or_origin}));
+  if (!url.is_valid() || !url.SchemeIs(url::kHttpsScheme) ||
+      url.has_username() || url.has_password() || url.HostIsIPAddress() ||
+      net::IsLocalhost(url)) {
+    return std::nullopt;
+  }
+
+  const std::string_view host = url.host();
+  if (host.empty() || host.ends_with('.')) {
+    return std::nullopt;
+  }
+
+  url::Origin origin = url::Origin::Create(url);
+  if (origin.opaque()) {
+    return std::nullopt;
+  }
+  return origin;
+}
 
 std::string GetRemoteActorConfigJson(RemoteActorType actor_type) {
   switch (actor_type) {
@@ -216,21 +265,22 @@ bool AreSaveAgentPasswordArgumentsValid(
   if (save_to_passbox && (!task_id.has_value() || task_id->empty())) {
     return false;
   }
-  if (task_id.has_value() &&
-      (task_id->size() > kMaxSaveAgentPasswordIdentifierLength ||
-       !IsPrintableAsciiIdentifier(*task_id))) {
+  if (task_id.has_value() && !task_id->empty() &&
+      !IsValidIdentifier(*task_id)) {
     return false;
   }
-  return !gaia_id.empty() &&
-         gaia_id.size() <= kMaxSaveAgentPasswordIdentifierLength &&
-         !domain.empty() &&
-         domain.size() <= kMaxSaveAgentPasswordIdentifierLength &&
+  return IsValidIdentifier(gaia_id) && IsValidDomainArgument(domain) &&
          username.size() <= kMaxSaveAgentPasswordCredentialFieldLength &&
          !password.empty() &&
          password.size() <= kMaxSaveAgentPasswordCredentialFieldLength &&
-         IsPrintableAsciiIdentifier(gaia_id) &&
-         IsPrintableAsciiIdentifier(domain) && !username.contains(u'\0') &&
-         !password.contains(u'\0');
+         !username.contains(u'\0') && !password.contains(u'\0');
+}
+
+bool AreManualAuthenticationArgumentsValid(std::string_view gaia_id,
+                                           std::string_view domain,
+                                           std::string_view task_id) {
+  return IsValidIdentifier(gaia_id) && IsValidDomainArgument(domain) &&
+         IsValidIdentifier(task_id);
 }
 
 }  // namespace password_manager

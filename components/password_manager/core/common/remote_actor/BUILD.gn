@@ -18,10 +18,12 @@ if (!is_android) {
       "remote_actor_credential_sharing_policy.h",
     ]
 
+    public_deps = [ "//url" ]
+
     deps = [
       ":features",
       "//base",
-      "//url",
+      "//net",
     ]
   }
 

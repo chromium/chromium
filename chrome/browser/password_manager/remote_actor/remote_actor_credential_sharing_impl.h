@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/functional/callback.h"
@@ -71,6 +72,9 @@ class RemoteActorCredentialSharingImpl
       RequestAgentAuthenticationCallback callback) override;
   void SaveAgentPassword(chrome::mojom::SaveAgentPasswordOptionsPtr options,
                          SaveAgentPasswordCallback callback) override;
+  void RequestAgentManualAuthentication(
+      chrome::mojom::RequestAgentManualAuthenticationOptionsPtr options,
+      RequestAgentManualAuthenticationCallback callback) override;
 
  private:
   static DialogFactory CreateDefaultFactory();
@@ -88,10 +92,21 @@ class RemoteActorCredentialSharingImpl
                                     const std::string& domain,
                                     const std::string& task_id);
 
+  // Verifies that `render_frame_host()` is in the primary main frame (reporting
+  // `subframe_bad_message` for genuine subframes) and that the renderer process
+  // is allowed to access its committed origin.
+  bool ValidateMainFrameAndProcessAccess(std::string_view subframe_bad_message);
+
   // Validates Mojo preconditions for `SaveAgentPassword()`, reporting a Mojo
   // bad message if a compromised renderer violates IPC invariants.
   bool ValidateSavePreconditions(
       const chrome::mojom::SaveAgentPasswordOptionsPtr& options);
+
+  // Validates Mojo preconditions for `RequestAgentManualAuthentication()`,
+  // reporting a Mojo bad message if a compromised renderer violates IPC
+  // invariants.
+  bool ValidateManualAuthenticationPreconditions(
+      const chrome::mojom::RequestAgentManualAuthenticationOptionsPtr& options);
 
   // Returns true if the request is allowed via transient user activation on
   // `render_frame_host()`, a one-time fallback for a popup with a same-site

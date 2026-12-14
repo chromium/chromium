@@ -8,12 +8,17 @@
 #include <optional>
 
 #include "base/auto_reset.h"
+#include "base/functional/function_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/common/password_manager/remote_actor_credential_sharing.mojom.h"
 #include "content/public/renderer/render_frame_observer.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
 #include "v8/include/v8-forward.h"
 #include "v8/include/v8-promise.h"
+
+namespace blink {
+class WebLocalFrame;
+}  // namespace blink
 
 namespace content {
 class RenderFrame;
@@ -23,8 +28,9 @@ namespace gin {
 class Arguments;
 }  // namespace gin
 
-// Exposes the `chrome.requestAgentAuthentication` JavaScript API to
-// authorized main frame origins.
+// Exposes the `chrome.requestAgentAuthentication`, `chrome.saveAgentPassword`,
+// and `chrome.requestAgentManualAuthentication` JavaScript APIs to authorized
+// main frame origins.
 class RemoteActorCredentialSharingExtension
     : public content::RenderFrameObserver {
  public:
@@ -59,14 +65,38 @@ class RemoteActorCredentialSharingExtension
   // Handles the Javascript call to saveAgentPassword.
   void SaveAgentPassword(gin::Arguments* args);
 
+  // Handles the Javascript call to requestAgentManualAuthentication.
+  void RequestAgentManualAuthentication(gin::Arguments* args);
+
+  // Consumes transient user activation in the renderer (or the one-time
+  // same-site opener popup fallback), falling back to querying
+  // `is_activation_required` only when no activation is present.
+  bool ConsumeValidUserActivation(
+      blink::WebLocalFrame* web_frame,
+      base::FunctionRef<bool()> is_activation_required);
+
   // Runs the Javascript callback on completion.
   void RunCompletionCallback(std::unique_ptr<v8::Global<v8::Function>> callback,
                              bool success);
+
+  // Resolves `resolver` in the current main world script context if its
+  // creation context still matches (preventing cross-document UXSS leaks).
+  void ResolvePromiseInMainWorld(
+      std::unique_ptr<v8::Global<v8::Promise::Resolver>> resolver,
+      base::FunctionRef<v8::Local<v8::Value>(v8::Isolate*,
+                                             v8::Local<v8::Context>)>
+          create_result);
 
   // Resolves the Javascript Promise returned by saveAgentPassword.
   void OnSaveAgentPasswordCompleted(
       std::unique_ptr<v8::Global<v8::Promise::Resolver>> resolver,
       chrome::mojom::SaveAgentPasswordResult result);
+
+  // Resolves the Javascript Promise returned by
+  // requestAgentManualAuthentication.
+  void OnRequestAgentManualAuthenticationCompleted(
+      std::unique_ptr<v8::Global<v8::Promise::Resolver>> resolver,
+      chrome::mojom::RequestAgentManualAuthenticationResult result);
 
   // Helper method to retrieve the remote mojo interface host.
   chrome::mojom::RemoteActorCredentialSharing& GetRemoteInterface();

@@ -4,17 +4,15 @@
 
 #include "components/password_manager/core/browser/remote_actor/remote_actor_utils.h"
 
-#include <algorithm>
 #include <string>
 #include <string_view>
 
 #include "base/notreached.h"
-#include "base/strings/strcat.h"
-#include "base/strings/string_util.h"
 #include "components/google/core/common/google_util.h"
 #include "components/password_manager/core/browser/features/password_manager_features_util.h"
 #include "components/password_manager/core/browser/password_store/password_store_interface.h"
 #include "components/password_manager/core/browser/password_sync_util.h"
+#include "components/password_manager/core/common/remote_actor/remote_actor_credential_sharing_policy.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
@@ -23,9 +21,7 @@
 #include "google_apis/gaia/gaia_auth_util.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "google_apis/gaia/google_service_auth_error.h"
-#include "net/base/url_util.h"
 #include "url/gurl.h"
-#include "url/url_constants.h"
 
 namespace password_manager {
 
@@ -56,49 +52,13 @@ bool IsGoogleOrGaiaUrl(const GURL& url) {
 
 std::optional<url::Origin> GetOriginFromDomainOrOrigin(
     std::string_view domain_or_origin) {
-  if (domain_or_origin.empty() || domain_or_origin.contains('\0') ||
-      std::ranges::any_of(domain_or_origin, &base::IsAsciiWhitespace<char>)) {
-    return std::nullopt;
-  }
-
-  const bool has_scheme_separator =
-      domain_or_origin.contains(url::kStandardSchemeSeparator);
-  if (!has_scheme_separator &&
-      (domain_or_origin.starts_with('/') ||
-       domain_or_origin.starts_with('\\') || domain_or_origin.contains(":/") ||
-       domain_or_origin.contains(":\\"))) {
-    return std::nullopt;
-  }
-
-  const GURL url =
-      has_scheme_separator
-          ? GURL(domain_or_origin)
-          : GURL(base::StrCat({url::kHttpsScheme, url::kStandardSchemeSeparator,
-                               domain_or_origin}));
-  // Only allow HTTPS non-IP, non-localhost domain origins without embedded
-  // userinfo or trailing dots.
-  if (!url.is_valid() || !url.SchemeIs(url::kHttpsScheme) ||
-      url.has_username() || url.has_password() || url.HostIsIPAddress() ||
-      net::IsLocalhost(url)) {
-    return std::nullopt;
-  }
-
-  const std::string_view host = url.host();
-  if (host.empty() || host.ends_with('.')) {
-    return std::nullopt;
-  }
-
-  url::Origin origin = url::Origin::Create(url);
-  if (origin.opaque()) {
-    return std::nullopt;
-  }
-
+  std::optional<url::Origin> origin =
+      ParseRemoteActorTargetOrigin(domain_or_origin);
   // Block Google and Gaia origins so remote actors cannot read or inject
   // credentials for Google accounts or properties.
-  if (IsGoogleOrGaiaUrl(origin.GetURL())) {
+  if (!origin || IsGoogleOrGaiaUrl(origin->GetURL())) {
     return std::nullopt;
   }
-
   return origin;
 }
 

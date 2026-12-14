@@ -2122,7 +2122,7 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   base::test::TestFuture<chrome::mojom::SaveAgentPasswordResult> second_result;
   content::RenderFrameHostTester::For(main_rfh())->SimulateUserActivation();
   impl->SaveAgentPassword(
-      MakeSaveOptions(gaia, "http://example.com", u"alice", u"secret123"),
+      MakeSaveOptions(gaia, "accounts.google.com", u"alice", u"secret123"),
       first_result.GetCallback());
   content::RenderFrameHostTester::For(main_rfh())->SimulateUserActivation();
   impl->SaveAgentPassword(
@@ -2135,6 +2135,167 @@ TEST_F(RemoteActorCredentialSharingImplTest,
             chrome::mojom::SaveAgentPasswordResult::kSaveFailed);
   task_environment()->RunUntilIdle();
   EXPECT_TRUE(GetAllLoginsSync(profile_store_.get()).empty());
+}
+
+TEST_F(RemoteActorCredentialSharingImplTest,
+       ManualAuthentication_FeatureDisabled_TriggersBadMessage) {
+  base::test::ScopedFeatureList disable_manual_auth;
+  disable_manual_auth.InitAndDisableFeature(
+      features::kRemoteActorManualAuthentication);
+  mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+      SetUpAndBindFlow();
+  MockBadMessageHelper bad_message_helper;
+  base::test::TestFuture<void> bad_message_future;
+  EXPECT_CALL(bad_message_helper,
+              OnBadMessage(
+                  testing::HasSubstr("Manual authentication feature disabled")))
+      .WillOnce([&](const std::string&) { bad_message_future.SetValue(); });
+
+  remote->RequestAgentManualAuthentication(
+      chrome::mojom::RequestAgentManualAuthenticationOptions::New(
+          account_info_.GetGaiaId().ToString(), "example.com", "task_1",
+          /*default_save_to_gpm=*/false),
+      base::DoNothing());
+  ASSERT_TRUE(bad_message_future.Wait());
+}
+
+TEST_F(RemoteActorCredentialSharingImplTest,
+       ManualAuthentication_Subframe_TriggersBadMessage) {
+  base::test::ScopedFeatureList enable_manual_auth(
+      features::kRemoteActorManualAuthentication);
+  SetUpAndBindFlow();
+  content::RenderFrameHost* subframe =
+      content::RenderFrameHostTester::For(main_rfh())->AppendChild("subframe");
+  subframe = content::NavigationSimulator::NavigateAndCommitFromDocument(
+      GURL(kGeminiOrigin), subframe);
+  mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing>
+      subframe_remote = BindForFrame(subframe);
+
+  MockBadMessageHelper bad_message_helper;
+  base::test::TestFuture<void> bad_message_future;
+  EXPECT_CALL(bad_message_helper,
+              OnBadMessage(testing::HasSubstr(
+                  "Manual authentication request from subframe")))
+      .WillOnce([&](const std::string&) { bad_message_future.SetValue(); });
+  subframe_remote->RequestAgentManualAuthentication(
+      chrome::mojom::RequestAgentManualAuthenticationOptions::New(
+          account_info_.GetGaiaId().ToString(), "example.com", "task_1",
+          /*default_save_to_gpm=*/false),
+      base::DoNothing());
+  ASSERT_TRUE(bad_message_future.Wait());
+}
+
+TEST_F(RemoteActorCredentialSharingImplTest,
+       ManualAuthentication_DisallowedOrigin_TriggersBadMessage) {
+  base::test::ScopedFeatureList enable_manual_auth(
+      features::kRemoteActorManualAuthentication);
+  mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+      SetUpAndBindFlow(GURL("https://evil.example"), /*sign_in=*/false);
+  MockBadMessageHelper bad_message_helper;
+  base::test::TestFuture<void> bad_message_future;
+  EXPECT_CALL(bad_message_helper,
+              OnBadMessage(testing::HasSubstr(
+                  "Manual authentication request from disallowed origin")))
+      .WillOnce([&](const std::string&) { bad_message_future.SetValue(); });
+  remote->RequestAgentManualAuthentication(
+      chrome::mojom::RequestAgentManualAuthenticationOptions::New(
+          "gaia", "example.com", "task_1", /*default_save_to_gpm=*/false),
+      base::DoNothing());
+  ASSERT_TRUE(bad_message_future.Wait());
+}
+
+TEST_F(RemoteActorCredentialSharingImplTest,
+       ManualAuthentication_InvalidArgs_TriggerBadMessage) {
+  base::test::ScopedFeatureList enable_manual_auth(
+      features::kRemoteActorManualAuthentication);
+  struct InvalidCase {
+    std::string gaia_id;
+    std::string domain;
+    std::string task_id;
+  };
+  const InvalidCase cases[] = {
+      {"", "example.com", "task_1"},
+      {"gaia", "", "task_1"},
+      {"gaia", "example.com", ""},
+      {"   ", "example.com", "task_1"},
+      {"gaia", "   ", "task_1"},
+      {"gaia", "example.com", "   "},
+      {std::string(kMaxRemoteActorIdentifierLength + 1, 'g'), "example.com",
+       "task_1"},
+      {"gaia\n1", "example.com", "task_1"},
+      {"gaia 1", "example.com", "task_1"},
+      {"gaia", " example.com", "task_1"},
+      {"gaia", "http://example.com", "task_1"},
+      {"gaia", "127.0.0.1", "task_1"},
+      {"gaia", "localhost", "task_1"},
+      {"gaia", "user:pw@example.com", "task_1"},
+      {"gaia", "example.com", "task 1"},
+  };
+  for (const auto& c : cases) {
+    SCOPED_TRACE(c.gaia_id + "|" + c.domain + "|" + c.task_id);
+    mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+        SetUpAndBindFlow(GURL(kGeminiOrigin), /*sign_in=*/false);
+    MockBadMessageHelper bad_message_helper;
+    base::test::TestFuture<void> bad_message_future;
+    EXPECT_CALL(bad_message_helper,
+                OnBadMessage(testing::HasSubstr(
+                    "Invalid manual authentication arguments")))
+        .WillOnce([&](const std::string&) { bad_message_future.SetValue(); });
+    remote->RequestAgentManualAuthentication(
+        chrome::mojom::RequestAgentManualAuthenticationOptions::New(
+            c.gaia_id, c.domain, c.task_id, /*default_save_to_gpm=*/false),
+        base::DoNothing());
+    ASSERT_TRUE(bad_message_future.Wait());
+  }
+}
+
+TEST_F(
+    RemoteActorCredentialSharingImplTest,
+    ManualAuthentication_AllowedSearchOrigin_ReturnsFailedWithoutBadMessage) {
+  base::test::ScopedFeatureList enable_features;
+  enable_features.InitWithFeatures(
+      /*enabled_features=*/{features::kRemoteActorManualAuthentication,
+                            features::kRemoteActorCredentialSharingSearch},
+      /*disabled_features=*/{});
+  MockBadMessageHelper bad_message_helper;
+  EXPECT_CALL(bad_message_helper, OnBadMessage).Times(0);
+
+  mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+      SetUpAndBindFlow(GURL(kSearchOrigin), /*sign_in=*/false);
+  base::test::TestFuture<chrome::mojom::RequestAgentManualAuthenticationResult>
+      result;
+  remote->RequestAgentManualAuthentication(
+      chrome::mojom::RequestAgentManualAuthenticationOptions::New(
+          "gaia", "example.com", "task_1", /*default_save_to_gpm=*/false),
+      result.GetCallback());
+  EXPECT_EQ(result.Get(),
+            chrome::mojom::RequestAgentManualAuthenticationResult::kFailed);
+}
+
+TEST_F(
+    RemoteActorCredentialSharingImplTest,
+    ManualAuthentication_PendingDeletionMainFrame_ReturnsFailedWithoutBadMessage) {
+  base::test::ScopedFeatureList enable_manual_auth(
+      features::kRemoteActorManualAuthentication);
+  mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+      SetUpAndBindFlow(GURL(kGeminiOrigin), /*sign_in=*/false);
+  content::RenderFrameHost* old_rfh = main_rfh();
+  content::LeaveInPendingDeletionState(old_rfh);
+  NavigateAndCommit(GURL("https://example.com"));
+  ASSERT_FALSE(old_rfh->IsInPrimaryMainFrame());
+  ASSERT_EQ(old_rfh->GetParentOrOuterDocument(), nullptr);
+
+  MockBadMessageHelper bad_message_helper;
+  EXPECT_CALL(bad_message_helper, OnBadMessage).Times(0);
+
+  base::test::TestFuture<chrome::mojom::RequestAgentManualAuthenticationResult>
+      result;
+  remote->RequestAgentManualAuthentication(
+      chrome::mojom::RequestAgentManualAuthenticationOptions::New(
+          "gaia", "example.com", "task_1", /*default_save_to_gpm=*/false),
+      result.GetCallback());
+  EXPECT_EQ(result.Get(),
+            chrome::mojom::RequestAgentManualAuthenticationResult::kFailed);
 }
 }  // namespace
 

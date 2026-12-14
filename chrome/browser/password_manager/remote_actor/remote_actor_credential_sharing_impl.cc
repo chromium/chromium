@@ -398,6 +398,27 @@ void RemoteActorCredentialSharingImpl::SaveAgentPassword(
                      std::move(options->gaia_id)));
 }
 
+void RemoteActorCredentialSharingImpl::RequestAgentManualAuthentication(
+    chrome::mojom::RequestAgentManualAuthenticationOptionsPtr options,
+    RequestAgentManualAuthenticationCallback callback) {
+  if (!ValidateManualAuthenticationPreconditions(options)) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(
+            std::move(callback),
+            chrome::mojom::RequestAgentManualAuthenticationResult::kFailed));
+    return;
+  }
+
+  // TODO(crbug.com/595928810): Implement user-activation check, dialog, and
+  // credential saving/sharing flow.
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(
+          std::move(callback),
+          chrome::mojom::RequestAgentManualAuthenticationResult::kFailed));
+}
+
 void RemoteActorCredentialSharingImpl::ShowCredentialSelection(
     std::vector<std::unique_ptr<PasswordForm>> credentials,
     const url::Origin& origin,
@@ -464,8 +485,8 @@ bool RemoteActorCredentialSharingImpl::ValidateRequestPreconditions(
   return true;
 }
 
-bool RemoteActorCredentialSharingImpl::ValidateSavePreconditions(
-    const chrome::mojom::SaveAgentPasswordOptionsPtr& options) {
+bool RemoteActorCredentialSharingImpl::ValidateMainFrameAndProcessAccess(
+    std::string_view subframe_bad_message) {
   content::RenderFrameHost& target_frame = render_frame_host();
 
   if (!target_frame.IsInPrimaryMainFrame()) {
@@ -473,8 +494,7 @@ bool RemoteActorCredentialSharingImpl::ValidateSavePreconditions(
     // frame; a top-level main frame can race into BFCache or pending deletion
     // while a legitimate Mojo call is in flight.
     if (target_frame.GetParentOrOuterDocument()) {
-      receiver_.ReportBadMessage(
-          "RemoteActorCredentialSharing: Save request from subframe");
+      receiver_.ReportBadMessage(subframe_bad_message);
     }
     return false;
   }
@@ -488,7 +508,18 @@ bool RemoteActorCredentialSharingImpl::ValidateSavePreconditions(
     return false;
   }
 
-  if (GetRemoteActorTypeForOrigin(target_frame.GetLastCommittedOrigin()) !=
+  return true;
+}
+
+bool RemoteActorCredentialSharingImpl::ValidateSavePreconditions(
+    const chrome::mojom::SaveAgentPasswordOptionsPtr& options) {
+  if (!ValidateMainFrameAndProcessAccess(
+          "RemoteActorCredentialSharing: Save request from subframe")) {
+    return false;
+  }
+
+  if (GetRemoteActorTypeForOrigin(
+          render_frame_host().GetLastCommittedOrigin()) !=
       RemoteActorType::kGemini) {
     receiver_.ReportBadMessage(
         "RemoteActorCredentialSharing: Save request from non-Gemini origin");
@@ -507,6 +538,42 @@ bool RemoteActorCredentialSharingImpl::ValidateSavePreconditions(
                       options->save_to_gpm, options->task_id)) {
     receiver_.ReportBadMessage(
         "RemoteActorCredentialSharing: Invalid save arguments");
+    return false;
+  }
+
+  return true;
+}
+
+bool RemoteActorCredentialSharingImpl::
+    ValidateManualAuthenticationPreconditions(
+        const chrome::mojom::RequestAgentManualAuthenticationOptionsPtr&
+            options) {
+  if (!ValidateMainFrameAndProcessAccess(
+          "RemoteActorCredentialSharing: Manual authentication request from "
+          "subframe")) {
+    return false;
+  }
+
+  if (!GetRemoteActorTypeForOrigin(render_frame_host().GetLastCommittedOrigin())
+           .has_value()) {
+    receiver_.ReportBadMessage(
+        "RemoteActorCredentialSharing: Manual authentication request from "
+        "disallowed origin");
+    return false;
+  }
+
+  if (!features::RemoteActorManualAuthenticationEnabled()) {
+    receiver_.ReportBadMessage(
+        "RemoteActorCredentialSharing: Manual authentication feature disabled");
+    return false;
+  }
+
+  CHECK(options);
+  if (!AreManualAuthenticationArgumentsValid(options->gaia_id, options->domain,
+                                             options->task_id)) {
+    receiver_.ReportBadMessage(
+        "RemoteActorCredentialSharing: Invalid manual authentication "
+        "arguments");
     return false;
   }
 

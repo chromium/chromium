@@ -56,6 +56,19 @@ BASE_FEATURE(kRemoteActorCredentialSharingRequireUserActivation,
 // preserved when enabled by the user.
 BASE_FEATURE(kRemoteActorCredentialSharingSkipReauthAlreadyConsented,
              base::FEATURE_DISABLED_BY_DEFAULT);
+
+// Gates the browser-process manual authentication flow for remote actors on
+// Desktop. Disabled by default; when disabled, the JS API is not exposed and
+// incoming Mojo requests are rejected.
+BASE_FEATURE(kRemoteActorManualAuthentication,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
+// When enabled, requires and consumes transient/popup user activation for
+// `chrome.requestAgentManualAuthentication()` in both the renderer and browser
+// processes. Enabled by default so manual authentication requires a user
+// gesture unless explicitly disabled.
+BASE_FEATURE(kRemoteActorManualAuthenticationRequireUserActivation,
+             base::FEATURE_ENABLED_BY_DEFAULT);
 #endif  // !BUILDFLAG(IS_IOS)
 
 // Optional JSON dictionary overriding Gemini (`RemoteActorType::kGemini`)
@@ -148,6 +161,23 @@ bool RemoteActorCredentialSharingSkipReauthAlreadyConsentedEnabled() {
       kRemoteActorCredentialSharingSkipReauthAlreadyConsented);
 #else
   return false;
+#endif
+}
+
+bool RemoteActorManualAuthenticationEnabled() {
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+  return base::FeatureList::IsEnabled(kRemoteActorManualAuthentication);
+#else
+  return false;
+#endif
+}
+
+bool RemoteActorManualAuthenticationRequireUserActivationEnabled() {
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+  return base::FeatureList::IsEnabled(
+      kRemoteActorManualAuthenticationRequireUserActivation);
+#else
+  return true;
 #endif
 }
 }  // namespace password_manager::features

@@ -10,6 +10,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/auto_reset.h"
 #include "base/check.h"
@@ -19,6 +20,8 @@
 #include "base/metrics/field_trial.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
+#include "base/task/single_thread_task_runner.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/common/chrome_isolated_world_ids.h"
 #include "chrome/common/password_manager/remote_actor_credential_sharing.mojom.h"
@@ -91,12 +94,31 @@ class FakeRemoteActorCredentialSharing
     }
   }
 
+  void RequestAgentManualAuthentication(
+      chrome::mojom::RequestAgentManualAuthenticationOptionsPtr options,
+      RequestAgentManualAuthenticationCallback callback) override {
+    ++manual_auth_count_;
+    last_manual_auth_options_ = std::move(options);
+    if (hold_manual_auth_callback_) {
+      pending_manual_auth_callback_ = std::move(callback);
+    } else {
+      std::move(callback).Run(next_manual_auth_result_);
+    }
+  }
+
   void set_next_result(bool result) { next_result_ = result; }
   void set_hold_callback(bool hold) { hold_callback_ = hold; }
   void set_next_save_result(chrome::mojom::SaveAgentPasswordResult result) {
     next_save_result_ = result;
   }
   void set_hold_save_callback(bool hold) { hold_save_callback_ = hold; }
+  void set_next_manual_auth_result(
+      chrome::mojom::RequestAgentManualAuthenticationResult result) {
+    next_manual_auth_result_ = result;
+  }
+  void set_hold_manual_auth_callback(bool hold) {
+    hold_manual_auth_callback_ = hold;
+  }
 
   void CompletePendingCallback(bool result) {
     ASSERT_TRUE(pending_callback_);
@@ -109,10 +131,17 @@ class FakeRemoteActorCredentialSharing
     std::move(pending_save_callback_).Run(result);
   }
 
+  void CompletePendingManualAuthCallback(
+      chrome::mojom::RequestAgentManualAuthenticationResult result) {
+    ASSERT_TRUE(pending_manual_auth_callback_);
+    std::move(pending_manual_auth_callback_).Run(result);
+  }
+
   int bind_count() const { return bind_count_; }
   int disconnect_count() const { return disconnect_count_; }
   int request_count() const { return request_count_; }
   int save_count() const { return save_count_; }
+  int manual_auth_count() const { return manual_auth_count_; }
   const std::string& last_gaia_id() const { return last_gaia_id_; }
   const std::string& last_domain() const { return last_domain_; }
   const std::string& last_task_id() const { return last_task_id_; }
@@ -121,6 +150,10 @@ class FakeRemoteActorCredentialSharing
   }
   const chrome::mojom::SaveAgentPasswordOptions* last_save_options() const {
     return last_save_options_.get();
+  }
+  const chrome::mojom::RequestAgentManualAuthenticationOptions*
+  last_manual_auth_options() const {
+    return last_manual_auth_options_.get();
   }
 
  private:
@@ -132,18 +165,26 @@ class FakeRemoteActorCredentialSharing
   int disconnect_count_ = 0;
   int request_count_ = 0;
   int save_count_ = 0;
+  int manual_auth_count_ = 0;
   bool next_result_ = true;
   bool hold_callback_ = false;
   chrome::mojom::SaveAgentPasswordResult next_save_result_ =
       chrome::mojom::SaveAgentPasswordResult::kSuccess;
   bool hold_save_callback_ = false;
+  chrome::mojom::RequestAgentManualAuthenticationResult
+      next_manual_auth_result_ =
+          chrome::mojom::RequestAgentManualAuthenticationResult::kSuccess;
+  bool hold_manual_auth_callback_ = false;
   std::string last_gaia_id_;
   std::string last_domain_;
   std::string last_task_id_;
   bool last_user_has_already_consented_ = false;
   chrome::mojom::SaveAgentPasswordOptionsPtr last_save_options_;
+  chrome::mojom::RequestAgentManualAuthenticationOptionsPtr
+      last_manual_auth_options_;
   RequestAgentAuthenticationCallback pending_callback_;
   SaveAgentPasswordCallback pending_save_callback_;
+  RequestAgentManualAuthenticationCallback pending_manual_auth_callback_;
 };
 
 class RemoteActorCredentialSharingExtensionTest : public ChromeRenderViewTest {
@@ -163,6 +204,7 @@ class RemoteActorCredentialSharingExtensionTest : public ChromeRenderViewTest {
         {password_manager::features::
              kRemoteActorCredentialSharingSaveNewCredential,
          enable_save_new_credential},
+        {password_manager::features::kRemoteActorManualAuthentication, false},
     });
   }
   // ChromeRenderViewTest:
@@ -195,6 +237,63 @@ class RemoteActorCredentialSharingExtensionTest : public ChromeRenderViewTest {
       return std::nullopt;
     }
     return exposed == 1;
+  }
+
+  std::optional<bool> IsManualAuthApiExposedInMainWorld() {
+    int exposed = 0;
+    if (!ExecuteJavaScriptAndReturnIntValue(
+            u"typeof chrome !== 'undefined' && "
+            u"typeof chrome.requestAgentManualAuthentication === 'function' "
+            u"? 1 : 0;",
+            &exposed)) {
+      return std::nullopt;
+    }
+    return exposed == 1;
+  }
+
+  std::string ReadManualAuthOutcome() {
+    v8::Isolate* isolate = Isolate();
+    v8::HandleScope handle_scope(isolate);
+    v8::Local<v8::Value> val = GetMainFrame()->ExecuteScriptAndReturnValue(
+        blink::WebScriptSource("window.manualAuthOutcome"));
+    if (val.IsEmpty() || !val->IsString()) {
+      return "<non-string>";
+    }
+    v8::String::Utf8Value utf8(isolate, val);
+    return std::string(*utf8, utf8.length());
+  }
+
+  std::string CallManualAuthenticationJs(std::string_view args_js) {
+    ExecuteJavaScriptForTests(base::StrCat({
+        "window.manualAuthOutcome = 'PENDING';"
+        "try {"
+        "  const p = chrome.requestAgentManualAuthentication(",
+        args_js,
+        ");"
+        "  if (!(p instanceof Promise)) {"
+        "    window.manualAuthOutcome = 'NOT_A_PROMISE';"
+        "  } else {"
+        "    p.then("
+        "      (res) => {"
+        "        const hasReason = Object.prototype.hasOwnProperty.call("
+        "            res, 'reason');"
+        "        window.manualAuthOutcome = 'OK:' + res.status + ':' + "
+        "            (hasReason ? res.reason : 'NONE');"
+        "      },"
+        "      (err) => {"
+        "        window.manualAuthOutcome = "
+        "            'REJECT:' + err.name + ':' + err.message;"
+        "      });"
+        "  }"
+        "} catch (e) {"
+        "  window.manualAuthOutcome = 'SYNC_THROW:' + e.name;"
+        "}",
+    }));
+    if (ReadManualAuthOutcome() == "PENDING") {
+      EXPECT_TRUE(base::test::RunUntil(
+          [&]() { return ReadManualAuthOutcome() != "PENDING"; }));
+    }
+    return ReadManualAuthOutcome();
   }
 
   // Calls `chrome.saveAgentPassword(...)` with arbitrary JS argument expression
@@ -1292,4 +1391,311 @@ TEST_F(RemoteActorCredentialSharingExtensionSavePasswordActivationTrialTest,
   EXPECT_TRUE(base::FieldTrialList::IsTrialActive(kTrialName));
 }
 
+TEST_F(RemoteActorCredentialSharingExtensionTest,
+       ManualAuthenticationApiNotExposedWhenFeatureDisabled) {
+  LoadHTMLWithUrlOverride("<html><body></body></html>", kAllowedUrl);
+  EXPECT_EQ(IsApiExposedInMainWorld(), true);
+  EXPECT_EQ(IsManualAuthApiExposedInMainWorld(), false);
+}
+
+class RemoteActorCredentialSharingExtensionManualAuthenticationTest
+    : public RemoteActorCredentialSharingExtensionTest {
+ protected:
+  explicit RemoteActorCredentialSharingExtensionManualAuthenticationTest(
+      bool require_manual_auth_activation = true)
+      : RemoteActorCredentialSharingExtensionTest(
+            /*enable_already_consented=*/true,
+            /*require_user_activation=*/false,
+            /*enable_save_new_credential=*/false) {
+    // `kRemoteActorCredentialSharingRequireUserActivation` is intentionally
+    // disabled in the base fixture while
+    // `kRemoteActorManualAuthenticationRequireUserActivation` is enabled by
+    // default, verifying that manual authentication enforces its own flag.
+    std::vector<base::test::FeatureRef> disabled_features;
+    if (!require_manual_auth_activation) {
+      disabled_features.push_back(
+          password_manager::features::
+              kRemoteActorManualAuthenticationRequireUserActivation);
+    }
+    manual_auth_features_.InitWithFeatures(
+        /*enabled_features=*/
+        {password_manager::features::kRemoteActorManualAuthentication,
+         password_manager::features::kRemoteActorCredentialSharingSearch},
+        disabled_features);
+  }
+
+ private:
+  base::test::ScopedFeatureList manual_auth_features_;
+};
+
+class RemoteActorCredentialSharingExtensionManualAuthNoActivationTest
+    : public RemoteActorCredentialSharingExtensionManualAuthenticationTest {
+ protected:
+  RemoteActorCredentialSharingExtensionManualAuthNoActivationTest()
+      : RemoteActorCredentialSharingExtensionManualAuthenticationTest(
+            /*require_manual_auth_activation=*/false) {}
+};
+
+TEST_F(RemoteActorCredentialSharingExtensionManualAuthenticationTest,
+       ExposedOnGeminiAndSearchOriginsOnly) {
+  LoadHTMLWithUrlOverride("<html><body></body></html>", kAllowedUrl);
+  EXPECT_EQ(IsManualAuthApiExposedInMainWorld(), true);
+
+  LoadHTMLWithUrlOverride("<html><body></body></html>",
+                          "https://search.google.com/search");
+  EXPECT_EQ(IsManualAuthApiExposedInMainWorld(), true);
+
+  LoadHTMLWithUrlOverride("<html><body></body></html>", "https://example.com/");
+  EXPECT_EQ(IsManualAuthApiExposedInMainWorld(), false);
+}
+
+TEST_F(RemoteActorCredentialSharingExtensionManualAuthenticationTest,
+       RejectsStaleContextWithoutCallingMojo) {
+  LoadHTMLWithUrlOverride("<html><body>doc 1</body></html>", kAllowedUrl);
+  ASSERT_EQ(IsManualAuthApiExposedInMainWorld(), true);
+
+  v8::Isolate* isolate = Isolate();
+  v8::Global<v8::Context> old_context;
+  v8::Global<v8::Function> stale_fn;
+  {
+    v8::HandleScope handle_scope(isolate);
+    v8::Local<v8::Context> ctx = GetMainFrame()->MainWorldScriptContext();
+    ASSERT_FALSE(ctx.IsEmpty());
+    old_context.Reset(isolate, ctx);
+
+    v8::Local<v8::Value> fn_val = GetMainFrame()->ExecuteScriptAndReturnValue(
+        blink::WebScriptSource("chrome.requestAgentManualAuthentication"));
+    ASSERT_FALSE(fn_val.IsEmpty());
+    ASSERT_TRUE(fn_val->IsFunction());
+    stale_fn.Reset(isolate, fn_val.As<v8::Function>());
+  }
+
+  LoadHTMLWithUrlOverride("<html><body>doc 2</body></html>", kAllowedUrl);
+  ASSERT_EQ(IsManualAuthApiExposedInMainWorld(), true);
+
+  {
+    v8::HandleScope handle_scope(isolate);
+    v8::Local<v8::Context> ctx = old_context.Get(isolate);
+    v8::Context::Scope context_scope(ctx);
+    v8::Local<v8::Object> options = v8::Object::New(isolate);
+    ASSERT_TRUE(options
+                    ->Set(ctx,
+                          v8::String::NewFromUtf8Literal(isolate, "gaiaId"),
+                          v8::String::NewFromUtf8Literal(isolate, "gaia_1"))
+                    .FromMaybe(false));
+    ASSERT_TRUE(
+        options
+            ->Set(ctx, v8::String::NewFromUtf8Literal(isolate, "domain"),
+                  v8::String::NewFromUtf8Literal(isolate, "example.com"))
+            .FromMaybe(false));
+    ASSERT_TRUE(options
+                    ->Set(ctx,
+                          v8::String::NewFromUtf8Literal(isolate, "taskId"),
+                          v8::String::NewFromUtf8Literal(isolate, "task_1"))
+                    .FromMaybe(false));
+    std::array<v8::Local<v8::Value>, 1> argv = {options};
+
+    v8::TryCatch try_catch(isolate);
+    v8::Local<v8::Value> ret;
+    ASSERT_TRUE(stale_fn.Get(isolate)
+                    ->Call(ctx, ctx->Global(), argv.size(), argv.data())
+                    .ToLocal(&ret));
+    EXPECT_FALSE(try_catch.HasCaught());
+    ASSERT_TRUE(ret->IsPromise());
+    v8::Local<v8::Promise> promise = ret.As<v8::Promise>();
+    EXPECT_EQ(promise->State(), v8::Promise::kRejected);
+    v8::String::Utf8Value reason_str(isolate, promise->Result());
+    EXPECT_EQ(std::string_view(*reason_str, reason_str.length()),
+              "TypeError: Invalid execution context.");
+  }
+  EXPECT_EQ(fake_service_.manual_auth_count(), 0);
+}
+
+TEST_F(RemoteActorCredentialSharingExtensionManualAuthenticationTest,
+       RejectsInvalidArgumentsWithoutConsumingActivation) {
+  LoadHTMLWithUrlOverride("<html><body></body></html>", kAllowedUrl);
+  ASSERT_EQ(IsManualAuthApiExposedInMainWorld(), true);
+  GetMainFrame()->NotifyUserActivation(
+      blink::mojom::UserActivationNotificationType::kTest);
+
+  EXPECT_EQ(CallManualAuthenticationJs(""),
+            "REJECT:TypeError:Invalid number of arguments.");
+  EXPECT_EQ(CallManualAuthenticationJs(
+                "{gaiaId: 'g', domain: 'example.com', taskId: 't'}, {}"),
+            "REJECT:TypeError:Invalid number of arguments.");
+  EXPECT_EQ(CallManualAuthenticationJs("null"),
+            "REJECT:TypeError:options must be an object.");
+  EXPECT_EQ(CallManualAuthenticationJs("[]"),
+            "REJECT:TypeError:options must be an object.");
+  EXPECT_EQ(CallManualAuthenticationJs("() => {}"),
+            "REJECT:TypeError:options must be an object.");
+  EXPECT_EQ(CallManualAuthenticationJs("{gaiaId: 'g', domain: 'd'}"),
+            "REJECT:TypeError:gaiaId, domain, and taskId must be strings.");
+  EXPECT_EQ(
+      CallManualAuthenticationJs("{gaiaId: 'g', domain: 'd', taskId: 't', "
+                                 "defaultSaveToGpm: 'true'}"),
+      "REJECT:TypeError:options.defaultSaveToGpm must be a boolean.");
+  EXPECT_EQ(CallManualAuthenticationJs(
+                "{gaiaId: '', domain: 'example.com', taskId: 'task_1'}"),
+            "REJECT:TypeError:Invalid argument value.");
+  EXPECT_EQ(CallManualAuthenticationJs(
+                "{gaiaId: 'g'.repeat(256), domain: 'example.com', "
+                "taskId: 'task_1'}"),
+            "REJECT:TypeError:Invalid argument value.");
+  EXPECT_EQ(CallManualAuthenticationJs(
+                "{gaiaId: 'gaia', domain: 'example.com', taskId: '   '}"),
+            "REJECT:TypeError:Invalid argument value.");
+  EXPECT_EQ(CallManualAuthenticationJs(
+                "{gaiaId: 'gaia', domain: '   ', taskId: 'task_1'}"),
+            "REJECT:TypeError:Invalid argument value.");
+  EXPECT_EQ(CallManualAuthenticationJs(
+                "{gaiaId: 'gaia', domain: ' example.com', taskId: 'task_1'}"),
+            "REJECT:TypeError:Invalid argument value.");
+  EXPECT_EQ(CallManualAuthenticationJs(
+                "{gaiaId: 'gaia', domain: '127.0.0.1', taskId: 'task_1'}"),
+            "REJECT:TypeError:Invalid argument value.");
+  EXPECT_EQ(CallManualAuthenticationJs(
+                "{gaiaId: 'gaia', domain: 'localhost', taskId: 'task_1'}"),
+            "REJECT:TypeError:Invalid argument value.");
+  EXPECT_EQ(CallManualAuthenticationJs(
+                "{get gaiaId() { throw new RangeError('getter boom'); }}"),
+            "REJECT:RangeError:getter boom");
+  EXPECT_EQ(fake_service_.manual_auth_count(), 0);
+  EXPECT_TRUE(GetMainFrame()->HasTransientUserActivation());
+}
+
+TEST_F(RemoteActorCredentialSharingExtensionManualAuthenticationTest,
+       FailsClosedWithoutTransientUserActivation) {
+  LoadHTMLWithUrlOverride("<html><body></body></html>", kAllowedUrl);
+  ASSERT_EQ(IsManualAuthApiExposedInMainWorld(), true);
+  ASSERT_FALSE(GetMainFrame()->HasTransientUserActivation());
+
+  EXPECT_EQ(CallManualAuthenticationJs("{gaiaId: 'gaia_1', domain: "
+                                       "'example.com', taskId: 'task_1'}"),
+            "OK:FAILED:NONE");
+  EXPECT_EQ(fake_service_.manual_auth_count(), 0);
+}
+
+TEST_F(RemoteActorCredentialSharingExtensionManualAuthNoActivationTest,
+       AllowsGesturelessCallWhenActivationRequirementDisabled) {
+  LoadHTMLWithUrlOverride("<html><body></body></html>", kAllowedUrl);
+  ASSERT_EQ(IsManualAuthApiExposedInMainWorld(), true);
+  ASSERT_FALSE(GetMainFrame()->HasTransientUserActivation());
+
+  fake_service_.set_next_manual_auth_result(
+      chrome::mojom::RequestAgentManualAuthenticationResult::kSuccess);
+  EXPECT_EQ(CallManualAuthenticationJs("{gaiaId: 'gaia_1', domain: "
+                                       "'example.com', taskId: 'task_1'}"),
+            "OK:SUCCESS:NONE");
+  EXPECT_EQ(fake_service_.manual_auth_count(), 1);
+}
+
+TEST_F(RemoteActorCredentialSharingExtensionManualAuthenticationTest,
+       ResolvesMappedOutcomesAndForwardsOptions) {
+  using Result = chrome::mojom::RequestAgentManualAuthenticationResult;
+
+  LoadHTMLWithUrlOverride("<html><body></body></html>", kAllowedUrl);
+  ASSERT_EQ(IsManualAuthApiExposedInMainWorld(), true);
+
+  // Poison `Object.prototype.status` and `Object.prototype.reason` with
+  // throwing setters; `CreateDataProperty` must bypass them cleanly.
+  ExecuteJavaScriptForTests(
+      "Object.defineProperty(Object.prototype, 'status', {"
+      "  configurable: true,"
+      "  set() { throw new Error('status setter hijacked'); }"
+      "});"
+      "Object.defineProperty(Object.prototype, 'reason', {"
+      "  configurable: true,"
+      "  set() { throw new Error('reason setter hijacked'); }"
+      "});");
+
+  struct OutcomeCase {
+    Result result;
+    std::string_view expected_js;
+  };
+  static constexpr std::array<OutcomeCase, 5> kOutcomes = {{
+      {Result::kSuccess, "OK:SUCCESS:NONE"},
+      {Result::kCancelled, "OK:CANCELLED:NONE"},
+      {Result::kFailed, "OK:FAILED:NONE"},
+      {Result::kAccountMismatch, "OK:FAILED:ACCOUNT_MISMATCH"},
+      {Result::kUploadFailed, "OK:FAILED:UPLOAD_FAILED"},
+  }};
+
+  int expected_calls = 0;
+  for (const OutcomeCase& c : kOutcomes) {
+    SCOPED_TRACE(c.expected_js);
+    GetMainFrame()->NotifyUserActivation(
+        blink::mojom::UserActivationNotificationType::kTest);
+    fake_service_.set_next_manual_auth_result(c.result);
+    EXPECT_EQ(
+        CallManualAuthenticationJs("{gaiaId: 'gaia_1', domain: 'example.com', "
+                                   "taskId: 'task_1'}"),
+        c.expected_js);
+    ++expected_calls;
+    EXPECT_EQ(fake_service_.manual_auth_count(), expected_calls);
+    EXPECT_FALSE(GetMainFrame()->HasTransientUserActivation());
+    ASSERT_NE(fake_service_.last_manual_auth_options(), nullptr);
+    EXPECT_EQ(fake_service_.last_manual_auth_options()->gaia_id, "gaia_1");
+    EXPECT_EQ(fake_service_.last_manual_auth_options()->domain, "example.com");
+    EXPECT_EQ(fake_service_.last_manual_auth_options()->task_id, "task_1");
+    EXPECT_FALSE(fake_service_.last_manual_auth_options()->default_save_to_gpm);
+  }
+
+  fake_service_.set_next_manual_auth_result(Result::kSuccess);
+  for (bool default_save : {true, false}) {
+    SCOPED_TRACE(default_save);
+    GetMainFrame()->NotifyUserActivation(
+        blink::mojom::UserActivationNotificationType::kTest);
+    EXPECT_EQ(
+        CallManualAuthenticationJs(base::StrCat(
+            {"{gaiaId: 'gaia_2', domain: 'example.com', taskId: 'task_2', "
+             "defaultSaveToGpm: ",
+             default_save ? "true" : "false", "}"})),
+        "OK:SUCCESS:NONE");
+    ASSERT_NE(fake_service_.last_manual_auth_options(), nullptr);
+    EXPECT_EQ(fake_service_.last_manual_auth_options()->default_save_to_gpm,
+              default_save);
+  }
+}
+
+TEST_F(RemoteActorCredentialSharingExtensionManualAuthenticationTest,
+       DropsPendingManualAuthReplyAfterNavigation) {
+  LoadHTMLWithUrlOverride("<html><body></body></html>", kAllowedUrl);
+  ASSERT_EQ(IsManualAuthApiExposedInMainWorld(), true);
+  GetMainFrame()->NotifyUserActivation(
+      blink::mojom::UserActivationNotificationType::kTest);
+
+  fake_service_.set_hold_manual_auth_callback(true);
+  v8::Isolate* isolate = Isolate();
+  v8::Global<v8::Promise> old_promise;
+  {
+    v8::HandleScope handle_scope(isolate);
+    v8::Local<v8::Value> promise_val =
+        GetMainFrame()->ExecuteScriptAndReturnValue(blink::WebScriptSource(
+            "chrome.requestAgentManualAuthentication("
+            "    {gaiaId: 'gaia_1', domain: 'example.com', taskId: "
+            "'task_1'});"));
+    ASSERT_FALSE(promise_val.IsEmpty());
+    ASSERT_TRUE(promise_val->IsPromise());
+    old_promise.Reset(isolate, promise_val.As<v8::Promise>());
+  }
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return fake_service_.manual_auth_count() == 1; }));
+
+  LoadHTMLWithUrlOverride("<html><body>navigated</body></html>", kAllowedUrl);
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return fake_service_.disconnect_count() == 1; }));
+
+  // Completing the orphaned callback after navigation must not crash or settle
+  // the previous document's promise. Flush the main-thread task queue so any
+  // queued Mojo reply or microtask would run before checking `kPending`.
+  fake_service_.CompletePendingManualAuthCallback(
+      chrome::mojom::RequestAgentManualAuthenticationResult::kSuccess);
+  base::RunLoop flush_loop;
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, flush_loop.QuitClosure());
+  flush_loop.Run();
+  v8::HandleScope handle_scope(isolate);
+  EXPECT_EQ(old_promise.Get(isolate)->State(), v8::Promise::kPending);
+}
 }  // namespace

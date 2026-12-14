@@ -14,6 +14,7 @@
 #include "base/check_is_test.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
+#include "base/memory/weak_ptr.h"
 #include "chrome/common/password_manager/remote_actor_credential_sharing.mojom.h"
 #include "components/password_manager/core/common/remote_actor/remote_actor_credential_sharing_policy.h"
 #include "components/password_manager/core/common/remote_actor/remote_actor_features.h"
@@ -83,6 +84,8 @@ v8::Local<v8::Object> CreateSaveAgentPasswordResultObject(
     v8::Isolate* isolate,
     v8::Local<v8::Context> context,
     chrome::mojom::SaveAgentPasswordResult result) {
+  CHECK(password_manager::features::
+            RemoteActorCredentialSharingSaveNewCredentialEnabled());
   v8::Local<v8::Object> obj = v8::Object::New(isolate);
   bool success = false;
   std::optional<std::string_view> failure_reason;
@@ -111,6 +114,146 @@ v8::Local<v8::Object> CreateSaveAgentPasswordResultObject(
   return obj;
 }
 
+v8::Local<v8::Object> CreateManualAuthenticationResultObject(
+    v8::Isolate* isolate,
+    v8::Local<v8::Context> context,
+    chrome::mojom::RequestAgentManualAuthenticationResult result) {
+  CHECK(password_manager::features::RemoteActorManualAuthenticationEnabled());
+  using Result = chrome::mojom::RequestAgentManualAuthenticationResult;
+  std::string_view status = "FAILED";
+  std::optional<std::string_view> reason;
+  switch (result) {
+    case Result::kSuccess:
+      status = "SUCCESS";
+      break;
+    case Result::kCancelled:
+      status = "CANCELLED";
+      break;
+    case Result::kFailed:
+      break;
+    case Result::kAccountMismatch:
+      reason = "ACCOUNT_MISMATCH";
+      break;
+    case Result::kUploadFailed:
+      reason = "UPLOAD_FAILED";
+      break;
+  }
+
+  v8::Local<v8::Object> obj = v8::Object::New(isolate);
+  std::ignore =
+      obj->CreateDataProperty(context, gin::StringToV8(isolate, "status"),
+                              gin::StringToV8(isolate, status));
+  if (reason.has_value()) {
+    std::ignore =
+        obj->CreateDataProperty(context, gin::StringToV8(isolate, "reason"),
+                                gin::StringToV8(isolate, *reason));
+  }
+  return obj;
+}
+
+void RejectWithTypeError(v8::Isolate* isolate,
+                         v8::Local<v8::Context> context,
+                         v8::Local<v8::Promise::Resolver> resolver,
+                         std::string_view message) {
+  std::ignore = resolver->Reject(
+      context, v8::Exception::TypeError(gin::StringToV8(isolate, message)));
+}
+
+// Extracts `key` from `options_obj` under a `TryCatch` so a hostile JS getter
+// or `Proxy` trap rejects `resolver` cleanly instead of leaving an uncaught
+// exception.
+bool GetOptionProperty(v8::Isolate* isolate,
+                       v8::Local<v8::Context> context,
+                       v8::Local<v8::Object> options_obj,
+                       v8::Local<v8::Promise::Resolver> resolver,
+                       std::string_view key,
+                       v8::Local<v8::Value>& out) {
+  v8::TryCatch try_catch(isolate);
+  if (!options_obj->Get(context, gin::StringToV8(isolate, key)).ToLocal(&out) ||
+      try_catch.HasCaught()) {
+    if (try_catch.CanContinue()) {
+      v8::Local<v8::Value> exception =
+          try_catch.HasCaught() ? try_catch.Exception()
+                                : v8::Exception::TypeError(gin::StringToV8(
+                                      isolate, "Failed to read options."));
+      try_catch.Reset();
+      std::ignore = resolver->Reject(context, exception);
+    }
+    return false;
+  }
+  return true;
+}
+
+// Parses and validates `options` passed to `requestAgentManualAuthentication`.
+// On failure, rejects `resolver` with the caught JS exception or a TypeError
+// and returns nullptr.
+chrome::mojom::RequestAgentManualAuthenticationOptionsPtr
+ParseManualAuthenticationOptions(v8::Isolate* isolate,
+                                 v8::Local<v8::Context> context,
+                                 gin::Arguments* args,
+                                 v8::Local<v8::Promise::Resolver> resolver) {
+  CHECK(password_manager::features::RemoteActorManualAuthenticationEnabled());
+
+  if (args->Length() != 1) {
+    RejectWithTypeError(isolate, context, resolver,
+                        "Invalid number of arguments.");
+    return nullptr;
+  }
+
+  v8::Local<v8::Object> options_obj;
+  if (!args->GetNext(&options_obj) || options_obj->IsArray() ||
+      options_obj->IsFunction()) {
+    RejectWithTypeError(isolate, context, resolver,
+                        "options must be an object.");
+    return nullptr;
+  }
+
+  v8::Local<v8::Value> gaia_id_val;
+  v8::Local<v8::Value> domain_val;
+  v8::Local<v8::Value> task_id_val;
+  v8::Local<v8::Value> default_save_to_gpm_val;
+  if (!GetOptionProperty(isolate, context, options_obj, resolver, "gaiaId",
+                         gaia_id_val) ||
+      !GetOptionProperty(isolate, context, options_obj, resolver, "domain",
+                         domain_val) ||
+      !GetOptionProperty(isolate, context, options_obj, resolver, "taskId",
+                         task_id_val) ||
+      !GetOptionProperty(isolate, context, options_obj, resolver,
+                         "defaultSaveToGpm", default_save_to_gpm_val)) {
+    return nullptr;
+  }
+
+  std::string gaia_id;
+  std::string domain;
+  std::string task_id;
+  if (!gin::ConvertFromV8(isolate, gaia_id_val, &gaia_id) ||
+      !gin::ConvertFromV8(isolate, domain_val, &domain) ||
+      !gin::ConvertFromV8(isolate, task_id_val, &task_id)) {
+    RejectWithTypeError(isolate, context, resolver,
+                        "gaiaId, domain, and taskId must be strings.");
+    return nullptr;
+  }
+
+  bool default_save_to_gpm = false;
+  if (!default_save_to_gpm_val->IsUndefined()) {
+    if (!default_save_to_gpm_val->IsBoolean()) {
+      RejectWithTypeError(isolate, context, resolver,
+                          "options.defaultSaveToGpm must be a boolean.");
+      return nullptr;
+    }
+    default_save_to_gpm = default_save_to_gpm_val.As<v8::Boolean>()->Value();
+  }
+
+  if (!password_manager::AreManualAuthenticationArgumentsValid(gaia_id, domain,
+                                                               task_id)) {
+    RejectWithTypeError(isolate, context, resolver, "Invalid argument value.");
+    return nullptr;
+  }
+
+  return chrome::mojom::RequestAgentManualAuthenticationOptions::New(
+      std::move(gaia_id), std::move(domain), std::move(task_id),
+      default_save_to_gpm);
+}
 }  // namespace
 
 // static
@@ -193,6 +336,18 @@ void RemoteActorCredentialSharingExtension::Install(
             base::BindRepeating(
                 &RemoteActorCredentialSharingExtension::SaveAgentPassword,
                 weak_ptr_factory_.GetWeakPtr()))
+            ->GetFunction(context)
+            .ToLocalChecked());
+  }
+
+  if (password_manager::features::RemoteActorManualAuthenticationEnabled()) {
+    std::ignore = chrome->Set(
+        context, gin::StringToV8(isolate, "requestAgentManualAuthentication"),
+        gin::CreateFunctionTemplate(
+            isolate,
+            base::BindRepeating(&RemoteActorCredentialSharingExtension::
+                                    RequestAgentManualAuthentication,
+                                weak_ptr_factory_.GetWeakPtr()))
             ->GetFunction(context)
             .ToLocalChecked());
   }
@@ -330,15 +485,11 @@ void RemoteActorCredentialSharingExtension::SaveAgentPassword(
   }
   args->Return(resolver->GetPromise().As<v8::Value>());
 
-  auto reject_with_type_error = [&](std::string_view message) {
-    std::ignore = resolver->Reject(
-        context, v8::Exception::TypeError(gin::StringToV8(isolate, message)));
-  };
-
   blink::WebLocalFrame* web_frame =
       render_frame() ? render_frame()->GetWebFrame() : nullptr;
   if (!web_frame || context != web_frame->MainWorldScriptContext()) {
-    reject_with_type_error("Invalid execution context.");
+    RejectWithTypeError(isolate, context, resolver,
+                        "Invalid execution context.");
     return;
   }
   CHECK(password_manager::GetRemoteActorTypeForOrigin(
@@ -348,41 +499,24 @@ void RemoteActorCredentialSharingExtension::SaveAgentPassword(
   // Validate all arguments before consuming transient or popup user activation
   // so malformed calls reject without burning activation.
   if (args->Length() != 1) {
-    reject_with_type_error("Invalid number of arguments.");
+    RejectWithTypeError(isolate, context, resolver,
+                        "Invalid number of arguments.");
     return;
   }
 
   v8::Local<v8::Object> options_obj;
   if (!args->GetNext(&options_obj) || options_obj->IsArray() ||
       options_obj->IsFunction()) {
-    reject_with_type_error("options must be an object.");
+    RejectWithTypeError(isolate, context, resolver,
+                        "options must be an object.");
     return;
   }
 
-  // Extract all `options` properties under a `TryCatch` so a hostile JS getter
-  // or `Proxy` trap rejects the returned Promise cleanly instead of leaving an
-  // uncaught exception, and re-verify extension/frame/context liveness
-  // afterward in case a getter synchronously detached or navigated the frame.
+  // Extract all `options` properties under a `TryCatch` and re-verify
+  // extension/frame/context liveness afterward in case a getter synchronously
+  // detached or navigated the frame.
   base::WeakPtr<RemoteActorCredentialSharingExtension> weak_self =
       weak_ptr_factory_.GetWeakPtr();
-  v8::TryCatch try_catch(isolate);
-  auto get_property = [&](std::string_view key, v8::Local<v8::Value>& out) {
-    if (!options_obj->Get(context, gin::StringToV8(isolate, key))
-             .ToLocal(&out) ||
-        try_catch.HasCaught()) {
-      if (!try_catch.CanContinue()) {
-        return false;
-      }
-      v8::Local<v8::Value> exception =
-          try_catch.HasCaught() ? try_catch.Exception()
-                                : v8::Exception::TypeError(gin::StringToV8(
-                                      isolate, "Failed to read options."));
-      try_catch.Reset();
-      std::ignore = resolver->Reject(context, exception);
-      return false;
-    }
-    return true;
-  };
 
   v8::Local<v8::Value> gaia_id_val;
   v8::Local<v8::Value> domain_val;
@@ -391,23 +525,32 @@ void RemoteActorCredentialSharingExtension::SaveAgentPassword(
   v8::Local<v8::Value> save_to_passbox_val;
   v8::Local<v8::Value> save_to_gpm_val;
   v8::Local<v8::Value> task_id_val;
-  if (!get_property("gaiaId", gaia_id_val) ||
-      !get_property("domain", domain_val) ||
-      !get_property("username", username_val) ||
-      !get_property("password", password_val) ||
-      !get_property("saveToPassbox", save_to_passbox_val) ||
-      !get_property("saveToGpm", save_to_gpm_val) ||
-      !get_property("taskId", task_id_val)) {
+  if (!GetOptionProperty(isolate, context, options_obj, resolver, "gaiaId",
+                         gaia_id_val) ||
+      !GetOptionProperty(isolate, context, options_obj, resolver, "domain",
+                         domain_val) ||
+      !GetOptionProperty(isolate, context, options_obj, resolver, "username",
+                         username_val) ||
+      !GetOptionProperty(isolate, context, options_obj, resolver, "password",
+                         password_val) ||
+      !GetOptionProperty(isolate, context, options_obj, resolver,
+                         "saveToPassbox", save_to_passbox_val) ||
+      !GetOptionProperty(isolate, context, options_obj, resolver, "saveToGpm",
+                         save_to_gpm_val) ||
+      !GetOptionProperty(isolate, context, options_obj, resolver, "taskId",
+                         task_id_val)) {
     return;
   }
 
   if (!weak_self || !render_frame()) {
-    reject_with_type_error("Invalid execution context.");
+    RejectWithTypeError(isolate, context, resolver,
+                        "Invalid execution context.");
     return;
   }
   web_frame = render_frame()->GetWebFrame();
   if (!web_frame || web_frame->MainWorldScriptContext() != context) {
-    reject_with_type_error("Invalid execution context.");
+    RejectWithTypeError(isolate, context, resolver,
+                        "Invalid execution context.");
     return;
   }
 
@@ -419,7 +562,8 @@ void RemoteActorCredentialSharingExtension::SaveAgentPassword(
       !gin::ConvertFromV8(isolate, domain_val, &domain) ||
       !gin::ConvertFromV8(isolate, username_val, &username) ||
       !gin::ConvertFromV8(isolate, password_val, &password)) {
-    reject_with_type_error(
+    RejectWithTypeError(
+        isolate, context, resolver,
         "gaiaId, domain, username, and password must be strings.");
     return;
   }
@@ -427,7 +571,8 @@ void RemoteActorCredentialSharingExtension::SaveAgentPassword(
   bool save_to_passbox = false;
   if (!save_to_passbox_val->IsUndefined()) {
     if (!save_to_passbox_val->IsBoolean()) {
-      reject_with_type_error("options.saveToPassbox must be a boolean.");
+      RejectWithTypeError(isolate, context, resolver,
+                          "options.saveToPassbox must be a boolean.");
       return;
     }
     save_to_passbox = save_to_passbox_val.As<v8::Boolean>()->Value();
@@ -436,14 +581,16 @@ void RemoteActorCredentialSharingExtension::SaveAgentPassword(
   bool save_to_gpm = true;
   if (!save_to_gpm_val->IsUndefined()) {
     if (!save_to_gpm_val->IsBoolean()) {
-      reject_with_type_error("options.saveToGpm must be a boolean.");
+      RejectWithTypeError(isolate, context, resolver,
+                          "options.saveToGpm must be a boolean.");
       return;
     }
     save_to_gpm = save_to_gpm_val.As<v8::Boolean>()->Value();
   }
 
   if (!save_to_passbox && !save_to_gpm) {
-    reject_with_type_error(
+    RejectWithTypeError(
+        isolate, context, resolver,
         "At least one of options.saveToPassbox or options.saveToGpm must be "
         "true.");
     return;
@@ -453,7 +600,8 @@ void RemoteActorCredentialSharingExtension::SaveAgentPassword(
   if (!task_id_val->IsUndefined()) {
     std::string parsed_task_id;
     if (!gin::ConvertFromV8(isolate, task_id_val, &parsed_task_id)) {
-      reject_with_type_error("options.taskId must be a string.");
+      RejectWithTypeError(isolate, context, resolver,
+                          "options.taskId must be a string.");
       return;
     }
     task_id = std::move(parsed_task_id);
@@ -462,24 +610,14 @@ void RemoteActorCredentialSharingExtension::SaveAgentPassword(
   if (!password_manager::AreSaveAgentPasswordArgumentsValid(
           gaia_id, domain, username, password, save_to_passbox, save_to_gpm,
           task_id)) {
-    reject_with_type_error("Invalid argument value.");
+    RejectWithTypeError(isolate, context, resolver, "Invalid argument value.");
     return;
   }
 
-  // Require and consume a transient user gesture (scoped to this renderer so
-  // the browser-side `ConsumeTransientUserActivation()` does not race with
-  // Blink's IPC update), or a one-time fallback for a same-site opener popup.
-  // Query `kRemoteActorCredentialSharingRequireUserActivation` only when
-  // neither activation is present so user-activated calls do not activate the
-  // field trial prematurely.
-  const bool has_valid_user_activation =
-      web_frame->ConsumeTransientUserActivation(
-          blink::UserActivationUpdateScope::kCurrentRenderer) ||
-      (std::exchange(has_unconsumed_popup_activation_, false) &&
-       IsSameSiteWithOpener(web_frame)) ||
-      !password_manager::features::
-          RemoteActorCredentialSharingRequireUserActivationEnabled();
-  if (!has_valid_user_activation) {
+  if (!ConsumeValidUserActivation(
+          web_frame,
+          &password_manager::features::
+              RemoteActorCredentialSharingRequireUserActivationEnabled)) {
     std::ignore = resolver->Resolve(
         context, CreateSaveAgentPasswordResultObject(
                      isolate, context,
@@ -498,6 +636,77 @@ void RemoteActorCredentialSharingExtension::SaveAgentPassword(
       base::BindOnce(
           &RemoteActorCredentialSharingExtension::OnSaveAgentPasswordCompleted,
           weak_ptr_factory_.GetWeakPtr(), std::move(global_resolver)));
+}
+
+void RemoteActorCredentialSharingExtension::RequestAgentManualAuthentication(
+    gin::Arguments* args) {
+  CHECK(password_manager::features::RemoteActorManualAuthenticationEnabled());
+  v8::Isolate* isolate = args->isolate();
+  v8::HandleScope handle_scope(isolate);
+  v8::Local<v8::Context> context = isolate->GetCurrentContext();
+  if (context.IsEmpty()) {
+    return;
+  }
+
+  v8::Local<v8::Promise::Resolver> resolver;
+  if (!v8::Promise::Resolver::New(context).ToLocal(&resolver)) {
+    return;
+  }
+  args->Return(resolver->GetPromise().As<v8::Value>());
+
+  base::WeakPtr<RemoteActorCredentialSharingExtension> weak_self =
+      weak_ptr_factory_.GetWeakPtr();
+  chrome::mojom::RequestAgentManualAuthenticationOptionsPtr mojo_options =
+      ParseManualAuthenticationOptions(isolate, context, args, resolver);
+  if (!mojo_options) {
+    return;
+  }
+
+  // Verify extension, frame, and context liveness after parsing (which may
+  // invoke JS getters that detach or navigate the frame).
+  blink::WebLocalFrame* web_frame =
+      (weak_self && render_frame()) ? render_frame()->GetWebFrame() : nullptr;
+  if (!web_frame || web_frame->MainWorldScriptContext() != context) {
+    RejectWithTypeError(isolate, context, resolver,
+                        "Invalid execution context.");
+    return;
+  }
+
+  if (!ConsumeValidUserActivation(
+          web_frame,
+          &password_manager::features::
+              RemoteActorManualAuthenticationRequireUserActivationEnabled)) {
+    std::ignore = resolver->Resolve(
+        context,
+        CreateManualAuthenticationResultObject(
+            isolate, context,
+            chrome::mojom::RequestAgentManualAuthenticationResult::kFailed));
+    return;
+  }
+
+  auto global_resolver =
+      std::make_unique<v8::Global<v8::Promise::Resolver>>(isolate, resolver);
+  GetRemoteInterface().RequestAgentManualAuthentication(
+      std::move(mojo_options),
+      base::BindOnce(&RemoteActorCredentialSharingExtension::
+                         OnRequestAgentManualAuthenticationCompleted,
+                     weak_ptr_factory_.GetWeakPtr(),
+                     std::move(global_resolver)));
+}
+
+bool RemoteActorCredentialSharingExtension::ConsumeValidUserActivation(
+    blink::WebLocalFrame* web_frame,
+    base::FunctionRef<bool()> is_activation_required) {
+  // Require and consume a transient user gesture (scoped to this renderer so
+  // the browser-side `ConsumeTransientUserActivation()` does not race with
+  // Blink's IPC update), or a one-time fallback for a same-site opener popup.
+  // Query `is_activation_required` only when neither activation is present so
+  // user-activated calls do not activate the field trial prematurely.
+  return web_frame->ConsumeTransientUserActivation(
+             blink::UserActivationUpdateScope::kCurrentRenderer) ||
+         (std::exchange(has_unconsumed_popup_activation_, false) &&
+          IsSameSiteWithOpener(web_frame)) ||
+         !is_activation_required();
 }
 
 void RemoteActorCredentialSharingExtension::RunCompletionCallback(
@@ -533,9 +742,11 @@ void RemoteActorCredentialSharingExtension::RunCompletionCallback(
       callback_local, v8::Undefined(isolate), std::size(argv), argv);
 }
 
-void RemoteActorCredentialSharingExtension::OnSaveAgentPasswordCompleted(
+void RemoteActorCredentialSharingExtension::ResolvePromiseInMainWorld(
     std::unique_ptr<v8::Global<v8::Promise::Resolver>> resolver,
-    chrome::mojom::SaveAgentPasswordResult result) {
+    base::FunctionRef<v8::Local<v8::Value>(v8::Isolate*,
+                                           v8::Local<v8::Context>)>
+        create_result) {
   if (!render_frame()) {
     return;
   }
@@ -568,8 +779,32 @@ void RemoteActorCredentialSharingExtension::OnSaveAgentPasswordCompleted(
   v8::Context::Scope context_scope(context);
   v8::MicrotasksScope microtasks_scope(context,
                                        v8::MicrotasksScope::kRunMicrotasks);
-  std::ignore = resolver_local->Resolve(
-      context, CreateSaveAgentPasswordResultObject(isolate, context, result));
+  std::ignore =
+      resolver_local->Resolve(context, create_result(isolate, context));
+}
+
+void RemoteActorCredentialSharingExtension::OnSaveAgentPasswordCompleted(
+    std::unique_ptr<v8::Global<v8::Promise::Resolver>> resolver,
+    chrome::mojom::SaveAgentPasswordResult result) {
+  CHECK(password_manager::features::
+            RemoteActorCredentialSharingSaveNewCredentialEnabled());
+  ResolvePromiseInMainWorld(
+      std::move(resolver),
+      [result](v8::Isolate* isolate, v8::Local<v8::Context> context) {
+        return CreateSaveAgentPasswordResultObject(isolate, context, result);
+      });
+}
+
+void RemoteActorCredentialSharingExtension::
+    OnRequestAgentManualAuthenticationCompleted(
+        std::unique_ptr<v8::Global<v8::Promise::Resolver>> resolver,
+        chrome::mojom::RequestAgentManualAuthenticationResult result) {
+  CHECK(password_manager::features::RemoteActorManualAuthenticationEnabled());
+  ResolvePromiseInMainWorld(
+      std::move(resolver),
+      [result](v8::Isolate* isolate, v8::Local<v8::Context> context) {
+        return CreateManualAuthenticationResultObject(isolate, context, result);
+      });
 }
 
 chrome::mojom::RemoteActorCredentialSharing&

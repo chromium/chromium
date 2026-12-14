@@ -292,12 +292,12 @@ TEST(RemoteActorCredentialSharingPolicySaveArgsTest,
       "gaia", "example.com", u"", u"pw", /*save_to_passbox=*/true,
       /*save_to_gpm=*/false, "task_1"));
   EXPECT_TRUE(AreSaveAgentPasswordArgumentsValid(
-      std::string(kMaxSaveAgentPasswordIdentifierLength, 'g'),
-      std::string(kMaxSaveAgentPasswordIdentifierLength, 'd'),
+      std::string(kMaxRemoteActorIdentifierLength, 'g'),
+      std::string(kMaxRemoteActorIdentifierLength, 'd'),
       std::u16string(kMaxSaveAgentPasswordCredentialFieldLength, 'u'),
       std::u16string(kMaxSaveAgentPasswordCredentialFieldLength, 'p'),
       /*save_to_passbox=*/true, /*save_to_gpm=*/true,
-      std::string(kMaxSaveAgentPasswordIdentifierLength, 't')));
+      std::string(kMaxRemoteActorIdentifierLength, 't')));
 
   // At least one target (`save_to_passbox` or `save_to_gpm`) must be true.
   EXPECT_FALSE(AreSaveAgentPasswordArgumentsValid(
@@ -312,21 +312,27 @@ TEST(RemoteActorCredentialSharingPolicySaveArgsTest,
       "gaia", "example.com", u"alice", u"pw", /*save_to_passbox=*/true,
       /*save_to_gpm=*/true, ""));
 
-  // Empty required fields.
+  // Empty or whitespace-only required fields.
   EXPECT_FALSE(AreSaveAgentPasswordArgumentsValid(
       "", "example.com", u"alice", u"pw", false, true, std::nullopt));
   EXPECT_FALSE(AreSaveAgentPasswordArgumentsValid("gaia", "", u"alice", u"pw",
                                                   false, true, std::nullopt));
   EXPECT_FALSE(AreSaveAgentPasswordArgumentsValid(
       "gaia", "example.com", u"alice", u"", false, true, std::nullopt));
+  EXPECT_FALSE(AreSaveAgentPasswordArgumentsValid(
+      "   ", "example.com", u"alice", u"pw", false, true, std::nullopt));
+  EXPECT_FALSE(AreSaveAgentPasswordArgumentsValid(
+      "gaia", "   ", u"alice", u"pw", false, true, std::nullopt));
+  EXPECT_FALSE(AreSaveAgentPasswordArgumentsValid(
+      "gaia", "example.com", u"alice", u"pw", true, false, "   "));
 
   // Over-limit lengths.
   EXPECT_FALSE(AreSaveAgentPasswordArgumentsValid(
-      std::string(kMaxSaveAgentPasswordIdentifierLength + 1, 'g'),
-      "example.com", u"alice", u"pw", false, true, std::nullopt));
-  EXPECT_FALSE(AreSaveAgentPasswordArgumentsValid(
-      "gaia", std::string(kMaxSaveAgentPasswordIdentifierLength + 1, 'd'),
+      std::string(kMaxRemoteActorIdentifierLength + 1, 'g'), "example.com",
       u"alice", u"pw", false, true, std::nullopt));
+  EXPECT_FALSE(AreSaveAgentPasswordArgumentsValid(
+      "gaia", std::string(kMaxRemoteActorIdentifierLength + 1, 'd'), u"alice",
+      u"pw", false, true, std::nullopt));
   EXPECT_FALSE(AreSaveAgentPasswordArgumentsValid(
       "gaia", "example.com",
       std::u16string(kMaxSaveAgentPasswordCredentialFieldLength + 1, 'u'),
@@ -337,10 +343,10 @@ TEST(RemoteActorCredentialSharingPolicySaveArgsTest,
       false, true, std::nullopt));
   EXPECT_FALSE(AreSaveAgentPasswordArgumentsValid(
       "gaia", "example.com", u"alice", u"pw", true, false,
-      std::string(kMaxSaveAgentPasswordIdentifierLength + 1, 't')));
+      std::string(kMaxRemoteActorIdentifierLength + 1, 't')));
   EXPECT_FALSE(AreSaveAgentPasswordArgumentsValid(
       "gaia", "example.com", u"alice", u"pw", false, true,
-      std::string(kMaxSaveAgentPasswordIdentifierLength + 1, 't')));
+      std::string(kMaxRemoteActorIdentifierLength + 1, 't')));
 
   // Embedded NUL characters in every argument.
   EXPECT_FALSE(AreSaveAgentPasswordArgumentsValid(
@@ -372,6 +378,98 @@ TEST(RemoteActorCredentialSharingPolicySaveArgsTest,
       "gaia", "example.com", u"alice", u"pw", true, false, "task\x7f"));
   EXPECT_FALSE(AreSaveAgentPasswordArgumentsValid(
       "gaia", "münchen.de", u"alice", u"pw", false, true, std::nullopt));
+
+  // Domain validation rejects whitespace, non-HTTPS schemes, userinfo,
+  // trailing dots, and invalid host characters, while allowing HTTPS URLs.
+  EXPECT_TRUE(AreSaveAgentPasswordArgumentsValid(
+      "gaia", "https://example.com:8443/login", u"alice", u"pw", false, true,
+      std::nullopt));
+  for (std::string_view bad_domain : {
+           " example.com",
+           "example.com ",
+           "exa mple.com",
+           "http://example.com",
+           "https://user:pw@example.com",
+           "example.com.",
+           "example<>.com",
+       }) {
+    SCOPED_TRACE(bad_domain);
+    EXPECT_FALSE(AreSaveAgentPasswordArgumentsValid(
+        "gaia", bad_domain, u"alice", u"pw", false, true, std::nullopt));
+  }
+}
+
+TEST(RemoteActorCredentialSharingPolicyManualAuthArgsTest,
+     ValidatesBoundsAndAsciiIdentifiers) {
+  // Valid inputs and exact inclusive upper boundaries.
+  EXPECT_TRUE(
+      AreManualAuthenticationArgumentsValid("gaia", "example.com", "task_1"));
+  EXPECT_TRUE(AreManualAuthenticationArgumentsValid(
+      "gaia", "https://example.com:8443/login", "task_1"));
+  EXPECT_TRUE(AreManualAuthenticationArgumentsValid(
+      std::string(kMaxRemoteActorIdentifierLength, 'g'),
+      std::string(kMaxRemoteActorIdentifierLength, 'd'),
+      std::string(kMaxRemoteActorIdentifierLength, 't')));
+
+  // Empty or whitespace-only required fields.
+  EXPECT_FALSE(
+      AreManualAuthenticationArgumentsValid("", "example.com", "task_1"));
+  EXPECT_FALSE(AreManualAuthenticationArgumentsValid("gaia", "", "task_1"));
+  EXPECT_FALSE(
+      AreManualAuthenticationArgumentsValid("gaia", "example.com", ""));
+  EXPECT_FALSE(
+      AreManualAuthenticationArgumentsValid("   ", "example.com", "task_1"));
+  EXPECT_FALSE(AreManualAuthenticationArgumentsValid("gaia", "   ", "task_1"));
+  EXPECT_FALSE(
+      AreManualAuthenticationArgumentsValid("gaia", "example.com", "   "));
+
+  // Over-limit lengths.
+  EXPECT_FALSE(AreManualAuthenticationArgumentsValid(
+      std::string(kMaxRemoteActorIdentifierLength + 1, 'g'), "example.com",
+      "task_1"));
+  EXPECT_FALSE(AreManualAuthenticationArgumentsValid(
+      "gaia", std::string(kMaxRemoteActorIdentifierLength + 1, 'd'), "task_1"));
+  EXPECT_FALSE(AreManualAuthenticationArgumentsValid(
+      "gaia", "example.com",
+      std::string(kMaxRemoteActorIdentifierLength + 1, 't')));
+
+  // Embedded NULs, control chars, and non-ASCII bytes are rejected.
+  EXPECT_FALSE(AreManualAuthenticationArgumentsValid(std::string("ga\0ia", 5),
+                                                     "example.com", "task_1"));
+  EXPECT_FALSE(
+      AreManualAuthenticationArgumentsValid("gaia", "example\t.com", "task_1"));
+  EXPECT_FALSE(
+      AreManualAuthenticationArgumentsValid("gaia", "example.com", "task\x7f"));
+  EXPECT_FALSE(
+      AreManualAuthenticationArgumentsValid("gaia", "münchen.de", "task_1"));
+
+  for (std::string_view bad_domain : {
+           " example.com",
+           "example.com ",
+           "exa mple.com",
+           "http://example.com",
+           "https://user:pw@example.com",
+           "user:pw@example.com",
+           "user@example.com",
+           "//example.com",
+           "/example.com",
+           "\\example.com",
+           "http:/example.com",
+           "https:\\example.com",
+           "127.0.0.1",
+           "https://127.0.0.1",
+           "[::1]",
+           "https://[::1]",
+           "localhost",
+           "https://localhost:8443",
+           "https://sub.localhost",
+           "example.com.",
+           "example<>.com",
+       }) {
+    SCOPED_TRACE(bad_domain);
+    EXPECT_FALSE(
+        AreManualAuthenticationArgumentsValid("gaia", bad_domain, "task_1"));
+  }
 }
 
 }  // namespace
