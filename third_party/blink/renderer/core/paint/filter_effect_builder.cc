@@ -589,11 +589,8 @@ Filter* FilterEffectBuilder::BuildReferenceFilter(
     previous_effect = result->GetSourceGraphic();
   SVGFilterBuilder builder(previous_effect, node_map, fill_flags_,
                            stroke_flags_);
-  builder.BuildGraph(
-      result, *filter_element, reference_box_,
-      RuntimeEnabledFeatures::SvgFilterUserSpaceViewportForSvgEnabled()
-          ? unzoomed_viewport
-          : std::nullopt);
+  builder.BuildGraph(result, *filter_element, reference_box_,
+                     unzoomed_viewport);
   result->SetLastEffect(builder.LastEffect());
   return result;
 }

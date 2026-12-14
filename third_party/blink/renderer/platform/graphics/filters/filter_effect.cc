@@ -25,7 +25,6 @@
 
 #include "base/types/optional_util.h"
 #include "third_party/blink/renderer/platform/graphics/filters/filter.h"
-#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
 #include "third_party/skia/include/core/SkColorFilter.h"
 #include "ui/gfx/geometry/skia_conversions.h"
@@ -151,18 +150,7 @@ std::optional<PaintFilter::CropRect> FilterEffect::GetCropRect() const {
     return {};
   }
   gfx::RectF computed_bounds = FilterPrimitiveSubregion();
-  if (RuntimeEnabledFeatures::SvgFilterUserSpaceViewportForSvgEnabled()) {
-    computed_bounds.Intersect(GetFilter()->FilterRegion());
-  } else {
-    // This and the filter region check is a workaround for crbug.com/512453.
-    if (computed_bounds.IsEmpty()) {
-      return {};
-    }
-    gfx::RectF filter_region = GetFilter()->FilterRegion();
-    if (!filter_region.IsEmpty()) {
-      computed_bounds.Intersect(filter_region);
-    }
-  }
+  computed_bounds.Intersect(GetFilter()->FilterRegion());
   return gfx::RectFToSkRect(
       GetFilter()->MapLocalRectToAbsoluteRect(computed_bounds));
 }

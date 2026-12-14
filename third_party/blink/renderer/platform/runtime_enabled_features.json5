@@ -7378,10 +7378,6 @@
       status: "stable",
     },
     {
-      name: "SvgFilterUserSpaceViewportForSvg",
-      status: "stable",
-    },
-    {
       name: "SvgHyperlinkElementUtils",
       status: "experimental",
     },
