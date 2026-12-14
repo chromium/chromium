@@ -7,6 +7,7 @@
 
 #include "base/component_export.h"
 #include "base/feature_list.h"
+#include "build/build_config.h"
 
 namespace switches {
 
@@ -20,9 +21,12 @@ BASE_DECLARE_FEATURE(kChoiceScreenEligibilityCheckAccountCapabilities);
 COMPONENT_EXPORT(SEARCH_ENGINE_CHOICE_SWITCHES)
 BASE_DECLARE_FEATURE(kChoiceScreenEligibilityCheckManagementStatus);
 
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
+    BUILDFLAG(IS_CHROMEOS)
 // Enables choice of arbitrary default search engine from the prepopulated list.
 COMPONENT_EXPORT(SEARCH_ENGINE_CHOICE_SWITCHES)
 BASE_DECLARE_FEATURE(kSearchSettingsWithMoreEngines);
+#endif
 
 }  // namespace switches
 

@@ -19013,24 +19013,6 @@
             ]
         }
     ],
-    "SearchSettingsWithMoreEngines": [
-        {
-            "platforms": [
-                "chromeos",
-                "linux",
-                "mac",
-                "windows"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "SearchSettingsWithMoreEngines"
-                    ]
-                }
-            ]
-        }
-    ],
     "SecretPortalKeyProviderUseForEncryption": [
         {
             "platforms": [
