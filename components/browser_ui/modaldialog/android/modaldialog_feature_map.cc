@@ -20,6 +20,7 @@ namespace {
 const base::Feature* const kFeaturesExposedToJava[] = {
     &kDialogsOnLargeFormFactors,
     &kModalDialogLayoutWithSystemInsets,
+    &kModalDialogUiPolish,
 };
 
 // static

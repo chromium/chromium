@@ -11,6 +11,7 @@ namespace browser_ui {
 
 BASE_DECLARE_FEATURE(kDialogsOnLargeFormFactors);
 BASE_DECLARE_FEATURE(kModalDialogLayoutWithSystemInsets);
+BASE_DECLARE_FEATURE(kModalDialogUiPolish);
 
 }  // namespace browser_ui
 
