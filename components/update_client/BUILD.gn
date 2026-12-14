@@ -362,6 +362,7 @@ source_set("unit_tests") {
     ":unzip_impl",
     ":update_client",
     "//base",
+    "//base/test:test_support",
     "//build:branding_buildflags",
     "//components/client_update_protocol",
     "//components/crx_file",

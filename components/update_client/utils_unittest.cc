@@ -6,6 +6,7 @@
 
 #include <stdint.h>
 
+#include <algorithm>
 #include <limits>
 #include <optional>
 #include <string>
@@ -16,6 +17,9 @@
 #include "base/containers/to_vector.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
+#include "base/files/scoped_temp_dir.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/path_service.h"
 #include "base/process/launch.h"
 #include "base/process/process.h"
@@ -32,6 +36,7 @@
 
 #include <shlobj.h>
 
+#include "base/test/file_path_reparse_point_win.h"
 #include "base/win/windows_types.h"
 #endif  // BUILDFLAG(IS_WIN)
 
@@ -49,6 +54,46 @@ constexpr base::FilePath::CharType kTestDirMatcher[] =
 constexpr base::FilePath::CharType kTestDownloadFilename[] =
     FILE_PATH_LITERAL("test_file.txt");
 constexpr char kTestDownloadContent[] = "Hello, World!";
+
+#if BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_WIN)
+// Creates a directory symlink (POSIX) or junction (Windows) at `link_path`
+// pointing to `target`, releasing any Windows reparse-point handle on
+// destruction.
+class ScopedDirLink {
+ public:
+  static std::optional<ScopedDirLink> Create(const base::FilePath& link_path,
+                                             const base::FilePath& target) {
+#if BUILDFLAG(IS_POSIX)
+    if (!base::CreateSymbolicLink(target, link_path)) {
+      return std::nullopt;
+    }
+    return ScopedDirLink();
+#elif BUILDFLAG(IS_WIN)
+    if (!base::CreateDirectory(link_path)) {
+      return std::nullopt;
+    }
+    auto reparse_point =
+        base::test::FilePathReparsePoint::Create(link_path, target);
+    if (!reparse_point.has_value()) {
+      return std::nullopt;
+    }
+    return ScopedDirLink(std::move(*reparse_point));
+#endif
+  }
+
+  ScopedDirLink(ScopedDirLink&&) = default;
+  ScopedDirLink& operator=(ScopedDirLink&&) = default;
+
+ private:
+#if BUILDFLAG(IS_POSIX)
+  ScopedDirLink() = default;
+#elif BUILDFLAG(IS_WIN)
+  explicit ScopedDirLink(base::test::FilePathReparsePoint reparse_point)
+      : reparse_point_(std::move(reparse_point)) {}
+  base::test::FilePathReparsePoint reparse_point_;
+#endif
+};
+#endif  // BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_WIN)
 }  // namespace
 
 TEST(UpdateClientUtils, ElapsedMillisecondsSince) {
@@ -353,5 +398,294 @@ TEST_P(UpdateClientUtilsUTF8StringTypeTest, UTF8ToStringType) {
 TEST_P(UpdateClientUtilsUTF8StringTypeTest, StringTypeToUTF8) {
   EXPECT_EQ(StringTypeToUTF8(GetParam().stringtype), GetParam().utf8);
 }
+
+TEST(UpdateClientUtils, GetPartialDownloadAppDir) {
+  const base::FilePath cache_root(FILE_PATH_LITERAL("/cache"));
+  EXPECT_TRUE(GetPartialDownloadAppDir(base::FilePath(), "app_id").empty());
+  EXPECT_TRUE(GetPartialDownloadAppDir(cache_root, "").empty());
+
+  const base::FilePath expected_root =
+      cache_root.AppendASCII(kUrlFetcherPartialDir);
+  for (const char* app_id : {"app_id", "0123abcd", "CON", "NUL", "../app1",
+                             "a/b", "a\\b", "C:foo", "foo. ", "a<b>c"}) {
+    const base::FilePath dir = GetPartialDownloadAppDir(cache_root, app_id);
+    EXPECT_EQ(dir.DirName(), expected_root) << app_id;
+    const std::string base_name = dir.BaseName().MaybeAsASCII();
+    EXPECT_EQ(base_name.size(), 32u) << app_id;
+    EXPECT_TRUE(std::ranges::all_of(base_name, [](char c) {
+      return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
+    })) << app_id;
+  }
+
+  EXPECT_EQ(GetPartialDownloadAppDir(cache_root, "app_id"),
+            GetPartialDownloadAppDir(cache_root, "app_id"));
+  EXPECT_NE(GetPartialDownloadAppDir(cache_root, "AppId"),
+            GetPartialDownloadAppDir(cache_root, "appid"));
+}
+
+TEST(UpdateClientUtils, PurgePartialDownloads) {
+  base::ScopedTempDir cache_dir;
+  ASSERT_TRUE(cache_dir.CreateUniqueTempDir());
+  const base::FilePath cache_root = cache_dir.GetPath();
+
+  const base::FilePath app1_part = GetPartialDownloadAppDir(cache_root, "app1")
+                                       .AppendASCII("h1")
+                                       .Append(kPartialPayloadFileName);
+  const base::FilePath app2_part = GetPartialDownloadAppDir(cache_root, "app2")
+                                       .AppendASCII("h2")
+                                       .Append(kPartialPayloadFileName);
+  ASSERT_TRUE(base::CreateDirectory(app1_part.DirName()));
+  ASSERT_TRUE(base::CreateDirectory(app2_part.DirName()));
+  ASSERT_TRUE(base::WriteFile(app1_part, "partial1"));
+  ASSERT_TRUE(base::WriteFile(app2_part, "partial2"));
+
+  // Empty or unrelated app IDs leave existing cache entries untouched.
+  PurgePartialDownloads(cache_root, "");
+  PurgePartialDownloads(cache_root, "../app1");
+  EXPECT_TRUE(base::PathExists(app1_part));
+
+  // Purging `app1` removes only its subtree and preserves `app2`.
+  PurgePartialDownloads(cache_root, "app1");
+  EXPECT_FALSE(base::PathExists(GetPartialDownloadAppDir(cache_root, "app1")));
+  EXPECT_TRUE(base::PathExists(app2_part));
+
+  // Purging the last app also prunes the `url_fetcher_partial` root directory.
+  PurgePartialDownloads(cache_root, "app2");
+  EXPECT_FALSE(base::PathExists(cache_root.AppendASCII(kUrlFetcherPartialDir)));
+}
+
+#if BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_WIN)
+TEST(UpdateClientUtils, PurgePartialDownloadsLinks) {
+  // Purging does nothing when `url_fetcher_partial` itself is a link.
+  {
+    base::ScopedTempDir cache_dir;
+    ASSERT_TRUE(cache_dir.CreateUniqueTempDir());
+    base::ScopedTempDir external_dir;
+    ASSERT_TRUE(external_dir.CreateUniqueTempDir());
+    const base::FilePath cache_root = cache_dir.GetPath();
+    const base::FilePath partial_root =
+        cache_root.AppendASCII(kUrlFetcherPartialDir);
+    const base::FilePath external_app_part =
+        external_dir.GetPath()
+            .Append(GetPartialDownloadAppDir(cache_root, "app1").BaseName())
+            .AppendASCII("h1")
+            .Append(kPartialPayloadFileName);
+    ASSERT_TRUE(base::CreateDirectory(external_app_part.DirName()));
+    ASSERT_TRUE(base::WriteFile(external_app_part, "external"));
+
+    std::optional<ScopedDirLink> root_link =
+        ScopedDirLink::Create(partial_root, external_dir.GetPath());
+    ASSERT_TRUE(root_link.has_value());
+
+    PurgePartialDownloads(cache_root, "app1");
+    EXPECT_TRUE(base::IsLink(partial_root));
+    EXPECT_TRUE(base::PathExists(external_app_part));
+  }
+
+  // Purging a linked app directory removes only the link without following it.
+  {
+    base::ScopedTempDir cache_dir2;
+    ASSERT_TRUE(cache_dir2.CreateUniqueTempDir());
+    base::ScopedTempDir external_dir2;
+    ASSERT_TRUE(external_dir2.CreateUniqueTempDir());
+    const base::FilePath cache_root2 = cache_dir2.GetPath();
+    const base::FilePath external_sub2 =
+        external_dir2.GetPath().AppendASCII("sub");
+    const base::FilePath external_keep2 = external_sub2.AppendASCII("keep.txt");
+    ASSERT_TRUE(base::CreateDirectory(external_sub2));
+    ASSERT_TRUE(base::WriteFile(external_keep2, "keep"));
+
+    const base::FilePath app_dir =
+        GetPartialDownloadAppDir(cache_root2, "app1");
+    ASSERT_TRUE(base::CreateDirectory(app_dir.DirName()));
+    std::optional<ScopedDirLink> app_link =
+        ScopedDirLink::Create(app_dir, external_dir2.GetPath());
+    ASSERT_TRUE(app_link.has_value());
+
+    PurgePartialDownloads(cache_root2, "app1");
+    EXPECT_FALSE(base::IsLink(app_dir));
+    EXPECT_FALSE(base::PathExists(app_dir));
+    EXPECT_FALSE(
+        base::PathExists(cache_root2.AppendASCII(kUrlFetcherPartialDir)));
+    EXPECT_TRUE(base::PathExists(external_keep2));
+  }
+}
+#endif  // BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_WIN)
+
+TEST(UpdateClientUtils, CleanupStalePartialDownloads) {
+  base::ScopedTempDir cache_dir;
+  ASSERT_TRUE(cache_dir.CreateUniqueTempDir());
+  const base::FilePath cache_root = cache_dir.GetPath();
+  const base::FilePath partial_root =
+      cache_root.AppendASCII(kUrlFetcherPartialDir);
+  const base::Time cutoff = base::Time::Now() - kPartialDownloadTtl;
+  const base::Time expired_time = cutoff - base::Hours(1);
+
+  const base::FilePath mixed_app_dir =
+      GetPartialDownloadAppDir(cache_root, "app_mixed");
+  const base::FilePath fresh_part =
+      mixed_app_dir.AppendASCII("h_fresh").Append(kPartialPayloadFileName);
+  const base::FilePath expired_in_mixed =
+      mixed_app_dir.AppendASCII("h_expired").Append(kPartialPayloadFileName);
+  const base::FilePath expired_empty_part =
+      GetPartialDownloadAppDir(cache_root, "app_empty_expired")
+          .AppendASCII("h3")
+          .Append(kPartialPayloadFileName);
+  const base::FilePath fresh_empty_part =
+      GetPartialDownloadAppDir(cache_root, "app_empty_fresh")
+          .AppendASCII("h4")
+          .Append(kPartialPayloadFileName);
+  const base::FilePath expired_missing_part_dir =
+      GetPartialDownloadAppDir(cache_root, "app_missing_expired")
+          .AppendASCII("h5");
+  const base::FilePath fresh_missing_part_dir =
+      GetPartialDownloadAppDir(cache_root, "app_missing_fresh")
+          .AppendASCII("h6");
+  const base::FilePath dir_named_part =
+      GetPartialDownloadAppDir(cache_root, "app_dir_named")
+          .AppendASCII("h7")
+          .Append(kPartialPayloadFileName);
+  const base::FilePath stray_root_file = partial_root.AppendASCII("stray_root");
+  const base::FilePath stray_app_file = mixed_app_dir.AppendASCII("stray_app");
+  const base::FilePath stray_only_app_dir =
+      GetPartialDownloadAppDir(cache_root, "app_stray_only");
+  const base::FilePath stray_only_file = stray_only_app_dir.AppendASCII("file");
+
+  ASSERT_TRUE(base::CreateDirectory(fresh_part.DirName()));
+  ASSERT_TRUE(base::CreateDirectory(expired_in_mixed.DirName()));
+  ASSERT_TRUE(base::CreateDirectory(expired_empty_part.DirName()));
+  ASSERT_TRUE(base::CreateDirectory(fresh_empty_part.DirName()));
+  ASSERT_TRUE(base::CreateDirectory(expired_missing_part_dir));
+  ASSERT_TRUE(base::CreateDirectory(fresh_missing_part_dir));
+  ASSERT_TRUE(base::CreateDirectory(dir_named_part));
+  ASSERT_TRUE(base::CreateDirectory(stray_only_app_dir));
+
+  ASSERT_TRUE(base::WriteFile(fresh_part, "fresh"));
+  ASSERT_TRUE(base::WriteFile(expired_in_mixed, "expired"));
+  ASSERT_TRUE(base::WriteFile(expired_empty_part, ""));
+  ASSERT_TRUE(base::WriteFile(fresh_empty_part, ""));
+  ASSERT_TRUE(base::WriteFile(stray_root_file, "stray"));
+  ASSERT_TRUE(base::WriteFile(stray_app_file, "stray"));
+  ASSERT_TRUE(base::WriteFile(stray_only_file, "stray"));
+
+  ASSERT_TRUE(base::TouchFile(expired_in_mixed, expired_time, expired_time));
+  ASSERT_TRUE(base::TouchFile(expired_empty_part, expired_time, expired_time));
+  ASSERT_TRUE(
+      base::TouchFile(expired_missing_part_dir, expired_time, expired_time));
+
+#if BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_WIN)
+  base::ScopedTempDir external_dir;
+  ASSERT_TRUE(external_dir.CreateUniqueTempDir());
+  const base::FilePath external_sub = external_dir.GetPath().AppendASCII("sub");
+  const base::FilePath external_keep = external_sub.AppendASCII("keep.txt");
+  ASSERT_TRUE(base::CreateDirectory(external_sub));
+  ASSERT_TRUE(base::WriteFile(external_keep, "keep"));
+  const base::FilePath root_symlink = partial_root.AppendASCII("symlink_app");
+  const base::FilePath hash_symlink =
+      GetPartialDownloadAppDir(cache_root, "app_symlink_hash")
+          .AppendASCII("h_sym");
+  const base::FilePath part_symlink =
+      GetPartialDownloadAppDir(cache_root, "app_symlink_part")
+          .AppendASCII("h_part")
+          .Append(kPartialPayloadFileName);
+  ASSERT_TRUE(base::CreateDirectory(hash_symlink.DirName()));
+  ASSERT_TRUE(base::CreateDirectory(part_symlink.DirName()));
+  std::optional<ScopedDirLink> root_link =
+      ScopedDirLink::Create(root_symlink, external_dir.GetPath());
+  std::optional<ScopedDirLink> hash_link =
+      ScopedDirLink::Create(hash_symlink, external_dir.GetPath());
+  std::optional<ScopedDirLink> part_link =
+      ScopedDirLink::Create(part_symlink, external_dir.GetPath());
+  ASSERT_TRUE(root_link.has_value());
+  ASSERT_TRUE(hash_link.has_value());
+  ASSERT_TRUE(part_link.has_value());
+#endif  // BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_WIN)
+
+  CleanupStalePartialDownloads(cache_root, cutoff);
+
+  // Mixed app keeps its fresh hash dir and app dir, but removes the expired
+  // hash dir and stray file.
+  EXPECT_TRUE(base::PathExists(fresh_part));
+  EXPECT_TRUE(base::DirectoryExists(mixed_app_dir));
+  EXPECT_FALSE(base::PathExists(expired_in_mixed.DirName()));
+  EXPECT_FALSE(base::PathExists(stray_app_file));
+
+  // Fresh empty/missing dirs are preserved; expired/invalid ones are deleted.
+  EXPECT_TRUE(base::PathExists(fresh_empty_part));
+  EXPECT_TRUE(base::DirectoryExists(fresh_missing_part_dir));
+  EXPECT_FALSE(base::PathExists(expired_empty_part.DirName().DirName()));
+  EXPECT_FALSE(base::PathExists(expired_missing_part_dir.DirName()));
+  EXPECT_FALSE(base::PathExists(dir_named_part.DirName().DirName()));
+
+  // Stray files are removed and no-longer-needed parent dirs are pruned.
+  EXPECT_FALSE(base::PathExists(stray_root_file));
+  EXPECT_FALSE(base::PathExists(stray_only_app_dir));
+
+#if BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_WIN)
+  EXPECT_FALSE(base::IsLink(root_symlink));
+  EXPECT_FALSE(base::PathExists(root_symlink));
+  EXPECT_FALSE(base::PathExists(hash_symlink.DirName()));
+  EXPECT_FALSE(base::PathExists(part_symlink.DirName().DirName()));
+  EXPECT_TRUE(base::PathExists(external_keep));
+#endif  // BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_WIN)
+
+  // Once all remaining entries expire, `url_fetcher_partial` itself is pruned.
+  EXPECT_TRUE(base::DirectoryExists(partial_root));
+  CleanupStalePartialDownloads(cache_root, base::Time::Now() + base::Hours(1));
+  EXPECT_FALSE(base::PathExists(partial_root));
+}
+
+TEST(UpdateClientUtils, CleanupStalePartialDownloadsEmptyCacheRootDoesNothing) {
+  base::FilePath original_dir;
+  ASSERT_TRUE(base::GetCurrentDirectory(&original_dir));
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  ASSERT_TRUE(base::SetCurrentDirectory(temp_dir.GetPath()));
+  // Declared after `temp_dir` so CWD is restored before `temp_dir` deletes the
+  // directory (required on Windows).
+  base::ScopedClosureRunner restore_dir(base::BindOnce(
+      [](const base::FilePath& dir) {
+        EXPECT_TRUE(base::SetCurrentDirectory(dir));
+      },
+      original_dir));
+
+  const base::FilePath stray_file = temp_dir.GetPath()
+                                        .AppendASCII(kUrlFetcherPartialDir)
+                                        .AppendASCII("stray.txt");
+  ASSERT_TRUE(base::CreateDirectory(stray_file.DirName()));
+  ASSERT_TRUE(base::WriteFile(stray_file, "stray"));
+
+  CleanupStalePartialDownloads(base::FilePath(), base::Time::Max());
+  EXPECT_TRUE(base::PathExists(stray_file));
+}
+
+#if BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_WIN)
+TEST(UpdateClientUtils, CleanupStalePartialDownloadsSkipsLinkedRoot) {
+  base::ScopedTempDir cache_dir;
+  ASSERT_TRUE(cache_dir.CreateUniqueTempDir());
+  base::ScopedTempDir external_dir;
+  ASSERT_TRUE(external_dir.CreateUniqueTempDir());
+  const base::FilePath cache_root = cache_dir.GetPath();
+  const base::FilePath partial_root =
+      cache_root.AppendASCII(kUrlFetcherPartialDir);
+  const base::Time cutoff = base::Time::Now() - kPartialDownloadTtl;
+  const base::Time expired_time = cutoff - base::Hours(1);
+
+  const base::FilePath external_part =
+      external_dir.GetPath().AppendASCII("app").AppendASCII("h1").Append(
+          kPartialPayloadFileName);
+  ASSERT_TRUE(base::CreateDirectory(external_part.DirName()));
+  ASSERT_TRUE(base::WriteFile(external_part, "expired"));
+  ASSERT_TRUE(base::TouchFile(external_part, expired_time, expired_time));
+
+  std::optional<ScopedDirLink> root_link =
+      ScopedDirLink::Create(partial_root, external_dir.GetPath());
+  ASSERT_TRUE(root_link.has_value());
+
+  CleanupStalePartialDownloads(cache_root, cutoff);
+  EXPECT_TRUE(base::IsLink(partial_root));
+  EXPECT_TRUE(base::PathExists(external_part));
+}
+#endif  // BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_WIN)
 
 }  // namespace update_client

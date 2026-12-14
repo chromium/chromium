@@ -11,6 +11,7 @@
 #include <array>
 #include <memory>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -25,6 +26,7 @@
 #include "base/functional/callback.h"
 #include "base/functional/function_ref.h"
 #include "base/json/json_file_value_serializer.h"
+#include "base/logging.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/path_service.h"
 #include "base/strings/string_number_conversions.h"
@@ -274,6 +276,112 @@ void CleanupDirectoriesOlderThan(const base::FilePath& dir,
           RetryFileOperation(&base::DeletePathRecursively, dir);
         }
       });
+}
+
+base::FilePath GetPartialDownloadAppDir(const base::FilePath& cache_root,
+                                        const std::string& app_id) {
+  if (cache_root.empty() || app_id.empty()) {
+    return base::FilePath();
+  }
+  // Hash `app_id` to a fixed-length lowercase hex directory name so any
+  // non-empty app ID is safe across platforms (no path separators, Windows
+  // reserved names, trailing dots/spaces, or case-insensitive collisions).
+  const std::array<uint8_t, crypto::hash::kSha256Size> digest =
+      crypto::hash::Sha256(app_id);
+  return cache_root.AppendASCII(kUrlFetcherPartialDir)
+      .AppendASCII(base::HexEncodeLower(base::span(digest).first<16>()));
+}
+
+void PurgePartialDownloads(const base::FilePath& cache_root,
+                           const std::string& app_id) {
+  const base::FilePath app_dir = GetPartialDownloadAppDir(cache_root, app_id);
+  if (app_dir.empty()) {
+    return;
+  }
+  const base::FilePath partial_root =
+      cache_root.AppendASCII(kUrlFetcherPartialDir);
+  if (base::IsLink(partial_root)) {
+    VLOG(1) << "Skipping partial download purge under symlinked root: "
+            << partial_root;
+    return;
+  }
+  if (base::IsLink(app_dir)) {
+    if (!RetryFileOperation(&base::DeleteFile, app_dir)) {
+      VLOG(1) << "Failed to remove partial download link: " << app_dir;
+    }
+  } else if (base::PathExists(app_dir)) {
+    if (!RetryFileOperation(&base::DeletePathRecursively, app_dir)) {
+      VLOG(1) << "Failed to purge partial download dir: " << app_dir;
+    }
+  }
+  if (base::DirectoryExists(partial_root) &&
+      !DeleteEmptyDirectory(partial_root)) {
+    VLOG(1) << "Failed to delete empty partial download root: " << partial_root;
+  }
+}
+
+void CleanupStalePartialDownloads(const base::FilePath& cache_root,
+                                  base::Time cutoff) {
+  if (cache_root.empty()) {
+    return;
+  }
+  const base::FilePath partial_root =
+      cache_root.AppendASCII(kUrlFetcherPartialDir);
+  if (base::IsLink(partial_root) || !base::DirectoryExists(partial_root)) {
+    return;
+  }
+  constexpr int kPartialCacheEnumTypes = base::FileEnumerator::FILES |
+                                         base::FileEnumerator::DIRECTORIES
+#if BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+                                         | base::FileEnumerator::SHOW_SYM_LINKS
+#endif
+      ;
+  base::FileEnumerator app_enum(partial_root, /*recursive=*/false,
+                                kPartialCacheEnumTypes);
+  for (base::FilePath app_entry = app_enum.Next(); !app_entry.empty();
+       app_entry = app_enum.Next()) {
+    if (base::IsLink(app_entry) || !app_enum.GetInfo().IsDirectory()) {
+      if (!base::DeleteFile(app_entry)) {
+        VLOG(1) << "Failed to delete unexpected partial cache entry: "
+                << app_entry;
+      }
+      continue;
+    }
+    base::FileEnumerator hash_enum(app_entry, /*recursive=*/false,
+                                   kPartialCacheEnumTypes);
+    for (base::FilePath hash_entry = hash_enum.Next(); !hash_entry.empty();
+         hash_entry = hash_enum.Next()) {
+      if (base::IsLink(hash_entry) || !hash_enum.GetInfo().IsDirectory()) {
+        if (!base::DeleteFile(hash_entry)) {
+          VLOG(1) << "Failed to delete unexpected partial hash entry: "
+                  << hash_entry;
+        }
+        continue;
+      }
+      const base::FilePath part_file =
+          hash_entry.Append(kPartialPayloadFileName);
+      bool should_delete = false;
+      if (base::IsLink(part_file)) {
+        should_delete = true;
+      } else if (base::File::Info info; base::GetFileInfo(part_file, &info)) {
+        should_delete = info.is_directory || info.last_modified < cutoff;
+      } else {
+        base::File::Info dir_info;
+        should_delete = !base::GetFileInfo(hash_entry, &dir_info) ||
+                        dir_info.last_modified < cutoff;
+      }
+      if (should_delete && !base::DeletePathRecursively(hash_entry)) {
+        VLOG(1) << "Failed to delete stale partial download dir: "
+                << hash_entry;
+      }
+    }
+    if (!DeleteEmptyDirectory(app_entry)) {
+      VLOG(1) << "Failed to delete empty partial app dir: " << app_entry;
+    }
+  }
+  if (!DeleteEmptyDirectory(partial_root)) {
+    VLOG(1) << "Failed to delete empty partial download root: " << partial_root;
+  }
 }
 
 }  // namespace update_client
