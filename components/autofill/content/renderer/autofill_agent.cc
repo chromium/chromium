@@ -777,36 +777,37 @@ AutofillAgent::FindFormAndFieldForFormControlElement(
 }
 
 void AutofillAgent::HidePopupOnScroll() {
+  auto notify_text_field_did_scroll = [this]() {
+    WebDocument document = GetDocument();
+    if (!document) {
+      return;
+    }
+    WebFormControlElement element =
+        document.FocusedElement().DynamicTo<WebFormControlElement>();
+    if (!element) {
+      return;
+    }
+    DCHECK(form_util::MaybeWasOwnedByFrame(element, unsafe_render_frame()));
+    if (std::optional<form_util::FormAndField> form_and_field =
+            FindFormAndFieldForFormControlElement(element,
+                                                  kDidChangeScrollOffsetImpl,
+                                                  /*form_cache=*/{})) {
+      auto& [form, field] = *form_and_field;
+      if (auto* autofill_driver = unsafe_autofill_driver()) {
+        autofill_driver->TextFieldDidScroll(form, field.renderer_id());
+      }
+    }
+  };
+
   if (!popup_state_.is_maybe_visible()) {
     return;
   }
-  if (config_.focus_requires_scroll) {
-    HidePopup();
-    return;
+  if (!config_.focus_requires_scroll) {
+    // This was added for WebView: crbug.com/40524622. Whether it's still useful
+    // is unclear.
+    // TODO(crbug.com/596318185): Remove this function (or fix the name).
+    notify_text_field_did_scroll();
   }
-  WebDocument document = GetDocument();
-  if (!document) {
-    return;
-  }
-  WebFormControlElement element =
-      document.FocusedElement().DynamicTo<WebFormControlElement>();
-  if (!element) {
-    return;
-  }
-
-  DCHECK(form_util::MaybeWasOwnedByFrame(element, unsafe_render_frame()));
-
-  if (std::optional<form_util::FormAndField> form_and_field =
-          FindFormAndFieldForFormControlElement(element,
-                                                kDidChangeScrollOffsetImpl,
-                                                /*form_cache=*/{})) {
-    auto& [form, field] = *form_and_field;
-    if (auto* autofill_driver = unsafe_autofill_driver()) {
-      autofill_driver->TextFieldDidScroll(form, field.renderer_id());
-    }
-  }
-
-  // Ignore subsequent scroll offset changes.
   HidePopup();
 }
 
