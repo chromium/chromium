@@ -10,11 +10,14 @@
 
 #include "base/check.h"
 #include "base/functional/bind.h"
+#include "base/time/time.h"
 #include "chrome/browser/ui/views/app_menu/app_menu_block_button.h"
 #include "chrome/browser/ui/views/chrome_layout_provider.h"
 #include "ui/actions/actions.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
+#include "ui/base/scoped_time.h"
 #include "ui/events/event.h"
+#include "ui/events/types/event_type.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/actions/action_view_controller.h"
 
@@ -52,7 +55,13 @@ AppMenuBlockView::AppMenuBlockView(
 
     button->SetCallback(base::BindRepeating(
         [](const ExecuteCommandCallback& callback, actions::ActionId id,
-           const ui::Event& event) { callback.Run(id, event.flags()); },
+           const ui::Event& event) {
+          const base::TimeTicks event_time =
+              event.type() == ui::EventType::kUnknown ? base::TimeTicks()
+                                                      : event.time_stamp();
+          ui::ScopedTime scoped_event_time(ui::kInputEventTime, event_time);
+          callback.Run(id, event.flags());
+        },
         execute_command_callback, action_id.value()));
 
     AddChildView(std::move(button));

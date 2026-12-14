@@ -45,6 +45,7 @@
 #include "ui/base/mojom/menu_source_type.mojom-shared.h"
 #include "ui/base/owned_window_anchor.h"
 #include "ui/base/ozone_buildflags.h"
+#include "ui/base/scoped_time.h"
 #include "ui/base/ui_base_types.h"
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
@@ -54,6 +55,7 @@
 #include "ui/events/event_handler.h"
 #include "ui/events/event_utils.h"
 #include "ui/events/keycodes/dom/dom_code.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/events/test/event_generator.h"
 #include "ui/events/types/event_type.h"
 #include "ui/gfx/geometry/point.h"
@@ -6420,6 +6422,172 @@ TEST_F(MenuControllerTest, SetSelectionDoesNotOverwriteReentrantSelection) {
 
   EXPECT_TRUE(selection_fired);
   EXPECT_EQ(third, pending_state_item());
+}
+
+namespace {
+
+class RecordingMenuDelegate : public test::TestMenuDelegate {
+ public:
+  using test::TestMenuDelegate::ExecuteCommand;
+
+  void ExecuteCommand(int id, int mouse_event_flags) override {
+    execute_command_event_time =
+        ui::ScopedTime::GetCurrent(ui::kInputEventTime);
+    MenuDelegate::ExecuteCommand(id, mouse_event_flags);
+  }
+
+  void OnMenuClosed(MenuItemView* menu) override {
+    on_menu_closed_event_time = ui::ScopedTime::GetCurrent(ui::kInputEventTime);
+    TestMenuDelegate::OnMenuClosed(menu);
+  }
+
+  base::TimeTicks execute_command_event_time;
+  base::TimeTicks on_menu_closed_event_time;
+};
+
+}  // namespace
+
+class MenuControllerInputEventTimeTest : public ViewsTestBase {
+ public:
+  void SetUp() override {
+    ViewsTestBase::SetUp();
+    owner_ = CreateTestWidget(Widget::InitParams::CLIENT_OWNS_WIDGET);
+    owner_->Show();
+    MenuController::TurnOffMenuSelectionHoldForTest();
+    root_ = std::make_unique<MenuItemView>(&delegate_);
+    item1_ = root_->AppendMenuItem(1, u"&One");
+    root_->AppendMenuItem(2, u"&Two");
+  }
+
+  void TearDown() override {
+    item1_ = nullptr;
+    runner_.reset();
+    root_.reset();
+    owner_.reset();
+    ViewsTestBase::TearDown();
+  }
+
+ protected:
+  void RunMenu() {
+    runner_ = std::make_unique<MenuRunner>(std::move(root_),
+                                           MenuRunner::HAS_MNEMONICS);
+    runner_->RunMenuAt(owner_.get(), /*button_controller=*/nullptr, gfx::Rect(),
+                       MenuAnchorPosition::kTopLeft,
+                       ui::mojom::MenuSourceType::kNone);
+    ASSERT_TRUE(runner_->IsRunning());
+  }
+
+  MenuController* controller() { return MenuController::GetActiveInstance(); }
+  SubmenuView* submenu() { return item1_->GetParentMenuItem()->GetSubmenu(); }
+
+  void PressKey(ui::KeyboardCode key_code, base::TimeTicks time_stamp) {
+    ui::KeyEvent key_event(ui::EventType::kKeyPressed, key_code, ui::EF_NONE,
+                           time_stamp);
+    controller()->OnWillDispatchKeyEvent(&key_event);
+  }
+
+  void ExpectExecutedWithTime(base::TimeTicks expected) {
+    views::test::WaitForMenuClosureAnimation();
+    EXPECT_FALSE(runner_->IsRunning());
+    EXPECT_EQ(1, delegate_.execute_command_id());
+    EXPECT_EQ(expected, delegate_.execute_command_event_time);
+    EXPECT_TRUE(ui::ScopedTime::GetCurrent(ui::kInputEventTime).is_null());
+  }
+
+  const base::TimeTicks event_time_ =
+      base::TimeTicks::Now() - base::Milliseconds(25);
+  std::unique_ptr<Widget> owner_;
+  RecordingMenuDelegate delegate_;
+  std::unique_ptr<MenuItemView> root_;
+  raw_ptr<MenuItemView> item1_ = nullptr;
+  std::unique_ptr<MenuRunner> runner_;
+#if BUILDFLAG(IS_MAC)
+  // test::WaitForMenuClosureAnimation() only completes the closure when
+  // animations are disabled.
+  MenuClosureAnimationMac::ScopedDisableAnimationsForTesting
+      disable_closure_animations_;
+#endif
+};
+
+TEST_F(MenuControllerInputEventTimeTest, MouseRelease) {
+  RunMenu();
+  const gfx::Point center = item1_->bounds().CenterPoint();
+  View* const source = submenu();
+  View* const root_view = source->GetWidget()->GetRootView();
+  const ui::MouseEvent press(ui::EventType::kMousePressed, center, center,
+                             event_time_ - base::Milliseconds(10),
+                             ui::EF_LEFT_MOUSE_BUTTON,
+                             ui::EF_LEFT_MOUSE_BUTTON);
+  controller()->OnMousePressed(submenu(),
+                               ui::MouseEvent(press, source, root_view));
+  const ui::MouseEvent release(ui::EventType::kMouseReleased, center, center,
+                               event_time_, ui::EF_LEFT_MOUSE_BUTTON,
+                               ui::EF_LEFT_MOUSE_BUTTON);
+  controller()->OnMouseReleased(submenu(),
+                                ui::MouseEvent(release, source, root_view));
+  ExpectExecutedWithTime(event_time_);
+}
+
+TEST_F(MenuControllerInputEventTimeTest, GestureTap) {
+  RunMenu();
+  const gfx::Point center = item1_->bounds().CenterPoint();
+  View* const source = submenu();
+  const ui::GestureEvent tap(
+      center.x(), center.y(), /*flags=*/0, event_time_,
+      ui::GestureEventDetails(ui::EventType::kGestureTap));
+  ui::GestureEvent converted(tap, source, source->GetWidget()->GetRootView());
+  controller()->OnGestureEvent(submenu(), &converted);
+  ExpectExecutedWithTime(event_time_);
+}
+
+TEST_F(MenuControllerInputEventTimeTest, KeyReturn) {
+  RunMenu();
+  PressKey(ui::VKEY_DOWN, event_time_ - base::Milliseconds(10));
+  PressKey(ui::VKEY_RETURN, event_time_);
+  ExpectExecutedWithTime(event_time_);
+}
+
+TEST_F(MenuControllerInputEventTimeTest, KeyMnemonic) {
+  if (MenuConfig::instance().all_menus_use_prefix_selection) {
+    GTEST_SKIP();
+  }
+  RunMenu();
+  ui::KeyEvent mnemonic = ui::KeyEvent::FromCharacter(
+      'o', ui::VKEY_UNKNOWN, ui::DomCode::NONE, ui::EF_NONE, event_time_);
+  controller()->OnWillDispatchKeyEvent(&mnemonic);
+  ExpectExecutedWithTime(event_time_);
+}
+
+TEST_F(MenuControllerInputEventTimeTest, KeyEscapeCancelClearsEventTime) {
+  RunMenu();
+  PressKey(ui::VKEY_ESCAPE, event_time_);
+  views::test::WaitForMenuClosureAnimation();
+  EXPECT_FALSE(runner_->IsRunning());
+  EXPECT_EQ(test::TestMenuDelegate::kInvalidExecuteCommandId,
+            delegate_.execute_command_id());
+  EXPECT_EQ(1, delegate_.on_menu_closed_called());
+  EXPECT_EQ(base::TimeTicks(), delegate_.on_menu_closed_event_time);
+  EXPECT_TRUE(ui::ScopedTime::GetCurrent(ui::kInputEventTime).is_null());
+}
+
+TEST_F(MenuControllerInputEventTimeTest, HotTrackedButtonKeyReturn) {
+  item1_->SetTitle({});
+  base::TimeTicks button_event_time;
+  base::TimeTicks button_scoped_time;
+  Button* const button = item1_->AddChildView(std::make_unique<LabelButton>(
+      base::BindLambdaForTesting([&](const ui::Event& event) {
+        button_event_time = event.time_stamp();
+        button_scoped_time = ui::ScopedTime::GetCurrent(ui::kInputEventTime);
+      }),
+      u"Action"));
+  button->SetFocusBehavior(View::FocusBehavior::ALWAYS);
+  RunMenu();
+  PressKey(ui::VKEY_DOWN, event_time_ - base::Milliseconds(10));
+  ASSERT_TRUE(button->IsHotTracked());
+  PressKey(ui::VKEY_RETURN, event_time_);
+  EXPECT_EQ(event_time_, button_event_time);
+  EXPECT_EQ(event_time_, button_scoped_time);
+  EXPECT_TRUE(ui::ScopedTime::GetCurrent(ui::kInputEventTime).is_null());
 }
 
 }  // namespace views

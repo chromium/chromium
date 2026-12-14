@@ -47,6 +47,7 @@
 #include "ui/base/models/menu_separator_types.h"
 #include "ui/base/mojom/menu_source_type.mojom.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
+#include "ui/base/scoped_time.h"
 #include "ui/base/window_open_disposition_utils.h"
 #include "ui/color/color_id.h"
 #include "ui/color/color_provider.h"
@@ -204,6 +205,8 @@ actions::ActionInvocationContext BuildActionInvocationContext(
       .SetProperty(kSidePanelOpenTriggerKey,
                    static_cast<std::underlying_type_t<SidePanelOpenTrigger>>(
                        SidePanelOpenTrigger::kAppMenu))
+      .SetProperty(chrome::kActionInvocationEventTimeKey,
+                   ui::ScopedTime::GetCurrent(ui::kInputEventTime))
       .Build();
 }
 

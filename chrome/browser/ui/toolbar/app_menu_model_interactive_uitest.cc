@@ -16,6 +16,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "base/time/time.h"
 #include "base/types/optional_ref.h"
 #include "build/build_config.h"
 #include "chrome/app/vector_icons/vector_icons.h"
@@ -32,6 +33,7 @@
 #include "chrome/browser/ui/chrome_pages.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/ui_features.h"
+#include "chrome/browser/ui/waap/initial_webui_window_metrics_manager.h"
 #include "chrome/browser/web_applications/proto/web_app_install_state.pb.h"
 #include "chrome/browser/web_applications/test/web_app_icon_test_utils.h"
 #include "chrome/browser/web_applications/test/web_app_test_utils.h"
@@ -77,13 +79,17 @@
 #include "ui/base/interaction/element_tracker.h"
 #include "ui/base/interaction/expect_call_in_scope.h"
 #include "ui/base/interaction/interaction_sequence.h"
+#include "ui/base/interaction/interaction_test_util.h"
+#include "ui/base/interaction/interactive_test.h"
 #include "ui/base/interaction/state_observer.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_skia_operations.h"
 #include "ui/menus/simple_menu_model.h"
+#include "ui/views/controls/menu/menu_controller.h"
 #include "ui/views/controls/menu/menu_item_view.h"
+#include "ui/views/view_utils.h"
 #include "url/gurl.h"
 
 #if BUILDFLAG(IS_MAC)
@@ -827,6 +833,86 @@ IN_PROC_BROWSER_TEST_F(AppMenuModelOffersAndLoyaltyCardsInteractiveTest,
       "WrenchMenu.TimeToAction.ShowOffersAndLoyaltyCards", 1);
   histograms.ExpectBucketCount("WrenchMenu.MenuAction",
                                MENU_ACTION_SHOW_OFFERS_AND_LOYALTY_CARDS, 1);
+}
+
+class AppMenuTriggerTimeInteractiveTest
+    : public AppMenuModelInteractiveTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  AppMenuTriggerTimeInteractiveTest() {
+    feature_list_.InitWithFeatureState(features::kAppMenuGlowUp, GetParam());
+  }
+
+  void SetUpOnMainThread() override {
+    AppMenuModelInteractiveTest::SetUpOnMainThread();
+    views::MenuController::TurnOffMenuSelectionHoldForTest();
+  }
+
+ protected:
+  void ExpectNewEmptyWindowWithTriggerTime(
+      BrowserWindowInterface* new_browser) {
+    ASSERT_TRUE(new_browser);
+    auto* manager = InitialWebUIWindowMetricsManager::From(new_browser);
+    ASSERT_TRUE(manager);
+    EXPECT_EQ(waap::NewWindowCreationSource::kNewEmptyWindow,
+              manager->GetCreationSourceForTesting());
+    const base::TimeTicks trigger_time = manager->GetTriggerTimeForTesting();
+    EXPECT_FALSE(trigger_time.is_null());
+    EXPECT_LE(trigger_time, base::TimeTicks::Now());
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         AppMenuTriggerTimeInteractiveTest,
+                         testing::Bool());
+
+IN_PROC_BROWSER_TEST_P(AppMenuTriggerTimeInteractiveTest,
+                       NewWindowFromAppMenuRecordsTriggerTime) {
+  constexpr char kNewWindowMenuItem[] = "NewWindowMenuItem";
+  ui_test_utils::BrowserCreatedObserver browser_created_observer;
+
+  RunTestSequence(
+      PressButton(kToolbarAppMenuButtonElementId),
+      WaitForShow(AppMenuModel::kIncognitoMenuItem),
+      NameViewRelative(
+          AppMenuModel::kIncognitoMenuItem, kNewWindowMenuItem,
+          [](views::View* view) -> views::View* {
+            if (auto* menu_item =
+                    views::AsViewClass<views::MenuItemView>(view)) {
+              return menu_item->GetParentMenuItem()->GetMenuItemByID(
+                  IDC_NEW_WINDOW);
+            }
+            // `ActionAppMenu` lays out `kActionNewTab` [0], `kActionNewWindow`
+            // [1], and `kActionNewIncognitoWindow` (`kIncognitoMenuItem`) [2]
+            // as siblings in the first `AppMenuBlockView`; `kActionNewWindow`
+            // has no element identifier.
+            return view->parent()->children()[1].get();
+          }),
+      GetParam() ? PressButton(kNewWindowMenuItem, InputType::kMouse)
+                 : SelectMenuItem(kNewWindowMenuItem, InputType::kMouse));
+
+  BrowserWindowInterface* new_browser = browser_created_observer.Wait();
+  ExpectNewEmptyWindowWithTriggerTime(new_browser);
+  EXPECT_FALSE(new_browser->GetProfile()->IsOffTheRecord());
+}
+
+IN_PROC_BROWSER_TEST_P(AppMenuTriggerTimeInteractiveTest,
+                       NewIncognitoWindowFromAppMenuSetsTriggerTime) {
+  ui_test_utils::BrowserCreatedObserver browser_created_observer;
+
+  RunTestSequence(PressButton(kToolbarAppMenuButtonElementId),
+                  WaitForShow(AppMenuModel::kIncognitoMenuItem),
+                  GetParam() ? PressButton(AppMenuModel::kIncognitoMenuItem,
+                                           InputType::kMouse)
+                             : SelectMenuItem(AppMenuModel::kIncognitoMenuItem,
+                                              InputType::kMouse));
+
+  BrowserWindowInterface* new_browser = browser_created_observer.Wait();
+  ExpectNewEmptyWindowWithTriggerTime(new_browser);
+  EXPECT_TRUE(new_browser->GetProfile()->IsIncognitoProfile());
 }
 
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)

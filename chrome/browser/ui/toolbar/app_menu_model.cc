@@ -20,6 +20,7 @@
 #include "base/metrics/user_metrics.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/time/time.h"
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
@@ -56,6 +57,7 @@
 #include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ttc/core/ttc_keyed_service.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
+#include "chrome/browser/ui/actions/chrome_action_properties.h"
 #include "chrome/browser/ui/bookmarks/bookmark_utils.h"
 #include "chrome/browser/ui/browser_actions.h"
 #include "chrome/browser/ui/browser_commands.h"
@@ -166,6 +168,7 @@
 #include "ui/base/models/image_model.h"
 #include "ui/base/models/menu_separator_types.h"
 #include "ui/base/resource/resource_bundle.h"
+#include "ui/base/scoped_time.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/color/color_id.h"
 #include "ui/color/color_provider.h"
@@ -1318,6 +1321,9 @@ void AppMenuModel::ExecuteCommand(int command_id, int event_flags) {
 
   LogMenuMetrics(command_id);
 
+  const base::TimeTicks event_time =
+      ui::ScopedTime::GetCurrent(ui::kInputEventTime);
+
   switch (command_id) {
     case IDC_SHOW_BOOKMARK_SIDE_PANEL:
     case IDC_SHOW_HISTORY_CLUSTERS_SIDE_PANEL:
@@ -1331,13 +1337,24 @@ void AppMenuModel::ExecuteCommand(int command_id, int event_flags) {
                   static_cast<std::underlying_type_t<SidePanelOpenTrigger>>(
                       SidePanelOpenTrigger::kAppMenu))
               .Build();
+      if (!event_time.is_null()) {
+        context.SetProperty(chrome::kActionInvocationEventTimeKey, event_time);
+      }
       chrome::ExecuteCommandWithContext(browser_, command_id,
                                         std::move(context));
       break;
     }
 
     default:
-      chrome::ExecuteCommand(browser_, command_id);
+      if (!event_time.is_null()) {
+        chrome::ExecuteCommandWithContext(
+            browser_, command_id,
+            actions::ActionInvocationContext::Builder()
+                .SetProperty(chrome::kActionInvocationEventTimeKey, event_time)
+                .Build());
+      } else {
+        chrome::ExecuteCommand(browser_, command_id);
+      }
       break;
   }
 }
