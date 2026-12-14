@@ -3699,6 +3699,7 @@ if (is_chromeos) {
     deps = [
       "//chrome/browser/ash/accessibility:live_site_tests",
       "//chrome/test/base:interactive_ui_tests_runner",
+      "//chrome/test/base:testing_browser_process_impl",
     ]
   }
 }
