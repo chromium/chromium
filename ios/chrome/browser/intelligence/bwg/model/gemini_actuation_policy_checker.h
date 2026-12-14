@@ -25,14 +25,27 @@ namespace policy {
 class ManagementService;
 }  // namespace policy
 
-// Evaluates user settings (`kIOSBWGPageContentSetting`), account capability,
-// and enterprise policies (`GeminiActOnWebSettings`,
-// `GeminiActOnWebAllowedForURLs`, and `GeminiActOnWebBlockedForURLs`) for
-// Gemini web actuation on iOS.
+// Evaluates user settings (`kIOSBWGPageContentSetting`), account eligibility
+// (adult model-execution capability and Gemini Workspace policy), and
+// enterprise policies (`GeminiSettings` / `GenAiDefaultSettings`,
+// `GeminiActOnWebSettings`, `GeminiActOnWebAllowedForURLs`, and
+// `GeminiActOnWebBlockedForURLs`) for Gemini web actuation on iOS.
 class GeminiActuationPolicyChecker final
     : public actor::EnterprisePolicyChecker,
       public signin::IdentityManager::Observer {
  public:
+  // Result of the async Gemini Workspace policy check for the primary account.
+  // The checker starts in `kAllowed` (failing open while the async check is in
+  // flight, matching desktop).
+  enum class WorkspacePolicyState {
+    // Workspace policy allows Gemini for the primary account, or the async
+    // check has not resolved yet.
+    kAllowed,
+    // Workspace policy restricts Gemini for the primary account, blocking
+    // actuation even when URLs are enterprise-allowlisted.
+    kDisabled,
+  };
+
   // `pref_service` and `management_service` must be non-null and outlive this
   // checker. `identity_manager` must be non-null at construction; if it shuts
   // down earlier, this checker detaches and fails closed.
@@ -44,6 +57,13 @@ class GeminiActuationPolicyChecker final
   GeminiActuationPolicyChecker(const GeminiActuationPolicyChecker&) = delete;
   GeminiActuationPolicyChecker& operator=(const GeminiActuationPolicyChecker&) =
       delete;
+
+  // Updates the cached Gemini Workspace policy `state` (starting from
+  // `WorkspacePolicyState::kAllowed`) and notifies subscribers if eligibility
+  // changed. No-ops when `state` equals the current value. The owner is
+  // responsible for resetting this to `WorkspacePolicyState::kAllowed` on
+  // account changes.
+  void SetWorkspacePolicyState(WorkspacePolicyState state);
 
   // actor::EnterprisePolicyChecker:
   bool CanActOnWeb() const override;
@@ -68,9 +88,13 @@ class GeminiActuationPolicyChecker final
 
   std::optional<AccountInfo> GetPrimaryExtendedAccountInfo() const;
 
-  // Returns whether all non-URL user setting and account prerequisites allow
-  // actuation.
+  // Returns whether all non-URL user setting, account, Workspace policy, and
+  // Gemini enterprise policy prerequisites allow actuation.
   bool MeetsActuationPrerequisites() const;
+
+  // Returns whether Gemini is allowed by enterprise policy (`GeminiSettings`
+  // and `GenAiDefaultSettings`, mapped into `prefs::kGeminiEnabledByPolicy`).
+  bool IsGeminiAllowedByPolicy() const;
 
   // Returns whether the primary signed-in account explicitly grants
   // `can_use_model_execution_features()`. Fails closed when signed out,
@@ -80,14 +104,15 @@ class GeminiActuationPolicyChecker final
   // Returns whether the browser or profile is enterprise-managed.
   bool IsBrowserManaged() const;
 
-  // Returns whether the primary signed-in account is an enterprise account, or
-  // its hosted domain is not known yet (failing closed).
+  // Returns whether the primary signed-in account is an enterprise account
+  // (managed hosted domain or FlexOrg member). Fails open while the hosted
+  // domain and capabilities are unknown, matching desktop.
   bool IsEnterpriseAccount() const;
 
   // Returns whether `GeminiActOnWebSettings` allows actuation on URLs that are
-  // on neither URL list. Assumes the caller already checked
-  // `MeetsActuationPrerequisites()` and the unmanaged-browser enterprise
-  // fallback.
+  // on neither URL list. Unmanaged browsers always return true, matching
+  // desktop. Assumes the caller already checked `MeetsActuationPrerequisites()`
+  // and the unmanaged-browser enterprise fallback.
   bool IsActuationEnabledBySettings() const;
 
   raw_ptr<PrefService> pref_service_ = nullptr;
@@ -99,6 +124,8 @@ class GeminiActuationPolicyChecker final
                           signin::IdentityManager::Observer>
       identity_manager_observation_{this};
   CanActOnWebChangedCallbackList can_act_on_web_callbacks_;
+  // Cached result of the async Gemini Workspace policy check.
+  WorkspacePolicyState workspace_policy_state_ = WorkspacePolicyState::kAllowed;
   bool last_notified_can_act_on_web_ = false;
   // Tracked alongside `last_notified_can_act_on_web_` because
   // `ManagementService` exposes no observer for management-state transitions;

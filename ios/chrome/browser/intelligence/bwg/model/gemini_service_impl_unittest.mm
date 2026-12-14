@@ -8,10 +8,14 @@
 #import <optional>
 #import <string>
 #import <utility>
+#import <vector>
 
+#import "base/callback_list.h"
 #import "base/functional/bind.h"
 #import "base/functional/callback_helpers.h"
+#import "base/memory/raw_ptr.h"
 #import "base/memory/weak_ptr.h"
+#import "base/scoped_observation.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
@@ -24,7 +28,9 @@
 #import "components/signin/public/base/consent_level.h"
 #import "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
 #import "components/signin/public/identity_manager/account_info.h"
+#import "components/signin/public/identity_manager/identity_manager.h"
 #import "components/signin/public/identity_manager/identity_test_utils.h"
+#import "components/signin/public/identity_manager/primary_account_change_event.h"
 #import "components/signin/public/identity_manager/tribool.h"
 #import "components/sync/test/test_sync_service.h"
 #import "components/sync_preferences/testing_pref_service_syncable.h"
@@ -61,6 +67,39 @@
 #import "testing/platform_test.h"
 
 namespace {
+
+// Policy integer value for enabling `prefs::kGeminiActOnWebSettings`.
+constexpr int kGeminiActOnWebSettingsEnabled = 0;
+
+// Records `CanActOnWeb()` synchronously when `OnPrimaryAccountChanged()` fires
+// a `kSignin` `kSet` event.
+class SigninActuationEligibilityObserver
+    : public signin::IdentityManager::Observer {
+ public:
+  SigninActuationEligibilityObserver(
+      signin::IdentityManager* identity_manager,
+      actor::EnterprisePolicyChecker* policy_checker)
+      : policy_checker_(policy_checker) {
+    observation_.Observe(identity_manager);
+  }
+
+  std::optional<bool> can_act_on_signin() const { return can_act_on_signin_; }
+
+  void OnPrimaryAccountChanged(
+      const signin::PrimaryAccountChangeEvent& event) override {
+    if (event.GetEventTypeFor(signin::ConsentLevel::kSignin) ==
+        signin::PrimaryAccountChangeEvent::Type::kSet) {
+      can_act_on_signin_ = policy_checker_->CanActOnWeb();
+    }
+  }
+
+ private:
+  raw_ptr<actor::EnterprisePolicyChecker> policy_checker_ = nullptr;
+  base::ScopedObservation<signin::IdentityManager,
+                          signin::IdentityManager::Observer>
+      observation_{this};
+  std::optional<bool> can_act_on_signin_;
+};
 
 // Unconditionally creates an instance of GeminiServiceImpl.
 std::unique_ptr<KeyedService> BuildGeminiServiceImpl(ProfileIOS& profile) {
@@ -140,7 +179,7 @@ class GeminiServiceImplTest : public PlatformTest {
 
   // Sets the workspace eligibility.
   void SetWorkspaceEligibility(std::optional<bool> is_disabled) {
-    gemini_service_->is_disabled_by_gemini_policy_ = is_disabled;
+    gemini_service_->SetIsDisabledByGeminiPolicy(is_disabled);
   }
 
   void SetCapabilityForAccount(const CoreAccountId& account_id,
@@ -658,4 +697,176 @@ TEST_F(GeminiServiceImplTest, ActuationPolicyCheckerResetsOnShutdown) {
 
   EXPECT_EQ(nullptr, gemini_service_->GetActuationPolicyChecker());
   EXPECT_FALSE(weak_checker);
+}
+
+// Tests that `GeminiServiceImpl` forwards Gemini Workspace policy results to
+// its actuation policy checker for both consumer and managed accounts.
+TEST_F(GeminiServiceImplTest, ActuationPolicyCheckerReflectsWorkspacePolicy) {
+  SignInUnmanagedAccountWithCapability(signin::Tribool::kTrue);
+  actor::EnterprisePolicyChecker* consumer_checker =
+      gemini_service_->GetActuationPolicyChecker();
+  ASSERT_NE(nullptr, consumer_checker);
+  EXPECT_TRUE(consumer_checker->CanActOnWeb());
+
+  SetWorkspaceEligibility(/*is_disabled=*/true);
+  EXPECT_FALSE(consumer_checker->CanActOnWeb());
+
+  SetWorkspaceEligibility(/*is_disabled=*/false);
+  EXPECT_TRUE(consumer_checker->CanActOnWeb());
+
+  SignInManagedAccountWithCapability(signin::Tribool::kTrue);
+  policy::ScopedManagementServiceOverrideForTesting management_override(
+      policy::BrowserManagementServiceFactory::GetForProfile(profile_.get()),
+      policy::EnterpriseManagementAuthority::CLOUD);
+  profile_->GetTestingPrefService()->SetManagedPref(
+      prefs::kGeminiActOnWebSettings,
+      base::Value(kGeminiActOnWebSettingsEnabled));
+  actor::EnterprisePolicyChecker* managed_checker =
+      gemini_service_->GetActuationPolicyChecker();
+  ASSERT_NE(nullptr, managed_checker);
+
+  // Starts pending on a fresh managed profile, failing open to match desktop.
+  EXPECT_TRUE(managed_checker->CanActOnWeb());
+
+  SetWorkspaceEligibility(/*is_disabled=*/true);
+  EXPECT_FALSE(managed_checker->CanActOnWeb());
+
+  SetWorkspaceEligibility(/*is_disabled=*/false);
+  EXPECT_TRUE(managed_checker->CanActOnWeb());
+
+  // Resetting to pending after a restriction clears the block and fails open.
+  SetWorkspaceEligibility(/*is_disabled=*/true);
+  ASSERT_FALSE(managed_checker->CanActOnWeb());
+  SetWorkspaceEligibility(/*is_disabled=*/std::nullopt);
+  EXPECT_TRUE(managed_checker->CanActOnWeb());
+}
+
+// Tests that signing out clears a cached workspace restriction so a subsequent
+// consumer sign-in does not inherit the prior account's restriction.
+TEST_F(GeminiServiceImplTest,
+       ActuationPolicyCheckerResetsWorkspacePolicyOnSignOut) {
+  SignInUnmanagedAccountWithCapability(signin::Tribool::kTrue);
+  actor::EnterprisePolicyChecker* checker =
+      gemini_service_->GetActuationPolicyChecker();
+  ASSERT_NE(nullptr, checker);
+  SetWorkspaceEligibility(/*is_disabled=*/true);
+  ASSERT_FALSE(checker->CanActOnWeb());
+
+  auth_service_->SignOut(signin_metrics::ProfileSignout::kTest);
+  EXPECT_FALSE(checker->CanActOnWeb());
+
+  FakeSystemIdentity* second_identity = [FakeSystemIdentity fakeIdentity2];
+  fake_system_identity_manager()->AddIdentity(second_identity);
+  auth_service_->SignIn(second_identity,
+                        signin_metrics::AccessPoint::kStartPage);
+  SetCapabilityForAccount(
+      identity_manager_->GetPrimaryAccountId(signin::ConsentLevel::kSignin),
+      /*capability=*/true);
+
+  EXPECT_TRUE(checker->CanActOnWeb());
+}
+
+// Tests that a same-account refresh-token update preserves a cached workspace
+// restriction while the new eligibility check is in flight.
+TEST_F(GeminiServiceImplTest,
+       RefreshTokenUpdatePreservesCachedWorkspaceRestriction) {
+  SignInUnmanagedAccountWithCapability(signin::Tribool::kTrue);
+  actor::EnterprisePolicyChecker* checker =
+      gemini_service_->GetActuationPolicyChecker();
+  ASSERT_NE(nullptr, checker);
+  SetWorkspaceEligibility(/*is_disabled=*/true);
+  ASSERT_FALSE(checker->CanActOnWeb());
+
+  gemini_service_->OnRefreshTokenUpdatedForAccount(
+      identity_manager_->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin));
+
+  EXPECT_FALSE(checker->CanActOnWeb());
+  EXPECT_FALSE(gemini_service_->IsProfileEligibleForGemini());
+}
+
+// Tests that updating workspace policy after `Shutdown()` does not crash when
+// the actuation policy checker has already been reset.
+TEST_F(GeminiServiceImplTest, SetWorkspacePolicyAfterShutdownDoesNotCrash) {
+  gemini_service_->Shutdown();
+  ASSERT_EQ(nullptr, gemini_service_->GetActuationPolicyChecker());
+
+  SetWorkspaceEligibility(/*is_disabled=*/true);
+  EXPECT_EQ(nullptr, gemini_service_->GetActuationPolicyChecker());
+}
+
+// Tests that a non-`kSignin` primary account event for the same account does
+// not reset a cached workspace restriction or briefly fail open.
+TEST_F(GeminiServiceImplTest,
+       NonSigninPrimaryAccountEventPreservesCachedWorkspaceRestriction) {
+  SignInUnmanagedAccountWithCapability(signin::Tribool::kTrue);
+  actor::EnterprisePolicyChecker* checker =
+      gemini_service_->GetActuationPolicyChecker();
+  ASSERT_NE(nullptr, checker);
+  SetWorkspaceEligibility(/*is_disabled=*/true);
+  ASSERT_FALSE(checker->CanActOnWeb());
+
+  const CoreAccountInfo primary_account =
+      identity_manager_->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin);
+  const signin::PrimaryAccountChangeEvent::State signin_state(
+      primary_account, signin::ConsentLevel::kSignin);
+  const signin::PrimaryAccountChangeEvent non_signin_event(
+      signin_state, signin_state, signin_metrics::AccessPoint::kStartPage);
+  ASSERT_EQ(non_signin_event.GetEventTypeFor(signin::ConsentLevel::kSignin),
+            signin::PrimaryAccountChangeEvent::Type::kNone);
+
+  gemini_service_->OnPrimaryAccountChanged(non_signin_event);
+
+  EXPECT_FALSE(checker->CanActOnWeb());
+  EXPECT_FALSE(gemini_service_->IsProfileEligibleForGemini());
+}
+
+// Tests that switching accounts from a restricted account to an already-capable
+// account clears the cached workspace restriction before downstream observers
+// react and notifies `AddCanActOnWebChangedCallback()` with true once.
+TEST_F(GeminiServiceImplTest,
+       ActuationPolicyCheckerResetsWorkspacePolicyOnAccountSwitch) {
+  SignInUnmanagedAccountWithCapability(signin::Tribool::kTrue);
+  actor::EnterprisePolicyChecker* checker =
+      gemini_service_->GetActuationPolicyChecker();
+  ASSERT_NE(nullptr, checker);
+  SetWorkspaceEligibility(/*is_disabled=*/true);
+  ASSERT_FALSE(checker->CanActOnWeb());
+
+  FakeSystemIdentity* second_identity = [FakeSystemIdentity fakeIdentity2];
+  fake_system_identity_manager()->AddIdentity(second_identity);
+  AccountCapabilitiesTestMutator* second_mutator =
+      fake_system_identity_manager()->GetPendingCapabilitiesMutator(
+          second_identity);
+  second_mutator->set_can_use_model_execution_features(true);
+  second_mutator->set_can_use_gemini_in_chrome(true);
+
+  std::vector<bool> notifications;
+  base::CallbackListSubscription subscription =
+      checker->AddCanActOnWebChangedCallback(
+          base::BindRepeating([](std::vector<bool>* values,
+                                 bool can_act) { values->push_back(can_act); },
+                              &notifications));
+  SigninActuationEligibilityObserver observer(identity_manager_, checker);
+
+  {
+    base::ScopedClosureRunner batch =
+        identity_manager_->StartBatchOfPrimaryAccountChanges();
+    auth_service_->SignOut(signin_metrics::ProfileSignout::kTest);
+    // `SignOut()` reloads accounts into `IdentityManager`; flush async
+    // capability fetches so `second_identity` is already capable when `SignIn`
+    // fires `OnPrimaryAccountChanged()`.
+    fake_system_identity_manager()->WaitForServiceCallbacksToComplete();
+    ASSERT_EQ(identity_manager_
+                  ->FindExtendedAccountInfoByAccountId(
+                      CoreAccountId::FromGaiaId(second_identity.gaiaId))
+                  .GetAccountCapabilities()
+                  .can_use_model_execution_features(),
+              signin::Tribool::kTrue);
+    auth_service_->SignIn(second_identity,
+                          signin_metrics::AccessPoint::kStartPage);
+  }
+
+  EXPECT_EQ(observer.can_act_on_signin(), std::optional<bool>(true));
+  EXPECT_EQ(notifications, std::vector<bool>{true});
+  EXPECT_TRUE(checker->CanActOnWeb());
 }

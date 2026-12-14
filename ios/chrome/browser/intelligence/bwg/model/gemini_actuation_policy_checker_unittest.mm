@@ -26,6 +26,7 @@
 #import "components/signin/public/identity_manager/identity_test_environment.h"
 #import "components/signin/public/identity_manager/identity_test_utils.h"
 #import "components/signin/public/identity_manager/signin_constants.h"
+#import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "testing/gtest/include/gtest/gtest.h"
@@ -34,8 +35,12 @@
 
 namespace {
 
+using WorkspacePolicyState = GeminiActuationPolicyChecker::WorkspacePolicyState;
+
 constexpr int kPolicyEnabled = 0;
 constexpr int kPolicyDisabled = 1;
+constexpr char kAllowlistedHost[] = "allowed.example.com";
+constexpr char kAllowlistedUrl[] = "https://allowed.example.com/path";
 
 // Signs in a primary account on `identity_manager` with `email`, optional
 // `hosted_domain`, and optional `can_use_model_execution` capability. Assumes
@@ -91,6 +96,9 @@ class GeminiActuationPolicyCheckerTest : public PlatformTest {
         prefs::kGeminiActOnWebBlockedForURLs);
     pref_service_.registry()->RegisterBooleanPref(
         prefs::kIOSBWGPageContentSetting, true);
+    pref_service_.registry()->RegisterIntegerPref(
+        prefs::kGeminiEnabledByPolicy,
+        static_cast<int>(gemini::SettingsPolicy::kAllowed));
 
     SetUpPrimaryAccount(identity_test_env_.identity_manager());
     checker_ = std::make_unique<GeminiActuationPolicyChecker>(
@@ -110,6 +118,21 @@ class GeminiActuationPolicyCheckerTest : public PlatformTest {
                         hosted_domain, can_use_model_execution);
   }
 
+  // Enables `GeminiActOnWebSettings` as a managed pref, adds `kAllowlistedHost`
+  // to the allowlist, and waits until `checker_` evaluates `kAllowlistedUrl` as
+  // `kExplicitlyAllowed`.
+  bool EnablePolicyAndWaitForAllowlistedUrl() {
+    pref_service_.SetManagedPref(prefs::kGeminiActOnWebSettings,
+                                 base::Value(kPolicyEnabled));
+    pref_service_.SetList(prefs::kGeminiActOnWebAllowedForURLs,
+                          base::ListValue().Append(kAllowlistedHost));
+
+    return base::test::RunUntil([&]() {
+      return checker_->Evaluate(GURL(kAllowlistedUrl)) ==
+             actor::EnterprisePolicyUrlBlockReason::kExplicitlyAllowed;
+    });
+  }
+
   base::test::TaskEnvironment task_environment_;
   TestingPrefServiceSimple pref_service_;
   policy::ManagementService management_service_;
@@ -123,19 +146,25 @@ TEST_F(GeminiActuationPolicyCheckerTest, CanActOnWebDefaultEnabled) {
   EXPECT_TRUE(checker_->CanActOnWeb());
 }
 
-// Tests that `CanActOnWeb()` returns false when the default policy is disabled
-// and the allowlist is empty.
+// Tests that `CanActOnWeb()` returns false on a managed browser when the
+// default policy is disabled and the allowlist is empty.
 TEST_F(GeminiActuationPolicyCheckerTest,
        CanActOnWebDisabledWithEmptyAllowlist) {
-  pref_service_.SetInteger(prefs::kGeminiActOnWebSettings, kPolicyDisabled);
+  policy::ScopedManagementServiceOverrideForTesting management_override(
+      &management_service_, policy::EnterpriseManagementAuthority::CLOUD);
+  pref_service_.SetManagedPref(prefs::kGeminiActOnWebSettings,
+                               base::Value(kPolicyDisabled));
   EXPECT_FALSE(checker_->CanActOnWeb());
 }
 
-// Tests that `CanActOnWeb()` returns true when the default policy is disabled
-// but the allowlist is non-empty.
+// Tests that `CanActOnWeb()` returns true on a managed browser when the default
+// policy is disabled but the allowlist is non-empty.
 TEST_F(GeminiActuationPolicyCheckerTest,
        CanActOnWebDisabledWithNonEmptyAllowlist) {
-  pref_service_.SetInteger(prefs::kGeminiActOnWebSettings, kPolicyDisabled);
+  policy::ScopedManagementServiceOverrideForTesting management_override(
+      &management_service_, policy::EnterpriseManagementAuthority::CLOUD);
+  pref_service_.SetManagedPref(prefs::kGeminiActOnWebSettings,
+                               base::Value(kPolicyDisabled));
   pref_service_.SetList(prefs::kGeminiActOnWebAllowedForURLs,
                         base::ListValue().Append("allowed.example.com"));
   EXPECT_TRUE(checker_->CanActOnWeb());
@@ -154,17 +183,23 @@ TEST_F(GeminiActuationPolicyCheckerTest, GetWeakPtrInvalidatesOnDestruction) {
 }
 
 // Tests that subscribers to `AddCanActOnWebChangedCallback()` are notified
-// when `CanActOnWeb()` flips between true and false.
+// when `CanActOnWeb()` flips between true and false on a managed browser.
 TEST_F(GeminiActuationPolicyCheckerTest,
        CanActOnWebChangedCallbackNotifiesOnChange) {
+  policy::ScopedManagementServiceOverrideForTesting management_override(
+      &management_service_, policy::EnterpriseManagementAuthority::CLOUD);
+  pref_service_.SetManagedPref(prefs::kGeminiActOnWebSettings,
+                               base::Value(kPolicyEnabled));
   base::test::TestFuture<bool> future;
   base::CallbackListSubscription subscription =
       checker_->AddCanActOnWebChangedCallback(future.GetRepeatingCallback());
 
-  pref_service_.SetInteger(prefs::kGeminiActOnWebSettings, kPolicyDisabled);
+  pref_service_.SetManagedPref(prefs::kGeminiActOnWebSettings,
+                               base::Value(kPolicyDisabled));
   EXPECT_FALSE(future.Take());
 
-  pref_service_.SetInteger(prefs::kGeminiActOnWebSettings, kPolicyEnabled);
+  pref_service_.SetManagedPref(prefs::kGeminiActOnWebSettings,
+                               base::Value(kPolicyEnabled));
   EXPECT_TRUE(future.Take());
 }
 
@@ -208,11 +243,14 @@ TEST_F(GeminiActuationPolicyCheckerTest, EvaluateBlocklistAndAllowlist) {
             actor::EnterprisePolicyUrlBlockReason::kNotBlocked);
 }
 
-// Tests that when `GeminiActOnWebSettings` is disabled, `Evaluate()` blocks
-// unlisted URLs while still allowing URLs on the allowlist.
+// Tests that when `GeminiActOnWebSettings` is disabled on a managed browser,
+// `Evaluate()` blocks unlisted URLs while still allowing URLs on the allowlist.
 TEST_F(GeminiActuationPolicyCheckerTest,
        EvaluateDisableByDefaultAllowsOnlyAllowListedUrls) {
-  pref_service_.SetInteger(prefs::kGeminiActOnWebSettings, kPolicyDisabled);
+  policy::ScopedManagementServiceOverrideForTesting management_override(
+      &management_service_, policy::EnterpriseManagementAuthority::CLOUD);
+  pref_service_.SetManagedPref(prefs::kGeminiActOnWebSettings,
+                               base::Value(kPolicyDisabled));
   pref_service_.SetList(prefs::kGeminiActOnWebAllowedForURLs,
                         base::ListValue().Append("allowed.example.com"));
 
@@ -331,16 +369,16 @@ TEST_F(GeminiActuationPolicyCheckerTest, ConsumerAccountIsEnabledByDefault) {
   EXPECT_TRUE(checker_->CanActOnWeb());
 }
 
-// Tests that an adult account whose hosted domain is not known yet fails closed
-// as an enterprise account until its hosted domain resolves to a consumer one.
+// Tests that an adult account whose hosted domain is not known yet fails open
+// (matching desktop) until its hosted domain resolves to an enterprise domain.
 TEST_F(GeminiActuationPolicyCheckerTest,
-       AccountWithUnknownHostedDomainFailsClosedUntilResolved) {
+       AccountWithUnknownHostedDomainFailsOpenUntilEnterpriseResolved) {
   SignIn("bar@example.com", /*hosted_domain=*/"",
          /*can_use_model_execution=*/true);
 
-  EXPECT_FALSE(checker_->CanActOnWeb());
+  EXPECT_TRUE(checker_->CanActOnWeb());
   EXPECT_EQ(checker_->Evaluate(GURL("https://example.com/page")),
-            actor::EnterprisePolicyUrlBlockReason::kExplicitlyBlocked);
+            actor::EnterprisePolicyUrlBlockReason::kNotBlocked);
 
   base::test::TestFuture<bool> future;
   base::CallbackListSubscription subscription =
@@ -351,11 +389,13 @@ TEST_F(GeminiActuationPolicyCheckerTest,
               signin::ConsentLevel::kSignin));
   identity_test_env_.UpdateAccountInfoForAccount(
       AccountInfo::Builder(account_info)
-          .SetHostedDomain(signin::constants::kNoHostedDomainFound)
+          .SetHostedDomain("example.com")
           .Build());
 
-  EXPECT_TRUE(future.Take());
-  EXPECT_TRUE(checker_->CanActOnWeb());
+  EXPECT_FALSE(future.Take());
+  EXPECT_FALSE(checker_->CanActOnWeb());
+  EXPECT_EQ(checker_->Evaluate(GURL("https://example.com/page")),
+            actor::EnterprisePolicyUrlBlockReason::kExplicitlyBlocked);
 }
 
 // Tests that signed-out users are blocked before policy or URL allowlists.
@@ -516,10 +556,14 @@ TEST_F(GeminiActuationPolicyCheckerTest,
 }
 
 // Tests that subscribers are notified synchronously when the allowlist pref
-// transitions between empty and non-empty while the default policy is disabled.
+// transitions between empty and non-empty while the default policy is disabled
+// on a managed browser.
 TEST_F(GeminiActuationPolicyCheckerTest,
        NotifiesSynchronouslyWhenAllowlistPrefChanges) {
-  pref_service_.SetInteger(prefs::kGeminiActOnWebSettings, kPolicyDisabled);
+  policy::ScopedManagementServiceOverrideForTesting management_override(
+      &management_service_, policy::EnterpriseManagementAuthority::CLOUD);
+  pref_service_.SetManagedPref(prefs::kGeminiActOnWebSettings,
+                               base::Value(kPolicyDisabled));
   base::test::TestFuture<bool> future;
   base::CallbackListSubscription subscription =
       checker_->AddCanActOnWebChangedCallback(future.GetRepeatingCallback());
@@ -711,19 +755,12 @@ TEST_F(GeminiActuationPolicyCheckerTest,
 // even when enterprise policy is enabled and the URL is allowlisted.
 TEST_F(GeminiActuationPolicyCheckerTest,
        PageContentSettingDisabledBlocksEvenWithAllowlist) {
-  pref_service_.SetManagedPref(prefs::kGeminiActOnWebSettings,
-                               base::Value(kPolicyEnabled));
-  pref_service_.SetList(prefs::kGeminiActOnWebAllowedForURLs,
-                        base::ListValue().Append("allowed.example.com"));
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return checker_->Evaluate(GURL("https://allowed.example.com/path")) ==
-           actor::EnterprisePolicyUrlBlockReason::kExplicitlyAllowed;
-  }));
+  ASSERT_TRUE(EnablePolicyAndWaitForAllowlistedUrl());
 
   pref_service_.SetBoolean(prefs::kIOSBWGPageContentSetting, false);
 
   EXPECT_FALSE(checker_->CanActOnWeb());
-  EXPECT_EQ(checker_->Evaluate(GURL("https://allowed.example.com/path")),
+  EXPECT_EQ(checker_->Evaluate(GURL(kAllowlistedUrl)),
             actor::EnterprisePolicyUrlBlockReason::kExplicitlyBlocked);
 }
 
@@ -747,10 +784,14 @@ TEST_F(GeminiActuationPolicyCheckerTest,
 }
 
 // Tests that re-enabling page content sharing does not enable actuation or
-// emit a notification while enterprise policy disables actuation.
+// emit a notification while enterprise policy disables actuation on a managed
+// browser.
 TEST_F(GeminiActuationPolicyCheckerTest,
        ReenablingPageContentSettingRespectsDisabledEnterprisePolicy) {
-  pref_service_.SetInteger(prefs::kGeminiActOnWebSettings, kPolicyDisabled);
+  policy::ScopedManagementServiceOverrideForTesting management_override(
+      &management_service_, policy::EnterpriseManagementAuthority::CLOUD);
+  pref_service_.SetManagedPref(prefs::kGeminiActOnWebSettings,
+                               base::Value(kPolicyDisabled));
   pref_service_.SetBoolean(prefs::kIOSBWGPageContentSetting, false);
   ASSERT_FALSE(checker_->CanActOnWeb());
 
@@ -763,6 +804,184 @@ TEST_F(GeminiActuationPolicyCheckerTest,
 
   EXPECT_EQ(0, call_count);
   EXPECT_FALSE(checker_->CanActOnWeb());
+}
+
+// Tests that a restricted Gemini Workspace policy blocks actuation even with an
+// allowlist and notifies subscribers on change.
+TEST_F(GeminiActuationPolicyCheckerTest,
+       WorkspacePolicyRestrictedBlocksEvenWithAllowlist) {
+  ASSERT_TRUE(EnablePolicyAndWaitForAllowlistedUrl());
+  ASSERT_TRUE(checker_->CanActOnWeb());
+
+  base::test::TestFuture<bool> future;
+  base::CallbackListSubscription subscription =
+      checker_->AddCanActOnWebChangedCallback(future.GetRepeatingCallback());
+
+  checker_->SetWorkspacePolicyState(WorkspacePolicyState::kDisabled);
+  ASSERT_TRUE(future.IsReady());
+  EXPECT_FALSE(future.Take());
+  EXPECT_FALSE(checker_->CanActOnWeb());
+  EXPECT_EQ(checker_->Evaluate(GURL(kAllowlistedUrl)),
+            actor::EnterprisePolicyUrlBlockReason::kExplicitlyBlocked);
+
+  checker_->SetWorkspacePolicyState(WorkspacePolicyState::kAllowed);
+  ASSERT_TRUE(future.IsReady());
+  EXPECT_TRUE(future.Take());
+  EXPECT_TRUE(checker_->CanActOnWeb());
+  EXPECT_EQ(checker_->Evaluate(GURL(kAllowlistedUrl)),
+            actor::EnterprisePolicyUrlBlockReason::kExplicitlyAllowed);
+}
+
+// Tests that an enterprise account fails open while the Gemini Workspace policy
+// check has not resolved yet (matching desktop), then blocks and notifies when
+// disabled.
+TEST_F(GeminiActuationPolicyCheckerTest,
+       WorkspacePolicyAllowsEnterpriseAccountUntilDisabled) {
+  policy::ScopedManagementServiceOverrideForTesting management_override(
+      &management_service_, policy::EnterpriseManagementAuthority::CLOUD);
+  pref_service_.SetManagedPref(prefs::kGeminiActOnWebSettings,
+                               base::Value(kPolicyEnabled));
+  SignIn("foo@example.com", "example.com");
+
+  EXPECT_TRUE(checker_->CanActOnWeb());
+  EXPECT_EQ(checker_->Evaluate(GURL("https://example.com/page")),
+            actor::EnterprisePolicyUrlBlockReason::kNotBlocked);
+
+  base::test::TestFuture<bool> future;
+  base::CallbackListSubscription subscription =
+      checker_->AddCanActOnWebChangedCallback(future.GetRepeatingCallback());
+
+  checker_->SetWorkspacePolicyState(WorkspacePolicyState::kDisabled);
+  ASSERT_TRUE(future.IsReady());
+  EXPECT_FALSE(future.Take());
+  EXPECT_FALSE(checker_->CanActOnWeb());
+  EXPECT_EQ(checker_->Evaluate(GURL("https://example.com/page")),
+            actor::EnterprisePolicyUrlBlockReason::kExplicitlyBlocked);
+
+  checker_->SetWorkspacePolicyState(WorkspacePolicyState::kAllowed);
+  ASSERT_TRUE(future.IsReady());
+  EXPECT_TRUE(future.Take());
+  EXPECT_TRUE(checker_->CanActOnWeb());
+  EXPECT_EQ(checker_->Evaluate(GURL("https://example.com/page")),
+            actor::EnterprisePolicyUrlBlockReason::kNotBlocked);
+}
+
+// Tests that `SetWorkspacePolicyState()` does not notify subscribers when the
+// state is unchanged.
+TEST_F(GeminiActuationPolicyCheckerTest,
+       WorkspacePolicyStateDeduplicatesUnchangedEligibility) {
+  ASSERT_TRUE(checker_->CanActOnWeb());
+  int call_count = 0;
+  base::CallbackListSubscription subscription =
+      checker_->AddCanActOnWebChangedCallback(base::BindRepeating(
+          [](int* count, bool) { ++(*count); }, &call_count));
+
+  checker_->SetWorkspacePolicyState(WorkspacePolicyState::kAllowed);
+  EXPECT_EQ(0, call_count);
+  EXPECT_TRUE(checker_->CanActOnWeb());
+
+  checker_->SetWorkspacePolicyState(WorkspacePolicyState::kDisabled);
+  checker_->SetWorkspacePolicyState(WorkspacePolicyState::kDisabled);
+  EXPECT_EQ(1, call_count);
+  EXPECT_FALSE(checker_->CanActOnWeb());
+}
+
+// Tests that disabling Gemini by enterprise policy (`kGeminiEnabledByPolicy`,
+// populated from `GeminiSettings` / `GenAiDefaultSettings`) blocks actuation
+// even when the URL is allowlisted, and re-allowing restores actuation.
+TEST_F(GeminiActuationPolicyCheckerTest,
+       GeminiPolicyDisabledBlocksEvenWithAllowlist) {
+  ASSERT_TRUE(EnablePolicyAndWaitForAllowlistedUrl());
+
+  pref_service_.SetInteger(
+      prefs::kGeminiEnabledByPolicy,
+      static_cast<int>(gemini::SettingsPolicy::kNotAllowed));
+
+  EXPECT_FALSE(checker_->CanActOnWeb());
+  EXPECT_EQ(checker_->Evaluate(GURL(kAllowlistedUrl)),
+            actor::EnterprisePolicyUrlBlockReason::kExplicitlyBlocked);
+
+  pref_service_.SetInteger(prefs::kGeminiEnabledByPolicy,
+                           static_cast<int>(gemini::SettingsPolicy::kAllowed));
+
+  EXPECT_TRUE(checker_->CanActOnWeb());
+  EXPECT_EQ(checker_->Evaluate(GURL(kAllowlistedUrl)),
+            actor::EnterprisePolicyUrlBlockReason::kExplicitlyAllowed);
+}
+
+// Tests that subscribers are notified synchronously when
+// `prefs::kGeminiEnabledByPolicy` toggles between disallowed and allowed.
+TEST_F(GeminiActuationPolicyCheckerTest, NotifiesWhenGeminiPolicyChanges) {
+  base::test::TestFuture<bool> future;
+  base::CallbackListSubscription subscription =
+      checker_->AddCanActOnWebChangedCallback(future.GetRepeatingCallback());
+
+  pref_service_.SetInteger(
+      prefs::kGeminiEnabledByPolicy,
+      static_cast<int>(gemini::SettingsPolicy::kNotAllowed));
+  ASSERT_TRUE(future.IsReady());
+  EXPECT_FALSE(future.Take());
+  EXPECT_FALSE(checker_->CanActOnWeb());
+
+  pref_service_.SetInteger(prefs::kGeminiEnabledByPolicy,
+                           static_cast<int>(gemini::SettingsPolicy::kAllowed));
+  ASSERT_TRUE(future.IsReady());
+  EXPECT_TRUE(future.Take());
+  EXPECT_TRUE(checker_->CanActOnWeb());
+}
+
+// Tests that an unmanaged browser with a consumer account ignores
+// `GeminiActOnWebSettings` disabled (matching desktop), while still honoring
+// explicit URL blocklists.
+TEST_F(GeminiActuationPolicyCheckerTest,
+       UnmanagedBrowserIgnoresActOnWebDisabledPolicy) {
+  pref_service_.SetManagedPref(prefs::kGeminiActOnWebSettings,
+                               base::Value(kPolicyDisabled));
+  pref_service_.SetList(prefs::kGeminiActOnWebBlockedForURLs,
+                        base::ListValue().Append("blocked.example.com"));
+
+  EXPECT_TRUE(checker_->CanActOnWeb());
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return checker_->Evaluate(GURL("https://blocked.example.com/path")) ==
+           actor::EnterprisePolicyUrlBlockReason::kExplicitlyBlocked;
+  }));
+  EXPECT_EQ(checker_->Evaluate(GURL("https://example.com/page")),
+            actor::EnterprisePolicyUrlBlockReason::kNotBlocked);
+}
+
+// Tests that a FlexOrg account (no hosted domain, but
+// `is_subject_to_enterprise_features` true) is treated as an enterprise account
+// on an unmanaged browser and notifies subscribers when the capability updates.
+TEST_F(GeminiActuationPolicyCheckerTest,
+       FlexOrgAccountIsTreatedAsEnterpriseAccount) {
+  ASSERT_TRUE(EnablePolicyAndWaitForAllowlistedUrl());
+  ASSERT_TRUE(checker_->CanActOnWeb());
+
+  base::test::TestFuture<bool> future;
+  base::CallbackListSubscription subscription =
+      checker_->AddCanActOnWebChangedCallback(future.GetRepeatingCallback());
+
+  AccountInfo account_info =
+      identity_test_env_.identity_manager()->FindExtendedAccountInfo(
+          identity_test_env_.identity_manager()->GetPrimaryAccountInfo(
+              signin::ConsentLevel::kSignin));
+  AccountCapabilitiesTestMutator mutator(&account_info);
+  mutator.set_is_subject_to_enterprise_features(true);
+  identity_test_env_.UpdateAccountInfoForAccount(account_info);
+
+  ASSERT_TRUE(future.IsReady());
+  EXPECT_FALSE(future.Take());
+  EXPECT_FALSE(checker_->CanActOnWeb());
+  EXPECT_EQ(checker_->Evaluate(GURL(kAllowlistedUrl)),
+            actor::EnterprisePolicyUrlBlockReason::kExplicitlyBlocked);
+
+  // On a managed browser with admin-enabled `GeminiActOnWebSettings`, a FlexOrg
+  // account can act on the web.
+  policy::ScopedManagementServiceOverrideForTesting management_override(
+      &management_service_, policy::EnterpriseManagementAuthority::CLOUD);
+  EXPECT_TRUE(checker_->CanActOnWeb());
+  EXPECT_EQ(checker_->Evaluate(GURL(kAllowlistedUrl)),
+            actor::EnterprisePolicyUrlBlockReason::kExplicitlyAllowed);
 }
 
 }  // namespace

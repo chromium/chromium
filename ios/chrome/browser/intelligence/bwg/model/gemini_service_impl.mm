@@ -15,6 +15,7 @@
 #import "components/prefs/pref_service.h"
 #import "components/signin/public/base/consent_level.h"
 #import "components/signin/public/identity_manager/identity_manager.h"
+#import "components/signin/public/identity_manager/primary_account_change_event.h"
 #import "components/signin/public/identity_manager/tribool.h"
 #import "google_apis/gaia/google_service_auth_error.h"
 #import "ios/chrome/app/tests_hook.h"
@@ -46,6 +47,9 @@ GeminiServiceImpl::GeminiServiceImpl(
   CHECK(local_state);
   auth_service_ = auth_service;
   identity_manager_ = identity_manager;
+  // Observe `identity_manager_` before constructing `actuation_policy_checker_`
+  // so `OnPrimaryAccountChanged` resets or synchronously updates the workspace
+  // policy state before the checker reacts to the same account event.
   identity_manager_observation_.Observe(identity_manager_);
   pref_service_ = pref_service;
   profile_management_service_ = profile_management_service;
@@ -159,9 +163,21 @@ actor::EnterprisePolicyChecker* GeminiServiceImpl::GetActuationPolicyChecker() {
 
 void GeminiServiceImpl::OnPrimaryAccountChanged(
     const signin::PrimaryAccountChangeEvent& event) {
+  const bool signin_account_changed =
+      event.GetEventTypeFor(signin::ConsentLevel::kSignin) !=
+      signin::PrimaryAccountChangeEvent::Type::kNone;
+  if (!signin_account_changed) {
+    return;
+  }
+
   // Only check eligibility if the user is signed in. If they signed out,
   // clear any cached workspace policy status.
   if (auth_service_ && auth_service_->HasPrimaryIdentity()) {
+    // Clear any prior account's cached workspace policy before re-checking.
+    // Same-account re-checks in `OnRefreshTokenUpdatedForAccount` intentionally
+    // keep the prior result until the new RPC completes so a restricted account
+    // does not briefly fail open.
+    SetIsDisabledByGeminiPolicy(std::nullopt);
     CheckGeminiEnterpriseEligibility();
   } else {
     // Invalidate any pending callbacks since the user has signed out.
@@ -243,8 +259,6 @@ void GeminiServiceImpl::CheckGeminiEnterpriseEligibility() {
 
   eligibility_weak_ptr_factory_.InvalidateWeakPtrs();
 
-  SetIsDisabledByGeminiPolicy(std::nullopt);
-
   ios::provider::CheckGeminiEligibility(
       auth_service_, base::CallbackToBlock(base::BindOnce(
                          &GeminiServiceImpl::OnGeminiEligibilityResult,
@@ -306,6 +320,13 @@ void GeminiServiceImpl::SetIsDisabledByGeminiPolicy(
     return;
   }
   is_disabled_by_gemini_policy_ = disabled;
+  if (actuation_policy_checker_) {
+    using WorkspacePolicyState =
+        GeminiActuationPolicyChecker::WorkspacePolicyState;
+    actuation_policy_checker_->SetWorkspacePolicyState(
+        disabled.value_or(false) ? WorkspacePolicyState::kDisabled
+                                 : WorkspacePolicyState::kAllowed);
+  }
   for (auto& observer : observers_) {
     observer.OnGeminiEligibilityChanged();
   }

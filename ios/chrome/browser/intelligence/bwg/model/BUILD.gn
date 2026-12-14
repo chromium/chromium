@@ -277,6 +277,7 @@ source_set("gemini_actuation_policy_checker") {
     "//components/policy/core/common",
     "//components/signin/public/base",
     "//ios/chrome/browser/intelligence/bwg/utils:feature_availability",
+    "//ios/chrome/browser/intelligence/bwg/utils:prefs",
     "//ios/chrome/browser/intelligence/features",
     "//ios/chrome/browser/shared/model/prefs:pref_names",
     "//url",

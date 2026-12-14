@@ -17,6 +17,7 @@
 #import "components/signin/public/identity_manager/primary_account_change_event.h"
 #import "components/signin/public/identity_manager/tribool.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_feature_availability.h"
+#import "ios/chrome/browser/intelligence/bwg/utils/gemini_prefs.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "url/gurl.h"
@@ -48,7 +49,7 @@ GeminiActuationPolicyChecker::GeminiActuationPolicyChecker(
   // synchronously without waiting for the blocklist's background rebuild.
   pref_change_registrar_.AddMultiple(
       {prefs::kGeminiActOnWebSettings, prefs::kGeminiActOnWebAllowedForURLs,
-       prefs::kIOSBWGPageContentSetting},
+       prefs::kIOSBWGPageContentSetting, prefs::kGeminiEnabledByPolicy},
       base::BindRepeating(
           &GeminiActuationPolicyChecker::OnEligibilityInputChanged,
           weak_ptr_factory_.GetWeakPtr()));
@@ -59,6 +60,19 @@ GeminiActuationPolicyChecker::GeminiActuationPolicyChecker(
 
 GeminiActuationPolicyChecker::~GeminiActuationPolicyChecker() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+}
+
+#pragma mark - Public
+
+void GeminiActuationPolicyChecker::SetWorkspacePolicyState(
+    WorkspacePolicyState state) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (workspace_policy_state_ == state) {
+    return;
+  }
+
+  workspace_policy_state_ = state;
+  OnEligibilityInputChanged();
 }
 
 #pragma mark - actor::EnterprisePolicyChecker
@@ -225,7 +239,13 @@ GeminiActuationPolicyChecker::GetPrimaryExtendedAccountInfo() const {
 
 bool GeminiActuationPolicyChecker::MeetsActuationPrerequisites() const {
   return pref_service_->GetBoolean(prefs::kIOSBWGPageContentSetting) &&
+         IsGeminiAllowedByPolicy() &&
+         workspace_policy_state_ == WorkspacePolicyState::kAllowed &&
          HasAdultCapability();
+}
+
+bool GeminiActuationPolicyChecker::IsGeminiAllowedByPolicy() const {
+  return gemini::GeminiAllowedByPolicy(pref_service_);
 }
 
 bool GeminiActuationPolicyChecker::HasAdultCapability() const {
@@ -249,13 +269,16 @@ bool GeminiActuationPolicyChecker::IsEnterpriseAccount() const {
     return false;
   }
 
-  return account_info->IsManaged() != signin::Tribool::kFalse;
+  return account_info->IsManaged() == signin::Tribool::kTrue ||
+         account_info->IsMemberOfFlexOrg();
 }
 
 bool GeminiActuationPolicyChecker::IsActuationEnabledBySettings() const {
-  const bool is_force_disabled =
-      IsBrowserManaged() && IsActorForceDisabledForEnterprise();
-  if (is_force_disabled) {
+  if (!IsBrowserManaged()) {
+    return true;
+  }
+
+  if (IsActorForceDisabledForEnterprise()) {
     return false;
   }
 
@@ -264,11 +287,7 @@ bool GeminiActuationPolicyChecker::IsActuationEnabledBySettings() const {
     return false;
   }
 
-  // Unmanaged browsers (and managed browsers when enabled by default) do not
-  // require an explicit admin policy.
-  const bool is_enabled_without_admin_policy =
-      !IsBrowserManaged() || IsActorEnabledByDefaultForEnterprise();
-  if (is_enabled_without_admin_policy) {
+  if (IsActorEnabledByDefaultForEnterprise()) {
     return true;
   }
 

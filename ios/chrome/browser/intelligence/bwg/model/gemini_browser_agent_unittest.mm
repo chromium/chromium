@@ -50,6 +50,7 @@
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_session_handler.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_startup_configuration.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_tab_helper.h"
+#import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_test_utils.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/intelligence/persist_tab_context/model/persist_tab_context_browser_agent.h"
@@ -2230,23 +2231,33 @@ TEST_F(GeminiBrowserAgentActuationTest, EnablesActuationModeByDefault) {
 }
 
 // Tests that Gemini is configured again when the `GeminiActOnWebSettings`
-// policy changes.
+// policy changes on a managed profile.
 TEST_F(GeminiBrowserAgentActuationTest, UpdatesActuationModeWhenPolicyChanges) {
-  profile_->GetPrefs()->SetInteger(prefs::kGeminiActOnWebSettings,
-                                   kGeminiActOnWebSettingsDisabled);
+  policy::ScopedManagementServiceOverrideForTesting management_override(
+      policy::BrowserManagementServiceFactory::GetForProfile(profile_),
+      policy::EnterpriseManagementAuthority::CLOUD);
+  profile_->GetTestingPrefService()->SetManagedPref(
+      prefs::kGeminiActOnWebSettings,
+      base::Value(kGeminiActOnWebSettingsDisabled));
   EXPECT_FALSE(IsActuationModeEnabled());
 
-  profile_->GetPrefs()->ClearPref(prefs::kGeminiActOnWebSettings);
+  profile_->GetTestingPrefService()->SetManagedPref(
+      prefs::kGeminiActOnWebSettings,
+      base::Value(kGeminiActOnWebSettingsEnabled));
   EXPECT_TRUE(IsActuationModeEnabled());
 }
 
 // Tests that Gemini is configured again when the `GeminiActOnWebAllowedForURLs`
-// policy changes, and that browser actuation stays enabled when only
-// allowlisted URLs can be acted on.
+// policy changes on a managed profile, and that browser actuation stays enabled
+// when only allowlisted URLs can be acted on.
 TEST_F(GeminiBrowserAgentActuationTest,
        UpdatesActuationModeWhenAllowlistChanges) {
-  profile_->GetPrefs()->SetInteger(prefs::kGeminiActOnWebSettings,
-                                   kGeminiActOnWebSettingsDisabled);
+  policy::ScopedManagementServiceOverrideForTesting management_override(
+      policy::BrowserManagementServiceFactory::GetForProfile(profile_),
+      policy::EnterpriseManagementAuthority::CLOUD);
+  profile_->GetTestingPrefService()->SetManagedPref(
+      prefs::kGeminiActOnWebSettings,
+      base::Value(kGeminiActOnWebSettingsDisabled));
   profile_->GetPrefs()->SetList(prefs::kGeminiActOnWebAllowedForURLs,
                                 base::ListValue().Append("foo.example.com"));
   EXPECT_TRUE(IsActuationModeEnabled());
@@ -2314,6 +2325,39 @@ TEST_F(GeminiBrowserAgentActuationTest,
 TEST_F(GeminiBrowserAgentActuationTest,
        DisablesActuationModeWhenPageContentSettingStartsDisabled) {
   profile_->GetPrefs()->SetBoolean(prefs::kIOSBWGPageContentSetting, false);
+  ios::provider::ResetGemini();
+  ASSERT_FALSE(ios::provider::GetLastStartupConfiguration());
+
+  other_browser_ = CreateBrowserWithGeminiBrowserAgent();
+
+  ASSERT_TRUE(ios::provider::GetLastStartupConfiguration());
+  EXPECT_FALSE(IsActuationModeEnabled());
+}
+
+// Tests that Gemini is configured again when `kGeminiEnabledByPolicy` toggles
+// between disallowed and allowed.
+TEST_F(GeminiBrowserAgentActuationTest,
+       UpdatesActuationModeWhenGeminiPolicyChanges) {
+  ASSERT_TRUE(IsActuationModeEnabled());
+
+  profile_->GetPrefs()->SetInteger(
+      prefs::kGeminiEnabledByPolicy,
+      static_cast<int>(gemini::SettingsPolicy::kNotAllowed));
+  EXPECT_FALSE(IsActuationModeEnabled());
+
+  profile_->GetPrefs()->SetInteger(
+      prefs::kGeminiEnabledByPolicy,
+      static_cast<int>(gemini::SettingsPolicy::kAllowed));
+  EXPECT_TRUE(IsActuationModeEnabled());
+}
+
+// Tests that browser actuation starts disabled in the startup configuration
+// when Gemini is disabled by enterprise policy (`kGeminiEnabledByPolicy`).
+TEST_F(GeminiBrowserAgentActuationTest,
+       DisablesActuationModeWhenGeminiPolicyStartsDisabled) {
+  profile_->GetPrefs()->SetInteger(
+      prefs::kGeminiEnabledByPolicy,
+      static_cast<int>(gemini::SettingsPolicy::kNotAllowed));
   ios::provider::ResetGemini();
   ASSERT_FALSE(ios::provider::GetLastStartupConfiguration());
 
