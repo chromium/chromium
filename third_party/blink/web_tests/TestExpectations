@@ -2300,8 +2300,6 @@ crbug.com/589928697 [ Android ] external/wpt/visual-viewport/viewport-no-scroll-
 crbug.com/590522646 external/wpt/fetch/fetch-later/iframe.https.window.html [ Failure Pass ]
 crbug.com/559305227 [ Mac ] external/wpt/css/css-contain/content-visibility#content-visibility-with-popover-top-layer-005.html [ Failure Pass ]
 crbug.com/590433373 [ Debug Mac26 ] external/wpt/media-source/mediasource-mpeg-audio-metadata.html [ Failure ]
-crbug.com/566472941 [ Mac ] external/wpt/css/css-overflow/scrollbar-gutter-root-both-edges.html [ Failure Pass ]
-crbug.com/554470714 [ Mac ] external/wpt/css/css-contain/contain-size-grid-003.html [ Failure Pass ]
 crbug.com/437034328 external/wpt/html/semantics/embedded-content/the-img-element/animated-webp-update.tentative.html [ Failure ]
 crbug.com/431542979 virtual/speech-with-unified-autoplay/external/wpt/speech-api/idlharness.window.html [ Failure ]
 crbug.com/406036293 [ Mac ] external/wpt/css/css-overflow/keyboard-scroll.html [ Failure Pass ]
@@ -8359,9 +8357,6 @@ crbug.com/389946963 [ Mac13 ] external/wpt/mediacapture-fromelement/capture.html
 # Test failed on WebAudio that timeout occurs in the 'Singleton AudioWorkletProcessor' test.
 crbug.com/40116479 external/wpt/webaudio/the-audio-api/the-audioworklet-interface/processor-construction-port.https.html [ Timeout ]
 
-# Gardener 2025-02-06
-crbug.com/394638725 [ Mac ] external/wpt/css/cssom/getComputedStyle-width-scroll.tentative.html [ Failure Pass ]
-
 # Gardener 2025-02-10
 crbug.com/394919517 [ Mac ] external/wpt/css/css-pseudo/selection-background-painting-order.html [ Failure Pass ]
 
@@ -8970,9 +8965,6 @@ crbug.com/551678154 external/wpt/fedcm/third-party-iframe/fedcm-third-party-ifra
 crbug.com/550839289 external/wpt/fedcm/third-party-iframe/fedcm-third-party-iframe.https.html [ Failure Pass ]
 crbug.com/551670645 external/wpt/fedcm/fedcm-disconnect-iframe.sub.https.html [ Failure Pass ]
 
-# Gardener 2026-10-19
-crbug.com/570886829 [ Mac ] external/wpt/css/css-contain/contain-size-flexbox-002.html [ Failure Pass ]
-
 # Gardener 2026-10-21
 crbug.com/568614666 [ Linux ] fast/events/middleClickAutoscroll-nested-divs.html [ Failure Pass Timeout ]
 
@@ -9016,9 +9008,6 @@ crbug.com/583314298 external/wpt/css/css-pseudo/marker-text-combine-upright-002.
 
 # Gardener 2026-11-11
 crbug.com/570220095 [ Mac ] external/wpt/css/css-contain/content-visibility/content-visibility-with-top-layer-005.html [ Failure Pass ]
-crbug.com/570216210 [ Mac ] external/wpt/css/css-overflow/scrollbar-gutter-propagation-007.html [ Failure Pass ]
-crbug.com/570225823 [ Mac ] external/wpt/css/css-overflow/scrollbar-gutter-rtl-001.html [ Failure Pass ]
-crbug.com/580335041 [ Mac ] external/wpt/resize-observer/scrollbars.html [ Failure Pass ]
 
 # Gardener 2026-11-12
 # The iframe src (helloWorld.html) does not exist; the pixel snapshot races the
@@ -9035,9 +9024,6 @@ crbug.com/587450751 [ Linux ] svg/custom/load-image-removed-in-onload.html [ Fai
 crbug.com/587450751 [ Mac ] svg/custom/load-image-removed-in-onload.html [ Failure Pass ]
 
 # Gardener 2026-11-20
-crbug.com/566841082 [ Mac ] external/wpt/css/css-overflow/scrollbar-gutter-propagation-001.html [ Failure Pass ]
-crbug.com/569420237 [ Mac ] external/wpt/css/css-overflow/scrollbar-gutter-propagation-002.html [ Failure Pass ]
-crbug.com/566469808 [ Mac ] external/wpt/css/css-overflow/scrollbar-gutter-propagation-003.html [ Failure Pass ]
 crbug.com/589040167 [ Linux ] external/wpt/html/interaction/focus/the-autofocus-attribute/spin-by-blocking-style-sheet.html [ Failure Pass ]
 crbug.com/589040167 [ Mac ] external/wpt/html/interaction/focus/the-autofocus-attribute/spin-by-blocking-style-sheet.html [ Failure Pass ]
 

@@ -2296,7 +2296,25 @@
       "Mac",
       "Win"
     ],
-    "bases": [],
+    "bases": [
+      "external/wpt/css/css-contain/contain-size-flexbox-002.html",
+      "external/wpt/css/css-contain/contain-size-grid-003.html",
+      "external/wpt/css/css-inline/baseline-source/baseline-source-first-textarea-002.tentative.html",
+      "external/wpt/css/css-inline/baseline-source/baseline-source-last-textarea-002.tentative.html",
+      "external/wpt/css/css-overflow/scrollbar-gutter-001.html",
+      "external/wpt/css/css-overflow/scrollbar-gutter-dynamic-001.html",
+      "external/wpt/css/css-overflow/scrollbar-gutter-propagation-001.html",
+      "external/wpt/css/css-overflow/scrollbar-gutter-propagation-002.html",
+      "external/wpt/css/css-overflow/scrollbar-gutter-propagation-003.html",
+      "external/wpt/css/css-overflow/scrollbar-gutter-propagation-007.html",
+      "external/wpt/css/css-overflow/scrollbar-gutter-root-both-edges.html",
+      "external/wpt/css/css-overflow/scrollbar-gutter-rtl-001.html",
+      "external/wpt/css/css-overflow/scrollbar-gutter-vertical-lr-001.html",
+      "external/wpt/css/css-overflow/scrollbar-gutter-vertical-rl-001.html",
+      "external/wpt/css/cssom/getComputedStyle-width-scroll.tentative.html",
+      "external/wpt/resize-observer/scrollbars.html"
+    ],
+    "exclusive_tests": "ALL",
     "args": [
       "--enable-features=OverlayScrollbar:mode/classic"
     ],
