@@ -293,8 +293,9 @@ std::unique_ptr<actions::ActionItem> AppMenuSearchController::Search(
     std::u16string_view query) {
   CHECK(fuzzy_finder_);
 
-  const std::u16string_view trimmed_query =
-      base::TrimWhitespace(query, base::TRIM_ALL);
+  std::u16string_view trimmed_query = AppMenuSearchBarView::TruncateQuery(
+      base::TrimWhitespace(query, base::TRIM_LEADING));
+  trimmed_query = base::TrimWhitespace(trimmed_query, base::TRIM_TRAILING);
   if (!FuzzyFinder::HasMinQueryLength(trimmed_query)) {
     return nullptr;
   }

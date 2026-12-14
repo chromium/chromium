@@ -625,4 +625,62 @@ TEST_F(AppMenuSearchBarViewTest,
                                       0, 1);
 }
 
+TEST_F(AppMenuSearchBarViewTest, TruncatesQueryAtMaxLength) {
+  ShownSearchBar bar = ShowSearchBar();
+  bar.search_field->RequestFocus();
+
+  constexpr size_t kMax = AppMenuSearchBarView::kMaxQueryLength;
+  const std::u16string at_limit(kMax, u'a');
+  const std::u16string over_limit = at_limit + u"xyz";
+
+  // Programmatic SetText() truncates at kMaxQueryLength.
+  bar.search_bar->SetText(over_limit);
+  EXPECT_EQ(bar.search_bar->GetText(), at_limit);
+
+  // User edits beyond kMaxQueryLength are truncated and do not fire redundant
+  // query-changed notifications when the truncated text is unchanged.
+  int query_changed_count = 0;
+  base::CallbackListSubscription subscription =
+      bar.search_bar->AddQueryChangedCallback(
+          base::BindLambdaForTesting([&]() { ++query_changed_count; }));
+  bar.search_field->InsertOrReplaceText(u"z");
+  EXPECT_EQ(bar.search_bar->GetText(), at_limit);
+  EXPECT_EQ(query_changed_count, 0);
+
+  // Truncation does not split a UTF-16 surrogate pair at the boundary.
+  const std::u16string prefix(kMax - 1, u'b');
+  bar.search_bar->SetText(prefix + u"\U0001F600");
+  EXPECT_EQ(bar.search_bar->GetText(), prefix);
+  EXPECT_EQ(query_changed_count, 1);
+
+  // Accessibility kSetValue is also truncated.
+  ui::AXActionData action_data;
+  action_data.action = ax::mojom::Action::kSetValue;
+  action_data.value = std::string(kMax + 10, 'c');
+  EXPECT_TRUE(bar.search_field->HandleAccessibleAction(action_data));
+  EXPECT_EQ(bar.search_bar->GetText(), std::u16string(kMax, u'c'));
+  EXPECT_EQ(query_changed_count, 2);
+
+  // Inserting near the start when already at the cap preserves the cursor
+  // position instead of jumping to the end.
+  bar.search_bar->SetText(at_limit);
+  bar.search_field->SetSelectedRange(gfx::Range(2));
+  bar.search_field->InsertOrReplaceText(u"xy");
+  EXPECT_EQ(bar.search_bar->GetText(),
+            u"aaxy" + std::u16string(kMax - 4, u'a'));
+  EXPECT_EQ(bar.search_field->GetCursorPosition(), 4u);
+
+  // Active IME composition past kMaxQueryLength is not prematurely cancelled
+  // and is truncated once confirmed.
+  bar.search_bar->SetText(std::u16string(kMax - 1, u'd'));
+  ui::CompositionText composition;
+  composition.text = u"pinyin";
+  bar.search_field->SetCompositionText(composition);
+  EXPECT_TRUE(bar.search_field->HasCompositionText());
+  EXPECT_EQ(bar.search_bar->GetText().size(), kMax - 1 + 6);
+  bar.search_field->ConfirmCompositionText(/*keep_selection=*/false);
+  EXPECT_FALSE(bar.search_field->HasCompositionText());
+  EXPECT_EQ(bar.search_bar->GetText(), std::u16string(kMax - 1, u'd') + u"p");
+}
+
 }  // namespace

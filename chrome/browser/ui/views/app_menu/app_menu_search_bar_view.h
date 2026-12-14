@@ -42,6 +42,12 @@ class AppMenuSearchBarView : public views::BoxLayoutView {
   METADATA_HEADER(AppMenuSearchBarView, views::BoxLayoutView)
 
  public:
+  static constexpr size_t kMaxQueryLength = 256;
+
+  // Truncates `text` to at most `kMaxQueryLength` UTF-16 code units without
+  // splitting a surrogate pair.
+  static std::u16string_view TruncateQuery(std::u16string_view text);
+
   static constexpr ui::ElementIdentifier kSearchFieldElementId =
       kAppMenuSearchFieldElementId;
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kSearchIconElementId);

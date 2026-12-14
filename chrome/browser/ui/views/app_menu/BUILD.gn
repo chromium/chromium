@@ -88,6 +88,7 @@ source_set("impl") {
   deps = [
     ":app_menu",
     "//base",
+    "//base:i18n",
     "//build:branding_buildflags",
     "//chrome/app:branded_strings",
     "//chrome/app:command_ids",
