@@ -897,49 +897,6 @@
     </message>
   </if>
 
-  <!-- TODO(crbug.com/481979475): Make strings translatable -->
-  <message name="IDS_AUTOFILL_AT_MEMORY_SOURCE_ATTRIBUTION_PERSONAL_INTELLIGENCE" desc="Attribution text for Gemini-sourced results.">
-    Suggested by Gemini
-  </message>
-  <message name="IDS_AUTOFILL_AT_MEMORY_NO_DATA" desc="Message shown when no data is found in AtMemory search." translateable="false">
-    Couldn't find this info
-  </message>
-  <message name="IDS_AUTOFILL_AT_MEMORY_NO_CONNECTION" desc="Message shown when AtMemory search fails to connect to the server." translateable="false">
-    Couldn't connect
-  </message>
-  <message name="IDS_AUTOFILL_AT_MEMORY_GENERIC_ERROR" desc="Message shown when AtMemory search fails due to a generic or internal error." translateable="false">
-    Something went wrong
-  </message>
-  <message name="IDS_AUTOFILL_AT_MEMORY_SEARCH_AFFORDANCE_SUBTITLE" desc="Descriptor under the query for enhanced autofill. 'Gemini' is a brand name and should match standard branding guidelines across languages.">
-    Find and fill with Gemini
-  </message>
-  <message name="IDS_AUTOFILL_AT_MEMORY_SEARCH_RESULTS_A11Y_ANNOUNCEMENT" is_accessibility_with_no_ui="true" desc="Screen reader announcement when AtMemory search results are presented to the user." translateable="false">
-    Search results available. Use up and down arrow keys to navigate.
-  </message>
-  <message name="IDS_AUTOFILL_AT_MEMORY_FETCHING_FINDING_INFO_WITH_GEMINI" desc="Loading message shown while finding info with Gemini during enhanced autofill search." translateable="false">
-    Finding info with Gemini...
-  </message>
-  <message name="IDS_AUTOFILL_AT_MEMORY_FETCHING_REVIEWING_CONNECTED_APPS" desc="Loading message shown while reviewing info from connected apps during enhanced autofill search." translateable="false">
-    Reviewing info from Connected Apps...
-  </message>
-  <message name="IDS_AUTOFILL_AT_MEMORY_FETCHING_PUTTING_IT_TOGETHER" desc="Loading message shown while putting information together during enhanced autofill search." translateable="false">
-    Putting it all together...
-  </message>
-  <message name="IDS_AUTOFILL_AT_MEMORY_LOADING_A11Y_ANNOUNCEMENT" is_accessibility_with_no_ui="true" desc="Accessibility announcement read by screen readers when enhanced autofill is loading search results." translateable="false">
-    Loading
-  </message>
-  <message name="IDS_AUTOFILL_AT_MEMORY_UNSUPPORTED_QUERY_TITLE" desc="This error message is to help users understand that enhanced autofill wasn't able to find and fill relevant info. The technical reason is that the query is not supported by enhanced autofill. It appears on the query results empty state.">
-    Couldn't find this info
-  </message>
-  <message name="IDS_AUTOFILL_AT_MEMORY_UNSUPPORTED_QUERY_DESCRIPTION" desc="A linkout that suggests using Gemini for a broader search or query, as the current recall feature could not handle the request. This text is a verb phrase short for the longer phrase: 'Try submitting your query to the Gemini in Chrome side panel'.">
-    Ask Gemini in Chrome instead
-  </message>
-  <message name="IDS_AUTOFILL_AT_MEMORY_PREVIOUSLY_FILLED" desc="Title shown in the AtMemory suggestions above suggestions that was previously filled on this page." translateable="false">
-    Previously filled
-  </message>
-  <message name="IDS_AUTOFILL_AT_MEMORY_YOUR_SAVED_INFO" desc="Title shown in the AtMemory suggestions above Autofill-sourced suggestions." translateable="false">
-    Your saved info
-  </message>
   <message name="IDS_AUTOFILL_AI_SUGGESTED_BY_GEMINI" desc="Sublabel text or accessibility description indicating that a suggestion is sourced from Gemini." formatter_data="android_java" translateable="false">
     Suggested by Gemini
   </message>
@@ -2034,7 +1991,7 @@ You can remove this suggestion from Chrome. Your original source won't be delete
     Your content will not be used to improve AI. Your organization may change these settings at any time.
   </message>
 
-<!-- Personal Context Notice in Ambient Autofill/AtMemory Popup on Desktop -->
+<!-- Personal Context Notice in Ambient Autofill Popup on Desktop -->
   <if expr="not is_android and not is_ios">
     <message name="IDS_AUTOFILL_POPUP_PERSONAL_CONTEXT_NOTICE_TITLE" desc="Headline of an informational notice introducing a new enhanced autofill feature. 'Gmail' is a proper branding name and should remain unlocalized and match standard guidelines across languages.">
       Now you can find and fill info from Gmail and more.
