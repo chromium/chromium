@@ -53,7 +53,17 @@ using ::testing::IsTrue;
 @property(nonatomic) web::WebFrame* lastSubmittedFormFrame;
 @end
 
-@implementation TestPasswordFormHelperDelegate
+@implementation TestPasswordFormHelperDelegate {
+  raw_ptr<web::WebFrame> _lastSubmittedFormFrame;
+}
+
+- (web::WebFrame*)lastSubmittedFormFrame {
+  return _lastSubmittedFormFrame.get();
+}
+
+- (void)setLastSubmittedFormFrame:(web::WebFrame*)lastSubmittedFormFrame {
+  _lastSubmittedFormFrame = lastSubmittedFormFrame;
+}
 
 - (void)formHelper:(PasswordFormHelper*)formHelper
      didSubmitForm:(const autofill::FormData&)form

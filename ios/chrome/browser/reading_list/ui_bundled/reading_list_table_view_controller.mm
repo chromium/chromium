@@ -9,6 +9,7 @@
 #import "base/apple/foundation_util.h"
 #import "base/check_op.h"
 #import "base/ios/ios_util.h"
+#import "base/memory/raw_ptr.h"
 #import "base/metrics/histogram_macros.h"
 #import "base/metrics/user_metrics.h"
 #import "base/metrics/user_metrics_action.h"
@@ -124,7 +125,9 @@ BOOL IsAllSelected(NSUInteger selected_unread_count,
 @property(nonatomic, strong) TableViewURLDragDropHandler* dragDropHandler;
 @end
 
-@implementation ReadingListTableViewController
+@implementation ReadingListTableViewController {
+  raw_ptr<Browser> _browser;
+}
 @dynamic tableViewModel;
 
 - (instancetype)init {
@@ -141,6 +144,14 @@ BOOL IsAllSelected(NSUInteger selected_unread_count,
 }
 
 #pragma mark - Accessors
+
+- (Browser*)browser {
+  return _browser.get();
+}
+
+- (void)setBrowser:(Browser*)browser {
+  _browser = browser;
+}
 
 - (void)setAudience:(id<ReadingListListViewControllerAudience>)audience {
   if (_audience == audience) {
@@ -250,6 +261,7 @@ BOOL IsAllSelected(NSUInteger selected_unread_count,
 - (void)willBeDismissed {
   [self.dataSource dataSinkWillBeDismissed];
   [self dismissMarkConfirmationSheet];
+  _browser = nullptr;
 }
 
 + (NSString*)accessibilityIdentifier {
@@ -798,7 +810,7 @@ BOOL IsAllSelected(NSUInteger selected_unread_count,
 - (void)initializeMarkConfirmationSheet {
   self.markConfirmationSheet = [self.toolbarManager
       markButtonConfirmationWithBaseViewController:self
-                                           browser:_browser];
+                                           browser:_browser.get()];
 
   __weak ReadingListTableViewController* weakSelf = self;
   [self.markConfirmationSheet

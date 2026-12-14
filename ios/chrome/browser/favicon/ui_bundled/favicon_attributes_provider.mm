@@ -6,6 +6,7 @@
 
 #import "base/check.h"
 #import "base/functional/bind.h"
+#import "base/memory/raw_ptr.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversions.h"
 #import "base/task/cancelable_task_tracker.h"
@@ -42,11 +43,25 @@ void OnLargeIconResultAndCache(
 
 @end
 
-@implementation FaviconAttributesProvider
-@synthesize largeIconService = _largeIconService;
+@implementation FaviconAttributesProvider {
+  raw_ptr<favicon::LargeIconService> _largeIconService;
+  raw_ptr<LargeIconCache> _cache;
+}
+
 @synthesize minSize = _minSize;
 @synthesize faviconSize = _faviconSize;
-@synthesize cache = _cache;
+
+- (favicon::LargeIconService*)largeIconService {
+  return _largeIconService.get();
+}
+
+- (LargeIconCache*)cache {
+  return _cache.get();
+}
+
+- (void)setCache:(LargeIconCache*)cache {
+  _cache = cache;
+}
 
 - (instancetype)initWithFaviconSize:(CGFloat)faviconSize
                      minFaviconSize:(CGFloat)minFaviconSize

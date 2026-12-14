@@ -8,6 +8,7 @@
 #import <vector>
 
 #import "base/functional/callback_helpers.h"
+#import "base/memory/raw_ptr.h"
 #import "base/memory/weak_ptr.h"
 #import "components/autofill/core/browser/data_model/payments/credit_card.h"
 #import "components/autofill/core/browser/foundations/browser_autofill_manager.h"
@@ -28,21 +29,15 @@ namespace autofill {
 class CreditCard;
 }  // namespace autofill
 
-@interface ManualFillFullCardRequester ()
-
-// The ProfileIOS instance passed to the initializer.
-@property(nonatomic, readonly) ProfileIOS* profile;
-
-// The WebStateList for this instance. Used to instantiate the child
-// coordinators lazily.
-@property(nonatomic, readonly) WebStateList* webStateList;
-
-@end
-
 @implementation ManualFillFullCardRequester {
   // Obj-C delegate to receive the success or failure result, when
   // asking credit card unlocking.
   __weak id<FullCardRequestResultDelegateObserving> _delegate;
+  // The ProfileIOS instance passed to the initializer.
+  raw_ptr<ProfileIOS> _profile;
+  // The WebStateList for this instance. Used to instantiate the child
+  // coordinators lazily.
+  raw_ptr<WebStateList> _webStateList;
 }
 
 - (instancetype)initWithProfile:(ProfileIOS*)profile
@@ -64,7 +59,7 @@ class CreditCard;
                     fieldType:(manual_fill::PaymentFieldType)fieldType
                        origin:(url::Origin)origin {
   // Payment Request is only enabled in main frame.
-  web::WebState* webState = self.webStateList->GetActiveWebState();
+  web::WebState* webState = _webStateList->GetActiveWebState();
   web::WebFramesManager* frames_manager =
       autofill::AutofillJavaScriptFeature::GetInstance()->GetWebFramesManager(
           webState);

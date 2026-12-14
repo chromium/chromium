@@ -36,6 +36,15 @@ using bookmarks::BookmarkNode;
 
 @implementation FakeBookmarksFolderChooserParentDataSource {
   std::set<raw_ptr<const BookmarkNode>> _movedNodes;
+  raw_ptr<const BookmarkNode> _bookmarkNodeDeletedArg;
+}
+
+- (const BookmarkNode*)bookmarkNodeDeletedArg {
+  return _bookmarkNodeDeletedArg.get();
+}
+
+- (void)setBookmarkNodeDeletedArg:(const BookmarkNode*)bookmarkNodeDeletedArg {
+  _bookmarkNodeDeletedArg = bookmarkNodeDeletedArg;
 }
 
 - (instancetype)initWithNodes:

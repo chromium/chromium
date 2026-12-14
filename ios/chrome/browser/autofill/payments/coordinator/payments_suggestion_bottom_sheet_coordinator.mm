@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/autofill/payments/coordinator/payments_suggestion_bottom_sheet_coordinator.h"
 
 #import "base/functional/callback_helpers.h"
+#import "base/memory/raw_ptr.h"
 #import "components/autofill/ios/form_util/form_activity_params.h"
 #import "ios/chrome/browser/autofill/model/personal_data_manager_factory.h"
 #import "ios/chrome/browser/autofill/payments/coordinator/credit_card_suggestion_bottom_sheet_mediator.h"
@@ -42,16 +43,16 @@ using PaymentsSuggestionBottomSheetExitReason::kUsePaymentsSuggestion;
 @property(nonatomic, strong)
     CreditCardSuggestionBottomSheetViewController* viewController;
 
-// Used to find the CreditCard object and use it to open the credit card details
-// view.
-@property(nonatomic, assign) autofill::PersonalDataManager* personalDataManager;
-
 // Handler for Autofill Commands.
 @property(nonatomic, readonly) id<AutofillCommands> autofillHandler;
 
 @end
 
-@implementation PaymentsSuggestionBottomSheetCoordinator
+@implementation PaymentsSuggestionBottomSheetCoordinator {
+  // Used to find the CreditCard object and use it to open the credit card
+  // details view.
+  raw_ptr<autofill::PersonalDataManager> _personalDataManager;
+}
 
 - (instancetype)initWithBaseViewController:(UIViewController*)viewController
                                    browser:(Browser*)browser
@@ -62,9 +63,8 @@ using PaymentsSuggestionBottomSheetExitReason::kUsePaymentsSuggestion;
     _params = params;
     _dismissing = NO;
 
-    self.personalDataManager =
-        autofill::PersonalDataManagerFactory::GetForProfile(
-            browser->GetProfile());
+    _personalDataManager = autofill::PersonalDataManagerFactory::GetForProfile(
+        browser->GetProfile());
   }
   return self;
 }
@@ -76,7 +76,7 @@ using PaymentsSuggestionBottomSheetExitReason::kUsePaymentsSuggestion;
   self.mediator = [[CreditCardSuggestionBottomSheetMediator alloc]
       initWithWebStateList:webStateList
                     params:_params
-       personalDataManager:self.personalDataManager];
+       personalDataManager:_personalDataManager];
   const GURL& URL = webStateList->GetActiveWebState()->GetLastCommittedURL();
   self.viewController = [[CreditCardSuggestionBottomSheetViewController alloc]
       initWithHandler:self
@@ -131,6 +131,7 @@ using PaymentsSuggestionBottomSheetExitReason::kUsePaymentsSuggestion;
   self.viewController = nil;
   [self.mediator disconnect];
   self.mediator = nil;
+  _personalDataManager = nullptr;
 }
 
 #pragma mark - CreditCardSuggestionBottomSheetMediatorDelegate

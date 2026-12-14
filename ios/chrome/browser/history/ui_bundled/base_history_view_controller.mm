@@ -10,6 +10,7 @@
 #import "base/cancelable_callback.h"
 #import "base/i18n/time_formatting.h"
 #import "base/ios/ios_util.h"
+#import "base/memory/raw_ptr.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/metrics/user_metrics.h"
 #import "base/metrics/user_metrics_action.h"
@@ -157,9 +158,28 @@ static const base::TimeDelta kDelayUntilReadyToRemoveLoadingIndicatorsMs =
 @property(nonatomic, strong) HistoryEntryInserter* entryInserter;
 @end
 
-@implementation BaseHistoryViewController
+@implementation BaseHistoryViewController {
+  raw_ptr<Browser> _browser;
+  raw_ptr<history::BrowsingHistoryService> _historyService;
+}
 
 #pragma mark - Public
+
+- (Browser*)browser {
+  return _browser.get();
+}
+
+- (void)setBrowser:(Browser*)browser {
+  _browser = browser;
+}
+
+- (history::BrowsingHistoryService*)historyService {
+  return _historyService.get();
+}
+
+- (void)setHistoryService:(history::BrowsingHistoryService*)historyService {
+  _historyService = historyService;
+}
 
 - (instancetype)init {
   if ((self = [super initWithStyle:ChromeTableViewStyle()])) {

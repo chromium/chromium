@@ -166,9 +166,6 @@ bool IsSuggestionRefreshAllowed() {
 // accessory.
 @property(nonatomic, assign) BOOL validActivityForAccessoryView;
 
-// The WebState this instance is observing. Can be null.
-@property(nonatomic, assign) web::WebState* webState;
-
 // Reauthentication Module used for re-authentication.
 @property(nonatomic, strong) id<ReauthenticationProtocol>
     reauthenticationModule;
@@ -179,9 +176,6 @@ bool IsSuggestionRefreshAllowed() {
 // ID of the latest query to get suggestions. Using a uint to handle overflow
 // which will realistically never happen, but just in case.
 @property(nonatomic, assign) uint latestQueryId;
-
-// Feature engagement tracker for notifying promo events.
-@property(nonatomic, assign) feature_engagement::Tracker* engagementTracker;
 
 @end
 
@@ -236,6 +230,12 @@ bool IsSuggestionRefreshAllowed() {
 
   // Whether the mediator has been disconnected.
   BOOL _isDisconnected;
+
+  // The WebState this instance is observing. Can be null.
+  raw_ptr<web::WebState> _webState;
+
+  // Feature engagement tracker for notifying promo events.
+  raw_ptr<feature_engagement::Tracker> _engagementTracker;
 }
 
 - (instancetype)
@@ -366,6 +366,7 @@ bool IsSuggestionRefreshAllowed() {
   _autofillBottomSheetObserverBridge.reset();
   _personalDataManagerObserver = nullptr;
   _personalDataManager = nullptr;
+  _engagementTracker = nullptr;
   self.formNavigationHandler.webState = nullptr;
   if (_webState) {
     _webState->RemoveObserver(_webStateObserverBridge.get());
@@ -724,7 +725,7 @@ bool IsSuggestionRefreshAllowed() {
 - (void)updateWithNewWebState:(web::WebState*)webState {
   [self detachFromWebState];
   if (webState) {
-    self.webState = webState;
+    _webState = webState;
     _webStateObserverBridge =
         std::make_unique<web::WebStateObserverBridge>(self);
     webState->AddObserver(_webStateObserverBridge.get());
@@ -741,7 +742,7 @@ bool IsSuggestionRefreshAllowed() {
     }
     _formNavigationHandler.webState = webState;
   } else {
-    self.webState = nullptr;
+    _webState = nullptr;
     self.provider = nil;
     self.consumer.contentEditable = NO;
   }
@@ -767,7 +768,7 @@ bool IsSuggestionRefreshAllowed() {
 // the consumer if found.
 - (void)retrieveSuggestionsForForm:(const autofill::FormActivityParams&)params
                           webState:(web::WebState*)webState {
-  DCHECK_EQ(webState, self.webState);
+  DCHECK_EQ(webState, _webState);
   DCHECK(_hasLastSeenParams);
 
   __weak id<FormInputSuggestionsProvider> weakProvider = self.provider;
@@ -778,7 +779,7 @@ bool IsSuggestionRefreshAllowed() {
 
   [weakProvider
       retrieveSuggestionsForForm:params
-                        webState:self.webState
+                        webState:_webState
         accessoryViewUpdateBlock:^(NSArray<FormSuggestion*>* suggestions,
                                    id<FormInputSuggestionsProvider> provider) {
           [weakSelf onSuggestionsRetrieved:suggestions
@@ -838,7 +839,7 @@ bool IsSuggestionRefreshAllowed() {
   [self.consumer showAccessorySuggestions:suggestions];
   if (firstSuggestion &&
       firstSuggestion.provider.type == SuggestionProviderTypeAutofill) {
-    default_browser::NotifyAutofillSuggestionsShown(self.engagementTracker);
+    default_browser::NotifyAutofillSuggestionsShown(_engagementTracker);
 
     if (firstSuggestion.featureForIPH != SuggestionFeatureForIPH::kUnknown) {
       [self.handler
@@ -862,8 +863,7 @@ bool IsSuggestionRefreshAllowed() {
                  atIndex:(NSInteger)index
               completion:(ProceduralBlock)completion {
   if (formSuggestion.provider.type == SuggestionProviderTypePassword) {
-    default_browser::NotifyPasswordAutofillSuggestionUsed(
-        self.engagementTracker);
+    default_browser::NotifyPasswordAutofillSuggestionUsed(_engagementTracker);
   } else if (formSuggestion.featureForIPH !=
              SuggestionFeatureForIPH::kUnknown) {
     [self.handler
@@ -1088,11 +1088,10 @@ bool IsSuggestionRefreshAllowed() {
 
 // Returns the WebAuthn credentials delegate for the active frame.
 - (webauthn::IOSWebAuthnCredentialsDelegate*)webAuthnCredentialsDelegate {
-  if (!self.webState) {
+  if (!_webState) {
     return nullptr;
   }
-  return webauthn::IOSWebAuthnCredentialsDelegateFactory::GetFactory(
-             self.webState)
+  return webauthn::IOSWebAuthnCredentialsDelegateFactory::GetFactory(_webState)
       ->GetDelegateForFrameId(_lastSeenParams.frame_id);
 }
 

@@ -8,6 +8,7 @@
 
 #import "base/apple/foundation_util.h"
 #import "base/location.h"
+#import "base/memory/raw_ptr.h"
 #import "base/memory/scoped_refptr.h"
 #import "base/metrics/histogram_macros.h"
 #import "base/strings/sys_string_conversions.h"
@@ -38,21 +39,19 @@ bool EntrySorter(scoped_refptr<const ReadingListEntry> rhs,
 @interface ReadingListMediator () <ReadingListModelBridgeObserver,
                                    SyncObserverModelBridge>
 
-// The model passed on initialization.
-@property(nonatomic, assign) ReadingListModel* model;
-
 // Whether the consumer should be notified of model changes.
 @property(nonatomic, assign) BOOL shouldMonitorModel;
 
 // The ListItem factory passed on initialization.
 @property(nonatomic, strong) ReadingListListItemFactory* itemFactory;
 
-// Favicon Service used for UIRefresh Collections.
-@property(nonatomic, assign, readonly) FaviconLoader* faviconLoader;
-
 @end
 
 @implementation ReadingListMediator {
+  // The model passed on initialization.
+  raw_ptr<ReadingListModel> _model;
+  // Favicon Service used for UIRefresh Collections.
+  raw_ptr<FaviconLoader> _faviconLoader;
   std::unique_ptr<ReadingListModelBridge> _modelBridge;
   std::unique_ptr<ReadingListModel::ScopedReadingListBatchUpdate> _batchToken;
   // Observer to keep track of the syncing status.
@@ -83,11 +82,11 @@ bool EntrySorter(scoped_refptr<const ReadingListEntry> rhs,
 
 - (scoped_refptr<const ReadingListEntry>)entryFromItem:
     (id<ReadingListListItem>)item {
-  return self.model->GetEntryByURL(item.entryURL);
+  return _model->GetEntryByURL(item.entryURL);
 }
 
 - (void)markEntryRead:(const GURL&)URL {
-  self.model->SetReadStatusIfExists(URL, true);
+  _model->SetReadStatusIfExists(URL, true);
 }
 
 - (void)disconnect {
@@ -107,7 +106,7 @@ bool EntrySorter(scoped_refptr<const ReadingListEntry> rhs,
 
 - (BOOL)isItemRead:(id<ReadingListListItem>)item {
   scoped_refptr<const ReadingListEntry> readingListEntry =
-      self.model->GetEntryByURL(item.entryURL);
+      _model->GetEntryByURL(item.entryURL);
 
   if (!readingListEntry) {
     return NO;
@@ -117,22 +116,22 @@ bool EntrySorter(scoped_refptr<const ReadingListEntry> rhs,
 }
 
 - (void)dataSinkWillBeDismissed {
-  self.model->MarkAllSeen();
+  _model->MarkAllSeen();
   // Reset data sink to prevent further model update notifications.
   self.dataSink = nil;
 }
 
 - (void)setReadStatus:(BOOL)read forItem:(id<ReadingListListItem>)item {
-  self.model->SetReadStatusIfExists(item.entryURL, read);
+  _model->SetReadStatusIfExists(item.entryURL, read);
 }
 
 - (scoped_refptr<const ReadingListEntry>)entryWithURL:(const GURL&)URL {
-  return self.model->GetEntryByURL(URL);
+  return _model->GetEntryByURL(URL);
 }
 
 - (void)removeEntryFromItem:(id<ReadingListListItem>)item {
   [self logDeletionOfItem:item];
-  self.model->RemoveEntryByURL(item.entryURL, FROM_HERE);
+  _model->RemoveEntryByURL(item.entryURL, FROM_HERE);
 }
 
 - (void)fillReadItems:(NSMutableArray<id<ReadingListListItem>>*)readArray
@@ -140,9 +139,8 @@ bool EntrySorter(scoped_refptr<const ReadingListEntry> rhs,
   std::vector<scoped_refptr<const ReadingListEntry>> readEntries;
   std::vector<scoped_refptr<const ReadingListEntry>> unreadEntries;
 
-  for (const auto& url : self.model->GetKeys()) {
-    scoped_refptr<const ReadingListEntry> entry =
-        self.model->GetEntryByURL(url);
+  for (const auto& url : _model->GetKeys()) {
+    scoped_refptr<const ReadingListEntry> entry = _model->GetEntryByURL(url);
     DCHECK(entry);
     if (entry->IsRead()) {
       readEntries.push_back(std::move(entry));
@@ -156,7 +154,7 @@ bool EntrySorter(scoped_refptr<const ReadingListEntry> rhs,
 
   for (scoped_refptr<const ReadingListEntry> entry : readEntries) {
     bool needsExplicitUpload =
-        self.model->NeedsExplicitUploadToSyncServer(entry->URL());
+        _model->NeedsExplicitUploadToSyncServer(entry->URL());
     ListItem<ReadingListListItem>* item =
         [self.itemFactory cellItemForReadingListEntry:entry.get()
                                   needsExplicitUpload:needsExplicitUpload];
@@ -165,15 +163,14 @@ bool EntrySorter(scoped_refptr<const ReadingListEntry> rhs,
 
   for (scoped_refptr<const ReadingListEntry> entry : unreadEntries) {
     bool needsExplicitUpload =
-        self.model->NeedsExplicitUploadToSyncServer(entry->URL());
+        _model->NeedsExplicitUploadToSyncServer(entry->URL());
     ListItem<ReadingListListItem>* item =
         [self.itemFactory cellItemForReadingListEntry:entry.get()
                                   needsExplicitUpload:needsExplicitUpload];
     [unreadArray addObject:item];
   }
 
-  DCHECK(self.model->GetKeys().size() ==
-         [readArray count] + [unreadArray count]);
+  DCHECK(_model->GetKeys().size() == [readArray count] + [unreadArray count]);
 }
 
 - (void)fetchFaviconForItem:(id<ReadingListListItem>)item {
@@ -190,14 +187,14 @@ bool EntrySorter(scoped_refptr<const ReadingListEntry> rhs,
 
         [strongSelf.dataSink itemHasChangedAfterDelay:strongItem];
       };
-  self.faviconLoader->FaviconForPageUrl(
+  _faviconLoader->FaviconForPageUrl(
       item.faviconPageURL, kDesiredSmallFaviconSizePt, kMinFaviconSizePt,
       /*fallback_to_google_server=*/false, completionBlock);
 }
 
 - (void)beginBatchUpdates {
   self.shouldMonitorModel = NO;
-  _batchToken = self.model->BeginBatchUpdates();
+  _batchToken = _model->BeginBatchUpdates();
 }
 
 - (void)endBatchUpdates {
@@ -209,25 +206,25 @@ bool EntrySorter(scoped_refptr<const ReadingListEntry> rhs,
 
 - (void)setDataSink:(id<ReadingListDataSink>)dataSink {
   _dataSink = dataSink;
-  if (self.model->loaded()) {
+  if (_model->loaded()) {
     [dataSink dataSourceReady:self];
   }
 }
 
 - (BOOL)isReady {
-  return self.model->loaded();
+  return _model->loaded();
 }
 
 - (BOOL)hasElements {
-  return self.model->size() > 0;
+  return _model->size() > 0;
 }
 
 - (BOOL)hasReadElements {
-  return self.model->size() != self.model->unread_size();
+  return _model->size() != _model->unread_size();
 }
 
 - (size_t)numberOfElements {
-  return self.model->size();
+  return _model->size();
 }
 
 #pragma mark - ReadingListModelBridgeObserver
@@ -245,7 +242,7 @@ bool EntrySorter(scoped_refptr<const ReadingListEntry> rhs,
   }
 
   // Ignore single element updates when the data source is doing batch updates.
-  if (self.model->IsPerformingBatchUpdates()) {
+  if (_model->IsPerformingBatchUpdates()) {
     return;
   }
 

@@ -9,6 +9,7 @@
 
 #import "base/base64.h"
 #import "base/i18n/message_formatter.h"
+#import "base/memory/raw_ptr.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/metrics/user_metrics.h"
 #import "base/strings/strcat.h"
@@ -125,20 +126,11 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
                                              SavedPasswordsPresenterObserver,
                                              PasskeyModelObserverDelegate>
 
-// The favicon loader used in TableViewFaviconDataSource.
-@property(nonatomic, assign) FaviconLoader* faviconLoader;
-
 // YES if credentials were fetched at least once.
 @property(nonatomic, assign) BOOL credentialsWereFetched;
 
 // YES if the active field is obfuscated.
 @property(nonatomic, assign) BOOL activeFieldIsObfuscated;
-
-// The relevant active web state.
-@property(nonatomic, assign) web::WebState* webState;
-
-// Sync service.
-@property(nonatomic, assign) syncer::SyncService* syncService;
 
 @end
 
@@ -194,6 +186,15 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
   // passkey login is disabled or no frame is active.
   base::WeakPtr<password_manager::WebAuthnCredentialsDelegate>
       _webAuthnDelegate;
+
+  // The favicon loader used in TableViewFaviconDataSource.
+  raw_ptr<FaviconLoader> _faviconLoader;
+
+  // The relevant active web state.
+  raw_ptr<web::WebState> _webState;
+
+  // Sync service.
+  raw_ptr<syncer::SyncService> _syncService;
 }
 
 - (instancetype)initWithFaviconLoader:(FaviconLoader*)faviconLoader
@@ -264,6 +265,8 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
     _formFetcherConsumer.reset();
     _formFetcher = nullptr;
   }
+  _faviconLoader = nullptr;
+  _syncService = nullptr;
 }
 
 - (void)fetchPasswordsForOrigin {
@@ -740,8 +743,11 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
                completion:(void (^)(FaviconAttributes* attributes,
                                     bool cached))completion {
   DCHECK(completion);
-  self.faviconLoader->FaviconForPageUrlOrHost(URL.gurl, gfx::kFaviconSize,
-                                              completion);
+  if (!_faviconLoader) {
+    return;
+  }
+  _faviconLoader->FaviconForPageUrlOrHost(URL.gurl, gfx::kFaviconSize,
+                                          completion);
 }
 
 #pragma mark - FormActivityObserver

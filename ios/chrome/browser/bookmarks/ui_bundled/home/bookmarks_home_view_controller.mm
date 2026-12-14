@@ -197,10 +197,6 @@ BookmarkNodeIDSet GetBookmarkNodeIDSet(
 @property(nonatomic, strong)
     BookmarksFolderEditorCoordinator* folderEditorCoordinator;
 
-// FaviconLoader is a keyed service that uses LargeIconService to retrieve
-// favicon images.
-@property(nonatomic, assign) FaviconLoader* faviconLoader;
-
 // The current state of the context bar UI.
 @property(nonatomic, assign) BookmarksContextBarState contextBarState;
 
@@ -239,8 +235,6 @@ BookmarkNodeIDSet GetBookmarkNodeIDSet(
 // The action sheet coordinator, if one is currently being shown.
 @property(nonatomic, strong) AlertCoordinator* actionSheetCoordinator;
 
-@property(nonatomic, assign) WebStateList* webStateList;
-
 // Handler for URL drag and drop interactions.
 @property(nonatomic, strong) TableViewURLDragDropHandler* dragDropHandler;
 
@@ -270,6 +264,10 @@ BookmarkNodeIDSet GetBookmarkNodeIDSet(
   BOOL _UIDisabled;
   // The bookmark folder currently being displayed.
   raw_ptr<const bookmarks::BookmarkNode> _displayedFolderNode;
+  // FaviconLoader is a keyed service that uses LargeIconService to retrieve
+  // favicon images.
+  raw_ptr<FaviconLoader> _faviconLoader;
+  raw_ptr<WebStateList> _webStateList;
 }
 
 @synthesize editingFolderCell = _editingFolderCell;
@@ -320,6 +318,8 @@ BookmarkNodeIDSet GetBookmarkNodeIDSet(
   [self dismissActionSheetCoordinator];
   _bookmarkModel = nullptr;
   _bookmarkModelBridge.reset();
+  _faviconLoader = nullptr;
+  _webStateList = nullptr;
   [self stopSharingCoordinator];
 }
 
@@ -706,7 +706,7 @@ BookmarkNodeIDSet GetBookmarkNodeIDSet(
   };
 
   GURL blockURL(node->url());
-  self.faviconLoader->FaviconForPageUrl(
+  _faviconLoader->FaviconForPageUrl(
       blockURL, kDesiredMediumFaviconSizePt, kMinFaviconSizePt,
       /*fallback_to_google_server=*/fallbackToGoogleServer, faviconLoadedBlock);
 }
@@ -1982,8 +1982,8 @@ BookmarkNodeIDSet GetBookmarkNodeIDSet(
     return;
   }
 
-  bool is_ntp = self.webStateList->GetActiveWebState()->GetVisibleURL() ==
-                kChromeUINewTabURL;
+  bool is_ntp =
+      _webStateList->GetActiveWebState()->GetVisibleURL() == kChromeUINewTabURL;
   new_tab_page_uma::RecordNTPAction(self.profile->IsOffTheRecord(), is_ntp,
                                     new_tab_page_uma::ACTION_OPENED_BOOKMARK);
   base::RecordAction(

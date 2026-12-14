@@ -10,6 +10,7 @@
 #import "base/check.h"
 #import "base/check_op.h"
 #import "base/i18n/message_formatter.h"
+#import "base/memory/raw_ptr.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/strings/sys_string_conversions.h"
 #import "components/bookmarks/browser/bookmark_model.h"
@@ -143,9 +144,6 @@ bool IsABookmarkNodeSectionForIdentifier(
 // controller.
 @property(nonatomic, strong) BookmarkPromoController* bookmarkPromoController;
 
-// Sync service.
-@property(nonatomic, assign) syncer::SyncService* syncService;
-
 @end
 
 @implementation BookmarksHomeMediator {
@@ -156,6 +154,10 @@ bool IsABookmarkNodeSectionForIdentifier(
   // List of nodes selected by the user when being in the edit mode.
   bookmark_utils_ios::NodeSet _selectedNodesForEditMode;
   BOOL _isDisconnected;
+  raw_ptr<const bookmarks::BookmarkNode> _displayedNode;
+  raw_ptr<const bookmarks::BookmarkNode> _editingFolderNode;
+  // Sync service.
+  raw_ptr<syncer::SyncService> _syncService;
 }
 
 + (void)registerProfilePrefs:(user_prefs::PrefRegistrySyncable*)registry {
@@ -192,7 +194,7 @@ bool IsABookmarkNodeSectionForIdentifier(
   _syncService = SyncServiceFactory::GetForProfile(profile);
   _bookmarkPromoController =
       [[BookmarkPromoController alloc] initWithBrowser:_browser.get()
-                                           syncService:_syncService
+                                           syncService:_syncService.get()
                                               delegate:self
                        signinPromoViewMediatorDelegate:self
                               accountSettingsPresenter:self];
@@ -228,6 +230,8 @@ bool IsABookmarkNodeSectionForIdentifier(
   _bookmarkModel.reset();
   _bookmarkModelBridge.reset();
   _selectedNodesForEditMode.clear();
+  _displayedNode = nullptr;
+  _editingFolderNode = nullptr;
 }
 
 - (void)dealloc {
@@ -453,7 +457,7 @@ bool IsABookmarkNodeSectionForIdentifier(
 }
 
 - (void)triggerBatchUpload {
-  self.syncService->TriggerLocalDataMigration(
+  _syncService->TriggerLocalDataMigration(
       syncer::DataTypeSet({syncer::BOOKMARKS}));
 
   ProfileIOS* profile = [self originalProfile];
@@ -463,9 +467,9 @@ bool IsABookmarkNodeSectionForIdentifier(
 }
 
 - (void)queryLocalBookmarks:(queryLocalBookmarksCompletion)completion {
-  std::string userEmail = self.syncService->GetAccountInfo().email;
+  std::string userEmail = _syncService->GetAccountInfo().email;
   CHECK(completion);
-  self.syncService->GetLocalDataDescriptions(
+  _syncService->GetLocalDataDescriptions(
       syncer::DataTypeSet({syncer::BOOKMARKS}),
       base::BindOnce(&QueryLocalBookmarksCompletionWithDescription, userEmail,
                      completion));
@@ -473,6 +477,22 @@ bool IsABookmarkNodeSectionForIdentifier(
 
 - (bookmark_utils_ios::NodeSet&)selectedNodesForEditMode {
   return _selectedNodesForEditMode;
+}
+
+- (const bookmarks::BookmarkNode*)displayedNode {
+  return _displayedNode.get();
+}
+
+- (void)setDisplayedNode:(const bookmarks::BookmarkNode*)displayedNode {
+  _displayedNode = displayedNode;
+}
+
+- (const bookmarks::BookmarkNode*)editingFolderNode {
+  return _editingFolderNode.get();
+}
+
+- (void)setEditingFolderNode:(const bookmarks::BookmarkNode*)editingFolderNode {
+  _editingFolderNode = editingFolderNode;
 }
 
 - (void)setCurrentlyInEditMode:(BOOL)currentlyInEditMode {
@@ -494,8 +514,7 @@ bool IsABookmarkNodeSectionForIdentifier(
 - (BOOL)shouldDisplayCloudSlashIconWithBookmarkNode:
     (const BookmarkNode*)bookmarkNode {
   return bookmarkNode &&
-         bookmark_utils_ios::IsAccountBookmarkStorageOptedIn(
-             self.syncService) &&
+         bookmark_utils_ios::IsAccountBookmarkStorageOptedIn(_syncService) &&
          _bookmarkModel->IsLocalOnlyNode(*bookmarkNode);
 }
 
@@ -761,10 +780,10 @@ bool IsABookmarkNodeSectionForIdentifier(
   // Do not show if sync is disabled or is paused.
   // This implicitly covers the case when Bookmarks are disabled by
   // SyncTypesListDisabled.
-  if (!self.syncService || self.syncService->GetAccountInfo().IsEmpty() ||
-      !self.syncService->GetUserSettings()->GetSelectedTypes().Has(
+  if (!_syncService || _syncService->GetAccountInfo().IsEmpty() ||
+      !_syncService->GetUserSettings()->GetSelectedTypes().Has(
           syncer::UserSelectableType::kBookmarks) ||
-      self.syncService->GetTransportState() ==
+      _syncService->GetTransportState() ==
           syncer::SyncService::TransportState::PAUSED) {
     return NO;
   }
@@ -774,12 +793,12 @@ bool IsABookmarkNodeSectionForIdentifier(
   ProfileIOS* profile = [self originalProfile];
   const GaiaId migratedGaiaId(profile->GetPrefs()->GetString(
       prefs::kGoogleServicesSyncingGaiaIdMigratedToSignedIn));
-  if (self.syncService->GetAccountInfo().gaia != migratedGaiaId) {
+  if (_syncService->GetAccountInfo().gaia != migratedGaiaId) {
     return NO;
   }
   // Do not show if the user is in an error state that makes data upload
   // impossible.
-  if (self.syncService->GetUserActionableError() !=
+  if (_syncService->GetUserActionableError() !=
       syncer::SyncService::UserActionableError::kNone) {
     return NO;
   }
@@ -921,11 +940,11 @@ bool IsABookmarkNodeSectionForIdentifier(
 
 // Returns YES if the user cannot turn on sync for enterprise policy reasons.
 - (BOOL)isSyncDisabledByAdministrator {
-  CHECK(self.syncService);
-  bool syncDisabledPolicy = self.syncService->HasDisableReason(
+  CHECK(_syncService);
+  bool syncDisabledPolicy = _syncService->HasDisableReason(
       syncer::SyncService::DISABLE_REASON_ENTERPRISE_POLICY);
   bool syncTypesDisabledPolicy =
-      self.syncService->GetUserSettings()->IsTypeManagedByPolicy(
+      _syncService->GetUserSettings()->IsTypeManagedByPolicy(
           syncer::UserSelectableType::kBookmarks);
   return syncDisabledPolicy || syncTypesDisabledPolicy;
 }

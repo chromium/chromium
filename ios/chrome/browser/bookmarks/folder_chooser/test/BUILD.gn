@@ -9,6 +9,7 @@ source_set("unit_tests") {
     "bookmarks_folder_chooser_sub_data_source_impl_unittest.mm",
   ]
   deps = [
+    "//base",
     "//base/test:test_support",
     "//components/bookmarks/browser",
     "//components/bookmarks/test",

@@ -27,6 +27,7 @@ source_set("model") {
     "manual_fill_site_info.mm",
   ]
   deps = [
+    "//base",
     "//components/autofill/ios/browser",
     "//components/autofill/ios/browser:util",
     "//components/autofill/ios/form_util",
