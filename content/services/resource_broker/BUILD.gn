@@ -11,6 +11,8 @@ source_set("resource_broker") {
     "observation_record.h",
     "observation_table.cc",
     "observation_table.h",
+    "proxy_url_loader_factory.cc",
+    "proxy_url_loader_factory.h",
     "resource_broker_service_impl.cc",
     "resource_broker_service_impl.h",
   ]
@@ -39,6 +41,7 @@ source_set("tests") {
     "body_pump_unittest.cc",
     "eligibility_evaluator_unittest.cc",
     "observation_table_unittest.cc",
+    "proxy_url_loader_factory_unittest.cc",
     "resource_broker_service_impl_unittest.cc",
   ]
 
@@ -47,7 +50,10 @@ source_set("tests") {
   deps = [
     "//base/test:test_support",
     "//net",
+    "//net/traffic_annotation:test_support",
+    "//services/network:test_support",
     "//services/network/public/cpp",
     "//testing/gtest",
+    "//url",
   ]
 }

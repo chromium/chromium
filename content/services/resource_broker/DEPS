@@ -3,3 +3,9 @@ include_rules = [
   "+services/network/public/cpp",
   "+services/network/public/mojom",
 ]
+
+specific_include_rules = {
+  ".*_unittest\\.cc": [
+    "+services/network/test",
+  ],
+}
