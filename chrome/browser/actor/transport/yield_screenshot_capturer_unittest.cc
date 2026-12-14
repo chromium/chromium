@@ -25,7 +25,6 @@
 #include "base/time/time.h"
 #include "base/types/expected.h"
 #include "base/uuid.h"
-#include "build/build_config.h"
 #include "chrome/browser/actor/transport/tab_context_item_uploader.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/actor/transport/proto/actuation_transport.pb.h"
@@ -33,9 +32,6 @@
 #include "components/page_content_annotations/content/page_context_fetcher.h"
 #include "components/page_content_annotations/content/page_context_fetcher_metrics.h"
 #include "components/page_content_annotations/content/page_context_fetcher_options.h"
-#include "components/signin/public/base/consent_level.h"
-#include "components/signin/public/identity_manager/account_info.h"
-#include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/sync/base/features.h"
 #include "components/sync_tab_context/container_id.h"
 #include "components/sync_tab_context/mock_tab_context_sync_service.h"
@@ -44,6 +40,7 @@
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
+#include "google_apis/gaia/gaia_id.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/gfx/geometry/size.h"
@@ -122,8 +119,9 @@ class YieldScreenshotCapturerTest : public testing::Test {
                                                               nullptr)) {
     content::WebContentsTester::For(web_contents_.get())
         ->SetLastCommittedURL(GURL("https://example.com"));
-    primary_account_ = identity_test_env_.MakePrimaryAccountAvailable(
-        "user@example.com", signin::ConsentLevel::kSignin);
+    ON_CALL(tab_context_service_, GetTrackedGaiaId).WillByDefault([this]() {
+      return tracked_gaia_id_;
+    });
     ON_CALL(tab_context_service_, CreateContainerPossiblyUnencryptedEphemeral)
         .WillByDefault(testing::Return(container_id_));
     ON_CALL(tab_context_service_, UploadPageContext)
@@ -135,8 +133,7 @@ class YieldScreenshotCapturerTest : public testing::Test {
               upload_ = CapturedUpload{container_id, entry_id,
                                        std::move(payload), std::move(callback)};
             });
-    uploader_ = std::make_unique<TabContextItemUploader>(
-        &tab_context_service_, identity_test_env_.identity_manager());
+    uploader_ = std::make_unique<TabContextItemUploader>(&tab_context_service_);
     capturer_ = CreateCapturer(uploader_.get());
   }
 
@@ -187,8 +184,7 @@ class YieldScreenshotCapturerTest : public testing::Test {
   content::RenderViewHostTestEnabler rvh_test_enabler_;
   std::unique_ptr<TestingProfile> profile_;
   std::unique_ptr<content::WebContents> web_contents_;
-  signin::IdentityTestEnvironment identity_test_env_;
-  AccountInfo primary_account_;
+  GaiaId tracked_gaia_id_{"test-gaia-id"};
   testing::NiceMock<sync_tab_context::MockTabContextSyncService>
       tab_context_service_;
   const sync_tab_context::ContainerId container_id_{
@@ -264,7 +260,7 @@ TEST_F(YieldScreenshotCapturerTest, CapturesAndUploadsYieldScreenshotAfterAck) {
   EXPECT_EQ(item.container_id(), container_id_.value().AsLowercaseString());
   EXPECT_EQ(item.item_id(), upload_->entry_id);
   EXPECT_TRUE(base::Uuid::ParseLowercase(item.item_id()).is_valid());
-  EXPECT_EQ(item.obfuscated_gaia_id(), primary_account_.GetGaiaId().ToString());
+  EXPECT_EQ(item.obfuscated_gaia_id(), tracked_gaia_id_.ToString());
 }
 
 TEST_F(YieldScreenshotCapturerTest,
@@ -284,8 +280,7 @@ TEST_F(YieldScreenshotCapturerTest,
   // Missing `TabContextSyncService`.
   {
     TabContextItemUploader uploader_without_service(
-        /*tab_context_sync_service=*/nullptr,
-        identity_test_env_.identity_manager());
+        /*tab_context_sync_service=*/nullptr);
     std::unique_ptr<YieldScreenshotCapturer> capturer_without_service =
         CreateCapturer(&uploader_without_service);
     base::test::TestFuture<proto::YieldScreenshot> future;
@@ -296,19 +291,13 @@ TEST_F(YieldScreenshotCapturerTest,
     EXPECT_FALSE(pending_fetch_callback_);
   }
 
-  // Signed-out account (use a fresh signed-out IdentityTestEnvironment so this
-  // also runs cleanly on ChromeOS where clearing the primary account is
-  // unsupported).
+  // No tracked Sync account.
   {
-    signin::IdentityTestEnvironment signed_out_env;
-    TabContextItemUploader signed_out_uploader(
-        &tab_context_service_, signed_out_env.identity_manager());
-    std::unique_ptr<YieldScreenshotCapturer> signed_out_capturer =
-        CreateCapturer(&signed_out_uploader);
+    tracked_gaia_id_ = GaiaId();
     base::test::TestFuture<proto::YieldScreenshot> future;
-    EXPECT_EQ(signed_out_capturer->CaptureAndUpload(web_contents_.get(),
-                                                    future.GetCallback()),
-              YieldScreenshotCapturer::kInvalidRequestId);
+    EXPECT_EQ(
+        capturer_->CaptureAndUpload(web_contents_.get(), future.GetCallback()),
+        YieldScreenshotCapturer::kInvalidRequestId);
     EXPECT_EQ(future.Get().status(), proto::YieldScreenshot::STATUS_DISABLED);
     EXPECT_FALSE(pending_fetch_callback_);
   }
@@ -402,20 +391,18 @@ TEST_F(YieldScreenshotCapturerTest, ReportsUploadAndContainerCreationFailures) {
             proto::YieldScreenshot::STATUS_UPLOAD_FAILED);
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
 TEST_F(YieldScreenshotCapturerTest,
-       ReportsUploadFailedWhenPrimaryAccountChangesInFlight) {
+       ReportsUploadFailedWhenTrackedAccountChangesInFlight) {
   base::test::TestFuture<proto::YieldScreenshot> future;
   capturer_->CaptureAndUpload(web_contents_.get(), future.GetCallback());
   std::move(pending_fetch_callback_).Run(MakeScreenshotFetchResult({'a'}));
   ASSERT_TRUE(upload_.has_value());
-  identity_test_env_.ClearPrimaryAccount();
+  tracked_gaia_id_ = GaiaId();
   std::move(upload_->callback).Run(sync_tab_context::UploadOutcome::kSucceeded);
   EXPECT_EQ(future.Get().status(),
             proto::YieldScreenshot::STATUS_UPLOAD_FAILED);
   EXPECT_FALSE(future.Get().has_tab_context_item());
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 TEST_F(YieldScreenshotCapturerTest, TimesOutWhenCaptureDoesNotComplete) {
   base::test::TestFuture<proto::YieldScreenshot> future;

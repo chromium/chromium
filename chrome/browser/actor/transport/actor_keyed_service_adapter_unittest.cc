@@ -63,9 +63,6 @@
 #include "components/origin_gating/core/origin_gating_checker.h"
 #include "components/origin_gating/core/task_policy_config_slot.h"
 #include "components/password_manager/core/browser/actor_login/actor_login_types.h"
-#include "components/signin/public/base/consent_level.h"
-#include "components/signin/public/identity_manager/account_info.h"
-#include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/sync/base/features.h"
 #include "components/sync_tab_context/container_id.h"
 #include "components/sync_tab_context/mock_tab_context_sync_service.h"
@@ -73,6 +70,7 @@
 #include "components/tabs/public/mock_tab_interface.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_renderer_host.h"
+#include "google_apis/gaia/gaia_id.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
@@ -1781,12 +1779,11 @@ class ActorKeyedServiceAdapterCredentialSelectionTest
       : ActorKeyedServiceAdapterTest(
             base::test::TaskEnvironment::TimeSource::MOCK_TIME,
             MakeEnabledFeatures()) {
-    primary_account_ = identity_test_env_.MakePrimaryAccountAvailable(
-        "user@example.com", signin::ConsentLevel::kSignin);
+    EXPECT_CALL(mock_sync_service_, GetTrackedGaiaId())
+        .WillRepeatedly([this]() { return tracked_gaia_id_; });
     yield_adapter_ = std::make_unique<ActorKeyedServiceAdapter>(
         actor_service_, &enterprise_policy_checker_, kTransportSessionId,
-        std::make_unique<TabContextItemUploader>(
-            &mock_sync_service_, identity_test_env_.identity_manager()));
+        std::make_unique<TabContextItemUploader>(&mock_sync_service_));
   }
 
   void TearDown() override {
@@ -1835,8 +1832,7 @@ class ActorKeyedServiceAdapterCredentialSelectionTest
     return task->delegate().get();
   }
 
-  signin::IdentityTestEnvironment identity_test_env_;
-  AccountInfo primary_account_;
+  GaiaId tracked_gaia_id_{"test-gaia-id"};
   testing::StrictMock<sync_tab_context::MockTabContextSyncService>
       mock_sync_service_;
   std::unique_ptr<ActorKeyedServiceAdapter> yield_adapter_;
@@ -2154,8 +2150,7 @@ TEST_F(ActorKeyedServiceAdapterCredentialSelectionTest,
   {
     yield_adapter_ = std::make_unique<ActorKeyedServiceAdapter>(
         actor_service_, &enterprise_policy_checker_, kTransportSessionId,
-        std::make_unique<TabContextItemUploader>(
-            &mock_sync_service_, identity_test_env_.identity_manager()));
+        std::make_unique<TabContextItemUploader>(&mock_sync_service_));
     TaskId task_id = StartYieldTask();
     base::test::TestFuture<proto::PerformActionsResponse> act_future;
     StartLongWaitAct(task_id, act_future);

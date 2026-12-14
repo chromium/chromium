@@ -26,7 +26,6 @@
 #include "base/time/time.h"
 #include "base/types/expected.h"
 #include "base/uuid.h"
-#include "build/build_config.h"
 #include "chrome/browser/actor/actor_enterprise_policy_checker.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
@@ -45,14 +44,12 @@
 #include "components/actor/transport/proto/credential_selection_picker.pb.h"
 #include "components/autofill/core/browser/integrators/actor/actor_form_filling_types.h"
 #include "components/password_manager/core/browser/actor_login/actor_login_types.h"
-#include "components/signin/public/base/consent_level.h"
-#include "components/signin/public/identity_manager/account_info.h"
-#include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/sync/base/features.h"
 #include "components/sync_tab_context/container_id.h"
 #include "components/sync_tab_context/mock_tab_context_sync_service.h"
 #include "components/sync_tab_context/upload_outcome.h"
 #include "content/public/test/browser_task_environment.h"
+#include "google_apis/gaia/gaia_id.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
@@ -326,12 +323,11 @@ class BrowserActuatorActorTaskDelegateCredentialSelectionTest
       : BrowserActuatorActorTaskDelegateTest(
             base::test::TaskEnvironment::TimeSource::MOCK_TIME,
             std::move(feature_list)) {
-    primary_account_ = identity_test_env_.MakePrimaryAccountAvailable(
-        "user@example.com", signin::ConsentLevel::kSignin);
+    EXPECT_CALL(mock_sync_service_, GetTrackedGaiaId())
+        .WillRepeatedly([this]() { return tracked_gaia_id_; });
     delegate_ = std::make_unique<BrowserActuatorActorTaskDelegate>(
         actor_service_, &yield_coordinator_,
-        std::make_unique<TabContextItemUploader>(
-            &mock_sync_service_, identity_test_env_.identity_manager()));
+        std::make_unique<TabContextItemUploader>(&mock_sync_service_));
   }
 
   void TearDown() override {
@@ -383,8 +379,7 @@ class BrowserActuatorActorTaskDelegateCredentialSelectionTest
         }));
   }
 
-  signin::IdentityTestEnvironment identity_test_env_;
-  AccountInfo primary_account_;
+  GaiaId tracked_gaia_id_{"test-gaia-id"};
   testing::StrictMock<sync_tab_context::MockTabContextSyncService>
       mock_sync_service_;
 };
@@ -475,7 +470,7 @@ TEST_F(BrowserActuatorActorTaskDelegateCredentialSelectionTest,
             proto::TabContextItemRef::ENCRYPTION_SCHEME_TAB_CONTEXT);
   EXPECT_EQ(ref.container_id(), container_id.value().AsLowercaseString());
   EXPECT_EQ(ref.item_id(), uploaded_item_id);
-  EXPECT_EQ(ref.obfuscated_gaia_id(), primary_account_.GetGaiaId().ToString());
+  EXPECT_EQ(ref.obfuscated_gaia_id(), tracked_gaia_id_.ToString());
 
   proto::CredentialSelectionPicker picker;
   ASSERT_TRUE(picker.ParseFromString(uploaded_bytes));
@@ -811,7 +806,6 @@ TEST_F(BrowserActuatorActorTaskDelegateCredentialSelectionTest,
   }
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
 TEST_F(BrowserActuatorActorTaskDelegateCredentialSelectionTest,
        AccountChangeDuringUploadDeclinesAndKeepsTaskAlive) {
   TaskId task_id = CreateTaskAndRecordStateChanges();
@@ -839,7 +833,7 @@ TEST_F(BrowserActuatorActorTaskDelegateCredentialSelectionTest,
       dialog_future.GetCallback());
   ASSERT_TRUE(upload_cb);
 
-  identity_test_env_.ClearPrimaryAccount();
+  tracked_gaia_id_ = GaiaId();
   std::move(upload_cb).Run(sync_tab_context::UploadOutcome::kSucceeded);
 
   ASSERT_TRUE(dialog_future.Wait());
@@ -847,7 +841,6 @@ TEST_F(BrowserActuatorActorTaskDelegateCredentialSelectionTest,
   EXPECT_NE(actor_service_->GetTask(task_id), nullptr);
   EXPECT_FALSE(act_future.IsReady());
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 TEST_F(BrowserActuatorActorTaskDelegateCredentialSelectionTest,
        NoActiveActDeclinesAsynchronouslyWithoutCreatingContainer) {

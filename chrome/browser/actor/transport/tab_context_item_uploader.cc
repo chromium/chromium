@@ -10,7 +10,6 @@
 #include <memory>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <utility>
 
 #include "base/check.h"
@@ -20,9 +19,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/location.h"
-#include "base/memory/raw_ref.h"
 #include "base/metrics/field_trial_params.h"
-#include "base/scoped_observation.h"
 #include "base/sequence_checker.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
@@ -31,10 +28,6 @@
 #include "base/unguessable_token.h"
 #include "base/uuid.h"
 #include "components/actor/transport/proto/actuation_transport.pb.h"
-#include "components/signin/public/base/consent_level.h"
-#include "components/signin/public/identity_manager/account_info.h"
-#include "components/signin/public/identity_manager/identity_manager.h"
-#include "components/signin/public/identity_manager/primary_account_change_event.h"
 #include "components/sync/base/features.h"
 #include "components/sync_tab_context/container_id.h"
 #include "components/sync_tab_context/tab_context_sync_service.h"
@@ -69,55 +62,21 @@ BASE_FEATURE_PARAM(base::TimeDelta,
                    &kActorTabContextUpload,
                    kDefaultUploadTimeout);
 
-class TabContextItemUploader::IdentityObserver final
-    : public signin::IdentityManager::Observer {
- public:
-  IdentityObserver(TabContextItemUploader& owner,
-                   signin::IdentityManager* identity_manager)
-      : owner_(owner) {
-    observation_.Observe(identity_manager);
-  }
-  ~IdentityObserver() override = default;
-
-  void OnPrimaryAccountChanged(
-      const signin::PrimaryAccountChangeEvent& event_details) override {
-    if (event_details.GetEventTypeFor(signin::ConsentLevel::kSignin) !=
-        signin::PrimaryAccountChangeEvent::Type::kNone) {
-      owner_->OnPrimaryAccountChanged();
-    }
-  }
-
-  void OnIdentityManagerShutdown(
-      signin::IdentityManager* identity_manager) override {
-    observation_.Reset();
-    owner_->OnIdentityManagerShutdown();
-  }
-
- private:
-  const raw_ref<TabContextItemUploader> owner_;
-  base::ScopedObservation<signin::IdentityManager,
-                          signin::IdentityManager::Observer>
-      observation_{this};
-};
-
 struct TabContextItemUploader::InFlightUpload {
   sync_tab_context::ContainerId container_id;
   std::string item_id;
-  std::string obfuscated_gaia_id;
-  uint64_t account_epoch = 0;
+  GaiaId gaia_id;
   UploadCallback callback;
   base::OneShotTimer timeout_timer;
 };
 
 TabContextItemUploader::Container::Container(
     sync_tab_context::ContainerId id,
-    std::string obfuscated_gaia_id,
-    uint64_t account_epoch,
+    GaiaId gaia_id,
     base::UnguessableToken uploader_token,
     bool is_ephemeral)
     : id_(std::move(id)),
-      obfuscated_gaia_id_(std::move(obfuscated_gaia_id)),
-      account_epoch_(account_epoch),
+      gaia_id_(std::move(gaia_id)),
       uploader_token_(uploader_token),
       is_ephemeral_(is_ephemeral) {}
 
@@ -130,15 +89,8 @@ TabContextItemUploader::Container& TabContextItemUploader::Container::operator=(
 TabContextItemUploader::Container::~Container() = default;
 
 TabContextItemUploader::TabContextItemUploader(
-    sync_tab_context::TabContextSyncService* tab_context_sync_service,
-    signin::IdentityManager* identity_manager)
-    : tab_context_sync_service_(tab_context_sync_service),
-      identity_manager_(identity_manager) {
-  if (identity_manager_) {
-    identity_observer_ =
-        std::make_unique<IdentityObserver>(*this, identity_manager_);
-  }
-}
+    sync_tab_context::TabContextSyncService* tab_context_sync_service)
+    : tab_context_sync_service_(tab_context_sync_service) {}
 
 TabContextItemUploader::~TabContextItemUploader() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -159,7 +111,7 @@ size_t TabContextItemUploader::GetMaxPayloadBytes() {
 
 bool TabContextItemUploader::CanUpload() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  return IsAvailable() && !GetPrimaryObfuscatedGaiaId().empty();
+  return IsAvailable() && !GetTrackedGaiaId().empty();
 }
 
 base::expected<TabContextItemUploader::Container, TabContextUploadError>
@@ -168,8 +120,8 @@ TabContextItemUploader::CreateContainer() {
   if (!IsAvailable()) {
     return base::unexpected(TabContextUploadError::kUnavailable);
   }
-  const std::string obfuscated_gaia_id = GetPrimaryObfuscatedGaiaId();
-  if (obfuscated_gaia_id.empty()) {
+  const GaiaId gaia_id = GetTrackedGaiaId();
+  if (gaia_id.empty()) {
     return base::unexpected(TabContextUploadError::kUnavailable);
   }
 
@@ -187,8 +139,8 @@ TabContextItemUploader::CreateContainer() {
   if (!container_id.has_value() || !container_id->value().is_valid()) {
     return base::unexpected(TabContextUploadError::kContainerCreationFailed);
   }
-  return Container(std::move(*container_id), obfuscated_gaia_id, account_epoch_,
-                   uploader_token_, is_ephemeral);
+  return Container(std::move(*container_id), gaia_id, uploader_token_,
+                   is_ephemeral);
 }
 
 void TabContextItemUploader::Upload(const Container& container,
@@ -196,7 +148,7 @@ void TabContextItemUploader::Upload(const Container& container,
                                     UploadCallback callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(container.id_.value().is_valid());
-  CHECK(!container.obfuscated_gaia_id_.empty());
+  CHECK(!container.gaia_id_.empty());
   CHECK_EQ(container.uploader_token_, uploader_token_);
   CHECK(callback);
 
@@ -206,8 +158,7 @@ void TabContextItemUploader::Upload(const Container& container,
     return;
   }
 
-  if (!IsAccountUnchanged(container.obfuscated_gaia_id_,
-                          container.account_epoch_)) {
+  if (!IsTrackedAccountUnchanged(container.gaia_id_)) {
     PostResult(std::move(callback),
                base::unexpected(TabContextUploadError::kAccountChanged));
     return;
@@ -232,8 +183,7 @@ void TabContextItemUploader::Upload(const Container& container,
   auto upload = std::make_unique<InFlightUpload>();
   upload->container_id = container.id_;
   upload->item_id = item_id;
-  upload->obfuscated_gaia_id = container.obfuscated_gaia_id_;
-  upload->account_epoch = container.account_epoch_;
+  upload->gaia_id = container.gaia_id_;
   upload->callback = std::move(callback);
   upload->timeout_timer.Start(
       FROM_HERE, GetUploadTimeout(),
@@ -249,62 +199,36 @@ void TabContextItemUploader::Upload(const Container& container,
 }
 
 bool TabContextItemUploader::IsAvailable() const {
-  return tab_context_sync_service_ && identity_manager_ && IsFeatureEnabled();
+  return tab_context_sync_service_ && IsFeatureEnabled();
 }
 
-std::string TabContextItemUploader::GetPrimaryObfuscatedGaiaId() const {
-  if (!identity_manager_) {
-    return std::string();
-  }
-  const CoreAccountInfo primary_account =
-      identity_manager_->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin);
-  return primary_account.gaia.ToString();
+GaiaId TabContextItemUploader::GetTrackedGaiaId() const {
+  return tab_context_sync_service_
+             ? tab_context_sync_service_->GetTrackedGaiaId()
+             : GaiaId();
 }
 
-bool TabContextItemUploader::IsAccountUnchanged(
-    std::string_view expected_obfuscated_gaia_id,
-    uint64_t expected_account_epoch) const {
-  // Check both `account_epoch_` (catches clearing and re-signing into the same
-  // account) and the current primary Gaia ID (catches an account change if
-  // another `IdentityManager::Observer`, such as Sync failing pending commits,
-  // runs before `IdentityObserver` is notified).
-  return account_epoch_ == expected_account_epoch &&
-         GetPrimaryObfuscatedGaiaId() == expected_obfuscated_gaia_id;
-}
-
-void TabContextItemUploader::OnPrimaryAccountChanged() {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  ++account_epoch_;
-}
-
-void TabContextItemUploader::OnIdentityManagerShutdown() {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  identity_manager_ = nullptr;
-  ++account_epoch_;
+bool TabContextItemUploader::IsTrackedAccountUnchanged(
+    const GaiaId& expected_gaia_id) const {
+  return !expected_gaia_id.empty() && GetTrackedGaiaId() == expected_gaia_id;
 }
 
 void TabContextItemUploader::PostResult(
     UploadCallback callback,
-    base::expected<proto::TabContextItemRef, TabContextUploadError> result,
-    std::optional<uint64_t> expected_account_epoch) {
+    base::expected<proto::TabContextItemRef, TabContextUploadError> result) {
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE,
-      base::BindOnce(&TabContextItemUploader::DeliverPostedResult,
-                     weak_ptr_factory_.GetWeakPtr(), std::move(callback),
-                     std::move(result), expected_account_epoch));
+      FROM_HERE, base::BindOnce(&TabContextItemUploader::DeliverPostedResult,
+                                weak_ptr_factory_.GetWeakPtr(),
+                                std::move(callback), std::move(result)));
 }
 
 void TabContextItemUploader::DeliverPostedResult(
     UploadCallback callback,
-    base::expected<proto::TabContextItemRef, TabContextUploadError> result,
-    std::optional<uint64_t> expected_account_epoch) {
+    base::expected<proto::TabContextItemRef, TabContextUploadError> result) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (result.has_value()) {
-    CHECK(expected_account_epoch.has_value());
-    if (!IsAccountUnchanged(result->obfuscated_gaia_id(),
-                            *expected_account_epoch)) {
-      result = base::unexpected(TabContextUploadError::kAccountChanged);
-    }
+  if (result.has_value() &&
+      !IsTrackedAccountUnchanged(GaiaId(result->obfuscated_gaia_id()))) {
+    result = base::unexpected(TabContextUploadError::kAccountChanged);
   }
   std::move(callback).Run(std::move(result));
 }
@@ -324,7 +248,7 @@ void TabContextItemUploader::OnUploadComplete(
 
   base::expected<proto::TabContextItemRef, TabContextUploadError> result =
       base::unexpected(TabContextUploadError::kUploadFailed);
-  if (!IsAccountUnchanged(upload->obfuscated_gaia_id, upload->account_epoch)) {
+  if (!IsTrackedAccountUnchanged(upload->gaia_id)) {
     result = base::unexpected(TabContextUploadError::kAccountChanged);
   } else if (outcome == sync_tab_context::UploadOutcome::kSucceeded) {
     proto::TabContextItemRef ref;
@@ -332,12 +256,11 @@ void TabContextItemUploader::OnUploadComplete(
         proto::TabContextItemRef::ENCRYPTION_SCHEME_TAB_CONTEXT);
     ref.set_container_id(upload->container_id.value().AsLowercaseString());
     ref.set_item_id(upload->item_id);
-    ref.set_obfuscated_gaia_id(upload->obfuscated_gaia_id);
+    ref.set_obfuscated_gaia_id(upload->gaia_id.ToString());
     result = std::move(ref);
   }
 
-  PostResult(std::move(upload->callback), std::move(result),
-             upload->account_epoch);
+  PostResult(std::move(upload->callback), std::move(result));
 }
 
 void TabContextItemUploader::OnUploadTimedOut(uint64_t upload_id) {
@@ -350,7 +273,7 @@ void TabContextItemUploader::OnUploadTimedOut(uint64_t upload_id) {
   std::unique_ptr<InFlightUpload> upload = std::move(it->second);
   in_flight_uploads_.erase(it);
   const TabContextUploadError error =
-      !IsAccountUnchanged(upload->obfuscated_gaia_id, upload->account_epoch)
+      !IsTrackedAccountUnchanged(upload->gaia_id)
           ? TabContextUploadError::kAccountChanged
           : TabContextUploadError::kTimedOut;
   std::move(upload->callback).Run(base::unexpected(error));

@@ -20,12 +20,7 @@
 #include "base/time/time.h"
 #include "base/types/expected.h"
 #include "base/uuid.h"
-#include "build/build_config.h"
 #include "components/actor/transport/proto/actuation_transport.pb.h"
-#include "components/signin/public/base/consent_level.h"
-#include "components/signin/public/identity_manager/account_info.h"
-#include "components/signin/public/identity_manager/identity_manager.h"
-#include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/sync/base/features.h"
 #include "components/sync_tab_context/container_id.h"
 #include "components/sync_tab_context/mock_tab_context_sync_service.h"
@@ -52,8 +47,8 @@ class TabContextItemUploaderTest : public testing::Test {
  public:
   TabContextItemUploaderTest()
       : feature_list_(syncer::kSyncEncryptedTabContext) {
-    primary_account_ = identity_test_env_.MakePrimaryAccountAvailable(
-        "user@example.com", signin::ConsentLevel::kSignin);
+    EXPECT_CALL(mock_sync_service_, GetTrackedGaiaId())
+        .WillRepeatedly([this]() { return tracked_gaia_id_; });
   }
 
  protected:
@@ -70,14 +65,12 @@ class TabContextItemUploaderTest : public testing::Test {
   base::test::ScopedFeatureList feature_list_;
   base::test::TaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
-  signin::IdentityTestEnvironment identity_test_env_;
-  AccountInfo primary_account_;
+  GaiaId tracked_gaia_id_{"test-gaia-id"};
   StrictMock<MockTabContextSyncService> mock_sync_service_;
 };
 
 TEST_F(TabContextItemUploaderTest, CreateContainerSuccessAndErrors) {
-  TabContextItemUploader uploader(&mock_sync_service_,
-                                  identity_test_env_.identity_manager());
+  TabContextItemUploader uploader(&mock_sync_service_);
   EXPECT_TRUE(uploader.CanUpload());
 
   const ContainerId trusted_vault_id(base::Uuid::GenerateRandomV4());
@@ -109,29 +102,19 @@ TEST_F(TabContextItemUploaderTest, CreateContainerSuccessAndErrors) {
             TabContextUploadError::kContainerCreationFailed);
 
   TabContextItemUploader null_service_uploader(
-      /*tab_context_sync_service=*/nullptr,
-      identity_test_env_.identity_manager());
+      /*tab_context_sync_service=*/nullptr);
   EXPECT_FALSE(null_service_uploader.CanUpload());
   EXPECT_EQ(null_service_uploader.CreateContainer().error(),
             TabContextUploadError::kUnavailable);
 
-  TabContextItemUploader null_identity_uploader(&mock_sync_service_,
-                                                /*identity_manager=*/nullptr);
-  EXPECT_FALSE(null_identity_uploader.CanUpload());
-  EXPECT_EQ(null_identity_uploader.CreateContainer().error(),
-            TabContextUploadError::kUnavailable);
-
-  signin::IdentityTestEnvironment signed_out_env;
-  TabContextItemUploader signed_out_uploader(&mock_sync_service_,
-                                             signed_out_env.identity_manager());
-  EXPECT_FALSE(signed_out_uploader.CanUpload());
-  EXPECT_EQ(signed_out_uploader.CreateContainer().error(),
+  tracked_gaia_id_ = GaiaId();
+  EXPECT_FALSE(uploader.CanUpload());
+  EXPECT_EQ(uploader.CreateContainer().error(),
             TabContextUploadError::kUnavailable);
 }
 
 TEST_F(TabContextItemUploaderTest, FeatureDisabledFailsCreateAndUpload) {
-  TabContextItemUploader uploader(&mock_sync_service_,
-                                  identity_test_env_.identity_manager());
+  TabContextItemUploader uploader(&mock_sync_service_);
   EXPECT_TRUE(TabContextItemUploader::IsFeatureEnabled());
   EXPECT_TRUE(uploader.CanUpload());
   const Container container = CreateTestContainer(
@@ -171,8 +154,7 @@ TEST_F(TabContextItemUploaderTest, FeatureDisabledFailsCreateAndUpload) {
 }
 
 TEST_F(TabContextItemUploaderTest, UploadSuccessPopulatesTabContextItemRef) {
-  TabContextItemUploader uploader(&mock_sync_service_,
-                                  identity_test_env_.identity_manager());
+  TabContextItemUploader uploader(&mock_sync_service_);
   const ContainerId container_id(base::Uuid::GenerateRandomV4());
   const Container container = CreateTestContainer(uploader, container_id);
 
@@ -203,13 +185,11 @@ TEST_F(TabContextItemUploaderTest, UploadSuccessPopulatesTabContextItemRef) {
             proto::TabContextItemRef::ENCRYPTION_SCHEME_TAB_CONTEXT);
   EXPECT_EQ(result->container_id(), container_id.value().AsLowercaseString());
   EXPECT_EQ(result->item_id(), captured_item_id);
-  EXPECT_EQ(result->obfuscated_gaia_id(),
-            primary_account_.GetGaiaId().ToString());
+  EXPECT_EQ(result->obfuscated_gaia_id(), tracked_gaia_id_.ToString());
 }
 
 TEST_F(TabContextItemUploaderTest, ConcurrentUploadsShareContainer) {
-  TabContextItemUploader uploader(&mock_sync_service_,
-                                  identity_test_env_.identity_manager());
+  TabContextItemUploader uploader(&mock_sync_service_);
   const ContainerId container_id(base::Uuid::GenerateRandomV4());
   const Container container = CreateTestContainer(uploader, container_id);
 
@@ -247,8 +227,7 @@ TEST_F(TabContextItemUploaderTest, ConcurrentUploadsShareContainer) {
 
 TEST_F(TabContextItemUploaderTest,
        EmptyAndOversizedPayloadsFailAsynchronously) {
-  TabContextItemUploader uploader(&mock_sync_service_,
-                                  identity_test_env_.identity_manager());
+  TabContextItemUploader uploader(&mock_sync_service_);
   const Container container = CreateTestContainer(
       uploader, ContainerId(base::Uuid::GenerateRandomV4()));
 
@@ -284,8 +263,7 @@ TEST_F(TabContextItemUploaderTest, FinchParamsConfigureLimitsAndFallback) {
         kActorTabContextUpload, {{kActorTabContextMaxPayloadBytes.name, "4"},
                                  {kActorTabContextUploadTimeout.name, "3s"}});
 
-    TabContextItemUploader uploader(&mock_sync_service_,
-                                    identity_test_env_.identity_manager());
+    TabContextItemUploader uploader(&mock_sync_service_);
     const Container container = CreateTestContainer(uploader, container_id);
 
     // 5-byte payload exceeds configured 4-byte limit.
@@ -314,8 +292,7 @@ TEST_F(TabContextItemUploaderTest, FinchParamsConfigureLimitsAndFallback) {
         kActorTabContextUpload, {{kActorTabContextMaxPayloadBytes.name, "0"},
                                  {kActorTabContextUploadTimeout.name, "-1s"}});
 
-    TabContextItemUploader uploader(&mock_sync_service_,
-                                    identity_test_env_.identity_manager());
+    TabContextItemUploader uploader(&mock_sync_service_);
     const Container container = CreateTestContainer(uploader, container_id);
     EXPECT_CALL(mock_sync_service_, UploadPageContext(container_id, _, _, _));
     base::test::TestFuture<UploadResult> fallback_future;
@@ -339,8 +316,7 @@ TEST_F(TabContextItemUploaderTest, FinchParamsConfigureLimitsAndFallback) {
     EXPECT_EQ(TabContextItemUploader::GetMaxPayloadBytes(),
               static_cast<size_t>(1024 * 1024));
 
-    TabContextItemUploader uploader(&mock_sync_service_,
-                                    identity_test_env_.identity_manager());
+    TabContextItemUploader uploader(&mock_sync_service_);
     const Container container = CreateTestContainer(uploader, container_id);
 
     base::test::TestFuture<UploadResult> oversized_future;
@@ -363,8 +339,7 @@ TEST_F(TabContextItemUploaderTest, FinchParamsConfigureLimitsAndFallback) {
 }
 
 TEST_F(TabContextItemUploaderTest, SynchronousServiceCallbackIsPosted) {
-  TabContextItemUploader uploader(&mock_sync_service_,
-                                  identity_test_env_.identity_manager());
+  TabContextItemUploader uploader(&mock_sync_service_);
   const ContainerId container_id(base::Uuid::GenerateRandomV4());
   const Container container = CreateTestContainer(uploader, container_id);
 
@@ -391,17 +366,13 @@ TEST_F(TabContextItemUploaderTest, SynchronousServiceCallbackIsPosted) {
             container_id.value().AsLowercaseString());
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
-// Clearing or switching the primary account at runtime is not supported on
-// ChromeOS.
 TEST_F(TabContextItemUploaderTest,
        AccountChangeOrSignOutBeforeUploadFailsWithAccountChanged) {
-  TabContextItemUploader uploader(&mock_sync_service_,
-                                  identity_test_env_.identity_manager());
+  TabContextItemUploader uploader(&mock_sync_service_);
   const Container container = CreateTestContainer(
       uploader, ContainerId(base::Uuid::GenerateRandomV4()));
 
-  identity_test_env_.ClearPrimaryAccount();
+  tracked_gaia_id_ = GaiaId();
   {
     base::test::TestFuture<UploadResult> signed_out_future;
     uploader.Upload(container, "payload", signed_out_future.GetCallback());
@@ -410,8 +381,7 @@ TEST_F(TabContextItemUploaderTest,
               TabContextUploadError::kAccountChanged);
   }
 
-  identity_test_env_.MakePrimaryAccountAvailable("other@example.com",
-                                                 signin::ConsentLevel::kSignin);
+  tracked_gaia_id_ = GaiaId("other-gaia-id");
   {
     base::test::TestFuture<UploadResult> switched_future;
     uploader.Upload(container, "payload", switched_future.GetCallback());
@@ -422,8 +392,7 @@ TEST_F(TabContextItemUploaderTest,
 }
 
 TEST_F(TabContextItemUploaderTest, AccountChangeInFlightFailsUpload) {
-  TabContextItemUploader uploader(&mock_sync_service_,
-                                  identity_test_env_.identity_manager());
+  TabContextItemUploader uploader(&mock_sync_service_);
   const ContainerId container_id(base::Uuid::GenerateRandomV4());
   const Container container = CreateTestContainer(uploader, container_id);
 
@@ -447,9 +416,7 @@ TEST_F(TabContextItemUploaderTest, AccountChangeInFlightFailsUpload) {
   uploader.Upload(container, "payload-2", failed_future.GetCallback());
   uploader.Upload(container, "payload-3", timed_out_future.GetCallback());
 
-  identity_test_env_.ClearPrimaryAccount();
-  identity_test_env_.MakePrimaryAccountAvailable("other@example.com",
-                                                 signin::ConsentLevel::kSignin);
+  tracked_gaia_id_ = GaiaId("other-gaia-id");
 
   std::move(succeeded_cb).Run(UploadOutcome::kSucceeded);
   EXPECT_EQ(succeeded_future.Get().error(),
@@ -465,66 +432,9 @@ TEST_F(TabContextItemUploaderTest, AccountChangeInFlightFailsUpload) {
             TabContextUploadError::kAccountChanged);
 }
 
-TEST_F(TabContextItemUploaderTest, SameAccountReSignInFailsWithAccountChanged) {
-  TabContextItemUploader uploader(&mock_sync_service_,
-                                  identity_test_env_.identity_manager());
-  const ContainerId container_id(base::Uuid::GenerateRandomV4());
-  const Container container = CreateTestContainer(uploader, container_id);
-
-  base::OnceCallback<void(UploadOutcome)> in_flight_cb;
-  EXPECT_CALL(mock_sync_service_, UploadPageContext(container_id, _, _, _))
-      .WillOnce([&](const ContainerId&, const std::string&, std::string,
-                    base::OnceCallback<void(UploadOutcome)> cb) {
-        in_flight_cb = std::move(cb);
-      })
-      .WillOnce(Return());
-
-  base::test::TestFuture<UploadResult> in_flight_future;
-  base::test::TestFuture<UploadResult> timed_out_future;
-  uploader.Upload(container, "payload-1", in_flight_future.GetCallback());
-  uploader.Upload(container, "payload-2", timed_out_future.GetCallback());
-
-  identity_test_env_.ClearPrimaryAccount();
-  const AccountInfo re_signed_in =
-      identity_test_env_.MakePrimaryAccountAvailable(
-          "user@example.com", signin::ConsentLevel::kSignin);
-  ASSERT_EQ(re_signed_in.GetGaiaId(), primary_account_.GetGaiaId());
-
-  base::test::TestFuture<UploadResult> after_resignin_future;
-  uploader.Upload(container, "payload-3", after_resignin_future.GetCallback());
-  EXPECT_FALSE(after_resignin_future.IsReady());
-  EXPECT_EQ(after_resignin_future.Get().error(),
-            TabContextUploadError::kAccountChanged);
-
-  std::move(in_flight_cb).Run(UploadOutcome::kSucceeded);
-  EXPECT_EQ(in_flight_future.Get().error(),
-            TabContextUploadError::kAccountChanged);
-
-  task_environment_.FastForwardBy(base::Seconds(10));
-  ASSERT_TRUE(timed_out_future.IsReady());
-  EXPECT_EQ(timed_out_future.Get().error(),
-            TabContextUploadError::kAccountChanged);
-
-  const ContainerId fresh_container_id(base::Uuid::GenerateRandomV4());
-  const Container fresh_container =
-      CreateTestContainer(uploader, fresh_container_id);
-  EXPECT_CALL(mock_sync_service_,
-              UploadPageContext(fresh_container_id, _, _, _))
-      .WillOnce([](const ContainerId&, const std::string&, std::string,
-                   base::OnceCallback<void(UploadOutcome)> cb) {
-        std::move(cb).Run(UploadOutcome::kSucceeded);
-      });
-  base::test::TestFuture<UploadResult> fresh_future;
-  uploader.Upload(fresh_container, "payload-4", fresh_future.GetCallback());
-  ASSERT_TRUE(fresh_future.Get().has_value());
-  EXPECT_EQ(fresh_future.Get()->container_id(),
-            fresh_container_id.value().AsLowercaseString());
-}
-
 TEST_F(TabContextItemUploaderTest,
        AccountChangeBeforePostedResultDeliveryFailsWithAccountChanged) {
-  TabContextItemUploader uploader(&mock_sync_service_,
-                                  identity_test_env_.identity_manager());
+  TabContextItemUploader uploader(&mock_sync_service_);
 
   // Switching to another account after `OnUploadComplete()` posts the result.
   {
@@ -542,19 +452,12 @@ TEST_F(TabContextItemUploaderTest,
     std::move(captured_cb).Run(UploadOutcome::kSucceeded);
     EXPECT_FALSE(future.IsReady());
 
-    identity_test_env_.ClearPrimaryAccount();
-    identity_test_env_.MakePrimaryAccountAvailable(
-        "other@example.com", signin::ConsentLevel::kSignin);
+    tracked_gaia_id_ = GaiaId("other-gaia-id");
     EXPECT_EQ(future.Get().error(), TabContextUploadError::kAccountChanged);
   }
 
-  // Clearing and re-signing into the same account after `OnUploadComplete()`
-  // posts the result.
+  // Clearing the tracked account after `OnUploadComplete()` posts the result.
   {
-    const GaiaId before_gaia =
-        identity_test_env_.identity_manager()
-            ->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin)
-            .gaia;
     const ContainerId container_id(base::Uuid::GenerateRandomV4());
     const Container container = CreateTestContainer(uploader, container_id);
     base::OnceCallback<void(UploadOutcome)> captured_cb;
@@ -569,93 +472,13 @@ TEST_F(TabContextItemUploaderTest,
     std::move(captured_cb).Run(UploadOutcome::kSucceeded);
     EXPECT_FALSE(future.IsReady());
 
-    identity_test_env_.ClearPrimaryAccount();
-    const AccountInfo re_signed_in =
-        identity_test_env_.MakePrimaryAccountAvailable(
-            "other@example.com", signin::ConsentLevel::kSignin);
-    ASSERT_EQ(re_signed_in.GetGaiaId(), before_gaia);
+    tracked_gaia_id_ = GaiaId();
     EXPECT_EQ(future.Get().error(), TabContextUploadError::kAccountChanged);
   }
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
-
-TEST(TabContextItemUploaderShutdownTest,
-     IdentityManagerShutdownDetachesSafely) {
-  base::test::ScopedFeatureList feature_list(syncer::kSyncEncryptedTabContext);
-  base::test::TaskEnvironment task_environment(
-      base::test::TaskEnvironment::TimeSource::MOCK_TIME);
-  StrictMock<MockTabContextSyncService> mock_sync_service;
-  auto local_identity_env = std::make_unique<signin::IdentityTestEnvironment>();
-  local_identity_env->MakePrimaryAccountAvailable(
-      "local@example.com", signin::ConsentLevel::kSignin);
-
-  TabContextItemUploader uploader(&mock_sync_service,
-                                  local_identity_env->identity_manager());
-  EXPECT_TRUE(uploader.CanUpload());
-  const ContainerId container_id(base::Uuid::GenerateRandomV4());
-  EXPECT_CALL(mock_sync_service, CreateContainer())
-      .WillOnce(Return(container_id));
-  base::expected<Container, TabContextUploadError> container =
-      uploader.CreateContainer();
-  ASSERT_TRUE(container.has_value());
-
-  base::OnceCallback<void(UploadOutcome)> posted_before_shutdown_cb;
-  base::OnceCallback<void(UploadOutcome)> in_flight_cb;
-  EXPECT_CALL(mock_sync_service, UploadPageContext(container_id, _, _, _))
-      .WillOnce([&](const ContainerId&, const std::string&, std::string,
-                    base::OnceCallback<void(UploadOutcome)> cb) {
-        posted_before_shutdown_cb = std::move(cb);
-      })
-      .WillOnce([&](const ContainerId&, const std::string&, std::string,
-                    base::OnceCallback<void(UploadOutcome)> cb) {
-        in_flight_cb = std::move(cb);
-      })
-      .WillOnce(Return());
-
-  base::test::TestFuture<UploadResult> posted_before_shutdown_future;
-  base::test::TestFuture<UploadResult> complete_after_shutdown_future;
-  base::test::TestFuture<UploadResult> timeout_after_shutdown_future;
-  uploader.Upload(*container, "payload-0",
-                  posted_before_shutdown_future.GetCallback());
-  uploader.Upload(*container, "payload-1",
-                  complete_after_shutdown_future.GetCallback());
-  uploader.Upload(*container, "payload-2",
-                  timeout_after_shutdown_future.GetCallback());
-
-  std::move(posted_before_shutdown_cb).Run(UploadOutcome::kSucceeded);
-  EXPECT_FALSE(posted_before_shutdown_future.IsReady());
-
-  // Triggers `IdentityManager::Shutdown()` (Phase 1) and `~IdentityManager()`
-  // (Phase 2) while `uploader` is still alive.
-  local_identity_env.reset();
-
-  EXPECT_EQ(posted_before_shutdown_future.Get().error(),
-            TabContextUploadError::kAccountChanged);
-
-  EXPECT_FALSE(uploader.CanUpload());
-  EXPECT_EQ(uploader.CreateContainer().error(),
-            TabContextUploadError::kUnavailable);
-
-  base::test::TestFuture<UploadResult> upload_after_shutdown_future;
-  uploader.Upload(*container, "payload-3",
-                  upload_after_shutdown_future.GetCallback());
-  EXPECT_FALSE(upload_after_shutdown_future.IsReady());
-  EXPECT_EQ(upload_after_shutdown_future.Get().error(),
-            TabContextUploadError::kUnavailable);
-
-  std::move(in_flight_cb).Run(UploadOutcome::kSucceeded);
-  EXPECT_EQ(complete_after_shutdown_future.Get().error(),
-            TabContextUploadError::kAccountChanged);
-
-  task_environment.FastForwardBy(base::Seconds(10));
-  ASSERT_TRUE(timeout_after_shutdown_future.IsReady());
-  EXPECT_EQ(timeout_after_shutdown_future.Get().error(),
-            TabContextUploadError::kAccountChanged);
-}
 
 TEST_F(TabContextItemUploaderTest, UploadTimesOutAndIgnoresLateCompletion) {
-  TabContextItemUploader uploader(&mock_sync_service_,
-                                  identity_test_env_.identity_manager());
+  TabContextItemUploader uploader(&mock_sync_service_);
   const ContainerId container_id(base::Uuid::GenerateRandomV4());
   const Container container = CreateTestContainer(uploader, container_id);
 
@@ -692,8 +515,7 @@ TEST_F(TabContextItemUploaderTest, UploadTimesOutAndIgnoresLateCompletion) {
 }
 
 TEST_F(TabContextItemUploaderTest, DestructionCancelsPendingCallbacks) {
-  auto uploader = std::make_unique<TabContextItemUploader>(
-      &mock_sync_service_, identity_test_env_.identity_manager());
+  auto uploader = std::make_unique<TabContextItemUploader>(&mock_sync_service_);
   const ContainerId container_id(base::Uuid::GenerateRandomV4());
   const Container container = CreateTestContainer(*uploader, container_id);
 
@@ -730,8 +552,8 @@ TEST_F(TabContextItemUploaderTest,
 
   // Completion path.
   {
-    auto uploader = std::make_unique<TabContextItemUploader>(
-        &mock_sync_service_, identity_test_env_.identity_manager());
+    auto uploader =
+        std::make_unique<TabContextItemUploader>(&mock_sync_service_);
     const Container container = CreateTestContainer(*uploader, container_id);
     base::OnceCallback<void(UploadOutcome)> captured_cb;
     EXPECT_CALL(mock_sync_service_, UploadPageContext(container_id, _, _, _))
@@ -760,8 +582,8 @@ TEST_F(TabContextItemUploaderTest,
 
   // Timeout path.
   {
-    auto uploader = std::make_unique<TabContextItemUploader>(
-        &mock_sync_service_, identity_test_env_.identity_manager());
+    auto uploader =
+        std::make_unique<TabContextItemUploader>(&mock_sync_service_);
     const Container container = CreateTestContainer(*uploader, container_id);
     EXPECT_CALL(mock_sync_service_, UploadPageContext(container_id, _, _, _));
 

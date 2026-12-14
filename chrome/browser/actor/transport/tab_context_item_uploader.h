@@ -9,9 +9,7 @@
 #include <stdint.h>
 
 #include <memory>
-#include <optional>
 #include <string>
-#include <string_view>
 
 #include "base/containers/flat_map.h"
 #include "base/feature.h"
@@ -24,10 +22,7 @@
 #include "base/types/expected.h"
 #include "base/unguessable_token.h"
 #include "components/sync_tab_context/container_id.h"
-
-namespace signin {
-class IdentityManager;
-}  // namespace signin
+#include "google_apis/gaia/gaia_id.h"
 
 namespace sync_tab_context {
 class TabContextSyncService;
@@ -55,18 +50,19 @@ BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kActorTabContextUploadTimeout);
 // Runtime error returned when creating a TabContext container or uploading an
 // encrypted item fails.
 enum class TabContextUploadError {
-  // Upload feature or encrypted tab context feature is disabled, required
-  // profile services are unavailable, or no primary signed-in account exists.
+  // Upload feature or encrypted tab context feature is disabled,
+  // `TabContextSyncService` is unavailable, or tab context sync is not
+  // currently tracking an account.
   kUnavailable,
-  // `TabContextSyncService` failed to create a container (for example, Sync is
-  // not yet tracking metadata).
+  // `TabContextSyncService` failed to create a container (for example, the Sync
+  // passphrase type is not yet known).
   kContainerCreationFailed,
   // The caller passed an empty payload.
   kEmptyPayload,
   // The payload exceeded `kActorTabContextMaxPayloadBytes`.
   kPayloadTooLarge,
-  // The primary signed-in account changed or was cleared after container
-  // creation or while the upload was in flight.
+  // The account tracked by `TabContextSyncService` differs from the container's
+  // creating account or is cleared during upload or completion.
   kAccountChanged,
   // `TabContextSyncService` reported a failed upload.
   kUploadFailed,
@@ -83,14 +79,13 @@ enum class TabContextUploadError {
 // container across multiple items belonging to the same yield while isolating
 // distinct yields.
 //
-// TODO(b/595205951): Absorb the remaining Sync gaps (encryption mode,
-// Sync-bound GaiaId, and bounded upload timeout) into `TabContextSyncService`
-// and remove this wrapper.
+// TODO(b/595205951): Absorb the remaining Sync gaps (encryption mode and
+// bounded upload timeout) into `TabContextSyncService` and remove this wrapper.
 class TabContextItemUploader {
  public:
-  // Handle to a TabContext container bound to the primary signed-in account
-  // that created it. Only valid with the `TabContextItemUploader` instance
-  // that created it.
+  // Handle to a TabContext container bound to the Sync-tracked account that
+  // created it. Only valid with the `TabContextItemUploader` instance that
+  // created it.
   class Container {
    public:
     Container(const Container&);
@@ -108,14 +103,12 @@ class TabContextItemUploader {
     friend class TabContextItemUploader;
 
     Container(sync_tab_context::ContainerId id,
-              std::string obfuscated_gaia_id,
-              uint64_t account_epoch,
+              GaiaId gaia_id,
               base::UnguessableToken uploader_token,
               bool is_ephemeral);
 
     sync_tab_context::ContainerId id_;
-    std::string obfuscated_gaia_id_;
-    uint64_t account_epoch_ = 0;
+    GaiaId gaia_id_;
     base::UnguessableToken uploader_token_;
     bool is_ephemeral_ = false;
   };
@@ -123,16 +116,13 @@ class TabContextItemUploader {
   using UploadCallback = base::OnceCallback<void(
       base::expected<proto::TabContextItemRef, TabContextUploadError>)>;
 
-  // `tab_context_sync_service` and `identity_manager` may be null (for example,
-  // on off-the-record or guest profiles), in which case operations fail with
+  // `tab_context_sync_service` may be null (for example, on off-the-record or
+  // guest profiles), in which case operations fail with
   // `TabContextUploadError::kUnavailable`. When non-null,
   // `tab_context_sync_service` must outlive this uploader (and must not be shut
-  // down while this uploader is in use); `identity_manager` is observed for
-  // primary account changes and `OnIdentityManagerShutdown()`, detaching
-  // automatically during two-phase KeyedService shutdown.
-  TabContextItemUploader(
-      sync_tab_context::TabContextSyncService* tab_context_sync_service,
-      signin::IdentityManager* identity_manager);
+  // down while this uploader is in use).
+  explicit TabContextItemUploader(
+      sync_tab_context::TabContextSyncService* tab_context_sync_service);
   TabContextItemUploader(const TabContextItemUploader&) = delete;
   TabContextItemUploader& operator=(const TabContextItemUploader&) = delete;
   ~TabContextItemUploader();
@@ -146,13 +136,13 @@ class TabContextItemUploader {
   static size_t GetMaxPayloadBytes();
 
   // Returns whether TabContext upload prerequisites (feature flags, sync
-  // service, identity manager, and primary signed-in account) are met.
+  // service, and a Sync-tracked account) are met.
   bool CanUpload() const;
 
-  // Synchronously creates a new TabContext container bound to the current
-  // primary signed-in account (using Trusted Vault when active, or falling back
-  // to an ephemeral container whose key is wrapped with a short-lived
-  // server-minted key).
+  // Synchronously creates a new TabContext container bound to the account
+  // currently tracked by `TabContextSyncService` (using Trusted Vault when
+  // active, or falling back to an ephemeral container whose key is wrapped with
+  // a short-lived server-minted key).
   // Note: `TabContextSyncService` currently has no container deletion API, so
   // callers should reuse a container within the same yield rather than creating
   // one per item unnecessarily.
@@ -161,41 +151,33 @@ class TabContextItemUploader {
   // Encrypts and uploads `payload` as a new item inside `container`, then
   // invokes `callback` asynchronously with the resulting
   // `proto::TabContextItemRef` or error. Fails with `kAccountChanged` if the
-  // primary signed-in account changed or was cleared since `CreateContainer()`.
-  // If the uploader is destroyed before `callback` is delivered, `callback` is
-  // not invoked.
+  // account currently tracked by `TabContextSyncService` differs from
+  // `container`'s creating account or is cleared. If the uploader is destroyed
+  // before `callback` is delivered, `callback` is not invoked.
   void Upload(const Container& container,
               std::string payload,
               UploadCallback callback);
 
  private:
-  class IdentityObserver;
   struct InFlightUpload;
 
   bool IsAvailable() const;
-  std::string GetPrimaryObfuscatedGaiaId() const;
-  bool IsAccountUnchanged(std::string_view expected_obfuscated_gaia_id,
-                          uint64_t expected_account_epoch) const;
-  void OnPrimaryAccountChanged();
-  void OnIdentityManagerShutdown();
+  GaiaId GetTrackedGaiaId() const;
+  bool IsTrackedAccountUnchanged(const GaiaId& expected_gaia_id) const;
   void PostResult(
       UploadCallback callback,
-      base::expected<proto::TabContextItemRef, TabContextUploadError> result,
-      std::optional<uint64_t> expected_account_epoch = std::nullopt);
+      base::expected<proto::TabContextItemRef, TabContextUploadError> result);
   void DeliverPostedResult(
       UploadCallback callback,
-      base::expected<proto::TabContextItemRef, TabContextUploadError> result,
-      std::optional<uint64_t> expected_account_epoch);
+      base::expected<proto::TabContextItemRef, TabContextUploadError> result);
   void OnUploadComplete(uint64_t upload_id,
                         sync_tab_context::UploadOutcome outcome);
   void OnUploadTimedOut(uint64_t upload_id);
 
-  raw_ptr<sync_tab_context::TabContextSyncService> tab_context_sync_service_;
-  raw_ptr<signin::IdentityManager> identity_manager_;
-  std::unique_ptr<IdentityObserver> identity_observer_;
+  const raw_ptr<sync_tab_context::TabContextSyncService>
+      tab_context_sync_service_;
   const base::UnguessableToken uploader_token_ =
       base::UnguessableToken::Create();
-  uint64_t account_epoch_ = 0;
 
   uint64_t next_upload_id_ = 1;
   base::flat_map<uint64_t, std::unique_ptr<InFlightUpload>> in_flight_uploads_;

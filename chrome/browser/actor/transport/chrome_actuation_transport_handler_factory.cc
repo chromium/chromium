@@ -14,7 +14,6 @@
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/transport/actor_keyed_service_adapter.h"
 #include "chrome/browser/actor/transport/tab_context_item_uploader.h"
-#include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/sync/tab_context_sync_service_factory.h"
 #include "components/actor/core/actor_features.h"
 #include "components/actor/transport/actuation_transport_handler.h"
@@ -107,10 +106,9 @@ ChromeActuationTransportHandlerFactory::OnNewSession(
   std::unique_ptr<TabContextItemUploader> tab_context_item_uploader;
   if (base::FeatureList::IsEnabled(kActorTransportCredentialSelectionYield) &&
       TabContextItemUploader::IsFeatureEnabled()) {
-    Profile* profile = actor_keyed_service_->GetProfile();
     tab_context_item_uploader = std::make_unique<TabContextItemUploader>(
-        TabContextSyncServiceFactory::GetForProfile(profile),
-        IdentityManagerFactory::GetForProfile(profile));
+        TabContextSyncServiceFactory::GetForProfile(
+            actor_keyed_service_->GetProfile()));
   }
   return std::make_unique<ActuationTransportHandler>(
       session, std::make_unique<ActorKeyedServiceAdapter>(

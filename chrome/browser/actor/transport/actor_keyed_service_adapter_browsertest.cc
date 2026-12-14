@@ -31,7 +31,6 @@
 #include "chrome/browser/actor/transport/chrome_actuation_transport_handler_factory.h"
 #include "chrome/browser/affiliations/affiliation_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/browser/sync/tab_context_sync_service_factory.h"
 #include "chrome/common/chrome_features.h"
 #include "components/actor/core/actor_features.h"
@@ -47,10 +46,6 @@
 #include "components/password_manager/core/browser/actor_login/actor_login_service.h"
 #include "components/password_manager/core/browser/actor_login/actor_login_types.h"
 #include "components/password_manager/core/browser/features/password_features.h"
-#include "components/signin/public/base/consent_level.h"
-#include "components/signin/public/identity_manager/account_info.h"
-#include "components/signin/public/identity_manager/identity_manager.h"
-#include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/stream_transport/public/common.h"
 #include "components/stream_transport/public/transport_handler.h"
 #include "components/stream_transport/public/transport_session.h"
@@ -235,9 +230,6 @@ class ActorKeyedServiceAdapterCredentialSelectionBrowserTest
         BrowserContextDependencyManager::GetInstance()
             ->RegisterCreateServicesCallbackForTesting(
                 base::BindRepeating([](content::BrowserContext* context) {
-                  IdentityTestEnvironmentProfileAdaptor::
-                      SetIdentityTestEnvironmentFactoriesOnBrowserContext(
-                          context);
                   AffiliationServiceFactory::GetInstance()->SetTestingFactory(
                       context,
                       base::BindRepeating(&CreateMockAffiliationService));
@@ -257,24 +249,10 @@ class ActorKeyedServiceAdapterCredentialSelectionBrowserTest
     ActorToolsTest::SetUpOnMainThread();
     ASSERT_TRUE(embedded_https_test_server().Start());
 
-    identity_test_env_adaptor_ =
-        std::make_unique<IdentityTestEnvironmentProfileAdaptor>(GetProfile());
-    signin::IdentityTestEnvironment* identity_test_env =
-        identity_test_env_adaptor_->identity_test_env();
-    if (!identity_test_env->identity_manager()->HasPrimaryAccount(
-            signin::ConsentLevel::kSignin)) {
-      identity_test_env->MakePrimaryAccountAvailable(
-          "user@example.com", signin::ConsentLevel::kSignin);
-    }
-    primary_gaia_id_ =
-        identity_test_env->identity_manager()
-            ->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin)
-            .gaia.ToString();
-    ASSERT_FALSE(primary_gaia_id_.empty());
-
     tab_context_service_ = static_cast<FakeUploadingTabContextSyncService*>(
         TabContextSyncServiceFactory::GetForProfile(GetProfile()));
     ASSERT_TRUE(tab_context_service_);
+    ASSERT_FALSE(tab_context_service_->GetTrackedGaiaId().empty());
 
     factory_ = std::make_unique<ChromeActuationTransportHandlerFactory>(
         &actor_keyed_service());
@@ -288,7 +266,6 @@ class ActorKeyedServiceAdapterCredentialSelectionBrowserTest
     session_.reset();
     ActorToolsTest::TearDownOnMainThread();
     factory_.reset();
-    identity_test_env_adaptor_.reset();
     tab_context_service_ = nullptr;
   }
 
@@ -359,7 +336,6 @@ class ActorKeyedServiceAdapterCredentialSelectionBrowserTest
     return *tab_context_service_;
   }
   FakeTransportSession& session() { return *session_; }
-  const std::string& primary_gaia_id() const { return primary_gaia_id_; }
 
  private:
   autofill::test::AutofillBrowserTestEnvironment autofill_test_environment_;
@@ -372,9 +348,6 @@ class ActorKeyedServiceAdapterCredentialSelectionBrowserTest
         return std::make_unique<TestLoginExecutionEngine>(task, login_service);
       },
       base::Unretained(&mock_login_service_))};
-  std::string primary_gaia_id_;
-  std::unique_ptr<IdentityTestEnvironmentProfileAdaptor>
-      identity_test_env_adaptor_;
   raw_ptr<FakeUploadingTabContextSyncService> tab_context_service_ = nullptr;
   std::unique_ptr<ChromeActuationTransportHandlerFactory> factory_;
   std::unique_ptr<FakeTransportSession> session_;
@@ -414,7 +387,8 @@ IN_PROC_BROWSER_TEST_F(
       ref.container_id(),
       tab_context_service().last_container_id()->value().AsLowercaseString());
   EXPECT_EQ(ref.item_id(), tab_context_service().last_entry_id());
-  EXPECT_EQ(ref.obfuscated_gaia_id(), primary_gaia_id());
+  EXPECT_EQ(ref.obfuscated_gaia_id(),
+            tab_context_service().GetTrackedGaiaId().ToString());
 
   proto::CredentialSelectionPicker picker;
   ASSERT_TRUE(picker.ParseFromString(tab_context_service().last_payload()));
