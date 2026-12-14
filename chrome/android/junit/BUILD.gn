@@ -1231,7 +1231,6 @@ if (is_android) {
       "//chrome/browser/share/android/javatests/src/org/chromium/chrome/browser/share/share_sheet/ShareSheetCoordinatorTest.java",
       "//chrome/browser/share/android/javatests/src/org/chromium/chrome/browser/share/share_sheet/ShareSheetLinkToggleCoordinatorTest.java",
       "//chrome/browser/share/android/javatests/src/org/chromium/chrome/browser/share/share_sheet/ShareSheetUsageRankingHelperTest.java",
-      "src/org/chromium/chrome/browser/share/LensUtilsTest.java",
       "src/org/chromium/chrome/browser/share/ShareButtonControllerUnitTest.java",
       "src/org/chromium/chrome/browser/share/ShareDelegateImplUnitTest.java",
       "src/org/chromium/chrome/browser/share/ShareHelperMultiInstanceUnitTest.java",
