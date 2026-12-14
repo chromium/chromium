@@ -103,19 +103,19 @@ SharedMemoryImageBacking::~SharedMemoryImageBacking() = default;
 
 void SharedMemoryImageBacking::Update(gfx::GpuFenceHandle in_fence) {
   CHECK(in_fence.is_null());
+  // Shared memory is OS zero-initialized (or client-supplied) CPU RAM and never
+  // holds uninitialized GPU memory, so marking it cleared here is safe even on
+  // partial CPU updates. Restoring cleared state is needed because a discard
+  // (e.g. WEBGPU_MAILBOX_DISCARD) clears both the shared memory and GPU
+  // elements in CompoundImageBacking, while subsequent GPU writes only re-clear
+  // the GPU element; without this, a later CPU reuse + Update() would promote
+  // an uncleared shared memory element and skip GPU uploads.
+  SetCleared();
 }
 
 SharedImageBackingType SharedMemoryImageBacking::GetType() const {
   return SharedImageBackingType::kSharedMemory;
 }
-
-gfx::Rect SharedMemoryImageBacking::ClearedRect() const {
-  // SharedMemoryImageBacking is always considered as fully cleared since we
-  // create it only when we need a mappable backing.
-  return gfx::Rect(size());
-}
-
-void SharedMemoryImageBacking::SetClearedRect(const gfx::Rect& cleared_rect) {}
 
 gfx::GpuMemoryBufferHandle
 SharedMemoryImageBacking::GetGpuMemoryBufferHandle() {
@@ -211,17 +211,22 @@ SharedMemoryImageBacking::SharedMemoryImageBacking(
     SharedMemoryRegionWrapper wrapper,
     gfx::GpuMemoryBufferHandle handle,
     std::optional<gfx::BufferUsage> buffer_usage)
-    : SharedImageBacking(mailbox,
-                         si_info,
-                         si_info.format.EstimatedSizeInBytes(si_info.size),
-                         false,
-                         std::move(buffer_usage)),
+    : ClearTrackingSharedImageBacking(
+          mailbox,
+          si_info,
+          si_info.format.EstimatedSizeInBytes(si_info.size),
+          false,
+          std::move(buffer_usage)),
       shared_memory_wrapper_(std::move(wrapper)),
       handle_(std::move(handle)),
       pixmaps_(GetSkPixmaps(si_info.format,
                             si_info.size,
                             si_info.color_space,
                             si_info.alpha_type,
-                            shared_memory_wrapper_)) {}
+                            shared_memory_wrapper_)) {
+  // Shared memory is OS zero-initialized (or client-supplied) on creation. Use
+  // SetClearedInternal() instead of virtual SetCleared() in the constructor.
+  SetClearedInternal();
+}
 
 }  // namespace gpu

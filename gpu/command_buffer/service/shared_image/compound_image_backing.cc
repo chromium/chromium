@@ -1457,6 +1457,9 @@ void CompoundImageBacking::Update(gfx::GpuFenceHandle in_fence) {
   // of truth." Subsequent access to other backings will trigger an
   // efficient copy from this element to ensure consistency.
   external_element->content_id_ = ++latest_content_id_;
+  // Mirror the external backing's cleared state (e.g. restored by
+  // SharedMemoryImageBacking::Update() after an earlier discard).
+  SetClearedRectInternal(external_element->backing->ClearedRect());
 }
 
 bool CompoundImageBacking::CopyToGpuMemoryBuffer() {

@@ -20,7 +20,8 @@
 namespace gpu {
 
 // Implementation of SharedImageBacking that uses Shared Memory GMB.
-class GPU_GLES2_EXPORT SharedMemoryImageBacking : public SharedImageBacking {
+class GPU_GLES2_EXPORT SharedMemoryImageBacking
+    : public ClearTrackingSharedImageBacking {
  public:
   SharedMemoryImageBacking(
       const Mailbox& mailbox,
@@ -34,8 +35,6 @@ class GPU_GLES2_EXPORT SharedMemoryImageBacking : public SharedImageBacking {
   // gpu::SharedImageBacking:
   void Update(gfx::GpuFenceHandle in_fence) override;
   SharedImageBackingType GetType() const override;
-  gfx::Rect ClearedRect() const override;
-  void SetClearedRect(const gfx::Rect& cleared_rect) override;
   gfx::GpuMemoryBufferHandle GetGpuMemoryBufferHandle() override;
 
   const SharedMemoryRegionWrapper& shared_memory_wrapper();

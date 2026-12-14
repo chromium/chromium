@@ -7,8 +7,10 @@
 #include <atomic>
 #include <cstdint>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <utility>
+#include <vector>
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -34,6 +36,7 @@
 #include "gpu/command_buffer/service/shared_image/shared_image_copy_strategy.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_factory.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_manager.h"
+#include "gpu/command_buffer/service/shared_image/shared_image_representation.h"
 #include "gpu/command_buffer/service/shared_image/shared_memory_image_backing.h"
 #include "gpu/command_buffer/service/shared_image/test_image_backing.h"
 #include "gpu/config/gpu_driver_bug_workarounds.h"
@@ -45,6 +48,7 @@
 #include "third_party/skia/include/gpu/ganesh/GrBackendSemaphore.h"
 #include "third_party/skia/include/gpu/ganesh/GrTypes.h"
 #include "ui/gfx/buffer_types.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/gpu_fence_handle.h"
 #include "ui/gl/gl_context_stub.h"
 #include "ui/gl/gl_implementation.h"
@@ -2323,6 +2327,63 @@ TEST_F(CompoundImageBackingSharedBetweenThreadsTest,
     }
   }
   worker_done.Wait();
+}
+
+TEST_F(CompoundImageBackingCopyToGpuMemoryBufferTest,
+       SharedMemoryTracksClearedRectAndUpdateRestoresIt) {
+  std::unique_ptr<SharedImageBacking> backing = CreateCompoundBacking(
+      {SHARED_IMAGE_USAGE_GLES2_READ, SHARED_IMAGE_USAGE_GLES2_WRITE,
+       SHARED_IMAGE_USAGE_RASTER_READ, SHARED_IMAGE_USAGE_RASTER_WRITE});
+  auto* compound_backing = static_cast<CompoundImageBacking*>(backing.get());
+  std::unique_ptr<SharedImageRepresentationFactoryRef> factory_rep =
+      manager_.Register(std::move(backing), &memory_type_tracker_);
+
+  SharedMemoryImageBacking* shm_backing = GetShmImageBacking(compound_backing);
+  ASSERT_TRUE(shm_backing);
+  EXPECT_TRUE(shm_backing->IsCleared());
+  EXPECT_TRUE(compound_backing->IsCleared());
+
+  std::unique_ptr<SkiaImageRepresentation> skia_rep =
+      manager_.ProduceSkia(compound_backing->mailbox(), &memory_type_tracker_,
+                           /*context_state=*/nullptr, /*required_usages=*/{});
+  ASSERT_TRUE(skia_rep);
+  TestImageBacking* gpu_backing = GetGpuBacking(compound_backing);
+  ASSERT_TRUE(gpu_backing);
+
+  // Discarding cleared state resets both the container and the shared memory
+  // backing, so a subsequent uncleared GPU write skips uploading discarded
+  // shared memory pixels.
+  compound_backing->SetClearedRect(gfx::Rect());
+  EXPECT_FALSE(shm_backing->IsCleared());
+  EXPECT_FALSE(compound_backing->IsCleared());
+
+  std::vector<GrBackendSemaphore> begin_semaphores;
+  std::vector<GrBackendSemaphore> end_semaphores;
+  {
+    std::unique_ptr<SkiaImageRepresentation::ScopedWriteAccess> skia_write =
+        skia_rep->BeginScopedWriteAccess(
+            &begin_semaphores, &end_semaphores,
+            SharedImageRepresentation::AllowUnclearedAccess::kYes);
+    ASSERT_TRUE(skia_write);
+    EXPECT_FALSE(gpu_backing->GetUploadFromMemoryCalledAndReset());
+    EXPECT_FALSE(gpu_backing->IsCleared());
+  }
+  EXPECT_FALSE(compound_backing->IsCleared());
+
+  // Updating shared memory externally restores cleared state on both the
+  // shared memory backing and container, and uploads on the next GPU read.
+  compound_backing->Update(gfx::GpuFenceHandle());
+  EXPECT_TRUE(shm_backing->IsCleared());
+  EXPECT_TRUE(compound_backing->IsCleared());
+  EXPECT_TRUE(GetShmHasLatestContent(compound_backing));
+
+  {
+    std::unique_ptr<SkiaImageRepresentation::ScopedReadAccess> skia_read =
+        skia_rep->BeginScopedReadAccess(&begin_semaphores, &end_semaphores);
+    ASSERT_TRUE(skia_read);
+  }
+  EXPECT_TRUE(gpu_backing->GetUploadFromMemoryCalledAndReset());
+  EXPECT_TRUE(gpu_backing->IsCleared());
 }
 
 }  // namespace gpu
