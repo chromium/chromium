@@ -113,6 +113,23 @@ source_set("file_security_util") {
   public_deps = [ "//base" ]
 }
 
+source_set("config_dir_security") {
+  sources = [
+    "config_dir_entry_security.cc",
+    "config_dir_entry_security.h",
+    "config_dir_security.cc",
+    "config_dir_security.h",
+    "secure_delete.cc",
+    "secure_delete.h",
+  ]
+  public_deps = [ "//base" ]
+  deps = [
+    ":file_security_util",
+    ":security_descriptor",
+    "//remoting/base:os_utils",
+  ]
+}
+
 component("rdp_window") {
   sources = [
     "com_imported_mstscax.h",
@@ -250,6 +267,8 @@ source_set("unit_tests") {
 
   sources = [
     "chromoting_module_unittest.cc",
+    "config_dir_entry_security_unittest.cc",
+    "config_dir_security_unittest.cc",
     "default_audio_device_change_detector_unittest.cc",
     "desktop_event_handler_unittest.cc",
     "evaluate_d3d_unittest.cc",
@@ -263,6 +282,7 @@ source_set("unit_tests") {
     "launch_process_with_token_unittest.cc",
     "mouse_cursor_monitor_win_unittest.cc",
     "rdp_client_unittest.cc",
+    "secure_delete_unittest.cc",
     "unprivileged_process_delegate_unittest.cc",
     "wts_session_process_delegate_unittest.cc",
     "wts_terminal_monitor_unittest.cc",
@@ -270,6 +290,7 @@ source_set("unit_tests") {
 
   deps = [
     ":chromoting_module",
+    ":config_dir_security",
     ":file_security_util",
     ":win",
     "//base/test:test_support",

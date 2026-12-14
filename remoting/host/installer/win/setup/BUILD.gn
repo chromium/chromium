@@ -95,10 +95,6 @@ source_set("payload_files_header") {
 
 source_set("setup_lib") {
   sources = [
-    "config_dir_entry_security.cc",
-    "config_dir_entry_security.h",
-    "config_dir_security.cc",
-    "config_dir_security.h",
     "file_util.cc",
     "file_util.h",
     "file_work_items.cc",
@@ -113,8 +109,6 @@ source_set("setup_lib") {
     "registry_util.h",
     "registry_work_items.cc",
     "registry_work_items.h",
-    "secure_delete.cc",
-    "secure_delete.h",
     "service_util.cc",
     "service_util.h",
     "service_work_items.cc",
@@ -132,11 +126,11 @@ source_set("setup_lib") {
     "//chrome/installer/util:work_item",
     "//remoting/base",
     "//remoting/base:remoting_base_version",
+    "//remoting/host/win:config_dir_security",
   ]
 
   deps = [
     "//remoting/host/win:core_resource",
-    "//remoting/host/win:file_security_util",
     "//remoting/host/win:remoting_lib_idl",
     "//remoting/host/win:security_descriptor",
   ]
@@ -165,8 +159,6 @@ source_set("unit_tests") {
   testonly = true
 
   sources = [
-    "config_dir_entry_security_unittest.cc",
-    "config_dir_security_unittest.cc",
     "file_util_unittest.cc",
     "file_work_items_unittest.cc",
     "installer_constants_unittest.cc",
@@ -174,7 +166,6 @@ source_set("unit_tests") {
     "legacy_registry_migration_unittest.cc",
     "registry_util_unittest.cc",
     "registry_work_items_unittest.cc",
-    "secure_delete_unittest.cc",
     "service_util_unittest.cc",
     "service_work_items_unittest.cc",
     "setup_runner_unittest.cc",
@@ -186,8 +177,8 @@ source_set("unit_tests") {
     "//base",
     "//base/test:test_support",
     "//remoting/base:test_support",
+    "//remoting/host/win:config_dir_security",
     "//remoting/host/win:core_resource",
-    "//remoting/host/win:file_security_util",
     "//remoting/host/win:remoting_lib_idl",
     "//remoting/host/win:security_descriptor",
     "//testing/gtest",

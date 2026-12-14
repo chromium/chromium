@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "remoting/host/installer/win/setup/secure_delete.h"
+#include "remoting/host/win/secure_delete.h"
 
 #include <windows.h>
 
@@ -28,7 +28,7 @@
 #include "remoting/host/win/file_security_util.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
-namespace remoting::installer {
+namespace remoting {
 
 namespace {
 
@@ -452,4 +452,4 @@ TEST_F(SecureDeleteTest, UnlinkEmptyDirectoryFailsWithoutDeleteAccess) {
   EXPECT_TRUE(base::DirectoryExists(dir));
 }
 
-}  // namespace remoting::installer
+}  // namespace remoting

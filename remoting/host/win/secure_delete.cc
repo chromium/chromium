@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "remoting/host/installer/win/setup/secure_delete.h"
+#include "remoting/host/win/secure_delete.h"
 
 #include <windows.h>
 
@@ -20,7 +20,7 @@
 #include "base/win/security_descriptor.h"
 #include "remoting/host/win/file_security_util.h"
 
-namespace remoting::installer {
+namespace remoting {
 
 namespace {
 
@@ -338,4 +338,4 @@ bool DeleteUntrustedEntrySafely(
                                         admin_only_sd, /*depth=*/0);
 }
 
-}  // namespace remoting::installer
+}  // namespace remoting

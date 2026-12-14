@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "remoting/host/installer/win/setup/config_dir_entry_security.h"
+#include "remoting/host/win/config_dir_entry_security.h"
 
 #include <windows.h>
 
@@ -27,23 +27,18 @@
 #include "base/win/scoped_handle.h"
 #include "base/win/security_descriptor.h"
 #include "base/win/sid.h"
-#include "remoting/host/installer/win/setup/installer_constants.h"
-#include "remoting/host/installer/win/setup/secure_delete.h"
 #include "remoting/host/win/file_security_util.h"
+#include "remoting/host/win/secure_delete.h"
 #include "remoting/host/win/security_descriptor.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
-namespace remoting::installer {
+namespace remoting {
 
 namespace {
 
 // A directory owned by `BA` whose DACL only grants `SY` and `BA` access.
 constexpr wchar_t kAdminOwnedDirSddl[] =
     L"O:BAG:BAD:P(A;OICI;GA;;;SY)(A;OICI;GA;;;BA)";
-
-// Protected SDDL matching `host_unprivileged.json` (`SY`/`BA` GA, `AU` GR).
-constexpr wchar_t kUnprivilegedConfigSddl[] =
-    L"O:BAG:BAD:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GR;;;AU)";
 
 constexpr wchar_t kDenyAdminSddl[] = L"D:P(D;;GA;;;BA)";
 
@@ -297,7 +292,7 @@ TEST_F(ConfigDirEntrySecurityTest,
   base::FilePath unpriv_json =
       config_dir.Append(kUnprivilegedHostConfigFileName);
   ASSERT_NO_FATAL_FAILURE(
-      CreateFileWithSddl(unpriv_json, kUnprivilegedConfigSddl));
+      CreateFileWithSddl(unpriv_json, kUnprivilegedHostConfigFileSddl));
   std::optional<std::wstring> unpriv_sddl_before =
       GetOwnerAndDaclSddl(unpriv_json);
   ASSERT_TRUE(unpriv_sddl_before.has_value());
@@ -862,4 +857,4 @@ TEST_F(ConfigDirEntrySecurityTest,
   locked_handle.Close();
 }
 
-}  // namespace remoting::installer
+}  // namespace remoting

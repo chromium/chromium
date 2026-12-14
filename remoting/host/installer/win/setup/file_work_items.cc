@@ -21,8 +21,8 @@
 #include "base/files/file_util.h"
 #include "base/logging.h"
 #include "base/threading/scoped_blocking_call.h"
-#include "remoting/host/installer/win/setup/config_dir_security.h"
 #include "remoting/host/installer/win/setup/file_util.h"
+#include "remoting/host/win/config_dir_security.h"
 
 namespace remoting::installer {
 

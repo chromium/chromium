@@ -35,6 +35,13 @@ inline constexpr char kRdpDesktopSessionComPermissionsSddl[] =
 inline constexpr wchar_t kAdminOnlyProtectedSddl[] =
     L"O:BAG:BAD:P(A;;GA;;;SY)(A;;GA;;;BA)";
 
+// Protected SDDL for `host_unprivileged.json`: sets Owner and Group to Built-in
+// Administrators (BA), marks the DACL protected (P), grants Generic All (GA) to
+// LocalSystem (SY) and BA, and grants Generic Read (GR) to Authenticated Users
+// (AU).
+inline constexpr wchar_t kUnprivilegedHostConfigFileSddl[] =
+    L"O:BAG:BAD:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GR;;;AU)";
+
 // Protected SDDL for the host configuration directory in `%ProgramData%`: sets
 // Owner and Group to Built-in Administrators (BA), marks the DACL protected
 // (P) to block inherited write ACEs from `%ProgramData%`, grants inheritable

@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "remoting/host/installer/win/setup/config_dir_security.h"
+#include "remoting/host/win/config_dir_security.h"
 
 #include <windows.h>
 
@@ -19,13 +19,17 @@
 #include "base/files/file.h"
 #include "base/files/file_enumerator.h"
 #include "base/files/file_path.h"
+#include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/logging.h"
+#include "base/no_destructor.h"
 #include "base/path_service.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/synchronization/lock.h"
+#include "base/thread_annotations.h"
 #include "base/threading/platform_thread.h"
 #include "base/threading/scoped_blocking_call.h"
 #include "base/time/time.h"
@@ -34,16 +38,55 @@
 #include "base/win/registry.h"
 #include "base/win/scoped_handle.h"
 #include "base/win/security_descriptor.h"
-#include "remoting/host/installer/win/setup/config_dir_entry_security.h"
-#include "remoting/host/installer/win/setup/file_util.h"
-#include "remoting/host/installer/win/setup/installer_constants.h"
-#include "remoting/host/installer/win/setup/secure_delete.h"
+#include "remoting/base/branding.h"
+#include "remoting/host/win/config_dir_entry_security.h"
 #include "remoting/host/win/file_security_util.h"
+#include "remoting/host/win/secure_delete.h"
 #include "remoting/host/win/security_descriptor.h"
 
-namespace remoting::installer {
+namespace remoting {
 
 namespace {
+
+ConfigDirMoveFileExCallback DefaultMoveFileExCallback() {
+  return base::BindRepeating(
+      [](const wchar_t* existing, const wchar_t* new_name, DWORD flags) {
+        return ::MoveFileExW(existing, new_name, flags);
+      });
+}
+
+struct MoveFileExCallbackState {
+  base::Lock lock;
+  ConfigDirMoveFileExCallback callback GUARDED_BY(lock) =
+      DefaultMoveFileExCallback();
+};
+
+MoveFileExCallbackState& GetMoveFileExCallbackState() {
+  static base::NoDestructor<MoveFileExCallbackState> state;
+  return *state;
+}
+
+ConfigDirMoveFileExCallback GetMoveFileExCallback() {
+  auto& state = GetMoveFileExCallbackState();
+  base::AutoLock lock(state.lock);
+  return state.callback;
+}
+
+bool MoveFileForConfigDir(const base::FilePath& from,
+                          const base::FilePath& to,
+                          DWORD flags) {
+  return GetMoveFileExCallback().Run(from.value().c_str(),
+                                     to.empty() ? nullptr : to.value().c_str(),
+                                     flags) != FALSE;
+}
+
+void ScheduleConfigDirDeleteOnReboot(const base::FilePath& path) {
+  if (!GetMoveFileExCallback().Run(path.value().c_str(), nullptr,
+                                   MOVEFILE_DELAY_UNTIL_REBOOT)) {
+    PLOG(WARNING) << "Failed to schedule deletion on reboot for "
+                  << path.value();
+  }
+}
 
 constexpr DWORD kShareAll =
     FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
@@ -72,7 +115,7 @@ constexpr ACCESS_MASK kReadOnlyNonAdminMask =
 
 // Non-admin rights permitted by `kHostConfigDirSddl`, used to verify that a
 // leftover staging or renamed-aside sibling directory was created/hardened by
-// setup before recovering or removing it.
+// `SecureConfigDirectory()` before recovering or removing it.
 constexpr ACCESS_MASK kTraverseOnlyNonAdminMask = FILE_TRAVERSE | SYNCHRONIZE;
 
 // Non-admin rights permitted on pre-existing intermediate directories (such as
@@ -81,9 +124,9 @@ constexpr ACCESS_MASK kTraverseOnlyNonAdminMask = FILE_TRAVERSE | SYNCHRONIZE;
 constexpr ACCESS_MASK kAllowedAncestorNonAdminMask =
     ~ACCESS_MASK{DELETE | FILE_DELETE_CHILD | WRITE_DAC | WRITE_OWNER};
 
-// Registry value under `HKLM\SOFTWARE\<kChromotingKeyPath>` recording the
-// volume serial and file index of the `config_dir` created or replaced by
-// setup.
+// Registry value under `HKLM\SOFTWARE\<kChromotingRegistryKeyPath>` recording
+// the volume serial and file index of the `config_dir` created or replaced by
+// `SecureConfigDirectory()`.
 constexpr wchar_t kSecuredConfigDirIdValueName[] = L"SecuredConfigDirId";
 
 constexpr wchar_t kStagingDirSuffix[] = L".new.";
@@ -102,7 +145,7 @@ bool IsNotFoundError(DWORD err) {
 bool MoveFileWithSharingRetry(const base::FilePath& from,
                               const base::FilePath& to) {
   for (int attempt = 0; attempt < kMoveFileMaxAttempts; ++attempt) {
-    if (MoveFileForSetup(from, to, 0)) {
+    if (MoveFileForConfigDir(from, to, 0)) {
       return true;
     }
     const DWORD err = ::GetLastError();
@@ -125,7 +168,7 @@ std::wstring FormatFileObjectId(const BY_HANDLE_FILE_INFORMATION& info) {
 
 bool MatchesRecordedConfigDirId(const BY_HANDLE_FILE_INFORMATION& info) {
   const std::wstring key_path =
-      base::StrCat({L"SOFTWARE\\", kChromotingKeyPath});
+      base::StrCat({L"SOFTWARE\\", kChromotingRegistryKeyPath});
   base::win::RegKey key;
   if (key.Open(HKEY_LOCAL_MACHINE, key_path.c_str(),
                KEY_QUERY_VALUE | KEY_WOW64_64KEY) != ERROR_SUCCESS) {
@@ -141,7 +184,7 @@ bool MatchesRecordedConfigDirId(const BY_HANDLE_FILE_INFORMATION& info) {
 
 void RecordTrustedConfigDirId(const BY_HANDLE_FILE_INFORMATION& info) {
   const std::wstring key_path =
-      base::StrCat({L"SOFTWARE\\", kChromotingKeyPath});
+      base::StrCat({L"SOFTWARE\\", kChromotingRegistryKeyPath});
   base::win::RegKey key;
   LONG result = key.Create(HKEY_LOCAL_MACHINE, key_path.c_str(),
                            KEY_SET_VALUE | KEY_WOW64_64KEY);
@@ -916,16 +959,25 @@ bool ReplacePreExistingConfigDirectory(
   // `staging_dir` is now live at `target_dir`. Best-effort delete `old_dir`: if
   // deletion fails (for example on a filesystem without POSIX delete while a
   // running host's `FilePathWatcher` still holds a handle to `old_dir`),
-  // schedule removal on reboot and let the next setup run clean it up.
+  // schedule removal on reboot and let the next `SecureConfigDirectory()` run
+  // clean it up.
   if (!DeleteUntrustedEntrySafely(old_dir, old_dir, admin_only_sd)) {
     LOG(WARNING) << "Failed to delete renamed-aside configuration directory "
                  << old_dir.value() << "; scheduling delete on reboot";
-    ScheduleDeleteOnReboot(old_dir);
+    ScheduleConfigDirDeleteOnReboot(old_dir);
   }
   return true;
 }
 
 }  // namespace
+
+void SetConfigDirMoveFileExCallbackForTesting(
+    ConfigDirMoveFileExCallback callback) {
+  auto& state = GetMoveFileExCallbackState();
+  base::AutoLock lock(state.lock);
+  state.callback =
+      callback.is_null() ? DefaultMoveFileExCallback() : std::move(callback);
+}
 
 bool SecureConfigDirectory(const base::FilePath& config_dir,
                            std::vector<base::FilePath>* out_created_dirs) {
@@ -1215,4 +1267,4 @@ bool SecureConfigDirectory(const base::FilePath& config_dir,
   return true;
 }
 
-}  // namespace remoting::installer
+}  // namespace remoting

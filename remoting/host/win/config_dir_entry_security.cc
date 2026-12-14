@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "remoting/host/installer/win/setup/config_dir_entry_security.h"
+#include "remoting/host/win/config_dir_entry_security.h"
 
 #include <windows.h>
 
@@ -19,12 +19,11 @@
 #include "base/types/expected.h"
 #include "base/win/scoped_handle.h"
 #include "base/win/security_descriptor.h"
-#include "remoting/host/installer/win/setup/installer_constants.h"
-#include "remoting/host/installer/win/setup/secure_delete.h"
 #include "remoting/host/win/file_security_util.h"
+#include "remoting/host/win/secure_delete.h"
 #include "remoting/host/win/security_descriptor.h"
 
-namespace remoting::installer {
+namespace remoting {
 
 namespace {
 
@@ -298,4 +297,4 @@ std::optional<size_t> PurgeAndHardenConfigDirEntries(
   return retained_entries;
 }
 
-}  // namespace remoting::installer
+}  // namespace remoting

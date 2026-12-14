@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef REMOTING_HOST_INSTALLER_WIN_SETUP_SECURE_DELETE_H_
-#define REMOTING_HOST_INSTALLER_WIN_SETUP_SECURE_DELETE_H_
+#ifndef REMOTING_HOST_WIN_SECURE_DELETE_H_
+#define REMOTING_HOST_WIN_SECURE_DELETE_H_
 
 #include "base/files/file_path.h"
 #include "base/win/windows_types.h"
@@ -12,7 +12,7 @@ namespace base::win {
 class SecurityDescriptor;
 }  // namespace base::win
 
-namespace remoting::installer {
+namespace remoting {
 
 enum class EmptyDirectoryUnlinkResult {
   kUnlinked,
@@ -47,8 +47,9 @@ EmptyDirectoryUnlinkResult UnlinkEmptyDirectory(HANDLE handle,
 //
 // Fails closed if `path` cannot be expressed in extended-length form, if an
 // entry cannot be safely unlinked, or if directory recursion exceeds the
-// internal depth limit (32 levels; a deeper nested directory chain causes setup
-// to fail closed, similar to a file held open without `FILE_SHARE_DELETE`).
+// internal depth limit (32 levels; a deeper nested directory chain causes the
+// caller to fail closed, similar to a file held open without
+// `FILE_SHARE_DELETE`).
 // Traversal stops at the first failing child, leaving remaining siblings
 // untouched. Security descriptors applied to visited directories are not rolled
 // back on failure, so a failed call may leave a partially deleted subtree whose
@@ -63,6 +64,6 @@ bool DeleteUntrustedEntrySafely(
     const base::FilePath& expected_canonical_path,
     const base::win::SecurityDescriptor& admin_only_sd);
 
-}  // namespace remoting::installer
+}  // namespace remoting
 
-#endif  // REMOTING_HOST_INSTALLER_WIN_SETUP_SECURE_DELETE_H_
+#endif  // REMOTING_HOST_WIN_SECURE_DELETE_H_

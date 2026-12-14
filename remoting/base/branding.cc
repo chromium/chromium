@@ -59,6 +59,16 @@ namespace remoting {
 #if BUILDFLAG(IS_WIN)
 const wchar_t kWindowsServiceName[] = L"chromoting";
 
+#if defined(OFFICIAL_BUILD)
+// Registry key path under `HKLM\SOFTWARE\`, switching on `OFFICIAL_BUILD` to
+// match the host runtime readers (`DaemonProcessWin`,
+// `PairingRegistryDelegateWin`, `HostSettingsWin`, `CrashpadWin`) and
+// `chromoting.wxs`.
+const wchar_t kChromotingRegistryKeyPath[] = L"Google\\Chrome Remote Desktop";
+#else
+const wchar_t kChromotingRegistryKeyPath[] = L"Chromoting";
+#endif
+
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
 const wchar_t kHostSessionActiveEventName[] =
     L"Global\\GoogleChromeRemoteDesktopHostSessionActive";

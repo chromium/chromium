@@ -11,6 +11,7 @@
 #include <array>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "base/base_paths_win.h"
@@ -27,6 +28,7 @@
 #include "base/win/scoped_localalloc.h"
 #include "remoting/host/installer/win/setup/file_util.h"
 #include "remoting/host/installer/win/setup/installer_constants.h"
+#include "remoting/host/win/config_dir_security.h"
 #include "remoting/host/win/security_descriptor.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -88,7 +90,7 @@ class FileWorkItemsTest : public testing::Test {
     ASSERT_TRUE(base::WriteFile(source_dir_.Append(kTestBinary1), "exe_data"));
     ASSERT_TRUE(base::WriteFile(source_dir_.Append(kTestBinary2), "dll_data"));
 
-    SetMoveFileExCallbackForTesting(base::BindRepeating(
+    auto move_cb = base::BindRepeating(
         [](std::vector<base::FilePath>* scheduled, const wchar_t* existing,
            const wchar_t* new_name, DWORD flags) -> BOOL {
           if (flags & MOVEFILE_DELAY_UNTIL_REBOOT) {
@@ -97,13 +99,16 @@ class FileWorkItemsTest : public testing::Test {
           }
           return ::MoveFileExW(existing, new_name, flags);
         },
-        &reboot_deleted_files_));
+        &reboot_deleted_files_);
+    SetMoveFileExCallbackForTesting(move_cb);
+    SetConfigDirMoveFileExCallbackForTesting(std::move(move_cb));
   }
 
   void TearDown() override {
     SetCopyFileCallbackForTesting(CopyFileCallback());
     SetDeleteFileCallbackForTesting(DeleteFileCallback());
     SetMoveFileExCallbackForTesting(MoveFileExCallback());
+    SetConfigDirMoveFileExCallbackForTesting({});
   }
 
   registry_util::RegistryOverrideManager registry_override_manager_;

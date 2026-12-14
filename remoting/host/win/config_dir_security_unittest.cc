@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "remoting/host/installer/win/setup/config_dir_security.h"
+#include "remoting/host/win/config_dir_security.h"
 
 #include <windows.h>
 
@@ -35,13 +35,12 @@
 #include "base/win/scoped_handle.h"
 #include "base/win/scoped_localalloc.h"
 #include "base/win/security_descriptor.h"
-#include "remoting/host/installer/win/setup/file_util.h"
-#include "remoting/host/installer/win/setup/secure_delete.h"
 #include "remoting/host/win/file_security_util.h"
+#include "remoting/host/win/secure_delete.h"
 #include "remoting/host/win/security_descriptor.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
-namespace remoting::installer {
+namespace remoting {
 
 namespace {
 
@@ -560,7 +559,7 @@ TEST_F(ConfigDirSecurityTest,
 
   base::FilePath unpriv_json = config_dir.Append(L"host_unprivileged.json");
   ASSERT_NO_FATAL_FAILURE(CreateFileWithSddl(
-      unpriv_json, "O:BAG:BAD:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GR;;;AU)"));
+      unpriv_json, base::WideToASCII(kUnprivilegedHostConfigFileSddl)));
   ASSERT_TRUE(base::WriteFile(unpriv_json, "unpriv-info"));
   std::optional<std::wstring> unpriv_sddl_before =
       GetOwnerAndDaclSddl(unpriv_json);
@@ -629,7 +628,7 @@ TEST_F(ConfigDirSecurityTest,
 
   base::FilePath unpriv_json = config_dir.Append(L"host_unprivileged.json");
   ASSERT_NO_FATAL_FAILURE(CreateFileWithSddl(
-      unpriv_json, "O:BAG:BAD:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GR;;;AU)"));
+      unpriv_json, base::WideToASCII(kUnprivilegedHostConfigFileSddl)));
   ASSERT_TRUE(base::WriteFile(unpriv_json, "unpriv-info"));
 
   // Simulate `daemon_controller` applying a read/execute DACL (`GRGX`) to
@@ -716,7 +715,7 @@ TEST_F(ConfigDirSecurityTest,
 
   base::FilePath unpriv_json = config_dir.Append(L"host_unprivileged.json");
   ASSERT_NO_FATAL_FAILURE(CreateFileWithSddl(
-      unpriv_json, "O:BAG:BAD:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GR;;;AU)"));
+      unpriv_json, base::WideToASCII(kUnprivilegedHostConfigFileSddl)));
   ASSERT_TRUE(base::WriteFile(unpriv_json, "unpriv-info"));
 
   std::optional<uint64_t> old_file_id = GetDirectoryFileId(config_dir);
@@ -766,16 +765,16 @@ TEST_F(ConfigDirSecurityTest, RollsBackAndPreservesConfigWhenFinalRenameFails) {
 
   base::FilePath unpriv_json = config_dir.Append(L"host_unprivileged.json");
   ASSERT_NO_FATAL_FAILURE(CreateFileWithSddl(
-      unpriv_json, "O:BAG:BAD:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GR;;;AU)"));
+      unpriv_json, base::WideToASCII(kUnprivilegedHostConfigFileSddl)));
   ASSERT_TRUE(base::WriteFile(unpriv_json, "unpriv-info"));
   std::optional<std::wstring> unpriv_sddl_before =
       GetOwnerAndDaclSddl(unpriv_json);
   ASSERT_TRUE(unpriv_sddl_before.has_value());
 
   bool failed_final_rename = false;
-  base::ScopedClosureRunner reset_move_cb(
-      base::BindLambdaForTesting([] { SetMoveFileExCallbackForTesting({}); }));
-  SetMoveFileExCallbackForTesting(base::BindLambdaForTesting(
+  base::ScopedClosureRunner reset_move_cb(base::BindLambdaForTesting(
+      [] { SetConfigDirMoveFileExCallbackForTesting({}); }));
+  SetConfigDirMoveFileExCallbackForTesting(base::BindLambdaForTesting(
       [&](const wchar_t* existing, const wchar_t* new_name,
           DWORD flags) -> BOOL {
         if (existing && new_name &&
@@ -840,9 +839,9 @@ TEST_F(ConfigDirSecurityTest,
   // junction, and leave the setup-owned `.new.<token>` directory intact.
   std::optional<base::test::FilePathReparsePoint> junction;
   bool simulated_attack = false;
-  base::ScopedClosureRunner reset_move_cb(
-      base::BindLambdaForTesting([] { SetMoveFileExCallbackForTesting({}); }));
-  SetMoveFileExCallbackForTesting(base::BindLambdaForTesting(
+  base::ScopedClosureRunner reset_move_cb(base::BindLambdaForTesting(
+      [] { SetConfigDirMoveFileExCallbackForTesting({}); }));
+  SetConfigDirMoveFileExCallbackForTesting(base::BindLambdaForTesting(
       [&](const wchar_t* existing, const wchar_t* new_name,
           DWORD flags) -> BOOL {
         if (existing && new_name &&
@@ -912,9 +911,9 @@ TEST_F(ConfigDirSecurityTest,
   // `WRITE_DAC` handle could exist), rollback must leave `.new.<token>` intact
   // rather than moving `host.json` back into `config_dir`.
   bool failed_rename_aside = false;
-  base::ScopedClosureRunner reset_move_cb(
-      base::BindLambdaForTesting([] { SetMoveFileExCallbackForTesting({}); }));
-  SetMoveFileExCallbackForTesting(base::BindLambdaForTesting(
+  base::ScopedClosureRunner reset_move_cb(base::BindLambdaForTesting(
+      [] { SetConfigDirMoveFileExCallbackForTesting({}); }));
+  SetConfigDirMoveFileExCallbackForTesting(base::BindLambdaForTesting(
       [&](const wchar_t* existing, const wchar_t* new_name,
           DWORD flags) -> BOOL {
         if (existing && new_name &&
@@ -1017,7 +1016,7 @@ TEST_F(ConfigDirSecurityTest, RecoversAndCleansUpLeftoverStagingDirectories) {
     ASSERT_TRUE(old_config_file_id.has_value());
     base::FilePath unpriv_json = config_dir.Append(L"host_unprivileged.json");
     ASSERT_NO_FATAL_FAILURE(CreateFileWithSddl(
-        unpriv_json, "O:BAG:BAD:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GR;;;AU)"));
+        unpriv_json, base::WideToASCII(kUnprivilegedHostConfigFileSddl)));
     ASSERT_TRUE(base::WriteFile(unpriv_json, "unpriv-part"));
 
     base::FilePath leftover_new = temp_dir_.GetPath().Append(
@@ -1452,6 +1451,60 @@ TEST_F(ConfigDirSecurityTest, FailsWhenConfigDirIsReparsePoint) {
   EXPECT_FALSE(SecureConfigDirectory(junction_dir));
 }
 
+TEST_F(ConfigDirSecurityTest,
+       SchedulesDeleteOnRebootWhenRenamedAsideDirCannotBeDeleted) {
+  if (!base::IsCurrentProcessElevated()) {
+    GTEST_SKIP() << "Requires an elevated token to set BA owner.";
+  }
+
+  base::FilePath config_dir = temp_dir_.GetPath().Append(L"reboot_delete_old");
+  ASSERT_NO_FATAL_FAILURE(
+      CreateDirectoryWithSddl(config_dir, kAdminOwnedDirSddl));
+  base::FilePath host_json = config_dir.Append(L"host.json");
+  ASSERT_NO_FATAL_FAILURE(
+      CreateFileWithSddl(host_json, "O:BAG:BAD:P(A;;GA;;;SY)(A;;GA;;;BA)"));
+  ASSERT_TRUE(base::WriteFile(host_json, "host-secret"));
+
+  // Hold a `FILE_ADD_FILE` handle with `kShareAll` on the unrecorded
+  // `config_dir`: pinning (`kShareNoDelete`) and rename-aside (`MoveFileExW`)
+  // both succeed, while `DeleteUntrustedEntrySafely(old_dir)` opens `old_dir`
+  // with `FILE_SHARE_READ` only, gets `ERROR_SHARING_VIOLATION`, and falls back
+  // to `ScheduleConfigDirDeleteOnReboot()`.
+  base::win::ScopedHandle blocking_write_handle(::CreateFileW(
+      config_dir.value().c_str(), FILE_ADD_FILE, kShareAll, nullptr,
+      OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr));
+  ASSERT_TRUE(blocking_write_handle.is_valid());
+
+  std::vector<base::FilePath> scheduled_for_reboot;
+  base::ScopedClosureRunner reset_move_cb(base::BindLambdaForTesting(
+      [] { SetConfigDirMoveFileExCallbackForTesting({}); }));
+  SetConfigDirMoveFileExCallbackForTesting(base::BindLambdaForTesting(
+      [&](const wchar_t* existing, const wchar_t* new_name,
+          DWORD flags) -> BOOL {
+        if ((flags & MOVEFILE_DELAY_UNTIL_REBOOT) != 0) {
+          EXPECT_EQ(new_name, nullptr);
+          if (existing) {
+            scheduled_for_reboot.emplace_back(existing);
+          }
+          return TRUE;
+        }
+        return ::MoveFileExW(existing, new_name, flags);
+      }));
+
+  ASSERT_TRUE(SecureConfigDirectory(config_dir));
+  ASSERT_EQ(scheduled_for_reboot.size(), 1u);
+  EXPECT_NE(scheduled_for_reboot[0].BaseName().value().find(L".old."),
+            std::wstring::npos);
+
+  std::string contents;
+  ASSERT_TRUE(base::ReadFileToString(host_json, &contents));
+  EXPECT_EQ(contents, "host-secret");
+
+  // Release the handle so `ScopedTempDir` cleanup removes the leftover `.old.`
+  // directory cleanly.
+  blocking_write_handle.Close();
+}
+
 TEST_F(ConfigDirSecurityTest, FailsWhenIntermediateDirIsReparsePoint) {
   base::ScopedTempDir target_dir;
   ASSERT_TRUE(target_dir.CreateUniqueTempDir());
@@ -1471,4 +1524,4 @@ TEST_F(ConfigDirSecurityTest, FailsWhenIntermediateDirIsReparsePoint) {
       base::PathExists(target_dir.GetPath().Append(L"Chrome Remote Desktop")));
 }
 
-}  // namespace remoting::installer
+}  // namespace remoting

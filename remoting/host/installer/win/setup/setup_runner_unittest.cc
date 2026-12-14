@@ -36,6 +36,7 @@
 #include "remoting/host/installer/win/setup/legacy_msi_util.h"
 #include "remoting/host/installer/win/setup/service_util.h"
 #include "remoting/host/installer/win/setup/service_work_items.h"
+#include "remoting/host/win/config_dir_security.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace remoting::installer {
@@ -265,18 +266,21 @@ class SetupRunnerTest : public testing::Test {
     }
 
     SetServiceManagerForTesting(&fake_service_manager_);
-    SetMoveFileExCallbackForTesting(base::BindRepeating(
+    auto move_cb = base::BindRepeating(
         [](const wchar_t* existing, const wchar_t* new_name, DWORD flags) {
           if (flags & MOVEFILE_DELAY_UNTIL_REBOOT) {
             return TRUE;
           }
           return ::MoveFileExW(existing, new_name, flags);
-        }));
+        });
+    SetMoveFileExCallbackForTesting(move_cb);
+    SetConfigDirMoveFileExCallbackForTesting(std::move(move_cb));
   }
 
   void TearDown() override {
     SetServiceManagerForTesting(nullptr);
     SetMoveFileExCallbackForTesting(MoveFileExCallback());
+    SetConfigDirMoveFileExCallbackForTesting({});
   }
 
   SetupExitCode RunInstall() {

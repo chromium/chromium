@@ -7,7 +7,9 @@
 
 #include "base/files/file_path.h"
 #include "build/branding_buildflags.h"
+#include "remoting/base/branding.h"
 #include "remoting/host/installer/win/setup/payload_files.h"
+#include "remoting/host/win/config_dir_entry_security.h"
 
 namespace remoting::installer {
 
@@ -47,16 +49,11 @@ inline constexpr wchar_t kUrlForwarderName[] = L"Chromoting URL Forwarder";
 inline constexpr wchar_t kUrlForwarderProgId[] = L"ChromotingUrlForwarder";
 #endif
 
-// Registry key path under `HKLM\SOFTWARE\`, switching on `OFFICIAL_BUILD` to
-// match the host runtime readers (`DaemonProcessWin`,
-// `PairingRegistryDelegateWin`, `HostSettingsWin`, `CrashpadWin`) and
-// `chromoting.wxs`.
-#if defined(OFFICIAL_BUILD)
-inline constexpr wchar_t kChromotingKeyPath[] =
-    L"Google\\Chrome Remote Desktop";
-#else
-inline constexpr wchar_t kChromotingKeyPath[] = L"Chromoting";
-#endif
+// Registry key path under `HKLM\SOFTWARE\`, shared with
+// `//remoting/host/win:config_dir_security` (switches on `OFFICIAL_BUILD` to
+// match the host runtime readers and `chromoting.wxs`) so installer
+// registration/uninstall and `SecureConfigDirectory()` never drift.
+inline constexpr const wchar_t* kChromotingKeyPath = kChromotingRegistryKeyPath;
 
 // Executable, library, and configuration file names.
 inline constexpr wchar_t kHostBinaryName[] = L"remoting_host.exe";
@@ -65,9 +62,8 @@ inline constexpr wchar_t kCurtainBinaryName[] = L"remoting_curtain.exe";
 inline constexpr wchar_t kRemoteSecurityKeyBinaryName[] =
     L"remote_security_key.exe";
 inline constexpr wchar_t kRemoteOpenUrlBinaryName[] = L"remote_open_url.exe";
-inline constexpr wchar_t kHostConfigFileName[] = L"host.json";
-inline constexpr wchar_t kUnprivilegedHostConfigFileName[] =
-    L"host_unprivileged.json";
+using remoting::kHostConfigFileName;
+using remoting::kUnprivilegedHostConfigFileName;
 
 // Windows EventLog source name.
 inline constexpr wchar_t kEventSourceName[] = L"chromoting";

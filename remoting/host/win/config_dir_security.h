@@ -2,14 +2,26 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef REMOTING_HOST_INSTALLER_WIN_SETUP_CONFIG_DIR_SECURITY_H_
-#define REMOTING_HOST_INSTALLER_WIN_SETUP_CONFIG_DIR_SECURITY_H_
+#ifndef REMOTING_HOST_WIN_CONFIG_DIR_SECURITY_H_
+#define REMOTING_HOST_WIN_CONFIG_DIR_SECURITY_H_
 
 #include <vector>
 
 #include "base/files/file_path.h"
+#include "base/functional/callback.h"
+#include "base/win/windows_types.h"
 
-namespace remoting::installer {
+namespace remoting {
+
+// Function signature for intercepting `::MoveFileExW` calls during unit tests.
+using ConfigDirMoveFileExCallback =
+    base::RepeatingCallback<BOOL(const wchar_t*, const wchar_t*, DWORD)>;
+
+// Sets a callback invoked instead of `::MoveFileExW` during unit tests to
+// simulate rename failures and sharing violations deterministically. Passing a
+// null callback restores `::MoveFileExW`.
+void SetConfigDirMoveFileExCallbackForTesting(
+    ConfigDirMoveFileExCallback callback);
 
 // Creates and hardens the host configuration directory `config_dir`, which
 // must be below `%ProgramData%` (`DIR_COMMON_APP_DATA`); any other path fails.
@@ -37,8 +49,9 @@ namespace remoting::installer {
 // a metadata handle (`WRITE_DAC` / `WRITE_OWNER`) open from before hardening
 // retains that handle until the process exits or the machine reboots.
 //
-// When `config_dir` is newly created or replaced by setup, its volume serial
-// and NTFS file index are recorded under `HKLM\SOFTWARE\<kChromotingKeyPath>`.
+// When `config_dir` is newly created or replaced by `SecureConfigDirectory()`,
+// its volume serial and NTFS file index are recorded under
+// `HKLM\SOFTWARE\<kChromotingRegistryKeyPath>`.
 // On subsequent runs, if `config_dir` still matches that recorded file object,
 // is owned by `SY`/`BA`, and has a DACL granting non-admins at most read and
 // execute rights, it is hardened in place without replacing the directory
@@ -58,7 +71,7 @@ namespace remoting::installer {
 // freshly created sibling staging directory (`<name>.new.<token>`), re-verified
 // via `PurgeAndHardenConfigDirEntries()`, swapped into place via rename-aside
 // (`<name>` -> `<name>.old.<token>`, `<name>.new.<token>` -> `<name>`), and
-// the old directory is removed. Verified setup-owned leftover staging
+// the old directory is removed. Verified admin-owned leftover staging
 // directories from an interrupted prior run are recovered/cleaned up on entry.
 //
 // Fails closed (returns false) if an untrusted entry or pre-existing directory
@@ -75,6 +88,6 @@ bool SecureConfigDirectory(
     const base::FilePath& config_dir,
     std::vector<base::FilePath>* out_created_dirs = nullptr);
 
-}  // namespace remoting::installer
+}  // namespace remoting
 
-#endif  // REMOTING_HOST_INSTALLER_WIN_SETUP_CONFIG_DIR_SECURITY_H_
+#endif  // REMOTING_HOST_WIN_CONFIG_DIR_SECURITY_H_

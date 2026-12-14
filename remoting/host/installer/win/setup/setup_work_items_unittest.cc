@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "base/base_paths_win.h"
 #include "base/files/file_path.h"
@@ -26,6 +27,7 @@
 #include "remoting/host/installer/win/setup/file_util.h"
 #include "remoting/host/installer/win/setup/installer_constants.h"
 #include "remoting/host/installer/win/setup/service_work_items.h"
+#include "remoting/host/win/config_dir_security.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace remoting::installer {
@@ -133,18 +135,21 @@ class SetupWorkItemsTest : public testing::Test {
     }
 
     SetServiceManagerForTesting(&fake_service_manager_);
-    SetMoveFileExCallbackForTesting(base::BindRepeating(
+    auto move_cb = base::BindRepeating(
         [](const wchar_t* existing, const wchar_t* new_name, DWORD flags) {
           if (flags & MOVEFILE_DELAY_UNTIL_REBOOT) {
             return TRUE;
           }
           return ::MoveFileExW(existing, new_name, flags);
-        }));
+        });
+    SetMoveFileExCallbackForTesting(move_cb);
+    SetConfigDirMoveFileExCallbackForTesting(std::move(move_cb));
   }
 
   void TearDown() override {
     SetServiceManagerForTesting(nullptr);
     SetMoveFileExCallbackForTesting(MoveFileExCallback());
+    SetConfigDirMoveFileExCallbackForTesting({});
   }
 
   registry_util::RegistryOverrideManager registry_override_manager_;

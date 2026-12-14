@@ -2,15 +2,21 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef REMOTING_HOST_INSTALLER_WIN_SETUP_CONFIG_DIR_ENTRY_SECURITY_H_
-#define REMOTING_HOST_INSTALLER_WIN_SETUP_CONFIG_DIR_ENTRY_SECURITY_H_
+#ifndef REMOTING_HOST_WIN_CONFIG_DIR_ENTRY_SECURITY_H_
+#define REMOTING_HOST_WIN_CONFIG_DIR_ENTRY_SECURITY_H_
 
 #include <cstddef>
 #include <optional>
 
 #include "base/files/file_path.h"
 
-namespace remoting::installer {
+namespace remoting {
+
+// Host configuration file names stored inside the Windows configuration
+// directory (`%ProgramData%\<brand>`).
+inline constexpr wchar_t kHostConfigFileName[] = L"host.json";
+inline constexpr wchar_t kUnprivilegedHostConfigFileName[] =
+    L"host_unprivileged.json";
 
 // Inspects, purges, and hardens the direct child entries of `config_dir`.
 //
@@ -43,6 +49,6 @@ std::optional<size_t> PurgeAndHardenConfigDirEntries(
     const base::FilePath& config_dir,
     const base::FilePath& canonical_config_dir);
 
-}  // namespace remoting::installer
+}  // namespace remoting
 
-#endif  // REMOTING_HOST_INSTALLER_WIN_SETUP_CONFIG_DIR_ENTRY_SECURITY_H_
+#endif  // REMOTING_HOST_WIN_CONFIG_DIR_ENTRY_SECURITY_H_

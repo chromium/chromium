@@ -14,6 +14,10 @@ namespace remoting {
 // Windows chromoting service name.
 extern const wchar_t kWindowsServiceName[];
 
+// Relative registry key path under HKLM\SOFTWARE for Chrome Remote Desktop
+// (e.g. L"Google\\Chrome Remote Desktop" or L"Chromoting").
+extern const wchar_t kChromotingRegistryKeyPath[];
+
 // Windows global event names used for coordinating host updates with running
 // sessions.
 extern const wchar_t kHostSessionActiveEventName[];
