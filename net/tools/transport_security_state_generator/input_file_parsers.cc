@@ -4,11 +4,19 @@
 
 #include "net/tools/transport_security_state_generator/input_file_parsers.h"
 
+#include <algorithm>
+#include <array>
+#include <memory>
+#include <optional>
 #include <sstream>
+#include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "base/containers/fixed_flat_set.h"
+#include "base/containers/span.h"
+#include "base/functional/function_ref.h"
 #include "base/json/json_reader.h"
 #include "base/logging.h"
 #include "base/strings/strcat.h"
@@ -307,16 +315,84 @@ bool ParseCertificatesFile(std::string_view certs_input,
   return true;
 }
 
+std::optional<base::DictValue> ParseJsonHostEntries(
+    std::string_view json,
+    std::string_view file_description,
+    base::span<const std::string_view> valid_keys,
+    base::FunctionRef<bool(const base::DictValue& entry_dict,
+                           std::string hostname,
+                           bool include_subdomains)> on_entry) {
+  std::optional<base::DictValue> root_dict =
+      base::JSONReader::ReadDict(json, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
+  if (!root_dict) {
+    LOG(ERROR) << "Could not parse the input " << file_description
+               << " JSON file";
+    return std::nullopt;
+  }
+
+  const base::ListValue* entries_list = root_dict->FindList("entries");
+  if (!entries_list) {
+    LOG(ERROR) << "Could not parse the entries in the input "
+               << file_description << " JSON";
+    return std::nullopt;
+  }
+
+  for (size_t i = 0; i < entries_list->size(); ++i) {
+    const base::DictValue* parsed = (*entries_list)[i].GetIfDict();
+    if (!parsed) {
+      LOG(ERROR) << "Could not parse entry " << base::NumberToString(i)
+                 << " in the input " << file_description << " JSON";
+      return std::nullopt;
+    }
+
+    const std::string* maybe_hostname = parsed->FindString(kNameJSONKey);
+    if (!maybe_hostname) {
+      LOG(ERROR) << "Could not extract the hostname for entry "
+                 << base::NumberToString(i) << " from the input "
+                 << file_description << " JSON";
+      return std::nullopt;
+    }
+
+    if (maybe_hostname->empty()) {
+      LOG(ERROR) << "The hostname for entry " << base::NumberToString(i)
+                 << " is empty";
+      return std::nullopt;
+    }
+
+    for (const auto [key, value] : *parsed) {
+      if (!std::ranges::contains(valid_keys, key)) {
+        LOG(ERROR) << "The entry for " << *maybe_hostname
+                   << " contains an unknown " << key << " field";
+        return std::nullopt;
+      }
+    }
+
+    bool include_subdomains = false;
+    if (const base::Value* include_subdomains_value =
+            parsed->Find(kIncludeSubdomainsJSONKey)) {
+      if (!include_subdomains_value->is_bool()) {
+        LOG(ERROR) << "The entry for " << *maybe_hostname
+                   << " has a non-boolean " << kIncludeSubdomainsJSONKey
+                   << " field";
+        return std::nullopt;
+      }
+      include_subdomains = include_subdomains_value->GetBool();
+    }
+
+    if (!on_entry(*parsed, *maybe_hostname, include_subdomains)) {
+      return std::nullopt;
+    }
+  }
+
+  return root_dict;
+}
+
 bool ParseHstsJson(std::string_view hsts_json,
                    TransportSecurityStateEntries* entries) {
-  static constexpr auto valid_hsts_keys =
-      base::MakeFixedFlatSet<std::string_view>({
-          kNameJSONKey,
-          kPolicyJSONKey,
-          kIncludeSubdomainsJSONKey,
-          kModeJSONKey,
-          kPinsJSONKey,
-      });
+  static constexpr std::array<std::string_view, 5> kValidHstsKeys = {
+      kNameJSONKey, kPolicyJSONKey, kIncludeSubdomainsJSONKey,
+      kModeJSONKey, kPinsJSONKey,
+  };
 
   // See the comments in net/http/transport_security_state_static.json for more
   // info on these policies.
@@ -325,136 +401,63 @@ bool ParseHstsJson(std::string_view hsts_json,
           {"test", "public-suffix", "google", "custom", "bulk-legacy",
            "bulk-18-weeks", "bulk-1-year", "public-suffix-requested"});
 
-  std::optional<base::DictValue> hsts_dict = base::JSONReader::ReadDict(
-      hsts_json, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
-  if (!hsts_dict) {
-    LOG(ERROR) << "Could not parse the input HSTS JSON file";
-    return false;
-  }
+  return ParseJsonHostEntries(
+             hsts_json, "HSTS", kValidHstsKeys,
+             [entries](const base::DictValue& parsed, std::string hostname,
+                       bool include_subdomains) {
+               const std::string* policy = parsed.FindString(kPolicyJSONKey);
+               if (!policy || !kValidPolicies.contains(*policy)) {
+                 LOG(ERROR) << "The entry for " << hostname
+                            << " does not have a valid policy";
+                 return false;
+               }
 
-  const base::ListValue* preload_entries_list = hsts_dict->FindList("entries");
-  if (!preload_entries_list) {
-    LOG(ERROR) << "Could not parse the entries in the input HSTS JSON";
-    return false;
-  }
+               const std::string* maybe_mode = parsed.FindString(kModeJSONKey);
+               std::string mode = maybe_mode ? *maybe_mode : std::string();
+               bool force_https = false;
+               if (mode == "force-https") {
+                 force_https = true;
+               } else if (!mode.empty()) {
+                 LOG(ERROR) << "An unknown mode is set for entry " << hostname;
+                 return false;
+               }
 
-  for (size_t i = 0; i < preload_entries_list->size(); ++i) {
-    const base::DictValue* parsed = (*preload_entries_list)[i].GetIfDict();
-    if (!parsed) {
-      LOG(ERROR) << "Could not parse entry " << base::NumberToString(i)
-                 << " in the input HSTS JSON";
-      return false;
-    }
-
-    auto entry = std::make_unique<TransportSecurityStateEntry>();
-    const std::string* maybe_hostname = parsed->FindString(kNameJSONKey);
-    if (!maybe_hostname) {
-      LOG(ERROR) << "Could not extract the hostname for entry "
-                 << base::NumberToString(i) << " from the input HSTS JSON";
-      return false;
-    }
-    entry->hostname = *maybe_hostname;
-
-    if (entry->hostname.empty()) {
-      LOG(ERROR) << "The hostname for entry " << base::NumberToString(i)
-                 << " is empty";
-      return false;
-    }
-
-    for (auto entry_value : *parsed) {
-      if (!valid_hsts_keys.contains(entry_value.first)) {
-        LOG(ERROR) << "The entry for " << entry->hostname
-                   << " contains an unknown " << entry_value.first << " field";
-        return false;
-      }
-    }
-
-    const std::string* policy = parsed->FindString(kPolicyJSONKey);
-    if (!policy || !kValidPolicies.contains(*policy)) {
-      LOG(ERROR) << "The entry for " << entry->hostname
-                 << " does not have a valid policy";
-      return false;
-    }
-
-    const std::string* maybe_mode = parsed->FindString(kModeJSONKey);
-    std::string mode = maybe_mode ? *maybe_mode : std::string();
-    entry->force_https = false;
-    if (mode == "force-https") {
-      entry->force_https = true;
-    } else if (!mode.empty()) {
-      LOG(ERROR) << "An unknown mode is set for entry " << entry->hostname;
-      return false;
-    }
-
-    entry->include_subdomains =
-        parsed->FindBool(kIncludeSubdomainsJSONKey).value_or(false);
-
-    entries->push_back(std::move(entry));
-  }
-
-  return true;
+               auto entry = std::make_unique<TransportSecurityStateEntry>();
+               entry->hostname = std::move(hostname);
+               entry->force_https = force_https;
+               entry->include_subdomains = include_subdomains;
+               entries->push_back(std::move(entry));
+               return true;
+             })
+      .has_value();
 }
 
 bool ParsePkpJson(std::string_view pins_json,
                   PinEntries* pin_entries,
                   Pinsets* pinsets) {
-  static constexpr auto valid_pins_keys =
-      base::MakeFixedFlatSet<std::string_view>({
-          kNameJSONKey,
-          kIncludeSubdomainsJSONKey,
-          kPinsJSONKey,
+  static constexpr std::array<std::string_view, 3> kValidPinsKeys = {
+      kNameJSONKey,
+      kIncludeSubdomainsJSONKey,
+      kPinsJSONKey,
+  };
+
+  std::optional<base::DictValue> pins_dict = ParseJsonHostEntries(
+      pins_json, "pins", kValidPinsKeys,
+      [pin_entries](const base::DictValue& parsed, std::string hostname,
+                    bool include_subdomains) {
+        const std::string* maybe_pinset = parsed.FindString(kPinsJSONKey);
+        if (!maybe_pinset) {
+          LOG(ERROR) << "Could not extract the pinset for entry " << hostname
+                     << " from the input pins JSON";
+          return false;
+        }
+
+        pin_entries->push_back(std::make_unique<PinEntry>(
+            std::move(hostname), *maybe_pinset, include_subdomains));
+        return true;
       });
-
-  std::optional<base::DictValue> pins_dict = base::JSONReader::ReadDict(
-      pins_json, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
   if (!pins_dict) {
-    LOG(ERROR) << "Could not parse the input pins JSON file";
     return false;
-  }
-
-  const base::ListValue* pinning_entries_list = pins_dict->FindList("entries");
-  if (!pinning_entries_list) {
-    LOG(ERROR) << "Could not parse the entries in the input pins JSON";
-    return false;
-  }
-  for (size_t i = 0; i < pinning_entries_list->size(); ++i) {
-    const base::DictValue* parsed = (*pinning_entries_list)[i].GetIfDict();
-    if (!parsed) {
-      LOG(ERROR) << "Could not parse entry " << base::NumberToString(i)
-                 << " in the input pins JSON";
-      return false;
-    }
-    const std::string* maybe_hostname = parsed->FindString(kNameJSONKey);
-    if (!maybe_hostname) {
-      LOG(ERROR) << "Could not extract the hostname for entry "
-                 << base::NumberToString(i) << " from the input pins JSON";
-      return false;
-    }
-
-    if (maybe_hostname->empty()) {
-      LOG(ERROR) << "The hostname for entry " << base::NumberToString(i)
-                 << " is empty";
-      return false;
-    }
-
-    for (auto entry_value : *parsed) {
-      if (!valid_pins_keys.contains(entry_value.first)) {
-        LOG(ERROR) << "The entry for " << *maybe_hostname
-                   << " contains an unknown " << entry_value.first << " field";
-        return false;
-      }
-    }
-
-    const std::string* maybe_pinset = parsed->FindString(kPinsJSONKey);
-    if (!maybe_pinset) {
-      LOG(ERROR) << "Could not extract the pinset for entry "
-                 << base::NumberToString(i) << " from the input pins JSON";
-      return false;
-    }
-
-    pin_entries->push_back(std::make_unique<PinEntry>(
-        *maybe_hostname, *maybe_pinset,
-        parsed->FindBool(kIncludeSubdomainsJSONKey).value_or(false)));
   }
 
   base::ListValue* pinsets_list = pins_dict->FindList("pinsets");

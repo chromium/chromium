@@ -254,6 +254,38 @@ TEST(InputFileParsersTest, ParseHstsJsonUnknownPolicy) {
   EXPECT_FALSE(ParseHstsJson(unknown_policy, &entries));
 }
 
+// Test that parsing valid JSON containing an entry with a non-boolean
+// include_subdomains value fails.
+TEST(InputFileParsersTest, ParseHstsJsonInvalidIncludeSubdomains) {
+  TransportSecurityStateEntries entries;
+
+  std::string string_subdomains =
+      "{"
+      "  \"entries\": ["
+      "    {"
+      "      \"name\": \"preloaded.test\","
+      "      \"policy\": \"test\","
+      "      \"include_subdomains\": \"true\""
+      "    }"
+      "  ]"
+      "}";
+
+  EXPECT_FALSE(ParseHstsJson(string_subdomains, &entries));
+
+  std::string int_subdomains =
+      "{"
+      "  \"entries\": ["
+      "    {"
+      "      \"name\": \"preloaded.test\","
+      "      \"policy\": \"test\","
+      "      \"include_subdomains\": 1"
+      "    }"
+      "  ]"
+      "}";
+
+  EXPECT_FALSE(ParseHstsJson(int_subdomains, &entries));
+}
+
 // Test parsing of all 3 SPKI formats.
 TEST(InputFileParsersTest, ParseCertificatesFile) {
   std::string valid =
