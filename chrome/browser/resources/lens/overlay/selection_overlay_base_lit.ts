@@ -28,6 +28,12 @@ const SCREENSHOT_FULLSIZE_MARGIN_PIXEL = 24;
 // adding margins.
 const SCREENSHOT_RESIZE_TOLERANCE_PIXELS = 2;
 
+// Duration and easing for animating the canvas to its margined dimensions
+// when opening concurrently with the side panel.
+const INITIAL_RESIZE_ANIMATION_DURATION_MS = 300;
+const INITIAL_RESIZE_ANIMATION_EASING = 'cubic-bezier(0.05, 0.7, 0.1, 1)';
+const RESIZED_BORDER_RADIUS_PX = 16;
+
 // The size of our custom cursor.
 export const CURSOR_SIZE_PIXEL = 32;
 
@@ -57,7 +63,7 @@ const SelectionOverlayElementBase = I18nMixinLit(CrLitElement);
  */
 export abstract class SelectionOverlayBaseLitElement extends
     SelectionOverlayElementBase {
-  static override get properties() {
+  static override get properties(): typeof CrLitElement.properties {
     return {
       isScreenshotRendered: {
         type: Boolean,
@@ -162,6 +168,9 @@ export abstract class SelectionOverlayBaseLitElement extends
   protected cursorOffsetX: number = 3;
   protected cursorOffsetY: number = 6;
   private hasInitialFlashAnimationEnded = false;
+  // Tracks any active entrance or resize animation so it can be cleanly
+  // canceled.
+  private activeAnimation?: Animation;
   protected baseHandler: SelectionOverlayBaseHandler =
       SelectionOverlayBaseHandler.getInstance();
   private regions: SelectedRegion[] = [];
@@ -207,6 +216,7 @@ export abstract class SelectionOverlayBaseLitElement extends
     this.listenerIds = [
       this.baseHandler.addNotifyOverlayClosingListener(() => {
         this.isClosing = true;
+        this.activeAnimation?.cancel();
         this.cancelPendingCursorUpdate();
         if (this.activePointerId !== null) {
           this.cancelActiveGesture();
@@ -306,6 +316,7 @@ export abstract class SelectionOverlayBaseLitElement extends
 
   override disconnectedCallback() {
     super.disconnectedCallback();
+    this.activeAnimation?.cancel();
     this.cancelPendingCursorUpdate();
     this.cancelPendingDragAnimationFrame();
     if (this.activePointerId !== null) {
@@ -598,6 +609,12 @@ export abstract class SelectionOverlayBaseLitElement extends
 
   protected pointerDownHandled() {}
 
+  // Whether a tap (pointerup without drag while gesture is still NOT_STARTED)
+  // should start a gesture.
+  protected shouldStartGestureOnTap(): boolean {
+    return true;
+  }
+
   // Whether a right button press starts a gesture, like the left button,
   // instead of going to `handleRightClick()`.
   protected dragsOnRightButton(): boolean {
@@ -645,7 +662,8 @@ export abstract class SelectionOverlayBaseLitElement extends
     }
     this.updateGestureCoordinates(event);
 
-    if (this.currentGesture.state === GestureState.NOT_STARTED) {
+    if (this.currentGesture.state === GestureState.NOT_STARTED &&
+        this.shouldStartGestureOnTap()) {
       this.handleGestureStart();
     }
 
@@ -971,6 +989,50 @@ export abstract class SelectionOverlayBaseLitElement extends
     }
   }
 
+  protected shouldAnimateToResizedBounds(): boolean {
+    return false;
+  }
+
+  /**
+   * Smoothly animates the canvas from the viewport dimensions to the
+   * margined dimensions.
+   */
+  private async animateToResizedBounds(): Promise<void> {
+    this.updateCanvasSize(window.innerWidth, window.innerHeight);
+
+    this.activeAnimation = this.selectionElements.backgroundImageCanvas.animate(
+        [
+          {
+            width: `${window.innerWidth}px`,
+            height: `${window.innerHeight}px`,
+            borderRadius: '0px',
+          },
+          {
+            width: `${this.canvasWidth}px`,
+            height: `${this.canvasHeight}px`,
+            borderRadius: `${RESIZED_BORDER_RADIUS_PX}px`,
+          },
+        ],
+        {
+          duration: INITIAL_RESIZE_ANIMATION_DURATION_MS,
+          easing: INITIAL_RESIZE_ANIMATION_EASING,
+        });
+
+    try {
+      await this.activeAnimation.finished;
+      if (!this.isClosing) {
+        await this.updateComplete;
+        if (!this.isClosing && this.isConnected) {
+          this.updateSelectionOverlayRect();
+        }
+      }
+    } catch {
+      // Animation was canceled (e.g. overlay closing).
+    } finally {
+      this.activeAnimation = undefined;
+    }
+  }
+
   private async screenshotDataReceived(
       screenshotBitmap: ImageBitmap, isSidePanelOpen: boolean) {
     await this.updateComplete;
@@ -986,6 +1048,9 @@ export abstract class SelectionOverlayBaseLitElement extends
     this.isScreenshotRendered = true;
     if (isSidePanelOpen) {
       this.setSidePanelOpened();
+      if (this.shouldAnimateToResizedBounds()) {
+        this.animateToResizedBounds();
+      }
     }
 
     // Wait for the canvas size update to be rendered so that we can calculate

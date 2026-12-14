@@ -86,7 +86,7 @@ export class SimplifiedTextLayerElement extends CrLitElement implements
   private eventTracker_: EventTracker = new EventTracker();
   // The bounds of the parent element. This is updated by the parent to avoid
   // this class needing to call getBoundingClientRect()
-  private selectionOverlayRect: DOMRect;
+  selectionOverlayRect: DOMRect = new DOMRect();
   private listenerIds: number[] = [];
   // Whether the user is in the middle of selecting a new region.
   private isSelectingRegion: boolean = false;

@@ -13,7 +13,7 @@ import {SemanticEvent, UserAction} from 'chrome-untrusted://lens-overlay/lens.mo
 import {ContextMenuOption} from 'chrome-untrusted://lens-overlay/metrics_utils.js';
 import type {OverlayObject} from 'chrome-untrusted://lens-overlay/overlay_object.mojom-webui.js';
 import {ScreenshotBitmapBrowserProxyImpl} from 'chrome-untrusted://lens-overlay/screenshot_bitmap_browser_proxy.js';
-import type {SelectedRegionContextMenuData, SelectionOverlayElement} from 'chrome-untrusted://lens-overlay/selection_overlay.js';
+import type {SelectionOverlayElement} from 'chrome-untrusted://lens-overlay/selection_overlay.js';
 import {loadTimeData} from 'chrome-untrusted://resources/js/load_time_data.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertNotEquals, assertStringContains, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import type {MetricsTracker} from 'chrome-untrusted://webui-test/metrics_test_support.js';
@@ -139,18 +139,12 @@ suite('SelectionOverlay', function() {
       rotation: 0,
       coordinateType: CenterRotatedBox_CoordinateType.kNormalized,
     };
-    selectionOverlayElement.dispatchEvent(
-        new CustomEvent<SelectedRegionContextMenuData>(
-            'update-selected-region-context-menu', {
-              bubbles: true,
-              composed: true,
-              detail: {
-                box: centerRotatedBox,
-                selectionStartIndex: 0,
-                selectionEndIndex: 1,
-                text: 'text',
-              },
-            }));
+    selectionOverlayElement.fire('update-selected-region-context-menu', {
+      box: centerRotatedBox,
+      selectionStartIndex: 0,
+      selectionEndIndex: 1,
+      text: 'text',
+    });
     await flushTasks();
   }
 
@@ -851,10 +845,8 @@ suite('SelectionOverlay', function() {
       // Default state of selection overlay.
       assertFalse(
           selectionOverlayElement.getShowSelectedRegionContextMenuForTesting());
-      assertEquals(
-          undefined,
-          selectionOverlayElement
-              .getShowDetectedTextContextMenuOptionsForTesting());
+      assertFalse(selectionOverlayElement
+                      .getShowDetectedTextContextMenuOptionsForTesting());
 
       await dispatchUpdateSelectedRegionContextMenuEvent();
 

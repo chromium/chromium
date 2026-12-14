@@ -168,7 +168,7 @@ export class CursorTooltipElement extends CursorTooltipElementBase {
         offsetLeftPx += 11;
         tooltipMessage = this.i18n('cursorTooltipClickMessage');
       }
-      // LINT.ThenChange(//chrome/browser/resources/lens/overlay/selection_overlay.ts:CursorOffsetValues)
+      // LINT.ThenChange(//chrome/browser/resources/lens/overlay/selection_overlay_base_lit.ts:CursorOffsetValues)
     }
 
     this.offsetLeftPx = offsetLeftPx;

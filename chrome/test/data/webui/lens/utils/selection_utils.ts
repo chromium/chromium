@@ -12,6 +12,7 @@ function createPointerEvent(
   return new PointerEvent(eventType, {
     pointerId: 1,
     bubbles: true,
+    composed: true,
     button,
     clientX: point.x,
     clientY: point.y,
