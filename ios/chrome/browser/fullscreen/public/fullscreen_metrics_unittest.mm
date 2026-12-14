@@ -369,7 +369,7 @@ TEST_F(FullscreenMetricsTest, RecordsEnterForcedByHideToolbars) {
       FullscreenModeTransitionTrigger::kForcedByHideToolbars, 1);
 }
 
-TEST_F(FullscreenMetricsTest, RecordsExitForcedByUser) {
+TEST_F(FullscreenMetricsTest, RecordsExitUserTappedStatusBar) {
   model()->ResetForNavigation();
   model()->SetScrollViewHeight(200.0);
   model()->SetContentHeight(1000.0);
@@ -380,14 +380,15 @@ TEST_F(FullscreenMetricsTest, RecordsExitForcedByUser) {
 
   base::HistogramTester histogram_tester;
   // Simulate user tap on status bar.
-  mediator_->ExitFullscreen(FullscreenModeTransitionTrigger::kForcedByUser);
+  mediator_->ExitFullscreen(
+      FullscreenModeTransitionTrigger::kUserTappedStatusBar);
 
   FinishAnimator(observer().animator());
   ASSERT_EQ(model()->progress(), 1.0);
 
   histogram_tester.ExpectUniqueSample(
       kExitFullscreenModeTransitionTriggerHistogram,
-      FullscreenModeTransitionTrigger::kForcedByUser, 1);
+      FullscreenModeTransitionTrigger::kUserTappedStatusBar, 1);
 }
 
 // Tests that LegacyFullscreenMediator records only kForcedByUser when exiting

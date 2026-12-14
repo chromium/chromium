@@ -338,9 +338,9 @@ bool IsAnimatingViewportInsets(const FullscreenBrowserAgent* browser_agent) {
   // Exit fullscreen when the status bar is tapped, but don't allow the scroll-
   // to-top animation to occur if the toolbars are fully collapsed.
   BOOL scrollToTop = _browserAgent->State() != FullscreenState::kUICollapsed;
-  _browserAgent->ExitFullscreen(PassKey(),
-                                FullscreenModeTransitionTrigger::kForcedByUser,
-                                /*animated=*/true);
+  _browserAgent->ExitFullscreen(
+      PassKey(), FullscreenModeTransitionTrigger::kUserTappedStatusBar,
+      /*animated=*/true);
   return scrollToTop;
 }
 
