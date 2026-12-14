@@ -1749,7 +1749,7 @@ if (_is_default_toolchain) {
       data = [
         "//chrome/test/data/android/feed/",
         "//chrome/test/data/xr/e2e_test_files/",
-        "//third_party/blink/web_tests/resources/testharness.js",
+        "//third_party/blink/web_tests/external/wpt/resources/testharness.js",
       ]
 
       data_deps = [ "//ui/base:goldctl" ]
