@@ -18,6 +18,7 @@
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/mojo/heap_mojo_remote.h"
 #include "third_party/blink/renderer/platform/supplementable.h"
+#include "third_party/blink/renderer/platform/wtf/forward.h"
 
 namespace blink {
 
@@ -56,6 +57,12 @@ class MODULES_EXPORT PressureObserverManager final
 
   // Called when `pressure_manager_` is disconnected.
   void OnConnectionError();
+
+  // Drains pending resolvers for `source`, resets its client, and rejects the
+  // drained resolvers with `DOMExceptionCode::kNotSupportedError` and
+  // `message`.
+  void ResetClientAndRejectResolvers(V8PressureSource::Enum source,
+                                     const StringView& message);
 
   // Called to reset for all PressureSources.
   void Reset();

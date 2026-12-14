@@ -4,8 +4,11 @@
 
 #include "third_party/blink/renderer/modules/compute_pressure/pressure_client_impl.h"
 
+#include <utility>
+
 #include "base/check.h"
 #include "base/check_deref.h"
+#include "base/functional/callback.h"
 #include "base/notreached.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
@@ -22,7 +25,6 @@
 #include "third_party/blink/renderer/core/workers/worker_global_scope.h"
 #include "third_party/blink/renderer/modules/compute_pressure/pressure_observer_manager.h"
 #include "third_party/blink/renderer/platform/wtf/casting.h"
-#include "third_party/blink/renderer/platform/wtf/functional.h"
 
 using device::mojom::blink::PressureSource;
 using device::mojom::blink::PressureState;
@@ -89,12 +91,13 @@ void PressureClientImpl::RemoveObserver(PressureObserver* observer) {
 
 mojo::PendingAssociatedRemote<mojom::blink::WebPressureClient>
 PressureClientImpl::BindNewEndpointAndPassRemote(
-    scoped_refptr<base::SequencedTaskRunner> task_runner) {
+    scoped_refptr<base::SequencedTaskRunner> task_runner,
+    base::OnceClosure disconnect_handler) {
+  CHECK(disconnect_handler);
   auto associated_pending_remote =
       associated_receiver_.BindNewEndpointAndPassRemote(task_runner);
 
-  associated_receiver_.set_disconnect_handler(
-      BindOnce(&PressureClientImpl::Reset, WrapWeakPersistent(this)));
+  associated_receiver_.set_disconnect_handler(std::move(disconnect_handler));
 
   return associated_pending_remote;
 }

@@ -16,6 +16,8 @@
 #include "third_party/blink/renderer/platform/bindings/exception_code.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
+#include "third_party/blink/renderer/platform/wtf/text/string_view.h"
+#include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 
 using device::mojom::blink::PressureManagerAddClientResult;
 using device::mojom::blink::PressureSource;
@@ -79,7 +81,11 @@ void PressureObserverManager::AddObserver(V8PressureSource::Enum source,
 
     pressure_manager_->AddClient(
         V8PressureSourceToPressureSource(source),
-        client->BindNewEndpointAndPassRemote(task_runner),
+        client->BindNewEndpointAndPassRemote(
+            task_runner,
+            BindOnce(&PressureObserverManager::ResetClientAndRejectResolvers,
+                     WrapWeakPersistent(this), source,
+                     String("Connection error."))),
         BindOnce(&PressureObserverManager::DidAddClient,
                  WrapWeakPersistent(this), source));
   } else if (state == PressureClientImpl::State::kInitialized) {
@@ -142,6 +148,19 @@ void PressureObserverManager::OnConnectionError() {
                                     "Connection error.");
 }
 
+void PressureObserverManager::ResetClientAndRejectResolvers(
+    V8PressureSource::Enum source,
+    const StringView& message) {
+  PressureClientImpl* client = source_to_client_.at(source);
+  HeapVector<Member<ScriptPromiseResolver<IDLUndefined>>> pending_resolvers;
+  for (PressureObserver* observer : client->observers()) {
+    observer->TakePendingResolvers(source, pending_resolvers);
+  }
+  client->Reset();
+  PressureObserver::RejectResolvers(
+      pending_resolvers, DOMExceptionCode::kNotSupportedError, message);
+}
+
 void PressureObserverManager::Reset() {
   for (PressureClientImpl* client : source_to_client_.Values()) {
     client->Reset();
@@ -160,21 +179,18 @@ void PressureObserverManager::DidAddClient(
   }
   CHECK(pressure_manager_.is_bound());
 
-  HeapVector<Member<ScriptPromiseResolver<IDLUndefined>>> pending_resolvers;
-  for (PressureObserver* observer : client->observers()) {
-    observer->TakePendingResolvers(source, pending_resolvers);
-  }
-
   switch (result) {
-    case PressureManagerAddClientResult::kOk:
+    case PressureManagerAddClientResult::kOk: {
+      HeapVector<Member<ScriptPromiseResolver<IDLUndefined>>> pending_resolvers;
+      for (PressureObserver* observer : client->observers()) {
+        observer->TakePendingResolvers(source, pending_resolvers);
+      }
       client->set_state(PressureClientImpl::State::kInitialized);
       PressureObserver::ResolveResolvers(pending_resolvers);
       break;
+    }
     case PressureManagerAddClientResult::kNotSupported:
-      client->Reset();
-      PressureObserver::RejectResolvers(pending_resolvers,
-                                        DOMExceptionCode::kNotSupportedError,
-                                        "Not available on this platform.");
+      ResetClientAndRejectResolvers(source, "Not available on this platform.");
       break;
   }
 }

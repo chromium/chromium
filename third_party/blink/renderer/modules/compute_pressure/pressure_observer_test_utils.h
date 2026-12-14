@@ -43,6 +43,7 @@ class FakePressureService final : public mojom::blink::WebPressureManager {
       device::mojom::blink::PressureManagerAddClientResult result);
   bool HasPendingAddClientCallbacks() const;
   wtf_size_t PendingAddClientCallbackCount() const;
+  void DisconnectClientRemote();
 
   void Reset();
 

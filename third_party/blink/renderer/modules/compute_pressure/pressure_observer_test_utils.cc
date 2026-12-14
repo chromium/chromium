@@ -75,6 +75,10 @@ wtf_size_t FakePressureService::PendingAddClientCallbackCount() const {
   return pending_add_client_callbacks_.size();
 }
 
+void FakePressureService::DisconnectClientRemote() {
+  client_remote_.reset();
+}
+
 void FakePressureService::Reset() {
   manager_receiver_.reset();
   client_remote_.reset();

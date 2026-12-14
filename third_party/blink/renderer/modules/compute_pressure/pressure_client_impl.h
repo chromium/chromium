@@ -5,6 +5,7 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_MODULES_COMPUTE_PRESSURE_PRESSURE_CLIENT_IMPL_H_
 #define THIRD_PARTY_BLINK_RENDERER_MODULES_COMPUTE_PRESSURE_PRESSURE_CLIENT_IMPL_H_
 
+#include "base/functional/callback_forward.h"
 #include "base/time/time.h"
 #include "third_party/blink/public/mojom/compute_pressure/web_pressure_manager.mojom-blink.h"
 #include "third_party/blink/public/mojom/compute_pressure/web_pressure_update.mojom-blink.h"
@@ -55,8 +56,13 @@ class MODULES_EXPORT PressureClientImpl final
     return observers_;
   }
 
+  // `disconnect_handler` must be non-null. It is invoked when the
+  // `WebPressureClient` pipe disconnects and transfers cleanup responsibility
+  // (including calling `Reset()`) to the caller.
   mojo::PendingAssociatedRemote<mojom::blink::WebPressureClient>
-      BindNewEndpointAndPassRemote(scoped_refptr<base::SequencedTaskRunner>);
+  BindNewEndpointAndPassRemote(
+      scoped_refptr<base::SequencedTaskRunner> task_runner,
+      base::OnceClosure disconnect_handler);
 
   void Reset();
 

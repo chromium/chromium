@@ -1148,4 +1148,63 @@ TEST(PressureObserverTest,
       }));
 }
 
+// Verifies that when only the per-source WebPressureClient pipe disconnects
+// (while WebPressureManager stays connected), pending observe() promises reject
+// with NotSupportedError and a subsequent observe() call can reconnect and
+// resolve. See https://crbug.com/584312716.
+TEST(PressureObserverTest,
+     ClientOnlyDisconnectRejectsPendingPromisesAndAllowsReobserve) {
+  test::TaskEnvironment task_environment;
+  FakePressureService pressure_service;
+  pressure_service.SetShouldDeferAddClient(true);
+  ComputePressureTestingContext scope(&pressure_service,
+                                      KURL("https://example.test/"));
+
+  // Start observing with a deferred AddClient reply.
+  EvalClassicScript(scope, R"JS(
+    globalThis.firstRejected = false;
+    globalThis.secondResolved = false;
+    globalThis.obs = new PressureObserver(() => {});
+    globalThis.p1 = globalThis.obs.observe('cpu').then(
+        () => {},
+        (e) => { globalThis.firstRejected = (e.name === 'NotSupportedError'); });
+  )JS");
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return pressure_service.HasPendingAddClientCallbacks(); }));
+
+  // Disconnect only the client remote and verify the pending promise rejects.
+  pressure_service.DisconnectClientRemote();
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    scope.PerformMicrotaskCheckpoint();
+    return GetGlobalBool(scope, "firstRejected");
+  }));
+
+  // Drain the in-flight `AddClient()` callback from the disconnected attempt
+  // before re-observing.
+  pressure_service.RespondToNextAddClient(PressureManagerAddClientResult::kOk);
+  test::RunPendingTasks();
+  scope.PerformMicrotaskCheckpoint();
+  ASSERT_EQ(pressure_service.PendingAddClientCallbackCount(), 0u);
+
+  // Re-observe on the same source and verify a new AddClient request succeeds.
+  EvalClassicScript(scope, R"JS(
+    globalThis.p2 = globalThis.obs.observe('cpu').then(() => {
+      globalThis.secondResolved = true;
+    });
+  )JS");
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return pressure_service.PendingAddClientCallbackCount() == 1u;
+  }));
+
+  pressure_service.RespondToNextAddClient(PressureManagerAddClientResult::kOk);
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    scope.PerformMicrotaskCheckpoint();
+    return GetGlobalBool(scope, "secondResolved");
+  }));
+
+  EvalClassicScript(scope, "globalThis.obs.disconnect();");
+  ThreadState::Current()->CollectAllGarbageForTesting();
+}
+
 }  // namespace blink
