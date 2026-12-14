@@ -47,7 +47,8 @@ GeminiActuationPolicyChecker::GeminiActuationPolicyChecker(
   // `url_blocklist_manager_` so empty/non-empty eligibility changes fire
   // synchronously without waiting for the blocklist's background rebuild.
   pref_change_registrar_.AddMultiple(
-      {prefs::kGeminiActOnWebSettings, prefs::kGeminiActOnWebAllowedForURLs},
+      {prefs::kGeminiActOnWebSettings, prefs::kGeminiActOnWebAllowedForURLs,
+       prefs::kIOSBWGPageContentSetting},
       base::BindRepeating(
           &GeminiActuationPolicyChecker::OnEligibilityInputChanged,
           weak_ptr_factory_.GetWeakPtr()));
@@ -64,7 +65,7 @@ GeminiActuationPolicyChecker::~GeminiActuationPolicyChecker() {
 
 bool GeminiActuationPolicyChecker::CanActOnWeb() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (!HasAdultCapability()) {
+  if (!MeetsActuationPrerequisites()) {
     return false;
   }
 
@@ -83,7 +84,7 @@ bool GeminiActuationPolicyChecker::CanActOnWeb() const {
 actor::EnterprisePolicyUrlBlockReason GeminiActuationPolicyChecker::Evaluate(
     const GURL& url) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (!HasAdultCapability()) {
+  if (!MeetsActuationPrerequisites()) {
     return actor::EnterprisePolicyUrlBlockReason::kExplicitlyBlocked;
   }
 
@@ -220,6 +221,11 @@ GeminiActuationPolicyChecker::GetPrimaryExtendedAccountInfo() const {
   }
 
   return identity_manager_->FindExtendedAccountInfo(primary_account);
+}
+
+bool GeminiActuationPolicyChecker::MeetsActuationPrerequisites() const {
+  return pref_service_->GetBoolean(prefs::kIOSBWGPageContentSetting) &&
+         HasAdultCapability();
 }
 
 bool GeminiActuationPolicyChecker::HasAdultCapability() const {

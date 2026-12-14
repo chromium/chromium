@@ -151,7 +151,8 @@ NotificationCenterBlock ClosureToNotificationCenterBlock(
 }
 
 // Returns whether Gemini can act on the web for `profile`, which requires
-// enterprise policy to allow it. Assumes `profile` is non-null.
+// enterprise policy, account capability, and user settings to allow it. Assumes
+// `profile` is non-null.
 bool IsActuationModeEnabled(ProfileIOS* profile) {
   if (!IsGeminiActorEnabled()) {
     return false;
@@ -324,12 +325,18 @@ GeminiBrowserAgent::GeminiBrowserAgent(
       prefs::kIOSGeminiLiveMicrophoneSetting,
       base::BindRepeating(&GeminiBrowserAgent::OnMicrophonePrefChanged,
                           base::Unretained(this)));
-  // `ConfigureGemini()` reads `GeminiService::GetActuationPolicyChecker()`,
-  // which depends on these policies.
-  pref_change_registrar_.AddMultiple(
-      {prefs::kGeminiActOnWebSettings, prefs::kGeminiActOnWebAllowedForURLs},
-      base::BindRepeating(&GeminiBrowserAgent::ConfigureGemini,
-                          base::Unretained(this)));
+  if (IsGeminiActorEnabled()) {
+    GeminiService* gemini_service =
+        GeminiServiceFactory::GetForProfile(&profile);
+    actor::EnterprisePolicyChecker* policy_checker =
+        gemini_service ? gemini_service->GetActuationPolicyChecker() : nullptr;
+    if (policy_checker) {
+      actuation_policy_subscription_ =
+          policy_checker->AddCanActOnWebChangedCallback(base::IgnoreArgs<bool>(
+              base::BindRepeating(&GeminiBrowserAgent::ConfigureGemini,
+                                  base::Unretained(this))));
+    }
+  }
 
   // Sets up observation of fullscreen state.
   if (IsFullscreenRefactoringEnabled()) {
@@ -506,6 +513,7 @@ void GeminiBrowserAgent::BrowserDestroyed(Browser* browser) {
   }
 
   shared_tabs_manager_->Shutdown();
+  actuation_policy_subscription_ = {};
   pref_change_registrar_.RemoveAll();
 
   if (identity_manager_) {

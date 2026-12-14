@@ -30,7 +30,8 @@ class AuthenticationService;
 @property(nonatomic, assign) BOOL geminiLiveEnabled;
 
 // Whether browser actuation is enabled. This is not equivalent to a feature
-// flag because enterprise policy must also allow it.
+// flag because enterprise policy, account capability, and user settings must
+// also allow it.
 @property(nonatomic, assign) BOOL actuationModeEnabled;
 
 @end

@@ -9,6 +9,7 @@
 
 #import <memory>
 
+#import "base/callback_list.h"
 #import "base/functional/callback.h"
 #import "base/memory/raw_ptr.h"
 #import "base/memory/weak_ptr.h"
@@ -445,6 +446,9 @@ class GeminiBrowserAgent : public BrowserUserData<GeminiBrowserAgent>,
 
   // Registrar for pref changes.
   PrefChangeRegistrar pref_change_registrar_;
+
+  // Subscription to actuation eligibility updates on `GeminiService`.
+  base::CallbackListSubscription actuation_policy_subscription_;
 
   // Scoped fullscreen disabler.
   std::unique_ptr<ScopedFullscreenDisabler> fullscreen_disabler_;

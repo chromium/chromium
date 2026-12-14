@@ -637,7 +637,7 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   completionBlock = MakeAsyncCompletion(completionBlock);
   const bool canDispatchCreateTask =
       request && request.conversationID.length > 0 && _webStateList &&
-      _actorService && _policyChecker;
+      _actorService && _policyChecker && _policyChecker->CanActOnWeb();
   if (!canDispatchCreateTask) {
     AnswerCreateTask(completionBlock, NO);
     return;

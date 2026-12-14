@@ -25,9 +25,10 @@ namespace policy {
 class ManagementService;
 }  // namespace policy
 
-// Evaluates account capability and enterprise policies
-// (`GeminiActOnWebSettings`, `GeminiActOnWebAllowedForURLs`, and
-// `GeminiActOnWebBlockedForURLs`) for Gemini web actuation on iOS.
+// Evaluates user settings (`kIOSBWGPageContentSetting`), account capability,
+// and enterprise policies (`GeminiActOnWebSettings`,
+// `GeminiActOnWebAllowedForURLs`, and `GeminiActOnWebBlockedForURLs`) for
+// Gemini web actuation on iOS.
 class GeminiActuationPolicyChecker final
     : public actor::EnterprisePolicyChecker,
       public signin::IdentityManager::Observer {
@@ -67,6 +68,10 @@ class GeminiActuationPolicyChecker final
 
   std::optional<AccountInfo> GetPrimaryExtendedAccountInfo() const;
 
+  // Returns whether all non-URL user setting and account prerequisites allow
+  // actuation.
+  bool MeetsActuationPrerequisites() const;
+
   // Returns whether the primary signed-in account explicitly grants
   // `can_use_model_execution_features()`. Fails closed when signed out,
   // unknown, or after `IdentityManager` shutdown.
@@ -81,7 +86,8 @@ class GeminiActuationPolicyChecker final
 
   // Returns whether `GeminiActOnWebSettings` allows actuation on URLs that are
   // on neither URL list. Assumes the caller already checked
-  // `HasAdultCapability()` and the unmanaged-browser enterprise fallback.
+  // `MeetsActuationPrerequisites()` and the unmanaged-browser enterprise
+  // fallback.
   bool IsActuationEnabledBySettings() const;
 
   raw_ptr<PrefService> pref_service_ = nullptr;

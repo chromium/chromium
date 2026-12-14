@@ -2304,3 +2304,30 @@ TEST_F(GeminiBrowserAgentActuationTest,
   SetModelExecutionCapability(identity_manager, true);
   EXPECT_TRUE(IsActuationModeEnabled());
 }
+
+// Tests that Gemini is configured again when the page content sharing setting
+// toggles between disabled and enabled.
+TEST_F(GeminiBrowserAgentActuationTest,
+       UpdatesActuationModeWhenPageContentSettingChanges) {
+  ASSERT_TRUE(IsActuationModeEnabled());
+
+  profile_->GetPrefs()->SetBoolean(prefs::kIOSBWGPageContentSetting, false);
+  EXPECT_FALSE(IsActuationModeEnabled());
+
+  profile_->GetPrefs()->SetBoolean(prefs::kIOSBWGPageContentSetting, true);
+  EXPECT_TRUE(IsActuationModeEnabled());
+}
+
+// Tests that browser actuation starts disabled in the startup configuration
+// when page content sharing is already disabled in settings.
+TEST_F(GeminiBrowserAgentActuationTest,
+       DisablesActuationModeWhenPageContentSettingStartsDisabled) {
+  profile_->GetPrefs()->SetBoolean(prefs::kIOSBWGPageContentSetting, false);
+  ios::provider::ResetGemini();
+  ASSERT_FALSE(ios::provider::GetLastStartupConfiguration());
+
+  other_browser_ = CreateBrowserWithGeminiBrowserAgent();
+
+  ASSERT_TRUE(ios::provider::GetLastStartupConfiguration());
+  EXPECT_FALSE(IsActuationModeEnabled());
+}

@@ -3275,4 +3275,51 @@ TEST_F(GeminiActuationHandlerActorFRETest,
   EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
 }
 
+// Tests that `dispatchCreateTaskRequest:completionBlock:` fails without
+// presenting the Gemini Actor FRE when the policy checker disallows actuation.
+TEST_F(GeminiActuationHandlerActorFRETest,
+       BlockedByPolicyCheckerFailsWithoutPresentingFRE) {
+  actor::FakeEnterprisePolicyChecker disabled_checker(/*can_act_on_web=*/false);
+  GeminiActuationHandler* handler =
+      CreateHandlerWithPolicyChecker(&disabled_checker);
+  handler.geminiHandler = mock_gemini_handler_;
+  SendChatMessage(handler);
+  OCMReject([mock_gemini_handler_
+      startGeminiActorFirstRunWithCompletion:[OCMArg any]]);
+
+  EXPECT_FALSE(DispatchCreateTaskRequest(handler, CreateDefaultTaskRequest()));
+  EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
+  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
+}
+
+// Tests that accepting the Gemini Actor FRE after the policy checker disables
+// actuation while the FRE is pending answers with NO and does not create a
+// task.
+TEST_F(GeminiActuationHandlerActorFRETest,
+       DisabledByPolicyCheckerWhileFREPendingFails) {
+  actor::FakeEnterprisePolicyChecker policy_checker(/*can_act_on_web=*/true);
+  GeminiActuationHandler* handler =
+      CreateHandlerWithPolicyChecker(&policy_checker);
+  handler.geminiHandler = mock_gemini_handler_;
+  SendChatMessage(handler);
+  ExpectFREAndCaptureCompletion();
+
+  base::test::TestFuture<GeminiCreateTaskResponse*> future;
+  auto* future_ptr = &future;
+  [handler dispatchCreateTaskRequest:CreateDefaultTaskRequest()
+                     completionBlock:^(GeminiCreateTaskResponse* response) {
+                       future_ptr->SetValue(response);
+                     }];
+  ASSERT_NE(nil, captured_fre_completion_);
+  EXPECT_FALSE(future.IsReady());
+
+  policy_checker.SetCanActOnWeb(false);
+  captured_fre_completion_(YES);
+
+  ASSERT_NE(nil, future.Get());
+  EXPECT_FALSE(future.Get().success);
+  EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
+  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
+}
+
 }  // namespace

@@ -89,6 +89,8 @@ class GeminiActuationPolicyCheckerTest : public PlatformTest {
         prefs::kGeminiActOnWebAllowedForURLs);
     pref_service_.registry()->RegisterListPref(
         prefs::kGeminiActOnWebBlockedForURLs);
+    pref_service_.registry()->RegisterBooleanPref(
+        prefs::kIOSBWGPageContentSetting, true);
 
     SetUpPrimaryAccount(identity_test_env_.identity_manager());
     checker_ = std::make_unique<GeminiActuationPolicyChecker>(
@@ -703,6 +705,64 @@ TEST_F(GeminiActuationPolicyCheckerTest,
   EXPECT_TRUE(checker_->CanActOnWeb());
   EXPECT_EQ(checker_->Evaluate(GURL("https://example.com/page")),
             actor::EnterprisePolicyUrlBlockReason::kNotBlocked);
+}
+
+// Tests that disabling page content sharing in Gemini settings blocks actuation
+// even when enterprise policy is enabled and the URL is allowlisted.
+TEST_F(GeminiActuationPolicyCheckerTest,
+       PageContentSettingDisabledBlocksEvenWithAllowlist) {
+  pref_service_.SetManagedPref(prefs::kGeminiActOnWebSettings,
+                               base::Value(kPolicyEnabled));
+  pref_service_.SetList(prefs::kGeminiActOnWebAllowedForURLs,
+                        base::ListValue().Append("allowed.example.com"));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return checker_->Evaluate(GURL("https://allowed.example.com/path")) ==
+           actor::EnterprisePolicyUrlBlockReason::kExplicitlyAllowed;
+  }));
+
+  pref_service_.SetBoolean(prefs::kIOSBWGPageContentSetting, false);
+
+  EXPECT_FALSE(checker_->CanActOnWeb());
+  EXPECT_EQ(checker_->Evaluate(GURL("https://allowed.example.com/path")),
+            actor::EnterprisePolicyUrlBlockReason::kExplicitlyBlocked);
+}
+
+// Tests that subscribers are notified synchronously when the page content
+// sharing setting toggles between disabled and enabled.
+TEST_F(GeminiActuationPolicyCheckerTest,
+       NotifiesWhenPageContentSettingChanges) {
+  base::test::TestFuture<bool> future;
+  base::CallbackListSubscription subscription =
+      checker_->AddCanActOnWebChangedCallback(future.GetRepeatingCallback());
+
+  pref_service_.SetBoolean(prefs::kIOSBWGPageContentSetting, false);
+  ASSERT_TRUE(future.IsReady());
+  EXPECT_FALSE(future.Take());
+  EXPECT_FALSE(checker_->CanActOnWeb());
+
+  pref_service_.SetBoolean(prefs::kIOSBWGPageContentSetting, true);
+  ASSERT_TRUE(future.IsReady());
+  EXPECT_TRUE(future.Take());
+  EXPECT_TRUE(checker_->CanActOnWeb());
+}
+
+// Tests that re-enabling page content sharing does not enable actuation or
+// emit a notification while enterprise policy disables actuation.
+TEST_F(GeminiActuationPolicyCheckerTest,
+       ReenablingPageContentSettingRespectsDisabledEnterprisePolicy) {
+  pref_service_.SetInteger(prefs::kGeminiActOnWebSettings, kPolicyDisabled);
+  pref_service_.SetBoolean(prefs::kIOSBWGPageContentSetting, false);
+  ASSERT_FALSE(checker_->CanActOnWeb());
+
+  int call_count = 0;
+  base::CallbackListSubscription subscription =
+      checker_->AddCanActOnWebChangedCallback(base::BindRepeating(
+          [](int* count, bool) { ++(*count); }, &call_count));
+
+  pref_service_.SetBoolean(prefs::kIOSBWGPageContentSetting, true);
+
+  EXPECT_EQ(0, call_count);
+  EXPECT_FALSE(checker_->CanActOnWeb());
 }
 
 }  // namespace
