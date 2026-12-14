@@ -130,6 +130,8 @@ static_library("perfetto_tracing") {
   sources = [
     "perfetto_trace_config.cc",
     "perfetto_trace_config.h",
+    "perfetto_trace_merger.cc",
+    "perfetto_trace_merger.h",
     "perfetto_trace_producer.cc",
     "perfetto_trace_producer.h",
     "perfetto_tracing.cc",
@@ -142,7 +144,11 @@ static_library("perfetto_tracing") {
     "//base",
     "//third_party/perfetto:libperfetto",
   ]
-  deps = [ "//third_party/webrtc_overrides:webrtc_component" ]
+  deps = [
+    "//third_party/abseil-cpp:absl",
+    "//third_party/webrtc_overrides:webrtc_component",
+    "//third_party/zlib",
+  ]
 }
 
 static_library("perfetto_test_support") {
@@ -563,6 +569,7 @@ source_set("unit_tests") {
     "local_session_policies_provider_unittest.cc",
     "oauth_token_getter_proxy_unittest.cc",
     "perfetto_trace_config_unittest.cc",
+    "perfetto_trace_merger_unittest.cc",
     "perfetto_trace_producer_unittest.cc",
     "perfetto_trace_test_helpers_unittest.cc",
     "perfetto_tracing_unittest.cc",
@@ -598,6 +605,7 @@ source_set("unit_tests") {
     "//services/network:test_support",
     "//services/network/public/cpp",
     "//third_party/webrtc_overrides:webrtc_component",
+    "//third_party/zlib/google:compression_utils",
   ]
 
   if (is_posix) {
@@ -615,7 +623,6 @@ source_set("unit_tests") {
       "//remoting/base/crash:crashpad_db_mgr",
       "//third_party/crashpad/crashpad/client",
       "//third_party/crashpad/crashpad/util",
-      "//third_party/zlib/google:compression_utils",
       "//url",
     ]
   }
