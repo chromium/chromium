@@ -117,6 +117,15 @@ std::unique_ptr<net::test_server::HttpResponse> HandleSearchRequest(
   if (request.relative_url.find("/search") != 0) {
     return nullptr;
   }
+  // Return 204 No Content when `no_content=1` is requested without `csuir=1`
+  // so a main-browser navigation starts without committing, while the
+  // assistant sheet (which appends `csuir=1`) still loads normally.
+  if (request.relative_url.find("no_content=1") != std::string::npos &&
+      request.relative_url.find("csuir=1") == std::string::npos) {
+    auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+    response->set_code(net::HTTP_NO_CONTENT);
+    return response;
+  }
   auto response = std::make_unique<net::test_server::BasicHttpResponse>();
   response->set_code(net::HTTP_OK);
   response->set_content_type("text/html");
@@ -523,6 +532,10 @@ void RemoveSharedTab(NSString* title) {
   if ([self
           isRunningTest:@selector(
                             testNavigateInMainBrowserUpdatesCobrowseContext)] ||
+      [self
+          isRunningTest:
+              @selector(
+                  testUncommittedAimNavigationDoesNotUpdateCobrowseContext)] ||
       [self isRunningTest:@selector(testAssistantPersistsOnColdStart)] ||
       [self isRunningTest:@selector(
                               testEphemeralAssistantClosesOnSheetLinkClick)] ||
@@ -1120,6 +1133,81 @@ void RemoveSharedTab(NSString* title) {
   [ChromeEarlGrey waitForUIElementToAppearWithMatcher:CloseButton()];
   [ChromeEarlGrey waitForUIElementToAppearWithMatcher:grey_accessibilityLabel(
                                                           @"pageA_updated")];
+}
+
+// Tests that an uncommitted JavaScript navigation to an AIM URL from a non-AIM
+// page does not overwrite the active Co-browse context.
+- (void)testUncommittedAimNavigationDoesNotUpdateCobrowseContext {
+  // 1. Open a simulated AIM page and tap a link to start Co-browse with
+  // `LegitimateQuery`.
+  [ChromeEarlGrey loadURL:[self simulatedAimURLForQuery:"LegitimateQuery"]];
+  [ChromeEarlGrey waitForPageToFinishLoading];
+  [ChromeEarlGrey tapWebStateElementWithID:@"my_link"];
+  [ChromeEarlGrey waitForMainTabCount:2];
+
+  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:CloseButton()];
+  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:grey_accessibilityLabel(
+                                                          @"LegitimateQuery")];
+
+  // 2. Open a separate non-AIM tab without an AIM opener and re-show the
+  // assistant on it.
+  [ChromeEarlGrey openNewTab];
+  [ChromeEarlGrey loadURL:self.testServer->GetURL("/page1")];
+  [ChromeEarlGrey waitForWebStateContainingText:"Content page1"];
+  [ChromeEarlGrey selectTabAtIndex:1];
+  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:CloseButton()];
+  [ChromeEarlGrey selectTabAtIndex:2];
+  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:CloseButton()];
+  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:grey_accessibilityLabel(
+                                                          @"LegitimateQuery")];
+
+  // 3. Trigger an uncommitted renderer-initiated navigation to an AIM URL
+  // (HTTP 204) so the tab stays on `/page1`.
+  GURL uncommittedAimURL = self.testServer->GetURL(
+      "localhost", "/search?udm=50&q=UnexpectedQuery&mtid=unexpected_mtid&"
+                   "mstk=unexpected_mstk&no_content=1");
+  NSString* script =
+      [NSString stringWithFormat:@"window.location.assign('%s');",
+                                 uncommittedAimURL.spec().c_str()];
+  [ChromeEarlGrey evaluateJavaScriptForSideEffect:script];
+
+  // `DidStartNavigation` hides the sheet for the provisional AIM navigation,
+  // while the HTTP 204 response leaves the tab on `/page1`.
+  [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:CloseButton()];
+  [ChromeEarlGrey waitForPageToFinishLoading];
+  [ChromeEarlGrey waitForWebStateContainingText:"Content page1"];
+
+  // 4. Navigate to another non-AIM page (no AIM opener) to commit a clean page
+  // state, then cold-start the app so a freshly created assistant sheet
+  // restores its persisted context from prefs without a fixed delay.
+  [ChromeEarlGrey loadURL:self.testServer->GetURL("/page2")];
+  [ChromeEarlGrey waitForWebStateContainingText:"Content page2"];
+  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:CloseButton()];
+
+  [ChromeEarlGrey saveSessionImmediately];
+  AppLaunchConfiguration config = [self appConfigurationForTestCase];
+  config.relaunch_policy = ForceRelaunchByKilling;
+  [[AppLaunchManager sharedManager] ensureAppLaunchedWithConfiguration:config];
+
+  // If the tab grid is showing, tap the active tab to display it.
+  NSError* error = nil;
+  [[EarlGrey selectElementWithMatcher:grey_accessibilityID(
+                                          @"GridCellIdentifierPrefix2")]
+      assertWithMatcher:grey_sufficientlyVisible()
+                  error:&error];
+  if (!error) {
+    [[EarlGrey selectElementWithMatcher:grey_accessibilityID(
+                                            @"GridCellIdentifierPrefix2")]
+        performAction:grey_tap()];
+  }
+
+  [ChromeEarlGrey waitForWebStateContainingText:"Content page2"];
+  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:CloseButton()];
+  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:grey_accessibilityLabel(
+                                                          @"LegitimateQuery")];
+  [[EarlGrey
+      selectElementWithMatcher:grey_accessibilityLabel(@"UnexpectedQuery")]
+      assertWithMatcher:grey_nil()];
 }
 
 // Tests that the assistant starts in minimized state when the flag is enabled.

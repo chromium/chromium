@@ -17,6 +17,15 @@
 #import "ios/web/public/navigation/navigation_context.h"
 #import "ios/web/public/web_state.h"
 
+namespace {
+
+// Returns true if `url` is an AIM or AIM Zero-State URL.
+bool IsAimOrZeroStateURL(const GURL& url) {
+  return IsAimURL(url) || IsAimZeroStateURL(url);
+}
+
+}  // namespace
+
 CobrowseTabHelper::CobrowseTabHelper(web::WebState* web_state,
                                      TemplateURLService* template_url_service)
     : template_url_service_(template_url_service) {
@@ -122,17 +131,6 @@ void CobrowseTabHelper::DidStartNavigation(
     return;
   }
 
-  // If the session is active and we navigate to an AIM URL, update the context
-  // before `ShouldHideAssistant` hides the UI and returns early. This ensures
-  // follow-up AIM queries (which happen in the same tab) correctly sync their
-  // URL context. Note: We cannot use `ConfigureAssistantContextForWebState`
-  // here because it extracts the URL from the tab's opener, which would fail
-  // to capture the new URL of a same-tab navigation.
-  if (delegate_->IsSessionActive() &&
-      (IsAimURL(url) || IsAimZeroStateURL(url))) {
-    delegate_->SetCobrowseContext([[CobrowseContext alloc] initWithURL:url]);
-  }
-
   if (ShouldHideAssistant(web_state, url)) {
     [scene_handler_ hideAssistant];
     return;
@@ -143,6 +141,36 @@ void CobrowseTabHelper::DidStartNavigation(
     [scene_handler_ showAssistantInMinimizedState:YES];
     delegate_->SetSessionActive(true);
   }
+}
+
+void CobrowseTabHelper::DidFinishNavigation(
+    web::WebState* web_state,
+    web::NavigationContext* navigation_context) {
+  if (!delegate_ || !web_state->IsVisible() ||
+      IsEphemeralBottomSheetEnabled() || !delegate_->IsSessionActive()) {
+    return;
+  }
+
+  // Only sync context after a navigation commits without error, preventing
+  // uncommitted navigations (e.g., HTTP 204, downloads, or failed loads) from
+  // overwriting the active session.
+  if (!navigation_context->HasCommitted() || navigation_context->IsDownload() ||
+      navigation_context->GetError() != nil) {
+    return;
+  }
+
+  // Do not update context on reloads.
+  if (ui::PageTransitionCoreTypeIs(navigation_context->GetPageTransition(),
+                                   ui::PAGE_TRANSITION_RELOAD)) {
+    return;
+  }
+
+  const GURL& url = navigation_context->GetUrl();
+  if (!IsAimOrZeroStateURL(url)) {
+    return;
+  }
+
+  delegate_->SetCobrowseContext([[CobrowseContext alloc] initWithURL:url]);
 }
 
 void CobrowseTabHelper::WebStateDestroyed(web::WebState* web_state) {
@@ -181,7 +209,7 @@ bool CobrowseTabHelper::ShouldHideAssistant(web::WebState* web_state,
     return true;
   }
 
-  if (IsAimURL(url) || IsAimZeroStateURL(url)) {
+  if (IsAimOrZeroStateURL(url)) {
     return true;
   }
 

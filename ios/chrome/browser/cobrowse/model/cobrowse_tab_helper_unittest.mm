@@ -4,11 +4,14 @@
 
 #import "ios/chrome/browser/cobrowse/model/cobrowse_tab_helper.h"
 
+#import "base/functional/bind.h"
 #import "base/no_destructor.h"
 #import "base/run_loop.h"
 #import "base/task/sequenced_task_runner.h"
 #import "base/test/scoped_feature_list.h"
+#import "base/values.h"
 #import "components/omnibox/browser/mock_aim_eligibility_service.h"
+#import "components/prefs/pref_service.h"
 #import "components/search_engines/template_url_service.h"
 #import "ios/chrome/browser/aim/model/ios_chrome_aim_eligibility_service_factory.h"
 #import "ios/chrome/browser/cobrowse/model/cobrowse_browser_agent.h"
@@ -21,6 +24,7 @@
 #import "ios/chrome/browser/shared/coordinator/scene/test/fake_scene_state.h"
 #import "ios/chrome/browser/shared/model/browser/browser_provider_interface.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
+#import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_opener.h"
@@ -33,6 +37,7 @@
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gtest/include/gtest/gtest.h"
+#import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
@@ -129,6 +134,9 @@ class CobrowseTabHelperTest : public PlatformTest {
   CobrowseBrowserAgent* agent() {
     return CobrowseBrowserAgent::FromBrowser(browser());
   }
+
+  // Returns the fake SceneState.
+  FakeSceneState* scene_state() { return scene_state_; }
 
  private:
   // Creates a new WebState with options, adds it to the Browser's list and
@@ -739,4 +747,187 @@ TEST_F(CobrowseTabHelperTest, WasShownDoesNotShowAssistantAfterSessionEnded) {
   run_loop.Run();
 
   [mock_scene_commands_handler() verify];
+}
+
+// Tests that an uncommitted AIM navigation does not update the active cobrowse
+// context or persist its thread ID to prefs.
+TEST_F(CobrowseTabHelperTest, DoesNotUpdateContextOnUncommittedAimNavigation) {
+  GURL initial_url(
+      "https://www.google.com/search?udm=50&q=initial&mtid=initial_mtid&"
+      "mstk=initial_mstk");
+  agent()->SetCobrowseContext(
+      [[CobrowseContext alloc] initWithURL:initial_url]);
+  agent()->SetSessionActive(true);
+
+  web::FakeWebState* web_state =
+      CreateAndInsertWebState(GURL("https://www.example.com/page"));
+  web_state->WasShown();
+  CobrowseTabHelper* tab_helper = CobrowseTabHelper::FromWebState(web_state);
+
+  web::FakeNavigationContext context;
+  context.SetUrl(
+      GURL("https://www.google.com/search?udm=50&q=uncommitted&mtid=bad_mtid&"
+           "mstk=bad_mstk"));
+  context.SetIsRendererInitiated(true);
+  context.SetHasCommitted(false);
+
+  OCMExpect([mock_scene_commands_handler() hideAssistant]);
+  tab_helper->DidStartNavigation(web_state, &context);
+  tab_helper->DidFinishNavigation(web_state, &context);
+
+  [mock_scene_commands_handler() verify];
+  EXPECT_NSEQ(agent()->GetCobrowseContext().searchQuery, @"initial");
+  EXPECT_NSEQ(agent()->GetCobrowseContext().serverID, @"initial_mtid");
+  const base::DictValue& session_map =
+      profile()->GetPrefs()->GetDict(prefs::kCobrowseSessionActiveMap);
+  const base::DictValue* session_dict =
+      session_map.FindDict(scene_state().sceneSessionID);
+  ASSERT_NE(session_dict, nullptr);
+  EXPECT_EQ(session_dict->FindStr("mtid"), "initial_mtid");
+}
+
+// Tests that a download AIM navigation does not update the active cobrowse
+// context.
+TEST_F(CobrowseTabHelperTest, DoesNotUpdateContextOnDownloadAimNavigation) {
+  GURL initial_url(
+      "https://www.google.com/search?udm=50&q=initial&mtid=initial_mtid");
+  agent()->SetCobrowseContext(
+      [[CobrowseContext alloc] initWithURL:initial_url]);
+  agent()->SetSessionActive(true);
+
+  web::FakeWebState* web_state = CreateAndInsertWebState(initial_url);
+  web_state->WasShown();
+  CobrowseTabHelper* tab_helper = CobrowseTabHelper::FromWebState(web_state);
+
+  web::FakeNavigationContext context;
+  context.SetUrl(
+      GURL("https://www.google.com/search?udm=50&q=download&mtid=bad_mtid"));
+  context.SetHasCommitted(true);
+  context.SetIsDownload(true);
+
+  OCMExpect([mock_scene_commands_handler() hideAssistant]);
+  tab_helper->DidStartNavigation(web_state, &context);
+  tab_helper->DidFinishNavigation(web_state, &context);
+
+  [mock_scene_commands_handler() verify];
+  EXPECT_NSEQ(agent()->GetCobrowseContext().searchQuery, @"initial");
+  EXPECT_NSEQ(agent()->GetCobrowseContext().serverID, @"initial_mtid");
+}
+
+// Tests that a committed error page for an AIM URL does not update the active
+// cobrowse context.
+TEST_F(CobrowseTabHelperTest,
+       DoesNotUpdateContextOnCommittedErrorPageAimNavigation) {
+  GURL initial_url(
+      "https://www.google.com/search?udm=50&q=initial&mtid=initial_mtid");
+  agent()->SetCobrowseContext(
+      [[CobrowseContext alloc] initWithURL:initial_url]);
+  agent()->SetSessionActive(true);
+
+  web::FakeWebState* web_state = CreateAndInsertWebState(initial_url);
+  web_state->WasShown();
+  CobrowseTabHelper* tab_helper = CobrowseTabHelper::FromWebState(web_state);
+
+  web::FakeNavigationContext context;
+  context.SetUrl(
+      GURL("https://www.google.com/search?udm=50&q=failed&mtid=bad_mtid"));
+  context.SetHasCommitted(true);
+  context.SetError([NSError errorWithDomain:NSURLErrorDomain
+                                       code:NSURLErrorNotConnectedToInternet
+                                   userInfo:nil]);
+
+  OCMExpect([mock_scene_commands_handler() hideAssistant]);
+  tab_helper->DidStartNavigation(web_state, &context);
+  tab_helper->DidFinishNavigation(web_state, &context);
+
+  [mock_scene_commands_handler() verify];
+  EXPECT_NSEQ(agent()->GetCobrowseContext().searchQuery, @"initial");
+  EXPECT_NSEQ(agent()->GetCobrowseContext().serverID, @"initial_mtid");
+}
+
+// Tests that reloading an AIM URL does not update the active cobrowse context.
+TEST_F(CobrowseTabHelperTest, DoesNotUpdateContextOnReloadAimNavigation) {
+  GURL initial_url(
+      "https://www.google.com/search?udm=50&q=initial&mtid=initial_mtid");
+  agent()->SetCobrowseContext(
+      [[CobrowseContext alloc] initWithURL:initial_url]);
+  agent()->SetSessionActive(true);
+
+  web::FakeWebState* web_state = CreateAndInsertWebState(initial_url);
+  web_state->WasShown();
+  CobrowseTabHelper* tab_helper = CobrowseTabHelper::FromWebState(web_state);
+
+  web::FakeNavigationContext context;
+  context.SetUrl(
+      GURL("https://www.google.com/search?udm=50&q=reloaded&mtid=bad_mtid"));
+  context.SetPageTransition(ui::PAGE_TRANSITION_RELOAD);
+  context.SetHasCommitted(true);
+
+  tab_helper->DidStartNavigation(web_state, &context);
+  tab_helper->DidFinishNavigation(web_state, &context);
+
+  EXPECT_NSEQ(agent()->GetCobrowseContext().searchQuery, @"initial");
+  EXPECT_NSEQ(agent()->GetCobrowseContext().serverID, @"initial_mtid");
+}
+
+// Tests that committed AIM navigations (cross-document, same-document
+// follow-ups, and back/forward) update the active cobrowse context only after
+// committing.
+TEST_F(CobrowseTabHelperTest, UpdatesContextOnCommittedAimNavigation) {
+  GURL initial_url(
+      "https://www.google.com/search?udm=50&q=initial&mtid=mtid_1");
+  agent()->SetCobrowseContext(
+      [[CobrowseContext alloc] initWithURL:initial_url]);
+  agent()->SetSessionActive(true);
+
+  web::FakeWebState* web_state =
+      CreateAndInsertWebState(GURL("https://www.example.com"));
+  web_state->WasShown();
+  CobrowseTabHelper* tab_helper = CobrowseTabHelper::FromWebState(web_state);
+
+  // Cross-document AIM navigation updates context on finish, not start.
+  web::FakeNavigationContext cross_doc_context;
+  cross_doc_context.SetUrl(
+      GURL("https://www.google.com/search?udm=50&q=updated&mtid=mtid_2"));
+  cross_doc_context.SetHasCommitted(true);
+
+  OCMExpect([mock_scene_commands_handler() hideAssistant]);
+  tab_helper->DidStartNavigation(web_state, &cross_doc_context);
+  EXPECT_NSEQ(agent()->GetCobrowseContext().searchQuery, @"initial");
+
+  tab_helper->DidFinishNavigation(web_state, &cross_doc_context);
+  EXPECT_NSEQ(agent()->GetCobrowseContext().searchQuery, @"updated");
+  EXPECT_NSEQ(agent()->GetCobrowseContext().serverID, @"mtid_2");
+
+  // Same-document follow-up AIM navigation updates context on finish.
+  web::FakeNavigationContext same_doc_context;
+  same_doc_context.SetUrl(
+      GURL("https://www.google.com/search?udm=50&q=followup&mtid=mtid_3"));
+  same_doc_context.SetIsRendererInitiated(true);
+  same_doc_context.SetIsSameDocument(true);
+  same_doc_context.SetHasCommitted(true);
+
+  OCMExpect([mock_scene_commands_handler() hideAssistant]);
+  tab_helper->DidStartNavigation(web_state, &same_doc_context);
+  EXPECT_NSEQ(agent()->GetCobrowseContext().searchQuery, @"updated");
+
+  tab_helper->DidFinishNavigation(web_state, &same_doc_context);
+  EXPECT_NSEQ(agent()->GetCobrowseContext().searchQuery, @"followup");
+  EXPECT_NSEQ(agent()->GetCobrowseContext().serverID, @"mtid_3");
+
+  // Back/forward navigation to an AIM page updates context on finish.
+  web::FakeNavigationContext back_forward_context;
+  back_forward_context.SetUrl(initial_url);
+  back_forward_context.SetPageTransition(ui::PageTransitionFromInt(
+      ui::PAGE_TRANSITION_LINK | ui::PAGE_TRANSITION_FORWARD_BACK));
+  back_forward_context.SetHasCommitted(true);
+
+  OCMExpect([mock_scene_commands_handler() hideAssistant]);
+  tab_helper->DidStartNavigation(web_state, &back_forward_context);
+  EXPECT_NSEQ(agent()->GetCobrowseContext().searchQuery, @"followup");
+
+  tab_helper->DidFinishNavigation(web_state, &back_forward_context);
+  [mock_scene_commands_handler() verify];
+  EXPECT_NSEQ(agent()->GetCobrowseContext().searchQuery, @"initial");
+  EXPECT_NSEQ(agent()->GetCobrowseContext().serverID, @"mtid_1");
 }
