@@ -5876,7 +5876,7 @@ TEST_F(DiskCacheBackendTest, SimpleDoomAfterBackendDestruction) {
   const int kBufSize = 256;
   auto buffer = CacheTestCreateAndFillBuffer(kBufSize, /*no_nulls=*/false);
 
-  SetCacheType(net::SHADER_CACHE);
+  SetCacheType(net::APP_CACHE);
   SetBackendToTest(BackendToTest::kSimple);
 
   InitCache();
@@ -6902,20 +6902,36 @@ class DiskCacheSimpleCodeDoomSkipTest : public DiskCacheBackendTest {
     InitCache();
   }
 
-  void CreateAndCloseEntry(const std::string& key) {
-    disk_cache::Entry* entry = nullptr;
-    ASSERT_THAT(CreateEntry(key, &entry), IsOk());
-    auto buffer = CacheTestCreateAndFillBuffer(32, /*no_nulls=*/false);
-    EXPECT_EQ(32, WriteData(entry, 0, 0, buffer.get(), 32, /*truncate=*/false));
+  void CloseAndWaitForNoActiveEntries(disk_cache::Entry* entry) {
     entry->Close();
     ASSERT_TRUE(base::test::RunUntil([&]() {
       return simple_cache_impl_->GetNumActiveEntriesForTesting() == 0;
     }));
   }
 
+  void CreateAndCloseEntry(const std::string& key) {
+    disk_cache::Entry* entry = nullptr;
+    ASSERT_THAT(CreateEntry(key, &entry), IsOk());
+    auto buffer = CacheTestCreateAndFillBuffer(32, /*no_nulls=*/false);
+    EXPECT_EQ(32, WriteData(entry, 0, 0, buffer.get(), 32, /*truncate=*/false));
+    CloseAndWaitForNoActiveEntries(entry);
+  }
+
   static std::string FileName(const std::string& key, std::string_view suffix) {
     return disk_cache::simple_util::GetEntryHashKeyAsHexString(key) +
            std::string(suffix);
+  }
+
+  std::vector<std::string> TakeOpenedEntryNames(const std::string& key) {
+    const std::string prefix =
+        disk_cache::simple_util::GetEntryHashKeyAsHexString(key) + "_";
+    std::vector<std::string> matching;
+    for (const std::string& name : recorder_->TakeOpenedNames()) {
+      if (name.starts_with(prefix)) {
+        matching.push_back(name);
+      }
+    }
+    return matching;
   }
 
   scoped_refptr<disk_cache::simple_util::RecordingFileOpsState> recorder_;
@@ -6925,7 +6941,7 @@ TEST_F(DiskCacheSimpleCodeDoomSkipTest,
        SkipsStream2AndSparseOnGeneratedCodeCacheDoomAndMassDoom) {
   base::test::ScopedFeatureList features;
   features.InitAndEnableFeature(
-      disk_cache::kSimpleCacheCodeDoomSkipStream2AndSparse);
+      disk_cache::kSimpleCacheCodeCacheSkipStream2AndSparse);
   for (net::CacheType cache_type :
        {net::GENERATED_BYTE_CODE_CACHE, net::GENERATED_NATIVE_CODE_CACHE,
         net::GENERATED_WEBUI_BYTE_CODE_CACHE}) {
@@ -6952,7 +6968,7 @@ TEST_F(DiskCacheSimpleCodeDoomSkipTest,
 TEST_F(DiskCacheSimpleCodeDoomSkipTest, KeepsAllDeletesForHttpDiskCache) {
   base::test::ScopedFeatureList features;
   features.InitAndEnableFeature(
-      disk_cache::kSimpleCacheCodeDoomSkipStream2AndSparse);
+      disk_cache::kSimpleCacheCodeCacheSkipStream2AndSparse);
   InitSimpleCache(net::DISK_CACHE);
   CreateAndCloseEntry("http_key");
   recorder_->ClearOps();
@@ -6968,7 +6984,7 @@ TEST_F(DiskCacheSimpleCodeDoomSkipTest, KeepsAllDeletesForHttpDiskCache) {
 TEST_F(DiskCacheSimpleCodeDoomSkipTest, KeepsAllDeletesWhenFeatureDisabled) {
   base::test::ScopedFeatureList features;
   features.InitAndDisableFeature(
-      disk_cache::kSimpleCacheCodeDoomSkipStream2AndSparse);
+      disk_cache::kSimpleCacheCodeCacheSkipStream2AndSparse);
   InitSimpleCache(net::GENERATED_BYTE_CODE_CACHE);
   CreateAndCloseEntry("code_key");
   recorder_->ClearOps();
@@ -6985,7 +7001,7 @@ TEST_F(DiskCacheSimpleCodeDoomSkipTest,
        RejectsStream2AndSparseOpsForGeneratedCodeCache) {
   base::test::ScopedFeatureList features;
   features.InitAndEnableFeature(
-      disk_cache::kSimpleCacheCodeDoomSkipStream2AndSparse);
+      disk_cache::kSimpleCacheCodeCacheSkipStream2AndSparse);
   InitSimpleCache(net::GENERATED_BYTE_CODE_CACHE);
   disk_cache::Entry* entry = nullptr;
   ASSERT_THAT(CreateEntry("code_ops_key", &entry), IsOk());
@@ -7022,7 +7038,7 @@ TEST_F(DiskCacheSimpleCodeDoomSkipTest,
        SkipsSparseDeleteOnOpenFailureDoomForGeneratedCodeCache) {
   base::test::ScopedFeatureList features;
   features.InitAndEnableFeature(
-      disk_cache::kSimpleCacheCodeDoomSkipStream2AndSparse);
+      disk_cache::kSimpleCacheCodeCacheSkipStream2AndSparse);
   InitSimpleCache(net::GENERATED_BYTE_CODE_CACHE);
   CreateAndCloseEntry("corrupt_key");
   ASSERT_TRUE(base::WriteFile(
@@ -7037,4 +7053,156 @@ TEST_F(DiskCacheSimpleCodeDoomSkipTest,
   EXPECT_THAT(deletes, Not(Contains(FileName("corrupt_key", "_s"))));
   EXPECT_FALSE(
       base::PathExists(cache_path_.AppendASCII(FileName("corrupt_key", "_0"))));
+}
+
+TEST_F(DiskCacheSimpleCodeDoomSkipTest,
+       SkipsSparseOnlyForAppCacheOnOpenAndDoom) {
+  base::test::ScopedFeatureList features;
+  features.InitAndEnableFeature(
+      disk_cache::kSimpleCacheAppShaderSkipUnusedStreams);
+  InitSimpleCache(net::APP_CACHE);
+  disk_cache::Entry* entry = nullptr;
+  ASSERT_THAT(CreateEntry("app_key", &entry), IsOk());
+  scoped_refptr<net::IOBufferWithSize> buffer =
+      CacheTestCreateAndFillBuffer(32, /*no_nulls=*/false);
+  ASSERT_EQ(32, WriteData(entry, 0, 0, buffer.get(), 32, /*truncate=*/false));
+  ASSERT_EQ(32, WriteData(entry, 2, 0, buffer.get(), 32, /*truncate=*/false));
+  auto read_buffer = base::MakeRefCounted<net::IOBufferWithSize>(32);
+
+  EXPECT_EQ(entry->GetDataSize(2), 32);
+  EXPECT_EQ(32, ReadData(entry, 2, 0, read_buffer.get(), 32));
+  EXPECT_THAT(ReadSparseData(entry, 0, buffer.get(), 32),
+              IsError(net::ERR_INVALID_ARGUMENT));
+  EXPECT_THAT(WriteSparseData(entry, 0, buffer.get(), 32),
+              IsError(net::ERR_INVALID_ARGUMENT));
+  int64_t range_start = -1;
+  EXPECT_THAT(GetAvailableRange(entry, 0, 32, &range_start),
+              IsError(net::ERR_INVALID_ARGUMENT));
+  EXPECT_FALSE(entry->CouldBeSparse());
+
+  CloseAndWaitForNoActiveEntries(entry);
+  CreateAndCloseEntry("app_mass_key");
+  recorder_->ClearOps();
+
+  disk_cache::Entry* reopened = nullptr;
+  ASSERT_THAT(OpenEntry("app_key", &reopened), IsOk());
+  EXPECT_THAT(TakeOpenedEntryNames("app_key"),
+              UnorderedElementsAre(FileName("app_key", "_0"),
+                                   FileName("app_key", "_1")));
+  CloseAndWaitForNoActiveEntries(reopened);
+  recorder_->ClearOps();
+
+  EXPECT_THAT(DoomEntry("app_key"), IsOk());
+  EXPECT_THAT(recorder_->TakeDeletedNames(),
+              UnorderedElementsAre(FileName("app_key", "_0"),
+                                   FileName("app_key", "_1")));
+  EXPECT_FALSE(
+      base::PathExists(cache_path_.AppendASCII(FileName("app_key", "_0"))));
+  EXPECT_FALSE(
+      base::PathExists(cache_path_.AppendASCII(FileName("app_key", "_1"))));
+
+  EXPECT_THAT(DoomAllEntries(), IsOk());
+  EXPECT_THAT(recorder_->TakeDeletedNames(),
+              UnorderedElementsAre(FileName("app_mass_key", "_0"),
+                                   FileName("app_mass_key", "_1")));
+  EXPECT_FALSE(base::PathExists(
+      cache_path_.AppendASCII(FileName("app_mass_key", "_0"))));
+}
+
+TEST_F(DiskCacheSimpleCodeDoomSkipTest,
+       SkipsStream2AndSparseForShaderCacheOnOpenAndDoom) {
+  base::test::ScopedFeatureList features;
+  features.InitAndEnableFeature(
+      disk_cache::kSimpleCacheAppShaderSkipUnusedStreams);
+  InitSimpleCache(net::SHADER_CACHE);
+  disk_cache::Entry* entry = nullptr;
+  ASSERT_THAT(CreateEntry("shader_key", &entry), IsOk());
+  scoped_refptr<net::IOBufferWithSize> buffer =
+      CacheTestCreateAndFillBuffer(32, /*no_nulls=*/false);
+  ASSERT_EQ(32, WriteData(entry, 1, 0, buffer.get(), 32, /*truncate=*/false));
+
+  EXPECT_EQ(entry->GetDataSize(2), 0);
+  EXPECT_THAT(ReadData(entry, 2, 0, buffer.get(), 32),
+              IsError(net::ERR_INVALID_ARGUMENT));
+  EXPECT_THAT(WriteData(entry, 2, 0, buffer.get(), 32, /*truncate=*/false),
+              IsError(net::ERR_INVALID_ARGUMENT));
+  EXPECT_THAT(ReadSparseData(entry, 0, buffer.get(), 32),
+              IsError(net::ERR_INVALID_ARGUMENT));
+  EXPECT_THAT(WriteSparseData(entry, 0, buffer.get(), 32),
+              IsError(net::ERR_INVALID_ARGUMENT));
+  int64_t range_start = -1;
+  EXPECT_THAT(GetAvailableRange(entry, 0, 32, &range_start),
+              IsError(net::ERR_INVALID_ARGUMENT));
+  EXPECT_FALSE(entry->CouldBeSparse());
+
+  CloseAndWaitForNoActiveEntries(entry);
+  CreateAndCloseEntry("shader_mass_key");
+  recorder_->ClearOps();
+
+  disk_cache::Entry* reopened = nullptr;
+  ASSERT_THAT(OpenEntry("shader_key", &reopened), IsOk());
+  EXPECT_THAT(TakeOpenedEntryNames("shader_key"),
+              ElementsAre(FileName("shader_key", "_0")));
+  CloseAndWaitForNoActiveEntries(reopened);
+  recorder_->ClearOps();
+
+  EXPECT_THAT(DoomEntry("shader_key"), IsOk());
+  EXPECT_THAT(recorder_->TakeDeletedNames(),
+              ElementsAre(FileName("shader_key", "_0")));
+  EXPECT_FALSE(
+      base::PathExists(cache_path_.AppendASCII(FileName("shader_key", "_0"))));
+
+  EXPECT_THAT(DoomAllEntries(), IsOk());
+  EXPECT_THAT(recorder_->TakeDeletedNames(),
+              ElementsAre(FileName("shader_mass_key", "_0")));
+  EXPECT_FALSE(base::PathExists(
+      cache_path_.AppendASCII(FileName("shader_mass_key", "_0"))));
+}
+
+TEST_F(DiskCacheSimpleCodeDoomSkipTest,
+       SkipsStream2AndSparseOnGeneratedCodeCacheOpen) {
+  base::test::ScopedFeatureList features;
+  features.InitAndEnableFeature(
+      disk_cache::kSimpleCacheCodeCacheSkipStream2AndSparse);
+  for (net::CacheType cache_type :
+       {net::GENERATED_BYTE_CODE_CACHE, net::GENERATED_NATIVE_CODE_CACHE,
+        net::GENERATED_WEBUI_BYTE_CODE_CACHE}) {
+    SCOPED_TRACE(cache_type);
+    InitSimpleCache(cache_type);
+    CreateAndCloseEntry("code_open_key");
+    recorder_->ClearOps();
+
+    disk_cache::Entry* reopened = nullptr;
+    ASSERT_THAT(OpenEntry("code_open_key", &reopened), IsOk());
+    EXPECT_THAT(TakeOpenedEntryNames("code_open_key"),
+                ElementsAre(FileName("code_open_key", "_0")));
+    CloseAndWaitForNoActiveEntries(reopened);
+  }
+}
+
+TEST_F(DiskCacheSimpleCodeDoomSkipTest,
+       KeepsOpensAndDeletesUnchangedForHttpDiskCache) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeatures(
+      {disk_cache::kSimpleCacheCodeCacheSkipStream2AndSparse,
+       disk_cache::kSimpleCacheAppShaderSkipUnusedStreams},
+      {});
+  InitSimpleCache(net::DISK_CACHE);
+  CreateAndCloseEntry("http_open_key");
+  recorder_->ClearOps();
+
+  disk_cache::Entry* reopened = nullptr;
+  ASSERT_THAT(OpenEntry("http_open_key", &reopened), IsOk());
+  EXPECT_THAT(TakeOpenedEntryNames("http_open_key"),
+              UnorderedElementsAre(FileName("http_open_key", "_0"),
+                                   FileName("http_open_key", "_1"),
+                                   FileName("http_open_key", "_s")));
+  CloseAndWaitForNoActiveEntries(reopened);
+  recorder_->ClearOps();
+
+  EXPECT_THAT(DoomEntry("http_open_key"), IsOk());
+  EXPECT_THAT(recorder_->TakeDeletedNames(),
+              UnorderedElementsAre(FileName("http_open_key", "_0"),
+                                   FileName("http_open_key", "_1"),
+                                   FileName("http_open_key", "_s")));
 }

@@ -45,7 +45,8 @@ class UnboundBackendFileOperations;
 
 NET_EXPORT_PRIVATE BASE_DECLARE_FEATURE(kSimpleCachePrefetchExperiment);
 NET_EXPORT_PRIVATE BASE_DECLARE_FEATURE(
-    kSimpleCacheCodeDoomSkipStream2AndSparse);
+    kSimpleCacheCodeCacheSkipStream2AndSparse);
+NET_EXPORT_PRIVATE BASE_DECLARE_FEATURE(kSimpleCacheAppShaderSkipUnusedStreams);
 NET_EXPORT_PRIVATE extern const char kSimpleCachePrefetchDiskCacheOnlyParam[];
 NET_EXPORT_PRIVATE extern const char kSimpleCacheFullPrefetchBytesParam[];
 NET_EXPORT_PRIVATE extern const char
@@ -260,6 +261,7 @@ class SimpleSynchronousEntry {
   // more.
   static int TruncateEntryFiles(
       const base::FilePath& path,
+      net::CacheType cache_type,
       uint64_t entry_hash,
       std::unique_ptr<UnboundBackendFileOperations> file_operations);
 
@@ -494,6 +496,7 @@ class SimpleSynchronousEntry {
                                      int file_index,
                                      BackendFileOperations* file_operations);
   static bool TruncateFilesForEntryHash(const base::FilePath& path,
+                                        net::CacheType cache_type,
                                         uint64_t entry_hash,
                                         BackendFileOperations* file_operations);
 
