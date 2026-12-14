@@ -58,7 +58,6 @@ _BUILTIN_GENERATORS = {
 # Generators allowed for interfaces with [Unverified] method parameters:
 # C++, JNI, and MojoLPM enforce mojo::Unverified<T>; Fuzzilli, JavaScript, and
 # TypeScript treat it as a no-op. Other generators are rejected by default.
-# TODO(crbug.com/570738039): Add support for Java and Rust.
 #
 # Note: implementing interfaces in non-test JS/TS with [Unverified] params is a
 # security issue as the attribute implies verification without enforcing it.

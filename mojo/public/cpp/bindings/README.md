@@ -2037,13 +2037,18 @@ inherit from `Foo` (both inherit from `FooInterfaceCommon`). As a result:
 
 ### Current Gaps and Future Work
 
-The following gaps are tracked under <https://crbug.com/570738039>:
+The following gaps and TODOs are tracked under <https://crbug.com/570738039>:
 
 * **Validator callables:** `Extract()` currently accepts `base::FunctionRef`
   and `base::OnceCallback` (including `base::RepeatingCallback`); supporting
   templated callables is under consideration.
 * **Bad-message reporting helper:** Adding an `Extract()` variant that calls
   `mojo::ReportBadMessage()` automatically on failure is under consideration.
+* **Transforming `ExtractAndTransform()`**
+  ([`unverified.h`](/mojo/public/cpp/bindings/unverified.h)):
+  Adding a transforming variant returning `base::expected<U, std::string>`
+  (instead of T) would increase efficiency where validating data is best
+  done alongside transforming it into the desired form.
 * **Response parameters:** Only request parameters are supported today;
   response parameters are not yet supported.
 * **Other languages:** Only C++, JNI, and MojoLPM generators enforce

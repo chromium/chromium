@@ -88,8 +88,6 @@ class Unverified final {
   //
   // Note that Extract() does not call mojo::ReportBadMessage() on failure
   // (callers remain responsible for rejecting invalid IPC).
-  // TODO(crbug.com/570738039): Consider adding a variant that does call
-  // mojo::ReportBadMessage() on failure
   template <typename F>
     requires(!base::IsBaseCallback<F> && std::convertible_to<F &&, ValidatorFn>)
   base::expected<T, std::string> Extract(F&& validator) && {
