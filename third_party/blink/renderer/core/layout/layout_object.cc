@@ -1477,6 +1477,12 @@ static inline bool ObjectIsRelayoutBoundary(const LayoutObject* object) {
       return false;
     }
 
+    // If a box has any OOF descendants, they are propagated up the tree to
+    // accumulate their static-position.
+    if (fragment.HasOutOfFlowPositionedDescendants()) {
+      return false;
+    }
+
     // Anchors should be propagated across the layout boundaries, even when
     // `contain: strict` is explicitly set.
     if (fragment.HasChildAnchors()) {
