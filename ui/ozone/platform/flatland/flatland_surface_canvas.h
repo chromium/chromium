@@ -98,6 +98,10 @@ class FlatlandSurfaceCanvas : public SurfaceOzoneCanvas {
   // Buffer index in |frames_| for the frame that's currently being rendered.
   size_t current_frame_ = 0;
 
+  // Whether at least one valid frame has been presented with the current
+  // buffer allocation.
+  bool has_presented_frame_ = false;
+
   // View size in device pixels.
   gfx::Size viewport_size_;
 

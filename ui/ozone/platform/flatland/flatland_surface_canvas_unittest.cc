@@ -7,6 +7,10 @@
 #include <fuchsia/sysmem2/cpp/fidl.h>
 #include <lib/sys/cpp/component_context.h>
 #include <lib/ui/scenic/cpp/testing/fake_flatland.h>
+#include <lib/zx/event.h>
+
+#include <utility>
+#include <vector>
 
 #include "base/fuchsia/koid.h"
 #include "base/fuchsia/process_context.h"
@@ -17,6 +21,7 @@
 #include "base/test/task_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkCanvas.h"
 #include "third_party/skia/include/core/SkImageInfo.h"
 #include "third_party/skia/include/core/SkPixmap.h"
@@ -275,6 +280,79 @@ TEST_F(FlatlandSurfaceCanvasTest, ImageContent) {
 
   EXPECT_EQ(GetPixelValueAt(0, 0), SK_ColorBLUE);
   EXPECT_EQ(GetPixelValueAt(kImageSize / 2, kImageSize / 2), SK_ColorGREEN);
+}
+
+TEST_F(FlatlandSurfaceCanvasTest, RingBufferSyncedBeforeCanvasReadback) {
+  std::vector<zx::event> prev_release_fences;
+  fake_flatland_.SetPresentHandler(
+      [&](fuchsia::ui::composition::PresentArgs args) {
+        for (auto& fence : prev_release_fences) {
+          EXPECT_EQ(fence.signal(0, ZX_EVENT_SIGNALED), ZX_OK);
+        }
+        prev_release_fences = std::move(*args.mutable_release_fences());
+      });
+
+  ASSERT_NO_FATAL_FAILURE(InitializeCanvas());
+
+  // Frame 0 (buffer 0): fill the entire frame red.
+  auto* canvas = canvas_->GetCanvas();
+  ASSERT_TRUE(canvas);
+  canvas->drawColor(SK_ColorRED);
+  ASSERT_NO_FATAL_FAILURE(PresentFrame());
+  EXPECT_EQ(GetPixelValueAt(0, 0), SK_ColorRED);
+
+  // Frame 1 (buffer 1): replace the entire frame with blue.
+  canvas = canvas_->GetCanvas();
+  ASSERT_TRUE(canvas);
+  canvas->drawColor(SK_ColorBLUE);
+  ASSERT_NO_FATAL_FAILURE(PresentFrame());
+  EXPECT_EQ(GetPixelValueAt(0, 0), SK_ColorBLUE);
+
+  // Frame 2 (buffer 2): partially repaint the left half green so the right
+  // half stays blue, while buffer 0 remains three presents behind (red).
+  canvas = canvas_->GetCanvas();
+  ASSERT_TRUE(canvas);
+  SkRect left_half = SkRect::MakeXYWH(0, 0, kImageSize / 2, kImageSize);
+  canvas->save();
+  canvas->clipRect(left_half);
+  canvas->drawColor(SK_ColorGREEN);
+  canvas->restore();
+  ASSERT_NO_FATAL_FAILURE(PresentFrame(left_half));
+  EXPECT_EQ(GetPixelValueAt(0, 0), SK_ColorGREEN);
+  EXPECT_EQ(GetPixelValueAt(kImageSize * 3 / 4, kImageSize * 3 / 4),
+            SK_ColorBLUE);
+
+  // Frame 3 (wraps back to buffer 0): before PresentCanvas(), reading outside a
+  // partial damage rect (as SoftwareRenderer backdrop filters do) must see
+  // Frame 2's contents (green on the left, blue on the right), not stale red
+  // pixels from Frame 0.
+  canvas = canvas_->GetCanvas();
+  ASSERT_TRUE(canvas);
+
+  SkBitmap readback;
+  ASSERT_TRUE(readback.tryAllocPixels(
+      SkImageInfo::MakeN32Premul(kImageSize, kImageSize)));
+  ASSERT_TRUE(canvas->readPixels(readback, 0, 0));
+  EXPECT_EQ(readback.getColor(0, 0), SK_ColorGREEN);
+  EXPECT_EQ(readback.getColor(kImageSize * 3 / 4, kImageSize * 3 / 4),
+            SK_ColorBLUE);
+
+  // Simulate drawing a partial damage rect (top-right quadrant) using the
+  // pre-present readback from the left half, then present only that rect.
+  SkRect top_right =
+      SkRect::MakeXYWH(kImageSize / 2, 0, kImageSize / 2, kImageSize / 2);
+  canvas->save();
+  canvas->clipRect(top_right);
+  canvas->drawColor(readback.getColor(0, 0));
+  canvas->restore();
+  ASSERT_NO_FATAL_FAILURE(PresentFrame(top_right));
+
+  EXPECT_EQ(GetPixelValueAt(kImageSize * 3 / 4, kImageSize / 4), SK_ColorGREEN);
+  EXPECT_EQ(GetPixelValueAt(0, 0), SK_ColorGREEN);
+  EXPECT_EQ(GetPixelValueAt(kImageSize * 3 / 4, kImageSize * 3 / 4),
+            SK_ColorBLUE);
+
+  fake_flatland_.SetPresentHandler(nullptr);
 }
 
 }  // namespace ui

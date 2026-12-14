@@ -176,6 +176,7 @@ void FlatlandSurfaceCanvas::ResizeCanvas(const gfx::Size& viewport_size,
       frame.image_id = {};
     }
   }
+  has_presented_frame_ = false;
 
   viewport_size_ = viewport_size;
   viewport_size_.SetToMax(gfx::Size(1, 1));
@@ -331,26 +332,32 @@ SkCanvas* FlatlandSurfaceCanvas::GetCanvas() {
     }
   }
 
+  // Bring the buffer up to date before returning its canvas so compositing
+  // passes that read outside the damage rect (such as backdrop filters) observe
+  // the previously presented frame instead of stale buffer contents.
+  if (has_presented_frame_) {
+    size_t prev_frame =
+        current_frame_ == 0 ? (kNumBuffers - 1) : (current_frame_ - 1);
+    frames_[current_frame_].CopyDirtyRegionFrom(frames_[prev_frame]);
+  } else {
+    frames_[current_frame_].dirty_region.setEmpty();
+  }
+
   return frames_[current_frame_].surface->getCanvas();
 }
 
 void FlatlandSurfaceCanvas::PresentCanvas(const gfx::Rect& damage) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
 
-  // Subtract |damage| from the dirty region in the current frame since it's
-  // been repainted.
-  SkIRect sk_damage = gfx::RectToSkIRect(damage);
-  frames_[current_frame_].dirty_region.op(sk_damage, SkRegion::kDifference_Op);
-
-  // Copy dirty region from the previous buffer to make sure the whole frame
-  // is up to date.
-  int prev_frame =
-      current_frame_ == 0 ? (kNumBuffers - 1) : (current_frame_ - 1);
-  frames_[current_frame_].CopyDirtyRegionFrom(frames_[prev_frame]);
+  if (frames_[current_frame_].is_empty()) {
+    return;
+  }
+  CHECK(frames_[current_frame_].dirty_region.isEmpty());
 
   // |damage| rect was updated in the current frame. It means that the rect is
   // no longer valid in all other buffers. Add |damage| to |dirty_region| in all
   // buffers except the current one.
+  SkIRect sk_damage = gfx::RectToSkIRect(damage);
   for (size_t i = 0; i < kNumBuffers; ++i) {
     if (i != current_frame_) {
       frames_[i].dirty_region.op(sk_damage, SkRegion::kUnion_Op);
@@ -388,6 +395,8 @@ void FlatlandSurfaceCanvas::PresentCanvas(const gfx::Rect& damage) {
   flatland_.Present(std::move(present_args),
                     base::BindOnce(&FlatlandSurfaceCanvas::OnFramePresented,
                                    base::Unretained(this)));
+
+  has_presented_frame_ = true;
 
   // Move to the next buffer.
   current_frame_ = (current_frame_ + 1) % kNumBuffers;
