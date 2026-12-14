@@ -7,6 +7,7 @@
 #include <optional>
 
 #include "base/feature_list.h"
+#include "base/functional/function_ref.h"
 #include "content/common/content_export.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "url/gurl.h"
@@ -66,12 +67,15 @@ CONTENT_EXPORT url::Origin CalculateWorkerRendererOrigin(
 // This is allowed only when `creator_origin` is a file URL and at least one of
 // the following conditions is met:
 // - The --allow-file-access-from-files command-line switch is present.
-// - `web_preferences` allows file access from file URLs or universal access
-//   from file URLs.
-// - `creator_worker_has_file_url_support` is true.
+// - `get_web_preferences` returns WebPreferences that allow file access from
+//   file URLs or universal access from file URLs.
+// - `get_web_preferences` returns nullptr and
+//   `creator_worker_has_file_url_support` is true.
+// `get_web_preferences` is invoked lazily only when needed.
 CONTENT_EXPORT bool DoesCreatorAllowFileUrlSupport(
     const url::Origin& creator_origin,
-    const blink::web_pref::WebPreferences* web_preferences,
+    base::FunctionRef<const blink::web_pref::WebPreferences*()>
+        get_web_preferences,
     bool creator_worker_has_file_url_support = false);
 
 // Returns whether `web_preferences` grants cross-origin worker script access

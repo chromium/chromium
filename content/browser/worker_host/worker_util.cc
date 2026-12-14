@@ -9,6 +9,7 @@
 #include "base/check.h"
 #include "base/command_line.h"
 #include "base/feature_list.h"
+#include "base/functional/function_ref.h"
 #include "content/browser/process_lock.h"
 #include "content/browser/security/cpsp/child_process_security_policy_impl.h"
 #include "content/common/features.h"
@@ -142,7 +143,8 @@ url::Origin CalculateWorkerRendererOrigin(
 
 bool DoesCreatorAllowFileUrlSupport(
     const url::Origin& creator_origin,
-    const blink::web_pref::WebPreferences* web_preferences,
+    base::FunctionRef<const blink::web_pref::WebPreferences*()>
+        get_web_preferences,
     bool creator_worker_has_file_url_support) {
   if (creator_origin.scheme() != url::kFileScheme) {
     return false;
@@ -151,7 +153,8 @@ bool DoesCreatorAllowFileUrlSupport(
           switches::kAllowFileAccessFromFiles)) {
     return true;
   }
-  if (web_preferences) {
+  if (const blink::web_pref::WebPreferences* web_preferences =
+          get_web_preferences()) {
     return web_preferences->allow_file_access_from_workers &&
            (web_preferences->allow_file_access_from_file_urls ||
             web_preferences->allow_universal_access_from_file_urls);

@@ -217,7 +217,10 @@ void DedicatedWorkerHostFactoryImpl::CreateWorkerHostAndStartScriptLoad(
         static_cast<RenderFrameHostImpl&>(render_frame_host())
             .GetOrCreateWebPreferences();
     const bool file_url_support = DoesCreatorAllowFileUrlSupport(
-        creator_storage_key_.origin(), creator_worker ? nullptr : &prefs,
+        creator_storage_key_.origin(),
+        [&]() -> const blink::web_pref::WebPreferences* {
+          return creator_worker ? nullptr : &prefs;
+        },
         creator_worker ? creator_worker->file_url_support() : false);
     const bool allows_cross_origin_by_web_prefs =
         DoesWebPreferencesAllowCrossOriginWorkerScript(

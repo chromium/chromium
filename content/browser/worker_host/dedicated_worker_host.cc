@@ -444,12 +444,13 @@ void DedicatedWorkerHost::StartScriptLoad(
   // initiator origin to keep consistency with WorkerScriptFetcher, but probably
   // this should be calculated based on the worker origin as the factories be
   // used for subresource loading on the worker.
-  std::optional<blink::web_pref::WebPreferences> web_preferences;
-  if (creator_render_frame_host) {
-    web_preferences = creator_render_frame_host->GetOrCreateWebPreferences();
-  }
   file_url_support_ = DoesCreatorAllowFileUrlSupport(
-      creator_origin_, web_preferences ? &*web_preferences : nullptr,
+      creator_origin_,
+      [&]() -> const blink::web_pref::WebPreferences* {
+        return creator_render_frame_host
+                   ? &creator_render_frame_host->GetOrCreateWebPreferences()
+                   : nullptr;
+      },
       creator_worker ? creator_worker->file_url_support() : false);
 
   // For blob URL workers, inherit the controller from the worker's parent.

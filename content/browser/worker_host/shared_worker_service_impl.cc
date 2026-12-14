@@ -823,7 +823,7 @@ SharedWorkerHost* SharedWorkerServiceImpl::CreateWorker(
   const blink::web_pref::WebPreferences& prefs =
       creator.GetOrCreateWebPreferences();
   bool file_url_support = DoesCreatorAllowFileUrlSupport(
-      host->instance().creator_storage_key().origin(), &prefs,
+      host->instance().creator_storage_key().origin(), [&]() { return &prefs; },
       /*creator_worker_has_file_url_support=*/false);
   host->set_file_url_support(file_url_support);
   const bool allows_cross_origin_by_web_prefs =

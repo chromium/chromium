@@ -77,29 +77,44 @@ TEST(WorkerUtilTest, DoesCreatorAllowFileUrlSupport) {
   blink::web_pref::WebPreferences allow_universal_prefs;
   allow_universal_prefs.allow_universal_access_from_file_urls = true;
 
-  // 1. Non-file origin should never allow file URL support.
-  EXPECT_FALSE(DoesCreatorAllowFileUrlSupport(kHttpOrigin, &default_prefs));
-  EXPECT_FALSE(DoesCreatorAllowFileUrlSupport(kHttpOrigin, &allow_file_prefs));
+  auto return_null = []() -> const blink::web_pref::WebPreferences* {
+    return nullptr;
+  };
+  auto return_default = [&]() { return &default_prefs; };
+  auto return_allow_file = [&]() { return &allow_file_prefs; };
+  auto return_allow_universal = [&]() { return &allow_universal_prefs; };
+
+  // 1. Non-file origin should never allow file URL support and should not
+  //    invoke the WebPreferences callback.
+  bool called = false;
+  auto expect_not_called = [&]() -> const blink::web_pref::WebPreferences* {
+    called = true;
+    return &allow_file_prefs;
+  };
+  EXPECT_FALSE(DoesCreatorAllowFileUrlSupport(kHttpOrigin, expect_not_called));
+  EXPECT_FALSE(called);
+  EXPECT_FALSE(DoesCreatorAllowFileUrlSupport(kHttpOrigin, return_default));
+  EXPECT_FALSE(DoesCreatorAllowFileUrlSupport(kHttpOrigin, return_allow_file));
   EXPECT_FALSE(DoesCreatorAllowFileUrlSupport(
-      kHttpOrigin, /*web_preferences=*/nullptr,
+      kHttpOrigin, return_null,
       /*creator_worker_has_file_url_support=*/true));
 
   // 2. File origin without flags/preferences or parent support should be false.
-  EXPECT_FALSE(DoesCreatorAllowFileUrlSupport(kFileOrigin, &default_prefs));
+  EXPECT_FALSE(DoesCreatorAllowFileUrlSupport(kFileOrigin, return_default));
   EXPECT_FALSE(DoesCreatorAllowFileUrlSupport(
-      kFileOrigin, /*web_preferences=*/nullptr,
+      kFileOrigin, return_null,
       /*creator_worker_has_file_url_support=*/false));
 
   // 3. File origin with WebPreferences::allow_file_access_from_file_urls.
-  EXPECT_TRUE(DoesCreatorAllowFileUrlSupport(kFileOrigin, &allow_file_prefs));
+  EXPECT_TRUE(DoesCreatorAllowFileUrlSupport(kFileOrigin, return_allow_file));
 
   // 4. File origin with WebPreferences::allow_universal_access_from_file_urls.
   EXPECT_TRUE(
-      DoesCreatorAllowFileUrlSupport(kFileOrigin, &allow_universal_prefs));
+      DoesCreatorAllowFileUrlSupport(kFileOrigin, return_allow_universal));
 
   // 5. File origin inheriting from creator worker with file URL support.
   EXPECT_TRUE(DoesCreatorAllowFileUrlSupport(
-      kFileOrigin, /*web_preferences=*/nullptr,
+      kFileOrigin, return_null,
       /*creator_worker_has_file_url_support=*/true));
 
   // 6. File origin with switches::kAllowFileAccessFromFiles.
@@ -107,12 +122,14 @@ TEST(WorkerUtilTest, DoesCreatorAllowFileUrlSupport) {
     base::test::ScopedCommandLine scoped_command_line;
     scoped_command_line.GetProcessCommandLine()->AppendSwitch(
         switches::kAllowFileAccessFromFiles);
-    EXPECT_TRUE(DoesCreatorAllowFileUrlSupport(kFileOrigin, &default_prefs));
+    EXPECT_TRUE(DoesCreatorAllowFileUrlSupport(kFileOrigin, expect_not_called));
+    EXPECT_FALSE(called);
+    EXPECT_TRUE(DoesCreatorAllowFileUrlSupport(kFileOrigin, return_default));
     EXPECT_TRUE(DoesCreatorAllowFileUrlSupport(
-        kFileOrigin, /*web_preferences=*/nullptr,
+        kFileOrigin, return_null,
         /*creator_worker_has_file_url_support=*/false));
     // Even with the switch, non-file origins should still be rejected.
-    EXPECT_FALSE(DoesCreatorAllowFileUrlSupport(kHttpOrigin, &default_prefs));
+    EXPECT_FALSE(DoesCreatorAllowFileUrlSupport(kHttpOrigin, return_default));
   }
 }
 

@@ -742,8 +742,11 @@ class CONTENT_EXPORT RenderFrameHostImpl
 
   // Returns the current WebPreferences for the WebContents associated with this
   // RenderFrameHost. Will create one if it does not exist (and update all the
-  // renderers with the newly computed value).
-  blink::web_pref::WebPreferences GetOrCreateWebPreferences();
+  // renderers with the newly computed value). The returned reference aliases
+  // the WebContentsImpl's cached WebPreferences and is invalidated if
+  // preferences are replaced or recomputed (e.g., via SetWebPreferences() or
+  // OnWebPreferencesChanged()).
+  const blink::web_pref::WebPreferences& GetOrCreateWebPreferences();
 
   // IPC::Listener
   void OnAssociatedInterfaceRequest(

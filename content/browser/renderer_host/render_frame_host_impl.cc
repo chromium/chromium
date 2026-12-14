@@ -2150,25 +2150,7 @@ class RenderFrameHostImpl::SubresourceLoaderFactoriesConfig {
         frame.document_associated_data_->NetworkRestrictionsId();
 
     result.cookie_setting_overrides_ =
-        frame.document_associated_data_->cookie_setting_overrides();
-
-    // Determine if the frame's sandboxing policy contains the
-    // `allow-same-site-none-cookies` value and a CookieSettingOverride should
-    // be applied so SameSite=None cookies are included in requests from this
-    // context. See
-    // https://github.com/explainers-by-googlers/csp-sandbox-allow-same-site-none-cookies
-    if (frame.HasPolicyContainerHost() &&
-        IsOriginSandboxedWithAllowSameSiteNoneCookiesValue(
-            frame.active_sandbox_flags()) &&
-        frame.AncestorsAllowSameSiteNoneCookiesOverride(result.origin())) {
-      result.cookie_setting_overrides_.Put(
-          net::CookieSettingOverride::kAllowSameSiteNoneCookiesInSandbox);
-    }
-
-    if (frame.GetSiteInstance()->IsPrivileged()) {
-      result.cookie_setting_overrides_.Put(
-          net::CookieSettingOverride::kForceAllowCookies);
-    }
+        CookieSettingOverridesForLastCommittedNavigation(frame);
 
     result.renderer_accessible_http_cache_write_enabled_ =
         frame.document_associated_data_
@@ -2237,25 +2219,11 @@ class RenderFrameHostImpl::SubresourceLoaderFactoriesConfig {
             permissions_policy,
             network::mojom::TrustTokenOperationType::kIssuance, is_pdf);
 
-    // Determine if the frame's sandboxing policy contains the
-    // `allow-same-site-none-cookies` value and a CookieSettingOverride should
-    // be applied so SameSite=None cookies are included in requests from this
-    // context. See
-    // https://github.com/explainers-by-googlers/csp-sandbox-allow-same-site-none-cookies
-    if (!navigation_request.IsSameDocument() &&
-        IsOriginSandboxedWithAllowSameSiteNoneCookiesValue(
-            navigation_request.SandboxFlagsToCommit()) &&
-        frame->AncestorsAllowSameSiteNoneCookiesOverride(result.origin())) {
-      result.cookie_setting_overrides_.Put(
-          net::CookieSettingOverride::kAllowSameSiteNoneCookiesInSandbox);
-    }
-
-    if (navigation_request.GetRenderFrameHost()
-            ->GetSiteInstance()
-            ->IsPrivileged()) {
-      result.cookie_setting_overrides_.Put(
-          net::CookieSettingOverride::kForceAllowCookies);
-    }
+    result.cookie_setting_overrides_ = ComputeCookieSettingOverrides(
+        *frame, net::CookieSettingOverrides(), result.origin_,
+        navigation_request.IsSameDocument()
+            ? network::mojom::WebSandboxFlags::kNone
+            : navigation_request.SandboxFlagsToCommit());
 
     result.renderer_accessible_http_cache_write_enabled_ =
         !!navigation_request
@@ -2291,6 +2259,16 @@ class RenderFrameHostImpl::SubresourceLoaderFactoriesConfig {
         frame.FindLatestNavigationRequestThatIsStillCommitting();
     return navigation_request ? ForPendingNavigation(*navigation_request)
                               : ForLastCommittedNavigation(frame);
+  }
+
+  static net::CookieSettingOverrides
+  CookieSettingOverridesForLastCommittedNavigation(RenderFrameHostImpl& frame) {
+    return ComputeCookieSettingOverrides(
+        frame, frame.document_associated_data_->cookie_setting_overrides(),
+        frame.GetLastCommittedOrigin(),
+        frame.HasPolicyContainerHost()
+            ? frame.active_sandbox_flags()
+            : network::mojom::WebSandboxFlags::kNone);
   }
 
   ~SubresourceLoaderFactoriesConfig() = default;
@@ -2359,6 +2337,29 @@ class RenderFrameHostImpl::SubresourceLoaderFactoriesConfig {
   }
 
  private:
+  static net::CookieSettingOverrides ComputeCookieSettingOverrides(
+      RenderFrameHostImpl& frame,
+      net::CookieSettingOverrides overrides,
+      const url::Origin& origin,
+      network::mojom::WebSandboxFlags sandbox_flags) {
+    // Determine if the frame's sandboxing policy contains the
+    // `allow-same-site-none-cookies` value and a CookieSettingOverride should
+    // be applied so SameSite=None cookies are included in requests from this
+    // context. See
+    // https://github.com/explainers-by-googlers/csp-sandbox-allow-same-site-none-cookies
+    if (IsOriginSandboxedWithAllowSameSiteNoneCookiesValue(sandbox_flags) &&
+        frame.AncestorsAllowSameSiteNoneCookiesOverride(origin)) {
+      overrides.Put(
+          net::CookieSettingOverride::kAllowSameSiteNoneCookiesInSandbox);
+    }
+
+    if (frame.GetSiteInstance()->IsPrivileged()) {
+      overrides.Put(net::CookieSettingOverride::kForceAllowCookies);
+    }
+
+    return overrides;
+  }
+
   // Private constructor - please go through the static For... methods.
   SubresourceLoaderFactoriesConfig() = default;
 
@@ -3984,7 +3985,7 @@ bool RenderFrameHostImpl::IsSandboxed(network::mojom::WebSandboxFlags flags) {
   return static_cast<int>(active_sandbox_flags()) & static_cast<int>(flags);
 }
 
-blink::web_pref::WebPreferences
+const blink::web_pref::WebPreferences&
 RenderFrameHostImpl::GetOrCreateWebPreferences() {
   return delegate()->GetOrCreateWebPreferences();
 }
@@ -16843,7 +16844,7 @@ bool RenderFrameHostImpl::ValidateURLAndOrigin(
   // still pass this check.
   if (origin.scheme() == url::kFileScheme &&
       last_committed_origin_.scheme() == url::kFileScheme) {
-    auto prefs = GetOrCreateWebPreferences();
+    const auto& prefs = GetOrCreateWebPreferences();
     if (prefs.allow_universal_access_from_file_urls) {
       return true;
     }
@@ -21032,9 +21033,8 @@ net::CookieSettingOverrides RenderFrameHostImpl::GetCookieSettingOverrides() {
   // TODO(https://crbug.com/526542615): CHECK-exclusion: Convert to CHECK once
   // we are sure this isn't hit.
   DCHECK_NE(lifecycle_state(), LifecycleStateImpl::kPendingCommit);
-  auto subresource_loader_factories_config =
-      SubresourceLoaderFactoriesConfig::ForLastCommittedNavigation(*this);
-  return subresource_loader_factories_config.cookie_setting_overrides();
+  return SubresourceLoaderFactoriesConfig::
+      CookieSettingOverridesForLastCommittedNavigation(*this);
 }
 
 RenderFrameHostImpl::CookieChangeListener::CookieChangeListener(
