@@ -409,6 +409,13 @@ BASE_FEATURE(kHdrVideoMetadataPassthrough, base::FEATURE_ENABLED_BY_DEFAULT);
 // which can saves hundreds of MiB of memory with bfcache entries.
 BASE_FEATURE(kHideDelegatedFrameHostMac, base::FEATURE_ENABLED_BY_DEFAULT);
 
+// When enabled, DelegatedFrameHost clears the hidden SurfaceLayer's primary
+// SurfaceId on entering BFCache (without evicting the surface in Viz), so the
+// parent ui::Compositor drops its SurfaceReference while the cached surface
+// remains alive in Viz for instant restore or immediate GC upon eviction.
+BASE_FEATURE(kClearSurfaceOnEnterBackForwardCache,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 // When enabled, ClientResourceProvider will attempt to unlock and delete
 // TransferableResources that have been returned as a part of eviction.
 //

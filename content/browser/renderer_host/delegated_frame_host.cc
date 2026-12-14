@@ -12,6 +12,7 @@
 #include "base/command_line.h"
 #include "base/debug/crash_logging.h"
 #include "base/debug/dump_without_crashing.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/observer_list.h"
@@ -473,7 +474,7 @@ void DelegatedFrameHost::EvictDelegatedFrame(
   // white screens from being displayed during various animations such as the
   // CrOS overview mode.
   if (client_->ShouldShowStaleContentOnEviction() &&
-      !stale_content_layer_->HasTransferableResource()) {
+      !stale_content_layer_->HasTransferableResource() && HasPrimarySurface()) {
     SetFrameEvictionStateAndNotifyObservers(
         FrameEvictionState::kPendingEvictionRequests);
     auto callback =
@@ -677,6 +678,19 @@ void DelegatedFrameHost::DidEnterBackForwardCache() {
     local_surface_id_ = pre_navigation_local_surface_id_;
     bfcache_fallback_ = pre_navigation_local_surface_id_;
     pre_navigation_local_surface_id_ = viz::LocalSurfaceId();
+  }
+
+  // Clear the hidden layer's primary surface so the parent `LayerTreeHost`
+  // stops referencing this BFCached surface in Viz. Keeping a live parent
+  // reference causes Viz to prewalk the hidden surface on every frame (e.g.,
+  // keeping HDR/F16 mode active) and pins evicted tiles if the parent
+  // compositor is suspended. This does not evict the surface in Viz, so it
+  // stays alive for instant restore via `bfcache_fallback_`.
+  if (!client_->DelegatedFrameHostIsVisible() && HasPrimarySurface() &&
+      base::FeatureList::IsEnabled(
+          ::features::kClearSurfaceOnEnterBackForwardCache)) {
+    client_->GetDelegatedFrameHostLayer()->SetShowSurface(
+        viz::SurfaceId(), cc::DeadlinePolicy::UseDefaultDeadline(), false);
   }
 }
 

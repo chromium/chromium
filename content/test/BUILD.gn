@@ -1950,6 +1950,7 @@ test("content_browsertests") {
     "//components/ukm:test_support",
     "//components/ukm/content",
     "//components/url_formatter",
+    "//components/viz/client",
     "//components/viz/host",
     "//components/viz/test:test_support",
     "//components/web_package",

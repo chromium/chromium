@@ -8,15 +8,23 @@
 #include <memory>
 #include <optional>
 #include <utility>
+#include <vector>
 
+#include "base/containers/flat_set.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/unguessable_token.h"
+#include "cc/trees/commit_state.h"
+#include "cc/trees/layer_tree_host.h"
 #include "components/viz/client/frame_evictor.h"
+#include "components/viz/common/features.h"
 #include "components/viz/common/frame_sinks/copy_output_request.h"
 #include "components/viz/common/frame_sinks/copy_output_result.h"
 #include "components/viz/common/surfaces/frame_sink_id.h"
 #include "components/viz/common/surfaces/local_surface_id.h"
+#include "components/viz/common/surfaces/surface_id.h"
+#include "components/viz/common/surfaces/surface_range.h"
 #include "components/viz/test/test_frame_sink_manager.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_image_transport_factory.h"
@@ -24,7 +32,9 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColor.h"
+#include "ui/compositor/compositor.h"
 #include "ui/compositor/layer.h"
+#include "ui/compositor/layer_solid_color.h"
 #include "ui/compositor/layer_surface.h"
 #include "ui/compositor/test/test_context_factories.h"
 
@@ -34,6 +44,10 @@ namespace {
 
 class CapturingFrameSinkManager : public viz::TestFrameSinkManagerImpl {
  public:
+  void EvictSurfaces(const std::vector<viz::SurfaceId>& surface_ids) override {
+    last_evicted_surface_ids_ = surface_ids;
+  }
+
   void RequestCopyOfOutput(const viz::SurfaceId& surface_id,
                            std::unique_ptr<viz::CopyOutputRequest> request,
                            bool capture_exact_surface_id,
@@ -50,9 +64,14 @@ class CapturingFrameSinkManager : public viz::TestFrameSinkManagerImpl {
     return std::exchange(last_request_surface_id_, std::nullopt);
   }
 
+  std::vector<viz::SurfaceId> TakeLastEvictedSurfaceIds() {
+    return std::exchange(last_evicted_surface_ids_, {});
+  }
+
  private:
   std::optional<bool> last_request_is_secure_;
   std::optional<viz::SurfaceId> last_request_surface_id_;
+  std::vector<viz::SurfaceId> last_evicted_surface_ids_;
 };
 
 class CapturingImageTransportFactory : public TestImageTransportFactory {
@@ -101,11 +120,17 @@ class MockDelegatedFrameHostClient : public DelegatedFrameHostClient {
 class DelegatedFrameHostTest : public testing::Test {
  public:
   DelegatedFrameHostTest() = default;
+  explicit DelegatedFrameHostTest(
+      const std::vector<base::test::FeatureRef>& enabled_features,
+      const std::vector<base::test::FeatureRef>& disabled_features = {})
+      : scoped_feature_list_(enabled_features, disabled_features) {}
   ~DelegatedFrameHostTest() override = default;
 
   DelegatedFrameHost* delegated_frame_host() {
     return delegated_frame_host_.get();
   }
+
+  ui::Compositor* compositor() { return compositor_.get(); }
 
   void SetUp() override;
 
@@ -124,6 +149,9 @@ class DelegatedFrameHostTest : public testing::Test {
   raw_ptr<CapturingImageTransportFactory> image_transport_factory_ = nullptr;
 
  private:
+  // Must be initialized before `task_environment_` (which spawns background
+  // threads) and destroyed after it.
+  base::test::ScopedFeatureList scoped_feature_list_;
   BrowserTaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME,
       base::test::TaskEnvironment::ThreadingMode::MULTIPLE_THREADS,
@@ -308,6 +336,202 @@ TEST_F(DelegatedFrameHostTest,
   EXPECT_EQ(DelegatedFrameHost::FrameEvictionState::kNotStarted,
             dfh->frame_eviction_state());
   EXPECT_FALSE(dfh->HasPrimarySurface());
+}
+
+class DelegatedFrameHostBFCacheTest : public DelegatedFrameHostTest {
+ public:
+  DelegatedFrameHostBFCacheTest()
+      : DelegatedFrameHostTest(
+            {::features::kClearSurfaceOnEnterBackForwardCache}) {}
+
+  void SetUp() override {
+    DelegatedFrameHostTest::SetUp();
+    root_layer_ = std::make_unique<ui::LayerSolidColor>();
+    surface_layer_ = std::make_unique<ui::LayerSurface>();
+    compositor()->SetRootLayer(root_layer_.get());
+    root_layer_->Add(surface_layer_.get());
+
+    EXPECT_CALL(mock_client_, GetDelegatedFrameHostLayer)
+        .WillRepeatedly(testing::Return(surface_layer_.get()));
+    EXPECT_CALL(mock_client_, DelegatedFrameHostGetGutterColor)
+        .WillRepeatedly(testing::Return(SK_ColorWHITE));
+    EXPECT_CALL(mock_client_, GetDeviceScaleFactor)
+        .WillRepeatedly(testing::Return(1.0f));
+    EXPECT_CALL(mock_client_, DelegatedFrameHostIsVisible)
+        .WillRepeatedly([this]() { return is_visible_; });
+  }
+
+  void TearDown() override {
+    if (compositor()) {
+      compositor()->SetRootLayer(nullptr);
+    }
+    surface_layer_.reset();
+    root_layer_.reset();
+    DelegatedFrameHostTest::TearDown();
+  }
+
+ protected:
+  base::flat_set<viz::SurfaceRange> GetPendingSurfaceRanges() {
+    return compositor()
+        ->host_for_testing()
+        ->pending_commit_state()
+        ->SurfaceRanges();
+  }
+
+  void ShowAndNavigate(const viz::LocalSurfaceId& lsid,
+                       const gfx::Size& size = gfx::Size(100, 100)) {
+    is_visible_ = true;
+    delegated_frame_host()->WasShown(lsid, size, std::nullopt);
+    delegated_frame_host()->DidNavigate();
+  }
+
+  void HideAndEnterBFCache() {
+    delegated_frame_host()->DidNavigateMainFramePreCommit();
+    is_visible_ = false;
+    delegated_frame_host()->WasHidden(DelegatedFrameHost::HiddenCause::kOther);
+    delegated_frame_host()->DidEnterBackForwardCache();
+  }
+
+  bool is_visible_ = false;
+  std::unique_ptr<ui::LayerSolidColor> root_layer_;
+  std::unique_ptr<ui::LayerSurface> surface_layer_;
+};
+
+TEST_F(DelegatedFrameHostBFCacheTest,
+       DidEnterBackForwardCacheClearsPrimarySurfaceAndRestoresFallback) {
+  auto* dfh = delegated_frame_host();
+  const auto embed_token = base::UnguessableToken::Create();
+  const viz::LocalSurfaceId lsid1(1, 1, embed_token);
+  const viz::LocalSurfaceId lsid2(2, 1, embed_token);
+  const viz::SurfaceId sid1(dfh->frame_sink_id(), lsid1);
+  const viz::SurfaceId sid2(dfh->frame_sink_id(), lsid2);
+
+  ShowAndNavigate(lsid1);
+  ASSERT_TRUE(dfh->HasPrimarySurface());
+  EXPECT_THAT(GetPendingSurfaceRanges(),
+              testing::ElementsAre(viz::SurfaceRange(std::nullopt, sid1)));
+
+  HideAndEnterBFCache();
+  EXPECT_FALSE(dfh->HasPrimarySurface());
+  EXPECT_TRUE(GetPendingSurfaceRanges().empty());
+  EXPECT_TRUE(dfh->HasSavedFrame());
+  EXPECT_EQ(dfh->GetCurrentSurfaceId(), sid1);
+  EXPECT_EQ(dfh->GetBFCacheFallbackSurfaceIdForTesting(), sid1);
+  EXPECT_TRUE(dfh->CanCopyFromCompositingSurface());
+
+  // Restoring from BFCache re-embeds the new primary surface with the cached
+  // BFCache surface as fallback.
+  is_visible_ = true;
+  dfh->WasShown(lsid2, gfx::Size(100, 100), std::nullopt);
+  EXPECT_TRUE(dfh->HasPrimarySurface());
+  ASSERT_TRUE(surface_layer_->GetSurfaceId());
+  EXPECT_EQ(*surface_layer_->GetSurfaceId(), sid2);
+  EXPECT_EQ(dfh->GetFallbackSurfaceIdForTesting(), sid1);
+  EXPECT_THAT(GetPendingSurfaceRanges(),
+              testing::ElementsAre(viz::SurfaceRange(sid1, sid2)));
+}
+
+TEST_F(DelegatedFrameHostBFCacheTest,
+       ResizeWhileInBFCacheDoesNotReEmbedAndClearsFallback) {
+  auto* dfh = delegated_frame_host();
+  const auto embed_token = base::UnguessableToken::Create();
+  const viz::LocalSurfaceId lsid1(1, 1, embed_token);
+  const viz::LocalSurfaceId lsid2(2, 1, embed_token);
+  const viz::SurfaceId sid2(dfh->frame_sink_id(), lsid2);
+
+  ShowAndNavigate(lsid1, gfx::Size(100, 100));
+  HideAndEnterBFCache();
+  ASSERT_FALSE(dfh->HasPrimarySurface());
+  ASSERT_TRUE(GetPendingSurfaceRanges().empty());
+
+  // Resize while hidden in BFCache: advances oldest_acceptable_fallback and
+  // clears bfcache_fallback_, without re-registering any SurfaceRange.
+  dfh->EmbedSurface(lsid2, gfx::Size(200, 150),
+                    cc::DeadlinePolicy::UseDefaultDeadline());
+  EXPECT_FALSE(dfh->HasPrimarySurface());
+  EXPECT_TRUE(GetPendingSurfaceRanges().empty());
+  EXPECT_FALSE(dfh->GetBFCacheFallbackSurfaceIdForTesting().is_valid());
+  EXPECT_EQ(dfh->GetFallbackSurfaceIdForTesting(), sid2);
+
+  // Restoring re-embeds at the new size with fallback at lsid2.
+  is_visible_ = true;
+  dfh->WasShown(lsid2, gfx::Size(200, 150), std::nullopt);
+  EXPECT_TRUE(dfh->HasPrimarySurface());
+  ASSERT_TRUE(surface_layer_->GetSurfaceId());
+  EXPECT_EQ(*surface_layer_->GetSurfaceId(), sid2);
+  EXPECT_EQ(dfh->GetFallbackSurfaceIdForTesting(), sid2);
+  EXPECT_THAT(GetPendingSurfaceRanges(),
+              testing::ElementsAre(viz::SurfaceRange(sid2, sid2)));
+}
+
+TEST_F(DelegatedFrameHostBFCacheTest,
+       EvictWhileInBFCacheSkipsStaleContentCopyAndEvictsInViz) {
+  auto* dfh = delegated_frame_host();
+  const auto embed_token = base::UnguessableToken::Create();
+  const viz::LocalSurfaceId lsid1(1, 1, embed_token);
+  const viz::SurfaceId sid1(dfh->frame_sink_id(), lsid1);
+
+  ShowAndNavigate(lsid1);
+  HideAndEnterBFCache();
+  ASSERT_FALSE(dfh->HasPrimarySurface());
+  ASSERT_TRUE(dfh->HasSavedFrame());
+
+  // Even when ShouldShowStaleContentOnEviction returns true (CrOS), eviction
+  // skips the stale-content copy because HasPrimarySurface() is false.
+  EXPECT_CALL(mock_client_, ShouldShowStaleContentOnEviction)
+      .WillOnce(testing::Return(true));
+  EXPECT_CALL(mock_client_, InvalidateLocalSurfaceIdOnEviction).Times(1);
+
+  static_cast<viz::FrameEvictorClient*>(dfh)->EvictDelegatedFrame({sid1});
+  EXPECT_EQ(DelegatedFrameHost::FrameEvictionState::kNotStarted,
+            dfh->frame_eviction_state());
+  EXPECT_EQ(std::nullopt, image_transport_factory_->frame_sink_manager()
+                              .TakeLastRequestSurfaceId());
+  EXPECT_THAT(image_transport_factory_->frame_sink_manager()
+                  .TakeLastEvictedSurfaceIds(),
+              testing::ElementsAre(sid1));
+  EXPECT_FALSE(dfh->HasSavedFrame());
+}
+
+TEST_F(DelegatedFrameHostBFCacheTest,
+       DidEnterBackForwardCacheAfterPreCommitEmbedClearsPrimarySurface) {
+  auto* dfh = delegated_frame_host();
+  const auto embed_token = base::UnguessableToken::Create();
+  const viz::LocalSurfaceId lsid1(1, 1, embed_token);
+  const viz::LocalSurfaceId lsid2(2, 1, embed_token);
+  const viz::LocalSurfaceId lsid3(3, 1, embed_token);
+  const viz::SurfaceId sid1(dfh->frame_sink_id(), lsid1);
+  const viz::SurfaceId sid2(dfh->frame_sink_id(), lsid2);
+  const viz::SurfaceId sid3(dfh->frame_sink_id(), lsid3);
+
+  ShowAndNavigate(lsid1);
+  dfh->ResetFallbackToFirstNavigationSurface();
+  ASSERT_EQ(dfh->GetFallbackSurfaceIdForTesting(), sid1);
+
+  // Simulate an EmbedSurface() arriving between DidNavigateMainFramePreCommit()
+  // and DidEnterBackForwardCache() (e.g., Hi-DPI capture or resize).
+  dfh->DidNavigateMainFramePreCommit();
+  dfh->EmbedSurface(lsid2, gfx::Size(100, 100),
+                    cc::DeadlinePolicy::UseDefaultDeadline());
+  is_visible_ = false;
+  dfh->WasHidden(DelegatedFrameHost::HiddenCause::kOther);
+  dfh->DidEnterBackForwardCache();
+
+  EXPECT_FALSE(dfh->HasPrimarySurface());
+  EXPECT_TRUE(GetPendingSurfaceRanges().empty());
+  EXPECT_EQ(dfh->GetCurrentSurfaceId(), sid2);
+  EXPECT_FALSE(dfh->GetBFCacheFallbackSurfaceIdForTesting().is_valid());
+  EXPECT_EQ(dfh->GetFallbackSurfaceIdForTesting(), sid1);
+
+  // Restoring re-embeds the new primary surface while preserving fallback.
+  is_visible_ = true;
+  dfh->WasShown(lsid3, gfx::Size(100, 100), std::nullopt);
+  EXPECT_TRUE(dfh->HasPrimarySurface());
+  ASSERT_TRUE(surface_layer_->GetSurfaceId());
+  EXPECT_EQ(*surface_layer_->GetSurfaceId(), sid3);
+  EXPECT_EQ(dfh->GetFallbackSurfaceIdForTesting(), sid1);
+  EXPECT_THAT(GetPendingSurfaceRanges(),
+              testing::ElementsAre(viz::SurfaceRange(sid1, sid3)));
 }
 
 }  // namespace content

@@ -8,6 +8,7 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/command_line.h"
 #include "base/functional/bind.h"
@@ -27,6 +28,7 @@
 #include "build/build_config.h"
 #include "cc/slim/layer_tree.h"
 #include "cc/slim/surface_layer.h"
+#include "components/viz/client/frame_eviction_manager.h"
 #include "components/viz/common/features.h"
 #include "components/viz/common/frame_sinks/copy_output_result.h"
 #include "content/browser/gpu/compositor_util.h"
@@ -100,6 +102,10 @@
 #include "ui/compositor/compositor.h"
 #include "ui/compositor/layer_test_api.h"
 #include "ui/compositor/recyclable_compositor_mac.h"
+#endif
+
+#if BUILDFLAG(IS_WIN)
+#include "ui/base/ui_base_features.h"
 #endif
 
 namespace content {
@@ -746,26 +752,62 @@ viz::SurfaceId GetBFCacheFallbackSurfaceId(RenderWidgetHostView* view) {
 }
 
 class BFCachedRenderWidgetHostViewBrowserTest
-    : public NoCompositingRenderWidgetHostViewBrowserTest {
+    : public NoCompositingRenderWidgetHostViewBrowserTest
+#if !BUILDFLAG(IS_ANDROID)
+    ,
+      public testing::WithParamInterface<bool>
+#endif
+{
  public:
   BFCachedRenderWidgetHostViewBrowserTest() {
     std::vector<base::test::FeatureRefAndParams> enabled_features =
         GetDefaultEnabledBackForwardCacheFeaturesForTesting(
             /*ignore_outstanding_network_request=*/false);
-
-    scoped_feature_list_.InitWithFeaturesAndParameters(
-        enabled_features,
-        GetDefaultDisabledBackForwardCacheFeaturesForTesting());
+    std::vector<base::test::FeatureRef> disabled_features =
+        GetDefaultDisabledBackForwardCacheFeaturesForTesting();
+#if !BUILDFLAG(IS_ANDROID)
+    if (ClearSurfaceOnEnterBFCache()) {
+      enabled_features.push_back(
+          {::features::kClearSurfaceOnEnterBackForwardCache, {}});
+#if BUILDFLAG(IS_MAC)
+      enabled_features.push_back({kBrowserCompositorMacRespectHiddenState, {}});
+#endif
+    } else {
+      disabled_features.push_back(
+          ::features::kClearSurfaceOnEnterBackForwardCache);
+    }
+#endif  // !BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_WIN)
+    // Native window occlusion is calculated asynchronously on Windows; if the
+    // shell window becomes occluded by a parallel test window,
+    // DelegatedFrameHost::WasHidden(kOccluded) returns early without unlocking
+    // the frame in FrameEvictionManager.
+    disabled_features.push_back(::features::kCalculateNativeWinOcclusion);
+#endif
+    scoped_feature_list_.InitWithFeaturesAndParameters(enabled_features,
+                                                       disabled_features);
   }
   ~BFCachedRenderWidgetHostViewBrowserTest() override = default;
+
+#if !BUILDFLAG(IS_ANDROID)
+  bool ClearSurfaceOnEnterBFCache() const { return GetParam(); }
+#endif
 
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 }  // namespace
 
-IN_PROC_BROWSER_TEST_F(BFCachedRenderWidgetHostViewBrowserTest,
-                       BFCacheRestoredPageHasNewLocalSurfaceId) {
+#if BUILDFLAG(IS_ANDROID)
+// Keep Android non-parameterized until Android support is implemented so the
+// pre-existing Android tests are not renamed.
+#define BFCACHE_BROWSER_TEST IN_PROC_BROWSER_TEST_F
+#else
+#define BFCACHE_BROWSER_TEST IN_PROC_BROWSER_TEST_P
+#endif
+
+BFCACHE_BROWSER_TEST(BFCachedRenderWidgetHostViewBrowserTest,
+                     BFCacheRestoredPageHasNewLocalSurfaceId) {
   ASSERT_TRUE(embedded_test_server()->Start());
   ASSERT_TRUE(
       NavigateToURL(shell(), embedded_test_server()->GetURL("/title1.html")));
@@ -803,6 +845,14 @@ IN_PROC_BROWSER_TEST_F(BFCachedRenderWidgetHostViewBrowserTest,
       GetCurrentSurfaceIdOnDelegatedFrameHost(rfh1->GetView());
   ASSERT_TRUE(id_after_cached.is_valid());
   ASSERT_EQ(id_before_cached, id_after_cached);
+#if !BUILDFLAG(IS_ANDROID)
+  if (ClearSurfaceOnEnterBFCache()) {
+    EXPECT_FALSE(GetDelegatedFrameHost(rfh1->GetView())->HasPrimarySurface());
+  } else if (viz::FrameEvictionManager::GetInstance()
+                 ->GetMaxNumberOfSavedFrames() > 1u) {
+    EXPECT_TRUE(GetDelegatedFrameHost(rfh1->GetView())->HasPrimarySurface());
+  }
+#endif
   // We shouldn't have a pre navigation ID. This is only used temporarily to
   // preserve the page's primary ID before it enters BFCache. It is reset after
   // the page enters the BFCache.
@@ -812,6 +862,9 @@ IN_PROC_BROWSER_TEST_F(BFCachedRenderWidgetHostViewBrowserTest,
 
   // Restore `rfh1` from BFCache.
   ASSERT_TRUE(HistoryGoBack(shell()->web_contents()));
+#if !BUILDFLAG(IS_ANDROID)
+  EXPECT_TRUE(GetDelegatedFrameHost(rfh1->GetView())->HasPrimarySurface());
+#endif
 
   const auto id_after_restore =
       GetCurrentSurfaceIdOnDelegatedFrameHost(rfh1->GetView());
@@ -851,7 +904,7 @@ IN_PROC_BROWSER_TEST_F(BFCachedRenderWidgetHostViewBrowserTest,
 // BFCache. The net effect is that we will NOT be using the last surface as
 // the fallback for BFCache activation because resizing always regenerates a
 // new ID as the fallback.
-IN_PROC_BROWSER_TEST_F(
+BFCACHE_BROWSER_TEST(
     BFCachedRenderWidgetHostViewBrowserTest,
     MAYBE_BFCachedPageResizedWhileHiddenShouldNotHavePreservedFallback) {
   ASSERT_TRUE(embedded_test_server()->Start());
@@ -894,6 +947,9 @@ IN_PROC_BROWSER_TEST_F(
   auto view_bounds = shell()->web_contents()->GetViewBounds();
   view_bounds.set_height(view_bounds.height() / 2);
   shell()->web_contents()->Resize(view_bounds);
+  if (ClearSurfaceOnEnterBFCache()) {
+    EXPECT_FALSE(GetDelegatedFrameHost(rfh1->GetView())->HasPrimarySurface());
+  }
 #endif
 
   // Restore `rfh1` from BFCache.
@@ -913,8 +969,8 @@ IN_PROC_BROWSER_TEST_F(
 }
 
 // Same as above, except that the resize operation is a no-op.
-IN_PROC_BROWSER_TEST_F(BFCachedRenderWidgetHostViewBrowserTest,
-                       BFCachedPageNoopResizedWhileHiddenHasPreservedFallback) {
+BFCACHE_BROWSER_TEST(BFCachedRenderWidgetHostViewBrowserTest,
+                     BFCachedPageNoopResizedWhileHiddenHasPreservedFallback) {
   ASSERT_TRUE(embedded_test_server()->Start());
   ASSERT_TRUE(
       NavigateToURL(shell(), embedded_test_server()->GetURL("/title1.html")));
@@ -980,8 +1036,8 @@ IN_PROC_BROWSER_TEST_F(BFCachedRenderWidgetHostViewBrowserTest,
   }
 }
 
-IN_PROC_BROWSER_TEST_F(BFCachedRenderWidgetHostViewBrowserTest,
-                       BFCachedViewShouldNotBeEvicted) {
+BFCACHE_BROWSER_TEST(BFCachedRenderWidgetHostViewBrowserTest,
+                     BFCachedViewShouldNotBeEvicted) {
   ASSERT_TRUE(embedded_test_server()->Start());
   ASSERT_TRUE(
       NavigateToURL(shell(), embedded_test_server()->GetURL("/title1.html")));
@@ -1033,8 +1089,8 @@ IN_PROC_BROWSER_TEST_F(BFCachedRenderWidgetHostViewBrowserTest,
 
 // Tests that if a page is evicted from BFCache, it notifies the
 // DelegatedFrameHost{Android} to clear all the BFCached states.
-IN_PROC_BROWSER_TEST_F(BFCachedRenderWidgetHostViewBrowserTest,
-                       EvictedPageShouldNotifyDelegatedFrameHost) {
+BFCACHE_BROWSER_TEST(BFCachedRenderWidgetHostViewBrowserTest,
+                     EvictedPageShouldNotifyDelegatedFrameHost) {
   ASSERT_TRUE(embedded_test_server()->Start());
   ASSERT_TRUE(
       NavigateToURL(shell(), embedded_test_server()->GetURL("/title1.html")));
@@ -1061,6 +1117,61 @@ IN_PROC_BROWSER_TEST_F(BFCachedRenderWidgetHostViewBrowserTest,
   EXPECT_EQ(bfcache_fallback_after_eviction.local_surface_id(),
             viz::LocalSurfaceId());
 }
+
+#undef BFCACHE_BROWSER_TEST
+
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+IN_PROC_BROWSER_TEST_P(BFCachedRenderWidgetHostViewBrowserTest,
+                       EvictWhileInBFCacheAndRestore) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(
+      NavigateToURL(shell(), embedded_test_server()->GetURL("/title1.html")));
+  RenderFrameHostWrapper rfh1(shell()->web_contents()->GetPrimaryMainFrame());
+  ASSERT_TRUE(GetDelegatedFrameHost(rfh1->GetView())->HasPrimarySurface());
+
+  ASSERT_TRUE(
+      NavigateToURL(shell(), embedded_test_server()->GetURL("/title2.html")));
+  ASSERT_TRUE(
+      static_cast<RenderFrameHostImpl*>(rfh1.get())->IsInBackForwardCache());
+  const auto id2_primary = GetCurrentSurfaceIdOnDelegatedFrameHost(
+      shell()->web_contents()->GetPrimaryMainFrame()->GetView());
+  DelegatedFrameHost* dfh1 = GetDelegatedFrameHost(rfh1->GetView());
+  if (ClearSurfaceOnEnterBFCache()) {
+    EXPECT_FALSE(dfh1->HasPrimarySurface());
+  }
+
+  // Purge all unlocked frames while rfh1 is in BFCache.
+  viz::FrameEvictionManager::GetInstance()->PurgeAllUnlockedFrames();
+  EXPECT_FALSE(dfh1->HasSavedFrame());
+  EXPECT_FALSE(dfh1->HasPrimarySurface());
+
+  // Prevent the 4s new-content rendering timeout from expiring on slow bots
+  // before HistoryGoBack() finishes.
+  const bool had_fallback_before_restore = dfh1->HasFallbackSurface();
+  RenderWidgetHostImpl::From(rfh1->GetView()->GetRenderWidgetHost())
+      ->SetNewContentRenderingTimeoutForTesting(base::TimeDelta::Max());
+
+  // Restoring the evicted BFCache entry re-embeds a primary surface and uses
+  // title2's surface as paint-holding fallback when no fallback was already
+  // set before eviction.
+  ASSERT_TRUE(HistoryGoBack(shell()->web_contents()));
+  EXPECT_TRUE(dfh1->HasPrimarySurface());
+  EXPECT_TRUE(dfh1->HasSavedFrame());
+  if (!had_fallback_before_restore) {
+    EXPECT_EQ(GetFallbackSurfaceId(rfh1->GetView()),
+              id2_primary.ToSmallestId());
+  }
+}
+#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+
+#if !BUILDFLAG(IS_ANDROID)
+INSTANTIATE_TEST_SUITE_P(All,
+                         BFCachedRenderWidgetHostViewBrowserTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "ClearSurface" : "KeepSurface";
+                         });
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 // Tests that if a pending commit attempts to swap from a RenderFrameHost which
 // has no Fallback Surface, that we clear pre-existing ones in a

@@ -18,6 +18,7 @@
 #include <string>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 #include "base/apple/foundation_util.h"
 #include "base/apple/scoped_cftyperef.h"
@@ -25,6 +26,7 @@
 #import "base/apple/scoped_objc_class_swizzler.h"
 #include "base/auto_reset.h"
 #include "base/command_line.h"
+#include "base/containers/flat_set.h"
 #include "base/containers/queue.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -43,13 +45,18 @@
 #include "base/test/simple_test_tick_clock.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
+#include "cc/trees/commit_state.h"
+#include "cc/trees/layer_tree_host.h"
 #include "components/viz/client/frame_eviction_manager.h"
 #include "components/viz/common/features.h"
 #include "components/viz/common/surfaces/child_local_surface_id_allocator.h"
+#include "components/viz/common/surfaces/surface_id.h"
+#include "components/viz/common/surfaces/surface_range.h"
 #import "content/app_shim_remote_cocoa/render_widget_host_view_cocoa.h"
 #include "content/browser/compositor/image_transport_factory.h"
 #include "content/browser/gpu/compositor_util.h"
 #include "content/browser/renderer_host/browser_compositor_view_mac.h"
+#include "content/browser/renderer_host/delegated_frame_host.h"
 #include "content/browser/renderer_host/frame_token_message_queue.h"
 #include "content/browser/renderer_host/frame_tree.h"
 #include "content/browser/renderer_host/input/motion_event_web.h"
@@ -90,6 +97,7 @@
 #import "ui/base/test/cocoa_helper.h"
 #import "ui/base/test/scoped_fake_nswindow_focus.h"
 #include "ui/base/ui_base_features.h"
+#include "ui/compositor/compositor.h"
 #include "ui/compositor/layer_solid_color.h"
 #include "ui/compositor/recyclable_compositor_mac.h"
 #include "ui/events/base_event_utils.h"
@@ -3585,10 +3593,16 @@ TEST_F(RenderWidgetHostViewMacTest, GetFirstRectForRangeClamped) {
 class RenderWidgetHostViewMacFrameEvictionTest
     : public RenderWidgetHostViewMacTest {
  public:
-  RenderWidgetHostViewMacFrameEvictionTest() {
-    feature_list_.InitWithFeatures({::features::kHideDelegatedFrameHostMac,
-                                    kBrowserCompositorMacRespectHiddenState},
-                                   {});
+  RenderWidgetHostViewMacFrameEvictionTest()
+      : RenderWidgetHostViewMacFrameEvictionTest(
+            {::features::kHideDelegatedFrameHostMac,
+             kBrowserCompositorMacRespectHiddenState},
+            {}) {}
+
+  RenderWidgetHostViewMacFrameEvictionTest(
+      const std::vector<base::test::FeatureRef>& enabled_features,
+      const std::vector<base::test::FeatureRef>& disabled_features) {
+    feature_list_.InitWithFeatures(enabled_features, disabled_features);
   }
 
   void SetUp() override {
@@ -3617,6 +3631,13 @@ class RenderWidgetHostViewMacFrameEvictionTest
   }
 
  protected:
+  base::flat_set<viz::SurfaceRange> GetPendingSurfaceRanges() const {
+    return compositor_->compositor()
+        ->host_for_testing()
+        ->pending_commit_state()
+        ->SurfaceRanges();
+  }
+
   void PurgeUnlockedFrames() {
     // `mock_owner_delegate_` is a StubRenderWidgetHostOwnerDelegate, not a
     // RenderViewHostImpl, so clear it while FrameEvictionManager queries
@@ -3780,6 +3801,95 @@ TEST_F(RenderWidgetHostViewMacFrameEvictionTest,
             locked_before - 1);
   EXPECT_EQ(eviction_manager->GetUnlockedFramesCountForTesting(),
             unlocked_before + 1);
+}
+
+class RenderWidgetHostViewMacBFCacheTest
+    : public RenderWidgetHostViewMacFrameEvictionTest {
+ public:
+  RenderWidgetHostViewMacBFCacheTest()
+      : RenderWidgetHostViewMacFrameEvictionTest(
+            {::features::kHideDelegatedFrameHostMac,
+             kBrowserCompositorMacRespectHiddenState,
+             ::features::kClearSurfaceOnEnterBackForwardCache},
+            {}) {}
+};
+
+TEST_F(RenderWidgetHostViewMacBFCacheTest,
+       BFCacheViewRemainsClearedAcrossTabSwitchAndResize) {
+  auto* dfh = rwhv_mac_->BrowserCompositor()->GetDelegatedFrameHost();
+  auto* eviction_manager = viz::FrameEvictionManager::GetInstance();
+  const viz::SurfaceId id_before_cached = dfh->GetCurrentSurfaceId();
+  const size_t locked_before =
+      eviction_manager->GetLockedFramesCountForTesting();
+  const size_t unlocked_before =
+      eviction_manager->GetUnlockedFramesCountForTesting();
+  ASSERT_TRUE(id_before_cached.is_valid());
+  ASSERT_GE(locked_before, 1u);
+  ASSERT_FALSE(GetPendingSurfaceRanges().empty());
+
+  rwhv_mac_->OnOldViewDidNavigatePreCommit();
+  rwhv_mac_->Hide();
+  rwhv_mac_->DidEnterBackForwardCache();
+  EXPECT_FALSE(dfh->HasPrimarySurface());
+  EXPECT_TRUE(GetPendingSurfaceRanges().empty());
+  EXPECT_TRUE(rwhv_mac_->HasSavedCompositorFrame());
+  EXPECT_EQ(dfh->GetCurrentSurfaceId(), id_before_cached);
+  EXPECT_EQ(dfh->GetBFCacheFallbackSurfaceIdForTesting(), id_before_cached);
+
+  // Tab switch away and back (detaching/reattaching parent_ui_layer_) and
+  // resizing while in BFCache must keep the primary surface cleared and the
+  // frame unlocked.
+  rwhv_mac_->SetParentUiLayer(nullptr);
+  rwhv_mac_->SetParentUiLayer(parent_layer_.get());
+  EXPECT_FALSE(dfh->HasPrimarySurface());
+  EXPECT_TRUE(GetPendingSurfaceRanges().empty());
+  EXPECT_EQ(eviction_manager->GetLockedFramesCountForTesting(),
+            locked_before - 1);
+  EXPECT_EQ(eviction_manager->GetUnlockedFramesCountForTesting(),
+            unlocked_before + 1);
+
+  rwhv_mac_->SetBounds(gfx::Rect(0, 0, 500, 400));
+  EXPECT_FALSE(dfh->HasPrimarySurface());
+  EXPECT_TRUE(GetPendingSurfaceRanges().empty());
+  EXPECT_FALSE(dfh->GetBFCacheFallbackSurfaceIdForTesting().is_valid());
+  EXPECT_EQ(eviction_manager->GetLockedFramesCountForTesting(),
+            locked_before - 1);
+  EXPECT_EQ(eviction_manager->GetUnlockedFramesCountForTesting(),
+            unlocked_before + 1);
+
+  // Showing the view re-embeds and re-locks the frame.
+  rwhv_mac_->ShowWithVisibility(PageVisibilityState::kVisible);
+  EXPECT_TRUE(dfh->HasPrimarySurface());
+  EXPECT_FALSE(GetPendingSurfaceRanges().empty());
+  EXPECT_EQ(eviction_manager->GetLockedFramesCountForTesting(), locked_before);
+  EXPECT_EQ(eviction_manager->GetUnlockedFramesCountForTesting(),
+            unlocked_before);
+}
+
+class RenderWidgetHostViewMacBFCacheWithoutRespectHiddenStateTest
+    : public RenderWidgetHostViewMacFrameEvictionTest {
+ public:
+  RenderWidgetHostViewMacBFCacheWithoutRespectHiddenStateTest()
+      : RenderWidgetHostViewMacFrameEvictionTest(
+            {::features::kHideDelegatedFrameHostMac,
+             ::features::kClearSurfaceOnEnterBackForwardCache},
+            {kBrowserCompositorMacRespectHiddenState}) {}
+};
+
+TEST_F(RenderWidgetHostViewMacBFCacheWithoutRespectHiddenStateTest,
+       BFCacheEntryNoOpsWithoutRespectHiddenState) {
+  auto* dfh = rwhv_mac_->BrowserCompositor()->GetDelegatedFrameHost();
+  ASSERT_TRUE(dfh->HasPrimarySurface());
+
+  // Without kBrowserCompositorMacRespectHiddenState, an attached view still
+  // reports DelegatedFrameHostIsVisible() == true, so DidEnterBackForwardCache
+  // must leave the primary surface intact rather than entering a mixed state.
+  rwhv_mac_->OnOldViewDidNavigatePreCommit();
+  rwhv_mac_->Hide();
+  rwhv_mac_->DidEnterBackForwardCache();
+
+  EXPECT_TRUE(dfh->HasPrimarySurface());
+  EXPECT_FALSE(GetPendingSurfaceRanges().empty());
 }
 
 class RenderWidgetHostViewMacDragPressTest
