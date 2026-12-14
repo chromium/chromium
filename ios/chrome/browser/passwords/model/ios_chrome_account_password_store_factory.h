@@ -6,6 +6,7 @@
 #define IOS_CHROME_BROWSER_PASSWORDS_MODEL_IOS_CHROME_ACCOUNT_PASSWORD_STORE_FACTORY_H_
 
 #import "base/memory/scoped_refptr.h"
+#import "components/password_manager/core/browser/password_store/password_store_context_tracker.h"
 #import "components/password_manager/core/browser/password_store/password_store_interface.h"
 #import "ios/chrome/browser/shared/model/profile/typed_refcounted_profile_keyed_service_factory_ios.h"
 
@@ -18,11 +19,20 @@ class IOSChromeAccountPasswordStoreFactory final
           RejectImplicitAccessIfIncognito> {
  public:
   explicit IOSChromeAccountPasswordStoreFactory(PassKey key);
+  ~IOSChromeAccountPasswordStoreFactory() override;
 
  private:
   // ProfileKeyedServiceFactoryIOS:
   scoped_refptr<RefcountedKeyedService> BuildServiceInstanceFor(
       ProfileIOS& profile) const final;
+
+  // KeyedServiceTemplatedFactory:
+  void ContextShutdown(void* context) override;
+  void ContextDestroyed(void* context) override;
+
+  // TODO(crbug.com/595110688): Remove once PasswordStoreInterface is a
+  // KeyedService.
+  password_manager::PasswordStoreContextTracker context_tracker_;
 };
 
 #endif  // IOS_CHROME_BROWSER_PASSWORDS_MODEL_IOS_CHROME_ACCOUNT_PASSWORD_STORE_FACTORY_H_

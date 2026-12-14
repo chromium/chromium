@@ -269,8 +269,10 @@ source_set("features") {
 source_set("unit_tests") {
   testonly = true
   sources = [
+    "ios_chrome_account_password_store_factory_unittest.mm",
     "ios_chrome_password_check_manager_unittest.mm",
     "ios_chrome_password_manager_client_unittest.mm",
+    "ios_chrome_profile_password_store_factory_unittest.mm",
     "ios_chrome_shared_password_controller_unittest.mm",
     "password_checkup_utils_unittest.mm",
     "password_controller_js_unittest.mm",

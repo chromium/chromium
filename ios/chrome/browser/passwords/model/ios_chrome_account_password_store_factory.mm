@@ -38,6 +38,9 @@ IOSChromeAccountPasswordStoreFactory::IOSChromeAccountPasswordStoreFactory(
   DependsOn(IOSChromeAffiliationServiceFactory::GetInstance());
 }
 
+IOSChromeAccountPasswordStoreFactory::~IOSChromeAccountPasswordStoreFactory() =
+    default;
+
 scoped_refptr<RefcountedKeyedService>
 IOSChromeAccountPasswordStoreFactory::BuildServiceInstanceFor(
     ProfileIOS& profile) const {
@@ -63,4 +66,23 @@ IOSChromeAccountPasswordStoreFactory::BuildServiceInstanceFor(
   password_affiliation_adapter->RegisterPasswordStore(password_store.get());
   affiliation_service->RegisterSource(std::move(password_affiliation_adapter));
   return password_store;
+}
+
+void IOSChromeAccountPasswordStoreFactory::ContextShutdown(void* context) {
+  ProfileIOS* profile = static_cast<ProfileIOS*>(context);
+  // Off-the-record profiles are redirected to the original profile's store,
+  // which is tracked through the original profile.
+  if (!profile->IsOffTheRecord()) {
+    context_tracker_.OnContextShutdown(
+        context,
+        GetServiceForProfileAs<password_manager::PasswordStoreInterface>(
+            *profile, /*create=*/false)
+            .get());
+  }
+  RefcountedProfileKeyedServiceFactoryIOS::ContextShutdown(context);
+}
+
+void IOSChromeAccountPasswordStoreFactory::ContextDestroyed(void* context) {
+  context_tracker_.OnContextDestroyed(context);
+  RefcountedProfileKeyedServiceFactoryIOS::ContextDestroyed(context);
 }

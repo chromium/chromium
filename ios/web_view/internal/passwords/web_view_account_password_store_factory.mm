@@ -98,4 +98,23 @@ bool WebViewAccountPasswordStoreFactory::ServiceIsNULLWhileTesting() const {
   return true;
 }
 
+void WebViewAccountPasswordStoreFactory::BrowserStateShutdown(
+    web::BrowserState* context) {
+  // Only track the browser state that owns the store, not the ones redirected
+  // to it.
+  if (GetBrowserStateToUse(context) == context) {
+    context_tracker_.OnContextShutdown(
+        context,
+        static_cast<password_manager::PasswordStoreInterface*>(
+            GetServiceForBrowserState(context, /*create=*/false).get()));
+  }
+  RefcountedBrowserStateKeyedServiceFactory::BrowserStateShutdown(context);
+}
+
+void WebViewAccountPasswordStoreFactory::BrowserStateDestroyed(
+    web::BrowserState* context) {
+  context_tracker_.OnContextDestroyed(context);
+  RefcountedBrowserStateKeyedServiceFactory::BrowserStateDestroyed(context);
+}
+
 }  // namespace ios_web_view

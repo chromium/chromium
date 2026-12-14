@@ -9,6 +9,7 @@
 #include "base/no_destructor.h"
 #include "components/keyed_service/core/service_access_type.h"
 #include "components/keyed_service/ios/refcounted_browser_state_keyed_service_factory.h"
+#include "components/password_manager/core/browser/password_store/password_store_context_tracker.h"
 #include "components/password_manager/core/browser/password_store/password_store_interface.h"
 #include "ios/web_view/internal/web_view_browser_state.h"
 
@@ -42,6 +43,12 @@ class WebViewAccountPasswordStoreFactory
   web::BrowserState* GetBrowserStateToUse(
       web::BrowserState* context) const override;
   bool ServiceIsNULLWhileTesting() const override;
+  void BrowserStateShutdown(web::BrowserState* context) override;
+  void BrowserStateDestroyed(web::BrowserState* context) override;
+
+  // TODO(crbug.com/595110688): Remove once PasswordStoreInterface is a
+  // KeyedService.
+  password_manager::PasswordStoreContextTracker context_tracker_;
 };
 
 }  // namespace ios_web_view
