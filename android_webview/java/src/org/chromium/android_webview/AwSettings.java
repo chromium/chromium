@@ -248,6 +248,7 @@ public class AwSettings {
     private boolean mHasEnrolledInstrumentEnabled = true;
     private final AwMediaIntegrityApiStatusConfig mIntegrityApiStatusConfig;
     private boolean mIncludeCookiesOnIntercept;
+    private boolean mWebSearchHandledByApp;
 
     private @WebauthnMode int mWebauthnMode = WebauthnMode.NONE;
 
@@ -2161,6 +2162,18 @@ public class AwSettings {
                 flushBackForwardCacheOnUiThreadLocked();
             }
             mDisabledMenuItems = menuItems;
+        }
+    }
+
+    public boolean isWebSearchHandledByApp() {
+        synchronized (mAwSettingsLock) {
+            return mWebSearchHandledByApp;
+        }
+    }
+
+    public void setWebSearchHandledByApp(boolean handledByApp) {
+        synchronized (mAwSettingsLock) {
+            mWebSearchHandledByApp = handledByApp;
         }
     }
 

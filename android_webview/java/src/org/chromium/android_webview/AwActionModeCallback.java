@@ -26,6 +26,7 @@ import org.chromium.content_public.browser.selection.ActionModeCallback;
 import org.chromium.content_public.browser.selection.ActionModeCallbackHelper;
 import org.chromium.content_public.browser.selection.SelectionMenuItem;
 import org.chromium.content_public.browser.selection.SelectionPopupController;
+import org.chromium.content_public.browser.selection.SelectionUtils;
 import org.chromium.ui.base.WindowAndroid.IntentCallback;
 
 /** A class that handles selection action mode for Android WebView. */
@@ -72,6 +73,9 @@ public class AwActionModeCallback extends ActionModeCallback implements IntentCa
     private boolean isWebSearchAvailable() {
         Intent intent = new Intent(Intent.ACTION_WEB_SEARCH);
         intent.putExtra(SearchManager.EXTRA_NEW_SEARCH, true);
+        if (mAwContents.getSettings().isWebSearchHandledByApp()) {
+            intent.setPackage(mAwContents.getProvidedContext().getPackageName());
+        }
         return !PackageManagerUtils.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
                 .isEmpty();
     }
@@ -92,6 +96,12 @@ public class AwActionModeCallback extends ActionModeCallback implements IntentCa
             return true;
         }
 
+        if (isWebSearchHandledByApp(item.getItemId())) {
+            webSearchInHostApp();
+            mode.finish();
+            return true;
+        }
+
         return mHelper.onActionItemClicked(mode, item);
     }
 
@@ -103,6 +113,14 @@ public class AwActionModeCallback extends ActionModeCallback implements IntentCa
             processText(item.intent);
             return true;
         }
+
+        if (isWebSearchHandledByApp(item.id)) {
+            webSearchInHostApp();
+            mSelectionPopupController.clearSelection();
+            if (closeMenu) mHelper.dismissMenu();
+            return true;
+        }
+
         return mHelper.onDropdownItemClicked(item, closeMenu);
     }
 
@@ -113,6 +131,19 @@ public class AwActionModeCallback extends ActionModeCallback implements IntentCa
 
     private boolean isProcessTextMenuItem(final int groupId) {
         return groupId == R.id.select_action_menu_text_processing_items;
+    }
+
+    private boolean isWebSearchHandledByApp(int itemId) {
+        return itemId == R.id.select_action_menu_web_search
+                && mAwContents.getSettings().isWebSearchHandledByApp();
+    }
+
+    private void webSearchInHostApp() {
+        RecordUserAction.record("MobileActionMode.WebSearch");
+        SelectionUtils.webSearch(
+                mAwContents.getProvidedContext(),
+                mHelper.getSelectedText(),
+                /* setPackage= */ true);
     }
 
     @Override
