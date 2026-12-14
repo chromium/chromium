@@ -104,6 +104,7 @@ class PasswordStore : public PasswordStoreInterface {
   base::CallbackListSubscription AddSyncEnabledOrDisabledCallback(
       base::RepeatingClosure sync_enabled_or_disabled_cb) override;
   PasswordStoreBackend* GetBackendForTesting() override;
+  void OnContextDestroyed() override;
 
  protected:
   friend class base::RefCountedThreadSafe<PasswordStore>;
@@ -193,6 +194,9 @@ class PasswordStore : public PasswordStoreInterface {
   // Caches the most recent reported actionable error so duplicate reports
   // with the exact same error are skipped.
   std::optional<ActionableError> last_reported_actionable_error_;
+
+  // Set by `OnContextDestroyed()`.
+  bool is_context_destroyed_ = false;
 };
 
 }  // namespace password_manager

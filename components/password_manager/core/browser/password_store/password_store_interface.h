@@ -202,6 +202,14 @@ class PasswordStoreInterface : public RefcountedKeyedService {
   // Tests only can retrieve the backend.
   virtual PasswordStoreBackend* GetBackendForTesting() = 0;
 
+  // Called by the factory that owns the store during the second phase of
+  // KeyedService shutdown, right before the factory releases its reference.
+  // Any call made to the store after this point comes from a component that
+  // outlives the profile.
+  // TODO(crbug.com/595110688): Remove once PasswordStoreInterface is a
+  // KeyedService.
+  virtual void OnContextDestroyed();
+
  protected:
   ~PasswordStoreInterface() override = default;
 };

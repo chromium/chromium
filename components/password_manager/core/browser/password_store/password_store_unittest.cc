@@ -1193,4 +1193,43 @@ TEST_F(PasswordStoreDelayedInitTest, GetAutofillableLogins) {
   RunUntilIdle();
 }
 
+TEST_F(PasswordStoreTest, RecordsRemainingObserversOnContextDestroyed) {
+  base::HistogramTester histogram_tester;
+  scoped_refptr<PasswordStore> store = CreatePasswordStore();
+  store->Init();
+  MockPasswordStoreObserver observer;
+  store->AddObserver(&observer);
+  store->ShutdownOnUIThread();
+
+  store->OnContextDestroyed();
+
+  histogram_tester.ExpectUniqueSample(
+      "PasswordManager.PasswordStore.HasObserversOnContextDestroyed", true, 1);
+  store->RemoveObserver(&observer);
+}
+
+TEST_F(PasswordStoreTest, ReportsUseAfterContextDestroyed) {
+  base::HistogramTester histogram_tester;
+  scoped_refptr<PasswordStore> store = CreatePasswordStore();
+  store->Init();
+  MockPasswordStoreObserver observer;
+  store->ShutdownOnUIThread();
+
+  // Calls between shutdown and context destruction are expected, e.g. from
+  // dependent services destroyed earlier in the second shutdown phase.
+  store->AddObserver(&observer);
+  store->RemoveObserver(&observer);
+  histogram_tester.ExpectTotalCount(
+      "PasswordManager.PasswordStore.UsedAfterContextDestroyed", 0);
+
+  store->OnContextDestroyed();
+  histogram_tester.ExpectUniqueSample(
+      "PasswordManager.PasswordStore.HasObserversOnContextDestroyed", false, 1);
+
+  store->AddObserver(&observer);
+  store->RemoveObserver(&observer);
+  histogram_tester.ExpectUniqueSample(
+      "PasswordManager.PasswordStore.UsedAfterContextDestroyed", true, 2);
+}
+
 }  // namespace password_manager

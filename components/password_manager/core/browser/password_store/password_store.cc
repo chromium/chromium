@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "base/barrier_callback.h"
+#include "base/debug/dump_without_crashing.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/location.h"
@@ -68,6 +69,19 @@ void ConsumerReplyConverter(base::WeakPtr<PasswordStoreConsumer> consumer,
   consumer->OnGetPasswordStoreResultsOrErrorFrom(store, std::move(result));
 }
 
+// Reports a call made to the store after `OnContextDestroyed()`. Such calls
+// come from components that outlive the profile and would become use-after-free
+// once the store is destroyed together with the profile.
+// TODO(crbug.com/595110688): Remove once PasswordStore is a KeyedService.
+// Callers check `PasswordStore::is_context_destroyed_` first, so that the
+// common path doesn't evaluate `base::Location::Current()`.
+void ReportUsedAfterContextDestroyed(
+    const base::Location& location = base::Location::Current()) {
+  base::UmaHistogramBoolean(
+      "PasswordManager.PasswordStore.UsedAfterContextDestroyed", true);
+  base::debug::DumpWithoutCrashing(location);
+}
+
 }  // namespace
 
 PasswordStore::PasswordStore(std::unique_ptr<PasswordStoreBackend> backend)
@@ -102,6 +116,9 @@ void PasswordStore::AddLogin(StoredCredential form,
 void PasswordStore::AddLogins(std::vector<StoredCredential> forms,
                               base::OnceClosure completion) {
   DCHECK(main_task_runner_->RunsTasksInCurrentSequence());
+  if (is_context_destroyed_) {
+    ReportUsedAfterContextDestroyed();
+  }
 
   if (!backend_) {
     return;  // Once the shutdown started, ignore new requests.
@@ -140,6 +157,9 @@ void PasswordStore::UpdateLogin(StoredCredential form,
 void PasswordStore::UpdateLogins(std::vector<StoredCredential> forms,
                                  base::OnceClosure completion) {
   DCHECK(main_task_runner_->RunsTasksInCurrentSequence());
+  if (is_context_destroyed_) {
+    ReportUsedAfterContextDestroyed();
+  }
 
   if (!backend_) {
     return;  // Once the shutdown started, ignore new requests.
@@ -173,6 +193,9 @@ void PasswordStore::UpdateLoginWithPrimaryKey(
     const StoredCredential& old_primary_key,
     base::OnceClosure completion) {
   DCHECK(main_task_runner_->RunsTasksInCurrentSequence());
+  if (is_context_destroyed_) {
+    ReportUsedAfterContextDestroyed();
+  }
   if (!backend_) {
     return;  // Once the shutdown started, ignore new requests.
   }
@@ -222,6 +245,9 @@ void PasswordStore::UpdateLoginWithPrimaryKey(
 void PasswordStore::RemoveLogin(const base::Location& location,
                                 const StoredCredential& form) {
   DCHECK(main_task_runner_->RunsTasksInCurrentSequence());
+  if (is_context_destroyed_) {
+    ReportUsedAfterContextDestroyed();
+  }
   if (!backend_) {
     return;  // Once the shutdown started, ignore new requests.
   }
@@ -246,6 +272,9 @@ void PasswordStore::RemoveLoginsCreatedBetween(
     base::Time delete_end,
     base::OnceCallback<void(bool)> completion) {
   DCHECK(main_task_runner_->RunsTasksInCurrentSequence());
+  if (is_context_destroyed_) {
+    ReportUsedAfterContextDestroyed();
+  }
   if (!backend_) {
     std::move(completion).Run(false);
     return;  // Once the shutdown started, ignore new requests.
@@ -273,6 +302,9 @@ void PasswordStore::DisableAutoSignInForOrigins(
     const base::RepeatingCallback<bool(const GURL&)>& origin_filter,
     base::OnceClosure completion) {
   DCHECK(main_task_runner_->RunsTasksInCurrentSequence());
+  if (is_context_destroyed_) {
+    ReportUsedAfterContextDestroyed();
+  }
   if (!backend_) {
     return;  // Once the shutdown started, ignore new requests.
   }
@@ -292,6 +324,9 @@ void PasswordStore::DisableAutoSignInForOrigins(
 void PasswordStore::Unblocklist(const PasswordFormDigest& form_digest,
                                 base::OnceClosure completion) {
   DCHECK(main_task_runner_->RunsTasksInCurrentSequence());
+  if (is_context_destroyed_) {
+    ReportUsedAfterContextDestroyed();
+  }
   if (!backend_) {
     return;  // Once the shutdown started, ignore new requests.
   }
@@ -315,6 +350,9 @@ void PasswordStore::Unblocklist(const PasswordFormDigest& form_digest,
 void PasswordStore::GetLogins(const PasswordFormDigest& form,
                               base::WeakPtr<PasswordStoreConsumer> consumer) {
   DCHECK(main_task_runner_->RunsTasksInCurrentSequence());
+  if (is_context_destroyed_) {
+    ReportUsedAfterContextDestroyed();
+  }
   if (!backend_) {
     return;  // Once the shutdown started, ignore new requests.
   }
@@ -334,6 +372,9 @@ void PasswordStore::GetLogins(const PasswordFormDigest& form,
 void PasswordStore::GetAutofillableLogins(
     base::WeakPtr<PasswordStoreConsumer> consumer) {
   DCHECK(main_task_runner_->RunsTasksInCurrentSequence());
+  if (is_context_destroyed_) {
+    ReportUsedAfterContextDestroyed();
+  }
   if (!backend_) {
     return;  // Once the shutdown started, ignore new requests.
   }
@@ -355,6 +396,9 @@ void PasswordStore::GetAutofillableLogins(
 void PasswordStore::GetAllLogins(
     base::WeakPtr<PasswordStoreConsumer> consumer) {
   DCHECK(main_task_runner_->RunsTasksInCurrentSequence());
+  if (is_context_destroyed_) {
+    ReportUsedAfterContextDestroyed();
+  }
   if (!backend_) {
     return;  // Once the shutdown started, ignore new requests.
   }
@@ -375,6 +419,9 @@ void PasswordStore::GetAllLogins(
 void PasswordStore::GetAllLoginsWithAffiliationAndBrandingInformation(
     base::WeakPtr<PasswordStoreConsumer> consumer) {
   DCHECK(main_task_runner_->RunsTasksInCurrentSequence());
+  if (is_context_destroyed_) {
+    ReportUsedAfterContextDestroyed();
+  }
   if (!backend_) {
     return;  // Once the shutdown started, ignore new requests.
   }
@@ -398,19 +445,31 @@ void PasswordStore::GetAllLoginsWithAffiliationAndBrandingInformation(
 }
 
 SmartBubbleStatsStore* PasswordStore::GetSmartBubbleStatsStore() {
+  if (is_context_destroyed_) {
+    ReportUsedAfterContextDestroyed();
+  }
   return backend_ ? backend_->GetSmartBubbleStatsStore() : nullptr;
 }
 
 void PasswordStore::AddObserver(Observer* observer) {
+  if (is_context_destroyed_) {
+    ReportUsedAfterContextDestroyed();
+  }
   observers_.AddObserver(observer);
 }
 
 void PasswordStore::RemoveObserver(Observer* observer) {
+  if (is_context_destroyed_) {
+    ReportUsedAfterContextDestroyed();
+  }
   observers_.RemoveObserver(observer);
 }
 
 ActionableError PasswordStore::GetError() const {
   DCHECK(main_task_runner_->RunsTasksInCurrentSequence());
+  if (is_context_destroyed_) {
+    ReportUsedAfterContextDestroyed();
+  }
   return backend_ ? backend_->GetError() : ActionableError::kInactionable;
 }
 
@@ -436,11 +495,17 @@ void PasswordStore::ShutdownOnUIThread() {
 
 std::unique_ptr<syncer::DataTypeControllerDelegate>
 PasswordStore::CreateSyncControllerDelegate() {
+  if (is_context_destroyed_) {
+    ReportUsedAfterContextDestroyed();
+  }
   return backend_ ? backend_->CreateSyncControllerDelegate() : nullptr;
 }
 
 void PasswordStore::OnSyncServiceInitialized(
     syncer::SyncService* sync_service) {
+  if (is_context_destroyed_) {
+    ReportUsedAfterContextDestroyed();
+  }
   if (backend_) {
     backend_->OnSyncServiceInitialized(sync_service);
   }
@@ -448,6 +513,9 @@ void PasswordStore::OnSyncServiceInitialized(
 
 base::CallbackListSubscription PasswordStore::AddSyncEnabledOrDisabledCallback(
     base::RepeatingClosure sync_enabled_or_disabled_cb) {
+  if (is_context_destroyed_) {
+    ReportUsedAfterContextDestroyed();
+  }
   DCHECK(sync_enabled_or_disabled_cbs_);
   return sync_enabled_or_disabled_cbs_->Add(
       std::move(sync_enabled_or_disabled_cb));
@@ -455,6 +523,14 @@ base::CallbackListSubscription PasswordStore::AddSyncEnabledOrDisabledCallback(
 
 PasswordStoreBackend* PasswordStore::GetBackendForTesting() {
   return backend_.get();
+}
+
+void PasswordStore::OnContextDestroyed() {
+  DCHECK(!main_task_runner_ || main_task_runner_->RunsTasksInCurrentSequence());
+  is_context_destroyed_ = true;
+  base::UmaHistogramBoolean(
+      "PasswordManager.PasswordStore.HasObserversOnContextDestroyed",
+      !observers_.empty());
 }
 
 PasswordStore::~PasswordStore() {

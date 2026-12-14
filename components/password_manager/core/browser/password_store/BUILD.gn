@@ -14,6 +14,7 @@ source_set("password_store_interface") {
     "password_store_change.h",
     "password_store_consumer.cc",
     "password_store_consumer.h",
+    "password_store_interface.cc",
     "password_store_interface.h",
     "password_store_util.cc",
     "password_store_util.h",

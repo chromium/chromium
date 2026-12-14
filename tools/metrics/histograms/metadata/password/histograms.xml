@@ -3324,6 +3324,19 @@ useful for Chirp alerts (go/crca-alerts). -->
   </summary>
 </histogram>
 
+<histogram name="PasswordManager.PasswordStore.HasObserversOnContextDestroyed"
+    enum="Boolean" expires_after="2027-12-31">
+  <owner>vsemeniuk@google.com</owner>
+  <owner>chrome-password-manager-metrics-alerts@google.com</owner>
+  <summary>
+    Whether a PasswordStore still had observers when its profile was destroyed.
+    Recorded once per store in the second phase of KeyedService shutdown, right
+    before the factory releases the store. Remaining observers are components
+    that outlive the profile. Tracks the migration of PasswordStore to a
+    non-refcounted KeyedService (crbug.com/595110688).
+  </summary>
+</histogram>
+
 <histogram name="PasswordManager.PasswordStore.InitTime" units="ms"
     expires_after="2027-04-11">
   <owner>vsemeniuk@google.com</owner>
@@ -3345,6 +3358,20 @@ useful for Chirp alerts (go/crca-alerts). -->
     (potentially) requests all logins to notify consumers because data may have
     changed. Changes can occur within Chrome (e.g. after saving/updating a
     password) or externally.
+  </summary>
+</histogram>
+
+<histogram name="PasswordManager.PasswordStore.UsedAfterContextDestroyed"
+    enum="BooleanHit" expires_after="2027-12-31">
+  <owner>vsemeniuk@google.com</owner>
+  <owner>chrome-password-manager-metrics-alerts@google.com</owner>
+  <summary>
+    Recorded each time a PasswordStore is called after its profile was
+    destroyed, i.e. after the second phase of KeyedService shutdown. Such calls
+    come from components that outlive the profile and would cause a
+    use-after-free once the store is destroyed together with the profile. Tracks
+    the migration of PasswordStore to a non-refcounted KeyedService
+    (crbug.com/595110688).
   </summary>
 </histogram>
 
