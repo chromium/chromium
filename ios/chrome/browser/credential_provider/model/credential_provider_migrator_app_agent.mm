@@ -314,9 +314,23 @@ bool TryShowPasskeyCreationInfobarInScene(
                        base::WeakPtr<ProfileIOS> weakProfile,
                        const std::string& profileName,
                        CredentialMigrationResult result) {
-                      CHECK(result.has_value(), base::NotFatalUntil::M164)
-                          << base::SysNSStringToUTF8(
-                                 result.error().localizedDescription);
+                      // A temporal store write can fail (e.g., when the disk is
+                      // full). If an I/O or file system error occurs, allow
+                      // the entries to remain in the temporal store so they are
+                      // retried on a later trigger.
+                      //
+                      // However, programmatic setup errors (such as trying to
+                      // start a second concurrent migrator on the same profile)
+                      // are developer errors and must trigger a crash.
+                      if (!result.has_value()) {
+                        NSError* error = result.error();
+                        CHECK(![error.domain
+                                  isEqualToString:
+                                      kCredentialProviderMigratorErrorDomain],
+                              base::NotFatalUntil::M164)
+                            << base::SysNSStringToUTF8(
+                                   error.localizedDescription);
+                      }
                       [appAgent migrationCompleteForProfile:weakProfile.get()
                                                 profileName:profileName
                                                      result:std::move(result)];
