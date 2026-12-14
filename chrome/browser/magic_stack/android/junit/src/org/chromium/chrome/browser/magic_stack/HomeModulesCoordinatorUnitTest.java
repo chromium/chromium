@@ -554,6 +554,7 @@ public class HomeModulesCoordinatorUnitTest {
     }
 
     @Test
+    @EnableFeatures(ChromeFeatureList.NTP_AURORA)
     public void testAuroraPaddingStyle_NonDefault() {
         testAuroraPaddingStyleImpl(
                 PaddingStyle.SMALL,

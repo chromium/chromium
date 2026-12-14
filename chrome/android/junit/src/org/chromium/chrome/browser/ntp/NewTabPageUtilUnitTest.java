@@ -147,8 +147,8 @@ public class NewTabPageUtilUnitTest {
     }
 
     @Test
+    @EnableFeatures(ChromeFeatureList.NTP_AURORA)
     public void testGetPaddingStyleForAurora() {
-        // Default should be DEFAULT.
         FeatureOverrides.overrideParam(
                 ChromeFeatureList.NTP_AURORA, PADDING_STYLE_PARAM, PaddingStyle.DEFAULT);
         assertEquals(PaddingStyle.DEFAULT, NewTabPageUtils.getPaddingStyleForAurora());
@@ -167,13 +167,21 @@ public class NewTabPageUtilUnitTest {
     }
 
     @Test
+    @DisableFeatures(ChromeFeatureList.NTP_AURORA)
+    public void testGetPaddingStyleForAurora_AuroraDisabled() {
+        FeatureOverrides.overrideParam(
+                ChromeFeatureList.NTP_AURORA, PADDING_STYLE_PARAM, PaddingStyle.SMALL);
+        assertEquals(PaddingStyle.DEFAULT, NewTabPageUtils.getPaddingStyleForAurora());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.NTP_AURORA)
     public void testGetNtpSectionPaddingPx() {
         Resources resources = mContext.getResources();
         int expectedDefaultMargin = resources.getDimensionPixelSize(R.dimen.ntp_section_top_margin);
         int expectedSmallMargin =
                 resources.getDimensionPixelSize(R.dimen.ntp_section_top_margin_small);
 
-        // Default should be ntp_section_top_margin.
         FeatureOverrides.overrideParam(
                 ChromeFeatureList.NTP_AURORA, PADDING_STYLE_PARAM, PaddingStyle.DEFAULT);
         assertEquals(expectedDefaultMargin, NewTabPageUtils.getNtpSectionPaddingPx(resources));

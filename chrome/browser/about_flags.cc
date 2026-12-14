@@ -2646,7 +2646,8 @@ const FeatureEntry::FeatureParam kNtpAurora_LargePadding[] = {
     {"change_button_color", "true"},
     {"padding_style", "3"}};
 const FeatureEntry::FeatureParam kNtpAurora_ChangeButtonColor[] = {
-    {"change_button_color", "true"}};
+    {"change_button_color", "true"},
+    {"padding_style", "0"}};
 const FeatureEntry::FeatureVariation kNtpAuroraVariations[] = {
     {"Tight padding", kNtpAurora_TightPadding, nullptr},
     {"Medium padding", kNtpAurora_MediumPadding, nullptr},

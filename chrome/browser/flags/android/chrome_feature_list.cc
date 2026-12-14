@@ -970,7 +970,7 @@ BASE_FEATURE(kNewTabPageCustomizationThemeDebug, base::FEATURE_DISABLED_BY_DEFAU
 BASE_FEATURE(kNotificationPermissionVariant, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kNotificationTrampoline, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kNotificationTrampolineNoNewTask, base::FEATURE_ENABLED_BY_DEFAULT);
-BASE_FEATURE(kNtpAurora, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kNtpAurora, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kNtpAuroraV2, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kOctoberTestUXR, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kOffloadStartupSettingsObservers, base::FEATURE_DISABLED_BY_DEFAULT);
@@ -1133,7 +1133,7 @@ BASE_FEATURE_PARAM(bool,
                    kNtpAuroraChangeButtonColor,
                    &kNtpAurora,
                    "change_button_color",
-                   false);
+                   true);
 BASE_FEATURE_PARAM(bool,
                    kXplatSyncedSetupThemesObservationOnly,
                    &kXplatSyncedSetupThemes,
@@ -1143,7 +1143,7 @@ BASE_FEATURE_PARAM(int,
                    kNtpAuroraPaddingStyle,
                    &kNtpAurora,
                    "padding_style",
-                   0);
+                   1);
 BASE_FEATURE_PARAM(int,
                    kNtpAuroraV2ActionChips,
                    &kNtpAuroraV2,
