@@ -1766,8 +1766,6 @@ UIImage* SendButtonImage(BOOL highlighted,
 
   [self updateDepthShadowAppearance];
 
-  // TODO(crbug.com/475834813): Add a glow effect when dragging an item
-  // over the composebox.
   [_inputPlateContainerView
       addInteraction:[[UIDropInteraction alloc] initWithDelegate:self]];
   [self.view addSubview:_inputPlateContainerView];
