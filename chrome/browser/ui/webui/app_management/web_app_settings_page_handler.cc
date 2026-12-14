@@ -285,13 +285,7 @@ app_management::mojom::AppPtr WebAppSettingsPageHandler::CreateApp(
   app->is_preferred_app =
       provider().registrar_unsafe().CapturesLinksInScope(app_id);
 
-  // This allows us to bypass showing the supported links item if the feature is
-  // disabled.
-  if (apps::features::ShouldShowLinkCapturingUX()) {
-    app->supported_links = GetSupportedLinks(app->id, provider());
-  } else {
-    app->supported_links = std::vector<std::string>();
-  }
+  app->supported_links = GetSupportedLinks(app->id, provider());
 
   if (!provider().registrar_unsafe().GetScopeExtensions(app->id).empty()) {
     app->formatted_origin = GetFormattedOrigin(app->id, provider());

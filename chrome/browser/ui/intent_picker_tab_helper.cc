@@ -29,7 +29,6 @@
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/intent_picker/intent_picker_view_page_action_controller.h"
 #include "chrome/browser/ui/web_applications/web_app_launch_utils.h"
-#include "chrome/browser/web_applications/link_capturing_features.h"
 #include "chrome/browser/web_applications/proto/web_app_install_state.pb.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/browser/web_applications/web_app_utils.h"
@@ -41,7 +40,6 @@
 #include "content/public/common/url_constants.h"
 #include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "ui/base/models/image_model.h"
-#include "ui/gfx/favicon_size.h"
 #include "ui/gfx/image/image.h"
 #include "url/origin.h"
 
@@ -218,13 +216,11 @@ void IntentPickerTabHelper::ShowOrHideIcon(content::WebContents* web_contents,
     return;
   }
 
-  if (apps::features::ShouldShowLinkCapturingUX()) {
-    tab_helper->current_app_icon_ = ui::ImageModel();
-    tab_helper->show_expanded_chip_from_usage_ = false;
-    tab_helper->current_app_id_ = std::string();
-    tab_helper->current_app_is_preferred_ = false;
-    tab_helper->last_shown_origin_ = url::Origin();
-  }
+  tab_helper->current_app_icon_ = ui::ImageModel();
+  tab_helper->show_expanded_chip_from_usage_ = false;
+  tab_helper->current_app_id_ = std::string();
+  tab_helper->current_app_is_preferred_ = false;
+  tab_helper->last_shown_origin_ = url::Origin();
 
   tab_helper->ShowOrHideIconInternal(should_show_icon);
 }
@@ -232,9 +228,7 @@ void IntentPickerTabHelper::ShowOrHideIcon(content::WebContents* web_contents,
 // static
 int IntentPickerTabHelper::GetIntentPickerBubbleIconSize() {
   const int kIntentPickerUiUpdateIconSize = 40;
-  return apps::features::ShouldShowLinkCapturingUX()
-             ? kIntentPickerUiUpdateIconSize
-             : gfx::kFaviconSize;
+  return kIntentPickerUiUpdateIconSize;
 }
 
 void IntentPickerTabHelper::MaybeShowIconForApps(
@@ -253,29 +247,28 @@ void IntentPickerTabHelper::MaybeShowIconForApps(
 #endif  // BUILDFLAG(IS_CHROMEOS)
   }
 
-  if (apps::features::ShouldShowLinkCapturingUX()) {
-    if (apps.size() == 1 && apps[0].launch_name != current_app_id_) {
-      current_app_id_ = apps[0].launch_name;
+  if (apps.size() == 1 && apps[0].launch_name != current_app_id_) {
+    current_app_id_ = apps[0].launch_name;
 
-      // If this app is the preferred app to handle this URL, the icon will
-      // always be shown as expanded, regardless of the usage-based decision
-      // calculated in UpdateExpandedState().
-      current_app_is_preferred_ =
-          intent_picker_delegate_->IsPreferredAppForSupportedLinks(
-              current_app_id_);
+    // If this app is the preferred app to handle this URL, the icon will
+    // always be shown as expanded, regardless of the usage-based decision
+    // calculated in UpdateExpandedState().
+    current_app_is_preferred_ =
+        intent_picker_delegate_->IsPreferredAppForSupportedLinks(
+            current_app_id_);
 
-      intent_picker_delegate_->LoadSingleAppIcon(
-          apps[0].type, current_app_id_,
-          GetLayoutConstant(LayoutConstant::kLocationBarIconSize),
-          base::BindOnce(&IntentPickerTabHelper::OnAppIconLoadedForChip,
-                         per_navigation_weak_factory_.GetWeakPtr(),
-                         current_app_id_));
-      return;
-    } else if (apps.size() != 1) {
-      current_app_icon_ = ui::ImageModel();
-      current_app_id_ = std::string();
-      current_app_is_preferred_ = false;
-    }
+    intent_picker_delegate_->LoadSingleAppIcon(
+        apps[0].type, current_app_id_,
+        GetLayoutConstant(LayoutConstant::kLocationBarIconSize),
+        base::BindOnce(&IntentPickerTabHelper::OnAppIconLoadedForChip,
+                       per_navigation_weak_factory_.GetWeakPtr(),
+                       current_app_id_));
+    return;
+  }
+  if (apps.size() != 1) {
+    current_app_icon_ = ui::ImageModel();
+    current_app_id_ = std::string();
+    current_app_is_preferred_ = false;
   }
 
   ShowIconForLinkIntent(!apps.empty());
@@ -379,10 +372,7 @@ void IntentPickerTabHelper::OnAppIconLoadedForChip(const std::string& app_id,
 }
 
 void IntentPickerTabHelper::ShowIconForLinkIntent(bool should_show_icon) {
-  if (apps::features::ShouldShowLinkCapturingUX()) {
-    UpdateExpandedState(should_show_icon);
-  }
-
+  UpdateExpandedState(should_show_icon);
   ShowOrHideIconInternal(should_show_icon);
 }
 
@@ -439,11 +429,9 @@ void IntentPickerTabHelper::ShowIntentPickerOrLaunchAppImpl(
                                                        apps[0].type)) {
     // TODO(b/305075981): Move IntentChipDisplayPrefs to
     // c/b/apps/link_capturing.
-    if (apps::features::ShouldShowLinkCapturingUX()) {
-      Profile* profile =
-          Profile::FromBrowserContext(web_contents()->GetBrowserContext());
-      IntentChipDisplayPrefs::ResetIntentChipCounter(profile, url);
-    }
+    Profile* profile =
+        Profile::FromBrowserContext(web_contents()->GetBrowserContext());
+    IntentChipDisplayPrefs::ResetIntentChipCounter(profile, url);
     intent_picker_delegate_->LaunchApp(
         web_contents(), url, apps[0].launch_name, apps[0].type,
         base::BindOnce(std::move(callback), /*launched=*/true));
@@ -525,11 +513,9 @@ void IntentPickerTabHelper::OnIntentPickerClosedMaybeLaunch(
   }
   // TODO(crbug.com/305075981): Move IntentChipDisplayPrefs to
   // c/b/apps/link_capturing.
-  if (apps::features::ShouldShowLinkCapturingUX()) {
-    Profile* profile =
-        Profile::FromBrowserContext(web_contents()->GetBrowserContext());
-    IntentChipDisplayPrefs::ResetIntentChipCounter(profile, url);
-  }
+  Profile* profile =
+      Profile::FromBrowserContext(web_contents()->GetBrowserContext());
+  IntentChipDisplayPrefs::ResetIntentChipCounter(profile, url);
   intent_picker_delegate_->LaunchApp(
       web_contents(), url, launch_name, entry_type,
       base::BindOnce(std::move(callback), /*launched=*/true));

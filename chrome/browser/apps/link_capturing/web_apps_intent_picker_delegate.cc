@@ -7,13 +7,11 @@
 #include <string>
 
 #include "base/containers/flat_map.h"
-#include "base/feature_list.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/task/bind_post_task.h"
 #include "chrome/browser/apps/link_capturing/apps_intent_picker_delegate.h"
 #include "chrome/browser/apps/link_capturing/enable_link_capturing_infobar_delegate.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/web_applications/link_capturing_features.h"
 #include "chrome/browser/web_applications/model/web_app_icon_types.h"
 #include "chrome/browser/web_applications/web_app_icon_manager.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
@@ -41,10 +39,6 @@ namespace {
 void OnAppReparentedRunInNewContents(const std::string& launch_name,
                                      base::OnceClosure callback,
                                      content::WebContents* web_contents) {
-  if (!features::ShouldShowLinkCapturingUX()) {
-    return;
-  }
-
   Profile* profile =
       Profile::FromBrowserContext(web_contents->GetBrowserContext());
   web_app::WebAppProvider* provider =
@@ -204,9 +198,6 @@ bool WebAppsIntentPickerDelegate::ShouldLaunchAppDirectly(
         entry_type == PickerEntryType::kMacOs);
   CHECK(ShouldShowIntentPickerWithApps());
   CHECK(provider_);
-  if (!features::ShouldShowLinkCapturingUX()) {
-    return false;
-  }
   if (entry_type == PickerEntryType::kWeb) {
     return provider_->registrar_unsafe().IsUrlInAppExtendedScope(url, app_id);
   }

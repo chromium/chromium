@@ -9,7 +9,6 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/page_action/page_action_controller.h"
 #include "chrome/browser/ui/page_action/page_action_icon_type.h"
-#include "chrome/browser/web_applications/link_capturing_features.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/tabs/public/tab_interface.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -45,29 +44,23 @@ void IntentPickerViewPageActionController::UpdatePageActionVisibility(
       page_actions::PageActionController::From(&tab_interface_.get());
   CHECK(page_action_controller);
   if (should_show_icon) {
-    if (apps::features::ShouldShowLinkCapturingUX()) {
-      // If link capturing is enabled, override the icon, text and tooltip
-      // based upon the navigated website.
-      if (app_icon.IsEmpty()) {
-        page_action_controller->ClearOverrideImage(kActionShowIntentPicker);
-      } else {
-        page_action_controller->OverrideImage(kActionShowIntentPicker,
-                                              app_icon);
-      }
-      page_action_controller->OverrideText(
-          kActionShowIntentPicker,
-          l10n_util::GetStringUTF16(IDS_INTENT_CHIP_OPEN_IN_APP));
-      page_action_controller->OverrideTooltip(
-          kActionShowIntentPicker,
-          l10n_util::GetStringUTF16(IDS_INTENT_CHIP_OPEN_IN_APP));
-      page_action_controller->Show(kActionShowIntentPicker);
-
-      if (should_show_expanded_chip) {
-        page_action_controller->ShowSuggestionChip(kActionShowIntentPicker,
-                                                   {.should_animate = false});
-      }
+    // Override the icon, text and tooltip based upon the navigated website.
+    if (app_icon.IsEmpty()) {
+      page_action_controller->ClearOverrideImage(kActionShowIntentPicker);
     } else {
-      page_action_controller->Show(kActionShowIntentPicker);
+      page_action_controller->OverrideImage(kActionShowIntentPicker, app_icon);
+    }
+    page_action_controller->OverrideText(
+        kActionShowIntentPicker,
+        l10n_util::GetStringUTF16(IDS_INTENT_CHIP_OPEN_IN_APP));
+    page_action_controller->OverrideTooltip(
+        kActionShowIntentPicker,
+        l10n_util::GetStringUTF16(IDS_INTENT_CHIP_OPEN_IN_APP));
+    page_action_controller->Show(kActionShowIntentPicker);
+
+    if (should_show_expanded_chip) {
+      page_action_controller->ShowSuggestionChip(kActionShowIntentPicker,
+                                                 {.should_animate = false});
     }
   } else {
     HideIcon();

@@ -16,7 +16,6 @@
 #include "chrome/browser/apps/link_capturing/chromeos_link_capturing_user_choice.h"
 #include "chrome/browser/apps/link_capturing/metrics/intent_handling_metrics.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/web_applications/link_capturing_features.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/browser/web_applications/web_app_utils.h"
 #include "components/apps/link_capturing/intent_picker_info.h"
@@ -164,12 +163,10 @@ bool ChromeOsAppsIntentPickerDelegate::ShouldLaunchAppDirectly(
     const GURL& url,
     const std::string& app_name,
     PickerEntryType) {
-  // If there is only a single available app, immediately launch it if
-  // ShouldShowLinkCapturingUX() is enabled and the app is preferred for this
-  // link.
+  // If there is only a single available app, immediately launch it if it is
+  // preferred for this link.
   CHECK(proxy_);
-  return apps::features::ShouldShowLinkCapturingUX() &&
-         (proxy_->PreferredAppsList().FindPreferredAppForUrl(url) == app_name);
+  return proxy_->PreferredAppsList().FindPreferredAppForUrl(url) == app_name;
 }
 
 void ChromeOsAppsIntentPickerDelegate::RecordOutputMetrics(
