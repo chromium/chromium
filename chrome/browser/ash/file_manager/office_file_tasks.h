@@ -29,6 +29,10 @@ namespace user_prefs {
 class PrefRegistrySyncable;
 }
 
+namespace user_manager {
+class User;
+}  // namespace user_manager
+
 namespace file_manager::file_tasks {
 
 struct TaskDescriptor;
@@ -159,7 +163,9 @@ bool IsWebDriveOfficeTask(const TaskDescriptor& task);
 
 bool IsOpenInOfficeTask(const TaskDescriptor& task);
 
-bool IsQuickOfficeInstalled(Profile* profile);
+// Returns whether QuickOffice is installed for `user`.
+// `user` must be a logged-in user whose Profile has been created.
+bool IsQuickOfficeInstalled(const user_manager::User& user);
 
 // Returns whether |path| is a MS Office file according to its extension.
 bool IsOfficeFile(const base::FilePath& path);

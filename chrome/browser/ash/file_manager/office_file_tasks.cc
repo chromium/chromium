@@ -10,13 +10,12 @@
 #include <utility>
 
 #include "ash/constants/ash_pref_names.h"
+#include "base/check_deref.h"
 #include "base/containers/fixed_flat_set.h"
 #include "base/containers/span.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/notreached.h"
 #include "base/strings/string_util.h"
-#include "chrome/browser/apps/app_service/app_service_proxy.h"
-#include "chrome/browser/apps/app_service/app_service_proxy_factory.h"
 #include "chrome/browser/ash/drive/drive_integration_service.h"
 #include "chrome/browser/ash/drive/drive_integration_service_factory.h"
 #include "chrome/browser/ash/drive/file_system_util.h"
@@ -27,11 +26,18 @@
 #include "chrome/browser/ui/webui/ash/cloud_upload/cloud_upload_dialog.h"
 #include "chrome/browser/ui/webui/ash/cloud_upload/cloud_upload_util.h"
 #include "chrome/browser/ui/webui/ash/office_fallback/office_fallback_ui.h"
+#include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
 #include "chromeos/ash/components/file_manager/app_id.h"
 #include "chromeos/ash/experiences/extensions/common/api/file_manager_private.h"
+#include "components/account_id/account_id.h"
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_service.h"
+#include "components/services/app_service/public/cpp/app_registry_cache.h"
+#include "components/services/app_service/public/cpp/app_service.h"
+#include "components/services/app_service/public/cpp/app_service_registry.h"
+#include "components/services/app_service/public/cpp/app_update.h"
 #include "components/services/app_service/public/cpp/types_util.h"
+#include "components/user_manager/user.h"
 #include "content/public/browser/network_service_instance.h"
 #include "extensions/common/constants.h"
 
@@ -468,7 +474,9 @@ bool GetUserFallbackChoice(
   std::vector<storage::FileSystemURL> first_url{file_urls.front()};
 
   // If QuickOffice is not installed, don't launch dialog.
-  if (!IsQuickOfficeInstalled(profile)) {
+  if (!IsQuickOfficeInstalled(
+          CHECK_DEREF(ash::BrowserContextHelper::Get()->GetUserByBrowserContext(
+              profile)))) {
     LOG(ERROR) << "Cannot fallback to QuickOffice when it is not installed";
     std::move(callback).Run(std::nullopt);
     return false;
@@ -498,19 +506,15 @@ bool IsOpenInOfficeTask(const TaskDescriptor& task) {
   return IsVirtualTask(task) && action_id == kActionIdOpenInOffice;
 }
 
-bool IsQuickOfficeInstalled(Profile* profile) {
-  apps::AppServiceProxy* proxy =
-      apps::AppServiceProxyFactory::GetForProfile(profile);
-  if (!proxy) {
-    return false;
-  }
+bool IsQuickOfficeInstalled(const user_manager::User& user) {
   // The AppRegistryCache will contain the QuickOffice extension on Ash.
   bool installed = false;
-  proxy->AppRegistryCache().ForOneApp(
-      extension_misc::kQuickOfficeComponentExtensionId,
-      [&installed](const apps::AppUpdate& update) {
-        installed = apps_util::IsInstalled(update.Readiness());
-      });
+  CHECK_DEREF(apps::AppServiceRegistry::Get()->Find(user.GetAccountId()))
+      .AppRegistryCache()
+      .ForOneApp(extension_misc::kQuickOfficeComponentExtensionId,
+                 [&installed](const apps::AppUpdate& update) {
+                   installed = apps_util::IsInstalled(update.Readiness());
+                 });
   return installed;
 }
 
