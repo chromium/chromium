@@ -222,6 +222,8 @@ class ActorTaskTest : public testing::Test {
          service->FindTaskIdsInActive([](const ActorTask&) { return true; })) {
       service->StopTask(task_id, ActorTask::StoppedReason::kTaskComplete);
     }
+    task_ = nullptr;
+    mock_ui_event_dispatcher_ = nullptr;
     service->ResetForTesting();
   }
 

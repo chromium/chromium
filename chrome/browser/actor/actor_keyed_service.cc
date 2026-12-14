@@ -749,6 +749,7 @@ void ActorKeyedService::ResetForTesting() {
     }
   }
   active_tasks_.clear();
+  pending_delete_tasks_.clear();
   external_trigger_expiry_.Stop();
   pending_tasks_.clear();
 }

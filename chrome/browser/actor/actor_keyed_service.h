@@ -139,7 +139,8 @@ class ActorKeyedService : public KeyedService,
   std::vector<TaskId> FindActiveTaskIdsForActorSurface(
       ActorSurfaceHandle actor_surface_handle) const;
 
-  // Stop and clear all active tasks for testing only.
+  // Stop and synchronously destroy all active and pending-delete tasks for
+  // testing only.
   void ResetForTesting();
 
   using AllowedSchemes = ActorTask::AllowedSchemes;
