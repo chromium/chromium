@@ -23,6 +23,7 @@
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "content/public/test/browser_test.h"
+#include "testing/gtest/include/gtest/gtest.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chromeos/ash/components/install_attributes/stub_install_attributes.h"
@@ -95,86 +96,74 @@ class IndigoPolicyTest : public policy::PolicyTest {
 #endif
 };
 
-IN_PROC_BROWSER_TEST_F(IndigoPolicyTest, PolicyEnabledWithModelImprovement) {
-  SetPolicyCombination(prefs::Policy::kAllowed, std::nullopt);
+IN_PROC_BROWSER_TEST_F(IndigoPolicyTest, PolicyCombinations) {
+  IndigoService* service = nullptr;
 
-  IndigoService* service = IndigoServiceFactory::GetForProfile(profile());
-  ASSERT_NE(service, nullptr);
-  EXPECT_NE(service->GetLocalEligibility(),
-            LocalEligibility::kDisabledByPolicy);
-  EXPECT_TRUE(service->IsModelImprovementAllowed());
-}
+  {
+    SCOPED_TRACE("PolicyEnabledWithModelImprovement");
+    SetPolicyCombination(prefs::Policy::kAllowed, std::nullopt);
+    service = IndigoServiceFactory::GetForProfile(profile());
+    ASSERT_NE(service, nullptr);
+    EXPECT_NE(service->GetLocalEligibility(),
+              LocalEligibility::kDisabledByPolicy);
+    EXPECT_TRUE(service->IsModelImprovementAllowed());
+  }
 
-IN_PROC_BROWSER_TEST_F(IndigoPolicyTest, PolicyEnabledWithoutModelImprovement) {
-  SetPolicyCombination(prefs::Policy::kAllowedWithoutModelImprovement,
-                       std::nullopt);
+  {
+    SCOPED_TRACE("PolicyEnabledWithoutModelImprovement");
+    SetPolicyCombination(prefs::Policy::kAllowedWithoutModelImprovement,
+                         std::nullopt);
+    EXPECT_NE(service->GetLocalEligibility(),
+              LocalEligibility::kDisabledByPolicy);
+    EXPECT_FALSE(service->IsModelImprovementAllowed());
+  }
 
-  IndigoService* service = IndigoServiceFactory::GetForProfile(profile());
-  ASSERT_NE(service, nullptr);
-  EXPECT_NE(service->GetLocalEligibility(),
-            LocalEligibility::kDisabledByPolicy);
-  EXPECT_FALSE(service->IsModelImprovementAllowed());
-}
+  {
+    SCOPED_TRACE("PolicyDisabled");
+    SetPolicyCombination(prefs::Policy::kDisallowed, std::nullopt);
+    EXPECT_EQ(service->GetLocalEligibility(),
+              LocalEligibility::kDisabledByPolicy);
+  }
 
-IN_PROC_BROWSER_TEST_F(IndigoPolicyTest, PolicyDisabled) {
-  SetPolicyCombination(prefs::Policy::kDisallowed, std::nullopt);
+  {
+    SCOPED_TRACE("PolicyDefaultSettingsAllowed");
+    SetPolicyCombination(std::nullopt, kGenAiDefaultSettingsAllowed);
+    EXPECT_NE(service->GetLocalEligibility(),
+              LocalEligibility::kDisabledByPolicy);
+    EXPECT_TRUE(service->IsModelImprovementAllowed());
+  }
 
-  IndigoService* service = IndigoServiceFactory::GetForProfile(profile());
-  ASSERT_NE(service, nullptr);
-  EXPECT_EQ(service->GetLocalEligibility(),
-            LocalEligibility::kDisabledByPolicy);
-}
+  {
+    SCOPED_TRACE("PolicyDefaultSettingsDisabled");
+    SetPolicyCombination(std::nullopt, kGenAiDefaultSettingsDisabled);
+    EXPECT_EQ(service->GetLocalEligibility(),
+              LocalEligibility::kDisabledByPolicy);
+  }
 
-IN_PROC_BROWSER_TEST_F(IndigoPolicyTest, PolicyDefaultSettingsDisabled) {
-  SetPolicyCombination(std::nullopt, kGenAiDefaultSettingsDisabled);
+  {
+    SCOPED_TRACE("PolicyDefaultSettingsAllowedWithoutModelImprovement");
+    SetPolicyCombination(std::nullopt,
+                         kGenAiDefaultSettingsAllowedWithoutModelImprovement);
+    EXPECT_NE(service->GetLocalEligibility(),
+              LocalEligibility::kDisabledByPolicy);
+    EXPECT_FALSE(service->IsModelImprovementAllowed());
+  }
 
-  IndigoService* service = IndigoServiceFactory::GetForProfile(profile());
-  ASSERT_NE(service, nullptr);
-  EXPECT_EQ(service->GetLocalEligibility(),
-            LocalEligibility::kDisabledByPolicy);
-}
+  {
+    SCOPED_TRACE("SpecificPolicyDisabledOverridesDefaultSettingsAllowed");
+    SetPolicyCombination(prefs::Policy::kDisallowed,
+                         kGenAiDefaultSettingsAllowed);
+    EXPECT_EQ(service->GetLocalEligibility(),
+              LocalEligibility::kDisabledByPolicy);
+  }
 
-IN_PROC_BROWSER_TEST_F(IndigoPolicyTest, PolicyDefaultSettingsAllowed) {
-  SetPolicyCombination(std::nullopt, kGenAiDefaultSettingsAllowed);
-
-  IndigoService* service = IndigoServiceFactory::GetForProfile(profile());
-  ASSERT_NE(service, nullptr);
-  EXPECT_NE(service->GetLocalEligibility(),
-            LocalEligibility::kDisabledByPolicy);
-  EXPECT_TRUE(service->IsModelImprovementAllowed());
-}
-
-IN_PROC_BROWSER_TEST_F(IndigoPolicyTest,
-                       PolicyDefaultSettingsAllowedWithoutModelImprovement) {
-  SetPolicyCombination(std::nullopt,
-                       kGenAiDefaultSettingsAllowedWithoutModelImprovement);
-
-  IndigoService* service = IndigoServiceFactory::GetForProfile(profile());
-  ASSERT_NE(service, nullptr);
-  EXPECT_NE(service->GetLocalEligibility(),
-            LocalEligibility::kDisabledByPolicy);
-  EXPECT_FALSE(service->IsModelImprovementAllowed());
-}
-
-IN_PROC_BROWSER_TEST_F(IndigoPolicyTest,
-                       SpecificPolicyDisabledOverridesDefaultSettingsAllowed) {
-  SetPolicyCombination(prefs::Policy::kDisallowed,
-                       kGenAiDefaultSettingsAllowed);
-
-  IndigoService* service = IndigoServiceFactory::GetForProfile(profile());
-  ASSERT_NE(service, nullptr);
-  EXPECT_EQ(service->GetLocalEligibility(),
-            LocalEligibility::kDisabledByPolicy);
-}
-
-IN_PROC_BROWSER_TEST_F(IndigoPolicyTest,
-                       SpecificPolicyAllowedOverridesDefaultSettingsDisabled) {
-  SetPolicyCombination(prefs::Policy::kAllowed, kGenAiDefaultSettingsDisabled);
-
-  IndigoService* service = IndigoServiceFactory::GetForProfile(profile());
-  ASSERT_NE(service, nullptr);
-  EXPECT_NE(service->GetLocalEligibility(),
-            LocalEligibility::kDisabledByPolicy);
+  {
+    SCOPED_TRACE("SpecificPolicyAllowedOverridesDefaultSettingsDisabled");
+    SetPolicyCombination(prefs::Policy::kAllowed,
+                         kGenAiDefaultSettingsDisabled);
+    EXPECT_NE(service->GetLocalEligibility(),
+              LocalEligibility::kDisabledByPolicy);
+  }
 }
 
 }  // namespace
