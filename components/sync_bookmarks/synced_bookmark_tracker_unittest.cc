@@ -12,7 +12,6 @@
 #include "base/uuid.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_node.h"
-#include "components/bookmarks/browser/bookmark_utils.h"
 #include "components/bookmarks/test/test_bookmark_client.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "components/sync/base/client_tag_hash.h"
@@ -917,7 +916,7 @@ TEST(SyncedBookmarkTrackerTest,
       std::move(client));
 
   // The model should contain the managed node now.
-  ASSERT_THAT(GetBookmarkNodeByID(model.underlying_model(), managed_node->id()),
+  ASSERT_THAT(model.underlying_model()->GetNodeById(managed_node->id()),
               Eq(managed_node));
 
   // Add entries for all the permanent nodes. TestBookmarkClient creates all the
@@ -1034,7 +1033,7 @@ TEST(SyncedBookmarkTrackerTest,
       std::move(client));
 
   // The model should contain the managed node now.
-  ASSERT_THAT(GetBookmarkNodeByID(model.underlying_model(), managed_node->id()),
+  ASSERT_THAT(model.underlying_model()->GetNodeById(managed_node->id()),
               Eq(managed_node));
 
   // Add entries for all the permanent nodes. TestBookmarkClient creates all the

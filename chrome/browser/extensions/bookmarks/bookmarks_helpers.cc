@@ -166,7 +166,7 @@ bool RemoveNode(BookmarkModel* model,
                 int64_t id,
                 bool recursive,
                 std::string* error) {
-  const BookmarkNode* node = bookmarks::GetBookmarkNodeByID(model, id);
+  const BookmarkNode* node = model->GetNodeById(id);
   if (!node) {
     *error = bookmarks_errors::kNoNodeError;
     return false;

@@ -13,8 +13,8 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_node.h"
-#include "components/bookmarks/browser/bookmark_utils.h"
 #include "components/commerce/core/account_checker.h"
 #include "components/commerce/core/metrics/metrics_utils.h"
 #include "components/commerce/core/mojom/shared.mojom.h"
@@ -57,7 +57,7 @@ PriceTrackingHandler::~PriceTrackingHandler() = default;
 void PriceTrackingHandler::TrackPriceForBookmark(int64_t bookmark_id) {
   commerce::SetPriceTrackingStateForBookmark(
       shopping_service_, bookmark_model_,
-      bookmarks::GetBookmarkNodeByID(bookmark_model_, bookmark_id), true,
+      bookmark_model_->GetNodeById(bookmark_id), true,
       base::BindOnce(&PriceTrackingHandler::OnPriceTrackResult,
                      weak_ptr_factory_.GetWeakPtr(), bookmark_id,
                      bookmark_model_, true));
@@ -66,7 +66,7 @@ void PriceTrackingHandler::TrackPriceForBookmark(int64_t bookmark_id) {
 void PriceTrackingHandler::UntrackPriceForBookmark(int64_t bookmark_id) {
   commerce::SetPriceTrackingStateForBookmark(
       shopping_service_, bookmark_model_,
-      bookmarks::GetBookmarkNodeByID(bookmark_model_, bookmark_id), false,
+      bookmark_model_->GetNodeById(bookmark_id), false,
       base::BindOnce(&PriceTrackingHandler::OnPriceTrackResult,
                      weak_ptr_factory_.GetWeakPtr(), bookmark_id,
                      bookmark_model_, false));
@@ -387,7 +387,7 @@ void PriceTrackingHandler::OnPriceTrackResult(int64_t bookmark_id,
   // with, we assume success. In the event it failed, we switch things back.
   // So in this case, if we were trying to untrack and that action failed, set
   // the UI back to "tracking".
-  auto* node = bookmarks::GetBookmarkNodeByID(bookmark_model_, bookmark_id);
+  auto* node = bookmark_model_->GetNodeById(bookmark_id);
   auto product = BookmarkNodeToMojoProduct(*bookmark_model_, node, locale_);
 
   if (!is_tracking) {

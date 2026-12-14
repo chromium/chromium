@@ -1326,8 +1326,7 @@ TEST_F(ShoppingServiceTest, TestGetUpdatedProductInfoForBookmarks) {
       [](bookmarks::BookmarkModel* model, int* call_count,
          base::RunLoop* run_loop, const int64_t id, const GURL& url,
          std::optional<ProductInfo> info) {
-        const bookmarks::BookmarkNode* node =
-            bookmarks::GetBookmarkNodeByID(model, id);
+        const bookmarks::BookmarkNode* node = model->GetNodeById(id);
         EXPECT_EQ(url.spec(), node->url().spec());
 
         (*call_count)--;

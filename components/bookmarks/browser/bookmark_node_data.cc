@@ -21,7 +21,7 @@
 #include "base/strings/string_split.h"
 #include "base/strings/utf_string_conversions.h"
 #include "build/build_config.h"
-#include "components/bookmarks/browser/bookmark_utils.h"
+#include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/common/bookmark_features.h"
 #include "ui/base/clipboard/clipboard.h"
 #include "ui/base/clipboard/clipboard_url_info.h"
@@ -530,7 +530,7 @@ BookmarkNodeData::GetNodes(BookmarkModel* model,
   }
 
   for (size_t i = 0; i < size(); ++i) {
-    const BookmarkNode* node = GetBookmarkNodeByID(model, elements[i].id_);
+    const BookmarkNode* node = model->GetNodeById(elements[i].id_);
     if (!node) {
       nodes.clear();
       return nodes;

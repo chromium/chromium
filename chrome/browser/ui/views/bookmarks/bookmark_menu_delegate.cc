@@ -541,8 +541,7 @@ void BookmarkMenuDelegate::RunContextMenuAt(
   auto* bookmark_model = BookmarkModelFactory::GetForBrowserContext(profile_);
   std::vector<raw_ptr<const bookmarks::BookmarkNode, DanglingUntriaged>> nodes;
   for (int64_t node_id : node_ids) {
-    const BookmarkNode* node =
-        bookmarks::GetBookmarkNodeByID(bookmark_model, node_id);
+    const BookmarkNode* node = bookmark_model->GetNodeById(node_id);
     if (node) {
       nodes.push_back(node);
     }

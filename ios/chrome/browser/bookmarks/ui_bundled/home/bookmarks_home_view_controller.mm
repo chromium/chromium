@@ -22,7 +22,6 @@
 #import "base/strings/sys_string_conversions.h"
 #import "components/bookmarks/browser/bookmark_model.h"
 #import "components/bookmarks/browser/bookmark_node.h"
-#import "components/bookmarks/browser/bookmark_utils.h"
 #import "components/bookmarks/common/bookmark_features.h"
 #import "components/bookmarks/common/bookmark_metrics.h"
 #import "components/bookmarks/common/bookmark_pref_names.h"
@@ -2291,7 +2290,7 @@ BookmarkNodeIDSet GetBookmarkNodeIDSet(
 // Returns a bookmark node (URL or folder) with `nodeID`, or nil if no node
 // exists with such ID.
 - (const BookmarkNode*)findNodeByID:(int64_t)nodeID {
-  return bookmarks::GetBookmarkNodeByID(_bookmarkModel.get(), nodeID);
+  return _bookmarkModel->GetNodeById(nodeID);
 }
 
 // Triggers the URL sharing flow for `bookmarkNodeID` node, if it still exists.

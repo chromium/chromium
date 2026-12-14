@@ -65,7 +65,7 @@ const BookmarkNode* BookmarksFunction::GetBookmarkNodeFromId(
 
   BookmarkModel* model =
       BookmarkModelFactory::GetForBrowserContext(GetProfile());
-  const BookmarkNode* node = bookmarks::GetBookmarkNodeByID(model, id);
+  const BookmarkNode* node = model->GetNodeById(id);
   if (!node || (base::FeatureList::IsEnabled(
                     kEnforceBookmarkVisibilityOnExtensionsAPI) &&
                 !node->IsVisible())) {

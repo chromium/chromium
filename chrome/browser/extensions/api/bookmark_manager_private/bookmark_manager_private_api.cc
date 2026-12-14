@@ -134,7 +134,7 @@ const BookmarkNode* GetNodeFromString(BookmarkModel* model,
   if (!base::StringToInt64(id_string, &id)) {
     return nullptr;
   }
-  return bookmarks::GetBookmarkNodeByID(model, id);
+  return model->GetNodeById(id);
 }
 
 // Gets a vector of bookmark nodes from the argument list of IDs.

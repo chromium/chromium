@@ -47,6 +47,7 @@
 #include "chrome/browser/reading_list/reading_list_model_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/undo/bookmark_undo_service_factory.h"
+#include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_node.h"
 #include "components/bookmarks/browser/bookmark_node_data.h"
 #include "components/bookmarks/browser/bookmark_utils.h"
@@ -978,8 +979,7 @@ bool BookmarkBridge::IsFolderVisible(JNIEnv* env, int64_t id, int32_t type) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
   if (type == BookmarkType::BOOKMARK_TYPE_NORMAL ||
       type == BookmarkType::BOOKMARK_TYPE_READING_LIST) {
-    const BookmarkNode* node =
-        bookmarks::GetBookmarkNodeByID(bookmark_model_, id);
+    const BookmarkNode* node = bookmark_model_->GetNodeById(id);
     return node->IsVisible();
   }
   CHECK_EQ(BookmarkType::BOOKMARK_TYPE_PARTNER, type,
@@ -1204,8 +1204,8 @@ void BookmarkBridge::CanPasteFromClipboardImpl(
                 formats.contains(ui::ClipboardFormatType::UrlType());
             bool can_paste =
                 has_pasteable_format &&
-                bridge->CanPasteIntoParent(bookmarks::GetBookmarkNodeByID(
-                    bridge->bookmark_model_, parent_id));
+                bridge->CanPasteIntoParent(
+                    bridge->bookmark_model_->GetNodeById(parent_id));
             std::move(callback).Run(can_paste);
           },
           weak_ptr_factory_.GetWeakPtr(), parent->id(), std::move(callback)));
@@ -1233,8 +1233,7 @@ void BookmarkBridge::OnReadBookmarkDataForPaste(
     int64_t parent_id,
     int32_t index,
     std::unique_ptr<bookmarks::BookmarkNodeData> bookmark_data) {
-  const BookmarkNode* parent =
-      bookmarks::GetBookmarkNodeByID(bookmark_model_, parent_id);
+  const BookmarkNode* parent = bookmark_model_->GetNodeById(parent_id);
   if (!CanPasteIntoParent(parent)) {
     return;
   }
@@ -1258,8 +1257,7 @@ void BookmarkBridge::OnReadTextForPaste(
     int64_t parent_id,
     int32_t index,
     std::unique_ptr<bookmarks::BookmarkNodeData> bookmark_data) {
-  const BookmarkNode* parent =
-      bookmarks::GetBookmarkNodeByID(bookmark_model_, parent_id);
+  const BookmarkNode* parent = bookmark_model_->GetNodeById(parent_id);
   if (!CanPasteIntoParent(parent) || !bookmark_data) {
     return;
   }
@@ -1614,8 +1612,7 @@ const BookmarkNode* BookmarkBridge::GetNodeByID(long node_id, int type) {
           static_cast<int64_t>(node_id));
     }
   } else {
-    node = bookmarks::GetBookmarkNodeByID(bookmark_model_,
-                                          static_cast<int64_t>(node_id));
+    node = bookmark_model_->GetNodeById(static_cast<int64_t>(node_id));
   }
   return node;
 }
@@ -1684,8 +1681,8 @@ const BookmarkNode* BookmarkBridge::GetNormalBookmarkNode(
   if (type != BookmarkType::BOOKMARK_TYPE_NORMAL) {
     return nullptr;
   }
-  return bookmarks::GetBookmarkNodeByID(
-      bookmark_model_, JavaBookmarkIdGetId(env, j_bookmark_id_obj));
+  return bookmark_model_->GetNodeById(
+      JavaBookmarkIdGetId(env, j_bookmark_id_obj));
 }
 
 bool BookmarkBridge::CanPasteIntoParent(const BookmarkNode* parent) const {

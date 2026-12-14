@@ -7,8 +7,8 @@
 #include "chrome/browser/bookmarks/bookmark_merged_surface_service.h"
 #include "chrome/browser/bookmarks/bookmark_parent_folder.h"
 #include "chrome/browser/ui/bookmarks/controllers/bookmark_bar_node_id_conversions.h"
+#include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_node.h"
-#include "components/bookmarks/browser/bookmark_utils.h"
 
 BookmarkBarModelAdapter::BookmarkBarModelAdapter(
     BookmarkMergedSurfaceService* service)
@@ -18,7 +18,7 @@ BookmarkBarModelAdapter::~BookmarkBarModelAdapter() = default;
 
 const bookmarks::BookmarkNode* BookmarkBarModelAdapter::GetNodeById(
     int64_t id) const {
-  return bookmarks::GetBookmarkNodeByID(service_->bookmark_model(), id);
+  return service_->bookmark_model()->GetNodeById(id);
 }
 
 std::vector<const bookmarks::BookmarkNode*>

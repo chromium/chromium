@@ -156,9 +156,9 @@ bool BookmarkEditorView::IsDialogButtonEnabled(
     // Disable if the selected node is a descendant of any of the existing
     // nodes to move.
     if (details_.type == BookmarkEditor::EditDetails::MOVE) {
-      const BookmarkNode* selected_node = GetBookmarkNodeByID(
-          bb_model_, tree_model_->AsNode(tree_view_->GetSelectedNode())
-                         ->value.bookmark_node_id);
+      const BookmarkNode* selected_node = bb_model_->GetNodeById(
+          tree_model_->AsNode(tree_view_->GetSelectedNode())
+              ->value.bookmark_node_id);
 
       while (!bb_model_->is_permanent_node(selected_node)) {
         if (details_.existing_nodes_to_move.contains(selected_node)) {
@@ -817,8 +817,7 @@ void BookmarkEditorView::ExecuteCommandDelete(
   CHECK(CanEdit(node));
   const int64_t bookmark_node_id = node->value.bookmark_node_id;
   if (bookmark_node_id != 0) {
-    const BookmarkNode* b_node =
-        bookmarks::GetBookmarkNodeByID(bb_model_, bookmark_node_id);
+    const BookmarkNode* b_node = bb_model_->GetNodeById(bookmark_node_id);
     if (!b_node->children().empty()) {
       if (!std::move(non_empty_folder_confirmation_cb).Run(b_node)) {
         // The folder is not empty and the user didn't confirm.

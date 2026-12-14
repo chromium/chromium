@@ -721,8 +721,7 @@ IN_PROC_BROWSER_TEST_F(
         drag_started = true;
         EXPECT_FALSE(in_favicon_observer_notification);
         EXPECT_TRUE(trailing_observer_saw_loaded_favicon);
-        const BookmarkNode* live_node =
-            bookmarks::GetBookmarkNodeByID(model, node_id);
+        const BookmarkNode* live_node = model->GetNodeById(node_id);
         ASSERT_NE(nullptr, live_node);
         EXPECT_TRUE(live_node->is_favicon_loaded());
         run_loop.Quit();
@@ -793,8 +792,7 @@ IN_PROC_BROWSER_TEST_F(BookmarkBrowsertest,
             changed_node->is_favicon_loaded()) {
           base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
               FROM_HERE, base::BindLambdaForTesting([&] {
-                if (const BookmarkNode* target =
-                        bookmarks::GetBookmarkNodeByID(model, node_id)) {
+                if (const BookmarkNode* target = model->GetNodeById(node_id)) {
                   model->Remove(target,
                                 bookmarks::metrics::BookmarkEditSource::kOther,
                                 FROM_HERE);

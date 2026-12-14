@@ -8,7 +8,7 @@
 
 #include "base/strings/string_number_conversions.h"
 #include "chrome/browser/ui/webui/bookmarks/bookmarks_ui_helper_android.h"
-#include "components/bookmarks/browser/bookmark_utils.h"
+#include "components/bookmarks/browser/bookmark_model.h"
 #include "content/public/browser/web_ui.h"
 
 BookmarksMessageHandlerAndroid::BookmarksMessageHandlerAndroid() = default;
@@ -32,7 +32,7 @@ BookmarksMessageHandlerAndroid::ResolveBookmarkNode(
   // lookups for invalid negative IDs.
   int64_t id;
   if (base::StringToInt64(id_str, &id) && id > 0) {
-    return bookmarks::GetBookmarkNodeByID(model, id);
+    return model->GetNodeById(id);
   }
   return nullptr;
 }

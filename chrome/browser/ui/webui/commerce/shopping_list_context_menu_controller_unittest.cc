@@ -13,7 +13,6 @@
 #include "chrome/browser/ui/webui/commerce/price_tracking_handler.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_node.h"
-#include "components/bookmarks/browser/bookmark_utils.h"
 #include "components/bookmarks/test/test_bookmark_client.h"
 #include "components/commerce/core/mock_shopping_service.h"
 #include "components/commerce/core/price_tracking_utils.h"
@@ -68,8 +67,7 @@ class ShoppingListContextMenuControllerTest : public testing::Test {
   bookmarks::BookmarkModel* bookmark_model() { return bookmark_model_.get(); }
 
   const bookmarks::BookmarkNode* bookmark_node() {
-    return bookmarks::GetBookmarkNodeByID(bookmark_model_.get(),
-                                          bookmark_->id());
+    return bookmark_model_->GetNodeById(bookmark_->id());
   }
 
   MockShoppingService* shopping_service() { return shopping_service_.get(); }

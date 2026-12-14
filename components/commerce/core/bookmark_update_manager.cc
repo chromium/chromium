@@ -10,8 +10,8 @@
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/task/sequenced_task_runner.h"
+#include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_node.h"
-#include "components/bookmarks/browser/bookmark_utils.h"
 #include "components/commerce/core/commerce_feature_list.h"
 #include "components/commerce/core/pref_names.h"
 #include "components/commerce/core/price_tracking_utils.h"
@@ -145,7 +145,7 @@ void BookmarkUpdateManager::HandleOnDemandResponse(
     return;
 
   const bookmarks::BookmarkNode* node =
-      bookmarks::GetBookmarkNodeByID(bookmark_model_, bookmark_id);
+      bookmark_model_->GetNodeById(bookmark_id);
   std::unique_ptr<power_bookmarks::PowerBookmarkMeta> meta =
       power_bookmarks::GetNodePowerBookmarkMeta(bookmark_model_, node);
 

@@ -205,8 +205,7 @@ BookmarksFromNodeIds(const std::vector<int64_t> node_ids,
   std::vector<raw_ptr<const bookmarks::BookmarkNode, DanglingUntriaged>>
       bookmarks = {};
   for (const int64_t id : node_ids) {
-    const bookmarks::BookmarkNode* bookmark =
-        bookmarks::GetBookmarkNodeByID(bookmark_model, id);
+    const bookmarks::BookmarkNode* bookmark = bookmark_model->GetNodeById(id);
     if (bookmark) {
       bookmarks.push_back(bookmark);
     }
@@ -345,8 +344,8 @@ std::optional<BookmarkParentFolder> GetBookmarkParentFolderFromSidePanel(
     return side_panel_permanent_parent_folder.value();
   }
 
-  const bookmarks::BookmarkNode* node = bookmarks::GetBookmarkNodeByID(
-      bookmark_merged_surface.bookmark_model(), folder_id);
+  const bookmarks::BookmarkNode* node =
+      bookmark_merged_surface.bookmark_model()->GetNodeById(folder_id);
   if (!node || !node->is_folder() || node->is_root()) {
     return std::nullopt;
   }
@@ -588,8 +587,7 @@ void BookmarksPageHandler::GetIncognitoAvailableCount(
       bookmark_merged_surface_->bookmark_model();
   int count = 0;
   for (const int64_t id : node_ids) {
-    const bookmarks::BookmarkNode* bookmark =
-        bookmarks::GetBookmarkNodeByID(bookmark_model, id);
+    const bookmarks::BookmarkNode* bookmark = bookmark_model->GetNodeById(id);
     // Check if the bookmark is present (i.e. not deleted) and if it is allowed
     // in incognito mode.
     if (bookmark && bookmarks::IsOpenInIncognitoAllowed({bookmark}, profile)) {
@@ -671,8 +669,8 @@ void BookmarksPageHandler::OpenBookmark(
     int32_t parent_folder_depth,
     ui::mojom::ClickModifiersPtr click_modifiers,
     side_panel::mojom::ActionSource source) {
-  const bookmarks::BookmarkNode* bookmark_node = bookmarks::GetBookmarkNodeByID(
-      bookmark_merged_surface_->bookmark_model(), node_id);
+  const bookmarks::BookmarkNode* bookmark_node =
+      bookmark_merged_surface_->bookmark_model()->GetNodeById(node_id);
   if (!bookmark_node) {
     return;
   }
@@ -719,8 +717,7 @@ void BookmarksPageHandler::Undo() {
 void BookmarksPageHandler::RenameBookmark(int64_t node_id,
                                           const std::string& new_title) {
   bookmarks::BookmarkModel* model = bookmark_merged_surface_->bookmark_model();
-  const bookmarks::BookmarkNode* node_to_rename =
-      bookmarks::GetBookmarkNodeByID(model, node_id);
+  const bookmarks::BookmarkNode* node_to_rename = model->GetNodeById(node_id);
   if (!node_to_rename ||
       bookmark_merged_surface_->IsNodeManaged(node_to_rename)) {
     return;
@@ -737,8 +734,7 @@ void BookmarksPageHandler::RemoveBookmarks(const std::vector<int64_t>& node_ids,
   bookmarks::BookmarkModel* model = bookmark_merged_surface_->bookmark_model();
   bookmarks::ScopedGroupBookmarkActions group_deletes(model);
   for (int64_t node_id : node_ids) {
-    const bookmarks::BookmarkNode* node_to_remove =
-        bookmarks::GetBookmarkNodeByID(model, node_id);
+    const bookmarks::BookmarkNode* node_to_remove = model->GetNodeById(node_id);
     // TODO(crbug.com/407986687): Investigate if this is the correct behavior.
     // This fixes the issue when `node_ids` contain both parent and children at
     // the same time. This is possible when using the compact view with tree

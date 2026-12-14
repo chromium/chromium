@@ -36,7 +36,7 @@
 #include "chrome/grit/generated_resources.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_node.h"
-#include "components/bookmarks/browser/bookmark_utils.h"
+#include "components/bookmarks/browser/bookmark_node_data.h"
 #include "components/bookmarks/common/bookmark_pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "components/profile_metrics/browser_profile_type.h"
@@ -419,7 +419,7 @@ void BookmarksDynamicMenu::RunContextMenuAt(
   BookmarkContextMenuController::Selection nodes;
   for (int64_t node_id : node_ids) {
     if (const bookmarks::BookmarkNode* node =
-            bookmarks::GetBookmarkNodeByID(bookmark_model, node_id)) {
+            bookmark_model->GetNodeById(node_id)) {
       nodes.push_back(node);
     }
   }
@@ -781,7 +781,7 @@ actions::ActionItem* BookmarksDynamicMenu::AddBookmarkNodeAction(
         bookmarks::BookmarkModel* model =
             BookmarkModelFactory::GetForBrowserContext(browser->GetProfile());
         if (const bookmarks::BookmarkNode* bookmark_node =
-                bookmarks::GetBookmarkNodeByID(model, node_id)) {
+                model ? model->GetNodeById(node_id) : nullptr) {
           OpenBookmarkSelection(browser, {bookmark_node}, context);
         }
       },
@@ -830,8 +830,8 @@ actions::ActionItem* BookmarksDynamicMenu::AddBookmarkFolderAction(
           return;
         }
         if (const int64_t* node_id = std::get_if<int64_t>(&folder_id)) {
-          const bookmarks::BookmarkNode* node = bookmarks::GetBookmarkNodeByID(
-              service->bookmark_model(), *node_id);
+          const bookmarks::BookmarkNode* node =
+              service->bookmark_model()->GetNodeById(*node_id);
           if (!node || !node->is_folder()) {
             return;
           }

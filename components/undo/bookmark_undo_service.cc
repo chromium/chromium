@@ -15,10 +15,10 @@
 #include "base/check.h"
 #include "base/memory/raw_ptr.h"
 #include "base/notreached.h"
+#include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_node.h"
 #include "components/bookmarks/browser/bookmark_node_data.h"
 #include "components/bookmarks/browser/bookmark_undo_provider.h"
-#include "components/bookmarks/browser/bookmark_utils.h"
 #include "components/bookmarks/browser/scoped_group_bookmark_actions.h"
 #include "components/bookmarks/common/bookmark_metrics.h"
 #include "components/strings/grit/components_strings.h"
@@ -80,8 +80,7 @@ BookmarkAddOperation::BookmarkAddOperation(BookmarkModel* bookmark_model,
 
 void BookmarkAddOperation::Undo() {
   BookmarkModel* model = bookmark_model();
-  const BookmarkNode* parent =
-      bookmarks::GetBookmarkNodeByID(model, parent_id_);
+  const BookmarkNode* parent = model->GetNodeById(parent_id_);
   DCHECK(parent);
 
   model->Remove(parent->children()[index_],
@@ -139,8 +138,7 @@ BookmarkRemoveOperation::~BookmarkRemoveOperation() = default;
 
 void BookmarkRemoveOperation::Undo() {
   DCHECK(node_);
-  const BookmarkNode* parent = bookmarks::GetBookmarkNodeByID(
-      bookmark_model(), parent_node_id_);
+  const BookmarkNode* parent = bookmark_model()->GetNodeById(parent_node_id_);
   DCHECK(parent);
   static_cast<BookmarkUndoProvider*>(bookmark_model())
       ->RestoreRemovedNode(parent, index_, std::move(node_));
@@ -188,7 +186,7 @@ BookmarkEditOperation::BookmarkEditOperation(
 void BookmarkEditOperation::Undo() {
   DCHECK(original_bookmark_.is_valid());
   BookmarkModel* model = bookmark_model();
-  const BookmarkNode* node = bookmarks::GetBookmarkNodeByID(model, node_id_);
+  const BookmarkNode* node = model->GetNodeById(node_id_);
   DCHECK(node);
 
   model->SetTitle(node, original_bookmark_.elements[0].title,
@@ -247,10 +245,8 @@ BookmarkMoveOperation::BookmarkMoveOperation(BookmarkModel* bookmark_model,
 
 void BookmarkMoveOperation::Undo() {
   BookmarkModel* model = bookmark_model();
-  const BookmarkNode* old_parent =
-      bookmarks::GetBookmarkNodeByID(model, old_parent_id_);
-  const BookmarkNode* new_parent =
-      bookmarks::GetBookmarkNodeByID(model, new_parent_id_);
+  const BookmarkNode* old_parent = model->GetNodeById(old_parent_id_);
+  const BookmarkNode* new_parent = model->GetNodeById(new_parent_id_);
   DCHECK(old_parent);
   DCHECK(new_parent);
 
@@ -314,14 +310,12 @@ BookmarkReorderOperation::~BookmarkReorderOperation() = default;
 
 void BookmarkReorderOperation::Undo() {
   BookmarkModel* model = bookmark_model();
-  const BookmarkNode* parent =
-      bookmarks::GetBookmarkNodeByID(model, parent_id_);
+  const BookmarkNode* parent = model->GetNodeById(parent_id_);
   DCHECK(parent);
 
   std::vector<const BookmarkNode*> ordered_nodes;
   for (int64_t ordered_bookmark : ordered_bookmarks_) {
-    ordered_nodes.push_back(
-        bookmarks::GetBookmarkNodeByID(model, ordered_bookmark));
+    ordered_nodes.push_back(model->GetNodeById(ordered_bookmark));
   }
 
   model->ReorderChildren(parent, ordered_nodes);

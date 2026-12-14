@@ -4,8 +4,8 @@
 
 #include "chrome/browser/bookmarks/bookmark_parent_folder.h"
 
+#include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_node.h"
-#include "components/bookmarks/browser/bookmark_utils.h"
 #include "components/bookmarks/browser/bookmark_uuids.h"
 
 namespace {
@@ -137,7 +137,7 @@ namespace bookmarks {
 BookmarkParentFolder ToFolder(const BookmarkNodeId& folder_id,
                               BookmarkModel* model) {
   if (const int64_t* node_id = std::get_if<int64_t>(&folder_id)) {
-    const BookmarkNode* node = GetBookmarkNodeByID(model, *node_id);
+    const BookmarkNode* node = model->GetNodeById(*node_id);
     CHECK(node);
     return BookmarkParentFolder::FromFolderNode(node);
   }

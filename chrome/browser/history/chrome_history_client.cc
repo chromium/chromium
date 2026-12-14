@@ -6,6 +6,7 @@
 
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/location.h"
 #include "base/time/time.h"
 #include "chrome/browser/after_startup_task_utils.h"
 #include "chrome/browser/history/chrome_history_backend_client.h"
@@ -13,7 +14,6 @@
 #include "chrome/browser/profiles/sql_init_error_message_ids.h"
 #include "chrome/browser/ui/profiles/profile_error_dialog.h"
 #include "components/bookmarks/browser/bookmark_model.h"
-#include "components/bookmarks/browser/bookmark_utils.h"
 #include "components/bookmarks/browser/model_loader.h"
 #include "components/history/core/browser/features.h"
 #include "components/history/core/browser/history_service.h"
@@ -84,7 +84,7 @@ void ChromeHistoryClient::UpdateBookmarkLastUsedTime(int64_t bookmark_node_id,
   if (!bookmark_model_)
     return;
   const bookmarks::BookmarkNode* node =
-      GetBookmarkNodeByID(bookmark_model_, bookmark_node_id);
+      bookmark_model_->GetNodeById(bookmark_node_id);
   // This call is async so the BookmarkNode could have already been deleted.
   if (!node)
     return;

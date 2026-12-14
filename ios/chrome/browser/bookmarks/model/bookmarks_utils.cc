@@ -7,7 +7,6 @@
 #include "base/check.h"
 #include "base/metrics/histogram_functions.h"
 #include "components/bookmarks/browser/bookmark_model.h"
-#include "components/bookmarks/browser/bookmark_utils.h"
 #include "components/prefs/pref_service.h"
 #include "ios/chrome/browser/bookmarks/model/bookmark_storage_type.h"
 #include "ios/chrome/browser/shared/model/prefs/pref_names.h"
@@ -73,8 +72,7 @@ const bookmarks::BookmarkNode* GetDefaultBookmarkFolder(
       prefs->GetInt64(prefs::kIosBookmarkLastUsedFolderReceivingBookmarks);
 
   if (node_id != kLastUsedBookmarkFolderNone) {
-    const BookmarkNode* result =
-        bookmarks::GetBookmarkNodeByID(bookmark_model, node_id);
+    const BookmarkNode* result = bookmark_model->GetNodeById(node_id);
     // Make sure the bookmark node is a folder. See crbug.com/1450146.
     if (result && result->is_folder()) {
       return result;

@@ -89,7 +89,7 @@ using bookmarks::BookmarkNode;
   if (!_bookmarkModel) {
     return nullptr;
   }
-  return bookmarks::GetBookmarkNodeByID(_bookmarkModel, nodeId);
+  return _bookmarkModel->GetNodeById(nodeId);
 }
 
 #pragma mark - BookmarkModelBridgeObserver

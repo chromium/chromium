@@ -44,7 +44,6 @@
 #include "components/bookmarks/browser/bookmark_client.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_node_iterator.h"
-#include "components/bookmarks/browser/bookmark_utils.h"
 #include "components/bookmarks/common/bookmark_metrics.h"
 #include "components/bookmarks/managed/managed_bookmark_service.h"
 #include "components/bookmarks/test/test_matchers.h"
@@ -536,7 +535,7 @@ const BookmarkNode* AddURL(int profile,
                            const std::u16string& title,
                            const GURL& url) {
   BookmarkModel* model = GetBookmarkModel(profile);
-  if (bookmarks::GetBookmarkNodeByID(model, parent->id()) != parent) {
+  if (model->GetNodeById(parent->id()) != parent) {
     LOG(ERROR) << "Node " << parent->GetTitle() << " does not belong to "
                << "Profile " << profile;
     return nullptr;
@@ -569,7 +568,7 @@ const BookmarkNode* AddFolder(int profile,
                               size_t index,
                               const std::u16string& title) {
   BookmarkModel* model = GetBookmarkModel(profile);
-  if (bookmarks::GetBookmarkNodeByID(model, parent->id()) != parent) {
+  if (model->GetNodeById(parent->id()) != parent) {
     LOG(ERROR) << "Node " << parent->GetTitle() << " does not belong to "
                << "Profile " << profile;
     return nullptr;
@@ -587,7 +586,7 @@ void SetTitle(int profile,
               const BookmarkNode* node,
               const std::u16string& new_title) {
   BookmarkModel* model = GetBookmarkModel(profile);
-  ASSERT_EQ(bookmarks::GetBookmarkNodeByID(model, node->id()), node)
+  ASSERT_EQ(model->GetNodeById(node->id()), node)
       << "Node " << node->GetTitle() << " does not belong to "
       << "Profile " << profile;
   model->SetTitle(node, new_title,
@@ -600,7 +599,7 @@ void SetFavicon(int profile,
                 const gfx::Image& image,
                 FaviconSource favicon_source) {
   BookmarkModel* model = GetBookmarkModel(profile);
-  ASSERT_EQ(bookmarks::GetBookmarkNodeByID(model, node->id()), node)
+  ASSERT_EQ(model->GetNodeById(node->id()), node)
       << "Node " << node->GetTitle() << " does not belong to "
       << "Profile " << profile;
   ASSERT_EQ(BookmarkNode::URL, node->type())
@@ -611,7 +610,7 @@ void SetFavicon(int profile,
 
 void ExpireFavicon(int profile, const BookmarkNode* node) {
   BookmarkModel* model = GetBookmarkModel(profile);
-  ASSERT_EQ(bookmarks::GetBookmarkNodeByID(model, node->id()), node)
+  ASSERT_EQ(model->GetNodeById(node->id()), node)
       << "Node " << node->GetTitle() << " does not belong to "
       << "Profile " << profile;
   ASSERT_EQ(BookmarkNode::URL, node->type())
@@ -662,7 +661,7 @@ void DeleteFaviconMappings(int profile,
                            const BookmarkNode* node,
                            FaviconSource favicon_source) {
   BookmarkModel* model = GetBookmarkModel(profile);
-  ASSERT_EQ(bookmarks::GetBookmarkNodeByID(model, node->id()), node)
+  ASSERT_EQ(model->GetNodeById(node->id()), node)
       << "Node " << node->GetTitle() << " does not belong to "
       << "Profile " << profile;
   ASSERT_EQ(BookmarkNode::URL, node->type())
@@ -676,7 +675,7 @@ const BookmarkNode* SetURL(int profile,
                            const BookmarkNode* node,
                            const GURL& new_url) {
   BookmarkModel* model = GetBookmarkModel(profile);
-  if (bookmarks::GetBookmarkNodeByID(model, node->id()) != node) {
+  if (model->GetNodeById(node->id()) != node) {
     LOG(ERROR) << "Node " << node->GetTitle() << " does not belong to "
                << "Profile " << profile;
     return nullptr;
@@ -693,7 +692,7 @@ void Move(int profile,
           const BookmarkNode* new_parent,
           size_t index) {
   BookmarkModel* model = GetBookmarkModel(profile);
-  ASSERT_EQ(bookmarks::GetBookmarkNodeByID(model, node->id()), node)
+  ASSERT_EQ(model->GetNodeById(node->id()), node)
       << "Node " << node->GetTitle() << " does not belong to "
       << "Profile " << profile;
   model->Move(node, new_parent, index);
@@ -701,7 +700,7 @@ void Move(int profile,
 
 void Remove(int profile, const BookmarkNode* parent, size_t index) {
   BookmarkModel* model = GetBookmarkModel(profile);
-  ASSERT_EQ(bookmarks::GetBookmarkNodeByID(model, parent->id()), parent)
+  ASSERT_EQ(model->GetNodeById(parent->id()), parent)
       << "Node " << parent->GetTitle() << " does not belong to "
       << "Profile " << profile;
   model->Remove(parent->children()[index],
@@ -710,16 +709,14 @@ void Remove(int profile, const BookmarkNode* parent, size_t index) {
 
 void SortChildren(int profile, const BookmarkNode* parent) {
   BookmarkModel* model = GetBookmarkModel(profile);
-  ASSERT_EQ(bookmarks::GetBookmarkNodeByID(model, parent->id()), parent)
+  ASSERT_EQ(model->GetNodeById(parent->id()), parent)
       << "Node " << parent->GetTitle() << " does not belong to "
       << "Profile " << profile;
   model->SortChildren(parent);
 }
 
 void ReverseChildOrder(int profile, const BookmarkNode* parent) {
-  ASSERT_EQ(
-      bookmarks::GetBookmarkNodeByID(GetBookmarkModel(profile), parent->id()),
-      parent)
+  ASSERT_EQ(GetBookmarkModel(profile)->GetNodeById(parent->id()), parent)
       << "Node " << parent->GetTitle() << " does not belong to "
       << "Profile " << profile;
   if (parent->children().empty()) {

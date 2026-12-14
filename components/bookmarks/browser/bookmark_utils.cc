@@ -471,7 +471,7 @@ void DeleteBookmarkFolders(BookmarkModel* model,
   // Remove the folders that were removed. This has to be done after all the
   // other changes have been committed.
   for (auto iter = ids.begin(); iter != ids.end(); ++iter) {
-    const BookmarkNode* node = GetBookmarkNodeByID(model, *iter);
+    const BookmarkNode* node = model->GetNodeById(*iter);
     if (!node) {
       continue;
     }
@@ -512,11 +512,6 @@ bool IsBookmarkedByUser(BookmarkModel* model, const GURL& url) {
     }
   }
   return false;
-}
-
-const BookmarkNode* GetBookmarkNodeByID(const BookmarkModel* model,
-                                        int64_t id) {
-  return model->GetNodeById(id);
 }
 
 bool IsDescendantOf(const BookmarkNode* node, const BookmarkNode* root) {

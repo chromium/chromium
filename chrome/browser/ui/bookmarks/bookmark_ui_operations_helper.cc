@@ -315,7 +315,7 @@ BookmarkUIOperationsHelperNonMergedSurfaces::TargetParent::~TargetParent() =
 
 const bookmarks::BookmarkNode*
 BookmarkUIOperationsHelperNonMergedSurfaces::TargetParent::parent_node() const {
-  return bookmarks::GetBookmarkNodeByID(model_, parent_id_);
+  return model_->GetNodeById(parent_id_);
 }
 
 bool BookmarkUIOperationsHelperNonMergedSurfaces::TargetParent::IsManaged()
@@ -447,9 +447,9 @@ BookmarkUIOperationsHelperMergedSurfaces::TargetParent::~TargetParent() =
 std::optional<BookmarkParentFolder>
 BookmarkUIOperationsHelperMergedSurfaces::TargetParent::parent_folder() const {
   if (std::holds_alternative<int64_t>(parent_id_)) {
-    const BookmarkNode* node = bookmarks::GetBookmarkNodeByID(
-        merged_surface_service_->bookmark_model(),
-        std::get<int64_t>(parent_id_));
+    const BookmarkNode* node =
+        merged_surface_service_->bookmark_model()->GetNodeById(
+            std::get<int64_t>(parent_id_));
     if (!node || !node->is_folder() || node->is_root()) {
       return std::nullopt;
     }

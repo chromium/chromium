@@ -19,7 +19,6 @@
 #import "components/bookmarks/browser/base_bookmark_model_observer.h"
 #import "components/bookmarks/browser/bookmark_model.h"
 #import "components/bookmarks/browser/bookmark_node.h"
-#import "components/bookmarks/browser/bookmark_utils.h"
 #import "components/prefs/pref_service.h"
 #import "ios/chrome/app/spotlight/searchable_item_factory.h"
 #import "ios/chrome/app/spotlight/spotlight_interface.h"
@@ -322,8 +321,7 @@ class SpotlightBookmarkModelBridge;
     int64_t nodeId = _indexingStack.top();
     _indexingStack.pop();
 
-    const bookmarks::BookmarkNode* node =
-        bookmarks::GetBookmarkNodeByID(_bookmarkModel, nodeId);
+    const bookmarks::BookmarkNode* node = _bookmarkModel->GetNodeById(nodeId);
     if (!node) {
       continue;
     }

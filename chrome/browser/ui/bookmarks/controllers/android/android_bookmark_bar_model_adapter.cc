@@ -8,7 +8,6 @@
 #include "base/notreached.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_node.h"
-#include "components/bookmarks/browser/bookmark_utils.h"
 #include "components/bookmarks/managed/managed_bookmark_service.h"
 #include "components/browser_apis/bookmarks/bookmarks_api.mojom.h"
 
@@ -41,7 +40,7 @@ AndroidBookmarkBarModelAdapter::~AndroidBookmarkBarModelAdapter() = default;
 
 const BookmarkNode* AndroidBookmarkBarModelAdapter::GetNodeById(
     int64_t id) const {
-  return bookmarks::GetBookmarkNodeByID(model_, id);
+  return model_->GetNodeById(id);
 }
 
 std::vector<const BookmarkNode*>

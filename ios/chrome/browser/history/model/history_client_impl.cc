@@ -12,7 +12,6 @@
 #include "base/notreached.h"
 #include "base/time/time.h"
 #include "components/bookmarks/browser/bookmark_model.h"
-#include "components/bookmarks/browser/bookmark_utils.h"
 #include "components/bookmarks/browser/model_loader.h"
 #include "components/history/core/browser/history_service.h"
 #include "ios/chrome/browser/history/model/history_backend_client_impl.h"
@@ -80,7 +79,7 @@ void HistoryClientImpl::UpdateBookmarkLastUsedTime(int64_t bookmark_node_id,
   }
 
   const bookmarks::BookmarkNode* node =
-      GetBookmarkNodeByID(bookmark_model_, bookmark_node_id);
+      bookmark_model_->GetNodeById(bookmark_node_id);
 
   // This call is async so the BookmarkNode could have already been deleted.
   if (!node) {

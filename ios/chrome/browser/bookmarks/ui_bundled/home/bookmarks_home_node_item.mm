@@ -6,8 +6,8 @@
 
 #import "base/apple/foundation_util.h"
 #import "base/strings/sys_string_conversions.h"
+#import "components/bookmarks/browser/bookmark_model.h"
 #import "components/bookmarks/browser/bookmark_node.h"
-#import "components/bookmarks/browser/bookmark_utils.h"
 #import "components/url_formatter/elide_url.h"
 #import "ios/chrome/browser/bookmarks/folder_chooser/ui/table_view_bookmarks_folder_item.h"
 #import "ios/chrome/browser/bookmarks/ui_bundled/bookmark_utils_ios.h"
@@ -135,7 +135,7 @@ const NSInteger kNumberOfTitleLines = 2;
 - (const bookmarks::BookmarkNode*)bookmarkNode:
     (const bookmarks::BookmarkModel*)model {
   CHECK(model, base::NotFatalUntil::M155);
-  return bookmarks::GetBookmarkNodeByID(model, _id_);
+  return model->GetNodeById(_id_);
 }
 
 @end

@@ -23,7 +23,6 @@
 #include "chrome/browser/ui/views/bookmarks/bookmark_account_storage_move_dialog.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_node.h"
-#include "components/bookmarks/browser/bookmark_utils.h"
 #include "components/bookmarks/managed/managed_bookmark_service.h"
 #include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/base/signin_pref_names.h"
@@ -217,8 +216,7 @@ bool BookmarksMessageHandlerDesktop::CanUploadBookmarkToAccountStorage(
 
   bookmarks::BookmarkModel* model =
       BookmarkModelFactory::GetForBrowserContext(profile);
-  const bookmarks::BookmarkNode* node =
-      bookmarks::GetBookmarkNodeByID(model, id);
+  const bookmarks::BookmarkNode* node = model->GetNodeById(id);
 
   // Do not proceed if the bookmark does not exist.
   if (!node) {
@@ -289,8 +287,7 @@ void BookmarksMessageHandlerDesktop::HandleSingleUploadClicked(
   // bookmark.
   BrowserWindowInterface* const browser =
       ProfileBrowserCollection::GetForProfile(profile)->GetLastActiveBrowser();
-  ShowBookmarkAccountStorageUploadDialog(
-      browser, bookmarks::GetBookmarkNodeByID(model, id));
+  ShowBookmarkAccountStorageUploadDialog(browser, model->GetNodeById(id));
 }
 
 void BookmarksMessageHandlerDesktop::HandleGetPromoData(

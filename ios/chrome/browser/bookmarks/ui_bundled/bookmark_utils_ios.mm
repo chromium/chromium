@@ -79,8 +79,7 @@ void RemoveBookmarksRecursive(const NodeSet& bookmarks,
 const BookmarkNode* FindFolderById(const bookmarks::BookmarkModel* model,
                                    int64_t id) {
   CHECK(model);
-  const bookmarks::BookmarkNode* node =
-      bookmarks::GetBookmarkNodeByID(model, id);
+  const bookmarks::BookmarkNode* node = model->GetNodeById(id);
   return (node && node->is_folder()) ? node : nullptr;
 }
 
@@ -89,7 +88,7 @@ NodeSet GetBookmarkNodesByIds(const bookmarks::BookmarkModel* model,
   CHECK(model);
   NodeSet nodes;
   for (int64_t id : ids) {
-    const BookmarkNode* node = bookmarks::GetBookmarkNodeByID(model, id);
+    const BookmarkNode* node = model->GetNodeById(id);
     if (node) {
       nodes.insert(node);
     }
@@ -102,7 +101,7 @@ NodeVector GetBookmarkNodesByIds(const bookmarks::BookmarkModel* model,
   CHECK(model);
   NodeVector nodes;
   for (int64_t id : ids) {
-    const BookmarkNode* node = bookmarks::GetBookmarkNodeByID(model, id);
+    const BookmarkNode* node = model->GetNodeById(id);
     if (node) {
       nodes.push_back(node);
     }

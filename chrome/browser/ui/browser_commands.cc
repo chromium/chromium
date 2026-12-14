@@ -2167,8 +2167,7 @@ void BookmarkCurrentTabInFolder(BrowserWindowInterface* browser,
   if (!BookmarkCurrentTabHelper(browser, model, &url, &title)) {
     return;
   }
-  const bookmarks::BookmarkNode* parent =
-      bookmarks::GetBookmarkNodeByID(model, folder_id);
+  const bookmarks::BookmarkNode* parent = model->GetNodeById(folder_id);
   if (parent) {
     bool was_bookmarked_by_user = bookmarks::IsBookmarkedByUser(model, url);
     model->AddNewURL(parent, 0, title, url);

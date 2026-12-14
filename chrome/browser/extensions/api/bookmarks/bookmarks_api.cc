@@ -601,7 +601,7 @@ const BookmarkNode* BookmarksCreateFunction::CreateBookmarkNode(
     *error = bookmarks_errors::kInvalidIdError;
     return nullptr;
   }
-  const BookmarkNode* parent = bookmarks::GetBookmarkNodeByID(model, parent_id);
+  const BookmarkNode* parent = model->GetNodeById(parent_id);
   if (!CanBeModified(parent, error)) {
     return nullptr;
   }
@@ -703,7 +703,7 @@ ExtensionFunction::ResponseAction BookmarksMoveFunction::RunOnReady() {
       return RespondNow(Error(bookmarks_errors::kInvalidIdError));
     }
 
-    parent = bookmarks::GetBookmarkNodeByID(model, parent_id);
+    parent = model->GetNodeById(parent_id);
   }
 
   if (!CanBeModified(parent, &error) || !CanBeModified(node, &error)) {

@@ -25,7 +25,6 @@
 #include "components/bookmarks/browser/base_bookmark_model_observer.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_node_data.h"
-#include "components/bookmarks/browser/bookmark_utils.h"
 #include "components/commerce/core/price_tracking_utils.h"
 #include "components/vector_icons/vector_icons.h"
 #include "content/public/browser/web_contents.h"
@@ -303,8 +302,7 @@ class BookmarkDragHelper : public bookmarks::BaseBookmarkModelObserver {
   }
 
   void OnDelayedBookmarkIconLoaded(const ui::ImageModel& icon) {
-    const BookmarkNode* drag_node =
-        bookmarks::GetBookmarkNodeByID(model_, drag_node_id_);
+    const BookmarkNode* drag_node = model_->GetNodeById(drag_node_id_);
     if (!drag_node) {
       delete this;
       return;

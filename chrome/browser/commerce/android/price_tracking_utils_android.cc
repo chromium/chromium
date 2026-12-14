@@ -11,7 +11,6 @@
 #include "chrome/browser/profiles/profile.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_node.h"
-#include "components/bookmarks/browser/bookmark_utils.h"
 #include "components/commerce/core/price_tracking_utils.h"
 #include "components/commerce/core/shopping_service.h"
 
@@ -41,8 +40,7 @@ static void JNI_PriceTrackingUtils_SetPriceTrackingStateForBookmark(
   CHECK(service);
   CHECK(model);
 
-  const bookmarks::BookmarkNode* node =
-      bookmarks::GetBookmarkNodeByID(model, bookmark_id);
+  const bookmarks::BookmarkNode* node = model->GetNodeById(bookmark_id);
 
   SetPriceTrackingStateForBookmark(service, model, node, enabled,
                                    std::move(callback),
@@ -64,8 +62,7 @@ static void JNI_PriceTrackingUtils_IsBookmarkPriceTracked(
   CHECK(service);
   CHECK(model);
 
-  const bookmarks::BookmarkNode* node =
-      bookmarks::GetBookmarkNodeByID(model, bookmark_id);
+  const bookmarks::BookmarkNode* node = model->GetNodeById(bookmark_id);
 
   IsBookmarkPriceTracked(service, model, node, std::move(callback));
 }
