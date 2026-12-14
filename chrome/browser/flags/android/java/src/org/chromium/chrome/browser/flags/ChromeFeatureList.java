@@ -1840,7 +1840,7 @@ public abstract class ChromeFeatureList {
     public static final MutableFlagWithSafeDefault sBrowserControlsSnapOnHeightChange =
             newMutableFlagWithSafeDefault(BROWSER_CONTROLS_SNAP_ON_HEIGHT_CHANGE, true);
     public static final MutableFlagWithSafeDefault sBrowsingHistoryFilterByActor =
-            newMutableFlagWithSafeDefault(BROWSING_HISTORY_FILTER_BY_ACTOR, false);
+            newMutableFlagWithSafeDefault(BROWSING_HISTORY_FILTER_BY_ACTOR, true);
     public static final MutableFlagWithSafeDefault sBrowsingHistoryFilterByDomainV2 =
             newMutableFlagWithSafeDefault(BROWSING_HISTORY_FILTER_BY_DOMAIN_V2, false);
     public static final MutableFlagWithSafeDefault sBrowsingHistoryFilterByTime =

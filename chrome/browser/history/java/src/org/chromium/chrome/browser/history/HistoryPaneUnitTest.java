@@ -31,6 +31,7 @@ import org.chromium.base.test.BaseRobolectricTestRule;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.glic.GlicEnabling;
 import org.chromium.chrome.browser.hub.LoadHint;
 import org.chromium.chrome.browser.hub.PaneHubController;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
@@ -147,6 +148,8 @@ public class HistoryPaneUnitTest {
         doReturn(mIdentityManager).when(mIdentityService).getIdentityManager(mProfile);
         SyncServiceFactory.setInstanceForTesting(mSyncService);
         IncognitoUtilsJni.setInstanceForTesting(mIncognitoUtilsNatives);
+        // The actor filter consults GlicEnabling; keep it off so no native call is made.
+        GlicEnabling.setEnabledForTesting(false);
         doReturn(mSigninCoordinator)
                 .when(mSigninAndHistorySyncActivityLauncher)
                 .createBottomSheetSigninCoordinatorAndObserveAddAccountResult(
