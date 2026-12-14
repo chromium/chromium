@@ -4,19 +4,6 @@
 
 #include "chrome/browser/ui/signin/account_switching_bubble.h"
 
-AccountSwitchingBubbleData::AccountData::AccountData() = default;
-AccountSwitchingBubbleData::AccountData::AccountData(const AccountData&) =
-    default;
-AccountSwitchingBubbleData::AccountData&
-AccountSwitchingBubbleData::AccountData::operator=(const AccountData&) =
-    default;
-AccountSwitchingBubbleData::AccountData::AccountData(AccountData&&) noexcept =
-    default;
-AccountSwitchingBubbleData::AccountData&
-AccountSwitchingBubbleData::AccountData::operator=(AccountData&&) noexcept =
-    default;
-AccountSwitchingBubbleData::AccountData::~AccountData() = default;
-
 AccountSwitchingBubbleData::AccountSwitchingBubbleData() = default;
 AccountSwitchingBubbleData::AccountSwitchingBubbleData(
     const AccountSwitchingBubbleData&) = default;

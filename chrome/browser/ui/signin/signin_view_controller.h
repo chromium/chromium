@@ -202,11 +202,11 @@ class SigninViewController {
       base::OnceClosure explicit_dismissal_callback = base::NullCallback());
 
   // Shows the Smart Account Switching prompt bubble offering to switch from
-  // `bubble_data.primary` to `bubble_data.target`, anchored to the profile
-  // avatar button. Invokes `callback` once with the outcome (including
-  // `kNotDisplayedNoAvatarButton` if no visible avatar button is available, or
-  // `kNotDisplayed` if aborted before display). Returns a scoped handle that
-  // closes or cancels this bubble session when run or destroyed.
+  // `bubble_data.primary_account` to `bubble_data.target_account`, anchored to
+  // the profile avatar button. Invokes `callback` once with the outcome
+  // (including `kNotDisplayedNoAvatarButton` if no visible avatar button is
+  // available, or `kNotDisplayed` if aborted before display). Returns a scoped
+  // handle that closes or cancels this bubble session when run or destroyed.
   [[nodiscard]] base::ScopedClosureRunner ShowAccountSwitchingBubble(
       const AccountSwitchingBubbleData& bubble_data,
       base::OnceCallback<void(signin::AccountSwitchingPromoResult)> callback);

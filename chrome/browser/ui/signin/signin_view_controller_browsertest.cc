@@ -2991,8 +2991,8 @@ AccountSwitchingBubbleData MakeAccountSwitchingBubbleData(
     const AccountInfo& primary_account,
     const AccountInfo& target_account) {
   AccountSwitchingBubbleData bubble_data;
-  bubble_data.primary.account_info = primary_account;
-  bubble_data.target.account_info = target_account;
+  bubble_data.primary_account = primary_account;
+  bubble_data.target_account = target_account;
   return bubble_data;
 }
 

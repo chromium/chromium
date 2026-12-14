@@ -248,11 +248,9 @@ class AccountSwitchingManager : public KeyedService,
   void TryShowStartupPromo();
   void FetchPreviewDataForPromo(BrowserWindowInterface* browser_window,
                                 const AccountPair& promo_pair);
-  void OnAccountPreviewDataFetched(bool is_primary,
-                                   base::OnceClosure barrier_closure,
-                                   std::optional<AccountPreviewData> data);
-  void OnAllPreviewDataFetchedShowPromo(
-      base::WeakPtr<BrowserWindowInterface> browser_window);
+  void OnTargetPreviewDataFetched(
+      base::WeakPtr<BrowserWindowInterface> browser_window,
+      std::optional<AccountPreviewData> data);
   void CancelPendingPromoFetch();
 
   const raw_ref<PrefService> prefs_;

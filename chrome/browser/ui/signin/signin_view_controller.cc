@@ -937,8 +937,8 @@ void SigninViewController::OnAccountSwitchingBubbleAnchorResolved(
   // `AccountSwitchingBubbleDelegate`'s `IdentityManager::Observer` checks)
   // before creating the bubble so stale promos are not shown after an account
   // signs out, loses its refresh token, or enters a persistent auth error.
-  const AccountInfo& primary_account = bubble_data.primary.account_info;
-  const AccountInfo& target_account = bubble_data.target.account_info;
+  const AccountInfo& primary_account = bubble_data.primary_account;
+  const AccountInfo& target_account = bubble_data.target_account;
   signin::IdentityManager* identity_manager =
       IdentityManagerFactory::GetForProfile(GetProfile());
   if (!identity_manager ||

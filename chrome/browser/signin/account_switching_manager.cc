@@ -10,7 +10,6 @@
 #include <string_view>
 #include <utility>
 
-#include "base/barrier_closure.h"
 #include "base/check.h"
 #include "base/check_deref.h"
 #include "base/check_is_test.h"
@@ -55,7 +54,6 @@
 #include "components/signin/public/identity_manager/identity_utils.h"
 #include "components/signin/public/identity_manager/primary_account_change_event.h"
 #include "components/signin/public/identity_manager/tribool.h"
-#include "components/sync/base/data_type.h"
 #include "google_apis/gaia/core_account_id.h"
 #include "google_apis/gaia/gaia_id.h"
 
@@ -175,18 +173,6 @@ BrowserWindowInterface* FindEligibleConfirmationBrowserWindow(
       },
       BrowserCollection::Order::kActivation);
   return eligible_browser;
-}
-
-void PopulateAccountCounts(
-    const AccountPreviewData& data,
-    AccountSwitchingBubbleData::AccountData& account_data) {
-  auto get_count = [&data](syncer::DataType type) -> size_t {
-    auto it = data.counts.find(type);
-    return it != data.counts.end() ? it->second : 0u;
-  };
-  account_data.passwords_count = get_count(syncer::PASSWORDS);
-  account_data.bookmarks_count = get_count(syncer::BOOKMARKS);
-  account_data.autofill_count = get_count(syncer::AUTOFILL);
 }
 
 }  // namespace
@@ -941,12 +927,11 @@ void AccountSwitchingManager::OnStartupSwitchingCandidateReady(
     return;
   }
 
-  // Warm `AccountPreviewDataService`'s in-memory cache while waiting for the
-  // remaining startup avatar greeting delay so `FetchPreviewDataForPromo()` can
-  // read it without extra latency once the delay elapses.
+  // Warm `AccountPreviewDataService`'s in-memory cache for the target account
+  // while waiting for the remaining startup avatar greeting delay so
+  // `FetchPreviewDataForPromo()` can read it without extra latency once the
+  // delay elapses.
   CHECK(account_preview_data_service_);
-  account_preview_data_service_->GetPreviewDataForAccount(
-      eligible_pair->primary_gaia_id, base::DoNothing());
   account_preview_data_service_->GetPreviewDataForAccount(
       eligible_pair->target_gaia_id, base::DoNothing());
 
@@ -998,8 +983,8 @@ void AccountSwitchingManager::FetchPreviewDataForPromo(
   CHECK(!target_account.GetEmail().empty());
 
   pending_promo_bubble_data_ = std::make_unique<AccountSwitchingBubbleData>();
-  pending_promo_bubble_data_->primary.account_info = primary_account;
-  pending_promo_bubble_data_->target.account_info = target_account;
+  pending_promo_bubble_data_->primary_account = primary_account;
+  pending_promo_bubble_data_->target_account = target_account;
   pending_promo_bubble_data_->target_preference = std::move(*target_preference);
 
   preview_data_fetch_timeout_timer_.Start(
@@ -1007,47 +992,21 @@ void AccountSwitchingManager::FetchPreviewDataForPromo(
       base::BindOnce(&AccountSwitchingManager::CancelPendingPromoFetch,
                      base::Unretained(this)));
 
-  base::RepeatingClosure barrier_closure = base::BarrierClosure(
-      /*num_closures=*/2,
-      base::BindOnce(&AccountSwitchingManager::OnAllPreviewDataFetchedShowPromo,
-                     pending_fetch_weak_factory_.GetWeakPtr(),
-                     browser_window->GetWeakPtr()));
-
-  account_preview_data_service_->GetPreviewDataForAccount(
-      promo_pair.primary_gaia_id,
-      base::BindOnce(&AccountSwitchingManager::OnAccountPreviewDataFetched,
-                     pending_fetch_weak_factory_.GetWeakPtr(),
-                     /*is_primary=*/true, barrier_closure));
-  // If the primary fetch failed synchronously, `OnAccountPreviewDataFetched()`
-  // already cancelled the pending fetch and cleared
-  // `pending_promo_bubble_data_`; stop waiting and skip showing the promo.
-  if (!pending_promo_bubble_data_) {
-    return;
-  }
   account_preview_data_service_->GetPreviewDataForAccount(
       promo_pair.target_gaia_id,
-      base::BindOnce(&AccountSwitchingManager::OnAccountPreviewDataFetched,
+      base::BindOnce(&AccountSwitchingManager::OnTargetPreviewDataFetched,
                      pending_fetch_weak_factory_.GetWeakPtr(),
-                     /*is_primary=*/false, std::move(barrier_closure)));
+                     browser_window->GetWeakPtr()));
 }
 
-void AccountSwitchingManager::OnAccountPreviewDataFetched(
-    bool is_primary,
-    base::OnceClosure barrier_closure,
+void AccountSwitchingManager::OnTargetPreviewDataFetched(
+    base::WeakPtr<BrowserWindowInterface> browser_window,
     std::optional<AccountPreviewData> data) {
   if (!data.has_value()) {
     CancelPendingPromoFetch();
     return;
   }
 
-  CHECK(pending_promo_bubble_data_);
-  PopulateAccountCounts(*data, is_primary ? pending_promo_bubble_data_->primary
-                                          : pending_promo_bubble_data_->target);
-  std::move(barrier_closure).Run();
-}
-
-void AccountSwitchingManager::OnAllPreviewDataFetchedShowPromo(
-    base::WeakPtr<BrowserWindowInterface> browser_window) {
   CHECK(preview_data_fetch_timeout_timer_.IsRunning());
   CHECK(pending_promo_bubble_data_);
   std::unique_ptr<AccountSwitchingBubbleData> bubble_data =
@@ -1058,12 +1017,14 @@ void AccountSwitchingManager::OnAllPreviewDataFetchedShowPromo(
     return;
   }
 
-  const AccountPair expected_pair{bubble_data->primary.account_info.GetGaiaId(),
-                                  bubble_data->target.account_info.GetGaiaId()};
+  const AccountPair expected_pair{bubble_data->primary_account.GetGaiaId(),
+                                  bubble_data->target_account.GetGaiaId()};
   std::optional<AccountPair> current_pair = GetEligiblePromoPair();
   if (!current_pair.has_value() || *current_pair != expected_pair) {
     return;
   }
+
+  bubble_data->target_counts = std::move(data->counts);
 
   active_promo_ = expected_pair;
   base::OnceCallback<void(AccountSwitchingPromoResult)> result_callback =

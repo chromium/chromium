@@ -26,8 +26,10 @@
 #include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
+#include "components/sync/base/data_type.h"
 #include "components/sync/protocol/sync_enums.pb.h"
 #include "content/public/test/browser_test.h"
+#include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/gfx/image/image_unittest_util.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
@@ -119,18 +121,23 @@ class AccountSwitchingBubbleUIPixelTest
         avatar_accessor.WaitForState(AvatarToolbarButtonState::kNormal));
 
     AccountSwitchingBubbleData bubble_data;
-    bubble_data.primary.account_info = primary_account;
-    bubble_data.target.account_info = target_account;
+    bubble_data.primary_account = primary_account;
+    bubble_data.target_account = target_account;
+    bubble_data.target_preference.gaia_id = target_account.GetGaiaId();
     if (GetParam().long_email_and_no_counts) {
-      bubble_data.target.passwords_count = 0;
-      bubble_data.target.bookmarks_count = 0;
-      bubble_data.target_preference.gaia_id = target_account.GetGaiaId();
       bubble_data.target_preference.other_device_info.form_factor =
           sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_UNSPECIFIED;
     } else {
-      bubble_data.target.passwords_count = 36;
-      bubble_data.target.bookmarks_count = 124;
-      bubble_data.target_preference.gaia_id = target_account.GetGaiaId();
+      bubble_data.target_counts = {
+          {syncer::PASSWORDS, 36},
+          {syncer::BOOKMARKS, 124},
+      };
+      bubble_data.target_preference.preferred_data_types = {
+          {.data_type = syncer::PASSWORDS,
+           .quartile = signin::SyncDataQuartile::kAboveQ3},
+          {.data_type = syncer::BOOKMARKS,
+           .quartile = signin::SyncDataQuartile::kMedianToQ3},
+      };
       bubble_data.target_preference.other_device_info.form_factor =
           sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_PHONE;
     }

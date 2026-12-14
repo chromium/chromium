@@ -1078,8 +1078,8 @@ IN_PROC_BROWSER_TEST_F(SigninUiUtilSigninAvatarUiBrowserTest,
   ASSERT_FALSE(IsShowingSigninAvatarUi(browser()));
 
   AccountSwitchingBubbleData bubble_data;
-  bubble_data.primary.account_info = primary_account;
-  bubble_data.target.account_info = target_account;
+  bubble_data.primary_account = primary_account;
+  bubble_data.target_account = target_account;
   base::ScopedClosureRunner close_handle =
       SigninViewController::From(browser())->ShowAccountSwitchingBubble(
           bubble_data, base::DoNothing());

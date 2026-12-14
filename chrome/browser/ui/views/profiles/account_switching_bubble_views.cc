@@ -27,10 +27,8 @@
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/primary_account_change_event.h"
-#include "components/sync/base/data_type.h"
 #include "google_apis/gaia/core_account_id.h"
 #include "google_apis/gaia/google_service_auth_error.h"
-#include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/models/dialog_model.h"
@@ -99,7 +97,7 @@ ui::ImageModel GetAccountAvatarImageModel(const AccountInfo& account) {
 
 std::unique_ptr<views::View> BuildTargetAccountRow(
     const AccountSwitchingBubbleData& bubble_data) {
-  const AccountInfo& target_account = bubble_data.target.account_info;
+  const AccountInfo& target_account = bubble_data.target_account;
   auto row = std::make_unique<views::View>();
   auto* layout = row->SetLayoutManager(std::make_unique<views::FlexLayout>());
   layout->SetOrientation(views::LayoutOrientation::kHorizontal)
@@ -132,14 +130,9 @@ std::unique_ptr<views::View> BuildTargetAccountRow(
   email_label->SetProperty(views::kElementIdentifierKey,
                            kAccountSwitchingBubbleTargetAccountEmailElementId);
 
-  const absl::flat_hash_map<syncer::DataType, size_t> target_counts = {
-      {syncer::PASSWORDS, bubble_data.target.passwords_count},
-      {syncer::BOOKMARKS, bubble_data.target.bookmarks_count},
-      {syncer::AUTOFILL, bubble_data.target.autofill_count},
-  };
   if (std::optional<std::u16string> counts_summary =
           signin::GetAccountPreviewAccountSwitchingCountsSummary(
-              bubble_data.target_preference, target_counts);
+              bubble_data.target_preference, bubble_data.target_counts);
       counts_summary.has_value()) {
     auto* counts_label =
         text_container->AddChildView(std::make_unique<views::Label>(
@@ -344,8 +337,8 @@ std::unique_ptr<views::Widget> CreateAccountSwitchingBubble(
     views::Widget::ClosedCallback on_close) {
   CHECK(!anchor.IsNull());
 
-  const AccountInfo& primary_account = bubble_data.primary.account_info;
-  const AccountInfo& target_account = bubble_data.target.account_info;
+  const AccountInfo& primary_account = bubble_data.primary_account;
+  const AccountInfo& target_account = bubble_data.target_account;
   auto model_delegate = std::make_unique<AccountSwitchingBubbleDelegate>(
       identity_manager, avatar_button, primary_account.GetAccountId(),
       target_account.GetAccountId(), std::move(keep_visible),

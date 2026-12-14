@@ -61,6 +61,7 @@
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/themes.mojom.h"
@@ -149,17 +150,9 @@ class AccountSwitchingBubbleBrowserTest : public SigninBrowserTestBase {
         sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_PHONE;
     GetTestAccountPreviewDataService()->SetPreferredAccountForSwitching(pref);
 
-    signin::AccountPreviewData primary_preview;
-    primary_preview.counts[syncer::PASSWORDS] = 1;
-    primary_preview.counts[syncer::BOOKMARKS] = 5;
-    primary_preview.counts[syncer::AUTOFILL] = 2;
-    GetTestAccountPreviewDataService()->SetPreviewDataForAccount(
-        primary_account_.GetGaiaId(), primary_preview);
-
     signin::AccountPreviewData target_preview;
     target_preview.counts[syncer::PASSWORDS] = 36;
     target_preview.counts[syncer::BOOKMARKS] = 1234;
-    target_preview.counts[syncer::AUTOFILL] = 15;
     GetTestAccountPreviewDataService()->SetPreviewDataForAccount(
         target_account_.GetGaiaId(), target_preview);
 
@@ -212,8 +205,8 @@ class AccountSwitchingBubbleBrowserTest : public SigninBrowserTestBase {
 
   AccountSwitchingBubbleData MakeBubbleData() const {
     AccountSwitchingBubbleData bubble_data;
-    bubble_data.primary.account_info = primary_account_;
-    bubble_data.target.account_info = target_account_;
+    bubble_data.primary_account = primary_account_;
+    bubble_data.target_account = target_account_;
     return bubble_data;
   }
 
@@ -349,9 +342,7 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
 
   struct TestCase {
     sync_pb::SyncEnums_DeviceFormFactor form_factor;
-    size_t passwords_count;
-    size_t bookmarks_count;
-    size_t autofill_count;
+    absl::flat_hash_map<syncer::DataType, size_t> counts;
     std::vector<signin::PreferredDataTypeInfo> preferred_data_types;
     std::u16string expected_title;
     int expected_body_id;
@@ -361,9 +352,7 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
       {
           .form_factor =
               sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_TABLET,
-          .passwords_count = 10,
-          .bookmarks_count = 0,
-          .autofill_count = 0,
+          .counts = {{syncer::PASSWORDS, 10}, {syncer::BOOKMARKS, 0}},
           .expected_title = l10n_util::GetStringUTF16(
               IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_TITLE_TABLET),
           .expected_body_id =
@@ -374,11 +363,11 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
       {
           .form_factor =
               sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_DESKTOP,
-          .passwords_count = 20,
-          .bookmarks_count = 1,
-          .autofill_count = 5,
+          .counts = {{syncer::PASSWORDS, 20},
+                     {syncer::BOOKMARKS, 1},
+                     {syncer::EXTENSIONS, 5}},
           .preferred_data_types =
-              {{.data_type = syncer::AUTOFILL,
+              {{.data_type = syncer::EXTENSIONS,
                 .quartile = signin::SyncDataQuartile::kAboveQ3},
                {.data_type = syncer::BOOKMARKS,
                 .quartile = signin::SyncDataQuartile::kMedianToQ3},
@@ -390,16 +379,13 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
               IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_BODY_COMPUTER,
           .expected_counts_text = l10n_util::GetStringFUTF16(
               IDS_ACCOUNT_SWITCHING_BUBBLE_COUNTS_SUMMARY,
-              l10n_util::GetPluralStringFUTF16(
-                  IDS_ACCOUNT_SWITCHING_BUBBLE_AUTOFILL_COUNT, 5),
+              l10n_util::GetPluralStringFUTF16(IDS_EXTENSIONS_COUNT, 5),
               l10n_util::GetPluralStringFUTF16(IDS_BOOKMARKS_COUNT, 1)),
       },
       {
           .form_factor = sync_pb::
               SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_UNSPECIFIED,
-          .passwords_count = 0,
-          .bookmarks_count = 0,
-          .autofill_count = 0,
+          .counts = {},
           .expected_title = l10n_util::GetStringUTF16(
               IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_TITLE_OTHER_DEVICE),
           .expected_body_id =
@@ -410,11 +396,9 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
 
   for (const TestCase& test_case : test_cases) {
     AccountSwitchingBubbleData bubble_data;
-    bubble_data.primary.account_info = primary_account_;
-    bubble_data.target.account_info = target_account_;
-    bubble_data.target.passwords_count = test_case.passwords_count;
-    bubble_data.target.bookmarks_count = test_case.bookmarks_count;
-    bubble_data.target.autofill_count = test_case.autofill_count;
+    bubble_data.primary_account = primary_account_;
+    bubble_data.target_account = target_account_;
+    bubble_data.target_counts = test_case.counts;
     bubble_data.target_preference.gaia_id = target_account_.GetGaiaId();
     bubble_data.target_preference.preferred_data_types =
         test_case.preferred_data_types;

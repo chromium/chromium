@@ -43,11 +43,13 @@
 #include "components/sync/base/data_type.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/network_connection_change_simulator.h"
 #include "content/public/test/test_utils.h"
 #include "content/public/test/url_loader_interceptor.h"
 #include "google_apis/gaia/gaia_constants.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "google_apis/gaia/gaia_urls.h"
+#include "net/base/network_change_notifier.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
 
@@ -181,6 +183,20 @@ class AccountSwitchingManagerBrowserTest : public InProcessBrowserTest {
             }
             return false;
           }));
+    }
+  }
+
+  void SetUpOnMainThread() override {
+    InProcessBrowserTest::SetUpOnMainThread();
+    if (!std::string_view(
+             testing::UnitTest::GetInstance()->current_test_info()->name())
+             .starts_with("PRE_")) {
+      // Simulate an online connection so
+      // `WaitForNetworkCallbackHelperChrome::DelayNetworkCall()` does not park
+      // `AccountPreviewDataServiceImpl`'s intercepted fetches in
+      // network-isolated test environments.
+      content::NetworkConnectionChangeSimulator().SetConnectionType(
+          net::NetworkChangeNotifier::CONNECTION_ETHERNET);
     }
   }
 
