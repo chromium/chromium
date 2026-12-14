@@ -328,7 +328,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling Skia
   # and whatever else without interference from each other.
-  'skia_revision': '02ef1ed07282ca4fcc0a0651e867b95efa18e963',
+  'skia_revision': 'd1e1378ac3306248332f43d5d1ad1452f34014bd',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling V8
   # and whatever else without interference from each other.
@@ -3952,7 +3952,7 @@ deps = {
 
   'src/ios_internal':  {
       'url': Var('chrome_git') + '/chrome/ios_internal.git' + '@' +
-        '4db68bc701d8e6b50280274dc9ad334a62387071',
+        '64e05b62d435dc9fcc4d4d9c452dc802c1eb99d8',
       'condition': 'checkout_ios and checkout_src_internal',
   },
 
