@@ -39,18 +39,20 @@ NET_EXPORT extern const char kSecFetchModeHeaderName[];
 NET_EXPORT extern const char kSecFetchDestHeaderName[];
 
 // Converts a SignatureKind to its JOSE algorithm string representation (e.g.
-// "ES256", "RS256"). Returns nullopt for unsupported algorithms.
+// "ES256", "ES384", "RS256"). Returns nullopt for unsupported algorithms.
 NET_EXPORT std::optional<std::string_view> ToJoseAlgorithm(
     crypto::sign::SignatureKind algorithm);
 
-// Converts a JOSE algorithm string representation (e.g. "ES256", "RS256") to a
-// SignatureKind. Returns nullopt for unknown or unsupported algorithms.
+// Converts a JOSE algorithm string representation (e.g. "ES256", "ES384",
+// "RS256") to a SignatureKind. Returns nullopt for unknown or unsupported
+// algorithms.
 NET_EXPORT std::optional<crypto::sign::SignatureKind> FromJoseAlgorithm(
     std::string_view algorithm);
 
 // Converts the JOSE algorithm tokens in `items` (e.g. the inner list of a
 // Secure-Session-Registration header member) to SignatureKinds, preserving
-// their order. Non-token items and unknown algorithms are ignored.
+// their order. Non-token items and unknown algorithms are ignored. "ES384" is
+// only accepted if `features::kDeviceBoundSessionsEs384` is enabled.
 NET_EXPORT std::vector<crypto::sign::SignatureKind> ParseSupportedAlgorithms(
     base::span<const structured_headers::ParameterizedItem> items);
 

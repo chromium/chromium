@@ -7,13 +7,16 @@
 #include <optional>
 #include <vector>
 
+#include "base/memory/scoped_refptr.h"
 #include "base/strings/strcat.h"
 #include "base/test/scoped_feature_list.h"
 #include "crypto/sign.h"
 #include "net/base/features.h"
+#include "net/base/schemeful_site.h"
 #include "net/http/http_response_headers.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
 
 namespace net::device_bound_sessions {
 
@@ -22,7 +25,9 @@ namespace {
 constexpr char kRegistrationHeaderName[] = "Secure-Session-Registration";
 
 using crypto::sign::ECDSA_SHA256;
+using crypto::sign::ECDSA_SHA384;
 using crypto::sign::RSA_PKCS1_SHA256;
+using ::testing::ElementsAre;
 using ::testing::SizeIs;
 using ::testing::UnorderedElementsAre;
 
@@ -108,6 +113,38 @@ TEST(RegistrationFetcherParamTest, ExtraUnrecognizedAlgorithm) {
   EXPECT_THAT(param.supported_algos(), UnorderedElementsAre(ECDSA_SHA256));
   EXPECT_EQ(param.challenge(), "c1");
   EXPECT_EQ(param.authorization(), "auth");
+}
+
+TEST(RegistrationFetcherParamTest, Es384IgnoredWhenFeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(features::kDeviceBoundSessionsEs384);
+
+  const GURL registration_request("https://www.example.com/registration");
+  scoped_refptr<net::HttpResponseHeaders> response_headers =
+      CreateHeaders("startsession", "(ES384 ES256)", "c1", "auth");
+  std::vector<RegistrationFetcherParam> params =
+      RegistrationFetcherParam::CreateIfValid(
+          registration_request, response_headers.get(),
+          /*restricted_sites=*/std::vector<SchemefulSite>());
+  ASSERT_EQ(params.size(), 1U);
+  EXPECT_THAT(params[0].supported_algos(), ElementsAre(ECDSA_SHA256));
+}
+
+TEST(RegistrationFetcherParamTest, Es384AcceptedWithFeature) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(features::kDeviceBoundSessionsEs384);
+
+  const GURL registration_request("https://www.example.com/registration");
+  scoped_refptr<net::HttpResponseHeaders> response_headers =
+      CreateHeaders("startsession", "(ES384 ES256)", "c1", "auth");
+  std::vector<RegistrationFetcherParam> params =
+      RegistrationFetcherParam::CreateIfValid(
+          registration_request, response_headers.get(),
+          /*restricted_sites=*/std::vector<SchemefulSite>());
+  ASSERT_EQ(params.size(), 1U);
+  // The server's order of preference is kept.
+  EXPECT_THAT(params[0].supported_algos(),
+              ElementsAre(ECDSA_SHA384, ECDSA_SHA256));
 }
 
 TEST(RegistrationFetcherParamTest, NoHeader) {

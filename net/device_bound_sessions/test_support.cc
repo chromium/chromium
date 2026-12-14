@@ -4,12 +4,18 @@
 
 #include "net/device_bound_sessions/test_support.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/base64.h"
 #include "base/base64url.h"
-#include "base/compiler_specific.h"
-#include "base/containers/to_vector.h"
+#include "base/check.h"
+#include "base/containers/extend.h"
+#include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
@@ -19,21 +25,16 @@
 #include "base/strings/string_util.h"
 #include "base/strings/string_view_util.h"
 #include "base/strings/stringprintf.h"
+#include "base/types/expected_macros.h"
 #include "base/values.h"
-#include "crypto/evp.h"
+#include "crypto/ecdsa_utils.h"
 #include "crypto/keypair.h"
 #include "crypto/sign.h"
 #include "net/base/features.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/boringssl/src/include/openssl/base.h"
-#include "third_party/boringssl/src/include/openssl/bn.h"
 #include "third_party/boringssl/src/include/openssl/curve25519.h"
-#include "third_party/boringssl/src/include/openssl/ec_key.h"
-#include "third_party/boringssl/src/include/openssl/ecdsa.h"
-#include "third_party/boringssl/src/include/openssl/evp.h"
-#include "third_party/boringssl/src/include/openssl/mem.h"
 
 namespace net::device_bound_sessions {
 
@@ -257,74 +258,99 @@ std::unique_ptr<net::test_server::HttpResponse> RequestHandler(
   return nullptr;
 }
 
-std::optional<std::vector<uint8_t>> Es256JwkToSpki(const base::DictValue& jwk) {
-  const std::string* x = jwk.FindString("x");
-  const std::string* y = jwk.FindString("y");
-  if (!x || !y) {
-    return std::nullopt;
+// What a JWT signed with one ECDSA algorithm has to look like.
+struct EcdsaJwtParams {
+  crypto::sign::SignatureKind algorithm = crypto::sign::ECDSA_SHA256;
+  // The expected `alg` of the JWT header.
+  std::string_view jose_algorithm;
+  // The expected `crv` of the JWK.
+  std::string_view jwk_curve;
+  // The length in bytes of a field element of the curve, which each
+  // coordinate of the JWK has to have (RFC 7518, Section 6.2.1).
+  size_t coordinate_size = 0;
+  // Imports an X9.62 point on the curve.
+  std::optional<crypto::keypair::PublicKey> (*import_point)(
+      base::span<const uint8_t>) = nullptr;
+};
+
+// Verifies the signature of a JWT using the EC JWK stored in its header. The
+// header's `alg`, the JWK's `crv` and the JWK's coordinates have to match
+// `params`.
+bool VerifyEcdsaJwt(std::string_view jwt, const EcdsaJwtParams& params) {
+  // Parse JWT.
+  const std::vector<std::string_view> jwt_sections = base::SplitStringPiece(
+      jwt, ".", base::KEEP_WHITESPACE, base::SPLIT_WANT_ALL);
+  if (jwt_sections.size() != 3u) {
+    return false;
   }
 
-  std::optional<std::vector<uint8_t>> x_bytes =
-      base::Base64UrlDecode(*x, base::Base64UrlDecodePolicy::DISALLOW_PADDING);
-  std::optional<std::vector<uint8_t>> y_bytes =
-      base::Base64UrlDecode(*y, base::Base64UrlDecodePolicy::DISALLOW_PADDING);
-  if (!x_bytes || !y_bytes) {
-    return std::nullopt;
+  const std::string_view header64 = jwt_sections[0];
+  const std::string_view payload64 = jwt_sections[1];
+  const std::string_view signature64 = jwt_sections[2];
+
+  ASSIGN_OR_RETURN(const std::vector<uint8_t> header,
+                   base::Base64UrlDecode(
+                       header64, base::Base64UrlDecodePolicy::DISALLOW_PADDING),
+                   false);
+  ASSIGN_OR_RETURN(
+      const std::vector<uint8_t> payload,
+      base::Base64UrlDecode(payload64,
+                            base::Base64UrlDecodePolicy::DISALLOW_PADDING),
+      false);
+  ASSIGN_OR_RETURN(
+      const std::vector<uint8_t> signature,
+      base::Base64UrlDecode(signature64,
+                            base::Base64UrlDecodePolicy::DISALLOW_PADDING),
+      false);
+
+  ASSIGN_OR_RETURN(
+      const base::DictValue header_json,
+      base::JSONReader::ReadDict(base::as_string_view(header),
+                                 base::JSON_PARSE_CHROMIUM_EXTENSIONS),
+      false);
+  if (!base::JSONReader::ReadDict(base::as_string_view(payload),
+                                  base::JSON_PARSE_CHROMIUM_EXTENSIONS)) {
+    return false;
   }
 
-  bssl::UniquePtr<EC_KEY> ec_key(
-      EC_KEY_new_by_curve_name(NID_X9_62_prime256v1));
-  if (!ec_key) {
-    return std::nullopt;
+  // Extract the JWK.
+  const base::DictValue* jwk = header_json.FindDict("jwk");
+  if (!jwk) {
+    return false;
   }
 
-  bssl::UniquePtr<BIGNUM> x_bn(
-      BN_bin2bn(x_bytes->data(), x_bytes->size(), nullptr));
-  bssl::UniquePtr<BIGNUM> y_bn(
-      BN_bin2bn(y_bytes->data(), y_bytes->size(), nullptr));
-  if (!x_bn || !y_bn) {
-    return std::nullopt;
+  if (header_json.FindStr("alg") != params.jose_algorithm ||
+      jwk->FindStr("crv") != params.jwk_curve) {
+    return false;
   }
 
-  if (!EC_KEY_set_public_key_affine_coordinates(ec_key.get(), x_bn.get(),
-                                                y_bn.get())) {
-    return std::nullopt;
+  // The JWK holds the coordinates of the public key, which form an X9.62
+  // uncompressed point as 0x04 || x || y.
+  std::vector<uint8_t> point = {0x04};
+  for (const char* name : {"x", "y"}) {
+    ASSIGN_OR_RETURN(const std::string_view encoded, jwk->FindStr(name), false);
+    ASSIGN_OR_RETURN(
+        const std::vector<uint8_t> coordinate,
+        base::Base64UrlDecode(encoded,
+                              base::Base64UrlDecodePolicy::DISALLOW_PADDING),
+        false);
+    if (coordinate.size() != params.coordinate_size) {
+      return false;
+    }
+    base::Extend(point, coordinate);
   }
+  ASSIGN_OR_RETURN(const crypto::keypair::PublicKey public_key,
+                   params.import_point(point), false);
 
-  bssl::UniquePtr<EVP_PKEY> pkey(EVP_PKEY_new());
-  if (!pkey || !EVP_PKEY_set1_EC_KEY(pkey.get(), ec_key.get())) {
-    return std::nullopt;
-  }
+  // A JWS carries the raw signature, but `crypto::sign::Verify()` expects DER.
+  ASSIGN_OR_RETURN(const std::vector<uint8_t> der_signature,
+                   crypto::ConvertEcdsaRawSignatureToDer(public_key, signature),
+                   false);
 
-  return crypto::evp::PublicKeyToBytes(pkey.get());
-}
-
-std::optional<std::vector<uint8_t>> RawSigToDerSig(
-    base::span<const uint8_t> raw_sig) {
-  base::span<const uint8_t> r_bytes = raw_sig.first(32u);
-  base::span<const uint8_t> s_bytes = raw_sig.subspan(32u);
-
-  bssl::UniquePtr<ECDSA_SIG> ecdsa_sig(ECDSA_SIG_new());
-  if (!ecdsa_sig) {
-    return std::nullopt;
-  }
-
-  BN_bin2bn(r_bytes.data(), r_bytes.size(), ecdsa_sig->r);
-  BN_bin2bn(s_bytes.data(), s_bytes.size(), ecdsa_sig->s);
-  if (!ecdsa_sig->r || !ecdsa_sig->s) {
-    return std::nullopt;
-  }
-
-  uint8_t* der;
-  size_t der_len;
-  if (!ECDSA_SIG_to_bytes(&der, &der_len, ecdsa_sig.get())) {
-    return std::nullopt;
-  }
-
-  bssl::UniquePtr<uint8_t> delete_der(der);
-  // SAFETY: `ECDSA_SIG_to_bytes` uses a C-style API.
-  auto der_span = UNSAFE_BUFFERS(base::span<const uint8_t>(der, der_len));
-  return base::ToVector(der_span);
+  return crypto::sign::Verify(
+      params.algorithm, public_key,
+      base::as_byte_span(base::StrCat({header64, ".", payload64})),
+      der_signature);
 }
 
 }  // namespace
@@ -386,68 +412,25 @@ EmbeddedTestServer::HandleRequestCallback GetTestRequestHandler(
 }
 
 bool VerifyEs256Jwt(std::string_view jwt) {
-  // Parse JWT.
-  std::vector<std::string> jwt_sections =
-      base::SplitString(jwt, ".", base::KEEP_WHITESPACE, base::SPLIT_WANT_ALL);
-  if (jwt_sections.size() != 3u) {
-    return false;
-  }
+  return VerifyEcdsaJwt(
+      jwt, {
+               .algorithm = crypto::sign::ECDSA_SHA256,
+               .jose_algorithm = "ES256",
+               .jwk_curve = "P-256",
+               .coordinate_size = 32,
+               .import_point = &crypto::keypair::PublicKey::FromEcP256Point,
+           });
+}
 
-  const std::string& header64 = jwt_sections[0];
-  const std::string& payload64 = jwt_sections[1];
-  const std::string& signature64 = jwt_sections[2];
-
-  std::string header, payload, signature;
-  if (!base::Base64UrlDecode(
-          header64, base::Base64UrlDecodePolicy::DISALLOW_PADDING, &header) ||
-      !base::Base64UrlDecode(
-          payload64, base::Base64UrlDecodePolicy::DISALLOW_PADDING, &payload) ||
-      !base::Base64UrlDecode(signature64,
-                             base::Base64UrlDecodePolicy::DISALLOW_PADDING,
-                             &signature)) {
-    return false;
-  }
-
-  const std::optional<base::DictValue> header_json =
-      base::JSONReader::ReadDict(header, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
-  if (!header_json) {
-    return false;
-  }
-  const std::optional<base::DictValue> payload_json =
-      base::JSONReader::ReadDict(payload, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
-  if (!payload_json) {
-    return false;
-  }
-
-  // Extract the JWK.
-  const base::DictValue* jwk = header_json->FindDict("jwk");
-  if (!jwk) {
-    return false;
-  }
-
-  // `crypto::keypair::PublicKey::FromSubjectPublicKeyInfo` expects the public
-  // key in SubjectPublicKeyInfo format and `crypto::sign::Verify` expects the
-  // ECDSA signature in DER format, so convert accordingly.
-  std::optional<std::vector<uint8_t>> spki = Es256JwkToSpki(*jwk);
-  if (!spki) {
-    return false;
-  }
-
-  std::optional<std::vector<uint8_t>> der_sig =
-      RawSigToDerSig(base::as_byte_span((signature)));
-  if (!der_sig) {
-    return false;
-  }
-
-  std::optional<crypto::keypair::PublicKey> public_key =
-      crypto::keypair::PublicKey::FromSubjectPublicKeyInfo(*spki);
-  if (!public_key || !public_key->IsEc()) {
-    return false;
-  }
-
-  return crypto::sign::Verify(
-      crypto::sign::ECDSA_SHA256, *public_key,
-      base::as_byte_span(base::StrCat({header64, ".", payload64})), *der_sig);
+bool VerifyEs384Jwt(std::string_view jwt) {
+  return VerifyEcdsaJwt(
+      jwt, {
+               .algorithm = crypto::sign::ECDSA_SHA384,
+               .jose_algorithm = "ES384",
+               .jwk_curve = "P-384",
+               .coordinate_size = 48,
+               .import_point = &crypto::keypair::PublicKey::FromEcP384Point,
+           });
 }
 
 std::optional<std::string> GetJwtClaim(std::string_view jwt,

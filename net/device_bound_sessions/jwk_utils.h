@@ -22,15 +22,15 @@ class UnexportableKeyService;
 
 namespace net::device_bound_sessions {
 
-// Creates a JWK (JSON Web Key, RFC 7517) from `key`. Only supports EC P-256
-// and RSA keys, and returns `std::nullopt` for any other key type. The JWK
-// depends only on the key, not on a signature algorithm, so callers are
-// responsible for ensuring that `key` matches the `alg` they advertise.
+// Creates a JWK (JSON Web Key, RFC 7517) from `key`. Only supports EC P-256,
+// EC P-384 and RSA keys, and returns `std::nullopt` for any other key type.
+// The JWK depends only on the key, not on a signature algorithm, so callers
+// are responsible for ensuring that `key` matches the `alg` they advertise.
 NET_EXPORT std::optional<base::DictValue> CreateJwk(
     const crypto::keypair::PublicKey& key);
 
-// Creates a JWK thumbprint (RFC 7638) from `key`. Only supports EC P-256 and
-// RSA keys, and returns `std::nullopt` for any other key type.
+// Creates a JWK thumbprint (RFC 7638) from `key`. Only supports EC P-256,
+// EC P-384 and RSA keys, and returns `std::nullopt` for any other key type.
 NET_EXPORT std::optional<std::string> CreateJwkThumbprint(
     const crypto::keypair::PublicKey& key);
 

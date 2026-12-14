@@ -28,9 +28,15 @@ using TokenBindingAuthCode =
 using TokenBindingChallenge =
     base::StrongAlias<class TokenBindingChallengeTag, std::string>;
 
+// Parses a JOSE algorithm string supported by signin's token and session
+// binding ("ES256" and "RS256"). Returns `std::nullopt` for unrecognized or
+// unsupported algorithms.
+std::optional<crypto::sign::SignatureKind> ParseSignatureAlgorithm(
+    std::string_view algorithm);
+
 // Parses the space-separated list of algorithms into a vector of
-// `crypto::sign::SignatureKind`. Unrecognized algorithms aren't included in the
-// result.
+// `crypto::sign::SignatureKind` using `ParseSignatureAlgorithm()`. Unrecognized
+// or unsupported algorithms aren't included in the result.
 std::vector<crypto::sign::SignatureKind> ParseSignatureAlgorithmList(
     std::string_view algorithm_list);
 

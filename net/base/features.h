@@ -610,6 +610,11 @@ NET_EXPORT BASE_DECLARE_FEATURE(kDeviceBoundSessionsPersistExpiryOnRefresh);
 // and refresh JWT payloads.
 NET_EXPORT BASE_DECLARE_FEATURE(kDeviceBoundSessionsIncludeAudienceClaim);
 
+// Controls whether DBSC accepts "ES384" (ECDSA with P-384 and SHA-384) in the
+// list of algorithms a server offers for session keys. Sessions are only bound
+// to an ES384 key if the platform's key provider supports it.
+NET_EXPORT BASE_DECLARE_FEATURE(kDeviceBoundSessionsEs384);
+
 // Kill switch for draining a session's deferred requests queue when every
 // request in it is destroyed while the session's binding key is being restored.
 // Without this, the abandoned queue entry looks like an in-flight refresh, so

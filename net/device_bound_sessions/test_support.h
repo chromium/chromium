@@ -33,8 +33,11 @@ extern const char kTestOriginTrialPublicKey[];
 EmbeddedTestServer::HandleRequestCallback GetTestRequestHandler(
     const GURL& base_url);
 
-// Verify the signature of a JWT using the ES256 JWK stored in it.
+// Verifies the signature of a JWT using the ES256 JWK stored in it.
 bool VerifyEs256Jwt(std::string_view jwt);
+
+// Verifies the signature of a JWT using the ES384 JWK stored in it.
+bool VerifyEs384Jwt(std::string_view jwt);
 
 // Returns the string claim `claim_name` from the payload of `jwt`, or
 // `std::nullopt` if `jwt` can't be parsed or has no such claim.

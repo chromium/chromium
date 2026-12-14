@@ -94,15 +94,28 @@ GURL RemoveQueryAndFragment(const GURL& original) {
 
 }  // namespace
 
+std::optional<crypto::sign::SignatureKind> ParseSignatureAlgorithm(
+    std::string_view algorithm) {
+  const std::optional<crypto::sign::SignatureKind> parsed =
+      net::device_bound_sessions::FromJoseAlgorithm(algorithm);
+  // TODO(crbug.com/595160219): Add support for ES384 in signin's token and
+  // session binding signing code (see `AppendSignatureToHeaderAndPayload()`),
+  // which currently only handles ES256 and RS256.
+  if (parsed == crypto::sign::ECDSA_SHA256 ||
+      parsed == crypto::sign::RSA_PKCS1_SHA256) {
+    return parsed;
+  }
+  return std::nullopt;
+}
+
 std::vector<crypto::sign::SignatureKind> ParseSignatureAlgorithmList(
     std::string_view algorithm_list) {
   std::vector<crypto::sign::SignatureKind> result;
   for (const auto& algorithm_str : base::SplitStringPiece(
            algorithm_list, " ", base::WhitespaceHandling::TRIM_WHITESPACE,
            base::SplitResult::SPLIT_WANT_NONEMPTY)) {
-    std::optional<crypto::sign::SignatureKind> algorithm =
-        net::device_bound_sessions::FromJoseAlgorithm(algorithm_str);
-    if (algorithm) {
+    if (const std::optional<crypto::sign::SignatureKind> algorithm =
+            ParseSignatureAlgorithm(algorithm_str)) {
       result.push_back(*algorithm);
     }
   }

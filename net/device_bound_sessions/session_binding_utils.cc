@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <optional>
+#include <string>
 #include <string_view>
 
 #include "base/base64url.h"
@@ -18,7 +19,6 @@
 #include "base/strings/string_view_util.h"
 #include "base/time/time.h"
 #include "base/types/expected_macros.h"
-#include "base/types/optional_util.h"
 #include "base/values.h"
 #include "crypto/ecdsa_utils.h"
 #include "crypto/keypair.h"
@@ -114,6 +114,7 @@ std::optional<base::DictValue> CreateJwkForAlgorithm(
                    crypto::keypair::PublicKey::FromSubjectPublicKeyInfo(spki));
   const bool key_matches_algorithm =
       (algorithm == crypto::sign::ECDSA_SHA256 && key.IsEcP256()) ||
+      (algorithm == crypto::sign::ECDSA_SHA384 && key.IsEcP384()) ||
       (algorithm == crypto::sign::RSA_PKCS1_SHA256 && key.IsRsa());
   return key_matches_algorithm ? CreateJwk(key) : std::nullopt;
 }
@@ -128,6 +129,8 @@ std::optional<std::string_view> ToJoseAlgorithm(
   switch (algorithm) {
     case crypto::sign::ECDSA_SHA256:
       return "ES256";
+    case crypto::sign::ECDSA_SHA384:
+      return "ES384";
     case crypto::sign::RSA_PKCS1_SHA256:
       return "RS256";
     case crypto::sign::RSA_PKCS1_SHA1:
@@ -137,7 +140,6 @@ std::optional<std::string_view> ToJoseAlgorithm(
     case crypto::sign::RSA_PSS_SHA384:
     case crypto::sign::RSA_PSS_SHA512:
     case crypto::sign::ECDSA_SHA1:
-    case crypto::sign::ECDSA_SHA384:
     case crypto::sign::ECDSA_SHA512:
     case crypto::sign::ED25519:
     case crypto::sign::MLDSA_44:
@@ -153,6 +155,9 @@ std::optional<crypto::sign::SignatureKind> FromJoseAlgorithm(
   if (algorithm == "ES256") {
     return crypto::sign::ECDSA_SHA256;
   }
+  if (algorithm == "ES384") {
+    return crypto::sign::ECDSA_SHA384;
+  }
   if (algorithm == "RS256") {
     return crypto::sign::RSA_PKCS1_SHA256;
   }
@@ -163,11 +168,21 @@ std::vector<crypto::sign::SignatureKind> ParseSupportedAlgorithms(
     base::span<const structured_headers::ParameterizedItem> items) {
   std::vector<crypto::sign::SignatureKind> supported_algos;
   for (const structured_headers::ParameterizedItem& item : items) {
-    if (std::optional<crypto::sign::SignatureKind> algo =
-            base::OptionalFromPtr(item.item.GetIfToken())
-                .and_then(FromJoseAlgorithm)) {
-      supported_algos.push_back(*algo);
+    const std::string* token = item.item.GetIfToken();
+    if (!token) {
+      continue;
     }
+    const std::optional<crypto::sign::SignatureKind> algo =
+        FromJoseAlgorithm(*token);
+    // https://w3c.github.io/webappsec-dbsc/#header-secure-session-registration
+    // lists ES256, ES384, and RS256; ES384 is gated behind
+    // `kDeviceBoundSessionsEs384` during rollout.
+    if (!algo ||
+        (*algo == crypto::sign::ECDSA_SHA384 &&
+         !base::FeatureList::IsEnabled(features::kDeviceBoundSessionsEs384))) {
+      continue;
+    }
+    supported_algos.push_back(*algo);
   }
   return supported_algos;
 }
@@ -245,7 +260,8 @@ std::optional<std::string> AppendSignatureToHeaderAndPayload(
     base::span<const uint8_t> pubkey_spki,
     base::span<const uint8_t> signature) {
   std::optional<std::vector<uint8_t>> signature_holder;
-  if (algorithm == crypto::sign::ECDSA_SHA256) {
+  if (algorithm == crypto::sign::ECDSA_SHA256 ||
+      algorithm == crypto::sign::ECDSA_SHA384) {
     std::optional<crypto::keypair::PublicKey> public_key =
         crypto::keypair::PublicKey::FromSubjectPublicKeyInfo(pubkey_spki);
     if (!public_key.has_value()) {

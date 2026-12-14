@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "chrome/browser/signin/bound_session_credentials/bound_session_params_util.h"
-#include "net/device_bound_sessions/session_binding_utils.h"
+#include "components/signin/public/base/session_binding_utils.h"
 #include "net/http/structured_headers.h"
 #include "url/gurl.h"
 
@@ -84,9 +84,8 @@ BoundSessionRegistrationFetcherParam::ParseListItem(
     if (!token) {
       continue;
     }
-    std::optional<crypto::sign::SignatureKind> algo =
-        net::device_bound_sessions::FromJoseAlgorithm(*token);
-    if (algo) {
+    if (const std::optional<crypto::sign::SignatureKind> algo =
+            signin::ParseSignatureAlgorithm(*token)) {
       supported_algos.push_back(*algo);
     }
   }

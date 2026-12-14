@@ -9,13 +9,13 @@ severity: should_fix
 and `CreateOuterRegistrationHeaderAndPayload()`), which enforce consistency in
 code: they create the JWK for the requested algorithm with
 `CreateJwkForAlgorithm()`, which fails unless `ECDSA_SHA256` gets an EC P-256
-key and `RSA_PKCS1_SHA256` gets an RSA key, and they build `aud` with
-`RemoveQueryAndFragment()`. Flag code that assembles a JWT header or payload by
-hand, pairs `CreateJwk()` with a separately chosen `alg`, or sets `aud` from a
-raw `spec()`; if a new token type is needed, add a builder that keeps these
-checks. When behavior depends on the key algorithm, test with both
-`ECDSA_SHA256` and `RSA_PKCS1_SHA256` keys; the fake unexportable key provider
-supports both.
+key, `ECDSA_SHA384` gets an EC P-384 key and `RSA_PKCS1_SHA256` gets an RSA key,
+and they build `aud` with `RemoveQueryAndFragment()`. Flag code that assembles a
+JWT header or payload by hand, pairs `CreateJwk()` with a separately chosen
+`alg`, or sets `aud` from a raw `spec()`; if a new token type is needed, add a
+builder that keeps these checks. When behavior depends on the key algorithm,
+test with both `ECDSA_SHA256` and `RSA_PKCS1_SHA256` keys; the fake unexportable
+key provider supports both.
 
 **Why.** A server verifies the signature with the embedded JWK under the
 declared `alg`, so a token whose `alg` and key type disagree fails verification.

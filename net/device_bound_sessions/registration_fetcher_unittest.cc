@@ -679,6 +679,33 @@ TEST_F(RegistrationTest, BasicSuccess) {
       "Net.DeviceBoundSessions.Registration.Network.Result", HTTP_OK, 1);
 }
 
+TEST_F(RegistrationTest, BasicSuccess_Es384) {
+  server_.RegisterRequestHandler(
+      base::BindRepeating([](const test_server::HttpRequest& request) {
+        EXPECT_TRUE(VerifyEs384Jwt(CHECK_DEREF(
+            base::FindOrNull(request.headers, kSessionResponseHeaderName))));
+        return ReturnResponse(HTTP_OK, kSiteScopedValidJson, request);
+      }));
+  ASSERT_TRUE(server_.Start());
+
+  TestRegistrationCallback callback;
+
+  RegistrationRequestParam param = GetBasicParam();
+  std::unique_ptr<RegistrationFetcher> fetcher =
+      RegistrationFetcher::CreateFetcher(
+          param, session_service(), unexportable_key_service(), context_.get(),
+          IsolationInfo::CreateTransient(/*nonce=*/std::nullopt),
+          SiteForCookies(),
+          /*net_log_source=*/std::nullopt,
+          /*original_request_initiator=*/std::nullopt,
+          unexportable_keys::BackgroundTaskPriority::kBestEffort);
+  fetcher->StartCreateTokenAndFetch(
+      param, {crypto::sign::ECDSA_SHA384, crypto::sign::ECDSA_SHA256},
+      callback.callback());
+  callback.WaitForCall();
+  EXPECT_FALSE(callback.outcome().SessionErrorForTesting());
+}
+
 TEST_F(RegistrationTest, BasicSuccess_AudienceClaimEnabled) {
   AddScopedFeatureList().InitAndEnableFeature(
       features::kDeviceBoundSessionsIncludeAudienceClaim);
@@ -3243,7 +3270,6 @@ TEST_F(RegistrationTest, RefreshCachesSignedChallenge) {
       base::BindRepeating(&ReturnResponse, HTTP_OK, kSiteScopedValidJson));
   ASSERT_TRUE(server_.Start());
 
-
   // No cached challenge initially.
   EXPECT_CALL(session_service(), GetLatestSignedRefreshChallenge(_))
       .WillOnce(Return(nullptr));
@@ -3329,7 +3355,6 @@ TEST_F(RegistrationTest, RefreshCachedSignedChallengeDoesNotMatch) {
   server_.RegisterRequestHandler(
       base::BindRepeating(&ReturnResponse, HTTP_OK, kSiteScopedValidJson));
   ASSERT_TRUE(server_.Start());
-
 
   // Add cached signed challenge that doesn't match (the challenge used is
   // different).

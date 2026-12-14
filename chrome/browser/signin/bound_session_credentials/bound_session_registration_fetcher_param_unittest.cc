@@ -176,6 +176,39 @@ TEST_F(BoundSessionRegistrationFetcherParamTest, AllValidUnrecognizedAlgo) {
   EXPECT_EQ(params.challenge(), kChallenge);
 }
 
+TEST_F(BoundSessionRegistrationFetcherParamTest,
+       UnsupportedEs384IgnoredWhenOtherAlgoPresent) {
+  const GURL registration_request("https://www.google.com/registration");
+  const scoped_refptr<net::HttpResponseHeaders> headers =
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1), "200")
+          .AddHeader("Sec-Session-Google-Registration-List",
+                     "(ES384 RS256);path=\"startsession\";"
+                     "challenge=\"Y2hhbGxlbmdl\"")
+          .Build();
+
+  const std::vector<BoundSessionRegistrationFetcherParam> maybe_params =
+      BoundSessionRegistrationFetcherParam::CreateFromHeaders(
+          registration_request, headers.get());
+
+  ASSERT_EQ(maybe_params.size(), 1U);
+  EXPECT_THAT(maybe_params[0].supported_algos(), ElementsAre(RSA_PKCS1_SHA256));
+}
+
+TEST_F(BoundSessionRegistrationFetcherParamTest,
+       OnlyUnsupportedEs384ReturnsEmpty) {
+  const GURL registration_request("https://www.google.com/registration");
+  const scoped_refptr<net::HttpResponseHeaders> headers =
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1), "200")
+          .AddHeader("Sec-Session-Google-Registration-List",
+                     "(ES384);path=\"startsession\";"
+                     "challenge=\"Y2hhbGxlbmdl\"")
+          .Build();
+
+  EXPECT_THAT(BoundSessionRegistrationFetcherParam::CreateFromHeaders(
+                  registration_request, headers.get()),
+              IsEmpty());
+}
+
 TEST_F(BoundSessionRegistrationFetcherParamTest, WsbetaIsIgnored) {
   GURL registration_request = GURL("https://www.google.com/registration");
   std::vector<scoped_refptr<net::HttpResponseHeaders>> test_cases = {

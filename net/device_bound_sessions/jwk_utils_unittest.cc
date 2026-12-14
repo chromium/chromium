@@ -19,6 +19,7 @@
 #include "components/unexportable_keys/service_error.h"
 #include "components/unexportable_keys/unexportable_key_id.h"
 #include "crypto/keypair.h"
+#include "crypto/test_support.h"
 #include "net/device_bound_sessions/test_support.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -67,12 +68,21 @@ TEST(JWKUtilsTest, CreateJwkES256) {
   EXPECT_THAT(CreateJwk(key), Optional(std::ref(expected)));
 }
 
-TEST(JWKUtilsTest, CreateJwkUnsupportedKey) {
-  crypto::keypair::PublicKey ec_p384_key =
-      crypto::keypair::PublicKey::FromPrivateKey(
-          crypto::keypair::PrivateKey::GenerateEcP384());
-  EXPECT_EQ(CreateJwk(ec_p384_key), std::nullopt);
+TEST(JWKUtilsTest, CreateJwkES384) {
+  static constexpr char kJwk[] = R"json({
+    "kty": "EC",
+    "crv": "P-384",
+    "x": "sgwVNZB01JGh6ZKJftQJwbAA_jUB7qLNUZiIeicv2FODefpsvTmPn-FypKlzgvrZ",
+    "y": "JFuAJQ6ccr6JPhelaFtEA7DMCcu65EFBgdpkfsGVasMO_voY1vtpnbpjwUimTiHM"})json";
 
+  ASSERT_OK_AND_ASSIGN(
+      base::DictValue expected,
+      base::JSONReader::ReadDict(kJwk, base::JSON_PARSE_CHROMIUM_EXTENSIONS));
+  EXPECT_THAT(CreateJwk(crypto::test::FixedEcP384PublicKeyForTesting()),
+              Optional(std::ref(expected)));
+}
+
+TEST(JWKUtilsTest, CreateJwkUnsupportedKey) {
   crypto::keypair::PublicKey ed25519_key =
       crypto::keypair::PublicKey::FromPrivateKey(
           crypto::keypair::PrivateKey::GenerateEd25519());
@@ -135,12 +145,14 @@ TEST(JWKUtilsTest, CreateJwkThumbprintES256) {
   EXPECT_THAT(CreateJwkThumbprint(key), Optional(kExpectedThumbprint));
 }
 
-TEST(JWKUtilsTest, CreateJwkThumbprintUnsupportedKey) {
-  crypto::keypair::PublicKey ec_p384_key =
-      crypto::keypair::PublicKey::FromPrivateKey(
-          crypto::keypair::PrivateKey::GenerateEcP384());
-  EXPECT_EQ(CreateJwkThumbprint(ec_p384_key), std::nullopt);
+TEST(JWKUtilsTest, CreateJwkThumbprintES384) {
+  static constexpr char kExpectedThumbprint[] =
+      "j2ZcywBglI2VzPUv9VfUNVnREQecLKD1SzDHkc9VV3U";
+  EXPECT_EQ(CreateJwkThumbprint(crypto::test::FixedEcP384PublicKeyForTesting()),
+            kExpectedThumbprint);
+}
 
+TEST(JWKUtilsTest, CreateJwkThumbprintUnsupportedKey) {
   crypto::keypair::PublicKey ed25519_key =
       crypto::keypair::PublicKey::FromPrivateKey(
           crypto::keypair::PrivateKey::GenerateEd25519());

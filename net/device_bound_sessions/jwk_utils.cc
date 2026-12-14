@@ -4,7 +4,6 @@
 
 #include "net/device_bound_sessions/jwk_utils.h"
 
-#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -32,19 +31,29 @@ namespace {
 constexpr char kKeyTypeParam[] = "kty";
 constexpr char kEcKeyType[] = "EC";
 constexpr char kEcCurve[] = "crv";
-constexpr char kEcCurveP256[] = "P-256";
 constexpr char kEcCoordinateX[] = "x";
 constexpr char kEcCoordinateY[] = "y";
 constexpr char kRsaKeyType[] = "RSA";
 constexpr char kRsaModulus[] = "n";
 constexpr char kRsaExponent[] = "e";
 
-// An X9.62 uncompressed P-256 point is 0x04 || x || y, with 32-byte
-// coordinates.
+// An X9.62 uncompressed point is 0x04 || x || y, with both coordinates padded
+// to the length of a field element of the curve.
 constexpr uint8_t kX962UncompressedPrefix = 0x04;
-constexpr size_t kEcP256FieldElementLength = 32;
-constexpr size_t kEcP256UncompressedPointLength =
-    1 + 2 * kEcP256FieldElementLength;
+
+// Returns the JWK "crv" value (RFC 7518, Section 6.2.1.1) for the curve of
+// `key`, or `std::nullopt` if `key` is not an EC key on a supported curve.
+// Supporting another curve only takes another line here.
+std::optional<std::string_view> GetEcCurveName(
+    const crypto::keypair::PublicKey& key) {
+  if (key.IsEcP256()) {
+    return "P-256";
+  }
+  if (key.IsEcP384()) {
+    return "P-384";
+  }
+  return std::nullopt;
+}
 
 std::string Base64UrlEncode(base::span<const uint8_t> input) {
   return base::Base64UrlEncode(input,
@@ -55,16 +64,14 @@ std::string Base64UrlEncode(base::span<const uint8_t> input) {
 
 std::optional<base::DictValue> CreateJwk(
     const crypto::keypair::PublicKey& key) {
-  if (key.IsEcP256()) {
-    std::vector<uint8_t> uncompressed = key.ToUncompressedX962Point();
-    auto point = base::span(uncompressed)
-                     .to_fixed_extent<kEcP256UncompressedPointLength>();
-    CHECK(point);
-    CHECK_EQ(point->front(), kX962UncompressedPrefix);
-    auto [x, y] = point->subspan<1>().split_at<kEcP256FieldElementLength>();
+  if (std::optional<std::string_view> curve = GetEcCurveName(key)) {
+    const std::vector<uint8_t> point = key.ToUncompressedX962Point();
+    CHECK_EQ(point.size() % 2, 1u);
+    CHECK_EQ(point.front(), kX962UncompressedPrefix);
+    auto [x, y] = base::span(point).subspan(1u).split_at(point.size() / 2);
     return base::DictValue()
         .Set(kKeyTypeParam, kEcKeyType)
-        .Set(kEcCurve, kEcCurveP256)
+        .Set(kEcCurve, *curve)
         .Set(kEcCoordinateX, Base64UrlEncode(x))
         .Set(kEcCoordinateY, Base64UrlEncode(y));
   }
@@ -81,7 +88,7 @@ std::optional<base::DictValue> CreateJwk(
 
 std::optional<std::string> CreateJwkThumbprint(
     const crypto::keypair::PublicKey& key) {
-  // `CreateJwk()` only supports EC P-256 and RSA keys, and
+  // `CreateJwk()` only supports EC P-256, EC P-384 and RSA keys, and
   // populates exclusively the required members from RFC 7638 Section 3.2.
   // `base::DictValue` stores keys in lexicographical order and
   // `base::WriteJson()` produces compact JSON with no whitespace, matching

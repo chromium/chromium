@@ -60,6 +60,16 @@ base::Value Base64UrlEncodedJsonToValue(std::string_view input) {
 
 }  // namespace
 
+TEST(SessionBindingUtilsTest, ParseSignatureAlgorithm) {
+  using enum crypto::sign::SignatureKind;
+  EXPECT_EQ(ParseSignatureAlgorithm("ES256"), ECDSA_SHA256);
+  EXPECT_EQ(ParseSignatureAlgorithm("RS256"), RSA_PKCS1_SHA256);
+  EXPECT_EQ(ParseSignatureAlgorithm("ES384"), std::nullopt);
+  EXPECT_EQ(ParseSignatureAlgorithm("es256"), std::nullopt);
+  EXPECT_EQ(ParseSignatureAlgorithm("WAT1"), std::nullopt);
+  EXPECT_EQ(ParseSignatureAlgorithm(""), std::nullopt);
+}
+
 TEST(SessionBindingUtilsTest, ParseSignatureAlgorithmList) {
   using enum crypto::sign::SignatureKind;
   EXPECT_THAT(ParseSignatureAlgorithmList("ES256 RS256"),
@@ -70,9 +80,10 @@ TEST(SessionBindingUtilsTest, ParseSignatureAlgorithmList) {
   // Order is preserved.
   EXPECT_THAT(ParseSignatureAlgorithmList("RS256 ES256"),
               ElementsAre(RSA_PKCS1_SHA256, ECDSA_SHA256));
-  // Unknown algorithms are skipped.
-  EXPECT_THAT(ParseSignatureAlgorithmList("WAT1 ES256 WAT2 RS256 WAT3"),
+  // Unknown and unsupported algorithms are skipped.
+  EXPECT_THAT(ParseSignatureAlgorithmList("WAT1 ES256 ES384 WAT2 RS256 WAT3"),
               ElementsAre(ECDSA_SHA256, RSA_PKCS1_SHA256));
+  EXPECT_THAT(ParseSignatureAlgorithmList("ES384"), ElementsAre());
   // Algorithm names are case-sensitive.
   EXPECT_THAT(ParseSignatureAlgorithmList("es256 rs256"), ElementsAre());
   EXPECT_THAT(ParseSignatureAlgorithmList(""), ElementsAre());

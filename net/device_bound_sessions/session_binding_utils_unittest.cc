@@ -4,21 +4,29 @@
 
 #include "net/device_bound_sessions/session_binding_utils.h"
 
+#include <cstdint>
 #include <optional>
+#include <string>
 #include <string_view>
+#include <vector>
 
 #include "base/base64url.h"
+#include "base/containers/span.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_split.h"
+#include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/gmock_expected_support.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "base/value_iterators.h"
 #include "base/values.h"
+#include "crypto/ecdsa_utils.h"
+#include "crypto/keypair.h"
 #include "crypto/sign.h"
+#include "crypto/test_support.h"
 #include "net/base/features.h"
 #include "net/device_bound_sessions/test_support.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -32,6 +40,7 @@ namespace {
 
 using ::testing::Eq;
 using ::testing::Pointee;
+using ::testing::SizeIs;
 
 using enum crypto::AttestationStatement::Format;
 using enum crypto::sign::SignatureKind;
@@ -252,6 +261,18 @@ TEST_P(SessionBindingUtilsTest,
                 "test_challenge", RSA_PKCS1_SHA256, kValidP256Spki,
                 GURL("https://example.com/register"), "authorization"),
             std::nullopt);
+
+  // An EC key on the wrong curve for the algorithm is a mismatch too.
+  EXPECT_EQ(CreateKeyRegistrationHeaderAndPayload(
+                "test_challenge", ECDSA_SHA256,
+                crypto::test::FixedEcP384PublicKeyForTesting()
+                    .ToSubjectPublicKeyInfo(),
+                GURL("https://example.com/register"), "authorization"),
+            std::nullopt);
+  EXPECT_EQ(CreateKeyRegistrationHeaderAndPayload(
+                "test_challenge", ECDSA_SHA384, kValidP256Spki,
+                GURL("https://example.com/register"), "authorization"),
+            std::nullopt);
 }
 
 TEST_P(SessionBindingUtilsTest, CreateKeyRefreshHeaderAndPayload) {
@@ -354,6 +375,38 @@ TEST_P(SessionBindingUtilsTest,
   std::optional<std::string> result = AppendSignatureToHeaderAndPayload(
       "abc.efg", ECDSA_SHA256, kValidP256Spki, kValidDerSignature);
   EXPECT_EQ(result, base::StrCat({"abc.efg.", kRawSignatureBase64UrlEncoded}));
+}
+
+TEST_P(SessionBindingUtilsTest,
+       AppendSignatureToHeaderAndPayloadValidEs384Signature) {
+  static constexpr std::string_view kHeaderAndPayload = "abc.efg";
+  const crypto::keypair::PublicKey public_key =
+      crypto::test::FixedEcP384PublicKeyForTesting();
+  const std::vector<uint8_t> der_signature = crypto::sign::Sign(
+      ECDSA_SHA384, crypto::test::FixedEcP384PrivateKeyForTesting(),
+      base::as_byte_span(kHeaderAndPayload));
+
+  ASSERT_OK_AND_ASSIGN(std::string result,
+                       AppendSignatureToHeaderAndPayload(
+                           kHeaderAndPayload, ECDSA_SHA384,
+                           public_key.ToSubjectPublicKeyInfo(), der_signature));
+  ASSERT_OK_AND_ASSIGN(
+      std::string_view encoded_signature,
+      base::RemovePrefix(result, base::StrCat({kHeaderAndPayload, "."})));
+  ASSERT_OK_AND_ASSIGN(
+      std::vector<uint8_t> raw_signature,
+      base::Base64UrlDecode(encoded_signature,
+                            base::Base64UrlDecodePolicy::DISALLOW_PADDING));
+
+  // The JWS signature is `r || s`, each padded to the 48 bytes of a P-384
+  // field element, and still verifies once converted back to DER.
+  EXPECT_THAT(raw_signature, SizeIs(96));
+  ASSERT_OK_AND_ASSIGN(
+      std::vector<uint8_t> round_tripped_signature,
+      crypto::ConvertEcdsaRawSignatureToDer(public_key, raw_signature));
+  EXPECT_TRUE(crypto::sign::Verify(ECDSA_SHA384, public_key,
+                                   base::as_byte_span(kHeaderAndPayload),
+                                   round_tripped_signature));
 }
 
 TEST_P(SessionBindingUtilsTest,
@@ -548,6 +601,18 @@ TEST_P(SessionBindingUtilsTest,
                 "inner_jws", RSA_PKCS1_SHA256, kValidP256Spki,
                 GURL("https://example.com/register"), statement),
             std::nullopt);
+
+  // An EC key on the wrong curve for the algorithm is a mismatch too.
+  EXPECT_EQ(CreateOuterRegistrationHeaderAndPayload(
+                "inner_jws", ECDSA_SHA256,
+                crypto::test::FixedEcP384PublicKeyForTesting()
+                    .ToSubjectPublicKeyInfo(),
+                GURL("https://example.com/register"), statement),
+            std::nullopt);
+  EXPECT_EQ(CreateOuterRegistrationHeaderAndPayload(
+                "inner_jws", ECDSA_SHA384, kValidP256Spki,
+                GURL("https://example.com/register"), statement),
+            std::nullopt);
 }
 
 TEST_P(SessionBindingUtilsTest, SecFetchSiteForReferringOrigin) {
@@ -640,20 +705,23 @@ TEST(SessionBindingUtilsTest, GetAudienceUrl) {
 
 TEST(SessionBindingUtilsTest, ToAndFromJoseAlgorithm) {
   EXPECT_EQ(ToJoseAlgorithm(ECDSA_SHA256), "ES256");
+  EXPECT_EQ(ToJoseAlgorithm(ECDSA_SHA384), "ES384");
   EXPECT_EQ(ToJoseAlgorithm(RSA_PKCS1_SHA256), "RS256");
 
-  for (crypto::sign::SignatureKind kind : {ECDSA_SHA256, RSA_PKCS1_SHA256}) {
+  for (crypto::sign::SignatureKind kind :
+       {ECDSA_SHA256, ECDSA_SHA384, RSA_PKCS1_SHA256}) {
     ASSERT_OK_AND_ASSIGN(std::string_view jose, ToJoseAlgorithm(kind));
     EXPECT_EQ(FromJoseAlgorithm(jose), kind);
   }
 
   EXPECT_EQ(ToJoseAlgorithm(ECDSA_SHA1), std::nullopt);
   EXPECT_EQ(ToJoseAlgorithm(RSA_PSS_SHA256), std::nullopt);
-  EXPECT_EQ(ToJoseAlgorithm(ECDSA_SHA384), std::nullopt);
+  EXPECT_EQ(ToJoseAlgorithm(ECDSA_SHA512), std::nullopt);
   EXPECT_EQ(ToJoseAlgorithm(ED25519), std::nullopt);
   EXPECT_EQ(ToJoseAlgorithm(MLDSA_65), std::nullopt);
 
   EXPECT_EQ(FromJoseAlgorithm("ES256"), ECDSA_SHA256);
+  EXPECT_EQ(FromJoseAlgorithm("ES384"), ECDSA_SHA384);
   EXPECT_EQ(FromJoseAlgorithm("RS256"), RSA_PKCS1_SHA256);
   EXPECT_EQ(FromJoseAlgorithm("es256"), std::nullopt);
   EXPECT_EQ(FromJoseAlgorithm("UNSUPPORTED"), std::nullopt);
