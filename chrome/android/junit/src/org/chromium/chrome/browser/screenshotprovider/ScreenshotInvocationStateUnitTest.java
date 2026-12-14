@@ -19,6 +19,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.supplier.SupplierUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -33,7 +34,8 @@ import java.util.function.Supplier;
 /** Unit tests for {@link ScreenshotInvocationState}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class ScreenshotInvocationStateUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private Tab mTab;
     @Mock private WebContents mWebContents;
@@ -44,7 +46,9 @@ public class ScreenshotInvocationStateUnitTest {
     public void setUp() {
         mTabSupplier = () -> mTab;
         RenderCoordinatesImpl.setInstanceForTesting(mRenderCoordinates);
+    }
 
+    private void setUpValidTab() {
         doReturn(mWebContents).when(mTab).getWebContents();
         doReturn(JUnitTestGURLs.URL_1).when(mTab).getUrl();
         when(mRenderCoordinates.getScrollXPixInt()).thenReturn(100);
@@ -53,6 +57,7 @@ public class ScreenshotInvocationStateUnitTest {
 
     @Test
     public void testCreateSuccess() {
+        setUpValidTab();
         ScreenshotInvocationState state = ScreenshotInvocationState.create(mTabSupplier);
         assertNotNull(state);
         assertEquals(JUnitTestGURLs.URL_1.getSpec(), state.getInvokedUrl());
@@ -65,6 +70,7 @@ public class ScreenshotInvocationStateUnitTest {
 
     @Test
     public void testInitState() {
+        setUpValidTab();
         ScreenshotInvocationState state = ScreenshotInvocationState.create(mTabSupplier);
         state.initState();
         assertNotNull(state.getInvocationId());
@@ -74,12 +80,14 @@ public class ScreenshotInvocationStateUnitTest {
 
     @Test
     public void testCanReuse_SameState() {
+        setUpValidTab();
         ScreenshotInvocationState state = ScreenshotInvocationState.create(mTabSupplier);
         assertTrue(state.canReuse(state));
     }
 
     @Test
     public void testCanReuse_UrlMismatch() {
+        setUpValidTab();
         ScreenshotInvocationState state1 = ScreenshotInvocationState.create(mTabSupplier);
 
         doReturn(JUnitTestGURLs.URL_2).when(mTab).getUrl();
@@ -90,6 +98,7 @@ public class ScreenshotInvocationStateUnitTest {
 
     @Test
     public void testCanReuse_ScrollMismatch() {
+        setUpValidTab();
         ScreenshotInvocationState state1 = ScreenshotInvocationState.create(mTabSupplier);
 
         // Change scroll significantly (threshold is 20)
@@ -101,6 +110,7 @@ public class ScreenshotInvocationStateUnitTest {
 
     @Test
     public void testCanReuse_ScrollWithinThreshold() {
+        setUpValidTab();
         ScreenshotInvocationState state1 = ScreenshotInvocationState.create(mTabSupplier);
 
         // Change scroll slightly
@@ -112,6 +122,7 @@ public class ScreenshotInvocationStateUnitTest {
 
     @Test
     public void testCanReuse_Expired() {
+        setUpValidTab();
         ScreenshotInvocationState state1 = ScreenshotInvocationState.create(mTabSupplier);
 
         // Advance time beyond threshold (REUSE_URI_MAX_AGE_MS = 60 seconds)

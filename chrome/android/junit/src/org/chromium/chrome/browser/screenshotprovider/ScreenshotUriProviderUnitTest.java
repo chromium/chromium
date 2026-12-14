@@ -27,6 +27,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.supplier.SupplierUtils;
@@ -43,7 +44,8 @@ import java.util.function.Supplier;
 /** Unit tests for {@link ScreenshotUriProvider}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class ScreenshotUriProviderUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     private static final String TARGET_PACKAGE = "com.example.app";
 
@@ -57,14 +59,7 @@ public class ScreenshotUriProviderUnitTest {
     public void setUp() {
         mTabSupplier = () -> mTab;
         RenderCoordinatesImpl.setInstanceForTesting(mRenderCoordinates);
-
-        doReturn(mWebContents).when(mTab).getWebContents();
-        doReturn(JUnitTestGURLs.URL_1).when(mTab).getUrl();
-        when(mRenderCoordinates.getScrollXPixInt()).thenReturn(100);
-        when(mRenderCoordinates.getScrollYPixInt()).thenReturn(200);
-
         ContextUtils.initApplicationContextForTests(mContext);
-        when(mContext.getPackageName()).thenReturn("org.chromium.chrome.test");
     }
 
     @After
@@ -72,8 +67,17 @@ public class ScreenshotUriProviderUnitTest {
         ScreenshotUriProvider.clearCachedContent(null);
     }
 
+    private void setUpScreenshotRequest() {
+        doReturn(mWebContents).when(mTab).getWebContents();
+        doReturn(JUnitTestGURLs.URL_1).when(mTab).getUrl();
+        when(mRenderCoordinates.getScrollXPixInt()).thenReturn(100);
+        when(mRenderCoordinates.getScrollYPixInt()).thenReturn(200);
+        when(mContext.getPackageName()).thenReturn("org.chromium.chrome.test");
+    }
+
     @Test
     public void testGetScreenshotUri_Success() {
+        setUpScreenshotRequest();
         Uri uri = ScreenshotUriProvider.getScreenshotUriForCurrentTab(mTabSupplier, TARGET_PACKAGE);
         assertNotNull(uri);
         verify(mContext).grantUriPermission(eq(TARGET_PACKAGE), eq(uri), anyInt());
@@ -81,6 +85,7 @@ public class ScreenshotUriProviderUnitTest {
 
     @Test
     public void testGetScreenshotUri_Reuse() {
+        setUpScreenshotRequest();
         Uri uri1 =
                 ScreenshotUriProvider.getScreenshotUriForCurrentTab(mTabSupplier, TARGET_PACKAGE);
         assertNotNull(uri1);
@@ -94,6 +99,7 @@ public class ScreenshotUriProviderUnitTest {
 
     @Test
     public void testGetScreenshotUri_NewStateOnUrlChange() {
+        setUpScreenshotRequest();
         Uri uri1 =
                 ScreenshotUriProvider.getScreenshotUriForCurrentTab(mTabSupplier, TARGET_PACKAGE);
 
@@ -109,6 +115,7 @@ public class ScreenshotUriProviderUnitTest {
 
     @Test
     public void testGetInvocationState() {
+        setUpScreenshotRequest();
         Uri uri = ScreenshotUriProvider.getScreenshotUriForCurrentTab(mTabSupplier, TARGET_PACKAGE);
         String invocationId = uri.getLastPathSegment();
 
@@ -124,6 +131,7 @@ public class ScreenshotUriProviderUnitTest {
 
     @Test
     public void testClearCachedContent() {
+        setUpScreenshotRequest();
         Uri uri = ScreenshotUriProvider.getScreenshotUriForCurrentTab(mTabSupplier, TARGET_PACKAGE);
         String invocationId = uri.getLastPathSegment();
 
@@ -135,6 +143,7 @@ public class ScreenshotUriProviderUnitTest {
 
     @Test
     public void testGetScreenshotUriForCurrentTabLogsSuccessMetric() {
+        setUpScreenshotRequest();
         ScreenshotUriProvider.clearCachedContent(null);
         var watcher =
                 HistogramWatcher.newSingleRecordWatcher(
@@ -147,6 +156,7 @@ public class ScreenshotUriProviderUnitTest {
 
     @Test
     public void testGetScreenshotUriForCurrentTabLogsReusedMetric() {
+        setUpScreenshotRequest();
         ScreenshotUriProvider.clearCachedContent(null);
         ScreenshotUriProvider.getScreenshotUriForCurrentTab(mTabSupplier, TARGET_PACKAGE);
         var watcher =
