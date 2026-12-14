@@ -8,10 +8,6 @@
 #include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/render_widget_host.h"
 
-namespace content {
-class RenderFrameHost;
-}  // namespace content
-
 namespace autofill {
 
 // Owns the registration of a key press handler with the
@@ -32,9 +28,11 @@ class KeyPressHandlerRegistration {
   KeyPressHandlerRegistration();
   ~KeyPressHandlerRegistration();
 
-  // Registers `handler` to receive the key press events of `rfh`'s widget. A
-  // prior registration, if any, is undone first.
-  void Register(content::RenderFrameHost* rfh, KeyPressHandler handler);
+  // Registers `handler` to receive the key press events of `rfh_id`'s widget. A
+  // prior registration, if any, is undone first. No-op if the frame no longer
+  // exists.
+  void Register(content::GlobalRenderFrameHostId rfh_id,
+                KeyPressHandler handler);
 
   // Undoes the registration of `Register()`. It is safe to call this function
   // if nothing is registered or if the frame has been destroyed.
