@@ -11,7 +11,7 @@
 import("//buildtools/deps_revisions.gni")
 
 assert(
-    libcxx_revision == "9eef546d253af069690a233e59cb7951cbd1a181",
+    libcxx_revision == "5e2cc61dd28bb8ad8efcd05df6224a0c8eb99aa4",
     "libcxx_headers.gni and third_party/libc++ are out of sync.$0x0A$0x0AIf you were messing around with the libc++ repository, run:$0x0A`buildtools/third_party/libc++/generate_libcxx_headers.py`$0x0A$0x0AIf the script doesn't resolve the error, file a bug to msta@ with reproduction details.$0x0A")
 
 libcxx_headers = [
@@ -683,6 +683,7 @@ libcxx_headers = [
   "//third_party/libc++/src/include/__node_handle",
   "//third_party/libc++/src/include/__numeric/accumulate.h",
   "//third_party/libc++/src/include/__numeric/adjacent_difference.h",
+  "//third_party/libc++/src/include/__numeric/clmul.h",
   "//third_party/libc++/src/include/__numeric/exclusive_scan.h",
   "//third_party/libc++/src/include/__numeric/gcd_lcm.h",
   "//third_party/libc++/src/include/__numeric/inclusive_scan.h",
@@ -697,6 +698,7 @@ libcxx_headers = [
   "//third_party/libc++/src/include/__numeric/transform_exclusive_scan.h",
   "//third_party/libc++/src/include/__numeric/transform_inclusive_scan.h",
   "//third_party/libc++/src/include/__numeric/transform_reduce.h",
+  "//third_party/libc++/src/include/__numeric/wide_result.h",
   "//third_party/libc++/src/include/__optional/common.h",
   "//third_party/libc++/src/include/__optional/comparison.h",
   "//third_party/libc++/src/include/__optional/hash.h",
@@ -983,6 +985,7 @@ libcxx_headers = [
   "//third_party/libc++/src/include/__type_traits/strip_signature.h",
   "//third_party/libc++/src/include/__type_traits/type_identity.h",
   "//third_party/libc++/src/include/__type_traits/type_list.h",
+  "//third_party/libc++/src/include/__type_traits/uint_fast_bits.h",
   "//third_party/libc++/src/include/__type_traits/underlying_type.h",
   "//third_party/libc++/src/include/__type_traits/unwrap_ref.h",
   "//third_party/libc++/src/include/__type_traits/void_t.h",
