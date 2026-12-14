@@ -3917,7 +3917,7 @@ deps = {
 
   'src/ios_internal':  {
       'url': Var('chrome_git') + '/chrome/ios_internal.git' + '@' +
-        '967addf936afff9422508fc1b1f1ffea4f5cb197',
+        '9339ba4d6b48bc0a147cb7868974fdaa636ec033',
       'condition': 'checkout_ios and checkout_src_internal',
   },
 
