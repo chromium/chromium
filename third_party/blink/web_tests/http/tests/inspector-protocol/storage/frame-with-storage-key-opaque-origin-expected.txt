@@ -1,0 +1,6 @@
+Tests that FrameWithStorageKey skips frames with opaque origins.
+IndexedDB.deleteDatabase error: No document for given frame found
+FileSystem.getDirectory error: Storage Bucket not found.
+Main frame IndexedDB.deleteDatabase error: No document for given frame found
+DOMStorage.getDOMStorageItems error: Frame not found for the given storage id
+

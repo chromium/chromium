@@ -182,11 +182,16 @@ protocol::Response InspectorDOMStorageAgent::removeDOMStorageItem(
 std::unique_ptr<protocol::DOMStorage::StorageId>
 InspectorDOMStorageAgent::GetStorageId(const BlinkStorageKey& storage_key,
                                        bool is_local_storage) {
-  return protocol::DOMStorage::StorageId::create()
-      .setStorageKey(String(static_cast<StorageKey>(storage_key).Serialize()))
-      .setSecurityOrigin(storage_key.GetSecurityOrigin()->ToRawString())
-      .setIsLocalStorage(is_local_storage)
-      .build();
+  auto storage_id =
+      protocol::DOMStorage::StorageId::create()
+          .setSecurityOrigin(storage_key.GetSecurityOrigin()->ToRawString())
+          .setIsLocalStorage(is_local_storage)
+          .build();
+  if (!storage_key.GetSecurityOrigin()->IsOpaque()) {
+    storage_id->setStorageKey(
+        String(static_cast<StorageKey>(storage_key).Serialize()));
+  }
+  return storage_id;
 }
 
 void InspectorDOMStorageAgent::DidDispatchDOMStorageEvent(
@@ -212,24 +217,6 @@ void InspectorDOMStorageAgent::DidDispatchDOMStorageEvent(
                                          new_value);
 }
 
-namespace {
-LocalFrame* FrameWithStorageKey(const String& key_raw_string,
-                                InspectedFrames& frames) {
-  for (LocalFrame* frame : frames) {
-    // Skip the storage key checks if the frame has an opaque origin.
-    if (frame->DomWindow()->GetSecurityOrigin()->ToUrlOrigin().opaque()) {
-      continue;
-    }
-    // any frame with given storage key would do, as it's only needed to satisfy
-    // the current API
-    if (static_cast<StorageKey>(frame->DomWindow()->GetStorageKey())
-            .Serialize() == key_raw_string.Utf8())
-      return frame;
-  }
-  return nullptr;
-}
-}  // namespace
-
 protocol::Response InspectorDOMStorageAgent::FindStorageArea(
     std::unique_ptr<protocol::DOMStorage::StorageId> storage_id,
     StorageArea*& storage_area) {
@@ -238,7 +225,7 @@ protocol::Response InspectorDOMStorageAgent::FindStorageArea(
   bool is_local_storage = storage_id->getIsLocalStorage();
   LocalFrame* const frame =
       !storage_key.empty()
-          ? FrameWithStorageKey(storage_key, *inspected_frames_)
+          ? inspected_frames_->FrameWithStorageKey(storage_key)
           : inspected_frames_->FrameWithSecurityOrigin(security_origin);
 
   if (!frame) {

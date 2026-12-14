@@ -6,6 +6,7 @@
 
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/platform/storage/blink_storage_key.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 
 namespace blink {
@@ -35,9 +36,13 @@ LocalFrame* InspectedFrames::FrameWithSecurityOrigin(
 }
 
 LocalFrame* InspectedFrames::FrameWithStorageKey(const String& key_raw_string) {
+  std::string utf8_key = key_raw_string.Utf8();
   for (LocalFrame* frame : *this) {
-    if (static_cast<StorageKey>(frame->DomWindow()->GetStorageKey())
-            .Serialize() == key_raw_string.Utf8()) {
+    const BlinkStorageKey& storage_key = frame->DomWindow()->GetStorageKey();
+    if (storage_key.GetSecurityOrigin()->IsOpaque()) {
+      continue;
+    }
+    if (static_cast<StorageKey>(storage_key).Serialize() == utf8_key) {
       return frame;
     }
   }

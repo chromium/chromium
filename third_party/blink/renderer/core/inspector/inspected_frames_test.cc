@@ -133,6 +133,45 @@ TEST_F(InspectedFramesTest, FindsFrameForGivenStorageKey) {
             inspected_frames->FrameWithStorageKey(String(storage_key)));
 }
 
+TEST_F(InspectedFramesTest, FrameWithStorageKeySkipsOpaqueOrigins) {
+  frame_test_helpers::WebViewHelper helper;
+  WebViewImpl* web_view = helper.Initialize();
+  WebLocalFrameImpl* main_web_frame = web_view->MainFrameImpl();
+  frame_test_helpers::LoadHTMLString(
+      main_web_frame,
+      "<!DOCTYPE html><iframe sandbox='allow-scripts'></iframe>",
+      url_test_helpers::ToKURL("http://example.com/"));
+
+  LocalFrame* main_frame = main_web_frame->GetFrame();
+  ASSERT_NE(nullptr, main_frame);
+  auto* child_web_frame =
+      To<WebLocalFrameImpl>(main_web_frame->FirstChild()->ToWebLocalFrame());
+  ASSERT_NE(nullptr, child_web_frame);
+  LocalFrame* child_frame = child_web_frame->GetFrame();
+  ASSERT_NE(nullptr, child_frame);
+  ASSERT_TRUE(child_frame->DomWindow()
+                  ->GetStorageKey()
+                  .GetSecurityOrigin()
+                  ->IsOpaque());
+
+  InspectedFrames* child_inspected_frames =
+      MakeGarbageCollected<InspectedFrames>(child_frame);
+  EXPECT_EQ(nullptr,
+            child_inspected_frames->FrameWithStorageKey("http://example.com/"));
+
+  InspectedFrames* main_inspected_frames =
+      MakeGarbageCollected<InspectedFrames>(main_frame);
+  EXPECT_EQ(nullptr, main_inspected_frames->FrameWithStorageKey(
+                         "http://other.example/"));
+  std::string main_storage_key =
+      static_cast<StorageKey>(main_frame->DomWindow()->GetStorageKey())
+          .Serialize();
+  EXPECT_EQ(main_frame, main_inspected_frames->FrameWithStorageKey(
+                            String(main_storage_key)));
+
+  helper.Reset();
+}
+
 TEST_F(InspectedFramesTest, LayerTreeLoadSnapshotRestrictedToMainFrame) {
   frame_test_helpers::WebViewHelper helper;
   WebViewImpl* web_view = helper.Initialize();
