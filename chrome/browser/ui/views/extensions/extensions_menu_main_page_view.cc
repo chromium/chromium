@@ -387,8 +387,7 @@ void ExtensionsMenuMainPageView::UpdateExtensionRequestingAccess(
   views::View* request_view = requests_entries_view_->children().at(index);
   CHECK(request_view);
 
-  std::vector<raw_ptr<View, DanglingUntriaged>> extension_items =
-      request_view->children();
+  const views::View::Views& extension_items = request_view->children();
   views::AsViewClass<views::ImageView>(extension_items[kRequestEntryIconIndex])
       ->SetImage(request.extension_icon);
   views::AsViewClass<views::Label>(extension_items[kRequestEntryLabelIndex])

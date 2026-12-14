@@ -541,8 +541,8 @@ void ExtensionsMenuView::OnToolbarActionRemoved(
   CHECK(iter != extensions_menu_items_.end());
   ExtensionMenuItemView* const view = *iter;
   CHECK(Contains(view), base::NotFatalUntil::M162);
-  view->parent()->RemoveChildViewT(view);
   extensions_menu_items_.erase(iter);
+  view->parent()->RemoveChildViewT(view);
 
   UpdateSectionVisibility();
 
@@ -571,9 +571,14 @@ void ExtensionsMenuView::OnToolbarPinnedActionsChanged() {
   }
 }
 
-base::flat_set<raw_ptr<ExtensionMenuItemView, DanglingUntriaged>>
+base::flat_set<ExtensionMenuItemView*>
 ExtensionsMenuView::extensions_menu_items_for_testing() {
-  return extensions_menu_items_;
+  base::flat_set<ExtensionMenuItemView*> items;
+  items.reserve(extensions_menu_items_.size());
+  for (ExtensionMenuItemView* item : extensions_menu_items_) {
+    items.insert(item);
+  }
+  return items;
 }
 
 views::Button* ExtensionsMenuView::manage_extensions_button_for_testing() {
