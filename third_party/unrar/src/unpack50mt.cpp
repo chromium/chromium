@@ -65,6 +65,8 @@ void Unpack::Unpack5MT(bool Solid)
     UnpackThreadData *CurData=UnpThreadData+I;
     CurData->LargeBlock=false;
     CurData->Incomplete=false;
+    CurData->DamagedData=false;
+    CurData->DecodedSize=0;
   }
 
   UnpThreadData[0].BlockHeader=BlockHeader;
@@ -122,6 +124,7 @@ void Unpack::Unpack5MT(bool Solid)
           CurData->DamagedData=false;
           CurData->HeaderRead=false;
           CurData->TableRead=false;
+          CurData->DecodedSize=0;
         }
 
         // We should not use 'last block in file' block flag here unless
@@ -206,15 +209,16 @@ void Unpack::Unpack5MT(bool Solid)
       for (uint Block=0;Block<BlockNumber;Block++)
       {
         UnpackThreadData *CurData=UnpThreadData+Block;
-        if (!CurData->LargeBlock && !ProcessDecoded(*CurData) ||
-            CurData->LargeBlock && !UnpackLargeBlock(*CurData) ||
-            CurData->DamagedData)
+        if (CurData->DamagedData ||
+            !CurData->LargeBlock && !ProcessDecoded(*CurData) ||
+            CurData->LargeBlock && !UnpackLargeBlock(*CurData))
         {
           Done=true;
           break;
         }
         if (CurData->Incomplete)
         {
+          CurData->DecodedSize=0;
           int BufPos=int(CurData->Inp.InBuf+CurData->Inp.InAddr-ReadBufMT);
           if (DataSize<=BufPos) // Thread exceeded input buffer boundary.
           {
@@ -239,6 +243,7 @@ void Unpack::Unpack5MT(bool Solid)
             UnpThreadData[0]=*CurData;
             UnpThreadData[0].Decoded=Decoded;
             UnpThreadData[0].DecodedAllocated=DecodedAllocated;
+            UnpThreadData[0].DecodedSize=0;
             CurData->Incomplete=false;
           }
 
@@ -290,6 +295,8 @@ void Unpack::Unpack5MT(bool Solid)
 // Decode Huffman block and save decoded data to memory.
 void Unpack::UnpackDecode(UnpackThreadData &D)
 {
+  D.DecodedSize=0;
+
   if (!D.TableRead)
   {
     D.TableRead=true;
@@ -306,7 +313,6 @@ void Unpack::UnpackDecode(UnpackThreadData &D)
     return;
   }
 
-  D.DecodedSize=0;
   int BlockBorder=D.BlockHeader.BlockStart+D.BlockHeader.BlockSize-1;
 
   // Reserve enough space even for filter entry.
@@ -462,7 +468,13 @@ void Unpack::UnpackDecode(UnpackThreadData &D)
 // Process decoded Huffman block data.
 bool Unpack::ProcessDecoded(UnpackThreadData &D)
 {
+  if (D.DamagedData || D.DecodedSize>D.DecodedAllocated)
+  {
+    D.DecodedSize=0;
+    return false;
+  }
   UnpackDecodedItem *Item=D.Decoded,*Border=D.Decoded+D.DecodedSize;
+  D.DecodedSize=0;
   while (Item<Border)
   {
     UnpPtr=WrapUp(UnpPtr);

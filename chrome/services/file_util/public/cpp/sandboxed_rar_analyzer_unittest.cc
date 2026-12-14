@@ -4,8 +4,13 @@
 
 #include "chrome/services/file_util/public/cpp/sandboxed_rar_analyzer.h"
 
+#include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -17,6 +22,8 @@
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
+#include "base/numerics/byte_conversions.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/path_service.h"
 #include "base/run_loop.h"
 #include "base/strings/utf_string_conversions.h"
@@ -30,7 +37,7 @@
 #include "components/safe_browsing/core/common/features.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_utils.h"
-#include "crypto/sha2.h"
+#include "crypto/hash.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -757,6 +764,401 @@ TEST_F(SandboxedRarAnalyzerTest, ObfuscatedNestedRar) {
   EXPECT_THAT(
       results.archived_archive_filenames,
       UnorderedElementsAre(base::FilePath(FILE_PATH_LITERAL("not_a_rar.rar"))));
+}
+
+constexpr auto kRar5ZeroVint = std::to_array<uint8_t>({0});
+constexpr uint64_t kRar5HeaderFlagData = 2u;
+constexpr size_t kRar5BlockPaddingBytes = 1050;
+
+class Rar5BitWriter {
+ public:
+  void Put(uint32_t value, int nbits) {
+    ASSERT_GE(nbits, 0);
+    ASSERT_LE(nbits, 32);
+    acc_ = (acc_ << nbits) | (value & ((uint64_t{1} << nbits) - 1));
+    pending_bits_ += nbits;
+    total_bits_ += static_cast<size_t>(nbits);
+    while (pending_bits_ >= 8) {
+      pending_bits_ -= 8;
+      buf_.push_back(static_cast<uint8_t>((acc_ >> pending_bits_) & 0xffu));
+    }
+    acc_ &= (uint64_t{1} << pending_bits_) - 1;
+  }
+
+  std::vector<uint8_t> FinishBytes() const {
+    std::vector<uint8_t> out = buf_;
+    if (pending_bits_ > 0) {
+      out.push_back(
+          static_cast<uint8_t>((acc_ << (8 - pending_bits_)) & 0xffu));
+    }
+    return out;
+  }
+
+  size_t total_bits() const { return total_bits_; }
+
+ private:
+  std::vector<uint8_t> buf_;
+  uint64_t acc_ = 0;
+  int pending_bits_ = 0;
+  size_t total_bits_ = 0;
+};
+
+void AppendRar5Vint(std::vector<uint8_t>& out, uint64_t n) {
+  do {
+    uint8_t b = static_cast<uint8_t>(n & 0x7fu);
+    n >>= 7;
+    if (n != 0) {
+      b |= 0x80u;
+    }
+    out.push_back(b);
+  } while (n != 0);
+}
+
+uint32_t ComputeRar5Crc32(base::span<const uint8_t> data) {
+  uint32_t crc = 0xffffffffu;
+  for (uint8_t byte : data) {
+    crc ^= byte;
+    for (int bit = 0; bit < 8; ++bit) {
+      crc = (crc >> 1) ^ ((crc & 1u) ? 0xedb88320u : 0u);
+    }
+  }
+  return ~crc;
+}
+
+void AppendRar5Header(std::vector<uint8_t>& out,
+                      uint64_t htype,
+                      uint64_t hflags,
+                      base::span<const uint8_t> body,
+                      std::optional<uint64_t> data_size = std::nullopt) {
+  std::vector<uint8_t> fields;
+  AppendRar5Vint(fields, htype);
+  AppendRar5Vint(fields, hflags);
+  if (hflags & kRar5HeaderFlagData) {
+    AppendRar5Vint(fields, data_size.value_or(0));
+  }
+  fields.insert(fields.end(), body.begin(), body.end());
+
+  std::vector<uint8_t> size_and_fields;
+  AppendRar5Vint(size_and_fields, fields.size());
+  size_and_fields.insert(size_and_fields.end(), fields.begin(), fields.end());
+
+  const auto crc_bytes =
+      base::U32ToLittleEndian(ComputeRar5Crc32(size_and_fields));
+  out.insert(out.end(), crc_bytes.begin(), crc_bytes.end());
+  out.insert(out.end(), size_and_fields.begin(), size_and_fields.end());
+}
+
+void AppendRar5FileEntry(std::vector<uint8_t>& out,
+                         std::string_view name,
+                         base::span<const uint8_t> packed_data,
+                         uint64_t unp_size,
+                         uint64_t dict_bits = 3) {
+  constexpr uint64_t kRar5HeaderTypeFile = 2;
+  constexpr uint64_t kRar5CompMethodNormal = 3;
+  const uint64_t comp_info = (kRar5CompMethodNormal << 7) | (dict_bits << 10);
+  std::vector<uint8_t> body;
+  AppendRar5Vint(body, 0);  // FileFlags (no CRC32).
+  AppendRar5Vint(body, unp_size);
+  AppendRar5Vint(body, 0x20);  // FileAttr.
+  AppendRar5Vint(body, comp_info);
+  AppendRar5Vint(body, 1);  // HostOS (Unix).
+  AppendRar5Vint(body, name.size());
+  body.insert(body.end(), name.begin(), name.end());
+
+  AppendRar5Header(out, kRar5HeaderTypeFile, kRar5HeaderFlagData, body,
+                   packed_data.size());
+  out.insert(out.end(), packed_data.begin(), packed_data.end());
+}
+
+std::vector<uint8_t> StartRar5Archive() {
+  static constexpr auto kRar5Signature =
+      std::to_array<uint8_t>({'R', 'a', 'r', '!', 0x1a, 0x07, 0x01, 0x00});
+  constexpr uint64_t kRar5HeaderTypeMain = 1;
+  std::vector<uint8_t> archive(kRar5Signature.begin(), kRar5Signature.end());
+  AppendRar5Header(archive, kRar5HeaderTypeMain, /*hflags=*/0, kRar5ZeroVint);
+  return archive;
+}
+
+void FinishRar5Archive(std::vector<uint8_t>& archive) {
+  constexpr uint64_t kRar5HeaderTypeEnd = 5;
+  AppendRar5Header(archive, kRar5HeaderTypeEnd, /*hflags=*/0, kRar5ZeroVint);
+}
+
+void PutRar5PreLengths(Rar5BitWriter& bw) {
+  for (int i = 0; i < 12; ++i) {
+    bw.Put(4, 4);
+  }
+  for (int i = 0; i < 8; ++i) {
+    bw.Put(5, 4);
+  }
+}
+
+void PutRar5ZeroLengths(Rar5BitWriter& bw, int count) {
+  constexpr uint32_t kRar5PreCodeZeroShort = 30;
+  constexpr uint32_t kRar5PreCodeZeroLong = 31;
+  while (count > 0) {
+    if (count >= 11) {
+      int run = std::min(count, 138);
+      bw.Put(kRar5PreCodeZeroLong, 5);
+      bw.Put(static_cast<uint32_t>(run - 11), 7);
+      count -= run;
+    } else if (count >= 3) {
+      bw.Put(kRar5PreCodeZeroShort, 5);
+      bw.Put(static_cast<uint32_t>(count - 3), 3);
+      count = 0;
+    } else {
+      bw.Put(0, 4);
+      --count;
+    }
+  }
+}
+
+std::vector<uint8_t> FinalizeRar5Block(
+    const Rar5BitWriter& bw,
+    bool last_block,
+    std::optional<uint32_t> declared_size = std::nullopt) {
+  std::vector<uint8_t> data = bw.FinishBytes();
+  uint32_t size =
+      declared_size.value_or(base::checked_cast<uint32_t>(data.size()));
+  uint32_t size_bytes = (size < 0x100u) ? 1u : (size < 0x10000u ? 2u : 3u);
+  uint32_t bit_rem = static_cast<uint32_t>(bw.total_bits() % 8);
+  uint8_t flags = static_cast<uint8_t>(((bit_rem == 0 ? 8u : bit_rem) - 1u) |
+                                       ((size_bytes - 1u) << 3) |
+                                       (last_block ? 0x40u : 0u) | 0x80u);
+  uint8_t checksum =
+      static_cast<uint8_t>(0x5au ^ flags ^ (size & 0xffu) ^
+                           ((size >> 8) & 0xffu) ^ ((size >> 16) & 0xffu));
+  std::vector<uint8_t> out = {flags, checksum};
+  for (uint32_t i = 0; i < size_bytes; ++i) {
+    out.push_back(static_cast<uint8_t>((size >> (8 * i)) & 0xffu));
+  }
+  out.insert(out.end(), data.begin(), data.end());
+  return out;
+}
+
+void AppendRar5LiteralsBlock(
+    std::vector<uint8_t>& out,
+    base::span<const uint8_t> literals,
+    bool last_block,
+    std::optional<uint32_t> declared_size = std::nullopt) {
+  Rar5BitWriter bw;
+  PutRar5PreLengths(bw);
+  // Assign 8-bit canonical codes (0..255) to all 256 byte literals, and zero
+  // lengths to the remaining 174 symbols across LD/DD/LDD/RD tables.
+  for (int i = 0; i < 256; ++i) {
+    bw.Put(8, 4);
+  }
+  PutRar5ZeroLengths(bw, 174);
+  for (uint8_t b : literals) {
+    bw.Put(b, 8);
+  }
+  std::vector<uint8_t> block = FinalizeRar5Block(bw, last_block, declared_size);
+  out.insert(out.end(), block.begin(), block.end());
+}
+
+void AppendRar5RepeatsBlock(
+    std::vector<uint8_t>& out,
+    size_t repeat_count,
+    bool last_block,
+    std::optional<uint32_t> declared_size = std::nullopt) {
+  Rar5BitWriter bw;
+  PutRar5PreLengths(bw);
+  // Assign 1-bit codes to symbol 65 (0) and symbol 257 (1, repeat last match).
+  PutRar5ZeroLengths(bw, 65);
+  bw.Put(1, 4);
+  PutRar5ZeroLengths(bw, 191);
+  bw.Put(1, 4);
+  PutRar5ZeroLengths(bw, 172);
+  for (size_t i = 0; i < repeat_count; ++i) {
+    bw.Put(1, 1);
+  }
+  std::vector<uint8_t> block = FinalizeRar5Block(bw, last_block, declared_size);
+  out.insert(out.end(), block.begin(), block.end());
+}
+
+std::vector<uint8_t> BuildRar5InvalidTableBlock() {
+  constexpr uint32_t kRar5PreCodeRepeatPrev = 28;
+  Rar5BitWriter bw;
+  PutRar5PreLengths(bw);
+  // Emit symbol 16 ("repeat previous length") at table index 0 so ReadTables()
+  // rejects the table header. Pad past 1024 bytes so Unpack5MT() processes the
+  // block in its initial read pass.
+  bw.Put(kRar5PreCodeRepeatPrev, 5);
+  bw.Put(0, 3);
+  for (size_t i = 0; i < kRar5BlockPaddingBytes; ++i) {
+    bw.Put(0, 8);
+  }
+  return FinalizeRar5Block(bw, /*last_block=*/true);
+}
+
+std::vector<uint8_t> BuildRar5TruncatedHeaderBlock() {
+  // Emit a valid 141-byte literals Huffman table with a smaller declared block
+  // size (10 bytes) so ReadTables() succeeds and UnpackDecode() hits
+  // `D.Inp.InAddr > D.BlockHeader.HeaderSize + D.BlockHeader.BlockSize`.
+  // Append padding bytes after the block so Unpack5MT() schedules it in-pass.
+  std::vector<uint8_t> block;
+  AppendRar5LiteralsBlock(block, /*literals=*/{}, /*last_block=*/true,
+                          /*declared_size=*/10);
+  block.insert(block.end(), kRar5BlockPaddingBytes, 0);
+  return block;
+}
+
+std::vector<uint8_t> BuildRar5MultiPassArchive(
+    std::string_view entry_name,
+    base::span<const uint8_t> tail_block) {
+  // Exceed MaxUserThreads * UNP_BLOCKS_PER_THREAD (8 * 2 = 16) blocks within
+  // one entry so Unpack5MT() starts a subsequent pass and reuses a previously
+  // decoded slot without an entry-start reset.
+  constexpr size_t kPrefixBlockCount = 16;
+  constexpr uint8_t kLiteralByte = 'A';
+  std::vector<uint8_t> packed;
+  for (size_t i = 0; i < kPrefixBlockCount; ++i) {
+    AppendRar5LiteralsBlock(packed, base::span_from_ref(kLiteralByte),
+                            /*last_block=*/false);
+  }
+  packed.insert(packed.end(), tail_block.begin(), tail_block.end());
+
+  std::vector<uint8_t> archive = StartRar5Archive();
+  AppendRar5FileEntry(archive, entry_name, packed, /*unp_size=*/64);
+  FinishRar5Archive(archive);
+  return archive;
+}
+
+TEST_F(SandboxedRarAnalyzerTest, AnalyzeRar5IncompleteBlockAndInvalidTable) {
+  std::vector<uint8_t> archive = StartRar5Archive();
+
+  // Entry 1: Multi-block RAR5 file where block 1 decodes 0x6000 repeat items
+  // concurrently alongside block 0, growing thread slot 1's decoded item
+  // buffer past the initial 0x4100 capacity.
+  const auto kPrefixA = base::byte_span_from_cstring("AAAA");
+  std::vector<uint8_t> entry1_packed;
+  AppendRar5LiteralsBlock(entry1_packed, kPrefixA, /*last_block=*/false);
+  AppendRar5RepeatsBlock(entry1_packed, 0x6000, /*last_block=*/true);
+  AppendRar5FileEntry(archive, "first.exe", entry1_packed, kPrefixA.size());
+
+  // Entry 2: Small literal block in slot 0 followed by an incomplete large
+  // block (declared size > 0x20000) in slot 1, causing Unpack5MT() to move
+  // slot 1's state into slot 0 while preserving slot 0's smaller buffer.
+  const auto kPrefixB = base::byte_span_from_cstring("BBBB");
+  std::vector<uint8_t> entry2_packed;
+  AppendRar5LiteralsBlock(entry2_packed, kPrefixB, /*last_block=*/false);
+  AppendRar5RepeatsBlock(entry2_packed, 16000, /*last_block=*/false,
+                         /*declared_size=*/0x20100);
+  AppendRar5FileEntry(archive, "incomplete.bin", entry2_packed,
+                      kPrefixB.size());
+
+  // Entry 3: Block with an invalid Huffman table at index 0. ReadTables()
+  // fails, so zero bytes must be unpacked without reading stale or
+  // out-of-bounds decoded items.
+  std::vector<uint8_t> entry3_packed = BuildRar5InvalidTableBlock();
+  AppendRar5FileEntry(archive, "invalid_table.exe", entry3_packed, 64);
+
+  // Entry 4: Valid multi-block executable entry after the damaged entry to
+  // verify that subsequent entries still unpack accurately across threads.
+  std::vector<uint8_t> entry4_part1(1500, 'M');
+  std::vector<uint8_t> entry4_part2(1500, 'Z');
+  std::vector<uint8_t> entry4_expected = entry4_part1;
+  entry4_expected.insert(entry4_expected.end(), entry4_part2.begin(),
+                         entry4_part2.end());
+  std::vector<uint8_t> entry4_packed;
+  AppendRar5LiteralsBlock(entry4_packed, entry4_part1, /*last_block=*/false);
+  AppendRar5LiteralsBlock(entry4_packed, entry4_part2, /*last_block=*/true);
+  AppendRar5FileEntry(archive, "sample.exe", entry4_packed,
+                      entry4_expected.size());
+
+  FinishRar5Archive(archive);
+
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  base::FilePath archive_path = temp_dir.GetPath().AppendASCII("sample.rar");
+  ASSERT_TRUE(base::WriteFile(archive_path, archive));
+
+  safe_browsing::ArchiveAnalyzerResults results;
+  AnalyzeFile(archive_path, &results);
+
+  ASSERT_TRUE(results.success);
+  EXPECT_TRUE(results.has_executable);
+  ASSERT_EQ(results.archived_binary.size(), 4);
+
+  EXPECT_EQ(results.archived_binary[0].file_path(), "first.exe");
+  EXPECT_EQ(results.archived_binary[0].length(),
+            static_cast<int64_t>(kPrefixA.size()));
+  EXPECT_EQ(base::as_byte_span(results.archived_binary[0].digests().sha256()),
+            crypto::hash::Sha256(kPrefixA));
+
+  EXPECT_EQ(results.archived_binary[1].file_path(), "incomplete.bin");
+  EXPECT_EQ(results.archived_binary[1].length(),
+            static_cast<int64_t>(kPrefixB.size()));
+  EXPECT_EQ(base::as_byte_span(results.archived_binary[1].digests().sha256()),
+            crypto::hash::Sha256(kPrefixB));
+
+  EXPECT_EQ(results.archived_binary[2].file_path(), "invalid_table.exe");
+  EXPECT_TRUE(results.archived_binary[2].is_executable());
+  EXPECT_EQ(results.archived_binary[2].length(), 0);
+
+  EXPECT_EQ(results.archived_binary[3].file_path(), "sample.exe");
+  EXPECT_TRUE(results.archived_binary[3].is_executable());
+  EXPECT_EQ(results.archived_binary[3].length(),
+            static_cast<int64_t>(entry4_expected.size()));
+  EXPECT_EQ(base::as_byte_span(results.archived_binary[3].digests().sha256()),
+            crypto::hash::Sha256(entry4_expected));
+}
+
+TEST_F(SandboxedRarAnalyzerTest,
+       AnalyzeRar5MultiPassInvalidTableDoesNotReplayStaleData) {
+  // 17th block triggers !ReadTables() early return in UnpackDecode().
+  std::vector<uint8_t> archive = BuildRar5MultiPassArchive(
+      "multipass_invalid_table.exe", BuildRar5InvalidTableBlock());
+
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  base::FilePath archive_path = temp_dir.GetPath().AppendASCII("sample.rar");
+  ASSERT_TRUE(base::WriteFile(archive_path, archive));
+
+  safe_browsing::ArchiveAnalyzerResults results;
+  AnalyzeFile(archive_path, &results);
+
+  std::array<uint8_t, 16> expected;
+  expected.fill('A');
+
+  ASSERT_TRUE(results.success);
+  EXPECT_TRUE(results.has_executable);
+  ASSERT_EQ(results.archived_binary.size(), 1);
+  EXPECT_EQ(results.archived_binary[0].file_path(),
+            "multipass_invalid_table.exe");
+  EXPECT_TRUE(results.archived_binary[0].is_executable());
+  EXPECT_EQ(results.archived_binary[0].length(), 16);
+  EXPECT_EQ(base::as_byte_span(results.archived_binary[0].digests().sha256()),
+            crypto::hash::Sha256(base::as_byte_span(expected)));
+}
+
+TEST_F(SandboxedRarAnalyzerTest,
+       AnalyzeRar5MultiPassTruncatedBlockHeaderDoesNotReplayStaleData) {
+  // 17th block triggers D.Inp.InAddr > D.BlockHeader.HeaderSize +
+  // D.BlockHeader.BlockSize early return in UnpackDecode().
+  std::vector<uint8_t> archive = BuildRar5MultiPassArchive(
+      "multipass_short_block.exe", BuildRar5TruncatedHeaderBlock());
+
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  base::FilePath archive_path = temp_dir.GetPath().AppendASCII("sample.rar");
+  ASSERT_TRUE(base::WriteFile(archive_path, archive));
+
+  safe_browsing::ArchiveAnalyzerResults results;
+  AnalyzeFile(archive_path, &results);
+
+  std::array<uint8_t, 16> expected;
+  expected.fill('A');
+
+  ASSERT_TRUE(results.success);
+  EXPECT_TRUE(results.has_executable);
+  ASSERT_EQ(results.archived_binary.size(), 1);
+  EXPECT_EQ(results.archived_binary[0].file_path(),
+            "multipass_short_block.exe");
+  EXPECT_TRUE(results.archived_binary[0].is_executable());
+  EXPECT_EQ(results.archived_binary[0].length(), 16);
+  EXPECT_EQ(base::as_byte_span(results.archived_binary[0].digests().sha256()),
+            crypto::hash::Sha256(base::as_byte_span(expected)));
 }
 
 }  // namespace
