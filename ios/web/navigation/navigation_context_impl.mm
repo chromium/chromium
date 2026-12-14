@@ -6,6 +6,9 @@
 
 #import <Foundation/Foundation.h>
 
+#import <atomic>
+
+#import "base/check_is_test.h"
 #import "base/memory/ptr_util.h"
 #import "ios/web/common/features.h"
 #import "ios/web/navigation/navigation_item_impl.h"
@@ -16,14 +19,20 @@ namespace web {
 
 namespace {
 
-// Returns a new unique ID for a NavigationContext during construction.
-// The returned ID is guaranteed to be nonzero (zero is the "no ID" indicator).
+// Returns a new unique ID for a NavigationContext. The returned ID is
+// guaranteed to be nonzero (zero is the "no ID" indicator).
 int64_t CreateUniqueContextId() {
-  static int64_t unique_id_counter = 0;
-  return ++unique_id_counter;
+  static std::atomic<int64_t> unique_id_counter{0};
+  return unique_id_counter.fetch_add(1, std::memory_order_relaxed) + 1;
 }
 
 }  // namespace
+
+// static
+int64_t NavigationContextImpl::CreateUniqueContextIdForTesting() {
+  CHECK_IS_TEST();
+  return CreateUniqueContextId();
+}
 
 // static
 std::unique_ptr<NavigationContextImpl>

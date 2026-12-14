@@ -23,6 +23,12 @@ class NavigationItemImpl;
 // Tracks information related to a single navigation.
 class NavigationContextImpl : public NavigationContext {
  public:
+  // Returns a new unique ID from the shared NavigationContext ID sequence for
+  // test fakes (e.g. `FakeNavigationContext`) so fake and real navigation IDs
+  // never collide within the same process. The returned ID is guaranteed to be
+  // nonzero (zero is the "no ID" indicator).
+  static int64_t CreateUniqueContextIdForTesting();
+
   // Creates navigation context for successful navigation to a different page.
   // Response headers will be null, and it will not be marked as committed or
   // as a download.

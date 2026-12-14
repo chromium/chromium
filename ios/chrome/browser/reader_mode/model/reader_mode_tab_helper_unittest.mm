@@ -1200,9 +1200,7 @@ TEST_F(ReaderModeTabHelperTest, BlurOverlayShownAndNotHiddenBeforeTimeout) {
 }
 
 // Tests that an uncommitted navigation does not deactivate active Reader Mode.
-// TODO(crbug.com/594353467): Flaky UKM source_id DCHECK crash.
-TEST_F(ReaderModeTabHelperTest,
-       DISABLED_UncommittedNavigationDoesNotDeactivateReader) {
+TEST_F(ReaderModeTabHelperTest, UncommittedNavigationDoesNotDeactivateReader) {
   MockReaderModeTabHelperObserver mock_observer;
   base::ScopedObservation<ReaderModeTabHelper, ReaderModeTabHelper::Observer>
       observation(&mock_observer);

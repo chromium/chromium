@@ -4,6 +4,7 @@
 
 #import "ios/web/public/test/fakes/fake_navigation_context.h"
 
+#import "ios/web/navigation/navigation_context_impl.h"
 #import "ios/web/public/web_state.h"
 #import "net/http/http_response_headers.h"
 #import "ui/base/page_transition_types.h"
@@ -11,19 +12,9 @@
 
 namespace web {
 
-namespace {
-
-// Returns a new unique ID for a NavigationContext during construction.
-// The returned ID is guaranteed to be nonzero (zero is the "no ID" indicator).
-int64_t CreateUniqueContextId() {
-  static int64_t unique_id_counter = 0;
-  return ++unique_id_counter;
-}
-
-}  // namespace
-
 FakeNavigationContext::FakeNavigationContext()
-    : navigation_id_(CreateUniqueContextId()) {}
+    : navigation_id_(NavigationContextImpl::CreateUniqueContextIdForTesting()) {
+}
 FakeNavigationContext::~FakeNavigationContext() = default;
 
 WebState* FakeNavigationContext::GetWebState() {

@@ -5,6 +5,7 @@
 #import "ios/web/navigation/navigation_context_impl.h"
 
 #import "ios/web/navigation/navigation_item_impl.h"
+#import "ios/web/public/test/fakes/fake_navigation_context.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "net/http/http_response_headers.h"
 #import "testing/gtest/include/gtest/gtest.h"
@@ -70,6 +71,30 @@ TEST_F(NavigationContextImplTest, NavigationId) {
   ASSERT_NE(0, context1->GetNavigationId());
   ASSERT_NE(0, context2->GetNavigationId());
   ASSERT_NE(context1->GetNavigationId(), context2->GetNavigationId());
+}
+
+// Tests that `NavigationContextImpl` and `FakeNavigationContext` share a single
+// monotonic ID sequence so IDs never collide when both are used in a test.
+TEST_F(NavigationContextImplTest, NavigationIdUniqueAcrossImplAndFake) {
+  std::unique_ptr<NavigationContextImpl> impl1 =
+      NavigationContextImpl::CreateNavigationContext(
+          &web_state_, url_, /*has_user_gesture=*/true,
+          ui::PageTransition::PAGE_TRANSITION_TYPED,
+          /*is_renderer_initiated=*/false);
+  FakeNavigationContext fake1;
+  std::unique_ptr<NavigationContextImpl> impl2 =
+      NavigationContextImpl::CreateNavigationContext(
+          &web_state_, url_, /*has_user_gesture=*/true,
+          ui::PageTransition::PAGE_TRANSITION_TYPED,
+          /*is_renderer_initiated=*/false);
+  FakeNavigationContext fake2;
+
+  ASSERT_TRUE(impl1);
+  ASSERT_TRUE(impl2);
+  EXPECT_GT(impl1->GetNavigationId(), 0);
+  EXPECT_LT(impl1->GetNavigationId(), fake1.GetNavigationId());
+  EXPECT_LT(fake1.GetNavigationId(), impl2->GetNavigationId());
+  EXPECT_LT(impl2->GetNavigationId(), fake2.GetNavigationId());
 }
 
 // Tests NavigationContextImpl Setters.
