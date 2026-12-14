@@ -43,9 +43,12 @@ bool ElementSMILAnimations::Apply(SMILTime elapsed) {
   bool did_apply = false;
   HeapVector<Member<SMILAnimationSandwich>> sandwiches(sandwiches_.Values());
   for (SMILAnimationSandwich* sandwich : sandwiches) {
-    sandwich->UpdateActiveAnimationStack(elapsed);
-    if (sandwich->ApplyAnimationValues())
+    if (!sandwich->UpdateActive(elapsed)) {
+      continue;
+    }
+    if (sandwich->ApplyAnimationValues()) {
       did_apply = true;
+    }
   }
   return did_apply;
 }
