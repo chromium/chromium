@@ -847,7 +847,7 @@ suite('OmniboxEverywhereOmniboxTest', () => {
             .getPropertyValue('--cr-searchbox-icon-left-position')
             .trim());
     assertEquals(
-        '9px',
+        '16px',
         window.getComputedStyle(inputWrapper)
             .getPropertyValue('--cr-searchbox-match-padding-inline-start')
             .trim());
@@ -2268,6 +2268,25 @@ suite('OmniboxEverywhereOmniboxTest', () => {
     assertEquals('auto', getComputedStyle(omnibox.$.input).cursor);
     assertEquals('auto', getComputedStyle(omnibox.$.input.$.icon).cursor);
     assertEquals('text', getComputedStyle(omnibox.$.input.inputElement).cursor);
+  });
+
+  test('dropdown aligns flush with expanded card edges', async () => {
+    omnibox.dropdownIsVisible = true;
+    await microtasksFinished();
+
+    const dropdown = omnibox.shadowRoot.querySelector('cr-searchbox-dropdown');
+    assertTrue(!!dropdown);
+    const style = getComputedStyle(dropdown);
+    assertEquals('-7px', style.marginInlineStart);
+    assertEquals('-7px', style.marginInlineEnd);
+    assertEquals('hidden', style.overflow);
+    assertEquals(
+        '16px',
+        style.getPropertyValue('--cr-searchbox-match-padding-inline-start'));
+    assertEquals(
+        '16px',
+        style.getPropertyValue(
+            '--cr-searchbox-dropdown-header-padding-inline-start'));
   });
 });
 

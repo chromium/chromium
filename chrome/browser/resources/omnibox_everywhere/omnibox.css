@@ -21,8 +21,8 @@
   --cr-searchbox-icon-left-position: 9px;
   --cr-searchbox-icon-right-position: 0px;
   --cr-searchbox-icon-width: 26px;
-  --cr-searchbox-dropdown-header-padding-inline-start: 9px;
-  --cr-searchbox-match-padding-inline-start: 9px;
+  --cr-searchbox-dropdown-header-padding-inline-start: 16px;
+  --cr-searchbox-match-padding-inline-start: 16px;
   --cr-searchbox-match-text-padding-inline-start: 8px;
   --cr-searchbox-voice-icon-offset: 16px;
   --cr-searchbox-voice-search-button-width: 0px;
@@ -97,9 +97,7 @@
 }
 
 #inputWrapper {
-  --cr-searchbox-dropdown-header-padding-inline-start: 9px;
   --cr-searchbox-icon-left-position: 9px;
-  --cr-searchbox-match-padding-inline-start: 9px;
   display: flex;
   flex-direction: column;
   height: auto;
@@ -347,7 +345,6 @@ cr-searchbox-input:has(#lensPlaceholder:not([hidden]))::part(
 --contextual-entrypoint-and-carousel-context-menu-container-padding-inline-start
   : 0px;
   --text-input-inline-start-spacing: 16px;
-  --cr-searchbox-match-padding-inline-start: 9px;
 
   /* Used in search-animated-glow-element. */
   --search-animated-glow-drag-drop-placeholder-top: 18px;
@@ -356,6 +353,14 @@ cr-searchbox-input:has(#lensPlaceholder:not([hidden]))::part(
 
 :host-context([energy-effect-enabled_]):host([is-fusebox-enabled]) {
   --cr-searchbox-border: 1px solid var(--color-searchbox-border);
+}
+
+/* Align the dropdown edges with #inputWrapper::before/::after (-7px) so
+ * match hover backgrounds and #focusIndicator sit flush against the card's
+ * left edge, while preserving the 16px icon/header inset. */
+cr-searchbox-dropdown {
+  margin-inline: -7px;
+  overflow: hidden;
 }
 
 cr-searchbox-dropdown::part(dropdown-content) {
