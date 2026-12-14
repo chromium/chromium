@@ -1426,3 +1426,402 @@ class ChromeScrollJankStdlib(TestSuite):
         4000,500,102,1,2,1002,"DAMAGING"
         """),
     )
+
+  def test_chrome_gesture_scroll_updates_ordered_by_renderer_arrival(self):
+    # A delayed FIRST_GESTURE_SCROLL_UPDATE generated before an
+    # INERTIAL_GESTURE_SCROLL_UPDATE and INERTIAL_GESTURE_SCROLL_END from the
+    # previous scroll, but arriving in the renderer compositor after them,
+    # should start scroll 2 after the inertial update and not treat scroll 1's
+    # scroll end as ending scroll 2 in chrome_scrolls. Also exercises all four
+    # arrival boundary substages and the NULL fallback when no arrival substage
+    # is present.
+    return DiffTestBlueprint(
+      trace=TextProto(r"""
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 0
+          incremental_state_cleared: true
+          track_descriptor {
+            uuid: 10
+            process {
+              pid: 100
+            }
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 0
+          track_descriptor {
+            uuid: 21
+            parent_uuid: 10
+            name: "EventLatency"
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 0
+          track_descriptor {
+            uuid: 22
+            parent_uuid: 10
+            name: "EventLatency"
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 0
+          track_descriptor {
+            uuid: 23
+            parent_uuid: 10
+            name: "EventLatency"
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 0
+          track_descriptor {
+            uuid: 24
+            parent_uuid: 10
+            name: "EventLatency"
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 0
+          track_descriptor {
+            uuid: 25
+            parent_uuid: 10
+            name: "EventLatency"
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 0
+          track_descriptor {
+            uuid: 26
+            parent_uuid: 10
+            name: "EventLatency"
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 0
+          track_descriptor {
+            uuid: 27
+            parent_uuid: 10
+            name: "EventLatency"
+          }
+        }
+        # E1: Scroll 1 FGSU (ts=1000, arrived=1200 via
+        # BrowserMainToRendererCompositor).
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 1000
+          track_event {
+            track_uuid: 21
+            categories: "input.scrolling"
+            type: TYPE_SLICE_BEGIN
+            name: "EventLatency"
+            [perfetto.protos.ChromeTrackEvent.event_latency] {
+              event_type: FIRST_GESTURE_SCROLL_UPDATE
+              event_latency_id: 1
+            }
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 1000
+          track_event {
+            track_uuid: 21
+            categories: "input.scrolling"
+            type: TYPE_SLICE_BEGIN
+            name: "BrowserMainToRendererCompositor"
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 1200
+          track_event {
+            track_uuid: 21
+            categories: "input.scrolling"
+            type: TYPE_SLICE_END
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 1800
+          track_event {
+            track_uuid: 21
+            categories: "input.scrolling"
+            type: TYPE_SLICE_END
+          }
+        }
+        # E3: Scroll 2 FGSU generated earlier (ts=2000) than E2 (ts=2500),
+        # but delayed until arrived=3000.
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 2000
+          track_event {
+            track_uuid: 23
+            categories: "input.scrolling"
+            type: TYPE_SLICE_BEGIN
+            name: "EventLatency"
+            [perfetto.protos.ChromeTrackEvent.event_latency] {
+              event_type: FIRST_GESTURE_SCROLL_UPDATE
+              event_latency_id: 3
+            }
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 2100
+          track_event {
+            track_uuid: 23
+            categories: "input.scrolling"
+            type: TYPE_SLICE_BEGIN
+            name: "BrowserMainToRendererCompositor"
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 3000
+          track_event {
+            track_uuid: 23
+            categories: "input.scrolling"
+            type: TYPE_SLICE_END
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 3400
+          track_event {
+            track_uuid: 23
+            categories: "input.scrolling"
+            type: TYPE_SLICE_END
+          }
+        }
+        # E2: Scroll 1 inertial GSU (ts=2500, arrived=2600 via
+        # GenerationToRendererCompositor).
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 2500
+          track_event {
+            track_uuid: 22
+            categories: "input.scrolling"
+            type: TYPE_SLICE_BEGIN
+            name: "EventLatency"
+            [perfetto.protos.ChromeTrackEvent.event_latency] {
+              event_type: INERTIAL_GESTURE_SCROLL_UPDATE
+              event_latency_id: 2
+            }
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 2500
+          track_event {
+            track_uuid: 22
+            categories: "input.scrolling"
+            type: TYPE_SLICE_BEGIN
+            name: "GenerationToRendererCompositor"
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 2600
+          track_event {
+            track_uuid: 22
+            categories: "input.scrolling"
+            type: TYPE_SLICE_END
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 2900
+          track_event {
+            track_uuid: 22
+            categories: "input.scrolling"
+            type: TYPE_SLICE_END
+          }
+        }
+        # E7: Scroll 1 inertial GSE generated after E3 (ts=2500 > 2000),
+        # but arriving before E3 (arrived=2700 < 3000), so it must not mark
+        # scroll 2 as fully captured.
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 2500
+          track_event {
+            track_uuid: 27
+            categories: "input.scrolling"
+            type: TYPE_SLICE_BEGIN
+            name: "EventLatency"
+            [perfetto.protos.ChromeTrackEvent.event_latency] {
+              event_type: INERTIAL_GESTURE_SCROLL_END
+              event_latency_id: 7
+            }
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 2500
+          track_event {
+            track_uuid: 27
+            categories: "input.scrolling"
+            type: TYPE_SLICE_BEGIN
+            name: "GenerationToRendererCompositor"
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 2700
+          track_event {
+            track_uuid: 27
+            categories: "input.scrolling"
+            type: TYPE_SLICE_END
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 2900
+          track_event {
+            track_uuid: 27
+            categories: "input.scrolling"
+            type: TYPE_SLICE_END
+          }
+        }
+        # E4: Scroll 2 GSU (arrived=3500 via RendererCompositorQueueingDelay).
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 3100
+          track_event {
+            track_uuid: 24
+            categories: "input.scrolling"
+            type: TYPE_SLICE_BEGIN
+            name: "EventLatency"
+            [perfetto.protos.ChromeTrackEvent.event_latency] {
+              event_type: GESTURE_SCROLL_UPDATE
+              event_latency_id: 4
+            }
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 3500
+          track_event {
+            track_uuid: 24
+            categories: "input.scrolling"
+            type: TYPE_SLICE_BEGIN
+            name: "RendererCompositorQueueingDelay"
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 3600
+          track_event {
+            track_uuid: 24
+            categories: "input.scrolling"
+            type: TYPE_SLICE_END
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 3700
+          track_event {
+            track_uuid: 24
+            categories: "input.scrolling"
+            type: TYPE_SLICE_END
+          }
+        }
+        # E5: Scroll 2 GSU (arrived=3800 via
+        # ArrivedInRendererCompositorToTermination).
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 3200
+          track_event {
+            track_uuid: 25
+            categories: "input.scrolling"
+            type: TYPE_SLICE_BEGIN
+            name: "EventLatency"
+            [perfetto.protos.ChromeTrackEvent.event_latency] {
+              event_type: GESTURE_SCROLL_UPDATE
+              event_latency_id: 5
+            }
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 3800
+          track_event {
+            track_uuid: 25
+            categories: "input.scrolling"
+            type: TYPE_SLICE_BEGIN
+            name: "ArrivedInRendererCompositorToTermination"
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 4000
+          track_event {
+            track_uuid: 25
+            categories: "input.scrolling"
+            type: TYPE_SLICE_END
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 4000
+          track_event {
+            track_uuid: 25
+            categories: "input.scrolling"
+            type: TYPE_SLICE_END
+          }
+        }
+        # E6: Scroll 2 GSU with no arrival substage (falls back to ts=4500).
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 4500
+          track_event {
+            track_uuid: 26
+            categories: "input.scrolling"
+            type: TYPE_SLICE_BEGIN
+            name: "EventLatency"
+            [perfetto.protos.ChromeTrackEvent.event_latency] {
+              event_type: GESTURE_SCROLL_UPDATE
+              event_latency_id: 6
+            }
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 4900
+          track_event {
+            track_uuid: 26
+            categories: "input.scrolling"
+            type: TYPE_SLICE_END
+          }
+        }
+        """),
+      query="""
+        INCLUDE PERFETTO MODULE chrome.chrome_scrolls;
+
+        SELECT
+          u.scroll_update_id,
+          u.event_type,
+          u.ts,
+          u.arrived_in_renderer_compositor_ts,
+          u.scroll_id,
+          s.is_fully_captured
+        FROM chrome_gesture_scroll_updates AS u
+        JOIN chrome_scrolls AS s
+          ON u.scroll_id = s.id
+        ORDER BY u.scroll_update_id ASC;
+        """,
+      out=Csv("""
+        "scroll_update_id","event_type","ts","arrived_in_renderer_compositor_ts","scroll_id","is_fully_captured"
+        1,"FIRST_GESTURE_SCROLL_UPDATE",1000,1200,1,1
+        2,"INERTIAL_GESTURE_SCROLL_UPDATE",2500,2600,1,1
+        3,"FIRST_GESTURE_SCROLL_UPDATE",2000,3000,2,0
+        4,"GESTURE_SCROLL_UPDATE",3100,3500,2,0
+        5,"GESTURE_SCROLL_UPDATE",3200,3800,2,0
+        6,"GESTURE_SCROLL_UPDATE",4500,"[NULL]",2,0
+        """),
+    )

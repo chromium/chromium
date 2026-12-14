@@ -45,6 +45,13 @@ CREATE PERFETTO TABLE chrome_event_latencies (
   -- Whether the corresponding frame is janky based on the
   -- Event.ScrollJank.DelayedFramesPercentage.FixedWindow metric.
   is_janky_scrolled_frame BOOL,
+  -- Timestamp when the event arrived in the renderer compositor, inferred from
+  -- the end of `BrowserMainToRendererCompositor` /
+  -- `GenerationToRendererCompositor` or the start of
+  -- `RendererCompositorQueueingDelay` /
+  -- `ArrivedInRendererCompositorToTermination`. NULL if none of those
+  -- substages are present.
+  arrived_in_renderer_compositor_ts TIMESTAMP,
   -- Timestamp of the BufferAvailableToBufferReady substage.
   buffer_available_timestamp LONG,
   -- Timestamp of the BufferReadyToLatch substage.
@@ -85,6 +92,10 @@ WITH
       el.name = 'EventLatency'
       AND (
         d.name IN (
+          'BrowserMainToRendererCompositor',
+          'GenerationToRendererCompositor',
+          'RendererCompositorQueueingDelay',
+          'ArrivedInRendererCompositorToTermination',
           'BufferAvailableToBufferReady',
           'BufferReadyToLatch',
           'LatchToSwapEnd',
@@ -102,6 +113,12 @@ WITH
     SELECT
       event_latency_id AS id,
       max(stage = 'Submit*ToPresentationCompositorFrame') AS is_presented,
+      coalesce(
+        max(iif(stage = 'BrowserMainToRendererCompositor', end_ts, NULL)),
+        max(iif(stage = 'GenerationToRendererCompositor', end_ts, NULL)),
+        max(iif(stage = 'RendererCompositorQueueingDelay', ts, NULL)),
+        max(iif(stage = 'ArrivedInRendererCompositorToTermination', ts, NULL))
+      ) AS arrived_in_renderer_compositor_ts,
       max(iif(stage = 'BufferAvailableToBufferReady', ts, NULL)) AS buffer_available_timestamp,
       max(iif(stage = 'BufferReadyToLatch', ts, NULL)) AS buffer_ready_timestamp,
       coalesce(
@@ -137,6 +154,7 @@ SELECT
   slice.track_id,
   extract_arg(arg_set_id, 'event_latency.vsync_interval_ms') AS vsync_interval_ms,
   coalesce(extract_arg(arg_set_id, 'event_latency.is_janky_scrolled_frame'), 0) AS is_janky_scrolled_frame,
+  pivoted_stages.arrived_in_renderer_compositor_ts,
   pivoted_stages.buffer_available_timestamp,
   pivoted_stages.buffer_ready_timestamp,
   pivoted_stages.latch_timestamp,
@@ -174,6 +192,9 @@ CREATE PERFETTO TABLE chrome_gesture_scroll_updates (
   -- Whether the corresponding frame is janky based on the
   -- Event.ScrollJank.DelayedFramesPercentage.FixedWindow metric.
   is_janky BOOL,
+  -- Timestamp when the event arrived in the renderer compositor, or NULL if
+  -- unavailable.
+  arrived_in_renderer_compositor_ts TIMESTAMP,
   -- Timestamp of the BufferAvailableToBufferReady substage.
   buffer_available_timestamp LONG,
   -- Timestamp of the BufferReadyToLatch substage.
@@ -191,9 +212,11 @@ CREATE PERFETTO TABLE chrome_gesture_scroll_updates (
   -- The id of the scroll.
   scroll_id LONG
 ) AS
--- To compute scroll id, we first mark all of the FIRST_GESTURE_SCROLL_UPDATE events
--- (or the first scroll update in the trace) as the points where scroll id should be
--- incremented and then use the cumulative sum as the scroll id.
+-- To compute scroll id, we order scroll updates by their renderer compositor
+-- arrival timestamp (falling back to generation timestamp `ts` if unavailable),
+-- mark all FIRST_GESTURE_SCROLL_UPDATE events (or the first scroll update in
+-- the trace) as the points where scroll id should be incremented, and then use
+-- the cumulative sum as the scroll id.
 WITH
   updates_without_scroll_ids AS (
     SELECT
@@ -207,13 +230,15 @@ WITH
       track_id,
       vsync_interval_ms,
       is_janky_scrolled_frame AS is_janky,
+      arrived_in_renderer_compositor_ts,
       buffer_available_timestamp,
       buffer_ready_timestamp,
       latch_timestamp,
       swap_end_timestamp,
       presentation_timestamp,
       (
-        event_type = 'FIRST_GESTURE_SCROLL_UPDATE' OR row_number() OVER (ORDER BY ts) = 1
+        event_type = 'FIRST_GESTURE_SCROLL_UPDATE'
+        OR row_number() OVER (ORDER BY coalesce(arrived_in_renderer_compositor_ts, ts), ts, id) = 1
       ) AS is_first_update_in_scroll
     FROM chrome_event_latencies
     WHERE
@@ -235,13 +260,17 @@ SELECT
   track_id,
   vsync_interval_ms,
   is_janky,
+  arrived_in_renderer_compositor_ts,
   buffer_available_timestamp,
   buffer_ready_timestamp,
   latch_timestamp,
   swap_end_timestamp,
   presentation_timestamp,
   coalesce(
-    sum(cast_int!(is_first_update_in_scroll)) OVER (ORDER BY ts ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW),
+    sum(cast_int!(is_first_update_in_scroll)) OVER (
+      ORDER BY coalesce(arrived_in_renderer_compositor_ts, ts), ts, id
+      ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+    ),
     0
   ) AS scroll_id
 FROM updates_without_scroll_ids;

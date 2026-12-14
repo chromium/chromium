@@ -662,6 +662,7 @@ WITH
       scroll_id AS id,
       min(ts) AS ts,
       cast_int!(MAX(ts + dur) - MIN(ts)) AS dur,
+      min(coalesce(arrived_in_renderer_compositor_ts, ts)) AS min_arrival_ts,
       MAX(event_type = 'FIRST_GESTURE_SCROLL_UPDATE') = 1 AS has_first_scroll_update,
       LAG(scroll_id) OVER (ORDER BY scroll_id) AS prev_scroll_id,
       LEAD(scroll_id) OVER (ORDER BY scroll_id) AS next_scroll_id
@@ -671,14 +672,18 @@ WITH
   ),
   scroll_ends AS (
     SELECT
-      ts
+      ts,
+      coalesce(arrived_in_renderer_compositor_ts, ts) AS arrival_ts,
+      TRUE AS is_event_latency
     FROM chrome_event_latencies
     WHERE
       event_type IN ('GESTURE_SCROLL_END', 'INERTIAL_GESTURE_SCROLL_END')
     UNION ALL
     -- Gesture scroll end is not emitted in EventLatency slices.
     SELECT
-      ts
+      ts,
+      NULL AS arrival_ts,
+      FALSE AS is_event_latency
     FROM slice
     WHERE
       name = 'InputLatency::GestureScrollEnd'
@@ -698,7 +703,7 @@ SELECT
         SELECT 1
         FROM scroll_ends e
         WHERE
-          e.ts >= s.ts
+          iif(e.is_event_latency, e.arrival_ts >= s.min_arrival_ts, e.ts >= s.ts)
       )
     )
   ) AS is_fully_captured
