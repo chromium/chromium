@@ -3122,6 +3122,21 @@ Called by update_autofill_enums.py.-->
 
 <!-- LINT.ThenChange(//components/autofill/core/browser/metrics/form_events/form_events.h:FormEvent) -->
 
+<!-- LINT.IfChange(AutofillFormInputAccessoryActivityOutcome) -->
+
+<enum name="AutofillFormInputAccessoryActivityOutcome">
+  <int value="0" label="Accepted focus"/>
+  <int value="1" label="Accepted typing matching focused field"/>
+  <int value="2" label="Accepted typing updating focused field"/>
+  <int value="3" label="Dropped untrusted focus"/>
+  <int value="4" label="Dropped typing with null field renderer ID"/>
+  <int value="5" label="Dropped typing without focused field"/>
+  <int value="6" label="Dropped typing for other field in focused frame"/>
+  <int value="7" label="Dropped typing from other frame"/>
+</enum>
+
+<!-- LINT.ThenChange(//ios/chrome/browser/autofill/form_input_accessory/coordinator/form_input_accessory_mediator.h:AutofillFormInputAccessoryActivityOutcome) -->
+
 <enum name="AutofillGetRealPanResult">
   <int value="0" label="Success"/>
   <int value="1" label="Retriable failure"/>

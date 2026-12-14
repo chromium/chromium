@@ -87,16 +87,6 @@ struct FocusedField {
   autofill::FieldRendererId field_renderer_id;
 };
 
-// Result of evaluating a focus or typing form activity under scoping.
-enum class FormActivityDecision {
-  // Ignore the event without mutating mediator state.
-  kDrop,
-  // Accept the event while keeping the existing `_focusedField` unchanged.
-  kAcceptMatchedField,
-  // Accept the event and update `_focusedField` to the event's field and frame.
-  kAcceptUpdateFocusedField,
-};
-
 // Returns whether the input field type triggers the keyboard to open. If the
 // field type isn't recognized, it returns the provided default value.
 bool InputTriggersKeyboard(autofill::FormActivityParams::FieldType field_type,
@@ -540,15 +530,24 @@ bool IsScopeFormActivityToFocusedFieldEnabled() {
       return;
     }
 
-    switch ([self evaluateFormActivityWithParams:params inFrame:frame]) {
-      case FormActivityDecision::kDrop:
-        return;
-      case FormActivityDecision::kAcceptMatchedField:
-        canSetFocusedField = NO;
-        break;
-      case FormActivityDecision::kAcceptUpdateFocusedField:
+    using Outcome = autofill::FormInputAccessoryActivityOutcome;
+    const Outcome outcome = [self evaluateFormActivityWithParams:params
+                                                         inFrame:frame];
+    UmaHistogramEnumeration(
+        autofill::kFormInputAccessoryActivityOutcomeHistogram, outcome);
+    switch (outcome) {
+      case Outcome::kAcceptedFocus:
+      case Outcome::kAcceptedTypingUpdatedFocus:
         canSetFocusedField = YES;
         break;
+      case Outcome::kAcceptedTypingMatchedField:
+        break;
+      case Outcome::kUntrustedFocus:
+      case Outcome::kTypingWithNullFieldId:
+      case Outcome::kTypingWithoutFocusedField:
+      case Outcome::kTypingForOtherFieldInFocusedFrame:
+      case Outcome::kTypingFromOtherFrame:
+        return;
     }
   } else if (params.type == ActivityType::kFormChanged) {
     // Ignore form_changed events to prevent gestureless form changes from
@@ -968,45 +967,45 @@ bool IsScopeFormActivityToFocusedFieldEnabled() {
 
 // Evaluates whether a focus or typing (`input`, `keyup`) form activity in
 // `frame` should be accepted or dropped when form-activity scoping is enabled.
-- (FormActivityDecision)evaluateFormActivityWithParams:
-                            (const autofill::FormActivityParams&)params
-                                               inFrame:(web::WebFrame*)frame {
+- (autofill::FormInputAccessoryActivityOutcome)
+    evaluateFormActivityWithParams:(const autofill::FormActivityParams&)params
+                           inFrame:(web::WebFrame*)frame {
+  using Outcome = autofill::FormInputAccessoryActivityOutcome;
+
   // Ignore synthetic (untrusted) focus events dispatched via script (e.g.
   // `dispatchEvent(new Event('focus'))`). User focus as well as legitimate
   // programmatic focus (`autofocus` and `element.focus()`) dispatch trusted
   // events (`has_user_gesture == true`).
   if (params.type == ActivityType::kFocus) {
-    return params.has_user_gesture
-               ? FormActivityDecision::kAcceptUpdateFocusedField
-               : FormActivityDecision::kDrop;
+    return params.has_user_gesture ? Outcome::kAcceptedFocus
+                                   : Outcome::kUntrustedFocus;
   }
 
   CHECK(params.type == ActivityType::kInput ||
         params.type == ActivityType::kKeyUp);
   if (params.field_renderer_id.is_null()) {
-    return FormActivityDecision::kDrop;
+    return Outcome::kTypingWithNullFieldId;
   }
 
   if (!_focusedField.has_value()) {
     if (params.has_user_gesture && frame &&
         (params.type == ActivityType::kKeyUp || frame->IsMainFrame())) {
-      return FormActivityDecision::kAcceptUpdateFocusedField;
+      return Outcome::kAcceptedTypingUpdatedFocus;
     }
-    return FormActivityDecision::kDrop;
+    return Outcome::kTypingWithoutFocusedField;
   }
 
   if (!frame || !base::EqualsCaseInsensitiveASCII(frame->GetFrameId(),
                                                   _focusedField->frame_id)) {
-    return FormActivityDecision::kDrop;
+    return Outcome::kTypingFromOtherFrame;
   }
 
   if (params.field_renderer_id == _focusedField->field_renderer_id) {
-    return FormActivityDecision::kAcceptMatchedField;
+    return Outcome::kAcceptedTypingMatchedField;
   }
 
-  return params.has_user_gesture
-             ? FormActivityDecision::kAcceptUpdateFocusedField
-             : FormActivityDecision::kDrop;
+  return params.has_user_gesture ? Outcome::kAcceptedTypingUpdatedFocus
+                                 : Outcome::kTypingForOtherFieldInFocusedFrame;
 }
 
 // Updates `_focusedField` and the navigation handler's target frame ID.

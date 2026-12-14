@@ -6322,6 +6322,20 @@ Called by update_autofill_enums.py. This is a manual comment.-->
   </summary>
 </histogram>
 
+<histogram name="Autofill.iOS.FormInputAccessory.FormActivityOutcome"
+    enum="AutofillFormInputAccessoryActivityOutcome" expires_after="2027-06-30">
+  <owner>sugoi@chromium.org</owner>
+  <owner>vincb@google.com</owner>
+  <owner>bling-transactions@google.com</owner>
+  <summary>
+    Records the evaluation outcome (accepted or dropped reason) for each focus
+    or non-missing typing form activity handled by FormInputAccessoryMediator
+    when kAutofillScopeFormActivityToFocusedFieldIos is enabled. Recorded once
+    per evaluated focus or typing event before updating keyboard accessory
+    state. Only recorded on iOS.
+  </summary>
+</histogram>
+
 <histogram name="Autofill.iOS.FormRemoval.RemovedUnownedFields" units="count"
     expires_after="2027-02-01">
   <owner>vincb@google.com</owner>

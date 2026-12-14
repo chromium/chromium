@@ -12,6 +12,7 @@
 #import "base/functional/bind.h"
 #import "base/functional/callback_helpers.h"
 #import "base/strings/string_util.h"
+#import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "components/autofill/core/browser/data_manager/test_personal_data_manager.h"
 #import "components/autofill/core/browser/filling/filling_product.h"
@@ -1163,6 +1164,7 @@ TEST_F(FormInputAccessoryMediatorTest,
                         webState:nullptr
         accessoryViewUpdateBlock:[OCMArg any]];
 
+  base::HistogramTester histogram_tester;
   for (FormActivityParams::ActivityType type : {
            FormActivityParams::ActivityType::kBlur,
            FormActivityParams::ActivityType::kChange,
@@ -1188,6 +1190,8 @@ TEST_F(FormInputAccessoryMediatorTest,
 
   EXPECT_TRUE(mediator_.inputAccessoryViewActive);
   EXPECT_OCMOCK_VERIFY(provider_);
+  histogram_tester.ExpectTotalCount(
+      autofill::kFormInputAccessoryActivityOutcomeHistogram, 0);
 
   id<FormInputAccessoryViewDelegate> delegate = GetNavigationDelegate();
   [delegate formInputAccessoryViewDidTapNextButton:nil];
@@ -1234,6 +1238,7 @@ TEST_F(FormInputAccessoryMediatorTest,
                         webState:nullptr
         accessoryViewUpdateBlock:[OCMArg any]];
 
+  base::HistogramTester histogram_tester;
   for (FormActivityParams::FieldType field_type : {
            FormActivityParams::FieldType::kText,
            FormActivityParams::FieldType::kSelectOne,
@@ -1247,6 +1252,9 @@ TEST_F(FormInputAccessoryMediatorTest,
   }
   EXPECT_OCMOCK_VERIFY(provider_);
   EXPECT_TRUE(mediator_.inputAccessoryViewActive);
+  histogram_tester.ExpectUniqueSample(
+      autofill::kFormInputAccessoryActivityOutcomeHistogram,
+      autofill::FormInputAccessoryActivityOutcome::kUntrustedFocus, 3);
 
   [GetNavigationDelegate() formInputAccessoryViewDidTapNextButton:nil];
   EXPECT_EQ(1u, main_frame_ptr->GetJavaScriptCallHistory().size());
@@ -1285,6 +1293,7 @@ TEST_F(FormInputAccessoryMediatorTest,
                         webState:nullptr
         accessoryViewUpdateBlock:[OCMArg any]];
 
+  base::HistogramTester histogram_tester;
   for (FormActivityParams::ActivityType type : {
            FormActivityParams::ActivityType::kInput,
            FormActivityParams::ActivityType::kKeyUp,
@@ -1335,6 +1344,19 @@ TEST_F(FormInputAccessoryMediatorTest,
   }
   EXPECT_TRUE(mediator_.inputAccessoryViewActive);
   EXPECT_OCMOCK_VERIFY(provider_);
+  histogram_tester.ExpectBucketCount(
+      autofill::kFormInputAccessoryActivityOutcomeHistogram,
+      autofill::FormInputAccessoryActivityOutcome::kTypingFromOtherFrame, 4);
+  histogram_tester.ExpectBucketCount(
+      autofill::kFormInputAccessoryActivityOutcomeHistogram,
+      autofill::FormInputAccessoryActivityOutcome::kTypingWithNullFieldId, 4);
+  histogram_tester.ExpectBucketCount(
+      autofill::kFormInputAccessoryActivityOutcomeHistogram,
+      autofill::FormInputAccessoryActivityOutcome::
+          kTypingForOtherFieldInFocusedFrame,
+      4);
+  histogram_tester.ExpectTotalCount(
+      autofill::kFormInputAccessoryActivityOutcomeHistogram, 12);
 
   [GetNavigationDelegate() formInputAccessoryViewDidTapNextButton:nil];
   EXPECT_EQ(1u, main_frame_ptr->GetJavaScriptCallHistory().size());
@@ -1352,6 +1374,8 @@ TEST_F(FormInputAccessoryMediatorTest,
 
   provider_ = OCMProtocolMock(@protocol(FormInputSuggestionsProvider));
   [mediator_ injectProvider:provider_];
+
+  base::HistogramTester histogram_tester;
 
   FormActivityParams main_focus =
       CreateFormActivityParams(FormActivityParams::FieldType::kText);
@@ -1408,6 +1432,19 @@ TEST_F(FormInputAccessoryMediatorTest,
                                                          other_child_input);
 
   EXPECT_OCMOCK_VERIFY(provider_);
+  histogram_tester.ExpectBucketCount(
+      autofill::kFormInputAccessoryActivityOutcomeHistogram,
+      autofill::FormInputAccessoryActivityOutcome::kAcceptedFocus, 2);
+  histogram_tester.ExpectBucketCount(
+      autofill::kFormInputAccessoryActivityOutcomeHistogram,
+      autofill::FormInputAccessoryActivityOutcome::kAcceptedTypingMatchedField,
+      1);
+  histogram_tester.ExpectBucketCount(
+      autofill::kFormInputAccessoryActivityOutcomeHistogram,
+      autofill::FormInputAccessoryActivityOutcome::kAcceptedTypingUpdatedFocus,
+      2);
+  histogram_tester.ExpectTotalCount(
+      autofill::kFormInputAccessoryActivityOutcomeHistogram, 5);
 }
 
 // Tests that after a reset clears `_focusedField`, trusted `keyup` in any
@@ -1425,6 +1462,8 @@ TEST_F(FormInputAccessoryMediatorTest,
   OCMExpect([handler_ resetFormInputView]);
   GetActiveFakeWebState()->WasHidden();
   GetActiveFakeWebState()->WasShown();
+
+  base::HistogramTester histogram_tester;
 
   // Subframe `input` (even trusted) and untrusted main-frame typing cannot
   // claim an empty `_focusedField`.
@@ -1448,6 +1487,10 @@ TEST_F(FormInputAccessoryMediatorTest,
                                                          untrusted_main_keyup);
   EXPECT_OCMOCK_VERIFY(provider_);
 
+  histogram_tester.ExpectUniqueSample(
+      autofill::kFormInputAccessoryActivityOutcomeHistogram,
+      autofill::FormInputAccessoryActivityOutcome::kTypingWithoutFocusedField,
+      2);
   [GetNavigationDelegate() formInputAccessoryViewDidTapNextButton:nil];
   EXPECT_TRUE(main_frame_ptr->GetJavaScriptCallHistory().empty());
   EXPECT_TRUE(child_frame_ptr->GetJavaScriptCallHistory().empty());
@@ -1490,6 +1533,12 @@ TEST_F(FormInputAccessoryMediatorTest,
   [GetNavigationDelegate() formInputAccessoryViewDidTapNextButton:nil];
   EXPECT_EQ(1u, main_frame_ptr->GetJavaScriptCallHistory().size());
   EXPECT_TRUE(child_frame_ptr->GetJavaScriptCallHistory().empty());
+  histogram_tester.ExpectBucketCount(
+      autofill::kFormInputAccessoryActivityOutcomeHistogram,
+      autofill::FormInputAccessoryActivityOutcome::kAcceptedTypingUpdatedFocus,
+      2);
+  histogram_tester.ExpectTotalCount(
+      autofill::kFormInputAccessoryActivityOutcomeHistogram, 4);
 }
 
 // Tests that main-frame typing events (even trusted) cannot steal
@@ -1520,6 +1569,7 @@ TEST_F(FormInputAccessoryMediatorTest,
                         webState:nullptr
         accessoryViewUpdateBlock:[OCMArg any]];
 
+  base::HistogramTester histogram_tester;
   for (FormActivityParams::ActivityType type : {
            FormActivityParams::ActivityType::kInput,
            FormActivityParams::ActivityType::kKeyUp,
@@ -1534,6 +1584,9 @@ TEST_F(FormInputAccessoryMediatorTest,
                                                            main_typing);
   }
   EXPECT_OCMOCK_VERIFY(provider_);
+  histogram_tester.ExpectUniqueSample(
+      autofill::kFormInputAccessoryActivityOutcomeHistogram,
+      autofill::FormInputAccessoryActivityOutcome::kTypingFromOtherFrame, 2);
 
   [GetNavigationDelegate() formInputAccessoryViewDidTapNextButton:nil];
   EXPECT_EQ(1u, child_frame_ptr->GetJavaScriptCallHistory().size());
@@ -1549,6 +1602,8 @@ TEST_F(FormInputAccessoryMediatorTest,
 
   provider_ = OCMProtocolMock(@protocol(FormInputSuggestionsProvider));
   [mediator_ injectProvider:provider_];
+
+  base::HistogramTester histogram_tester;
 
   FormActivityParams focus_params =
       CreateFormActivityParams(FormActivityParams::FieldType::kText);
@@ -1581,6 +1636,15 @@ TEST_F(FormInputAccessoryMediatorTest,
                                                          keyup_params);
 
   EXPECT_OCMOCK_VERIFY(provider_);
+  histogram_tester.ExpectBucketCount(
+      autofill::kFormInputAccessoryActivityOutcomeHistogram,
+      autofill::FormInputAccessoryActivityOutcome::kAcceptedFocus, 1);
+  histogram_tester.ExpectBucketCount(
+      autofill::kFormInputAccessoryActivityOutcomeHistogram,
+      autofill::FormInputAccessoryActivityOutcome::kAcceptedTypingMatchedField,
+      2);
+  histogram_tester.ExpectTotalCount(
+      autofill::kFormInputAccessoryActivityOutcomeHistogram, 3);
 }
 
 // Tests that focusing a `<select>` picker on iPhone clears previous field
@@ -1974,6 +2038,7 @@ TEST_F(FormInputAccessoryMediatorTest,
   NSMutableArray<FormSuggestionsReadyCompletion>* pending_completions =
       SetUpProviderWithPendingSuggestionQueries(untrusted_focus);
 
+  base::HistogramTester histogram_tester;
   test_form_activity_tab_helper_->FormActivityRegistered(main_frame_ptr,
                                                          untrusted_focus);
   ASSERT_EQ(pending_completions.count, 1ul);
@@ -2004,6 +2069,9 @@ TEST_F(FormInputAccessoryMediatorTest,
 
   [mediator_ resetSuggestions];
   EXPECT_EQ(pending_completions.count, 2ul);
+
+  histogram_tester.ExpectTotalCount(
+      autofill::kFormInputAccessoryActivityOutcomeHistogram, 0);
 }
 
 // Tests that a synchronous `UIKeyboardWillShowNotification` posted during
