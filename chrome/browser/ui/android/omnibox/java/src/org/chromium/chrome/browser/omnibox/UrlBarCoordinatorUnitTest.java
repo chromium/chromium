@@ -114,9 +114,9 @@ public class UrlBarCoordinatorUnitTest {
         mCoordinator.setKeyboardVisibility(/* showKeyboard= */ false);
         verify(mKeyboardVisibilityDelegate).hideKeyboard(mUrlBar);
 
-        mCoordinator.keyboardObscuringChanged(/* isObscuring= */ true);
+        mCoordinator.keyboardVisibilityChanged(/* isVisible= */ true);
         assertTrue(mUrlBar.mCursorVisible);
-        mCoordinator.keyboardObscuringChanged(/* isObscuring= */ false);
+        mCoordinator.keyboardVisibilityChanged(/* isVisible= */ false);
         assertFalse(mUrlBar.mCursorVisible);
     }
 
@@ -159,7 +159,7 @@ public class UrlBarCoordinatorUnitTest {
         clearInvocations(mKeyboardVisibilityDelegate);
 
         // When confirmed SHOWN, show requests are still no-ops
-        mCoordinator.keyboardObscuringChanged(/* isObscuring= */ true);
+        mCoordinator.keyboardVisibilityChanged(/* isVisible= */ true);
         mCoordinator.setKeyboardVisibility(/* showKeyboard= */ true);
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
         verify(mKeyboardVisibilityDelegate, never()).showKeyboard(any());
@@ -182,7 +182,7 @@ public class UrlBarCoordinatorUnitTest {
     @Test
     public void setKeyboardVisibility_hideFromShown_schedulesDebounce() {
         OmniboxFeatures.setDebounceKeyboardVisibilityInUrlBarForTesting(true);
-        mCoordinator.keyboardObscuringChanged(/* isObscuring= */ true);
+        mCoordinator.keyboardVisibilityChanged(/* isVisible= */ true);
 
         mCoordinator.setKeyboardVisibility(/* showKeyboard= */ false);
         verify(mKeyboardVisibilityDelegate, never()).hideKeyboard(any());
@@ -202,7 +202,7 @@ public class UrlBarCoordinatorUnitTest {
         verify(mKeyboardVisibilityDelegate, never()).hideKeyboard(any());
 
         // Move to SHOWN
-        mCoordinator.keyboardObscuringChanged(/* isObscuring= */ true);
+        mCoordinator.keyboardVisibilityChanged(/* isVisible= */ true);
 
         // First hide schedules debounce; second hide while HIDING is a no-op
         mCoordinator.setKeyboardVisibility(/* showKeyboard= */ false);
@@ -214,7 +214,7 @@ public class UrlBarCoordinatorUnitTest {
     @Test
     public void setKeyboardVisibility_showWhileHiding_cancelsHideWithoutCallingShow() {
         OmniboxFeatures.setDebounceKeyboardVisibilityInUrlBarForTesting(true);
-        mCoordinator.keyboardObscuringChanged(/* isObscuring= */ true);
+        mCoordinator.keyboardVisibilityChanged(/* isVisible= */ true);
         mCoordinator.setKeyboardVisibility(/* showKeyboard= */ false);
 
         mCoordinator.setKeyboardVisibility(/* showKeyboard= */ true);
@@ -225,18 +225,18 @@ public class UrlBarCoordinatorUnitTest {
     }
 
     @Test
-    public void keyboardObscuringChanged_updatesCursorAndCancelsPending() {
+    public void keyboardVisibilityChanged_updatesCursorAndCancelsPending() {
         OmniboxFeatures.setDebounceKeyboardVisibilityInUrlBarForTesting(true);
         mCoordinator.setKeyboardVisibility(/* showKeyboard= */ true);
 
         // OS notifies that keyboard showed
-        mCoordinator.keyboardObscuringChanged(/* isObscuring= */ true);
+        mCoordinator.keyboardVisibilityChanged(/* isVisible= */ true);
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
         verify(mKeyboardVisibilityDelegate, never()).showKeyboard(any());
         assertTrue(mUrlBar.mCursorVisible);
 
         // OS notifies that keyboard hid
-        mCoordinator.keyboardObscuringChanged(/* isObscuring= */ false);
+        mCoordinator.keyboardVisibilityChanged(/* isVisible= */ false);
         assertFalse(mUrlBar.mCursorVisible);
     }
 
@@ -250,7 +250,7 @@ public class UrlBarCoordinatorUnitTest {
         mCoordinator.setKeyboardVisibility(/* showKeyboard= */ false);
 
         // Late OS show callback must not cancel the pending hide runnable.
-        mCoordinator.keyboardObscuringChanged(/* isObscuring= */ true);
+        mCoordinator.keyboardVisibilityChanged(/* isVisible= */ true);
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
         verify(mKeyboardVisibilityDelegate).hideKeyboard(mUrlBar);
     }
@@ -269,9 +269,27 @@ public class UrlBarCoordinatorUnitTest {
         clearInvocations(mKeyboardVisibilityDelegate);
 
         // Late OS show callback arrives while still in HIDING state -> re-triggers hide.
-        mCoordinator.keyboardObscuringChanged(/* isObscuring= */ true);
+        mCoordinator.keyboardVisibilityChanged(/* isVisible= */ true);
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
         verify(mKeyboardVisibilityDelegate).hideKeyboard(mUrlBar);
+    }
+
+    @Test
+    public void keyboardObscuringChanged_doesNotRetriggerHideOrUpdateCursor() {
+        OmniboxFeatures.setDebounceKeyboardVisibilityInUrlBarForTesting(true);
+        mCoordinator.setKeyboardVisibility(/* showKeyboard= */ true);
+        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+        mCoordinator.setKeyboardVisibility(/* showKeyboard= */ false);
+        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+        clearInvocations(mKeyboardVisibilityDelegate);
+
+        // Non-IME obscuring overlays (e.g. Autofill floating sheets) only notify
+        // keyboardObscuringChanged and must not trigger a UrlBar hide or show the UrlBar cursor.
+        mUrlBar.setCursorVisible(false);
+        mCoordinator.keyboardObscuringChanged(/* isObscuring= */ true);
+        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+        verify(mKeyboardVisibilityDelegate, never()).hideKeyboard(any());
+        assertFalse(mUrlBar.mCursorVisible);
     }
 
     @Test
@@ -283,7 +301,7 @@ public class UrlBarCoordinatorUnitTest {
 
         // Simulate a transient 0-inset callback during IME keyboard swap
         // (PHASE_WM_ABORT_SHOW_IME_POST_LAYOUT) while the new IME view is still inflating.
-        mCoordinator.keyboardObscuringChanged(/* isObscuring= */ false);
+        mCoordinator.keyboardVisibilityChanged(/* isVisible= */ false);
 
         mCoordinator.setKeyboardVisibility(/* showKeyboard= */ false);
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
