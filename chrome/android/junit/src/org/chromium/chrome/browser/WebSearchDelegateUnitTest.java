@@ -27,6 +27,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
@@ -53,7 +54,8 @@ import org.chromium.content_public.browser.WebContents;
 @RunWith(BaseRobolectricTestRunner.class)
 @EnableFeatures(ChromeFeatureList.DATA_CONTROLS_SEARCH_WITH)
 public class WebSearchDelegateUnitTest {
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private TabModelSelector mTabModelSelector;
     @Mock private Tab mTab;
@@ -82,13 +84,23 @@ public class WebSearchDelegateUnitTest {
         mTabModelSelectorSupplier.set(mTabModelSelector);
 
         when(mTab.getWebContents()).thenReturn(mWebContents);
+
+        mDelegate = new WebSearchDelegate(mActivityTabProvider, mTabModelSelectorSupplier);
+    }
+
+    private void allowSearchByPolicy() {
         when(mTab.getProfile()).thenReturn(mProfile);
         when(mTemplateUrlServiceFactoryMock.getTemplateUrlService(mProfile))
                 .thenReturn(mTemplateUrlService);
         when(mTemplateUrlService.getUrlForSearchQuery(anyString()))
                 .thenReturn("https://search.com");
-
-        mDelegate = new WebSearchDelegate(mActivityTabProvider, mTabModelSelectorSupplier);
+        doAnswer(
+                        invocation -> {
+                            ((Runnable) invocation.getArgument(2)).run();
+                            return null;
+                        })
+                .when(mDataProtectionBridgeMock)
+                .shouldAllowSearchWith(anyInt(), any(), any());
     }
 
     @After
@@ -98,13 +110,7 @@ public class WebSearchDelegateUnitTest {
 
     @Test
     public void testSearch_AllowedByPolicy() {
-        doAnswer(
-                        invocation -> {
-                            ((Runnable) invocation.getArgument(2)).run();
-                            return null;
-                        })
-                .when(mDataProtectionBridgeMock)
-                .shouldAllowSearchWith(anyInt(), any(), any());
+        allowSearchByPolicy();
 
         mDelegate.performSearch("query");
 
@@ -120,13 +126,7 @@ public class WebSearchDelegateUnitTest {
 
     @Test
     public void testSearch_removesExtraHeadersOnCrossOriginRedirect() {
-        doAnswer(
-                        invocation -> {
-                            ((Runnable) invocation.getArgument(2)).run();
-                            return null;
-                        })
-                .when(mDataProtectionBridgeMock)
-                .shouldAllowSearchWith(anyInt(), any(), any());
+        allowSearchByPolicy();
 
         mDelegate.performSearch("sample search");
 
@@ -150,13 +150,7 @@ public class WebSearchDelegateUnitTest {
 
     @Test
     public void testSearch_attachesContextMenuSearchNavigationInitiator() {
-        doAnswer(
-                        invocation -> {
-                            ((Runnable) invocation.getArgument(2)).run();
-                            return null;
-                        })
-                .when(mDataProtectionBridgeMock)
-                .shouldAllowSearchWith(anyInt(), any(), any());
+        allowSearchByPolicy();
 
         mDelegate.performSearch("query");
 
