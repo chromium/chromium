@@ -3092,7 +3092,7 @@ lens::ImageEncodingOptions GetDefaultImageEncodingOptions() {
 #pragma mark - VoiceSearchDelegate
 
 - (void)voiceSearchDidReceiveSearchQuery:(NSString*)query {
-  [self sendText:query];
+  [self sendVoiceSearchQuery:query];
 }
 
 #pragma mark - ComposeboxQueryContextualizerDelegate

@@ -51,7 +51,9 @@ bool VoiceSearchURLRewriter(GURL* url, web::BrowserState* browser_state) {
       net::AppendOrReplaceQueryParameter(rewritten_url, "hl", language);
   rewritten_url =
       net::AppendQueryParameter(rewritten_url, "spknlang", language);
-  rewritten_url = net::AppendQueryParameter(rewritten_url, "inm", "vs");
+  // Replaces rather than appends `inm`, since the search URL may already be
+  // tagged.
+  rewritten_url = AppendVoiceSearchQueryParam(rewritten_url);
   rewritten_url = net::AppendQueryParameter(rewritten_url, "vse", "1");
   *url = rewritten_url;
 

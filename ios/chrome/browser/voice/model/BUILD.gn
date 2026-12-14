@@ -98,10 +98,12 @@ source_set("unit_tests") {
 
   deps = [
     ":model",
+    ":prefs",
     ":tts",
     ":url_rewriter",
     "//base",
     "//base/test:test_support",
+    "//components/prefs",
     "//ios/chrome/browser/shared/model/profile/test",
     "//ios/web/common",
     "//ios/web/public/test",

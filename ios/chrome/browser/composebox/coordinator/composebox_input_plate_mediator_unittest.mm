@@ -2109,6 +2109,28 @@ TEST_F(ComposeboxInputPlateMediatorTest,
       net::GetValueForKeyInQuery(fake_loader.loadedURL, "inm", &inm_value));
 }
 
+// Tests that a query received through the legacy `VoiceSearchDelegate` is
+// tagged with `inm=vs` and marks the navigation as a Voice Search result,
+// without relying on Text-To-Speech.
+TEST_F(ComposeboxInputPlateMediatorTest,
+       VoiceSearchDelegateQueryIsTaggedAsVoiceSearch) {
+  web::WebState* web_state = web_state_list_->GetActiveWebState();
+  VoiceSearchNavigationTabHelper::CreateForWebState(web_state);
+  FakeComposeboxURLLoader* fake_loader = [[FakeComposeboxURLLoader alloc] init];
+  mediator_.URLLoader = fake_loader;
+  SetDSEGoogle(true);
+
+  [mediator_ voiceSearchDidReceiveSearchQuery:@"weather today"];
+
+  ASSERT_TRUE(fake_loader.loadedURL.is_valid());
+  std::string inm_value;
+  EXPECT_TRUE(
+      net::GetValueForKeyInQuery(fake_loader.loadedURL, "inm", &inm_value));
+  EXPECT_EQ("vs", inm_value);
+  EXPECT_TRUE(VoiceSearchNavigationTabHelper::FromWebState(web_state)
+                  ->IsExpectingVoiceSearch());
+}
+
 // Tests that `sendVoiceSearchQuery:` in AIM mode appends `inm=vs` to the
 // generated Google Search URL.
 TEST_F(ComposeboxInputPlateMediatorTest,
