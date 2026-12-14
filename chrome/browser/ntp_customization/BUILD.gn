@@ -8,6 +8,13 @@ import("//ui/webui/webui_features.gni")
 
 assert(is_android)
 
+source_set("color_payload_utils") {
+  public = [ "android_theme_color_payload_utils.h" ]
+  sources = [ "android_theme_color_payload_utils.cc" ]
+  public_deps = [ "//components/sync/protocol" ]
+  deps = [ "//base" ]
+}
+
 source_set("ntp_customization") {
   public = [
     "ntp_android_background_service_factory.h",
@@ -476,7 +483,10 @@ robolectric_library("junit") {
 
 source_set("unit_tests") {
   testonly = true
-  sources = [ "ntp_customization_utils_unittest.cc" ]
+  sources = [
+    "android_theme_color_payload_utils_unittest.cc",
+    "ntp_customization_utils_unittest.cc",
+  ]
   if (!enable_webui_ntp) {
     sources += [
       "ntp_android_custom_background_service_unittest.cc",
@@ -484,6 +494,7 @@ source_set("unit_tests") {
     ]
   }
   deps = [
+    ":color_payload_utils",
     ":ntp_customization",
     "//base",
     "//base/test:test_support",
@@ -492,7 +503,9 @@ source_set("unit_tests") {
     "//components/application_locale_storage",
     "//components/prefs:test_support",
     "//components/sync:test_support",
+    "//components/sync/protocol",
     "//skia",
+    "//testing/gmock",
     "//testing/gtest",
   ]
 }
