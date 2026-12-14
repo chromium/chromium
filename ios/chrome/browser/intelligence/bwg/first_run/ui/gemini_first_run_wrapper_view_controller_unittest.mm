@@ -144,19 +144,6 @@ TEST_F(GeminiFirstRunWrapperViewControllerTest, FullAcceptFlow) {
   EXPECT_FALSE(consent_view_controller_.view.accessibilityElementsHidden);
 }
 
-// Tests that tapping the primary button records metrics for the consent.
-TEST_F(GeminiFirstRunWrapperViewControllerTest,
-       ConsentPrimaryButtonRecordsMetrics) {
-  GeminiFirstRunWrapperViewController* view_controller =
-      CreateController(false, false);
-
-  StubMutatorActions();
-  PrimaryAction(view_controller);
-  histogram_tester_->ExpectUniqueSample(
-      kFirstRunConsentActionHistogram,
-      static_cast<int>(IOSGeminiFirstRunAction::kAccept), 1);
-}
-
 // Tests that tapping the primary button calls the right mutator function while
 //  on the consent.
 TEST_F(GeminiFirstRunWrapperViewControllerTest,
@@ -167,19 +154,6 @@ TEST_F(GeminiFirstRunWrapperViewControllerTest,
   OCMExpect([mock_mutator_ didConsentGemini]);
   PrimaryAction(view_controller);
   EXPECT_OCMOCK_VERIFY(mock_mutator_);
-}
-
-// Tests that tapping the secondary button records metrics for the consent.
-TEST_F(GeminiFirstRunWrapperViewControllerTest,
-       ConsentSecondaryButtonRecordsMetrics) {
-  GeminiFirstRunWrapperViewController* view_controller =
-      CreateController(false, false);
-
-  StubMutatorActions();
-  SecondaryAction(view_controller);
-  histogram_tester_->ExpectUniqueSample(
-      kFirstRunConsentActionHistogram,
-      static_cast<int>(IOSGeminiFirstRunAction::kDismiss), 1);
 }
 
 // Tests that tapping the secondary button calls the right mutator function

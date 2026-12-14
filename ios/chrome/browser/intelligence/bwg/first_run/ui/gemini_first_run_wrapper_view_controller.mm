@@ -423,7 +423,6 @@ const CGFloat kInsetAdjustment = 20;
     if (_firstRunType == GeminiFirstRunType::kLive) {
       [self.mutator didConsentToLiveGemini];
     } else {
-      RecordFirstRunConsentAction(IOSGeminiFirstRunAction::kAccept);
       [self.mutator didConsentGemini];
     }
   }
@@ -437,7 +436,6 @@ const CGFloat kInsetAdjustment = 20;
     if (_firstRunType == GeminiFirstRunType::kLive) {
       [self.mutator didRefuseLiveOnboarding];
     } else {
-      RecordFirstRunConsentAction(IOSGeminiFirstRunAction::kDismiss);
       [self.mutator didRefuseGeminiConsent];
     }
   }

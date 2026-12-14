@@ -111,6 +111,15 @@ const char kFirstRunPromoActionHistogram[] = "IOS.Gemini.FRE.PromoAction";
 
 const char kFirstRunConsentActionHistogram[] = "IOS.Gemini.FRE.ConsentAction";
 
+const char kFirstRunConsentActionAcceptHistogram[] =
+    "IOS.Gemini.FRE.ConsentAction.Accept";
+
+const char kFirstRunConsentActionDismissHistogram[] =
+    "IOS.Gemini.FRE.ConsentAction.Dismiss";
+
+const char kFirstRunConsentActionLinkClickHistogram[] =
+    "IOS.Gemini.FRE.ConsentAction.LinkClick";
+
 const char kGeminiLiveFREOutcomeHistogram[] = "IOS.Gemini.Live.FREOutcome";
 
 const char kGeminiInvocationPageTypeHistogram[] =
@@ -306,18 +315,23 @@ void RecordFirstRunPromoAction(IOSGeminiFirstRunAction action) {
   base::UmaHistogramEnumeration(kFirstRunPromoActionHistogram, action);
 }
 
-void RecordFirstRunConsentAction(IOSGeminiFirstRunAction action) {
+void RecordFirstRunConsentAction(IOSGeminiFirstRunAction action,
+                                 gemini::EntryPoint entry_point) {
   switch (action) {
     case IOSGeminiFirstRunAction::kAccept:
       RecordFirstRunConsentAccept();
+      base::UmaHistogramEnumeration(kFirstRunConsentActionAcceptHistogram,
+                                    entry_point);
       break;
     case IOSGeminiFirstRunAction::kDismiss:
       RecordFirstRunConsentDismiss();
+      base::UmaHistogramEnumeration(kFirstRunConsentActionDismissHistogram,
+                                    entry_point);
       break;
     case IOSGeminiFirstRunAction::kLinkClick:
       RecordFirstRunConsentLinkClick();
-      break;
-    default:
+      base::UmaHistogramEnumeration(kFirstRunConsentActionLinkClickHistogram,
+                                    entry_point);
       break;
   }
   base::UmaHistogramEnumeration(kFirstRunConsentActionHistogram, action);

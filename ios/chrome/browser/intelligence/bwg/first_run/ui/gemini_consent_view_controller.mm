@@ -7,7 +7,6 @@
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_consent_accordion_view.h"
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_consent_configuration.h"
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_first_run_mutator.h"
-#import "ios/chrome/browser/intelligence/bwg/metrics/gemini_metrics.h"
 #import "ios/chrome/browser/intelligence/bwg/ui/gemini_ui_utils.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
@@ -108,7 +107,6 @@ const CGFloat kHeaderIconSizeMultiplier = 0.55;
   if (self.firstRunType == GeminiFirstRunType::kLive) {
     [self.mutator didConsentToLiveGemini];
   } else {
-    RecordFirstRunConsentAction(IOSGeminiFirstRunAction::kAccept);
     [self.mutator didConsentGemini];
   }
 }
@@ -117,7 +115,6 @@ const CGFloat kHeaderIconSizeMultiplier = 0.55;
   if (self.firstRunType == GeminiFirstRunType::kLive) {
     [self.mutator didRefuseLiveOnboarding];
   } else {
-    RecordFirstRunConsentAction(IOSGeminiFirstRunAction::kDismiss);
     [self.mutator didRefuseGeminiConsent];
   }
 }
