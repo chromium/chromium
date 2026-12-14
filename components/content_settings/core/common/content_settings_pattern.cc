@@ -698,6 +698,11 @@ bool ContentSettingsPattern::MatchesSingleOrigin() const {
          !parts_.is_port_wildcard && !parts_.is_path_wildcard;
 }
 
+bool ContentSettingsPattern::IsWildcard() const {
+  return is_valid_ && parts_.is_scheme_wildcard && MatchesAllHosts() &&
+         parts_.is_port_wildcard;
+}
+
 bool ContentSettingsPattern::HasDomainWildcard() const {
   return parts_.has_domain_wildcard && !parts_.host.empty();
 }

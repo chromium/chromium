@@ -260,47 +260,6 @@ class CookieSettingsBase {
       net::CookieSettingOverrides overrides,
       content_settings::SettingInfo* info = nullptr) const;
 
-  // Returns the cookie access semantics (legacy or nonlegacy) to be applied for
-  // cookies on the given domain. The |cookie_domain| can be provided as the
-  // direct output of CanonicalCookie::Domain(), i.e. any leading dot does not
-  // have to be removed.
-  //
-  // Legacy access means we treat "SameSite unspecified" as if it were
-  // SameSite=None. Also, we don't require SameSite=None cookies to be Secure.
-  //
-  // If something is "Legacy" but explicitly says SameSite=Lax or
-  // SameSite=Strict, it will still be treated as SameSite=Lax or
-  // SameSite=Strict.
-  //
-  // Legacy behavior is based on the domain of the cookie itself, effectively
-  // the domain of the requested URL, which may be embedded in another domain.
-  net::CookieAccessSemantics GetCookieAccessSemanticsForDomain(
-      std::string_view cookie_domain) const;
-
-  // Gets the setting that controls whether legacy access is allowed for a given
-  // cookie domain. The |cookie_domain| can be provided as the direct output of
-  // CanonicalCookie::Domain(), i.e. any leading dot does not have to be
-  // removed.
-  ContentSetting GetSettingForLegacyCookieAccess(
-      std::string_view cookie_domain) const;
-
-  // Gets the setting that controls whether legacy scope is allowed for a given
-  // cookie domain. The `cookie_domain` can be provided as the direct output of
-  // CanonicalCookie::Domain(), i.e. any leading dot does not have to be
-  // removed.
-  ContentSetting GetSettingForLegacyCookieScope(
-      std::string_view cookie_domain) const;
-
-  // Returns the cookie legacy scope (legacy or nonlegacy) to be applied for
-  // cookies on the given domain. The `cookie_domain` can be provided as the
-  // direct output of CanonicalCookie::Domain(), i.e. any leading dot does not
-  // have to be removed.
-  //
-  // Legacy behavior is based on the domain of the cookie itself, effectively
-  // the domain of the requested URL, which may be embedded in another domain.
-  net::CookieScopeSemantics GetCookieScopeSemanticsForDomain(
-      std::string_view cookie_domain) const;
-
   // Returns whether a cookie should be attached regardless of its SameSite
   // value vs the request context.
   // This currently returns true if the `site_for_cookies` is not null, the
@@ -328,10 +287,6 @@ class CookieSettingsBase {
   static bool IsValidSetting(ContentSetting setting);
   // Determines whether |setting| means the cookie should be allowed.
   static bool IsAllowed(ContentSetting setting);
-
-  // Determines whether |setting| is a valid content setting for legacy cookie
-  // access.
-  static bool IsValidSettingForLegacyAccess(ContentSetting setting);
 
   // Returns an indication of whether the context given by `url`,
   // `top_frame_origin`, and `site_for_cookies` has storage access,

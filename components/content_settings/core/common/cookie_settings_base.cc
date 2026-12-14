@@ -11,7 +11,6 @@
 
 #include "base/check.h"
 #include "base/feature_list.h"
-#include "base/notreached.h"
 #include "base/types/optional_ref.h"
 #include "base/types/optional_util.h"
 #include "build/build_config.h"
@@ -294,35 +293,6 @@ bool CookieSettingsBase::IsCookieSessionOnly(const GURL& origin) const {
       origin, GURL(), ContentSettingsType::COOKIES, &setting_info);
   DCHECK(IsValidSetting(setting));
   return setting == CONTENT_SETTING_SESSION_ONLY;
-}
-
-net::CookieAccessSemantics
-CookieSettingsBase::GetCookieAccessSemanticsForDomain(
-    std::string_view cookie_domain) const {
-  ContentSetting setting = GetSettingForLegacyCookieAccess(cookie_domain);
-  DCHECK(IsValidSettingForLegacyAccess(setting));
-  switch (setting) {
-    case CONTENT_SETTING_ALLOW:
-      return net::CookieAccessSemantics::LEGACY;
-    case CONTENT_SETTING_BLOCK:
-      return net::CookieAccessSemantics::NONLEGACY;
-    default:
-      NOTREACHED();
-  }
-}
-
-net::CookieScopeSemantics CookieSettingsBase::GetCookieScopeSemanticsForDomain(
-    std::string_view cookie_domain) const {
-  ContentSetting setting = GetSettingForLegacyCookieScope(cookie_domain);
-  DCHECK(IsValidSettingForLegacyAccess(setting));
-  switch (setting) {
-    case CONTENT_SETTING_ALLOW:
-      return net::CookieScopeSemantics::LEGACY;
-    case CONTENT_SETTING_BLOCK:
-      return net::CookieScopeSemantics::NONLEGACY;
-    default:
-      NOTREACHED();
-  }
 }
 
 CookieSettingsBase::ModifierMode CookieSettingsBase::GetModifierMode(
@@ -612,30 +582,6 @@ bool CookieSettingsBase::IsAllowedByStorageAccessGrant(
                            /*info=*/nullptr) == CONTENT_SETTING_ALLOW;
 }
 
-ContentSetting CookieSettingsBase::GetSettingForLegacyCookieAccess(
-    std::string_view cookie_domain) const {
-  // The content setting patterns are treated as domains, not URLs, so the
-  // scheme is irrelevant (so we can just arbitrarily pass false).
-  GURL cookie_domain_url = net::cookie_util::CookieOriginToURL(
-      cookie_domain, false /* secure scheme */);
-
-  return GetContentSetting(cookie_domain_url, GURL(),
-                           ContentSettingsType::LEGACY_COOKIE_ACCESS,
-                           /*info=*/nullptr);
-}
-
-ContentSetting CookieSettingsBase::GetSettingForLegacyCookieScope(
-    std::string_view cookie_domain) const {
-  // The content setting patterns are treated as registrable domains, not URLs,
-  // so the scheme is irrelevant (so we can just arbitrarily pass false).
-  net::SchemefulSite registrable_domain(net::cookie_util::CookieOriginToURL(
-      cookie_domain, false /*secure_scheme=*/));
-
-  return GetContentSetting(registrable_domain.GetURL(), GURL(),
-                           ContentSettingsType::LEGACY_COOKIE_SCOPE,
-                           /*info=*/nullptr);
-}
-
 // static
 bool CookieSettingsBase::IsValidSetting(ContentSetting setting) {
   return (setting == CONTENT_SETTING_ALLOW ||
@@ -648,11 +594,6 @@ bool CookieSettingsBase::IsAllowed(ContentSetting setting) {
   DCHECK(IsValidSetting(setting));
   return (setting == CONTENT_SETTING_ALLOW ||
           setting == CONTENT_SETTING_SESSION_ONLY);
-}
-
-// static
-bool CookieSettingsBase::IsValidSettingForLegacyAccess(ContentSetting setting) {
-  return (setting == CONTENT_SETTING_ALLOW || setting == CONTENT_SETTING_BLOCK);
 }
 
 }  // namespace content_settings

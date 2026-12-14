@@ -8,15 +8,22 @@
 #include <functional>
 #include <iterator>
 #include <memory>
+#include <optional>
+#include <string_view>
+#include <variant>
 
+#include "base/check.h"
 #include "base/containers/fixed_flat_map.h"
+#include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/not_fatal_until.h"
+#include "base/notreached.h"
 #include "base/rand_util.h"
 #include "base/strings/to_string.h"
 #include "base/types/optional_ref.h"
 #include "base/types/optional_util.h"
+#include "base/values.h"
 #include "components/content_settings/core/common/content_settings.h"
 #include "components/content_settings/core/common/content_settings_pattern.h"
 #include "components/content_settings/core/common/content_settings_rules.h"
@@ -34,6 +41,7 @@
 #include "net/cookies/cookie_util.h"
 #include "net/cookies/static_cookie_policy.h"
 #include "services/network/public/cpp/features.h"
+#include "third_party/abseil-cpp/absl/functional/overload.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -81,6 +89,24 @@ bool IsOriginOpaqueHttpOrHttps(
   const GURL url =
       top_frame_origin->GetTupleOrPrecursorTupleIfOpaque().GetURL();
   return url.SchemeIsHTTPOrHTTPS();
+}
+
+std::optional<ContentSetting> GetUniformLegacySetting(
+    base::span<const content_settings::HostIndexedContentSettings> indices) {
+  using content_settings::HostIndexedContentSettings;
+  return std::visit(
+      absl::Overload{
+          [](HostIndexedContentSettings::HasPerUrlSettings)
+              -> std::optional<ContentSetting> { return std::nullopt; },
+          [](HostIndexedContentSettings::HasNoSettings)
+              -> std::optional<ContentSetting> {
+            return CONTENT_SETTING_BLOCK;
+          },
+          [](const base::Value& value) -> std::optional<ContentSetting> {
+            return content_settings::ValueToContentSetting(value);
+          },
+      },
+      HostIndexedContentSettings::GetUniformSetting(indices));
 }
 
 }  // namespace
@@ -185,6 +211,70 @@ bool CookieSettings::ShouldIgnoreSameSiteRestrictions(
     return true;
   }
   return HasSecureOriginException(top_level_origin, url);
+}
+
+net::CookieAccessSemantics CookieSettings::GetCookieAccessSemanticsForDomain(
+    std::string_view cookie_domain) const {
+  ContentSetting setting = GetSettingForLegacyCookieAccess(cookie_domain);
+  switch (setting) {
+    case CONTENT_SETTING_ALLOW:
+      return net::CookieAccessSemantics::LEGACY;
+    case CONTENT_SETTING_BLOCK:
+      return net::CookieAccessSemantics::NONLEGACY;
+    default:
+      NOTREACHED();
+  }
+}
+
+net::CookieScopeSemantics CookieSettings::GetCookieScopeSemanticsForDomain(
+    std::string_view cookie_domain) const {
+  ContentSetting setting = GetSettingForLegacyCookieScope(cookie_domain);
+  switch (setting) {
+    case CONTENT_SETTING_ALLOW:
+      return net::CookieScopeSemantics::LEGACY;
+    case CONTENT_SETTING_BLOCK:
+      return net::CookieScopeSemantics::NONLEGACY;
+    default:
+      NOTREACHED();
+  }
+}
+
+ContentSetting CookieSettings::GetSettingForLegacyCookieAccess(
+    std::string_view cookie_domain) const {
+  if (base::FeatureList::IsEnabled(
+          features::kFastPathUniformLegacyCookieSettings)) {
+    if (std::optional<ContentSetting> setting =
+            GetUniformLegacySetting(GetHostIndexedContentSettings(
+                ContentSettingsType::LEGACY_COOKIE_ACCESS))) {
+      return *setting;
+    }
+  }
+  // The content setting patterns are treated as domains, not URLs, so the
+  // scheme is irrelevant (so we can just arbitrarily pass false).
+  GURL cookie_domain_url =
+      net::cookie_util::CookieOriginToURL(cookie_domain, /*is_https=*/false);
+  return GetContentSetting(cookie_domain_url, GURL(),
+                           ContentSettingsType::LEGACY_COOKIE_ACCESS,
+                           /*info=*/nullptr);
+}
+
+ContentSetting CookieSettings::GetSettingForLegacyCookieScope(
+    std::string_view cookie_domain) const {
+  if (base::FeatureList::IsEnabled(
+          features::kFastPathUniformLegacyCookieSettings)) {
+    if (std::optional<ContentSetting> setting =
+            GetUniformLegacySetting(GetHostIndexedContentSettings(
+                ContentSettingsType::LEGACY_COOKIE_SCOPE))) {
+      return *setting;
+    }
+  }
+  // The content setting patterns are treated as registrable domains, not URLs,
+  // so the scheme is irrelevant (so we can just arbitrarily pass false).
+  net::SchemefulSite registrable_domain(
+      net::cookie_util::CookieOriginToURL(cookie_domain, /*is_https=*/false));
+  return GetContentSetting(registrable_domain.GetURL(), GURL(),
+                           ContentSettingsType::LEGACY_COOKIE_SCOPE,
+                           /*info=*/nullptr);
 }
 
 bool CookieSettings::IsCookieAccessible(

@@ -5,6 +5,7 @@
 #include "services/network/cookie_settings.h"
 
 #include <optional>
+#include <string_view>
 #include <tuple>
 #include <utility>
 
@@ -13,6 +14,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/time/time.h"
 #include "components/content_settings/core/common/content_settings.h"
 #include "components/content_settings/core/common/content_settings_metadata.h"
 #include "net/base/features.h"
@@ -2404,6 +2406,286 @@ TEST_P(CookieSettingsForceEnableOverrideTest,
                     net::MatchesCookieWithName(kCookieName), _)));
   }
 }
+
+class CookieSettingsLegacyCookieFastPathTest
+    : public CookieSettingsTestBase,
+      public testing::WithParamInterface<bool> {
+ public:
+  CookieSettingsLegacyCookieFastPathTest() {
+    feature_list_.InitWithFeatureState(
+        features::kFastPathUniformLegacyCookieSettings, GetParam());
+  }
+};
+
+TEST_P(CookieSettingsLegacyCookieFastPathTest, DefaultEmptySettings) {
+  CookieSettings settings;
+
+  for (const std::string_view domain : {kDomain, kDotDomain, ""}) {
+    EXPECT_EQ(settings.GetSettingForLegacyCookieAccess(domain),
+              CONTENT_SETTING_BLOCK);
+    EXPECT_EQ(settings.GetCookieAccessSemanticsForDomain(domain),
+              net::CookieAccessSemantics::NONLEGACY);
+    EXPECT_EQ(settings.GetSettingForLegacyCookieScope(domain),
+              CONTENT_SETTING_BLOCK);
+    EXPECT_EQ(settings.GetCookieScopeSemanticsForDomain(domain),
+              net::CookieScopeSemantics::NONLEGACY);
+  }
+}
+
+TEST_P(CookieSettingsLegacyCookieFastPathTest, UniformWildcardsAndPrecedence) {
+  CookieSettings settings;
+
+  // Single non-expiring universal wildcard BLOCK.
+  settings.set_content_settings(
+      ContentSettingsType::LEGACY_COOKIE_ACCESS,
+      {CreateSetting("*", "*", CONTENT_SETTING_BLOCK)});
+  settings.set_content_settings(
+      ContentSettingsType::LEGACY_COOKIE_SCOPE,
+      {CreateSetting("*", "*", CONTENT_SETTING_BLOCK)});
+  for (const std::string_view domain : {kDomain, kDotDomain, ""}) {
+    EXPECT_EQ(settings.GetSettingForLegacyCookieAccess(domain),
+              CONTENT_SETTING_BLOCK);
+    EXPECT_EQ(settings.GetSettingForLegacyCookieScope(domain),
+              CONTENT_SETTING_BLOCK);
+  }
+
+  // Single non-expiring universal wildcard ALLOW.
+  settings.set_content_settings(
+      ContentSettingsType::LEGACY_COOKIE_ACCESS,
+      {CreateSetting("*", "*", CONTENT_SETTING_ALLOW)});
+  settings.set_content_settings(
+      ContentSettingsType::LEGACY_COOKIE_SCOPE,
+      {CreateSetting("*", "*", CONTENT_SETTING_ALLOW)});
+  for (const std::string_view domain : {kDomain, kDotDomain, ""}) {
+    EXPECT_EQ(settings.GetSettingForLegacyCookieAccess(domain),
+              CONTENT_SETTING_ALLOW);
+    EXPECT_EQ(settings.GetCookieAccessSemanticsForDomain(domain),
+              net::CookieAccessSemantics::LEGACY);
+    EXPECT_EQ(settings.GetSettingForLegacyCookieScope(domain),
+              CONTENT_SETTING_ALLOW);
+    EXPECT_EQ(settings.GetCookieScopeSemanticsForDomain(domain),
+              net::CookieScopeSemantics::LEGACY);
+  }
+
+  // Multi-provider precedence: higher-priority policy ALLOW before default
+  // BLOCK.
+  ContentSettingPatternSource policy_allow =
+      CreateSetting("*", "*", CONTENT_SETTING_ALLOW);
+  policy_allow.source = content_settings::ProviderType::kPolicyProvider;
+  ContentSettingPatternSource default_block =
+      CreateSetting("*", "*", CONTENT_SETTING_BLOCK);
+  default_block.source = content_settings::ProviderType::kDefaultProvider;
+
+  settings.set_content_settings(ContentSettingsType::LEGACY_COOKIE_ACCESS,
+                                {policy_allow, default_block});
+  settings.set_content_settings(ContentSettingsType::LEGACY_COOKIE_SCOPE,
+                                {policy_allow, default_block});
+  EXPECT_EQ(settings.GetSettingForLegacyCookieAccess(kDomain),
+            CONTENT_SETTING_ALLOW);
+  EXPECT_EQ(settings.GetSettingForLegacyCookieScope(kDomain),
+            CONTENT_SETTING_ALLOW);
+
+  // Higher-priority uniform policy ALLOW shadows lower-priority host rules.
+  ContentSettingPatternSource pref_domain_block =
+      CreateSetting(kDomain, "*", CONTENT_SETTING_BLOCK, base::Time(),
+                    content_settings::ProviderType::kPrefProvider);
+  settings.set_content_settings(
+      ContentSettingsType::LEGACY_COOKIE_ACCESS,
+      {policy_allow, pref_domain_block, default_block});
+  settings.set_content_settings(
+      ContentSettingsType::LEGACY_COOKIE_SCOPE,
+      {policy_allow, pref_domain_block, default_block});
+  EXPECT_EQ(settings.GetSettingForLegacyCookieAccess(kDomain),
+            CONTENT_SETTING_ALLOW);
+  EXPECT_EQ(settings.GetSettingForLegacyCookieAccess(kOtherDomain),
+            CONTENT_SETTING_ALLOW);
+  EXPECT_EQ(settings.GetSettingForLegacyCookieScope(kDomain),
+            CONTENT_SETTING_ALLOW);
+  EXPECT_EQ(settings.GetSettingForLegacyCookieScope(kOtherDomain),
+            CONTENT_SETTING_ALLOW);
+}
+
+TEST_P(CookieSettingsLegacyCookieFastPathTest, TransitionsAndFallback) {
+  CookieSettings settings;
+
+  // Start with uniform wildcard ALLOW.
+  settings.set_content_settings(
+      ContentSettingsType::LEGACY_COOKIE_ACCESS,
+      {CreateSetting("*", "*", CONTENT_SETTING_ALLOW)});
+  settings.set_content_settings(
+      ContentSettingsType::LEGACY_COOKIE_SCOPE,
+      {CreateSetting("*", "*", CONTENT_SETTING_ALLOW)});
+  EXPECT_EQ(settings.GetSettingForLegacyCookieAccess(kOtherDomain),
+            CONTENT_SETTING_ALLOW);
+  EXPECT_EQ(settings.GetSettingForLegacyCookieScope(kOtherDomain),
+            CONTENT_SETTING_ALLOW);
+
+  // Transition to host/wildcard rules mixed with universal default: disables
+  // fast path and evaluates rules per domain.
+  settings.set_content_settings(
+      ContentSettingsType::LEGACY_COOKIE_ACCESS,
+      {CreateSetting(kDomainWildcardPattern, "*", CONTENT_SETTING_ALLOW),
+       CreateSetting("*", "*", CONTENT_SETTING_BLOCK)});
+  settings.set_content_settings(
+      ContentSettingsType::LEGACY_COOKIE_SCOPE,
+      {CreateSetting(kDomain, "*", CONTENT_SETTING_ALLOW),
+       CreateSetting("*", "*", CONTENT_SETTING_BLOCK)});
+
+  EXPECT_EQ(settings.GetCookieAccessSemanticsForDomain(kDomain),
+            net::CookieAccessSemantics::LEGACY);
+  EXPECT_EQ(settings.GetCookieAccessSemanticsForDomain(kSubDomain),
+            net::CookieAccessSemantics::LEGACY);
+  EXPECT_EQ(settings.GetCookieAccessSemanticsForDomain(kOtherDomain),
+            net::CookieAccessSemantics::NONLEGACY);
+  EXPECT_EQ(settings.GetCookieScopeSemanticsForDomain(kDomain),
+            net::CookieScopeSemantics::LEGACY);
+  EXPECT_EQ(settings.GetCookieScopeSemanticsForDomain(kSubDomain),
+            net::CookieScopeSemantics::LEGACY);
+  EXPECT_EQ(settings.GetCookieScopeSemanticsForDomain(kOtherDomain),
+            net::CookieScopeSemantics::NONLEGACY);
+
+  // Transition back to uniform BLOCK.
+  settings.set_content_settings(
+      ContentSettingsType::LEGACY_COOKIE_ACCESS,
+      {CreateSetting("*", "*", CONTENT_SETTING_BLOCK)});
+  settings.set_content_settings(
+      ContentSettingsType::LEGACY_COOKIE_SCOPE,
+      {CreateSetting("*", "*", CONTENT_SETTING_BLOCK)});
+  EXPECT_EQ(settings.GetCookieAccessSemanticsForDomain(kDomain),
+            net::CookieAccessSemantics::NONLEGACY);
+  EXPECT_EQ(settings.GetCookieScopeSemanticsForDomain(kDomain),
+            net::CookieScopeSemantics::NONLEGACY);
+}
+
+TEST_P(CookieSettingsLegacyCookieFastPathTest, HandlesExpiringWildcard) {
+  CookieSettings settings;
+
+  ContentSettingPatternSource expiring_allow = CreateSetting(
+      "*", "*", CONTENT_SETTING_ALLOW, base::Time::Now() + base::Seconds(10));
+
+  settings.set_content_settings(ContentSettingsType::LEGACY_COOKIE_ACCESS,
+                                {expiring_allow});
+  settings.set_content_settings(ContentSettingsType::LEGACY_COOKIE_SCOPE,
+                                {expiring_allow});
+
+  EXPECT_EQ(settings.GetSettingForLegacyCookieAccess(kDomain),
+            CONTENT_SETTING_ALLOW);
+  EXPECT_EQ(settings.GetSettingForLegacyCookieScope(kDomain),
+            CONTENT_SETTING_ALLOW);
+
+  FastForwardTime(base::Seconds(15));
+
+  EXPECT_EQ(settings.GetSettingForLegacyCookieAccess(kDomain),
+            CONTENT_SETTING_BLOCK);
+  EXPECT_EQ(settings.GetSettingForLegacyCookieScope(kDomain),
+            CONTENT_SETTING_BLOCK);
+
+  // Multi-provider expiration: once a higher-priority provider's entry expires,
+  // lookup falls through to the lower-priority provider.
+  ContentSettingPatternSource expiring_policy_block = CreateSetting(
+      "*", "*", CONTENT_SETTING_BLOCK, base::Time::Now() + base::Seconds(10),
+      content_settings::ProviderType::kPolicyProvider);
+  ContentSettingPatternSource default_allow =
+      CreateSetting("*", "*", CONTENT_SETTING_ALLOW, base::Time(),
+                    content_settings::ProviderType::kDefaultProvider);
+  settings.set_content_settings(ContentSettingsType::LEGACY_COOKIE_ACCESS,
+                                {expiring_policy_block, default_allow});
+  settings.set_content_settings(ContentSettingsType::LEGACY_COOKIE_SCOPE,
+                                {expiring_policy_block, default_allow});
+
+  EXPECT_EQ(settings.GetSettingForLegacyCookieAccess(kDomain),
+            CONTENT_SETTING_BLOCK);
+  EXPECT_EQ(settings.GetSettingForLegacyCookieScope(kDomain),
+            CONTENT_SETTING_BLOCK);
+
+  FastForwardTime(base::Seconds(15));
+
+  EXPECT_EQ(settings.GetSettingForLegacyCookieAccess(kDomain),
+            CONTENT_SETTING_ALLOW);
+  EXPECT_EQ(settings.GetSettingForLegacyCookieScope(kDomain),
+            CONTENT_SETTING_ALLOW);
+
+  // When a higher-priority wildcard rule expires and a lower-priority provider
+  // has host-specific rules, lookup falls back to per-domain matching.
+  ContentSettingPatternSource expiring_policy_allow = CreateSetting(
+      "*", "*", CONTENT_SETTING_ALLOW, base::Time::Now() + base::Seconds(10),
+      content_settings::ProviderType::kPolicyProvider);
+  ContentSettingPatternSource pref_domain_allow =
+      CreateSetting(kDomain, "*", CONTENT_SETTING_ALLOW, base::Time(),
+                    content_settings::ProviderType::kPrefProvider);
+  ContentSettingPatternSource default_block =
+      CreateSetting("*", "*", CONTENT_SETTING_BLOCK, base::Time(),
+                    content_settings::ProviderType::kDefaultProvider);
+  settings.set_content_settings(
+      ContentSettingsType::LEGACY_COOKIE_ACCESS,
+      {expiring_policy_allow, pref_domain_allow, default_block});
+  settings.set_content_settings(
+      ContentSettingsType::LEGACY_COOKIE_SCOPE,
+      {expiring_policy_allow, pref_domain_allow, default_block});
+
+  EXPECT_EQ(settings.GetSettingForLegacyCookieAccess(kOtherDomain),
+            CONTENT_SETTING_ALLOW);
+  EXPECT_EQ(settings.GetSettingForLegacyCookieScope(kOtherDomain),
+            CONTENT_SETTING_ALLOW);
+
+  FastForwardTime(base::Seconds(15));
+
+  EXPECT_EQ(settings.GetSettingForLegacyCookieAccess(kDomain),
+            CONTENT_SETTING_ALLOW);
+  EXPECT_EQ(settings.GetSettingForLegacyCookieAccess(kOtherDomain),
+            CONTENT_SETTING_BLOCK);
+  EXPECT_EQ(settings.GetSettingForLegacyCookieScope(kDomain),
+            CONTENT_SETTING_ALLOW);
+  EXPECT_EQ(settings.GetSettingForLegacyCookieScope(kOtherDomain),
+            CONTENT_SETTING_BLOCK);
+}
+
+TEST_P(CookieSettingsLegacyCookieFastPathTest,
+       FallsBackWhenProviderHasMultipleAllHostPatterns) {
+  CookieSettings settings;
+
+  // A provider with multiple all-hosts entries falls back to per-domain
+  // matching.
+  settings.set_content_settings(
+      ContentSettingsType::LEGACY_COOKIE_ACCESS,
+      {CreateSetting("http://*/*", "*", CONTENT_SETTING_ALLOW),
+       CreateSetting("*", "*", CONTENT_SETTING_BLOCK)});
+  settings.set_content_settings(
+      ContentSettingsType::LEGACY_COOKIE_SCOPE,
+      {CreateSetting("http://*/*", "*", CONTENT_SETTING_ALLOW),
+       CreateSetting("*", "*", CONTENT_SETTING_BLOCK)});
+
+  EXPECT_EQ(settings.GetSettingForLegacyCookieAccess(kDomain),
+            CONTENT_SETTING_ALLOW);
+  EXPECT_EQ(settings.GetSettingForLegacyCookieAccess(""),
+            CONTENT_SETTING_BLOCK);
+  EXPECT_EQ(settings.GetSettingForLegacyCookieScope(kDomain),
+            CONTENT_SETTING_ALLOW);
+  EXPECT_EQ(settings.GetSettingForLegacyCookieScope(""), CONTENT_SETTING_BLOCK);
+}
+
+TEST_P(CookieSettingsLegacyCookieFastPathTest,
+       FallsBackForSchemeScopedAllHostPatterns) {
+  CookieSettings settings;
+
+  settings.set_content_settings(
+      ContentSettingsType::LEGACY_COOKIE_ACCESS,
+      {CreateSetting("https://*/*", "*", CONTENT_SETTING_ALLOW)});
+  settings.set_content_settings(
+      ContentSettingsType::LEGACY_COOKIE_SCOPE,
+      {CreateSetting("https://*/*", "*", CONTENT_SETTING_ALLOW)});
+
+  for (const std::string_view domain : {kDomain, kDotDomain, ""}) {
+    EXPECT_EQ(settings.GetSettingForLegacyCookieAccess(domain),
+              CONTENT_SETTING_BLOCK);
+    EXPECT_EQ(settings.GetSettingForLegacyCookieScope(domain),
+              CONTENT_SETTING_BLOCK);
+  }
+}
+
+INSTANTIATE_TEST_SUITE_P(/* no prefix */,
+                         CookieSettingsLegacyCookieFastPathTest,
+                         testing::Bool());
 
 }  // namespace
 }  // namespace network

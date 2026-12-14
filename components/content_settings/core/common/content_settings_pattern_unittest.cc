@@ -1265,6 +1265,20 @@ TEST(ContentSettingsPatternTest, MatchesSingleOrigin) {
           .MatchesSingleOrigin());
 }
 
+TEST(ContentSettingsPatternTest, IsWildcard) {
+  EXPECT_TRUE(ContentSettingsPattern::Wildcard().IsWildcard());
+  EXPECT_TRUE(Pattern("*").IsWildcard());
+  EXPECT_TRUE(Pattern("*://*/*").IsWildcard());
+
+  EXPECT_FALSE(ContentSettingsPattern().IsWildcard());
+  EXPECT_FALSE(Pattern("https://*/*").IsWildcard());
+  EXPECT_FALSE(Pattern("http://*/*").IsWildcard());
+  EXPECT_FALSE(Pattern("*:8080").IsWildcard());
+  EXPECT_FALSE(Pattern("[*.]example.com").IsWildcard());
+  EXPECT_FALSE(Pattern("https://example.com").IsWildcard());
+  EXPECT_FALSE(Pattern("file:///*").IsWildcard());
+}
+
 TEST(ContentSettingsPatternTest, ToRepresentativeUrl) {
   EXPECT_EQ(Pattern("*").ToRepresentativeUrl(), GURL());
   EXPECT_EQ(Pattern("https://*").ToRepresentativeUrl(), GURL());

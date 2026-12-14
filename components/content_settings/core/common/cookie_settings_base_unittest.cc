@@ -358,21 +358,6 @@ TEST_F(CookieSettingsBaseTest, CookieAccessAllowedWithSessionOnlySetting) {
       /*cookie_partition_key=*/std::nullopt));
 }
 
-TEST_F(CookieSettingsBaseTest, LegacyCookieAccessSemantics) {
-  CallbackCookieSettings settings1(
-      base::BindRepeating([](const GURL&, ContentSettingsType, SettingInfo*) {
-        return CONTENT_SETTING_ALLOW;
-      }));
-  EXPECT_EQ(net::CookieAccessSemantics::LEGACY,
-            settings1.GetCookieAccessSemanticsForDomain(std::string()));
-  CallbackCookieSettings settings2(
-      base::BindRepeating([](const GURL&, ContentSettingsType, SettingInfo*) {
-        return CONTENT_SETTING_BLOCK;
-      }));
-  EXPECT_EQ(net::CookieAccessSemantics::NONLEGACY,
-            settings2.GetCookieAccessSemanticsForDomain(std::string()));
-}
-
 TEST_F(CookieSettingsBaseTest, IsCookieSessionOnlyWithAllowSetting) {
   CallbackCookieSettings settings(CONTENT_SETTING_ALLOW);
   EXPECT_FALSE(settings.IsCookieSessionOnly(url_));
@@ -400,19 +385,6 @@ TEST_F(CookieSettingsBaseTest, IsAllowed) {
   EXPECT_FALSE(CookieSettingsBase::IsAllowed(CONTENT_SETTING_BLOCK));
   EXPECT_TRUE(CookieSettingsBase::IsAllowed(CONTENT_SETTING_ALLOW));
   EXPECT_TRUE(CookieSettingsBase::IsAllowed(CONTENT_SETTING_SESSION_ONLY));
-}
-
-TEST_F(CookieSettingsBaseTest, IsValidLegacyAccessSetting) {
-  EXPECT_FALSE(CookieSettingsBase::IsValidSettingForLegacyAccess(
-      CONTENT_SETTING_DEFAULT));
-  EXPECT_FALSE(
-      CookieSettingsBase::IsValidSettingForLegacyAccess(CONTENT_SETTING_ASK));
-  EXPECT_TRUE(
-      CookieSettingsBase::IsValidSettingForLegacyAccess(CONTENT_SETTING_ALLOW));
-  EXPECT_TRUE(
-      CookieSettingsBase::IsValidSettingForLegacyAccess(CONTENT_SETTING_BLOCK));
-  EXPECT_FALSE(CookieSettingsBase::IsValidSettingForLegacyAccess(
-      CONTENT_SETTING_SESSION_ONLY));
 }
 
 // `GetStorageAccessStatus` is tested in

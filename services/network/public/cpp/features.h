@@ -502,6 +502,13 @@ BASE_DECLARE_FEATURE_PARAM(int, kMoleMaxPresentationsPerSiteWindow);
 COMPONENT_EXPORT(NETWORK_CPP_FLAGS_AND_SWITCHES)
 BASE_DECLARE_FEATURE(kDevToolsNetworkEventsInBrowser);
 
+// When enabled, `network::CookieSettings` skips per-cookie `GURL` and
+// `net::SchemefulSite` construction during legacy cookie access and scope
+// lookups whenever provider indices up to the first non-expired match contain
+// at most one universal wildcard rule, returning the uniform setting directly.
+COMPONENT_EXPORT(NETWORK_CPP_FLAGS_AND_SWITCHES)
+BASE_DECLARE_FEATURE(kFastPathUniformLegacyCookieSettings);
+
 }  // namespace network::features
 
 #endif  // SERVICES_NETWORK_PUBLIC_CPP_FEATURES_H_

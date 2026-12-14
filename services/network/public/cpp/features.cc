@@ -576,4 +576,7 @@ BASE_FEATURE_PARAM(int,
 BASE_FEATURE(kDevToolsNetworkEventsInBrowser,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+BASE_FEATURE(kFastPathUniformLegacyCookieSettings,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 }  // namespace network::features

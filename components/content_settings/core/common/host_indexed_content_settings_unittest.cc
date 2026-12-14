@@ -6,7 +6,12 @@
 
 #include <functional>
 #include <string>
+#include <variant>
 
+#include "base/containers/span.h"
+#include "base/test/simple_test_clock.h"
+#include "base/time/time.h"
+#include "base/values.h"
 #include "components/content_settings/core/common/content_settings.h"
 #include "components/content_settings/core/common/content_settings_pattern.h"
 #include "components/content_settings/core/common/content_settings_rules.h"
@@ -365,6 +370,122 @@ TEST_F(HostIndexedContentSettingsTest, CheckSubresourceIsIP) {
   ASSERT_TRUE(result);
   EXPECT_EQ(ValueToContentSetting(result->second.value), CONTENT_SETTING_BLOCK);
   EXPECT_THAT(ToVector(index), testing::ContainerEq(test_settings));
+}
+
+TEST_F(HostIndexedContentSettingsTest,
+       GetUniformSettingEmptyAndSingleWildcard) {
+  using Result = HostIndexedContentSettings::UniformSettingResult;
+  EXPECT_EQ(HostIndexedContentSettings::GetUniformSetting({}),
+            Result(HostIndexedContentSettings::HasNoSettings{}));
+
+  HostIndexedContentSettings empty_index;
+  EXPECT_EQ(HostIndexedContentSettings::GetUniformSetting(
+                base::span_from_ref(empty_index)),
+            Result(HostIndexedContentSettings::HasNoSettings{}));
+
+  HostIndexedContentSettings wildcard_index =
+      FromVector({CreateSetting("*", "*", CONTENT_SETTING_ALLOW)});
+  EXPECT_EQ(HostIndexedContentSettings::GetUniformSetting(
+                base::span_from_ref(wildcard_index)),
+            Result(base::Value(CONTENT_SETTING_ALLOW)));
+
+  HostIndexedContentSettings dict_wildcard_index;
+  dict_wildcard_index.SetValue(ContentSettingsPattern::Wildcard(),
+                               ContentSettingsPattern::Wildcard(),
+                               base::Value(base::DictValue().Set("key", 42)),
+                               /*metadata=*/{});
+  EXPECT_EQ(HostIndexedContentSettings::GetUniformSetting(
+                base::span_from_ref(dict_wildcard_index)),
+            Result(base::Value(base::DictValue().Set("key", 42))));
+}
+
+TEST_F(HostIndexedContentSettingsTest,
+       GetUniformSettingReturnsHasPerUrlSettingsForNonUniformIndices) {
+  using Result = HostIndexedContentSettings::UniformSettingResult;
+  const Result per_url{HostIndexedContentSettings::HasPerUrlSettings{}};
+
+  HostIndexedContentSettings primary_host =
+      FromVector({CreateSetting("example.com", "*", CONTENT_SETTING_ALLOW)});
+  EXPECT_EQ(HostIndexedContentSettings::GetUniformSetting(
+                base::span_from_ref(primary_host)),
+            per_url);
+
+  HostIndexedContentSettings secondary_host =
+      FromVector({CreateSetting("*", "example.com", CONTENT_SETTING_ALLOW)});
+  EXPECT_EQ(HostIndexedContentSettings::GetUniformSetting(
+                base::span_from_ref(secondary_host)),
+            per_url);
+
+  HostIndexedContentSettings scheme_primary =
+      FromVector({CreateSetting("https://*/*", "*", CONTENT_SETTING_ALLOW)});
+  EXPECT_EQ(HostIndexedContentSettings::GetUniformSetting(
+                base::span_from_ref(scheme_primary)),
+            per_url);
+
+  HostIndexedContentSettings scheme_secondary =
+      FromVector({CreateSetting("*", "https://*/*", CONTENT_SETTING_ALLOW)});
+  EXPECT_EQ(HostIndexedContentSettings::GetUniformSetting(
+                base::span_from_ref(scheme_secondary)),
+            per_url);
+
+  HostIndexedContentSettings port_restricted =
+      FromVector({CreateSetting("*://*:8080/*", "*", CONTENT_SETTING_ALLOW)});
+  EXPECT_EQ(HostIndexedContentSettings::GetUniformSetting(
+                base::span_from_ref(port_restricted)),
+            per_url);
+
+  HostIndexedContentSettings multiple_wildcards =
+      FromVector({CreateSetting("http://*/*", "*", CONTENT_SETTING_ALLOW),
+                  CreateSetting("*", "*", CONTENT_SETTING_BLOCK)});
+  EXPECT_EQ(HostIndexedContentSettings::GetUniformSetting(
+                base::span_from_ref(multiple_wildcards)),
+            per_url);
+
+  HostIndexedContentSettings file_rule =
+      FromVector({CreateSetting("file:///foo", "*", CONTENT_SETTING_ALLOW)});
+  EXPECT_EQ(HostIndexedContentSettings::GetUniformSetting(
+                base::span_from_ref(file_rule)),
+            per_url);
+}
+
+TEST_F(HostIndexedContentSettingsTest,
+       GetUniformSettingPrecedenceAndCustomClockExpiration) {
+  using Result = HostIndexedContentSettings::UniformSettingResult;
+  base::SimpleTestClock clock;
+  clock.SetNow(base::Time::FromSecondsSinceUnixEpoch(1000));
+
+  RuleMetaData expiring_metadata;
+  expiring_metadata.SetExpirationAndLifetime(clock.Now() + base::Seconds(10),
+                                             base::Seconds(10));
+
+  // Higher-priority uniform index shadows lower-priority host rules until it
+  // expires on its own clock.
+  std::vector<HostIndexedContentSettings> indices;
+  indices.emplace_back(&clock, /*return_expired_settings=*/false);
+  indices.back().SetValue(
+      ContentSettingsPattern::Wildcard(), ContentSettingsPattern::Wildcard(),
+      base::Value(CONTENT_SETTING_ALLOW), expiring_metadata.Clone());
+  indices.emplace_back(&clock, /*return_expired_settings=*/false);
+  indices.back().SetValue(ContentSettingsPattern::FromString("example.com"),
+                          ContentSettingsPattern::Wildcard(),
+                          base::Value(CONTENT_SETTING_BLOCK), /*metadata=*/{});
+
+  EXPECT_EQ(HostIndexedContentSettings::GetUniformSetting(indices),
+            Result(base::Value(CONTENT_SETTING_ALLOW)));
+
+  clock.Advance(base::Seconds(15));
+  EXPECT_EQ(HostIndexedContentSettings::GetUniformSetting(indices),
+            Result(HostIndexedContentSettings::HasPerUrlSettings{}));
+
+  // With return_expired_settings=true, the expired entry still matches.
+  HostIndexedContentSettings return_expired_index(
+      &clock, /*return_expired_settings=*/true);
+  return_expired_index.SetValue(
+      ContentSettingsPattern::Wildcard(), ContentSettingsPattern::Wildcard(),
+      base::Value(CONTENT_SETTING_ALLOW), std::move(expiring_metadata));
+  EXPECT_EQ(HostIndexedContentSettings::GetUniformSetting(
+                base::span_from_ref(return_expired_index)),
+            Result(base::Value(CONTENT_SETTING_ALLOW)));
 }
 
 }  // namespace

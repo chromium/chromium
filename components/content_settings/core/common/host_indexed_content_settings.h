@@ -7,9 +7,12 @@
 
 #include <iterator>
 #include <optional>
+#include <variant>
 
+#include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
+#include "base/values.h"
 #include "components/content_settings/core/common/content_settings.h"
 #include "components/content_settings/core/common/content_settings_rules.h"
 #include "url/gurl.h"
@@ -35,6 +38,26 @@ class HostIndexedContentSettings {
   static std::vector<HostIndexedContentSettings> Create(
       const ContentSettingsForOneType& settings,
       bool return_expired_settings = false);
+
+  struct HasPerUrlSettings {
+    friend bool operator==(const HasPerUrlSettings&,
+                           const HasPerUrlSettings&) = default;
+  };
+  struct HasNoSettings {
+    friend bool operator==(const HasNoSettings&,
+                           const HasNoSettings&) = default;
+  };
+  // Result of `GetUniformSetting()`. Callers may rely on this remaining a
+  // `std::variant` of these alternatives (e.g. for `std::visit`).
+  using UniformSettingResult =
+      std::variant<HasPerUrlSettings, HasNoSettings, base::Value>;
+
+  // Inspects `indices` (ordered from highest to lowest precedence) up to the
+  // first non-expired match. Returns the uniform `base::Value` if the matching
+  // entry is a single universal wildcard, `HasNoSettings` if all indices are
+  // empty or expired, or `HasPerUrlSettings` if per-URL matching is needed.
+  static UniformSettingResult GetUniformSetting(
+      base::span<const HostIndexedContentSettings> indices);
 
   explicit HostIndexedContentSettings(bool return_expired_settings = false);
 

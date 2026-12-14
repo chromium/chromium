@@ -255,6 +255,9 @@ class ContentSettingsPattern {
   // of a pattern, with no wildcards).
   bool MatchesSingleOrigin() const;
 
+  // True if this is a valid universal wildcard pattern (matches all URLs).
+  bool IsWildcard() const;
+
   // True if this pattern has domain wildcard.
   bool HasDomainWildcard() const;
 

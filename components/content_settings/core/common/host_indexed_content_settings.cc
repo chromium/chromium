@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "base/check_op.h"
+#include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/notreached.h"
 #include "base/time/clock.h"
@@ -75,8 +76,8 @@ const RuleEntry* FindContentSetting(const GURL& primary_url,
   return it == settings.end() ? nullptr : &*it;
 }
 
-// Looks up an entry in |indexed_content_setting|. |index_key| must be the URL that
-// was used to populate this index structure.
+// Looks up an entry in `indexed_content_setting`. `index_key` must be the URL
+// that was used to populate this index structure.
 const RuleEntry* FindInHostToContentSettings(
     const GURL& primary_url,
     const GURL& secondary_url,
@@ -286,6 +287,34 @@ std::vector<HostIndexedContentSettings> HostIndexedContentSettings::Create(
                             entry.metadata.Clone());
   }
   return indices;
+}
+
+// static
+HostIndexedContentSettings::UniformSettingResult
+HostIndexedContentSettings::GetUniformSetting(
+    base::span<const HostIndexedContentSettings> indices) {
+  for (const auto& index : indices) {
+    if (!index.primary_host_indexed_.empty() ||
+        !index.secondary_host_indexed_.empty()) {
+      return HasPerUrlSettings{};
+    }
+    if (index.wildcard_settings_.empty()) {
+      continue;
+    }
+    if (index.wildcard_settings_.size() != 1) {
+      return HasPerUrlSettings{};
+    }
+    const auto& [patterns, value_entry] = *index.wildcard_settings_.begin();
+    if (!patterns.primary_pattern.IsWildcard() ||
+        !patterns.secondary_pattern.IsWildcard()) {
+      return HasPerUrlSettings{};
+    }
+    if (index.return_expired_settings_ ||
+        !value_entry.metadata.IsExpired(index.clock_)) {
+      return value_entry.value.Clone();
+    }
+  }
+  return HasNoSettings{};
 }
 
 HostIndexedContentSettings::~HostIndexedContentSettings() = default;

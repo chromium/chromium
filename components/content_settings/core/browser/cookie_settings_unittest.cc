@@ -27,8 +27,6 @@
 #include "components/content_settings/core/common/content_settings_utils.h"
 #include "components/content_settings/core/common/features.h"
 #include "components/content_settings/core/common/pref_names.h"
-#include "components/content_settings/core/test/content_settings_mock_provider.h"
-#include "components/content_settings/core/test/content_settings_test_utils.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/privacy_sandbox/privacy_sandbox_features.h"
 #include "components/privacy_sandbox/privacy_sandbox_prefs.h"
@@ -122,8 +120,6 @@ class CookieSettingsTestBase : public testing::Test {
         kDomain("example.com"),
         kDotDomain(".example.com"),
         kSubDomain("www.example.com"),
-        kOtherDomain("www.not-example.com"),
-        kDomainWildcardPattern("[*.]example.com"),
         kHttpSite("http://example.com"),
         kHttpsSite("https://example.com"),
         kHttpsSubdomainSite("https://www.example.com"),
@@ -214,8 +210,6 @@ class CookieSettingsTestBase : public testing::Test {
   const std::string kDomain;
   const std::string kDotDomain;
   const std::string kSubDomain;
-  const std::string kOtherDomain;
-  const std::string kDomainWildcardPattern;
   const GURL kHttpSite;
   const GURL kHttpsSite;
   const GURL kHttpsSubdomainSite;
@@ -1486,78 +1480,6 @@ TEST_F(CookieSettingsTest, IsFullCookieAccessAllowedForEmptyFirstParty) {
       cookie_settings_->IsFullCookieAccessAllowed(
           GURL(kAllowedSite), net::SiteForCookies(), url::Origin(),
           net::CookieSettingOverrides(), std::nullopt));
-}
-
-TEST_F(CookieSettingsTest, LegacyCookieAccessAllowAll) {
-  settings_map_->SetDefaultContentSetting(
-      ContentSettingsType::LEGACY_COOKIE_ACCESS, CONTENT_SETTING_ALLOW);
-  EXPECT_EQ(net::CookieAccessSemantics::LEGACY,
-            cookie_settings_->GetCookieAccessSemanticsForDomain(kDomain));
-  EXPECT_EQ(net::CookieAccessSemantics::LEGACY,
-            cookie_settings_->GetCookieAccessSemanticsForDomain(kDotDomain));
-}
-
-TEST_F(CookieSettingsTest, LegacyCookieAccessBlockAll) {
-  settings_map_->SetDefaultContentSetting(
-      ContentSettingsType::LEGACY_COOKIE_ACCESS, CONTENT_SETTING_BLOCK);
-  EXPECT_EQ(net::CookieAccessSemantics::NONLEGACY,
-            cookie_settings_->GetCookieAccessSemanticsForDomain(kDomain));
-  EXPECT_EQ(net::CookieAccessSemantics::NONLEGACY,
-            cookie_settings_->GetCookieAccessSemanticsForDomain(kDotDomain));
-}
-
-TEST_F(CookieSettingsTest, LegacyCookieAccessAllowDomainPattern) {
-  // Override the policy provider for this test, since the legacy cookie access
-  // setting can only be set by policy.
-  TestUtils::OverrideProvider(settings_map_.get(),
-                              std::make_unique<MockProvider>(),
-                              ProviderType::kPolicyProvider);
-  settings_map_->SetContentSettingCustomScope(
-      ContentSettingsPattern::FromString(kDomain),
-      ContentSettingsPattern::Wildcard(),
-      ContentSettingsType::LEGACY_COOKIE_ACCESS, CONTENT_SETTING_ALLOW);
-  const struct {
-    net::CookieAccessSemantics status;
-    std::string cookie_domain;
-  } kTestCases[] = {
-      // These two test cases are LEGACY because they match the setting.
-      {net::CookieAccessSemantics::LEGACY, kDomain},
-      {net::CookieAccessSemantics::LEGACY, kDotDomain},
-      // These two test cases default into NONLEGACY.
-      // Subdomain does not match pattern.
-      {net::CookieAccessSemantics::NONLEGACY, kSubDomain},
-      {net::CookieAccessSemantics::NONLEGACY, kOtherDomain}};
-  for (const auto& test : kTestCases) {
-    EXPECT_EQ(test.status, cookie_settings_->GetCookieAccessSemanticsForDomain(
-                               test.cookie_domain));
-  }
-}
-
-TEST_F(CookieSettingsTest, LegacyCookieAccessAllowDomainWildcardPattern) {
-  // Override the policy provider for this test, since the legacy cookie access
-  // setting can only be set by policy.
-  TestUtils::OverrideProvider(settings_map_.get(),
-                              std::make_unique<MockProvider>(),
-                              ProviderType::kPolicyProvider);
-  settings_map_->SetContentSettingCustomScope(
-      ContentSettingsPattern::FromString(kDomainWildcardPattern),
-      ContentSettingsPattern::Wildcard(),
-      ContentSettingsType::LEGACY_COOKIE_ACCESS, CONTENT_SETTING_ALLOW);
-  const struct {
-    net::CookieAccessSemantics status;
-    std::string cookie_domain;
-  } kTestCases[] = {
-      // These three test cases are LEGACY because they match the setting.
-      {net::CookieAccessSemantics::LEGACY, kDomain},
-      {net::CookieAccessSemantics::LEGACY, kDotDomain},
-      // Subdomain matches pattern.
-      {net::CookieAccessSemantics::LEGACY, kSubDomain},
-      // This test case defaults into NONLEGACY.
-      {net::CookieAccessSemantics::NONLEGACY, kOtherDomain}};
-  for (const auto& test : kTestCases) {
-    EXPECT_EQ(test.status, cookie_settings_->GetCookieAccessSemanticsForDomain(
-                               test.cookie_domain));
-  }
 }
 
 TEST_F(CookieSettingsTest, GetStorageAccessStatus) {
