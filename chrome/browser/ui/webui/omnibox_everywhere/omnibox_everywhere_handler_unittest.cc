@@ -12,12 +12,15 @@
 #include "base/functional/callback_helpers.h"
 #include "base/i18n/rtl.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
+#include "base/test/gmock_callback_support.h"
 #include "base/test/icu_test_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "base/types/expected.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/autocomplete/chrome_aim_eligibility_service.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
@@ -29,6 +32,8 @@
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/search_engines/template_url_service_test_util.h"
 #include "chrome/browser/signin/signin_util.h"
+#include "chrome/browser/ui/omnibox/omnibox_everywhere/desktop_windows/desktop_window_service.h"
+#include "chrome/browser/ui/omnibox/omnibox_everywhere/desktop_windows/window_chips.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_fre_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_prefs.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere_service.h"
@@ -49,6 +54,7 @@
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/test/bookmark_test_helpers.h"
 #include "components/contextual_search/contextual_search_service.h"
+#include "components/contextual_search/pref_names.h"
 #include "components/keyed_service/content/browser_context_keyed_service_factory.h"
 #include "components/omnibox/browser/autocomplete_match.h"
 #include "components/omnibox/browser/searchbox.mojom.h"
@@ -59,7 +65,10 @@
 #include "components/search_engines/template_url_data.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/variations/scoped_variations_ids_provider.h"
+#include "content/public/browser/desktop_media_id.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/test/desktop_capture_test_utils.h"
+#include "content/public/test/test_renderer_host.h"
 #include "content/public/test/test_web_ui.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/receiver.h"
@@ -69,6 +78,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColor.h"
+#include "third_party/webrtc/modules/desktop_capture/desktop_capturer.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/shell_dialogs/fake_select_file_dialog.h"
@@ -171,6 +181,10 @@ class MockOmniboxEverywhereService : public OmniboxEverywhereService {
               (override));
   MOCK_METHOD(void, HidePopup, (), (override));
   MOCK_METHOD(bool, IsPopupVisibleForProfile, (), (const, override));
+  MOCK_METHOD(omnibox_everywhere::DesktopWindowService*,
+              GetDesktopWindowService,
+              (),
+              (override));
   MOCK_METHOD(void, OnLensSearchClicked, (), (override));
   MOCK_METHOD(void,
               ShowScreenshotDisclosureDialog,
@@ -184,6 +198,16 @@ class MockOmniboxEverywhereService : public OmniboxEverywhereService {
               ShowRegionSelectOverlayForDisplays,
               (const RegionSelectDisplaysParams& params,
                RegionSelectDisplaysCallback callback),
+              (override));
+};
+
+class MockDesktopWindowService
+    : public omnibox_everywhere::DesktopWindowService {
+ public:
+  MOCK_METHOD(void, GetSnapshot, (SnapshotCallback callback), (override));
+  MOCK_METHOD(void,
+              GetCurrentWindow,
+              (omnibox_everywhere::WindowId id, CurrentWindowCallback callback),
               (override));
 };
 
@@ -1449,6 +1473,271 @@ TEST_F(OmniboxEverywhereHandlerTest,
         EXPECT_FALSE(token.has_value());
       }));
   EXPECT_TRUE(composebox_region_called);
+}
+
+TEST_F(OmniboxEverywhereHandlerTest, NoWindowChipsWithoutDesktopWindowService) {
+  // The mock browser process has no `OmniboxEverywhereService` (and therefore
+  // no `DesktopWindowService`), like with `kOmniboxEverywhereSmartChips` off.
+  OmniboxEverywhereUI ui(&web_ui_);
+  testing::NiceMock<MockOmniboxEverywherePage> mock_everywhere_page;
+  mojo::Remote<omnibox_everywhere::mojom::PageHandler> page_handler_remote;
+  ui.CreatePageHandler(mock_everywhere_page.BindAndGetRemote(),
+                       page_handler_remote.BindNewPipeAndPassReceiver());
+
+  base::test::TestFuture<std::vector<omnibox_everywhere::WindowChips::Chip>>
+      chips;
+  ui.GetWindowChips(chips.GetCallback());
+  EXPECT_TRUE(chips.Get().empty());
+
+  base::test::TestFuture<bool> attached;
+  ui.AddWindowChipContext(/*chip_id=*/0, attached.GetCallback());
+  EXPECT_FALSE(attached.Get());
+}
+
+class FakeWindowCapturer : public webrtc::DesktopCapturer {
+ public:
+  explicit FakeWindowCapturer(std::optional<SourceId>& selected_source_id)
+      : selected_source_id_(selected_source_id) {}
+  ~FakeWindowCapturer() override = default;
+
+  void Start(Callback* callback) override { callback_ = callback; }
+  void CaptureFrame() override {
+    callback_->OnCaptureResult(Result::ERROR_TEMPORARY, nullptr);
+  }
+  bool GetSourceList(SourceList* sources) override { return true; }
+  bool SelectSource(SourceId id) override {
+    *selected_source_id_ = id;
+    return false;
+  }
+
+ private:
+  const raw_ref<std::optional<SourceId>> selected_source_id_;
+  raw_ptr<Callback> callback_ = nullptr;
+};
+
+class OmniboxEverywhereWindowChipsTest : public OmniboxEverywhereHandlerTest {
+ public:
+  void SetUp() override {
+    OmniboxEverywhereHandlerTest::SetUp();
+    web_ui_.set_render_frame_host(web_contents()->GetPrimaryMainFrame());
+    SetUpAimEligibilityService(/*is_fusebox_eligible=*/true);
+    service_ = SetUpMockService();
+    ON_CALL(*service_, GetDesktopWindowService)
+        .WillByDefault(testing::Return(&desktop_windows_));
+    web_contents()->WasShown();
+
+    ui_ = std::make_unique<OmniboxEverywhereUI>(&web_ui_);
+    ui_->CreatePageHandler(mock_everywhere_page_.BindAndGetRemote(),
+                           page_handler_remote_.BindNewPipeAndPassReceiver());
+    ui_->CreatePageHandler(
+        mock_searchbox_page_.BindAndGetRemote(),
+        searchbox_handler_remote_.BindNewPipeAndPassReceiver());
+  }
+
+  void TearDown() override {
+    page_handler_remote_.reset();
+    searchbox_handler_remote_.reset();
+    ui_.reset();
+    service_ = nullptr;
+    web_ui_.set_render_frame_host(nullptr);
+    OmniboxEverywhereHandlerTest::TearDown();
+  }
+
+ protected:
+  void ExpectSnapshot(std::vector<omnibox_everywhere::WindowInfo> windows) {
+    EXPECT_CALL(desktop_windows_, GetSnapshot(testing::_))
+        .WillOnce([windows = std::move(windows)](
+                      omnibox_everywhere::DesktopWindowService::SnapshotCallback
+                          callback) mutable {
+          omnibox_everywhere::DesktopWindowSnapshot snapshot;
+          snapshot.windows = std::move(windows);
+          std::move(callback).Run(std::move(snapshot));
+        });
+  }
+
+  std::vector<omnibox_everywhere::WindowChips::Chip> GetWindowChips() {
+    base::test::TestFuture<std::vector<omnibox_everywhere::WindowChips::Chip>>
+        chips;
+    ui_->GetWindowChips(chips.GetCallback());
+    return chips.Take();
+  }
+
+  bool AddWindowChipContext(uint32_t chip_id,
+                            bool with_user_activation = true) {
+    if (with_user_activation) {
+      content::RenderFrameHostTester::For(web_contents()->GetPrimaryMainFrame())
+          ->SimulateUserActivation();
+    }
+    base::test::TestFuture<bool> attached;
+    ui_->AddWindowChipContext(chip_id, attached.GetCallback());
+    return attached.Get();
+  }
+
+  testing::StrictMock<MockDesktopWindowService> desktop_windows_;
+  raw_ptr<testing::NiceMock<MockOmniboxEverywhereService>> service_ = nullptr;
+  testing::NiceMock<MockOmniboxEverywherePage> mock_everywhere_page_;
+  mojo::Remote<omnibox_everywhere::mojom::PageHandler> page_handler_remote_;
+  testing::NiceMock<MockSearchboxPage> mock_searchbox_page_;
+  mojo::Remote<searchbox::mojom::PageHandler> searchbox_handler_remote_;
+  std::unique_ptr<OmniboxEverywhereUI> ui_;
+};
+
+// `GetWindowChips()` returns chips when eligible, and drops calls
+// without hitting `DesktopWindowService` when hidden, AI Mode is off, or
+// content sharing is disabled.
+TEST_F(OmniboxEverywhereWindowChipsTest, GetWindowChipsRespectsGating) {
+  omnibox_everywhere::WindowInfo window;
+  window.id = omnibox_everywhere::WindowId(42);
+  window.title = u"Notes";
+  ExpectSnapshot({std::move(window)});
+
+  EXPECT_THAT(GetWindowChips(),
+              testing::ElementsAre(testing::Field(
+                  &omnibox_everywhere::WindowChips::Chip::title, u"Notes")));
+
+  // Demoted popup returns empty without calling GetSnapshot().
+  EXPECT_CALL(desktop_windows_, GetSnapshot).Times(0);
+  ON_CALL(*service_, IsPopupVisibleForProfile)
+      .WillByDefault(testing::Return(false));
+  EXPECT_TRUE(GetWindowChips().empty());
+  ON_CALL(*service_, IsPopupVisibleForProfile)
+      .WillByDefault(testing::Return(true));
+
+  // Hidden WebContents returns empty without calling GetSnapshot().
+  web_contents()->WasHidden();
+  EXPECT_TRUE(GetWindowChips().empty());
+  web_contents()->WasShown();
+
+  // Disabled AI Mode returns empty without calling GetSnapshot().
+  profile()->GetPrefs()->SetBoolean(
+      omnibox_everywhere::prefs::kOmniboxEverywhereShowAiMode, false);
+  EXPECT_TRUE(GetWindowChips().empty());
+  profile()->GetPrefs()->SetBoolean(
+      omnibox_everywhere::prefs::kOmniboxEverywhereShowAiMode, true);
+
+  // Disabled content sharing returns empty without calling GetSnapshot().
+  profile()->GetPrefs()->SetInteger(
+      contextual_search::kSearchContentSharingSettings,
+      static_cast<int>(
+          contextual_search::SearchContentSharingSettingsValue::kDisabled));
+  EXPECT_TRUE(GetWindowChips().empty());
+}
+
+// `AddWindowChipContext()` rejects clicks without transient user activation
+// or for an unknown chip id before reaching disclosure or capture.
+TEST_F(OmniboxEverywhereWindowChipsTest,
+       AddWindowChipContextRequiresUserActivationAndValidChip) {
+  omnibox_everywhere::WindowInfo window;
+  window.id = omnibox_everywhere::WindowId(42);
+  window.title = u"Notes";
+  ExpectSnapshot({std::move(window)});
+  auto chips = GetWindowChips();
+  ASSERT_EQ(chips.size(), 1u);
+
+  EXPECT_CALL(*service_, ShowScreenshotDisclosureDialog).Times(0);
+  EXPECT_CALL(desktop_windows_, GetCurrentWindow).Times(0);
+
+  EXPECT_FALSE(AddWindowChipContext(chips[0].id,
+                                    /*with_user_activation=*/false));
+  EXPECT_FALSE(AddWindowChipContext(chips[0].id + 1,
+                                    /*with_user_activation=*/true));
+}
+
+// Cancelling screenshot disclosure or finding the window unavailable after
+// disclosure returns false without opening Composebox.
+TEST_F(OmniboxEverywhereWindowChipsTest,
+       AddWindowChipContextDisclosureCancelAndUnavailableWindow) {
+  omnibox_everywhere::WindowInfo window;
+  window.id = omnibox_everywhere::WindowId(42);
+  window.title = u"Notes";
+  ExpectSnapshot({std::move(window)});
+  auto chips = GetWindowChips();
+  ASSERT_EQ(chips.size(), 1u);
+
+  // Declining disclosure notifies upload cancelled without checking the window.
+  EXPECT_CALL(*service_, ShowScreenshotDisclosureDialog(testing::_, testing::_))
+      .WillOnce([](base::OnceClosure /*on_accepted*/,
+                   base::OnceClosure on_cancelled) {
+        std::move(on_cancelled).Run();
+      });
+  EXPECT_CALL(mock_everywhere_page_, OnContextUploadCancelled()).Times(1);
+  EXPECT_CALL(desktop_windows_, GetCurrentWindow).Times(0);
+  EXPECT_CALL(mock_everywhere_page_, OpenComposebox).Times(0);
+  EXPECT_FALSE(AddWindowChipContext(chips[0].id));
+  mock_everywhere_page_.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&mock_everywhere_page_);
+
+  // Accepting disclosure proceeds to window re-check; a closed window fails
+  // without opening Composebox.
+  EXPECT_CALL(*service_, ShowScreenshotDisclosureDialog(testing::_, testing::_))
+      .WillOnce([](base::OnceClosure on_accepted,
+                   base::OnceClosure /*on_cancelled*/) {
+        std::move(on_accepted).Run();
+      });
+  EXPECT_CALL(desktop_windows_,
+              GetCurrentWindow(omnibox_everywhere::WindowId(42), testing::_))
+      .WillOnce(base::test::RunOnceCallback<1>(
+          base::unexpected(omnibox_everywhere::WindowUnavailable::kClosed)));
+  EXPECT_CALL(mock_everywhere_page_, OpenComposebox).Times(0);
+  EXPECT_FALSE(AddWindowChipContext(chips[0].id));
+}
+
+// After window re-check, `StartWindowChipCapture()` aborts if popup
+// visibility was lost, and otherwise delegates capture to `CaptureWindow()`.
+TEST_F(OmniboxEverywhereWindowChipsTest,
+       AddWindowChipContextRechecksEligibilityAndDelegatesCapture) {
+  omnibox_everywhere::prefs::SetScreenshotDisclosureAccepted(profile(), true);
+  omnibox_everywhere::WindowInfo window;
+  window.id = omnibox_everywhere::WindowId(42);
+  window.title = u"Notes";
+  ExpectSnapshot({std::move(window)});
+  auto chips = GetWindowChips();
+  ASSERT_EQ(chips.size(), 1u);
+
+  static constexpr content::DesktopMediaID kWindowMediaId(
+      content::DesktopMediaID::TYPE_WINDOW, 42);
+
+  // Popup demoted while `GetCurrentWindow()` is in flight aborts cleanly
+  // before calling `CaptureWindow()`.
+  omnibox_everywhere::DesktopWindowService::CurrentWindowCallback
+      pending_window_callback;
+  EXPECT_CALL(desktop_windows_,
+              GetCurrentWindow(omnibox_everywhere::WindowId(42), testing::_))
+      .WillOnce(
+          [&](omnibox_everywhere::WindowId,
+              omnibox_everywhere::DesktopWindowService::CurrentWindowCallback
+                  cb) { pending_window_callback = std::move(cb); });
+  content::RenderFrameHostTester::For(web_contents()->GetPrimaryMainFrame())
+      ->SimulateUserActivation();
+  base::test::TestFuture<bool> demoted_result;
+  ui_->AddWindowChipContext(chips[0].id, demoted_result.GetCallback());
+  ASSERT_TRUE(pending_window_callback);
+
+  EXPECT_CALL(*service_, IsPopupVisibleForProfile())
+      .WillRepeatedly(testing::Return(false));
+  EXPECT_CALL(mock_everywhere_page_, OpenComposebox).Times(0);
+  std::move(pending_window_callback)
+      .Run(omnibox_everywhere::CurrentWindow{.media_id = kWindowMediaId});
+  EXPECT_FALSE(demoted_result.Get());
+  testing::Mock::VerifyAndClearExpectations(service_);
+  testing::Mock::VerifyAndClearExpectations(&mock_everywhere_page_);
+
+  // Eligible re-check delegates capture to `CaptureWindow()` without opening
+  // Composebox up front or sending `OnContextUploadCancelled()`.
+  ON_CALL(*service_, IsPopupVisibleForProfile)
+      .WillByDefault(testing::Return(true));
+  EXPECT_CALL(desktop_windows_,
+              GetCurrentWindow(omnibox_everywhere::WindowId(42), testing::_))
+      .WillOnce(base::test::RunOnceCallback<1>(
+          omnibox_everywhere::CurrentWindow{.media_id = kWindowMediaId}));
+  std::optional<webrtc::DesktopCapturer::SourceId> selected_source_id;
+  content::desktop_capture::ScopedDesktopCapturerForTesting scoped_capturer(
+      std::make_unique<FakeWindowCapturer>(selected_source_id));
+  EXPECT_CALL(mock_everywhere_page_, OpenComposebox).Times(0);
+  EXPECT_CALL(mock_everywhere_page_, OnContextUploadCancelled()).Times(0);
+
+  EXPECT_FALSE(AddWindowChipContext(chips[0].id));
+  EXPECT_EQ(selected_source_id, 42);
 }
 
 TEST_F(OmniboxEverywhereHandlerTest,

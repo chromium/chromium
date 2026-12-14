@@ -39,6 +39,7 @@ class NavigationHandle;
 }
 
 namespace omnibox_everywhere {
+class DesktopWindowService;
 class OmniboxEverywhereController;
 class OmniboxEverywhereFeaturePromoController;
 class OmniboxEverywhereFreController;
@@ -95,6 +96,7 @@ class OmniboxEverywhereService : public KeyedService {
   virtual void HidePopup();
   virtual bool IsPopupVisible() const;
   virtual bool IsPopupVisibleForProfile() const;
+  virtual omnibox_everywhere::DesktopWindowService* GetDesktopWindowService();
   Profile* profile() const { return profile_; }
   virtual void MaybeShowLensPromo();
   virtual void EndLensPromo();

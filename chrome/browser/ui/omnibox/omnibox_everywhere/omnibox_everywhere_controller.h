@@ -222,10 +222,12 @@ class OmniboxEverywhereController
   BooleanPrefMember enabled_pref_member_;
   BooleanPrefMember hotkey_pref_member_;
   StringPrefMember hotkey_string_pref_member_;
+  // Declared before `ui_manager_` so that it outlives the Loomnibox WebUI,
+  // which keeps a reference to it.
+  std::unique_ptr<DesktopWindowService> desktop_window_service_;
   std::unique_ptr<OmniboxEverywhereUIManager> ui_manager_;
   std::unique_ptr<OmniboxEverywhereBackgroundModeManager>
       background_mode_manager_;
-  std::unique_ptr<DesktopWindowService> desktop_window_service_;
   raw_ptr<Profile> target_profile_ = nullptr;
   base::ScopedObservation<ProfileManager, ProfileManagerObserver>
       profile_manager_observation_{this};

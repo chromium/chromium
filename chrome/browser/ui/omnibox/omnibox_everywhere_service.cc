@@ -177,6 +177,11 @@ bool OmniboxEverywhereService::IsPopupVisibleForProfile() const {
          controller()->ui_manager()->profile() == profile_;
 }
 
+omnibox_everywhere::DesktopWindowService*
+OmniboxEverywhereService::GetDesktopWindowService() {
+  return controller() ? controller()->desktop_window_service() : nullptr;
+}
+
 void OmniboxEverywhereService::MaybeShowLensPromo() {
   if (feature_promo_controller_) {
     feature_promo_controller_->MaybeShowPromo(

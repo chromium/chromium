@@ -47,6 +47,7 @@ if (is_win || is_mac) {
       "//skia",
       "//testing/gmock",
       "//testing/gtest",
+      "//third_party/webrtc_overrides:webrtc_component",
       "//ui/base",
       "//ui/color:color_headers",
       "//ui/display",
@@ -78,6 +79,7 @@ source_set("omnibox_everywhere") {
   public_deps = [
     "debug:mojo_bindings",
     "mojom:mojo_bindings",
+    "//chrome/browser/ui/omnibox/omnibox_everywhere/desktop_windows:window_chips",
   ]
   deps = [
     "debug",

@@ -5,6 +5,8 @@
 #ifndef CHROME_BROWSER_UI_WEBUI_OMNIBOX_EVERYWHERE_OMNIBOX_EVERYWHERE_UI_H_
 #define CHROME_BROWSER_UI_WEBUI_OMNIBOX_EVERYWHERE_OMNIBOX_EVERYWHERE_UI_H_
 
+#include <stdint.h>
+
 #include <memory>
 #include <vector>
 
@@ -12,6 +14,8 @@
 #include "base/files/file_path.h"
 #include "base/functional/callback_forward.h"
 #include "base/unguessable_token.h"
+#include "chrome/browser/ui/omnibox/omnibox_everywhere/desktop_windows/desktop_window_service.h"
+#include "chrome/browser/ui/omnibox/omnibox_everywhere/desktop_windows/window_chips.h"
 #include "chrome/browser/ui/webui/cr_components/searchbox/contextual_searchbox_screenshare_controller.h"
 #include "chrome/browser/ui/webui/omnibox_everywhere/debug/omnibox_everywhere_debug.mojom.h"
 #include "chrome/browser/ui/webui/omnibox_everywhere/mojom/omnibox_everywhere.mojom.h"
@@ -41,6 +45,10 @@ class OmniboxEverywhereHandler;
 class OmniboxEverywherePageHandler;
 class OmniboxEverywhereUI;
 class Profile;
+
+namespace content {
+struct DesktopMediaID;
+}
 
 namespace contextual_search {
 class ContextualSearchSessionHandle;
@@ -240,6 +248,12 @@ class OmniboxEverywhereUI
       base::WeakPtr<ContextualSearchboxScreenshareController> controller);
   void OnLensSearchClicked();
 
+  // Window chips.
+  void GetWindowChips(
+      omnibox_everywhere::WindowChips::GetChipsCallback callback);
+  void AddWindowChipContext(uint32_t chip_id,
+                            base::OnceCallback<void(bool attached)> callback);
+
   void OnFileChooserOpened();
   void OnFileChooserClosed();
 
@@ -299,6 +313,17 @@ class OmniboxEverywhereUI
   // Returns false, after resetting the page, if AI Mode is no longer
   // available.
   bool OpenPendingComposebox();
+  // Whether the page may list window chips and attach their windows.
+  bool CanUseWindowChips() const;
+  // Whether the controller is ready to capture and attach a window chip.
+  bool CanCaptureWindowChip() const;
+  // Whether either handler has a screenshot in progress.
+  bool IsAnyScreenshareInProgress() const;
+  void CaptureWindowChip(omnibox_everywhere::WindowId window,
+                         base::OnceCallback<void(bool attached)> callback);
+  void StartWindowChipCapture(
+      const content::DesktopMediaID& window,
+      omnibox_everywhere::WindowChips::CaptureDoneCallback done);
   void OnScreenshotCaptureDone(
       const std::optional<base::UnguessableToken>& token);
   void OnContextUploadCanceled();
@@ -346,6 +371,9 @@ class OmniboxEverywhereUI
       active_screenshot_controller_;
 
   std::unique_ptr<OmniboxEverywhereFileSelector> file_selector_;
+  // Null unless `kOmniboxEverywhereSmartChips` is enabled and the page handler
+  // is bound.
+  std::unique_ptr<omnibox_everywhere::WindowChips> window_chips_;
   std::unique_ptr<OmniboxContextMenu> context_menu_;
   mojo::Receiver<composebox::mojom::PageHandlerFactory>
       composebox_page_factory_receiver_{this};
