@@ -90,6 +90,9 @@ FORWARD_DECLARE_TEST(MainThreadSchedulerImplTest,
 
 PLATFORM_EXPORT BASE_DECLARE_FEATURE(kLowerPriorityForCompositorGestures);
 PLATFORM_EXPORT BASE_DECLARE_FEATURE(kBusyLoopAggressiveAfterCommittedLoad);
+#if BUILDFLAG(IS_ANDROID)
+PLATFORM_EXPORT BASE_DECLARE_FEATURE(kRendererNeverLittleAffinity);
+#endif
 
 class AgentGroupSchedulerImpl;
 class CPUTimeBudgetPool;
@@ -334,6 +337,13 @@ class PLATFORM_EXPORT MainThreadSchedulerImpl
   void DidCommitProvisionalLoad(bool is_web_history_inert_commit,
                                 bool is_reload,
                                 bool is_outermost_main_frame);
+
+#if BUILDFLAG(IS_ANDROID)
+  // Notifies the scheduler that a visible ordinary outermost main frame has
+  // committed a cross-document navigation so `kRendererNeverLittleAffinity`
+  // can extend its page-load window. Must be called on the main thread.
+  void OnVisibleOutermostMainFrameLoad();
+#endif
 
   // Note that the main's thread policy should be upto date to compute
   // the correct priority.
@@ -636,7 +646,24 @@ class PLATFORM_EXPORT MainThreadSchedulerImpl
       const base::sequence_manager::TaskQueue::TaskTiming&);
 
 #if BUILDFLAG(IS_ANDROID)
-  void ApplyPerformanceState(bool prefer_efficient_scheduling);
+  // Sets the renderer main thread's CPU core affinity to match `state` and
+  // returns true if the OS accepted the change. `use_core_affinity_policy` is
+  // true when `kRendererNeverLittleAffinity` is active.
+  bool ApplyPerformanceState(bool use_core_affinity_policy,
+                             PerformanceHelper::State state);
+
+  // Returns whether foreground/visible/unpaused conditions permit applying
+  // `PerformanceHelper::State::kHighPerformance`.
+  bool IsHighPerformanceAffinityAllowed() const;
+
+  // Syncs foreground/visible/unpaused eligibility into `performance_helper_`
+  // and immediately re-evaluates the affinity state. Must be called on the main
+  // thread.
+  void UpdateHighPerformanceAffinityAllowed(
+      std::optional<base::TimeTicks> now = std::nullopt);
+#else
+  void UpdateHighPerformanceAffinityAllowed(
+      std::optional<base::TimeTicks> now = std::nullopt) {}
 #endif
 
   // Computes the priority for compositing based on the current use case.

@@ -64,6 +64,12 @@
 #include "third_party/blink/renderer/platform/scheduler/test/web_scheduling_test_helper.h"
 #include "v8/include/v8.h"
 
+#if BUILDFLAG(IS_ANDROID)
+#include <sched.h>
+
+#include "base/system/sys_info.h"
+#endif
+
 using base::sequence_manager::TaskQueue;
 
 namespace blink {
@@ -806,6 +812,16 @@ class MainThreadSchedulerImplTest : public testing::Test {
   base::TimeTicks EstimatedNextFrameBegin() {
     return scheduler_->main_thread_only().estimated_next_frame_begin;
   }
+
+#if BUILDFLAG(IS_ANDROID)
+  PerformanceHelper::State CurrentPerformanceState() const {
+    return scheduler_->performance_helper_.current_state();
+  }
+
+  bool RestrictCpuPerformance() const {
+    return scheduler_->main_thread_only().restrict_cpu_performance;
+  }
+#endif
 
   bool HaveSeenABlockingGesture() {
     base::AutoLock lock(scheduler_->any_thread_lock_);
@@ -4675,6 +4691,407 @@ TEST_P(BusyLoopOnRendererMainTest, BusyLoopAggressiveAfterCommittedLoad) {
   task_environment_.FastForwardBy(base::Seconds(1));
   CheckScaleFactor(expect_regular_factor);
 }
+
+#if BUILDFLAG(IS_ANDROID)
+namespace {
+
+// Places a mid-tier core at CPU 0 so all three `CoreAffinityPolicy` masks
+// intersect CPU 0 even when tests execute on single-core or dual-core VMs.
+std::vector<uint64_t> EligibleThreeClusterFrequencies() {
+  return {2000, 2000, 2000, 3000, 1000, 1000};
+}
+
+// Places LITTLE cores on all online indices (`0..num_cpus-1`) and Mid/Big on
+// offline indices so `sched_setaffinity(kMidAndBigCores)` fails with `EINVAL`
+// while topology eligibility still holds.
+std::vector<uint64_t> LittleOnlyOnlineFrequencies(int num_cpus) {
+  std::vector<uint64_t> frequencies(static_cast<size_t>(num_cpus + 4), 1000);
+  frequencies[static_cast<size_t>(num_cpus)] = 2000;
+  frequencies[static_cast<size_t>(num_cpus + 1)] = 2000;
+  frequencies[static_cast<size_t>(num_cpus + 2)] = 2000;
+  frequencies[static_cast<size_t>(num_cpus + 3)] = 3000;
+  return frequencies;
+}
+
+// Overrides feature flags and CPU frequencies while restoring the test runner
+// thread's original kernel affinity mask on destruction so truncated fake
+// topologies cannot strip upper online CPUs for subsequent tests in the shard.
+class ScopedCoreAffinityTestEnvironment {
+ public:
+  ScopedCoreAffinityTestEnvironment(
+      std::vector<uint64_t> frequencies,
+      const std::vector<base::test::FeatureRefAndParams>& enabled_features,
+      const std::vector<base::test::FeatureRef>& disabled_features)
+      : frequencies_(std::move(frequencies)) {
+    feature_list_.InitWithFeaturesAndParameters(enabled_features,
+                                                disabled_features);
+    cpu_set_t cpuset{};
+    if (sched_getaffinity(0, sizeof(cpu_set_t), &cpuset) == 0) {
+      original_cpuset_ = cpuset;
+    }
+    base::SetMaxFrequencyPerProcessorOverrideForTesting(&frequencies_);
+    base::PlatformThread::InitializeFeatures();
+  }
+  ScopedCoreAffinityTestEnvironment(const ScopedCoreAffinityTestEnvironment&) =
+      delete;
+  ScopedCoreAffinityTestEnvironment& operator=(
+      const ScopedCoreAffinityTestEnvironment&) = delete;
+  ~ScopedCoreAffinityTestEnvironment() {
+    feature_list_.Reset();
+    base::SetMaxFrequencyPerProcessorOverrideForTesting(nullptr);
+    base::PlatformThread::InitializeFeatures();
+    if (original_cpuset_.has_value()) {
+      sched_setaffinity(0, sizeof(cpu_set_t), &*original_cpuset_);
+    }
+  }
+
+  void SetFrequencies(std::vector<uint64_t> frequencies) {
+    frequencies_ = std::move(frequencies);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+  std::vector<uint64_t> frequencies_;
+  std::optional<cpu_set_t> original_cpuset_;
+};
+
+struct CoreAffinityEligibilityCase {
+  const char* test_name;
+  std::vector<uint64_t> frequencies;
+  std::vector<base::test::FeatureRefAndParams> enabled_features;
+  base::CoreAffinityPolicy expected_policy_on_commit;
+};
+
+}  // namespace
+
+// `ScopedCoreAffinityTestEnvironment` must precede
+// `MainThreadSchedulerImplTest` in the base-specifier list because
+// `MainThreadSchedulerImplTest` constructs and tears down
+// `MainThreadSchedulerImpl` in its member initializer / destructor, reading
+// feature flags and CPU frequency overrides during both.
+class CoreAffinityPolicySchedulerTest
+    : protected ScopedCoreAffinityTestEnvironment,
+      public MainThreadSchedulerImplTest {
+ public:
+  // Disables `kUsePerformanceHelper` (enabled by default on Android) unless a
+  // subclass explicitly opts in, so single-feature tests isolate
+  // `kRendererNeverLittleAffinity`.
+  CoreAffinityPolicySchedulerTest(
+      std::vector<uint64_t> frequencies,
+      const std::vector<base::test::FeatureRefAndParams>& enabled_features,
+      const std::vector<base::test::FeatureRef>& disabled_features =
+          {features::kUsePerformanceHelper})
+      : ScopedCoreAffinityTestEnvironment(std::move(frequencies),
+                                          enabled_features,
+                                          disabled_features) {}
+
+  base::CoreAffinityPolicy AppliedPolicy() const {
+    switch (CurrentPerformanceState()) {
+      case PerformanceHelper::State::kEfficient:
+        return base::CoreAffinityPolicy::kLittleAndMidCores;
+      case PerformanceHelper::State::kNormal:
+        return base::CoreAffinityPolicy::kAllCores;
+      case PerformanceHelper::State::kHighPerformance:
+        return base::CoreAffinityPolicy::kMidAndBigCores;
+    }
+  }
+
+  void RunNoopTaskToTriggerCompletionCheck() {
+    base::RunLoop run_loop;
+    default_task_runner_->PostTask(FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
+  }
+};
+
+class CoreAffinityEligibilityTest
+    : public CoreAffinityPolicySchedulerTest,
+      public testing::WithParamInterface<CoreAffinityEligibilityCase> {
+ public:
+  CoreAffinityEligibilityTest()
+      : CoreAffinityPolicySchedulerTest(GetParam().frequencies,
+                                        GetParam().enabled_features) {}
+};
+
+TEST_P(CoreAffinityEligibilityTest, GatesActivationOnFeatureAndTopology) {
+  const CoreAffinityEligibilityCase& param = GetParam();
+
+  // Unnavigated renderers never pin upper cores at construction or foreground
+  // promotion.
+  EXPECT_EQ(AppliedPolicy(), base::CoreAffinityPolicy::kAllCores);
+
+  main_frame_scheduler_->DidCommitProvisionalLoad(
+      /*is_web_history_inert_commit=*/false,
+      FrameScheduler::NavigationType::kOther);
+  EXPECT_EQ(AppliedPolicy(), param.expected_policy_on_commit);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    CoreAffinityEligibilityTest,
+    testing::Values(
+        CoreAffinityEligibilityCase{
+            .test_name = "DisabledByDefault",
+            .frequencies = EligibleThreeClusterFrequencies(),
+            .enabled_features = {},
+            .expected_policy_on_commit = base::CoreAffinityPolicy::kAllCores,
+        },
+        // Two-cluster topologies no-op even when >= 4 upper cores exist.
+        CoreAffinityEligibilityCase{
+            .test_name = "TwoClusterTopology",
+            .frequencies = {2000, 2000, 2000, 2000, 1000, 1000},
+            .enabled_features = {{kRendererNeverLittleAffinity, {}}},
+            .expected_policy_on_commit = base::CoreAffinityPolicy::kAllCores,
+        },
+        CoreAffinityEligibilityCase{
+            .test_name = "NonPositiveLoadBoost",
+            .frequencies = EligibleThreeClusterFrequencies(),
+            .enabled_features = {{kRendererNeverLittleAffinity,
+                                  {{"page_load_boost", "0s"}}}},
+            .expected_policy_on_commit = base::CoreAffinityPolicy::kAllCores,
+        },
+        // Mutual exclusion with `kRestrictBigCoreThreadAffinity` avoids hitting
+        // the `CHECK` in `base::SetThreadCoreAffinityPolicy()`.
+        CoreAffinityEligibilityCase{
+            .test_name = "RestrictBigCoreThreadAffinityEnabled",
+            .frequencies = EligibleThreeClusterFrequencies(),
+            .enabled_features = {{kRendererNeverLittleAffinity, {}},
+                                 {base::kRestrictBigCoreThreadAffinity, {}}},
+            .expected_policy_on_commit = base::CoreAffinityPolicy::kAllCores,
+        },
+        CoreAffinityEligibilityCase{
+            .test_name = "EligibleThreeClusterTopology",
+            .frequencies = EligibleThreeClusterFrequencies(),
+            .enabled_features = {{kRendererNeverLittleAffinity, {}}},
+            .expected_policy_on_commit =
+                base::CoreAffinityPolicy::kMidAndBigCores,
+        }),
+    [](const testing::TestParamInfo<CoreAffinityEligibilityCase>& info) {
+      return info.param.test_name;
+    });
+
+class NeverLittleCoreAffinitySchedulerTest
+    : public CoreAffinityPolicySchedulerTest {
+ public:
+  NeverLittleCoreAffinitySchedulerTest()
+      : CoreAffinityPolicySchedulerTest(EligibleThreeClusterFrequencies(),
+                                        {{kRendererNeverLittleAffinity, {}}}) {}
+};
+
+TEST_F(NeverLittleCoreAffinitySchedulerTest,
+       ScopesToVisibleOutermostCrossDocumentLoads) {
+  // Spare, Service Worker, and OOPIF-only renderers stay at `kAllCores` upon
+  // foreground promotion until a visible outermost main-frame commit.
+  EXPECT_EQ(AppliedPolicy(), base::CoreAffinityPolicy::kAllCores);
+
+  // Provisional load start alone must not pin upper cores because
+  // cross-process or aborted navigations started via
+  // `FrameLoader::WillStartNavigation()` have no matching cancel hook.
+  main_frame_scheduler_->DidStartProvisionalLoad();
+  EXPECT_EQ(AppliedPolicy(), base::CoreAffinityPolicy::kAllCores);
+
+  // Subframes, embedded FencedFrame trees, and same-document
+  // (`pushState`/`replaceState`) commits must not pin settled or OOPIF
+  // renderers to `kMidAndBigCores`.
+  std::unique_ptr<FrameSchedulerImpl> subframe_scheduler =
+      CreateFrameScheduler(page_scheduler_.get(), nullptr,
+                           /*is_in_embedded_frame_tree=*/false,
+                           FrameScheduler::FrameType::kSubframe);
+  std::unique_ptr<FrameSchedulerImpl> embedded_main_frame_scheduler =
+      CreateFrameScheduler(page_scheduler_.get(), nullptr,
+                           /*is_in_embedded_frame_tree=*/true,
+                           FrameScheduler::FrameType::kMainFrame);
+  subframe_scheduler->DidCommitProvisionalLoad(
+      /*is_web_history_inert_commit=*/false,
+      FrameScheduler::NavigationType::kOther);
+  embedded_main_frame_scheduler->DidCommitProvisionalLoad(
+      /*is_web_history_inert_commit=*/false,
+      FrameScheduler::NavigationType::kOther);
+  main_frame_scheduler_->DidCommitProvisionalLoad(
+      /*is_web_history_inert_commit=*/false,
+      FrameScheduler::NavigationType::kSameDocument);
+  subframe_scheduler.reset();
+  embedded_main_frame_scheduler.reset();
+  EXPECT_EQ(AppliedPolicy(), base::CoreAffinityPolicy::kAllCores);
+
+  // Committing in a hidden page must not arm `kMidAndBigCores`.
+  std::unique_ptr<PageSchedulerImpl> hidden_page =
+      CreatePageScheduler(nullptr, scheduler_, *agent_group_scheduler_);
+  hidden_page->SetPageVisible(false);
+  std::unique_ptr<FrameSchedulerImpl> hidden_main_frame = CreateFrameScheduler(
+      hidden_page.get(), nullptr, /*is_in_embedded_frame_tree=*/false,
+      FrameScheduler::FrameType::kMainFrame);
+  hidden_main_frame->DidCommitProvisionalLoad(
+      /*is_web_history_inert_commit=*/false,
+      FrameScheduler::NavigationType::kOther);
+  hidden_main_frame.reset();
+  hidden_page.reset();
+  EXPECT_EQ(AppliedPolicy(), base::CoreAffinityPolicy::kAllCores);
+
+  // Committing a visible outermost main-frame cross-document navigation
+  // promotes immediately to `kMidAndBigCores`.
+  main_frame_scheduler_->DidCommitProvisionalLoad(
+      /*is_web_history_inert_commit=*/false,
+      FrameScheduler::NavigationType::kOther);
+  EXPECT_EQ(AppliedPolicy(), base::CoreAffinityPolicy::kMidAndBigCores);
+
+  // Hidden widgets, paused WebViews, and backgrounded renderers immediately
+  // release upper cores and restore them if re-shown before boost expiry.
+  scheduler_->SetAllRenderWidgetsHidden(true);
+  EXPECT_EQ(AppliedPolicy(), base::CoreAffinityPolicy::kAllCores);
+  scheduler_->SetAllRenderWidgetsHidden(false);
+  EXPECT_EQ(AppliedPolicy(), base::CoreAffinityPolicy::kMidAndBigCores);
+
+  scheduler_->PauseTimersForAndroidWebView();
+  EXPECT_EQ(AppliedPolicy(), base::CoreAffinityPolicy::kAllCores);
+  scheduler_->ResumeTimersForAndroidWebView();
+  EXPECT_EQ(AppliedPolicy(), base::CoreAffinityPolicy::kMidAndBigCores);
+
+  scheduler_->SetRendererBackgrounded(true);
+  EXPECT_EQ(AppliedPolicy(), base::CoreAffinityPolicy::kAllCores);
+  scheduler_->SetRendererBackgrounded(false);
+  EXPECT_EQ(AppliedPolicy(), base::CoreAffinityPolicy::kMidAndBigCores);
+
+  // Window expires back to `kAllCores` after the 1.0s default boost duration.
+  task_environment_.FastForwardBy(base::Milliseconds(1500));
+  RunNoopTaskToTriggerCompletionCheck();
+  EXPECT_EQ(AppliedPolicy(), base::CoreAffinityPolicy::kAllCores);
+
+  // Re-promote via a history-inert cross-document commit (such as
+  // `kReplaceCurrentItem` or `kReloadBypassingCache`) and verify closing the
+  // last visible widget and shutting down both leave `kAllCores`.
+  main_frame_scheduler_->DidCommitProvisionalLoad(
+      /*is_web_history_inert_commit=*/true,
+      FrameScheduler::NavigationType::kOther);
+  EXPECT_EQ(AppliedPolicy(), base::CoreAffinityPolicy::kMidAndBigCores);
+
+  ShutdownWidgetScheduler();
+  EXPECT_EQ(AppliedPolicy(), base::CoreAffinityPolicy::kAllCores);
+
+  main_frame_scheduler_.reset();
+  page_scheduler_.reset();
+  agent_group_scheduler_ = nullptr;
+  scheduler_->Shutdown();
+  EXPECT_EQ(AppliedPolicy(), base::CoreAffinityPolicy::kAllCores);
+}
+
+TEST_F(NeverLittleCoreAffinitySchedulerTest,
+       EinvalFailureDropsCurrentWindowUntilNextLoad) {
+  const int num_cpus = base::SysInfo::NumberOfProcessors();
+  if (num_cpus <= 0 || num_cpus + 4 > CPU_SETSIZE) {
+    GTEST_SKIP() << "Host CPU count leaves fewer than 4 offline indices below "
+                    "CPU_SETSIZE";
+  }
+
+  // Simulate `SetRendererBackgrounded(false)` racing ahead of Android's async
+  // `cpuset/background` -> `cpuset/top-app` promotion.
+  SetFrequencies(LittleOnlyOnlineFrequencies(num_cpus));
+
+  // `sched_setaffinity` fails with `EINVAL`: `PerformanceHelper` keeps
+  // `State::kNormal` (`kAllCores`) and drops the current load window instead
+  // of retrying on every subsequent task.
+  main_frame_scheduler_->DidCommitProvisionalLoad(
+      /*is_web_history_inert_commit=*/false,
+      FrameScheduler::NavigationType::kOther);
+  EXPECT_EQ(AppliedPolicy(), base::CoreAffinityPolicy::kAllCores);
+
+  // Even after upper cores become schedulable, subsequent tasks within the
+  // dropped window do not retry until a new visible navigation arms a fresh
+  // window.
+  SetFrequencies(EligibleThreeClusterFrequencies());
+  RunNoopTaskToTriggerCompletionCheck();
+  EXPECT_EQ(AppliedPolicy(), base::CoreAffinityPolicy::kAllCores);
+
+  main_frame_scheduler_->DidCommitProvisionalLoad(
+      /*is_web_history_inert_commit=*/false,
+      FrameScheduler::NavigationType::kOther);
+  EXPECT_EQ(AppliedPolicy(), base::CoreAffinityPolicy::kMidAndBigCores);
+}
+
+class ThreeTierCoreAffinitySchedulerTest
+    : public CoreAffinityPolicySchedulerTest {
+ public:
+  ThreeTierCoreAffinitySchedulerTest()
+      : CoreAffinityPolicySchedulerTest(
+            EligibleThreeClusterFrequencies(),
+            {{kRendererNeverLittleAffinity, {{"page_load_boost", "1s"}}},
+             {features::kUsePerformanceHelper, {{"page_load_boost", "60s"}}}},
+            /*disabled_features=*/{}) {}
+};
+
+TEST_F(ThreeTierCoreAffinitySchedulerTest,
+       StepsThroughAllThreeTiersWithIndependentLoadWindows) {
+  // Expire `kUsePerformanceHelper`'s initial load window so the idle renderer
+  // settles into `kLittleAndMidCores`.
+  task_environment_.FastForwardBy(base::Seconds(65));
+  RunNoopTaskToTriggerCompletionCheck();
+  EXPECT_EQ(AppliedPolicy(), base::CoreAffinityPolicy::kLittleAndMidCores);
+
+  // A visible cross-document commit promotes from `kLittleAndMidCores` directly
+  // to `kMidAndBigCores` for 1.0s while lifting `kUsePerformanceHelper`'s
+  // Big-core ban for 60.0s.
+  main_frame_scheduler_->DidCommitProvisionalLoad(
+      /*is_web_history_inert_commit=*/false,
+      FrameScheduler::NavigationType::kOther);
+  EXPECT_EQ(AppliedPolicy(), base::CoreAffinityPolicy::kMidAndBigCores);
+
+  // At 1.5s (> 1.0s Never-Little load window, < 60.0s PerformanceHelper load
+  // window), `CrRendererMain` steps down to the intermediate `kAllCores` tier.
+  task_environment_.FastForwardBy(base::Milliseconds(1500));
+  RunNoopTaskToTriggerCompletionCheck();
+  EXPECT_EQ(AppliedPolicy(), base::CoreAffinityPolicy::kAllCores);
+
+  // Once `kUsePerformanceHelper`'s 60.0s window expires, `CrRendererMain` steps
+  // down to `kLittleAndMidCores`.
+  task_environment_.FastForwardBy(base::Seconds(60));
+  RunNoopTaskToTriggerCompletionCheck();
+  EXPECT_EQ(AppliedPolicy(), base::CoreAffinityPolicy::kLittleAndMidCores);
+}
+
+TEST_F(ThreeTierCoreAffinitySchedulerTest,
+       FailedEinvalPreservesRestrictCpuPerformanceTraceState) {
+  const int num_cpus = base::SysInfo::NumberOfProcessors();
+  if (num_cpus <= 0 || num_cpus + 4 > CPU_SETSIZE) {
+    GTEST_SKIP() << "Host CPU count leaves fewer than 4 offline indices below "
+                    "CPU_SETSIZE";
+  }
+
+  // Settle into `kLittleAndMidCores` (`restrict_cpu_performance == true`).
+  task_environment_.FastForwardBy(base::Seconds(65));
+  RunNoopTaskToTriggerCompletionCheck();
+  ASSERT_EQ(AppliedPolicy(), base::CoreAffinityPolicy::kLittleAndMidCores);
+  ASSERT_TRUE(RestrictCpuPerformance());
+
+  // If promoting from `kEfficient` to `kHighPerformance` fails with `EINVAL`,
+  // `PerformanceHelper` drops the current high-performance window and keeps
+  // both `current_state()` and the trace state restricted.
+  SetFrequencies(LittleOnlyOnlineFrequencies(num_cpus));
+  scheduler_->OnVisibleOutermostMainFrameLoad();
+  EXPECT_EQ(AppliedPolicy(), base::CoreAffinityPolicy::kLittleAndMidCores);
+  EXPECT_TRUE(RestrictCpuPerformance());
+
+  // On a full commit where `kMidAndBigCores` fails with `EINVAL`,
+  // `kUsePerformanceHelper`'s `kPageLoad` boost immediately lifts the thread to
+  // `kAllCores` and clears `restrict_cpu_performance`, and subsequent tasks do
+  // not retry `kMidAndBigCores` within the dropped window.
+  main_frame_scheduler_->DidCommitProvisionalLoad(
+      /*is_web_history_inert_commit=*/false,
+      FrameScheduler::NavigationType::kOther);
+  EXPECT_EQ(AppliedPolicy(), base::CoreAffinityPolicy::kAllCores);
+  EXPECT_FALSE(RestrictCpuPerformance());
+
+  SetFrequencies(EligibleThreeClusterFrequencies());
+  RunNoopTaskToTriggerCompletionCheck();
+  EXPECT_EQ(AppliedPolicy(), base::CoreAffinityPolicy::kAllCores);
+  EXPECT_FALSE(RestrictCpuPerformance());
+
+  // A new visible navigation arms a fresh window and latches `kMidAndBigCores`.
+  main_frame_scheduler_->DidCommitProvisionalLoad(
+      /*is_web_history_inert_commit=*/false,
+      FrameScheduler::NavigationType::kOther);
+  EXPECT_EQ(AppliedPolicy(), base::CoreAffinityPolicy::kMidAndBigCores);
+  EXPECT_FALSE(RestrictCpuPerformance());
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 }  // namespace main_thread_scheduler_impl_unittest
 }  // namespace scheduler

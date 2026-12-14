@@ -16,6 +16,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/threading/platform_thread.h"
 #include "base/time/time.h"
+#include "build/build_config.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/scheduler/web_scheduler_tracked_feature.h"
 #include "third_party/blink/public/common/tracing_support.h"
@@ -728,6 +729,17 @@ void FrameSchedulerImpl::DidCommitProvisionalLoad(
     unreported_task_time_ = params.previous_document_unreported_task_time;
   }
 
+#if BUILDFLAG(IS_ANDROID)
+  // A cross-document navigation committed in a visible ordinary outermost main
+  // frame. Prerendered pages (which commit while hidden and typically finish
+  // main-thread parsing before activation) and background-started loads are
+  // excluded in v1 to avoid tracking hidden-load state across settled tabs.
+  if (is_outermost_main_frame && !is_same_document && parent_page_scheduler_ &&
+      parent_page_scheduler_->IsOrdinary() &&
+      parent_page_scheduler_->IsPageVisible()) {
+    main_thread_scheduler_->OnVisibleOutermostMainFrameLoad();
+  }
+#endif
   main_thread_scheduler_->DidCommitProvisionalLoad(
       is_web_history_inert_commit, navigation_type == NavigationType::kReload,
       is_outermost_main_frame);
