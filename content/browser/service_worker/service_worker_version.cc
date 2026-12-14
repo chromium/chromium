@@ -3554,7 +3554,7 @@ void ServiceWorkerVersion::OnStoppedInternal(
   // callbacks for events).
   // TODO(kinuko): Consider if we want to add queue+resend mechanism here.
   std::vector<StatusCallback> error_callbacks;
-  // Scope `iter` so `base::IDMap`'s `iteration_depth_` returns to 0 before
+  // Scope `iter` so that all iterators are destroyed before
   // `inflight_requests_.Clear()`, ensuring entries are destroyed immediately
   // rather than deferred across `error_callbacks`.
   {

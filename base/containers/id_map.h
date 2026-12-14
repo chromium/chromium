@@ -52,7 +52,7 @@ class IDMap final {
   using HashTable = std::unordered_map<KeyType, V>;
 
  public:
-  IDMap() : iteration_depth_(0), next_id_(1), check_on_null_data_(false) {
+  IDMap() : next_id_(1), check_on_null_data_(false) {
     // A number of consumers of IDMap create it on one thread but always
     // access it from a different, but consistent, thread (or sequence)
     // post-construction. The first call to CalledOnValidSequence() will re-bind
@@ -101,7 +101,7 @@ class IDMap final {
       return;
     }
 
-    if (iteration_depth_ == 0) {
+    if (live_iterator_count_ == 0) {
       data_.erase(i);
     } else {
       removed_ids_.insert(id);
@@ -128,7 +128,7 @@ class IDMap final {
 
   void Clear() {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-    if (iteration_depth_ == 0) {
+    if (live_iterator_count_ == 0) {
       data_.clear();
     } else {
       removed_ids_.reserve(data_.size());
@@ -170,7 +170,7 @@ class IDMap final {
   }
 
 #if defined(UNIT_TEST)
-  int iteration_depth() const { return iteration_depth_; }
+  int live_iterator_count() const { return live_iterator_count_; }
 #endif  // defined(UNIT_TEST)
 
   // It is safe to remove elements from the map during iteration. All iterators
@@ -199,13 +199,13 @@ class IDMap final {
     ~Iterator() {
       DCHECK_CALLED_ON_VALID_SEQUENCE(map_->sequence_checker_);
 
-      if (--map_->iteration_depth_ == 0) {
+      if (--map_->live_iterator_count_ == 0) {
         map_->Compact();
       } else {
-        // The iteration depth should not become negative, it would mean there
-        // was an untracked iterator which is now being destroyed, and the
+        // The live iterator count should not become negative, it would mean
+        // there was an untracked iterator which is now being destroyed, and the
         // Compact() call would have happened while an iterator was live.
-        CHECK_GT(map_->iteration_depth_, 0);
+        CHECK_GT(map_->live_iterator_count_, 0);
       }
     }
 
@@ -237,8 +237,8 @@ class IDMap final {
     void Init() {
       DCHECK_CALLED_ON_VALID_SEQUENCE(map_->sequence_checker_);
       // Guard signed integer overflow.
-      CHECK(map_->iteration_depth_ < std::numeric_limits<int>::max());
-      ++map_->iteration_depth_;
+      CHECK(map_->live_iterator_count_ < std::numeric_limits<int>::max());
+      ++map_->live_iterator_count_;
     }
 
     void SkipRemovedEntries() {
@@ -300,7 +300,7 @@ class IDMap final {
     DCHECK(!check_on_null_data_ || data);
     // Adding elements while an iterator is alive could rehash `data_` and
     // invalidate live iterators.
-    CHECK_EQ(iteration_depth_, 0, base::NotFatalUntil::M163);
+    CHECK_EQ(live_iterator_count_, 0, base::NotFatalUntil::M163);
     // Re-adding an ID whose removal is still pending requires a live iterator,
     // so this branch is only reachable until the CHECK above is fatal.
     if (IsRemoved(id)) {
@@ -317,7 +317,7 @@ class IDMap final {
   }
 
   void Compact() {
-    DCHECK_EQ(0, iteration_depth_);
+    DCHECK_EQ(0, live_iterator_count_);
     for (const auto& i : removed_ids_) {
       data_.erase(i);
     }
@@ -326,11 +326,11 @@ class IDMap final {
 
   // Keep track of how many iterators are currently iterating on us to safely
   // handle removing items during iteration.
-  int iteration_depth_;
+  int live_iterator_count_ = 0;
 
-  // Keep set of IDs that should be removed after the outermost iteration has
-  // finished. This way we manage to not invalidate the iterator when an element
-  // is removed.
+  // Keep set of IDs that should be removed after all live iterators have been
+  // destroyed. This way we manage to not invalidate the iterator when an
+  // element is removed.
   base::flat_set<KeyType> removed_ids_;
 
   // The next ID that we will return from Add()

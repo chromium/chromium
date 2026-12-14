@@ -67,7 +67,7 @@ TEST(IDMapTest, Basic) {
   EXPECT_EQ(&obj2, map.Replace(2, &obj1));
   EXPECT_EQ(&obj1, map.Lookup(2));
 
-  EXPECT_EQ(0, map.iteration_depth());
+  EXPECT_EQ(0, map.live_iterator_count());
 }
 
 TEST(IDMapTest, IteratorRemainsValidWhenRemovingCurrentElement) {
@@ -84,7 +84,7 @@ TEST(IDMapTest, IteratorRemainsValidWhenRemovingCurrentElement) {
   {
     IDMap<TestObject*>::const_iterator iter(&map);
 
-    EXPECT_EQ(1, map.iteration_depth());
+    EXPECT_EQ(1, map.live_iterator_count());
 
     while (!iter.IsAtEnd()) {
       map.Remove(iter.GetCurrentKey());
@@ -100,7 +100,7 @@ TEST(IDMapTest, IteratorRemainsValidWhenRemovingCurrentElement) {
   EXPECT_TRUE(map.IsEmpty());
   EXPECT_EQ(0U, map.size());
 
-  EXPECT_EQ(0, map.iteration_depth());
+  EXPECT_EQ(0, map.live_iterator_count());
 }
 
 TEST(IDMapTest, IteratorRemainsValidWhenRemovingOtherElements) {
@@ -127,7 +127,7 @@ TEST(IDMapTest, IteratorRemainsValidWhenRemovingOtherElements) {
   counter = 0;
   for (IDMap<TestObject*>::const_iterator iter(&map); !iter.IsAtEnd();
        iter.Advance()) {
-    EXPECT_EQ(1, map.iteration_depth());
+    EXPECT_EQ(1, map.live_iterator_count());
 
     switch (counter) {
       case 0:
@@ -152,7 +152,7 @@ TEST(IDMapTest, IteratorRemainsValidWhenRemovingOtherElements) {
     counter++;
   }
 
-  EXPECT_EQ(0, map.iteration_depth());
+  EXPECT_EQ(0, map.live_iterator_count());
 }
 
 TEST(IDMapTest, CopyIterator) {
@@ -166,21 +166,21 @@ TEST(IDMapTest, CopyIterator) {
   map.Add(&obj2);
   map.Add(&obj3);
 
-  EXPECT_EQ(0, map.iteration_depth());
+  EXPECT_EQ(0, map.live_iterator_count());
 
   {
     IDMap<TestObject*>::const_iterator iter1(&map);
-    EXPECT_EQ(1, map.iteration_depth());
+    EXPECT_EQ(1, map.live_iterator_count());
 
     // Make sure that copying the iterator correctly increments
-    // map's iteration depth.
+    // map's live iterator count.
     IDMap<TestObject*>::const_iterator iter2(iter1);
-    EXPECT_EQ(2, map.iteration_depth());
+    EXPECT_EQ(2, map.live_iterator_count());
   }
 
-  // Make sure after destroying all iterators the map's iteration depth
+  // Make sure after destroying all iterators the map's live iterator count
   // returns to initial state.
-  EXPECT_EQ(0, map.iteration_depth());
+  EXPECT_EQ(0, map.live_iterator_count());
 }
 
 TEST(IDMapTest, CopyIteratorOnRemovedEntry) {
@@ -243,33 +243,33 @@ TEST(IDMapTest, AssignIterator) {
   map.Add(&obj2);
   map.Add(&obj3);
 
-  EXPECT_EQ(0, map.iteration_depth());
+  EXPECT_EQ(0, map.live_iterator_count());
 
   {
     IDMap<TestObject*>::const_iterator iter1(&map);
-    EXPECT_EQ(1, map.iteration_depth());
+    EXPECT_EQ(1, map.live_iterator_count());
 
     {
       IDMap<TestObject*>::const_iterator iter2(&map);
-      EXPECT_EQ(2, map.iteration_depth());
+      EXPECT_EQ(2, map.live_iterator_count());
 
       iter2.Advance();
       ASSERT_NE(iter1.GetCurrentKey(), iter2.GetCurrentKey());
 
       // Assigning between two iterators on the same map leaves the map's
-      // iteration depth unchanged.
+      // live iterator count unchanged.
       iter1 = iter2;
-      EXPECT_EQ(2, map.iteration_depth());
+      EXPECT_EQ(2, map.live_iterator_count());
       EXPECT_EQ(iter2.GetCurrentKey(), iter1.GetCurrentKey());
       EXPECT_EQ(iter2.GetCurrentValue(), iter1.GetCurrentValue());
     }
 
-    EXPECT_EQ(1, map.iteration_depth());
+    EXPECT_EQ(1, map.live_iterator_count());
   }
 
-  // Make sure after destroying all iterators the map's iteration depth
+  // Make sure after destroying all iterators the map's live iterator count
   // returns to initial state.
-  EXPECT_EQ(0, map.iteration_depth());
+  EXPECT_EQ(0, map.live_iterator_count());
 }
 
 TEST(IDMapTest, AssignIteratorDifferentMap) {
@@ -287,7 +287,7 @@ TEST(IDMapTest, AssignIteratorDifferentMap) {
 
   {
     Iterator iter1(&map1);
-    EXPECT_EQ(1, map1.iteration_depth());
+    EXPECT_EQ(1, map1.live_iterator_count());
 
     // Defer deletion in `map1` while `iter1` is alive.
     map1.Remove(id1);
@@ -295,22 +295,22 @@ TEST(IDMapTest, AssignIteratorDifferentMap) {
 
     {
       Iterator iter2(&map2);
-      EXPECT_EQ(1, map2.iteration_depth());
+      EXPECT_EQ(1, map2.live_iterator_count());
 
-      // Reassigning `iter1` to `map2` should decrement `map1`'s depth to 0
-      // (triggering compaction) and increment `map2`'s depth.
+      // Reassigning `iter1` to `map2` should decrement `map1`'s count to 0
+      // (triggering compaction) and increment `map2`'s count.
       iter1 = iter2;
-      EXPECT_EQ(0, map1.iteration_depth());
+      EXPECT_EQ(0, map1.live_iterator_count());
       EXPECT_EQ(1, destruction_count1);
-      EXPECT_EQ(2, map2.iteration_depth());
+      EXPECT_EQ(2, map2.live_iterator_count());
       EXPECT_EQ(id2, iter1.GetCurrentKey());
       EXPECT_EQ(obj2_ptr, iter1.GetCurrentValue());
     }
 
-    EXPECT_EQ(1, map2.iteration_depth());
+    EXPECT_EQ(1, map2.live_iterator_count());
   }
 
-  EXPECT_EQ(0, map2.iteration_depth());
+  EXPECT_EQ(0, map2.live_iterator_count());
   EXPECT_EQ(0, destruction_count2);
 }
 
@@ -324,25 +324,25 @@ TEST(IDMapTest, SelfAssignIterator) {
 
   {
     Iterator iter(&map);
-    EXPECT_EQ(1, map.iteration_depth());
+    EXPECT_EQ(1, map.live_iterator_count());
 
     const int32_t removed_key = iter.GetCurrentKey();
     map.Remove(removed_key);
     EXPECT_EQ(0, destruction_count);
 
-    // Self-assignment must not drop `iteration_depth_` to 0 (which would
-    // compact `map` and invalidate `iter`) or leak depth.
+    // Self-assignment must not drop `live_iterator_count_` to 0 (which would
+    // compact `map` and invalidate `iter`) or leak a count.
     // Assign through a reference to avoid -Wself-assign-overloaded.
     auto& iter_ref = iter;
     iter = iter_ref;
-    EXPECT_EQ(1, map.iteration_depth());
+    EXPECT_EQ(1, map.live_iterator_count());
     EXPECT_EQ(0, destruction_count);
     EXPECT_FALSE(iter.IsAtEnd());
     EXPECT_EQ(removed_key, iter.GetCurrentKey());
     EXPECT_EQ(nullptr, iter.GetCurrentValue());
   }
 
-  EXPECT_EQ(0, map.iteration_depth());
+  EXPECT_EQ(0, map.live_iterator_count());
   EXPECT_EQ(1, destruction_count);
 }
 
