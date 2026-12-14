@@ -7,6 +7,16 @@ upstream {
     }
   }
 }
+upstream {
+  commit: "1727ca6384186876cb4a9a7f6676ad70bda49eaf"
+  not_valid_until: "2026-12-28T01:57:41Z"
+  artifacts {
+    git {
+      repository: "https://github.com/google/private-join-and-compute"
+      commit: "1727ca6384186876cb4a9a7f6676ad70bda49eaf"
+    }
+  }
+}
 stages {
   input {
     patch { copybara {} }
