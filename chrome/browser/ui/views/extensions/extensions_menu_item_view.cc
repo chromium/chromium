@@ -199,7 +199,15 @@ ExtensionMenuItemView::ExtensionMenuItemView(
   SetupContextMenuButton();
 }
 
-ExtensionMenuItemView::~ExtensionMenuItemView() = default;
+ExtensionMenuItemView::~ExtensionMenuItemView() {
+  primary_action_button_ = nullptr;
+  pin_button_ = nullptr;
+  context_menu_button_ = nullptr;
+  context_menu_controller_.reset();
+  // Destroy child views before `view_model_` is destroyed since
+  // `ExtensionsMenuButton` holds a raw_ptr to `view_model_`.
+  RemoveAllChildViews();
+}
 
 void ExtensionMenuItemView::UpdatePinButton(bool is_force_pinned,
                                             bool is_pinned) {

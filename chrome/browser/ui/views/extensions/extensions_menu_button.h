@@ -46,10 +46,10 @@ class ExtensionsMenuButton : public HoverButton {
   content::WebContents* GetCurrentWebContents() const;
   void ButtonPressed();
 
-  const raw_ptr<BrowserWindowInterface, DanglingUntriaged> browser_;
+  const raw_ptr<BrowserWindowInterface> browser_;
 
   // Responsible for executing the extension's actions.
-  const raw_ptr<ToolbarActionViewModel, DanglingUntriaged> model_;
+  const raw_ptr<ToolbarActionViewModel> model_;
 
   // Subscription to model updates.
   base::CallbackListSubscription model_subscription_;
