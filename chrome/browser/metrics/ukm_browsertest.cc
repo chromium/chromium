@@ -879,8 +879,8 @@ IN_PROC_BROWSER_TEST_F(UkmBrowserTest,
   // Check log contents.
   std::unique_ptr<ukm::Report> report = ukm_test_helper.GetUkmReport();
 
-  // Rounded from the 123456 we set earlier, to nearest hour.
-  EXPECT_EQ(122400, report->system_profile().install_date());
+  // Rounded down from the 123456 we set earlier to UTC day granularity.
+  EXPECT_EQ(86400, report->system_profile().install_date());
 
   ClosePlatformBrowser(browser);
 }
