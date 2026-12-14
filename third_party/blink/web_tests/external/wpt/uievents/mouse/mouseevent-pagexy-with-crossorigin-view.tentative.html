@@ -16,7 +16,8 @@
     margin: 0;
     padding: 0;
   }
-  #parent-spacer {
+  body {
+    /* Keep the parent scrollable while the iframes stay in the viewport. */
     width: 3000px;
     height: 3000px;
   }
@@ -26,7 +27,6 @@
   }
 </style>
 <body>
-<div id="parent-spacer"></div>
 <script>
 'use strict';
 
@@ -171,7 +171,7 @@ for (const { name, origin, frameId, sandbox } of OTHER_CROSS_ORIGIN_CASES) {
 }
 
 promise_test(async t => {
-  window.scrollTo(150, 250);
+  window.scrollTo(20, 20);
   t.add_cleanup(() => window.scrollTo(0, 0));
   assert_greater_than(window.scrollX, 0, 'parent should be scrolled horizontally');
   assert_greater_than(window.scrollY, 0, 'parent should be scrolled vertically');
