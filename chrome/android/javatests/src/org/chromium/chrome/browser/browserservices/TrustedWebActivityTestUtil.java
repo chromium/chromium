@@ -41,12 +41,15 @@ import java.util.concurrent.TimeoutException;
  * <p><b>UID and security-boundary limitations:</b> Because both {@link CustomTabsService} session
  * creation and the {@code ChromeLauncherActivity} launch intent originate inside Chrome's own
  * process and UID (bypassing any external client APK launcher activity), caller and session checks
- * run under Chrome's own UID rather than a separate client app UID. As a result, these helpers do
- * not exercise cross-UID {@code Binder.getCallingUid()} session ownership checks, cross-UID {@code
- * content://} URI grant validation, independent client task roots, or separate-package OS runtime
- * permission isolation (unless binding specifically to the {@code
- * org.chromium.chrome.tests.support} helper APK for bound {@code TrustedWebActivityService} IPC
- * tests).
+ * run under Chrome's own UID rather than a separate client app UID. As a result, these launch,
+ * session, and spoof helpers do not exercise cross-UID {@code Binder.getCallingUid()} session
+ * ownership checks, cross-UID {@code content://} URI grant validation, independent client task
+ * roots, or separate-package OS runtime permission isolation.
+ *
+ * <p><b>Cross-UID E2E tests:</b> Use {@code TwaCujTestRule}, {@code TwaCujIntegrationTest}, and
+ * {@code TwaCujSecurityIntegrationTest} for cross-UID launches, {@code content://} URI-grant
+ * checks, or live HTTPS Digital Asset Links verification. Those suites reuse only {@link
+ * #isTrustedWebActivity} and {@link #waitForCurrentPageVerifierToFinish} from this class.
  */
 public class TrustedWebActivityTestUtil {
     /** Waits till verification either succeeds or fails. */

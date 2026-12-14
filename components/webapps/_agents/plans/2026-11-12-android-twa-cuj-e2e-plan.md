@@ -3,8 +3,9 @@ id: 2026-11-12-android-twa-cuj-e2e
 title: 'Plan: Cross-UID Client-App TWA CUJ and Security E2E Tests'
 project: components/webapps
 author: dmurph@chromium.org
-status: in-progress
+status: completed
 date: '2026-11-12'
+completion_date: '2026-12-11'
 design_doc: ../designs/2026-11-12-android-twa-cuj-e2e-design.md
 bug: b:578656916
 ---
@@ -70,7 +71,7 @@ stack remains completely independent from the WebAPK stack
 - [x] **Milestone 1: Add cross-UID TWA helper APKs [2/N]**
 - [x] **Milestone 2: Add cross-UID TWA CUJ tests [3/N]**
 - [x] **Milestone 3: Add cross-UID TWA security tests [4/N]**
-- [ ] **Milestone 4: Update test guide for cross-UID TWA E2E [5/N]**
+- [x] **Milestone 4: Update test guide for cross-UID TWA E2E [5/N]**
 
 ## 4. Surprises & Discoveries
 
@@ -248,5 +249,19 @@ verified gotchas. Key insights include:
 
 ## 8. Outcomes & Retrospective
 
-The team will record retrospective outcomes here after the final milestone
-completes.
+1. **Delivered suites:** The team shipped three-UID TWA coverage across
+   `TwaCujIntegrationTest` (including [CL 6/N](https://crrev.com/c/8893073)
+   Desktop `window.open` tests) and `TwaCujSecurityIntegrationTest` (split
+   across CLs 4a through 4d).
+2. **Verified platform range:** `ConcurrentHttpsTestServer`, trampoline relaunch
+   guards, and Android 13+ data-less `ACTION_VIEW` and `ACTION_SEND` intent
+   filters stabilized both suites during verification across Android 13 through
+   Android 17 and Desktop Android.
+3. **Plan deviations:** Implementation extracted `TwaCujTestRule` from
+   `TwaCujIntegrationTest`, split `TwaTestContracts` (constants),
+   `TwaSessionClient`, and `TwaLaunchIntentBuilder` out of the helper activities
+   and providers in `javatests_twa/`, moved security tests into a separate
+   suite, and adapted spoof checks to single-use verified-data tokens.
+4. **Tracked follow-ups:** Separate follow-ups track cross-origin `blob:`
+   navigation exit, a `CurrentPageVerifier` status audit for CSP-sandboxed
+   pages, and Desktop `target="_blank"` `noopener` handling.

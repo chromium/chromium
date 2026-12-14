@@ -141,31 +141,62 @@ For more options and configuration details, see:
    ([`chrome/android/javatests/src/org/chromium/chrome/browser/browserservices/`](../../../chrome/android/javatests/src/org/chromium/chrome/browser/browserservices/)):
 
    - **What it can test**:
-     - **Post-launch TWA UI and navigation**: Standalone top-controls hiding
-       versus out-of-scope custom tab toolbar fallback, "Running in Chrome"
-       disclosures, orientation, edge-to-edge layout, text Web Share Target
-       navigation, and page verification state transitions.
-     - **Bound service delegation IPC**: Cross-UID service IPC against the
-       lightweight helper service APK (`org.chromium.chrome.tests.support`),
-       including
-       [`permissiondelegation/`](../../../chrome/android/javatests/src/org/chromium/chrome/browser/browserservices/permissiondelegation/)
-       and
-       [`digitalgoods/`](../../../chrome/android/javatests/src/org/chromium/chrome/browser/browserservices/digitalgoods/).
-     - **App Links verification queries**: `PackageManager` App Links checks.
+     - **Cross-UID client launch**: `chrome_public_test_apk` pre-installs
+       `JavatestsTwa.apk` (`org.chromium.twa.test`) and
+       `JavatestsTwaThirdParty.apk` (`org.chromium.twa.thirdparty`) from
+       [`chrome/test/android/javatests_twa/`](../../../chrome/test/android/javatests_twa/).
+       `TwaCujTestRule`, `TwaCujIntegrationTest`, and
+       `TwaCujSecurityIntegrationTest` launch `TestTwaLauncherActivity` in a
+       separate UID to bind Chrome `CustomTabsService` and send real cross-UID
+       intents.
+     - **Live Digital Asset Links and App Links checks**: Tests serve real
+       `/.well-known/assetlinks.json` statements that match the test TWA
+       certificate. Chrome verifies those statements over HTTPS to enable
+       verified TWA mode and service delegation. Suites also verify
+       `PackageManager` App Links queries.
+     - **Post-launch TWA UI and navigation**: Tests verify standalone,
+       minimal-UI, immersive, and window-controls-overlay display modes, plus
+       launch handler modes. Desktop tests verify `window.open` and springboard
+       reparenting for manifest-excluded paths. Suites also verify out-of-scope
+       toolbar fallback, "Running in Chrome" disclosures, orientation, and
+       edge-to-edge layout.
+     - **Cross-UID file delivery and share targets**: The third-UID helper
+       stages files in a private provider and shares them through the TWA client
+       to Chrome. Tests verify read grants, write grants, and multipart POST
+       uploads. They also verify `launchQueue` suppression on CSP-sandboxed
+       opaque origins and out-of-scope redirects.
+     - **Bound service delegation IPC**: Chrome binds across UIDs to
+       `org.chromium.twa.test` (`TestTwaDelegationService`) for extra-command
+       IPC after live DAL checks. Chrome binds to
+       `org.chromium.chrome.tests.support` (`TestTrustedWebActivityService`) for
+       permissions
+       ([`permissiondelegation/`](../../../chrome/android/javatests/src/org/chromium/chrome/browser/browserservices/permissiondelegation/)),
+       notifications, contacts, and digital goods
+       ([`digitalgoods/`](../../../chrome/android/javatests/src/org/chromium/chrome/browser/browserservices/digitalgoods/)).
+     - **Cross-UID security boundaries**: Tests verify unexported
+       `CustomTabActivity` and `TranslucentCustomTabActivity` isolation,
+       stripped spoofed verified-data tokens, and confused-deputy filtering of
+       ungranted URIs. They also verify blocked Chrome internal `FileProvider`
+       URIs (including numeric `user@authority` variants) and rejected `file://`
+       and schemeless POSIX paths. Navigation checks verify toolbar fallback for
+       unverified origins and `data:` URLs. Out-of-scope `target="_blank"` links
+       with `rel="opener"` open a browser tab on Desktop and trigger toolbar
+       fallback on phones and tablets.
    - **What it cannot test**:
-     - **Separate non-Chrome client app launch and identity**: Launching a TWA
-       from an independent third-party client APK and UID. TWA activity tests
-       originate inside Chrome's own package and UID (bypassing any external
-       client APK launcher) and spoof Digital Asset Links verification in
-       memory, while the `org.chromium.chrome.tests.support` helper APK only
-       provides bound test services and a deep-link resolution stub (with no TWA
-       launcher activity).
-     - **Cross-UID intent, session, and URI security boundaries**: Real external
-       app intent dispatch, cross-UID session ownership, and cross-UID content
-       URI permission grants on shared or opened files.
-     - **Third-party runtime permission and task isolation**: Separate-package
-       OS runtime permission isolation, independent client task roots and back
-       stacks, and live Digital Asset Links network fetches.
+     - **Play Store installs and release keys**: The harness pre-installs helper
+       APKs signed with local debug keys. Production Play Store signatures and
+       OS installers stay out of scope.
+     - **Live network DNS, public CA TLS, and remote Digital Asset Links**:
+       Tests run with local host resolver rules, `MockCertVerifierRuleAndroid`,
+       and local HTTPS servers. Live DNS lookups, public CA certificate checks,
+       and remote asset-link servers stay out of scope.
+     - **Host-browser selection**: The test client binds directly to
+       `org.chromium.chrome.tests`. Tests bypass production host-browser
+       selection (such as `TwaProviderPicker` in `android-browser-helper`).
+     - **Third-party OS runtime permission isolation**: `JavatestsTwa.apk`
+       declares no runtime permissions. OS runtime permission delegation relies
+       on `TestTrustedWebActivityService` stubs in
+       `org.chromium.chrome.tests.support`.
 
 3. **Auto-Minted TWAs**
    ([`chrome/android/javatests/src/org/chromium/chrome/browser/webapps/`](../../../chrome/android/javatests/src/org/chromium/chrome/browser/webapps/)):

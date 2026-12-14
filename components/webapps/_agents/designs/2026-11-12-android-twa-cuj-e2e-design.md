@@ -3,8 +3,9 @@ id: 2026-11-12-android-twa-cuj-e2e
 title: 'Design: Cross-UID Client-App TWA CUJ and Security E2E Tests'
 project: components/webapps
 author: dmurph@chromium.org
-status: draft
+status: implemented
 date: '2026-11-12'
+completion_date: '2026-12-11'
 bug: b:578656916
 ---
 
@@ -463,5 +464,25 @@ flowchart TD
 
 ## 10. Implementation Retrospective
 
-_(When `status` becomes `"implemented"`, record key architectural lessons and
-differences from the initial design here.)_
+1. **Shared rule and helper contracts:** Implementation extracted
+   `TwaCujTestRule` from the initial single-file `TwaCujIntegrationTest` sketch,
+   while `TwaTestContracts`, `TwaSessionClient`, and `TwaLaunchIntentBuilder`
+   were split out of `TestTwaLauncherActivity` and `TestTwaControlProvider` in
+   `javatests_twa/`.
+2. **Suite split and Desktop `window.open` coverage:** Security tests moved into
+   a dedicated `TwaCujSecurityIntegrationTest` suite split across four focused
+   CLs (4a through 4d). Desktop `window.open` and springboard path-exclusion
+   tests joined `TwaCujIntegrationTest` in
+   [CL 6/N](https://crrev.com/c/8893073).
+3. **Token-based verified-data checks:** Spoof tests adapted from raw
+   `EXTRA_VERIFIED_*` bundles to single-use in-process `EXTRA_VERIFIED_*_TOKEN`
+   verification after the [verified-data token CL](https://crrev.com/c/8895593).
+4. **Cross-version and Desktop stability:** `ConcurrentHttpsTestServer`,
+   data-less `ACTION_VIEW` and `ACTION_SEND` intent filters for Android 13+, and
+   translucent trampoline relaunch guards stabilized the suites across Android
+   13 through Android 17 and Desktop Android.
+5. **Tracked follow-ups:** Code reviews surfaced three follow-ups tracked
+   separately. Those cover cross-origin `blob:` navigation exit (independent of
+   `data:` `ConnectionSecurityLevel.WARNING` fallback), a `CurrentPageVerifier`
+   status audit for CSP-sandboxed pages, and Desktop `target="_blank"`
+   `noopener` handling.
