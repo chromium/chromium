@@ -49,6 +49,7 @@ source_set("browser_tests") {
     "//content/test:browsertest_support",
     "//content/test:test_support",
     "//mojo/public/cpp/bindings",
+    "//mojo/public/cpp/test_support:test_utils",
     "//net:test_support",
     "//testing/gmock",
     "//testing/gtest",

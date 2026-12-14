@@ -125,8 +125,13 @@ class JsCommunicationHost : public content::WebContentsObserver {
 
  private:
   class JsToBrowserMessagingList;
+  struct FrameJsObjects;
   void NotifyFrameForWebMessageListener(
       content::RenderFrameHost* render_frame_host);
+  void OnJsObjectsInstalled(content::GlobalRenderFrameHostId frame_id,
+                            JsToBrowserMessagingList* list);
+  void OnJsObjectsDropped(content::GlobalRenderFrameHostId frame_id,
+                          JsToBrowserMessagingList* list);
   void NotifyFrameForAllPersistentJavaScripts(
       content::RenderFrameHost* render_frame_host);
   void NotifyFrameForPersistentJavaScript(
@@ -139,8 +144,7 @@ class JsCommunicationHost : public content::WebContentsObserver {
   int32_t next_script_id_ = 0;
   std::vector<JavaScriptExecutable> sticky_scripts_;
   std::vector<std::unique_ptr<JsObject>> js_objects_;
-  std::map<content::GlobalRenderFrameHostId,
-           std::unique_ptr<JsToBrowserMessagingList>>
+  std::map<content::GlobalRenderFrameHostId, std::unique_ptr<FrameJsObjects>>
       js_to_browser_messagings_;
   bool has_navigation_listener_ = false;
 };

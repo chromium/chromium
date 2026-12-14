@@ -251,12 +251,12 @@ public class JsJavaInteractionTest extends AwParameterizedTest {
         addWebMessageListenerOnUiThread(mAwContents, JS_OBJECT_NAME, new String[] {"*"}, mListener);
 
         loadUrlFromPath(POST_MESSAGE_REPLY_HTML);
-        mListener.waitForOnPostMessage();
+        JsReplyProxy replyProxy = mListener.waitForOnPostMessage().mReplyProxy;
 
         addWebMessageListenerOnUiThread(
                 mAwContents, JS_OBJECT_NAME_2, new String[] {"*"}, new TestWebMessageListener());
 
-        assertListenerWorksInBothDirections();
+        assertListenerWorksInBothDirections(replyProxy);
     }
 
     @Test
@@ -269,27 +269,202 @@ public class JsJavaInteractionTest extends AwParameterizedTest {
                 mAwContents, JS_OBJECT_NAME_2, new String[] {"*"}, new TestWebMessageListener());
 
         loadUrlFromPath(POST_MESSAGE_REPLY_HTML);
-        mListener.waitForOnPostMessage();
+        JsReplyProxy replyProxy = mListener.waitForOnPostMessage().mReplyProxy;
 
         removeWebMessageListenerOnUiThread(mAwContents, JS_OBJECT_NAME_2);
 
-        assertListenerWorksInBothDirections();
+        assertListenerWorksInBothDirections(replyProxy);
     }
 
-    private void assertListenerWorksInBothDirections() throws Throwable {
+    private void assertListenerWorksInBothDirections(JsReplyProxy replyProxy) throws Throwable {
         // From the page to the app.
         mActivityTestRule.executeJavaScriptAndWaitForResult(
                 mAwContents, mContentsClient, JS_OBJECT_NAME + ".postMessage('" + HELLO + "');");
         TestWebMessageListener.Data data = mListener.waitForOnPostMessage();
         Assert.assertEquals(HELLO, data.getAsString());
+        Assert.assertSame(replyProxy, data.mReplyProxy);
 
         // From the app to the page: the page sets its title to the message it receives.
         final OnReceivedTitleHelper onReceivedTitleHelper =
                 mContentsClient.getOnReceivedTitleHelper();
         final int titleCallCount = onReceivedTitleHelper.getCallCount();
-        data.mReplyProxy.postMessage(new MessagePayload(NEW_TITLE));
+        replyProxy.postMessage(new MessagePayload(NEW_TITLE));
         onReceivedTitleHelper.waitForCallback(titleCallCount);
         Assert.assertEquals(NEW_TITLE, onReceivedTitleHelper.getTitle());
+
+        Assert.assertTrue(mListener.hasNoMoreOnPostMessage());
+    }
+
+    @Test
+    @MediumTest
+    @Feature({"AndroidWebView", "JsJavaInteraction"})
+    public void testRemoveAndAddWebMessageListenerAgain_currentPageDoesNotReachNewListener()
+            throws Throwable {
+        // Receives the last message posted, to know when the earlier ones were handled.
+        TestWebMessageListener markerListener = new TestWebMessageListener();
+        addWebMessageListenerOnUiThread(mAwContents, JS_OBJECT_NAME, new String[] {"*"}, mListener);
+        addWebMessageListenerOnUiThread(
+                mAwContents, JS_OBJECT_NAME_2, new String[] {"*"}, markerListener);
+
+        loadUrlFromPath(POST_MESSAGE_SIMPLE_HTML);
+        mListener.waitForOnPostMessage();
+
+        TestWebMessageListener newListener = new TestWebMessageListener();
+        removeWebMessageListenerOnUiThread(mAwContents, JS_OBJECT_NAME);
+        addWebMessageListenerOnUiThread(
+                mAwContents, JS_OBJECT_NAME, new String[] {"*"}, newListener);
+
+        mActivityTestRule.executeJavaScriptAndWaitForResult(
+                mAwContents,
+                mContentsClient,
+                JS_OBJECT_NAME
+                        + ".postMessage('"
+                        + HELLO
+                        + "');"
+                        + JS_OBJECT_NAME_2
+                        + ".postMessage('"
+                        + HELLO
+                        + "');");
+        markerListener.waitForOnPostMessage();
+        Assert.assertTrue(mListener.hasNoMoreOnPostMessage());
+        Assert.assertTrue(newListener.hasNoMoreOnPostMessage());
+
+        // The next page gets the object of the new listener.
+        loadUrlFromPath(POST_MESSAGE_SIMPLE_HTML);
+        Assert.assertEquals(HELLO, newListener.waitForOnPostMessage().getAsString());
+        Assert.assertTrue(mListener.hasNoMoreOnPostMessage());
+    }
+
+    @Test
+    @MediumTest
+    @Feature({"AndroidWebView", "JsJavaInteraction"})
+    public void testAddAndRemoveWebMessageListenersAfterPageLoad_nextPageUsesLastListeners()
+            throws Throwable {
+        addWebMessageListenerOnUiThread(mAwContents, JS_OBJECT_NAME, new String[] {"*"}, mListener);
+
+        loadUrlFromPath(POST_MESSAGE_REPLY_HTML);
+        JsReplyProxy replyProxy = mListener.waitForOnPostMessage().mReplyProxy;
+
+        TestWebMessageListener removedListener = new TestWebMessageListener();
+        TestWebMessageListener lastListener = new TestWebMessageListener();
+        addWebMessageListenerOnUiThread(
+                mAwContents, JS_OBJECT_NAME_2, new String[] {"*"}, removedListener);
+        removeWebMessageListenerOnUiThread(mAwContents, JS_OBJECT_NAME_2);
+        addWebMessageListenerOnUiThread(
+                mAwContents, JS_OBJECT_NAME_2, new String[] {"*"}, lastListener);
+
+        Assert.assertFalse(
+                hasJavaScriptObject(
+                        JS_OBJECT_NAME_2, mActivityTestRule, mAwContents, mContentsClient));
+        assertListenerWorksInBothDirections(replyProxy);
+
+        loadUrlFromPath(POST_MESSAGE_SIMPLE_HTML);
+        Assert.assertEquals(HELLO, mListener.waitForOnPostMessage().getAsString());
+        mActivityTestRule.executeJavaScriptAndWaitForResult(
+                mAwContents, mContentsClient, JS_OBJECT_NAME_2 + ".postMessage('" + HELLO + "');");
+        Assert.assertEquals(HELLO, lastListener.waitForOnPostMessage().getAsString());
+        Assert.assertTrue(removedListener.hasNoMoreOnPostMessage());
+    }
+
+    @Test
+    @MediumTest
+    @Feature({"AndroidWebView", "JsJavaInteraction"})
+    public void testAddWebMessageListenerAfterPageLoad_existingListenerKeepsWorkingInIframe()
+            throws Throwable {
+        addWebMessageListenerOnUiThread(mAwContents, JS_OBJECT_NAME, new String[] {"*"}, mListener);
+
+        loadUrlFromPath(HELLO_WORLD_HTML);
+        mActivityTestRule.executeJavaScriptAndWaitForResult(
+                mAwContents,
+                mContentsClient,
+                "var frame = document.createElement('iframe');"
+                        + "frame.src = '"
+                        + mTestServer.getURL(POST_MESSAGE_REPLY_HTML)
+                        + "';"
+                        + "document.body.appendChild(frame);");
+        TestWebMessageListener.Data data = mListener.waitForOnPostMessage();
+        Assert.assertFalse(data.mIsMainFrame);
+
+        addWebMessageListenerOnUiThread(
+                mAwContents, JS_OBJECT_NAME_2, new String[] {"*"}, new TestWebMessageListener());
+
+        // From the iframe to the app.
+        mActivityTestRule.executeJavaScriptAndWaitForResult(
+                mAwContents,
+                mContentsClient,
+                "frames[0]." + JS_OBJECT_NAME + ".postMessage('" + HELLO + "');");
+        Assert.assertEquals(HELLO, mListener.waitForOnPostMessage().getAsString());
+
+        // From the app to the iframe: the iframe sets its title to the message it receives.
+        data.mReplyProxy.postMessage(new MessagePayload(NEW_TITLE));
+        AwActivityTestRule.pollInstrumentationThread(
+                () ->
+                        ("\"" + NEW_TITLE + "\"")
+                                .equals(
+                                        mActivityTestRule.executeJavaScriptAndWaitForResult(
+                                                mAwContents,
+                                                mContentsClient,
+                                                "frames[0].document.title")));
+
+        // The next document of the iframe gets the new object, the main frame does not.
+        mActivityTestRule.executeJavaScriptAndWaitForResult(
+                mAwContents,
+                mContentsClient,
+                "frames[0].location.href = '"
+                        + mTestServer.getURL(POST_MESSAGE_SIMPLE_HTML)
+                        + "';");
+        Assert.assertEquals(HELLO, mListener.waitForOnPostMessage().getAsString());
+        Assert.assertEquals(
+                "\"object\"",
+                mActivityTestRule.executeJavaScriptAndWaitForResult(
+                        mAwContents, mContentsClient, "typeof frames[0]." + JS_OBJECT_NAME_2));
+        Assert.assertFalse(
+                hasJavaScriptObject(
+                        JS_OBJECT_NAME_2, mActivityTestRule, mAwContents, mContentsClient));
+    }
+
+    @Test
+    @MediumTest
+    @Feature({"AndroidWebView", "JsJavaInteraction"})
+    public void testPostMessageFromInitialEmptyDocument() throws Throwable {
+        addWebMessageListenerOnUiThread(mAwContents, JS_OBJECT_NAME, new String[] {"*"}, mListener);
+
+        // Nothing was loaded, the main frame is on its initial empty document.
+        mActivityTestRule.executeJavaScriptAndWaitForResult(
+                mAwContents, mContentsClient, JS_OBJECT_NAME + ".postMessage('" + HELLO + "');");
+        TestWebMessageListener.Data data = mListener.waitForOnPostMessage();
+        Assert.assertEquals(HELLO, data.getAsString());
+        Assert.assertTrue(data.mIsMainFrame);
+
+        loadUrlFromPath(POST_MESSAGE_SIMPLE_HTML);
+        Assert.assertEquals(HELLO, mListener.waitForOnPostMessage().getAsString());
+
+        Assert.assertTrue(mListener.hasNoMoreOnPostMessage());
+    }
+
+    @Test
+    @MediumTest
+    @Feature({"AndroidWebView", "JsJavaInteraction"})
+    public void testPostMessageAfterFirstNavigationOfIframe() throws Throwable {
+        addWebMessageListenerOnUiThread(mAwContents, JS_OBJECT_NAME, new String[] {"*"}, mListener);
+
+        loadUrlFromPath(HELLO_WORLD_HTML);
+        // An iframe without a src stays on its initial empty document.
+        mActivityTestRule.executeJavaScriptAndWaitForResult(
+                mAwContents,
+                mContentsClient,
+                "var frame = document.createElement('iframe');"
+                        + "document.body.appendChild(frame);");
+        // The navigation is same-origin, so it reuses the window.
+        mActivityTestRule.executeJavaScriptAndWaitForResult(
+                mAwContents,
+                mContentsClient,
+                "frames[0].location.href = '"
+                        + mTestServer.getURL(POST_MESSAGE_SIMPLE_HTML)
+                        + "';");
+        TestWebMessageListener.Data data = mListener.waitForOnPostMessage();
+        Assert.assertEquals(HELLO, data.getAsString());
+        Assert.assertFalse(data.mIsMainFrame);
 
         Assert.assertTrue(mListener.hasNoMoreOnPostMessage());
     }

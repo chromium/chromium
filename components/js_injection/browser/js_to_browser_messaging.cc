@@ -284,8 +284,9 @@ void JsToBrowserMessaging::PostMessage(
   }
 
   if (!reply_proxy_) {
-    // Create the reply_proxy_ before using it.
-    SetBrowserToJsMessaging({});
+    mojo::ReportBadMessage(
+        "PostMessage received before OnWindowObjectCleared.");
+    return;
   }
   reply_proxy_->EnsureBrowserToJsMessaging();
 

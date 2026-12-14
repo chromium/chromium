@@ -72,7 +72,13 @@ class JsCommunication
   using JsObjectMap = base::flat_map<
       int32_t,
       base::flat_map<std::u16string, std::unique_ptr<JsObjectInfo>>>;
+  // The objects installed in the current document.
   JsObjectMap js_objects_;
+
+  // The last set received from the browser and its client, until the next
+  // document installs them.
+  std::optional<JsObjectMap> pending_js_objects_;
+  mojo::PendingAssociatedRemote<mojom::JsObjectsClient> pending_client_;
 
   // In some cases DidClearWindowObject will be called twice in a row, we need
   // to prevent doing multiple injection in that case.

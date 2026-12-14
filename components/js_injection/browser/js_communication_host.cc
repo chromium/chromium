@@ -4,7 +4,12 @@
 
 #include "components/js_injection/browser/js_communication_host.h"
 
+#include <algorithm>
+#include <iterator>
+#include <vector>
+
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/function_ref.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/utf_string_conversions.h"
@@ -108,12 +113,20 @@ JsCommunicationHost::AddScriptResult::~AddScriptResult() = default;
 class JsCommunicationHost::JsToBrowserMessagingList
     : public mojom::JsObjectsClient {
  public:
+  using ListCallback = base::OnceCallback<void(JsToBrowserMessagingList*)>;
+
   JsToBrowserMessagingList(
       std::map<std::pair<std::u16string, int32_t>,
                std::unique_ptr<JsToBrowserMessaging>> js_to_browser_messagings,
-      mojo::PendingAssociatedReceiver<mojom::JsObjectsClient> receiver)
+      mojo::PendingAssociatedReceiver<mojom::JsObjectsClient> receiver,
+      ListCallback installed_callback,
+      ListCallback dropped_callback)
       : js_to_browser_messagings_(std::move(js_to_browser_messagings)),
-        receiver_(this, std::move(receiver)) {}
+        receiver_(this, std::move(receiver)),
+        installed_callback_(std::move(installed_callback)) {
+    receiver_.set_disconnect_handler(
+        base::BindOnce(std::move(dropped_callback), base::Unretained(this)));
+  }
 
   // mojom::JsObjectsClient:
   void OnWindowObjectCleared() override {
@@ -121,6 +134,17 @@ class JsCommunicationHost::JsToBrowserMessagingList
       // Send an empty remote here. The remote will be bound lazily when needed.
       kv.second->SetBrowserToJsMessaging({});
     }
+    // This is called for every document that uses this set, but only the
+    // first call changes which set the frame uses.
+    if (installed_callback_) {
+      std::move(installed_callback_).Run(this);
+    }
+  }
+
+  std::unique_ptr<JsToBrowserMessaging> Remove(const std::u16string& name,
+                                               int32_t world_id) {
+    auto node = js_to_browser_messagings_.extract({name, world_id});
+    return node.empty() ? nullptr : std::move(node.mapped());
   }
 
   const std::map<std::pair<std::u16string, int32_t>,
@@ -130,10 +154,22 @@ class JsCommunicationHost::JsToBrowserMessagingList
   }
 
  private:
-  const std::map<std::pair<std::u16string, int32_t>,
-                 std::unique_ptr<JsToBrowserMessaging>>
+  std::map<std::pair<std::u16string, int32_t>,
+           std::unique_ptr<JsToBrowserMessaging>>
       js_to_browser_messagings_;
   mojo::AssociatedReceiver<mojom::JsObjectsClient> receiver_;
+  ListCallback installed_callback_;
+};
+
+// The sets of JS objects of a frame. A document keeps the set it was created
+// with; a set sent later is installed in the next document.
+struct JsCommunicationHost::FrameJsObjects {
+  // The set used by the current document, if it reported one.
+  std::unique_ptr<JsToBrowserMessagingList> active;
+
+  // Sets the renderer has not reported as installed or dropped yet, oldest
+  // first.
+  std::vector<std::unique_ptr<JsToBrowserMessagingList>> pending;
 };
 
 JsCommunicationHost::JsCommunicationHost(content::WebContents* web_contents)
@@ -256,6 +292,19 @@ void JsCommunicationHost::RemoveWebMessageHostFactory(
     if ((*iterator)->name == js_object_name &&
         (*iterator)->world_id == world_identifier) {
       js_objects_.erase(iterator);
+      // Documents that use this listener lose it immediately. Its objects are
+      // destroyed after the loop, as this can run embedder code.
+      std::vector<std::unique_ptr<JsToBrowserMessaging>> removed;
+      for (auto& [frame_id, frame_js_objects] : js_to_browser_messagings_) {
+        if (frame_js_objects->active) {
+          removed.push_back(frame_js_objects->active->Remove(js_object_name,
+                                                             world_identifier));
+        }
+        for (auto& list : frame_js_objects->pending) {
+          removed.push_back(list->Remove(js_object_name, world_identifier));
+        }
+      }
+      removed.clear();
       if (base::FeatureList::IsEnabled(
               features::kWebMessageListenerRemoveEvictsBfCache)) {
         web_contents()->GetController().GetBackForwardCache().Flush(
@@ -312,7 +361,10 @@ void JsCommunicationHost::RenderFrameHostStateChanged(
   using LifecycleState = content::RenderFrameHost::LifecycleState;
   if (old_state == LifecycleState::kPrerendering &&
       new_state == LifecycleState::kActive) {
-    for (auto& kv : iter->second->js_to_browser_messagings()) {
+    if (!iter->second->active) {
+      return;
+    }
+    for (auto& kv : iter->second->active->js_to_browser_messagings()) {
       kv.second->OnRenderFrameHostActivated();
     }
   }
@@ -370,11 +422,71 @@ void JsCommunicationHost::NotifyFrameForWebMessageListener(
         js_object->allowed_origin_rules, js_object->world_id));
   }
   mojo::PendingAssociatedRemote<mojom::JsObjectsClient> client;
-  js_to_browser_messagings_[render_frame_host->GetGlobalId()] =
-      std::make_unique<JsToBrowserMessagingList>(
-          std::move(js_to_browser_messagings),
-          client.InitWithNewEndpointAndPassReceiver());
+  const content::GlobalRenderFrameHostId frame_id =
+      render_frame_host->GetGlobalId();
+  auto [iter, inserted] = js_to_browser_messagings_.try_emplace(frame_id);
+  if (inserted) {
+    iter->second = std::make_unique<FrameJsObjects>();
+  }
+  // The lists are owned by `this`, so they cannot outlive it.
+  iter->second->pending.push_back(std::make_unique<JsToBrowserMessagingList>(
+      std::move(js_to_browser_messagings),
+      client.InitWithNewEndpointAndPassReceiver(),
+      base::BindOnce(&JsCommunicationHost::OnJsObjectsInstalled,
+                     base::Unretained(this), frame_id),
+      base::BindOnce(&JsCommunicationHost::OnJsObjectsDropped,
+                     base::Unretained(this), frame_id)));
   configurator_remote->SetJsObjects(std::move(js_objects), std::move(client));
+}
+
+void JsCommunicationHost::OnJsObjectsInstalled(
+    content::GlobalRenderFrameHostId frame_id,
+    JsToBrowserMessagingList* list) {
+  auto iter = js_to_browser_messagings_.find(frame_id);
+  if (iter == js_to_browser_messagings_.end()) {
+    return;
+  }
+  FrameJsObjects& frame_js_objects = *iter->second;
+  std::vector<std::unique_ptr<JsToBrowserMessagingList>>& pending =
+      frame_js_objects.pending;
+  auto pending_iter = std::ranges::find(
+      pending, list, &std::unique_ptr<JsToBrowserMessagingList>::get);
+  if (pending_iter == pending.end()) {
+    return;
+  }
+
+  // A new document uses `list`; older sets were never installed. The lists it
+  // replaces are destroyed last, as this can run embedder code.
+  std::vector<std::unique_ptr<JsToBrowserMessagingList>> replaced;
+  replaced.push_back(std::move(frame_js_objects.active));
+  frame_js_objects.active = std::move(*pending_iter);
+  std::move(pending.begin(), pending_iter, std::back_inserter(replaced));
+  pending.erase(pending.begin(), pending_iter + 1);
+}
+
+void JsCommunicationHost::OnJsObjectsDropped(
+    content::GlobalRenderFrameHostId frame_id,
+    JsToBrowserMessagingList* list) {
+  auto iter = js_to_browser_messagings_.find(frame_id);
+  if (iter == js_to_browser_messagings_.end()) {
+    return;
+  }
+  FrameJsObjects& frame_js_objects = *iter->second;
+  // Destroyed last, as this can run embedder code.
+  std::unique_ptr<JsToBrowserMessagingList> dropped;
+  if (frame_js_objects.active.get() == list) {
+    dropped = std::move(frame_js_objects.active);
+    return;
+  }
+  std::vector<std::unique_ptr<JsToBrowserMessagingList>>& pending =
+      frame_js_objects.pending;
+  auto pending_iter = std::ranges::find(
+      pending, list, &std::unique_ptr<JsToBrowserMessagingList>::get);
+  if (pending_iter == pending.end()) {
+    return;
+  }
+  dropped = std::move(*pending_iter);
+  pending.erase(pending_iter);
 }
 
 void JsCommunicationHost::PrimaryPageChanged(content::Page& page) {
