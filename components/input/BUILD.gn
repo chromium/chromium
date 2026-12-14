@@ -139,7 +139,6 @@ component("input") {
     ]
     deps += [
       "//components/input/android:jni_headers",
-      "//gpu/config",
       "//ui/events:motionevent_jni_headers",
     ]
   }
