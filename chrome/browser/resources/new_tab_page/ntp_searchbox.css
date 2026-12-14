@@ -6,7 +6,8 @@
  * #type=style-lit
  * #import=chrome://resources/cr_elements/cr_icons_lit.css.js
  * #import=chrome://resources/cr_components/composebox/composebox_shared_style.css.js
- * #include=cr-icons-lit composebox-shared-style
+ * #import=./ntp_searchbox_shared_style.css.js
+ * #include=cr-icons-lit composebox-shared-style ntp-searchbox-shared-style
  * #css_wrapper_metadata_end */
 
 :host {
@@ -20,9 +21,6 @@
   --cr-searchbox-voice-search-button-width: 0px;
   --cr-compose-button-width: 104px;
   --cr-searchbox-icon-spacing: 11px;
-  /* NTP realbox context menu stays on a light surface in dark mode. */
-  --cr-composebox-ptm-tool-light-display: inline;
-  --cr-composebox-ptm-tool-dark-display: none;
   border-radius: var(--cr-searchbox-border-radius);
   font-size: var(--cr-searchbox-font-size, 16px);
   height: var(--cr-searchbox-height);
@@ -59,11 +57,11 @@
 }
 
 :host-context([energy-effect-enabled_][energy-effect-variant_='energy-effect-darker-shadow']) {
-  --cr-searchbox-shadow: 0 4px 18px -2px rgba(60, 64, 67, 0.20);
+  --cr-searchbox-shadow: var(--ntp-energy-effect-shadow-darker);
 }
 
 :host-context([energy-effect-enabled_][energy-effect-variant_='energy-effect-fusebox']) {
-  --cr-searchbox-shadow: 0 2px 6px 0 rgba(60, 64, 67, 0.16);
+  --cr-searchbox-shadow: var(--ntp-energy-effect-shadow-fusebox);
 }
 
 :host([searchbox-voice-search-enabled_]) {
@@ -269,11 +267,11 @@ cr-searchbox-input::part(searchbox-input) {
 }
 
 :host-context([energy-effect-enabled_]):host([ntp-realbox-next-enabled]) {
-  --cr-searchbox-border: 1px solid #DADCE0;
+  --cr-searchbox-border: 1px solid var(--ntp-energy-effect-border-color);
 }
 
 :host-context([energy-effect-enabled_][energy-effect-variant_='pre-energy-effect-with-border']):host([ntp-realbox-next-enabled]) {
-  --cr-searchbox-border: 1px solid #CCCFD9;
+  --cr-searchbox-border: 1px solid var(--ntp-pre-energy-effect-border-color);
 }
 
 cr-searchbox-dropdown::part(dropdown-content) {

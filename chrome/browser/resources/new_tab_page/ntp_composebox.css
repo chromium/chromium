@@ -7,7 +7,8 @@
  * #import=chrome://resources/cr_elements/cr_icons_lit.css.js
  * #import=chrome://resources/cr_components/composebox/composebox.css.js
  * #import=chrome://resources/cr_components/composebox/composebox_shared_style.css.js
- * #include=cr-icons-lit composebox composebox-shared-style
+ * #import=./ntp_searchbox_shared_style.css.js
+ * #include=cr-icons-lit composebox composebox-shared-style ntp-searchbox-shared-style
  * #css_wrapper_metadata_end */
 
 :host {
@@ -30,9 +31,6 @@
   --cr-composebox-entrypoint-icon-animation-delay: 250ms;
   --cr-composebox-font-size: var(--cr-composebox-custom-font-size, 16px);
   --cr-composebox-max-height: none;
-  /* NTP composebox stays on a light surface in dark mode. */
-  --cr-composebox-ptm-tool-light-display: inline;
-  --cr-composebox-ptm-tool-dark-display: none;
   --input-bottom-spacing: 12px;
   --ntp-composebox-carousel-padding-block-end: 2px;
   --ntp-composebox-carousel-inner-margin-block-end: 2px;
@@ -313,20 +311,21 @@ cr-composebox-file-carousel::part(thumbnail) {
 }
 
 :host-context([energy-effect-enabled_][energy-effect-variant_='energy-effect-darker-shadow']) {
-  --box-shadow-energy-effect: 0 4px 18px -2px rgba(60, 64, 67, 0.20);
+  --box-shadow-energy-effect: var(--ntp-energy-effect-shadow-darker);
 }
 
 :host-context([energy-effect-enabled_][energy-effect-variant_='pre-energy-effect-with-border']) {
   --box-shadow-energy-effect: var(--cr-searchbox-shadow);
-  --color-composebox-input-plate-outline: #CCCFD9;
+  --color-composebox-input-plate-outline:
+      var(--ntp-pre-energy-effect-border-color);
 }
 
 :host-context([energy-effect-enabled_][energy-effect-variant_='energy-effect-fusebox']) {
-  --box-shadow-energy-effect: 0 2px 6px 0 rgba(60, 64, 67, 0.16);
+  --box-shadow-energy-effect: var(--ntp-energy-effect-shadow-fusebox);
 }
 
 :host-context([energy-effect-enabled_]:not([energy-effect-variant_='pre-energy-effect-with-border'])) {
-  --color-composebox-input-plate-outline: #DADCE0;
+  --color-composebox-input-plate-outline: var(--ntp-energy-effect-border-color);
 }
 
 :host([energy-effect-animation-enabled]) {

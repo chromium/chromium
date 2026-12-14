@@ -6888,19 +6888,72 @@ suite('NewTabPageAppTest', () => {
   });
 
   suite('EnergyEffectVariant', () => {
-    ['energy-effect-original',
-     'energy-effect-darker-shadow',
-     'pre-energy-effect-with-border',
-     'energy-effect-fusebox',
-    ]
-        .forEach(
-            (variant) => test(`reflects ${variant} to attribute`, async () => {
-              loadTimeData.overrideValues({
-                energyEffectVariant: variant,
-              });
-              await recreateApp();
-              assertEquals(variant, app.getAttribute('energy-effect-variant_'));
-            }));
+    const cases: Array<{
+      variant: string,
+      expectedBorderColor: string,
+      expectedShadow?: string,
+    }> =
+        [
+          {
+            variant: 'energy-effect-original',
+            expectedBorderColor: 'rgb(218, 220, 224)',
+            expectedShadow: 'rgba(60, 64, 67, 0.12) 0px 4px 18px -2px',
+          },
+          {
+            variant: 'energy-effect-darker-shadow',
+            expectedBorderColor: 'rgb(218, 220, 224)',
+            expectedShadow: 'rgba(60, 64, 67, 0.2) 0px 4px 18px -2px',
+          },
+          {
+            variant: 'pre-energy-effect-with-border',
+            expectedBorderColor: 'rgb(204, 207, 217)',
+          },
+          {
+            variant: 'energy-effect-fusebox',
+            expectedBorderColor: 'rgb(218, 220, 224)',
+            expectedShadow: 'rgba(60, 64, 67, 0.16) 0px 2px 6px 0px',
+          },
+        ];
+
+    cases.forEach(({variant, expectedBorderColor, expectedShadow}) => {
+      test(`reflects ${variant} and applies shared CSS values`, async () => {
+        loadTimeData.overrideValues({
+          ntpRealboxNextEnabled: true,
+          energyEffectEnabled: true,
+          energyEffectVariant: variant,
+        });
+        await recreateApp();
+        app.style.setProperty(
+            '--color-searchbox-shadow', 'rgba(32, 33, 36, 0.28)');
+        assertEquals(variant, app.getAttribute('energy-effect-variant_'));
+
+        const searchbox = $$(app, '#searchbox') as NtpSearchboxElement;
+        assertTrue(!!searchbox);
+        searchbox.dispatchEvent(new CustomEvent('open-composebox', {
+          detail: {text: '', files: []},
+        }));
+        await microtasksFinished();
+
+        const composebox = $$(app, '#composebox') as NtpComposeboxElement;
+        assertTrue(!!composebox);
+
+        assertEquals(
+            expectedBorderColor,
+            getComputedStyle(searchbox.$.inputWrapper, '::after').borderColor);
+        assertEquals(
+            expectedBorderColor,
+            getComputedStyle(composebox, '::after').borderColor);
+        if (expectedShadow) {
+          assertStyle(searchbox.$.inputWrapper, 'box-shadow', expectedShadow);
+          assertStyle(composebox.$.composebox, 'box-shadow', expectedShadow);
+        } else {
+          const defaultShadow =
+              getComputedStyle(searchbox.$.inputWrapper).boxShadow;
+          assertNotEquals('none', defaultShadow);
+          assertStyle(composebox.$.composebox, 'box-shadow', defaultShadow);
+        }
+      });
+    });
   });
 
   suite('WidgetPlatform', () => {

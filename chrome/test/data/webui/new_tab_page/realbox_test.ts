@@ -225,6 +225,11 @@ suite('NewTabPageRealboxNextTest', () => {
     await microtasksFinished();
   });
 
+  test('pins light ptm-tool icon custom properties', () => {
+    assertStyle(realbox, '--cr-composebox-ptm-tool-light-display', 'inline');
+    assertStyle(realbox, '--cr-composebox-ptm-tool-dark-display', 'none');
+  });
+
   test('adding context files opens composebox', async () => {
     const contextElement = realbox.shadowRoot.querySelector(
         'cr-composebox-contextual-entrypoint-and-menu');
