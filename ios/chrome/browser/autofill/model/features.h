@@ -35,4 +35,8 @@ BASE_DECLARE_FEATURE(kIOSUnifiedManualFallbackSheet);
 // links or via the tab grid.
 BASE_DECLARE_FEATURE(kAutofillReshowSavePromptOnTabReturn);
 
+// Enables keeping Scan and Save card details across the prompt reshow on tab
+// return. Requires `kAutofillReshowSavePromptOnTabReturn`.
+BASE_DECLARE_FEATURE(kAutofillReshowScanCardPromptOnTabReturn);
+
 #endif  // IOS_CHROME_BROWSER_AUTOFILL_MODEL_FEATURES_H_

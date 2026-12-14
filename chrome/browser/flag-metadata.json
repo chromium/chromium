@@ -1424,6 +1424,14 @@
     "expiry_milestone": 165
   },
   {
+    "name": "autofill-reshow-scan-card-prompt-on-tab-return",
+    "owners": [
+      "chiraagn@google.com",
+      "bling-transactions@google.com"
+    ],
+    "expiry_milestone": 165
+  },
+  {
     "name": "autofill-save-card-bottom-sheet-strike-limit-ios",
     "owners": [
       "qihuizhao@google.com",

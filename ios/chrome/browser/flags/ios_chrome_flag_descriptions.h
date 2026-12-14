@@ -359,6 +359,13 @@ inline constexpr char kAutofillReshowSavePromptOnTabReturnDescription[] =
     "entity and save card bottom sheets) when returning to the originating "
     "tab.";
 
+inline constexpr char kAutofillReshowScanCardPromptOnTabReturnName[] =
+    "Autofill re-show scan card prompt on tab return";
+inline constexpr char kAutofillReshowScanCardPromptOnTabReturnDescription[] =
+    "Keeps scanned or entered card details on the Scan and Save sheet when "
+    "it is re-shown on tab return. Requires "
+    "#autofill-reshow-save-prompt-on-tab-return.";
+
 inline constexpr char kAutofillSaveCardBottomSheetStrikeLimitIosName[] =
     "Autofill Save Card Bottom Sheet Strike Limit on iOS";
 inline constexpr char kAutofillSaveCardBottomSheetStrikeLimitIosDescription[] =
