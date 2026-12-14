@@ -373,7 +373,8 @@ class DeliveryOptimizationDownloaderIntegrationTest : public testing::Test {
       weak_factory_{this};
 };
 
-TEST_F(DeliveryOptimizationDownloaderIntegrationTest, DownloadsFile) {
+// TODO(crbug.com/594528382): Re-enable once win10 e4 failures are fixed.
+TEST_F(DeliveryOptimizationDownloaderIntegrationTest, DISABLED_DownloadsFile) {
   base::HistogramTester histograms;
   const std::string content(100'000, 'A');
   const GURL url = Serve(content);
@@ -420,7 +421,8 @@ TEST_F(DeliveryOptimizationDownloaderIntegrationTest, DownloadsFile) {
 
 // A download whose content does not match the expected hash is rejected, and
 // the downloaded file and its directory are removed.
-TEST_F(DeliveryOptimizationDownloaderIntegrationTest, RejectsBadHash) {
+// TODO(crbug.com/594528382): Re-enable once win10 e4 failures are fixed.
+TEST_F(DeliveryOptimizationDownloaderIntegrationTest, DISABLED_RejectsBadHash) {
   const std::string content = "Hello, World!";
   const GURL url = Serve(content);
 
