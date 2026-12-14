@@ -33,6 +33,7 @@
 #include "base/byte_size.h"
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
+#include "base/feature_list.h"
 #include "base/memory/raw_ptr_exclusion.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/numerics/checked_math.h"
@@ -77,6 +78,10 @@ class VideoFrameSharedImageCache;
 }
 
 namespace blink {
+
+// Kill-switch for calling ClearIfComposited() before exporting the back buffer
+// in GetImage() and CopyRenderingResultsToVideoFrame().
+MODULES_EXPORT BASE_DECLARE_FEATURE(kWebGLClearBeforeExport);
 
 class AcceleratedStaticBitmapImage;
 class CanvasNon2DResourceProvider;

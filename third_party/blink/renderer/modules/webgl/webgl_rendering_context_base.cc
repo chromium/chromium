@@ -201,6 +201,8 @@
 
 namespace blink {
 
+BASE_FEATURE(kWebGLClearBeforeExport, base::FEATURE_ENABLED_BY_DEFAULT);
+
 bool WebGLRenderingContextBase::webgl_context_limits_initialized_ = false;
 unsigned WebGLRenderingContextBase::max_active_webgl_contexts_ = 0;
 unsigned WebGLRenderingContextBase::max_active_webgl_contexts_on_worker_ = 0;
@@ -985,7 +987,8 @@ scoped_refptr<StaticBitmapImage> WebGLRenderingContextBase::GetImage() {
   ScopedPixelLocalStorageInterrupt scoped_pls_interrupt(this);
   ScopedFramebufferRestorer fbo_restorer(this);
 
-  if (base::FeatureList::IsEnabled(features::kWebGLDiscardBackBuffer)) {
+  if (base::FeatureList::IsEnabled(kWebGLClearBeforeExport) ||
+      base::FeatureList::IsEnabled(features::kWebGLDiscardBackBuffer)) {
     // Conceptually, getting an image from an uninitialized canvas or one that
     // has completed its draw should get a cleared one. See the WebGL spec,
     // section 2.2 (https://registry.khronos.org/webgl/specs/latest/1.0/#2.2):
@@ -995,9 +998,9 @@ scoped_refptr<StaticBitmapImage> WebGLRenderingContextBase::GetImage() {
     // function has returned can lead to undefined behavior. This includes
     // readPixels or toDataURL calls"
     //
-    // This is only done when the feature is active to test compatibility, and
-    // because it is required in this case: this indirectly ensures that the
-    // back buffer is recreated.
+    // Performing the owed clear here is also required before exporting the back
+    // buffer to another GPU context so that a previously discarded or recycled
+    // back buffer is not read uninitialized.
     ClearIfComposited(kClearCallerOther);
   }
 
@@ -2520,6 +2523,9 @@ bool WebGLRenderingContextBase::CopyRenderingResultsToVideoFrame(
 
   ScopedPixelLocalStorageInterrupt scoped_pls_interrupt(this);
   ScopedFramebufferRestorer fbo_restorer(this);
+  if (base::FeatureList::IsEnabled(kWebGLClearBeforeExport)) {
+    ClearIfComposited(kClearCallerOther);
+  }
   if (!drawing_buffer->ResolveAndBindForReadAndDraw())
     return false;
 

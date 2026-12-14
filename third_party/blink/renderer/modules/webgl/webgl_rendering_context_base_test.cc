@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <utility>
+#include <vector>
 
 #include "base/compiler_specific.h"
 #include "base/functional/callback.h"
@@ -24,6 +25,7 @@
 #include "components/viz/test/test_context_provider.h"
 #include "gpu/config/gpu_driver_bug_workaround_type.h"
 #include "gpu/config/gpu_finch_features.h"
+#include "media/base/video_frame.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -54,6 +56,7 @@
 #include "third_party/blink/renderer/platform/graphics/test/gpu_compositing_test_platform.h"
 #include "third_party/blink/renderer/platform/graphics/test/gpu_test_utils.h"
 #include "third_party/blink/renderer/platform/graphics/test/test_webgraphics_shared_image_interface_provider.h"
+#include "third_party/blink/renderer/platform/graphics/web_graphics_context_3d_video_frame_pool.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/scheduler/public/post_cross_thread_task.h"
@@ -75,8 +78,10 @@ namespace blink {
 
 namespace {
 
-class MockReadPixelsGLES2Interface : public GLES2InterfaceForTests {
+class MockGLES2Interface : public GLES2InterfaceForTests {
  public:
+  MOCK_METHOD(void, Clear, (GLbitfield), (override));
+  MOCK_METHOD(void, EndSharedImageAccessDirectCHROMIUM, (GLuint), (override));
   MOCK_METHOD(void,
               ReadPixels,
               (GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, void*),
@@ -109,7 +114,7 @@ class WebGLTestPlatform : public GpuCompositingTestPlatform {
       gl_info->using_gpu_compositing = !IsGpuCompositingDisabled();
     }
     return std::make_unique<WebGraphicsContext3DProviderForTests>(
-        std::make_unique<testing::NiceMock<MockReadPixelsGLES2Interface>>());
+        std::make_unique<testing::NiceMock<MockGLES2Interface>>());
   }
 };
 
@@ -146,9 +151,15 @@ class WebGLRenderingContextBaseTest : public testing::Test {
  protected:
   // Initialize features before `task_environment_` starts ThreadPool threads.
   WebGLRenderingContextBaseTest()
-      : feature_list_({blink::features::kWebGLDiscardBackBuffer,
-                       ::features::kWebGLDeleteBuffersInBackground},
-                      {}) {}
+      : WebGLRenderingContextBaseTest(
+            {blink::features::kWebGLDiscardBackBuffer,
+             ::features::kWebGLDeleteBuffersInBackground},
+            {}) {}
+
+  WebGLRenderingContextBaseTest(
+      const std::vector<base::test::FeatureRef>& enabled_features,
+      const std::vector<base::test::FeatureRef>& disabled_features)
+      : feature_list_(enabled_features, disabled_features) {}
 
   void SetUp() override {
     test_context_provider_ = viz::TestContextProvider::CreateRaster();
@@ -856,7 +867,7 @@ TEST_F(WebGLRenderingContextBaseTest,
 
   // Mock glReadPixels returning 1x2 WebGL bottom-left RGBA rows:
   // row 0 (bottom) = opaque blue, row 1 (top) = opaque red.
-  ON_CALL(*static_cast<MockReadPixelsGLES2Interface*>(ContextGL(gl_ctx)),
+  ON_CALL(*static_cast<MockGLES2Interface*>(ContextGL(gl_ctx)),
           ReadPixels(0, 0, 1, 2, GL_RGBA, GL_UNSIGNED_BYTE, testing::_))
       .WillByDefault(
           [](GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, void* pixels) {
@@ -1237,6 +1248,64 @@ TEST_F(WebGLRenderingContextBaseTest,
 
   worker_thread->Terminate();
   worker_thread->WaitForShutdownForTesting();
+}
+
+class WebGLRenderingContextBaseDefaultFeaturesTest
+    : public WebGLRenderingContextBaseTest {
+ protected:
+  WebGLRenderingContextBaseDefaultFeaturesTest()
+      : WebGLRenderingContextBaseTest(
+            {kWebGLClearBeforeExport},
+            {blink::features::kWebGLDiscardBackBuffer}) {}
+};
+
+// Verifies that after a frame is presented with preserveDrawingBuffer: false,
+// GetImage() clears the swapped-in back buffer before releasing SharedImage
+// access for the cross-context copy.
+TEST_F(WebGLRenderingContextBaseDefaultFeaturesTest,
+       GetImageClearsBackBufferBeforeCrossContextCopy) {
+  CanvasContextCreationAttributesCore attrs;
+  attrs.preserve_drawing_buffer = false;
+  WebGLRenderingContextBase* gl_ctx = CreateWebGLContext(attrs);
+  ASSERT_NE(gl_ctx, nullptr);
+
+  auto* mock_gl = static_cast<MockGLES2Interface*>(ContextGL(gl_ctx));
+  {
+    testing::InSequence seq;
+    EXPECT_CALL(*mock_gl, Clear(testing::_)).Times(testing::AtLeast(1));
+    EXPECT_CALL(*mock_gl, EndSharedImageAccessDirectCHROMIUM(testing::_))
+        .Times(testing::AtLeast(1));
+  }
+
+  CanvasRenderingContext* rendering_ctx = gl_ctx;
+  EXPECT_NE(rendering_ctx->GetImage(), nullptr);
+}
+
+// Verifies that after a frame is presented with preserveDrawingBuffer: false,
+// CopyRenderingResultsToVideoFrame() clears the swapped-in back buffer before
+// releasing SharedImage access for the cross-context copy.
+TEST_F(WebGLRenderingContextBaseDefaultFeaturesTest,
+       CopyRenderingResultsToVideoFrameClearsBackBufferBeforeCrossContextCopy) {
+  CanvasContextCreationAttributesCore attrs;
+  attrs.preserve_drawing_buffer = false;
+  WebGLRenderingContextBase* gl_ctx = CreateWebGLContext(attrs);
+  ASSERT_NE(gl_ctx, nullptr);
+
+  WebGraphicsContext3DVideoFramePool frame_pool(
+      SharedGpuContext::ContextProviderWrapper(), media::PIXEL_FORMAT_NV12);
+
+  auto* mock_gl = static_cast<MockGLES2Interface*>(ContextGL(gl_ctx));
+  {
+    testing::InSequence seq;
+    EXPECT_CALL(*mock_gl, Clear(testing::_)).Times(testing::AtLeast(1));
+    EXPECT_CALL(*mock_gl, EndSharedImageAccessDirectCHROMIUM(testing::_))
+        .Times(testing::AtLeast(1));
+  }
+
+  CanvasRenderingContext* rendering_ctx = gl_ctx;
+  rendering_ctx->CopyRenderingResultsToVideoFrame(
+      &frame_pool, kBackBuffer, gfx::ColorSpace::CreateREC709(),
+      base::DoNothing());
 }
 
 }  // namespace blink
