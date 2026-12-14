@@ -15,7 +15,6 @@
 #include "ui/aura/window_tree_host.h"
 #include "ui/base/ime/input_method.h"
 #include "ui/base/ime/text_edit_commands.h"
-#include "ui/base/resource/resource_bundle.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/native_ui_types.h"
 #include "ui/views/controls/button/label_button.h"
@@ -62,7 +61,6 @@ class AXSystemCaretWinTest : public test::DesktopWidgetTest {
     // Calling CloseNow() will destroy the Widget.
     widget_.ExtractAsDangling()->CloseNow();
     test::DesktopWidgetTest::TearDown();
-    ui::ResourceBundle::CleanupSharedInstance();
   }
 
  protected:
