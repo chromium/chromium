@@ -6,6 +6,7 @@
 #define SERVICES_NETWORK_NETWORK_CHANGE_MANAGER_H_
 
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "base/component_export.h"
@@ -62,9 +63,9 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) NetworkChangeManager
       bool connection_type_changed,
       net::NetworkChangeNotifier::ConnectionType new_connection_type,
       bool connection_subtype_changed,
-      mojom::ConnectionSubtype new_connection_subtype) override;
-  void OnConnectionCostChanged(
-      net::NetworkChangeNotifier::ConnectionCost new_connection_cost) override;
+      mojom::ConnectionSubtype new_connection_subtype,
+      std::optional<net::NetworkChangeNotifier::ConnectionCost>
+          new_connection_cost) override;
 #endif
 
 #if BUILDFLAG(IS_LINUX)

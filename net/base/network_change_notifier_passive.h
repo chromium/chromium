@@ -5,6 +5,8 @@
 #ifndef NET_BASE_NETWORK_CHANGE_NOTIFIER_PASSIVE_H_
 #define NET_BASE_NETWORK_CHANGE_NOTIFIER_PASSIVE_H_
 
+#include <optional>
+
 #include "base/sequence_checker.h"
 #include "base/synchronization/lock.h"
 #include "base/thread_annotations.h"
@@ -40,8 +42,15 @@ class NET_EXPORT NetworkChangeNotifierPassive : public NetworkChangeNotifier {
   // changed. These must be called from the thread that owns this object.
   void OnDNSChanged();
   void OnIPAddressChanged(IPAddressChangeType change_type);
+  // Updates the connection type and, if `connection_cost` is provided, the
+  // explicit connection cost atomically under one lock so simultaneous type and
+  // cost changes do not trigger intermediate fallback cost transitions. Passing
+  // CONNECTION_COST_UNKNOWN clears any explicit override and falls back to
+  // GetFallbackConnectionCost() for the new connection type; passing
+  // std::nullopt leaves the stored connection cost unchanged.
   void OnConnectionChanged(
-      NetworkChangeNotifier::ConnectionType connection_type);
+      NetworkChangeNotifier::ConnectionType connection_type,
+      std::optional<NetworkChangeNotifier::ConnectionCost> connection_cost);
   void OnConnectionSubtypeChanged(
       NetworkChangeNotifier::ConnectionType connection_type,
       NetworkChangeNotifier::ConnectionSubtype connection_subtype);

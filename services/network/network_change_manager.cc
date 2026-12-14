@@ -5,6 +5,7 @@
 #include "services/network/network_change_manager.h"
 
 #include <algorithm>
+#include <optional>
 #include <utility>
 
 #include "base/functional/bind.h"
@@ -55,7 +56,9 @@ void NetworkChangeManager::OnNetworkChanged(
     bool connection_type_changed,
     net::NetworkChangeNotifier::ConnectionType new_connection_type,
     bool connection_subtype_changed,
-    mojom::ConnectionSubtype new_connection_subtype) {
+    mojom::ConnectionSubtype new_connection_subtype,
+    std::optional<net::NetworkChangeNotifier::ConnectionCost>
+        new_connection_cost) {
   // network_change_notifier_ can be null in unit tests.
   if (!network_change_notifier_)
     return;
@@ -73,25 +76,16 @@ void NetworkChangeManager::OnNetworkChanged(
   }
   if (connection_type_changed) {
     notifier->OnConnectionChanged(
-        net::NetworkChangeNotifier::ConnectionType(new_connection_type));
+        net::NetworkChangeNotifier::ConnectionType(new_connection_type),
+        new_connection_cost);
+  } else if (new_connection_cost.has_value()) {
+    notifier->OnConnectionCostChanged(*new_connection_cost);
   }
   if (connection_type_changed || connection_subtype_changed) {
     notifier->OnConnectionSubtypeChanged(
         net::NetworkChangeNotifier::ConnectionType(new_connection_type),
         net::NetworkChangeNotifier::ConnectionSubtype(new_connection_subtype));
   }
-}
-
-void NetworkChangeManager::OnConnectionCostChanged(
-    net::NetworkChangeNotifier::ConnectionCost new_connection_cost) {
-  // network_change_notifier_ can be null in unit tests.
-  if (!network_change_notifier_) {
-    return;
-  }
-
-  static_cast<net::NetworkChangeNotifierPassive*>(
-      network_change_notifier_.get())
-      ->OnConnectionCostChanged(new_connection_cost);
 }
 #endif
 

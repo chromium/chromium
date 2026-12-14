@@ -4,6 +4,7 @@
 
 #include "net/base/network_change_notifier_passive.h"
 
+#include <optional>
 #include <string>
 #include <unordered_set>
 #include <utility>
@@ -60,7 +61,8 @@ void NetworkChangeNotifierPassive::OnIPAddressChanged(
 }
 
 void NetworkChangeNotifierPassive::OnConnectionChanged(
-    NetworkChangeNotifier::ConnectionType connection_type) {
+    NetworkChangeNotifier::ConnectionType connection_type,
+    std::optional<NetworkChangeNotifier::ConnectionCost> connection_cost) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   bool cost_changed = false;
   {
@@ -68,6 +70,9 @@ void NetworkChangeNotifierPassive::OnConnectionChanged(
     const ConnectionCost old_effective_cost =
         GetEffectiveConnectionCostLocked();
     connection_type_ = connection_type;
+    if (connection_cost.has_value()) {
+      connection_cost_ = *connection_cost;
+    }
     cost_changed = GetEffectiveConnectionCostLocked() != old_effective_cost;
   }
   NetworkChangeNotifier::NotifyObserversOfConnectionTypeChange();

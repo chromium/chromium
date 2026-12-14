@@ -168,19 +168,18 @@ void NetworkServiceClient::OnApplicationStateChange(
 #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
 void NetworkServiceClient::OnConnectionTypeChanged(
     net::NetworkChangeNotifier::ConnectionType type) {
+  // Include the browser's effective connection cost atomically on type changes
+  // so platforms whose GetConnectionCost() falls back to the connection-type
+  // heuristic (e.g., Linux when no portal is active or after the portal
+  // disconnects) do not leave a stale cost pinned in
+  // NetworkChangeNotifierPassive.
   network_change_manager_->OnNetworkChanged(
       false /* dns_changed */,
       network::mojom::IPAddressChangeType::IP_ADDRESS_CHANGE_NONE,
       true /* connection_type_changed */, type,
       false /* connection_subtype_changed */,
       network::mojom::ConnectionSubtype(
-          net::NetworkChangeNotifier::GetConnectionSubtype()));
-  // Re-sync the browser's effective connection cost on type changes so
-  // platforms whose GetConnectionCost() falls back to the connection-type
-  // heuristic (e.g., Linux when no portal is active or after the portal
-  // disconnects) do not leave a stale cost pinned in
-  // NetworkChangeNotifierPassive.
-  network_change_manager_->OnConnectionCostChanged(
+          net::NetworkChangeNotifier::GetConnectionSubtype()),
       net::NetworkChangeNotifier::GetConnectionCost());
 }
 
@@ -195,7 +194,8 @@ void NetworkServiceClient::OnMaxBandwidthChanged(
       false /* connection_type_changed */, type,
       true /* connection_subtype_changed */,
       network::mojom::ConnectionSubtype(
-          net::NetworkChangeNotifier::GetConnectionSubtype()));
+          net::NetworkChangeNotifier::GetConnectionSubtype()),
+      /*new_connection_cost=*/std::nullopt);
 }
 
 void NetworkServiceClient::OnIPAddressChanged(
@@ -206,12 +206,19 @@ void NetworkServiceClient::OnIPAddressChanged(
       net::NetworkChangeNotifier::GetConnectionType(),
       false /* connection_subtype_changed */,
       network::mojom::ConnectionSubtype(
-          net::NetworkChangeNotifier::GetConnectionSubtype()));
+          net::NetworkChangeNotifier::GetConnectionSubtype()),
+      /*new_connection_cost=*/std::nullopt);
 }
 
 void NetworkServiceClient::OnConnectionCostChanged(
     net::NetworkChangeNotifier::ConnectionCost cost) {
-  network_change_manager_->OnConnectionCostChanged(cost);
+  network_change_manager_->OnNetworkChanged(
+      false /* dns_changed */,
+      network::mojom::IPAddressChangeType::IP_ADDRESS_CHANGE_NONE,
+      false /* connection_type_changed */,
+      net::NetworkChangeNotifier::CONNECTION_UNKNOWN,
+      false /* connection_subtype_changed */,
+      network::mojom::ConnectionSubtype::SUBTYPE_UNKNOWN, cost);
 }
 #endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
 
@@ -266,7 +273,13 @@ void NetworkServiceClient::OnNetworkServiceInitialized(
     // Sync the browser's current connection cost on startup and after a
     // network service restart, since AddConnectionCostObserver() only delivers
     // subsequent changes.
-    network_change_manager_->OnConnectionCostChanged(
+    network_change_manager_->OnNetworkChanged(
+        false /* dns_changed */,
+        network::mojom::IPAddressChangeType::IP_ADDRESS_CHANGE_NONE,
+        false /* connection_type_changed */,
+        net::NetworkChangeNotifier::GetConnectionType(),
+        false /* connection_subtype_changed */,
+        network::mojom::ConnectionSubtype::SUBTYPE_UNKNOWN,
         net::NetworkChangeNotifier::GetConnectionCost());
   }
 #endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)

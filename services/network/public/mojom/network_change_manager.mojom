@@ -123,6 +123,12 @@ interface NetworkChangeManager {
   // service. Similarly for Android and Lacros: only the browser process can
   // listen for network changes due to platform-specific issues. And on Linux,
   // listening for network changes can't run sandboxed.
+  //
+  // If `new_connection_cost` is non-null, updates the explicit connection cost
+  // (`ConnectionCost.kUnknown` clears any explicit override and falls back to
+  // the connection-type heuristic). If null, leaves the existing connection
+  // cost unchanged. When `connection_type_changed` is true and
+  // `new_connection_cost` is non-null, both are applied atomically.
   [EnableIf=network_change_notifier_in_browser]
   OnNetworkChanged(
       bool dns_changed,
@@ -130,14 +136,8 @@ interface NetworkChangeManager {
       bool connection_type_changed,
       ConnectionType new_connection_type,
       bool connection_subtype_changed,
-      ConnectionSubtype new_connection_subtype);
-
-  // Notifies the network service that the default network's connection cost
-  // has changed. Used on platforms where network change monitoring runs in
-  // the browser process (Android, Linux; TODO(crbug.com/584519065): ChromeOS)
-  // so the network service's NetworkChangeNotifierPassive stays in sync.
-  [EnableIf=network_change_notifier_in_browser]
-  OnConnectionCostChanged(ConnectionCost new_connection_cost);
+      ConnectionSubtype new_connection_subtype,
+      ConnectionCost? new_connection_cost);
 
   // Informs the network service to bind a NetworkInterfaceChangeListener, which
   // will be informed of changes to the set of network interfaces.

@@ -115,7 +115,8 @@ TEST(NetworkChangeManagerClientTest,
       static_cast<net::NetworkChangeNotifierPassive*>(
           net::NetworkChangeNotifier::CreateIfNeeded().release()));
   network_change_notifier->OnConnectionChanged(
-      net::NetworkChangeNotifier::CONNECTION_UNKNOWN);
+      net::NetworkChangeNotifier::CONNECTION_UNKNOWN,
+      net::NetworkChangeNotifier::CONNECTION_COST_UNKNOWN);
   EXPECT_EQ(net::NetworkChangeNotifier::CONNECTION_UNKNOWN,
             net::NetworkChangeNotifier::GetConnectionType());
 

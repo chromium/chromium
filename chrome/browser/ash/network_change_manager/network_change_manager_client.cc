@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ash/network_change_manager/network_change_manager_client.h"
 
+#include <optional>
+
 #include "base/functional/bind.h"
 #include "chromeos/ash/components/dbus/dbus_thread_manager.h"
 #include "chromeos/ash/components/network/network_event_log.h"
@@ -98,7 +100,8 @@ void NetworkChangeManagerClient::ReconnectToNetworkChangeManager() {
       network::mojom::IPAddressChangeType::IP_ADDRESS_CHANGE_NONE,
       /*connection_type_changed=*/true, connection_type_,
       /*connection_subtype_changed=*/true,
-      network::mojom::ConnectionSubtype(connection_subtype_));
+      network::mojom::ConnectionSubtype(connection_subtype_),
+      net::NetworkChangeNotifier::CONNECTION_COST_UNKNOWN);
 }
 
 void NetworkChangeManagerClient::UpdateState(
@@ -210,8 +213,10 @@ void NetworkChangeManagerClient::NotifyObservers(
         net::NetworkChangeNotifier::IP_ADDRESS_CHANGE_NORMAL);
   if (dns_changed)
     network_change_notifier_->OnDNSChanged();
-  if (connection_type_changed)
-    network_change_notifier_->OnConnectionChanged(connection_type);
+  if (connection_type_changed) {
+    network_change_notifier_->OnConnectionChanged(
+        connection_type, net::NetworkChangeNotifier::CONNECTION_COST_UNKNOWN);
+  }
   if (connection_subtype_changed || connection_type_changed)
     network_change_notifier_->OnConnectionSubtypeChanged(connection_type,
                                                          connection_subtype);
@@ -224,7 +229,10 @@ void NetworkChangeManagerClient::NotifyObservers(
             ? network::mojom::IPAddressChangeType::IP_ADDRESS_CHANGE_NORMAL
             : network::mojom::IPAddressChangeType::IP_ADDRESS_CHANGE_NONE,
         connection_type_changed, connection_type, connection_subtype_changed,
-        network::mojom::ConnectionSubtype(connection_subtype));
+        network::mojom::ConnectionSubtype(connection_subtype),
+        connection_type_changed
+            ? std::optional(net::NetworkChangeNotifier::CONNECTION_COST_UNKNOWN)
+            : std::nullopt);
   }
 }
 

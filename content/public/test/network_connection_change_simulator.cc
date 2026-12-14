@@ -42,7 +42,8 @@ void NetworkConnectionChangeSimulator::InitializeChromeosConnectionType() {
       static_cast<net::NetworkChangeNotifierPassive*>(
           content::GetNetworkChangeNotifier());
   network_change_notifier->OnConnectionChanged(
-      net::NetworkChangeNotifier::CONNECTION_ETHERNET);
+      net::NetworkChangeNotifier::CONNECTION_ETHERNET,
+      net::NetworkChangeNotifier::CONNECTION_COST_UNKNOWN);
   // If the network service is enabled, set the connection type for its
   // NetworkChangeNotifier instance as well.
   if (IsOutOfProcessNetworkService()) {
@@ -55,7 +56,8 @@ void NetworkConnectionChangeSimulator::InitializeChromeosConnectionType() {
         /*connection_type_changed=*/true,
         net::NetworkChangeNotifier::ConnectionType::CONNECTION_ETHERNET,
         /*connection_subtype_changed=*/false,
-        network::mojom::ConnectionSubtype::SUBTYPE_UNKNOWN);
+        network::mojom::ConnectionSubtype::SUBTYPE_UNKNOWN,
+        net::NetworkChangeNotifier::CONNECTION_COST_UNKNOWN);
   }
 }
 #endif
