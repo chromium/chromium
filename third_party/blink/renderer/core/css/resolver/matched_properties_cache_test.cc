@@ -705,4 +705,25 @@ TEST_F(MatchedPropertiesCacheTest, UserAgentShadowUserModifyCacheIsolation) {
             ua_div2->GetComputedStyle()->UsedUserModify());
 }
 
+TEST_F(MatchedPropertiesCacheTest, HashCollisionDifferentPropertyNames) {
+  TestCache cache(GetDocument());
+  const auto& style = InitialStyle();
+
+  // Simulate hash collisions by passing the same explicit hash value to
+  // TestKey for declaration blocks with identical values but different
+  // property names. Cache lookup must still verify property identity rather
+  // than treating colliding entries as equal.
+  TestKey width_key("width: 10px", /*hash=*/1, GetDocument());
+  TestKey height_key("height: 10px", /*hash=*/1, GetDocument());
+  cache.Add(width_key, style, style);
+  EXPECT_TRUE(cache.Find(width_key, style, style));
+  EXPECT_FALSE(cache.Find(height_key, style, style));
+
+  TestKey var_a_key("--a: 100px", /*hash=*/2, GetDocument());
+  TestKey var_b_key("--b: 100px", /*hash=*/2, GetDocument());
+  cache.Add(var_a_key, style, style);
+  EXPECT_TRUE(cache.Find(var_a_key, style, style));
+  EXPECT_FALSE(cache.Find(var_b_key, style, style));
+}
+
 }  // namespace blink

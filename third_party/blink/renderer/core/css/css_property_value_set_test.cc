@@ -375,4 +375,34 @@ TEST_F(CSSPropertyValueSetTest,
   EXPECT_EQ("foo", properties->GetPropertyValue(AtomicString("--x")));
 }
 
+TEST_F(CSSPropertyValueSetTest, EqualsComparesPropertyName) {
+  auto* context = MakeGarbageCollected<CSSParserContext>(GetDocument());
+  auto* style_sheet = MakeGarbageCollected<StyleSheetContents>(context);
+
+  String sheet_text = R"CSS(
+    #a { width: 10px; }
+    #b { height: 10px; }
+    #c { width: 10px; }
+    #d { --x: 10px; }
+    #e { --y: 10px; }
+    #f { --x: 10px; }
+  )CSS";
+
+  CSSParser::ParseSheet(context, style_sheet, sheet_text,
+                        CSSDeferPropertyParsing::kNo);
+  MutableCSSPropertyValueSet& width_a =
+      RuleAt(style_sheet, 0)->MutableProperties();
+  const CSSPropertyValueSet& height_b = RuleAt(style_sheet, 1)->Properties();
+  const CSSPropertyValueSet& width_c = RuleAt(style_sheet, 2)->Properties();
+  MutableCSSPropertyValueSet& var_x_d =
+      RuleAt(style_sheet, 3)->MutableProperties();
+  const CSSPropertyValueSet& var_y_e = RuleAt(style_sheet, 4)->Properties();
+  const CSSPropertyValueSet& var_x_f = RuleAt(style_sheet, 5)->Properties();
+
+  EXPECT_FALSE(width_a.Equals(height_b));
+  EXPECT_TRUE(width_a.Equals(width_c));
+  EXPECT_FALSE(var_x_d.Equals(var_y_e));
+  EXPECT_TRUE(var_x_d.Equals(var_x_f));
+}
+
 }  // namespace blink

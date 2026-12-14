@@ -59,8 +59,10 @@ CSSPropertyName CSSPropertyValue::Name() const {
 }
 
 bool CSSPropertyValue::operator==(const CSSPropertyValue& other) const {
-  return base::ValuesEquivalent(value_, other.value_) &&
-         IsImportant() == other.IsImportant();
+  return property_id_ == other.property_id_ &&
+         custom_name_ == other.custom_name_ &&
+         IsImportant() == other.IsImportant() &&
+         base::ValuesEquivalent(value_, other.value_);
 }
 
 }  // namespace blink

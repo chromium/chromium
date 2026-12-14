@@ -81,6 +81,10 @@ class CORE_EXPORT CSSPropertyValue {
 
   const CSSValue& Value() const { return *value_; }
 
+  // Two CSSPropertyValue instances are considered "equal" if there
+  // is no difference between how they are treated by the cascade.
+  // So property identity, value, and importance matter, but metadata
+  // such as what shorthand the value came from does not.
   bool operator==(const CSSPropertyValue& other) const;
 
   void Trace(Visitor* visitor) const { visitor->Trace(value_); }
