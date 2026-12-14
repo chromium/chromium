@@ -285,13 +285,15 @@ void TokenBindingHelper::PerformTokenBindingUpgrade(
       base::BindOnce(&TokenBindingHelper::OnUpgradeTokenFinished,
                      base::Unretained(this), account_id));
 
-  // `base::Unretained()` is safe because `this` owns
-  // `registration_token_helper_`.
+  // A `WeakPtr` is required because `registration_token_helper_` synchronously
+  // runs pending callbacks from its destructor (via `~UnexportableKeyLoader`),
+  // after `upgrade_flows_` has already been destroyed. `weak_ptr_factory_` is
+  // declared last so weak pointers are invalidated first during teardown.
   GenerateBindingKeyRegistrationToken(
       supported_algorithms,
       signin::TokenBindingChallenge(std::string(challenge)),
       base::BindOnce(&TokenBindingHelper::OnUpgradeRegistrationTokenGenerated,
-                     base::Unretained(this), account_id));
+                     weak_ptr_factory_.GetWeakPtr(), account_id));
 }
 
 void TokenBindingHelper::SetSaveBindingKeyCallback(

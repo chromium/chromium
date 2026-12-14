@@ -755,3 +755,41 @@ TEST_F(TokenBindingHelperUpgradeTest, SubsequentUpgradeAfterCompletion) {
 
   EXPECT_EQ(test_url_loader_factory()->pending_requests()->size(), 1u);
 }
+
+TEST_F(TokenBindingHelperUpgradeTest,
+       DestructionWhileUpgradePendingDoesNotCrash) {
+  EXPECT_CALL(mock_save_callback(), Run).Times(0);
+  network::TestURLLoaderFactory url_loader_factory;
+  auto shared_factory =
+      base::MakeRefCounted<network::WeakWrapperSharedURLLoaderFactory>(
+          &url_loader_factory);
+
+  // Case 1: Destroy while `key_loader_` is in `State::kLoading`.
+  {
+    auto local_helper =
+        std::make_unique<TokenBindingHelper>(unexportable_key_service());
+    local_helper->SetSaveBindingKeyCallback(mock_save_callback().Get());
+    local_helper->PerformTokenBindingUpgrade(
+        CoreAccountId::FromGaiaId(GaiaId("gaia_1")), "token_1", shared_factory,
+        "device_id", "challenge", {crypto::sign::ECDSA_SHA256});
+    local_helper.reset();
+  }
+
+  // Case 2: Destroy while `key_loader_` is `State::kReady` and
+  // `SignSlowlyAsync` is in flight.
+  {
+    auto local_helper =
+        std::make_unique<TokenBindingHelper>(unexportable_key_service());
+    local_helper->SetSaveBindingKeyCallback(mock_save_callback().Get());
+    local_helper->OnAllCredentialsLoaded(/*has_refresh_tokens=*/true);
+    RunBackgroundTasks();
+    ASSERT_TRUE(local_helper->IsRegistrationKeyReady());
+    local_helper->PerformTokenBindingUpgrade(
+        CoreAccountId::FromGaiaId(GaiaId("gaia_2")), "token_2", shared_factory,
+        "device_id", "challenge", {crypto::sign::ECDSA_SHA256});
+    local_helper.reset();
+  }
+  RunBackgroundTasks();
+  EXPECT_EQ(url_loader_factory.NumPending(), 0);
+  histogram_tester().ExpectTotalCount("Signin.TokenBinding.UpgradeResult", 0);
+}
