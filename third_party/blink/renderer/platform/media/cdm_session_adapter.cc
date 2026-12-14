@@ -10,53 +10,41 @@
 #include "base/logging.h"
 #include "base/metrics/histogram.h"
 #include "base/metrics/histogram_functions.h"
-#include "base/strings/to_string.h"
-#include "base/trace_event/trace_event.h"
-#include "base/types/pass_key.h"
 #include "media/base/cdm_factory.h"
 #include "media/base/cdm_key_information.h"
 #include "media/base/cdm_promise.h"
-#include "media/base/key_systems.h"
 #include "media/cdm/cdm_context_ref_impl.h"
 #include "third_party/blink/renderer/platform/media/create_cdm_uma_helper.h"
 #include "third_party/blink/renderer/platform/media/web_content_decryption_module_session_impl.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
-#include "third_party/perfetto/include/perfetto/tracing/track.h"
 
 namespace blink {
 
-CdmSessionAdapter::CdmSessionAdapter(media::KeySystems* key_systems)
-    : key_systems_(key_systems), trace_id_(0) {
-  DCHECK(key_systems_);
-}
+CdmSessionAdapter::CdmSessionAdapter(const media::CdmConfig& cdm_config)
+    : key_system_uma_prefix_(GetUMAPrefixForCdm(cdm_config)),
+      cdm_config_(cdm_config) {}
 
 CdmSessionAdapter::~CdmSessionAdapter() = default;
 
 void CdmSessionAdapter::CreateCdm(media::CdmFactory* cdm_factory,
-                                  const media::CdmConfig& cdm_config,
-                                  WebCdmCreatedCB web_cdm_created_cb) {
-  TRACE_EVENT_BEGIN("media", "CdmSessionAdapter::CreateCdm",
-                    perfetto::Track(++trace_id_));
-
-  base::TimeTicks start_time = base::TimeTicks::Now();
-
-  // Note: WebContentDecryptionModuleImpl::Create() calls this method without
-  // holding a reference to the CdmSessionAdapter. Bind OnCdmCreated() with
-  // |this| instead of |weak_this| to prevent |this| from being destructed.
+                                  media::CdmCreatedCB cdm_created_cb) {
   base::WeakPtr<CdmSessionAdapter> weak_this = weak_ptr_factory_.GetWeakPtr();
 
-  DCHECK(!web_cdm_created_cb_);
-  web_cdm_created_cb_ = std::move(web_cdm_created_cb);
-
   cdm_factory->Create(
-      cdm_config,
+      cdm_config_,
       blink::BindRepeating(&CdmSessionAdapter::OnSessionMessage, weak_this),
       blink::BindRepeating(&CdmSessionAdapter::OnSessionClosed, weak_this),
       blink::BindRepeating(&CdmSessionAdapter::OnSessionKeysChange, weak_this),
       blink::BindRepeating(&CdmSessionAdapter::OnSessionExpirationUpdate,
                            weak_this),
-      blink::BindOnce(&CdmSessionAdapter::OnCdmCreated,
-                      blink::RetainedRef(this), cdm_config, start_time));
+      std::move(cdm_created_cb));
+}
+
+void CdmSessionAdapter::SetCdm(
+    scoped_refptr<media::ContentDecryptionModule> cdm) {
+  DCHECK(cdm);
+  DCHECK(!cdm_);
+  cdm_ = std::move(cdm);
 }
 
 void CdmSessionAdapter::SetServerCertificate(
@@ -69,12 +57,6 @@ void CdmSessionAdapter::GetStatusForPolicy(
     media::HdcpVersion min_hdcp_version,
     std::unique_ptr<media::KeyStatusCdmPromise> promise) {
   cdm_->GetStatusForPolicy(min_hdcp_version, std::move(promise));
-}
-
-std::unique_ptr<WebContentDecryptionModuleSessionImpl>
-CdmSessionAdapter::CreateSession(WebEncryptedMediaSessionType session_type) {
-  return std::make_unique<WebContentDecryptionModuleSessionImpl>(
-      this, session_type, key_systems_);
 }
 
 bool CdmSessionAdapter::RegisterSession(
@@ -154,42 +136,6 @@ const std::string& CdmSessionAdapter::GetKeySystemUMAPrefix() const {
 const media::CdmConfig& CdmSessionAdapter::GetCdmConfig() const {
   DCHECK(cdm_);
   return cdm_config_;
-}
-
-void CdmSessionAdapter::OnCdmCreated(
-    const media::CdmConfig& cdm_config,
-    base::TimeTicks start_time,
-    const scoped_refptr<media::ContentDecryptionModule>& cdm,
-    media::CreateCdmStatus status) {
-  DVLOG(1) << __func__ << ": "
-           << (cdm ? "success" : "failure (" + base::ToString(status) + ")");
-  DCHECK(!cdm_);
-
-  TRACE_EVENT_END("media", perfetto::Track(trace_id_), "success",
-                  base::ToString(cdm), "status", status);
-
-  auto key_system_uma_prefix = GetUMAPrefixForCdm(cdm_config);
-  ReportCreateCdmStatusUMA(key_system_uma_prefix, cdm != nullptr, status);
-
-  if (!cdm) {
-    std::move(web_cdm_created_cb_).Run(nullptr, status);
-    return;
-  }
-
-  key_system_uma_prefix_ = std::move(key_system_uma_prefix);
-
-  // Only report time for successful CDM creation.
-  ReportCreateCdmTimeUMA(key_system_uma_prefix_,
-                         base::TimeTicks::Now() - start_time);
-
-  cdm_config_ = cdm_config;
-
-  cdm_ = cdm;
-
-  std::move(web_cdm_created_cb_)
-      .Run(std::make_unique<WebContentDecryptionModuleImpl>(
-               base::PassKey<CdmSessionAdapter>(), this, key_systems_),
-           media::CreateCdmStatus::kSuccess);
 }
 
 void CdmSessionAdapter::OnSessionMessage(const std::string& session_id,

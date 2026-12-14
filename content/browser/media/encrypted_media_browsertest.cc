@@ -13,6 +13,7 @@
 #include "content/public/common/content_switches.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/content_browser_test_utils.h"
 #include "content/shell/browser/shell.h"
 #include "media/base/media.h"
 #include "media/base/media_switches.h"
@@ -20,6 +21,7 @@
 #include "media/cdm/clear_key_cdm_common.h"
 #include "media/media_buildflags.h"
 #include "media/mojo/buildflags.h"
+#include "net/test/embedded_test_server/embedded_test_server.h"
 
 #if BUILDFLAG(IS_WIN)
 #include "base/win/windows_version.h"
@@ -396,6 +398,61 @@ IN_PROC_BROWSER_TEST_P(MseEncryptedMediaTest,
 IN_PROC_BROWSER_TEST_F(EncryptedMediaTest, UnknownKeySystemThrowsException) {
   RunTest(kDefaultEmePlayer, "bear-a_enc-a.webm", "com.example.foo",
           SrcType::MSE, kEmeNotSupportedError);
+}
+
+// Detaching an iframe while CDM creation is pending, or from script while
+// createMediaKeys() is resolving, must not leave anything pointing at the
+// frame's destroyed KeySystems. A leftover pointer crashes the renderer in
+// builds with dangling pointer detection.
+IN_PROC_BROWSER_TEST_F(EncryptedMediaTest,
+                       DetachIframeDuringClearKeyCdmCreation) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(
+      NavigateToURL(shell(), embedded_test_server()->GetURL("/empty.html")));
+
+  EXPECT_TRUE(ExecJs(shell(), JsReplace(R"(
+    (async () => {
+      async function createAccess() {
+        const iframe = document.createElement('iframe');
+        document.body.appendChild(iframe);
+        const access = await iframe.contentWindow.navigator
+            .requestMediaKeySystemAccess($1, [{
+              initDataTypes: ['webm'],
+              audioCapabilities: [{contentType: 'audio/webm; codecs="opus"'}],
+            }]);
+        return [iframe, access];
+      }
+
+      // createMediaKeys() posts a task to the iframe that starts CDM creation,
+      // which in turn posts its completion. A task queued here runs in between.
+      {
+        const [iframe, access] = await createAccess();
+        access.createMediaKeys();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        iframe.remove();
+        // Let the pending completion run.
+        await new Promise(resolve => setTimeout(resolve, 0));
+      }
+
+      // Detach re-entrantly, while the createMediaKeys() promise is resolved.
+      {
+        const [iframe, access] = await createAccess();
+        await new Promise((resolve, reject) => {
+          Object.defineProperty(
+              iframe.contentWindow.MediaKeys.prototype, 'then', {
+                configurable: true,
+                get() {
+                  iframe.remove();
+                  resolve();
+                  return undefined;
+                },
+              });
+          access.createMediaKeys().catch(reject);
+        });
+      }
+    })();
+  )",
+                                        media::kClearKeyKeySystem)));
 }
 
 }  // namespace content
