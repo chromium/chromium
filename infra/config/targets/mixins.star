@@ -1901,7 +1901,7 @@ targets.mixin(
             targets.cipd_package(
                 package = "infra/tools/mac_toolchain/${platform}",
                 location = ".",
-                revision = "git_revision:69b017921c0fb07ddc9781049d9d09a9948c7d1d",
+                revision = "git_revision:052c60afad74af770f11bf6650ea52483c974078",
             ),
         ],
     ),
