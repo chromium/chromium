@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/views/extensions/chooser_dialog_view.h"
 
 #include <memory>
+#include <utility>
 
 #include "base/memory/raw_ptr.h"
 #include "build/build_config.h"
@@ -63,7 +64,9 @@ class ChooserDialogViewTest : public ChromeViewsTestBase {
   }
 
   void TearDown() override {
-    widget_->Close();
+    controller_ = nullptr;
+    dialog_ = nullptr;
+    std::exchange(widget_, nullptr)->Close();
     parent_widget_.reset();
     ChromeViewsTestBase::TearDown();
   }
@@ -86,10 +89,9 @@ class ChooserDialogViewTest : public ChromeViewsTestBase {
   }
 
  protected:
-  raw_ptr<ChooserDialogView, DanglingUntriaged> dialog_ = nullptr;
-  raw_ptr<FakeBluetoothChooserController, DanglingUntriaged> controller_ =
-      nullptr;
-  raw_ptr<views::Widget, DanglingUntriaged> widget_ = nullptr;
+  raw_ptr<ChooserDialogView> dialog_ = nullptr;
+  raw_ptr<FakeBluetoothChooserController> controller_ = nullptr;
+  raw_ptr<views::Widget> widget_ = nullptr;
 
  private:
   std::unique_ptr<views::Widget> parent_widget_;

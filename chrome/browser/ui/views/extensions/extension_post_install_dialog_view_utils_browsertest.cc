@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
@@ -59,7 +59,7 @@ class ExtensionPostInstallDialogViewUtilsBrowserTest
     return builder.Build();
   }
 
-  raw_ptr<views::Widget, AcrossTasksDanglingUntriaged> bubble_widget_;
+  base::WeakPtr<views::Widget> bubble_widget_;
 };
 
 void ExtensionPostInstallDialogViewUtilsBrowserTest::ShowUi(
@@ -92,19 +92,22 @@ void ExtensionPostInstallDialogViewUtilsBrowserTest::ShowUi(
                       old_widgets.begin(), old_widgets.end(),
                       std::inserter(added_widgets, added_widgets.begin()));
   ASSERT_EQ(added_widgets.size(), 1u);
-  bubble_widget_ = *added_widgets.begin();
+  bubble_widget_ = (*added_widgets.begin())->GetWeakPtr();
 
   // The extension slides out of the extensions menu before the bubble shows.
   // Wait for the bubble to become visible.
-  views::test::WidgetVisibleWaiter(bubble_widget_).Wait();
+  views::test::WidgetVisibleWaiter(bubble_widget_.get()).Wait();
 }
 
 bool ExtensionPostInstallDialogViewUtilsBrowserTest::VerifyUi() {
-  return bubble_widget_->IsVisible();
+  return bubble_widget_ && bubble_widget_->IsVisible();
 }
 
 void ExtensionPostInstallDialogViewUtilsBrowserTest::WaitForUserDismissal() {
-  views::test::WidgetDestroyedWaiter observer(bubble_widget_);
+  if (!bubble_widget_) {
+    return;
+  }
+  views::test::WidgetDestroyedWaiter observer(bubble_widget_.get());
   observer.Wait();
 }
 

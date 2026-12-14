@@ -13,6 +13,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/i18n/message_formatter.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/path_service.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
@@ -182,6 +183,7 @@ class ExtensionInstallDialogViewTestBase
   ExtensionInstallDialogViewTestBase();
 
   void SetUpOnMainThread() override;
+  void TearDownOnMainThread() override;
 
   // Creates and returns an install prompt of |prompt_type|.
   std::unique_ptr<InstallPromptData> CreatePrompt(
@@ -190,15 +192,15 @@ class ExtensionInstallDialogViewTestBase
       InstallPromptData::PromptType prompt_type,
       const extensions::Extension* extension);
 
-  content::WebContents* web_contents() { return web_contents_; }
+  content::WebContents* web_contents() { return web_contents_.get(); }
 
  private:
-  raw_ptr<const extensions::Extension, AcrossTasksDanglingUntriaged> extension_;
-  raw_ptr<content::WebContents, AcrossTasksDanglingUntriaged> web_contents_;
+  raw_ptr<const extensions::Extension> extension_;
+  base::WeakPtr<content::WebContents> web_contents_;
 };
 
 ExtensionInstallDialogViewTestBase::ExtensionInstallDialogViewTestBase()
-    : extension_(nullptr), web_contents_(nullptr) {}
+    : extension_(nullptr) {}
 
 void ExtensionInstallDialogViewTestBase::SetUpOnMainThread() {
   extensions::ExtensionBrowserTest::SetUpOnMainThread();
@@ -206,7 +208,14 @@ void ExtensionInstallDialogViewTestBase::SetUpOnMainThread() {
   extension_ = LoadExtension(test_data_dir_.AppendASCII(
       "install_prompt/permissions_scrollbar_regression"));
 
-  web_contents_ = browser()->GetTabStripModel()->GetWebContentsAt(0);
+  web_contents_ =
+      browser()->GetTabStripModel()->GetWebContentsAt(0)->GetWeakPtr();
+}
+
+void ExtensionInstallDialogViewTestBase::TearDownOnMainThread() {
+  extension_ = nullptr;
+  web_contents_.reset();
+  extensions::ExtensionBrowserTest::TearDownOnMainThread();
 }
 
 std::unique_ptr<InstallPromptData>

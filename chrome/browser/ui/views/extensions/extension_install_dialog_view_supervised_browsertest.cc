@@ -41,6 +41,7 @@ class ExtensionInstallDialogViewTestSupervised
       const ExtensionInstallDialogViewTestSupervised&) = delete;
 
   void SetUpOnMainThread() override;
+  void TearDownOnMainThread() override;
 
   // Creates and returns an install prompt.
   std::unique_ptr<InstallPromptData> CreatePrompt();
@@ -58,8 +59,8 @@ class ExtensionInstallDialogViewTestSupervised
   }
 
  private:
-  raw_ptr<const Extension, AcrossTasksDanglingUntriaged> extension_;
-  raw_ptr<content::WebContents, AcrossTasksDanglingUntriaged> web_contents_;
+  raw_ptr<const Extension> extension_;
+  raw_ptr<content::WebContents> web_contents_;
   std::unique_ptr<SupervisedUserExtensionsMetricsRecorder>
       supervised_user_extensions_metrics_recorder_;
 };
@@ -78,6 +79,12 @@ void ExtensionInstallDialogViewTestSupervised::SetUpOnMainThread() {
 
   supervised_user_extensions_metrics_recorder_ =
       std::make_unique<SupervisedUserExtensionsMetricsRecorder>();
+}
+
+void ExtensionInstallDialogViewTestSupervised::TearDownOnMainThread() {
+  extension_ = nullptr;
+  web_contents_ = nullptr;
+  ExtensionBrowserTest::TearDownOnMainThread();
 }
 
 std::unique_ptr<InstallPromptData>
