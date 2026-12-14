@@ -74,7 +74,8 @@ template("html_to_wrapper") {
     }
 
     if (defined(invoker.scheme)) {
-      assert(invoker.scheme == "chrome" || invoker.scheme == "relative")
+      assert(invoker.scheme == "chrome" || invoker.scheme == "relative" ||
+             invoker.scheme == "repo_paths")
       args += [
         "--scheme",
         invoker.scheme,

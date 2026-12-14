@@ -34,19 +34,19 @@ sys.path.append(path.join(_SRC_PATH, 'third_party', 'node'))
 import node
 
 # Template for native web component HTML templates.
-_NATIVE_ELEMENT_TEMPLATE = """import {getTrustedHTML} from '%(scheme)s//resources/js/static_types.js';
+_NATIVE_ELEMENT_TEMPLATE = """import {getTrustedHTML} from '%(resources_prefix)sjs/static_types.js';
 export function getTemplate() {
   return getTrustedHTML`<!--_html_template_start_-->%(content)s<!--_html_template_end_-->`;
 }"""
 
 # Template for Polymer web component HTML templates.
-_POLYMER_ELEMENT_TEMPLATE = """import {html} from '%(scheme)s//resources/polymer/v3_0/polymer/polymer_bundled.min.js';
+_POLYMER_ELEMENT_TEMPLATE = """import {html} from '%(resources_prefix)spolymer/v3_0/polymer/polymer_bundled.min.js';
 export function getTemplate() {
   return html`<!--_html_template_start_-->%(content)s<!--_html_template_end_-->`;
 }"""
 
 # Template for Lit component HTML templates.
-_LIT_ELEMENT_TEMPLATE = """import {html} from '%(scheme)s//resources/lit/v3_0/lit.rollup.js';
+_LIT_ELEMENT_TEMPLATE = """import {html} from '%(lit_url)s';
 import type {%(class_name)s} from './%(file_name)s.js';
 %(imports)s
 export function getHtml(this: %(class_name)s) {
@@ -54,16 +54,16 @@ export function getHtml(this: %(class_name)s) {
 }"""
 
 # Template for Polymer icon HTML files.
-_POLYMER_ICONS_TEMPLATE = """import '%(scheme)s//resources/polymer/v3_0/iron-iconset-svg/iron-iconset-svg.js';
-import {html} from '%(scheme)s//resources/polymer/v3_0/polymer/polymer_bundled.min.js';
+_POLYMER_ICONS_TEMPLATE = """import '%(resources_prefix)spolymer/v3_0/iron-iconset-svg/iron-iconset-svg.js';
+import {html} from '%(resources_prefix)spolymer/v3_0/polymer/polymer_bundled.min.js';
 
 const template = html`%(content)s`;
 document.head.appendChild(template.content);
 """
 
 # Template for Lit icon HTML files.
-_LIT_ICONS_TEMPLATE = """import '%(scheme)s//resources/cr_elements/cr_icon/cr_iconset.js';
-import {getTrustedHTML} from '%(scheme)s//resources/js/static_types.js';
+_LIT_ICONS_TEMPLATE = """import '%(resources_prefix)scr_elements/cr_icon/cr_iconset.js';
+import {getTrustedHTML} from '%(resources_prefix)sjs/static_types.js';
 
 const div = document.createElement('div');
 div.innerHTML = getTrustedHTML`%(content)s`;
@@ -76,7 +76,10 @@ for (const iconset of iconsets) {
 # Tokens used to detect whether the underlying custom element is based on
 # Polymer or Lit.
 POLYMER_TOKEN = '//resources/polymer/v3_0/polymer/polymer_bundled.min.js'
-LIT_TOKEN = '//resources/lit/v3_0/lit.rollup.js'
+LIT_TOKENS = (
+  '//resources/lit/v3_0/lit.rollup.js',
+  'third_party/lit/v3_0/lit.rollup.js',
+)
 
 # Map holding all the different types of HTML files to generate wrappers for.
 TEMPLATE_MAP = {
@@ -94,7 +97,7 @@ def detect_template_type(definition_file):
 
     if POLYMER_TOKEN in content:
       return 'polymer'
-    elif LIT_TOKEN in content:
+    elif any(token in content for token in LIT_TOKENS):
       return 'lit'
 
     return 'native'
@@ -160,7 +163,9 @@ def main(argv):
     '--template', choices=['polymer', 'lit', 'native', 'detect'], default='lit'
   )
   parser.add_argument(
-    '--scheme', choices=['chrome', 'relative'], default='relative'
+    '--scheme',
+    choices=['chrome', 'relative', 'repo_paths'],
+    default='relative',
   )
 
   args = parser.parse_args(argv)
@@ -191,6 +196,16 @@ def main(argv):
       raise err
 
   out_files = []
+
+  if args.scheme == 'repo_paths':
+    lit_url = 'third_party/lit/v3_0/lit.rollup.js'
+    resources_prefix = 'ui/webui/resources/'
+  elif args.scheme == 'chrome':
+    lit_url = 'chrome://resources/lit/v3_0/lit.rollup.js'
+    resources_prefix = 'chrome://resources/'
+  else:
+    lit_url = '//resources/lit/v3_0/lit.rollup.js'
+    resources_prefix = '//resources/'
 
   # Wrap the input files (minified or not) with an enclosing .ts file.
   for in_file in args.in_files:
@@ -233,9 +248,16 @@ def main(argv):
     with io.open(effective_in_file, encoding='utf-8', mode='r') as f:
       html_content = f.read()
 
+      if args.scheme == 'repo_paths':
+        assert template_type not in ['polymer', 'polymer_icons'], (
+          f"Polymer template '{template_type}' is not supported with "
+          "--scheme=repo_paths"
+        )
+
       substitutions = {
         'content': html_content,
-        'scheme': 'chrome:' if args.scheme == 'chrome' else '',
+        'lit_url': lit_url,
+        'resources_prefix': resources_prefix,
       }
 
       if template_type == 'lit_icons':

@@ -57,6 +57,15 @@ template("css_to_wrapper") {
       args += [ "--use_js" ]
     }
 
+    if (defined(invoker.scheme)) {
+      assert(invoker.scheme == "chrome" || invoker.scheme == "relative" ||
+             invoker.scheme == "repo_paths")
+      args += [
+        "--scheme",
+        invoker.scheme,
+      ]
+    }
+
     if (defined(invoker.minify) && invoker.minify) {
       args += [ "--minify" ]
 

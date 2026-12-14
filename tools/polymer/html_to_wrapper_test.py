@@ -215,6 +215,97 @@ class HtmlToWrapperTest(unittest.TestCase):
       scheme='chrome',
     )
 
+  def testHtmlToWrapperLitElementSchemeChrome(self):
+    self._run_test(
+      'html_to_wrapper/foo_lit.html',
+      'html_to_wrapper/foo_lit.html.ts',
+      'html_to_wrapper/expected/foo_lit_chrome.html.ts',
+      scheme='chrome',
+    )
+
+  def testHtmlToWrapperLitElementSchemeRepoPaths(self):
+    self._run_test(
+      'html_to_wrapper/foo_lit.html',
+      'html_to_wrapper/foo_lit.html.ts',
+      'html_to_wrapper/expected/foo_lit_repo_paths.html.ts',
+      scheme='repo_paths',
+    )
+
+  def testHtmlToWrapperIconsLitSchemeRepoPaths(self):
+    self._run_test(
+      'html_to_wrapper/cr_icons.html',
+      'html_to_wrapper/cr_icons.html.ts',
+      'html_to_wrapper/expected/cr_icons_repo_paths.html.ts',
+      scheme='repo_paths',
+    )
+
+  def testHtmlToWrapperNativeElementSchemeRepoPaths(self):
+    self._run_test(
+      'html_to_wrapper/foo_native.html',
+      'html_to_wrapper/foo_native.html.ts',
+      'html_to_wrapper/expected/foo_native_repo_paths.html.ts',
+      template='native',
+      scheme='repo_paths',
+    )
+
+  def testHtmlToWrapperPolymerSchemeRepoPathsFails(self):
+    self._out_folder = tempfile.mkdtemp(dir=_HERE_DIR)
+    with self.assertRaises(AssertionError):
+      html_to_wrapper.main(
+        [
+          '--in_folder',
+          os.path.join(_HERE_DIR, 'tests'),
+          '--out_folder',
+          self._out_folder,
+          '--in_files',
+          'html_to_wrapper/foo.html',
+          '--template',
+          'polymer',
+          '--scheme',
+          'repo_paths',
+        ]
+      )
+
+  def testHtmlToWrapperLitElement_DetectRepoPaths(self):
+    self._out_folder = tempfile.mkdtemp(dir=_HERE_DIR)
+    in_dir = os.path.join(self._out_folder, 'in')
+    out_dir = os.path.join(self._out_folder, 'out')
+    os.makedirs(in_dir)
+    os.makedirs(out_dir)
+    with open(os.path.join(in_dir, 'bar.ts'), 'w', encoding='utf-8') as f:
+      f.write(
+        "import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';\n"
+        'export class BarElement extends CrLitElement {}\n'
+      )
+    with open(os.path.join(in_dir, 'bar.html'), 'w', encoding='utf-8') as f:
+      f.write('<div>Hello</div>\n')
+
+    html_to_wrapper.main(
+      [
+        '--in_folder',
+        in_dir,
+        '--out_folder',
+        out_dir,
+        '--in_files',
+        'bar.html',
+        '--template',
+        'detect',
+        '--scheme',
+        'repo_paths',
+      ]
+    )
+    actual = self._read_out_file(os.path.join('out', 'bar.html.ts'))
+    expected = (
+      "import {html} from 'third_party/lit/v3_0/lit.rollup.js';\n"
+      "import type {BarElement} from './bar.js';\n"
+      '\n'
+      'export function getHtml(this: BarElement) {\n'
+      '  return html`<!--_html_template_start_--><div>Hello</div>\n'
+      '<!--_html_template_end_-->`;\n'
+      '}'
+    )
+    self.assertMultiLineEqual(expected, actual)
+
 
 if __name__ == '__main__':
   unittest.main()

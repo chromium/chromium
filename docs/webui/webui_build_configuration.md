@@ -105,9 +105,13 @@ out_folder: Specifies the location to write the wrapped files. If not specified,
 minify: Whether to minify HTML/CSS with
         third_party/node/node_modules/html-minifier. Defaults to false.
 use_js: Whether to output .js files instead of .ts files. Defaults to false.
-scheme: One of ['chrome', 'relative']. Defaults to 'relative'. Specifies whether
-        dependencies of the generated wrapper file should be imported with
-        "chrome://resources" or scheme-relative "//resources" URLs.
+scheme: One of ['chrome', 'relative', 'repo_paths']. Defaults to 'relative'
+        for html_to_wrapper() and per-file `#scheme=` metadata (defaulting to
+        'chrome') for css_to_wrapper(). Specifies whether dependencies of the
+        generated wrapper file should be imported with "chrome://resources",
+        scheme-relative "//resources", or repository-relative
+        ("ui/webui/resources/" / "third_party/lit/v3_0/lit.rollup.js") paths.
+        'repo_paths' is not supported for Polymer templates/styles.
 ```
 
 #### **Example**
@@ -1021,7 +1025,11 @@ import_map_serve_prefix: Optional URL prefix (ending with `/`, e.g.
                          Requires `ts_composite = true` and cannot be used with
                          `entrypoint_html_files`.
 html_to_wrapper_template: See |template| in html_to_wrapper().
-html_to_wrapper_scheme: See |scheme| in html_to_wrapper().
+html_to_wrapper_scheme: See |scheme| in html_to_wrapper(). Cannot be
+                        'repo_paths' or specified alongside
+                        `entrypoint_html_files` (which automatically passes
+                        `scheme = "repo_paths"` to both html_to_wrapper()
+                        and css_to_wrapper()).
 extra_grdp_deps: List of external generate_grd() targets that generate .grdp
                  files. These will be included in the final generated
                  resources.grd file. Optional parameter.

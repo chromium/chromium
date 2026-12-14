@@ -34,6 +34,7 @@ class CssToWrapperTest(unittest.TestCase):
     minify=False,
     use_js=False,
     extra_css_files=[],
+    scheme=None,
   ):
     assert not self._out_folder
     self._out_folder = tempfile.mkdtemp(dir=_HERE_DIR)
@@ -52,6 +53,9 @@ class CssToWrapperTest(unittest.TestCase):
 
     if use_js:
       args.append('--use_js')
+
+    if scheme:
+      args += ['--scheme', scheme]
 
     css_to_wrapper.main(args)
 
@@ -171,6 +175,123 @@ class CssToWrapperTest(unittest.TestCase):
           else ".sort-arrow::after {\n  content: '\\\\25b2';\n}"
         )
         self.assertIn(f'css`{expected_css}`', actual)
+
+  def testCssToWrapperStyleLitSchemeChrome(self):
+    self._run_test(
+      'css_to_wrapper/foo_style_lit_only.css',
+      'css_to_wrapper/foo_style_lit_only.css.ts',
+      'css_to_wrapper/expected/foo_style_lit_only.css.ts',
+      scheme='chrome',
+    )
+
+  def testCssToWrapperStyleLitSchemeRelative(self):
+    self._run_test(
+      'css_to_wrapper/foo_style_lit_only.css',
+      'css_to_wrapper/foo_style_lit_only.css.ts',
+      'css_to_wrapper/expected/foo_style_lit_only_relative.css.ts',
+      scheme='relative',
+    )
+
+  def testCssToWrapperStyleLitSchemeRepoPaths(self):
+    self._run_test(
+      'css_to_wrapper/foo_style_lit_only.css',
+      'css_to_wrapper/foo_style_lit_only.css.ts',
+      'css_to_wrapper/expected/foo_style_lit_only_repo_paths.css.ts',
+      scheme='repo_paths',
+    )
+
+  def testCssToWrapperVarsLitSchemeRepoPaths(self):
+    self._run_test(
+      'css_to_wrapper/foo_vars_lit_only.css',
+      'css_to_wrapper/foo_vars_lit_only.css.ts',
+      'css_to_wrapper/expected/foo_vars.css.ts',
+      scheme='repo_paths',
+    )
+
+  def testCssToWrapperSchemeRepoPathsMetadataAndErrors(self):
+    self._out_folder = tempfile.mkdtemp(dir=_HERE_DIR)
+    in_dir = os.path.join(self._out_folder, 'in')
+    out_dir = os.path.join(self._out_folder, 'out')
+    os.makedirs(in_dir)
+    os.makedirs(out_dir)
+
+    # CLI --scheme=repo_paths overrides per-file #scheme=relative and
+    # supports repo-relative #import/#include directives.
+    with open(os.path.join(in_dir, 'repo_lit.css'), 'w', encoding='utf-8') as f:
+      f.write(
+        '/* #css_wrapper_metadata_start\n'
+        ' * #type=style-lit\n'
+        ' * #import=ui/webui/resources/cr_elements/'
+        'cr_hidden_style_lit.css.js\n'
+        ' * #scheme=relative\n'
+        ' * #include=cr-hidden-style-lit\n'
+        ' * #css_wrapper_metadata_end */\n'
+        'div { color: red; }\n'
+      )
+    css_to_wrapper.main(
+      [
+        '--in_folder',
+        in_dir,
+        '--out_folder',
+        out_dir,
+        '--in_files',
+        'repo_lit.css',
+        '--scheme',
+        'repo_paths',
+      ]
+    )
+    actual = self._read_out_file(os.path.join('out', 'repo_lit.css.ts'))
+    expected = (
+      "import {css, CSSResultGroup} from "
+      "'third_party/lit/v3_0/lit.rollup.js';\n"
+      "import {getCss as getCrHiddenStyleLit} from "
+      "'ui/webui/resources/cr_elements/cr_hidden_style_lit.css.js';\n"
+      '\n'
+      'let instance: CSSResultGroup|null = null;\n'
+      'export function getCss(): CSSResultGroup {\n'
+      '  return instance || (instance = [...[getCrHiddenStyleLit()], '
+      'css`div { color: red; }`]);\n'
+      '}'
+    )
+    self.assertMultiLineEqual(expected, actual)
+
+    # Per-file #scheme=repo_paths metadata is not supported.
+    with open(
+      os.path.join(in_dir, 'meta_repo_lit.css'), 'w', encoding='utf-8'
+    ) as f:
+      f.write(
+        '/* #css_wrapper_metadata_start\n'
+        ' * #type=style-lit\n'
+        ' * #scheme=repo_paths\n'
+        ' * #css_wrapper_metadata_end */\n'
+        'div { color: blue; }\n'
+      )
+    with self.assertRaises(AssertionError):
+      css_to_wrapper.main(
+        [
+          '--in_folder',
+          in_dir,
+          '--out_folder',
+          out_dir,
+          '--in_files',
+          'meta_repo_lit.css',
+        ]
+      )
+
+    # Polymer style with --scheme=repo_paths must fail.
+    with self.assertRaises(AssertionError):
+      css_to_wrapper.main(
+        [
+          '--in_folder',
+          os.path.join(_HERE_DIR, 'tests'),
+          '--out_folder',
+          out_dir,
+          '--in_files',
+          'css_to_wrapper/foo_style.css',
+          '--scheme',
+          'repo_paths',
+        ]
+      )
 
 
 if __name__ == '__main__':

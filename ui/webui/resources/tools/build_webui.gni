@@ -477,7 +477,15 @@ template("build_webui") {
       minify = optimize
 
       if (defined(invoker.html_to_wrapper_scheme)) {
+        assert(
+            !defined(invoker.entrypoint_html_files),
+            "html_to_wrapper_scheme cannot be specified when entrypoint_html_files is set.")
+        assert(
+            invoker.html_to_wrapper_scheme != "repo_paths",
+            "html_to_wrapper_scheme cannot be 'repo_paths'; set entrypoint_html_files instead.")
         scheme = invoker.html_to_wrapper_scheme
+      } else if (defined(invoker.entrypoint_html_files)) {
+        scheme = "repo_paths"
       }
 
       if (defined(invoker.html_to_wrapper_template)) {
@@ -518,6 +526,9 @@ template("build_webui") {
       out_folder = preprocess_dir
       in_files = invoker.css_files
       minify = optimize
+      if (defined(invoker.entrypoint_html_files)) {
+        scheme = "repo_paths"
+      }
     }
   }
 

@@ -51,7 +51,7 @@ sheet.replaceSync(`%(content)s`);
 document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];"""
 
 # Template for Lit component CSS styles.
-_LIT_STYLE_TEMPLATE = """import {css, CSSResultGroup} from '%(scheme)s//resources/lit/v3_0/lit.rollup.js';
+_LIT_STYLE_TEMPLATE = """import {css, CSSResultGroup} from '%(lit_url)s';
 %(imports)s
 
 let instance: CSSResultGroup|null = null;
@@ -205,6 +205,7 @@ def main(argv):
   parser.add_argument('--minify', action='store_true')
   parser.add_argument('--use_js', action='store_true')
   parser.add_argument('--is_ios', action='store_true')
+  parser.add_argument('--scheme', choices=['chrome', 'relative', 'repo_paths'])
   args = parser.parse_args(argv)
 
   in_folder = path.normpath(path.join(_CWD, args.in_folder))
@@ -296,11 +297,23 @@ def main(argv):
     content = content.replace('\\', '\\\\')
 
     # Extract the URL scheme that should be used for absolute URL imports.
+    # TODO(crbug.com/581012192): Reject conflicting per-file `#scheme=`
+    # metadata once existing `entrypoint_html_files` targets drop
+    # `#scheme=relative`.
+    effective_scheme = args.scheme or metadata['scheme']
     scheme = None
-    if metadata['scheme'] in ['default', 'chrome']:
+    lit_url = None
+    if effective_scheme in ['default', 'chrome']:
       scheme = 'chrome:'
-    elif metadata['scheme'] == 'relative':
+      lit_url = 'chrome://resources/lit/v3_0/lit.rollup.js'
+    elif effective_scheme == 'relative':
       scheme = ''
+      lit_url = '//resources/lit/v3_0/lit.rollup.js'
+    elif effective_scheme == 'repo_paths':
+      assert metadata['type'] != 'style', (
+        "Polymer style wrappers are not supported with scheme 'repo_paths'"
+      )
+      lit_url = 'third_party/lit/v3_0/lit.rollup.js'
 
     substitutions = None
     if metadata['type'] == 'style':
@@ -323,13 +336,12 @@ def main(argv):
         if metadata['include'] is None
         else _deps_to_function_calls(metadata['include'].split()),
         'content': content,
-        'scheme': scheme,
+        'lit_url': lit_url,
       }
     elif metadata['type'] == 'vars' or metadata['type'] == 'vars-lit':
       substitutions = {
         'imports': _urls_to_imports(metadata['imports']),
         'content': content,
-        'scheme': scheme,
       }
 
     assert substitutions
