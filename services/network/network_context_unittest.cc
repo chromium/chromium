@@ -6715,6 +6715,40 @@ TEST_F(NetworkContextTest, CreateRestrictedUDPSocket) {
   }
 }
 
+TEST_F(NetworkContextTest, ClosingSocketFactoryDestroysOnlyItsSockets) {
+  std::unique_ptr<NetworkContext> network_context =
+      CreateContextWithParams(CreateNetworkContextParamsForTesting());
+
+  mojo::Remote<mojom::SocketFactory> factory1;
+  network_context->CreateSocketFactory(factory1.BindNewPipeAndPassReceiver());
+  mojo::Remote<mojom::UDPSocket> socket1;
+  factory1->CreateUDPSocket(socket1.BindNewPipeAndPassReceiver(),
+                            mojo::NullRemote());
+
+  mojo::Remote<mojom::SocketFactory> factory2;
+  network_context->CreateSocketFactory(factory2.BindNewPipeAndPassReceiver());
+  mojo::Remote<mojom::UDPSocket> socket2;
+  test::UDPSocketListenerImpl listener2;
+  mojo::Receiver<mojom::UDPSocketListener> listener_receiver2(&listener2);
+  factory2->CreateUDPSocket(socket2.BindNewPipeAndPassReceiver(),
+                            listener_receiver2.BindNewPipeAndPassRemote());
+  net::IPEndPoint addr2;
+  ASSERT_EQ(net::OK, test::UDPSocketTestHelper(&socket2).BindSync(
+                         GetLocalHostWithAnyPort(), nullptr, &addr2));
+
+  base::test::TestFuture<void> socket1_closed;
+  socket1.set_disconnect_handler(socket1_closed.GetCallback());
+  factory1.reset();
+  EXPECT_TRUE(socket1_closed.Wait());
+
+  // Socket 2 can still send to and receive from itself.
+  socket2->ReceiveMore(1);
+  EXPECT_EQ(net::OK, test::UDPSocketTestHelper(&socket2).SendToSync(
+                         addr2, CreateTestMessage(0, 32)));
+  listener2.WaitForReceivedResults(1);
+  EXPECT_EQ(net::OK, listener2.results()[0].net_error);
+}
+
 struct SendUdpToMulticastParams {
   bool flag_enabled;
   bool allow_multicast;

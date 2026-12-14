@@ -1234,7 +1234,10 @@ void NetworkContext::SetClient(
 
 void NetworkContext::CreateSocketFactory(
     mojo::PendingReceiver<mojom::SocketFactory> receiver) {
-  socket_factory_receivers_.Add(socket_factory_.get(), std::move(receiver));
+  socket_factories_.Add(
+      std::make_unique<SocketFactory>(url_request_context_->net_log(),
+                                      url_request_context_),
+      std::move(receiver));
 }
 
 void NetworkContext::CreateURLLoaderFactory(

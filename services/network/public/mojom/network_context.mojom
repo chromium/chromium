@@ -1093,7 +1093,8 @@ interface NetworkContext {
   // Binds a `receiver` for the restricted `SocketFactory` interface. This
   // allows clients that only require socket creation capabilities (such as the
   // Mirroring Service) to create TCP/UDP sockets without exposing the full
-  // `NetworkContext`.
+  // `NetworkContext`. Each call binds a new factory; closing the pipe destroys
+  // the factory and every socket it created.
   CreateSocketFactory(pending_receiver<SocketFactory> receiver);
 
   // Creates a new URLLoaderFactory with the given |params|.

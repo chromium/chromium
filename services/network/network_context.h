@@ -1206,7 +1206,8 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) NetworkContext
   mojo::UniqueReceiverSet<mojom::ProxyResolvingSocketFactory>
       proxy_resolving_socket_factories_;
 
-  mojo::ReceiverSet<mojom::SocketFactory> socket_factory_receivers_;
+  // One SocketFactory per CreateSocketFactory() pipe.
+  mojo::UniqueReceiverSet<mojom::SocketFactory> socket_factories_;
 
   // See the comment for |trust_token_store()|.
   std::unique_ptr<PendingTrustTokenStore> trust_token_store_;

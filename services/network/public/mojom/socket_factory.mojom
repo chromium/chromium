@@ -19,7 +19,8 @@ import "services/network/public/mojom/mutable_network_traffic_annotation_tag.moj
 // management, URL loading) are kept inaccessible to less trusted clients.
 //
 // Implemented by the Network Service and bound via
-// `NetworkContext::CreateSocketFactory`.
+// `NetworkContext::CreateSocketFactory`. Closing this pipe destroys every
+// socket created through it; they also die with the NetworkContext.
 interface SocketFactory {
   // Creates a TCP socket connected to `remote_addr_list`. `observer` if
   // non-null will be used to listen for any network connection error on the
@@ -31,9 +32,6 @@ interface SocketFactory {
   // On success, `result` is net::OK. Caller is to use `send_stream` to send
   // data and `receive_stream` to receive data over the connection. On failure,
   // `result` is a network error code.
-  //
-  // Any sockets that are created but are yet to be destroyed will be destroyed
-  // when the underlying NetworkContext goes away.
   CreateTCPConnectedSocket(
       IPEndPoint? local_addr,
       AddressList remote_addr_list,
@@ -50,9 +48,6 @@ interface SocketFactory {
   // Creates a UDP socket. Caller can supply a `listener` interface pointer
   // to listen for incoming datagrams. A null `listener` is acceptable if caller
   // is not interested in incoming data.
-  //
-  // Any sockets that are created but are yet to be destroyed will be destroyed
-  // when the underlying NetworkContext goes away.
   CreateUDPSocket(pending_receiver<UDPSocket> receiver,
                   pending_remote<UDPSocketListener>? listener);
 };
