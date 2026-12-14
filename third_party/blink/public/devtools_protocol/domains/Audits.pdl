@@ -681,22 +681,6 @@ experimental domain Audits
       # The value of the property rule property that failed to parse
       optional string propertyValue
 
-  type UserReidentificationIssueType extends string
-    enum
-      BlockedFrameNavigation
-      BlockedSubresource
-      NoisedCanvasReadback
-
-  # This issue warns about uses of APIs that may be considered misuse to
-  # re-identify users.
-  type UserReidentificationIssueDetails extends object
-    properties
-      UserReidentificationIssueType type
-      # Applies to BlockedFrameNavigation and BlockedSubresource issue types.
-      optional AffectedRequest request
-      # Applies to NoisedCanvasReadback issue type.
-      optional SourceCodeLocation sourceCodeLocation
-
   type PermissionElementIssueType extends string
     enum
       InvalidType
@@ -918,7 +902,6 @@ experimental domain Audits
       SRIMessageSignatureIssue
       UnencodedDigestIssue
       ConnectionAllowlistIssue
-      UserReidentificationIssue
       PermissionElementIssue
       PerformanceIssue
       SelectivePermissionsInterventionIssue
@@ -958,7 +941,6 @@ experimental domain Audits
       optional SRIMessageSignatureIssueDetails sriMessageSignatureIssueDetails
       optional UnencodedDigestIssueDetails unencodedDigestIssueDetails
       optional ConnectionAllowlistIssueDetails connectionAllowlistIssueDetails
-      optional UserReidentificationIssueDetails userReidentificationIssueDetails
       optional PermissionElementIssueDetails permissionElementIssueDetails
       optional PerformanceIssueDetails performanceIssueDetails
       optional SelectivePermissionsInterventionIssueDetails selectivePermissionsInterventionIssueDetails

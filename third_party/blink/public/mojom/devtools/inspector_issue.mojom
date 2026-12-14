@@ -27,7 +27,6 @@ enum InspectorIssueCode {
   kDeprecationIssue,
   kFederatedAuthUserInfoRequestIssue,
   kPartitioningBlobURLIssue,
-  kUserReidentificationIssue,
   kPerformanceIssue,
   kEmailVerificationRequestIssue,
   kWebInstallIssue,
@@ -364,22 +363,6 @@ struct DeprecationIssueDetails {
   AffectedLocation affected_location;
 };
 
-enum UserReidentificationIssueType {
-  kBlockedFrameNavigation,
-  kBlockedSubresource,
-  kNoisedCanvasReadback,
-};
-
-// Information for an issue notifying the user about an intervention that took
-// place as the result of a suspected user reidentification. This type of issue
-// is used for several interventions such as blocking subresources or
-// navigations, and canvas noise.
-struct UserReidentificationIssueDetails {
-  UserReidentificationIssueType type;
-  AffectedRequest? request;
-  AffectedLocation? sourceCodeLocation;
-};
-
 // A collection of optional fields that may store additional data depending
 // on the issue code.
 struct InspectorIssueDetails {
@@ -398,7 +381,6 @@ struct InspectorIssueDetails {
   DeprecationIssueDetails? deprecation_issue_details;
   FederatedAuthUserInfoRequestIssueDetails?
       federated_auth_user_info_request_details;
-  UserReidentificationIssueDetails? user_reidentification_issue_details;
   PerformanceIssueDetails? performance_issue_details;
   EmailVerificationRequestIssueDetails? email_verification_request_details;
   WebInstallIssueDetails? web_install_issue_details;

@@ -53,9 +53,6 @@ blink::protocol::String InspectorIssueCodeValue(
           ContentSecurityPolicyIssue;
     case mojom::blink::InspectorIssueCode::kSharedArrayBufferIssue:
       return protocol::Audits::InspectorIssueCodeEnum::SharedArrayBufferIssue;
-    case mojom::blink::InspectorIssueCode::kUserReidentificationIssue:
-      return protocol::Audits::InspectorIssueCodeEnum::
-          UserReidentificationIssue;
     case mojom::blink::InspectorIssueCode::kPerformanceIssue:
       return protocol::Audits::InspectorIssueCodeEnum::PerformanceIssue;
     case mojom::blink::InspectorIssueCode::kHeavyAdIssue:
