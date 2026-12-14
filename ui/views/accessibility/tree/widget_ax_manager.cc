@@ -739,6 +739,14 @@ void WidgetAXManager::Enable() {
 
   StartObservingFocus();
 
+  if (!widget_->IsClosed()) {
+    // WidgetAXManager observes AXPlatform before Widget::InitAccessibility();
+    // ensure descendant caches are initialized before serializing.
+    for (View* child : widget_->GetRootView()->children()) {
+      child->GetViewAccessibility().CompleteCacheInitialization();
+    }
+  }
+
   // Fully serialize the tree starting from the root immediately.
   pending_data_updates_.insert(
       widget_->GetRootView()->GetViewAccessibility().GetUniqueId());

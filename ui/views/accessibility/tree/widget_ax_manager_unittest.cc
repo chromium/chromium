@@ -373,6 +373,37 @@ TEST_F(WidgetAXManagerTest, IsEnabledAfterAXModeAdded) {
   EXPECT_TRUE(manager()->is_enabled());
 }
 
+TEST_F(WidgetAXManagerTest,
+       AXModeAddedInitializesDescendantCachesBeforeSerialization) {
+  class LazyInitView : public View {
+   public:
+    void OnAccessibilityInitializing(ui::AXNodeData* data) override {
+      data->AddStringAttribute(ax::mojom::StringAttribute::kDescription,
+                               "lazy description");
+    }
+  };
+
+  WidgetAXManagerTestApi api(manager());
+  View* child = widget()->GetRootView()->AddChildView<View>(
+      std::make_unique<LazyInitView>());
+  ASSERT_FALSE(manager()->is_enabled());
+  ASSERT_FALSE(child->GetViewAccessibility().is_initialized());
+
+  const ui::ScopedAXModeSetter ax_mode_setter(ui::AXMode::kNativeAPIs);
+  ui::AXPlatform::GetInstance().NotifyModeAdded(ui::AXMode::kNativeAPIs);
+
+  ASSERT_TRUE(manager()->is_enabled());
+  EXPECT_TRUE(child->GetViewAccessibility().is_initialized());
+  EXPECT_FALSE(api.processing_update_posted());
+  EXPECT_TRUE(api.pending_data_updates().empty());
+
+  const ui::AXNode* node =
+      api.ax_tree_manager()->ax_tree()->GetFromId(GetUniqueId(child));
+  ASSERT_NE(nullptr, node);
+  EXPECT_EQ("lazy description", node->data().GetStringAttribute(
+                                    ax::mojom::StringAttribute::kDescription));
+}
+
 TEST_F(WidgetAXManagerTest, Enable_SerializesSubtree) {
   WidgetAXManagerTestApi api(manager());
 
