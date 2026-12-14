@@ -90,6 +90,8 @@ if (!is_component_build && (is_win || is_linux)) {
       ":encoder",
       "//base",
       "//base/test:test_support",
+      "//remoting/base:perfetto_tracing",
+      "//remoting/test:benchmark_profiler",
       "//remoting/test/frame_generator:frame_generator_test_support",
       "//third_party/libyuv",
       "//third_party/webrtc_overrides:webrtc_component",
