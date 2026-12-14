@@ -8,7 +8,6 @@ import("//third_party/jni_zero/jni_zero.gni")
 android_library("java") {
   srcjar_deps = [ ":jni_headers" ]
   sources = [
-    "java/src/org/chromium/components/content_relationship_verification/OriginVerificationScheduler.java",
     "java/src/org/chromium/components/content_relationship_verification/OriginVerifier.java",
     "java/src/org/chromium/components/content_relationship_verification/OriginVerifierHelper.java",
     "java/src/org/chromium/components/content_relationship_verification/Relationship.java",
