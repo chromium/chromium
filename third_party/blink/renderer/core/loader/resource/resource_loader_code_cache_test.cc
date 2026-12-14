@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "base/compiler_specific.h"
+#include "base/containers/span.h"
 #include "base/task/single_thread_task_runner.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/loader/code_cache.mojom-blink.h"
@@ -103,8 +103,7 @@ class ResourceLoaderCodeCacheTest : public testing::Test {
         reinterpret_cast<CachedMetadataHeader*>(&serialized_data[0]);
     header->marker = CachedMetadataHandler::kSingleEntryWithTag;
     header->type = 0;
-    UNSAFE_TODO(memcpy(&serialized_data[sizeof(CachedMetadataHeader)],
-                       data.data(), data.size()));
+    base::span(serialized_data).last(data.size()).copy_from(data);
     return serialized_data;
   }
 
@@ -122,17 +121,14 @@ class ResourceLoaderCodeCacheTest : public testing::Test {
     if (source_text.has_value()) {
       std::unique_ptr<SecureStringDigest> hash =
           ParkableStringImpl::HashString(source_text->Impl());
-      CHECK_EQ(hash->size(), kSha256Bytes);
-      UNSAFE_TODO(memcpy(outer_header->hash, hash->data(), kSha256Bytes));
+      base::span(outer_header->hash).copy_from(*hash);
     }
     CachedMetadataHeader* inner_header =
         reinterpret_cast<CachedMetadataHeader*>(
             &serialized_data[sizeof(CachedMetadataHeaderWithHash)]);
     inner_header->marker = CachedMetadataHandler::kSingleEntryWithTag;
     inner_header->type = 0;
-    UNSAFE_TODO(memcpy(&serialized_data[sizeof(CachedMetadataHeaderWithHash) +
-                                        sizeof(CachedMetadataHeader)],
-                       data.data(), data.size()));
+    base::span(serialized_data).last(data.size()).copy_from(data);
     return serialized_data;
   }
 
