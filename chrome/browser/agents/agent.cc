@@ -20,6 +20,11 @@ Agent::Conversation::Permissions& Agent::Conversation::Permissions::operator=(
     Permissions&&) = default;
 Agent::Conversation::Permissions::~Permissions() = default;
 
+bool Agent::Conversation::Permissions::IsEmpty() const {
+  return allowed_read_tabs.empty() && allowed_write_tabs.empty() &&
+         allowed_origins.empty();
+}
+
 Agent::Conversation::Task::Task() = default;
 Agent::Conversation::Task::Task(const Task&) = default;
 Agent::Conversation::Task& Agent::Conversation::Task::operator=(const Task&) =

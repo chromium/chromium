@@ -67,6 +67,8 @@ struct Agent {
 
       friend bool operator==(const Permissions&, const Permissions&) = default;
 
+      bool IsEmpty() const;
+
       // Tabs the agent may capture screenshots from.
       base::flat_set<tabs::TabHandle> allowed_read_tabs;
       // Tabs the agent may actuate.

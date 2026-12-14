@@ -251,7 +251,8 @@ IN_PROC_BROWSER_TEST_F(AgentTaskPermissionDialogBrowserTest,
         ObserveNextPermissionDialog(DialogAction::kCancel, &dialog_shown);
     EXPECT_EQ("Permission denied.",
               CallAgentFunction(extension->id(), "startTask",
-                                "'c1', {title: 'Book flight'}"));
+                                "'c1', {title: 'Book flight', permissions: "
+                                "{allowedOrigins: ['https://example.com']}}"));
     EXPECT_TRUE(dialog_shown);
   }
 
@@ -261,7 +262,8 @@ IN_PROC_BROWSER_TEST_F(AgentTaskPermissionDialogBrowserTest,
         ObserveNextPermissionDialog(DialogAction::kClose, &dialog_shown);
     EXPECT_EQ("Permission denied.",
               CallAgentFunction(extension->id(), "startTask",
-                                "'c1', {title: 'Book flight'}"));
+                                "'c1', {title: 'Book flight', permissions: "
+                                "{allowedOrigins: ['https://example.com']}}"));
     EXPECT_TRUE(dialog_shown);
   }
 
@@ -435,6 +437,55 @@ IN_PROC_BROWSER_TEST_F(AgentTaskPermissionDialogBrowserTest,
   EXPECT_THAT(
       agent->conversations[0].active_task->permissions.allowed_read_tabs,
       ElementsAre(tab_handle));
+}
+
+IN_PROC_BROWSER_TEST_F(AgentTaskPermissionDialogBrowserTest,
+                       EmptyPermissionsAutoApproveWithoutPrompt) {
+  const extensions::Extension* extension = LoadAgentExtension();
+  ASSERT_TRUE(extension);
+
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "setConversations", R"([
+    {id: 'c1', title: 'Trip', status: 'ongoing', lastActivityTime: 1000}
+  ])"));
+
+  bool prompt_called = false;
+  auto override_prompt =
+      SetPermissionPromptCallbackForTesting(base::BindLambdaForTesting(
+          [&prompt_called](AgentTaskPermissionRequest request,
+                           AgentTaskPermissionCallback callback) {
+            prompt_called = true;
+            AgentTaskPermissionResult result;
+            result.decision = AgentTaskPermissionDecision::kAllowed;
+            std::move(callback).Run(std::move(result));
+          }));
+
+  // Starting a task with no permissions auto-approves without prompting.
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "startTask",
+                                    "'c1', {title: 'Book flight'}"));
+  EXPECT_FALSE(prompt_called);
+
+  const Agent* agent = GetAgent(extension->id());
+  ASSERT_NE(nullptr, agent);
+  ASSERT_EQ(1u, agent->conversations.size());
+  ASSERT_TRUE(agent->conversations[0].active_task.has_value());
+  EXPECT_EQ(u"Book flight", agent->conversations[0].active_task->title);
+  EXPECT_TRUE(agent->conversations[0].active_task->permissions.IsEmpty());
+
+  // Granting a non-empty permission still prompts.
+  EXPECT_EQ("ok", CallAgentFunction(
+                      extension->id(), "setTaskPermissions",
+                      "'c1', {allowedOrigins: ['https://example.com']}"));
+  EXPECT_TRUE(prompt_called);
+  EXPECT_THAT(agent->conversations[0].active_task->permissions.allowed_origins,
+              ElementsAre(url::Origin::Create(GURL("https://example.com"))));
+
+  // Clearing permissions via setTaskPermissions auto-approves without
+  // prompting.
+  prompt_called = false;
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "setTaskPermissions",
+                                    "'c1', {}"));
+  EXPECT_FALSE(prompt_called);
+  EXPECT_TRUE(agent->conversations[0].active_task->permissions.IsEmpty());
 }
 
 }  // namespace
