@@ -75,8 +75,8 @@ public class IncognitoReauthSettingSwitchPreference extends ChromeSwitchPreferen
         super.onBindViewHolder(holder);
         assert mLinkClickDelegate != null : "Must initialize mLinkClickDelegate";
         ViewUtils.setEnabledRecursive(holder.itemView, mPreferenceInteractable);
+        TextView summary = (TextView) holder.findViewById(android.R.id.summary);
         if (!mPreferenceInteractable) {
-            TextView summary = (TextView) holder.findViewById(android.R.id.summary);
             summary.setEnabled(true);
             summary.setOnClickListener(
                     new View.OnClickListener() {
@@ -85,6 +85,9 @@ public class IncognitoReauthSettingSwitchPreference extends ChromeSwitchPreferen
                             mLinkClickDelegate.run();
                         }
                     });
+        } else {
+            summary.setOnClickListener(null);
+            summary.setClickable(false);
         }
     }
 

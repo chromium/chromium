@@ -22,6 +22,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.chrome.browser.settings.SettingsTestRule;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
@@ -87,6 +88,24 @@ public class IncognitoReauthSettingSwitchPreferenceTest {
 
         // Toggling the preference shouldn't invoke the click defined for summary text.
         assertEquals(0, mLinkClickDelegateHelper.getCallCount());
+        assertTrue(mPreference.isChecked());
+    }
+
+    @Test
+    @SmallTest
+    public void testChromeSwitchPreferenceWithClickableSummary_OnSummaryClick_BecomesInteractable()
+            throws TimeoutException {
+        ThreadUtils.runOnUiThreadBlocking(() -> mPreference.setPreferenceInteractable(false));
+        assertFalse(mPreference.isChecked());
+
+        onView(withText(SUMMARY)).perform(click());
+        mLinkClickDelegateHelper.waitForOnly();
+        assertFalse(mPreference.isChecked());
+
+        ThreadUtils.runOnUiThreadBlocking(() -> mPreference.setPreferenceInteractable(true));
+
+        onView(withText(SUMMARY)).perform(click());
+        assertEquals(1, mLinkClickDelegateHelper.getCallCount());
         assertTrue(mPreference.isChecked());
     }
 }
