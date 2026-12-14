@@ -1120,6 +1120,14 @@ public class CustomTabActivityTabController
         mTabObserverRegistrar.registerTabObserver(observer);
     }
 
+    public void registerActivityTabObserver(TabObserverRegistrar.CustomTabTabObserver observer) {
+        mTabObserverRegistrar.registerActivityTabObserver(observer);
+    }
+
+    public void unregisterActivityTabObserver(TabObserverRegistrar.CustomTabTabObserver observer) {
+        mTabObserverRegistrar.unregisterActivityTabObserver(observer);
+    }
+
     /** Sets the initial background color for the Tab, shown before the page content is ready. */
     private void prepareTabBackground(final Tab tab) {
         if (!mIntentDataProvider.isTrustedIntent()) return;

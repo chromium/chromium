@@ -145,6 +145,7 @@ public class BaseCustomTabRootUiCoordinator extends RootUiCoordinator {
     private final Supplier<@Nullable CustomTabMinimizeDelegate> mMinimizeDelegateSupplier;
 
     private @MonotonicNonNull CustomTabHeightStrategy mCustomTabHeightStrategy;
+    private @Nullable PartialCustomTabTabObserver mPartialCustomTabTabObserver;
 
     private @Nullable BrandingController mBrandingController;
 
@@ -473,7 +474,8 @@ public class BaseCustomTabRootUiCoordinator extends RootUiCoordinator {
                     ((PartialCustomTabDisplayManager) mCustomTabHeightStrategy)::onShowSoftInput;
 
             var tabController = mTabController.get();
-            tabController.registerTabObserver(new PartialCustomTabTabObserver(softInputCallback));
+            mPartialCustomTabTabObserver = new PartialCustomTabTabObserver(softInputCallback);
+            tabController.registerActivityTabObserver(mPartialCustomTabTabObserver);
             var csManager = mContextualSearchManagerSupplier.get();
             if (csManager != null) {
                 tabController.registerTabObserver(
@@ -1019,6 +1021,11 @@ public class BaseCustomTabRootUiCoordinator extends RootUiCoordinator {
         if (mReadAloudIphController != null) {
             mReadAloudIphController.destroy();
             mReadAloudIphController = null;
+        }
+
+        if (mPartialCustomTabTabObserver != null) {
+            mTabController.get().unregisterActivityTabObserver(mPartialCustomTabTabObserver);
+            mPartialCustomTabTabObserver = null;
         }
 
         mCustomTabHeightStrategy.destroy();

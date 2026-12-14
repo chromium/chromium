@@ -640,6 +640,17 @@ public class CustomTabActivityTabControllerUnitTest {
     }
 
     @Test
+    public void registerAndUnregisterActivityTabObserver_forwardsToRegistrar() {
+        TabObserverRegistrar.CustomTabTabObserver observer =
+                mock(TabObserverRegistrar.CustomTabTabObserver.class);
+        mTabController.registerActivityTabObserver(observer);
+        verify(env.tabObserverRegistrar).registerActivityTabObserver(observer);
+
+        mTabController.unregisterActivityTabObserver(observer);
+        verify(env.tabObserverRegistrar).unregisterActivityTabObserver(observer);
+    }
+
+    @Test
     public void usesTabFromIntent_IfAvailable() {
         Tab tab = env.prepareTransferredTab();
         mTabController.setUpInitialTab(null);

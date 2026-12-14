@@ -9,18 +9,18 @@ import static org.chromium.build.NullUtil.assertNonNull;
 import org.chromium.base.Callback;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.customtabs.content.TabObserverRegistrar;
 import org.chromium.chrome.browser.tab.Tab;
-import org.chromium.chrome.browser.tab.TabObserver;
 import org.chromium.content_public.browser.ImeAdapter;
 import org.chromium.content_public.browser.WebContents;
 
 /**
- * {@link TabObserver} monitoring {@link WebContents} updates to set {@link
- * PartialCustomTabInputMethodManagerWrapper}. This lets the tab detect the event of soft keyboard
+ * {@link TabObserverRegistrar.CustomTabTabObserver} monitoring {@link WebContents} updates to set
+ * {@link PartialCustomTabInputMethodWrapper}. This lets the tab detect the event of soft keyboard
  * showing up.
  */
 @NullMarked
-public class PartialCustomTabTabObserver implements TabObserver {
+public class PartialCustomTabTabObserver extends TabObserverRegistrar.CustomTabTabObserver {
     private final Callback<Runnable> mShowSoftInputCallback;
     private @Nullable PartialCustomTabInputMethodWrapper mImmWrapper;
     private @Nullable Tab mCurrentTab;
