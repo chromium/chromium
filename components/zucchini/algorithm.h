@@ -8,9 +8,9 @@
 #include <stddef.h>
 
 #include <algorithm>
+#include <concepts>
 #include <deque>
 #include <type_traits>
-#include <vector>
 
 #include "base/check_op.h"
 
@@ -22,7 +22,7 @@ namespace zucchini {
 // The special case |[bound, bound)| is not considered to be in |[0, bound)|.
 template <typename T>
 bool RangeIsBounded(T begin, T size, size_t bound) {
-  static_assert(std::is_unsigned<T>::value, "Value type must be unsigned.");
+  static_assert(std::unsigned_integral<T>, "Value type must be unsigned.");
   return begin < bound && size <= bound - begin;
 }
 
@@ -31,7 +31,7 @@ bool RangeIsBounded(T begin, T size, size_t bound) {
 // considered pathological, and should fail validation elsewhere.
 template <typename T>
 bool RangeCovers(T begin, T size, T value) {
-  static_assert(std::is_unsigned<T>::value, "Value type must be unsigned.");
+  static_assert(std::unsigned_integral<T>, "Value type must be unsigned.");
   return begin <= value && value - begin < size;
 }
 
@@ -41,7 +41,7 @@ bool RangeCovers(T begin, T size, T value) {
 // assumed that |lo <= hi|.
 template <class T>
 T InclusiveClamp(T value, T lo, T hi) {
-  static_assert(std::is_unsigned<T>::value, "Value type must be unsigned.");
+  static_assert(std::unsigned_integral<T>, "Value type must be unsigned.");
   DCHECK_LE(lo, hi);
   return value <= lo ? lo : (value >= hi ? hi : value);
 }
@@ -50,7 +50,7 @@ T InclusiveClamp(T value, T lo, T hi) {
 // and |x| is sufficiently small so that no overflow occurs.
 template <class T>
 constexpr T AlignCeil(T x, T m) {
-  static_assert(std::is_unsigned<T>::value, "Value type must be unsigned.");
+  static_assert(std::unsigned_integral<T>, "Value type must be unsigned.");
   return T((x + m - 1) / m) * m;
 }
 
@@ -93,9 +93,9 @@ constexpr T GetBit(T v) {
 // produces the sign-extended result:
 //   SSSSSSSS SSSSSSSS SSSSSiii iiiiiiii.
 template <int lo, int hi, typename T>
-constexpr typename std::make_signed<T>::type GetSignedBits(T v) {
+constexpr std::make_signed_t<T> GetSignedBits(T v) {
   constexpr int kNumBits = sizeof(T) * 8;
-  using SignedType = typename std::make_signed<T>::type;
+  using SignedType = std::make_signed_t<T>;
   // Assumes 0 <= |lo| <= |hi| < |kNumBits|.
   // How this works:
   // (1) Shift-left by |kNumBits - 1 - hi| to clear "left" bits.
@@ -111,9 +111,9 @@ constexpr typename std::make_signed<T>::type GetSignedBits(T v) {
 // results in:
 //   00000000 00000000 0000Siii iiiiiiii.
 template <int lo, int hi, typename T>
-constexpr typename std::make_unsigned<T>::type GetUnsignedBits(T v) {
+constexpr std::make_unsigned_t<T> GetUnsignedBits(T v) {
   constexpr int kNumBits = sizeof(T) * 8;
-  using UnsignedType = typename std::make_unsigned<T>::type;
+  using UnsignedType = std::make_unsigned_t<T>;
   return static_cast<UnsignedType>(v << (kNumBits - 1 - hi)) >>
          (kNumBits - 1 - hi + lo);
 }
@@ -124,7 +124,7 @@ template <typename T>
 constexpr T SignExtend(int pos, T v) {
   int kNumBits = sizeof(T) * 8;
   int kShift = kNumBits - 1 - pos;
-  return static_cast<typename std::make_signed<T>::type>(v << kShift) >> kShift;
+  return static_cast<std::make_signed_t<T>>(v << kShift) >> kShift;
 }
 
 // Optimized version where |pos| becomes a template parameter.
@@ -132,7 +132,7 @@ template <int pos, typename T>
 constexpr T SignExtend(T v) {
   constexpr int kNumBits = sizeof(T) * 8;
   constexpr int kShift = kNumBits - 1 - pos;
-  return static_cast<typename std::make_signed<T>::type>(v << kShift) >> kShift;
+  return static_cast<std::make_signed_t<T>>(v << kShift) >> kShift;
 }
 
 // Determines whether |v|, if interpreted as a signed integer, is representable

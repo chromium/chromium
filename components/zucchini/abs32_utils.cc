@@ -4,12 +4,19 @@
 
 #include "components/zucchini/abs32_utils.h"
 
+#include <stddef.h>
+#include <stdint.h>
+
 #include <algorithm>
-#include <type_traits>
+#include <concepts>
+#include <deque>
+#include <optional>
 #include <utility>
 
 #include "base/check_op.h"
-#include "components/zucchini/io_utils.h"
+#include "components/zucchini/address_translator.h"
+#include "components/zucchini/buffer_view.h"
+#include "components/zucchini/image_utils.h"
 
 namespace zucchini {
 
@@ -18,7 +25,7 @@ namespace {
 // Templated helper for AbsoluteAddress::Read().
 template <typename T>
 bool ReadAbs(ConstBufferView image, offset_t offset, uint64_t* value) {
-  static_assert(std::is_unsigned<T>::value, "Value type must be unsigned.");
+  static_assert(std::unsigned_integral<T>, "Value type must be unsigned.");
   if (!image.can_access<T>(offset)) {
     return false;
   }
@@ -29,7 +36,7 @@ bool ReadAbs(ConstBufferView image, offset_t offset, uint64_t* value) {
 // Templated helper for AbsoluteAddress::Write().
 template <typename T>
 bool WriteAbs(offset_t offset, T value, MutableBufferView* image) {
-  static_assert(std::is_unsigned<T>::value, "Value type must be unsigned.");
+  static_assert(std::unsigned_integral<T>, "Value type must be unsigned.");
   if (!image->can_access<T>(offset)) {
     return false;
   }
@@ -179,7 +186,6 @@ size_t RemoveUntranslatableAbs32(ConstBufferView image,
                                  AbsoluteAddress addr,
                                  const AddressTranslator& translator,
                                  std::deque<offset_t>* locations) {
-  AddressTranslator::RvaToOffsetCache target_rva_checker(translator);
   Abs32RvaExtractorWin32 extractor(image, std::move(addr), *locations, 0,
                                    image.size());
   Abs32ReaderWin32 reader(std::move(extractor), translator);

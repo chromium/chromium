@@ -43,9 +43,9 @@ TEST(TypedIdTest, Comparison) {
 }
 
 TEST(TypedIdTest, StrongType) {
-  static_assert(!std::is_convertible<ValueA, ValueB>::value,
+  static_assert(!std::is_convertible_v<ValueA, ValueB>,
                 "ValueA should not be convertible to ValueB");
-  static_assert(!std::is_convertible<ValueB, ValueA>::value,
+  static_assert(!std::is_convertible_v<ValueB, ValueA>,
                 "ValueB should not be convertible to ValueA");
 }
 

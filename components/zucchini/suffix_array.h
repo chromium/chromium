@@ -8,10 +8,10 @@
 #include <stddef.h>
 
 #include <algorithm>
+#include <concepts>
 #include <iterator>
 #include <numeric>
 #include <ranges>
-#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -71,9 +71,9 @@ class InducedSuffixSort {
     using value_type = typename InputRng::value_type;
     using size_type = typename SAIt::value_type;
 
-    static_assert(std::is_unsigned<value_type>::value,
+    static_assert(std::unsigned_integral<value_type>,
                   "SA-IS only supports input string with unsigned values");
-    static_assert(std::is_unsigned<KeyType>::value, "KeyType must be unsigned");
+    static_assert(std::unsigned_integral<KeyType>, "KeyType must be unsigned");
 
     size_type n = static_cast<size_type>(std::end(str) - std::begin(str));
 
@@ -105,9 +105,9 @@ class InducedSuffixSort {
 
   template <class SizeType, class KeyType>
   struct Implementation {
-    static_assert(std::is_unsigned<SizeType>::value,
+    static_assert(std::unsigned_integral<SizeType>,
                   "SizeType must be unsigned");
-    static_assert(std::is_unsigned<KeyType>::value, "KeyType must be unsigned");
+    static_assert(std::unsigned_integral<KeyType>, "KeyType must be unsigned");
     using size_type = SizeType;
     using key_type = KeyType;
 

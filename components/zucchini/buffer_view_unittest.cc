@@ -69,7 +69,7 @@ TEST_F(BufferViewTest, Subscript) {
   ConstBufferView view(bytes_.data(), bytes_.size());
 
   EXPECT_EQ(0x10, view[0]);
-  static_assert(!std::is_assignable<decltype(view[0]), uint8_t>::value,
+  static_assert(!std::is_assignable_v<decltype(view[0]), uint8_t>,
                 "BufferView values should not be mutable.");
 
   MutableBufferView mutable_view(bytes_.data(), bytes_.size());
