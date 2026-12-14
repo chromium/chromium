@@ -9,7 +9,6 @@
 #import "components/segmentation_platform/embedder/home_modules/tips_manager/signal_constants.h"
 #import "ios/chrome/browser/first_run/omnibox_position/coordinator/omnibox_position_choice_mediator.h"
 #import "ios/chrome/browser/first_run/omnibox_position/ui/omnibox_position_choice_view_controller.h"
-#import "ios/chrome/browser/segmentation_platform/model/segmentation_platform_service_factory.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/public/commands/browser_coordinator_commands.h"
@@ -35,11 +34,6 @@
   [super start];
 
   _mediator = [[OmniboxPositionChoiceMediator alloc] init];
-  if (!self.isOffTheRecord) {
-    _mediator.deviceSwitcherResultDispatcher =
-        segmentation_platform::SegmentationPlatformServiceFactory::
-            GetDispatcherForProfile(self.profile);
-  }
 
   _viewController = [[OmniboxPositionChoiceViewController alloc] init];
   _viewController.modalInPresentation = YES;

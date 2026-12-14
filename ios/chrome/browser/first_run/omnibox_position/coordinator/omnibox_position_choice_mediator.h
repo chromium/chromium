@@ -9,10 +9,6 @@
 
 #import "ios/chrome/browser/first_run/omnibox_position/ui/omnibox_position_choice_mutator.h"
 
-namespace segmentation_platform {
-class DeviceSwitcherResultDispatcher;
-}  // namespace segmentation_platform
-
 @protocol OmniboxPositionChoiceConsumer;
 
 /// Mediator that handles the omnibox position selection operations.
@@ -21,10 +17,6 @@ class DeviceSwitcherResultDispatcher;
 
 /// The consumer for this object.
 @property(nonatomic, weak) id<OmniboxPositionChoiceConsumer> consumer;
-/// Device switcher result dispatcher, used to classify user as Safari switcher.
-@property(nonatomic, assign)
-    segmentation_platform::DeviceSwitcherResultDispatcher*
-        deviceSwitcherResultDispatcher;
 
 /// Saves the selected omnibox position.
 - (void)saveSelectedPosition;
