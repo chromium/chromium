@@ -114,9 +114,8 @@ export class AiPlaybackController {
 
   submitNegativeFeedback(
       reasons: AiNegativeFeedbackReason[], otherText: string) {
-    // TODO(crbug.com/519192248): Allow otherText-only submissions once
-    // otherText is wired through AudioBrowserProxyImpl over Mojo.
-    if (!this.isFeedbackDialogOpen_ || reasons.length === 0) {
+    if (!this.isFeedbackDialogOpen_ ||
+        (reasons.length === 0 && !otherText.trim())) {
       return;
     }
     this.isFeedbackDialogOpen_ = false;

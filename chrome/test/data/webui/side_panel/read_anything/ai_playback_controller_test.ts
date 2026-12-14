@@ -174,9 +174,9 @@ suite('AiPlaybackController', () => {
     controller.openFeedbackDialog();
     assertTrue(controller.isFeedbackDialogOpen());
 
-    // Thumbs up and reasonless negative payloads are ignored while open.
+    // Thumbs up and empty negative payloads are ignored while open.
     controller.submitPositiveFeedback();
-    controller.submitNegativeFeedback([], 'ignored until wired');
+    controller.submitNegativeFeedback([], '   ');
     assertEquals(AiFeedbackState.NONE, controller.getFeedbackState());
     assertEquals(0, audioBrowserProxy.getCallCount('sendAiPlaybackFeedback'));
     assertEquals(0, metrics.getCallCount('recordAiFeedbackDialogOutcome'));
@@ -202,13 +202,25 @@ suite('AiPlaybackController', () => {
     controller.closeFeedbackDialog(/*isUserInitiated=*/ true);
     assertEquals(1, metrics.getCallCount('recordAiFeedbackDialogOutcome'));
 
+    // Reopening and submitting otherText without checkbox reasons succeeds.
+    audioBrowserProxy.resetResolver('sendAiPlaybackFeedback');
+    controller.openFeedbackDialog();
+    assertTrue(controller.isFeedbackDialogOpen());
+    controller.submitNegativeFeedback([], 'Voice cracked');
+    assertFalse(controller.isFeedbackDialogOpen());
+    assertEquals(AiFeedbackState.THUMBS_DOWN, controller.getFeedbackState());
+    assertDeepEquals(
+        [false, [], 'Voice cracked'],
+        await audioBrowserProxy.whenCalled('sendAiPlaybackFeedback'));
+    assertEquals(2, metrics.getCallCount('recordAiFeedbackDialogOutcome'));
+
     // Reopening and closing without submitting preserves feedback state.
     controller.openFeedbackDialog();
     assertTrue(controller.isFeedbackDialogOpen());
     controller.closeFeedbackDialog(/*isUserInitiated=*/ false);
     assertFalse(controller.isFeedbackDialogOpen());
     assertEquals(AiFeedbackState.THUMBS_DOWN, controller.getFeedbackState());
-    assertEquals(1, metrics.getCallCount('recordAiFeedbackDialogOutcome'));
+    assertEquals(2, metrics.getCallCount('recordAiFeedbackDialogOutcome'));
   });
 
   test('logs cancelled only on user close of unsubmitted dialog', async () => {

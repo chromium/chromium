@@ -11,20 +11,52 @@ export function getHtml(this: AiFeedbackDialogElement) {
   return html`<!--_html_template_start_-->
 <cr-dialog id="aiFeedbackDialog" show-on-attach ignore-popstate
     consume-keydown-event>
-  <div slot="title" class="dialog-title-bar">
-    <div class="dialog-title">$i18n{aiPlaybackFeedbackDialogTitle}</div>
-    <div class="dialog-subtitle">$i18n{aiPlaybackFeedbackDialogSubtitle}</div>
+  <div slot="title">
+    ${this.isChecklistView_() ? html`
+      <div class="dialog-title">$i18n{aiPlaybackFeedbackDialogTitle}</div>
+    ` : html`
+      <div class="dialog-title-row">
+        <cr-icon-button id="backButton" iron-icon="cr:arrow-back"
+            aria-label="$i18n{aiPlaybackFeedbackBack}"
+            title="$i18n{aiPlaybackFeedbackBack}" @click="${this.onBackClick_}">
+        </cr-icon-button>
+        <div class="dialog-title">$i18n{aiPlaybackFeedbackReasonOther}</div>
+      </div>
+    `}
   </div>
 
-  <div slot="body" class="feedback-body" role="group"
-      aria-label="$i18n{aiPlaybackFeedbackDialogSubtitle}">
-    ${this.reasonOptions_.map(item => html`
-      <cr-checkbox class="reason-checkbox" data-reason="${item.id}"
-          ?checked="${this.selectedReasons_.includes(item.id)}"
-          @checked-changed="${this.onReasonCheckedChanged_}">
-        ${item.label}
-      </cr-checkbox>
-    `)}
+  <div slot="header" class="dialog-subtitle">
+    ${this.i18n(
+        this.isChecklistView_() ? 'aiPlaybackFeedbackDialogSubtitle' :
+                                  'aiPlaybackFeedbackOtherSubtitle')}
+  </div>
+
+  <div slot="body" class="feedback-body">
+    ${this.isChecklistView_() ? html`
+      <div id="reasonGroup" role="group"
+          aria-label="$i18n{aiPlaybackFeedbackDialogSubtitle}">
+        ${this.reasonOptions_.map(item => html`
+          <cr-checkbox class="reason-checkbox" data-reason="${item.id}"
+              ?checked="${this.selectedReasons_.includes(item.id)}"
+              @checked-changed="${this.onReasonCheckedChanged_}">
+            ${item.label}
+          </cr-checkbox>
+        `)}
+        ${this.isOtherEnabled_ ? html`
+          <button id="otherOptionRow" type="button"
+              @click="${this.onOtherRowClick_}">
+            <span>$i18n{aiPlaybackFeedbackReasonOther}</span>
+            <cr-icon icon="cr:chevron-right" aria-hidden="true"></cr-icon>
+          </button>
+        ` : ''}
+      </div>
+    ` : html`
+      <cr-textarea id="otherFeedbackInput"
+          placeholder="$i18n{aiPlaybackFeedbackOtherPlaceholder}" rows="4"
+          autogrow .value="${this.otherFeedbackText_}"
+          @value-changed="${this.onOtherTextValueChanged_}">
+      </cr-textarea>
+    `}
   </div>
 
   <div slot="button-container">

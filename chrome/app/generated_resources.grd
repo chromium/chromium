@@ -9464,6 +9464,12 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_READING_MODE_AI_PLAYBACK_FEEDBACK_DIALOG_SUBTITLE" desc="Subtitle for the negative feedback checklist dialog in AI Playback.">
         Select the options below
       </message>
+      <message name="IDS_READING_MODE_AI_PLAYBACK_FEEDBACK_OTHER_SUBTITLE" desc="Subtitle for the free-text Other feedback view in AI Playback.">
+        Provide additional feedback
+      </message>
+      <message name="IDS_READING_MODE_AI_PLAYBACK_FEEDBACK_OTHER_PLACEHOLDER" desc="Hint text shown inside the empty free-text Other feedback textarea in AI Playback.">
+        Write feedback
+      </message>
       <message name="IDS_READING_MODE_AI_PLAYBACK_FEEDBACK_SUBMIT" desc="Label for the button that submits negative feedback in AI Playback.">
         Submit
       </message>
@@ -9481,6 +9487,9 @@ Keep your key file in a safe place. You will need it to create new versions of y
       </message>
       <message name="IDS_READING_MODE_AI_PLAYBACK_FEEDBACK_REASON_TECHNICAL_ISSUE" desc="Label for the Technical issue negative feedback checkbox in AI Playback.">
         Technical issue
+      </message>
+      <message name="IDS_READING_MODE_AI_PLAYBACK_FEEDBACK_REASON_OTHER" desc="Label for the Other negative feedback option and sub-view dialog heading in AI Playback.">
+        Other
       </message>
       <message name="IDS_READING_MODE_AI_PLAYBACK_IPH_BODY" desc="Text for the help bubble introducing AI playback in Reading Mode.">
         Listen to this page like it's a podcast with AI playback
