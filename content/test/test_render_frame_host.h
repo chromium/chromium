@@ -9,6 +9,7 @@
 
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -279,6 +280,12 @@ class TestRenderFrameHost : public RenderFrameHostImpl,
   // Expose this for testing.
   using RenderFrameHostImpl::SetPolicyContainerHost;
 
+  // Returns the schemes of the scheme-specific URLLoaderFactories that were
+  // sent with the last cross-document CommitNavigation for this frame.
+  const std::set<std::string>& last_commit_scheme_specific_factories() const {
+    return last_commit_scheme_specific_factories_;
+  }
+
  protected:
   void SendCommitNavigation(
       NavigationRequest* navigation_request,
@@ -372,6 +379,9 @@ class TestRenderFrameHost : public RenderFrameHostImpl,
 
   // The last commit was for an error page.
   bool last_commit_was_error_page_;
+
+  // See last_commit_scheme_specific_factories() above.
+  std::set<std::string> last_commit_scheme_specific_factories_;
 
   std::map<NavigationRequest*,
            mojom::NavigationClient::CommitNavigationCallback>
