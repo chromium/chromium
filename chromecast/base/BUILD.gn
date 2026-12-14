@@ -74,6 +74,7 @@ cast_source_set("base") {
   deps = [
     ":cast_version",
     "//chromecast:chromecast_buildflags",
+    "//crypto",
     "//third_party/widevine/cdm:buildflags",
   ]
 

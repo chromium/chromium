@@ -68,6 +68,11 @@ std::array<uint8_t, crypto::obsolete::kSha1Size> Sha1ForBookmarkApiUuid(
     std::string_view name);
 }  // namespace bookmarks_api
 
+namespace chromecast {
+std::array<uint8_t, crypto::obsolete::kSha1Size> Sha1ForHashUtil(
+    std::string_view value);
+}  // namespace chromecast
+
 namespace component_updater {
 std::string HashUsername(std::string_view username);
 }
@@ -260,6 +265,8 @@ class CRYPTO_EXPORT Sha1 {
   friend uint64_t autofill::StrToHash64Bit(std::string_view str);
   friend std::array<uint8_t, crypto::obsolete::kSha1Size>
   bookmarks_api::Sha1ForBookmarkApiUuid(std::string_view name);
+  friend std::array<uint8_t, crypto::obsolete::kSha1Size>
+  chromecast::Sha1ForHashUtil(std::string_view value);
   friend std::string component_updater::HashUsername(std::string_view username);
   friend std::string content::Sha1AsHexForCacheStorage(std::string_view data);
   friend std::string crx_file::id_util::HashedIdInHex(std::string_view id);

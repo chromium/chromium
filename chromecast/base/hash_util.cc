@@ -7,13 +7,14 @@
 #include <limits.h>
 
 #include <algorithm>
+#include <array>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
-#include "base/hash/sha1.h"
+#include "base/containers/span.h"
 #include "base/logging.h"
 #include "base/numerics/byte_conversions.h"
 #include "base/stl_util.h"
@@ -22,8 +23,14 @@
 #include "base/strings/string_util.h"
 #include "chromecast/base/legacy_app_id_mapper.h"
 #include "chromecast/base/version.h"
+#include "crypto/obsolete/sha1.h"
 
 namespace chromecast {
+
+std::array<uint8_t, crypto::obsolete::kSha1Size> Sha1ForHashUtil(
+    std::string_view value) {
+  return crypto::obsolete::Sha1::Hash(value);
+}
 
 namespace {
 
@@ -32,17 +39,17 @@ const size_t kAppIdV2StrLen = 8;
 }  // namespace
 
 uint64_t HashToUInt64(std::string_view value) {
-  const std::string sha1hash = base::SHA1HashString(value);
-  DCHECK_GE(sha1hash.size(), sizeof(uint64_t));
+  const std::array<uint8_t, crypto::obsolete::kSha1Size> sha1hash =
+      Sha1ForHashUtil(value);
   return base::U64FromLittleEndian(
-      base::as_byte_span(sha1hash).first<sizeof(uint64_t)>());
+      base::span(sha1hash).first<sizeof(uint64_t)>());
 }
 
 uint32_t HashToUInt32(std::string_view value) {
-  const std::string sha1hash = base::SHA1HashString(value);
-  DCHECK_GE(sha1hash.size(), sizeof(uint32_t));
+  const std::array<uint8_t, crypto::obsolete::kSha1Size> sha1hash =
+      Sha1ForHashUtil(value);
   return base::U32FromLittleEndian(
-      base::as_byte_span(sha1hash).first<sizeof(uint32_t)>());
+      base::span(sha1hash).first<sizeof(uint32_t)>());
 }
 
 uint64_t HashGUID64(std::string_view guid) {

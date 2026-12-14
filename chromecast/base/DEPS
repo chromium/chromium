@@ -2,3 +2,9 @@ include_rules = [
   "+chromecast/base/jni_headers",
   "+chromecast/browser/jni_headers",
 ]
+
+specific_include_rules = {
+  "hash_util\\.cc": [
+    "+crypto/obsolete/sha1.h",
+  ],
+}
