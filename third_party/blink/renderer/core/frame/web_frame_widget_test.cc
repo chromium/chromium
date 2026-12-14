@@ -3804,17 +3804,50 @@ TEST_F(WebFrameWidgetUnboundedSimTest,
   EXPECT_FALSE(menu->IsUnboundedElementActive());
   EXPECT_EQ(menu->implicitAnchor(), nullptr);
 
-  // Non-anchored `position: fixed` unbounded elements also use the monitor
-  // work area (`(-550, -680, 1000, 800)` in widget DIPs) as their containing
-  // block rect.
+  // Non-anchored `position: fixed` unbounded elements resolve viewport-relative
+  // insets against the local viewport (`(0, 0, 400, 300)`), including with
+  // `position-try-fallbacks`, `align-self/justify-self: anchor-center` alone,
+  // `source` with default `position-anchor: normal`, or `anchor(..., fallback)`
+  // when no default anchor resolves.
   menu->setAttribute(
       html_names::kStyleAttr,
       AtomicString("position: fixed; left: 0px; top: 0px; width: 200px; "
                    "height: 100px; position-anchor: none; "
+                   "position-try-fallbacks: flip-block;"));
+  menu->showUnboundedElement(script_state,
+                             ShowUnboundedElementOptions::Create());
+  EXPECT_EQ(menu->LastSentUnboundedBounds(), gfx::Rect(0, 0, 200, 100));
+  menu->hideUnboundedElement(script_state);
+
+  menu->setAttribute(
+      html_names::kStyleAttr,
+      AtomicString(
+          "position: fixed; inset: 0px; width: 200px; height: 100px; "
+          "position-anchor: normal; align-self: anchor-center; "
+          "justify-self: anchor-center; position-try-fallbacks: none;"));
+  menu->showUnboundedElement(script_state,
+                             ShowUnboundedElementOptions::Create());
+  EXPECT_EQ(menu->LastSentUnboundedBounds(), gfx::Rect(100, 100, 200, 100));
+  menu->hideUnboundedElement(script_state);
+
+  menu->setAttribute(
+      html_names::kStyleAttr,
+      AtomicString("position: fixed; left: 10px; top: 20px; width: 200px; "
+                   "height: 100px; position-anchor: normal; "
+                   "position-try-fallbacks: none;"));
+  menu->showUnboundedElement(script_state, options);
+  EXPECT_EQ(menu->LastSentUnboundedBounds(), gfx::Rect(10, 20, 200, 100));
+  menu->hideUnboundedElement(script_state);
+
+  menu->setAttribute(
+      html_names::kStyleAttr,
+      AtomicString("position: fixed; position-anchor: auto; "
+                   "left: anchor(left, 15px); top: anchor(bottom, 25px); "
+                   "width: 200px; height: 100px; "
                    "position-try-fallbacks: none;"));
   menu->showUnboundedElement(script_state,
                              ShowUnboundedElementOptions::Create());
-  EXPECT_EQ(menu->LastSentUnboundedBounds(), gfx::Rect(-550, -680, 200, 100));
+  EXPECT_EQ(menu->LastSentUnboundedBounds(), gfx::Rect(15, 25, 200, 100));
   menu->hideUnboundedElement(script_state);
 }
 
