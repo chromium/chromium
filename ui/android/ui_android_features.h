@@ -13,6 +13,10 @@ namespace ui {
 
 // Keep sorted!
 
+// When disabled, drop targets outside bookmark surfaces (e.g. web contents,
+// the omnibox, the tab strip) don't receive bookmark item and folder drags.
+UI_ANDROID_EXPORT BASE_DECLARE_FEATURE(kAndroidBookmarkDragExternalTargets);
+
 // Feature controlling whether or not HDR is enabled on Android.
 // TODO(crbug.com/40263227): Leave this as a kill switch until Android U
 // ships.

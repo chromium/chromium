@@ -8,6 +8,9 @@
 
 namespace ui {
 
+BASE_FEATURE(kAndroidBookmarkDragExternalTargets,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 BASE_FEATURE(kAndroidHDR, base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kAndroidPreserveStatusBarInsetsWhenUnfocused,
