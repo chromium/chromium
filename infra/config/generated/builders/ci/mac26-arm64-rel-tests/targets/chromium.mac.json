@@ -2108,6 +2108,7 @@
           "--inverted-test-launcher-filter-file=../../third_party/blink/web_tests/TestLists/chrome.filter",
           "--inverted-test-launcher-filter-file=../../third_party/blink/web_tests/TestLists/content_shell.filter"
         ],
+        "ci_only": true,
         "isolate_profile_data": true,
         "merge": {
           "args": [
