@@ -26,6 +26,7 @@ chromium-metrics-reviews@google.com.
 
 <variants name="KeyAlgorithm">
   <variant name="ECDSA_P256_SHA256" summary="ECDSA P-256 with SHA-256"/>
+  <variant name="ECDSA_P384_SHA384" summary="ECDSA P-384 with SHA-384"/>
   <variant name="RSA2048_PKCS1_SHA256"
       summary="RSA-2048 with PKCS#1 v1.5 and SHA-256"/>
 </variants>
@@ -599,11 +600,10 @@ chromium-metrics-reviews@google.com.
     random sample of startups is measured (1 in 512 on Windows, 1 in 64 on
     macOS); on other channels every startup is. Records whether {Provider} can
     generate a {Algorithm} key, sign with it, and verify the signature
-    in-process, based on the UnexportableKeyProvider measurement. Only the
-    algorithm that the provider prefers is measured (ECDSA P-256 over RSA-2048),
-    so a machine records at most one algorithm. Nothing is recorded when no
-    provider or algorithm is available; see Crypto.KeyHardwareSupport.* for
-    those machines.
+    in-process, based on the UnexportableKeyProvider measurement. Every
+    algorithm is measured on its own, and is recorded as unsupported when the
+    provider does not offer it. Nothing is recorded when no provider is
+    available; see Crypto.KeyHardwareSupport.* for those machines.
   </summary>
   <token key="Algorithm" variants="KeyAlgorithm"/>
   <token key="Provider" variants="KeyProvider"/>

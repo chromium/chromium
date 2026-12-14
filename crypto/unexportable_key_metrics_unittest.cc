@@ -44,10 +44,11 @@ using ::testing::AnyOf;
 #endif  // BUILDFLAG(IS_WIN)
 using ::testing::IsEmpty;
 using ::testing::NiceMock;
-using ::testing::Pair;
 using ::testing::Return;
 using ::testing::SizeIs;
+#if BUILDFLAG(IS_MAC)
 using ::testing::UnorderedElementsAre;
+#endif  // BUILDFLAG(IS_MAC)
 
 constexpr auto kAllOperations = std::to_array<std::string_view>({
     "NewKeyCreation",
@@ -79,6 +80,8 @@ class MockTrackingUnexportableKeyProvider
   }
   std::unique_ptr<UnexportableSigningKey> GenerateSigningKeySlowly(
       base::span<const sign::SignatureKind> acceptable_algorithms) override {
+    // Each algorithm is measured on its own.
+    EXPECT_THAT(acceptable_algorithms, SizeIs(1));
     std::unique_ptr<UnexportableSigningKey> key =
         key_provider_->GenerateSigningKeySlowly(acceptable_algorithms);
     if (key) {
@@ -95,6 +98,8 @@ class MockTrackingUnexportableKeyProvider
 
   std::unique_ptr<UnexportableAttestationKey> GenerateAttestationKeySlowly(
       base::span<const sign::SignatureKind> acceptable_algorithms) override {
+    // Each algorithm is measured on its own.
+    EXPECT_THAT(acceptable_algorithms, SizeIs(1));
     std::unique_ptr<UnexportableAttestationKey> key =
         key_provider_->GenerateAttestationKeySlowly(acceptable_algorithms);
     if (key) {
@@ -177,7 +182,16 @@ std::unique_ptr<MockKey> MakeKeyWithFixedSignature(
   return mock_key;
 }
 
-// Provider that selects `sign::ECDSA_SHA256` but fails key generation.
+// Provider that offers no algorithm.
+class NoAlgorithmProvider : public MockTrackingUnexportableKeyProvider {
+ public:
+  std::optional<sign::SignatureKind> SelectAlgorithm(
+      base::span<const sign::SignatureKind> acceptable_algorithms) override {
+    return std::nullopt;
+  }
+};
+
+// Provider that offers every algorithm but fails key generation.
 class FailingGenerateProvider : public MockTrackingUnexportableKeyProvider {
  public:
   std::unique_ptr<UnexportableSigningKey> GenerateSigningKeySlowly(
@@ -292,7 +306,7 @@ class UnexportableKeyMetricTest : public testing::Test {
   }
 };
 
-// Note mock provider only supports ECDSA.
+// Every algorithm is measured, not only the one the provider prefers.
 TEST_F(UnexportableKeyMetricTest, GatherAllMetrics) {
   internal::SetUnexportableKeyProviderForTesting(
       GetUnexportableKeyProviderMock);
@@ -301,18 +315,24 @@ TEST_F(UnexportableKeyMetricTest, GatherAllMetrics) {
 
   internal::MeasureTpmOperationsInternalForTesting();
 
+  // `Crypto.TPMSupport2` keeps reporting the preferred algorithm.
   EXPECT_THAT(histogram_tester.GetAllSamples("Crypto.TPMSupport2"),
               BucketsAre(base::Bucket(internal::TPMSupport::kECDSA, 1)));
   histogram_tester.ExpectUniqueSample(
       "Crypto.UnexportableKeySupport.ECDSA_P256_SHA256.Hardware", true, 1);
-
+  histogram_tester.ExpectUniqueSample(
+      "Crypto.UnexportableKeySupport.ECDSA_P384_SHA384.Hardware", true, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Crypto.UnexportableKeySupport.RSA2048_PKCS1_SHA256.Hardware", true, 1);
   for (std::string_view operation : kAllOperations) {
     ExpectKeyOperationSuccess(histogram_tester, "ECDSA_P256_SHA256", operation);
+    ExpectKeyOperationSuccess(histogram_tester, "ECDSA_P384_SHA384", operation);
+    ExpectKeyOperationSuccess(histogram_tester, "RSA2048_PKCS1_SHA256",
+                              operation);
   }
-
   EXPECT_THAT(histogram_tester.GetTotalCountsForPrefix(
                   "Crypto.UnexportableKeyOperationSuccess."),
-              SizeIs(kAllOperations.size()));
+              SizeIs(3 * kAllOperations.size()));
   EXPECT_THAT(histogram_tester.GetTotalCountsForPrefix("Crypto.TPMDuration."),
               IsEmpty());
 }
@@ -330,15 +350,44 @@ TEST_F(UnexportableKeyMetricTest, GenerateFailureRecordsFalseSupport) {
               BucketsAre(base::Bucket(internal::TPMSupport::kECDSA, 1)));
   histogram_tester.ExpectUniqueSample(
       "Crypto.UnexportableKeySupport.ECDSA_P256_SHA256.Hardware", false, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Crypto.UnexportableKeySupport.ECDSA_P384_SHA384.Hardware", false, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Crypto.UnexportableKeySupport.RSA2048_PKCS1_SHA256.Hardware", false, 1);
   ExpectKeyOperationFailure(histogram_tester, "ECDSA_P256_SHA256",
                             "NewKeyCreation");
-  // Early return: no subsequent operations are attempted.
-  EXPECT_THAT(
-      histogram_tester.GetTotalCountsForPrefix(
-          "Crypto.UnexportableKeyOperationSuccess."),
-      UnorderedElementsAre(Pair("Crypto.UnexportableKeyOperationSuccess.ECDSA_"
-                                "P256_SHA256.Hardware.NewKeyCreation",
-                                1)));
+  ExpectKeyOperationFailure(histogram_tester, "ECDSA_P384_SHA384",
+                            "NewKeyCreation");
+  ExpectKeyOperationFailure(histogram_tester, "RSA2048_PKCS1_SHA256",
+                            "NewKeyCreation");
+  // No operation is attempted after a failed NewKeyCreation.
+  EXPECT_THAT(histogram_tester.GetTotalCountsForPrefix(
+                  "Crypto.UnexportableKeyOperationSuccess."),
+              SizeIs(3));
+}
+
+// Unlike a missing provider, a provider that offers none of the algorithms
+// records each of them as unsupported.
+TEST_F(UnexportableKeyMetricTest, NoAlgorithmRecordsFalseSupport) {
+  internal::SetUnexportableKeyProviderForTesting(
+      []() -> std::unique_ptr<UnexportableKeyProvider> {
+        return std::make_unique<NoAlgorithmProvider>();
+      });
+  base::HistogramTester histogram_tester;
+
+  internal::MeasureTpmOperationsInternalForTesting();
+
+  EXPECT_THAT(histogram_tester.GetAllSamples("Crypto.TPMSupport2"),
+              BucketsAre(base::Bucket(internal::TPMSupport::kNone, 1)));
+  histogram_tester.ExpectUniqueSample(
+      "Crypto.UnexportableKeySupport.ECDSA_P256_SHA256.Hardware", false, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Crypto.UnexportableKeySupport.ECDSA_P384_SHA384.Hardware", false, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Crypto.UnexportableKeySupport.RSA2048_PKCS1_SHA256.Hardware", false, 1);
+  EXPECT_THAT(histogram_tester.GetTotalCountsForPrefix(
+                  "Crypto.UnexportableKeyOperationSuccess."),
+              IsEmpty());
 }
 
 TEST_F(UnexportableKeyMetricTest, InvalidSignatureRecordsFalseSignAndSupport) {
@@ -393,6 +442,10 @@ TEST_F(UnexportableKeyMetricTest, RsaProviderRecordsMetrics) {
               BucketsAre(base::Bucket(internal::TPMSupport::kRSA, 1)));
   histogram_tester.ExpectUniqueSample(
       "Crypto.UnexportableKeySupport.RSA2048_PKCS1_SHA256.Hardware", true, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Crypto.UnexportableKeySupport.ECDSA_P256_SHA256.Hardware", false, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Crypto.UnexportableKeySupport.ECDSA_P384_SHA384.Hardware", false, 1);
   for (std::string_view operation :
        {"NewKeyCreation", "WrappedKeyCreation", "MessageSigning"}) {
     ExpectKeyOperationSuccess(histogram_tester, "RSA2048_PKCS1_SHA256",
@@ -545,9 +598,14 @@ TEST(UnexportableKeyMetricMacTest, KeyHardwareSupportSecureEnclave) {
   EXPECT_THAT(histogram_tester.GetTotalCountsForPrefix(
                   "Crypto.UnexportableKeyOperationDuration."),
               SizeIs(kAllOperations.size()));
+  // The Secure Enclave only has ECDSA P-256 keys.
+  histogram_tester.ExpectUniqueSample(
+      "Crypto.UnexportableKeySupport.ECDSA_P384_SHA384.Hardware", false, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Crypto.UnexportableKeySupport.RSA2048_PKCS1_SHA256.Hardware", false, 1);
   EXPECT_THAT(histogram_tester.GetTotalCountsForPrefix(
                   "Crypto.UnexportableKeySupport."),
-              SizeIs(1));
+              SizeIs(3));
 }
 
 TEST(UnexportableKeyMetricMacTest, KeyHardwareSupportNoSecureEnclave) {
