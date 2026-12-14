@@ -49,6 +49,10 @@ class CORE_EXPORT ViewTransitionStyleBuilder {
       const String& name,
       const CapturedCssProperties& captured_css_properites);
 
+  void AddGroupChildrenOverflowClip(const String& name,
+                                    bool clip_x,
+                                    bool clip_y);
+
   String Build();
 
  private:

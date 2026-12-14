@@ -210,4 +210,22 @@ void ViewTransitionStyleBuilder::AddGroupChildrenStyles(
   AddRules(kGroupChildrenTagName, name, builder.ReleaseString());
 }
 
+void ViewTransitionStyleBuilder::AddGroupChildrenOverflowClip(
+    const String& name,
+    bool clip_x,
+    bool clip_y) {
+  if (!clip_x && !clip_y) {
+    return;
+  }
+
+  StringBuilder builder;
+  if (clip_x) {
+    builder.Append("overflow-x: clip;\n");
+  }
+  if (clip_y) {
+    builder.Append("overflow-y: clip;\n");
+  }
+  AddRules(kGroupChildrenTagName, name, builder.ReleaseString());
+}
+
 }  // namespace blink

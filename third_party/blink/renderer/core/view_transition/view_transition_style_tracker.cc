@@ -659,20 +659,6 @@ bool ViewTransitionStyleTracker::MatchForOnlyChild(
 void ViewTransitionStyleTracker::AddTransitionElementsFromCSS() {
   DCHECK(document_ && document_->View());
 
-  if (element_ && element_ != document_->documentElement()) {
-    // Scoped view transition apply auto-nesting. The nested group applies
-    // clipping unless overflow explicitly set to visible.
-    // TODO(https://github.com/w3c/csswg-drafts/issues/13445) we might consider
-    // having per axis values here. Revisit once we have a resolution for this
-    // issue.
-    if (const ComputedStyle* style = element_->GetComputedStyle()) {
-      if (style->OverflowX() != EOverflow::kVisible ||
-          style->OverflowY() != EOverflow::kVisible) {
-        apply_overflow_clip_ = true;
-      }
-    }
-  }
-
   // We need our paint layers, and z-order lists which is done during
   // compositing inputs update.
   DCHECK_GE(document_->Lifecycle().GetState(),
@@ -1047,6 +1033,43 @@ AtomicString ViewTransitionStyleTracker::ComputeContainingGroupName(
   return ComputeContainingGroupName(parent_state.nearest, group);
 }
 
+bool ViewTransitionStyleTracker::HasContainedGroups(
+    const AtomicString& container_name) const {
+  for (const auto& candidate_name : view_transition_names_) {
+    CHECK(element_data_map_.Contains(candidate_name));
+    if (element_data_map_.at(candidate_name)->containing_group_name ==
+        container_name) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool ViewTransitionStyleTracker::IsScopedTransition() const {
+  return element_ && element_ != document_->documentElement();
+}
+
+void ViewTransitionStyleTracker::UpdateScopeOverflowClip(
+    const Element& element,
+    ElementData& element_data) const {
+  if (!IsScopedTransition() || &element != element_.Get()) {
+    return;
+  }
+  const LayoutObject* layout_object = element.GetLayoutObject();
+  if (!layout_object) {
+    return;
+  }
+  const ComputedStyle& style = layout_object->Style();
+  const bool has_paint_containment =
+      layout_object->ShouldApplyPaintContainment();
+  if (style.OverflowX() != EOverflow::kVisible || has_paint_containment) {
+    element_data.clips_overflow_x = true;
+  }
+  if (style.OverflowY() != EOverflow::kVisible || has_paint_containment) {
+    element_data.clips_overflow_y = true;
+  }
+}
+
 Vector<AtomicString> ViewTransitionStyleTracker::ComputeContainedGroupNames(
     const AtomicString& container_name) const {
   Vector<AtomicString> result;
@@ -1124,6 +1147,7 @@ bool ViewTransitionStyleTracker::Capture(bool snap_browser_controls) {
 
     element_data->is_generated_name =
         !element->ComputedStyleRef().ViewTransitionName()->IsCustom();
+    UpdateScopeOverflowClip(*element, *element_data);
     element_data_map_.insert(name, std::move(element_data));
 
     if (element->IsDocumentElement()) {
@@ -1345,6 +1369,7 @@ bool ViewTransitionStyleTracker::Start() {
 
     element_data->is_generated_name =
         !element->ComputedStyleRef().ViewTransitionName()->IsCustom();
+    UpdateScopeOverflowClip(*element, *element_data);
 
     // Verify that the element_index assigned in Capture is less than next_index
     // here, just as a sanity check.
@@ -1789,10 +1814,6 @@ bool ViewTransitionStyleTracker::RunPostPrePaintStepsForElement(
 
   for (CSSPropertyID id : kPropertiesToCaptureOnGroupChildren) {
     capture_property(id, group_children_css_property_builder);
-  }
-  if (apply_overflow_clip_) {
-    group_children_css_property_builder.Insert(CSSPropertyID::kOverflow,
-                                               "clip");
   }
 
   auto css_properties = std::move(css_property_builder).Finish();
@@ -2510,6 +2531,15 @@ CSSStyleSheet& ViewTransitionStyleTracker::UAStyleSheet() {
         builder.AddGroupChildrenAnimations(
             view_transition_name,
             element_data->cached_group_children_animated_properties);
+
+        if (IsScopedTransition() &&
+            (element_data->clips_overflow_x ||
+             element_data->clips_overflow_y) &&
+            HasContainedGroups(entry.key)) {
+          builder.AddGroupChildrenOverflowClip(view_transition_name,
+                                               element_data->clips_overflow_x,
+                                               element_data->clips_overflow_y);
+        }
       }
     }
   }
