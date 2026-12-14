@@ -77,7 +77,10 @@
 #include "third_party/blink/public/mojom/blob/blob.mojom.h"
 #include "third_party/blink/public/mojom/blob/serialized_blob.mojom.h"
 #include "third_party/blink/public/mojom/file_system_access/file_system_access_data_transfer_token.mojom.h"
-#include "third_party/blink/public/mojom/file_system_access/file_system_access_manager.mojom-shared.h"
+#include "third_party/blink/public/mojom/file_system_access/file_system_access_directory_handle.mojom.h"
+#include "third_party/blink/public/mojom/file_system_access/file_system_access_error.mojom.h"
+#include "third_party/blink/public/mojom/file_system_access/file_system_access_manager.mojom.h"
+#include "third_party/blink/public/mojom/storage_key/ancestor_chain_bit.mojom-shared.h"
 #include "ui/shell_dialogs/select_file_dialog.h"
 #include "url/gurl.h"
 #include "url/origin.h"
@@ -646,6 +649,51 @@ class FileSystemAccessManagerImplTest : public testing::Test {
         future;
     manager_->TakeLock(binding_context, url, lock_type, future.GetCallback());
     return future.Take();
+  }
+
+  void ExpectChooseEntriesDeniedWithoutConsumingActivation(
+      const blink::StorageKey& storage_key,
+      const GURL& url,
+      bool expect_browser_client_checked) {
+    auto* rfh =
+        static_cast<TestRenderFrameHost*>(web_contents_->GetPrimaryMainFrame());
+    rfh->SimulateUserActivation();
+
+    DenyingFilePickerContentBrowserClient browser_client;
+    ScopedContentBrowserClientSetting browser_client_setting(&browser_client);
+
+    mojo::Remote<blink::mojom::FileSystemAccessManager> manager_remote;
+    FileSystemAccessManagerImpl::BindingContext binding_context = {
+        storage_key, url, rfh->GetGlobalId()};
+    manager_->BindReceiver(binding_context,
+                           manager_remote.BindNewPipeAndPassReceiver());
+
+    EXPECT_CALL(permission_context_,
+                CanObtainReadPermission(storage_key.origin()))
+        .WillOnce(testing::Return(true));
+
+    auto open_file_picker_options = blink::mojom::OpenFilePickerOptions::New(
+        blink::mojom::AcceptsTypesInfo::New(
+            std::vector<blink::mojom::ChooseFileSystemEntryAcceptsOptionPtr>(),
+            /*include_accepts_all=*/true),
+        /*can_select_multiple_files=*/false);
+    auto picker_options = blink::mojom::FilePickerOptions::New(
+        blink::mojom::TypeSpecificFilePickerOptionsUnion::
+            NewOpenFilePickerOptions(std::move(open_file_picker_options)),
+        /*starting_directory_id=*/std::string(),
+        blink::mojom::FilePickerStartInOptionsUnionPtr());
+
+    base::test::TestFuture<blink::mojom::FileSystemAccessErrorPtr,
+                           std::vector<blink::mojom::FileSystemAccessEntryPtr>>
+        future;
+    manager_remote->ChooseEntries(std::move(picker_options),
+                                  future.GetCallback());
+    ASSERT_TRUE(future.Wait());
+
+    EXPECT_EQ(blink::mojom::FileSystemAccessStatus::kPermissionDenied,
+              future.Get<0>()->status);
+    EXPECT_EQ(expect_browser_client_checked, browser_client.was_checked());
+    EXPECT_TRUE(rfh->HasTransientUserActivation());
   }
 
  protected:
@@ -3493,48 +3541,47 @@ TEST_F(FileSystemAccessManagerImplTest,
 
 TEST_F(FileSystemAccessManagerImplTest,
        ChooseEntries_CrossOriginDenialDoesNotConsumeActivation) {
-  auto* rfh =
-      static_cast<TestRenderFrameHost*>(web_contents_->GetPrimaryMainFrame());
-  rfh->SimulateUserActivation();
-
-  DenyingFilePickerContentBrowserClient browser_client;
-  ScopedContentBrowserClientSetting browser_client_setting(&browser_client);
-
   const blink::StorageKey cross_origin_storage_key =
       blink::StorageKey::CreateFromStringForTesting("https://other.example");
-  mojo::Remote<blink::mojom::FileSystemAccessManager> manager_remote;
-  FileSystemAccessManagerImpl::BindingContext binding_context = {
+  ExpectChooseEntriesDeniedWithoutConsumingActivation(
       cross_origin_storage_key, GURL("https://other.example/test"),
-      rfh->GetGlobalId()};
-  manager_->BindReceiver(binding_context,
-                         manager_remote.BindNewPipeAndPassReceiver());
+      /*expect_browser_client_checked=*/true);
+}
 
-  EXPECT_CALL(permission_context_,
-              CanObtainReadPermission(cross_origin_storage_key.origin()))
-      .WillOnce(testing::Return(true));
+// Regression test for crbug.com/595807058.
+TEST_F(FileSystemAccessManagerImplTest,
+       ChooseEntries_ThirdPartyStorageKeyDenialDoesNotConsumeActivation) {
+  // Same origin as `web_contents_` (`kTestStorageKey`), but with a nonce
+  // (e.g., a credentialless iframe) so `IsThirdPartyContext()` is true.
+  const blink::StorageKey nonce_storage_key =
+      blink::StorageKey::CreateWithNonce(kTestStorageKey.origin(),
+                                         base::UnguessableToken::Create());
+  ASSERT_TRUE(nonce_storage_key.IsThirdPartyContext());
+  ExpectChooseEntriesDeniedWithoutConsumingActivation(
+      nonce_storage_key, kTestURL, /*expect_browser_client_checked=*/false);
 
-  auto open_file_picker_options = blink::mojom::OpenFilePickerOptions::New(
-      blink::mojom::AcceptsTypesInfo::New(
-          std::vector<blink::mojom::ChooseFileSystemEntryAcceptsOptionPtr>(),
-          /*include_accepts_all=*/true),
-      /*can_select_multiple_files=*/false);
-  auto picker_options = blink::mojom::FilePickerOptions::New(
-      blink::mojom::TypeSpecificFilePickerOptionsUnion::
-          NewOpenFilePickerOptions(std::move(open_file_picker_options)),
-      /*starting_directory_id=*/std::string(),
-      blink::mojom::FilePickerStartInOptionsUnionPtr());
+  // Same origin as `web_contents_`, but with a cross-site ancestor chain bit
+  // (e.g., an A->B->A iframe) so `IsThirdPartyContext()` is true.
+  const blink::StorageKey cross_site_ancestor_storage_key =
+      blink::StorageKey::Create(kTestStorageKey.origin(),
+                                net::SchemefulSite(kTestStorageKey.origin()),
+                                blink::mojom::AncestorChainBit::kCrossSite);
+  ASSERT_TRUE(cross_site_ancestor_storage_key.IsThirdPartyContext());
+  ExpectChooseEntriesDeniedWithoutConsumingActivation(
+      cross_site_ancestor_storage_key, kTestURL,
+      /*expect_browser_client_checked=*/false);
 
-  base::test::TestFuture<blink::mojom::FileSystemAccessErrorPtr,
-                         std::vector<blink::mojom::FileSystemAccessEntryPtr>>
-      future;
-  manager_remote->ChooseEntries(std::move(picker_options),
-                                future.GetCallback());
-  ASSERT_TRUE(future.Wait());
-
-  EXPECT_EQ(blink::mojom::FileSystemAccessStatus::kPermissionDenied,
-            future.Get<0>()->status);
-  EXPECT_TRUE(browser_client.was_checked());
-  EXPECT_TRUE(rfh->HasTransientUserActivation());
+  // Cross-origin third-party frame (e.g., a cross-site iframe): rejected by
+  // `IsThirdPartyContext()` before consulting the cross-origin exemption hook.
+  const GURL cross_origin_url("https://other.example/test");
+  const blink::StorageKey cross_origin_third_party_storage_key =
+      blink::StorageKey::Create(url::Origin::Create(cross_origin_url),
+                                net::SchemefulSite(kTestStorageKey.origin()),
+                                blink::mojom::AncestorChainBit::kCrossSite);
+  ASSERT_TRUE(cross_origin_third_party_storage_key.IsThirdPartyContext());
+  ExpectChooseEntriesDeniedWithoutConsumingActivation(
+      cross_origin_third_party_storage_key, cross_origin_url,
+      /*expect_browser_client_checked=*/false);
 }
 
 // A `start_in` directory token that belongs to a different origin than the

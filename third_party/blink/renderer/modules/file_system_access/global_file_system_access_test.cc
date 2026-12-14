@@ -7,14 +7,19 @@
 #include <tuple>
 
 #include "base/memory/raw_ref.h"
+#include "base/unguessable_token.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/file_system_access/file_system_access_directory_handle.mojom-blink.h"
 #include "third_party/blink/public/mojom/file_system_access/file_system_access_error.mojom-blink.h"
 #include "third_party/blink/public/mojom/file_system_access/file_system_access_file_handle.mojom-blink.h"
 #include "third_party/blink/public/mojom/file_system_access/file_system_access_manager.mojom-blink.h"
 #include "third_party/blink/public/mojom/frame/user_activation_notification_type.mojom-blink.h"
+#include "third_party/blink/public/mojom/storage_key/ancestor_chain_bit.mojom-blink.h"
 #include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
+#include "third_party/blink/renderer/bindings/modules/v8/v8_directory_picker_options.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
@@ -22,7 +27,13 @@
 #include "third_party/blink/renderer/core/html/html_element.h"
 #include "third_party/blink/renderer/core/script/classic_script.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
+#include "third_party/blink/renderer/platform/bindings/exception_code.h"
+#include "third_party/blink/renderer/platform/bindings/exception_state.h"
+#include "third_party/blink/renderer/platform/bindings/script_state.h"
+#include "third_party/blink/renderer/platform/network/blink_schemeful_site.h"
+#include "third_party/blink/renderer/platform/storage/blink_storage_key.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
+#include "third_party/blink/renderer/platform/wtf/functional.h"
 
 namespace blink {
 
@@ -234,6 +245,52 @@ TEST_F(GlobalFileSystemAccessTest, UserActivationChooseEntriesErrors) {
 
     base::RunLoop().RunUntilIdle();
     EXPECT_FALSE(frame->HasStickyUserActivation());
+  }
+}
+
+// Regression test for crbug.com/595807058.
+TEST_F(GlobalFileSystemAccessTest,
+       ThirdPartyStorageKeyRejectedWithSecurityError) {
+  LocalFrame* frame = &GetFrame();
+  LocalDOMWindow* window = frame->DomWindow();
+  const BlinkStorageKey third_party_storage_keys[] = {
+      // Same-origin frame with a nonce (e.g., a credentialless iframe).
+      BlinkStorageKey::CreateWithNonce(window->GetSecurityOrigin(),
+                                       base::UnguessableToken::Create()),
+      // Same-origin frame with a cross-site ancestor bit (e.g., A->B->A).
+      BlinkStorageKey::Create(window->GetSecurityOrigin(),
+                              BlinkSchemefulSite(window->GetSecurityOrigin()),
+                              mojom::blink::AncestorChainBit::kCrossSite),
+  };
+
+  MockFileSystemAccessManager manager(frame->GetBrowserInterfaceBroker());
+  ScriptState* script_state = ToScriptStateForMainWorld(frame);
+  ScriptState::Scope scope(script_state);
+
+  for (const BlinkStorageKey& storage_key : third_party_storage_keys) {
+    window->SetStorageKey(storage_key);
+    ASSERT_TRUE(window->GetStorageKey().IsThirdPartyContext());
+
+    LocalFrame::NotifyUserActivation(
+        frame, mojom::UserActivationNotificationType::kTest);
+    ASSERT_TRUE(LocalFrame::HasTransientUserActivation(frame));
+
+    manager.SetChooseEntriesResponse(BindOnce(
+        [](MockFileSystemAccessManager::ChooseEntriesCallback callback) {
+          FAIL();
+        }));
+
+    DummyExceptionStateForTesting exception_state;
+    GlobalFileSystemAccess::showDirectoryPicker(
+        script_state, *window, DirectoryPickerOptions::Create(),
+        exception_state);
+
+    EXPECT_TRUE(exception_state.HadException());
+    EXPECT_EQ(exception_state.CodeAs<DOMExceptionCode>(),
+              DOMExceptionCode::kSecurityError);
+    EXPECT_EQ(exception_state.Message(),
+              "Third-party contexts aren't allowed to show a file picker.");
+    test::RunPendingTasks();
   }
 }
 

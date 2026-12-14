@@ -359,9 +359,34 @@ class DevToolsInterceptedFileSystemChooser {
       this};
 };
 
+bool IsThirdPartyContextBlockedFromShowingFilePicker(
+    RenderFrameHost* rfh,
+    RenderFrameHost* outermost_rfh,
+    const blink::StorageKey& requesting_storage_key) {
+  // Reject third-party StorageKeys (cross-site frames, cross-site ancestor
+  // chains such as A->B->A, and nonce-partitioned frames such as credentialless
+  // iframes) unconditionally, matching
+  // GetSharedHandleStateForNonSandboxedPath() and preserving
+  // ContentBrowserClient's contract that the cross-origin exemption hook is
+  // never called for same-origin frames.
+  if (requesting_storage_key.IsThirdPartyContext()) {
+    return true;
+  }
+  // Origin inequality is still needed because same-site cross-origin subframes
+  // (e.g., a.example.com under b.example.com) and extension subframes have
+  // IsThirdPartyContext() == false; allow only embedder-exempted cross-origin
+  // subframes (e.g., MIME handler extension frames).
+  return outermost_rfh->GetLastCommittedOrigin() !=
+             requesting_storage_key.origin() &&
+         !GetContentClient()
+              ->browser()
+              ->IsCrossOriginSubframeAllowedToShowFilePicker(
+                  rfh, requesting_storage_key.origin());
+}
+
 void ShowFilePickerOnUIThread(
     FileSystemAccessPermissionContext* permission_context,
-    const url::Origin& requesting_origin,
+    const blink::StorageKey& requesting_storage_key,
     GlobalRenderFrameHostId frame_id,
     const FileSystemChooser::Options& options,
     ShowFilePickerResultCallback callback) {
@@ -401,15 +426,8 @@ void ShowFilePickerOnUIThread(
     return;
   }
 
-  // Third party iframes are not allowed to show a file picker, unless the
-  // embedder explicitly grants this cross-origin subframe an exemption (e.g.,
-  // a MIME handler extension frame).
-  const url::Origin embedding_origin = outermost_rfh->GetLastCommittedOrigin();
-  if (embedding_origin != requesting_origin &&
-      !GetContentClient()
-           ->browser()
-           ->IsCrossOriginSubframeAllowedToShowFilePicker(rfh,
-                                                          requesting_origin)) {
+  if (IsThirdPartyContextBlockedFromShowingFilePicker(rfh, outermost_rfh,
+                                                      requesting_storage_key)) {
     std::move(callback).Run(/*accepted_by_devtools=*/false,
                             file_system_access_error::FromStatus(
                                 FileSystemAccessStatus::kPermissionDenied,
@@ -959,17 +977,14 @@ void FileSystemAccessManagerImpl::ChooseEntries(
     return;
   }
 
-  // Preflight the cross-origin subframe deny path so a denial does not burn
-  // the user gesture below. The full set of picker preconditions (active
-  // outer frame, fenced-frame check, etc.) is enforced again in
+  // Preflight the third-party / cross-origin subframe deny path so a denial
+  // does not burn the user gesture below. The full set of picker preconditions
+  // (active outer frame, fenced-frame check, etc.) is enforced again in
   // `ShowFilePickerOnUIThread()`.
   RenderFrameHost* outermost_rfh = rfh->GetOutermostMainFrame();
   if (outermost_rfh && outermost_rfh->IsActive() &&
-      outermost_rfh->GetLastCommittedOrigin() != context.storage_key.origin() &&
-      !GetContentClient()
-           ->browser()
-           ->IsCrossOriginSubframeAllowedToShowFilePicker(
-               rfh, context.storage_key.origin())) {
+      IsThirdPartyContextBlockedFromShowingFilePicker(rfh, outermost_rfh,
+                                                      context.storage_key)) {
     std::move(callback).Run(
         file_system_access_error::FromStatus(
             FileSystemAccessStatus::kPermissionDenied,
@@ -1170,7 +1185,7 @@ void FileSystemAccessManagerImpl::SetDefaultPathAndShowPicker(
   }
 
   ShowFilePickerOnUIThread(
-      permission_context(), context.storage_key.origin(), context.frame_id,
+      permission_context(), context.storage_key, context.frame_id,
       file_system_chooser_options,
       base::BindOnce(&FileSystemAccessManagerImpl::DidChooseEntries,
                      weak_factory_.GetWeakPtr(), context,
@@ -2467,7 +2482,7 @@ void FileSystemAccessManagerImpl::DidVerifySensitiveDirectoryAccessForIndex(
     return;
   } else if (result == SensitiveEntryResult::kTryAgain) {
     ShowFilePickerOnUIThread(
-        permission_context(), binding_context.storage_key.origin(),
+        permission_context(), binding_context.storage_key,
         binding_context.frame_id, options,
         base::BindOnce(&FileSystemAccessManagerImpl::DidChooseEntries,
                        weak_factory_.GetWeakPtr(), binding_context, options,
@@ -2505,7 +2520,7 @@ void FileSystemAccessManagerImpl::DidVerifySensitiveDirectoryAccess(
   }
   if (result == SensitiveEntryResult::kTryAgain) {
     ShowFilePickerOnUIThread(
-        permission_context(), binding_context.storage_key.origin(),
+        permission_context(), binding_context.storage_key,
         binding_context.frame_id, options,
         base::BindOnce(&FileSystemAccessManagerImpl::DidChooseEntries,
                        weak_factory_.GetWeakPtr(), binding_context, options,

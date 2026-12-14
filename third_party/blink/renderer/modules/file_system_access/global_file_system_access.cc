@@ -36,6 +36,7 @@
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/network/http_parsers.h"
+#include "third_party/blink/renderer/platform/storage/blink_storage_key.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 #include "third_party/blink/renderer/platform/wtf/text/ascii_ctype.h"
@@ -184,6 +185,17 @@ void VerifyIsAllowedToShowFilePicker(const LocalDOMWindow& window,
     }
   }
 
+  // Reject third-party StorageKeys (cross-site frames, cross-site ancestor
+  // chains such as A->B->A, and nonce-partitioned frames such as credentialless
+  // iframes) unconditionally, matching the browser-side check.
+  if (window.GetStorageKey().IsThirdPartyContext()) {
+    exception_state.ThrowSecurityError(
+        "Third-party contexts aren't allowed to show a file picker.");
+    return;
+  }
+
+  // Same-site cross-origin subframes and extension subframes have
+  // IsThirdPartyContext() == false; reject them unless embedder-exempted.
   LocalFrame* local_frame = window.GetFrame();
   if ((!local_frame || local_frame->IsCrossOriginToOutermostMainFrame()) &&
       !Platform::Current()->IsFilePickerAllowedForCrossOriginSubframe(

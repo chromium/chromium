@@ -6,6 +6,7 @@
 #define THIRD_PARTY_BLINK_RENDERER_MODULES_FILE_SYSTEM_ACCESS_GLOBAL_FILE_SYSTEM_ACCESS_H_
 
 #include "third_party/blink/renderer/bindings/core/v8/script_promise.h"
+#include "third_party/blink/renderer/modules/modules_export.h"
 #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
 
 namespace blink {
@@ -19,7 +20,7 @@ class FileSystemFileHandle;
 class LocalDOMWindow;
 class ScriptState;
 
-class GlobalFileSystemAccess {
+class MODULES_EXPORT GlobalFileSystemAccess {
   STATIC_ONLY(GlobalFileSystemAccess);
 
  public:
