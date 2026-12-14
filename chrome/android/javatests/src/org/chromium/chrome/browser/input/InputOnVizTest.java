@@ -42,6 +42,7 @@ import org.chromium.ui.base.DeviceFormFactor;
 @RunWith(ChromeJUnit4ClassRunner.class)
 @MediumTest
 @EnableFeatures({"InputOnViz"})
+@DisableFeatures({"EnableAndroidSandboxedGpuProcess"})
 @MinAndroidSdkLevel(Build.VERSION_CODES.VANILLA_ICE_CREAM)
 public class InputOnVizTest {
     private final String mLongHtmlTestPageUri =
