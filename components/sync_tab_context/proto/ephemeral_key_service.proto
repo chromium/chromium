@@ -18,7 +18,12 @@ message GenerateEphemeralKeyRequest {}
 
 message GenerateEphemeralKeyResponse {
   optional string name = 1;
-  optional sync_pb.AgileSymmetricKeySet agile_symmetric_key_set = 2;
+  // Deprecated in M161; replaced by `tink_key_set`.
+  optional sync_pb.AgileSymmetricKeySet agile_symmetric_key_set = 2
+      [deprecated = true];
+  // Serialized Tink keyset (`ProtoKeysetFormat`) representing the ephemeral
+  // AEAD key minted by the server. Replaces `agile_symmetric_key_set` in M161.
+  optional bytes tink_key_set = 3;
   optional google.protobuf.Timestamp create_time = 4;
   optional google.protobuf.Timestamp expire_time = 5;
 }

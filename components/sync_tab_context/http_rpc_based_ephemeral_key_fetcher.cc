@@ -4,6 +4,7 @@
 
 #include "components/sync_tab_context/http_rpc_based_ephemeral_key_fetcher.h"
 
+#include <memory>
 #include <utility>
 
 #include "base/check.h"
@@ -16,8 +17,6 @@
 #include "components/signin/public/identity_manager/access_token_info.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
-#include "components/sync/model/crypto/agile_symmetric_key_set.h"
-#include "components/sync/protocol/agile_encryption_keys.pb.h"
 #include "components/sync_tab_context/proto/ephemeral_key_service.pb.h"
 #include "google_apis/credentials_mode.h"
 #include "google_apis/gaia/core_account_id.h"
@@ -29,6 +28,11 @@
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/public/cpp/simple_url_loader.h"
+#include "third_party/tink/src/tink/aead.h"
+#include "third_party/tink/src/tink/aead/config_2026.h"
+#include "third_party/tink/src/tink/insecure_secret_key_access.h"
+#include "third_party/tink/src/tink/keyset_handle.h"
+#include "third_party/tink/src/tink/proto_keyset_format.h"
 
 namespace sync_tab_context {
 
@@ -87,21 +91,29 @@ class HttpRpcBasedEphemeralKeyFetcher::Operation {
     }
 
     if (response_proto.name().empty() ||
-        !response_proto.has_agile_symmetric_key_set() ||
+        response_proto.tink_key_set().empty() ||
         !response_proto.has_expire_time()) {
       return std::nullopt;
     }
 
-    auto key_set = syncer::AgileSymmetricKeySet::FromProto(
-        response_proto.agile_symmetric_key_set());
-    if (!key_set || key_set->size() == 0 || key_set->primary_key_id() == 0) {
+    // `auto` avoids naming StatusOr, which is banned by Chromium presubmit.
+    auto keyset_handle = crypto::tink::ParseKeysetFromProtoKeysetFormat(
+        response_proto.tink_key_set(),
+        crypto::tink::InsecureSecretKeyAccess::Get());
+    if (!keyset_handle.ok()) {
       return std::nullopt;
     }
 
-    return Result{.ephemeral_key = std::move(key_set),
-                  .name = response_proto.name(),
-                  .expire_time =
-                      GoogleTimestampProtoToTime(response_proto.expire_time())};
+    std::unique_ptr<crypto::tink::Aead> aead =
+        keyset_handle
+            ->GetPrimitive<crypto::tink::Aead>(crypto::tink::ConfigAead2026())
+            .value_or(nullptr);
+    if (!aead) {
+      return std::nullopt;
+    }
+
+    return Result(std::move(aead), response_proto.name(),
+                  GoogleTimestampProtoToTime(response_proto.expire_time()));
   }
 
   void OnAccessTokenFetched(GoogleServiceAuthError error,

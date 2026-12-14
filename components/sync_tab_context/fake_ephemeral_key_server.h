@@ -15,7 +15,6 @@
 #include "base/containers/flat_map.h"
 #include "base/synchronization/lock.h"
 #include "base/thread_annotations.h"
-#include "components/sync/protocol/agile_encryption_keys.pb.h"
 #include "components/sync/protocol/encryption.pb.h"
 #include "components/sync/protocol/tab_context_container_access_token.pb.h"
 #include "components/sync_tab_context/container_id.h"
@@ -25,6 +24,10 @@
 #include "url/gurl.h"
 
 class GaiaId;
+
+namespace crypto::tink {
+class Aead;
+}  // namespace crypto::tink
 
 namespace sync_tab_context {
 
@@ -78,7 +81,8 @@ class FakeEphemeralKeyServer {
   // thread, so mutable state is protected by `lock_`.
   mutable base::Lock lock_;
   uint64_t next_server_token_id_ GUARDED_BY(lock_) = 0;
-  base::flat_map<std::string, sync_pb::AgileSymmetricKeySet> issued_key_sets_
+  // Maps issued ephemeral key names to their Tink AEAD primitives.
+  base::flat_map<std::string, std::unique_ptr<crypto::tink::Aead>> issued_aeads_
       GUARDED_BY(lock_);
 };
 

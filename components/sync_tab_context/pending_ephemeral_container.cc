@@ -174,13 +174,7 @@ void PendingEphemeralContainer::OnEphemeralKeyFetched(
     return;
   }
 
-  std::optional<std::string> access_token;
-  if (result.has_value() && result->ephemeral_key) {
-    access_token = BuildContainerAccessToken(*key_set_, gaia_id_, container_id_,
-                                             std::move(*result));
-  }
-
-  if (!access_token.has_value()) {
+  if (!result.has_value()) {
     backoff_entry_.InformOfRequest(/*succeeded=*/false);
     if (backoff_entry_.failure_count() >= kMaxFetchAttempts) {
       FailAndNotifyAll();
@@ -193,6 +187,9 @@ void PendingEphemeralContainer::OnEphemeralKeyFetched(
     return;
   }
 
+  std::string access_token = BuildContainerAccessToken(
+      *key_set_, gaia_id_, container_id_, std::move(*result));
+
   backoff_entry_.InformOfRequest(/*succeeded=*/true);
 
   // Run `completion_callback_` before flushing queued item uploads and access
@@ -202,8 +199,8 @@ void PendingEphemeralContainer::OnEphemeralKeyFetched(
   // are committed to `item_bridge_` or caller callbacks re-entrantly query the
   // service.
   base::ScopedClosureRunner flusher =
-      TakeQueuedOperationsAsScopedFlusher(*access_token);
-  std::move(completion_callback_).Run(std::move(*access_token));
+      TakeQueuedOperationsAsScopedFlusher(access_token);
+  std::move(completion_callback_).Run(std::move(access_token));
   // `this` may be destroyed here.
 }
 

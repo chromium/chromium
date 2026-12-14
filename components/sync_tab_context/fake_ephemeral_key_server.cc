@@ -25,6 +25,14 @@
 #include "components/sync_tab_context/proto/ephemeral_key_service.pb.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "net/http/http_request_headers.h"
+#include "third_party/tink/src/tink/aead.h"
+#include "third_party/tink/src/tink/aead/aead_key_templates.h"
+#include "third_party/tink/src/tink/aead/config_2026.h"
+#include "third_party/tink/src/tink/aead/key_gen_config_2026.h"
+#include "third_party/tink/src/tink/insecure_secret_key_access.h"
+#include "third_party/tink/src/tink/keyset_handle.h"
+#include "third_party/tink/src/tink/proto_keyset_format.h"
+#include "third_party/tink/src/tink/secret_data.h"
 #include "third_party/zlib/google/compression_utils.h"
 
 namespace sync_tab_context {
@@ -82,22 +90,32 @@ FakeEphemeralKeyServer::HandleRequest(
     return CreateErrorResponse(*http_error);
   }
 
-  std::unique_ptr<syncer::AgileSymmetricKeySet> key_set =
-      syncer::AgileSymmetricKeySet::CreateEmpty();
-  key_set->RotatePrimaryToNewlyGeneratedRandomKey();
-  const sync_pb::AgileSymmetricKeySet key_set_proto = key_set->ToProto();
+  std::unique_ptr<crypto::tink::KeysetHandle> keyset_handle =
+      crypto::tink::KeysetHandle::GenerateNew(
+          crypto::tink::AeadKeyTemplates::Aes256GcmNoPrefix(),
+          crypto::tink::KeyGenConfigAead2026())
+          .value();
+  const crypto::tink::SecretData serialized_keyset =
+      crypto::tink::SerializeKeysetToProtoKeysetFormat(
+          *keyset_handle, crypto::tink::InsecureSecretKeyAccess::Get())
+          .value();
+  std::unique_ptr<crypto::tink::Aead> aead =
+      keyset_handle
+          ->GetPrimitive<crypto::tink::Aead>(crypto::tink::ConfigAead2026())
+          .value();
 
   std::string name;
   {
     base::AutoLock auto_lock(lock_);
     name = base::StrCat(
         {"ephemeralKeys/", base::NumberToString(++next_server_token_id_)});
-    issued_key_sets_[name] = key_set_proto;
+    issued_aeads_[name] = std::move(aead);
   }
 
   GenerateEphemeralKeyResponse response_proto;
   response_proto.set_name(name);
-  *response_proto.mutable_agile_symmetric_key_set() = key_set_proto;
+  response_proto.set_tink_key_set(
+      std::string(serialized_keyset.AsStringView()));
   response_proto.mutable_expire_time()->set_seconds(
       (base::Time::Now() + base::Hours(1) - base::Time::UnixEpoch())
           .InSeconds());
@@ -179,35 +197,25 @@ FakeEphemeralKeyServer::DecryptTokenPayload(
     return std::nullopt;
   }
 
-  std::unique_ptr<syncer::AgileSymmetricKeySet> ephemeral_key_set;
+  std::string decrypted_payload_bytes;
   {
     base::AutoLock auto_lock(lock_);
-    const sync_pb::AgileSymmetricKeySet* const issued_key_set =
-        base::FindOrNull(issued_key_sets_, token_proto.name());
-    if (!issued_key_set) {
+    const crypto::tink::Aead* const issued_aead =
+        base::FindPtrOrNull(issued_aeads_, token_proto.name());
+    if (!issued_aead) {
       return std::nullopt;
     }
-    ephemeral_key_set =
-        syncer::AgileSymmetricKeySet::FromProto(*issued_key_set);
-  }
-  if (!ephemeral_key_set) {
-    return std::nullopt;
-  }
-
-  sync_pb::EncryptedData encrypted_payload;
-  if (!encrypted_payload.ParseFromString(token_proto.encrypted_payload())) {
-    return std::nullopt;
-  }
-
-  const std::optional<std::vector<uint8_t>> decrypted_payload_bytes =
-      ephemeral_key_set->Decrypt(encrypted_payload);
-  if (!decrypted_payload_bytes.has_value()) {
-    return std::nullopt;
+    // `auto` avoids naming StatusOr, which is banned by Chromium presubmit.
+    auto decrypted = issued_aead->Decrypt(token_proto.encrypted_payload(),
+                                          /*associated_data=*/"");
+    if (!decrypted.ok()) {
+      return std::nullopt;
+    }
+    decrypted_payload_bytes = *std::move(decrypted);
   }
 
   sync_pb::TabContextContainerAccessToken::Payload payload;
-  if (!payload.ParseFromArray(decrypted_payload_bytes->data(),
-                              decrypted_payload_bytes->size())) {
+  if (!payload.ParseFromString(decrypted_payload_bytes)) {
     return std::nullopt;
   }
   return payload;

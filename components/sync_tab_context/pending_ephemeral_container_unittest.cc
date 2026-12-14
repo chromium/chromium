@@ -35,6 +35,11 @@
 #include "google_apis/gaia/gaia_id_literal.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/tink/src/tink/aead.h"
+#include "third_party/tink/src/tink/aead/aead_key_templates.h"
+#include "third_party/tink/src/tink/aead/config_2026.h"
+#include "third_party/tink/src/tink/aead/key_gen_config_2026.h"
+#include "third_party/tink/src/tink/keyset_handle.h"
 
 namespace sync_tab_context {
 namespace {
@@ -74,14 +79,19 @@ class ManualEphemeralKeyFetcher : public EphemeralKeyFetcher {
     FetchCallback callback = std::move(pending_callbacks_.front());
     pending_callbacks_.pop();
 
-    std::unique_ptr<syncer::AgileSymmetricKeySet> ephemeral_key =
-        syncer::AgileSymmetricKeySet::CreateEmpty();
-    ephemeral_key->RotatePrimaryToNewlyGeneratedRandomKey();
+    std::unique_ptr<crypto::tink::KeysetHandle> ephemeral_keyset =
+        crypto::tink::KeysetHandle::GenerateNew(
+            crypto::tink::AeadKeyTemplates::Aes256GcmNoPrefix(),
+            crypto::tink::KeyGenConfigAead2026())
+            .value();
+    std::unique_ptr<crypto::tink::Aead> ephemeral_aead =
+        ephemeral_keyset
+            ->GetPrimitive<crypto::tink::Aead>(crypto::tink::ConfigAead2026())
+            .value();
 
-    EphemeralKeyFetcher::Result result{
-        .ephemeral_key = std::move(ephemeral_key),
-        .name = name,
-        .expire_time = base::Time::FromSecondsSinceUnixEpoch(1234567890)};
+    EphemeralKeyFetcher::Result result(
+        std::move(ephemeral_aead), name,
+        base::Time::FromSecondsSinceUnixEpoch(1234567890));
     std::move(callback).Run(std::move(result));
   }
 

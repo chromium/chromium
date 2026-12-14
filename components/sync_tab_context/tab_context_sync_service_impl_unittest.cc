@@ -54,6 +54,11 @@
 #include "google_apis/gaia/gaia_id_literal.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/tink/src/tink/aead.h"
+#include "third_party/tink/src/tink/aead/aead_key_templates.h"
+#include "third_party/tink/src/tink/aead/config_2026.h"
+#include "third_party/tink/src/tink/aead/key_gen_config_2026.h"
+#include "third_party/tink/src/tink/keyset_handle.h"
 #include "third_party/zlib/google/compression_utils.h"
 
 namespace sync_tab_context {
@@ -66,11 +71,11 @@ constexpr GaiaIdLiteral kTestGaiaId("test_obfuscated_gaia_id");
 constexpr GaiaIdLiteral kOtherGaiaId("other_obfuscated_gaia_id");
 
 // Fake implementation of `EphemeralKeyFetcher` for testing. Generates a random
-// `AgileSymmetricKeySet` and an auto-incremented server token ID for each
-// fetch, storing the generated key set proto in a map for test verification. As
-// opposed to the real implementation, this class implements synchronous
-// behavior, meaning that the completion callbacks are triggered immediately,
-// before returning from the function.
+// Tink AEAD key and an auto-incremented server token ID for each fetch, storing
+// a corresponding AEAD primitive in a map for test verification. As opposed to
+// the real implementation, this class implements synchronous behavior, meaning
+// that the completion callbacks are triggered immediately, before returning
+// from the function.
 class FakeEphemeralKeyFetcher : public EphemeralKeyFetcher {
  public:
   FakeEphemeralKeyFetcher() = default;
@@ -112,28 +117,20 @@ class FakeEphemeralKeyFetcher : public EphemeralKeyFetcher {
     if (!token_proto.ParseFromString(serialized_access_token)) {
       return std::nullopt;
     }
-    const sync_pb::AgileSymmetricKeySet* issued_key_set =
-        base::FindOrNull(issued_key_sets_, token_proto.name());
-    if (!issued_key_set) {
+    const crypto::tink::Aead* issued_aead =
+        base::FindPtrOrNull(issued_aeads_, token_proto.name());
+    if (!issued_aead) {
       return std::nullopt;
     }
-    std::unique_ptr<syncer::AgileSymmetricKeySet> ephemeral_key_set =
-        syncer::AgileSymmetricKeySet::FromProto(*issued_key_set);
-    if (!ephemeral_key_set) {
-      return std::nullopt;
-    }
-    sync_pb::EncryptedData encrypted_payload;
-    if (!encrypted_payload.ParseFromString(token_proto.encrypted_payload())) {
-      return std::nullopt;
-    }
-    std::optional<std::vector<uint8_t>> decrypted_payload_bytes =
-        ephemeral_key_set->Decrypt(encrypted_payload);
-    if (!decrypted_payload_bytes.has_value()) {
+    // `auto` avoids naming StatusOr, which is banned by Chromium presubmit.
+    auto decrypted_payload_bytes =
+        issued_aead->Decrypt(token_proto.encrypted_payload(),
+                             /*associated_data=*/"");
+    if (!decrypted_payload_bytes.ok()) {
       return std::nullopt;
     }
     sync_pb::TabContextContainerAccessToken::Payload payload;
-    if (!payload.ParseFromArray(decrypted_payload_bytes->data(),
-                                decrypted_payload_bytes->size())) {
+    if (!payload.ParseFromString(*decrypted_payload_bytes)) {
       return std::nullopt;
     }
     return payload;
@@ -174,14 +171,21 @@ class FakeEphemeralKeyFetcher : public EphemeralKeyFetcher {
       return;
     }
     const std::string name = base::NumberToString(++next_server_token_id_);
-    auto key_set = syncer::AgileSymmetricKeySet::CreateEmpty();
-    key_set->RotatePrimaryToNewlyGeneratedRandomKey();
-    issued_key_sets_[name] = key_set->ToProto();
+    std::unique_ptr<crypto::tink::KeysetHandle> key_set =
+        crypto::tink::KeysetHandle::GenerateNew(
+            crypto::tink::AeadKeyTemplates::Aes256GcmNoPrefix(),
+            crypto::tink::KeyGenConfigAead2026())
+            .value();
+    issued_aeads_[name] =
+        key_set
+            ->GetPrimitive<crypto::tink::Aead>(crypto::tink::ConfigAead2026())
+            .value();
 
-    EphemeralKeyFetcher::Result result{
-        .ephemeral_key = std::move(key_set),
-        .name = name,
-        .expire_time = base::Time::FromSecondsSinceUnixEpoch(1234567890)};
+    EphemeralKeyFetcher::Result result(
+        key_set
+            ->GetPrimitive<crypto::tink::Aead>(crypto::tink::ConfigAead2026())
+            .value(),
+        name, base::Time::FromSecondsSinceUnixEpoch(1234567890));
     std::move(callback).Run(std::move(result));
   }
 
@@ -190,7 +194,8 @@ class FakeEphemeralKeyFetcher : public EphemeralKeyFetcher {
   bool defer_callbacks_ = false;
   std::vector<FetchCallback> deferred_callbacks_;
   uint64_t next_server_token_id_ = 0;
-  base::flat_map<std::string, sync_pb::AgileSymmetricKeySet> issued_key_sets_;
+  base::flat_map<std::string, std::unique_ptr<crypto::tink::Aead>>
+      issued_aeads_;
 };
 
 class FakeTabContextSyncClient : public TabContextSyncClient {

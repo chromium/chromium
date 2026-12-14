@@ -19,6 +19,7 @@ static_library("sync_tab_context") {
     "build_container_access_token.cc",
     "build_container_access_token.h",
     "container_id.h",
+    "ephemeral_key_fetcher.cc",
     "ephemeral_key_fetcher.h",
     "http_rpc_based_ephemeral_key_fetcher.cc",
     "http_rpc_based_ephemeral_key_fetcher.h",
@@ -54,6 +55,7 @@ static_library("sync_tab_context") {
     "//components/sync/service",
     "//net",
     "//services/network/public/cpp",
+    "//third_party/tink:aead",
     "//third_party/zlib/google:compression_utils",
   ]
 }
@@ -86,6 +88,7 @@ static_library("test_support") {
 
   deps = [
     "//components/sync/model/crypto",
+    "//third_party/tink:aead",
     "//third_party/zlib/google:compression_utils",
   ]
 }
@@ -119,6 +122,7 @@ source_set("unit_tests") {
     "//services/network/public/cpp",
     "//testing/gmock",
     "//testing/gtest",
+    "//third_party/tink:aead",
     "//third_party/zlib/google:compression_utils",
   ]
 }

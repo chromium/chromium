@@ -13,8 +13,6 @@
 #include "base/test/test_future.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
-#include "components/sync/model/crypto/agile_symmetric_key.h"
-#include "components/sync/protocol/agile_encryption_keys.pb.h"
 #include "components/sync_tab_context/proto/ephemeral_key_service.pb.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "net/http/http_request_headers.h"
@@ -23,6 +21,14 @@
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/tink/src/tink/aead.h"
+#include "third_party/tink/src/tink/aead/aead_key_templates.h"
+#include "third_party/tink/src/tink/aead/config_2026.h"
+#include "third_party/tink/src/tink/aead/key_gen_config_2026.h"
+#include "third_party/tink/src/tink/insecure_secret_key_access.h"
+#include "third_party/tink/src/tink/keyset_handle.h"
+#include "third_party/tink/src/tink/proto_keyset_format.h"
+#include "third_party/tink/src/tink/secret_data.h"
 
 namespace sync_tab_context {
 namespace {
@@ -30,6 +36,19 @@ namespace {
 using ::testing::NotNull;
 
 const char kTestServerUrl[] = "https://example.com/generate_key";
+
+std::string CreateSerializedTinkAeadKeyset() {
+  std::unique_ptr<crypto::tink::KeysetHandle> keyset_handle =
+      crypto::tink::KeysetHandle::GenerateNew(
+          crypto::tink::AeadKeyTemplates::Aes256GcmNoPrefix(),
+          crypto::tink::KeyGenConfigAead2026())
+          .value();
+  const crypto::tink::SecretData serialized =
+      crypto::tink::SerializeKeysetToProtoKeysetFormat(
+          *keyset_handle, crypto::tink::InsecureSecretKeyAccess::Get())
+          .value();
+  return std::string(serialized.AsStringView());
+}
 
 class HttpRpcBasedEphemeralKeyFetcherTest : public ::testing::Test {
  protected:
@@ -131,14 +150,8 @@ TEST_F(HttpRpcBasedEphemeralKeyFetcherTest,
 
   GenerateEphemeralKeyResponse response_proto;
   response_proto.set_name("other_account_key");
+  response_proto.set_tink_key_set(CreateSerializedTinkAeadKeyset());
   response_proto.mutable_expire_time()->set_seconds(1234567890);
-  const std::unique_ptr<syncer::AgileSymmetricKey> key =
-      syncer::AgileSymmetricKey::CreateRandom();
-  response_proto.mutable_agile_symmetric_key_set()->set_primary_key_id(1);
-  sync_pb::AgileSymmetricKeySet::Key* key_entry =
-      response_proto.mutable_agile_symmetric_key_set()->add_key();
-  key_entry->set_key_id(1);
-  *key_entry->mutable_key_data() = key->ToProto();
 
   test_url_loader_factory_.SimulateResponseForPendingRequest(
       kTestServerUrl, response_proto.SerializeAsString(), net::HTTP_OK);
@@ -156,19 +169,22 @@ TEST_F(HttpRpcBasedEphemeralKeyFetcherTest,
 
 TEST_F(HttpRpcBasedEphemeralKeyFetcherTest,
        ShouldSuccessfullyFetchAndParseEphemeralKey) {
+  std::unique_ptr<crypto::tink::KeysetHandle> expected_keyset =
+      crypto::tink::KeysetHandle::GenerateNew(
+          crypto::tink::AeadKeyTemplates::Aes256GcmNoPrefix(),
+          crypto::tink::KeyGenConfigAead2026())
+          .value();
+  const crypto::tink::SecretData serialized_keyset =
+      crypto::tink::SerializeKeysetToProtoKeysetFormat(
+          *expected_keyset, crypto::tink::InsecureSecretKeyAccess::Get())
+          .value();
+
   GenerateEphemeralKeyResponse response_proto;
   response_proto.set_name("test_server_token_123");
+  response_proto.set_tink_key_set(
+      std::string(serialized_keyset.AsStringView()));
   response_proto.mutable_expire_time()->set_seconds(1234567890);
   response_proto.mutable_expire_time()->set_nanos(500000000);
-
-  const std::unique_ptr<syncer::AgileSymmetricKey> key =
-      syncer::AgileSymmetricKey::CreateRandom();
-  sync_pb::AgileSymmetricKeySet* key_set_proto =
-      response_proto.mutable_agile_symmetric_key_set();
-  key_set_proto->set_primary_key_id(1);
-  sync_pb::AgileSymmetricKeySet::Key* key_entry = key_set_proto->add_key();
-  key_entry->set_key_id(1);
-  *key_entry->mutable_key_data() = key->ToProto();
 
   const std::optional<EphemeralKeyFetcher::Result> result =
       FetchEphemeralKey(net::HTTP_OK, response_proto.SerializeAsString());
@@ -179,7 +195,15 @@ TEST_F(HttpRpcBasedEphemeralKeyFetcherTest,
             base::Time::FromSecondsSinceUnixEpoch(1234567890) +
                 base::Nanoseconds(500000000));
   ASSERT_THAT(result->ephemeral_key, NotNull());
-  EXPECT_EQ(result->ephemeral_key->size(), 1u);
+
+  const std::string ciphertext =
+      result->ephemeral_key->Encrypt("hello", /*associated_data=*/"").value();
+  std::unique_ptr<crypto::tink::Aead> expected_aead =
+      expected_keyset
+          ->GetPrimitive<crypto::tink::Aead>(crypto::tink::ConfigAead2026())
+          .value();
+  EXPECT_EQ(expected_aead->Decrypt(ciphertext, /*associated_data=*/"").value(),
+            "hello");
 }
 
 TEST_F(HttpRpcBasedEphemeralKeyFetcherTest, ShouldSupportConcurrentRequests) {
@@ -195,25 +219,13 @@ TEST_F(HttpRpcBasedEphemeralKeyFetcherTest, ShouldSupportConcurrentRequests) {
 
   GenerateEphemeralKeyResponse response1;
   response1.set_name("token_server_1");
+  response1.set_tink_key_set(CreateSerializedTinkAeadKeyset());
   response1.mutable_expire_time()->set_seconds(100);
-  const std::unique_ptr<syncer::AgileSymmetricKey> key1 =
-      syncer::AgileSymmetricKey::CreateRandom();
-  response1.mutable_agile_symmetric_key_set()->set_primary_key_id(1);
-  sync_pb::AgileSymmetricKeySet::Key* key_entry1 =
-      response1.mutable_agile_symmetric_key_set()->add_key();
-  key_entry1->set_key_id(1);
-  *key_entry1->mutable_key_data() = key1->ToProto();
 
   GenerateEphemeralKeyResponse response2;
   response2.set_name("token_server_2");
+  response2.set_tink_key_set(CreateSerializedTinkAeadKeyset());
   response2.mutable_expire_time()->set_seconds(200);
-  const std::unique_ptr<syncer::AgileSymmetricKey> key2 =
-      syncer::AgileSymmetricKey::CreateRandom();
-  response2.mutable_agile_symmetric_key_set()->set_primary_key_id(2);
-  sync_pb::AgileSymmetricKeySet::Key* key_entry2 =
-      response2.mutable_agile_symmetric_key_set()->add_key();
-  key_entry2->set_key_id(2);
-  *key_entry2->mutable_key_data() = key2->ToProto();
 
   test_url_loader_factory_.SimulateResponseForPendingRequest(
       kTestServerUrl, response1.SerializeAsString());
@@ -268,15 +280,32 @@ TEST_F(HttpRpcBasedEphemeralKeyFetcherTest,
        ShouldReturnNulloptWhenExpireTimeIsMissing) {
   GenerateEphemeralKeyResponse response_proto;
   response_proto.set_name("test_server_token_123");
+  response_proto.set_tink_key_set(CreateSerializedTinkAeadKeyset());
 
-  const std::unique_ptr<syncer::AgileSymmetricKey> key =
-      syncer::AgileSymmetricKey::CreateRandom();
-  sync_pb::AgileSymmetricKeySet* key_set_proto =
-      response_proto.mutable_agile_symmetric_key_set();
-  key_set_proto->set_primary_key_id(1);
-  sync_pb::AgileSymmetricKeySet::Key* key_entry = key_set_proto->add_key();
-  key_entry->set_key_id(1);
-  *key_entry->mutable_key_data() = key->ToProto();
+  const std::optional<EphemeralKeyFetcher::Result> result =
+      FetchEphemeralKey(net::HTTP_OK, response_proto.SerializeAsString());
+
+  EXPECT_EQ(result, std::nullopt);
+}
+
+TEST_F(HttpRpcBasedEphemeralKeyFetcherTest,
+       ShouldReturnNulloptWhenTinkKeySetIsMissing) {
+  GenerateEphemeralKeyResponse response_proto;
+  response_proto.set_name("test_server_token_123");
+  response_proto.mutable_expire_time()->set_seconds(1234567890);
+
+  const std::optional<EphemeralKeyFetcher::Result> result =
+      FetchEphemeralKey(net::HTTP_OK, response_proto.SerializeAsString());
+
+  EXPECT_EQ(result, std::nullopt);
+}
+
+TEST_F(HttpRpcBasedEphemeralKeyFetcherTest,
+       ShouldReturnNulloptWhenTinkKeySetIsMalformed) {
+  GenerateEphemeralKeyResponse response_proto;
+  response_proto.set_name("test_server_token_123");
+  response_proto.set_tink_key_set("not_a_valid_tink_keyset");
+  response_proto.mutable_expire_time()->set_seconds(1234567890);
 
   const std::optional<EphemeralKeyFetcher::Result> result =
       FetchEphemeralKey(net::HTTP_OK, response_proto.SerializeAsString());

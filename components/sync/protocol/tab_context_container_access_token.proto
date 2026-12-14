@@ -27,6 +27,8 @@ message TabContextContainerAccessToken {
   }
 
   optional string name = 1;
+  // Tink AEAD ciphertext of the serialized `Payload` message, encrypted with
+  // empty associated data using the ephemeral key identified by `name`.
   optional bytes encrypted_payload = 2;
   optional google.protobuf.Timestamp expire_time = 3;
 }

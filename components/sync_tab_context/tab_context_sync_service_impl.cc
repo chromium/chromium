@@ -343,7 +343,7 @@ void TabContextSyncServiceImpl::OnEphemeralKeyFetchedForAccessToken(
     const GaiaId& expected_gaia_id,
     base::OnceCallback<void(std::optional<std::string>)> cb,
     std::optional<EphemeralKeyFetcher::Result> result) {
-  if (!result || !result->ephemeral_key) {
+  if (!result.has_value()) {
     std::move(cb).Run(std::nullopt);
     return;
   }
