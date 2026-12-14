@@ -9,7 +9,7 @@
 #include "base/strings/string_util.h"
 #include "base/task/single_thread_task_runner.h"
 #include "chrome/app/vector_icons/vector_icons.h"
-#include "chrome/browser/ui/views/accessibility/non_accessible_image_view.h"
+#include "chrome/browser/ui/views/accessibility/theme_tracking_non_accessible_image_view.h"
 #include "chrome/browser/ui/views/chrome_layout_provider.h"
 #include "chrome/browser/ui/views/chrome_typography.h"
 #include "chrome/browser/ui/views/extensions/security_dialog_tracker.h"
@@ -58,34 +58,6 @@ class BorderedRowView : public views::View {
 };
 
 BEGIN_METADATA(BorderedRowView)
-END_METADATA
-
-class DefaultHeaderImage : public NonAccessibleImageView {
-  METADATA_HEADER(DefaultHeaderImage, NonAccessibleImageView)
-
- public:
-  DefaultHeaderImage() {
-    SetPreferredSize(
-        gfx::Size(ChromeLayoutProvider::Get()->GetDistanceMetric(
-                      views::DISTANCE_MODAL_DIALOG_PREFERRED_WIDTH),
-                  kSecurePaymentConfirmationDefaultHeaderLogoHeight));
-    SetVerticalAlignment(views::ImageView::Alignment::kLeading);
-  }
-  ~DefaultHeaderImage() override = default;
-
-  // NonAccessibleImageView:
-  void OnThemeChanged() override {
-    NonAccessibleImageView::OnThemeChanged();
-    SetImage(ui::ImageModel::FromVectorIcon(
-        GetNativeTheme()->preferred_color_scheme() ==
-                ui::NativeTheme::PreferredColorScheme::kDark
-            ? kSecurePaymentConfirmationHeaderDarkCustomIcon
-            : kSecurePaymentConfirmationHeaderCustomIcon,
-        ui::kColorDialogBackground));
-  }
-};
-
-BEGIN_METADATA(DefaultHeaderImage)
 END_METADATA
 
 std::unique_ptr<views::View> CreateSpacer(
@@ -495,7 +467,19 @@ SecurePaymentConfirmationDialogView::CreateHeaderView() {
 
   // Default to header image if no logos are provided.
   if (model_->header_logos().empty()) {
-    auto image = std::make_unique<DefaultHeaderImage>();
+    auto image = std::make_unique<ThemeTrackingNonAccessibleImageView>(
+        ui::ImageModel::FromVectorIcon(
+            kSecurePaymentConfirmationHeaderCustomIcon,
+            ui::kColorDialogBackground),
+        ui::ImageModel::FromVectorIcon(
+            kSecurePaymentConfirmationHeaderDarkCustomIcon,
+            ui::kColorDialogBackground),
+        ui::kColorDialogBackground);
+    image->SetPreferredSize(
+        gfx::Size(ChromeLayoutProvider::Get()->GetDistanceMetric(
+                      views::DISTANCE_MODAL_DIALOG_PREFERRED_WIDTH),
+                  kSecurePaymentConfirmationDefaultHeaderLogoHeight));
+    image->SetVerticalAlignment(views::ImageView::Alignment::kLeading);
     image->SetID(static_cast<int>(DialogViewID::HEADER_ICON));
 
     container->AddChildView(std::move(image));
