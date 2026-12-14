@@ -13,6 +13,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/base_paths.h"
 #include "base/containers/queue.h"
@@ -20,20 +21,25 @@
 #include "base/files/file.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/platform_shared_memory_region.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/read_only_shared_memory_region.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/memory/shared_memory_mapping.h"
 #include "base/memory/unsafe_shared_memory_region.h"
 #include "base/memory/writable_shared_memory_region.h"
 #include "base/message_loop/message_pump_type.h"
+#include "base/notreached.h"
 #include "base/path_service.h"
 #include "base/pickle.h"
 #include "base/process/process.h"
 #include "base/run_loop.h"
+#include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/synchronization/waitable_event.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
@@ -45,8 +51,10 @@
 #include "base/test/test_timeouts.h"
 #include "base/threading/thread.h"
 #include "build/build_config.h"
+#include "ipc/ipc.mojom.h"
 #include "ipc/ipc_channel.h"
 #include "ipc/ipc_channel_proxy.h"
+#include "ipc/ipc_listener.h"
 #include "ipc/ipc_mojo_handle_attachment.h"
 #include "ipc/ipc_test.test-mojom.h"
 #include "ipc/mojo_param_traits.h"
@@ -55,13 +63,18 @@
 #include "mojo/core/test/mojo_test_base.h"
 #include "mojo/core/test/multiprocess_test_helper.h"
 #include "mojo/public/cpp/bindings/associated_receiver.h"
+#include "mojo/public/cpp/bindings/associated_receiver_set.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
 #include "mojo/public/cpp/bindings/lib/validation_errors.h"
 #include "mojo/public/cpp/bindings/pending_associated_receiver.h"
+#include "mojo/public/cpp/bindings/scoped_interface_endpoint_handle.h"
 #include "mojo/public/cpp/bindings/self_owned_associated_receiver.h"
+#include "mojo/public/cpp/bindings/shared_remote.h"
 #include "mojo/public/cpp/bindings/urgent_message_scope.h"
 #include "mojo/public/cpp/system/functions.h"
+#include "mojo/public/cpp/system/message_pipe.h"
 #include "mojo/public/cpp/system/wait.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 #if BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
@@ -71,6 +84,9 @@
 
 namespace ipc_channel_mojo_unittest {
 namespace {
+
+using ::testing::ElementsAre;
+using ::testing::IsEmpty;
 
 class IPCChannelTestBase : public testing::Test {
  public:
@@ -644,6 +660,449 @@ DEFINE_IPC_CHANNEL_MOJO_TEST_CLIENT_WITH_CUSTOM_FIXTURE(
   run_loop.Run();
 
   DestroyProxy();
+}
+
+class ListenerWithDirectPingReceivers : public IPC::Listener,
+                                        public IPC::mojom::PingReceiver,
+                                        public IPC::mojom::Reflector {
+ public:
+  ListenerWithDirectPingReceivers() = default;
+  ListenerWithDirectPingReceivers(const ListenerWithDirectPingReceivers&) =
+      delete;
+  ListenerWithDirectPingReceivers& operator=(
+      const ListenerWithDirectPingReceivers&) = delete;
+  ~ListenerWithDirectPingReceivers() override = default;
+
+  const std::vector<std::string>& events() const { return events_; }
+
+  void ClearReceivers() {
+    ping_receivers_.Clear();
+    reflector_receivers_.Clear();
+  }
+
+  void set_on_channel_error(base::OnceClosure on_channel_error) {
+    on_channel_error_ = std::move(on_channel_error);
+  }
+
+  // IPC::Listener:
+  void OnChannelError() override {
+    if (on_channel_error_) {
+      std::move(on_channel_error_).Run();
+    }
+  }
+
+  void OnAssociatedInterfaceRequest(
+      const std::string& interface_name,
+      mojo::ScopedInterfaceEndpointHandle handle) override {
+    if (interface_name == IPC::mojom::PingReceiver::Name_) {
+      const size_t id = next_ping_id_++;
+      events_.push_back(
+          base::StrCat({"ping_request:", base::NumberToString(id)}));
+      ping_receivers_.Add(
+          this,
+          mojo::PendingAssociatedReceiver<IPC::mojom::PingReceiver>(
+              std::move(handle)),
+          id);
+      return;
+    }
+
+    if (interface_name == IPC::mojom::Reflector::Name_) {
+      events_.push_back("reflector_request");
+      reflector_receivers_.Add(
+          this, mojo::PendingAssociatedReceiver<IPC::mojom::Reflector>(
+                    std::move(handle)));
+      return;
+    }
+
+    ADD_FAILURE() << "Unexpected interface request: " << interface_name;
+  }
+
+  // IPC::mojom::PingReceiver:
+  void Ping(IPC::mojom::PingReceiver::PingCallback callback) override {
+    events_.push_back(base::StrCat(
+        {"ping:", base::NumberToString(ping_receivers_.current_context())}));
+    std::move(callback).Run();
+  }
+
+  // IPC::mojom::Reflector:
+  void Ping(const std::string& value,
+            IPC::mojom::Reflector::PingCallback callback) override {
+    events_.push_back(base::StrCat({"reflector_ping:", value}));
+    std::move(callback).Run(value);
+  }
+  void SyncPing(const std::string& value, SyncPingCallback callback) override {
+    NOTREACHED();
+  }
+  void Quit() override { NOTREACHED(); }
+
+ private:
+  size_t next_ping_id_ = 0;
+  std::vector<std::string> events_;
+  base::OnceClosure on_channel_error_;
+  mojo::AssociatedReceiverSet<IPC::mojom::PingReceiver, size_t> ping_receivers_;
+  mojo::AssociatedReceiverSet<IPC::mojom::Reflector> reflector_receivers_;
+};
+
+// Runs an in-process server and client `IPC::ChannelProxy` pair sharing a
+// dedicated IO thread, with both proxies bound to the test's main thread.
+class InProcessChannelProxyPair {
+ public:
+  InProcessChannelProxyPair() = default;
+  InProcessChannelProxyPair(const InProcessChannelProxyPair&) = delete;
+  InProcessChannelProxyPair& operator=(const InProcessChannelProxyPair&) =
+      delete;
+  ~InProcessChannelProxyPair() {
+    client_proxy_.reset();
+    server_proxy_.reset();
+    server_listener_.ClearReceivers();
+    io_thread_.Stop();
+  }
+
+  void StartAndConnect() {
+    ASSERT_TRUE(io_thread_.StartWithOptions(
+        base::Thread::Options(base::MessagePumpType::IO, 0)));
+    auto io_runner = io_thread_.task_runner();
+    auto main_runner = base::SingleThreadTaskRunner::GetCurrentDefault();
+
+    mojo::MessagePipe pipe;
+    server_proxy_ = std::make_unique<IPC::ChannelProxy>(&server_listener_,
+                                                        io_runner, main_runner);
+    server_proxy_->Init(std::move(pipe.handle0), IPC::Channel::MODE_SERVER,
+                        /*create_pipe_now=*/true);
+
+    client_proxy_ = std::make_unique<IPC::ChannelProxy>(&client_listener_,
+                                                        io_runner, main_runner);
+    client_proxy_->Init(std::move(pipe.handle1), IPC::Channel::MODE_CLIENT,
+                        /*create_pipe_now=*/true);
+    connect_loop_.Run();
+  }
+
+  void SetOnServerError(base::OnceClosure on_server_error) {
+    server_listener_.set_on_channel_error(std::move(on_server_error));
+  }
+
+  IPC::ChannelProxy* client_proxy() { return client_proxy_.get(); }
+  const std::vector<std::string>& server_events() const {
+    return server_listener_.events();
+  }
+
+ private:
+  ListenerWithDirectPingReceivers server_listener_;
+  base::RunLoop connect_loop_;
+  ListenerThatQuits client_listener_{connect_loop_.QuitClosure()};
+  base::Thread io_thread_{"IPCChannelTestIO"};
+  std::unique_ptr<IPC::ChannelProxy> server_proxy_;
+  std::unique_ptr<IPC::ChannelProxy> client_proxy_;
+};
+
+void FlushTaskRunner(base::SingleThreadTaskRunner* runner) {
+  base::RunLoop loop;
+  runner->PostTask(FROM_HERE, loop.QuitClosure());
+  loop.Run();
+}
+
+// Note: If `GetAssociatedInterface()` is sent after `Ping()`, the peer silently
+// drops `Ping()` for an unknown endpoint ID, so ordering regressions in the
+// `AssociatedInterfaceOrdering` tests below manifest as `RunLoop` timeouts.
+TEST(IPCChannelAssociatedInterfaceTest,
+     ProxyThreadPausedAssociatedInterfaceOrdering) {
+  // Verify two `Pause()` -> `Unpause(/*flush=*/false)` -> preempt cycles
+  // (matching `RenderProcessHostImpl`'s startup lifecycle) from the proxy
+  // thread: paused interface requests and `Ping()` calls stay buffered while
+  // preempting `Reflector` calls arrive first, then flush in exact
+  // cross-interface FIFO.
+  base::test::SingleThreadTaskEnvironment task_environment;
+  InProcessChannelProxyPair pair;
+  ASSERT_NO_FATAL_FAILURE(pair.StartAndConnect());
+
+  std::vector<std::string> replies;
+  base::RunLoop ping_loop;
+  auto record_reply = [&](std::string tag) {
+    replies.push_back(std::move(tag));
+    if (replies.size() == 4) {
+      ping_loop.Quit();
+    }
+  };
+
+  mojo::AssociatedRemote<IPC::mojom::PingReceiver> remote1;
+  mojo::AssociatedRemote<IPC::mojom::PingReceiver> remote2;
+  mojo::AssociatedRemote<IPC::mojom::Reflector> reflector;
+
+  // Cycle 1: pause, queue `remote1` request and `Ping()` on the proxy thread,
+  // unpause without flushing, and preempt with a `Reflector` request and
+  // `Ping()`.
+  pair.client_proxy()->Pause();
+  pair.client_proxy()->GetRemoteAssociatedInterface(
+      remote1.BindNewEndpointAndPassReceiver());
+  remote1->Ping(base::BindLambdaForTesting([&]() { record_reply("remote1"); }));
+  pair.client_proxy()->Unpause(/*flush=*/false);
+  pair.client_proxy()->GetRemoteAssociatedInterface(
+      reflector.BindNewEndpointAndPassReceiver());
+  reflector->Ping("cycle1",
+                  base::BindLambdaForTesting(
+                      [&](const std::string& reply) { record_reply(reply); }));
+
+  // Cycle 2: re-pause, queue `remote2` request and `Ping()` behind `remote1`,
+  // unpause without flushing, preempt with a second `Reflector::Ping()`, then
+  // `Flush()`.
+  pair.client_proxy()->Pause();
+  pair.client_proxy()->GetRemoteAssociatedInterface(
+      remote2.BindNewEndpointAndPassReceiver());
+  remote2->Ping(base::BindLambdaForTesting([&]() { record_reply("remote2"); }));
+  pair.client_proxy()->Unpause(/*flush=*/false);
+  reflector->Ping("cycle2",
+                  base::BindLambdaForTesting([&](const std::string& reply) {
+                    record_reply(reply);
+                    pair.client_proxy()->Flush();
+                  }));
+  ping_loop.Run();
+
+  EXPECT_THAT(replies, ElementsAre("cycle1", "cycle2", "remote1", "remote2"));
+  EXPECT_THAT(pair.server_events(),
+              ElementsAre("reflector_request", "reflector_ping:cycle1",
+                          "reflector_ping:cycle2", "ping_request:0", "ping:0",
+                          "ping_request:1", "ping:1"));
+}
+
+// Verifies that requesting an associated interface on a single-threaded
+// `IPC::ChannelProxy` before `OnChannelOpened()` runs, followed by a posted
+// post-connect `Ping()` without calling `Flush()`, preserves FIFO ordering.
+TEST(IPCChannelAssociatedInterfaceTest,
+     PreConnectRequestThenPostConnectCallWithoutFlush) {
+  base::test::SingleThreadTaskEnvironment task_environment(
+      base::test::TaskEnvironment::MainThreadType::IO);
+  auto io_runner = base::SingleThreadTaskRunner::GetCurrentDefault();
+
+  mojo::MessagePipe pipe;
+  ListenerWithDirectPingReceivers server_listener;
+  auto server_channel =
+      IPC::Channel::Create(std::move(pipe.handle0), IPC::Channel::MODE_SERVER,
+                           &server_listener, io_runner, io_runner);
+  ASSERT_TRUE(server_channel->Connect());
+
+  auto client_proxy = std::make_unique<IPC::ChannelProxy>(
+      /*listener=*/nullptr, io_runner, io_runner);
+  client_proxy->Init(std::move(pipe.handle1), IPC::Channel::MODE_CLIENT,
+                     /*create_pipe_now=*/true);
+
+  // Request the associated interface before `OnChannelOpened()` runs, then
+  // post `Ping()` so it runs after connect without calling `Flush()` (an
+  // inline pre-connect `Ping()` parks in `outgoing_messages_` and would hang
+  // without `Flush()`).
+  mojo::AssociatedRemote<IPC::mojom::PingReceiver> remote;
+  client_proxy->GetRemoteAssociatedInterface(
+      remote.BindNewEndpointAndPassReceiver());
+
+  base::RunLoop ping_loop;
+  io_runner->PostTask(FROM_HERE, base::BindLambdaForTesting([&]() {
+                        remote->Ping(ping_loop.QuitClosure());
+                      }));
+  ping_loop.Run();
+
+  EXPECT_THAT(server_listener.events(),
+              ElementsAre("ping_request:0", "ping:0"));
+
+  remote.reset();
+  client_proxy.reset();
+  FlushTaskRunner(io_runner.get());
+  server_channel.reset();
+}
+
+// Verifies proxy-thread cross-interface FIFO ordering on a two-thread
+// `IPC::ChannelProxy`.
+TEST(IPCChannelAssociatedInterfaceTest,
+     ProxyThreadAssociatedInterfaceOrdering) {
+  base::test::SingleThreadTaskEnvironment task_environment;
+  InProcessChannelProxyPair pair;
+  ASSERT_NO_FATAL_FAILURE(pair.StartAndConnect());
+
+  std::vector<std::string> replies;
+  base::RunLoop ping_loop;
+  auto record_reply = [&](std::string tag) {
+    replies.push_back(std::move(tag));
+    if (replies.size() == 2) {
+      ping_loop.Quit();
+    }
+  };
+
+  mojo::AssociatedRemote<IPC::mojom::PingReceiver> remote1;
+  mojo::AssociatedRemote<IPC::mojom::PingReceiver> remote2;
+
+  pair.client_proxy()->GetRemoteAssociatedInterface(
+      remote1.BindNewEndpointAndPassReceiver());
+  remote1->Ping(base::BindLambdaForTesting([&]() { record_reply("remote1"); }));
+  pair.client_proxy()->GetRemoteAssociatedInterface(
+      remote2.BindNewEndpointAndPassReceiver());
+  remote2->Ping(base::BindLambdaForTesting([&]() { record_reply("remote2"); }));
+
+  ping_loop.Run();
+
+  EXPECT_THAT(replies, ElementsAre("remote1", "remote2"));
+  EXPECT_THAT(pair.server_events(), ElementsAre("ping_request:0", "ping:0",
+                                                "ping_request:1", "ping:1"));
+}
+
+// Verifies that requests forwarded through the thread-safe channel of an
+// unconnected `IPC::Channel` are dropped (both before and after `Close()`) and
+// their remotes disconnect when the `Channel` is destroyed.
+TEST(IPCChannelAssociatedInterfaceTest, ThreadSafeChannelCloseWithoutConnect) {
+  base::test::SingleThreadTaskEnvironment task_environment(
+      base::test::TaskEnvironment::MainThreadType::IO);
+  auto io_runner = base::SingleThreadTaskRunner::GetCurrentDefault();
+
+  mojo::MessagePipe pipe;
+  DummyListener listener;
+  auto channel =
+      IPC::Channel::Create(std::move(pipe.handle0), IPC::Channel::MODE_CLIENT,
+                           &listener, io_runner, io_runner);
+  std::unique_ptr<mojo::ThreadSafeForwarder<IPC::mojom::Channel>>
+      thread_safe_channel = channel->CreateThreadSafeChannel();
+
+  base::RunLoop disconnect_loop;
+  bool remote_disconnected = false;
+  bool post_close_disconnected = false;
+  auto maybe_quit = [&]() {
+    if (remote_disconnected && post_close_disconnected) {
+      disconnect_loop.Quit();
+    }
+  };
+
+  mojo::AssociatedRemote<IPC::mojom::PingReceiver> remote;
+  thread_safe_channel->proxy().GetAssociatedInterface(
+      remote.BindNewEndpointAndPassReceiver());
+  remote.set_disconnect_handler(base::BindLambdaForTesting([&]() {
+    remote_disconnected = true;
+    maybe_quit();
+  }));
+  // Flush `io_runner` so the `ForwardMessage()` task runs against the live
+  // unconnected `Channel` before `Close()`.
+  FlushTaskRunner(io_runner.get());
+  EXPECT_FALSE(remote_disconnected);
+
+  channel->Close();
+
+  // Post-`Close()` calls must not crash and must stay connected until the
+  // channel is destroyed.
+  mojo::AssociatedRemote<IPC::mojom::PingReceiver> post_close_remote;
+  thread_safe_channel->proxy().GetAssociatedInterface(
+      post_close_remote.BindNewEndpointAndPassReceiver());
+  post_close_remote.set_disconnect_handler(base::BindLambdaForTesting([&]() {
+    post_close_disconnected = true;
+    maybe_quit();
+  }));
+  // Flush `io_runner` so the post-`Close()` `ForwardMessage()` task runs
+  // against the live closed `Channel` before destruction.
+  FlushTaskRunner(io_runner.get());
+  EXPECT_FALSE(remote_disconnected);
+  EXPECT_FALSE(post_close_disconnected);
+
+  thread_safe_channel.reset();
+  channel.reset();
+  disconnect_loop.Run();
+
+  EXPECT_TRUE(remote_disconnected);
+  EXPECT_TRUE(post_close_disconnected);
+}
+
+// Verifies that queueing a pre-connect request and call on `ChannelProxy` and
+// immediately calling `Close()` (queued behind `OnChannelOpened()`) cleanly
+// disconnects the remote without hanging.
+TEST(IPCChannelAssociatedInterfaceTest,
+     PreConnectChannelProxyCloseQueuedBehindConnect) {
+  base::test::SingleThreadTaskEnvironment task_environment(
+      base::test::TaskEnvironment::MainThreadType::IO);
+  auto io_runner = base::SingleThreadTaskRunner::GetCurrentDefault();
+
+  mojo::MessagePipe pipe;
+  auto proxy = std::make_unique<IPC::ChannelProxy>(/*listener=*/nullptr,
+                                                   io_runner, io_runner);
+  proxy->Init(std::move(pipe.handle0), IPC::Channel::MODE_CLIENT,
+              /*create_pipe_now=*/true);
+
+  base::RunLoop disconnect_loop;
+  mojo::AssociatedRemote<IPC::mojom::PingReceiver> remote;
+  proxy->GetRemoteAssociatedInterface(remote.BindNewEndpointAndPassReceiver());
+  remote.set_disconnect_handler(disconnect_loop.QuitClosure());
+  remote->Ping(base::DoNothing());
+
+  proxy->Close();
+  disconnect_loop.Run();
+
+  remote.reset();
+  proxy.reset();
+  FlushTaskRunner(io_runner.get());
+}
+
+// Verifies that closing a `Pause()`d `IPC::ChannelProxy` with queued
+// associated interface requests and calls (without ever calling `Unpause()` or
+// `Flush()`, matching renderer fast-shutdown before `OnProcessLaunched()`)
+// cleanly disconnects the remote without delivering the queued calls.
+TEST(IPCChannelAssociatedInterfaceTest,
+     ClosePausedChannelProxyWithQueuedCalls) {
+  base::test::SingleThreadTaskEnvironment task_environment;
+  InProcessChannelProxyPair pair;
+  ASSERT_NO_FATAL_FAILURE(pair.StartAndConnect());
+
+  base::RunLoop disconnect_loop;
+  base::RunLoop server_error_loop;
+  pair.SetOnServerError(server_error_loop.QuitClosure());
+  mojo::AssociatedRemote<IPC::mojom::PingReceiver> remote;
+  pair.client_proxy()->Pause();
+  pair.client_proxy()->GetRemoteAssociatedInterface(
+      remote.BindNewEndpointAndPassReceiver());
+  remote.set_disconnect_handler(disconnect_loop.QuitClosure());
+  remote->Ping(base::BindLambdaForTesting([]() {
+    ADD_FAILURE() << "Paused call should not be delivered after Close()";
+  }));
+
+  pair.client_proxy()->Close();
+  disconnect_loop.Run();
+  // Wait for the server to observe peer closure (ordered after any messages
+  // that could have been written before `Close()`).
+  server_error_loop.Run();
+
+  EXPECT_THAT(pair.server_events(), IsEmpty());
+}
+
+// Verifies that `ChannelProxy::Unpause(/*flush=*/true)` flushes paused
+// associated interface requests and calls in FIFO order ahead of subsequent
+// calls without requiring a separate `Flush()` (guarding against flushing while
+// `paused_` is still set).
+TEST(IPCChannelAssociatedInterfaceTest, UnpauseWithFlushDeliversQueuedCalls) {
+  base::test::SingleThreadTaskEnvironment task_environment;
+  InProcessChannelProxyPair pair;
+  ASSERT_NO_FATAL_FAILURE(pair.StartAndConnect());
+
+  std::vector<std::string> replies;
+  base::RunLoop ping_loop;
+  auto record_reply = [&](std::string tag) {
+    replies.push_back(std::move(tag));
+    if (replies.size() == 2) {
+      ping_loop.Quit();
+    }
+  };
+
+  mojo::AssociatedRemote<IPC::mojom::PingReceiver> remote;
+  mojo::AssociatedRemote<IPC::mojom::Reflector> reflector;
+
+  pair.client_proxy()->Pause();
+  pair.client_proxy()->GetRemoteAssociatedInterface(
+      remote.BindNewEndpointAndPassReceiver());
+  remote->Ping(base::BindLambdaForTesting([&]() { record_reply("remote"); }));
+
+  pair.client_proxy()->Unpause(/*flush=*/true);
+  pair.client_proxy()->GetRemoteAssociatedInterface(
+      reflector.BindNewEndpointAndPassReceiver());
+  reflector->Ping("after",
+                  base::BindLambdaForTesting(
+                      [&](const std::string& reply) { record_reply(reply); }));
+
+  ping_loop.Run();
+
+  EXPECT_THAT(replies, ElementsAre("remote", "after"));
+  EXPECT_THAT(pair.server_events(),
+              ElementsAre("ping_request:0", "ping:0", "reflector_request",
+                          "reflector_ping:after"));
 }
 
 }  // namespace

@@ -229,6 +229,7 @@ if (use_blink) {
       "//crypto",
       "//mojo/core:driver_for_ipcz_tests",
       "//mojo/core/test:test_support",
+      "//testing/gmock",
       "//testing/gtest",
       "//third_party/ipcz/src:tests_sources",
     ]
