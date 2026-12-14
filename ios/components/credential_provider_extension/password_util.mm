@@ -17,6 +17,7 @@ namespace credential_provider_extension {
 
 using base::apple::CFToNSPtrCast;
 using base::apple::GetValueFromDictionary;
+using base::apple::NSToCFPtrCast;
 using base::apple::ScopedCFTypeRef;
 
 NSString* PasswordWithKeychainIdentifier(NSString* identifier) {
@@ -32,8 +33,8 @@ NSString* PasswordWithKeychainIdentifier(NSString* identifier) {
 
   // Get the keychain item containing the password.
   base::apple::ScopedCFTypeRef<CFTypeRef> result;
-  OSStatus status = SecItemCopyMatching(base::apple::NSToCFOwnershipCast(query),
-                                        result.InitializeInto());
+  OSStatus status =
+      SecItemCopyMatching(NSToCFPtrCast(query), result.InitializeInto());
 
   if (status != errSecSuccess) {
     DLOG(ERROR) << "Error retrieving password, OSStatus: " << status;
@@ -77,8 +78,7 @@ BOOL StorePasswordInKeychain(NSString* password, NSString* identifier) {
     CFToNSPtrCast(kSecAttrAccount) : identifier,
   };
 
-  OSStatus status =
-      SecItemAdd(base::apple::NSToCFOwnershipCast(query), nullptr);
+  OSStatus status = SecItemAdd(NSToCFPtrCast(query), nullptr);
   return status == errSecSuccess;
 }
 

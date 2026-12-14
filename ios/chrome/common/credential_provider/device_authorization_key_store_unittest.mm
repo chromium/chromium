@@ -28,7 +28,7 @@
 namespace {
 
 using ::base::apple::CFToNSPtrCast;
-using ::base::apple::NSToCFOwnershipCast;
+using ::base::apple::NSToCFPtrCast;
 using ::base::test::EqualsProto;
 using ::base::test::TestFuture;
 using ::webauthn::CachedDeviceAuthorizationKeys;
@@ -67,7 +67,7 @@ void WipeAllDeviceAuthorizationKeys() {
         @"com.google.chrome.DeviceAuthorizationKey",
     CFToNSPtrCast(kSecAttrSynchronizable) : @NO,
   };
-  SecItemDelete(NSToCFOwnershipCast(query));
+  SecItemDelete(NSToCFPtrCast(query));
 }
 
 class DeviceAuthorizationKeyStoreTest : public PlatformTest {
@@ -223,7 +223,7 @@ TEST_F(DeviceAuthorizationKeyStoreTest, AppliesExpectedKeychainAttributes) {
 
   base::apple::ScopedCFTypeRef<CFTypeRef> result;
   OSStatus status =
-      SecItemCopyMatching(NSToCFOwnershipCast(query), result.InitializeInto());
+      SecItemCopyMatching(NSToCFPtrCast(query), result.InitializeInto());
   ASSERT_EQ(status, errSecSuccess);
   ASSERT_TRUE(result);
 

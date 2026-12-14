@@ -20,7 +20,7 @@
 namespace {
 
 using ::base::apple::CFToNSPtrCast;
-using ::base::apple::NSToCFOwnershipCast;
+using ::base::apple::NSToCFPtrCast;
 using ::webauthn::CachedDeviceAuthorizationKeys;
 using ::webauthn::DeviceAuthorizationKey;
 using ::webauthn::DeviceAuthorizationKeys;
@@ -76,7 +76,7 @@ bool StoreDeviceAuthorizationKeys(const std::string& gaia_id,
   attributes_to_add[CFToNSPtrCast(kSecAttrAccessible)] =
       CFToNSPtrCast(kSecAttrAccessibleWhenUnlockedThisDeviceOnly);
 
-  OSStatus status = SecItemAdd(NSToCFOwnershipCast(attributes_to_add), nullptr);
+  OSStatus status = SecItemAdd(NSToCFPtrCast(attributes_to_add), nullptr);
   if (status == errSecSuccess) {
     return true;
   }
@@ -86,8 +86,8 @@ bool StoreDeviceAuthorizationKeys(const std::string& gaia_id,
     NSDictionary* attributes_to_update = @{
       CFToNSPtrCast(kSecValueData) : key_data,
     };
-    OSStatus update_status = SecItemUpdate(
-        NSToCFOwnershipCast(query), NSToCFOwnershipCast(attributes_to_update));
+    OSStatus update_status = SecItemUpdate(NSToCFPtrCast(query),
+                                           NSToCFPtrCast(attributes_to_update));
     return update_status == errSecSuccess;
   }
 
@@ -108,7 +108,7 @@ std::optional<CachedDeviceAuthorizationKeys> GetDeviceAuthorizationKeys(
 
   base::apple::ScopedCFTypeRef<CFTypeRef> result;
   OSStatus status =
-      SecItemCopyMatching(NSToCFOwnershipCast(query), result.InitializeInto());
+      SecItemCopyMatching(NSToCFPtrCast(query), result.InitializeInto());
 
   if (status != errSecSuccess || !result) {
     return std::nullopt;
