@@ -188,7 +188,8 @@ TabContextSyncServiceImpl::CreateContainerPossiblyUnencryptedEphemeral() {
       container_id, gaia_id, ephemeral_key_fetcher_.get(), item_bridge_.get());
   // Populate `pending_ephemeral_containers_` before calling `Start()`, as
   // `Start()` may invoke `OnPendingEphemeralContainerCompleted()`
-  // synchronously (e.g. in tests), which erases the entry from the map.
+  // synchronously (e.g. if `item_bridge_` is not tracking `gaia_id`, or in
+  // tests), which erases the entry from the map.
   PendingEphemeralContainer* pending_container_ptr = pending_container.get();
   pending_ephemeral_containers_[container_id] = std::move(pending_container);
   pending_container_ptr->Start(base::BindOnce(
@@ -197,15 +198,37 @@ TabContextSyncServiceImpl::CreateContainerPossiblyUnencryptedEphemeral() {
   return container_id;
 }
 
+PendingEphemeralContainer*
+TabContextSyncServiceImpl::FindPendingEphemeralContainer(
+    const ContainerId& container_id,
+    const GaiaId& expected_gaia_id) {
+  return const_cast<PendingEphemeralContainer*>(
+      std::as_const(*this).FindPendingEphemeralContainer(container_id,
+                                                         expected_gaia_id));
+}
+
+const PendingEphemeralContainer*
+TabContextSyncServiceImpl::FindPendingEphemeralContainer(
+    const ContainerId& container_id,
+    const GaiaId& expected_gaia_id) const {
+  const PendingEphemeralContainer* pending_container =
+      base::FindPtrOrNull(pending_ephemeral_containers_, container_id);
+  if (!pending_container || pending_container->gaia_id() != expected_gaia_id) {
+    return nullptr;
+  }
+  return pending_container;
+}
+
 const syncer::AgileSymmetricKeySet*
 TabContextSyncServiceImpl::GetEncryptionKeyForContainer(
-    const ContainerId& container_id) const {
+    const ContainerId& container_id,
+    const GaiaId& expected_gaia_id) const {
   if (const syncer::AgileSymmetricKeySet* key_set =
           container_bridge_->GetStoredEncryptionKeyForContainer(container_id)) {
     return key_set;
   }
   if (const PendingEphemeralContainer* pending_container =
-          base::FindPtrOrNull(pending_ephemeral_containers_, container_id)) {
+          FindPendingEphemeralContainer(container_id, expected_gaia_id)) {
     return &pending_container->GetEncryptionKey();
   }
   return nullptr;
@@ -223,11 +246,14 @@ void TabContextSyncServiceImpl::OnPendingEphemeralContainerCompleted(
   std::unique_ptr<syncer::AgileSymmetricKeySet> key_set =
       PendingEphemeralContainer::DestroyAndTakeKey(
           std::move(pending_container));
-  // TODO(crbug.com/596846737): Ensure queued operations in
-  // `PendingEphemeralContainer` fail rather than flush if container persistence
-  // is skipped here (e.g. if `container_bridge_` stops before `item_bridge_`).
   if (!pre_minted_access_token.has_value() ||
       GetTrackedGaiaId() != expected_gaia_id) {
+    // Note: if `container_bridge_` stopped tracking `expected_gaia_id` while
+    // `item_bridge_` still tracks it, `PendingEphemeralContainer` may still
+    // flush queued operations after returning here. This is benign (no
+    // cross-account leak), since containers and items are committed
+    // independently and an item can already be uploaded without its container
+    // reaching the server (e.g. on sign-out before container commit).
     return;
   }
 
@@ -249,7 +275,7 @@ void TabContextSyncServiceImpl::UploadPageContext(
 
   const GaiaId expected_gaia_id = GetTrackedGaiaId();
   const syncer::AgileSymmetricKeySet* key_set =
-      GetEncryptionKeyForContainer(container_id);
+      GetEncryptionKeyForContainer(container_id, expected_gaia_id);
   if (expected_gaia_id.empty() || !key_set || key_set->size() == 0) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(std::move(callback), UploadOutcome::kFailed));
@@ -280,7 +306,7 @@ void TabContextSyncServiceImpl::OnPageContextCompressedAndEncrypted(
   }
 
   if (PendingEphemeralContainer* pending_container =
-          base::FindPtrOrNull(pending_ephemeral_containers_, container_id)) {
+          FindPendingEphemeralContainer(container_id, expected_gaia_id)) {
     pending_container->QueueUploadItem(entry_id, std::move(*encrypted_content),
                                        std::move(callback));
     return;
@@ -310,7 +336,7 @@ void TabContextSyncServiceImpl::GetContainerAccessToken(
   }
 
   if (PendingEphemeralContainer* pending_container =
-          base::FindPtrOrNull(pending_ephemeral_containers_, container_id)) {
+          FindPendingEphemeralContainer(container_id, expected_gaia_id)) {
     pending_container->QueueGetContainerAccessToken(std::move(cb));
     return;
   }

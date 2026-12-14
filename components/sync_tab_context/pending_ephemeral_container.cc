@@ -160,6 +160,10 @@ void PendingEphemeralContainer::QueueGetContainerAccessToken(
 
 void PendingEphemeralContainer::StartFetchAttempt() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (item_bridge_->change_processor()->TrackedGaiaId() != gaia_id_) {
+    FailAndNotifyAll();
+    return;
+  }
   ephemeral_key_fetcher_->FetchEphemeralKey(
       gaia_id_,
       base::BindOnce(&PendingEphemeralContainer::OnEphemeralKeyFetched,

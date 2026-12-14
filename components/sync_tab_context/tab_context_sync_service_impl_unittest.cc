@@ -788,11 +788,19 @@ TEST_F(TabContextSyncServiceImplTest,
   EXPECT_FALSE(upload_future.IsReady());
   EXPECT_FALSE(token_future.IsReady());
 
+  // Switching accounts makes the stale pending container invisible to lookups
+  // under the new account immediately, and completing the stale fetch fails
+  // queued operations without persisting the container or committing items.
   SwitchAccount(kOtherGaiaId, "other_cache_guid");
   ASSERT_EQ(service_->GetTrackedGaiaId(), kOtherGaiaId);
+  EXPECT_EQ(GetContainerAccessToken(*container_id), std::nullopt);
+  {
+    base::test::TestFuture<UploadOutcome> other_account_upload_future;
+    service_->UploadPageContext(*container_id, "entry_other", "payload",
+                                other_account_upload_future.GetCallback());
+    EXPECT_EQ(other_account_upload_future.Get(), UploadOutcome::kFailed);
+  }
 
-  // Completing the stale fetch must fail all queued operations without
-  // committing the container or items to `kOtherGaiaId`'s Sync store.
   fake_fetcher_->RunDeferredCallbacks();
   EXPECT_EQ(upload_future.Get(), UploadOutcome::kFailed);
   EXPECT_EQ(token_future.Get(), std::nullopt);

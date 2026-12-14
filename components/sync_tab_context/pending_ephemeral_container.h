@@ -81,9 +81,10 @@ class PendingEphemeralContainer {
   // called after construction to begin fetching the ephemeral key.
   // `gaia_id` must be non-empty and identifies the account for which the
   // ephemeral key is fetched and the `TabContextContainerAccessToken` is built;
-  // if `item_bridge`'s tracked Gaia ID does not match `gaia_id` when a fetch
-  // attempt completes, the pending container fails immediately without building
-  // an access token or uploading queued items.
+  // if `item_bridge`'s tracked Gaia ID does not match `gaia_id` before a fetch
+  // attempt starts or when a fetch attempt completes, the pending container
+  // fails immediately without building an access token or uploading queued
+  // items.
   // `ephemeral_key_fetcher` and `item_bridge` must not be null and must outlive
   // `this`; `item_bridge` must also outlive any `CompletionCallback` invocation
   // (since queued item uploads are flushed immediately after
@@ -98,9 +99,15 @@ class PendingEphemeralContainer {
   ~PendingEphemeralContainer();
 
   // Starts fetching an ephemeral key via `ephemeral_key_fetcher_` and registers
-  // `completion_callback` to be invoked when the fetch finishes. Must be called
-  // at most once, and `completion_callback` must be non-null.
+  // `completion_callback` to be invoked when the fetch finishes.
+  // `completion_callback` may be invoked synchronously (e.g. if `item_bridge_`
+  // is not tracking `gaia_id_` or the fetcher responds synchronously). Must be
+  // called at most once, and `completion_callback` must be non-null.
   void Start(CompletionCallback completion_callback);
+
+  // Returns the Gaia ID of the account this pending container belongs to.
+  // Guaranteed to be non-empty.
+  const GaiaId& gaia_id() const { return gaia_id_; }
 
   // Returns the generated encryption key set for this pending container.
   // Guaranteed to be non-empty.

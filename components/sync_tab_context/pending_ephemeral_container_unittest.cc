@@ -374,6 +374,60 @@ TEST_F(PendingEphemeralContainerTest,
 }
 
 TEST_F(PendingEphemeralContainerTest,
+       ShouldFailWithoutRetryingWhenTrackedGaiaIdChangesDuringBackoff) {
+  const ContainerId container_id(base::Uuid::GenerateRandomV4());
+  base::MockCallback<PendingEphemeralContainer::CompletionCallback>
+      completion_callback;
+  base::MockCallback<PendingEphemeralContainer::UploadCallback> upload_callback;
+  base::MockCallback<PendingEphemeralContainer::AccessTokenCallback>
+      token_callback;
+
+  auto pending_container = std::make_unique<PendingEphemeralContainer>(
+      container_id, GaiaId(kTestGaiaId), &fetcher_, item_bridge_.get());
+  pending_container->Start(completion_callback.Get());
+  pending_container->QueueUploadItem("entry_1", sync_pb::EncryptedData(),
+                                     upload_callback.Get());
+  pending_container->QueueGetContainerAccessToken(token_callback.Get());
+
+  // First attempt fails and schedules a retry timer.
+  ASSERT_EQ(fetcher_.NumPendingFetches(), 1u);
+  fetcher_.RespondWithFailure();
+
+  ON_CALL(mock_item_processor_, TrackedGaiaId)
+      .WillByDefault(Return(kOtherGaiaId));
+
+  EXPECT_CALL(mock_item_processor_, Put).Times(0);
+  {
+    InSequence s;
+    EXPECT_CALL(completion_callback, Run(Eq(std::nullopt)));
+    EXPECT_CALL(upload_callback, Run(UploadOutcome::kFailed));
+    EXPECT_CALL(token_callback, Run(Eq(std::nullopt)));
+  }
+
+  task_environment_.FastForwardBy(base::Seconds(30));
+  EXPECT_EQ(fetcher_.NumPendingFetches(), 0u);
+  EXPECT_THAT(fetcher_.requested_gaia_ids(), ElementsAre(kTestGaiaId));
+}
+
+TEST_F(PendingEphemeralContainerTest,
+       ShouldFailWithoutFetchingWhenTrackedGaiaIdMismatchesBeforeStart) {
+  const ContainerId container_id(base::Uuid::GenerateRandomV4());
+  base::MockCallback<PendingEphemeralContainer::CompletionCallback>
+      completion_callback;
+
+  ON_CALL(mock_item_processor_, TrackedGaiaId).WillByDefault(Return(GaiaId()));
+
+  auto pending_container = std::make_unique<PendingEphemeralContainer>(
+      container_id, GaiaId(kTestGaiaId), &fetcher_, item_bridge_.get());
+
+  EXPECT_CALL(completion_callback, Run(Eq(std::nullopt)));
+  pending_container->Start(completion_callback.Get());
+
+  EXPECT_EQ(fetcher_.NumPendingFetches(), 0u);
+  EXPECT_THAT(fetcher_.requested_gaia_ids(), IsEmpty());
+}
+
+TEST_F(PendingEphemeralContainerTest,
        ShouldFailQueuedCallbacksWhenDestroyedBeforeCompletion) {
   const ContainerId container_id(base::Uuid::GenerateRandomV4());
   base::test::TestFuture<std::optional<std::string>> completion_future;

@@ -66,13 +66,24 @@ class TabContextSyncServiceImpl : public TabContextSyncService {
   GetSyncControllerDelegateForItem() override;
 
  private:
+  // Returns the pending ephemeral container for `container_id` if one exists
+  // and belongs to `expected_gaia_id`, or `nullptr` otherwise.
+  PendingEphemeralContainer* FindPendingEphemeralContainer(
+      const ContainerId& container_id,
+      const GaiaId& expected_gaia_id);
+  const PendingEphemeralContainer* FindPendingEphemeralContainer(
+      const ContainerId& container_id,
+      const GaiaId& expected_gaia_id) const;
+
   // Returns the encryption key set for `container_id` from either
-  // `container_bridge_` or `pending_ephemeral_containers_`, or `nullptr` if not
-  // found. The returned pointer is only guaranteed to remain valid while
-  // neither `container_bridge_` nor `pending_ephemeral_containers_` is mutated
-  // (i.e. it must not be retained across tasks).
+  // `container_bridge_` or `pending_ephemeral_containers_` (if matching
+  // `expected_gaia_id`), or `nullptr` if not found. The returned pointer is
+  // only guaranteed to remain valid while neither `container_bridge_` nor
+  // `pending_ephemeral_containers_` is mutated (i.e. it must not be retained
+  // across tasks).
   const syncer::AgileSymmetricKeySet* GetEncryptionKeyForContainer(
-      const ContainerId& container_id) const;
+      const ContainerId& container_id,
+      const GaiaId& expected_gaia_id) const;
 
   // Called when a `PendingEphemeralContainer` finishes fetching its initial
   // ephemeral key (or permanently fails).
@@ -110,8 +121,6 @@ class TabContextSyncServiceImpl : public TabContextSyncService {
   const std::unique_ptr<EphemeralKeyFetcher> ephemeral_key_fetcher_;
   const scoped_refptr<base::SequencedTaskRunner> backend_task_runner_;
 
-  // TODO(crbug.com/596846737): Clear pending containers when sync stops or
-  // switches accounts (or verify `expected_gaia_id` on lookup).
   absl::flat_hash_map<ContainerId,
                       std::unique_ptr<PendingEphemeralContainer>,
                       ContainerIdHash>
