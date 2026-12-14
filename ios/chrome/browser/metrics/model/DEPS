@@ -3,7 +3,6 @@ include_rules = [
   "+ios/chrome/browser/content_settings/model",
   "+ios/chrome/browser/crash_report/model",
   "+ios/chrome/browser/history/model",
-  "+ios/chrome/browser/parcel_tracking",
   "+ios/chrome/browser/prerender/model",
   "+ios/chrome/browser/push_notification/model",
   "+ios/chrome/browser/regional_capabilities/model",
@@ -30,7 +29,6 @@ specific_include_rules = {
 
   "^ios_chrome_default_browser_metrics_provider.*\\.mm": [
     "+ios/chrome/browser/default_browser/model/utils.h",
-    "+ios/chrome/browser/default_browser/default_browser_utils.h",
     "+ios/chrome/browser/first_run/public/features.h",
   ],
   "^ios_chrome_metrics_service_client.mm": [

@@ -20,6 +20,5 @@ include_rules = [
   "+ios/chrome/browser/search_with/ui_bundled",
   "+ios/chrome/browser/signin/model/authentication_service_factory.h",
   "+ios/chrome/browser/signin/model/identity_manager_factory.h",
-  "+ios/components/enterprise/data_controls/features.h",
   # keep-sorted end
 ]

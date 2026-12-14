@@ -51,6 +51,5 @@ specific_include_rules = {
   "sync_error_browser_agent\\.mm": [
     "+ios/chrome/browser/authentication/ui_bundled/re_signin_infobar_delegate.h",
     "+ios/chrome/browser/authentication/ui_bundled/signin_presenter.h",
-    "+ios/chrome/browser/settings/ui_bundled/sync/utils/sync_util.h",
   ],
 }

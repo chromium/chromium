@@ -1,6 +1,5 @@
 include_rules = [
   # keep-sorted start
-  "+ios/chrome/browser/browser_view/ui_bundled/browser_view_layout_consumer.h",
   "+ios/chrome/browser/browser_view/ui_bundled/safe_area_provider.h",
   "+ios/chrome/browser/fullscreen/model",
   "+ios/chrome/browser/fullscreen/ui_bundled",

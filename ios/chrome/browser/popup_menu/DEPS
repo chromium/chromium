@@ -54,7 +54,6 @@ include_rules = [
   "+ios/chrome/browser/supervised_user/model/supervised_user_capabilities.h",
   "+ios/chrome/browser/supervised_user/model/supervised_user_service_factory.h",
   "+ios/chrome/browser/sync/model/sync_service_factory.h",
-  "+ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/pinned_tabs/features.h",
   "+ios/chrome/browser/tab_switcher/ui_bundled/tab_utils.h",
   "+ios/chrome/browser/translate/model/chrome_ios_translate_client.h",
   "+ios/chrome/browser/url_loading/model/image_search_param_generator.h",

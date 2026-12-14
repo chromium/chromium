@@ -109,7 +109,6 @@ include_rules = [
   "+components/signin/ios/browser",
   "+components/ssl_errors",
   "+components/strike_database",
-  "+components/suggestions",
   "+components/supervised_user",
   "+components/sync",
   "+components/sync_bookmarks",
@@ -137,7 +136,6 @@ include_rules = [
   "+components/web_resource",
   "+components/webauthn",
   "+components/webdata_services",
-  "+components/webp_transcode",
   "+components/webui/flags",
   "+components/webui/version",
   "+components/application_locale_storage",
@@ -151,8 +149,6 @@ include_rules = [
   "+ios/components/webui",
   "+ios/net",
   "+ios/public/provider/chrome",
-  "+ios/public/provider/components",
-  "+ios/shared/chrome/browser",
   "+mojo/public/cpp/bindings",
   "+net",
   "+rlz/buildflags",
@@ -204,7 +200,6 @@ include_rules = [
 
   # For tests.
   "+ios/chrome/test",
-  "+ios/public/test",
   ## Use ios/chrome/test/earl_grey/chrome_earl_grey.h instead
   "-ios/chrome/test/earl_grey/chrome_earl_grey_app_interface.h",
 

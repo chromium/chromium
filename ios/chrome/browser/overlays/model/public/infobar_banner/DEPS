@@ -6,8 +6,4 @@ specific_include_rules = {
   "^confirm_infobar_banner_overlay_request_config.mm": [
     "+ios/chrome/browser/authentication/ui_bundled/signin_notification_infobar_delegate.h",
   ],
-  "^sync_error_infobar_banner_overlay_request_config.mm": [
-    "+ios/chrome/browser/settings/ui_bundled/sync/utils/sync_error_infobar_delegate.h",
-  ],
 }
-
