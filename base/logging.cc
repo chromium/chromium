@@ -69,8 +69,6 @@
 
 #include <io.h>
 
-#include "base/containers/span.h"
-#include "base/strings/string_view_util.h"
 #include "base/win/win_util.h"
 
 typedef HANDLE FileHandle;
@@ -333,48 +331,16 @@ bool InitializeLogFileHandle() EXCLUSIVE_LOCKS_REQUIRED(GetLoggingLock()) {
   }
 
 #if BUILDFLAG(IS_WIN)
-  const auto open_log_file = [](const PathString& path) -> FileHandle {
-    // The FILE_APPEND_DATA access mask ensures that the file is atomically
-    // appended to across accesses from multiple threads/processes; however,
-    // in-process logging is still synchronized through `GetLoggingLock()` to
-    // avoid races with `CloseLogFile()` at shutdown.
-    // https://msdn.microsoft.com/en-us/library/windows/desktop/aa364399(v=vs.85).aspx
-    // https://msdn.microsoft.com/en-us/library/windows/desktop/aa363858(v=vs.85).aspx
-    FileHandle handle =
-        CreateFile(path.c_str(), FILE_APPEND_DATA,
-                   FILE_SHARE_DELETE | FILE_SHARE_READ | FILE_SHARE_WRITE,
-                   nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    return handle == INVALID_HANDLE_VALUE ? nullptr : handle;
-  };
-
-  FileHandle log_file = open_log_file(*g_log_file_name);
-  if (!log_file) {
-    // We are intentionally not using FilePath or FileUtil here to reduce the
-    // dependencies of the logging implementation. For e.g. FilePath and
-    // FileUtil depend on shell32 and user32.dll. This is not acceptable for
-    // some consumers of base logging like chrome_elf, etc.
-    // Please don't change the code below to use FilePath.
-    // try the current directory
-    std::array<wchar_t, MAX_PATH> system_buffer;
-    DWORD len =
-        ::GetCurrentDirectory(system_buffer.size(), system_buffer.data());
-    if (len == 0 || len >= system_buffer.size()) {
-      return false;
-    }
-
-    PathString fallback_log_file_name(
-        base::as_string_view(base::span(system_buffer).first(len)));
-    // Append a trailing backslash if needed.
-    if (fallback_log_file_name.back() != L'\\') {
-      fallback_log_file_name += FILE_PATH_LITERAL("\\");
-    }
-    fallback_log_file_name += FILE_PATH_LITERAL("debug.log");
-
-    log_file = open_log_file(fallback_log_file_name);
-    if (!log_file) {
-      return false;
-    }
-    *g_log_file_name = std::move(fallback_log_file_name);
+  // The FILE_APPEND_DATA access mask ensures that the file is atomically
+  // appended to across accesses from multiple threads/processes; however,
+  // in-process logging is still synchronized through `GetLoggingLock()` to
+  // avoid races with `CloseLogFile()` at shutdown.
+  FileHandle log_file =
+      CreateFile(g_log_file_name->c_str(), FILE_APPEND_DATA,
+                 FILE_SHARE_DELETE | FILE_SHARE_READ | FILE_SHARE_WRITE,
+                 nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (log_file == INVALID_HANDLE_VALUE) {
+    return false;
   }
   g_log_file = log_file;
 #elif BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
