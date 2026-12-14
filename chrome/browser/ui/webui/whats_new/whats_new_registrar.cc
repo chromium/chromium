@@ -6,6 +6,7 @@
 
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/glic/public/features.h"
+#include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/webui/whats_new/whats_new_storage_service_impl.h"
 #include "chrome/common/buildflags.h"
 #include "chrome/common/chrome_features.h"
@@ -53,6 +54,10 @@ void RegisterWhatsNewModules(whats_new::WhatsNewRegistry* registry) {
   registry->RegisterModule(WhatsNewModule(::features::kGlicWhatsNewQuizzes,
                                           "jeffreycohen@google.com",
                                           BrowserCommand::kOpenGlicForQuizzes));
+
+  // M160
+  registry->RegisterModule(
+      WhatsNewModule(::features::kChroMenuSearch, "dljames@google.com"));
 }
 
 void RegisterWhatsNewEditions(whats_new::WhatsNewRegistry* registry) {
