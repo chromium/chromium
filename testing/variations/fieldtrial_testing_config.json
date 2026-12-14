@@ -9392,28 +9392,6 @@
             ]
         }
     ],
-    "EventTimingIgnorePresentationTimeFromUnexpectedFrameSource": [
-        {
-            "platforms": [
-                "android",
-                "android_desktop",
-                "chromeos",
-                "fuchsia",
-                "linux",
-                "mac",
-                "windows",
-                "android_webview"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "EventTimingIgnorePresentationTimeFromUnexpectedFrameSource"
-                    ]
-                }
-            ]
-        }
-    ],
     "ExpandCompositedCullRectMobile": [
         {
             "platforms": [
