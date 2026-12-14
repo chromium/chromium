@@ -2,12 +2,22 @@ specific_include_rules = {
   "isolated_web_app_.*\\.(h|cc)": [
     "+components/web_package",
   ],
+  # TODO(crbug.com/523338828): App Service entries below are legacy burn-down
+  # allowlists; do not add new entries.
   "system_web_app_interactive_uitest\\.cc": [
     "+ash/multi_user/multi_user_window_manager.h",
     "+ash/shell.h",
     "+ash/wm/window_util.h",
+    "+chrome/browser/apps/app_service/app_service_proxy.h",
+    "+chrome/browser/apps/app_service/app_service_proxy_factory.h",
   ],
   "isolated_web_app_test_utils\\.cc": [
     "+blink/public/common/permissions_policy/policy_helper_public.h",
+    "+chrome/browser/apps/app_service/app_service_proxy.h",
+    "+chrome/browser/apps/app_service/app_service_proxy_factory.h",
+    "+chrome/browser/apps/app_service/browser_app_launcher.h",
+  ],
+  "web_app_navigation_browsertest\\.cc": [
+    "+chrome/browser/apps/app_service/app_registry_cache_waiter.h",
   ],
 }

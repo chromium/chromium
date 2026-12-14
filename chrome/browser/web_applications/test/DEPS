@@ -1,3 +1,14 @@
 include_rules = [
+  # Test utilities legitimately perform real filesystem operations.
+  "+base/files/file_util.h",
   "+chrome/browser/web_applications/isolated_web_apps",
 ]
+
+specific_include_rules = {
+  # TODO(crbug.com/523338828): Legacy App Service burn-down allowlist; do not
+  # add new entries.
+  r"web_app_install_test_utils\.cc": [
+    "+chrome/browser/apps/app_service/app_registry_cache_waiter.h",
+    "+chrome/browser/apps/app_service/app_service_proxy_factory.h",
+  ],
+}

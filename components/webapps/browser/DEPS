@@ -11,7 +11,6 @@ include_rules = [
   "+components/prefs",
   "+components/security_state/core",
   "+components/segmentation_platform",
-  "+components/services/app_service/public/cpp",
   "+components/site_engagement",
   "+components/tabs/public",
   "+components/user_prefs",
@@ -34,3 +33,11 @@ include_rules = [
   "+ui/base/unowned_user_data",
   "+ui/gfx",
 ]
+
+specific_include_rules = {
+  # TODO(crbug.com/523338828): Legacy App Service burn-down allowlist; new code
+  # must use webapps:: types instead of App Service.
+  r"navigation_data\.cc": [
+    "+components/services/app_service/public/cpp/app_launch_util.h",
+  ],
+}

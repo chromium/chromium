@@ -1,4 +1,6 @@
 include_rules = [
   "+ash/strings",
+  "+chrome/browser/apps/app_service",
   "+components/app_restore",
+  "+components/services/app_service/public",
 ]

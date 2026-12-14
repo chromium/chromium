@@ -1,9 +1,21 @@
 include_rules = [
+  # IWA bundle and storage I/O does not depend on FileUtilsWrapper
+  # (crbug.com/529731980).
+  "+base/files/file_util.h",
   "-chrome/browser/ui/views",
 ]
 
 specific_include_rules = {
   r".*(browser|interactive_ui)test\.cc": [
     "+chrome/browser/ui/views",
+  ],
+  # TODO(crbug.com/523338828): Legacy App Service burn-down allowlist; do not
+  # add new entries.
+  r"browser_navigator_iwa_browsertest\.cc": [
+    "+chrome/browser/apps/app_service/app_service_proxy.h",
+    "+chrome/browser/apps/app_service/app_service_proxy_factory.h",
+  ],
+  r"isolated_web_app_policy_manager_browsertest\.cc": [
+    "+chrome/browser/apps/app_service/app_service_proxy.h",
   ],
 }

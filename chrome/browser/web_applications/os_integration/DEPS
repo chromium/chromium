@@ -1,0 +1,6 @@
+include_rules = [
+  # Platform OS shell integration (.desktop, Windows shortcuts/registry, macOS
+  # app bundles) legitimately accesses the filesystem directly on blocking task
+  # runners rather than via FileUtilsWrapper.
+  "+base/files/file_util.h",
+]

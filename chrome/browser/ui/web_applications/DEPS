@@ -1,8 +1,57 @@
+include_rules = [
+  # Hard ban on browser-side App Service; warn on new
+  # components/services/app_service/public (apps:: value types) includes.
+  # New code must use webapps:: types. See crbug.com/523338828.
+  "-chrome/browser/apps/app_service",
+  "!components/services/app_service/public",
+  # Use BrowserWindowInterface instead of Browser.
+  "-chrome/browser/ui/browser.h",
+]
+
 specific_include_rules = {
   "web_app_interactive_uitest\\.cc": [
     "+ash/shell.h",
   ],
   "web_app_run_on_os_login_notification\\.cc": [
     "+ui/message_center/message_center.h",
+  ],
+  # TODO(crbug.com/523338828): Legacy App Service burn-down allowlist; do not
+  # add new entries.
+  "app_type_initialized_event\\.cc": [
+    "+chrome/browser/apps/app_service/app_service_proxy.h",
+    "+chrome/browser/apps/app_service/app_service_proxy_factory.h",
+  ],
+  "launch_web_app_browsertest\\.cc": [
+    "+chrome/browser/apps/app_service/app_registry_cache_waiter.h",
+  ],
+  "web_app_badging_browsertest\\.cc": [
+    "+chrome/browser/apps/app_service/app_registry_cache_waiter.h",
+  ],
+  "web_app_browser_controller\\.cc": [
+    "+chrome/browser/apps/app_service/app_service_proxy.h",
+    "+chrome/browser/apps/app_service/app_service_proxy_factory.h",
+  ],
+  "web_app_icon_health_checks_browsertest\\.cc": [
+    "+chrome/browser/apps/app_service/app_registry_cache_waiter.h",
+  ],
+  "web_app_launch_process\\.cc": [
+    "+chrome/browser/apps/app_service/launch_utils.h",
+  ],
+  "web_app_launch_utils\\.cc": [
+    "+chrome/browser/apps/app_service/app_service_proxy_factory.h",
+    "+chrome/browser/apps/app_service/launch_utils.h",
+  ],
+  "web_app_link_capturing_browsertest\\.cc": [
+    "+chrome/browser/apps/app_service/app_registry_cache_waiter.h",
+    "+chrome/browser/apps/app_service/app_service_proxy.h",
+    "+chrome/browser/apps/app_service/app_service_proxy_factory.h",
+  ],
+  "web_app_ui_manager_impl\\.cc": [
+    "+chrome/browser/apps/app_service/app_service_proxy.h",
+    "+chrome/browser/apps/app_service/app_service_proxy_factory.h",
+  ],
+  "web_share_target_browsertest\\.cc": [
+    "+chrome/browser/apps/app_service/intent_util.h",
+    "+chrome/browser/apps/app_service/launch_utils.h",
   ],
 }

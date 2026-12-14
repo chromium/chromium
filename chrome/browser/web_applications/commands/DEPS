@@ -1,0 +1,43 @@
+include_rules = [
+  # Commands must access subsystems via lock accessors rather than
+  # WebAppProvider.
+  "-chrome/browser/web_applications/web_app_provider.h",
+]
+
+specific_include_rules = {
+  # Tests may access WebAppProvider directly to drive or inspect state.
+  r".*_(unittest|browsertest|interactive_uitest)(_[a-z0-9_]+)?\.(cc|mm|h)": [
+    "+chrome/browser/web_applications/web_app_provider.h",
+  ],
+  # Legacy burn-down allowlist; do not add new entries. Use lock accessors
+  # instead of WebAppProvider.
+  r"external_app_resolution_command\.cc": [
+    "+chrome/browser/web_applications/web_app_provider.h",
+  ],
+  r"fetch_manifest_and_install_command\.cc": [
+    "+chrome/browser/web_applications/web_app_provider.h",
+  ],
+  r"install_from_sync_command\.cc": [
+    "+chrome/browser/web_applications/web_app_provider.h",
+  ],
+  r"install_migrate_to_app_command\.cc": [
+    "+chrome/browser/web_applications/web_app_provider.h",
+  ],
+  r"launch_web_app_command\.cc": [
+    "+chrome/browser/web_applications/web_app_provider.h",
+  ],
+  r"navigate_and_trigger_install_dialog_command\.cc": [
+    "+chrome/browser/web_applications/web_app_provider.h",
+  ],
+  r"rewrite_diy_icons_command\.cc": [
+    "+chrome/browser/web_applications/web_app_provider.h",
+  ],
+  r"web_install_from_manifest_command\.cc": [
+    "+chrome/browser/web_applications/web_app_provider.h",
+  ],
+  # TODO(crbug.com/523338828): Legacy App Service burn-down allowlist; do not
+  # add new entries.
+  r"launch_web_app_command_browsertest\.cc": [
+    "+chrome/browser/apps/app_service/app_registry_cache_waiter.h",
+  ],
+}

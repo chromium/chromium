@@ -1,0 +1,17 @@
+include_rules = [
+  # IWA jobs must access subsystems via lock accessors rather than
+  # WebAppProvider.
+  "-chrome/browser/web_applications/web_app_provider.h",
+]
+
+specific_include_rules = {
+  # Tests may access WebAppProvider directly to drive or inspect state.
+  r".*_(unittest|browsertest|interactive_uitest)(_[a-z0-9_]+)?\.(cc|mm|h)": [
+    "+chrome/browser/web_applications/web_app_provider.h",
+  ],
+  # Legacy burn-down allowlist; do not add new entries. Use lock accessors
+  # instead of WebAppProvider.
+  r"get_isolated_web_app_size_job\.cc": [
+    "+chrome/browser/web_applications/web_app_provider.h",
+  ],
+}

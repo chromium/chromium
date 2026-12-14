@@ -1,8 +1,17 @@
 include_rules = [
   "+ash/edusumer",
   "+base",
+  # Prefer FileUtilsWrapper so file operations are mockable and testable.
+  "-base/files/file_util.h",
   "+chrome/browser",
+  # Hard ban on browser-side App Service outside app_service/; warn on new
+  # components/services/app_service/public (apps:: value types) includes.
+  # New code must use webapps:: types. See crbug.com/523338828.
+  "-chrome/browser/apps/app_service",
+  "!components/services/app_service/public",
   "-chrome/browser/extensions",
+  # Use BrowserWindowInterface instead of Browser.
+  "-chrome/browser/ui/browser.h",
   "-chrome/browser/web_applications/isolated_web_apps",
   "-extensions",
   "+chromeos/ash/experiences/extensions/common/telemetry",
@@ -47,5 +56,75 @@ specific_include_rules = {
     "+chrome/browser/extensions",
     "+chrome/browser/web_applications/isolated_web_apps",
     "+extensions",
+  ],
+  # Tests legitimately use base/files/file_util.h for fixture setup.
+  r".*_(unittest|browsertest|interactive_uitest)(_[a-z0-9_]+)?\.(cc|mm|h)": [
+    "+base/files/file_util.h",
+  ],
+  # FileUtilsWrapper implementation legitimately wraps base/files/file_util.h.
+  r"file_utils_wrapper\.cc": [
+    "+base/files/file_util.h",
+  ],
+  # Legacy burn-down allowlist; do not add new entries. Prefer FileUtilsWrapper.
+  r"preinstalled_web_app_utils\.cc": [
+    "+base/files/file_util.h",
+  ],
+  r"web_app_icon_manager\.cc": [
+    "+base/files/file_util.h",
+  ],
+  # TODO(crbug.com/523338828): Legacy App Service burn-down allowlist; do not
+  # add new entries. Use webapps:: types outside app_service/.
+  r"chromeos_web_app_experiments_browsertest\.cc": [
+    "+chrome/browser/apps/app_service/app_registry_cache_waiter.h",
+    "+chrome/browser/apps/app_service/app_service_proxy.h",
+    "+chrome/browser/apps/app_service/app_service_proxy_factory.h",
+  ],
+  r"externally_managed_app_manager_unittest\.cc": [
+    "+chrome/browser/apps/app_service/app_service_proxy.h",
+    "+chrome/browser/apps/app_service/app_service_proxy_factory.h",
+    "+chrome/browser/apps/app_service/publishers/app_publisher.h",
+  ],
+  r"navigation_capturing_browser_navigator_browsertest\.cc": [
+    "+chrome/browser/apps/app_service/app_registry_cache_waiter.h",
+  ],
+  r"preinstalled_web_app_manager\.cc": [
+    "+chrome/browser/apps/app_service/app_service_proxy.h",
+    "+chrome/browser/apps/app_service/app_service_proxy_factory.h",
+  ],
+  r"preinstalled_web_app_manager_browsertest\.cc": [
+    "+chrome/browser/apps/app_service/app_registry_cache_waiter.h",
+    "+chrome/browser/apps/app_service/app_service_proxy.h",
+    "+chrome/browser/apps/app_service/app_service_proxy_factory.h",
+  ],
+  r"preinstalled_web_app_migration_browsertest\.cc": [
+    "+chrome/browser/apps/app_service/app_registry_cache_waiter.h",
+    "+chrome/browser/apps/app_service/app_service_proxy.h",
+    "+chrome/browser/apps/app_service/app_service_proxy_factory.h",
+  ],
+  r"sampling_metrics_provider\.cc": [
+    "+chrome/browser/apps/app_service/app_service_proxy.h",
+    "+chrome/browser/apps/app_service/app_service_proxy_factory.h",
+  ],
+  r"web_app_icon_manager_browsertest\.cc": [
+    "+chrome/browser/apps/app_service/app_service_proxy.h",
+    "+chrome/browser/apps/app_service/app_service_proxy_factory.h",
+    "+chrome/browser/apps/app_service/app_service_test.h",
+    "+chrome/browser/apps/app_service/browser_app_launcher.h",
+  ],
+  r"web_app_navigation_capturing_browsertest_base\.cc": [
+    "+chrome/browser/apps/app_service/app_registry_cache_waiter.h",
+  ],
+  r"web_app_navigation_capturing_parameterized_browsertest\.cc": [
+    "+chrome/browser/apps/app_service/app_registry_cache_waiter.h",
+    "+chrome/browser/apps/app_service/app_service_proxy.h",
+    "+chrome/browser/apps/app_service/app_service_proxy_factory.h",
+  ],
+  r"web_app_scope_extensions_browsertest\.cc": [
+    "+chrome/browser/apps/app_service/app_registry_cache_waiter.h",
+    "+chrome/browser/apps/app_service/app_service_proxy.h",
+    "+chrome/browser/apps/app_service/app_service_proxy_factory.h",
+  ],
+  r"web_app_tab_helper_origin_associations_browsertest\.cc": [
+    "+chrome/browser/apps/app_service/app_registry_cache_waiter.h",
   ],
 }

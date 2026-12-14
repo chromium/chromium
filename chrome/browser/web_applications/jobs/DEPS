@@ -1,0 +1,29 @@
+include_rules = [
+  # Jobs must access subsystems via lock accessors rather than WebAppProvider.
+  "-chrome/browser/web_applications/web_app_provider.h",
+]
+
+specific_include_rules = {
+  # Tests may access WebAppProvider directly to drive or inspect state.
+  r".*_(unittest|browsertest|interactive_uitest)(_[a-z0-9_]+)?\.(cc|mm|h)": [
+    "+chrome/browser/web_applications/web_app_provider.h",
+  ],
+  # Legacy burn-down allowlist; do not add new entries. Use lock accessors
+  # instead of WebAppProvider (and prefer FileUtilsWrapper for file ops).
+  r"finalize_install_or_update_job\.cc": [
+    "+chrome/browser/web_applications/web_app_provider.h",
+  ],
+  r"install_from_info_job\.cc": [
+    "+chrome/browser/web_applications/web_app_provider.h",
+  ],
+  r"install_placeholder_job\.cc": [
+    "+chrome/browser/web_applications/web_app_provider.h",
+  ],
+  r"manifest_update_job\.cc": [
+    "+chrome/browser/web_applications/web_app_provider.h",
+  ],
+  r"remove_web_app_job\.cc": [
+    "+base/files/file_util.h",
+    "+chrome/browser/web_applications/web_app_provider.h",
+  ],
+}
