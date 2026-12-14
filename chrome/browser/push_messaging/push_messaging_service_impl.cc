@@ -10,6 +10,7 @@
 
 #include "base/barrier_closure.h"
 #include "base/base64url.h"
+#include "base/check.h"
 #include "base/command_line.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
@@ -17,6 +18,7 @@
 #include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
+#include "base/not_fatal_until.h"
 #include "base/strings/string_util.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
@@ -1449,12 +1451,10 @@ void PushMessagingServiceImpl::OnContentSettingChanged(
     const ContentSettingsPattern& primary_pattern,
     const ContentSettingsPattern& secondary_pattern,
     ContentSettingsTypeSet content_type_set) {
-  // TODO(crbug.com/576029581): CHECK-exclusion: Convert to a CHECK once we are
-  // confident it won't be triggered.
-  DCHECK(primary_pattern.IsValid());
   if (!content_type_set.Contains(ContentSettingsType::NOTIFICATIONS)) {
     return;
   }
+  CHECK(primary_pattern.IsValid(), base::NotFatalUntil::M162);
 
   std::vector<push_messaging::AppIdentifier> all_app_identifiers =
       PushMessagingAppIdentifier::GetAll(profile_);

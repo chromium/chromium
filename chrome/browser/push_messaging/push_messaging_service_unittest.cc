@@ -939,6 +939,16 @@ TEST_F(PushMessagingServiceTest,
                                 2);
 }
 
+TEST_F(PushMessagingServiceTest,
+       OnContentSettingChangedIgnoresNonNotificationsWithInvalidPattern) {
+  PushMessagingServiceImpl* push_service = profile()->GetPushMessagingService();
+  ASSERT_TRUE(push_service);
+
+  push_service->OnContentSettingChanged(
+      ContentSettingsPattern(), ContentSettingsPattern::Wildcard(),
+      ContentSettingsTypeSet(ContentSettingsType::REQUEST_DESKTOP_SITE));
+}
+
 // Tests that extensions are permitted to pass userVisibleOnly true or false
 // when subscribing to push messages.
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
