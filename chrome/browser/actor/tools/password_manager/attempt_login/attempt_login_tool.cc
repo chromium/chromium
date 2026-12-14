@@ -6,6 +6,7 @@
 
 #include "base/barrier_closure.h"
 #include "base/containers/flat_set.h"
+#include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/functional/callback_helpers.h"
 #include "base/notimplemented.h"
@@ -15,6 +16,7 @@
 #include "chrome/browser/actor/tools/click_tool_request.h"
 #include "chrome/browser/actor/tools/observation_delay_controller.h"
 #include "chrome/browser/actor/tools/password_manager/attempt_login/attempt_login_tool_request.h"
+#include "chrome/browser/actor/tools/sensitive_data_taint.h"
 #include "chrome/browser/actor/tools/tool_callbacks.h"
 #include "chrome/browser/actor/tools/tool_delegate.h"
 #include "chrome/browser/affiliations/affiliation_service_factory.h"
@@ -40,6 +42,8 @@
 #include "components/password_manager/core/browser/features/password_features.h"
 #include "components/password_manager/core/browser/password_manager_util.h"
 #include "components/variations/service/variations_service.h"
+#include "content/public/browser/frame_tree_node_id.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
 #include "google_apis/gaia/gaia_urls.h"
@@ -126,6 +130,31 @@ bool IsSuccessfulPasswordCredentialFilling(
   }
 }
 
+// Taints the documents that credentials are about to be filled into.
+// `global_frame_ids` are the frame tree node IDs of those frames. Returns true
+// if `global_frame_ids` is non-empty and all frames resolved and were tainted.
+bool TaintFramesBeingFilled(base::span<const int> global_frame_ids) {
+  if (global_frame_ids.empty()) {
+    return false;
+  }
+  bool all_tainted = true;
+  for (int global_frame_id : global_frame_ids) {
+    const content::FrameTreeNodeId frame_tree_node_id(global_frame_id);
+    content::WebContents* web_contents =
+        content::WebContents::FromFrameTreeNodeId(frame_tree_node_id);
+    content::RenderFrameHost* rfh =
+        web_contents
+            ? web_contents->UnsafeFindFrameByFrameTreeNodeId(frame_tree_node_id)
+            : nullptr;
+    if (!rfh) {
+      all_tainted = false;
+      continue;
+    }
+    TaintDocument(*rfh);
+  }
+  return all_tainted;
+}
+
 }  // namespace
 
 AttemptLoginTool::AttemptLoginTool(
@@ -190,6 +219,7 @@ void AttemptLoginTool::Invoke(ToolCallback callback) {
         user_selected_credential_and_permission->permission_duration ==
         webui::mojom::UserGrantedPermissionDuration::kAlwaysAllow;
 
+    TaintAllDocumentsInPage(*main_rfh);
     GetActorLoginService().AttemptLogin(
         ChromeActorLoginDelegateClient::GetOrCreateForWebContents(
             actor_surface->GetWebContents()),
@@ -463,6 +493,12 @@ void AttemptLoginTool::OnCredentialCachingDone(
       permission_duration ==
       webui::mojom::UserGrantedPermissionDuration::kAlwaysAllow;
 
+  // Proactively taint all documents in the page before calling
+  // `AttemptLogin()`, so services that fill without invoking
+  // `FrameFillingStartedCallback` (or fail/cancel mid-fill) cannot expose
+  // credentials to concurrently running scripts.
+  TaintAllDocumentsInPage(
+      *actor_surface->GetWebContents()->GetPrimaryMainFrame());
   GetActorLoginService().AttemptLogin(
       ChromeActorLoginDelegateClient::GetOrCreateForWebContents(
           actor_surface->GetWebContents()),
@@ -686,6 +722,7 @@ void AttemptLoginTool::MaybeRetryCredentialNeedingFocus() {
   StopObservingTab();
   tool_delegate().UninterruptFromTool();
 
+  TaintAllDocumentsInPage(*tab->GetContents()->GetPrimaryMainFrame());
   GetActorLoginService().AttemptLogin(
       ChromeActorLoginDelegateClient::GetOrCreateForWebContents(
           tab->GetContents()),
@@ -734,10 +771,15 @@ AttemptLoginTool::GetFrameFillingStartedCallback(
          ActorSurfaceHandle actor_surface_handle, const url::Origin& origin,
          bool should_use_strong_matching,
          base::span<const int> global_frame_ids) {
+        ActorSurface* actor_surface = actor_surface_handle.Get();
+        if (!TaintFramesBeingFilled(global_frame_ids) && actor_surface &&
+            actor_surface->GetWebContents()) {
+          TaintAllDocumentsInPage(
+              *actor_surface->GetWebContents()->GetPrimaryMainFrame());
+        }
         if (!service) {
           return;
         }
-        ActorSurface* actor_surface = actor_surface_handle.Get();
         service->OnPasswordFillingStarted(
             actor_surface ? actor_surface->GetWebContents() : nullptr, origin,
             should_use_strong_matching, global_frame_ids);

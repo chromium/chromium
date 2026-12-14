@@ -236,6 +236,8 @@ source_set("impl") {
     "tools/scroll_to_tool_request.cc",
     "tools/scroll_tool_request.cc",
     "tools/select_tool_request.cc",
+    "tools/sensitive_data_taint.cc",
+    "tools/sensitive_data_taint.h",
     "tools/site_based_search_tool.cc",
     "tools/site_based_search_tool.h",
     "tools/site_based_search_tool_request.cc",

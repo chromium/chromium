@@ -21,6 +21,7 @@
 #include "chrome/browser/actor/tools/click_tool_request.h"
 #include "chrome/browser/actor/tools/observation_delay_controller.h"
 #include "chrome/browser/actor/tools/page_target_util.h"
+#include "chrome/browser/actor/tools/sensitive_data_taint.h"
 #include "chrome/browser/actor/tools/tool_callbacks.h"
 #include "chrome/browser/actor/tools/tool_delegate.h"
 #include "chrome/common/actor.mojom.h"
@@ -141,12 +142,23 @@ mojom::ActionResultPtr ChangePasswordTool::TimeOfUseValidation(
         "Target frame or password manager driver is unavailable.");
   }
   driver_ = driver->AsWeakPtrImpl();
+  target_document_ = rfh->GetWeakDocumentPtr();
 
   return MakeOkResult();
 }
 
 void ChangePasswordTool::Invoke(ToolCallback callback) {
-  CHECK(driver_);
+  // Filling is scoped to the validated driver's document.
+  content::RenderFrameHost* rfh = target_document_.AsRenderFrameHostIfValid();
+  if (!driver_ || !rfh || !rfh->IsActive()) {
+    PostResponseTask(
+        std::move(callback),
+        MakeResult(mojom::ActionResultCode::kFrameWentAway,
+                   /*requires_page_stabilization=*/false,
+                   "Target frame or password manager driver is unavailable."));
+    return;
+  }
+  TaintDocument(*rfh);
   // Unset (null) or missing `FieldRendererId`s are ignored by the renderer;
   // `FillChangePasswordForm` fills whichever fields resolve to valid input
   // elements and returns `std::nullopt` only if none of them can be filled.

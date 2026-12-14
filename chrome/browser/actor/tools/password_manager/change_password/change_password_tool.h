@@ -18,6 +18,7 @@
 #include "components/actor/core/shared_types.h"
 #include "components/autofill/core/common/form_data.h"
 #include "components/autofill/core/common/unique_ids.h"
+#include "content/public/browser/weak_document_ptr.h"
 
 namespace password_manager {
 class ContentPasswordManagerDriver;
@@ -68,6 +69,10 @@ class ChangePasswordTool : public Tool {
   autofill::FieldGlobalId current_password_field_id_;
   autofill::FieldGlobalId new_password_field_id_;
   autofill::FieldGlobalId confirm_new_password_field_id_;
+
+  // The document validated by `TimeOfUseValidation()`, which `driver_`
+  // fills. Tainted in `Invoke()` before filling.
+  content::WeakDocumentPtr target_document_;
 
   base::WeakPtrFactory<ChangePasswordTool> weak_factory_{this};
 };

@@ -13,12 +13,15 @@
 #include "chrome/browser/actor/actor_surface_handle.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_test_util.h"
+#include "chrome/browser/actor/tools/execute_js_tool_request.h"
 #include "chrome/browser/actor/tools/password_manager/change_password/change_password_tool_request.h"
+#include "chrome/browser/actor/tools/sensitive_data_taint.h"
 #include "chrome/browser/actor/tools/tool_request.h"
 #include "chrome/browser/actor/tools/tools_test_util.h"
 #include "chrome/common/actor.mojom.h"
 #include "chrome/common/actor/action_result.h"
 #include "components/actor/core/shared_types.h"
+#include "components/optimization_guide/content/browser/page_content_proto_provider.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/test/browser_test.h"
@@ -99,6 +102,43 @@ IN_PROC_BROWSER_TEST_F(ChangePasswordToolBrowserTest,
   EXPECT_EQ("dummy_new_password",
             EvalJs(main_frame(),
                    "document.getElementById('confirm_password').value"));
+}
+
+// Filling passwords taints the document, so model-provided scripts can't read
+// them back.
+IN_PROC_BROWSER_TEST_F(ChangePasswordToolBrowserTest,
+                       Invoke_BlocksScriptsInFilledDocument) {
+  ASSERT_TRUE(NavigateAndCaptureApc());
+  std::optional<DomNode> new_password_node =
+      GetDomNodeOnPage(*main_frame(), "#new_password");
+  ASSERT_TRUE(new_password_node);
+  EXPECT_FALSE(IsDocumentTainted(*main_frame()));
+
+  std::unique_ptr<ToolRequest> fill_request =
+      std::make_unique<ChangePasswordToolRequest>(
+          ActorSurfaceHandle::From(active_tab()->GetHandle()),
+          /*current_password_field=*/std::nullopt,
+          PageTarget(*new_password_node),
+          /*confirm_new_password_field=*/std::nullopt,
+          /*confirm_button=*/std::nullopt);
+  ActResultFuture fill_result;
+  actor_task().Act(ToRequestList(std::move(fill_request)),
+                   fill_result.GetCallback());
+  ExpectOkResult(fill_result);
+  EXPECT_TRUE(IsDocumentTainted(*main_frame()));
+
+  std::unique_ptr<ToolRequest> script_request =
+      std::make_unique<ExecuteJsToolRequest>(
+          ActorSurfaceHandle::From(active_tab()->GetHandle()),
+          optimization_guide::DocumentIdentifierUserData::
+              GetOrCreateForCurrentDocument(main_frame())
+                  ->token(),
+          "document.getElementById('new_password').value");
+  ActResultFuture script_result;
+  actor_task().Act(ToRequestList(std::move(script_request)),
+                   script_result.GetCallback());
+  ExpectErrorResult(script_result,
+                    mojom::ActionResultCode::kExecuteJsDocumentTainted);
 }
 
 IN_PROC_BROWSER_TEST_F(ChangePasswordToolBrowserTest,
