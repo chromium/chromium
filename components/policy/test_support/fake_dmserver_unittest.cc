@@ -1879,7 +1879,8 @@ TEST_F(FakeDMServerTest, RegisterSucceedsWithoutPolicyFile) {
             net::HTTP_OK);
 }
 
-TEST_F(FakeDMServerTest, WriteURLToPipeOutputsFcmPort) {
+#if BUILDFLAG(IS_POSIX)
+TEST_F(FakeDMServerTest, WriteURLsToPipeOutputsFcmPort) {
   FakeDMServer fake_dmserver = CreateFakeDMServer();
   EXPECT_TRUE(fake_dmserver.StartFakeServer());
 
@@ -1888,7 +1889,7 @@ TEST_F(FakeDMServerTest, WriteURLToPipeOutputsFcmPort) {
   base::ScopedFD read_fd(fds[0]);
   base::ScopedFD write_fd(fds[1]);
 
-  EXPECT_TRUE(fake_dmserver.WriteURLToPipe(std::move(write_fd)));
+  EXPECT_TRUE(fake_dmserver.WriteURLsToPipe(base::File(std::move(write_fd))));
 
   std::string buffer(1024, '\0');
   ssize_t bytes_read = read(read_fd.get(), buffer.data(), buffer.size());
@@ -1920,6 +1921,7 @@ TEST_F(FakeDMServerTest, WriteURLToPipeOutputsFcmPort) {
   EXPECT_EQ(GURL(*gcm_registration_url).path(),
             gcm::FakeGCMServer::kRegisterPath);
 }
+#endif  // BUILDFLAG(IS_POSIX)
 
 TEST_F(FakeDMServerTest, IssueRemoteCommandsSendFcmMessages) {
   FakeDMServer fake_dmserver = CreateFakeDMServer();

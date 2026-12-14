@@ -5,11 +5,13 @@
 import("//third_party/cast_core/public/src/proto/proto.gni")
 
 # Whether to build fake_dmserver. It runs the host protoc binary at runtime, and
-# looks for it next to its own binary. On macOS, this only works when the host
-# and target CPUs match: a cross-compiled build puts protoc in a host toolchain
-# subdirectory, and the test machine can't always run it.
-_build_fake_dmserver = is_chromeos || (is_linux && target_cpu != "arm64") ||
-                       (is_mac && target_cpu == host_cpu)
+# looks for it next to its own binary. On macOS and Windows, this only works
+# when host_toolchain == default_toolchain (not cross-compiling): a
+# cross-compiled build puts protoc in a host toolchain subdirectory, and the
+# test machine might not be able to run it.
+_build_fake_dmserver =
+    is_chromeos || (is_linux && target_cpu != "arm64") ||
+    ((is_mac || is_win) && host_toolchain == default_toolchain)
 
 static_library("test_support") {
   testonly = true
@@ -80,6 +82,11 @@ static_library("test_support") {
       "request_handler_for_admin.cc",
       "request_handler_for_admin.h",
     ]
+    if (is_posix) {
+      sources += [ "fake_dmserver_posix.cc" ]
+    } else if (is_win) {
+      sources += [ "fake_dmserver_win.cc" ]
+    }
   }
   if (is_chromeos) {
     sources += [

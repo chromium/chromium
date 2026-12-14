@@ -8,9 +8,11 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/command_line.h"
+#include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/functional/callback.h"
 #include "base/memory/scoped_refptr.h"
@@ -18,6 +20,7 @@
 #include "base/sequence_checker.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/values.h"
+#include "build/build_config.h"
 #include "components/policy/test_support/client_storage.h"
 #include "components/policy/test_support/embedded_policy_test_server.h"
 #include "components/policy/test_support/policy_invalidator.h"
@@ -115,7 +118,7 @@ struct FakeServerConfig {
   base::FilePath client_state_path;
   std::string grpc_unix_socket_uri;
   std::optional<base::FilePath> log_path;
-  base::ScopedFD startup_pipe;
+  base::File startup_pipe;
   bool log_to_console = false;
   int min_log_level = 0;
   int port = 0;
@@ -167,8 +170,8 @@ class FakeDMServer : public policy::EmbeddedPolicyTestServer,
   int GetFcmPort() const { return policy_invalidator_.GetFcmPort(); }
 
   // Writes server connection info as JSON to `startup_pipe` (see
-  // WriteURLToPipe() for fields). Returns true on success.
-  bool WriteURLToPipe(base::ScopedFD&& startup_pipe);
+  // WriteURLsToPipe() for fields). Returns true on success.
+  bool WriteURLsToPipe(base::File startup_pipe);
 
   // Overrides the EmbeddedPolicyTestServer request handler.
   std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
@@ -265,6 +268,10 @@ class FakeDMServer : public policy::EmbeddedPolicyTestServer,
   static std::optional<policy::ClientStorage::ClientInfo> GetClientFromValue(
       const base::Value& v);
 
+  // Resolves `path` to an absolute path if non-empty, returning `path`
+  // unchanged on failure.
+  static base::FilePath ResolveAbsolutePath(const base::FilePath& path);
+
   // Resets the gRPC server and shuts down the fake_dmserver_main.
   void OnShutdownGrpcServerDone(base::OnceClosure);
 
@@ -290,6 +297,27 @@ class FakeDMServer : public policy::EmbeddedPolicyTestServer,
   base::WeakPtr<FakeDMServer> main_weak_ptr_;
   base::WeakPtrFactory<FakeDMServer> weak_ptr_factory_{this};
 };
+
+namespace internal {
+
+// Platform-specific filename of the `protoc` binary.
+extern const base::FilePath::CharType kProtocBinaryName[];
+
+// Launches `cmd` with `input` piped to stdin and stdout redirected to
+// `output_path`. Returns true if the process exits with code 0.
+bool RunCommandWithInputToFile(const base::CommandLine& cmd,
+                               std::string_view input,
+                               const base::FilePath& output_path);
+
+#if BUILDFLAG(IS_POSIX)
+inline constexpr char kStartupPipeSwitch[] = "startup-pipe";
+
+// Parses the file descriptor number from `--startup-pipe` in `command_line` and
+// returns the corresponding `base::File`.
+base::File ParseStartupPipe(const base::CommandLine& command_line);
+#endif
+
+}  // namespace internal
 
 }  // namespace fakedms
 

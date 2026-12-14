@@ -4,8 +4,7 @@
 
 #include "components/policy/test_support/fake_dmserver.h"
 
-#include <unistd.h>
-
+#include <initializer_list>
 #include <iostream>
 #include <optional>
 #include <string_view>
@@ -16,6 +15,7 @@
 #include "base/base64.h"
 #include "base/base_paths.h"
 #include "base/containers/fixed_flat_set.h"
+#include "base/containers/span.h"
 #include "base/files/file_enumerator.h"
 #include "base/files/file_util.h"
 #include "base/files/important_file_writer.h"
@@ -30,6 +30,7 @@
 #include "base/process/launch.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/bind_post_task.h"
 #include "base/time/time.h"
@@ -115,7 +116,6 @@ constexpr char kClientStatePathSwitch[] = "client-state-path";
 constexpr char kDataDirSwitch[] = "data-dir";
 constexpr char kGrpcUnixSocketUriSwitch[] = "grpc-unix-socket-uri";
 constexpr char kLogPathSwitch[] = "log-path";
-constexpr char kStartupPipeSwitch[] = "startup-pipe";
 constexpr char kMinLogLevelSwitch[] = "min-log-level";
 constexpr char kLogToConsoleSwitch[] = "log-to-console";
 constexpr char kPortSwitch[] = "port";
@@ -136,7 +136,9 @@ constexpr auto kKnownSwitches = base::MakeFixedFlatSet<std::string_view>({
     kPolicyBlobPathSwitch,
     kPolicyPathSwitch,
     kPortSwitch,
-    kStartupPipeSwitch,
+#if BUILDFLAG(IS_POSIX)
+    internal::kStartupPipeSwitch,
+#endif
     "enable-logging",
     "v",
     "vmodule",
@@ -200,55 +202,8 @@ std::string FileTimestamp() {
                          exploded.minute, exploded.second);
 }
 
-base::FilePath ResolveAbsolutePath(const base::FilePath& path) {
-  return base::MakeAbsoluteFilePathNoResolveSymbolicLinks(path).value_or(path);
-}
-
 base::FilePath ExistingPathOrEmpty(base::FilePath path) {
   return base::PathExists(path) ? path : base::FilePath();
-}
-
-// Runs `cmd` with `input` on stdin and writes stdout to `output_path`.
-bool RunCommandWithInputToFile(const base::CommandLine& cmd,
-                               std::string_view input,
-                               const base::FilePath& output_path) {
-  base::File output_file(
-      output_path, base::File::FLAG_CREATE_ALWAYS | base::File::FLAG_WRITE);
-  if (!output_file.IsValid()) {
-    LOG(ERROR) << "Failed to create textproto file: " << output_path;
-    return false;
-  }
-
-  base::ScopedFD read_fd;
-  base::ScopedFD write_fd;
-  if (!base::CreatePipe(&read_fd, &write_fd)) {
-    LOG(ERROR) << "Failed to create pipe for protoc";
-    return false;
-  }
-
-  base::LaunchOptions options;
-  options.fds_to_remap.emplace_back(read_fd.get(), STDIN_FILENO);
-  options.fds_to_remap.emplace_back(output_file.GetPlatformFile(),
-                                    STDOUT_FILENO);
-
-  base::Process process = base::LaunchProcess(cmd, options);
-  if (!process.IsValid()) {
-    LOG(ERROR) << "Failed to launch protoc";
-    return false;
-  }
-
-  read_fd.reset();
-  if (!input.empty() && !base::WriteFileDescriptor(write_fd.get(), input)) {
-    LOG(ERROR) << "Failed to write serialized proto to protoc stdin";
-  }
-  write_fd.reset();
-
-  int exit_code = -1;
-  if (!process.WaitForExit(&exit_code) || exit_code != 0) {
-    LOG(ERROR) << "protoc failed with exit code " << exit_code;
-    return false;
-  }
-  return true;
 }
 
 // Writes a textproto file by running protoc with the --decode flag.
@@ -259,9 +214,9 @@ static void WriteTextprotoWithProtoc(const base::FilePath& output_path,
                                      std::string_view serialized_proto) {
   base::FilePath exe_dir;
   CHECK(base::PathService::Get(base::DIR_EXE, &exe_dir));
-  base::FilePath protoc_path = exe_dir.AppendASCII("protoc");
+  base::FilePath protoc_path = exe_dir.Append(internal::kProtocBinaryName);
   if (!base::PathExists(protoc_path)) {
-    protoc_path = base::FilePath(FILE_PATH_LITERAL("protoc"));
+    protoc_path = base::FilePath(internal::kProtocBinaryName);
   }
 
   base::FilePath src_dir;
@@ -281,7 +236,8 @@ static void WriteTextprotoWithProtoc(const base::FilePath& output_path,
   cmd.AppendArg(base::StrCat({"--decode=", message_type}));
   cmd.AppendArgPath(src_dir.AppendASCII(proto_file_relative_path));
 
-  if (!RunCommandWithInputToFile(cmd, serialized_proto, output_path)) {
+  if (!internal::RunCommandWithInputToFile(cmd, serialized_proto,
+                                           output_path)) {
     base::DeleteFile(output_path);
   }
 }
@@ -909,8 +865,12 @@ Options:
                                --policy-path). Reports are saved in this file's
                                directory.
   --grpc-unix-socket-uri=<uri> Unix domain socket for gRPC (ChromeOS only).
-  --log-path=<path>            File path to write logs to.
-  --startup-pipe=<fd>          Pipe to write server URL to.
+  --log-path=<path>            File path to write logs to.)";
+#if BUILDFLAG(IS_POSIX)
+  std::cout << R"(
+  --startup-pipe=<fd>          Pipe to write server URL to.)";
+#endif
+  std::cout << R"(
   --min-log-level=<level>      Minimum log level (int).
   --log-to-console             Enable logging to console.
   --port=<port>                Port to listen on (default: 6112).
@@ -976,14 +936,11 @@ ParseFlagsResult ParseFlags(const base::CommandLine& command_line,
         command_line.GetSwitchValueASCII(kGrpcUnixSocketUriSwitch);
   }
 
-  if (command_line.HasSwitch(kStartupPipeSwitch)) {
-    std::string pipe_str = command_line.GetSwitchValueASCII(kStartupPipeSwitch);
-    int pipe_val;
-    CHECK(base::StringToInt(pipe_str, &pipe_val))
-        << "Expected an int value for --startup-pipe switch, but got: "
-        << pipe_str;
-    config.startup_pipe = base::ScopedFD(pipe_val);
+#if BUILDFLAG(IS_POSIX)
+  if (command_line.HasSwitch(internal::kStartupPipeSwitch)) {
+    config.startup_pipe = internal::ParseStartupPipe(command_line);
   }
+#endif
 
   if (command_line.HasSwitch(kMinLogLevelSwitch)) {
     std::string log_str = command_line.GetSwitchValueASCII(kMinLogLevelSwitch);
@@ -1222,7 +1179,7 @@ void FakeDMServer::TriggerShutdown() {
   grpc_server_->Stop(std::move(shut_down_server_));
 }
 
-bool FakeDMServer::WriteURLToPipe(base::ScopedFD&& startup_pipe) {
+bool FakeDMServer::WriteURLsToPipe(base::File startup_pipe) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(fake_dmserver_main_sequence_checker_);
   GURL server_url = EmbeddedPolicyTestServer::GetServiceURL();
   GURL realtime_reporting_url =
@@ -1238,8 +1195,8 @@ bool FakeDMServer::WriteURLToPipe(base::ScopedFD&& startup_pipe) {
       realtime_reporting_url.spec().c_str(), gcm_checkin_url.spec().c_str(),
       gcm_registration_url.spec().c_str());
 
-  base::File pipe_writer(startup_pipe.release());
-  if (!pipe_writer.WriteAtCurrentPosAndCheck(base::as_byte_span(server_data))) {
+  if (!startup_pipe.WriteAtCurrentPosAndCheck(
+          base::as_byte_span(server_data))) {
     LOG(ERROR) << "Failed to write the server url data to the pipe, data: "
                << server_data;
     return false;

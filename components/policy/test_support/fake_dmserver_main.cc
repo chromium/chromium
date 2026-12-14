@@ -6,20 +6,25 @@
 #include <utility>
 
 #include "base/command_line.h"
-#include "base/files/file_descriptor_watcher_posix.h"
-#include "base/files/scoped_file.h"
 #include "base/run_loop.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_executor.h"
 #include "base/task/thread_pool/thread_pool_instance.h"
+#include "build/build_config.h"
 #include "components/policy/test_support/fake_dmserver.h"
+
+#if BUILDFLAG(IS_POSIX)
+#include "base/files/file_descriptor_watcher_posix.h"
+#endif
 
 int main(int argc, char** argv) {
   base::SingleThreadTaskExecutor io_task_executor(base::MessagePumpType::IO);
+#if BUILDFLAG(IS_POSIX)
   // The policy file watcher needs this on macOS, where it watches file
   // descriptors on the current thread.
   base::FileDescriptorWatcher file_descriptor_watcher(
       io_task_executor.task_runner());
+#endif
   base::ThreadPoolInstance::CreateAndStartWithDefaultParams("fake_dmserver");
   base::CommandLine::Init(argc, argv);
 
@@ -45,8 +50,8 @@ int main(int argc, char** argv) {
   if (!policy_test_server.StartFakeServer(config.port, config.fcm_port)) {
     return 1;
   }
-  if (config.startup_pipe.is_valid()) {
-    if (!policy_test_server.WriteURLToPipe(std::move(config.startup_pipe))) {
+  if (config.startup_pipe.IsValid()) {
+    if (!policy_test_server.WriteURLsToPipe(std::move(config.startup_pipe))) {
       return 1;
     }
   }
