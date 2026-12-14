@@ -53,9 +53,9 @@ class GpuMojoMediaClientWin final : public GpuMojoMediaClient {
     }
 
     return D3DVideoDecoder::Create(
-        gpu_task_runner_, traits.media_log->Clone(), gpu_preferences_,
-        gpu_workarounds_, traits.get_command_buffer_stub_cb,
-        GetD3DDeviceCallback(), traits.get_cached_configs_cb.Run());
+        gpu_task_runner_, traits.media_log->Clone(), gpu_workarounds_,
+        traits.get_command_buffer_stub_cb, GetD3DDeviceCallback(),
+        traits.get_cached_configs_cb.Run());
   }
 
   std::unique_ptr<AudioEncoder> CreatePlatformAudioEncoder(

@@ -33,8 +33,6 @@ class MEDIA_GPU_EXPORT D3DDecoderConfigurator {
   virtual ~D3DDecoderConfigurator() = default;
 
   static std::unique_ptr<D3DDecoderConfigurator> Create(
-      const gpu::GpuPreferences& gpu_preferences,
-      const gpu::GpuDriverBugWorkarounds& workarounds,
       const VideoDecoderConfig& config,
       uint8_t bit_depth,
       VideoChromaSampling chroma_sampling,

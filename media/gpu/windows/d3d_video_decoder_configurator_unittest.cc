@@ -36,13 +36,10 @@ class D3DDecoderConfiguratorUnittest : public ::testing::Test {
   std::unique_ptr<D3DDecoderConfigurator> CreateWithDefaultGPUInfo(
       const VideoDecoderConfig& config,
       uint8_t bit_depth = 8) {
-    gpu::GpuPreferences prefs;
-    gpu::GpuDriverBugWorkarounds workarounds;
-    workarounds.disable_dxgi_zero_copy_video = false;
     VideoChromaSampling chroma_sampling = VideoChromaSampling::k420;
     auto media_log = std::make_unique<NullMediaLog>();
-    return D3DDecoderConfigurator::Create(prefs, workarounds, config, bit_depth,
-                                          chroma_sampling, media_log.get(),
+    return D3DDecoderConfigurator::Create(config, bit_depth, chroma_sampling,
+                                          media_log.get(),
                                           MakeComPtr<D3D11DeviceMock>());
   }
 };

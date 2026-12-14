@@ -18,7 +18,6 @@
 #include "base/time/time.h"
 #include "gpu/config/gpu_driver_bug_workarounds.h"
 #include "gpu/config/gpu_info.h"
-#include "gpu/config/gpu_preferences.h"
 #include "media/base/callback_registry.h"
 #include "media/base/status.h"
 #include "media/base/supported_video_decoder_config.h"
@@ -60,7 +59,6 @@ class MEDIA_GPU_EXPORT D3DVideoDecoder : public VideoDecoder,
   static std::unique_ptr<VideoDecoder> Create(
       scoped_refptr<base::SingleThreadTaskRunner> gpu_task_runner,
       std::unique_ptr<MediaLog> media_log,
-      const gpu::GpuPreferences& gpu_preferences,
       const gpu::GpuDriverBugWorkarounds& gpu_workarounds,
       base::RepeatingCallback<gpu::CommandBufferStub*()> get_stub_cb,
       GetD3DDeviceCB get_d3d_device_cb,
@@ -111,7 +109,6 @@ class MEDIA_GPU_EXPORT D3DVideoDecoder : public VideoDecoder,
 
   D3DVideoDecoder(scoped_refptr<base::SingleThreadTaskRunner> gpu_task_runner,
                   std::unique_ptr<MediaLog> media_log,
-                  const gpu::GpuPreferences& gpu_preferences,
                   const gpu::GpuDriverBugWorkarounds& gpu_workarounds,
                   base::RepeatingCallback<scoped_refptr<CommandBufferHelper>()>
                       get_helper_cb,
@@ -193,7 +190,6 @@ class MEDIA_GPU_EXPORT D3DVideoDecoder : public VideoDecoder,
   // Task runner on which |this| lives.
   scoped_refptr<base::SequencedTaskRunner> decoder_task_runner_;
 
-  gpu::GpuPreferences gpu_preferences_;
   gpu::GpuDriverBugWorkarounds gpu_workarounds_;
 
   // During init, these will be set.

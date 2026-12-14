@@ -28,7 +28,6 @@ class Size;
 
 namespace gpu {
 class GpuDriverBugWorkarounds;
-struct GpuPreferences;
 }  // namespace gpu
 
 namespace media {
@@ -67,8 +66,6 @@ class D3DVideoDecoderBackend {
   CreateDecoderConfigurator(uint8_t bit_depth,
                             const VideoDecoderConfig& config,
                             VideoChromaSampling chroma_sampling,
-                            const gpu::GpuPreferences& gpu_preferences,
-                            const gpu::GpuDriverBugWorkarounds& gpu_workarounds,
                             MediaLog* media_log) = 0;
 
   virtual base::expected<std::unique_ptr<TextureSelector>, D3DStatus>

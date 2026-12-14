@@ -121,7 +121,6 @@ class D3DVideoDecoderTest : public ::testing::Test {
 
   void SetUp() override {
     // Set up some sane defaults.
-    gpu_preferences_.use_passthrough_cmd_decoder = false;
     gpu_workarounds_.disable_dxgi_zero_copy_video = false;
     gpu_task_runner_ = task_environment_.GetMainThreadTaskRunner();
     fake_command_buffer_helper_ =
@@ -267,7 +266,7 @@ class D3DVideoDecoderTest : public ::testing::Test {
     decoder_ = base::WrapUnique<VideoDecoder>(
         d3d_decoder_raw_ = new D3DVideoDecoder(
             gpu_task_runner_, std::make_unique<NullMediaLog>(),
-            gpu_preferences_, gpu_workarounds_,
+            gpu_workarounds_,
             base::BindRepeating(&D3DVideoDecoderTest::GetCommandBufferHelper,
                                 base::Unretained(this)),
             get_device_cb, std::move(backend), *supported_configs));
@@ -330,7 +329,6 @@ class D3DVideoDecoderTest : public ::testing::Test {
 
   std::unique_ptr<VideoDecoder> decoder_;
   raw_ptr<D3DVideoDecoder, DanglingUntriaged> d3d_decoder_raw_ = nullptr;
-  gpu::GpuPreferences gpu_preferences_;
   gpu::GpuDriverBugWorkarounds gpu_workarounds_;
 
   Microsoft::WRL::ComPtr<D3D11DeviceMock> mock_d3d11_device_;

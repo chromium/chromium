@@ -37,8 +37,6 @@ class MEDIA_GPU_EXPORT D3D11VideoDecoderBackend
   CreateDecoderConfigurator(uint8_t bit_depth,
                             const VideoDecoderConfig& config,
                             VideoChromaSampling chroma_sampling,
-                            const gpu::GpuPreferences& gpu_preferences,
-                            const gpu::GpuDriverBugWorkarounds& gpu_workarounds,
                             MediaLog* media_log) override;
   base::expected<std::unique_ptr<TextureSelector>, D3DStatus>
   CreateTextureSelector(D3DDecoderConfigurator* decoder_configurator,

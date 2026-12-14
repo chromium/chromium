@@ -161,14 +161,11 @@ D3D11VideoDecoderBackend::CreateDecoderConfigurator(
     uint8_t bit_depth,
     const VideoDecoderConfig& config,
     VideoChromaSampling chroma_sampling,
-    const gpu::GpuPreferences& gpu_preferences,
-    const gpu::GpuDriverBugWorkarounds& gpu_workarounds,
     MediaLog* media_log) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   auto decoder_configurator = D3DDecoderConfigurator::Create(
-      gpu_preferences, gpu_workarounds, config, bit_depth, chroma_sampling,
-      media_log, device_);
+      config, bit_depth, chroma_sampling, media_log, device_);
   if (!decoder_configurator) {
     return base::unexpected(D3DStatus::Codes::kDecoderUnsupportedProfile);
   }

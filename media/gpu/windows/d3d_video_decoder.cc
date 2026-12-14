@@ -99,7 +99,6 @@ std::unique_ptr<D3DVideoDecoderBackend> CreateVideoDecoderBackend() {
 std::unique_ptr<VideoDecoder> D3DVideoDecoder::Create(
     scoped_refptr<base::SingleThreadTaskRunner> gpu_task_runner,
     std::unique_ptr<MediaLog> media_log,
-    const gpu::GpuPreferences& gpu_preferences,
     const gpu::GpuDriverBugWorkarounds& gpu_workarounds,
     base::RepeatingCallback<gpu::CommandBufferStub*()> get_stub_cb,
     GetD3DDeviceCB get_d3d_device_cb,
@@ -113,15 +112,14 @@ std::unique_ptr<VideoDecoder> D3DVideoDecoder::Create(
       CreateCommandBufferHelper, std::move(get_stub_cb),
       base::MakeRefCounted<CommandBufferHelperHolder>(gpu_task_runner));
   return base::WrapUnique<VideoDecoder>(new D3DVideoDecoder(
-      gpu_task_runner, std::move(media_log), gpu_preferences, gpu_workarounds,
-      get_helper_cb, std::move(get_d3d_device_cb), CreateVideoDecoderBackend(),
+      gpu_task_runner, std::move(media_log), gpu_workarounds, get_helper_cb,
+      std::move(get_d3d_device_cb), CreateVideoDecoderBackend(),
       std::move(supported_configs)));
 }
 
 D3DVideoDecoder::D3DVideoDecoder(
     scoped_refptr<base::SingleThreadTaskRunner> gpu_task_runner,
     std::unique_ptr<MediaLog> media_log,
-    const gpu::GpuPreferences& gpu_preferences,
     const gpu::GpuDriverBugWorkarounds& gpu_workarounds,
     base::RepeatingCallback<scoped_refptr<CommandBufferHelper>()> get_helper_cb,
     GetD3DDeviceCB get_d3d_device_cb,
@@ -134,7 +132,6 @@ D3DVideoDecoder::D3DVideoDecoder(
               get_helper_cb)),
       gpu_task_runner_(std::move(gpu_task_runner)),
       decoder_task_runner_(base::SequencedTaskRunner::GetCurrentDefault()),
-      gpu_preferences_(gpu_preferences),
       gpu_workarounds_(gpu_workarounds),
       get_d3d_device_cb_(std::move(get_d3d_device_cb)),
       backend_(std::move(backend)),
@@ -244,8 +241,7 @@ bool D3DVideoDecoder::RecreateDecoderWrapper() {
   decoder_configurator_.reset();
 
   auto decoder_configurator_result = backend_->CreateDecoderConfigurator(
-      bit_depth, config_, chroma_sampling_, gpu_preferences_, gpu_workarounds_,
-      media_log_.get());
+      bit_depth, config_, chroma_sampling_, media_log_.get());
   if (!decoder_configurator_result.has_value()) {
     NotifyError(std::move(decoder_configurator_result).error().AddHere());
     return false;
