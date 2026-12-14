@@ -201,7 +201,8 @@ FindBarHost::FindBarHost(FindBarOwner* find_bar_owner)
 }
 
 FindBarHost::~FindBarHost() {
-  focus_tracker_.reset();
+  FindBarHost::WindowClosing();
+  host_.reset();
 }
 
 bool FindBarHost::MaybeForwardKeyEventToWebpage(const ui::KeyEvent& key_event) {
@@ -545,6 +546,17 @@ std::u16string FindBarHost::GetAccessibleWindowTitle() const {
     return std::u16string();
   }
   return find_bar_owner_->GetFindBarAccessibleWindowTitle();
+}
+
+void FindBarHost::WindowClosing() {
+  if (esc_accel_target_registered_ && focus_manager_) {
+    UnregisterAccelerators();
+  }
+  focus_tracker_.reset();
+  focus_manager_observation_.Reset();
+  focus_manager_ = nullptr;
+  animation_.reset();
+  view_ = nullptr;
 }
 
 FindBarView* FindBarHost::GetFindBarViewForTesting() {

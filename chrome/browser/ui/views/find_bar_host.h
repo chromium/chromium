@@ -120,6 +120,7 @@ class FindBarHost : public FindBar,
 
   // views::WidgetDelegate:
   std::u16string GetAccessibleWindowTitle() const override;
+  void WindowClosing() override;
 
   FindBarView* GetFindBarViewForTesting();
 
@@ -198,15 +199,17 @@ class FindBarHost : public FindBar,
   void AnimationProgressed(const gfx::Animation* animation) override;
   void AnimationEnded(const gfx::Animation* animation) override;
 
+  // Host is the Widget implementation that is created and maintained by the
+  // find bar. It contains the find bar view. Declared before `view_` and
+  // `animation_` so `view_` is cleared before `host_` destroys its view
+  // hierarchy.
+  std::unique_ptr<views::Widget> host_;
+
   // Our view, which is responsible for drawing the UI.
-  raw_ptr<FindBarView, DanglingUntriaged> view_ = nullptr;
+  raw_ptr<FindBarView> view_ = nullptr;
 
   // The animation class to use when opening the FindBar widget.
   std::unique_ptr<gfx::SlideAnimation> animation_;
-
-  // Host is the Widget implementation that is created and maintained by the
-  // find bar. It contains the find bar view.
-  std::unique_ptr<views::Widget> host_;
 
   // A pointer back to the owning controller.
   raw_ptr<FindBarController> find_bar_controller_ = nullptr;
@@ -222,7 +225,7 @@ class FindBarHost : public FindBar,
   const raw_ptr<FindBarOwner> find_bar_owner_;
 
   // The focus manager we register with to keep track of focus changes.
-  raw_ptr<views::FocusManager, DanglingUntriaged> focus_manager_ = nullptr;
+  raw_ptr<views::FocusManager> focus_manager_ = nullptr;
 
   // True if the accelerator target for Esc key is registered.
   bool esc_accel_target_registered_ = false;
