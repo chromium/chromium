@@ -96,25 +96,53 @@ INSTANTIATE_TEST_SUITE_P(
     CertificateTagAreaSizeTest,
     ::testing::ValuesIn(std::vector<CertificateTagAreaSizeTestCase>{
         // Default padding: the total tag area is `kDefaultBinaryTagBytes`.
-        {"", "signed.exe", &CreatePEBinary, kDefaultBinaryTagBytes,
-         kDefaultBinaryTagBytes},
-        {"tagged_msi", "GUH-untagged.msi", &CreateMSIBinary,
-         kDefaultBinaryTagBytes, kDefaultBinaryTagBytes},
+        {.subdir = "",
+         .file_name = "signed.exe",
+         .create_binary = &CreatePEBinary,
+         .padded_length = kDefaultBinaryTagBytes,
+         .expected_tag_area_bytes = kDefaultBinaryTagBytes},
+        {.subdir = "tagged_msi",
+         .file_name = "GUH-untagged.msi",
+         .create_binary = &CreateMSIBinary,
+         .padded_length = kDefaultBinaryTagBytes,
+         .expected_tag_area_bytes = kDefaultBinaryTagBytes},
 
         // A padded length of 0 shrinks the tag area to fit the tag data.
-        {"", "signed.exe", &CreatePEBinary, 0, kAreaSizeTestTagDataBytes},
-        {"tagged_msi", "GUH-untagged.msi", &CreateMSIBinary, 0,
-         kAreaSizeTestTagDataBytes},
+        {.subdir = "",
+         .file_name = "signed.exe",
+         .create_binary = &CreatePEBinary,
+         .padded_length = 0,
+         .expected_tag_area_bytes = kAreaSizeTestTagDataBytes},
+        {.subdir = "tagged_msi",
+         .file_name = "GUH-untagged.msi",
+         .create_binary = &CreateMSIBinary,
+         .padded_length = 0,
+         .expected_tag_area_bytes = kAreaSizeTestTagDataBytes},
 
         // A padded length larger than the tag data but less than
         // `kDefaultBinaryTagBytes` pads the tag area to exactly that length.
-        {"", "signed.exe", &CreatePEBinary, 100, 100},
-        {"tagged_msi", "GUH-untagged.msi", &CreateMSIBinary, 100, 100},
+        {.subdir = "",
+         .file_name = "signed.exe",
+         .create_binary = &CreatePEBinary,
+         .padded_length = 100,
+         .expected_tag_area_bytes = 100},
+        {.subdir = "tagged_msi",
+         .file_name = "GUH-untagged.msi",
+         .create_binary = &CreateMSIBinary,
+         .padded_length = 100,
+         .expected_tag_area_bytes = 100},
 
         // A padded length smaller than the tag data does not truncate it.
-        {"", "signed.exe", &CreatePEBinary, 10, kAreaSizeTestTagDataBytes},
-        {"tagged_msi", "GUH-untagged.msi", &CreateMSIBinary, 10,
-         kAreaSizeTestTagDataBytes},
+        {.subdir = "",
+         .file_name = "signed.exe",
+         .create_binary = &CreatePEBinary,
+         .padded_length = 10,
+         .expected_tag_area_bytes = kAreaSizeTestTagDataBytes},
+        {.subdir = "tagged_msi",
+         .file_name = "GUH-untagged.msi",
+         .create_binary = &CreateMSIBinary,
+         .padded_length = 10,
+         .expected_tag_area_bytes = kAreaSizeTestTagDataBytes},
     }));
 
 TEST_P(CertificateTagAreaSizeTest, TestCases) {
@@ -162,22 +190,26 @@ INSTANTIATE_TEST_SUITE_P(
     CertificateTagMsiIsLastInSectorTestCases,
     CertificateTagMsiIsLastInSectorTest,
     ::testing::ValuesIn(std::vector<CertificateTagMsiIsLastInSectorTestCase>{
-        {0, 12, false},
-        {1, 12, false},
-        {107, 12, false},
-        {108, 12, false},
-        {109, 12, false},
-        {1131, 12, false},
-        {1132, 12, true},
-        {1133, 12, false},
-        {2156, 12, true},
-        {0, 9, false},
-        {1, 9, false},
-        {107, 9, false},
-        {108, 9, false},
-        {109, 9, false},
-        {236, 9, true},
-        {364, 9, true},
+        {.index = 0, .sector_shift = 12, .expected_is_last_in_sector = false},
+        {.index = 1, .sector_shift = 12, .expected_is_last_in_sector = false},
+        {.index = 107, .sector_shift = 12, .expected_is_last_in_sector = false},
+        {.index = 108, .sector_shift = 12, .expected_is_last_in_sector = false},
+        {.index = 109, .sector_shift = 12, .expected_is_last_in_sector = false},
+        {.index = 1131,
+         .sector_shift = 12,
+         .expected_is_last_in_sector = false},
+        {.index = 1132, .sector_shift = 12, .expected_is_last_in_sector = true},
+        {.index = 1133,
+         .sector_shift = 12,
+         .expected_is_last_in_sector = false},
+        {.index = 2156, .sector_shift = 12, .expected_is_last_in_sector = true},
+        {.index = 0, .sector_shift = 9, .expected_is_last_in_sector = false},
+        {.index = 1, .sector_shift = 9, .expected_is_last_in_sector = false},
+        {.index = 107, .sector_shift = 9, .expected_is_last_in_sector = false},
+        {.index = 108, .sector_shift = 9, .expected_is_last_in_sector = false},
+        {.index = 109, .sector_shift = 9, .expected_is_last_in_sector = false},
+        {.index = 236, .sector_shift = 9, .expected_is_last_in_sector = true},
+        {.index = 364, .sector_shift = 9, .expected_is_last_in_sector = true},
     }));
 
 TEST_P(CertificateTagMsiIsLastInSectorTest, TestCases) {
@@ -199,10 +231,10 @@ INSTANTIATE_TEST_SUITE_P(
     CertificateTagMsiFirstFreeFatEntryTestCases,
     CertificateTagMsiFirstFreeFatEntryTest,
     ::testing::ValuesIn(std::vector<CertificateTagMsiFirstFreeFatEntryTestCase>{
-        {1023, 1024},
-        {1000, 1001},
-        {10, 11},
-        {0, 1},
+        {.index = 1023, .expected_first_free_fat_entry = 1024},
+        {.index = 1000, .expected_first_free_fat_entry = 1001},
+        {.index = 10, .expected_first_free_fat_entry = 11},
+        {.index = 0, .expected_first_free_fat_entry = 1},
     }));
 
 TEST_P(CertificateTagMsiFirstFreeFatEntryTest, TestCases) {
@@ -360,27 +392,83 @@ INSTANTIATE_TEST_SUITE_P(
             // But that inconsistency doesn't affect these tests.
 
             // Free difat entry in header, no change.
-            {0, 108, {}, 0, 1, 40, {}, 0},
+            {.difat_sectors = 0,
+             .num_free_difat_entries = 108,
+             .expected_changed_difat_entries = {},
+             .expected_num_difat_entries_added = 0,
+             .num_fat_sectors = 1,
+             .num_free_fat_entries = 40,
+             .expected_changed_fat_entries = {},
+             .expected_num_fat_entries_added = 0},
 
             // No free difat entry, add a difat sector (1024 entries).
-            {0, 0, {}, 1024, 1, 40, {kFatDifSector}, 0},
+            {.difat_sectors = 0,
+             .num_free_difat_entries = 0,
+             .expected_changed_difat_entries = {},
+             .expected_num_difat_entries_added = 1024,
+             .num_fat_sectors = 1,
+             .num_free_fat_entries = 40,
+             .expected_changed_fat_entries = {kFatDifSector},
+             .expected_num_fat_entries_added = 0},
 
             // Free difat entry in sector, no change.
-            {1, 1, {}, 0, 1, 40, {}, 0},
+            {.difat_sectors = 1,
+             .num_free_difat_entries = 1,
+             .expected_changed_difat_entries = {},
+             .expected_num_difat_entries_added = 0,
+             .num_fat_sectors = 1,
+             .num_free_fat_entries = 40,
+             .expected_changed_fat_entries = {},
+             .expected_num_fat_entries_added = 0},
 
             // No free difat entry, add a difat sector.
-            {1, 0, {}, 1024, 1, 40, {kFatDifSector}, 0},
+            {.difat_sectors = 1,
+             .num_free_difat_entries = 0,
+             .expected_changed_difat_entries = {},
+             .expected_num_difat_entries_added = 1024,
+             .num_fat_sectors = 1,
+             .num_free_fat_entries = 40,
+             .expected_changed_fat_entries = {kFatDifSector},
+             .expected_num_fat_entries_added = 0},
 
             // Additional sector is completely empty, no change.
-            {1, 1023, {}, 0, 1, 40, {}, 0},
+            {.difat_sectors = 1,
+             .num_free_difat_entries = 1023,
+             .expected_changed_difat_entries = {},
+             .expected_num_difat_entries_added = 0,
+             .num_fat_sectors = 1,
+             .num_free_fat_entries = 40,
+             .expected_changed_fat_entries = {},
+             .expected_num_fat_entries_added = 0},
 
             // Free difat entry; No free fat entry. No change to either.
-            {0, 10, {}, 0, 1, 0, {}, 0},
+            {.difat_sectors = 0,
+             .num_free_difat_entries = 10,
+             .expected_changed_difat_entries = {},
+             .expected_num_difat_entries_added = 0,
+             .num_fat_sectors = 1,
+             .num_free_fat_entries = 0,
+             .expected_changed_fat_entries = {},
+             .expected_num_fat_entries_added = 0},
 
             // No free difat entry; add a difat sector. No free fat entry; add a
             // fat sector.
-            {0, 0, {1024}, 1024, 1, 0, {kFatFatSector, kFatDifSector}, 1024},
-            {1, 0, {1024}, 1024, 1, 0, {kFatFatSector, kFatDifSector}, 1024},
+            {.difat_sectors = 0,
+             .num_free_difat_entries = 0,
+             .expected_changed_difat_entries = {1024},
+             .expected_num_difat_entries_added = 1024,
+             .num_fat_sectors = 1,
+             .num_free_fat_entries = 0,
+             .expected_changed_fat_entries = {kFatFatSector, kFatDifSector},
+             .expected_num_fat_entries_added = 1024},
+            {.difat_sectors = 1,
+             .num_free_difat_entries = 0,
+             .expected_changed_difat_entries = {1024},
+             .expected_num_difat_entries_added = 1024,
+             .num_fat_sectors = 1,
+             .num_free_fat_entries = 0,
+             .expected_changed_fat_entries = {kFatFatSector, kFatDifSector},
+             .expected_num_fat_entries_added = 1024},
         }));
 
 TEST_P(CertificateTagMsiEnsureFreeDifatEntryTest, TestCases) {
@@ -425,43 +513,132 @@ INSTANTIATE_TEST_SUITE_P(
         // sectors.
         // But that inconsistency doesn't affect these tests.
 
-        {0, 1, {}, 0, 1, 2, 2, {}, 0},
-        {0, 0, {}, 0, 1, 2, 2, {}, 0},
-        {0, 1, {1022}, 0, 1, 2, 4, {kFatFatSector}, 1024},
-        {0, 0, {1022}, 1024, 1, 2, 4, {kFatFatSector, kFatDifSector}, 1024},
-        {0, 1, {1024}, 0, 1, 0, 4, {kFatFatSector}, 1024},
-        {0, 0, {1024}, 1024, 1, 0, 4, {kFatFatSector, kFatDifSector}, 1024},
-        {1, 1, {1022}, 0, 1, 2, 4, {kFatFatSector}, 1024},
-        {1, 0, {1022}, 1024, 1, 2, 4, {kFatFatSector, kFatDifSector}, 1024},
-        {2, 1, {2046}, 0, 2, 2, 4, {kFatFatSector}, 1024},
-        {2, 0, {2046}, 1024, 2, 2, 4, {kFatFatSector, kFatDifSector}, 1024},
+        {.difat_sectors = 0,
+         .num_free_difat_entries = 1,
+         .expected_changed_difat_entries = {},
+         .expected_num_difat_entries_added = 0,
+         .num_fat_sectors = 1,
+         .num_free_fat_entries = 2,
+         .num_fat_entries_requested = 2,
+         .expected_changed_fat_entries = {},
+         .expected_num_fat_entries_added = 0},
+        {.difat_sectors = 0,
+         .num_free_difat_entries = 0,
+         .expected_changed_difat_entries = {},
+         .expected_num_difat_entries_added = 0,
+         .num_fat_sectors = 1,
+         .num_free_fat_entries = 2,
+         .num_fat_entries_requested = 2,
+         .expected_changed_fat_entries = {},
+         .expected_num_fat_entries_added = 0},
+        {.difat_sectors = 0,
+         .num_free_difat_entries = 1,
+         .expected_changed_difat_entries = {1022},
+         .expected_num_difat_entries_added = 0,
+         .num_fat_sectors = 1,
+         .num_free_fat_entries = 2,
+         .num_fat_entries_requested = 4,
+         .expected_changed_fat_entries = {kFatFatSector},
+         .expected_num_fat_entries_added = 1024},
+        {.difat_sectors = 0,
+         .num_free_difat_entries = 0,
+         .expected_changed_difat_entries = {1022},
+         .expected_num_difat_entries_added = 1024,
+         .num_fat_sectors = 1,
+         .num_free_fat_entries = 2,
+         .num_fat_entries_requested = 4,
+         .expected_changed_fat_entries = {kFatFatSector, kFatDifSector},
+         .expected_num_fat_entries_added = 1024},
+        {.difat_sectors = 0,
+         .num_free_difat_entries = 1,
+         .expected_changed_difat_entries = {1024},
+         .expected_num_difat_entries_added = 0,
+         .num_fat_sectors = 1,
+         .num_free_fat_entries = 0,
+         .num_fat_entries_requested = 4,
+         .expected_changed_fat_entries = {kFatFatSector},
+         .expected_num_fat_entries_added = 1024},
+        {.difat_sectors = 0,
+         .num_free_difat_entries = 0,
+         .expected_changed_difat_entries = {1024},
+         .expected_num_difat_entries_added = 1024,
+         .num_fat_sectors = 1,
+         .num_free_fat_entries = 0,
+         .num_fat_entries_requested = 4,
+         .expected_changed_fat_entries = {kFatFatSector, kFatDifSector},
+         .expected_num_fat_entries_added = 1024},
+        {.difat_sectors = 1,
+         .num_free_difat_entries = 1,
+         .expected_changed_difat_entries = {1022},
+         .expected_num_difat_entries_added = 0,
+         .num_fat_sectors = 1,
+         .num_free_fat_entries = 2,
+         .num_fat_entries_requested = 4,
+         .expected_changed_fat_entries = {kFatFatSector},
+         .expected_num_fat_entries_added = 1024},
+        {.difat_sectors = 1,
+         .num_free_difat_entries = 0,
+         .expected_changed_difat_entries = {1022},
+         .expected_num_difat_entries_added = 1024,
+         .num_fat_sectors = 1,
+         .num_free_fat_entries = 2,
+         .num_fat_entries_requested = 4,
+         .expected_changed_fat_entries = {kFatFatSector, kFatDifSector},
+         .expected_num_fat_entries_added = 1024},
+        {.difat_sectors = 2,
+         .num_free_difat_entries = 1,
+         .expected_changed_difat_entries = {2046},
+         .expected_num_difat_entries_added = 0,
+         .num_fat_sectors = 2,
+         .num_free_fat_entries = 2,
+         .num_fat_entries_requested = 4,
+         .expected_changed_fat_entries = {kFatFatSector},
+         .expected_num_fat_entries_added = 1024},
+        {.difat_sectors = 2,
+         .num_free_difat_entries = 0,
+         .expected_changed_difat_entries = {2046},
+         .expected_num_difat_entries_added = 1024,
+         .num_fat_sectors = 2,
+         .num_free_fat_entries = 2,
+         .num_fat_entries_requested = 4,
+         .expected_changed_fat_entries = {kFatFatSector, kFatDifSector},
+         .expected_num_fat_entries_added = 1024},
 
         // These are unlikely cases, but they should work.
         // Request exactly one more sector free. The difat sector will consume
         // a fat entry as well.
-        {0, 1, {1022}, 0, 1, 2, 1025, {kFatFatSector}, 1024},
+        {.difat_sectors = 0,
+         .num_free_difat_entries = 1,
+         .expected_changed_difat_entries = {1022},
+         .expected_num_difat_entries_added = 0,
+         .num_fat_sectors = 1,
+         .num_free_fat_entries = 2,
+         .num_fat_entries_requested = 1025,
+         .expected_changed_fat_entries = {kFatFatSector},
+         .expected_num_fat_entries_added = 1024},
 
         // Request more than one more sector.
-        {0,
-         2,
-         {1022, 1023},
-         0,
-         1,
-         2,
-         1026,
-         {kFatFatSector, kFatFatSector},
-         2048},
+        {.difat_sectors = 0,
+         .num_free_difat_entries = 2,
+         .expected_changed_difat_entries = {1022, 1023},
+         .expected_num_difat_entries_added = 0,
+         .num_fat_sectors = 1,
+         .num_free_fat_entries = 2,
+         .num_fat_entries_requested = 1026,
+         .expected_changed_fat_entries = {kFatFatSector, kFatFatSector},
+         .expected_num_fat_entries_added = 2048},
 
         // Request more than one sector because of additional difat sector.
-        {0,
-         0,
-         {1022, 1024},
-         1024,
-         1,
-         2,
-         1025,
-         {kFatFatSector, kFatDifSector, kFatFatSector},
-         2048},
+        {.difat_sectors = 0,
+         .num_free_difat_entries = 0,
+         .expected_changed_difat_entries = {1022, 1024},
+         .expected_num_difat_entries_added = 1024,
+         .num_fat_sectors = 1,
+         .num_free_fat_entries = 2,
+         .num_fat_entries_requested = 1025,
+         .expected_changed_fat_entries = {kFatFatSector, kFatDifSector,
+                                          kFatFatSector},
+         .expected_num_fat_entries_added = 2048},
     }));
 
 TEST_P(CertificateTagMsiEnsureFreeFatEntriesTest, TestCases) {
@@ -498,10 +675,30 @@ INSTANTIATE_TEST_SUITE_P(
     CertificateTagMsiAssignDifatEntryTestCases,
     CertificateTagMsiAssignDifatEntryTest,
     ::testing::ValuesIn(std::vector<CertificateTagMsiAssignDifatEntryTestCase>{
-        {0, 1, 108, 1000, 1, 23},
-        {0, 0, 109, 1000, 1, 23},
-        {1, 1, 1131, 1000, 1, 23},
-        {1, 0, 1133, 1000, 1, 23},
+        {.difat_sectors = 0,
+         .num_free_difat_entries = 1,
+         .difat_entries_assigned_index = 108,
+         .difat_entry_assigned_value = 1000,
+         .num_fat_sectors = 1,
+         .num_free_fat_entries = 23},
+        {.difat_sectors = 0,
+         .num_free_difat_entries = 0,
+         .difat_entries_assigned_index = 109,
+         .difat_entry_assigned_value = 1000,
+         .num_fat_sectors = 1,
+         .num_free_fat_entries = 23},
+        {.difat_sectors = 1,
+         .num_free_difat_entries = 1,
+         .difat_entries_assigned_index = 1131,
+         .difat_entry_assigned_value = 1000,
+         .num_fat_sectors = 1,
+         .num_free_fat_entries = 23},
+        {.difat_sectors = 1,
+         .num_free_difat_entries = 0,
+         .difat_entries_assigned_index = 1133,
+         .difat_entry_assigned_value = 1000,
+         .num_fat_sectors = 1,
+         .num_free_fat_entries = 23},
     }));
 
 TEST_P(CertificateTagMsiAssignDifatEntryTest, TestCases) {
@@ -612,41 +809,49 @@ INSTANTIATE_TEST_SUITE_P(
     CertificateTagMsiValidateTestCases,
     CertificateTagMsiValidateTest,
     ::testing::ValuesIn(std::vector<CertificateTagMsiValidateTestCase>{
-        {"GUH-untagged.msi", {}, {1, 2, 3, 4, 5}},
-        {"GUH-brand-only.msi",
-         [] {
-           std::vector<uint8_t> expected_tag = {
-               'G', 'a', 'c', 't',  '2',  '.', '0', 'O', 'm',
-               'a', 'h', 'a', '\0', '\n', 'b', 'r', 'a', 'n',
-               'd', '=', 'Q', 'A',  'Q',  'A', '\0'};
-           expected_tag.resize(8240);
-           return expected_tag;
-         }(),
-         {1, 2, 3, 4, 5}},
-        {"GUH-multiple.msi",
-         [] {
-           std::vector<uint8_t> expected_tag(8632);
-           static constexpr char magic[] = "Gact2.0Omaha";
-           base::span(expected_tag).copy_prefix_from(base::as_byte_span(magic));
-           static constexpr char tag[] =
-               "appguid={8A69D345-D564-463C-AFF1-A69D9E530F96}&iid={2D8C18E9-"
-               "8D3A-4EFC-6D61-AE23E3530EA2}&lang=en&browser=4&usagestats=0&"
-               "appname=Google%20Chrome&needsadmin=prefers&brand=CHMB&"
-               "installdataindex=defaultbrowser";
-           expected_tag[sizeof(magic)] = sizeof(tag) - 1;
-           base::span(expected_tag)
-               .subspan(sizeof(magic) + 1)
-               .copy_prefix_from(base::as_byte_span(tag));
-           return expected_tag;
-         }(),
-         [] {
-           std::vector<uint8_t> new_tag = {'G', 'a', 'c', 't', '2', '.',  '0',
-                                           'O', 'm', 'a', 'h', 'a', '\0', '\n',
-                                           'b', 'r', 'a', 'n', 'd', '=',  'Q',
-                                           'A', 'Q', 'A', '\0'};
-           new_tag.resize(kDefaultBinaryTagBytes);
-           return new_tag;
-         }()},
+        {.infile = "GUH-untagged.msi",
+         .expected_tag = {},
+         .new_tag = {1, 2, 3, 4, 5}},
+        {.infile = "GUH-brand-only.msi",
+         .expected_tag =
+             [] {
+               std::vector<uint8_t> expected_tag = {
+                   'G', 'a', 'c', 't',  '2',  '.', '0', 'O', 'm',
+                   'a', 'h', 'a', '\0', '\n', 'b', 'r', 'a', 'n',
+                   'd', '=', 'Q', 'A',  'Q',  'A', '\0'};
+               expected_tag.resize(8240);
+               return expected_tag;
+             }(),
+         .new_tag = {1, 2, 3, 4, 5}},
+        {.infile = "GUH-multiple.msi",
+         .expected_tag =
+             [] {
+               std::vector<uint8_t> expected_tag(8632);
+               static constexpr char magic[] = "Gact2.0Omaha";
+               base::span(expected_tag)
+                   .copy_prefix_from(base::as_byte_span(magic));
+               static constexpr char tag[] =
+                   "appguid={8A69D345-D564-463C-AFF1-A69D9E530F96}&iid={"
+                   "2D8C18E9-"
+                   "8D3A-4EFC-6D61-AE23E3530EA2}&lang=en&browser=4&usagestats="
+                   "0&"
+                   "appname=Google%20Chrome&needsadmin=prefers&brand=CHMB&"
+                   "installdataindex=defaultbrowser";
+               expected_tag[sizeof(magic)] = sizeof(tag) - 1;
+               base::span(expected_tag)
+                   .subspan(sizeof(magic) + 1)
+                   .copy_prefix_from(base::as_byte_span(tag));
+               return expected_tag;
+             }(),
+         .new_tag =
+             [] {
+               std::vector<uint8_t> new_tag = {
+                   'G', 'a', 'c', 't',  '2',  '.', '0', 'O', 'm',
+                   'a', 'h', 'a', '\0', '\n', 'b', 'r', 'a', 'n',
+                   'd', '=', 'Q', 'A',  'Q',  'A', '\0'};
+               new_tag.resize(kDefaultBinaryTagBytes);
+               return new_tag;
+             }()},
     }));
 
 TEST_P(CertificateTagMsiValidateTest, TestCases) {

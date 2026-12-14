@@ -4,6 +4,8 @@
 
 #include "chrome/updater/win/ui/l10n_util.h"
 
+#include <windows.h>
+
 #include <stddef.h>
 
 #include <optional>
@@ -256,94 +258,119 @@ INSTANTIATE_TEST_SUITE_P(
     GetLocalizedMetainstallerErrorStringTest,
     ::testing::ValuesIn(std::vector<
                         GetLocalizedMetainstallerErrorStringTestCase>{
-        {TEMP_DIR_FAILED, ERROR_ACCESS_DENIED,
-         GetLocalizedStringF(IDS_GENERIC_METAINSTALLER_ERROR_BASE,
-                             std::vector<std::wstring>{
-                                 L"TEMP_DIR_FAILED",
-                                 GetTextForSystemError(ERROR_ACCESS_DENIED)})},
-        {UNPACKING_FAILED, ERROR_HANDLE_DISK_FULL,
-         GetLocalizedStringF(
+        {.exit_code = TEMP_DIR_FAILED,
+         .windows_error = ERROR_ACCESS_DENIED,
+         .expected_string = GetLocalizedStringF(
+             IDS_GENERIC_METAINSTALLER_ERROR_BASE,
+             std::vector<std::wstring>{
+                 L"TEMP_DIR_FAILED",
+                 GetTextForSystemError(ERROR_ACCESS_DENIED)})},
+        {.exit_code = UNPACKING_FAILED,
+         .windows_error = ERROR_HANDLE_DISK_FULL,
+         .expected_string = GetLocalizedStringF(
              IDS_GENERIC_METAINSTALLER_ERROR_BASE,
              std::vector<std::wstring>{
                  L"UNPACKING_FAILED",
                  GetTextForSystemError(ERROR_HANDLE_DISK_FULL)})},
-        {GENERIC_INITIALIZATION_FAILURE, 0,
-         GetLocalizedStringF(
+        {.exit_code = GENERIC_INITIALIZATION_FAILURE,
+         .windows_error = 0,
+         .expected_string = GetLocalizedStringF(
              IDS_GENERIC_METAINSTALLER_ERROR_BASE,
              std::vector<std::wstring>{L"GENERIC_INITIALIZATION_FAILURE", {}})},
-        {COMMAND_STRING_OVERFLOW, 0,
-         GetLocalizedStringF(
+        {.exit_code = COMMAND_STRING_OVERFLOW,
+         .windows_error = 0,
+         .expected_string = GetLocalizedStringF(
              IDS_GENERIC_METAINSTALLER_ERROR_BASE,
              std::vector<std::wstring>{L"COMMAND_STRING_OVERFLOW", {}})},
-        {WAIT_FOR_PROCESS_FAILED, 0,
-         GetLocalizedStringF(
+        {.exit_code = WAIT_FOR_PROCESS_FAILED,
+         .windows_error = 0,
+         .expected_string = GetLocalizedStringF(
              IDS_GENERIC_METAINSTALLER_ERROR_BASE,
              std::vector<std::wstring>{L"WAIT_FOR_PROCESS_FAILED", {}})},
-        {PATH_STRING_OVERFLOW, 0,
-         GetLocalizedStringF(IDS_GENERIC_METAINSTALLER_ERROR_BASE,
-                             std::vector<std::wstring>{L"PATH_STRING_OVERFLOW",
-                                                       {}})},
-        {UNABLE_TO_GET_WORK_DIRECTORY, 0,
-         GetLocalizedStringF(
+        {.exit_code = PATH_STRING_OVERFLOW,
+         .windows_error = 0,
+         .expected_string = GetLocalizedStringF(
+             IDS_GENERIC_METAINSTALLER_ERROR_BASE,
+             std::vector<std::wstring>{L"PATH_STRING_OVERFLOW", {}})},
+        {.exit_code = UNABLE_TO_GET_WORK_DIRECTORY,
+         .windows_error = 0,
+         .expected_string = GetLocalizedStringF(
              IDS_GENERIC_METAINSTALLER_ERROR_BASE,
              std::vector<std::wstring>{L"UNABLE_TO_GET_WORK_DIRECTORY", {}})},
-        {UNABLE_TO_EXTRACT_ARCHIVE, 0,
-         GetLocalizedStringF(
+        {.exit_code = UNABLE_TO_EXTRACT_ARCHIVE,
+         .windows_error = 0,
+         .expected_string = GetLocalizedStringF(
              IDS_GENERIC_METAINSTALLER_ERROR_BASE,
              std::vector<std::wstring>{L"UNABLE_TO_EXTRACT_ARCHIVE", {}})},
-        {UNEXPECTED_ELEVATION_LOOP, 0,
-         GetLocalizedStringF(
+        {.exit_code = UNEXPECTED_ELEVATION_LOOP,
+         .windows_error = 0,
+         .expected_string = GetLocalizedStringF(
              IDS_GENERIC_METAINSTALLER_ERROR_BASE,
              std::vector<std::wstring>{L"UNEXPECTED_ELEVATION_LOOP", {}})},
-        {UNEXPECTED_DE_ELEVATION_LOOP, 0,
-         GetLocalizedStringF(
+        {.exit_code = UNEXPECTED_DE_ELEVATION_LOOP,
+         .windows_error = 0,
+         .expected_string = GetLocalizedStringF(
              IDS_GENERIC_METAINSTALLER_ERROR_BASE,
              std::vector<std::wstring>{L"UNEXPECTED_DE_ELEVATION_LOOP", {}})},
-        {UNEXPECTED_ELEVATION_LOOP_SILENT, 0,
-         GetLocalizedStringF(IDS_GENERIC_METAINSTALLER_ERROR_BASE,
-                             std::vector<std::wstring>{
-                                 L"UNEXPECTED_ELEVATION_LOOP_SILENT",
-                                 {}})},
-        {UNABLE_TO_SET_DIRECTORY_ACL, 0,
-         GetLocalizedStringF(
+        {.exit_code = UNEXPECTED_ELEVATION_LOOP_SILENT,
+         .windows_error = 0,
+         .expected_string = GetLocalizedStringF(
+             IDS_GENERIC_METAINSTALLER_ERROR_BASE,
+             std::vector<std::wstring>{L"UNEXPECTED_ELEVATION_LOOP_SILENT",
+                                       {}})},
+        {.exit_code = UNABLE_TO_SET_DIRECTORY_ACL,
+         .windows_error = 0,
+         .expected_string = GetLocalizedStringF(
              IDS_GENERIC_METAINSTALLER_ERROR_BASE,
              std::vector<std::wstring>{L"UNABLE_TO_SET_DIRECTORY_ACL", {}})},
-        {INVALID_OPTION, 0,
-         GetLocalizedStringF(IDS_GENERIC_METAINSTALLER_ERROR_BASE,
-                             std::vector<std::wstring>{L"INVALID_OPTION", {}},
-                             L"de"),
-         L"de"},
-        {FAILED_TO_DE_ELEVATE_METAINSTALLER, 0,
-         GetLocalizedStringF(IDS_GENERIC_METAINSTALLER_ERROR_BASE,
-                             std::vector<std::wstring>{
-                                 L"FAILED_TO_DE_ELEVATE_METAINSTALLER",
-                                 {}})},
-        {RUN_SETUP_FAILED_FILE_NOT_FOUND, 0,
-         GetLocalizedStringF(IDS_GENERIC_METAINSTALLER_ERROR_BASE,
-                             std::vector<std::wstring>{
-                                 L"RUN_SETUP_FAILED_FILE_NOT_FOUND",
-                                 {}})},
-        {RUN_SETUP_FAILED_PATH_NOT_FOUND, 0,
-         GetLocalizedStringF(IDS_GENERIC_METAINSTALLER_ERROR_BASE,
-                             std::vector<std::wstring>{
-                                 L"RUN_SETUP_FAILED_PATH_NOT_FOUND",
-                                 {}})},
-        {RUN_SETUP_FAILED_COULD_NOT_CREATE_PROCESS, 0,
-         GetLocalizedStringF(IDS_GENERIC_METAINSTALLER_ERROR_BASE,
-                             std::vector<std::wstring>{
-                                 L"RUN_SETUP_FAILED_COULD_NOT_CREATE_PROCESS",
-                                 {}})},
-        {UNABLE_TO_GET_EXE_PATH, 0,
-         GetLocalizedStringF(
+        {.exit_code = INVALID_OPTION,
+         .windows_error = 0,
+         .expected_string = GetLocalizedStringF(
+             IDS_GENERIC_METAINSTALLER_ERROR_BASE,
+             std::vector<std::wstring>{L"INVALID_OPTION", {}},
+             L"de"),
+         .lang = L"de"},
+        {.exit_code = FAILED_TO_DE_ELEVATE_METAINSTALLER,
+         .windows_error = 0,
+         .expected_string = GetLocalizedStringF(
+             IDS_GENERIC_METAINSTALLER_ERROR_BASE,
+             std::vector<std::wstring>{L"FAILED_TO_DE_ELEVATE_METAINSTALLER",
+                                       {}})},
+        {.exit_code = RUN_SETUP_FAILED_FILE_NOT_FOUND,
+         .windows_error = 0,
+         .expected_string = GetLocalizedStringF(
+             IDS_GENERIC_METAINSTALLER_ERROR_BASE,
+             std::vector<std::wstring>{L"RUN_SETUP_FAILED_FILE_NOT_FOUND",
+                                       {}})},
+        {.exit_code = RUN_SETUP_FAILED_PATH_NOT_FOUND,
+         .windows_error = 0,
+         .expected_string = GetLocalizedStringF(
+             IDS_GENERIC_METAINSTALLER_ERROR_BASE,
+             std::vector<std::wstring>{L"RUN_SETUP_FAILED_PATH_NOT_FOUND",
+                                       {}})},
+        {.exit_code = RUN_SETUP_FAILED_COULD_NOT_CREATE_PROCESS,
+         .windows_error = 0,
+         .expected_string = GetLocalizedStringF(
+             IDS_GENERIC_METAINSTALLER_ERROR_BASE,
+             std::vector<std::wstring>{
+                 L"RUN_SETUP_FAILED_COULD_NOT_CREATE_PROCESS",
+                 {}})},
+        {.exit_code = UNABLE_TO_GET_EXE_PATH,
+         .windows_error = 0,
+         .expected_string = GetLocalizedStringF(
              IDS_GENERIC_METAINSTALLER_ERROR_BASE,
              std::vector<std::wstring>{L"UNABLE_TO_GET_EXE_PATH", {}})},
-        {UNSUPPORTED_WINDOWS_VERSION, 0,
-         GetLocalizedString(IDS_UPDATER_OS_NOT_SUPPORTED_BASE)},
-        {FAILED_TO_ELEVATE_METAINSTALLER, ERROR_CANCELLED,
-         GetLocalizedStringF(IDS_FAILED_TO_ELEVATE_METAINSTALLER_BASE,
-                             GetTextForSystemError(ERROR_CANCELLED),
-                             L"ar"),
-         L"ar"},
+        {.exit_code = UNSUPPORTED_WINDOWS_VERSION,
+         .windows_error = 0,
+         .expected_string =
+             GetLocalizedString(IDS_UPDATER_OS_NOT_SUPPORTED_BASE)},
+        {.exit_code = FAILED_TO_ELEVATE_METAINSTALLER,
+         .windows_error = ERROR_CANCELLED,
+         .expected_string =
+             GetLocalizedStringF(IDS_FAILED_TO_ELEVATE_METAINSTALLER_BASE,
+                                 GetTextForSystemError(ERROR_CANCELLED),
+                                 L"ar"),
+         .lang = L"ar"},
     }));
 
 TEST_P(GetLocalizedMetainstallerErrorStringTest, TestCases) {

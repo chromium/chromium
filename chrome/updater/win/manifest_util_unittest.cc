@@ -305,15 +305,23 @@ INSTANTIATE_TEST_SUITE_P(
       for (const std::string current_architecture :
            {update_client::kArchIntel, update_client::kArchAmd64,
             update_client::kArchArm64}) {
-        test_cases.push_back({current_architecture, "", true});
-        test_cases.push_back({current_architecture, "unknown", false});
-        test_cases.push_back({current_architecture, "x86", true});
-        test_cases.push_back(
-            {current_architecture, "x64",
-             current_architecture == update_client::kArchAmd64});
-        test_cases.push_back(
-            {current_architecture, "x86_64",
-             current_architecture == update_client::kArchAmd64});
+        test_cases.push_back({.current_architecture = current_architecture,
+                              .arch = "",
+                              .expected_result = true});
+        test_cases.push_back({.current_architecture = current_architecture,
+                              .arch = "unknown",
+                              .expected_result = false});
+        test_cases.push_back({.current_architecture = current_architecture,
+                              .arch = "x86",
+                              .expected_result = true});
+        test_cases.push_back({.current_architecture = current_architecture,
+                              .arch = "x64",
+                              .expected_result = current_architecture ==
+                                                 update_client::kArchAmd64});
+        test_cases.push_back({.current_architecture = current_architecture,
+                              .arch = "x86_64",
+                              .expected_result = current_architecture ==
+                                                 update_client::kArchAmd64});
       }
       return test_cases;
     }()));
@@ -351,42 +359,69 @@ INSTANTIATE_TEST_SUITE_P(
       for (const std::string current_architecture :
            {update_client::kArchIntel, update_client::kArchAmd64,
             update_client::kArchArm64}) {
-        test_cases.push_back({current_architecture, "", true});
-        test_cases.push_back({current_architecture, "unknown", false});
-        test_cases.push_back({current_architecture, "x86", true});
-        test_cases.push_back(
-            {current_architecture, "x64",
-             current_architecture == update_client::kArchAmd64});
-        test_cases.push_back(
-            {current_architecture, "-x64",
-             current_architecture != update_client::kArchAmd64});
-        test_cases.push_back(
-            {current_architecture, "-x86_64",
-             current_architecture != update_client::kArchAmd64});
-        test_cases.push_back(
-            {current_architecture, "-x86",
-             current_architecture != update_client::kArchIntel});
-        test_cases.push_back(
-            {current_architecture, "x86,-x64",
-             current_architecture != update_client::kArchAmd64});
-        test_cases.push_back(
-            {current_architecture, "x86,x64,-arm64",
-             current_architecture != update_client::kArchArm64});
-        test_cases.push_back(
-            {current_architecture, " x86 , -arm64 ",
-             current_architecture != update_client::kArchArm64});
-        test_cases.push_back(
-            {current_architecture, " x86 , -x64 ",
-             current_architecture != update_client::kArchAmd64});
-        test_cases.push_back({current_architecture, ",,unknown,", false});
-        test_cases.push_back({current_architecture, " , ", true});
-        test_cases.push_back({current_architecture, "-", true});
-        test_cases.push_back({current_architecture, "-,unknown", false});
-        test_cases.push_back({current_architecture, "unknown,x86", true});
-        test_cases.push_back(
-            {current_architecture, "-x64,x86",
-             current_architecture != update_client::kArchAmd64});
-        test_cases.push_back({current_architecture, "--x64", true});
+        test_cases.push_back({.current_architecture = current_architecture,
+                              .arch_list = "",
+                              .expected_result = true});
+        test_cases.push_back({.current_architecture = current_architecture,
+                              .arch_list = "unknown",
+                              .expected_result = false});
+        test_cases.push_back({.current_architecture = current_architecture,
+                              .arch_list = "x86",
+                              .expected_result = true});
+        test_cases.push_back({.current_architecture = current_architecture,
+                              .arch_list = "x64",
+                              .expected_result = current_architecture ==
+                                                 update_client::kArchAmd64});
+        test_cases.push_back({.current_architecture = current_architecture,
+                              .arch_list = "-x64",
+                              .expected_result = current_architecture !=
+                                                 update_client::kArchAmd64});
+        test_cases.push_back({.current_architecture = current_architecture,
+                              .arch_list = "-x86_64",
+                              .expected_result = current_architecture !=
+                                                 update_client::kArchAmd64});
+        test_cases.push_back({.current_architecture = current_architecture,
+                              .arch_list = "-x86",
+                              .expected_result = current_architecture !=
+                                                 update_client::kArchIntel});
+        test_cases.push_back({.current_architecture = current_architecture,
+                              .arch_list = "x86,-x64",
+                              .expected_result = current_architecture !=
+                                                 update_client::kArchAmd64});
+        test_cases.push_back({.current_architecture = current_architecture,
+                              .arch_list = "x86,x64,-arm64",
+                              .expected_result = current_architecture !=
+                                                 update_client::kArchArm64});
+        test_cases.push_back({.current_architecture = current_architecture,
+                              .arch_list = " x86 , -arm64 ",
+                              .expected_result = current_architecture !=
+                                                 update_client::kArchArm64});
+        test_cases.push_back({.current_architecture = current_architecture,
+                              .arch_list = " x86 , -x64 ",
+                              .expected_result = current_architecture !=
+                                                 update_client::kArchAmd64});
+        test_cases.push_back({.current_architecture = current_architecture,
+                              .arch_list = ",,unknown,",
+                              .expected_result = false});
+        test_cases.push_back({.current_architecture = current_architecture,
+                              .arch_list = " , ",
+                              .expected_result = true});
+        test_cases.push_back({.current_architecture = current_architecture,
+                              .arch_list = "-",
+                              .expected_result = true});
+        test_cases.push_back({.current_architecture = current_architecture,
+                              .arch_list = "-,unknown",
+                              .expected_result = false});
+        test_cases.push_back({.current_architecture = current_architecture,
+                              .arch_list = "unknown,x86",
+                              .expected_result = true});
+        test_cases.push_back({.current_architecture = current_architecture,
+                              .arch_list = "-x64,x86",
+                              .expected_result = current_architecture !=
+                                                 update_client::kArchAmd64});
+        test_cases.push_back({.current_architecture = current_architecture,
+                              .arch_list = "--x64",
+                              .expected_result = true});
       }
       return test_cases;
     }()));
@@ -421,28 +456,53 @@ INSTANTIATE_TEST_SUITE_P(
     ManifestUtilIsOsSupportedTestCases,
     ManifestUtilIsOsSupportedTest,
     ::testing::ValuesIn(std::vector<ManifestUtilIsOsSupportedTestCase>{
-        {"win", "x86", "6.0", true},
-        {"mac", "x86", "6.0", false},
-        {"win", "unknown", "6.0", false},
-        {"win", "x64", "6.0",
-         update_client::GetArchitecture() == update_client::kArchAmd64},
-        {"win", "-x64", "6.0",
-         update_client::GetArchitecture() != update_client::kArchAmd64},
-        {"win", "x86,-x64", "6.0",
-         update_client::GetArchitecture() != update_client::kArchAmd64},
-        {"win", "x86,x64,-arm64", "6.0",
-         update_client::GetArchitecture() != update_client::kArchArm64},
-        {"win", "x86", "60.0", false},
-        {"win", "x86", "0.01", true},
+        {.platform = "win",
+         .arch_list = "x86",
+         .min_os_version = "6.0",
+         .expected_result = true},
+        {.platform = "mac",
+         .arch_list = "x86",
+         .min_os_version = "6.0",
+         .expected_result = false},
+        {.platform = "win",
+         .arch_list = "unknown",
+         .min_os_version = "6.0",
+         .expected_result = false},
+        {.platform = "win",
+         .arch_list = "x64",
+         .min_os_version = "6.0",
+         .expected_result = update_client::GetArchitecture() ==
+                            update_client::kArchAmd64},
+        {.platform = "win",
+         .arch_list = "-x64",
+         .min_os_version = "6.0",
+         .expected_result = update_client::GetArchitecture() !=
+                            update_client::kArchAmd64},
+        {.platform = "win",
+         .arch_list = "x86,-x64",
+         .min_os_version = "6.0",
+         .expected_result = update_client::GetArchitecture() !=
+                            update_client::kArchAmd64},
+        {.platform = "win",
+         .arch_list = "x86,x64,-arm64",
+         .min_os_version = "6.0",
+         .expected_result = update_client::GetArchitecture() !=
+                            update_client::kArchArm64},
+        {.platform = "win",
+         .arch_list = "x86",
+         .min_os_version = "60.0",
+         .expected_result = false},
+        {.platform = "win",
+         .arch_list = "x86",
+         .min_os_version = "0.01",
+         .expected_result = true},
     }));
 
 TEST_P(ManifestUtilIsOsSupportedTest, TestCases) {
-  OfflineManifestSystemRequirements system_requirements;
-  system_requirements.platform = GetParam().platform;
-  system_requirements.arch = GetParam().arch_list;
-  system_requirements.min_os_version = GetParam().min_os_version;
-
-  EXPECT_EQ(IsOsSupported(system_requirements), GetParam().expected_result)
+  EXPECT_EQ(IsOsSupported({.platform = GetParam().platform,
+                           .arch = GetParam().arch_list,
+                           .min_os_version = GetParam().min_os_version}),
+            GetParam().expected_result)
       << GetParam().platform << ": " << GetParam().arch_list << ": "
       << GetParam().min_os_version << ": " << update_client::GetArchitecture()
       << ": " << GetParam().expected_result;
