@@ -1108,7 +1108,9 @@ void Textfield::OnDragExited() {
 
 views::View::DropCallback Textfield::GetDropCallback(
     const ui::DropTargetEvent& event) {
-  CHECK(CanDrop(event.data()), base::NotFatalUntil::M163);
+  // TODO(crbug.com/596620226): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(CanDrop(event.data()));
 
   drop_cursor_visible_ = false;
 
