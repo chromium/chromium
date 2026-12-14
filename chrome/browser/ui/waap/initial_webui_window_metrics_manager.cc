@@ -6,6 +6,7 @@
 
 #include "base/check.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/browser_init_state.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
 #include "chrome/browser/ui/ui_features.h"
@@ -13,6 +14,7 @@
 #include "chrome/browser/ui/waap/waap_ui_metrics_service.h"
 #include "third_party/blink/public/common/features.h"
 #include "ui/base/base_window.h"
+#include "ui/base/mojom/window_show_state.mojom.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 
 DEFINE_USER_DATA(InitialWebUIWindowMetricsManager);
@@ -25,7 +27,17 @@ InitialWebUIWindowMetricsManager::InitialWebUIWindowMetricsManager(
       scoped_data_holder_(browser->GetUnownedUserDataHost(), *this),
       was_created_with_existing_windows_(
           ProfileBrowserCollection::GetForProfile(browser->GetProfile())
-              ->GetSize() > 0) {}
+              ->GetSize() > 0) {
+  // A window created minimized (e.g. by session restore) only paints once the
+  // user restores it, so skip its latency metrics from construction. This
+  // covers pre-show flushes and early closes, as well as platforms where the
+  // native window does not report `IsMinimized()` before it is shown.
+  if (const BrowserInitState* init_state = BrowserInitState::From(browser_);
+      init_state && init_state->initial_show_state() ==
+                        ui::mojom::WindowShowState::kMinimized) {
+    should_skip_latency_metrics_ = true;
+  }
+}
 
 InitialWebUIMetricsDispatcher&
 InitialWebUIWindowMetricsManager::GetMetricsDispatcher() {
@@ -34,11 +46,14 @@ InitialWebUIWindowMetricsManager::GetMetricsDispatcher() {
 
 InitialWebUIWindowMetricsManager::~InitialWebUIWindowMetricsManager() {
   CHECK(waap_service_);
-  RecordUnpaintedTermination(UnpaintedTerminationReason::kWindowClosed);
+  // A skipped window (e.g. one created minimized) may stay unpainted until the
+  // user brings it forward, so avoid emitting termination or close latency
+  // metrics for it.
+  if (should_skip_latency_metrics_) {
+    return;
+  }
 
-  // TODO(crbug.com/552776216): Skip recording ClosedBeforeFirstPaint metrics
-  // when `should_skip_latency_metrics_` is true (e.g. for minimized windows) to
-  // avoid logging background idle duration before window closure.
+  RecordUnpaintedTermination(UnpaintedTerminationReason::kWindowClosed);
 
   if (!WaapUIMetricsService::IsStartupBrowserWindowFirstPaintRecorded() &&
       !skip_startup_metrics_for_testing_ &&
@@ -157,8 +172,8 @@ void InitialWebUIWindowMetricsManager::OnBrowserWindowShowRequested(
     base::TimeTicks time) {
   CHECK(!time.is_null());
   CHECK(window_creation_info_.has_value());
-  if (browser_ && browser_->GetWindow() &&
-      browser_->GetWindow()->IsMinimized()) {
+  if (should_skip_latency_metrics_ ||
+      (browser_->GetWindow() && browser_->GetWindow()->IsMinimized())) {
     should_skip_latency_metrics_ = true;
     return;
   }

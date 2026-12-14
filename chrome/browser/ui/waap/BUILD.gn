@@ -95,6 +95,7 @@ if (!is_android) {
     deps = [
       ":waap",
       "//chrome/browser/profiles:profile",
+      "//chrome/browser/ui:browser_init_state",
       "//chrome/browser/ui:ui_features",
       "//chrome/browser/ui/browser_window",
       "//chrome/browser/ui/webui:webui_util",
@@ -255,6 +256,7 @@ source_set("unit_tests") {
       ":window_metrics_manager",
       "//chrome/browser/lifetime",
       "//chrome/browser/themes",
+      "//chrome/browser/ui:browser_init_state",
       "//chrome/browser/ui:browser_manager_service",
       "//chrome/browser/ui:ui_features",
       "//chrome/browser/ui/browser_window/test:test_support",

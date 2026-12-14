@@ -5,11 +5,14 @@
 #include "chrome/browser/ui/waap/initial_webui_window_metrics_manager.h"
 
 #include <optional>
+#include <utility>
 
 #include "base/strings/strcat.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
+#include "chrome/browser/ui/browser_init_state.h"
+#include "chrome/browser/ui/browser_window/public/create_browser_window.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/waap/waap_utils.h"
@@ -17,6 +20,7 @@
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
+#include "ui/base/mojom/window_show_state.mojom.h"
 #include "ui/base/test/mock_base_window.h"
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
 
@@ -726,6 +730,97 @@ TEST_F(InitialWebUIWindowMetricsManagerTest,
   tester.ExpectTotalCount(
       base::StrCat(
           {kBrowserPaintToReloadButtonPaintHistogram, ".SurfaceSyncEnabled"}),
+      0);
+}
+
+// Verifies that latency metrics are skipped from construction for a window
+// created minimized, even when the native window doesn't report being minimized
+// yet when the show is requested.
+TEST_F(InitialWebUIWindowMetricsManagerTest,
+       SkipsLatencyMetricsWhenWindowCreatedMinimized) {
+  BrowserWindowCreateParams create_params(profile_,
+                                          /*from_user_gesture=*/false);
+  create_params.initial_show_state = ui::mojom::WindowShowState::kMinimized;
+  BrowserInitState init_state(std::move(create_params),
+                              unowned_user_data_host_);
+
+  const base::TimeTicks start_time = base::TimeTicks::Now();
+  InitialWebUIWindowMetricsManager manager(&browser_window_);
+  EXPECT_TRUE(manager.should_skip_latency_metrics());
+  manager.SetWindowCreationInfo(waap::NewWindowCreationSource::kSessionRestore,
+                                start_time);
+  manager.SkipStartupForTesting();
+
+  base::HistogramTester tester;
+  manager.OnBrowserWindowShowRequested(start_time + base::Milliseconds(10));
+  manager.OnBrowserWindowFirstPresentation(start_time + kTestLatency);
+
+  tester.ExpectTotalCount(
+      "InitialWebUI.NewWindow.AllSources.WithoutExistingWindow.BrowserWindow."
+      "ShowRequestedToFirstPaint3",
+      0);
+  tester.ExpectTotalCount(
+      "InitialWebUI.NewWindow.AllSources.WithoutExistingWindow.BrowserWindow."
+      "FirstPaint.FromConstructor3",
+      0);
+}
+
+// Verifies that a non-minimized `BrowserInitState` does not skip latency
+// metrics.
+TEST_F(InitialWebUIWindowMetricsManagerTest,
+       RecordsLatencyMetricsWhenWindowCreatedNormal) {
+  BrowserWindowCreateParams create_params(profile_,
+                                          /*from_user_gesture=*/false);
+  create_params.initial_show_state = ui::mojom::WindowShowState::kNormal;
+  BrowserInitState init_state(std::move(create_params),
+                              unowned_user_data_host_);
+
+  const base::TimeTicks start_time = base::TimeTicks::Now();
+  InitialWebUIWindowMetricsManager manager(&browser_window_);
+  EXPECT_FALSE(manager.should_skip_latency_metrics());
+  manager.SetWindowCreationInfo(waap::NewWindowCreationSource::kSessionRestore,
+                                start_time);
+  manager.SkipStartupForTesting();
+
+  base::HistogramTester tester;
+  constexpr base::TimeDelta kShowRequestDelay = base::Milliseconds(10);
+  manager.OnBrowserWindowShowRequested(start_time + kShowRequestDelay);
+  manager.OnBrowserWindowFirstPresentation(start_time + kTestLatency);
+
+  EXPECT_FALSE(manager.should_skip_latency_metrics());
+  tester.ExpectUniqueTimeSample(
+      "InitialWebUI.NewWindow.AllSources.WithoutExistingWindow.BrowserWindow."
+      "ShowRequestedToFirstPaint3",
+      kTestLatency - kShowRequestDelay, 1);
+  tester.ExpectUniqueTimeSample(
+      "InitialWebUI.NewWindow.AllSources.WithoutExistingWindow.BrowserWindow."
+      "FirstPaint.FromConstructor3",
+      kTestLatency, 1);
+}
+
+// Verifies that `ClosedBeforeFirstPaint` isn't recorded when a window created
+// minimized closes before being shown.
+TEST_F(InitialWebUIWindowMetricsManagerTest,
+       SkipsClosedBeforeFirstPaintWhenWindowCreatedMinimized) {
+  BrowserWindowCreateParams create_params(profile_,
+                                          /*from_user_gesture=*/false);
+  create_params.initial_show_state = ui::mojom::WindowShowState::kMinimized;
+  BrowserInitState init_state(std::move(create_params),
+                              unowned_user_data_host_);
+
+  const base::TimeTicks start_time = base::TimeTicks::Now();
+  base::HistogramTester tester;
+  {
+    InitialWebUIWindowMetricsManager manager(&browser_window_);
+    manager.SetWindowCreationInfo(
+        waap::NewWindowCreationSource::kSessionRestore, start_time);
+    manager.SkipStartupForTesting();
+    task_environment_.FastForwardBy(base::Milliseconds(50));
+  }
+
+  tester.ExpectTotalCount(
+      "InitialWebUI.NewWindow.AllSources.WithoutExistingWindow.BrowserWindow."
+      "ClosedBeforeFirstPaint3",
       0);
 }
 
