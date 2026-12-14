@@ -5,6 +5,7 @@
 #include "components/trusted_vault/standalone_trusted_vault_backend.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -74,6 +75,29 @@ bool PersistentAuthErrorWasResolved(
          current_refresh_token_error_state ==
              StandaloneTrustedVaultBackend::RefreshTokenErrorState::
                  kNoPersistentAuthErrors;
+}
+
+// Returns true if the suffix of `previous_keys` overlaps the prefix of
+// `new_keys` with matching keys and versions (allowing older keys to be pruned
+// from the front of `new_keys`, while requiring at least the last previous key
+// to appear at the same version in `new_keys` and all earlier overlapping
+// entries to match).
+bool DoVaultKeysOverlap(
+    base::span<const TrustedVaultKeyAndVersion> previous_keys,
+    base::span<const TrustedVaultKeyAndVersion> new_keys) {
+  if (previous_keys.empty() || new_keys.empty() ||
+      previous_keys.back().key == GetConstantTrustedVaultKey()) {
+    return false;
+  }
+  const auto match_it = std::ranges::find(new_keys, previous_keys.back());
+  if (match_it == new_keys.end()) {
+    return false;
+  }
+  const size_t match_index = static_cast<size_t>(match_it - new_keys.begin());
+  const size_t overlap_len = std::min(previous_keys.size(), match_index + 1);
+  return std::ranges::equal(
+      previous_keys.last(overlap_len),
+      new_keys.subspan(match_index + 1 - overlap_len, overlap_len));
 }
 
 TrustedVaultRecoverKeysOutcomeForUMA
@@ -377,21 +401,54 @@ void StandaloneTrustedVaultBackend::StoreKeys(
     const std::vector<std::vector<uint8_t>>& keys,
     int last_key_version,
     std::optional<TrustedVaultUserActionTriggerForUMA> trigger) {
+  StoreKeysInternal(gaia_id, security_domain, keys, last_key_version, trigger,
+                    KeyUpdateOrigin::kExternal);
+}
+
+void StandaloneTrustedVaultBackend::StoreKeysInternal(
+    const GaiaId& gaia_id,
+    SecurityDomainId security_domain,
+    const std::vector<std::vector<uint8_t>>& keys,
+    int last_key_version,
+    std::optional<TrustedVaultUserActionTriggerForUMA> trigger,
+    KeyUpdateOrigin key_update_origin) {
   CHECK(GetSupportedSecurityDomainIdValues().contains(security_domain));
   // Setters will create a user vault if it doesn't exist yet.
 
-  const bool keys_changed =
-      keys != storage_->GetVaultKeys(gaia_id, security_domain);
+  const std::vector<std::vector<uint8_t>> previous_keys =
+      storage_->GetVaultKeys(gaia_id, security_domain);
+  const bool keys_changed = keys != previous_keys;
+  const bool reset_domain_state =
+      key_update_origin == KeyUpdateOrigin::kExternal &&
+      base::FeatureList::IsEnabled(kTrustedVaultClearLocalStateOnReset) &&
+      storage_->HasNonConstantKey(gaia_id, security_domain) &&
+      !DoVaultKeysOverlap(
+          GetTrustedVaultKeysWithVersions(
+              previous_keys,
+              storage_->GetLastKeyVersion(gaia_id, security_domain)),
+          GetTrustedVaultKeysWithVersions(keys, last_key_version));
 
   storage_->BatchMutateStorage([&] {
-    // Having retrieved (or downloaded) new keys indicates that information
-    // about past registration attempts (and probably failures) may no longer be
-    // relevant.
-    storage_->SetLastRegistrationReturnedLocalDataObsolete(
-        gaia_id, security_domain, false);
+    if (reset_domain_state) {
+      // Clear all domain-scoped recovery state (registrations, throttling,
+      // cached degraded recoverability, and local-data-obsolete flag) while
+      // preserving shared user-level state and other security domains.
+      storage_->ClearDomainDataForUser(gaia_id, security_domain);
+    } else {
+      // Having retrieved (or downloaded) new keys indicates that information
+      // about past registration attempts (and probably failures) may no longer
+      // be relevant.
+      storage_->SetLastRegistrationReturnedLocalDataObsolete(
+          gaia_id, security_domain, false);
+    }
     storage_->SetVaultKeys(gaia_id, security_domain, keys, last_key_version);
     storage_->SetKeysMarkedAsStaleByConsumer(gaia_id, security_domain, false);
   });
+  if (primary_account_.has_value() && primary_account_->gaia == gaia_id &&
+      reset_domain_state) {
+    CancelOngoingRegistrations(security_domain);
+    ResetDegradedRecoverabilityHandler(security_domain);
+  }
   if (keys_changed) {
     delegate_->NotifyVaultKeysChanged(security_domain, trigger);
   }
@@ -934,17 +991,21 @@ void StandaloneTrustedVaultBackend::OnKeysRecovered(
       // backend, because some old keys may have been deleted from the server
       // already. Not preserving old keys is acceptable and desired here, since
       // the opposite can make some operations (such as registering
-      // authentication factors) impossible.
-      StoreKeys(primary_account_->gaia, security_domain, downloaded_vault_keys,
-                last_vault_key_version);
+      // authentication factors) impossible. Preserve local recovery factor
+      // registrations even if the server pruned all previously known keys, as
+      // this recovery factor just verified domain continuity.
+      StoreKeysInternal(primary_account_->gaia, security_domain,
+                        downloaded_vault_keys, last_vault_key_version,
+                        /*trigger=*/std::nullopt, KeyUpdateOrigin::kRecovery);
       should_attempt_next_recovery_factor = false;
       break;
     }
     case LocalRecoveryFactor::RecoveryStatus::kNoNewKeys: {
       // Persist the keys even though there are no new ones, since some old keys
       // could be removed from the server.
-      StoreKeys(primary_account_->gaia, security_domain, downloaded_vault_keys,
-                last_vault_key_version);
+      StoreKeysInternal(primary_account_->gaia, security_domain,
+                        downloaded_vault_keys, last_vault_key_version,
+                        /*trigger=*/std::nullopt, KeyUpdateOrigin::kRecovery);
       // The server state for different recovery factors is guaranteed to be the
       // same (i.e. they'd return the same keys). So there's no point in trying
       // other recovery factors in this case.

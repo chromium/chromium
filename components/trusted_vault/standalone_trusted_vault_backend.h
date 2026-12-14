@@ -231,6 +231,30 @@ class StandaloneTrustedVaultBackend
   GetDownloadKeysStatusForUMAFromResponse(
       TrustedVaultDownloadKeysStatus response_status);
 
+  enum class KeyUpdateOrigin {
+    // Keys provided externally (e.g. via web retrieval or enrollment). When
+    // `kTrustedVaultClearLocalStateOnReset` is enabled, resets per-domain
+    // recovery state on disjoint non-constant key replacement.
+    kExternal,
+    // Keys obtained from a verified recovery factor during `FetchKeys()`.
+    // Preserves recovery state even if the server pruned older keys.
+    kRecovery,
+  };
+
+  // Stores `keys` (with `last_key_version`) for `gaia_id` and
+  // `security_domain`, notifies observers if the keys changed, and triggers
+  // local recovery factor registration. When `key_update_origin` is `kExternal`
+  // and `kTrustedVaultClearLocalStateOnReset` is enabled, clears stored domain
+  // data, cancels ongoing registrations, and resets degraded recoverability if
+  // `keys` do not overlap existing non-constant keys.
+  void StoreKeysInternal(
+      const GaiaId& gaia_id,
+      SecurityDomainId security_domain,
+      const std::vector<std::vector<uint8_t>>& keys,
+      int last_key_version,
+      std::optional<TrustedVaultUserActionTriggerForUMA> trigger,
+      KeyUpdateOrigin key_update_origin);
+
   // Cancels any ongoing registration attempts for `security_domain` across all
   // local recovery factors for the current primary account.
   void CancelOngoingRegistrations(SecurityDomainId security_domain);

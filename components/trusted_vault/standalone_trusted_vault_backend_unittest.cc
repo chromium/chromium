@@ -140,7 +140,7 @@ class FakeLocalRecoveryFactor : public LocalRecoveryFactor {
     CHECK(!recovery_callbacks_.contains(security_domain_id));
     attempt_recovery_was_called_ = true;
 
-    if (!is_registered_[security_domain_id]) {
+    if (!IsRegistered(security_domain_id)) {
       std::move(callback).Run(security_domain_id, RecoveryStatus::kFailure,
                               /*new_vault_keys=*/{},
                               /*last_vault_key_version=*/0);
@@ -157,6 +157,14 @@ class FakeLocalRecoveryFactor : public LocalRecoveryFactor {
   }
 
   bool IsRegistered(SecurityDomainId security_domain_id) override {
+    // Clearing domain data in storage resets registration for all factors,
+    // while `is_registered_` tracks per-instance state so multiple fake factors
+    // sharing `kPhysicalDevice` can still register independently.
+    if (!storage_->IsRecoveryFactorRegistered(account_.gaia, security_domain_id,
+                                              GetRecoveryFactorType())) {
+      is_registered_[security_domain_id] = false;
+      return false;
+    }
     return is_registered_[security_domain_id];
   }
 
@@ -170,7 +178,7 @@ class FakeLocalRecoveryFactor : public LocalRecoveryFactor {
     CHECK(connection_);
     maybe_register_called_domains_.insert(security_domain_id);
 
-    if (is_registered_[security_domain_id]) {
+    if (IsRegistered(security_domain_id)) {
       std::move(callback).Run(
           security_domain_id,
           TrustedVaultRegistrationStatus::kRegistrationNotAttempted, 0, false);
@@ -204,6 +212,8 @@ class FakeLocalRecoveryFactor : public LocalRecoveryFactor {
           if (status == TrustedVaultRegistrationStatus::kSuccess ||
               status == TrustedVaultRegistrationStatus::kAlreadyRegistered) {
             is_registered_[domain] = true;
+            storage_->SetRecoveryFactorRegistered(
+                account_.gaia, domain, GetRecoveryFactorType(), true);
           }
           if (status == TrustedVaultRegistrationStatus::kLocalDataObsolete) {
             storage_->SetLastRegistrationReturnedLocalDataObsolete(
@@ -391,9 +401,7 @@ class TestLocalRecoveryFactorsFactory
           recovery_factors) {
     recovery_factors_ = std::move(recovery_factors);
     // Storage and the connection might have changed, make sure to update all
-    // fake recovery factors to point to the new one.
-    // Note: FakeLocalRecoveryFactor does not store any recovery factor related
-    // state in storage, but needs it to access per user information.
+    // fake recovery factors to point to the new ones.
     for (auto& user_recovery_factors : recovery_factors_) {
       for (auto& recovery_factor : user_recovery_factors.second) {
         recovery_factor->SetStorage(new_storage);
@@ -1161,11 +1169,6 @@ TEST_F(StandaloneTrustedVaultBackendTest,
 
   // Clear data for |kAccountInfo|, keys should be removed and registration
   // attempt should be triggered.
-  // TODO(crbug.com/405381481): Note that the fake recovery factor isn't reset
-  // by ClearLocalDataForAccount() because it doesn't store its state in the
-  // shared storage. Thus, it's reset explicitly here.
-  GetOrCreateRecoveryFactor(kAccountInfo)
-      ->MarkAsNotRegistered(security_domain_id());
   backend()->ClearLocalDataForAccount(kAccountInfo, security_domain_id());
   // Let the registration attempt fail, so the recovery attempt triggered below
   // returns with "not registered" immediately.
@@ -1207,12 +1210,6 @@ TEST_F(StandaloneTrustedVaultBackendTest,
       kPrimaryAccount.gaia, [](PhysicalDeviceRecoveryFactorData& data) {
         data.set_private_key_material("shared_device_private_key");
       });
-  storage()->SetRecoveryFactorRegistered(
-      kPrimaryAccount.gaia, SecurityDomainId::kChromeSync,
-      LocalRecoveryFactorType::kPhysicalDevice, true);
-  storage()->SetRecoveryFactorRegistered(
-      kPrimaryAccount.gaia, SecurityDomainId::kPasskeys,
-      LocalRecoveryFactorType::kPhysicalDevice, true);
   backend()->StoreKeys(kPrimaryAccount.gaia, SecurityDomainId::kChromeSync,
                        {kSyncKey}, kSyncKeyVersion);
   backend()->StoreKeys(kPrimaryAccount.gaia, SecurityDomainId::kPasskeys,
@@ -1250,7 +1247,6 @@ TEST_F(StandaloneTrustedVaultBackendTest,
   // Clearing `kChromeSync` for `kPrimaryAccount` preserves `kPasskeys` keys and
   // shared device key material while immediately triggering `MaybeRegister` for
   // `kChromeSync` only.
-  recovery_factor->MarkAsNotRegistered(SecurityDomainId::kChromeSync);
   backend()->ClearLocalDataForAccount(kPrimaryAccount,
                                       SecurityDomainId::kChromeSync);
 
@@ -1326,6 +1322,209 @@ TEST_F(StandaloneTrustedVaultBackendTest,
               NotifyRecoverabilityDegradedChanged(Eq(security_domain_id())));
   backend()->ClearLocalDataForAccount(kAccountInfo, security_domain_id());
   EXPECT_FALSE(recovery_factor->HasOngoingRegistration(security_domain_id()));
+}
+
+TEST_F(StandaloneTrustedVaultBackendTest,
+       ShouldResetDomainStateOnDisjointStoreKeys) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {kTrustedVaultSharedRecoveryFactorsAndEncryption,
+       kTrustedVaultClearLocalStateOnReset},
+      {});
+  base::test::SingleThreadTaskEnvironment environment{
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
+
+  const CoreAccountInfo kPrimaryAccount = MakeAccountInfoWithGaiaId("user1");
+  const CoreAccountInfo kOtherAccount = MakeAccountInfoWithGaiaId("user2");
+  const std::vector<uint8_t> kInitialSyncKey = {1, 2, 3};
+  const std::vector<uint8_t> kResetSyncKey = {7, 8, 9};
+  const std::vector<uint8_t> kPasskeysKey = {10, 11, 12};
+
+  storage()->SetRecoveryFactorRegistered(
+      kOtherAccount.gaia, SecurityDomainId::kChromeSync,
+      LocalRecoveryFactorType::kPhysicalDevice, true);
+  backend()->StoreKeys(kOtherAccount.gaia, SecurityDomainId::kChromeSync,
+                       {kInitialSyncKey}, /*last_key_version=*/1);
+
+  backend()->StoreKeys(kPrimaryAccount.gaia, SecurityDomainId::kChromeSync,
+                       {kInitialSyncKey}, /*last_key_version=*/1);
+  backend()->StoreKeys(kPrimaryAccount.gaia, SecurityDomainId::kPasskeys,
+                       {kPasskeysKey}, /*last_key_version=*/5);
+  SetPrimaryAccountWithUnknownAuthError(kPrimaryAccount);
+  FakeLocalRecoveryFactor* recovery_factor =
+      GetOrCreateRecoveryFactor(kPrimaryAccount);
+  recovery_factor->ExpectMaybeRegisterAndRunCallback(
+      TrustedVaultRegistrationStatus::kSuccess, /*key_version=*/1,
+      /*had_local_keys=*/true, SecurityDomainId::kChromeSync);
+  recovery_factor->ExpectMaybeRegisterAndRunCallback(
+      TrustedVaultRegistrationStatus::kSuccess, /*key_version=*/5,
+      /*had_local_keys=*/true, SecurityDomainId::kPasskeys);
+  ASSERT_TRUE(recovery_factor->IsRegistered(SecurityDomainId::kChromeSync));
+  ASSERT_TRUE(recovery_factor->IsRegistered(SecurityDomainId::kPasskeys));
+
+  EXPECT_CALL(*connection(),
+              DownloadIsRecoverabilityDegraded(
+                  Eq(kPrimaryAccount), Eq(SecurityDomainId::kChromeSync), _))
+      .WillOnce(
+          [](const CoreAccountInfo&, SecurityDomainId,
+             TrustedVaultConnection::IsRecoverabilityDegradedCallback cb) {
+            std::move(cb).Run(TrustedVaultRecoverabilityStatus::kDegraded);
+            return std::make_unique<TrustedVaultConnection::Request>();
+          });
+  backend()->GetIsRecoverabilityDegraded(
+      kPrimaryAccount, SecurityDomainId::kChromeSync, base::DoNothing());
+  environment.FastForwardBy(base::Milliseconds(1));
+
+  // Disjoint keys for a non-primary account reset only that account's persisted
+  // registration without affecting the primary account.
+  EXPECT_CALL(*delegate(), NotifyRecoverabilityDegradedChanged).Times(0);
+  backend()->StoreKeys(kOtherAccount.gaia, SecurityDomainId::kChromeSync,
+                       {kResetSyncKey}, /*last_key_version=*/2);
+  EXPECT_FALSE(storage()->IsRecoveryFactorRegistered(
+      kOtherAccount.gaia, SecurityDomainId::kChromeSync,
+      LocalRecoveryFactorType::kPhysicalDevice));
+  EXPECT_TRUE(recovery_factor->IsRegistered(SecurityDomainId::kChromeSync));
+  Mock::VerifyAndClearExpectations(delegate());
+
+  // Disjoint keys for the primary account clear persisted domain data and
+  // reset degraded recoverability for that domain, store the new keys, trigger
+  // re-registration, and leave other domains untouched.
+  EXPECT_CALL(*delegate(), NotifyRecoverabilityDegradedChanged(
+                               Eq(SecurityDomainId::kChromeSync)));
+  recovery_factor->ResetCallInfo();
+  backend()->StoreKeys(kPrimaryAccount.gaia, SecurityDomainId::kChromeSync,
+                       {kResetSyncKey}, /*last_key_version=*/3);
+  EXPECT_THAT(storage()->GetVaultKeys(kPrimaryAccount.gaia,
+                                      SecurityDomainId::kChromeSync),
+              ElementsAre(kResetSyncKey));
+  EXPECT_EQ(storage()->GetLastKeyVersion(kPrimaryAccount.gaia,
+                                         SecurityDomainId::kChromeSync),
+            3);
+  EXPECT_FALSE(recovery_factor->IsRegistered(SecurityDomainId::kChromeSync));
+  EXPECT_TRUE(recovery_factor->IsRegistered(SecurityDomainId::kPasskeys));
+  EXPECT_TRUE(
+      recovery_factor->MaybeRegisterWasCalled(SecurityDomainId::kChromeSync));
+  EXPECT_FALSE(
+      recovery_factor->MaybeRegisterWasCalled(SecurityDomainId::kPasskeys));
+
+  recovery_factor->ExpectMaybeRegisterAndRunCallback(
+      TrustedVaultRegistrationStatus::kSuccess, /*key_version=*/3,
+      /*had_local_keys=*/true, SecurityDomainId::kChromeSync);
+  EXPECT_TRUE(recovery_factor->IsRegistered(SecurityDomainId::kChromeSync));
+
+  // Disjoint keys also cancel an in-flight registration directly even if
+  // subsequent registration attempts are suppressed (e.g. throttled).
+  backend()->StoreKeys(kPrimaryAccount.gaia, SecurityDomainId::kChromeSync,
+                       {kInitialSyncKey}, /*last_key_version=*/4);
+  ASSERT_TRUE(
+      recovery_factor->HasOngoingRegistration(SecurityDomainId::kChromeSync));
+  ON_CALL(*connection(),
+          AreRequestsThrottled(Eq(kPrimaryAccount),
+                               Eq(SecurityDomainId::kChromeSync)))
+      .WillByDefault(Return(true));
+  backend()->StoreKeys(kPrimaryAccount.gaia, SecurityDomainId::kChromeSync,
+                       {kResetSyncKey}, /*last_key_version=*/5);
+  EXPECT_FALSE(
+      recovery_factor->HasOngoingRegistration(SecurityDomainId::kChromeSync));
+}
+
+TEST_F(StandaloneTrustedVaultBackendTest,
+       ShouldPreserveDomainStateOnOverlappingStoreKeysAndResetOnMismatch) {
+  base::test::ScopedFeatureList scoped_feature_list{
+      kTrustedVaultClearLocalStateOnReset};
+  const CoreAccountInfo kAccountInfo = MakeAccountInfoWithGaiaId("user");
+  const std::vector<uint8_t> kKey1 = {1, 2, 3};
+  const std::vector<uint8_t> kKey2 = {4, 5, 6};
+  const std::vector<uint8_t> kKey3 = {7, 8, 9};
+  const std::vector<uint8_t> kOtherKey = {10, 11, 12};
+
+  // Start with constant-key pre-enrollment registration.
+  SetPrimaryAccountWithUnknownAuthError(kAccountInfo);
+  FakeLocalRecoveryFactor* recovery_factor =
+      GetOrCreateRecoveryFactor(kAccountInfo);
+  recovery_factor->ExpectMaybeRegisterAndRunCallback(
+      TrustedVaultRegistrationStatus::kSuccess, /*key_version=*/0,
+      /*had_local_keys=*/false, security_domain_id());
+  ASSERT_TRUE(recovery_factor->IsRegistered(security_domain_id()));
+
+  // Upgrading from constant-key pre-enrollment, extending with overlapping
+  // keys, and pruning older keys all preserve registration.
+  backend()->StoreKeys(kAccountInfo.gaia, security_domain_id(),
+                       {GetConstantTrustedVaultKey(), kKey1},
+                       /*last_key_version=*/1);
+  EXPECT_TRUE(recovery_factor->IsRegistered(security_domain_id()));
+
+  backend()->StoreKeys(kAccountInfo.gaia, security_domain_id(),
+                       {GetConstantTrustedVaultKey(), kKey1, kKey2},
+                       /*last_key_version=*/2);
+  EXPECT_TRUE(recovery_factor->IsRegistered(security_domain_id()));
+
+  backend()->StoreKeys(kAccountInfo.gaia, security_domain_id(), {kKey2, kKey3},
+                       /*last_key_version=*/3);
+  EXPECT_TRUE(recovery_factor->IsRegistered(security_domain_id()));
+
+  // Mismatched earlier overlapping key resets registration.
+  backend()->StoreKeys(kAccountInfo.gaia, security_domain_id(),
+                       {kOtherKey, kKey3}, /*last_key_version=*/3);
+  EXPECT_FALSE(recovery_factor->IsRegistered(security_domain_id()));
+
+  // Same key bytes at a mismatched version also reset registration.
+  recovery_factor->ExpectMaybeRegisterAndRunCallback(
+      TrustedVaultRegistrationStatus::kSuccess, /*key_version=*/3,
+      /*had_local_keys=*/true, security_domain_id());
+  ASSERT_TRUE(recovery_factor->IsRegistered(security_domain_id()));
+  backend()->StoreKeys(kAccountInfo.gaia, security_domain_id(), {kKey3},
+                       /*last_key_version=*/4);
+  EXPECT_FALSE(recovery_factor->IsRegistered(security_domain_id()));
+
+  // Sharing only the constant key is not treated as overlap and resets
+  // registration.
+  backend()->StoreKeys(kAccountInfo.gaia, security_domain_id(),
+                       {GetConstantTrustedVaultKey(), kKey1},
+                       /*last_key_version=*/1);
+  recovery_factor->ExpectMaybeRegisterAndRunCallback(
+      TrustedVaultRegistrationStatus::kSuccess, /*key_version=*/1,
+      /*had_local_keys=*/true, security_domain_id());
+  ASSERT_TRUE(recovery_factor->IsRegistered(security_domain_id()));
+  backend()->StoreKeys(kAccountInfo.gaia, security_domain_id(),
+                       {GetConstantTrustedVaultKey(), kKey2},
+                       /*last_key_version=*/1);
+  EXPECT_FALSE(recovery_factor->IsRegistered(security_domain_id()));
+}
+
+TEST_F(StandaloneTrustedVaultBackendTest,
+       ShouldPreserveDomainStateOnVerifiedRecoveryWithPrunedKeys) {
+  base::test::ScopedFeatureList scoped_feature_list{
+      kTrustedVaultClearLocalStateOnReset};
+  const CoreAccountInfo kAccountInfo = MakeAccountInfoWithGaiaId("user");
+  const std::vector<uint8_t> kOldKey = {1, 2, 3};
+  const std::vector<uint8_t> kRotatedKey1 = {4, 5, 6};
+  const std::vector<uint8_t> kRotatedKey2 = {7, 8, 9};
+
+  StoreKeysAndMimicRecoveryFactorRegistration(
+      {kOldKey}, /*last_vault_key_version=*/1, kAccountInfo);
+  SetPrimaryAccountWithUnknownAuthError(kAccountInfo);
+  FakeLocalRecoveryFactor* recovery_factor =
+      GetOrCreateRecoveryFactor(kAccountInfo);
+  ASSERT_TRUE(recovery_factor->IsRegistered(security_domain_id()));
+
+  ASSERT_TRUE(
+      backend()->MarkLocalKeysAsStale(kAccountInfo, security_domain_id()));
+  base::MockCallback<StandaloneTrustedVaultBackend::FetchKeysCallback> fetch_cb;
+  backend()->FetchKeys(kAccountInfo, security_domain_id(), fetch_cb.Get());
+
+  // Verified recovery returns `{kRotatedKey1, kRotatedKey2}` where the server
+  // pruned `kOldKey`. Even though the key sets are disjoint, registration must
+  // remain intact.
+  EXPECT_CALL(fetch_cb,
+              Run(ElementsAre(TrustedVaultKeyAndVersion(kRotatedKey1, 2),
+                              TrustedVaultKeyAndVersion(kRotatedKey2, 3))));
+  recovery_factor->ExpectAttemptRecoveryAndRunCallback(
+      LocalRecoveryFactor::RecoveryStatus::kSuccess,
+      {kRotatedKey1, kRotatedKey2}, /*last_vault_key_version=*/3,
+      security_domain_id());
+
+  EXPECT_TRUE(recovery_factor->IsRegistered(security_domain_id()));
 }
 
 TEST_F(StandaloneTrustedVaultBackendTest,
