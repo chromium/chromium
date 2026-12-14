@@ -41,6 +41,11 @@ class PlatformRuntimeHost {
   // updated.
   void OnComponentReady(const base::FilePath& library_path);
 
+  // Called during early startup if an already-installed library is found on
+  // disk before component registration completes. Ignored if a library has
+  // already been supplied via OnComponentReady().
+  void OnInitialComponentFound(const base::FilePath& library_path);
+
   // The most recent output of the library. Empty until the first successful
   // refresh.
   const net::HttpRequestHeaders& headers() const;

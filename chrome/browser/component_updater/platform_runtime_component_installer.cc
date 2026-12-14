@@ -20,6 +20,7 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/native_library.h"
 #include "base/path_service.h"
+#include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
@@ -41,6 +42,7 @@
 #endif
 
 #if BUILDFLAG(IS_WIN)
+#include "base/base_paths.h"
 #include "chrome/install_static/install_util.h"
 #include "chrome/installer/util/helper.h"
 #include "chrome/installer/util/install_util.h"
@@ -130,6 +132,27 @@ base::FilePath GetLibraryPath(const base::Version& version,
       is_preinstalled && !use_app_dir_copy);
   return dll_path;
 }
+
+#if BUILDFLAG(IS_WIN)
+// Finds the latest component-updater-installed Platform Runtime library in
+// `app_dir`, or returns an empty path if none is present. Performs blocking I/O
+// without accessing global state.
+base::FilePath FindInstalledLibraryPath(const base::FilePath& app_dir) {
+  base::Version disk_version;
+  base::FilePath latest_dir = InstallUtil::GetLatestInstalledComponentDir(
+      app_dir,
+      crx_file::id_util::GenerateIdFromHash(kPlatformRuntimePublicKeySHA256),
+      &disk_version);
+  if (latest_dir.empty() || !disk_version.IsValid()) {
+    return base::FilePath();
+  }
+  base::FilePath dll_path = GetBinaryPath(latest_dir);
+  if (!base::PathExists(dll_path)) {
+    return base::FilePath();
+  }
+  return dll_path;
+}
+#endif  // BUILDFLAG(IS_WIN)
 
 // Extracts the release time from the version.
 // Assumes the version is in the format <YEAR>.<MONTH>.<DAY>.<BUILD>.
@@ -337,6 +360,14 @@ PlatformRuntimeComponentInstallerPolicy::GetLibraryPathForTesting(
   return GetLibraryPath(version, install_dir);
 }
 
+#if BUILDFLAG(IS_WIN)
+// static
+base::FilePath
+PlatformRuntimeComponentInstallerPolicy::FindInstalledLibraryPathForTesting() {
+  return FindInstalledLibraryPath(base::PathService::CheckedGet(base::DIR_EXE));
+}
+#endif  // BUILDFLAG(IS_WIN)
+
 // static
 void PlatformRuntimeComponentInstallerPolicy::RegisterPrefs(
     PrefRegistrySimple* registry) {
@@ -405,6 +436,37 @@ bool PlatformRuntimeComponentInstallerPolicy::ShouldTriggerInstallOrUpdate(
   }
 
   return false;
+}
+
+void MaybeLoadInstalledPlatformRuntimeComponent() {
+#if BUILDFLAG(IS_WIN) && BUILDFLAG(GOOGLE_CHROME_BRANDING) && \
+    BUILDFLAG(ENABLE_REQUEST_HEADER_INTEGRITY)
+  if (!base::FeatureList::IsEnabled(kEnablePlatformRuntimeComponent)) {
+    return;
+  }
+  if (!g_browser_process->GetFeatures()->platform_runtime_host()) {
+    return;
+  }
+  base::FilePath app_dir;
+  if (!base::PathService::Get(base::DIR_EXE, &app_dir)) {
+    return;
+  }
+
+  base::ThreadPool::PostTaskAndReplyWithResult(
+      FROM_HERE,
+      {base::MayBlock(), base::TaskPriority::USER_VISIBLE,
+       base::TaskShutdownBehavior::CONTINUE_ON_SHUTDOWN},
+      base::BindOnce(&FindInstalledLibraryPath, std::move(app_dir)),
+      base::BindOnce([](const base::FilePath& dll_path) {
+        if (dll_path.empty()) {
+          return;
+        }
+        if (auto* host =
+                g_browser_process->GetFeatures()->platform_runtime_host()) {
+          host->OnInitialComponentFound(dll_path);
+        }
+      }));
+#endif
 }
 
 void MaybeRegisterPlatformRuntimeComponent(ComponentUpdateService* cus) {

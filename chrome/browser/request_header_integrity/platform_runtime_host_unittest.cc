@@ -416,5 +416,97 @@ TEST_F(PlatformRuntimeHostTest, ComponentUpdateSupersedesInFlightCall) {
   EXPECT_EQ(updated_path, service(1)->last_library_path());
 }
 
+TEST_F(PlatformRuntimeHostTest, OnInitialComponentFoundLoadsLibraryWhenUnset) {
+  host_->OnInitialComponentFound(library_path_);
+  FlushTasks();
+
+  ASSERT_EQ(1u, service_count());
+  EXPECT_EQ(library_path_, service(0)->last_library_path());
+  EXPECT_EQ(host_->headers().GetHeaderVector(),
+            MakeHeadersA().GetHeaderVector());
+}
+
+TEST_F(PlatformRuntimeHostTest,
+       OnInitialComponentFoundIgnoredAfterComponentReady) {
+  ASSERT_NO_FATAL_FAILURE(PrimeWithInitialHeaders());
+
+  const base::FilePath other_path =
+      temp_dir_.GetPath().AppendASCII("library_other.dll");
+  ASSERT_TRUE(base::WriteFile(other_path, "other"));
+
+  host_->OnInitialComponentFound(other_path);
+  FlushTasks();
+
+  EXPECT_EQ(1u, service_count());
+  EXPECT_EQ(1, service(0)->call_count());
+  EXPECT_EQ(library_path_, service(0)->last_library_path());
+}
+
+// Early startup discovery and component registration can both notify the host
+// with the same path. Keep the running service instead of relaunching it.
+TEST_F(PlatformRuntimeHostTest, SameComponentPathReusesRunningService) {
+  ASSERT_NO_FATAL_FAILURE(PrimeWithInitialHeaders());
+
+  host_->OnComponentReady(library_path_);
+  FlushTasks();
+
+  EXPECT_EQ(1u, service_count());
+  EXPECT_EQ(1, service(0)->call_count());
+}
+
+TEST_F(PlatformRuntimeHostTest, SameComponentPathDoesNotSupersedeInFlightCall) {
+  configure_new_service_ =
+      base::BindLambdaForTesting([](FakeService* s) { s->set_hang(true); });
+
+  host_->OnInitialComponentFound(library_path_);
+  FlushTasks();
+  ASSERT_EQ(1u, service_count());
+  ASSERT_EQ(1, service(0)->call_count());
+
+  host_->OnComponentReady(library_path_);
+  FlushTasks();
+
+  EXPECT_EQ(1u, service_count());
+  EXPECT_EQ(1, service(0)->call_count());
+}
+
+// A duplicate notification for a failing path while backoff retry is pending
+// must not reset the failure count or trigger extra relaunches.
+TEST_F(PlatformRuntimeHostTest,
+       SameComponentPathIgnoredWhileRetryingAfterCrash) {
+  configure_new_service_ =
+      base::BindLambdaForTesting([](FakeService* s) { s->CloseConnection(); });
+
+  host_->OnInitialComponentFound(library_path_);
+  FlushTasks();
+  ASSERT_EQ(1u, service_count());
+
+  host_->OnComponentReady(library_path_);
+  FlushTasks();
+  EXPECT_EQ(1u, service_count());
+
+  task_environment_.FastForwardBy(base::Hours(5));
+  EXPECT_EQ(3u, service_count());
+}
+
+// Once the host has given up on a path, a later notification for the same path
+// (e.g. after an in-place repair) relaunches the service.
+TEST_F(PlatformRuntimeHostTest, SameComponentPathRelaunchesAfterGivingUp) {
+  configure_new_service_ =
+      base::BindLambdaForTesting([](FakeService* s) { s->CloseConnection(); });
+
+  host_->OnComponentReady(library_path_);
+  task_environment_.FastForwardBy(base::Hours(5));
+  ASSERT_EQ(3u, service_count());
+
+  configure_new_service_ = base::DoNothing();
+  host_->OnComponentReady(library_path_);
+  FlushTasks();
+
+  ASSERT_EQ(4u, service_count());
+  EXPECT_EQ(host_->headers().GetHeaderVector(),
+            MakeHeadersA().GetHeaderVector());
+}
+
 }  // namespace
 }  // namespace request_header_integrity

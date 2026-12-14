@@ -109,6 +109,13 @@ class PlatformRuntimeComponentInstallerPolicy
       const base::Version& version,
       const base::FilePath& install_dir);
 
+#if BUILDFLAG(IS_WIN)
+  // Returns the path of the latest component-updater-installed library in the
+  // executable directory, or an empty path if none is present. Performs
+  // blocking I/O.
+  static base::FilePath FindInstalledLibraryPathForTesting();
+#endif  // BUILDFLAG(IS_WIN)
+
   // ComponentInstallerPolicy overrides:
   void GetHash(std::vector<uint8_t>* hash) const override;
 
@@ -140,6 +147,11 @@ class PlatformRuntimeComponentInstallerPolicy
   std::unique_ptr<PlatformRuntimeInstallerDelegate> installer_delegate_;
 #endif
 };
+
+// Asynchronously searches for an already-installed Platform Runtime library and
+// notifies PlatformRuntimeHost if found. No-op when the feature is disabled or
+// on unsupported builds.
+void MaybeLoadInstalledPlatformRuntimeComponent();
 
 void MaybeRegisterPlatformRuntimeComponent(ComponentUpdateService* cus);
 

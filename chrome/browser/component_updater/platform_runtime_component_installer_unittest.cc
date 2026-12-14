@@ -1650,6 +1650,44 @@ TEST_F(PlatformRuntimeComponentInstallerWindowsTest,
       "ComponentUpdater.PlatformRuntime.LoadedFromPreinstall", 0);
 }
 
+TEST_F(PlatformRuntimeComponentInstallerWindowsTest,
+       FindInstalledLibraryPath_NoApplicationCopy_ReturnsEmpty) {
+  // Even when a bundled/preinstalled copy exists, early discovery only loads
+  // component-updater copies installed in the application directory.
+  SetUpPreinstalledDir(/*with_library=*/true);
+
+  EXPECT_TRUE(PlatformRuntimeComponentInstallerPolicy::
+                  FindInstalledLibraryPathForTesting()
+                      .empty());
+}
+
+TEST_F(PlatformRuntimeComponentInstallerWindowsTest,
+       FindInstalledLibraryPath_ReturnsLatestInstalledVersion) {
+  base::FilePath crx_dir = GetApplicationCrxDir();
+  CreateApplicationDirCopy(crx_dir, "2026.11.23.1");
+  base::FilePath latest_dir = CreateApplicationDirCopy(crx_dir, "2026.11.30.1");
+
+  EXPECT_EQ(PlatformRuntimeComponentInstallerPolicy::
+                FindInstalledLibraryPathForTesting(),
+            GetLibraryPath(latest_dir));
+
+  base::DeletePathRecursively(crx_dir);
+}
+
+TEST_F(PlatformRuntimeComponentInstallerWindowsTest,
+       FindInstalledLibraryPath_MissingLibrary_ReturnsEmpty) {
+  base::FilePath crx_dir = GetApplicationCrxDir();
+  base::FilePath version_dir =
+      CreateApplicationDirCopy(crx_dir, "2026.11.30.1");
+  ASSERT_TRUE(base::DeleteFile(GetLibraryPath(version_dir)));
+
+  EXPECT_TRUE(PlatformRuntimeComponentInstallerPolicy::
+                  FindInstalledLibraryPathForTesting()
+                      .empty());
+
+  base::DeletePathRecursively(crx_dir);
+}
+
 #endif  // BUILDFLAG(IS_WIN)
 
 }  // namespace component_updater

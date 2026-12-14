@@ -77,6 +77,14 @@ void PlatformRuntimeHost::OnComponentReady(const base::FilePath& library_path) {
     return;
   }
 
+  // Early startup discovery and component registration may both report the same
+  // library path. Avoid tearing down a live, in-flight, or retrying service
+  // when the path has not changed.
+  if (library_path == library_path_ &&
+      (service_.is_bound() || retry_timer_.IsRunning())) {
+    return;
+  }
+
   library_path_ = library_path;
   consecutive_failures_ = 0;
   launch_backoff_.Reset();
@@ -86,6 +94,15 @@ void PlatformRuntimeHost::OnComponentReady(const base::FilePath& library_path) {
   runtime_.reset();
   service_.reset();
   Refresh();
+}
+
+void PlatformRuntimeHost::OnInitialComponentFound(
+    const base::FilePath& library_path) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!library_path_.empty()) {
+    return;
+  }
+  OnComponentReady(library_path);
 }
 
 void PlatformRuntimeHost::Refresh() {

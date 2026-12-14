@@ -59,6 +59,7 @@
 #include "chrome/browser/active_use_util.h"
 #include "chrome/browser/browser_features.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/component_updater/platform_runtime_component_installer.h"
 #include "chrome/browser/device_reauth/win/authenticator_win.h"
 #include "chrome/browser/device_reauth/win/device_auth_availability_checker_win.h"
 #include "chrome/browser/first_run/first_run.h"
@@ -733,6 +734,8 @@ void ChromeBrowserMainPartsWin::PreProfileInit() {
         device::SystemGeolocationSourceWin::
             CreateGeolocationSystemPermissionManager());
   }
+
+  component_updater::MaybeLoadInstalledPlatformRuntimeComponent();
 }
 
 void ChromeBrowserMainPartsWin::PostProfileInit(Profile* profile,
