@@ -355,7 +355,10 @@ class BrowserDesktopWindowTreeHostLinuxX11Test : public InProcessBrowserTest {
 // (normal vs maximized). https://crbug.com/40848605, https://crbug.com/40811985
 IN_PROC_BROWSER_TEST_F(BrowserDesktopWindowTreeHostLinuxX11Test,
                        MinimizePreservesFrameHints) {
-  ASSERT_TRUE(views::Widget::IsWindowCompositingSupported());
+  // Without compositing there are no shadow frame extents to preserve.
+  if (!views::Widget::IsWindowCompositingSupported()) {
+    GTEST_SKIP() << "Requires window compositing";
+  }
   auto* connection = x11::Connection::Get();
   auto supported_hints = connection->SetExtraWmSupportedHintsForTesting(
       {connection->GetAtom("_GTK_FRAME_EXTENTS")});
