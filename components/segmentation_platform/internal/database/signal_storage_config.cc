@@ -4,7 +4,10 @@
 
 #include "components/segmentation_platform/internal/database/signal_storage_config.h"
 
+#include <optional>
+
 #include "base/functional/callback_helpers.h"
+#include "base/time/time.h"
 #include "components/segmentation_platform/internal/metadata/metadata_utils.h"
 #include "components/segmentation_platform/public/proto/model_metadata.pb.h"
 
@@ -315,6 +318,23 @@ void SignalStorageConfig::UpdateSignalsForCleanup(
   if (is_dirty) {
     WriteToDB();
   }
+}
+
+std::optional<base::Time> SignalStorageConfig::GetEarliestCollectionStartTime()
+    const {
+  std::optional<base::Time> earliest_time;
+  for (const proto::SignalStorageConfig& signal_config : config_.signals()) {
+    if (signal_config.signal_type() == proto::SignalType::UKM_EVENT ||
+        signal_config.collection_start_time_s() <= 0) {
+      continue;
+    }
+    base::Time collection_start_time = base::Time::FromDeltaSinceWindowsEpoch(
+        base::Seconds(signal_config.collection_start_time_s()));
+    if (!earliest_time.has_value() || collection_start_time < *earliest_time) {
+      earliest_time = collection_start_time;
+    }
+  }
+  return earliest_time;
 }
 
 void SignalStorageConfig::WriteToDB() {

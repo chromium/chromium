@@ -300,13 +300,22 @@ void SignalDatabaseImpl::CompactSamplesForDay(proto::SignalType signal_type,
   TRACE_EVENT("segmentation_platform",
               "SignalDatabaseImpl::CompactSamplesForDay");
   DCHECK(initialized_);
-  // Compact the signals between 00:00:00AM to 23:59:59PM.
-  base::Time day_start_time = day_end_time.UTCMidnight();
+  // Compact the signals between 00:00:00AM to 23:59:59PM. Compaction processes
+  // all signals for the same day consecutively, so cache the computed UTC
+  // midnight to avoid redundant `UTCMidnight()` calendar conversions on every
+  // signal.
+  if (last_compaction_day_end_time_.is_null() ||
+      day_end_time != last_compaction_day_end_time_) {
+    last_compaction_day_end_time_ = day_end_time;
+    last_compaction_day_start_time_ = day_end_time.UTCMidnight();
+  }
+  base::Time day_start_time = last_compaction_day_start_time_;
   SignalKey compact_key(metadata_utils::SignalTypeToSignalKind(signal_type),
                         name_hash, day_end_time, day_start_time);
   database_->LoadKeysAndEntriesWithFilter(
       base::BindRepeating(&FilterKeyBasedOnRange, signal_type, name_hash,
                           day_end_time, day_start_time),
+      leveldb::ReadOptions(), compact_key.GetPrefixInBinary(),
       base::BindOnce(&SignalDatabaseImpl::OnGetSamplesForCompaction,
                      weak_ptr_factory_.GetWeakPtr(), std::move(callback),
                      compact_key.ToBinary()));

@@ -5,6 +5,7 @@
 #ifndef COMPONENTS_SEGMENTATION_PLATFORM_INTERNAL_DATABASE_MOCK_SIGNAL_STORAGE_CONFIG_H_
 #define COMPONENTS_SEGMENTATION_PLATFORM_INTERNAL_DATABASE_MOCK_SIGNAL_STORAGE_CONFIG_H_
 
+#include <optional>
 #include <set>
 #include <tuple>
 #include <utility>
@@ -47,6 +48,11 @@ class MockSignalStorageConfig : public SignalStorageConfig {
               UpdateSignalsForCleanup,
               (const std::vector<CleanupItem>& signals),
               (override));
+
+  MOCK_METHOD(std::optional<base::Time>,
+              GetEarliestCollectionStartTime,
+              (),
+              (const override));
 };
 
 }  // namespace segmentation_platform

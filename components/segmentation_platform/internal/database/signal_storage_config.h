@@ -6,6 +6,7 @@
 #define COMPONENTS_SEGMENTATION_PLATFORM_INTERNAL_DATABASE_SIGNAL_STORAGE_CONFIG_H_
 
 #include <memory>
+#include <optional>
 #include <set>
 #include <utility>
 #include <vector>
@@ -13,6 +14,7 @@
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/time/clock.h"
+#include "base/time/time.h"
 #include "components/leveldb_proto/public/proto_database.h"
 #include "components/segmentation_platform/internal/database/signal_key.h"
 #include "components/segmentation_platform/internal/database/ukm_types.h"
@@ -75,6 +77,11 @@ class SignalStorageConfig {
   // Called to notify that the SignalDatabase entries have been cleaned up. Now
   // it should update the collection start timestamp in the SignalStorageConfig.
   virtual void UpdateSignalsForCleanup(const std::vector<CleanupItem>& signals);
+
+  // Returns the earliest collection start time across all non-UKM signals
+  // tracked in the config, or `std::nullopt` if no signal has a recorded start
+  // time.
+  virtual std::optional<base::Time> GetEarliestCollectionStartTime() const;
 
  private:
   void OnDatabaseInitialized(SuccessCallback callback,

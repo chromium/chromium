@@ -4,8 +4,10 @@
 
 #include "components/segmentation_platform/internal/database/database_maintenance_impl.h"
 
+#include <algorithm>
 #include <deque>
 #include <memory>
+#include <optional>
 #include <ranges>
 #include <set>
 #include <utility>
@@ -223,11 +225,18 @@ void DatabaseMaintenanceImpl::CompactSamples(
   base::Time end_of_day = GetEndOfDayTime(clock_->Now());
   base::Time most_recent_day_to_compact =
       end_of_day - base::Days(kFirstCompactionDay);
-  base::Time ealiest_day_to_compact =
+  base::Time earliest_day_to_compact =
       end_of_day - base::Days(kMaxSignalStorageDays);
+  std::optional<base::Time> earliest_collection_time =
+      storage_service_->signal_storage_config()
+          ->GetEarliestCollectionStartTime();
+  if (earliest_collection_time.has_value()) {
+    earliest_day_to_compact = std::max(
+        earliest_day_to_compact, GetEndOfDayTime(*earliest_collection_time));
+  }
   base::Time compaction_day = most_recent_day_to_compact;
 
-  while (compaction_day >= ealiest_day_to_compact &&
+  while (compaction_day >= earliest_day_to_compact &&
          compaction_day > last_compation_time) {
     for (auto signal_id : signal_ids) {
       storage_service_->signal_database()->CompactSamplesForDay(

@@ -4,6 +4,9 @@
 
 #include "components/segmentation_platform/internal/database/signal_storage_config.h"
 
+#include <optional>
+
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/metrics_hashes.h"
 #include "base/test/mock_callback.h"
@@ -320,6 +323,64 @@ TEST_F(SignalStorageConfigTest, CleanupSignals) {
                 .ToDeltaSinceWindowsEpoch()
                 .InSeconds(),
             ukm_signal1.collection_start_time_s());
+}
+
+// Tests that `GetEarliestCollectionStartTime()` returns `std::nullopt` when the
+// database has no recorded signals.
+TEST_F(SignalStorageConfigTest, GetEarliestCollectionStartTimeEmptyDB) {
+  SetUpDB();
+  signal_storage_config_->InitAndLoad(base::DoNothing());
+  db_->InitStatusCallback(leveldb_proto::Enums::InitStatus::kOK);
+  db_->LoadCallback(true);
+  EXPECT_EQ(std::nullopt,
+            signal_storage_config_->GetEarliestCollectionStartTime());
+}
+
+// Tests that `GetEarliestCollectionStartTime()` ignores UKM signals and zero
+// timestamps and returns the earliest non-UKM signal collection start time.
+TEST_F(SignalStorageConfigTest, GetEarliestCollectionStartTime) {
+  base::Time now = base::Time::Now().UTCMidnight() + base::Hours(12);
+  base::Time day_10_ago = now - base::Days(10);
+  base::Time day_5_ago = now - base::Days(5);
+  base::Time day_2_ago = now - base::Days(2);
+
+  proto::SignalStorageConfigs config;
+
+  // UKM signal with the earliest timestamp should be ignored.
+  proto::SignalStorageConfig* ukm_signal = config.add_signals();
+  ukm_signal->set_name_hash(base::HashMetricName("ukm"));
+  ukm_signal->set_event_hash(base::HashMetricName("event"));
+  ukm_signal->set_signal_type(proto::SignalType::UKM_EVENT);
+  ukm_signal->set_collection_start_time_s(
+      day_10_ago.ToDeltaSinceWindowsEpoch().InSeconds());
+
+  // UMA signal with unset/zero start time should be ignored.
+  proto::SignalStorageConfig* unset_signal = config.add_signals();
+  unset_signal->set_name_hash(base::HashMetricName("unset"));
+  unset_signal->set_signal_type(proto::SignalType::HISTOGRAM_VALUE);
+  unset_signal->set_collection_start_time_s(0);
+
+  // Two valid UMA signals; the older one (5 days ago) should be returned.
+  proto::SignalStorageConfig* newer_uma = config.add_signals();
+  newer_uma->set_name_hash(base::HashMetricName("newer"));
+  newer_uma->set_signal_type(proto::SignalType::USER_ACTION);
+  newer_uma->set_collection_start_time_s(
+      day_2_ago.ToDeltaSinceWindowsEpoch().InSeconds());
+
+  proto::SignalStorageConfig* older_uma = config.add_signals();
+  older_uma->set_name_hash(base::HashMetricName("older"));
+  older_uma->set_signal_type(proto::SignalType::HISTOGRAM_ENUM);
+  older_uma->set_collection_start_time_s(
+      day_5_ago.ToDeltaSinceWindowsEpoch().InSeconds());
+
+  db_entries_.insert({kDatabaseKey, config});
+  SetUpDB();
+  signal_storage_config_->InitAndLoad(base::DoNothing());
+  db_->InitStatusCallback(leveldb_proto::Enums::InitStatus::kOK);
+  db_->LoadCallback(true);
+
+  EXPECT_EQ(day_5_ago,
+            signal_storage_config_->GetEarliestCollectionStartTime());
 }
 
 }  // namespace segmentation_platform

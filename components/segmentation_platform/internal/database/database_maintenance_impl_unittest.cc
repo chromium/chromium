@@ -13,6 +13,7 @@
 #include "base/notreached.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/gmock_callback_support.h"
+#include "base/test/run_until.h"
 #include "base/test/simple_test_clock.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
@@ -195,6 +196,16 @@ class DatabaseMaintenanceImplTest : public testing::Test {
       }
     }
   }
+
+  // Waits until `CompactSamplesDone()` updates
+  // `kSegmentationLastDBCompactionTimePref` from `initial_compaction_time`.
+  void WaitForCompactionUpdate(base::Time initial_compaction_time) {
+    EXPECT_TRUE(base::test::RunUntil([&]() {
+      return prefs_.GetTime(kSegmentationLastDBCompactionTimePref) !=
+             initial_compaction_time;
+    }));
+  }
+
   base::test::TaskEnvironment task_environment_;
 
   std::unique_ptr<Config> config_;
@@ -214,15 +225,70 @@ TEST_F(DatabaseMaintenanceImplTest, ExecuteMaintenanceTasks) {
   TestMaintenanceTasksScheduling(kEarliestCompactionDaysAgo);
   // Kick off all tasks.
   database_maintenance_->ExecuteMaintenanceTasks();
+  WaitForCompactionUpdate(base::Time());
+  EXPECT_EQ(clock_.Now().UTCMidnight() + base::Days(1) - base::Seconds(1) -
+                base::Days(kLatestCompactionDaysAgo),
+            prefs_.GetTime(kSegmentationLastDBCompactionTimePref));
 }
 
 TEST_F(DatabaseMaintenanceImplTest, NoCompactionForDataAlreadyCompacted) {
   // Simulate that a maintenance task has compacted all samples 4 days ago.
+  const base::Time previous_compaction_time =
+      clock_.Now().UTCMidnight() - base::Days(3) - base::Seconds(1);
   prefs_.SetTime(kSegmentationLastDBCompactionTimePref,
-                 clock_.Now().UTCMidnight() - base::Days(3) - base::Seconds(1));
+                 previous_compaction_time);
   TestMaintenanceTasksScheduling(3);
   // Kick off all tasks.
   database_maintenance_->ExecuteMaintenanceTasks();
+  WaitForCompactionUpdate(previous_compaction_time);
+  EXPECT_EQ(clock_.Now().UTCMidnight() + base::Days(1) - base::Seconds(1) -
+                base::Days(kLatestCompactionDaysAgo),
+            prefs_.GetTime(kSegmentationLastDBCompactionTimePref));
+}
+
+// Tests that a fresh profile skips historical compaction while still recording
+// `kSegmentationLastDBCompactionTimePref` as up to date.
+TEST_F(DatabaseMaintenanceImplTest, NoCompactionOnFreshProfile) {
+  clock_.SetNow(base::Time::Now().UTCMidnight() + base::Hours(12));
+  std::vector<SignalData> signal_datas = {
+      {SegmentId::OPTIMIZATION_TARGET_SEGMENTATION_NEW_TAB,
+       SignalType::HISTOGRAM_VALUE, "Foo", base::HashMetricName("Foo"), 44, 1,
+       Aggregation::COUNT, clock_.Now(), true},
+      {SegmentId::OPTIMIZATION_TARGET_SEGMENTATION_SHARE,
+       SignalType::HISTOGRAM_ENUM, "Bar", base::HashMetricName("Bar"), 33, 1,
+       Aggregation::COUNT, clock_.Now(), true},
+  };
+  AddFeatures(signal_datas);
+
+  ON_CALL(*signal_storage_config_, GetEarliestCollectionStartTime())
+      .WillByDefault(Return(clock_.Now()));
+  EXPECT_CALL(*signal_storage_config_, UpdateSignalsForCleanup(_));
+  EXPECT_CALL(*signal_database_, CompactSamplesForDay(_, _, _, _)).Times(0);
+
+  database_maintenance_->ExecuteMaintenanceTasks();
+  WaitForCompactionUpdate(base::Time());
+
+  EXPECT_EQ(clock_.Now().UTCMidnight() + base::Days(1) - base::Seconds(1) -
+                base::Days(kLatestCompactionDaysAgo),
+            prefs_.GetTime(kSegmentationLastDBCompactionTimePref));
+}
+
+// Tests that compaction does not extend earlier than the oldest recorded signal
+// collection start time.
+TEST_F(DatabaseMaintenanceImplTest,
+       CompactionBoundedByEarliestCollectionStartTime) {
+  clock_.SetNow(base::Time::Now().UTCMidnight() + base::Hours(12));
+  ON_CALL(*signal_storage_config_, GetEarliestCollectionStartTime())
+      .WillByDefault(Return(clock_.Now() - base::Days(4)));
+
+  // Even without a prior compaction pref, only days 2..4 should be compacted.
+  TestMaintenanceTasksScheduling(4);
+  database_maintenance_->ExecuteMaintenanceTasks();
+  WaitForCompactionUpdate(base::Time());
+
+  EXPECT_EQ(clock_.Now().UTCMidnight() + base::Days(1) - base::Seconds(1) -
+                base::Days(kLatestCompactionDaysAgo),
+            prefs_.GetTime(kSegmentationLastDBCompactionTimePref));
 }
 
 }  // namespace segmentation_platform

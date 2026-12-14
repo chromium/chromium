@@ -409,4 +409,105 @@ TEST_F(SignalDatabaseImplTest, WriteMultipleSamplesAndRunCompaction) {
   ExpectGetAllSamples(all_cached_samples);
 }
 
+// Tests that `CompactSamplesForDay()` compacts each signal and day
+// independently with prefix filtering and cached `day_start_time`: each call
+// merges two uncompacted entries for that signal and day into one (reducing
+// `db_entries_` from 6 to 3) while preserving all original samples.
+TEST_F(SignalDatabaseImplTest, CompactSamplesForDayMultipleSignalsAndDays) {
+  base::Time day1 =
+      base::Time::Now().UTCMidnight() + base::Hours(8) - base::Days(3);
+  base::Time day2 = day1 + base::Days(1);
+  base::Time end_of_day1 =
+      day1.UTCMidnight() + base::Days(1) - base::Seconds(1);
+  base::Time end_of_day2 = end_of_day1 + base::Days(1);
+
+  SetUpDB();
+
+  constexpr uint64_t kHash1 = 1234;
+  constexpr uint64_t kHash2 = 5678;
+  constexpr proto::SignalType kType = proto::SignalType::HISTOGRAM_VALUE;
+
+  // Write two samples for `kHash1` and two for `kHash2` on `day1`, and two for
+  // `kHash1` on `day2`.
+  test_clock_.SetNow(day1 + base::Hours(1));
+  signal_db_->WriteSample(kType, kHash1, 10, base::DoNothing());
+  db_->UpdateCallback(true);
+  signal_db_->WriteSample(kType, kHash2, 100, base::DoNothing());
+  db_->UpdateCallback(true);
+
+  test_clock_.SetNow(day1 + base::Hours(2));
+  signal_db_->WriteSample(kType, kHash1, 20, base::DoNothing());
+  db_->UpdateCallback(true);
+  signal_db_->WriteSample(kType, kHash2, 200, base::DoNothing());
+  db_->UpdateCallback(true);
+
+  test_clock_.SetNow(day2 + base::Hours(1));
+  signal_db_->WriteSample(kType, kHash1, 30, base::DoNothing());
+  db_->UpdateCallback(true);
+  test_clock_.SetNow(day2 + base::Hours(2));
+  signal_db_->WriteSample(kType, kHash1, 40, base::DoNothing());
+  db_->UpdateCallback(true);
+  EXPECT_EQ(6u, db_entries_.size());
+
+  // Compact both signals on `day1` (reusing cached `day_start_time`). Each
+  // compaction merges two entries into one (6 -> 5 -> 4) without affecting
+  // other signals or days.
+  signal_db_->CompactSamplesForDay(kType, kHash1, end_of_day1,
+                                   base::DoNothing());
+  db_->LoadCallback(true);
+  db_->UpdateCallback(true);
+  EXPECT_EQ(5u, db_entries_.size());
+
+  signal_db_->CompactSamplesForDay(kType, kHash2, end_of_day1,
+                                   base::DoNothing());
+  db_->LoadCallback(true);
+  db_->UpdateCallback(true);
+  EXPECT_EQ(4u, db_entries_.size());
+
+  // Compact `kHash1` on `day2` (invalidating cached `day_start_time`), merging
+  // its two entries into one (4 -> 3).
+  signal_db_->CompactSamplesForDay(kType, kHash1, end_of_day2,
+                                   base::DoNothing());
+  db_->LoadCallback(true);
+  db_->UpdateCallback(true);
+  EXPECT_EQ(3u, db_entries_.size());
+
+  // Expect all six original samples to remain readable for their respective
+  // signal and day ranges after compaction.
+  ExpectGetSamples(kType, kHash1, day1.UTCMidnight(), day2.UTCMidnight(),
+                   {
+                       SignalDatabase::DbEntry{.type = kType,
+                                               .name_hash = kHash1,
+                                               .time = day1 + base::Hours(1),
+                                               .value = 10},
+                       SignalDatabase::DbEntry{.type = kType,
+                                               .name_hash = kHash1,
+                                               .time = day1 + base::Hours(2),
+                                               .value = 20},
+                   });
+  ExpectGetSamples(kType, kHash2, day1.UTCMidnight(), day2.UTCMidnight(),
+                   {
+                       SignalDatabase::DbEntry{.type = kType,
+                                               .name_hash = kHash2,
+                                               .time = day1 + base::Hours(1),
+                                               .value = 100},
+                       SignalDatabase::DbEntry{.type = kType,
+                                               .name_hash = kHash2,
+                                               .time = day1 + base::Hours(2),
+                                               .value = 200},
+                   });
+  ExpectGetSamples(kType, kHash1, day2.UTCMidnight(),
+                   day2.UTCMidnight() + base::Days(1),
+                   {
+                       SignalDatabase::DbEntry{.type = kType,
+                                               .name_hash = kHash1,
+                                               .time = day2 + base::Hours(1),
+                                               .value = 30},
+                       SignalDatabase::DbEntry{.type = kType,
+                                               .name_hash = kHash1,
+                                               .time = day2 + base::Hours(2),
+                                               .value = 40},
+                   });
+}
+
 }  // namespace segmentation_platform

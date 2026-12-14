@@ -62,7 +62,7 @@ class SignalDatabaseImpl : public SignalDatabase {
                      SuccessCallback callback) override;
   void CompactSamplesForDay(proto::SignalType signal_type,
                             uint64_t name_hash,
-                            base::Time time,
+                            base::Time day_end_time,
                             SuccessCallback callback) override;
 
  private:
@@ -106,6 +106,11 @@ class SignalDatabaseImpl : public SignalDatabase {
 
   // Whether or not initialization has been completed.
   bool initialized_{false};
+
+  // Cached UTC midnight for the most recent `day_end_time` passed to
+  // `CompactSamplesForDay()`.
+  base::Time last_compaction_day_end_time_;
+  base::Time last_compaction_day_start_time_;
 
   const bool enable_signal_cache_;
   std::vector<DbEntry> all_signals_;
