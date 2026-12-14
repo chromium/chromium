@@ -856,10 +856,14 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
       sessions::SessionTabHelper::IdForTab(active_tab->GetContents());
   ContextualTask active_task(active_task_id);
   active_task.AddThread(Thread(ThreadType::kAiMode, "thread_1", "Title", 1000));
+  std::vector<SessionID> active_task_tabs = {active_tab_id};
   EXPECT_CALL(*mock_controller_, GetContextualTaskForTab(active_tab_id))
       .WillRepeatedly(Return(active_task));
   EXPECT_CALL(*mock_controller_, GetTabsAssociatedWithTask(active_task_id))
-      .WillRepeatedly(Return(std::vector<SessionID>{active_tab_id}));
+      .WillRepeatedly([&] { return active_task_tabs; });
+  EXPECT_CALL(*mock_controller_,
+              DisassociateTabFromTask(active_task_id, active_tab_id))
+      .WillOnce([&] { active_task_tabs.clear(); });
   tabs::TabInterface* inactive_tab = CreateMockTab();
   SessionID inactive_tab_id =
       sessions::SessionTabHelper::IdForTab(inactive_tab->GetContents());
@@ -1968,16 +1972,17 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
   SessionID active_tab_id =
       sessions::SessionTabHelper::IdForTab(active_tab->GetContents());
 
+  std::vector<SessionID> zero_state_tabs = {active_tab_id};
   EXPECT_CALL(*mock_controller_, GetContextualTaskForTab(active_tab_id))
       .WillRepeatedly(Return(zero_state_task));
   EXPECT_CALL(*mock_controller_,
               GetTabsAssociatedWithTask(zero_state_task.GetTaskId()))
-      .WillRepeatedly(Return(std::vector<SessionID>{active_tab_id}));
+      .WillRepeatedly([&] { return zero_state_tabs; });
 
   EXPECT_CALL(
       *mock_controller_,
       DisassociateTabFromTask(zero_state_task.GetTaskId(), active_tab_id))
-      .Times(1);
+      .WillOnce([&] { zero_state_tabs.clear(); });
 
   coordinator_->Close();
   EXPECT_EQ(0u, GetNumberOfActiveTasksForTesting(zero_state_task.GetTaskId()));

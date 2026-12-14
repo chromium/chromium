@@ -4170,16 +4170,20 @@ TEST_F(ContextualTasksUiServiceTest,
   ui::ScopedUnownedUserData<TabListInterface> tab_list_registration(
       browser.GetUnownedUserDataHost(), mock_tab_list);
 
-  // When kContextualTasksSidePanelTabState is disabled (default), any matching
-  // open tab in the task blocks opening a new tab.
-  EXPECT_FALSE(service_for_nav_->ShouldAllowNewTabOpen(
-      GURL("https://example.com/active"), &browser, task_id));
-  EXPECT_FALSE(service_for_nav_->ShouldAllowNewTabOpen(
-      GURL("https://example.com/background#:~:text=foo"), &browser, task_id));
+  // When kContextualTasksSidePanelTabState is disabled, any matching open tab
+  // in the task blocks opening a new tab.
+  {
+    base::test::ScopedFeatureList disabled_feature_list;
+    disabled_feature_list.InitAndDisableFeature(
+        contextual_tasks::kContextualTasksSidePanelTabState);
+    EXPECT_FALSE(service_for_nav_->ShouldAllowNewTabOpen(
+        GURL("https://example.com/active"), &browser, task_id));
+    EXPECT_FALSE(service_for_nav_->ShouldAllowNewTabOpen(
+        GURL("https://example.com/background#:~:text=foo"), &browser, task_id));
+  }
 
-  base::test::ScopedFeatureList scoped_feature_list(
-      contextual_tasks::kContextualTasksSidePanelTabState);
-
+  // When kContextualTasksSidePanelTabState is enabled (default), only text
+  // fragment citations matching the active tab block opening a new tab.
   // Regular URL without text fragments on active tab allows new tab open.
   EXPECT_TRUE(service_for_nav_->ShouldAllowNewTabOpen(
       GURL("https://example.com/active"), &browser, task_id));

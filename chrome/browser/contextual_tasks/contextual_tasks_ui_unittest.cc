@@ -4265,6 +4265,8 @@ TEST_F(ContextualTasksUiTest, CreateNewThread_Success_WithTaskId) {
       content::WebContentsTester::CreateTestWebContents(profile_, nullptr);
   EXPECT_CALL(mock_panel_controller, GetActiveWebContents())
       .WillRepeatedly(Return(active_web_contents.get()));
+  EXPECT_CALL(mock_panel_controller, GetToolbarWebContents())
+      .WillRepeatedly(Return(embedded_web_contents_.get()));
 
   base::Uuid task_id = base::Uuid::GenerateRandomV4();
   EXPECT_CALL(mock_panel_controller, GetCurrentTask())
@@ -4311,6 +4313,8 @@ TEST_F(ContextualTasksUiTest, CreateNewThread_Success_NoTaskId) {
       content::WebContentsTester::CreateTestWebContents(profile_, nullptr);
   EXPECT_CALL(mock_panel_controller, GetActiveWebContents())
       .WillRepeatedly(Return(active_web_contents.get()));
+  EXPECT_CALL(mock_panel_controller, GetToolbarWebContents())
+      .WillRepeatedly(Return(embedded_web_contents_.get()));
 
   EXPECT_CALL(mock_panel_controller, GetCurrentTask())
       .WillRepeatedly(Return(std::nullopt));
@@ -4354,6 +4358,8 @@ TEST_F(ContextualTasksUiTest,
           "&aep=48"));
   EXPECT_CALL(mock_panel_controller, GetActiveWebContents())
       .WillRepeatedly(Return(active_web_contents.get()));
+  EXPECT_CALL(mock_panel_controller, GetToolbarWebContents())
+      .WillRepeatedly(Return(embedded_web_contents_.get()));
   EXPECT_CALL(mock_panel_controller, GetCurrentTask())
       .WillRepeatedly(Return(std::nullopt));
 
@@ -4387,6 +4393,8 @@ TEST_F(ContextualTasksUiTest,
       ->NavigateAndCommit(GURL("https://www.google.com/search?udm=50&q=test"));
   EXPECT_CALL(mock_panel_controller, GetActiveWebContents())
       .WillRepeatedly(Return(active_web_contents.get()));
+  EXPECT_CALL(mock_panel_controller, GetToolbarWebContents())
+      .WillRepeatedly(Return(embedded_web_contents_.get()));
   EXPECT_CALL(mock_panel_controller, GetCurrentTask())
       .WillRepeatedly(Return(std::nullopt));
 
@@ -4417,6 +4425,8 @@ TEST_F(ContextualTasksUiTest, CreateNewThread_SecondClick_KeepsSourceAndAep) {
           "&aep=48"));
   EXPECT_CALL(mock_panel_controller, GetActiveWebContents())
       .WillRepeatedly(Return(active_web_contents.get()));
+  EXPECT_CALL(mock_panel_controller, GetToolbarWebContents())
+      .WillRepeatedly(Return(embedded_web_contents_.get()));
   EXPECT_CALL(mock_panel_controller, GetCurrentTask())
       .WillRepeatedly(Return(std::nullopt));
   EXPECT_CALL(*service_for_nav_, GetDefaultAiPageUrl())
@@ -4442,6 +4452,8 @@ TEST_F(ContextualTasksUiTest, CreateNewThread_LegacyUI_ClearsThreadTitle) {
       content::WebContentsTester::CreateTestWebContents(profile_, nullptr);
   EXPECT_CALL(mock_panel_controller, GetActiveWebContents())
       .WillRepeatedly(Return(active_web_contents.get()));
+  EXPECT_CALL(mock_panel_controller, GetToolbarWebContents())
+      .WillRepeatedly(Return(embedded_web_contents_.get()));
   EXPECT_CALL(mock_panel_controller, GetCurrentTask())
       .WillRepeatedly(Return(std::nullopt));
   EXPECT_CALL(*service_for_nav_, GetDefaultAiPageUrl())

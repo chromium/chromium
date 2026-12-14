@@ -6732,25 +6732,6 @@
             ]
         }
     ],
-    "ContextualTasksTabAndClickBehavior": [
-        {
-            "platforms": [
-                "chromeos",
-                "linux",
-                "mac",
-                "windows"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "ContextualTasksClobberActiveTab",
-                        "ContextualTasksSidePanelTabState"
-                    ]
-                }
-            ]
-        }
-    ],
     "ContextualTasksUpdatedEntryPoints": [
         {
             "platforms": [
