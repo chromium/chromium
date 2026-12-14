@@ -5,6 +5,7 @@
 import 'chrome://resources/cr_elements/cr_collapse/cr_collapse.js';
 import 'chrome://resources/cr_elements/cr_expand_button/cr_expand_button.js';
 import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
+import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import 'chrome://resources/cr_elements/cr_toast/cr_toast.js';
 import '../controls/settings_toggle_button.js';
 import '../icons.html.js';
@@ -15,6 +16,7 @@ import './on_device_ai_page_entry.js';
 import {PrefService} from '/shared/settings/prefs2/pref_service.js';
 import type {CrCollapseElement} from 'chrome://resources/cr_elements/cr_collapse/cr_collapse.js';
 import type {CrExpandButtonElement} from 'chrome://resources/cr_elements/cr_expand_button/cr_expand_button.js';
+import type {CrIconButtonElement} from 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import type {CrToastElement} from 'chrome://resources/cr_elements/cr_toast/cr_toast.js';
 import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
 import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
@@ -39,6 +41,7 @@ const ON_DEVICE_AI_PREF_KEY = 'synthetic.settings.on_device_ai_enabled';
 
 export interface SettingsOnDeviceAiPageElement {
   $: {
+    feedback: CrIconButtonElement,
     infoCollapse: CrCollapseElement,
     infoExpand: CrExpandButtonElement,
     onDeviceAiToggle: SettingsToggleButtonElement,
@@ -132,6 +135,10 @@ export class SettingsOnDeviceAiPageElement extends
   // SettingsViewMixinLit implementation.
   override focusBackButton() {
     this.shadowRoot.querySelector('settings-subpage')!.focusBackButton();
+  }
+
+  protected onSendFeedbackClick_() {
+    this.onDeviceAiBrowserProxy_.openFeedbackDialog();
   }
 
   protected onSearchTermChanged_(e: CustomEvent<{value: string}>) {

@@ -89,7 +89,7 @@ export function getHtml(this: SettingsAiPageElement) {
 </settings-section>
 <if expr="_google_chrome">
 <settings-section page-title="${this.getOnDeviceAiSectionTitle_()}"
-    show-send-feedback-button
+    ?show-send-feedback-button="${!this.showOnDeviceAiAdvancedSettings_}"
     @send-feedback="${this.onOnDeviceAiSendFeedback_}">
   ${this.showOnDeviceAiAdvancedSettings_ ? html`
     <cr-link-row id="onDeviceAiRow" class="hr"

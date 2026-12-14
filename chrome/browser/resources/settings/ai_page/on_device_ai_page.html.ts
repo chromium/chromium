@@ -11,6 +11,12 @@ export function getHtml(this: SettingsOnDeviceAiPageElement) {
 <settings-subpage page-title="$i18n{onDeviceAiEnabledLabel}"
     route-path="${this.routePath}" search-label="$i18n{onDeviceAiSearch}"
     search-icon="cr:search" @search-term-changed="${this.onSearchTermChanged_}">
+  <cr-icon-button id="feedback" slot="subpage-title-extra"
+      iron-icon="settings:feedback" suppress-rtl-flip
+      aria-label="$i18n{onDeviceAiEnabledLabel}"
+      aria-roledescription="$i18n{sendFeedbackButton}"
+      @click="${this.onSendFeedbackClick_}">
+  </cr-icon-button>
   <settings-toggle-button id="onDeviceAiToggle"
       pref-key="synthetic.settings.on_device_ai_enabled"
       label="$i18n{onDeviceAiCapabilitiesLabel}" aria-show-label

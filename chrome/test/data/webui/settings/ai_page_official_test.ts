@@ -123,6 +123,9 @@ suite('settings ai page official', function() {
         assertEquals(
             loadTimeData.getString('onDeviceAiSectionTitle'),
             getOnDeviceAiSectionTitle());
+        const section = row.closest('settings-section');
+        assertTrue(!!section);
+        assertNull(section.shadowRoot.querySelector('#feedback'));
 
         row.click();
         assertEquals(

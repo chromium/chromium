@@ -696,4 +696,17 @@ suite('OnDeviceAiPage', function() {
         assertEquals(0, getModelEntries().length);
         assertTrue(isVisible(page.shadowRoot.querySelector('#noModels')));
       });
+
+  test('send feedback', async function() {
+    assertTrue(isVisible(page.$.feedback));
+    assertEquals(
+        loadTimeData.getString('onDeviceAiEnabledLabel'),
+        page.$.feedback.getAttribute('aria-label'));
+    assertEquals(
+        loadTimeData.getString('sendFeedbackButton'),
+        page.$.feedback.getAttribute('aria-roledescription'));
+
+    page.$.feedback.click();
+    await testBrowserProxy.whenCalled('openFeedbackDialog');
+  });
 });
