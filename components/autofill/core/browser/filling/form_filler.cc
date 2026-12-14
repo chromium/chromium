@@ -1662,11 +1662,31 @@ FormFiller::GetFieldFillingData(
             return FillingValueAndType(value, field_type);
           },
           [&](const OtpFillData* otp_fill_data) {
-            auto it = otp_fill_data->find(field.global_id());
-            const std::u16string& value =
-                it == otp_fill_data->end() ? u"" : it->second;
-            return FillingValueAndType(value,
-                                       field.Type().GetPasswordManagerType());
+            const std::u16string* value =
+                base::FindOrNull(*otp_fill_data, field.global_id());
+            if (!value) {
+              return FillingValueAndType(u"",
+                                         field.Type().GetPasswordManagerType());
+            }
+            switch (action_persistence) {
+              case mojom::ActionPersistence::kFill:
+                return FillingValueAndType(
+                    *value, field.Type().GetPasswordManagerType());
+              case mojom::ActionPersistence::kPreview:
+                // Mask OTP characters during preview so raw tokens are not
+                // sent to the renderer before user acceptance. Preserve
+                // character length so split multi-field OTP inputs show one
+                // dot per box (unlike fixed-length `GetObfuscatedValue()`),
+                // and return empty for select elements so they are skipped
+                // rather than matched as masked text against `<option>` values.
+                return FillingValueAndType(
+                    field.IsSelectElement()
+                        ? std::u16string()
+                        : std::u16string(value->size(),
+                                         kMidlineEllipsisPlainDot),
+                    field.Type().GetPasswordManagerType());
+            }
+            NOTREACHED();
           }},
       filling_payload.variant);
 
