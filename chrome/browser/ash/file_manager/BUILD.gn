@@ -182,7 +182,6 @@ static_library("file_manager") {
     "//chromeos/constants",
     "//chromeos/dbus/power",
     "//chromeos/resources:strings",
-    "//components/account_id",
     "//components/application_locale_storage",
     "//components/download/public/common:public",
     "//components/pref_registry",
