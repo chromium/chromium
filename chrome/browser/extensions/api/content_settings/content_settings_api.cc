@@ -303,9 +303,16 @@ ContentSettingsContentSettingSetFunction::Run() {
     }
   }
 
-  if (scope == ChromeSettingScope::kIncognitoSessionOnly &&
-      !Profile::FromBrowserContext(browser_context())->HasPrimaryOTRProfile()) {
-    return RespondNow(Error(extension_misc::kIncognitoSessionOnlyErrorMessage));
+  if (scope == ChromeSettingScope::kIncognitoSessionOnly) {
+    Profile* otr_profile =
+        Profile::FromBrowserContext(browser_context())
+            ->GetPrimaryOTRProfile(/*create_if_needed=*/false);
+    // Reject session-only writes once primary OTR shutdown has started, even
+    // while `HasPrimaryOTRProfile()` is still true during delayed teardown.
+    if (!otr_profile || otr_profile->ShutdownStarted()) {
+      return RespondNow(
+          Error(extension_misc::kIncognitoSessionOnlyErrorMessage));
+    }
   }
 
   scoped_refptr<ContentSettingsStore> store =

@@ -5,10 +5,12 @@
 #ifndef EXTENSIONS_BROWSER_API_CONTENT_SETTINGS_CONTENT_SETTINGS_SERVICE_H_
 #define EXTENSIONS_BROWSER_API_CONTENT_SETTINGS_CONTENT_SETTINGS_SERVICE_H_
 
+#include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/scoped_observation.h"
 #include "extensions/browser/api/content_settings/content_settings_store.h"
 #include "extensions/browser/browser_context_keyed_api_factory.h"
+#include "extensions/browser/browser_context_lifetime_observer.h"
 #include "extensions/browser/extension_prefs.h"
 #include "extensions/browser/extension_prefs_observer.h"
 #include "extensions/browser/extension_registry.h"
@@ -20,11 +22,13 @@ static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
 namespace extensions {
 
+class BrowserContextLifetimeTracker;
 class ContentSettingsStore;
 
 // This service hosts a single ContentSettingsStore for the
 // chrome.contentSettings API.
 class ContentSettingsService : public BrowserContextKeyedAPI,
+                               public BrowserContextLifetimeObserver,
                                public ExtensionRegistryObserver,
                                public ExtensionPrefsObserver,
                                public EarlyExtensionPrefsObserver {
@@ -69,6 +73,10 @@ class ContentSettingsService : public BrowserContextKeyedAPI,
   // EarlyExtensionPrefsObserver implementation.
   void OnExtensionPrefsAvailable(ExtensionPrefs* prefs) override;
 
+  // BrowserContextLifetimeObserver implementation.
+  void OnRelatedOffTheRecordBrowserContextDestroyed(
+      content::BrowserContext& off_the_record_context) override;
+
  private:
   friend class BrowserContextKeyedAPIFactory<ContentSettingsService>;
 
@@ -77,6 +85,7 @@ class ContentSettingsService : public BrowserContextKeyedAPI,
   static const char* service_name() { return "ContentSettingsService"; }
 
   scoped_refptr<ContentSettingsStore> content_settings_store_;
+  raw_ptr<BrowserContextLifetimeTracker> browser_context_lifetime_tracker_;
   base::ScopedObservation<ExtensionPrefs, ExtensionPrefsObserver>
       extension_prefs_observation_{this};
   base::ScopedObservation<ExtensionRegistry, ExtensionRegistryObserver>

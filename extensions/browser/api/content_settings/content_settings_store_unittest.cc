@@ -570,6 +570,109 @@ TEST_F(ContentSettingsStoreTest, SetExtensionIncognitoStateNotifications) {
   store()->RemoveObserver(&observer);
 }
 
+// Tests that `ClearAllIncognitoSessionOnlySettings()` clears session-only rules
+// for every extension while leaving regular and persistent incognito rules
+// intact.
+// - Clears rules even when an extension is currently disallowed in incognito or
+//   disabled.
+// - Notifies observers only for enabled, incognito-allowed extensions with
+//   session-only rules, outside the store lock.
+// - A second call sends no notifications and leaves the remaining rules
+//   unchanged, because no session-only rules are left to clear.
+// Regression test for crbug.com/517632791.
+TEST_F(ContentSettingsStoreTest, ClearAllIncognitoSessionOnlySettings) {
+  const GURL url("https://example.com/");
+  const ContentSettingsPattern pattern = ContentSettingsPattern::FromURL(url);
+  const std::string all_scopes_ext("all_scopes_extension");
+  const std::string incognito_disallowed_ext("incognito_disallowed_extension");
+  const std::string no_session_only_ext("no_session_only_rules_extension");
+  const std::string disabled_ext("disabled_extension");
+
+  // Register the extensions and give each one the rules that its name
+  // describes. Every extension except `no_session_only_ext` has a session-only
+  // camera rule.
+  RegisterExtension(all_scopes_ext, /*is_incognito_enabled=*/true);
+  RegisterExtension(incognito_disallowed_ext, /*is_incognito_enabled=*/true);
+  RegisterExtension(no_session_only_ext, /*is_incognito_enabled=*/true);
+  RegisterExtension(disabled_ext, /*is_incognito_enabled=*/true);
+  store()->SetExtensionContentSetting(
+      all_scopes_ext, pattern, pattern, ContentSettingsType::COOKIES,
+      CONTENT_SETTING_ALLOW, ChromeSettingScope::kRegular);
+  store()->SetExtensionContentSetting(
+      all_scopes_ext, pattern, pattern, ContentSettingsType::JAVASCRIPT,
+      CONTENT_SETTING_BLOCK, ChromeSettingScope::kIncognitoPersistent);
+  store()->SetExtensionContentSetting(
+      all_scopes_ext, pattern, pattern, ContentSettingsType::MEDIASTREAM_CAMERA,
+      CONTENT_SETTING_ALLOW, ChromeSettingScope::kIncognitoSessionOnly);
+  store()->SetExtensionContentSetting(
+      incognito_disallowed_ext, pattern, pattern,
+      ContentSettingsType::MEDIASTREAM_CAMERA, CONTENT_SETTING_ALLOW,
+      ChromeSettingScope::kIncognitoSessionOnly);
+  store()->SetExtensionIncognitoState(incognito_disallowed_ext,
+                                      /*is_incognito_enabled=*/false);
+  store()->SetExtensionContentSetting(
+      no_session_only_ext, pattern, pattern, ContentSettingsType::POPUPS,
+      CONTENT_SETTING_BLOCK, ChromeSettingScope::kRegular);
+  store()->SetExtensionContentSetting(
+      no_session_only_ext, pattern, pattern, ContentSettingsType::IMAGES,
+      CONTENT_SETTING_BLOCK, ChromeSettingScope::kIncognitoPersistent);
+  store()->SetExtensionContentSetting(
+      disabled_ext, pattern, pattern, ContentSettingsType::MEDIASTREAM_CAMERA,
+      CONTENT_SETTING_ALLOW, ChromeSettingScope::kIncognitoSessionOnly);
+  store()->SetExtensionState(disabled_ext, /*is_enabled=*/false);
+
+  ::testing::StrictMock<MockContentSettingsStoreObserver> observer;
+  store()->AddObserver(&observer);
+
+  // Expect an incognito notification only for the enabled, incognito-allowed
+  // extension with session-only rules, and re-enter the store from the
+  // callback to ensure `lock_` is free.
+  EXPECT_CALL(observer,
+              OnContentSettingChanged(all_scopes_ext, /*incognito=*/true))
+      .WillOnce([this, &all_scopes_ext] {
+        EXPECT_TRUE(
+            store()
+                ->GetSettingsForExtension(
+                    all_scopes_ext, ChromeSettingScope::kIncognitoSessionOnly)
+                .empty());
+      });
+  store()->ClearAllIncognitoSessionOnlySettings();
+  Mock::VerifyAndClear(&observer);
+
+  // A second call finds no session-only rules left. The strict mock observer
+  // fails the test if this call sends any notification.
+  store()->ClearAllIncognitoSessionOnlySettings();
+  Mock::VerifyAndClear(&observer);
+  store()->RemoveObserver(&observer);
+
+  // After both calls, session-only rules stay gone even after re-enabling
+  // incognito or the extension itself, while regular and persistent incognito
+  // rules remain.
+  store()->SetExtensionIncognitoState(incognito_disallowed_ext,
+                                      /*is_incognito_enabled=*/true);
+  store()->SetExtensionState(disabled_ext, /*is_enabled=*/true);
+  EXPECT_EQ(CONTENT_SETTING_DEFAULT,
+            GetContentSettingFromStore(store(), url, url,
+                                       ContentSettingsType::MEDIASTREAM_CAMERA,
+                                       /*incognito=*/true));
+  EXPECT_EQ(CONTENT_SETTING_ALLOW,
+            GetContentSettingFromStore(store(), url, url,
+                                       ContentSettingsType::COOKIES,
+                                       /*incognito=*/false));
+  EXPECT_EQ(
+      CONTENT_SETTING_BLOCK,
+      GetContentSettingFromStore(store(), url, url, ContentSettingsType::POPUPS,
+                                 /*incognito=*/false));
+  EXPECT_EQ(CONTENT_SETTING_BLOCK,
+            GetContentSettingFromStore(store(), url, url,
+                                       ContentSettingsType::JAVASCRIPT,
+                                       /*incognito=*/true));
+  EXPECT_EQ(
+      CONTENT_SETTING_BLOCK,
+      GetContentSettingFromStore(store(), url, url, ContentSettingsType::IMAGES,
+                                 /*incognito=*/true));
+}
+
 TEST_F(ContentSettingsStoreTest, SetFromList) {
   // Force creation of ContentSettingsRegistry, so that the string to content
   // setting type lookup can succeed.

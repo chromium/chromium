@@ -6,7 +6,9 @@
 
 #include "base/lazy_instance.h"
 #include "base/memory/scoped_refptr.h"
+#include "extensions/browser/browser_context_lifetime_tracker.h"
 #include "extensions/browser/extension_util.h"
+#include "extensions/browser/extensions_browser_client.h"
 #include "extensions/browser/pref_names.h"
 #include "extensions/common/api/types.h"
 #include "extensions/common/extension.h"
@@ -17,11 +19,23 @@ using extensions::api::types::ChromeSettingScope;
 namespace extensions {
 
 ContentSettingsService::ContentSettingsService(content::BrowserContext* context)
-    : content_settings_store_(base::MakeRefCounted<ContentSettingsStore>()) {
+    : content_settings_store_(base::MakeRefCounted<ContentSettingsStore>()),
+      browser_context_lifetime_tracker_(
+          ExtensionsBrowserClient::Get()->GetBrowserContextLifetimeTracker()) {
   extension_registry_observation_.Observe(ExtensionRegistry::Get(context));
+  // `GetBrowserContextLifetimeTracker()` returns null in unit tests using
+  // `TestExtensionsBrowserClient` and in embedders without off-the-record
+  // lifetime tracking. Chrome always provides a tracker.
+  if (browser_context_lifetime_tracker_) {
+    browser_context_lifetime_tracker_->StartObserving(*context, *this);
+  }
 }
 
-ContentSettingsService::~ContentSettingsService() = default;
+ContentSettingsService::~ContentSettingsService() {
+  if (browser_context_lifetime_tracker_) {
+    browser_context_lifetime_tracker_->StopObserving(*this);
+  }
+}
 
 // static
 ContentSettingsService* ContentSettingsService::Get(
@@ -110,6 +124,11 @@ void ContentSettingsService::OnExtensionPrefsWillBeDestroyed(
 
 void ContentSettingsService::OnExtensionPrefsAvailable(ExtensionPrefs* prefs) {
   extension_prefs_observation_.Observe(prefs);
+}
+
+void ContentSettingsService::OnRelatedOffTheRecordBrowserContextDestroyed(
+    content::BrowserContext& off_the_record_context) {
+  content_settings_store_->ClearAllIncognitoSessionOnlySettings();
 }
 
 }  // namespace extensions

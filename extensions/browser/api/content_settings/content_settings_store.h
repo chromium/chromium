@@ -100,6 +100,9 @@ class ContentSettingsStore
       ChromeSettingScope scope,
       ContentSettingsType content_type);
 
+  // Clears all incognito session-only content settings for all extensions.
+  void ClearAllIncognitoSessionOnlySettings();
+
   // Serializes all content settings set by the extension with ID `extension_id`
   // and returns them as a list of Values.
   base::ListValue GetSettingsForExtension(const ExtensionId& extension_id,

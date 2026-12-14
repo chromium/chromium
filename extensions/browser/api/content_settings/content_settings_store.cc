@@ -9,6 +9,7 @@
 #include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/check.h"
 #include "base/check_op.h"
@@ -395,6 +396,33 @@ void ContentSettingsStore::ClearContentSettingsForExtensionAndContentType(
     map->DeleteValues(content_type);
   }
   NotifyOfContentSettingChanged(ext_id, scope != ChromeSettingScope::kRegular);
+}
+
+void ContentSettingsStore::ClearAllIncognitoSessionOnlySettings() {
+  std::vector<ExtensionId> notified_extensions;
+  {
+    // Other threads can read this store. `lock_` protects the list of
+    // extension entries. Each entry's rule map has its own lock, which a
+    // `RuleIterator` from `GetRuleIterator()` keeps while a caller reads the
+    // rules. Taking both locks makes sure that no reader sees the list or a
+    // rule map while it changes.
+    base::AutoLock lock(lock_);
+    for (const auto& entry : entries_) {
+      base::AutoLock map_lock(entry->incognito_session_only_settings.GetLock());
+      if (entry->incognito_session_only_settings.empty()) {
+        continue;
+      }
+      entry->incognito_session_only_settings.clear();
+      // Clear rules for all entries, but notify observers only when the
+      // extension's incognito rules were active and effective rules changed.
+      if (entry->enabled && entry->incognito_enabled) {
+        notified_extensions.push_back(entry->id);
+      }
+    }
+  }
+  for (const ExtensionId& ext_id : notified_extensions) {
+    NotifyOfContentSettingChanged(ext_id, /*incognito=*/true);
+  }
 }
 
 base::ListValue ContentSettingsStore::GetSettingsForExtension(

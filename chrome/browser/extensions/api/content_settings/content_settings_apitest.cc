@@ -10,14 +10,17 @@
 
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/path_service.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -33,6 +36,7 @@
 #include "chrome/browser/profiles/keep_alive/profile_keep_alive_types.h"
 #include "chrome/browser/profiles/keep_alive/scoped_profile_keep_alive.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/profiles/profile_observer.h"
 #include "chrome/common/chrome_paths.h"
 #include "chrome/common/chrome_switches.h"
 #include "components/content_settings/core/browser/content_settings_uma_util.h"
@@ -51,6 +55,9 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_utils.h"
+#include "extensions/browser/api/content_settings/content_settings_service.h"
+#include "extensions/browser/api/content_settings/content_settings_store.h"
+#include "extensions/browser/api_test_utils.h"
 #include "extensions/browser/background_script_executor.h"
 #include "extensions/browser/extension_host.h"
 #include "extensions/browser/extension_registrar.h"
@@ -60,6 +67,8 @@
 #include "extensions/browser/service_worker/service_worker_test_utils.h"
 #include "extensions/browser/service_worker/worker_id.h"
 #include "extensions/browser/test_extension_registry_observer.h"
+#include "extensions/common/api/types.h"
+#include "extensions/common/constants.h"
 #include "extensions/common/extension_features.h"
 #include "extensions/common/extension_id.h"
 #include "extensions/test/extension_test_message_listener.h"
@@ -475,11 +484,12 @@ class ExtensionContentSettingsIncognitoApiTest
                          {.allow_in_incognito = true});
   }
 
-  // Sets a camera allow rule with `scope` for `primary_pattern` from
-  // `extension_id`'s background service worker.
-  void SetCameraAllowSetting(const ExtensionId& extension_id,
-                             std::string_view primary_pattern,
-                             std::string_view scope) {
+  // Attempts to set a camera allow rule with `scope` for `primary_pattern`
+  // from `extension_id`'s background service worker and returns `"ok"` on
+  // success or `chrome.runtime.lastError.message` on failure.
+  base::Value TrySetCameraAllowSetting(const ExtensionId& extension_id,
+                                       std::string_view primary_pattern,
+                                       std::string_view scope) {
     std::string script = content::JsReplace(
         R"(chrome.contentSettings.camera.set({
              primaryPattern: $1,
@@ -491,14 +501,19 @@ class ExtensionContentSettingsIncognitoApiTest
                                           : 'ok');
            });)",
         primary_pattern, scope);
-    base::Value result;
-    {
-      SCOPED_TRACE("Waiting for extension to set camera rule");
-      result = BackgroundScriptExecutor::ExecuteScript(
-          profile(), extension_id, script,
-          BackgroundScriptExecutor::ResultCapture::kSendScriptResult);
-    }
-    ASSERT_EQ("ok", result);
+    SCOPED_TRACE("Waiting for extension to set camera rule");
+    return BackgroundScriptExecutor::ExecuteScript(
+        profile(), extension_id, script,
+        BackgroundScriptExecutor::ResultCapture::kSendScriptResult);
+  }
+
+  // Sets a camera allow rule with `scope` for `primary_pattern` from
+  // `extension_id`'s background service worker.
+  void SetCameraAllowSetting(const ExtensionId& extension_id,
+                             std::string_view primary_pattern,
+                             std::string_view scope) {
+    ASSERT_EQ("ok",
+              TrySetCameraAllowSetting(extension_id, primary_pattern, scope));
   }
 
   // Updates whether `extension_id` is allowed in incognito and waits for the
@@ -622,8 +637,9 @@ IN_PROC_BROWSER_TEST_F(
                              GURL("https://incognito-profile.example/")));
 }
 
-// Tests whether an extension's incognito session-only camera setting still
-// applies in a new incognito session after the previous one ends.
+// Tests that an extension's incognito session-only camera setting does not
+// apply in a new incognito session after the previous one ends.
+// Regression test for crbug.com/517632791.
 IN_PROC_BROWSER_TEST_F(
     ExtensionContentSettingsIncognitoApiTest,
     IncognitoSessionOnlyCameraSettingAfterIncognitoSessionEnds) {
@@ -665,11 +681,123 @@ IN_PROC_BROWSER_TEST_F(
   otr_profile = profile()->GetPrimaryOTRProfile(/*create_if_needed=*/false);
   ASSERT_TRUE(otr_profile);
 
-  // Currently session-only rules in `ContentSettingsStore` are not cleared
-  // when the incognito profile is destroyed, so the rule still applies.
-  EXPECT_EQ(CONTENT_SETTING_ALLOW,
+  // Session-only rules in `ContentSettingsStore` are cleared when the incognito
+  // profile is destroyed, so the new session falls back to the default ask
+  // value.
+  EXPECT_EQ(CONTENT_SETTING_ASK,
             GetCameraSetting(otr_profile,
                              GURL("https://first-incognito-session.example/")));
+}
+
+// Runs `callback` when the observed profile starts shutting down, while the
+// profile still exists.
+class ProfileWillBeDestroyedObserver : public ProfileObserver {
+ public:
+  ProfileWillBeDestroyedObserver(Profile* profile,
+                                 base::OnceCallback<void(Profile*)> callback)
+      : callback_(std::move(callback)) {
+    observation_.Observe(profile);
+  }
+  ProfileWillBeDestroyedObserver(const ProfileWillBeDestroyedObserver&) =
+      delete;
+  ProfileWillBeDestroyedObserver& operator=(
+      const ProfileWillBeDestroyedObserver&) = delete;
+  ~ProfileWillBeDestroyedObserver() override = default;
+
+  // `ProfileObserver`:
+  void OnProfileWillBeDestroyed(Profile* profile) override {
+    // Stop observing now, because `profile` is destroyed soon after this
+    // notification.
+    observation_.Reset();
+    std::move(callback_).Run(profile);
+  }
+
+ private:
+  base::OnceCallback<void(Profile*)> callback_;
+  base::ScopedObservation<Profile, ProfileObserver> observation_{this};
+};
+
+// Tests that `incognito_session_only` writes are rejected when no incognito
+// session is open or once the incognito session starts shutting down, even
+// while the incognito profile still exists.
+// Regression test for crbug.com/517632791.
+IN_PROC_BROWSER_TEST_F(
+    ExtensionContentSettingsIncognitoApiTest,
+    IncognitoSessionOnlyCameraSettingRejectedDuringShutdown) {
+  // Load an extension allowed in incognito; writing before an incognito
+  // session opens fails.
+  const Extension* extension = LoadIncognitoContentSettingsExtension();
+  ASSERT_TRUE(extension);
+  const ExtensionId extension_id = extension->id();
+  EXPECT_EQ(extension_misc::kIncognitoSessionOnlyErrorMessage,
+            TrySetCameraAllowSetting(extension_id,
+                                     "https://incognito-profile.example/*",
+                                     "incognito_session_only"));
+
+  // Open an incognito session.
+  content::WebContents* otr_contents =
+      PlatformOpenURLOffTheRecord(profile(), GURL("about:blank"));
+  ASSERT_TRUE(otr_contents);
+  Profile* otr_profile =
+      profile()->GetPrimaryOTRProfile(/*create_if_needed=*/false);
+  ASSERT_TRUE(otr_profile);
+
+  // When the incognito session starts shutting down, try to write an
+  // incognito session-only rule while the incognito profile still exists.
+  // The `set` function runs directly because the write must happen inside
+  // this notification, before the profile is destroyed. The function responds
+  // synchronously, so no nested run loop runs here.
+  static constexpr char kSetCameraAllowArgs[] = R"(["media-stream-camera", {
+    "primaryPattern": "https://incognito-profile.example/*",
+    "setting": "allow",
+    "scope": "incognito_session_only"
+  }])";
+  bool had_primary_otr_profile = false;
+  bool shutdown_started = false;
+  std::string shutdown_write_error;
+  ProfileWillBeDestroyedObserver shutdown_observer(
+      otr_profile, base::BindLambdaForTesting([&](Profile* shutting_down) {
+        had_primary_otr_profile = profile()->HasPrimaryOTRProfile();
+        shutdown_started = shutting_down->ShutdownStarted();
+        auto function =
+            base::MakeRefCounted<ContentSettingsContentSettingSetFunction>();
+        function->set_extension(extension);
+        shutdown_write_error = api_test_utils::RunFunctionAndReturnError(
+            function, kSetCameraAllowArgs, profile());
+      }));
+
+  // Close the incognito tab to end the incognito session and wait for the
+  // primary off-the-record profile to be destroyed.
+  otr_profile = nullptr;
+  CloseTabForWebContents(otr_contents);
+  otr_contents = nullptr;
+  {
+    SCOPED_TRACE("Waiting for incognito profile destruction");
+    ASSERT_TRUE(base::test::RunUntil(
+        [&] { return !profile()->HasPrimaryOTRProfile(); }));
+  }
+
+  // The write ran during shutdown while the incognito profile still existed,
+  // and it failed instead of persisting after the session-end cleanup.
+  ASSERT_TRUE(had_primary_otr_profile);
+  ASSERT_TRUE(shutdown_started);
+  EXPECT_EQ(extension_misc::kIncognitoSessionOnlyErrorMessage,
+            shutdown_write_error);
+  EXPECT_TRUE(ContentSettingsService::Get(profile())
+                  ->content_settings_store()
+                  ->GetSettingsForExtension(
+                      extension_id,
+                      api::types::ChromeSettingScope::kIncognitoSessionOnly)
+                  .empty());
+
+  // A new incognito session starts without the rule.
+  otr_contents = PlatformOpenURLOffTheRecord(profile(), GURL("about:blank"));
+  ASSERT_TRUE(otr_contents);
+  otr_profile = profile()->GetPrimaryOTRProfile(/*create_if_needed=*/false);
+  ASSERT_TRUE(otr_profile);
+  EXPECT_EQ(CONTENT_SETTING_ASK,
+            GetCameraSetting(otr_profile,
+                             GURL("https://incognito-profile.example/")));
 }
 
 }  // namespace
