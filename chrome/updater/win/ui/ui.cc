@@ -437,10 +437,6 @@ bool OmahaWnd::OnComplete() {
 
 void OmahaWnd::SetControlAttributes(int control_id,
                                     const ControlAttributes& attributes) {
-  if (attributes.is_ignore_entry) {
-    return;
-  }
-
   HWND ctl = ::GetDlgItem(hwnd(), control_id);
   CHECK(ctl);
   ::ShowWindow(ctl, attributes.is_visible ? SW_SHOW : SW_HIDE);
@@ -475,9 +471,10 @@ HRESULT OmahaWnd::EnableSystemCloseButton(bool enable) {
 }
 
 HRESULT InitializeCommonControls(DWORD control_classes) {
-  INITCOMMONCONTROLSEX init_ctrls = {sizeof(INITCOMMONCONTROLSEX), 0};
-  CHECK_EQ(init_ctrls.dwSize, sizeof(init_ctrls));
-  init_ctrls.dwICC = control_classes;
+  INITCOMMONCONTROLSEX init_ctrls = {
+      .dwSize = sizeof(INITCOMMONCONTROLSEX),
+      .dwICC = control_classes,
+  };
   if (!::InitCommonControlsEx(&init_ctrls)) {
     const DWORD error = ::GetLastError();
     if (error != ERROR_CLASS_ALREADY_EXISTS) {

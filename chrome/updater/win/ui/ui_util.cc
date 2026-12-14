@@ -143,6 +143,21 @@ class ScopedSelectObject {
   const HGDIOBJ old_object_;
 };
 
+// Returns a `BI_RGB` `BITMAPINFO` for non-palettized formats (16, 24, or
+// 32bpp). Palettized formats need more than `BITMAPINFO`'s single `RGBQUAD`.
+template <WORD kBitCount>
+BITMAPINFO MakeBitmapInfo(LONG width, LONG height) {
+  static_assert(kBitCount == 16 || kBitCount == 24 || kBitCount == 32);
+  return {.bmiHeader = {
+              .biSize = sizeof(BITMAPINFOHEADER),
+              .biWidth = width,
+              .biHeight = height,
+              .biPlanes = 1,
+              .biBitCount = kBitCount,
+              .biCompression = BI_RGB,
+          }};
+}
+
 // Extracts the alpha channel from `icon` scaled to `width x height`.
 // If `icon` is a 32bpp icon with per-pixel alpha, extracts per-pixel alpha
 // from its color bitmap. Otherwise, falls back to querying the 1bpp AND mask
@@ -181,13 +196,8 @@ std::vector<uint8_t> GetIconAlphaChannel(HDC hdc,
         const int bm_width = static_cast<int>(bm.bmWidth);
         const int bm_height = static_cast<int>(bm.bmHeight);
 
-        BITMAPINFO bi32 = {};
-        bi32.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-        bi32.bmiHeader.biWidth = bm_width;
-        bi32.bmiHeader.biHeight = -bm_height;  // top-down
-        bi32.bmiHeader.biPlanes = 1;
-        bi32.bmiHeader.biBitCount = 32;
-        bi32.bmiHeader.biCompression = BI_RGB;
+        // Top-down 32bpp DIB.
+        BITMAPINFO bi32 = MakeBitmapInfo<32>(bm_width, -bm_height);
 
         std::vector<uint32_t> pixels(static_cast<size_t>(bm_width) * bm_height);
         if (::GetDIBits(dc, color_bmp.get(), 0, bm_height, pixels.data(),
@@ -229,13 +239,8 @@ std::vector<uint8_t> GetIconAlphaChannel(HDC hdc,
   // Query the 1bpp AND mask using DI_MASK. In Windows icon AND masks,
   // 0 (black) represents opaque pixels (alpha = 255) and non-zero
   // (white 0x00FFFFFF) represents transparent pixels (alpha = 0).
-  BITMAPINFO mask_bi = {};
-  mask_bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  mask_bi.bmiHeader.biWidth = width;
-  mask_bi.bmiHeader.biHeight = -height;  // top-down
-  mask_bi.bmiHeader.biPlanes = 1;
-  mask_bi.bmiHeader.biBitCount = 32;
-  mask_bi.bmiHeader.biCompression = BI_RGB;
+  // Top-down 32bpp DIB.
+  BITMAPINFO mask_bi = MakeBitmapInfo<32>(width, -height);
 
   void* mask_bits = nullptr;
   base::win::ScopedGDIObject<HBITMAP> mask_dib(::CreateDIBSection(
@@ -301,13 +306,8 @@ base::win::ScopedGDIObject<HICON> Create32bppAlphaIcon(
     return {};
   }
 
-  BITMAPINFO bi32 = {};
-  bi32.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  bi32.bmiHeader.biWidth = bm_width;
-  bi32.bmiHeader.biHeight = -bm_height;  // top-down
-  bi32.bmiHeader.biPlanes = 1;
-  bi32.bmiHeader.biBitCount = 32;
-  bi32.bmiHeader.biCompression = BI_RGB;
+  // Top-down 32bpp DIB.
+  BITMAPINFO bi32 = MakeBitmapInfo<32>(bm_width, -bm_height);
 
   std::vector<uint32_t> src_pixels(static_cast<size_t>(bm_width) * bm_height);
   if (::GetDIBits(hdc, bitmap, 0, bm_height, src_pixels.data(), &bi32,
@@ -363,19 +363,20 @@ base::win::ScopedGDIObject<HICON> Create32bppAlphaIcon(
   const int badge_x = badge_rect.left;
   const int badge_y = badge_rect.top;
 
-  BITMAPV5HEADER v5 = {};
-  v5.bV5Size = sizeof(BITMAPV5HEADER);
-  v5.bV5Width = target_w;
-  v5.bV5Height = -target_h;  // top-down
-  v5.bV5Planes = 1;
-  v5.bV5BitCount = 32;
-  v5.bV5Compression = BI_RGB;
-  v5.bV5RedMask = 0x00FF0000;
-  v5.bV5GreenMask = 0x0000FF00;
-  v5.bV5BlueMask = 0x000000FF;
-  v5.bV5AlphaMask = 0xFF000000;
-  v5.bV5CSType = LCS_WINDOWS_COLOR_SPACE;
-  v5.bV5Intent = LCS_GM_IMAGES;
+  BITMAPV5HEADER v5 = {
+      .bV5Size = sizeof(BITMAPV5HEADER),
+      .bV5Width = target_w,
+      .bV5Height = -target_h,  // top-down
+      .bV5Planes = 1,
+      .bV5BitCount = 32,
+      .bV5Compression = BI_RGB,
+      .bV5RedMask = 0x00FF0000,
+      .bV5GreenMask = 0x0000FF00,
+      .bV5BlueMask = 0x000000FF,
+      .bV5AlphaMask = 0xFF000000,
+      .bV5CSType = LCS_WINDOWS_COLOR_SPACE,
+      .bV5Intent = LCS_GM_IMAGES,
+  };
 
   void* v5_bits = nullptr;
   base::win::ScopedGDIObject<HBITMAP> color_bmp(
@@ -516,10 +517,11 @@ base::win::ScopedGDIObject<HICON> Create32bppAlphaIcon(
     return {};
   }
 
-  ICONINFO icon_info = {};
-  icon_info.fIcon = TRUE;
-  icon_info.hbmMask = mask_bmp.get();
-  icon_info.hbmColor = color_bmp.get();
+  ICONINFO icon_info = {
+      .fIcon = TRUE,
+      .hbmMask = mask_bmp.get(),
+      .hbmColor = color_bmp.get(),
+  };
   return base::win::ScopedGDIObject<HICON>(::CreateIconIndirect(&icon_info));
 }
 
@@ -550,13 +552,7 @@ base::win::ScopedGDIObject<HICON> CreateColorKeyedIcon(
     return {};
   }
 
-  BITMAPINFO bi = {};
-  bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  bi.bmiHeader.biWidth = target_w;
-  bi.bmiHeader.biHeight = target_h;
-  bi.bmiHeader.biPlanes = 1;
-  bi.bmiHeader.biBitCount = 24;
-  bi.bmiHeader.biCompression = BI_RGB;
+  BITMAPINFO bi = MakeBitmapInfo<24>(target_w, target_h);
 
   void* color_bits_ptr = nullptr;
   base::win::ScopedGDIObject<HBITMAP> color_bmp(::CreateDIBSection(
@@ -785,10 +781,11 @@ base::win::ScopedGDIObject<HICON> CreateColorKeyedIcon(
     return {};
   }
 
-  ICONINFO icon_info = {};
-  icon_info.fIcon = TRUE;
-  icon_info.hbmMask = mask_bmp.get();
-  icon_info.hbmColor = color_bmp.get();
+  ICONINFO icon_info = {
+      .fIcon = TRUE,
+      .hbmMask = mask_bmp.get(),
+      .hbmColor = color_bmp.get(),
+  };
   base::win::ScopedGDIObject<HICON> icon(::CreateIconIndirect(&icon_info));
   if (!icon.is_valid()) {
     VLOG(1) << __func__ << ": CreateIconIndirect failed";
@@ -815,10 +812,11 @@ bool FindProcessWindows(uint32_t process_id,
                         std::vector<HWND>* windows) {
   CHECK(windows);
   windows->clear();
-  FindProcessWindowsRecord enum_record = {0};
-  enum_record.process_id = process_id;
-  enum_record.window_flags = window_flags;
-  enum_record.windows = windows;
+  FindProcessWindowsRecord enum_record = {
+      .process_id = process_id,
+      .window_flags = window_flags,
+      .windows = windows,
+  };
   ::EnumWindows(FindProcessWindowsEnumProc,
                 reinterpret_cast<LPARAM>(&enum_record));
   const size_t num_windows = enum_record.windows->size();

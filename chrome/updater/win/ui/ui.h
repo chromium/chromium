@@ -35,6 +35,15 @@ class OmahaWndEvents {
   virtual void DoExit() = 0;
 };
 
+// Dialog control attributes applied by `OmahaWnd::SetControlAttributes()`.
+// `is_default` takes effect only when `is_button` is also true.
+struct ControlAttributes {
+  const bool is_visible = false;
+  const bool is_enabled = false;
+  const bool is_button = false;
+  const bool is_default = false;
+};
+
 // Implements the UI progress window.
 class OmahaWnd : public DialogImpl,
                  public OwnerDrawTitleBar,
@@ -75,14 +84,6 @@ class OmahaWnd : public DialogImpl,
   CR_END_MSG_MAP()
 
  protected:
-  struct ControlAttributes {
-    const bool is_ignore_entry = false;
-    const bool is_visible = false;
-    const bool is_enabled = false;
-    const bool is_button = false;
-    const bool is_default = false;
-  };
-
   OmahaWnd(int dialog_id,
            MessageLoop* message_loop,
            HWND parent,
@@ -154,17 +155,22 @@ class OmahaWnd : public DialogImpl,
   }
 
   static constexpr ControlAttributes kVisibleTextAttributes = {
-      false, true, true, false, false};
+      .is_visible = true,
+      .is_enabled = true};
   static constexpr ControlAttributes kDefaultActiveButtonAttributes = {
-      false, true, true, true, true};
-  static constexpr ControlAttributes kDisabledButtonAttributes = {
-      false, false, false, true, false};
+      .is_visible = true,
+      .is_enabled = true,
+      .is_button = true,
+      .is_default = true};
+  static constexpr ControlAttributes kDisabledButtonAttributes = {.is_button =
+                                                                      true};
   static constexpr ControlAttributes kNonDefaultActiveButtonAttributes = {
-      false, true, true, true, false};
-  static constexpr ControlAttributes kVisibleImageAttributes = {
-      false, true, false, false, false};
-  static constexpr ControlAttributes kDisabledNonButtonAttributes = {
-      false, false, false, false, false};
+      .is_visible = true,
+      .is_enabled = true,
+      .is_button = true};
+  static constexpr ControlAttributes kVisibleImageAttributes = {.is_visible =
+                                                                    true};
+  static constexpr ControlAttributes kDisabledNonButtonAttributes = {};
 
  private:
   void MaybeRequestExitProcess();

@@ -104,9 +104,9 @@ LanguageInfo GetLanguageInfo(const std::wstring& lang) {
   // Keep this list in sync when adding embedded RTL translations.
   static constexpr std::wstring_view kRtlTranslations[] = {L"ar", L"fa", L"iw",
                                                            L"ur"};
-  return {translation,
-          std::string(selector.selected_translation().tag_string()),
-          std::ranges::contains(kRtlTranslations, translation)};
+  return {.translation = translation,
+          .language = std::string(selector.selected_translation().tag_string()),
+          .is_rtl = std::ranges::contains(kRtlTranslations, translation)};
 }
 
 std::wstring GetLocalizedStringF(unsigned int base_message_id,

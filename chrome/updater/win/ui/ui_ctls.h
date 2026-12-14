@@ -6,247 +6,255 @@
 #define CHROME_UPDATER_WIN_UI_UI_CTLS_H_
 
 #include "chrome/updater/win/ui/progress_wnd.h"
+#include "chrome/updater/win/ui/resources/resources.grh"
+#include "chrome/updater/win/ui/ui.h"
 
 namespace updater::ui {
 
 inline constexpr ProgressWnd::ControlState ProgressWnd::ctls_[] = {
-    // The struct values are:
-    // is_ignore_entry, is_visible, is_enabled, is_button, is_default
     {
         IDC_PROGRESS,
         {
-            {{false, true, false, false, false},   // STATE_INIT
-             {false, true, false, false, false},   // STATE_CHECKING_FOR_UPDATE
-             {false, true, false, false, false},   // STATE_WAITING_TO_DOWNLOAD
-             {false, true, false, false, false},   // STATE_DOWNLOADING
-             {false, true, false, false, false},   // STATE_WAITING_TO_INSTALL
-             {false, true, false, false, false},   // STATE_INSTALLING
-             {false, false, false, false, false},  // STATE_PAUSED
-             {false, false, false, false, false},  // STATE_COMPLETE_SUCCESS
-             {false, false, false, false, false},  // STATE_COMPLETE_ERROR
-             {false, false, false, false,
-              false},  // STATE_COMPLETE_RESTART_BROWSER
-             {false, false, false, false,
-              false},  // COMPLETE_RESTART_ALL_BROWSERS
-             {false, false, false, false, false},   // STATE_COMPLETE_REBOOT
-             {false, false, false, false, false}},  // STATE_END
+            {{.is_visible = true},  // STATE_INIT
+             {.is_visible = true},  // STATE_CHECKING_FOR_UPDATE
+             {.is_visible = true},  // STATE_WAITING_TO_DOWNLOAD
+             {.is_visible = true},  // STATE_DOWNLOADING
+             {.is_visible = true},  // STATE_WAITING_TO_INSTALL
+             {.is_visible = true},  // STATE_INSTALLING
+             {},                    // STATE_PAUSED
+             {},                    // STATE_COMPLETE_SUCCESS
+             {},                    // STATE_COMPLETE_ERROR
+             {},                    // STATE_COMPLETE_RESTART_BROWSER
+             {},                    // STATE_COMPLETE_RESTART_ALL_BROWSERS
+             {},                    // STATE_COMPLETE_REBOOT
+             {}},                   // STATE_END
         },
     },
     {
         IDC_PAUSE_RESUME_TEXT,
         {
-            {{false, false, false, false, false},  // STATE_INIT
-             {false, false, false, false, false},  // STATE_CHECKING_FOR_UPDATE
-             {false, false, false, false, false},  // STATE_WAITING_TO_DOWNLOAD
-             {false, false, true, false, false},   // STATE_DOWNLOADING
-             {false, false, false, false, false},  // STATE_WAITING_TO_INSTALL
-             {false, false, false, false, false},  // STATE_INSTALLING
-             {false, false, true, false, false},   // STATE_PAUSED
-             {false, false, false, false, false},  // STATE_COMPLETE_SUCCESS
-             {false, false, false, false, false},  // STATE_COMPLETE_ERROR
-             {false, false, false, false,
-              false},  // STATE_COMPLETE_RESTART_BROWSER
-             {false, false, false, false,
-              false},  // COMPLETE_RESTART_ALL_BROWSERS
-             {false, false, false, false, false},   // STATE_COMPLETE_REBOOT
-             {false, false, false, false, false}},  // STATE_END
+            {{},                    // STATE_INIT
+             {},                    // STATE_CHECKING_FOR_UPDATE
+             {},                    // STATE_WAITING_TO_DOWNLOAD
+             {.is_enabled = true},  // STATE_DOWNLOADING
+             {},                    // STATE_WAITING_TO_INSTALL
+             {},                    // STATE_INSTALLING
+             {.is_enabled = true},  // STATE_PAUSED
+             {},                    // STATE_COMPLETE_SUCCESS
+             {},                    // STATE_COMPLETE_ERROR
+             {},                    // STATE_COMPLETE_RESTART_BROWSER
+             {},                    // STATE_COMPLETE_RESTART_ALL_BROWSERS
+             {},                    // STATE_COMPLETE_REBOOT
+             {}},                   // STATE_END
         },
     },
     {
         IDC_INFO_TEXT,
         {
-            {{false, false, false, false, false},  // STATE_INIT
-             {false, false, false, false, false},  // STATE_CHECKING_FOR_UPDATE
-             {false, false, false, false, false},  // STATE_WAITING_TO_DOWNLOAD
-             {false, false, true, false, false},   // STATE_DOWNLOADING
-             {false, false, false, false, false},  // STATE_WAITING_TO_INSTALL
-             {false, false, false, false, false},  // STATE_INSTALLING
-             {false, false, false, false, false},  // STATE_PAUSED
-             {false, false, false, false, false},  // STATE_COMPLETE_SUCCESS
-             {false, false, false, false, false},  // STATE_COMPLETE_ERROR
-             {false, false, false, false,
-              false},  // STATE_COMPLETE_RESTART_BROWSER
-             {false, false, false, false,
-              false},  // COMPLETE_RESTART_ALL_BROWSERS
-             {false, false, false, false, false},   // STATE_COMPLETE_REBOOT
-             {false, false, false, false, false}},  // STATE_END
+            {{},                    // STATE_INIT
+             {},                    // STATE_CHECKING_FOR_UPDATE
+             {},                    // STATE_WAITING_TO_DOWNLOAD
+             {.is_enabled = true},  // STATE_DOWNLOADING
+             {},                    // STATE_WAITING_TO_INSTALL
+             {},                    // STATE_INSTALLING
+             {},                    // STATE_PAUSED
+             {},                    // STATE_COMPLETE_SUCCESS
+             {},                    // STATE_COMPLETE_ERROR
+             {},                    // STATE_COMPLETE_RESTART_BROWSER
+             {},                    // STATE_COMPLETE_RESTART_ALL_BROWSERS
+             {},                    // STATE_COMPLETE_REBOOT
+             {}},                   // STATE_END
         },
     },
     {
         IDC_INSTALLER_STATE_TEXT,
         {
-            {{false, true, true, false, false},    // STATE_INIT
-             {false, true, true, false, false},    // STATE_CHECKING_FOR_UPDATE
-             {false, true, true, false, false},    // STATE_WAITING_TO_DOWNLOAD
-             {false, true, true, false, false},    // STATE_DOWNLOADING
-             {false, true, true, false, false},    // STATE_WAITING_TO_INSTALL
-             {false, true, true, false, false},    // STATE_INSTALLING
-             {false, true, true, false, false},    // STATE_PAUSED
-             {false, false, false, false, false},  // STATE_COMPLETE_SUCCESS
-             {false, false, false, false, false},  // STATE_COMPLETE_ERROR
-             {false, false, false, false,
-              false},  // STATE_COMPLETE_RESTART_BROWSER
-             {false, false, false, false,
-              false},  // COMPLETE_RESTART_ALL_BROWSERS
-             {false, false, false, false, false},   // STATE_COMPLETE_REBOOT
-             {false, false, false, false, false}},  // STATE_END
+            {{.is_visible = true, .is_enabled = true},  // STATE_INIT
+             {.is_visible = true,
+              .is_enabled = true},  // STATE_CHECKING_FOR_UPDATE
+             {.is_visible = true,
+              .is_enabled = true},  // STATE_WAITING_TO_DOWNLOAD
+             {.is_visible = true, .is_enabled = true},  // STATE_DOWNLOADING
+             {.is_visible = true,
+              .is_enabled = true},  // STATE_WAITING_TO_INSTALL
+             {.is_visible = true, .is_enabled = true},  // STATE_INSTALLING
+             {.is_visible = true, .is_enabled = true},  // STATE_PAUSED
+             {},   // STATE_COMPLETE_SUCCESS
+             {},   // STATE_COMPLETE_ERROR
+             {},   // STATE_COMPLETE_RESTART_BROWSER
+             {},   // STATE_COMPLETE_RESTART_ALL_BROWSERS
+             {},   // STATE_COMPLETE_REBOOT
+             {}},  // STATE_END
         },
     },
     {
         IDC_COMPLETE_TEXT,
         {
-            {{false, false, false, false, false},  // STATE_INIT
-             {false, false, false, false, false},  // STATE_CHECKING_FOR_UPDATE
-             {false, false, false, false, false},  // STATE_WAITING_TO_DOWNLOAD
-             {false, false, false, false, false},  // STATE_DOWNLOADING
-             {false, false, false, false, false},  // STATE_WAITING_TO_INSTALL
-             {false, false, false, false, false},  // STATE_INSTALLING
-             {false, false, false, false, false},  // STATE_PAUSED
-             {false, true, true, false, false},    // STATE_COMPLETE_SUCCESS
-             {false, false, false, false, false},  // STATE_COMPLETE_ERROR
-             {false, true, true, false,
-              false},  // STATE_COMPLETE_RESTART_BROWSER
-             {false, true, true, false,
-              false},  // COMPLETE_RESTART_ALL_BROWSERS
-             {false, true, true, false, false},     // STATE_COMPLETE_REBOOT
-             {false, false, false, false, false}},  // STATE_END
+            {{},  // STATE_INIT
+             {},  // STATE_CHECKING_FOR_UPDATE
+             {},  // STATE_WAITING_TO_DOWNLOAD
+             {},  // STATE_DOWNLOADING
+             {},  // STATE_WAITING_TO_INSTALL
+             {},  // STATE_INSTALLING
+             {},  // STATE_PAUSED
+             {.is_visible = true,
+              .is_enabled = true},  // STATE_COMPLETE_SUCCESS
+             {},                    // STATE_COMPLETE_ERROR
+             {.is_visible = true,
+              .is_enabled = true},  // STATE_COMPLETE_RESTART_BROWSER
+             {.is_visible = true,
+              .is_enabled = true},  // STATE_COMPLETE_RESTART_ALL_BROWSERS
+             {.is_visible = true, .is_enabled = true},  // STATE_COMPLETE_REBOOT
+             {}},                                       // STATE_END
         },
     },
     {
         IDC_ERROR_TEXT,
         {
-            {{false, false, false, false, false},  // STATE_INIT
-             {false, false, false, false, false},  // STATE_CHECKING_FOR_UPDATE
-             {false, false, false, false, false},  // STATE_WAITING_TO_DOWNLOAD
-             {false, false, false, false, false},  // STATE_DOWNLOADING
-             {false, false, false, false, false},  // STATE_WAITING_TO_INSTALL
-             {false, false, false, false, false},  // STATE_INSTALLING
-             {false, false, false, false, false},  // STATE_PAUSED
-             {false, false, false, false, false},  // STATE_COMPLETE_SUCCESS
-             {false, true, true, false, false},    // STATE_COMPLETE_ERROR
-             {false, false, false, false,
-              false},  // STATE_COMPLETE_RESTART_BROWSER
-             {false, false, false, false,
-              false},  // COMPLETE_RESTART_ALL_BROWSERS
-             {false, false, false, false, false},   // STATE_COMPLETE_REBOOT
-             {false, false, false, false, false}},  // STATE_END
+            {{},  // STATE_INIT
+             {},  // STATE_CHECKING_FOR_UPDATE
+             {},  // STATE_WAITING_TO_DOWNLOAD
+             {},  // STATE_DOWNLOADING
+             {},  // STATE_WAITING_TO_INSTALL
+             {},  // STATE_INSTALLING
+             {},  // STATE_PAUSED
+             {},  // STATE_COMPLETE_SUCCESS
+             {.is_visible = true, .is_enabled = true},  // STATE_COMPLETE_ERROR
+             {},   // STATE_COMPLETE_RESTART_BROWSER
+             {},   // STATE_COMPLETE_RESTART_ALL_BROWSERS
+             {},   // STATE_COMPLETE_REBOOT
+             {}},  // STATE_END
         },
     },
     {
         IDC_ERROR_ILLUSTRATION,
         {
-            {{false, false, false, false, false},  // STATE_INIT
-             {false, false, false, false, false},  // STATE_CHECKING_FOR_UPDATE
-             {false, false, false, false, false},  // STATE_WAITING_TO_DOWNLOAD
-             {false, false, false, false, false},  // STATE_DOWNLOADING
-             {false, false, false, false, false},  // STATE_WAITING_TO_INSTALL
-             {false, false, false, false, false},  // STATE_INSTALLING
-             {false, false, false, false, false},  // STATE_PAUSED
-             {false, false, false, false, false},  // STATE_COMPLETE_SUCCESS
-             {false, true, true, false, false},    // STATE_COMPLETE_ERROR
-             {false, false, false, false,
-              false},  // STATE_COMPLETE_RESTART_BROWSER
-             {false, false, false, false,
-              false},  // COMPLETE_RESTART_ALL_BROWSERS
-             {false, false, false, false, false},   // STATE_COMPLETE_REBOOT
-             {false, false, false, false, false}},  // STATE_END
+            {{},  // STATE_INIT
+             {},  // STATE_CHECKING_FOR_UPDATE
+             {},  // STATE_WAITING_TO_DOWNLOAD
+             {},  // STATE_DOWNLOADING
+             {},  // STATE_WAITING_TO_INSTALL
+             {},  // STATE_INSTALLING
+             {},  // STATE_PAUSED
+             {},  // STATE_COMPLETE_SUCCESS
+             {.is_visible = true, .is_enabled = true},  // STATE_COMPLETE_ERROR
+             {},   // STATE_COMPLETE_RESTART_BROWSER
+             {},   // STATE_COMPLETE_RESTART_ALL_BROWSERS
+             {},   // STATE_COMPLETE_REBOOT
+             {}},  // STATE_END
         },
     },
     {
         IDC_GET_HELP,
         {
-            {{false, false, false, true, false},  // STATE_INIT
-             {false, false, false, true, false},  // STATE_CHECKING_FOR_UPDATE
-             {false, false, false, true, false},  // STATE_WAITING_TO_DOWNLOAD
-             {false, false, false, true, false},  // STATE_DOWNLOADING
-             {false, false, false, true, false},  // STATE_WAITING_TO_INSTALL
-             {false, false, false, true, false},  // STATE_INSTALLING
-             {false, false, false, true, false},  // STATE_PAUSED
-             {false, false, false, true, false},  // STATE_COMPLETE_SUCCESS
-             {false, true, true, true, false},    // STATE_COMPLETE_ERROR
-             {false, false, false, true,
-              false},  // STATE_COMPLETE_RESTART_BROWSER
-             {false, false, false, true,
-              false},  // COMPLETE_RESTART_ALL_BROWSERS
-             {false, false, false, true, false},   // STATE_COMPLETE_REBOOT
-             {false, false, false, true, false}},  // STATE_END
+            {{.is_button = true},  // STATE_INIT
+             {.is_button = true},  // STATE_CHECKING_FOR_UPDATE
+             {.is_button = true},  // STATE_WAITING_TO_DOWNLOAD
+             {.is_button = true},  // STATE_DOWNLOADING
+             {.is_button = true},  // STATE_WAITING_TO_INSTALL
+             {.is_button = true},  // STATE_INSTALLING
+             {.is_button = true},  // STATE_PAUSED
+             {.is_button = true},  // STATE_COMPLETE_SUCCESS
+             {.is_visible = true,
+              .is_enabled = true,
+              .is_button = true},   // STATE_COMPLETE_ERROR
+             {.is_button = true},   // STATE_COMPLETE_RESTART_BROWSER
+             {.is_button = true},   // STATE_COMPLETE_RESTART_ALL_BROWSERS
+             {.is_button = true},   // STATE_COMPLETE_REBOOT
+             {.is_button = true}},  // STATE_END
         },
     },
     {
         IDC_BUTTON1,
         {
-            {{false, false, false, true, false},  // STATE_INIT
-             {false, false, false, true, false},  // STATE_CHECKING_FOR_UPDATE
-             {false, false, false, true, false},  // STATE_WAITING_TO_DOWNLOAD
-             {false, false, false, true, false},  // STATE_DOWNLOADING
-             {false, false, false, true, false},  // STATE_WAITING_TO_INSTALL
-             {false, false, false, true, false},  // STATE_INSTALLING
-             {false, false, false, true, false},  // STATE_PAUSED
-             {false, false, false, true, false},  // STATE_COMPLETE_SUCCESS
-             {false, false, false, true, false},  // STATE_COMPLETE_ERROR
-             {false, true, true, true, true},  // STATE_COMPLETE_RESTART_BROWSER
-             {false, true, true, true, true},  // COMPLETE_RESTART_ALL_BROWSERS
-             {false, true, true, true, true},  // STATE_COMPLETE_REBOOT
-             {false, false, false, true, false}},  // STATE_END
+            {{.is_button = true},  // STATE_INIT
+             {.is_button = true},  // STATE_CHECKING_FOR_UPDATE
+             {.is_button = true},  // STATE_WAITING_TO_DOWNLOAD
+             {.is_button = true},  // STATE_DOWNLOADING
+             {.is_button = true},  // STATE_WAITING_TO_INSTALL
+             {.is_button = true},  // STATE_INSTALLING
+             {.is_button = true},  // STATE_PAUSED
+             {.is_button = true},  // STATE_COMPLETE_SUCCESS
+             {.is_button = true},  // STATE_COMPLETE_ERROR
+             {.is_visible = true,
+              .is_enabled = true,
+              .is_button = true,
+              .is_default = true},  // STATE_COMPLETE_RESTART_BROWSER
+             {.is_visible = true,
+              .is_enabled = true,
+              .is_button = true,
+              .is_default = true},  // STATE_COMPLETE_RESTART_ALL_BROWSERS
+             {.is_visible = true,
+              .is_enabled = true,
+              .is_button = true,
+              .is_default = true},  // STATE_COMPLETE_REBOOT
+             {.is_button = true}},  // STATE_END
         },
     },
     {
         IDC_BUTTON2,
         {
-            {{false, false, false, true, false},  // STATE_INIT
-             {false, false, false, true, false},  // STATE_CHECKING_FOR_UPDATE
-             {false, false, false, true, false},  // STATE_WAITING_TO_DOWNLOAD
-             {false, false, false, true, false},  // STATE_DOWNLOADING
-             {false, false, false, true, false},  // STATE_WAITING_TO_INSTALL
-             {false, false, false, true, false},  // STATE_INSTALLING
-             {false, false, false, true, false},  // STATE_PAUSED
-             {false, false, false, true, false},  // STATE_COMPLETE_SUCCESS
-             {false, false, false, true, false},  // STATE_COMPLETE_ERROR
-             {false, true, true, true,
-              false},  // STATE_COMPLETE_RESTART_BROWSER
-             {false, true, true, true, false},  // COMPLETE_RESTART_ALL_BROWSERS
-             {false, true, true, true, false},  // STATE_COMPLETE_REBOOT
-             {false, false, false, true, false}},  // STATE_END
+            {{.is_button = true},  // STATE_INIT
+             {.is_button = true},  // STATE_CHECKING_FOR_UPDATE
+             {.is_button = true},  // STATE_WAITING_TO_DOWNLOAD
+             {.is_button = true},  // STATE_DOWNLOADING
+             {.is_button = true},  // STATE_WAITING_TO_INSTALL
+             {.is_button = true},  // STATE_INSTALLING
+             {.is_button = true},  // STATE_PAUSED
+             {.is_button = true},  // STATE_COMPLETE_SUCCESS
+             {.is_button = true},  // STATE_COMPLETE_ERROR
+             {.is_visible = true,
+              .is_enabled = true,
+              .is_button = true},  // STATE_COMPLETE_RESTART_BROWSER
+             {.is_visible = true,
+              .is_enabled = true,
+              .is_button = true},  // STATE_COMPLETE_RESTART_ALL_BROWSERS
+             {.is_visible = true,
+              .is_enabled = true,
+              .is_button = true},   // STATE_COMPLETE_REBOOT
+             {.is_button = true}},  // STATE_END
         },
     },
     {
         IDC_CLOSE,
         {
-            {{false, false, false, true, false},  // STATE_INIT
-             {false, false, false, true, false},  // STATE_CHECKING_FOR_UPDATE
-             {false, false, false, true, false},  // STATE_WAITING_TO_DOWNLOAD
-             {false, false, false, true, false},  // STATE_DOWNLOADING
-             {false, false, false, true, false},  // STATE_WAITING_TO_INSTALL
-             {false, false, false, true, false},  // STATE_INSTALLING
-             {false, false, false, true, false},  // STATE_PAUSED
-             {false, true, true, true, true},     // STATE_COMPLETE_SUCCESS
-             {false, true, true, true, true},     // STATE_COMPLETE_ERROR
-             {false, false, false, true,
-              false},  // STATE_COMPLETE_RESTART_BROWSER
-             {false, false, false, true,
-              false},  // COMPLETE_RESTART_ALL_BROWSERS
-             {false, false, false, true, false},   // STATE_COMPLETE_REBOOT
-             {false, false, false, true, false}},  // STATE_END
+            {{.is_button = true},  // STATE_INIT
+             {.is_button = true},  // STATE_CHECKING_FOR_UPDATE
+             {.is_button = true},  // STATE_WAITING_TO_DOWNLOAD
+             {.is_button = true},  // STATE_DOWNLOADING
+             {.is_button = true},  // STATE_WAITING_TO_INSTALL
+             {.is_button = true},  // STATE_INSTALLING
+             {.is_button = true},  // STATE_PAUSED
+             {.is_visible = true,
+              .is_enabled = true,
+              .is_button = true,
+              .is_default = true},  // STATE_COMPLETE_SUCCESS
+             {.is_visible = true,
+              .is_enabled = true,
+              .is_button = true,
+              .is_default = true},  // STATE_COMPLETE_ERROR
+             {.is_button = true},   // STATE_COMPLETE_RESTART_BROWSER
+             {.is_button = true},   // STATE_COMPLETE_RESTART_ALL_BROWSERS
+             {.is_button = true},   // STATE_COMPLETE_REBOOT
+             {.is_button = true}},  // STATE_END
         },
     },
     {
         IDC_APP_BITMAP,
         {
-            {{false, true, false, false, false},   // STATE_INIT
-             {false, true, false, false, false},   // STATE_CHECKING_FOR_UPDATE
-             {false, true, false, false, false},   // STATE_WAITING_TO_DOWNLOAD
-             {false, true, false, false, false},   // STATE_DOWNLOADING
-             {false, true, false, false, false},   // STATE_WAITING_TO_INSTALL
-             {false, true, false, false, false},   // STATE_INSTALLING
-             {false, true, false, false, false},   // STATE_PAUSED
-             {false, true, false, false, false},   // STATE_COMPLETE_SUCCESS
-             {false, false, false, false, false},  // STATE_COMPLETE_ERROR
-             {false, true, false, false,
-              false},  // STATE_COMPLETE_RESTART_BROWSER
-             {false, true, false, false,
-              false},  // COMPLETE_RESTART_ALL_BROWSERS
-             {false, true, false, false, false},   // STATE_COMPLETE_REBOOT
-             {false, true, false, false, false}},  // STATE_END
+            {{.is_visible = true},   // STATE_INIT
+             {.is_visible = true},   // STATE_CHECKING_FOR_UPDATE
+             {.is_visible = true},   // STATE_WAITING_TO_DOWNLOAD
+             {.is_visible = true},   // STATE_DOWNLOADING
+             {.is_visible = true},   // STATE_WAITING_TO_INSTALL
+             {.is_visible = true},   // STATE_INSTALLING
+             {.is_visible = true},   // STATE_PAUSED
+             {.is_visible = true},   // STATE_COMPLETE_SUCCESS
+             {},                     // STATE_COMPLETE_ERROR
+             {.is_visible = true},   // STATE_COMPLETE_RESTART_BROWSER
+             {.is_visible = true},   // STATE_COMPLETE_RESTART_ALL_BROWSERS
+             {.is_visible = true},   // STATE_COMPLETE_REBOOT
+             {.is_visible = true}},  // STATE_END
         },
     },
 };

@@ -10,6 +10,7 @@
 #include <stdint.h>
 
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 #include <optional>
 #include <utility>
@@ -27,6 +28,44 @@
 #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 
 namespace updater::ui {
+
+namespace {
+
+// Returns a `BI_RGB` `BITMAPINFO` for non-palettized formats (16, 24, or
+// 32bpp). Palettized formats need more than `BITMAPINFO`'s single `RGBQUAD`.
+template <WORD kBitCount>
+BITMAPINFO MakeBitmapInfo(LONG width, LONG height) {
+  static_assert(kBitCount == 16 || kBitCount == 24 || kBitCount == 32);
+  return {.bmiHeader = {
+              .biSize = sizeof(BITMAPINFOHEADER),
+              .biWidth = width,
+              .biHeight = height,
+              .biPlanes = 1,
+              .biBitCount = kBitCount,
+              .biCompression = BI_RGB,
+          }};
+}
+
+struct MonochromeBitmapInfo {
+  BITMAPINFOHEADER bmi_header;
+  std::array<RGBQUAD, 2> bmi_colors;
+};
+static_assert(sizeof(MonochromeBitmapInfo) ==
+              sizeof(BITMAPINFOHEADER) + 2 * sizeof(RGBQUAD));
+
+// Returns a 1bpp `BI_RGB` header with room for its two-entry color table.
+MonochromeBitmapInfo Make1bppBitmapInfo(LONG width, LONG height) {
+  return {.bmi_header = {
+              .biSize = sizeof(BITMAPINFOHEADER),
+              .biWidth = width,
+              .biHeight = height,
+              .biPlanes = 1,
+              .biBitCount = 1,
+              .biCompression = BI_RGB,
+          }};
+}
+
+}  // namespace
 
 TEST(UiUtilTest, GetBundleCompletionCode) {
   {
@@ -320,13 +359,7 @@ TEST(UiUtilTest, CreateIconFromBitmap) {
 
   // App logos are 24bpp 48x48 uncompressed RGB BMPs. Create a 24bpp 48x48 DIB
   // representing an application logo.
-  BITMAPINFO bi24 = {};
-  bi24.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  bi24.bmiHeader.biWidth = 48;
-  bi24.bmiHeader.biHeight = 48;
-  bi24.bmiHeader.biPlanes = 1;
-  bi24.bmiHeader.biBitCount = 24;
-  bi24.bmiHeader.biCompression = BI_RGB;
+  BITMAPINFO bi24 = MakeBitmapInfo<24>(48, 48);
   void* bits24 = nullptr;
   base::win::ScopedGDIObject<HBITMAP> bmp24(
       ::CreateDIBSection(dc, &bi24, DIB_RGB_COLORS, &bits24, nullptr, 0));
@@ -370,16 +403,7 @@ TEST(UiUtilTest, CreateIconFromBitmap) {
 
     // In a 1bpp DIB, scanlines are DWORD-aligned (4-byte boundary) and the
     // color table contains 2 RGBQUAD entries.
-    struct {
-      BITMAPINFOHEADER bmiHeader;
-      RGBQUAD bmiColors[2];
-    } mask_bi = {};
-    mask_bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    mask_bi.bmiHeader.biWidth = width;
-    mask_bi.bmiHeader.biHeight = height;
-    mask_bi.bmiHeader.biPlanes = 1;
-    mask_bi.bmiHeader.biBitCount = 1;
-    mask_bi.bmiHeader.biCompression = BI_RGB;
+    MonochromeBitmapInfo mask_bi = Make1bppBitmapInfo(width, height);
 
     const size_t row_bytes = CalculateDIBStride(width, 1);
     std::vector<uint8_t> mask_pixels(row_bytes * height, 0xFF);
@@ -450,13 +474,7 @@ TEST(UiUtilTest, CreateIconFromBitmap) {
   EXPECT_EQ(height_only_bm.bmHeight, 16);
 
   // Verify top-down DIB handling (negative biHeight).
-  BITMAPINFO bi24_top_down = {};
-  bi24_top_down.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  bi24_top_down.bmiHeader.biWidth = 48;
-  bi24_top_down.bmiHeader.biHeight = -48;
-  bi24_top_down.bmiHeader.biPlanes = 1;
-  bi24_top_down.bmiHeader.biBitCount = 24;
-  bi24_top_down.bmiHeader.biCompression = BI_RGB;
+  BITMAPINFO bi24_top_down = MakeBitmapInfo<24>(48, -48);
   void* bits24_top_down = nullptr;
   base::win::ScopedGDIObject<HBITMAP> bmp24_top_down(::CreateDIBSection(
       dc, &bi24_top_down, DIB_RGB_COLORS, &bits24_top_down, nullptr, 0));
@@ -505,13 +523,7 @@ TEST(UiUtilTest, CreateIconFromBitmap) {
   base::win::ScopedGDIObject<HBITMAP> mask_top_down(info_top_down.hbmMask);
   ASSERT_TRUE(color_top_down.is_valid());
 
-  BITMAPINFO inspect_bi = {};
-  inspect_bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  inspect_bi.bmiHeader.biWidth = 32;
-  inspect_bi.bmiHeader.biHeight = 32;
-  inspect_bi.bmiHeader.biPlanes = 1;
-  inspect_bi.bmiHeader.biBitCount = 24;
-  inspect_bi.bmiHeader.biCompression = BI_RGB;
+  BITMAPINFO inspect_bi = MakeBitmapInfo<24>(32, 32);
   const size_t inspect_row_bytes = CalculateDIBStride(32, 24);
   std::vector<uint8_t> inspect_pixels(inspect_row_bytes * 32, 0);
   ASSERT_EQ(::GetDIBits(dc, color_top_down.get(), 0, 32, inspect_pixels.data(),
@@ -544,13 +556,7 @@ TEST(UiUtilTest, CreateIconFromBitmap) {
   }
 
   // Verify that a 32bpp source bitmap is supported and converted.
-  BITMAPINFO bi32 = {};
-  bi32.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  bi32.bmiHeader.biWidth = 32;
-  bi32.bmiHeader.biHeight = 32;
-  bi32.bmiHeader.biPlanes = 1;
-  bi32.bmiHeader.biBitCount = 32;
-  bi32.bmiHeader.biCompression = BI_RGB;
+  BITMAPINFO bi32 = MakeBitmapInfo<32>(32, 32);
   void* bits32 = nullptr;
   base::win::ScopedGDIObject<HBITMAP> bmp32(
       ::CreateDIBSection(dc, &bi32, DIB_RGB_COLORS, &bits32, nullptr, 0));
@@ -583,13 +589,7 @@ TEST(UiUtilTest, CreateIconFromBitmap) {
   // Verify that a rectangular (non-square) source bitmap is fitted and centered
   // while preserving its aspect ratio, with transparent letterbox margins.
   // Test 1: Wide rectangular logo (92x24, matching app logos in updater).
-  BITMAPINFO bi_wide = {};
-  bi_wide.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  bi_wide.bmiHeader.biWidth = 92;
-  bi_wide.bmiHeader.biHeight = 24;
-  bi_wide.bmiHeader.biPlanes = 1;
-  bi_wide.bmiHeader.biBitCount = 24;
-  bi_wide.bmiHeader.biCompression = BI_RGB;
+  BITMAPINFO bi_wide = MakeBitmapInfo<24>(92, 24);
   void* bits_wide = nullptr;
   base::win::ScopedGDIObject<HBITMAP> bmp_wide(
       ::CreateDIBSection(dc, &bi_wide, DIB_RGB_COLORS, &bits_wide, nullptr, 0));
@@ -625,16 +625,7 @@ TEST(UiUtilTest, CreateIconFromBitmap) {
   // DIB rows 12..19 are visual image.
   // DIB rows 20..31 are visual top (margin).
   {
-    struct {
-      BITMAPINFOHEADER bmiHeader;
-      RGBQUAD bmiColors[2];
-    } mask_bi = {};
-    mask_bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    mask_bi.bmiHeader.biWidth = 32;
-    mask_bi.bmiHeader.biHeight = 32;
-    mask_bi.bmiHeader.biPlanes = 1;
-    mask_bi.bmiHeader.biBitCount = 1;
-    mask_bi.bmiHeader.biCompression = BI_RGB;
+    MonochromeBitmapInfo mask_bi = Make1bppBitmapInfo(32, 32);
 
     const size_t row_bytes = CalculateDIBStride(32, 1);
     std::vector<uint8_t> mask_pixels(row_bytes * 32, 0);
@@ -651,13 +642,7 @@ TEST(UiUtilTest, CreateIconFromBitmap) {
       }
     }
 
-    BITMAPINFO color_bi = {};
-    color_bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    color_bi.bmiHeader.biWidth = 32;
-    color_bi.bmiHeader.biHeight = 32;
-    color_bi.bmiHeader.biPlanes = 1;
-    color_bi.bmiHeader.biBitCount = 24;
-    color_bi.bmiHeader.biCompression = BI_RGB;
+    BITMAPINFO color_bi = MakeBitmapInfo<24>(32, 32);
     const size_t color_row_bytes = CalculateDIBStride(32, 24);
     std::vector<uint8_t> color_pixels(color_row_bytes * 32, 0);
     ASSERT_EQ(::GetDIBits(dc, wide_color.get(), 0, 32, color_pixels.data(),
@@ -678,13 +663,7 @@ TEST(UiUtilTest, CreateIconFromBitmap) {
   }
 
   // Test 2: Tall rectangular logo (24x92).
-  BITMAPINFO bi_tall = {};
-  bi_tall.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  bi_tall.bmiHeader.biWidth = 24;
-  bi_tall.bmiHeader.biHeight = 92;
-  bi_tall.bmiHeader.biPlanes = 1;
-  bi_tall.bmiHeader.biBitCount = 24;
-  bi_tall.bmiHeader.biCompression = BI_RGB;
+  BITMAPINFO bi_tall = MakeBitmapInfo<24>(24, 92);
   void* bits_tall = nullptr;
   base::win::ScopedGDIObject<HBITMAP> bmp_tall(
       ::CreateDIBSection(dc, &bi_tall, DIB_RGB_COLORS, &bits_tall, nullptr, 0));
@@ -721,16 +700,7 @@ TEST(UiUtilTest, CreateIconFromBitmap) {
   // Byte 2 (cols 16..23): cols 16..19 are 0, cols 20..23 are 1 -> 0x0F.
   // Byte 3 (cols 24..31): all 1s (0xFF).
   {
-    struct {
-      BITMAPINFOHEADER bmiHeader;
-      RGBQUAD bmiColors[2];
-    } mask_bi = {};
-    mask_bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    mask_bi.bmiHeader.biWidth = 32;
-    mask_bi.bmiHeader.biHeight = 32;
-    mask_bi.bmiHeader.biPlanes = 1;
-    mask_bi.bmiHeader.biBitCount = 1;
-    mask_bi.bmiHeader.biCompression = BI_RGB;
+    MonochromeBitmapInfo mask_bi = Make1bppBitmapInfo(32, 32);
 
     const size_t row_bytes = CalculateDIBStride(32, 1);
     std::vector<uint8_t> mask_pixels(row_bytes * 32, 0);
@@ -757,13 +727,7 @@ TEST(UiUtilTest, CreateIconFromBitmap_AlphaChannel) {
   base::win::ScopedGetDC dc(nullptr);
 
   // Create a 32x32 32bpp DIB with per-pixel alpha variation.
-  BITMAPINFO bi32 = {};
-  bi32.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  bi32.bmiHeader.biWidth = 32;
-  bi32.bmiHeader.biHeight = 32;
-  bi32.bmiHeader.biPlanes = 1;
-  bi32.bmiHeader.biBitCount = 32;
-  bi32.bmiHeader.biCompression = BI_RGB;
+  BITMAPINFO bi32 = MakeBitmapInfo<32>(32, 32);
 
   void* bits32 = nullptr;
   base::win::ScopedGDIObject<HBITMAP> bmp32(
@@ -845,16 +809,7 @@ TEST(UiUtilTest, CreateIconFromBitmap_AlphaChannel) {
   EXPECT_GT(color_pixels[7 * 32 + 24] & 0xFF, 200u);
 
   // Verify 1bpp mask is all 0s (transparency handled by 32bpp alpha channel).
-  struct {
-    BITMAPINFOHEADER bmiHeader;
-    RGBQUAD bmiColors[2];
-  } mask_bi = {};
-  mask_bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  mask_bi.bmiHeader.biWidth = 32;
-  mask_bi.bmiHeader.biHeight = 32;
-  mask_bi.bmiHeader.biPlanes = 1;
-  mask_bi.bmiHeader.biBitCount = 1;
-  mask_bi.bmiHeader.biCompression = BI_RGB;
+  MonochromeBitmapInfo mask_bi = Make1bppBitmapInfo(32, 32);
 
   const size_t row_bytes = CalculateDIBStride(32, 1);
   std::vector<uint8_t> mask_pixels(row_bytes * 32, 0xFF);
@@ -878,13 +833,7 @@ TEST(UiUtilTest, CreateIconFromBitmap_ColorKeying) {
   // region (simulating the Chrome logo with an outer background and an enclosed
   // white ring between the center and outer circle).
   {
-    BITMAPINFO bi24 = {};
-    bi24.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    bi24.bmiHeader.biWidth = 48;
-    bi24.bmiHeader.biHeight = 48;
-    bi24.bmiHeader.biPlanes = 1;
-    bi24.bmiHeader.biBitCount = 24;
-    bi24.bmiHeader.biCompression = BI_RGB;
+    BITMAPINFO bi24 = MakeBitmapInfo<24>(48, 48);
 
     void* bits24 = nullptr;
     base::win::ScopedGDIObject<HBITMAP> bmp24(
@@ -948,16 +897,7 @@ TEST(UiUtilTest, CreateIconFromBitmap_ColorKeying) {
     ASSERT_TRUE(color_bmp.is_valid());
     ASSERT_TRUE(mask_bmp.is_valid());
 
-    struct {
-      BITMAPINFOHEADER bmiHeader;
-      RGBQUAD bmiColors[2];
-    } mask_bi = {};
-    mask_bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    mask_bi.bmiHeader.biWidth = 48;
-    mask_bi.bmiHeader.biHeight = 48;
-    mask_bi.bmiHeader.biPlanes = 1;
-    mask_bi.bmiHeader.biBitCount = 1;
-    mask_bi.bmiHeader.biCompression = BI_RGB;
+    MonochromeBitmapInfo mask_bi = Make1bppBitmapInfo(48, 48);
 
     const size_t mask_stride = CalculateDIBStride(48, 1);
     std::vector<uint8_t> mask_pixels(mask_stride * 48, 0);
@@ -966,13 +906,7 @@ TEST(UiUtilTest, CreateIconFromBitmap_ColorKeying) {
                     reinterpret_cast<BITMAPINFO*>(&mask_bi), DIB_RGB_COLORS),
         48);
 
-    BITMAPINFO color_bi = {};
-    color_bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    color_bi.bmiHeader.biWidth = 48;
-    color_bi.bmiHeader.biHeight = 48;
-    color_bi.bmiHeader.biPlanes = 1;
-    color_bi.bmiHeader.biBitCount = 24;
-    color_bi.bmiHeader.biCompression = BI_RGB;
+    BITMAPINFO color_bi = MakeBitmapInfo<24>(48, 48);
 
     const size_t color_stride = CalculateDIBStride(48, 24);
     std::vector<uint8_t> color_pixels(color_stride * 48, 0);
@@ -1018,13 +952,7 @@ TEST(UiUtilTest, CreateIconFromBitmap_ColorKeying) {
 
   // Test 2: Dark dialog background auto-detection (RGB 31, 31, 31).
   {
-    BITMAPINFO bi24 = {};
-    bi24.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    bi24.bmiHeader.biWidth = 32;
-    bi24.bmiHeader.biHeight = 32;
-    bi24.bmiHeader.biPlanes = 1;
-    bi24.bmiHeader.biBitCount = 24;
-    bi24.bmiHeader.biCompression = BI_RGB;
+    BITMAPINFO bi24 = MakeBitmapInfo<24>(32, 32);
 
     void* bits = nullptr;
     base::win::ScopedGDIObject<HBITMAP> bmp(
@@ -1057,16 +985,7 @@ TEST(UiUtilTest, CreateIconFromBitmap_ColorKeying) {
     base::win::ScopedGDIObject<HBITMAP> color_bmp(info.hbmColor);
     base::win::ScopedGDIObject<HBITMAP> mask_bmp(info.hbmMask);
 
-    struct {
-      BITMAPINFOHEADER bmiHeader;
-      RGBQUAD bmiColors[2];
-    } mask_bi = {};
-    mask_bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    mask_bi.bmiHeader.biWidth = 32;
-    mask_bi.bmiHeader.biHeight = 32;
-    mask_bi.bmiHeader.biPlanes = 1;
-    mask_bi.bmiHeader.biBitCount = 1;
-    mask_bi.bmiHeader.biCompression = BI_RGB;
+    MonochromeBitmapInfo mask_bi = Make1bppBitmapInfo(32, 32);
 
     const size_t mask_stride = CalculateDIBStride(32, 1);
     std::vector<uint8_t> mask_pixels(mask_stride * 32, 0);
@@ -1087,13 +1006,7 @@ TEST(UiUtilTest, CreateIconFromBitmap_ColorKeying) {
 
   // Test 3: Explicit transparent_color override (e.g. Magenta RGB 255, 0, 255).
   {
-    BITMAPINFO bi24 = {};
-    bi24.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    bi24.bmiHeader.biWidth = 32;
-    bi24.bmiHeader.biHeight = 32;
-    bi24.bmiHeader.biPlanes = 1;
-    bi24.bmiHeader.biBitCount = 24;
-    bi24.bmiHeader.biCompression = BI_RGB;
+    BITMAPINFO bi24 = MakeBitmapInfo<24>(32, 32);
 
     void* bits = nullptr;
     base::win::ScopedGDIObject<HBITMAP> bmp(
@@ -1132,16 +1045,7 @@ TEST(UiUtilTest, CreateIconFromBitmap_ColorKeying) {
     base::win::ScopedGDIObject<HBITMAP> color_bmp(info.hbmColor);
     base::win::ScopedGDIObject<HBITMAP> mask_bmp(info.hbmMask);
 
-    struct {
-      BITMAPINFOHEADER bmiHeader;
-      RGBQUAD bmiColors[2];
-    } mask_bi = {};
-    mask_bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    mask_bi.bmiHeader.biWidth = 32;
-    mask_bi.bmiHeader.biHeight = 32;
-    mask_bi.bmiHeader.biPlanes = 1;
-    mask_bi.bmiHeader.biBitCount = 1;
-    mask_bi.bmiHeader.biCompression = BI_RGB;
+    MonochromeBitmapInfo mask_bi = Make1bppBitmapInfo(32, 32);
 
     const size_t mask_stride = CalculateDIBStride(32, 1);
     std::vector<uint8_t> mask_pixels(mask_stride * 32, 0);
@@ -1162,13 +1066,7 @@ TEST(UiUtilTest, CreateIconFromBitmap_ColorKeying) {
 
   // Test 4: Opaque 32bpp bitmap (all alpha = 0) with background color keying.
   {
-    BITMAPINFO bi32 = {};
-    bi32.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    bi32.bmiHeader.biWidth = 32;
-    bi32.bmiHeader.biHeight = 32;
-    bi32.bmiHeader.biPlanes = 1;
-    bi32.bmiHeader.biBitCount = 32;
-    bi32.bmiHeader.biCompression = BI_RGB;
+    BITMAPINFO bi32 = MakeBitmapInfo<32>(32, 32);
 
     void* bits = nullptr;
     base::win::ScopedGDIObject<HBITMAP> bmp(
@@ -1198,16 +1096,7 @@ TEST(UiUtilTest, CreateIconFromBitmap_ColorKeying) {
     base::win::ScopedGDIObject<HBITMAP> color_bmp(info.hbmColor);
     base::win::ScopedGDIObject<HBITMAP> mask_bmp(info.hbmMask);
 
-    struct {
-      BITMAPINFOHEADER bmiHeader;
-      RGBQUAD bmiColors[2];
-    } mask_bi = {};
-    mask_bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    mask_bi.bmiHeader.biWidth = 32;
-    mask_bi.bmiHeader.biHeight = 32;
-    mask_bi.bmiHeader.biPlanes = 1;
-    mask_bi.bmiHeader.biBitCount = 1;
-    mask_bi.bmiHeader.biCompression = BI_RGB;
+    MonochromeBitmapInfo mask_bi = Make1bppBitmapInfo(32, 32);
 
     const size_t mask_stride = CalculateDIBStride(32, 1);
     std::vector<uint8_t> mask_pixels(mask_stride * 32, 0);
@@ -1230,13 +1119,7 @@ TEST(UiUtilTest, CreateIconFromBitmap_ColorKeying) {
   // is not a known dialog background color (e.g. custom light gray RGB 240,
   // 240, 240).
   {
-    BITMAPINFO bi24 = {};
-    bi24.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    bi24.bmiHeader.biWidth = 32;
-    bi24.bmiHeader.biHeight = 32;
-    bi24.bmiHeader.biPlanes = 1;
-    bi24.bmiHeader.biBitCount = 24;
-    bi24.bmiHeader.biCompression = BI_RGB;
+    BITMAPINFO bi24 = MakeBitmapInfo<24>(32, 32);
 
     void* bits = nullptr;
     base::win::ScopedGDIObject<HBITMAP> bmp(
@@ -1271,16 +1154,7 @@ TEST(UiUtilTest, CreateIconFromBitmap_ColorKeying) {
     base::win::ScopedGDIObject<HBITMAP> color_bmp(info.hbmColor);
     base::win::ScopedGDIObject<HBITMAP> mask_bmp(info.hbmMask);
 
-    struct {
-      BITMAPINFOHEADER bmiHeader;
-      RGBQUAD bmiColors[2];
-    } mask_bi = {};
-    mask_bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    mask_bi.bmiHeader.biWidth = 32;
-    mask_bi.bmiHeader.biHeight = 32;
-    mask_bi.bmiHeader.biPlanes = 1;
-    mask_bi.bmiHeader.biBitCount = 1;
-    mask_bi.bmiHeader.biCompression = BI_RGB;
+    MonochromeBitmapInfo mask_bi = Make1bppBitmapInfo(32, 32);
 
     const size_t mask_stride = CalculateDIBStride(32, 1);
     std::vector<uint8_t> mask_pixels(mask_stride * 32, 0);
@@ -1305,13 +1179,7 @@ TEST(UiUtilTest, CreateIconFromBitmap_ColorKeying) {
   // alignment in CreateBitmap (stride 2) avoids row-offset corruption against
   // 32-bit DWORD alignment (stride 4).
   {
-    BITMAPINFO bi24 = {};
-    bi24.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    bi24.bmiHeader.biWidth = 16;
-    bi24.bmiHeader.biHeight = 16;
-    bi24.bmiHeader.biPlanes = 1;
-    bi24.bmiHeader.biBitCount = 24;
-    bi24.bmiHeader.biCompression = BI_RGB;
+    BITMAPINFO bi24 = MakeBitmapInfo<24>(16, 16);
 
     void* bits = nullptr;
     base::win::ScopedGDIObject<HBITMAP> bmp(
@@ -1345,16 +1213,7 @@ TEST(UiUtilTest, CreateIconFromBitmap_ColorKeying) {
     base::win::ScopedGDIObject<HBITMAP> color_bmp(info.hbmColor);
     base::win::ScopedGDIObject<HBITMAP> mask_bmp(info.hbmMask);
 
-    struct {
-      BITMAPINFOHEADER bmiHeader;
-      RGBQUAD bmiColors[2];
-    } mask_bi = {};
-    mask_bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    mask_bi.bmiHeader.biWidth = 16;
-    mask_bi.bmiHeader.biHeight = 16;
-    mask_bi.bmiHeader.biPlanes = 1;
-    mask_bi.bmiHeader.biBitCount = 1;
-    mask_bi.bmiHeader.biCompression = BI_RGB;
+    MonochromeBitmapInfo mask_bi = Make1bppBitmapInfo(16, 16);
 
     const size_t mask_stride = CalculateDIBStride(16, 1);
     std::vector<uint8_t> mask_pixels(mask_stride * 16, 0);
@@ -1446,13 +1305,7 @@ TEST(UiUtilTest, SetWindowIcons) {
   const absl::Cleanup destroy_wnd = [&] { ::DestroyWindow(hwnd); };
 
   base::win::ScopedGetDC dc(nullptr);
-  BITMAPINFO bi = {};
-  bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  bi.bmiHeader.biWidth = 16;
-  bi.bmiHeader.biHeight = 16;
-  bi.bmiHeader.biPlanes = 1;
-  bi.bmiHeader.biBitCount = 24;
-  bi.bmiHeader.biCompression = BI_RGB;
+  BITMAPINFO bi = MakeBitmapInfo<24>(16, 16);
   void* bits = nullptr;
   base::win::ScopedGDIObject<HBITMAP> bmp(
       ::CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0));
@@ -1569,13 +1422,7 @@ TEST(UiUtilTest, CreateIconFromBitmap_BadgeOverlay_24bpp) {
   base::win::ScopedGetDC dc(nullptr);
 
   // Create a 48x48 24bpp white logo bitmap.
-  BITMAPINFO bi24 = {};
-  bi24.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  bi24.bmiHeader.biWidth = 48;
-  bi24.bmiHeader.biHeight = 48;
-  bi24.bmiHeader.biPlanes = 1;
-  bi24.bmiHeader.biBitCount = 24;
-  bi24.bmiHeader.biCompression = BI_RGB;
+  BITMAPINFO bi24 = MakeBitmapInfo<24>(48, 48);
   void* bits24 = nullptr;
   base::win::ScopedGDIObject<HBITMAP> bmp24(
       ::CreateDIBSection(dc, &bi24, DIB_RGB_COLORS, &bits24, nullptr, 0));
@@ -1590,13 +1437,7 @@ TEST(UiUtilTest, CreateIconFromBitmap_BadgeOverlay_24bpp) {
 
   // Create a 16x16 24bpp badge bitmap and icon with transparent corner keyed
   // by magenta RGB(255, 0, 255).
-  BITMAPINFO bi_badge = {};
-  bi_badge.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  bi_badge.bmiHeader.biWidth = 16;
-  bi_badge.bmiHeader.biHeight = 16;
-  bi_badge.bmiHeader.biPlanes = 1;
-  bi_badge.bmiHeader.biBitCount = 24;
-  bi_badge.bmiHeader.biCompression = BI_RGB;
+  BITMAPINFO bi_badge = MakeBitmapInfo<24>(16, 16);
   void* bits_badge = nullptr;
   base::win::ScopedGDIObject<HBITMAP> bmp_badge(::CreateDIBSection(
       dc, &bi_badge, DIB_RGB_COLORS, &bits_badge, nullptr, 0));
@@ -1639,13 +1480,7 @@ TEST(UiUtilTest, CreateIconFromBitmap_BadgeOverlay_24bpp) {
   ASSERT_TRUE(mask_bmp.is_valid());
 
   // Read back 24x24 color DIB to inspect composite pixels.
-  BITMAPINFO bi_read = {};
-  bi_read.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  bi_read.bmiHeader.biWidth = 24;
-  bi_read.bmiHeader.biHeight = 24;
-  bi_read.bmiHeader.biPlanes = 1;
-  bi_read.bmiHeader.biBitCount = 24;
-  bi_read.bmiHeader.biCompression = BI_RGB;
+  BITMAPINFO bi_read = MakeBitmapInfo<24>(24, 24);
   const size_t stride_read = CalculateDIBStride(24, 24);
   std::vector<uint8_t> read_pixels(stride_read * 24, 0);
   ASSERT_EQ(::GetDIBits(dc, color_bmp.get(), 0, 24, read_pixels.data(),
@@ -1659,16 +1494,7 @@ TEST(UiUtilTest, CreateIconFromBitmap_BadgeOverlay_24bpp) {
                read_pixels[offset + 0]);
   };
 
-  struct {
-    BITMAPINFOHEADER bmiHeader;
-    RGBQUAD bmiColors[2];
-  } mask_bi = {};
-  mask_bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  mask_bi.bmiHeader.biWidth = 24;
-  mask_bi.bmiHeader.biHeight = 24;
-  mask_bi.bmiHeader.biPlanes = 1;
-  mask_bi.bmiHeader.biBitCount = 1;
-  mask_bi.bmiHeader.biCompression = BI_RGB;
+  MonochromeBitmapInfo mask_bi = Make1bppBitmapInfo(24, 24);
   const size_t mask_stride = CalculateDIBStride(24, 1);
   std::vector<uint8_t> mask_pixels(mask_stride * 24, 0);
   ASSERT_EQ(
@@ -1719,13 +1545,7 @@ TEST(UiUtilTest, CreateIconFromBitmap_BadgeOverlay_CustomBackgroundColorKey) {
   // RGB(64, 128, 192) that is neither pure white nor dark dialog background.
   constexpr COLORREF kCustomBg = RGB(64, 128, 192);
   constexpr COLORREF kLogoFg = RGB(255, 255, 0);  // Yellow logo interior
-  BITMAPINFO bi24 = {};
-  bi24.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  bi24.bmiHeader.biWidth = 48;
-  bi24.bmiHeader.biHeight = 48;
-  bi24.bmiHeader.biPlanes = 1;
-  bi24.bmiHeader.biBitCount = 24;
-  bi24.bmiHeader.biCompression = BI_RGB;
+  BITMAPINFO bi24 = MakeBitmapInfo<24>(48, 48);
   void* bits24 = nullptr;
   base::win::ScopedGDIObject<HBITMAP> bmp24(
       ::CreateDIBSection(dc, &bi24, DIB_RGB_COLORS, &bits24, nullptr, 0));
@@ -1758,13 +1578,7 @@ TEST(UiUtilTest, CreateIconFromBitmap_BadgeOverlay_CustomBackgroundColorKey) {
 
   // Create a 16x16 24bpp badge bitmap and icon with transparent corner keyed
   // by magenta RGB(255, 0, 255).
-  BITMAPINFO bi_badge = {};
-  bi_badge.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  bi_badge.bmiHeader.biWidth = 16;
-  bi_badge.bmiHeader.biHeight = 16;
-  bi_badge.bmiHeader.biPlanes = 1;
-  bi_badge.bmiHeader.biBitCount = 24;
-  bi_badge.bmiHeader.biCompression = BI_RGB;
+  BITMAPINFO bi_badge = MakeBitmapInfo<24>(16, 16);
   void* bits_badge = nullptr;
   base::win::ScopedGDIObject<HBITMAP> bmp_badge(::CreateDIBSection(
       dc, &bi_badge, DIB_RGB_COLORS, &bits_badge, nullptr, 0));
@@ -1807,13 +1621,7 @@ TEST(UiUtilTest, CreateIconFromBitmap_BadgeOverlay_CustomBackgroundColorKey) {
   ASSERT_TRUE(color_bmp.is_valid());
   ASSERT_TRUE(mask_bmp.is_valid());
 
-  BITMAPINFO bi_read = {};
-  bi_read.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  bi_read.bmiHeader.biWidth = 24;
-  bi_read.bmiHeader.biHeight = 24;
-  bi_read.bmiHeader.biPlanes = 1;
-  bi_read.bmiHeader.biBitCount = 24;
-  bi_read.bmiHeader.biCompression = BI_RGB;
+  BITMAPINFO bi_read = MakeBitmapInfo<24>(24, 24);
   const size_t stride_read = CalculateDIBStride(24, 24);
   std::vector<uint8_t> read_pixels(stride_read * 24, 0);
   ASSERT_EQ(::GetDIBits(dc, color_bmp.get(), 0, 24, read_pixels.data(),
@@ -1827,16 +1635,7 @@ TEST(UiUtilTest, CreateIconFromBitmap_BadgeOverlay_CustomBackgroundColorKey) {
                read_pixels[offset + 0]);
   };
 
-  struct {
-    BITMAPINFOHEADER bmiHeader;
-    RGBQUAD bmiColors[2];
-  } mask_bi = {};
-  mask_bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  mask_bi.bmiHeader.biWidth = 24;
-  mask_bi.bmiHeader.biHeight = 24;
-  mask_bi.bmiHeader.biPlanes = 1;
-  mask_bi.bmiHeader.biBitCount = 1;
-  mask_bi.bmiHeader.biCompression = BI_RGB;
+  MonochromeBitmapInfo mask_bi = Make1bppBitmapInfo(24, 24);
   const size_t mask_stride = CalculateDIBStride(24, 1);
   std::vector<uint8_t> mask_pixels(mask_stride * 24, 0);
   ASSERT_EQ(
@@ -1884,13 +1683,7 @@ TEST(UiUtilTest, CreateIconFromBitmap_BadgeOverlay_32bppAlpha) {
   base::win::ScopedGetDC dc(nullptr);
 
   // Create a 24x24 32bpp DIB with per-pixel alpha (semi-transparent blue).
-  BITMAPINFO bi32 = {};
-  bi32.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  bi32.bmiHeader.biWidth = 24;
-  bi32.bmiHeader.biHeight = 24;
-  bi32.bmiHeader.biPlanes = 1;
-  bi32.bmiHeader.biBitCount = 32;
-  bi32.bmiHeader.biCompression = BI_RGB;
+  BITMAPINFO bi32 = MakeBitmapInfo<32>(24, 24);
   void* bits32 = nullptr;
   base::win::ScopedGDIObject<HBITMAP> bmp32(
       ::CreateDIBSection(dc, &bi32, DIB_RGB_COLORS, &bits32, nullptr, 0));
@@ -1903,13 +1696,7 @@ TEST(UiUtilTest, CreateIconFromBitmap_BadgeOverlay_32bppAlpha) {
   std::ranges::fill(pixels32, (128u << 24) | 128u);
 
   // Create a 16x16 32bpp ARGB badge icon with transparent corner (alpha = 0).
-  BITMAPINFO bi_badge = {};
-  bi_badge.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  bi_badge.bmiHeader.biWidth = 16;
-  bi_badge.bmiHeader.biHeight = 16;
-  bi_badge.bmiHeader.biPlanes = 1;
-  bi_badge.bmiHeader.biBitCount = 32;
-  bi_badge.bmiHeader.biCompression = BI_RGB;
+  BITMAPINFO bi_badge = MakeBitmapInfo<32>(16, 16);
   void* bits_badge = nullptr;
   base::win::ScopedGDIObject<HBITMAP> bmp_badge(::CreateDIBSection(
       dc, &bi_badge, DIB_RGB_COLORS, &bits_badge, nullptr, 0));
@@ -1941,10 +1728,11 @@ TEST(UiUtilTest, CreateIconFromBitmap_BadgeOverlay_32bppAlpha) {
       ::CreateBitmap(16, 16, 1, 1, zero_mask.data()));
   ASSERT_TRUE(mask_badge.is_valid());
 
-  ICONINFO badge_info = {};
-  badge_info.fIcon = TRUE;
-  badge_info.hbmColor = bmp_badge.get();
-  badge_info.hbmMask = mask_badge.get();
+  ICONINFO badge_info = {
+      .fIcon = TRUE,
+      .hbmMask = mask_badge.get(),
+      .hbmColor = bmp_badge.get(),
+  };
   base::win::ScopedGDIObject<HICON> badge_icon(
       ::CreateIconIndirect(&badge_info));
   ASSERT_TRUE(badge_icon.is_valid());
@@ -2017,13 +1805,7 @@ TEST(UiUtilTest, CreateIconFromBitmap_BadgeOverlay_32bppAntiAliasedEdgeAlpha) {
   // Create a 24x24 32bpp DIB base logo with semi-transparent blue (alpha =
   // 128). When scaled into the lower-left ~75% quadrant, it covers
   // [0..17]x[6..23].
-  BITMAPINFO bi32 = {};
-  bi32.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  bi32.bmiHeader.biWidth = 24;
-  bi32.bmiHeader.biHeight = 24;
-  bi32.bmiHeader.biPlanes = 1;
-  bi32.bmiHeader.biBitCount = 32;
-  bi32.bmiHeader.biCompression = BI_RGB;
+  BITMAPINFO bi32 = MakeBitmapInfo<32>(24, 24);
   void* bits32 = nullptr;
   base::win::ScopedGDIObject<HBITMAP> bmp32(
       ::CreateDIBSection(dc, &bi32, DIB_RGB_COLORS, &bits32, nullptr, 0));
@@ -2040,13 +1822,7 @@ TEST(UiUtilTest, CreateIconFromBitmap_BadgeOverlay_32bppAntiAliasedEdgeAlpha) {
   // - Semi-transparent anti-aliased edge at (0, 1): alpha = 128, straight red.
   // - Semi-transparent anti-aliased edge at (0, 8): alpha = 128, straight red.
   // - Opaque interior at (4, 4): alpha = 255 (opaque red).
-  BITMAPINFO bi_badge = {};
-  bi_badge.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  bi_badge.bmiHeader.biWidth = 12;
-  bi_badge.bmiHeader.biHeight = 12;
-  bi_badge.bmiHeader.biPlanes = 1;
-  bi_badge.bmiHeader.biBitCount = 32;
-  bi_badge.bmiHeader.biCompression = BI_RGB;
+  BITMAPINFO bi_badge = MakeBitmapInfo<32>(12, 12);
   void* bits_badge = nullptr;
   base::win::ScopedGDIObject<HBITMAP> bmp_badge(::CreateDIBSection(
       dc, &bi_badge, DIB_RGB_COLORS, &bits_badge, nullptr, 0));
@@ -2081,10 +1857,11 @@ TEST(UiUtilTest, CreateIconFromBitmap_BadgeOverlay_32bppAntiAliasedEdgeAlpha) {
       ::CreateBitmap(12, 12, 1, 1, zero_mask.data()));
   ASSERT_TRUE(mask_badge.is_valid());
 
-  ICONINFO badge_info = {};
-  badge_info.fIcon = TRUE;
-  badge_info.hbmColor = bmp_badge.get();
-  badge_info.hbmMask = mask_badge.get();
+  ICONINFO badge_info = {
+      .fIcon = TRUE,
+      .hbmMask = mask_badge.get(),
+      .hbmColor = bmp_badge.get(),
+  };
   base::win::ScopedGDIObject<HICON> badge_icon(
       ::CreateIconIndirect(&badge_info));
   ASSERT_TRUE(badge_icon.is_valid());
@@ -2155,13 +1932,7 @@ TEST(UiUtilTest, CreateIconFromBitmap_BadgeOverlay_32bppArgbBadgeOn24bppLogo) {
 
   // Create a 48x48 24bpp white logo bitmap (simulating downloaded application
   // logo bitmap).
-  BITMAPINFO bi24 = {};
-  bi24.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  bi24.bmiHeader.biWidth = 48;
-  bi24.bmiHeader.biHeight = 48;
-  bi24.bmiHeader.biPlanes = 1;
-  bi24.bmiHeader.biBitCount = 24;
-  bi24.bmiHeader.biCompression = BI_RGB;
+  BITMAPINFO bi24 = MakeBitmapInfo<24>(48, 48);
   void* bits24 = nullptr;
   base::win::ScopedGDIObject<HBITMAP> bmp24(
       ::CreateDIBSection(dc, &bi24, DIB_RGB_COLORS, &bits24, nullptr, 0));
@@ -2176,13 +1947,7 @@ TEST(UiUtilTest, CreateIconFromBitmap_BadgeOverlay_32bppArgbBadgeOn24bppLogo) {
   // Create a 16x16 32bpp ARGB badge icon with transparent corner padding
   // (alpha = 0) and opaque interior (alpha = 255). Standard Windows 32bpp
   // icons have their 1bpp AND mask set to all zeros (opaque).
-  BITMAPINFO bi_badge = {};
-  bi_badge.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  bi_badge.bmiHeader.biWidth = 16;
-  bi_badge.bmiHeader.biHeight = 16;
-  bi_badge.bmiHeader.biPlanes = 1;
-  bi_badge.bmiHeader.biBitCount = 32;
-  bi_badge.bmiHeader.biCompression = BI_RGB;
+  BITMAPINFO bi_badge = MakeBitmapInfo<32>(16, 16);
   void* bits_badge = nullptr;
   base::win::ScopedGDIObject<HBITMAP> bmp_badge(::CreateDIBSection(
       dc, &bi_badge, DIB_RGB_COLORS, &bits_badge, nullptr, 0));
@@ -2217,10 +1982,11 @@ TEST(UiUtilTest, CreateIconFromBitmap_BadgeOverlay_32bppArgbBadgeOn24bppLogo) {
       ::CreateBitmap(16, 16, 1, 1, zero_mask.data()));
   ASSERT_TRUE(mask_badge.is_valid());
 
-  ICONINFO badge_info = {};
-  badge_info.fIcon = TRUE;
-  badge_info.hbmColor = bmp_badge.get();
-  badge_info.hbmMask = mask_badge.get();
+  ICONINFO badge_info = {
+      .fIcon = TRUE,
+      .hbmMask = mask_badge.get(),
+      .hbmColor = bmp_badge.get(),
+  };
   base::win::ScopedGDIObject<HICON> badge_icon(
       ::CreateIconIndirect(&badge_info));
   ASSERT_TRUE(badge_icon.is_valid());
@@ -2238,13 +2004,7 @@ TEST(UiUtilTest, CreateIconFromBitmap_BadgeOverlay_32bppArgbBadgeOn24bppLogo) {
   ASSERT_TRUE(color_bmp.is_valid());
   ASSERT_TRUE(mask_bmp.is_valid());
 
-  BITMAPINFO bi_read = {};
-  bi_read.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  bi_read.bmiHeader.biWidth = 24;
-  bi_read.bmiHeader.biHeight = 24;
-  bi_read.bmiHeader.biPlanes = 1;
-  bi_read.bmiHeader.biBitCount = 24;
-  bi_read.bmiHeader.biCompression = BI_RGB;
+  BITMAPINFO bi_read = MakeBitmapInfo<24>(24, 24);
   const size_t stride_read = CalculateDIBStride(24, 24);
   std::vector<uint8_t> read_pixels(stride_read * 24, 0);
   ASSERT_EQ(::GetDIBits(dc, color_bmp.get(), 0, 24, read_pixels.data(),
@@ -2258,16 +2018,7 @@ TEST(UiUtilTest, CreateIconFromBitmap_BadgeOverlay_32bppArgbBadgeOn24bppLogo) {
                read_pixels[offset + 0]);
   };
 
-  struct {
-    BITMAPINFOHEADER bmiHeader;
-    RGBQUAD bmiColors[2];
-  } mask_bi = {};
-  mask_bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  mask_bi.bmiHeader.biWidth = 24;
-  mask_bi.bmiHeader.biHeight = 24;
-  mask_bi.bmiHeader.biPlanes = 1;
-  mask_bi.bmiHeader.biBitCount = 1;
-  mask_bi.bmiHeader.biCompression = BI_RGB;
+  MonochromeBitmapInfo mask_bi = Make1bppBitmapInfo(24, 24);
   const size_t mask_stride = CalculateDIBStride(24, 1);
   std::vector<uint8_t> mask_pixels(mask_stride * 24, 0);
   ASSERT_EQ(
@@ -2318,13 +2069,7 @@ TEST(UiUtilTest, CreateIconFromBitmap_BadgeOverlay_24bppBadgeOn32bppLogo) {
 
   // Create a 24x24 32bpp DIB base logo with semi-transparent blue (alpha =
   // 128).
-  BITMAPINFO bi32 = {};
-  bi32.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  bi32.bmiHeader.biWidth = 24;
-  bi32.bmiHeader.biHeight = 24;
-  bi32.bmiHeader.biPlanes = 1;
-  bi32.bmiHeader.biBitCount = 32;
-  bi32.bmiHeader.biCompression = BI_RGB;
+  BITMAPINFO bi32 = MakeBitmapInfo<32>(24, 24);
   void* bits32 = nullptr;
   base::win::ScopedGDIObject<HBITMAP> bmp32(
       ::CreateDIBSection(dc, &bi32, DIB_RGB_COLORS, &bits32, nullptr, 0));
@@ -2340,13 +2085,7 @@ TEST(UiUtilTest, CreateIconFromBitmap_BadgeOverlay_24bppBadgeOn32bppLogo) {
   // by magenta RGB(255, 0, 255). This yields a non-32bpp badge icon with an
   // explicit 1bpp monochrome mask, exercising the 1bpp AND mask DI_MASK
   // fallback inside GetIconAlphaChannel.
-  BITMAPINFO bi_badge = {};
-  bi_badge.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  bi_badge.bmiHeader.biWidth = 16;
-  bi_badge.bmiHeader.biHeight = 16;
-  bi_badge.bmiHeader.biPlanes = 1;
-  bi_badge.bmiHeader.biBitCount = 24;
-  bi_badge.bmiHeader.biCompression = BI_RGB;
+  BITMAPINFO bi_badge = MakeBitmapInfo<24>(16, 16);
   void* bits_badge = nullptr;
   base::win::ScopedGDIObject<HBITMAP> bmp_badge(::CreateDIBSection(
       dc, &bi_badge, DIB_RGB_COLORS, &bits_badge, nullptr, 0));
@@ -2424,13 +2163,7 @@ TEST(UiUtilTest, CreateIconFromBitmap_BadgeOverlay_TallAspectRatio) {
   base::win::ScopedGetDC dc(nullptr);
 
   // Create a 24x92 24bpp tall rectangular logo bitmap.
-  BITMAPINFO bi_tall = {};
-  bi_tall.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  bi_tall.bmiHeader.biWidth = 24;
-  bi_tall.bmiHeader.biHeight = 92;
-  bi_tall.bmiHeader.biPlanes = 1;
-  bi_tall.bmiHeader.biBitCount = 24;
-  bi_tall.bmiHeader.biCompression = BI_RGB;
+  BITMAPINFO bi_tall = MakeBitmapInfo<24>(24, 92);
   void* bits_tall = nullptr;
   base::win::ScopedGDIObject<HBITMAP> bmp_tall(
       ::CreateDIBSection(dc, &bi_tall, DIB_RGB_COLORS, &bits_tall, nullptr, 0));
@@ -2443,13 +2176,7 @@ TEST(UiUtilTest, CreateIconFromBitmap_BadgeOverlay_TallAspectRatio) {
   std::ranges::fill(span_tall, 0x80);
 
   // Create a 16x16 badge icon.
-  BITMAPINFO bi_badge = {};
-  bi_badge.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  bi_badge.bmiHeader.biWidth = 16;
-  bi_badge.bmiHeader.biHeight = 16;
-  bi_badge.bmiHeader.biPlanes = 1;
-  bi_badge.bmiHeader.biBitCount = 24;
-  bi_badge.bmiHeader.biCompression = BI_RGB;
+  BITMAPINFO bi_badge = MakeBitmapInfo<24>(16, 16);
   void* bits_badge = nullptr;
   base::win::ScopedGDIObject<HBITMAP> bmp_badge(::CreateDIBSection(
       dc, &bi_badge, DIB_RGB_COLORS, &bits_badge, nullptr, 0));
@@ -2482,16 +2209,7 @@ TEST(UiUtilTest, CreateIconFromBitmap_BadgeOverlay_TallAspectRatio) {
   ASSERT_TRUE(mask_bmp.is_valid());
 
   // Inspect the 1bpp mask: 32x32.
-  struct {
-    BITMAPINFOHEADER bmiHeader;
-    RGBQUAD bmiColors[2];
-  } mask_bi = {};
-  mask_bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  mask_bi.bmiHeader.biWidth = 32;
-  mask_bi.bmiHeader.biHeight = 32;
-  mask_bi.bmiHeader.biPlanes = 1;
-  mask_bi.bmiHeader.biBitCount = 1;
-  mask_bi.bmiHeader.biCompression = BI_RGB;
+  MonochromeBitmapInfo mask_bi = Make1bppBitmapInfo(32, 32);
 
   const size_t row_bytes = CalculateDIBStride(32, 1);
   std::vector<uint8_t> mask_pixels(row_bytes * 32, 0);
@@ -2542,13 +2260,7 @@ TEST(UiUtilTest, CreateIconFromBitmap_MaskBitmapProperties) {
 
     // 1. Color-keyed 24bpp icon.
     {
-      BITMAPINFO bi24 = {};
-      bi24.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-      bi24.bmiHeader.biWidth = size;
-      bi24.bmiHeader.biHeight = size;
-      bi24.bmiHeader.biPlanes = 1;
-      bi24.bmiHeader.biBitCount = 24;
-      bi24.bmiHeader.biCompression = BI_RGB;
+      BITMAPINFO bi24 = MakeBitmapInfo<24>(size, size);
 
       void* bits24 = nullptr;
       base::win::ScopedGDIObject<HBITMAP> bmp24(
@@ -2585,13 +2297,7 @@ TEST(UiUtilTest, CreateIconFromBitmap_MaskBitmapProperties) {
 
     // 2. 32bpp alpha icon.
     {
-      BITMAPINFO bi32 = {};
-      bi32.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-      bi32.bmiHeader.biWidth = size;
-      bi32.bmiHeader.biHeight = size;
-      bi32.bmiHeader.biPlanes = 1;
-      bi32.bmiHeader.biBitCount = 32;
-      bi32.bmiHeader.biCompression = BI_RGB;
+      BITMAPINFO bi32 = MakeBitmapInfo<32>(size, size);
 
       void* bits32 = nullptr;
       base::win::ScopedGDIObject<HBITMAP> bmp32(
@@ -2720,13 +2426,7 @@ TEST(UiUtilTest, CreateIconFromHBitmap_BadgeFailureFallback) {
   base::win::ScopedGetDC dc(nullptr);
 
   // Create a 32x32 32bpp base logo with per-pixel alpha.
-  BITMAPINFO bi32 = {};
-  bi32.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  bi32.bmiHeader.biWidth = 32;
-  bi32.bmiHeader.biHeight = -32;  // top-down
-  bi32.bmiHeader.biPlanes = 1;
-  bi32.bmiHeader.biBitCount = 32;
-  bi32.bmiHeader.biCompression = BI_RGB;
+  BITMAPINFO bi32 = MakeBitmapInfo<32>(32, -32);
 
   void* bits32 = nullptr;
   base::win::ScopedGDIObject<HBITMAP> bmp32(
@@ -2803,13 +2503,7 @@ TEST(UiUtilTest, CreateIconFromHBitmap_BadgeAppliedReportsSuccess) {
   base::win::ScopedGetDC dc(nullptr);
 
   auto make_alpha_dib = [&dc](int size, uint32_t argb) {
-    BITMAPINFO bi = {};
-    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    bi.bmiHeader.biWidth = size;
-    bi.bmiHeader.biHeight = -size;  // top-down
-    bi.bmiHeader.biPlanes = 1;
-    bi.bmiHeader.biBitCount = 32;
-    bi.bmiHeader.biCompression = BI_RGB;
+    BITMAPINFO bi = MakeBitmapInfo<32>(size, -size);
 
     void* bits = nullptr;
     base::win::ScopedGDIObject<HBITMAP> bmp(

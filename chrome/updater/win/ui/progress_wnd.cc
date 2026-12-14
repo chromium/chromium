@@ -1039,7 +1039,7 @@ void ProgressWnd::OnComplete(const ObserverCompletionInfo& observer_info) {
 HRESULT ProgressWnd::ChangeControlState() {
   for (const ControlState& ctl : ctls_) {
     const size_t i = std::to_underlying(cur_state_);
-    CHECK_LE(i, std::size(ctl.attr));
+    CHECK_LT(i, std::size(ctl.attr));
     SetControlAttributes(ctl.id, ctl.attr[i]);
   }
   return S_OK;
