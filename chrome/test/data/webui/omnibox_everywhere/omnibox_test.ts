@@ -103,6 +103,7 @@ suite('OmniboxEverywhereOmniboxTest', () => {
       profileEmail: 'test@example.com',
       profileTooltipHeader: 'Chrome profile',
       omniboxEverywhereProfilePickerEnabled: false,
+      omniboxEverywhereUnboundedEnabled: false,
       isEnterpriseProfile: false,
       searchboxLayoutMode: 'TallBottomContext',
       searchboxMultiline: true,
@@ -2308,6 +2309,7 @@ suite('OmniboxEverywhereComposeboxTest', () => {
       profileName: 'Test Profile',
       profileEmail: 'test@example.com',
       omniboxEverywhereProfilePickerEnabled: false,
+      omniboxEverywhereUnboundedEnabled: false,
       searchboxLayoutMode: 'TallBottomContext',
       composeboxCancelButtonTitle: 'Close AI Mode',
       composeboxCancelButtonTitleInput: 'Clear text',
@@ -4659,6 +4661,9 @@ suite('OmniboxEverywhereAppTest', () => {
         assertTrue(dynamicApp.hasAttribute('small-loomnibox'));
         testProxy.page.onScreenshotMenuClosed();
         await testProxy.page.$.flushForTesting();
+        searchbox.shadowRoot
+            .querySelector<HTMLElement&{close(): void}>('#screenshotMenu')
+            ?.close();
         await microtasksFinished();
         assertFalse(searchbox.isScreenshotMenuOpen);
         assertTrue(dynamicApp.hasAttribute('small-loomnibox'));
@@ -4674,6 +4679,9 @@ suite('OmniboxEverywhereAppTest', () => {
         // (e.g. by a native menu), still expands. Blink trims this `focusin`
         // at the omnibox host (target and relatedTarget retarget to the same
         // element), so the app never sees it; the searchbox reports it.
+        // Re-focus `lensButton` because closing the unbounded `<dialog>`
+        // menu above moves focus to `#wrapper`.
+        lensButton.focus();
         window.dispatchEvent(new Event('blur'));
         await microtasksFinished();
         assertEquals(lensButton, getDeepActiveElement());
@@ -6516,6 +6524,7 @@ suite('OmniboxEverywhereContextMenuTest', () => {
       profileName: 'Test Profile',
       profileEmail: 'test@example.com',
       omniboxEverywhereProfilePickerEnabled: false,
+      omniboxEverywhereUnboundedEnabled: false,
       searchboxLayoutMode: 'TallBottomContext',
       dynamicSizing: false,
       dynamicSizingWidth: 680,
