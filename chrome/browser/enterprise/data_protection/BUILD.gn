@@ -171,6 +171,7 @@ if (!is_android) {
         "//chrome/browser/enterprise/data_controls:test_support",
         "//chrome/browser/profiles:profile_test_util",
         "//chrome/browser/ui:browser_tabstrip",
+        "//chrome/browser/ui/browser_window:create_browser_window",
         "//chrome/browser/ui/toasts",
         "//chrome/browser/ui/toasts/api:toasts",
         "//components/enterprise/connectors/core:test_support",

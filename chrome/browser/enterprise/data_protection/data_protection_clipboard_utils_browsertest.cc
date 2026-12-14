@@ -44,6 +44,7 @@
 #include "chrome/browser/profiles/profile_test_util.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/browser_window/public/create_browser_window.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toasts/api/toast_id.h"
@@ -3034,10 +3035,11 @@ IN_PROC_BROWSER_TEST_P(
   EXPECT_TRUE(future.Wait());
 }
 
-// Popup windows can't show toasts (crbug.com/582866360), so a warned copy made
-// in one is blocked rather than left waiting on a warning the user can't see.
-IN_PROC_BROWSER_TEST_P(DataControlsClipboardUtilsBrowserTest,
-                       CopyContentAnalysisWarning_BlockedInPopup) {
+// Windows that can't show toasts (such as Picture-in-Picture) block a warned
+// copy rather than leaving it waiting on a warning the user can't see.
+IN_PROC_BROWSER_TEST_P(
+    DataControlsClipboardUtilsBrowserTest,
+    CopyContentAnalysisWarning_BlockedInWindowWithoutToasts) {
   active_user_test_mixin_->SetFakeCookieValue();
   SetupDMToken();
 
@@ -3072,18 +3074,21 @@ IN_PROC_BROWSER_TEST_P(DataControlsClipboardUtilsBrowserTest,
 
   ASSERT_TRUE(embedded_test_server()->Start());
   GURL url = embedded_test_server()->GetURL("/empty.html");
-  content::WebContents* popup_contents =
-      CreateBrowserForPopup(browser()->GetProfile())
-          ->GetTabStripModel()
-          ->GetActiveWebContents();
-  ASSERT_TRUE(content::NavigateToURL(popup_contents, url));
-  ASSERT_FALSE(ToastController::MaybeGetForWebContents(popup_contents));
+  BrowserWindowInterface* pip_browser =
+      CreateBrowserWindow(BrowserWindowCreateParams::CreateForPictureInPicture(
+          "test_app_name", /*trusted_source=*/false, browser()->GetProfile(),
+          /*user_gesture=*/false));
+  AddBlankTabAndShow(pip_browser);
+  content::WebContents* pip_contents =
+      pip_browser->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(content::NavigateToURL(pip_contents, url));
+  ASSERT_FALSE(ToastController::MaybeGetForWebContents(pip_contents));
 
   auto source = content::ClipboardEndpoint::ForFrame(
       ui::DataTransferEndpoint(url),
       base::BindLambdaForTesting(
-          [popup_contents]() { return popup_contents->GetBrowserContext(); }),
-      *popup_contents->GetPrimaryMainFrame());
+          [pip_contents]() { return pip_contents->GetBrowserContext(); }),
+      *pip_contents->GetPrimaryMainFrame());
 
   ui::ClipboardMetadata metadata = {
       .size = 100,
@@ -3106,7 +3111,7 @@ IN_PROC_BROWSER_TEST_P(DataControlsClipboardUtilsBrowserTest,
             l10n_util::GetStringUTF16(
                 IDS_ENTERPRISE_CONTENT_ANALYSIS_COPY_BLOCKED_MESSAGE));
   EXPECT_FALSE(enterprise_connectors::CopyWarningDelegateTracker::GetDelegate(
-      popup_contents));
+      pip_contents));
 }
 
 // Copying an image scans its bitmap and its `<img>` markup separately. Their
