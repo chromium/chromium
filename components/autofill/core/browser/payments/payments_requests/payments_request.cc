@@ -14,7 +14,6 @@
 #include <vector>
 
 #include "base/check.h"
-#include "base/check_op.h"
 #include "base/i18n/language_tag.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_split.h"
@@ -226,24 +225,23 @@ std::vector<std::pair<int, int>>
 PaymentsRequest::ParseSupportedCardBinRangesString(
     std::string_view supported_card_bin_ranges_string) {
   std::vector<std::pair<int, int>> supported_card_bin_ranges;
-  std::vector<std::string> range_strings =
-      base::SplitString(supported_card_bin_ranges_string, ",",
-                        base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY);
+  std::vector<std::string_view> range_strings =
+      base::SplitStringPiece(supported_card_bin_ranges_string, ",",
+                             base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY);
 
-  for (std::string& range_string : range_strings) {
-    std::vector<std::string> range = base::SplitString(
-        range_string, "-", base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY);
-    DCHECK(range.size() <= 2);
-    int start;
-    base::StringToInt(range[0], &start);
-    if (range.size() == 1) {
-      supported_card_bin_ranges.emplace_back(start, start);
-    } else {
-      int end;
-      base::StringToInt(range[1], &end);
-      DCHECK_LE(start, end);
-      supported_card_bin_ranges.emplace_back(start, end);
+  for (std::string_view range_string : range_strings) {
+    std::vector<std::string_view> range = base::SplitStringPiece(
+        range_string, "-", base::TRIM_WHITESPACE, base::SPLIT_WANT_ALL);
+    if (range.empty() || range.size() > 2) {
+      continue;
     }
+    int start = 0;
+    int end = 0;
+    if (!base::StringToInt(range.front(), &start) ||
+        !base::StringToInt(range.back(), &end) || start < 0 || start > end) {
+      continue;
+    }
+    supported_card_bin_ranges.emplace_back(start, end);
   }
   return supported_card_bin_ranges;
 }

@@ -5,6 +5,10 @@
 #ifndef COMPONENTS_AUTOFILL_CORE_BROWSER_PAYMENTS_PAYMENTS_REQUESTS_PAYMENTS_REQUEST_TEST_API_H_
 #define COMPONENTS_AUTOFILL_CORE_BROWSER_PAYMENTS_PAYMENTS_REQUESTS_PAYMENTS_REQUEST_TEST_API_H_
 
+#include <string_view>
+#include <utility>
+#include <vector>
+
 #include "base/values.h"
 #include "components/autofill/core/browser/payments/payments_requests/payments_request.h"
 
@@ -24,6 +28,12 @@ class PaymentsRequestTestApi {
 
   PaymentsRequest::ClientType GetChromeUserContextClientType() const {
     return payments_request_->GetChromeUserContextClientType();
+  }
+
+  std::vector<std::pair<int, int>> ParseSupportedCardBinRangesString(
+      std::string_view supported_card_bin_ranges_string) const {
+    return payments_request_->ParseSupportedCardBinRangesString(
+        supported_card_bin_ranges_string);
   }
 
  private:
