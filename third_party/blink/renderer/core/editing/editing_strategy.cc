@@ -10,6 +10,7 @@
 #include "third_party/blink/renderer/core/html/html_element.h"
 #include "third_party/blink/renderer/core/layout/layout_text.h"
 #include "third_party/blink/renderer/core/layout/layout_text_fragment.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 
 namespace blink {
 
@@ -82,22 +83,24 @@ wtf_size_t EditingAlgorithm<Traversal>::LastOffsetForEditing(const Node* node) {
 
 template <typename Strategy>
 Node* EditingAlgorithm<Strategy>::RootUserSelectAllForNode(Node* node) {
-  if (!node || UsedValueOfUserSelect(*node) != EUserSelect::kAll)
+  if (!node || UsedValueOfUserSelect(*node) != EUserSelect::kAll) {
     return nullptr;
-  Node* parent = Strategy::Parent(*node);
-  if (!parent)
-    return node;
+  }
 
   Node* candidate_root = node;
-  while (parent) {
+  for (Node* parent = Strategy::Parent(*node); parent;
+       parent = Strategy::Parent(*parent)) {
     if (!parent->GetLayoutObject()) {
-      parent = Strategy::Parent(*parent);
       continue;
     }
-    if (UsedValueOfUserSelect(*parent) != EUserSelect::kAll)
+    if (UsedValueOfUserSelect(*parent) != EUserSelect::kAll) {
       break;
+    }
     candidate_root = parent;
-    parent = Strategy::Parent(*candidate_root);
+  }
+  if (RuntimeEnabledFeatures::SelectionSkipPseudoElementEnabled() &&
+      candidate_root->IsPseudoElement()) {
+    return nullptr;
   }
   return candidate_root;
 }
