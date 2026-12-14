@@ -7,9 +7,11 @@
 #include <memory>
 #include <string>
 
+#include "base/check.h"
 #include "base/check_is_test.h"
 #include "base/compiler_specific.h"
 #include "base/functional/bind.h"
+#include "base/notreached.h"
 #include "base/posix/safe_strerror.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
@@ -86,6 +88,10 @@ StreamBufferManager::AcquireBufferForClientById(StreamType stream_type,
     return std::move(buffer_pair.vcd_buffer);
   }
 
+  // The rotation below only supports multiples of 90 degrees; the buffer
+  // geometry used for the libyuv calls is not valid for any other angle.
+  CHECK(rotation == 90 || rotation == 180 || rotation == 270) << rotation;
+
   if (rotation == 90 || rotation == 270) {
     format->frame_size =
         gfx::Size(format->frame_size.height(), format->frame_size.width());
@@ -127,7 +133,7 @@ StreamBufferManager::AcquireBufferForClientById(StreamType stream_type,
       case 270:
         return libyuv::kRotate270;
     }
-    return libyuv::kRotate0;
+    NOTREACHED();
   };
 
   if (rotation == 180) {

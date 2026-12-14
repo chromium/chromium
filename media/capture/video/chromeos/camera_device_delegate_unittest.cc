@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "base/compiler_specific.h"
+#include "base/containers/span.h"
 #include "base/containers/to_vector.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -268,7 +269,7 @@ class CameraDeviceDelegateTest : public ::testing::Test {
     entry->tag = cros::mojom::CameraMetadataTag::ANDROID_SENSOR_ORIENTATION;
     entry->type = cros::mojom::EntryType::TYPE_INT32;
     entry->count = 1;
-    entry->data = std::vector<uint8_t>(4, 0);
+    entry->data = base::ToVector(base::byte_span_from_ref(sensor_orientation_));
     static_metadata->entries->push_back(std::move(entry));
 
     entry = cros::mojom::CameraMetadataEntry::New();
@@ -578,6 +579,7 @@ class CameraDeviceDelegateTest : public ::testing::Test {
   std::unique_ptr<CameraDeviceContext> device_context_;
   ClientType client_type_;
   bool malformed_stream_configuration_count_ = false;
+  int32_t sensor_orientation_ = 0;
 
  private:
   std::unique_ptr<base::RunLoop> run_loop_;
@@ -866,6 +868,49 @@ TEST_F(CameraDeviceDelegateTest, FailToOpenDevice) {
   // Wait unitl |camera_device_delegate_->StopAndDeAllocate| calls the
   // QuitRunLoop callback.
   DoLoop();
+
+  ResetDevice();
+}
+
+// Test that an out-of-domain sensor orientation reported by the camera HAL
+// puts the device into the error state without opening the camera device.
+TEST_F(CameraDeviceDelegateTest, InvalidSensorOrientation) {
+  sensor_orientation_ = 45;
+  SetUpExpectationForHalDelegate();
+
+  AllocateDevice();
+
+  auto* mock_client = ResetDeviceContext();
+
+  // The invalid orientation is rejected synchronously on
+  // |device_delegate_thread_|, so obtain the quit closure on the main thread
+  // before starting. It may be run from any thread, and Run() returns
+  // immediately if it has already been run.
+  base::RunLoop run_loop;
+  base::RepeatingClosure quit = run_loop.QuitClosure();
+  auto stop_on_error = [&]() {
+    device_delegate_thread_.task_runner()->PostTask(
+        FROM_HERE, base::BindOnce(&CameraDeviceDelegate::StopAndDeAllocate,
+                                  camera_device_delegate_->GetWeakPtr(), quit));
+  };
+  EXPECT_CALL(*mock_client,
+              OnError(media::VideoCaptureError::
+                          kCrosHalV3DeviceDelegateMissingSensorOrientationInfo,
+                      _, _))
+      .Times(1)
+      .WillOnce(stop_on_error);
+  // |mock_camera_module_| is a StrictMock without a DoOpenDevice()
+  // expectation, so this also verifies that the device is never opened.
+
+  device_delegate_thread_.task_runner()->PostTask(
+      FROM_HERE, base::BindOnce(&CameraDeviceDelegate::AllocateAndStart,
+                                camera_device_delegate_->GetWeakPtr(),
+                                GetDefaultCaptureParams(),
+                                base::Unretained(device_context_.get())));
+
+  run_loop.Run();
+
+  EXPECT_EQ(CameraDeviceContext::State::kError, GetState());
 
   ResetDevice();
 }

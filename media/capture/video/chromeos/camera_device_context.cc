@@ -6,6 +6,7 @@
 
 #include <string>
 
+#include "base/check.h"
 #include "base/strings/string_number_conversions.h"
 #include "media/capture/video/chromeos/video_capture_features_chromeos.h"
 
@@ -126,16 +127,21 @@ void CameraDeviceContext::SubmitCapturedImage(
 
 void CameraDeviceContext::SetSensorOrientation(int sensor_orientation) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  DCHECK(sensor_orientation >= 0 && sensor_orientation < 360 &&
-         sensor_orientation % 90 == 0);
+  // Callers must validate the HAL-reported value before calling this method.
+  // The frame rotation logic relies on this invariant, so enforce it in all
+  // build configurations.
+  CHECK(sensor_orientation >= 0 && sensor_orientation < 360 &&
+        sensor_orientation % 90 == 0);
   base::AutoLock lock(rotation_state_lock_);
   sensor_orientation_ = sensor_orientation;
 }
 
 void CameraDeviceContext::SetScreenRotation(int screen_rotation) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  DCHECK(screen_rotation >= 0 && screen_rotation < 360 &&
-         screen_rotation % 90 == 0);
+  // The frame rotation logic relies on this invariant, so enforce it in all
+  // build configurations.
+  CHECK(screen_rotation >= 0 && screen_rotation < 360 &&
+        screen_rotation % 90 == 0);
   base::AutoLock lock(rotation_state_lock_);
   screen_rotation_ = screen_rotation;
 }
