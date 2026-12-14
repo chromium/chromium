@@ -6,12 +6,16 @@
 #define COMPONENTS_OPTIMIZATION_GUIDE_CORE_MODEL_EXECUTION_MODEL_BROKER_IMPL_H_
 
 #include <map>
+#include <memory>
+#include <string>
+#include <vector>
 
 #include "base/functional/callback.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "base/types/expected.h"
+#include "base/types/id_type.h"
 #include "components/optimization_guide/core/model_execution/broker_init.h"
 #include "components/optimization_guide/core/model_execution/model_broker_client.h"
 #include "components/optimization_guide/core/model_execution/on_device_capability.h"
@@ -43,14 +47,27 @@ class ModelBrokerImpl final : public mojom::ModelBroker {
   // e.g. "You can summarize with this model by building the prompt this way."
   class Solution : public mojom::ModelSolution {
    public:
+    using Id = base::IdTypeU64<Solution>;
+
+    // Constructs a solution with the default null ID (0); providers treat
+    // repeated updates with null IDs as redundant while `IsValid()` remains
+    // true.
     Solution();
+    explicit Solution(Id id);
     ~Solution() override;
+
+    // Identifies the underlying solution so redundant updates with the same
+    // identity do not replace an already-valid current solution.
+    Id id() const { return id_; }
 
     // Whether all of the dependencies are still available.
     virtual bool IsValid() const = 0;
 
     // Creates a config describing this solution;
     virtual mojom::ModelSolutionConfigPtr MakeConfig() const = 0;
+
+   private:
+    Id id_;
   };
 
   using MaybeSolution =
@@ -69,12 +86,30 @@ class ModelBrokerImpl final : public mojom::ModelBroker {
 
     void Update(MaybeSolution solution);
 
-    const MaybeSolution& solution() const { return solution_; }
+    OnDeviceModelEligibilityReason eligibility() const {
+      return current_.error_or(OnDeviceModelEligibilityReason::kSuccess);
+    }
+    bool HasValidSolution() const {
+      return current_.has_value() && (*current_)->solution->IsValid();
+    }
     // The local subscriber is a special subscriber that gets updated
     // synchronously.
     ModelSubscriberImpl& local_subscriber() { return local_subscriber_; }
 
    private:
+    struct SolutionEntry {
+      SolutionEntry(std::unique_ptr<Solution> solution,
+                    base::RepeatingClosure on_disconnect);
+      ~SolutionEntry();
+
+      // `receivers` binds raw pointers to `solution`, so declare `solution`
+      // first to ensure `receivers` is destroyed first.
+      std::unique_ptr<Solution> solution;
+      mojo::ReceiverSet<mojom::ModelSolution> receivers;
+    };
+
+    bool IsRedundant(const MaybeSolution& solution) const;
+    void PruneDrainingSolutions();
     void UpdateSubscribers();
     void UpdateSubscriber(mojom::ModelSubscriber& client);
     void UpdateObservers();
@@ -86,9 +121,11 @@ class ModelBrokerImpl final : public mojom::ModelBroker {
     mojo::RemoteSet<mojom::ModelSubscriber> subscribers_;
     base::ObserverList<OnDeviceModelAvailabilityObserver> observers_;
     ModelSubscriberImpl local_subscriber_;
-    MaybeSolution solution_ =
-        base::unexpected(OnDeviceModelEligibilityReason::kUnknown);
-    mojo::ReceiverSet<mojom::ModelSolution> receivers_;
+    base::expected<std::unique_ptr<SolutionEntry>,
+                   OnDeviceModelEligibilityReason>
+        current_ = base::unexpected(OnDeviceModelEligibilityReason::kUnknown);
+    std::vector<std::unique_ptr<SolutionEntry>> draining_solutions_;
+    base::WeakPtrFactory<SolutionProvider> weak_ptr_factory_{this};
   };
 
   ModelBrokerImpl(UsageTracker& usage_tracker,
@@ -103,6 +140,9 @@ class ModelBrokerImpl final : public mojom::ModelBroker {
   // Get (or construct) the solution provider for the feature.
   SolutionProvider& GetSolutionProvider(const std::string& use_case);
   SolutionProvider& GetSolutionProvider(mojom::OnDeviceFeature feature);
+
+  // Generates a unique solution ID for this broker.
+  Solution::Id GenerateSolutionId();
 
   // Set the feature configs for the current manifest.
   void SetFeatureConfigs(
@@ -158,6 +198,7 @@ class ModelBrokerImpl final : public mojom::ModelBroker {
   RefreshCallback refresh_callback_;
   base::flat_map<mojom::OnDeviceFeature, proto::Any> feature_configs_;
   std::map<std::string, SolutionProvider> solution_providers_;
+  Solution::Id::Generator solution_id_generator_;
   mojo::ReceiverSet<mojom::ModelBroker> receivers_;
   base::WeakPtrFactory<ModelBrokerImpl> weak_ptr_factory_{this};
 };

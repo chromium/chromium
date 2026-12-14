@@ -200,8 +200,7 @@ OnDeviceModelEligibilityReason ManifestBrokerState::GetOnDeviceModelEligibility(
   //   asset_manager_->factory_->UpdateSolutions();
   // }
 
-  return model_broker_impl_.GetSolutionProvider(feature).solution().error_or(
-      OnDeviceModelEligibilityReason::kSuccess);
+  return model_broker_impl_.GetSolutionProvider(feature).eligibility();
 }
 
 void ManifestBrokerState::GetOnDeviceModelEligibilityAsync(

@@ -10,6 +10,8 @@
 
 #include "base/barrier_closure.h"
 #include "base/byte_size.h"
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/containers/flat_map.h"
 #include "base/feature_list.h"
 #include "base/files/file_util.h"
@@ -213,16 +215,25 @@ mojo_base::ProtoWrapper MakeModelVersions(
 // A Solution for backed by a ManifestSolutionFactory.
 class ManifestSolutionFactory::Solution : public ModelBrokerImpl::Solution {
  public:
-  // Constructs a Solution for the given use case using solution_id.
+  // Constructs a Solution for the given solution_id.
   // Constructing this implies all of the required assets are available.
   Solution(base::WeakPtr<ManifestSolutionFactory> factory,
-           const std::string use_case,
            const std::string solution_id)
-      : factory_(factory),
-        use_case_(std::move(use_case)),
-        solution_id_(std::move(solution_id)) {}
+      : ModelBrokerImpl::Solution(factory->solutions_.at(solution_id).id_),
+        factory_(std::move(factory)),
+        solution_id_(std::move(solution_id)) {
+    CHECK(!id().is_null());
+    ++factory_->solutions_.at(solution_id_).active_count;
+  }
 
-  ~Solution() override = default;
+  ~Solution() override {
+    if (factory_) {
+      int& active_count = factory_->solutions_.at(solution_id_).active_count;
+      CHECK_GT(active_count, 0);
+      --active_count;
+      // TODO(crbug.com/582837652): Trigger cleanups when active_count hits 0.
+    }
+  }
 
   const proto::SolutionRecipe& recipe() const {
     return factory_->manifest_.GetRecipes().solutions().at(solution_id_);
@@ -238,7 +249,7 @@ class ManifestSolutionFactory::Solution : public ModelBrokerImpl::Solution {
       return false;
     }
     for (const auto& asset :
-         *factory_->manifest_.GetRequiredAssets(use_case_)) {
+         *factory_->manifest_.GetRequiredAssetsForSolution(solution_id_)) {
       if (!factory_->assets_.at(asset).has_value()) {
         // A required asset was uninstalled.
         return false;
@@ -336,7 +347,6 @@ class ManifestSolutionFactory::Solution : public ModelBrokerImpl::Solution {
 
  private:
   base::WeakPtr<ManifestSolutionFactory> factory_;
-  std::string use_case_;
   std::string solution_id_;
 };
 
@@ -726,6 +736,7 @@ void ManifestSolutionFactory::LoadSolutionConfig(
             if (config) {
               state.config_ = std::move(*config);
               state.status_ = SolutionState::kReady;
+              state.id_ = factory->broker_impl_->GenerateSolutionId();
             } else {
               state.status_ = SolutionState::kFailed;
             }
@@ -817,7 +828,7 @@ ManifestSolutionFactory::CreateSolutionForUseCase(
 
   // Everything is available, create the solution.
   return std::make_unique<Solution>(weak_ptr_factory_.GetWeakPtr(),
-                                    use_case_name, solution_id);
+                                    solution_id);
 }
 
 const std::string& ManifestSolutionFactory::GetBaseModelRecipeId(

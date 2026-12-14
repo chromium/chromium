@@ -82,10 +82,7 @@ void ModelBrokerImpl::SubscribeInternal(
     return;
   }
   auto& provider = GetSolutionProvider(use_case);
-  const bool has_valid_solution = provider.solution().has_value() &&
-                                  provider.solution().value() &&
-                                  provider.solution().value()->IsValid();
-  if (!refresh_callback_ || has_valid_solution) {
+  if (!refresh_callback_ || provider.HasValidSolution()) {
     provider.AddSubscriber(std::move(subscriber), capabilities);
     return;
   }
@@ -167,6 +164,10 @@ ModelBrokerImpl::SolutionProvider& ModelBrokerImpl::GetSolutionProvider(
   return GetSolutionProvider(ToUseCaseName(feature));
 }
 
+ModelBrokerImpl::Solution::Id ModelBrokerImpl::GenerateSolutionId() {
+  return solution_id_generator_.GenerateNextId();
+}
+
 void ModelBrokerImpl::SetFeatureConfigs(
     base::flat_map<mojom::OnDeviceFeature, proto::Any> feature_configs) {
   feature_configs_ = std::move(feature_configs);
@@ -180,8 +181,8 @@ std::vector<mojom::BrokerUseCaseInfoPtr> ModelBrokerImpl::GetBrokerUseCaseInfo()
     info->name = use_case;
     info->assets_requested = usage_tracker_->GetPriority(use_case) >=
                              UsageTracker::Priority::kBestEffort;
-    info->unavailable_reason = AvailabilityFromEligibilityReason(
-        provider.solution().error_or(OnDeviceModelEligibilityReason::kSuccess));
+    info->unavailable_reason =
+        AvailabilityFromEligibilityReason(provider.eligibility());
     use_cases.push_back(std::move(info));
   }
   return use_cases;
@@ -216,7 +217,17 @@ void ModelBrokerImpl::AddModelDownloadProgressObserverInternal(
 }
 
 ModelBrokerImpl::Solution::Solution() = default;
+ModelBrokerImpl::Solution::Solution(Id id) : id_(id) {}
 ModelBrokerImpl::Solution::~Solution() = default;
+
+ModelBrokerImpl::SolutionProvider::SolutionEntry::SolutionEntry(
+    std::unique_ptr<Solution> solution,
+    base::RepeatingClosure on_disconnect)
+    : solution(std::move(solution)) {
+  receivers.set_disconnect_handler(std::move(on_disconnect));
+}
+
+ModelBrokerImpl::SolutionProvider::SolutionEntry::~SolutionEntry() = default;
 
 ModelBrokerImpl::SolutionProvider::SolutionProvider(const std::string& use_case)
     : use_case_(use_case) {}
@@ -225,6 +236,22 @@ ModelBrokerImpl::SolutionProvider::~SolutionProvider() {
   TRACE_EVENT("optimization_guide",
               "ModelBrokerImpl::SolutionProvider::~SolutionProvider",
               perfetto::TerminatingFlow::FromPointer(this));
+}
+
+bool ModelBrokerImpl::SolutionProvider::IsRedundant(
+    const MaybeSolution& solution) const {
+  if (!solution.has_value()) {
+    return !current_.has_value() && solution.error() == current_.error();
+  }
+  return current_.has_value() && current_.value()->solution->IsValid() &&
+         current_.value()->solution->id() == solution.value()->id();
+}
+
+void ModelBrokerImpl::SolutionProvider::PruneDrainingSolutions() {
+  std::erase_if(
+      draining_solutions_, [](const std::unique_ptr<SolutionEntry>& entry) {
+        return entry->receivers.empty() || !entry->solution->IsValid();
+      });
 }
 
 void ModelBrokerImpl::SolutionProvider::AddSubscriber(
@@ -255,17 +282,23 @@ void ModelBrokerImpl::SolutionProvider::Update(MaybeSolution solution) {
   TRACE_EVENT("optimization_guide", "ModelBrokerImpl::SolutionProvider::Update",
               perfetto::Flow::FromPointer(this), "use_case", use_case_);
   CHECK(!solution.has_value() || solution.value());
-  if (solution.has_value()) {
-    if (solution_.has_value() && solution_.value()->IsValid()) {
-      // Previous solution still valid, don't update.
-      return;
-    }
-  } else if (!solution_.has_value() && solution.error() == solution_.error()) {
-    // Same error, don't update.
+  PruneDrainingSolutions();
+  if (IsRedundant(solution)) {
     return;
   }
-  receivers_.Clear();
-  solution_ = std::move(solution);
+  if (solution.has_value()) {
+    if (current_.has_value()) {
+      draining_solutions_.push_back(std::move(*current_));
+    }
+    current_ = std::make_unique<SolutionEntry>(
+        std::move(solution.value()),
+        base::BindRepeating(&SolutionProvider::PruneDrainingSolutions,
+                            weak_ptr_factory_.GetWeakPtr()));
+  } else {
+    draining_solutions_.clear();
+    current_ = base::unexpected(solution.error());
+  }
+  PruneDrainingSolutions();
   UpdateSubscribers();
   UpdateObservers();
 }
@@ -282,21 +315,21 @@ void ModelBrokerImpl::SolutionProvider::UpdateSubscriber(
   TRACE_EVENT("optimization_guide",
               "ModelBrokerImpl::SolutionProvider::UpdateSubscriber",
               perfetto::Flow::FromPointer(this), "use_case", use_case_);
-  if (!solution_.has_value()) {
+  if (!current_.has_value()) {
     subscriber.Unavailable(
-        *AvailabilityFromEligibilityReason(solution_.error()),
-        NotSupportedDetailedReasonFromEligibilityReason(solution_.error()));
+        *AvailabilityFromEligibilityReason(current_.error()),
+        NotSupportedDetailedReasonFromEligibilityReason(current_.error()));
     return;
   }
-  if (!solution_.value() || !solution_.value()->IsValid()) {
+  if (!current_.value()->solution->IsValid()) {
     subscriber.Unavailable(mojom::ModelUnavailableReason::kPendingAssets,
                            std::nullopt);
     return;
   }
-  auto config = solution_.value()->MakeConfig();
+  auto config = current_.value()->solution->MakeConfig();
   mojo::PendingRemote<mojom::ModelSolution> pending;
-  receivers_.Add(solution_.value().get(),
-                 pending.InitWithNewPipeAndPassReceiver());
+  current_.value()->receivers.Add(current_.value()->solution.get(),
+                                  pending.InitWithNewPipeAndPassReceiver());
   subscriber.Available(std::move(config), std::move(pending));
 }
 
@@ -310,8 +343,7 @@ void ModelBrokerImpl::SolutionProvider::UpdateObservers() {
               perfetto::Flow::FromPointer(this), "feature",
               base::ToString(*feature));
   for (auto& observer : observers_) {
-    observer.OnDeviceModelAvailabilityChanged(
-        *feature, solution_.error_or(OnDeviceModelEligibilityReason::kSuccess));
+    observer.OnDeviceModelAvailabilityChanged(*feature, eligibility());
   }
 }
 

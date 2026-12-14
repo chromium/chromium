@@ -119,6 +119,12 @@ class ManifestSolutionFactory {
     };
     Status status_ = kNotLoaded;
     proto::SolutionConfig config_;
+    // Fresh ID minted by `ModelBrokerImpl` on each config load so reloads
+    // issue a distinct solution identity.
+    ModelBrokerImpl::Solution::Id id_;
+    // Number of living `Solution` instances backed by this recipe (current or
+    // draining).
+    int active_count = 0;
   };
 
   ManifestSolutionFactory(Manifest manifest,

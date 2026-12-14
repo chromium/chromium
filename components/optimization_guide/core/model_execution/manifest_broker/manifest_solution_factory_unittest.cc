@@ -1056,8 +1056,7 @@ TEST_F(ManifestSolutionFactoryTest, MeteredNetworkEligibilityReasonPrecedence) {
 
   auto get_eligibility = [&]() {
     return broker_impl.GetSolutionProvider(mojom::OnDeviceFeature::kTest)
-        .solution()
-        .error_or(OnDeviceModelEligibilityReason::kSuccess);
+        .eligibility();
   };
 
   // `kMeteredNetwork` takes precedence over `kNoOnDeviceFeatureUsed` (lower
