@@ -25,7 +25,10 @@ class CrxDownloaderFactory
   CrxDownloaderFactory(const CrxDownloaderFactory&) = delete;
   CrxDownloaderFactory& operator=(const CrxDownloaderFactory&) = delete;
 
+  // Creates a downloader for `app_id` (the component/app being downloaded)
+  // using `prod_id` (the embedder product identifier).
   virtual scoped_refptr<CrxDownloader> MakeCrxDownloader(
+      const std::string& app_id,
       const std::string& prod_id,
       bool background_download_enabled) const = 0;
 

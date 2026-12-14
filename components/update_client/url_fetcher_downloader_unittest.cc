@@ -5,6 +5,7 @@
 #include "components/update_client/url_fetcher_downloader.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -197,7 +198,7 @@ class UrlFetcherDownloaderTest : public testing::Test {
         base::MakeRefCounted<NetworkFetcherChromiumFactory>(
             shared_url_loader_factory_,
             base::BindRepeating([](const GURL& url) { return false; })),
-        "UrlFetcherDownloaderTest");
+        "app_id", "UrlFetcherDownloaderTest", std::nullopt);
   }
 
   // Returns a download callback that records the result and quits `run_loop`.
@@ -311,7 +312,7 @@ TEST_F(UrlFetcherDownloaderTest, CancelWithFetcherCompletingOnCancel) {
       /*successor=*/nullptr,
       base::MakeRefCounted<CompletingOnCancelNetworkFetcherFactory>(
           start_loop.QuitClosure()),
-      "UrlFetcherDownloaderTest");
+      "app_id", "UrlFetcherDownloaderTest", std::nullopt);
 
   base::RunLoop run_loop;
   CancelCallback cancel = downloader->StartDownloadFromUrl(
@@ -353,7 +354,7 @@ TEST_F(UrlFetcherDownloaderTest, CancelTwice) {
 TEST_F(UrlFetcherDownloaderTest, NoNetworkFetcher) {
   auto downloader = base::MakeRefCounted<UrlFetcherDownloader>(
       /*successor=*/nullptr, base::MakeRefCounted<NullNetworkFetcherFactory>(),
-      "UrlFetcherDownloaderTest");
+      "app_id", "UrlFetcherDownloaderTest", std::nullopt);
 
   base::RunLoop run_loop;
   downloader->StartDownload({GURL(kUrl), GURL(kOtherUrl)}, kHash,
@@ -390,7 +391,7 @@ TEST_F(UrlFetcherDownloaderTest,
       /*successor=*/nullptr,
       base::MakeRefCounted<SynchronousCompletingNetworkFetcherFactory>(
           &destroyed, &survived_sync_callback),
-      "UrlFetcherDownloaderTest");
+      "app_id", "UrlFetcherDownloaderTest", std::nullopt);
 
   base::RunLoop run_loop;
   CancelCallback cancel = downloader->StartDownloadFromUrl(

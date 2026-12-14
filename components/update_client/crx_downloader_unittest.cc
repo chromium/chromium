@@ -17,7 +17,7 @@
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
-#include "base/memory/ref_counted.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
 #include "base/test/task_environment.h"
@@ -242,7 +242,7 @@ void CrxDownloaderTest::SetUp() {
               test_shared_url_loader_factory_,
               base::BindRepeating([](const GURL& url) { return false; })),
           /*download_cache_root=*/std::nullopt)
-          ->MakeCrxDownloader("CrxDownloaderTest", false);
+          ->MakeCrxDownloader("app_id", "CrxDownloaderTest", false);
 
   test_url_loader_factory_.SetInterceptor(base::BindLambdaForTesting(
       [&](const network::ResourceRequest& request) { interceptor_count_++; }));
@@ -592,7 +592,7 @@ TEST_F(CrxDownloaderTest, CancelDoesNotFallBackToSuccessor) {
           base::MakeRefCounted<network::WeakWrapperSharedURLLoaderFactory>(
               &test_url_loader_factory_),
           base::BindRepeating([](const GURL& url) { return false; })),
-      "CrxDownloaderTest");
+      "app_id", "CrxDownloaderTest", std::nullopt);
 
   // Wait for the request to reach the network; the response is never
   // provided.
@@ -878,8 +878,9 @@ TEST_F(CrxDownloaderTest, FallbackToSuccessor) {
           base::BindRepeating([](const GURL& url) { return false; }));
   auto downloader = base::MakeRefCounted<UrlFetcherDownloader>(
       base::MakeRefCounted<UrlFetcherDownloader>(
-          nullptr, network_fetcher_factory, "CrxDownloaderTest"),
-      network_fetcher_factory, "CrxDownloaderTest");
+          nullptr, network_fetcher_factory, "app_id", "CrxDownloaderTest",
+          std::nullopt),
+      network_fetcher_factory, "app_id", "CrxDownloaderTest", std::nullopt);
 
   test_url_loader_factory_.SetInterceptor(
       base::BindLambdaForTesting([&](const network::ResourceRequest& request) {

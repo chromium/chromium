@@ -46,6 +46,7 @@
 #include "components/services/unzip/in_process_unzipper.h"
 #include "components/update_client/activity_data_service.h"
 #include "components/update_client/cancellation.h"
+#include "components/update_client/crx_downloader.h"
 #include "components/update_client/crx_downloader_factory.h"
 #include "components/update_client/crx_update_item.h"
 #include "components/update_client/network.h"
@@ -190,6 +191,7 @@ class MockCrxDownloaderFactory : public CrxDownloaderFactory {
 
   // Overrides for CrxDownloaderFactory.
   scoped_refptr<CrxDownloader> MakeCrxDownloader(
+      const std::string& /*app_id*/,
       const std::string& /*prod_id*/,
       bool /*background_download_enabled*/) const override {
     return crx_downloader_;

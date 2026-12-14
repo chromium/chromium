@@ -24,6 +24,7 @@
 #include "components/update_client/crx_downloader.h"
 #include "components/update_client/crx_downloader_factory.h"
 #include "components/update_client/protocol_definition.h"
+#include "components/update_client/update_client.h"
 #include "components/update_client/update_client_errors.h"
 #include "components/update_client/update_client_metrics.h"
 #include "url/gurl.h"
@@ -164,7 +165,7 @@ CancelCallback DownloadOperation(
   progress_callback.Run(-1, -1);
   scoped_refptr<CrxDownloader> crx_downloader =
       config->GetCrxDownloaderFactory()->MakeCrxDownloader(
-          config->GetProdId(),
+          id, config->GetProdId(),
           CanDoBackgroundDownload(is_foreground,
                                   config->EnabledBackgroundDownloader(), size));
   cancellation->OnCancel(crx_downloader->StartDownload(

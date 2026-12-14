@@ -13,10 +13,12 @@
 #include <vector>
 
 #include "base/check_deref.h"
+#include "base/files/file_path.h"
 #include "base/files/file_util.h"
+#include "base/files/scoped_temp_dir.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
-#include "base/memory/ref_counted.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/bind.h"
@@ -94,14 +96,18 @@ class FakeFactory : public CrxDownloaderFactory {
  public:
   FakeFactory(const base::FilePath& dest,
               std::vector<FakeDownloadStep> steps,
+              std::string expected_app_id,
               std::optional<CancelMode>* cancelled_mode)
       : dest_(dest),
         steps_(std::move(steps)),
+        expected_app_id_(std::move(expected_app_id)),
         cancelled_mode_(cancelled_mode) {}
 
   scoped_refptr<CrxDownloader> MakeCrxDownloader(
+      const std::string& app_id,
       const std::string& prod_id,
       bool background_download_enabled) const override {
+    EXPECT_EQ(app_id, expected_app_id_);
     scoped_refptr<CrxDownloader> downloader;
     for (auto it = steps_.rbegin(); it != steps_.rend(); ++it) {
       downloader = base::MakeRefCounted<FakeDownloader>(
@@ -116,6 +122,7 @@ class FakeFactory : public CrxDownloaderFactory {
  private:
   const base::FilePath dest_;
   const std::vector<FakeDownloadStep> steps_;
+  const std::string expected_app_id_;
   raw_ptr<std::optional<CancelMode>> cancelled_mode_;
 };
 
@@ -140,7 +147,7 @@ class OpDownloadTest : public testing::Test {
         base::MakeRefCounted<TestConfigurator>(pref_.get());
     config->SetCrxDownloaderFactory(base::MakeRefCounted<FakeFactory>(
         temp_dir_.GetPath().Append(FILE_PATH_LITERAL("OpDownloadTest_File")),
-        std::move(steps), &cancelled_mode_));
+        std::move(steps), "appid", &cancelled_mode_));
     return config;
   }
 

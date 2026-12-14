@@ -120,6 +120,7 @@ class RecordingDownloaderFactory : public CrxDownloaderFactory {
       : downloader_(std::move(downloader)) {}
 
   scoped_refptr<CrxDownloader> MakeCrxDownloader(
+      const std::string& /*app_id*/,
       const std::string& /*prod_id*/,
       bool /*background_download_enabled*/) const override {
     return downloader_;
@@ -220,6 +221,7 @@ class FixedFileDownloaderFactory final : public CrxDownloaderFactory {
 
   // CrxDownloaderFactory:
   scoped_refptr<CrxDownloader> MakeCrxDownloader(
+      const std::string& /*app_id*/,
       const std::string& /*prod_id*/,
       bool /*background_download_enabled*/) const override {
     return base::MakeRefCounted<FixedFileDownloader>(root_dir_);

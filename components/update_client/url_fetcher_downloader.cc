@@ -7,6 +7,7 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -53,10 +54,14 @@ base::FilePath CreateDownloadDir(const base::FilePath::StringType& prod_id) {
 UrlFetcherDownloader::UrlFetcherDownloader(
     scoped_refptr<CrxDownloader> successor,
     scoped_refptr<NetworkFetcherFactory> network_fetcher_factory,
-    const std::string& prod_id)
+    const std::string& app_id,
+    const std::string& prod_id,
+    std::optional<base::FilePath> download_cache_root)
     : CrxDownloader(std::move(successor)),
       network_fetcher_factory_(std::move(network_fetcher_factory)),
-      prod_id_(update_client::UTF8ToStringType(prod_id)) {}
+      app_id_(app_id),
+      prod_id_(update_client::UTF8ToStringType(prod_id)),
+      download_cache_root_(std::move(download_cache_root)) {}
 
 UrlFetcherDownloader::~UrlFetcherDownloader() = default;
 

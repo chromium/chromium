@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "base/files/file_path.h"
@@ -32,7 +33,9 @@ class UrlFetcherDownloader : public CrxDownloader {
   UrlFetcherDownloader(
       scoped_refptr<CrxDownloader> successor,
       scoped_refptr<NetworkFetcherFactory> network_fetcher_factory,
-      const std::string& prod_id);
+      const std::string& app_id,
+      const std::string& prod_id,
+      std::optional<base::FilePath> download_cache_root);
   UrlFetcherDownloader(const UrlFetcherDownloader&) = delete;
   UrlFetcherDownloader& operator=(const UrlFetcherDownloader&) = delete;
 
@@ -60,7 +63,11 @@ class UrlFetcherDownloader : public CrxDownloader {
   SEQUENCE_CHECKER(sequence_checker_);
 
   scoped_refptr<NetworkFetcherFactory> network_fetcher_factory_;
+  // TODO(crbug.com/584520346): Read `app_id_` and `download_cache_root_` for
+  // resumable partial downloads in crrev.com/c/8864611.
+  const std::string app_id_;
   const base::FilePath::StringType prod_id_;
+  const std::optional<base::FilePath> download_cache_root_;
   std::unique_ptr<NetworkFetcher> network_fetcher_;
 
   // Contains a temporary download directory for the downloaded file.
