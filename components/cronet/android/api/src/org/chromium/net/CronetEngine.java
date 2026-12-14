@@ -316,13 +316,20 @@ public abstract class CronetEngine {
 
         /**
          * Adds hint that {@code host} supports QUIC. Note that {@link #enableHttpCache
-         * enableHttpCache}
-         * ({@link #HTTP_CACHE_DISK}) is needed to take advantage of 0-RTT connection establishment
-         * between sessions.
+         * enableHttpCache} ({@link #HTTP_CACHE_DISK}) is needed to take advantage of 0-RTT
+         * connection establishment between sessions.
          *
-         * @param host hostname of the server that supports QUIC.
-         * @param port host of the server that supports QUIC.
-         * @param alternatePort alternate port to use for QUIC.
+         * <p>{@code host} may also be a wildcard: {@code "*"} applies to all HTTPS origins (and
+         * ignores {@code port} and {@code alternatePort}), while {@code "*.example.com"} applies to
+         * all HTTPS subdomains of {@code example.com} (including multi-level subdomains) on {@code
+         * port} using {@code alternatePort}, excluding the apex domain {@code example.com}.
+         *
+         * @param host hostname of the server that supports QUIC, {@code "*"}, or a domain wildcard
+         *     like {@code "*.example.com"}.
+         * @param port port of the server that supports QUIC (ignored when {@code host} is {@code
+         *     "*"}).
+         * @param alternatePort alternate port to use for QUIC (ignored when {@code host} is {@code
+         *     "*"}).
          * @return the builder to facilitate chaining.
          */
         public Builder addQuicHint(String host, int port, int alternatePort) {

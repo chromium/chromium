@@ -16,6 +16,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.LargeTest;
 import androidx.test.filters.SmallTest;
 
+import org.json.JSONException;
 import org.json.JSONObject;
 import org.junit.After;
 import org.junit.Before;
@@ -26,7 +27,11 @@ import org.junit.runner.RunWith;
 
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.net.CronetTestFramework.CronetImplementation;
+import org.chromium.net.CronetTestRule.BoolFlag;
+import org.chromium.net.CronetTestRule.Flags;
 import org.chromium.net.CronetTestRule.IgnoreFor;
+import org.chromium.net.CronetTestRule.RequiresMinAndroidApi;
+import org.chromium.net.httpflags.BaseFeature;
 import org.chromium.net.impl.CronetLibraryLoader;
 import org.chromium.net.impl.CronetLogger.CronetTrafficInfo;
 import org.chromium.net.impl.CronetUrlRequestContext;
@@ -49,6 +54,9 @@ import java.util.concurrent.Executors;
                 "The fallback implementation doesn't support QUIC. "
                         + "crbug.com/1494870: Enable for AOSP_PLATFORM once fixed")
 public class QuicTest {
+    private static final String WILDCARD_QUIC_HINT_FLAG =
+            BaseFeature.FLAG_PREFIX + "CronetEnableWildcardQuicHint";
+
     private final CronetTestRule mTestRule = CronetTestRule.withManualEngineStartup();
     private final CronetLoggerTestRule<TestLogger> mLoggerTestRule =
             new CronetLoggerTestRule<>(TestLogger.class);
@@ -359,5 +367,108 @@ public class QuicTest {
             assertThat(trafficInfo.getFailureReason())
                     .isEqualTo(CronetTrafficInfo.RequestFailureReason.NETWORK);
         }
+    }
+
+    private TestUrlRequestCallback runSimpleRequestWithQuicHint(
+            String host, int port, int alternatePort) throws JSONException {
+        ExperimentalCronetEngine.Builder builder =
+                mTestRule
+                        .getTestFramework()
+                        .createNewSecondaryBuilder(mTestRule.getTestFramework().getContext());
+        builder.enableQuic(true);
+        builder.addQuicHint(host, port, alternatePort);
+
+        JSONObject quicParams = new JSONObject().put("retry_without_alt_svc_on_quic_errors", false);
+        JSONObject hostResolverParams = CronetTestUtil.generateHostResolverRules();
+        JSONObject experimentalOptions =
+                new JSONObject()
+                        .put("QUIC", quicParams)
+                        .put("HostResolverRules", hostResolverParams);
+        builder.setExperimentalOptions(experimentalOptions.toString());
+        CronetTestUtil.setMockCertVerifierForTesting(
+                builder, QuicTestServer.createMockCertVerifier());
+
+        ExperimentalCronetEngine cronetEngine = builder.build();
+        try {
+            String quicURL = QuicTestServer.getServerURL() + "/simple.txt";
+            TestUrlRequestCallback callback = new TestUrlRequestCallback();
+            UrlRequest.Builder requestBuilder =
+                    cronetEngine.newUrlRequestBuilder(quicURL, callback, callback.getExecutor());
+            requestBuilder.build().start();
+            callback.blockForDone();
+            return callback;
+        } finally {
+            cronetEngine.shutdown();
+        }
+    }
+
+    private void assertQuicHintSucceeds(String host, int port, int alternatePort)
+            throws JSONException {
+        TestUrlRequestCallback callback = runSimpleRequestWithQuicHint(host, port, alternatePort);
+
+        assertThat(callback.getResponseInfoWithChecks()).hasHttpStatusCodeThat().isEqualTo(200);
+        assertThat(callback.mResponseAsString)
+                .isEqualTo("This is a simple text file served by QUIC.\n");
+        assertIsQuic(callback.getResponseInfoWithChecks());
+    }
+
+    private void assertQuicHintFailsWithConnectionRefused(String host, int port, int alternatePort)
+            throws JSONException {
+        // QuicTestServer only listens on UDP, so unmatched hints fall back to TCP and fail with
+        // ERROR_CONNECTION_REFUSED.
+        TestUrlRequestCallback callback = runSimpleRequestWithQuicHint(host, port, alternatePort);
+
+        assertThat(callback.getResponseInfo()).isNull();
+        assertThat(callback.mOnErrorCalled).isTrue();
+        assertThat(callback.mError).isInstanceOf(NetworkException.class);
+        assertThat(((NetworkException) callback.mError).getErrorCode())
+                .isEqualTo(NetworkException.ERROR_CONNECTION_REFUSED);
+    }
+
+    @Test
+    @SmallTest
+    public void testQuicHintWildcard() throws Exception {
+        assertQuicHintSucceeds("*", 0, 0);
+    }
+
+    @Test
+    @SmallTest
+    public void testQuicHintSubdomainWildcard() throws Exception {
+        int port = QuicTestServer.getServerPort();
+        assertQuicHintSucceeds("*.example.com", port, port);
+        assertQuicHintSucceeds("*.EXAMPLE.COM", port, port);
+    }
+
+    @Test
+    @SmallTest
+    public void testQuicHintSubdomainWildcardNonMatching() throws Exception {
+        int port = QuicTestServer.getServerPort();
+        int wrongPort = port == 443 ? 8443 : 443;
+
+        // Unrelated domain should not match.
+        assertQuicHintFailsWithConnectionRefused("*.other.com", port, port);
+
+        // Wildcard for "*.test.example.com" should not match apex "test.example.com".
+        assertQuicHintFailsWithConnectionRefused("*." + QuicTestServer.getServerHost(), port, port);
+
+        // Matching domain with a different port should not match.
+        assertQuicHintFailsWithConnectionRefused("*.example.com", wrongPort, port);
+
+        // Invalid patterns and ports are ignored.
+        assertQuicHintFailsWithConnectionRefused("*example.com", port, port);
+        assertQuicHintFailsWithConnectionRefused(".example.com", port, port);
+        assertQuicHintFailsWithConnectionRefused("*.example.com", 65536 + port, port);
+        assertQuicHintFailsWithConnectionRefused("*.example.com", port, 65536 + port);
+    }
+
+    @Test
+    @SmallTest
+    @Flags(boolFlags = {@BoolFlag(name = WILDCARD_QUIC_HINT_FLAG, value = false)})
+    @RequiresMinAndroidApi(Build.VERSION_CODES.N)
+    public void testWildcardQuicHintsDisabledByKillswitch() throws Exception {
+        int port = QuicTestServer.getServerPort();
+        assertQuicHintFailsWithConnectionRefused("*", 0, 0);
+        assertQuicHintFailsWithConnectionRefused("*.example.com", port, port);
+        assertQuicHintSucceeds(QuicTestServer.getServerHost(), port, port);
     }
 }

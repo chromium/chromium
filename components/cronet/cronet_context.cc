@@ -11,10 +11,13 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
+#include <string_view>
 #include <utility>
 
 #include "base/base64.h"
+#include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_file.h"
@@ -25,7 +28,9 @@
 #include "base/message_loop/message_pump_type.h"
 #include "base/metrics/statistics_recorder.h"
 #include "base/no_destructor.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/string_util.h"
 #include "base/synchronization/waitable_event.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
@@ -44,6 +49,7 @@
 #include "net/base/net_errors.h"
 #include "net/base/network_delegate_impl.h"
 #include "net/base/network_isolation_key.h"
+#include "net/base/port_util.h"
 #include "net/base/proxy_delegate.h"
 #include "net/base/url_util.h"
 #include "net/cert/caching_cert_verifier.h"
@@ -53,6 +59,7 @@
 #include "net/cookies/cookie_monster.h"
 #include "net/cookies/cookie_setting_override.h"
 #include "net/http/http_auth_handler_factory.h"
+#include "net/http/http_server_properties.h"
 #include "net/http/transport_security_state.h"
 #include "net/log/file_net_log_observer.h"
 #include "net/log/net_log_util.h"
@@ -65,6 +72,7 @@
 #include "net/url_request/url_request_context_builder.h"
 #include "net/url_request/url_request_context_getter.h"
 #include "net/url_request/url_request_interceptor.h"
+#include "url/url_constants.h"
 
 #if BUILDFLAG(ENABLE_REPORTING)
 #include "net/network_error_logging/network_error_logging_service.h"
@@ -77,6 +85,10 @@ namespace {
 // clashing with previous feature flag that was rolled back in
 // https://crrev.com/c/6458938.
 BASE_FEATURE(kEnableZstd, "EnableZstdV2", base::FEATURE_DISABLED_BY_DEFAULT);
+
+// Controls whether "*" and "*.<domain>" wildcard hosts are accepted as QUIC
+// hints.
+BASE_FEATURE(kCronetEnableWildcardQuicHint, base::FEATURE_ENABLED_BY_DEFAULT);
 
 // Converts a network-quality observation TimeTicks into milliseconds since the
 // Unix epoch (the value exposed through the Cronet API) by anchoring both
@@ -169,8 +181,28 @@ void SetQuicHint(net::URLRequestContext* context,
     return;
   }
 
+  std::string_view host = quic_hint->host;
+  bool is_subdomain_wildcard = false;
+  if (host.starts_with('*') &&
+      base::FeatureList::IsEnabled(kCronetEnableWildcardQuicHint)) {
+    if (host == "*") {
+      context->http_server_properties()->SetTryQuicByDefault(true);
+      return;
+    }
+    if (std::optional<std::string_view> suffix =
+            base::RemovePrefix(host, "*.")) {
+      host = *suffix;
+      is_subdomain_wildcard = true;
+    }
+  }
+
   url::CanonHostInfo host_info;
-  std::string canon_host(net::CanonicalizeHost(quic_hint->host, &host_info));
+  std::string canon_host(net::CanonicalizeHost(host, &host_info));
+  if (is_subdomain_wildcard && host_info.IsIPAddress()) {
+    LOG(ERROR) << "Wildcard QUIC hint cannot be an IP address: "
+               << quic_hint->host;
+    return;
+  }
   if (!host_info.IsIPAddress() &&
       !net::IsCanonicalizedHostCompliant(canon_host)) {
     LOG(ERROR) << "Invalid QUIC hint host: " << quic_hint->host;
@@ -187,6 +219,20 @@ void SetQuicHint(net::URLRequestContext* context,
       quic_hint->alternate_port > std::numeric_limits<uint16_t>::max()) {
     LOG(ERROR) << "Invalid QUIC hint alternate port: "
                << quic_hint->alternate_port;
+    return;
+  }
+
+  if (is_subdomain_wildcard) {
+    if (!net::IsPortAllowedForScheme(quic_hint->port, url::kHttpsScheme) ||
+        !net::IsPortAllowedForScheme(quic_hint->alternate_port,
+                                     url::kHttpsScheme)) {
+      LOG(ERROR) << "Disallowed QUIC hint port for HTTPS: " << quic_hint->port
+                 << " / " << quic_hint->alternate_port;
+      return;
+    }
+    context->http_server_properties()->SetKnownQuicAlternativeService(
+        base::StrCat({".", canon_host}), quic_hint->port,
+        quic_hint->alternate_port, /*is_suffix=*/true);
     return;
   }
 
