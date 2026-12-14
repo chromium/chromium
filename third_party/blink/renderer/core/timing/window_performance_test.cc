@@ -2255,7 +2255,7 @@ TEST_P(InteractionIdTest, CompositionSingleKeydown) {
       event_type_names::kKeyup,
       base::TimeTicks::Now() - base::Milliseconds(270), ui::DomCode::US_B);
   auto* entry2_5 = SimulateEventDispatch(*event2_5, base::Milliseconds(100));
-  performance_->GetResponsivenessMetrics().FlushAllEvents();
+  performance_->GetInteractionIdTracker().FlushAllEvents();
 
   EXPECT_THAT(entry1_2, testing::Not(IsInteraction()));
   EXPECT_THAT(entry1_1, SameInteractionAs(entry1_4));
@@ -2319,7 +2319,7 @@ TEST_P(InteractionIdTest, CompositionToFinalInput) {
   EXPECT_THAT(entry1_4, DifferentInteractionFrom(entry3_2));
   EXPECT_THAT(entry2_3, DifferentInteractionFrom(entry3_2));
 
-  performance_->GetResponsivenessMetrics().FlushAllEvents();
+  performance_->GetInteractionIdTracker().FlushAllEvents();
 
   SimulateAllRenderingStages();
   CheckEntriesAreReportedToRendererUKM(
@@ -2370,7 +2370,7 @@ TEST_P(InteractionIdTest, CompositionToFinalInputMultipleKeyUps) {
   auto* entry3_2 = SimulateEventDispatch(*event3_2, base::Milliseconds(85));
   auto* event3_3 = CreateCompositionEvent(event_type_names::kCompositionend);
   auto* entry3_3 = SimulateEventDispatch(*event3_3, base::Milliseconds(1));
-  performance_->GetResponsivenessMetrics().FlushAllEvents();
+  performance_->GetInteractionIdTracker().FlushAllEvents();
   EXPECT_THAT(entry1_1, SameInteractionAs(entry1_4));
   EXPECT_THAT(entry1_1, SameInteractionAs(entry1_5));
   EXPECT_THAT(entry1_1, SameInteractionAs(entry1_6));
@@ -2421,7 +2421,7 @@ TEST_P(InteractionIdTest, SmartSuggestion) {
       event_type_names::kKeyup,
       base::TimeTicks::Now() - base::Milliseconds(235), ui::DomCode::US_D);
   auto* entry3_3 = SimulateEventDispatch(*event3_3, base::Milliseconds(35));
-  performance_->GetResponsivenessMetrics().FlushAllEvents();
+  performance_->GetInteractionIdTracker().FlushAllEvents();
   EXPECT_THAT(entry1_1, SameInteractionAs(entry1_4));
   EXPECT_THAT(entry1_1, SameInteractionAs(entry1_5));
 

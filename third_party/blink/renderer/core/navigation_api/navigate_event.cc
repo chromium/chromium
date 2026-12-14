@@ -50,7 +50,7 @@
 #include "third_party/blink/renderer/core/scheduler/task_attribution_util.h"
 #include "third_party/blink/renderer/core/scroll/scrollable_area.h"
 #include "third_party/blink/renderer/core/timing/dom_window_performance.h"
-#include "third_party/blink/renderer/core/timing/event_timing/responsiveness_metrics.h"
+#include "third_party/blink/renderer/core/timing/event_timing/interaction_id_tracker.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/bindings/v8_throw_exception.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
@@ -470,7 +470,7 @@ void NavigateEvent::CommitNow() {
   }
 
   if (auto* performance = DOMWindowPerformance::performance(*DomWindow())) {
-    performance->GetResponsivenessMetrics().WillNavigateEventCommitNow(
+    performance->GetInteractionIdTracker().WillNavigateEventCommitNow(
         dispatch_params_->interaction_id);
   }
 

@@ -47,6 +47,7 @@
 #include "base/trace_event/common/trace_event_common.h"
 #include "base/trace_event/trace_event.h"
 #include "base/trace_event/trace_id_helper.h"
+#include "base/tracing/protos/chrome_track_event.pbzero.h"
 #include "cc/base/features.h"
 #include "components/viz/common/frame_timing_details.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
@@ -95,6 +96,7 @@
 #include "third_party/blink/renderer/core/timing/animation_frame_timing_info.h"
 #include "third_party/blink/renderer/core/timing/cross_origin_mode_converter.h"
 #include "third_party/blink/renderer/core/timing/event_timing/event_timing.h"
+#include "third_party/blink/renderer/core/timing/event_timing/interaction_id_tracker.h"
 #include "third_party/blink/renderer/core/timing/event_timing/responsiveness_metrics.h"
 #include "third_party/blink/renderer/core/timing/global_performance.h"
 #include "third_party/blink/renderer/core/timing/interaction_contentful_paint.h"
@@ -314,8 +316,8 @@ WindowPerformance::WindowPerformance(LocalDOMWindow* window)
                   window),
       ExecutionContextClient(window),
       PageVisibilityObserver(window->GetFrame()->GetPage()),
-      responsiveness_metrics_(
-          MakeGarbageCollected<ResponsivenessMetrics>(this)) {
+      interaction_id_tracker_(MakeGarbageCollected<InteractionIdTracker>()),
+      responsiveness_metrics_(MakeGarbageCollected<ResponsivenessMetrics>()) {
   DCHECK(window);
   DCHECK(window->GetFrame()->GetPerformanceMonitor());
   if (!RuntimeEnabledFeatures::LongTaskFromLongAnimationFrameEnabled()) {
@@ -517,6 +519,7 @@ void WindowPerformance::Trace(Visitor* visitor) const {
   visitor->Trace(navigation_);
   visitor->Trace(timing_);
   visitor->Trace(timing_for_reporting_);
+  visitor->Trace(interaction_id_tracker_);
   visitor->Trace(responsiveness_metrics_);
   visitor->Trace(current_event_);
   Performance::Trace(visitor);
@@ -746,7 +749,8 @@ PerformanceEventTiming* WindowPerformance::EventTimingProcessingStart(
   event_timing_entries_.push_back(entry);
   current_event_ = &event;
 
-  responsiveness_metrics_->TryAssignInteractionId(entry);
+  interaction_id_tracker_->TryAssignInteractionId(entry,
+                                                  GetTopMostEventTimingEntry());
 
   return entry;
 }
@@ -995,7 +999,8 @@ void WindowPerformance::ReportEventTimingsWithoutNextPaint(
 
 void WindowPerformance::FlushEventTimingsOnPageHidden() {
   // 1. Assign Interaction IDs to all pending interactions (e.g. pointerdown).
-  responsiveness_metrics_->FlushAllEvents();
+  interaction_id_tracker_->FlushAllEvents();
+  responsiveness_metrics_->Reset();
 
   // 2. Resolve any events waiting for a paint with a fallback time and report.
   ReportAllPendingEventTimingsOnPageHidden();
@@ -1296,7 +1301,7 @@ void WindowPerformance::FlushEventTiming(
 
   TryReportAsFirstInputTiming(entry);
 
-  responsiveness_metrics_->ReportToMetrics(entry);
+  responsiveness_metrics_->ReportToMetrics(DomWindow(), NavigationId(), *entry);
   ReportEventTimingToPerformanceTimeline(entry, primary_entry);
 }
 
@@ -1739,7 +1744,7 @@ SpeculationData* WindowPerformance::getSpeculations() {
 }
 
 uint64_t WindowPerformance::interactionCount() const {
-  return responsiveness_metrics_->GetInteractionCount();
+  return interaction_id_tracker_->GetInteractionCount();
 }
 
 void WindowPerformance::OnLargestContentfulPaintUpdated(

@@ -44,6 +44,7 @@
 #include "third_party/blink/renderer/core/frame/performance_monitor.h"
 #include "third_party/blink/renderer/core/page/page_visibility_observer.h"
 #include "third_party/blink/renderer/core/timing/event_counts.h"
+#include "third_party/blink/renderer/core/timing/event_timing/interaction_id_tracker.h"
 #include "third_party/blink/renderer/core/timing/event_timing/responsiveness_metrics.h"
 #include "third_party/blink/renderer/core/timing/memory_info.h"
 #include "third_party/blink/renderer/core/timing/performance.h"
@@ -218,6 +219,10 @@ class CORE_EXPORT WindowPerformance final : public Performance,
 
   void Trace(Visitor*) const override;
 
+  InteractionIdTracker& GetInteractionIdTracker() {
+    return *interaction_id_tracker_;
+  }
+
   ResponsivenessMetrics& GetResponsivenessMetrics() {
     return *responsiveness_metrics_;
   }
@@ -330,6 +335,9 @@ class CORE_EXPORT WindowPerformance final : public Performance,
   bool autoscroll_active_ = false;
 
   std::optional<bool> container_timing_enabled_;
+
+  // Tracks logical user interactions and assigns interactionIds.
+  Member<InteractionIdTracker> interaction_id_tracker_;
 
   // Calculate responsiveness metrics and record UKM for them.
   Member<ResponsivenessMetrics> responsiveness_metrics_;

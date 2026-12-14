@@ -15,6 +15,8 @@ blink_core_sources_timing = [
   "event_counts.h",
   "event_timing/event_timing.cc",
   "event_timing/event_timing.h",
+  "event_timing/interaction_id_tracker.cc",
+  "event_timing/interaction_id_tracker.h",
   "event_timing/responsiveness_metrics.cc",
   "event_timing/responsiveness_metrics.h",
   "global_performance.cc",
