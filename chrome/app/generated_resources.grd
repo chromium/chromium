@@ -14110,6 +14110,9 @@ This can include information about installed software, files, your browser, the 
             <message name="IDS_ACCOUNT_SWITCHING_BUBBLE_ACCEPT_BUTTON_LABEL" desc="Label of the confirm button in the Smart Account Switching startup prompt bubble.">
               Use Recommended
             </message>
+            <message name="IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_ACCEPT_BUTTON_LABEL" desc="In Title Case: Label of the confirm button in the Smart Account Switching in-profile startup prompt bubble.">
+              Change Account
+            </message>
             <message name="IDS_ACCOUNT_SWITCHING_BUBBLE_CANCEL_BUTTON_LABEL" desc="Label of the cancel button in the Smart Account Switching startup prompt bubble.">
               Not Now
             </message>
@@ -14121,6 +14124,9 @@ This can include information about installed software, files, your browser, the 
             <message name="IDS_ACCOUNT_SWITCHING_BUBBLE_ACCEPT_BUTTON_LABEL" desc="Label of the confirm button in the Smart Account Switching startup prompt bubble.">
               Use recommended
             </message>
+            <message name="IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_ACCEPT_BUTTON_LABEL" desc="Label of the confirm button in the Smart Account Switching in-profile startup prompt bubble.">
+              Change account
+            </message>
             <message name="IDS_ACCOUNT_SWITCHING_BUBBLE_CANCEL_BUTTON_LABEL" desc="Label of the cancel button in the Smart Account Switching startup prompt bubble.">
               Not now
             </message>
@@ -14129,6 +14135,79 @@ This can include information about installed software, files, your browser, the 
             </message>
           </else>
         </if>
+        <message name="IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_TITLE_PHONE" desc="Title of the Smart Account Switching in-profile startup prompt bubble when the recommended account is active on the user's phone.">
+          Change to the account on your phone
+        </message>
+        <message name="IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_TITLE_TABLET" desc="Title of the Smart Account Switching in-profile startup prompt bubble when the recommended account is active on the user's tablet.">
+          Change to the account on your tablet
+        </message>
+        <!-- TODO(crbug.com/595896221): Confirm with UXW whether "your computer" vs "another computer" is preferred for the computer-to-computer copy. -->
+        <message name="IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_TITLE_COMPUTER" desc="Title of the Smart Account Switching in-profile startup prompt bubble when the recommended account is active on another computer.">
+          Change to the account on your computer
+        </message>
+        <message name="IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_TITLE_OTHER_DEVICE" desc="Title of the Smart Account Switching in-profile startup prompt bubble when no specific other device form factor is available.">
+          Change to the account on another device
+        </message>
+        <message name="IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_TITLE_PHONE" desc="Title of the Smart Account Switching new-profile startup prompt bubble when the recommended account is active on the user's phone.">
+          Create a profile for the account on your phone
+        </message>
+        <message name="IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_TITLE_TABLET" desc="Title of the Smart Account Switching new-profile startup prompt bubble when the recommended account is active on the user's tablet.">
+          Create a profile for the account on your tablet
+        </message>
+        <!-- TODO(crbug.com/595896221): Confirm with UXW whether "your computer" vs "another computer" is preferred for the computer-to-computer copy. -->
+        <message name="IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_TITLE_COMPUTER" desc="Title of the Smart Account Switching new-profile startup prompt bubble when the recommended account is active on another computer.">
+          Create a profile for the account on your computer
+        </message>
+        <message name="IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_TITLE_OTHER_DEVICE" desc="Title of the Smart Account Switching new-profile startup prompt bubble when no specific other device form factor is available.">
+          Create a profile for the account on another device
+        </message>
+        <message name="IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_BODY_PHONE" desc="Body text of the Smart Account Switching in-profile startup prompt bubble when the recommended account is active on the user's phone.">
+          Your phone uses a different account with more saved info. You can also use that account on this computer. Your current tabs stay open.
+        </message>
+        <message name="IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_BODY_TABLET" desc="Body text of the Smart Account Switching in-profile startup prompt bubble when the recommended account is active on the user's tablet.">
+          Your tablet uses a different account with more saved info. You can also use that account on this computer. Your current tabs stay open.
+        </message>
+        <!-- TODO(crbug.com/595896221): Confirm with UXW whether "Your computer" vs "Another computer" is preferred for the computer-to-computer copy. -->
+        <message name="IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_BODY_COMPUTER" desc="Body text of the Smart Account Switching in-profile startup prompt bubble when the recommended account is active on another computer.">
+          Your computer uses a different account with more saved info. You can also use that account on this computer. Your current tabs stay open.
+        </message>
+        <message name="IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_BODY_OTHER_DEVICE" desc="Body text of the Smart Account Switching in-profile startup prompt bubble when no specific other device form factor is available.">
+          Another device uses a different account with more saved info. You can also use that account on this computer. Your current tabs stay open.
+        </message>
+        <message name="IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_BODY_PHONE" desc="Body text of the Smart Account Switching new-profile startup prompt bubble when the recommended account is active on the user's phone.">
+          Your phone uses a different account with more saved info. To bring that account to this computer, create a profile in a new window. Your current tabs stay open.
+        </message>
+        <message name="IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_BODY_TABLET" desc="Body text of the Smart Account Switching new-profile startup prompt bubble when the recommended account is active on the user's tablet.">
+          Your tablet uses a different account with more saved info. To bring that account to this computer, create a profile in a new window. Your current tabs stay open.
+        </message>
+        <!-- TODO(crbug.com/595896221): Confirm with UXW whether "Your computer" vs "Another computer" is preferred for the computer-to-computer copy. -->
+        <message name="IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_BODY_COMPUTER" desc="Body text of the Smart Account Switching new-profile startup prompt bubble when the recommended account is active on another computer.">
+          Your computer uses a different account with more saved info. To bring that account to this computer, create a profile in a new window. Your current tabs stay open.
+        </message>
+        <message name="IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_BODY_OTHER_DEVICE" desc="Body text of the Smart Account Switching new-profile startup prompt bubble when no specific other device form factor is available.">
+          Another device uses a different account with more saved info. To bring that account to this computer, create a profile in a new window. Your current tabs stay open.
+        </message>
+        <message name="IDS_ACCOUNT_SWITCHING_BUBBLE_PASSWORDS_COUNT" desc="Text describing the number of saved passwords in the recommended account in the Smart Account Switching startup prompt bubble.">
+          {NUM_PASSWORDS, plural,
+            =1 {# password}
+            other {# passwords}}
+        </message>
+        <message name="IDS_ACCOUNT_SWITCHING_BUBBLE_AUTOFILL_COUNT" desc="Text describing the number of autofill entries in the recommended account in the Smart Account Switching startup prompt bubble.">
+          {NUM_AUTOFILL_ENTRIES, plural,
+            =1 {# autofill entry}
+            other {# autofill entries}}
+        </message>
+        <message name="IDS_ACCOUNT_SWITCHING_BUBBLE_READING_LIST_COUNT" desc="Text describing the number of reading list items in the recommended account in the Smart Account Switching startup prompt bubble.">
+          {NUM_READING_LIST_ITEMS, plural,
+            =1 {# reading list item}
+            other {# reading list items}}
+        </message>
+        <message name="IDS_ACCOUNT_SWITCHING_BUBBLE_COUNTS_SUMMARY" desc="Two saved-data counts (such as passwords, bookmarks, autofill entries, payment methods, reading list items, or extensions) separated by a middle dot in the Smart Account Switching startup prompt bubble.">
+          <ph name="FIRST_ITEM">$1<ex>36 passwords</ex></ph> · <ph name="SECOND_ITEM">$2<ex>124 bookmarks</ex></ph>
+        </message>
+        <message name="IDS_ACCOUNT_SWITCHING_BUBBLE_FOOTER" desc="Footer text in the Smart Account Switching startup prompt bubble showing the currently signed-in primary account email.">
+          Currently signed in as <ph name="USER_EMAIL">$1<ex>camille.c.walsh@gmail.com</ex></ph>
+        </message>
         <message name="IDS_ACCOUNT_SWITCHING_IN_PROFILE_CONFIRMATION_BUBBLE_TITLE" desc="Title of the Smart Account Switching confirmation bubble shown after an in-profile account switch.">
           Changed to <ph name="USER_EMAIL">$1<ex>elisa2@gmail.com</ex></ph>
         </message>
