@@ -5,17 +5,27 @@
 #include "third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.h"
 
 #include <limits>
+#include <utility>
 
+#include "base/functional/callback_helpers.h"
 #include "base/functional/function_ref.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/gtest_util.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/threading/platform_thread.h"
+#include "components/viz/common/resources/release_callback.h"
+#include "components/viz/common/resources/transferable_resource.h"
 #include "components/viz/test/test_context_provider.h"
 #include "components/viz/test/test_raster_interface.h"
 #include "gpu/command_buffer/client/client_shared_image.h"
 #include "gpu/command_buffer/client/shared_image_interface.h"
+#include "gpu/command_buffer/client/test_shared_image_interface.h"
+#include "gpu/command_buffer/common/shared_image_usage.h"
+#include "gpu/command_buffer/common/sync_token.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "services/viz/public/mojom/hit_test/hit_test_region_list.mojom-blink.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -39,6 +49,7 @@
 #include "third_party/blink/renderer/modules/canvas/htmlcanvas/html_canvas_element_module.h"
 #include "third_party/blink/renderer/modules/canvas/imagebitmap/image_bitmap_rendering_context.h"
 #include "third_party/blink/renderer/modules/canvas/offscreencanvas2d/offscreen_canvas_rendering_context_2d.h"
+#include "third_party/blink/renderer/platform/graphics/accelerated_static_bitmap_image.h"
 #include "third_party/blink/renderer/platform/graphics/dom_node_id.h"
 #include "third_party/blink/renderer/platform/graphics/exported_canvas_resource.h"
 #include "third_party/blink/renderer/platform/graphics/gpu/shared_gpu_context.h"
@@ -94,6 +105,34 @@ class TestCanvasDrawListener : public GarbageCollected<TestCanvasDrawListener>,
   bool NeedsNewFrame() const override { return true; }
 
   void RequestFrame() override {}
+};
+
+// Test SharedImageInterface that captures the most recently allocated software
+// compositor SharedImage for pixel inspection.
+class CapturingSharedImageInterface final
+    : public gpu::TestSharedImageInterface {
+ public:
+  scoped_refptr<gpu::ClientSharedImage> CreateSharedImageForSoftwareCompositor(
+      const gpu::SharedImageInfo& si_info) override {
+    auto si =
+        gpu::TestSharedImageInterface::CreateSharedImageForSoftwareCompositor(
+            si_info);
+    last_software_si_ = si;
+    return si;
+  }
+
+  // Transfers ownership of the captured SharedImage out of this interface to
+  // break the `CapturingSharedImageInterface` <-> `ClientSharedImage::sii_`
+  // reference cycle.
+  scoped_refptr<gpu::ClientSharedImage> TakeLastSoftwareSharedImage() {
+    return std::move(last_software_si_);
+  }
+
+ protected:
+  ~CapturingSharedImageInterface() override = default;
+
+ private:
+  scoped_refptr<gpu::ClientSharedImage> last_software_si_;
 };
 
 // Creates a 4-quadrant `StaticBitmapImage` with coded storage dimensions
@@ -652,6 +691,103 @@ TEST_F(OffscreenCanvasTest,
   ASSERT_NE(second, nullptr);
   EXPECT_EQ(second->width(), 50u);
   EXPECT_EQ(second->height(), 100u);
+}
+
+// Tests that direct `<canvas>` GPU compositing (`MakeAccelerated`) applies EXIF
+// orientation for unpremultiplied and already-texture-backed SCANOUT sources.
+TEST_F(OffscreenCanvasTest, BitmapRendererDirectCanvasGpuRespectsOrientation) {
+  ScriptState::Scope scope(GetScriptState());
+  GetDocument().documentElement()->SetInnerHTMLWithoutTrustedTypes(
+      "<body><canvas id='html_br_gpu' width='10' height='10'></canvas></body>");
+  auto* canvas = To<HTMLCanvasElement>(
+      GetDocument().getElementById(AtomicString("html_br_gpu")));
+  auto* context = static_cast<ImageBitmapRenderingContext*>(
+      canvas->GetCanvasRenderingContext(GetWindow(), "bitmaprenderer",
+                                        CanvasContextCreationAttributesCore()));
+
+  // Unpremultiplied EXIF-6 source exercises `PrepareTransferableResource` ->
+  // `MakeAccelerated` and `kUnpremul` -> `kPremul` coercion.
+  auto unpremul_image =
+      CreateOrientedTestImage(100, 50, ImageOrientationEnum::kOriginRightTop,
+                              /*origin_clean=*/false, kUnpremul_SkAlphaType);
+  context->transferFromImageBitmap(
+      MakeGarbageCollected<ImageBitmap>(unpremul_image), ASSERT_NO_EXCEPTION);
+
+  viz::TransferableResource gpu_resource;
+  viz::ReleaseCallback gpu_release_callback;
+  ASSERT_TRUE(context->PrepareTransferableResource(&gpu_resource,
+                                                   &gpu_release_callback));
+  EXPECT_EQ(gpu_resource.GetSize(), gfx::Size(50, 100));
+  EXPECT_EQ(gpu_resource.GetAlphaType(), kPremul_SkAlphaType);
+  std::move(gpu_release_callback).Run(gpu::SyncToken(), /*is_lost=*/false);
+
+  // Already texture-backed SCANOUT source with non-default orientation must not
+  // bypass re-orientation in `MakeAccelerated`.
+  auto provider_wrapper = SharedGpuContext::ContextProviderWrapper();
+  auto* sii = provider_wrapper->ContextProvider().SharedImageInterface();
+  auto client_si = sii->CreateSharedImage(
+      {GetN32FormatForCanvas(), gfx::Size(100, 50),
+       gfx::ColorSpace::CreateSRGB(), kTopLeft_GrSurfaceOrigin,
+       kPremul_SkAlphaType,
+       gpu::SharedImageUsageSet(gpu::SHARED_IMAGE_USAGE_DISPLAY_READ |
+                                gpu::SHARED_IMAGE_USAGE_RASTER_READ |
+                                gpu::SHARED_IMAGE_USAGE_SCANOUT),
+       "OffscreenCanvasTest"},
+      gpu::kNullSurfaceHandle);
+  scoped_refptr<StaticBitmapImage> accelerated_source =
+      AcceleratedStaticBitmapImage::CreateFromCanvasSharedImage(
+          std::move(client_si), sii->GenUnverifiedSyncToken(),
+          kPremul_SkAlphaType, gfx::HDRMetadata(), provider_wrapper,
+          base::PlatformThread::CurrentRef(),
+          base::SingleThreadTaskRunner::GetCurrentDefault(), base::DoNothing());
+  accelerated_source->SetOrientation(ImageOrientationEnum::kOriginRightTop);
+
+  auto oriented_accelerated = ImageBitmapRenderingContext::MakeAccelerated(
+      accelerated_source, provider_wrapper);
+  ASSERT_TRUE(oriented_accelerated);
+  EXPECT_NE(oriented_accelerated.get(), accelerated_source.get());
+  EXPECT_EQ(oriented_accelerated->Size(), gfx::Size(50, 100));
+}
+
+// Tests that software compositing (`PrepareSoftwareSharedImage`) orients
+// non-default bitmaps directly into shared memory.
+TEST_F(OffscreenCanvasTest,
+       BitmapRendererDirectCanvasSoftwareRespectsOrientation) {
+  ScriptState::Scope scope(GetScriptState());
+  GetDocument().documentElement()->SetInnerHTMLWithoutTrustedTypes(
+      "<body><canvas id='html_br_sw' width='10' height='10'></canvas></body>");
+  auto* canvas = To<HTMLCanvasElement>(
+      GetDocument().getElementById(AtomicString("html_br_sw")));
+  auto* context = static_cast<ImageBitmapRenderingContext*>(
+      canvas->GetCanvasRenderingContext(GetWindow(), "bitmaprenderer",
+                                        CanvasContextCreationAttributesCore()));
+
+  ScopedTestingPlatformSupport<TestingPlatformSupport> software_platform;
+  SharedGpuContext::Reset();
+  auto capturing_sii = base::MakeRefCounted<CapturingSharedImageInterface>();
+  SharedGpuContext::SetSharedImageInterfaceProviderForTesting(
+      std::make_unique<TestWebGraphicsSharedImageInterfaceProvider>(
+          capturing_sii));
+
+  auto sw_image = CreateOrientedTestImage(
+      100, 50, ImageOrientationEnum::kOriginRightTop, /*origin_clean=*/false);
+  context->transferFromImageBitmap(MakeGarbageCollected<ImageBitmap>(sw_image),
+                                   ASSERT_NO_EXCEPTION);
+  viz::TransferableResource sw_resource;
+  viz::ReleaseCallback sw_release_callback;
+  const bool prepared =
+      context->PrepareTransferableResource(&sw_resource, &sw_release_callback);
+  scoped_refptr<gpu::ClientSharedImage> software_si =
+      capturing_sii->TakeLastSoftwareSharedImage();
+  ASSERT_TRUE(prepared);
+  ASSERT_EQ(sw_resource.GetSize(), gfx::Size(50, 100));
+  ASSERT_NE(software_si, nullptr);
+  auto mapping = software_si->Map();
+  ASSERT_TRUE(mapping);
+  ExpectExif6Corners(mapping->GetSkPixmapForPlane(0));
+  mapping.reset();
+  software_si.reset();
+  std::move(sw_release_callback).Run(gpu::SyncToken(), /*is_lost=*/false);
 }
 
 const TestParams kTestCases[] = {

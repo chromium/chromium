@@ -67,6 +67,11 @@ class MODULES_EXPORT ImageBitmapRenderingContext final
   ImageBitmapRenderingContext(CanvasRenderingContextHost*,
                               const CanvasContextCreationAttributesCore&);
 
+  // Returns a GPU-backed image suitable for compositing, applying `source`'s
+  // EXIF orientation when non-default. Returns `source` directly when it is
+  // already suitably texture-backed and default-oriented. Returns nullptr if a
+  // texture-backed `source` has lost its GPU context (`!source->IsValid()`) or
+  // if `AcceleratedStaticBitmapImage::CreateFromRaster()` fails.
   static scoped_refptr<StaticBitmapImage> MakeAccelerated(
       const scoped_refptr<StaticBitmapImage>& source,
       base::WeakPtr<WebGraphicsContext3DProviderWrapper>
