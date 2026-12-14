@@ -207,10 +207,14 @@ if (enable_rust_api_from_cpp) {
     # Hand-written Rust code from Crubit (e.g. `cc_std::std::optional<T>`),
     # placed at the module paths that the code (and Crubit-generated code)
     # expects.
-    extra_rust_sources = [
-      "${crubit_src_dir}/support/cc_std_impl/lossy_utf8.rs",
-      "${crubit_src_dir}/support/cc_std_impl/slice_ptr.rs",
-    ]
+    extra_rust_sources =
+        [ "${crubit_src_dir}/support/cc_std_impl/lossy_utf8.rs" ]
+
+    # TODO(crbug.com/596911547): Remove next time we roll Crubit.
+    if (!rust_force_head_revision) {
+      extra_rust_sources +=
+          [ "${crubit_src_dir}/support/cc_std_impl/slice_ptr.rs" ]
+    }
     extra_rust_source_groups = [
       {
         sources = [
