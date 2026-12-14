@@ -32,6 +32,7 @@ using sessions::SessionTab;
 using testing::ElementsAre;
 using testing::Field;
 using testing::IsEmpty;
+using testing::IsNull;
 using testing::NiceMock;
 using testing::Pair;
 using testing::Pointee;
@@ -423,29 +424,22 @@ TEST_F(OpenTabsUIDelegateImplTest,
       session_tracker_.GetTab(kSessionTag1, kTabId3);
   ASSERT_NE(foreign_tab, nullptr);
 
-  // Active local session is excluded from all per-tag foreign lookups, and
-  // `GetForeignTab()` resets any pre-populated out-parameter to nullptr.
+  // Active local session is excluded from all per-tag foreign lookups.
   EXPECT_THAT(delegate_.GetForeignSession(kLocalTag), IsEmpty());
-  const SessionTab* tab = foreign_tab;
-  EXPECT_FALSE(delegate_.GetForeignTab(kLocalTag, kTabId1, &tab));
-  EXPECT_EQ(tab, nullptr);
+  EXPECT_THAT(delegate_.GetForeignTab(kLocalTag, kTabId1), IsNull());
   std::vector<const SessionTab*> tabs;
   EXPECT_FALSE(delegate_.GetForeignSessionTabs(kLocalTag, &tabs));
   EXPECT_THAT(tabs, IsEmpty());
 
   // Recent local cache GUIDs are likewise excluded from all foreign lookups.
   EXPECT_THAT(delegate_.GetForeignSession(kRecentLocalTag), IsEmpty());
-  tab = foreign_tab;
-  EXPECT_FALSE(delegate_.GetForeignTab(kRecentLocalTag, kTabId2, &tab));
-  EXPECT_EQ(tab, nullptr);
+  EXPECT_THAT(delegate_.GetForeignTab(kRecentLocalTag, kTabId2), IsNull());
   EXPECT_FALSE(delegate_.GetForeignSessionTabs(kRecentLocalTag, &tabs));
   EXPECT_THAT(tabs, IsEmpty());
 
-  // Empty tags return empty/false without matching any session.
+  // Empty tags return empty/null without matching any session.
   EXPECT_THAT(delegate_.GetForeignSession(""), IsEmpty());
-  tab = foreign_tab;
-  EXPECT_FALSE(delegate_.GetForeignTab("", kTabId1, &tab));
-  EXPECT_EQ(tab, nullptr);
+  EXPECT_THAT(delegate_.GetForeignTab("", kTabId1), IsNull());
   EXPECT_FALSE(delegate_.GetForeignSessionTabs("", &tabs));
   EXPECT_THAT(tabs, IsEmpty());
 
@@ -457,9 +451,7 @@ TEST_F(OpenTabsUIDelegateImplTest,
 
   // Genuine foreign sessions remain accessible via all foreign lookups.
   EXPECT_EQ(delegate_.GetForeignSession(kSessionTag1).size(), 1u);
-  tab = nullptr;
-  EXPECT_TRUE(delegate_.GetForeignTab(kSessionTag1, kTabId3, &tab));
-  EXPECT_EQ(tab, foreign_tab);
+  EXPECT_EQ(delegate_.GetForeignTab(kSessionTag1, kTabId3), foreign_tab);
   EXPECT_TRUE(delegate_.GetForeignSessionTabs(kSessionTag1, &tabs));
   EXPECT_THAT(tabs, ElementsAre(foreign_tab));
 }

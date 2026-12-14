@@ -457,9 +457,10 @@ class TabResumptionMediatorProxy {
   sync_sessions::OpenTabsUIDelegate* openTabsDelegate =
       SessionSyncServiceFactory::GetForProfile(profile)
           ->GetOpenTabsUIDelegate();
-  const sessions::SessionTab* sessionTab = nullptr;
-  if (openTabsDelegate && openTabsDelegate->GetForeignTab(
-                              _sessionTag, _tabId.value(), &sessionTab)) {
+  if (const sessions::SessionTab* sessionTab =
+          openTabsDelegate
+              ? openTabsDelegate->GetForeignTab(_sessionTag, _tabId.value())
+              : nullptr) {
     bool isNTP = _webStateList->GetActiveWebState()->GetVisibleURL() ==
                  kChromeUINewTabURL;
     new_tab_page_uma::RecordNTPAction(

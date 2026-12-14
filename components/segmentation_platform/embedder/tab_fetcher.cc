@@ -54,11 +54,7 @@ const sessions::SessionTab* LookupTabInOpenTabs(
       local_session->GetSessionTag() == entry.session_tag) {
     return FindTabInSession(*local_session, entry.tab_id);
   }
-  const sessions::SessionTab* tab = nullptr;
-  if (!open_ui_delegate.GetForeignTab(entry.session_tag, entry.tab_id, &tab)) {
-    return nullptr;
-  }
-  return tab;
+  return open_ui_delegate.GetForeignTab(entry.session_tag, entry.tab_id);
 }
 
 }  // namespace

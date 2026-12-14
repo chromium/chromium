@@ -224,8 +224,9 @@ bool OpenForeignSessionTab(BrowserWindowInterface* browser,
   if (!open_tabs) {
     return false;
   }
-  const sessions::SessionTab* session_tab = nullptr;
-  if (!open_tabs->GetForeignTab(session_tag, tab_id, &session_tab)) {
+  const sessions::SessionTab* session_tab =
+      open_tabs->GetForeignTab(session_tag, tab_id);
+  if (!session_tab) {
     return false;
   }
   if (session_tab->navigations.empty()) {

@@ -104,9 +104,9 @@ void ForeignTabsPageHandler::OpenTab(const std::string& session_tag,
   if (!open_tabs) {
     return;
   }
-  const sessions::SessionTab* session_tab = nullptr;
-  if (!open_tabs->GetForeignTab(session_tag, tab_id, &session_tab) ||
-      !session_tab || session_tab->navigations.empty()) {
+  const sessions::SessionTab* session_tab =
+      open_tabs->GetForeignTab(session_tag, tab_id);
+  if (!session_tab || session_tab->navigations.empty()) {
     return;
   }
   if (auto* controller = OrganizerPanelController::From(browser)) {

@@ -292,8 +292,9 @@ void ForeignSessionHandler::OpenForeignSessionTab(
     return;
   }
 
-  const ::sessions::SessionTab* tab;
-  if (!open_tabs->GetForeignTab(session_tag, tab_id, &tab)) {
+  const ::sessions::SessionTab* tab =
+      open_tabs->GetForeignTab(session_tag, tab_id);
+  if (!tab) {
     DVLOG(1) << "Failed to load foreign tab.";
     return;
   }

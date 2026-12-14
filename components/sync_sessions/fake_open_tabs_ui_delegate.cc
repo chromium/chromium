@@ -55,25 +55,23 @@ FakeOpenTabsUIDelegate::GetAllForeignSessionLastModifiedTimes() const {
       });
 }
 
-bool FakeOpenTabsUIDelegate::GetForeignTab(const std::string& tag,
-                                           const SessionID tab_id,
-                                           const sessions::SessionTab** tab) {
-  *tab = nullptr;
+const sessions::SessionTab* FakeOpenTabsUIDelegate::GetForeignTab(
+    const std::string& tag,
+    const SessionID tab_id) {
   if (local_session_ && local_session_->GetSessionTag() == tag) {
-    return false;
+    return nullptr;
   }
 
   if (SyncedSession* session = FindForeignSession(tag)) {
     for (const auto& [window_id, window] : session->windows) {
       for (const auto& t : window->wrapped_window.tabs) {
         if (t->tab_id == tab_id) {
-          *tab = t.get();
-          return true;
+          return t.get();
         }
       }
     }
   }
-  return false;
+  return nullptr;
 }
 
 void FakeOpenTabsUIDelegate::DeleteForeignSession(const std::string& tag) {

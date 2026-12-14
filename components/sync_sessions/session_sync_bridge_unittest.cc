@@ -1389,11 +1389,10 @@ TEST_F(SessionSyncBridgeTest, ShouldHandleRemoteDeletion) {
       /*error_response_list=*/FailedCommitResponseDataList());
   ASSERT_FALSE(real_processor()->HasLocalChangesForTest());
 
-  const sessions::SessionTab* foreign_session_tab = nullptr;
-  ASSERT_TRUE(bridge()->GetOpenTabsUIDelegate()->GetForeignTab(
-      kForeignSessionTag, SessionID::FromSerializedValue(kForeignTabId),
-      &foreign_session_tab));
-  ASSERT_THAT(foreign_session_tab, NotNull());
+  ASSERT_THAT(
+      bridge()->GetOpenTabsUIDelegate()->GetForeignTab(
+          kForeignSessionTag, SessionID::FromSerializedValue(kForeignTabId)),
+      NotNull());
   std::vector<const SyncedSession*> foreign_sessions;
   ASSERT_TRUE(bridge()->GetOpenTabsUIDelegate()->GetAllForeignSessions(
       &foreign_sessions,
@@ -1418,10 +1417,10 @@ TEST_F(SessionSyncBridgeTest, ShouldHandleRemoteDeletion) {
                                      std::move(updates),
                                      /*gc_directive=*/std::nullopt);
 
-  foreign_session_tab = nullptr;
-  EXPECT_FALSE(bridge()->GetOpenTabsUIDelegate()->GetForeignTab(
-      kForeignSessionTag, SessionID::FromSerializedValue(kForeignTabId),
-      &foreign_session_tab));
+  EXPECT_THAT(
+      bridge()->GetOpenTabsUIDelegate()->GetForeignTab(
+          kForeignSessionTag, SessionID::FromSerializedValue(kForeignTabId)),
+      IsNull());
 
   EXPECT_FALSE(bridge()->GetOpenTabsUIDelegate()->GetAllForeignSessions(
       &foreign_sessions,
@@ -1847,11 +1846,10 @@ TEST_F(SessionSyncBridgeTest, ShouldDeleteForeignSessionFromUI) {
   ASSERT_THAT(GetDataForCommit(foreign_header_storage_key), NotNull());
   ASSERT_THAT(GetDataForCommit(foreign_tab_storage_key), NotNull());
 
-  const sessions::SessionTab* foreign_session_tab = nullptr;
-  ASSERT_TRUE(bridge()->GetOpenTabsUIDelegate()->GetForeignTab(
-      kForeignSessionTag, SessionID::FromSerializedValue(kForeignTabId),
-      &foreign_session_tab));
-  ASSERT_THAT(foreign_session_tab, NotNull());
+  ASSERT_THAT(
+      bridge()->GetOpenTabsUIDelegate()->GetForeignTab(
+          kForeignSessionTag, SessionID::FromSerializedValue(kForeignTabId)),
+      NotNull());
   std::vector<const SyncedSession*> foreign_sessions;
   ASSERT_TRUE(bridge()->GetOpenTabsUIDelegate()->GetAllForeignSessions(
       &foreign_sessions,
@@ -1869,10 +1867,10 @@ TEST_F(SessionSyncBridgeTest, ShouldDeleteForeignSessionFromUI) {
   bridge()->GetOpenTabsUIDelegate()->DeleteForeignSession(kForeignSessionTag);
 
   // Verify what gets exposed to the UI.
-  foreign_session_tab = nullptr;
-  EXPECT_FALSE(bridge()->GetOpenTabsUIDelegate()->GetForeignTab(
-      kForeignSessionTag, SessionID::FromSerializedValue(kForeignTabId),
-      &foreign_session_tab));
+  EXPECT_THAT(
+      bridge()->GetOpenTabsUIDelegate()->GetForeignTab(
+          kForeignSessionTag, SessionID::FromSerializedValue(kForeignTabId)),
+      IsNull());
   EXPECT_FALSE(bridge()->GetOpenTabsUIDelegate()->GetAllForeignSessions(
       &foreign_sessions,
       OpenTabsUIDelegate::ForeignSessionFilter::kPresentable));

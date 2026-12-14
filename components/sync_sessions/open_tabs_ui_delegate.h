@@ -57,12 +57,10 @@ class OpenTabsUIDelegate {
   // Looks up the foreign tab identified by `tab_id` and belonging to foreign
   // session `tag`. Excludes the local session (including recent local cache
   // GUIDs); callers needing local session data should use `GetLocalSession()`.
-  // Caller does NOT own the SessionTab object. Returns true if the foreign
-  // session and tab were found; otherwise sets `*tab` to nullptr and returns
-  // false.
-  virtual bool GetForeignTab(const std::string& tag,
-                             SessionID tab_id,
-                             const sessions::SessionTab** tab) = 0;
+  // Caller does NOT own the returned SessionTab. Returns nullptr if the foreign
+  // session or tab was not found.
+  virtual const sessions::SessionTab* GetForeignTab(const std::string& tag,
+                                                    SessionID tab_id) = 0;
 
   // Delete a foreign session and all its sync data.
   virtual void DeleteForeignSession(const std::string& tag) = 0;

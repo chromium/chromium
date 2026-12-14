@@ -71,10 +71,9 @@ const sessions::SessionTab* GetForeignSessionTab(OpenTabsUIDelegate* open_tabs,
     return nullptr;
   }
 
-  const sessions::SessionTab* session_tab = nullptr;
-  if (!open_tabs->GetForeignTab(session_tag,
-                                SessionID::FromSerializedValue(session_tab_id),
-                                &session_tab)) {
+  const sessions::SessionTab* session_tab = open_tabs->GetForeignTab(
+      session_tag, SessionID::FromSerializedValue(session_tab_id));
+  if (!session_tab) {
     return nullptr;
   }
 

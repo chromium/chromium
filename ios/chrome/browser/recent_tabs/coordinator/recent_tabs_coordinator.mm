@@ -325,9 +325,8 @@
   sync_sessions::OpenTabsUIDelegate* openTabs =
       SessionSyncServiceFactory::GetForProfile(self.profile)
           ->GetOpenTabsUIDelegate();
-  const sessions::SessionTab* toLoad = nullptr;
-  if (openTabs->GetForeignTab(distantTab->session_tag, distantTab->tab_id,
-                              &toLoad)) {
+  if (const sessions::SessionTab* toLoad = openTabs->GetForeignTab(
+          distantTab->session_tag, distantTab->tab_id)) {
     base::TimeDelta time_since_last_use = base::Time::Now() - toLoad->timestamp;
     base::UmaHistogramCustomTimes("IOS.DistantTab.TimeSinceLastUse",
                                   time_since_last_use, base::Minutes(1),

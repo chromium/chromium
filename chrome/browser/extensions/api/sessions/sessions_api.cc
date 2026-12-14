@@ -988,10 +988,9 @@ SessionsRestoreFunction::RestoreForeignSession(
     return RespondNow(Error(kSessionSyncError));
   }
 
-  const sessions::SessionTab* tab = nullptr;
-  if (open_tabs->GetForeignTab(session_id.session_tag(),
-                               SessionID::FromSerializedValue(session_id.id()),
-                               &tab)) {
+  if (const sessions::SessionTab* tab = open_tabs->GetForeignTab(
+          session_id.session_tag(),
+          SessionID::FromSerializedValue(session_id.id()))) {
     content::WebContents* contents = GetActiveWebContents(browser);
     if (!contents) {
       return RespondNow(Error(kNoActiveTabError));

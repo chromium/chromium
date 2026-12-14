@@ -89,15 +89,13 @@ OpenTabsUIDelegateImpl::GetForeignSession(const std::string& tag) {
   return session_tracker_->LookupSessionWindows(tag);
 }
 
-bool OpenTabsUIDelegateImpl::GetForeignTab(const std::string& tag,
-                                           const SessionID tab_id,
-                                           const sessions::SessionTab** tab) {
+const sessions::SessionTab* OpenTabsUIDelegateImpl::GetForeignTab(
+    const std::string& tag,
+    const SessionID tab_id) {
   if (session_tracker_->IsCurrentOrRecentLocalSession(tag)) {
-    *tab = nullptr;
-    return false;
+    return nullptr;
   }
-  *tab = session_tracker_->LookupSessionTab(tag, tab_id);
-  return *tab != nullptr;
+  return session_tracker_->LookupSessionTab(tag, tab_id);
 }
 
 bool OpenTabsUIDelegateImpl::GetForeignSessionTabs(

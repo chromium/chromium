@@ -27,9 +27,8 @@ class FakeOpenTabsUIDelegate : public OpenTabsUIDelegate {
   base::flat_map<std::string, base::Time>
   GetAllForeignSessionLastModifiedTimes() const override;
 
-  bool GetForeignTab(const std::string& tag,
-                     const SessionID tab_id,
-                     const sessions::SessionTab** tab) override;
+  const sessions::SessionTab* GetForeignTab(const std::string& tag,
+                                            const SessionID tab_id) override;
 
   void DeleteForeignSession(const std::string& tag) override;
 
