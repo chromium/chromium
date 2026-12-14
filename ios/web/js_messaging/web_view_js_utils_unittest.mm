@@ -6,6 +6,7 @@
 
 #import <WebKit/WebKit.h>
 
+#import <cstddef>
 #import <string>
 
 #import "base/apple/foundation_util.h"
@@ -168,6 +169,87 @@ TEST_F(WebViewJsUtilsTest, ValueResultFromDictionaryWKResult) {
   EXPECT_EQ(42, *inner_dictionary->FindDouble("Key3"));
 }
 
+// Tests that `ValueResultFromWKResult` preserves dotted keys literally instead
+// of expanding them into nested dictionaries, even alongside sibling prefix
+// keys (e.g., `"a"` and `"a.b"` remain separate entries instead of `"a.b"`
+// overwriting `"a"` with a nested dict).
+TEST_F(WebViewJsUtilsTest, ValueResultFromDictionaryWithDottedKeyWKResult) {
+  NSDictionary* test_dictionary = @{
+    @"a" : @"scalar",
+    @"a.b" : @"dotted",
+    @".a" : @"leading_dot",
+    @"a." : @"trailing_dot",
+    @".." : @"double_dot",
+  };
+
+  std::unique_ptr<base::Value> value =
+      web::ValueResultFromWKResult(test_dictionary);
+  ASSERT_TRUE(value);
+  base::DictValue* dictionary = value->GetIfDict();
+  ASSERT_TRUE(dictionary);
+  EXPECT_EQ(5u, dictionary->size());
+  EXPECT_EQ(nullptr, dictionary->FindDict("a"));
+
+  const std::string* scalar_value = dictionary->FindString("a");
+  ASSERT_TRUE(scalar_value);
+  EXPECT_EQ("scalar", *scalar_value);
+
+  const std::string* dotted_value = dictionary->FindString("a.b");
+  ASSERT_TRUE(dotted_value);
+  EXPECT_EQ("dotted", *dotted_value);
+
+  const std::string* leading_dot_value = dictionary->FindString(".a");
+  ASSERT_TRUE(leading_dot_value);
+  EXPECT_EQ("leading_dot", *leading_dot_value);
+
+  const std::string* trailing_dot_value = dictionary->FindString("a.");
+  ASSERT_TRUE(trailing_dot_value);
+  EXPECT_EQ("trailing_dot", *trailing_dot_value);
+
+  const std::string* double_dot_value = dictionary->FindString("..");
+  ASSERT_TRUE(double_dot_value);
+  EXPECT_EQ("double_dot", *double_dot_value);
+}
+
+// Tests that `ValueResultFromWKResult` handles a key with 100k dots as a single
+// flat entry without overflowing the stack.
+TEST_F(WebViewJsUtilsTest, ValueResultFromDictionaryWithManyDotsKeyWKResult) {
+  constexpr size_t kDotCount = 100000;
+  NSString* many_dots_key = [@"" stringByPaddingToLength:kDotCount
+                                              withString:@"."
+                                         startingAtIndex:0];
+  NSDictionary* test_dictionary = @{many_dots_key : @"value"};
+
+  std::unique_ptr<base::Value> value =
+      web::ValueResultFromWKResult(test_dictionary);
+  ASSERT_TRUE(value);
+  base::DictValue* dictionary = value->GetIfDict();
+  ASSERT_TRUE(dictionary);
+  EXPECT_EQ(1u, dictionary->size());
+
+  const std::string* result_value =
+      dictionary->FindString(std::string(kDotCount, '.'));
+  ASSERT_TRUE(result_value);
+  EXPECT_EQ("value", *result_value);
+}
+
+// Tests that `ValueResultFromWKResult` preserves an empty string dictionary
+// key.
+TEST_F(WebViewJsUtilsTest, ValueResultFromDictionaryWithEmptyKeyWKResult) {
+  NSDictionary* test_dictionary = @{@"" : @"empty_value"};
+
+  std::unique_ptr<base::Value> value =
+      web::ValueResultFromWKResult(test_dictionary);
+  ASSERT_TRUE(value);
+  base::DictValue* dictionary = value->GetIfDict();
+  ASSERT_TRUE(dictionary);
+  EXPECT_EQ(1u, dictionary->size());
+
+  const std::string* empty_value = dictionary->FindString("");
+  ASSERT_TRUE(empty_value);
+  EXPECT_EQ("empty_value", *empty_value);
+}
+
 // Tests that `ValueResultFromWKResult` skips non-`NSString` dictionary keys.
 TEST_F(WebViewJsUtilsTest, ValueResultFromDictionaryWithNonStringKeyWKResult) {
   NSDictionary* test_dictionary = @{@123 : @"ignored", @"valid" : @"value"};
@@ -208,6 +290,7 @@ TEST_F(WebViewJsUtilsTest,
     mid_key : @"ignored_mid",
     trailing_key : @"ignored_trailing",
     reversed_key : @"ignored_reversed",
+    @"" : @"empty_value",
     @"a" : @"legit_value",
     @"😀" : @"emoji_value",
   };
@@ -217,7 +300,11 @@ TEST_F(WebViewJsUtilsTest,
   ASSERT_TRUE(value);
   base::DictValue* dictionary = value->GetIfDict();
   ASSERT_TRUE(dictionary);
-  EXPECT_EQ(2u, dictionary->size());
+  EXPECT_EQ(3u, dictionary->size());
+
+  const std::string* empty_value = dictionary->FindString("");
+  ASSERT_TRUE(empty_value);
+  EXPECT_EQ("empty_value", *empty_value);
 
   const std::string* legit_value = dictionary->FindString("a");
   ASSERT_TRUE(legit_value);

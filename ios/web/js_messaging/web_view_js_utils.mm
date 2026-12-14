@@ -69,8 +69,10 @@ std::unique_ptr<base::Value> ValueResultFromWKResult(id wk_result,
       std::unique_ptr<base::Value> value =
           ValueResultFromWKResult(wk_result[obj_c_string], max_depth - 1);
       if (value) {
-        dictionary.SetByDottedPath(
-            key_utf8, base::Value::FromUniquePtrValue(std::move(value)));
+        // Insert keys literally rather than via `SetByDottedPath` so untrusted
+        // JS keys with dots cannot create unbounded nesting past `max_depth`.
+        dictionary.Set(key_utf8,
+                       base::Value::FromUniquePtrValue(std::move(value)));
       }
     }
     result = std::make_unique<base::Value>(std::move(dictionary));
