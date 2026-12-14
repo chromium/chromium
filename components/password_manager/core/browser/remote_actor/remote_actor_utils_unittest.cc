@@ -10,6 +10,7 @@
 
 #include "base/memory/scoped_refptr.h"
 #include "base/test/task_environment.h"
+#include "components/password_manager/core/browser/password_store/actionable_error.h"
 #include "components/password_manager/core/browser/password_store/test_password_store.h"
 #include "components/password_manager/core/common/remote_actor/remote_actor_credential_sharing_policy.h"
 #include "components/signin/public/base/consent_level.h"
@@ -125,25 +126,39 @@ TEST(RemoteActorUtilsTest, IsGoogleOrGaiaUrl) {
   }
 }
 
-TEST(RemoteActorUtilsTest, VerifyUserIdentityAndSyncState) {
+TEST(RemoteActorUtilsTest, CheckAndVerifyIdentityAndSyncState) {
   base::test::TaskEnvironment task_environment;
   signin::IdentityTestEnvironment identity_env;
   syncer::TestSyncService sync_service;
 
-  // Null IdentityManager or signed out -> false.
-  EXPECT_FALSE(VerifyRemoteActorUserIdentityAndSyncState(
-      /*identity_manager=*/nullptr, &sync_service, "gaia"));
-  EXPECT_FALSE(VerifyRemoteActorUserIdentityAndSyncState(
-      identity_env.identity_manager(), &sync_service, "gaia"));
+  auto expect_state = [&](const signin::IdentityManager* identity_manager,
+                          const syncer::SyncService* sync,
+                          std::string_view gaia_id,
+                          RemoteActorIdentityAndVaultState expected) {
+    EXPECT_EQ(
+        CheckRemoteActorIdentityAndVaultState(identity_manager, sync, gaia_id),
+        expected);
+    EXPECT_EQ(VerifyRemoteActorUserIdentityAndSyncState(identity_manager, sync,
+                                                        gaia_id),
+              expected == RemoteActorIdentityAndVaultState::kReady);
+  };
+
+  // Null IdentityManager or signed out -> kNotSignedIn.
+  expect_state(/*identity_manager=*/nullptr, &sync_service, "gaia",
+               RemoteActorIdentityAndVaultState::kNotSignedIn);
+  expect_state(identity_env.identity_manager(), &sync_service, "gaia",
+               RemoteActorIdentityAndVaultState::kNotSignedIn);
 
   AccountInfo account = identity_env.MakePrimaryAccountAvailable(
       "user@example.com", signin::ConsentLevel::kSignin);
   const std::string gaia = account.GetGaiaId().ToString();
 
-  EXPECT_TRUE(VerifyRemoteActorUserIdentityAndSyncState(
-      identity_env.identity_manager(), &sync_service, gaia));
-  EXPECT_FALSE(VerifyRemoteActorUserIdentityAndSyncState(
-      identity_env.identity_manager(), &sync_service, "other_gaia"));
+  expect_state(identity_env.identity_manager(), &sync_service, gaia,
+               RemoteActorIdentityAndVaultState::kReady);
+  expect_state(identity_env.identity_manager(), /*sync=*/nullptr, gaia,
+               RemoteActorIdentityAndVaultState::kReady);
+  expect_state(identity_env.identity_manager(), &sync_service, "other_gaia",
+               RemoteActorIdentityAndVaultState::kProfileMismatch);
 
   // Persistent refresh-token error (e.g. SigninPaused during startup before
   // SyncService reports an auth error) must fail closed.
@@ -152,26 +167,53 @@ TEST(RemoteActorUtilsTest, VerifyUserIdentityAndSyncState) {
       GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
           GoogleServiceAuthError::InvalidGaiaCredentialsReason::
               CREDENTIALS_REJECTED_BY_SERVER));
-  EXPECT_FALSE(VerifyRemoteActorUserIdentityAndSyncState(
-      identity_env.identity_manager(), &sync_service, gaia));
+  expect_state(identity_env.identity_manager(), &sync_service, gaia,
+               RemoteActorIdentityAndVaultState::kNotSignedIn);
   identity_env.UpdatePersistentErrorOfRefreshTokenForAccount(
       account.GetAccountId(), GoogleServiceAuthError::AuthErrorNone());
-  EXPECT_TRUE(VerifyRemoteActorUserIdentityAndSyncState(
-      identity_env.identity_manager(), &sync_service, gaia));
+  expect_state(identity_env.identity_manager(), &sync_service, gaia,
+               RemoteActorIdentityAndVaultState::kReady);
 
   sync_service.SetPersistentAuthError();
-  EXPECT_FALSE(VerifyRemoteActorUserIdentityAndSyncState(
-      identity_env.identity_manager(), &sync_service, gaia));
+  expect_state(identity_env.identity_manager(), &sync_service, gaia,
+               RemoteActorIdentityAndVaultState::kNotSignedIn);
   sync_service.ClearAuthError();
 
   sync_service.SetTrustedVaultKeyRequired(true);
-  EXPECT_FALSE(VerifyRemoteActorUserIdentityAndSyncState(
-      identity_env.identity_manager(), &sync_service, gaia));
+  expect_state(identity_env.identity_manager(), &sync_service, gaia,
+               RemoteActorIdentityAndVaultState::kVaultLocked);
   sync_service.SetTrustedVaultKeyRequired(false);
 
   sync_service.SetPassphraseRequired();
-  EXPECT_FALSE(VerifyRemoteActorUserIdentityAndSyncState(
-      identity_env.identity_manager(), &sync_service, gaia));
+  expect_state(identity_env.identity_manager(), &sync_service, gaia,
+               RemoteActorIdentityAndVaultState::kVaultLocked);
+}
+
+TEST(RemoteActorUtilsTest, IsStoreReadyForSaving) {
+  base::test::TaskEnvironment task_environment;
+  syncer::TestSyncService sync_service;
+  auto store = base::MakeRefCounted<TestPasswordStore>(IsAccountStore(true));
+  store->Init();
+
+  EXPECT_FALSE(IsRemoteActorStoreReadyForSaving(nullptr, &sync_service));
+
+  store->SetError(ActionableError::kNoError);
+  EXPECT_TRUE(IsRemoteActorStoreReadyForSaving(store.get(), &sync_service));
+
+  store->SetError(ActionableError::kInactionableTemporaryError);
+  EXPECT_TRUE(IsRemoteActorStoreReadyForSaving(store.get(), &sync_service));
+
+  store->SetError(ActionableError::kKeychainError);
+  EXPECT_FALSE(IsRemoteActorStoreReadyForSaving(store.get(), &sync_service));
+
+  store->SetError(ActionableError::kInactionable);
+  EXPECT_FALSE(IsRemoteActorStoreReadyForSaving(store.get(), nullptr));
+  EXPECT_FALSE(IsRemoteActorStoreReadyForSaving(store.get(), &sync_service));
+
+  sync_service.SetBookmarksLimitExceeded(true);
+  EXPECT_TRUE(IsRemoteActorStoreReadyForSaving(store.get(), &sync_service));
+
+  store->ShutdownOnUIThread();
 }
 
 TEST(RemoteActorUtilsTest, GetSyncedStore) {

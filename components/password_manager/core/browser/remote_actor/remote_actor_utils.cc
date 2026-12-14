@@ -8,9 +8,12 @@
 #include <string_view>
 
 #include "base/notreached.h"
+#include "build/build_config.h"
 #include "components/google/core/common/google_util.h"
 #include "components/password_manager/core/browser/features/password_manager_features_util.h"
+#include "components/password_manager/core/browser/password_store/actionable_error.h"
 #include "components/password_manager/core/browser/password_store/password_store_interface.h"
+#include "components/password_manager/core/browser/password_store/password_store_util.h"
 #include "components/password_manager/core/browser/password_sync_util.h"
 #include "components/password_manager/core/common/remote_actor/remote_actor_credential_sharing_policy.h"
 #include "components/signin/public/base/consent_level.h"
@@ -62,40 +65,75 @@ std::optional<url::Origin> GetOriginFromDomainOrOrigin(
   return origin;
 }
 
-bool VerifyRemoteActorUserIdentityAndSyncState(
+RemoteActorIdentityAndVaultState CheckRemoteActorIdentityAndVaultState(
     const signin::IdentityManager* identity_manager,
     const syncer::SyncService* sync_service,
     std::string_view gaia_id) {
   if (!identity_manager) {
-    return false;
+    return RemoteActorIdentityAndVaultState::kNotSignedIn;
   }
   const CoreAccountInfo primary_account =
       identity_manager->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin);
-  if (primary_account.gaia.empty() ||
-      primary_account.gaia != GaiaId(std::string(gaia_id))) {
-    return false;
+  if (primary_account.gaia.empty()) {
+    return RemoteActorIdentityAndVaultState::kNotSignedIn;
   }
-
+  if (primary_account.gaia != GaiaId(std::string(gaia_id))) {
+    return RemoteActorIdentityAndVaultState::kProfileMismatch;
+  }
   if (identity_manager->HasAccountWithRefreshTokenInPersistentErrorState(
           primary_account.account_id)) {
-    return false;
+    return RemoteActorIdentityAndVaultState::kNotSignedIn;
   }
-
   if (sync_service) {
     if (sync_service->GetAuthError().IsPersistentError()) {
-      return false;
+      return RemoteActorIdentityAndVaultState::kNotSignedIn;
     }
     if (sync_service->GetUserSettings()
-            ->IsTrustedVaultKeyRequiredForPreferredDataTypes()) {
-      return false;
-    }
-    if (sync_service->GetUserSettings()
+            ->IsTrustedVaultKeyRequiredForPreferredDataTypes() ||
+        sync_service->GetUserSettings()
             ->IsPassphraseRequiredForPreferredDataTypes()) {
-      return false;
+      return RemoteActorIdentityAndVaultState::kVaultLocked;
     }
   }
+  return RemoteActorIdentityAndVaultState::kReady;
+}
 
-  return true;
+bool VerifyRemoteActorUserIdentityAndSyncState(
+    const signin::IdentityManager* identity_manager,
+    const syncer::SyncService* sync_service,
+    std::string_view gaia_id) {
+  return CheckRemoteActorIdentityAndVaultState(identity_manager, sync_service,
+                                               gaia_id) ==
+         RemoteActorIdentityAndVaultState::kReady;
+}
+
+bool IsRemoteActorStoreReadyForSaving(const PasswordStoreInterface* store,
+                                      const syncer::SyncService* sync_service) {
+  if (!store) {
+    return false;
+  }
+  const ActionableError error = store->GetError();
+  if (IsAbleToSavePasswords(error)) {
+    return true;
+  }
+  // `PasswordStoreBuiltInBackend::GetError()` maps unrelated sync errors such
+  // as `kBookmarksLimitExceeded` (and `kDeviceManagementError` on iOS) to
+  // `ActionableError::kInactionable`, even though password operations are
+  // unaffected. Allow `kInactionable` when `sync_service` reports one of those
+  // unrelated errors while still failing closed on shut-down or failed-init
+  // stores (which report `kInactionable` without those errors).
+  if (error == ActionableError::kInactionable && sync_service) {
+    using SyncError = syncer::SyncService::UserActionableError;
+    const SyncError sync_error = sync_service->GetUserActionableError();
+    if (sync_error == SyncError::kBookmarksLimitExceeded
+#if BUILDFLAG(IS_IOS)
+        || sync_error == SyncError::kDeviceManagementError
+#endif
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 base::expected<RemoteActorSyncedStore, RemoteActorSyncedStoreError>

@@ -37,6 +37,13 @@ enum class RemoteActorSyncedStoreError {
   kStoreUnavailable,
 };
 
+enum class RemoteActorIdentityAndVaultState {
+  kReady,
+  kNotSignedIn,
+  kProfileMismatch,
+  kVaultLocked,
+};
+
 // Returns whether `url` belongs to a Google or Gaia domain (normalizing any
 // trailing dots, including Gmail) that remote actors must not read or inject
 // credentials for.
@@ -52,15 +59,30 @@ bool IsGoogleOrGaiaUrl(const GURL& url);
 std::optional<url::Origin> GetOriginFromDomainOrOrigin(
     std::string_view domain_or_origin);
 
-// Verifies that `gaia_id` matches the primary signed-in user in
-// `identity_manager`, that the primary account's refresh token is not in a
-// persistent error state, and that `sync_service` (when non-null) has no
-// persistent auth error, trusted-vault key requirement, or custom passphrase
-// requirement.
+// Inspects `identity_manager` and `sync_service` against `gaia_id` and returns
+// `kReady` when the signed-in primary account matches `gaia_id`, has no
+// persistent auth error, and (when `sync_service` is non-null) has no
+// trusted-vault key or custom passphrase requirement. Both pointers may be
+// null: a null `identity_manager` returns `kNotSignedIn`, while a null
+// `sync_service` skips sync/vault checks and can still return `kReady`.
+RemoteActorIdentityAndVaultState CheckRemoteActorIdentityAndVaultState(
+    const signin::IdentityManager* identity_manager,
+    const syncer::SyncService* sync_service,
+    std::string_view gaia_id);
+
+// Convenience wrapper returning true iff
+// `CheckRemoteActorIdentityAndVaultState(...) == kReady`.
 bool VerifyRemoteActorUserIdentityAndSyncState(
     const signin::IdentityManager* identity_manager,
     const syncer::SyncService* sync_service,
     std::string_view gaia_id);
+
+// Returns whether `store` is ready to accept password saves (ignoring unrelated
+// sync errors such as bookmarks limit exceeded that map to `kInactionable`).
+// Both pointers may be null: a null `store` returns false, and a null
+// `sync_service` skips the `kInactionable` sync-error fallback.
+bool IsRemoteActorStoreReadyForSaving(const PasswordStoreInterface* store,
+                                      const syncer::SyncService* sync_service);
 
 // Returns the password store holding credentials synced to the user's Google
 // Account (`profile_store` when password sync-the-feature is active, or

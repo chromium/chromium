@@ -16,13 +16,11 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
-#include "build/build_config.h"
 #include "components/password_manager/core/browser/password_form.h"
 #include "components/password_manager/core/browser/password_form_digest.h"
 #include "components/password_manager/core/browser/password_manager_util.h"
 #include "components/password_manager/core/browser/password_store/password_form_converters.h"
 #include "components/password_manager/core/browser/password_store/password_store_interface.h"
-#include "components/password_manager/core/browser/password_store/password_store_util.h"
 #include "components/password_manager/core/browser/remote_actor/remote_actor_credential_saving_result.h"
 #include "components/password_manager/core/browser/remote_actor/remote_actor_credential_sharing_service.h"
 #include "components/password_manager/core/browser/remote_actor/remote_actor_utils.h"
@@ -31,7 +29,6 @@
 #include "components/password_manager/core/common/remote_actor/remote_actor_features.h"
 #include "components/prefs/pref_service.h"
 #include "components/sync/protocol/password_specifics.pb.h"
-#include "components/sync/service/sync_service.h"
 #include "url/gurl.h"
 
 namespace password_manager {
@@ -42,35 +39,6 @@ bool IsPasswordSavingDisabledByPolicy(const PrefService* pref_service) {
   return !pref_service ||
          (pref_service->IsManagedPreference(prefs::kCredentialsEnableService) &&
           !pref_service->GetBoolean(prefs::kCredentialsEnableService));
-}
-
-bool IsStoreReadyForSaving(const PasswordStoreInterface* store,
-                           const syncer::SyncService* sync_service) {
-  if (!store) {
-    return false;
-  }
-  const ActionableError error = store->GetError();
-  if (IsAbleToSavePasswords(error)) {
-    return true;
-  }
-  // `PasswordStoreBuiltInBackend::GetError()` maps unrelated sync errors such
-  // as `kBookmarksLimitExceeded` (and `kDeviceManagementError` on iOS) to
-  // `ActionableError::kInactionable`, even though password operations are
-  // unaffected. Allow `kInactionable` when `sync_service` reports one of those
-  // unrelated errors while still failing closed on shut-down or failed-init
-  // stores (which report `kInactionable` without those errors).
-  if (error == ActionableError::kInactionable && sync_service) {
-    using SyncError = syncer::SyncService::UserActionableError;
-    const SyncError sync_error = sync_service->GetUserActionableError();
-    if (sync_error == SyncError::kBookmarksLimitExceeded
-#if BUILDFLAG(IS_IOS)
-        || sync_error == SyncError::kDeviceManagementError
-#endif
-    ) {
-      return true;
-    }
-  }
-  return false;
 }
 
 RemoteActorCredentialSavingResult MapStoreError(
@@ -123,10 +91,16 @@ void RemoteActorCredentialSavingController::Start(
   CHECK(callback);
   has_started_ = true;
   callback_ = std::move(callback);
+  source_ = params.source;
   save_to_gpm_ = params.save_to_gpm;
   save_to_passbox_ = params.save_to_passbox;
 
-  if (!features::RemoteActorCredentialSharingSaveNewCredentialEnabled()) {
+  const bool is_manual_auth = IsManualAuthentication();
+  const bool feature_enabled =
+      is_manual_auth
+          ? features::RemoteActorManualAuthenticationEnabled()
+          : features::RemoteActorCredentialSharingSaveNewCredentialEnabled();
+  if (!feature_enabled) {
     RespondAsync(RemoteActorCredentialSavingResult::kOtherError);
     return;
   }
@@ -135,6 +109,7 @@ void RemoteActorCredentialSavingController::Start(
       GetOriginFromDomainOrOrigin(params.domain_or_origin);
   if (!origin || params.password.empty() ||
       (!save_to_gpm_ && !save_to_passbox_) ||
+      (is_manual_auth && !save_to_passbox_) ||
       (save_to_passbox_ && params.task_id.empty())) {
     RespondAsync(RemoteActorCredentialSavingResult::kOtherError);
     return;
@@ -142,9 +117,7 @@ void RemoteActorCredentialSavingController::Start(
 
   RemoteActorSyncedStore synced_store;
   if (std::optional<RemoteActorCredentialSavingResult> error =
-          CheckPreconditions(params.gaia_id, save_to_gpm_, save_to_passbox_,
-                             /*expected_store=*/nullptr,
-                             save_to_gpm_ ? &synced_store : nullptr)) {
+          CheckOrDegradePreconditions(params.gaia_id, &synced_store)) {
     RespondAsync(*error);
     return;
   }
@@ -202,6 +175,7 @@ void RemoteActorCredentialSavingController::Cancel() {
   store_observation_.Reset();
   save_confirmed_ = false;
   pending_credential_.reset();
+  existing_credentials_to_update_.clear();
   target_store_ = nullptr;
   // Log before resetting `callback_` in case destroying bound callback state
   // destroys `this`.
@@ -218,35 +192,28 @@ void RemoteActorCredentialSavingController::
     return;
   }
 
+  const bool is_manual_auth = IsManualAuthentication();
   if (store != target_store_ || !results_or_error.has_value() ||
-      !IsStoreReadyForSaving(store, sync_service_)) {
+      !IsRemoteActorStoreReadyForSaving(store, sync_service_)) {
+    if (is_manual_auth) {
+      // Degrade to Passbox-only when GPM lookup fails during manual auth.
+      save_to_gpm_ = false;
+      target_store_ = nullptr;
+      if (std::optional<RemoteActorCredentialSavingResult> error =
+              CheckOrDegradePreconditions(gaia_id_)) {
+        Finish(*error);
+        return;
+      }
+      StartPassboxShare();
+      return;
+    }
     Finish(RemoteActorCredentialSavingResult::kOtherError);
     return;
   }
 
-  bool credential_already_exists = false;
-  for (const StoredCredential& login : *results_or_error) {
-    // Only consider entries on the exact target signon_realm (ignore
-    // affiliated/PSL/grouped matches returned by GetLogins).
-    if (login.signon_realm != pending_credential_->signon_realm) {
-      continue;
-    }
-    if (login.blocked_by_user) {
-      Finish(RemoteActorCredentialSavingResult::kOtherError);
-      return;
-    }
-    const bool is_html_password_entry =
-        login.scheme == PasswordForm::Scheme::kHtml &&
-        !login.federation_origin.IsValid();
-    if ((is_html_password_entry &&
-         login.username_value == pending_credential_->username_value) ||
-        AreStoredCredentialUniqueKeysEqual(login, *pending_credential_)) {
-      credential_already_exists = true;
-    }
-  }
-
-  if (credential_already_exists) {
-    Finish(RemoteActorCredentialSavingResult::kCredentialAlreadyExists);
+  if (std::optional<RemoteActorCredentialSavingResult> error =
+          ProcessExistingLogins(*results_or_error)) {
+    Finish(*error);
     return;
   }
 
@@ -254,8 +221,7 @@ void RemoteActorCredentialSavingController::
   // case identity, sync, policy, or store state degraded while `GetLogins()`
   // was in flight.
   if (std::optional<RemoteActorCredentialSavingResult> error =
-          CheckPreconditions(gaia_id_, save_to_gpm_, save_to_passbox_,
-                             target_store_, /*out_synced_store=*/nullptr)) {
+          CheckOrDegradePreconditions(gaia_id_)) {
     Finish(*error);
     return;
   }
@@ -266,6 +232,75 @@ void RemoteActorCredentialSavingController::
   }
 
   SaveToPasswordStore();
+}
+
+std::optional<RemoteActorCredentialSavingResult>
+RemoteActorCredentialSavingController::ProcessExistingLogins(
+    const std::vector<StoredCredential>& logins) {
+  bool blocked_by_user = false;
+  bool credential_already_exists = false;
+  std::vector<const StoredCredential*> stale_matching_html_logins;
+  for (const StoredCredential& login : logins) {
+    // Only consider entries on the exact target signon_realm (ignore
+    // affiliated/PSL/grouped matches returned by GetLogins).
+    if (login.signon_realm != pending_credential_->signon_realm) {
+      continue;
+    }
+    if (login.blocked_by_user) {
+      blocked_by_user = true;
+      break;
+    }
+    const bool is_html_password_entry =
+        login.scheme == PasswordForm::Scheme::kHtml &&
+        !login.federation_origin.IsValid();
+    if (is_html_password_entry &&
+        login.username_value == pending_credential_->username_value) {
+      credential_already_exists = true;
+      if (login.password_value != pending_credential_->password_value) {
+        stale_matching_html_logins.push_back(&login);
+      }
+    } else if (AreStoredCredentialUniqueKeysEqual(login,
+                                                  *pending_credential_)) {
+      credential_already_exists = true;
+    }
+  }
+
+  if (!IsManualAuthentication()) {
+    if (blocked_by_user) {
+      return RemoteActorCredentialSavingResult::kOtherError;
+    }
+    if (credential_already_exists) {
+      return RemoteActorCredentialSavingResult::kCredentialAlreadyExists;
+    }
+    return std::nullopt;
+  }
+
+  if (blocked_by_user) {
+    // Respect the user's "Never saved" blocklist while still uploading to
+    // Passbox.
+    save_to_gpm_ = false;
+    target_store_ = nullptr;
+  } else if (!stale_matching_html_logins.empty()) {
+    // Directly overwrite every stale matching HTML `(site, username)` GPM
+    // entry (clearing stale password issues) so no sibling row shadows the
+    // updated password.
+    const base::Time now = base::Time::Now();
+    existing_credentials_to_update_.reserve(stale_matching_html_logins.size());
+    for (const StoredCredential* login : stale_matching_html_logins) {
+      StoredCredential updated = CloneStoredCredential(*login);
+      updated.password_value = pending_credential_->password_value;
+      updated.date_password_modified = now;
+      updated.password_issues.clear();
+      updated.DeletePasswordBackupNote();
+      existing_credentials_to_update_.push_back(std::move(updated));
+    }
+  } else if (credential_already_exists) {
+    // Treat exact matches (with no stale siblings) and non-updatable
+    // unique-key collisions as a GPM no-op while still uploading to Passbox.
+    save_to_gpm_ = false;
+    target_store_ = nullptr;
+  }
+  return std::nullopt;
 }
 
 void RemoteActorCredentialSavingController::OnLoginsChanged(
@@ -290,6 +325,36 @@ void RemoteActorCredentialSavingController::OnLoginsRetained(
     PasswordStoreInterface* store,
     const std::vector<StoredCredential>& retained_credentials) {}
 
+bool RemoteActorCredentialSavingController::IsManualAuthentication() const {
+  return source_ == NewCredentialParameters::Source::kManualAuthentication;
+}
+
+std::optional<RemoteActorCredentialSavingResult>
+RemoteActorCredentialSavingController::CheckOrDegradePreconditions(
+    std::string_view gaia_id,
+    RemoteActorSyncedStore* out_synced_store) {
+  if (IsManualAuthentication()) {
+    if (std::optional<RemoteActorCredentialSavingResult> error =
+            CheckPreconditions(gaia_id, /*save_to_gpm=*/false, save_to_passbox_,
+                               /*expected_store=*/nullptr,
+                               /*out_synced_store=*/nullptr)) {
+      return error;
+    }
+    if (save_to_gpm_ &&
+        CheckPreconditions(gaia_id, /*save_to_gpm=*/true,
+                           /*save_to_passbox=*/false, target_store_.get(),
+                           out_synced_store)
+            .has_value()) {
+      save_to_gpm_ = false;
+      target_store_ = nullptr;
+      existing_credentials_to_update_.clear();
+    }
+    return std::nullopt;
+  }
+  return CheckPreconditions(gaia_id, save_to_gpm_, save_to_passbox_,
+                            target_store_.get(), out_synced_store);
+}
+
 std::optional<RemoteActorCredentialSavingResult>
 RemoteActorCredentialSavingController::CheckPreconditions(
     std::string_view gaia_id,
@@ -297,22 +362,38 @@ RemoteActorCredentialSavingController::CheckPreconditions(
     bool save_to_passbox,
     PasswordStoreInterface* expected_store,
     RemoteActorSyncedStore* out_synced_store) const {
-  if (!VerifyRemoteActorUserIdentityAndSyncState(identity_manager_,
-                                                 sync_service_, gaia_id)) {
+  const RemoteActorIdentityAndVaultState identity_state =
+      CheckRemoteActorIdentityAndVaultState(identity_manager_, sync_service_,
+                                            gaia_id);
+  // Manual authentication uploads user-entered credentials to Passbox even when
+  // the sync vault is locked, degrading only the GPM write path.
+  const bool identity_ok =
+      identity_state == RemoteActorIdentityAndVaultState::kReady ||
+      (IsManualAuthentication() && !save_to_gpm &&
+       identity_state == RemoteActorIdentityAndVaultState::kVaultLocked);
+  if (!identity_ok) {
     return RemoteActorCredentialSavingResult::kUserIdentityOrSyncStateInvalid;
   }
 
-  if (save_to_gpm && IsPasswordSavingDisabledByPolicy(pref_service_)) {
-    return RemoteActorCredentialSavingResult::kBlockedByPolicy;
+  if (save_to_gpm) {
+    const bool gpm_disabled =
+        IsManualAuthentication()
+            ? (!pref_service_ ||
+               !pref_service_->GetBoolean(prefs::kCredentialsEnableService))
+            : IsPasswordSavingDisabledByPolicy(pref_service_);
+    if (gpm_disabled) {
+      return RemoteActorCredentialSavingResult::kBlockedByPolicy;
+    }
   }
 
-  if (save_to_passbox &&
-      !features::RemoteActorCredentialSharingUploadNewCredentialEnabled()) {
-    return RemoteActorCredentialSavingResult::kBlockedByPolicy;
-  }
-
-  if (save_to_passbox && !sharing_service_) {
-    return RemoteActorCredentialSavingResult::kSharingServiceUnavailable;
+  if (save_to_passbox) {
+    if (!IsManualAuthentication() &&
+        !features::RemoteActorCredentialSharingUploadNewCredentialEnabled()) {
+      return RemoteActorCredentialSavingResult::kBlockedByPolicy;
+    }
+    if (!sharing_service_) {
+      return RemoteActorCredentialSavingResult::kSharingServiceUnavailable;
+    }
   }
 
   if (save_to_gpm) {
@@ -323,7 +404,8 @@ RemoteActorCredentialSavingController::CheckPreconditions(
       return MapStoreError(store_or_error.error());
     }
     if ((expected_store && store_or_error->store != expected_store) ||
-        !IsStoreReadyForSaving(store_or_error->store, sync_service_)) {
+        !IsRemoteActorStoreReadyForSaving(store_or_error->store,
+                                          sync_service_)) {
       return RemoteActorCredentialSavingResult::kOtherError;
     }
     if (out_synced_store) {
@@ -380,18 +462,34 @@ void RemoteActorCredentialSavingController::SaveToPasswordStore() {
   CHECK(IsActive());
   CHECK(pending_credential_);
 
-  // Re-validate identity, sync state, enterprise policy, and synced store in
-  // case any precondition changed during async Passbox upload.
+  // Re-validate identity, sync state, user/enterprise saving pref, and synced
+  // store in case any precondition changed during async Passbox upload.
   if (std::optional<RemoteActorCredentialSavingResult> error =
           CheckPreconditions(gaia_id_, /*save_to_gpm=*/true,
                              /*save_to_passbox=*/false, target_store_,
                              /*out_synced_store=*/nullptr)) {
+    if (IsManualAuthentication()) {
+      // Passbox delivery already succeeded; degrade GPM failure to success.
+      save_to_gpm_ = false;
+      Finish(RemoteActorCredentialSavingResult::kSuccess);
+      return;
+    }
     Finish(*error);
     return;
   }
 
   save_confirmed_ = false;
-  store_observation_.Observe(target_store_);
+  if (!IsManualAuthentication()) {
+    store_observation_.Observe(target_store_);
+  }
+  if (!existing_credentials_to_update_.empty()) {
+    target_store_->UpdateLogins(
+        std::move(existing_credentials_to_update_),
+        base::BindOnce(
+            &RemoteActorCredentialSavingController::OnCredentialSaved,
+            weak_ptr_factory_.GetWeakPtr()));
+    return;
+  }
   target_store_->AddLogin(
       CloneStoredCredential(*pending_credential_),
       base::BindOnce(&RemoteActorCredentialSavingController::OnCredentialSaved,
@@ -404,7 +502,7 @@ void RemoteActorCredentialSavingController::OnCredentialSaved() {
   }
 
   store_observation_.Reset();
-  if (!save_confirmed_) {
+  if (!save_confirmed_ && !IsManualAuthentication()) {
     Finish(RemoteActorCredentialSavingResult::kOtherError);
     return;
   }
@@ -426,6 +524,7 @@ void RemoteActorCredentialSavingController::Finish(
   store_observation_.Reset();
   save_confirmed_ = false;
   pending_credential_.reset();
+  existing_credentials_to_update_.clear();
   target_store_ = nullptr;
   CHECK(callback_);
   ResultCallback callback = std::move(callback_);
@@ -438,6 +537,12 @@ void RemoteActorCredentialSavingController::LogResult(
     return;
   }
   result_logged_ = true;
+  // TODO(crbug.com/595928810): Add dedicated histograms for manual
+  // authentication instead of mixing user-initiated flows into the
+  // `saveAgentPassword` histograms.
+  if (IsManualAuthentication()) {
+    return;
+  }
   std::optional<RemoteActorCredentialSavingMode> save_mode;
   if (save_to_gpm_ && save_to_passbox_) {
     save_mode = RemoteActorCredentialSavingMode::kGpmAndPassbox;

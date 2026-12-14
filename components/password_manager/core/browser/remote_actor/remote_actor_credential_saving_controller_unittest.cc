@@ -11,7 +11,9 @@
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/run_loop.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -23,6 +25,7 @@
 #include "build/build_config.h"
 #include "components/password_manager/core/browser/password_form.h"
 #include "components/password_manager/core/browser/password_manager_util.h"
+#include "components/password_manager/core/browser/password_store/actionable_error.h"
 #include "components/password_manager/core/browser/password_store/password_store_backend_error.h"
 #include "components/password_manager/core/browser/password_store/stored_credential.h"
 #include "components/password_manager/core/browser/password_store/test_password_store.h"
@@ -37,12 +40,14 @@
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
+#include "components/sync/base/user_selectable_type.h"
 #include "components/sync/protocol/password_specifics.pb.h"
 #include "components/sync/test/test_sync_service.h"
 #include "google_apis/gaia/google_service_auth_error.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
+#include "url/scheme_host_port.h"
 
 namespace password_manager {
 
@@ -123,6 +128,16 @@ class RemoteActorCredentialSavingControllerTest : public testing::Test {
     params.password = PasswordString(u"secret_pw");
     params.save_to_gpm = save_to_gpm;
     params.save_to_passbox = save_to_passbox;
+    return params;
+  }
+
+  NewCredentialParameters MakeManualAuthParams(
+      bool save_to_gpm = true,
+      bool save_to_passbox = true,
+      std::string_view domain_or_origin = "example.com") const {
+    NewCredentialParameters params = MakeParams(save_to_gpm, save_to_passbox);
+    params.source = NewCredentialParameters::Source::kManualAuthentication;
+    params.domain_or_origin = std::string(domain_or_origin);
     return params;
   }
 
@@ -1177,6 +1192,475 @@ TEST_F(RemoteActorCredentialSavingControllerTest,
                                   1);
   }
 }
+
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+TEST_F(RemoteActorCredentialSavingControllerTest,
+       ManualAuthenticationSourceUsesIndependentFeatureFlagGating) {
+  // With the default `saveAgentPassword` flags enabled and
+  // `kRemoteActorManualAuthentication` disabled, manual authentication is
+  // rejected without uploading to Passbox or writing to GPM.
+  {
+    EXPECT_CALL(sharing_service_, SharePassword).Times(0);
+    EXPECT_EQ(RunSave(MakeManualAuthParams()),
+              RemoteActorCredentialSavingResult::kOtherError);
+    EXPECT_TRUE(GetAllLoginsSync(account_store_.get()).empty());
+  }
+
+  // With only `kRemoteActorManualAuthentication` enabled, manual authentication
+  // can upload to Passbox and save to GPM while `kAgentSave` remains rejected.
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{features::kRemoteActorManualAuthentication},
+      /*disabled_features=*/{
+          features::kRemoteActorCredentialSharingSaveNewCredential,
+          features::kRemoteActorCredentialSharingUploadNewCredential});
+
+  EXPECT_EQ(RunSave(MakeParams(/*save_to_gpm=*/true, /*save_to_passbox=*/true)),
+            RemoteActorCredentialSavingResult::kOtherError);
+
+  // Manual authentication requires `save_to_passbox = true`.
+  EXPECT_EQ(RunSave(MakeManualAuthParams(/*save_to_gpm=*/true,
+                                         /*save_to_passbox=*/false)),
+            RemoteActorCredentialSavingResult::kOtherError);
+
+  {
+    EXPECT_CALL(sharing_service_, SharePassword(_, _))
+        .WillOnce(base::test::RunOnceCallback<1>(true));
+    EXPECT_EQ(RunSave(MakeManualAuthParams()),
+              RemoteActorCredentialSavingResult::kSuccess);
+    TestPasswordStore::PasswordMap stored =
+        GetAllLoginsSync(account_store_.get());
+    ASSERT_THAT(stored["https://example.com/"], SizeIs(1));
+    EXPECT_EQ(stored["https://example.com/"][0].username_value, u"alice");
+    EXPECT_EQ(stored["https://example.com/"][0].password_value,
+              PasswordString(u"secret_pw"));
+  }
+}
+
+TEST_F(RemoteActorCredentialSavingControllerTest,
+       ManualAuthenticationDirectOverwriteAndEdgeCases) {
+  base::test::ScopedFeatureList feature_list(
+      features::kRemoteActorManualAuthentication);
+
+  // Seed two stale sibling HTML logins AND one already-matching sibling row on
+  // `https://example.com/` with distinct paths/element names and stale password
+  // issues, a "Never saved" entry on `https://neversaved.example/`, and a
+  // federated credential on `https://federated.example/`.
+  {
+    StoredCredential first =
+        MakeCredential("https://example.com/login", u"alice", u"old_pw");
+    first.username_element = u"email_input";
+    first.password_element = u"pass_input";
+    first.password_issues.insert(
+        {InsecureType::kLeaked,
+         InsecurityMetadata(base::Time::Now(), IsMuted(false),
+                            TriggerBackendNotification(false))});
+    first.notes.emplace_back(PasswordNote::kPasswordChangeBackupNoteName,
+                             u"backup_pw", base::Time::Now(),
+                             /*hide_by_default=*/true);
+    AddAccountLogin(std::move(first));
+
+    StoredCredential second =
+        MakeCredential("https://example.com/signin", u"alice", u"older_pw");
+    second.username_element = u"user";
+    second.password_element = u"pwd";
+    second.password_issues.insert(
+        {InsecureType::kWeak,
+         InsecurityMetadata(base::Time::Now(), IsMuted(false),
+                            TriggerBackendNotification(false))});
+    AddAccountLogin(std::move(second));
+
+    StoredCredential already_updated =
+        MakeCredential("https://example.com/auth", u"alice", u"updated_pw");
+    already_updated.username_element = u"auth_user";
+    already_updated.password_element = u"auth_pass";
+    AddAccountLogin(std::move(already_updated));
+
+    // Seed a different username on the same origin to verify updates are
+    // scoped strictly to the submitted `(site, username)`.
+    AddAccountLogin(
+        MakeCredential("https://example.com/login", u"bob", u"bob_pw"));
+  }
+  StoredCredential never_saved;
+  never_saved.url = GURL("https://neversaved.example/");
+  never_saved.signon_realm = "https://neversaved.example/";
+  never_saved.blocked_by_user = true;
+  AddAccountLogin(std::move(never_saved));
+
+  StoredCredential basic_auth =
+      MakeCredential("https://basic.example/", u"alice", u"basic_pw");
+  basic_auth.scheme = PasswordForm::Scheme::kBasic;
+  AddAccountLogin(std::move(basic_auth));
+
+  // 1. `save_to_gpm = false`: uploads to Passbox only without writing to GPM.
+  {
+    EXPECT_CALL(sharing_service_, SharePassword(_, _))
+        .WillOnce(base::test::RunOnceCallback<1>(true));
+    EXPECT_EQ(RunSave(MakeManualAuthParams(/*save_to_gpm=*/false,
+                                           /*save_to_passbox=*/true,
+                                           "donotsave.example")),
+              RemoteActorCredentialSavingResult::kSuccess);
+    EXPECT_FALSE(GetAllLoginsSync(account_store_.get())
+                     .contains("https://donotsave.example/"));
+  }
+
+  // 2. Passbox upload failure during overwrite leaves existing GPM entries
+  //    untouched.
+  {
+    EXPECT_CALL(sharing_service_, SharePassword(_, _))
+        .WillOnce(base::test::RunOnceCallback<1>(false));
+    NewCredentialParameters params = MakeManualAuthParams();
+    params.password = PasswordString(u"never_written_pw");
+    EXPECT_EQ(RunSave(std::move(params)),
+              RemoteActorCredentialSavingResult::kSharingFailed);
+    TestPasswordStore::PasswordMap stored =
+        GetAllLoginsSync(account_store_.get());
+    ASSERT_THAT(stored["https://example.com/"], SizeIs(4));
+    for (const PasswordForm& form : stored["https://example.com/"]) {
+      EXPECT_NE(form.password_value, PasswordString(u"never_written_pw"));
+    }
+  }
+
+  // 3. `save_to_gpm = true` on existing `(site, username)` with both an exact
+  //    match and stale siblings: uploads to Passbox AND overwrites ALL stale
+  //    matching HTML rows while preserving primary keys, clearing stale
+  //    `password_issues`/backup notes, and leaving sibling usernames untouched.
+  {
+    EXPECT_CALL(sharing_service_, SharePassword(_, _))
+        .WillOnce(base::test::RunOnceCallback<1>(true));
+    NewCredentialParameters params = MakeManualAuthParams();
+    params.password = PasswordString(u"updated_pw");
+    EXPECT_EQ(RunSave(std::move(params)),
+              RemoteActorCredentialSavingResult::kSuccess);
+    TestPasswordStore::PasswordMap stored =
+        GetAllLoginsSync(account_store_.get());
+    ASSERT_THAT(stored["https://example.com/"], SizeIs(4));
+    bool saw_login = false;
+    bool saw_signin = false;
+    bool saw_auth = false;
+    bool saw_bob = false;
+    for (const PasswordForm& form : stored["https://example.com/"]) {
+      if (form.username_value == u"bob") {
+        saw_bob = true;
+        EXPECT_EQ(form.password_value, PasswordString(u"bob_pw"));
+        continue;
+      }
+      EXPECT_EQ(form.password_value, PasswordString(u"updated_pw"));
+      EXPECT_TRUE(form.password_issues.empty());
+      EXPECT_EQ(form.GetPasswordBackup(), std::nullopt);
+      if (form.url == GURL("https://example.com/login")) {
+        saw_login = true;
+        EXPECT_EQ(form.username_element, u"email_input");
+        EXPECT_EQ(form.password_element, u"pass_input");
+      } else if (form.url == GURL("https://example.com/signin")) {
+        saw_signin = true;
+        EXPECT_EQ(form.username_element, u"user");
+        EXPECT_EQ(form.password_element, u"pwd");
+      } else if (form.url == GURL("https://example.com/auth")) {
+        saw_auth = true;
+      }
+    }
+    EXPECT_TRUE(saw_login);
+    EXPECT_TRUE(saw_signin);
+    EXPECT_TRUE(saw_auth);
+    EXPECT_TRUE(saw_bob);
+  }
+
+  // 4. Exact `(site, username, password)` match with no stale siblings:
+  //    GPM no-op (leaves timestamps untouched), still uploads to Passbox.
+  {
+    EXPECT_CALL(sharing_service_, SharePassword(_, _))
+        .WillOnce(base::test::RunOnceCallback<1>(true));
+    NewCredentialParameters params = MakeManualAuthParams();
+    params.password = PasswordString(u"updated_pw");
+    EXPECT_EQ(RunSave(std::move(params)),
+              RemoteActorCredentialSavingResult::kSuccess);
+    TestPasswordStore::PasswordMap stored =
+        GetAllLoginsSync(account_store_.get());
+    ASSERT_THAT(stored["https://example.com/"], SizeIs(4));
+    for (const PasswordForm& form : stored["https://example.com/"]) {
+      if (form.url == GURL("https://example.com/auth")) {
+        EXPECT_TRUE(form.date_password_modified.is_null());
+      }
+    }
+  }
+
+  // 5. "Never saved" (`blocked_by_user`) site: skips saving to GPM, still
+  //    uploads to Passbox.
+  {
+    EXPECT_CALL(sharing_service_, SharePassword(_, _))
+        .WillOnce(base::test::RunOnceCallback<1>(true));
+    NewCredentialParameters params = MakeManualAuthParams(
+        /*save_to_gpm=*/true, /*save_to_passbox=*/true, "neversaved.example");
+    params.username = u"bob";
+    params.password = PasswordString(u"pw_never");
+    EXPECT_EQ(RunSave(std::move(params)),
+              RemoteActorCredentialSavingResult::kSuccess);
+    TestPasswordStore::PasswordMap stored =
+        GetAllLoginsSync(account_store_.get());
+    ASSERT_THAT(stored["https://neversaved.example/"], SizeIs(1));
+    EXPECT_TRUE(stored["https://neversaved.example/"][0].blocked_by_user);
+  }
+
+  // 6. Non-updatable unique-key collision with a non-HTML (`kBasic`) entry:
+  //    skips overwriting the basic-auth row while still uploading to Passbox.
+  {
+    EXPECT_CALL(sharing_service_, SharePassword(_, _))
+        .WillOnce(base::test::RunOnceCallback<1>(true));
+    NewCredentialParameters params = MakeManualAuthParams(
+        /*save_to_gpm=*/true, /*save_to_passbox=*/true, "basic.example");
+    params.password = PasswordString(u"pw_html");
+    EXPECT_EQ(RunSave(std::move(params)),
+              RemoteActorCredentialSavingResult::kSuccess);
+    TestPasswordStore::PasswordMap stored =
+        GetAllLoginsSync(account_store_.get());
+    ASSERT_THAT(stored["https://basic.example/"], SizeIs(1));
+    EXPECT_EQ(stored["https://basic.example/"][0].scheme,
+              PasswordForm::Scheme::kBasic);
+    EXPECT_EQ(stored["https://basic.example/"][0].password_value,
+              PasswordString(u"basic_pw"));
+  }
+
+  // 7. Real GPM federated entry (`federation://` signon_realm) is preserved
+  //    while inserting a new HTML password entry for the HTTPS signon_realm.
+  {
+    StoredCredential real_federated =
+        MakeCredential("https://federated.example/", u"alice", u"");
+    real_federated.signon_realm = "federation://federated.example/idp.example";
+    real_federated.federation_origin =
+        url::SchemeHostPort(GURL("https://idp.example"));
+    AddAccountLogin(std::move(real_federated));
+
+    EXPECT_CALL(sharing_service_, SharePassword(_, _))
+        .WillOnce(base::test::RunOnceCallback<1>(true));
+    NewCredentialParameters params = MakeManualAuthParams(
+        /*save_to_gpm=*/true, /*save_to_passbox=*/true, "federated.example");
+    params.password = PasswordString(u"pw_html");
+    EXPECT_EQ(RunSave(std::move(params)),
+              RemoteActorCredentialSavingResult::kSuccess);
+    TestPasswordStore::PasswordMap stored =
+        GetAllLoginsSync(account_store_.get());
+    ASSERT_THAT(stored["https://federated.example/"], SizeIs(1));
+    EXPECT_EQ(stored["https://federated.example/"][0].password_value,
+              PasswordString(u"pw_html"));
+    ASSERT_THAT(stored["federation://federated.example/idp.example"],
+                SizeIs(1));
+    EXPECT_TRUE(stored["federation://federated.example/idp.example"][0]
+                    .federation_origin.IsValid());
+  }
+}
+
+TEST_F(RemoteActorCredentialSavingControllerTest,
+       ManualAuthenticationDegradesToPassboxOnlyWhenGpmUnavailable) {
+  base::test::ScopedFeatureList feature_list(
+      features::kRemoteActorManualAuthentication);
+  base::HistogramTester histograms;
+
+  auto run_during_passbox_share = [&](std::string_view domain_or_origin,
+                                      base::OnceClosure mutate_state) {
+    base::RunLoop run_loop;
+    RemoteActorCredentialSharingService::SharePasswordCallback share_callback;
+    EXPECT_CALL(sharing_service_, SharePassword(_, _))
+        .WillOnce([&](const ShareParameters&,
+                      RemoteActorCredentialSharingService::SharePasswordCallback
+                          callback) {
+          share_callback = std::move(callback);
+          run_loop.Quit();
+        });
+    base::test::TestFuture<RemoteActorCredentialSavingResult> result;
+    auto controller = CreateController();
+    controller->Start(
+        MakeManualAuthParams(/*save_to_gpm=*/true, /*save_to_passbox=*/true,
+                             domain_or_origin),
+        result.GetCallback());
+    run_loop.Run();
+    EXPECT_TRUE(share_callback);
+    std::move(mutate_state).Run();
+    std::move(share_callback).Run(true);
+    return result.Get();
+  };
+
+  // 1a. Managed `kCredentialsEnableService = false` degrades to Passbox-only.
+  {
+    pref_service_.SetManagedPref(prefs::kCredentialsEnableService,
+                                 base::Value(false));
+    EXPECT_CALL(sharing_service_, SharePassword(_, _))
+        .WillOnce(base::test::RunOnceCallback<1>(true));
+    EXPECT_EQ(RunSave(MakeManualAuthParams(/*save_to_gpm=*/true,
+                                           /*save_to_passbox=*/true,
+                                           "managedoff.example")),
+              RemoteActorCredentialSavingResult::kSuccess);
+    EXPECT_FALSE(GetAllLoginsSync(account_store_.get())
+                     .contains("https://managedoff.example/"));
+    pref_service_.RemoveManagedPref(prefs::kCredentialsEnableService);
+  }
+
+  // 1b. Unmanaged user `kCredentialsEnableService = false` before `Start()`
+  //     also degrades to Passbox-only (contrasting with `kAgentSave`).
+  {
+    pref_service_.SetBoolean(prefs::kCredentialsEnableService, false);
+    EXPECT_CALL(sharing_service_, SharePassword(_, _))
+        .WillOnce(base::test::RunOnceCallback<1>(true));
+    EXPECT_EQ(RunSave(MakeManualAuthParams(/*save_to_gpm=*/true,
+                                           /*save_to_passbox=*/true,
+                                           "userprefoff.example")),
+              RemoteActorCredentialSavingResult::kSuccess);
+    EXPECT_FALSE(GetAllLoginsSync(account_store_.get())
+                     .contains("https://userprefoff.example/"));
+    pref_service_.SetBoolean(prefs::kCredentialsEnableService, true);
+  }
+
+  // 1c. Locked vault (trusted vault key required) degrades to Passbox-only.
+  {
+    sync_service_.SetTrustedVaultKeyRequired(true);
+    EXPECT_CALL(sharing_service_, SharePassword(_, _))
+        .WillOnce(base::test::RunOnceCallback<1>(true));
+    EXPECT_EQ(RunSave(MakeManualAuthParams(/*save_to_gpm=*/true,
+                                           /*save_to_passbox=*/true,
+                                           "trustedvault.example")),
+              RemoteActorCredentialSavingResult::kSuccess);
+    EXPECT_FALSE(GetAllLoginsSync(account_store_.get())
+                     .contains("https://trustedvault.example/"));
+    sync_service_.SetTrustedVaultKeyRequired(false);
+  }
+
+  // 2. Password sync/account storage disabled degrades to Passbox-only.
+  {
+    sync_service_.GetUserSettings()->SetSelectedTypes(
+        /*sync_everything=*/false, syncer::UserSelectableTypeSet());
+    EXPECT_CALL(sharing_service_, SharePassword(_, _))
+        .WillOnce(base::test::RunOnceCallback<1>(true));
+    EXPECT_EQ(RunSave(MakeManualAuthParams(/*save_to_gpm=*/true,
+                                           /*save_to_passbox=*/true,
+                                           "nosync.example")),
+              RemoteActorCredentialSavingResult::kSuccess);
+    EXPECT_FALSE(GetAllLoginsSync(account_store_.get())
+                     .contains("https://nosync.example/"));
+    sync_service_.GetUserSettings()->SetSelectedTypes(
+        /*sync_everything=*/true, syncer::UserSelectableTypeSet::All());
+  }
+
+  // 3. `GetLogins()` backend error degrades to Passbox-only.
+  {
+    account_store_->ReturnErrorOnRequest(PasswordStoreBackendError(
+        PasswordStoreBackendErrorType::kUncategorized));
+    account_store_->SetError(ActionableError::kNoError);
+    EXPECT_CALL(sharing_service_, SharePassword(_, _))
+        .WillOnce(base::test::RunOnceCallback<1>(true));
+    EXPECT_EQ(RunSave(MakeManualAuthParams(/*save_to_gpm=*/true,
+                                           /*save_to_passbox=*/true,
+                                           "storeerr.example")),
+              RemoteActorCredentialSavingResult::kSuccess);
+    account_store_->ReturnErrorOnRequest(std::nullopt);
+    EXPECT_FALSE(GetAllLoginsSync(account_store_.get())
+                     .contains("https://storeerr.example/"));
+  }
+
+  // 4. `kCredentialsEnableService` flipped to false while `GetLogins()` is
+  //    still queued clears pending updates and degrades to Passbox-only.
+  {
+    AddAccountLogin(
+        MakeCredential("https://queuedpref.example/", u"alice", u"old_pw"));
+    EXPECT_CALL(sharing_service_, SharePassword(_, _))
+        .WillOnce(base::test::RunOnceCallback<1>(true));
+    base::test::TestFuture<RemoteActorCredentialSavingResult> result;
+    auto controller = CreateController();
+    NewCredentialParameters params = MakeManualAuthParams(
+        /*save_to_gpm=*/true, /*save_to_passbox=*/true, "queuedpref.example");
+    params.password = PasswordString(u"new_pw");
+    controller->Start(std::move(params), result.GetCallback());
+    pref_service_.SetBoolean(prefs::kCredentialsEnableService, false);
+    EXPECT_EQ(result.Get(), RemoteActorCredentialSavingResult::kSuccess);
+    pref_service_.SetBoolean(prefs::kCredentialsEnableService, true);
+    TestPasswordStore::PasswordMap stored =
+        GetAllLoginsSync(account_store_.get());
+    ASSERT_THAT(stored["https://queuedpref.example/"], SizeIs(1));
+    EXPECT_EQ(stored["https://queuedpref.example/"][0].password_value,
+              PasswordString(u"old_pw"));
+  }
+
+  // 5. Identity degrades while `GetLogins()` is still queued: aborts before
+  //    uploading to Passbox or writing to GPM.
+  {
+    EXPECT_CALL(sharing_service_, SharePassword).Times(0);
+    base::test::TestFuture<RemoteActorCredentialSavingResult> result;
+    auto controller = CreateController();
+    controller->Start(
+        MakeManualAuthParams(/*save_to_gpm=*/true, /*save_to_passbox=*/true,
+                             "queuedidentity.example"),
+        result.GetCallback());
+    sync_service_.SetPersistentAuthError();
+    EXPECT_EQ(
+        result.Get(),
+        RemoteActorCredentialSavingResult::kUserIdentityOrSyncStateInvalid);
+    sync_service_.ClearAuthError();
+    EXPECT_FALSE(GetAllLoginsSync(account_store_.get())
+                     .contains("https://queuedidentity.example/"));
+  }
+
+  // 6. Policy flipped to disabled while `SharePassword` is in flight degrades
+  //    the post-Passbox GPM write to `kSuccess`.
+  EXPECT_EQ(run_during_passbox_share(
+                "postpassboxpolicy.example", base::BindLambdaForTesting([&]() {
+                  pref_service_.SetManagedPref(prefs::kCredentialsEnableService,
+                                               base::Value(false));
+                })),
+            RemoteActorCredentialSavingResult::kSuccess);
+  EXPECT_FALSE(GetAllLoginsSync(account_store_.get())
+                   .contains("https://postpassboxpolicy.example/"));
+  pref_service_.RemoveManagedPref(prefs::kCredentialsEnableService);
+
+  // 7. `AddLogin()` backend failure after `SharePassword` succeeds degrades
+  //    to `kSuccess`.
+  EXPECT_EQ(
+      run_during_passbox_share(
+          "postpassboxwriteerr.example", base::BindLambdaForTesting([&]() {
+            account_store_->ReturnErrorOnRequest(PasswordStoreBackendError(
+                PasswordStoreBackendErrorType::kUncategorized));
+            account_store_->SetError(ActionableError::kNoError);
+          })),
+      RemoteActorCredentialSavingResult::kSuccess);
+  account_store_->ReturnErrorOnRequest(std::nullopt);
+  EXPECT_FALSE(GetAllLoginsSync(account_store_.get())
+                   .contains("https://postpassboxwriteerr.example/"));
+
+  // 8. User `kCredentialsEnableService = false` flipped while `SharePassword`
+  //    is in flight degrades the post-Passbox GPM write to `kSuccess`.
+  EXPECT_EQ(
+      run_during_passbox_share(
+          "postpassboxuserpref.example", base::BindLambdaForTesting([&]() {
+            pref_service_.SetBoolean(prefs::kCredentialsEnableService, false);
+          })),
+      RemoteActorCredentialSavingResult::kSuccess);
+  EXPECT_FALSE(GetAllLoginsSync(account_store_.get())
+                   .contains("https://postpassboxuserpref.example/"));
+  pref_service_.SetBoolean(prefs::kCredentialsEnableService, true);
+
+  // 9. Locked vault (custom passphrase required) degrades to Passbox-only.
+  {
+    sync_service_.SetPassphraseRequired();
+    EXPECT_CALL(sharing_service_, SharePassword(_, _))
+        .WillOnce(base::test::RunOnceCallback<1>(true));
+    EXPECT_EQ(RunSave(MakeManualAuthParams(/*save_to_gpm=*/true,
+                                           /*save_to_passbox=*/true,
+                                           "passphrase.example")),
+              RemoteActorCredentialSavingResult::kSuccess);
+    EXPECT_FALSE(GetAllLoginsSync(account_store_.get())
+                     .contains("https://passphrase.example/"));
+  }
+
+  // Manual authentication does not emit into `saveAgentPassword` histograms.
+  histograms.ExpectTotalCount(kResultHistogram, 0);
+}
+#else
+TEST_F(RemoteActorCredentialSavingControllerTest,
+       ManualAuthenticationDisabledOnUnsupportedPlatform) {
+  EXPECT_CALL(sharing_service_, SharePassword).Times(0);
+  EXPECT_EQ(RunSave(MakeManualAuthParams()),
+            RemoteActorCredentialSavingResult::kOtherError);
+  EXPECT_TRUE(GetAllLoginsSync(account_store_.get()).empty());
+}
+#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 
 }  // namespace
 

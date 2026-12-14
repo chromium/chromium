@@ -45,14 +45,18 @@ class RemoteActorCredentialSharingService;
 // Passbox.
 //
 // Each controller instance is single-use and handles at most one `Start()`
-// call. When `save_to_gpm` is true, the controller first verifies the GPM store
-// for "Never saved" entries (failing with `kOtherError`) and existing
-// credentials for the same signon realm and username or unique-key collision
-// (failing with `kCredentialAlreadyExists`), without writing to GPM or
-// uploading to Passbox in either case. When both `save_to_gpm` and
-// `save_to_passbox` are requested, the controller uploads to Passbox first and
-// writes to GPM only if the Passbox upload succeeds. When `save_to_gpm` is
-// false, the GPM store lookup is skipped and only Passbox sharing is performed.
+// call. Behavior depends on `NewCredentialParameters::source`:
+// - `Source::kAgentSave`: when `save_to_gpm` is true, fails closed without
+//   writing to GPM or uploading to Passbox if the site is on "Never saved"
+//   (`kOtherError`) or an entry already exists (`kCredentialAlreadyExists`).
+// - `Source::kManualAuthentication`: always requires `save_to_passbox = true`
+//   and uploads to Passbox. When `save_to_gpm` is true, updates any stale
+//   matching HTML `(signon_realm, username)` entries (or inserts a new entry
+//   if none exist), degrading to Passbox-only if GPM saving is disabled by
+//   user setting or policy, "Never saved", a locked vault, unavailable synced
+//   storage, or a GPM store error.
+// When both `save_to_gpm` and `save_to_passbox` are active, Passbox upload
+// runs first and GPM is only written after Passbox succeeds.
 class RemoteActorCredentialSavingController
     : public PasswordStoreConsumer,
       public PasswordStoreInterface::Observer {
@@ -61,6 +65,15 @@ class RemoteActorCredentialSavingController
       base::OnceCallback<void(RemoteActorCredentialSavingResult)>;
 
   struct NewCredentialParameters {
+    enum class Source {
+      // Agent-initiated `saveAgentPassword` flow: non-destructive (fails on
+      // existing credentials or "Never saved" sites).
+      kAgentSave,
+      // User-submitted manual authentication flow: always uploads to Passbox
+      // and directly overwrites stale matching HTML entries when opted in.
+      kManualAuthentication,
+    };
+
     NewCredentialParameters();
     NewCredentialParameters(NewCredentialParameters&&);
     NewCredentialParameters& operator=(NewCredentialParameters&&);
@@ -68,6 +81,7 @@ class RemoteActorCredentialSavingController
     NewCredentialParameters& operator=(const NewCredentialParameters&) = delete;
     ~NewCredentialParameters();
 
+    Source source = Source::kAgentSave;
     std::string gaia_id;
     std::string domain_or_origin;
     // Required when `save_to_passbox` is true.
@@ -133,6 +147,21 @@ class RemoteActorCredentialSavingController
       PasswordStoreInterface* store,
       const std::vector<StoredCredential>& retained_credentials) override;
 
+  bool IsManualAuthentication() const;
+  // Classifies existing logins for the target `signon_realm` and populates
+  // `existing_credentials_to_update_` for manual auth overwrites. Returns an
+  // error to finish with for `kAgentSave` conflicts/blocklists, or
+  // `std::nullopt` to proceed.
+  std::optional<RemoteActorCredentialSavingResult> ProcessExistingLogins(
+      const std::vector<StoredCredential>& logins);
+  // Checks preconditions for `gaia_id` against `target_store_`. For manual
+  // auth, GPM-only failures degrade to Passbox-only (clearing `save_to_gpm_`,
+  // `target_store_`, and `existing_credentials_to_update_`) and return
+  // `std::nullopt`. `out_synced_store` may be null; when non-null and GPM
+  // saving remains enabled, it is overwritten with the resolved synced store.
+  std::optional<RemoteActorCredentialSavingResult> CheckOrDegradePreconditions(
+      std::string_view gaia_id,
+      RemoteActorSyncedStore* out_synced_store = nullptr);
   std::optional<RemoteActorCredentialSavingResult> CheckPreconditions(
       std::string_view gaia_id,
       bool save_to_gpm,
@@ -162,6 +191,8 @@ class RemoteActorCredentialSavingController
 
   bool has_started_ = false;
   bool result_logged_ = false;
+  NewCredentialParameters::Source source_ =
+      NewCredentialParameters::Source::kAgentSave;
   std::string gaia_id_;
   std::string task_id_;
   url::Origin origin_;
@@ -169,6 +200,7 @@ class RemoteActorCredentialSavingController
   bool save_to_passbox_ = false;
   raw_ptr<PasswordStoreInterface> target_store_ = nullptr;
   std::optional<StoredCredential> pending_credential_;
+  std::vector<StoredCredential> existing_credentials_to_update_;
   bool save_confirmed_ = false;
   ResultCallback callback_;
 
