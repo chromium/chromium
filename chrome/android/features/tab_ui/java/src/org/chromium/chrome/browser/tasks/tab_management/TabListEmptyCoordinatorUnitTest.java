@@ -38,7 +38,9 @@ import org.robolectric.shadows.ShadowDrawable;
 
 import org.chromium.base.Callback;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.RobolectricUtil;
 import org.chromium.chrome.tab_ui.R;
+import org.chromium.components.browser_ui.widget.TestRecyclerViewAdapter;
 import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -46,28 +48,6 @@ import org.chromium.ui.modelutil.PropertyModel;
 /** Unit tests for {@link TabListEmptyCoordinator}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class TabListEmptyCoordinatorUnitTest {
-    /** Adapter that shows a single pre-built view. */
-    private static class SingleViewAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
-        private final View mView;
-
-        SingleViewAdapter(View view) {
-            mView = view;
-        }
-
-        @Override
-        public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
-            return new RecyclerView.ViewHolder(mView) {};
-        }
-
-        @Override
-        public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {}
-
-        @Override
-        public int getItemCount() {
-            return 1;
-        }
-    }
-
     private static final int MESSAGE_CARD_HEIGHT = 50;
     private static final int MESSAGE_CARD_TOP = 5;
 
@@ -196,12 +176,9 @@ public class TabListEmptyCoordinatorUnitTest {
                 new RecyclerView.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, MESSAGE_CARD_HEIGHT));
         mRecyclerView.setLayoutManager(new LinearLayoutManager(mContext));
-        mRecyclerView.setAdapter(new SingleViewAdapter(msgCard));
+        mRecyclerView.setAdapter(TestRecyclerViewAdapter.withViews(msgCard));
         mRecyclerView.setPadding(0, MESSAGE_CARD_TOP, 0, 0);
-        mRecyclerView.measure(
-                View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY));
-        mRecyclerView.layout(0, 0, 100, 200);
+        RobolectricUtil.measureAndLayout(mRecyclerView, 100, 200);
         assertEquals(msgCard, mRecyclerView.getChildAt(0));
         assertEquals(MESSAGE_CARD_TOP, msgCard.getTop());
         assertEquals(MESSAGE_CARD_HEIGHT, msgCard.getMeasuredHeight());

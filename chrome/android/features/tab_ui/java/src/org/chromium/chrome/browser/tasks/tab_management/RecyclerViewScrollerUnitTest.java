@@ -22,7 +22,6 @@ import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
-import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -37,30 +36,11 @@ import org.robolectric.Robolectric;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
+import org.chromium.components.browser_ui.widget.TestRecyclerViewAdapter;
 
 /** Unit tests for {@link RecyclerViewScroller}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class RecyclerViewScrollerUnitTest {
-    private static class TestAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
-        @Override
-        public @NonNull RecyclerView.ViewHolder onCreateViewHolder(
-                @NonNull ViewGroup parent, int viewType) {
-            View view = new View(parent.getContext());
-            view.setLayoutParams(
-                    new RecyclerView.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT, ITEM_HEIGHT_PX));
-            return new RecyclerView.ViewHolder(view) {};
-        }
-
-        @Override
-        public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {}
-
-        @Override
-        public int getItemCount() {
-            return ITEM_COUNT;
-        }
-    }
-
     private static final int ITEM_COUNT = 30;
     private static final int ITEM_HEIGHT_PX = 100;
     // Items 0 and 1 are fully visible, item 2 is partially visible.
@@ -84,7 +64,9 @@ public class RecyclerViewScrollerUnitTest {
         mRecyclerView = new RecyclerView(mActivity);
         mLayoutManager = new LinearLayoutManager(mActivity);
         mRecyclerView.setLayoutManager(mLayoutManager);
-        mRecyclerView.setAdapter(new TestAdapter());
+        mRecyclerView.setAdapter(
+                TestRecyclerViewAdapter.withFixedSizeItems(
+                        ITEM_COUNT, ViewGroup.LayoutParams.MATCH_PARENT, ITEM_HEIGHT_PX));
         mActivity.setContentView(
                 mRecyclerView,
                 new FrameLayout.LayoutParams(

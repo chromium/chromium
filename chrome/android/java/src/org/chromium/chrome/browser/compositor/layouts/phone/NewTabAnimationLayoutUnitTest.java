@@ -268,10 +268,7 @@ public class NewTabAnimationLayoutUnitTest {
         bottomBar.addView(bottomBarTabSwitcherButton);
         mAnimationHostView.addView(toolbar);
         mAnimationHostView.addView(bottomBar);
-        mAnimationHostView.measure(
-                View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY));
-        mAnimationHostView.layout(0, 0, 1080, 1920);
+        RobolectricUtil.measureAndLayout(mAnimationHostView, 1080, 1920);
         mNewTabAnimationLayout =
                 spy(
                         new NewTabAnimationLayout(

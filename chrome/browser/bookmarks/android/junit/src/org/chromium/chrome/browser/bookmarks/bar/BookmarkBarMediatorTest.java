@@ -32,7 +32,6 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.View.OnTouchListener;
 import android.view.ViewConfiguration;
-import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -85,6 +84,7 @@ import org.chromium.chrome.browser.ui.theme.BrandedColorScheme;
 import org.chromium.components.bookmarks.BookmarkId;
 import org.chromium.components.bookmarks.BookmarkItem;
 import org.chromium.components.bookmarks.BookmarkType;
+import org.chromium.components.browser_ui.widget.TestRecyclerViewAdapter;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefsJni;
 import org.chromium.ui.base.ActivityWindowAndroid;
@@ -114,24 +114,6 @@ import java.util.function.Supplier;
     ChromeFeatureList.ANDROID_DESKTOP_BOOKMARK_DIALOG
 })
 public class BookmarkBarMediatorTest {
-    /** Adapter with a single bookmark bar item, so that the items RecyclerView has a child. */
-    private static class SingleItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
-        @Override
-        public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
-            View view = new View(parent.getContext());
-            view.setLayoutParams(new RecyclerView.LayoutParams(100, 100));
-            return new RecyclerView.ViewHolder(view) {};
-        }
-
-        @Override
-        public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {}
-
-        @Override
-        public int getItemCount() {
-            return 1;
-        }
-    }
-
     @Rule
     public ActivityScenarioRule<TestActivity> mActivityScenarioRule =
             new ActivityScenarioRule<>(TestActivity.class);
@@ -181,7 +163,7 @@ public class BookmarkBarMediatorTest {
         mItemsRecyclerView.setLayoutManager(
                 new LinearLayoutManager(
                         mActivity, LinearLayoutManager.HORIZONTAL, /* reverseLayout= */ false));
-        mItemsRecyclerView.setAdapter(new SingleItemAdapter());
+        mItemsRecyclerView.setAdapter(TestRecyclerViewAdapter.withFixedSizeItems(1, 100, 100));
         mActivity.setContentView(mBookmarkBarView);
         RobolectricUtil.runAllBackgroundAndUi();
 

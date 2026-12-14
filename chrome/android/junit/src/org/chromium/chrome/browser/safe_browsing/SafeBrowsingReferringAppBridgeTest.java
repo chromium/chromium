@@ -23,8 +23,7 @@ import org.robolectric.Robolectric;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.IntentHandler;
-import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider;
-import org.chromium.chrome.browser.customtabs.CustomTabActivity;
+import org.chromium.chrome.browser.customtabs.TestCustomTabActivity;
 import org.chromium.chrome.browser.safe_browsing.SafeBrowsingReferringAppBridge.ReferringAppInfo;
 import org.chromium.chrome.browser.safe_browsing.SafeBrowsingReferringAppBridge.ReferringAppInfo.ReferringAppSource;
 import org.chromium.chrome.test.util.browser.webapps.WebApkIntentDataProviderBuilder;
@@ -35,20 +34,6 @@ import java.lang.ref.WeakReference;
 /** Unit tests for SafeBrowsingReferringAppBridge. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class SafeBrowsingReferringAppBridgeTest {
-    // Subclass needed to stub getIntentDataProvider() without running full ChromeActivity startup.
-    private static class TestCustomTabActivity extends CustomTabActivity {
-        private BrowserServicesIntentDataProvider mIntentDataProvider;
-
-        void setIntentDataProviderForTesting(BrowserServicesIntentDataProvider provider) {
-            mIntentDataProvider = provider;
-        }
-
-        @Override
-        public BrowserServicesIntentDataProvider getIntentDataProvider() {
-            return mIntentDataProvider;
-        }
-    }
-
     @Mock private WindowAndroid mWindowAndroid;
 
     private Activity mActivity;
@@ -137,7 +122,7 @@ public class SafeBrowsingReferringAppBridgeTest {
         // Set up the WebAPK referrer.
         TestCustomTabActivity customTabActivity =
                 Robolectric.buildActivity(TestCustomTabActivity.class, intent).get();
-        customTabActivity.setIntentDataProviderForTesting(
+        customTabActivity.setIntentDataProvider(
                 new WebApkIntentDataProviderBuilder(webApkPackageName, webApkStartUrl)
                         .setWebApkManifestId(webApkManifestId)
                         .build());

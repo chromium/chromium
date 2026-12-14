@@ -85,8 +85,8 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.IntentHandler;
+import org.chromium.chrome.browser.TestChromeTabbedActivity;
 import org.chromium.chrome.browser.app.tabmodel.TabModelOrchestrator;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
@@ -166,23 +166,6 @@ public class MultiInstanceManagerApi31UnitTest {
             if (mFinishedActivitiesSink != null) {
                 mFinishedActivitiesSink.add(this);
             }
-        }
-    }
-
-    // Minimal test subclass to assign unique task IDs and stub isIncognitoWindow() without full
-    // native initialization.
-    private static class TestChromeTabbedActivity extends ChromeTabbedActivity {
-        private int mTaskId;
-        private boolean mIsIncognitoWindow;
-
-        @Override
-        public int getTaskId() {
-            return mTaskId;
-        }
-
-        @Override
-        public boolean isIncognitoWindow() {
-            return mIsIncognitoWindow;
         }
     }
 
@@ -2153,7 +2136,7 @@ public class MultiInstanceManagerApi31UnitTest {
     @Test
     public void testOpenWindow_opensFullScreen_DifferentModel_IncognitoToRegular() {
         IncognitoUtils.setShouldOpenIncognitoAsWindowForTesting(true);
-        mTabbedActivityTask62.mIsIncognitoWindow = true;
+        mTabbedActivityTask62.setIsIncognitoWindow(true);
         var manager = spy(createTestMultiInstanceManager(mTabbedActivityTask62));
         manager.mTestBuildInstancesList = true;
 
@@ -2180,7 +2163,7 @@ public class MultiInstanceManagerApi31UnitTest {
     @Test
     public void testOpenWindow_opensAdjacently_SameModel_IncognitoToIncognito() {
         IncognitoUtils.setShouldOpenIncognitoAsWindowForTesting(true);
-        mTabbedActivityTask62.mIsIncognitoWindow = true;
+        mTabbedActivityTask62.setIsIncognitoWindow(true);
         var manager = spy(createTestMultiInstanceManager(mTabbedActivityTask62));
         manager.mTestBuildInstancesList = true;
 
@@ -3408,7 +3391,7 @@ public class MultiInstanceManagerApi31UnitTest {
     private TestChromeTabbedActivity createTabbedActivity(int taskId) {
         TestChromeTabbedActivity activity =
                 Robolectric.buildActivity(TestChromeTabbedActivity.class).get();
-        activity.mTaskId = taskId;
+        activity.setTaskId(taskId);
         ShadowContextImpl shadowContext = Shadow.extract(activity.getBaseContext());
         shadowContext.setSystemService(Context.ACTIVITY_SERVICE, mActivityManager);
         return activity;

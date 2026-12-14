@@ -41,7 +41,7 @@ import org.robolectric.annotation.Config;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.HistogramWatcher;
-import org.chromium.chrome.browser.ChromeTabbedActivity;
+import org.chromium.chrome.browser.TestChromeTabbedActivity;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.back_press.BackPressManager;
 import org.chromium.chrome.browser.back_press.MinimizeAppAndCloseTabBackPressHandler;
@@ -68,17 +68,6 @@ import java.util.List;
  */
 @RunWith(BaseRobolectricTestRunner.class)
 public class CustomTabActivityNavigationControllerTest {
-    // onNewIntent() otherwise runs startup / native initialization logic.
-    private static class TestChromeTabbedActivity extends ChromeTabbedActivity {
-        private Intent mLastNewIntent;
-
-        @Override
-        @SuppressWarnings("MissingSuperCall")
-        public void onNewIntent(Intent newIntent, Intent oldIntent) {
-            mLastNewIntent = newIntent;
-        }
-    }
-
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Rule
@@ -283,7 +272,7 @@ public class CustomTabActivityNavigationControllerTest {
 
         mNavigationController.openCurrentUrlInBrowser();
 
-        assertNotNull(adjacentActivity.mLastNewIntent);
+        assertNotNull(adjacentActivity.getLastNewIntent());
         verify(mFinishHandler).onFinish(FinishReason.REPARENTING, false);
     }
 

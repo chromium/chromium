@@ -77,10 +77,7 @@ public class HubPaneHostViewUnitTest {
 
         // Explicitly set layout parameters and force a layout pass.
         mPaneHost.setLayoutParams(new FrameLayout.LayoutParams(1000, 1000));
-        mPaneHost.measure(
-                View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY));
-        mPaneHost.layout(0, 0, 1000, 1000);
+        RobolectricUtil.measureAndLayout(mPaneHost, 1000, 1000);
 
         mPaneHost.setOnClickListener(mOnClickListener);
 

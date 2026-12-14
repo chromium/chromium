@@ -68,6 +68,7 @@ import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntent
 import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider.IncognitoCctCallerId;
 import org.chromium.chrome.browser.customtabs.CustomTabActivity;
 import org.chromium.chrome.browser.customtabs.CustomTabIntentDataProvider;
+import org.chromium.chrome.browser.customtabs.TestCustomTabActivity;
 import org.chromium.chrome.browser.flags.ActivityType;
 import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.media.AutoPictureInPictureTabHelper;
@@ -95,17 +96,6 @@ import java.util.List;
 @RunWith(BaseRobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.CINNAMON_BUN)
 public class PopupCreatorImplUnitTest {
-    // Subclass to supply native-initialized collaborators without running
-    // CustomTabActivity#onCreate.
-    private static class TestCustomTabActivity extends CustomTabActivity {
-        private BrowserServicesIntentDataProvider mIntentDataProvider;
-
-        @Override
-        public BrowserServicesIntentDataProvider getIntentDataProvider() {
-            return mIntentDataProvider;
-        }
-    }
-
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Mock Tab mTab;
@@ -299,7 +289,7 @@ public class PopupCreatorImplUnitTest {
     @Test
     public void testIntentParams_twaOpener_doesNotForwardTwaExtras() {
         BrowserServicesIntentDataProvider provider = mock(BrowserServicesIntentDataProvider.class);
-        mActivity.mIntentDataProvider = provider;
+        mActivity.setIntentDataProvider(provider);
 
         when(provider.getActivityType()).thenReturn(ActivityType.TRUSTED_WEB_ACTIVITY);
         when(provider.getClientPackageName()).thenReturn("org.chromium.test.twa");
@@ -361,7 +351,7 @@ public class PopupCreatorImplUnitTest {
     @Test
     public void testIntentParams_twaOpener_invalidSessionId() {
         BrowserServicesIntentDataProvider provider = mock(BrowserServicesIntentDataProvider.class);
-        mActivity.mIntentDataProvider = provider;
+        mActivity.setIntentDataProvider(provider);
 
         when(provider.getActivityType()).thenReturn(ActivityType.TRUSTED_WEB_ACTIVITY);
         when(provider.getClientPackageName()).thenReturn("org.chromium.test.twa");
@@ -386,7 +376,7 @@ public class PopupCreatorImplUnitTest {
     @Test
     public void testIntentParams_standardCctOpener() {
         BrowserServicesIntentDataProvider provider = mock(BrowserServicesIntentDataProvider.class);
-        mActivity.mIntentDataProvider = provider;
+        mActivity.setIntentDataProvider(provider);
 
         when(provider.getActivityType()).thenReturn(ActivityType.CUSTOM_TAB);
         when(provider.getClientPackageName()).thenReturn("org.chromium.test.cct");

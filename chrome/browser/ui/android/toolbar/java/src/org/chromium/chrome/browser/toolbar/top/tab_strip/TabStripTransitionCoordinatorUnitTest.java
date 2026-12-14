@@ -18,7 +18,6 @@ import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.graphics.Rect;
 import android.util.DisplayMetrics;
-import android.view.View.MeasureSpec;
 import android.widget.FrameLayout;
 
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
@@ -1341,10 +1340,7 @@ public class TabStripTransitionCoordinatorUnitTest {
         int oldWidth = mControlContainerView.getWidth();
         int height = mControlContainerView.getHeight();
         mControlContainerView.forceLayout();
-        mControlContainerView.measure(
-                MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
-        mControlContainerView.layout(0, 0, width, height);
+        RobolectricUtil.measureAndLayout(mControlContainerView, width, height);
         setControlContainerSize(oldWidth, height);
     }
 

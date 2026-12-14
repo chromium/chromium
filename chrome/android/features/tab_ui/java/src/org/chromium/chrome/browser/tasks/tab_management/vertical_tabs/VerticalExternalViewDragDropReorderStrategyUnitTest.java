@@ -15,7 +15,6 @@ import static org.mockito.Mockito.when;
 import android.app.Activity;
 import android.graphics.Rect;
 import android.view.View;
-import android.view.View.MeasureSpec;
 import android.view.ViewGroup;
 
 import androidx.recyclerview.widget.RecyclerView;
@@ -31,6 +30,7 @@ import org.robolectric.Robolectric;
 
 import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.RobolectricUtil;
 import org.chromium.chrome.browser.dragdrop.ChromeTabDropDataAndroid;
 import org.chromium.chrome.browser.dragdrop.ChromeTabGroupDropDataAndroid;
 import org.chromium.chrome.browser.tab.Tab;
@@ -160,15 +160,8 @@ public class VerticalExternalViewDragDropReorderStrategyUnitTest {
         recyclerView.setItemAnimator(null);
         recyclerView.setLayoutManager(new FixedBoundsLayoutManager(adapter));
         recyclerView.setAdapter(adapter);
-        layoutRecyclerView(recyclerView, width, height);
+        RobolectricUtil.measureAndLayout(recyclerView, width, height);
         return recyclerView;
-    }
-
-    private static void layoutRecyclerView(RecyclerView recyclerView, int width, int height) {
-        recyclerView.measure(
-                MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
-        recyclerView.layout(0, 0, width, height);
     }
 
     private void addItem(
@@ -180,7 +173,8 @@ public class VerticalExternalViewDragDropReorderStrategyUnitTest {
         adapter.mViewHolders.add(vh);
         adapter.mBounds.add(bounds);
         adapter.notifyItemInserted(adapter.getItemCount() - 1);
-        layoutRecyclerView(recyclerView, recyclerView.getWidth(), recyclerView.getHeight());
+        RobolectricUtil.measureAndLayout(
+                recyclerView, recyclerView.getWidth(), recyclerView.getHeight());
     }
 
     private void stubLocationOnScreen(View view, int screenX, int screenY) {
@@ -1319,7 +1313,7 @@ public class VerticalExternalViewDragDropReorderStrategyUnitTest {
         when(mTabModel.getPinnedTabsCount()).thenReturn(2);
         when(mTabModel.findFirstNonPinnedTabIndex()).thenReturn(2);
         // An empty pinned grid collapses to zero height.
-        layoutRecyclerView(mPinnedTabsRecyclerView, 0, 0);
+        RobolectricUtil.measureAndLayout(mPinnedTabsRecyclerView, 0, 0);
 
         DropTargetResult result =
                 mStrategy.calculateDropTarget(

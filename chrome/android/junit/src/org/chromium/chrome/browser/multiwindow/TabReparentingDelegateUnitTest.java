@@ -37,8 +37,8 @@ import org.chromium.base.ApplicationStatus;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
-import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.IntentHandler;
+import org.chromium.chrome.browser.TestChromeTabbedActivity;
 import org.chromium.chrome.browser.app.tab_activity_glue.ReparentingTabGroupTask;
 import org.chromium.chrome.browser.app.tab_activity_glue.ReparentingTabsTask;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
@@ -69,20 +69,6 @@ import java.util.Map.Entry;
 @RunWith(BaseRobolectricTestRunner.class)
 @Config(sdk = 31)
 public class TabReparentingDelegateUnitTest {
-    /**
-     * Records intents passed to {@link #onNewIntent}, since the real implementation requires native
-     * initialization.
-     */
-    private static class TestChromeTabbedActivity extends ChromeTabbedActivity {
-        final List<Intent> mNewIntents = new ArrayList<>();
-
-        @Override
-        @SuppressWarnings("MissingSuperCall") // super requires native initialization.
-        public void onNewIntent(Intent newIntent, Intent oldIntent) {
-            mNewIntents.add(newIntent);
-        }
-    }
-
     private static final int SOURCE_WINDOW_ID = 1;
     private static final int DEST_WINDOW_ID = 2;
 
@@ -369,7 +355,7 @@ public class TabReparentingDelegateUnitTest {
                 /* destGroupTabId= */ Tab.INVALID_TAB_ID,
                 /* bringToFront= */ true);
 
-        assertTrue(mDestActivity.mNewIntents.isEmpty());
+        assertTrue(mDestActivity.getNewIntents().isEmpty());
         verify(mReparentingTabsTask, never()).setupIntent(any(), any());
     }
 
@@ -389,14 +375,14 @@ public class TabReparentingDelegateUnitTest {
         // Verify that the reparenting task is initiated.
         var setupIntentCaptor = ArgumentCaptor.forClass(Intent.class);
         verify(mReparentingTabsTask).setupIntent(setupIntentCaptor.capture(), eq(null));
-        assertEquals(1, mDestActivity.mNewIntents.size());
+        assertEquals(1, mDestActivity.getNewIntents().size());
 
         // Verify the intent used in the reparenting task.
         assertEquals(
                 "Intents passed to setup reparenting task and sent to the activity should be the"
                         + " same.",
                 setupIntentCaptor.getValue(),
-                mDestActivity.mNewIntents.get(0));
+                mDestActivity.getNewIntents().get(0));
         assertTrue(
                 "EXTRA_TAB_INDEX is not set.",
                 setupIntentCaptor.getValue().hasExtra(IntentHandler.EXTRA_TAB_INDEX));
@@ -418,14 +404,14 @@ public class TabReparentingDelegateUnitTest {
         // Verify that the reparenting task is initiated.
         var setupIntentCaptor = ArgumentCaptor.forClass(Intent.class);
         verify(mReparentingTabsTask).setupIntent(setupIntentCaptor.capture(), eq(null));
-        assertEquals(1, mDestActivity.mNewIntents.size());
+        assertEquals(1, mDestActivity.getNewIntents().size());
 
         // Verify the intent used in the reparenting task.
         assertEquals(
                 "Intents passed to setup reparenting task and sent to the activity should be the"
                         + " same.",
                 setupIntentCaptor.getValue(),
-                mDestActivity.mNewIntents.get(0));
+                mDestActivity.getNewIntents().get(0));
         assertTrue(
                 "EXTRA_DEST_TAB_ID is not set.",
                 setupIntentCaptor.getValue().hasExtra(IntentHandler.EXTRA_DEST_TAB_ID));
@@ -457,7 +443,7 @@ public class TabReparentingDelegateUnitTest {
                 /* destGroupTabId= */ Tab.INVALID_TAB_ID,
                 /* bringToFront= */ true);
 
-        assertTrue(mDestActivity.mNewIntents.isEmpty());
+        assertTrue(mDestActivity.getNewIntents().isEmpty());
         verify(mReparentingTabsTask, never()).setupIntent(any(), any());
     }
 
@@ -469,7 +455,7 @@ public class TabReparentingDelegateUnitTest {
         mDelegate.reparentTabGroupToExistingWindow(
                 mDestActivity, tabGroupMetadata, /* destTabIndex= */ 3, /* bringToFront= */ true);
 
-        assertTrue(mDestActivity.mNewIntents.isEmpty());
+        assertTrue(mDestActivity.getNewIntents().isEmpty());
         verify(mReparentingTabGroupTask, never()).setupIntent(any(), any());
         verify(mTabPersistentStore, never()).pauseSaveTabList();
     }
@@ -489,7 +475,7 @@ public class TabReparentingDelegateUnitTest {
         mOnSaveTabListRunnableCaptor.getValue().run();
 
         // onNewIntent is NOT called, but sync service observation is resumed.
-        assertTrue(mDestActivity.mNewIntents.isEmpty());
+        assertTrue(mDestActivity.getNewIntents().isEmpty());
         verify(mTabGroupSyncService).setLocalObservationMode(/* observeLocalChanges= */ true);
     }
 
@@ -614,16 +600,16 @@ public class TabReparentingDelegateUnitTest {
         verify(mReparentingTabGroupTask).setupIntent(setupIntentCaptor.capture(), eq(null));
         if (pauseResumeTabGroupSyncService) {
             // Verify that we only send the reparent intent after the Runnable runs.
-            assertTrue(mDestActivity.mNewIntents.isEmpty());
+            assertTrue(mDestActivity.getNewIntents().isEmpty());
             mOnSaveTabListRunnableCaptor.getValue().run();
         }
-        assertEquals(1, mDestActivity.mNewIntents.size());
+        assertEquals(1, mDestActivity.getNewIntents().size());
 
         assertEquals(
                 "Intents passed to setup reparenting task and sent to the activity should be the"
                         + " same.",
                 setupIntentCaptor.getValue(),
-                mDestActivity.mNewIntents.get(0));
+                mDestActivity.getNewIntents().get(0));
         assertTrue(
                 "FLAG_ACTIVITY_LAUNCH_ADJACENT is not set.",
                 (setupIntentCaptor.getValue().getFlags() & Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)

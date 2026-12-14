@@ -37,47 +37,9 @@ import org.chromium.chrome.browser.omnibox.suggestions.SuggestionCommonPropertie
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.modelutil.SimpleRecyclerViewAdapter;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-
 /** Tests for {@link GroupSeparatorDecoration}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class GroupSeparatorDecorationUnitTest {
-    private static class TestRecyclerView extends RecyclerView {
-        private final List<View> mChildren = new ArrayList<>();
-        private final Map<View, ViewHolder> mViewHolders = new HashMap<>();
-
-        TestRecyclerView(Context context) {
-            super(context);
-        }
-
-        void registerViewHolder(View view, ViewHolder holder) {
-            mViewHolders.put(view, holder);
-        }
-
-        @Override
-        public void addView(View child) {
-            mChildren.add(child);
-        }
-
-        @Override
-        public int getChildCount() {
-            return mChildren.size();
-        }
-
-        @Override
-        public View getChildAt(int index) {
-            return mChildren.get(index);
-        }
-
-        @Override
-        public ViewHolder getChildViewHolder(View child) {
-            return mViewHolders.get(child);
-        }
-    }
-
     @Rule
     public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 

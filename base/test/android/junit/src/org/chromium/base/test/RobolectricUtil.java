@@ -5,6 +5,7 @@
 package org.chromium.base.test;
 
 import android.os.Looper;
+import android.view.View;
 
 import org.robolectric.Shadows;
 import org.robolectric.android.util.concurrent.PausedExecutorService;
@@ -176,5 +177,16 @@ public class RobolectricUtil {
      */
     public static void disableShadowLogPrinting() {
         ShadowLog.stream = DISCARD_STREAM;
+    }
+
+    /**
+     * Measures {@code view} with {@link View.MeasureSpec#EXACTLY} for both dimensions and lays it
+     * out at {@code (0, 0, width, height)}.
+     */
+    public static void measureAndLayout(View view, int width, int height) {
+        view.measure(
+                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, width, height);
     }
 }

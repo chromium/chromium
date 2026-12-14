@@ -49,6 +49,7 @@ import org.robolectric.shadows.ShadowToast;
 
 import org.chromium.base.MathUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.R;
@@ -1347,7 +1348,7 @@ public class LocationBarTabletUnitTest {
 
     private void setupContainerAndMeasure(int containerWidth, int prefocusWidth, int leftPosition) {
         mContainerView = new View(mActivity);
-        resizeContainer(containerWidth);
+        RobolectricUtil.measureAndLayout(mContainerView, containerWidth, 100);
 
         mLocationBarTablet.setHolderAndContainer(mHolderView, mContainerView);
         measureHolder(prefocusWidth);
@@ -1355,13 +1356,6 @@ public class LocationBarTabletUnitTest {
         mLocationBarTablet.setOutlineProvider(mOutlineProvider);
 
         mHolderView.setLeft(leftPosition);
-    }
-
-    private void resizeContainer(int containerWidth) {
-        mContainerView.measure(
-                MeasureSpec.makeMeasureSpec(containerWidth, MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(100, MeasureSpec.EXACTLY));
-        mContainerView.layout(0, 0, containerWidth, 100);
     }
 
     // Measuring mHolderView (FrameLayout) automatically measures child mLocationBarTablet.

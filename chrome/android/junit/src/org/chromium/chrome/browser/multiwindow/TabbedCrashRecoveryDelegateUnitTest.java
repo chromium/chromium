@@ -56,8 +56,8 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.IntentHandler;
+import org.chromium.chrome.browser.TestChromeTabbedActivity;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.intents.BrowserIntentUtils;
@@ -80,22 +80,6 @@ import java.util.List;
 @Config(sdk = 30)
 @EnableFeatures(ChromeFeatureList.SESSION_RESTORE_AFTER_CRASH)
 public class TabbedCrashRecoveryDelegateUnitTest {
-    /** Minimal subclass to control methods that require native/window initialization. */
-    private static class TestChromeTabbedActivity extends ChromeTabbedActivity {
-        int mWindowId = HOST_WINDOW_ID;
-        boolean mIsIncognitoWindow;
-
-        @Override
-        public int getWindowId() {
-            return mWindowId;
-        }
-
-        @Override
-        public boolean isIncognitoWindow() {
-            return mIsIncognitoWindow;
-        }
-    }
-
     private static final int HOST_WINDOW_ID = 0;
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
@@ -123,6 +107,7 @@ public class TabbedCrashRecoveryDelegateUnitTest {
         mModalDialogManagerSupplier = ObservableSuppliers.createMonotonic();
         mModalDialogManagerSupplier.set(mModalDialogManager);
         mHostActivity = Robolectric.buildActivity(TestChromeTabbedActivity.class).get();
+        mHostActivity.setWindowId(HOST_WINDOW_ID);
         ApplicationStatus.onStateChangeForTesting(mHostActivity, ActivityState.CREATED);
         mCrashedWindows = new ArrayList<>();
         setupCrashedWindow(
@@ -495,7 +480,7 @@ public class TabbedCrashRecoveryDelegateUnitTest {
         // eligible and should clear the stale in-memory state instead of prompting.
         assertFalse(mDelegate.initializeCrashRecoveryMetadata());
         assertNull(mDelegate.getCrashedWindowsForTesting());
-        mHostActivity.mWindowId = 2;
+        mHostActivity.setWindowId(2);
         assertFalse(
                 mDelegate.maybeShowCrashRecoveryDialog(mModalDialogManagerSupplier, mHostActivity));
         verifyNoInteractions(mModalDialogManager);
@@ -1231,7 +1216,7 @@ public class TabbedCrashRecoveryDelegateUnitTest {
                 /* numDefaultDisplayWindows= */ 0,
                 /* numNonDefaultDisplayWindows= */ 0);
         writeCrashExitReasonToPrefs();
-        mHostActivity.mIsIncognitoWindow = true;
+        mHostActivity.setIsIncognitoWindow(true);
 
         // Initialize crash recovery metadata and verify initial recoverability state.
         mDelegate.initializeCrashRecoveryMetadata();
@@ -1294,7 +1279,7 @@ public class TabbedCrashRecoveryDelegateUnitTest {
                 SupportedProfileType.REGULAR);
         setupPreRecoveryAppTasks(HOST_WINDOW_ID, 1, 3);
         writeCrashExitReasonToPrefs();
-        mHostActivity.mIsIncognitoWindow = true;
+        mHostActivity.setIsIncognitoWindow(true);
 
         // Attempt to show the crash recovery dialog on the incognito host window.
         mDelegate.initializeCrashRecoveryMetadata();
@@ -1366,7 +1351,7 @@ public class TabbedCrashRecoveryDelegateUnitTest {
                 /* instanceId= */ 3, "chrome-native://newtab/");
         setupPreRecoveryAppTasks(HOST_WINDOW_ID, 3);
         writeCrashExitReasonToPrefs();
-        mHostActivity.mIsIncognitoWindow = true;
+        mHostActivity.setIsIncognitoWindow(true);
 
         // Attempt to show the crash recovery dialog on the incognito host window.
         mDelegate.initializeCrashRecoveryMetadata();
@@ -1428,7 +1413,7 @@ public class TabbedCrashRecoveryDelegateUnitTest {
         IncognitoUtils.setShouldOpenIncognitoAsWindowForTesting(true);
         // Simulate an incognito host window and another incognito-only crashed window with a live
         // task.
-        mHostActivity.mIsIncognitoWindow = true;
+        mHostActivity.setIsIncognitoWindow(true);
         ChromeMultiInstancePersistentStore.writeProfileType(
                 HOST_WINDOW_ID, SupportedProfileType.OFF_THE_RECORD);
         setupCrashedWindow(
@@ -1581,7 +1566,7 @@ public class TabbedCrashRecoveryDelegateUnitTest {
                 /* numNonVisibleWindows= */ 3,
                 /* numDefaultDisplayWindows= */ 0,
                 /* numNonDefaultDisplayWindows= */ 0);
-        mHostActivity.mIsIncognitoWindow = true;
+        mHostActivity.setIsIncognitoWindow(true);
         writeCrashExitReasonToPrefs();
         mDelegate.initializeCrashRecoveryMetadata();
 
@@ -1717,7 +1702,7 @@ public class TabbedCrashRecoveryDelegateUnitTest {
     private void registerReopenedActivity(int windowId) {
         TestChromeTabbedActivity reopenedActivity =
                 Robolectric.buildActivity(TestChromeTabbedActivity.class).get();
-        reopenedActivity.mWindowId = windowId;
+        reopenedActivity.setWindowId(windowId);
         ApplicationStatus.onStateChangeForTesting(reopenedActivity, ActivityState.CREATED);
         MultiWindowUtils.setActivityByWindowIdForTesting(windowId, reopenedActivity);
     }

@@ -526,20 +526,4 @@ public class SerialChooserDialogTest {
             return false;
         }
     }
-
-    private static class FakeLocationUtils extends LocationUtils {
-        public boolean mLocationGranted;
-
-        @Override
-        public boolean hasAndroidLocationPermission() {
-            return mLocationGranted;
-        }
-
-        public boolean mSystemLocationSettingsEnabled = true;
-
-        @Override
-        public boolean isSystemLocationSettingEnabled() {
-            return mSystemLocationSettingsEnabled;
-        }
-    }
 }

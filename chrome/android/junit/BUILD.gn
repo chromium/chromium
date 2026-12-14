@@ -43,7 +43,10 @@ if (is_android) {
       "//chrome/browser/bookmarks/android/junit/src/org/chromium/chrome/browser/bookmarks/FakeBookmarkModel.java",
       "src/org/chromium/chrome/browser/ChromeRobolectricTestRunner.java",
       "src/org/chromium/chrome/browser/IntentRecordingActivity.java",
+      "src/org/chromium/chrome/browser/TaskIdActivity.java",
+      "src/org/chromium/chrome/browser/TestChromeTabbedActivity.java",
       "src/org/chromium/chrome/browser/compositor/overlays/strip/TestTabModel.java",
+      "src/org/chromium/chrome/browser/customtabs/TestCustomTabActivity.java",
       "src/org/chromium/chrome/browser/multiwindow/MultiWindowTestUtils.java",
     ]
 

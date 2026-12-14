@@ -36,6 +36,7 @@ import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.ui.side_ui.SideUiCoordinator.AnchorSide;
 import org.chromium.chrome.browser.ui.side_ui.SideUiCoordinator.SideUiId;
@@ -107,10 +108,8 @@ public class SideUiResizeHandlerTest {
     }
 
     private void layoutViews() {
-        mAnchorContainerParent.measure(
-                View.MeasureSpec.makeMeasureSpec(PARENT_WIDTH_PX, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(CONTAINER_HEIGHT_PX, View.MeasureSpec.EXACTLY));
-        mAnchorContainerParent.layout(0, 0, PARENT_WIDTH_PX, CONTAINER_HEIGHT_PX);
+        RobolectricUtil.measureAndLayout(
+                mAnchorContainerParent, PARENT_WIDTH_PX, CONTAINER_HEIGHT_PX);
     }
 
     private void dispatch(SideUiResizeHandler handler, int action, float x) {

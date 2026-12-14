@@ -35,6 +35,7 @@ import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.RobolectricUtil;
 import org.chromium.chrome.browser.xsurface.HybridListRenderer;
 import org.chromium.chrome.browser.xsurface.ListLayoutHelper;
 
@@ -718,10 +719,7 @@ public final class FeedItemDecorationTest {
 
     /** Lays out the RecyclerView so that each child is placed at its bounds in mBoundsList. */
     private void layoutRecyclerView() {
-        mRecyclerView.measure(
-                View.MeasureSpec.makeMeasureSpec(RECYCLER_VIEW_WIDTH, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(RECYCLER_VIEW_HEIGHT, View.MeasureSpec.EXACTLY));
-        mRecyclerView.layout(0, 0, RECYCLER_VIEW_WIDTH, RECYCLER_VIEW_HEIGHT);
+        RobolectricUtil.measureAndLayout(mRecyclerView, RECYCLER_VIEW_WIDTH, RECYCLER_VIEW_HEIGHT);
     }
 
     private FeedItemDecoration createFeedItemDecoration(boolean clipFirstCardTopCorners) {

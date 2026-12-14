@@ -50,6 +50,7 @@ import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.tab_ui.R;
+import org.chromium.components.browser_ui.widget.TestRecyclerViewAdapter;
 import org.chromium.components.browser_ui.widget.selectable_list.SelectionDelegate;
 import org.chromium.ui.base.TestActivity;
 
@@ -58,22 +59,6 @@ import java.util.Collections;
 /** Unit tests for {@link TabListEditorLayout}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class TabListEditorLayoutUnitTest {
-    /** An empty adapter. */
-    private static class TestAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
-        @Override
-        public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
-            return new RecyclerView.ViewHolder(new View(parent.getContext())) {};
-        }
-
-        @Override
-        public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {}
-
-        @Override
-        public int getItemCount() {
-            return 0;
-        }
-    }
-
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Rule
@@ -104,7 +89,7 @@ public class TabListEditorLayoutUnitTest {
         mRootView.addView(mChildViewGroup);
         mParentView = new FrameLayout(mActivity);
         mRecyclerView = new TabListRecyclerView(mActivity, null);
-        mAdapter = new TestAdapter();
+        mAdapter = TestRecyclerViewAdapter.withViews();
         mTabListEditorLayout =
                 (TabListEditorLayout)
                         LayoutInflater.from(mActivity)

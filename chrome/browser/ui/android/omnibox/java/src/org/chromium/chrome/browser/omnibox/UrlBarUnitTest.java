@@ -52,7 +52,6 @@ import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.View.MeasureSpec;
 import android.view.ViewStructure;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.inputmethod.EditorInfo;
@@ -328,10 +327,7 @@ public class UrlBarUnitTest {
     private void measureAndLayoutUrlBarForSize(int width, int height) {
         // Measure and layout the Url bar.
         mUrlBar.setLayoutParams(new LayoutParams(width, height));
-        mUrlBar.measure(
-                MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
-        mUrlBar.layout(0, 0, width, height);
+        RobolectricUtil.measureAndLayout(mUrlBar, width, height);
 
         // Confirmation check: new layout should be available.
         assertNotNull(mUrlBar.getLayout());
@@ -1450,10 +1446,7 @@ public class UrlBarUnitTest {
 
         mUrlBar.mRequestLayoutOnSetSelection = true;
         mUrlBar.setLayoutParams(new LayoutParams(URL_BAR_WIDTH, URL_BAR_HEIGHT));
-        mUrlBar.measure(
-                MeasureSpec.makeMeasureSpec(URL_BAR_WIDTH, MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(URL_BAR_HEIGHT, MeasureSpec.EXACTLY));
-        mUrlBar.layout(0, 0, URL_BAR_WIDTH, URL_BAR_HEIGHT);
+        RobolectricUtil.measureAndLayout(mUrlBar, URL_BAR_WIDTH, URL_BAR_HEIGHT);
 
         assertEquals(0, mUrlBar.getSelectionStart());
         assertEquals(0, mUrlBar.getSelectionEnd());

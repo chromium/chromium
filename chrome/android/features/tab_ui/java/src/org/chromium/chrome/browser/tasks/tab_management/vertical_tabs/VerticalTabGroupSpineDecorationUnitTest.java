@@ -51,6 +51,7 @@ import org.chromium.chrome.browser.tasks.tab_management.data_provider.TabListDat
 import org.chromium.chrome.browser.tasks.tab_management.data_provider.TabListDataObserver.PayloadType;
 import org.chromium.chrome.browser.tasks.tab_management.data_provider.TabListDataProvider;
 import org.chromium.chrome.tab_ui.R;
+import org.chromium.components.browser_ui.widget.TestRecyclerViewAdapter;
 import org.chromium.components.tab_groups.TabGroupColorId;
 import org.chromium.components.tab_groups.TabGroupColorPickerUtils;
 import org.chromium.components.tab_groups.TabGroupId;
@@ -91,7 +92,9 @@ public class VerticalTabGroupSpineDecorationUnitTest {
         mParent = new RecyclerView(activity);
         mLayoutManager = new LinearLayoutManager(activity);
         mParent.setLayoutManager(mLayoutManager);
-        mParent.setAdapter(new ItemAdapter());
+        mParent.setAdapter(
+                TestRecyclerViewAdapter.withFixedSizeItems(
+                        () -> mModel.size(), ViewGroup.LayoutParams.MATCH_PARENT, ITEM_HEIGHT));
 
         when(mTabModelSelector.getCurrentModel()).thenReturn(mTabModel);
         when(mTabModel.isIncognitoBranded()).thenReturn(false);
@@ -676,25 +679,5 @@ public class VerticalTabGroupSpineDecorationUnitTest {
         view.layout(0, top, 0, bottom);
         view.setTranslationY(translationY);
         return view;
-    }
-
-    /** Creates a plain, fixed-height item view for each entry in {@link #mModel}. */
-    private class ItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
-        @Override
-        public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
-            View view = new View(parent.getContext());
-            view.setLayoutParams(
-                    new RecyclerView.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT, ITEM_HEIGHT));
-            return new RecyclerView.ViewHolder(view) {};
-        }
-
-        @Override
-        public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {}
-
-        @Override
-        public int getItemCount() {
-            return mModel.size();
-        }
     }
 }

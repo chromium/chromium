@@ -16,7 +16,6 @@ import android.app.Activity;
 import android.graphics.Rect;
 import android.view.LayoutInflater;
 import android.view.View;
-import android.view.View.MeasureSpec;
 
 import com.google.android.material.tabs.TabLayout;
 import com.google.common.collect.ImmutableSet;
@@ -159,10 +158,7 @@ public class HubToolbarCoordinatorUnitTest {
         paneSwitcher.addTab(paneSwitcher.newTab().setText("A"));
         paneSwitcher.addTab(paneSwitcher.newTab().setText("B"));
         paneSwitcher.setVisibility(View.VISIBLE);
-        paneSwitcher.measure(
-                MeasureSpec.makeMeasureSpec(400, MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(100, MeasureSpec.EXACTLY));
-        paneSwitcher.layout(0, 0, 400, 100);
+        RobolectricUtil.measureAndLayout(paneSwitcher, 400, 100);
         int firstTabLeft = paneSwitcher.getTabAt(0).view.getLeft();
         int secondTabLeft = paneSwitcher.getTabAt(1).view.getLeft();
 

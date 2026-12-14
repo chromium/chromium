@@ -32,6 +32,7 @@ import org.mockito.junit.MockitoRule;
 import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.R;
@@ -131,10 +132,7 @@ public class NewBackgroundTabAnimationDataUnitTest {
 
     /** Measures and lays out {@link #mRootView} to fill a {@link #ROOT_HEIGHT} tall screen. */
     private void layOutRootView() {
-        mRootView.measure(
-                View.MeasureSpec.makeMeasureSpec(ROOT_WIDTH, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(ROOT_HEIGHT, View.MeasureSpec.EXACTLY));
-        mRootView.layout(0, 0, ROOT_WIDTH, ROOT_HEIGHT);
+        RobolectricUtil.measureAndLayout(mRootView, ROOT_WIDTH, ROOT_HEIGHT);
     }
 
     @Test

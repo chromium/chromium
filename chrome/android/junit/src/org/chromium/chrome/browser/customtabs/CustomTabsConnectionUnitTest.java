@@ -128,23 +128,6 @@ import java.util.List;
 /** Tests for some parts of {@link CustomTabsConnection}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class CustomTabsConnectionUnitTest {
-    // getIntentDataProvider() is otherwise only populated during native initialization.
-    private static class TestCustomTabActivity extends CustomTabActivity {
-        private BrowserServicesIntentDataProvider mIntentDataProvider;
-        private int mFinishAndRemoveTaskCount;
-
-        @Override
-        public BrowserServicesIntentDataProvider getIntentDataProvider() {
-            return mIntentDataProvider;
-        }
-
-        @Override
-        public void finishAndRemoveTask() {
-            mFinishAndRemoveTaskCount++;
-            super.finishAndRemoveTask();
-        }
-    }
-
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
     @Rule public final TemporaryFolder mTemporaryFolder = new TemporaryFolder();
     @Mock private SessionHandler mSessionHandler;
@@ -455,7 +438,7 @@ public class CustomTabsConnectionUnitTest {
         TestCustomTabActivity activity =
                 Robolectric.buildActivity(TestCustomTabActivity.class).get();
         BrowserServicesIntentDataProvider provider = mock(BrowserServicesIntentDataProvider.class);
-        activity.mIntentDataProvider = provider;
+        activity.setIntentDataProvider(provider);
         when(provider.hasTargetNetwork()).thenReturn(hasTargetNetwork);
         doReturn(session).when(provider).getSession();
         if (finishing) {
@@ -472,7 +455,7 @@ public class CustomTabsConnectionUnitTest {
         ApplicationStatus.onStateChangeForTesting(activity, ActivityState.CREATED);
         try {
             mConnection.cleanUpSession(mSession);
-            assertEquals(1, activity.mFinishAndRemoveTaskCount);
+            assertEquals(1, activity.getFinishAndRemoveTaskCount());
             assertTrue(activity.isFinishing());
         } finally {
             ApplicationStatus.onStateChangeForTesting(activity, ActivityState.DESTROYED);
@@ -487,7 +470,7 @@ public class CustomTabsConnectionUnitTest {
         ApplicationStatus.onStateChangeForTesting(activity, ActivityState.CREATED);
         try {
             mConnection.cleanUpSession(mSession);
-            assertEquals(0, activity.mFinishAndRemoveTaskCount);
+            assertEquals(0, activity.getFinishAndRemoveTaskCount());
             assertFalse(activity.isFinishing());
         } finally {
             ApplicationStatus.onStateChangeForTesting(activity, ActivityState.DESTROYED);
@@ -504,7 +487,7 @@ public class CustomTabsConnectionUnitTest {
         ApplicationStatus.onStateChangeForTesting(activity, ActivityState.CREATED);
         try {
             mConnection.cleanUpSession(mSession);
-            assertEquals(0, activity.mFinishAndRemoveTaskCount);
+            assertEquals(0, activity.getFinishAndRemoveTaskCount());
             assertFalse(activity.isFinishing());
         } finally {
             ApplicationStatus.onStateChangeForTesting(activity, ActivityState.DESTROYED);
@@ -519,7 +502,7 @@ public class CustomTabsConnectionUnitTest {
         ApplicationStatus.onStateChangeForTesting(activity, ActivityState.CREATED);
         try {
             mConnection.cleanUpSession(mSession);
-            assertEquals(0, activity.mFinishAndRemoveTaskCount);
+            assertEquals(0, activity.getFinishAndRemoveTaskCount());
         } finally {
             ApplicationStatus.onStateChangeForTesting(activity, ActivityState.DESTROYED);
         }
@@ -1106,11 +1089,11 @@ public class CustomTabsConnectionUnitTest {
         ApplicationStatus.onStateChangeForTesting(activity, ActivityState.CREATED);
         try {
             mConnection.cleanUpSession(otherToken);
-            assertEquals(0, activity.mFinishAndRemoveTaskCount);
+            assertEquals(0, activity.getFinishAndRemoveTaskCount());
             assertNotNull(mConnection.mClientManager.getCallbackForSession(ownerHolder));
 
             mConnection.cleanUpSession(ownerToken);
-            assertEquals(1, activity.mFinishAndRemoveTaskCount);
+            assertEquals(1, activity.getFinishAndRemoveTaskCount());
             assertNull(mConnection.mClientManager.getCallbackForSession(ownerHolder));
         } finally {
             ApplicationStatus.onStateChangeForTesting(activity, ActivityState.DESTROYED);

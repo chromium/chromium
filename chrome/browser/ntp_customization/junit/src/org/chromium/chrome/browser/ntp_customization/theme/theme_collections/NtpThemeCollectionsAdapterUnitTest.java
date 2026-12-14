@@ -43,6 +43,7 @@ import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.Callback;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.RobolectricUtil;
 import org.chromium.chrome.browser.ntp_customization.R;
 import org.chromium.chrome.browser.ntp_customization.theme.theme_collections.NtpThemeCollectionsAdapter.ThemeCollectionViewHolder;
 import org.chromium.components.image_fetcher.ImageFetcher;
@@ -228,10 +229,7 @@ public class NtpThemeCollectionsAdapterUnitTest {
         recyclerView.setAdapter(adapter);
 
         // Force layout to create and bind views.
-        recyclerView.measure(
-                View.MeasureSpec.makeMeasureSpec(480, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY));
-        recyclerView.layout(0, 0, 480, 800);
+        RobolectricUtil.measureAndLayout(recyclerView, 480, 800);
 
         assertTrue(
                 "RecyclerView should have children after layout.",

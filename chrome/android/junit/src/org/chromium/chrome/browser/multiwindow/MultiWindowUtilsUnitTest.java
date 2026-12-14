@@ -70,6 +70,7 @@ import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
+import org.chromium.chrome.browser.TestChromeTabbedActivity;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
@@ -105,46 +106,6 @@ import java.util.concurrent.atomic.AtomicReference;
 @RunWith(BaseRobolectricTestRunner.class)
 @Config(sdk = 31)
 public class MultiWindowUtilsUnitTest {
-    /**
-     * Minimal subclass to control methods that require native/window initialization or have no
-     * Robolectric setter ({@link Activity#getTaskId()}).
-     */
-    private static class TestChromeTabbedActivity extends ChromeTabbedActivity {
-        int mWindowId;
-        int mGetTaskIdCallCount;
-        boolean mIsIncognitoWindow;
-        @SupportedProfileType int mSupportedProfileType = SupportedProfileType.UNSET;
-        Intent mLastNewIntent;
-
-        @Override
-        public int getTaskId() {
-            mGetTaskIdCallCount++;
-            return mWindowId;
-        }
-
-        @Override
-        public int getWindowId() {
-            return mWindowId;
-        }
-
-        @Override
-        public boolean isIncognitoWindow() {
-            return mIsIncognitoWindow
-                    || mSupportedProfileType == SupportedProfileType.OFF_THE_RECORD;
-        }
-
-        @Override
-        public @SupportedProfileType int getSupportedProfileType() {
-            return mSupportedProfileType;
-        }
-
-        @Override
-        @SuppressWarnings("MissingSuperCall")
-        public void onNewIntent(Intent newIntent, Intent oldIntent) {
-            mLastNewIntent = newIntent;
-        }
-    }
-
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Rule
@@ -207,7 +168,8 @@ public class MultiWindowUtilsUnitTest {
         Activity activity;
         if (tabbedActivity) {
             TestChromeTabbedActivity cta = createActivity();
-            cta.mWindowId = windowId;
+            cta.setWindowId(windowId);
+            cta.setTaskId(windowId);
             activity = cta;
         } else {
             activity = Robolectric.buildActivity(Activity.class).get();
@@ -636,7 +598,7 @@ public class MultiWindowUtilsUnitTest {
         MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(true);
         IncognitoUtils.setShouldOpenIncognitoAsWindowForTesting(true);
         var activity = addRunningTabbedActivity(/* windowId= */ INSTANCE_ID_0);
-        activity.mIsIncognitoWindow = true;
+        activity.setIsIncognitoWindow(true);
         MultiWindowUtils.setMaxInstancesForTesting(3);
         // Create 1 active regular window, and 2 active incognito windows.
         MultiWindowTestUtils.createInstances(
@@ -885,13 +847,13 @@ public class MultiWindowUtilsUnitTest {
                 addRunningTabbedActivity(/* windowId= */ INSTANCE_ID_1);
         TestChromeTabbedActivity activity2 =
                 addRunningTabbedActivity(/* windowId= */ INSTANCE_ID_2);
-        activity1.mSupportedProfileType = SupportedProfileType.REGULAR;
-        activity2.mSupportedProfileType = SupportedProfileType.OFF_THE_RECORD;
+        activity1.setSupportedProfileType(SupportedProfileType.REGULAR);
+        activity2.setSupportedProfileType(SupportedProfileType.OFF_THE_RECORD);
         ApplicationStatus.onStateChangeForTesting(activity2, ActivityState.PAUSED);
 
         TestChromeTabbedActivity stoppedActivity =
                 addRunningTabbedActivity(/* windowId= */ TASK_ID_5);
-        stoppedActivity.mSupportedProfileType = SupportedProfileType.REGULAR;
+        stoppedActivity.setSupportedProfileType(SupportedProfileType.REGULAR);
         ApplicationStatus.onStateChangeForTesting(stoppedActivity, ActivityState.STOPPED);
 
         assertEquals(
@@ -933,7 +895,7 @@ public class MultiWindowUtilsUnitTest {
         Intent intent = new Intent();
         ChromeTabbedActivity activity2 = createActivity();
         MultiWindowUtils.launchIntentInMaybeClosedWindow(activity2, intent, INSTANCE_ID_0);
-        assertEquals(intent, activity1.mLastNewIntent);
+        assertEquals(intent, activity1.getLastNewIntent());
     }
 
     @Test
@@ -1673,7 +1635,8 @@ public class MultiWindowUtilsUnitTest {
         writeInstanceInfo(
                 INSTANCE_ID_0, URL_1, /* tabCount= */ 1, /* incognitoTabCount= */ 0, TASK_ID_5);
         TestChromeTabbedActivity caller = createActivity();
-        caller.mWindowId = TASK_ID_5;
+        caller.setWindowId(TASK_ID_5);
+        caller.setTaskId(TASK_ID_5);
         AppTask appTask = mock(AppTask.class);
         AndroidTaskUtils.setAppTaskForTesting(appTask);
 
@@ -1715,7 +1678,7 @@ public class MultiWindowUtilsUnitTest {
         // Set up a running tabbed activity and reset the Activity#getTaskId() call counter after
         // ApplicationStatus caches its task ID during registration.
         TestChromeTabbedActivity activity = addRunningTabbedActivity(TASK_ID_5);
-        activity.mGetTaskIdCallCount = 0;
+        activity.resetTaskIdCallCount();
 
         // Verify repeated UI-thread lookups return the task using ApplicationStatus's cached ID
         // without invoking Activity#getTaskId().
@@ -1725,7 +1688,7 @@ public class MultiWindowUtilsUnitTest {
         assertTrue(
                 MultiWindowUtils.getAllAppTaskInfos(ApplicationProvider.getApplicationContext())
                         .containsKey(TASK_ID_5));
-        assertEquals(0, activity.mGetTaskIdCallCount);
+        assertEquals(0, activity.getTaskIdCallCount());
     }
 
     @Test
@@ -1735,7 +1698,7 @@ public class MultiWindowUtilsUnitTest {
         ActivityManager mockActivityManager = mock(ActivityManager.class);
         setActivityManagerForTesting(mockActivityManager);
         TestChromeTabbedActivity activity = addRunningTabbedActivity(TASK_ID_5);
-        activity.mGetTaskIdCallCount = 0;
+        activity.resetTaskIdCallCount();
 
         // Run getAllAppTaskInfos() on a background thread.
         Context context = ApplicationProvider.getApplicationContext();
@@ -1758,7 +1721,7 @@ public class MultiWindowUtilsUnitTest {
         // Verify the off-UI-thread lookup succeeds by falling back to Activity#getTaskId().
         assertNull(failure.get());
         assertTrue(containsTask.get());
-        assertEquals(1, activity.mGetTaskIdCallCount);
+        assertEquals(1, activity.getTaskIdCallCount());
     }
 
     @Test
@@ -1818,7 +1781,7 @@ public class MultiWindowUtilsUnitTest {
 
         // At limit with a non-running Recents task: incognito source returns early without
         // getAppTasks(), while fallback queries getAppTasks() once per link-navigation check.
-        secondActivity.mIsIncognitoWindow = true;
+        secondActivity.setIsIncognitoWindow(true);
         secondActivity.finish();
         setRecentsTaskForTesting(mockActivityManager, TASK_ID_6);
         assertFalse(mUtils.isLinkNavigationToOtherWindowSupported(secondActivity));

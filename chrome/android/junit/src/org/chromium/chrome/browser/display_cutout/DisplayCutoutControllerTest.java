@@ -47,7 +47,7 @@ import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.blink.mojom.DisplayMode;
 import org.chromium.blink.mojom.ViewportFit;
 import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider;
-import org.chromium.chrome.browser.customtabs.CustomTabActivity;
+import org.chromium.chrome.browser.customtabs.TestCustomTabActivity;
 import org.chromium.chrome.browser.flags.ActivityType;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.tab.Tab;
@@ -65,23 +65,6 @@ import java.lang.ref.WeakReference;
 /** Tests for {@link DisplayCutoutController} class. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class DisplayCutoutControllerTest {
-    // getIntentDataProvider() is otherwise only populated during native initialization.
-    private static class TestCustomTabActivity extends CustomTabActivity {
-        private BrowserServicesIntentDataProvider mTestIntentDataProvider;
-
-        @Override
-        public BrowserServicesIntentDataProvider getIntentDataProvider() {
-            return mTestIntentDataProvider;
-        }
-
-        @Override
-        public boolean isInAppMode() {
-            // The coordinator deciding app mode is only wired during real startup; these tests
-            // model a verified web app.
-            return true;
-        }
-    }
-
     private static final Insets INITIAL_STATUS_BAR_INSETS = Insets.of(0, 80, 0, 0);
     private static final Insets INITIAL_NAV_BAR_INSETS = Insets.of(0, 0, 0, 24);
     private static final Insets UPDATED_STATUS_BAR_INSETS = Insets.of(0, 64, 0, 0);
@@ -981,7 +964,8 @@ public class DisplayCutoutControllerTest {
         when(mTab.isUserInteractable()).thenReturn(true);
         TestCustomTabActivity customTabActivity =
                 Robolectric.buildActivity(TestCustomTabActivity.class).get();
-        customTabActivity.mTestIntentDataProvider = mIntentDataProvider;
+        customTabActivity.setIntentDataProvider(mIntentDataProvider);
+        customTabActivity.setIsInAppMode(true);
         when(mWindowAndroid.getActivity()).thenReturn(new WeakReference<>(customTabActivity));
         when(mIntentDataProvider.getActivityType()).thenReturn(ActivityType.WEBAPP);
         when(mIntentDataProvider.getResolvedDisplayMode()).thenReturn(mode);

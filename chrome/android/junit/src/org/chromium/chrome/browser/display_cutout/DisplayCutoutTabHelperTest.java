@@ -31,7 +31,7 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.blink.mojom.DisplayMode;
 import org.chromium.blink.mojom.ViewportFit;
 import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider;
-import org.chromium.chrome.browser.customtabs.CustomTabActivity;
+import org.chromium.chrome.browser.customtabs.TestCustomTabActivity;
 import org.chromium.chrome.browser.customtabs.features.WebappInsetsConsumer;
 import org.chromium.chrome.browser.flags.ActivityType;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
@@ -47,41 +47,6 @@ import java.lang.ref.WeakReference;
 // Android 11.
 @Config(sdk = {Build.VERSION_CODES.R, BaseRobolectricTestRunner.MAX_SDK})
 public class DisplayCutoutTabHelperTest {
-    // Subclass needed to stub getWebappInsetsConsumer() and getIntentDataProvider() without
-    // running full ChromeActivity startup.
-    private static class TestCustomTabActivity extends CustomTabActivity {
-        private WebappInsetsConsumer mWebappInsetsConsumer;
-        private BrowserServicesIntentDataProvider mIntentDataProvider;
-        private boolean mInAppMode = true;
-
-        void setWebappInsetsConsumerForTesting(WebappInsetsConsumer consumer) {
-            mWebappInsetsConsumer = consumer;
-        }
-
-        void setIntentDataProviderForTesting(BrowserServicesIntentDataProvider provider) {
-            mIntentDataProvider = provider;
-        }
-
-        void setInAppModeForTesting(boolean inAppMode) {
-            mInAppMode = inAppMode;
-        }
-
-        @Override
-        public boolean isInAppMode() {
-            return mInAppMode;
-        }
-
-        @Override
-        public WebappInsetsConsumer getWebappInsetsConsumer() {
-            return mWebappInsetsConsumer;
-        }
-
-        @Override
-        public BrowserServicesIntentDataProvider getIntentDataProvider() {
-            return mIntentDataProvider;
-        }
-    }
-
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Mock private Tab mTab;
@@ -98,9 +63,11 @@ public class DisplayCutoutTabHelperTest {
     @Before
     public void setUp() {
         mActivityA = Robolectric.buildActivity(TestCustomTabActivity.class).get();
-        mActivityA.setIntentDataProviderForTesting(mIntentDataProvider);
+        mActivityA.setIsInAppMode(true);
+        mActivityA.setIntentDataProvider(mIntentDataProvider);
         when(mWindowAndroidA.getActivity()).thenReturn(new WeakReference<>(mActivityA));
         mActivityB = Robolectric.buildActivity(TestCustomTabActivity.class).get();
+        mActivityB.setIsInAppMode(true);
         when(mWindowAndroidB.getActivity()).thenReturn(new WeakReference<>(mActivityB));
 
         mNonCustomTabActivity = Robolectric.buildActivity(Activity.class).get();
@@ -110,7 +77,7 @@ public class DisplayCutoutTabHelperTest {
 
     /** Sets up {@code activity} as hosting a fullscreen web app, i.e. in the coordinated path. */
     private void setUpFullscreenWebapp(TestCustomTabActivity activity) {
-        activity.setIntentDataProviderForTesting(mIntentDataProvider);
+        activity.setIntentDataProvider(mIntentDataProvider);
         when(mIntentDataProvider.getActivityType()).thenReturn(ActivityType.WEBAPP);
         when(mIntentDataProvider.getResolvedDisplayMode()).thenReturn(DisplayMode.FULLSCREEN);
     }
@@ -121,7 +88,7 @@ public class DisplayCutoutTabHelperTest {
         when(mTab.getWindowAndroid()).thenReturn(mWindowAndroidA);
         when(mTab.isUserInteractable()).thenReturn(true);
         setUpFullscreenWebapp(mActivityA);
-        mActivityA.setWebappInsetsConsumerForTesting(mInsetsConsumerA);
+        mActivityA.setWebappInsetsConsumer(mInsetsConsumerA);
         when(mInsetsConsumerA.acquireEdgeToEdgeToken()).thenReturn(1);
         DisplayCutoutTabHelper.ChromeDisplayCutoutDelegate delegate =
                 new DisplayCutoutTabHelper.ChromeDisplayCutoutDelegate(mTab);
@@ -133,7 +100,7 @@ public class DisplayCutoutTabHelperTest {
 
         // Verification failed, so the browser controls are shown and the cutout paths stop
         // applying: re-evaluating the layout must release the held token.
-        mActivityA.setInAppModeForTesting(false);
+        mActivityA.setIsInAppMode(false);
         assertFalse(delegate.isShortEdgesCutoutModeEnabled());
         // An ImmersiveMode TWA would otherwise keep reporting FULLSCREEN from the intent, so
         // the cutout controller would still compute SHORT_EDGES for viewport-fit=cover.
@@ -242,8 +209,8 @@ public class DisplayCutoutTabHelperTest {
         when(mTab.getWindowAndroid()).thenReturn(mWindowAndroidA);
         setUpFullscreenWebapp(mActivityA);
         setUpFullscreenWebapp(mActivityB);
-        mActivityA.setWebappInsetsConsumerForTesting(mInsetsConsumerA);
-        mActivityB.setWebappInsetsConsumerForTesting(mInsetsConsumerB);
+        mActivityA.setWebappInsetsConsumer(mInsetsConsumerA);
+        mActivityB.setWebappInsetsConsumer(mInsetsConsumerB);
         when(mInsetsConsumerA.acquireEdgeToEdgeToken()).thenReturn(1);
         DisplayCutoutTabHelper.ChromeDisplayCutoutDelegate delegate =
                 new DisplayCutoutTabHelper.ChromeDisplayCutoutDelegate(mTab);
@@ -269,7 +236,7 @@ public class DisplayCutoutTabHelperTest {
     public void testInsetsTokenReleasedWhenReparentedToNonCustomTabActivity() {
         when(mTab.getWindowAndroid()).thenReturn(mWindowAndroidA);
         setUpFullscreenWebapp(mActivityA);
-        mActivityA.setWebappInsetsConsumerForTesting(mInsetsConsumerA);
+        mActivityA.setWebappInsetsConsumer(mInsetsConsumerA);
         when(mInsetsConsumerA.acquireEdgeToEdgeToken()).thenReturn(1);
         DisplayCutoutTabHelper.ChromeDisplayCutoutDelegate delegate =
                 new DisplayCutoutTabHelper.ChromeDisplayCutoutDelegate(mTab);
@@ -290,7 +257,7 @@ public class DisplayCutoutTabHelperTest {
     public void testInsetsTokenHeldOnceWhileDrawingEdgeToEdge() {
         when(mTab.getWindowAndroid()).thenReturn(mWindowAndroidA);
         setUpFullscreenWebapp(mActivityA);
-        mActivityA.setWebappInsetsConsumerForTesting(mInsetsConsumerA);
+        mActivityA.setWebappInsetsConsumer(mInsetsConsumerA);
         when(mInsetsConsumerA.acquireEdgeToEdgeToken()).thenReturn(1);
         DisplayCutoutTabHelper.ChromeDisplayCutoutDelegate delegate =
                 new DisplayCutoutTabHelper.ChromeDisplayCutoutDelegate(mTab);

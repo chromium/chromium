@@ -22,7 +22,6 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.view.View;
-import android.view.ViewGroup;
 
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -39,6 +38,8 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.RobolectricUtil;
+import org.chromium.components.browser_ui.widget.TestRecyclerViewAdapter;
 import org.chromium.components.browser_ui.widget.displaystyle.HorizontalDisplayStyle;
 import org.chromium.components.browser_ui.widget.displaystyle.UiConfig.DisplayStyle;
 import org.chromium.components.browser_ui.widget.displaystyle.VerticalDisplayStyle;
@@ -71,30 +72,6 @@ public class CirclePagerIndicatorDecorationUnitTest {
     private CirclePagerIndicatorDecoration mDecoration;
     private Context mContext;
 
-    /** A minimal adapter of small fixed-size items, used to obtain real child adapter positions. */
-    private static class TestAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
-        private final int mItemCount;
-
-        TestAdapter(int itemCount) {
-            mItemCount = itemCount;
-        }
-
-        @Override
-        public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
-            View view = new View(parent.getContext());
-            view.setLayoutParams(new RecyclerView.LayoutParams(10, 10));
-            return new RecyclerView.ViewHolder(view) {};
-        }
-
-        @Override
-        public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {}
-
-        @Override
-        public int getItemCount() {
-            return mItemCount;
-        }
-    }
-
     @Before
     public void setUp() {
         mContext = ApplicationProvider.getApplicationContext();
@@ -123,11 +100,8 @@ public class CirclePagerIndicatorDecorationUnitTest {
         RecyclerView recyclerView = new RecyclerView(mContext);
         recyclerView.setLayoutManager(
                 new LinearLayoutManager(mContext, LinearLayoutManager.HORIZONTAL, false));
-        recyclerView.setAdapter(new TestAdapter(itemCount));
-        recyclerView.measure(
-                View.MeasureSpec.makeMeasureSpec(mParentViewWidth, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(mParentHeight, View.MeasureSpec.EXACTLY));
-        recyclerView.layout(0, 0, mParentViewWidth, mParentHeight);
+        recyclerView.setAdapter(TestRecyclerViewAdapter.withFixedSizeItems(itemCount, 10, 10));
+        RobolectricUtil.measureAndLayout(recyclerView, mParentViewWidth, mParentHeight);
         assertEquals(itemCount, recyclerView.getChildCount());
         return recyclerView;
     }

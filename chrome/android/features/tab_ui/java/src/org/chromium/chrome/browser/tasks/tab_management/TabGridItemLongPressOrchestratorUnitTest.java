@@ -15,7 +15,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.view.View;
-import android.view.View.MeasureSpec;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 
@@ -34,6 +33,7 @@ import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.RobolectricUtil;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tasks.tab_management.TabGridItemLongPressOrchestrator.CancelLongPressTabItemEventListener;
@@ -105,10 +105,7 @@ public class TabGridItemLongPressOrchestratorUnitTest {
         when(mModel.indexFromModel(mPropertyModel)).thenReturn(TAB_INDEX);
         mRecyclerView.setLayoutManager(new LinearLayoutManager(mRecyclerView.getContext()));
         mRecyclerView.setAdapter(new SingleCardAdapter());
-        mRecyclerView.measure(
-                MeasureSpec.makeMeasureSpec(100, MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(100, MeasureSpec.EXACTLY));
-        mRecyclerView.layout(0, 0, 100, 100);
+        RobolectricUtil.measureAndLayout(mRecyclerView, 100, 100);
         when(mOnLongPressListener.onLongPressEvent(anyInt(), any())).thenReturn(mCancelListener);
 
         mOrchestrator =

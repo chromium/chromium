@@ -48,6 +48,7 @@ import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.actor.ActorKeyedService;
 import org.chromium.chrome.browser.actor.ActorKeyedServiceFactory;
@@ -942,10 +943,7 @@ public class ActorOverlayCoordinatorTest {
         handoffButtonView.setVisibility(View.VISIBLE);
 
         // Measure and layout so children have bounds.
-        view.measure(
-                View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY));
-        view.layout(0, 0, 800, 600);
+        RobolectricUtil.measureAndLayout(view, 800, 600);
 
         // Initially not hovered.
         view.setHovered(false);
@@ -977,10 +975,7 @@ public class ActorOverlayCoordinatorTest {
     @Test
     public void testHoverExitDuringMousePress() {
         ActorOverlayView view = createStandaloneOverlayView();
-        view.measure(
-                View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY));
-        view.layout(0, 0, 800, 600);
+        RobolectricUtil.measureAndLayout(view, 800, 600);
 
         dispatchHover(view, MotionEvent.ACTION_HOVER_ENTER, 100f, 100f);
         Assert.assertTrue(hasStateHovered(view.getDrawableState()));
@@ -999,10 +994,7 @@ public class ActorOverlayCoordinatorTest {
     @Test
     public void testClickAndDragOutClearsHover() {
         ActorOverlayView view = createStandaloneOverlayView();
-        view.measure(
-                View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY));
-        view.layout(0, 0, 800, 600);
+        RobolectricUtil.measureAndLayout(view, 800, 600);
 
         // Hover enter
         dispatchHover(view, MotionEvent.ACTION_HOVER_ENTER, 100f, 100f);
@@ -1229,10 +1221,7 @@ public class ActorOverlayCoordinatorTest {
         model.set(ActorOverlayProperties.TOP_MARGIN, topControlsHeight);
 
         FrameLayout container = getContainer();
-        container.measure(
-                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
-        container.layout(0, 0, width, height);
+        RobolectricUtil.measureAndLayout(container, width, height);
 
         Bitmap rendered = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
         container.draw(new Canvas(rendered));

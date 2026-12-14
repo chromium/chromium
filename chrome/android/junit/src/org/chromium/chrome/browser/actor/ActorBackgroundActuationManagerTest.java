@@ -41,7 +41,7 @@ import org.chromium.base.ApplicationStatus;
 import org.chromium.base.Callback;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.HistogramWatcher;
-import org.chromium.chrome.browser.ChromeTabbedActivity;
+import org.chromium.chrome.browser.TestChromeTabbedActivity;
 import org.chromium.chrome.browser.actor.background_tabs.BackgroundSession;
 import org.chromium.chrome.browser.actor.foreground_service.ActorForegroundServiceController;
 import org.chromium.chrome.browser.app.tabmodel.TabModelOrchestrator;
@@ -80,17 +80,6 @@ import java.util.concurrent.TimeUnit;
 @RunWith(BaseRobolectricTestRunner.class)
 @Config(shadows = {ShadowSystemClock.class})
 public class ActorBackgroundActuationManagerTest {
-    // Subclass to supply a mock ActivityWindowAndroid without running
-    // ChromeTabbedActivity#onCreate.
-    private static class TestChromeTabbedActivity extends ChromeTabbedActivity {
-        private ActivityWindowAndroid mWindowAndroid;
-
-        @Override
-        public ActivityWindowAndroid getWindowAndroid() {
-            return mWindowAndroid;
-        }
-    }
-
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     private static final String MESSAGE_ID_SUCCESS = "message_id_success";
@@ -162,7 +151,7 @@ public class ActorBackgroundActuationManagerTest {
     }
 
     private void setupWarmActivityMocks() {
-        mActivity.mWindowAndroid = mWindowAndroid;
+        mActivity.setWindowAndroid(mWindowAndroid);
         mActivity.setTabModelOrchestratorForTesting(mTabModelOrchestrator);
         when(mTabModelOrchestrator.getTabPersistentStore()).thenReturn(mTabPersistentStore);
 

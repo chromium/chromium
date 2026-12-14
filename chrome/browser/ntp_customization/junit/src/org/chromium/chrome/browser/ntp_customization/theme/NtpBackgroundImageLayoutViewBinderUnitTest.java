@@ -29,6 +29,7 @@ import org.junit.runner.RunWith;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.RobolectricUtil;
 import org.chromium.chrome.browser.ntp_customization.R;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.modelutil.PropertyModelChangeProcessor;
@@ -82,10 +83,7 @@ public class NtpBackgroundImageLayoutViewBinderUnitTest {
     public void testSetImageMatrix() {
         // The image matrix only takes effect on a laid out view with a drawable and the MATRIX
         // scale type.
-        mBackgroundImageLayout.measure(
-                View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY));
-        mBackgroundImageLayout.layout(0, 0, 100, 100);
+        RobolectricUtil.measureAndLayout(mBackgroundImageLayout, 100, 100);
         mModel.set(
                 NtpBackgroundImageProperties.BACKGROUND_IMAGE,
                 Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888));

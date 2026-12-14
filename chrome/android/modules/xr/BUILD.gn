@@ -131,6 +131,7 @@ robolectric_binary("xr_immersive_playback_junit_tests") {
   sources = [
     "internal/junit/src/org/chromium/chrome/browser/media/immersive_playback/ImmersiveVideoPlaybackCoordinatorTest.java",
     "internal/junit/src/org/chromium/chrome/browser/media/immersive_playback/ImmersiveVideoPlaybackNightModeStateProviderUnitTest.java",
+    "internal/junit/src/org/chromium/chrome/browser/media/immersive_playback/TestSurfaceEntityView.java",
     "internal/junit/src/org/chromium/chrome/browser/media/immersive_playback/components/ImmersiveVideoControlAutoHideManagerTest.java",
     "internal/junit/src/org/chromium/chrome/browser/media/immersive_playback/components/ImmersiveVideoControlCoordinatorTest.java",
     "internal/junit/src/org/chromium/chrome/browser/media/immersive_playback/components/ImmersiveVideoControlMediatorTest.java",

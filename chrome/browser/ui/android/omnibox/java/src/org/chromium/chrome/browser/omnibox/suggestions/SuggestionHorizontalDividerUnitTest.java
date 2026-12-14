@@ -9,7 +9,6 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.verify;
 
 import android.app.Activity;
-import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Region.Op;
 import android.view.View;
@@ -31,47 +30,9 @@ import org.chromium.chrome.R;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.modelutil.SimpleRecyclerViewAdapter;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-
 /** Tests for {@link SuggestionHorizontalDivider}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class SuggestionHorizontalDividerUnitTest {
-    private static class TestRecyclerView extends RecyclerView {
-        private final List<View> mChildren = new ArrayList<>();
-        private final Map<View, ViewHolder> mViewHolders = new HashMap<>();
-
-        TestRecyclerView(Context context) {
-            super(context);
-        }
-
-        void registerViewHolder(View view, ViewHolder holder) {
-            mViewHolders.put(view, holder);
-        }
-
-        @Override
-        public void addView(View child) {
-            mChildren.add(child);
-        }
-
-        @Override
-        public int getChildCount() {
-            return mChildren.size();
-        }
-
-        @Override
-        public View getChildAt(int index) {
-            return mChildren.get(index);
-        }
-
-        @Override
-        public ViewHolder getChildViewHolder(View child) {
-            return mViewHolders.get(child);
-        }
-    }
-
     @Rule
     public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 

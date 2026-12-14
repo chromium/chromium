@@ -35,6 +35,7 @@ import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.RobolectricUtil;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
@@ -107,10 +108,7 @@ public class RestoreTabsPromoSheetContentUnitTest {
                     }
                 });
         mRecyclerView.setPadding(0, 1, 0, 0);
-        mRecyclerView.measure(
-                View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY));
-        mRecyclerView.layout(0, 0, 100, 100);
+        RobolectricUtil.measureAndLayout(mRecyclerView, 100, 100);
         Assert.assertEquals(0, mSheetContent.getVerticalScrollOffset());
 
         // Scroll so that the first child's top is 1px above the top padding.

@@ -30,6 +30,7 @@ import org.robolectric.RuntimeEnvironment;
 
 import org.chromium.base.Callback;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.chrome.browser.TaskIdActivity;
 import org.chromium.chrome.browser.browserservices.intents.SessionHolder;
 import org.chromium.chrome.browser.customtabs.CustomTabActivity;
 import org.chromium.chrome.browser.customtabs.CustomTabsConnection;
@@ -41,16 +42,6 @@ public class SessionDataHolderTest {
 
     private static final int TASK_ID_1 = 10;
     private static final int TASK_ID_2 = 20;
-
-    /** An Activity whose task id is controlled by the test. */
-    private static class TaskIdActivity extends Activity {
-        int mTaskId;
-
-        @Override
-        public int getTaskId() {
-            return mTaskId;
-        }
-    }
 
     private Intent mIntent1;
     private Intent mIntent2;
@@ -78,9 +69,9 @@ public class SessionDataHolderTest {
         doReturn(CustomTabActivity.class).when(mHandler1).getActivityClass();
         doReturn(TranslucentCustomTabActivity.class).when(mHandler2).getActivityClass();
         mActivityInTask1 = Robolectric.buildActivity(TaskIdActivity.class).get();
-        mActivityInTask1.mTaskId = TASK_ID_1;
+        mActivityInTask1.setTaskId(TASK_ID_1);
         mActivityInTask2 = Robolectric.buildActivity(TaskIdActivity.class).get();
-        mActivityInTask2.mTaskId = TASK_ID_2;
+        mActivityInTask2.setTaskId(TASK_ID_2);
         doNothing().when(mConnection).setDisconnectCallback(mDisconnectCallbackCaptor.capture());
         SessionDataHolder.setInstanceForTesting(new SessionDataHolder());
     }

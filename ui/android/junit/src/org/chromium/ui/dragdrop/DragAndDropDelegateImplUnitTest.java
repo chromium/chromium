@@ -26,7 +26,6 @@ import android.view.DragAndDropPermissions;
 import android.view.DragEvent;
 import android.view.View;
 import android.view.View.DragShadowBuilder;
-import android.view.View.MeasureSpec;
 import android.widget.ImageView;
 
 import org.junit.After;
@@ -50,6 +49,7 @@ import org.chromium.base.ContextUtils;
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.RobolectricUtil;
 import org.chromium.ui.accessibility.AccessibilityStateTestHelper;
 import org.chromium.ui.dragdrop.DragAndDropDelegateImpl.DragTargetType;
 import org.chromium.url.JUnitTestGURLs;
@@ -113,10 +113,7 @@ public class DragAndDropDelegateImplUnitTest {
         mContainerView = new View(context);
         mShadowContainerView = Shadow.extract(mContainerView);
         View rootView = mContainerView.getRootView();
-        rootView.measure(
-                MeasureSpec.makeMeasureSpec(WINDOW_WIDTH, MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(WINDOW_HEIGHT, MeasureSpec.EXACTLY));
-        rootView.layout(0, 0, WINDOW_WIDTH, WINDOW_HEIGHT);
+        RobolectricUtil.measureAndLayout(rootView, WINDOW_WIDTH, WINDOW_HEIGHT);
     }
 
     @After

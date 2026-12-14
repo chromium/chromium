@@ -26,11 +26,8 @@ import android.app.Activity;
 import android.graphics.Color;
 import android.view.View;
 import android.view.View.OnCreateContextMenuListener;
-import android.view.ViewGroup;
 import android.view.ViewGroup.MarginLayoutParams;
 import android.widget.FrameLayout;
-
-import androidx.recyclerview.widget.RecyclerView;
 
 import org.junit.After;
 import org.junit.Before;
@@ -49,6 +46,7 @@ import org.chromium.base.Callback;
 import org.chromium.base.CallbackUtils;
 import org.chromium.base.FeatureOverrides;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate.ModuleType;
@@ -59,6 +57,7 @@ import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.segmentation_platform.client_util.HomeModulesRankingHelper;
 import org.chromium.chrome.browser.segmentation_platform.client_util.HomeModulesRankingHelperJni;
 import org.chromium.components.browser_ui.styles.SemanticColorUtils;
+import org.chromium.components.browser_ui.widget.TestRecyclerViewAdapter;
 import org.chromium.components.browser_ui.widget.displaystyle.DisplayStyleObserver;
 import org.chromium.components.browser_ui.widget.displaystyle.HorizontalDisplayStyle;
 import org.chromium.components.browser_ui.widget.displaystyle.UiConfig;
@@ -78,32 +77,6 @@ import java.util.Set;
 
 @RunWith(BaseRobolectricTestRunner.class)
 public class HomeModulesCoordinatorUnitTest {
-    /** An adapter with a fixed number of plain items of the given width. */
-    private static class FixedItemsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
-        private final int mItemCount;
-        private final int mItemWidth;
-
-        FixedItemsAdapter(int itemCount, int itemWidth) {
-            mItemCount = itemCount;
-            mItemWidth = itemWidth;
-        }
-
-        @Override
-        public int getItemCount() {
-            return mItemCount;
-        }
-
-        @Override
-        public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
-            View view = new View(parent.getContext());
-            view.setLayoutParams(new RecyclerView.LayoutParams(mItemWidth, MATCH_PARENT));
-            return new RecyclerView.ViewHolder(view) {};
-        }
-
-        @Override
-        public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {}
-    }
-
     // Sentinel value that differs from any real top margin.
     private static final int INITIAL_TOP_MARGIN = 1234;
 
@@ -441,8 +414,10 @@ public class HomeModulesCoordinatorUnitTest {
 
         // Populate the RecyclerView with items wider than itself so that it can actually scroll.
         mRecyclerView.setVisibility(View.VISIBLE);
-        mRecyclerView.setAdapter(new FixedItemsAdapter(/* itemCount= */ 2, /* itemWidth= */ 200));
-        layoutRecyclerView(/* width= */ 100);
+        mRecyclerView.setAdapter(
+                TestRecyclerViewAdapter.withFixedSizeItems(
+                        /* itemCount= */ 2, /* itemWidth= */ 200, MATCH_PARENT));
+        RobolectricUtil.measureAndLayout(mRecyclerView, /* width= */ 100, /* height= */ 100);
         mRecyclerView.scrollBy(1, 0);
 
         verify(mMediator).recordMagicStackScroll(/* hasHomeModulesBeenScrolled= */ true);
@@ -470,7 +445,7 @@ public class HomeModulesCoordinatorUnitTest {
 
         Runnable onHomeModulesChangedCallback =
                 mCoordinator.createOnModuleChangedCallback(onHomeModulesShownCallback);
-        layoutRecyclerView(/* width= */ 100);
+        RobolectricUtil.measureAndLayout(mRecyclerView, /* width= */ 100, /* height= */ 100);
         assertFalse(mRecyclerView.isLayoutRequested());
 
         when(mModel.size()).thenReturn(2);
@@ -575,13 +550,6 @@ public class HomeModulesCoordinatorUnitTest {
         assertEquals(
                 expectedTopMargin,
                 ((MarginLayoutParams) mRecyclerView.getLayoutParams()).topMargin);
-    }
-
-    private void layoutRecyclerView(int width) {
-        mRecyclerView.measure(
-                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY));
-        mRecyclerView.layout(0, 0, width, 100);
     }
 
     private HomeModulesCoordinator createCoordinator() {

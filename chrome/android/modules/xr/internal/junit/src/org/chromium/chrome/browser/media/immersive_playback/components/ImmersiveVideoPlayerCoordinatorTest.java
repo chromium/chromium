@@ -13,7 +13,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.app.Activity;
-import android.content.Context;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.view.View;
@@ -27,6 +26,7 @@ import org.mockito.MockitoAnnotations;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.chrome.browser.media.immersive_playback.TestSurfaceEntityView;
 import org.chromium.chrome.browser.xr.scenecore.XrModuleProviderImpl;
 import org.chromium.chrome.browser.xr.scenecore.XrPixelDensityImpl;
 import org.chromium.components.thinwebview.CompositorView;
@@ -42,21 +42,6 @@ import org.chromium.ui.xr.scenecore.XrSurfaceEntityView;
 /** Tests for {@link ImmersiveVideoPlayerCoordinator}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class ImmersiveVideoPlayerCoordinatorTest {
-    /** {@link XrSurfaceEntityView} is abstract; this provides the holder to production code. */
-    private static class TestSurfaceEntityView extends XrSurfaceEntityView {
-        private final XrSurfaceEntityHolder mHolder;
-
-        TestSurfaceEntityView(Context context, XrSurfaceEntityHolder holder) {
-            super(context);
-            mHolder = holder;
-        }
-
-        @Override
-        public XrSurfaceEntityHolder getHolder() {
-            return mHolder;
-        }
-    }
-
     @Mock private WindowAndroid mWindowAndroid;
     @Mock private XrSceneCoreSessionManager mSessionManager;
     @Mock private CompositorView mCompositorView;

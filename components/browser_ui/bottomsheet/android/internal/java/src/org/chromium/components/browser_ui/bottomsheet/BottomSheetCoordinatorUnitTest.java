@@ -120,10 +120,8 @@ public class BottomSheetCoordinatorUnitTest {
         mBottomSheet = inflateAndAttachSheet(/* isLargeFormFactor= */ false);
 
         // Measure and layout the container so it has a size.
-        mSheetContainer.measure(
-                View.MeasureSpec.makeMeasureSpec(SHEET_CONTAINER_WIDTH, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(SHEET_CONTAINER_HEIGHT, View.MeasureSpec.EXACTLY));
-        mSheetContainer.layout(0, 0, SHEET_CONTAINER_WIDTH, SHEET_CONTAINER_HEIGHT);
+        RobolectricUtil.measureAndLayout(
+                mSheetContainer, SHEET_CONTAINER_WIDTH, SHEET_CONTAINER_HEIGHT);
 
         // Stub the mocks before they are installed, so that init() observes them fully configured.
         mKeyboardInsetSupplier = ObservableSuppliers.createNonNull(0);
@@ -204,10 +202,7 @@ public class BottomSheetCoordinatorUnitTest {
     }
 
     private void measureAndLayoutContainer(int width, int height) {
-        mSheetContainer.measure(
-                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
-        mSheetContainer.layout(0, 0, width, height);
+        RobolectricUtil.measureAndLayout(mSheetContainer, width, height);
     }
 
     /**
@@ -1424,10 +1419,8 @@ public class BottomSheetCoordinatorUnitTest {
         BottomSheetCoordinator sheet = inflateAndAttachSheet(/* isLargeFormFactor= */ true);
 
         // Remeasure the container to a small size
-        mSheetContainer.measure(
-                View.MeasureSpec.makeMeasureSpec(narrowContainerWidth, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(shortContainerHeight, View.MeasureSpec.EXACTLY));
-        mSheetContainer.layout(0, 0, narrowContainerWidth, shortContainerHeight);
+        RobolectricUtil.measureAndLayout(
+                mSheetContainer, narrowContainerWidth, shortContainerHeight);
 
         initSheet(sheet, /* isLargeFormFactor= */ true);
 
@@ -2892,10 +2885,8 @@ public class BottomSheetCoordinatorUnitTest {
         // translation change (100f -> 76f) and dispatches onSheetOffsetChanged.
         mBottomSheet.setEdgeToEdgeBottomInsetSupplierForTesting(() -> 24);
         mSheetContainer.requestLayout();
-        mSheetContainer.measure(
-                View.MeasureSpec.makeMeasureSpec(SHEET_CONTAINER_WIDTH, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(SHEET_CONTAINER_HEIGHT, View.MeasureSpec.EXACTLY));
-        mSheetContainer.layout(0, 0, SHEET_CONTAINER_WIDTH, SHEET_CONTAINER_HEIGHT);
+        RobolectricUtil.measureAndLayout(
+                mSheetContainer, SHEET_CONTAINER_WIDTH, SHEET_CONTAINER_HEIGHT);
 
         assertEquals(76f, mBottomSheet.getView().getTranslationY(), 0.0f);
         verify(mBottomSheetObserver).onSheetOffsetChanged(0.5f, 100f);
@@ -3078,10 +3069,8 @@ public class BottomSheetCoordinatorUnitTest {
 
         mBottomSheet.setEdgeToEdgeBottomInsetSupplierForTesting(() -> 48);
         mSheetContainer.requestLayout();
-        mSheetContainer.measure(
-                View.MeasureSpec.makeMeasureSpec(SHEET_CONTAINER_WIDTH, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(SHEET_CONTAINER_HEIGHT, View.MeasureSpec.EXACTLY));
-        mSheetContainer.layout(0, 0, SHEET_CONTAINER_WIDTH, SHEET_CONTAINER_HEIGHT);
+        RobolectricUtil.measureAndLayout(
+                mSheetContainer, SHEET_CONTAINER_WIDTH, SHEET_CONTAINER_HEIGHT);
         assertEquals(48, mobileContentContainer.getPaddingBottom());
 
         // 2. On LFF DESKTOP_POPUP in SheetState.FULL, translationY equals mDesktopBottomMargin
@@ -4056,10 +4045,7 @@ public class BottomSheetCoordinatorUnitTest {
         mActivity.setContentView(root);
 
         View decorView = mActivity.getWindow().getDecorView();
-        decorView.measure(
-                View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(2000, View.MeasureSpec.EXACTLY));
-        decorView.layout(0, 0, 1080, 2000);
+        RobolectricUtil.measureAndLayout(decorView, 1080, 2000);
 
         BottomSheetContent content =
                 buildContent(/* supportsLargeFormFactor= */ false, 0.7f, HeightMode.RESIZE_CONTENT);

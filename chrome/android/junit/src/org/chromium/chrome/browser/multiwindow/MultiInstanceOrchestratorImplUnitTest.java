@@ -58,6 +58,7 @@ import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.IntentHandler;
+import org.chromium.chrome.browser.TestChromeTabbedActivity;
 import org.chromium.chrome.browser.app.tab_activity_glue.ReparentingTabsTask;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
@@ -101,30 +102,6 @@ import java.util.List;
     ChromeFeatureList.INCOGNITO_AS_WINDOW_FULL_SCREEN
 })
 public class MultiInstanceOrchestratorImplUnitTest {
-    // Minimal test subclass to stub ChromeTabbedActivity methods and record onNewIntent without
-    // full native/tab model initialization.
-    private static class TestChromeTabbedActivity extends ChromeTabbedActivity {
-        private boolean mIsIncognitoWindow;
-        private TabModelSelector mTabModelSelector;
-        private Intent mLastNewIntent;
-
-        @Override
-        public boolean isIncognitoWindow() {
-            return mIsIncognitoWindow;
-        }
-
-        @Override
-        public TabModelSelector getTabModelSelector() {
-            return mTabModelSelector;
-        }
-
-        @Override
-        @SuppressWarnings("MissingSuperCall")
-        public void onNewIntent(Intent newIntent, Intent oldIntent) {
-            mLastNewIntent = newIntent;
-        }
-    }
-
     private static final int SOURCE_WINDOW_ID = 0;
     private static final int DEST_WINDOW_ID = 1;
     private static final int NONEXISTENT_INSTANCE_ID = 14;
@@ -166,7 +143,7 @@ public class MultiInstanceOrchestratorImplUnitTest {
         mActivity = Robolectric.buildActivity(Activity.class).get();
         mTabbedActivity1 = Robolectric.buildActivity(TestChromeTabbedActivity.class).get();
         mTabbedActivity1.setInitializedForTesting(true);
-        mTabbedActivity1.mTabModelSelector = mTabModelSelector1;
+        mTabbedActivity1.setTabModelSelector(mTabModelSelector1);
         mTabbedActivity2 = Robolectric.buildActivity(TestChromeTabbedActivity.class).get();
         mTabbedActivity2.setInitializedForTesting(true);
         mMultiInstanceOrchestrator = MultiInstanceOrchestratorImpl.getInstance();
@@ -1308,11 +1285,9 @@ public class MultiInstanceOrchestratorImplUnitTest {
                 /* isIncognito= */ false);
 
         // Verify.
-        assertNotNull(mTabbedActivity1.mLastNewIntent);
-        assertEquals(
-                "Uri data is incorrect.",
-                mUrlParams.getUrl(),
-                mTabbedActivity1.mLastNewIntent.getData().toString());
+        Intent intent = mTabbedActivity1.getLastNewIntent();
+        assertNotNull(intent);
+        assertEquals("Uri data is incorrect.", mUrlParams.getUrl(), intent.getData().toString());
     }
 
     @Test
@@ -1337,7 +1312,7 @@ public class MultiInstanceOrchestratorImplUnitTest {
                 /* openInTabGroup= */ true);
 
         // Verify.
-        Intent intent = mTabbedActivity2.mLastNewIntent;
+        Intent intent = mTabbedActivity2.getLastNewIntent();
         assertNotNull(intent);
         assertEquals("Uri data is incorrect.", mUrlParams.getUrl(), intent.getData().toString());
         List<String> extraUrls =
@@ -1375,7 +1350,7 @@ public class MultiInstanceOrchestratorImplUnitTest {
                 /* openInTabGroup= */ false);
 
         // Verify.
-        Intent intent = mTabbedActivity2.mLastNewIntent;
+        Intent intent = mTabbedActivity2.getLastNewIntent();
         assertNotNull(intent);
         assertEquals("Uri data is incorrect.", mUrlParams.getUrl(), intent.getData().toString());
         List<String> extraUrls =
@@ -1412,7 +1387,7 @@ public class MultiInstanceOrchestratorImplUnitTest {
                 /* openInTabGroup= */ false);
 
         // Verify.
-        Intent intent = mTabbedActivity2.mLastNewIntent;
+        Intent intent = mTabbedActivity2.getLastNewIntent();
         assertNotNull(intent);
         assertEquals("Uri data is incorrect.", mUrlParams.getUrl(), intent.getData().toString());
         assertTrue(
@@ -1756,11 +1731,10 @@ public class MultiInstanceOrchestratorImplUnitTest {
             verifyNewWindowIntentForUrlLaunch(startedIntent, isIncognito);
             verify(navParams, never()).destroy();
         } else if (isIncognito || numOtherEligibleWindows == 1) {
-            assertNotNull(mTabbedActivity2.mLastNewIntent);
+            Intent intent = mTabbedActivity2.getLastNewIntent();
+            assertNotNull(intent);
             assertEquals(
-                    "Uri data is incorrect.",
-                    mUrlParams.getUrl(),
-                    mTabbedActivity2.mLastNewIntent.getData().toString());
+                    "Uri data is incorrect.", mUrlParams.getUrl(), intent.getData().toString());
             verify(navParams, never()).destroy();
         } else {
             ArgumentCaptor<Callback<InstanceInfo>> callbackCaptor = MockitoHelper.callbackCaptor();
@@ -1772,11 +1746,10 @@ public class MultiInstanceOrchestratorImplUnitTest {
             callbackCaptor
                     .getValue()
                     .onResult(getTestInstanceInfo(DEST_WINDOW_ID, /* isIncognito= */ false));
-            assertNotNull(mTabbedActivity2.mLastNewIntent);
+            Intent intent = mTabbedActivity2.getLastNewIntent();
+            assertNotNull(intent);
             assertEquals(
-                    "Uri data is incorrect.",
-                    mUrlParams.getUrl(),
-                    mTabbedActivity2.mLastNewIntent.getData().toString());
+                    "Uri data is incorrect.", mUrlParams.getUrl(), intent.getData().toString());
             verify(navParams, never()).destroy();
 
             // Also verify dismissal (null result) destroys AdditionalNavigationParams.
@@ -1820,11 +1793,10 @@ public class MultiInstanceOrchestratorImplUnitTest {
             assertNotNull(startedIntent);
             verifyNewWindowIntentForUrlLaunch(startedIntent, /* isIncognitoWindow= */ true);
         } else {
-            assertNotNull(mTabbedActivity2.mLastNewIntent);
+            Intent intent = mTabbedActivity2.getLastNewIntent();
+            assertNotNull(intent);
             assertEquals(
-                    "Uri data is incorrect.",
-                    mUrlParams.getUrl(),
-                    mTabbedActivity2.mLastNewIntent.getData().toString());
+                    "Uri data is incorrect.", mUrlParams.getUrl(), intent.getData().toString());
         }
     }
 
@@ -1946,7 +1918,7 @@ public class MultiInstanceOrchestratorImplUnitTest {
 
     private void configureInstancesForOtherWindowTests(
             boolean isIncognito, boolean atInstanceLimit, int numOtherEligibleWindows) {
-        mTabbedActivity1.mIsIncognitoWindow = isIncognito;
+        mTabbedActivity1.setIsIncognitoWindow(isIncognito);
 
         int numInstances = numOtherEligibleWindows + 1;
         if (atInstanceLimit) {
@@ -1960,7 +1932,7 @@ public class MultiInstanceOrchestratorImplUnitTest {
                             ? SupportedProfileType.REGULAR
                             : SupportedProfileType.OFF_THE_RECORD,
                     /* startId= */ DEST_WINDOW_ID);
-            mTabbedActivity2.mIsIncognitoWindow = !isIncognito;
+            mTabbedActivity2.setIsIncognitoWindow(!isIncognito);
         }
 
         // This will overwrite instance state for mTabbedActivity1 and mTabbedActivity2.

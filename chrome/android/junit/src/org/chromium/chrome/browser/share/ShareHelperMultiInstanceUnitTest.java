@@ -38,6 +38,7 @@ import org.robolectric.shadows.ShadowPendingIntent;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
+import org.chromium.chrome.browser.TaskIdActivity;
 import org.chromium.chrome.browser.profiles.TestProfile;
 import org.chromium.components.browser_ui.share.ShareHelper.TargetChosenReceiver;
 import org.chromium.components.browser_ui.share.ShareParams;
@@ -190,23 +191,13 @@ public class ShareHelperMultiInstanceUnitTest {
         }
     }
 
-    /** Robolectric always returns 0 from getTaskId(), so allow each window to have its own. */
-    private static class TestSubActivity extends Activity {
-        private int mTaskId;
-
-        @Override
-        public int getTaskId() {
-            return mTaskId;
-        }
-    }
-
     /** Class that simulate the share journey. */
     private static class SingleWindowTestInstance {
-        private final ActivityController<TestSubActivity> mActivityController;
+        private final ActivityController<TaskIdActivity> mActivityController;
         private final WindowAndroid mWindow;
         private final IntentRequestTracker mIntentRequestTracker;
         private final TestTargetChosenCallback mCallback = new TestTargetChosenCallback();
-        private final TestSubActivity mActivity;
+        private final TaskIdActivity mActivity;
         private final TestProfile mProfile;
 
         @Nullable private IntentForResult mShareIntent;
@@ -214,9 +205,9 @@ public class ShareHelperMultiInstanceUnitTest {
 
         public SingleWindowTestInstance(int taskId, TestProfile profile) {
             mProfile = profile;
-            mActivityController = Robolectric.buildActivity(TestSubActivity.class);
+            mActivityController = Robolectric.buildActivity(TaskIdActivity.class);
             mActivity = mActivityController.get();
-            mActivity.mTaskId = taskId;
+            mActivity.setTaskId(taskId);
             mActivityController.create().start();
             mIntentRequestTracker = IntentRequestTracker.createFromActivity(mActivity);
             mWindow =

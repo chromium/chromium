@@ -43,7 +43,7 @@ import org.chromium.base.FeatureOverrides;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.BaseRobolectricTestRule;
 import org.chromium.base.test.util.Feature;
-import org.chromium.chrome.browser.customtabs.CustomTabActivity;
+import org.chromium.chrome.browser.customtabs.TestCustomTabActivity;
 import org.chromium.chrome.browser.webapps.WebappRegistry;
 import org.chromium.components.content_settings.ContentSetting;
 import org.chromium.components.content_settings.ContentSettingsType;
@@ -59,14 +59,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 /** Tests for {@link InstalledWebappPermissionManager}. */
 @RunWith(ParameterizedRobolectricTestRunner.class)
 public class InstalledWebappPermissionManagerTest {
-    // isInTwaMode() otherwise requires native / component initialization.
-    private static class TestCustomTabActivity extends CustomTabActivity {
-        @Override
-        public boolean isInTwaMode() {
-            return true;
-        }
-    }
-
     @ParameterizedRobolectricTestRunner.Parameters
     public static Collection testCases() {
         return Arrays.asList(
@@ -264,7 +256,9 @@ public class InstalledWebappPermissionManagerTest {
         // Mock store to return our origin.
         when(mStore.getStoredOrigins()).thenReturn(Collections.singleton(mOrigin.toString()));
 
-        CustomTabActivity activity = Robolectric.buildActivity(TestCustomTabActivity.class).get();
+        TestCustomTabActivity activity =
+                Robolectric.buildActivity(TestCustomTabActivity.class).get();
+        activity.setIsInTwaMode(true);
 
         // Register activity with ApplicationStatus.
         // We need to transition it to CREATED then RESUMED to mimic lifecycle.

@@ -28,7 +28,9 @@ import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.RobolectricUtil;
 import org.chromium.components.browser_ui.widget.R;
+import org.chromium.components.browser_ui.widget.TestRecyclerViewAdapter;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -47,33 +49,6 @@ public class ContainmentItemDecorationUnitTest {
     private Context mContext;
     private RecyclerView mRecyclerView;
     private ContainmentItemDecoration mDecoration;
-
-    /** Adapter which serves a fixed list of pre-created child views. */
-    private static class ViewListAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
-        private final List<View> mViews;
-
-        ViewListAdapter(List<View> views) {
-            mViews = views;
-        }
-
-        @Override
-        public int getItemCount() {
-            return mViews.size();
-        }
-
-        @Override
-        public int getItemViewType(int position) {
-            return position;
-        }
-
-        @Override
-        public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
-            return new RecyclerView.ViewHolder(mViews.get(viewType)) {};
-        }
-
-        @Override
-        public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {}
-    }
 
     @Before
     public void setUp() {
@@ -104,15 +79,12 @@ public class ContainmentItemDecorationUnitTest {
 
     /** Sets the adapter items to {@code views} and lays out the RecyclerView. */
     private void setItems(View... views) {
-        mRecyclerView.setAdapter(new ViewListAdapter(List.of(views)));
+        mRecyclerView.setAdapter(TestRecyclerViewAdapter.withViews(views));
         layoutRecyclerView(views.length * CHILD_HEIGHT_PX);
     }
 
     private void layoutRecyclerView(int heightPx) {
-        mRecyclerView.measure(
-                View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(heightPx, View.MeasureSpec.EXACTLY));
-        mRecyclerView.layout(0, 0, 100, heightPx);
+        RobolectricUtil.measureAndLayout(mRecyclerView, 100, heightPx);
     }
 
     @Test
@@ -178,7 +150,7 @@ public class ContainmentItemDecorationUnitTest {
         View child1 = createChildView();
 
         // Initially only child0 is attached to RecyclerView, while adapter has 2 items.
-        mRecyclerView.setAdapter(new ViewListAdapter(List.of(child0, child1)));
+        mRecyclerView.setAdapter(TestRecyclerViewAdapter.withViews(child0, child1));
         layoutRecyclerView(CHILD_HEIGHT_PX);
         assertThat(mRecyclerView.getChildCount()).isEqualTo(1);
 

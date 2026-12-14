@@ -51,6 +51,7 @@ import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
+import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadow.api.Shadow;
 import org.robolectric.shadows.ShadowContextImpl;
@@ -62,8 +63,9 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.blink.mojom.DisplayMode;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.IntentHandler;
+import org.chromium.chrome.browser.TaskIdActivity;
+import org.chromium.chrome.browser.TestChromeTabbedActivity;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.customtabs.PopupCreator;
 import org.chromium.chrome.browser.customtabs.PopupCreatorFactory;
@@ -212,25 +214,14 @@ public class ActivityTabWebContentsDelegateAndroidUnitTest {
     private FrameLayout mContentView;
     private TestActivityTabWebContentsDelegateAndroid mTabWebContentsDelegateAndroid;
 
-    /** An Activity with a fixed task id. */
-    private static class TaskIdActivity extends Activity {
-        @Override
-        public int getTaskId() {
-            return TEST_TASK_ID;
-        }
-    }
-
-    /** A ChromeTabbedActivity with a fixed task id. */
-    private static class TestChromeTabbedActivity extends ChromeTabbedActivity {
-        @Override
-        public int getTaskId() {
-            return TEST_TASK_ID;
-        }
-    }
-
     @Before
     public void setup() {
-        mActivity = Robolectric.buildActivity(TaskIdActivity.class).setup().get();
+        ActivityController<TaskIdActivity> controller =
+                Robolectric.buildActivity(TaskIdActivity.class);
+        TaskIdActivity activity = controller.get();
+        activity.setTaskId(TEST_TASK_ID);
+        controller.setup();
+        mActivity = activity;
         mContentView = new FrameLayout(mActivity);
         mActivity.setContentView(mContentView);
         MultiWindowUtils.setInstanceForTesting(mMultiWindowUtils);
@@ -600,7 +591,8 @@ public class ActivityTabWebContentsDelegateAndroidUnitTest {
         int testTabId = 42;
         when(mTab.getId()).thenReturn(testTabId);
 
-        ChromeTabbedActivity tabbedActivity = new TestChromeTabbedActivity();
+        TestChromeTabbedActivity tabbedActivity = new TestChromeTabbedActivity();
+        tabbedActivity.setTaskId(TEST_TASK_ID);
         when(mTabWindowManager.getIdForWindow(tabbedActivity)).thenReturn(windowId);
         MultiWindowUtils.setActivityByWindowIdForTesting(windowId, tabbedActivity);
         MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(true);

@@ -30,8 +30,8 @@ import org.chromium.base.IntentUtils;
 import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features;
-import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.IntentHandler;
+import org.chromium.chrome.browser.TestChromeTabbedActivity;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.intents.BrowserIntentUtils;
@@ -57,21 +57,6 @@ import java.util.Map.Entry;
 @RunWith(BaseRobolectricTestRunner.class)
 @Config(sdk = 31)
 public class DragAndDropLauncherActivityUnitTest {
-    // Subclass needed to stub getSupportedProfileType() without running full ChromeActivity
-    // startup.
-    private static class TestChromeTabbedActivity extends ChromeTabbedActivity {
-        private @SupportedProfileType int mSupportedProfileType = SupportedProfileType.UNSET;
-
-        void setSupportedProfileTypeForTesting(@SupportedProfileType int type) {
-            mSupportedProfileType = type;
-        }
-
-        @Override
-        public @SupportedProfileType int getSupportedProfileType() {
-            return mSupportedProfileType;
-        }
-    }
-
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
     @Rule public ExpectedException exception = ExpectedException.none();
     @Mock private Profile mProfile;
@@ -211,7 +196,7 @@ public class DragAndDropLauncherActivityUnitTest {
 
         int sourceWindowId = 1;
 
-        mActivity.setSupportedProfileTypeForTesting(SupportedProfileType.OFF_THE_RECORD);
+        mActivity.setSupportedProfileType(SupportedProfileType.OFF_THE_RECORD);
         Intent intent =
                 DragAndDropLauncherActivity.buildTabOrGroupIntent(
                         dropData, mActivity, sourceWindowId, /* destWindowId= */ 2);
@@ -231,7 +216,7 @@ public class DragAndDropLauncherActivityUnitTest {
 
         int sourceWindowId = 1;
 
-        mActivity.setSupportedProfileTypeForTesting(SupportedProfileType.REGULAR);
+        mActivity.setSupportedProfileType(SupportedProfileType.REGULAR);
         Intent intent =
                 DragAndDropLauncherActivity.buildTabOrGroupIntent(
                         dropData, mActivity, sourceWindowId, /* destWindowId= */ 2);

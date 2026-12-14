@@ -8,7 +8,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 
 import android.content.Context;
-import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -24,7 +23,9 @@ import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.RobolectricUtil;
 import org.chromium.chrome.browser.tab_ui.TabListFaviconProvider.TabFaviconFetcher;
+import org.chromium.components.browser_ui.widget.TestRecyclerViewAdapter;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
 import org.chromium.ui.modelutil.PropertyKey;
@@ -63,11 +64,10 @@ public class TabStripSnapshotterTest {
         mRecyclerView.setLayoutManager(
                 new LinearLayoutManager(
                         context, LinearLayoutManager.HORIZONTAL, /* reverseLayout= */ false));
-        mRecyclerView.setAdapter(new ItemAdapter());
-        mRecyclerView.measure(
-                View.MeasureSpec.makeMeasureSpec(VISIBLE_WIDTH, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(ITEM_HEIGHT, View.MeasureSpec.EXACTLY));
-        mRecyclerView.layout(0, 0, VISIBLE_WIDTH, ITEM_HEIGHT);
+        mRecyclerView.setAdapter(
+                TestRecyclerViewAdapter.withFixedSizeItems(
+                        ITEM_COUNT, ITEM_WIDTH, ViewGroup.LayoutParams.MATCH_PARENT));
+        RobolectricUtil.measureAndLayout(mRecyclerView, VISIBLE_WIDTH, ITEM_HEIGHT);
     }
 
     private void onModelTokenChange(Object token) {
@@ -182,24 +182,5 @@ public class TabStripSnapshotterTest {
         assertNotEquals(initialToken, mTokenList.get(4));
 
         tabStripSnapshotter.destroy();
-    }
-
-    /** Creates {@link #ITEM_COUNT} fixed-width items. */
-    private static class ItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
-        @Override
-        public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
-            View view = new View(parent.getContext());
-            view.setLayoutParams(
-                    new RecyclerView.LayoutParams(ITEM_WIDTH, ViewGroup.LayoutParams.MATCH_PARENT));
-            return new RecyclerView.ViewHolder(view) {};
-        }
-
-        @Override
-        public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {}
-
-        @Override
-        public int getItemCount() {
-            return ITEM_COUNT;
-        }
     }
 }

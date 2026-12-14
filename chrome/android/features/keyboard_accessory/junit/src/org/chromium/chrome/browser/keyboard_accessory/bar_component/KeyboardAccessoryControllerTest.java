@@ -46,8 +46,6 @@ import static org.chromium.chrome.browser.keyboard_accessory.bar_component.Keybo
 import static org.chromium.chrome.browser.keyboard_accessory.bar_component.KeyboardAccessoryProperties.VISIBLE;
 
 import android.content.Context;
-import android.view.View;
-import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -75,6 +73,7 @@ import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.Features;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.chrome.browser.autofill.PersonalDataManager;
@@ -113,6 +112,7 @@ import org.chromium.components.autofill.SuggestionType;
 import org.chromium.components.autofill.autofill_ai.EntityInstance;
 import org.chromium.components.autofill.autofill_ai.EntityType;
 import org.chromium.components.autofill.autofill_ai.EntityTypeName;
+import org.chromium.components.browser_ui.widget.TestRecyclerViewAdapter;
 import org.chromium.components.feature_engagement.FeatureConstants;
 import org.chromium.ui.base.LocalizationUtils;
 import org.chromium.ui.insets.InsetObserver;
@@ -139,30 +139,6 @@ import java.util.List;
     ChromeFeatureList.AUTOFILL_AMBIENT_AUTOFILL_SUPPRESSION,
 })
 public class KeyboardAccessoryControllerTest {
-    /** Adapter that renders a fixed number of plain, fixed-size views. */
-    private static class TestBarItemsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
-        private final int mItemCount;
-
-        TestBarItemsAdapter(int itemCount) {
-            mItemCount = itemCount;
-        }
-
-        @Override
-        public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
-            View view = new View(parent.getContext());
-            view.setLayoutParams(new RecyclerView.LayoutParams(100, 100));
-            return new RecyclerView.ViewHolder(view) {};
-        }
-
-        @Override
-        public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {}
-
-        @Override
-        public int getItemCount() {
-            return mItemCount;
-        }
-    }
-
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Mock private PropertyObserver<PropertyKey> mMockPropertyObserver;
@@ -1648,10 +1624,7 @@ public class KeyboardAccessoryControllerTest {
         setUpBarItemsView();
         // The bar item rendering the suggestion is attached, so `updateSelection` scrolls it into
         // view with chip precision and no coarse scroll is needed.
-        mBarItemsView.measure(
-                View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY));
-        mBarItemsView.layout(0, 0, 1000, 100);
+        RobolectricUtil.measureAndLayout(mBarItemsView, 1000, 100);
         assertThat(mBarItemsView.findViewHolderForAdapterPosition(0), is(notNullValue()));
         mCoordinator.setSuggestions(createSuggestions(1), mMockAutofillDelegate);
 
@@ -1671,7 +1644,7 @@ public class KeyboardAccessoryControllerTest {
         mBarItemsLayoutManager =
                 spy(new LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false));
         mBarItemsView.setLayoutManager(mBarItemsLayoutManager);
-        mBarItemsView.setAdapter(new TestBarItemsAdapter(3));
+        mBarItemsView.setAdapter(TestRecyclerViewAdapter.withFixedSizeItems(3, 100, 100));
         mView.mBarItemsView = mBarItemsView;
     }
 

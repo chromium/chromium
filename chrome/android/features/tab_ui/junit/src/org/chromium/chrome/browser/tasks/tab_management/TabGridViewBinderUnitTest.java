@@ -35,7 +35,6 @@ import android.util.Size;
 import android.view.ContextThemeWrapper;
 import android.view.LayoutInflater;
 import android.view.View;
-import android.view.View.MeasureSpec;
 import android.view.ViewGroup.LayoutParams;
 import android.view.ViewStub;
 import android.widget.FrameLayout;
@@ -642,10 +641,7 @@ public final class TabGridViewBinderUnitTest {
 
     /** Measures and lays out the detached card with the size of its LayoutParams. */
     private void layoutViewGroup() {
-        mViewGroup.measure(
-                MeasureSpec.makeMeasureSpec(mLayoutParams.width, MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(mLayoutParams.height, MeasureSpec.EXACTLY));
-        mViewGroup.layout(0, 0, mLayoutParams.width, mLayoutParams.height);
+        RobolectricUtil.measureAndLayout(mViewGroup, mLayoutParams.width, mLayoutParams.height);
     }
 
     private void assertThumbnailPlaceholderColor(boolean isSelected) {

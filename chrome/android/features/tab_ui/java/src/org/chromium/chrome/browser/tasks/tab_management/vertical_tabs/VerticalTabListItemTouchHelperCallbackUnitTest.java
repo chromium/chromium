@@ -226,10 +226,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
             if (recyclerView.isLayoutRequested()) {
                 int width = recyclerView.getWidth() > 0 ? recyclerView.getWidth() : 200;
                 int height = recyclerView.getHeight() > 0 ? recyclerView.getHeight() : 1000;
-                recyclerView.measure(
-                        View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                        View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
-                recyclerView.layout(0, 0, width, height);
+                RobolectricUtil.measureAndLayout(recyclerView, width, height);
             }
             for (RecyclerView.ViewHolder holder : mHolders) {
                 Rect bounds = savedBounds.get(holder);

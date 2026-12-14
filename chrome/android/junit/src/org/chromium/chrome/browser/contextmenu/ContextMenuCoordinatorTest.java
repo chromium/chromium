@@ -39,6 +39,7 @@ import org.mockito.junit.MockitoRule;
 import org.robolectric.annotation.Config;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Features.DisableFeatures;
@@ -368,10 +369,7 @@ public class ContextMenuCoordinatorTest {
         assertThat("Expected there to be 1 ContextMenuListView", listViews, hasSize(1));
         ContextMenuListView listView = listViews.get(0);
         mActivity.setContentView((View) listView.getParent().getParent());
-        listView.measure(
-                View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(500, View.MeasureSpec.EXACTLY));
-        listView.layout(0, 0, 300, 500);
+        RobolectricUtil.measureAndLayout(listView, 300, 500);
 
         // ModelList contains: [0: HEADER, 1: DIVIDER, 2: "Open in new tab", 3: DIVIDER, 4: "Ask
         // Gemini"].
@@ -430,10 +428,7 @@ public class ContextMenuCoordinatorTest {
 
         ContextMenuListView listView = mCoordinator.getListViewsForTest().get(0);
         mActivity.setContentView((View) listView.getParent().getParent());
-        listView.measure(
-                View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(500, View.MeasureSpec.EXACTLY));
-        listView.layout(0, 0, 300, 500);
+        RobolectricUtil.measureAndLayout(listView, 300, 500);
 
         // ModelList contains: [0: HEADER, 1: DIVIDER, 2: "Share link" + quick-share icon,
         // 3: "Ask Gemini"].
