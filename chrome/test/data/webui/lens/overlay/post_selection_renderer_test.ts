@@ -103,7 +103,7 @@ suite('PostSelectionRenderer', () => {
 
   function simulateChange(cornerId: string, change: number): void {
     const input =
-        postSelectionRenderer.shadowRoot!.querySelector<HTMLInputElement>(
+        postSelectionRenderer.shadowRoot.querySelector<HTMLInputElement>(
             `#${cornerId}Slider`)!;
     input.value = String(Number(input.value) + change);
     input.dispatchEvent(new Event('change'));
@@ -606,12 +606,11 @@ suite('PostSelectionRenderer', () => {
     postSelectionRenderer.hideHandles = true;
     await waitAfterNextRender(postSelectionRenderer);
 
-    const corners =
-        postSelectionRenderer.shadowRoot!.querySelector<HTMLElement>(
-            '#selectionCorners')!;
+    const corners = postSelectionRenderer.shadowRoot.querySelector<HTMLElement>(
+        '#selectionCorners')!;
     assertEquals('none', getComputedStyle(corners).backgroundImage);
     const hitBoxes =
-        postSelectionRenderer.shadowRoot!.querySelectorAll<HTMLElement>(
+        postSelectionRenderer.shadowRoot.querySelectorAll<HTMLElement>(
             '.corner-hit-box');
     assertEquals(4, hitBoxes.length);
     for (const hitBox of hitBoxes) {

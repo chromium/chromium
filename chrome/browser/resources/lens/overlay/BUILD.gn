@@ -104,6 +104,7 @@ build_webui("build_overlay") {
     "object_layer.css",
     "overlay_border_glow.css",
     "overlay_shimmer_canvas.css",
+    "post_selection_renderer.css",
     "region_selection.css",
     "side_panel/feedback_toast.css",
     "side_panel/side_panel_app.css",

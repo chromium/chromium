@@ -1078,7 +1078,7 @@ suite('GlicSelectionOverlay', () => {
       shape: {rect: {x: 0.2, y: 0.2, width: 0.2, height: 0.2}},
     }]);
     await page.$.flushForTesting();
-    await overlay.updateComplete;
+    await microtasksFinished();
   }
 
   async function setVoiceInputAvailable(available: boolean) {
@@ -1838,7 +1838,7 @@ suite('GlicSelectionOverlayClick', () => {
           shape: {rect: {x: 0.1 + 0.4 * i, y: 0.2, width: 0.2, height: 0.2}},
         })));
     await page.$.flushForTesting();
-    await overlay.updateComplete;
+    await microtasksFinished();
   }
 
   async function setRegion(id: string) {
@@ -2567,9 +2567,7 @@ suite('GlicSelectionOverlayClick', () => {
     // the pen drag is in flight.
     const postSelectionRenderer =
         overlay.shadowRoot.querySelector('post-selection-renderer')!;
-    postSelectionRenderer.dispatchEvent(new CustomEvent(
-        'activate-region',
-        {bubbles: true, composed: true, detail: {id: REGION_ID_2}}));
+    postSelectionRenderer.fire('activate-region', {id: REGION_ID_2});
     await overlay.updateComplete;
     assertNotEquals(REGION_ID_2, overlay.activeRegionId);
 
@@ -2615,7 +2613,7 @@ suite('GlicSelectionOverlayClick', () => {
         assertEquals(REGION_ID, overlay.activeRegionId);
 
         const renderer = overlay.$.postSelectionRenderer;
-        const staticRegion = renderer.shadowRoot!.querySelector<HTMLElement>(
+        const staticRegion = renderer.shadowRoot.querySelector<HTMLElement>(
             `.static-region[data-id="${REGION_ID_2}"]`);
         assertTrue(!!staticRegion);
 
@@ -2646,7 +2644,7 @@ suite('GlicSelectionOverlayClick', () => {
         overlay.activeRegionId = REGION_ID;
         await overlay.updateComplete;
         await waitAfterNextRender();
-        const penStaticRegion = renderer.shadowRoot!.querySelector<HTMLElement>(
+        const penStaticRegion = renderer.shadowRoot.querySelector<HTMLElement>(
             `.static-region[data-id="${REGION_ID_2}"]`);
         assertTrue(!!penStaticRegion);
         penStaticRegion.dispatchEvent(
@@ -2672,7 +2670,7 @@ suite('GlicSelectionOverlayClick', () => {
         overlay.activeRegionId = REGION_ID;
         await overlay.updateComplete;
         await waitAfterNextRender();
-        const tapStaticRegion = renderer.shadowRoot!.querySelector<HTMLElement>(
+        const tapStaticRegion = renderer.shadowRoot.querySelector<HTMLElement>(
             `.static-region[data-id="${REGION_ID_2}"]`);
         assertTrue(!!tapStaticRegion);
         const tapPoint = toClient(0.65, 0.5);
@@ -3345,7 +3343,7 @@ suite('GlicSelectionOverlayLayout', () => {
       const renderer = overlay.$.postSelectionRenderer;
       assertTrue(renderer.hideCloseButton);
       const closeButton =
-          renderer.shadowRoot!.querySelector<HTMLElement>('.close-button');
+          renderer.shadowRoot.querySelector<HTMLElement>('.close-button');
       assertTrue(!!closeButton);
       assertEquals('none', getComputedStyle(closeButton).display);
 
@@ -3403,7 +3401,7 @@ suite('GlicSelectionOverlayLayout', () => {
       await select(region1, [chip('Explain'), chip('Ask Gemini')]);
       const renderer = overlay.$.postSelectionRenderer;
       const closeButton =
-          renderer.shadowRoot!.querySelector<HTMLElement>('.close-button');
+          renderer.shadowRoot.querySelector<HTMLElement>('.close-button');
       assertTrue(!!closeButton);
       assertFalse(query('#floatingPromptContainer').hidden);
       assertTrue(renderer.hideCloseButton);
@@ -3415,7 +3413,7 @@ suite('GlicSelectionOverlayLayout', () => {
         {id: '2'.padStart(32, '0'), shape: {rect: region2}},
       ]);
       await page.$.flushForTesting();
-      await overlay.updateComplete;
+      await microtasksFinished();
       assertTrue(query('#floatingPromptContainer').hidden);
       assertFalse(renderer.hideCloseButton);
       assertNotEquals('none', getComputedStyle(closeButton).display);
@@ -3426,7 +3424,7 @@ suite('GlicSelectionOverlayLayout', () => {
       page.setPostRegionSelections(
           [{id: '1'.padStart(32, '0'), shape: {rect: region1}}]);
       await page.$.flushForTesting();
-      await overlay.updateComplete;
+      await microtasksFinished();
       assertEquals(0, handler.getCallCount('getSuggestedActions'));
       assertTrue(query('#floatingPromptContainer').hidden);
       assertFalse(renderer.hideCloseButton);
@@ -3439,7 +3437,7 @@ suite('GlicSelectionOverlayLayout', () => {
       await showOverlay({prompt: true});
       const renderer = overlay.$.postSelectionRenderer;
       const builtInCloseButton =
-          renderer.shadowRoot!.querySelector<HTMLElement>('.close-button');
+          renderer.shadowRoot.querySelector<HTMLElement>('.close-button');
       assertTrue(!!builtInCloseButton);
 
       // Side panel closed: chip row has settings button, no closeRegionButton,
@@ -3662,8 +3660,9 @@ suite('GlicSelectionOverlayLayout', () => {
 
       // The corners aren't drawn, and their hit boxes are gone, so the region
       // can't be resized.
-      const corners = overlay.$.postSelectionRenderer.shadowRoot!
-                          .querySelector<HTMLElement>('#selectionCorners');
+      const corners =
+          overlay.$.postSelectionRenderer.shadowRoot.querySelector<HTMLElement>(
+              '#selectionCorners');
       assertTrue(!!corners);
       const boxes =
           [...corners.querySelectorAll<HTMLElement>('.corner-hit-box')];
@@ -3676,8 +3675,9 @@ suite('GlicSelectionOverlayLayout', () => {
       await showOverlay({});
       await select(regionFromPx(200, 100, 80, 28));
 
-      const shadow = overlay.$.postSelectionRenderer.shadowRoot!
-                         .querySelector<HTMLElement>('#activeRegionShadow');
+      const shadow =
+          overlay.$.postSelectionRenderer.shadowRoot.querySelector<HTMLElement>(
+              '#activeRegionShadow');
       const postSelection = overlay.$.postSelectionRenderer.$.postSelection;
       const canvas = overlay.$.postSelectionRenderer.$.backgroundImageCanvas;
       assertTrue(!!shadow);
@@ -3695,7 +3695,7 @@ suite('GlicSelectionOverlayLayout', () => {
         skipIntroAnimation: true,
       });
       await page.$.flushForTesting();
-      await overlay.updateComplete;
+      await microtasksFinished();
 
       assertEquals('6px', getComputedStyle(shadow).borderRadius);
       assertEquals('6px', getComputedStyle(postSelection).borderRadius);
@@ -3708,7 +3708,7 @@ suite('GlicSelectionOverlayLayout', () => {
         skipIntroAnimation: true,
       });
       await page.$.flushForTesting();
-      await overlay.updateComplete;
+      await microtasksFinished();
 
       assertEquals('0px', getComputedStyle(shadow).borderRadius);
       assertEquals('0px', getComputedStyle(postSelection).borderRadius);

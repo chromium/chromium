@@ -300,14 +300,14 @@ suite('LineSelection', () => {
     ];
 
     fakeSelectionHandler.triggerMultiRegionSelectionUpdated(regions);
-    postSelectionRenderer.set('activeRegionId', 'region-a');
+    postSelectionRenderer.activeRegionId = 'region-a';
     await flushTasks();
     await waitAfterNextRender(postSelectionRenderer);
 
     // Verify static region cutout for poly-static is rendered with has-polyline
     // attribute set
     const staticPolylineRegion =
-        postSelectionRenderer.shadowRoot!.querySelector<HTMLElement>(
+        postSelectionRenderer.shadowRoot.querySelector<HTMLElement>(
             '.static-region[data-id="region-poly-static"]');
     assertTrue(!!staticPolylineRegion);
     assertTrue(staticPolylineRegion.hasAttribute('has-polyline'));
