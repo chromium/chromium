@@ -29,6 +29,7 @@ namespace critical_actions {
 class CriticalActionRedirectMetricsRecorder {
  public:
   // `cache_capacity` is the maximum number of visits tracked by each cache.
+  // Must be positive.
   explicit CriticalActionRedirectMetricsRecorder(size_t cache_capacity);
   CriticalActionRedirectMetricsRecorder(
       const CriticalActionRedirectMetricsRecorder&) = delete;

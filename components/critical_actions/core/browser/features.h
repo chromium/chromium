@@ -5,6 +5,8 @@
 #ifndef COMPONENTS_CRITICAL_ACTIONS_CORE_BROWSER_FEATURES_H_
 #define COMPONENTS_CRITICAL_ACTIONS_CORE_BROWSER_FEATURES_H_
 
+#include <cstddef>
+
 #include "base/feature_list.h"
 #include "base/metrics/field_trial_params.h"
 
@@ -13,22 +15,27 @@ namespace critical_actions::features {
 // Controls whether the Critical Action History service is enabled.
 BASE_DECLARE_FEATURE(kCriticalActionHistory);
 
+// Maximum capacities for CriticalActionService's LRU caches. Non-positive
+// values fall back to each parameter's default (negative values via
+// FeatureParam<size_t>, 0 in CriticalActionService).
+//
 // Maximum number of recent navigation entries retained in the LRU cache.
-extern const base::FeatureParam<int> kMaxNavigationCacheCapacity;
+extern const base::FeatureParam<size_t> kMaxNavigationCacheCapacity;
 
 // Maximum number of recent visit-to-critical-actions entries retained in the
 // LRU cache for redirect tracking.
-extern const base::FeatureParam<int> kMaxVisitToActionsCacheCapacity;
+extern const base::FeatureParam<size_t> kMaxVisitToActionsCacheCapacity;
 
 // Maximum number of task-to-conversation entries retained in the LRU cache.
-extern const base::FeatureParam<int> kMaxTaskToConversationCacheCapacity;
+extern const base::FeatureParam<size_t> kMaxTaskToConversationCacheCapacity;
 
 // Maximum number of task-to-critical-action-id entries retained in the LRU
 // cache.
-extern const base::FeatureParam<int> kMaxTaskToCriticalActionIdsCacheCapacity;
+extern const base::FeatureParam<size_t>
+    kMaxTaskToCriticalActionIdsCacheCapacity;
 
 // Maximum number of task-to-anchor entries retained in the LRU cache.
-extern const base::FeatureParam<int> kMaxTaskToAnchorCacheCapacity;
+extern const base::FeatureParam<size_t> kMaxTaskToAnchorCacheCapacity;
 
 // Maximum number of deletion requests that `CriticalActionBackend` queues
 // while opening the database is blocked by a busy lock. 0 disables queueing.

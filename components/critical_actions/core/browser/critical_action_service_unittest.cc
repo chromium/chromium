@@ -5,6 +5,7 @@
 #include "components/critical_actions/core/browser/critical_action_service.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -914,7 +915,8 @@ TEST_F(CriticalActionServiceTest,
   CriticalActionEntry other_entry =
       CreateDefaultEntry(ActionType::kFormFill, ActionSource::kAutofill);
 
-  const int max_capacity = features::kMaxNavigationCacheCapacity.Get();
+  const int64_t max_capacity =
+      static_cast<int64_t>(features::kMaxNavigationCacheCapacity.Get());
   for (int64_t next_id = nav_id + 1; next_id <= nav_id + max_capacity;
        ++next_id) {
     service_->AddCriticalActionWithNavigationId(other_entry, next_id);
@@ -953,7 +955,8 @@ TEST_F(CriticalActionServiceTest,
   service_->AddCriticalActionWithNavigationId(other_entry, nav_id_2);
 
   // Add more entries until capacity is exceeded by 1.
-  const int max_capacity = features::kMaxNavigationCacheCapacity.Get();
+  const int64_t max_capacity =
+      static_cast<int64_t>(features::kMaxNavigationCacheCapacity.Get());
   for (int64_t next_id = lru_nav_id + 1;
        next_id < lru_nav_id + 1 + (max_capacity - 2); ++next_id) {
     service_->AddCriticalActionWithNavigationId(other_entry, next_id);
@@ -965,6 +968,216 @@ TEST_F(CriticalActionServiceTest,
   histogram_tester.ExpectBucketCount(
       "CriticalActions.VisitIdResolutionOutcome.Autofill",
       VisitIdResolutionOutcome::kEvictedCapacityExceeded, 0);
+}
+
+// Sets every cache capacity to 0, which must fall back to each parameter's
+// default capacity. Negative values are covered by
+// `CriticalActionsFeaturesTest.NegativeCacheCapacitiesFallBackToDefault`, as
+// `base::FeatureParam<size_t>` already resolves them to the default. Enables
+// action-level chat linkouts so that the anchor cache is exercised.
+class CriticalActionServiceZeroCacheCapacityTest
+    : public CriticalActionServiceTest {
+ public:
+  CriticalActionServiceZeroCacheCapacityTest()
+      : CriticalActionServiceTest(base::FieldTrialParams{
+            {"max_navigation_cache_capacity", "0"},
+            {"max_visit_to_actions_cache_capacity", "0"},
+            {"max_task_to_conversation_cache_capacity", "0"},
+            {"max_task_to_critical_action_ids_cache_capacity", "0"},
+            {"max_task_to_anchor_cache_capacity", "0"},
+            {"enable_action_level_chat_linkouts", "true"},
+        }) {}
+};
+
+// Covers Put() in AddCriticalActionWithNavigationId().
+TEST_F(CriticalActionServiceZeroCacheCapacityTest,
+       ActionLoggedBeforeVisitIsResolved) {
+  base::HistogramTester histogram_tester;
+  constexpr int64_t kNavId = 1;
+  constexpr int64_t kVisitId = 10;
+  CriticalActionEntry entry = CreateDefaultEntry();
+
+  service_->AddCriticalActionWithNavigationId(entry, kNavId);
+  NotifyVisit(kNavId, kVisitId, kNewChain);
+
+  std::optional<CriticalActionEntry> retrieved =
+      GetCriticalActionSync(entry.critical_action_id);
+  ASSERT_TRUE(retrieved.has_value());
+  EXPECT_EQ(retrieved->visit_id, kVisitId);
+  histogram_tester.ExpectUniqueSample(
+      "CriticalActions.VisitIdResolutionOutcome.Actor",
+      VisitIdResolutionOutcome::kSuccess, 1);
+}
+
+// Covers Put() in OnURLVisitedWithNavigationId().
+TEST_F(CriticalActionServiceZeroCacheCapacityTest,
+       ActionLoggedAfterVisitIsResolved) {
+  base::HistogramTester histogram_tester;
+  constexpr int64_t kNavId = 1;
+  constexpr int64_t kVisitId = 10;
+  CriticalActionEntry entry = CreateDefaultEntry();
+
+  NotifyVisit(kNavId, kVisitId, kNewChain);
+  service_->AddCriticalActionWithNavigationId(entry, kNavId);
+
+  std::optional<CriticalActionEntry> retrieved =
+      GetCriticalActionSync(entry.critical_action_id);
+  ASSERT_TRUE(retrieved.has_value());
+  EXPECT_EQ(retrieved->visit_id, kVisitId);
+  histogram_tester.ExpectUniqueSample(
+      "CriticalActions.VisitIdResolutionOutcome.Actor",
+      VisitIdResolutionOutcome::kSuccess, 1);
+}
+
+// Verifies `navigation_cache_` falls back to its default capacity: filling it
+// to `default_value` does not evict, and adding one more evicts the oldest.
+TEST_F(CriticalActionServiceZeroCacheCapacityTest,
+       NavigationCacheFallsBackToDefaultCapacity) {
+  base::HistogramTester histogram_tester;
+  const int64_t default_capacity =
+      static_cast<int64_t>(features::kMaxNavigationCacheCapacity.default_value);
+
+  service_->AddCriticalActionWithNavigationId(
+      CreateDefaultEntry(ActionType::kFormFill, ActionSource::kPasswordManager),
+      /*navigation_id=*/1);
+  for (int64_t nav_id = 2; nav_id <= default_capacity; ++nav_id) {
+    service_->AddCriticalActionWithNavigationId(
+        CreateDefaultEntry(ActionType::kFormFill, ActionSource::kAutofill),
+        nav_id);
+  }
+  histogram_tester.ExpectTotalCount(
+      "CriticalActions.VisitIdResolutionOutcome.PasswordManager", 0);
+
+  service_->AddCriticalActionWithNavigationId(
+      CreateDefaultEntry(ActionType::kFormFill, ActionSource::kAutofill),
+      default_capacity + 1);
+  histogram_tester.ExpectUniqueSample(
+      "CriticalActions.VisitIdResolutionOutcome.PasswordManager",
+      VisitIdResolutionOutcome::kEvictedCapacityExceeded, 1);
+  histogram_tester.ExpectTotalCount(
+      "CriticalActions.VisitIdResolutionOutcome.Autofill", 0);
+}
+
+// Verifies `redirect_metrics_recorder_` falls back to its default capacity.
+TEST_F(CriticalActionServiceZeroCacheCapacityTest,
+       RedirectMetricsRecorderFallsBackToDefaultCapacity) {
+  base::HistogramTester histogram_tester;
+  constexpr int64_t kNavId = 1;
+  constexpr int64_t kFirstVisitId = 10;
+  const int64_t default_capacity = static_cast<int64_t>(
+      features::kMaxVisitToActionsCacheCapacity.default_value);
+
+  // Fill the recorder cache to capacity + 1, evicting `kFirstVisitId` while
+  // keeping `kFirstVisitId + 1` as the oldest surviving entry.
+  for (int64_t i = 0; i <= default_capacity; ++i) {
+    NotifyVisit(kNavId, kFirstVisitId + i, kNewChain);
+    service_->AddCriticalActionWithNavigationId(CreateDefaultEntry(), kNavId);
+  }
+
+  NotifyVisit(kNavId, kFirstVisitId + default_capacity + 1,
+              kServerRedirectChainEnd, /*referring_visit=*/kFirstVisitId);
+  histogram_tester.ExpectTotalCount(kServerInRedirectActor, 0);
+
+  NotifyVisit(kNavId, kFirstVisitId + default_capacity + 2,
+              kServerRedirectChainEnd, /*referring_visit=*/kFirstVisitId + 1);
+  histogram_tester.ExpectUniqueSample(kServerInRedirectActor,
+                                      ActionType::kFormFill, 1);
+}
+
+// Verifies `task_to_conversation_cache_` falls back to its default capacity.
+TEST_F(CriticalActionServiceZeroCacheCapacityTest,
+       TaskToConversationCacheFallsBackToDefaultCapacity) {
+  const size_t default_capacity =
+      features::kMaxTaskToConversationCacheCapacity.default_value;
+  for (size_t i = 0; i <= default_capacity; ++i) {
+    service_->SetCriticalActionsConversationId(
+        {base::StrCat({"conv_task_", base::NumberToString(i)})},
+        base::StrCat({"conv_", base::NumberToString(i)}));
+  }
+
+  CriticalActionEntry evicted = CreateDefaultEntry();
+  evicted.actor_task_id = "conv_task_0";
+  service_->AddCriticalAction(evicted);
+
+  CriticalActionEntry retained = CreateDefaultEntry();
+  retained.actor_task_id = "conv_task_1";
+  service_->AddCriticalAction(retained);
+
+  std::optional<CriticalActionEntry> retrieved_evicted =
+      GetCriticalActionSync(evicted.critical_action_id);
+  ASSERT_TRUE(retrieved_evicted.has_value());
+  EXPECT_EQ(retrieved_evicted->conversation_id, "");
+
+  std::optional<CriticalActionEntry> retrieved_retained =
+      GetCriticalActionSync(retained.critical_action_id);
+  ASSERT_TRUE(retrieved_retained.has_value());
+  EXPECT_EQ(retrieved_retained->conversation_id, "conv_1");
+}
+
+// Verifies `task_to_anchor_cache_` falls back to its default capacity.
+TEST_F(CriticalActionServiceZeroCacheCapacityTest,
+       TaskToAnchorCacheFallsBackToDefaultCapacity) {
+  const size_t default_capacity =
+      features::kMaxTaskToAnchorCacheCapacity.default_value;
+  for (size_t i = 0; i <= default_capacity; ++i) {
+    service_->SetActorTaskConversationAnchorId(
+        base::StrCat({"anchor_task_", base::NumberToString(i)}),
+        base::StrCat({"anchor_", base::NumberToString(i)}));
+  }
+
+  CriticalActionEntry evicted = CreateDefaultEntry();
+  evicted.actor_task_id = "anchor_task_0";
+  service_->AddCriticalAction(evicted);
+
+  CriticalActionEntry retained = CreateDefaultEntry();
+  retained.actor_task_id = "anchor_task_1";
+  service_->AddCriticalAction(retained);
+
+  std::optional<CriticalActionEntry> retrieved_evicted =
+      GetCriticalActionSync(evicted.critical_action_id);
+  ASSERT_TRUE(retrieved_evicted.has_value());
+  EXPECT_EQ(retrieved_evicted->conversation_anchor_id, "");
+
+  std::optional<CriticalActionEntry> retrieved_retained =
+      GetCriticalActionSync(retained.critical_action_id);
+  ASSERT_TRUE(retrieved_retained.has_value());
+  EXPECT_EQ(retrieved_retained->conversation_anchor_id, "anchor_1");
+}
+
+// Verifies `task_to_critical_action_ids_cache_` falls back to its default
+// capacity.
+TEST_F(CriticalActionServiceZeroCacheCapacityTest,
+       TaskToCriticalActionIdsCacheFallsBackToDefaultCapacity) {
+  base::HistogramTester histogram_tester;
+  const size_t default_capacity =
+      features::kMaxTaskToCriticalActionIdsCacheCapacity.default_value;
+
+  for (size_t i = 0; i < default_capacity; ++i) {
+    CriticalActionEntry entry = CreateDefaultEntry();
+    entry.actor_task_id =
+        base::StrCat({"deferred_task_", base::NumberToString(i)});
+    service_->AddCriticalAction(entry);
+  }
+  histogram_tester.ExpectBucketCount(
+      "CriticalActions.ConversationIdDeferredResolutionOutcome.Actor",
+      ConversationIdDeferredResolutionOutcome::kEvictedCapacityExceeded, 0);
+
+  CriticalActionEntry overflow_entry = CreateDefaultEntry();
+  overflow_entry.actor_task_id =
+      base::StrCat({"deferred_task_", base::NumberToString(default_capacity)});
+  service_->AddCriticalAction(overflow_entry);
+  histogram_tester.ExpectBucketCount(
+      "CriticalActions.ConversationIdDeferredResolutionOutcome.Actor",
+      ConversationIdDeferredResolutionOutcome::kEvictedCapacityExceeded, 1);
+
+  // Only `deferred_task_1` is still cached: `deferred_task_0` was evicted.
+  // Checks the histogram rather than reading the entry back, which would wait
+  // for all of the above writes to the database.
+  service_->SetCriticalActionsConversationId(
+      {"deferred_task_0", "deferred_task_1"}, "backfilled_conv");
+  histogram_tester.ExpectBucketCount(
+      "CriticalActions.ConversationIdDeferredResolutionOutcome.Actor",
+      ConversationIdDeferredResolutionOutcome::kBackfilled, 1);
 }
 
 TEST_F(CriticalActionServiceTest, EventLoggedHistogramEmitted) {
@@ -1322,9 +1535,9 @@ TEST_F(CriticalActionServiceTest,
        ConversationIdResolutionOutcomeEvictedCapacityExceeded) {
   base::HistogramTester histogram_tester;
 
-  const int max_capacity =
+  const size_t max_capacity =
       features::kMaxTaskToCriticalActionIdsCacheCapacity.Get();
-  for (int i = 0; i <= max_capacity; ++i) {
+  for (size_t i = 0; i <= max_capacity; ++i) {
     CriticalActionEntry entry = CreateDefaultEntry();
     entry.actor_task_id = base::StrCat({"task_", base::NumberToString(i)});
     service_->AddCriticalAction(entry);
@@ -1998,7 +2211,8 @@ TEST_F(CriticalActionServiceObserverTest, DoesNotNotifyAgainWhenEntryEvicted) {
   // Add entries for other navigations until `kNavId` is evicted.
   const CriticalActionEntry other_entry =
       CreateDefaultEntry(ActionType::kFormFill, ActionSource::kAutofill);
-  const int max_capacity = features::kMaxNavigationCacheCapacity.Get();
+  const int64_t max_capacity =
+      static_cast<int64_t>(features::kMaxNavigationCacheCapacity.Get());
   for (int64_t next_id = kNavId + 1; next_id <= kNavId + max_capacity;
        ++next_id) {
     service_->AddCriticalActionWithNavigationId(other_entry, next_id);

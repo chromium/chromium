@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/containers/flat_set.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/strcat.h"
@@ -36,7 +37,9 @@ bool IsServerRedirect(ui::PageTransition transition) {
 CriticalActionRedirectMetricsRecorder::CriticalActionRedirectMetricsRecorder(
     size_t cache_capacity)
     : visits_to_actions_cache_(cache_capacity),
-      visit_redirect_types_(cache_capacity) {}
+      visit_redirect_types_(cache_capacity) {
+  CHECK_GT(cache_capacity, 0u);
+}
 
 CriticalActionRedirectMetricsRecorder::
     ~CriticalActionRedirectMetricsRecorder() = default;
@@ -88,6 +91,8 @@ void CriticalActionRedirectMetricsRecorder::OnActionResolvedToVisit(
   auto it = visits_to_actions_cache_.Get(visit_id);
   if (it == visits_to_actions_cache_.end()) {
     it = visits_to_actions_cache_.Put(visit_id, std::vector<VisitAction>());
+    // Put() fails only for a max size of 0, which the constructor rules out.
+    CHECK(it != visits_to_actions_cache_.end());
   }
   it->second.push_back(VisitAction{source, action_type});
 }

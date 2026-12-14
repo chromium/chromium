@@ -26,7 +26,7 @@ TEST(CriticalActionsFeaturesTest, DefaultParamsWhenFeatureEnabled) {
   EXPECT_FALSE(kEnableActionLevelChatLinkouts.Get());
   EXPECT_TRUE(IsChatLinkoutsEnabled());
   EXPECT_FALSE(IsActionLevelChatLinkoutsEnabled());
-  EXPECT_EQ(kMaxTaskToAnchorCacheCapacity.Get(), 200);
+  EXPECT_EQ(kMaxTaskToAnchorCacheCapacity.Get(), 200u);
   EXPECT_EQ(kMaxPendingDeletions.Get(), 100);
   EXPECT_EQ(kMaxPendingVisitIds.Get(), 100'000);
 }
@@ -58,7 +58,29 @@ TEST(CriticalActionsFeaturesTest, MaxTaskToAnchorCacheCapacityOverride) {
   feature_list.InitAndEnableFeatureWithParameters(
       kCriticalActionHistory, {{"max_task_to_anchor_cache_capacity", "500"}});
 
-  EXPECT_EQ(kMaxTaskToAnchorCacheCapacity.Get(), 500);
+  EXPECT_EQ(kMaxTaskToAnchorCacheCapacity.Get(), 500u);
+}
+
+TEST(CriticalActionsFeaturesTest, NegativeCacheCapacitiesFallBackToDefault) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      kCriticalActionHistory,
+      {{"max_navigation_cache_capacity", "-1"},
+       {"max_visit_to_actions_cache_capacity", "-1"},
+       {"max_task_to_conversation_cache_capacity", "-1"},
+       {"max_task_to_critical_action_ids_cache_capacity", "-1"},
+       {"max_task_to_anchor_cache_capacity", "-1"}});
+
+  EXPECT_EQ(kMaxNavigationCacheCapacity.Get(),
+            kMaxNavigationCacheCapacity.default_value);
+  EXPECT_EQ(kMaxVisitToActionsCacheCapacity.Get(),
+            kMaxVisitToActionsCacheCapacity.default_value);
+  EXPECT_EQ(kMaxTaskToConversationCacheCapacity.Get(),
+            kMaxTaskToConversationCacheCapacity.default_value);
+  EXPECT_EQ(kMaxTaskToCriticalActionIdsCacheCapacity.Get(),
+            kMaxTaskToCriticalActionIdsCacheCapacity.default_value);
+  EXPECT_EQ(kMaxTaskToAnchorCacheCapacity.Get(),
+            kMaxTaskToAnchorCacheCapacity.default_value);
 }
 
 TEST(CriticalActionsFeaturesTest, MaxPendingDeletionsOverride) {

@@ -8,6 +8,7 @@
 #include <cstdint>
 
 #include "base/containers/flat_set.h"
+#include "base/test/gtest_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "components/critical_actions/core/browser/critical_action_types.h"
 #include "components/history/core/browser/history_types.h"
@@ -202,6 +203,11 @@ TEST_F(CriticalActionRedirectMetricsRecorderTest,
                                        ActionType::kDownload, 1);
   histogram_tester_.ExpectUniqueSample(kServerInRedirectActor,
                                        ActionType::kSettingChange, 1);
+}
+
+TEST(CriticalActionRedirectMetricsRecorderDeathTest, ZeroCapacityCrashes) {
+  EXPECT_CHECK_DEATH(
+      CriticalActionRedirectMetricsRecorder(/*cache_capacity=*/0));
 }
 
 }  // namespace
