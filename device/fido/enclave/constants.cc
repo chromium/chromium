@@ -22,6 +22,11 @@ constexpr char kEnclaveUrl[] = "wss://enclave.ua5v.com/enclave";
 // The name of the commandline flag that allows to specify the enclave URL.
 constexpr char kEnclaveUrlSwitch[] = "enclave-url";
 
+// Use the local test service's public key instead of the production enclave
+// public key.
+constexpr char kEnclaveUseLocalPublicKeySwitch[] =
+    "enclave-use-local-public-key";
+
 // This is the public key of the `cloud_authenticator_test_service` that
 // can be built in the Chromium source tree.
 constexpr std::array<uint8_t, device::kP256X962Length> kLocalPublicKey = {
@@ -57,11 +62,12 @@ EnclaveIdentity GetEnclaveIdentity() {
     GURL enclave_url(command_line->GetSwitchValueASCII(kEnclaveUrlSwitch));
     CHECK(enclave_url.is_valid());
     ret.url = std::move(enclave_url);
-    ret.public_key = kLocalPublicKey;
   } else {
     ret.url = GURL(kEnclaveUrl);
-    ret.public_key = kProdPublicKey;
   }
+  ret.public_key = command_line->HasSwitch(kEnclaveUseLocalPublicKeySwitch)
+                       ? kLocalPublicKey
+                       : kProdPublicKey;
   return ret;
 }
 
