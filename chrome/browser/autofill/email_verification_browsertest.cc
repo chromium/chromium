@@ -3,6 +3,8 @@
 // found in the LICENSE file.
 
 #include <optional>
+#include <string>
+#include <vector>
 
 #include "base/command_line.h"
 #include "base/test/gmock_callback_support.h"
@@ -52,7 +54,10 @@ class MockEmailVerifier : public content::webid::EmailVerifier {
  public:
   MOCK_METHOD(void,
               CheckIfVerifiable,
-              (const std::string&, base::OnceClosure, IsVerifiableCallback),
+              (const std::string&,
+               std::optional<std::vector<std::string>>,
+               base::OnceClosure,
+               IsVerifiableCallback),
               (override));
   MOCK_METHOD(void,
               Verify,
@@ -229,8 +234,9 @@ IN_PROC_BROWSER_TEST_F(EmailVerificationBrowserTest, FullFlowRendererStorage) {
   result.issuance_endpoint = GURL("https://example.com/issuance");
   result.signing_alg = "RS256";
 
-  EXPECT_CALL(*verifier_ptr, CheckIfVerifiable("test@example.com", _, _))
-      .WillOnce(RunOnceCallback<2>(
+  EXPECT_CALL(*verifier_ptr, CheckIfVerifiable("test@example.com",
+                                               testing::Eq(std::nullopt), _, _))
+      .WillOnce(RunOnceCallback<3>(
           result, blink::mojom::EmailVerificationRequestResult::kSuccess,
           base::Milliseconds(100)));
 
@@ -332,8 +338,9 @@ IN_PROC_BROWSER_TEST_F(EmailVerificationBrowserTest,
 
   testing::InSequence s;
 
-  EXPECT_CALL(*verifier_ptr, CheckIfVerifiable("test@example.com", _, _))
-      .WillOnce(RunOnceCallback<2>(
+  EXPECT_CALL(*verifier_ptr, CheckIfVerifiable("test@example.com",
+                                               testing::Eq(std::nullopt), _, _))
+      .WillOnce(RunOnceCallback<3>(
           result1, blink::mojom::EmailVerificationRequestResult::kSuccess,
           base::Milliseconds(100)));
 
@@ -389,8 +396,9 @@ IN_PROC_BROWSER_TEST_F(EmailVerificationBrowserTest,
   // 3. Simulate selecting a different value (triggers second Verify).
   base::RunLoop popup_run_loop2;
 
-  EXPECT_CALL(*verifier_ptr, CheckIfVerifiable("other@example.com", _, _))
-      .WillOnce(RunOnceCallback<2>(
+  EXPECT_CALL(*verifier_ptr, CheckIfVerifiable("other@example.com",
+                                               testing::Eq(std::nullopt), _, _))
+      .WillOnce(RunOnceCallback<3>(
           result2, blink::mojom::EmailVerificationRequestResult::kSuccess,
           base::Milliseconds(100)));
 
@@ -466,8 +474,9 @@ IN_PROC_BROWSER_TEST_F(EmailVerificationBrowserTest, FullFlowAutocomplete) {
   result.issuance_endpoint = GURL("https://example.com/issuance");
   result.signing_alg = "RS256";
 
-  EXPECT_CALL(*verifier_ptr, CheckIfVerifiable("test@example.com", _, _))
-      .WillOnce(RunOnceCallback<2>(
+  EXPECT_CALL(*verifier_ptr, CheckIfVerifiable("test@example.com",
+                                               testing::Eq(std::nullopt), _, _))
+      .WillOnce(RunOnceCallback<3>(
           result, blink::mojom::EmailVerificationRequestResult::kSuccess,
           base::Milliseconds(100)));
 
@@ -568,8 +577,9 @@ IN_PROC_BROWSER_TEST_F(EmailVerificationBrowserTest,
   result.issuance_endpoint = GURL("https://example.com/issuance");
   result.signing_alg = "RS256";
 
-  EXPECT_CALL(*verifier_ptr, CheckIfVerifiable("test@example.com", _, _))
-      .WillOnce(RunOnceCallback<2>(
+  EXPECT_CALL(*verifier_ptr, CheckIfVerifiable("test@example.com",
+                                               testing::Eq(std::nullopt), _, _))
+      .WillOnce(RunOnceCallback<3>(
           result, blink::mojom::EmailVerificationRequestResult::kSuccess,
           base::Milliseconds(100)));
 
@@ -652,8 +662,9 @@ IN_PROC_BROWSER_TEST_F(EmailVerificationBrowserTest,
   result.issuance_endpoint = GURL("https://example.com/issuance");
   result.signing_alg = "RS256";
 
-  EXPECT_CALL(*verifier_ptr, CheckIfVerifiable("test@example.com", _, _))
-      .WillOnce(RunOnceCallback<2>(
+  EXPECT_CALL(*verifier_ptr, CheckIfVerifiable("test@example.com",
+                                               testing::Eq(std::nullopt), _, _))
+      .WillOnce(RunOnceCallback<3>(
           result, blink::mojom::EmailVerificationRequestResult::kSuccess,
           base::Milliseconds(100)));
 
@@ -720,8 +731,9 @@ IN_PROC_BROWSER_TEST_F(EmailVerificationBrowserTest,
   result.issuance_endpoint = GURL("https://example.com/issuance");
   result.signing_alg = "RS256";
 
-  EXPECT_CALL(*verifier_ptr, CheckIfVerifiable("test@example.com", _, _))
-      .WillOnce(RunOnceCallback<2>(
+  EXPECT_CALL(*verifier_ptr, CheckIfVerifiable("test@example.com",
+                                               testing::Eq(std::nullopt), _, _))
+      .WillOnce(RunOnceCallback<3>(
           result, blink::mojom::EmailVerificationRequestResult::kSuccess,
           base::Milliseconds(100)));
 

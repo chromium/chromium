@@ -5,7 +5,9 @@
 #ifndef CONTENT_PUBLIC_BROWSER_WEBID_EMAIL_VERIFIER_H_
 #define CONTENT_PUBLIC_BROWSER_WEBID_EMAIL_VERIFIER_H_
 
+#include <optional>
 #include <string>
+#include <vector>
 
 #include "base/functional/callback.h"
 #include "base/supports_user_data.h"
@@ -73,6 +75,8 @@ class EmailVerifier : public base::SupportsUserData::Data {
   // .well-known fetches and the accounts list fetch) to confirm that:
   //   1) The email domain supports EVP.
   //   2) The user is actively logged into that issuer.
+  //   3) The browser, the issuer, and (if provided) the relying party share a
+  //      signing algorithm, which is returned in `Result::signing_alg`.
   //
   // Embedders MUST call this before showing a permission prompt to ensure
   // the browser only requests permission for flows it is confident it can
@@ -82,13 +86,20 @@ class EmailVerifier : public base::SupportsUserData::Data {
   // before well-known and account metadata fetches begin.
   // `is_verifiable_duration` measures the elapsed time from when
   // `CheckIfVerifiable()` was initiated until discovery completed or failed.
+  // `relying_party_accepted_algs` is the list of fully-specified signing
+  // algorithms (RFC 9864) accepted by the relying party, or `std::nullopt` if
+  // omitted (no RP-side algorithm restriction). Entries not supported by the
+  // browser are ignored, so an explicit empty list or a list containing only
+  // unsupported entries fails algorithm negotiation.
   using IsVerifiableCallback = base::OnceCallback<void(
       std::optional<Result> result,
       blink::mojom::EmailVerificationRequestResult status,
       base::TimeDelta is_verifiable_duration)>;
-  virtual void CheckIfVerifiable(const std::string& email,
-                                 base::OnceClosure on_dns_resolved_callback,
-                                 IsVerifiableCallback callback) = 0;
+  virtual void CheckIfVerifiable(
+      const std::string& email,
+      std::optional<std::vector<std::string>> relying_party_accepted_algs,
+      base::OnceClosure on_dns_resolved_callback,
+      IsVerifiableCallback callback) = 0;
 
   // Phase 2: Post-Prompt Execution
   // Generates and fetches the signed cryptographic verification token.

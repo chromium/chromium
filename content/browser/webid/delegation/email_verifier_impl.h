@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "base/containers/flat_set.h"
 #include "base/containers/unique_ptr_adapters.h"
@@ -46,9 +47,11 @@ class CONTENT_EXPORT EmailVerifierImpl : public EmailVerifier {
   EmailVerifierImpl& operator=(const EmailVerifierImpl&) = delete;
 
   // EmailVerifier:
-  void CheckIfVerifiable(const std::string& email,
-                         base::OnceClosure on_dns_resolved_callback,
-                         IsVerifiableCallback callback) override;
+  void CheckIfVerifiable(
+      const std::string& email,
+      std::optional<std::vector<std::string>> relying_party_accepted_algs,
+      base::OnceClosure on_dns_resolved_callback,
+      IsVerifiableCallback callback) override;
   void Verify(const Result& result,
               const std::string& nonce,
               OnEmailVerifiedCallback callback) override;

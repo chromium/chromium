@@ -5754,7 +5754,8 @@ class ConnectionAllowlistEmailVerificationTest
         future;
     webid::EmailVerifier::GetOrCreateForFrame(
         shell()->web_contents()->GetPrimaryMainFrame())
-        ->CheckIfVerifiable(email, base::DoNothing(), future.GetCallback());
+        ->CheckIfVerifiable(email, /*relying_party_accepted_algs=*/std::nullopt,
+                            base::DoNothing(), future.GetCallback());
     return future.Get<0>();
   }
 
@@ -5922,8 +5923,9 @@ IN_PROC_BROWSER_TEST_F(ConnectionAllowlistEmailVerificationTest,
       future;
   webid::EmailVerifier::GetOrCreateForFrame(
       shell()->web_contents()->GetPrimaryMainFrame())
-      ->CheckIfVerifiable("jane@example.com", base::DoNothing(),
-                          future.GetCallback());
+      ->CheckIfVerifiable("jane@example.com",
+                          /*relying_party_accepted_algs=*/std::nullopt,
+                          base::DoNothing(), future.GetCallback());
 
   // Redirect the request from `kDnsPath` to "/another/dns".
   controllable_response.WaitForRequest();
@@ -5989,8 +5991,9 @@ IN_PROC_BROWSER_TEST_F(ConnectionAllowlistEmailVerificationTest,
   base::HistogramTester histogram_tester;
   webid::EmailVerifier::GetOrCreateForFrame(
       shell()->web_contents()->GetPrimaryMainFrame())
-      ->CheckIfVerifiable("jane@example.com", base::DoNothing(),
-                          future.GetCallback());
+      ->CheckIfVerifiable("jane@example.com",
+                          /*relying_party_accepted_algs=*/std::nullopt,
+                          base::DoNothing(), future.GetCallback());
 
   // Redirect the request from `kDnsPath` to "/another/dns".
   controllable_response.WaitForRequest();

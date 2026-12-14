@@ -4,6 +4,7 @@
 
 #include "components/autofill/content/browser/integrators/email_verifier/email_verifier_delegate.h"
 
+#include <optional>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -878,7 +879,7 @@ void EmailVerifierDelegate::TriggerVerification(AutofillManager& manager,
   // needed in EmailVerifier::CheckIfVerifiable now that in-element indicators
   // are removed.
   verifier->CheckIfVerifiable(
-      email, base::DoNothing(),
+      email, /*relying_party_accepted_algs=*/std::nullopt, base::DoNothing(),
       base::BindOnce(&EmailVerifierDelegate::OnIsVerifiable,
                      weak_ptr_factory_.GetWeakPtr(), manager.GetWeakPtr(),
                      email_field_id, request_id, email_field_bounds,
