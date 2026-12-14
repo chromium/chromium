@@ -23,7 +23,9 @@
 #include "ui/base/l10n/l10n_util_mac.h"
 #include "ui/base/models/image_model.h"
 #include "ui/base/models/menu_model.h"
+#include "ui/base/scoped_time.h"
 #include "ui/base/themed_vector_icon.h"
+#import "ui/events/cocoa/cocoa_event_utils.h"
 #import "ui/events/event_utils.h"
 #include "ui/gfx/apple/owned_objc.h"
 #include "ui/gfx/font_list.h"
@@ -476,8 +478,11 @@ void CreateSharedIndentsForMenu(NSMenu* menu) {
     ui::ElementTrackerMac::GetInstance()->NotifyMenuItemActivated(menuItem.menu,
                                                                   identifier);
   }
-  model->ActivatedAt(modelIndex, ui::EventFlagsFromNative(
-                                     ui::OwnedNSEvent(NSApp.currentEvent)));
+  NSEvent* current_event = NSApp.currentEvent;
+  ui::ScopedTime scoped_event_time(ui::kInputEventTime,
+                                   ui::EventTimeFromNSEvent(current_event));
+  model->ActivatedAt(modelIndex,
+                     ui::EventFlagsFromNative(ui::OwnedNSEvent(current_event)));
   // Note: |self| may be destroyed by the call to ActivatedAt().
 }
 

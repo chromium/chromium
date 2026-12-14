@@ -10,6 +10,7 @@
 #include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/time/time.h"
 #include "chrome/browser/command_observer.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/views/frame/browser_native_widget.h"
@@ -135,6 +136,11 @@ class BrowserNativeWidgetMac : public views::NativeWidgetMac,
 
   std::optional<SkColor> last_theme_color_;
   std::optional<bool> last_is_vertical_tabs_;
+  // Carries the validated key timestamp across HandleKeyboardEvent() ->
+  // RedispatchKeyEvent() -> ExecuteCommand() (std::nullopt outside redispatch
+  // so ExecuteCommand() falls back to [NSApp currentEvent] for in-process
+  // windows).
+  std::optional<base::TimeTicks> redispatched_event_time_;
   bool has_multiple_profiles_open_ = false;
   bool last_is_glass_eligible_ = false;
   bool is_window_live_resizing_ = false;
@@ -149,6 +155,10 @@ class BrowserNativeWidgetMac : public views::NativeWidgetMac,
   // invalidates, so a glass eligibility change does not cancel the
   // first-frame callback that ends the input-context deferral.
   base::WeakPtrFactory<BrowserNativeWidgetMac> input_context_weak_ptr_factory_{
+      this};
+  // Never invalidated early; tracks `this` lifetime across
+  // HandleKeyboardEvent()'s synchronous RedispatchKeyEvent() call.
+  base::WeakPtrFactory<BrowserNativeWidgetMac> redispatch_weak_ptr_factory_{
       this};
   base::WeakPtrFactory<BrowserNativeWidgetMac> weak_ptr_factory_{this};
 };

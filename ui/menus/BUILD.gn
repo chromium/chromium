@@ -39,7 +39,10 @@ component("menus") {
 
   if (is_mac) {
     public_deps += [ "//ui/strings:ui_strings_grit" ]
-    deps = [ "//ui/gfx:native_ui_types" ]
+    deps = [
+      "//ui/events",
+      "//ui/gfx:native_ui_types",
+    ]
     frameworks = [
       "Accelerate.framework",
       "AppKit.framework",

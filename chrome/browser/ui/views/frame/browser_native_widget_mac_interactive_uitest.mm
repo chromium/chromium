@@ -6,13 +6,17 @@
 
 #import <Cocoa/Cocoa.h>
 
+#include "base/apple/scoped_objc_class_swizzler.h"
 #include "base/i18n/test/scoped_rtl_for_testing.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
+#include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/profiles/profile_test_util.h"
 #include "chrome/browser/ui/browser_commands.h"
@@ -30,6 +34,7 @@
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/browser_widget.h"
 #include "chrome/browser/ui/views/location_bar/location_bar_view.h"
+#include "chrome/browser/ui/waap/initial_webui_window_metrics_manager.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/in_process_browser_test.h"
@@ -47,6 +52,7 @@
 #include "ui/color/color_provider.h"
 #include "ui/compositor/compositor.h"
 #include "ui/compositor/layer.h"
+#include "ui/events/base_event_utils.h"
 #include "ui/views/cocoa/native_widget_mac_ns_window_host.h"
 #include "ui/views/widget/native_widget_mac.h"
 #include "url/gurl.h"
@@ -152,6 +158,156 @@ IN_PROC_BROWSER_TEST_F(BrowserNativeWidgetMacInteractiveTest,
   EXPECT_TRUE([child_window performKeyEquivalent:cmd_event(@"l", kKeyCodeL)]);
   EXPECT_TRUE(spy.receivedKeyEquivalent);
   EXPECT_EQ(2, tabs->count());
+}
+
+namespace {
+
+NSEvent* g_mock_current_event_for_command_dispatch = nil;
+
+}  // namespace
+
+@interface NSApplication (BrowserNativeWidgetMacCurrentEventTesting)
+- (NSEvent*)test_currentEventForCommandDispatch;
+@end
+
+@implementation NSApplication (BrowserNativeWidgetMacCurrentEventTesting)
+- (NSEvent*)test_currentEventForCommandDispatch {
+  return g_mock_current_event_for_command_dispatch;
+}
+@end
+
+namespace {
+
+class ScopedMockCurrentEvent {
+ public:
+  explicit ScopedMockCurrentEvent(NSEvent* event)
+      : swizzler_([NSApplication class],
+                  @selector(currentEvent),
+                  @selector(test_currentEventForCommandDispatch)) {
+    g_mock_current_event_for_command_dispatch = event;
+  }
+
+  ~ScopedMockCurrentEvent() { g_mock_current_event_for_command_dispatch = nil; }
+
+ private:
+  base::apple::ScopedObjCClassSwizzler swizzler_;
+};
+
+NSEvent* MakeKeyEvent(NSWindow* ns_window,
+                      NSEventModifierFlags modifier_flags,
+                      double timestamp_seconds,
+                      NSString* characters_ignoring_modifiers) {
+  constexpr unsigned short kKeyCodeN = 45;
+  return [NSEvent keyEventWithType:NSEventTypeKeyDown
+                          location:NSZeroPoint
+                     modifierFlags:modifier_flags
+                         timestamp:timestamp_seconds
+                      windowNumber:ns_window.windowNumber
+                           context:nil
+                        characters:@"n"
+       charactersIgnoringModifiers:characters_ignoring_modifiers
+                         isARepeat:NO
+                           keyCode:kKeyCodeN];
+}
+
+template <typename TriggerFn>
+base::TimeTicks RunAndGetTriggerTime(TriggerFn&& trigger_fn,
+                                     bool expect_incognito = false) {
+  ui_test_utils::BrowserCreatedObserver browser_created_observer;
+  trigger_fn();
+  BrowserWindowInterface* new_browser = browser_created_observer.Wait();
+  EXPECT_TRUE(new_browser);
+  if (!new_browser) {
+    return base::TimeTicks();
+  }
+  EXPECT_EQ(expect_incognito, new_browser->GetProfile()->IsIncognitoProfile());
+  auto* manager = InitialWebUIWindowMetricsManager::From(new_browser);
+  EXPECT_TRUE(manager);
+  return manager ? manager->GetTriggerTimeForTesting() : base::TimeTicks();
+}
+
+NSWindow* GetActiveNSWindow(BrowserWindowInterface* browser) {
+  EXPECT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser));
+  return BrowserView::GetBrowserViewForBrowser(browser)
+      ->GetWidget()
+      ->GetNativeWindow()
+      .GetNativeNSWindow();
+}
+
+base::TimeTicks PerformKeyEquivalentAndGetTriggerTime(
+    BrowserWindowInterface* browser,
+    NSEventModifierFlags modifier_flags,
+    double timestamp_seconds,
+    NSString* characters_ignoring_modifiers,
+    bool expect_incognito = false) {
+  NSWindow* ns_window = GetActiveNSWindow(browser);
+  NSEvent* event = MakeKeyEvent(ns_window, modifier_flags, timestamp_seconds,
+                                characters_ignoring_modifiers);
+  return RunAndGetTriggerTime(
+      [&]() {
+        ScopedMockCurrentEvent mock_event(event);
+        EXPECT_TRUE([ns_window performKeyEquivalent:event]);
+      },
+      expect_incognito);
+}
+
+}  // namespace
+
+IN_PROC_BROWSER_TEST_F(BrowserNativeWidgetMacInteractiveTest,
+                       CmdNWithTimestampSetsTriggerTime) {
+  const double timestamp_seconds = ui::EventTimeStampToSeconds(
+      base::TimeTicks::Now() - base::Milliseconds(25));
+  EXPECT_EQ(
+      ui::EventTimeStampFromSeconds(timestamp_seconds),
+      PerformKeyEquivalentAndGetTriggerTime(
+          browser(), NSEventModifierFlagCommand, timestamp_seconds, @"n"));
+}
+
+IN_PROC_BROWSER_TEST_F(BrowserNativeWidgetMacInteractiveTest,
+                       CmdShiftNWithTimestampSetsTriggerTime) {
+  const double timestamp_seconds = ui::EventTimeStampToSeconds(
+      base::TimeTicks::Now() - base::Milliseconds(25));
+  EXPECT_EQ(
+      ui::EventTimeStampFromSeconds(timestamp_seconds),
+      PerformKeyEquivalentAndGetTriggerTime(
+          browser(), NSEventModifierFlagCommand | NSEventModifierFlagShift,
+          timestamp_seconds, @"N", /*expect_incognito=*/true));
+}
+
+IN_PROC_BROWSER_TEST_F(BrowserNativeWidgetMacInteractiveTest,
+                       CmdNWithZeroTimestampHasNoTriggerTime) {
+  EXPECT_TRUE(PerformKeyEquivalentAndGetTriggerTime(
+                  browser(), NSEventModifierFlagCommand, 0, @"n")
+                  .is_null());
+}
+
+IN_PROC_BROWSER_TEST_F(BrowserNativeWidgetMacInteractiveTest,
+                       FileMenuNewWindowSetsTriggerTimeFromCurrentEvent) {
+  NSWindow* ns_window = GetActiveNSWindow(browser());
+  const double timestamp_seconds = ui::EventTimeStampToSeconds(
+      base::TimeTicks::Now() - base::Milliseconds(25));
+  NSEvent* click_event = [NSEvent mouseEventWithType:NSEventTypeLeftMouseUp
+                                            location:NSZeroPoint
+                                       modifierFlags:0
+                                           timestamp:timestamp_seconds
+                                        windowNumber:ns_window.windowNumber
+                                             context:nil
+                                         eventNumber:0
+                                          clickCount:1
+                                            pressure:1.0];
+  NSMenuItem* item =
+      [[NSMenuItem alloc] initWithTitle:@""
+                                 action:@selector(commandDispatch:)
+                          keyEquivalent:@""];
+  item.tag = IDC_NEW_WINDOW;
+
+  EXPECT_EQ(ui::EventTimeStampFromSeconds(timestamp_seconds),
+            RunAndGetTriggerTime([&]() {
+              ScopedMockCurrentEvent mock_event(click_event);
+              [NSApp sendAction:@selector(commandDispatch:)
+                             to:ns_window
+                           from:item];
+            }));
 }
 
 namespace {

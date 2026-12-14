@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/containers/span.h"
+#include "base/time/time.h"
 #include "ui/events/events_export.h"
 
 namespace ui {
@@ -38,6 +39,12 @@ EVENTS_EXPORT std::vector<uint8_t> EventToData(NSEvent* event);
 // Create an NSEvent from an opaque serialization using CGEventCreateFromData.
 // The result is autoreleased.
 EVENTS_EXPORT NSEvent* EventFromData(base::span<const uint8_t> data);
+
+// Extracts and validates the input timestamp from |event|. Returns null if
+// |event| is nil, not a genuine activation event (key down/up, mouse down/up),
+// has a non-positive timestamp, or fails ui::IsValidTimebase() against
+// ui::EventTimeForNow().
+EVENTS_EXPORT base::TimeTicks EventTimeFromNSEvent(NSEvent* event);
 
 }  // namespace ui
 

@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "base/apple/scoped_cftyperef.h"
+#include "base/time/time.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #import "ui/base/test/cocoa_helper.h"
 #import "ui/events/cocoa/cocoa_event_utils.h"
@@ -617,6 +618,57 @@ TEST_F(EventsMacTest, HandleModifierOnlyKeyEvents) {
     EXPECT_EQ(test_case.expected_type, event->type());
     EXPECT_EQ(test_case.expected_key_code, event->AsKeyEvent()->key_code());
   }
+}
+
+TEST_F(EventsMacTest, EventTimeFromNSEvent) {
+  auto make_key_event = [](double timestamp) {
+    return [NSEvent keyEventWithType:NSEventTypeKeyDown
+                            location:NSZeroPoint
+                       modifierFlags:0
+                           timestamp:timestamp
+                        windowNumber:0
+                             context:nil
+                          characters:@"n"
+         charactersIgnoringModifiers:@"n"
+                           isARepeat:NO
+                             keyCode:0];
+  };
+
+  EXPECT_TRUE(EventTimeFromNSEvent(nil).is_null());
+  EXPECT_TRUE(EventTimeFromNSEvent(make_key_event(0)).is_null());
+
+  const double valid_ts =
+      EventTimeStampToSeconds(base::TimeTicks::Now() - base::Milliseconds(25));
+  EXPECT_EQ(EventTimeStampFromSeconds(valid_ts),
+            EventTimeFromNSEvent(make_key_event(valid_ts)));
+
+  NSEvent* mouse_moved_event = [NSEvent mouseEventWithType:NSEventTypeMouseMoved
+                                                  location:NSZeroPoint
+                                             modifierFlags:0
+                                                 timestamp:valid_ts
+                                              windowNumber:0
+                                                   context:nil
+                                               eventNumber:0
+                                                clickCount:0
+                                                  pressure:0.0];
+  EXPECT_TRUE(EventTimeFromNSEvent(mouse_moved_event).is_null());
+
+  NSEvent* flags_changed_event =
+      cocoa_test_event_utils::KeyEventWithModifierOnly(
+          kVK_Command, NSEventModifierFlagCommand);
+  EXPECT_TRUE(EventTimeFromNSEvent(flags_changed_event).is_null());
+
+  const base::TimeTicks stale_time =
+      base::TimeTicks::Now() - base::Seconds(120);
+  EXPECT_TRUE(
+      EventTimeFromNSEvent(make_key_event(EventTimeStampToSeconds(stale_time)))
+          .is_null());
+
+  const base::TimeTicks future_time =
+      base::TimeTicks::Now() + base::Seconds(10);
+  EXPECT_TRUE(
+      EventTimeFromNSEvent(make_key_event(EventTimeStampToSeconds(future_time)))
+          .is_null());
 }
 
 }  // namespace ui

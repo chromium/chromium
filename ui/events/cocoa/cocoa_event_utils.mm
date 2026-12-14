@@ -9,6 +9,7 @@
 
 #include "base/apple/foundation_util.h"
 #include "base/apple/scoped_cftyperef.h"
+#include "base/time/time.h"
 #include "ui/events/event_constants.h"
 #include "ui/events/event_utils.h"
 
@@ -56,6 +57,26 @@ inline bool IsModifierKeyUp(unsigned int flags,
   if (either_key_down != (target_key_down || other_key_down))
     return !either_key_down;
   return !target_key_down;
+}
+
+// `[NSApp currentEvent]` can hold non-activation events (such as mouse moves,
+// scrolls, or system events) when a command is triggered programmatically or
+// from another app, so only key and mouse button down/up events count as user
+// activation inputs.
+bool IsActivationEventType(NSEventType type) {
+  switch (type) {
+    case NSEventTypeKeyDown:
+    case NSEventTypeKeyUp:
+    case NSEventTypeLeftMouseDown:
+    case NSEventTypeLeftMouseUp:
+    case NSEventTypeRightMouseDown:
+    case NSEventTypeRightMouseUp:
+    case NSEventTypeOtherMouseDown:
+    case NSEventTypeOtherMouseUp:
+      return true;
+    default:
+      return false;
+  }
 }
 
 }  // namespace
@@ -149,6 +170,17 @@ NSEvent* EventFromData(base::span<const uint8_t> data) {
   base::apple::ScopedCFTypeRef<CGEventRef> cg_event(
       CGEventCreateFromData(nullptr, cf_data.get()));
   return [NSEvent eventWithCGEvent:cg_event.get()];
+}
+
+base::TimeTicks EventTimeFromNSEvent(NSEvent* event) {
+  if (!event || !IsActivationEventType(event.type) || event.timestamp <= 0) {
+    return base::TimeTicks();
+  }
+  const base::TimeTicks timestamp =
+      ui::EventTimeStampFromSeconds(event.timestamp);
+  return ui::IsValidTimebase(ui::EventTimeForNow(), timestamp)
+             ? timestamp
+             : base::TimeTicks();
 }
 
 }  // namespace ui

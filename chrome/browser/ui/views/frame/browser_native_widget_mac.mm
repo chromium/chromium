@@ -15,6 +15,7 @@
 #include "base/metrics/user_metrics_action.h"
 #include "base/notimplemented.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/time/time.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/app_controller_mac.h"
 #include "chrome/browser/apps/app_shim/app_shim_host_mac.h"
@@ -73,6 +74,7 @@
 #include "ui/base/mojom/window_show_state.mojom.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/compositor/compositor.h"
+#import "ui/events/cocoa/cocoa_event_utils.h"
 #include "ui/gfx/color_utils.h"
 #include "ui/native_theme/native_theme.h"
 #import "ui/views/cocoa/native_widget_mac_ns_window_host.h"
@@ -726,8 +728,25 @@ bool BrowserNativeWidgetMac::ExecuteCommand(
     }
   }
 
-  chrome::ExecuteCommandWithDisposition(browser, command,
-                                        window_open_disposition);
+  base::TimeTicks event_time;
+  if (redispatched_event_time_.has_value()) {
+    event_time = *redispatched_event_time_;
+  } else if (!GetNSWindowHost()->application_host()) {
+    // Out-of-process PWA app shims skip `[NSApp currentEvent]` because their
+    // input originated in the shim process, not the browser process.
+    event_time = ui::EventTimeFromNSEvent([NSApp currentEvent]);
+  }
+
+  if (!event_time.is_null()) {
+    chrome::ExecuteCommandWithDispositionAndContext(
+        browser, command, window_open_disposition,
+        actions::ActionInvocationContext::Builder()
+            .SetProperty(chrome::kActionInvocationEventTimeKey, event_time)
+            .Build());
+  } else {
+    chrome::ExecuteCommandWithDisposition(browser, command,
+                                          window_open_disposition);
+  }
   return true;
 }
 
@@ -960,7 +979,19 @@ bool BrowserNativeWidgetMac::HandleKeyboardEvent(
 
   // Redispatch the event. If it's a keyEquivalent:, this gives
   // CommandDispatcher the opportunity to finish passing the event to consumers.
-  return GetNSWindowHost()->RedispatchKeyEvent(event.os_event.Get());
+  // Guard restoration with a WeakPtr because RedispatchKeyEvent() can
+  // synchronously close and destroy `this`.
+  const std::optional<base::TimeTicks> previous_event_time =
+      redispatched_event_time_;
+  redispatched_event_time_ = ui::EventTimeFromNSEvent(event.os_event.Get());
+  const base::WeakPtr<BrowserNativeWidgetMac> weak_this =
+      redispatch_weak_ptr_factory_.GetWeakPtr();
+  const bool handled =
+      GetNSWindowHost()->RedispatchKeyEvent(event.os_event.Get());
+  if (weak_this) {
+    redispatched_event_time_ = previous_event_time;
+  }
+  return handled;
 }
 
 bool BrowserNativeWidgetMac::ShouldRestorePreviousBrowserWidgetState() const {

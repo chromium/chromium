@@ -18,6 +18,7 @@
 #import <Cocoa/Cocoa.h>
 
 #include "base/files/file_path.h"
+#include "base/time/time.h"
 #include "chrome/browser/profiles/keep_alive/scoped_profile_keep_alive.h"
 #include "chrome/browser/ui/startup/startup_tab.h"
 #include "components/prefs/pref_change_registrar.h"
@@ -108,10 +109,16 @@ typedef NS_ENUM(NSInteger, ConfirmQuitResult) {
 // |-validateUserInterfaceItem:|.
 - (void)commandDispatch:(id)sender;
 
+// Called when the user picks a menu item from the macOS Dock menu.
+- (void)commandFromDock:(id)sender;
+
 // Helper function called by -commandDispatch:, to actually execute the command.
 // This runs after -commandDispatch: has obtained a pointer to the last Profile
 // (which possibly requires an async Profile load).
 - (void)executeCommand:(id)sender withProfile:(Profile*)profile;
+- (void)executeCommand:(id)sender
+           withProfile:(Profile*)profile
+             eventTime:(base::TimeTicks)eventTime;
 
 // Show the preferences window, or bring it to the front if it's already
 // visible.

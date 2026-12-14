@@ -2623,6 +2623,7 @@ source_set("interactive_ui_tests") {
       "//chrome/browser/ui:browser_commands_mac",
       "//chrome/browser/ui:fullscreen_util_mac",
       "//chrome/browser/ui/views:find_bar_views",
+      "//chrome/browser/ui/waap:window_metrics_manager",
       "//components/remote_cocoa/app_shim",
       "//components/remote_cocoa/common:mojo",
     ]

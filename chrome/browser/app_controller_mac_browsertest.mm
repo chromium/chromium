@@ -31,6 +31,7 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/threading/thread_restrictions.h"
+#include "base/time/time.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/apps/platform_apps/app_browsertest_util.h"
 #include "chrome/browser/bookmarks/bookmark_merged_surface_service.h"
@@ -72,6 +73,7 @@
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/ui_features.h"
+#include "chrome/browser/ui/waap/initial_webui_window_metrics_manager.h"
 #include "chrome/common/chrome_constants.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/chrome_paths.h"
@@ -105,6 +107,7 @@
 #include "ui/base/page_transition_types.h"
 #include "ui/color/color_id.h"
 #include "ui/color/color_provider.h"
+#include "ui/events/base_event_utils.h"
 #import "ui/events/test/cocoa_test_event_utils.h"
 #include "ui/views/test/dialog_test.h"
 #include "ui/views/widget/any_widget_observer.h"
@@ -1853,6 +1856,61 @@ IN_PROC_BROWSER_TEST_F(AppControllerSmartRestartDisabledBrowserTest,
   EXPECT_TRUE(base::test::RunUntil([&]() {
     return GlobalBrowserCollection::GetInstance()->GetSize() == 0u;
   }));
+}
+
+IN_PROC_BROWSER_TEST_F(AppControllerBrowserTest,
+                       CommandDispatchNewWindowSetsTriggerTime) {
+  AppController* app_controller = AppController.sharedController;
+  const double timestamp_seconds = ui::EventTimeStampToSeconds(
+      base::TimeTicks::Now() - base::Milliseconds(25));
+  const base::TimeTicks trigger_time =
+      ui::EventTimeStampFromSeconds(timestamp_seconds);
+  NSEvent* click_event = [NSEvent mouseEventWithType:NSEventTypeLeftMouseUp
+                                            location:NSZeroPoint
+                                       modifierFlags:0
+                                           timestamp:timestamp_seconds
+                                        windowNumber:0
+                                             context:nil
+                                         eventNumber:0
+                                          clickCount:1
+                                            pressure:1.0];
+
+  auto dispatch_and_get_trigger_time = [&](int tag, auto&& dispatch_fn,
+                                           bool expect_incognito =
+                                               false) -> base::TimeTicks {
+    NSMenuItem* item = [[NSMenuItem alloc] init];
+    item.tag = tag;
+    ui_test_utils::BrowserCreatedObserver browser_created_observer;
+    {
+      ScopedMockCurrentEvent mock_event(click_event);
+      dispatch_fn(item);
+    }
+    BrowserWindowInterface* new_browser = browser_created_observer.Wait();
+    EXPECT_TRUE(new_browser);
+    if (!new_browser) {
+      return base::TimeTicks();
+    }
+    EXPECT_EQ(expect_incognito,
+              new_browser->GetProfile()->IsIncognitoProfile());
+    auto* manager = InitialWebUIWindowMetricsManager::From(new_browser);
+    EXPECT_TRUE(manager);
+    return manager ? manager->GetTriggerTimeForTesting() : base::TimeTicks();
+  };
+
+  auto command_dispatch = [&](NSMenuItem* item) {
+    [app_controller commandDispatch:item];
+  };
+  auto command_from_dock = [&](NSMenuItem* item) {
+    [app_controller commandFromDock:item];
+  };
+
+  EXPECT_EQ(trigger_time,
+            dispatch_and_get_trigger_time(IDC_NEW_WINDOW, command_dispatch));
+  EXPECT_EQ(trigger_time, dispatch_and_get_trigger_time(
+                              IDC_NEW_INCOGNITO_WINDOW, command_dispatch,
+                              /*expect_incognito=*/true));
+  EXPECT_TRUE(dispatch_and_get_trigger_time(IDC_NEW_WINDOW, command_from_dock)
+                  .is_null());
 }
 
 }  // namespace

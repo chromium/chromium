@@ -5446,6 +5446,7 @@ if (!is_android) {
         "//chrome/browser/ui/profiles:test_support",
         "//chrome/browser/ui/search:test_support_ui",
         "//chrome/browser/ui/startup",
+        "//chrome/browser/ui/waap:window_metrics_manager",
         "//chrome/test/base:test_utils_mac",
         "//ui/events:test_support",
       ]

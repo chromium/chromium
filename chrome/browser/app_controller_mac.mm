@@ -148,6 +148,7 @@
 #include "ui/color/color_provider.h"
 #include "ui/color/color_provider_manager.h"
 #include "ui/color/color_provider_source.h"
+#import "ui/events/cocoa/cocoa_event_utils.h"
 #include "ui/gfx/native_ui_types.h"
 #include "ui/menus/cocoa/menu_controller.h"
 #include "ui/native_theme/native_theme.h"
@@ -242,7 +243,9 @@ void LaunchBrowserStartup(Profile* profile) {
 
 // Creates an empty browser window with the given profile and returns a pointer
 // to the new |BrowserWindowInterface|.
-BrowserWindowInterface* CreateBrowser(Profile* profile) {
+BrowserWindowInterface* CreateBrowser(
+    Profile* profile,
+    base::TimeTicks trigger_time = base::TimeTicks()) {
   // Closes the first run if we open a new window.
   if (auto* fre_service =
           FirstRunServiceFactory::GetForBrowserContextIfExists(profile)) {
@@ -251,7 +254,8 @@ BrowserWindowInterface* CreateBrowser(Profile* profile) {
 
   {
     base::AutoReset<bool> auto_reset_in_run(&g_is_opening_new_window, true);
-    chrome::NewEmptyWindow(profile);
+    chrome::NewEmptyWindow(profile, /*should_trigger_session_restore=*/true,
+                           trigger_time);
   }
 
   BrowserWindowInterface* browser =
@@ -1683,6 +1687,11 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
 }
 
 - (void)commandDispatch:(id)sender {
+  [self commandDispatch:sender
+              eventTime:ui::EventTimeFromNSEvent([NSApp currentEvent])];
+}
+
+- (void)commandDispatch:(id)sender eventTime:(base::TimeTicks)eventTime {
   // Drop commands received after shutdown was initiated.
   if (g_browser_process->IsShuttingDown() ||
       browser_shutdown::IsTryingToQuit()) {
@@ -1740,12 +1749,18 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
   // Asynchronously load profile first if needed.
   app_controller_mac::RunInLastProfileSafely(
       base::BindOnce(^(Profile* profile) {
-        [self executeCommand:sender withProfile:profile];
+        [self executeCommand:sender withProfile:profile eventTime:eventTime];
       }),
       app_controller_mac::kShowProfilePickerOnFailure);
 }
 
 - (void)executeCommand:(id)sender withProfile:(Profile*)profile {
+  [self executeCommand:sender withProfile:profile eventTime:base::TimeTicks()];
+}
+
+- (void)executeCommand:(id)sender
+           withProfile:(Profile*)profile
+             eventTime:(base::TimeTicks)eventTime {
   if (!profile) {
     // Couldn't load the Profile. RunInSafeProfileHelper will show the
     // ProfilePicker instead.
@@ -1764,7 +1779,7 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
       }
       [[fallthrough]];  // To create new window.
     case IDC_NEW_WINDOW:
-      CreateBrowser(profile->GetOriginalProfile());
+      CreateBrowser(profile->GetOriginalProfile(), eventTime);
       break;
     case IDC_FOCUS_LOCATION:
       chrome::ExecuteCommand(ActivateOrCreateBrowser(profile),
@@ -1776,7 +1791,8 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
       break;
     case IDC_NEW_INCOGNITO_WINDOW:
     case IDC_NEW_ISOLATED_WINDOW:
-      CreateBrowser(profile->GetPrimaryOTRProfile(/*create_if_needed=*/true));
+      CreateBrowser(profile->GetPrimaryOTRProfile(/*create_if_needed=*/true),
+                    eventTime);
       break;
     case IDC_RESTORE_TAB:
       app_controller_mac::TabRestorer::RestoreMostRecent(profile);
@@ -2150,9 +2166,11 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
 }
 
 // Explicitly bring to the foreground when creating new windows from the dock.
+// Dock clicks originate in the Dock process, so `[NSApp currentEvent]` is an
+// unrelated Chrome event and must not be used as the window trigger time.
 - (void)commandFromDock:(id)sender {
   [NSApp activateIgnoringOtherApps:YES];
-  [self commandDispatch:sender];
+  [self commandDispatch:sender eventTime:base::TimeTicks()];
 }
 
 - (NSMenu*)applicationDockMenu:(NSApplication*)sender {
