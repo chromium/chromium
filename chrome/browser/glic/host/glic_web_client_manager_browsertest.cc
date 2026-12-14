@@ -287,7 +287,7 @@ IN_PROC_BROWSER_TEST_F(GlicWebClientManagerBrowserTest,
   manager->OnWebClientStateChangedForTesting(mojom::WebClientState::kWarmed);
 
   mojo::PendingRemote<glic::mojom::WebClientHandler> remote;
-  manager->SetPendingWebClientReceiver(remote.InitWithNewPipeAndPassReceiver());
+  manager->BindWebClient(remote.InitWithNewPipeAndPassReceiver());
 
   histogram_tester.ExpectTotalCount("Glic.Contents.TimeToWarmed", 1);
 }
@@ -300,7 +300,7 @@ IN_PROC_BROWSER_TEST_F(GlicWebClientManagerBrowserTest,
       content::WebContents::Create(
           content::WebContents::CreateParams(GetProfile()));
   GlicWebClientManager manager;
-  manager.AttachGuestContents(test_contents.get());
+  manager.AttachGuestContentsForTesting(test_contents.get());
 
   // Navigating to a login URL (e.g. /_up) classifies the page
   // as non-regular (kLogin), disqualifying it from TimeToWarmed recording.
@@ -309,7 +309,7 @@ IN_PROC_BROWSER_TEST_F(GlicWebClientManagerBrowserTest,
 
   manager.OnWebClientStateChangedForTesting(mojom::WebClientState::kWarmed);
   mojo::PendingRemote<glic::mojom::WebClientHandler> remote;
-  manager.SetPendingWebClientReceiver(remote.InitWithNewPipeAndPassReceiver());
+  manager.BindWebClient(remote.InitWithNewPipeAndPassReceiver());
 
   histogram_tester.ExpectTotalCount("Glic.Contents.TimeToWarmed", 0);
 }
@@ -322,7 +322,7 @@ IN_PROC_BROWSER_TEST_F(GlicWebClientManagerBrowserTest,
       content::WebContents::Create(
           content::WebContents::CreateParams(GetProfile()));
   GlicWebClientManager manager;
-  manager.AttachGuestContents(test_contents.get());
+  manager.AttachGuestContentsForTesting(test_contents.get());
 
   // Navigate to an initial regular page so a render process host exists.
   ASSERT_TRUE(content::NavigateToURL(
@@ -337,7 +337,7 @@ IN_PROC_BROWSER_TEST_F(GlicWebClientManagerBrowserTest,
 
   manager.OnWebClientStateChangedForTesting(mojom::WebClientState::kWarmed);
   mojo::PendingRemote<glic::mojom::WebClientHandler> remote;
-  manager.SetPendingWebClientReceiver(remote.InitWithNewPipeAndPassReceiver());
+  manager.BindWebClient(remote.InitWithNewPipeAndPassReceiver());
 
   histogram_tester.ExpectTotalCount("Glic.Contents.TimeToWarmed", 0);
 }
@@ -350,7 +350,7 @@ IN_PROC_BROWSER_TEST_F(GlicWebClientManagerBrowserTest,
       content::WebContents::Create(
           content::WebContents::CreateParams(GetProfile()));
   GlicWebClientManager manager;
-  manager.AttachGuestContents(test_contents.get());
+  manager.AttachGuestContentsForTesting(test_contents.get());
 
   ASSERT_TRUE(content::NavigateToURL(
       test_contents.get(), embedded_test_server()->GetURL("/title1.html")));

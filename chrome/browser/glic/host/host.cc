@@ -382,13 +382,6 @@ void Host::UnsetWebClient() {
   }
 }
 
-void Host::CreateWebClient(
-    mojo::PendingReceiver<glic::mojom::WebClientHandler> web_client_receiver) {
-  if (auto* manager = web_client_manager()) {
-    manager->CreateWebClient(std::move(web_client_receiver));
-  }
-}
-
 void Host::WebClientInitialized() {
   if (auto* manager = web_client_manager()) {
     manager->WebClientInitialized();
@@ -530,8 +523,8 @@ void Host::OnGuestWebClientCleared(bool had_web_client) {
 }
 
 content::RenderFrameHost* Host::GetGuestMainFrame() const {
-  auto* manager = web_client_manager();
-  return manager ? manager->GetGuestMainFrame() : nullptr;
+  content::WebContents* contents = web_client_contents();
+  return contents ? contents->GetPrimaryMainFrame() : nullptr;
 }
 
 GlicWebClientManager* Host::web_client_manager() {
@@ -670,24 +663,6 @@ bool Host::ComputeIsShowingNativeLoading() const {
 void Host::NotifyInstanceActivationChanged(bool is_active) {
   if (auto* client = GetPrimaryWebClient()) {
     client->NotifyInstanceActivationChanged(is_active);
-  }
-}
-
-void Host::OnActuatingChanged(bool actuating) {
-  if (contents_) {
-    contents_->OnActuatingChanged(actuating);
-  }
-}
-
-void Host::OnAwaitingResponseChanged(bool awaiting_response) {
-  if (contents_) {
-    contents_->OnAwaitingResponseChanged(awaiting_response);
-  }
-}
-
-void Host::OnTaskTabsVisibilityChanged(bool has_visible_tab) {
-  if (contents_) {
-    contents_->OnTaskTabsVisibilityChanged(has_visible_tab);
   }
 }
 

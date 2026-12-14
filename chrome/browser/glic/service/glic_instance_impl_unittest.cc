@@ -324,8 +324,7 @@ class GlicInvocationHandleTest : public GlicInstanceImplTestBase {
                                               std::move(auto_submit_options));
   }
 
-  std::pair<GlicInstanceImpl*, FakeWebContentsManager*>
-  CreateHiddenInstanceForAwaitingResponseTest() {
+  GlicInstanceImpl* CreateHiddenInstanceForAwaitingResponseTest() {
     base::test::TestFuture<GlicInvokeError> error_future;
     GlicInvocationHandle handle = StartHiddenClientInvoke(
         primary_tab_->tab, NewConversation{},
@@ -333,13 +332,10 @@ class GlicInvocationHandleTest : public GlicInstanceImplTestBase {
     EXPECT_TRUE(handle);
     auto* instance = static_cast<GlicInstanceImpl*>(handle.instance().get());
     EXPECT_TRUE(instance);
-    auto* fake_contents = static_cast<FakeWebContentsManager*>(
-        instance->host().contents_manager());
-    EXPECT_TRUE(fake_contents);
     handle.Cancel();
     EXPECT_EQ(error_future.Get(), GlicInvokeError::kCancelled);
     EXPECT_FALSE(instance->IsInvoking());
-    return {instance, fake_contents};
+    return instance;
   }
 
   std::unique_ptr<TestTab> primary_tab_;
@@ -471,7 +467,8 @@ TEST_F(GlicInvocationHandleTest, InvokeTerminatedCapturesHostState) {
       ->set_guest_state(GuestState::kLogin);
 
   mojo::Remote<mojom::WebClientHandler> handler_remote;
-  host.CreateWebClient(handler_remote.BindNewPipeAndPassReceiver());
+  host.GetWebClientManagerForTesting()->BindWebClient(
+      handler_remote.BindNewPipeAndPassReceiver());
   mojo::PendingReceiver<mojom::WebClient> client_receiver;
   base::test::TestFuture<mojom::WebClientInitialStatePtr> created_future;
   handler_remote->WebClientCreated(
@@ -514,15 +511,13 @@ class RecordingConversationStatusObserver : public GlicInstanceObserver {
 
 TEST_F(GlicInvocationHandleTest,
        AwaitingResponseTracksConversationStatusAndHibernationGuard) {
-  auto [instance, fake_contents] =
-      CreateHiddenInstanceForAwaitingResponseTest();
+  GlicInstanceImpl* instance = CreateHiddenInstanceForAwaitingResponseTest();
   ASSERT_TRUE(instance);
-  ASSERT_TRUE(fake_contents);
 
   RecordingConversationStatusObserver observer;
   instance->AddObserver(&observer);
 
-  EXPECT_FALSE(fake_contents->is_awaiting_response());
+  EXPECT_FALSE(*instance->awaiting_response());
   EXPECT_TRUE(instance->IsEligibleForHibernation());
 
   // Register a conversation ID (as PreventDeletionOnClose() does) so direct
@@ -533,7 +528,7 @@ TEST_F(GlicInvocationHandleTest,
   instance->RegisterConversation(std::move(conv_info), base::DoNothing());
   instance->OnUserInputSubmitted(mojom::WebClientMode::kText,
                                  mojom::PromptType::kUnspecified);
-  EXPECT_FALSE(fake_contents->is_awaiting_response());
+  EXPECT_FALSE(*instance->awaiting_response());
   EXPECT_TRUE(instance->IsEligibleForHibernation());
 
   // Synthesized kResponding activates the keep-awake hold and blocks
@@ -541,14 +536,14 @@ TEST_F(GlicInvocationHandleTest,
   instance->OnConversationStatusChanged(
       mojom::ConversationStatus::NewResponding(std::monostate{}),
       Host::InstanceDelegate::ConversationStatusSource::kSynthesized);
-  EXPECT_TRUE(fake_contents->is_awaiting_response());
+  EXPECT_TRUE(*instance->awaiting_response());
   EXPECT_FALSE(instance->IsEligibleForHibernation());
   EXPECT_TRUE(observer.observed_statuses().empty());
 
   instance->OnConversationStatusChanged(
       mojom::ConversationStatus::NewResponseReady(std::monostate{}),
       Host::InstanceDelegate::ConversationStatusSource::kSynthesized);
-  EXPECT_FALSE(fake_contents->is_awaiting_response());
+  EXPECT_FALSE(*instance->awaiting_response());
   EXPECT_TRUE(instance->IsEligibleForHibernation());
   EXPECT_TRUE(observer.observed_statuses().empty());
 
@@ -556,14 +551,14 @@ TEST_F(GlicInvocationHandleTest,
   instance->OnConversationStatusChanged(
       mojom::ConversationStatus::NewResponding(std::monostate{}),
       Host::InstanceDelegate::ConversationStatusSource::kExplicit);
-  EXPECT_TRUE(fake_contents->is_awaiting_response());
+  EXPECT_TRUE(*instance->awaiting_response());
   EXPECT_FALSE(instance->IsEligibleForHibernation());
 
   instance->OnConversationStatusChanged(
       mojom::ConversationStatus::NewNeedsAttention(
           mojom::ConversationNeedsAttention::New()),
       Host::InstanceDelegate::ConversationStatusSource::kExplicit);
-  EXPECT_FALSE(fake_contents->is_awaiting_response());
+  EXPECT_FALSE(*instance->awaiting_response());
   EXPECT_TRUE(instance->IsEligibleForHibernation());
   EXPECT_EQ(observer.observed_statuses(),
             (std::vector<mojom::ConversationStatus::Tag>{
@@ -573,31 +568,29 @@ TEST_F(GlicInvocationHandleTest,
   instance->OnConversationStatusChanged(
       mojom::ConversationStatus::NewResponding(std::monostate{}),
       Host::InstanceDelegate::ConversationStatusSource::kExplicit);
-  EXPECT_TRUE(fake_contents->is_awaiting_response());
+  EXPECT_TRUE(*instance->awaiting_response());
 
   instance->OnWebClientCleared();
-  EXPECT_FALSE(fake_contents->is_awaiting_response());
+  EXPECT_FALSE(*instance->awaiting_response());
   EXPECT_TRUE(instance->IsEligibleForHibernation());
   instance->RemoveObserver(&observer);
 }
 
 TEST_F(GlicInvocationHandleTest, AwaitingResponseClearsAfterSafetyTimeout) {
-  auto [instance, fake_contents] =
-      CreateHiddenInstanceForAwaitingResponseTest();
+  GlicInstanceImpl* instance = CreateHiddenInstanceForAwaitingResponseTest();
   ASSERT_TRUE(instance);
-  ASSERT_TRUE(fake_contents);
 
   instance->OnConversationStatusChanged(
       mojom::ConversationStatus::NewResponding(std::monostate{}),
       Host::InstanceDelegate::ConversationStatusSource::kExplicit);
-  EXPECT_TRUE(fake_contents->is_awaiting_response());
+  EXPECT_TRUE(*instance->awaiting_response());
   EXPECT_FALSE(instance->IsEligibleForHibernation());
 
   task_environment_.FastForwardBy(base::Seconds(119));
-  EXPECT_TRUE(fake_contents->is_awaiting_response());
+  EXPECT_TRUE(*instance->awaiting_response());
 
   task_environment_.FastForwardBy(base::Seconds(2));
-  EXPECT_FALSE(fake_contents->is_awaiting_response());
+  EXPECT_FALSE(*instance->awaiting_response());
   EXPECT_TRUE(instance->IsEligibleForHibernation());
 }
 
@@ -611,10 +604,8 @@ class GlicInvocationHandleActuationTest : public GlicInvocationHandleTest {
 
 TEST_F(GlicInvocationHandleActuationTest,
        AwaitingResponseTimeoutPausedDuringActuation) {
-  auto [instance, fake_contents] =
-      CreateHiddenInstanceForAwaitingResponseTest();
+  GlicInstanceImpl* instance = CreateHiddenInstanceForAwaitingResponseTest();
   ASSERT_TRUE(instance);
-  ASSERT_TRUE(fake_contents);
   ASSERT_TRUE(instance->GetActorTaskManager());
 
   instance->OnConversationStatusChanged(
@@ -644,21 +635,21 @@ TEST_F(GlicInvocationHandleActuationTest,
       mojom::ConversationStatus::NewResponding(std::monostate{}),
       Host::InstanceDelegate::ConversationStatusSource::kSynthesized);
   task_environment_.FastForwardBy(base::Minutes(3));
-  EXPECT_TRUE(fake_contents->is_awaiting_response());
+  EXPECT_TRUE(*instance->awaiting_response());
 
   // Stopping actuation restarts the 2-minute safety timeout.
   actor_handler->StopActorTask(create_future.Get().value(),
                                mojom::ActorTaskStopReason::kTaskComplete);
   actor_handler.FlushForTesting();
   ASSERT_FALSE(instance->IsActuating());
-  EXPECT_TRUE(fake_contents->is_awaiting_response());
+  EXPECT_TRUE(*instance->awaiting_response());
   EXPECT_FALSE(instance->IsEligibleForHibernation());
 
   task_environment_.FastForwardBy(base::Seconds(119));
-  EXPECT_TRUE(fake_contents->is_awaiting_response());
+  EXPECT_TRUE(*instance->awaiting_response());
 
   task_environment_.FastForwardBy(base::Seconds(2));
-  EXPECT_FALSE(fake_contents->is_awaiting_response());
+  EXPECT_FALSE(*instance->awaiting_response());
   EXPECT_TRUE(instance->IsEligibleForHibernation());
 }
 

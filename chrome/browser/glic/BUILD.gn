@@ -642,6 +642,8 @@ source_set("impl") {
     "host/glic_ui_config.cc",
     "host/glic_url_loader_throttle.cc",
     "host/glic_warming_scheduler.cc",
+    "host/glic_web_client_connection.cc",
+    "host/glic_web_client_connection.h",
     "host/glic_web_client_handler.cc",
     "host/glic_web_client_handler.h",
     "host/glic_web_client_manager.cc",

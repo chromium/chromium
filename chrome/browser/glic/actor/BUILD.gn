@@ -44,6 +44,7 @@ source_set("actor") {
   public_deps = [
     "//chrome/browser/profiles:profile",
     "//components/actor/core:journal",
+    "//components/performance_manager",
   ]
 }
 

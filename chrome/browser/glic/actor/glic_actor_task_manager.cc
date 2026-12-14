@@ -978,6 +978,7 @@ GlicActorTaskManager::GetClientSessionForTesting() {
 }
 
 void GlicActorTaskManager::NotifyActuatingChangedForTesting(bool is_actuating) {
+  UpdateActuationState(is_actuating);
   actuating_changed_callbacks_.Notify(is_actuating);
 }
 
@@ -996,11 +997,29 @@ void GlicActorTaskManager::UnbindSession() {
 
 void GlicActorTaskManager::MaybeNotifyActuatingChanged() {
   const bool current_actuating_state = IsActuating();
+  UpdateActuationState(current_actuating_state);
   if (last_notified_actuating_state_ == current_actuating_state) {
     return;
   }
   last_notified_actuating_state_ = current_actuating_state;
   actuating_changed_callbacks_.Notify(current_actuating_state);
+}
+
+void GlicActorTaskManager::OnTaskTabsVisibilityChanged(bool has_visible_tab) {
+  has_visible_task_tab_ = has_visible_tab;
+  UpdateActuationState(IsActuating());
+}
+
+void GlicActorTaskManager::UpdateActuationState(bool is_actuating) {
+  GlicActuationState state = GlicActuationState::kNone;
+  if (is_actuating) {
+    state = has_visible_task_tab_
+                ? GlicActuationState::kActuatingOnVisibleTab
+                : GlicActuationState::kActuatingOnBackgroundTab;
+  } else {
+    has_visible_task_tab_ = false;
+  }
+  actuation_state_.Set(state);
 }
 
 void GlicActorClientSession::OnTabAddedToTask(
@@ -1011,7 +1030,7 @@ void GlicActorClientSession::OnTabAddedToTask(
 
 void GlicActorClientSession::OnTaskTabsVisibilityChanged(actor::TaskId task_id,
                                                          bool has_visible_tab) {
-  manager_->delegate_->OnTaskTabsVisibilityChanged(task_id, has_visible_tab);
+  manager_->OnTaskTabsVisibilityChanged(has_visible_tab);
 }
 
 void GlicActorClientSession::RequestToShowCredentialSelectionDialog(

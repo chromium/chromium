@@ -1149,7 +1149,7 @@ class GlicBrowserTestMixin : public T {
           if (!manager) {
             return "no contents manager";
           }
-          return to_string(manager->guest_state().get());
+          return to_string(manager->guest_state());
         },
         to_string(guest_state), "Timeout waiting for guest state");
   }

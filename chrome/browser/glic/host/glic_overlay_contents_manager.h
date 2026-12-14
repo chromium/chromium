@@ -14,6 +14,7 @@
 #include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/host/glic_overlay.mojom.h"
+#include "chrome/browser/glic/host/glic_web_client_manager.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "ui/gfx/geometry/size.h"
@@ -57,9 +58,8 @@ class GlicOverlayContentsManager : public content::WebContentsObserver,
   GlicOverlayContentsManager(
       Profile* profile,
       Delegate* delegate,
-      ObservableValueView<std::optional<mojom::ErrorPanelType>>& error_type,
-      ObservableValueView<GuestState>& guest_state,
-      ObservableValueView<bool>& guest_main_page_loaded);
+      ObservableValueView<std::optional<GuestError>>& blocking_error,
+      ObservableValueView<GuestStatus>& guest_status);
   ~GlicOverlayContentsManager() override;
 
   GlicOverlayContentsManager(const GlicOverlayContentsManager&) = delete;
@@ -103,6 +103,7 @@ class GlicOverlayContentsManager : public content::WebContentsObserver,
 
  private:
   GlicOverlayUI* GetOverlayUI() const;
+  std::optional<mojom::ErrorPanelType> effective_error_type() const;
   // Applies the computed overlay state to the overlay WebUI.
   void UpdateOverlayState();
   // content::WebContentsObserver:
@@ -132,9 +133,8 @@ class GlicOverlayContentsManager : public content::WebContentsObserver,
   raw_ptr<Profile> profile_;
   const raw_ref<Delegate> delegate_;
   std::unique_ptr<content::WebContents> web_contents_;
-  ObservedValue<std::optional<mojom::ErrorPanelType>> error_type_;
-  ObservedValue<GuestState> guest_state_;
-  ObservedValue<bool> guest_main_page_loaded_;
+  ObservedValue<std::optional<GuestError>> blocking_error_;
+  ObservedValue<GuestStatus> guest_status_;
   std::optional<ObservedValue<mojom::PanelState>> panel_state_;
 };
 

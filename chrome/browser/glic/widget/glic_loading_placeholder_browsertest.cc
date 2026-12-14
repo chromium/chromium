@@ -81,7 +81,8 @@ IN_PROC_BROWSER_TEST_F(GlicNativeLoadingPlaceholderDesktopBrowserTest,
   EXPECT_TRUE(glic_view->IsShowingLoadingPlaceholder());
   EXPECT_FALSE(glic_view->holder()->GetVisible());
 
-  manager->OnWebClientStateChanged(mojom::WebClientState::kError);
+  manager->web_client_manager().OnWebClientStateChangedForTesting(
+      mojom::WebClientState::kError);
   EXPECT_FALSE(glic_view->IsShowingLoadingPlaceholder());
   EXPECT_TRUE(glic_view->holder()->GetVisible());
 

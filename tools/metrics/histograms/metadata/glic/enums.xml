@@ -1750,7 +1750,7 @@ chromium-metrics-reviews@google.com.
   <int value="5" label="Disconnected on process gone"/>
 </enum>
 
-<!-- LINT.ThenChange(//chrome/browser/glic/host/glic_web_client_manager.h:GlicWebClientLifecycleEvent) -->
+<!-- LINT.ThenChange(//chrome/browser/glic/host/glic_web_client_connection.h:GlicWebClientLifecycleEvent) -->
 
 <!-- LINT.IfChange(GlicWebClientMode) -->
 

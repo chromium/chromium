@@ -11,6 +11,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <variant>
 #include <vector>
 
 #include "base/command_line.h"
@@ -29,6 +30,7 @@
 #include "base/thread_annotations.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
+#include "chrome/browser/glic/actor/glic_actor_task_manager.h"
 #include "chrome/browser/glic/gemini_enterprise/geic_enabling.h"
 #include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/glic_pref_names.h"
@@ -479,12 +481,13 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerOverlayBrowserTest,
     GlicWebContentsManagerImpl warming_manager(GetProfile(),
                                                &service()->enabling(),
                                                /*initially_hidden=*/true);
-    warming_manager.OnGuestNavigated({
-        .url = GURL("https://example.com/"),
-        .is_api_allowed = true,
-        .page_type = mojom::GuestPageType::kLoadError,
-        .net_error = net::ERR_NAME_NOT_RESOLVED,
-    });
+    warming_manager.web_client_manager().HandleGuestNavigationOutcomeForTesting(
+        {
+            .url = GURL("https://example.com/"),
+            .is_api_allowed = true,
+            .page_type = mojom::GuestPageType::kLoadError,
+            .net_error = net::ERR_NAME_NOT_RESOLVED,
+        });
     EXPECT_THAT(GetRecordedClientLoadErrors(recorder), testing::IsEmpty());
     warming_manager.AttachToHost(&instance->host());
     EXPECT_THAT(GetRecordedClientLoadErrors(recorder),
@@ -503,12 +506,13 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerOverlayBrowserTest,
     GlicWebContentsManagerImpl warming_http_manager(GetProfile(),
                                                     &service()->enabling(),
                                                     /*initially_hidden=*/true);
-    warming_http_manager.OnGuestNavigated({
-        .url = GURL("https://example.com/"),
-        .is_api_allowed = true,
-        .page_type = mojom::GuestPageType::kHttpClientError,
-        .http_response_code = 403,
-    });
+    warming_http_manager.web_client_manager()
+        .HandleGuestNavigationOutcomeForTesting({
+            .url = GURL("https://example.com/"),
+            .is_api_allowed = true,
+            .page_type = mojom::GuestPageType::kHttpClientError,
+            .http_response_code = 403,
+        });
     warming_http_manager.AttachToHost(&instance->host());
     EXPECT_THAT(
         GetRecordedClientLoadErrors(recorder),
@@ -519,14 +523,18 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerOverlayBrowserTest,
         testing::ElementsAre(std::nullopt, std::optional<int64_t>(403)));
   }
 
-  manager->OnWebClientStateChanged(mojom::WebClientState::kError);
+  manager->web_client_manager().OnWebClientStateChangedForTesting(
+      mojom::WebClientState::kError);
   EXPECT_THAT(
       GetRecordedClientLoadErrors(recorder),
       testing::ElementsAre(StructuredErrorReason::GUEST_LOAD_FAILED,
                            StructuredErrorReason::GUEST_HTTP_CLIENT_ERROR,
                            StructuredErrorReason::CLIENT_ERROR));
 
-  manager->OnGuestProcessGone(base::TERMINATION_STATUS_PROCESS_CRASHED);
+  manager->web_client_manager().SetGuestError(
+      mojom::ErrorPanelType::kError,
+      {.reason = GlicWebClientManager::ReasonForGuestProcessGoneForTesting(
+           base::TERMINATION_STATUS_PROCESS_CRASHED)});
   EXPECT_THAT(
       GetRecordedClientLoadErrors(recorder),
       testing::ElementsAre(StructuredErrorReason::GUEST_LOAD_FAILED,
@@ -534,7 +542,7 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerOverlayBrowserTest,
                            StructuredErrorReason::CLIENT_ERROR,
                            StructuredErrorReason::GUEST_PROCESS_CRASHED));
 
-  manager->OnGuestNavigated({
+  manager->web_client_manager().HandleGuestNavigationOutcomeForTesting({
       .url = GURL("https://example.com/"),
       .is_api_allowed = true,
       .page_type = mojom::GuestPageType::kLogin,
@@ -549,7 +557,7 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerOverlayBrowserTest,
                            StructuredErrorReason::CLIENT_ERROR,
                            StructuredErrorReason::GUEST_PROCESS_CRASHED));
 
-  manager->OnGuestNavigated({
+  manager->web_client_manager().HandleGuestNavigationOutcomeForTesting({
       .url = GURL("https://example.com/"),
       .is_api_allowed = false,
       .page_type = mojom::GuestPageType::kSecurityInterstitial,
@@ -564,7 +572,7 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerOverlayBrowserTest,
                            StructuredErrorReason::CLIENT_ERROR,
                            StructuredErrorReason::GUEST_PROCESS_CRASHED));
 
-  manager->OnGuestNavigated({
+  manager->web_client_manager().HandleGuestNavigationOutcomeForTesting({
       .url = GURL("https://example.com/"),
       .is_api_allowed = true,
       .page_type = mojom::GuestPageType::kDisabledByAdmin,
@@ -587,7 +595,8 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerOverlayBrowserTest,
                            std::nullopt, std::nullopt, std::nullopt));
 
   // A transient error does not replace a policy error, so it is not reported.
-  manager->OnWebClientStateChanged(mojom::WebClientState::kError);
+  manager->web_client_manager().OnWebClientStateChangedForTesting(
+      mojom::WebClientState::kError);
   EXPECT_THAT(
       GetRecordedClientLoadErrors(recorder),
       testing::ElementsAre(StructuredErrorReason::GUEST_LOAD_FAILED,
@@ -713,7 +722,7 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerOverlayBrowserTest,
                            StructuredErrorReason::GUEST_HTTP_SERVER_ERROR,
                            StructuredErrorReason::GUEST_HTTP_SERVER_ERROR));
 
-  manager->OnGuestNavigated({
+  manager->web_client_manager().HandleGuestNavigationOutcomeForTesting({
       .is_api_allowed = false,
       .page_type = mojom::GuestPageType::kOriginBlocked,
   });
@@ -732,14 +741,14 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerOverlayBrowserTest,
   // The blocked URL selects a more specific reason (see
   // `GetGuestOriginBlockedReason()`).
   manager->ClearErrorState();
-  manager->OnGuestNavigated({
+  manager->web_client_manager().HandleGuestNavigationOutcomeForTesting({
       .url = GURL("about:blank"),
       .is_api_allowed = false,
       .page_type = mojom::GuestPageType::kOriginBlocked,
   });
   EXPECT_EQ(manager->error_type(), mojom::ErrorPanelType::kError);
 
-  manager->OnGuestNavigated({
+  manager->web_client_manager().HandleGuestNavigationOutcomeForTesting({
       .url = GURL("https://example.com/"),
       .is_api_allowed = false,
       .page_type = mojom::GuestPageType::kRegular,
@@ -1025,7 +1034,7 @@ IN_PROC_BROWSER_TEST_P(GlicWebContentsManagerOverlayParamBrowserTest,
   ASSERT_EQ(manager.state(),
             GlicWebContentsManagerImpl::DisplayState::kAttachedHidden);
 
-  manager.OnGuestNavigated({
+  manager.web_client_manager().HandleGuestNavigationOutcomeForTesting({
       .url = manager.guest_contents()->GetLastCommittedURL(),
       .is_api_allowed = true,
       .page_type = mojom::GuestPageType::kRegular,
@@ -1063,7 +1072,7 @@ IN_PROC_BROWSER_TEST_P(GlicWebContentsManagerImplParamBrowserTest,
   EXPECT_EQ(manager.state(),
             GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
   EXPECT_EQ(manager.active_web_contents(), manager.guest_contents());
-  EXPECT_EQ(manager.guest_state().get(),
+  EXPECT_EQ(manager.guest_state(),
             GlicWebContentsManagerImpl::GuestState::kGuestError);
   EXPECT_FALSE(manager.loading_timer_for_testing().IsRunning());
   // Should reload on next show to recover from error state.
@@ -1080,7 +1089,7 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
   ASSERT_TRUE(manager);
   EXPECT_EQ(manager->state(),
             GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
-  EXPECT_EQ(manager->guest_state().get(),
+  EXPECT_EQ(manager->guest_state(),
             GlicWebContentsManagerImpl::GuestState::kReady);
 
   // Navigating the guest to a web login or proxy interstitial page swaps to
@@ -1094,7 +1103,7 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
   EXPECT_EQ(manager->state(),
             GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
   EXPECT_EQ(manager->active_web_contents(), manager->guest_contents());
-  EXPECT_EQ(manager->guest_state().get(),
+  EXPECT_EQ(manager->guest_state(),
             GlicWebContentsManagerImpl::GuestState::kLogin);
   EXPECT_FALSE(manager->loading_timer_for_testing().IsRunning());
   // Switching tabs/windows during login should not destroy the login session.
@@ -1110,7 +1119,7 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
   EXPECT_EQ(manager->state(),
             GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
   EXPECT_EQ(manager->active_web_contents(), manager->guest_contents());
-  EXPECT_EQ(manager->guest_state().get(),
+  EXPECT_EQ(manager->guest_state(),
             GlicWebContentsManagerImpl::GuestState::kReady);
   EXPECT_FALSE(manager->ShouldReloadOnShow());
 
@@ -1133,7 +1142,7 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
   EXPECT_EQ(manager->error_type(), std::nullopt);
   EXPECT_EQ(manager->state(),
             GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
-  EXPECT_EQ(manager->guest_state().get(),
+  EXPECT_EQ(manager->guest_state(),
             GlicWebContentsManagerImpl::GuestState::kReady);
   EXPECT_FALSE(manager->ShouldReloadOnShow());
 }
@@ -1424,7 +1433,7 @@ IN_PROC_BROWSER_TEST_P(GlicWebContentsManagerOverlayParamBrowserTest,
   EXPECT_EQ(manager->state(),
             GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
   EXPECT_EQ(manager->active_web_contents(), manager->guest_contents());
-  EXPECT_EQ(manager->guest_state().get(),
+  EXPECT_EQ(manager->guest_state(),
             GlicWebContentsManagerImpl::GuestState::kGuestError);
   EXPECT_TRUE(manager->ShouldReloadOnShow());
 }
@@ -1663,9 +1672,10 @@ IN_PROC_BROWSER_TEST_P(GlicWebContentsManagerImplParamBrowserTest,
 
   // When guest becomes responsive, stale transient error must be cleared and
   // the container swaps to the guest.
-  manager.OnWebClientStateChanged(mojom::WebClientState::kResponsive);
+  manager.web_client_manager().OnWebClientStateChangedForTesting(
+      mojom::WebClientState::kResponsive);
   EXPECT_EQ(manager.error_type(), std::nullopt);
-  EXPECT_EQ(manager.guest_state().get(),
+  EXPECT_EQ(manager.guest_state(),
             GlicWebContentsManagerImpl::GuestState::kReady);
   EXPECT_EQ(manager.state(),
             GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
@@ -1684,7 +1694,8 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
   EXPECT_EQ(manager.error_type(), mojom::ErrorPanelType::kSignIn);
 
   // Guest client connects in background; policy error must not be cleared.
-  manager.OnWebClientStateChanged(mojom::WebClientState::kResponsive);
+  manager.web_client_manager().OnWebClientStateChangedForTesting(
+      mojom::WebClientState::kResponsive);
   EXPECT_EQ(manager.error_type(), mojom::ErrorPanelType::kSignIn);
   EXPECT_EQ(manager.state(),
             GlicWebContentsManagerImpl::DisplayState::kShowingOverlay);
@@ -1703,7 +1714,7 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
 
   // Starting a new guest navigation clears the transient error and displays
   // loading.
-  manager.OnGuestNavigationStarted();
+  manager.web_client_manager().Load();
   EXPECT_EQ(manager.error_type(), std::nullopt);
   auto overlay_state = manager.GetOverlayStateForTesting();
   ASSERT_TRUE(overlay_state && overlay_state->is_loading());
@@ -1779,7 +1790,7 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
       manager.guest_contents(),
       embedded_https_test_server().GetURL("/sorry/index")));
   EXPECT_EQ(manager.error_type(), std::nullopt);
-  EXPECT_EQ(manager.guest_state().get(),
+  EXPECT_EQ(manager.guest_state(),
             GlicWebContentsManagerImpl::GuestState::kGuestError);
   EXPECT_EQ(manager.state(),
             GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
@@ -1790,7 +1801,7 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
       manager.guest_contents(),
       embedded_https_test_server().GetURL("/sorry/empty")));
   EXPECT_EQ(manager.error_type(), mojom::ErrorPanelType::kError);
-  EXPECT_EQ(manager.guest_state().get(),
+  EXPECT_EQ(manager.guest_state(),
             GlicWebContentsManagerImpl::GuestState::kLoading);
 
   manager.ClearErrorState();
@@ -1801,7 +1812,7 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
       manager.guest_contents(),
       embedded_https_test_server().GetURL("/sorry/forbidden")));
   EXPECT_EQ(manager.error_type(), mojom::ErrorPanelType::kError);
-  EXPECT_EQ(manager.guest_state().get(),
+  EXPECT_EQ(manager.guest_state(),
             GlicWebContentsManagerImpl::GuestState::kLoading);
 
   manager.ClearErrorState();
@@ -1888,7 +1899,7 @@ IN_PROC_BROWSER_TEST_P(GlicWebContentsManagerOverlayParamBrowserTest,
   EXPECT_EQ(manager->state(),
             GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
   EXPECT_EQ(manager->active_web_contents(), manager->guest_contents());
-  EXPECT_EQ(manager->guest_state().get(),
+  EXPECT_EQ(manager->guest_state(),
             GlicWebContentsManagerImpl::GuestState::kLogin);
   EXPECT_FALSE(manager->loading_timer_for_testing().IsRunning());
   EXPECT_FALSE(manager->ShouldReloadOnShow());
@@ -2135,7 +2146,7 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
   ASSERT_TRUE(content::NavigateToURL(
       manager->guest_contents(),
       embedded_https_test_server().GetURL("/sorry/index")));
-  EXPECT_EQ(manager->guest_state().get(),
+  EXPECT_EQ(manager->guest_state(),
             GlicWebContentsManagerImpl::GuestState::kGuestError);
   EXPECT_EQ(instance->host().client_load_state(), ClientLoadState::kError);
   EXPECT_EQ(instance->host().client_load_error_reason(),
@@ -2192,7 +2203,7 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerSsrOverlayBrowserTest,
   // Even while the guest is still loading (/title1.html does not bootstrap the
   // Glic client), kGlicSsr mounts the guest WebContents directly without
   // showing the loading overlay.
-  EXPECT_EQ(manager->guest_state().get(),
+  EXPECT_EQ(manager->guest_state(),
             GlicWebContentsManagerImpl::GuestState::kLoading);
   EXPECT_EQ(manager->state(),
             GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
@@ -2243,7 +2254,7 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerGeicSsrOverlayBrowserTest,
   auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
 
-  EXPECT_EQ(manager->guest_state().get(),
+  EXPECT_EQ(manager->guest_state(),
             GlicWebContentsManagerImpl::GuestState::kLoading);
   EXPECT_EQ(manager->state(),
             GlicWebContentsManagerImpl::DisplayState::kShowingOverlay);
@@ -2278,7 +2289,7 @@ IN_PROC_BROWSER_TEST_F(
   GlicWebContentsManagerImpl direct_manager(
       GetProfile(), &service()->enabling(), /*initially_hidden=*/false);
   direct_manager.SetVisibility(content::Visibility::VISIBLE);
-  direct_manager.OnGuestNavigationStarted();
+  direct_manager.web_client_manager().Load();
   EXPECT_EQ(direct_manager.state(),
             GlicWebContentsManagerImpl::DisplayState::kShowingOverlay);
   auto initial_overlay_state = direct_manager.GetOverlayStateForTesting();
@@ -2299,7 +2310,7 @@ IN_PROC_BROWSER_TEST_F(
   // Once the regular guest page onload event completes, the loading overlay is
   // dismissed and the guest WebContents is shown, while guest_state remains
   // kLoading and the loading timeout timer stays active until client ready.
-  EXPECT_EQ(manager->guest_state().get(),
+  EXPECT_EQ(manager->guest_state(),
             GlicWebContentsManagerImpl::GuestState::kLoading);
   EXPECT_EQ(manager->state(),
             GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
@@ -2309,15 +2320,17 @@ IN_PROC_BROWSER_TEST_F(
 
   // Starting a new navigation resets the main page loaded state and restores
   // the loading overlay until the new navigation completes its onload event.
-  manager->OnGuestNavigationStarted();
+  manager->web_client_manager().Load();
   EXPECT_EQ(manager->state(),
             GlicWebContentsManagerImpl::DisplayState::kShowingOverlay);
   auto overlay_state = manager->GetOverlayStateForTesting();
   ASSERT_TRUE(overlay_state && overlay_state->is_loading());
 
-  manager->OnGuestMainPageLoaded();
-  EXPECT_EQ(manager->state(),
-            GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
+  ASSERT_TRUE(content::WaitForLoadStop(manager->guest_contents()));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return manager->state() ==
+           GlicWebContentsManagerImpl::DisplayState::kShowingGuest;
+  }));
   EXPECT_EQ(manager->active_web_contents(), manager->guest_contents());
   EXPECT_FALSE(manager->GetOverlayStateForTesting());
 }
@@ -2526,7 +2539,8 @@ IN_PROC_BROWSER_TEST_F(
 
   // Triggering a client error lazily creates the WebUI overlay WebContents and
   // dismisses the native loading placeholder.
-  manager->OnWebClientStateChanged(mojom::WebClientState::kError);
+  manager->web_client_manager().OnWebClientStateChangedForTesting(
+      mojom::WebClientState::kError);
   EXPECT_EQ(manager->state(),
             GlicWebContentsManagerImpl::DisplayState::kShowingOverlay);
   EXPECT_FALSE(manager->IsShowingNativeLoading());
@@ -2708,7 +2722,7 @@ class GlicWebContentsManagerReloadFromErrorBrowserTest
     auto* manager = GetContentsManager(instance);
     ASSERT_TRUE(manager);
     ASSERT_FALSE(instance->host().IsWebClientConnected());
-    EXPECT_EQ(manager->guest_state().get(),
+    EXPECT_EQ(manager->guest_state(),
               GlicWebContentsManagerImpl::GuestState::kLoading);
     switch (manager->state()) {
       case GlicWebContentsManagerImpl::DisplayState::kShowingOverlay: {
@@ -2767,7 +2781,8 @@ IN_PROC_BROWSER_TEST_P(GlicWebContentsManagerReloadFromErrorBrowserTest,
     ASSERT_TRUE(manager);
 
     // Enter the error state.
-    manager->OnWebClientStateChanged(mojom::WebClientState::kError);
+    manager->web_client_manager().OnWebClientStateChangedForTesting(
+        mojom::WebClientState::kError);
     ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kError));
     content::WebContents* error_contents = manager->active_web_contents();
     ASSERT_TRUE(error_contents);
@@ -2971,7 +2986,7 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(tab_list->GetTabCount(), 1);
   EXPECT_EQ(tab_list->GetActiveTab(), initial_tab);
   EXPECT_EQ(manager->error_type(), std::nullopt);
-  EXPECT_EQ(manager->guest_state().get(),
+  EXPECT_EQ(manager->guest_state(),
             GlicWebContentsManagerImpl::GuestState::kReady);
   if (auto* side_panel = GlicSidePanelCoordinator::GetForTab(initial_tab);
       side_panel && side_panel->SupportsPeek()) {
@@ -3155,24 +3170,57 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   auto* manager = GetContentsManager(instance);
   ASSERT_NE(manager, nullptr);
+  auto* actor_task_manager = instance->GetActorTaskManager();
+  ASSERT_NE(actor_task_manager, nullptr);
   content::WebContents* guest = manager->guest_contents();
   ASSERT_NE(guest, nullptr);
 
   EXPECT_FALSE(guest->IsBeingCaptured());
 
   // Prompt submitted and actuation starts: guest is held awake.
-  manager->OnAwaitingResponseChanged(true);
-  manager->OnActuatingChanged(true);
+  instance->OnConversationStatusChanged(
+      mojom::ConversationStatus::NewResponding(std::monostate{}),
+      Host::InstanceDelegate::ConversationStatusSource::kExplicit);
+  actor_task_manager->NotifyActuatingChangedForTesting(true);
   EXPECT_TRUE(guest->IsBeingCaptured());
 
   // Actuation stops while trailing final response is still in flight: hold
   // must stay active so hidden guest WebContents does not freeze.
-  manager->OnActuatingChanged(false);
+  actor_task_manager->NotifyActuatingChangedForTesting(false);
   EXPECT_TRUE(guest->IsBeingCaptured());
 
   // Response completes: hold is released.
-  manager->OnAwaitingResponseChanged(false);
+  instance->OnConversationStatusChanged(
+      mojom::ConversationStatus::NewResponseReady(std::monostate{}),
+      Host::InstanceDelegate::ConversationStatusSource::kExplicit);
   EXPECT_FALSE(guest->IsBeingCaptured());
+}
+
+IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
+                       GuestCaptureHoldReappliedAcrossReload) {
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  auto* manager = GetContentsManager(instance);
+  ASSERT_NE(manager, nullptr);
+  auto* actor_task_manager = instance->GetActorTaskManager();
+  ASSERT_NE(actor_task_manager, nullptr);
+  content::WebContents* initial_guest = manager->guest_contents();
+  ASSERT_NE(initial_guest, nullptr);
+
+  actor_task_manager->NotifyActuatingChangedForTesting(true);
+  EXPECT_TRUE(initial_guest->IsBeingCaptured());
+
+  // Reloading recreates the WebClientManager and guest WebContents; the new
+  // manager subscribes on attach and re-applies the active actuation hold.
+  instance->host().Reload();
+  auto* reloaded_manager = GetContentsManager(instance);
+  ASSERT_NE(reloaded_manager, nullptr);
+  content::WebContents* reloaded_guest = reloaded_manager->guest_contents();
+  ASSERT_NE(reloaded_guest, nullptr);
+  EXPECT_NE(reloaded_guest, initial_guest);
+  EXPECT_TRUE(reloaded_guest->IsBeingCaptured());
+
+  actor_task_manager->NotifyActuatingChangedForTesting(false);
+  EXPECT_FALSE(reloaded_guest->IsBeingCaptured());
 }
 
 class GlicWindowCreationBrowserTest

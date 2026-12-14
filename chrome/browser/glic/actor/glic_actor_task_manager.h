@@ -19,7 +19,9 @@
 #include "chrome/browser/glic/actor/glic_actor_flow_delegate.h"
 #include "chrome/browser/glic/actor/glic_actor_metrics.h"
 #include "chrome/browser/glic/actor/glic_actor_policy_checker.h"
+#include "chrome/browser/glic/common/observable_value.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
+#include "chrome/browser/glic/public/glic_perf_traits_tracker.h"
 #include "chrome/common/actor.mojom-forward.h"
 #include "chrome/common/actor_webui.mojom.h"
 #include "components/actor/core/task_id.h"
@@ -62,9 +64,6 @@ class GlicActorTaskManager {
         actor::TaskId task_id,
         const tabs::TabInterface::Handle& tab_handle) = 0;
 
-    virtual void OnTaskTabsVisibilityChanged(actor::TaskId task_id,
-                                             bool has_visible_tab) = 0;
-
     virtual void OnTaskIdChanged(std::optional<int> task_id) = 0;
   };
   explicit GlicActorTaskManager(
@@ -94,6 +93,10 @@ class GlicActorTaskManager {
   base::CallbackListSubscription AddActuatingChangedCallback(
       base::RepeatingCallback<void(bool)> callback);
 
+  ObservableValueView<GlicActuationState>& actuation_state() {
+    return actuation_state_;
+  }
+
   void Bind(mojo::PendingReceiver<mojom::ActorHandler> receiver,
             mojo::PendingRemote<mojom::ActorClient> client);
   void UnbindSession();
@@ -111,6 +114,8 @@ class GlicActorTaskManager {
 
  private:
   void MaybeNotifyActuatingChanged();
+  void OnTaskTabsVisibilityChanged(bool has_visible_tab);
+  void UpdateActuationState(bool is_actuating);
   friend class GlicActorClientSession;
 
   // TODO(b/561944228): CriticalActionService needs conversation_id, this is a
@@ -124,6 +129,9 @@ class GlicActorTaskManager {
   raw_ptr<GlicInstanceMetrics> instance_metrics_;
   raw_ptr<GlicSharingManagerInternal> sharing_manager_;
   bool last_notified_actuating_state_ = false;
+  bool has_visible_task_tab_ = false;
+  ObservableValue<GlicActuationState> actuation_state_{
+      GlicActuationState::kNone};
   base::RepeatingCallbackList<void(bool)> actuating_changed_callbacks_;
   raw_ptr<Delegate> delegate_;
   std::unique_ptr<GlicActorClientSession> session_;

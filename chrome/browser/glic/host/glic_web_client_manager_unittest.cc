@@ -374,6 +374,9 @@ class FakeHostInstanceDelegate : public Host::InstanceDelegate {
     NOTREACHED();
   }
   bool HibernateIfEligible() override { return false; }
+  ObservableValueView<bool>& awaiting_response() override {
+    return awaiting_response_;
+  }
 
   struct ConversationStatusEvent {
     mojom::ConversationStatus::Tag tag;
@@ -392,6 +395,7 @@ class FakeHostInstanceDelegate : public Host::InstanceDelegate {
   metrics::ProfileMetricsService profile_metrics_service_;
   GlicInstanceMetrics instance_metrics_;
   FakeGlicSkillsManager skills_manager_;
+  ObservableValue<bool> awaiting_response_{false};
   std::vector<ConversationStatusEvent> conversation_status_events_;
 };
 
@@ -427,7 +431,7 @@ class TestGlicHost {
   }
 
   void InitializeWebClient(GlicWebClientManager& manager) {
-    manager.SetPendingWebClientReceiver(NewReceiver());
+    manager.BindWebClient(NewReceiver());
     manager.WebClientInitialized();
   }
 
@@ -437,7 +441,7 @@ class TestGlicHost {
     host_.Awaken();
     auto* manager = host_.GetWebClientManagerForTesting();
     CHECK(manager);
-    manager->AttachGuestContents(guest_contents);
+    manager->AttachGuestContentsForTesting(guest_contents);
     return *manager;
   }
 
@@ -452,40 +456,40 @@ class TestGlicHost {
 }  // namespace
 
 TEST(GlicWebClientManagerTest, ReasonForGuestProcessGoneMapsTerminationStatus) {
-  EXPECT_EQ(GlicWebClientManager::ReasonForGuestProcessGone(
+  EXPECT_EQ(GlicWebClientManager::ReasonForGuestProcessGoneForTesting(
                 base::TERMINATION_STATUS_PROCESS_CRASHED),
             ClientLoadErrorReason::kGuestProcessCrashed);
-  EXPECT_EQ(GlicWebClientManager::ReasonForGuestProcessGone(
+  EXPECT_EQ(GlicWebClientManager::ReasonForGuestProcessGoneForTesting(
                 base::TERMINATION_STATUS_PROCESS_WAS_KILLED),
             ClientLoadErrorReason::kGuestProcessKilled);
-  EXPECT_EQ(GlicWebClientManager::ReasonForGuestProcessGone(
+  EXPECT_EQ(GlicWebClientManager::ReasonForGuestProcessGoneForTesting(
                 base::TERMINATION_STATUS_OOM),
             ClientLoadErrorReason::kGuestProcessOom);
-  EXPECT_EQ(GlicWebClientManager::ReasonForGuestProcessGone(
+  EXPECT_EQ(GlicWebClientManager::ReasonForGuestProcessGoneForTesting(
                 base::TERMINATION_STATUS_EVICTED_FOR_MEMORY),
             ClientLoadErrorReason::kGuestProcessOom);
 #if BUILDFLAG(IS_CHROMEOS)
-  EXPECT_EQ(GlicWebClientManager::ReasonForGuestProcessGone(
+  EXPECT_EQ(GlicWebClientManager::ReasonForGuestProcessGoneForTesting(
                 base::TERMINATION_STATUS_PROCESS_WAS_KILLED_BY_OOM),
             ClientLoadErrorReason::kGuestProcessOom);
 #endif
 #if BUILDFLAG(IS_ANDROID)
-  EXPECT_EQ(GlicWebClientManager::ReasonForGuestProcessGone(
+  EXPECT_EQ(GlicWebClientManager::ReasonForGuestProcessGoneForTesting(
                 base::TERMINATION_STATUS_OOM_PROTECTED),
             ClientLoadErrorReason::kGuestProcessGone);
 #endif
-  EXPECT_EQ(GlicWebClientManager::ReasonForGuestProcessGone(
+  EXPECT_EQ(GlicWebClientManager::ReasonForGuestProcessGoneForTesting(
                 base::TERMINATION_STATUS_LAUNCH_FAILED),
             ClientLoadErrorReason::kGuestProcessLaunchFailed);
 #if BUILDFLAG(IS_WIN)
-  EXPECT_EQ(GlicWebClientManager::ReasonForGuestProcessGone(
+  EXPECT_EQ(GlicWebClientManager::ReasonForGuestProcessGoneForTesting(
                 base::TERMINATION_STATUS_INTEGRITY_FAILURE),
             ClientLoadErrorReason::kGuestProcessIntegrityFailure);
 #endif
-  EXPECT_EQ(GlicWebClientManager::ReasonForGuestProcessGone(
+  EXPECT_EQ(GlicWebClientManager::ReasonForGuestProcessGoneForTesting(
                 base::TERMINATION_STATUS_NORMAL_TERMINATION),
             ClientLoadErrorReason::kGuestProcessGone);
-  EXPECT_EQ(GlicWebClientManager::ReasonForGuestProcessGone(
+  EXPECT_EQ(GlicWebClientManager::ReasonForGuestProcessGoneForTesting(
                 base::TERMINATION_STATUS_ABNORMAL_TERMINATION),
             ClientLoadErrorReason::kGuestProcessGone);
 }
@@ -493,11 +497,11 @@ TEST(GlicWebClientManagerTest, ReasonForGuestProcessGoneMapsTerminationStatus) {
 TEST_F(GlicWebClientManagerNavigationTest,
        ReasonForClientLoadTimeoutTracksStages) {
   GlicWebClientManager manager;
-  manager.AttachGuestContents(web_contents());
+  manager.AttachGuestContentsForTesting(web_contents());
 
   // 1. Before any primary-main-frame navigation starts.
-  EXPECT_FALSE(manager.HasInFlightNavigation());
-  EXPECT_EQ(manager.ReasonForClientLoadTimeout(),
+  EXPECT_FALSE(manager.has_in_flight_navigation_for_testing());
+  EXPECT_EQ(manager.ReasonForClientLoadTimeoutForTesting(),
             ClientLoadErrorReason::kClientLoadTimeout);
 
   // 2. Initial primary-main-frame navigation finishes without committing.
@@ -505,12 +509,12 @@ TEST_F(GlicWebClientManagerNavigationTest,
     auto uncommitted = content::NavigationSimulator::CreateBrowserInitiated(
         GURL("https://gemini.google.com/204"), web_contents());
     uncommitted->Start();
-    EXPECT_TRUE(manager.HasInFlightNavigation());
-    EXPECT_EQ(manager.ReasonForClientLoadTimeout(),
+    EXPECT_TRUE(manager.has_in_flight_navigation_for_testing());
+    EXPECT_EQ(manager.ReasonForClientLoadTimeoutForTesting(),
               ClientLoadErrorReason::kClientLoadTimeoutNavigationInProgress);
     uncommitted->AbortCommit();
-    EXPECT_FALSE(manager.HasInFlightNavigation());
-    EXPECT_EQ(manager.ReasonForClientLoadTimeout(),
+    EXPECT_FALSE(manager.has_in_flight_navigation_for_testing());
+    EXPECT_EQ(manager.ReasonForClientLoadTimeoutForTesting(),
               ClientLoadErrorReason::kClientLoadTimeoutNavigationNotCommitted);
   }
 
@@ -525,18 +529,18 @@ TEST_F(GlicWebClientManagerNavigationTest,
         GURL("https://gemini.google.com/b"), web_contents());
     nav_b->Start();
     nav_a->AbortCommit();
-    EXPECT_TRUE(manager.HasInFlightNavigation());
-    EXPECT_EQ(manager.ReasonForClientLoadTimeout(),
+    EXPECT_TRUE(manager.has_in_flight_navigation_for_testing());
+    EXPECT_EQ(manager.ReasonForClientLoadTimeoutForTesting(),
               ClientLoadErrorReason::kClientLoadTimeoutNavigationInProgress);
 
     // 4. Committed regular API-allowed page before and after onload.
     nav_b->SetKeepLoading(true);
     nav_b->Commit();
-    EXPECT_FALSE(manager.HasInFlightNavigation());
-    EXPECT_EQ(manager.ReasonForClientLoadTimeout(),
+    EXPECT_FALSE(manager.has_in_flight_navigation_for_testing());
+    EXPECT_EQ(manager.ReasonForClientLoadTimeoutForTesting(),
               ClientLoadErrorReason::kClientLoadTimeoutBeforeOnload);
     nav_b->StopLoading();
-    EXPECT_EQ(manager.ReasonForClientLoadTimeout(),
+    EXPECT_EQ(manager.ReasonForClientLoadTimeoutForTesting(),
               ClientLoadErrorReason::kClientLoadTimeoutAfterOnload);
 
     // Same-document navigations are ignored by
@@ -544,8 +548,8 @@ TEST_F(GlicWebClientManagerNavigationTest,
     auto same_doc = content::NavigationSimulator::CreateRendererInitiated(
         GURL("https://gemini.google.com/b#section"), main_rfh());
     same_doc->CommitSameDocument();
-    EXPECT_FALSE(manager.HasInFlightNavigation());
-    EXPECT_EQ(manager.ReasonForClientLoadTimeout(),
+    EXPECT_FALSE(manager.has_in_flight_navigation_for_testing());
+    EXPECT_EQ(manager.ReasonForClientLoadTimeoutForTesting(),
               ClientLoadErrorReason::kClientLoadTimeoutAfterOnload);
   }
 
@@ -555,7 +559,7 @@ TEST_F(GlicWebClientManagerNavigationTest,
         GURL("https://gemini.google.com/204"), web_contents());
     uncommitted->Start();
     uncommitted->AbortCommit();
-    EXPECT_EQ(manager.ReasonForClientLoadTimeout(),
+    EXPECT_EQ(manager.ReasonForClientLoadTimeoutForTesting(),
               ClientLoadErrorReason::kClientLoadTimeoutNavigationNotCommitted);
   }
 
@@ -563,21 +567,22 @@ TEST_F(GlicWebClientManagerNavigationTest,
   // kClientLoadTimeout, and AttachGuestContents() resets prior load state.
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("https://accounts.google.com/ServiceLogin"));
-  EXPECT_EQ(manager.last_committed_page_type(), mojom::GuestPageType::kLogin);
-  EXPECT_EQ(manager.ReasonForClientLoadTimeout(),
+  EXPECT_EQ(manager.last_committed_page_type_for_testing(),
+            mojom::GuestPageType::kLogin);
+  EXPECT_EQ(manager.ReasonForClientLoadTimeoutForTesting(),
             ClientLoadErrorReason::kClientLoadTimeout);
 
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("https://example.com/"));
-  EXPECT_EQ(manager.ReasonForClientLoadTimeout(),
+  EXPECT_EQ(manager.ReasonForClientLoadTimeoutForTesting(),
             ClientLoadErrorReason::kClientLoadTimeout);
 
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("https://gemini.google.com/app"));
-  EXPECT_EQ(manager.ReasonForClientLoadTimeout(),
+  EXPECT_EQ(manager.ReasonForClientLoadTimeoutForTesting(),
             ClientLoadErrorReason::kClientLoadTimeoutAfterOnload);
-  manager.AttachGuestContents(web_contents());
-  EXPECT_EQ(manager.ReasonForClientLoadTimeout(),
+  manager.AttachGuestContentsForTesting(web_contents());
+  EXPECT_EQ(manager.ReasonForClientLoadTimeoutForTesting(),
             ClientLoadErrorReason::kClientLoadTimeout);
 }
 
@@ -589,11 +594,11 @@ TEST_F(GlicWebClientManagerNavigationTest,
 TEST_F(GlicWebClientManagerNavigationTest,
        SorryPageKeepsGuestErrorOnlyForHttp429) {
   GlicWebClientManager manager;
-  manager.AttachGuestContents(web_contents());
+  manager.AttachGuestContentsForTesting(web_contents());
 
   auto commit_with_status = [&](const GURL& url, std::string_view status) {
     CommitWithResponseStatus(web_contents(), url, status);
-    return manager.last_committed_page_type();
+    return manager.last_committed_page_type_for_testing();
   };
 
   const GURL sorry_url("https://gemini.google.com/sorry/index");
@@ -610,61 +615,51 @@ TEST_F(GlicWebClientManagerNavigationTest,
 }
 
 TEST_F(GlicWebClientManagerNavigationTest,
-       ForwardsNetErrorAndHttpResponseCodeToDelegate) {
-  class RecordingDelegate : public GlicWebClientManager::Delegate {
-   public:
-    void OnGuestNavigated(const GuestNavigationInfo& navigation) override {
-      last_navigation_ = navigation;
-    }
-
-    const std::optional<GuestNavigationInfo>& last_navigation() const {
-      return last_navigation_;
-    }
-
-   private:
-    std::optional<GuestNavigationInfo> last_navigation_;
-  } delegate;
-
+       RecordsNetErrorAndHttpResponseCodeInGuestStatus) {
   GlicWebClientManager manager;
-  manager.SetDelegate(&delegate);
-  manager.AttachGuestContents(web_contents());
+  manager.AttachGuestContentsForTesting(web_contents());
 
   const GURL guest_url("https://gemini.google.com/app");
   content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents(),
                                                              guest_url);
-  ASSERT_TRUE(delegate.last_navigation().has_value());
-  EXPECT_EQ(delegate.last_navigation()->page_type,
+  EXPECT_EQ(manager.last_committed_page_type_for_testing(),
             mojom::GuestPageType::kRegular);
-  EXPECT_EQ(delegate.last_navigation()->net_error, net::OK);
-  EXPECT_EQ(delegate.last_navigation()->http_response_code, 200);
+  EXPECT_EQ(manager.guest_status()->error, std::nullopt);
 
   content::NavigationSimulator::NavigateAndFailFromBrowser(
       web_contents(), guest_url, net::ERR_NAME_NOT_RESOLVED);
-  EXPECT_EQ(delegate.last_navigation()->page_type,
+  EXPECT_EQ(manager.last_committed_page_type_for_testing(),
             mojom::GuestPageType::kLoadError);
-  EXPECT_EQ(delegate.last_navigation()->net_error, net::ERR_NAME_NOT_RESOLVED);
-  EXPECT_EQ(delegate.last_navigation()->http_response_code, std::nullopt);
+  EXPECT_EQ(manager.guest_status()->error,
+            (GuestError{mojom::ErrorPanelType::kError,
+                        {.reason = ClientLoadErrorReason::kGuestLoadFailed,
+                         .net_error = net::ERR_NAME_NOT_RESOLVED}}));
 
   content::NavigationSimulator::NavigateAndFailFromBrowser(
       web_contents(), guest_url, net::ERR_INTERNET_DISCONNECTED);
-  EXPECT_EQ(delegate.last_navigation()->page_type,
+  EXPECT_EQ(manager.last_committed_page_type_for_testing(),
             mojom::GuestPageType::kOffline);
-  EXPECT_EQ(delegate.last_navigation()->net_error,
-            net::ERR_INTERNET_DISCONNECTED);
-  EXPECT_EQ(delegate.last_navigation()->http_response_code, std::nullopt);
+  EXPECT_EQ(manager.guest_status()->error,
+            (GuestError{mojom::ErrorPanelType::kError,
+                        {.reason = ClientLoadErrorReason::kOffline,
+                         .net_error = net::ERR_INTERNET_DISCONNECTED}}));
 
   CommitWithResponseStatus(web_contents(), guest_url, "403 Forbidden");
-  EXPECT_EQ(delegate.last_navigation()->page_type,
+  EXPECT_EQ(manager.last_committed_page_type_for_testing(),
             mojom::GuestPageType::kHttpClientError);
-  EXPECT_EQ(delegate.last_navigation()->net_error, net::OK);
-  EXPECT_EQ(delegate.last_navigation()->http_response_code, 403);
+  EXPECT_EQ(manager.guest_status()->error,
+            (GuestError{mojom::ErrorPanelType::kError,
+                        {.reason = ClientLoadErrorReason::kGuestHttpClientError,
+                         .http_response_code = 403}}));
 
   CommitWithResponseStatus(web_contents(), guest_url,
                            "503 Service Unavailable");
-  EXPECT_EQ(delegate.last_navigation()->page_type,
+  EXPECT_EQ(manager.last_committed_page_type_for_testing(),
             mojom::GuestPageType::kHttpServerError);
-  EXPECT_EQ(delegate.last_navigation()->net_error, net::OK);
-  EXPECT_EQ(delegate.last_navigation()->http_response_code, 503);
+  EXPECT_EQ(manager.guest_status()->error,
+            (GuestError{mojom::ErrorPanelType::kError,
+                        {.reason = ClientLoadErrorReason::kGuestHttpServerError,
+                         .http_response_code = 503}}));
 }
 
 TEST_F(GlicWebClientManagerNavigationTest,
@@ -675,37 +670,38 @@ TEST_F(GlicWebClientManagerNavigationTest,
       {{features::kGlicShowLoaderUntilMainPageOnload.name, "true"}});
 
   GlicWebClientManager manager;
-  manager.AttachGuestContents(web_contents());
+  manager.AttachGuestContentsForTesting(web_contents());
 
   // Navigating away from a login page clears `last_committed_page_type()`
   // immediately so `Host::ComputeIsShowingNativeLoading()` is not suppressed.
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("https://accounts.google.com/ServiceLogin"));
-  ASSERT_EQ(manager.last_committed_page_type(), mojom::GuestPageType::kLogin);
+  ASSERT_EQ(manager.last_committed_page_type_for_testing(),
+            mojom::GuestPageType::kLogin);
 
   auto regular_nav = content::NavigationSimulator::CreateBrowserInitiated(
       GURL("https://gemini.google.com/app"), web_contents());
   regular_nav->SetKeepLoading(true);
   regular_nav->Start();
-  EXPECT_EQ(manager.last_committed_page_type(), std::nullopt);
+  EXPECT_EQ(manager.last_committed_page_type_for_testing(), std::nullopt);
 
   regular_nav->Commit();
-  ASSERT_EQ(manager.ReasonForClientLoadTimeout(),
+  ASSERT_EQ(manager.ReasonForClientLoadTimeoutForTesting(),
             ClientLoadErrorReason::kClientLoadTimeoutBeforeOnload);
-  ASSERT_FALSE(manager.guest_main_page_loaded());
+  ASSERT_FALSE(manager.guest_status()->main_page_loaded);
 
   // Starting a new cross-document navigation prevents a late onload from the
   // outgoing document from marking the main page loaded or changing the stage.
   auto next_nav = content::NavigationSimulator::CreateBrowserInitiated(
       GURL("https://accounts.google.com/ServiceLogin"), web_contents());
   next_nav->Start();
-  EXPECT_EQ(manager.last_committed_page_type(), std::nullopt);
-  EXPECT_EQ(manager.ReasonForClientLoadTimeout(),
+  EXPECT_EQ(manager.last_committed_page_type_for_testing(), std::nullopt);
+  EXPECT_EQ(manager.ReasonForClientLoadTimeoutForTesting(),
             ClientLoadErrorReason::kClientLoadTimeoutNavigationInProgress);
 
-  manager.DocumentOnLoadCompletedInPrimaryMainFrame();
-  EXPECT_FALSE(manager.guest_main_page_loaded());
-  EXPECT_EQ(manager.ReasonForClientLoadTimeout(),
+  manager.DocumentOnLoadCompletedForTesting();
+  EXPECT_FALSE(manager.guest_status()->main_page_loaded);
+  EXPECT_EQ(manager.ReasonForClientLoadTimeoutForTesting(),
             ClientLoadErrorReason::kClientLoadTimeoutNavigationInProgress);
   next_nav->AbortCommit();
 }
@@ -717,18 +713,18 @@ TEST_F(GlicWebClientManagerNavigationTest,
       features::kGlicSsr,
       {{features::kGlicShowLoaderUntilMainPageOnload.name, "true"}});
 
-  class MainPageLoadedCountingDelegate : public GlicWebClientManager::Delegate {
-   public:
-    void OnGuestMainPageLoaded() override { ++main_page_loaded_count_; }
-    int main_page_loaded_count() const { return main_page_loaded_count_; }
-
-   private:
-    int main_page_loaded_count_ = 0;
-  } delegate;
-
+  int main_page_loaded_count = 0;
+  bool was_main_page_loaded = false;
   GlicWebClientManager manager;
-  manager.SetDelegate(&delegate);
-  manager.AttachGuestContents(web_contents());
+  base::CallbackListSubscription main_page_loaded_subscription =
+      manager.guest_status().AddObserver(
+          base::BindLambdaForTesting([&](const GuestStatus& status) {
+            if (status.main_page_loaded && !was_main_page_loaded) {
+              ++main_page_loaded_count;
+            }
+            was_main_page_loaded = status.main_page_loaded;
+          }));
+  manager.AttachGuestContentsForTesting(web_contents());
 
   content::TestNavigationThrottleInserter throttle_inserter(
       web_contents(),
@@ -784,11 +780,11 @@ TEST_F(GlicWebClientManagerNavigationTest,
     // dispatch `DidFinishNavigation` asynchronously.
     finish_waiter.Wait();
     EXPECT_TRUE(blocked_b->HasFailed());
-    EXPECT_EQ(manager.ReasonForClientLoadTimeout(),
+    EXPECT_EQ(manager.ReasonForClientLoadTimeoutForTesting(),
               ClientLoadErrorReason::kClientLoadTimeoutNavigationInProgress);
 
     nav_a->AbortCommit();
-    EXPECT_EQ(manager.ReasonForClientLoadTimeout(),
+    EXPECT_EQ(manager.ReasonForClientLoadTimeoutForTesting(),
               ClientLoadErrorReason::kClientLoadTimeoutNavigationNotCommitted);
   }
 
@@ -802,26 +798,26 @@ TEST_F(GlicWebClientManagerNavigationTest,
     blocked->Start();
     finish_waiter.Wait();
     EXPECT_TRUE(blocked->HasFailed());
-    EXPECT_EQ(manager.ReasonForClientLoadTimeout(),
+    EXPECT_EQ(manager.ReasonForClientLoadTimeoutForTesting(),
               ClientLoadErrorReason::kClientLoadTimeout);
+    manager.ClearGuestError();
   }
 
   // 3. When a warmed client binds before `onload` and a disallowed navigation
   // is cancelled, the pre-onload stage is preserved so `onload` still
   // completes normally afterward.
   {
-    const int baseline_loaded_count = delegate.main_page_loaded_count();
+    const int baseline_loaded_count = main_page_loaded_count;
     auto regular_nav = content::NavigationSimulator::CreateBrowserInitiated(
         GURL("https://gemini.google.com/app"), web_contents());
     regular_nav->SetKeepLoading(true);
     regular_nav->Start();
     regular_nav->Commit();
-    ASSERT_EQ(manager.ReasonForClientLoadTimeout(),
+    ASSERT_EQ(manager.ReasonForClientLoadTimeoutForTesting(),
               ClientLoadErrorReason::kClientLoadTimeoutBeforeOnload);
 
     mojo::PendingRemote<mojom::WebClientHandler> client_remote;
-    manager.SetPendingWebClientReceiver(
-        client_remote.InitWithNewPipeAndPassReceiver());
+    manager.BindWebClient(client_remote.InitWithNewPipeAndPassReceiver());
 
     const GURL blocked_url("https://blocked.example.com/subframe_top");
     DidFinishNavigationWaiter finish_waiter(web_contents(), blocked_url);
@@ -830,21 +826,20 @@ TEST_F(GlicWebClientManagerNavigationTest,
     blocked->Start();
     finish_waiter.Wait();
     EXPECT_TRUE(blocked->HasFailed());
-    EXPECT_EQ(manager.ReasonForClientLoadTimeout(),
+    EXPECT_EQ(manager.ReasonForClientLoadTimeoutForTesting(),
               ClientLoadErrorReason::kClientLoadTimeoutBeforeOnload);
-    EXPECT_FALSE(manager.guest_main_page_loaded());
-    EXPECT_EQ(delegate.main_page_loaded_count(), baseline_loaded_count);
+    EXPECT_FALSE(manager.guest_status()->main_page_loaded);
+    EXPECT_EQ(main_page_loaded_count, baseline_loaded_count);
 
     regular_nav->StopLoading();
-    EXPECT_EQ(manager.ReasonForClientLoadTimeout(),
+    EXPECT_EQ(manager.ReasonForClientLoadTimeoutForTesting(),
               ClientLoadErrorReason::kClientLoadTimeoutAfterOnload);
-    EXPECT_TRUE(manager.guest_main_page_loaded());
-    EXPECT_EQ(delegate.main_page_loaded_count(), baseline_loaded_count + 1);
+    EXPECT_TRUE(manager.guest_status()->main_page_loaded);
+    EXPECT_EQ(main_page_loaded_count, baseline_loaded_count + 1);
 
     // 4. Cancelling a disallowed navigation after `onload` restores both
-    // `kClientLoadTimeoutAfterOnload` and `guest_main_page_loaded()` (and
-    // re-notifies `OnGuestMainPageLoaded()` after `DidStartNavigation()` reset
-    // `guest_main_page_loaded_`).
+    // `kClientLoadTimeoutAfterOnload` and `guest_status()->main_page_loaded`
+    // (and re-notifies observers after `DidStartNavigation()` cleared it).
     const GURL post_onload_blocked_url(
         "https://blocked.example.com/after_onload");
     DidFinishNavigationWaiter post_onload_waiter(web_contents(),
@@ -855,10 +850,10 @@ TEST_F(GlicWebClientManagerNavigationTest,
     blocked_after_onload->Start();
     post_onload_waiter.Wait();
     EXPECT_TRUE(blocked_after_onload->HasFailed());
-    EXPECT_EQ(manager.ReasonForClientLoadTimeout(),
+    EXPECT_EQ(manager.ReasonForClientLoadTimeoutForTesting(),
               ClientLoadErrorReason::kClientLoadTimeoutAfterOnload);
-    EXPECT_TRUE(manager.guest_main_page_loaded());
-    EXPECT_EQ(delegate.main_page_loaded_count(), baseline_loaded_count + 2);
+    EXPECT_TRUE(manager.guest_status()->main_page_loaded);
+    EXPECT_EQ(main_page_loaded_count, baseline_loaded_count + 2);
   }
 }
 
@@ -869,15 +864,16 @@ TEST_F(GlicWebClientManagerConsumerNavigationTest,
   base::HistogramTester histogram_tester;
   TestGlicHost test_host(profile());
   GlicWebClientManager manager;
-  manager.AttachGuestContents(web_contents());
+  manager.AttachGuestContentsForTesting(web_contents());
   manager.AttachToHost(test_host.host());
 
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("https://gemini.google.com/app"));
   // Prove `is_api_allowed` was true so execution reached the `GetGeicSpec()`
   // gate before `WebClientInitialized()`.
-  EXPECT_EQ(manager.last_committed_page_type(), mojom::GuestPageType::kRegular);
-  EXPECT_EQ(manager.ReasonForClientLoadTimeout(),
+  EXPECT_EQ(manager.last_committed_page_type_for_testing(),
+            mojom::GuestPageType::kRegular);
+  EXPECT_EQ(manager.ReasonForClientLoadTimeoutForTesting(),
             ClientLoadErrorReason::kClientLoadTimeoutAfterOnload);
   test_host.InitializeWebClient(manager);
 
@@ -891,7 +887,7 @@ TEST_F(GlicWebClientManagerGeicNavigationTest,
   base::HistogramTester histogram_tester;
   TestGlicHost test_host(profile());
   GlicWebClientManager manager;
-  manager.AttachGuestContents(web_contents());
+  manager.AttachGuestContentsForTesting(web_contents());
   manager.AttachToHost(test_host.host());
 
   // Regular API-allowed commit without WebClientInitialized() must not record.
@@ -923,7 +919,7 @@ TEST_F(GlicWebClientManagerGeicNavigationTest,
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(),
       GURL("https://business.gemini.google/side-panel?configId=test"));
-  manager.AttachGuestContents(web_contents());
+  manager.AttachGuestContentsForTesting(web_contents());
   test_host.InitializeWebClient(manager);
   histogram_tester.ExpectTotalCount("Geic.GuestClient", 2);
 }
@@ -936,12 +932,12 @@ TEST_F(GlicWebClientManagerGeicNavigationTest,
   TestGlicHost test_host(profile());
   GlicWebClientManager manager;
   // Start unattached (`host_ == nullptr`) to exercise warmed preloading.
-  manager.AttachGuestContents(web_contents());
+  manager.AttachGuestContentsForTesting(web_contents());
 
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(),
       GURL("https://business.gemini.google/side-panel?configId=test&hl=en"));
-  manager.SetPendingWebClientReceiver(test_host.NewReceiver());
+  manager.BindWebClient(test_host.NewReceiver());
   EXPECT_TRUE(manager.has_pending_web_client_receiver_for_testing());
   histogram_tester.ExpectTotalCount("Geic.GuestClient", 0);
 
@@ -980,7 +976,7 @@ TEST_F(GlicWebClientManagerGeicGeminiAgentNavigationTest,
   base::HistogramTester histogram_tester;
   TestGlicHost test_host(profile());
   GlicWebClientManager manager;
-  manager.AttachGuestContents(web_contents());
+  manager.AttachGuestContentsForTesting(web_contents());
   manager.AttachToHost(test_host.host());
 
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
@@ -1013,7 +1009,7 @@ TEST_F(GlicWebClientManagerGeicUnrecognizedNavigationTest,
   base::HistogramTester histogram_tester;
   TestGlicHost test_host(profile());
   GlicWebClientManager manager;
-  manager.AttachGuestContents(web_contents());
+  manager.AttachGuestContentsForTesting(web_contents());
   manager.AttachToHost(test_host.host());
 
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
@@ -1035,7 +1031,7 @@ TEST_F(GlicWebClientManagerGeicBareRootNavigationTest,
     base::HistogramTester histogram_tester;
     TestGlicHost test_host(profile());
     GlicWebClientManager manager;
-    manager.AttachGuestContents(web_contents());
+    manager.AttachGuestContentsForTesting(web_contents());
     manager.AttachToHost(test_host.host());
     content::NavigationSimulator::NavigateAndCommitFromBrowser(
         web_contents(),
@@ -1048,7 +1044,7 @@ TEST_F(GlicWebClientManagerGeicBareRootNavigationTest,
     base::HistogramTester histogram_tester;
     TestGlicHost test_host(profile());
     GlicWebClientManager manager;
-    manager.AttachGuestContents(web_contents());
+    manager.AttachGuestContentsForTesting(web_contents());
     manager.AttachToHost(test_host.host());
     content::NavigationSimulator::NavigateAndCommitFromBrowser(
         web_contents(),
@@ -1076,7 +1072,7 @@ TEST_F(GlicWebClientManagerGeicBareRootNavigationTest,
     base::HistogramTester histogram_tester;
     TestGlicHost test_host(profile());
     GlicWebClientManager manager;
-    manager.AttachGuestContents(web_contents());
+    manager.AttachGuestContentsForTesting(web_contents());
     manager.AttachToHost(test_host.host());
     content::NavigationSimulator::NavigateAndCommitFromBrowser(
         web_contents(), GURL("https://business.gemini.google/sessions/42"));
@@ -1099,7 +1095,7 @@ TEST_F(GlicWebClientManagerGeicBareRootNavigationTest,
     histogram_tester.ExpectBucketCount("Geic.GuestClient",
                                        geic::GeicGuestClientType::kClassic, 2);
 
-    manager.AttachGuestContents(web_contents());
+    manager.AttachGuestContentsForTesting(web_contents());
     content::NavigationSimulator::NavigateAndCommitFromBrowser(
         web_contents(),
         GURL("https://business.gemini.google/work/cid/abc123/"));
@@ -1116,7 +1112,7 @@ TEST_F(GlicWebClientManagerGeicBareRootNavigationTest,
   base::HistogramTester histogram_tester;
   TestGlicHost test_host(profile());
   GlicWebClientManager manager;
-  manager.AttachGuestContents(web_contents());
+  manager.AttachGuestContentsForTesting(web_contents());
   manager.AttachToHost(test_host.host());
 
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
@@ -1147,7 +1143,7 @@ TEST_F(GlicWebClientManagerGeicBareRootNavigationTest,
   base::HistogramTester histogram_tester;
   TestGlicHost test_host(profile());
   GlicWebClientManager manager;
-  manager.AttachGuestContents(web_contents());
+  manager.AttachGuestContentsForTesting(web_contents());
   manager.AttachToHost(test_host.host());
 
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
@@ -1179,7 +1175,7 @@ TEST_F(
   base::HistogramTester histogram_tester;
   TestGlicHost test_host(profile());
   GlicWebClientManager manager;
-  manager.AttachGuestContents(web_contents());
+  manager.AttachGuestContentsForTesting(web_contents());
   manager.AttachToHost(test_host.host());
 
   // Regular commit followed by a non-regular commit on an API-allowed origin
@@ -1204,8 +1200,9 @@ TEST_F(
                                                              regular_url);
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("https://gemini.cloud.google/side-panel"));
-  ASSERT_EQ(manager.last_committed_page_type(), mojom::GuestPageType::kRegular);
-  ASSERT_EQ(manager.ReasonForClientLoadTimeout(),
+  ASSERT_EQ(manager.last_committed_page_type_for_testing(),
+            mojom::GuestPageType::kRegular);
+  ASSERT_EQ(manager.ReasonForClientLoadTimeoutForTesting(),
             ClientLoadErrorReason::kClientLoadTimeout);
   test_host.InitializeWebClient(manager);
 
@@ -1243,7 +1240,7 @@ TEST_F(GlicWebClientManagerGeicNavigationTest,
   base::HistogramTester histogram_tester;
   TestGlicHost test_host(profile());
   GlicWebClientManager manager;
-  manager.AttachGuestContents(web_contents());
+  manager.AttachGuestContentsForTesting(web_contents());
   manager.AttachToHost(test_host.host());
 
   const GURL regular_url(
@@ -1298,7 +1295,7 @@ TEST_F(GlicWebClientManagerHostTest,
   web_contents()->WasShown();
 
   GlicWebClientManager manager;
-  manager.AttachGuestContents(web_contents());
+  manager.AttachGuestContentsForTesting(web_contents());
 
   content::RenderWidgetHost* rwh =
       web_contents()->GetPrimaryMainFrame()->GetRenderWidgetHost();
@@ -1467,10 +1464,10 @@ void FlushTwoIoHops() {
   flush_loop.Run();
 }
 
-class RecordingWebClientManagerDelegate
-    : public GlicWebClientManager::Delegate {
+class RecordingWebClientManagerObserver : public Host::Observer {
  public:
-  void OnWebClientStateChanged(mojom::WebClientState state) override {
+  // Host::Observer:
+  void WebClientStateChanged(mojom::WebClientState state) override {
     states_.push_back(state);
     if (state == mojom::WebClientState::kUninitialized &&
         on_uninitialized_state_) {
@@ -1480,10 +1477,13 @@ class RecordingWebClientManagerDelegate
     }
   }
 
-  void OnGuestProcessGone(base::TerminationStatus status) override {
-    process_gone_statuses_.push_back(status);
-    if (on_process_gone_) {
-      std::move(on_process_gone_).Run();
+  void OnGuestStatusChanged(const GuestStatus& status) {
+    if (!status.error) {
+      return;
+    }
+    error_reasons_.push_back(status.error->error.reason);
+    if (on_guest_error_) {
+      std::move(on_guest_error_).Run();
     }
   }
 
@@ -1495,33 +1495,35 @@ class RecordingWebClientManagerDelegate
     on_error_state_ = std::move(callback);
   }
 
-  void SetOnProcessGone(base::OnceClosure callback) {
-    on_process_gone_ = std::move(callback);
+  void SetOnGuestError(base::OnceClosure callback) {
+    on_guest_error_ = std::move(callback);
   }
 
   const std::vector<mojom::WebClientState>& states() const { return states_; }
-  const std::vector<base::TerminationStatus>& process_gone_statuses() const {
-    return process_gone_statuses_;
+  const std::vector<ClientLoadErrorReason>& error_reasons() const {
+    return error_reasons_;
   }
 
  private:
   std::vector<mojom::WebClientState> states_;
-  std::vector<base::TerminationStatus> process_gone_statuses_;
+  std::vector<ClientLoadErrorReason> error_reasons_;
   base::OnceClosure on_uninitialized_state_;
   base::OnceClosure on_error_state_;
-  base::OnceClosure on_process_gone_;
+  base::OnceClosure on_guest_error_;
 };
 
 struct InitializedDisconnectSetup {
   InitializedDisconnectSetup(Profile* profile,
                              content::WebContents* web_contents)
       : test_host(profile) {
+    host_observation.Observe(test_host.host());
     GlicWebClientManager& client_manager =
         test_host.AwakenWithGuestContents(web_contents);
-    client_manager.SetDelegate(&delegate);
+    guest_status_subscription = client_manager.guest_status().AddObserver(
+        &delegate, &RecordingWebClientManagerObserver::OnGuestStatusChanged);
     content::NavigationSimulator::NavigateAndCommitFromBrowser(
         web_contents, GURL("https://gemini.google.com/"));
-    client_manager.CreateWebClient(handler_remote.BindNewPipeAndPassReceiver());
+    client_manager.BindWebClient(handler_remote.BindNewPipeAndPassReceiver());
     handler_remote->WebClientInitialized();
     handler_remote.FlushForTesting();
   }
@@ -1538,8 +1540,10 @@ struct InitializedDisconnectSetup {
     uninitialized_loop.Run();
   }
 
-  RecordingWebClientManagerDelegate delegate;
+  RecordingWebClientManagerObserver delegate;
   TestGlicHost test_host;
+  base::ScopedObservation<Host, Host::Observer> host_observation{&delegate};
+  base::CallbackListSubscription guest_status_subscription;
   mojo::Remote<mojom::WebClientHandler> handler_remote;
 };
 
@@ -1561,12 +1565,12 @@ TEST_F(GlicWebClientManagerConsumerNavigationTest,
   // `PrimaryMainFrameRenderProcessGone` back to the UI thread.
   base::RunLoop uninitialized_loop;
   base::RunLoop process_gone_loop;
-  setup.delegate.SetOnProcessGone(process_gone_loop.QuitClosure());
+  setup.delegate.SetOnGuestError(process_gone_loop.QuitClosure());
 
   bool saw_uninitialized_before_crash = false;
   setup.delegate.SetOnUninitializedState(base::BindLambdaForTesting([&]() {
     saw_uninitialized_before_crash = true;
-    EXPECT_THAT(setup.delegate.process_gone_statuses(), testing::IsEmpty());
+    EXPECT_THAT(setup.delegate.error_reasons(), testing::IsEmpty());
     EXPECT_THAT(setup.delegate.states(),
                 testing::ElementsAre(mojom::WebClientState::kResponsive,
                                      mojom::WebClientState::kUninitialized));
@@ -1596,10 +1600,10 @@ TEST_F(GlicWebClientManagerConsumerNavigationTest,
   setup.handler_remote.reset();
   uninitialized_loop.Run();
 
-  // After `OnWebClientStateChanged(kUninitialized)` finishes notifying both
-  // `delegate` and `host`, `Host` has left `kReady` before the crash arrives.
+  // After `OnWebClientStateChanged(kUninitialized)` finishes notifying `host`,
+  // `Host` has left `kReady` before the crash arrives.
   EXPECT_TRUE(saw_uninitialized_before_crash);
-  EXPECT_THAT(setup.delegate.process_gone_statuses(), testing::IsEmpty());
+  EXPECT_THAT(setup.delegate.error_reasons(), testing::IsEmpty());
   EXPECT_FALSE(setup.host()->IsWebClientConnected());
   EXPECT_EQ(setup.host()->client_load_state(), ClientLoadState::kLoading);
 
@@ -1610,8 +1614,9 @@ TEST_F(GlicWebClientManagerConsumerNavigationTest,
   FlushTwoIoHops();
 
   EXPECT_TRUE(saw_uninitialized_before_crash);
-  EXPECT_THAT(setup.delegate.process_gone_statuses(),
-              testing::ElementsAre(base::TERMINATION_STATUS_PROCESS_CRASHED));
+  EXPECT_THAT(
+      setup.delegate.error_reasons(),
+      testing::ElementsAre(ClientLoadErrorReason::kGuestProcessCrashed));
   EXPECT_THAT(setup.delegate.states(),
               testing::ElementsAre(mojom::WebClientState::kResponsive,
                                    mojom::WebClientState::kUninitialized));
@@ -1639,7 +1644,8 @@ TEST_F(GlicWebClientManagerConsumerNavigationTest,
   EXPECT_EQ(setup.manager().web_client_state(),
             mojom::WebClientState::kUninitialized);
   EXPECT_FALSE(setup.host()->IsWebClientConnected());
-  EXPECT_THAT(setup.delegate.process_gone_statuses(), testing::IsEmpty());
+  EXPECT_THAT(setup.delegate.error_reasons(),
+              testing::ElementsAre(ClientLoadErrorReason::kClientError));
   EXPECT_THAT(setup.delegate.states(),
               testing::ElementsAre(mojom::WebClientState::kResponsive,
                                    mojom::WebClientState::kUninitialized,
@@ -1682,7 +1688,7 @@ TEST_F(GlicWebClientManagerConsumerNavigationTest,
   setup.DisconnectAndWaitForUninitialized();
 
   mojo::Remote<mojom::WebClientHandler> replacement_remote;
-  setup.manager().CreateWebClient(
+  setup.manager().BindWebClient(
       replacement_remote.BindNewPipeAndPassReceiver());
   replacement_remote->WebClientInitialized();
   replacement_remote.FlushForTesting();
@@ -1769,6 +1775,180 @@ TEST_F(GlicWebClientManagerConsumerNavigationTest,
 
   EXPECT_THAT(delegate.conversation_status_events(),
               testing::ElementsAre(Event{Tag::kResponding, Source::kExplicit}));
+}
+
+TEST_F(GlicWebClientManagerConsumerNavigationTest,
+       GuestStatusTracksNavigationAndWebClientLifecycle) {
+  TestGlicHost test_host(profile());
+  GlicWebClientManager& manager =
+      test_host.AwakenWithGuestContents(web_contents());
+
+  std::vector<GuestStatus> observed;
+  auto subscription =
+      manager.guest_status().AddObserver(base::BindLambdaForTesting(
+          [&](const GuestStatus& status) { observed.push_back(status); }));
+
+  EXPECT_EQ(*manager.guest_status(), GuestStatus::Loading());
+
+  // Regular guest navigation stays Loading until the web client connects.
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://gemini.google.com/"));
+  EXPECT_EQ(*manager.guest_status(), GuestStatus::Loading());
+  EXPECT_TRUE(observed.empty());
+
+  // Binding the web client transitions atomically to Ready.
+  mojo::Remote<mojom::WebClientHandler> handler_remote;
+  manager.BindWebClient(handler_remote.BindNewPipeAndPassReceiver());
+  handler_remote->WebClientInitialized();
+  handler_remote.FlushForTesting();
+  EXPECT_EQ(*manager.guest_status(), GuestStatus::Ready());
+
+  // Client error transitions atomically to Failed without an intermediate
+  // Loading state.
+  manager.OnWebClientStateChangedForTesting(mojom::WebClientState::kError);
+  EXPECT_EQ(
+      *manager.guest_status(),
+      GuestStatus::Failed(mojom::ErrorPanelType::kError,
+                          {.reason = ClientLoadErrorReason::kClientError}));
+
+  // Overlay "Show Error" and owner blocking transitions.
+  manager.ShowGuestForError();
+  EXPECT_EQ(*manager.guest_status(),
+            GuestStatus::Direct(GuestState::kGuestError));
+  manager.SetBlocked(true);
+  EXPECT_EQ(*manager.guest_status(), GuestStatus::Loading());
+  // Direct guest page outcomes do not overwrite `guest_status_` while blocked.
+  manager.HandleGuestNavigationOutcomeForTesting({
+      .url = GURL("https://accounts.google.com/"),
+      .is_api_allowed = false,
+      .page_type = mojom::GuestPageType::kLogin,
+  });
+  manager.HandleGuestNavigationOutcomeForTesting({
+      .url = GURL("https://gemini.google.com/sorry/index"),
+      .is_api_allowed = false,
+      .page_type = mojom::GuestPageType::kGuestError,
+  });
+  manager.HandleGuestNavigationOutcomeForTesting({
+      .url = GURL("https://gemini.google.com/"),
+      .is_api_allowed = false,
+      .page_type = mojom::GuestPageType::kSecurityInterstitial,
+  });
+  EXPECT_EQ(*manager.guest_status(), GuestStatus::Loading());
+  manager.SetBlocked(false);
+
+  // Non-client guest page outcomes update guest_status directly.
+  manager.HandleGuestNavigationOutcomeForTesting({
+      .url = GURL("https://accounts.google.com/"),
+      .is_api_allowed = false,
+      .page_type = mojom::GuestPageType::kLogin,
+  });
+  EXPECT_EQ(*manager.guest_status(), GuestStatus::Direct(GuestState::kLogin));
+
+  manager.HandleGuestNavigationOutcomeForTesting({
+      .url = GURL("https://gemini.google.com/sorry/index"),
+      .is_api_allowed = false,
+      .page_type = mojom::GuestPageType::kGuestError,
+  });
+  EXPECT_EQ(*manager.guest_status(),
+            GuestStatus::Direct(GuestState::kGuestError));
+
+  manager.HandleGuestNavigationOutcomeForTesting({
+      .url = GURL("https://gemini.google.com/"),
+      .is_api_allowed = false,
+      .page_type = mojom::GuestPageType::kSecurityInterstitial,
+  });
+  EXPECT_EQ(*manager.guest_status(),
+            GuestStatus::Direct(GuestState::kSecurityInterstitial));
+
+  // Non-transient guest errors ignore subsequent transient errors and progress
+  // transitions until explicitly cleared.
+  manager.HandleGuestNavigationOutcomeForTesting({
+      .url = GURL("https://gemini.google.com/"),
+      .is_api_allowed = false,
+      .page_type = mojom::GuestPageType::kDisabledByAdmin,
+  });
+  const GuestStatus admin_error =
+      GuestStatus::Failed(mojom::ErrorPanelType::kDisabledByAdminWithLink,
+                          {.reason = ClientLoadErrorReason::kDisabledByAdmin});
+  EXPECT_EQ(*manager.guest_status(), admin_error);
+  manager.OnWebClientStateChangedForTesting(mojom::WebClientState::kError);
+  manager.OnWebClientStateChangedForTesting(mojom::WebClientState::kResponsive);
+  manager.HandleGuestNavigationOutcomeForTesting({
+      .url = GURL("https://accounts.google.com/"),
+      .is_api_allowed = false,
+      .page_type = mojom::GuestPageType::kLogin,
+  });
+  manager.HandleGuestNavigationOutcomeForTesting({
+      .url = GURL("https://gemini.google.com/"),
+      .is_api_allowed = true,
+      .page_type = mojom::GuestPageType::kRegular,
+  });
+  EXPECT_EQ(*manager.guest_status(), admin_error);
+
+  manager.ClearGuestError();
+  EXPECT_EQ(*manager.guest_status(), GuestStatus::Loading());
+
+  EXPECT_THAT(
+      observed,
+      testing::ElementsAre(
+          GuestStatus::Ready(),
+          GuestStatus::Failed(mojom::ErrorPanelType::kError,
+                              {.reason = ClientLoadErrorReason::kClientError}),
+          GuestStatus::Direct(GuestState::kGuestError), GuestStatus::Loading(),
+          GuestStatus::Direct(GuestState::kLogin),
+          GuestStatus::Direct(GuestState::kGuestError),
+          GuestStatus::Direct(GuestState::kSecurityInterstitial), admin_error,
+          GuestStatus::Loading()));
+}
+
+TEST_F(GlicWebClientManagerConsumerNavigationTest,
+       SsrOnloadToGuestErrorIsAtomicAndLateOnloadIgnoredOnError) {
+  base::test::ScopedFeatureList ssr_loader;
+  ssr_loader.InitAndEnableFeatureWithParameters(
+      features::kGlicSsr,
+      {{features::kGlicShowLoaderUntilMainPageOnload.name, "true"}});
+
+  GlicWebClientManager manager;
+  manager.AttachGuestContentsForTesting(web_contents());
+
+  std::vector<GuestStatus> observed;
+  auto subscription =
+      manager.guest_status().AddObserver(base::BindLambdaForTesting(
+          [&](const GuestStatus& status) { observed.push_back(status); }));
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://gemini.google.com/app"));
+  const GuestStatus loaded_status{GuestState::kLoading, std::nullopt,
+                                  /*main_page_loaded=*/true};
+  EXPECT_EQ(*manager.guest_status(), loaded_status);
+  EXPECT_THAT(observed, testing::ElementsAre(loaded_status));
+
+  // Transitioning from SSR post-onload to an error clears `main_page_loaded`
+  // and latches the error in a single atomic notification.
+  observed.clear();
+  const GuestStatus timeout_error = GuestStatus::Failed(
+      mojom::ErrorPanelType::kError,
+      {.reason = ClientLoadErrorReason::kClientLoadTimeoutAfterOnload});
+  manager.SetGuestError(
+      mojom::ErrorPanelType::kError,
+      {.reason = ClientLoadErrorReason::kClientLoadTimeoutAfterOnload});
+  EXPECT_EQ(*manager.guest_status(), timeout_error);
+  EXPECT_THAT(observed, testing::ElementsAre(timeout_error));
+
+  // If an error occurs before onload completes, a late onload must not mutate
+  // the failed `GuestStatus` or re-notify observers.
+  auto regular_nav = content::NavigationSimulator::CreateBrowserInitiated(
+      GURL("https://gemini.google.com/app"), web_contents());
+  regular_nav->SetKeepLoading(true);
+  regular_nav->Start();
+  regular_nav->Commit();
+  manager.SetGuestError(
+      mojom::ErrorPanelType::kError,
+      {.reason = ClientLoadErrorReason::kClientLoadTimeoutBeforeOnload});
+  observed.clear();
+  regular_nav->StopLoading();
+  EXPECT_FALSE(manager.guest_status()->main_page_loaded);
+  EXPECT_TRUE(observed.empty());
 }
 
 }  // namespace glic

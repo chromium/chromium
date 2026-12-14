@@ -76,16 +76,6 @@ class GlicWebContentsManager {
   // What the guest is showing, or `std::nullopt` if unavailable.
   virtual std::optional<GuestState> GetGuestState() const;
 
-  // Notifies the manager when actuation state changes.
-  virtual void OnActuatingChanged(bool actuating) = 0;
-
-  // Notifies the manager when the instance is waiting for or streaming a
-  // response from the web client.
-  virtual void OnAwaitingResponseChanged(bool awaiting_response) = 0;
-
-  // Notifies the manager when task tabs visibility changes.
-  virtual void OnTaskTabsVisibilityChanged(bool has_visible_tab) = 0;
-
   // Registers a callback to be notified when the active WebContents returned by
   // `web_contents()` changes (e.g. when swapping from loading overlay to
   // guest).

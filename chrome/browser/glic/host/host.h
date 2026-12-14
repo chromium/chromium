@@ -16,6 +16,7 @@
 #include "base/observer_list.h"
 #include "base/observer_list_types.h"
 #include "base/time/time.h"
+#include "chrome/browser/glic/common/observable_value.h"
 #include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/host/client_load_error.h"
 #include "chrome/browser/glic/host/context/glic_sharing_manager_provider.h"
@@ -36,6 +37,7 @@ class WebContents;
 class RenderProcessHost;
 }  // namespace content
 namespace glic {
+class GlicWebClientConnection;
 class GlicWebClientManager;
 class GlicWebContentsManager;
 class GlicInstanceMetrics;
@@ -165,6 +167,10 @@ class Host : public GlicSharingManagerProvider {
     // invocations before hibernating this host. Returns whether hibernation
     // occurred.
     virtual bool HibernateIfEligible() = 0;
+
+    // Whether the owning instance is waiting for or streaming a response from
+    // the web client.
+    virtual ObservableValueView<bool>& awaiting_response() = 0;
   };
 
   class Observer : public base::CheckedObserver {
@@ -350,9 +356,6 @@ class Host : public GlicSharingManagerProvider {
   // TODO(harringtond): Rename to GetWebClient() if we can't remove this.
   GlicWebClientAccess* GetPrimaryWebClient() const;
 
-  void CreateWebClient(
-      mojo::PendingReceiver<glic::mojom::WebClientHandler> web_client_receiver);
-
   void ManualResizeChanged(bool resizing);
 
   // Whether the primary client is alive and has returned from PanelWillOpen().
@@ -424,9 +427,6 @@ class Host : public GlicSharingManagerProvider {
   void ClearClientLoadFailed();
 
   void NotifyInstanceActivationChanged(bool is_active);
-  void OnActuatingChanged(bool actuating);
-  void OnAwaitingResponseChanged(bool awaiting_response);
-  void OnTaskTabsVisibilityChanged(bool has_visible_tab);
 
   // Notifies observers that the user directly interacted with the Glic panel
   // (guest WebContents, overlay WebUI, or native loading placeholder).
@@ -512,7 +512,7 @@ class Host : public GlicSharingManagerProvider {
   };
 
  private:
-  friend class GlicWebClientManager;
+  friend class GlicWebClientConnection;
 
   void UnsetWebClient();
   void InvokeInternal(mojom::InvokeOptionsPtr options,

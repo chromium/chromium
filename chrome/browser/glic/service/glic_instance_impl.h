@@ -390,6 +390,7 @@ class GlicInstanceImpl : public GlicInstance,
       mojo::PendingReceiver<mojom::GeminiEnterpriseHandler> receiver) override;
   GlicActuationLocalityTracker& actuation_locality_tracker() override;
   bool HibernateIfEligible() override;
+  ObservableValueView<bool>& awaiting_response() override;
   // GlicUiEmbedder::Delegate:
 
   void OnEmbedderWindowActivationChanged(bool has_focus) override;
@@ -450,8 +451,6 @@ class GlicInstanceImpl : public GlicInstance,
   // GlicActorTaskManager::Delegate:
   void OnTabAddedToTask(actor::TaskId task_id,
                         const tabs::TabInterface::Handle& tab_handle) override;
-  void OnTaskTabsVisibilityChanged(actor::TaskId task_id,
-                                   bool has_visible_tab) override;
   void OnTaskIdChanged(std::optional<int> task_id) override;
 
  private:
@@ -651,7 +650,7 @@ class GlicInstanceImpl : public GlicInstance,
 
   base::OneShotTimer remove_blank_instance_timer_;
   base::OneShotTimer maybe_activate_foreground_embedder_timer_;
-  bool awaiting_response_ = false;
+  ObservableValue<bool> awaiting_response_{false};
 
   // True during the synchronous execution of `CreateTab()`, which is called
   // when the user clicks a link inside the Glic panel.

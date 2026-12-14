@@ -755,17 +755,8 @@ void BindGlicWebClientHandler(
   if (!guest_contents) {
     return;
   }
-  auto* observer = GlicGuestObserver::FromWebContents(guest_contents);
-  if (!observer) {
-    return;
-  }
-  if (observer->host()) {
-    observer->host()->CreateWebClient(std::move(receiver));
-    return;
-  }
   if (auto* manager = GetWebClientManagerForWebContents(guest_contents)) {
-    manager->SetPendingWebClientReceiver(std::move(receiver));
-    return;
+    manager->BindWebClient(std::move(receiver));
   }
 }
 content::StoragePartitionConfig GetGlicStoragePartitionConfig(

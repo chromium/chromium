@@ -785,7 +785,7 @@ class InteractiveGlicTestMixin : public T {
           }
           auto* manager = static_cast<GlicWebContentsManagerImpl*>(
               instance->host().contents_manager());
-          if (!manager || manager->guest_state().get() !=
+          if (!manager || manager->guest_state() !=
                               GlicWebContentsManagerImpl::GuestState::kReady) {
             return "Glic guest not ready";
           }

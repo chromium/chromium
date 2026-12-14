@@ -564,6 +564,10 @@ bool GlicInstanceImpl::IsActuating() const {
 }
 
 bool GlicInstanceImpl::IsAwaitingResponse() const {
+  return *awaiting_response_;
+}
+
+ObservableValueView<bool>& GlicInstanceImpl::awaiting_response() {
   return awaiting_response_;
 }
 
@@ -1315,26 +1319,24 @@ void GlicInstanceImpl::SetHiddenInitializing(bool initializing) {
 }
 
 void GlicInstanceImpl::OnActuatingChanged(bool actuating) {
-  host_.OnActuatingChanged(actuating);
   UpdateAwaitingResponseTimeoutTimer();
   offscreen_rendering_controller_.UpdateState();
 }
 
 void GlicInstanceImpl::SetAwaitingResponse(bool awaiting_response) {
-  const bool changed = awaiting_response_ != awaiting_response;
-  awaiting_response_ = awaiting_response;
+  const bool changed = awaiting_response_.get() != awaiting_response;
+  awaiting_response_.Set(awaiting_response);
   // Always refresh the safety window on repeated `kResponding` updates so a
   // multi-step turn does not expire early.
   UpdateAwaitingResponseTimeoutTimer();
   if (!changed) {
     return;
   }
-  host_.OnAwaitingResponseChanged(awaiting_response_);
   offscreen_rendering_controller_.UpdateState();
 }
 
 void GlicInstanceImpl::UpdateAwaitingResponseTimeoutTimer() {
-  if (awaiting_response_ && !IsActuating()) {
+  if (*awaiting_response_ && !IsActuating()) {
     awaiting_response_timeout_timer_.Start(
         FROM_HERE, kAwaitingResponseTimeout,
         base::BindOnce(&GlicInstanceImpl::SetAwaitingResponse,
@@ -2573,11 +2575,6 @@ void GlicInstanceImpl::OnTabAddedToTask(
   }
   instance_metrics_.OnDaisyChain(DaisyChainSource::kActorAddTab,
                                  /*success=*/true, tab);
-}
-
-void GlicInstanceImpl::OnTaskTabsVisibilityChanged(actor::TaskId task_id,
-                                                   bool has_visible_tab) {
-  host_.OnTaskTabsVisibilityChanged(has_visible_tab);
 }
 
 void GlicInstanceImpl::OnTaskIdChanged(std::optional<int> task_id) {

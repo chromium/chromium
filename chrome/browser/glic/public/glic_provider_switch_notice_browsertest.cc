@@ -575,14 +575,14 @@ IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticePanelBrowserTest,
   ClientLoadErrorCounter errors(instance->host());
   GlicWebContentsManagerImpl* manager = GetContentsManager(instance);
 
-  manager->OnGuestNavigated({
+  manager->web_client_manager().HandleGuestNavigationOutcomeForTesting({
       .url = GURL("https://example.com/"),
       .is_api_allowed = true,
       .page_type = mojom::GuestPageType::kSignInRequired,
   });
   EXPECT_EQ(manager->error_type(),
             mojom::ErrorPanelType::kProviderSwitchNoticeGeicToGemini);
-  manager->OnGuestNavigated({
+  manager->web_client_manager().HandleGuestNavigationOutcomeForTesting({
       .url = GURL("https://example.com/"),
       .is_api_allowed = true,
       .page_type = mojom::GuestPageType::kDisabledByAdmin,
@@ -596,13 +596,13 @@ IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticePanelBrowserTest,
   EXPECT_OK(WaitForErrorPanelType(std::nullopt, instance));
   EXPECT_OK(WaitUntilGuestIsShowing(instance));
 
-  manager->OnGuestNavigated({
+  manager->web_client_manager().HandleGuestNavigationOutcomeForTesting({
       .url = GURL("https://example.com/"),
       .is_api_allowed = true,
       .page_type = mojom::GuestPageType::kSignInRequired,
   });
   EXPECT_OK(WaitForOverlayErrorPanel(mojom::ErrorPanelType::kSignIn, instance));
-  manager->OnGuestNavigated({
+  manager->web_client_manager().HandleGuestNavigationOutcomeForTesting({
       .url = GURL("https://example.com/"),
       .is_api_allowed = true,
       .page_type = mojom::GuestPageType::kDisabledByAdmin,

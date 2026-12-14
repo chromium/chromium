@@ -426,7 +426,7 @@ IN_PROC_BROWSER_TEST_F(GlicProviderChangeFromGeminiBrowserTest,
   ClientLoadErrorCounter errors(instance->host());
   GlicWebContentsManagerImpl* manager = GetContentsManager(instance);
 
-  manager->OnGuestNavigated({
+  manager->web_client_manager().HandleGuestNavigationOutcomeForTesting({
       .url = GURL("https://example.com/"),
       .is_api_allowed = true,
       .page_type = mojom::GuestPageType::kSignInRequired,
@@ -434,7 +434,7 @@ IN_PROC_BROWSER_TEST_F(GlicProviderChangeFromGeminiBrowserTest,
   EXPECT_EQ(mojom::ErrorPanelType::kPendingProviderChangeGeminiToGeicPriorUser,
             manager->error_type());
 
-  manager->OnGuestNavigated({
+  manager->web_client_manager().HandleGuestNavigationOutcomeForTesting({
       .url = GURL("https://example.com/"),
       .is_api_allowed = true,
       .page_type = mojom::GuestPageType::kDisabledByAdmin,
@@ -717,7 +717,7 @@ IN_PROC_BROWSER_TEST_F(GlicProviderChangeFromGeicBrowserTest,
   ClientLoadErrorCounter errors(instance->host());
   GlicWebContentsManagerImpl* manager = GetContentsManager(instance);
   ASSERT_EQ(GlicWebContentsManagerImpl::GuestState::kLoading,
-            manager->guest_state().get());
+            manager->guest_state());
   const GURL guest_url_before_sign_in =
       manager->guest_contents()->GetVisibleURL();
 
