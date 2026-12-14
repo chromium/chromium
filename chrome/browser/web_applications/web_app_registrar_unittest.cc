@@ -2021,10 +2021,6 @@ TEST_P(WebAppRegistrarDisplayModeTest, UserWantsBrowser) {
 }
 
 TEST_P(WebAppRegistrarDisplayModeTest, UserWantsStandalone) {
-  if (GetParam() == DisplayMode::kPictureInPicture) {
-    GTEST_SKIP()
-        << "PictureInPicture not supported for standalone display modes";
-  }
   StartWebAppProvider();
   const webapps::AppId app_id =
       CreateAppInRegistryWithUserDisplayModeAndOverrides(
@@ -2050,10 +2046,6 @@ TEST_P(WebAppRegistrarDisplayModeTest, UserWantsBrowserStandaloneOverride) {
 // minimal-ui window (for app_display_mode 'browser' or 'minimal-ui') or a
 // standalone window (for app_display_mode 'standalone' or 'fullscreen').
 TEST_P(WebAppRegistrarDisplayModeTest, UserWantsStandaloneFullScreenOverride) {
-  if (GetParam() == DisplayMode::kPictureInPicture) {
-    GTEST_SKIP()
-        << "PictureInPicture not supported for standalone display modes";
-  }
   StartWebAppProvider();
   const webapps::AppId app_id =
       CreateAppInRegistryWithUserDisplayModeAndOverrides(
@@ -2066,10 +2058,6 @@ TEST_P(WebAppRegistrarDisplayModeTest, UserWantsStandaloneFullScreenOverride) {
 // a standalone window, and return the first entry that is either
 // 'standalone' or 'minimal-ui' in display_override.
 TEST_P(WebAppRegistrarDisplayModeTest, UserWantsStandaloneMultipleOverrides) {
-  if (GetParam() == DisplayMode::kPictureInPicture) {
-    GTEST_SKIP()
-        << "PictureInPicture not supported for standalone display modes";
-  }
   StartWebAppProvider();
   const webapps::AppId app_id =
       CreateAppInRegistryWithUserDisplayModeAndOverrides(
@@ -2081,10 +2069,6 @@ TEST_P(WebAppRegistrarDisplayModeTest, UserWantsStandaloneMultipleOverrides) {
 }
 
 TEST_P(WebAppRegistrarDisplayModeTest, UserStandaloneNoOverrideIsolated) {
-  if (GetParam() == DisplayMode::kPictureInPicture) {
-    GTEST_SKIP()
-        << "PictureInPicture not supported for standalone display modes";
-  }
   StartWebAppProvider();
   const webapps::AppId app_id =
       CreateAppInRegistryWithUserDisplayModeAndOverrides(
@@ -2148,7 +2132,6 @@ INSTANTIATE_TEST_SUITE_P(All,
                                          DisplayMode::kStandalone,
                                          DisplayMode::kFullscreen,
                                          DisplayMode::kUnframed,
-                                         DisplayMode::kPictureInPicture,
                                          DisplayMode::kWindowControlsOverlay,
                                          DisplayMode::kTabbed),
                          [](const testing::TestParamInfo<DisplayMode>& info) {
@@ -2163,12 +2146,11 @@ INSTANTIATE_TEST_SUITE_P(All,
                                return "Fullscreen";
                              case DisplayMode::kUnframed:
                                return "Unframed";
-                             case DisplayMode::kPictureInPicture:
-                               return "PictureInPicture";
                              case DisplayMode::kWindowControlsOverlay:
                                return "WindowControlsOverlay";
                              case DisplayMode::kTabbed:
                                return "Tabbed";
+                             case DisplayMode::kPictureInPicture:
                              case DisplayMode::kUndefined:
                                NOTREACHED();
                            }

@@ -7,13 +7,13 @@
 #include <optional>
 #include <ostream>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "base/check_op.h"
 #include "base/containers/to_value_list.h"
 #include "base/strings/to_string.h"
+#include "base/types/expected.h"
 #include "base/values.h"
 #include "chrome/browser/web_applications/model/safe_url_pattern_to_value.h"
 #include "chrome/browser/web_applications/proto/web_app.pb.h"
@@ -41,6 +41,7 @@ DisplayOverride::DisplayOverride(
     blink::mojom::DisplayMode display_mode,
     std::vector<blink::SafeUrlPattern> url_patterns)
     : display_mode_(display_mode), url_patterns_(std::move(url_patterns)) {
+  CHECK(blink::IsValidManifestDisplayMode(display_mode_));
   if (!url_patterns_.empty()) {
     CHECK_EQ(display_mode_, blink::mojom::DisplayMode::kUnframed);
   }
@@ -57,21 +58,21 @@ DisplayOverride& DisplayOverride::operator=(DisplayOverride&&) = default;
 bool DisplayOverride::operator==(const DisplayOverride& other) const = default;
 
 // static
-std::optional<DisplayOverride> DisplayOverride::Parse(
-    const proto::WebApp::DisplayOverrideItem& proto) {
+base::expected<DisplayOverride, DisplayOverride::ParseError>
+DisplayOverride::Parse(const proto::WebApp::DisplayOverrideItem& proto) {
   if (!proto.has_display_mode()) {
-    return std::nullopt;
+    return base::unexpected(ParseError::kInvalidDisplayMode);
   }
   blink::mojom::DisplayMode display_mode =
       ToMojomDisplayMode(proto.display_mode());
+  if (!blink::IsValidManifestDisplayMode(display_mode)) {
+    return base::unexpected(ParseError::kInvalidDisplayMode);
+  }
   std::optional<std::vector<blink::SafeUrlPattern>> url_patterns =
       ToUrlPatterns(proto.url_patterns());
-  if (!url_patterns) {
-    return std::nullopt;
-  }
-  if (!url_patterns->empty() &&
-      display_mode != blink::mojom::DisplayMode::kUnframed) {
-    return std::nullopt;
+  if (!url_patterns || (!url_patterns->empty() &&
+                        display_mode != blink::mojom::DisplayMode::kUnframed)) {
+    return base::unexpected(ParseError::kInvalidUrlPatterns);
   }
   return DisplayOverride(display_mode, std::move(*url_patterns));
 }

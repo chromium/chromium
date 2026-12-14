@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "base/test/metrics/histogram_tester.h"
+#include "base/types/expected.h"
 #include "chrome/browser/web_applications/model/display_override.h"
 #include "chrome/browser/web_applications/model/isolation_data.h"
 #include "chrome/browser/web_applications/proto/web_app.pb.h"
@@ -1842,6 +1843,89 @@ TEST_F(WebAppDatabaseSerializationTest,
   ASSERT_EQ(1, round_trip_proto->display_overrides_size());
   EXPECT_EQ(proto.display_overrides(0).SerializeAsString(),
             round_trip_proto->display_overrides(0).SerializeAsString());
+}
+
+TEST_F(WebAppDatabaseSerializationTest, ParseWebAppProto_InvalidDisplayMode) {
+  base::HistogramTester tester;
+  {
+    auto [proto, app_id] =
+        CreateWebAppProtoForTesting("Test App 1", GURL("https://example.com/"));
+    proto.set_display_mode(proto::WebApp::DISPLAY_MODE_PICTURE_IN_PICTURE);
+
+    std::unique_ptr<WebApp> web_app = ParseWebAppProto(proto, app_id);
+    ASSERT_THAT(web_app, NotNull());
+    EXPECT_EQ(web_app->display_mode(), DisplayMode::kUndefined);
+    std::unique_ptr<proto::WebApp> round_trip = WebAppToProto(*web_app);
+    ASSERT_THAT(round_trip, NotNull());
+    EXPECT_FALSE(round_trip->has_display_mode());
+  }
+  {
+    auto [proto, app_id] = CreateWebAppProtoForTesting(
+        "Test App 2", GURL("https://example2.com/"));
+    proto.set_display_mode(proto::WebApp::DISPLAY_MODE_UNSPECIFIED);
+
+    std::unique_ptr<WebApp> web_app = ParseWebAppProto(proto, app_id);
+    ASSERT_THAT(web_app, NotNull());
+    EXPECT_EQ(web_app->display_mode(), DisplayMode::kUndefined);
+    std::unique_ptr<proto::WebApp> round_trip = WebAppToProto(*web_app);
+    ASSERT_THAT(round_trip, NotNull());
+    EXPECT_FALSE(round_trip->has_display_mode());
+  }
+
+  EXPECT_THAT(
+      tester.GetAllSamples("WebAppProto.Parse.Result"),
+      base::BucketsAre(base::Bucket(ProtoParseResult::kInvalidDisplayMode, 2),
+                       base::Bucket(ProtoParseResult::kSuccess, 2)));
+}
+
+TEST_F(WebAppDatabaseSerializationTest,
+       ParseWebAppProto_InvalidDisplayModesInDisplayOverride) {
+  base::HistogramTester tester;
+  auto [proto, app_id] =
+      CreateWebAppProtoForTesting("Test App", GURL("https://example.com/"));
+
+  // `DISPLAY_MODE_PICTURE_IN_PICTURE` and `DISPLAY_MODE_UNSPECIFIED` are not
+  // valid display_override modes and must be rejected without crashing.
+  proto.add_display_overrides()->set_display_mode(
+      proto::WebApp::DISPLAY_MODE_PICTURE_IN_PICTURE);
+  proto.add_display_overrides()->set_display_mode(
+      proto::WebApp::DISPLAY_MODE_UNSPECIFIED);
+  proto.add_display_overrides()->set_display_mode(
+      proto::WebApp::DISPLAY_MODE_MINIMAL_UI);
+
+  std::unique_ptr<WebApp> web_app = ParseWebAppProto(proto, app_id);
+  ASSERT_THAT(web_app, NotNull());
+  EXPECT_THAT(web_app->display_mode_override(),
+              ElementsAre(DisplayOverride::Create(DisplayMode::kMinimalUi)));
+
+  EXPECT_THAT(
+      tester.GetAllSamples("WebAppProto.Parse.Result"),
+      base::BucketsAre(
+          base::Bucket(ProtoParseResult::kInvalidDisplayOverrideDisplayMode, 2),
+          base::Bucket(ProtoParseResult::kSuccess, 1)));
+
+  proto::WebApp::DisplayOverrideItem unset_item;
+  EXPECT_EQ(DisplayOverride::Parse(unset_item),
+            base::unexpected(DisplayOverride::ParseError::kInvalidDisplayMode));
+
+  proto::WebApp::DisplayOverrideItem pip_item;
+  pip_item.set_display_mode(proto::WebApp::DISPLAY_MODE_PICTURE_IN_PICTURE);
+  EXPECT_EQ(DisplayOverride::Parse(pip_item),
+            base::unexpected(DisplayOverride::ParseError::kInvalidDisplayMode));
+
+  proto::WebApp::DisplayOverrideItem unspecified_item;
+  unspecified_item.set_display_mode(proto::WebApp::DISPLAY_MODE_UNSPECIFIED);
+  EXPECT_EQ(DisplayOverride::Parse(unspecified_item),
+            base::unexpected(DisplayOverride::ParseError::kInvalidDisplayMode));
+
+  proto::WebApp::DisplayOverrideItem bad_patterns_item;
+  bad_patterns_item.set_display_mode(proto::WebApp::DISPLAY_MODE_STANDALONE);
+  auto* part = bad_patterns_item.add_url_patterns()->add_pathname();
+  part->set_part_type(proto::UrlPatternPart::PART_TYPE_FIXED);
+  part->set_value("/foo");
+  part->set_modifier(proto::UrlPatternPart::MODIFIER_NONE);
+  EXPECT_EQ(DisplayOverride::Parse(bad_patterns_item),
+            base::unexpected(DisplayOverride::ParseError::kInvalidUrlPatterns));
 }
 
 }  // namespace

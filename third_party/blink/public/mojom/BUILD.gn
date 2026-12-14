@@ -720,6 +720,7 @@ mojom("mojom_platform") {
         {
           mojom = "blink.mojom.DisplayOverrideItem"
           cpp = "::blink::Manifest::DisplayOverride"
+          default_constructible = false
         },
 
         {

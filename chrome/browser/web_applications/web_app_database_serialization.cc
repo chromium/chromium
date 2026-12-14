@@ -576,16 +576,34 @@ std::unique_ptr<WebApp> ParseWebAppProto(
   }
 
   if (proto.has_display_mode()) {
-    web_app->SetDisplayMode(ToMojomDisplayMode(proto.display_mode()));
+    DisplayMode display_mode = ToMojomDisplayMode(proto.display_mode());
+    if (!blink::IsValidManifestDisplayMode(display_mode)) {
+      // Skip `SetDisplayMode` so `display_mode_` stays `kUndefined` rather
+      // than dropping the installed app on upgrade;
+      // `GetAppEffectiveDisplayMode()` handles `kUndefined` safely.
+      RecordProtoParseResult(ProtoParseResult::kInvalidDisplayMode);
+    } else {
+      web_app->SetDisplayMode(display_mode);
+    }
   }
 
   std::vector<DisplayOverride> display_mode_override;
   for (const auto& item_proto : proto.display_overrides()) {
-    if (auto item = DisplayOverride::Parse(item_proto); item.has_value()) {
+    base::expected<DisplayOverride, DisplayOverride::ParseError> item =
+        DisplayOverride::Parse(item_proto);
+    if (item.has_value()) {
       display_mode_override.push_back(std::move(item.value()));
     } else {
-      RecordProtoParseResult(
-          ProtoParseResult::kInvalidDisplayOverrideUrlPatterns);
+      switch (item.error()) {
+        case DisplayOverride::ParseError::kInvalidDisplayMode:
+          RecordProtoParseResult(
+              ProtoParseResult::kInvalidDisplayOverrideDisplayMode);
+          break;
+        case DisplayOverride::ParseError::kInvalidUrlPatterns:
+          RecordProtoParseResult(
+              ProtoParseResult::kInvalidDisplayOverrideUrlPatterns);
+          break;
+      }
     }
   }
   // The field `display_mode_override_deprecated` should be empty after the v6

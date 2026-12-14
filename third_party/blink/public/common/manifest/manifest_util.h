@@ -56,6 +56,11 @@ BLINK_COMMON_EXPORT blink::mojom::DisplayMode DisplayModeFromString(
 // be declared in the display_overrides member of the manifest.
 BLINK_COMMON_EXPORT bool IsBasicDisplayMode(blink::mojom::DisplayMode display);
 
+// Returns true when `display` is a valid concrete Web App Manifest display
+// mode (excluding `kUndefined` and CSS-only `kPictureInPicture`).
+BLINK_COMMON_EXPORT bool IsValidManifestDisplayMode(
+    blink::mojom::DisplayMode display);
+
 // Converts a device::mojom::ScreenOrientationLockType to a string. Returns one
 // of https://www.w3.org/TR/screen-orientation/#orientationlocktype-enum. Return
 // values are lowercase. Returns an empty string for

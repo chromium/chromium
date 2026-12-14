@@ -757,6 +757,30 @@ TEST_F(ManifestInvariantsTest, Invariant13_Icons) {
   }
 }
 
+TEST_F(ManifestInvariantsTest, Invariant14_DisplayMode) {
+  // kPictureInPicture is CSS media-feature-only and invalid in
+  // Manifest::display.
+  {
+    auto builder = CreateValidBuilder();
+    builder.SetDisplay(mojom::DisplayMode::kPictureInPicture);
+    auto result = std::move(builder).Build();
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(result.error(), ManifestInvariantError::kDisplayModeInvalid);
+  }
+
+  // kUndefined and valid manifest display modes pass.
+  {
+    auto builder = CreateValidBuilder();
+    builder.SetDisplay(mojom::DisplayMode::kUndefined);
+    EXPECT_TRUE(std::move(builder).Build().has_value());
+  }
+  {
+    auto builder = CreateValidBuilder();
+    builder.SetDisplay(mojom::DisplayMode::kStandalone);
+    EXPECT_TRUE(std::move(builder).Build().has_value());
+  }
+}
+
 TEST(ManifestTest, CreateDefault) {
   // Valid schemes
   const char* valid_urls[] = {

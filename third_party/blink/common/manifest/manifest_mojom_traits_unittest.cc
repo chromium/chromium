@@ -542,4 +542,61 @@ TEST_F(ManifestMojomTraitsDispatchContextTest,
             dispatch_context.error_trace()[0].custom_code());
 }
 
+TEST_F(ManifestMojomTraitsTest, DisplayOverrideItemRejectsInvalidModes) {
+  {
+    auto bad_item = mojom::DisplayOverrideItem::New();
+    bad_item->display = mojom::DisplayMode::kUndefined;
+    auto out =
+        Manifest::DisplayOverride::Create(mojom::DisplayMode::kStandalone);
+    EXPECT_FALSE(
+        mojo::test::SerializeAndDeserialize<mojom::DisplayOverrideItem>(
+            bad_item, out));
+  }
+  {
+    auto bad_item = mojom::DisplayOverrideItem::New();
+    bad_item->display = mojom::DisplayMode::kPictureInPicture;
+    auto out =
+        Manifest::DisplayOverride::Create(mojom::DisplayMode::kStandalone);
+    EXPECT_FALSE(
+        mojo::test::SerializeAndDeserialize<mojom::DisplayOverrideItem>(
+            bad_item, out));
+  }
+  {
+    auto valid_item = mojom::DisplayOverrideItem::New();
+    valid_item->display = mojom::DisplayMode::kMinimalUi;
+    auto out =
+        Manifest::DisplayOverride::Create(mojom::DisplayMode::kStandalone);
+    EXPECT_TRUE(mojo::test::SerializeAndDeserialize<mojom::DisplayOverrideItem>(
+        valid_item, out));
+    EXPECT_EQ(
+        out, Manifest::DisplayOverride::Create(mojom::DisplayMode::kMinimalUi));
+  }
+}
+
+TEST_F(ManifestMojomTraitsDispatchContextTest,
+       ManifestRejectsPictureInPictureDisplay) {
+  base::HistogramTester histogram_tester;
+
+  mojo::Message message;
+  mojo::internal::MessageDispatchContext dispatch_context(&message);
+
+  auto bad_manifest = mojom::Manifest::New();
+  bad_manifest->start_url = GURL("https://example.com/start");
+  bad_manifest->id = GURL("https://example.com/id");
+  bad_manifest->scope = GURL("https://example.com/");
+  bad_manifest->display = mojom::DisplayMode::kPictureInPicture;
+
+  Manifest out = CreateEmptyValidManifest();
+  EXPECT_FALSE(
+      mojo::test::SerializeAndDeserialize<mojom::Manifest>(bad_manifest, out));
+
+  histogram_tester.ExpectBucketCount(
+      "WebApp.Manifest.InvariantViolation",
+      static_cast<int>(ManifestInvariantError::kDisplayModeInvalid), 1);
+
+  ASSERT_EQ(1u, dispatch_context.error_trace().size());
+  EXPECT_EQ(static_cast<int32_t>(ManifestInvariantError::kDisplayModeInvalid),
+            dispatch_context.error_trace()[0].custom_code());
+}
+
 }  // namespace blink

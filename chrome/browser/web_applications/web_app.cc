@@ -518,6 +518,7 @@ void WebApp::SetDarkModeBackgroundColor(
 
 void WebApp::SetDisplayMode(DisplayMode display_mode) {
   CHECK_NE(DisplayMode::kUndefined, display_mode, base::NotFatalUntil::M162);
+  CHECK_NE(DisplayMode::kPictureInPicture, display_mode);
   display_mode_ = display_mode;
 }
 

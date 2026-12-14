@@ -10,9 +10,12 @@
 #include <vector>
 
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/strings/utf_string_conversions.h"
+#include "mojo/public/cpp/bindings/default_construct_tag.h"
 #include "third_party/blink/public/common/manifest/manifest_invariants.h"
+#include "third_party/blink/public/common/manifest/manifest_util.h"
 #include "third_party/blink/public/common/safe_url_pattern.h"
 #include "third_party/blink/public/mojom/manifest/display_mode.mojom-shared.h"
 #include "third_party/blink/public/mojom/manifest/manifest.mojom.h"
@@ -191,12 +194,13 @@ Manifest::DisplayOverride::DisplayOverride(
     blink::mojom::DisplayMode display_mode,
     std::vector<SafeUrlPattern> patterns)
     : display_(display_mode), url_patterns_(std::move(patterns)) {
+  CHECK(IsValidManifestDisplayMode(display_));
   CHECK(url_patterns_.empty() ||
         display_ == blink::mojom::DisplayMode::kUnframed)
       << "url_patterns is not allowed in display modes other than 'unframed'";
 }
 
-Manifest::DisplayOverride::DisplayOverride() = default;
+Manifest::DisplayOverride::DisplayOverride(mojo::DefaultConstruct::Tag) {}
 Manifest::DisplayOverride::DisplayOverride(const DisplayOverride& other) =
     default;
 Manifest::DisplayOverride::DisplayOverride(DisplayOverride&& other) = default;

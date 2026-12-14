@@ -6,10 +6,10 @@
 #define CHROME_BROWSER_WEB_APPLICATIONS_MODEL_DISPLAY_OVERRIDE_H_
 
 #include <iosfwd>
-#include <optional>
 #include <string>
 #include <vector>
 
+#include "base/types/expected.h"
 #include "chrome/browser/web_applications/proto/web_app.pb.h"
 #include "third_party/blink/public/common/safe_url_pattern.h"
 #include "third_party/blink/public/mojom/manifest/display_mode.mojom.h"
@@ -23,6 +23,13 @@ namespace web_app {
 // Represents an item in the display override list from the web app manifest.
 class DisplayOverride {
  public:
+  enum class ParseError {
+    kInvalidDisplayMode,
+    kInvalidUrlPatterns,
+  };
+
+  // `display_mode` must not be `kUndefined` or `kPictureInPicture` (enforced by
+  // `CHECK`).
   static DisplayOverride Create(blink::mojom::DisplayMode display_mode);
   static DisplayOverride CreateUnframed(
       std::vector<blink::SafeUrlPattern> url_patterns);
@@ -36,11 +43,13 @@ class DisplayOverride {
 
   bool operator==(const DisplayOverride& other) const;
 
-  // Parses a proto message. Returns `nullopt` when:
+  // Parses a proto message. Returns `ParseError::kInvalidDisplayMode` when:
   // - `display_mode` is not set.
+  // - `display_mode` is `kUndefined` or `kPictureInPicture`.
+  // Returns `ParseError::kInvalidUrlPatterns` when:
   // - `url_patterns` is set and fails to parse.
   // - `url_patterns` is set and `display_mode` is not "unframed".
-  static std::optional<DisplayOverride> Parse(
+  static base::expected<DisplayOverride, ParseError> Parse(
       const proto::WebApp::DisplayOverrideItem& proto);
   proto::WebApp::DisplayOverrideItem ToProto() const;
 

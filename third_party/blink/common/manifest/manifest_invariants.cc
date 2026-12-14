@@ -16,6 +16,7 @@
 #include "third_party/blink/public/common/manifest/manifest.h"
 #include "third_party/blink/public/common/manifest/manifest_util.h"
 #include "third_party/blink/public/common/scheme_registry.h"
+#include "third_party/blink/public/mojom/manifest/display_mode.mojom-shared.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 #include "url/url_constants.h"
@@ -100,6 +101,8 @@ std::string_view ManifestInvariantErrorToString(ManifestInvariantError error) {
     case ManifestInvariantError::kIconSrcInvalidScheme:
       return "Manifest icon urls must be http, https, data, or match the "
              "document scheme.";
+    case ManifestInvariantError::kDisplayModeInvalid:
+      return "Manifest display mode is invalid.";
   }
   NOTREACHED();
 }
@@ -268,6 +271,13 @@ std::optional<ManifestInvariantError> Manifest::ValidateInvariants() const {
         !icon.src.SchemeIs(origin.scheme())) {
       return ManifestInvariantError::kIconSrcInvalidScheme;
     }
+  }
+
+  // `display` may be `kUndefined` (omitted) or a valid manifest display mode,
+  // not CSS-only modes such as `kPictureInPicture`.
+  if (display() != mojom::DisplayMode::kUndefined &&
+      !IsValidManifestDisplayMode(display())) {
+    return ManifestInvariantError::kDisplayModeInvalid;
   }
 
   return std::nullopt;

@@ -1203,6 +1203,15 @@ TEST_F(ManifestParserTest, DisplayParseRules) {
     EXPECT_EQ(1u, GetErrorCount());
     EXPECT_EQ("inapplicable 'display' value ignored.", errors()[0]);
   }
+
+  // Do not accept 'picture-in-picture' as a display mode (CSS media feature
+  // only).
+  {
+    auto& manifest = ParseManifest(R"({ "display": "picture-in-picture" })");
+    EXPECT_EQ(manifest->display, blink::mojom::DisplayMode::kUndefined);
+    EXPECT_EQ(1u, GetErrorCount());
+    EXPECT_EQ("unknown 'display' value ignored.", errors()[0]);
+  }
 }
 
 TEST_F(ManifestParserTest, DisplayOverrideParseRules) {
@@ -1460,6 +1469,39 @@ TEST_F(ManifestParserTest, DisplayOverrideParseRules) {
     EXPECT_EQ(
         "property 'protocol' of 'url_patterns' ignored, type string expected.",
         errors()[0]);
+  }
+
+  // Ignore 'picture-in-picture' in string and object forms (including when
+  // url_patterns are present) and fall through to valid fallback modes.
+  {
+    auto& manifest = ParseManifest(R"({
+      "display_override": [
+        "picture-in-picture",
+        { "display": "picture-in-picture" },
+        {
+          "display": "picture-in-picture",
+          "url_patterns": [ { "pathname": "/foo" } ]
+        }
+      ]
+    })");
+    EXPECT_TRUE(manifest->display_override.empty());
+    EXPECT_EQ(0u, GetErrorCount());
+  }
+  {
+    auto& manifest = ParseManifest(R"({
+      "display_override": [
+        "picture-in-picture",
+        { "display": "PICTURE-IN-PICTURE" },
+        "minimal-ui",
+        { "display": "browser" }
+      ]
+    })");
+    EXPECT_THAT(
+        manifest->display_override,
+        ElementsAre(
+            DisplayOverrideItemIs(blink::mojom::DisplayMode::kMinimalUi),
+            DisplayOverrideItemIs(blink::mojom::DisplayMode::kBrowser)));
+    EXPECT_EQ(0u, GetErrorCount());
   }
 }
 

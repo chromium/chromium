@@ -97,9 +97,8 @@ blink::mojom::DisplayMode DisplayModeFromString(const std::string& display) {
   if (base::EqualsCaseInsensitiveASCII(display, "unframed")) {
     return blink::mojom::DisplayMode::kUnframed;
   }
-  if (base::EqualsCaseInsensitiveASCII(display, "picture-in-picture")) {
-    return blink::mojom::DisplayMode::kPictureInPicture;
-  }
+  // `kPictureInPicture` is CSS media-feature-only (see `display_mode.mojom`)
+  // and is not valid in Web App Manifests.
   return blink::mojom::DisplayMode::kUndefined;
 }
 
@@ -112,6 +111,23 @@ bool IsBasicDisplayMode(blink::mojom::DisplayMode display) {
   }
 
   return false;
+}
+
+bool IsValidManifestDisplayMode(blink::mojom::DisplayMode display) {
+  switch (display) {
+    case blink::mojom::DisplayMode::kUndefined:
+    case blink::mojom::DisplayMode::kPictureInPicture:
+      return false;
+    case blink::mojom::DisplayMode::kBrowser:
+    case blink::mojom::DisplayMode::kMinimalUi:
+    case blink::mojom::DisplayMode::kStandalone:
+    case blink::mojom::DisplayMode::kFullscreen:
+    case blink::mojom::DisplayMode::kWindowControlsOverlay:
+    case blink::mojom::DisplayMode::kTabbed:
+    case blink::mojom::DisplayMode::kUnframed:
+      return true;
+  }
+  NOTREACHED();
 }
 
 std::string WebScreenOrientationLockTypeToString(

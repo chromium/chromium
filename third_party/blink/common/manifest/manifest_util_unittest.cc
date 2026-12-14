@@ -44,6 +44,30 @@ TEST(ManifestUtilTest, DisplayModeConversions) {
   // DisplayMode::kUndefined if the string isn't known.
   EXPECT_EQ(blink::mojom::DisplayMode::kUndefined,
             DisplayModeFromString("random"));
+
+  // "picture-in-picture" is CSS media-feature-only and is not valid in Web App
+  // Manifests, though DisplayModeToString() still formats kPictureInPicture.
+  EXPECT_EQ(blink::mojom::DisplayMode::kUndefined,
+            DisplayModeFromString("picture-in-picture"));
+  EXPECT_EQ(blink::mojom::DisplayMode::kUndefined,
+            DisplayModeFromString("PICTURE-IN-PICTURE"));
+  EXPECT_EQ("picture-in-picture",
+            DisplayModeToString(blink::mojom::DisplayMode::kPictureInPicture));
+}
+
+TEST(ManifestUtilTest, IsValidManifestDisplayMode) {
+  EXPECT_TRUE(IsValidManifestDisplayMode(mojom::DisplayMode::kBrowser));
+  EXPECT_TRUE(IsValidManifestDisplayMode(mojom::DisplayMode::kMinimalUi));
+  EXPECT_TRUE(IsValidManifestDisplayMode(mojom::DisplayMode::kStandalone));
+  EXPECT_TRUE(IsValidManifestDisplayMode(mojom::DisplayMode::kFullscreen));
+  EXPECT_TRUE(
+      IsValidManifestDisplayMode(mojom::DisplayMode::kWindowControlsOverlay));
+  EXPECT_TRUE(IsValidManifestDisplayMode(mojom::DisplayMode::kTabbed));
+  EXPECT_TRUE(IsValidManifestDisplayMode(mojom::DisplayMode::kUnframed));
+
+  EXPECT_FALSE(IsValidManifestDisplayMode(mojom::DisplayMode::kUndefined));
+  EXPECT_FALSE(
+      IsValidManifestDisplayMode(mojom::DisplayMode::kPictureInPicture));
 }
 
 TEST(ManifestUtilTest, WebScreenOrientationLockTypeConversions) {

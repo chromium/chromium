@@ -50,7 +50,8 @@ enum class ManifestInvariantError {
   kScopeExtensionSchemeNotHttps = 29,
   kIconSrcInvalid = 30,
   kIconSrcInvalidScheme = 31,
-  kMaxValue = kIconSrcInvalidScheme,
+  kDisplayModeInvalid = 32,
+  kMaxValue = kDisplayModeInvalid,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/webapps/enums.xml:ManifestInvariantError)
 

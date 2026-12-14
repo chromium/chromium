@@ -17,6 +17,7 @@
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "third_party/blink/public/common/manifest/manifest.h"
 #include "third_party/blink/public/common/manifest/manifest_invariants.h"
+#include "third_party/blink/public/common/manifest/manifest_util.h"
 #include "third_party/blink/public/common/safe_url_pattern.h"
 #include "third_party/blink/public/mojom/manifest/display_mode.mojom.h"
 #include "third_party/blink/public/mojom/manifest/manifest.mojom-data-view.h"
@@ -348,6 +349,10 @@ bool StructTraits<blink::mojom::DisplayOverrideItemDataView,
          ::blink::Manifest::DisplayOverride* out) {
   blink::mojom::DisplayMode display_mode;
   if (!data.ReadDisplay(&display_mode)) {
+    return false;
+  }
+
+  if (!blink::IsValidManifestDisplayMode(display_mode)) {
     return false;
   }
 

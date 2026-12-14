@@ -260,15 +260,18 @@ class BLINK_COMMON_EXPORT Manifest {
   // Class representing an item in the 'display_override' list.
   class BLINK_COMMON_EXPORT DisplayOverride {
    public:
+    // `display_mode` must not be `kUndefined` or `kPictureInPicture` (enforced
+    // by `CHECK`).
     static DisplayOverride Create(mojom::DisplayMode display_mode);
 
     // `url_patterns` are only allowed in the "unframed" display mode.
     static DisplayOverride CreateUnframed(
         std::vector<SafeUrlPattern> url_patterns = {});
 
-    // This constructor is public so this class can be used in STL containers.
-    // Prefer using the factory methods above to create instances.
-    DisplayOverride();
+    // For Mojo deserialization only. Leaves `display_` as `kUndefined` until
+    // `StructTraits::Read` assigns a validated instance; prefer using the
+    // factory methods above to create instances.
+    explicit DisplayOverride(mojo::DefaultConstruct::Tag);
     DisplayOverride(const DisplayOverride& other);
     DisplayOverride(DisplayOverride&& other);
     DisplayOverride& operator=(const DisplayOverride& other);

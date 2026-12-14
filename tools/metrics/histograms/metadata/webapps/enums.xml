@@ -449,6 +449,7 @@ chromium-metrics-reviews@google.com.
   <int value="29" label="Scope extension scheme is not HTTPS"/>
   <int value="30" label="Icon src is invalid"/>
   <int value="31" label="Icon src scheme is invalid"/>
+  <int value="32" label="Display mode is invalid"/>
 </enum>
 
 <!-- LINT.ThenChange(//third_party/blink/public/common/manifest/manifest_invariants.h:ManifestInvariantError) -->
@@ -930,6 +931,8 @@ chromium-metrics-reviews@google.com.
   <int value="74" label="NoManagementData"/>
   <int value="75" label="NoSourcesInManagementDataAndNotUninstalling"/>
   <int value="76" label="DeprecatedSourcesOrExternalConfigPresent"/>
+  <int value="77" label="InvalidDisplayMode"/>
+  <int value="78" label="InvalidDisplayOverrideDisplayMode"/>
 </enum>
 
 <!-- LINT.ThenChange(/chrome/browser/web_applications/web_app_database_serialization.h:ProtoParseResult) -->

@@ -100,7 +100,9 @@ enum class ProtoParseResult {
   kNoManagementData = 74,
   kNoSourcesInManagementDataAndNotUninstalling = 75,
   kDeprecatedSourcesOrExternalConfigPresent = 76,
-  kMaxValue = kDeprecatedSourcesOrExternalConfigPresent,
+  kInvalidDisplayMode = 77,
+  kInvalidDisplayOverrideDisplayMode = 78,
+  kMaxValue = kInvalidDisplayOverrideDisplayMode,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/webapps/enums.xml:WebAppProtoParseResult)
 
