@@ -55,7 +55,7 @@ public final class OfflineIndicatorMetricsDelegateUnitTest {
 
         UmaRecorderHolder.resetForTesting();
 
-        resetMetricsDelegate(/* isOffline= */ false, /* isForeground= */ true);
+        resetMetricsDelegate(/* isOffline= */ false);
     }
 
     /**
@@ -82,73 +82,6 @@ public final class OfflineIndicatorMetricsDelegateUnitTest {
     }
 
     /**
-     * Tests that when the application state changes while the offline indicator is shown, then we
-     * correctly track and record the shown duration and related metrics.
-     */
-    @Test
-    public void testApplicationStateChanged() {
-        // Make sure that we aren't tracking anything to start.
-        assertFalse(mMetricsDelegate.isTrackingShownDuration());
-
-        // Simulate the offline indicator being shown, the app being backgrounded, then the app
-        // being foregrounded, and finally the offline indicator being hidden.
-        mMetricsDelegate.onIndicatorShown();
-        assertTrue(mMetricsDelegate.isTrackingShownDuration());
-        mFakeClock.advanceCurrentTimeMillis(1000);
-
-        mMetricsDelegate.onAppBackgrounded();
-        mFakeClock.advanceCurrentTimeMillis(2000);
-
-        mMetricsDelegate.onAppForegrounded();
-        mFakeClock.advanceCurrentTimeMillis(4000);
-
-        mMetricsDelegate.onIndicatorHidden();
-
-        // Check that we have stopped tracking a shown duration, and we record the expected values
-        // to the histograms.
-        assertFalse(mMetricsDelegate.isTrackingShownDuration());
-        checkUniqueSample(
-                OfflineIndicatorMetricsDelegate.OFFLINE_INDICATOR_SHOWN_DURATION_V2, 7000);
-    }
-
-    /**
-     * Tests that when the application state changes multiple times while the offline indicator is
-     * shown, then we correctly track and record the shown duration and related metrics.
-     */
-    @Test
-    public void testApplicationStateChanged_RepeatedStateChanges() {
-        // Set test constants.
-        final int numStateChanges = 10;
-
-        // Make sure that we aren't tracking anything to start.
-        assertFalse(mMetricsDelegate.isTrackingShownDuration());
-
-        // Simluate the offline indicator being shown, and then the app switching between the
-        // foreground and background multiple times. Finally simulate the offline indicator being
-        // hidden.
-        mMetricsDelegate.onIndicatorShown();
-        assertTrue(mMetricsDelegate.isTrackingShownDuration());
-        mFakeClock.advanceCurrentTimeMillis(1000);
-
-        for (int i = 0; i < numStateChanges; i++) {
-            mMetricsDelegate.onAppBackgrounded();
-            mFakeClock.advanceCurrentTimeMillis(1000);
-
-            mMetricsDelegate.onAppForegrounded();
-            mFakeClock.advanceCurrentTimeMillis(1000);
-        }
-
-        mMetricsDelegate.onIndicatorHidden();
-
-        // Check that we have stopped tracking a shown duration, and we record the expected values
-        // to the histograms.
-        assertFalse(mMetricsDelegate.isTrackingShownDuration());
-        checkUniqueSample(
-                OfflineIndicatorMetricsDelegate.OFFLINE_INDICATOR_SHOWN_DURATION_V2,
-                2000 * numStateChanges + 1000);
-    }
-
-    /**
      * Tests that we record shown durations correctly even when Chrome is killed in the middle, and
      * we are offline when chrome starts up again. We simulate this by setting |mMetricsDelegate| to
      * null, and then setting it to a new instance of |OfflineIndicatorMetricsDelegate|. The new
@@ -159,21 +92,18 @@ public final class OfflineIndicatorMetricsDelegateUnitTest {
     public void testPersistedMetrics_StartOffline() {
         assertFalse(mMetricsDelegate.isTrackingShownDuration());
 
-        // Simulate the indicator being shown, the app being backgrounded, and then app being
-        // killed (by setting |mMetricsDelegate| to null).
+        // Simulate the indicator being shown, and then the app being killed (by setting
+        // |mMetricsDelegate| to null).
         mMetricsDelegate.onIndicatorShown();
         assertTrue(mMetricsDelegate.isTrackingShownDuration());
-        mFakeClock.advanceCurrentTimeMillis(1000);
-
-        mMetricsDelegate.onAppBackgrounded();
-        mFakeClock.advanceCurrentTimeMillis(2000);
+        mFakeClock.advanceCurrentTimeMillis(3000);
 
         mMetricsDelegate = null;
         mFakeClock.advanceCurrentTimeMillis(4000);
 
         // Simulate Chrome starting up, while still offline. Check that we read values from Prefs
         // and are still tracking a shown duration.
-        resetMetricsDelegate(/* isOffline= */ true, /* isForeground= */ true);
+        resetMetricsDelegate(/* isOffline= */ true);
         assertTrue(mMetricsDelegate.isTrackingShownDuration());
 
         // Finally simulate the indicator being hidden.
@@ -190,7 +120,7 @@ public final class OfflineIndicatorMetricsDelegateUnitTest {
     /**
      * Tests that we record shown durations correctly even when Chrome is killed in the middle, and
      * we are online when chrome starts up again. We simulate this by setting |mMetricsDelegate| to
-     * * null, and then setting it to a new instance of |OfflineIndicatorMetricsDelegate|. The new
+     * null, and then setting it to a new instance of |OfflineIndicatorMetricsDelegate|. The new
      * instance should read the persisted state from prefs, and continue tracking the shown
      * duration.
      */
@@ -198,21 +128,18 @@ public final class OfflineIndicatorMetricsDelegateUnitTest {
     public void testPersistedMetrics_StartOnline() {
         assertFalse(mMetricsDelegate.isTrackingShownDuration());
 
-        // Simulate the indicator being shown, the app being backgrounded, and then the app being
-        // killed (by setting |mMetricsDelegate| to null).
+        // Simulate the indicator being shown, and then the app being killed (by setting
+        // |mMetricsDelegate| to null).
         mMetricsDelegate.onIndicatorShown();
         assertTrue(mMetricsDelegate.isTrackingShownDuration());
-        mFakeClock.advanceCurrentTimeMillis(1000);
-
-        mMetricsDelegate.onAppBackgrounded();
-        mFakeClock.advanceCurrentTimeMillis(2000);
+        mFakeClock.advanceCurrentTimeMillis(3000);
 
         mMetricsDelegate = null;
         mFakeClock.advanceCurrentTimeMillis(4000);
 
         // Simulate Chrome starting up, while now online. In this case, we should immediately record
         // the persisted metrics and stop tracking the shown duration..
-        resetMetricsDelegate(/* isOffline= */ false, /* isForeground= */ true);
+        resetMetricsDelegate(/* isOffline= */ false);
         assertFalse(mMetricsDelegate.isTrackingShownDuration());
         checkUniqueSample(
                 OfflineIndicatorMetricsDelegate.OFFLINE_INDICATOR_SHOWN_DURATION_V2, 7000);
@@ -223,15 +150,11 @@ public final class OfflineIndicatorMetricsDelegateUnitTest {
     public void testMetricsCleared() {
         assertFalse(mMetricsDelegate.isTrackingShownDuration());
 
-        // Simulate the indicator being shown, then after some being hidden. Check that the expected
-        // samples are recorded to the histograms.
+        // Simulate the indicator being shown, then after some time being hidden. Check that the
+        // expected samples are recorded to the histograms.
         mMetricsDelegate.onIndicatorShown();
         assertTrue(mMetricsDelegate.isTrackingShownDuration());
-        mFakeClock.advanceCurrentTimeMillis(1000);
-        mMetricsDelegate.onAppBackgrounded();
-        mFakeClock.advanceCurrentTimeMillis(2000);
-        mMetricsDelegate.onAppForegrounded();
-        mFakeClock.advanceCurrentTimeMillis(4000);
+        mFakeClock.advanceCurrentTimeMillis(7000);
         mMetricsDelegate.onIndicatorHidden();
         assertFalse(mMetricsDelegate.isTrackingShownDuration());
 
@@ -245,7 +168,7 @@ public final class OfflineIndicatorMetricsDelegateUnitTest {
         // tracking a shown duration.
         mMetricsDelegate = null;
         mFakeClock.advanceCurrentTimeMillis(8000);
-        resetMetricsDelegate(/* isOffline= */ false, /* isForeground= */ true);
+        resetMetricsDelegate(/* isOffline= */ false);
         mFakeClock.advanceCurrentTimeMillis(16000);
         assertFalse(mMetricsDelegate.isTrackingShownDuration());
 
@@ -264,14 +187,12 @@ public final class OfflineIndicatorMetricsDelegateUnitTest {
     /**
      * Creates a new instance of |mMetricsDelegate| for testing, and initializes the state based on
      * the input params.
+     *
      * @param isOffline Whether |mMetricsDelegate| should start offline (true) or online (false).
-     * @param isForeground Whether |mMetricsDelegate| should start foreground (true) or background
-     *         (false).
      */
-    private void resetMetricsDelegate(boolean isOffline, boolean isForeground) {
+    private void resetMetricsDelegate(boolean isOffline) {
         mMetricsDelegate = new OfflineIndicatorMetricsDelegate();
         mMetricsDelegate.onOfflineStateInitialized(isOffline);
-        if (isForeground) mMetricsDelegate.onAppForegrounded();
     }
 
     /**

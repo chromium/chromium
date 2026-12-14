@@ -80,11 +80,6 @@ class OfflineDetector
     // is given when the system is offline, and a value of false is given when the system is online.
     private final Callback<Boolean> mIsOfflineCallback;
 
-    // Used to inform the client when the application changes between foreground and background. A
-    // value of true is given when the application is foregrounded, and a value of false is given
-    // when the application is backgrounded.
-    private final Callback<Boolean> mIsForegroundCallback;
-
     // Current state of the application.
     private int mApplicationState = ApplicationStatus.getStateForApplication();
 
@@ -117,18 +112,13 @@ class OfflineDetector
 
     /**
      * Constructs the offline indicator.
+     *
      * @param isOfflineCallback The {@link Callback} is invoked when the connectivity status is
-     *        stable and has changed.
-     * @param isForegroundCallback The {@link Callback} is invoked when the application state
-     *        changes.
+     *     stable and has changed.
      * @param context The {@link Context} used to resolve device settings.
      */
-    OfflineDetector(
-            Callback<Boolean> isOfflineCallback,
-            Callback<Boolean> isForegroundCallback,
-            Context context) {
+    OfflineDetector(Callback<Boolean> isOfflineCallback, Context context) {
         mIsOfflineCallback = isOfflineCallback;
-        mIsForegroundCallback = isForegroundCallback;
         mContext = context;
         mHandler = new Handler();
         mStatusIndicatorWaitOnSwitchOnlineToOfflineDurationMs =
@@ -262,10 +252,6 @@ class OfflineDetector
         return mIsEffectivelyOffline;
     }
 
-    boolean isApplicationForeground() {
-        return mApplicationState == ApplicationState.HAS_RUNNING_ACTIVITIES;
-    }
-
     @SuppressWarnings("NullAway")
     void destroy() {
         ApplicationStatus.unregisterApplicationStateListener(this);
@@ -281,8 +267,6 @@ class OfflineDetector
         if (mApplicationState == newState) return;
 
         mApplicationState = newState;
-
-        mIsForegroundCallback.onResult(isApplicationForeground());
 
         if (mApplicationState == ApplicationState.HAS_RUNNING_ACTIVITIES) {
             mTimeWhenLastForegrounded = getElapsedTime();

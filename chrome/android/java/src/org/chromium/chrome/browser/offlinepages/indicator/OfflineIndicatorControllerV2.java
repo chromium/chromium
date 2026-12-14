@@ -87,7 +87,6 @@ public class OfflineIndicatorControllerV2 {
     private long mLastActionTime;
     private boolean mIsOffline;
     private boolean mIsOfflineStateInitialized;
-    private boolean mIsForeground;
     private final OfflineIndicatorMetricsDelegate mMetricsDelegate;
 
     /** Returns whether the offline indicator is disabled via command-line switches. */
@@ -135,13 +134,8 @@ public class OfflineIndicatorControllerV2 {
         } else {
             mOfflineDetector =
                     new OfflineDetector(
-                            (Boolean offline) -> onConnectionStateChanged(offline),
-                            (Boolean isForeground) -> onApplicationStateChanged(isForeground),
-                            mContext);
+                            (Boolean offline) -> onConnectionStateChanged(offline), mContext);
         }
-
-        // Initializes the application state.
-        onApplicationStateChanged(mOfflineDetector.isApplicationForeground());
 
         mShowRunnable =
                 () -> {
@@ -232,17 +226,6 @@ public class OfflineIndicatorControllerV2 {
         }
 
         updateStatusIndicator(offline);
-    }
-
-    public void onApplicationStateChanged(boolean isForeground) {
-        if (mIsForeground == isForeground) return;
-
-        if (isForeground) {
-            mMetricsDelegate.onAppForegrounded();
-        } else {
-            mMetricsDelegate.onAppBackgrounded();
-        }
-        mIsForeground = isForeground;
     }
 
     @NullUnmarked

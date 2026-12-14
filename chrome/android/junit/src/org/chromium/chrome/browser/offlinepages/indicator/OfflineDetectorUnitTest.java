@@ -53,9 +53,6 @@ public class OfflineDetectorUnitTest {
     private int mIsOfflineNotificationsReceivedByObserver;
     private boolean mLastNotificationReceivedIsOffline;
 
-    private int mIsForegroundNotificationsReceivedByObserver;
-    private boolean mLastNotificationReceivedIsForeground;
-
     private ContentResolver mContentResolver;
     private Application mContext;
 
@@ -71,9 +68,7 @@ public class OfflineDetectorUnitTest {
 
         mOfflineDetector =
                 new OfflineDetector(
-                        (Boolean offline) -> onConnectionStateChanged(offline),
-                        (Boolean isForeground) -> onApplicationStateChanged(isForeground),
-                        mContext);
+                        (Boolean offline) -> onConnectionStateChanged(offline), mContext);
         mOfflineDetector.setHandlerForTesting(mHandler);
     }
 
@@ -504,78 +499,6 @@ public class OfflineDetectorUnitTest {
                 mLastNotificationReceivedIsOffline);
     }
 
-    /**
-     * Tests that the application state callback is called when the application switches between
-     * background and foreground.
-     */
-    @Test
-    public void testApplicationStateCallback() {
-        changeApplicationStateToBackground(false);
-
-        assertEquals(
-                "Notification received when application state changes",
-                1,
-                mIsForegroundNotificationsReceivedByObserver);
-        assertTrue(
-                "Last notification received from application going to foreground",
-                mLastNotificationReceivedIsForeground);
-        assertTrue(
-                "Stored state matches last notification",
-                mOfflineDetector.isApplicationForeground());
-
-        changeApplicationStateToBackground(false);
-
-        assertEquals(
-                "No notification received if application state doesn't change",
-                1,
-                mIsForegroundNotificationsReceivedByObserver);
-        assertTrue(
-                "Last notification received from application going to foreground",
-                mLastNotificationReceivedIsForeground);
-        assertTrue(
-                "Stored state matches last notification",
-                mOfflineDetector.isApplicationForeground());
-
-        changeApplicationStateToBackground(true);
-
-        assertEquals(
-                "Notification received when application state changes",
-                2,
-                mIsForegroundNotificationsReceivedByObserver);
-        assertFalse(
-                "Last notification received from application going to background",
-                mLastNotificationReceivedIsForeground);
-        assertFalse(
-                "Stored state matches last notification",
-                mOfflineDetector.isApplicationForeground());
-
-        changeApplicationStateToBackground(true);
-
-        assertEquals(
-                "No notification received if application state doesn't change",
-                2,
-                mIsForegroundNotificationsReceivedByObserver);
-        assertFalse(
-                "Last notification received from application going to background",
-                mLastNotificationReceivedIsForeground);
-        assertFalse(
-                "Stored state matches last notification",
-                mOfflineDetector.isApplicationForeground());
-
-        changeApplicationStateToBackground(false);
-
-        assertEquals(
-                "Notification received when application state changes",
-                3,
-                mIsForegroundNotificationsReceivedByObserver);
-        assertTrue(
-                "Last notification received from application going to foreground",
-                mLastNotificationReceivedIsForeground);
-        assertTrue(
-                "Stored state matches last notification",
-                mOfflineDetector.isApplicationForeground());
-    }
-
     @Test
     public void testAirplaneModeToOffline() {
         changeApplicationStateToBackground(false);
@@ -720,10 +643,5 @@ public class OfflineDetectorUnitTest {
     private void onConnectionStateChanged(boolean offline) {
         mIsOfflineNotificationsReceivedByObserver++;
         mLastNotificationReceivedIsOffline = offline;
-    }
-
-    private void onApplicationStateChanged(boolean isForeground) {
-        mIsForegroundNotificationsReceivedByObserver++;
-        mLastNotificationReceivedIsForeground = isForeground;
     }
 }

@@ -500,22 +500,6 @@ public final class ChromePreferenceKeys {
             "Chrome.OfflineIndicatorV2.WallTimeShownMs";
 
     /**
-     * Used to divide the duration that the offline indicator is shown between when Chrome is in the
-     * foreground and the background.
-     */
-    public static final String OFFLINE_INDICATOR_V2_LAST_UPDATE_WALL_TIME_MS =
-            "Chrome.OfflineIndicatorV2.LastUpdateWallTimeMs";
-
-    public static final String OFFLINE_INDICATOR_V2_TIME_IN_FOREGROUND_MS =
-            "Chrome.OfflineIndicatorV2.TimeInForegroundMs";
-    public static final String OFFLINE_INDICATOR_V2_TIME_IN_BACKGROUND_MS =
-            "Chrome.OfflineIndicatorV2.TimeInBackgroundMs";
-    public static final String OFFLINE_INDICATOR_V2_FIRST_TIME_IN_FOREGROUND_MS =
-            "Chrome.OfflineIndicatorV2.FirstTimeInForegroundMs";
-    public static final String OFFLINE_INDICATOR_V2_NUM_TIMES_BACKGROUNDED =
-            "Chrome.OfflineIndicatorV2.NumTimesBackgrounded";
-
-    /**
      * Prefix of the preferences to persist pushed notifications when native is not initialized.
      * Each suffix pertains to a specific OptimizationType. All entries are cleared when native is
      * initialized.
@@ -1020,11 +1004,6 @@ public final class ChromePreferenceKeys {
                 NOTIFICATION_PERMISSION_REQUEST_COUNT,
                 NTP_LOCATION_POLICY_ENABLED,
                 OFFLINE_INDICATOR_V2_WALL_TIME_SHOWN_MS,
-                OFFLINE_INDICATOR_V2_LAST_UPDATE_WALL_TIME_MS,
-                OFFLINE_INDICATOR_V2_TIME_IN_FOREGROUND_MS,
-                OFFLINE_INDICATOR_V2_TIME_IN_BACKGROUND_MS,
-                OFFLINE_INDICATOR_V2_FIRST_TIME_IN_FOREGROUND_MS,
-                OFFLINE_INDICATOR_V2_NUM_TIMES_BACKGROUNDED,
                 OPTIMIZATION_GUIDE_PUSH_NOTIFICATION_CACHE.pattern(),
                 OS_ADVANCED_PROTECTION_SETTING,
                 OS_ADVANCED_PROTECTION_SETTING_UPDATED_TIME,

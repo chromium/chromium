@@ -76,7 +76,6 @@ public class OfflineIndicatorControllerV2UnitTest {
         mOnlineString = mContext.getString(R.string.offline_indicator_v2_back_online_text);
 
         when(mCanAnimateNativeBrowserControls.get()).thenReturn(true);
-        when(mOfflineDetector.isApplicationForeground()).thenReturn(true);
         when(mMetricsDelegate.isTrackingShownDuration()).thenReturn(false);
 
         OfflineDetector.setMockConnectivityDetector(mConnectivityDetector);
@@ -352,38 +351,6 @@ public class OfflineIndicatorControllerV2UnitTest {
     }
 
     /**
-     * Tests that we send the correct notifications to the metrics delegate when the application
-     * state changes between foreground and background.
-     */
-    @Test
-    public void testMetricsNotifications_ApplicationStateChange() {
-        // The Controller will inform the metrics delegate of the application state (which we have
-        // defined as foreground in this case) when it is constructed.
-        verify(mMetricsDelegate, times(1)).onAppForegrounded();
-        verify(mMetricsDelegate, times(0)).onAppBackgrounded();
-
-        // Check that we send a notification if the application state changes to background.
-        changeApplicationState(false);
-        verify(mMetricsDelegate, times(1)).onAppBackgrounded();
-
-        // Check that we don't send a notification if the application state remains the same.
-        changeApplicationState(false);
-        verify(mMetricsDelegate, times(1)).onAppBackgrounded();
-
-        // Check that we send a notification if the application state changes to foreground.
-        changeApplicationState(true);
-        verify(mMetricsDelegate, times(2)).onAppForegrounded();
-
-        // Check that we don't send a notification if the application state remains the same.
-        changeApplicationState(true);
-        verify(mMetricsDelegate, times(2)).onAppForegrounded();
-
-        // Check that we send a notification if the application state changes to background.
-        changeApplicationState(false);
-        verify(mMetricsDelegate, times(2)).onAppBackgrounded();
-    }
-
-    /**
      * Tests that we send the correct notifications to the metrics delegate when the application is
      * started while offline.
      */
@@ -391,8 +358,6 @@ public class OfflineIndicatorControllerV2UnitTest {
     public void testMetricsNotifications_StartUpOffline() {
         verify(mMetricsDelegate, times(0)).onIndicatorShown();
         verify(mMetricsDelegate, times(0)).onIndicatorHidden();
-        verify(mMetricsDelegate, times(1)).onAppForegrounded();
-        verify(mMetricsDelegate, times(0)).onAppBackgrounded();
         verify(mMetricsDelegate, times(0)).onOfflineStateInitialized(true);
         verify(mMetricsDelegate, times(0)).onOfflineStateInitialized(false);
 
@@ -404,15 +369,10 @@ public class OfflineIndicatorControllerV2UnitTest {
         // Have the metrics delegate start tracking a shown duration.
         when(mMetricsDelegate.isTrackingShownDuration()).thenReturn(true);
 
-        // Simulate the app being backgrounded.
-        changeApplicationState(false);
-        verify(mMetricsDelegate, times(1)).onAppBackgrounded();
-
         // Simulate the app being killed.
         mController = null;
 
         // Simulate the app being restarted, and still being offline.
-        changeApplicationState(true);
         mController =
                 new OfflineIndicatorControllerV2(
                         mContext,
@@ -420,7 +380,6 @@ public class OfflineIndicatorControllerV2UnitTest {
                         mIsUrlBarFocusedSupplier,
                         mCanAnimateNativeBrowserControls);
         mController.setHandlerForTesting(mHandler);
-        verify(mMetricsDelegate, times(2)).onAppForegrounded();
 
         // Simualte that we are still offline when the application is restarted,
         changeConnectionState(true);
@@ -445,8 +404,6 @@ public class OfflineIndicatorControllerV2UnitTest {
     public void testMetricsNotifications_StartUpOnline() {
         verify(mMetricsDelegate, times(0)).onIndicatorShown();
         verify(mMetricsDelegate, times(0)).onIndicatorHidden();
-        verify(mMetricsDelegate, times(1)).onAppForegrounded();
-        verify(mMetricsDelegate, times(0)).onAppBackgrounded();
         verify(mMetricsDelegate, times(0)).onOfflineStateInitialized(true);
         verify(mMetricsDelegate, times(0)).onOfflineStateInitialized(false);
 
@@ -459,15 +416,10 @@ public class OfflineIndicatorControllerV2UnitTest {
         // Have the metrics delegate start tracking a shown duration.
         when(mMetricsDelegate.isTrackingShownDuration()).thenReturn(true);
 
-        // Simulate the app being backgrounded.
-        changeApplicationState(false);
-        verify(mMetricsDelegate, times(1)).onAppBackgrounded();
-
         // Simulate the app being killed.
         mController = null;
 
         // Simulate the app being restarted, but now being online.
-        changeApplicationState(true);
         mController =
                 new OfflineIndicatorControllerV2(
                         mContext,
@@ -475,7 +427,6 @@ public class OfflineIndicatorControllerV2UnitTest {
                         mIsUrlBarFocusedSupplier,
                         mCanAnimateNativeBrowserControls);
         mController.setHandlerForTesting(mHandler);
-        verify(mMetricsDelegate, times(2)).onAppForegrounded();
 
         // If the system starts up online, we will get the signal immediately after the controller
         // is constructed.
@@ -524,13 +475,6 @@ public class OfflineIndicatorControllerV2UnitTest {
         final int state = offline ? ConnectionState.NO_INTERNET : ConnectionState.VALIDATED;
         when(mOfflineDetector.isConnectionStateOffline()).thenReturn(offline);
         mController.onConnectionStateChanged(offline);
-    }
-
-    private void changeApplicationState(boolean isForeground) {
-        when(mOfflineDetector.isApplicationForeground()).thenReturn(isForeground);
-        if (mController != null) {
-            mController.onApplicationStateChanged(isForeground);
-        }
     }
 
     private void advanceTimeByMs(long delta) {
