@@ -155,6 +155,14 @@ void ActorTaskBackgroundWorker::OnWebStateAdded(web::WebState* web_state) {
   UpdateHeartbeatTimer();
 }
 
+void ActorTaskBackgroundWorker::OnWebStateRemoved(web::WebState* web_state) {
+  CHECK(web_state);
+  if (web_state_observations_.IsObservingSource(web_state)) {
+    web_state_observations_.RemoveObservation(web_state);
+  }
+  UpdateHeartbeatTimer();
+}
+
 void ActorTaskBackgroundWorker::SetAllScenesForegroundActive(
     bool all_scenes_foreground_active) {
   all_scenes_foreground_active_ = all_scenes_foreground_active;

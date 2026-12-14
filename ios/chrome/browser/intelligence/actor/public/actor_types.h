@@ -64,7 +64,8 @@ enum class ActorTaskStoppedReason {
   kModelError = 2,
   // A browser failure occurred.
   kBrowserFailure = 3,
-  // One of the tabs executing the task was detached or destroyed.
+  // One of the tabs executing the task was detached or destroyed, or the task
+  // was left without any tab to control.
   kTabDetached = 4,
   // System or browser is shutting down (including a cancelled/expired
   // background task).

@@ -350,6 +350,18 @@ void ActorService::AddControlledWebState(ActorTaskId task_id,
                      task_id, web_state_id, web_state->GetWeakPtr()));
 }
 
+void ActorService::RemoveControlledWebState(ActorTaskId task_id,
+                                            web::WebState* web_state) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(IsActorEnabled());
+  if (!web_state) {
+    return;
+  }
+  EnqueueActiveCommand(
+      task_id, base::BindOnce(&ActorService::DoRemoveControlledWebState,
+                              weak_this_, task_id, web_state->GetWeakPtr()));
+}
+
 std::vector<base::WeakPtr<ActorTaskBackgroundWorker>>
 ActorService::GetWeakTaskBackgroundWorkers() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -460,12 +472,15 @@ std::unique_ptr<ActorTask> ActorService::BuildTask(ActorTaskId task_id,
       options.policy_checker->AddCanActOnWebChangedCallback(base::BindRepeating(
           &ActorService::OnTaskCanActOnWebChanged, weak_this_, task_id));
   BrowserList* browser_list = profile_context_resolver_->GetBrowserList();
-  return std::make_unique<ActorTask>(
+  auto task = std::make_unique<ActorTask>(
       task_id, options.title, options.source_info,
       options.allow_incognito_web_states, journal_.get(), tool_factory_.get(),
       profile_context_resolver_.get(), browser_list,
       std::move(options.policy_checker),
       base::BindOnce(&ActorService::OnTaskStopped, weak_this_, task_id));
+  task->SetStopRequestCallback(base::BindRepeating(
+      &ActorService::OnTaskRequestedStop, weak_this_, task_id));
+  return task;
 }
 
 void ActorService::ActivateTask(ActorTaskEntry& entry,
@@ -644,6 +659,17 @@ void ActorService::DoAddControlledWebState(
   }
 }
 
+void ActorService::DoRemoveControlledWebState(
+    ActorTaskId task_id,
+    base::WeakPtr<web::WebState> web_state) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  ActorTask* task = FindTask(task_id);
+  CHECK(task);
+  if (web_state) {
+    task->RemoveControlledWebState(web_state.get());
+  }
+}
+
 void ActorService::DoPauseTask(ActorTaskId task_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   ActorTask* task = FindTask(task_id);
@@ -688,6 +714,12 @@ void ActorService::NotifyTaskStopped(const ActorTask& task) {
                                       sourceInfo:source
                                       finalState:final_state];
       }];
+}
+
+void ActorService::OnTaskRequestedStop(ActorTaskId task_id,
+                                       ActorTaskStoppedReason reason) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  StopTask(task_id, reason);
 }
 
 void ActorService::OnTaskStopped(ActorTaskId task_id) {

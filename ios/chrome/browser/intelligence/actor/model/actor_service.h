@@ -54,8 +54,8 @@ struct ActorTaskOptions;
 // Execution contract. Every method falls into one of four kinds:
 //
 // COMMANDS: async, FIFO per task, never run on the caller's stack.
-//   `CreateTask`, `AddControlledWebState`, `PerformActions`, `InterruptTask`,
-//   `PauseTask`, `ResumeTask`.
+//   `CreateTask`, `AddControlledWebState`, `RemoveControlledWebState`,
+//   `PerformActions`, `InterruptTask`, `PauseTask`, `ResumeTask`.
 //   `CreateTask()` allocates the ID synchronously, so commands and wiring for
 //   it may be issued immediately.
 //
@@ -214,6 +214,20 @@ class ActorService : public KeyedService,
   // the command runs, or if `task_id` is unknown or stopping.
   void AddControlledWebState(ActorTaskId task_id, web::WebState* web_state);
 
+  // Enqueues removing `web_state` from the controlled WebStates of the task
+  // identified by `task_id`. No-op if `web_state` is null or destroyed before
+  // the command runs, if `task_id` is unknown or stopping, or if the task does
+  // not control `web_state`.
+  // A task must control a WebState: the task is stopped with `kTabDetached` if
+  // none is left. To move a task to another WebState, add the new one before
+  // removing the previous one.
+  // TODO(crbug.com/474410401): An action targeting `web_state` afterwards adds
+  // it back to the task, as for any WebState an action targets, and an action
+  // already running on `web_state` is not interrupted, although its
+  // navigations are no longer gated. Callers must not remove a WebState while
+  // a request acting on it is pending, and must stop requesting actions on it.
+  void RemoveControlledWebState(ActorTaskId task_id, web::WebState* web_state);
+
   // Returns a weak pointer to the background worker of each active task.
   std::vector<base::WeakPtr<ActorTaskBackgroundWorker>>
   GetWeakTaskBackgroundWorkers();
@@ -302,6 +316,8 @@ class ActorService : public KeyedService,
   void DoAddControlledWebState(ActorTaskId task_id,
                                web::WebStateID web_state_id,
                                base::WeakPtr<web::WebState> web_state);
+  void DoRemoveControlledWebState(ActorTaskId task_id,
+                                  base::WeakPtr<web::WebState> web_state);
   void DoPauseTask(ActorTaskId task_id);
   void DoResumeTask(ActorTaskId task_id);
   void DoStopTask(ActorTaskId task_id, ActorTaskStoppedReason reason);
@@ -352,6 +368,9 @@ class ActorService : public KeyedService,
   // Removes the stopped task from `tasks_`, notifies lifecycle
   // observers, and schedules its destruction.
   void OnTaskStopped(ActorTaskId task_id);
+
+  // Stops the task `task_id`, which asked to be stopped with `reason`.
+  void OnTaskRequestedStop(ActorTaskId task_id, ActorTaskStoppedReason reason);
 
   // Destroys the stopped task for `task_id`.
   void FinishStoppedTask(ActorTaskId task_id);

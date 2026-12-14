@@ -1136,6 +1136,25 @@ TEST_F(ActorTaskBackgroundWorkerBackgroundingTest,
   EXPECT_EQ(1u, main_frame->GetJavaScriptCallHistory().size());
 }
 
+// Tests that removing the only controlled WebState stops the heartbeat timer,
+// and that removing it again does nothing.
+TEST_F(ActorTaskBackgroundWorkerBackgroundingTest,
+       HeartbeatStopsWhenWebStateRemoved) {
+  auto web_state = std::make_unique<web::FakeWebState>();
+  ASSERT_TRUE(AttachMainWebFrame(web_state.get()));
+
+  AddControlledWebState(web_state.get());
+  StartActing();
+  ASSERT_TRUE(IsHeartbeatTimerRunning());
+
+  worker_->OnWebStateRemoved(web_state.get());
+  EXPECT_FALSE(IsHeartbeatTimerRunning());
+
+  // Removing a WebState that is not observed is a no-op.
+  worker_->OnWebStateRemoved(web_state.get());
+  EXPECT_FALSE(IsHeartbeatTimerRunning());
+}
+
 // Tests that heartbeat pings are dispatched to multiple controlled WebStates,
 // and that destroying one WebState keeps the timer active for the remaining
 // valid WebStates until all are destroyed.

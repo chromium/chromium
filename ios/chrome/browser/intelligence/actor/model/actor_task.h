@@ -149,6 +149,22 @@ class ActorTask : public web::WebStateObserver,
   // Adds a WebState to the set of controlled WebStates.
   void AddControlledWebState(web::WebState* web_state);
 
+  // Removes a WebState from the set of controlled WebStates: the task stops
+  // gating its navigations and waiting on its page loads, and its
+  // `ActorControlState` returns to `kInactive`. A pending `Act()` waiting only
+  // on its page load completes. Returns whether the task was controlling
+  // `web_state`.
+  bool RemoveControlledWebState(web::WebState* web_state);
+
+  // Callback the task asks its owner to stop it through, with the reason.
+  using StopRequestCallback =
+      base::RepeatingCallback<void(ActorTaskStoppedReason)>;
+
+  // Sets the callback run when the task has to stop itself. The owner stops
+  // the task from it. The task asks for it, with `kTabDetached`, when it is
+  // left without any controlled WebState, be it removed or destroyed.
+  void SetStopRequestCallback(StopRequestCallback callback);
+
   // Stops the task, cancels any pending actions or observations, and runs
   // `on_stopped`. No-op if the task is already stopped.
   virtual void Stop(ActorTaskStoppedReason stop_reason);
@@ -328,6 +344,10 @@ class ActorTask : public web::WebStateObserver,
 
   // Returns the Browser associated with the given `window_id`.
   Browser* GetBrowserForWindowId(int32_t window_id) const;
+
+  // Stops controlling `web_state`, which is being destroyed or removed from
+  // the controlled WebStates.
+  void ReleaseWebState(web::WebState* web_state);
 
   // Prunes destroyed or null WebStates from `controlled_web_states_`, including
   // the matching `destroying_web_state`.
@@ -513,6 +533,9 @@ class ActorTask : public web::WebStateObserver,
 
   // Run once by `Stop()`.
   base::OnceClosure on_stopped_;
+
+  // Run when the task has to stop itself.
+  StopRequestCallback stop_request_callback_;
 
   // Timer to enforce the page load timeout. The timeout exists to limit the
   // amount of time ActorTask can wait for a page to finish loading before

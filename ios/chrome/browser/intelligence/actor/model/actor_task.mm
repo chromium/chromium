@@ -358,6 +358,24 @@ void ActorTask::AddControlledWebState(web::WebState* web_state) {
   }
 }
 
+bool ActorTask::RemoveControlledWebState(web::WebState* web_state) {
+  if (!IsControllingWebState(web_state)) {
+    return false;
+  }
+  LogJournalEvent(
+      *journal_, GURL(), task_id_, "ActorTask::RemoveControlledWebState",
+      {{"web_state_id",
+        base::NumberToString(web_state->GetUniqueIdentifier().identifier())}});
+  // Before the release, which may get the task stopped.
+  background_worker_->OnWebStateRemoved(web_state);
+  ReleaseWebState(web_state);
+  return true;
+}
+
+void ActorTask::SetStopRequestCallback(StopRequestCallback callback) {
+  stop_request_callback_ = std::move(callback);
+}
+
 void ActorTask::Stop(ActorTaskStoppedReason stop_reason) {
   if (IsCompleted()) {
     return;
@@ -822,17 +840,39 @@ void ActorTask::DidStopLoading(web::WebState* web_state) {
 }
 
 void ActorTask::WebStateDestroyed(web::WebState* web_state) {
-  policy_deciders_.erase(web_state->GetUniqueIdentifier());
-  // Pruned first so that a deferred `Act()` finished below does not observe
-  // the WebState being destroyed.
-  PruneDestroyedWebStates(web_state);
-  OnWebStateFinishedLoading(web_state);
-  if (ActorTabHelper* tab_helper = ActorTabHelper::FromWebState(web_state)) {
-    tab_helper->SetControlState(ActorControlState::kInactive);
-  }
+  ReleaseWebState(web_state);
 }
 
 #pragma mark - Private
+
+void ActorTask::ReleaseWebState(web::WebState* web_state) {
+  policy_deciders_.erase(web_state->GetUniqueIdentifier());
+  if (ActorTabHelper* tab_helper = ActorTabHelper::FromWebState(web_state)) {
+    tab_helper->SetControlState(ActorControlState::kInactive);
+    // `Stop()` and `Pause()` no longer reach `web_state` to clear it.
+    tab_helper->ClearLastObservedPageContent();
+  }
+  // Pruned first so that a deferred `Act()` finished below does not observe
+  // the WebState being destroyed.
+  PruneDestroyedWebStates(web_state);
+
+  // A task must control at least one WebState.
+  // TODO(crbug.com/579485200): Observe the controlled WebStates at all times,
+  // not only while they load, so that the destruction of any of them is
+  // caught here.
+  if (controlled_web_states_.empty() && !IsCompleted() &&
+      stop_request_callback_) {
+    // The pending operation waiting on `web_state` is not completed: the stop
+    // cancels it.
+    if (scoped_web_state_observations_.IsObservingSource(web_state)) {
+      scoped_web_state_observations_.RemoveObservation(web_state);
+    }
+    // The owner stops the task asynchronously, so `this` stays valid.
+    stop_request_callback_.Run(ActorTaskStoppedReason::kTabDetached);
+    return;
+  }
+  OnWebStateFinishedLoading(web_state);
+}
 
 void ActorTask::SetControlStateOnWebStates(ActorControlState control_state) {
   for (const base::WeakPtr<web::WebState>& web_state_weak :

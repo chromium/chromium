@@ -1423,6 +1423,88 @@ TEST_F(ActorTaskTest, WebStateDestroyedResetsActorTabHelperControlState) {
   EXPECT_EQ(helper->GetControlState(), actor::ActorControlState::kInactive);
 }
 
+// Tests that removing a controlled `WebState` resets the control state on its
+// `ActorTabHelper` and stops the task from controlling it, without affecting
+// the other controlled `WebState`s nor the task state.
+TEST_F(ActorTaskTest, RemoveControlledWebState) {
+  auto removed_web_state = std::make_unique<web::FakeWebState>();
+  ActorTabHelper::CreateForWebState(removed_web_state.get());
+  ActorTabHelper* removed_helper =
+      ActorTabHelper::FromWebState(removed_web_state.get());
+  auto kept_web_state = std::make_unique<web::FakeWebState>();
+  ActorTabHelper::CreateForWebState(kept_web_state.get());
+  ActorTabHelper* kept_helper =
+      ActorTabHelper::FromWebState(kept_web_state.get());
+
+  SetTaskState(ActorTaskState::kActing);
+  AddControlledWebState(removed_web_state->GetWeakPtr());
+  AddControlledWebState(kept_web_state->GetWeakPtr());
+  ASSERT_TRUE(task_->IsControllingWebState(removed_web_state.get()));
+
+  EXPECT_TRUE(task_->RemoveControlledWebState(removed_web_state.get()));
+
+  EXPECT_FALSE(task_->IsControllingWebState(removed_web_state.get()));
+  EXPECT_EQ(removed_helper->GetControlState(),
+            actor::ActorControlState::kInactive);
+  EXPECT_TRUE(task_->IsControllingWebState(kept_web_state.get()));
+  EXPECT_EQ(kept_helper->GetControlState(),
+            actor::ActorControlState::kActorControlled);
+  EXPECT_EQ(task_->GetState(), ActorTaskState::kActing);
+}
+
+// Tests that the task asks to be stopped, with `kTabDetached`, only once its
+// last controlled `WebState` is removed.
+TEST_F(ActorTaskTest, RequestsStopWithoutControlledWebState) {
+  int lost_count = 0;
+  task_->SetStopRequestCallback(
+      base::BindLambdaForTesting([&](ActorTaskStoppedReason reason) {
+        EXPECT_EQ(ActorTaskStoppedReason::kTabDetached, reason);
+        ++lost_count;
+      }));
+  auto first_web_state = std::make_unique<web::FakeWebState>();
+  auto second_web_state = std::make_unique<web::FakeWebState>();
+  AddControlledWebState(first_web_state->GetWeakPtr());
+  AddControlledWebState(second_web_state->GetWeakPtr());
+
+  EXPECT_TRUE(task_->RemoveControlledWebState(first_web_state.get()));
+  EXPECT_EQ(0, lost_count);
+
+  EXPECT_TRUE(task_->RemoveControlledWebState(second_web_state.get()));
+  EXPECT_EQ(1, lost_count);
+}
+
+// Tests that a stopped task no longer controls its `WebState`s.
+TEST_F(ActorTaskTest, StopReleasesControlledWebStates) {
+  auto web_state = std::make_unique<web::FakeWebState>();
+  AddControlledWebState(web_state->GetWeakPtr());
+  ASSERT_TRUE(task_->IsControllingWebState(web_state.get()));
+
+  task_->Stop(ActorTaskStoppedReason::kStoppedByUser);
+
+  EXPECT_FALSE(task_->IsControllingWebState(web_state.get()));
+  EXPECT_FALSE(task_->RemoveControlledWebState(web_state.get()));
+}
+
+// Tests that removing a `WebState` the task does not control leaves the
+// `WebState` and the controlled ones untouched.
+TEST_F(ActorTaskTest, RemoveControlledWebState_NotControlled) {
+  auto controlled_web_state = std::make_unique<web::FakeWebState>();
+  auto other_web_state = std::make_unique<web::FakeWebState>();
+  ActorTabHelper::CreateForWebState(other_web_state.get());
+  ActorTabHelper* other_helper =
+      ActorTabHelper::FromWebState(other_web_state.get());
+  // Another task controls `other_web_state`.
+  other_helper->SetControlState(actor::ActorControlState::kActorControlled);
+  AddControlledWebState(controlled_web_state->GetWeakPtr());
+
+  EXPECT_FALSE(task_->RemoveControlledWebState(other_web_state.get()));
+  EXPECT_FALSE(task_->RemoveControlledWebState(nullptr));
+
+  EXPECT_EQ(other_helper->GetControlState(),
+            actor::ActorControlState::kActorControlled);
+  EXPECT_TRUE(task_->IsControllingWebState(controlled_web_state.get()));
+}
+
 TEST_F(ActorTaskTest, WindowIdAndInsertWebState) {
   BrowserList* browser_list = BrowserListFactory::GetForProfile(profile_.get());
 
