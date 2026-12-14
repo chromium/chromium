@@ -211,3 +211,30 @@ TEST_F(PagePlaceholderTabHelperTest, DestructWebStateWhenShowingPlaceholder) {
     return [[web_state_view_ subviews] count] == 0;
   }));
 }
+
+// Tests that the placeholder view is released after the placeholder is removed,
+// so the snapshot image is not retained for the lifetime of the WebState.
+TEST_F(PagePlaceholderTabHelperTest, PlaceholderViewReleasedAfterRemoval) {
+  __weak UIView* weak_placeholder_view = nil;
+  @autoreleasepool {
+    web_state_->WasShown();
+    tab_helper()->AddPlaceholderForNextNavigation();
+    web_state_->OnNavigationStarted(nullptr);
+    ASSERT_TRUE(tab_helper()->displaying_placeholder());
+
+    ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForUIElementTimeout, ^{
+      return [[web_state_view_ subviews] count] != 0;
+    }));
+
+    weak_placeholder_view = [web_state_view_ subviews].firstObject;
+    ASSERT_TRUE(weak_placeholder_view);
+
+    web_state_->OnPageLoaded(web::PageLoadCompletionStatus::SUCCESS);
+    EXPECT_FALSE(tab_helper()->displaying_placeholder());
+  }
+
+  EXPECT_TRUE(WaitUntilConditionOrTimeout(kWaitForUIElementTimeout, ^{
+    return weak_placeholder_view == nil;
+  }));
+  EXPECT_EQ(0u, [[web_state_view_ subviews] count]);
+}

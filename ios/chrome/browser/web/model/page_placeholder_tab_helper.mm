@@ -149,15 +149,25 @@ void PagePlaceholderTabHelper::RemovePlaceholder() {
 
   displaying_placeholder_ = false;
 
+  // Release `placeholder_view_` from the tab helper immediately so that its
+  // snapshot image (and any backing CoreImage/IOSurface resources) is freed
+  // once the fade-out completes.
+  TopAlignedImageView* fading_view = placeholder_view_;
+  placeholder_view_ = nil;
+  // `placeholder_view_` may still be nil if the async snapshot fetch has not
+  // completed yet.
+  if (!fading_view) {
+    return;
+  }
+
   // Remove placeholder view with a fade-out animation.
-  __weak UIView* weak_placeholder_view = placeholder_view_;
   [UIView animateWithDuration:kFadeOutAnimationDuration.InSecondsF()
       animations:^{
-        weak_placeholder_view.alpha = 0.0f;
+        fading_view.alpha = 0.0f;
       }
       completion:^(BOOL finished) {
-        [weak_placeholder_view removeFromSuperview];
-        weak_placeholder_view.alpha = 1.0f;
+        [fading_view removeFromSuperview];
+        fading_view.image = nil;
       }];
 }
 
