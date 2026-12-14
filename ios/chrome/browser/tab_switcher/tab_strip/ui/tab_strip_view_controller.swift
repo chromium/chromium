@@ -134,6 +134,11 @@ class TabStripViewController: UIViewController, TabStripConsumer, TabStripNewTab
   // Leading constraint for the collectionView,
   public var collectionViewLeadingConstraint: NSLayoutConstraint?
 
+  /// Trailing constraints of the collection view and the new tab button, which
+  /// keep them out of the trailing safe area.
+  private var collectionViewTrailingConstraint: NSLayoutConstraint?
+  private var newTabButtonTrailingConstraint: NSLayoutConstraint?
+
   init() {
     layout = TabStripLayout()
     collectionView = UICollectionView(frame: .zero, collectionViewLayout: layout)
@@ -160,10 +165,14 @@ class TabStripViewController: UIViewController, TabStripConsumer, TabStripNewTab
     view.backgroundColor = TabStripHelper.backgroundColor
 
     // Don't clip to bound the collection view to allow the shadow of the long press to be displayed fully.
-    // The trailing placeholder will ensure that the cells aren't displayed out of the bounds.
+    // The placeholders will ensure that the cells aren't displayed out of the bounds.
     collectionView.clipsToBounds = false
     collectionView.translatesAutoresizingMaskIntoConstraints = false
     collectionView.backgroundColor = .clear
+    // The strip keeps its content clear of the horizontal safe area itself,
+    // and a horizontal strip never wants UIKit's automatic insets, e.g. from
+    // the top safe area when it sits in the status band on iPhone Duo.
+    collectionView.contentInsetAdjustmentBehavior = .never
     view.addSubview(collectionView)
 
     // TODO(crbug.com/507248945): This is a temporary fix for an iPadOS 26 bug where
@@ -180,6 +189,15 @@ class TabStripViewController: UIViewController, TabStripConsumer, TabStripNewTab
     // Add the placeholder above the collection view but below the other elements.
     view.insertSubview(trailingPlaceholder, aboveSubview: collectionView)
 
+    // Covers the collection view's leading inset, i.e. the leading safe area
+    // (e.g. under the status bar in RTL or a 180-degree rotation on iPhone Duo
+    // unfolded) and corner adaptation, where cells scrolled past the leading
+    // edge would otherwise show. Empty without a leading inset.
+    let leadingPlaceholder = UIView()
+    leadingPlaceholder.translatesAutoresizingMaskIntoConstraints = false
+    leadingPlaceholder.backgroundColor = view.backgroundColor
+    view.insertSubview(leadingPlaceholder, aboveSubview: collectionView)
+
     // Mirror the layer.
     trailingStaticSeparator.transform = CGAffineTransformMakeScale(-1, 1)
     view.addSubview(leadingStaticSeparator)
@@ -193,6 +211,13 @@ class TabStripViewController: UIViewController, TabStripConsumer, TabStripNewTab
       equalTo: view.leadingAnchor)
     collectionViewLeadingConstraint?.isActive = true
 
+    let collectionViewTrailingConstraint = collectionView.trailingAnchor.constraint(
+      equalTo: view.trailingAnchor, constant: -TabStripConstants.NewTabButton.width)
+    self.collectionViewTrailingConstraint = collectionViewTrailingConstraint
+    let newTabButtonTrailingConstraint = newTabButton.trailingAnchor.constraint(
+      lessThanOrEqualTo: view.trailingAnchor)
+    self.newTabButtonTrailingConstraint = newTabButtonTrailingConstraint
+
     NSLayoutConstraint.activate(
       [
         /// `trailingPlaceholder` constraints.
@@ -201,17 +226,22 @@ class TabStripViewController: UIViewController, TabStripConsumer, TabStripNewTab
         trailingPlaceholder.topAnchor.constraint(equalTo: view.topAnchor),
         trailingPlaceholder.bottomAnchor.constraint(equalTo: view.bottomAnchor),
 
+        /// `leadingPlaceholder` constraints.
+        leadingPlaceholder.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+        leadingPlaceholder.trailingAnchor.constraint(equalTo: collectionView.leadingAnchor),
+        leadingPlaceholder.topAnchor.constraint(equalTo: view.topAnchor),
+        leadingPlaceholder.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+
         /// `collectionView` constraints.
-        collectionView.trailingAnchor.constraint(
-          equalTo: view.trailingAnchor, constant: -TabStripConstants.NewTabButton.width),
+        collectionViewTrailingConstraint,
         collectionView.topAnchor.constraint(
           equalTo: view.topAnchor),
         collectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
 
         /// `newTabButton` constraints.
         newTabButton.leadingAnchor.constraint(
-          greaterThanOrEqualTo: view.leadingAnchor),
-        newTabButton.trailingAnchor.constraint(lessThanOrEqualTo: view.trailingAnchor),
+          greaterThanOrEqualTo: collectionView.leadingAnchor),
+        newTabButtonTrailingConstraint,
         newTabButton.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         newTabButton.topAnchor.constraint(equalTo: view.topAnchor),
         newTabButton.widthAnchor.constraint(equalToConstant: TabStripConstants.NewTabButton.width),
@@ -269,17 +299,49 @@ class TabStripViewController: UIViewController, TabStripConsumer, TabStripNewTab
       self, name: UIAccessibility.voiceOverStatusDidChangeNotification, object: nil)
   }
 
+  override func viewSafeAreaInsetsDidChange() {
+    super.viewSafeAreaInsetsDidChange()
+    // E.g. on iPhone Duo unfolded, where the status bar covers part of the tab
+    // strip.
+    guard updateHorizontalInsets() else { return }
+    // The tab cell size depends on the collection view width, which the next
+    // layout pass updates.
+    layout.needsSizeUpdate = true
+    layout.invalidateLayout()
+  }
+
   override func viewWillLayoutSubviews() {
     super.viewWillLayoutSubviews()
+    updateHorizontalInsets()
+  }
+
+  /// Keeps the collection view and the new tab button out of the horizontal
+  /// safe area, and of the horizontal corner adaptation at the leading edge.
+  /// Returns whether the collection view's insets changed.
+  @discardableResult
+  private func updateHorizontalInsets() -> Bool {
+    let safeAreaInsets = view.safeAreaInsets
+    let rightToLeft = view.effectiveUserInterfaceLayoutDirection == .rightToLeft
+    let safeAreaLeading = rightToLeft ? safeAreaInsets.right : safeAreaInsets.left
+    let safeAreaTrailing = rightToLeft ? safeAreaInsets.left : safeAreaInsets.right
+    var leadingInset = safeAreaLeading
     if #available(iOS 26, *) {
       #if swift(>=6.2)
         // On iOS 26, the safe area layout guide doesn't automatically adjust
-        // for the control setting island's dimensions.
+        // for the control setting island's dimensions. The region includes the
+        // safe area.
         let safeAreaRegion = UIView.LayoutRegion.safeArea(cornerAdaptation: .horizontal)
-        let calculatedInsets = view.directionalEdgeInsets(for: safeAreaRegion)
-        collectionViewLeadingConstraint?.constant = calculatedInsets.leading
+        leadingInset = view.directionalEdgeInsets(for: safeAreaRegion).leading
       #endif
     }
+    let trailingInset = TabStripConstants.NewTabButton.width + safeAreaTrailing
+    let changed =
+      collectionViewLeadingConstraint?.constant != leadingInset
+      || collectionViewTrailingConstraint?.constant != -trailingInset
+    collectionViewLeadingConstraint?.constant = leadingInset
+    collectionViewTrailingConstraint?.constant = -trailingInset
+    newTabButtonTrailingConstraint?.constant = -safeAreaTrailing
+    return changed
   }
 
   override func viewDidLayoutSubviews() {

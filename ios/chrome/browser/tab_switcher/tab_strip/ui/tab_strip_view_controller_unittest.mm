@@ -43,6 +43,9 @@ constexpr NSUInteger kLastOverflowTabIndex = kOverflowTabCount - 1;
 constexpr NSUInteger kNarrowViewportTargetTabIndex = 5;
 constexpr CGFloat kRubberBandOverscroll = 40.0;
 constexpr CGFloat kScrollOffsetTolerance = 1.0;
+// Tolerance for edges that Auto Layout derives from the same anchor, whose
+// frames can still differ in their last bits.
+constexpr CGFloat kLayoutTolerance = 0.001;
 
 using TransitionCompletion =
     void (^)(id<UIViewControllerTransitionCoordinatorContext> context);
@@ -134,6 +137,28 @@ class TabStripViewControllerTest : public PlatformTest {
   UICollectionView* CollectionView() {
     return chrome_test_util::FindViewByClass<UICollectionView>(
         view_controller_.view);
+  }
+
+  // Returns the new tab button owned by `view_controller_`.
+  UIView* NewTabButton() {
+    return chrome_test_util::FindViewWithPredicate(
+        view_controller_.view, ^BOOL(UIView* subview) {
+          return [NSStringFromClass([subview class])
+              containsString:@"TabStripNewTabButton"];
+        });
+  }
+
+  // Returns the placeholder subview of `view_controller_.view` at its leading
+  // edge, painted like the strip, or `nil` if there is none.
+  UIView* LeadingPlaceholder() {
+    UIView* root_view = view_controller_.view;
+    UICollectionView* collection_view = CollectionView();
+    return chrome_test_util::FindViewWithPredicate(
+        root_view, ^BOOL(UIView* subview) {
+          return subview.superview == root_view && subview != collection_view &&
+                 CGRectGetMinX(subview.frame) == 0 &&
+                 [subview.backgroundColor isEqual:root_view.backgroundColor];
+        });
   }
 
   // Returns the realized cell at `item_index` in section 0, or `nil` if
@@ -1604,4 +1629,78 @@ TEST_F(TabStripViewControllerTest,
               kScrollOffsetTolerance);
   EXPECT_FALSE(IsItemVisible(1));
   EXPECT_TRUE(IsItemVisible(kLastOverflowTabIndex));
+}
+
+// Verifies that a horizontal safe area (e.g. the status bar on iPhone Duo
+// unfolded) keeps the collection view and the new tab button clear of both
+// edges, and that a placeholder covers the leading safe area up to the
+// collection view, above the cells, so that they can't paint into it.
+TEST_F(TabStripViewControllerTest, SafeAreaKeepsContentClearOfEdges) {
+  constexpr CGFloat kLeadingSafeAreaInset = 30;
+  constexpr CGFloat kTrailingSafeAreaInset = 144;
+  LayoutStrip();
+  PopulateTabsWithCount(kDynamicTabCount, 0);
+  UIView* view = view_controller_.view;
+  UICollectionView* collection_view = CollectionView();
+
+  view_controller_.additionalSafeAreaInsets =
+      UIEdgeInsetsMake(0, kLeadingSafeAreaInset, 0, kTrailingSafeAreaInset);
+  [view layoutIfNeeded];
+  // Also includes the safe area inherited from the window, e.g. where the strip
+  // is wider than a simulator's window.
+  const UIEdgeInsets safe_area = view.safeAreaInsets;
+  ASSERT_GE(safe_area.left, kLeadingSafeAreaInset);
+  ASSERT_GE(safe_area.right, kTrailingSafeAreaInset);
+
+  EXPECT_EQ(CGRectGetMinX(collection_view.frame), safe_area.left);
+  UIView* new_tab_button = NewTabButton();
+  ASSERT_TRUE(new_tab_button);
+  // The new tab button's width stays clear at the trailing edge, for it to
+  // move there when the tabs overflow.
+  EXPECT_EQ(
+      CGRectGetMaxX(collection_view.frame),
+      kRegularWidth - safe_area.right - CGRectGetWidth(new_tab_button.frame));
+  EXPECT_LE(CGRectGetMaxX(new_tab_button.frame),
+            kRegularWidth - safe_area.right);
+  UIView* leading_placeholder = LeadingPlaceholder();
+  ASSERT_TRUE(leading_placeholder);
+  EXPECT_NEAR(CGRectGetMaxX(leading_placeholder.frame),
+              CGRectGetMinX(collection_view.frame), kLayoutTolerance);
+  EXPECT_EQ(CGRectGetHeight(leading_placeholder.frame),
+            TabStripCollectionViewConstants.height);
+  EXPECT_GT([view.subviews indexOfObject:leading_placeholder],
+            [view.subviews indexOfObject:collection_view]);
+}
+
+// Verifies that without additional safe area, the trailing edge only keeps
+// clear of the inherited safe area (none when the window is wider than the
+// strip): the collection view ends where the new tab button starts, and the
+// leading placeholder ends where the collection view starts.
+TEST_F(TabStripViewControllerTest, NoAdditionalSafeAreaKeepsTrailingLayout) {
+  LayoutStrip();
+  PopulateTabsWithCount(kDynamicTabCount, 0);
+  const UIEdgeInsets safe_area = view_controller_.view.safeAreaInsets;
+  UICollectionView* collection_view = CollectionView();
+
+  UIView* new_tab_button = NewTabButton();
+  ASSERT_TRUE(new_tab_button);
+  EXPECT_EQ(
+      CGRectGetMaxX(collection_view.frame),
+      kRegularWidth - safe_area.right - CGRectGetWidth(new_tab_button.frame));
+  EXPECT_LE(CGRectGetMaxX(new_tab_button.frame),
+            kRegularWidth - safe_area.right);
+  UIView* leading_placeholder = LeadingPlaceholder();
+  ASSERT_TRUE(leading_placeholder);
+  EXPECT_NEAR(CGRectGetMaxX(leading_placeholder.frame),
+              CGRectGetMinX(collection_view.frame), kLayoutTolerance);
+  EXPECT_EQ(CGRectGetHeight(leading_placeholder.frame),
+            TabStripCollectionViewConstants.height);
+}
+
+// Verifies that the collection view opts out of UIKit's content inset
+// adjustment, as the strip keeps clear of the horizontal safe area itself.
+TEST_F(TabStripViewControllerTest,
+       CollectionViewOptsOutOfAutomaticContentInsets) {
+  EXPECT_EQ(CollectionView().contentInsetAdjustmentBehavior,
+            UIScrollViewContentInsetAdjustmentNever);
 }

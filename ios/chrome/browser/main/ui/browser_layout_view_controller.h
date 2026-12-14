@@ -12,8 +12,20 @@
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/transitions/tab_grid_transition_context_provider.h"
 
 @protocol BrowserLayoutConsumer;
+@class BrowserLayoutViewController;
 @class SafeAreaProvider;
 @class SceneLayoutState;
+
+// Delegate protocol for `BrowserLayoutViewController`.
+@protocol BrowserLayoutViewControllerDelegate <NSObject>
+
+// Called when the top inset range that `viewController` adds to the refactored
+// fullscreen engine's obscured insets changes, e.g. when the tab strip moves
+// into or out of the status band (iPhone Duo unfolded).
+- (void)browserLayoutViewControllerDidChangeObscuredInsetRange:
+    (BrowserLayoutViewController*)viewController;
+
+@end
 
 // A container view controller that manages the layout of the browser.
 // It is designed to contain an instance of BrowserViewController ("BVC") as a
@@ -25,6 +37,10 @@
     : UIViewController <FullscreenBrowserAgentObserving,
                         FullscreenUIElement,
                         TabGridTransitionContextProvider>
+
+// Notified when the obscured inset range that this view controller adds to
+// fullscreen changes.
+@property(nonatomic, weak) id<BrowserLayoutViewControllerDelegate> delegate;
 
 // The safe area provider.
 @property(nonatomic, weak) SafeAreaProvider* safeAreaProvider;

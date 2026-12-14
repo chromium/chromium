@@ -36,6 +36,9 @@ inline LayoutStateBrowserPassKey PassKey() {
 }
 }  // namespace
 
+@interface BrowserLayoutCoordinator () <BrowserLayoutViewControllerDelegate>
+@end
+
 @implementation BrowserLayoutCoordinator {
   // Coordinator for the infobar banner overlay container.
   OverlayContainerCoordinator* _infobarBannerOverlayContainerCoordinator;
@@ -64,6 +67,7 @@ inline LayoutStateBrowserPassKey PassKey() {
       [[BrowserLayoutViewController alloc] init];
   viewController.incognito = browser->GetProfile()->IsOffTheRecord();
   viewController.safeAreaProvider = _safeAreaProvider;
+  viewController.delegate = self;
   _viewController = viewController;
 
   SceneState* sceneState = browser->GetSceneState();
@@ -123,6 +127,7 @@ inline LayoutStateBrowserPassKey PassKey() {
 
   _fullscreenBrowserAgentObserverBridge = nullptr;
   _fullscreenUIUpdater = nullptr;
+  _viewController.delegate = nil;
   _viewController = nil;
   _safeAreaProvider = nil;
 }
@@ -159,6 +164,20 @@ inline LayoutStateBrowserPassKey PassKey() {
   [_tabStripCoordinator start];
 
   _viewController.tabStripViewController = _tabStripCoordinator.viewController;
+}
+
+#pragma mark - BrowserLayoutViewControllerDelegate
+
+- (void)browserLayoutViewControllerDidChangeObscuredInsetRange:
+    (BrowserLayoutViewController*)viewController {
+  if (!IsFullscreenRefactoringEnabled()) {
+    return;
+  }
+  FullscreenBrowserAgent* agent =
+      FullscreenBrowserAgent::FromBrowser(self.browser);
+  if (agent) {
+    agent->InvalidateInsetRange();
+  }
 }
 
 #pragma mark - Properties

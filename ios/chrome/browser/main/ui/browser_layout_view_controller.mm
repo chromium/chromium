@@ -4,9 +4,11 @@
 
 #import "ios/chrome/browser/main/ui/browser_layout_view_controller.h"
 
+#import <algorithm>
 #import <ostream>
 
 #import "base/apple/foundation_util.h"
+#import "base/auto_reset.h"
 #import "base/check_op.h"
 #import "ios/chrome/browser/browser_view/ui_bundled/safe_area_provider.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
@@ -20,6 +22,7 @@
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/named_guide.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
+#import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
 #import "ios/chrome/browser/tab_switcher/tab_strip/ui/swift_constants_for_objective_c.h"
 #import "ios/chrome/browser/tab_switcher/tab_strip/ui/tab_strip_utils.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
@@ -50,6 +53,21 @@ constexpr CGFloat kNoSafeAreaTabStripTopMargin = 16.0;
   // View acting as the background for the status bar when the tab strip is
   // hidden or transparent.
   UIView* _staticStatusBarView;
+
+  // iPhone Duo status band (unfolded), which the tab strip can share with the
+  // status bar.
+  // Whether the tab strip is in the status band, right above the toolbar.
+  BOOL _tabStripInStatusBand;
+  // Layout guide of this view following the top bar layout region, i.e. the
+  // part of the status band left by the status bar.
+  UILayoutGuide* _statusBandRegionGuide;
+  // Insets of the top bar layout region when the status band was last updated,
+  // to detect its changes on layout.
+  UIEdgeInsets _statusBandRegionInsets;
+  // Whether `-updateLayoutForContainedLayout:` is running. Updating the BVC
+  // can lay out this view synchronously, possibly for the contained layout
+  // state that is about to change.
+  BOOL _updatingStatusBandLayout;
 }
 
 #pragma mark - UIViewController
@@ -65,6 +83,25 @@ constexpr CGFloat kNoSafeAreaTabStripTopMargin = 16.0;
       registerForTraitChanges:
           @[ UITraitVerticalSizeClass.class, UITraitHorizontalSizeClass.class ]
                    withAction:@selector(sizeClassDidChange)];
+  [self setUpStatusBandRegionTracking];
+}
+
+- (void)viewDidLayoutSubviews {
+  [super viewDidLayoutSubviews];
+  // Laid out when the status band's region changes (see
+  // `-setUpStatusBandRegionTracking`), which only matters to a shown tab strip.
+  if (!self.tabStripViewController || !CanShowTabStrip(self) ||
+      UIEdgeInsetsEqualToEdgeInsets([self statusBandBarRegionInsets],
+                                    _statusBandRegionInsets)) {
+    return;
+  }
+  // Applies the change once the update is done, for the contained layout state
+  // that it's for.
+  if (_updatingStatusBandLayout) {
+    [self.view setNeedsLayout];
+    return;
+  }
+  [self updateLayout];
 }
 
 - (UIViewController*)childViewControllerForStatusBarHidden {
@@ -124,14 +161,24 @@ constexpr CGFloat kNoSafeAreaTabStripTopMargin = 16.0;
   // TODO:(crbug.com/472278494): This fires frequently in stable.
   CHECK_EQ(_browserViewController, browserViewController);
 
-  [self updateCurrentBVCLayoutInsets];
+  // Position a shown tab strip too: the status band may have settled since it
+  // was installed, with no fullscreen update to follow under legacy fullscreen.
+  if (!self.tabStripViewController || !CanShowTabStrip(self)) {
+    [self updateCurrentBVCLayoutInsets];
+    return;
+  }
+  [self updateLayout];
 }
 
 - (void)updateCurrentBVCLayoutInsets {
-  // `topInset` is only used when the tab strip can be shown, so avoid querying
-  // `SafeAreaProvider` when the value would be discarded.
-  CGFloat topInset = CanShowTabStrip(self) ? [self topInset] : 0;
-  [self updateCurrentBVCLayoutInsetsWithTopInset:topInset];
+  BOOL containedLayout = self.layoutState.containedLayoutActive;
+  // `safeAreaTop` is only used when the tab strip can be shown, so avoid
+  // querying `SafeAreaProvider` when the value would be discarded.
+  CGFloat safeAreaTop =
+      CanShowTabStrip(self)
+          ? [self safeAreaTopForContainedLayout:containedLayout]
+          : 0;
+  [self updateInsetsForContainedLayout:containedLayout safeAreaTop:safeAreaTop];
 }
 
 - (void)updateCurrentBVCLayoutInsetsWithTopInset:(CGFloat)topInset {
@@ -161,7 +208,7 @@ constexpr CGFloat kNoSafeAreaTabStripTopMargin = 16.0;
     [self updateCurrentBVCLayoutInsets];
     return;
   }
-  [self updateLayoutWithTopInset:[self topInset]];
+  [self updateLayout];
 }
 
 #pragma mark - FullscreenUIElement
@@ -195,6 +242,12 @@ constexpr CGFloat kNoSafeAreaTabStripTopMargin = 16.0;
   // Interpolate alpha from 0 to 1 as offset goes from fadeDistance to 0.
   CGFloat fadeDistance =
       topInset > 0 ? topInset : TabStripCollectionViewConstants.height;
+  // In the status band, cap at the fullscreen collapse range so the strip still
+  // finishes fading out when the range is smaller than `topInset` (e.g. with a
+  // smaller toolbar delta).
+  if (_tabStripInStatusBand && _fullscreenViewportInsetRange > 0) {
+    fadeDistance = std::min(fadeDistance, _fullscreenViewportInsetRange);
+  }
   CGFloat clampedOffset = std::clamp(offset, 0.0, fadeDistance);
   CGFloat alpha = 1.0 - (clampedOffset / fadeDistance);
   _fadingStatusBarView.alpha = alpha;
@@ -221,7 +274,7 @@ constexpr CGFloat kNoSafeAreaTabStripTopMargin = 16.0;
   CHECK(IsFullscreenRefactoringEnabled());
   if (CanShowTabStrip(self)) {
     CGFloat progress = agent->top_progress();
-    CGFloat height = TabStripCollectionViewConstants.height * progress;
+    CGFloat height = [self tabStripObscuredHeight] * progress;
     agent->AddObscuredInset(UIRectEdgeTop, height);
     [self updateForFullscreenProgress:progress];
     if (agent->is_animating()) {
@@ -234,7 +287,7 @@ constexpr CGFloat kNoSafeAreaTabStripTopMargin = 16.0;
   CHECK(IsFullscreenRefactoringEnabled());
   if (CanShowTabStrip(self)) {
     agent->AddObscuredInsetRange(UIRectEdgeTop, 0,
-                                 TabStripCollectionViewConstants.height);
+                                 [self tabStripObscuredHeight]);
   }
 }
 
@@ -246,6 +299,32 @@ constexpr CGFloat kNoSafeAreaTabStripTopMargin = 16.0;
 
 #pragma mark - Private
 
+// Tracks the top bar layout region from which the status band derives (iPhone
+// Duo, iOS 27.1+).
+- (void)setUpStatusBandRegionTracking {
+#if defined(__IPHONE_27_1) && __IPHONE_OS_VERSION_MAX_ALLOWED >= __IPHONE_27_1
+  if (@available(iOS 27.1, *)) {
+    if (!IsDuoVerticalBarSupported()) {
+      return;
+    }
+    UIView* view = self.view;
+    UIViewLayoutRegion* region = [UIViewLayoutRegion
+        layoutRegionForBarOnEdge:UIRectEdgeTop
+                          extent:TabStripCollectionViewConstants.height];
+    _statusBandRegionGuide = [view layoutGuideForLayoutRegion:region];
+    // UIKit has no callback for the region changing, e.g. when the status bar
+    // settles or changes width. A view constrained to its guide makes UIKit
+    // lay out this view then, which updates the status band.
+    UIView* regionTracker = [[UIView alloc] init];
+    regionTracker.translatesAutoresizingMaskIntoConstraints = NO;
+    regionTracker.hidden = YES;
+    regionTracker.userInteractionEnabled = NO;
+    [view addSubview:regionTracker];
+    AddSameConstraints(regionTracker, _statusBandRegionGuide);
+  }
+#endif
+}
+
 // Updates the UI when the size class changes.
 - (void)sizeClassDidChange {
   [self updateStatusBarBackgroundViews];
@@ -253,7 +332,7 @@ constexpr CGFloat kNoSafeAreaTabStripTopMargin = 16.0;
     bool canShowTabStrip = CanShowTabStrip(self);
     _tabStripViewController.view.hidden = !canShowTabStrip;
     if (canShowTabStrip) {
-      [self updateLayoutWithTopInset:[self topInset]];
+      [self updateLayout];
       return;
     }
   }
@@ -387,27 +466,158 @@ constexpr CGFloat kNoSafeAreaTabStripTopMargin = 16.0;
 
 // Returns the top inset based on the layout mode.
 - (CGFloat)topInset {
-  return [self topInsetForContainedLayout:_layoutState.containedLayoutActive];
+  BOOL containedLayout = self.layoutState.containedLayoutActive;
+  return [self topInsetForContainedLayout:containedLayout
+                              safeAreaTop:[self safeAreaTopForContainedLayout:
+                                                    containedLayout]];
 }
 
-// Returns the top inset for the specified contained layout state.
-- (CGFloat)topInsetForContainedLayout:(BOOL)containedLayout {
-  CGFloat topInset = containedLayout ? self.view.safeAreaInsets.top
-                                     : self.safeAreaProvider.safeArea.top;
-  if (CanShowTabStrip(self)) {
-    if (containedLayout) {
-      topInset += kContainedLayoutTabStripTopMargin;
-    } else if (topInset == 0) {
-      topInset = kNoSafeAreaTabStripTopMargin;
-    }
+// Returns the height of the expanded tab strip that obscures the content below
+// the top safe area inset, which the refactored fullscreen engine adds to it.
+// In the status band, the tab strip sits inside the top safe area inset.
+- (CGFloat)tabStripObscuredHeight {
+  return _tabStripInStatusBand ? 0 : TabStripCollectionViewConstants.height;
+}
+
+// Returns the top safe area inset that the layout uses for the specified
+// contained layout state.
+- (CGFloat)safeAreaTopForContainedLayout:(BOOL)containedLayout {
+  return containedLayout ? self.view.safeAreaInsets.top
+                         : self.safeAreaProvider.safeArea.top;
+}
+
+// Returns the top inset for the specified contained layout state and its top
+// safe area inset `safeAreaTop`.
+- (CGFloat)topInsetForContainedLayout:(BOOL)containedLayout
+                          safeAreaTop:(CGFloat)safeAreaTop {
+  if (containedLayout) {
+    return CanShowTabStrip(self)
+               ? safeAreaTop + kContainedLayoutTabStripTopMargin
+               : safeAreaTop;
+  }
+  // In the status band, the tab strip sits right above the toolbar, which
+  // starts at the top safe area inset.
+  if (_tabStripInStatusBand) {
+    return std::max<CGFloat>(
+        0, safeAreaTop - TabStripCollectionViewConstants.height);
+  }
+  if (CanShowTabStrip(self) && safeAreaTop == 0) {
+    return kNoSafeAreaTabStripTopMargin;
+  }
+  return safeAreaTop;
+}
+
+// Returns the insets of this view's top bar layout region, or zero insets when
+// the region isn't available or hasn't settled yet.
+- (UIEdgeInsets)statusBandBarRegionInsets {
+  CGRect frame = _statusBandRegionGuide.layoutFrame;
+  // Until the status bar is laid out, the region hugs the top edge. Without a
+  // guide (other devices), the frame is empty.
+  if (CGRectGetMinY(frame) <= 0) {
+    return UIEdgeInsetsZero;
+  }
+  CGRect bounds = self.view.bounds;
+  return UIEdgeInsetsMake(CGRectGetMinY(frame), CGRectGetMinX(frame),
+                          CGRectGetHeight(bounds) - CGRectGetMaxY(frame),
+                          CGRectGetWidth(bounds) - CGRectGetMaxX(frame));
+}
+
+// Returns the additional safe area insets of the tab strip for the status
+// band's bar region insets `regionInsets`: the status bar is system UI covering
+// part of the tab strip, like the safe area. Only the horizontal insets apply.
+- (UIEdgeInsets)tabStripSafeAreaInsetsForStatusBandRegionInsets:
+    (UIEdgeInsets)regionInsets {
+  // The region stays inside this view's safe area, which the tab strip already
+  // inherits.
+  UIEdgeInsets inherited = self.view.safeAreaInsets;
+  CGFloat left = std::max<CGFloat>(0, regionInsets.left - inherited.left);
+  CGFloat right = std::max<CGFloat>(0, regionInsets.right - inherited.right);
+  // The region also includes the bar's normal edge margin on both sides, which
+  // the tab strip already adds itself, so only reserve what goes beyond it,
+  // i.e. the status bar's width.
+  CGFloat margin = std::min(left, right);
+  return UIEdgeInsetsMake(0, left - margin, 0, right - margin);
+}
+
+// Updates whether the tab strip shares the status band for the specified
+// contained layout state and its top safe area inset `safeAreaTop`, and the
+// safe area that keeps the tab strip clear of the status bar. Returns whether
+// the tab strip moved into or out of the band, for the caller to call
+// `-notifyStatusBandChanged` once it has updated the BVC.
+- (BOOL)updateStatusBandForContainedLayout:(BOOL)containedLayout
+                               safeAreaTop:(CGFloat)safeAreaTop {
+  // The status band only exists on iPhone Duo.
+  if (!IsDuoVerticalBarSupported()) {
+    return NO;
+  }
+  UIEdgeInsets regionInsets = [self statusBandBarRegionInsets];
+  _statusBandRegionInsets = regionInsets;
+  UIViewController* tabStrip = self.tabStripViewController;
+  BOOL inStatusBand = NO;
+  UIEdgeInsets tabStripSafeAreaInsets = UIEdgeInsetsZero;
+  // The tab strip only fits in the band below the top of the region, e.g. not
+  // under a status bar spanning the whole width.
+  if (!containedLayout && tabStrip && CanShowTabStrip(self) &&
+      regionInsets.top > 0 &&
+      safeAreaTop - TabStripCollectionViewConstants.height >=
+          regionInsets.top) {
+    inStatusBand = YES;
+    tabStripSafeAreaInsets =
+        [self tabStripSafeAreaInsetsForStatusBandRegionInsets:regionInsets];
+  }
+  if (!UIEdgeInsetsEqualToEdgeInsets(tabStripSafeAreaInsets,
+                                     tabStrip.additionalSafeAreaInsets)) {
+    tabStrip.additionalSafeAreaInsets = tabStripSafeAreaInsets;
+  }
+  if (inStatusBand == _tabStripInStatusBand) {
+    return NO;
+  }
+  _tabStripInStatusBand = inStatusBand;
+  return YES;
+}
+
+// Notifies the delegate that the status band changed, which changes
+// `-tabStripObscuredHeight`, possibly with no other change to trigger a
+// fullscreen update, e.g. on first unfold, where the BVC's `topToolbarInset` is
+// the same before the tab strip is installed and once it's in the band.
+- (void)notifyStatusBandChanged {
+  [self.delegate browserLayoutViewControllerDidChangeObscuredInsetRange:self];
+}
+
+// Updates the layout for the current contained layout state.
+- (void)updateLayout {
+  [self updateLayoutForContainedLayout:self.layoutState.containedLayoutActive];
+}
+
+// Updates the layout for the specified contained layout state.
+- (void)updateLayoutForContainedLayout:(BOOL)containedLayout {
+  base::AutoReset<BOOL> updatingStatusBandLayout(&_updatingStatusBandLayout,
+                                                 YES);
+  // Position the tab strip last: updating the BVC insets or the status band
+  // can synchronously recompute fullscreen state, which positions the tab strip
+  // for the current contained layout state, possibly about to change.
+  CGFloat topInset =
+      [self updateInsetsForContainedLayout:containedLayout
+                               safeAreaTop:[self safeAreaTopForContainedLayout:
+                                                     containedLayout]];
+  [self updateForFullscreenProgress:_fullscreenProgress withTopInset:topInset];
+}
+
+// Updates the status band, then the BVC's insets, for the specified contained
+// layout state and its top safe area inset `safeAreaTop`, and notifies the
+// delegate if the status band changed. Returns the tab strip's top inset.
+- (CGFloat)updateInsetsForContainedLayout:(BOOL)containedLayout
+                              safeAreaTop:(CGFloat)safeAreaTop {
+  BOOL statusBandChanged =
+      [self updateStatusBandForContainedLayout:containedLayout
+                                   safeAreaTop:safeAreaTop];
+  CGFloat topInset = [self topInsetForContainedLayout:containedLayout
+                                          safeAreaTop:safeAreaTop];
+  [self updateCurrentBVCLayoutInsetsWithTopInset:topInset];
+  if (statusBandChanged) {
+    [self notifyStatusBandChanged];
   }
   return topInset;
-}
-
-// Updates the layout with the given top inset.
-- (void)updateLayoutWithTopInset:(CGFloat)topInset {
-  [self updateForFullscreenProgress:_fullscreenProgress withTopInset:topInset];
-  [self updateCurrentBVCLayoutInsetsWithTopInset:topInset];
 }
 
 #pragma mark - Properties
@@ -457,7 +667,7 @@ constexpr CGFloat kNoSafeAreaTabStripTopMargin = 16.0;
     return;
   }
 
-  [self updateLayoutWithTopInset:[self topInset]];
+  [self updateLayout];
 }
 
 - (void)setInfobarBannerOverlayContainerViewController:
@@ -517,19 +727,16 @@ constexpr CGFloat kNoSafeAreaTabStripTopMargin = 16.0;
 - (void)layoutState:(SceneLayoutState*)layoutState
     willChangeContainedLayout:(BOOL)containedLayoutActive
     withTransitionCoordinator:(id<LayoutTransitionCoordinating>)coordinator {
-  CGFloat targetTopInset =
-      [self topInsetForContainedLayout:containedLayoutActive];
-
   __weak __typeof(self) weakSelf = self;
   if (coordinator) {
     [coordinator
         animateAlongsideTransition:^{
-          [weakSelf updateLayoutWithTopInset:targetTopInset];
+          [weakSelf updateLayoutForContainedLayout:containedLayoutActive];
         }
                         completion:nil];
     return;
   }
-  [self updateLayoutWithTopInset:targetTopInset];
+  [self updateLayoutForContainedLayout:containedLayoutActive];
 }
 
 @end
