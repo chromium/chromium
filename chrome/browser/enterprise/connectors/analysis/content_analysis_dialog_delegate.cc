@@ -52,6 +52,8 @@ constexpr int kPaddingBeforeBypassJustification = 16;
 constexpr int kMessageAndIconRowLeadingPadding = 32;
 constexpr int kMessageAndIconRowTrailingPadding = 48;
 constexpr int kSideIconBetweenChildSpacing = 16;
+constexpr int kContentsBottomPadding = 10;
+constexpr int kExtraSpaceAboveButtons = 16;
 constexpr int kSideIconColumnWidth = kMessageAndIconRowLeadingPadding +
                                      kSideImageInsets.width() + kSideImageSize +
                                      kSideIconBetweenChildSpacing;
@@ -201,8 +203,15 @@ views::View* ContentAnalysisDialogDelegate::GetContentsView() {
     // based analysis, a top image is added to the view and the top padding
     // looks fine.  When not doing a cloud-based analysis set the top padding
     // to make things look nice.
+    const bool scrollable_message =
+        base::FeatureList::IsEnabled(kEnterpriseCustomMessageImprovements);
+    // With the feature, add more space above the buttons, matching the extra
+    // space above the primary button on the enterprise warn and block pages.
+    const int bottom_padding =
+        scrollable_message ? kContentsBottomPadding + kExtraSpaceAboveButtons
+                           : kContentsBottomPadding;
     contents_view_->SetInsideBorderInsets(
-        gfx::Insets::TLBR(is_cloud() ? 0 : 24, 0, 10, 0));
+        gfx::Insets::TLBR(is_cloud() ? 0 : 24, 0, bottom_padding, 0));
 
     // Add the top image for cloud-based analysis.
     if (is_cloud()) {
@@ -235,7 +244,7 @@ views::View* ContentAnalysisDialogDelegate::GetContentsView() {
     contents_layout_->AddChildView(CreateSideIcon());
 
     // Add the message.
-    if (base::FeatureList::IsEnabled(kEnterpriseCustomMessageImprovements)) {
+    if (scrollable_message) {
       // Put the message in a scroll view, so a long custom message scrolls
       // instead of making the dialog taller than the browser window.
       message_scroll_view_ =

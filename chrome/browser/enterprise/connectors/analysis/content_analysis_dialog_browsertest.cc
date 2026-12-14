@@ -62,9 +62,11 @@
 #include "ui/views/controls/throbber.h"
 #include "ui/views/controls/webview/web_dialog_view.h"
 #include "ui/views/focus/focus_manager.h"
+#include "ui/views/layout/box_layout_view.h"
 #include "ui/views/layout/layout_provider.h"
 #include "ui/views/test/ax_event_counter.h"
 #include "ui/views/test/views_test_utils.h"
+#include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/window/client_view.h"
 #include "ui/web_dialogs/test/test_web_dialog_delegate.h"
@@ -1661,6 +1663,30 @@ IN_PROC_BROWSER_TEST_P(ContentAnalysisDialogLongCustomMessageTest,
   EXPECT_TRUE(discard_button->IsDrawn());
   EXPECT_TRUE(widget->GetWindowBoundsInScreen().Contains(
       discard_button->GetBoundsInScreen()));
+}
+
+// With the feature, the dialog has 16 DIP more space between the message area
+// and the buttons.
+IN_PROC_BROWSER_TEST_P(ContentAnalysisDialogLongCustomMessageTest,
+                       SpaceAboveButtons) {
+  ContentAnalysisDialogDelegate* dialog = ShowWarningDialog(LongMessage());
+  views::View* contents = dialog->GetContentsView();
+  const int expected_padding = scrollable_message() ? 26 : 10;
+  EXPECT_EQ(views::AsViewClass<views::BoxLayoutView>(contents)
+                ->GetInsideBorderInsets()
+                .bottom(),
+            expected_padding);
+
+  // The gap from the bottom of the message area to the buttons includes the
+  // padding.
+  const int message_area_bottom =
+      contents->children().back()->GetBoundsInScreen().bottom();
+  const int gap =
+      dialog->GetCancelButton()->GetBoundsInScreen().y() - message_area_bottom;
+  EXPECT_GE(gap, expected_padding);
+  if (!scrollable_message()) {
+    EXPECT_LT(gap, 26);
+  }
 }
 
 IN_PROC_BROWSER_TEST_P(ContentAnalysisDialogLongCustomMessageTest,
