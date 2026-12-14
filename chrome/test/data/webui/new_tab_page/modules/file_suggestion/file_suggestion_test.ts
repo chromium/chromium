@@ -5,7 +5,7 @@
 import type {FileSuggestionElement} from 'chrome://new-tab-page/lazy_load.js';
 import {FileAction} from 'chrome://new-tab-page/lazy_load.js';
 import type {File} from 'chrome://new-tab-page/new_tab_page.js';
-import {RecommendationType} from 'chrome://new-tab-page/new_tab_page.js';
+import {RecommendationType, TimeBucket} from 'chrome://new-tab-page/new_tab_page.js';
 import type {CrAutoImgElement} from 'chrome://new-tab-page/new_tab_page.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
@@ -38,6 +38,8 @@ suite('FileSuggestion', () => {
         iconUrl: `https://example.com/application/vnd.google-apps.${i}`,
         itemUrl: 'https://${i}.com',
         recommendationType: fileType,
+        timeBucket: TimeBucket.kRecent,
+        hasMention: false,
       });
     }
     return files;

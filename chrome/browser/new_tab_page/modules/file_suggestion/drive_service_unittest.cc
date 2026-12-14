@@ -4,10 +4,16 @@
 
 #include "chrome/browser/new_tab_page/modules/file_suggestion/drive_service.h"
 
+#include <optional>
+#include <string_view>
+
 #include "base/barrier_closure.h"
 #include "base/hash/hash.h"
 #include "base/i18n/language_tag.h"
+#include "base/i18n/time_formatting.h"
 #include "base/json/json_reader.h"
+#include "base/strings/strcat.h"
+#include "base/strings/stringprintf.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
@@ -633,4 +639,188 @@ TEST_F(DriveServiceFakeDataTest, ReturnsFakeData) {
   task_environment_.RunUntilIdle();
 
   EXPECT_FALSE(fake_documents.empty());
+}
+
+TEST_F(DriveServiceTest, WidgetPlatformRequests20FilesAndParsesMetadata) {
+  base::test::ScopedFeatureList features;
+  features.InitAndEnableFeature(ntp_features::kNtpWidgetPlatform);
+
+  const base::Time now = base::Time::Now();
+  const std::string recent_time =
+      base::TimeFormatAsIso8601(now - base::Days(2));
+  const std::string last_week_time =
+      base::TimeFormatAsIso8601(now - base::Days(9));
+  const std::string earlier_time =
+      base::TimeFormatAsIso8601(now - base::Days(20));
+
+  std::vector<file_suggestion::mojom::FilePtr> actual_documents;
+  auto quit_closure = task_environment_.QuitClosure();
+  base::MockCallback<DriveService::GetFilesCallback> callback;
+  EXPECT_CALL(callback, Run(testing::_))
+      .Times(1)
+      .WillOnce([&](std::vector<file_suggestion::mojom::FilePtr> documents) {
+        actual_documents = std::move(documents);
+        quit_closure.Run();
+      });
+
+  service_->GetDriveFiles(callback.Get());
+  identity_test_env.WaitForAccessTokenRequestIfNecessaryAndRespondWithToken(
+      "foo", base::Time());
+
+  ASSERT_EQ(1, test_url_loader_factory_.NumPending());
+  std::string request_body(test_url_loader_factory_.pending_requests()
+                               ->at(0)
+                               .request.request_body->elements()
+                               ->at(0)
+                               .As<network::DataElementBytes>()
+                               .AsStringPiece());
+  auto body_value = base::JSONReader::Read(
+      request_body, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
+  ASSERT_TRUE(body_value.has_value());
+  EXPECT_EQ(20, body_value->GetDict().FindInt("max_suggestions"));
+  std::optional<std::string_view> fields =
+      body_value->GetDict().FindStr("type_detail_fields");
+  ASSERT_TRUE(fields.has_value());
+  EXPECT_NE(std::string_view::npos, fields->find("drive_item.lastModified"));
+  EXPECT_NE(std::string_view::npos, fields->find("drive_item.lastViewedByMe"));
+  EXPECT_NE(std::string_view::npos, fields->find("drive_item.sharedWithMe"));
+  EXPECT_NE(std::string_view::npos, fields->find("drive_item.actionItem"));
+
+  test_url_loader_factory_.SimulateResponseForPendingRequest(
+      "https://appsitemsuggest-pa.googleapis.com/v1/items",
+      base::StringPrintf(
+          R"(
+            {
+              "item": [
+                {
+                  "itemId": "recent_mention",
+                  "url": "https://google.com/1",
+                  "driveItem": {
+                    "title": "Recent Mention",
+                    "mimeType": "application/vnd.google-apps.presentation",
+                    "actionItem": [
+                      {"id": "a1", "type": "MENTION"}
+                    ]
+                  },
+                  "justification": {
+                    "eventTime": "%s",
+                    "unstructuredJustificationDescription": {
+                      "textSegment": [{"text": "Lynn mentioned you"}]
+                    }
+                  }
+                },
+                {
+                  "itemId": "last_week_fallback",
+                  "url": "https://google.com/2",
+                  "driveItem": {
+                    "title": "Last Week Doc",
+                    "mimeType": "application/vnd.google-apps.document",
+                    "lastModified": "%s",
+                    "actionItem": [
+                      {"id": "a2", "type": "SUGGESTION"}
+                    ]
+                  },
+                  "justification": {
+                    "unstructuredJustificationDescription": {
+                      "textSegment": [{"text": "You edited"}]
+                    }
+                  }
+                },
+                {
+                  "itemId": "earlier_this_month",
+                  "url": "https://google.com/3",
+                  "driveItem": {
+                    "title": "Earlier Sheet",
+                    "mimeType": "application/vnd.google-apps.spreadsheet"
+                  },
+                  "justification": {
+                    "eventTime": "%s",
+                    "unstructuredJustificationDescription": {
+                      "textSegment": [{"text": "Ana commented"}]
+                    }
+                  }
+                },
+                {
+                  "itemId": "no_timestamp",
+                  "url": "https://google.com/4",
+                  "driveItem": {
+                    "title": "No Timestamp",
+                    "mimeType": "application/vnd.google-apps.document"
+                  },
+                  "justification": {
+                    "unstructuredJustificationDescription": {
+                      "textSegment": [{"text": "You opened"}]
+                    }
+                  }
+                }
+              ]
+            }
+          )",
+          recent_time.c_str(), last_week_time.c_str(), earlier_time.c_str()),
+      net::HTTP_OK,
+      network::TestURLLoaderFactory::ResponseMatchFlags::kUrlMatchPrefix);
+  task_environment_.RunUntilQuit();
+
+  ASSERT_EQ(4u, actual_documents.size());
+  EXPECT_EQ(file_suggestion::mojom::TimeBucket::kRecent,
+            actual_documents[0]->time_bucket);
+  EXPECT_TRUE(actual_documents[0]->has_mention);
+  EXPECT_EQ(file_suggestion::mojom::TimeBucket::kLastWeek,
+            actual_documents[1]->time_bucket);
+  EXPECT_FALSE(actual_documents[1]->has_mention);
+  EXPECT_EQ(file_suggestion::mojom::TimeBucket::kEarlierThisMonth,
+            actual_documents[2]->time_bucket);
+  EXPECT_FALSE(actual_documents[2]->has_mention);
+  EXPECT_EQ(file_suggestion::mojom::TimeBucket::kRecent,
+            actual_documents[3]->time_bucket);
+  EXPECT_FALSE(actual_documents[3]->has_mention);
+}
+
+TEST_F(DriveServiceTest, WidgetPlatformCapsResultsAt20Files) {
+  base::test::ScopedFeatureList features;
+  features.InitAndEnableFeature(ntp_features::kNtpWidgetPlatform);
+
+  std::vector<file_suggestion::mojom::FilePtr> actual_documents;
+  auto quit_closure = task_environment_.QuitClosure();
+  base::MockCallback<DriveService::GetFilesCallback> callback;
+  EXPECT_CALL(callback, Run(testing::_))
+      .Times(1)
+      .WillOnce([&](std::vector<file_suggestion::mojom::FilePtr> documents) {
+        actual_documents = std::move(documents);
+        quit_closure.Run();
+      });
+
+  service_->GetDriveFiles(callback.Get());
+  identity_test_env.WaitForAccessTokenRequestIfNecessaryAndRespondWithToken(
+      "foo", base::Time());
+
+  std::string items_json;
+  for (int i = 0; i < 25; ++i) {
+    if (i > 0) {
+      items_json += ",";
+    }
+    items_json += base::StringPrintf(
+        R"({
+          "itemId": "id_%d",
+          "url": "https://google.com/%d",
+          "driveItem": {
+            "title": "File %d",
+            "mimeType": "application/vnd.google-apps.document"
+          },
+          "justification": {
+            "unstructuredJustificationDescription": {
+              "textSegment": [{"text": "You opened"}]
+            }
+          }
+        })",
+        i, i, i);
+  }
+
+  test_url_loader_factory_.SimulateResponseForPendingRequest(
+      "https://appsitemsuggest-pa.googleapis.com/v1/items",
+      base::StrCat({"{\"item\": [", items_json, "]}"}), net::HTTP_OK,
+      network::TestURLLoaderFactory::ResponseMatchFlags::kUrlMatchPrefix);
+  task_environment_.RunUntilQuit();
+
+  EXPECT_EQ(20u, actual_documents.size());
 }

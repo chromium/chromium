@@ -5,7 +5,7 @@
 import {calculateSnappedSpan, ModuleDescriptor} from 'chrome://new-tab-page/lazy_load.js';
 import type {ModuleInstance, ModuleWrapperElement, WidgetSpanChangedEvent} from 'chrome://new-tab-page/lazy_load.js';
 import type {File} from 'chrome://new-tab-page/new_tab_page.js';
-import {getAnnouncerInstance, newTabPageProxyFactory, PageHandlerRemote, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
+import {getAnnouncerInstance, newTabPageProxyFactory, PageHandlerRemote, TimeBucket, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import type {MetricsTracker} from 'chrome://webui-test/metrics_test_support.js';
@@ -904,6 +904,8 @@ suite('NewTabPageModulesModuleWrapperTest', () => {
                 iconUrl: `https://example.com/${i}.png`,
                 itemUrl: `https://${i}.com`,
                 recommendationType: null,
+                timeBucket: TimeBucket.kRecent,
+                hasMention: false,
               });
             }
             fileSuggestion.files = files;

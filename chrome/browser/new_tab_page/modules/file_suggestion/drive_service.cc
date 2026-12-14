@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/hash/hash.h"
@@ -64,8 +65,77 @@ constexpr char kRequestBody[] = R"({
     }
   },
   "max_suggestions": %d,
-  "type_detail_fields": "drive_item.title,drive_item.mimeType"
+  "type_detail_fields": "%s"
 })";
+constexpr int kDefaultNumFilesRequested = 6;
+constexpr int kWidgetPlatformMaxFilesRequested = 20;
+constexpr char kDefaultTypeDetailFields[] =
+    "drive_item.title,drive_item.mimeType";
+constexpr char kWidgetPlatformTypeDetailFields[] =
+    "drive_item.title,drive_item.mimeType,drive_item.lastModified,"
+    "drive_item.lastViewedByMe,drive_item.sharedWithMe,drive_item.actionItem";
+
+std::optional<base::Time> ParseTimestamp(const base::DictValue& dict,
+                                         std::string_view dotted_path) {
+  std::optional<std::string_view> timestamp_str =
+      dict.FindStrByDottedPath(dotted_path);
+  if (!timestamp_str.has_value()) {
+    return std::nullopt;
+  }
+  base::Time parsed_time;
+  if (!base::Time::FromUTCString(std::string(*timestamp_str).c_str(),
+                                 &parsed_time)) {
+    return std::nullopt;
+  }
+  return parsed_time;
+}
+
+file_suggestion::mojom::TimeBucket ComputeTimeBucket(
+    const base::DictValue& item_dict) {
+  std::optional<base::Time> activity_time =
+      ParseTimestamp(item_dict, "justification.eventTime");
+  if (!activity_time.has_value()) {
+    for (const char* path :
+         {"driveItem.lastViewedByMe", "driveItem.lastModified",
+          "driveItem.sharedWithMe"}) {
+      std::optional<base::Time> candidate = ParseTimestamp(item_dict, path);
+      if (candidate.has_value() &&
+          (!activity_time.has_value() || *candidate > *activity_time)) {
+        activity_time = candidate;
+      }
+    }
+  }
+  if (!activity_time.has_value()) {
+    return file_suggestion::mojom::TimeBucket::kRecent;
+  }
+  const base::TimeDelta age = base::Time::Now() - *activity_time;
+  if (age < base::Days(7)) {
+    return file_suggestion::mojom::TimeBucket::kRecent;
+  }
+  if (age < base::Days(14)) {
+    return file_suggestion::mojom::TimeBucket::kLastWeek;
+  }
+  return file_suggestion::mojom::TimeBucket::kEarlierThisMonth;
+}
+
+bool HasUnansweredMention(const base::DictValue& item_dict) {
+  const base::ListValue* action_items =
+      item_dict.FindListByDottedPath("driveItem.actionItem");
+  if (!action_items) {
+    return false;
+  }
+  for (const auto& action_item : *action_items) {
+    const base::DictValue* action_dict = action_item.GetIfDict();
+    if (!action_dict) {
+      continue;
+    }
+    std::optional<std::string_view> type = action_dict->FindStr("type");
+    if (type && *type == "MENTION") {
+      return true;
+    }
+  }
+  return false;
+}
 // Maximum accepted size of an ItemSuggest response. 1MB.
 constexpr int kMaxResponseSize = 1024 * 1024;
 const char server_url[] = "https://appsitemsuggest-pa.googleapis.com/v1/items";
@@ -300,7 +370,14 @@ void DriveService::OnTokenReceived(GoogleServiceAuthError error,
   url_loader_ = network::SimpleURLLoader::Create(std::move(resource_request),
                                                  kTrafficAnnotation);
   url_loader_->SetRetryOptions(0, network::SimpleURLLoader::RETRY_NEVER);
-  const int kNumFilesRequested = 6;
+  const bool widget_platform_enabled =
+      base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform);
+  const int num_files_requested = widget_platform_enabled
+                                      ? kWidgetPlatformMaxFilesRequested
+                                      : kDefaultNumFilesRequested;
+  const char* type_detail_fields = widget_platform_enabled
+                                       ? kWidgetPlatformTypeDetailFields
+                                       : kDefaultTypeDetailFields;
   url_loader_->AttachStringForUpload(
       base::StringPrintf(kRequestBody, kPlatform,
                          std::string(application_locale_.tag_string()).c_str(),
@@ -308,7 +385,7 @@ void DriveService::OnTokenReceived(GoogleServiceAuthError error,
                              ntp_features::kNtpDriveModule,
                              ntp_features::kNtpDriveModuleExperimentGroupParam)
                              .c_str(),
-                         kNumFilesRequested),
+                         num_files_requested, type_detail_fields),
       "application/json");
   url_loader_->DownloadToString(
       url_loader_factory_.get(),
@@ -409,7 +486,15 @@ void DriveService::ProcessParsedJson(std::optional<base::DictValue> dict) {
     mojo_drive_doc->id = *id;
     mojo_drive_doc->item_url = GURL(*item_url);
     mojo_drive_doc->recommendation_type = std::nullopt;
+    if (base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform)) {
+      mojo_drive_doc->time_bucket = ComputeTimeBucket(item_dict);
+      mojo_drive_doc->has_mention = HasUnansweredMention(item_dict);
+    }
     document_list.push_back(std::move(mojo_drive_doc));
+    if (base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform) &&
+        document_list.size() >= kWidgetPlatformMaxFilesRequested) {
+      break;
+    }
   }
   base::UmaHistogramEnumeration("NewTabPage.Drive.ItemSuggestRequestResult",
                                 request_result);
