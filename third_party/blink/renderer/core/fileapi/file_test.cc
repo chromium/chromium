@@ -138,8 +138,6 @@ class MockFileSystemManager : public mojom::blink::FileSystemManager {
                     TruncateSyncCallback callback) override {}
   void CreateSnapshotFile(const KURL& file_path,
                           CreateSnapshotFileCallback callback) override {}
-  void GetPlatformPath(const KURL& file_path,
-                       GetPlatformPathCallback callback) override {}
   void RegisterBlob(const String& content_type,
                     const KURL& url,
                     uint64_t length,
