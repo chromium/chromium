@@ -490,6 +490,7 @@ chromium-metrics-reviews@google.com.
   <int value="2" label="Cancelled"/>
   <int value="3" label="Sent"/>
   <int value="4" label="Skipped (URL changed since the first ping)"/>
+  <int value="5" label="Skipped (inner text unchanged since the first ping)"/>
 </enum>
 
 <!-- LINT.ThenChange(//components/safe_browsing/core/common/client_side_detection_enums.h:DelayedForceRequestPingEvent) -->

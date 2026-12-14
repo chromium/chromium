@@ -44,7 +44,8 @@ class ChromeClientSideDetectionHostDelegate
                         const content::GlobalRenderFrameHostId&
                             current_outermost_main_frame_id) override;
   ChromeUserPopulation GetUserPopulation() override;
-  void GetInnerText(HostInnerTextCallback callback) override;
+  void GetInnerText(HostInnerTextCallback callback,
+                    InnerTextPurpose purpose) override;
   void MaybeStartGeminiAntiscamProtection(
       GURL url,
       ClientSideDetectionType request_type,

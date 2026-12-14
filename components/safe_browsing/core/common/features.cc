@@ -239,10 +239,16 @@ BASE_FEATURE(kClientSideDetectionScamDetectionRequestWithUrl,
 
 BASE_FEATURE(kClientSideDetectionScamScore, base::FEATURE_ENABLED_BY_DEFAULT);
 
+#if !BUILDFLAG(IS_IOS)
 BASE_FEATURE(kClientSideDetectionSecondForceRequestWithDelay,
              base::FEATURE_DISABLED_BY_DEFAULT);
 constexpr base::FeatureParam<int> kCsdForceRequestDelayMs{
     &kClientSideDetectionSecondForceRequestWithDelay, "RequestDelayMs", 2000};
+constexpr base::FeatureParam<bool>
+    kCsdForceRequestSkipSecondPingIfInnerTextUnchanged{
+        &kClientSideDetectionSecondForceRequestWithDelay,
+        "SkipIfInnerTextUnchanged", true};
+#endif
 
 #if BUILDFLAG(IS_IOS)
 BASE_FEATURE(kClientSideDetectionServerModelForScamDetectionIos,
@@ -640,7 +646,6 @@ base::ListValue GetFeatureStatusList() {
       &kClientSideDetectionKillswitch,
       &kClientSideDetectionLocalResourceCheckFix,
       &kClientSideDetectionRedirectChainKillswitch,
-      &kClientSideDetectionSecondForceRequestWithDelay,
       &kCreateNotificationsAcceptedClientSafeBrowsingReports,
       &kDlpRegionalizedEndpoints,
       &kEnhancedFieldsForSecOps,
@@ -679,6 +684,13 @@ base::ListValue GetFeatureStatusList() {
       param_list.Append("Disabled");
     }
   }
+#if !BUILDFLAG(IS_IOS)
+  param_list.Append(kClientSideDetectionSecondForceRequestWithDelay.name);
+  param_list.Append(base::FeatureList::IsEnabled(
+                        kClientSideDetectionSecondForceRequestWithDelay)
+                        ? "Enabled"
+                        : "Disabled");
+#endif
 
   // Manually add experimental features that we want param values for.
   param_list.Append(kCsdEnforceIos.Get());

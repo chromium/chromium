@@ -1140,8 +1140,9 @@ void ClientSideDetectionHost::PrimaryMainFrameRenderProcessGone(
   set_is_classifying(false);
   set_is_csd_running(false);
 }
-void ClientSideDetectionHost::GetInnerText(HostInnerTextCallback callback) {
-  delegate_->GetInnerText(std::move(callback));
+void ClientSideDetectionHost::GetInnerText(HostInnerTextCallback callback,
+                                           InnerTextPurpose purpose) {
+  delegate_->GetInnerText(std::move(callback), purpose);
 }
 
 std::string ClientSideDetectionHost::GetPageTitle() const {

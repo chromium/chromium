@@ -3900,7 +3900,7 @@ TEST_F(ClientSideDetectionHostIOSTest, GetInnerTextSuccess) {
   std::unique_ptr<ClientSideDetectionHostIOS> host = CreateHost();
 
   base::test::TestFuture<std::string> future;
-  host->GetInnerText(future.GetCallback());
+  host->GetInnerText(future.GetCallback(), InnerTextPurpose::kIntelligentScan);
 
   ASSERT_NE(fake_page_context_wrapper_factory_.last_wrapper(), nil);
   EXPECT_TRUE(fake_page_context_wrapper_factory_.last_wrapper().populateCalled);
@@ -3928,7 +3928,7 @@ TEST_F(ClientSideDetectionHostIOSTest,
   std::unique_ptr<ClientSideDetectionHostIOS> host = CreateHost();
 
   base::test::TestFuture<std::string> future;
-  host->GetInnerText(future.GetCallback());
+  host->GetInnerText(future.GetCallback(), InnerTextPurpose::kIntelligentScan);
 
   ASSERT_NE(fake_page_context_wrapper_factory_.last_wrapper(), nil);
   EXPECT_TRUE(fake_page_context_wrapper_factory_.last_wrapper().populateCalled);
@@ -3948,7 +3948,7 @@ TEST_F(ClientSideDetectionHostIOSTest,
   std::unique_ptr<ClientSideDetectionHostIOS> host = CreateHost();
 
   base::test::TestFuture<std::string> future;
-  host->GetInnerText(future.GetCallback());
+  host->GetInnerText(future.GetCallback(), InnerTextPurpose::kIntelligentScan);
 
   ASSERT_NE(fake_page_context_wrapper_factory_.last_wrapper(), nil);
   EXPECT_TRUE(fake_page_context_wrapper_factory_.last_wrapper().populateCalled);
@@ -3970,7 +3970,7 @@ TEST_F(ClientSideDetectionHostIOSTest,
   std::unique_ptr<ClientSideDetectionHostIOS> host = CreateHost();
 
   base::test::TestFuture<std::string> future1;
-  host->GetInnerText(future1.GetCallback());
+  host->GetInnerText(future1.GetCallback(), InnerTextPurpose::kIntelligentScan);
   FakePageContextWrapper* fake_wrapper1 =
       fake_page_context_wrapper_factory_.last_wrapper();
   ASSERT_NE(fake_wrapper1, nil);
@@ -3979,7 +3979,7 @@ TEST_F(ClientSideDetectionHostIOSTest,
 
   // Start a second request, superseding the first request.
   base::test::TestFuture<std::string> future2;
-  host->GetInnerText(future2.GetCallback());
+  host->GetInnerText(future2.GetCallback(), InnerTextPurpose::kIntelligentScan);
   FakePageContextWrapper* fake_wrapper2 =
       fake_page_context_wrapper_factory_.last_wrapper();
   ASSERT_NE(fake_wrapper2, nil);
@@ -4011,7 +4011,7 @@ TEST_F(ClientSideDetectionHostIOSTest,
   std::unique_ptr<ClientSideDetectionHostIOS> host = CreateHost();
 
   base::test::TestFuture<std::string> future1;
-  host->GetInnerText(future1.GetCallback());
+  host->GetInnerText(future1.GetCallback(), InnerTextPurpose::kIntelligentScan);
   FakePageContextWrapper* fake_wrapper1 =
       fake_page_context_wrapper_factory_.last_wrapper();
   ASSERT_NE(fake_wrapper1, nil);
@@ -4022,7 +4022,7 @@ TEST_F(ClientSideDetectionHostIOSTest,
 
   // Start a new request after cancellation.
   base::test::TestFuture<std::string> future2;
-  host->GetInnerText(future2.GetCallback());
+  host->GetInnerText(future2.GetCallback(), InnerTextPurpose::kIntelligentScan);
   FakePageContextWrapper* fake_wrapper2 =
       fake_page_context_wrapper_factory_.last_wrapper();
   ASSERT_NE(fake_wrapper2, nil);
@@ -4054,7 +4054,7 @@ TEST_F(ClientSideDetectionHostIOSTest,
   host->WebStateDestroyed(&web_state_);
 
   base::test::TestFuture<std::string> future;
-  host->GetInnerText(future.GetCallback());
+  host->GetInnerText(future.GetCallback(), InnerTextPurpose::kIntelligentScan);
 
   EXPECT_EQ(future.Get(), "");
   EXPECT_FALSE(
@@ -4072,7 +4072,7 @@ TEST_F(ClientSideDetectionHostIOSTest,
   std::unique_ptr<ClientSideDetectionHostIOS> host = CreateHost();
 
   base::test::TestFuture<std::string> future;
-  host->GetInnerText(future.GetCallback());
+  host->GetInnerText(future.GetCallback(), InnerTextPurpose::kIntelligentScan);
 
   ASSERT_NE(fake_page_context_wrapper_factory_.last_wrapper(), nil);
   EXPECT_TRUE(fake_page_context_wrapper_factory_.last_wrapper().populateCalled);
@@ -4135,7 +4135,7 @@ TEST_F(ClientSideDetectionHostIOSTest,
   std::unique_ptr<ClientSideDetectionHostIOS> host = CreateHost();
 
   base::test::TestFuture<std::string> future;
-  host->GetInnerText(future.GetCallback());
+  host->GetInnerText(future.GetCallback(), InnerTextPurpose::kIntelligentScan);
 
   ASSERT_NE(fake_page_context_wrapper_factory_.last_wrapper(), nil);
   EXPECT_TRUE(fake_page_context_wrapper_factory_.last_wrapper().populateCalled);
@@ -4157,7 +4157,7 @@ TEST_F(ClientSideDetectionHostIOSTest,
   std::unique_ptr<ClientSideDetectionHostIOS> host = CreateHost();
 
   base::test::TestFuture<std::string> future;
-  host->GetInnerText(future.GetCallback());
+  host->GetInnerText(future.GetCallback(), InnerTextPurpose::kIntelligentScan);
 
   ASSERT_NE(fake_page_context_wrapper_factory_.last_wrapper(), nil);
   EXPECT_TRUE(fake_page_context_wrapper_factory_.last_wrapper().populateCalled);
@@ -4337,7 +4337,7 @@ TEST_F(ClientSideDetectionHostIOSTest,
   std::unique_ptr<ClientSideDetectionHostIOS> host = CreateHost();
 
   base::test::TestFuture<std::string> future;
-  host->GetInnerText(future.GetCallback());
+  host->GetInnerText(future.GetCallback(), InnerTextPurpose::kIntelligentScan);
 
   ASSERT_NE(fake_page_context_wrapper_factory_.last_wrapper(), nil);
   EXPECT_TRUE(fake_page_context_wrapper_factory_.last_wrapper().populateCalled);
@@ -4375,7 +4375,7 @@ TEST_F(ClientSideDetectionHostIOSTest,
   std::unique_ptr<ClientSideDetectionHostIOS> host = CreateHost();
 
   base::test::TestFuture<std::string> future;
-  host->GetInnerText(future.GetCallback());
+  host->GetInnerText(future.GetCallback(), InnerTextPurpose::kIntelligentScan);
 
   ASSERT_NE(fake_page_context_wrapper_factory_.last_wrapper(), nil);
   EXPECT_TRUE(fake_page_context_wrapper_factory_.last_wrapper().populateCalled);
@@ -4768,7 +4768,7 @@ TEST_F(ClientSideDetectionHostIOSTest,
   std::unique_ptr<ClientSideDetectionHostIOS> host = CreateHost();
 
   base::test::TestFuture<std::string> future;
-  host->GetInnerText(future.GetCallback());
+  host->GetInnerText(future.GetCallback(), InnerTextPurpose::kIntelligentScan);
   ASSERT_NE(fake_page_context_wrapper_factory_.last_wrapper(), nil);
   CompleteWithInnerTextAndTabScreenshot(
       fake_page_context_wrapper_factory_.last_wrapper(), kTestInnerText,

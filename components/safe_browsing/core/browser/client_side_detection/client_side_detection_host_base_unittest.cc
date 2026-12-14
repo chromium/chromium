@@ -16,6 +16,7 @@
 #include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "build/build_config.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/history/core/browser/history_service.h"
 #include "components/safe_browsing/core/browser/client_side_detection/client_side_detection_feature_cache_base.h"
@@ -119,7 +120,10 @@ class TestClientSideDetectionHostBase : public ClientSideDetectionHostBase {
 
   using ClientSideDetectionHostBase::GetBlockingPageThreatType;
 
-  MOCK_METHOD(void, GetInnerText, (HostInnerTextCallback callback), (override));
+  MOCK_METHOD(void,
+              GetInnerText,
+              (HostInnerTextCallback callback, InnerTextPurpose purpose),
+              (override));
 
   MOCK_METHOD(std::vector<GURL>, GetRedirectChain, (), (override));
   MOCK_METHOD(bool, IsAccountSignedIn, (), (override));
@@ -305,6 +309,7 @@ class TestClientSideDetectionHostBase : public ClientSideDetectionHostBase {
   using ClientSideDetectionHostBase::NewRequestTypeTierHigher;
   using ClientSideDetectionHostBase::OnCreditCardFormVisitCount;
   using ClientSideDetectionHostBase::OnImageEmbeddingDone;
+  using ClientSideDetectionHostBase::OnInnerTextComplete;
   using ClientSideDetectionHostBase::OnIntelligentScanDone;
   using ClientSideDetectionHostBase::OnTextCopiedToClipboard;
   using ClientSideDetectionHostBase::OnVisualClassificationDone;
@@ -578,16 +583,20 @@ TEST_F(ClientSideDetectionHostBaseTest,
                                          "Preperiod_Enabled");
   base::FieldTrialList::CreateFieldTrial("ClientSideDetectionDefaultTrial",
                                          "Default");
+#if !BUILDFLAG(IS_IOS)
   base::FieldTrialList::CreateFieldTrial(
       "ClientSideDetectionSecondForceRequestWithDelay", "Enabled");
+#endif
   base::FieldTrialList::CreateFieldTrial(
       "ClientSideDetectionKeyboardLockUniformPageDelay", "Enabled_500ms");
 
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitFromCommandLine(
       "ClientSideDetectionExternalFeature<ExternalStudyForCsdFeature.Enabled,"
+#if !BUILDFLAG(IS_IOS)
       "ClientSideDetectionSecondForceRequestWithDelay<"
       "ClientSideDetectionSecondForceRequestWithDelay.Enabled,"
+#endif
       "ClientSideDetectionKeyboardLockUniformPageDelay<"
       "ClientSideDetectionKeyboardLockUniformPageDelay.Enabled_500ms",
       "");
@@ -598,7 +607,9 @@ TEST_F(ClientSideDetectionHostBaseTest,
         "UnrelatedTrial", "ClientSideDetectionLaunchTrial",
         "ClientSideDetectionControlLaunch", "ClientSideDetectionPreperiodTrial",
         "ClientSideDetectionDefaultTrial",
+#if !BUILDFLAG(IS_IOS)
         "ClientSideDetectionSecondForceRequestWithDelay",
+#endif
         "ClientSideDetectionKeyboardLockUniformPageDelay"}) {
     base::FieldTrialList::FindFullName(trial);
   }
@@ -749,6 +760,7 @@ TEST_F(ClientSideDetectionHostBaseTest, SendRequest) {
   EXPECT_FALSE(host_->is_csd_running());
 }
 
+#if !BUILDFLAG(IS_IOS)
 TEST_F(ClientSideDetectionHostBaseTest,
        ForceRequest_SendsImmediateFirstPingAndDelayedSecondPingWhenEnabled) {
   base::test::ScopedFeatureList scoped_feature_list;
@@ -794,10 +806,10 @@ TEST_F(ClientSideDetectionHostBaseTest,
   EXPECT_THAT(
       sent_requests[0].population().finch_active_groups(),
       ::testing::AllOf(
-          ::testing::Contains(
-              "ClientSideDetectionSecondForceRequestWithDelay.Enabled.2000"),
           ::testing::Contains("ClientSideDetectionSecondForceRequestWithDelay."
-                              "Enabled.2000.FirstPing")));
+                              "Enabled.2000.SkipUnchanged"),
+          ::testing::Contains("ClientSideDetectionSecondForceRequestWithDelay."
+                              "Enabled.2000.SkipUnchanged.FirstPing")));
   histograms.ExpectUniqueSample("SBClientPhishing.ForceRequest.PingOrder",
                                 ForceRequestPingOrder::kFirstPing, 1);
   histograms.ExpectUniqueSample(
@@ -828,10 +840,10 @@ TEST_F(ClientSideDetectionHostBaseTest,
   EXPECT_THAT(
       sent_requests[1].population().finch_active_groups(),
       ::testing::AllOf(
-          ::testing::Contains(
-              "ClientSideDetectionSecondForceRequestWithDelay.Enabled.2000"),
           ::testing::Contains("ClientSideDetectionSecondForceRequestWithDelay."
-                              "Enabled.2000.SecondPing")));
+                              "Enabled.2000.SkipUnchanged"),
+          ::testing::Contains("ClientSideDetectionSecondForceRequestWithDelay."
+                              "Enabled.2000.SkipUnchanged.SecondPing")));
   histograms.ExpectBucketCount("SBClientPhishing.ForceRequest.PingOrder",
                                ForceRequestPingOrder::kFirstPing, 1);
   histograms.ExpectBucketCount("SBClientPhishing.ForceRequest.PingOrder",
@@ -891,7 +903,7 @@ TEST_F(ClientSideDetectionHostBaseTest,
   ASSERT_EQ(sent_requests.size(), 1u);
   EXPECT_THAT(sent_requests[0].population().finch_active_groups(),
               ::testing::Contains("ClientSideDetectionSecondForceRequestWithDel"
-                                  "ay.Enabled.500.FirstPing"));
+                                  "ay.Enabled.500.SkipUnchanged.FirstPing"));
 
   task_environment_.FastForwardBy(base::Milliseconds(499));
   EXPECT_EQ(host_->preclassification_count_, 0);
@@ -908,7 +920,7 @@ TEST_F(ClientSideDetectionHostBaseTest,
   ASSERT_EQ(sent_requests.size(), 2u);
   EXPECT_THAT(sent_requests[1].population().finch_active_groups(),
               ::testing::Contains("ClientSideDetectionSecondForceRequestWithDel"
-                                  "ay.Enabled.500.SecondPing"));
+                                  "ay.Enabled.500.SkipUnchanged.SecondPing"));
 }
 
 TEST_F(ClientSideDetectionHostBaseTest,
@@ -1051,6 +1063,584 @@ TEST_F(ClientSideDetectionHostBaseTest,
   histograms.ExpectBucketCount("SBClientPhishing.ForceRequest.DelayedPingEvent",
                                DelayedForceRequestPingEvent::kScheduled, 2);
 }
+
+TEST_F(ClientSideDetectionHostBaseTest,
+       ForceRequest_SkipsSecondPingWhenInnerTextIsUnchanged) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kClientSideDetectionSecondForceRequestWithDelay,
+      {{"RequestDelayMs", "2000"}, {"SkipIfInnerTextUnchanged", "true"}});
+
+  GURL url("https://example.com/");
+  MockClientSideDetectionServiceBase mock_csd_service;
+  MockIntelligentScanDelegate mock_delegate;
+  host_ = std::make_unique<TestClientSideDetectionHostBase>(
+      cache_manager_.get(), &prefs_, /*history_service=*/nullptr,
+      mock_csd_service.GetWeakPtr(), /*is_off_the_record=*/false,
+      &mock_delegate);
+  host_->set_current_url(url);
+
+  const std::string page_text =
+      "Welcome to Example Bank. Review your recent transactions below.";
+
+  // Capture first ping inner text via OnInnerTextComplete.
+  EXPECT_CALL(mock_delegate, StartIntelligentScan(page_text, url.spec(), _, _))
+      .WillOnce(Return(base::UnguessableToken::Create()));
+  auto verdict1 = std::make_unique<ClientPhishingRequest>();
+  verdict1->set_url(url.spec());
+  verdict1->set_client_side_detection_type(FORCE_REQUEST);
+  host_->OnInnerTextComplete(std::move(verdict1),
+                             /*did_match_high_confidence_allowlist=*/false,
+                             /*is_invalid_ip=*/false, page_text);
+
+  base::HistogramTester histograms;
+  host_->CallMaybeShowPhishingWarning(
+      /*is_from_cache=*/false, FORCE_REQUEST,
+      /*did_match_high_confidence_allowlist=*/false, url,
+      /*is_phishing=*/false, net::HTTP_OK,
+      IntelligentScanVerdict::INTELLIGENT_SCAN_VERDICT_SAFE);
+  histograms.ExpectBucketCount("SBClientPhishing.ForceRequest.DelayedPingEvent",
+                               DelayedForceRequestPingEvent::kScheduled, 1);
+
+  EXPECT_CALL(*host_,
+              GetInnerText(_, InnerTextPurpose::kSecondForceRequestComparison))
+      .WillOnce([&](HostInnerTextCallback callback, InnerTextPurpose) {
+        std::move(callback).Run(page_text);
+      });
+
+  task_environment_.FastForwardBy(base::Milliseconds(2000));
+
+  EXPECT_EQ(host_->preclassification_count_, 0);
+  histograms.ExpectBucketCount(
+      "SBClientPhishing.ForceRequest.DelayedPingEvent",
+      DelayedForceRequestPingEvent::kSkippedInnerTextUnchanged, 1);
+  histograms.ExpectBucketCount("SBClientPhishing.ForceRequest.DelayedPingEvent",
+                               DelayedForceRequestPingEvent::kStarted, 0);
+  histograms.ExpectUniqueSample(
+      "SBClientPhishing.ForceRequest.SecondPingInnerTextChanged", false, 1);
+}
+
+TEST_F(ClientSideDetectionHostBaseTest,
+       ForceRequest_StartsSecondPingWhenInnerTextChanges) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kClientSideDetectionSecondForceRequestWithDelay,
+      {{"RequestDelayMs", "2000"}, {"SkipIfInnerTextUnchanged", "true"}});
+
+  GURL url("https://example.com/");
+  MockClientSideDetectionServiceBase mock_csd_service;
+  MockIntelligentScanDelegate mock_delegate;
+  host_ = std::make_unique<TestClientSideDetectionHostBase>(
+      cache_manager_.get(), &prefs_, /*history_service=*/nullptr,
+      mock_csd_service.GetWeakPtr(), /*is_off_the_record=*/false,
+      &mock_delegate);
+  host_->set_current_url(url);
+
+  const std::string first_text = "Loading your account dashboard please wait";
+  const std::string second_text =
+      "URGENT SECURITY ALERT: Your device is locked. Call support immediately.";
+
+  EXPECT_CALL(mock_delegate, StartIntelligentScan(first_text, url.spec(), _, _))
+      .WillOnce(Return(base::UnguessableToken::Create()));
+  auto verdict1 = std::make_unique<ClientPhishingRequest>();
+  verdict1->set_url(url.spec());
+  verdict1->set_client_side_detection_type(FORCE_REQUEST);
+  host_->OnInnerTextComplete(std::move(verdict1),
+                             /*did_match_high_confidence_allowlist=*/false,
+                             /*is_invalid_ip=*/false, first_text);
+
+  base::HistogramTester histograms;
+  host_->CallMaybeShowPhishingWarning(
+      /*is_from_cache=*/false, FORCE_REQUEST,
+      /*did_match_high_confidence_allowlist=*/false, url,
+      /*is_phishing=*/false, net::HTTP_OK,
+      IntelligentScanVerdict::INTELLIGENT_SCAN_VERDICT_SAFE);
+
+  EXPECT_CALL(*host_,
+              GetInnerText(_, InnerTextPurpose::kSecondForceRequestComparison))
+      .WillOnce([&](HostInnerTextCallback callback, InnerTextPurpose) {
+        std::move(callback).Run(second_text);
+      });
+
+  task_environment_.FastForwardBy(base::Milliseconds(2000));
+
+  EXPECT_EQ(host_->preclassification_count_, 1);
+  EXPECT_EQ(host_->last_preclassification_request_type_, FORCE_REQUEST);
+  histograms.ExpectBucketCount("SBClientPhishing.ForceRequest.DelayedPingEvent",
+                               DelayedForceRequestPingEvent::kStarted, 1);
+  histograms.ExpectBucketCount(
+      "SBClientPhishing.ForceRequest.DelayedPingEvent",
+      DelayedForceRequestPingEvent::kSkippedInnerTextUnchanged, 0);
+  histograms.ExpectUniqueSample(
+      "SBClientPhishing.ForceRequest.SecondPingInnerTextChanged", true, 1);
+
+  // Intelligent scan on the second ping extracts fresh inner text with
+  // `kIntelligentScan` purpose.
+  EXPECT_CALL(mock_delegate, ShouldRequestIntelligentScan(_))
+      .WillOnce(Return(true));
+  EXPECT_CALL(mock_delegate, GetIntelligentScanModelType(true))
+      .WillOnce(Return(IntelligentScanDelegate::ModelType::kServerSide));
+  EXPECT_CALL(*host_, GetInnerText(_, InnerTextPurpose::kIntelligentScan))
+      .WillOnce([&](HostInnerTextCallback callback, InnerTextPurpose) {
+        std::move(callback).Run(second_text);
+      });
+  EXPECT_CALL(mock_delegate,
+              StartIntelligentScan(second_text, url.spec(), _, _))
+      .WillOnce(Return(base::UnguessableToken::Create()));
+
+  auto verdict2 = std::make_unique<ClientPhishingRequest>();
+  verdict2->set_url(url.spec());
+  verdict2->set_client_side_detection_type(FORCE_REQUEST);
+  host_->MaybeStartIntelligentScanForScamDetection(
+      std::move(verdict2), /*did_match_high_confidence_allowlist=*/false,
+      /*is_invalid_ip=*/false);
+}
+
+TEST_F(ClientSideDetectionHostBaseTest,
+       ForceRequest_SkipIfInnerTextUnchangedDisabledStartsImmediately) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kClientSideDetectionSecondForceRequestWithDelay,
+      {{"RequestDelayMs", "2000"}, {"SkipIfInnerTextUnchanged", "false"}});
+
+  GURL url("https://example.com/");
+  MockClientSideDetectionServiceBase mock_csd_service;
+  MockIntelligentScanDelegate mock_delegate;
+  host_ = std::make_unique<TestClientSideDetectionHostBase>(
+      cache_manager_.get(), &prefs_, /*history_service=*/nullptr,
+      mock_csd_service.GetWeakPtr(), /*is_off_the_record=*/false,
+      &mock_delegate);
+  host_->set_current_url(url);
+
+  const std::string page_text = "Unchanged page inner text content";
+  EXPECT_CALL(mock_delegate, StartIntelligentScan(page_text, url.spec(), _, _))
+      .WillOnce(Return(base::UnguessableToken::Create()));
+  auto verdict1 = std::make_unique<ClientPhishingRequest>();
+  verdict1->set_url(url.spec());
+  verdict1->set_client_side_detection_type(FORCE_REQUEST);
+  host_->OnInnerTextComplete(std::move(verdict1),
+                             /*did_match_high_confidence_allowlist=*/false,
+                             /*is_invalid_ip=*/false, page_text);
+
+  base::HistogramTester histograms;
+  host_->CallMaybeShowPhishingWarning(
+      /*is_from_cache=*/false, FORCE_REQUEST,
+      /*did_match_high_confidence_allowlist=*/false, url,
+      /*is_phishing=*/false, net::HTTP_OK,
+      IntelligentScanVerdict::INTELLIGENT_SCAN_VERDICT_SAFE);
+
+  EXPECT_CALL(*host_, GetInnerText(_, _)).Times(0);
+
+  task_environment_.FastForwardBy(base::Milliseconds(2000));
+
+  EXPECT_EQ(host_->preclassification_count_, 1);
+  histograms.ExpectTotalCount(
+      "SBClientPhishing.ForceRequest.SecondPingInnerTextChanged", 0);
+  histograms.ExpectBucketCount("SBClientPhishing.ForceRequest.DelayedPingEvent",
+                               DelayedForceRequestPingEvent::kStarted, 1);
+
+  // When SkipIfInnerTextUnchanged is false, the Finch group tag omits
+  // `.SkipUnchanged`.
+  ClientPhishingRequest request;
+  request.set_url(url.spec());
+  request.set_client_side_detection_type(FORCE_REQUEST);
+  host_->AddMiscellaneousMetadataToClientPhishingRequest(
+      &request, /*is_invalid_ip=*/false);
+  EXPECT_THAT(
+      request.population().finch_active_groups(),
+      ::testing::AllOf(
+          ::testing::Contains(
+              "ClientSideDetectionSecondForceRequestWithDelay.Enabled.2000"),
+          ::testing::Contains("ClientSideDetectionSecondForceRequestWithDelay."
+                              "Enabled.2000.SecondPing")));
+}
+
+TEST_F(ClientSideDetectionHostBaseTest,
+       ForceRequest_CancellationWhileAwaitingSecondInnerTextLogsCancelled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kClientSideDetectionSecondForceRequestWithDelay,
+      {{"RequestDelayMs", "2000"}, {"SkipIfInnerTextUnchanged", "true"}});
+
+  GURL url("https://example.com/");
+  MockClientSideDetectionServiceBase mock_csd_service;
+  MockIntelligentScanDelegate mock_delegate;
+  host_ = std::make_unique<TestClientSideDetectionHostBase>(
+      cache_manager_.get(), &prefs_, /*history_service=*/nullptr,
+      mock_csd_service.GetWeakPtr(), /*is_off_the_record=*/false,
+      &mock_delegate);
+  host_->set_current_url(url);
+
+  const std::string page_text = "Initial page text content";
+  EXPECT_CALL(mock_delegate, StartIntelligentScan(page_text, url.spec(), _, _))
+      .WillOnce(Return(base::UnguessableToken::Create()));
+  auto verdict1 = std::make_unique<ClientPhishingRequest>();
+  verdict1->set_url(url.spec());
+  verdict1->set_client_side_detection_type(FORCE_REQUEST);
+  host_->OnInnerTextComplete(std::move(verdict1),
+                             /*did_match_high_confidence_allowlist=*/false,
+                             /*is_invalid_ip=*/false, page_text);
+
+  base::HistogramTester histograms;
+  host_->CallMaybeShowPhishingWarning(
+      /*is_from_cache=*/false, FORCE_REQUEST,
+      /*did_match_high_confidence_allowlist=*/false, url,
+      /*is_phishing=*/false, net::HTTP_OK,
+      IntelligentScanVerdict::INTELLIGENT_SCAN_VERDICT_SAFE);
+
+  HostInnerTextCallback pending_callback;
+  EXPECT_CALL(*host_,
+              GetInnerText(_, InnerTextPurpose::kSecondForceRequestComparison))
+      .WillOnce([&](HostInnerTextCallback callback, InnerTextPurpose) {
+        pending_callback = std::move(callback);
+      });
+
+  task_environment_.FastForwardBy(base::Milliseconds(2000));
+  ASSERT_TRUE(pending_callback);
+
+  // Navigation cancels the in-flight inner text extraction.
+  host_->CancelPendingRequests();
+  histograms.ExpectBucketCount("SBClientPhishing.ForceRequest.DelayedPingEvent",
+                               DelayedForceRequestPingEvent::kCancelled, 1);
+
+  // Late callback resolution after cancellation must be ignored.
+  std::move(pending_callback).Run("Completely different text after navigation");
+  EXPECT_EQ(host_->preclassification_count_, 0);
+  histograms.ExpectTotalCount(
+      "SBClientPhishing.ForceRequest.SecondPingInnerTextChanged", 0);
+}
+
+TEST_F(
+    ClientSideDetectionHostBaseTest,
+    ForceRequest_UrlChangeWhileAwaitingSecondInnerTextLogsSkippedUrlChanged) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kClientSideDetectionSecondForceRequestWithDelay,
+      {{"RequestDelayMs", "2000"}, {"SkipIfInnerTextUnchanged", "true"}});
+
+  GURL url("https://example.com/");
+  MockClientSideDetectionServiceBase mock_csd_service;
+  MockIntelligentScanDelegate mock_delegate;
+  host_ = std::make_unique<TestClientSideDetectionHostBase>(
+      cache_manager_.get(), &prefs_, /*history_service=*/nullptr,
+      mock_csd_service.GetWeakPtr(), /*is_off_the_record=*/false,
+      &mock_delegate);
+  host_->set_current_url(url);
+
+  const std::string page_text = "Initial page text content";
+  EXPECT_CALL(mock_delegate, StartIntelligentScan(page_text, url.spec(), _, _))
+      .WillOnce(Return(base::UnguessableToken::Create()));
+  auto verdict1 = std::make_unique<ClientPhishingRequest>();
+  verdict1->set_url(url.spec());
+  verdict1->set_client_side_detection_type(FORCE_REQUEST);
+  host_->OnInnerTextComplete(std::move(verdict1),
+                             /*did_match_high_confidence_allowlist=*/false,
+                             /*is_invalid_ip=*/false, page_text);
+
+  base::HistogramTester histograms;
+  host_->CallMaybeShowPhishingWarning(
+      /*is_from_cache=*/false, FORCE_REQUEST,
+      /*did_match_high_confidence_allowlist=*/false, url,
+      /*is_phishing=*/false, net::HTTP_OK,
+      IntelligentScanVerdict::INTELLIGENT_SCAN_VERDICT_SAFE);
+
+  HostInnerTextCallback pending_callback;
+  EXPECT_CALL(*host_,
+              GetInnerText(_, InnerTextPurpose::kSecondForceRequestComparison))
+      .WillOnce([&](HostInnerTextCallback callback, InnerTextPurpose) {
+        pending_callback = std::move(callback);
+      });
+
+  task_environment_.FastForwardBy(base::Milliseconds(2000));
+  ASSERT_TRUE(pending_callback);
+
+  // Same-document navigation changes the URL before GetInnerText returns.
+  host_->set_current_url_override(GURL("https://example.com/route2"));
+  std::move(pending_callback).Run("Completely different text on route 2");
+
+  EXPECT_EQ(host_->preclassification_count_, 0);
+  histograms.ExpectBucketCount("SBClientPhishing.ForceRequest.DelayedPingEvent",
+                               DelayedForceRequestPingEvent::kSkippedUrlChanged,
+                               1);
+  histograms.ExpectTotalCount(
+      "SBClientPhishing.ForceRequest.SecondPingInnerTextChanged", 0);
+}
+
+TEST_F(ClientSideDetectionHostBaseTest,
+       ForceRequest_SecondPingComparisonIgnoresPageTitleChanges) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeaturesAndParameters(
+      {{kClientSideDetectionSecondForceRequestWithDelay,
+        {{"RequestDelayMs", "2000"}, {"SkipIfInnerTextUnchanged", "true"}}},
+       {kClientSideDetectionIncludeTitleInInnerText, {}}},
+      {});
+
+  GURL url("https://example.com/");
+  MockClientSideDetectionServiceBase mock_csd_service;
+  MockIntelligentScanDelegate mock_delegate;
+  host_ = std::make_unique<TestClientSideDetectionHostBase>(
+      cache_manager_.get(), &prefs_, /*history_service=*/nullptr,
+      mock_csd_service.GetWeakPtr(), /*is_off_the_record=*/false,
+      &mock_delegate);
+  host_->set_current_url(url);
+  host_->set_page_title("Safe Initial Title");
+
+  const std::string body_text = "Short body text";
+  EXPECT_CALL(mock_delegate,
+              StartIntelligentScan("Safe Initial Title\nShort body text",
+                                   url.spec(), _, _))
+      .WillOnce(Return(base::UnguessableToken::Create()));
+  auto verdict1 = std::make_unique<ClientPhishingRequest>();
+  verdict1->set_url(url.spec());
+  verdict1->set_client_side_detection_type(FORCE_REQUEST);
+  host_->OnInnerTextComplete(std::move(verdict1),
+                             /*did_match_high_confidence_allowlist=*/false,
+                             /*is_invalid_ip=*/false, body_text);
+
+  base::HistogramTester histograms;
+  host_->CallMaybeShowPhishingWarning(
+      /*is_from_cache=*/false, FORCE_REQUEST,
+      /*did_match_high_confidence_allowlist=*/false, url,
+      /*is_phishing=*/false, net::HTTP_OK,
+      IntelligentScanVerdict::INTELLIGENT_SCAN_VERDICT_SAFE);
+
+  // Only the page title changes while the body text stays identical; the second
+  // ping should be skipped because the page title is excluded from the hash.
+  host_->set_page_title("URGENT VIRUS WARNING CALL SUPPORT NOW");
+  EXPECT_CALL(*host_,
+              GetInnerText(_, InnerTextPurpose::kSecondForceRequestComparison))
+      .WillOnce([&](HostInnerTextCallback callback, InnerTextPurpose) {
+        std::move(callback).Run(body_text);
+      });
+
+  task_environment_.FastForwardBy(base::Milliseconds(2000));
+
+  EXPECT_EQ(host_->preclassification_count_, 0);
+  histograms.ExpectBucketCount(
+      "SBClientPhishing.ForceRequest.DelayedPingEvent",
+      DelayedForceRequestPingEvent::kSkippedInnerTextUnchanged, 1);
+  histograms.ExpectUniqueSample(
+      "SBClientPhishing.ForceRequest.SecondPingInnerTextChanged", false, 1);
+  // Title-size histogram must not be logged by the comparison check.
+  histograms.ExpectTotalCount("SBClientPhishing.IntelligentScanPageTitleSize",
+                              0);
+}
+
+TEST_F(ClientSideDetectionHostBaseTest,
+       ForceRequest_ShortFirstInnerTextFailsOpenAndStartsSecondPing) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kClientSideDetectionSecondForceRequestWithDelay,
+      {{"RequestDelayMs", "2000"}, {"SkipIfInnerTextUnchanged", "true"}});
+
+  GURL url("https://example.com/");
+  MockClientSideDetectionServiceBase mock_csd_service;
+  MockIntelligentScanDelegate mock_delegate;
+  host_ = std::make_unique<TestClientSideDetectionHostBase>(
+      cache_manager_.get(), &prefs_, /*history_service=*/nullptr,
+      mock_csd_service.GetWeakPtr(), /*is_off_the_record=*/false,
+      &mock_delegate);
+  host_->set_current_url(url);
+
+  // First ping inner text is at or below `kInnerTextMinThresholdBytes` (5
+  // bytes), e.g. a visual-only multimodal page or loading shell.
+  auto verdict1 = std::make_unique<ClientPhishingRequest>();
+  verdict1->set_url(url.spec());
+  verdict1->set_client_side_detection_type(FORCE_REQUEST);
+  host_->OnInnerTextComplete(std::move(verdict1),
+                             /*did_match_high_confidence_allowlist=*/false,
+                             /*is_invalid_ip=*/false, /*inner_text=*/"12345");
+
+  base::HistogramTester histograms;
+  host_->CallMaybeShowPhishingWarning(
+      /*is_from_cache=*/false, FORCE_REQUEST,
+      /*did_match_high_confidence_allowlist=*/false, url,
+      /*is_phishing=*/false, net::HTTP_OK,
+      IntelligentScanVerdict::INTELLIGENT_SCAN_VERDICT_SAFE);
+
+  // Because the first ping had no text above the minimum threshold, the delayed
+  // ping fails open without re-extracting inner text at the gate.
+  EXPECT_CALL(*host_, GetInnerText(_, _)).Times(0);
+
+  task_environment_.FastForwardBy(base::Milliseconds(2000));
+
+  EXPECT_EQ(host_->preclassification_count_, 1);
+  histograms.ExpectBucketCount("SBClientPhishing.ForceRequest.DelayedPingEvent",
+                               DelayedForceRequestPingEvent::kStarted, 1);
+  histograms.ExpectTotalCount(
+      "SBClientPhishing.ForceRequest.SecondPingInnerTextChanged", 0);
+}
+
+TEST_F(ClientSideDetectionHostBaseTest,
+       ForceRequest_EmptySecondInnerTextFailsOpenAndStartsSecondPing) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kClientSideDetectionSecondForceRequestWithDelay,
+      {{"RequestDelayMs", "2000"}, {"SkipIfInnerTextUnchanged", "true"}});
+
+  GURL url("https://example.com/");
+  MockClientSideDetectionServiceBase mock_csd_service;
+  MockIntelligentScanDelegate mock_delegate;
+  host_ = std::make_unique<TestClientSideDetectionHostBase>(
+      cache_manager_.get(), &prefs_, /*history_service=*/nullptr,
+      mock_csd_service.GetWeakPtr(), /*is_off_the_record=*/false,
+      &mock_delegate);
+  host_->set_current_url(url);
+
+  const std::string first_text = "Initial page text content";
+  EXPECT_CALL(mock_delegate, StartIntelligentScan(first_text, url.spec(), _, _))
+      .WillOnce(Return(base::UnguessableToken::Create()));
+  auto verdict1 = std::make_unique<ClientPhishingRequest>();
+  verdict1->set_url(url.spec());
+  verdict1->set_client_side_detection_type(FORCE_REQUEST);
+  host_->OnInnerTextComplete(std::move(verdict1),
+                             /*did_match_high_confidence_allowlist=*/false,
+                             /*is_invalid_ip=*/false, first_text);
+
+  base::HistogramTester histograms;
+  host_->CallMaybeShowPhishingWarning(
+      /*is_from_cache=*/false, FORCE_REQUEST,
+      /*did_match_high_confidence_allowlist=*/false, url,
+      /*is_phishing=*/false, net::HTTP_OK,
+      IntelligentScanVerdict::INTELLIGENT_SCAN_VERDICT_SAFE);
+
+  // Second extraction fails and returns empty string; hash differs so the
+  // delayed ping fails open.
+  EXPECT_CALL(*host_,
+              GetInnerText(_, InnerTextPurpose::kSecondForceRequestComparison))
+      .WillOnce([](HostInnerTextCallback callback, InnerTextPurpose) {
+        std::move(callback).Run("");
+      });
+
+  task_environment_.FastForwardBy(base::Milliseconds(2000));
+
+  EXPECT_EQ(host_->preclassification_count_, 1);
+  histograms.ExpectBucketCount("SBClientPhishing.ForceRequest.DelayedPingEvent",
+                               DelayedForceRequestPingEvent::kStarted, 1);
+  histograms.ExpectUniqueSample(
+      "SBClientPhishing.ForceRequest.SecondPingInnerTextChanged", true, 1);
+}
+
+TEST_F(
+    ClientSideDetectionHostBaseTest,
+    ForceRequest_ConcurrentResponseWhileAwaitingSecondInnerTextDoesNotCrash) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kClientSideDetectionSecondForceRequestWithDelay,
+      {{"RequestDelayMs", "2000"}, {"SkipIfInnerTextUnchanged", "true"}});
+
+  GURL url("https://example.com/");
+  MockClientSideDetectionServiceBase mock_csd_service;
+  MockIntelligentScanDelegate mock_delegate;
+  host_ = std::make_unique<TestClientSideDetectionHostBase>(
+      cache_manager_.get(), &prefs_, /*history_service=*/nullptr,
+      mock_csd_service.GetWeakPtr(), /*is_off_the_record=*/false,
+      &mock_delegate);
+  host_->set_current_url(url);
+
+  const std::string first_text = "Loading dashboard please wait";
+  const std::string second_text =
+      "URGENT SECURITY ALERT: Your device is locked. Call support immediately.";
+
+  EXPECT_CALL(mock_delegate, StartIntelligentScan(first_text, url.spec(), _, _))
+      .WillOnce(Return(base::UnguessableToken::Create()));
+  auto verdict1 = std::make_unique<ClientPhishingRequest>();
+  verdict1->set_url(url.spec());
+  verdict1->set_client_side_detection_type(FORCE_REQUEST);
+  host_->OnInnerTextComplete(std::move(verdict1),
+                             /*did_match_high_confidence_allowlist=*/false,
+                             /*is_invalid_ip=*/false, first_text);
+
+  base::HistogramTester histograms;
+  host_->CallMaybeShowPhishingWarning(
+      /*is_from_cache=*/false, FORCE_REQUEST,
+      /*did_match_high_confidence_allowlist=*/false, url,
+      /*is_phishing=*/false, net::HTTP_OK,
+      IntelligentScanVerdict::INTELLIGENT_SCAN_VERDICT_SAFE);
+
+  HostInnerTextCallback pending_callback;
+  EXPECT_CALL(*host_,
+              GetInnerText(_, InnerTextPurpose::kSecondForceRequestComparison))
+      .WillOnce([&](HostInnerTextCallback callback, InnerTextPurpose) {
+        pending_callback = std::move(callback);
+      });
+
+  task_environment_.FastForwardBy(base::Milliseconds(2000));
+  ASSERT_TRUE(pending_callback);
+
+  // Another in-flight FORCE_REQUEST response arrives while GetInnerText() for
+  // the delayed second ping is still pending.
+  host_->CallMaybeShowPhishingWarning(
+      /*is_from_cache=*/false, FORCE_REQUEST,
+      /*did_match_high_confidence_allowlist=*/false, url,
+      /*is_phishing=*/false, net::HTTP_OK,
+      IntelligentScanVerdict::INTELLIGENT_SCAN_VERDICT_SAFE);
+
+  // Resolving the in-flight GetInnerText() must not crash and should start the
+  // delayed second ping since the text changed.
+  std::move(pending_callback).Run(second_text);
+
+  EXPECT_EQ(host_->preclassification_count_, 1);
+  histograms.ExpectBucketCount("SBClientPhishing.ForceRequest.DelayedPingEvent",
+                               DelayedForceRequestPingEvent::kStarted, 1);
+  histograms.ExpectUniqueSample(
+      "SBClientPhishing.ForceRequest.SecondPingInnerTextChanged", true, 1);
+}
+
+TEST_F(ClientSideDetectionHostBaseTest,
+       ForceRequest_SubsequentShortFirstInnerTextClearsStaleHashAndFailsOpen) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kClientSideDetectionSecondForceRequestWithDelay,
+      {{"RequestDelayMs", "2000"}, {"SkipIfInnerTextUnchanged", "true"}});
+
+  GURL url("https://example.com/");
+  MockClientSideDetectionServiceBase mock_csd_service;
+  MockIntelligentScanDelegate mock_delegate;
+  host_ = std::make_unique<TestClientSideDetectionHostBase>(
+      cache_manager_.get(), &prefs_, /*history_service=*/nullptr,
+      mock_csd_service.GetWeakPtr(), /*is_off_the_record=*/false,
+      &mock_delegate);
+  host_->set_current_url(url);
+
+  // First FORCE_REQUEST populates `first_force_request_inner_text_hash_`.
+  const std::string long_text = "Initial page text longer than five bytes";
+  EXPECT_CALL(mock_delegate, StartIntelligentScan(long_text, url.spec(), _, _))
+      .WillOnce(Return(base::UnguessableToken::Create()));
+  auto verdict1 = std::make_unique<ClientPhishingRequest>();
+  verdict1->set_url(url.spec());
+  verdict1->set_client_side_detection_type(FORCE_REQUEST);
+  host_->OnInnerTextComplete(std::move(verdict1),
+                             /*did_match_high_confidence_allowlist=*/false,
+                             /*is_invalid_ip=*/false, long_text);
+
+  // A subsequent FORCE_REQUEST on the same page has short text (<= 5 bytes),
+  // which must clear the stale hash so the delayed ping fails open.
+  auto verdict2 = std::make_unique<ClientPhishingRequest>();
+  verdict2->set_url(url.spec());
+  verdict2->set_client_side_detection_type(FORCE_REQUEST);
+  host_->OnInnerTextComplete(std::move(verdict2),
+                             /*did_match_high_confidence_allowlist=*/false,
+                             /*is_invalid_ip=*/false, /*inner_text=*/"OK");
+
+  base::HistogramTester histograms;
+  host_->CallMaybeShowPhishingWarning(
+      /*is_from_cache=*/false, FORCE_REQUEST,
+      /*did_match_high_confidence_allowlist=*/false, url,
+      /*is_phishing=*/false, net::HTTP_OK,
+      IntelligentScanVerdict::INTELLIGENT_SCAN_VERDICT_SAFE);
+
+  EXPECT_CALL(*host_, GetInnerText(_, _)).Times(0);
+
+  task_environment_.FastForwardBy(base::Milliseconds(2000));
+
+  EXPECT_EQ(host_->preclassification_count_, 1);
+  histograms.ExpectBucketCount("SBClientPhishing.ForceRequest.DelayedPingEvent",
+                               DelayedForceRequestPingEvent::kStarted, 1);
+  histograms.ExpectTotalCount(
+      "SBClientPhishing.ForceRequest.SecondPingInnerTextChanged", 0);
+}
+#endif  // !BUILDFLAG(IS_IOS)
 
 // Verifies that OnCreditCardFormVisitCount returns early without triggering
 // if the `should_trigger` flag is false.
@@ -1970,9 +2560,9 @@ class ClientSideDetectionHostBaseIntelligentScanTitleTest
     EXPECT_CALL(mock_intelligent_scan_delegate_,
                 GetIntelligentScanModelType(true))
         .WillOnce(Return(IntelligentScanDelegate::ModelType::kServerSide));
-    EXPECT_CALL(*host_, GetInnerText(_))
-        .WillOnce([inner_text =
-                       std::move(inner_text)](HostInnerTextCallback callback) {
+    EXPECT_CALL(*host_, GetInnerText(_, InnerTextPurpose::kIntelligentScan))
+        .WillOnce([inner_text = std::move(inner_text)](
+                      HostInnerTextCallback callback, InnerTextPurpose) {
           std::move(callback).Run(inner_text);
         });
 

@@ -846,8 +846,8 @@ useful for Chirp alerts (go/crca-alerts). -->
   <owner>tiffanysong@google.com</owner>
   <owner>chrome-counter-abuse-alerts@google.com</owner>
   <summary>
-    Records lifecycle events (scheduled, started, cancelled, sent) for the
-    delayed second FORCE_REQUEST ping when
+    Records lifecycle events (scheduled, started, cancelled, sent, skipped) for
+    the delayed second FORCE_REQUEST ping when
     ClientSideDetectionSecondForceRequestWithDelay is enabled.
   </summary>
 </histogram>
@@ -860,6 +860,22 @@ useful for Chirp alerts (go/crca-alerts). -->
     Records whether a FORCE_REQUEST ClientPhishingRequest ping sent by
     ClientSideDetectionHostBase is the immediate first ping or the delayed
     second ping.
+  </summary>
+</histogram>
+
+<histogram name="SBClientPhishing.ForceRequest.SecondPingInnerTextChanged"
+    enum="Boolean" expires_after="2027-06-06">
+  <owner>tiffanysong@google.com</owner>
+  <owner>chrome-counter-abuse-alerts@google.com</owner>
+  <summary>
+    Records whether the page's inner text changed between the first
+    FORCE_REQUEST ping and when the delayed second FORCE_REQUEST timer fired on
+    Desktop and Android (true: inner text changed — or the second extraction
+    failed and returned empty text, failing open — and the second ping proceeds;
+    false: inner text unchanged and the second ping is skipped). Recorded only
+    when ClientSideDetectionSecondForceRequestWithDelay is enabled,
+    SkipIfInnerTextUnchanged is true, and the first ping had inner text longer
+    than kInnerTextMinThresholdBytes.
   </summary>
 </histogram>
 

@@ -175,7 +175,11 @@ bool ClientSideDetectionHostIOS::IsErrorDocument() {
   return is_error_page_ || web_state_->IsCrashed();
 }
 
-void ClientSideDetectionHostIOS::GetInnerText(HostInnerTextCallback callback) {
+void ClientSideDetectionHostIOS::GetInnerText(HostInnerTextCallback callback,
+                                              InnerTextPurpose purpose) {
+  // TODO(crbug.com/595941785): Delayed second FORCE_REQUEST pings are only
+  // enabled on Desktop and Android.
+  CHECK(purpose == InnerTextPurpose::kIntelligentScan);
   intelligent_scan_tab_screenshot_.reset();
   intelligent_scan_screenshot_capture_status_.reset();
   if (!web_state_) {

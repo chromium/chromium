@@ -202,10 +202,17 @@ BASE_DECLARE_FEATURE(kClientSideDetectionScamDetectionRequestWithUrl);
 // Controls whether the scam score is included in IntelligentScanInfo.
 BASE_DECLARE_FEATURE(kClientSideDetectionScamScore);
 
+// TODO(crbug.com/595941785): Support delayed second FORCE_REQUEST pings on iOS.
+#if !BUILDFLAG(IS_IOS)
 // Sends a second delayed FORCE_REQUEST ping if the first FORCE_REQUEST
 // verdict is safe.
 BASE_DECLARE_FEATURE(kClientSideDetectionSecondForceRequestWithDelay);
 extern const base::FeatureParam<int> kCsdForceRequestDelayMs;
+// When true, skips the delayed second FORCE_REQUEST ping if the page's inner
+// text is identical to the first FORCE_REQUEST ping's inner text.
+extern const base::FeatureParam<bool>
+    kCsdForceRequestSkipSecondPingIfInnerTextUnchanged;
+#endif
 
 #if BUILDFLAG(IS_IOS)
 // Controls whether scam detection via the server-side model is enabled on iOS.

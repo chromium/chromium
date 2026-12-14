@@ -77,7 +77,8 @@ class ClientSideDetectionHost
   bool IsAccountSignedIn() override;
   bool IsErrorDocument() override;
   std::optional<double> GetSiteEngagementScore(const GURL& url) const override;
-  void GetInnerText(HostInnerTextCallback callback) override;
+  void GetInnerText(HostInnerTextCallback callback,
+                    InnerTextPurpose purpose) override;
   std::string GetPageTitle() const override;
   void MaybeStartImageEmbedding(
       std::unique_ptr<ClientPhishingRequest> verdict,
@@ -187,11 +188,12 @@ class ClientSideDetectionHost
     // Returns the management status for current profile.
     virtual ChromeUserPopulation GetUserPopulation() = 0;
     // Returns the inner text from the tab, which is combined inner-text of all
-    // suitable iframes . The callback is used to retrieve a string back from
-    // the delegate when the inner text function is completed. This string is
-    // then used to provide the intelligent scan delegate the information about
-    // the page.
-    virtual void GetInnerText(HostInnerTextCallback callback) = 0;
+    // suitable iframes. The callback is used to retrieve a string back from
+    // the delegate when the inner text function is completed. `purpose`
+    // indicates whether the extraction is for an intelligent scan or solely to
+    // compare page text for a delayed second FORCE_REQUEST ping.
+    virtual void GetInnerText(HostInnerTextCallback callback,
+                              InnerTextPurpose purpose) = 0;
     // Triggers Gemini Antiscam Protection if conditions are met.
     virtual void MaybeStartGeminiAntiscamProtection(
         GURL url,

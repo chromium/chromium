@@ -175,12 +175,13 @@ class ChromeClientSideDetectionHostDelegateInnerTextTest
   }
 
  protected:
-  std::string ExtractInnerText() {
+  std::string ExtractInnerText(
+      InnerTextPurpose purpose = InnerTextPurpose::kIntelligentScan) {
     content::WebContents* web_contents =
         browser()->GetTabStripModel()->GetActiveWebContents();
     ChromeClientSideDetectionHostDelegate delegate(web_contents);
     base::test::TestFuture<std::string> future;
-    delegate.GetInnerText(future.GetCallback());
+    delegate.GetInnerText(future.GetCallback(), purpose);
     return future.Take();
   }
 
@@ -382,6 +383,48 @@ IN_PROC_BROWSER_TEST_F(
     histogram_tester.ExpectUniqueSample(
         "SBClientPhishing.IntelligentScanEmptyMainFrameWithLoadingIframes",
         true, 1);
+  }
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ChromeClientSideDetectionHostDelegateIframeFeatureEnabledTest,
+    SecondForceRequestComparisonDoesNotRecordIntelligentScanHistograms) {
+  {
+    base::HistogramTester histogram_tester;
+    ASSERT_TRUE(ui_test_utils::NavigateToURL(
+        browser(),
+        embedded_test_server()->GetURL("a.com", "/cross_origin_parent.html")));
+
+    EXPECT_EQ(
+        "Main frame text\nFirst iframe text\nSecond iframe text",
+        ExtractInnerText(InnerTextPurpose::kSecondForceRequestComparison));
+    histogram_tester.ExpectTotalCount(
+        "SBClientPhishing.IntelligentScanGetInnerTextDuration", 0);
+    histogram_tester.ExpectTotalCount(
+        "SBClientPhishing.IntelligentScanIframeCount", 0);
+    histogram_tester.ExpectTotalCount(
+        "SBClientPhishing.IntelligentScanIframeInnerTextSize", 0);
+  }
+
+  // Also exercise the empty-main-frame-with-loading-iframe branch so
+  // `IntelligentScanEmptyMainFrameWithLoadingIframes` is verified suppressed.
+  {
+    base::HistogramTester histogram_tester;
+    content::WebContents* web_contents =
+        browser()->GetTabStripModel()->GetActiveWebContents();
+    const GURL hung_url = embedded_test_server()->GetURL("b.com", "/hung.html");
+    ASSERT_TRUE(content::ExecJs(
+        web_contents,
+        content::JsReplace("document.body.innerHTML = '';"
+                           "const f = document.createElement('iframe');"
+                           "f.src = $1;"
+                           "document.body.appendChild(f);",
+                           hung_url)));
+
+    EXPECT_EQ(
+        "", ExtractInnerText(InnerTextPurpose::kSecondForceRequestComparison));
+    histogram_tester.ExpectTotalCount(
+        "SBClientPhishing.IntelligentScanEmptyMainFrameWithLoadingIframes", 0);
   }
 }
 

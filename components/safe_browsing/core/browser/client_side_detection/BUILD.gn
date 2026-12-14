@@ -19,6 +19,10 @@ source_set("client_side_detection") {
     "//components/safe_browsing/core/common/fbs:client_model",
   ]
 
+  if (!is_ios) {
+    public_deps += [ "//crypto" ]
+  }
+
   deps = [
     "//base",
     "//components/autofill/core/browser",

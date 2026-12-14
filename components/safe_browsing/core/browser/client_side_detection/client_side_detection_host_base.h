@@ -21,6 +21,7 @@
 #include "base/time/tick_clock.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
+#include "build/build_config.h"
 #include "components/autofill/core/browser/foundations/autofill_manager.h"
 #include "components/history/core/browser/history_service_observer.h"
 #include "components/history/core/browser/history_types.h"
@@ -38,6 +39,13 @@
 #include "ui/gfx/image/image.h"
 #include "url/gurl.h"
 
+#if !BUILDFLAG(IS_IOS)
+#include <array>
+#include <cstdint>
+
+#include "crypto/hash.h"
+#endif
+
 class PrefService;
 
 namespace history {
@@ -47,6 +55,15 @@ class HistoryService;
 namespace safe_browsing {
 
 using HostInnerTextCallback = base::OnceCallback<void(std::string)>;
+
+// Describes why `ClientSideDetectionHostBase::GetInnerText()` is being called,
+// so platform implementations can avoid intelligent-scan-only side effects
+// (such as screenshot capture or extraction histograms) when probing inner
+// text solely to gate a delayed second FORCE_REQUEST ping.
+enum class InnerTextPurpose {
+  kIntelligentScan,
+  kSecondForceRequestComparison,
+};
 
 std::string_view GetRequestTypeName(
     ClientSideDetectionType client_side_detection_type);
@@ -137,10 +154,11 @@ class ClientSideDetectionHostBase : public autofill::AutofillManager::Observer,
   virtual std::optional<double> GetSiteEngagementScore(const GURL& url) const;
 
   // Returns the inner text from the tab. The callback is used to retrieve a
-  // string back when the inner text function is completed. This string is then
-  // used to provide the intelligent scan delegate the information about the
-  // page.
-  virtual void GetInnerText(HostInnerTextCallback callback) = 0;
+  // string back when the inner text function is completed. `purpose` indicates
+  // whether the text is being fetched for an intelligent scan or solely to
+  // check if page text changed before a delayed second FORCE_REQUEST ping.
+  virtual void GetInnerText(HostInnerTextCallback callback,
+                            InnerTextPurpose purpose) = 0;
 
   // Returns the title explicitly provided by the current page (e.g. `<title>`
   // or `document.title`), or an empty string if the page has no title. Must not
@@ -719,7 +737,14 @@ class ClientSideDetectionHostBase : public autofill::AutofillManager::Observer,
       bool can_extract_visual_features,
       const gfx::Image& image);
 
+#if !BUILDFLAG(IS_IOS)
+  using InnerTextHash = std::array<uint8_t, crypto::hash::kSha256Size>;
+
   void TriggerSecondForceRequest();
+  void OnSecondForceRequestInnerTextComplete(InnerTextHash first_hash,
+                                             std::string inner_text);
+  void StartSecondForceRequestPreClassification();
+#endif
 
   void TriggerKeyboardLockUniformImageRetry(
       std::unique_ptr<ClientPhishingRequest> verdict,
@@ -835,18 +860,32 @@ class ClientSideDetectionHostBase : public autofill::AutofillManager::Observer,
   ClientSideDetectionType last_request_type_ =
       ClientSideDetectionType::CLIENT_SIDE_DETECTION_TYPE_UNSPECIFIED;
 
+#if !BUILDFLAG(IS_IOS)
   // Timer used to delay the second FORCE_REQUEST pre-classification when
   // `kClientSideDetectionSecondForceRequestWithDelay` is enabled.
   base::OneShotTimer second_force_request_timer_;
 
-  // True once the delayed second FORCE_REQUEST has been triggered on the
-  // current navigation. Reset in `CancelPendingRequests()`.
+  // True once the delayed second FORCE_REQUEST has been attempted (even if
+  // skipped later) and not necessarily started on the current navigation. Reset
+  // in `CancelPendingRequests()`.
   bool has_triggered_second_force_request_ = false;
 
   // URL of the first FORCE_REQUEST ping. Reset in `CancelPendingRequests()`.
   // TODO(crbug.com/579072786): Remove once the renderer allows classification
   // after same-document URL changes.
   GURL second_force_request_url_;
+
+  // SHA-256 hash of the first FORCE_REQUEST ping's inner text (when longer than
+  // `kInnerTextMinThresholdBytes`), used to skip the delayed second ping when
+  // page text has not changed. Reset in `CancelPendingRequests()` and when no
+  // second ping is scheduled.
+  std::optional<InnerTextHash> first_force_request_inner_text_hash_;
+
+  // True while awaiting `GetInnerText()` in `TriggerSecondForceRequest()`
+  // before deciding whether to start the second FORCE_REQUEST ping. Reset in
+  // `CancelPendingRequests()`.
+  bool is_waiting_for_second_force_request_inner_text_ = false;
+#endif
 
   // Records the start time of when image embedding started.
   base::TimeTicks image_embedding_start_time_;

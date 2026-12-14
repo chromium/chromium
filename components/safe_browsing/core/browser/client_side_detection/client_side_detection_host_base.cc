@@ -29,6 +29,7 @@
 #include "base/time/default_tick_clock.h"
 #include "base/trace_event/trace_event.h"
 #include "base/uuid.h"
+#include "build/build_config.h"
 #include "components/autofill/core/browser/autofill_field.h"
 #include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/browser/form_structure.h"
@@ -67,9 +68,11 @@ bool HasSafeBrowsingPrefix(std::string_view name) {
 // field trials whose trial name or associated feature name(s) start with
 // `ClientSideDetection` or `SafeBrowsing`.
 void AddCsdFinchActiveGroups(ChromeUserPopulation* population) {
+#if !BUILDFLAG(IS_IOS)
   const base::FieldTrial* second_force_request_trial =
       base::FeatureList::GetFieldTrial(
           kClientSideDetectionSecondForceRequestWithDelay);
+#endif
   const base::FieldTrial* keyboard_lock_delay_trial =
       base::FeatureList::GetFieldTrial(
           kClientSideDetectionKeyboardLockUniformPageDelay);
@@ -80,8 +83,11 @@ void AddCsdFinchActiveGroups(ChromeUserPopulation* population) {
   for (const auto& active : active_groups) {
     // Skip trials which have their own more detailed custom per-ping
     // tags added in `AddMiscellaneousMetadataToClientPhishingRequest`.
-    if ((second_force_request_trial &&
+    if (
+#if !BUILDFLAG(IS_IOS)
+        (second_force_request_trial &&
          active.trial_name == second_force_request_trial->trial_name()) ||
+#endif
         (keyboard_lock_delay_trial &&
          active.trial_name == keyboard_lock_delay_trial->trial_name()) ||
         !ShouldRecordFinchActiveGroup(active.group_name)) {
@@ -792,14 +798,20 @@ void ClientSideDetectionHostBase::ResetUniformImageRetryState() {
 void ClientSideDetectionHostBase::CancelPendingRequests() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   task_tracker_.TryCancelAll();
-  if (second_force_request_timer_.IsRunning()) {
+// TODO(crbug.com/595941785): Support delayed second FORCE_REQUEST pings on iOS.
+#if !BUILDFLAG(IS_IOS)
+  if (second_force_request_timer_.IsRunning() ||
+      is_waiting_for_second_force_request_inner_text_) {
     base::UmaHistogramEnumeration(
         "SBClientPhishing.ForceRequest.DelayedPingEvent",
         DelayedForceRequestPingEvent::kCancelled);
   }
   second_force_request_timer_.Stop();
   has_triggered_second_force_request_ = false;
+  is_waiting_for_second_force_request_inner_text_ = false;
   second_force_request_url_ = GURL();
+  first_force_request_inner_text_hash_.reset();
+#endif
   ResetUniformImageRetryState();
   keyboard_lock_uniform_image_outcome_.reset();
   base_weak_factory_.InvalidateWeakPtrs();
@@ -808,6 +820,7 @@ void ClientSideDetectionHostBase::CancelPendingRequests() {
   }
 }
 
+#if !BUILDFLAG(IS_IOS)
 void ClientSideDetectionHostBase::TriggerSecondForceRequest() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   has_triggered_second_force_request_ = true;
@@ -818,16 +831,65 @@ void ClientSideDetectionHostBase::TriggerSecondForceRequest() {
   // navigations.
   if (GetCurrentUrl().GetWithoutRef() !=
       second_force_request_url_.GetWithoutRef()) {
+    first_force_request_inner_text_hash_.reset();
     base::UmaHistogramEnumeration(
         "SBClientPhishing.ForceRequest.DelayedPingEvent",
         DelayedForceRequestPingEvent::kSkippedUrlChanged);
     return;
   }
+  if (first_force_request_inner_text_hash_.has_value() &&
+      kCsdForceRequestSkipSecondPingIfInnerTextUnchanged.Get()) {
+    InnerTextHash first_hash =
+        std::exchange(first_force_request_inner_text_hash_, std::nullopt)
+            .value();
+    is_waiting_for_second_force_request_inner_text_ = true;
+    GetInnerText(
+        base::BindOnce(
+            &ClientSideDetectionHostBase::OnSecondForceRequestInnerTextComplete,
+            base_weak_factory_.GetWeakPtr(), first_hash),
+        InnerTextPurpose::kSecondForceRequestComparison);
+    return;
+  }
+  StartSecondForceRequestPreClassification();
+}
+
+void ClientSideDetectionHostBase::OnSecondForceRequestInnerTextComplete(
+    InnerTextHash first_hash,
+    std::string inner_text) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  is_waiting_for_second_force_request_inner_text_ = false;
+  if (GetCurrentUrl().GetWithoutRef() !=
+      second_force_request_url_.GetWithoutRef()) {
+    base::UmaHistogramEnumeration(
+        "SBClientPhishing.ForceRequest.DelayedPingEvent",
+        DelayedForceRequestPingEvent::kSkippedUrlChanged);
+    return;
+  }
+
+  const bool inner_text_changed =
+      crypto::hash::Sha256(inner_text) != first_hash;
+  base::UmaHistogramBoolean(
+      "SBClientPhishing.ForceRequest.SecondPingInnerTextChanged",
+      inner_text_changed);
+  if (!inner_text_changed) {
+    base::UmaHistogramEnumeration(
+        "SBClientPhishing.ForceRequest.DelayedPingEvent",
+        DelayedForceRequestPingEvent::kSkippedInnerTextUnchanged);
+    return;
+  }
+
+  StartSecondForceRequestPreClassification();
+}
+
+void ClientSideDetectionHostBase::StartSecondForceRequestPreClassification() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  first_force_request_inner_text_hash_.reset();
   base::UmaHistogramEnumeration(
       "SBClientPhishing.ForceRequest.DelayedPingEvent",
       DelayedForceRequestPingEvent::kStarted);
   MaybeStartPreClassification(ClientSideDetectionType::FORCE_REQUEST);
 }
+#endif
 
 void ClientSideDetectionHostBase::TriggerKeyboardLockUniformImageRetry(
     std::unique_ptr<ClientPhishingRequest> verdict,
@@ -1629,6 +1691,7 @@ void ClientSideDetectionHostBase::
   *verdict->mutable_population() = GetUserPopulation();
   AddCsdFinchActiveGroups(verdict->mutable_population());
 
+#if !BUILDFLAG(IS_IOS)
   // Add non-conforming per-ping runtime tags that encode state beyond Finch
   // group membership (e.g. ping order or uniform-image retry outcome).
   if (verdict->client_side_detection_type() ==
@@ -1637,7 +1700,10 @@ void ClientSideDetectionHostBase::
             kClientSideDetectionSecondForceRequestWithDelay)) {
       const std::string enabled_group_with_delay = base::StrCat(
           {"ClientSideDetectionSecondForceRequestWithDelay.Enabled.",
-           base::NumberToString(kCsdForceRequestDelayMs.Get())});
+           base::NumberToString(kCsdForceRequestDelayMs.Get()),
+           kCsdForceRequestSkipSecondPingIfInnerTextUnchanged.Get()
+               ? ".SkipUnchanged"
+               : ""});
       verdict->mutable_population()->add_finch_active_groups(
           enabled_group_with_delay);
       verdict->mutable_population()->add_finch_active_groups(
@@ -1649,6 +1715,7 @@ void ClientSideDetectionHostBase::
           "ClientSideDetectionSecondForceRequestWithDelay.Control");
     }
   }
+#endif
 
   if (verdict->client_side_detection_type() ==
       ClientSideDetectionType::KEYBOARD_LOCK_REQUESTED) {
@@ -1750,6 +1817,7 @@ void ClientSideDetectionHostBase::SendRequest(
     MaybeRunUserReportCallback();
   }
 
+#if !BUILDFLAG(IS_IOS)
   if (verdict->client_side_detection_type() ==
       ClientSideDetectionType::FORCE_REQUEST) {
     base::UmaHistogramEnumeration("SBClientPhishing.ForceRequest.PingOrder",
@@ -1762,6 +1830,7 @@ void ClientSideDetectionHostBase::SendRequest(
           DelayedForceRequestPingEvent::kSent);
     }
   }
+#endif
 
   auto callback = base::BindOnce(
       &ClientSideDetectionHostBase::MaybeShowPhishingWarning,
@@ -2052,7 +2121,8 @@ void ClientSideDetectionHostBase::MaybeStartIntelligentScanForScamDetection(
     GetInnerText(
         base::BindOnce(&ClientSideDetectionHostBase::OnInnerTextComplete,
                        base_weak_factory_.GetWeakPtr(), std::move(verdict),
-                       did_match_high_confidence_allowlist, is_invalid_ip));
+                       did_match_high_confidence_allowlist, is_invalid_ip),
+        InnerTextPurpose::kIntelligentScan);
     return;
   }
 
@@ -2065,6 +2135,25 @@ void ClientSideDetectionHostBase::OnInnerTextComplete(
     std::optional<bool> did_match_high_confidence_allowlist,
     bool is_invalid_ip,
     std::string inner_text) {
+#if !BUILDFLAG(IS_IOS)
+  if (verdict->client_side_detection_type() ==
+          ClientSideDetectionType::FORCE_REQUEST &&
+      !has_triggered_second_force_request_) {
+    first_force_request_inner_text_hash_.reset();
+    if (base::FeatureList::IsEnabled(
+            kClientSideDetectionSecondForceRequestWithDelay) &&
+        kCsdForceRequestSkipSecondPingIfInnerTextUnchanged.Get() &&
+        inner_text.size() > kInnerTextMinThresholdBytes) {
+      // Only hash inner text longer than `kInnerTextMinThresholdBytes` so pages
+      // with no meaningful text (e.g. multimodal visual-only pages) fail open
+      // and still run the delayed second ping. Hash before prepending the page
+      // title because the title is not rendered in screenshots and title-only
+      // changes should not trigger a second ping.
+      first_force_request_inner_text_hash_ = crypto::hash::Sha256(inner_text);
+    }
+  }
+#endif
+
   if (base::FeatureList::IsEnabled(
           kClientSideDetectionIncludeTitleInInnerText) &&
       inner_text.size() > kInnerTextMinThresholdBytes) {
@@ -2315,23 +2404,33 @@ void ClientSideDetectionHostBase::MaybeShowPhishingWarning(
     return;
   }
 
-  if (!is_from_cache && !is_phishing &&
+#if !BUILDFLAG(IS_IOS)
+  if (request_type != ClientSideDetectionType::FORCE_REQUEST ||
+      second_force_request_timer_.IsRunning()) {
+    return;
+  }
+
+  const bool should_schedule_second_ping =
+      !is_from_cache && !has_triggered_second_force_request_ &&
       intelligent_scan_verdict ==
           IntelligentScanVerdict::INTELLIGENT_SCAN_VERDICT_SAFE &&
-      request_type == ClientSideDetectionType::FORCE_REQUEST &&
       base::FeatureList::IsEnabled(
-          kClientSideDetectionSecondForceRequestWithDelay) &&
-      !has_triggered_second_force_request_ &&
-      !second_force_request_timer_.IsRunning()) {
-    base::UmaHistogramEnumeration(
-        "SBClientPhishing.ForceRequest.DelayedPingEvent",
-        DelayedForceRequestPingEvent::kScheduled);
-    second_force_request_url_ = phishing_url;
-    second_force_request_timer_.Start(
-        FROM_HERE, base::Milliseconds(kCsdForceRequestDelayMs.Get()),
-        base::BindOnce(&ClientSideDetectionHostBase::TriggerSecondForceRequest,
-                       base_weak_factory_.GetWeakPtr()));
+          kClientSideDetectionSecondForceRequestWithDelay);
+
+  if (!should_schedule_second_ping) {
+    first_force_request_inner_text_hash_.reset();
+    return;
   }
+
+  base::UmaHistogramEnumeration(
+      "SBClientPhishing.ForceRequest.DelayedPingEvent",
+      DelayedForceRequestPingEvent::kScheduled);
+  second_force_request_url_ = phishing_url;
+  second_force_request_timer_.Start(
+      FROM_HERE, base::Milliseconds(kCsdForceRequestDelayMs.Get()),
+      base::BindOnce(&ClientSideDetectionHostBase::TriggerSecondForceRequest,
+                     base_weak_factory_.GetWeakPtr()));
+#endif
 }
 
 // static

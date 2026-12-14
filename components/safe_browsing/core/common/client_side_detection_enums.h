@@ -66,7 +66,8 @@ enum class DelayedForceRequestPingEvent {
   kCancelled = 2,
   kSent = 3,
   kSkippedUrlChanged = 4,
-  kMaxValue = kSkippedUrlChanged,
+  kSkippedInnerTextUnchanged = 5,
+  kMaxValue = kSkippedInnerTextUnchanged,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/sb_client/enums.xml:SBClientPhishingDelayedForceRequestPingEvent)
 
