@@ -618,13 +618,11 @@ class WPTResultsProcessor:
         )
 
     def copy_results_viewer(self):
-        files_to_copy = ['results.html', 'results.html.version']
-        for file in files_to_copy:
-            source = self.path_finder.path_from_blink_tools(
-                'blinkpy', 'web_tests', file
-            )
-            destination = self.fs.join(self.artifacts_dir, file)
-            self.fs.copyfile(source, destination)
+        source = self.path_finder.path_from_blink_tools(
+            'blinkpy', 'web_tests', 'results.html'
+        )
+        destination = self.fs.join(self.artifacts_dir, 'results.html')
+        self.fs.copyfile(source, destination)
 
         self.sink.report_invocation_level_artifacts(
             {

@@ -744,7 +744,6 @@ class WebTestDirMerger(DirMerger):
         layout_test_results_files = [
             'full_results_jsonp.js',
             'results.html',
-            'results.html.version',
         ]
         for base_dir in merge_dirs:
             for file in layout_test_results_files:

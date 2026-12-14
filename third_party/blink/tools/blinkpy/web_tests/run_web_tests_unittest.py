@@ -111,12 +111,6 @@ def logging_run(
             ),
             '<h1>Test run summary</h1> ...',
         )
-        host.filesystem.write_text_file(
-            finder.path_from_blink_tools(
-                'blinkpy', 'web_tests', 'results.html.version'
-            ),
-            '1.0',
-        )
     if not port_obj:
         port_obj = host.port_factory.get(
             port_name=options.platform, options=options

@@ -637,12 +637,6 @@ class WPTAdapterTest(unittest.TestCase):
             ),
             '<h1>Test run summary</h1> ...',
         )
-        self.host.filesystem.write_text_file(
-            self.finder.path_from_blink_tools(
-                'blinkpy', 'web_tests', 'results.html.version'
-            ),
-            '1.0',
-        )
         post_run_tasks = mock.Mock()
         self._mocks.enter_context(
             mock.patch(
