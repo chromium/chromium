@@ -14,6 +14,7 @@
 
 #include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
+#include "base/containers/span.h"
 #include "base/functional/function_ref.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
@@ -73,11 +74,26 @@ class OtpCoordinator : public OtpSource::Observer {
   OtpCoordinator& operator=(const OtpCoordinator&) = delete;
   ~OtpCoordinator() override;
 
-  // Starts or renews listening for OTPs for `target`.
+  // Starts or renews listening for OTPs for `target`. Does nothing while the
+  // client context is insecure.
   void StartListeningForOtp(const OtpTarget& target);
 
-  // Starts or renews listening for OTPs across all eligible targets in the tab.
-  void StartListeningForEligibleTargets();
+  // Updates active OTP deliveries for `form_id` to match `targets` (every
+  // target must belong to `form_id`): starts or renews listening for each
+  // eligible target in `targets` and drops removed fields when the client
+  // context is secure, or drops all deliveries for `form_id` when `targets` is
+  // empty or the context is insecure.
+  void UpdateListeningForForm(FormGlobalId form_id,
+                              base::span<const OtpTarget> targets);
+
+  // Reconciles active OTP listening across eligible targets in the tab: drops
+  // all active deliveries while the client context is insecure, or starts
+  // listening for eligible targets without an active delivery when secure.
+  void ReconcileListeningState();
+
+  // Drops all active OTP deliveries if the client context is insecure. Returns
+  // immediately in O(1) when no deliveries are active.
+  void StopListeningIfContextInsecure();
 
   // Drops active OTP deliveries for `form_id` whose fields are not in `except`
   // and stops sources for any origin that has no remaining active targets.
@@ -85,7 +101,8 @@ class OtpCoordinator : public OtpSource::Observer {
                             const base::flat_set<FieldGlobalId>& except = {});
 
   // Returns verified, unused OTPs available for `target`, and renews OTP
-  // source subscriptions if `target` has an active delivery.
+  // source subscriptions if `target` has an active delivery. Returns empty
+  // without renewing subscriptions while the client context is insecure.
   std::vector<one_time_tokens::OneTimeToken>
   RenewSubscriptionsAndRetrieveAvailableTokens(const OtpTarget& target);
 
@@ -156,6 +173,11 @@ class OtpCoordinator : public OtpSource::Observer {
   static SiteFrame GetSiteFrame(const OtpTarget& target);
   static bool IsUsedTokenExpired(const UsedToken& used, base::TimeTicks now);
 
+  // Preconditions: the caller verified `client_->IsContextSecure()` and that
+  // `target` is contained in `eligible_targets`.
+  void StartListeningForEligibleTarget(
+      const OtpTarget& target,
+      base::span<const OtpTarget> eligible_targets);
   void OnDeliveryValidated(uint64_t generation,
                            OtpTarget target,
                            OtpCandidate candidate,

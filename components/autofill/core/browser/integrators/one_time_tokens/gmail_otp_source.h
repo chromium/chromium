@@ -53,6 +53,8 @@ class GmailOtpSource : public OtpSource {
   ~GmailOtpSource() override;
 
   // OtpSource:
+  // Callers must ensure `client_->IsContextSecure()` holds; async renewal and
+  // pref-change paths check it internally.
   void Start(const OtpTarget& target) override;
   void Stop() override;
   void StopListeningForOrigin(const url::Origin& origin) override;
@@ -79,6 +81,10 @@ class GmailOtpSource : public OtpSource {
     bool operator()(base::TimeTicks lhs_arrival,
                     const OtpTokenIdentity& rhs) const;
   };
+
+  // Expiration callback bound on each `GmailOtpService` subscription. Renews
+  // the subscription unless the client context is no longer secure.
+  void OnSubscriptionExpired(url::Origin origin);
 
   // Take `origin` by value so callers may pass a key of
   // `continuous_subscriptions_per_origin_`.

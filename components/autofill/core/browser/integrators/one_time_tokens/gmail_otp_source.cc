@@ -196,6 +196,13 @@ bool GmailOtpSource::HasActiveSubscriptionForOriginForTesting(
   return HasActiveSubscriptionForOrigin(origin);
 }
 
+void GmailOtpSource::OnSubscriptionExpired(url::Origin origin) {
+  if (!client_->IsContextSecure()) {
+    return;
+  }
+  ProlongSubscriptionForOrigin(std::move(origin));
+}
+
 void GmailOtpSource::ProlongSubscriptionForOrigin(url::Origin origin) {
   CHECK(gmail_otp_service_);
   one_time_tokens::ExpiringSubscription* subscription =
@@ -250,7 +257,7 @@ one_time_tokens::ExpiringSubscription GmailOtpSource::SubscribeToService(
       /*allow_psl_matching=*/true, expiration,
       base::BindRepeating(&GmailOtpSource::OnIncomingTokenReceived,
                           weak_ptr_factory_.GetWeakPtr(), origin),
-      base::BindOnce(&GmailOtpSource::ProlongSubscriptionForOrigin,
+      base::BindOnce(&GmailOtpSource::OnSubscriptionExpired,
                      weak_ptr_factory_.GetWeakPtr(), origin));
 }
 
@@ -260,6 +267,10 @@ void GmailOtpSource::OnGmailOtpFillingEnabledPrefChanged() {
       subscription.Cancel();
     }
     verified_store_per_origin_.clear();
+    return;
+  }
+  if (continuous_subscriptions_per_origin_.empty() ||
+      !client_->IsContextSecure()) {
     return;
   }
   const std::vector<url::Origin> origins =

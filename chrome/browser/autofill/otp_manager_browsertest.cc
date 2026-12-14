@@ -13,6 +13,7 @@
 #include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/memory/raw_ref.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
@@ -32,6 +33,7 @@
 #include "components/autofill/core/browser/foundations/browser_autofill_manager_test_api.h"
 #include "components/autofill/core/browser/foundations/test_autofill_manager_waiter.h"
 #include "components/autofill/core/browser/integrators/one_time_tokens/form_cache_query_util.h"
+#include "components/autofill/core/browser/integrators/one_time_tokens/otp_coordinator.h"
 #include "components/autofill/core/browser/integrators/one_time_tokens/otp_field_detector.h"
 #include "components/autofill/core/browser/single_field_fillers/autocomplete/mock_autocomplete_history_manager.h"
 #include "components/autofill/core/browser/single_field_fillers/single_field_fill_router.h"
@@ -52,6 +54,7 @@
 #include "components/one_time_tokens/core/browser/one_time_token.h"
 #include "components/one_time_tokens/core/browser/one_time_token_backend_notification.h"
 #include "content/public/browser/back_forward_cache.h"
+#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
@@ -227,12 +230,28 @@ class OtpTestAutofillClient : public TestContentAutofillClient {
 
  private:
   // `OtpTestAutofillClient` inherits from `TestContentAutofillClient` rather
-  // than `ChromeAutofillClient`, so it observes WebOTP usage directly.
-  class WebOtpObserver final : public content::WebContentsObserver {
+  // than `ChromeAutofillClient`, so it forwards `WebContentsObserver` events
+  // directly.
+  class WebContentsEventObserver final : public content::WebContentsObserver {
    public:
-    explicit WebOtpObserver(content::WebContents* web_contents)
-        : content::WebContentsObserver(web_contents) {}
-    ~WebOtpObserver() override = default;
+    explicit WebContentsEventObserver(OtpTestAutofillClient* client)
+        : content::WebContentsObserver(client->web_contents()),
+          client_(*client) {}
+    ~WebContentsEventObserver() override = default;
+
+    // content::WebContentsObserver:
+    void DidFinishNavigation(
+        content::NavigationHandle* navigation_handle) override {
+      if (!navigation_handle->IsInPrimaryMainFrame() ||
+          !navigation_handle->HasCommitted() ||
+          navigation_handle->IsSameDocument() ||
+          !navigation_handle->IsServedFromBackForwardCache()) {
+        return;
+      }
+      if (OtpCoordinator* coordinator = client_->GetOtpCoordinator()) {
+        coordinator->ReconcileListeningState();
+      }
+    }
 
     void OnDocumentUsedWebOtp(
         content::RenderFrameHost* render_frame_host) override {
@@ -241,10 +260,13 @@ class OtpTestAutofillClient : public TestContentAutofillClient {
         driver->GetAutofillManager().OnDocumentUsedWebOtp();
       }
     }
+
+   private:
+    const raw_ref<OtpTestAutofillClient> client_;
   };
 
-  WebOtpObserver web_otp_observer_{web_contents()};
   affiliations::FakeAffiliationService affiliation_service_;
+  WebContentsEventObserver web_contents_event_observer_{this};
 };
 
 }  // namespace

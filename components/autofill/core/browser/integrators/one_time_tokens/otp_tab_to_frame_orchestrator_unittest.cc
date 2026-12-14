@@ -18,6 +18,7 @@
 #include "base/strings/strcat.h"
 #include "base/strings/to_string.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
@@ -28,6 +29,7 @@
 #include "components/autofill/core/browser/filling/filling_product.h"
 #include "components/autofill/core/browser/form_structure.h"
 #include "components/autofill/core/browser/form_structure_test_api.h"
+#include "components/autofill/core/browser/foundations/autofill_manager.h"
 #include "components/autofill/core/browser/foundations/autofill_manager_test_api.h"
 #include "components/autofill/core/browser/foundations/browser_autofill_manager_test_api.h"
 #include "components/autofill/core/browser/foundations/test_autofill_client.h"
@@ -35,6 +37,7 @@
 #include "components/autofill/core/browser/foundations/test_browser_autofill_manager.h"
 #include "components/autofill/core/browser/foundations/with_test_autofill_client_driver_manager.h"
 #include "components/autofill/core/browser/integrators/one_time_tokens/otp_coordinator.h"
+#include "components/autofill/core/browser/integrators/one_time_tokens/otp_metrics_tracker.h"
 #include "components/autofill/core/browser/integrators/one_time_tokens/otp_phish_guard_delegate.h"
 #include "components/autofill/core/browser/integrators/one_time_tokens/otp_suggestion.h"
 #include "components/autofill/core/browser/logging/log_receiver.h"
@@ -50,8 +53,10 @@
 #include "components/autofill/core/common/form_data_test_api.h"
 #include "components/autofill/core/common/form_field_data.h"
 #include "components/autofill/core/common/mojom/autofill_types.mojom-shared.h"
+#include "components/one_time_tokens/core/browser/fake_gmail_otp_backend.h"
 #include "components/one_time_tokens/core/browser/fake_sms_otp_service.h"
 #include "components/one_time_tokens/core/browser/one_time_token.h"
+#include "components/one_time_tokens/core/browser/one_time_token_backend_notification.h"
 #include "components/one_time_tokens/core/browser/one_time_token_type.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -423,8 +428,10 @@ TEST_F(OtpTabToFrameOrchestratorTest,
   EXPECT_THAT(QuerySuggestions(form2, *form2.field(0)), HasValue("333333"));
 }
 
-// Tests that inactive frames in BFCache drop deliveries and that restoring
-// from BFCache rescans cached forms and resumes OTP listening.
+// Tests that inactive frames in BFCache drop deliveries, that
+// `kInactive -> kActive` does not start listening before commit, and that
+// reconciling once committed (e.g. on `DidFinishNavigation()`) resumes OTP
+// listening.
 TEST_F(OtpTabToFrameOrchestratorTest,
        RestoringFromBFCacheRescansFormsAndResumesListening) {
   const FormStructure& form = AddOtpForm();
@@ -437,7 +444,15 @@ TEST_F(OtpTabToFrameOrchestratorTest,
   DeactivateAutofillDriver(autofill_driver());
   EXPECT_THAT(QuerySuggestions(form, *form.field(0)), IsEmpty());
 
+  // Reactivating from `kInactive` waits for `DidFinishNavigation()` rather
+  // than subscribing while `IsContextSecure()` may still reflect the departing
+  // page.
   ActivateAutofillDriver(autofill_driver());
+  EXPECT_EQ(sms_otp_service_->num_subscribers(), 0u);
+  EXPECT_THAT(QuerySuggestions(form, *form.field(0)), IsEmpty());
+
+  autofill_client().GetOtpCoordinator()->ReconcileListeningState();
+  EXPECT_EQ(sms_otp_service_->num_subscribers(), 1u);
   EXPECT_THAT(QuerySuggestions(form, *form.field(0)), HasValue("333333"));
 }
 
@@ -607,5 +622,120 @@ TEST_F(OtpTabToFrameOrchestratorTest,
         external_delegate_ptr->has_suggestions_available_on_field_focus());
   }
 }
+
+// Tests that an insecure client context prevents OTP subscriptions and serving
+// even when the form's origin is HTTPS, and tears down existing subscriptions
+// when reclassified while insecure.
+TEST_F(OtpTabToFrameOrchestratorTest,
+       DoesNotSubscribeOrServeWhenClientContextIsInsecure) {
+  // Keep the form HTTPS because `OtpFieldDetector::IsOtpForm()` already rejects
+  // `http://` forms; setting an `http://` URL on `TestAutofillClient` isolates
+  // `IsContextSecure()` (modeling e.g. an HTTPS page whose context is
+  // insecure).
+  autofill_client().set_last_committed_primary_main_frame_url(
+      GURL("http://example.test"));
+  const FormStructure& form =
+      AddOtpForm(/*fields=*/1, GURL("https://example.test"));
+  const AutofillField* field = form.field(0);
+
+  EXPECT_EQ(sms_otp_service_->num_subscribers(), 0u);
+  SendSmsOtp("654321");
+  EXPECT_THAT(autofill_driver().triggered_fields(), IsEmpty());
+  EXPECT_THAT(QuerySuggestions(form, *field), IsEmpty());
+
+  // Reclassifying a previously subscribed form while the context is insecure
+  // tears down the subscription.
+  autofill_client().set_last_committed_primary_main_frame_url(GURL(kTestUrl));
+  autofill_manager().NotifyObservers(
+      &AutofillManager::Observer::OnFieldTypesDetermined, form.global_id(),
+      AutofillManager::Observer::FieldTypeSource::kAutofillServer,
+      /*small_forms_were_parsed=*/false);
+  ASSERT_EQ(sms_otp_service_->num_subscribers(), 1u);
+
+  autofill_client().set_last_committed_primary_main_frame_url(
+      GURL("http://example.test"));
+  autofill_manager().NotifyObservers(
+      &AutofillManager::Observer::OnFieldTypesDetermined, form.global_id(),
+      AutofillManager::Observer::FieldTypeSource::kAutofillServer,
+      /*small_forms_were_parsed=*/false);
+  EXPECT_EQ(sms_otp_service_->num_subscribers(), 0u);
+}
+
+// Tests that `OtpMetricsTracker` still records detected HTTPS OTP forms when
+// `IsContextSecure()` is false (matching `OtpManagerImpl` to avoid
+// experiment-arm metric skew) while OTP subscriptions remain blocked.
+TEST_F(OtpTabToFrameOrchestratorTest,
+       NotifiesOtpMetricsTrackerWhenClientContextIsInsecure) {
+  base::test::ScopedFeatureList metrics_feature_list(
+      features::kAutofillGmailOtpPreLaunchMetrics);
+  base::HistogramTester histogram_tester;
+  one_time_tokens::FakeGmailOtpBackend gmail_otp_backend;
+  autofill_client().set_otp_metrics_tracker(std::make_unique<OtpMetricsTracker>(
+      &gmail_otp_backend, autofill_client()));
+
+  autofill_client().set_last_committed_primary_main_frame_url(
+      GURL("http://example.test"));
+  AddOtpForm(/*fields=*/1, GURL("https://example.test"));
+  EXPECT_EQ(sms_otp_service_->num_subscribers(), 0u);
+
+  constexpr base::TimeDelta kLatency = base::Seconds(5);
+  task_environment_.FastForwardBy(kLatency);
+  gmail_otp_backend.OnIncomingOneTimeTokenBackendNotification(
+      one_time_tokens::OneTimeTokenBackendNotification());
+  histogram_tester.ExpectUniqueTimeSample(
+      OtpMetricsTracker::kFieldDetectionToTickleLatencyHistogram, kLatency, 1);
+
+  // Destroy the tracker before `gmail_otp_backend` goes out of scope.
+  autofill_client().set_otp_metrics_tracker(nullptr);
+}
+
+// Tests that `kInactive -> kActive` transitions (for both main frames and
+// subframes) do not subscribe even while `IsContextSecure()` still reflects a
+// departing secure page, that `kPendingReset -> kActive` while insecure stays
+// unsubscribed, and that `ReconcileListeningState()` resumes once secure.
+TEST_F(OtpTabToFrameOrchestratorTest,
+       ActivationsDoNotSubscribeBeforeSecureReconcile) {
+  const FormStructure& form = AddOtpForm();
+  const AutofillField* field = form.field(0);
+  ASSERT_EQ(sms_otp_service_->num_subscribers(), 1u);
+
+  autofill_client().GetAutofillDriverFactory().RequirePrimaryMainFrame(false);
+  DeactivateAutofillDriver(autofill_driver());
+  ASSERT_EQ(sms_otp_service_->num_subscribers(), 0u);
+
+  // Main-frame `kInactive -> kActive` does not subscribe even while
+  // `IsContextSecure()` is still true (pre-commit BFCache restore window).
+  ASSERT_TRUE(autofill_client().IsContextSecure());
+  ActivateAutofillDriver(autofill_driver());
+  EXPECT_EQ(sms_otp_service_->num_subscribers(), 0u);
+
+  // Subframe `kInactive -> kActive` likewise does not subscribe before commit.
+  CreateAutofillDriver();
+  RecordingAutofillDriver& subframe_driver = autofill_driver(1);
+  subframe_driver.SetParent(&autofill_driver(0));
+  ActivateAutofillDriver(subframe_driver);
+  EXPECT_EQ(sms_otp_service_->num_subscribers(), 0u);
+
+  // `kPendingReset -> kActive` while insecure stays unsubscribed.
+  autofill_client().set_last_committed_primary_main_frame_url(
+      GURL("http://other.test"));
+  autofill_manager().NotifyObservers(
+      &AutofillManager::Observer::OnAutofillManagerStateChanged,
+      AutofillManager::LifecycleState::kPendingReset,
+      AutofillManager::LifecycleState::kActive);
+  EXPECT_EQ(sms_otp_service_->num_subscribers(), 0u);
+  SendSmsOtp("654321");
+  EXPECT_THAT(autofill_driver().triggered_fields(), IsEmpty());
+  EXPECT_THAT(QuerySuggestions(form, *field), IsEmpty());
+
+  // Once the committed context becomes secure and `ReconcileListeningState()`
+  // runs (e.g. on `DidFinishNavigation()`), listening and serving resume.
+  autofill_client().set_last_committed_primary_main_frame_url(GURL(kTestUrl));
+  autofill_client().GetOtpCoordinator()->ReconcileListeningState();
+  EXPECT_EQ(sms_otp_service_->num_subscribers(), 1u);
+  SendSmsOtp("777888");
+  EXPECT_THAT(QuerySuggestions(form, *field), HasValue("777888"));
+}
+
 }  // namespace
 }  // namespace autofill

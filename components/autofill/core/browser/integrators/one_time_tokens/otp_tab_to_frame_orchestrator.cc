@@ -9,7 +9,6 @@
 #include <vector>
 
 #include "base/check_deref.h"
-#include "base/containers/flat_set.h"
 #include "base/strings/utf_string_conversions.h"
 #include "components/autofill/core/browser/autofill_field.h"
 #include "components/autofill/core/browser/form_structure.h"
@@ -74,7 +73,14 @@ void OtpTabToFrameOrchestrator::OnAutofillManagerStateChanged(
     coordinator_->OnFrameBecameInactive(owner_->driver().GetFrameToken());
     return;
   }
-  coordinator_->StartListeningForEligibleTargets();
+  // BFCache restores transition frames from `kInactive` to `kActive` before the
+  // restored page commits and updates `IsContextSecure()` (prerendered frames
+  // defer `FormsSeen` until activation). Rely on `DidFinishNavigation()` to
+  // reconcile listening once committed.
+  if (previous == AutofillManager::LifecycleState::kInactive) {
+    return;
+  }
+  coordinator_->ReconcileListeningState();
 }
 
 void OtpTabToFrameOrchestrator::OnAfterFormsSeen(
@@ -109,15 +115,14 @@ void OtpTabToFrameOrchestrator::OnFieldTypesDetermined(
       << Br{} << "Form ID: " << form_id << Br{} << "Handled by OtpCoordinator.";
 
   std::vector<FieldGlobalId> otp_field_ids;
+  std::vector<OtpTarget> otp_targets;
   for (const auto& field : form->fields()) {
     if (OtpFieldDetector::IsOtpField(*form, *field)) {
       otp_field_ids.push_back(field->global_id());
-      coordinator_->StartListeningForOtp(
-          BuildOtpTarget(*owner_, *form, *field));
+      otp_targets.push_back(BuildOtpTarget(*owner_, *form, *field));
     }
   }
-  coordinator_->StopListeningForForm(
-      form_id, base::flat_set<FieldGlobalId>(otp_field_ids));
+  coordinator_->UpdateListeningForForm(form_id, otp_targets);
 
   if (OtpMetricsTracker* tracker = owner_->client().GetOtpMetricsTracker()) {
     tracker->OnOtpFieldDetected(form_id, std::move(otp_field_ids), *owner_);

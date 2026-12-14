@@ -352,6 +352,7 @@ source_set("unit_tests") {
     "//components/input",
     "//components/keyed_service/content",
     "//components/keyed_service/core",
+    "//components/one_time_tokens/core/browser:test_support",
     "//components/password_manager/core/browser:password_form",
     "//components/password_manager/core/browser/features:password_features",
     "//components/password_manager/core/common",

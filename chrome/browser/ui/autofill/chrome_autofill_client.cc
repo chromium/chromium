@@ -193,6 +193,7 @@
 #include "components/variations/service/variations_service.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
+#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/page_navigator.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host_view.h"
@@ -1617,6 +1618,32 @@ OtpFieldDetector* ChromeAutofillClient::GetOtpFieldDetector() {
 ChromeAutofillClient::OtpTabActivityObserver::OtpTabActivityObserver(
     ChromeAutofillClient* client)
     : content::WebContentsObserver(client->web_contents()), client_(*client) {}
+
+void ChromeAutofillClient::OtpTabActivityObserver::DidFinishNavigation(
+    content::NavigationHandle* navigation_handle) {
+  if (!client_->otp_coordinator_ ||
+      !navigation_handle->IsInPrimaryMainFrame() ||
+      !navigation_handle->HasCommitted() ||
+      navigation_handle->IsSameDocument() ||
+      !navigation_handle->IsServedFromBackForwardCache()) {
+    return;
+  }
+  // BFCache restores keep pre-existing cached forms without
+  // `ContentAutofillDriverFactory` resetting the driver; reconcile listening
+  // once the restored page has committed and updated `IsContextSecure()`.
+  client_->otp_coordinator_->ReconcileListeningState();
+}
+
+void ChromeAutofillClient::OtpTabActivityObserver::
+    DidChangeVisibleSecurityState() {
+  // Intentionally drop-only: avoids starting subscriptions for stale forms on
+  // reused frames during commits before driver reset and stays O(1) when idle
+  // (mid-page insecure-to-secure recovery waits for the next form parse or
+  // navigation).
+  if (client_->otp_coordinator_) {
+    client_->otp_coordinator_->StopListeningIfContextInsecure();
+  }
+}
 
 void ChromeAutofillClient::OtpTabActivityObserver::OnVisibilityChanged(
     content::Visibility visibility) {

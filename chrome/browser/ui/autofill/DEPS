@@ -9,3 +9,9 @@ include_rules = [
   '+third_party/libaddressinput/chromium/chrome_metadata_source.h',
   '+third_party/libaddressinput/messages.h',
 ]
+
+specific_include_rules = {
+  'chrome_autofill_client_unittest\\.cc': [
+    '+components/one_time_tokens/core/browser',
+  ],
+}

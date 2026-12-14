@@ -58,6 +58,10 @@
 
 class ToastController;
 
+namespace content {
+class NavigationHandle;
+}
+
 namespace device_reauth {
 class DeviceAuthAvailabilityChecker;
 }
@@ -484,6 +488,9 @@ class ChromeAutofillClient : public ContentAutofillClient {
     ~OtpTabActivityObserver() override = default;
 
     // content::WebContentsObserver:
+    void DidFinishNavigation(
+        content::NavigationHandle* navigation_handle) override;
+    void DidChangeVisibleSecurityState() override;
     void OnVisibilityChanged(content::Visibility visibility) override;
     void OnWebContentsFocused(
         content::RenderWidgetHost* render_widget_host) override;

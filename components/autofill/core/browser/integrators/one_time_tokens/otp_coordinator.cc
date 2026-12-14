@@ -13,9 +13,11 @@
 
 #include "base/check.h"
 #include "base/check_deref.h"
+#include "base/check_op.h"
 #include "base/command_line.h"
 #include "base/containers/flat_set.h"
 #include "base/containers/map_util.h"
+#include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/metrics/histogram_functions.h"
@@ -27,6 +29,7 @@
 #include "components/autofill/core/browser/foundations/autofill_driver.h"
 #include "components/autofill/core/browser/foundations/browser_autofill_manager.h"
 #include "components/autofill/core/browser/integrators/one_time_tokens/gmail_otp_source.h"
+#include "components/autofill/core/browser/integrators/one_time_tokens/otp_delivery_policy.h"
 #include "components/autofill/core/browser/integrators/one_time_tokens/sms_otp_source.h"
 #include "components/autofill/core/browser/logging/log_manager.h"
 #include "components/autofill/core/common/autofill_features.h"
@@ -124,10 +127,71 @@ OtpCoordinator::OtpCoordinator(AutofillClient* client)
 OtpCoordinator::~OtpCoordinator() = default;
 
 void OtpCoordinator::StartListeningForOtp(const OtpTarget& target) {
-  if (!IsTargetActiveAndEligible(target)) {
+  if (!client_->IsContextSecure()) {
     return;
   }
+  const std::vector<OtpTarget> eligible_targets =
+      target_field_identifier_.GetEligibleTargets();
+  if (!std::ranges::contains(eligible_targets, target)) {
+    return;
+  }
+  StartListeningForEligibleTarget(target, eligible_targets);
+}
 
+void OtpCoordinator::UpdateListeningForForm(
+    FormGlobalId form_id,
+    base::span<const OtpTarget> targets) {
+  if (targets.empty() || !client_->IsContextSecure()) {
+    StopListeningForForm(form_id);
+    return;
+  }
+  const std::vector<OtpTarget> eligible_targets =
+      target_field_identifier_.GetEligibleTargets();
+  base::flat_set<FieldGlobalId> active_fields;
+  active_fields.reserve(targets.size());
+  for (const OtpTarget& target : targets) {
+    CHECK_EQ(target.form, form_id);
+    if (std::ranges::contains(eligible_targets, target)) {
+      StartListeningForEligibleTarget(target, eligible_targets);
+      active_fields.insert(target.field);
+    }
+  }
+  StopListeningForForm(form_id, active_fields);
+}
+
+void OtpCoordinator::ReconcileListeningState() {
+  if (!deliveries_.empty() && !client_->IsContextSecure()) {
+    DropDeliveries([](const OtpDelivery&) { return true; });
+    return;
+  }
+  const std::vector<OtpTarget> eligible_targets =
+      target_field_identifier_.GetEligibleTargets();
+  if (eligible_targets.empty()) {
+    return;
+  }
+  // Non-empty `deliveries_` were already verified secure above.
+  if (deliveries_.empty() && !client_->IsContextSecure()) {
+    return;
+  }
+  for (const OtpTarget& target : eligible_targets) {
+    if (!deliveries_.contains(target.field)) {
+      StartListeningForEligibleTarget(target, eligible_targets);
+    }
+  }
+}
+
+void OtpCoordinator::StopListeningIfContextInsecure() {
+  if (deliveries_.empty()) {
+    return;
+  }
+  if (!client_->IsContextSecure()) {
+    DropDeliveries([](const OtpDelivery&) { return true; });
+  }
+}
+
+void OtpCoordinator::StartListeningForEligibleTarget(
+    const OtpTarget& target,
+    base::span<const OtpTarget> eligible_targets) {
   auto [it, processing_new_target] =
       deliveries_.try_emplace(target.field, target);
   bool offered_from_peer = false;
@@ -142,8 +206,7 @@ void OtpCoordinator::StartListeningForOtp(const OtpTarget& target) {
     std::optional<OtpCandidate> peer_candidate;
     bool peer_in_form_already_has_candidate = false;
     std::optional<FieldGlobalId> focused_field_in_form;
-    for (const OtpTarget& eligible :
-         target_field_identifier_.GetEligibleTargets()) {
+    for (const OtpTarget& eligible : eligible_targets) {
       if (eligible.form == target.form &&
           target_field_identifier_.IsFieldFocused(eligible.field)) {
         focused_field_in_form = eligible.field;
@@ -189,13 +252,6 @@ void OtpCoordinator::StartListeningForOtp(const OtpTarget& target) {
   }
 }
 
-void OtpCoordinator::StartListeningForEligibleTargets() {
-  for (const OtpTarget& target :
-       target_field_identifier_.GetEligibleTargets()) {
-    StartListeningForOtp(target);
-  }
-}
-
 void OtpCoordinator::StopListeningForForm(
     FormGlobalId form_id,
     const base::flat_set<FieldGlobalId>& except) {
@@ -208,7 +264,7 @@ void OtpCoordinator::StopListeningForForm(
 std::vector<one_time_tokens::OneTimeToken>
 OtpCoordinator::RenewSubscriptionsAndRetrieveAvailableTokens(
     const OtpTarget& target) {
-  if (!IsTargetActiveAndEligible(target)) {
+  if (!client_->IsContextSecure() || !IsTargetActiveAndEligible(target)) {
     return {};
   }
 

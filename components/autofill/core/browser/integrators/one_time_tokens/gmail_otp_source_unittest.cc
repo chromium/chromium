@@ -1151,5 +1151,56 @@ TEST_F(GmailOtpSourceTest, DoesNotCallGetParentWhenResolvingPageUkmSourceId) {
   autofill_client().set_gmail_otp_service(nullptr);
 }
 
+// -----------------------------------------------------------------------------
+// 14. Secure context gating
+// -----------------------------------------------------------------------------
+
+// Tests that an expiring Gmail OTP subscription is not renewed once the client
+// context becomes insecure mid-page.
+TEST_F(GmailOtpSourceTest,
+       SubscriptionExpirationDoesNotRenewWhenContextInsecure) {
+  GmailOtpSource source(autofill_client());
+  const OtpTarget target = MakeTarget("https://a.test");
+  source.Start(target);
+  ASSERT_EQ(service_->num_subscribe_calls(), 1u);
+  ASSERT_TRUE(source.HasActiveSubscriptionForOriginForTesting(target.origin));
+
+  // `TestAutofillClient::IsContextSecure()` checks the main-frame URL scheme;
+  // setting an HTTP URL simulates a mid-page insecure context while the target
+  // origin stays HTTPS.
+  autofill_client().set_last_committed_primary_main_frame_url(
+      GURL("http://a.test"));
+  const base::TimeDelta period =
+      one_time_tokens::features::kGmailOtpSubscriptionPeriodParam.Get();
+  task_environment_.FastForwardBy(period);
+
+  EXPECT_FALSE(source.HasActiveSubscriptionForOriginForTesting(target.origin));
+  EXPECT_EQ(service_->num_subscribe_calls(), 1u);
+  EXPECT_EQ(service_->num_callbacks(), 0u);
+}
+
+// Tests that enabling the Gmail OTP pref while the client context is insecure
+// does not subscribe or fetch cached OTPs for previously tracked origins.
+TEST_F(GmailOtpSourceTest,
+       EnablingPrefDoesNotSubscribeOrFetchWhenContextInsecure) {
+  prefs::SetAutofillGmailOtpFillingEnabled(autofill_client().GetPrefs(), false);
+
+  GmailOtpSource source(autofill_client());
+
+  const OtpTarget target = MakeTarget("https://a.test");
+  source.Start(target);
+  ASSERT_EQ(service_->num_subscribe_calls(), 0u);
+  ASSERT_EQ(service_->num_get_freshest_cached_otp_calls(), 0u);
+
+  autofill_client().set_last_committed_primary_main_frame_url(
+      GURL("http://a.test"));
+  prefs::SetAutofillGmailOtpFillingEnabled(autofill_client().GetPrefs(), true);
+
+  EXPECT_FALSE(source.HasActiveSubscriptionForOriginForTesting(target.origin));
+  EXPECT_EQ(service_->num_subscribe_calls(), 0u);
+  EXPECT_EQ(service_->num_get_freshest_cached_otp_calls(), 0u);
+  EXPECT_EQ(service_->num_callbacks(), 0u);
+}
+
 }  // namespace
 }  // namespace autofill
