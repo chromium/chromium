@@ -331,25 +331,22 @@ int GetNumWindows(int profile_index) {
 }
 
 int GetNumForeignSessions(int profile_index) {
-  SyncedSessionVector sessions;
-  if (!SessionSyncServiceFactory::GetInstance()
-           ->GetForProfile(GetProfileOrDie(profile_index))
-           ->GetOpenTabsUIDelegate()
-           ->GetAllForeignSessions(&sessions,
-                                   sync_sessions::OpenTabsUIDelegate::
-                                       ForeignSessionFilter::kPresentable)) {
-    return 0;
-  }
-  return sessions.size();
+  return SessionSyncServiceFactory::GetInstance()
+      ->GetForProfile(GetProfileOrDie(profile_index))
+      ->GetOpenTabsUIDelegate()
+      ->GetAllForeignSessions(
+          sync_sessions::OpenTabsUIDelegate::ForeignSessionFilter::kPresentable)
+      .size();
 }
 
 bool GetSessionData(int profile_index, SyncedSessionVector* sessions) {
-  if (!SessionSyncServiceFactory::GetInstance()
-           ->GetForProfile(GetProfileOrDie(profile_index))
-           ->GetOpenTabsUIDelegate()
-           ->GetAllForeignSessions(sessions,
-                                   sync_sessions::OpenTabsUIDelegate::
-                                       ForeignSessionFilter::kPresentable)) {
+  *sessions =
+      SessionSyncServiceFactory::GetInstance()
+          ->GetForProfile(GetProfileOrDie(profile_index))
+          ->GetOpenTabsUIDelegate()
+          ->GetAllForeignSessions(sync_sessions::OpenTabsUIDelegate::
+                                      ForeignSessionFilter::kPresentable);
+  if (sessions->empty()) {
     return false;
   }
   SortSyncedSessions(sessions);

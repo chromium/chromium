@@ -39,13 +39,11 @@ class OpenTabsUIDelegate {
     kAll,
   };
 
-  // Builds a list of foreign sessions matching `filter`, ordered from most
-  // recent to least recent. When `syncer::kSyncCrossDevice14DayExpiry` is
-  // enabled, excludes sessions not modified within the last 14 days. Caller
-  // does NOT own `SyncedSession` objects. Returns true if foreign sessions were
-  // found, false otherwise.
-  virtual bool GetAllForeignSessions(
-      std::vector<const SyncedSession*>* sessions,
+  // Returns foreign sessions matching `filter`, ordered from most recent to
+  // least recent. When `syncer::kSyncCrossDevice14DayExpiry` is enabled,
+  // excludes sessions not modified within the last 14 days. Caller does NOT own
+  // `SyncedSession` objects.
+  virtual std::vector<const SyncedSession*> GetAllForeignSessions(
       ForeignSessionFilter filter) = 0;
 
   // Returns the timestamp of each foreign session, keyed by its session tag.

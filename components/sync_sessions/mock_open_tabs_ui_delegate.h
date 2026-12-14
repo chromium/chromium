@@ -32,10 +32,9 @@ class MockOpenTabsUIDelegate : public OpenTabsUIDelegate {
 
   ~MockOpenTabsUIDelegate() override;
 
-  MOCK_METHOD(bool,
+  MOCK_METHOD(std::vector<const SyncedSession*>,
               GetAllForeignSessions,
-              (std::vector<const SyncedSession*> * sessions,
-               ForeignSessionFilter filter),
+              (ForeignSessionFilter filter),
               (override));
   MOCK_METHOD((base::flat_map<std::string, base::Time>),
               GetAllForeignSessionLastModifiedTimes,

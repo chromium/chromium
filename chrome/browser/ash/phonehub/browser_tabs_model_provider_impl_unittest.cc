@@ -88,8 +88,8 @@ class BrowserTabsModelProviderImplTest
             this, &BrowserTabsModelProviderImplTest::open_tabs_ui_delegate));
 
     ON_CALL(open_tabs_ui_delegate_,
-            GetAllForeignSessions(_, sync_sessions::OpenTabsUIDelegate::
-                                         ForeignSessionFilter::kPresentable))
+            GetAllForeignSessions(sync_sessions::OpenTabsUIDelegate::
+                                      ForeignSessionFilter::kPresentable))
         .WillByDefault(Invoke(
             this,
             &BrowserTabsModelProviderImplTest::MockGetAllForeignSessions));
@@ -119,14 +119,10 @@ class BrowserTabsModelProviderImplTest
     return {};
   }
 
-  bool MockGetAllForeignSessions(
-      std::vector<const sync_sessions::SyncedSession*>* sessions,
+  std::vector<const sync_sessions::SyncedSession*> MockGetAllForeignSessions(
       sync_sessions::OpenTabsUIDelegate::ForeignSessionFilter /*filter*/) {
-    if (sessions_) {
-      *sessions = *sessions_;
-      return !sessions->empty();
-    }
-    return false;
+    return sessions_ ? *sessions_
+                     : std::vector<const sync_sessions::SyncedSession*>();
   }
 
   testing::NiceMock<sync_sessions::MockOpenTabsUIDelegate>*

@@ -674,11 +674,13 @@ ExtensionFunction::ResponseAction SessionsGetDevicesFunction::Run() {
 
   sync_sessions::OpenTabsUIDelegate* open_tabs =
       service->GetOpenTabsUIDelegate();
-  std::vector<const sync_sessions::SyncedSession*> sessions;
   // If the user has disabled tab sync, GetOpenTabsUIDelegate() returns null.
-  if (!(open_tabs && open_tabs->GetAllForeignSessions(
-                         &sessions, sync_sessions::OpenTabsUIDelegate::
-                                        ForeignSessionFilter::kPresentable))) {
+  std::vector<const sync_sessions::SyncedSession*> sessions =
+      open_tabs ? open_tabs->GetAllForeignSessions(
+                      sync_sessions::OpenTabsUIDelegate::ForeignSessionFilter::
+                          kPresentable)
+                : std::vector<const sync_sessions::SyncedSession*>();
+  if (sessions.empty()) {
     return RespondNow(ArgumentList(
         GetDevices::Results::Create(std::vector<api::sessions::Device>())));
   }

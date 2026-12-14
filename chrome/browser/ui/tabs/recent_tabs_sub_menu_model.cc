@@ -542,10 +542,12 @@ void RecentTabsSubMenuModel::BuildTabsFromOtherDevices() {
   AddTitleWithStringId(IDS_YOUR_DEVICES);
 
   sync_sessions::OpenTabsUIDelegate* open_tabs = GetOpenTabsUIDelegate();
-  std::vector<const sync_sessions::SyncedSession*> sessions;
-  if (!open_tabs || !open_tabs->GetAllForeignSessions(
-                        &sessions, sync_sessions::OpenTabsUIDelegate::
-                                       ForeignSessionFilter::kPresentable)) {
+  std::vector<const sync_sessions::SyncedSession*> sessions =
+      open_tabs ? open_tabs->GetAllForeignSessions(
+                      sync_sessions::OpenTabsUIDelegate::ForeignSessionFilter::
+                          kPresentable)
+                : std::vector<const sync_sessions::SyncedSession*>();
+  if (sessions.empty()) {
     if (open_tabs) {
       AddItemWithStringId(IDC_RECENT_TABS_NO_DEVICE_TABS,
                           IDS_RECENT_TABS_NO_DEVICE_TABS);

@@ -21,8 +21,8 @@ class FakeOpenTabsUIDelegate : public OpenTabsUIDelegate {
   ~FakeOpenTabsUIDelegate() override;
 
   // OpenTabsUIDelegate overrides.
-  bool GetAllForeignSessions(std::vector<const SyncedSession*>* sessions,
-                             ForeignSessionFilter filter) override;
+  std::vector<const SyncedSession*> GetAllForeignSessions(
+      ForeignSessionFilter filter) override;
 
   base::flat_map<std::string, base::Time>
   GetAllForeignSessionLastModifiedTimes() const override;

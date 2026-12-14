@@ -77,10 +77,10 @@ bool TabFetcher::FillAllRemoteTabs(std::vector<TabEntry>& tabs) {
   if (!open_ui_delegate) {
     return false;
   }
-  std::vector<const sync_sessions::SyncedSession*> sessions;
-  open_ui_delegate->GetAllForeignSessions(
-      &sessions,
-      sync_sessions::OpenTabsUIDelegate::ForeignSessionFilter::kPresentable);
+  std::vector<const sync_sessions::SyncedSession*> sessions =
+      open_ui_delegate->GetAllForeignSessions(
+          sync_sessions::OpenTabsUIDelegate::ForeignSessionFilter::
+              kPresentable);
   FillTabsFromSessionsAfterTime(sessions, tabs, base::Time());
   return true;
 }
@@ -92,10 +92,10 @@ bool TabFetcher::FillAllRemoteTabsAfterTime(
   if (!open_ui_delegate) {
     return false;
   }
-  std::vector<const sync_sessions::SyncedSession*> sessions;
-  open_ui_delegate->GetAllForeignSessions(
-      &sessions,
-      sync_sessions::OpenTabsUIDelegate::ForeignSessionFilter::kPresentable);
+  std::vector<const sync_sessions::SyncedSession*> sessions =
+      open_ui_delegate->GetAllForeignSessions(
+          sync_sessions::OpenTabsUIDelegate::ForeignSessionFilter::
+              kPresentable);
   FillTabsFromSessionsAfterTime(sessions, tabs, tabs_loaded_after_timestamp);
   return true;
 }
@@ -160,10 +160,10 @@ std::optional<base::Time> TabFetcher::GetLatestRemoteSessionModifiedTime() {
   if (!open_ui_delegate) {
     return std::nullopt;
   }
-  std::vector<const sync_sessions::SyncedSession*> sessions;
-  open_ui_delegate->GetAllForeignSessions(
-      &sessions,
-      sync_sessions::OpenTabsUIDelegate::ForeignSessionFilter::kPresentable);
+  std::vector<const sync_sessions::SyncedSession*> sessions =
+      open_ui_delegate->GetAllForeignSessions(
+          sync_sessions::OpenTabsUIDelegate::ForeignSessionFilter::
+              kPresentable);
   if (sessions.empty()) {
     return std::nullopt;
   }

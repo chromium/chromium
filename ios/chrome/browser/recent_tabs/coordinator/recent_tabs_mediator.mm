@@ -317,12 +317,11 @@ bool UserActionIsRequiredToHaveTabSyncWork(syncer::SyncService* sync_service) {
     return SessionsSyncUserState::USER_SIGNED_IN_SYNC_IN_PROGRESS;
   }
 
-  std::vector<const sync_sessions::SyncedSession*> sessions;
-  return delegate->GetAllForeignSessions(&sessions,
-                                         sync_sessions::OpenTabsUIDelegate::
+  return delegate->GetAllForeignSessions(sync_sessions::OpenTabsUIDelegate::
                                              ForeignSessionFilter::kPresentable)
-             ? SessionsSyncUserState::USER_SIGNED_IN_SYNC_ON_WITH_SESSIONS
-             : SessionsSyncUserState::USER_SIGNED_IN_SYNC_ON_NO_SESSIONS;
+                 .empty()
+             ? SessionsSyncUserState::USER_SIGNED_IN_SYNC_ON_NO_SESSIONS
+             : SessionsSyncUserState::USER_SIGNED_IN_SYNC_ON_WITH_SESSIONS;
 }
 
 // Update consumer tabs.

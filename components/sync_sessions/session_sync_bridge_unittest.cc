@@ -1236,11 +1236,8 @@ TEST_F(SessionSyncBridgeTest, ShouldMergeForeignSession) {
   EXPECT_CALL(mock_foreign_session_updated_cb(), Run()).Times(AtLeast(1));
   StartSyncing({foreign_header, foreign_tab});
 
-  std::vector<const SyncedSession*> foreign_sessions;
-  EXPECT_TRUE(bridge()->GetOpenTabsUIDelegate()->GetAllForeignSessions(
-      &foreign_sessions,
-      OpenTabsUIDelegate::ForeignSessionFilter::kPresentable));
-  EXPECT_THAT(foreign_sessions,
+  EXPECT_THAT(bridge()->GetOpenTabsUIDelegate()->GetAllForeignSessions(
+                  OpenTabsUIDelegate::ForeignSessionFilter::kPresentable),
               ElementsAre(MatchesSyncedSession(
                   kForeignSessionTag,
                   {{kForeignWindowId, std::vector<int>{kForeignTabId}}})));
@@ -1281,11 +1278,9 @@ TEST_F(SessionSyncBridgeTest, ShouldNotExposeForeignHeaderWithoutTabs) {
 
   StartSyncing({foreign_header});
   ASSERT_THAT(GetDataForCommit(foreign_header_storage_key), NotNull());
-
-  std::vector<const SyncedSession*> foreign_sessions;
-  EXPECT_FALSE(bridge()->GetOpenTabsUIDelegate()->GetAllForeignSessions(
-      &foreign_sessions,
-      OpenTabsUIDelegate::ForeignSessionFilter::kPresentable));
+  EXPECT_THAT(bridge()->GetOpenTabsUIDelegate()->GetAllForeignSessions(
+                  OpenTabsUIDelegate::ForeignSessionFilter::kPresentable),
+              IsEmpty());
 
   // Restart bridge to verify the state doesn't change.
   ShutdownBridge();
@@ -1293,9 +1288,9 @@ TEST_F(SessionSyncBridgeTest, ShouldNotExposeForeignHeaderWithoutTabs) {
   StartSyncing();
   ASSERT_THAT(GetDataForCommit(foreign_header_storage_key), NotNull());
 
-  EXPECT_FALSE(bridge()->GetOpenTabsUIDelegate()->GetAllForeignSessions(
-      &foreign_sessions,
-      OpenTabsUIDelegate::ForeignSessionFilter::kPresentable));
+  EXPECT_THAT(bridge()->GetOpenTabsUIDelegate()->GetAllForeignSessions(
+                  OpenTabsUIDelegate::ForeignSessionFilter::kPresentable),
+              IsEmpty());
 }
 
 // Regression test for crbug.com/837517: Ensure that the bridge doesn't crash
@@ -1393,11 +1388,8 @@ TEST_F(SessionSyncBridgeTest, ShouldHandleRemoteDeletion) {
       bridge()->GetOpenTabsUIDelegate()->GetForeignTab(
           kForeignSessionTag, SessionID::FromSerializedValue(kForeignTabId)),
       NotNull());
-  std::vector<const SyncedSession*> foreign_sessions;
-  ASSERT_TRUE(bridge()->GetOpenTabsUIDelegate()->GetAllForeignSessions(
-      &foreign_sessions,
-      OpenTabsUIDelegate::ForeignSessionFilter::kPresentable));
-  ASSERT_THAT(foreign_sessions,
+  ASSERT_THAT(bridge()->GetOpenTabsUIDelegate()->GetAllForeignSessions(
+                  OpenTabsUIDelegate::ForeignSessionFilter::kPresentable),
               ElementsAre(MatchesSyncedSession(
                   kForeignSessionTag,
                   {{kForeignWindowId, std::vector<int>{kForeignTabId}}})));
@@ -1422,9 +1414,9 @@ TEST_F(SessionSyncBridgeTest, ShouldHandleRemoteDeletion) {
           kForeignSessionTag, SessionID::FromSerializedValue(kForeignTabId)),
       IsNull());
 
-  EXPECT_FALSE(bridge()->GetOpenTabsUIDelegate()->GetAllForeignSessions(
-      &foreign_sessions,
-      OpenTabsUIDelegate::ForeignSessionFilter::kPresentable));
+  EXPECT_THAT(bridge()->GetOpenTabsUIDelegate()->GetAllForeignSessions(
+                  OpenTabsUIDelegate::ForeignSessionFilter::kPresentable),
+              IsEmpty());
 
   EXPECT_FALSE(real_processor()->HasLocalChangesForTest());
 
@@ -1850,11 +1842,8 @@ TEST_F(SessionSyncBridgeTest, ShouldDeleteForeignSessionFromUI) {
       bridge()->GetOpenTabsUIDelegate()->GetForeignTab(
           kForeignSessionTag, SessionID::FromSerializedValue(kForeignTabId)),
       NotNull());
-  std::vector<const SyncedSession*> foreign_sessions;
-  ASSERT_TRUE(bridge()->GetOpenTabsUIDelegate()->GetAllForeignSessions(
-      &foreign_sessions,
-      OpenTabsUIDelegate::ForeignSessionFilter::kPresentable));
-  ASSERT_THAT(foreign_sessions,
+  ASSERT_THAT(bridge()->GetOpenTabsUIDelegate()->GetAllForeignSessions(
+                  OpenTabsUIDelegate::ForeignSessionFilter::kPresentable),
               ElementsAre(MatchesSyncedSession(
                   kForeignSessionTag,
                   {{kForeignWindowId, std::vector<int>{kForeignTabId}}})));
@@ -1871,9 +1860,9 @@ TEST_F(SessionSyncBridgeTest, ShouldDeleteForeignSessionFromUI) {
       bridge()->GetOpenTabsUIDelegate()->GetForeignTab(
           kForeignSessionTag, SessionID::FromSerializedValue(kForeignTabId)),
       IsNull());
-  EXPECT_FALSE(bridge()->GetOpenTabsUIDelegate()->GetAllForeignSessions(
-      &foreign_sessions,
-      OpenTabsUIDelegate::ForeignSessionFilter::kPresentable));
+  EXPECT_THAT(bridge()->GetOpenTabsUIDelegate()->GetAllForeignSessions(
+                  OpenTabsUIDelegate::ForeignSessionFilter::kPresentable),
+              IsEmpty());
 
   // Verify store.
   EXPECT_THAT(GetDataForCommit(foreign_header_storage_key), IsNull());

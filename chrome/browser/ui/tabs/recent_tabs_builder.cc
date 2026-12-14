@@ -492,10 +492,12 @@ std::vector<RecentTabItem> RecentTabsBuilder::BuildRemoteEntries(
       session_sync_service ? session_sync_service->GetOpenTabsUIDelegate()
                            : nullptr;
 
-  std::vector<const sync_sessions::SyncedSession*> sessions;
-  if (!open_tabs || !open_tabs->GetAllForeignSessions(
-                        &sessions, sync_sessions::OpenTabsUIDelegate::
-                                       ForeignSessionFilter::kPresentable)) {
+  std::vector<const sync_sessions::SyncedSession*> sessions =
+      open_tabs ? open_tabs->GetAllForeignSessions(
+                      sync_sessions::OpenTabsUIDelegate::ForeignSessionFilter::
+                          kPresentable)
+                : std::vector<const sync_sessions::SyncedSession*>();
+  if (sessions.empty()) {
     if (open_tabs) {
       RecentTabItem no_tabs(
           RecentTabItem::Type::kCommand,
@@ -572,11 +574,13 @@ std::vector<RecentTabItem> RecentTabsBuilder::BuildOtherDeviceTabs(
   sync_sessions::OpenTabsUIDelegate* open_tabs =
       session_sync_service ? session_sync_service->GetOpenTabsUIDelegate()
                            : nullptr;
-  std::vector<const sync_sessions::SyncedSession*> sessions;
-  if (!open_tabs ||
-      !open_tabs->GetAllForeignSessions(
-          &sessions,
-          sync_sessions::OpenTabsUIDelegate::ForeignSessionFilter::kAll)) {
+  if (!open_tabs) {
+    return items;
+  }
+  std::vector<const sync_sessions::SyncedSession*> sessions =
+      open_tabs->GetAllForeignSessions(
+          sync_sessions::OpenTabsUIDelegate::ForeignSessionFilter::kAll);
+  if (sessions.empty()) {
     return items;
   }
 

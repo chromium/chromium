@@ -31,19 +31,20 @@ FakeOpenTabsUIDelegate::FakeOpenTabsUIDelegate()
 
 FakeOpenTabsUIDelegate::~FakeOpenTabsUIDelegate() = default;
 
-bool FakeOpenTabsUIDelegate::GetAllForeignSessions(
-    std::vector<const SyncedSession*>* sessions,
+std::vector<const SyncedSession*> FakeOpenTabsUIDelegate::GetAllForeignSessions(
     ForeignSessionFilter /*filter*/) {
   // `filter` is intentionally ignored here because several unit tests populate
   // stub sessions via `AddForeignSession()` without adding tabs while testing
   // `ForeignSessionFilter::kPresentable` callers.
+  std::vector<const SyncedSession*> sessions;
+  sessions.reserve(foreign_sessions_.size());
   for (const auto& session : foreign_sessions_) {
-    sessions->push_back(session.get());
+    sessions.push_back(session.get());
   }
-  std::ranges::sort(
-      *sessions, std::greater(),
-      [](const SyncedSession* session) { return session->GetModifiedTime(); });
-  return !foreign_sessions_.empty();
+  std::ranges::sort(sessions, std::greater(), [](const SyncedSession* session) {
+    return session->GetModifiedTime();
+  });
+  return sessions;
 }
 
 base::flat_map<std::string, base::Time>

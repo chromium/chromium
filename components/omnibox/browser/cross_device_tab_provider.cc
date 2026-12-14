@@ -145,11 +145,10 @@ CrossDeviceTabProvider::QueryResult CrossDeviceTabProvider::GetMostRecentTab() {
     return base::unexpected(Eligibility::kNoOpenTabsDelegate);
   }
 
-  std::vector<const sync_sessions::SyncedSession*> sessions;
-  if (!delegate->GetAllForeignSessions(
-          &sessions, sync_sessions::OpenTabsUIDelegate::ForeignSessionFilter::
-                         kPresentable) ||
-      sessions.empty()) {
+  std::vector<const sync_sessions::SyncedSession*> sessions =
+      delegate->GetAllForeignSessions(sync_sessions::OpenTabsUIDelegate::
+                                          ForeignSessionFilter::kPresentable);
+  if (sessions.empty()) {
     return base::unexpected(Eligibility::kNoForeignSessions);
   }
 

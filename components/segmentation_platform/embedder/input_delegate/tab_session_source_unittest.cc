@@ -179,11 +179,11 @@ TEST_F(TabSessionSourceTest, ProcessLocal) {
 }
 
 TEST_F(TabSessionSourceTest, ProcessForeign) {
-  std::vector<const sync_sessions::SyncedSession*> foreign_sessions;
-  ASSERT_TRUE(
+  std::vector<const sync_sessions::SyncedSession*> foreign_sessions =
       session_sync_service_.GetOpenTabsUIDelegate()->GetAllForeignSessions(
-          &foreign_sessions, sync_sessions::OpenTabsUIDelegate::
-                                 ForeignSessionFilter::kPresentable));
+          sync_sessions::OpenTabsUIDelegate::ForeignSessionFilter::
+              kPresentable);
+  ASSERT_FALSE(foreign_sessions.empty());
   const auto* picked_session = foreign_sessions[0];
   auto& picked_tab =
       picked_session->windows.begin()->second->wrapped_window.tabs[0];

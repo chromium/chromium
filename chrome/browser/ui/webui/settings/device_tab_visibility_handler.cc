@@ -115,9 +115,9 @@ base::ListValue DeviceTabVisibilityHandler::GetDeviceTabVisibilityList() const {
     return {};
   }
 
-  std::vector<const SyncedSession*> sessions;
-  if (!open_tabs->GetAllForeignSessions(
-          &sessions, OpenTabsUIDelegate::ForeignSessionFilter::kAll)) {
+  std::vector<const SyncedSession*> sessions = open_tabs->GetAllForeignSessions(
+      OpenTabsUIDelegate::ForeignSessionFilter::kAll);
+  if (sessions.empty()) {
     return {};
   }
 

@@ -318,10 +318,11 @@ void ForeignSessionHandler::OpenForeignSessionTab(
   if (side_panel_ui_ && side_panel_ui_->metrics_recorder()) {
     size_t device_index = 0;
     size_t tab_recency_index = 0;
-    std::vector<const sync_sessions::SyncedSession*> sessions;
-    if (open_tabs->GetAllForeignSessions(
-            &sessions, sync_sessions::OpenTabsUIDelegate::ForeignSessionFilter::
-                           kPresentable)) {
+    std::vector<const sync_sessions::SyncedSession*> sessions =
+        open_tabs->GetAllForeignSessions(
+            sync_sessions::OpenTabsUIDelegate::ForeignSessionFilter::
+                kPresentable);
+    if (!sessions.empty()) {
       auto it = std::ranges::find(sessions, session_tag,
                                   &sync_sessions::SyncedSession::GetSessionTag);
       // Note: In practice, the session should always be found, since
@@ -418,12 +419,13 @@ std::vector<history::mojom::ForeignSessionPtr>
 ForeignSessionHandler::GetForeignSessionsInternal() {
   sync_sessions::OpenTabsUIDelegate* open_tabs =
       GetOpenTabsUIDelegate(profile_);
-  std::vector<const sync_sessions::SyncedSession*> sessions;
-
   std::vector<history::mojom::ForeignSessionPtr> session_list;
-  if (open_tabs && open_tabs->GetAllForeignSessions(
-                       &sessions, sync_sessions::OpenTabsUIDelegate::
-                                      ForeignSessionFilter::kPresentable)) {
+  std::vector<const sync_sessions::SyncedSession*> sessions =
+      open_tabs ? open_tabs->GetAllForeignSessions(
+                      sync_sessions::OpenTabsUIDelegate::ForeignSessionFilter::
+                          kPresentable)
+                : std::vector<const sync_sessions::SyncedSession*>();
+  if (!sessions.empty()) {
     // Use a pref to keep track of sessions that were collapsed by the user.
     // To prevent the pref from accumulating stale sessions, clear it each time
     // and only add back sessions that are still current.

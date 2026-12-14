@@ -90,10 +90,10 @@ void BirchRecentTabsProvider::RequestBirchDataFetch() {
     return;
   }
 
-  std::vector<const sync_sessions::SyncedSession*> remote_sessions;
-  if (!open_tabs->GetAllForeignSessions(
-          &remote_sessions, sync_sessions::OpenTabsUIDelegate::
-                                ForeignSessionFilter::kPresentable)) {
+  std::vector<const sync_sessions::SyncedSession*> remote_sessions =
+      open_tabs->GetAllForeignSessions(sync_sessions::OpenTabsUIDelegate::
+                                           ForeignSessionFilter::kPresentable);
+  if (remote_sessions.empty()) {
     Shell::Get()->birch_model()->SetRecentTabItems({});
     return;
   }

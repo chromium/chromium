@@ -38,11 +38,10 @@ SyncedSessions::SyncedSessions(
   if (open_tabs) {
     // Iterating through all remote sessions, then retrieving the tabs to
     // display to the user.
-    std::vector<const sync_sessions::SyncedSession*> sessions;
-    open_tabs->GetAllForeignSessions(
-        &sessions,
-        sync_sessions::OpenTabsUIDelegate::ForeignSessionFilter::kPresentable);
-    for (const sync_sessions::SyncedSession* session : sessions) {
+    for (const sync_sessions::SyncedSession* session :
+         open_tabs->GetAllForeignSessions(
+             sync_sessions::OpenTabsUIDelegate::ForeignSessionFilter::
+                 kPresentable)) {
       auto distant_session = std::make_unique<DistantSession>();
       distant_session->InitWithSyncedSession(session, open_tabs);
       // Don't display sessions with no tabs.

@@ -43,27 +43,28 @@ OpenTabsUIDelegateImpl::OpenTabsUIDelegateImpl(
 
 OpenTabsUIDelegateImpl::~OpenTabsUIDelegateImpl() = default;
 
-bool OpenTabsUIDelegateImpl::GetAllForeignSessions(
-    std::vector<const SyncedSession*>* sessions,
+std::vector<const SyncedSession*> OpenTabsUIDelegateImpl::GetAllForeignSessions(
     ForeignSessionFilter filter) {
-  *sessions = session_tracker_->LookupAllForeignSessions(
-      filter == ForeignSessionFilter::kAll ? SyncedSessionTracker::NAMED
-                                           : SyncedSessionTracker::PRESENTABLE);
-  EraseExpiredForeignSessions(*sessions);
-  std::ranges::sort(
-      *sessions, std::greater(),
-      [](const SyncedSession* session) { return session->GetModifiedTime(); });
+  std::vector<const SyncedSession*> sessions =
+      session_tracker_->LookupAllForeignSessions(
+          filter == ForeignSessionFilter::kAll
+              ? SyncedSessionTracker::NAMED
+              : SyncedSessionTracker::PRESENTABLE);
+  EraseExpiredForeignSessions(sessions);
+  std::ranges::sort(sessions, std::greater(), [](const SyncedSession* session) {
+    return session->GetModifiedTime();
+  });
   // Filter out sessions that the user has hidden via `SessionSyncPrefs` when
   // per-device tab visibility settings are enabled and presentable sessions
   // are requested.
   if (filter == ForeignSessionFilter::kPresentable &&
       SessionSyncPrefs::IsDeviceTabVisibilityEnabled()) {
-    std::erase_if(*sessions, [this](const SyncedSession* session) {
+    std::erase_if(sessions, [this](const SyncedSession* session) {
       return sessions_client_->GetSessionSyncPrefs()->GetSessionVisibility(
                  session->GetSessionTag()) == SessionVisibility::kHidden;
     });
   }
-  return !sessions->empty();
+  return sessions;
 }
 
 base::flat_map<std::string, base::Time>

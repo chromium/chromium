@@ -81,12 +81,11 @@ void BrowserTabsModelProviderImpl::AttemptBrowserTabsModelUpdate() {
     return;
   }
 
-  std::vector<const sync_sessions::SyncedSession*> sessions;
-  bool was_fetch_successful = open_tabs->GetAllForeignSessions(
-      &sessions,
-      sync_sessions::OpenTabsUIDelegate::ForeignSessionFilter::kPresentable);
+  std::vector<const sync_sessions::SyncedSession*> sessions =
+      open_tabs->GetAllForeignSessions(sync_sessions::OpenTabsUIDelegate::
+                                           ForeignSessionFilter::kPresentable);
   // No tabs were found, clear all tab metadata.
-  if (!was_fetch_successful) {
+  if (sessions.empty()) {
     InvalidateWeakPtrsAndClearTabMetadata(/*is_tab_sync_enabled=*/true);
     return;
   }

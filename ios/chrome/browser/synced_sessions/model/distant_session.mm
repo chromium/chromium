@@ -56,11 +56,10 @@ DistantSession::DistantSession(sync_sessions::SessionSyncService* sync_service,
       sync_service->GetOpenTabsUIDelegate();
 
   if (open_tabs) {
-    std::vector<const sync_sessions::SyncedSession*> sessions;
-    open_tabs->GetAllForeignSessions(
-        &sessions,
-        sync_sessions::OpenTabsUIDelegate::ForeignSessionFilter::kPresentable);
-    for (const sync_sessions::SyncedSession* session : sessions) {
+    for (const sync_sessions::SyncedSession* session :
+         open_tabs->GetAllForeignSessions(
+             sync_sessions::OpenTabsUIDelegate::ForeignSessionFilter::
+                 kPresentable)) {
       if (tag == session->GetSessionTag()) {
         this->InitWithSyncedSession(session, open_tabs);
       }

@@ -260,9 +260,9 @@ bool ForeignSessionHelper::GetForeignSessions(JNIEnv* env,
     return false;
   }
 
-  std::vector<const SyncedSession*> sessions;
-  if (!open_tabs->GetAllForeignSessions(
-          &sessions, OpenTabsUIDelegate::ForeignSessionFilter::kPresentable)) {
+  std::vector<const SyncedSession*> sessions = open_tabs->GetAllForeignSessions(
+      OpenTabsUIDelegate::ForeignSessionFilter::kPresentable);
+  if (sessions.empty()) {
     return false;
   }
 
@@ -312,9 +312,9 @@ bool ForeignSessionHelper::GetMobileAndTabletForeignSessions(
     return false;
   }
 
-  std::vector<const SyncedSession*> sessions;
-  if (!open_tabs->GetAllForeignSessions(
-          &sessions, OpenTabsUIDelegate::ForeignSessionFilter::kPresentable)) {
+  std::vector<const SyncedSession*> sessions = open_tabs->GetAllForeignSessions(
+      OpenTabsUIDelegate::ForeignSessionFilter::kPresentable);
+  if (sessions.empty()) {
     return false;
   }
 

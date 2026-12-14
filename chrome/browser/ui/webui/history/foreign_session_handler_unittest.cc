@@ -249,20 +249,18 @@ TEST_F(ForeignSessionHandlerTest, DeleteForeignSession) {
   delegate->AddForeignSession("session_to_delete");
   delegate->AddForeignSession("session_to_keep");
 
-  std::vector<const sync_sessions::SyncedSession*> sessions;
-  ASSERT_TRUE(delegate->GetAllForeignSessions(
-      &sessions,
-      sync_sessions::OpenTabsUIDelegate::ForeignSessionFilter::kPresentable));
-  ASSERT_THAT(sessions, UnorderedElementsAre(HasSessionTag("session_to_delete"),
-                                             HasSessionTag("session_to_keep")));
+  ASSERT_THAT(
+      delegate->GetAllForeignSessions(sync_sessions::OpenTabsUIDelegate::
+                                          ForeignSessionFilter::kPresentable),
+      UnorderedElementsAre(HasSessionTag("session_to_delete"),
+                           HasSessionTag("session_to_keep")));
 
   handler()->DeleteForeignSession("session_to_delete");
 
-  sessions.clear();
-  delegate->GetAllForeignSessions(
-      &sessions,
-      sync_sessions::OpenTabsUIDelegate::ForeignSessionFilter::kPresentable);
-  EXPECT_THAT(sessions, ElementsAre(HasSessionTag("session_to_keep")));
+  EXPECT_THAT(
+      delegate->GetAllForeignSessions(sync_sessions::OpenTabsUIDelegate::
+                                          ForeignSessionFilter::kPresentable),
+      ElementsAre(HasSessionTag("session_to_keep")));
 }
 
 TEST_F(ForeignSessionHandlerTest, SetForeignSessionCollapsed) {
