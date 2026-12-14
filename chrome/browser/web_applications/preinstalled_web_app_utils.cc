@@ -5,11 +5,12 @@
 #include "chrome/browser/web_applications/preinstalled_web_app_utils.h"
 
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <variant>
 
 #include "base/containers/span.h"
-#include "base/files/file_util.h"
+#include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"

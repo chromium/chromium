@@ -13,13 +13,7 @@ specific_include_rules = {
   r"finalize_install_or_update_job\.cc": [
     "+chrome/browser/web_applications/web_app_provider.h",
   ],
-  r"install_from_info_job\.cc": [
-    "+chrome/browser/web_applications/web_app_provider.h",
-  ],
   r"install_placeholder_job\.cc": [
-    "+chrome/browser/web_applications/web_app_provider.h",
-  ],
-  r"manifest_update_job\.cc": [
     "+chrome/browser/web_applications/web_app_provider.h",
   ],
   r"remove_web_app_job\.cc": [

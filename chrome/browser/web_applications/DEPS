@@ -66,9 +66,6 @@ specific_include_rules = {
     "+base/files/file_util.h",
   ],
   # Legacy burn-down allowlist; do not add new entries. Prefer FileUtilsWrapper.
-  r"preinstalled_web_app_utils\.cc": [
-    "+base/files/file_util.h",
-  ],
   r"web_app_icon_manager\.cc": [
     "+base/files/file_util.h",
   ],

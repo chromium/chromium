@@ -14,9 +14,6 @@ specific_include_rules = {
   r"external_app_resolution_command\.cc": [
     "+chrome/browser/web_applications/web_app_provider.h",
   ],
-  r"fetch_manifest_and_install_command\.cc": [
-    "+chrome/browser/web_applications/web_app_provider.h",
-  ],
   r"install_from_sync_command\.cc": [
     "+chrome/browser/web_applications/web_app_provider.h",
   ],
@@ -24,12 +21,6 @@ specific_include_rules = {
     "+chrome/browser/web_applications/web_app_provider.h",
   ],
   r"launch_web_app_command\.cc": [
-    "+chrome/browser/web_applications/web_app_provider.h",
-  ],
-  r"navigate_and_trigger_install_dialog_command\.cc": [
-    "+chrome/browser/web_applications/web_app_provider.h",
-  ],
-  r"rewrite_diy_icons_command\.cc": [
     "+chrome/browser/web_applications/web_app_provider.h",
   ],
   r"web_install_from_manifest_command\.cc": [

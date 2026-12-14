@@ -14,10 +14,4 @@ specific_include_rules = {
   r"get_controlled_frame_partition_command\.cc": [
     "+chrome/browser/web_applications/web_app_provider.h",
   ],
-  r"install_isolated_web_app_command\.cc": [
-    "+chrome/browser/web_applications/web_app_provider.h",
-  ],
-  r"isolated_web_app_apply_update_command\.cc": [
-    "+chrome/browser/web_applications/web_app_provider.h",
-  ],
 }
