@@ -8,12 +8,12 @@
 #include "base/test/launcher/unit_test_launcher.h"
 #include "base/test/test_suite.h"
 #include "build/build_config.h"
-#include "ui/base/resource/resource_bundle.h"
 #include "ui/base/ui_base_paths.h"
 
 #if BUILDFLAG(IS_MAC)
 #include "base/apple/bundle_locations.h"
 #include "base/test/mock_chrome_application_mac.h"
+#include "ui/base/resource/resource_bundle.h"
 #endif
 
 namespace {
@@ -54,8 +54,6 @@ void UITestSuite::Initialize() {
 }
 
 void UITestSuite::Shutdown() {
-  ui::ResourceBundle::CleanupSharedInstance();
-
 #if BUILDFLAG(IS_MAC)
   base::apple::SetOverrideFrameworkBundlePath({});
 #endif
