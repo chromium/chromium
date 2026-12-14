@@ -8,7 +8,7 @@ import type {File} from 'chrome://new-tab-page/new_tab_page.js';
 import {RecommendationType, TimeBucket} from 'chrome://new-tab-page/new_tab_page.js';
 import type {CrAutoImgElement} from 'chrome://new-tab-page/new_tab_page.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertEquals, assertFalse, assertNear, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {fakeMetricsPrivate} from 'chrome://webui-test/metrics_test_support.js';
 import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
@@ -263,17 +263,28 @@ suite('FileSuggestion', () => {
     });
 
     test(
-        'renders compact widget rows with mention highlight and footer link',
+        'renders first row as tinted hero card, compact widget rows with ' +
+            'mention highlight, and footer link',
         async () => {
           fileSuggestion.files = [
             createWidgetFile(0, {
               title: '2027 Budget',
               justificationText: 'Pete K. left 2 comments',
+              iconUrl:
+                  'https://example.com/application/vnd.google-apps.spreadsheet',
             }),
             createWidgetFile(1, {
               title: 'Leads Demo',
               justificationText: 'Lynn mentioned you',
+              iconUrl:
+                  'https://example.com/application/vnd.google-apps.presentation',
               hasMention: true,
+            }),
+            createWidgetFile(2, {
+              title: 'Q4 Planning Notes',
+              justificationText: 'Ana commented',
+              iconUrl:
+                  'https://example.com/application/vnd.google-apps.document',
             }),
           ];
           fileSuggestion.seeMoreUrl = 'https://drive.google.com';
@@ -285,18 +296,32 @@ suite('FileSuggestion', () => {
           const rows = Array.from(
               fileSuggestion.shadowRoot.querySelectorAll<HTMLElement>(
                   '.widget-file'));
-          assertEquals(2, rows.length);
+          assertEquals(3, rows.length);
+          assertEquals('sheet', rows[0]!.dataset['fileType']);
+          assertNear(60, parseFloat(getComputedStyle(rows[0]!).height), 1);
           assertEquals(
               '2027 Budget',
               rows[0]!.querySelector('.widget-file-title')!.textContent.trim());
-          assertFalse(
-              rows[0]!.querySelector('.widget-file-description')!.classList
-                  .contains('mention'));
+          assertEquals(
+              'Pete K. left 2 comments',
+              rows[0]!.querySelector(
+                          '.widget-file-description')!.textContent.trim());
+
+          assertEquals('slide', rows[1]!.dataset['fileType']);
+          assertNear(36, parseFloat(getComputedStyle(rows[1]!).height), 1);
           assertEquals(
               'Leads Demo',
               rows[1]!.querySelector('.widget-file-title')!.textContent.trim());
           assertTrue(
               rows[1]!.querySelector('.widget-file-description')!.classList
+                  .contains('mention'));
+
+          assertEquals('doc', rows[2]!.dataset['fileType']);
+          assertEquals(
+              'Q4 Planning Notes',
+              rows[2]!.querySelector('.widget-file-title')!.textContent.trim());
+          assertFalse(
+              rows[2]!.querySelector('.widget-file-description')!.classList
                   .contains('mention'));
 
           const link = fileSuggestion.shadowRoot.querySelector<HTMLElement>(
@@ -307,6 +332,26 @@ suite('FileSuggestion', () => {
           assertEquals('Open Drive', link.textContent.trim());
           assertFalse(!!link.querySelector('#hoverContainer'));
         });
+
+    test('sets file type for pdf and fallback icon urls', async () => {
+      fileSuggestion.files = [
+        createWidgetFile(0, {iconUrl: 'https://example.com/application/pdf'}),
+      ];
+      await microtasksFinished();
+      assertEquals(
+          'pdf',
+          fileSuggestion.shadowRoot.querySelector<HTMLElement>(
+                                       '.widget-file')!.dataset['fileType']);
+
+      fileSuggestion.files = [
+        createWidgetFile(0, {iconUrl: 'https://example.com/unknown.png'}),
+      ];
+      await microtasksFinished();
+      assertEquals(
+          'other',
+          fileSuggestion.shadowRoot.querySelector<HTMLElement>(
+                                       '.widget-file')!.dataset['fileType']);
+    });
 
     test(
         'clicking widget row and footer link records metrics and usage',

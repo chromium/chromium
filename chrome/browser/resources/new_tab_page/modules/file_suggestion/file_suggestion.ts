@@ -27,6 +27,8 @@ export enum FileAction {
 }
 // LINT.ThenChange(//tools/metrics/histograms/metadata/new_tab_page/enums.xml:NTPFileAction)
 
+type FileType = 'sheet'|'doc'|'slide'|'pdf'|'other';
+
 export interface FileSuggestionElement {
   $: {
     files: HTMLElement,
@@ -76,6 +78,23 @@ export class FileSuggestionElement extends FileSuggestionElementBase {
   accessor zeroStateIconUrl: string = '';
   protected accessor widgetPlatformEnabled_: boolean =
       loadTimeData.getBoolean('widgetPlatformEnabled');
+
+  protected getFileType_(iconUrl: string): FileType {
+    if (iconUrl.includes('spreadsheet')) {
+      return 'sheet';
+    }
+    if (iconUrl.includes('application/vnd.google-apps.document') ||
+        iconUrl.includes('wordprocessingml')) {
+      return 'doc';
+    }
+    if (iconUrl.includes('presentation')) {
+      return 'slide';
+    }
+    if (iconUrl.includes('application/pdf')) {
+      return 'pdf';
+    }
+    return 'other';
+  }
 
   private recordFileAction_(action: FileAction) {
     recordEnumeration(

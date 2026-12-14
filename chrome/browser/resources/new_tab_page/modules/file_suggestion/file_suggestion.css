@@ -149,13 +149,48 @@ a:focus-visible {
   display: none;
 }
 
-/* Widget platform layout: compact single-line rows and footer link. */
+/* Widget platform layout: tinted hero card, compact rows, and footer link. */
 :host([widget-platform-enabled]) {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
   min-height: 0;
   width: 100%;
+}
+
+[data-file-type='sheet'] {
+  --file-hero-background:
+      var(--color-new-tab-page-module-drive-hero-sheet-background);
+  --file-hero-foreground:
+      var(--color-new-tab-page-module-drive-hero-sheet-foreground);
+}
+
+[data-file-type='doc'] {
+  --file-hero-background:
+      var(--color-new-tab-page-module-drive-hero-doc-background);
+  --file-hero-foreground:
+      var(--color-new-tab-page-module-drive-hero-doc-foreground);
+}
+
+[data-file-type='slide'] {
+  --file-hero-background:
+      var(--color-new-tab-page-module-drive-hero-slide-background);
+  --file-hero-foreground:
+      var(--color-new-tab-page-module-drive-hero-slide-foreground);
+}
+
+[data-file-type='pdf'] {
+  --file-hero-background:
+      var(--color-new-tab-page-module-drive-hero-pdf-background);
+  --file-hero-foreground:
+      var(--color-new-tab-page-module-drive-hero-pdf-foreground);
+}
+
+[data-file-type='other'] {
+  --file-hero-background:
+      var(--color-new-tab-page-module-drive-hero-other-background);
+  --file-hero-foreground:
+      var(--color-new-tab-page-module-drive-hero-other-foreground);
 }
 
 :host([widget-platform-enabled]) #files {
@@ -285,11 +320,6 @@ a:focus-visible {
   padding-inline: 10px;
 }
 
-.section-list > .widget-file:first-child {
-  border-start-end-radius: 14px;
-  border-start-start-radius: 14px;
-}
-
 .section-list > .widget-file:last-child {
   border-end-end-radius: 14px;
   border-end-start-radius: 14px;
@@ -350,6 +380,56 @@ a:focus-visible {
 .widget-file-description.mention {
   color: var(--color-new-tab-page-link);
   font-weight: 500;
+}
+
+.section-list > .widget-file:first-child {
+  background-color: var(--file-hero-background);
+  border-radius: var(--ntp-module-item-border-radius, 16px);
+  color: var(--file-hero-foreground);
+  gap: 10px;
+  height: 60px;
+  padding: 12px;
+}
+
+.section-list > .widget-file:first-child:not(:last-child) {
+  margin-bottom: 6px;
+}
+
+.section-list > .widget-file:nth-child(2) {
+  border-start-end-radius: 14px;
+  border-start-start-radius: 14px;
+}
+
+.section-list > .widget-file:first-child .row-mark {
+  background-color: var(--color-new-tab-page-module-item-background);
+  border-radius: 10px;
+  height: 36px;
+  width: 36px;
+}
+
+.section-list > .widget-file:first-child .row-mark .file-icon {
+  border-radius: 0;
+  height: 22px;
+  width: 22px;
+}
+
+.section-list > .widget-file:first-child .widget-file-info {
+  align-items: stretch;
+  flex-direction: column;
+  gap: 0;
+}
+
+.section-list > .widget-file:first-child .widget-file-title {
+  color: var(--file-hero-foreground);
+  flex: none;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.section-list > .widget-file:first-child .widget-file-description {
+  color: var(--file-hero-foreground);
+  font-weight: 400;
+  max-width: none;
 }
 
 :host([widget-platform-enabled]) #seeMoreButtonContainer {

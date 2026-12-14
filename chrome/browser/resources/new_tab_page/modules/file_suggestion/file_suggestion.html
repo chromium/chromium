@@ -23,6 +23,7 @@
         <div class="section-list">
           ${this.files.map((item, index) => html`
             <a class="file-row widget-file"
+                data-file-type="${this.getFileType_(item.iconUrl)}"
                 href="${item.itemUrl}"
                 data-index="${index}"
                 title="${item.title}"
