@@ -28,6 +28,10 @@ const ES256: COSEAlgorithmIdentifier = -7;
 // The supported AuthenticatorAttachment is 'platform'.
 const PLATFORM: AuthenticatorAttachment = 'platform';
 
+// The cross-platform AuthenticatorAttachment value, which excludes platform
+// authenticators such as GPM.
+const CROSS_PLATFORM: AuthenticatorAttachment = 'cross-platform';
+
 // The supported PublicKeyCredentialType is 'public-key'.
 const PUBLIC_KEY: PublicKeyCredentialType = 'public-key';
 
@@ -1292,6 +1296,8 @@ const credentialsContainer: CredentialsContainer = {
     if (shouldHandlePasskeyRequests(isConditional) &&
         options.publicKey.challenge && options.publicKey.user &&
         options.publicKey.user.id &&
+        options.publicKey.authenticatorSelection?.authenticatorAttachment !==
+            CROSS_PLATFORM &&
         hasSupportedAlgorithm(options.publicKey.pubKeyCredParams)) {
       const browserRegistrationRequest = createRegistrationRequest(
           options.publicKey, isConditional, options.signal);

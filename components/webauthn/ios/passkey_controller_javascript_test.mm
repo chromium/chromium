@@ -1503,4 +1503,122 @@ TEST_F(PasskeyControllerJavaScriptTest,
   EXPECT_NSEQ(promise_error, nil);
 }
 
+// Tests that a modal `create()` request with
+// `authenticatorSelection.authenticatorAttachment` set to `'cross-platform'`
+// passes through to WebKit instead of being handled by the browser shim.
+TEST_F(PasskeyControllerJavaScriptTest,
+       NavigatorCredentialsModalCreateCrossPlatformAttachmentPassthrough) {
+  GURL another_url = server().GetURL(kAnotherPageUrl);
+  ASSERT_TRUE(LoadUrl(another_url));
+
+  NSString* create_js =
+      @"navigator.credentials.create({"
+      @"  publicKey: {"
+      @"    challenge: new ArrayBuffer(1),"
+      @"    rp: { id: '127.0.0.1', name: 'Test' },"
+      @"    user: { id: new ArrayBuffer(1), name: 'u', displayName: 'U' },"
+      @"    authenticatorSelection: { authenticatorAttachment: "
+      @"'cross-platform' }"
+      @"  }"
+      @"}).catch(() => {});";
+  web::test::ExecuteJavaScriptInWebView(web_view(), create_js);
+
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForPageLoadTimeout, ^{
+        return message_handler().lastReceivedMessage != nil;
+      }));
+
+  NSDictionary* body = message_handler().lastReceivedMessage.body;
+  EXPECT_NSEQ(body[kEventKey], kLogCreateRequestEvent);
+  EXPECT_NSEQ(body[kIsConditionalKey], @NO);
+}
+
+// Tests that a modal `create()` request with
+// `authenticatorSelection.authenticatorAttachment` set to `'platform'` is
+// handled by the browser shim.
+TEST_F(PasskeyControllerJavaScriptTest,
+       NavigatorCredentialsModalCreatePlatformAttachmentHandled) {
+  GURL another_url = server().GetURL(kAnotherPageUrl);
+  ASSERT_TRUE(LoadUrl(another_url));
+
+  NSString* create_js =
+      @"navigator.credentials.create({"
+      @"  publicKey: {"
+      @"    challenge: new ArrayBuffer(1),"
+      @"    rp: { id: '127.0.0.1', name: 'Test' },"
+      @"    user: { id: new ArrayBuffer(1), name: 'u', displayName: 'U' },"
+      @"    authenticatorSelection: { authenticatorAttachment: 'platform' }"
+      @"  }"
+      @"}).catch(() => {});";
+  web::test::ExecuteJavaScriptInWebView(web_view(), create_js);
+
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForPageLoadTimeout, ^{
+        return message_handler().lastReceivedMessage != nil;
+      }));
+
+  NSDictionary* body = message_handler().lastReceivedMessage.body;
+  EXPECT_NSEQ(body[kEventKey], kHandleCreateRequestEvent);
+}
+
+// Tests that a modal `create()` request with an unknown
+// `authenticatorSelection.authenticatorAttachment` value is treated as
+// allowing platform authenticators and handled by the browser shim.
+TEST_F(PasskeyControllerJavaScriptTest,
+       NavigatorCredentialsModalCreateUnknownAttachmentHandled) {
+  GURL another_url = server().GetURL(kAnotherPageUrl);
+  ASSERT_TRUE(LoadUrl(another_url));
+
+  NSString* create_js =
+      @"navigator.credentials.create({"
+      @"  publicKey: {"
+      @"    challenge: new ArrayBuffer(1),"
+      @"    rp: { id: '127.0.0.1', name: 'Test' },"
+      @"    user: { id: new ArrayBuffer(1), name: 'u', displayName: 'U' },"
+      @"    authenticatorSelection: { authenticatorAttachment: 'unknown' }"
+      @"  }"
+      @"}).catch(() => {});";
+  web::test::ExecuteJavaScriptInWebView(web_view(), create_js);
+
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForPageLoadTimeout, ^{
+        return message_handler().lastReceivedMessage != nil;
+      }));
+
+  NSDictionary* body = message_handler().lastReceivedMessage.body;
+  EXPECT_NSEQ(body[kEventKey], kHandleCreateRequestEvent);
+}
+
+// Tests that a conditional `create()` request with
+// `authenticatorSelection.authenticatorAttachment` set to `'cross-platform'`
+// passes through to WebKit instead of being handled by the browser shim.
+TEST_F(
+    PasskeyControllerJavaScriptTest,
+    NavigatorCredentialsConditionalCreateCrossPlatformAttachmentPassthrough) {
+  GURL another_url = server().GetURL(kAnotherPageUrl);
+  ASSERT_TRUE(LoadUrl(another_url));
+
+  NSString* create_js =
+      @"navigator.credentials.create({"
+      @"  mediation: 'conditional',"
+      @"  publicKey: {"
+      @"    challenge: new ArrayBuffer(1),"
+      @"    rp: { id: '127.0.0.1', name: 'Test' },"
+      @"    user: { id: new ArrayBuffer(1), name: 'u', displayName: 'U' },"
+      @"    authenticatorSelection: { authenticatorAttachment: "
+      @"'cross-platform' }"
+      @"  }"
+      @"}).catch(() => {});";
+  web::test::ExecuteJavaScriptInWebView(web_view(), create_js);
+
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForPageLoadTimeout, ^{
+        return message_handler().lastReceivedMessage != nil;
+      }));
+
+  NSDictionary* body = message_handler().lastReceivedMessage.body;
+  EXPECT_NSEQ(body[kEventKey], kLogCreateRequestEvent);
+  EXPECT_NSEQ(body[kIsConditionalKey], @YES);
+}
+
 }  // namespace webauthn
