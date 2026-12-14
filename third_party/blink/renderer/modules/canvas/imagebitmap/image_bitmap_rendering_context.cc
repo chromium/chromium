@@ -41,6 +41,28 @@
 
 namespace blink {
 
+namespace {
+
+// Draws `source` into `canvas`, applying `source`'s EXIF orientation when
+// non-default.
+void DrawImageWithOrientation(cc::PaintCanvas& canvas,
+                              StaticBitmapImage& source,
+                              const gfx::Size& target_size) {
+  cc::PaintFlags paint;
+  paint.setBlendMode(SkBlendMode::kSrc);
+  if (!source.HasDefaultOrientation()) {
+    ImageDrawOptions draw_options;
+    draw_options.respect_orientation = kRespectImageOrientation;
+    source.Draw(&canvas, paint, gfx::RectF(gfx::SizeF(target_size)),
+                gfx::RectF(gfx::SizeF(source.Size())), draw_options);
+  } else {
+    canvas.drawImage(source.PaintImageForCurrentFrame(), 0, 0,
+                     SkSamplingOptions(), &paint);
+  }
+}
+
+}  // namespace
+
 // static
 scoped_refptr<StaticBitmapImage> ImageBitmapRenderingContext::MakeAccelerated(
     const scoped_refptr<StaticBitmapImage>& source,
@@ -221,8 +243,9 @@ ImageBitmapRenderingContext::GetImageAndResetInternal() {
   }
   scoped_refptr<StaticBitmapImage> copy_image = image_;
 
-  ResetInternalBitmapToBlackTransparent(copy_image->width(),
-                                        copy_image->height());
+  const gfx::Size reset_size = copy_image->PreferredDisplaySize();
+  ResetInternalBitmapToBlackTransparent(reset_size.width(),
+                                        reset_size.height());
 
   return copy_image;
 }
@@ -432,11 +455,13 @@ ImageBitmapRenderingContext::GetResourceForPushFrame(
     return nullptr;
   }
 
+  const gfx::Size target_size = image->PreferredDisplaySize();
+
   // If the size of the cached provider doesn't match that of the current image
   // (e.g. because it was created for a previous image of a different size),
   // drop it to ensure that it is recreated with the correct size below.
   if (resource_provider_for_offscreen_canvas_ &&
-      resource_provider_for_offscreen_canvas_->Size() != image->Size()) {
+      resource_provider_for_offscreen_canvas_->Size() != target_size) {
     resource_provider_for_offscreen_canvas_.reset();
   }
 
@@ -472,14 +497,14 @@ ImageBitmapRenderingContext::GetResourceForPushFrame(
     if (is_gpu_compositing_enabled) {
       resource_provider_for_offscreen_canvas_ =
           CanvasNon2DResourceProvider::Create(
-              image->Size(), format, alpha_type, color_space, hdr_metadata,
+              target_size, format, alpha_type, color_space, hdr_metadata,
               gpu::SHARED_IMAGE_USAGE_DISPLAY_READ,
               blink::BindOnce(&CanvasRenderingContextHost::NotifyGpuContextLost,
                               WrapWeakPersistent(Host())));
     } else if (static_cast<OffscreenCanvas*>(Host())->HasPlaceholderCanvas()) {
       resource_provider_for_offscreen_canvas_ =
           CanvasNon2DResourceProvider::CreateForSoftwareCompositor(
-              image->Size(), format, alpha_type, color_space, hdr_metadata,
+              target_size, format, alpha_type, color_space, hdr_metadata,
               SharedGpuContext::SharedImageInterfaceProvider(),
               blink::BindOnce(&CanvasRenderingContextHost::NotifyGpuContextLost,
                               WrapWeakPersistent(Host())));
@@ -496,13 +521,10 @@ ImageBitmapRenderingContext::GetResourceForPushFrame(
     return nullptr;
   }
 
-  cc::PaintFlags paint_flags;
-  paint_flags.setBlendMode(SkBlendMode::kSrc);
   scoped_refptr<ExportedCanvasResource> resource =
       resource_provider_for_offscreen_canvas_
           ->DoExternalOverdrawAndProduceResource([&](cc::PaintCanvas& canvas) {
-            canvas.drawImage(image->PaintImageForCurrentFrame(), 0, 0,
-                             SkSamplingOptions(), &paint_flags);
+            DrawImageWithOrientation(canvas, *image, target_size);
           });
   should_call_push_frame = true;
   return resource;

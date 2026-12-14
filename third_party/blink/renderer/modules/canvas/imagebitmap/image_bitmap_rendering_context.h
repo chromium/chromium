@@ -127,9 +127,9 @@ class MODULES_EXPORT ImageBitmapRenderingContext final
  private:
   void Dispose() override;
 
-  // This function resets the internal image resource to a image of the same
-  // size than the original, with the same properties, but completely black.
-  // This is used to follow the standard regarding transferToBitmap
+  // Resets the internal image resource to a transparent black bitmap with the
+  // original image's oriented display size, following the HTML standard for
+  // `transferToImageBitmap`.
   scoped_refptr<StaticBitmapImage> GetImageAndResetInternal();
 
   void ResetInternalBitmapToBlackTransparent(int width, int height);

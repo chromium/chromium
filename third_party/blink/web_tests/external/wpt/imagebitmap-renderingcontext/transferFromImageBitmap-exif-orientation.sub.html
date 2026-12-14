@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>ImageBitmapRenderingContext honors EXIF image orientation</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/canvas.html#the-imagebitmap-rendering-context">
+<body>
+<script>
+const ORIENTATIONS = [1, 2, 3, 4, 5, 6, 7, 8];
+const SAME_ORIGIN_BASE =
+    "/html/canvas/element/manual/imagebitmap/resources";
+const CROSS_ORIGIN_BASE =
+    "http://{{domains[www1]}}:{{ports[http][0]}}/html/canvas/element/manual/imagebitmap/resources";
+
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error(`Failed to load ${src}`));
+    img.src = src;
+  });
+}
+
+function nextFrame() {
+  return new Promise(resolve => requestAnimationFrame(() => resolve()));
+}
+
+async function waitForPlaceholderResize(canvas, initialWidth, initialHeight) {
+  for (let i = 0; i < 60; i++) {
+    if (canvas.width !== initialWidth || canvas.height !== initialHeight) {
+      return;
+    }
+    await nextFrame();
+  }
+}
+
+function assertCanvasPixelsMatch(actualCtx, expectedCtx, width, height) {
+  const actual = actualCtx.getImageData(0, 0, width, height).data;
+  const expected = expectedCtx.getImageData(0, 0, width, height).data;
+  for (let y = 40; y < height; y += 80) {
+    for (let x = 40; x < width; x += 80) {
+      const i = (x + y * width) * 4;
+      assert_array_approx_equals(
+          [actual[i], actual[i + 1], actual[i + 2], actual[i + 3]],
+          [expected[i], expected[i + 1], expected[i + 2], expected[i + 3]],
+          2, `Pixel at (${x}, ${y}) should match oriented reference`);
+    }
+  }
+}
+
+for (const orientation of ORIENTATIONS) {
+  promise_test(async t => {
+    const img = await loadImage(`${CROSS_ORIGIN_BASE}/squares_${orientation}.jpg`);
+    const expectedWidth = img.naturalWidth;
+    const expectedHeight = img.naturalHeight;
+    assert_not_equals(expectedWidth, expectedHeight, "non-square test image");
+
+    const bitmap = await createImageBitmap(img);
+    assert_equals(bitmap.width, expectedWidth, "bitmap.width");
+    assert_equals(bitmap.height, expectedHeight, "bitmap.height");
+
+    const placeholder = document.createElement("canvas");
+    placeholder.width = 10;
+    placeholder.height = 10;
+    document.body.appendChild(placeholder);
+    t.add_cleanup(() => placeholder.remove());
+
+    const offscreen = placeholder.transferControlToOffscreen();
+    offscreen.getContext("bitmaprenderer").transferFromImageBitmap(bitmap);
+    await waitForPlaceholderResize(placeholder, 10, 10);
+
+    assert_equals(placeholder.width, expectedWidth,
+                  "placeholder canvas width must match oriented width");
+    assert_equals(placeholder.height, expectedHeight,
+                  "placeholder canvas height must match oriented height");
+
+    const probe = document.createElement("canvas");
+    probe.width = 1;
+    probe.height = 1;
+    const probeCtx = probe.getContext("2d");
+    probeCtx.drawImage(placeholder, 0, 0);
+    assert_throws_dom("SecurityError", () => probeCtx.getImageData(0, 0, 1, 1),
+                      "placeholder canvas must remain origin-tainted");
+  }, `Cross-origin OffscreenCanvas placeholder preserves oriented size for EXIF orientation ${orientation}`);
+
+  promise_test(async t => {
+    const img = await loadImage(`${CROSS_ORIGIN_BASE}/squares_${orientation}.jpg`);
+    const expectedWidth = img.naturalWidth;
+    const expectedHeight = img.naturalHeight;
+    const bitmap = await createImageBitmap(img);
+
+    const offscreen = new OffscreenCanvas(10, 10);
+    offscreen.getContext("bitmaprenderer").transferFromImageBitmap(bitmap);
+
+    const first = offscreen.transferToImageBitmap();
+    t.add_cleanup(() => first.close());
+    assert_equals(first.width, expectedWidth, "first transferToImageBitmap width");
+    assert_equals(first.height, expectedHeight, "first transferToImageBitmap height");
+
+    const second = offscreen.transferToImageBitmap();
+    t.add_cleanup(() => second.close());
+    assert_equals(second.width, expectedWidth, "second transferToImageBitmap width");
+    assert_equals(second.height, expectedHeight, "second transferToImageBitmap height");
+  }, `Cross-origin OffscreenCanvas transferToImageBitmap reset preserves oriented size for EXIF orientation ${orientation}`);
+
+  promise_test(async t => {
+    const img = await loadImage(`${SAME_ORIGIN_BASE}/squares_${orientation}.jpg`);
+    const expectedWidth = img.naturalWidth;
+    const expectedHeight = img.naturalHeight;
+
+    const refCanvas = document.createElement("canvas");
+    refCanvas.width = expectedWidth;
+    refCanvas.height = expectedHeight;
+    const refCtx = refCanvas.getContext("2d");
+    refCtx.drawImage(img, 0, 0);
+
+    const bitmap = await createImageBitmap(img);
+    const placeholder = document.createElement("canvas");
+    placeholder.width = 10;
+    placeholder.height = 10;
+    document.body.appendChild(placeholder);
+    t.add_cleanup(() => placeholder.remove());
+
+    const offscreen = placeholder.transferControlToOffscreen();
+    offscreen.getContext("bitmaprenderer").transferFromImageBitmap(bitmap);
+    await waitForPlaceholderResize(placeholder, 10, 10);
+
+    assert_equals(placeholder.width, expectedWidth);
+    assert_equals(placeholder.height, expectedHeight);
+
+    const actualCanvas = document.createElement("canvas");
+    actualCanvas.width = expectedWidth;
+    actualCanvas.height = expectedHeight;
+    const actualCtx = actualCanvas.getContext("2d");
+    actualCtx.drawImage(placeholder, 0, 0);
+    assertCanvasPixelsMatch(actualCtx, refCtx, expectedWidth, expectedHeight);
+  }, `Same-origin OffscreenCanvas placeholder renders oriented pixels for EXIF orientation ${orientation}`);
+}
+</script>
+</body>

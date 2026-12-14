@@ -10,6 +10,7 @@
 #include "base/run_loop.h"
 #include "base/test/bind.h"
 #include "base/test/gtest_util.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "components/viz/test/test_context_provider.h"
 #include "components/viz/test/test_raster_interface.h"
@@ -41,6 +42,7 @@
 #include "third_party/blink/renderer/platform/graphics/dom_node_id.h"
 #include "third_party/blink/renderer/platform/graphics/exported_canvas_resource.h"
 #include "third_party/blink/renderer/platform/graphics/gpu/shared_gpu_context.h"
+#include "third_party/blink/renderer/platform/graphics/image_orientation.h"
 #include "third_party/blink/renderer/platform/graphics/test/gpu_test_utils.h"
 #include "third_party/blink/renderer/platform/graphics/test/mock_compositor_frame_sink.h"
 #include "third_party/blink/renderer/platform/graphics/test/mock_embedded_frame_sink_provider.h"
@@ -49,6 +51,10 @@
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/testing/testing_platform_support.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+#include "third_party/skia/include/core/SkColor.h"
+#include "third_party/skia/include/core/SkImage.h"
+#include "third_party/skia/include/core/SkPixmap.h"
 #include "third_party/skia/include/core/SkSurface.h"
 
 using ::testing::_;
@@ -89,6 +95,46 @@ class TestCanvasDrawListener : public GarbageCollected<TestCanvasDrawListener>,
 
   void RequestFrame() override {}
 };
+
+// Creates a 4-quadrant `StaticBitmapImage` with coded storage dimensions
+// `coded_width` x `coded_height` and metadata `orientation`:
+//   TL = red, TR = green, BL = blue, BR = yellow.
+scoped_refptr<UnacceleratedStaticBitmapImage> CreateOrientedTestImage(
+    int coded_width,
+    int coded_height,
+    ImageOrientationEnum orientation,
+    bool origin_clean,
+    SkAlphaType alpha_type = kPremul_SkAlphaType) {
+  SkBitmap bitmap;
+  bitmap.allocPixels(
+      SkImageInfo::MakeN32(coded_width, coded_height, alpha_type));
+  const int half_w = coded_width / 2;
+  const int half_h = coded_height / 2;
+  bitmap.erase(SK_ColorRED, SkIRect::MakeXYWH(0, 0, half_w, half_h));
+  bitmap.erase(SK_ColorGREEN,
+               SkIRect::MakeXYWH(half_w, 0, coded_width - half_w, half_h));
+  bitmap.erase(SK_ColorBLUE,
+               SkIRect::MakeXYWH(0, half_h, half_w, coded_height - half_h));
+  bitmap.erase(SK_ColorYELLOW,
+               SkIRect::MakeXYWH(half_w, half_h, coded_width - half_w,
+                                 coded_height - half_h));
+  bitmap.setImmutable();
+  auto image = UnacceleratedStaticBitmapImage::Create(
+      SkImages::RasterFromBitmap(bitmap), orientation);
+  image->SetOriginClean(origin_clean);
+  return image;
+}
+
+// Verifies the 4 corners of a `CreateOrientedTestImage` rotated 90 deg CW
+// (`kOriginRightTop`): TL=blue, TR=red, BL=yellow, BR=green.
+void ExpectExif6Corners(const SkPixmap& pixmap) {
+  const int max_x = pixmap.width() - 1;
+  const int max_y = pixmap.height() - 1;
+  EXPECT_EQ(pixmap.getColor(0, 0), SK_ColorBLUE);
+  EXPECT_EQ(pixmap.getColor(max_x, 0), SK_ColorRED);
+  EXPECT_EQ(pixmap.getColor(0, max_y), SK_ColorYELLOW);
+  EXPECT_EQ(pixmap.getColor(max_x, max_y), SK_ColorGREEN);
+}
 
 }  // unnamed namespace
 
@@ -200,6 +246,7 @@ void OffscreenCanvasTest::SetUp() {
 }
 
 void OffscreenCanvasTest::TearDown() {
+  CanvasRenderingContext::GetCanvasPerformanceMonitor().ResetForTesting();
   SharedGpuContext::Reset();
   test_context_provider_.reset();
   // destruction order matters due to nested TestPlatformSupport instance.
@@ -490,6 +537,121 @@ TEST_F(OffscreenCanvasTest, ContextCreationErrorEventReentrancy) {
               DOMExceptionCode::kSecurityError);
   }
   CanvasRenderingContext::GetCanvasPerformanceMonitor().ResetForTesting();
+}
+
+// Tests that GPU `GetResourceForPushFrame` / `PushFrameIfNeeded` preserve
+// zero-copy transfer, apply EXIF orientation to placeholder dimensions and
+// tainting, and invalidate the cached provider when display size changes.
+TEST_F(OffscreenCanvasTest, BitmapRendererPushFrameGpuRespectsOrientation) {
+  ScriptState::Scope scope(GetScriptState());
+  GetDocument().documentElement()->SetInnerHTMLWithoutTrustedTypes(
+      "<body><canvas id='br' width='10' height='10'></canvas></body>");
+  auto* placeholder =
+      To<HTMLCanvasElement>(GetDocument().getElementById(AtomicString("br")));
+  OffscreenCanvas* offscreen =
+      HTMLCanvasElementModule::transferControlToOffscreen(
+          GetScriptState(), *placeholder, ASSERT_NO_EXCEPTION);
+  offscreen->SetFrameSinkIdForTesting(kClientId, kSinkId + 1);
+  auto* context = static_cast<ImageBitmapRenderingContext*>(
+      offscreen->GetCanvasRenderingContext(
+          GetWindow(),
+          CanvasRenderingContext::CanvasRenderingAPI::kBitmaprenderer, {}));
+
+  // EXIF 6 (90 deg CW) stored as 100x50 has oriented display size 50x100.
+  auto rotated_image = CreateOrientedTestImage(
+      100, 50, ImageOrientationEnum::kOriginRightTop, /*origin_clean=*/false);
+  context->transferFromImageBitmap(
+      MakeGarbageCollected<ImageBitmap>(rotated_image), ASSERT_NO_EXCEPTION);
+  EXPECT_EQ(context->GetImage().get(), rotated_image.get());
+
+  EXPECT_TRUE(offscreen->PushFrameIfNeeded());
+  CanvasRenderingContext::GetCanvasPerformanceMonitor().ResetForTesting();
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return placeholder->width() != 10u; }));
+  EXPECT_EQ(placeholder->width(), 50u);
+  EXPECT_EQ(placeholder->height(), 100u);
+  EXPECT_FALSE(placeholder->OriginClean());
+
+  // Transitioning to a default-oriented bitmap with the same coded size
+  // (100x50) must drop the cached 50x100 provider and update the placeholder.
+  auto default_image = CreateOrientedTestImage(
+      100, 50, ImageOrientationEnum::kOriginTopLeft, /*origin_clean=*/true);
+  context->transferFromImageBitmap(
+      MakeGarbageCollected<ImageBitmap>(default_image), ASSERT_NO_EXCEPTION);
+  EXPECT_TRUE(offscreen->PushFrameIfNeeded());
+  CanvasRenderingContext::GetCanvasPerformanceMonitor().ResetForTesting();
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return placeholder->width() != 50u; }));
+  EXPECT_EQ(placeholder->width(), 100u);
+  EXPECT_EQ(placeholder->height(), 50u);
+}
+
+// Tests that software `GetResourceForPushFrame` produces oriented dimensions
+// and pixels.
+TEST_F(OffscreenCanvasTest,
+       BitmapRendererPushFrameSoftwareRespectsOrientation) {
+  ScopedTestingPlatformSupport<TestingPlatformSupport> software_platform;
+  SharedGpuContext::Reset();
+  SharedGpuContext::SetSharedImageInterfaceProviderForTesting(
+      TestWebGraphicsSharedImageInterfaceProvider::Create());
+
+  ScriptState::Scope scope(GetScriptState());
+  GetDocument().documentElement()->SetInnerHTMLWithoutTrustedTypes(
+      "<body><canvas id='sw_br' width='10' height='10'></canvas></body>");
+  auto* placeholder = To<HTMLCanvasElement>(
+      GetDocument().getElementById(AtomicString("sw_br")));
+  OffscreenCanvas* offscreen =
+      HTMLCanvasElementModule::transferControlToOffscreen(
+          GetScriptState(), *placeholder, ASSERT_NO_EXCEPTION);
+  offscreen->SetFrameSinkIdForTesting(kClientId, kSinkId + 2);
+  auto* context = static_cast<ImageBitmapRenderingContext*>(
+      offscreen->GetCanvasRenderingContext(
+          GetWindow(),
+          CanvasRenderingContext::CanvasRenderingAPI::kBitmaprenderer, {}));
+
+  auto image = CreateOrientedTestImage(
+      8, 4, ImageOrientationEnum::kOriginRightTop, /*origin_clean=*/false);
+  context->transferFromImageBitmap(MakeGarbageCollected<ImageBitmap>(image),
+                                   ASSERT_NO_EXCEPTION);
+
+  bool should_push = false;
+  scoped_refptr<ExportedCanvasResource> resource =
+      context->GetResourceForPushFrame(should_push);
+  ASSERT_TRUE(should_push);
+  ASSERT_NE(resource, nullptr);
+  ASSERT_EQ(resource->Size(), gfx::Size(4, 8));
+
+  auto mapping = resource->GetSharedImageForTesting()->Map();
+  ASSERT_TRUE(mapping);
+  ExpectExif6Corners(mapping->GetSkPixmapForPlane(0));
+}
+
+// Tests that synchronous double `transferToImageBitmap` resets the internal
+// transparent bitmap using oriented display dimensions.
+TEST_F(OffscreenCanvasTest,
+       BitmapRendererTransferToImageBitmapResetRespectsOrientation) {
+  ScriptState::Scope scope(GetScriptState());
+  auto* offscreen = OffscreenCanvas::Create(GetScriptState(), 10, 10);
+  auto* context = static_cast<ImageBitmapRenderingContext*>(
+      offscreen->GetCanvasRenderingContext(
+          GetWindow(),
+          CanvasRenderingContext::CanvasRenderingAPI::kBitmaprenderer, {}));
+
+  auto rotated_image = CreateOrientedTestImage(
+      100, 50, ImageOrientationEnum::kOriginRightTop, /*origin_clean=*/false);
+  context->transferFromImageBitmap(
+      MakeGarbageCollected<ImageBitmap>(rotated_image), ASSERT_NO_EXCEPTION);
+
+  // First call consumes `rotated_image` and resets the internal transparent
+  // bitmap; the second call observes the reset bitmap's dimensions.
+  ASSERT_NE(
+      offscreen->transferToImageBitmap(GetScriptState(), ASSERT_NO_EXCEPTION),
+      nullptr);
+  ImageBitmap* second =
+      offscreen->transferToImageBitmap(GetScriptState(), ASSERT_NO_EXCEPTION);
+  ASSERT_NE(second, nullptr);
+  EXPECT_EQ(second->width(), 50u);
+  EXPECT_EQ(second->height(), 100u);
 }
 
 const TestParams kTestCases[] = {
