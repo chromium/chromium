@@ -8,6 +8,7 @@
 #include <string_view>
 
 #include "base/containers/flat_set.h"
+#include "build/build_config.h"
 
 class GaiaId;
 class PrefService;
@@ -46,14 +47,22 @@ bool IsUsernameAllowedByPattern(std::string_view username,
 // match standard `user@domain.tld` email addresses.
 bool IsUsernamePatternValid(std::string_view pattern);
 
+#if !BUILDFLAG(IS_ANDROID)
 // Returns true if the username is allowed based on a pattern registered
 // |prefs::kGoogleServicesUsernamePattern| with the preferences service
 // referenced by |prefs|.
-// This function doesn't check `switches::kSupportRestrictSigninToPatternPolicy`
-// on Android. Code that also runs on Android should call
-// `GetPrimaryAccountEligibility()` instead.
+// Not built on Android, where `GetPrimaryAccountEligibility()` must be used
+// instead because it also checks
+// `switches::kSupportRestrictSigninToPatternPolicy`. The two functions differ
+// for an empty username. This function matches it against the pattern, so a
+// pattern such as `.*` allows it, and `GetPrimaryAccountEligibility()` never
+// allows it when a pattern is set.
+// TODO(b/466096572): After `switches::kSupportRestrictSigninToPatternPolicy` is
+// cleaned up, look into replacing this function with
+// `GetPrimaryAccountEligibility()` on all platforms.
 bool IsUsernameAllowedByPatternFromPrefs(const PrefService* prefs,
                                          std::string_view username);
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 // Result of checking whether an account can become Chrome's primary account.
 enum class PrimaryAccountEligibility {

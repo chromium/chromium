@@ -30,6 +30,11 @@
 #include "components/signin/public/base/signin_pref_names.h"
 #endif
 
+#if BUILDFLAG(IS_ANDROID)
+#include "base/test/scoped_feature_list.h"
+#include "components/signin/public/base/signin_switches.h"
+#endif  // BUILDFLAG(IS_ANDROID)
+
 namespace sync_sessions {
 namespace {
 
@@ -43,8 +48,24 @@ using ::testing::Test;
 
 constexpr char kPrimaryEmail[] = "primary@example.com";
 
+#if BUILDFLAG(IS_ANDROID)
+base::test::ScopedFeatureList CreateRestrictSigninFeatureList(bool enabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatureState(
+      switches::kSupportRestrictSigninToPatternPolicy, enabled);
+  return feature_list;
+}
+#endif  // BUILDFLAG(IS_ANDROID)
+
 class CrossDeviceTabsServiceImplTest : public Test {
  public:
+#if BUILDFLAG(IS_ANDROID)
+  explicit CrossDeviceTabsServiceImplTest(
+      bool enable_restrict_signin_to_pattern = true)
+      : scoped_feature_list_(CreateRestrictSigninFeatureList(
+            enable_restrict_signin_to_pattern)) {}
+#endif  // BUILDFLAG(IS_ANDROID)
+
   void SetUp() override {
     profile_prefs_.registry()->RegisterBooleanPref(
         prefs::kSavingBrowserHistoryDisabled, /*default_value=*/false);
@@ -82,6 +103,10 @@ class CrossDeviceTabsServiceImplTest : public Test {
     return service_->GetSnapshot();
   }
 
+#if BUILDFLAG(IS_ANDROID)
+  // On Android, the username pattern is applied only when this flag is enabled.
+  base::test::ScopedFeatureList scoped_feature_list_;
+#endif  // BUILDFLAG(IS_ANDROID)
   base::test::TaskEnvironment task_environment_;
   network::TestURLLoaderFactory test_url_loader_factory_;
   TestingPrefServiceSimple profile_prefs_;
@@ -274,6 +299,32 @@ TEST_F(CrossDeviceTabsServiceImplTest,
   EXPECT_EQ(restricted.status, CrossDeviceTabsService::Status::kSignedOut);
   EXPECT_FALSE(restricted.promo_account.has_value());
 }
+
+#if BUILDFLAG(IS_ANDROID)
+class CrossDeviceTabsServiceImplRestrictSigninToPatternDisabledTest
+    : public CrossDeviceTabsServiceImplTest {
+ public:
+  CrossDeviceTabsServiceImplRestrictSigninToPatternDisabledTest()
+      : CrossDeviceTabsServiceImplTest(
+            /*enable_restrict_signin_to_pattern=*/false) {}
+};
+
+// Verifies that `prefs::kGoogleServicesUsernamePattern` doesn't suppress
+// `promo_account` on Android when
+// `switches::kSupportRestrictSigninToPatternPolicy` is disabled.
+TEST_F(CrossDeviceTabsServiceImplRestrictSigninToPatternDisabledTest,
+       GetSnapshotWebPromoIgnoresUsernamePatternRestriction) {
+  sync_service_.SetSignedOut();
+  AccountInfo first = identity_test_env_.MakeAccountAvailable(kPrimaryEmail);
+
+  local_state_.SetString(prefs::kGoogleServicesUsernamePattern,
+                         "*@corp-only.example");
+  CrossDeviceTabsService::Snapshot snapshot = GetSnapshot();
+  EXPECT_EQ(snapshot.status, CrossDeviceTabsService::Status::kSignedOut);
+  ASSERT_TRUE(snapshot.promo_account.has_value());
+  EXPECT_EQ(snapshot.promo_account->GetGaiaId(), first.GetGaiaId());
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 
 // Verifies that `kSignInPending` and `kSyncPaused` both report `kSignInPending`

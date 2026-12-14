@@ -124,20 +124,30 @@ class MockNetworkContext : public network::TestNetworkContext {
 
 class AccountPreviewDataServiceTest : public testing::Test {
  public:
-  AccountPreviewDataServiceTest()
+  // On Android, the username pattern is applied only when
+  // `switches::kSupportRestrictSigninToPatternPolicy` is enabled.
+  // `enable_restrict_signin_to_pattern` has no effect on other platforms.
+  explicit AccountPreviewDataServiceTest(
+      bool enable_restrict_signin_to_pattern = true)
       : identity_test_env_(&test_url_loader_factory_) {
-    feature_list_.InitWithFeatures(
-        {switches::kEnableAccountPreviewData,
-         switches::kEnableAccountPreviewDataFetchOptimizations,
-         switches::kEnableAccountPreviewEntityPreviews,
-         switches::kEnableAccountPreviewPreferredAccount,
-         switches::kEnableAccountPreviewSwitchingAccount
+    std::vector<base::test::FeatureRef> enabled_features = {
+        switches::kEnableAccountPreviewData,
+        switches::kEnableAccountPreviewDataFetchOptimizations,
+        switches::kEnableAccountPreviewEntityPreviews,
+        switches::kEnableAccountPreviewPreferredAccount,
+        switches::kEnableAccountPreviewSwitchingAccount};
+    std::vector<base::test::FeatureRef> disabled_features;
 #if BUILDFLAG(IS_ANDROID)
-         ,
-         switches::kEnableAccountPreviewUseAppAccount
+    enabled_features.push_back(switches::kEnableAccountPreviewUseAppAccount);
+    if (enable_restrict_signin_to_pattern) {
+      enabled_features.push_back(
+          switches::kSupportRestrictSigninToPatternPolicy);
+    } else {
+      disabled_features.push_back(
+          switches::kSupportRestrictSigninToPatternPolicy);
+    }
 #endif
-        },
-        {});
+    feature_list_.InitWithFeatures(enabled_features, disabled_features);
   }
 
   void SetUp() override {
@@ -597,6 +607,39 @@ TEST_F(AccountPreviewDataServiceTest,
               testing::Optional(testing::Field(
                   &AccountPreviewPreference::gaia_id, account2.GetGaiaId())));
 }
+
+#if BUILDFLAG(IS_ANDROID)
+class AccountPreviewDataServiceRestrictSigninToPatternDisabledTest
+    : public AccountPreviewDataServiceTest {
+ public:
+  AccountPreviewDataServiceRestrictSigninToPatternDisabledTest()
+      : AccountPreviewDataServiceTest(
+            /*enable_restrict_signin_to_pattern=*/false) {}
+};
+
+// Verifies that username-pattern filtering is skipped on Android when
+// `switches::kSupportRestrictSigninToPatternPolicy` is disabled.
+TEST_F(AccountPreviewDataServiceRestrictSigninToPatternDisabledTest,
+       GetPreferredAccountForSigninIgnoresUsernamePattern) {
+  local_state_.SetString(prefs::kGoogleServicesUsernamePattern, "*@gmail.com");
+
+  MockSuccessfulFetch(&test_url_loader_factory_);
+  MockSuccessfulFetch(&test_url_loader_factory_);
+
+  AllDataAvailableWaiter waiter(service_.get());
+
+  AccountInfo account1 =
+      identity_test_env_.MakeAccountAvailable("account1@example.com");
+  AccountInfo account2 =
+      identity_test_env_.MakeAccountAvailable("account2@gmail.com");
+
+  waiter.Wait();
+
+  EXPECT_THAT(service_->GetPreferredAccountForSignin(),
+              testing::Optional(testing::Field(
+                  &AccountPreviewPreference::gaia_id, account1.GetGaiaId())));
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 #endif
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)

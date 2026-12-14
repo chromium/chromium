@@ -188,6 +188,7 @@ bool IsUsernamePatternValid(std::string_view pattern) {
   return domain_matcher.find(status) && U_SUCCESS(status);
 }
 
+#if !BUILDFLAG(IS_ANDROID)
 bool IsUsernameAllowedByPatternFromPrefs(const PrefService* prefs,
                                          std::string_view username) {
   if (!prefs) {
@@ -197,6 +198,7 @@ bool IsUsernameAllowedByPatternFromPrefs(const PrefService* prefs,
   return IsUsernameAllowedByPattern(
       username, prefs->GetString(prefs::kGoogleServicesUsernamePattern));
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 PrimaryAccountEligibility GetPrimaryAccountEligibility(
     const PrefService* local_state,

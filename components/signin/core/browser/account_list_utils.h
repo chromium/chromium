@@ -22,8 +22,8 @@ class IdentityManager;
 // - On Android: accounts with refresh tokens in device order.
 // - On Desktop: accounts with refresh tokens in Gaia cookie jar order.
 //
-// If `local_state` is provided, accounts disallowed by enterprise pattern
-// policies (`prefs::kGoogleServicesUsernamePattern`) are filtered out.
+// If `local_state` is provided, accounts that are not eligible to become the
+// primary account (see `GetPrimaryAccountEligibility()`) are filtered out.
 std::vector<AccountInfo> GetOrderedAccountsForDisplay(
     const IdentityManager* identity_manager,
     const PrefService* local_state = nullptr);

@@ -26,8 +26,9 @@ namespace signin {
 
 namespace {
 
-bool IsAccountAllowed(const PrefService* prefs, std::string_view email) {
-  return !prefs || IsUsernameAllowedByPatternFromPrefs(prefs, email);
+bool IsAccountEligible(const PrefService* local_state, std::string_view email) {
+  return GetPrimaryAccountEligibility(local_state, email) ==
+         PrimaryAccountEligibility::kEligible;
 }
 
 }  // namespace
@@ -47,7 +48,7 @@ std::vector<AccountInfo> GetOrderedAccountsForDisplay(
     AccountInfo primary_account = identity_manager->FindExtendedAccountInfo(
         identity_manager->GetPrimaryAccountInfo(ConsentLevel::kSignin));
     if (!primary_account.GetEmail().empty() &&
-        IsAccountAllowed(local_state, primary_account.GetEmail())) {
+        IsAccountEligible(local_state, primary_account.GetEmail())) {
       accounts.push_back(std::move(primary_account));
     }
   }
@@ -63,7 +64,7 @@ std::vector<AccountInfo> GetOrderedAccountsForDisplay(
     // Some device accounts may not be in Chrome.
     const AccountInfo& account_to_use =
         extended_info.IsEmpty() ? account : extended_info;
-    if (IsAccountAllowed(local_state, account_to_use.GetEmail())) {
+    if (IsAccountEligible(local_state, account_to_use.GetEmail())) {
       accounts.push_back(account_to_use);
     }
   }
@@ -80,7 +81,7 @@ std::vector<AccountInfo> GetOrderedAccountsForDisplay(
     if (account.GetAccountId() == primary_account_id) {
       continue;
     }
-    if (IsAccountAllowed(local_state, account.GetEmail())) {
+    if (IsAccountEligible(local_state, account.GetEmail())) {
       accounts.push_back(account);
     }
   }
@@ -97,7 +98,7 @@ std::vector<AccountInfo> GetOrderedAccountsForDisplay(
     if (listed_account.id == primary_account_id) {
       continue;
     }
-    if (!IsAccountAllowed(local_state, listed_account.email)) {
+    if (!IsAccountEligible(local_state, listed_account.email)) {
       continue;
     }
     auto it = std::ranges::find(accounts_with_tokens, listed_account.id,

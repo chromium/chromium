@@ -34,6 +34,9 @@
 
 namespace signin {
 
+// These constants are used only by the tests of
+// `IsUsernameAllowedByPatternFromPrefs()`, which isn't built on Android.
+#if !BUILDFLAG(IS_ANDROID)
 namespace {
 const char kUsername[] = "test@test.com";
 
@@ -51,6 +54,7 @@ const char kNonMatchingPattern[] = ".*foo.*";
 const char kNonMatchingUsernamePattern[] = "foo@test.com";
 const char kNonMatchingDomainPattern[] = "test@foo.com";
 }  // namespace
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 class IdentityUtilsIsUsernameAllowedTest : public testing::Test {
  public:
@@ -93,6 +97,8 @@ class IdentityUtilsTest : public testing::Test {
   IdentityTestEnvironment identity_test_env_;
 };
 
+// `IsUsernameAllowedByPatternFromPrefs()` isn't built on Android.
+#if !BUILDFLAG(IS_ANDROID)
 TEST_F(IdentityUtilsIsUsernameAllowedTest, EmptyPatterns) {
   prefs()->SetString(prefs::kGoogleServicesUsernamePattern, "");
   EXPECT_TRUE(IsUsernameAllowedByPatternFromPrefs(prefs(), kUsername));
@@ -145,6 +151,7 @@ TEST_F(IdentityUtilsIsUsernameAllowedTest, MatchingWildcardPatterns) {
                      kNonMatchingDomainPattern);
   EXPECT_FALSE(IsUsernameAllowedByPatternFromPrefs(prefs(), kUsername));
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(IdentityUtilsIsUsernameAllowedTest, ValidUsernamePatterns) {
   constexpr std::string_view kValidPatterns[] = {

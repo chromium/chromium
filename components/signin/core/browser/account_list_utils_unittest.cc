@@ -26,6 +26,11 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
+#if BUILDFLAG(IS_ANDROID)
+#include "base/test/scoped_feature_list.h"
+#include "components/signin/public/base/signin_switches.h"
+#endif  // BUILDFLAG(IS_ANDROID)
+
 namespace signin {
 namespace {
 
@@ -43,8 +48,24 @@ auto HasGaiaId(const GaiaId& gaia_id) {
   return Property(&AccountInfo::GetGaiaId, gaia_id);
 }
 
+#if BUILDFLAG(IS_ANDROID)
+base::test::ScopedFeatureList CreateRestrictSigninFeatureList(bool enabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatureState(
+      switches::kSupportRestrictSigninToPatternPolicy, enabled);
+  return feature_list;
+}
+#endif  // BUILDFLAG(IS_ANDROID)
+
 class AccountPreviewOrderedAccountsTest : public Test {
  public:
+#if BUILDFLAG(IS_ANDROID)
+  explicit AccountPreviewOrderedAccountsTest(
+      bool enable_restrict_signin_to_pattern = true)
+      : scoped_feature_list_(CreateRestrictSigninFeatureList(
+            enable_restrict_signin_to_pattern)) {}
+#endif  // BUILDFLAG(IS_ANDROID)
+
   void SetUp() override {
     local_state_.registry()->RegisterStringPref(
         prefs::kGoogleServicesUsernamePattern, std::string());
@@ -76,6 +97,9 @@ class AccountPreviewOrderedAccountsTest : public Test {
     return identity_test_env_.identity_manager();
   }
 
+#if BUILDFLAG(IS_ANDROID)
+  base::test::ScopedFeatureList scoped_feature_list_;
+#endif  // BUILDFLAG(IS_ANDROID)
   base::test::TaskEnvironment task_environment_;
   TestingPrefServiceSimple local_state_;
   IdentityTestEnvironment identity_test_env_;
@@ -189,6 +213,24 @@ TEST_F(AccountPreviewOrderedAccountsTest,
 
   EXPECT_THAT(GetOrderedAccountsForDisplay(*identity_manager(),
                                            &preview_service_, &local_state_),
+              ElementsAre(HasGaiaId(seeded[0].GetGaiaId())));
+}
+
+// Verifies that a primary account disallowed by
+// `prefs::kGoogleServicesUsernamePattern` in `local_state` is excluded.
+TEST_F(AccountPreviewOrderedAccountsTest,
+       FiltersDisallowedPrimaryAccountWhenLocalStateProvided) {
+  std::vector<AccountInfo> seeded =
+      MakeAccountsAvailableInOrder({kEmail1, kEmail2});
+  ASSERT_EQ(seeded.size(), 2u);
+
+  identity_test_env_.SetPrimaryAccount(kEmail2, ConsentLevel::kSignin);
+  EXPECT_THAT(GetOrderedAccountsForDisplay(identity_manager(), &local_state_),
+              ElementsAre(HasGaiaId(seeded[1].GetGaiaId()),
+                          HasGaiaId(seeded[0].GetGaiaId())));
+
+  local_state_.SetString(prefs::kGoogleServicesUsernamePattern, "acc1@.*");
+  EXPECT_THAT(GetOrderedAccountsForDisplay(identity_manager(), &local_state_),
               ElementsAre(HasGaiaId(seeded[0].GetGaiaId())));
 }
 
@@ -488,6 +530,46 @@ TEST_F(AccountPreviewOrderedAccountsTest,
                                         &local_state_),
               HasGaiaId(seeded[0].GetGaiaId()));
 }
+
+#if BUILDFLAG(IS_ANDROID)
+class AccountPreviewOrderedAccountsRestrictSigninToPatternDisabledTest
+    : public AccountPreviewOrderedAccountsTest {
+ public:
+  AccountPreviewOrderedAccountsRestrictSigninToPatternDisabledTest()
+      : AccountPreviewOrderedAccountsTest(
+            /*enable_restrict_signin_to_pattern=*/false) {}
+};
+
+// Verifies that username-pattern filtering is skipped on Android when
+// `switches::kSupportRestrictSigninToPatternPolicy` is disabled.
+TEST_F(AccountPreviewOrderedAccountsRestrictSigninToPatternDisabledTest,
+       SkipsUsernamePatternFilteringWhenFeatureDisabledOnAndroid) {
+  std::vector<AccountInfo> seeded =
+      MakeAccountsAvailableInOrder({kEmail1, kEmail2});
+  ASSERT_EQ(seeded.size(), 2u);
+
+  local_state_.SetString(prefs::kGoogleServicesUsernamePattern, "acc1@.*");
+  preview_service_.SetPreferredAccountForSignin(
+      AccountPreviewDataService::AccountPreviewPreference{
+          .gaia_id = seeded[1].GetGaiaId()});
+
+  EXPECT_THAT(GetOrderedAccountsForDisplay(identity_manager(), &local_state_),
+              ElementsAre(HasGaiaId(seeded[0].GetGaiaId()),
+                          HasGaiaId(seeded[1].GetGaiaId())));
+  EXPECT_THAT(GetOrderedAccountsForDisplay(*identity_manager(),
+                                           &preview_service_, &local_state_),
+              ElementsAre(HasGaiaId(seeded[1].GetGaiaId()),
+                          HasGaiaId(seeded[0].GetGaiaId())));
+  EXPECT_THAT(GetSingleAccountForPromos(identity_manager(), &preview_service_,
+                                        &local_state_),
+              HasGaiaId(seeded[1].GetGaiaId()));
+
+  identity_test_env_.SetPrimaryAccount(kEmail2, ConsentLevel::kSignin);
+  EXPECT_THAT(GetOrderedAccountsForDisplay(identity_manager(), &local_state_),
+              ElementsAre(HasGaiaId(seeded[1].GetGaiaId()),
+                          HasGaiaId(seeded[0].GetGaiaId())));
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 }  // namespace
 }  // namespace signin
