@@ -222,9 +222,6 @@ void TabObservationController::OnPageContextExtractionComplete(
             .Build());
   }
 
-  // TODO(crbug.com/578549018): Reply a dedicated error, matching Desktop's
-  // `kWebContentsWentAway`, when the WebState is destroyed during the
-  // extraction.
   // Posted because `PageContextWrapper` may complete synchronously (e.g. for
   // pages that cannot be extracted), so the caller is never re-entered.
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(

@@ -86,7 +86,7 @@ NSString* const kConfirmationUserResponse = @"Yes, I confirm.";
 
 // Returned to the SDK as the user's response once the user resumes after
 // taking over browser control.
-// TODO(crbug.com/571050191): Get the string approved and decide whether it
+// TODO(crbug.com/573515833): Get the string approved and decide whether it
 // should be localized.
 NSString* const kTakeoverCompletedUserResponse = @"Give back task";
 
@@ -537,7 +537,7 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 
   // Map from task IDs to their target WebState ID for injecting `tab_id` into
   // incoming action protos.
-  // TODO(crbug.com/559608376): Remove once action protos carry target tab IDs.
+  // TODO(crbug.com/567035585): Remove once action protos carry target tab IDs.
   std::map<actor::ActorTaskId, web::WebStateID> _taskToWebStateIDMap;
 
   // Map from Gemini conversation IDs to active task IDs.
@@ -927,7 +927,6 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 
 // Asks the user `yieldAction.messageToUser` and answers with their typed
 // answer.
-// TODO(crbug.com/571143843): Offer `yieldAction.suggestedResponses`.
 - (void)handleClarificationYieldWithTaskID:(actor::ActorTaskId)taskID
                                yieldAction:(GeminiYieldAction*)yieldAction
                            completionBlock:
