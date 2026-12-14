@@ -13,6 +13,7 @@
 #include <limits>
 #include <optional>
 
+#include "base/check.h"
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
@@ -31,6 +32,7 @@
 #include "base/time/time.h"
 #include "base/timer/elapsed_timer.h"
 #include "crypto/hash.h"
+#include "net/base/cache_type.h"
 #include "net/base/hash_value.h"
 #include "net/base/io_buffer.h"
 #include "net/base/net_errors.h"
@@ -84,6 +86,12 @@ bool CanOmitEmptyFile(int file_index) {
   DCHECK_GE(file_index, 0);
   DCHECK_LT(file_index, kSimpleEntryNormalFileCount);
   return file_index == simple_util::GetFileIndexFromStreamIndex(2);
+}
+
+bool IsGeneratedCodeCacheType(net::CacheType cache_type) {
+  return cache_type == net::GENERATED_BYTE_CODE_CACHE ||
+         cache_type == net::GENERATED_NATIVE_CODE_CACHE ||
+         cache_type == net::GENERATED_WEBUI_BYTE_CODE_CACHE;
 }
 
 bool TruncatePath(const FilePath& filename_to_truncate,
@@ -254,6 +262,24 @@ using simple_util::GetFileIndexFromStreamIndex;
 BASE_FEATURE(kSimpleCachePrefetchExperiment,
              "SimpleCachePrefetchExperiment2",
              base::FEATURE_DISABLED_BY_DEFAULT);
+
+// When enabled, generated code caches disallow stream 2 (`_1`) and sparse
+// (`_s`) operations at the `SimpleEntryImpl` API and skip deleting those unused
+// files when dooming entries.
+BASE_FEATURE(kSimpleCacheCodeDoomSkipStream2AndSparse,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
+bool SimpleCacheSupportsStream2(net::CacheType cache_type) {
+  return !IsGeneratedCodeCacheType(cache_type) ||
+         !base::FeatureList::IsEnabled(
+             kSimpleCacheCodeDoomSkipStream2AndSparse);
+}
+
+bool SimpleCacheSupportsSparse(net::CacheType cache_type) {
+  return !IsGeneratedCodeCacheType(cache_type) ||
+         !base::FeatureList::IsEnabled(
+             kSimpleCacheCodeDoomSkipStream2AndSparse);
+}
 
 const char kSimpleCachePrefetchDiskCacheOnlyParam[] = "PrefetchDiskCacheOnly";
 // If enabled, limits the SimpleCachePrefetchExperiment to the DISK_CACHE cache
@@ -558,7 +584,7 @@ int SimpleSynchronousEntry::DeleteEntryFilesInternal(
     BackendFileOperations* file_operations) {
   base::TimeTicks start = base::TimeTicks::Now();
   const bool deleted_well =
-      DeleteFilesForEntryHash(path, entry_hash, file_operations);
+      DeleteFilesForEntryHash(path, cache_type, entry_hash, file_operations);
   SIMPLE_CACHE_UMA(TIMES, "DiskDoomLatency", cache_type,
                    base::TimeTicks::Now() - start);
   return deleted_well ? net::OK : net::ERR_FAILED;
@@ -601,7 +627,8 @@ int SimpleSynchronousEntry::DoomInternal(BackendFileOperations* file_operations,
       FilePath new_name =
           path_.AppendASCII(GetSparseFilenameFromEntryFileKey(entry_file_key_));
       ok = file_operations->ReplaceFile(old_name, new_name, &out_error) && ok;
-    } else if (sparse_file_may_be_unchecked) {
+    } else if (sparse_file_may_be_unchecked &&
+               SimpleCacheSupportsSparse(cache_type_)) {
       FilePath to_delete =
           path_.AppendASCII(GetSparseFilenameFromEntryFileKey(orig_key));
       ok = file_operations->DeleteFile(to_delete,
@@ -640,6 +667,7 @@ void SimpleSynchronousEntry::ReadData(const ReadRequest& in_entry_op,
                                       ReadResult* out_result) {
   DCHECK(initialized_);
   DCHECK_NE(0, in_entry_op.index);
+  CHECK(in_entry_op.index != 2 || SimpleCacheSupportsStream2(cache_type_));
   BackendFileOperations* file_operations = nullptr;
   ScopedFileOperationsBinding binding(this, &file_operations);
   int file_index = GetFileIndexFromStreamIndex(in_entry_op.index);
@@ -699,6 +727,7 @@ void SimpleSynchronousEntry::WriteData(const WriteRequest& in_entry_op,
   base::ElapsedTimer write_time;
   DCHECK(initialized_);
   DCHECK_NE(0, in_entry_op.index);
+  CHECK(in_entry_op.index != 2 || SimpleCacheSupportsStream2(cache_type_));
   int index = in_entry_op.index;
   int file_index = GetFileIndexFromStreamIndex(index);
   if (header_and_key_check_needed_[file_index] &&
@@ -846,6 +875,7 @@ void SimpleSynchronousEntry::ReadSparseData(const SparseRequest& in_entry_op,
                                             base::Time* out_last_used,
                                             int* out_result) {
   DCHECK(initialized_);
+  CHECK(SimpleCacheSupportsSparse(cache_type_));
   BackendFileOperations* file_operations = nullptr;
   ScopedFileOperationsBinding binding(this, &file_operations);
   uint64_t offset = in_entry_op.sparse_offset;
@@ -928,6 +958,7 @@ void SimpleSynchronousEntry::WriteSparseData(const SparseRequest& in_entry_op,
                                              SimpleEntryStat* out_entry_stat,
                                              int* out_result) {
   DCHECK(initialized_);
+  CHECK(SimpleCacheSupportsSparse(cache_type_));
   BackendFileOperations* file_operations = nullptr;
   ScopedFileOperationsBinding binding(this, &file_operations);
   uint64_t offset = in_entry_op.sparse_offset;
@@ -1051,6 +1082,7 @@ void SimpleSynchronousEntry::WriteSparseData(const SparseRequest& in_entry_op,
 void SimpleSynchronousEntry::GetAvailableRange(const SparseRequest& in_entry_op,
                                                RangeResult* out_result) {
   DCHECK(initialized_);
+  CHECK(SimpleCacheSupportsSparse(cache_type_));
   uint64_t offset = in_entry_op.sparse_offset;
   size_t len = in_entry_op.buf_len;
 
@@ -2019,20 +2051,28 @@ bool SimpleSynchronousEntry::DeleteFileForEntryHash(
 // static
 bool SimpleSynchronousEntry::DeleteFilesForEntryHash(
     const FilePath& path,
+    net::CacheType cache_type,
     const uint64_t entry_hash,
     BackendFileOperations* file_operations) {
+  const bool supports_stream2 = SimpleCacheSupportsStream2(cache_type);
+  const bool supports_sparse = SimpleCacheSupportsSparse(cache_type);
   bool result = true;
   for (int i = 0; i < kSimpleEntryNormalFileCount; ++i) {
+    if (!supports_stream2 && CanOmitEmptyFile(i)) {
+      continue;
+    }
     if (!DeleteFileForEntryHash(path, entry_hash, i, file_operations) &&
         !CanOmitEmptyFile(i)) {
       result = false;
     }
   }
-  FilePath to_delete = path.AppendASCII(GetSparseFilenameFromEntryFileKey(
-      SimpleFileTracker::EntryFileKey(entry_hash)));
-  file_operations->DeleteFile(
-      to_delete,
-      BackendFileOperations::DeleteFileMode::kEnsureImmediateAvailability);
+  if (supports_sparse) {
+    FilePath to_delete = path.AppendASCII(GetSparseFilenameFromEntryFileKey(
+        SimpleFileTracker::EntryFileKey(entry_hash)));
+    file_operations->DeleteFile(
+        to_delete,
+        BackendFileOperations::DeleteFileMode::kEnsureImmediateAvailability);
+  }
   return result;
 }
 

@@ -31,6 +31,7 @@
 #include "base/time/time.h"
 #include "base/types/expected.h"
 #include "build/build_config.h"
+#include "net/base/cache_type.h"
 #include "net/base/net_errors.h"
 #include "net/base/prioritized_task_runner.h"
 #include "net/disk_cache/backend_cleanup_tracker.h"
@@ -258,13 +259,14 @@ class SimpleBackendImpl::MassDoom
   // Runs on the worker. Returns net::OK if all the files were deleted.
   int DeleteFiles(
       const base::FilePath& path,
+      net::CacheType cache_type,
       std::unique_ptr<UnboundBackendFileOperations> unbound_file_operations) {
     auto file_operations = unbound_file_operations->Bind(
         base::SequencedTaskRunner::GetCurrentDefault());
     bool deleted_all = true;
     while (std::optional<uint64_t> entry_hash = TakeNext()) {
       deleted_all = SimpleSynchronousEntry::DeleteFilesForEntryHash(
-                        path, *entry_hash, file_operations.get()) &&
+                        path, cache_type, *entry_hash, file_operations.get()) &&
                     deleted_all;
       if (MarkDeleted(*entry_hash) == MarkDeletedResult::kNotifyBackend) {
         backend_task_runner_->PostTask(
@@ -467,7 +469,7 @@ void SimpleBackendImpl::DoomEntries(std::vector<uint64_t>* entry_hashes,
       base::ThreadPool::CreateSequencedTaskRunner(kWorkerPoolTaskTraits);
   task_runner->PostTaskAndReplyWithResult(
       FROM_HERE,
-      base::BindOnce(&MassDoom::DeleteFiles, mass_doom, path_,
+      base::BindOnce(&MassDoom::DeleteFiles, mass_doom, path_, GetCacheType(),
                      file_operations_factory_->CreateUnbound()),
       base::BindOnce(&SimpleBackendImpl::DoomEntriesComplete,
                      weak_ptr_factory_.GetWeakPtr(), mass_doom,

@@ -44,10 +44,18 @@ class CacheFile;
 class UnboundBackendFileOperations;
 
 NET_EXPORT_PRIVATE BASE_DECLARE_FEATURE(kSimpleCachePrefetchExperiment);
+NET_EXPORT_PRIVATE BASE_DECLARE_FEATURE(
+    kSimpleCacheCodeDoomSkipStream2AndSparse);
 NET_EXPORT_PRIVATE extern const char kSimpleCachePrefetchDiskCacheOnlyParam[];
 NET_EXPORT_PRIVATE extern const char kSimpleCacheFullPrefetchBytesParam[];
 NET_EXPORT_PRIVATE extern const char
     kSimpleCacheTrailerPrefetchSpeculativeBytesParam[];
+
+// Returns whether SimpleCache supports stream 2 (`_1`) for `cache_type`.
+NET_EXPORT_PRIVATE bool SimpleCacheSupportsStream2(net::CacheType cache_type);
+
+// Returns whether SimpleCache supports sparse (`_s`) data for `cache_type`.
+NET_EXPORT_PRIVATE bool SimpleCacheSupportsSparse(net::CacheType cache_type);
 
 class SimpleSynchronousEntry;
 struct RangeResult;
@@ -258,6 +266,7 @@ class SimpleSynchronousEntry {
   // Like |DeleteEntryFiles()| above, but with bound |file_operations|. Returns
   // true on success.
   static bool DeleteFilesForEntryHash(const base::FilePath& path,
+                                      net::CacheType cache_type,
                                       uint64_t entry_hash,
                                       BackendFileOperations* file_operations);
 

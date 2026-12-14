@@ -408,6 +408,9 @@ Time SimpleEntryImpl::GetLastUsed() const {
 
 int64_t SimpleEntryImpl::GetDataSize(int stream_index) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (stream_index == 2 && !SimpleCacheSupportsStream2(cache_type_)) {
+    return 0;
+  }
   DCHECK_LE(0, data_size_[stream_index]);
   return data_size_[stream_index];
 }
@@ -426,6 +429,7 @@ int SimpleEntryImpl::ReadData(int stream_index,
   }
 
   if (stream_index < 0 || stream_index >= kSimpleEntryStreamCount ||
+      (stream_index == 2 && !SimpleCacheSupportsStream2(cache_type_)) ||
       offset < 0 || buf_len < 0) {
     if (net_log_.IsCapturing()) {
       NetLogReadWriteComplete(
@@ -469,6 +473,7 @@ int SimpleEntryImpl::WriteData(int stream_index,
   }
 
   if (stream_index < 0 || stream_index >= kSimpleEntryStreamCount ||
+      (stream_index == 2 && !SimpleCacheSupportsStream2(cache_type_)) ||
       offset < 0 || buf_len < 0 || (!buf && buf_len != 0)) {
     if (net_log_.IsCapturing()) {
       NetLogReadWriteComplete(
@@ -567,7 +572,7 @@ int SimpleEntryImpl::ReadSparseData(int64_t offset,
         net::NetLogEventPhase::NONE, offset, buf_len);
   }
 
-  if (offset < 0 || buf_len < 0) {
+  if (!SimpleCacheSupportsSparse(cache_type_) || offset < 0 || buf_len < 0) {
     if (net_log_.IsCapturing()) {
       NetLogReadWriteComplete(
           net_log_, net::NetLogEventType::SIMPLE_CACHE_ENTRY_READ_SPARSE_END,
@@ -601,7 +606,8 @@ int SimpleEntryImpl::WriteSparseData(int64_t offset,
         net::NetLogEventPhase::NONE, offset, buf_len);
   }
 
-  if (offset < 0 || buf_len < 0 || !base::CheckAdd(offset, buf_len).IsValid()) {
+  if (!SimpleCacheSupportsSparse(cache_type_) || offset < 0 || buf_len < 0 ||
+      !base::CheckAdd(offset, buf_len).IsValid()) {
     if (net_log_.IsCapturing()) {
       NetLogReadWriteComplete(
           net_log_, net::NetLogEventType::SIMPLE_CACHE_ENTRY_WRITE_SPARSE_END,
@@ -621,8 +627,9 @@ RangeResult SimpleEntryImpl::GetAvailableRange(int64_t offset,
                                                int len,
                                                RangeResultCallback callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (offset < 0 || len < 0)
+  if (!SimpleCacheSupportsSparse(cache_type_) || offset < 0 || len < 0) {
     return RangeResult(net::ERR_INVALID_ARGUMENT);
+  }
 
   // Truncate `buf_len` to make sure that `offset + buf_len` does not overflow.
   // This is OK since one can't write that far anyway.
@@ -639,6 +646,9 @@ RangeResult SimpleEntryImpl::GetAvailableRange(int64_t offset,
 
 bool SimpleEntryImpl::CouldBeSparse() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!SimpleCacheSupportsSparse(cache_type_)) {
+    return false;
+  }
   // TODO(morlovich): Actually check.
   return true;
 }
@@ -1489,11 +1499,12 @@ void SimpleEntryImpl::CreationOperationComplete(
     return;
   }
 
-  // If this is a successful creation (rather than open), mark all streams to be
-  // saved on close.
+  // If this is a successful creation (rather than open), mark supported streams
+  // to be saved on close.
   if (in_results->created) {
-    for (bool& have_written : have_written_)
-      have_written = true;
+    have_written_[0] = true;
+    have_written_[1] = true;
+    have_written_[2] = SimpleCacheSupportsStream2(cache_type_);
   }
 
   // Make sure to keep the index up-to-date. We likely already did this when
