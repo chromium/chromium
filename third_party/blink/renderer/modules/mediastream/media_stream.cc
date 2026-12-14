@@ -288,6 +288,7 @@ bool MediaStream::TracksMatchDescriptor() {
 
 MediaStreamTrackVector MediaStream::getTracks() {
   MediaStreamTrackVector tracks;
+  tracks.ReserveInitialCapacity(audio_tracks_.size() + video_tracks_.size());
   for (const auto& audio_track : audio_tracks_) {
     tracks.push_back(audio_track.Get());
   }
@@ -391,13 +392,15 @@ MediaStreamTrack* MediaStream::getTrackById(String id) {
 }
 
 MediaStream* MediaStream::clone(ScriptState* script_state) {
-  MediaStreamTrackVector tracks;
   ExecutionContext* context = ExecutionContext::From(script_state);
-  for (const auto& audio_track : audio_tracks_) {
-    tracks.push_back(audio_track->clone(ExecutionContext::From(script_state)));
-  }
-  for (const auto& video_track : video_tracks_) {
-    tracks.push_back(video_track->clone(ExecutionContext::From(script_state)));
+  // Snapshot tracks before cloning, since `MediaStreamTrack::clone()` can
+  // synchronously run page script (e.g., via `ended` events) that mutates
+  // `audio_tracks_` or `video_tracks_`.
+  const MediaStreamTrackVector tracks_to_clone = getTracks();
+  MediaStreamTrackVector tracks;
+  tracks.ReserveInitialCapacity(tracks_to_clone.size());
+  for (const auto& track : tracks_to_clone) {
+    tracks.push_back(track->clone(context));
   }
   return MediaStream::Create(context, tracks);
 }
