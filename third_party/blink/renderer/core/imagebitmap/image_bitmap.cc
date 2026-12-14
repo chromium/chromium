@@ -744,6 +744,11 @@ scoped_refptr<Image> ImageBitmap::GetSourceImageForCanvas(
 gfx::SizeF ImageBitmap::ElementSize(
     const gfx::SizeF&,
     const RespectImageOrientationEnum respect_orientation) const {
+  // `image_` can be null if the `ImageBitmap` was closed or transferred
+  // re-entrantly (e.g. during style/layout updates before `ElementSize()`).
+  if (!image_) {
+    return gfx::SizeF();
+  }
   return gfx::SizeF(image_->Size(respect_orientation));
 }
 
