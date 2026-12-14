@@ -4,7 +4,12 @@
 
 #include "content/browser/preloading/prefetch/prefetch_url_loader_factory_utils.h"
 
+#include <optional>
+#include <utility>
+
+#include "base/check.h"
 #include "base/check_is_test.h"
+#include "base/unguessable_token.h"
 #include "content/browser/loader/url_loader_factory_utils.h"
 #include "content/browser/preloading/prefetch/prefetch_request.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
@@ -25,12 +30,15 @@ static network::SharedURLLoaderFactory* g_url_loader_factory_for_testing =
 }  // namespace
 
 network::mojom::URLLoaderFactoryParamsPtr CreatePrefetchURLLoaderFactoryParams(
-    const base::UnguessableToken& network_restrictions_id) {
+    const base::UnguessableToken& network_restrictions_id,
+    std::optional<base::UnguessableToken> devtools_throttling_profile_id) {
   auto factory_params = network::mojom::URLLoaderFactoryParams::New();
   factory_params->process_id = network::OriginatingProcessId::browser();
   factory_params->is_trusted = true;
   factory_params->is_orb_enabled = false;
   factory_params->network_restrictions_id = network_restrictions_id;
+  factory_params->devtools_throttling_profile_id =
+      std::move(devtools_throttling_profile_id);
   return factory_params;
 }
 
@@ -69,10 +77,15 @@ FactoryType CreatePrefetchURLLoaderFactory(
 
   base::UnguessableToken network_restrictions_id =
       network::GetNoOpNetworkRestrictionsId();
+  std::optional<base::UnguessableToken> devtools_throttling_profile_id;
   if (referring_render_frame_host) {
     auto* rfh_impl =
         static_cast<RenderFrameHostImpl*>(referring_render_frame_host);
     network_restrictions_id = rfh_impl->GetNetworkRestrictionsID();
+    // DevTools throttling profiles are only associated with local frame roots,
+    // not each individual frame.
+    devtools_throttling_profile_id =
+        rfh_impl->GetLocalRoot()->devtools_frame_token();
   }
 
   bool bypass_redirect_checks = false;
@@ -99,7 +112,8 @@ FactoryType CreatePrefetchURLLoaderFactory(
     // Otherwise, send the request to the network.
     return url_loader_factory::TerminalParams::ForNetworkContext(
         network_context,
-        CreatePrefetchURLLoaderFactoryParams(network_restrictions_id),
+        CreatePrefetchURLLoaderFactoryParams(
+            network_restrictions_id, std::move(devtools_throttling_profile_id)),
         url_loader_factory::HeaderClientOption::kAllow);
   }();
 

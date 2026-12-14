@@ -5,6 +5,8 @@
 #ifndef CONTENT_BROWSER_PRELOADING_PREFETCH_PREFETCH_URL_LOADER_FACTORY_UTILS_H_
 #define CONTENT_BROWSER_PRELOADING_PREFETCH_PREFETCH_URL_LOADER_FACTORY_UTILS_H_
 
+#include <optional>
+
 #include "base/memory/scoped_refptr.h"
 #include "base/unguessable_token.h"
 #include "content/common/content_export.h"
@@ -25,7 +27,9 @@ class PrefetchRequest;
 // Creates the common factory params used for prefetching, including by
 // `CreatePrefetchURLLoaderFactory()` below.
 network::mojom::URLLoaderFactoryParamsPtr CreatePrefetchURLLoaderFactoryParams(
-    const base::UnguessableToken& network_restrictions_id);
+    const base::UnguessableToken& network_restrictions_id,
+    std::optional<base::UnguessableToken> devtools_throttling_profile_id =
+        std::nullopt);
 
 // Creates a `URLLoaderFactory` (which is finally connected to
 // `network_context`) to be used for the prefetch. The configurations like

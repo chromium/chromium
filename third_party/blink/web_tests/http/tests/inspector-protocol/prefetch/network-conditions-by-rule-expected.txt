@@ -1,0 +1,53 @@
+Tests that Network.emulateNetworkConditionsByRule applies to Speculation Rules prefetch requests.
+--- Blocklist ---
+{
+    sameSiteBlocked : {
+        prefetchStatus : PrefetchFailedNetError
+        status : Failure
+    }
+}
+{
+    sameSiteAllowed : {
+        prefetchStatus : PrefetchSuccessfulButNotUsed
+        status : Ready
+    }
+}
+{
+    crossSiteBlocked : {
+        prefetchStatus : PrefetchFailedNetError
+        status : Failure
+    }
+}
+{
+    crossSiteAllowed : {
+        prefetchStatus : PrefetchSuccessfulButNotUsed
+        status : Ready
+    }
+}
+--- Blocklist redirect ---
+{
+    redirectToBlocked : {
+        prefetchStatus : PrefetchFailedNetError
+        status : Failure
+    }
+}
+--- Allowlist ---
+{
+    allowlistedSameSite : {
+        prefetchStatus : PrefetchSuccessfulButNotUsed
+        status : Ready
+    }
+}
+{
+    deniedSameSite : {
+        prefetchStatus : PrefetchFailedNetError
+        status : Failure
+    }
+}
+{
+    deniedCrossSite : {
+        prefetchStatus : PrefetchFailedNetError
+        status : Failure
+    }
+}
+
