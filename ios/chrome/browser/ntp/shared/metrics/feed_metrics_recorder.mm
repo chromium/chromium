@@ -306,10 +306,6 @@ using feed::FeedUserActionType;
                                 asInteraction:YES];
 }
 
-- (void)recordCommittDismissCard {
-  [self recordCommitDismissCard];
-}
-
 - (void)recordShowSnackbar {
   [self recordDiscoverFeedUserActionHistogram:FeedUserActionType::kShowSnackbar
                                 asInteraction:NO];

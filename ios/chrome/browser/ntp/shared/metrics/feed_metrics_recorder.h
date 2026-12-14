@@ -98,10 +98,6 @@ class PrefService;
 // snackbar was dismissed, so Undo can no longer happen.)
 - (void)recordCommitDismissCard;
 
-// Deprecated, use `-recordCommitDismissCard` instead.
-// Kept until downstream callers are migrated, then it will be removed.
-- (void)recordCommittDismissCard;
-
 // Records metrics for when a Snackbar has been shown.
 - (void)recordShowSnackbar;
 
