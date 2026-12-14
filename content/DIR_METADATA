@@ -4,3 +4,23 @@ monorail: {
 buganizer_public: {
   component_id: 1456128
 }
+agentic_review: {
+  capability_groups: {
+    review_capability_skills: [
+      "agents/skills/content-review/SKILL.md"
+    ]
+    author_emails: [
+      "alexmos@chromium.org",
+      "arthursonzogni@chromium.org",
+      "avi@chromium.org",
+      "clamy@chromium.org",
+      "creis@chromium.org",
+      "dgozman@chromium.org",
+      "dtapuska@chromium.org",
+      "kinuko@chromium.org",
+      "lbrady@google.com",
+      "nasko@chromium.org",
+      "rakina@chromium.org"
+    ]
+  }
+}
