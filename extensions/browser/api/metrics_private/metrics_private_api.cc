@@ -217,8 +217,8 @@ MetricsPrivateRecordEnumerationValueFunction::Run() {
   // Clamp the enum_size to UMA limits to prevent triggering excessively large
   // allocations and avoid triggering crash dumps in base::Histogram.
   int enum_size =
-      std::min(params->enum_size,
-               static_cast<int>(base::Histogram::kBucketCount_MAX - 1));
+      std::clamp(params->enum_size, 1,
+                 static_cast<int>(base::Histogram::kBucketCount_MAX - 1));
   base::UmaHistogramExactLinear(params->metric_name, params->value, enum_size);
   return RespondNow(NoArguments());
 }

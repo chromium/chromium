@@ -1079,6 +1079,7 @@ source_set("unit_tests") {
     "api/file_handlers/mime_util_unittest.cc",
     "api/idle/idle_api_unittest.cc",
     "api/messaging/message_service_unittest.cc",
+    "api/metrics_private/metrics_private_api_unittest.cc",
     "api/permissions/permissions_api_helpers_unittest.cc",
     "api/power/power_api_unittest.cc",
     "api/proxy/proxy_api_helpers_unittest.cc",
