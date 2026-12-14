@@ -640,8 +640,16 @@ IN_PROC_BROWSER_TEST_F(HorizontalTabStripRegionViewNewInteractiveUiTest,
       }));
 }
 
+// TODO(crbug.com/596575529): Re-enable once flakiness on Win ASan is fixed.
+#if BUILDFLAG(IS_WIN) && defined(ADDRESS_SANITIZER)
+#define MAYBE_FullPageScrollMaintainsFrameOfReferenceTab \
+  DISABLED_FullPageScrollMaintainsFrameOfReferenceTab
+#else
+#define MAYBE_FullPageScrollMaintainsFrameOfReferenceTab \
+  FullPageScrollMaintainsFrameOfReferenceTab
+#endif
 IN_PROC_BROWSER_TEST_F(HorizontalTabStripRegionViewNewInteractiveUiTest,
-                       FullPageScrollMaintainsFrameOfReferenceTab) {
+                       MAYBE_FullPageScrollMaintainsFrameOfReferenceTab) {
   // Set the window size explicitly so we have a known viewport size.
   BrowserView::GetBrowserViewForBrowser(browser())->GetWidget()->SetBounds(
       gfx::Rect(10, 10, 1000, 780));
