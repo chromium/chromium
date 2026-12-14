@@ -17,6 +17,7 @@
 #include "chromeos/ash/components/dbus/concierge/fake_concierge_client.h"
 #include "components/prefs/pref_service.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/mojom/dialog_button.mojom.h"
 #include "ui/message_center/message_center.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/window/dialog_delegate.h"
@@ -99,7 +100,7 @@ TEST_F(BorealisDiskCleanupManagerTest,
 }
 
 TEST_F(BorealisDiskCleanupManagerTest,
-       AllocatedDiskRecordsTrueShowsDialogAndFreesDisk) {
+       AllocatedDiskShowsDialogWithoutCancelAndRecordsFalseAfterDelete) {
   SetListVmDisksResponse(/*success=*/true, "borealis",
                          10ULL * 1024 * 1024 * 1024);  // 10 GiB
   profile_.GetPrefs()->SetBoolean(prefs::kBorealisInstalledOnDevice, true);
@@ -108,18 +109,22 @@ TEST_F(BorealisDiskCleanupManagerTest,
   auto manager = CreateManager();
   CheckDiskSpaceAndWait(*manager);
 
-  histogram_tester.ExpectUniqueSample(kHasAllocatedDiskHistogram, true, 1);
+  histogram_tester.ExpectTotalCount(kHasAllocatedDiskHistogram, 0);
   views::Widget* dialog = manager->dialog_widget_for_testing();
   ASSERT_TRUE(dialog);
   EXPECT_TRUE(dialog->IsVisible());
+  auto* delegate = dialog->widget_delegate()->AsDialogDelegate();
+  EXPECT_EQ(delegate->buttons(),
+            static_cast<int>(ui::mojom::DialogButton::kOk));
 
-  // Accepting the dialog destroys the disk image, uninstalls the DLC,
-  // clears the installed pref, and shows a completion notification.
-  dialog->widget_delegate()->AsDialogDelegate()->AcceptDialog();
+  // Accepting the dialog destroys the disk image, records false, uninstalls the
+  // DLC, clears the installed pref, and shows a completion notification.
+  delegate->AcceptDialog();
   ASSERT_TRUE(base::test::RunUntil([&]() {
     return !profile_.GetPrefs()->GetBoolean(prefs::kBorealisInstalledOnDevice);
   }));
   EXPECT_EQ(FakeConciergeClient()->destroy_disk_image_call_count(), 1);
+  histogram_tester.ExpectUniqueSample(kHasAllocatedDiskHistogram, false, 1);
 
   auto* notification =
       message_center::MessageCenter::Get()->FindVisibleNotificationById(
@@ -129,10 +134,41 @@ TEST_F(BorealisDiskCleanupManagerTest,
   EXPECT_EQ(notification->message(), u"Freed 10.0 GB of disk space.");
 }
 
+TEST_F(BorealisDiskCleanupManagerTest, DestroyDiskImageFailureRecordsTrue) {
+  SetListVmDisksResponse(/*success=*/true, "borealis",
+                         10ULL * 1024 * 1024 * 1024);
+  vm_tools::concierge::DestroyDiskImageResponse destroy_response;
+  destroy_response.set_status(vm_tools::concierge::DISK_STATUS_FAILED);
+  FakeConciergeClient()->set_destroy_disk_image_response(destroy_response);
+  profile_.GetPrefs()->SetBoolean(prefs::kBorealisInstalledOnDevice, true);
+
+  base::HistogramTester histogram_tester;
+  auto manager = CreateManager();
+  CheckDiskSpaceAndWait(*manager);
+  histogram_tester.ExpectTotalCount(kHasAllocatedDiskHistogram, 0);
+
+  views::Widget* dialog = manager->dialog_widget_for_testing();
+  ASSERT_TRUE(dialog);
+  dialog->widget_delegate()->AsDialogDelegate()->AcceptDialog();
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return histogram_tester.GetBucketCount(kHasAllocatedDiskHistogram, true) ==
+           1;
+  }));
+
+  EXPECT_EQ(FakeConciergeClient()->destroy_disk_image_call_count(), 1);
+  histogram_tester.ExpectUniqueSample(kHasAllocatedDiskHistogram, true, 1);
+  EXPECT_TRUE(
+      profile_.GetPrefs()->GetBoolean(prefs::kBorealisInstalledOnDevice));
+  EXPECT_FALSE(
+      message_center::MessageCenter::Get()->FindVisibleNotificationById(
+          BorealisDiskCleanupManager::kCleanupNotificationId));
+}
+
 TEST_F(BorealisDiskCleanupManagerTest, DialogClosedOnDestruction) {
   SetListVmDisksResponse(/*success=*/true, "borealis",
                          10ULL * 1024 * 1024 * 1024);
 
+  base::HistogramTester histogram_tester;
   auto manager = CreateManager();
   CheckDiskSpaceAndWait(*manager);
   views::Widget* dialog = manager->dialog_widget_for_testing();
@@ -141,23 +177,31 @@ TEST_F(BorealisDiskCleanupManagerTest, DialogClosedOnDestruction) {
 
   manager.reset();
   EXPECT_FALSE(weak_dialog);
+  histogram_tester.ExpectTotalCount(kHasAllocatedDiskHistogram, 0);
 }
 
 TEST_F(BorealisDiskCleanupManagerTest,
-       AllocatedDiskRecordsTrueDismissesDialogOnCancel) {
+       AllocatedDiskRecordsTrueOnExplicitClose) {
   SetListVmDisksResponse(/*success=*/true, "borealis",
                          10ULL * 1024 * 1024 * 1024);
   profile_.GetPrefs()->SetBoolean(prefs::kBorealisInstalledOnDevice, true);
 
+  base::HistogramTester histogram_tester;
   auto manager = CreateManager();
   CheckDiskSpaceAndWait(*manager);
+  histogram_tester.ExpectTotalCount(kHasAllocatedDiskHistogram, 0);
 
   views::Widget* dialog = manager->dialog_widget_for_testing();
   ASSERT_TRUE(dialog);
   EXPECT_TRUE(dialog->IsVisible());
 
-  dialog->widget_delegate()->AsDialogDelegate()->CancelDialog();
+  dialog->CloseWithReason(views::Widget::ClosedReason::kEscKeyPressed);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return histogram_tester.GetBucketCount(kHasAllocatedDiskHistogram, true) ==
+           1;
+  }));
 
+  histogram_tester.ExpectUniqueSample(kHasAllocatedDiskHistogram, true, 1);
   EXPECT_EQ(FakeConciergeClient()->destroy_disk_image_call_count(), 0);
   EXPECT_TRUE(
       profile_.GetPrefs()->GetBoolean(prefs::kBorealisInstalledOnDevice));

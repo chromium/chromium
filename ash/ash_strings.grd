@@ -8718,9 +8718,6 @@ To shut down the device, press and hold the power button on the device again.
       <message name="IDS_BOREALIS_DISK_CLEANUP_DIALOG_OK_BUTTON" desc="Button label on the Borealis disk cleanup confirmation dialog to proceed with deleting the unused disk image and freeing disk space.">
         Free disk space
       </message>
-      <message name="IDS_BOREALIS_DISK_CLEANUP_DIALOG_CANCEL_BUTTON" desc="Button label on the Borealis disk cleanup confirmation dialog to dismiss the dialog for now.">
-        Do it later
-      </message>
       <message name="IDS_BOREALIS_DISK_CLEANUP_NOTIFICATION_MESSAGE" desc="Message for the notification shown after successfully freeing Borealis disk space.">
         Freed <ph name="SIZE">$1<ex>10.0 GB</ex></ph> of disk space.
       </message>

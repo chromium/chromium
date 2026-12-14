@@ -102,12 +102,12 @@ void BorealisDiskCleanupManager::OnListVmDisks(
     return;
   }
 
-  const bool has_allocated_disk = disk_size_bytes > 0;
-  base::UmaHistogramBoolean(kHasAllocatedDiskHistogram, has_allocated_disk);
-
-  if (has_allocated_disk) {
-    ShowCleanupDialog(disk_size_bytes);
+  if (disk_size_bytes == 0) {
+    base::UmaHistogramBoolean(kHasAllocatedDiskHistogram, false);
+    return;
   }
+
+  ShowCleanupDialog(disk_size_bytes);
 }
 
 void BorealisDiskCleanupManager::ShowCleanupDialog(uint64_t disk_size_bytes) {
@@ -129,11 +129,9 @@ void BorealisDiskCleanupManager::ShowCleanupDialog(uint64_t disk_size_bytes) {
               ui::DialogModel::Button::Params().SetLabel(
                   l10n_util::GetStringUTF16(
                       IDS_BOREALIS_DISK_CLEANUP_DIALOG_OK_BUTTON)))
-          .AddCancelButton(
-              base::DoNothing(),
-              ui::DialogModel::Button::Params().SetLabel(
-                  l10n_util::GetStringUTF16(
-                      IDS_BOREALIS_DISK_CLEANUP_DIALOG_CANCEL_BUTTON)))
+          .SetCloseActionCallback(
+              base::BindOnce(&BorealisDiskCleanupManager::OnDialogClosed,
+                             weak_factory_.GetWeakPtr()))
           .Build();
 
   auto bubble = views::BubbleDialogModelHost::CreateModal(
@@ -150,6 +148,10 @@ void BorealisDiskCleanupManager::ShowCleanupDialog(uint64_t disk_size_bytes) {
   dialog_widget_.reset(views::DialogDelegate::CreateDialogWidget(
       std::move(bubble), /*context=*/root_window, /*parent=*/nullptr));
   dialog_widget_->Show();
+}
+
+void BorealisDiskCleanupManager::OnDialogClosed() {
+  base::UmaHistogramBoolean(kHasAllocatedDiskHistogram, true);
 }
 
 void BorealisDiskCleanupManager::OnFreeDiskSpace(uint64_t disk_size_bytes) {
@@ -176,8 +178,11 @@ void BorealisDiskCleanupManager::OnDestroyDiskImage(
       (response->status() != vm_tools::concierge::DISK_STATUS_DESTROYED &&
        response->status() != vm_tools::concierge::DISK_STATUS_DOES_NOT_EXIST)) {
     LOG(ERROR) << "Failed to destroy Borealis disk image.";
+    base::UmaHistogramBoolean(kHasAllocatedDiskHistogram, true);
     return;
   }
+
+  base::UmaHistogramBoolean(kHasAllocatedDiskHistogram, false);
 
   auto* dlcservice_client = ash::DlcserviceClient::Get();
   CHECK(dlcservice_client);

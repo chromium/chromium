@@ -28,8 +28,8 @@ class Widget;
 namespace borealis {
 
 // Checks whether the primary user has an allocated Borealis disk image
-// upon login, records the Borealis.HasAllocatedDisk UMA metric, and prompts
-// the user to reclaim the unused disk space until the disk image is deleted.
+// upon login, prompts the user to reclaim the unused disk space, and records
+// the Borealis.HasAllocatedDisk UMA metric.
 class BorealisDiskCleanupManager {
  public:
   static constexpr char kCleanupNotificationId[] = "borealis_disk_cleanup";
@@ -57,6 +57,7 @@ class BorealisDiskCleanupManager {
       base::OnceClosure callback,
       std::optional<vm_tools::concierge::ListVmDisksResponse> response);
   void ShowCleanupDialog(uint64_t disk_size_bytes);
+  void OnDialogClosed();
   void OnFreeDiskSpace(uint64_t disk_size_bytes);
   void OnDestroyDiskImage(
       uint64_t disk_size_bytes,
