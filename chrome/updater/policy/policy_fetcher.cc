@@ -17,7 +17,6 @@
 #include "base/sequence_checker.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
-#include "base/time/default_clock.h"
 #include "base/time/time.h"
 #include "chrome/enterprise_companion/constants.h"
 #include "chrome/enterprise_companion/device_management_storage/dm_storage.h"
@@ -105,8 +104,8 @@ void OutOfProcessPolicyFetcher::FetchPolicies(
                  callback,
              bool enable_usage_stats) {
             enterprise_companion::ConnectAndLaunchServer(
-                base::DefaultClock::GetInstance(), connection_timeout,
-                enable_usage_stats, cohort_id, std::move(callback));
+                connection_timeout, enable_usage_stats, cohort_id,
+                std::move(callback));
           },
           connection_timeout_,
           persisted_data_->GetCohort(enterprise_companion::kCompanionAppId),
