@@ -5,13 +5,19 @@
 #ifndef UI_COMPOSITOR_PRESENTATION_TIME_RECORDER_H_
 #define UI_COMPOSITOR_PRESENTATION_TIME_RECORDER_H_
 
-#include <optional>
+#include <memory>
 
 #include "base/memory/raw_ptr.h"
 #include "base/time/time.h"
-#include "ui/compositor/compositor.h"
+#include "ui/compositor/compositor_export.h"
+
+namespace viz {
+class FrameTimingDetails;
+}  // namespace viz
 
 namespace ui {
+
+class Compositor;
 
 // PresentationTimeRecorder records the time between when an UI update is
 // requested, and the requested UI change has been presented to the user

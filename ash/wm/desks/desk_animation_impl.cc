@@ -13,6 +13,7 @@
 #include "base/functional/bind.h"
 #include "base/metrics/histogram_macros.h"
 #include "chromeos/utils/haptics_util.h"
+#include "ui/compositor/compositor.h"
 #include "ui/compositor/presentation_time_recorder.h"
 #include "ui/events/devices/haptic_touchpad_effects.h"
 #include "ui/views/controls/menu/menu_controller.h"

@@ -70,6 +70,7 @@
 #include "ui/base/ime/dummy_text_input_client.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/models/dialog_model.h"
+#include "ui/compositor/compositor.h"
 #include "ui/compositor/presentation_time_recorder.h"
 #include "ui/compositor/test/test_utils.h"
 #include "ui/decoration/shadow.h"
