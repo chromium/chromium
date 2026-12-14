@@ -45,6 +45,8 @@ chromium-metrics-reviews@google.com.
   <int value="2" label="MSBB enabled, with App and Extension sync"/>
 </enum>
 
+<!-- LINT.IfChange(UkmDataDroppedReason) -->
+
 <enum name="UkmDataDroppedReason">
   <int value="0" label="Not dropped"/>
   <int value="1" label="Recording disabled"/>
@@ -64,7 +66,10 @@ chromium-metrics-reviews@google.com.
   <int value="15"
       label="(Obsolete) Recording Disabled with UkmReduceAddEntryIPC
              experiment. Removed in 2026/12."/>
+  <int value="16" label="Max entries per source hit"/>
 </enum>
+
+<!-- LINT.ThenChange(//services/metrics/public/cpp/ukm_recorder_impl_utils.h:DroppedDataReason) -->
 
 <enum name="UkmEventNameHash">
   <summary>

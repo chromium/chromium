@@ -13,8 +13,7 @@ namespace ukm {
 
 // These values are persisted to logs. Entries should not be renumbered and
 // numeric values should never be reused.
-// Update tools/metrics/histograms/metadata/ukm/enums.xml when new entries are
-// added.
+// LINT.IfChange(DroppedDataReason)
 enum class DroppedDataReason {
   NOT_DROPPED = 0,
   RECORDING_DISABLED = 1,
@@ -34,9 +33,12 @@ enum class DroppedDataReason {
   EXTENSION_URL_INVALID = 14,
   // Not used anymore:
   // RECORDING_DISABLED_REDUCE_ADDENTRYIPC = 15,
+  // Captures dropped entries due to the per-source entry limit.
+  MAX_PER_SOURCE_HIT = 16,
   // Must stay one greater than the highest value above, retired ones included.
-  NUM_DROPPED_DATA_REASONS = 16
+  NUM_DROPPED_DATA_REASONS = 17
 };
+// LINT.ThenChange(/tools/metrics/histograms/metadata/ukm/enums.xml:UkmDataDroppedReason)
 
 void METRICS_EXPORT RecordDroppedEntry(uint64_t event_hash,
                                        DroppedDataReason reason);

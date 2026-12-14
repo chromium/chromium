@@ -259,6 +259,11 @@ void UkmRecorderImpl::SetWebDXFeaturesSamplingForTesting(int rate) {
   webdx_features_sampling_ = rate;
 }
 
+void UkmRecorderImpl::SetMaxEntriesPerSourceForTesting(
+    size_t max_entries_per_source) {
+  max_entries_per_source_ = max_entries_per_source;
+}
+
 bool UkmRecorderImpl::ShouldDropEntryForTesting(mojom::UkmEntry* entry) {
   return ShouldDropEntry(entry);
 }
@@ -370,6 +375,9 @@ void UkmRecorderImpl::PurgeDataBySourceIds(
   std::erase_if(events, [&](const auto& event) {
     return source_ids.count(event->source_id);
   });
+
+  absl::erase_if(recordings_.entry_counts_per_source,
+                 [&](const auto& kv) { return source_ids.contains(kv.first); });
 
   std::map<SourceId, BitSet>& webdx_features = recordings_.webdx_features;
   std::erase_if(webdx_features, [&](const auto& features) {
@@ -653,6 +661,7 @@ void UkmRecorderImpl::StoreRecordingsInReport(Report* report) {
 
   recordings_.source_counts.Reset();
   recordings_.entries.clear();
+  recordings_.entry_counts_per_source.clear();
   recordings_.webdx_features.clear();
   recordings_.event_aggregations.clear();
 
@@ -1067,6 +1076,9 @@ void UkmRecorderImpl::AddEntry(mojom::UkmEntryPtr entry) {
     return;
   }
 
+  // Observers are notified before the consent, sampling and limit checks below
+  // on purpose: they are documented to receive entries even when UKM recording
+  // is disabled (see UkmRecorderObserver).
   NotifyObserversWithNewEntry(*entry);
 
   if (ShouldDropEntry(entry.get()))
@@ -1099,11 +1111,25 @@ void UkmRecorderImpl::AddEntry(mojom::UkmEntryPtr entry) {
     return;
   }
 
+  // Keep a single source from exhausting the global entry budget. Only
+  // entries that are stored are counted, so entries dropped by sampling or by
+  // the global limit do not use up a source's budget.
+  auto source_it = recordings_.entry_counts_per_source.find(entry->source_id);
+  if (source_it != recordings_.entry_counts_per_source.end() &&
+      source_it->second >= max_entries_per_source_) {
+    RecordDroppedEntry(entry->event_hash,
+                       DroppedDataReason::MAX_PER_SOURCE_HIT);
+    event_aggregate.dropped_due_to_limits++;
+    return;
+  }
+
   if (recordings_.entries.size() >= max_entries_) {
     RecordDroppedEntry(entry->event_hash, DroppedDataReason::MAX_HIT);
     event_aggregate.dropped_due_to_limits++;
     return;
   }
+
+  recordings_.entry_counts_per_source[entry->source_id]++;
 
   // Log a corresponding entry to UMA so we get a per-event breakdown of UKM
   // entry counts.
