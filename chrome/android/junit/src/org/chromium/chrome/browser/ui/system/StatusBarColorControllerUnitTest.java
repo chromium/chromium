@@ -34,6 +34,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.annotation.Config;
 
 import org.chromium.base.supplier.MonotonicObservableSupplier;
@@ -72,7 +73,8 @@ import org.chromium.ui.util.ColorUtils;
 /* Unit tests for StatusBarColorController behavior. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class StatusBarColorControllerUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Rule
     public ActivityScenarioRule<TestActivity> mActivityScenarioRule =
@@ -433,8 +435,8 @@ public class StatusBarColorControllerUnitTest {
 
     @Test
     public void testOnSSLStateUpdatedRecomputesStatusBarColorOnTablet() {
-        when(mStatusBarColorProvider.getBaseStatusBarColor(mNtpTab)).thenReturn(Color.BLUE);
         initialize(/* isTablet= */ true, /* isInDesktopWindow= */ false);
+        when(mStatusBarColorProvider.getBaseStatusBarColor(mNtpTab)).thenReturn(Color.BLUE);
         mActivityTabProvider.setForTesting(mNtpTab);
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
 
