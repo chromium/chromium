@@ -4165,6 +4165,41 @@ void Node::ParentSlotChanged() {
   FlatTreeParentChanged();
 }
 
+namespace {
+
+bool NeedsSubtreeRecalcForFlatTreeParentChange(const ComputedStyle& child_style,
+                                               const Element& new_parent) {
+  const ComputedStyle& parent_style = new_parent.ComputedStyleRef();
+  switch (child_style.Display()) {
+    case EDisplay::kContents:
+      // display:contents generates no box, so parent blockification,
+      // inlinification, z-index, and drawable-canvas flags pass through to
+      // descendants.
+      return child_style.IsInBlockifyingDisplay() !=
+                 parent_style.BlockifiesChildren() ||
+             child_style.IsInInlinifyingDisplay() !=
+                 parent_style.InlinifiesChildren() ||
+             child_style.IsInZIndexAllowingDisplay() !=
+                 parent_style.AllowsZIndexOnChildren() ||
+             child_style.IsContentDrawableCanvasChild() !=
+                 (parent_style.Display() == EDisplay::kContents &&
+                  parent_style.IsContentDrawableCanvasChild());
+    case EDisplay::kInline:
+    case EDisplay::kInlineListItem:
+      // Inline flow boxes recursively inlinify in-flow descendants, unlike
+      // atomic inlines (e.g. inline-block); see
+      // ComputedStyle::InlinifiesChildren().
+      return child_style.IsInInlinifyingDisplay() !=
+             parent_style.InlinifiesChildren();
+    default:
+      // Other display types create their own box, so parent display flags do
+      // not affect descendants.
+      return false;
+  }
+}
+
+}  // namespace
+
 void Node::FlatTreeParentChanged() {
   DCHECK(isConnected());
   if (Element* element = DynamicTo<Element>(this)) {
@@ -4202,8 +4237,12 @@ void Node::FlatTreeParentChanged() {
     // subtree may have styles changed via e.g. selector matching changes or
     // @container query changes. Also, DynamicRestyleFlags potentially need
     // updating, which happens during style recalc.
-    StyleChangeType change_type =
-        IsInAtomicMoveSubtree() ? kSubtreeStyleChange : kLocalStyleChange;
+    StyleChangeType change_type = kLocalStyleChange;
+    if (IsInAtomicMoveSubtree() ||
+        (style && NeedsSubtreeRecalcForFlatTreeParentChange(
+                      *style, *GetStyleRecalcParent()))) {
+      change_type = kSubtreeStyleChange;
+    }
     SetNeedsStyleRecalc(change_type, StyleChangeReasonForTracing::Create(
                                          style_change_reason::kFlatTreeChange));
     // We also need to force a layout tree re-attach since the layout tree
