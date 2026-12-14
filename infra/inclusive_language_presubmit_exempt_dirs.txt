@@ -619,7 +619,6 @@ third_party/rust/chromium_crates_io/vendor/base64-v0_23
 third_party/rust/chromium_crates_io/vendor/bit-set-v0_11
 third_party/rust/chromium_crates_io/vendor/brotli-decompressor-v6
 third_party/rust/chromium_crates_io/vendor/byteorder-v1/.github/workflows
-third_party/rust/chromium_crates_io/vendor/clap_builder-v4/src
 third_party/rust/chromium_crates_io/vendor/codespan-reporting-v0_13
 third_party/rust/chromium_crates_io/vendor/codespan-reporting-v0_13/examples
 third_party/rust/chromium_crates_io/vendor/const_format-v0_2/src/macros
