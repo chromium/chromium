@@ -287,6 +287,10 @@ declare namespace chrome {
     // Called when a user requests translation via the webui toolbar.
     function onTranslationRequested(): void;
 
+    // Requests whether the active tab can currently be manually translated.
+    // The result is returned via onCanTranslateChanged().
+    function requestCanTranslate(): void;
+
     // Called when a user requests to send feedback via the webui toolbar.
     function onSendFeedback(): void;
 
@@ -434,6 +438,10 @@ declare namespace chrome {
     // Called when the translation state of the content changes. The new state
     // can be read from isContentTranslated and translationState.
     function onTranslationStateChanged(): void;
+
+    // Called with the response of requestCanTranslate() indicating whether the
+    // active tab can currently be manually translated.
+    function onCanTranslateChanged(canTranslate: boolean): void;
 
     // Read Aloud state should be updated if the lock screen state changes.
     function onLockScreen(): void;

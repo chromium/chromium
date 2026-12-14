@@ -318,4 +318,39 @@ suite('GroupedActionMenuElement', () => {
     buttons[0]!.click();
     await whenFired;
   });
+
+  test('disabled item reflects state and ignores clicks', async () => {
+    stubAnimationFrame();
+    const makeGroups = (disabled: boolean) => [{
+      items: [
+        {
+          title: 'Action 1',
+          data: undefined,
+          itemType: SettingsItemType.ACTION,
+          eventName: ToolbarEvent.TRANSLATION_REQUESTED,
+          disabled,
+        },
+      ],
+    }];
+
+    menu.menuGroups = makeGroups(/*disabled=*/ true);
+    await microtasksFinished();
+    menu.open(document.body);
+    await microtasksFinished();
+
+    const buttons = getItemsInMenu(menu.$.lazyMenu);
+    assertEquals(1, buttons.length);
+    assertTrue(buttons[0]!.disabled);
+
+    let fired = false;
+    menu.addEventListener(
+        ToolbarEvent.TRANSLATION_REQUESTED, () => fired = true);
+    buttons[0]!.click();
+    assertFalse(fired);
+    assertTrue(menu.$.lazyMenu.get().open);
+
+    menu.menuGroups = makeGroups(/*disabled=*/ false);
+    await microtasksFinished();
+    assertFalse(buttons[0]!.disabled);
+  });
 });

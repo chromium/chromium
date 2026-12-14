@@ -126,6 +126,7 @@ export class ReadAnythingToolbarElement extends ReadAnythingToolbarElementBase {
       webUiOwner: {type: Number},
       isImmersiveMode: {type: Boolean},
       isReadAnythingPinned: {type: Boolean},
+      canTranslate: {type: Boolean},
       isLineFocusShowing: {type: Boolean},
       lineFocusStyle: {type: Object},
       lineFocusEnabled: {type: Boolean},
@@ -152,6 +153,7 @@ export class ReadAnythingToolbarElement extends ReadAnythingToolbarElementBase {
   // This is set from the parent element via one way data binding.
   accessor isReadAloudPlayable: boolean = false;
   accessor isReadAnythingPinned: boolean = false;
+  accessor canTranslate: boolean = false;
   accessor localeToDisplayName: {[lang: string]: string} = {};
   accessor previewVoicePlaying: SpeechSynthesisVoice|null = null;
   // Current user settings, owned by the app and passed down to the menus.

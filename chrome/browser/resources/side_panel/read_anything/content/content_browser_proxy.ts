@@ -27,6 +27,7 @@ export interface ContentBrowserProxy {
   // Incoming events (C++ -> TypeScript):
 
   onAnchorsReadyForReadability: ChromeEvent<() => void>;
+  onCanTranslateChanged: ChromeEvent<(canTranslate: boolean) => void>;
   onImageDownloaded: ChromeEvent<(nodeId: number) => void>;
   onNodeWillBeDeleted: ChromeEvent<(nodeId: number) => void>;
   onMainFrameSameDocumentNavigation: ChromeEvent<(url: string) => void>;
@@ -99,10 +100,12 @@ export interface ContentBrowserProxy {
       focusOffset: number): void;
   onScroll(scrollingOnSelection: boolean): void;
   onSendFeedback(): void;
+  requestCanTranslate(): void;
 }
 
 export class ContentBrowserProxyImpl implements ContentBrowserProxy {
   onAnchorsReadyForReadability = new EventForwarder<() => void>();
+  onCanTranslateChanged = new EventForwarder<(canTranslate: boolean) => void>();
   onImageDownloaded = new EventForwarder<(nodeId: number) => void>();
   onNodeWillBeDeleted = new EventForwarder<(nodeId: number) => void>();
   onMainFrameSameDocumentNavigation =
@@ -119,6 +122,10 @@ export class ContentBrowserProxyImpl implements ContentBrowserProxy {
   constructor() {
     chrome.readingMode.onAnchorsReadyForReadability = () => {
       this.onAnchorsReadyForReadability.forward();
+    };
+
+    chrome.readingMode.onCanTranslateChanged = (canTranslate: boolean) => {
+      this.onCanTranslateChanged.forward(canTranslate);
     };
 
     chrome.readingMode.onImageDownloaded = (nodeId: number) => {
@@ -367,6 +374,10 @@ export class ContentBrowserProxyImpl implements ContentBrowserProxy {
 
   onSendFeedback(): void {
     chrome.readingMode.onSendFeedback();
+  }
+
+  requestCanTranslate(): void {
+    chrome.readingMode.requestCanTranslate();
   }
 
   static getInstance(): ContentBrowserProxy {

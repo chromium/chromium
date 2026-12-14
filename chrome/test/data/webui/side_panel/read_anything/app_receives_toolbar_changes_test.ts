@@ -884,6 +884,57 @@ suite('AppReceivesToolbarChanges', () => {
     assertFalse(app.$.toolbar.isReadAnythingPinned);
   });
 
+  test('onCanTranslateChanged updates toolbar canTranslate', async () => {
+    assertFalse(app.$.toolbar.canTranslate);
+
+    contentBrowserProxy.onCanTranslateChanged.callListeners(true);
+    await microtasksFinished();
+    assertTrue(app.$.toolbar.canTranslate);
+
+    contentBrowserProxy.onCanTranslateChanged.callListeners(false);
+    await microtasksFinished();
+    assertFalse(app.$.toolbar.canTranslate);
+  });
+
+  test('opening settings requests canTranslate when flags enabled', () => {
+    visualBrowserProxy.readAnythingImprovedUiEnabled = false;
+    visualBrowserProxy.translationEnabled = true;
+    emitEvent(app, ToolbarEvent.SETTINGS_OPENED);
+    assertEquals(0, contentBrowserProxy.getCallCount('requestCanTranslate'));
+
+    visualBrowserProxy.readAnythingImprovedUiEnabled = true;
+    visualBrowserProxy.translationEnabled = false;
+    emitEvent(app, ToolbarEvent.SETTINGS_OPENED);
+    assertEquals(0, contentBrowserProxy.getCallCount('requestCanTranslate'));
+
+    visualBrowserProxy.translationEnabled = true;
+    emitEvent(app, ToolbarEvent.SETTINGS_OPENED);
+    assertEquals(1, contentBrowserProxy.getCallCount('requestCanTranslate'));
+  });
+
+  test('connect requests canTranslate only when flags enabled', async () => {
+    // Default setup() has both flags disabled.
+    assertEquals(0, contentBrowserProxy.getCallCount('requestCanTranslate'));
+
+    await setupApp({
+      readAnythingImprovedUiEnabled: false,
+      translationEnabled: true,
+    });
+    assertEquals(0, contentBrowserProxy.getCallCount('requestCanTranslate'));
+
+    await setupApp({
+      readAnythingImprovedUiEnabled: true,
+      translationEnabled: false,
+    });
+    assertEquals(0, contentBrowserProxy.getCallCount('requestCanTranslate'));
+
+    await setupApp({
+      readAnythingImprovedUiEnabled: true,
+      translationEnabled: true,
+    });
+    assertEquals(1, contentBrowserProxy.getCallCount('requestCanTranslate'));
+  });
+
   test('languageChanged updates page language on toolbar', async () => {
     audioBrowserProxy.baseLanguageForSpeech = 'fr';
 
@@ -1265,6 +1316,8 @@ suite('AppReceivesToolbarChanges', () => {
 
     test('translation requested', async () => {
       visualBrowserProxy.translationEnabled = true;
+      contentBrowserProxy.onCanTranslateChanged.callListeners(true);
+      await microtasksFinished();
       emitEvent(app, ToolbarEvent.TRANSLATION_REQUESTED);
 
       assertEquals(
@@ -1274,8 +1327,29 @@ suite('AppReceivesToolbarChanges', () => {
           await metrics.whenCalled('recordSettingsAction'));
     });
 
-    test('translation requested ignored when flag disabled', () => {
+    test(
+        'translation requested ignored when canTranslate is false',
+        async () => {
+          visualBrowserProxy.translationEnabled = true;
+          emitEvent(app, ToolbarEvent.TRANSLATION_REQUESTED);
+          assertEquals(
+              0, visualBrowserProxy.getCallCount('onTranslationRequested'));
+          assertEquals(0, metrics.getCallCount('recordSettingsAction'));
+
+          contentBrowserProxy.onCanTranslateChanged.callListeners(true);
+          await microtasksFinished();
+          contentBrowserProxy.onCanTranslateChanged.callListeners(false);
+          await microtasksFinished();
+          emitEvent(app, ToolbarEvent.TRANSLATION_REQUESTED);
+          assertEquals(
+              0, visualBrowserProxy.getCallCount('onTranslationRequested'));
+          assertEquals(0, metrics.getCallCount('recordSettingsAction'));
+        });
+
+    test('translation requested ignored when flag disabled', async () => {
       visualBrowserProxy.translationEnabled = false;
+      contentBrowserProxy.onCanTranslateChanged.callListeners(true);
+      await microtasksFinished();
       emitEvent(app, ToolbarEvent.TRANSLATION_REQUESTED);
 
       assertEquals(

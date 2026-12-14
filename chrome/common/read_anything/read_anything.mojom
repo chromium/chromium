@@ -195,8 +195,18 @@ interface UntrustedPageHandler {
   OnLinksEnabledChanged(bool enabled);
 
   // Informs the browser controller that the user requested translation
-  // via the webui toolbar.
+  // via the webui toolbar. Calling this when
+  // features::kReadAnythingTranslation is disabled is treated as a bad message
+  // (renderer kill).
   OnTranslationRequested();
+
+  // Queries whether the active tab can currently be manually translated
+  // (translate::TranslateManager::CanManuallyTranslate()). Queried on demand
+  // rather than sent on page load because language detection finishes
+  // asynchronously after page load. Calling this when
+  // features::kReadAnythingTranslation is disabled is treated as a bad message
+  // (renderer kill).
+  CanManuallyTranslate() => (bool can_translate);
 
   // Informs the browser controller that the user requested to send feedback
   // via the webui toolbar, opening the Chrome feedback dialog pre-configured to

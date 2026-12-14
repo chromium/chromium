@@ -118,6 +118,7 @@ export class AppElement extends AppElementBase implements SpeechListener,
       lineFocusMovement_: {type: Number},
       hasValidSelection_: {type: Boolean},
       isReadAnythingPinned_: {type: Boolean},
+      canTranslate_: {type: Boolean},
       isHidingContentForTranslation_: {type: Boolean},
       isAiPlaybackActive_: {type: Boolean},
       aiFeedbackState_: {type: String},
@@ -134,6 +135,7 @@ export class AppElement extends AppElementBase implements SpeechListener,
 
   protected accessor hasValidSelection_: boolean = false;
   protected accessor isReadAnythingPinned_: boolean = false;
+  protected accessor canTranslate_: boolean = false;
   protected accessor isAiPlaybackActive_: boolean = false;
   protected accessor aiFeedbackState_: AiFeedbackState = AiFeedbackState.NONE;
   protected accessor showAiFeedbackDialog_: boolean = false;
@@ -327,6 +329,10 @@ export class AppElement extends AppElementBase implements SpeechListener,
       this.selectionController_.onTranslationStateChanged(
           this.getSelection(), this.$.container);
     });
+    this.contentBrowserProxy_.onCanTranslateChanged.addListener(
+        (canTranslate: boolean) => {
+          this.canTranslate_ = canTranslate;
+        });
     this.contentBrowserProxy_.updateContent.addListener(
         this.updateContent.bind(this));
     this.contentBrowserProxy_.showLoading.addListener(
@@ -343,6 +349,11 @@ export class AppElement extends AppElementBase implements SpeechListener,
         this.languageChanged.bind(this));
     this.audioBrowserProxy_.setPlayOnOpen.addListener(
         this.setPlayOnOpen.bind(this));
+
+    if (this.visualBrowserProxy_.isReadAnythingImprovedUiEnabled() &&
+        this.visualBrowserProxy_.isReadAnythingTranslationEnabled()) {
+      this.contentBrowserProxy_.requestCanTranslate();
+    }
   }
 
   override disconnectedCallback() {
@@ -396,6 +407,10 @@ export class AppElement extends AppElementBase implements SpeechListener,
   protected onSettingsOpened_() {
     if (this.$.settingsOverlay) {
       this.$.settingsOverlay.style.display = 'block';
+    }
+    if (this.visualBrowserProxy_.isReadAnythingImprovedUiEnabled() &&
+        this.visualBrowserProxy_.isReadAnythingTranslationEnabled()) {
+      this.contentBrowserProxy_.requestCanTranslate();
     }
   }
 
@@ -858,7 +873,8 @@ export class AppElement extends AppElementBase implements SpeechListener,
   }
 
   protected onTranslationRequested_() {
-    if (this.visualBrowserProxy_.isReadAnythingTranslationEnabled()) {
+    if (this.visualBrowserProxy_.isReadAnythingTranslationEnabled() &&
+        this.canTranslate_) {
       this.logger_.logSettingsAction(
           ReadAnythingSettingsAction.TRANSLATE_ACTION);
       this.visualBrowserProxy_.onTranslationRequested();

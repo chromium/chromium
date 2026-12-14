@@ -9,6 +9,7 @@ import {TestBrowserProxy} from 'chrome-untrusted://webui-test/test_browser_proxy
 export class TestContentBrowserProxy extends TestBrowserProxy implements
     ContentBrowserProxy {
   onAnchorsReadyForReadability = new FakeChromeEvent();
+  onCanTranslateChanged = new FakeChromeEvent();
   onNodeWillBeDeleted = new FakeChromeEvent();
   onImageDownloaded = new FakeChromeEvent();
   onMainFrameSameDocumentNavigation = new FakeChromeEvent();
@@ -113,6 +114,7 @@ export class TestContentBrowserProxy extends TestBrowserProxy implements
       'onLinkClicked',
       'onRenderedTextBlocksAvailable',
       'onSendFeedback',
+      'requestCanTranslate',
     ]);
   }
 
@@ -357,5 +359,9 @@ export class TestContentBrowserProxy extends TestBrowserProxy implements
 
   onSendFeedback(): void {
     this.methodCalled('onSendFeedback');
+  }
+
+  requestCanTranslate(): void {
+    this.methodCalled('requestCanTranslate');
   }
 }

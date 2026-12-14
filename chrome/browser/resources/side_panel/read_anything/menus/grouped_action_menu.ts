@@ -91,6 +91,9 @@ export class GroupedActionMenuElement extends GroupedActionMenuElementBase {
     assert(group);
     const menuItem = group.items[itemIndex];
     assert(menuItem);
+    if (menuItem.disabled) {
+      return;
+    }
     const eventName = menuItem.eventName || group.eventName;
     assert(
         eventName,

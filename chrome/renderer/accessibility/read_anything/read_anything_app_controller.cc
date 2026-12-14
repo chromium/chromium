@@ -18,6 +18,7 @@
 #include "base/check_deref.h"
 #include "base/containers/fixed_flat_map.h"
 #include "base/feature_list.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/i18n/language_tag.h"
 #include "base/i18n/tag_converters.h"
@@ -1469,6 +1470,8 @@ gin::ObjectTemplateBuilder ReadAnythingAppController::GetObjectTemplateBuilder(
           "onLinksEnabledToggled")
       .SetMethod<&ReadAnythingAppController::OnTranslationRequested>(
           "onTranslationRequested")
+      .SetMethod<&ReadAnythingAppController::RequestCanTranslate>(
+          "requestCanTranslate")
       .SetMethod<&ReadAnythingAppController::OnSendFeedback>("onSendFeedback")
       .SetMethod<&ReadAnythingAppController::OnScroll>("onScroll")
       .SetMethod<&ReadAnythingAppController::OnLinkClicked>("onLinkClicked")
@@ -2282,6 +2285,21 @@ void ReadAnythingAppController::OnTranslationRequested() {
     return;
   }
   page_handler_->OnTranslationRequested();
+}
+
+void ReadAnythingAppController::RequestCanTranslate() {
+  if (!IsReadAnythingTranslationEnabled()) {
+    return;
+  }
+  page_handler_->CanManuallyTranslate(
+      base::BindOnce(&ReadAnythingAppController::OnCanTranslateReceived,
+                     weak_ptr_factory_.GetWeakPtr()));
+}
+
+void ReadAnythingAppController::OnCanTranslateReceived(bool can_translate) {
+  CHECK(IsReadAnythingTranslationEnabled());
+  ExecuteJavaScript("chrome.readingMode.onCanTranslateChanged?.(" +
+                    base::ToString(can_translate) + ");");
 }
 
 void ReadAnythingAppController::OnSendFeedback() {

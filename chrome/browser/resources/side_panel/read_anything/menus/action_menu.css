@@ -64,6 +64,10 @@
   padding-block: 4px;
 }
 
+.dropdown-item[disabled] {
+  cursor: default;
+}
+
 cr-icon {
   --icon-size: 20px;
   height: var(--icon-size);
@@ -121,5 +125,9 @@ cr-action-menu[non-modal]::part(dialog),
   .dropdown-item,
   .toggle-row {
     color: LinkText;
+  }
+
+  .dropdown-item[disabled] {
+    color: GrayText;
   }
 }

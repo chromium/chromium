@@ -752,6 +752,18 @@ void ReadAnythingUntrustedPageHandler::OnTranslationRequested() {
                                      /*triggered_from_menu=*/true);
 }
 
+void ReadAnythingUntrustedPageHandler::CanManuallyTranslate(
+    CanManuallyTranslateCallback callback) {
+  if (!features::IsReadAnythingTranslationEnabled()) {
+    receiver_.ReportBadMessage("Translate entry point not enabled");
+    return;
+  }
+
+  translate::TranslateManager* translate_manager = GetTranslateManager();
+  std::move(callback).Run(translate_manager &&
+                          translate_manager->CanManuallyTranslate());
+}
+
 void ReadAnythingUntrustedPageHandler::OnSendFeedback() {
   if (!features::IsReadAnythingSendFeedbackEnabled()) {
     receiver_.ReportBadMessage("Send feedback entry point not enabled");

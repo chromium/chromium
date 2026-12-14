@@ -212,6 +212,7 @@ class ReadAnythingAppController
   void OnFontSizeReset();
   void OnLinksEnabledToggled();
   void OnTranslationRequested();
+  void RequestCanTranslate();
   void OnSendFeedback();
   void OnImagesEnabledToggled();
   int LetterSpacing() const;
@@ -432,6 +433,9 @@ class ReadAnythingAppController
   // Updates the model's translation state and notifies the WebUI if it
   // changed.
   void SetTranslationState(ReadAnythingAppModel::TranslationState state);
+
+  // Handles the browser's reply to a CanManuallyTranslate() query.
+  void OnCanTranslateReceived(bool can_translate);
 
   // Returns true if a draw occurred.
   bool PostProcessSelection();

@@ -34,7 +34,7 @@ export function getHtml(this: GroupedActionMenuElement) {
           ${group.items.map((item, itemIndex) => html`
             <button id="${this.getItemId_(groupIndex, itemIndex)}"
                 class="dropdown-item" style="${item.style || nothing}"
-                role="${this.getItemRole_(item)}"
+                role="${this.getItemRole_(item)}" ?disabled="${!!item.disabled}"
                 title="${item.ariaLabel || item.title}"
                 aria-label="${item.ariaLabel || item.title}"
                 aria-checked="${this.getItemAriaChecked_(group, item)}"

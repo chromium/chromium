@@ -239,5 +239,27 @@ suite('LineFocusMenuElement', () => {
 
       assertFalse(lineFocusMenu.$.menu.$.lazyMenu.get().open);
     });
+
+    test(
+        'canTranslate prop updates translate item disabled state', async () => {
+          await createLineFocusMenu({
+            readAnythingImprovedUiEnabled: true,
+            translationEnabled: true,
+          });
+
+          assertFalse(lineFocusMenu.canTranslate);
+          assertEquals(
+              true, lineFocusMenu.$.menu.menuGroups[0]!.items[0]!.disabled);
+
+          lineFocusMenu.canTranslate = true;
+          await microtasksFinished();
+          assertEquals(
+              false, lineFocusMenu.$.menu.menuGroups[0]!.items[0]!.disabled);
+
+          lineFocusMenu.canTranslate = false;
+          await microtasksFinished();
+          assertEquals(
+              true, lineFocusMenu.$.menu.menuGroups[0]!.items[0]!.disabled);
+        });
   });
 });

@@ -130,6 +130,7 @@ export function getHtml(this: ReadAnythingToolbarElement) {
       .nonModal="${true}" .lineFocusStyle="${this.lineFocusStyle}"
       .lineFocusEnabled="${this.lineFocusEnabled}"
       .lineFocusMovement="${this.lineFocusMovement}"
+      .canTranslate="${this.canTranslate}"
       @close-all-menus="${this.onCloseAllMenus_}">
   </line-focus-menu>
   <appearance-menu id="appearanceMenu" class="settings-submenu" non-modal

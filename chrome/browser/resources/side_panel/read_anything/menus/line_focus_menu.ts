@@ -48,6 +48,7 @@ export class LineFocusMenuElement extends LineFocusMenuElementBase implements
       lineFocusStyle: {type: Object},
       lineFocusEnabled: {type: Boolean},
       lineFocusMovement: {type: Number},
+      canTranslate: {type: Boolean},
       groups_: {type: Array},
     };
   }
@@ -56,6 +57,7 @@ export class LineFocusMenuElement extends LineFocusMenuElementBase implements
   accessor lineFocusStyle: LineFocusStyle|null = null;
   accessor lineFocusEnabled: boolean = false;
   accessor lineFocusMovement: LineFocusMovement|null = null;
+  accessor canTranslate: boolean = false;
 
   proxy: Object|undefined;
 
@@ -112,6 +114,7 @@ export class LineFocusMenuElement extends LineFocusMenuElementBase implements
           data: undefined,
           itemType: SettingsItemType.ACTION,
           eventName: ToolbarEvent.TRANSLATION_REQUESTED,
+          disabled: !this.canTranslate,
         },
       ],
     };
@@ -162,7 +165,8 @@ export class LineFocusMenuElement extends LineFocusMenuElementBase implements
 
     if (changedProperties.has('lineFocusEnabled') ||
         changedProperties.has('lineFocusStyle') ||
-        changedProperties.has('lineFocusMovement')) {
+        changedProperties.has('lineFocusMovement') ||
+        changedProperties.has('canTranslate')) {
       this.computeGroups_();
     }
   }

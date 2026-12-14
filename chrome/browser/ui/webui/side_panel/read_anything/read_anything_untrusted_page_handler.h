@@ -211,6 +211,7 @@ class ReadAnythingUntrustedPageHandler :
   void OnFontSizeChange(double font_size) override;
   void OnLinksEnabledChanged(bool enabled) override;
   void OnTranslationRequested() override;
+  void CanManuallyTranslate(CanManuallyTranslateCallback callback) override;
   void OnSendFeedback() override;
   void OnImagesEnabledChanged(bool enabled) override;
   void OnColorChange(read_anything::mojom::Colors color) override;

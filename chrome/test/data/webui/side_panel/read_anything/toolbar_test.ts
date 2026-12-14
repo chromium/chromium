@@ -421,6 +421,18 @@ suite('Toolbar', () => {
       assertFalse(settingsMenu.isSpeechActive);
     });
 
+    test('canTranslate is passed to line focus menu', async () => {
+      assertFalse(toolbar.$.lineFocusMenu.canTranslate);
+
+      toolbar.canTranslate = true;
+      await microtasksFinished();
+      assertTrue(toolbar.$.lineFocusMenu.canTranslate);
+
+      toolbar.canTranslate = false;
+      await microtasksFinished();
+      assertFalse(toolbar.$.lineFocusMenu.canTranslate);
+    });
+
     test('opens submenus on click', () => {
       const targetItem = getMenuItem(SettingsOption.FONT);
       assertTrue(!!targetItem);

@@ -15,6 +15,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "build/build_config.h"
@@ -119,6 +120,10 @@ class MockReadAnythingUntrustedPageHandler
   MOCK_METHOD(void, OnFontSizeChange, (double font_size), (override));
   MOCK_METHOD(void, OnLinksEnabledChanged, (bool enabled), (override));
   MOCK_METHOD(void, OnTranslationRequested, (), (override));
+  MOCK_METHOD(void,
+              CanManuallyTranslate,
+              (CanManuallyTranslateCallback callback),
+              (override));
   MOCK_METHOD(void, OnSendFeedback, (), (override));
   MOCK_METHOD(void, OnImagesEnabledChanged, (bool enabled), (override));
   MOCK_METHOD(void, OnSpeechRateChange, (double rate), (override));
@@ -954,6 +959,44 @@ TEST_F(ReadAnythingAppControllerTest,
   EXPECT_TRUE(ExecuteJavaScriptAndReturnIntValue(
       u"isContentTranslatedInCallback", &is_content_translated));
   EXPECT_EQ(0, is_content_translated);
+}
+
+TEST_F(ReadAnythingAppControllerTest,
+       RequestCanTranslate_ExecutesOnCanTranslateChanged) {
+  EnableReadAnythingTranslation();
+  ExecuteJavaScriptForTests(
+      "var onCanTranslateChangedCalledCount = 0;"
+      "var lastCanTranslateArg = -1;"
+      "chrome.readingMode.onCanTranslateChanged = (canTranslate) => {"
+      "  onCanTranslateChangedCalledCount++;"
+      "  lastCanTranslateArg = canTranslate ? 1 : 0;"
+      "};");
+  int called_count = 0;
+  int last_arg = -1;
+
+  EXPECT_CALL(page_handler_, CanManuallyTranslate)
+      .WillOnce(base::test::RunOnceCallback<0>(true));
+  controller().RequestCanTranslate();
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return ExecuteJavaScriptAndReturnIntValue(
+               u"onCanTranslateChangedCalledCount", &called_count) &&
+           called_count == 1;
+  }));
+  EXPECT_TRUE(
+      ExecuteJavaScriptAndReturnIntValue(u"lastCanTranslateArg", &last_arg));
+  EXPECT_EQ(1, last_arg);
+
+  EXPECT_CALL(page_handler_, CanManuallyTranslate)
+      .WillOnce(base::test::RunOnceCallback<0>(false));
+  controller().RequestCanTranslate();
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return ExecuteJavaScriptAndReturnIntValue(
+               u"onCanTranslateChangedCalledCount", &called_count) &&
+           called_count == 2;
+  }));
+  EXPECT_TRUE(
+      ExecuteJavaScriptAndReturnIntValue(u"lastCanTranslateArg", &last_arg));
+  EXPECT_EQ(0, last_arg);
 }
 
 TEST_F(ReadAnythingAppControllerTest,

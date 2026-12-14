@@ -18,6 +18,7 @@
 #include "base/containers/flat_map.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/functional/function_ref.h"
 #include "base/i18n/language_tag.h"
 #include "base/memory/scoped_refptr.h"
@@ -90,6 +91,7 @@
 #include "components/translate/core/common/translate_features.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_widget_host_view.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/common/result_codes.h"
 #include "content/public/test/browser_test.h"
@@ -119,6 +121,7 @@
 #include "ui/base/clipboard/clipboard_sequence_number_token.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "url/gurl.h"
+#include "url/url_constants.h"
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/speech/extension_api/tts_engine_extension_api.h"
 #include "chrome/browser/ui/webui/side_panel/read_anything/chrome_os_extension_wrapper.h"
@@ -2380,6 +2383,12 @@ class ReadAnythingUntrustedPageHandlerTranslateEntryPointTest
     handler_remote_.FlushForTesting();
   }
 
+  bool QueryCanManuallyTranslate() {
+    base::test::TestFuture<bool> future;
+    handler_remote_->CanManuallyTranslate(future.GetCallback());
+    return future.Get();
+  }
+
  private:
   testing::NiceMock<policy::MockConfigurationPolicyProvider> policy_provider_;
 };
@@ -2462,6 +2471,82 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTranslateEntryPointTest,
   EXPECT_TRUE(!controller || !controller->GetTranslateBubble());
 }
 
+IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTranslateEntryPointTest,
+                       CanManuallyTranslate_ReturnsTrueOnTranslatablePage) {
+  NavigateAndWaitForLanguage(embedded_test_server()->GetURL("/simple.html"));
+  handler_ = CreateHandler();
+
+  EXPECT_TRUE(QueryCanManuallyTranslate());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ReadAnythingUntrustedPageHandlerTranslateEntryPointTest,
+    CanManuallyTranslate_ReflectsTranslateEnabledPolicyAndUnset) {
+  NavigateAndWaitForLanguage(embedded_test_server()->GetURL("/simple.html"));
+  handler_ = CreateHandler();
+
+  EXPECT_TRUE(QueryCanManuallyTranslate());
+
+  // Unmanaged user preference false does not block manual translation.
+  browser()->GetProfile()->GetPrefs()->SetBoolean(
+      translate::prefs::kOfferTranslateEnabled, false);
+  EXPECT_TRUE(QueryCanManuallyTranslate());
+
+  // Mandatory TranslateEnabled=false disables manual translation.
+  SetTranslateEnabledPolicy(false);
+  EXPECT_FALSE(QueryCanManuallyTranslate());
+
+  // Mandatory TranslateEnabled=true re-enables manual translation.
+  SetTranslateEnabledPolicy(true);
+  EXPECT_TRUE(QueryCanManuallyTranslate());
+
+  // Disabling via policy and then unsetting it while the unmanaged user pref
+  // remains false restores manual translation.
+  SetTranslateEnabledPolicy(false);
+  EXPECT_FALSE(QueryCanManuallyTranslate());
+  ClearPolicies();
+  EXPECT_TRUE(QueryCanManuallyTranslate());
+}
+
+IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTranslateEntryPointTest,
+                       CanManuallyTranslate_UpdatesAcrossNavigation) {
+  ASSERT_TRUE(
+      ui_test_utils::NavigateToURL(browser(), GURL("chrome://version")));
+  handler_ = CreateHandler();
+
+  EXPECT_FALSE(QueryCanManuallyTranslate());
+
+  NavigateAndWaitForLanguage(embedded_test_server()->GetURL("/simple.html"));
+  EXPECT_TRUE(QueryCanManuallyTranslate());
+
+  ASSERT_TRUE(
+      ui_test_utils::NavigateToURL(browser(), GURL("chrome://version")));
+  EXPECT_FALSE(QueryCanManuallyTranslate());
+}
+
+IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTranslateEntryPointTest,
+                       CanManuallyTranslate_ReturnsFalseAfterTabDiscarded) {
+  NavigateAndWaitForLanguage(embedded_test_server()->GetURL("/simple.html"));
+  tabs::TabInterface* tab = browser()->GetActiveTabInterface();
+  handler_ = CreateHandler();
+  EXPECT_TRUE(QueryCanManuallyTranslate());
+
+  // Switch away from the tab so it can be discarded.
+  ui_test_utils::NavigateToURLWithDisposition(
+      browser(), GURL(url::kAboutBlankURL),
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+  ASSERT_NE(browser()->GetActiveTabInterface(), tab);
+
+  std::unique_ptr<content::WebContents> new_contents =
+      content::WebContents::Create(
+          content::WebContents::CreateParams(browser()->GetProfile()));
+  browser()->tab_strip_model()->DiscardWebContents(tab->GetContents(),
+                                                   std::move(new_contents));
+
+  EXPECT_FALSE(QueryCanManuallyTranslate());
+}
+
 class ReadAnythingUntrustedPageHandlerTranslateEntryPointDisabledTest
     : public ReadAnythingUntrustedPageHandlerTranslateEntryPointTest {
  public:
@@ -2484,6 +2569,18 @@ IN_PROC_BROWSER_TEST_F(
 
   TranslateController* controller = TranslateController::From(browser());
   EXPECT_TRUE(!controller || !controller->GetTranslateBubble());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ReadAnythingUntrustedPageHandlerTranslateEntryPointDisabledTest,
+    CanManuallyTranslate_ReportsBadMessageWhenFlagDisabled) {
+  NavigateAndWaitForLanguage(embedded_test_server()->GetURL("/simple.html"));
+  handler_ = CreateHandler();
+
+  mojo::test::BadMessageObserver bad_message_observer;
+  handler_remote_->CanManuallyTranslate(base::DoNothing());
+  EXPECT_EQ("Translate entry point not enabled",
+            bad_message_observer.WaitForBadMessage());
 }
 
 class ReadAnythingUntrustedPageHandlerSendFeedbackTest

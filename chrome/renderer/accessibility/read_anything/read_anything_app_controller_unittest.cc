@@ -132,6 +132,10 @@ class MockReadAnythingUntrustedPageHandler
   MOCK_METHOD(void, OnFontSizeChange, (double font_size), (override));
   MOCK_METHOD(void, OnLinksEnabledChanged, (bool enabled), (override));
   MOCK_METHOD(void, OnTranslationRequested, (), (override));
+  MOCK_METHOD(void,
+              CanManuallyTranslate,
+              (CanManuallyTranslateCallback callback),
+              (override));
   MOCK_METHOD(void, OnSendFeedback, (), (override));
   MOCK_METHOD(void, OnImagesEnabledChanged, (bool enabled), (override));
   MOCK_METHOD(void, OnSpeechRateChange, (double rate), (override));
@@ -3060,6 +3064,25 @@ TEST_F(ReadAnythingAppControllerTest,
   EnableReadAnythingTranslation();
   EXPECT_CALL(page_handler_, OnTranslationRequested()).Times(1);
   controller().OnTranslationRequested();
+}
+
+TEST_F(ReadAnythingAppControllerTest,
+       RequestCanTranslate_ForwardsToPageHandler) {
+  EnableReadAnythingTranslation();
+  EXPECT_CALL(page_handler_, CanManuallyTranslate)
+      .WillOnce([](read_anything::mojom::UntrustedPageHandler::
+                       CanManuallyTranslateCallback callback) {
+        std::move(callback).Run(true);
+      });
+  controller().RequestCanTranslate();
+  page_handler_.FlushForTesting();
+}
+
+TEST_F(ReadAnythingAppControllerTest,
+       RequestCanTranslate_DoesNotForwardWhenFlagDisabled) {
+  EXPECT_CALL(page_handler_, CanManuallyTranslate).Times(0);
+  controller().RequestCanTranslate();
+  page_handler_.FlushForTesting();
 }
 
 TEST_F(ReadAnythingAppControllerTest, OnSendFeedback_ForwardsToPageHandler) {
