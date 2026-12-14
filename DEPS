@@ -2750,7 +2750,7 @@ deps = {
   },
 
   'src/third_party/mac_alias/src': {
-      'url': Var('chromium_git') + '/external/github.com/dmgbuild/mac_alias.git' + '@' + '3d53f2e464b02735b030f6f6601ac48ceb596e36',
+      'url': Var('chromium_git') + '/external/github.com/dmgbuild/mac_alias.git' + '@' + 'b7a58b82299365822eebcec790159e981c1edfa1',
   },
 
   'src/third_party/material_color_utilities/src': {
