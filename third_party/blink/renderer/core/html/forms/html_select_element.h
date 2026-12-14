@@ -556,10 +556,8 @@ class CORE_EXPORT HTMLSelectElement final
   // Helper to update the select descendants' mutation observer.
   void UpdateMutationObserver();
 
-  bool HasSuggestedValueForCanvas() const final {
-    return suggested_option_ != nullptr;
-  }
-  void ClearSuggestedValueForCanvas() final { SetSuggestedOption(nullptr); }
+  bool HasSuggestedValueForCanvas() const final;
+  void ClearSuggestedValueForCanvas() final;
 
   // last_on_change_option_ is the currently selected option. It provides faster
   // access to the currently selected option than iterating through each option

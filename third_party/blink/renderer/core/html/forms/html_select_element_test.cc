@@ -336,6 +336,45 @@ TEST_F(HTMLSelectElementTest,
   EXPECT_FALSE(select->matches(AtomicString(":autofill"), ASSERT_NO_EXCEPTION));
 }
 
+// Tests that removing an option also ends a preview without a suggested
+// option, e.g. if the previewed value matches none of the options. Otherwise,
+// page scripts could learn whether the previewed value is one of the options by
+// removing an option and observing whether `:autofill` stops matching.
+TEST_F(HTMLSelectElementTest,
+       OptionRemovalClearsPreviewWithoutSuggestedOption) {
+  SetHtmlInnerHTML(R"HTML(
+    <!DOCTYPE HTML>
+    <select id='sel'>
+      <option id='o0' value='v0' selected>o0</option>
+      <option id='o1' value='v1'>o1</option>
+    </select>
+  )HTML");
+  test::RunPendingTasks();
+  UpdateAllLifecyclePhasesForTest();
+
+  auto* select = To<HTMLSelectElement>(GetElementById("sel"));
+  auto* opt1 = To<HTMLOptionElement>(GetElementById("o1"));
+  auto* preview = select->GetAutofillPreviewElement();
+  ASSERT_TRUE(preview);
+
+  // This is what Autofill does when the previewed value matches no option.
+  select->SetSuggestedValue("not-an-option");
+  select->SetAutofillState(WebAutofillState::kPreviewed);
+  ASSERT_TRUE(select->IsPreviewed());
+  ASSERT_TRUE(select->SuggestedValue().empty());
+  ASSERT_TRUE(select->matches(AtomicString(":autofill"), ASSERT_NO_EXCEPTION));
+  // No option matches, so no preview popover is shown.
+  ASSERT_FALSE(preview->popoverOpen());
+
+  // Remove an option that isn't selected, since removing the selected option
+  // ends the preview anyway.
+  ASSERT_FALSE(opt1->Selected());
+  opt1->remove();
+  EXPECT_FALSE(select->IsPreviewed());
+  EXPECT_FALSE(select->matches(AtomicString(":autofill"), ASSERT_NO_EXCEPTION));
+  EXPECT_FALSE(preview->popoverOpen());
+}
+
 TEST_F(HTMLSelectElementTest,
        ListBoxAutofillPreviewClearedWithoutLayoutObject) {
   ScopedSelectAutofillPreviewAlwaysHideForTest scoped_feature(true);

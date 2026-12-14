@@ -930,6 +930,21 @@ int HTMLSelectElement::SelectedListIndex() const {
   return -1;
 }
 
+bool HTMLSelectElement::HasSuggestedValueForCanvas() const {
+  return suggested_option_ || IsPreviewed();
+}
+
+void HTMLSelectElement::ClearSuggestedValueForCanvas() {
+  SetSuggestedOption(nullptr);
+  // The element may be previewed without a suggested option, e.g. if the
+  // previewed value matches none of the options. End that preview too, so that
+  // whether `:autofill` stops matching doesn't reveal whether the previewed
+  // value is one of the options.
+  if (IsPreviewed()) {
+    SetAutofillState(WebAutofillState::kNotFilled);
+  }
+}
+
 void HTMLSelectElement::OptionSelectionStateChanged(HTMLOptionElement* option,
                                                     bool option_is_selected) {
   DCHECK_EQ(option->OwnerSelectElement(), this);
@@ -1071,13 +1086,17 @@ void HTMLSelectElement::OptionRemoved(HTMLOptionElement& option,
     last_on_change_option_.Clear();
   select_type_->OptionRemoved(option);
   // The autofill preview should be closed/ended and we should stop matching
-  // :autofill when any option is removed because only doing so when a specific
-  // option is removed could reveal to the page which option is being suggested
-  // to the user.
+  // `:autofill` when any option is removed because only doing so when a
+  // specific option is removed could reveal to the page which option is being
+  // suggested to the user. Similarly, also end a preview without a suggested
+  // option, e.g. if the previewed value matches none of the options, so that
+  // whether `:autofill` stops matching doesn't reveal whether the previewed
+  // value is one of the options.
   if (suggested_option_)
     SetSuggestedOption(nullptr);
-  if (option.Selected())
+  if (IsPreviewed() || option.Selected()) {
     SetAutofillState(WebAutofillState::kNotFilled);
+  }
   SetNeedsValidityCheck();
   select_type_->ClearLastOnChangeSelection();
 

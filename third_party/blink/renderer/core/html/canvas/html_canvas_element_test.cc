@@ -1881,6 +1881,44 @@ TEST_P(HTMLCanvasElementTest,
   EXPECT_EQ(WebAutofillState::kNotFilled, select->GetAutofillState());
 }
 
+// Tests that moving a select into a canvas also ends a preview without a
+// suggested option, e.g. if the previewed value matches none of the options.
+// Otherwise, page scripts could learn whether the previewed value is one of the
+// options by observing whether `:autofill` stops matching.
+TEST_P(HTMLCanvasElementTest,
+       MoveIntoCanvasClearsSelectPreviewWithoutSuggestedOption) {
+  GetDocument().body()->SetHTMLUnsafeWithoutTrustedTypes(R"HTML(
+    <canvas id="canvas" content="drawable"></canvas>
+    <select id="select_id" drawable>
+      <option value="Bar">Bar</option>
+      <option value="Foo">Foo</option>
+    </select>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  auto* canvas = GetElementById("canvas");
+  auto* select = To<HTMLSelectElement>(GetElementById("select_id"));
+  auto* preview = select->GetAutofillPreviewElement();
+  ASSERT_TRUE(preview);
+  // This is what Autofill does when the previewed value matches no option.
+  select->SetSuggestedValue("not-an-option");
+  select->SetAutofillState(WebAutofillState::kPreviewed);
+  ASSERT_TRUE(select->IsPreviewed());
+  ASSERT_TRUE(select->SuggestedValue().empty());
+  ASSERT_FALSE(select->HasInCanvasSubtreeStyle());
+  ASSERT_TRUE(select->matches(AtomicString(":autofill"), ASSERT_NO_EXCEPTION));
+  // No option matches, so no preview popover is shown.
+  ASSERT_FALSE(preview->popoverOpen());
+
+  canvas->appendChild(select);
+  UpdateAllLifecyclePhasesForTest();
+
+  EXPECT_TRUE(select->HasInCanvasSubtreeStyle());
+  EXPECT_FALSE(select->IsPreviewed());
+  EXPECT_FALSE(select->matches(AtomicString(":autofill"), ASSERT_NO_EXCEPTION));
+  EXPECT_FALSE(preview->popoverOpen());
+}
+
 TEST_P(HTMLCanvasElementTest, MoveBeforeOutOfCanvasIntoShadowDom) {
   ScopedCanvasDrawElementForTest forced_canvas_draw_element_feature(true);
   GetDocument().body()->SetHTMLUnsafeWithoutTrustedTypes(R"HTML(
