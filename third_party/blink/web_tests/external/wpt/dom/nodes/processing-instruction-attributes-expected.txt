@@ -1,5 +1,5 @@
 This is a testharness.js-based test.
-Found 233 FAIL, 0 TIMEOUT, 0 NOTRUN.
+Found 232 FAIL, 0 TIMEOUT, 0 NOTRUN.
 [FAIL] Invalid attribute value: "\\0" (source: html-dom)
   assert_throws_dom: function "() => {\n          pi.setAttribute("attr", value);\n        }" did not throw
 [FAIL] Invalid attribute value: "a\\0b" (source: html-dom)
@@ -230,8 +230,6 @@ Found 233 FAIL, 0 TIMEOUT, 0 NOTRUN.
   assert_equals: expected "a\\tb" but got "a b"
 [FAIL] Valid pseudo-attribute: "a=\\"a\\nb\\"" (source: html-parser)
   assert_equals: expected "a\\nb" but got "a b"
-[FAIL] Valid pseudo-attribute: "a=\\">\\"" (source: html-parser)
-  assert_equals: data is preserved verbatim expected "a=\\">\\"" but got "a=\\""
 [FAIL] Removing a non-existent PI attribute doesn't normalize data from html-parser
   assert_array_equals: expected property 0 to be "a" but got "c" (expected array ["a", "c"] got ["c", "a"])
 [FAIL] Invalid attribute value: "\\0" (source: xml-dom)
