@@ -16243,6 +16243,69 @@ class ConnectionAllowlistReportingTest : public NetworkContextTest {
 };
 
 TEST_F(ConnectionAllowlistReportingTest,
+       PrefetchDoesNotReportSpeculativeRedirect) {
+  base::test::ScopedFeatureList prefetch_feature;
+  prefetch_feature.InitAndEnableFeature(features::kNetworkContextPrefetch);
+
+  constexpr char kPrefetchTestHeader[] = "X-Prefetch-Test";
+  net::EmbeddedTestServer test_server;
+  net::test_server::RegisterDefaultHandlers(&test_server);
+  base::test::TestFuture<const net::test_server::HttpRequest&> request_future;
+  test_server.RegisterRequestMonitor(
+      request_future.GetSequenceBoundRepeatingCallback());
+  ASSERT_TRUE(test_server.Start());
+  const GURL allowed_url = test_server.GetURL("/echo");
+  const GURL blocked_url = test_server.GetURL("/blocked");
+  const auto isolation_info = net::IsolationInfo::CreateForInternalRequest(
+      url::Origin::Create(allowed_url));
+
+  auto network_context = CreateContextWithReporting();
+  const auto block_redirects_id = base::UnguessableToken::Create();
+  const auto allow_redirects_id = base::UnguessableToken::Create();
+  ConnectionAllowlist allowlist;
+  allowlist.allowlist = {allowed_url.spec()};
+  allowlist.reporting_endpoint = "enforced-endpoint";
+  allowlist.redirect_behavior = ConnectionAllowlist::RedirectBehavior::kBlock;
+  RestrictNetworkForIdWithAllowlists(network_context.get(), block_redirects_id,
+                                     allowlist, std::nullopt);
+  allowlist.redirect_behavior = ConnectionAllowlist::RedirectBehavior::kAllow;
+  RestrictNetworkForIdWithAllowlists(network_context.get(), allow_redirects_id,
+                                     std::move(allowlist), std::nullopt);
+
+  auto prefetch = [&](const GURL& url,
+                      const base::UnguessableToken& restrictions_id,
+                      std::string_view marker) {
+    ResourceRequest request = CreateResourceRequest("GET", url);
+    request.headers.SetHeader(kPrefetchTestHeader, marker);
+    request.trusted_params.emplace();
+    request.trusted_params->isolation_info = isolation_info;
+    request.site_for_cookies = isolation_info.site_for_cookies();
+    network_context->Prefetch(
+        /*request_id=*/0, mojom::kURLLoadOptionNone, request,
+        net::MutableNetworkTrafficAnnotationTag(TRAFFIC_ANNOTATION_FOR_TESTS),
+        restrictions_id);
+  };
+
+  prefetch(allowed_url, block_redirects_id, "block-redirects");
+  VerifyReports(network_context.get(), {});
+
+  prefetch(blocked_url, block_redirects_id, "blocked-url");
+  VerifyReports(network_context.get(), {{blocked_url, "enforced-endpoint"}});
+  ClearReports(network_context.get());
+
+  // Both attempts for `allowed_url` share a prefetch cache key. If the first
+  // wasn't skipped, the cache would suppress this request as a duplicate.
+  prefetch(allowed_url, allow_redirects_id, "allow-redirects");
+  ASSERT_TRUE(request_future.Wait());
+  const auto& received_request = request_future.Get();
+  EXPECT_EQ(received_request.GetURL(), allowed_url);
+  const auto marker = received_request.headers.find(kPrefetchTestHeader);
+  ASSERT_NE(marker, received_request.headers.end());
+  EXPECT_EQ(marker->second, "allow-redirects");
+  VerifyReports(network_context.get(), {});
+}
+
+TEST_F(ConnectionAllowlistReportingTest,
        ConnectionAllowlistsReportingEnforced) {
   std::unique_ptr<NetworkContext> network_context =
       CreateContextWithReporting();
