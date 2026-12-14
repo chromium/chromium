@@ -44,7 +44,7 @@ class ContentIndex final : public ScriptWrappable {
   void Trace(Visitor* visitor) const override;
 
  private:
-  mojom::blink::ContentIndexService* GetService();
+  mojom::blink::ContentIndexServiceProxy* GetService();
 
   // Callbacks.
   void DidGetIconSizes(mojom::blink::ContentDescriptionPtr description,

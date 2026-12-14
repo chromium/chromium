@@ -327,7 +327,7 @@ void ContentIndex::Trace(Visitor* visitor) const {
   ScriptWrappable::Trace(visitor);
 }
 
-mojom::blink::ContentIndexService* ContentIndex::GetService() {
+mojom::blink::ContentIndexServiceProxy* ContentIndex::GetService() {
   if (!content_index_service_.is_bound()) {
     ExecutionContext* execution_context = registration_->GetExecutionContext();
     if (execution_context) {

@@ -8,6 +8,7 @@
 #include "base/test/bind.h"
 #include "content/public/test/browser_task_environment.h"
 #include "mojo/public/cpp/bindings/message.h"
+#include "mojo/public/cpp/bindings/unverified.h"
 #include "mojo/public/cpp/test_support/fake_message_dispatch_context.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -44,7 +45,7 @@ class ContentIndexServiceImplTest : public ::testing::Test {
     base::RunLoop run_loop;
     service_->Add(
         /* service_worker_registration_id= */ 42, /* description= */ nullptr,
-        {icon}, launch_url,
+        {icon}, mojo::Unverified<GURL>(launch_url),
         base::BindLambdaForTesting([&](blink::mojom::ContentIndexError error) {
           EXPECT_EQ(error, blink::mojom::ContentIndexError::INVALID_PARAMETER);
           run_loop.Quit();

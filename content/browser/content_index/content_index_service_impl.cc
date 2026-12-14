@@ -5,8 +5,11 @@
 #include "content/browser/content_index/content_index_service_impl.h"
 
 #include <memory>
+#include <string>
+#include <utility>
 
 #include "base/functional/bind.h"
+#include "base/types/expected.h"
 #include "content/browser/bad_message.h"
 #include "content/browser/content_index/content_index_database.h"
 #include "content/browser/storage_partition_impl.h"
@@ -15,8 +18,11 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/service_worker_version_base_info.h"
+#include "mojo/public/cpp/bindings/message.h"
 #include "mojo/public/cpp/bindings/self_owned_receiver.h"
+#include "mojo/public/cpp/bindings/unverified.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
+#include "url/gurl.h"
 #include "url/origin.h"
 
 namespace content {
@@ -103,7 +109,7 @@ void ContentIndexServiceImpl::Add(
     int64_t service_worker_registration_id,
     blink::mojom::ContentDescriptionPtr description,
     const std::vector<SkBitmap>& icons,
-    const GURL& launch_url,
+    mojo::Unverified<GURL> unverified_launch_url,
     AddCallback callback) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M160);
 
@@ -116,15 +122,24 @@ void ContentIndexServiceImpl::Add(
     }
   }
 
-  if (!launch_url.is_valid() || !origin_.IsSameOriginWith(launch_url)) {
-    mojo::ReportBadMessage("Invalid launch URL");
+  base::expected<GURL, std::string> launch_url =
+      std::move(unverified_launch_url)
+          .Extract(
+              [this](const GURL& url) -> base::expected<void, std::string> {
+                if (!url.is_valid() || !origin_.IsSameOriginWith(url)) {
+                  return base::unexpected("Invalid launch URL");
+                }
+                return base::ok();
+              });
+  if (!launch_url.has_value()) {
+    mojo::ReportBadMessage(launch_url.error());
     std::move(callback).Run(blink::mojom::ContentIndexError::INVALID_PARAMETER);
     return;
   }
 
   content_index_context_->database().AddEntry(
       service_worker_registration_id, origin_, is_top_level_context_,
-      std::move(description), icons, launch_url, std::move(callback));
+      std::move(description), icons, launch_url.value(), std::move(callback));
 }
 
 void ContentIndexServiceImpl::Delete(int64_t service_worker_registration_id,

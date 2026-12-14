@@ -8,10 +8,10 @@
 #include "base/memory/scoped_refptr.h"
 #include "content/browser/content_index/content_index_context_impl.h"
 #include "content/common/content_export.h"
+#include "mojo/public/cpp/bindings/unverified.h"
 #include "third_party/blink/public/mojom/content_index/content_index.mojom.h"
+#include "url/gurl.h"
 #include "url/origin.h"
-
-class GURL;
 
 namespace content {
 
@@ -47,7 +47,7 @@ class CONTENT_EXPORT ContentIndexServiceImpl
   void Add(int64_t service_worker_registration_id,
            blink::mojom::ContentDescriptionPtr description,
            const std::vector<SkBitmap>& icons,
-           const GURL& launch_url,
+           mojo::Unverified<GURL> unverified_launch_url,
            AddCallback callback) override;
   void Delete(int64_t service_worker_registration_id,
               const std::string& content_id,
