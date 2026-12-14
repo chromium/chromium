@@ -443,6 +443,48 @@ public class ProfileTokenUtilsTest {
         assertNull(ProfileTokenUtils.parseProfileToken(emptyRelativePathWithOtrEncoded));
     }
 
+    @Test
+    public void testGetOriginalProfileBaseName_NullTokenReturnsNull() {
+        assertFalse(ProfileManager.isInitialized());
+
+        assertNull(ProfileTokenUtils.getOriginalProfileBaseName(null));
+    }
+
+    @Test
+    public void testGetOriginalProfileBaseName_RegularTokenReturnsRelativePath() {
+        assertFalse(ProfileManager.isInitialized());
+
+        String encodedToken =
+                encodeProto(ProfileToken.newBuilder().setRelativePath("Profile 2").build());
+        assertEquals("Profile 2", ProfileTokenUtils.getOriginalProfileBaseName(encodedToken));
+    }
+
+    @Test
+    public void testGetOriginalProfileBaseName_OtrTokenReturnsOriginalRelativePath() {
+        assertFalse(ProfileManager.isInitialized());
+
+        String primaryOtrId = OtrProfileId.serialize(OtrProfileId.getPrimaryOtrProfileId());
+        String encodedToken =
+                encodeProto(
+                        ProfileToken.newBuilder()
+                                .setRelativePath("Profile 2")
+                                .setOtrProfileId(primaryOtrId)
+                                .build());
+        assertEquals("Profile 2", ProfileTokenUtils.getOriginalProfileBaseName(encodedToken));
+    }
+
+    @Test
+    public void testGetOriginalProfileBaseName_InvalidTokenReturnsNull() {
+        assertFalse(ProfileManager.isInitialized());
+
+        String emptyRelativePathToken =
+                encodeProto(ProfileToken.newBuilder().setRelativePath("").build());
+
+        assertNull(ProfileTokenUtils.getOriginalProfileBaseName("not base64!"));
+        assertNull(ProfileTokenUtils.getOriginalProfileBaseName(""));
+        assertNull(ProfileTokenUtils.getOriginalProfileBaseName(emptyRelativePathToken));
+    }
+
     private static Intent createIntent() {
         Intent intent = new Intent();
         intent.setClass(ContextUtils.getApplicationContext(), TestActivity.class);

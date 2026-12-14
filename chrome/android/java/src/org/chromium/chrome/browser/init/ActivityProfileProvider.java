@@ -32,6 +32,7 @@ public class ActivityProfileProvider extends OneshotSupplierImpl<ProfileProvider
     private static final String TAG = "ActivityProfile";
 
     private final @Nullable String mProfileToken;
+    private final @Nullable String mProfileBaseName;
     private @Nullable OtrProfileId mOtrProfileId;
     private boolean mHasCreatedOtrProfileId;
     private boolean mDestroyed;
@@ -42,12 +43,22 @@ public class ActivityProfileProvider extends OneshotSupplierImpl<ProfileProvider
      * @param lifecycleDispatcher Provides lifecycle events for the host activity.
      * @param profileToken The encoded token of the profile the Activity was launched for, see
      *     {@link ProfileTokenUtils#getProfileToken(android.content.Intent)}. If null, the last used
-     *     regular profile is used. If it does not resolve to a profile, e.g. because the profile no
-     *     longer exists, an {@link IllegalStateException} is thrown.
+     *     regular profile is used. If non-null and unparseable (when {@link
+     *     ChromeFeatureList#sAndroidMultiprofile} is enabled), or if it does not resolve to a
+     *     profile (e.g. because the profile no longer exists), an {@link IllegalStateException} is
+     *     thrown.
      */
     public ActivityProfileProvider(
             ActivityLifecycleDispatcher lifecycleDispatcher, @Nullable String profileToken) {
         mProfileToken = profileToken;
+        if (ChromeFeatureList.sAndroidMultiprofile.isEnabled() && mProfileToken != null) {
+            mProfileBaseName = ProfileTokenUtils.getOriginalProfileBaseName(mProfileToken);
+            if (mProfileBaseName == null) {
+                throw new IllegalStateException("The profile token could not be parsed.");
+            }
+        } else {
+            mProfileBaseName = null;
+        }
         lifecycleDispatcher.register(this);
 
         if (ProfileManager.isInitialized()) {
@@ -55,6 +66,24 @@ public class ActivityProfileProvider extends OneshotSupplierImpl<ProfileProvider
         } else {
             ProfileManager.addObserver(this);
         }
+    }
+
+    /**
+     * Returns the encoded profile token this Activity was launched with, or null if none was
+     * provided. This returns the launch token verbatim without invoking native resolution.
+     */
+    public @Nullable String getProfileToken() {
+        return mProfileToken;
+    }
+
+    /**
+     * Returns the base name of the regular profile associated with this Activity derived from the
+     * launch profile token, or null if no profile token was provided or {@link
+     * ChromeFeatureList#sAndroidMultiprofile} is disabled. This value is immutable and never
+     * changes after construction.
+     */
+    public @Nullable String getOriginalProfileBaseName() {
+        return mProfileBaseName;
     }
 
     @Override
@@ -93,6 +122,18 @@ public class ActivityProfileProvider extends OneshotSupplierImpl<ProfileProvider
     }
 
     private void setProfileProvider(Profile originalProfile) {
+        assert !originalProfile.isOffTheRecord();
+        if (ChromeFeatureList.sAndroidMultiprofile.isEnabled() && mProfileBaseName != null) {
+            String resolvedBaseName = originalProfile.getBaseName();
+            if (!mProfileBaseName.equals(resolvedBaseName)) {
+                throw new IllegalStateException(
+                        "Pre-native profile base name "
+                                + mProfileBaseName
+                                + " does not match resolved profile "
+                                + resolvedBaseName
+                                + ".");
+            }
+        }
         set(
                 new ProfileProvider() {
                     @Override

@@ -216,6 +216,20 @@ public final class ProfileTokenUtils {
         return proto;
     }
 
+    /**
+     * Returns the owning regular profile's directory base name parsed from {@code encodedToken}
+     * without requiring native initialization, or null if {@code encodedToken} is null, empty,
+     * malformed, or lacks a {@code relative_path}.
+     *
+     * @param encodedToken The encoded Profile token, or null.
+     * @return The owning regular profile directory base name, or null if {@code encodedToken}
+     *     cannot be parsed into a valid {@link ProfileToken}.
+     */
+    public static @Nullable String getOriginalProfileBaseName(@Nullable String encodedToken) {
+        ProfileToken parsedToken = parseProfileToken(encodedToken);
+        return parsedToken == null ? null : parsedToken.getRelativePath();
+    }
+
     private static String buildNotificationTag(String tagPrefix, String encodedToken) {
         return tagPrefix + NOTIFICATION_TAG_SEPARATOR + encodedToken;
     }
