@@ -2067,6 +2067,13 @@
       self.isNTPActiveForCurrentWebState) {
     [self.contentSuggestionsCoordinator
             logDeferredEphemeralCardVisibilityIfNeeded];
+    // The NTP may have been activated while the browser view was not in the
+    // view hierarchy (e.g. from the Tab Grid), so offer the promo again once
+    // the browser view appears. Other transitions to visible (e.g. dismissing
+    // the omnibox popup) are not promo opportunities.
+    if (previousState == BrowserViewVisibilityState::kAppearing) {
+      [self maybeShowContextualDefaultBrowserPromo];
+    }
   }
 }
 

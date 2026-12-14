@@ -1101,6 +1101,43 @@ TEST_F(NewTabPageCoordinatorTest, TestIsNTPBypassed) {
   [coordinator_ stop];
 }
 
+// Tests that the browser view appearing on an active NTP offers the contextual
+// default browser promo again, since the NTP may have been activated while the
+// browser view was not in the view hierarchy (e.g. from the Tab Grid), and that
+// other transitions to visible do not.
+TEST_F(NewTabPageCoordinatorTest,
+       BrowserViewAppearingOffersContextualDefaultBrowserPromo) {
+  CreateCoordinator(/*off_the_record=*/false);
+  SetupCommandHandlerMocks();
+  [coordinator_ start];
+  [coordinator_ didNavigateToNTPInWebState:active_web_state()];
+
+  id promo_handler_mock =
+      OCMStrictProtocolMock(@protocol(ContextualDefaultBrowserPromoCommands));
+  [browser_->GetCommandDispatcher()
+      startDispatchingToTarget:promo_handler_mock
+                   forProtocol:@protocol(
+                                   ContextualDefaultBrowserPromoCommands)];
+  BrowserViewVisibilityStateChangedCallback visibility_callback =
+      BrowserViewVisibilityNotifierBrowserAgent::FromBrowser(browser_.get())
+          ->GetNotificationCallback();
+
+  // Dismissing the omnibox popup or a modal does not offer the promo; the
+  // strict mock fails on any call.
+  visibility_callback.Run(BrowserViewVisibilityState::kVisible,
+                          BrowserViewVisibilityState::kCoveredByOmniboxPopup);
+  visibility_callback.Run(BrowserViewVisibilityState::kVisible,
+                          BrowserViewVisibilityState::kCoveredByModal);
+
+  OCMExpect([promo_handler_mock maybeShowContextualDefaultBrowserPromo]);
+  visibility_callback.Run(BrowserViewVisibilityState::kVisible,
+                          BrowserViewVisibilityState::kAppearing);
+  EXPECT_OCMOCK_VERIFY(promo_handler_mock);
+
+  [browser_->GetCommandDispatcher() stopDispatchingToTarget:promo_handler_mock];
+  [coordinator_ stop];
+}
+
 // Tests that opening the main customization menu from a Tip logs
 // `HomeCustomizationEntrypoint::kPromo` to `IOS.HomeCustomization.Opened`.
 TEST_F(NewTabPageCoordinatorTest,
