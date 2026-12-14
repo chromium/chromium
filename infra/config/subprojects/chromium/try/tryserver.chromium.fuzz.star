@@ -191,6 +191,7 @@ _builder(
 _builder(
     name = "win-asan-rel",
     os = os.WINDOWS_DEFAULT,
+    ssd = None,
     contact_team_email = "chrome-sanitizer-builder-owners@google.com",
     mirror_of = "ci/Win ASan Release",
 )
@@ -198,6 +199,7 @@ _builder(
 _builder(
     name = "win-asan-media-rel",
     os = os.WINDOWS_DEFAULT,
+    ssd = None,
     contact_team_email = "chrome-sanitizer-builder-owners@google.com",
     mirror_of = "ci/Win ASan Release Media",
 )

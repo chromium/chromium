@@ -358,6 +358,7 @@ try_.builder(
             "release_try_builder",
         ],
     ),
+    ssd = None,
     contact_team_email = "chrome-desktop-engprod@google.com",
 )
 
@@ -568,6 +569,7 @@ try_.builder(
             "release_try_builder",
         ],
     ),
+    ssd = None,
     contact_team_email = "chrome-webium-product-eng@google.com",
 )
 
