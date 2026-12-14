@@ -81,6 +81,7 @@ source_set("unit_tests") {
   sources = [
     "field_trials_handler_base_unittest.cc",
     "metrics_internals_handler_base_unittest.cc",
+    "metrics_internals_utils_unittest.cc",
     "runtime_mutable_features_handler_base_unittest.cc",
   ]
 

@@ -187,7 +187,7 @@ base::ListValue GetUmaSummary(MetricsService* metrics_service) {
 
 base::ListValue GetUkmSummary(ukm::UkmService* ukm_service) {
   base::ListValue list;
-  if (!ukm_service) {
+  if (!ukm_service || !ukm_service->IsDebugDataAllowed()) {
     return list;
   }
   list.Append(CreateKeyValueDict(

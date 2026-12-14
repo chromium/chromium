@@ -222,7 +222,7 @@ void MetricsServiceObserver::ExportLogsToFile(const base::FilePath& path) {
   bool success = ExportLogsAsJson(/*include_log_proto_data=*/true, &logs_data);
   DCHECK(success);
   if (!base::WriteFile(path, logs_data)) {
-    LOG(ERROR) << "Failed to export logs to " << path << ": " << logs_data;
+    LOG(ERROR) << "Failed to export logs to " << path;
   }
 }
 
