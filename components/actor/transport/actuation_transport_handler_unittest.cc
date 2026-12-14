@@ -13,6 +13,7 @@
 
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/strings/strcat.h"
 #include "components/actor/core/task_id.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
@@ -1420,24 +1421,28 @@ TEST_F(ActuationTransportHandlerTest,
 
 TEST_F(ActuationTransportHandlerTest, StopsActiveSessionTasksOnDestruction) {
   FakeTransportSession session("session_teardown");
-  std::vector<TaskId> stopped_tasks;
+  std::vector<std::pair<TaskId, proto::StopTaskRequest::Reason>> stopped_tasks;
 
   class DestructionTrackingDelegate : public FakeActuationDelegate {
    public:
-    explicit DestructionTrackingDelegate(std::vector<TaskId>* stopped_tasks)
+    explicit DestructionTrackingDelegate(
+        std::vector<std::pair<TaskId, proto::StopTaskRequest::Reason>>&
+            stopped_tasks)
         : stopped_tasks_(stopped_tasks) {}
     void StopTask(TaskId task_id,
                   const proto::StopTaskRequest& request,
                   StopTaskCallback callback) override {
-      stopped_tasks_->push_back(task_id);
+      stopped_tasks_->emplace_back(task_id, request.reason());
       std::move(callback).Run(true);
     }
 
    private:
-    raw_ptr<std::vector<TaskId>> stopped_tasks_;
+    const raw_ref<
+        std::vector<std::pair<TaskId, proto::StopTaskRequest::Reason>>>
+        stopped_tasks_;
   };
 
-  auto delegate = std::make_unique<DestructionTrackingDelegate>(&stopped_tasks);
+  auto delegate = std::make_unique<DestructionTrackingDelegate>(stopped_tasks);
   DestructionTrackingDelegate* raw_delegate = delegate.get();
   auto handler = std::make_unique<ActuationTransportHandler>(
       &session, std::move(delegate));
@@ -1477,11 +1482,87 @@ TEST_F(ActuationTransportHandlerTest, StopsActiveSessionTasksOnDestruction) {
   stop_msg.mutable_stop_task();
   handler->OnMessage(stream_transport::PayloadType::kActuation,
                      stop_msg.SerializeAsString());
-  EXPECT_EQ(stopped_tasks, std::vector<TaskId>{TaskId(11)});
+  EXPECT_EQ(stopped_tasks,
+            (std::vector<std::pair<TaskId, proto::StopTaskRequest::Reason>>{
+                {TaskId(11), proto::StopTaskRequest::REASON_UNSPECIFIED}}));
 
   stopped_tasks.clear();
   handler.reset();
-  EXPECT_EQ(stopped_tasks, (std::vector<TaskId>{TaskId(22), TaskId(33)}));
+  EXPECT_EQ(stopped_tasks,
+            (std::vector<std::pair<TaskId, proto::StopTaskRequest::Reason>>{
+                {TaskId(22), proto::StopTaskRequest::USER_CANCELLED},
+                {TaskId(33), proto::StopTaskRequest::USER_CANCELLED}}));
+}
+
+TEST_F(ActuationTransportHandlerTest,
+       StopsActiveTasksSafelyWhenStopTaskRunsPendingActCallback) {
+  FakeTransportSession session("session_teardown_reentrant");
+  std::vector<std::pair<TaskId, proto::StopTaskRequest::Reason>> stopped_tasks;
+
+  class ReentrantStopDelegate : public FakeActuationDelegate {
+   public:
+    explicit ReentrantStopDelegate(
+        std::vector<std::pair<TaskId, proto::StopTaskRequest::Reason>>&
+            stopped_tasks)
+        : stopped_tasks_(stopped_tasks) {}
+
+    void StopTask(TaskId task_id,
+                  const proto::StopTaskRequest& request,
+                  StopTaskCallback callback) override {
+      stopped_tasks_->emplace_back(task_id, request.reason());
+      if (auto act_callback = TakeActCallback()) {
+        proto::PerformActionsResponse response;
+        response.set_status(
+            proto::PerformActionsResponse::STATUS_ACTION_FAILED);
+        response.set_action_status_code(
+            static_cast<int32_t>(mojom::ActionResultCode::kTaskWentAway));
+        std::move(act_callback).Run(std::move(response));
+      }
+      std::move(callback).Run(true);
+    }
+
+   private:
+    const raw_ref<
+        std::vector<std::pair<TaskId, proto::StopTaskRequest::Reason>>>
+        stopped_tasks_;
+  };
+
+  auto delegate = std::make_unique<ReentrantStopDelegate>(stopped_tasks);
+  ReentrantStopDelegate* raw_delegate = delegate.get();
+  auto handler = std::make_unique<ActuationTransportHandler>(
+      &session, std::move(delegate));
+
+  auto start_task = [&](int32_t id, std::string_view external_task_id) {
+    proto::ServerToBrowserPayload start_msg;
+    start_msg.set_task_id(std::string(external_task_id));
+    start_msg.mutable_start_task();
+    handler->OnMessage(stream_transport::PayloadType::kActuation,
+                       start_msg.SerializeAsString());
+    proto::StartTaskResponse response;
+    response.set_status(proto::StartTaskResponse::STATUS_OK);
+    raw_delegate->TakeStartCallback().Run(TaskId(id), std::move(response));
+  };
+
+  start_task(22, "server-task-22");
+  start_task(33, "server-task-33");
+
+  proto::ServerToBrowserPayload act_msg;
+  act_msg.set_task_id("server-task-22");
+  act_msg.set_request_id("req_act_22");
+  act_msg.mutable_perform_actions();
+  handler->OnMessage(stream_transport::PayloadType::kActuation,
+                     act_msg.SerializeAsString());
+
+  const size_t sent_before_teardown = session.sent_messages().size();
+  handler.reset();
+
+  EXPECT_EQ(stopped_tasks,
+            (std::vector<std::pair<TaskId, proto::StopTaskRequest::Reason>>{
+                {TaskId(22), proto::StopTaskRequest::USER_CANCELLED},
+                {TaskId(33), proto::StopTaskRequest::USER_CANCELLED}}));
+  // Teardown invalidates weak pointers before stopping tasks so synchronous
+  // action cancellations do not send upstream replies on a dying session.
+  EXPECT_EQ(session.sent_messages().size(), sent_before_teardown);
 }
 
 TEST_F(ActuationTransportHandlerTest,

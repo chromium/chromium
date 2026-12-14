@@ -293,10 +293,7 @@ TEST_F(ActuationTaskUiModelTest, SessionDisconnectStopsActiveTask) {
   EXPECT_TRUE(actor_keyed_service_->GetActiveTasks().empty());
   const TaskView task = GetOnlyTask();
   EXPECT_EQ(task.actor_task_id, task_id);
-  // TODO(b/581401494): Expect `Lifecycle::kCancelled` once crrev.com/c/8904524
-  // lands and `~ActuationTransportHandler()` stops active tasks with
-  // `USER_CANCELLED` instead of `REASON_UNSPECIFIED`.
-  EXPECT_EQ(task.lifecycle, Lifecycle::kSucceeded);
+  EXPECT_EQ(task.lifecycle, Lifecycle::kCancelled);
   EXPECT_TRUE(task.allowed_controls.empty());
 }
 

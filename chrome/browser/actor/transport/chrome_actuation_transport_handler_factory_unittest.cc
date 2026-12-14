@@ -5,11 +5,13 @@
 #include "chrome/browser/actor/transport/chrome_actuation_transport_handler_factory.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/scoped_feature_list.h"
@@ -40,8 +42,6 @@
 #include "testing/gtest/include/gtest/gtest.h"
 
 #if BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
-#include <optional>
-
 #include "base/strings/strcat.h"
 #include "base/values.h"
 #include "components/optimization_guide/proto/features/actions_data.pb.h"
@@ -209,6 +209,52 @@ TEST_F(ChromeActuationTransportHandlerFactoryTest,
   EXPECT_TRUE(actor_keyed_service_->GetActiveTasks().empty());
   EXPECT_TRUE(registry->GetFactories(stream_transport::PayloadType::kActuation)
                   .empty());
+}
+
+TEST_F(ChromeActuationTransportHandlerFactoryTest,
+       SessionCloseCancelsActiveActorTask) {
+  stream_transport::TransportService* transport_service =
+      stream_transport::TransportServiceFactory::GetForProfile(profile_);
+  ASSERT_TRUE(transport_service);
+
+  constexpr char kSessionId[] = "cancel_session_1";
+  stream_transport::TransportSession* session =
+      transport_service->CreateSession(
+          kSessionId, stream_transport::InitIngressSource::kUnspecified);
+  ASSERT_TRUE(session);
+
+  proto::ServerToBrowserPayload downstream;
+  downstream.set_task_id("server-task-cancel");
+  downstream.set_request_id("req_cancel_start");
+  downstream.mutable_start_task();
+  session->OnWakeMessage(stream_transport::PayloadType::kActuation,
+                         downstream.SerializeAsString());
+
+  const auto active_tasks = actor_keyed_service_->GetActiveTasks();
+  ASSERT_EQ(active_tasks.size(), 1u);
+  const TaskId task_id = active_tasks.begin()->first;
+
+  std::optional<ActorTask::StoppedReason> observed_stopped_reason;
+  ActorTask::State observed_final_state = ActorTask::State::kCreated;
+  base::CallbackListSubscription subscription =
+      actor_keyed_service_->AddTaskStateChangedCallback(base::BindRepeating(
+          [](TaskId expected_task_id,
+             std::optional<ActorTask::StoppedReason>* out_reason,
+             ActorTask::State* out_state, ActorTask& task) {
+            if (task.id() != expected_task_id) {
+              return;
+            }
+            *out_reason = task.stopped_reason();
+            *out_state = task.GetState();
+          },
+          task_id, &observed_stopped_reason, &observed_final_state));
+
+  session->Close();
+
+  EXPECT_EQ(transport_service->GetSession(kSessionId), nullptr);
+  EXPECT_EQ(actor_keyed_service_->GetTask(task_id), nullptr);
+  EXPECT_EQ(observed_stopped_reason, ActorTask::StoppedReason::kStoppedByUser);
+  EXPECT_EQ(observed_final_state, ActorTask::State::kCancelled);
 }
 
 #if BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)

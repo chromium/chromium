@@ -49,9 +49,21 @@ ActuationTransportHandler::~ActuationTransportHandler() {
   // Tasks whose StartTask is still pending have no TaskId yet, so they cannot
   // be stopped here. The delegate is destroyed along with this handler and, per
   // the ActuationDelegate contract, must not leave such a task running.
+  //
+  // Tasks stopped normally via `HandleStopTask()` were already erased from
+  // `active_tasks_`. Because `TransportHandler` receives no close reason on
+  // teardown, any task still active when the session closes (for example on
+  // client cancel) is stopped as `USER_CANCELLED` rather than completed.
+  //
+  // Invalidate weak pointers and move `active_tasks_` before stopping so
+  // synchronous completion callbacks triggered by `StopTask()` cannot mutate
+  // `active_tasks_` mid-iteration or send upstream messages on a dying session.
+  weak_ptr_factory_.InvalidateWeakPtrs();
+  const base::flat_map<std::string, TaskId> active_tasks =
+      std::exchange(active_tasks_, {});
   proto::StopTaskRequest stop_request;
-  stop_request.set_reason(proto::StopTaskRequest::REASON_UNSPECIFIED);
-  for (const auto& [external_task_id, task_id] : active_tasks_) {
+  stop_request.set_reason(proto::StopTaskRequest::USER_CANCELLED);
+  for (const auto& [external_task_id, task_id] : active_tasks) {
     delegate_->StopTask(task_id, stop_request, base::DoNothing());
   }
 }
