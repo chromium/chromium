@@ -759,8 +759,22 @@ class InProcessChannelProxyPair {
   }
 
   void StartAndConnect() {
-    ASSERT_TRUE(io_thread_.StartWithOptions(
-        base::Thread::Options(base::MessagePumpType::IO, 0)));
+    mojo::ScopedMessagePipeHandle client_handle = StartServerOnly();
+    ASSERT_TRUE(client_handle.is_valid());
+    client_proxy_ = std::make_unique<IPC::ChannelProxy>(
+        &client_listener_, io_thread_.task_runner(),
+        base::SingleThreadTaskRunner::GetCurrentDefault());
+    client_proxy_->Init(std::move(client_handle), IPC::Channel::MODE_CLIENT,
+                        /*create_pipe_now=*/true);
+    connect_loop_.Run();
+  }
+
+  mojo::ScopedMessagePipeHandle StartServerOnly() {
+    if (!io_thread_.StartWithOptions(
+            base::Thread::Options(base::MessagePumpType::IO, 0))) {
+      ADD_FAILURE() << "Failed to start IO thread";
+      return {};
+    }
     auto io_runner = io_thread_.task_runner();
     auto main_runner = base::SingleThreadTaskRunner::GetCurrentDefault();
 
@@ -769,12 +783,14 @@ class InProcessChannelProxyPair {
                                                         io_runner, main_runner);
     server_proxy_->Init(std::move(pipe.handle0), IPC::Channel::MODE_SERVER,
                         /*create_pipe_now=*/true);
+    io_thread_.FlushForTesting();
+    return std::move(pipe.handle1);
+  }
 
-    client_proxy_ = std::make_unique<IPC::ChannelProxy>(&client_listener_,
-                                                        io_runner, main_runner);
-    client_proxy_->Init(std::move(pipe.handle1), IPC::Channel::MODE_CLIENT,
-                        /*create_pipe_now=*/true);
-    connect_loop_.Run();
+  void FlushIoThread() {
+    if (io_thread_.IsRunning()) {
+      io_thread_.FlushForTesting();
+    }
   }
 
   void SetOnServerError(base::OnceClosure on_server_error) {
@@ -782,6 +798,9 @@ class InProcessChannelProxyPair {
   }
 
   IPC::ChannelProxy* client_proxy() { return client_proxy_.get(); }
+  scoped_refptr<base::SingleThreadTaskRunner> io_runner() const {
+    return io_thread_.task_runner();
+  }
   const std::vector<std::string>& server_events() const {
     return server_listener_.events();
   }
@@ -864,48 +883,62 @@ TEST(IPCChannelAssociatedInterfaceTest,
                           "ping_request:1", "ping:1"));
 }
 
-// Verifies that requesting an associated interface on a single-threaded
-// `IPC::ChannelProxy` before `OnChannelOpened()` runs, followed by a posted
-// post-connect `Ping()` without calling `Flush()`, preserves FIFO ordering.
+// Verifies that requesting an associated interface on a two-thread
+// `IPC::ChannelProxy` from its IO thread before `OnChannelOpened()` runs,
+// followed by a posted post-connect `Ping()` without calling `Flush()`,
+// preserves FIFO ordering.
 TEST(IPCChannelAssociatedInterfaceTest,
      PreConnectRequestThenPostConnectCallWithoutFlush) {
-  base::test::SingleThreadTaskEnvironment task_environment(
-      base::test::TaskEnvironment::MainThreadType::IO);
-  auto io_runner = base::SingleThreadTaskRunner::GetCurrentDefault();
+  base::test::SingleThreadTaskEnvironment task_environment;
+  auto main_runner = base::SingleThreadTaskRunner::GetCurrentDefault();
 
-  mojo::MessagePipe pipe;
-  ListenerWithDirectPingReceivers server_listener;
-  auto server_channel =
-      IPC::Channel::Create(std::move(pipe.handle0), IPC::Channel::MODE_SERVER,
-                           &server_listener, io_runner, io_runner);
-  ASSERT_TRUE(server_channel->Connect());
+  InProcessChannelProxyPair server;
+  mojo::ScopedMessagePipeHandle client_handle = server.StartServerOnly();
+  ASSERT_TRUE(client_handle.is_valid());
+  auto io_runner = server.io_runner();
 
   auto client_proxy = std::make_unique<IPC::ChannelProxy>(
-      /*listener=*/nullptr, io_runner, io_runner);
-  client_proxy->Init(std::move(pipe.handle1), IPC::Channel::MODE_CLIENT,
-                     /*create_pipe_now=*/true);
+      /*listener=*/nullptr, io_runner, main_runner);
 
-  // Request the associated interface before `OnChannelOpened()` runs, then
-  // post `Ping()` so it runs after connect without calling `Flush()` (an
-  // inline pre-connect `Ping()` parks in `outgoing_messages_` and would hang
-  // without `Flush()`).
   mojo::AssociatedRemote<IPC::mojom::PingReceiver> remote;
-  client_proxy->GetRemoteAssociatedInterface(
-      remote.BindNewEndpointAndPassReceiver());
-
+  base::WaitableEvent init_done;
   base::RunLoop ping_loop;
+  auto quit_ping = ping_loop.QuitClosure();
+
+  // Enqueue this IO-thread task ahead of `Init()`'s `OnChannelOpened()` task so
+  // `GetRemoteAssociatedInterface()` runs pre-connect on the IO thread, then
+  // post `Ping()` so it runs after connect without calling `Flush()` (an inline
+  // pre-connect `Ping()` parks in `outgoing_messages_` and would hang without
+  // `Flush()`).
   io_runner->PostTask(FROM_HERE, base::BindLambdaForTesting([&]() {
-                        remote->Ping(ping_loop.QuitClosure());
+                        init_done.Wait();
+                        client_proxy->GetRemoteAssociatedInterface(
+                            remote.BindNewEndpointAndPassReceiver());
+                        io_runner->PostTask(
+                            FROM_HERE, base::BindLambdaForTesting([&]() {
+                              remote->Ping(base::BindLambdaForTesting([&]() {
+                                remote.reset();
+                                quit_ping.Run();
+                              }));
+                            }));
                       }));
+
+  client_proxy->Init(std::move(client_handle), IPC::Channel::MODE_CLIENT,
+                     /*create_pipe_now=*/true);
+  init_done.Signal();
+
   ping_loop.Run();
 
-  EXPECT_THAT(server_listener.events(),
-              ElementsAre("ping_request:0", "ping:0"));
+  EXPECT_THAT(server.server_events(), ElementsAre("ping_request:0", "ping:0"));
 
-  remote.reset();
+  // Flush `io_runner` before resetting `remote` and `client_proxy` so the
+  // initial IO-thread task (and its `PostTask` of `Ping()`) has finished even
+  // if `ping_loop` timed out, then flush again to drain teardown.
+  server.FlushIoThread();
+  io_runner->PostTask(FROM_HERE,
+                      base::BindLambdaForTesting([&]() { remote.reset(); }));
   client_proxy.reset();
-  FlushTaskRunner(io_runner.get());
-  server_channel.reset();
+  server.FlushIoThread();
 }
 
 // Verifies proxy-thread cross-interface FIFO ordering on a two-thread
@@ -1004,33 +1037,58 @@ TEST(IPCChannelAssociatedInterfaceTest, ThreadSafeChannelCloseWithoutConnect) {
   EXPECT_TRUE(post_close_disconnected);
 }
 
-// Verifies that queueing a pre-connect request and call on `ChannelProxy` and
-// immediately calling `Close()` (queued behind `OnChannelOpened()`) cleanly
-// disconnects the remote without hanging.
+// Verifies that queueing a pre-connect request and call on a two-thread
+// `IPC::ChannelProxy` from its IO thread before `OnChannelOpened()` runs,
+// followed by `Close()` queued behind `OnChannelOpened()`, cleanly disconnects
+// the remote without hanging.
 TEST(IPCChannelAssociatedInterfaceTest,
      PreConnectChannelProxyCloseQueuedBehindConnect) {
-  base::test::SingleThreadTaskEnvironment task_environment(
-      base::test::TaskEnvironment::MainThreadType::IO);
-  auto io_runner = base::SingleThreadTaskRunner::GetCurrentDefault();
+  base::test::SingleThreadTaskEnvironment task_environment;
+  auto main_runner = base::SingleThreadTaskRunner::GetCurrentDefault();
+  base::Thread io_thread("IPCChannelPreConnectCloseIO");
+  ASSERT_TRUE(io_thread.StartWithOptions(
+      base::Thread::Options(base::MessagePumpType::IO, 0)));
+  auto io_runner = io_thread.task_runner();
 
   mojo::MessagePipe pipe;
   auto proxy = std::make_unique<IPC::ChannelProxy>(/*listener=*/nullptr,
-                                                   io_runner, io_runner);
+                                                   io_runner, main_runner);
+
+  mojo::AssociatedRemote<IPC::mojom::PingReceiver> remote;
+  base::WaitableEvent init_done;
+  base::RunLoop disconnect_loop;
+  auto quit_disconnect = disconnect_loop.QuitClosure();
+
+  // Enqueue this IO-thread task ahead of `Init()`'s `OnChannelOpened()` task so
+  // `GetRemoteAssociatedInterface()` and `Ping()` run pre-connect on
+  // `io_runner` (buffering `Ping()` into `outgoing_messages_` while
+  // `connector_` is null), while `Close()` is queued behind `OnChannelOpened()`
+  // from the proxy thread.
+  io_runner->PostTask(
+      FROM_HERE, base::BindLambdaForTesting([&]() {
+        init_done.Wait();
+        proxy->GetRemoteAssociatedInterface(
+            remote.BindNewEndpointAndPassReceiver());
+        remote.set_disconnect_handler(base::BindLambdaForTesting([&]() {
+          remote.reset();
+          quit_disconnect.Run();
+        }));
+        remote->Ping(base::DoNothing());
+      }));
+
   proxy->Init(std::move(pipe.handle0), IPC::Channel::MODE_CLIENT,
               /*create_pipe_now=*/true);
-
-  base::RunLoop disconnect_loop;
-  mojo::AssociatedRemote<IPC::mojom::PingReceiver> remote;
-  proxy->GetRemoteAssociatedInterface(remote.BindNewEndpointAndPassReceiver());
-  remote.set_disconnect_handler(disconnect_loop.QuitClosure());
-  remote->Ping(base::DoNothing());
-
   proxy->Close();
+  init_done.Signal();
   disconnect_loop.Run();
 
-  remote.reset();
+  // Flush `io_runner` before resetting `remote` and `proxy` so the IO-thread
+  // task above has finished even if `disconnect_loop` timed out.
+  io_thread.FlushForTesting();
+  io_runner->PostTask(FROM_HERE,
+                      base::BindLambdaForTesting([&]() { remote.reset(); }));
   proxy.reset();
-  FlushTaskRunner(io_runner.get());
+  io_thread.Stop();
 }
 
 // Verifies that closing a `Pause()`d `IPC::ChannelProxy` with queued
