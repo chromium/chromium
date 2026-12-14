@@ -4801,6 +4801,8 @@ class CoreAffinityPolicySchedulerTest
     default_task_runner_->PostTask(FROM_HERE, run_loop.QuitClosure());
     run_loop.Run();
   }
+
+  base::HistogramTester histogram_tester_;
 };
 
 class CoreAffinityEligibilityTest
@@ -4823,6 +4825,14 @@ TEST_P(CoreAffinityEligibilityTest, GatesActivationOnFeatureAndTopology) {
       /*is_web_history_inert_commit=*/false,
       FrameScheduler::NavigationType::kOther);
   EXPECT_EQ(AppliedPolicy(), param.expected_policy_on_commit);
+  const int expected_samples =
+      param.expected_policy_on_commit == base::CoreAffinityPolicy::kAllCores
+          ? 0
+          : 1;
+  histogram_tester_.ExpectTotalCount(
+      "RendererScheduler.CoreAffinityPolicyApplied", expected_samples);
+  histogram_tester_.ExpectTotalCount(
+      "RendererScheduler.CoreAffinityPolicyApplySuccess", expected_samples);
 }
 
 INSTANTIATE_TEST_SUITE_P(
@@ -4987,12 +4997,17 @@ TEST_F(NeverLittleCoreAffinitySchedulerTest,
   SetFrequencies(LittleOnlyOnlineFrequencies(num_cpus));
 
   // `sched_setaffinity` fails with `EINVAL`: `PerformanceHelper` keeps
-  // `State::kNormal` (`kAllCores`) and drops the current load window instead
-  // of retrying on every subsequent task.
+  // `State::kNormal` (`kAllCores`), drops the current load window instead of
+  // retrying on every subsequent task, omits `CoreAffinityPolicyApplied`, and
+  // records the failure in `CoreAffinityPolicyApplySuccess`.
   main_frame_scheduler_->DidCommitProvisionalLoad(
       /*is_web_history_inert_commit=*/false,
       FrameScheduler::NavigationType::kOther);
   EXPECT_EQ(AppliedPolicy(), base::CoreAffinityPolicy::kAllCores);
+  histogram_tester_.ExpectTotalCount(
+      "RendererScheduler.CoreAffinityPolicyApplied", 0);
+  histogram_tester_.ExpectUniqueSample(
+      "RendererScheduler.CoreAffinityPolicyApplySuccess", false, 1);
 
   // Even after upper cores become schedulable, subsequent tasks within the
   // dropped window do not retry until a new visible navigation arms a fresh
@@ -5000,11 +5015,24 @@ TEST_F(NeverLittleCoreAffinitySchedulerTest,
   SetFrequencies(EligibleThreeClusterFrequencies());
   RunNoopTaskToTriggerCompletionCheck();
   EXPECT_EQ(AppliedPolicy(), base::CoreAffinityPolicy::kAllCores);
+  histogram_tester_.ExpectTotalCount(
+      "RendererScheduler.CoreAffinityPolicyApplied", 0);
+  histogram_tester_.ExpectUniqueSample(
+      "RendererScheduler.CoreAffinityPolicyApplySuccess", false, 1);
 
   main_frame_scheduler_->DidCommitProvisionalLoad(
       /*is_web_history_inert_commit=*/false,
       FrameScheduler::NavigationType::kOther);
   EXPECT_EQ(AppliedPolicy(), base::CoreAffinityPolicy::kMidAndBigCores);
+  histogram_tester_.ExpectBucketCount(
+      "RendererScheduler.CoreAffinityPolicyApplied",
+      base::CoreAffinityPolicy::kMidAndBigCores, 1);
+  histogram_tester_.ExpectBucketCount(
+      "RendererScheduler.CoreAffinityPolicyApplySuccess", false, 1);
+  histogram_tester_.ExpectBucketCount(
+      "RendererScheduler.CoreAffinityPolicyApplySuccess", true, 1);
+  histogram_tester_.ExpectTotalCount(
+      "RendererScheduler.CoreAffinityPolicyApplySuccess", 2);
 }
 
 class ThreeTierCoreAffinitySchedulerTest
@@ -5025,26 +5053,57 @@ TEST_F(ThreeTierCoreAffinitySchedulerTest,
   task_environment_.FastForwardBy(base::Seconds(65));
   RunNoopTaskToTriggerCompletionCheck();
   EXPECT_EQ(AppliedPolicy(), base::CoreAffinityPolicy::kLittleAndMidCores);
+  histogram_tester_.ExpectBucketCount(
+      "RendererScheduler.CoreAffinityPolicyApplied",
+      base::CoreAffinityPolicy::kLittleAndMidCores, 1);
+  histogram_tester_.ExpectTotalCount(
+      "RendererScheduler.CoreAffinityPolicyApplied", 1);
 
   // A visible cross-document commit promotes from `kLittleAndMidCores` directly
-  // to `kMidAndBigCores` for 1.0s while lifting `kUsePerformanceHelper`'s
-  // Big-core ban for 60.0s.
+  // to `kMidAndBigCores` for 1.0s (while lifting `kUsePerformanceHelper`'s
+  // Big-core ban for 60.0s) without emitting a spurious intermediate
+  // `kAllCores` sample.
   main_frame_scheduler_->DidCommitProvisionalLoad(
       /*is_web_history_inert_commit=*/false,
       FrameScheduler::NavigationType::kOther);
   EXPECT_EQ(AppliedPolicy(), base::CoreAffinityPolicy::kMidAndBigCores);
+  histogram_tester_.ExpectBucketCount(
+      "RendererScheduler.CoreAffinityPolicyApplied",
+      base::CoreAffinityPolicy::kMidAndBigCores, 1);
+  histogram_tester_.ExpectBucketCount(
+      "RendererScheduler.CoreAffinityPolicyApplied",
+      base::CoreAffinityPolicy::kAllCores, 0);
+
+  // Periodic pre-6.2 re-applies after 50ms must not emit a duplicate sample.
+  task_environment_.FastForwardBy(base::Milliseconds(60));
+  RunNoopTaskToTriggerCompletionCheck();
+  histogram_tester_.ExpectBucketCount(
+      "RendererScheduler.CoreAffinityPolicyApplied",
+      base::CoreAffinityPolicy::kMidAndBigCores, 1);
+  histogram_tester_.ExpectUniqueSample(
+      "RendererScheduler.CoreAffinityPolicyApplySuccess", true, 2);
 
   // At 1.5s (> 1.0s Never-Little load window, < 60.0s PerformanceHelper load
   // window), `CrRendererMain` steps down to the intermediate `kAllCores` tier.
   task_environment_.FastForwardBy(base::Milliseconds(1500));
   RunNoopTaskToTriggerCompletionCheck();
   EXPECT_EQ(AppliedPolicy(), base::CoreAffinityPolicy::kAllCores);
+  histogram_tester_.ExpectBucketCount(
+      "RendererScheduler.CoreAffinityPolicyApplied",
+      base::CoreAffinityPolicy::kAllCores, 1);
 
   // Once `kUsePerformanceHelper`'s 60.0s window expires, `CrRendererMain` steps
   // down to `kLittleAndMidCores`.
   task_environment_.FastForwardBy(base::Seconds(60));
   RunNoopTaskToTriggerCompletionCheck();
   EXPECT_EQ(AppliedPolicy(), base::CoreAffinityPolicy::kLittleAndMidCores);
+  histogram_tester_.ExpectBucketCount(
+      "RendererScheduler.CoreAffinityPolicyApplied",
+      base::CoreAffinityPolicy::kLittleAndMidCores, 2);
+  histogram_tester_.ExpectTotalCount(
+      "RendererScheduler.CoreAffinityPolicyApplied", 4);
+  histogram_tester_.ExpectUniqueSample(
+      "RendererScheduler.CoreAffinityPolicyApplySuccess", true, 4);
 }
 
 TEST_F(ThreeTierCoreAffinitySchedulerTest,

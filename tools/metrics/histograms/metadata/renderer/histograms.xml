@@ -607,6 +607,35 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="RendererScheduler.CoreAffinityPolicyApplied"
+    enum="CoreAffinityPolicy" expires_after="2027-05-18">
+  <owner>sisidovski@chromium.org</owner>
+  <owner>chrome-loading@google.com</owner>
+  <summary>
+    Records the CPU core affinity policy applied to CrRendererMain on Android
+    when kRendererNeverLittleAffinity is active on an eligible multi-cluster
+    device, whenever the renderer main thread scheduler transitions between
+    active foreground page loads, default scheduling, and idle efficiency
+    states. Emitted once per successful kernel policy transition (excluding
+    periodic Linux &lt; 6.2 re-applies, failed transient EINVAL transitions, and
+    process shutdown cleanup).
+  </summary>
+</histogram>
+
+<histogram name="RendererScheduler.CoreAffinityPolicyApplySuccess"
+    enum="BooleanSuccess" expires_after="2027-05-18">
+  <owner>sisidovski@chromium.org</owner>
+  <owner>chrome-loading@google.com</owner>
+  <summary>
+    Records whether applying a CPU core affinity policy to CrRendererMain on
+    Android succeeded when kRendererNeverLittleAffinity is active on an eligible
+    multi-cluster device. Emitted once per non-shutdown policy transition
+    attempt and on failed periodic Linux &lt; 6.2 re-applies (e.g., transient
+    EINVAL failures during async Android cpuset transitions), excluding
+    successful periodic re-applies and process shutdown cleanup.
+  </summary>
+</histogram>
+
 <histogram name="RendererScheduler.DiscreteInputResponseDuration" units="ms"
     expires_after="2027-05-23">
   <owner>shaseley@chromium.org</owner>

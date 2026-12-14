@@ -439,14 +439,20 @@ using PlatformThread = PlatformThreadBase;
 // with at least 3 distinct clusters. Clusters are told apart by the maximum
 // frequency of their cores: it is the lowest for the little core cluster, and
 // the highest for the big core cluster.
+//
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(CoreAffinityPolicy)
 enum class CoreAffinityPolicy {
   // All clusters, except the big core one.
-  kLittleAndMidCores,
+  kLittleAndMidCores = 0,
   // All clusters. This is the default for a thread.
-  kAllCores,
+  kAllCores = 1,
   // All clusters, except the little core one.
-  kMidAndBigCores,
+  kMidAndBigCores = 2,
+  kMaxValue = kMidAndBigCores,
 };
+// LINT.ThenChange(//tools/metrics/histograms/metadata/renderer/enums.xml:CoreAffinityPolicy)
 
 BASE_EXPORT void SetMaxFrequencyPerProcessorOverrideForTesting(
     std::vector<uint64_t>* value);

@@ -2938,6 +2938,18 @@ bool MainThreadSchedulerImpl::ApplyPerformanceState(
     if (applied) {
       main_thread_only().restrict_cpu_performance = prefer_efficient;
     }
+    // Record actual policy transitions and any failed attempts (skipping
+    // successful periodic Linux < 6.2 re-applies and teardown cleanup so
+    // neither inflates counts).
+    if (!helper_.IsShutdown() &&
+        (state != performance_helper_.current_state() || !applied)) {
+      base::UmaHistogramBoolean(
+          "RendererScheduler.CoreAffinityPolicyApplySuccess", applied);
+      if (applied) {
+        base::UmaHistogramEnumeration(
+            "RendererScheduler.CoreAffinityPolicyApplied", target_policy);
+      }
+    }
     return applied;
   }
 

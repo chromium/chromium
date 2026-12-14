@@ -26,6 +26,16 @@ chromium-metrics-reviews@google.com.
 
 <enums>
 
+<!-- LINT.IfChange(CoreAffinityPolicy) -->
+
+<enum name="CoreAffinityPolicy">
+  <int value="0" label="Little and Mid cores"/>
+  <int value="1" label="All cores"/>
+  <int value="2" label="Mid and Big cores"/>
+</enum>
+
+<!-- LINT.ThenChange(//base/threading/platform_thread.h:CoreAffinityPolicy) -->
+
 <enum name="HungRendererDialogUserAction">
   <int value="0" label="Accept Dialog- Wait for render process"/>
   <int value="1" label="Cancel Dilaog - Kill render process"/>
