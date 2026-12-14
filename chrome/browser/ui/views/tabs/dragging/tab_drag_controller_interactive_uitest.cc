@@ -34,7 +34,6 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_timeouts.h"
-#include "base/threading/thread_restrictions.h"
 #include "build/build_config.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_commands.h"
@@ -1378,25 +1377,15 @@ IN_PROC_BROWSER_TEST_F(TabDragControllerTest,
 
 class DetachToBrowserTabDragControllerTest
     : public TabDragControllerInteractiveTestMixin<TabDragControllerTest>,
-      public ::testing::WithParamInterface<
-          testing::tuple<bool, std::string_view>> {
+      public ::testing::WithParamInterface<std::string_view> {
  public:
   DetachToBrowserTabDragControllerTest() {
-    std::vector<base::test::FeatureRefAndParams> enabled_features_with_params;
-
-    std::vector<base::test::FeatureRef> disabled_features;
-
 #if BUILDFLAG(IS_WIN)
     // Disable NativeWinOcclusion to avoid it interfering with test for dragging
     // over occluded browser window.
-    disabled_features.push_back(features::kCalculateNativeWinOcclusion);
+    scoped_feature_list_.InitAndDisableFeature(
+        features::kCalculateNativeWinOcclusion);
 #endif  // BUILDFLAG(IS_WIN)
-    if (std::get<0>(GetParam())) {
-      enabled_features_with_params.push_back(
-          {features::kTearOffWebAppTabOpensWebAppWindow, {}});
-    }
-    scoped_feature_list_.InitWithFeaturesAndParameters(
-        enabled_features_with_params, disabled_features);
   }
   DetachToBrowserTabDragControllerTest(
       const DetachToBrowserTabDragControllerTest&) = delete;
@@ -1431,9 +1420,8 @@ class DetachToBrowserTabDragControllerTest
 #endif
 
   InputSource input_source() override {
-    return std::get<1>(GetParam()).contains("mouse")
-               ? InputSource::INPUT_SOURCE_MOUSE
-               : InputSource::INPUT_SOURCE_TOUCH;
+    return GetParam().contains("mouse") ? InputSource::INPUT_SOURCE_MOUSE
+                                        : InputSource::INPUT_SOURCE_TOUCH;
   }
 
   bool DragInputToAsync(const gfx::Point& location,
@@ -1489,13 +1477,10 @@ class DetachToBrowserTabDragControllerTest
       int first_dragged_tab_width,
       BrowserWindowInterface* source_browser,
       BrowserWindowInterface* detached_browser) {
-    // Only check tab width if dragging tabs between windows of the same type.
-    if (source_browser->GetType() == detached_browser->GetType()) {
-      // The tab getting dragged into the new browser should have the same
-      // width as before it was dragged.
-      EXPECT_EQ(first_dragged_tab_width,
-                GetTabStripForBrowser(detached_browser)->tab_at(0)->width());
-    }
+    // The tab getting dragged into the new browser should have the same
+    // width as before it was dragged.
+    EXPECT_EQ(first_dragged_tab_width,
+              GetTabStripForBrowser(detached_browser)->tab_at(0)->width());
     // Windows hangs if you use a sync mouse event here.
     ASSERT_TRUE(ReleaseInput(0, true));
   }
@@ -1624,7 +1609,9 @@ class DetachToBrowserTabDragControllerTest
 #endif
 
  private:
+#if BUILDFLAG(IS_WIN)
   base::test::ScopedFeatureList scoped_feature_list_;
+#endif  // BUILDFLAG(IS_WIN)
   std::optional<webapps::AppId> tabbed_app_id_;
 
   // Some of these tests rely on animation being enabled. This forces
@@ -3061,19 +3048,13 @@ class TabDragTargetTest
 };
 
 #if BUILDFLAG(IS_CHROMEOS)
-INSTANTIATE_TEST_SUITE_P(
-    TabDragging,
-    TabDragTargetTest,
-    ::testing::Combine(
-        /*kTearOffWebAppTabOpensWebAppWindow=*/::testing::Values(false),
-        /*input_source=*/::testing::Values("mouse", "touch")));
+INSTANTIATE_TEST_SUITE_P(TabDragging,
+                         TabDragTargetTest,
+                         ::testing::Values("mouse", "touch"));
 #else
-INSTANTIATE_TEST_SUITE_P(
-    TabDragging,
-    TabDragTargetTest,
-    ::testing::Combine(
-        /*kTearOffWebAppTabOpensWebAppWindow=*/::testing::Values(false),
-        /*input_source=*/::testing::Values("mouse")));
+INSTANTIATE_TEST_SUITE_P(TabDragging,
+                         TabDragTargetTest,
+                         ::testing::Values("mouse"));
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 // Simple test that confirms the drag delegate receives the right events,
@@ -4076,12 +4057,9 @@ IN_PROC_BROWSER_TEST_P(VerticalTabsFullscreenDragTest,
                   "Tab count"));
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    TabDragging,
-    VerticalTabsFullscreenDragTest,
-    ::testing::Combine(
-        /*kTearOffWebAppTabOpensWebAppWindow=*/::testing::Values(false),
-        /*input_source=*/::testing::Values("mouse")));
+INSTANTIATE_TEST_SUITE_P(TabDragging,
+                         VerticalTabsFullscreenDragTest,
+                         ::testing::Values("mouse"));
 
 #endif  // BUILDFLAG(IS_MAC)
 
@@ -4867,81 +4845,6 @@ IN_PROC_BROWSER_TEST_P(DetachToBrowserTabDragControllerInteractiveTest,
 
 // Detachable tabs are not supported for PWAs on Mac so these tests don't apply.
 #if !BUILDFLAG(IS_MAC)
-using DetachTabWithUrlControlledByWebApp =
-    DetachToBrowserTabDragControllerInteractiveTest;
-// Test tearing off a tab displaying a url controlled by a web app.
-// The kTearOffWebAppTabOpensWebAppWindow experiment determines whether the new
-// browser window will be a normal browser window or an app window.
-IN_PROC_BROWSER_TEST_P(DetachTabWithUrlControlledByWebApp, TearOffWebApp) {
-  // OS integration is needed to be able to launch web applications. This
-  // override ensures OS integration doesn't leave any traces.
-  std::unique_ptr<web_app::OsIntegrationTestOverrideImpl::BlockingRegistration>
-      override_registration;
-
-  {
-    base::ScopedAllowBlockingForTesting allow_blocking;
-    override_registration =
-        web_app::OsIntegrationTestOverrideImpl::OverrideForTesting();
-  }
-
-  // Install tabbed web app.
-  auto web_app_info = web_app::WebAppInstallInfo::CreateWithStartUrlForTesting(
-      GURL("https://www.example.com"));
-  web_app_info->title = u"A tabbed web app";
-  web_app_info->user_display_mode =
-      web_app::mojom::UserDisplayMode::kStandalone;
-  webapps::AppId app_id = web_app::test::InstallWebApp(browser()->GetProfile(),
-                                                       std::move(web_app_info));
-
-  // Load URL controlled by installed web app.
-  AddTabsAndResetBrowser(browser(), 1, GURL("https://www.example.com/"));
-
-  EXPECT_EQ(browser()->GetTabStripModel()->count(), 2);
-
-  RunTestSequence(
-      StartDragStatePollers(),
-
-      // Move to the second tab and drag it enough that it detaches.
-      DragTabOutAndRelease(browser(), /*index=*/1),
-
-      // Expect first window is left with just the start tab.
-      Do([&]() {
-        TabStripModel* source_tab_strip_model = browser()->GetTabStripModel();
-        EXPECT_EQ(source_tab_strip_model->count(), 1);
-        EXPECT_FALSE(source_tab_strip_model->IsTabPinned(0));
-        EXPECT_EQ(source_tab_strip_model->GetWebContentsAt(0)->GetVisibleURL(),
-                  GURL("about:blank"));
-      }),
-
-      CheckNewBrowser(
-          base::BindLambdaForTesting([&](BrowserWindowInterface* new_browser) {
-            // Expect the newly created window has the dragged tab.
-            TabStripModel* dest_tab_strip_model =
-                new_browser->GetTabStripModel();
-            EXPECT_EQ(dest_tab_strip_model->count(), 1);
-            EXPECT_EQ(
-                dest_tab_strip_model->GetWebContentsAt(0)->GetVisibleURL(),
-                web_app::WebAppProvider::GetForTest(browser()->GetProfile())
-                    ->registrar_unsafe()
-                    .GetAppStartUrl(app_id));
-            EXPECT_EQ(dest_tab_strip_model->active_index(), 0);
-
-            // Check that right type of browser window is opened, depending on
-            // the value of kTearOffWebAppTabOpensWebAppWindow experiment.
-            EXPECT_EQ(new_browser->GetType(),
-                      std::get<0>(GetParam())
-                          ? BrowserWindowInterface::Type::TYPE_APP
-                          : BrowserWindowInterface::Type::TYPE_NORMAL);
-          })));
-}
-
-INSTANTIATE_TEST_SUITE_P(
-    TabDragging,
-    DetachTabWithUrlControlledByWebApp,
-    ::testing::Combine(
-        /*kTearOffWebAppTabOpensWebAppWindow=*/::testing::Bool(),
-        /*input_source=*/::testing::Values("mouse")));
-
 class DetachToBrowserTabDragControllerTestWithTabbedWebApp
     : public DetachToBrowserTabDragControllerInteractiveTest {
  public:
@@ -7029,7 +6932,7 @@ class DetachToBrowserTabDragControllerTestWithOnTaskLocked
   DetachToBrowserTabDragControllerTestWithOnTaskLocked() {
     scoped_feature_list_.InitWithFeatureState(
         features::kUseUnifiedLockedStateController,
-        std::string_view(std::get<1>(GetParam())).contains("unified"));
+        GetParam().contains("unified"));
   }
 
   void LockForOnTask(BrowserWindowInterface* browser) {
@@ -7141,86 +7044,50 @@ IN_PROC_BROWSER_TEST_P(DetachToBrowserTabDragControllerTestWithOnTaskLocked,
             initial_bounds);
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    TabDragging,
-    DetachToBrowserTabDragControllerInteractiveTest,
-    ::testing::Combine(
-        /*kTearOffWebAppTabOpensWebAppWindow=*/::testing::Values(false),
-        /*input_source=*/::testing::Values("mouse", "touch")));
-INSTANTIATE_TEST_SUITE_P(
-    TabDragging,
-    DetachToBrowserTabDragControllerTestWithFocusMode,
-    ::testing::Combine(
-        /*kTearOffWebAppTabOpensWebAppWindow=*/::testing::Values(false),
-        /*input_source=*/::testing::Values("mouse", "touch")));
+INSTANTIATE_TEST_SUITE_P(TabDragging,
+                         DetachToBrowserTabDragControllerInteractiveTest,
+                         ::testing::Values("mouse", "touch"));
+INSTANTIATE_TEST_SUITE_P(TabDragging,
+                         DetachToBrowserTabDragControllerTestWithFocusMode,
+                         ::testing::Values("mouse", "touch"));
 #else
-INSTANTIATE_TEST_SUITE_P(
-    TabDragging,
-    DetachToBrowserTabDragControllerInteractiveTest,
-    ::testing::Combine(
-        /*kTearOffWebAppTabOpensWebAppWindow=*/::testing::Bool(),
-        /*input_source=*/::testing::Values("mouse")));
-INSTANTIATE_TEST_SUITE_P(
-    TabDragging,
-    DetachToBrowserTabDragControllerTestWithFocusMode,
-    ::testing::Combine(
-        /*kTearOffWebAppTabOpensWebAppWindow=*/::testing::Bool(),
-        /*input_source=*/::testing::Values("mouse")));
+INSTANTIATE_TEST_SUITE_P(TabDragging,
+                         DetachToBrowserTabDragControllerInteractiveTest,
+                         ::testing::Values("mouse"));
+INSTANTIATE_TEST_SUITE_P(TabDragging,
+                         DetachToBrowserTabDragControllerTestWithFocusMode,
+                         ::testing::Values("mouse"));
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(IS_CHROMEOS)
-INSTANTIATE_TEST_SUITE_P(
-    TabDragging,
-    DetachToBrowserInSeparateDisplayTabDragControllerTest,
-    ::testing::Combine(
-        /*kTearOffWebAppTabOpensWebAppWindow=*/::testing::Values(false),
-        /*input_source=*/::testing::Values("mouse")));
-INSTANTIATE_TEST_SUITE_P(
-    TabDragging,
-    DetachToBrowserTabDragControllerTestTouch,
-    ::testing::Combine(
-        /*kTearOffWebAppTabOpensWebAppWindow=*/::testing::Values(false),
-        /*input_source=*/::testing::Values("touch")));
-INSTANTIATE_TEST_SUITE_P(
-    TabDragging,
-    DifferentDeviceScaleFactorDisplayTabDragControllerTest,
-    ::testing::Combine(
-        /*kTearOffWebAppTabOpensWebAppWindow=*/::testing::Values(false),
-        /*input_source=*/::testing::Values("mouse")));
+INSTANTIATE_TEST_SUITE_P(TabDragging,
+                         DetachToBrowserInSeparateDisplayTabDragControllerTest,
+                         ::testing::Values("mouse"));
+INSTANTIATE_TEST_SUITE_P(TabDragging,
+                         DetachToBrowserTabDragControllerTestTouch,
+                         ::testing::Values("touch"));
+INSTANTIATE_TEST_SUITE_P(TabDragging,
+                         DifferentDeviceScaleFactorDisplayTabDragControllerTest,
+                         ::testing::Values("mouse"));
 INSTANTIATE_TEST_SUITE_P(
     TabDragging,
     DetachToBrowserInSeparateDisplayAndCancelTabDragControllerTest,
-    ::testing::Combine(
-        /*kTearOffWebAppTabOpensWebAppWindow=*/::testing::Values(false),
-        /*input_source=*/::testing::Values("mouse")));
+    ::testing::Values("mouse"));
 INSTANTIATE_TEST_SUITE_P(
     TabDragging,
     DetachToBrowserTabDragControllerTestWithTabbedSystemApp,
-    ::testing::Combine(
-        /*kTearOffWebAppTabOpensWebAppWindow=*/::testing::Values(false),
-        /*input_source=*/::testing::Values("mouse", "touch")));
+    ::testing::Values("mouse", "touch"));
 INSTANTIATE_TEST_SUITE_P(
     TabDragging,
     DetachToBrowserTabDragControllerTestWithOnTaskLocked,
-    ::testing::Combine(
-        /*kTearOffWebAppTabOpensWebAppWindow=*/::testing::Values(false),
-        /*input_source=*/::testing::Values("mouse",
-                                           "touch",
-                                           "mouse_unified",
-                                           "touch_unified")));
-INSTANTIATE_TEST_SUITE_P(
-    TabDragging,
-    DetachToBrowserTabDragControllerTestWithTabbedWebApp,
-    ::testing::Combine(
-        /*kTearOffWebAppTabOpensWebAppWindow=*/::testing::Values(false),
-        /*input_source=*/::testing::Values("mouse", "touch")));
+    ::testing::Values("mouse", "touch", "mouse_unified", "touch_unified"));
+INSTANTIATE_TEST_SUITE_P(TabDragging,
+                         DetachToBrowserTabDragControllerTestWithTabbedWebApp,
+                         ::testing::Values("mouse", "touch"));
 #elif !BUILDFLAG(IS_MAC)
-INSTANTIATE_TEST_SUITE_P(
-    TabDragging,
-    DetachToBrowserTabDragControllerTestWithTabbedWebApp,
-    ::testing::Combine(
-        /*kTearOffWebAppTabOpensWebAppWindow=*/::testing::Values(false),
-        /*input_source=*/::testing::Values("mouse")));
+INSTANTIATE_TEST_SUITE_P(TabDragging,
+                         DetachToBrowserTabDragControllerTestWithTabbedWebApp,
+                         ::testing::Values("mouse"));
 #endif
 
 class SideBySideTabDragControllerTest
@@ -7561,9 +7428,7 @@ IN_PROC_BROWSER_TEST_P(
 INSTANTIATE_TEST_SUITE_P(
     TabDragging,
     DetachToBrowserInSeparateDisplayTabDragControllerTestDesktop,
-    ::testing::Combine(
-        /*kTearOffWebAppTabOpensWebAppWindow=*/::testing::Values(false),
-        /*input_source=*/::testing::Values("mouse")));
+    ::testing::Values("mouse"));
 
 class DetachToBrowserInSeparateDisplayFlagDisabledTabDragControllerTestDesktop
     : public DetachToBrowserInSeparateDisplayTabDragControllerTestDesktop {
@@ -7687,9 +7552,7 @@ IN_PROC_BROWSER_TEST_P(
 INSTANTIATE_TEST_SUITE_P(
     TabDragging,
     DetachToBrowserInSeparateDisplayFlagDisabledTabDragControllerTestDesktop,
-    ::testing::Combine(
-        /*kTearOffWebAppTabOpensWebAppWindow=*/::testing::Values(false),
-        /*input_source=*/::testing::Values("mouse")));
+    ::testing::Values("mouse"));
 #endif  // BUILDFLAG(IS_MAC)
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -8438,11 +8301,8 @@ IN_PROC_BROWSER_TEST_P(TabDragControllerTabletModeTest, DoubleDetach) {
   EXPECT_EQ(IDString(browser2->GetTabStripModel()), "10");
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    TabDragging,
-    TabDragControllerTabletModeTest,
-    ::testing::Combine(
-        /*kTearOffWebAppTabOpensWebAppWindow=*/::testing::Values(false),
-        /*input_source=*/::testing::Values("touch")));
+INSTANTIATE_TEST_SUITE_P(TabDragging,
+                         TabDragControllerTabletModeTest,
+                         ::testing::Values("touch"));
 
 #endif  // BUILDFLAG(IS_CHROMEOS)

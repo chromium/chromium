@@ -364,11 +364,6 @@ BASE_FEATURE(kTabHoverCardImages,
 
 BASE_FEATURE(kTabModalUsesDesktopWidget, base::FEATURE_DISABLED_BY_DEFAULT);
 
-// Enables creating a web app window when tearing off a tab with a url
-// controlled by a web app.
-BASE_FEATURE(kTearOffWebAppTabOpensWebAppWindow,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
 #if !BUILDFLAG(IS_ANDROID)
 BASE_FEATURE(kThreeButtonPasswordSaveDialog, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kPasswordSaveUpdateDropdownMenuExperiment,

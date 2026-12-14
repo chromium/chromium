@@ -274,8 +274,6 @@ inline constexpr char kTabHoverCardAdditionalMaxWidthDelay[] =
 // If enabled, use desktop widget to show tab modal dialogs.
 BASE_DECLARE_FEATURE(kTabModalUsesDesktopWidget);
 
-BASE_DECLARE_FEATURE(kTearOffWebAppTabOpensWebAppWindow);
-
 #if !BUILDFLAG(IS_ANDROID)
 // Enables a three-button password save dialog variant (essentially adding a
 // "not now" button alongside "never").
