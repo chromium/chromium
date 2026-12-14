@@ -641,16 +641,16 @@ public class AutofillProvider {
 
     @CalledByNative
     protected void showDatalistPopup(
-            String[] datalistValues, String[] datalistLabels, boolean isRtl) {
+            String[] datalistValues,
+            String[] datalistLabels,
+            float x,
+            float y,
+            float width,
+            float height,
+            boolean isRtl) {
         if (mRequest == null) return;
-        FocusField focusField = mRequest.getFocusField();
-        if (focusField != null) {
-            showDatalistPopup(
-                    datalistValues,
-                    datalistLabels,
-                    mRequest.getField(focusField.fieldIndex).getBounds(),
-                    isRtl);
-        }
+        showDatalistPopup(
+                datalistValues, datalistLabels, new RectF(x, y, x + width, y + height), isRtl);
     }
 
     /**

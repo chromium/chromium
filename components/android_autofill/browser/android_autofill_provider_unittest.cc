@@ -63,6 +63,7 @@
 #include "ui/base/ime/mojom/text_input_state.mojom.h"
 #include "ui/base/ime/text_input_type.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/rect_f.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -200,7 +201,7 @@ class MockAndroidAutofillProviderBridge : public AndroidAutofillProviderBridge {
   MOCK_METHOD(void, OnServerPredictionsAvailable, (), (override));
   MOCK_METHOD(void,
               ShowDatalistPopup,
-              (base::span<const SelectOption>, bool),
+              (base::span<const SelectOption>, const gfx::RectF&, bool),
               (override));
   MOCK_METHOD(void, HideDatalistPopup, (), (override));
   MOCK_METHOD(void,
@@ -542,6 +543,36 @@ TEST_F(AndroidAutofillProviderTest,
   test_api(form).field(0).set_datalist_options({});
   EXPECT_CALL(provider_bridge(), HideDatalistPopup);
   EXPECT_CALL(provider_bridge(), ShowDatalistPopup).Times(0);
+  android_autofill_manager().OnAskForValuesToFillTest(
+      form, form.fields()[0].global_id());
+  Mock::VerifyAndClearExpectations(&provider_bridge());
+}
+
+// Tests that `OnAskForValuesToFill()` forwards fresh `field.bounds()` to
+// `ShowDatalistPopup()` even when `StartAutofillSession()` is skipped for an
+// already-linked form.
+TEST_F(AndroidAutofillProviderTest, ShowDatalistPopupPassesUpdatedFieldBounds) {
+  FormData form =
+      CreateFormDataForFrame(CreateTestLoginForm(), main_frame_token());
+  constexpr gfx::RectF initial_bounds(10, 20, 100, 30);
+  constexpr gfx::RectF updated_bounds(50, 80, 100, 30);
+  test_api(form).field(0).set_bounds(initial_bounds);
+  test_api(form).field(0).set_datalist_options(
+      {SelectOption{.value = u"val1", .text = u"label1"}});
+  android_autofill_manager().OnFormsSeen({form}, /*removed_forms=*/{},
+                                         AutofillManagerTestApi::pass_key());
+
+  EXPECT_CALL(provider_bridge(), StartAutofillSession);
+  EXPECT_CALL(provider_bridge(),
+              ShowDatalistPopup(_, initial_bounds, /*is_rtl=*/false));
+  android_autofill_manager().OnAskForValuesToFillTest(
+      form, form.fields()[0].global_id());
+  Mock::VerifyAndClearExpectations(&provider_bridge());
+
+  test_api(form).field(0).set_bounds(updated_bounds);
+  EXPECT_CALL(provider_bridge(), StartAutofillSession).Times(0);
+  EXPECT_CALL(provider_bridge(),
+              ShowDatalistPopup(_, updated_bounds, /*is_rtl=*/false));
   android_autofill_manager().OnAskForValuesToFillTest(
       form, form.fields()[0].global_id());
   Mock::VerifyAndClearExpectations(&provider_bridge());

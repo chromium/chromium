@@ -16,6 +16,10 @@
 #include "components/android_autofill/browser/android_autofill_provider_bridge.h"
 #include "components/autofill/core/common/mojom/autofill_types.mojom.h"
 
+namespace gfx {
+class RectF;
+}
+
 namespace autofill {
 
 class AndroidAutofillProviderBridgeImpl : public AndroidAutofillProviderBridge {
@@ -33,6 +37,7 @@ class AndroidAutofillProviderBridgeImpl : public AndroidAutofillProviderBridge {
                             bool has_server_predictions) override;
   void OnServerPredictionsAvailable() override;
   void ShowDatalistPopup(base::span<const SelectOption> options,
+                         const gfx::RectF& bounds,
                          bool is_rtl) override;
   void HideDatalistPopup() override;
   void OnFocusChanged(const std::optional<FieldInfo>& field) override;

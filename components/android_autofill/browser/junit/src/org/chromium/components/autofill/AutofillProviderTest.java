@@ -966,7 +966,13 @@ public class AutofillProviderTest {
                 /* hasServerPrediction= */ false);
 
         mAutofillProvider.showDatalistPopup(
-                new String[] {"Value 1"}, new String[] {"Label 1"}, /* isRtl= */ false);
+                new String[] {"Value 1"},
+                new String[] {"Label 1"},
+                offscreenBounds.left,
+                offscreenBounds.top,
+                offscreenBounds.width(),
+                offscreenBounds.height(),
+                /* isRtl= */ false);
 
         // When bounds are completely outside visible bounds, popup anchor must not be set
         // and datalist popup must not be created.
@@ -1009,7 +1015,13 @@ public class AutofillProviderTest {
                 /* hasServerPrediction= */ false);
 
         mAutofillProvider.showDatalistPopup(
-                new String[] {"Value 1"}, new String[] {"Label 1"}, /* isRtl= */ false);
+                new String[] {"Value 1"},
+                new String[] {"Label 1"},
+                offscreenBounds.left,
+                offscreenBounds.top,
+                offscreenBounds.width(),
+                offscreenBounds.height(),
+                /* isRtl= */ false);
 
         // When the feature is disabled, popup anchor must be set despite offscreen bounds.
         verify(mViewAndroidDelegate).acquireView();
@@ -1052,7 +1064,13 @@ public class AutofillProviderTest {
                 /* hasServerPrediction= */ false);
 
         mAutofillProvider.showDatalistPopup(
-                new String[] {"Value 1"}, new String[] {"Label 1"}, /* isRtl= */ false);
+                new String[] {"Value 1"},
+                new String[] {"Label 1"},
+                emptyBounds.left,
+                emptyBounds.top,
+                emptyBounds.width(),
+                emptyBounds.height(),
+                /* isRtl= */ false);
 
         verify(mViewAndroidDelegate, never()).acquireView();
         verify(mNativeMock, never())
@@ -1091,7 +1109,13 @@ public class AutofillProviderTest {
                 /* hasServerPrediction= */ false);
 
         mAutofillProvider.showDatalistPopup(
-                new String[] {"Value 1"}, new String[] {"Label 1"}, /* isRtl= */ false);
+                new String[] {"Value 1"},
+                new String[] {"Label 1"},
+                visibleBounds.left,
+                visibleBounds.top,
+                visibleBounds.width(),
+                visibleBounds.height(),
+                /* isRtl= */ false);
 
         // When bounds are visible, anchor must be acquired and positioned.
         verify(mViewAndroidDelegate).acquireView();
@@ -1138,10 +1162,64 @@ public class AutofillProviderTest {
         mAutofillProvider.setDatalistPopupForTesting(mockPopup);
 
         mAutofillProvider.showDatalistPopup(
-                new String[] {"Value 1"}, new String[] {"Label 1"}, /* isRtl= */ false);
+                new String[] {"Value 1"},
+                new String[] {"Label 1"},
+                offscreenBounds.left,
+                offscreenBounds.top,
+                offscreenBounds.width(),
+                offscreenBounds.height(),
+                /* isRtl= */ false);
 
         verify(mockPopup).dismiss();
         assertNull(mAutofillProvider.getDatalistPopupForTesting());
+    }
+
+    @Test
+    public void testShowDatalistPopup_usesPassedBoundsInsteadOfFormFieldDataBounds() {
+        setContainerScreenGeometry(new Rect(0, 0, 200, 200), 0, 0);
+
+        Activity activity = Robolectric.buildActivity(Activity.class).get();
+        mAutofillProvider.switchToContext(new WeakReference<>(activity));
+
+        RectF initialBounds = new RectF(0, -2000, 100, -1900);
+        FormFieldDataBuilder fieldBuilder = new FormFieldDataBuilder();
+        fieldBuilder.mBounds = initialBounds;
+
+        FormData form =
+                new FormData(
+                        /* sessionId= */ 456,
+                        /* name= */ null,
+                        /* host= */ null,
+                        Collections.singletonList(fieldBuilder.build()));
+
+        mAutofillProvider.startAutofillSession(
+                form,
+                /* focus= */ 0,
+                initialBounds.left,
+                initialBounds.top,
+                initialBounds.width(),
+                initialBounds.height(),
+                /* hasServerPrediction= */ false);
+
+        RectF updatedBounds = new RectF(10, 40, 60, 60);
+        mAutofillProvider.showDatalistPopup(
+                new String[] {"Value 1"},
+                new String[] {"Label 1"},
+                updatedBounds.left,
+                updatedBounds.top,
+                updatedBounds.width(),
+                updatedBounds.height(),
+                /* isRtl= */ false);
+
+        verify(mViewAndroidDelegate).acquireView();
+        verify(mNativeMock)
+                .setAnchorViewRect(
+                        eq(mMockedNativeAndroidAutofillProvider),
+                        eq(mAnchorView),
+                        eq(updatedBounds.left),
+                        eq(updatedBounds.top),
+                        eq(updatedBounds.width()),
+                        eq(updatedBounds.height()));
     }
 
     @Test

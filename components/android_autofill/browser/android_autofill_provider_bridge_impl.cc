@@ -117,6 +117,7 @@ void AndroidAutofillProviderBridgeImpl::OnFocusChanged(
 
 void AndroidAutofillProviderBridgeImpl::ShowDatalistPopup(
     base::span<const SelectOption> options,
+    const gfx::RectF& bounds,
     bool is_rtl) {
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
@@ -135,7 +136,8 @@ void AndroidAutofillProviderBridgeImpl::ShowDatalistPopup(
 
   Java_AutofillProvider_showDatalistPopup(
       env, obj, ToJavaArrayOfStrings(env, values),
-      ToJavaArrayOfStrings(env, labels), is_rtl);
+      ToJavaArrayOfStrings(env, labels), bounds.x(), bounds.y(), bounds.width(),
+      bounds.height(), is_rtl);
 }
 
 void AndroidAutofillProviderBridgeImpl::HideDatalistPopup() {

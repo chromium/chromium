@@ -80,6 +80,7 @@ class AndroidAutofillProviderBridge {
 
   // Shows a Datalist popup.
   virtual void ShowDatalistPopup(base::span<const SelectOption> options,
+                                 const gfx::RectF& bounds,
                                  bool is_rtl) = 0;
 
   // Hides the Datalist popup, if any is showing.

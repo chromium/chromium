@@ -253,7 +253,7 @@ void AndroidAutofillProvider::OnAskForValuesToFill(
     return;
   }
   bridge_->ShowDatalistPopup(
-      field.datalist_options(),
+      field.datalist_options(), field.bounds(),
       field.text_direction() == base::i18n::RIGHT_TO_LEFT);
 }
 
