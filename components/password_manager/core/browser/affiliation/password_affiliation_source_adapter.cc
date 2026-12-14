@@ -4,6 +4,9 @@
 
 #include "components/password_manager/core/browser/affiliation/password_affiliation_source_adapter.h"
 
+#include "base/check.h"
+#include "base/check_op.h"
+#include "base/not_fatal_until.h"
 #include "components/affiliations/core/browser/affiliation_utils.h"
 
 namespace password_manager {
@@ -27,6 +30,10 @@ PasswordAffiliationSourceAdapter::~PasswordAffiliationSourceAdapter() = default;
 
 void PasswordAffiliationSourceAdapter::GetFacets(
     AffiliationSource::ResultCallback response_callback) {
+  if (!store_) {
+    std::move(response_callback).Run({});
+    return;
+  }
   on_password_forms_received_callback_ = std::move(response_callback);
   store_->GetAllLogins(weak_ptr_factory_.GetWeakPtr());
 }
@@ -35,17 +42,25 @@ void PasswordAffiliationSourceAdapter::StartObserving(
     AffiliationSource::Observer* observer) {
   CHECK(!observer_);
   observer_ = observer;
-  scoped_observation_.Observe(store_);
 }
 
 void PasswordAffiliationSourceAdapter::RegisterPasswordStore(
     PasswordStoreInterface* store) {
+  CHECK(store);
+  CHECK(!store_);
   store_ = store;
+  // Observe from registration (rather than from `StartObserving()`) so that
+  // the adapter learns about the store shutdown even if it never started
+  // observing.
+  scoped_observation_.Observe(store_);
 }
 
 void PasswordAffiliationSourceAdapter::OnLoginsChanged(
     PasswordStoreInterface* /*store*/,
     const PasswordStoreChangeList& changes) {
+  if (!observer_) {
+    return;
+  }
   std::vector<FacetURI> facets_added;
   std::vector<FacetURI> facets_removed;
   for (const PasswordStoreChange& change : changes) {
@@ -83,6 +98,13 @@ void PasswordAffiliationSourceAdapter::OnLoginsRetained(
     PasswordStoreInterface* store,
     const std::vector<StoredCredential>& retained_credentials) {
   // TODO(b/328037758): Handle retained passwords.
+}
+
+void PasswordAffiliationSourceAdapter::OnPasswordStoreShutdown(
+    PasswordStoreInterface* store) {
+  CHECK_EQ(store_, store, base::NotFatalUntil::M165);
+  scoped_observation_.Reset();
+  store_ = nullptr;
 }
 
 void PasswordAffiliationSourceAdapter::OnGetPasswordStoreResultsOrErrorFrom(

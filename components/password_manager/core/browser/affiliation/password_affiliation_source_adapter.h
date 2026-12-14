@@ -43,6 +43,7 @@ class PasswordAffiliationSourceAdapter
   void OnLoginsRetained(
       PasswordStoreInterface* store,
       const std::vector<StoredCredential>& retained_credentials) override;
+  void OnPasswordStoreShutdown(PasswordStoreInterface* store) override;
 
   // PasswordStoreConsumer:
   void OnGetPasswordStoreResultsOrErrorFrom(

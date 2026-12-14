@@ -299,4 +299,20 @@ TEST_F(PasswordAffiliationSourceAdapterTest,
   RemoveLoginAndWait(form3);
 }
 
+TEST_F(PasswordAffiliationSourceAdapterTest,
+       ReturnsNoFacetsAfterPasswordStoreShutdown) {
+  adapter()->StartObserving(mock_source_observer());
+  DestroyPasswordStore();
+
+  EXPECT_TRUE(ExpectAdapterToReturnFacets({}));
+}
+
+TEST_F(PasswordAffiliationSourceAdapterTest,
+       DetachesFromPasswordStoreShutdownBeforeStartObserving) {
+  DestroyPasswordStore();
+  adapter()->StartObserving(mock_source_observer());
+
+  EXPECT_TRUE(ExpectAdapterToReturnFacets({}));
+}
+
 }  // namespace password_manager
