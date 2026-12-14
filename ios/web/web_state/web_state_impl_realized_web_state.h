@@ -120,6 +120,9 @@ class WebStateImpl::RealizedWebState final : public NavigationManagerDelegate {
   // Returns true if a main-frame Mojo capability is currently active.
   bool HasMainFrameMojoCapability() const;
 
+  // Clears cached favicon URLs for the current document.
+  void ClearCachedFaviconUrls();
+
   // WebStateImpl:
   CRWWebController* GetWebController();
   void SetWebController(CRWWebController* web_controller);

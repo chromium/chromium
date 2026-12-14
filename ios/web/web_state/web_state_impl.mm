@@ -451,6 +451,11 @@ void WebStateImpl::RetrieveExistingFrames() {
 
 void WebStateImpl::RemoveAllWebFrames() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  // Clear cached favicon URLs when frames are torn down (e.g., on commits that
+  // skip OnNavigationFinished or on web process termination).
+  if (pimpl_) [[likely]] {
+    pimpl_->ClearCachedFaviconUrls();
+  }
   for (const auto& iterator : managers_) {
     iterator.second->RemoveAllWebFrames();
   }

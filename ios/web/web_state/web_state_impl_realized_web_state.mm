@@ -321,6 +321,10 @@ bool WebStateImpl::RealizedWebState::HasMainFrameMojoCapability() const {
   return !!mojo_capability_;
 }
 
+void WebStateImpl::RealizedWebState::ClearCachedFaviconUrls() {
+  cached_favicon_urls_.clear();
+}
+
 #pragma mark - WebStateImpl implementation
 
 CRWWebController* WebStateImpl::RealizedWebState::GetWebController() {
@@ -407,7 +411,7 @@ void WebStateImpl::RealizedWebState::OnNavigationFinished(
   if (!same_document) {
     // Favicons are not valid after document change. Favicon URLs will be
     // refetched by CRWWebController and passed to OnFaviconUrlUpdated.
-    cached_favicon_urls_.clear();
+    ClearCachedFaviconUrls();
   } else if (!cached_favicon_urls_.empty()) {
     // For same-document navigations favicon urls will not be refetched and
     // WebStateObserver:FaviconUrlUpdated must use the cached results.

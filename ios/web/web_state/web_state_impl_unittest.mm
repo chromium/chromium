@@ -801,6 +801,41 @@ TEST_F(WebStateImplTest, FaviconUpdateForSameDocumentNavigations) {
   EXPECT_FALSE(observer->update_favicon_url_candidates_info());
 }
 
+// Tests that RemoveAllWebFrames() clears cached favicon URLs so subsequent
+// same-document navigations do not replay stale candidates.
+TEST_F(WebStateImplTest, RemoveAllWebFramesClearsCachedFaviconUrls) {
+  std::unique_ptr<WebStateImpl> web_state =
+      CreateWebStateImpl(WebState::CreateParams(GetBrowserState()));
+  web::FaviconURL favicon_url(GURL("https://chromium.test/icon.png"),
+                              web::FaviconURL::IconType::kFavicon,
+                              {gfx::Size(16, 16)});
+  web_state->OnFaviconUrlUpdated({favicon_url});
+
+  web_state->RemoveAllWebFrames();
+
+  auto observer = std::make_unique<FakeWebStateObserver>(web_state.get());
+  std::unique_ptr<NavigationContextImpl> context =
+      NavigationContextImpl::CreateNavigationContext(
+          web_state.get(), GURL(),
+          /*has_user_gesture=*/false, ui::PageTransition::PAGE_TRANSITION_LINK,
+          /*is_renderer_initiated=*/false);
+  context->SetIsSameDocument(true);
+  web_state->OnNavigationFinished(context.get());
+  EXPECT_FALSE(observer->update_favicon_url_candidates_info());
+
+  // Calling RemoveAllWebFrames() on an unrealized WebState must not force
+  // realization.
+  proto::WebStateStorage storage;
+  proto::WebStateMetadataStorage metadata;
+  std::unique_ptr<WebStateImpl> unrealized_web_state = CreateWebStateImpl(
+      GetBrowserState(), WebStateID::NewUnique(), metadata,
+      base::ReturnValueOnce(std::make_optional(std::move(storage))),
+      base::ReturnValueOnce<NSData*>(nil));
+  ASSERT_FALSE(unrealized_web_state->IsRealized());
+  unrealized_web_state->RemoveAllWebFrames();
+  EXPECT_FALSE(unrealized_web_state->IsRealized());
+}
+
 // Tests that SerializeToProto() and GetTitle() return information about the
 // most recently restored session if no navigation item has been committed. Also
 // tests that re-restoring that session includes updated userData.
