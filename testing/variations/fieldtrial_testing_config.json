@@ -20967,6 +20967,24 @@
             ]
         }
     ],
+    "ThrottleFullscreenVideoActiveTab": [
+        {
+            "platforms": [
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "ThrottleFullscreenVideoActiveTab"
+                    ]
+                }
+            ]
+        }
+    ],
     "ThrottleMainFrameTo60HzWebView": [
         {
             "platforms": [
