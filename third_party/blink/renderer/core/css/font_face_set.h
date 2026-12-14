@@ -5,6 +5,8 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_CSS_FONT_FACE_SET_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_CSS_FONT_FACE_SET_H_
 
+#include <stdint.h>
+
 #include "third_party/blink/public/platform/task_type.h"
 #include "third_party/blink/renderer/bindings/core/v8/iterable.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise.h"
@@ -20,6 +22,7 @@
 #include "third_party/blink/renderer/platform/fonts/font_selector.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_set.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_linked_hash_set.h"
+#include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
 
 namespace blink {
 
@@ -88,6 +91,21 @@ class CORE_EXPORT FontFaceSet : public EventTarget,
 
   virtual void FireDoneEventIfPossible() = 0;
 
+  // Forbids mutating `font_face_set` while alive. `font_face_set` must be
+  // non-null and outlive this scope.
+  class [[nodiscard]] MutationForbiddenScope final {
+    STACK_ALLOCATED();
+
+   public:
+    explicit MutationForbiddenScope(FontFaceSet* font_face_set);
+    MutationForbiddenScope(const MutationForbiddenScope&) = delete;
+    MutationForbiddenScope& operator=(const MutationForbiddenScope&) = delete;
+    ~MutationForbiddenScope();
+
+   private:
+    FontFaceSet* font_face_set_ = nullptr;
+  };
+
   void AddToLoadingFonts(FontFace*);
   void RemoveFromLoadingFonts(FontFace*);
   void HandlePendingEventsAndPromisesSoon();
@@ -152,15 +170,16 @@ class CORE_EXPORT FontFaceSet : public EventTarget,
   };
 
  private:
+  void CheckMutationAllowed() const;
   FontFaceSetIterable::IterationSource* CreateIterationSource(
       ScriptState*) override;
 
   void HandlePendingEventsAndPromises();
   void FireLoadingEvent();
 
-  // True while syncing `non_css_connected_faces_` with `FontFaceCache`,
+  // Non-zero while syncing or iterating `non_css_connected_faces_`,
   // forbidding re-entrant mutations to `FontFaceSet`.
-  bool is_mutation_forbidden_ = false;
+  uint32_t mutation_forbidden_count_ = 0;
 };
 
 }  // namespace blink

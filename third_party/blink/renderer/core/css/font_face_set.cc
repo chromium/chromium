@@ -4,8 +4,9 @@
 
 #include "third_party/blink/renderer/core/css/font_face_set.h"
 
-#include "base/auto_reset.h"
 #include "base/check.h"
+#include "base/check_op.h"
+#include "base/numerics/checked_math.h"
 #include "base/task/single_thread_task_runner.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_font_face_set_load_status.h"
@@ -63,10 +64,34 @@ V8FontFaceSetLoadStatus FontFaceSet::status() const {
                                      : V8FontFaceSetLoadStatus::Enum::kLoaded);
 }
 
+FontFaceSet::MutationForbiddenScope::MutationForbiddenScope(
+    FontFaceSet* font_face_set) {
+  CHECK(font_face_set);
+  if (RuntimeEnabledFeatures::FontFaceContainerMutationChecksEnabled()) {
+    font_face_set_ = font_face_set;
+    font_face_set_->mutation_forbidden_count_ =
+        base::CheckAdd(font_face_set_->mutation_forbidden_count_, 1)
+            .ValueOrDie();
+  }
+}
+
+FontFaceSet::MutationForbiddenScope::~MutationForbiddenScope() {
+  if (font_face_set_) {
+    CHECK_GT(font_face_set_->mutation_forbidden_count_, 0u);
+    --font_face_set_->mutation_forbidden_count_;
+  }
+}
+
+void FontFaceSet::CheckMutationAllowed() const {
+  if (RuntimeEnabledFeatures::FontFaceContainerMutationChecksEnabled()) {
+    CHECK_EQ(mutation_forbidden_count_, 0u);
+  }
+}
+
 FontFaceSet* FontFaceSet::addForBinding(ScriptState*,
                                         FontFace* font_face,
                                         ExceptionState&) {
-  CHECK(!is_mutation_forbidden_);
+  CheckMutationAllowed();
   DCHECK(font_face);
   if (!InActiveContext()) {
     return this;
@@ -80,9 +105,7 @@ FontFaceSet* FontFaceSet::addForBinding(ScriptState*,
   FontSelector* font_selector = GetFontSelector();
   non_css_connected_faces_.insert(font_face);
   {
-    base::AutoReset<bool> guard(
-        &is_mutation_forbidden_,
-        RuntimeEnabledFeatures::FontFaceCacheStoredKeysEnabled());
+    MutationForbiddenScope forbid_mutation(this);
     font_selector->GetFontFaceCache()->AddFontFace(font_face, false);
   }
   if (font_face->LoadStatus() == FontFace::kLoading) {
@@ -94,7 +117,7 @@ FontFaceSet* FontFaceSet::addForBinding(ScriptState*,
 }
 
 void FontFaceSet::clearForBinding(ScriptState*, ExceptionState&) {
-  CHECK(!is_mutation_forbidden_);
+  CheckMutationAllowed();
   if (!InActiveContext() || non_css_connected_faces_.empty()) {
     return;
   }
@@ -103,9 +126,7 @@ void FontFaceSet::clearForBinding(ScriptState*, ExceptionState&) {
   HeapLinkedHashSet<Member<FontFace>> faces;
   faces.Swap(non_css_connected_faces_);
   {
-    base::AutoReset<bool> guard(
-        &is_mutation_forbidden_,
-        RuntimeEnabledFeatures::FontFaceCacheStoredKeysEnabled());
+    MutationForbiddenScope forbid_mutation(this);
     for (const auto& font_face : faces) {
       font_face_cache->RemoveFontFace(font_face.Get(), false);
       if (font_face->LoadStatus() == FontFace::kLoading) {
@@ -120,7 +141,7 @@ void FontFaceSet::clearForBinding(ScriptState*, ExceptionState&) {
 bool FontFaceSet::deleteForBinding(ScriptState*,
                                    FontFace* font_face,
                                    ExceptionState&) {
-  CHECK(!is_mutation_forbidden_);
+  CheckMutationAllowed();
   DCHECK(font_face);
   if (!InActiveContext()) {
     return false;
@@ -131,9 +152,7 @@ bool FontFaceSet::deleteForBinding(ScriptState*,
     non_css_connected_faces_.erase(it);
     FontSelector* font_selector = GetFontSelector();
     {
-      base::AutoReset<bool> guard(
-          &is_mutation_forbidden_,
-          RuntimeEnabledFeatures::FontFaceCacheStoredKeysEnabled());
+      MutationForbiddenScope forbid_mutation(this);
       font_selector->GetFontFaceCache()->RemoveFontFace(font_face, false);
     }
     if (font_face->LoadStatus() == FontFace::kLoading) {
@@ -176,13 +195,11 @@ wtf_size_t FontFaceSet::size() const {
 }
 
 void FontFaceSet::AddFontFacesToFontFaceCache(FontFaceCache* font_face_cache) {
-  CHECK(!is_mutation_forbidden_);
+  CheckMutationAllowed();
   if (non_css_connected_faces_.empty()) {
     return;
   }
-  base::AutoReset<bool> guard(
-      &is_mutation_forbidden_,
-      RuntimeEnabledFeatures::FontFaceCacheStoredKeysEnabled());
+  MutationForbiddenScope forbid_mutation(this);
   for (const auto& font_face : non_css_connected_faces_) {
     font_face_cache->AddFontFace(font_face, false);
   }

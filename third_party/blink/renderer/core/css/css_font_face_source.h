@@ -108,7 +108,7 @@ class CORE_EXPORT CSSFontFaceSource
       const FontDescription&,
       const FontSelectionCapabilities&) = 0;
 
-  void ClearTable() { font_data_table_.clear(); }
+  void ClearTable();
 
   // Report the font lookup for metrics collection. Only used for local font
   // face sources currently.
@@ -116,10 +116,17 @@ class CORE_EXPORT CSSFontFaceSource
                                 bool is_loading_fallback = false) {}
 
  private:
+  class FontDataTableMutationForbiddenScope;
+
+  void CheckFontDataTableMutationAllowed() const;
+
   using FontDataTable =
       HeapHashMap<FontCacheKey, WeakMember<const SimpleFontData>>;
 
   FontDataTable font_data_table_;
+  // True while `CreateFontData()` is running, forbidding re-entrant
+  // modifications to `font_data_table_`.
+  bool is_font_data_table_mutation_forbidden_ = false;
 };
 
 }  // namespace blink

@@ -81,6 +81,7 @@
 #include "third_party/blink/renderer/core/css/css_variable_data.h"
 #include "third_party/blink/renderer/core/css/document_style_environment_variables.h"
 #include "third_party/blink/renderer/core/css/font_face.h"
+#include "third_party/blink/renderer/core/css/font_face_cache.h"
 #include "third_party/blink/renderer/core/css/font_size_functions.h"
 #include "third_party/blink/renderer/core/css/media_list.h"
 #include "third_party/blink/renderer/core/css/media_query.h"
@@ -972,12 +973,10 @@ void InspectorCSSAgent::CompleteEnabled() {
 }
 
 void InspectorCSSAgent::TriggerFontsUpdatedForDocument(Document* document) {
-  const HeapLinkedHashSet<Member<FontFace>>& faces =
-      document->GetStyleEngine()
-          .GetFontSelector()
-          ->GetFontFaceCache()
-          ->CssConnectedFontFaces();
-  for (FontFace* face : faces) {
+  FontFaceCache* cache =
+      document->GetStyleEngine().GetFontSelector()->GetFontFaceCache();
+  FontFaceCache::MutationForbiddenScope forbid_mutation(cache);
+  for (FontFace* face : cache->CssConnectedFontFaces()) {
     CSSFontFace* css_face = face->CssFontFace();
     if (!css_face)
       continue;

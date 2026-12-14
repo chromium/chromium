@@ -26,6 +26,8 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_CSS_CSS_FONT_FACE_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_CSS_CSS_FONT_FACE_H_
 
+#include <stdint.h>
+
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/core/css/css_font_face_source.h"
 #include "third_party/blink/renderer/core/css/css_segmented_font_face.h"
@@ -44,6 +46,9 @@ class FontDescription;
 class RemoteFontFaceSource;
 class SimpleFontData;
 
+// Represents a single @font-face rule or FontFace object and its ordered list
+// of sources. Thread-unsafe: instances are bound to their owning Blink thread
+// and const methods are not safe to call concurrently.
 class CORE_EXPORT CSSFontFace final : public GarbageCollected<CSSFontFace> {
  public:
   CSSFontFace(FontFace* font_face, HeapVector<UnicodeRange>&& ranges)
@@ -96,12 +101,25 @@ class CORE_EXPORT CSSFontFace final : public GarbageCollected<CSSFontFace> {
   void Trace(Visitor*) const;
 
  private:
+  class SourcesIterationScope;
+  class SegmentedFontFacesIterationScope;
+
+  void CheckSourcesNotIterating() const;
+  void CheckSegmentedFontFacesNotIterating() const;
   void SetLoadStatus(FontFace::LoadStatusType);
 
   HeapHashSet<Member<CSSSegmentedFontFace>> segmented_font_faces_;
   HeapDeque<Member<CSSFontFaceSource>> sources_;
   Member<const UnicodeRangeSet> ranges_;
   Member<FontFace> font_face_;
+
+  // Non-zero while iterating over `sources_` or `segmented_font_faces_`,
+  // forbidding re-entrant modifications to the respective collection.
+  // `segmented_font_faces_iteration_count_` is mutable because const iteration
+  // methods (e.g., `ApproximateBlankCharacterCount`) update it on the owning
+  // thread.
+  uint32_t sources_iteration_count_ = 0;
+  mutable uint32_t segmented_font_faces_iteration_count_ = 0;
 };
 
 }  // namespace blink

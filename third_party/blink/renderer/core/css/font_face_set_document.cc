@@ -264,11 +264,20 @@ void FontFaceSetDocument::LCPLimitReached(TimerBase*) {
     return;
   }
   has_reached_lcp_limit_ = true;
-  for (FontFace* font_face : CSSConnectedFontFaceList()) {
-    AlignTimeoutWithLCPGoal(font_face);
+  const HeapLinkedHashSet<Member<FontFace>>& css_connected_faces =
+      CSSConnectedFontFaceList();
+  {
+    FontFaceCache::MutationForbiddenScope forbid_cache_mutation(
+        GetFontSelector()->GetFontFaceCache());
+    for (FontFace* font_face : css_connected_faces) {
+      AlignTimeoutWithLCPGoal(font_face);
+    }
   }
-  for (FontFace* font_face : non_css_connected_faces_) {
-    AlignTimeoutWithLCPGoal(font_face);
+  {
+    MutationForbiddenScope forbid_set_mutation(this);
+    for (FontFace* font_face : non_css_connected_faces_) {
+      AlignTimeoutWithLCPGoal(font_face);
+    }
   }
 }
 

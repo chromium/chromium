@@ -25,15 +25,47 @@
 
 #include "third_party/blink/renderer/core/css/css_font_face_source.h"
 
+#include "base/check.h"
 #include "third_party/blink/renderer/core/css/css_font_face.h"
 #include "third_party/blink/renderer/platform/fonts/font_cache_key.h"
 #include "third_party/blink/renderer/platform/fonts/font_description.h"
 #include "third_party/blink/renderer/platform/fonts/font_face_creation_params.h"
 #include "third_party/blink/renderer/platform/fonts/simple_font_data.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
+#include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
 
 namespace blink {
 
 CSSFontFaceSource::~CSSFontFaceSource() = default;
+
+class [[nodiscard]] CSSFontFaceSource::
+    FontDataTableMutationForbiddenScope final {
+  STACK_ALLOCATED();
+
+ public:
+  // `source` must be non-null and outlive this scope.
+  explicit FontDataTableMutationForbiddenScope(CSSFontFaceSource* source) {
+    CHECK(source);
+    source->CheckFontDataTableMutationAllowed();
+    if (RuntimeEnabledFeatures::FontFaceContainerMutationChecksEnabled()) {
+      source_ = source;
+      source_->is_font_data_table_mutation_forbidden_ = true;
+    }
+  }
+  FontDataTableMutationForbiddenScope(
+      const FontDataTableMutationForbiddenScope&) = delete;
+  FontDataTableMutationForbiddenScope& operator=(
+      const FontDataTableMutationForbiddenScope&) = delete;
+  ~FontDataTableMutationForbiddenScope() {
+    if (source_) {
+      CHECK(source_->is_font_data_table_mutation_forbidden_);
+      source_->is_font_data_table_mutation_forbidden_ = false;
+    }
+  }
+
+ private:
+  CSSFontFaceSource* source_ = nullptr;
+};
 
 const SimpleFontData* CSSFontFaceSource::GetFontData(
     const FontDescription& font_description,
@@ -53,12 +85,29 @@ const SimpleFontData* CSSFontFaceSource::GetFontData(
   FontCacheKey key =
       font_description.CacheKey(FontFaceCreationParams(), is_unique_match);
 
-  auto result = font_data_table_.insert(key, nullptr);
-  if (result.is_new_entry) {
-    result.stored_value->value =
-        CreateFontData(font_description, font_selection_capabilities);
+  auto it = font_data_table_.find(key);
+  if (it != font_data_table_.end()) {
+    return it->value;
   }
-  return result.stored_value->value.Get();
+
+  const SimpleFontData* font_data;
+  {
+    FontDataTableMutationForbiddenScope forbid_mutation(this);
+    font_data = CreateFontData(font_description, font_selection_capabilities);
+  }
+  font_data_table_.Set(key, font_data);
+  return font_data;
+}
+
+void CSSFontFaceSource::ClearTable() {
+  CheckFontDataTableMutationAllowed();
+  font_data_table_.clear();
+}
+
+void CSSFontFaceSource::CheckFontDataTableMutationAllowed() const {
+  if (RuntimeEnabledFeatures::FontFaceContainerMutationChecksEnabled()) {
+    CHECK(!is_font_data_table_mutation_forbidden_);
+  }
 }
 
 }  // namespace blink

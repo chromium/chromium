@@ -1162,13 +1162,13 @@ TEST_F(FontFaceCacheReentrantMutationDeathTest,
   }));
   EXPECT_CHECK_DEATH_WITH(
       cache->AddFontFace(target_add, /*css_connected=*/false),
-      "is_mutation_forbidden_");
+      "mutation_forbidden_count_");
 
   client_->SetOnFontLoad(
       base::BindLambdaForTesting([&]() { cache->ClearAll(); }));
   EXPECT_CHECK_DEATH_WITH(
       cache->AddFontFace(target_add, /*css_connected=*/false),
-      "is_mutation_forbidden_");
+      "mutation_forbidden_count_");
 
   client_->SetOnFontLoad(base::BindLambdaForTesting([&]() {
     fonts->addForBinding(script_state,
@@ -1177,7 +1177,7 @@ TEST_F(FontFaceCacheReentrantMutationDeathTest,
   }));
   EXPECT_CHECK_DEATH_WITH(
       fonts->addForBinding(script_state, target_add, ASSERT_NO_EXCEPTION),
-      "is_mutation_forbidden_");
+      "mutation_forbidden_count_");
 }
 
 // Verifies that re-entrant mutations to FontFaceSet during
@@ -1210,7 +1210,221 @@ TEST_F(FontFaceCacheReentrantMutationDeathTest,
 
   auto* rebuilt_cache = MakeGarbageCollected<FontFaceCache>();
   EXPECT_CHECK_DEATH_WITH(fonts->AddFontFacesToFontFaceCache(rebuilt_cache),
-                          "is_mutation_forbidden_");
+                          "mutation_forbidden_count_");
+}
+
+// Verifies that FontFaceList allows nested read-only iteration while forbidding
+// re-entrant Insert() or Erase() calls until the outermost iteration finishes.
+TEST_F(FontFaceCacheReentrantMutationDeathTest,
+       FontFaceListForbidsMutationDuringIteration) {
+  auto* list = MakeGarbageCollected<FontFaceList>();
+  FontFace* face1 = CreateJsFontFace("face1", "local(x)");
+  FontFace* face2 = CreateJsFontFace("face2", "local(x)");
+  list->Insert(face1, /*css_connected=*/false);
+
+  // Nested read-only iterations are allowed and keep the guard active.
+  bool did_run_nested = false;
+  list->ForEach([&](const Member<FontFace>&) {
+    list->ForEachReverse(
+        [&](const Member<FontFace>&) { did_run_nested = true; });
+  });
+  EXPECT_TRUE(did_run_nested);
+
+  EXPECT_CHECK_DEATH_WITH(list->ForEach([&](const Member<FontFace>&) {
+    list->Insert(face2, /*css_connected=*/false);
+  }),
+                          "iteration_count_");
+
+  EXPECT_CHECK_DEATH_WITH(list->ForEachReverse([&](const Member<FontFace>&) {
+    list->Erase(face1);
+  }),
+                          "iteration_count_");
+
+  EXPECT_CHECK_DEATH_WITH(list->ForEach([&](const Member<FontFace>&) {
+    list->ForEachUntilTrue([](const Member<FontFace>&) { return true; });
+    list->Erase(face1);
+  }),
+                          "iteration_count_");
+
+  // Once iteration finishes, Insert() and Erase() succeed.
+  list->Insert(face2, /*css_connected=*/false);
+  EXPECT_TRUE(list->Erase(face1));
+  EXPECT_TRUE(list->Erase(face2));
+}
+
+namespace {
+
+// CSSFontFaceSource whose hooks run test callbacks to simulate re-entrant
+// mutations to CSSFontFace::sources_.
+class CallbackFontFaceSource final : public CSSFontFaceSource {
+ public:
+  void SetOnCreateFontData(base::RepeatingClosure callback) {
+    on_create_font_data_ = std::move(callback);
+  }
+  void SetOnSetDisplay(base::RepeatingClosure callback) {
+    on_set_display_ = std::move(callback);
+  }
+  void SetOnUpdatePeriod(base::RepeatingClosure callback) {
+    on_update_period_ = std::move(callback);
+  }
+
+  bool IsLocalNonBlocking() const override { return true; }
+
+  void SetDisplay(FontDisplay) override {
+    if (on_set_display_) {
+      on_set_display_.Run();
+    }
+  }
+
+  bool UpdatePeriod() override {
+    if (on_update_period_) {
+      on_update_period_.Run();
+    }
+    return false;
+  }
+
+ private:
+  const SimpleFontData* CreateFontData(
+      const FontDescription&,
+      const FontSelectionCapabilities&) override {
+    if (on_create_font_data_) {
+      on_create_font_data_.Run();
+    }
+    return nullptr;
+  }
+
+  base::RepeatingClosure on_create_font_data_;
+  base::RepeatingClosure on_set_display_;
+  base::RepeatingClosure on_update_period_;
+};
+
+}  // namespace
+
+// Verifies that mutating CSSFontFace::sources_ re-entrantly during
+// GetFontData(), SetDisplay(), or UpdatePeriod() hits a CHECK failure.
+TEST_F(FontFaceCacheReentrantMutationDeathTest,
+       CSSFontFaceForbidsSourcesMutationDuringIteration) {
+  FontFace* face = CreateJsFontFace("test_sources", "local(x)");
+  auto* source = MakeGarbageCollected<CallbackFontFaceSource>();
+  auto* css_font_face =
+      MakeGarbageCollected<CSSFontFace>(face, HeapVector<UnicodeRange>());
+  css_font_face->AddSource(source);
+
+  FontDescription font_description;
+
+  source->SetOnCreateFontData(base::BindLambdaForTesting([&]() {
+    css_font_face->AddSource(MakeGarbageCollected<CallbackFontFaceSource>());
+  }));
+  EXPECT_CHECK_DEATH_WITH(css_font_face->GetFontData(font_description),
+                          "sources_iteration_count_");
+  source->SetOnCreateFontData(base::RepeatingClosure());
+
+  source->SetOnSetDisplay(base::BindLambdaForTesting([&]() {
+    css_font_face->AddSource(MakeGarbageCollected<CallbackFontFaceSource>());
+  }));
+  EXPECT_CHECK_DEATH_WITH(css_font_face->SetDisplay(FontDisplay::kSwap),
+                          "sources_iteration_count_");
+  source->SetOnSetDisplay(base::RepeatingClosure());
+
+  source->SetOnUpdatePeriod(base::BindLambdaForTesting([&]() {
+    css_font_face->AddSource(MakeGarbageCollected<CallbackFontFaceSource>());
+  }));
+  EXPECT_CHECK_DEATH_WITH(css_font_face->UpdatePeriod(),
+                          "sources_iteration_count_");
+}
+
+// Verifies that CSSFontFace::GetFontData() evaluates descriptors before
+// iterating `sources_`, so if descriptor evaluation synchronously empties
+// `sources_` via FontLoaded(), GetFontData() returns nullptr cleanly instead of
+// popping an empty deque.
+TEST_F(FontFaceCacheReentrantMutationTest,
+       CSSFontFaceGetFontDataHandlesSourcesClearedDuringDescriptorEval) {
+  class FailingSource final : public CSSFontFaceSource {
+   public:
+    bool IsValid() const override { return false; }
+    bool IsInFailurePeriod() const override { return is_in_failure_period_; }
+    void SetInFailurePeriod(bool value) { is_in_failure_period_ = value; }
+
+   private:
+    const SimpleFontData* CreateFontData(
+        const FontDescription&,
+        const FontSelectionCapabilities&) override {
+      return nullptr;
+    }
+
+    bool is_in_failure_period_ = false;
+  };
+
+  ScriptState* script_state = ToScriptStateForMainWorld(&GetFrame());
+  ASSERT_TRUE(script_state);
+  ScriptState::Scope scope(script_state);
+  FontFaceSet* fonts = FontFaceSetDocument::From(GetDocument());
+
+  base::ScopedClosureRunner clear_callback(base::BindLambdaForTesting(
+      [&]() { client_->SetOnFontLoad(base::RepeatingClosure()); }));
+
+  FontFace* target =
+      CreateJsFontFace("target_get_data", "local(x)", "calc(400 * sign(1ch))");
+  auto* failing_source = MakeGarbageCollected<FailingSource>();
+  auto* css_font_face =
+      MakeGarbageCollected<CSSFontFace>(target, HeapVector<UnicodeRange>());
+  css_font_face->AddSource(failing_source);
+  css_font_face->DidBeginLoad();
+
+  FontFace* trigger =
+      CreateJsFontFace("TestStandardFont", "url(foo:getdata)", nullptr, "U+30");
+  fonts->addForBinding(script_state, trigger, ASSERT_NO_EXCEPTION);
+
+  // During `1ch` descriptor evaluation in GetFontData(), simulate synchronous
+  // load failure clearing `sources_` via FontLoaded().
+  bool did_clear = false;
+  client_->SetOnFontLoad(base::BindLambdaForTesting([&]() {
+    if (did_clear) {
+      return;
+    }
+    did_clear = true;
+    failing_source->SetInFailurePeriod(true);
+    css_font_face->FontLoaded(failing_source);
+  }));
+
+  FontDescription font_description;
+  EXPECT_EQ(css_font_face->GetFontData(font_description), nullptr);
+  EXPECT_TRUE(did_clear);
+  EXPECT_FALSE(css_font_face->IsValid());
+}
+
+// Verifies that nested FontFaceCache::MutationForbiddenScope scopes allow
+// Get() lookups (which lazily populate the query cache) while keeping cache
+// mutations forbidden until the outermost scope exits.
+TEST_F(FontFaceCacheReentrantMutationDeathTest,
+       MutationForbiddenScopeCoversNestedScopes) {
+  auto* cache = MakeGarbageCollected<FontFaceCache>();
+  FontFace* face1 = CreateJsFontFace("guard_family_1", "local(x)");
+  FontFace* face2 = CreateJsFontFace("guard_family_2", "local(x)");
+  cache->AddFontFace(face1, /*css_connected=*/false);
+
+  FontDescription desc;
+  const AtomicString family1("guard_family_1");
+  desc.SetFamily(FontFamily(family1, FontFamily::Type::kFamilyName));
+
+  {
+    FontFaceCache::MutationForbiddenScope outer_guard(cache);
+    // Nested Get() (which lazily populates the query cache and enters
+    // MutationForbiddenScope) is allowed and must not clear the outer guard
+    // when it returns.
+    EXPECT_NE(cache->Get(desc, family1), nullptr);
+    EXPECT_CHECK_DEATH_WITH(cache->AddFontFace(face2, /*css_connected=*/false),
+                            "mutation_forbidden_count_");
+    EXPECT_CHECK_DEATH_WITH(
+        cache->RemoveFontFace(face1, /*css_connected=*/false),
+        "mutation_forbidden_count_");
+    EXPECT_CHECK_DEATH_WITH(cache->ClearAll(), "mutation_forbidden_count_");
+  }
+
+  // Once the outer guard exits, mutations succeed.
+  cache->AddFontFace(face2, /*css_connected=*/false);
+  EXPECT_TRUE(cache->RemoveFontFace(face1, /*css_connected=*/false));
+  cache->ClearAll();
 }
 
 }  // namespace blink

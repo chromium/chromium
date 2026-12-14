@@ -27,6 +27,8 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_CSS_FONT_FACE_CACHE_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_CSS_FONT_FACE_CACHE_H_
 
+#include <stdint.h>
+
 #include <optional>
 
 #include "third_party/blink/renderer/core/core_export.h"
@@ -34,6 +36,7 @@
 #include "third_party/blink/renderer/platform/fonts/font_selection_types.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
 #include "third_party/blink/renderer/platform/wtf/forward.h"
 #include "third_party/blink/renderer/platform/wtf/linked_hash_set.h"
 #include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
@@ -69,9 +72,27 @@ class CORE_EXPORT FontFaceCache final : public GarbageCollected<FontFaceCache> {
     return css_connected_font_faces_;
   }
 
+  // Forbids mutating `cache` while alive. `cache` must be non-null and outlive
+  // this scope.
+  class CORE_EXPORT [[nodiscard]] MutationForbiddenScope final {
+    STACK_ALLOCATED();
+
+   public:
+    explicit MutationForbiddenScope(FontFaceCache* cache);
+    MutationForbiddenScope(const MutationForbiddenScope&) = delete;
+    MutationForbiddenScope& operator=(const MutationForbiddenScope&) = delete;
+    ~MutationForbiddenScope();
+
+   private:
+    FontFaceCache* cache_ = nullptr;
+  };
+
   void Trace(Visitor*) const;
 
  private:
+  void CheckMutationAllowed() const;
+  void AddFontFaceInternal(FontFace*, bool css_connected);
+  bool RemoveFontFaceInternal(FontFace*, bool css_connected);
   // Two lookup accelerating caches are needed: For the font selection
   // algorithm to work and not perform font fallback across
   // FontSelectionCapabilities, we need to bin the incoming @font-faces by same
@@ -208,9 +229,9 @@ class CORE_EXPORT FontFaceCache final : public GarbageCollected<FontFaceCache> {
   // originating from CSS, as opposed to those originating from JS.
   HeapLinkedHashSet<Member<FontFace>> css_connected_font_faces_;
 
-  // True while evaluating font-face descriptors, forbidding re-entrant cache
-  // mutations.
-  bool is_mutation_forbidden_ = false;
+  // Non-zero while evaluating descriptors, querying, or mutating the cache,
+  // forbidding re-entrant cache mutations.
+  uint32_t mutation_forbidden_count_ = 0;
 };
 
 }  // namespace blink

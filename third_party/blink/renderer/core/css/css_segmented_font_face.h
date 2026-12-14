@@ -26,9 +26,12 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_CSS_CSS_SEGMENTED_FONT_FACE_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_CSS_CSS_SEGMENTED_FONT_FACE_H_
 
+#include <stdint.h>
+
 #include "base/containers/adapters.h"
 #include "base/containers/lru_cache.h"
 #include "base/functional/function_ref.h"
+#include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/platform/fonts/font_cache_key.h"
 #include "third_party/blink/renderer/platform/fonts/font_selection_types.h"
 #include "third_party/blink/renderer/platform/fonts/segmented_font_data.h"
@@ -53,7 +56,9 @@ class SegmentedFontData;
 // Note however, |Insert| has to be instructed which sub-list to insert it to.
 // Iterating over the combined set, behaves as if all non-CSS-connected
 // FontFaces were stored after the CSS-connected ones.
-class FontFaceList : public GarbageCollected<FontFaceList> {
+// Thread-unsafe: instances are bound to their owning Blink thread and const
+// iteration methods are not safe to call concurrently.
+class CORE_EXPORT FontFaceList : public GarbageCollected<FontFaceList> {
   using FontFaceListPart = HeapLinkedHashSet<Member<FontFace>>;
 
  public:
@@ -77,8 +82,16 @@ class FontFaceList : public GarbageCollected<FontFaceList> {
   void Trace(Visitor* visitor) const;
 
  private:
+  class IterationScope;
+
+  void CheckNotIterating() const;
+
   FontFaceListPart css_connected_face_;
   FontFaceListPart non_css_connected_face_;
+  // Non-zero while iterating over `css_connected_face_` or
+  // `non_css_connected_face_`, forbidding re-entrant modifications. Mutable
+  // because const `ForEach*` methods update it on the owning thread.
+  mutable uint32_t iteration_count_ = 0;
 };
 
 class CSSSegmentedFontFace final

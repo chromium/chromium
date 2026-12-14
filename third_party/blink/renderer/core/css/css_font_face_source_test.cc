@@ -4,6 +4,11 @@
 
 #include "third_party/blink/renderer/core/css/css_font_face_source.h"
 
+#include <utility>
+
+#include "base/functional/callback.h"
+#include "base/test/bind.h"
+#include "base/test/gtest_util.h"
 #include "skia/ext/font_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/renderer/platform/fonts/font_cache_key.h"
@@ -12,6 +17,7 @@
 #include "third_party/blink/renderer/platform/fonts/simple_font_data.h"
 #include "third_party/blink/renderer/platform/graphics/skia/skia_utils.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 
 namespace blink {
@@ -62,6 +68,29 @@ class CSSFontFaceSourceTest : public testing::Test {
   test::TaskEnvironment task_environment_;
 };
 
+using CSSFontFaceSourceDeathTest = CSSFontFaceSourceTest;
+
+class ReentrantFontFaceSource final : public DummyFontFaceSource {
+ public:
+  void SetOnCreateFontData(base::RepeatingClosure callback) {
+    on_create_font_data_ = std::move(callback);
+  }
+
+  void ClearTableForTesting() { ClearTable(); }
+
+ private:
+  const SimpleFontData* CreateFontData(
+      const FontDescription& font_description,
+      const FontSelectionCapabilities& capabilities) override {
+    if (on_create_font_data_) {
+      on_create_font_data_.Run();
+    }
+    return DummyFontFaceSource::CreateFontData(font_description, capabilities);
+  }
+
+  base::RepeatingClosure on_create_font_data_;
+};
+
 }  // namespace
 
 TEST_F(CSSFontFaceSourceTest, HashCollision) {
@@ -100,6 +129,39 @@ TEST_F(CSSFontFaceSourceTest, UnboundedGrowth) {
                                     normal_capabilities);
     }
   }
+}
+
+// Verifies that re-entrantly mutating `font_data_table_` during
+// `CreateFontData()` hits a CHECK failure, and that disabling the kill switch
+// still avoids stale bucket writes.
+TEST_F(CSSFontFaceSourceDeathTest, ReentrantFontDataTableMutationCrashes) {
+  auto* source = MakeGarbageCollected<ReentrantFontFaceSource>();
+
+  source->SetOnCreateFontData(
+      base::BindLambdaForTesting([&]() { source->ClearTableForTesting(); }));
+  EXPECT_CHECK_DEATH_WITH(source->GetFontDataForSize(12),
+                          "is_font_data_table_mutation_forbidden_");
+
+  source->SetOnCreateFontData(
+      base::BindLambdaForTesting([&]() { source->GetFontDataForSize(24); }));
+  EXPECT_CHECK_DEATH_WITH(source->GetFontDataForSize(12),
+                          "is_font_data_table_mutation_forbidden_");
+
+  // With the CHECK kill switch disabled, re-entrant table clearing and
+  // insertions during `CreateFontData()` still avoid dangling bucket pointers.
+  ScopedFontFaceContainerMutationChecksForTest disable_checks(false);
+  bool did_reenter = false;
+  source->SetOnCreateFontData(base::BindLambdaForTesting([&]() {
+    if (did_reenter) {
+      return;
+    }
+    did_reenter = true;
+    source->ClearTableForTesting();
+    for (int i = 0; i < 32; ++i) {
+      source->GetFontDataForSize(100 + i);
+    }
+  }));
+  EXPECT_NE(source->GetFontDataForSize(12), nullptr);
 }
 
 }  // namespace blink

@@ -3670,6 +3670,11 @@
       status: "stable",
     },
     {
+      // Kill switch for https://crbug.com/591913150.
+      name: "FontFaceContainerMutationChecks",
+      status: "stable",
+    },
+    {
       // Kill switch for https://crbug.com/579721442.
       name: "FontFallbackMultiplePriorityFonts",
       status: "stable",

@@ -27,8 +27,11 @@
 
 #include <ranges>
 
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/numerics/checked_math.h"
 #include "third_party/blink/renderer/core/css/cascade_layer_map.h"
 #include "third_party/blink/renderer/core/css/css_font_face.h"
 #include "third_party/blink/renderer/core/css/css_font_selector.h"
@@ -39,6 +42,8 @@
 #include "third_party/blink/renderer/platform/fonts/font_face_creation_params.h"
 #include "third_party/blink/renderer/platform/fonts/segmented_font_data.h"
 #include "third_party/blink/renderer/platform/fonts/simple_font_data.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
+#include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
 
 namespace blink {
 
@@ -234,7 +239,40 @@ bool CascadePriorityHigherThan(const FontFace& new_font_face,
 
 }  // namespace
 
+class [[nodiscard]] FontFaceList::IterationScope final {
+  STACK_ALLOCATED();
+
+ public:
+  // `list` must be non-null and outlive this scope.
+  explicit IterationScope(const FontFaceList* list) {
+    CHECK(list);
+    if (RuntimeEnabledFeatures::FontFaceContainerMutationChecksEnabled()) {
+      list_ = list;
+      list_->iteration_count_ =
+          base::CheckAdd(list_->iteration_count_, 1).ValueOrDie();
+    }
+  }
+  IterationScope(const IterationScope&) = delete;
+  IterationScope& operator=(const IterationScope&) = delete;
+  ~IterationScope() {
+    if (list_) {
+      CHECK_GT(list_->iteration_count_, 0u);
+      --list_->iteration_count_;
+    }
+  }
+
+ private:
+  const FontFaceList* list_ = nullptr;
+};
+
+void FontFaceList::CheckNotIterating() const {
+  if (RuntimeEnabledFeatures::FontFaceContainerMutationChecksEnabled()) {
+    CHECK_EQ(iteration_count_, 0u);
+  }
+}
+
 void FontFaceList::Insert(FontFace* font_face, bool css_connected) {
+  CheckNotIterating();
   if (!css_connected) {
     non_css_connected_face_.insert(font_face);
     return;
@@ -254,6 +292,7 @@ void FontFaceList::Insert(FontFace* font_face, bool css_connected) {
 }
 
 bool FontFaceList::Erase(FontFace* font_face) {
+  CheckNotIterating();
   FontFaceListPart::iterator it = css_connected_face_.find(font_face);
   if (it != css_connected_face_.end()) {
     css_connected_face_.erase(it);
@@ -269,6 +308,7 @@ bool FontFaceList::Erase(FontFace* font_face) {
 
 bool FontFaceList::ForEachUntilTrue(
     base::FunctionRef<bool(const Member<FontFace>&)> func) const {
+  IterationScope iteration_scope(this);
   for (auto& font_face : css_connected_face_) {
     if (func(font_face)) {
       return true;
@@ -284,6 +324,7 @@ bool FontFaceList::ForEachUntilTrue(
 
 void FontFaceList::ForEach(
     base::FunctionRef<void(const Member<FontFace>&)> func) const {
+  IterationScope iteration_scope(this);
   for (auto& font_face : css_connected_face_) {
     func(font_face);
   }
@@ -294,6 +335,7 @@ void FontFaceList::ForEach(
 
 void FontFaceList::ForEachReverseUntilTrue(
     base::FunctionRef<bool(const Member<FontFace>&)> func) const {
+  IterationScope iteration_scope(this);
   for (auto& font_face : std::views::reverse(non_css_connected_face_)) {
     if (func(font_face)) {
       return;
@@ -308,6 +350,7 @@ void FontFaceList::ForEachReverseUntilTrue(
 
 void FontFaceList::ForEachReverse(
     base::FunctionRef<void(const Member<FontFace>&)> func) const {
+  IterationScope iteration_scope(this);
   for (auto& font_face : std::views::reverse(non_css_connected_face_)) {
     func(font_face);
   }

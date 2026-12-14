@@ -28,8 +28,9 @@
 
 #include <numeric>
 
-#include "base/auto_reset.h"
 #include "base/check.h"
+#include "base/check_op.h"
+#include "base/numerics/checked_math.h"
 #include "third_party/blink/renderer/core/css/css_segmented_font_face.h"
 #include "third_party/blink/renderer/core/css/css_value_list.h"
 #include "third_party/blink/renderer/core/css/font_face.h"
@@ -46,14 +47,37 @@ namespace blink {
 
 FontFaceCache::FontFaceCache() = default;
 
+FontFaceCache::MutationForbiddenScope::MutationForbiddenScope(
+    FontFaceCache* cache) {
+  CHECK(cache);
+  if (RuntimeEnabledFeatures::FontFaceContainerMutationChecksEnabled()) {
+    cache_ = cache;
+    cache_->mutation_forbidden_count_ =
+        base::CheckAdd(cache_->mutation_forbidden_count_, 1).ValueOrDie();
+  }
+}
+
+FontFaceCache::MutationForbiddenScope::~MutationForbiddenScope() {
+  if (cache_) {
+    CHECK_GT(cache_->mutation_forbidden_count_, 0u);
+    --cache_->mutation_forbidden_count_;
+  }
+}
+
+void FontFaceCache::CheckMutationAllowed() const {
+  if (RuntimeEnabledFeatures::FontFaceContainerMutationChecksEnabled()) {
+    CHECK_EQ(mutation_forbidden_count_, 0u);
+  }
+}
+
 void FontFaceCache::Add(const StyleRuleFontFace* font_face_rule,
                         FontFace* font_face) {
-  CHECK(!is_mutation_forbidden_);
+  CheckMutationAllowed();
   if (!style_rule_to_font_face_.insert(font_face_rule, font_face)
            .is_new_entry) {
     return;
   }
-  AddFontFace(font_face, true);
+  AddFontFaceInternal(font_face, true);
 }
 
 FontFace* FontFaceCache::Get(const StyleRuleFontFace* rule) const {
@@ -90,16 +114,18 @@ void FontFaceCache::SegmentedFacesByFamily::AddFontFace(
 }
 
 void FontFaceCache::AddFontFace(FontFace* font_face, bool css_connected) {
-  CHECK(!is_mutation_forbidden_);
+  CheckMutationAllowed();
+  AddFontFaceInternal(font_face, css_connected);
+}
+
+void FontFaceCache::AddFontFaceInternal(FontFace* font_face,
+                                        bool css_connected) {
+  MutationForbiddenScope forbid_mutation(this);
   if (RuntimeEnabledFeatures::FontFaceCacheStoredKeysEnabled()) {
     // Evaluate capabilities before mutating or acquiring iterators into
     // internal maps, as resolving font-relative units may trigger font loading.
-    // Forbid re-entrant mutations while descriptor evaluation is in progress.
-    FontSelectionCapabilities capabilities;
-    {
-      base::AutoReset<bool> guard(&is_mutation_forbidden_, true);
-      capabilities = font_face->GetFontSelectionCapabilities();
-    }
+    const FontSelectionCapabilities capabilities =
+        font_face->GetFontSelectionCapabilities();
     DCHECK(capabilities.IsValid());
     DCHECK(!capabilities.IsHashTableDeletedValue());
     if (RuntimeEnabledFeatures::FontFaceCapabilitiesRangeValidationEnabled()) {
@@ -185,9 +211,10 @@ void FontFaceCache::CapabilitiesSet::AddFontFace(
 }
 
 void FontFaceCache::Remove(const StyleRuleFontFace* font_face_rule) {
-  CHECK(!is_mutation_forbidden_);
+  CheckMutationAllowed();
+  MutationForbiddenScope forbid_mutation(this);
   if (FontFace* font_face = style_rule_to_font_face_.Take(font_face_rule)) {
-    RemoveFontFace(font_face, true);
+    RemoveFontFaceInternal(font_face, true);
   }
 }
 
@@ -249,7 +276,13 @@ FontFaceCache::SegmentedFacesByFamily::RemoveFontFaceByStoredKey(
 }
 
 bool FontFaceCache::RemoveFontFace(FontFace* font_face, bool css_connected) {
-  CHECK(!is_mutation_forbidden_);
+  CheckMutationAllowed();
+  MutationForbiddenScope forbid_mutation(this);
+  return RemoveFontFaceInternal(font_face, css_connected);
+}
+
+bool FontFaceCache::RemoveFontFaceInternal(FontFace* font_face,
+                                           bool css_connected) {
   if (RuntimeEnabledFeatures::FontFaceCacheStoredKeysEnabled()) {
     std::optional<AtomicString> stored_family =
         segmented_faces_.RemoveFontFaceByStoredKey(font_face);
@@ -314,25 +347,27 @@ bool FontFaceCache::CapabilitiesSet::RemoveFontFace(
 }
 
 bool FontFaceCache::ClearCSSConnected() {
-  CHECK(!is_mutation_forbidden_);
+  CheckMutationAllowed();
   if (style_rule_to_font_face_.empty()) {
     return false;
   }
+  MutationForbiddenScope forbid_mutation(this);
   StyleRuleToFontFace rules;
   rules.swap(style_rule_to_font_face_);
   for (const auto& item : rules) {
-    RemoveFontFace(item.value.Get(), true);
+    RemoveFontFaceInternal(item.value, true);
   }
   return true;
 }
 
 void FontFaceCache::ClearAll() {
-  CHECK(!is_mutation_forbidden_);
+  CheckMutationAllowed();
   if (segmented_faces_.IsEmpty() && style_rule_to_font_face_.empty() &&
       css_connected_font_faces_.empty()) {
     return;
   }
 
+  MutationForbiddenScope forbid_mutation(this);
   segmented_faces_.Clear();
   font_selection_query_cache_.Clear();
   style_rule_to_font_face_.clear();
@@ -360,6 +395,7 @@ FontFaceCache::CapabilitiesSet* FontFaceCache::SegmentedFacesByFamily::Find(
 CSSSegmentedFontFace* FontFaceCache::Get(
     const FontDescription& font_description,
     const AtomicString& family) {
+  MutationForbiddenScope forbid_mutation(this);
   CapabilitiesSet* family_faces = segmented_faces_.Find(family);
   if (!family_faces) {
     return nullptr;
