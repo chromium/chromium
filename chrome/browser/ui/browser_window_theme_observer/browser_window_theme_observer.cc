@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/sequence_checker.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/browser_window.h"
@@ -24,9 +25,10 @@ BrowserWindowThemeObserver::BrowserWindowThemeObserver(
   CHECK(theme_service);
   theme_service_observation_.Observe(theme_service);
 
-  // Native theme bridging is gated so that BrowserView is not notified twice
-  // (once via BrowserWidget's own ui::NativeThemeObserver and once here) until
-  // BrowserWidget has been migrated onto this observer.
+  // Native theme bridging is gated on
+  // `features::kBrowserWindowListenerObservation`, matching
+  // `BrowserWidget::OnNativeThemeUpdated()` so `BrowserView` is not notified
+  // twice.
   if (features::IsBrowserWindowListenerObservationEnabled()) {
     native_theme_observation_.Observe(
         ui::NativeTheme::GetInstanceForNativeUi());
@@ -71,6 +73,29 @@ void BrowserWindowThemeObserver::OnNativeThemeUpdated(
   NotifyThemeChanged(BrowserThemeChangeType::kNativeTheme);
 }
 
+void BrowserWindowThemeObserver::SetNativeTheme(ui::NativeTheme* native_theme) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!features::IsBrowserWindowListenerObservationEnabled()) {
+    return;
+  }
+  if (native_theme &&
+      native_theme_observation_.IsObservingSource(native_theme)) {
+    return;
+  }
+  native_theme_observation_.Reset();
+  if (native_theme) {
+    native_theme_observation_.Observe(native_theme);
+  }
+}
+
+bool BrowserWindowThemeObserver::IsObservingNativeTheme(
+    ui::NativeTheme* native_theme) const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return native_theme &&
+         native_theme_observation_.IsObservingSource(native_theme);
+}
+
 bool BrowserWindowThemeObserver::IsObservingNativeThemeForTesting() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   return native_theme_observation_.IsObserving();
 }

@@ -31,10 +31,12 @@ enum class BrowserThemeChangeType;
 // Theme sources bridged:
 //  - The profile's ThemeService, reported as
 //    BrowserThemeChangeType::kBrowserTheme.
-//  - ui::NativeTheme::GetInstanceForNativeUi(), reported as
-//    BrowserThemeChangeType::kNativeTheme. This source is only observed when
-//    features::kBrowserWindowListenerObservation is enabled; until then
-//    BrowserWidget delivers native theme changes to BrowserView directly.
+//  - The window's active `ui::NativeTheme` (defaulting to
+//    `ui::NativeTheme::GetInstanceForNativeUi()`, updated via
+//    `SetNativeTheme()` on Linux when `BrowserWidget` selects a LinuxUI/GTK
+//    theme), reported as `BrowserThemeChangeType::kNativeTheme`. This source is
+//    only observed when `features::kBrowserWindowListenerObservation` is
+//    enabled, matching the gate in `BrowserWidget::OnNativeThemeUpdated()`.
 //
 // All methods must be called on the UI thread.
 class BrowserWindowThemeObserver : public ThemeServiceObserver,
@@ -68,6 +70,19 @@ class BrowserWindowThemeObserver : public ThemeServiceObserver,
   // (e.g. AppBrowserController for web app theme colors). Also useful in tests
   // to drive subscribers without a real ThemeService.
   void NotifyThemeChanged(BrowserThemeChangeType type);
+
+  // Switches the observed `ui::NativeTheme` instance (e.g. on Linux when
+  // `BrowserWidget` switches between the default `ui::NativeTheme` and a
+  // LinuxUI/GTK instance). Passing `nullptr` stops observing any native theme.
+  // When non-null, `native_theme` is retained via observation and must outlive
+  // this observer (or be cleared/replaced before destruction). No-op when
+  // `features::kBrowserWindowListenerObservation` is disabled or when already
+  // observing `native_theme`.
+  void SetNativeTheme(ui::NativeTheme* native_theme);
+
+  // Returns true if this observer is currently observing `native_theme`.
+  // `native_theme` may be `nullptr`, in which case this returns false.
+  bool IsObservingNativeTheme(ui::NativeTheme* native_theme) const;
 
   // Returns true if this observer is bridging ui::NativeTheme updates.
   bool IsObservingNativeThemeForTesting() const;

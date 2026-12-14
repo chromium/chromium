@@ -8,6 +8,7 @@
 #include <string_view>
 #include <utility>
 
+#include "base/callback_list.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
@@ -22,8 +23,10 @@
 #include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/browser_window_theme_observer/browser_window_theme_observer.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/chrome_views_delegate.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
@@ -62,6 +65,7 @@
 #include "ui/views/controls/webview/webview.h"
 #include "ui/views/test/views_test_utils.h"
 #include "ui/views/views_delegate.h"
+#include "ui/views/widget/widget_observer.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/ash/system_web_apps/test_support/test_system_web_app_installation.h"
@@ -905,3 +909,71 @@ IN_PROC_BROWSER_TEST_F(BrowserWidgetSystemWebAppColorProviderTest,
             swa_key.user_color_source);
 }
 #endif  // BUILDFLAG(IS_CHROMEOS)
+
+class BrowserWidgetListenerObservationTest
+    : public BrowserWidgetTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  BrowserWidgetListenerObservationTest() {
+    feature_list_.InitWithFeatureState(
+        features::kBrowserWindowListenerObservation, GetParam());
+  }
+
+  bool IsListenerObservationEnabled() const { return GetParam(); }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+class CountingWidgetThemeObserver : public views::WidgetObserver {
+ public:
+  explicit CountingWidgetThemeObserver(views::Widget* widget) {
+    observation_.Observe(widget);
+  }
+  ~CountingWidgetThemeObserver() override = default;
+
+  void OnWidgetThemeChanged(views::Widget* widget) override { ++count_; }
+
+  int count() const { return count_; }
+
+ private:
+  int count_ = 0;
+  base::ScopedObservation<views::Widget, views::WidgetObserver> observation_{
+      this};
+};
+
+IN_PROC_BROWSER_TEST_P(BrowserWidgetListenerObservationTest,
+                       NativeThemeUpdateDeliveredOnce) {
+  BrowserWidget* browser_widget =
+      BrowserView::GetBrowserViewForBrowser(browser())->browser_widget();
+  ASSERT_TRUE(browser_widget);
+
+  CountingWidgetThemeObserver widget_observer(browser_widget);
+
+  int observer_native_theme_count = 0;
+  auto* theme_observer = BrowserWindowThemeObserver::From(browser());
+  ASSERT_TRUE(theme_observer);
+  base::CallbackListSubscription subscription =
+      theme_observer->RegisterThemeChangedCallback(
+          base::BindLambdaForTesting([&](BrowserThemeChangeType type) {
+            if (type == BrowserThemeChangeType::kNativeTheme) {
+              ++observer_native_theme_count;
+            }
+          }));
+
+  // Reset the cached ColorProviderKey so `Widget::ThemeChanged()` does not
+  // short-circuit under `features::kThemeChangeOptimization`.
+  browser_widget->ResetLastColorProviderKey();
+  browser_widget->GetNativeTheme()->NotifyOnNativeThemeUpdated();
+
+  // Regardless of flag state, `BrowserWidget` must only process the native
+  // theme update once (no duplicate notification when the listener bridge is
+  // active).
+  EXPECT_EQ(1, widget_observer.count());
+  EXPECT_EQ(IsListenerObservationEnabled() ? 1 : 0,
+            observer_native_theme_count);
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         BrowserWidgetListenerObservationTest,
+                         testing::Bool());
