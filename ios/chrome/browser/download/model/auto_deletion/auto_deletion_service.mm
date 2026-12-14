@@ -147,19 +147,19 @@ void AutoDeletionService::SetDownloadTask(web::DownloadTask* task) {
   switch (task->GetState()) {
     case web::DownloadTask::State::kCancelled:
     case web::DownloadTask::State::kFailedNotResumable:
-    // Ignore already-complete tasks whose final file path callback may have
-    // already run, so the single active slot cannot be wedged waiting for
-    // SetDownloadPath().
-    case web::DownloadTask::State::kComplete:
       return;
     case web::DownloadTask::State::kNotStarted:
     case web::DownloadTask::State::kInProgress:
     case web::DownloadTask::State::kFailed:
+    case web::DownloadTask::State::kComplete:
       break;
   }
 
   download_task_ = task;
   download_task_details_ = {};
+  if (download_task_->GetState() == web::DownloadTask::State::kComplete) {
+    download_task_details_.download_complete = true;
+  }
   download_task_observation_.Observe(download_task_);
 }
 

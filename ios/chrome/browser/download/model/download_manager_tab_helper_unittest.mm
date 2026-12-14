@@ -145,9 +145,11 @@ class DownloadManagerTabHelperTest : public PlatformTest {
 
   void MoveToUserDocumentsIfFileExists(base::WeakPtr<web::DownloadTask> task,
                                        base::FilePath task_path,
+                                       base::FilePath user_documents_path,
                                        bool file_exists) {
     tab_helper()->MoveToUserDocumentsIfFileExists(
-        std::move(task), std::move(task_path), file_exists);
+        std::move(task), std::move(task_path), std::move(user_documents_path),
+        file_exists);
   }
 
   void MoveComplete(base::WeakPtr<web::DownloadTask> task,
@@ -171,6 +173,15 @@ class DownloadManagerTabHelperTest : public PlatformTest {
           FROM_HERE, run_loop.QuitClosure());
       run_loop.Run();
     }
+  }
+
+  // Writes a dummy downloaded source file in `temp_dir_` and starts `task` with
+  // that response path so the file-move pipeline can complete on disk.
+  void StartTaskWithTempSourceFile(web::FakeDownloadTask* task,
+                                   const char* filename = "source.txt") {
+    base::FilePath source_path = temp_dir_.GetPath().Append(filename);
+    ASSERT_TRUE(base::WriteFile(source_path, "test"));
+    task->Start(source_path);
   }
 
   // Creates a fake download task associated with `web_state_`.
@@ -357,6 +368,7 @@ TEST_F(DownloadManagerTabHelperTest, DownloadCompleteProceeds) {
   web::FakeDownloadTask* task_ptr = task.get();
   task_ptr->SetIdentifier(@"test_id");
   task_ptr->SetGeneratedFileName(base::FilePath("test.txt"));
+  ASSERT_NO_FATAL_FAILURE(StartTaskWithTempSourceFile(task_ptr));
   tab_helper()->SetCurrentDownload(std::move(task));
 
   EXPECT_TRUE(tab_helper()->GetDownloadTaskFinalFilePath().empty());
@@ -399,6 +411,7 @@ TEST_F(DownloadManagerTabHelperTest,
   web::FakeDownloadTask* task_ptr = task.get();
   task_ptr->SetIdentifier(@"test_id");
   task_ptr->SetGeneratedFileName(base::FilePath("test.txt"));
+  ASSERT_NO_FATAL_FAILURE(StartTaskWithTempSourceFile(task_ptr));
   tab_helper()->SetCurrentDownload(std::move(task));
   task_ptr->SetDone(true);
 
@@ -417,6 +430,7 @@ TEST_F(DownloadManagerTabHelperTest, EnterpriseMetadataCleanup) {
   web::FakeDownloadTask* task_ptr = task.get();
   task_ptr->SetIdentifier(@"test_id");
   task_ptr->SetGeneratedFileName(base::FilePath("test.txt"));
+  ASSERT_NO_FATAL_FAILURE(StartTaskWithTempSourceFile(task_ptr));
   tab_helper()->SetCurrentDownload(std::move(task));
 
   // Scanning should NOT be triggered yet.
@@ -644,6 +658,7 @@ TEST_F(DownloadManagerTabHelperTest,
   web::FakeDownloadTask* task_ptr = task.get();
   task_ptr->SetIdentifier(@"test_id");
   task_ptr->SetGeneratedFileName(base::FilePath("test.txt"));
+  ASSERT_NO_FATAL_FAILURE(StartTaskWithTempSourceFile(task_ptr));
   tab_helper()->SetCurrentDownload(std::move(task));
   task_ptr->SetDone(true);
   ASSERT_TRUE(base::test::RunUntil(
@@ -719,14 +734,14 @@ TEST_F(DownloadManagerTabHelperTest,
   // Destroyed previous task.
   UseAvailableUserDocumentsPath(first_task_weak, stale_final_path);
   MoveToUserDocumentsIfFileExists(first_task_weak, source_path,
-                                  /*file_exists=*/true);
+                                  stale_final_path, /*file_exists=*/true);
   MoveComplete(first_task_weak, /*move_completed=*/true, "first_id",
                source_path, stale_final_path);
 
   // Live non-matching task.
   UseAvailableUserDocumentsPath(other_task_weak, stale_final_path);
   MoveToUserDocumentsIfFileExists(other_task_weak, source_path,
-                                  /*file_exists=*/true);
+                                  stale_final_path, /*file_exists=*/true);
   MoveComplete(other_task_weak, /*move_completed=*/true, "other_id",
                source_path, stale_final_path);
 
@@ -769,14 +784,15 @@ TEST_F(DownloadManagerTabHelperTest,
 
   // Destroyed previous task.
   UseAvailableUserDocumentsPath(task_weak, stale_final_path);
-  MoveToUserDocumentsIfFileExists(task_weak, source_path, /*file_exists=*/true);
+  MoveToUserDocumentsIfFileExists(task_weak, source_path, stale_final_path,
+                                  /*file_exists=*/true);
   MoveComplete(task_weak, /*move_completed=*/true, "first_id", source_path,
                stale_final_path);
 
   // Live non-matching task.
   UseAvailableUserDocumentsPath(other_task_weak, stale_final_path);
   MoveToUserDocumentsIfFileExists(other_task_weak, source_path,
-                                  /*file_exists=*/true);
+                                  stale_final_path, /*file_exists=*/true);
   MoveComplete(other_task_weak, /*move_completed=*/true, "other_id",
                source_path, stale_final_path);
 
@@ -834,4 +850,58 @@ TEST_F(DownloadManagerTabHelperTest,
   EXPECT_TRUE(
       local_state->GetList(prefs::kDownloadAutoDeletionScheduledFiles).empty());
   EXPECT_TRUE(service->IsTrackingTask(first_task.get()));
+}
+
+// Tests that `GetDownloadTaskFinalFilePath()` stays empty initially, across
+// pre-move candidate resolution and stale `MoveComplete()` callbacks, is set
+// only when `MoveComplete()` succeeds for the active task, and is cleared by
+// `CleanupCurrentDownload()`.
+TEST_F(DownloadManagerTabHelperTest,
+       GetDownloadTaskFinalFilePathTracksConfirmedMoveOnly) {
+  web_state_->WasShown();
+  EXPECT_TRUE(tab_helper()->GetDownloadTaskFinalFilePath().empty());
+
+  std::unique_ptr<web::FakeDownloadTask> first_task =
+      CreateFakeDownloadTask(GURL(kUrl), kMimeType);
+  first_task->SetDone(true);
+  base::WeakPtr<web::DownloadTask> first_task_weak = first_task->GetWeakPtr();
+  tab_helper()->SetCurrentDownload(std::move(first_task));
+
+  std::unique_ptr<web::FakeDownloadTask> task =
+      CreateFakeDownloadTask(GURL(kUrl), kMimeType);
+  base::WeakPtr<web::DownloadTask> task_weak = task->GetWeakPtr();
+  tab_helper()->SetCurrentDownload(std::move(task));
+  ASSERT_FALSE(first_task_weak);
+  EXPECT_TRUE(tab_helper()->GetDownloadTaskFinalFilePath().empty());
+
+  const base::FilePath source_path = temp_dir_.GetPath().Append("source.txt");
+  const base::FilePath candidate_path =
+      temp_dir_.GetPath().Append("candidate.txt");
+  const base::FilePath stale_path = temp_dir_.GetPath().Append("stale.txt");
+  const base::FilePath final_path = temp_dir_.GetPath().Append("final.txt");
+
+  // Resolving a pre-move candidate path must not populate
+  // `GetDownloadTaskFinalFilePath()` before `MoveComplete()` succeeds.
+  UseAvailableUserDocumentsPath(task_weak, candidate_path);
+  FlushPendingTasks();
+  EXPECT_TRUE(tab_helper()->GetDownloadTaskFinalFilePath().empty());
+
+  // Stale `MoveComplete()` callbacks for destroyed or non-matching tasks are
+  // ignored.
+  std::unique_ptr<web::FakeDownloadTask> other_task =
+      CreateFakeDownloadTask(GURL(kUrl), kMimeType);
+  MoveComplete(first_task_weak, /*move_completed=*/true, "first_id",
+               source_path, stale_path);
+  MoveComplete(other_task->GetWeakPtr(), /*move_completed=*/true, "other_id",
+               source_path, stale_path);
+  EXPECT_TRUE(tab_helper()->GetDownloadTaskFinalFilePath().empty());
+
+  // Successful `MoveComplete()` for the active task records `final_path`.
+  MoveComplete(task_weak, /*move_completed=*/true, "test_id", source_path,
+               final_path);
+  EXPECT_EQ(final_path, tab_helper()->GetDownloadTaskFinalFilePath());
+
+  // Cleaning up the current download clears the confirmed final path.
+  tab_helper()->CleanupCurrentDownload();
+  EXPECT_TRUE(tab_helper()->GetDownloadTaskFinalFilePath().empty());
 }

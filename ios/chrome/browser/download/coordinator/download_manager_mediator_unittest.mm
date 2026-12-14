@@ -7,6 +7,8 @@
 #import <UIKit/UIKit.h>
 
 #import "base/apple/foundation_util.h"
+#import "base/files/file_util.h"
+#import "base/files/scoped_temp_dir.h"
 #import "base/ios/ios_util.h"
 #import "base/memory/raw_ptr.h"
 #import "base/run_loop.h"
@@ -103,11 +105,33 @@ class DownloadManagerMediatorTest : public PlatformTest {
     [application_ stopMocking];
   }
 
+  void SetUp() override {
+    PlatformTest::SetUp();
+    ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
+    test::SetDownloadsDirectoryForTesting(&temp_dir_.GetPath());
+  }
+
+  void TearDown() override {
+    task_environment_.RunUntilIdle();
+    test::SetDownloadsDirectoryForTesting(nullptr);
+    PlatformTest::TearDown();
+  }
+
+  // Writes a dummy downloaded file at `task()`'s temp response path so the
+  // file move completes and populates the final path.
+  void CreateDownloadedTempFile() {
+    const base::FilePath response_path = task()->GetResponsePath();
+    ASSERT_FALSE(response_path.empty());
+    ASSERT_TRUE(base::CreateDirectory(response_path.DirName()));
+    ASSERT_TRUE(base::WriteFile(response_path, "test_content"));
+  }
+
   web::FakeDownloadTask* task() { return task_; }
 
  protected:
   // ScopedTestingLocalState needed for the authentication service.
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
+  base::ScopedTempDir temp_dir_;
   web::WebTaskEnvironment task_environment_;
   std::unique_ptr<TestProfileIOS> profile_;
   std::unique_ptr<web::FakeWebState> web_state_;
@@ -132,6 +156,7 @@ TEST_F(DownloadManagerMediatorTest, DestroyTaskAfterStart) {
 // file writer is configured to write into Chrome's temporary download
 // directory.
 TEST_F(DownloadManagerMediatorTest, StartTempDownload) {
+  task()->SetIdentifier(@"test_id");
   mediator_.SetDownloadTask(task());
   mediator_.SetConsumer(consumer_);
   mediator_.StartDownloading();
@@ -150,6 +175,7 @@ TEST_F(DownloadManagerMediatorTest, StartTempDownload) {
   EXPECT_TRUE(tmp_dir.IsParent(task()->GetResponsePath()));
 
   // Once downloaded, the file should be located in download directory.
+  ASSERT_NO_FATAL_FAILURE(CreateDownloadedTempFile());
   task()->SetDone(true);
   mediator_.UpdateConsumer();
   base::FilePath download_dir;
@@ -167,6 +193,7 @@ TEST_F(DownloadManagerMediatorTest, StartTempDownload) {
 // file writer is configured to write into Chrome's Documents download
 // directory.
 TEST_F(DownloadManagerMediatorTest, StartDownload) {
+  task()->SetIdentifier(@"test_id");
   mediator_.SetDownloadTask(task());
   mediator_.SetConsumer(consumer_);
   mediator_.StartDownloading();
@@ -179,6 +206,7 @@ TEST_F(DownloadManagerMediatorTest, StartDownload) {
         return task()->GetState() == web::DownloadTask::State::kInProgress;
       }));
 
+  ASSERT_NO_FATAL_FAILURE(CreateDownloadedTempFile());
   task()->SetDone(true);
   mediator_.UpdateConsumer();
   ASSERT_TRUE(base::test::RunUntil(
@@ -324,6 +352,7 @@ TEST_F(DownloadManagerMediatorTest, ConsumerInProgressStateWhileScanning) {
 // Tests that setting the consumer twice when the download is complete will only
 // move it once.
 TEST_F(DownloadManagerMediatorTest, SetConsumerAfterDownloadComplete) {
+  task()->SetIdentifier(@"test_id");
   mediator_.SetDownloadTask(task());
   mediator_.SetConsumer(consumer_);
   mediator_.StartDownloading();
@@ -342,6 +371,7 @@ TEST_F(DownloadManagerMediatorTest, SetConsumerAfterDownloadComplete) {
   EXPECT_TRUE(tmp_dir.IsParent(task()->GetResponsePath()));
 
   // Once downloaded, the file should be located in download directory.
+  ASSERT_NO_FATAL_FAILURE(CreateDownloadedTempFile());
   task()->SetDone(true);
   mediator_.UpdateConsumer();
   base::FilePath download_dir;

@@ -285,19 +285,19 @@ void DownloadManagerTabHelper::UseAvailableUserDocumentsPath(
     return;
   }
 
-  task_final_file_path_ = std::move(user_documents_path);
   base::FilePath task_path = task_->GetResponsePath();
 
   GetDownloadFileService()->CheckFileExists(
       task_path,
       base::BindOnce(&DownloadManagerTabHelper::MoveToUserDocumentsIfFileExists,
-                     weak_ptr_factory_.GetWeakPtr(), std::move(task),
-                     task_path));
+                     weak_ptr_factory_.GetWeakPtr(), std::move(task), task_path,
+                     std::move(user_documents_path)));
 }
 
 void DownloadManagerTabHelper::MoveToUserDocumentsIfFileExists(
     base::WeakPtr<web::DownloadTask> task,
     base::FilePath task_path,
+    base::FilePath user_documents_path,
     bool file_exists) {
   if (!file_exists || !task || task.get() != task_.get()) {
     return;
@@ -306,7 +306,7 @@ void DownloadManagerTabHelper::MoveToUserDocumentsIfFileExists(
   std::string download_id = base::SysNSStringToUTF8(task_->GetIdentifier());
 
   GetDownloadFileService()->MoveDownloadFile(
-      download_id, task_path, GetDownloadTaskFinalFilePath(),
+      download_id, task_path, user_documents_path,
       base::BindOnce(&DownloadManagerTabHelper::MoveComplete,
                      weak_ptr_factory_.GetWeakPtr(), std::move(task)));
 }

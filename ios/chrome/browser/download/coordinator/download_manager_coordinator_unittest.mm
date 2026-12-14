@@ -10,9 +10,13 @@
 
 #import "base/apple/foundation_util.h"
 #import "base/files/file_util.h"
+#import "base/files/scoped_temp_dir.h"
+#import "base/functional/bind.h"
+#import "base/functional/callback_helpers.h"
 #import "base/run_loop.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversions.h"
+#import "base/task/thread_pool/thread_pool_instance.h"
 #import "base/test/ios/wait_util.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/metrics/user_action_tester.h"
@@ -476,8 +480,17 @@ TEST_F(DownloadManagerCoordinatorTest, Close) {
 
 // Tests presenting Open In... menu without actually opening the download.
 TEST_F(DownloadManagerCoordinatorTest, OpenIn) {
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  test::SetDownloadsDirectoryForTesting(&temp_dir.GetPath());
+  base::ScopedClosureRunner reset_downloads_dir(base::BindOnce([] {
+    base::ThreadPoolInstance::Get()->FlushForTesting();
+    test::SetDownloadsDirectoryForTesting(nullptr);
+  }));
+
   auto task = CreateTestTask();
   web::FakeDownloadTask* task_ptr = task.get();
+  task_ptr->SetIdentifier(@"test_id");
   tab_helper()->SetCurrentDownload(std::move(task));
   coordinator_.downloadTask = task_ptr->GetWeakPtr();
   [coordinator_ start];
@@ -522,6 +535,12 @@ TEST_F(DownloadManagerCoordinatorTest, OpenIn) {
     // coordinator_ is deallocated.
     [view_controller.delegate
         downloadManagerViewControllerDidStartDownload:view_controller];
+
+    // Write a dummy downloaded file at the task's temp response path so the
+    // file move completes and populates the final path.
+    const base::FilePath response_path = task_ptr->GetResponsePath();
+    ASSERT_TRUE(base::CreateDirectory(response_path.DirName()));
+    ASSERT_TRUE(base::WriteFile(response_path, "test_content"));
 
     // Complete the download before presenting Open In... menu.
     task_ptr->SetDone(true);
@@ -998,8 +1017,17 @@ TEST_F(DownloadManagerCoordinatorTest, ViewController) {
 // Tests opening the downloaded file. Verifies that the file URL is safely
 // constructed (escaped) and dispatched via `OpenNewTabCommand`.
 TEST_F(DownloadManagerCoordinatorTest, OpenDownloadedFile) {
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  test::SetDownloadsDirectoryForTesting(&temp_dir.GetPath());
+  base::ScopedClosureRunner reset_downloads_dir(base::BindOnce([] {
+    base::ThreadPoolInstance::Get()->FlushForTesting();
+    test::SetDownloadsDirectoryForTesting(nullptr);
+  }));
+
   std::unique_ptr<web::FakeDownloadTask> task = CreateTestTask();
   web::FakeDownloadTask* task_ptr = task.get();
+  task_ptr->SetIdentifier(@"test_id");
 
   // Configure the task with an unsafe filename.
   task_ptr->SetGeneratedFileName(base::FilePath("file name %2e%2e%2f.zip"));
@@ -1023,6 +1051,12 @@ TEST_F(DownloadManagerCoordinatorTest, OpenDownloadedFile) {
     [viewController.delegate
         downloadManagerViewControllerDidStartDownload:viewController];
   }
+
+  // Write a dummy downloaded file at the task's temp response path so the file
+  // move completes and populates the final path.
+  const base::FilePath response_path = task_ptr->GetResponsePath();
+  ASSERT_TRUE(base::CreateDirectory(response_path.DirName()));
+  ASSERT_TRUE(base::WriteFile(response_path, "test_content"));
 
   // Complete the download.
   task_ptr->SetDone(true);

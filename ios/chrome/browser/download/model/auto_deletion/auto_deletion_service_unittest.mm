@@ -479,23 +479,69 @@ TEST_F(AutoDeletionServiceTest,
       [&]() { return GetNumberOfFilesScheduledForDeletion() == 1u; }));
 }
 
-// Tests that SetDownloadTask() ignores a task that is already complete so the
-// active slot is not wedged waiting for a file path callback that may have
-// already run.
-TEST_F(AutoDeletionServiceTest, AlreadyCompleteTaskIsIgnored) {
-  std::unique_ptr<web::FakeDownloadTask> completed_task =
-      CreateTask(directory());
+// Tests that registering an already-complete task and immediately forwarding
+// its confirmed post-move path does not schedule while enrollment is undecided,
+// and schedules one file and clears the active slot once enrolled.
+TEST_F(AutoDeletionServiceTest,
+       AlreadyCompleteTaskSchedulesWhenPathForwardedBeforeEnrollment) {
+  const base::FilePath path = directory().Append("already_moved.pdf");
+  ASSERT_TRUE(base::WriteFile(path, kDownloadFileData));
+
+  std::unique_ptr<web::FakeDownloadTask> completed_task = CreateTask(path);
   completed_task->SetState(web::DownloadTask::State::kComplete);
 
   service()->SetDownloadTask(completed_task.get());
+  EXPECT_TRUE(service()->IsTrackingTask(completed_task.get()));
+
+  service()->SetDownloadPath(completed_task.get(), path);
+  FlushPendingTasks();
+  EXPECT_EQ(GetNumberOfFilesScheduledForDeletion(), 0u);
+  EXPECT_TRUE(service()->IsTrackingTask(completed_task.get()));
+
+  service()->SetEnrollmentStatus(
+      completed_task.get(), auto_deletion::DeletionEnrollmentStatus::kEnrolled);
+  FlushPendingTasks();
+
+  std::vector<std::string> scheduled_paths = GetScheduledFilePaths();
+  ASSERT_EQ(scheduled_paths.size(), 1u);
+  EXPECT_EQ(scheduled_paths[0], path.AsUTF8Unsafe());
   EXPECT_FALSE(service()->IsTrackingTask(completed_task.get()));
+
+  // Subsequent downloads can claim the slot once scheduling is posted.
+  std::unique_ptr<web::FakeDownloadTask> next_task = CreateTask(directory());
+  service()->SetDownloadTask(next_task.get());
+  EXPECT_TRUE(service()->IsTrackingTask(next_task.get()));
+}
+
+// Tests that registering an already-complete task whose file move is still in
+// flight waits after enrollment until `SetDownloadPath()` arrives, then
+// schedules one file and clears the active slot.
+TEST_F(AutoDeletionServiceTest,
+       AlreadyCompleteTaskSchedulesWhenEnrolledBeforePathArrives) {
+  const base::FilePath path = directory().Append("move_in_flight.pdf");
+  ASSERT_TRUE(base::WriteFile(path, kDownloadFileData));
+
+  std::unique_ptr<web::FakeDownloadTask> completed_task = CreateTask(path);
+  completed_task->SetState(web::DownloadTask::State::kComplete);
+
+  service()->SetDownloadTask(completed_task.get());
+  EXPECT_TRUE(service()->IsTrackingTask(completed_task.get()));
 
   service()->SetEnrollmentStatus(
       completed_task.get(), auto_deletion::DeletionEnrollmentStatus::kEnrolled);
   FlushPendingTasks();
   EXPECT_EQ(GetNumberOfFilesScheduledForDeletion(), 0u);
+  EXPECT_TRUE(service()->IsTrackingTask(completed_task.get()));
 
-  // Subsequent downloads can still claim the slot.
+  service()->SetDownloadPath(completed_task.get(), path);
+  FlushPendingTasks();
+
+  std::vector<std::string> scheduled_paths = GetScheduledFilePaths();
+  ASSERT_EQ(scheduled_paths.size(), 1u);
+  EXPECT_EQ(scheduled_paths[0], path.AsUTF8Unsafe());
+  EXPECT_FALSE(service()->IsTrackingTask(completed_task.get()));
+
+  // Subsequent downloads can claim the slot once scheduling is posted.
   std::unique_ptr<web::FakeDownloadTask> next_task = CreateTask(directory());
   service()->SetDownloadTask(next_task.get());
   EXPECT_TRUE(service()->IsTrackingTask(next_task.get()));

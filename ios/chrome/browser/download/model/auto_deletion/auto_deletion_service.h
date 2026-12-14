@@ -60,8 +60,9 @@ class AutoDeletionService : public web::DownloadTaskObserver {
   // Sets the download task that the AutoDeletionService should process. The
   // download task is expected to be set once per download and before the other
   // setter functions are called. If another task is already being tracked, or
-  // if `task` is already cancelled, non-resumably failed, or complete, `task`
-  // is ignored.
+  // if `task` is already cancelled or non-resumably failed, `task` is ignored.
+  // If `task` is already complete and its file has already been moved, callers
+  // must also call SetDownloadPath() with the confirmed post-move path.
   void SetDownloadTask(web::DownloadTask* task);
 
   // Returns whether `task` is the download task currently being tracked by this

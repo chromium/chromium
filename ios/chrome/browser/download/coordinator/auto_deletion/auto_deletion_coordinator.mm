@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/download/coordinator/auto_deletion/auto_deletion_coordinator.h"
 
 #import "base/check.h"
+#import "base/files/file_path.h"
 #import "base/ios/block_types.h"
 #import "base/memory/weak_ptr.h"
 #import "base/metrics/user_metrics.h"
@@ -15,6 +16,7 @@
 #import "ios/chrome/browser/download/coordinator/auto_deletion/auto_deletion_coordinator_delegate.h"
 #import "ios/chrome/browser/download/coordinator/auto_deletion/auto_deletion_promo_mediator.h"
 #import "ios/chrome/browser/download/model/auto_deletion/auto_deletion_service.h"
+#import "ios/chrome/browser/download/model/download_manager_tab_helper.h"
 #import "ios/chrome/browser/download/ui/auto_deletion/auto_deletion_promo_commands.h"
 #import "ios/chrome/browser/download/ui/auto_deletion/auto_deletion_promo_view_controller.h"
 #import "ios/chrome/browser/download/ui/auto_deletion/constants.h"
@@ -96,15 +98,7 @@ constexpr CGFloat kLargeFileSizeThreshold = 20.0;
     return;
   }
 
-  auto_deletion::AutoDeletionService* service =
-      GetApplicationContext()->GetAutoDeletionService();
-  service->SetDownloadTask(_downloadTask.get());
-  if (!service->IsTrackingTask(_downloadTask.get())) {
-    [self dismiss];
-    return;
-  }
-
-  [self presentActionSheet];
+  [self registerTaskAndPresentActionSheet];
 }
 
 - (void)stop {
@@ -148,13 +142,45 @@ constexpr CGFloat kLargeFileSizeThreshold = 20.0;
   }
 }
 
+// Registers `_downloadTask` with `AutoDeletionService`, forwards the confirmed
+// final file path if the file was already moved to the Downloads directory, and
+// presents the Auto-deletion action sheet. Dismisses immediately if
+// `_downloadTask` was destroyed or `AutoDeletionService` declines to track it
+// (e.g. another task is already tracked or the task was cancelled or failed).
+- (void)registerTaskAndPresentActionSheet {
+  if (!_downloadTask) {
+    [self dismiss];
+    return;
+  }
+  auto_deletion::AutoDeletionService* service =
+      GetApplicationContext()->GetAutoDeletionService();
+  service->SetDownloadTask(_downloadTask.get());
+  if (!service->IsTrackingTask(_downloadTask.get())) {
+    [self dismiss];
+    return;
+  }
+  if (web::WebState* webState = _downloadTask->GetWebState()) {
+    DownloadManagerTabHelper* tabHelper =
+        DownloadManagerTabHelper::FromWebState(webState);
+    if (tabHelper &&
+        tabHelper->GetActiveDownloadTask() == _downloadTask.get()) {
+      const base::FilePath& finalPath =
+          tabHelper->GetDownloadTaskFinalFilePath();
+      if (!finalPath.empty()) {
+        service->SetDownloadPath(_downloadTask.get(), finalPath);
+      }
+    }
+  }
+  [self presentActionSheet];
+}
+
 // Presents the Auto-deletion action sheet once the promo finishes dismissing,
 // unless this coordinator was stopped in the meantime.
 - (void)presentActionSheetAfterPromoDismissal {
   if (_stopped) {
     return;
   }
-  [self presentActionSheet];
+  [self registerTaskAndPresentActionSheet];
 }
 
 // Creates the action sheet coordinator that manages the display of an action

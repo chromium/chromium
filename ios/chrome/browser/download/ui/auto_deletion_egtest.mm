@@ -213,7 +213,8 @@ void CloseDownloadBanner() {
 }
 
 // Tests that accepting the Auto-deletion promo in Incognito enables the feature
-// pref, dismisses the promo, and presents the enrollment action sheet.
+// pref, dismisses the promo, presents the enrollment action sheet, and
+// schedules the downloaded file once enrollment is confirmed.
 - (void)testAcceptPromoInIncognitoEnablesAndPresentsActionSheet {
   [self loadAndStartDownloadInIncognito];
 
@@ -233,18 +234,16 @@ void CloseDownloadBanner() {
                  @"Accepting the promo should enable auto-deletion.");
   [ChromeEarlGrey
       waitForUIElementToAppearWithMatcher:ActionSheetPrimaryButton()];
-
-  // Dismiss rather than confirm here: DownloadManagerTabHelper skips
-  // SetDownloadTask() when the task is created while the pref is disabled, so
-  // enrolling the promo-triggering download requires registering the task on
-  // promo acceptance (crbug.com/513018954).
-  DismissActionSheet();
+  [[EarlGrey selectElementWithMatcher:ActionSheetPrimaryButton()]
+      performAction:grey_tap()];
+  [ChromeEarlGrey
+      waitForUIElementToDisappearWithMatcher:ActionSheetPrimaryButton()];
 
   GREYAssert(download::WaitForOpenInButton(),
              @"Open in... button did not show up.");
-  GREYAssertEqual(
-      0, [DownloadAppInterface scheduledAutoDeletionFileCount],
-      @"Dismissing the action sheet should not schedule the downloaded file.");
+  GREYAssertTrue(WaitForScheduledFileCount(1),
+                 @"Confirming enrollment after accepting the promo should "
+                 @"schedule the downloaded file.");
 }
 
 // Tests that confirming the Auto-deletion action sheet when the feature is
