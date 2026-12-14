@@ -67,7 +67,7 @@ ALLOC_TOKEN_FALLBACK void* __alloc_token_reallocarray(void* ptr,
   size_t bytes;
   if (__builtin_mul_overflow(n, size, &bytes)) {
     errno = ENOMEM;
-    return NULL;
+    return nullptr;
   }
   return __alloc_token_realloc(ptr, bytes, token);
 }
@@ -106,12 +106,12 @@ ALLOC_TOKEN_FALLBACK int __alloc_token_posix_memalign(void** result,
 
 // valloc() and pvalloc() are obsolete and not available in every C library.
 ALLOC_TOKEN_FALLBACK void* __alloc_token_valloc(size_t size, size_t token) {
-  void* result = NULL;
+  void* result = nullptr;
   const int error =
       posix_memalign(&result, (size_t)sysconf(_SC_PAGESIZE), size);
   if (error) {
     errno = error;
-    return NULL;
+    return nullptr;
   }
   return result;
 }
@@ -122,17 +122,17 @@ ALLOC_TOKEN_FALLBACK void* __alloc_token_pvalloc(size_t size, size_t token) {
   size_t rounded_size;
   if (__builtin_add_overflow(size, page_size - 1, &rounded_size)) {
     errno = ENOMEM;
-    return NULL;
+    return nullptr;
   }
   rounded_size &= ~(page_size - 1);
   if (!rounded_size) {
     rounded_size = page_size;
   }
-  void* result = NULL;
+  void* result = nullptr;
   const int error = posix_memalign(&result, page_size, rounded_size);
   if (error) {
     errno = error;
-    return NULL;
+    return nullptr;
   }
   return result;
 }

@@ -112,7 +112,7 @@ static bool AclPermitsWrite(char const* const path, guid_t root_uuid) {
     err(EX_OSERR, "couldn't get acl on %s", path);
   }
 
-  acl_entry_t entry = NULL;
+  acl_entry_t entry = nullptr;
   for (int rc = acl_get_entry(acl, ACL_FIRST_ENTRY, &entry); !rc;
        rc = acl_get_entry(acl, ACL_NEXT_ENTRY, &entry)) {
     acl_tag_t tag = 0;
@@ -326,7 +326,7 @@ static void Harden(const char* target_path) {
   if (uname(&sysinfo)) {
     err(EX_OSERR, "can't get uname");
   }
-  char* scan_end = NULL;
+  char* scan_end = nullptr;
   long os_major = strtol(sysinfo.release, &scan_end, 10);
   if (scan_end == sysinfo.release) {
     errx(EX_OSERR, "empty uname.release");
@@ -341,13 +341,13 @@ static void Harden(const char* target_path) {
   // Set process count limits to system caps.
   int32_t maxproc = -1;
   size_t maxprocsz = sizeof(maxproc);
-  if (sysctlbyname("kern.maxproc", &maxproc, &maxprocsz, NULL, 0)) {
+  if (sysctlbyname("kern.maxproc", &maxproc, &maxprocsz, nullptr, 0)) {
     err(EX_UNAVAILABLE, "can't get kern.maxproc");
   }
   int32_t maxprocperuid = -1;
   size_t maxprocperuidsz = sizeof(maxprocperuid);
-  if (sysctlbyname("kern.maxprocperuid", &maxprocperuid, &maxprocperuidsz, NULL,
-                   0)) {
+  if (sysctlbyname("kern.maxprocperuid", &maxprocperuid, &maxprocperuidsz,
+                   nullptr, 0)) {
     err(EX_UNAVAILABLE, "can't get kern.maxprocperuid");
   }
   rlimit_config nproc = {
@@ -424,9 +424,9 @@ static void Harden(const char* target_path) {
   // Check signing.
   if (kCheckSigning) {
     CFStringRef cf_subprocess_path =
-        CFStringCreateWithCString(NULL, target_path, kCFStringEncodingUTF8);
+        CFStringCreateWithCString(nullptr, target_path, kCFStringEncodingUTF8);
     CFURLRef subprocess_path_url = CFURLCreateWithFileSystemPath(
-        NULL, cf_subprocess_path, kCFURLPOSIXPathStyle, false);
+        nullptr, cf_subprocess_path, kCFURLPOSIXPathStyle, false);
     CFRelease(cf_subprocess_path);
     SecStaticCodeRef subprocess_code;
     OSStatus os_rc = SecStaticCodeCreateWithPath(
@@ -443,9 +443,9 @@ static void Harden(const char* target_path) {
     CFRelease(subprocess_code);
 
     CFStringRef cf_bundle_path =
-        CFStringCreateWithCString(NULL, kBundlePath, kCFStringEncodingUTF8);
+        CFStringCreateWithCString(nullptr, kBundlePath, kCFStringEncodingUTF8);
     CFURLRef bundle_path_url = CFURLCreateWithFileSystemPath(
-        NULL, cf_bundle_path, kCFURLPOSIXPathStyle, false);
+        nullptr, cf_bundle_path, kCFURLPOSIXPathStyle, false);
     SecStaticCodeRef bundle_code;
     os_rc = SecStaticCodeCreateWithPath(bundle_path_url, kSecCSDefaultFlags,
                                         &bundle_code);
@@ -476,7 +476,7 @@ static void Launch(
   sigemptyset(&empty_sigset);
   sigset_t full_sigset;
   sigfillset(&full_sigset);
-  posix_spawnattr_t spawn_attrs = NULL;
+  posix_spawnattr_t spawn_attrs = nullptr;
   int posix_err = posix_spawnattr_init(&spawn_attrs);
   if (posix_err) {
     errc(EX_UNAVAILABLE, posix_err, "can't init spawn attrs");
@@ -511,7 +511,7 @@ static void Launch(
   // context, macOS already did that as a consequence of launching a setuid
   // process. Refer to kern_exec.c in xnu source.
 
-  posix_spawn_file_actions_t file_actions = NULL;
+  posix_spawn_file_actions_t file_actions = nullptr;
   posix_err = posix_spawn_file_actions_init(&file_actions);
   if (posix_err) {
     errc(EX_UNAVAILABLE, posix_err, "can't init file actions");
@@ -537,12 +537,13 @@ static void Launch(
       (char*)kExecutableName,  // posix_spawn will not overwrite the argv.
       is_qualifying ? "--test" : "--server",
       is_internal ? "--service=update-internal" : "--service=update",
-      is_system ? "--system" : NULL,
-      NULL};
+      is_system ? "--system" : nullptr,
+      nullptr};
   static char* const env[] = {"PWD=/", "PATH=/usr/bin:/bin:/usr/sbin:/sbin",
-                              NULL};
+                              nullptr};
 
-  posix_err = posix_spawn(NULL, path, &file_actions, &spawn_attrs, argv, env);
+  posix_err =
+      posix_spawn(nullptr, path, &file_actions, &spawn_attrs, argv, env);
   if (posix_err) {
     errc(EX_UNAVAILABLE, posix_err, "posix_spawn failed");
   }

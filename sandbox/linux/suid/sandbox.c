@@ -100,7 +100,7 @@ static bool SpawnChrootHelper() {
     return false;
   }
 
-  char* safedir = NULL;
+  char* safedir = nullptr;
   struct stat sdir_stat;
   if (!stat(SAFE_DIR, &sdir_stat) && S_ISDIR(sdir_stat.st_mode)) {
     safedir = SAFE_DIR;
@@ -400,7 +400,7 @@ bool CheckAndExportApiVersion() {
     api_number = 0;
   } else {
     errno = 0;
-    char* endptr = NULL;
+    char* endptr = nullptr;
     long long_api_number = strtol(api_string, &endptr, 10);
     if (!endptr || *endptr || errno != 0 || long_api_number < INT_MIN ||
         long_api_number > INT_MAX) {
@@ -453,14 +453,14 @@ int main(int argc, char** argv) {
   // We cannot adjust /proc/pid/oom_adj for sandboxed renderers
   // because those files are owned by root. So we need a helper here.
   if (argc == 4 && (0 == strcmp(argv[1], kAdjustOOMScoreSwitch))) {
-    char* endptr = NULL;
+    char* endptr = nullptr;
     long score;
     errno = 0;
     unsigned long pid_ul = strtoul(argv[2], &endptr, 10);
     if (pid_ul == ULONG_MAX || !endptr || *endptr || errno != 0)
       return 1;
     pid_t pid = pid_ul;
-    endptr = NULL;
+    endptr = nullptr;
     errno = 0;
     score = strtol(argv[3], &endptr, 10);
     if (score == LONG_MAX || score == LONG_MIN || !endptr || *endptr ||

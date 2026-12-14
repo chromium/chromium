@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-// cc makeicns2.m -o makeicns2 -fobjc-arc -framework Foundation -framework
-// CoreGraphics
+// cc -std=c23 makeicns2.m -o makeicns2 -fobjc-arc -framework Foundation
+// -framework CoreGraphics
 
 // Note that this doesn't handle @2x icons. If those are ever needed, add an
 // "int scale" parameter to parallel the "int size" one.
@@ -91,10 +91,10 @@ bool CGImageHasAlphaData(CGImageRef image) {
   size_t image_width = CGImageGetWidth(image);
   size_t image_height = CGImageGetHeight(image);
 
-  CGContextRef context =
-      CGBitmapContextCreate(/*data=*/NULL, image_width, image_height,
-                            /*bitsPerComponent=*/8, /*bytesPerRow=*/image_width,
-                            /*space=*/NULL, (CGBitmapInfo)kCGImageAlphaOnly);
+  CGContextRef context = CGBitmapContextCreate(
+      /*data=*/nullptr, image_width, image_height,
+      /*bitsPerComponent=*/8, /*bytesPerRow=*/image_width,
+      /*space=*/nullptr, (CGBitmapInfo)kCGImageAlphaOnly);
   CGContextDrawImage(context, CGRectMake(0, 0, image_width, image_height),
                      image);
   unsigned char* context_data = CGBitmapContextGetData(context);
@@ -140,7 +140,7 @@ void CreateDataOrImageFromPNG(NSString* iconset,
   }
 
   CGImageRef image = CGImageCreateWithPNGDataProvider(
-      data_provider, NULL, false, kCGRenderingIntentDefault);
+      data_provider, nullptr, false, kCGRenderingIntentDefault);
   if (!image) {
     fprintf(stderr, "Error: Failed to create image from %s\n",
             png_pathname.UTF8String);
@@ -176,7 +176,7 @@ NSArray<NSMutableData*>* ARGBDataFromImage(CGImageRef image) {
   size_t image_height = CGImageGetHeight(image);
   CGColorSpaceRef color_space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
   CGContextRef context = CGBitmapContextCreate(
-      NULL, image_width, image_height, 8 /* bitsPerComponent */,
+      nullptr, image_width, image_height, 8 /* bitsPerComponent */,
       4 * image_width /* bytesPerRow */, color_space,
       kCGImageAlphaPremultipliedFirst | kCGImageByteOrder32Big /* ARGB */);
   assert(context);
@@ -348,7 +348,7 @@ NSArray<NSData*>* ImageAndMaskIconBlocksForIconOfSize(NSString* iconset,
 
 NSData* PNGIconBlockForIconOfSize(NSString* iconset, int size) {
   NSData* png_data;
-  CreateDataOrImageFromPNG(iconset, size, &png_data, NULL);
+  CreateDataOrImageFromPNG(iconset, size, &png_data, nullptr);
 
   NSUInteger icon_block_length = png_data.length + sizeof(BlockHeader);
   NSMutableData* icon_block =

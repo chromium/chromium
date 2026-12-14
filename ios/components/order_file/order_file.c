@@ -56,7 +56,7 @@ void __sanitizer_cov_trace_pc_guard(uint32_t* guard) {  // NOLINT
   void* procedureCall = __builtin_return_address(0);
   CRWProcedureCallNode* node =
       (CRWProcedureCallNode*)malloc(sizeof(CRWProcedureCallNode));
-  *node = (CRWProcedureCallNode){procedureCall, NULL};
+  *node = (CRWProcedureCallNode){procedureCall, nullptr};
   OSAtomicEnqueue(&gCRWSanitizerQueue, node,
                   offsetof(CRWProcedureCallNode, next));
 }

@@ -6,7 +6,6 @@
 #error "This file should be compiled as C, not C++."
 #endif
 
-#include <stddef.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -51,13 +50,13 @@ const char* MinimalCTest(void) {
   EXPECT_NE(MOJO_RESULT_OK, MojoClose(handle0));
 
   EXPECT_EQ(MOJO_RESULT_INVALID_ARGUMENT,
-            MojoQueryHandleSignalsState(handle0, NULL));
+            MojoQueryHandleSignalsState(handle0, nullptr));
 
   handle1 = MOJO_HANDLE_INVALID;
-  EXPECT_EQ(MOJO_RESULT_OK, MojoCreateMessagePipe(NULL, &handle0, &handle1));
+  EXPECT_EQ(MOJO_RESULT_OK, MojoCreateMessagePipe(nullptr, &handle0, &handle1));
 
   MojoMessageHandle message;
-  EXPECT_EQ(MOJO_RESULT_OK, MojoCreateMessage(NULL, &message));
+  EXPECT_EQ(MOJO_RESULT_OK, MojoCreateMessage(nullptr, &message));
   const uint64_t message_contents = 42424242;
   uint32_t message_size = sizeof(message_contents);
   void* buffer;
@@ -66,14 +65,14 @@ const char* MinimalCTest(void) {
     .flags = MOJO_APPEND_MESSAGE_DATA_FLAG_COMMIT_SIZE,
   };
   EXPECT_EQ(MOJO_RESULT_OK,
-            MojoAppendMessageData(message, message_size, NULL, 0, &options,
-                                  &buffer, NULL));
+            MojoAppendMessageData(message, message_size, nullptr, 0, &options,
+                                  &buffer, nullptr));
   memcpy(buffer, &message_contents, message_size);
-  EXPECT_EQ(MOJO_RESULT_OK, MojoWriteMessage(handle0, message, NULL));
-  EXPECT_EQ(MOJO_RESULT_OK, MojoReadMessage(handle1, NULL, &message));
+  EXPECT_EQ(MOJO_RESULT_OK, MojoWriteMessage(handle0, message, nullptr));
+  EXPECT_EQ(MOJO_RESULT_OK, MojoReadMessage(handle1, nullptr, &message));
 
-  EXPECT_EQ(MOJO_RESULT_OK, MojoGetMessageData(message, NULL, &buffer,
-                                               &message_size, NULL, NULL));
+  EXPECT_EQ(MOJO_RESULT_OK, MojoGetMessageData(message, nullptr, &buffer,
+                                               &message_size, nullptr, nullptr));
   EXPECT_EQ(sizeof(message_contents), message_size);
   EXPECT_EQ(message_contents, *(uint64_t*)buffer);
   EXPECT_EQ(MOJO_RESULT_OK, MojoDestroyMessage(message));
@@ -81,5 +80,5 @@ const char* MinimalCTest(void) {
   EXPECT_EQ(MOJO_RESULT_OK, MojoClose(handle0));
   EXPECT_EQ(MOJO_RESULT_OK, MojoClose(handle1));
 
-  return NULL;
+  return nullptr;
 }

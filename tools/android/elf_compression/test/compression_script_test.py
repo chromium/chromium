@@ -89,6 +89,8 @@ class CompressionScriptTest(unittest.TestCase):
     constructor_object_build_result = subprocess.run(
       [
         LLVM_CLANG_PATH,
+        '-std=c23',
+        '-D_GNU_SOURCE',
         '-c',
         '-fPIC',
         '-O2',

@@ -171,7 +171,7 @@ static void* WatcherThreadFunc(void* thread_args) {
   free(buffer);
   free(thread_args);
   DestroyPollArray(poll_array);
-  return NULL;
+  return nullptr;
 }
 
 static int StartWatcherThread(void* cut_addr,
