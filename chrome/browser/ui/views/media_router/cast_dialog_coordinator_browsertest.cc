@@ -5,7 +5,10 @@
 #include "chrome/browser/ui/views/media_router/cast_dialog_coordinator.h"
 
 #include <memory>
+#include <optional>
 
+#include "base/functional/bind.h"
+#include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
 #include "chrome/browser/ui/media_router/cast_dialog_controller.h"
 #include "chrome/browser/ui/media_router/media_cast_mode.h"
@@ -16,6 +19,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/views/test/widget_test.h"
+#include "ui/views/widget/any_widget_observer.h"
 
 using testing::_;
 using testing::Mock;
@@ -65,6 +69,44 @@ IN_PROC_BROWSER_TEST_F(CastDialogCoordinatorTest, ShowAndHideDialog) {
   waiter.Wait();
   EXPECT_FALSE(cast_dialog_coordinator_.IsShowing());
   EXPECT_EQ(nullptr, cast_dialog_coordinator_.GetCastDialogWidget());
+}
+
+IN_PROC_BROWSER_TEST_F(CastDialogCoordinatorTest,
+                       ShowDialogDestroysCoordinatorDuringShow) {
+  auto coordinator = std::make_unique<CastDialogCoordinator>();
+  bool callback_called = false;
+  base::WeakPtr<views::Widget> shown_widget;
+  std::optional<views::test::WidgetDestroyedWaiter> destroyed_waiter;
+
+  {
+    views::AnyWidgetObserver observer(views::test::AnyWidgetTestPasskey{});
+    observer.set_shown_callback(base::BindRepeating(
+        [](std::unique_ptr<CastDialogCoordinator>* coordinator_ptr,
+           base::WeakPtr<views::Widget>* widget_out,
+           std::optional<views::test::WidgetDestroyedWaiter>* waiter_out,
+           views::Widget* widget) {
+          if (*coordinator_ptr &&
+              (*coordinator_ptr)->GetCastDialogWidget() == widget) {
+            *widget_out = widget->GetWeakPtr();
+            waiter_out->emplace(widget);
+            coordinator_ptr->reset();
+          }
+        },
+        &coordinator, &shown_widget, &destroyed_waiter));
+
+    coordinator->ShowDialogCenteredForBrowserWindow(
+        &controller_, browser(), base::Time::Now(),
+        MediaRouterDialogActivationLocation::PAGE,
+        base::BindOnce(
+            [](bool* called, ShowCastDialogStatus) { *called = true; },
+            &callback_called));
+  }
+
+  EXPECT_EQ(nullptr, coordinator);
+  EXPECT_FALSE(callback_called);
+  ASSERT_TRUE(destroyed_waiter.has_value());
+  destroyed_waiter->Wait();
+  EXPECT_FALSE(shown_widget);
 }
 
 }  // namespace media_router

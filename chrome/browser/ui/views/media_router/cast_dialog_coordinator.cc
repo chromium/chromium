@@ -65,13 +65,17 @@ void CastDialogCoordinator::OnBubbleAnchorVisible(
     auto* action_item = actions::ActionManager::Get().FindAction(
         kActionRouteMedia,
         BrowserActions::From(browser.get())->root_action_item());
-    Show(anchor.value(), views::BubbleBorder::TOP_RIGHT, controller.get(),
-         browser->GetProfile(), start_time, activation_location, action_item,
-         std::move(after_shown_callback));
-
-    if (action_item &&
+    // `kActionRouteMedia` is always registered, and a non-null anchor means its
+    // pinned button exists.
+    CHECK(action_item);
+    base::WeakPtr<actions::ActionItem> weak_action_item =
+        action_item->GetAsWeakPtr();
+    if (Show(anchor.value(), views::BubbleBorder::TOP_RIGHT, controller.get(),
+             browser->GetProfile(), start_time, activation_location,
+             action_item, std::move(after_shown_callback)) &&
+        weak_action_item &&
         activation_location == MediaRouterDialogActivationLocation::TOOLBAR) {
-      action_item->SetIsShowingBubble(true);
+      weak_action_item->SetIsShowingBubble(true);
     }
   } else {
     ShowDialogCenteredForBrowserWindow(controller.get(), browser.get(),
@@ -100,10 +104,11 @@ void CastDialogCoordinator::ShowDialogCentered(
     const base::Time& start_time,
     MediaRouterDialogActivationLocation activation_location,
     AfterShownCallback after_shown_callback) {
-  Show(views::BubbleAnchor(), views::BubbleBorder::TOP_CENTER, controller,
-       profile, start_time, activation_location, nullptr,
-       std::move(after_shown_callback));
-  GetCastDialogView()->SetAnchorRect(bounds);
+  if (Show(views::BubbleAnchor(), views::BubbleBorder::TOP_CENTER, controller,
+           profile, start_time, activation_location, nullptr,
+           std::move(after_shown_callback))) {
+    GetCastDialogView()->SetAnchorRect(bounds);
+  }
 }
 
 void CastDialogCoordinator::Hide() {
@@ -119,7 +124,7 @@ bool CastDialogCoordinator::IsShowing() const {
   return cast_dialog_view_tracker_.view() != nullptr;
 }
 
-void CastDialogCoordinator::Show(
+bool CastDialogCoordinator::Show(
     views::BubbleAnchor anchor,
     views::BubbleBorder::Arrow anchor_position,
     CastDialogController* controller,
@@ -138,8 +143,27 @@ void CastDialogCoordinator::Show(
   cast_dialog_view_tracker_.SetView(cast_dialog_view.get());
   views::Widget* widget = views::BubbleDialogDelegateView::CreateBubble(
       std::move(cast_dialog_view));
+  base::WeakPtr<CastDialogCoordinator> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
+  base::WeakPtr<views::Widget> weak_widget = widget->GetWeakPtr();
   widget->Show();
-  std::move(after_shown_callback).Run(ShowCastDialogStatus::kSuccess);
+  // Showing the dialog widget activates it, which may synchronously destroy
+  // the initiator WebContents (and consequently this coordinator) or close
+  // the widget.
+  if (!weak_this) {
+    if (weak_widget && !weak_widget->IsClosed()) {
+      weak_widget->Close();
+    }
+    return false;
+  }
+  const bool shown = IsShowing() && weak_widget && !weak_widget->IsClosed() &&
+                     GetCastDialogWidget() == weak_widget.get();
+  std::move(after_shown_callback)
+      .Run(shown ? ShowCastDialogStatus::kSuccess
+                 : ShowCastDialogStatus::kWindowClosed);
+  // `after_shown_callback` must not destroy `this` or close the dialog.
+  CHECK(weak_this);
+  return shown;
 }
 
 CastDialogView* CastDialogCoordinator::GetCastDialogView() {
