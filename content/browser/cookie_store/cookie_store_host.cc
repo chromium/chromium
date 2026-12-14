@@ -5,9 +5,11 @@
 #include "content/browser/cookie_store/cookie_store_host.h"
 
 #include <utility>
+#include <vector>
 
 #include "content/browser/cookie_store/cookie_store_manager.h"
 #include "mojo/public/cpp/bindings/message.h"
+#include "mojo/public/cpp/bindings/unverified.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 
 namespace content {
@@ -22,7 +24,8 @@ CookieStoreHost::~CookieStoreHost() {
 
 void CookieStoreHost::AddSubscriptions(
     int64_t service_worker_registration_id,
-    std::vector<blink::mojom::CookieChangeSubscriptionPtr> subscriptions,
+    mojo::Unverified<std::vector<blink::mojom::CookieChangeSubscriptionPtr>>
+        subscriptions,
     AddSubscriptionsCallback callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   manager_->AddSubscriptions(

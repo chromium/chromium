@@ -55,7 +55,7 @@ class CookieStoreSync {
   using Subscriptions = std::vector<blink::mojom::CookieChangeSubscriptionPtr>;
 
   // The caller must ensure that the CookieStore service outlives this.
-  explicit CookieStoreSync(blink::mojom::CookieStore* cookie_store_service)
+  explicit CookieStoreSync(blink::mojom::CookieStoreProxy* cookie_store_service)
       : cookie_store_service_(cookie_store_service) {}
 
   CookieStoreSync(const CookieStoreSync&) = delete;
@@ -108,7 +108,7 @@ class CookieStoreSync {
   }
 
  private:
-  raw_ptr<blink::mojom::CookieStore> cookie_store_service_;
+  raw_ptr<blink::mojom::CookieStoreProxy> cookie_store_service_;
 };
 
 const char kExampleScope[] = "https://example.com/a/";

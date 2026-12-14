@@ -9,6 +9,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/sequence_checker.h"
+#include "mojo/public/cpp/bindings/unverified.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/mojom/cookie_store/cookie_store.mojom.h"
 
@@ -38,7 +39,8 @@ class CookieStoreHost : public blink::mojom::CookieStore {
   // content::mojom::CookieStore
   void AddSubscriptions(
       int64_t service_worker_registration_id,
-      std::vector<blink::mojom::CookieChangeSubscriptionPtr> subscriptions,
+      mojo::Unverified<std::vector<blink::mojom::CookieChangeSubscriptionPtr>>
+          subscriptions,
       AddSubscriptionsCallback callback) override;
   void RemoveSubscriptions(
       int64_t service_worker_registration_id,

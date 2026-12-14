@@ -23,6 +23,7 @@
 #include "content/common/content_export.h"
 #include "mojo/public/cpp/bindings/message.h"
 #include "mojo/public/cpp/bindings/unique_receiver_set.h"
+#include "mojo/public/cpp/bindings/unverified.h"
 #include "third_party/blink/public/mojom/cookie_store/cookie_store.mojom.h"
 #include "url/origin.h"
 
@@ -93,7 +94,8 @@ class CONTENT_EXPORT CookieStoreManager
   void AddSubscriptions(
       int64_t service_worker_registration_id,
       const blink::StorageKey& storage_key,
-      std::vector<blink::mojom::CookieChangeSubscriptionPtr> mojo_subscriptions,
+      mojo::Unverified<std::vector<blink::mojom::CookieChangeSubscriptionPtr>>
+          unverified_mojo_subscriptions,
       mojo::ReportBadMessageCallback bad_message_callback,
       blink::mojom::CookieStore::AddSubscriptionsCallback callback);
   void RemoveSubscriptions(

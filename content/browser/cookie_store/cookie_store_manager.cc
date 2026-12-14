@@ -5,13 +5,16 @@
 #include "content/browser/cookie_store/cookie_store_manager.h"
 
 #include <algorithm>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/notreached.h"
 #include "base/sequence_checker.h"
+#include "base/types/expected.h"
 #include "content/browser/cookie_store/cookie_change_subscriptions.pb.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/service_worker/service_worker_context_wrapper.h"
@@ -23,6 +26,7 @@
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/render_process_host.h"
+#include "mojo/public/cpp/bindings/unverified.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "net/cookies/cookie_change_dispatcher.h"
 #include "net/cookies/cookie_partition_key.h"
@@ -223,7 +227,8 @@ void CookieStoreManager::DidLoadAllSubscriptions(
 void CookieStoreManager::AddSubscriptions(
     int64_t service_worker_registration_id,
     const blink::StorageKey& storage_key,
-    std::vector<blink::mojom::CookieChangeSubscriptionPtr> mojo_subscriptions,
+    mojo::Unverified<std::vector<blink::mojom::CookieChangeSubscriptionPtr>>
+        unverified_mojo_subscriptions,
     mojo::ReportBadMessageCallback bad_message_callback,
     blink::mojom::CookieStore::AddSubscriptionsCallback callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -232,8 +237,8 @@ void CookieStoreManager::AddSubscriptions(
     subscriptions_loaded_callbacks_.push_back(base::BindOnce(
         &CookieStoreManager::AddSubscriptions, weak_factory_.GetWeakPtr(),
         service_worker_registration_id, storage_key,
-        std::move(mojo_subscriptions), std::move(bad_message_callback),
-        std::move(callback)));
+        std::move(unverified_mojo_subscriptions),
+        std::move(bad_message_callback), std::move(callback)));
     return;
   }
 
@@ -267,23 +272,35 @@ void CookieStoreManager::AddSubscriptions(
     return;
   }
 
-  // The empty set is special-cased because the code below assumes that the
-  // registration's list of subscriptions will end up non-empty.
-  if (mojo_subscriptions.empty()) {
-    std::move(callback).Run(true);
+  auto mojo_subscriptions =
+      std::move(unverified_mojo_subscriptions)
+          .Extract(
+              [&service_worker_registration](
+                  const std::vector<blink::mojom::CookieChangeSubscriptionPtr>&
+                      subscriptions) -> base::expected<void, std::string> {
+                for (const auto& mojo_subscription : subscriptions) {
+                  if (!blink::ServiceWorkerScopeMatches(
+                          service_worker_registration->scope(),
+                          mojo_subscription->url)) {
+                    // Blink should have validated subscription URLs against the
+                    // service worker registration scope. A mismatch here means
+                    // that the renderer was compromised.
+                    return base::unexpected("Invalid subscription URL");
+                  }
+                }
+                return base::ok();
+              });
+  if (!mojo_subscriptions.has_value()) {
+    std::move(bad_message_callback).Run(mojo_subscriptions.error());
+    std::move(callback).Run(false);
     return;
   }
 
-  for (const auto& mojo_subscription : mojo_subscriptions) {
-    if (!blink::ServiceWorkerScopeMatches(service_worker_registration->scope(),
-                                          mojo_subscription->url)) {
-      // Blink should have validated subscription URLs against the service
-      // worker registration scope. A mismatch here means that the renderer was
-      // compromised.
-      std::move(bad_message_callback).Run("Invalid subscription URL");
-      std::move(callback).Run(false);
-      return;
-    }
+  // The empty set is special-cased because the code below assumes that the
+  // registration's list of subscriptions will end up non-empty.
+  if (mojo_subscriptions->empty()) {
+    std::move(callback).Run(true);
+    return;
   }
 
   // If the registration does not exist in the map, the default std::vector()
@@ -297,7 +314,7 @@ void CookieStoreManager::AddSubscriptions(
 
   // The loop consumes the mojo subscriptions, so it can build
   // CookieChangeSubscriptions more efficiently.
-  for (auto& mojo_subscription : mojo_subscriptions) {
+  for (auto& mojo_subscription : *mojo_subscriptions) {
     auto new_subscription = std::make_unique<CookieChangeSubscription>(
         std::move(mojo_subscription), service_worker_registration->id());
 

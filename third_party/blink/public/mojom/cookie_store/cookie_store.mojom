@@ -25,10 +25,13 @@ interface CookieStore {
   // Adds the given subscriptions to the registration's subscription list.
   //
   // This method is idempotent. Subscriptions that are already contained in the
-  // registration's subscription list are ignored.
+  // registration's subscription list are ignored. Every subscription's `url`
+  // must fall within the service worker registration's scope, or the browser
+  // reports a bad message.
   AddSubscriptions(
       int64 service_worker_registration_id,
-      array<CookieChangeSubscription> subscription) => (bool success);
+      [Unverified] array<CookieChangeSubscription> subscription)
+      => (bool success);
 
   // Removes the given subscriptions from the registration's subscription list.
   //
