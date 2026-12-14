@@ -289,6 +289,12 @@ void TestDelegate::OnReadCompleted(URLRequest* request, int bytes_read) {
   // https://crbug.com/564848.
   EXPECT_FALSE(cancel_in_rr_);
 
+  // Reads can't be started before OnResponseStarted(), so neither can their
+  // completions. Note that this can incorrectly pass on TestDelegate reuse,
+  // but will not incorrectly fail.
+  EXPECT_GT(response_started_count_, 0)
+      << "OnReadCompleted() called before OnResponseStarted()";
+
   if (response_started_count_ == 0)
     received_data_before_response_ = true;
 
