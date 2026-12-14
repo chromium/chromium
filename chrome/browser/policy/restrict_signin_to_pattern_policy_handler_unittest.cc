@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "base/values.h"
+#include "build/build_config.h"
 #include "chrome/browser/policy/configuration_policy_handler_list_factory.h"
 #include "components/policy/core/browser/configuration_policy_handler_list.h"
 #include "components/policy/core/browser/policy_error_map.h"
@@ -21,9 +22,31 @@
 
 namespace policy {
 
+namespace {
+
+#if BUILDFLAG(IS_ANDROID)
+constexpr int kWarningMessageId =
+    IDS_POLICY_RESTRICT_SIGNIN_TO_PATTERN_WARNING_ANDROID;
+#else
+constexpr int kWarningMessageId = IDS_POLICY_RESTRICT_SIGNIN_TO_PATTERN_WARNING;
+#endif  // BUILDFLAG(IS_ANDROID)
+
+}  // namespace
+
 class RestrictSigninToPatternPolicyHandlerTest : public testing::Test {
  protected:
   void SetPattern(std::string_view pattern) {
+    // TODO(b/466096572): Remove once `RestrictSigninToPattern` moves
+    // from `future_on` to `supported_on` on Android.
+#if BUILDFLAG(IS_ANDROID)
+    // `RestrictSigninToPattern` is in `future_on` for Android, so allow it
+    // explicitly in case the test runs on a Beta or Stable channel build.
+    policies_.Set(
+        key::kEnableExperimentalPolicies, POLICY_LEVEL_MANDATORY,
+        POLICY_SCOPE_MACHINE, POLICY_SOURCE_CLOUD,
+        base::Value(base::ListValue().Append(key::kRestrictSigninToPattern)),
+        nullptr);
+#endif  // BUILDFLAG(IS_ANDROID)
     policies_.Set(key::kRestrictSigninToPattern, POLICY_LEVEL_MANDATORY,
                   POLICY_SCOPE_MACHINE, POLICY_SOURCE_CLOUD,
                   base::Value(pattern), nullptr);
@@ -43,8 +66,7 @@ class RestrictSigninToPatternPolicyHandlerTest : public testing::Test {
     EXPECT_FALSE(errors_.GetErrors(key::kRestrictSigninToPattern).empty());
     EXPECT_EQ(errors_.GetErrorMessages(key::kRestrictSigninToPattern,
                                        PolicyMap::MessageType::kWarning),
-              l10n_util::GetStringUTF16(
-                  IDS_POLICY_RESTRICT_SIGNIN_TO_PATTERN_WARNING));
+              l10n_util::GetStringUTF16(kWarningMessageId));
 
     const base::Value* value = nullptr;
     EXPECT_TRUE(prefs_.GetValue(prefs::kGoogleServicesUsernamePattern, &value));

@@ -5,6 +5,7 @@
 #include "chrome/browser/policy/restrict_signin_to_pattern_policy_handler.h"
 
 #include "base/values.h"
+#include "build/build_config.h"
 #include "components/policy/core/browser/policy_error_map.h"
 #include "components/policy/core/common/policy_map.h"
 #include "components/policy/policy_constants.h"
@@ -32,8 +33,15 @@ bool RestrictSigninToPatternPolicyHandler::CheckPolicySettings(
   const base::Value* value =
       policies.GetValue(policy_name(), base::Value::Type::STRING);
   if (value && !signin::IsUsernamePatternValid(value->GetString()) && errors) {
-    errors->AddError(policy_name(),
-                     IDS_POLICY_RESTRICT_SIGNIN_TO_PATTERN_WARNING, {},
+#if BUILDFLAG(IS_ANDROID)
+    // The Android warning mentions signing users out instead of removing
+    // profiles.
+    const int warning_id =
+        IDS_POLICY_RESTRICT_SIGNIN_TO_PATTERN_WARNING_ANDROID;
+#else
+    const int warning_id = IDS_POLICY_RESTRICT_SIGNIN_TO_PATTERN_WARNING;
+#endif  // BUILDFLAG(IS_ANDROID)
+    errors->AddError(policy_name(), warning_id, {},
                      PolicyMap::MessageType::kWarning);
   }
   return true;

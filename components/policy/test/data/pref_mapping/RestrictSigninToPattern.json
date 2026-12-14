@@ -4,6 +4,7 @@
       "win",
       "mac",
       "linux",
+      "android",
       "fuchsia"
     ],
     "simple_policy_pref_mapping_test": {
