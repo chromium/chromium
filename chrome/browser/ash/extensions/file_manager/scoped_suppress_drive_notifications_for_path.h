@@ -7,7 +7,6 @@
 
 #include "base/files/file_path.h"
 #include "base/memory/raw_ptr.h"
-#include "chrome/browser/ash/extensions/file_manager/event_router.h"
 
 class Profile;
 
