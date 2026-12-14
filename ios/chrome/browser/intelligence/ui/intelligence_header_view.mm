@@ -227,6 +227,7 @@ bool ShouldGroupItems(NSArray<IntelligenceHeaderItem*>* items) {
   UIView* _iconContainer;
   UIImageView* _imageView;
   id<LottieAnimation> _activityIndicator;
+  UIView* _activityIndicatorView;
 
   UILabel* _titleLabel;
   UILabel* _subtitleLabel;
@@ -300,10 +301,10 @@ bool ShouldGroupItems(NSArray<IntelligenceHeaderItem*>* items) {
   switch (_activity) {
     case IntelligenceHeaderActivity::kIdle:
       [_activityIndicator stop];
-      [_activityIndicator animationView].hidden = YES;
+      _activityIndicatorView.hidden = YES;
       break;
     case IntelligenceHeaderActivity::kActive:
-      [_activityIndicator animationView].hidden = NO;
+      _activityIndicatorView.hidden = NO;
       [_activityIndicator play];
       break;
   }
@@ -389,17 +390,17 @@ bool ShouldGroupItems(NSArray<IntelligenceHeaderItem*>* items) {
   animationConfig.bundle = base::apple::FrameworkBundle();
   animationConfig.shouldLoop = YES;
   _activityIndicator = ios::provider::GenerateLottieAnimation(animationConfig);
-  UIView* activityIndicatorView = [_activityIndicator animationView];
-  activityIndicatorView.translatesAutoresizingMaskIntoConstraints = NO;
-  activityIndicatorView.contentMode = UIViewContentModeScaleAspectFit;
-  activityIndicatorView.userInteractionEnabled = NO;
-  activityIndicatorView.isAccessibilityElement = YES;
-  activityIndicatorView.accessibilityTraits =
-      UIAccessibilityTraitUpdatesFrequently;
-  activityIndicatorView.accessibilityIdentifier =
+  _activityIndicatorView = [_activityIndicator animationView];
+  _activityIndicatorView.translatesAutoresizingMaskIntoConstraints = NO;
+  _activityIndicatorView.contentMode = UIViewContentModeScaleAspectFit;
+  _activityIndicatorView.userInteractionEnabled = NO;
+  // TODO(crbug.com/595584390): Revisit VoiceOver exposure when configuring
+  // header accessibility labels.
+  _activityIndicatorView.isAccessibilityElement = NO;
+  _activityIndicatorView.accessibilityIdentifier =
       kIntelligenceHeaderActivityIndicatorAccessibilityIdentifier;
-  activityIndicatorView.hidden = YES;
-  [_iconContainer addSubview:activityIndicatorView];
+  _activityIndicatorView.hidden = YES;
+  [_iconContainer addSubview:_activityIndicatorView];
 
   _titleLabel = [[UILabel alloc] init];
   _titleLabel.font =
@@ -459,9 +460,8 @@ bool ShouldGroupItems(NSArray<IntelligenceHeaderItem*>* items) {
       .active = YES;
   AddSameCenterConstraints(_imageView, _iconContainer);
   AddSquareConstraints(_imageView, kLogoSize);
-  UIView* activityIndicatorView = [_activityIndicator animationView];
-  AddSameCenterConstraints(activityIndicatorView, _imageView);
-  AddSquareConstraints(activityIndicatorView, kSpinnerSize);
+  AddSameCenterConstraints(_activityIndicatorView, _imageView);
+  AddSquareConstraints(_activityIndicatorView, kSpinnerSize);
 }
 
 // Applies the content margins matching `density`. The vertical margins are
