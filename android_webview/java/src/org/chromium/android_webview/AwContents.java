@@ -2700,10 +2700,6 @@ public class AwContents implements SmartClipProvider {
             throw new IllegalStateException("Called navigate on a destroyed WebView.");
         }
 
-        if (params.url == null) {
-            throw new IllegalArgumentException("Navigate called with null URL.");
-        }
-
         final String javaScriptScheme = "javascript:";
         if (params.url.startsWith(javaScriptScheme)) {
             throw new IllegalArgumentException("This API does not support javascript URLs");

@@ -39,6 +39,7 @@ import org.chromium.support_lib_glue.SupportLibWebViewChromiumFactory.ApiCall;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.InvocationHandler;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.Executor;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -478,6 +479,7 @@ class SupportLibWebViewChromium implements WebViewProviderBoundaryInterface {
                 throw new IllegalStateException(
                         "Support lib method called on WebView that no longer exists.");
             }
+            Objects.requireNonNull(url, "Navigate called with null URL.");
             return BoundaryInterfaceReflectionUtil.createInvocationHandlerFor(
                     new SupportLibWebViewNavigationAdapter(
                             sharedWebViewChromium

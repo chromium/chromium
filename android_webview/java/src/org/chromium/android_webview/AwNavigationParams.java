@@ -4,6 +4,7 @@
 
 package org.chromium.android_webview;
 
+import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 
 import java.util.Collections;
@@ -15,6 +16,7 @@ import java.util.Map;
  *
  * <p>Note: This object does no validation, so check its values before using.
  */
+@NullMarked
 public class AwNavigationParams {
     public final String url;
     public final boolean shouldReplaceCurrentEntry;
