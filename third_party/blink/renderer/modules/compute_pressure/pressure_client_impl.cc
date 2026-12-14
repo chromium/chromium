@@ -106,6 +106,7 @@ void PressureClientImpl::Reset() {
   state_ = State::kUninitialized;
   observers_.clear();
   associated_receiver_.reset();
+  ++reset_count_;
 }
 
 DOMHighResTimeStamp PressureClientImpl::CalculateTimestamp(

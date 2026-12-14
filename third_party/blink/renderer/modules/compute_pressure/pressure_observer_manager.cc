@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/modules/compute_pressure/pressure_observer_manager.h"
 
+#include <cstdint>
+
 #include "base/notreached.h"
 #include "base/task/single_thread_task_runner.h"
 #include "mojo/public/cpp/bindings/pending_flush.h"
@@ -79,6 +81,7 @@ void PressureObserverManager::AddObserver(V8PressureSource::Enum source,
         GetExecutionContext()->GetTaskRunner(TaskType::kUserInteraction);
     EnsureConnection(task_runner);
 
+    const uint64_t expected_reset_count = client->GetResetCount();
     pressure_manager_->AddClient(
         V8PressureSourceToPressureSource(source),
         client->BindNewEndpointAndPassRemote(
@@ -87,7 +90,7 @@ void PressureObserverManager::AddObserver(V8PressureSource::Enum source,
                      WrapWeakPersistent(this), source,
                      String("Connection error."))),
         BindOnce(&PressureObserverManager::DidAddClient,
-                 WrapWeakPersistent(this), source));
+                 WrapWeakPersistent(this), source, expected_reset_count));
   } else if (state == PressureClientImpl::State::kInitialized) {
     observer->OnBindingSucceeded(source);
   }
@@ -170,11 +173,14 @@ void PressureObserverManager::Reset() {
 
 void PressureObserverManager::DidAddClient(
     V8PressureSource::Enum source,
+    uint64_t expected_reset_count,
     PressureManagerAddClientResult result) {
   PressureClientImpl* client = source_to_client_.at(source);
   // PressureClientImpl may be reset by PressureObserver's
-  // unobserve()/disconnect() before this function is called.
-  if (client->state() != PressureClientImpl::State::kInitializing) {
+  // unobserve()/disconnect() or a pipe disconnect before this function is
+  // called, or rebound for a newer observe() attempt.
+  if (client->GetResetCount() != expected_reset_count ||
+      client->state() != PressureClientImpl::State::kInitializing) {
     return;
   }
   CHECK(pressure_manager_.is_bound());

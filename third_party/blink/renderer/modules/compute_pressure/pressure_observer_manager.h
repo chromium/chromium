@@ -5,6 +5,8 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_MODULES_COMPUTE_PRESSURE_PRESSURE_OBSERVER_MANAGER_H_
 #define THIRD_PARTY_BLINK_RENDERER_MODULES_COMPUTE_PRESSURE_PRESSURE_OBSERVER_MANAGER_H_
 
+#include <cstdint>
+
 #include "services/device/public/mojom/pressure_update.mojom-blink-forward.h"
 #include "third_party/blink/public/mojom/compute_pressure/web_pressure_manager.mojom-blink.h"
 #include "third_party/blink/public/mojom/frame/lifecycle.mojom-blink.h"
@@ -68,6 +70,7 @@ class MODULES_EXPORT PressureObserverManager final
   void Reset();
 
   void DidAddClient(V8PressureSource::Enum,
+                    uint64_t expected_reset_count,
                     device::mojom::blink::PressureManagerAddClientResult);
 
   // Connection to the browser side implementation.

@@ -377,13 +377,22 @@ void RunReobserveDuringRejectionTest(
   ThreadState::Current()->CollectAllGarbageForTesting();
 }
 
+enum class ExpectedStaleCallback { kNone, kPresent };
+enum class ExpectedFreshOutcome { kResolve, kReject };
+
 // Shared helper verifying that when two observers share a pending AddClient
 // request that fails, and settling the first observer synchronously re-observes
 // both, draining all pending resolvers before resetting/rejecting ensures the
-// original pair rejects exactly once while the new pair stays pending and
-// resolves on the subsequent AddClient reply. See https://crbug.com/584312716.
+// original pair rejects exactly once while the new pair stays pending (ignoring
+// any stale pre-disconnect AddClient reply when `expected_stale_callback` is
+// `ExpectedStaleCallback::kPresent`) and resolves on the subsequent AddClient
+// reply. See https://crbug.com/584312716.
 void RunCrossObserverReobserveDuringErrorTest(
-    base::OnceCallback<void(FakePressureService&)> trigger_error) {
+    base::OnceCallback<void(FakePressureService&)> trigger_error,
+    ExpectedStaleCallback expected_stale_callback =
+        ExpectedStaleCallback::kNone) {
+  const bool expect_stale_callback =
+      expected_stale_callback == ExpectedStaleCallback::kPresent;
   test::TaskEnvironment task_environment;
   FakePressureService pressure_service;
   pressure_service.SetShouldDeferAddClient(true);
@@ -430,6 +439,10 @@ void RunCrossObserverReobserveDuringErrorTest(
     })
   )JS");
   ASSERT_TRUE(hook_val->IsFunction());
+  // For a client-only disconnect, the pre-disconnect AddClient callback stays
+  // pending alongside the new request (2 pending callbacks total).
+  const wtf_size_t expected_pending_callback_count =
+      expect_stale_callback ? 2u : 1u;
   {
     ScopedPromiseResolveHook resolve_hook(scope.GetScriptState(),
                                           hook_val.As<v8::Function>());
@@ -443,19 +456,34 @@ void RunCrossObserverReobserveDuringErrorTest(
       return GetGlobalBool(scope, "reentered") &&
              GetGlobalInt(scope, "p1RejectedCount") == 1 &&
              GetGlobalInt(scope, "p2RejectedCount") == 1 &&
-             pressure_service.PendingAddClientCallbackCount() == 1u;
+             pressure_service.PendingAddClientCallbackCount() ==
+                 expected_pending_callback_count;
     }));
   }
 
   // Critical invariant: neither new promise may be settled by the first error
-  // or disconnect, and exactly one AddClient request should be pending.
+  // or disconnect, and only the expected AddClient callbacks should be pending.
   EXPECT_TRUE(GetGlobalBool(scope, "reentered"));
   EXPECT_EQ(GetGlobalInt(scope, "p1RejectedCount"), 1);
   EXPECT_EQ(GetGlobalInt(scope, "p2RejectedCount"), 1);
   EXPECT_EQ(GetGlobalInt(scope, "p2NewRejectedCount"), 0);
   EXPECT_EQ(GetGlobalInt(scope, "p2NewResolvedCount"), 0);
   EXPECT_EQ(GetGlobalInt(scope, "p1NewResolvedCount"), 0);
-  ASSERT_EQ(pressure_service.PendingAddClientCallbackCount(), 1u);
+  ASSERT_EQ(pressure_service.PendingAddClientCallbackCount(),
+            expected_pending_callback_count);
+
+  if (expect_stale_callback) {
+    // Respond to and ignore the stale AddClient callback from before
+    // DisconnectClientRemote(), leaving only the re-observed AddClient pending.
+    pressure_service.RespondToNextAddClient(
+        PressureManagerAddClientResult::kOk);
+    test::RunPendingTasks();
+    scope.PerformMicrotaskCheckpoint();
+    EXPECT_EQ(GetGlobalInt(scope, "p1NewResolvedCount"), 0);
+    EXPECT_EQ(GetGlobalInt(scope, "p2NewResolvedCount"), 0);
+    EXPECT_EQ(GetGlobalInt(scope, "p2NewRejectedCount"), 0);
+    ASSERT_EQ(pressure_service.PendingAddClientCallbackCount(), 1u);
+  }
 
   // Fulfill the new AddClient request and confirm both new promises resolve.
   pressure_service.RespondToNextAddClient(PressureManagerAddClientResult::kOk);
@@ -475,6 +503,79 @@ void RunCrossObserverReobserveDuringErrorTest(
     globalThis.obs2.disconnect();
   )JS");
   pressure_service.Reset();
+  test::RunPendingTasks();
+  EXPECT_EQ(pressure_service.PendingAddClientCallbackCount(), 0u);
+  ThreadState::Current()->CollectAllGarbageForTesting();
+}
+
+// Shared helper verifying that after unobserving and immediately re-observing
+// while an initial AddClient call is still in flight, the stale reply from the
+// first call is ignored and only the fresh reply settles the new observe()
+// promise. See https://crbug.com/584312716.
+void RunStaleAddClientReplyTest(PressureManagerAddClientResult stale_result,
+                                PressureManagerAddClientResult fresh_result,
+                                ExpectedFreshOutcome expected_fresh_outcome) {
+  const bool expect_resolved =
+      expected_fresh_outcome == ExpectedFreshOutcome::kResolve;
+  test::TaskEnvironment task_environment;
+  FakePressureService pressure_service;
+  pressure_service.SetShouldDeferAddClient(true);
+  ComputePressureTestingContext scope(&pressure_service,
+                                      KURL("https://example.test/"));
+
+  // Start an initial observe() whose AddClient reply is deferred.
+  EvalClassicScript(scope, R"JS(
+    globalThis.obs = new PressureObserver(() => {});
+    globalThis.staleAborted = false;
+    globalThis.freshResolved = false;
+    globalThis.freshRejected = false;
+    globalThis.freshNotSupported = false;
+    globalThis.pStale = globalThis.obs.observe('cpu').then(
+        () => {},
+        (e) => { globalThis.staleAborted = (e.name === 'AbortError'); });
+  )JS");
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return pressure_service.HasPendingAddClientCallbacks(); }));
+
+  // Unobserve (aborting pStale) and immediately re-observe (queuing a second
+  // AddClient request) before the first reply arrives.
+  EvalClassicScript(scope, R"JS(
+    globalThis.obs.unobserve('cpu');
+    globalThis.pFresh = globalThis.obs.observe('cpu').then(
+        () => { globalThis.freshResolved = true; },
+        (e) => {
+          globalThis.freshRejected = true;
+          globalThis.freshNotSupported = (e.name === 'NotSupportedError');
+        });
+  )JS");
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    scope.PerformMicrotaskCheckpoint();
+    return GetGlobalBool(scope, "staleAborted") &&
+           pressure_service.PendingAddClientCallbackCount() == 2u;
+  }));
+
+  // The stale reply is ignored and must not settle or reset the fresh
+  // observe() attempt.
+  pressure_service.RespondToNextAddClient(stale_result);
+  test::RunPendingTasks();
+  scope.PerformMicrotaskCheckpoint();
+  EXPECT_FALSE(GetGlobalBool(scope, "freshResolved"));
+  EXPECT_FALSE(GetGlobalBool(scope, "freshRejected"));
+  EXPECT_FALSE(GetGlobalBool(scope, "freshNotSupported"));
+  ASSERT_EQ(pressure_service.PendingAddClientCallbackCount(), 1u);
+
+  // The fresh reply settles the active observe() attempt as expected.
+  pressure_service.RespondToNextAddClient(fresh_result);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    scope.PerformMicrotaskCheckpoint();
+    return GetGlobalBool(scope, "freshResolved") ||
+           GetGlobalBool(scope, "freshRejected");
+  }));
+  EXPECT_EQ(GetGlobalBool(scope, "freshResolved"), expect_resolved);
+  EXPECT_EQ(GetGlobalBool(scope, "freshRejected"), !expect_resolved);
+  EXPECT_EQ(GetGlobalBool(scope, "freshNotSupported"), !expect_resolved);
+
+  EvalClassicScript(scope, "globalThis.obs.disconnect();");
   test::RunPendingTasks();
   EXPECT_EQ(pressure_service.PendingAddClientCallbackCount(), 0u);
   ThreadState::Current()->CollectAllGarbageForTesting();
@@ -1125,6 +1226,21 @@ TEST(PressureObserverTest, CrossObserverReobserveDuringDidAddClientOk) {
   ThreadState::Current()->CollectAllGarbageForTesting();
 }
 
+// Verifies that when two observers share a pending AddClient request and the
+// per-source client pipe disconnects, re-observing both synchronously during
+// the first observer's rejection rejects the original pair exactly once,
+// ignores the stale pre-disconnect AddClient reply (leaving 2 callbacks pending
+// initially: the stale pre-disconnect callback plus the new request), and
+// resolves the new pair on the subsequent AddClient reply.
+// See https://crbug.com/584312716.
+TEST(PressureObserverTest, CrossObserverReobserveDuringClientDisconnect) {
+  RunCrossObserverReobserveDuringErrorTest(
+      BindOnce([](FakePressureService& pressure_service) {
+        pressure_service.DisconnectClientRemote();
+      }),
+      ExpectedStaleCallback::kPresent);
+}
+
 // Verifies that when two observers share a pending AddClient request and a
 // manager connection error fires, re-observing both synchronously during the
 // first observer's rejection rejects the original pair exactly once while the
@@ -1148,10 +1264,31 @@ TEST(PressureObserverTest,
       }));
 }
 
+// Verifies that after unobserving and re-observing while an initial AddClient
+// call is in flight, a stale kNotSupported reply is ignored and the fresh kOk
+// reply resolves the new observe() promise. See https://crbug.com/584312716.
+TEST(PressureObserverTest,
+     StaleAddClientNotSupportedReplyIgnoredAfterReobserve) {
+  RunStaleAddClientReplyTest(PressureManagerAddClientResult::kNotSupported,
+                             PressureManagerAddClientResult::kOk,
+                             ExpectedFreshOutcome::kResolve);
+}
+
+// Verifies that after unobserving and re-observing while an initial AddClient
+// call is in flight, a stale kOk reply is ignored and the fresh kNotSupported
+// reply rejects the new observe() promise with NotSupportedError.
+// See https://crbug.com/584312716.
+TEST(PressureObserverTest, StaleAddClientOkReplyIgnoredAfterReobserve) {
+  RunStaleAddClientReplyTest(PressureManagerAddClientResult::kOk,
+                             PressureManagerAddClientResult::kNotSupported,
+                             ExpectedFreshOutcome::kReject);
+}
+
 // Verifies that when only the per-source WebPressureClient pipe disconnects
 // (while WebPressureManager stays connected), pending observe() promises reject
-// with NotSupportedError and a subsequent observe() call can reconnect and
-// resolve. See https://crbug.com/584312716.
+// with NotSupportedError, a subsequent observe() ignores any stale AddClient
+// reply from the disconnected attempt, and the fresh reply resolves the new
+// promise. See https://crbug.com/584312716.
 TEST(PressureObserverTest,
      ClientOnlyDisconnectRejectsPendingPromisesAndAllowsReobserve) {
   test::TaskEnvironment task_environment;
@@ -1180,22 +1317,22 @@ TEST(PressureObserverTest,
     return GetGlobalBool(scope, "firstRejected");
   }));
 
-  // Drain the in-flight `AddClient()` callback from the disconnected attempt
-  // before re-observing.
-  pressure_service.RespondToNextAddClient(PressureManagerAddClientResult::kOk);
-  test::RunPendingTasks();
-  scope.PerformMicrotaskCheckpoint();
-  ASSERT_EQ(pressure_service.PendingAddClientCallbackCount(), 0u);
-
-  // Re-observe on the same source and verify a new AddClient request succeeds.
+  // Re-observe before the stale callback from the disconnected attempt arrives.
   EvalClassicScript(scope, R"JS(
     globalThis.p2 = globalThis.obs.observe('cpu').then(() => {
       globalThis.secondResolved = true;
     });
   )JS");
   ASSERT_TRUE(base::test::RunUntil([&]() {
-    return pressure_service.PendingAddClientCallbackCount() == 1u;
+    return pressure_service.PendingAddClientCallbackCount() == 2u;
   }));
+
+  // Stale callback #1 is ignored; callback #2 resolves p2.
+  pressure_service.RespondToNextAddClient(PressureManagerAddClientResult::kOk);
+  test::RunPendingTasks();
+  scope.PerformMicrotaskCheckpoint();
+  EXPECT_FALSE(GetGlobalBool(scope, "secondResolved"));
+  ASSERT_EQ(pressure_service.PendingAddClientCallbackCount(), 1u);
 
   pressure_service.RespondToNextAddClient(PressureManagerAddClientResult::kOk);
   EXPECT_TRUE(base::test::RunUntil([&]() {

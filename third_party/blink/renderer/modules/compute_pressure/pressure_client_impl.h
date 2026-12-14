@@ -5,6 +5,8 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_MODULES_COMPUTE_PRESSURE_PRESSURE_CLIENT_IMPL_H_
 #define THIRD_PARTY_BLINK_RENDERER_MODULES_COMPUTE_PRESSURE_PRESSURE_CLIENT_IMPL_H_
 
+#include <cstdint>
+
 #include "base/functional/callback_forward.h"
 #include "base/time/time.h"
 #include "third_party/blink/public/mojom/compute_pressure/web_pressure_manager.mojom-blink.h"
@@ -49,6 +51,7 @@ class MODULES_EXPORT PressureClientImpl final
 
   State state() const { return state_; }
   void set_state(State state) { state_ = state; }
+  uint64_t GetResetCount() const { return reset_count_; }
 
   void AddObserver(PressureObserver*);
   void RemoveObserver(PressureObserver*);
@@ -78,6 +81,10 @@ class MODULES_EXPORT PressureClientImpl final
       associated_receiver_;
 
   HeapHashSet<Member<PressureObserver>> observers_;
+
+  // Incremented on `Reset()` so `DidAddClient()` can ignore stale replies
+  // from an earlier `AddClient()` call after a reset and re-observe.
+  uint64_t reset_count_ = 0;
 
   State state_ = State::kUninitialized;
 };
