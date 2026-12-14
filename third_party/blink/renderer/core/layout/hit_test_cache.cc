@@ -4,7 +4,10 @@
 
 #include "third_party/blink/renderer/core/layout/hit_test_cache.h"
 
+#include "base/check.h"
 #include "third_party/blink/public/platform/platform.h"
+#include "third_party/blink/renderer/core/dom/element.h"
+#include "third_party/blink/renderer/core/dom/node.h"
 
 namespace blink {
 
@@ -20,6 +23,12 @@ bool HitTestCache::LookupCachedResult(const HitTestLocation& location,
       if (cached_item.location.Point() == location.Point()) {
         if (hit_result.GetHitTestRequest().EqualForCacheability(
                 cached_item.result.GetHitTestRequest())) {
+          CHECK(!cached_item.result.InnerNode() ||
+                cached_item.result.InnerNode()->isConnected());
+          CHECK(!cached_item.result.InnerElement() ||
+                cached_item.result.InnerElement()->isConnected());
+          CHECK(!cached_item.result.InnerPossiblyPseudoNode() ||
+                cached_item.result.InnerPossiblyPseudoNode()->isConnected());
           result = true;
           hit_result = cached_item.result;
           break;

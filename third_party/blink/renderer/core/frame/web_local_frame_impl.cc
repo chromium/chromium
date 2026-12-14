@@ -1330,6 +1330,9 @@ void WebLocalFrameImpl::StartReload(WebFrameLoadType frame_load_type) {
 
 void WebLocalFrameImpl::ReloadImage(const WebNode& web_node) {
   Node* node = web_node;  // Use implicit WebNode->Node* cast.
+  if (!node || !node->isConnected()) {
+    return;
+  }
   HitTestResult hit_test_result;
   hit_test_result.SetInnerNode(node);
   hit_test_result.SetToShadowHostIfInUAShadowRoot();

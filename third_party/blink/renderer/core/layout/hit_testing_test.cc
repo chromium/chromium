@@ -16,8 +16,10 @@
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/input/event_handler.h"
+#include "third_party/blink/renderer/core/layout/hit_test_cache.h"
 #include "third_party/blink/renderer/core/layout/hit_test_location.h"
 #include "third_party/blink/renderer/core/layout/hit_test_request.h"
+#include "third_party/blink/renderer/core/layout/hit_test_result.h"
 #include "third_party/blink/renderer/core/layout/physical_box_fragment.h"
 #include "third_party/blink/renderer/core/testing/core_unit_test_helper.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
@@ -1198,6 +1200,72 @@ TEST_F(HitTestingTest, DynamicFirstLineInvalidation) {
                       AtomicString("--outer-shadow: 0 -60px 0 30px #000000;"));
   UpdateAllLifecyclePhasesForTest();
   EXPECT_EQ(HitTestForOcclusion(*nested_target).InnerNode(), inner);
+}
+
+TEST_F(HitTestingTest, DisconnectedNodeCheckInHitTestResult) {
+  Element* disconnected = GetDocument().CreateRawElement(html_names::kDivTag);
+  ASSERT_FALSE(disconnected->isConnected());
+
+  HitTestLocation location(PhysicalOffset(10, 10));
+  HitTestResult result(
+      HitTestRequest(HitTestRequest::kReadOnly | HitTestRequest::kActive |
+                     HitTestRequest::kListBased),
+      location);
+
+  EXPECT_DEATH_IF_SUPPORTED(result.SetInnerNode(disconnected), "");
+  EXPECT_DEATH_IF_SUPPORTED(
+      result.AddNodeToListBasedTestResult(disconnected, location,
+                                          PhysicalRect(0, 0, 20, 20)),
+      "");
+}
+
+TEST_F(HitTestingTest, DisconnectedNodeCheckInHitTestCache) {
+  SetBodyInnerHTML("<div id='target'></div>");
+  Element* target = GetElementById("target");
+  ASSERT_TRUE(target);
+  ASSERT_TRUE(target->isConnected());
+
+  HitTestLocation location(PhysicalOffset(10, 10));
+  HitTestRequest request(HitTestRequest::kReadOnly | HitTestRequest::kActive);
+  HitTestResult cached_result(request, location);
+  cached_result.SetInnerNode(target);
+
+  auto* cache = MakeGarbageCollected<HitTestCache>();
+  cache->AddCachedResult(location, cached_result, /*dom_tree_version=*/1);
+
+  target->remove();
+  ASSERT_FALSE(target->isConnected());
+
+  HitTestResult lookup_result(request, location);
+  EXPECT_DEATH_IF_SUPPORTED(cache->LookupCachedResult(location, lookup_result,
+                                                      /*dom_tree_version=*/1),
+                            "");
+}
+
+TEST_F(HitTestingTest, SetToShadowHostIfInUAShadowRootAfterDisconnect) {
+  SetBodyInnerHTML("<textarea id='target'>hello</textarea>");
+  Element* target = GetElementById("target");
+  ASSERT_TRUE(target);
+  ShadowRoot* ua_shadow = target->UserAgentShadowRoot();
+  ASSERT_TRUE(ua_shadow);
+  Node* inner = ua_shadow->firstChild();
+  ASSERT_TRUE(inner);
+  ASSERT_TRUE(inner->isConnected());
+
+  HitTestLocation location(PhysicalOffset(10, 10));
+  HitTestResult result(
+      HitTestRequest(HitTestRequest::kReadOnly | HitTestRequest::kActive),
+      location);
+  result.SetInnerNode(inner);
+
+  target->remove();
+  ASSERT_FALSE(inner->isConnected());
+  ASSERT_FALSE(target->isConnected());
+
+  result.SetToShadowHostIfInUAShadowRoot();
+  EXPECT_EQ(result.InnerNode(), target);
+  EXPECT_EQ(result.InnerElement(), target);
+  EXPECT_EQ(result.InnerPossiblyPseudoNode(), target);
 }
 
 }  // namespace blink

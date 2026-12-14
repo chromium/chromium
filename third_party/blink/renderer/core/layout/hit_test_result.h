@@ -217,6 +217,7 @@ class CORE_EXPORT HitTestResult {
       const PhysicalOffset& resolved_point_in_main_frame);
 
  private:
+  void SetInnerNodeInternal(Node*);
   NodeSet& MutableListBasedTestResult();  // See above.
   HTMLMediaElement* MediaElement() const;
   std::tuple<bool, ListBasedHitTestBehavior>

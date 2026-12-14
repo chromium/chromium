@@ -23,6 +23,7 @@
 
 #include <variant>
 
+#include "base/check.h"
 #include "cc/base/region.h"
 #include "third_party/blink/renderer/core/display_lock/display_lock_utilities.h"
 #include "third_party/blink/renderer/core/dom/flat_tree_traversal.h"
@@ -306,12 +307,16 @@ void HitTestResult::SetToShadowHostIfInUAShadowRoot() {
     shadow_host = &containing_shadow_root->host();
     containing_shadow_root = shadow_host->ContainingShadowRoot();
     // TODO(layout-dev): Not updating local_point_ here seems like a mistake?
-    OverrideNodeAndPosition(node->OwnerShadowHost(), local_point_);
   }
 
   // TODO(layout-dev): Not updating local_point_ here seems like a mistake?
-  if (shadow_host)
-    OverrideNodeAndPosition(shadow_host, local_point_);
+  if (shadow_host) {
+    // `node` was already verified to be connected when stored in this
+    // HitTestResult, but script (e.g. during event dispatch) may disconnect
+    // the shadow host before retargeting.
+    CHECK(!node->isConnected() || shadow_host->isConnected());
+    SetInnerNodeInternal(shadow_host);
+  }
 }
 
 CompositorElementId HitTestResult::GetScrollableContainer() const {
@@ -346,6 +351,13 @@ HTMLAreaElement* HitTestResult::ImageAreaForImage() const {
 }
 
 void HitTestResult::SetInnerNode(Node* n) {
+  if (n) {
+    CHECK(n->isConnected());
+  }
+  SetInnerNodeInternal(n);
+}
+
+void HitTestResult::SetInnerNodeInternal(Node* n) {
   if (!n) {
     inner_possibly_pseudo_node_ = nullptr;
     inner_node_ = nullptr;
@@ -365,6 +377,7 @@ void HitTestResult::SetInnerNode(Node* n) {
     n = pseudo_element->InnerNodeForHitTesting();
   inner_node_ = n;
   if (HTMLAreaElement* area = ImageAreaForImage()) {
+    CHECK(area->isConnected());
     inner_node_ = area;
     inner_possibly_pseudo_node_ = area;
   }
@@ -576,6 +589,10 @@ HitTestResult::AddNodeToListBasedTestResultInternal(
     const PhysicalRect* physical_rect,
     const gfx::QuadF* quad,
     const cc::Region* region) {
+  if (node) {
+    CHECK(node->isConnected());
+  }
+
   // If not a list-based test, stop testing because the hit has been found.
   if (!GetHitTestRequest().ListBased())
     return std::make_tuple(false, kStopHitTesting);

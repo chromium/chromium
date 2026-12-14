@@ -55,6 +55,7 @@ TEST_F(ChromeClientTest, UpdateTooltipUnderCursorFlood) {
   auto holder = std::make_unique<DummyPageHolder>(gfx::Size(500, 500));
   auto* element = MakeGarbageCollected<HTMLElement>(html_names::kDivTag,
                                                     holder->GetDocument());
+  holder->GetDocument().body()->appendChild(element);
   element->setAttribute(html_names::kTitleAttr, AtomicString("tooltip"));
   result.SetInnerNode(element);
 
@@ -89,6 +90,7 @@ TEST_F(ChromeClientTest, UpdateTooltipUnderCursorEmptyString) {
   auto holder = std::make_unique<DummyPageHolder>(gfx::Size(500, 500));
   auto& input_element =
       *MakeGarbageCollected<HTMLInputElement>(holder->GetDocument());
+  holder->GetDocument().body()->appendChild(&input_element);
   input_element.setAttribute(html_names::kTypeAttr, AtomicString("file"));
 
   result.SetInnerNode(&input_element);
