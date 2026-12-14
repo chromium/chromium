@@ -283,6 +283,11 @@ bool RenderFrameDevToolsAgentHost::WasEverAttachedToAnyFrame() {
 }
 
 // static
+void RenderFrameDevToolsAgentHost::ResetWasEverAttachedToAnyFrameForTesting() {
+  g_was_ever_attached_to_any_frame = false;
+}
+
+// static
 bool DevToolsAgentHost::IsDebuggerAttached(WebContents* web_contents) {
   return RenderFrameDevToolsAgentHost::IsDebuggerAttached(web_contents) ||
          WebContentsDevToolsAgentHost::IsDebuggerAttached(web_contents);

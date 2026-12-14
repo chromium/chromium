@@ -19,6 +19,7 @@
 #include "components/breadcrumbs/core/crash_reporter_breadcrumb_observer.h"
 #include "content/app/mojo/mojo_init.h"
 #include "content/browser/accessibility/browser_accessibility_state_impl.h"
+#include "content/browser/devtools/render_frame_devtools_agent_host.h"
 #include "content/browser/network_service_instance_impl.h"
 #include "content/browser/storage_partition_impl.h"
 #include "content/public/browser/network_service_instance.h"
@@ -105,6 +106,11 @@ class UnitTestTestSuite::UnitTestEventListener
     // Destroy any thread-local clipboard created during the test so state does
     // not leak into later batched tests.
     ui::Clipboard::DestroyClipboardForCurrentThread();
+
+    // Reset process-wide DevTools attachment state so tests that attach a
+    // DevTools session do not disable main-frame process reuse in later
+    // batched tests.
+    RenderFrameDevToolsAgentHost::ResetWasEverAttachedToAnyFrameForTesting();
   }
 
  private:

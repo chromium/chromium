@@ -5155,17 +5155,9 @@ TEST_P(
   EXPECT_EQ(manager->current_frame_host(), prewarmed_rfh);
 }
 
-// TODO(crbug.com/595182229): Fails on first attempt in Android batch runs.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_CreateRenderFrameHostForPrewarmedProcess_RetainedOnSameDocumentAndDiscardedOnCrossDocument \
-  DISABLED_CreateRenderFrameHostForPrewarmedProcess_RetainedOnSameDocumentAndDiscardedOnCrossDocument
-#else
-#define MAYBE_CreateRenderFrameHostForPrewarmedProcess_RetainedOnSameDocumentAndDiscardedOnCrossDocument \
-  CreateRenderFrameHostForPrewarmedProcess_RetainedOnSameDocumentAndDiscardedOnCrossDocument
-#endif
 TEST_P(
     RenderFrameHostManagerPrewarmTest,
-    MAYBE_CreateRenderFrameHostForPrewarmedProcess_RetainedOnSameDocumentAndDiscardedOnCrossDocument) {
+    CreateRenderFrameHostForPrewarmedProcess_RetainedOnSameDocumentAndDiscardedOnCrossDocument) {
   NavigationSimulator::NavigateAndCommitFromBrowser(contents(),
                                                     GURL(url::kAboutBlankURL));
   PrerenderHost* prerender_host =
@@ -5466,17 +5458,9 @@ TEST_P(
             tab2_prewarmed_si_id);
 }
 
-// TODO(crbug.com/595182229): Fails on first attempt in Android batch runs.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_CreateRenderFrameHostForPrewarmedProcess_UnassignedWebUIAndAboutBlankOrigin \
-  DISABLED_CreateRenderFrameHostForPrewarmedProcess_UnassignedWebUIAndAboutBlankOrigin
-#else
-#define MAYBE_CreateRenderFrameHostForPrewarmedProcess_UnassignedWebUIAndAboutBlankOrigin \
-  CreateRenderFrameHostForPrewarmedProcess_UnassignedWebUIAndAboutBlankOrigin
-#endif
 TEST_P(
     RenderFrameHostManagerPrewarmTest,
-    MAYBE_CreateRenderFrameHostForPrewarmedProcess_UnassignedWebUIAndAboutBlankOrigin) {
+    CreateRenderFrameHostForPrewarmedProcess_UnassignedWebUIAndAboutBlankOrigin) {
   NavigationSimulator::NavigateAndCommitFromBrowser(contents(),
                                                     GURL(url::kAboutBlankURL));
   PrerenderHost* prerender_host =
@@ -5643,16 +5627,8 @@ TEST_P(
       manager->CreateRenderFrameHostForPrewarmedProcess(*committed_host));
 }
 
-// TODO(crbug.com/595182229): Fails on first attempt in Android batch runs.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_CreateRenderFrameHostForPrewarmedProcess_WindowNameAndTabDiscard \
-  DISABLED_CreateRenderFrameHostForPrewarmedProcess_WindowNameAndTabDiscard
-#else
-#define MAYBE_CreateRenderFrameHostForPrewarmedProcess_WindowNameAndTabDiscard \
-  CreateRenderFrameHostForPrewarmedProcess_WindowNameAndTabDiscard
-#endif
 TEST_P(RenderFrameHostManagerPrewarmTest,
-       MAYBE_CreateRenderFrameHostForPrewarmedProcess_WindowNameAndTabDiscard) {
+       CreateRenderFrameHostForPrewarmedProcess_WindowNameAndTabDiscard) {
   NavigationSimulator::NavigateAndCommitFromBrowser(contents(),
                                                     GURL(url::kAboutBlankURL));
   PrerenderHost* prerender_host =
@@ -5823,17 +5799,8 @@ TEST_P(
   EXPECT_EQ(shutdown_observer.deleted_count(), 1);
 }
 
-// TODO(crbug.com/595182229): Fails on first attempt in Android batch runs.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_CreateRenderFrameHostForPrewarmedProcess_BindsTargetProcessDirectly \
-  DISABLED_CreateRenderFrameHostForPrewarmedProcess_BindsTargetProcessDirectly
-#else
-#define MAYBE_CreateRenderFrameHostForPrewarmedProcess_BindsTargetProcessDirectly \
-  CreateRenderFrameHostForPrewarmedProcess_BindsTargetProcessDirectly
-#endif
-TEST_P(
-    RenderFrameHostManagerPrewarmTest,
-    MAYBE_CreateRenderFrameHostForPrewarmedProcess_BindsTargetProcessDirectly) {
+TEST_P(RenderFrameHostManagerPrewarmTest,
+       CreateRenderFrameHostForPrewarmedProcess_BindsTargetProcessDirectly) {
   NavigationSimulator::NavigateAndCommitFromBrowser(contents(),
                                                     GURL(url::kAboutBlankURL));
 

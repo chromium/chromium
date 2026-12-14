@@ -42,6 +42,7 @@ class CONTENT_EXPORT RenderFrameDevToolsAgentHost
   // TODO(crbug.com/40264958): Remove this method after the experiment
   // associated with the bug entry.
   static bool WasEverAttachedToAnyFrame();
+  static void ResetWasEverAttachedToAnyFrameForTesting();
 
   static bool IsDebuggerAttached(WebContents* web_contents);
 
