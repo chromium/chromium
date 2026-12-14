@@ -44,6 +44,7 @@ build_webui("build") {
     "user_skills_page.ts",
     "v2/skills.ts",
     "v2/skills_dialog.ts",
+    "v2/skills_dialog_autosize.ts",
     "v2/skills_webview.ts",
     "v2/skills_webview_bridge.ts",
     "v2/skills_webview_bridge_constants.ts",
