@@ -10,10 +10,9 @@
 #include <string>
 #include <vector>
 
-#include "base/notimplemented.h"
+#include "base/check.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/accessibility/ax_node_id_forward.h"
-#include "ui/accessibility/ax_tree_source_observer.h"
 
 namespace ui {
 
@@ -80,22 +79,6 @@ class AXTreeSource {
     AXNodeDataType node_data;
     SerializeNode(node, &node_data);
     return node_data.ToString();
-  }
-
-  // The following methods should be overridden in order to add or remove an
-  // `AXTreeSourceObserver`, which is notified when nodes are added, removed or
-  // updated in this tree source.
-
-  virtual void AddObserver(
-      AXTreeSourceObserver<AXNodeSource, AXTreeDataType, AXNodeDataType>*
-          observer) {
-    NOTIMPLEMENTED();
-  }
-
-  virtual void RemoveObserver(
-      AXTreeSourceObserver<AXNodeSource, AXTreeDataType, AXNodeDataType>*
-          observer) {
-    NOTIMPLEMENTED();
   }
 
  protected:
