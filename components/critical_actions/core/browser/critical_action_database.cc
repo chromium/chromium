@@ -39,6 +39,9 @@ namespace {
 // SQLite's parameter limits (SQLITE_MAX_VARIABLE_NUMBER) and minimizing
 // parser memory.
 constexpr size_t kMaxBatchSize = 500;
+// TODO(b/596860011): When bumping to version 5, fold pre-existing orphan
+// cleanup for CriticalActionConversations and CriticalActionVisits into
+// MigrateFromV4ToV5().
 constexpr int kCurrentVersion = 4;
 // Version 3 remains compatible because version 4 only adds the nullable
 // `conversation_anchor_id` TEXT column, and v3 statements name columns
@@ -351,6 +354,9 @@ bool CriticalActionDatabase::MigrateToVersion(int version) {
       return MigrateFromV2ToV3();
     case 4:
       return MigrateFromV3ToV4();
+    // TODO(b/596860011): Include pre-existing orphan cleanup for
+    // CriticalActionConversations and CriticalActionVisits in
+    // MigrateFromV4ToV5() when adding case 5.
     default:
       return true;
   }
@@ -844,9 +850,8 @@ bool CriticalActionDatabase::DeleteCriticalActionsByVisitIds(
     return false;
   }
 
-  // Table deletion order matters, we must delete from the
-  // CriticalActionVisits table last to avoid foreign key constraint
-  // violations.
+  // Table deletion order matters: CriticalActionVisits must be deleted last
+  // because the preceding DELETE statements subquery it.
   static constexpr std::string_view kDeleteByVisitIdsTableNames[] = {
       "CriticalActionConversations",
       "CriticalActionEntries",
