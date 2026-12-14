@@ -158,7 +158,7 @@ public class MotionEventSynthesizerImpl implements MotionEventSynthesizer {
                                     mDownTimeInMs,
                                     timeInMs,
                                     MotionEvent.ACTION_CANCEL,
-                                    1,
+                                    pointerCount,
                                     mPointerProperties,
                                     mPointerCoords,
                                     0,
