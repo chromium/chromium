@@ -4,8 +4,18 @@
 
 #include "chrome/browser/android/metrics/android_session_durations_service.h"
 
+#include "base/functional/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/time/time.h"
+#include "chrome/browser/android/metrics/android_session_durations_service_factory.h"
+#include "chrome/browser/metrics/profile_metrics_service_factory.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/profiles/profiles_state.h"
+#include "chrome/browser/signin/identity_manager_factory.h"
+#include "chrome/test/base/testing_browser_process.h"
+#include "chrome/test/base/testing_profile.h"
+#include "chrome/test/base/testing_profile_manager.h"
+#include "content/public/test/browser_task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace {
@@ -152,4 +162,77 @@ TEST_P(AndroidIncognitoSessionDurationsServiceTest, MultipleStateChange) {
 
   histograms.ExpectTotalCount(GetOtherResumeMetricName(), 0);
   histograms.ExpectTotalCount(GetOtherBackgroundMetricName(), 0);
+}
+
+TEST(AndroidSessionDurationsServiceFactoryTest,
+     OnAppEnterBackgroundAndForegroundAllLoadedProfiles) {
+  content::BrowserTaskEnvironment task_environment;
+  TestingProfileManager profile_manager(TestingBrowserProcess::GetGlobal());
+  ASSERT_TRUE(profile_manager.SetUp());
+
+  auto build_service = base::BindRepeating(
+      [](content::BrowserContext* context) -> std::unique_ptr<KeyedService> {
+        Profile* profile = Profile::FromBrowserContext(context);
+        auto service = std::make_unique<AndroidSessionDurationsService>();
+        if (profile->IsPrimaryOTRProfileWithRegularParent()) {
+          service->InitializeForIncognitoAndIsolatedProfile(
+              OffTheRecordProfileType::kIncognito);
+        } else {
+          service->InitializeForRegularProfile(
+              profile->GetPrefs(), /*sync_service=*/nullptr,
+              IdentityManagerFactory::GetForProfile(profile),
+              ProfileMetricsServiceFactory::GetForProfile(profile));
+        }
+        return service;
+      });
+
+  TestingProfile* profile1 = profile_manager.CreateTestingProfile("profile1");
+  TestingProfile* profile2 = profile_manager.CreateTestingProfile("profile2");
+  TestingProfile* profile3 = profile_manager.CreateTestingProfile("profile3");
+  TestingProfile* guest_profile = profile_manager.CreateGuestProfile();
+  profiles::SetLastUsedProfile(profile1->GetBaseName());
+
+  Profile* otr1 = profile1->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  Profile* otr2 = profile2->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+
+  auto* factory = AndroidSessionDurationsServiceFactory::GetInstance();
+  factory->SetTestingFactory(profile1, build_service);
+  factory->SetTestingFactory(profile2, build_service);
+  factory->SetTestingFactory(otr1, build_service);
+  factory->SetTestingFactory(otr2, build_service);
+  bool guest_service_created = false;
+  factory->SetTestingFactory(
+      guest_profile,
+      base::BindRepeating(
+          [](bool* created,
+             content::BrowserContext*) -> std::unique_ptr<KeyedService> {
+            *created = true;
+            return nullptr;
+          },
+          &guest_service_created));
+
+  ASSERT_TRUE(AndroidSessionDurationsServiceFactory::GetForProfile(profile1));
+  ASSERT_TRUE(AndroidSessionDurationsServiceFactory::GetForProfile(profile2));
+  ASSERT_TRUE(AndroidSessionDurationsServiceFactory::GetForProfile(otr1));
+  ASSERT_TRUE(AndroidSessionDurationsServiceFactory::GetForProfile(otr2));
+
+  base::HistogramTester histograms;
+  AndroidSessionDurationsServiceFactory::OnAppEnterBackground(base::Minutes(5));
+
+  EXPECT_FALSE(guest_service_created);
+  histograms.ExpectTotalCount(kBackgroundMetricName, 2);
+  histograms.ExpectTotalCount(
+      "Session.TotalDuration.NotOptedInToSyncWithoutAccount", 2);
+  EXPECT_FALSE(profile3->HasPrimaryOTRProfile());
+
+  AndroidSessionDurationsServiceFactory::OnAppEnterForeground(
+      base::TimeTicks::Now());
+  histograms.ExpectTotalCount(kResumeMetricName, 2);
+  EXPECT_FALSE(profile3->HasPrimaryOTRProfile());
+
+  // End the resumed foreground sessions cleanly before profile teardown.
+  AndroidSessionDurationsServiceFactory::OnAppEnterBackground(base::Minutes(1));
+  histograms.ExpectTotalCount(kBackgroundMetricName, 4);
+  histograms.ExpectTotalCount(
+      "Session.TotalDuration.NotOptedInToSyncWithoutAccount", 4);
 }

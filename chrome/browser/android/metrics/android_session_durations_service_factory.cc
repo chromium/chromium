@@ -4,10 +4,13 @@
 
 #include "chrome/browser/android/metrics/android_session_durations_service_factory.h"
 
+#include <vector>
+
 #include "base/no_destructor.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/android/metrics/android_session_durations_service.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/metrics/profile_metrics_service_factory.h"
 #include "chrome/browser/profiles/incognito_helpers.h"
 #include "chrome/browser/profiles/profile.h"
@@ -18,17 +21,32 @@
 namespace {
 std::vector<AndroidSessionDurationsService*> GetForAllActiveProfiles() {
   std::vector<AndroidSessionDurationsService*> services;
+  ProfileManager* profile_manager =
+      g_browser_process ? g_browser_process->profile_manager() : nullptr;
+  if (!profile_manager) {
+    return services;
+  }
 
-  Profile* profile = ProfileManager::GetActiveUserProfile();
-  CHECK(profile, base::NotFatalUntil::M161);
-  services.push_back(
-      AndroidSessionDurationsServiceFactory::GetForProfile(profile));
-
-  Profile* otr_profile =
-      profile->GetPrimaryOTRProfile(/*create_if_needed=*/false);
-  if (otr_profile) {
-    services.push_back(
-        AndroidSessionDurationsServiceFactory::GetForProfile(otr_profile));
+  for (Profile* profile : profile_manager->GetLoadedProfiles()) {
+    // Per class contract, only regular profiles and their primary OTR
+    // (Incognito/Isolated) profiles are measured; primary OTR profiles are not
+    // in GetLoadedProfiles() and are queried below.
+    if (!profile->IsRegularProfile()) {
+      continue;
+    }
+    // GetForProfile() may return null in tests (ServiceIsNULLWhileTesting()).
+    if (auto* service =
+            AndroidSessionDurationsServiceFactory::GetForProfile(profile)) {
+      services.push_back(service);
+    }
+    if (Profile* otr_profile =
+            profile->GetPrimaryOTRProfile(/*create_if_needed=*/false)) {
+      // GetForProfile() may return null in tests (ServiceIsNULLWhileTesting()).
+      if (auto* service = AndroidSessionDurationsServiceFactory::GetForProfile(
+              otr_profile)) {
+        services.push_back(service);
+      }
+    }
   }
   return services;
 }
