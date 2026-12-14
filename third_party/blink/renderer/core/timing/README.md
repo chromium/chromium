@@ -43,7 +43,7 @@ interaction, specifically one of `keydown`, `mousedown`, `click`, a
 scrolling, which is not tracked.) This is a subset of the EventTiming API, and
 provides key metrics to help measure and optimize the first impression on
 responsiveness of web users.
-[FirstInputStateMachine](First_input_state_machine.md) visualizes the state
+[FirstInputStateMachine](event_timing/First_input_state_machine.md) visualizes the state
 machine logic of how the first input event timing entry got dispatched from a
 pipeline of performance event entries.
 
@@ -59,12 +59,12 @@ interaction is to group events that fire during the same logical user gesture,
 so further analysis like [INP](https://web.dev/inp/) can be done to better reflect the page
 responsiveness on user interactions.
 
-[PointerInteractionStateMachine](Pointer_interaction_state_machine.md)
+[PointerInteractionStateMachine](event_timing/Pointer_interaction_state_machine.md)
 visualizes the state machine logic of how the pointer related events
 (`pointerdown`, `pointerup`, `pointercancel`, `click`) get grouped up as a
 single interaction and get dispatched from the event timing pipeline.
 
-[KeyInteractionStateMachine](Key_interaction_state_machine.md)
+[KeyInteractionStateMachine](event_timing/Key_interaction_state_machine.md)
 visualizes the state machine logic of how the keyboard related events
 (`keydown`, `input`, `keyup`) get grouped up as a
 single interaction and get dispatched from the event timing pipeline.
