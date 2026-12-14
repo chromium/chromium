@@ -81,22 +81,20 @@ suite('PreviewGenerationTest', function() {
    */
   async function testSimpleSetting(
       settingName: keyof Settings, initialSettingValue: SimpleSettingType,
-      updatedSettingValue: SimpleSettingType, ticketKey: string,
+      updatedSettingValue: SimpleSettingType, ticketKey: keyof PreviewTicket,
       initialTicketValue: SimpleSettingType,
       updatedTicketValue: SimpleSettingType): Promise<void> {
     let args = await initialize();
     const originalTicket: PreviewTicket = JSON.parse(args.printTicket);
     assertEquals(0, originalTicket.requestID);
-    const indexableOriginalTicket = originalTicket as {[key: string]: any};
-    assertEquals(initialTicketValue, indexableOriginalTicket[ticketKey]);
+    assertEquals(initialTicketValue, originalTicket[ticketKey]);
     nativeLayer.resetResolver('getPreview');
     assertEquals(initialSettingValue, page.getSettingValue(settingName));
     page.setSetting(settingName, updatedSettingValue);
     args = await nativeLayer.whenCalled('getPreview');
     assertEquals(updatedSettingValue, page.getSettingValue(settingName));
     const ticket: PreviewTicket = JSON.parse(args.printTicket);
-    assertEquals(
-        updatedTicketValue, (ticket as {[key: string]: any})[ticketKey]);
+    assertEquals(updatedTicketValue, ticket[ticketKey]);
     assertEquals(1, ticket.requestID);
   }
 

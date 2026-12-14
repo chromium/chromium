@@ -248,7 +248,6 @@ template("build_webui_tests") {
         # check by default.
         "//chrome/test/data/webui/contextual_tasks",
         "//chrome/test/data/webui/cr_components/composebox",
-        "//chrome/test/data/webui/print_preview",
         "//chrome/test/data/webui/webui_toolbar",
       ]
 

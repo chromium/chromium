@@ -47,8 +47,8 @@ suite('DpiSettingsTest', function() {
   });
 
   test('update from setting', async function() {
-    const highQualityOption = dpiCapability.option[0];
-    const lowQualityOption = dpiCapability.option[1];
+    const highQualityOption = dpiCapability.option[0]!;
+    const lowQualityOption = dpiCapability.option[1]!;
     const highQualityWithLabel = expectedCapabilityWithLabels.option[0];
     const lowQualityWithLabel = expectedCapabilityWithLabels.option[1];
 

@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-interface OptionWithDefault {
+export interface OptionWithDefault {
   is_default?: boolean;
 }
 
@@ -89,9 +89,10 @@ interface VendorCapabilityTypedValue extends VendorCapabilityBase {
 export type VendorCapability = VendorCapabilityUnknown|VendorCapabilityRange|
     VendorCapabilitySelect|VendorCapabilityTypedValue;
 
-export interface CapabilityWithReset {
+export interface CapabilityWithReset<T extends OptionWithDefault =
+                                                   OptionWithDefault> {
   reset_to_default?: boolean;
-  option: OptionWithDefault[];
+  option: T[];
 }
 
 export type ColorOption = {
@@ -100,9 +101,7 @@ export type ColorOption = {
   custom_display_name?: string,
 }&OptionWithDefault;
 
-export type ColorCapability = {
-  option: ColorOption[],
-}&CapabilityWithReset;
+export type ColorCapability = CapabilityWithReset<ColorOption>;
 
 interface CollateCapability {
   default?: boolean;
@@ -117,17 +116,13 @@ export type DuplexOption = {
   type?: string,
 }&OptionWithDefault;
 
-type DuplexCapability = {
-  option: DuplexOption[],
-}&CapabilityWithReset;
+type DuplexCapability = CapabilityWithReset<DuplexOption>;
 
 export type PageOrientationOption = {
   type?: string,
 }&OptionWithDefault;
 
-type PageOrientationCapability = {
-  option: PageOrientationOption[],
-}&CapabilityWithReset;
+type PageOrientationCapability = CapabilityWithReset<PageOrientationOption>;
 
 export type SelectOption = {
   custom_display_name?: string,
@@ -138,19 +133,20 @@ export type SelectOption = {
 export type MediaSizeOption = {
   type?: string,
   vendor_id?: string, height_microns: number, width_microns: number,
+  imageable_area_left_microns?: number,
+  imageable_area_bottom_microns?: number,
+  imageable_area_right_microns?: number,
+  imageable_area_top_microns?: number,
+  is_continuous_feed?: boolean,
 }&SelectOption;
 
-export type MediaSizeCapability = {
-  option: MediaSizeOption[],
-}&CapabilityWithReset;
+export type MediaSizeCapability = CapabilityWithReset<MediaSizeOption>;
 
 export type DpiOption = {
   vendor_id?: string, horizontal_dpi: number, vertical_dpi: number,
 }&OptionWithDefault;
 
-export type DpiCapability = {
-  option: DpiOption[],
-}&CapabilityWithReset;
+export type DpiCapability = CapabilityWithReset<DpiOption>;
 
 /**
  * Capabilities of a print destination represented in a CDD.

@@ -158,7 +158,7 @@ export class PrintPreviewMarginControlContainerElement extends
   }
 
   private onMarginSettingsChange_() {
-    const margins = this.getSettingValue('customMargins') as MarginsSetting;
+    const margins = this.getSettingValue('customMargins');
     if (!margins || margins.marginTop === undefined) {
       // This may be called when print preview model initially sets the
       // settings. It sets custom margins empty by default.
@@ -362,7 +362,7 @@ export class PrintPreviewMarginControlContainerElement extends
    */
   private setMargin_(
       marginSide: CustomMarginsOrientation, marginValue: number) {
-    const oldMargins = this.getSettingValue('customMargins') as MarginsSetting;
+    const oldMargins = this.getSettingValue('customMargins');
     const key = MARGIN_KEY_MAP.get(marginSide)!;
     if (oldMargins[key] === marginValue) {
       return;

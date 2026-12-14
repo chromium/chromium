@@ -10,14 +10,15 @@ import type {CrCheckboxElement} from 'chrome://resources/cr_elements/cr_checkbox
 import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
-import type {Settings} from '../data/model.js';
-
 import {getCss} from './other_options_settings.css.js';
 import {getHtml} from './other_options_settings.html.js';
 import {SettingsMixin} from './settings_mixin.js';
 
+type OtherOptionsSettingName =
+    'headerFooter'|'cssBackground'|'rasterize'|'selectionOnly';
+
 interface CheckboxOption {
-  name: keyof Settings;
+  name: OtherOptionsSettingName;
   label: string;
   value?: boolean;
   managed?: boolean;
@@ -87,7 +88,7 @@ export class PrintPreviewOtherOptionsSettingsElement extends
    * @param newValue The new value for the setting.
    */
   private updateSettingWithTimeout_(
-      settingName: keyof Settings, newValue: boolean) {
+      settingName: OtherOptionsSettingName, newValue: boolean) {
     const timeout = this.timeouts_.get(settingName);
     if (timeout !== null) {
       clearTimeout(timeout);

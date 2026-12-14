@@ -43,10 +43,10 @@ suite('RestoreStateTest', function() {
         stickySettings.mediaSize!.width_microns,
         page.getSetting('mediaSize').value.width_microns);
     assertEquals(
-        (stickySettings.vendorOptions! as {[key: string]: any})['paperType'],
+        (stickySettings.vendorOptions! as Record<string, unknown>)['paperType'],
         page.getSetting('vendorItems').value['paperType']);
     assertEquals(
-        (stickySettings.vendorOptions! as {[key: string]: any})['printArea'],
+        (stickySettings.vendorOptions! as Record<string, unknown>)['printArea'],
         page.getSetting('vendorItems').value['printArea']);
 
     ([
@@ -59,11 +59,9 @@ suite('RestoreStateTest', function() {
       ['scaling', 'scaling'],
       ['scalingType', 'scalingType'],
       ['scalingTypePdf', 'scalingTypePdf'],
-    ] as Array<[keyof Settings, string]>)
+    ] as Array<[keyof Settings, keyof SerializedSettings]>)
         .forEach(keys => {
-          assertEquals(
-              (stickySettings as {[key: string]: any})[keys[1]],
-              page.getSetting(keys[0]).value);
+          assertEquals(stickySettings[keys[1]], page.getSetting(keys[0]).value);
         });
   }
 
@@ -177,7 +175,7 @@ suite('RestoreStateTest', function() {
       section: string;
       settingName: keyof Settings;
       key: string;
-      value: any;
+      value: unknown;
     }
 
     /**
@@ -309,13 +307,15 @@ suite('RestoreStateTest', function() {
           page.shadowRoot.querySelector('print-preview-sidebar')!.shadowRoot
               .querySelector<SettingsMixinInterface&HTMLElement>(
                   testValue.section)!;
-      element.setSetting(testValue.settingName, testValue.value);
+      element.setSetting(
+          testValue.settingName,
+          testValue.value as Settings[keyof Settings]['value']);
     });
     // Wait on only the last call to saveAppState, which should
     // contain all the update settings values.
     const serializedSettingsStr = await nativeLayer.whenCalled('saveAppState');
     const serializedSettings =
-        JSON.parse(serializedSettingsStr) as {[key: string]: any};
+        JSON.parse(serializedSettingsStr) as Record<string, unknown>;
     // Validate serialized state.
     testData.forEach(testValue => {
       assertEquals(

@@ -87,7 +87,7 @@ suite('PrintButtonTest', function() {
     cancelBeforePreviewReady = false;
   });
 
-  function waitForInitialPreview(): Promise<any> {
+  function waitForInitialPreview(): Promise<unknown> {
     return Promise.all([
       nativeLayer.whenCalled('getInitialSettings'),
       nativeLayer.whenCalled('getPrinterCapabilities'),

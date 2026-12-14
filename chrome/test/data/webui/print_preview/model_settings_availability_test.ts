@@ -457,13 +457,13 @@ suite('ModelSettingsAvailabilityTest', function() {
     // default margins.
     assertTrue(model.getSetting('headerFooter').available);
 
-    model.setSetting('mediaSize', capabilities.printer.media_size.option[0]);
+    model.setSetting('mediaSize', capabilities.printer.media_size.option[0]!);
 
     // Header/footer should not be available for small label
     assertFalse(model.getSetting('headerFooter').available);
 
     // Reset to big label.
-    model.setSetting('mediaSize', capabilities.printer.media_size.option[1]);
+    model.setSetting('mediaSize', capabilities.printer.media_size.option[1]!);
     assertTrue(model.getSetting('headerFooter').available);
 
     // Header/footer is never available for PDFs.

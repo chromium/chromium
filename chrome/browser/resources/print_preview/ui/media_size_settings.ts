@@ -79,7 +79,7 @@ export class PrintPreviewMediaSizeSettingsElement extends
     // setting a compatible media size value after printer changes.
     if (valueToSet !== this.lastSelectedValue_) {
       const defaultOption = this.capability.option.find(o => !!o.is_default) ||
-          this.capability.option[0];
+          this.capability.option[0]!;
       this.setSetting('mediaSize', defaultOption, /*noSticky=*/ true);
     }
   }

@@ -12,8 +12,8 @@ class MockWindow {
   innerHeight: number;
   pageXOffset: number = 0;
   pageYOffset: number = 0;
-  resizeCallback: ((param?: any) => void)|null = null;
-  scrollCallback: ((param?: any) => void)|null = null;
+  resizeCallback: ((param?: Event) => void)|null = null;
+  scrollCallback: ((param?: Event) => void)|null = null;
   timerCallback: (() => void)|null = null;
 
   constructor(width: number, height: number) {
@@ -25,7 +25,7 @@ class MockWindow {
    * @param e The event name
    * @param f The callback
    */
-  addEventListener(e: string, f: (param?: any) => void) {
+  addEventListener(e: string, f: (param?: Event) => void) {
     if (e === 'scroll') {
       this.scrollCallback = f;
     }

@@ -94,7 +94,7 @@ suite('MarginsSettingsTest', function() {
     assertEquals(MarginsType.CUSTOM, marginsSection.getSettingValue('margins'));
 
     // Changing media size clears custom margins.
-    model.setSetting('mediaSize', '{height_microns: 400, width_microns: 300}');
+    model.setSetting('mediaSize', {height_microns: 400, width_microns: 300});
     await microtasksFinished();
     assertEquals(
         MarginsType.DEFAULT, marginsSection.getSettingValue('margins'));

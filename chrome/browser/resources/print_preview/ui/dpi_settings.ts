@@ -105,7 +105,7 @@ export class PrintPreviewDpiSettingsElement extends
       return;
     }
 
-    const dpiValue = this.getSettingValue('dpi') as DpiOption;
+    const dpiValue = this.getSettingValue('dpi');
     for (const option of this.capabilityWithLabels_.option) {
       const dpiOption = option as LabelledDpiOption;
       if (dpiValue.horizontal_dpi === dpiOption.horizontal_dpi &&
@@ -113,7 +113,7 @@ export class PrintPreviewDpiSettingsElement extends
           dpiValue.vendor_id === dpiOption.vendor_id) {
         this.shadowRoot.querySelector('print-preview-settings-select')!
             .selectValue(JSON.stringify(option));
-        this.lastSelectedValue_ = dpiValue;
+        this.lastSelectedValue_ = dpiValue as DpiOption;
         return;
       }
     }
@@ -126,7 +126,7 @@ export class PrintPreviewDpiSettingsElement extends
     if (dpiValue !== this.lastSelectedValue_) {
       const defaultOption =
           this.capabilityWithLabels_.option.find(o => !!o.is_default) ||
-          this.capabilityWithLabels_.option[0];
+          this.capabilityWithLabels_.option[0]!;
       this.setSetting('dpi', defaultOption, /*noSticky=*/ true);
     }
   }
