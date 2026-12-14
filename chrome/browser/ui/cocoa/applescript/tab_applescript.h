@@ -36,6 +36,12 @@ class WebContents;
 // Is the tab loading any resource?
 @property(readonly) NSNumber* loading;
 
+// Is the tab currently playing audio?
+@property(readonly) NSNumber* playingAudio;
+
+// Is the tab's audio muted?
+@property(readonly) NSNumber* muted;
+
 // Standard user commands.
 - (void)handlesUndoScriptCommand:(NSScriptCommand*)command;
 - (void)handlesRedoScriptCommand:(NSScriptCommand*)command;

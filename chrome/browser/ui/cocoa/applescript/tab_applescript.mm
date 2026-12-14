@@ -208,6 +208,22 @@ void ResumeAppleEventAndSendReply(NSAppleEventManagerSuspensionID suspension_id,
   return @(loadingValue);
 }
 
+- (NSNumber*)playingAudio {
+  if (!_webContents) {
+    return nil;
+  }
+
+  return @(_webContents->IsCurrentlyAudible());
+}
+
+- (NSNumber*)muted {
+  if (!_webContents) {
+    return nil;
+  }
+
+  return @(_webContents->IsAudioMuted());
+}
+
 - (void)handlesUndoScriptCommand:(NSScriptCommand*)command {
   if (!_webContents) {
     return;

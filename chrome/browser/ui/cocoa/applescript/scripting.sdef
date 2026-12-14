@@ -236,6 +236,12 @@
       </property>
       <property name="URL" code="URL " description="The url visible to the user." type="text"/>
       <property name="loading" code="ldng" description="Is loading?" type="boolean" access="r"/>
+      <property name="playing audio" code="CrAu" description="Whether the tab is currently playing audio (even if muted)." type="boolean" access="r">
+        <cocoa key="playingAudio"/>
+      </property>
+      <property name="muted" code="CrMu" description="Whether the tab&apos;s audio is muted." type="boolean" access="r">
+        <cocoa key="muted"/>
+      </property>
       <responds-to command="undo">
         <cocoa method="handlesUndoScriptCommand:"/>
       </responds-to>

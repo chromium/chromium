@@ -24,6 +24,12 @@ tell application "Chromium"
   -- Check if a tab is loading.
   get loading of tab 1 of window 1
 
+  -- Check if a tab is playing audio.
+  get playing audio of tab 1 of window 1
+
+  -- Check if a tab is muted.
+  get muted of tab 1 of window 1
+
   -- Common edit/manipulation commands.
   tell tab 1 of window 1
     undo
