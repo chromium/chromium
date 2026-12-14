@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <memory>
+
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
@@ -11,6 +13,8 @@
 #include "build/build_config.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/content_settings/content_setting_bubble_model.h"
+#include "chrome/browser/ui/content_settings/content_setting_image_model.h"
 #include "chrome/browser/ui/location_bar/location_bar.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
@@ -35,6 +39,7 @@
 #include "ui/gfx/animation/animation_test_api.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/view_observer.h"
+#include "url/gurl.h"
 
 class AnimationObserver : public PermissionChipInterface::Observer {
  public:
@@ -485,3 +490,93 @@ IN_PROC_BROWSER_TEST_F(PermissionDashboardBrowserTest,
   EXPECT_TRUE(observer.is_focusable_during_set_visible());
 }
 #endif
+
+namespace {
+
+class FakeSystemBlockedMediaImageModel : public ContentSettingImageModel {
+ public:
+  FakeSystemBlockedMediaImageModel()
+      : ContentSettingImageModel(ImageType::kMediaStream) {}
+
+  void SetSystemBlockedState(bool camera_blocked, bool mic_blocked) {
+    camera_blocked_ = camera_blocked;
+    mic_blocked_ = mic_blocked;
+  }
+
+  bool UpdateAndGetVisibility(content::WebContents* web_contents) override {
+    ClearBlockedOnSystemLevel();
+    if (camera_blocked_) {
+      AddBlockedOnSystemLevelType(ContentSettingsType::MEDIASTREAM_CAMERA);
+    }
+    if (mic_blocked_) {
+      AddBlockedOnSystemLevelType(ContentSettingsType::MEDIASTREAM_MIC);
+    }
+    SetIcon(camera_blocked_ ? ContentSettingsType::MEDIASTREAM_CAMERA
+                            : ContentSettingsType::MEDIASTREAM_MIC,
+            /*blocked=*/true);
+    return true;
+  }
+
+  std::unique_ptr<ContentSettingBubbleModel> CreateBubbleModelImpl(
+      ContentSettingBubbleModel::Delegate* delegate,
+      content::Page& page) override {
+    return nullptr;
+  }
+
+ private:
+  bool camera_blocked_ = false;
+  bool mic_blocked_ = false;
+};
+
+class PartialSystemLevelMediaBlockBrowserTest
+    : public PermissionDashboardBrowserTest {
+ public:
+  void TearDownOnMainThread() override {
+    dashboard_controller()->HideIndicatorsForTesting();
+    PermissionDashboardBrowserTest::TearDownOnMainThread();
+  }
+
+ protected:
+  // Owned by the test fixture so it outlives `dashboard_controller()`.
+  FakeSystemBlockedMediaImageModel image_model_;
+};
+
+}  // namespace
+
+IN_PROC_BROWSER_TEST_F(PartialSystemLevelMediaBlockBrowserTest,
+                       PartialSystemLevelMediaBlockTitle) {
+  PermissionChipInterface* chip = indicator_chip();
+  content_settings::PageSpecificContentSettings* pscs =
+      content_settings::PageSpecificContentSettings::GetForFrame(
+          web_contents()->GetPrimaryMainFrame());
+  ASSERT_TRUE(pscs);
+
+  pscs->OnMediaStreamPermissionSet(
+      GURL("http://a.com"),
+      {content_settings::PageSpecificContentSettings::kCameraAccessed,
+       content_settings::PageSpecificContentSettings::kMicrophoneAccessed});
+
+  // Only camera denied at the OS level (microphone allowed).
+  image_model_.SetSystemBlockedState(/*camera_blocked=*/true,
+                                     /*mic_blocked=*/false);
+  dashboard_controller()->Update(&image_model_);
+  EXPECT_TRUE(chip->GetVisible());
+  EXPECT_EQ(chip->GetTextForTesting(),
+            l10n_util::GetStringUTF16(IDS_CAMERA_CANNOT_ACCESS));
+
+  // Only microphone denied at the OS level (camera allowed).
+  image_model_.SetSystemBlockedState(/*camera_blocked=*/false,
+                                     /*mic_blocked=*/true);
+  dashboard_controller()->Update(&image_model_);
+  EXPECT_TRUE(chip->GetVisible());
+  EXPECT_EQ(chip->GetTextForTesting(),
+            l10n_util::GetStringUTF16(IDS_MICROPHONE_CANNOT_ACCESS));
+
+  // Both camera and microphone denied at the OS level.
+  image_model_.SetSystemBlockedState(/*camera_blocked=*/true,
+                                     /*mic_blocked=*/true);
+  dashboard_controller()->Update(&image_model_);
+  EXPECT_TRUE(chip->GetVisible());
+  EXPECT_EQ(chip->GetTextForTesting(),
+            l10n_util::GetStringUTF16(IDS_CAMERA_MICROPHONE_CANNOT_ACCESS));
+}

@@ -15,6 +15,7 @@
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/content_settings/browser/page_specific_content_settings.h"
+#include "components/content_settings/core/common/content_settings_types.h"
 #include "components/infobars/content/content_infobar_manager.h"
 #include "components/no_state_prefetch/browser/no_state_prefetch_manager.h"
 #include "components/permissions/permission_recovery_success_rate_tracker.h"
@@ -244,6 +245,10 @@ TEST_F(ContentSettingMediaImageModelTest, MediaUpdatePartialSystemBlock) {
       l10n_util::GetStringUTF16(IDS_CAMERA_TURNED_OFF_IN_MACOS),
       IDS_CAMERA_TURNED_OFF, &gfx::VectorIcon::EmptyIcon());
   EXPECT_TRUE(content_setting_image_model->blocked_on_system_level());
+  EXPECT_TRUE(content_setting_image_model->IsBlockedOnSystemLevel(
+      ContentSettingsType::MEDIASTREAM_CAMERA));
+  EXPECT_FALSE(content_setting_image_model->IsBlockedOnSystemLevel(
+      ContentSettingsType::MEDIASTREAM_MIC));
   EXPECT_EQ(content_setting_image_model->AccessibilityAnnouncementStringId(),
             IDS_CAMERA_TURNED_OFF_IN_MACOS);
   const gfx::VectorIcon* const camera_blocked_icon =
@@ -253,14 +258,28 @@ TEST_F(ContentSettingMediaImageModelTest, MediaUpdatePartialSystemBlock) {
   auth_wrapper_.SetMockMediaPermissionStatus(AVAuthorizationStatusAuthorized,
                                              AVAuthorizationStatusDenied);
   content_setting_image_model->Update(web_contents());
-  ExpectImageModelState(
-      *content_setting_image_model, /*is_visible=*/true, /*has_icon=*/true,
-      l10n_util::GetStringUTF16(IDS_MIC_TURNED_OFF_IN_MACOS),
-      IDS_MIC_TURNED_OFF, &gfx::VectorIcon::EmptyIcon());
+  ExpectImageModelState(*content_setting_image_model, /*is_visible=*/true,
+                        /*has_icon=*/true,
+                        l10n_util::GetStringUTF16(IDS_MIC_TURNED_OFF_IN_MACOS),
+                        IDS_MIC_TURNED_OFF, &gfx::VectorIcon::EmptyIcon());
   EXPECT_TRUE(content_setting_image_model->blocked_on_system_level());
+  EXPECT_FALSE(content_setting_image_model->IsBlockedOnSystemLevel(
+      ContentSettingsType::MEDIASTREAM_CAMERA));
+  EXPECT_TRUE(content_setting_image_model->IsBlockedOnSystemLevel(
+      ContentSettingsType::MEDIASTREAM_MIC));
   EXPECT_EQ(content_setting_image_model->AccessibilityAnnouncementStringId(),
             IDS_MIC_TURNED_OFF_IN_MACOS);
   EXPECT_NE(content_setting_image_model->icon(), camera_blocked_icon);
+
+  // Both camera and microphone denied on macOS.
+  auth_wrapper_.SetMockMediaPermissionStatus(AVAuthorizationStatusDenied,
+                                             AVAuthorizationStatusDenied);
+  content_setting_image_model->Update(web_contents());
+  EXPECT_TRUE(content_setting_image_model->blocked_on_system_level());
+  EXPECT_TRUE(content_setting_image_model->IsBlockedOnSystemLevel(
+      ContentSettingsType::MEDIASTREAM_CAMERA));
+  EXPECT_TRUE(content_setting_image_model->IsBlockedOnSystemLevel(
+      ContentSettingsType::MEDIASTREAM_MIC));
 }
 
 }  // namespace

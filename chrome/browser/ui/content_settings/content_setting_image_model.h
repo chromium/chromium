@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/containers/flat_set.h"
 #include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "build/build_config.h"
@@ -166,7 +167,10 @@ class ContentSettingImageModel {
     return should_keep_label_expanded_;
   }
 
-  bool blocked_on_system_level() { return blocked_on_system_level_; }
+  bool blocked_on_system_level() const {
+    return !blocked_on_system_level_types_.empty();
+  }
+  bool IsBlockedOnSystemLevel(ContentSettingsType type) const;
 
  protected:
   // Note: image_type_should_notify_accessibility by itself does not guarantee
@@ -201,9 +205,8 @@ class ContentSettingImageModel {
       std::optional<user_education::FeaturePromoParams> promo_params) {
     promo_params_ = std::move(promo_params);
   }
-  void set_blocked_on_system_level(const bool blocked_on_system_level) {
-    blocked_on_system_level_ = blocked_on_system_level;
-  }
+  void ClearBlockedOnSystemLevel();
+  void AddBlockedOnSystemLevelType(ContentSettingsType type);
 
   // Sets an icon based on the content setting type, and whether the setting is
   // blocked. We use ContentSettingsType rather than ImageType because some
@@ -228,7 +231,7 @@ class ContentSettingImageModel {
   bool should_auto_open_bubble_ = false;
   bool should_keep_label_expanded_ = false;
   std::optional<user_education::FeaturePromoParams> promo_params_;
-  bool blocked_on_system_level_ = false;
+  base::flat_set<ContentSettingsType> blocked_on_system_level_types_;
   std::optional<int> icon_size_;
 };
 
