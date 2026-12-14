@@ -663,7 +663,7 @@ const gfx::FontList* ActionAppMenu::GetLabelFontList(int id) const {
   if (base_action->GetProperty(AppMenuActionItem::kDisplayTypeKey) ==
       AppMenuActionItem::DisplayType::kHeader) {
     return &views::TypographyProvider::Get().GetFont(
-        views::style::CONTEXT_LABEL, views::style::STYLE_HEADLINE_5);
+        views::style::CONTEXT_LABEL, views::style::STYLE_BODY_4_MEDIUM);
   } else if (base_action->GetActionItem()->GetActionId() ==
              kActionProfileSubmenu) {
     return &views::TypographyProvider::Get().GetFont(
@@ -1200,6 +1200,10 @@ void ActionAppMenu::ConfigureMenuItem(views::MenuItemView* menu_item,
       target_item_height = provider->GetDistanceMetric(
           DISTANCE_ACTION_APP_MENU_LARGE_ITEM_HEIGHT);
       break;
+    case AppMenuActionItem::ItemHeight::kExtraLarge:
+      target_item_height = provider->GetDistanceMetric(
+          DISTANCE_ACTION_APP_MENU_EXTRA_LARGE_ITEM_HEIGHT);
+      break;
     case AppMenuActionItem::ItemHeight::kExpanded:
       target_item_height = provider->GetDistanceMetric(
           DISTANCE_ACTION_APP_MENU_EXPANDED_ITEM_HEIGHT);
@@ -1336,13 +1340,17 @@ void ActionAppMenu::PopulateHeader(views::MenuItemView* view_parent,
       l10n_util::GetStringUTF16(IDS_AX_ROLE_HEADING));
   header_menu_item->GetViewAccessibility().SetIsEnabled(true);
   if (header_menu_item->GetParentMenuItem() == root_) {
-    header_menu_item->SetBorder(
-        views::CreateEmptyBorder(ChromeLayoutProvider::Get()->GetInsetsMetric(
-            INSETS_ACTION_APP_MENU_HEADER)));
-    // Card headers after the first get extra space above them to separate
-    // the card groups; search result headers keep the default margin.
-    if (!showing_search_results_ && section_header_count_++ > 0) {
-      header_menu_item->set_top_margin(default_margin * 2);
+    const auto* provider = ChromeLayoutProvider::Get();
+    header_menu_item->SetBorder(views::CreateEmptyBorder(
+        provider->GetInsetsMetric(INSETS_ACTION_APP_MENU_HEADER)));
+    if (!showing_search_results_) {
+      header_menu_item->set_bottom_margin(provider->GetDistanceMetric(
+          DISTANCE_ACTION_APP_MENU_HEADER_BOTTOM_MARGIN));
+      // Card headers after the first get extra space above them to separate
+      // the card groups; search result headers keep the default margin.
+      if (section_header_count_++ > 0) {
+        header_menu_item->set_top_margin(default_margin * 2);
+      }
     }
   }
 }
