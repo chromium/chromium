@@ -263,7 +263,7 @@ constexpr base::TimeDelta kPasskeyUpgradeRecencyThreshold = base::Minutes(5);
   NSUInteger credentialIndex = [credentials indexOfObjectPassingTest:^BOOL(
                                                 id<Credential> credential,
                                                 NSUInteger idx, BOOL* stop) {
-    return credential.isPasskey &&
+    return credential.isPasskey && !credential.hidden &&
            [credential.rpId isEqualToString:self.relyingPartyIdentifier] &&
            [self.excludedCredentials containsObject:credential.credentialId];
   }];

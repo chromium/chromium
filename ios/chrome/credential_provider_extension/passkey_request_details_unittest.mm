@@ -146,10 +146,18 @@ TEST_F(PasskeyRequestDetailsTest, ExcludedPasskey) {
           .credential_id = TestDataFromString("credentialId3"),
           .rp_id = url3,
       });
+  id<Credential> hidden_passkey =
+      TestPasskeyCredential(TestPasskeyCredentialOverrides{
+          .username = user2,
+          .credential_id = TestDataFromString("hiddenCredentialId"),
+          .rp_id = url2,
+          .hidden = YES,
+      });
   NSData* id2 = credential2.credentialId;
   NSData* id3 = credential3.credentialId;
+  NSData* hidden_id = hidden_passkey.credentialId;
   NSArray<id<Credential>>* credentials =
-      @[ credential1, credential2, credential3 ];
+      @[ credential1, credential2, credential3, hidden_passkey ];
 
   // Matching password credential.
   PasskeyRequestDetails* details =
@@ -169,6 +177,12 @@ TEST_F(PasskeyRequestDetailsTest, ExcludedPasskey) {
                                               username:user1
                                    excludedCredentials:@[ id3 ]];
   EXPECT_TRUE([details hasExcludedPasskey:credentials]);
+
+  // Hidden passkey matching `excludedCredentials` should be ignored.
+  details = [[PasskeyRequestDetails alloc] initWithURL:url2
+                                              username:user2
+                                   excludedCredentials:@[ hidden_id ]];
+  EXPECT_FALSE([details hasExcludedPasskey:credentials]);
 
   // Empty credentials list.
   EXPECT_FALSE([details hasExcludedPasskey:@[]]);
