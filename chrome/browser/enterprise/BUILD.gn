@@ -136,6 +136,7 @@ source_set("enterprise") {
       "reporting/browser_report_generator_android.h",
       "reporting/report_scheduler_android.h",
       "reporting/reporting_delegate_factory_android.h",
+      "util/management_acceptance_observer_android.h",
     ]
   } else {
     public_deps += [
@@ -585,6 +586,7 @@ source_set("impl") {
       "reporting/report_scheduler_android.cc",
       "reporting/reporting_delegate_factory_android.cc",
       "util/data_protection_bridge.cc",
+      "util/management_acceptance_observer_android.cc",
     ]
     deps += [
       "//chrome/android:chrome_jni_headers",
@@ -961,6 +963,7 @@ source_set("unit_tests") {
   if (is_android) {
     sources += [
       "net/enterprise_proxy_tab_helper_platform_delegate_android_unittest.cc",
+      "util/management_acceptance_observer_android_unittest.cc",
     ]
     deps += [
       "//chrome/browser/android:tabs_impl",
