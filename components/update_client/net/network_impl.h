@@ -20,6 +20,8 @@
 #include "components/update_client/network.h"
 #include "services/network/public/mojom/url_response_head.mojom-forward.h"
 
+class GURL;
+
 namespace network {
 class SharedURLLoaderFactory;
 class SimpleURLLoader;
@@ -59,8 +61,17 @@ class NetworkFetcherImpl : public NetworkFetcher {
       ProgressCallback progress_callback,
       DownloadToFileCompleteCallback download_to_file_complete_callback)
       override;
+  base::OnceClosure DownloadToFileResumable(
+      const GURL& url,
+      const base::FilePath& file_path,
+      int64_t initial_offset,
+      ResponseStartedCallback response_started_callback,
+      ProgressCallback progress_callback,
+      DownloadToFileResumableCompleteCallback complete_callback) override;
 
  private:
+  class ResumableStreamDownloader;
+
   void OnResponseStartedCallback(
       ResponseStartedCallback response_started_callback,
       const GURL& final_url,
@@ -80,6 +91,9 @@ class NetworkFetcherImpl : public NetworkFetcher {
   void OnDownloadToFileComplete(base::FilePath file_path);
   void CancelDownloadToFile();
   void OnDownloadNoProgressTimeout();
+  void OnResumableDownloadComplete(
+      DownloadToFileResumableCompleteCallback complete_callback,
+      ResumableDownloadResult result);
 
   scoped_refptr<network::SharedURLLoaderFactory> shared_url_network_factory_;
   SendCookiesPredicate cookie_predicate_;
@@ -89,6 +103,10 @@ class NetworkFetcherImpl : public NetworkFetcher {
   DownloadToFileCompleteCallback download_to_file_complete_callback_;
   base::OneShotTimer download_no_progress_timer_;
   uint64_t last_download_progress_bytes_ = 0;
+
+  // The resumable download in progress, if any. Cleared before its completion
+  // callback runs.
+  std::unique_ptr<ResumableStreamDownloader> resumable_downloader_;
   base::WeakPtrFactory<NetworkFetcherImpl> weak_ptr_factory_{this};
 };
 

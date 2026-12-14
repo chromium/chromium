@@ -19,14 +19,25 @@
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/run_loop.h"
+#include "base/test/bind.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
+#include "components/update_client/net/network_chromium.h"
+#include "components/update_client/network.h"
+#include "mojo/public/c/system/types.h"
 #include "mojo/public/cpp/system/data_pipe.h"
 #include "net/base/net_errors.h"
+#include "net/http/http_request_headers.h"
+#include "net/http/http_response_headers.h"
 #include "net/http/http_status_code.h"
+#include "services/network/public/cpp/resource_request.h"
+#include "services/network/public/cpp/url_loader_completion_status.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
+#include "services/network/public/mojom/url_loader.mojom.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "services/network/test/test_url_loader_factory.h"
 #include "services/network/test/test_utils.h"
@@ -324,6 +335,958 @@ TEST_F(NetworkFetcherImplTest, CanReuseFetcherAfterTimeout) {
   ASSERT_TRUE(second->completed.IsReady());
   EXPECT_EQ(second->completed.Get<0>(), net::OK);
   EXPECT_EQ(second->completed.Get<1>(), 2);
+}
+
+constexpr char kTestUrl[] = "http://localhost/download/payload.bin";
+
+void AddResponse(network::TestURLLoaderFactory& factory,
+                 std::string_view raw_headers,
+                 std::string_view body) {
+  auto head = network::mojom::URLResponseHead::New();
+  head->headers = net::HttpResponseHeaders::TryToCreate(raw_headers);
+  head->content_length = body.size();
+  network::URLLoaderCompletionStatus status(net::OK);
+  status.decoded_body_length = base::ByteSize(body.size());
+  factory.AddResponse(GURL(kTestUrl), std::move(head), body, status);
+}
+
+class NetworkFetcherImplResumableTest : public testing::Test {
+ protected:
+  NetworkFetcherImplResumableTest()
+      : task_environment_(base::test::TaskEnvironment::MainThreadType::IO,
+                          base::test::TaskEnvironment::TimeSource::MOCK_TIME),
+        factory_(base::MakeRefCounted<NetworkFetcherChromiumFactory>(
+            test_url_loader_factory_.GetSafeWeakWrapper(),
+            base::BindRepeating([](const GURL&) { return false; }))) {}
+
+  void SetUp() override;
+
+  base::FilePath PartPath() const {
+    return temp_dir_.GetPath().AppendASCII("payload.part");
+  }
+
+  void SendStreamingHeaders(std::optional<std::string_view> raw_headers,
+                            int64_t content_length,
+                            mojo::ScopedDataPipeProducerHandle& producer);
+
+  base::ScopedTempDir temp_dir_;
+  base::test::TaskEnvironment task_environment_;
+  network::TestURLLoaderFactory test_url_loader_factory_;
+  scoped_refptr<NetworkFetcherFactory> factory_;
+};
+
+void NetworkFetcherImplResumableTest::SetUp() {
+  ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
+}
+
+void NetworkFetcherImplResumableTest::SendStreamingHeaders(
+    std::optional<std::string_view> raw_headers,
+    int64_t content_length,
+    mojo::ScopedDataPipeProducerHandle& producer) {
+  mojo::ScopedDataPipeConsumerHandle consumer;
+  ASSERT_EQ(mojo::CreateDataPipe(nullptr, producer, consumer), MOJO_RESULT_OK);
+  test_url_loader_factory_.WaitForRequest(GURL(kTestUrl));
+  network::TestURLLoaderFactory::PendingRequest* pending =
+      test_url_loader_factory_.GetPendingRequest(0);
+  ASSERT_TRUE(pending);
+  auto head = network::mojom::URLResponseHead::New();
+  if (raw_headers.has_value()) {
+    head->headers = net::HttpResponseHeaders::TryToCreate(*raw_headers);
+  }
+  head->content_length = content_length;
+  pending->client->OnReceiveResponse(std::move(head), std::move(consumer),
+                                     std::nullopt);
+}
+
+TEST_F(NetworkFetcherImplResumableTest, KeepsPartialFileOnCancel) {
+  base::RunLoop progress_loop;
+  base::test::TestFuture<NetworkFetcher::ResumableDownloadResult> done;
+  static constexpr std::string_view kChunk = "partial-bytes";
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  base::OnceClosure cancel = fetcher->DownloadToFileResumable(
+      GURL(kTestUrl), PartPath(), /*initial_offset=*/0, base::DoNothing(),
+      base::BindLambdaForTesting([&progress_loop](int64_t current) {
+        if (current >= static_cast<int64_t>(kChunk.size())) {
+          progress_loop.Quit();
+        }
+      }),
+      done.GetCallback());
+
+  mojo::ScopedDataPipeProducerHandle producer;
+  ASSERT_NO_FATAL_FAILURE(SendStreamingHeaders(
+      "HTTP/1.1 200 OK\r\n", /*content_length=*/64, producer));
+  ASSERT_EQ(producer->WriteAllData(base::as_byte_span(kChunk)), MOJO_RESULT_OK);
+  progress_loop.Run();
+
+  std::move(cancel).Run();
+  const NetworkFetcher::ResumableDownloadResult result = done.Take();
+  EXPECT_EQ(net::ERR_ABORTED, result.net_error);
+  EXPECT_EQ(static_cast<int64_t>(kChunk.size()), result.content_size);
+  EXPECT_FALSE(result.invalidate_partial_file);
+
+  std::string on_disk;
+  ASSERT_TRUE(base::ReadFileToString(PartPath(), &on_disk));
+  EXPECT_EQ(kChunk, on_disk);
+}
+
+TEST_F(NetworkFetcherImplResumableTest, NoRangeHeaderWhenInitialOffsetIsZero) {
+  std::optional<std::string> range_header = "unexpected";
+  test_url_loader_factory_.SetInterceptor(base::BindLambdaForTesting(
+      [&range_header](const network::ResourceRequest& request) {
+        range_header =
+            request.headers.GetHeader(net::HttpRequestHeaders::kRange);
+      }));
+  AddResponse(test_url_loader_factory_, "HTTP/1.1 200 OK\r\n", "payload");
+
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  base::test::TestFuture<NetworkFetcher::ResumableDownloadResult> done;
+  fetcher->DownloadToFileResumable(GURL(kTestUrl), PartPath(),
+                                   /*initial_offset=*/0, base::DoNothing(),
+                                   base::DoNothing(), done.GetCallback());
+  EXPECT_EQ(net::OK, done.Take().net_error);
+  EXPECT_EQ(std::nullopt, range_header);
+}
+
+TEST_F(NetworkFetcherImplResumableTest, AppendsOn206) {
+  ASSERT_TRUE(base::WriteFile(PartPath(), "prefix-"));
+
+  std::optional<std::string> range_header;
+  test_url_loader_factory_.SetInterceptor(base::BindLambdaForTesting(
+      [&range_header](const network::ResourceRequest& request) {
+        range_header =
+            request.headers.GetHeader(net::HttpRequestHeaders::kRange);
+      }));
+  AddResponse(
+      test_url_loader_factory_,
+      "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 7-11/12\r\n",
+      "world");
+
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  base::test::TestFuture<NetworkFetcher::ResumableDownloadResult> done;
+  fetcher->DownloadToFileResumable(GURL(kTestUrl), PartPath(),
+                                   /*initial_offset=*/7, base::DoNothing(),
+                                   base::DoNothing(), done.GetCallback());
+  const NetworkFetcher::ResumableDownloadResult result = done.Take();
+  EXPECT_EQ("bytes=7-", range_header);
+  EXPECT_EQ(net::OK, result.net_error);
+  EXPECT_EQ(5, result.content_size);
+  std::string contents;
+  ASSERT_TRUE(base::ReadFileToString(PartPath(), &contents));
+  EXPECT_EQ("prefix-world", contents);
+}
+
+TEST_F(NetworkFetcherImplResumableTest, TruncatesOn200) {
+  ASSERT_TRUE(base::WriteFile(PartPath(), "stale-prefix"));
+  AddResponse(test_url_loader_factory_, "HTTP/1.1 200 OK\r\n", "fresh");
+
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  base::test::TestFuture<NetworkFetcher::ResumableDownloadResult> done;
+  fetcher->DownloadToFileResumable(GURL(kTestUrl), PartPath(),
+                                   /*initial_offset=*/12, base::DoNothing(),
+                                   base::DoNothing(), done.GetCallback());
+  const NetworkFetcher::ResumableDownloadResult result = done.Take();
+  EXPECT_EQ(net::OK, result.net_error);
+  EXPECT_EQ(5, result.content_size);
+  std::string contents;
+  ASSERT_TRUE(base::ReadFileToString(PartPath(), &contents));
+  EXPECT_EQ("fresh", contents);
+}
+
+TEST_F(NetworkFetcherImplResumableTest, KeepsFileOnHttpError) {
+  ASSERT_TRUE(base::WriteFile(PartPath(), "prefix"));
+  AddResponse(test_url_loader_factory_, "HTTP/1.1 503 Service Unavailable\r\n",
+              "");
+
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  base::test::TestFuture<NetworkFetcher::ResumableDownloadResult> done;
+  fetcher->DownloadToFileResumable(GURL(kTestUrl), PartPath(),
+                                   /*initial_offset=*/6, base::DoNothing(),
+                                   base::DoNothing(), done.GetCallback());
+  const NetworkFetcher::ResumableDownloadResult result = done.Take();
+  EXPECT_EQ(net::ERR_HTTP_RESPONSE_CODE_FAILURE, result.net_error);
+  EXPECT_FALSE(result.invalidate_partial_file);
+  std::string contents;
+  ASSERT_TRUE(base::ReadFileToString(PartPath(), &contents));
+  EXPECT_EQ("prefix", contents);
+}
+
+TEST_F(NetworkFetcherImplResumableTest, KeepsFileOnUnexpected2xx) {
+  ASSERT_TRUE(base::WriteFile(PartPath(), "prefix"));
+  AddResponse(test_url_loader_factory_,
+              "HTTP/1.1 203 Non-Authoritative Information\r\n", "portal");
+
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  base::test::TestFuture<NetworkFetcher::ResumableDownloadResult> done;
+  fetcher->DownloadToFileResumable(GURL(kTestUrl), PartPath(),
+                                   /*initial_offset=*/6, base::DoNothing(),
+                                   base::DoNothing(), done.GetCallback());
+  const NetworkFetcher::ResumableDownloadResult result = done.Take();
+  EXPECT_EQ(net::ERR_HTTP_RESPONSE_CODE_FAILURE, result.net_error);
+  EXPECT_FALSE(result.invalidate_partial_file);
+  std::string contents;
+  ASSERT_TRUE(base::ReadFileToString(PartPath(), &contents));
+  EXPECT_EQ("prefix", contents);
+}
+
+TEST_F(NetworkFetcherImplResumableTest, KeepsFileOnHeaderlessResponse) {
+  ASSERT_TRUE(base::WriteFile(PartPath(), "prefix"));
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  base::test::TestFuture<NetworkFetcher::ResumableDownloadResult> done;
+  fetcher->DownloadToFileResumable(GURL(kTestUrl), PartPath(),
+                                   /*initial_offset=*/6, base::DoNothing(),
+                                   base::DoNothing(), done.GetCallback());
+
+  mojo::ScopedDataPipeProducerHandle producer;
+  ASSERT_NO_FATAL_FAILURE(SendStreamingHeaders(
+      /*raw_headers=*/std::nullopt, /*content_length=*/-1, producer));
+  const NetworkFetcher::ResumableDownloadResult result = done.Take();
+  EXPECT_EQ(net::ERR_HTTP_RESPONSE_CODE_FAILURE, result.net_error);
+  EXPECT_FALSE(result.invalidate_partial_file);
+  std::string contents;
+  ASSERT_TRUE(base::ReadFileToString(PartPath(), &contents));
+  EXPECT_EQ("prefix", contents);
+}
+
+TEST_F(NetworkFetcherImplResumableTest, InvalidatesOnContentRangeMismatch) {
+  ASSERT_TRUE(base::WriteFile(PartPath(), "prefix"));
+  AddResponse(test_url_loader_factory_,
+              "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 2-5/10\r\n",
+              "bad");
+
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  base::test::TestFuture<NetworkFetcher::ResumableDownloadResult> done;
+  fetcher->DownloadToFileResumable(GURL(kTestUrl), PartPath(),
+                                   /*initial_offset=*/6, base::DoNothing(),
+                                   base::DoNothing(), done.GetCallback());
+  const NetworkFetcher::ResumableDownloadResult result = done.Take();
+  EXPECT_EQ(net::ERR_INVALID_RESPONSE, result.net_error);
+  EXPECT_TRUE(result.invalidate_partial_file);
+}
+
+TEST_F(NetworkFetcherImplResumableTest,
+       InvalidatesOn206WithUnknownInstanceLength) {
+  ASSERT_TRUE(base::WriteFile(PartPath(), "prefix-"));
+  AddResponse(test_url_loader_factory_,
+              "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 7-11/*\r\n",
+              "world");
+
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  base::test::TestFuture<NetworkFetcher::ResumableDownloadResult> done;
+  fetcher->DownloadToFileResumable(GURL(kTestUrl), PartPath(),
+                                   /*initial_offset=*/7, base::DoNothing(),
+                                   base::DoNothing(), done.GetCallback());
+  const NetworkFetcher::ResumableDownloadResult result = done.Take();
+  EXPECT_EQ(net::ERR_INVALID_RESPONSE, result.net_error);
+  EXPECT_TRUE(result.invalidate_partial_file);
+}
+
+TEST_F(NetworkFetcherImplResumableTest,
+       InvalidatesOn206WhenInitialOffsetIsZero) {
+  AddResponse(test_url_loader_factory_,
+              "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 0-3/10\r\n",
+              "data");
+
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  base::test::TestFuture<NetworkFetcher::ResumableDownloadResult> done;
+  fetcher->DownloadToFileResumable(GURL(kTestUrl), PartPath(),
+                                   /*initial_offset=*/0, base::DoNothing(),
+                                   base::DoNothing(), done.GetCallback());
+  const NetworkFetcher::ResumableDownloadResult result = done.Take();
+  EXPECT_EQ(net::ERR_INVALID_RESPONSE, result.net_error);
+  EXPECT_TRUE(result.invalidate_partial_file);
+}
+
+TEST_F(NetworkFetcherImplResumableTest, Short206FailsAndKeepsPartialFile) {
+  ASSERT_TRUE(base::WriteFile(PartPath(), "prefix-"));
+  AddResponse(test_url_loader_factory_,
+              "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 7-9/12\r\n",
+              "wor");
+
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  base::test::TestFuture<NetworkFetcher::ResumableDownloadResult> done;
+  fetcher->DownloadToFileResumable(GURL(kTestUrl), PartPath(),
+                                   /*initial_offset=*/7, base::DoNothing(),
+                                   base::DoNothing(), done.GetCallback());
+  const NetworkFetcher::ResumableDownloadResult result = done.Take();
+  EXPECT_EQ(net::ERR_CONTENT_LENGTH_MISMATCH, result.net_error);
+  EXPECT_EQ(3, result.content_size);
+  EXPECT_FALSE(result.invalidate_partial_file);
+  std::string contents;
+  ASSERT_TRUE(base::ReadFileToString(PartPath(), &contents));
+  EXPECT_EQ("prefix-wor", contents);
+}
+
+TEST_F(NetworkFetcherImplResumableTest, Long206FailsAndInvalidates) {
+  ASSERT_TRUE(base::WriteFile(PartPath(), "prefix-"));
+  AddResponse(test_url_loader_factory_,
+              "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 7-9/10\r\n",
+              "world");
+
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  base::test::TestFuture<NetworkFetcher::ResumableDownloadResult> done;
+  fetcher->DownloadToFileResumable(GURL(kTestUrl), PartPath(),
+                                   /*initial_offset=*/7, base::DoNothing(),
+                                   base::DoNothing(), done.GetCallback());
+  const NetworkFetcher::ResumableDownloadResult result = done.Take();
+  EXPECT_EQ(net::ERR_INVALID_RESPONSE, result.net_error);
+  EXPECT_TRUE(result.invalidate_partial_file);
+}
+
+TEST_F(NetworkFetcherImplResumableTest,
+       Range416WithMatchingContentRangeSucceeds) {
+  ASSERT_TRUE(base::WriteFile(PartPath(), "prefix"));
+  AddResponse(test_url_loader_factory_,
+              "HTTP/1.1 416 Range Not Satisfiable\r\n"
+              "Content-Range: bytes */6\r\n",
+              "");
+
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  base::test::TestFuture<NetworkFetcher::ResumableDownloadResult> done;
+  fetcher->DownloadToFileResumable(GURL(kTestUrl), PartPath(),
+                                   /*initial_offset=*/6, base::DoNothing(),
+                                   base::DoNothing(), done.GetCallback());
+  const NetworkFetcher::ResumableDownloadResult result = done.Take();
+  EXPECT_EQ(net::OK, result.net_error);
+  EXPECT_EQ(0, result.content_size);
+  EXPECT_FALSE(result.invalidate_partial_file);
+  std::string contents;
+  ASSERT_TRUE(base::ReadFileToString(PartPath(), &contents));
+  EXPECT_EQ("prefix", contents);
+}
+
+TEST_F(NetworkFetcherImplResumableTest,
+       Range416WithMismatchedContentRangeInvalidates) {
+  ASSERT_TRUE(base::WriteFile(PartPath(), "prefix"));
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+
+  AddResponse(test_url_loader_factory_,
+              "HTTP/1.1 416 Range Not Satisfiable\r\n"
+              "Content-Range: bytes */4\r\n",
+              "");
+  base::test::TestFuture<NetworkFetcher::ResumableDownloadResult> done;
+  fetcher->DownloadToFileResumable(GURL(kTestUrl), PartPath(),
+                                   /*initial_offset=*/6, base::DoNothing(),
+                                   base::DoNothing(), done.GetCallback());
+  const NetworkFetcher::ResumableDownloadResult result = done.Take();
+  EXPECT_EQ(net::ERR_HTTP_RESPONSE_CODE_FAILURE, result.net_error);
+  EXPECT_TRUE(result.invalidate_partial_file);
+}
+
+TEST_F(NetworkFetcherImplResumableTest,
+       Range416WithMissingContentRangeInvalidates) {
+  ASSERT_TRUE(base::WriteFile(PartPath(), "prefix"));
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+
+  AddResponse(test_url_loader_factory_,
+              "HTTP/1.1 416 Range Not Satisfiable\r\n", "");
+  base::test::TestFuture<NetworkFetcher::ResumableDownloadResult> done;
+  fetcher->DownloadToFileResumable(GURL(kTestUrl), PartPath(),
+                                   /*initial_offset=*/6, base::DoNothing(),
+                                   base::DoNothing(), done.GetCallback());
+  const NetworkFetcher::ResumableDownloadResult result = done.Take();
+  EXPECT_EQ(net::ERR_HTTP_RESPONSE_CODE_FAILURE, result.net_error);
+  EXPECT_TRUE(result.invalidate_partial_file);
+}
+
+TEST_F(NetworkFetcherImplResumableTest, NetworkErrorMidBodyKeepsPartialFile) {
+  base::RunLoop progress_loop;
+  base::test::TestFuture<NetworkFetcher::ResumableDownloadResult> done;
+  static constexpr std::string_view kPartialBody = "partial-body";
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  fetcher->DownloadToFileResumable(
+      GURL(kTestUrl), PartPath(), /*initial_offset=*/0, base::DoNothing(),
+      base::BindLambdaForTesting([&progress_loop](int64_t current) {
+        if (current >= static_cast<int64_t>(kPartialBody.size())) {
+          progress_loop.Quit();
+        }
+      }),
+      done.GetCallback());
+
+  mojo::ScopedDataPipeProducerHandle producer;
+  ASSERT_NO_FATAL_FAILURE(SendStreamingHeaders(
+      "HTTP/1.1 200 OK\r\n", /*content_length=*/64, producer));
+  ASSERT_EQ(producer->WriteAllData(base::as_byte_span(kPartialBody)),
+            MOJO_RESULT_OK);
+  progress_loop.Run();
+
+  producer.reset();
+  network::TestURLLoaderFactory::PendingRequest* pending =
+      test_url_loader_factory_.GetPendingRequest(0);
+  ASSERT_TRUE(pending);
+  pending->client->OnComplete(
+      network::URLLoaderCompletionStatus(net::ERR_CONNECTION_RESET));
+
+  const NetworkFetcher::ResumableDownloadResult result = done.Take();
+  EXPECT_EQ(net::ERR_CONNECTION_RESET, result.net_error);
+  EXPECT_EQ(static_cast<int64_t>(kPartialBody.size()), result.content_size);
+  EXPECT_FALSE(result.invalidate_partial_file);
+  std::string contents;
+  ASSERT_TRUE(base::ReadFileToString(PartPath(), &contents));
+  EXPECT_EQ(kPartialBody, contents);
+}
+
+TEST_F(NetworkFetcherImplResumableTest, OpenForAppendMissingFileInvalidates) {
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  AddResponse(
+      test_url_loader_factory_,
+      "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 6-10/11\r\n",
+      "world");
+  base::test::TestFuture<NetworkFetcher::ResumableDownloadResult> done;
+  fetcher->DownloadToFileResumable(GURL(kTestUrl), PartPath(),
+                                   /*initial_offset=*/6, base::DoNothing(),
+                                   base::DoNothing(), done.GetCallback());
+  const NetworkFetcher::ResumableDownloadResult result = done.Take();
+  EXPECT_EQ(net::ERR_FILE_NOT_FOUND, result.net_error);
+  EXPECT_TRUE(result.invalidate_partial_file);
+}
+
+TEST_F(NetworkFetcherImplResumableTest, OpenForAppendWrongLengthInvalidates) {
+  ASSERT_TRUE(base::WriteFile(PartPath(), "abc"));
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  AddResponse(
+      test_url_loader_factory_,
+      "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 6-10/11\r\n",
+      "world");
+  base::test::TestFuture<NetworkFetcher::ResumableDownloadResult> done;
+  fetcher->DownloadToFileResumable(GURL(kTestUrl), PartPath(),
+                                   /*initial_offset=*/6, base::DoNothing(),
+                                   base::DoNothing(), done.GetCallback());
+  const NetworkFetcher::ResumableDownloadResult result = done.Take();
+  EXPECT_EQ(net::ERR_INVALID_RESPONSE, result.net_error);
+  EXPECT_TRUE(result.invalidate_partial_file);
+}
+
+TEST_F(NetworkFetcherImplResumableTest, CancelBeforeDataDeletesEmptyFile) {
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  base::test::TestFuture<int, int64_t> response_started;
+  base::test::TestFuture<NetworkFetcher::ResumableDownloadResult> done;
+  base::OnceClosure cancel = fetcher->DownloadToFileResumable(
+      GURL(kTestUrl), PartPath(), /*initial_offset=*/0,
+      response_started.GetRepeatingCallback(), base::DoNothing(),
+      done.GetCallback());
+
+  mojo::ScopedDataPipeProducerHandle producer;
+  ASSERT_NO_FATAL_FAILURE(SendStreamingHeaders(
+      "HTTP/1.1 200 OK\r\n", /*content_length=*/-1, producer));
+  EXPECT_EQ(200, response_started.Get<0>());
+
+  std::move(cancel).Run();
+  const NetworkFetcher::ResumableDownloadResult result = done.Take();
+  EXPECT_EQ(net::ERR_ABORTED, result.net_error);
+  EXPECT_EQ(0, result.content_size);
+  EXPECT_FALSE(base::PathExists(PartPath()));
+}
+
+TEST_F(NetworkFetcherImplResumableTest,
+       CancelBeforeDataOn200ResumeDeletesFile) {
+  ASSERT_TRUE(base::WriteFile(PartPath(), "prefix"));
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  base::test::TestFuture<int, int64_t> response_started;
+  base::test::TestFuture<NetworkFetcher::ResumableDownloadResult> done;
+  base::OnceClosure cancel = fetcher->DownloadToFileResumable(
+      GURL(kTestUrl), PartPath(), /*initial_offset=*/6,
+      response_started.GetRepeatingCallback(), base::DoNothing(),
+      done.GetCallback());
+
+  mojo::ScopedDataPipeProducerHandle producer;
+  ASSERT_NO_FATAL_FAILURE(SendStreamingHeaders(
+      "HTTP/1.1 200 OK\r\n", /*content_length=*/-1, producer));
+  EXPECT_EQ(200, response_started.Get<0>());
+
+  std::move(cancel).Run();
+  const NetworkFetcher::ResumableDownloadResult result = done.Take();
+  EXPECT_EQ(net::ERR_ABORTED, result.net_error);
+  EXPECT_EQ(0, result.content_size);
+  EXPECT_FALSE(base::PathExists(PartPath()));
+}
+
+TEST_F(NetworkFetcherImplResumableTest, AllowsEmpty200Response) {
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  AddResponse(test_url_loader_factory_, "HTTP/1.1 200 OK\r\n", "");
+  base::test::TestFuture<NetworkFetcher::ResumableDownloadResult> done;
+  fetcher->DownloadToFileResumable(GURL(kTestUrl), PartPath(),
+                                   /*initial_offset=*/0, base::DoNothing(),
+                                   base::DoNothing(), done.GetCallback());
+
+  const NetworkFetcher::ResumableDownloadResult result = done.Take();
+  EXPECT_EQ(net::OK, result.net_error);
+  EXPECT_EQ(0, result.content_size);
+  EXPECT_TRUE(base::PathExists(PartPath()));
+  std::string contents;
+  ASSERT_TRUE(base::ReadFileToString(PartPath(), &contents));
+  EXPECT_TRUE(contents.empty());
+}
+
+TEST_F(NetworkFetcherImplResumableTest, DestroyFetcherMidDownload) {
+  base::RunLoop progress_loop;
+  bool completed = false;
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  fetcher->DownloadToFileResumable(
+      GURL(kTestUrl), PartPath(), /*initial_offset=*/0, base::DoNothing(),
+      base::BindLambdaForTesting([&progress_loop](int64_t current) {
+        if (current >= 5) {
+          progress_loop.Quit();
+        }
+      }),
+      base::BindLambdaForTesting(
+          [&completed](NetworkFetcher::ResumableDownloadResult) {
+            completed = true;
+          }));
+
+  mojo::ScopedDataPipeProducerHandle producer;
+  ASSERT_NO_FATAL_FAILURE(SendStreamingHeaders(
+      "HTTP/1.1 200 OK\r\n", /*content_length=*/64, producer));
+  ASSERT_EQ(
+      producer->WriteAllData(base::as_byte_span(std::string_view("hello"))),
+      MOJO_RESULT_OK);
+  progress_loop.Run();
+
+  fetcher.reset();
+  task_environment_.RunUntilIdle();
+  EXPECT_FALSE(completed);
+  std::string contents;
+  ASSERT_TRUE(base::ReadFileToString(PartPath(), &contents));
+  EXPECT_EQ("hello", contents);
+}
+
+TEST_F(NetworkFetcherImplResumableTest,
+       DestroyFetcherBeforeDataDeletesEmptyFile) {
+  base::test::TestFuture<int, int64_t> response_started;
+  bool completed = false;
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  fetcher->DownloadToFileResumable(
+      GURL(kTestUrl), PartPath(), /*initial_offset=*/0,
+      response_started.GetRepeatingCallback(), base::DoNothing(),
+      base::BindLambdaForTesting(
+          [&completed](NetworkFetcher::ResumableDownloadResult) {
+            completed = true;
+          }));
+
+  mojo::ScopedDataPipeProducerHandle producer;
+  ASSERT_NO_FATAL_FAILURE(SendStreamingHeaders(
+      "HTTP/1.1 200 OK\r\n", /*content_length=*/64, producer));
+  EXPECT_EQ(200, response_started.Get<0>());
+
+  fetcher.reset();
+  task_environment_.RunUntilIdle();
+  EXPECT_FALSE(completed);
+  EXPECT_FALSE(base::PathExists(PartPath()));
+}
+
+TEST_F(NetworkFetcherImplResumableTest, CancelFromResponseStartedCallback) {
+  AddResponse(test_url_loader_factory_, "HTTP/1.1 200 OK\r\n", "payload");
+  base::test::TestFuture<NetworkFetcher::ResumableDownloadResult> done;
+  base::OnceClosure cancel;
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  cancel = fetcher->DownloadToFileResumable(
+      GURL(kTestUrl), PartPath(), /*initial_offset=*/0,
+      base::BindLambdaForTesting(
+          [&cancel](int /*response_code*/, int64_t /*content_length*/) {
+            if (cancel) {
+              std::move(cancel).Run();
+            }
+          }),
+      base::DoNothing(), done.GetCallback());
+
+  EXPECT_EQ(net::ERR_ABORTED, done.Take().net_error);
+}
+
+TEST_F(NetworkFetcherImplResumableTest, CancelFromProgressCallback) {
+  AddResponse(test_url_loader_factory_, "HTTP/1.1 200 OK\r\n", "payload");
+  base::test::TestFuture<NetworkFetcher::ResumableDownloadResult> done;
+  base::OnceClosure cancel;
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  cancel = fetcher->DownloadToFileResumable(
+      GURL(kTestUrl), PartPath(), /*initial_offset=*/0, base::DoNothing(),
+      base::BindLambdaForTesting([&cancel](int64_t /*current*/) {
+        if (cancel) {
+          std::move(cancel).Run();
+        }
+      }),
+      done.GetCallback());
+
+  EXPECT_EQ(net::ERR_ABORTED, done.Take().net_error);
+}
+
+TEST_F(NetworkFetcherImplResumableTest,
+       StaleCancelClosureDoesNotCancelNextDownload) {
+  AddResponse(test_url_loader_factory_, "HTTP/1.1 200 OK\r\n", "first");
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  base::test::TestFuture<NetworkFetcher::ResumableDownloadResult> first_done;
+  base::OnceClosure first_cancel = fetcher->DownloadToFileResumable(
+      GURL(kTestUrl), PartPath(), /*initial_offset=*/0, base::DoNothing(),
+      base::DoNothing(), first_done.GetCallback());
+  EXPECT_EQ(net::OK, first_done.Take().net_error);
+
+  test_url_loader_factory_.ClearResponses();
+  base::test::TestFuture<NetworkFetcher::ResumableDownloadResult> second_done;
+  fetcher->DownloadToFileResumable(GURL(kTestUrl), PartPath(),
+                                   /*initial_offset=*/0, base::DoNothing(),
+                                   base::DoNothing(),
+                                   second_done.GetCallback());
+  std::move(first_cancel).Run();
+
+  AddResponse(test_url_loader_factory_, "HTTP/1.1 200 OK\r\n", "second");
+  const NetworkFetcher::ResumableDownloadResult second_result =
+      second_done.Take();
+  EXPECT_EQ(net::OK, second_result.net_error);
+  std::string contents;
+  ASSERT_TRUE(base::ReadFileToString(PartPath(), &contents));
+  EXPECT_EQ("second", contents);
+}
+
+TEST_F(NetworkFetcherImplResumableTest,
+       ResumableDownloadTimesOutWithoutResponse) {
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  base::test::TestFuture<NetworkFetcher::ResumableDownloadResult> done;
+  fetcher->DownloadToFileResumable(GURL(kTestUrl), PartPath(),
+                                   /*initial_offset=*/0, base::DoNothing(),
+                                   base::DoNothing(), done.GetCallback());
+  test_url_loader_factory_.WaitForRequest(GURL(kTestUrl));
+
+  task_environment_.FastForwardBy(
+      NetworkFetcherImpl::kDownloadNoProgressTimeout - base::Seconds(1));
+  EXPECT_FALSE(done.IsReady());
+
+  task_environment_.FastForwardBy(base::Seconds(1));
+  const NetworkFetcher::ResumableDownloadResult result = done.Take();
+  EXPECT_EQ(net::ERR_TIMED_OUT, result.net_error);
+  EXPECT_EQ(0, result.content_size);
+  EXPECT_FALSE(result.invalidate_partial_file);
+}
+
+TEST_F(NetworkFetcherImplResumableTest,
+       ResumableDownloadTimesOutAfterHeadersDeletesEmptyFile) {
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  base::test::TestFuture<int, int64_t> response_started;
+  base::test::TestFuture<NetworkFetcher::ResumableDownloadResult> done;
+  fetcher->DownloadToFileResumable(GURL(kTestUrl), PartPath(),
+                                   /*initial_offset=*/0,
+                                   response_started.GetRepeatingCallback(),
+                                   base::DoNothing(), done.GetCallback());
+
+  task_environment_.FastForwardBy(base::Minutes(10));
+  EXPECT_FALSE(done.IsReady());
+
+  mojo::ScopedDataPipeProducerHandle producer;
+  ASSERT_NO_FATAL_FAILURE(SendStreamingHeaders(
+      "HTTP/1.1 200 OK\r\n", /*content_length=*/64, producer));
+  EXPECT_EQ(200, response_started.Get<0>());
+
+  task_environment_.FastForwardBy(
+      NetworkFetcherImpl::kDownloadNoProgressTimeout - base::Seconds(1));
+  EXPECT_FALSE(done.IsReady());
+
+  task_environment_.FastForwardBy(base::Seconds(1));
+  const NetworkFetcher::ResumableDownloadResult result = done.Take();
+  EXPECT_EQ(net::ERR_TIMED_OUT, result.net_error);
+  EXPECT_EQ(0, result.content_size);
+  EXPECT_FALSE(base::PathExists(PartPath()));
+}
+
+TEST_F(NetworkFetcherImplResumableTest,
+       ResumableDownloadTimesOutMidBodyKeepsPartialFile) {
+  base::RunLoop progress_loop;
+  base::test::TestFuture<NetworkFetcher::ResumableDownloadResult> done;
+  static constexpr std::string_view kPartialBody = "partial-body";
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  fetcher->DownloadToFileResumable(
+      GURL(kTestUrl), PartPath(), /*initial_offset=*/0, base::DoNothing(),
+      base::BindLambdaForTesting([&progress_loop](int64_t current) {
+        if (current >= static_cast<int64_t>(kPartialBody.size())) {
+          progress_loop.Quit();
+        }
+      }),
+      done.GetCallback());
+
+  mojo::ScopedDataPipeProducerHandle producer;
+  ASSERT_NO_FATAL_FAILURE(SendStreamingHeaders(
+      "HTTP/1.1 200 OK\r\n", /*content_length=*/64, producer));
+
+  task_environment_.FastForwardBy(base::Minutes(10));
+  EXPECT_FALSE(done.IsReady());
+
+  ASSERT_EQ(producer->WriteAllData(base::as_byte_span(kPartialBody)),
+            MOJO_RESULT_OK);
+  progress_loop.Run();
+
+  task_environment_.FastForwardBy(
+      NetworkFetcherImpl::kDownloadNoProgressTimeout - base::Seconds(1));
+  EXPECT_FALSE(done.IsReady());
+
+  task_environment_.FastForwardBy(base::Seconds(1));
+  const NetworkFetcher::ResumableDownloadResult result = done.Take();
+  EXPECT_EQ(net::ERR_TIMED_OUT, result.net_error);
+  EXPECT_EQ(static_cast<int64_t>(kPartialBody.size()), result.content_size);
+  EXPECT_FALSE(result.invalidate_partial_file);
+
+  std::string contents;
+  ASSERT_TRUE(base::ReadFileToString(PartPath(), &contents));
+  EXPECT_EQ(kPartialBody, contents);
+}
+
+TEST_F(NetworkFetcherImplResumableTest, Range416WithMissingFileInvalidates) {
+  AddResponse(test_url_loader_factory_,
+              "HTTP/1.1 416 Range Not Satisfiable\r\n"
+              "Content-Range: bytes */6\r\n",
+              "");
+
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  base::test::TestFuture<NetworkFetcher::ResumableDownloadResult> done;
+  fetcher->DownloadToFileResumable(GURL(kTestUrl), PartPath(),
+                                   /*initial_offset=*/6, base::DoNothing(),
+                                   base::DoNothing(), done.GetCallback());
+  const NetworkFetcher::ResumableDownloadResult result = done.Take();
+  EXPECT_EQ(net::ERR_FILE_NOT_FOUND, result.net_error);
+  EXPECT_TRUE(result.invalidate_partial_file);
+}
+
+TEST_F(NetworkFetcherImplResumableTest,
+       Range416WithWrongFileLengthInvalidates) {
+  ASSERT_TRUE(base::WriteFile(PartPath(), "abc"));
+  AddResponse(test_url_loader_factory_,
+              "HTTP/1.1 416 Range Not Satisfiable\r\n"
+              "Content-Range: bytes */6\r\n",
+              "");
+
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  base::test::TestFuture<NetworkFetcher::ResumableDownloadResult> done;
+  fetcher->DownloadToFileResumable(GURL(kTestUrl), PartPath(),
+                                   /*initial_offset=*/6, base::DoNothing(),
+                                   base::DoNothing(), done.GetCallback());
+  const NetworkFetcher::ResumableDownloadResult result = done.Take();
+  EXPECT_EQ(net::ERR_INVALID_RESPONSE, result.net_error);
+  EXPECT_TRUE(result.invalidate_partial_file);
+}
+
+TEST_F(NetworkFetcherImplResumableTest,
+       Range416WithNonEmptyErrorBodyReportsZeroContentLength) {
+  ASSERT_TRUE(base::WriteFile(PartPath(), "prefix"));
+  AddResponse(test_url_loader_factory_,
+              "HTTP/1.1 416 Range Not Satisfiable\r\n"
+              "Content-Range: bytes */6\r\n",
+              "error body from server");
+
+  base::test::TestFuture<int, int64_t> response_started;
+  base::test::TestFuture<NetworkFetcher::ResumableDownloadResult> done;
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  fetcher->DownloadToFileResumable(GURL(kTestUrl), PartPath(),
+                                   /*initial_offset=*/6,
+                                   response_started.GetRepeatingCallback(),
+                                   base::DoNothing(), done.GetCallback());
+  EXPECT_EQ(416, response_started.Get<0>());
+  EXPECT_EQ(0, response_started.Get<1>());
+
+  const NetworkFetcher::ResumableDownloadResult result = done.Take();
+  EXPECT_EQ(net::OK, result.net_error);
+  EXPECT_EQ(0, result.content_size);
+  EXPECT_FALSE(result.invalidate_partial_file);
+  std::string contents;
+  ASSERT_TRUE(base::ReadFileToString(PartPath(), &contents));
+  EXPECT_EQ("prefix", contents);
+}
+
+TEST_F(NetworkFetcherImplResumableTest,
+       Range416WhenInitialOffsetIsZeroInvalidates) {
+  AddResponse(test_url_loader_factory_,
+              "HTTP/1.1 416 Range Not Satisfiable\r\n"
+              "Content-Range: bytes */0\r\n",
+              "");
+
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  base::test::TestFuture<NetworkFetcher::ResumableDownloadResult> done;
+  fetcher->DownloadToFileResumable(GURL(kTestUrl), PartPath(),
+                                   /*initial_offset=*/0, base::DoNothing(),
+                                   base::DoNothing(), done.GetCallback());
+  const NetworkFetcher::ResumableDownloadResult result = done.Take();
+  EXPECT_EQ(net::ERR_HTTP_RESPONSE_CODE_FAILURE, result.net_error);
+  EXPECT_TRUE(result.invalidate_partial_file);
+}
+
+TEST_F(NetworkFetcherImplResumableTest, DuplicateContentRangeOn416Invalidates) {
+  ASSERT_TRUE(base::WriteFile(PartPath(), "prefix"));
+  AddResponse(test_url_loader_factory_,
+              "HTTP/1.1 416 Range Not Satisfiable\r\n"
+              "Content-Range: bytes */6\r\n"
+              "Content-Range: bytes */10\r\n",
+              "");
+
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  base::test::TestFuture<NetworkFetcher::ResumableDownloadResult> done;
+  fetcher->DownloadToFileResumable(GURL(kTestUrl), PartPath(),
+                                   /*initial_offset=*/6, base::DoNothing(),
+                                   base::DoNothing(), done.GetCallback());
+  const NetworkFetcher::ResumableDownloadResult result = done.Take();
+  EXPECT_EQ(net::ERR_HTTP_RESPONSE_CODE_FAILURE, result.net_error);
+  EXPECT_TRUE(result.invalidate_partial_file);
+}
+
+TEST_F(NetworkFetcherImplResumableTest, DuplicateContentRangeOn206Invalidates) {
+  ASSERT_TRUE(base::WriteFile(PartPath(), "prefix-"));
+  AddResponse(test_url_loader_factory_,
+              "HTTP/1.1 206 Partial Content\r\n"
+              "Content-Range: bytes 7-11/12\r\n"
+              "Content-Range: bytes 7-10/11\r\n",
+              "world");
+
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  base::test::TestFuture<NetworkFetcher::ResumableDownloadResult> done;
+  fetcher->DownloadToFileResumable(GURL(kTestUrl), PartPath(),
+                                   /*initial_offset=*/7, base::DoNothing(),
+                                   base::DoNothing(), done.GetCallback());
+  const NetworkFetcher::ResumableDownloadResult result = done.Take();
+  EXPECT_EQ(net::ERR_INVALID_RESPONSE, result.net_error);
+  EXPECT_TRUE(result.invalidate_partial_file);
+}
+
+TEST_F(NetworkFetcherImplResumableTest,
+       Mismatched206RangeLengthAndBodyInvalidates) {
+  ASSERT_TRUE(base::WriteFile(PartPath(), "prefix-"));
+  AddResponse(test_url_loader_factory_,
+              "HTTP/1.1 206 Partial Content\r\n"
+              "Content-Range: bytes 7-9/12\r\n",
+              "world");
+
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  base::test::TestFuture<NetworkFetcher::ResumableDownloadResult> done;
+  fetcher->DownloadToFileResumable(GURL(kTestUrl), PartPath(),
+                                   /*initial_offset=*/7, base::DoNothing(),
+                                   base::DoNothing(), done.GetCallback());
+  const NetworkFetcher::ResumableDownloadResult result = done.Take();
+  EXPECT_EQ(net::ERR_INVALID_RESPONSE, result.net_error);
+  EXPECT_TRUE(result.invalidate_partial_file);
+}
+
+TEST_F(NetworkFetcherImplResumableTest,
+       Oversized206StreamExceedingRangeLengthInvalidates) {
+  ASSERT_TRUE(base::WriteFile(PartPath(), "prefix-"));
+  base::test::TestFuture<NetworkFetcher::ResumableDownloadResult> done;
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  fetcher->DownloadToFileResumable(GURL(kTestUrl), PartPath(),
+                                   /*initial_offset=*/7, base::DoNothing(),
+                                   base::DoNothing(), done.GetCallback());
+
+  mojo::ScopedDataPipeProducerHandle producer;
+  ASSERT_NO_FATAL_FAILURE(
+      SendStreamingHeaders("HTTP/1.1 206 Partial Content\r\n"
+                           "Content-Range: bytes 7-9/12\r\n",
+                           /*content_length=*/-1, producer));
+  ASSERT_EQ(
+      producer->WriteAllData(base::as_byte_span(std::string_view("world"))),
+      MOJO_RESULT_OK);
+
+  const NetworkFetcher::ResumableDownloadResult result = done.Take();
+  EXPECT_EQ(net::ERR_INVALID_RESPONSE, result.net_error);
+  EXPECT_TRUE(result.invalidate_partial_file);
+}
+
+TEST_F(NetworkFetcherImplResumableTest,
+       Partial206WithNonIdentityContentEncodingInvalidates) {
+  ASSERT_TRUE(base::WriteFile(PartPath(), "prefix-"));
+  AddResponse(test_url_loader_factory_,
+              "HTTP/1.1 206 Partial Content\r\n"
+              "Content-Range: bytes 7-11/12\r\n"
+              "Content-Encoding: gzip\r\n",
+              "world");
+
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  base::test::TestFuture<NetworkFetcher::ResumableDownloadResult> done;
+  fetcher->DownloadToFileResumable(GURL(kTestUrl), PartPath(),
+                                   /*initial_offset=*/7, base::DoNothing(),
+                                   base::DoNothing(), done.GetCallback());
+  const NetworkFetcher::ResumableDownloadResult result = done.Take();
+  EXPECT_EQ(net::ERR_INVALID_RESPONSE, result.net_error);
+  EXPECT_TRUE(result.invalidate_partial_file);
+}
+
+TEST_F(NetworkFetcherImplResumableTest,
+       DestroyFetcherInResponseStartedCallback) {
+  AddResponse(test_url_loader_factory_, "HTTP/1.1 200 OK\r\n", "payload");
+  base::RunLoop loop;
+  bool completed = false;
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  fetcher->DownloadToFileResumable(
+      GURL(kTestUrl), PartPath(), /*initial_offset=*/0,
+      base::BindLambdaForTesting(
+          [&fetcher, &loop](int /*response_code*/, int64_t /*content_length*/) {
+            fetcher.reset();
+            loop.Quit();
+          }),
+      base::DoNothing(),
+      base::BindLambdaForTesting(
+          [&completed](NetworkFetcher::ResumableDownloadResult) {
+            completed = true;
+          }));
+
+  loop.Run();
+  task_environment_.RunUntilIdle();
+  EXPECT_FALSE(fetcher);
+  EXPECT_FALSE(completed);
+  EXPECT_FALSE(base::PathExists(PartPath()));
+}
+
+TEST_F(NetworkFetcherImplResumableTest, DestroyFetcherInProgressCallback) {
+  AddResponse(test_url_loader_factory_, "HTTP/1.1 200 OK\r\n", "payload");
+  base::RunLoop loop;
+  bool completed = false;
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  fetcher->DownloadToFileResumable(
+      GURL(kTestUrl), PartPath(), /*initial_offset=*/0, base::DoNothing(),
+      base::BindLambdaForTesting([&fetcher, &loop](int64_t /*current*/) {
+        fetcher.reset();
+        loop.Quit();
+      }),
+      base::BindLambdaForTesting(
+          [&completed](NetworkFetcher::ResumableDownloadResult) {
+            completed = true;
+          }));
+
+  loop.Run();
+  task_environment_.RunUntilIdle();
+  EXPECT_FALSE(fetcher);
+  EXPECT_FALSE(completed);
+}
+
+TEST_F(NetworkFetcherImplResumableTest,
+       DestroyFetcherAndStartNextDownloadInCompleteCallback) {
+  AddResponse(test_url_loader_factory_, "HTTP/1.1 200 OK\r\n", "first");
+  base::test::TestFuture<NetworkFetcher::ResumableDownloadResult> second_done;
+  std::unique_ptr<NetworkFetcher> fetcher = factory_->Create();
+  fetcher->DownloadToFileResumable(
+      GURL(kTestUrl), PartPath(), /*initial_offset=*/0, base::DoNothing(),
+      base::DoNothing(),
+      base::BindLambdaForTesting(
+          [&fetcher, &second_done,
+           this](NetworkFetcher::ResumableDownloadResult first_result) {
+            EXPECT_EQ(net::OK, first_result.net_error);
+            test_url_loader_factory_.ClearResponses();
+            AddResponse(test_url_loader_factory_, "HTTP/1.1 200 OK\r\n",
+                        "second");
+            fetcher->DownloadToFileResumable(
+                GURL(kTestUrl), PartPath(), /*initial_offset=*/0,
+                base::DoNothing(), base::DoNothing(),
+                second_done.GetCallback());
+          }));
+
+  EXPECT_EQ(net::OK, second_done.Take().net_error);
+  std::string contents;
+  ASSERT_TRUE(base::ReadFileToString(PartPath(), &contents));
+  EXPECT_EQ("second", contents);
+
+  // Also verify destroying `fetcher` directly from `complete_callback` is safe.
+  base::RunLoop destroy_loop;
+  fetcher->DownloadToFileResumable(
+      GURL(kTestUrl), PartPath(), /*initial_offset=*/0, base::DoNothing(),
+      base::DoNothing(),
+      base::BindLambdaForTesting(
+          [&fetcher,
+           &destroy_loop](NetworkFetcher::ResumableDownloadResult result) {
+            EXPECT_EQ(net::OK, result.net_error);
+            fetcher.reset();
+            destroy_loop.Quit();
+          }));
+  destroy_loop.Run();
+  EXPECT_FALSE(fetcher);
 }
 
 }  // namespace
