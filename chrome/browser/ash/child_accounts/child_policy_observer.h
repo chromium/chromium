@@ -26,6 +26,14 @@ class UserCloudPolicyManagerAsh;
 
 namespace ash {
 
+// Result of the initial policy refresh for a child user.
+enum class ChildPolicyInitialRefreshResult {
+  kUnknown,              // Result unknown.
+  kPolicyRefreshed,      // Initial policy refresh finished successfully.
+  kPolicyRefreshError,   // Initial policy refresh finished with error.
+  kPolicyRefreshTimeout  // Initial policy refresh timed out.
+};
+
 // Observes initial policy refresh for child user.
 // Unlike for regular user, child user policy is refreshed after profile
 // initialization as a part of the refresh schedule. This class tracks initial
@@ -36,13 +44,7 @@ namespace ash {
 // * Waiting for policy refresh timed out (cached policy is available)
 class ChildPolicyObserver : public policy::CloudPolicyService::Observer {
  public:
-  // Result of the initial policy refresh.
-  enum class InitialPolicyRefreshResult {
-    kUnknown,              // Result unknown.
-    kPolicyRefreshed,      // Initial policy refresh finished successfully.
-    kPolicyRefreshError,   // Initial policy refresh finished with error.
-    kPolicyRefreshTimeout  // Initial policy refresh timed out.
-  };
+  using InitialPolicyRefreshResult = ChildPolicyInitialRefreshResult;
 
   using PolicyReadyCallback =
       base::OnceCallback<void(Profile*, InitialPolicyRefreshResult)>;

@@ -2333,7 +2333,7 @@ void UserSessionManager::NotifyPendingUserSessionsRestoreFinished() {
 
 void UserSessionManager::OnChildPolicyReady(
     Profile* profile,
-    ChildPolicyObserver::InitialPolicyRefreshResult result) {
+    ChildPolicyInitialRefreshResult result) {
   VLOG(1) << "Child policy refresh finished with result "
           << static_cast<int>(result) << " - showing session UI";
   CHECK(profile->IsChild(), base::NotFatalUntil::M161);

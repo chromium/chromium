@@ -24,7 +24,6 @@
 #include "base/scoped_observation_traits.h"
 #include "base/time/time.h"
 #include "chrome/browser/ash/base/locale_util.h"
-#include "chrome/browser/ash/child_accounts/child_policy_observer.h"
 #include "chrome/browser/ash/login/signin/oauth2_login_manager.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chromeos/ash/components/dbus/session_manager/session_manager_client.h"
@@ -67,6 +66,7 @@ namespace ash {
 class AuthStatusConsumer;
 class Authenticator;
 class AuthenticatorBuilder;
+class ChildPolicyObserver;
 class EolNotification;
 class FrozenUpdateNotification;
 class HatsNotificationController;
@@ -75,6 +75,7 @@ class InputEventsBlocker;
 class TokenHandleService;
 class TokenHandleStore;
 class XdrManager;
+enum class ChildPolicyInitialRefreshResult;
 
 namespace test {
 class UserSessionManagerTestApi;
@@ -481,9 +482,8 @@ class UserSessionManager
 
   // Callback invoked when child policy is ready and the session for child user
   // can be started.
-  void OnChildPolicyReady(
-      Profile* profile,
-      ChildPolicyObserver::InitialPolicyRefreshResult result);
+  void OnChildPolicyReady(Profile* profile,
+                          ChildPolicyInitialRefreshResult result);
 
   // Internal implementation of DoBrowserLaunch. Initially should be called with
   // `locale_pref_checked` set to false which will result in postponing browser
