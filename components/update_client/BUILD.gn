@@ -11,6 +11,8 @@ source_set("network_impl") {
     "net/network_chromium.h",
     "net/network_impl.cc",
     "net/network_impl.h",
+    "net/resumable_file_writer.cc",
+    "net/resumable_file_writer.h",
   ]
 
   deps = [
@@ -311,6 +313,7 @@ source_set("unit_tests") {
     "action_runner_unittest.cc",
     "cancellation_unittest.cc",
     "crx_cache_unittest.cc",
+    "net/resumable_file_writer_unittest.cc",
     "network_unittest.cc",
     "op_download_unittest.cc",
     "op_install_unittest.cc",
