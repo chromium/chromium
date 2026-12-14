@@ -269,6 +269,14 @@ COMPONENT_EXPORT(SIGNIN_SWITCHES)
 BASE_DECLARE_FEATURE(kDiceLinkedAccounts);
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+// When enabled, Dice sign-out response headers are only processed
+// for outermost main frame requests (including subresource requests
+// initiated by an outermost main frame).
+COMPONENT_EXPORT(SIGNIN_SWITCHES)
+BASE_DECLARE_FEATURE(kDiceSignoutResponseHeaderOutermostMainFrameOnly);
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+
 #if BUILDFLAG(IS_ANDROID)
 // When enabled, the "Add account to device" options are disabled if the device
 // doesn't allow adding accounts (the DISALLOW_MODIFY_ACCOUNTS user restriction

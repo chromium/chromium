@@ -8,6 +8,7 @@
 #include <memory>
 #include <utility>
 
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
@@ -587,6 +588,15 @@ void ProcessDiceResponseHeaderIfExists(ResponseAdapter* response,
   }
 
   if (!params.IsValid()) {
+    return;
+  }
+
+  // Dice sign-out response headers should only be processed for the outermost
+  // main frame. Sign-in headers are intentionally still allowed.
+  if (params.user_intention() == DiceAction::SIGNOUT &&
+      !response->IsOutermostMainFrame() &&
+      base::FeatureList::IsEnabled(
+          switches::kDiceSignoutResponseHeaderOutermostMainFrameOnly)) {
     return;
   }
 
