@@ -18,6 +18,7 @@
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/modules/content_extraction/paid_content.h"
 #include "third_party/blink/renderer/modules/modules_export.h"
+#include "third_party/blink/renderer/platform/graphics/visual_rect_flags.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
 #include "third_party/blink/renderer/platform/mojo/heap_mojo_receiver_set.h"
 #include "third_party/blink/renderer/platform/mojo/heap_mojo_wrapper_mode.h"
@@ -114,7 +115,8 @@ class MODULES_EXPORT AIPageContentAgent final
       STACK_ALLOCATED();
 
      public:
-      RecursionData(const ComputedStyle& document_style);
+      RecursionData(const ComputedStyle& document_style,
+                    VisualRectFlags visual_rect_flags);
 
       bool is_aria_disabled = false;
       bool is_aria_hidden = false;
@@ -126,6 +128,8 @@ class MODULES_EXPORT AIPageContentAgent final
       // be reached through that container either.
       bool is_inside_unreachable_overflow_container = false;
       const ComputedStyle& document_style;
+      // Visual-rect mapping flags for the current document.
+      VisualRectFlags visual_rect_flags;
       int stack_depth = 0;
       DOMNodeId accessibility_focused_node_id = kInvalidDOMNodeId;
     };
@@ -153,7 +157,13 @@ class MODULES_EXPORT AIPageContentAgent final
         const RecursionData& recursion_data);
     void AddPageInteractionInfo(const Document& document,
                                 mojom::blink::AIPageContent& page_content);
+
+    // Populates frame-level metadata and viewport hit-test z-order into
+    // `frame_data`. `is_pre_paint_clean` indicates whether PrePaint just
+    // completed for `frame` so viewport bounding-box mapping can use
+    // GeometryMapper.
     void AddFrameData(LocalFrame& frame,
+                      bool is_pre_paint_clean,
                       mojom::blink::AIPageContentFrameData& frame_data);
     void AddFrameInteractionInfo(
         const LocalFrame& frame,
@@ -180,7 +190,7 @@ class MODULES_EXPORT AIPageContentAgent final
         Vector<mojom::blink::AIPageContentMetaPtr>& meta_data) const;
     void AddNodeGeometry(const LayoutObject& object,
                          mojom::blink::AIPageContentAttributes& attributes,
-                         DOMNodeId accessibility_focused_node_id);
+                         const RecursionData& recursion_data);
     void AddAnnotatedRoles(const LayoutObject& object,
                            ax::mojom::blink::Role aria_role,
                            Vector<mojom::blink::AIPageContentAnnotatedRole>&
@@ -218,8 +228,23 @@ class MODULES_EXPORT AIPageContentAgent final
 
     DOMNodeId AddInteractiveNode(Node& node);
     void AddInteractiveNode(DOMNodeId dom_node_id);
-    void ComputeHitTestableNodesInViewport(const LocalFrame& frame);
 
+    // Returns visual-rect mapping flags for a document, enabling
+    // VisualRectFlag::kUseGeometryMapper only when `is_pre_paint_clean` is
+    // true (unless AIPageContentRequirePrePaintCleanForGeometryMapper is
+    // disabled).
+    VisualRectFlags GetVisualRectFlags(bool is_pre_paint_clean) const;
+
+    // Populates viewport hit-test z-order for `frame`. `is_pre_paint_clean`
+    // indicates whether PrePaint just completed for `frame` so viewport
+    // bounding-box computation can use GeometryMapper.
+    void ComputeHitTestableNodesInViewport(const LocalFrame& frame,
+                                           bool is_pre_paint_clean);
+
+    // Updates `view`'s lifecycle (to PrePaint-clean in actionable mode or
+    // layout-clean in default mode) and returns true if PrePaint completed
+    // cleanly.
+    bool UpdateViewLifecycle(LocalFrameView& view) const;
     void UpdateLifecycle(Document& document);
 
     // Collects the visible bounding box for nodes that require redaction
@@ -228,6 +253,7 @@ class MODULES_EXPORT AIPageContentAgent final
     void CollectGeometryForRedactedNodes(
         const LayoutObject& object,
         mojom::blink::AIPageContentRedactionDecision redaction_decision,
+        VisualRectFlags visual_rect_flags,
         std::optional<gfx::Rect> visible_bounding_box = std::nullopt);
 
     bool ShouldAddNodeGeometry(
@@ -243,6 +269,8 @@ class MODULES_EXPORT AIPageContentAgent final
         interactive_dom_node_ids_;
 
     const raw_ref<const mojom::blink::AIPageContentOptions> options_;
+    bool is_local_root_pre_paint_clean_ = false;
+    bool is_popup_pre_paint_clean_ = false;
 
     // Keyed by Node identity within a single extraction pass.
     HeapHashMap<Member<const Node>, int32_t> dom_node_to_z_order_;

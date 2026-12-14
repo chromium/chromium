@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/logging.h"
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
@@ -30,6 +31,7 @@
 #include "third_party/blink/public/common/input/web_mouse_event.h"
 #include "third_party/blink/public/mojom/content_extraction/ai_page_content.mojom-blink.h"
 #include "third_party/blink/public/mojom/forms/form_control_type.mojom-blink.h"
+#include "third_party/blink/public/web/web_autofill_client.h"
 #include "third_party/blink/public/web/web_document.h"
 #include "third_party/blink/public/web/web_script_source.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
@@ -14016,6 +14018,347 @@ TEST_F(AIPageContentAgentTest, AriaRangeWidgetsPopulateRangeData) {
   EXPECT_EQ(inverted_slider->content_attributes->range_data->max_value, 10.0);
   EXPECT_EQ(inverted_slider->content_attributes->range_data->current_value,
             7.0);
+}
+
+class ScopedTestAutofillClient final : public WebAutofillClient {
+  STACK_ALLOCATED();
+
+ public:
+  explicit ScopedTestAutofillClient(WebLocalFrame& frame)
+      : frame_(frame), previous_client_(frame.AutofillClient()) {
+    frame_.SetAutofillClient(this);
+  }
+  ~ScopedTestAutofillClient() override {
+    frame_.SetAutofillClient(previous_client_);
+  }
+
+  bool IsAutofillableElement(const WebFormControlElement&) const override {
+    return true;
+  }
+
+ private:
+  WebLocalFrame& frame_;
+  WebAutofillClient* previous_client_;
+};
+
+// Regression test for crbug.com/593895757. Verifies default-mode redaction
+// geometry falls back to layout-based mapping when LayoutObjects are
+// re-attached without PrePaint running.
+TEST_F(AIPageContentAgentTest,
+       DefaultModeRedactionGeometryAfterLayoutReattach) {
+  ScopedTestAutofillClient autofill_client(*helper_.LocalMainFrame());
+  frame_test_helpers::LoadHTMLString(
+      helper_.LocalMainFrame(),
+      R"HTML(
+      <style>
+        html, body { margin: 0; }
+        input, #masked {
+          position: absolute; box-sizing: border-box; border: 0; padding: 0;
+          margin: 0;
+        }
+        #otp { left: 200px; top: 150px; width: 320px; height: 80px; }
+        #pwd { left: 240px; top: 350px; width: 280px; height: 50px; }
+        #masked {
+          left: 260px; top: 430px; width: 200px; height: 40px;
+          -webkit-text-security: disc;
+        }
+      </style>
+      <body>
+        <form>
+          <input id="otp" autocomplete="one-time-code" value="123456">
+          <input id="pwd" type="password" value="sample_text">
+        </form>
+        <div id="masked">sample_text</div>
+        <p id="plain">plain</p>
+      </body>)HTML",
+      url_test_helpers::ToKURL("http://foobar.com"));
+
+  Document* document = helper_.LocalMainFrame()->GetFrame()->GetDocument();
+  ASSERT_TRUE(document);
+
+  auto reattach_elements = [&]() {
+    document->View()->UpdateAllLifecyclePhasesForTest();
+    ASSERT_TRUE(document->GetLayoutView()
+                    ->FirstFragment()
+                    .HasLocalBorderBoxProperties());
+    helper_.LocalMainFrame()->ExecuteScript(WebScriptSource(R"JS(
+      for (const id of ['otp', 'pwd', 'masked']) {
+        const el = document.getElementById(id);
+        el.style.display = 'none';
+        el.offsetTop;
+        el.style.display = 'block';
+      }
+    )JS"));
+    ASSERT_LT(document->Lifecycle().GetState(),
+              DocumentLifecycle::kPrePaintClean);
+  };
+  auto expect_rect = [&](const char* selector, const gfx::Rect& rect) {
+    SCOPED_TRACE(selector);
+    const auto* node = FindNodeByDomNodeId(*Content()->root_node,
+                                           GetDomNodeIdForSelector(selector));
+    ASSERT_TRUE(node);
+    ASSERT_TRUE(node->content_attributes->geometry);
+    CheckGeometry(*node, rect, rect);
+  };
+  auto expect_no_geometry = [&](const char* selector) {
+    SCOPED_TRACE(selector);
+    const auto* node = FindNodeBySelector(selector);
+    ASSERT_TRUE(node);
+    EXPECT_FALSE(node->content_attributes->geometry);
+  };
+
+  // 1. OTP redaction stays layout-clean and maps accurately (not (0, 0)).
+  ASSERT_NO_FATAL_FAILURE(reattach_elements());
+  {
+    SCOPED_TRACE("1. OTP redaction");
+    auto options = GetAIPageContentOptionsForTest();
+    options->include_otps_for_redaction = true;
+    GetAIPageContent(std::move(options));
+    EXPECT_EQ(document->Lifecycle().GetState(),
+              DocumentLifecycle::kLayoutClean);
+    ASSERT_NO_FATAL_FAILURE(expect_rect("#otp", gfx::Rect(200, 150, 320, 80)));
+    ASSERT_NO_FATAL_FAILURE(expect_no_geometry("#plain"));
+  }
+
+  // 2. Password & CSS-masked redaction (CollectGeometryForRedactedNodes).
+  ASSERT_NO_FATAL_FAILURE(reattach_elements());
+  {
+    SCOPED_TRACE("2. Password and CSS-masked redaction");
+    auto options = GetAIPageContentOptionsForTest();
+    options->include_passwords_for_redaction = true;
+    GetAIPageContent(std::move(options));
+    EXPECT_EQ(document->Lifecycle().GetState(),
+              DocumentLifecycle::kLayoutClean);
+    ASSERT_NO_FATAL_FAILURE(expect_no_geometry("#pwd"));
+    ASSERT_NO_FATAL_FAILURE(expect_no_geometry("#plain"));
+    EXPECT_THAT(Content()->visible_bounding_boxes_for_password_redaction,
+                testing::UnorderedElementsAre(gfx::Rect(240, 350, 280, 50),
+                                              gfx::Rect(260, 430, 200, 40)));
+  }
+
+  // 3. Actionable mode with postponed lifecycle transitions at kLayoutClean
+  // falls back to layout-based geometry when
+  // UpdateAllLifecyclePhasesExceptPaint() returns false.
+  ASSERT_NO_FATAL_FAILURE(reattach_elements());
+  document->View()->UpdateLifecycleToLayoutClean(DocumentUpdateReason::kTest);
+  {
+    SCOPED_TRACE("3. Actionable mode with postponed lifecycle transitions");
+    DocumentLifecycle::PostponeTransitionScope postpone(document->Lifecycle());
+    GetAIPageContentWithActionableElements();
+    EXPECT_EQ(document->Lifecycle().GetState(),
+              DocumentLifecycle::kLayoutClean);
+    ASSERT_NO_FATAL_FAILURE(expect_rect("#otp", gfx::Rect(200, 150, 320, 80)));
+  }
+
+  // 4. Killswitch disabled reverts to GeometryMapper at kLayoutClean ((0, 0)).
+  ASSERT_NO_FATAL_FAILURE(reattach_elements());
+  {
+    SCOPED_TRACE("4. Killswitch disabled");
+    ScopedAIPageContentRequirePrePaintCleanForGeometryMapperForTest
+        disable_feature(false);
+    auto options = GetAIPageContentOptionsForTest();
+    options->include_otps_for_redaction = true;
+    GetAIPageContent(std::move(options));
+    ASSERT_NO_FATAL_FAILURE(expect_rect("#otp", gfx::Rect(0, 0, 320, 80)));
+  }
+}
+
+TEST_F(AIPageContentAgentTest,
+       DefaultModeMainFrameAccessibilityFocusAfterLayoutChange) {
+  frame_test_helpers::LoadHTMLString(
+      helper_.LocalMainFrame(),
+      "<style>html,body{margin:0}#target{position:absolute;left:180px;"
+      "top:120px;width:150px;height:40px;box-sizing:border-box;border:0;"
+      "padding:0;margin:0}</style>"
+      "<body><button id='target'>button</button><p id='other'>other</p></body>",
+      url_test_helpers::ToKURL("http://foobar.com"));
+
+  Document* main_doc = helper_.LocalMainFrame()->GetFrame()->GetDocument();
+  ASSERT_TRUE(main_doc);
+  main_doc->View()->UpdateAllLifecyclePhasesForTest();
+
+  auto context = std::make_unique<AXContext>(*main_doc, ui::kAXModeComplete);
+  auto* ax_cache = To<AXObjectCacheImpl>(main_doc->ExistingAXObjectCache());
+  ASSERT_TRUE(ax_cache);
+  ax_cache->UpdateAXForAllDocuments();
+
+  Element* button = main_doc->getElementById(AtomicString("target"));
+  ASSERT_TRUE(button);
+  ui::AXActionData action_data;
+  action_data.action = ax::mojom::blink::Action::kSetAccessibilityFocus;
+  auto* button_ax_object = ax_cache->Get(button);
+  ASSERT_TRUE(button_ax_object);
+  button_ax_object->PerformAction(action_data);
+  ASSERT_EQ(ax_cache->GetAccessibilityFocus(), button);
+
+  button->setAttribute(html_names::kStyleAttr,
+                       AtomicString("left: 240px; top: 160px;"));
+  main_doc->View()->UpdateLifecycleToLayoutClean(DocumentUpdateReason::kTest);
+  ASSERT_EQ(main_doc->Lifecycle().GetState(), DocumentLifecycle::kLayoutClean);
+
+  GetAIPageContent();
+
+  EXPECT_EQ(main_doc->Lifecycle().GetState(), DocumentLifecycle::kLayoutClean);
+  const auto* button_node = FindNodeByDomNodeId(DOMNodeIds::IdForNode(button));
+  ASSERT_TRUE(button_node);
+  ASSERT_TRUE(button_node->content_attributes->geometry);
+  CheckGeometry(*button_node, gfx::Rect(240, 160, 150, 40),
+                gfx::Rect(240, 160, 150, 40));
+  const auto* other_node = FindNodeBySelector("#other");
+  ASSERT_TRUE(other_node);
+  EXPECT_FALSE(other_node->content_attributes->geometry);
+}
+
+#if !BUILDFLAG(IS_ANDROID)
+TEST_F(AIPageContentAgentTest, PopupRedactionGeometryAfterLayoutReattach) {
+  frame_test_helpers::LoadHTMLString(
+      helper_.LocalMainFrame(),
+      "<select id='opener'><option>Option</option></select>",
+      url_test_helpers::ToKURL("http://foobar.com"));
+
+  Document& document = *helper_.LocalMainFrame()->GetFrame()->GetDocument();
+  auto* opener =
+      To<HTMLSelectElement>(document.getElementById(AtomicString("opener")));
+  auto* menu = MakeGarbageCollected<InternalPopupMenu>(
+      MakeGarbageCollected<EmptyChromeClient>(), *opener);
+  WebPagePopupImpl* popup =
+      document.GetPage()->GetChromeClient().GetWebView()->OpenPagePopup(menu);
+  ASSERT_TRUE(popup);
+  base::ScopedClosureRunner close_popup(
+      base::BindLambdaForTesting([&]() { popup->ClosePopup(); }));
+  popup->DidShowPopup();
+  popup->Resize(gfx::Size(200, 200));
+
+  Document& popup_document = *popup->GetDocument().Unwrap<Document>();
+  popup_document.body()->setAttribute(html_names::kStyleAttr,
+                                      AtomicString("margin: 0;"));
+  popup_document.body()->SetInnerHTMLWithoutTrustedTypes(
+      "<button id='popup-btn' style='position:absolute;left:10px;top:20px;"
+      "width:80px;height:30px;box-sizing:border-box;border:0;padding:0;"
+      "margin:0'>Pick</button>"
+      "<input id='popup-pwd' type='password' value='secret' style='"
+      "position:absolute;left:30px;top:70px;width:90px;height:25px;"
+      "box-sizing:border-box;border:0;padding:0;margin:0'>");
+
+  popup_document.View()->UpdateAllLifecyclePhasesForTest();
+  const DOMNodeId btn_id =
+      popup_document.getElementById(AtomicString("popup-btn"))->GetDomNodeId();
+  Element* popup_pwd = popup_document.getElementById(AtomicString("popup-pwd"));
+  ASSERT_TRUE(popup_pwd);
+
+  // Re-attach the popup password input so its fragment paint offset resets to
+  // (0, 0).
+  popup_pwd->setAttribute(
+      html_names::kStyleAttr,
+      AtomicString("display:none;position:absolute;left:30px;top:70px;"
+                   "width:90px;height:25px;box-sizing:border-box;border:0;"
+                   "padding:0;margin:0"));
+  popup_document.UpdateStyleAndLayout(DocumentUpdateReason::kTest);
+  popup_pwd->setAttribute(
+      html_names::kStyleAttr,
+      AtomicString("display:block;position:absolute;left:30px;top:70px;"
+                   "width:90px;height:25px;box-sizing:border-box;border:0;"
+                   "padding:0;margin:0"));
+
+  // 1. Default mode updates the popup only to kLayoutClean and maps the
+  // re-attached password input accurately via the layout slow path.
+  {
+    auto options = GetAIPageContentOptionsForTest();
+    options->include_passwords_for_redaction = true;
+    GetAIPageContent(std::move(options));
+    EXPECT_EQ(popup_document.Lifecycle().GetState(),
+              DocumentLifecycle::kLayoutClean);
+    ASSERT_TRUE(Content()->frame_data->popup);
+    EXPECT_TRUE(
+        FindNodeByDomNodeId(*Content()->frame_data->popup->root_node, btn_id));
+    EXPECT_THAT(Content()->visible_bounding_boxes_for_password_redaction,
+                testing::UnorderedElementsAre(gfx::Rect(30, 70, 90, 25)));
+  }
+
+  // 2. Actionable mode when popup lifecycle is postponed: opener updates to
+  // kPrePaintClean, while popup independently falls back to layout-based
+  // geometry for a moved button.
+  {
+    Element* popup_btn =
+        popup_document.getElementById(AtomicString("popup-btn"));
+    ASSERT_TRUE(popup_btn);
+    popup_btn->setAttribute(
+        html_names::kStyleAttr,
+        AtomicString("position:absolute;left:40px;top:50px;width:80px;"
+                     "height:30px;box-sizing:border-box;border:0;padding:0;"
+                     "margin:0"));
+    popup_document.View()->UpdateLifecycleToLayoutClean(
+        DocumentUpdateReason::kTest);
+    DocumentLifecycle::PostponeTransitionScope postpone(
+        popup_document.Lifecycle());
+    GetAIPageContentWithActionableElements();
+    EXPECT_EQ(document.Lifecycle().GetState(),
+              DocumentLifecycle::kPrePaintClean);
+    EXPECT_EQ(popup_document.Lifecycle().GetState(),
+              DocumentLifecycle::kLayoutClean);
+    ASSERT_TRUE(Content()->frame_data->popup);
+    const auto* btn =
+        FindNodeByDomNodeId(*Content()->frame_data->popup->root_node, btn_id);
+    ASSERT_TRUE(btn && btn->content_attributes->geometry);
+    gfx::Rect expected_rect(40, 50, 80, 30);
+    expected_rect.Offset(
+        Content()->frame_data->popup->visible_bounding_box.OffsetFromOrigin());
+    CheckGeometry(*btn, expected_rect, expected_rect);
+  }
+}
+#endif
+
+TEST_F(AIPageContentAgentTest,
+       DefaultModeRedactionGeometryFallsBackOnDirtyPaintProperties) {
+  ScopedTestAutofillClient autofill_client(*helper_.LocalMainFrame());
+  frame_test_helpers::LoadHTMLString(
+      helper_.LocalMainFrame(),
+      "<style>html,body{margin:0}#scroller{position:absolute;left:20px;"
+      "top:30px;width:300px;height:200px;overflow:scroll}#spacer{height:600px}"
+      "#otp{position:absolute;left:40px;top:60px;width:100px;height:40px;"
+      "box-sizing:border-box;border:0;padding:0;margin:0}</style>"
+      "<body><div id='scroller'><div id='spacer'></div><form>"
+      "<input id='otp' autocomplete='one-time-code' value='123456'>"
+      "</form></div></body>",
+      url_test_helpers::ToKURL("http://foobar.com"));
+
+  Document* document = helper_.LocalMainFrame()->GetFrame()->GetDocument();
+  ASSERT_TRUE(document);
+  document->View()->UpdateAllLifecyclePhasesForTest();
+
+  // 1. Dirty scroll paint properties while Lifecycle() stays at kPaintClean.
+  document->getElementById(AtomicString("scroller"))->setScrollTop(50);
+  ASSERT_EQ(document->Lifecycle().GetState(), DocumentLifecycle::kPaintClean);
+  ASSERT_TRUE(document->GetLayoutView()->DescendantNeedsPaintPropertyUpdate());
+  {
+    auto options = GetAIPageContentOptionsForTest();
+    options->include_otps_for_redaction = true;
+    GetAIPageContent(std::move(options));
+    const auto* otp = FindNodeBySelector("#otp");
+    ASSERT_TRUE(otp && otp->content_attributes->geometry);
+    CheckGeometry(*otp, gfx::Rect(60, 40, 100, 40), gfx::Rect(60, 40, 100, 40));
+  }
+
+  // 2. Dirty VisualViewport paint properties while LayoutView stays clean.
+  VisualViewport& visual_viewport = document->GetPage()->GetVisualViewport();
+  ASSERT_TRUE(visual_viewport.IsActiveViewport());
+  visual_viewport.SetScaleAndLocation(2.0f, /*is_pinch_gesture_active=*/false,
+                                      gfx::PointF(0, 0));
+  document->View()->UpdateAllLifecyclePhasesForTest();
+  visual_viewport.SetLocation(gfx::PointF(10, 10));
+  ASSERT_EQ(document->Lifecycle().GetState(), DocumentLifecycle::kPaintClean);
+  ASSERT_FALSE(document->GetLayoutView()->NeedsPaintPropertyUpdate());
+  ASSERT_FALSE(document->GetLayoutView()->DescendantNeedsPaintPropertyUpdate());
+  ASSERT_TRUE(visual_viewport.NeedsPaintPropertyUpdate());
+  {
+    auto options = GetAIPageContentOptionsForTest();
+    options->include_otps_for_redaction = true;
+    GetAIPageContent(std::move(options));
+    const auto* otp = FindNodeBySelector("#otp");
+    ASSERT_TRUE(otp && otp->content_attributes->geometry);
+    CheckGeometry(*otp, gfx::Rect(100, 60, 200, 80),
+                  gfx::Rect(100, 60, 200, 80));
+  }
 }
 
 }  // namespace
