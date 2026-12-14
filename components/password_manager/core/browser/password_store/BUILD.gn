@@ -14,6 +14,8 @@ source_set("password_store_interface") {
     "password_store_change.h",
     "password_store_consumer.cc",
     "password_store_consumer.h",
+    "password_store_context_tracker.cc",
+    "password_store_context_tracker.h",
     "password_store_interface.cc",
     "password_store_interface.h",
     "password_store_util.cc",
@@ -149,6 +151,7 @@ source_set("unit_tests") {
   sources = [
     "get_logins_with_affiliations_request_handler_unittest.cc",
     "password_form_converters_unittest.cc",
+    "password_store_context_tracker_unittest.cc",
     "password_store_unittest.cc",
     "psl_matching_helper_unittest.cc",
   ]

@@ -164,3 +164,21 @@ AccountPasswordStoreFactory::BuildServiceInstanceFor(
 bool AccountPasswordStoreFactory::ServiceIsNULLWhileTesting() const {
   return true;
 }
+
+void AccountPasswordStoreFactory::BrowserContextShutdown(
+    content::BrowserContext* context) {
+  // Only track the context that owns the store, not the ones redirected to it.
+  if (GetBrowserContextToUse(context) == context) {
+    context_tracker_.OnContextShutdown(
+        context,
+        static_cast<PasswordStoreInterface*>(
+            GetServiceForBrowserContext(context, /*create=*/false).get()));
+  }
+  RefcountedProfileKeyedServiceFactory::BrowserContextShutdown(context);
+}
+
+void AccountPasswordStoreFactory::BrowserContextDestroyed(
+    content::BrowserContext* context) {
+  context_tracker_.OnContextDestroyed(context);
+  RefcountedProfileKeyedServiceFactory::BrowserContextDestroyed(context);
+}

@@ -7,6 +7,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "build/build_config.h"
 #include "chrome/browser/prefs/browser_prefs.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_service.h"
@@ -40,6 +41,7 @@ class AccountPasswordStoreFactoryTest : public testing::Test {
   }
 
   TestingProfile* profile() { return profile_.get(); }
+  void DestroyProfile() { profile_.reset(); }
 
  private:
   content::BrowserTaskEnvironment task_environment_;
@@ -105,6 +107,57 @@ TEST_F(AccountPasswordStoreFactoryTest,
 
   histogram_tester.ExpectTotalCount(
       "Sync.SyncToSigninMigration.StatsTableCleanupStep", 0);
+}
+
+constexpr char kHasObserversOnContextDestroyedHistogram[] =
+    "PasswordManager.PasswordStore.HasObserversOnContextDestroyed";
+
+TEST_F(AccountPasswordStoreFactoryTest, NotifiesStoreWhenProfileIsDestroyed) {
+  base::HistogramTester histogram_tester;
+  InitProfile(/*enable_migration_pref=*/false);
+  ASSERT_TRUE(AccountPasswordStoreFactory::GetForProfile(
+      profile(), ServiceAccessType::EXPLICIT_ACCESS));
+
+  DestroyProfile();
+
+  histogram_tester.ExpectTotalCount(kHasObserversOnContextDestroyedHistogram,
+                                    1);
+}
+
+TEST_F(AccountPasswordStoreFactoryTest,
+       DoesNotNotifyStoreWhenOffTheRecordProfileIsDestroyed) {
+  base::HistogramTester histogram_tester;
+  InitProfile(/*enable_migration_pref=*/false);
+  Profile* otr_profile =
+      profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  // The off-the-record profile is redirected to the original profile's store.
+  ASSERT_EQ(AccountPasswordStoreFactory::GetForProfile(
+                otr_profile, ServiceAccessType::EXPLICIT_ACCESS),
+            AccountPasswordStoreFactory::GetForProfile(
+                profile(), ServiceAccessType::EXPLICIT_ACCESS));
+
+  profile()->DestroyOffTheRecordProfile(otr_profile);
+
+  histogram_tester.ExpectTotalCount(kHasObserversOnContextDestroyedHistogram,
+                                    0);
+}
+
+TEST_F(AccountPasswordStoreFactoryTest,
+       NotifiesStoreOnceWhenOffTheRecordThenOriginalProfileIsDestroyed) {
+  base::HistogramTester histogram_tester;
+  InitProfile(/*enable_migration_pref=*/false);
+  Profile* otr_profile =
+      profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  ASSERT_EQ(AccountPasswordStoreFactory::GetForProfile(
+                otr_profile, ServiceAccessType::EXPLICIT_ACCESS),
+            AccountPasswordStoreFactory::GetForProfile(
+                profile(), ServiceAccessType::EXPLICIT_ACCESS));
+
+  profile()->DestroyOffTheRecordProfile(otr_profile);
+  DestroyProfile();
+
+  histogram_tester.ExpectTotalCount(kHasObserversOnContextDestroyedHistogram,
+                                    1);
 }
 
 }  // namespace

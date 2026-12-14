@@ -8,6 +8,7 @@
 #include "base/no_destructor.h"
 #include "chrome/browser/profiles/refcounted_profile_keyed_service_factory.h"
 #include "components/keyed_service/core/service_access_type.h"
+#include "components/password_manager/core/browser/password_store/password_store_context_tracker.h"
 #include "components/password_manager/core/browser/password_store/password_store_interface.h"
 
 class Profile;
@@ -45,6 +46,12 @@ class AccountPasswordStoreFactory
   scoped_refptr<RefcountedKeyedService> BuildServiceInstanceFor(
       content::BrowserContext* context) const override;
   bool ServiceIsNULLWhileTesting() const override;
+  void BrowserContextShutdown(content::BrowserContext* context) override;
+  void BrowserContextDestroyed(content::BrowserContext* context) override;
+
+  // TODO(crbug.com/595110688): Remove once PasswordStoreInterface is a
+  // KeyedService.
+  password_manager::PasswordStoreContextTracker context_tracker_;
 };
 
 #endif  // CHROME_BROWSER_PASSWORD_MANAGER_FACTORIES_ACCOUNT_PASSWORD_STORE_FACTORY_H_
