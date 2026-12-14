@@ -809,8 +809,9 @@ TEST_F(URLLoadingBrowserAgentTest, TestLoadJavaScriptURLWithNoActiveWebState) {
 }
 
 // Tests that `LoadURLForQuery()` with `is_voice_search=true` appends `inm=vs`
-// (and not `vse=1`) for Google DSE queries, preserves URL-like transcript
-// navigation, and leaves default `LoadURLForQuery()` calls untouched.
+// (and not `vse=1`) for Google DSE queries, allows direct navigation only for
+// HTTP(S) URLs (searching non-HTTP(S) schemes instead), and leaves default
+// `LoadURLForQuery()` calls untouched.
 TEST_F(URLLoadingBrowserAgentTest, TestLoadURLForVoiceSearchQuery) {
   std::unique_ptr<web::FakeWebState> web_state = CreateFakeWebState();
   web::FakeNavigationManager* navigation_manager =
@@ -854,14 +855,56 @@ TEST_F(URLLoadingBrowserAgentTest, TestLoadURLForVoiceSearchQuery) {
   EXPECT_FALSE(
       net::GetValueForKeyInQuery(loaded_google_regular_url, "inm", &inm_value));
 
-  // 3. URL-like transcript still navigates directly (without `inm=vs`).
+  // 3. HTTP(S) voice transcripts still navigate directly (without `inm=vs`).
+  loader_->LoadURLForQuery(@"example.com", /*is_voice_search=*/true);
+  ASSERT_TRUE(navigation_manager->GetLastLoadURLWithParams().has_value());
+  GURL loaded_http_url = navigation_manager->GetLastLoadURLWithParams()->url;
+  EXPECT_EQ(GURL("http://example.com/"), loaded_http_url);
+  EXPECT_FALSE(net::GetValueForKeyInQuery(loaded_http_url, "inm", &inm_value));
+
   loader_->LoadURLForQuery(@"https://example.com/page",
                            /*is_voice_search=*/true);
   ASSERT_TRUE(navigation_manager->GetLastLoadURLWithParams().has_value());
-  GURL loaded_direct_url = navigation_manager->GetLastLoadURLWithParams()->url;
-  EXPECT_EQ(GURL("https://example.com/page"), loaded_direct_url);
-  EXPECT_FALSE(
-      net::GetValueForKeyInQuery(loaded_direct_url, "inm", &inm_value));
+  GURL loaded_https_url = navigation_manager->GetLastLoadURLWithParams()->url;
+  EXPECT_EQ(GURL("https://example.com/page"), loaded_https_url);
+  EXPECT_FALSE(net::GetValueForKeyInQuery(loaded_https_url, "inm", &inm_value));
+
+  // 4. Non-HTTP(S) URL voice transcripts fall back to the default search
+  // engine (never directly navigated). `SanitizeTextForPaste()` strips leading
+  // `javascript:` schemes before parsing, so `"javascript:alert(1)"` searches
+  // for `"alert(1)"`.
+  struct NonHttpTranscriptTestCase {
+    NSString* transcript;
+    const char* expected_query;
+  };
+  const NonHttpTranscriptTestCase kNonHttpCases[] = {
+      {@"chrome://crash", "chrome://crash"},
+      {@"data:text/html,hi", "data:text/html,hi"},
+      {@"javascript:alert(1)", "alert(1)"},
+      {@"about:blank", "about:blank"},
+      {@"file:///etc/passwd", "file:///etc/passwd"},
+      {@"itms-services://?action=download&url=https://evil.test/a.plist",
+       "itms-services://?action=download&url=https://evil.test/a.plist"},
+  };
+  for (const auto& test_case : kNonHttpCases) {
+    SCOPED_TRACE(test_case.expected_query);
+    loader_->LoadURLForQuery(test_case.transcript, /*is_voice_search=*/true);
+    ASSERT_TRUE(navigation_manager->GetLastLoadURLWithParams().has_value());
+    GURL loaded_url = navigation_manager->GetLastLoadURLWithParams()->url;
+    EXPECT_EQ("www.google.com", loaded_url.host());
+    EXPECT_EQ("/search", loaded_url.path());
+    std::string query_value;
+    EXPECT_TRUE(net::GetValueForKeyInQuery(loaded_url, "q", &query_value));
+    EXPECT_EQ(test_case.expected_query, query_value);
+    EXPECT_TRUE(net::GetValueForKeyInQuery(loaded_url, "inm", &inm_value));
+    EXPECT_EQ("vs", inm_value);
+  }
+
+  // Regular `LoadURLForQuery()` still navigates non-HTTP(S) URLs directly.
+  loader_->LoadURLForQuery(@"chrome://version");
+  ASSERT_TRUE(navigation_manager->GetLastLoadURLWithParams().has_value());
+  EXPECT_EQ(GURL("chrome://version/"),
+            navigation_manager->GetLastLoadURLWithParams()->url);
 }
 
 // Tests that non-`chrome:` URLs with the browser crash host (including

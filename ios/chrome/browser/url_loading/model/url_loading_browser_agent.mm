@@ -214,7 +214,14 @@ void UrlLoadingBrowserAgent::LoadURLForQuery(NSString* query,
       sanitized_query, std::string(), AutocompleteSchemeClassifierImpl(),
       nullptr, nullptr, &search_url);
   ProfileIOS* profile = browser_->GetProfile();
-  if (type != metrics::OmniboxInputType::URL || !search_url.is_valid()) {
+  // For voice search, restrict direct navigation to HTTP(S) URLs (matching
+  // Chrome Android's `OmniboxUrlUtils.getDirectVoiceNavigationUrl()`), so
+  // unconfirmed transcripts cannot navigate directly to `chrome://`, `data:`,
+  // `javascript:`, `about:`, `file:`, or App Store (`itms-*`) schemes.
+  const bool allow_direct_navigation =
+      type == metrics::OmniboxInputType::URL && search_url.is_valid() &&
+      (!is_voice_search || search_url.SchemeIsHTTPOrHTTPS());
+  if (!allow_direct_navigation) {
     search_url = GetDefaultSearchURLForSearchTerms(
         ios::TemplateURLServiceFactory::GetForProfile(profile),
         sanitized_query);
