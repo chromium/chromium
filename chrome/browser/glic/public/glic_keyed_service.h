@@ -292,6 +292,9 @@ class GlicKeyedService : public KeyedService, public base::SupportsUserData {
     return *tab_favicon_observer_;
   }
   GlicClientDataStorage& client_data_storage() { return *client_data_storage_; }
+  GlicNetworkWarmupController* network_warmup_controller() {
+    return network_warmup_controller_.get();
+  }
 
   using ActOnWebCapabilityChangedCallback = base::RepeatingCallback<void(bool)>;
   base::CallbackListSubscription AddActOnWebCapabilityChangedCallback(

@@ -1293,6 +1293,7 @@ chromium-metrics-reviews@google.com.
   <int value="38" label="PUMA upload task (deprecated)"/>
   <int value="39" label="Structured Metrics upload task"/>
   <int value="40" label="In-app update restart task"/>
+  <int value="41" label="Glic network warmup task"/>
 </enum>
 
 <enum name="BackPressConsumer">

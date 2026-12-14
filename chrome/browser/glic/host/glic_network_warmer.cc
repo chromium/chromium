@@ -157,9 +157,12 @@ class GlicNetworkWarmer {
   static std::unique_ptr<GlicNetworkWarmer> Warm(
       Profile* profile,
       const GURL& entry_url,
-      base::OnceCallback<void(WarmupMetrics)> callback) {
+      base::OnceCallback<void(WarmupMetrics)> callback,
+      scoped_refptr<network::SharedURLLoaderFactory>
+          url_loader_factory_override = nullptr) {
     auto warmer = std::make_unique<GlicNetworkWarmer>(profile);
-    warmer->Start(entry_url, std::move(callback));
+    warmer->Start(entry_url, std::move(callback),
+                  std::move(url_loader_factory_override));
     return warmer;
   }
 
@@ -230,36 +233,45 @@ class GlicNetworkWarmer {
   };
 
   void Start(const GURL& entry_url,
-             base::OnceCallback<void(WarmupMetrics)> callback) {
+             base::OnceCallback<void(WarmupMetrics)> callback,
+             scoped_refptr<network::SharedURLLoaderFactory>
+                 url_loader_factory_override) {
     entry_url_ = entry_url;
     callback_ = std::move(callback);
     start_time_ = base::TimeTicks::Now();
 
     const url::Origin origin = url::Origin::Create(entry_url_);
-    auto factory_params = network::mojom::URLLoaderFactoryParams::New();
-    factory_params->process_id = network::OriginatingProcessId::browser();
-    factory_params->is_trusted = false;
-    factory_params->request_initiator_origin_lock = origin;
-    factory_params->isolation_info = net::IsolationInfo::Create(
-        net::IsolationInfo::RequestType::kOther, origin, origin,
-        net::SiteForCookies::FromOrigin(origin));
+    scoped_refptr<network::SharedURLLoaderFactory> browser_factory;
+    if (url_loader_factory_override) {
+      url_loader_factory_override->Clone(
+          url_loader_factory_.BindNewPipeAndPassReceiver());
+      browser_factory = std::move(url_loader_factory_override);
+    } else {
+      auto factory_params = network::mojom::URLLoaderFactoryParams::New();
+      factory_params->process_id = network::OriginatingProcessId::browser();
+      factory_params->is_trusted = false;
+      factory_params->request_initiator_origin_lock = origin;
+      factory_params->isolation_info = net::IsolationInfo::Create(
+          net::IsolationInfo::RequestType::kOther, origin, origin,
+          net::SiteForCookies::FromOrigin(origin));
 
-    auto client_security_state = network::mojom::ClientSecurityState::New();
-    client_security_state->is_web_secure_context = true;
-    client_security_state->ip_address_space =
-        network::mojom::IPAddressSpace::kPublic;
-    client_security_state->local_network_access_request_policy =
-        network::mojom::LocalNetworkAccessRequestPolicy::kBlock;
-    factory_params->client_security_state = std::move(client_security_state);
+      auto client_security_state = network::mojom::ClientSecurityState::New();
+      client_security_state->is_web_secure_context = true;
+      client_security_state->ip_address_space =
+          network::mojom::IPAddressSpace::kPublic;
+      client_security_state->local_network_access_request_policy =
+          network::mojom::LocalNetworkAccessRequestPolicy::kBlock;
+      factory_params->client_security_state = std::move(client_security_state);
 
-    profile_->GetDefaultStoragePartition()
-        ->GetNetworkContext()
-        ->CreateURLLoaderFactory(
-            url_loader_factory_.BindNewPipeAndPassReceiver(),
-            std::move(factory_params));
+      profile_->GetDefaultStoragePartition()
+          ->GetNetworkContext()
+          ->CreateURLLoaderFactory(
+              url_loader_factory_.BindNewPipeAndPassReceiver(),
+              std::move(factory_params));
 
-    auto browser_factory = profile_->GetDefaultStoragePartition()
-                               ->GetURLLoaderFactoryForBrowserProcess();
+      browser_factory = profile_->GetDefaultStoragePartition()
+                            ->GetURLLoaderFactoryForBrowserProcess();
+    }
 
     auto request = std::make_unique<network::ResourceRequest>();
     request->url = entry_url_;
@@ -664,11 +676,7 @@ class GlicNetworkWarmupController::ConnectionObserver
 
   void OnConnectionTypeChanged(
       net::NetworkChangeNotifier::ConnectionType type) override {
-    // Also re-evaluate on transitions to a non-cellular (e.g. metered Wi-Fi)
-    // connection so MaybeStartWarmup() arms the metered fallback timer instead
-    // of remaining idle when leaving cellular.
-    if (IsNetworkSuitable(allow_cellular_) ||
-        !net::NetworkChangeNotifier::IsConnectionCellular(type)) {
+    if (IsNetworkSuitable(allow_cellular_)) {
       base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE,
                                                                on_suitable_);
     }
@@ -680,6 +688,13 @@ class GlicNetworkWarmupController::ConnectionObserver
 };
 
 GlicNetworkWarmupController::GlicNetworkWarmupController(Profile* profile)
+    : GlicNetworkWarmupController(
+          profile,
+          base::BindRepeating(&GlicNetworkWarmupScheduler::Create)) {}
+
+GlicNetworkWarmupController::GlicNetworkWarmupController(
+    Profile* profile,
+    SchedulerFactory scheduler_factory)
     : profile_(profile),
       params_(GetClampedWarmupParams(profile)),
       startup_scheduler_(GlicWarmingScheduler::Options{
@@ -688,13 +703,21 @@ GlicNetworkWarmupController::GlicNetworkWarmupController(Profile* profile)
           .record_metrics = false,
       }) {
   CHECK(profile_);
+  scheduler_ = scheduler_factory.Run(
+      params_.allow_cellular,
+      base::BindRepeating(&GlicNetworkWarmupController::RunScheduledWarmup,
+                          weak_ptr_factory_.GetWeakPtr()),
+      base::BindRepeating(&GlicNetworkWarmupController::CancelActiveWarmup,
+                          weak_ptr_factory_.GetWeakPtr()));
+  CHECK(scheduler_);
 }
 
 GlicNetworkWarmupController::~GlicNetworkWarmupController() {
   startup_scheduler_.Cancel();
-  periodic_timer_.Stop();
   connection_observer_.reset();
   active_warmer_.reset();
+  warmup_finished_callback_.Reset();
+  scheduler_.reset();
 }
 
 bool GlicNetworkWarmupController::IsNetworkSuitableForWarming() const {
@@ -765,50 +788,38 @@ void GlicNetworkWarmupController::MaybeStartWarmup() {
     return;
   }
 
-  const base::TimeDelta delay_until_next = GetDelayUntilNextWarmup();
-  if (delay_until_next > base::TimeDelta()) {
+  if (!IsProfileEligible()) {
+    // Profile is not ready, not consented, or has preloading disabled; back off
+    // in-process without attaching a persistent ConnectionObserver or waking
+    // the browser in the background.
     connection_observer_.reset();
-    periodic_timer_.Start(
-        FROM_HERE, delay_until_next,
-        base::BindOnce(&GlicNetworkWarmupController::MaybeStartWarmup,
-                       weak_ptr_factory_.GetWeakPtr()));
+    const base::TimeDelta backoff = std::min(params_.interval, base::Hours(1));
+    scheduler_->Schedule(backoff, /*persist_across_restarts=*/false);
     return;
   }
 
-  if (!IsProfileEligible()) {
-    // Profile is not ready, not consented, or has preloading disabled; back off
-    // without attaching a persistent ConnectionObserver.
+  const base::TimeDelta delay_until_next = GetDelayUntilNextWarmup();
+  if (delay_until_next > base::TimeDelta()) {
     connection_observer_.reset();
-    const base::TimeDelta backoff = std::min(params_.interval, base::Hours(1));
-    periodic_timer_.Start(
-        FROM_HERE, backoff,
-        base::BindOnce(&GlicNetworkWarmupController::MaybeStartWarmup,
-                       weak_ptr_factory_.GetWeakPtr()));
+    scheduler_->Schedule(delay_until_next, /*persist_across_restarts=*/true);
     return;
   }
 
   if (!IsNetworkSuitableForWarming()) {
-    // Wait for a connection-type change (e.g., cellular -> Wi-Fi) rather than
-    // spinning a short polling timer.
+    // Wait for a connection-type change (e.g., cellular -> Wi-Fi) while also
+    // scheduling a fallback retry (which on Android registers an unmetered
+    // background task so warming still happens if Chrome is killed while on
+    // cellular, and on desktop handles metered Wi-Fi where ConnectionType does
+    // not change when meteredness toggles).
     if (!connection_observer_) {
       connection_observer_ = std::make_unique<ConnectionObserver>(
           params_.allow_cellular,
           base::BindRepeating(&GlicNetworkWarmupController::MaybeStartWarmup,
                               weak_ptr_factory_.GetWeakPtr()));
     }
-    // If on a non-cellular metered connection (where ConnectionType doesn't
-    // change when meteredness toggles), fall back to a long retry.
-    if (!net::NetworkChangeNotifier::IsConnectionCellular(
-            net::NetworkChangeNotifier::GetConnectionType())) {
-      const base::TimeDelta metered_retry =
-          std::min(params_.interval, base::Hours(1));
-      periodic_timer_.Start(
-          FROM_HERE, metered_retry,
-          base::BindOnce(&GlicNetworkWarmupController::MaybeStartWarmup,
-                         weak_ptr_factory_.GetWeakPtr()));
-    } else {
-      periodic_timer_.Stop();
-    }
+    const base::TimeDelta network_retry =
+        std::min(params_.interval, base::Hours(1));
+    scheduler_->Schedule(network_retry, /*persist_across_restarts=*/true);
     return;
   }
 
@@ -818,6 +829,9 @@ void GlicNetworkWarmupController::MaybeStartWarmup() {
   if (!guest_url.is_valid()) {
     return;
   }
+
+  startup_scheduler_.Cancel();
+  scheduler_->Cancel();
 
   active_warmer_ = GlicNetworkWarmer::Warm(
       profile_, guest_url,
@@ -837,16 +851,38 @@ void GlicNetworkWarmupController::MaybeStartWarmup() {
             } else {
               self->last_failed_attempt_time_ = base::TimeTicks::Now();
             }
+            const bool eligible = self->IsProfileEligible();
             const base::TimeDelta next_delay =
-                metrics.success
+                (eligible && metrics.success)
                     ? self->params_.interval
                     : std::min(self->params_.interval, base::Hours(1));
-            self->periodic_timer_.Start(
-                FROM_HERE, next_delay,
-                base::BindOnce(&GlicNetworkWarmupController::MaybeStartWarmup,
-                               self));
+            self->scheduler_->Schedule(next_delay,
+                                       /*persist_across_restarts=*/eligible);
+            if (self->warmup_finished_callback_) {
+              std::move(self->warmup_finished_callback_).Run();
+            }
           },
-          weak_ptr_factory_.GetWeakPtr()));
+          weak_ptr_factory_.GetWeakPtr()),
+      url_loader_factory_for_testing_);
+}
+
+void GlicNetworkWarmupController::RunScheduledWarmup(
+    base::OnceClosure on_finished) {
+  MaybeStartWarmup();
+  if (active_warmer_) {
+    if (on_finished) {
+      warmup_finished_callback_ = std::move(on_finished);
+    }
+    return;
+  }
+  if (on_finished) {
+    std::move(on_finished).Run();
+  }
+}
+
+void GlicNetworkWarmupController::CancelActiveWarmup() {
+  active_warmer_.reset();
+  warmup_finished_callback_.Reset();
 }
 
 void GlicNetworkWarmupController::WarmUrlForTesting(
@@ -863,7 +899,13 @@ void GlicNetworkWarmupController::WarmUrlForTesting(
             }
             std::move(user_callback).Run(metrics);
           },
-          weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
+          weak_ptr_factory_.GetWeakPtr(), std::move(callback)),
+      url_loader_factory_for_testing_);
+}
+
+void GlicNetworkWarmupController::SetURLLoaderFactoryForTesting(
+    scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory) {
+  url_loader_factory_for_testing_ = std::move(url_loader_factory);
 }
 
 }  // namespace glic

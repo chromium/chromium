@@ -10,14 +10,19 @@
 
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
-#include "base/timer/timer.h"
+#include "chrome/browser/glic/host/glic_network_warmup_scheduler.h"
 #include "chrome/browser/glic/host/glic_warming_scheduler.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
 
 class GURL;
 class Profile;
+
+namespace network {
+class SharedURLLoaderFactory;
+}  // namespace network
 
 namespace glic {
 
@@ -62,14 +67,22 @@ class GlicNetworkWarmupController {
     size_t total_bytes_fetched = 0;
   };
 
+  using SchedulerFactory =
+      base::RepeatingCallback<std::unique_ptr<GlicNetworkWarmupScheduler>(
+          bool allow_cellular,
+          base::RepeatingCallback<void(base::OnceClosure)> on_run,
+          base::RepeatingClosure on_cancel)>;
+
   explicit GlicNetworkWarmupController(Profile* profile);
+  GlicNetworkWarmupController(Profile* profile,
+                              SchedulerFactory scheduler_factory);
   ~GlicNetworkWarmupController();
 
   GlicNetworkWarmupController(const GlicNetworkWarmupController&) = delete;
   GlicNetworkWarmupController& operator=(const GlicNetworkWarmupController&) =
       delete;
 
-  // Schedules the initial startup warmup.
+  // Schedules the initial startup warmup when enabled.
   void ScheduleStartupWarmup();
 
   // Attempts to start network warming now if eligible and due, or schedules a
@@ -86,25 +99,38 @@ class GlicNetworkWarmupController {
   // Returns the time remaining until the next scheduled warmup.
   base::TimeDelta GetDelayUntilNextWarmup() const;
 
+  // Returns the underlying delayed warmup scheduler.
+  GlicNetworkWarmupScheduler* scheduler() { return scheduler_.get(); }
+
   void WarmUrlForTesting(const GURL& entry_url,
                          base::OnceCallback<void(WarmupMetrics)> callback);
+
+  void SetURLLoaderFactoryForTesting(
+      scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory);
 
   bool HasConnectionObserverForTesting() const {
     return connection_observer_ != nullptr;
   }
 
+  bool HasActiveWarmerForTesting() const { return active_warmer_ != nullptr; }
+
  private:
   class ConnectionObserver;
 
   bool IsProfileEligible() const;
+  void RunScheduledWarmup(base::OnceClosure on_finished);
+  void CancelActiveWarmup();
 
   raw_ptr<Profile> profile_;
   const GlicNetworkWarmupFeatureParams params_;
   GlicWarmingScheduler startup_scheduler_;
-  base::OneShotTimer periodic_timer_;
+  std::unique_ptr<GlicNetworkWarmupScheduler> scheduler_;
   std::unique_ptr<ConnectionObserver> connection_observer_;
   std::unique_ptr<GlicNetworkWarmer> active_warmer_;
   base::TimeTicks last_failed_attempt_time_;
+  base::OnceClosure warmup_finished_callback_;
+  scoped_refptr<network::SharedURLLoaderFactory>
+      url_loader_factory_for_testing_;
 
   base::WeakPtrFactory<GlicNetworkWarmupController> weak_ptr_factory_{this};
 };

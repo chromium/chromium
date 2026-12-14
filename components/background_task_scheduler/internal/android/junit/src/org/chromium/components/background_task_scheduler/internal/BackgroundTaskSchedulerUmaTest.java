@@ -179,7 +179,11 @@ public class BackgroundTaskSchedulerUmaTest {
                 BackgroundTaskSchedulerUma.BACKGROUND_IN_APP_UPDATE_RESTART,
                 BackgroundTaskSchedulerUma.toUmaEnumValueFromTaskId(
                         TaskIds.IN_APP_UPDATE_RESTART_JOB_ID));
-        assertEquals(BackgroundTaskSchedulerUma.BACKGROUND_TASK_COUNT, 41);
+        assertEquals(
+                BackgroundTaskSchedulerUma.BACKGROUND_GLIC_NETWORK_WARMUP,
+                BackgroundTaskSchedulerUma.toUmaEnumValueFromTaskId(
+                        TaskIds.GLIC_NETWORK_WARMUP_JOB_ID));
+        assertEquals(BackgroundTaskSchedulerUma.BACKGROUND_TASK_COUNT, 42);
     }
 
     @Test

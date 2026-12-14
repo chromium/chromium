@@ -9,6 +9,7 @@
 
 #include "chrome/android/chrome_jni_headers/ChromeBackgroundTaskFactory_jni.h"
 #include "chrome/browser/feed/android/background_refresh_task.h"
+#include "chrome/browser/glic/host/glic_network_warmup_scheduler.h"
 #include "chrome/browser/metrics/android/background_upload_task.h"
 #include "components/background_task_scheduler/task_ids.h"
 #include "components/feed/core/v2/public/types.h"
@@ -31,6 +32,8 @@ ChromeBackgroundTaskFactory::GetNativeBackgroundTaskFromTaskId(int task_id) {
         background_task::TaskIds::STRUCTURED_METRICS_UPLOAD_JOB_ID):
       return std::make_unique<metrics::BackgroundUploadTask>(
           static_cast<background_task::TaskIds>(task_id));
+    case static_cast<int>(background_task::TaskIds::GLIC_NETWORK_WARMUP_JOB_ID):
+      return std::make_unique<glic::GlicNetworkWarmupBackgroundTask>();
     default:
       break;
   }

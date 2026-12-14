@@ -160,6 +160,10 @@ enum class TaskIds {
   // team_email: chrome-counter-abuse-alerts@google.com
   // owner: anunoy@chromium.org
   IN_APP_UPDATE_RESTART_JOB_ID = 120,
+  // component: UI>Browser>Glic
+  // team_email: chrome-glic@google.com
+  // owner: harringtond@chromium.org
+  GLIC_NETWORK_WARMUP_JOB_ID = 121,
 };
 
 }  // namespace background_task
