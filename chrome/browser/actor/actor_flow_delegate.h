@@ -15,6 +15,9 @@ namespace actor {
 struct ActorTaskUiOptions {
   // Whether browser UI tied to the task is shown.
   bool show_browser_ui = true;
+
+  // Whether the task is listed in profile-wide task activity UI.
+  bool show_in_task_activity_ui = false;
 };
 
 // Handles flow-specific browser UI behavior for a task. Shows browser UI by
