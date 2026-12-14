@@ -57,15 +57,15 @@ class DefaultServiceManager : public ServiceManager {
 
 ServiceManager* g_service_manager_override = nullptr;
 
-ServiceManager* GetServiceManager() {
+}  // namespace
+
+ServiceManager& GetServiceManager() {
   if (g_service_manager_override) {
-    return g_service_manager_override;
+    return *g_service_manager_override;
   }
   static base::NoDestructor<DefaultServiceManager> default_manager;
-  return default_manager.get();
+  return *default_manager;
 }
-
-}  // namespace
 
 void SetServiceManagerForTesting(ServiceManager* service_manager) {
   g_service_manager_override = service_manager;
@@ -91,14 +91,14 @@ bool StopServiceWorkItem::DoImpl() {
   base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
                                                 base::BlockingType::MAY_BLOCK);
 
-  ServiceStateQueryResult state = GetServiceManager()->GetServiceState();
+  ServiceStateQueryResult state = GetServiceManager().GetServiceState();
   if (state == ServiceStateQueryResult::kError) {
     return false;
   }
   if (state != ServiceStateQueryResult::kNotInstalled &&
       state != ServiceStateQueryResult::kStopped) {
     was_running_ = true;
-    return GetServiceManager()->StopService();
+    return GetServiceManager().StopService();
   }
   return true;
 }
@@ -108,7 +108,7 @@ void StopServiceWorkItem::RollbackImpl() {
                                                 base::BlockingType::MAY_BLOCK);
 
   if (was_running_) {
-    GetServiceManager()->StartService();
+    GetServiceManager().StartService();
   }
 }
 
@@ -124,7 +124,7 @@ bool InstallOrUpdateServiceWorkItem::DoImpl() {
   base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
                                                 base::BlockingType::MAY_BLOCK);
 
-  ServiceStateQueryResult state = GetServiceManager()->GetServiceState();
+  ServiceStateQueryResult state = GetServiceManager().GetServiceState();
   if (state != ServiceStateQueryResult::kNotInstalled) {
     // If we cannot determine whether the service already exists (e.g., due to
     // SCM or service open errors returning `kError`), default
@@ -133,12 +133,11 @@ bool InstallOrUpdateServiceWorkItem::DoImpl() {
     // pre-existing host service during rollback.
     existed_previously_ = true;
     previous_binary_path_name_ =
-        GetServiceManager()->GetServiceBinaryPathName().value_or(
-            std::wstring());
+        GetServiceManager().GetServiceBinaryPathName().value_or(std::wstring());
   }
 
-  return GetServiceManager()->InstallOrUpdateService(host_binary_path_,
-                                                     host_config_path_);
+  return GetServiceManager().InstallOrUpdateService(host_binary_path_,
+                                                    host_config_path_);
 }
 
 void InstallOrUpdateServiceWorkItem::RollbackImpl() {
@@ -146,9 +145,9 @@ void InstallOrUpdateServiceWorkItem::RollbackImpl() {
                                                 base::BlockingType::MAY_BLOCK);
 
   if (!existed_previously_) {
-    GetServiceManager()->UninstallService();
+    GetServiceManager().UninstallService();
   } else if (!previous_binary_path_name_.empty()) {
-    GetServiceManager()->SetServiceBinaryPathName(previous_binary_path_name_);
+    GetServiceManager().SetServiceBinaryPathName(previous_binary_path_name_);
   }
 }
 
@@ -160,7 +159,7 @@ bool StartServiceWorkItem::DoImpl() {
   base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
                                                 base::BlockingType::MAY_BLOCK);
 
-  ServiceStateQueryResult state = GetServiceManager()->GetServiceState();
+  ServiceStateQueryResult state = GetServiceManager().GetServiceState();
   if (state == ServiceStateQueryResult::kError ||
       state == ServiceStateQueryResult::kNotInstalled) {
     return false;
@@ -172,7 +171,7 @@ bool StartServiceWorkItem::DoImpl() {
     return true;
   }
 
-  if (!GetServiceManager()->StartService()) {
+  if (!GetServiceManager().StartService()) {
     return false;
   }
 
@@ -185,7 +184,7 @@ void StartServiceWorkItem::RollbackImpl() {
                                                 base::BlockingType::MAY_BLOCK);
 
   if (started_by_us_) {
-    GetServiceManager()->StopService();
+    GetServiceManager().StopService();
   }
 }
 
@@ -255,7 +254,7 @@ bool UninstallServiceWorkItem::DoImpl() {
   base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
                                                 base::BlockingType::MAY_BLOCK);
 
-  return GetServiceManager()->UninstallService();
+  return GetServiceManager().UninstallService();
 }
 
 void UninstallServiceWorkItem::RollbackImpl() {

@@ -46,6 +46,10 @@ class ServiceManager {
   virtual bool UninstallService() = 0;
 };
 
+// Returns the `ServiceManager` used by the service WorkItems: the testing
+// override if one is set, or the default SCM-backed implementation.
+ServiceManager& GetServiceManager();
+
 // Overrides the default SCM-backed `ServiceManager` for testing. Passing
 // `nullptr` restores the default implementation.
 void SetServiceManagerForTesting(ServiceManager* service_manager);

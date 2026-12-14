@@ -5,16 +5,24 @@
 #ifndef REMOTING_HOST_INSTALLER_WIN_SETUP_SETUP_RUNNER_H_
 #define REMOTING_HOST_INSTALLER_WIN_SETUP_SETUP_RUNNER_H_
 
+#include <memory>
 #include <string>
 
 #include "base/files/file_path.h"
+#include "base/functional/callback.h"
+#include "base/memory/raw_ptr.h"
+#include "base/time/time.h"
 #include "remoting/base/branding.h"
+
+class WorkItem;
 
 namespace base {
 class CommandLine;
 }  // namespace base
 
 namespace remoting::installer {
+
+class LegacyMsiDelegate;
 
 // Process exit codes returned by `remoting_setup.exe`.
 enum class SetupExitCode : int {
@@ -23,6 +31,7 @@ enum class SetupExitCode : int {
   kPathResolutionFailed = 2,
   kInstallFailed = 3,
   kUninstallFailed = 4,
+  kLegacyMigrationFailed = 5,
 };
 
 // Optional path and event overrides for executing setup pipelines in tests.
@@ -38,6 +47,22 @@ struct SetupConfig {
   base::FilePath host_config_path;
   std::wstring session_active_event_name = kHostSessionActiveEventName;
   std::wstring update_pending_event_name = kHostUpdatePendingEventName;
+
+  // Delegate used to detect and remove the legacy WiX MSI before installing.
+  // Must be non-null for `--install`; `RunSetup()` provides the production
+  // delegate.
+  raw_ptr<LegacyMsiDelegate> legacy_msi_delegate = nullptr;
+
+  // Factory for the registry migration `WorkItem` run during legacy MSI
+  // migration. If null, defaults to `LegacyRegistryMigrationWorkItem`.
+  base::RepeatingCallback<std::unique_ptr<WorkItem>()>
+      create_legacy_registry_migration_work_item;
+
+  // Timeout and poll interval for waiting until SCM finishes deleting the
+  // legacy `chromoting` service after MSI uninstall.
+  base::TimeDelta legacy_service_deletion_timeout = base::Seconds(30);
+  base::TimeDelta legacy_service_deletion_poll_interval =
+      base::Milliseconds(250);
 };
 
 // Executes the setup action specified on `command_line` (`--install` or
