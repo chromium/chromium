@@ -14,6 +14,7 @@ include_rules = [
   "+chrome/browser/ash/fileapi",
   "+chrome/browser/ash/file_manager",
   "+chrome/browser/ash/fusebox",
+  "+chrome/browser/ash/policy/dlp",
   "+chrome/browser/policy",
   "+chrome/browser/profiles",
   "+chrome/browser/ui/webui/ash/cloud_upload",

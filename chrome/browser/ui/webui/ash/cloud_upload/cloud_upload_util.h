@@ -17,6 +17,7 @@
 #include "chrome/browser/ash/file_system_provider/provider_interface.h"
 #include "storage/browser/file_system/file_system_context.h"
 #include "storage/browser/file_system/file_system_url.h"
+#include "ui/gfx/geometry/rect.h"
 
 class Profile;
 

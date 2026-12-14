@@ -17,6 +17,7 @@
 #include "chrome/browser/ash/policy/skyvault/policy_utils.h"
 #include "chrome/browser/ui/webui/ash/cloud_upload/cloud_upload_util.h"
 #include "services/network/public/cpp/network_connection_tracker.h"
+#include "ui/gfx/image/image.h"
 
 namespace ash::cloud_upload {
 
