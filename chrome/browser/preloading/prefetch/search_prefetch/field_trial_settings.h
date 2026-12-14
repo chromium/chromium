@@ -111,6 +111,13 @@ BASE_DECLARE_FEATURE(kAutocompleteDictionaryPreload);
 extern const base::FeatureParam<base::TimeDelta>
     kAutocompletePreloadedDictionaryTimeout;
 
+// Default comma-separated list of unsupported search mode query parameters.
+// Entries of the form "key=value1=value2" match when `key` has any of the
+// listed values. Entries without "=" match whenever `key` is present in the
+// query string regardless of value.
+inline constexpr char kDefaultUnsupportedSearchPrefetchModes[] =
+    "udm=50,imgn=1,amc=1,cinpts,aai,nem,vsrid,vsint";
+
 BASE_DECLARE_FEATURE(kSuppressPrefetchForUnsupportedSearchMode);
 extern const base::FeatureParam<std::string> kUnsupportedSearchPrefetchModes;
 

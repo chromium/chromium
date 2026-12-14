@@ -11,6 +11,7 @@
 #include "base/metrics/field_trial_params.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/string_split.h"
+#include "base/strings/string_util.h"
 #include "base/system/sys_info.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
@@ -198,36 +199,54 @@ const base::FeatureParam<base::TimeDelta>
         "autocomplete_preloaded_dictionary_timeout", base::Milliseconds(60000)};
 
 BASE_FEATURE(kSuppressPrefetchForUnsupportedSearchMode,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-// Allows to specify a comma-separated list of unsupported parameters, e.g.
-// "udm=50,param2=value1=value2", in which case both "udm=50" and
-// "param2=value1" and "param2=value2" will be considered as unsupported.
+             base::FEATURE_ENABLED_BY_DEFAULT);
+// Allows to specify a comma-separated list of unsupported parameters. Entries
+// of the form "key=value1=value2" match when `key` has any of the listed values
+// (e.g. "udm=50,param2=value1=value2"), while entries without "=" match
+// whenever `key` is present in the query string regardless of value (e.g.
+// "cinpts").
 const base::FeatureParam<std::string> kUnsupportedSearchPrefetchModes{
     &kSuppressPrefetchForUnsupportedSearchMode,
-    "unsupported_search_prefetch_modes", "udm=50"};
+    "unsupported_search_prefetch_modes",
+    kDefaultUnsupportedSearchPrefetchModes};
 
 bool ShouldSuppressPreloadForUnsupportedModeInternal(
     const GURL& url,
     std::string_view unsupported_modes_param) {
+  if (!url.has_query()) {
+    return false;
+  }
+
   std::vector<std::string_view> unsupported_modes =
       base::SplitStringPiece(unsupported_modes_param, ",",
                              base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY);
-  for (std::string_view unsupported_mode : unsupported_modes) {
-    std::vector<std::string_view> key_values =
-        base::SplitStringPiece(unsupported_mode, "=", base::TRIM_WHITESPACE,
-                               base::SPLIT_WANT_NONEMPTY);
-    CHECK(!key_values.empty());
+  if (unsupported_modes.empty()) {
+    return false;
+  }
 
-    std::string_view key = key_values[0];
-    std::string value;
-    if (!net::GetValueForKeyInQuery(url, key, &value)) {
-      continue;
-    }
+  for (net::QueryIterator it(url); !it.IsAtEnd(); it.Advance()) {
+    std::string_view query_key = it.GetKey();
+    for (std::string_view unsupported_mode : unsupported_modes) {
+      size_t eq_pos = unsupported_mode.find('=');
+      if (eq_pos == std::string_view::npos) {
+        if (query_key == unsupported_mode) {
+          return true;
+        }
+        continue;
+      }
 
-    base::span<std::string_view> unsupported_values =
-        base::span(key_values).subspan(1u);
-    if (std::ranges::contains(unsupported_values, value)) {
-      return true;
+      std::string_view key = base::TrimWhitespaceASCII(
+          unsupported_mode.substr(0, eq_pos), base::TRIM_ALL);
+      if (key.empty() || query_key != key) {
+        continue;
+      }
+
+      std::vector<std::string_view> unsupported_values = base::SplitStringPiece(
+          unsupported_mode.substr(eq_pos + 1), "=", base::TRIM_WHITESPACE,
+          base::SPLIT_WANT_NONEMPTY);
+      if (std::ranges::contains(unsupported_values, it.GetUnescapedValue())) {
+        return true;
+      }
     }
   }
 

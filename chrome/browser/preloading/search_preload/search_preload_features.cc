@@ -117,11 +117,12 @@ bool IsDsePreload2AheadOfImminentNavigationEnabled() {
 
 BASE_FEATURE(kDsePreload2SuppressForUnsupportedSearchMode,
              "kDsePreload2SuppressForUnsupportedSearchMode",
-             base::FEATURE_DISABLED_BY_DEFAULT);
+             base::FEATURE_ENABLED_BY_DEFAULT);
 
 const base::FeatureParam<std::string> kDsePreload2UnsupportedSearchModes{
     &kDsePreload2SuppressForUnsupportedSearchMode,
-    "unsupported_search_prefetch_modes", "udm=50"};
+    "unsupported_search_prefetch_modes",
+    kDefaultUnsupportedSearchPrefetchModes};
 
 bool ShouldDsePreload2SuppressForUnsupportedMode(
     const AutocompleteMatch& match) {
@@ -132,6 +133,16 @@ bool ShouldDsePreload2SuppressForUnsupportedMode(
 
   return ShouldSuppressPreloadForUnsupportedModeInternal(
       match, kDsePreload2UnsupportedSearchModes.Get());
+}
+
+bool ShouldDsePreload2SuppressForUnsupportedMode(const GURL& url) {
+  if (!base::FeatureList::IsEnabled(
+          kDsePreload2SuppressForUnsupportedSearchMode)) {
+    return false;
+  }
+
+  return ShouldSuppressPreloadForUnsupportedModeInternal(
+      url, kDsePreload2UnsupportedSearchModes.Get());
 }
 
 }  // namespace features

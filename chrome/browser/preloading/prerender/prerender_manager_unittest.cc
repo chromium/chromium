@@ -1171,4 +1171,73 @@ TEST_F(PrerenderManagerPrewarmWithDsePreload2Test,
                                      1);
 }
 
+TEST_F(PrerenderManagerTest, SearchPrerenderDoesNotMatchUnsupportedModes) {
+  GURL prerendering_url = GetSearchSuggestionUrl("pre", "prerender");
+  GURL canonical_url = GetCanonicalSearchUrl(prerendering_url);
+  content::test::PrerenderHostRegistryObserver registry_observer(
+      *GetActiveWebContents());
+  prerender_manager()->StartPrerenderSearchResult(
+      canonical_url, prerendering_url, /*attempt=*/nullptr);
+  registry_observer.WaitForTrigger(prerendering_url);
+
+  content::PrerenderHostId prerender_host_id =
+      prerender_helper().GetHostForUrl(prerendering_url);
+  ASSERT_TRUE(prerender_host_id);
+
+  // Conventional search URL for the same query still matches.
+  EXPECT_EQ(prerender_host_id,
+            prerender_helper().GetHostForUrl(
+                GetSearchSuggestionUrl("prer", "prerender")));
+
+  // SHAQ, multimodal, and AIM SRP navigations must never match the conventional
+  // prerender.
+  for (const std::string& suffix :
+       {"&imgn=1&amc=1", "&amc=1", "&cinpts=encoded_ctx", "&aai=encoded_inputs",
+        "&nem=143", "&vsrid=encoded_req", "&vsint=encoded_int", "&udm=50"}) {
+    GURL unsupported_url = GetUrl("/title1.html?q=prerender&oq=prer" + suffix);
+    EXPECT_FALSE(prerender_helper().GetHostForUrl(unsupported_url)) << suffix;
+  }
+}
+
+TEST_F(PrerenderManagerPrewarmWithDsePreload2Test,
+       SearchPreloadPrerenderDoesNotMatchUnsupportedModes) {
+  const GURL search_suggestion_url = GetSearchSuggestionUrl("ca", "cat");
+  AutocompleteMatch match;
+  match.search_terms_args =
+      std::make_unique<TemplateURLRef::SearchTermsArgs>(u"cat");
+  match.search_terms_args->original_query = u"ca";
+  match.destination_url = search_suggestion_url;
+  match.keyword = u"ca";
+  match.allowed_to_be_default_match = true;
+  match.RecordAdditionalInfo("should_prefetch", "true");
+  match.RecordAdditionalInfo("should_prerender", "true");
+
+  AutocompleteResult autocomplete_result;
+  autocomplete_result.AppendMatches({match});
+
+  auto* search_preload_service = SearchPreloadService::GetForProfile(profile());
+  ASSERT_TRUE(search_preload_service);
+
+  const GURL expected_prerender_url = GetUrl("/title1.html?q=cat");
+  content::test::PrerenderHostRegistryObserver registry_observer(
+      *GetActiveWebContents());
+  search_preload_service->OnAutocompleteResultChanged(
+      /*initiator_web_contents=*/nullptr,
+      /*target_web_contents=*/GetActiveWebContents(), autocomplete_result);
+  registry_observer.WaitForTrigger(expected_prerender_url);
+
+  const content::PrerenderHostId cat_host_id =
+      prerender_helper().GetHostForUrl(expected_prerender_url);
+  ASSERT_TRUE(cat_host_id);
+
+  EXPECT_EQ(cat_host_id, prerender_helper().GetHostForUrl(
+                             GetSearchSuggestionUrl("cat", "cat")));
+  for (const std::string& suffix :
+       {"&imgn=1&amc=1", "&amc=1", "&cinpts=encoded_ctx", "&aai=encoded_inputs",
+        "&nem=143", "&vsrid=encoded_req", "&vsint=encoded_int", "&udm=50"}) {
+    GURL unsupported_url = GetUrl("/title1.html?q=cat&oq=cat" + suffix);
+    EXPECT_FALSE(prerender_helper().GetHostForUrl(unsupported_url)) << suffix;
+  }
+}
+
 }  // namespace

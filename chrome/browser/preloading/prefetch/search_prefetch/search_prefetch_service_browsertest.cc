@@ -5329,3 +5329,93 @@ IN_PROC_BROWSER_TEST_F(SearchPrefetchUnsupportedModeBrowserTest,
           canonical_search_url);
   EXPECT_FALSE(prefetch_status.has_value());
 }
+
+// Verifies that under the default feature configuration, a cached conventional
+// search prefetch is never served to SHAQ, multimodal, or AIM SRP navigations,
+// while still being served to a subsequent conventional SRP navigation.
+IN_PROC_BROWSER_TEST_F(SearchPrefetchServiceEnabledBrowserTest,
+                       CachedPrefetchNotServedToUnsupportedModes) {
+  base::HistogramTester histogram_tester;
+  auto* search_prefetch_service =
+      SearchPrefetchServiceFactory::GetForProfile(browser()->GetProfile());
+  ASSERT_NE(nullptr, search_prefetch_service);
+
+  std::string search_terms = "prefetch_content";
+  auto [prefetch_url, conventional_search_url] =
+      GetSearchPrefetchAndNonPrefetch(search_terms);
+  GURL canonical_search_url = GetCanonicalSearchURL(prefetch_url);
+
+  EXPECT_TRUE(search_prefetch_service->MaybePrefetchURL(prefetch_url,
+                                                        GetWebContents()));
+  WaitUntilStatusChangesTo(canonical_search_url,
+                           SearchPrefetchStatus::kComplete);
+  EXPECT_EQ(1u, search_server_request_count());
+
+  const std::vector<std::string> unsupported_query_suffixes = {
+      "&imgn=1&amc=1", "&cinpts=encoded_ctx&amc=1", "&aai=encoded_inputs",
+      "&nem=143",      "&vsrid=encoded_req",        "&vsint=encoded_int",
+      "&udm=50",
+  };
+  size_t expected_requests = 1u;
+  for (const std::string& suffix : unsupported_query_suffixes) {
+    GURL unsupported_url = GetSearchServerQueryURL(search_terms + suffix);
+    ASSERT_TRUE(content::NavigateToURL(GetWebContents(), unsupported_url));
+    ++expected_requests;
+    EXPECT_EQ(expected_requests, search_server_request_count()) << suffix;
+    EXPECT_EQ(unsupported_url.GetQuery(),
+              search_server_requests().back().GetURL().GetQuery())
+        << suffix;
+    EXPECT_THAT(GetDocumentInnerHTML(), testing::HasSubstr("regular"))
+        << suffix;
+  }
+
+  histogram_tester.ExpectBucketCount(
+      "Omnibox.SearchPrefetch.PrefetchServingReason2",
+      SearchPrefetchServingReason::kNotServedOtherReason,
+      unsupported_query_suffixes.size());
+
+  // The cached conventional prefetch should remain intact and serve a normal
+  // search navigation for the same query.
+  ASSERT_TRUE(
+      content::NavigateToURL(GetWebContents(), conventional_search_url));
+  EXPECT_EQ(expected_requests, search_server_request_count());
+  EXPECT_THAT(GetDocumentInnerHTML(), testing::HasSubstr("prefetch"));
+  histogram_tester.ExpectBucketCount(
+      "Omnibox.SearchPrefetch.PrefetchServingReason2",
+      SearchPrefetchServingReason::kServed, 1);
+
+  // Navigating to an unsupported mode URL with no cached prefetch should log
+  // kNoPrefetch rather than inflating kNotServedOtherReason.
+  GURL uncached_imgn_url =
+      GetSearchServerQueryURL("uncached_query&imgn=1&amc=1");
+  ASSERT_TRUE(content::NavigateToURL(GetWebContents(), uncached_imgn_url));
+  histogram_tester.ExpectBucketCount(
+      "Omnibox.SearchPrefetch.PrefetchServingReason2",
+      SearchPrefetchServingReason::kNoPrefetch, 1);
+  histogram_tester.ExpectBucketCount(
+      "Omnibox.SearchPrefetch.PrefetchServingReason2",
+      SearchPrefetchServingReason::kNotServedOtherReason,
+      unsupported_query_suffixes.size());
+}
+
+// Verifies that disk-cache alias serving also rejects unsupported
+// SHAQ/multimodal/AIM query parameters.
+IN_PROC_BROWSER_TEST_F(SearchPrefetchServiceEnabledBrowserTest,
+                       DiskCacheRejectsUnsupportedModes) {
+  auto* search_prefetch_service =
+      SearchPrefetchServiceFactory::GetForProfile(browser()->GetProfile());
+  ASSERT_NE(nullptr, search_prefetch_service);
+
+  std::string search_terms = "prefetch_content";
+  GURL prefetch_url = GetSearchServerQueryURL(search_terms + "&pf=cs");
+  GURL conventional_url = GetSearchServerQueryURL(search_terms + "&oq=pre");
+  GURL imgn_url = GetSearchServerQueryURL(search_terms + "&imgn=1&amc=1");
+
+  AddCacheEntry(imgn_url, prefetch_url);
+  EXPECT_FALSE(
+      search_prefetch_service->TakePrefetchResponseFromDiskCache(imgn_url));
+
+  AddCacheEntry(conventional_url, prefetch_url);
+  EXPECT_TRUE(search_prefetch_service->TakePrefetchResponseFromDiskCache(
+      conventional_url));
+}

@@ -8,6 +8,7 @@
 #include "base/feature_list.h"
 #include "base/metrics/field_trial_params.h"
 
+class GURL;
 struct AutocompleteMatch;
 
 namespace omnibox::mojom {
@@ -109,6 +110,7 @@ extern const base::FeatureParam<std::string> kDsePreload2UnsupportedSearchModes;
 // Returns true iff preloads should be suppressed for unsupported search modes.
 bool ShouldDsePreload2SuppressForUnsupportedMode(
     const AutocompleteMatch& match);
+bool ShouldDsePreload2SuppressForUnsupportedMode(const GURL& url);
 
 }  // namespace features
 

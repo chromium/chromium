@@ -544,6 +544,9 @@ SearchPrefetchService::TakePrefetchResponseFromDiskCache(
     const GURL& navigation_url) {
   CHECK(!IsNoVarySearchDiskCacheEnabled() ||
         CacheAliasLoaderDryRunModeEnabled());
+  if (ShouldSuppressPrefetchForUnsupportedMode(navigation_url)) {
+    return {};
+  }
   GURL navigation_url_without_ref(net::SimplifyUrlForRequest(navigation_url));
   auto cache_it = prefetch_cache_.find(navigation_url_without_ref);
   if (cache_it == prefetch_cache_.end()) {
@@ -1085,14 +1088,6 @@ SearchPrefetchService::RetrieveSearchTermsInMemoryCache(
     return prefetches_.end();
   }
 
-  if (ShouldSuppressPrefetchForUnsupportedMode(
-          tentative_resource_request.url)) {
-    // Never intercept requests to unsupported search mode.
-    // TODO(lingqi): Add a new serving reason for this case.
-    recorder.reason_ = SearchPrefetchServingReason::kNotServedOtherReason;
-    return prefetches_.end();
-  }
-
   // TODO(https://crbug.com/417978876): figure out the reason why search_terms
   // can be empty when `HasCanonicalPreloadingOmniboxSearchURL` returns true.
   if (search_terms.empty()) {
@@ -1105,6 +1100,14 @@ SearchPrefetchService::RetrieveSearchTermsInMemoryCache(
   // reasons.
   if (iter == prefetches_.end()) {
     recorder.reason_ = SearchPrefetchServingReason::kNoPrefetch;
+    return prefetches_.end();
+  }
+
+  if (ShouldSuppressPrefetchForUnsupportedMode(
+          tentative_resource_request.url)) {
+    // Never intercept requests to unsupported search mode.
+    // TODO(lingqi): Add a new serving reason for this case.
+    recorder.reason_ = SearchPrefetchServingReason::kNotServedOtherReason;
     return prefetches_.end();
   }
 

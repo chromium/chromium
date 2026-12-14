@@ -5,6 +5,7 @@
 #include "chrome/browser/preloading/prefetch/search_prefetch/field_trial_settings.h"
 
 #include "base/test/scoped_feature_list.h"
+#include "chrome/browser/preloading/search_preload/search_preload_features.h"
 #include "components/omnibox/browser/autocomplete_match.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/omnibox_proto/suggest_template_info.pb.h"
@@ -111,4 +112,110 @@ TEST_F(FieldTrialSettingsTest,
       GURL("https://www.google.com/search?q=foo&udm=14");
   EXPECT_FALSE(
       ShouldSuppressPrefetchForUnsupportedMode(normal_match_supported));
+}
+
+TEST_F(FieldTrialSettingsTest,
+       SuppressPrefetchForUnsupportedModeEnabledByDefault) {
+  // Default feature state is enabled and blocks AIM, SHAQ, and multimodal
+  // search mode parameters while leaving conventional SRP URLs unaffected.
+  EXPECT_TRUE(ShouldSuppressPrefetchForUnsupportedMode(
+      GURL("https://www.google.com/search?q=foo&udm=50")));
+  EXPECT_TRUE(ShouldSuppressPrefetchForUnsupportedMode(
+      GURL("https://www.google.com/search?q=foo&imgn=1")));
+  EXPECT_TRUE(ShouldSuppressPrefetchForUnsupportedMode(
+      GURL("https://www.google.com/search?q=foo&imgn=1&amc=1")));
+  EXPECT_TRUE(ShouldSuppressPrefetchForUnsupportedMode(
+      GURL("https://www.google.com/search?q=foo&amc=1")));
+  EXPECT_TRUE(ShouldSuppressPrefetchForUnsupportedMode(
+      GURL("https://www.google.com/search?q=foo&cinpts=eyJ0ZXN0IjoxfQ")));
+  EXPECT_TRUE(ShouldSuppressPrefetchForUnsupportedMode(
+      GURL("https://www.google.com/search?q=foo&aai=eyJ0ZXN0IjoxfQ")));
+  EXPECT_TRUE(ShouldSuppressPrefetchForUnsupportedMode(
+      GURL("https://www.google.com/search?q=foo&nem=143")));
+  EXPECT_TRUE(ShouldSuppressPrefetchForUnsupportedMode(
+      GURL("https://www.google.com/search?q=foo&vsrid=abc123")));
+  EXPECT_TRUE(ShouldSuppressPrefetchForUnsupportedMode(
+      GURL("https://www.google.com/search?q=foo&vsint=xyz789")));
+
+  EXPECT_FALSE(ShouldSuppressPrefetchForUnsupportedMode(
+      GURL("https://www.google.com/search")));
+  EXPECT_FALSE(ShouldSuppressPrefetchForUnsupportedMode(
+      GURL("https://www.google.com/search?q=foo")));
+  EXPECT_FALSE(ShouldSuppressPrefetchForUnsupportedMode(
+      GURL("https://www.google.com/search?q=foo&oq=fo&gs_lcrp=abc")));
+  EXPECT_FALSE(ShouldSuppressPrefetchForUnsupportedMode(
+      GURL("https://www.google.com/search?q=foo&udm=14")));
+  EXPECT_FALSE(ShouldSuppressPrefetchForUnsupportedMode(
+      GURL("https://www.google.com/search?q=foo&imgn=0")));
+  EXPECT_FALSE(ShouldSuppressPrefetchForUnsupportedMode(
+      GURL("https://www.google.com/search?q=foo&amc=0")));
+}
+
+TEST_F(FieldTrialSettingsTest,
+       SuppressPrefetchForUnsupportedModeKeyOnlyParams) {
+  base::test::ScopedFeatureList features;
+  features.InitAndEnableFeatureWithParameters(
+      kSuppressPrefetchForUnsupportedSearchMode,
+      {{"unsupported_search_prefetch_modes", "udm=50,cinpts,aai=foo=bar,nem"}});
+
+  // Presence-only keys match regardless of value (including empty/valueless).
+  EXPECT_TRUE(ShouldSuppressPrefetchForUnsupportedMode(
+      GURL("https://www.google.com/search?q=foo&cinpts=encoded")));
+  EXPECT_TRUE(ShouldSuppressPrefetchForUnsupportedMode(
+      GURL("https://www.google.com/search?q=foo&cinpts=")));
+  EXPECT_TRUE(ShouldSuppressPrefetchForUnsupportedMode(
+      GURL("https://www.google.com/search?q=foo&cinpts")));
+  EXPECT_TRUE(ShouldSuppressPrefetchForUnsupportedMode(
+      GURL("https://www.google.com/search?q=foo&nem=143")));
+  EXPECT_FALSE(ShouldSuppressPrefetchForUnsupportedMode(
+      GURL("https://www.google.com/search?q=foo&cinpts2=1")));
+
+  // Value-matched keys still require an exact value match.
+  EXPECT_TRUE(ShouldSuppressPrefetchForUnsupportedMode(
+      GURL("https://www.google.com/search?q=foo&aai=foo")));
+  EXPECT_TRUE(ShouldSuppressPrefetchForUnsupportedMode(
+      GURL("https://www.google.com/search?q=foo&aai=bar")));
+  EXPECT_FALSE(ShouldSuppressPrefetchForUnsupportedMode(
+      GURL("https://www.google.com/search?q=foo&aai=baz")));
+  EXPECT_FALSE(ShouldSuppressPrefetchForUnsupportedMode(
+      GURL("https://www.google.com/search?q=foo&aai")));
+}
+
+TEST_F(FieldTrialSettingsTest,
+       SuppressPrefetchForUnsupportedModeRepeatedAndMalformedParams) {
+  base::test::ScopedFeatureList features;
+  features.InitAndEnableFeatureWithParameters(
+      kSuppressPrefetchForUnsupportedSearchMode,
+      {{"unsupported_search_prefetch_modes", "udm=,=50,,udm=50,cinpts"}});
+
+  // Malformed "udm=" must not act as key-only and block other udm values.
+  EXPECT_FALSE(ShouldSuppressPrefetchForUnsupportedMode(
+      GURL("https://www.google.com/search?q=foo&udm=14")));
+  EXPECT_TRUE(ShouldSuppressPrefetchForUnsupportedMode(
+      GURL("https://www.google.com/search?q=foo&udm=14&udm=50")));
+  EXPECT_TRUE(ShouldSuppressPrefetchForUnsupportedMode(
+      GURL("https://www.google.com/search?q=foo&cinpts=payload")));
+}
+
+TEST_F(FieldTrialSettingsTest, DsePreload2SuppressForUnsupportedModeByUrl) {
+  EXPECT_TRUE(features::ShouldDsePreload2SuppressForUnsupportedMode(
+      GURL("https://www.google.com/search?q=foo&imgn=1")));
+  EXPECT_TRUE(features::ShouldDsePreload2SuppressForUnsupportedMode(
+      GURL("https://www.google.com/search?q=foo&amc=1")));
+  EXPECT_TRUE(features::ShouldDsePreload2SuppressForUnsupportedMode(
+      GURL("https://www.google.com/search?q=foo&cinpts=payload")));
+  EXPECT_TRUE(features::ShouldDsePreload2SuppressForUnsupportedMode(
+      GURL("https://www.google.com/search?q=foo&aai=payload")));
+  EXPECT_TRUE(features::ShouldDsePreload2SuppressForUnsupportedMode(
+      GURL("https://www.google.com/search?q=foo&nem=143")));
+  EXPECT_TRUE(features::ShouldDsePreload2SuppressForUnsupportedMode(
+      GURL("https://www.google.com/search?q=foo&udm=50")));
+  EXPECT_FALSE(features::ShouldDsePreload2SuppressForUnsupportedMode(
+      GURL("https://www.google.com/search?q=foo")));
+
+  base::test::ScopedFeatureList features;
+  features.InitAndDisableFeature(
+      features::kDsePreload2SuppressForUnsupportedSearchMode);
+  EXPECT_FALSE(features::ShouldDsePreload2SuppressForUnsupportedMode(
+      GURL("https://www.google.com/search?q=foo&imgn=1")));
 }

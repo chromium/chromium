@@ -4,6 +4,8 @@
 
 #include "chrome/browser/preloading/chrome_preloading.h"
 
+#include "chrome/browser/preloading/prefetch/search_prefetch/field_trial_settings.h"
+#include "chrome/browser/preloading/search_preload/search_preload_features.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "components/search_engines/template_url.h"
@@ -64,9 +66,16 @@ bool IsSearchDestinationMatch(const GURL& canonical_preloading_search_url,
   }
 
   GURL canonical_navigation_url;
-  return HasCanonicalPreloadingOmniboxSearchURL(navigation_url, browser_context,
-                                                &canonical_navigation_url) &&
-         (canonical_preloading_search_url == canonical_navigation_url);
+  if (!HasCanonicalPreloadingOmniboxSearchURL(navigation_url, browser_context,
+                                              &canonical_navigation_url) ||
+      canonical_preloading_search_url != canonical_navigation_url) {
+    return false;
+  }
+
+  return !(features::IsDsePreload2Enabled()
+               ? features::ShouldDsePreload2SuppressForUnsupportedMode(
+                     navigation_url)
+               : ShouldSuppressPrefetchForUnsupportedMode(navigation_url));
 }
 
 bool IsSearchDestinationMatchWithWebUrlMatchResult(
