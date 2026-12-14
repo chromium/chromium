@@ -546,6 +546,10 @@ class TestComposeboxQueryControllerBridge
   using ComposeboxQueryControllerBridge::OnGetPageContentFromCache;
   using ComposeboxQueryControllerBridge::StartTabContextUploadFlow;
 
+  void AddPendingTabContextToken(const base::UnguessableToken& token) {
+    pending_tab_context_tokens_.insert(token);
+  }
+
  protected:
   // ComposeboxQueryControllerBridge:
   void NotifyJavaContextUploadStatusChanged(
@@ -596,6 +600,21 @@ class ComposeboxQueryControllerBridgeTabContextTest : public testing::Test {
     return token;
   }
 
+  base::UnguessableToken AddPendingCaptureToken() {
+    base::UnguessableToken token = AddPendingToken();
+    bridge_->AddPendingTabContextToken(token);
+    return token;
+  }
+
+  std::unique_ptr<lens::ContextualInputData> MakeValidTabContextData() {
+    auto data = std::make_unique<lens::ContextualInputData>();
+    data->context_input = std::vector<lens::ContextualInput>();
+    data->context_input->emplace_back(std::vector<uint8_t>{1, 2, 3},
+                                      lens::MimeType::kAnnotatedPageContent);
+    return data;
+  }
+
+  content::BrowserTaskEnvironment task_environment_;
   testing::NiceMock<contextual_search::MockContextualSearchContextController>
       controller_;
   std::unique_ptr<TestComposeboxQueryControllerBridge> bridge_;
@@ -794,6 +813,234 @@ TEST_F(ComposeboxQueryControllerBridgeTabContextTest,
   EXPECT_CALL(controller_, RemoveObserver(testing::_)).Times(0);
   session_handle_ = nullptr;
   bridge_.reset();
+}
+
+TEST_F(ComposeboxQueryControllerBridgeTabContextTest,
+       GetAimUrlDefersUntilTabContextUploadStarts) {
+  base::UnguessableToken token = AddPendingCaptureToken();
+  const GURL kInputUrl("https://www.google.com/search?q=test");
+  const GURL kAimUrl("https://www.google.com/search?q=test&udm=50");
+
+  GURL result_url;
+  EXPECT_CALL(*session_handle_, CreateSearchUrl(testing::_, testing::_))
+      .Times(0);
+  bridge_->GetAimUrlFromInputState(
+      kInputUrl,
+      base::BindLambdaForTesting([&](GURL url) { result_url = url; }));
+  testing::Mock::VerifyAndClearExpectations(session_handle_);
+  EXPECT_TRUE(result_url.is_empty());
+
+  testing::InSequence seq;
+  EXPECT_CALL(*session_handle_,
+              StartTabContextUploadFlow(token, testing::NotNull(), testing::_));
+  EXPECT_CALL(*session_handle_, CreateSearchUrl(testing::_, testing::_))
+      .WillOnce([&](std::unique_ptr<RequestInfo> info,
+                    base::OnceCallback<void(GURL)> callback) {
+        EXPECT_EQ(info->query_text, "test");
+        std::move(callback).Run(kAimUrl);
+      });
+
+  bridge_->StartTabContextUploadFlow(
+      token, std::nullopt,
+      /*was_cached=*/false, base::TimeTicks::Now(), MakeValidTabContextData());
+  task_environment_.RunUntilIdle();
+
+  EXPECT_EQ(result_url, kAimUrl);
+}
+
+TEST_F(ComposeboxQueryControllerBridgeTabContextTest,
+       GetAimUrlResumesAfterValidationFailedTabCapture) {
+  base::UnguessableToken token = AddPendingCaptureToken();
+  const GURL kInputUrl("https://www.google.com/search?q=test");
+  const GURL kAimUrl("https://www.google.com/search?q=test&udm=50");
+
+  GURL result_url;
+  EXPECT_CALL(*session_handle_, CreateSearchUrl(testing::_, testing::_))
+      .Times(0);
+  bridge_->GetAimUrlFromInputState(
+      kInputUrl,
+      base::BindLambdaForTesting([&](GURL url) { result_url = url; }));
+  testing::Mock::VerifyAndClearExpectations(session_handle_);
+
+  EXPECT_CALL(*session_handle_,
+              StartTabContextUploadFlow(testing::_, testing::_, testing::_))
+      .Times(0);
+  EXPECT_CALL(*session_handle_, CreateSearchUrl(testing::_, testing::_))
+      .WillOnce([&](std::unique_ptr<RequestInfo>,
+                    base::OnceCallback<void(GURL)> callback) {
+        std::move(callback).Run(kAimUrl);
+      });
+
+  bridge_->OnGetPageContentFromCache(token, base::TimeTicks::Now(),
+                                     std::nullopt);
+  task_environment_.RunUntilIdle();
+
+  EXPECT_EQ(result_url, kAimUrl);
+}
+
+TEST_F(ComposeboxQueryControllerBridgeTabContextTest,
+       GetAimUrlWaitsForMultiplePendingTabCaptures) {
+  base::UnguessableToken token1 = AddPendingCaptureToken();
+  base::UnguessableToken token2 = AddPendingCaptureToken();
+  const GURL kInputUrl("https://www.google.com/search?q=test");
+  const GURL kAimUrl("https://www.google.com/search?q=test&udm=50");
+
+  GURL result_url;
+  EXPECT_CALL(*session_handle_, CreateSearchUrl(testing::_, testing::_))
+      .Times(0);
+  bridge_->GetAimUrlFromInputState(
+      kInputUrl,
+      base::BindLambdaForTesting([&](GURL url) { result_url = url; }));
+
+  EXPECT_CALL(*session_handle_, StartTabContextUploadFlow(
+                                    token1, testing::NotNull(), testing::_));
+  bridge_->StartTabContextUploadFlow(
+      token1, std::nullopt,
+      /*was_cached=*/false, base::TimeTicks::Now(), MakeValidTabContextData());
+  task_environment_.RunUntilIdle();
+  testing::Mock::VerifyAndClearExpectations(session_handle_);
+  EXPECT_TRUE(result_url.is_empty());
+
+  EXPECT_CALL(*session_handle_, StartTabContextUploadFlow(
+                                    token2, testing::NotNull(), testing::_));
+  EXPECT_CALL(*session_handle_, CreateSearchUrl(testing::_, testing::_))
+      .WillOnce([&](std::unique_ptr<RequestInfo>,
+                    base::OnceCallback<void(GURL)> callback) {
+        std::move(callback).Run(kAimUrl);
+      });
+  bridge_->StartTabContextUploadFlow(
+      token2, std::nullopt,
+      /*was_cached=*/false, base::TimeTicks::Now(), MakeValidTabContextData());
+  task_environment_.RunUntilIdle();
+
+  EXPECT_EQ(result_url, kAimUrl);
+}
+
+TEST_F(ComposeboxQueryControllerBridgeTabContextTest,
+       RemoveAttachmentDrainsPendingTabCaptureAndResumesGetAimUrl) {
+  base::UnguessableToken token = AddPendingCaptureToken();
+  const GURL kInputUrl("https://www.google.com/search?q=test");
+  const GURL kAimUrl("https://www.google.com/search?q=test&udm=50");
+
+  GURL result_url;
+  EXPECT_CALL(*session_handle_, CreateSearchUrl(testing::_, testing::_))
+      .Times(0);
+  bridge_->GetAimUrlFromInputState(
+      kInputUrl,
+      base::BindLambdaForTesting([&](GURL url) { result_url = url; }));
+  testing::Mock::VerifyAndClearExpectations(session_handle_);
+
+  EXPECT_CALL(*session_handle_, CreateSearchUrl(testing::_, testing::_))
+      .WillOnce([&](std::unique_ptr<RequestInfo>,
+                    base::OnceCallback<void(GURL)> callback) {
+        std::move(callback).Run(kAimUrl);
+      });
+
+  bridge_->RemoveAttachment(token.ToString());
+  task_environment_.RunUntilIdle();
+
+  EXPECT_EQ(result_url, kAimUrl);
+}
+
+TEST_F(
+    ComposeboxQueryControllerBridgeTabContextTest,
+    RemoveAttachmentFollowedByNotifySessionAbandonedCancelsDeferredGetAimUrl) {
+  base::UnguessableToken token = AddPendingCaptureToken();
+  const GURL kInputUrl("https://www.google.com/search?q=test");
+
+  int callback_count = 0;
+  GURL result_url("https://placeholder.invalid/");
+  EXPECT_CALL(*session_handle_, CreateSearchUrl(testing::_, testing::_))
+      .Times(0);
+  bridge_->GetAimUrlFromInputState(kInputUrl,
+                                   base::BindLambdaForTesting([&](GURL url) {
+                                     ++callback_count;
+                                     result_url = std::move(url);
+                                   }));
+
+  // Mirrors FuseboxAttachmentModelList.remove() / clear() removing the last
+  // attachment and immediately calling NotifySessionAbandoned().
+  bridge_->RemoveAttachment(token.ToString());
+  bridge_->NotifySessionAbandoned();
+  EXPECT_EQ(callback_count, 0);
+  task_environment_.RunUntilIdle();
+
+  EXPECT_EQ(callback_count, 1);
+  EXPECT_TRUE(result_url.is_empty());
+}
+
+TEST_F(ComposeboxQueryControllerBridgeTabContextTest,
+       NotifySessionAbandonedCancelsDeferredGetAimUrl) {
+  base::UnguessableToken token = AddPendingCaptureToken();
+  const GURL kInputUrl("https://www.google.com/search?q=test");
+
+  int callback_count = 0;
+  GURL result_url("https://placeholder.invalid/");
+  EXPECT_CALL(*session_handle_, CreateSearchUrl(testing::_, testing::_))
+      .Times(0);
+  bridge_->GetAimUrlFromInputState(kInputUrl,
+                                   base::BindLambdaForTesting([&](GURL url) {
+                                     ++callback_count;
+                                     result_url = std::move(url);
+                                   }));
+
+  bridge_->NotifySessionAbandoned();
+  EXPECT_EQ(callback_count, 0);
+  bridge_->StartTabContextUploadFlow(
+      token, std::nullopt,
+      /*was_cached=*/false, base::TimeTicks::Now(), MakeValidTabContextData());
+  task_environment_.RunUntilIdle();
+
+  EXPECT_EQ(callback_count, 1);
+  EXPECT_TRUE(result_url.is_empty());
+}
+
+TEST_F(ComposeboxQueryControllerBridgeTabContextTest,
+       InterveningGetAimUrlSupersedesQueuedResumption) {
+  base::UnguessableToken token = AddPendingCaptureToken();
+  const GURL kFirstUrl("https://www.google.com/search?q=first");
+  const GURL kSecondUrl("https://www.google.com/search?q=second");
+  const GURL kSecondAimUrl("https://www.google.com/search?q=second&udm=50");
+
+  int first_callback_count = 0;
+  GURL first_result("https://placeholder.invalid/");
+  bridge_->GetAimUrlFromInputState(kFirstUrl,
+                                   base::BindLambdaForTesting([&](GURL url) {
+                                     ++first_callback_count;
+                                     first_result = std::move(url);
+                                   }));
+
+  // Finishes capture and posts `RunPendingSearchUrlRequest()` without running
+  // it yet.
+  EXPECT_CALL(*session_handle_,
+              StartTabContextUploadFlow(token, testing::NotNull(), testing::_));
+  bridge_->StartTabContextUploadFlow(
+      token, std::nullopt,
+      /*was_cached=*/false, base::TimeTicks::Now(), MakeValidTabContextData());
+
+  // An intervening request arrives before the posted resumption task runs.
+  // Only the second request should invoke `CreateSearchUrl()`, and the first
+  // callback should resolve with an empty GURL.
+  int second_callback_count = 0;
+  GURL second_result;
+  EXPECT_CALL(*session_handle_, CreateSearchUrl(testing::_, testing::_))
+      .WillOnce([&](std::unique_ptr<RequestInfo> info,
+                    base::OnceCallback<void(GURL)> callback) {
+        EXPECT_EQ(info->query_text, "second");
+        std::move(callback).Run(kSecondAimUrl);
+      });
+  bridge_->GetAimUrlFromInputState(kSecondUrl,
+                                   base::BindLambdaForTesting([&](GURL url) {
+                                     ++second_callback_count;
+                                     second_result = std::move(url);
+                                   }));
+
+  task_environment_.RunUntilIdle();
+
+  EXPECT_EQ(first_callback_count, 1);
+  EXPECT_TRUE(first_result.is_empty());
+  EXPECT_EQ(second_callback_count, 1);
+  EXPECT_EQ(second_result, kSecondAimUrl);
 }
 
 }  // namespace

@@ -39,6 +39,7 @@ import org.chromium.base.UserDataHost;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.contextual_tasks.ContextualTasksUtils;
 import org.chromium.chrome.browser.contextual_tasks.ContextualTasksUtilsJni;
@@ -201,8 +202,10 @@ public class OmniboxActionDelegateImplUnitTest {
     }
 
     @Test
+    @EnableFeatures(ChromeFeatureList.LENS_OVERLAY_ANDROID)
     public void openLensOverlay() {
         ContextualTasksUtilsJni.setInstanceForTesting(mContextualTasksUtilsJni);
+        doReturn(mWebContents).when(mTab).getWebContents();
         // Provide a UserDataHost to prevent LensOverlayCoordinator from crashing on
         // getOrCreateForTab.
         UserDataHost userDataHost = new UserDataHost();
@@ -211,6 +214,24 @@ public class OmniboxActionDelegateImplUnitTest {
         mDelegate.openLensOverlay();
         verify(mLensOverlayCoordinator).start(LensOverlayInvocationSource.OMNIBOX_PAGE_ACTION);
         verify(mContextualTasksUtilsJni, never()).openAskGoogleAboutThisPage(any(), anyInt());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.LENS_OVERLAY_ANDROID)
+    public void openLensOverlay_noOpWithoutWebContents() {
+        doReturn(null).when(mTab).getWebContents();
+        mDelegate.openLensOverlay();
+        verify(mTab, never()).getUserDataHost();
+        verify(mLensOverlayCoordinator, never()).start(anyInt());
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.LENS_OVERLAY_ANDROID)
+    public void openLensOverlay_noOpWhenLensOverlayDisabled() {
+        doReturn(mWebContents).when(mTab).getWebContents();
+        mDelegate.openLensOverlay();
+        verify(mTab, never()).getUserDataHost();
+        verify(mLensOverlayCoordinator, never()).start(anyInt());
     }
 
     @Test

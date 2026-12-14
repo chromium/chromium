@@ -75,6 +75,9 @@ public class OmniboxFeatures {
     // Minimum number of characters required to trigger rich inline autocomplete.
     private static final int DEFAULT_RICH_INLINE_MIN_CHAR = 3;
 
+    private static final String MOBILE_CONTEXTUAL_SUGGESTIONS_ARM_PARAM = "arm";
+    private static final String MOBILE_CONTEXTUAL_SUGGESTIONS_MVT_ABLATION_ARM = "mvt_ablation";
+
     // Autopopulated list of Omnibox cached feature flags.
     // Each flag created via newFlag() will be automatically added to this list.
     private static final List<CachedFlag> sCachedFlags = new ArrayList<>();
@@ -435,7 +438,18 @@ public class OmniboxFeatures {
 
     /** Returns whether mobile contextual suggestions are fulfilled in AI Mode in the Omnibox. */
     public static boolean isMobileContextualSuggestionsEnabled() {
-        return !OmniboxCapabilities.isDesktopPlatform() && sMobileContextualSuggestions.isEnabled();
+        if (OmniboxCapabilities.isDesktopPlatform()
+                || !OmniboxCapabilities.isFuseboxSupportedDeviceType()
+                || !sOmniboxMultimodalInput.isEnabled()
+                || !sMobileContextualSuggestions.isEnabled()) {
+            return false;
+        }
+        String arm =
+                OmniboxFeatureMap.getInstance()
+                        .getFieldTrialParamByFeature(
+                                OmniboxFeatureList.MOBILE_CONTEXTUAL_SUGGESTIONS,
+                                MOBILE_CONTEXTUAL_SUGGESTIONS_ARM_PARAM);
+        return !MOBILE_CONTEXTUAL_SUGGESTIONS_MVT_ABLATION_ARM.equals(arm);
     }
 
     /** Returns whether the AI Mode button stays visible in AI Mode and doubles as send button. */

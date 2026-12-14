@@ -163,6 +163,10 @@ public class OmniboxActionDelegateImpl implements OmniboxActionDelegate {
                     tab, LensOverlayInvocationSource.OMNIBOX_PAGE_ACTION);
             return;
         }
+        if (tab.getWebContents() == null
+                || !ChromeFeatureList.isEnabled(ChromeFeatureList.LENS_OVERLAY_ANDROID)) {
+            return;
+        }
         LensOverlayCoordinator.getOrCreateForTab(tab)
                 .start(LensOverlayInvocationSource.OMNIBOX_PAGE_ACTION);
     }

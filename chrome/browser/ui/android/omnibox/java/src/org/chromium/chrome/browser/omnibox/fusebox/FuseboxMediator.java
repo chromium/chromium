@@ -981,7 +981,25 @@ class FuseboxMediator implements BackPressHandler {
     }
 
     private void onAddCurrentTab(Tab tab) {
-        addTabAttachment(tab, FuseboxAttachmentButtonType.CURRENT_TAB);
+        addPopupTabAttachment(tab, FuseboxAttachmentButtonType.CURRENT_TAB);
+    }
+
+    /**
+     * Attaches the current active tab to the current Fusebox session and activates AI Mode.
+     *
+     * @return Whether the current tab is attached to the active session.
+     */
+    boolean attachCurrentTab() {
+        if (!isInInputSession()) return false;
+        TabModelSelector tabModelSelector = mTabModelSelectorSupplier.get();
+        Tab currentTab = tabModelSelector != null ? tabModelSelector.getCurrentTab() : null;
+        if (currentTab == null
+                || !FuseboxTabUtils.isTabEligibleForAttachment(currentTab)
+                || !FuseboxTabUtils.isTabActive(currentTab)) {
+            return false;
+        }
+        addTabAttachment(currentTab, FuseboxAttachmentButtonType.CURRENT_TAB);
+        return isInInputSession() && mModelList.getAttachedTabIds().contains(currentTab.getId());
     }
 
     private void updateModelForRecentTabs() {
@@ -1024,30 +1042,39 @@ class FuseboxMediator implements BackPressHandler {
     }
 
     private void onAddRecentTab(Tab tab) {
-        addTabAttachment(tab, FuseboxAttachmentButtonType.RECENT_TAB);
+        addPopupTabAttachment(tab, FuseboxAttachmentButtonType.RECENT_TAB);
+    }
+
+    private void addPopupTabAttachment(Tab tab, @FuseboxAttachmentButtonType int source) {
+        if (!isInInputSession()) return;
+        mMetrics.notifyAttachmentButtonUsed(source, mInput.getRawPageClassification());
+        mPopupItemSelected = true;
+        addTabAttachment(tab, source);
     }
 
     private void addTabAttachment(Tab tab, @FuseboxAttachmentButtonType int source) {
         if (!isInInputSession()) return;
-        mMetrics.notifyAttachmentButtonUsed(source, mInput.getRawPageClassification());
-        mPopupItemSelected = true;
-        maybeActivateAiMode(AiModeActivationSource.IMPLICIT);
         // Handle sessions where the popup does not imply Omnibox focus (NTP plus menu): hiding
         // the popup completes the interaction, and LocationBarMediator may end the input session
         // synchronously in response.
-        if (!isInInputSession()) return;
+        if (!hidePopup()) return;
 
         if (!FuseboxTabUtils.hasLoadedContent(tab)) {
             TabLoadingService.getInstance().queueLoadIfNeeded(tab);
         }
 
         Set<Integer> currentAttachedIds = mModelList.getAttachedTabIds();
-        if (currentAttachedIds.contains(tab.getId())) return;
+        if (currentAttachedIds.contains(tab.getId())) {
+            maybeActivateAiMode(AiModeActivationSource.IMPLICIT);
+            return;
+        }
         var attachment =
                 FuseboxAttachment.forTab(
                         tab, isCurrentTab(tab), source, /* isSuggestedTab= */ false);
 
-        mModelList.add(attachment);
+        if (mModelList.add(attachment)) {
+            maybeActivateAiMode(AiModeActivationSource.IMPLICIT);
+        }
     }
 
     private boolean hasUserAddedAttachments() {

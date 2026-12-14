@@ -63,6 +63,7 @@ import org.robolectric.shadows.ShadowLooper;
 import org.chromium.base.Callback;
 import org.chromium.base.FeatureOverrides;
 import org.chromium.base.Promise;
+import org.chromium.base.TimeUtils;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
@@ -4860,5 +4861,80 @@ public class FuseboxMediatorUnitTest {
         mModel.get(FuseboxProperties.REQUEST_TYPE_BUTTON_CLICKED).run();
 
         assertEquals(AutocompleteRequestType.SEARCH, mInput.getRequestType());
+    }
+
+    @Test
+    public void attachCurrentTab_attachesEligibleTabWithoutPopupMetrics() {
+        doReturn(mTab1).when(mTabModelSelector).getCurrentTab();
+        doReturn(1).when(mTab1).getId();
+        doReturn("Title1").when(mTab1).getTitle();
+        doReturn(new GURL("https://www.google.com")).when(mTab1).getUrl();
+        doReturn(true).when(mTab1).isInitialized();
+        doReturn(mWebContents).when(mTab1).getWebContents();
+        doReturn(mRenderWidgetHostView).when(mWebContents).getRenderWidgetHostView();
+
+        var histogramWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords("Omnibox.MobileFusebox.AttachmentButtonUsed")
+                        .build();
+
+        assertTrue(mMediator.attachCurrentTab());
+        assertEquals(AutocompleteRequestType.AI_MODE, mInput.getRequestType());
+        assertTrue(mAttachments.getAttachedTabIds().contains(1));
+        assertFalse(mMediator.wasPopupItemSelected());
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
+    public void attachCurrentTab_ineligibleTabReturnsFalse() {
+        doReturn(mTab1).when(mTabModelSelector).getCurrentTab();
+        doReturn(JUnitTestGURLs.NTP_URL).when(mTab1).getUrl();
+
+        assertFalse(mMediator.attachCurrentTab());
+        assertEquals(AutocompleteRequestType.SEARCH, mInput.getRequestType());
+        assertTrue(mAttachments.isEmpty());
+    }
+
+    @Test
+    public void attachCurrentTab_noInputSessionReturnsFalse() {
+        mMediator.endInput();
+
+        assertFalse(mMediator.attachCurrentTab());
+    }
+
+    @Test
+    public void attachCurrentTab_attachmentLimitReachedDoesNotActivateAiMode() {
+        doReturn("token").when(mComposeboxQueryControllerBridge).addFile(any(), any(), any());
+        for (int i = 0; i < FuseboxAttachmentModelList.MAX_ATTACHMENTS; i++) {
+            assertTrue(
+                    mAttachments.addFile(
+                            FuseboxAttachment.forImage(
+                                    /* thumbnail= */ null,
+                                    "image_" + i,
+                                    "image/png",
+                                    TimeUtils.elapsedRealtimeMillis(),
+                                    FuseboxAttachmentButtonType.CAMERA),
+                            new byte[] {1}));
+        }
+        assertEquals(0, mAttachments.getRemainingAttachments());
+        assertEquals(AutocompleteRequestType.SEARCH, mInput.getRequestType());
+
+        doReturn(mTab1).when(mTabModelSelector).getCurrentTab();
+        doReturn(1).when(mTab1).getId();
+        doReturn("Title1").when(mTab1).getTitle();
+        doReturn(new GURL("https://www.google.com")).when(mTab1).getUrl();
+        doReturn(true).when(mTab1).isInitialized();
+        doReturn(mWebContents).when(mTab1).getWebContents();
+        doReturn(mRenderWidgetHostView).when(mWebContents).getRenderWidgetHostView();
+
+        var histogramWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords("Omnibox.MobileFusebox.AiModeActivationSource")
+                        .build();
+
+        assertFalse(mMediator.attachCurrentTab());
+        assertEquals(AutocompleteRequestType.SEARCH, mInput.getRequestType());
+        assertFalse(mAttachments.getAttachedTabIds().contains(1));
+        histogramWatcher.assertExpected();
     }
 }

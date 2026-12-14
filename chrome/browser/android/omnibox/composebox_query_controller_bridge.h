@@ -8,13 +8,16 @@
 #include <jni.h>
 
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "base/android/jni_string.h"
 #include "base/callback_list.h"
-#include "base/functional/callback_forward.h"
+#include "base/containers/flat_set.h"
+#include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
+#include "base/unguessable_token.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_composebox_handler_interface.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/contextual_search/contextual_search_context_controller.h"
@@ -25,6 +28,7 @@
 #include "components/lens/proto/server/lens_overlay_response.pb.h"
 #include "components/omnibox/common/input_state.h"
 #include "third_party/jni_zero/jni_zero.h"
+#include "url/gurl.h"
 
 namespace content {
 class WebContents;
@@ -39,7 +43,6 @@ class PageContext;
 }  // namespace optimization_guide::proto
 
 class Profile;
-class GURL;
 
 class ComposeboxQueryControllerBridge
     : public ComposeboxQueryController::ContextUploadStatusObserver,
@@ -190,6 +193,10 @@ class ComposeboxQueryControllerBridge
       bool was_cached,
       base::TimeTicks start_time,
       std::unique_ptr<lens::ContextualInputData> page_content_data);
+  // Marks `context_token` as finished capturing and posts resumption of any
+  // deferred search URL request when no captures remain.
+  void OnTabContextCaptureFinished(const base::UnguessableToken& context_token);
+  void RunPendingSearchUrlRequest();
   void OnInputStateChanged(const contextual_search::InputState& state);
   // Refreshes `input_state_model_` identity state, config, and server SRP input
   // mode when AIM eligibility changes.
@@ -216,6 +223,18 @@ class ComposeboxQueryControllerBridge
   base::CallbackListSubscription input_state_subscription_;
   base::CallbackListSubscription aim_eligibility_subscription_;
   std::unique_ptr<contextual_tasks::QueryContextualizer> query_contextualizer_;
+  struct PendingSearchUrlRequest {
+    PendingSearchUrlRequest(GURL url, base::OnceCallback<void(GURL)> callback);
+    PendingSearchUrlRequest(PendingSearchUrlRequest&&) noexcept;
+    PendingSearchUrlRequest& operator=(PendingSearchUrlRequest&&) noexcept;
+    ~PendingSearchUrlRequest();
+
+    GURL url;
+    base::OnceCallback<void(GURL)> callback;
+  };
+
+  base::flat_set<base::UnguessableToken> pending_tab_context_tokens_;
+  std::optional<PendingSearchUrlRequest> pending_search_url_request_;
   base::android::ScopedJavaGlobalRef<jobject> java_obj_;
   base::WeakPtrFactory<ComposeboxQueryControllerBridge> weak_ptr_factory_{this};
 };

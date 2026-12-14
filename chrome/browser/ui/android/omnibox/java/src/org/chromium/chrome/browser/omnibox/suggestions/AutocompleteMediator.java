@@ -59,6 +59,7 @@ import org.chromium.chrome.browser.omnibox.suggestions.SelectionController.Trave
 import org.chromium.chrome.browser.omnibox.suggestions.SuggestionCommonProperties.RoundSides;
 import org.chromium.chrome.browser.omnibox.suggestions.action.OmniboxActionDelegateImpl;
 import org.chromium.chrome.browser.omnibox.suggestions.action.OmniboxActionFactory;
+import org.chromium.chrome.browser.omnibox.suggestions.action.OmniboxContextualSearchFulfillmentAction;
 import org.chromium.chrome.browser.omnibox.suggestions.basic.BasicSuggestionProcessor.BookmarkState;
 import org.chromium.chrome.browser.omnibox.voice.VoiceRecognitionIntentHandler;
 import org.chromium.chrome.browser.preloading.PreloadingFeatureMap;
@@ -93,6 +94,7 @@ import org.chromium.components.omnibox.OmniboxSuggestionType;
 import org.chromium.components.omnibox.PageClassificationUtils;
 import org.chromium.components.omnibox.ToolModeUtils;
 import org.chromium.components.omnibox.action.OmniboxAction;
+import org.chromium.components.omnibox.action.OmniboxActionId;
 import org.chromium.components.search_engines.StarterPackId;
 import org.chromium.components.search_engines.TemplateUrl;
 import org.chromium.components.search_engines.TemplateUrlService;
@@ -173,6 +175,7 @@ class AutocompleteMediator
     private final OmniboxSuggestionsDropdownEmbedder mEmbedder;
     private @Nullable AutocompleteInput mAutocompleteInput;
     private @Nullable FuseboxSessionState mSessionState;
+    private int mAdjustGurlGeneration;
     private @Nullable FuseboxAttachmentModelList mFuseboxAttachmentModelList;
     private final LocationBarEmbedderUiOverrides mUiOverrides;
     private final SettableNonNullObservableSupplier<Integer> mRoundSidesSupplier =
@@ -621,6 +624,7 @@ class AutocompleteMediator
         setAutocompleteInput(null);
         setAutocompleteController(null);
 
+        ++mAdjustGurlGeneration;
         mSessionState = null;
         setFuseboxAttachmentModelList(null);
     }
@@ -793,8 +797,12 @@ class AutocompleteMediator
             AutocompleteMatch suggestion, int matchIndex, GURL url, int modifiers) {
         if (!isInInputSession()) return;
 
-        if (suggestion.getTakeoverAction() != null) {
-            onOmniboxActionClicked(suggestion, suggestion.getTakeoverAction(), matchIndex);
+        OmniboxAction takeoverAction = suggestion.getTakeoverAction();
+        if (takeoverAction != null) {
+            if (!maybeFulfillContextualSuggestionInAiMode(
+                    suggestion, takeoverAction, matchIndex, url)) {
+                onOmniboxActionClicked(suggestion, takeoverAction, matchIndex);
+            }
             return;
         }
 
@@ -874,9 +882,65 @@ class AutocompleteMediator
     public void onOmniboxActionClicked(
             AutocompleteMatch suggestion, OmniboxAction action, int position) {
         recordMetrics(suggestion, action, position, action.disposition);
+        if (action.actionId == OmniboxActionId.CONTEXTUAL_SEARCH_OPEN_LENS
+                && isContextualFulfillmentInAiModeEnabled()
+                && mFuseboxCoordinator.attachCurrentTab()) {
+            return;
+        }
         if (action.execute(mOmniboxActionDelegate)) {
             finishInteraction();
         }
+    }
+
+    @EnsuresNonNullIf(
+            value = {"mAutocompleteInput", "mSessionState", "mAutocomplete"},
+            result = true)
+    private boolean isContextualFulfillmentInAiModeEnabled() {
+        return isInInputSession() && OmniboxFeatures.isMobileContextualSuggestionsEnabled();
+    }
+
+    private boolean maybeFulfillContextualSuggestionInAiMode(
+            AutocompleteMatch suggestion, OmniboxAction action, int matchIndex, GURL url) {
+        if (action.actionId != OmniboxActionId.CONTEXTUAL_SEARCH_FULFILLMENT
+                || !isContextualFulfillmentInAiModeEnabled()) {
+            return false;
+        }
+
+        recordMetrics(suggestion, action, matchIndex, action.disposition);
+        if (!mFuseboxCoordinator.attachCurrentTab()) {
+            if (action.execute(mOmniboxActionDelegate)) {
+                finishInteraction();
+            }
+            return true;
+        }
+
+        FuseboxSessionState sessionState = mSessionState;
+        boolean openInNewTab = shouldOpenAimRequestInNewTab();
+        int transition = suggestion.getTransition();
+        long inputStart = mLastActionUpTimestamp;
+        GURL fulfillmentUrl =
+                action instanceof OmniboxContextualSearchFulfillmentAction fulfillmentAction
+                                && !GURL.isEmptyOrInvalid(fulfillmentAction.fulfillmentUrl)
+                        ? fulfillmentAction.fulfillmentUrl
+                        : url;
+        adjustGurlForRequestType(
+                fulfillmentUrl,
+                finalUrl -> {
+                    if (mSessionState != sessionState) return;
+                    if (GURL.isEmptyOrInvalid(finalUrl)) {
+                        mOmniboxActionDelegate.issueContextualSearchQuery(fulfillmentUrl);
+                        finishInteraction();
+                        return;
+                    }
+                    mOmniboxFocusResultedInNavigation = true;
+                    mDelegate.loadUrl(
+                            new OmniboxLoadUrlParams.Builder(finalUrl.getSpec(), transition)
+                                    .setInputStartTimestamp(inputStart)
+                                    .setOpenInNewTab(openInNewTab)
+                                    .build());
+                    mHandler.post(this::finishInteraction);
+                });
+        return true;
     }
 
     private String stripKeywordIfNecessary(String text) {
@@ -1853,8 +1917,6 @@ class AutocompleteMediator
                     System.currentTimeMillis()
                             - assumeNonNull(mAutocompleteInput).getUrlFocusTime());
 
-            mOmniboxFocusResultedInNavigation = true;
-
             // Check the match URL before updateSuggestionUrlIfNeeded() rewrites it.
             final boolean urlTypedWithHttpScheme =
                     isTypedExplicitHttpUrl(suggestion, url, inputText);
@@ -1883,8 +1945,13 @@ class AutocompleteMediator
             }
 
             final int finalTransition = transition;
+            FuseboxSessionState sessionState = mSessionState;
             Callback<GURL> onUrlReady =
                     (finalUrl) -> {
+                        if (mSessionState != sessionState || GURL.isEmptyOrInvalid(finalUrl)) {
+                            return;
+                        }
+                        mOmniboxFocusResultedInNavigation = true;
                         finishLoadUrlForOmniboxMatch(
                                 suggestion,
                                 finalUrl,
@@ -1905,9 +1972,11 @@ class AutocompleteMediator
             boolean openInNewTab,
             boolean openInNewWindow,
             boolean openInBackground) {
-        mOmniboxFocusResultedInNavigation = true;
+        @Nullable FuseboxSessionState sessionState = mSessionState;
         Callback<GURL> onUrlReady =
                 (finalUrl) -> {
+                    if (mSessionState != sessionState || GURL.isEmptyOrInvalid(finalUrl)) return;
+                    mOmniboxFocusResultedInNavigation = true;
                     mDelegate.loadUrl(
                             new OmniboxLoadUrlParams.Builder(
                                             finalUrl.getSpec(), PageTransition.TYPED)
@@ -1930,6 +1999,7 @@ class AutocompleteMediator
      */
     @VisibleForTesting
     /* package */ void adjustGurlForRequestType(GURL url, Callback<GURL> callback) {
+        int generation = ++mAdjustGurlGeneration;
         if (!isInInputSession()) {
             callback.onResult(url);
             return;
@@ -1944,7 +2014,12 @@ class AutocompleteMediator
             return;
         }
 
-        bridge.getAimUrlFromInputState(url, callback);
+        bridge.getAimUrlFromInputState(
+                url,
+                finalUrl -> {
+                    if (mAdjustGurlGeneration != generation) return;
+                    callback.onResult(finalUrl);
+                });
     }
 
     private void finishLoadUrlForOmniboxMatch(
@@ -2061,8 +2136,14 @@ class AutocompleteMediator
                                 .getUrlForVoiceSearchQuery(query);
         if (GURL.isEmptyOrInvalid(url)) return;
 
+        @Nullable FuseboxSessionState sessionState = mSessionState;
         boolean openInNewTab = shouldOpenAimRequestInNewTab();
-        adjustGurlForRequestType(url, finalUrl -> finishLoadUrlFromVoice(finalUrl, openInNewTab));
+        adjustGurlForRequestType(
+                url,
+                finalUrl -> {
+                    if (mSessionState != sessionState || GURL.isEmptyOrInvalid(finalUrl)) return;
+                    finishLoadUrlFromVoice(finalUrl, openInNewTab);
+                });
     }
 
     private void finishLoadUrlFromVoice(GURL url, boolean openInNewTab) {

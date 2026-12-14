@@ -549,6 +549,15 @@ public class FuseboxCoordinator implements TemplateUrlServiceObserver {
     }
 
     /**
+     * Attaches the current active tab to the current Fusebox session and activates AI Mode.
+     *
+     * @return Whether the current tab is attached to the active session.
+     */
+    public boolean attachCurrentTab() {
+        return mMediator != null && mMediator.attachCurrentTab();
+    }
+
+    /**
      * Registers a callback notified when the compactness of the fusebox changes. This callback will
      * only fire if the compact mode variant is enabled and the compactness state changes.
      */

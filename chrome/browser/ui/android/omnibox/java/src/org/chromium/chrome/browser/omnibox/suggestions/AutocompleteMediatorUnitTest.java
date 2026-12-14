@@ -12,6 +12,7 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
@@ -93,6 +94,8 @@ import org.chromium.chrome.browser.omnibox.suggestions.SuggestionCommonPropertie
 import org.chromium.chrome.browser.omnibox.suggestions.action.OmniboxActionDelegateImpl;
 import org.chromium.chrome.browser.omnibox.suggestions.action.OmniboxActionFactory;
 import org.chromium.chrome.browser.omnibox.suggestions.action.OmniboxActionInSuggest;
+import org.chromium.chrome.browser.omnibox.suggestions.action.OmniboxContextualSearchFulfillmentAction;
+import org.chromium.chrome.browser.omnibox.suggestions.action.OmniboxLensOverlayAction;
 import org.chromium.chrome.browser.omnibox.suggestions.action.OmniboxPedal;
 import org.chromium.chrome.browser.omnibox.suggestions.action.SiteSearchAction;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
@@ -3815,7 +3818,9 @@ public class AutocompleteMediatorUnitTest {
         mMediator.adjustGurlForRequestType(JUnitTestGURLs.BLUE_1, mGurlCallback);
 
         verify(mComposeboxQueryControllerBridge)
-                .getAimUrlFromInputState(eq(JUnitTestGURLs.BLUE_1), eq(mGurlCallback));
+                .getAimUrlFromInputState(eq(JUnitTestGURLs.BLUE_1), mUrlCallbackCaptor.capture());
+        mUrlCallbackCaptor.getValue().onResult(JUnitTestGURLs.BLUE_2);
+        verify(mGurlCallback).onResult(JUnitTestGURLs.BLUE_2);
     }
 
     @Test
@@ -3825,7 +3830,9 @@ public class AutocompleteMediatorUnitTest {
         mMediator.adjustGurlForRequestType(JUnitTestGURLs.BLUE_1, mGurlCallback);
 
         verify(mComposeboxQueryControllerBridge)
-                .getAimUrlFromInputState(eq(JUnitTestGURLs.BLUE_1), eq(mGurlCallback));
+                .getAimUrlFromInputState(eq(JUnitTestGURLs.BLUE_1), mUrlCallbackCaptor.capture());
+        mUrlCallbackCaptor.getValue().onResult(JUnitTestGURLs.BLUE_2);
+        verify(mGurlCallback).onResult(JUnitTestGURLs.BLUE_2);
     }
 
     @Test
@@ -3835,7 +3842,9 @@ public class AutocompleteMediatorUnitTest {
         mMediator.adjustGurlForRequestType(JUnitTestGURLs.BLUE_1, mGurlCallback);
 
         verify(mComposeboxQueryControllerBridge)
-                .getAimUrlFromInputState(eq(JUnitTestGURLs.BLUE_1), eq(mGurlCallback));
+                .getAimUrlFromInputState(eq(JUnitTestGURLs.BLUE_1), mUrlCallbackCaptor.capture());
+        mUrlCallbackCaptor.getValue().onResult(JUnitTestGURLs.BLUE_2);
+        verify(mGurlCallback).onResult(JUnitTestGURLs.BLUE_2);
     }
 
     @Test
@@ -3845,7 +3854,9 @@ public class AutocompleteMediatorUnitTest {
         mMediator.adjustGurlForRequestType(JUnitTestGURLs.BLUE_1, mGurlCallback);
 
         verify(mComposeboxQueryControllerBridge)
-                .getAimUrlFromInputState(eq(JUnitTestGURLs.BLUE_1), eq(mGurlCallback));
+                .getAimUrlFromInputState(eq(JUnitTestGURLs.BLUE_1), mUrlCallbackCaptor.capture());
+        mUrlCallbackCaptor.getValue().onResult(JUnitTestGURLs.BLUE_2);
+        verify(mGurlCallback).onResult(JUnitTestGURLs.BLUE_2);
     }
 
     @Test
@@ -4180,6 +4191,352 @@ public class AutocompleteMediatorUnitTest {
         AutocompleteMediator mediator = createMediator();
         assertTrue(OmniboxActionFactory.isDialerAvailable());
         mediator.destroy();
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.MOBILE_CONTEXTUAL_SUGGESTIONS)
+    public void onOmniboxActionClicked_openLens_attachesCurrentTabWhenFeatureEnabled() {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(/* isDesktopPlatform= */ false);
+        mMediator.beginInput(createEmptySession());
+        mMediator.onSuggestionsReceived(mAutocompleteResult, /* isFinal= */ true);
+        doReturn(true).when(mFuseboxCoordinator).attachCurrentTab();
+
+        OmniboxLensOverlayAction action =
+                new OmniboxLensOverlayAction(/* nativeInstance= */ 1, "Ask", "Ask about page");
+        mMediator.onOmniboxActionClicked(mSuggestionsList.get(0), action, 0);
+
+        verify(mAutocompleteController)
+                .onSuggestionSelected(
+                        any(),
+                        eq(mSuggestionsList.get(0)),
+                        eq(0),
+                        eq(action.disposition),
+                        eq(PAGE_URL),
+                        eq(PageClassification.BLANK),
+                        anyLong(),
+                        anyInt(),
+                        eq(action));
+        verify(mFuseboxCoordinator).attachCurrentTab();
+        verify(mOmniboxActionDelegate, never()).openLensOverlay();
+        verify(mAutocompleteDelegate, never()).clearOmniboxFocus();
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.MOBILE_CONTEXTUAL_SUGGESTIONS)
+    public void onOmniboxActionClicked_openLens_fallsBackWhenAttachFails() {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(/* isDesktopPlatform= */ false);
+        mMediator.beginInput(createEmptySession());
+        mMediator.onSuggestionsReceived(mAutocompleteResult, /* isFinal= */ true);
+        doReturn(false).when(mFuseboxCoordinator).attachCurrentTab();
+
+        OmniboxLensOverlayAction action =
+                new OmniboxLensOverlayAction(/* nativeInstance= */ 1, "Ask", "Ask about page");
+        mMediator.onOmniboxActionClicked(mSuggestionsList.get(0), action, 0);
+
+        verify(mFuseboxCoordinator).attachCurrentTab();
+        verify(mOmniboxActionDelegate).openLensOverlay();
+        verify(mAutocompleteDelegate).clearOmniboxFocus();
+    }
+
+    @Test
+    @DisableFeatures(OmniboxFeatureList.MOBILE_CONTEXTUAL_SUGGESTIONS)
+    public void onOmniboxActionClicked_openLens_fallsBackWhenFeatureDisabled() {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(/* isDesktopPlatform= */ false);
+        mMediator.beginInput(createEmptySession());
+        mMediator.onSuggestionsReceived(mAutocompleteResult, /* isFinal= */ true);
+
+        OmniboxLensOverlayAction action =
+                new OmniboxLensOverlayAction(/* nativeInstance= */ 1, "Ask", "Ask about page");
+        mMediator.onOmniboxActionClicked(mSuggestionsList.get(0), action, 0);
+
+        verify(mFuseboxCoordinator, never()).attachCurrentTab();
+        verify(mOmniboxActionDelegate).openLensOverlay();
+        verify(mAutocompleteDelegate).clearOmniboxFocus();
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.MOBILE_CONTEXTUAL_SUGGESTIONS)
+    public void onSuggestionClicked_contextualFulfillment_attachesTabAndLoadsAimUrl() {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(/* isDesktopPlatform= */ false);
+        var session = createEmptySession();
+        mMediator.beginInput(session);
+        mMediator.onSuggestionsReceived(mAutocompleteResult, /* isFinal= */ true);
+        doAnswer(
+                        inv -> {
+                            session.getAutocompleteInput()
+                                    .setRequestType(AutocompleteRequestType.AI_MODE);
+                            return true;
+                        })
+                .when(mFuseboxCoordinator)
+                .attachCurrentTab();
+
+        GURL fulfillmentUrl = new GURL("https://www.google.com/search?q=context");
+        GURL aimUrl = new GURL("https://www.google.com/search?q=context&udm=50");
+        OmniboxContextualSearchFulfillmentAction action =
+                new OmniboxContextualSearchFulfillmentAction(
+                        /* nativeInstance= */ 1, "Summarize", "Summarize", fulfillmentUrl);
+        AutocompleteMatch match =
+                AutocompleteMatchBuilder.searchWithType(OmniboxSuggestionType.SEARCH_SUGGEST)
+                        .setUrl(fulfillmentUrl)
+                        .setTakeoverAction(action)
+                        .build();
+
+        mMediator.onSuggestionClicked(match, 0, fulfillmentUrl, 0);
+
+        verify(mAutocompleteController)
+                .onSuggestionSelected(
+                        any(),
+                        eq(match),
+                        eq(0),
+                        eq(action.disposition),
+                        eq(PAGE_URL),
+                        eq(PageClassification.BLANK),
+                        anyLong(),
+                        anyInt(),
+                        eq(action));
+        verify(mFuseboxCoordinator).attachCurrentTab();
+        verify(mOmniboxActionDelegate, never()).issueContextualSearchQuery(any());
+        verify(mComposeboxQueryControllerBridge)
+                .getAimUrlFromInputState(eq(fulfillmentUrl), mUrlCallbackCaptor.capture());
+        verify(mAutocompleteDelegate, never()).loadUrl(any());
+
+        mUrlCallbackCaptor.getValue().onResult(aimUrl);
+
+        verify(mAutocompleteDelegate).loadUrl(mOmniboxLoadUrlParamsCaptor.capture());
+        assertEquals(aimUrl.getSpec(), mOmniboxLoadUrlParamsCaptor.getValue().url);
+        ShadowLooper.runUiThreadTasks();
+        verify(mAutocompleteDelegate).clearOmniboxFocus();
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.MOBILE_CONTEXTUAL_SUGGESTIONS)
+    public void onSuggestionClicked_contextualFulfillment_ignoresCallbackAfterSessionEnded() {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(/* isDesktopPlatform= */ false);
+        var session = createEmptySession();
+        mMediator.beginInput(session);
+        mMediator.onSuggestionsReceived(mAutocompleteResult, /* isFinal= */ true);
+        doAnswer(
+                        inv -> {
+                            session.getAutocompleteInput()
+                                    .setRequestType(AutocompleteRequestType.AI_MODE);
+                            return true;
+                        })
+                .when(mFuseboxCoordinator)
+                .attachCurrentTab();
+
+        GURL fulfillmentUrl = new GURL("https://www.google.com/search?q=context");
+        GURL aimUrl = new GURL("https://www.google.com/search?q=context&udm=50");
+        OmniboxContextualSearchFulfillmentAction action =
+                new OmniboxContextualSearchFulfillmentAction(
+                        /* nativeInstance= */ 1, "Summarize", "Summarize", fulfillmentUrl);
+        AutocompleteMatch match =
+                AutocompleteMatchBuilder.searchWithType(OmniboxSuggestionType.SEARCH_SUGGEST)
+                        .setUrl(fulfillmentUrl)
+                        .setTakeoverAction(action)
+                        .build();
+
+        mMediator.onSuggestionClicked(match, 0, fulfillmentUrl, 0);
+        verify(mComposeboxQueryControllerBridge)
+                .getAimUrlFromInputState(eq(fulfillmentUrl), mUrlCallbackCaptor.capture());
+
+        mMediator.endInput();
+        mUrlCallbackCaptor.getValue().onResult(aimUrl);
+        ShadowLooper.runUiThreadTasks();
+
+        verify(mAutocompleteDelegate, never()).loadUrl(any());
+        verify(mAutocompleteDelegate, never()).clearOmniboxFocus();
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.MOBILE_CONTEXTUAL_SUGGESTIONS)
+    public void onSuggestionClicked_contextualFulfillment_fallsBackWhenAimUrlEmptyInSameSession() {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(/* isDesktopPlatform= */ false);
+        var session = createEmptySession();
+        mMediator.beginInput(session);
+        mMediator.onSuggestionsReceived(mAutocompleteResult, /* isFinal= */ true);
+        doAnswer(
+                        inv -> {
+                            session.getAutocompleteInput()
+                                    .setRequestType(AutocompleteRequestType.AI_MODE);
+                            return true;
+                        })
+                .when(mFuseboxCoordinator)
+                .attachCurrentTab();
+
+        GURL fulfillmentUrl = new GURL("https://www.google.com/search?q=context");
+        OmniboxContextualSearchFulfillmentAction action =
+                new OmniboxContextualSearchFulfillmentAction(
+                        /* nativeInstance= */ 1, "Summarize", "Summarize", fulfillmentUrl);
+        AutocompleteMatch match =
+                AutocompleteMatchBuilder.searchWithType(OmniboxSuggestionType.SEARCH_SUGGEST)
+                        .setUrl(fulfillmentUrl)
+                        .setTakeoverAction(action)
+                        .build();
+
+        mMediator.onSuggestionClicked(match, 0, fulfillmentUrl, 0);
+        verify(mComposeboxQueryControllerBridge)
+                .getAimUrlFromInputState(eq(fulfillmentUrl), mUrlCallbackCaptor.capture());
+
+        mUrlCallbackCaptor.getValue().onResult(GURL.emptyGURL());
+
+        verify(mAutocompleteDelegate, never()).loadUrl(any());
+        verify(mOmniboxActionDelegate).issueContextualSearchQuery(fulfillmentUrl);
+        verify(mAutocompleteDelegate).clearOmniboxFocus();
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.MOBILE_CONTEXTUAL_SUGGESTIONS)
+    public void onSuggestionClicked_contextualFulfillment_ignoresSupersededEmptyCallback() {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(/* isDesktopPlatform= */ false);
+        var session = createEmptySession();
+        mMediator.beginInput(session);
+        mMediator.onSuggestionsReceived(mAutocompleteResult, /* isFinal= */ true);
+        doAnswer(
+                        inv -> {
+                            session.getAutocompleteInput()
+                                    .setRequestType(AutocompleteRequestType.AI_MODE);
+                            return true;
+                        })
+                .when(mFuseboxCoordinator)
+                .attachCurrentTab();
+
+        GURL firstUrl = new GURL("https://www.google.com/search?q=first");
+        GURL secondUrl = new GURL("https://www.google.com/search?q=second");
+        OmniboxContextualSearchFulfillmentAction firstAction =
+                new OmniboxContextualSearchFulfillmentAction(
+                        /* nativeInstance= */ 1, "First", "First", firstUrl);
+        AutocompleteMatch firstMatch =
+                AutocompleteMatchBuilder.searchWithType(OmniboxSuggestionType.SEARCH_SUGGEST)
+                        .setUrl(firstUrl)
+                        .setTakeoverAction(firstAction)
+                        .build();
+        OmniboxContextualSearchFulfillmentAction secondAction =
+                new OmniboxContextualSearchFulfillmentAction(
+                        /* nativeInstance= */ 2, "Second", "Second", secondUrl);
+        AutocompleteMatch secondMatch =
+                AutocompleteMatchBuilder.searchWithType(OmniboxSuggestionType.SEARCH_SUGGEST)
+                        .setUrl(secondUrl)
+                        .setTakeoverAction(secondAction)
+                        .build();
+
+        mMediator.onSuggestionClicked(firstMatch, 0, firstUrl, 0);
+        mMediator.onSuggestionClicked(secondMatch, 1, secondUrl, 0);
+        verify(mComposeboxQueryControllerBridge, times(2))
+                .getAimUrlFromInputState(any(), mUrlCallbackCaptor.capture());
+
+        // The first request's callback receives an empty GURL after being superseded; it must be
+        // ignored so it neither falls back to issueContextualSearchQuery nor finishes interaction.
+        mUrlCallbackCaptor.getAllValues().get(0).onResult(GURL.emptyGURL());
+
+        verify(mOmniboxActionDelegate, never()).issueContextualSearchQuery(any());
+        verify(mAutocompleteDelegate, never()).loadUrl(any());
+        verify(mAutocompleteDelegate, never()).clearOmniboxFocus();
+    }
+
+    @Test
+    public void onSuggestionClicked_emptyAimUrl_doesNotLoadUrlOrRecordNavigation() {
+        var session = createSession(AutocompleteRequestType.AI_MODE);
+        mMediator.beginInput(session);
+        mMediator.onSuggestionsReceived(mAutocompleteResult, /* isFinal= */ true);
+
+        AutocompleteMatch match =
+                AutocompleteMatchBuilder.searchWithType(OmniboxSuggestionType.SEARCH_SUGGEST)
+                        .setUrl(JUnitTestGURLs.BLUE_1)
+                        .build();
+        mMediator.onSuggestionClicked(match, 0, JUnitTestGURLs.BLUE_1, 0);
+        verify(mComposeboxQueryControllerBridge)
+                .getAimUrlFromInputState(eq(JUnitTestGURLs.BLUE_1), mUrlCallbackCaptor.capture());
+
+        mUrlCallbackCaptor.getValue().onResult(GURL.emptyGURL());
+
+        verify(mAutocompleteDelegate, never()).loadUrl(any());
+        mMediator.endInput();
+        verify(mFuseboxCoordinator).notifyOmniboxSessionEnded(/* userDidNavigate= */ eq(false));
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.MOBILE_CONTEXTUAL_SUGGESTIONS)
+    public void onSuggestionClicked_contextualFulfillment_fallsBackWhenAttachFails() {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(/* isDesktopPlatform= */ false);
+        mMediator.beginInput(createEmptySession());
+        mMediator.onSuggestionsReceived(mAutocompleteResult, /* isFinal= */ true);
+        doReturn(false).when(mFuseboxCoordinator).attachCurrentTab();
+
+        GURL fulfillmentUrl = new GURL("https://www.google.com/search?q=context");
+        OmniboxContextualSearchFulfillmentAction action =
+                new OmniboxContextualSearchFulfillmentAction(
+                        /* nativeInstance= */ 1, "Summarize", "Summarize", fulfillmentUrl);
+        AutocompleteMatch match =
+                AutocompleteMatchBuilder.searchWithType(OmniboxSuggestionType.SEARCH_SUGGEST)
+                        .setUrl(fulfillmentUrl)
+                        .setTakeoverAction(action)
+                        .build();
+
+        mMediator.onSuggestionClicked(match, 0, fulfillmentUrl, 0);
+
+        verify(mAutocompleteController)
+                .onSuggestionSelected(
+                        any(),
+                        eq(match),
+                        eq(0),
+                        eq(action.disposition),
+                        eq(PAGE_URL),
+                        eq(PageClassification.BLANK),
+                        anyLong(),
+                        anyInt(),
+                        eq(action));
+        verify(mFuseboxCoordinator).attachCurrentTab();
+        verify(mOmniboxActionDelegate).issueContextualSearchQuery(fulfillmentUrl);
+        verify(mAutocompleteDelegate).clearOmniboxFocus();
+        verify(mComposeboxQueryControllerBridge, never()).getAimUrlFromInputState(any(), any());
+    }
+
+    @Test
+    @DisableFeatures(OmniboxFeatureList.MOBILE_CONTEXTUAL_SUGGESTIONS)
+    public void onSuggestionClicked_contextualFulfillment_fallsBackWhenFeatureDisabled() {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(/* isDesktopPlatform= */ false);
+        mMediator.beginInput(createEmptySession());
+        mMediator.onSuggestionsReceived(mAutocompleteResult, /* isFinal= */ true);
+
+        GURL fulfillmentUrl = new GURL("https://www.google.com/search?q=context");
+        OmniboxContextualSearchFulfillmentAction action =
+                new OmniboxContextualSearchFulfillmentAction(
+                        /* nativeInstance= */ 1, "Summarize", "Summarize", fulfillmentUrl);
+        AutocompleteMatch match =
+                AutocompleteMatchBuilder.searchWithType(OmniboxSuggestionType.SEARCH_SUGGEST)
+                        .setUrl(fulfillmentUrl)
+                        .setTakeoverAction(action)
+                        .build();
+
+        mMediator.onSuggestionClicked(match, 0, fulfillmentUrl, 0);
+
+        verify(mFuseboxCoordinator, never()).attachCurrentTab();
+        verify(mOmniboxActionDelegate).issueContextualSearchQuery(fulfillmentUrl);
+        verify(mAutocompleteDelegate).clearOmniboxFocus();
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.MOBILE_CONTEXTUAL_SUGGESTIONS + ":arm/mvt_ablation")
+    public void onSuggestionClicked_contextualFulfillment_fallsBackInMvtAblationArm() {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(/* isDesktopPlatform= */ false);
+        mMediator.beginInput(createEmptySession());
+        mMediator.onSuggestionsReceived(mAutocompleteResult, /* isFinal= */ true);
+
+        GURL fulfillmentUrl = new GURL("https://www.google.com/search?q=context");
+        OmniboxContextualSearchFulfillmentAction action =
+                new OmniboxContextualSearchFulfillmentAction(
+                        /* nativeInstance= */ 1, "Summarize", "Summarize", fulfillmentUrl);
+        AutocompleteMatch match =
+                AutocompleteMatchBuilder.searchWithType(OmniboxSuggestionType.SEARCH_SUGGEST)
+                        .setUrl(fulfillmentUrl)
+                        .setTakeoverAction(action)
+                        .build();
+
+        mMediator.onSuggestionClicked(match, 0, fulfillmentUrl, 0);
+
+        verify(mFuseboxCoordinator, never()).attachCurrentTab();
+        verify(mOmniboxActionDelegate).issueContextualSearchQuery(fulfillmentUrl);
+        verify(mAutocompleteDelegate).clearOmniboxFocus();
     }
 
     private void verifyOnTopResumedActivityChangedIgnored(String manufacturer) {

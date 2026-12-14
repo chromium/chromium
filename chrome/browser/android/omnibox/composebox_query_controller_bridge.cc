@@ -18,7 +18,11 @@
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/location.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "base/unguessable_token.h"
 #include "chrome/browser/android/omnibox/tab_context_capture_request.h"
@@ -220,10 +224,26 @@ ComposeboxQueryControllerBridge::ComposeboxQueryControllerBridge(
     : profile_(nullptr), session_handle_(std::move(session_handle)) {
   CHECK_IS_TEST();
   CHECK(session_handle_);
+  query_contextualizer_ =
+      std::make_unique<contextual_tasks::QueryContextualizer>(nullptr, this);
   if (auto* controller = session_handle_->GetController()) {
     controller_observation_.Observe(controller);
   }
 }
+
+ComposeboxQueryControllerBridge::PendingSearchUrlRequest::
+    PendingSearchUrlRequest(GURL url, base::OnceCallback<void(GURL)> callback)
+    : url(std::move(url)), callback(std::move(callback)) {}
+
+ComposeboxQueryControllerBridge::PendingSearchUrlRequest::
+    PendingSearchUrlRequest(PendingSearchUrlRequest&&) noexcept = default;
+
+ComposeboxQueryControllerBridge::PendingSearchUrlRequest&
+ComposeboxQueryControllerBridge::PendingSearchUrlRequest::operator=(
+    PendingSearchUrlRequest&&) noexcept = default;
+
+ComposeboxQueryControllerBridge::PendingSearchUrlRequest::
+    ~PendingSearchUrlRequest() = default;
 
 ComposeboxQueryControllerBridge::~ComposeboxQueryControllerBridge() = default;
 
@@ -290,6 +310,14 @@ void ComposeboxQueryControllerBridge::NotifySessionStarted() {
 }
 
 void ComposeboxQueryControllerBridge::NotifySessionAbandoned() {
+  pending_tab_context_tokens_.clear();
+  if (pending_search_url_request_) {
+    base::OnceCallback<void(GURL)> callback =
+        std::move(pending_search_url_request_->callback);
+    pending_search_url_request_.reset();
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(std::move(callback), GURL()));
+  }
   session_handle_->NotifySessionAbandoned();
 }
 
@@ -364,6 +392,7 @@ std::string ComposeboxQueryControllerBridge::AddTabContext(
 
   SessionID tab_session_id = sessions::SessionTabHelper::IdForTab(web_contents);
   base::UnguessableToken file_token = session_handle_->CreateContextToken();
+  pending_tab_context_tokens_.insert(file_token);
   // Leak this pointer it will delete itself when it's done.
   TabContextCaptureRequest* tab_context_capture = new TabContextCaptureRequest(
       tab_contextualization_controller, tab,
@@ -387,6 +416,7 @@ std::string ComposeboxQueryControllerBridge::AddTabContextFromCache(
   }
 
   base::UnguessableToken file_token = session_handle_->CreateContextToken();
+  pending_tab_context_tokens_.insert(file_token);
 
   service->GetPageContentFromOnDiskCache(
       tab_id,
@@ -472,6 +502,17 @@ void ComposeboxQueryControllerBridge::ContextualizeAndCreateSearchUrl(
 void ComposeboxQueryControllerBridge::GetAimUrlFromInputState(
     GURL url,
     base::OnceCallback<void(GURL)> callback) {
+  if (pending_search_url_request_) {
+    base::OnceCallback<void(GURL)> stale_callback =
+        std::move(pending_search_url_request_->callback);
+    pending_search_url_request_.reset();
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(std::move(stale_callback), GURL()));
+  }
+  if (!pending_tab_context_tokens_.empty()) {
+    pending_search_url_request_.emplace(std::move(url), std::move(callback));
+    return;
+  }
   auto search_url_request_info =
       CreateSearchUrlRequestInfoFromUrl(std::move(url));
   ApplyInputStateToRequest(input_state_model_.get(), *search_url_request_info);
@@ -556,9 +597,14 @@ void ComposeboxQueryControllerBridge::RemoveAttachment(
   std::optional<base::UnguessableToken> unguessable_token =
       base::UnguessableToken::DeserializeFromString(token);
   if (unguessable_token.has_value()) {
+    base::WeakPtr<ComposeboxQueryControllerBridge> weak_this =
+        weak_ptr_factory_.GetWeakPtr();
     RemoveAttachmentFromSession(*session_handle_, unguessable_token.value());
     if (input_state_model_) {
       input_state_model_->OnContextChanged();
+    }
+    if (weak_this) {
+      OnTabContextCaptureFinished(unguessable_token.value());
     }
   }
 }
@@ -616,9 +662,14 @@ void ComposeboxQueryControllerBridge::OnContextUploadStatusChanged(
     input_state_model_->OnContextChanged();
   }
 
+  base::WeakPtr<ComposeboxQueryControllerBridge> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
   NotifyJavaContextUploadStatusChanged(
       context_token, context_upload_status,
       error_type.value_or(contextual_search::ContextUploadErrorType::kUnknown));
+  if (!weak_this) {
+    return;
+  }
 
   if (!update_before_java && input_state_model_) {
     input_state_model_->OnContextChanged();
@@ -700,6 +751,8 @@ void ComposeboxQueryControllerBridge::StartTabContextUploadFlow(
     bool was_cached,
     base::TimeTicks start_time,
     std::unique_ptr<lens::ContextualInputData> page_content_data) {
+  base::WeakPtr<ComposeboxQueryControllerBridge> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
   if (page_content_data && tab_session_id.has_value() &&
       tab_session_id->is_valid()) {
     page_content_data->tab_session_id = *tab_session_id;
@@ -711,6 +764,9 @@ void ComposeboxQueryControllerBridge::StartTabContextUploadFlow(
         context_token, lens::MimeType::kUnknown,
         contextual_search::ContextUploadStatus::kValidationFailed,
         contextual_search::ContextUploadErrorType::kBrowserProcessingError);
+    if (weak_this) {
+      OnTabContextCaptureFinished(context_token);
+    }
     return;
   }
   base::UmaHistogramMediumTimes(
@@ -727,6 +783,30 @@ void ComposeboxQueryControllerBridge::StartTabContextUploadFlow(
 
   session_handle_->StartTabContextUploadFlow(
       context_token, std::move(page_content_data), std::move(image_options));
+  if (weak_this) {
+    OnTabContextCaptureFinished(context_token);
+  }
+}
+
+void ComposeboxQueryControllerBridge::OnTabContextCaptureFinished(
+    const base::UnguessableToken& context_token) {
+  pending_tab_context_tokens_.erase(context_token);
+  if (pending_tab_context_tokens_.empty() && pending_search_url_request_) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(
+            &ComposeboxQueryControllerBridge::RunPendingSearchUrlRequest,
+            weak_ptr_factory_.GetWeakPtr()));
+  }
+}
+
+void ComposeboxQueryControllerBridge::RunPendingSearchUrlRequest() {
+  if (pending_tab_context_tokens_.empty() && pending_search_url_request_) {
+    PendingSearchUrlRequest request = std::move(*pending_search_url_request_);
+    pending_search_url_request_.reset();
+    GetAimUrlFromInputState(std::move(request.url),
+                            std::move(request.callback));
+  }
 }
 
 void ComposeboxQueryControllerBridge::OnInputStateChanged(
