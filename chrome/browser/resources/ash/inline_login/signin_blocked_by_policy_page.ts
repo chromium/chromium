@@ -12,6 +12,7 @@ import 'chrome://chrome-signin/account_manager_shared.css.js';
 
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {sanitizeInnerHtml} from 'chrome://resources/js/parse_html_subset.js';
+import {htmlEscape} from 'chrome://resources/js/util.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
 import {getTemplate} from './signin_blocked_by_policy_page.html.js';
@@ -36,9 +37,12 @@ export class SigninBlockedByPolicyPageElement extends PolymerElement {
    */
   private getBodyText_(email: string, hostedDomain: string, deviceType: string):
       TrustedHTML {
+    // `loadTimeData.getStringF` substitutes arguments as raw strings before
+    // `sanitizeInnerHtml` parses the localized template, so escape plain-text
+    // inputs to keep them literal.
     return sanitizeInnerHtml(loadTimeData.getStringF(
-        'accountManagerDialogSigninBlockedByPolicyBody', email, hostedDomain,
-        deviceType));
+        'accountManagerDialogSigninBlockedByPolicyBody', htmlEscape(email),
+        htmlEscape(hostedDomain), htmlEscape(deviceType)));
   }
 }
 

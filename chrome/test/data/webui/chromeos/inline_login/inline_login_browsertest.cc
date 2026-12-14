@@ -110,3 +110,8 @@ IN_PROC_BROWSER_TEST_F(InlineLoginSigninBlockedByPolicyPageBrowserTest,
                        FireWebUIListenerCallback) {
   RunTestCase("FireWebUIListenerCallback");
 }
+
+IN_PROC_BROWSER_TEST_F(InlineLoginSigninBlockedByPolicyPageBrowserTest,
+                       EscapesHtmlInBodyText) {
+  RunTestCase("EscapesHtmlInBodyText");
+}

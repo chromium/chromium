@@ -110,6 +110,89 @@ suite('InlineLoginSigninBlockedByPolicyPageTest', () => {
         textBody.textContent.includes('Chromebox'), 'Invalid device type');
   });
 
+  test('EscapesHtmlInBodyText', () => {
+    // Allow-listed HTML markup in email, hostedDomain, and deviceType should
+    // render as literal text inside the two localized paragraphs.
+    const emailWithLink =
+        '<a href="chrome://os-settings/">user@example.com</a>';
+    const domainWithMarkup =
+        '<a href="https://example.org/" target="_blank"><b>example.org</b></a>';
+    const deviceWithMarkup = '<p><i>Chromebook</i></p>';
+    webUIListenerCallback('show-signin-error-page', {
+      email: emailWithLink,
+      hostedDomain: domainWithMarkup,
+      deviceType: deviceWithMarkup,
+      signinBlockedByPolicy: true,
+    });
+    assertEquals(View.SIGNIN_BLOCKED_BY_POLICY, getActiveViewId());
+    const textBody = signinBlockedByPolicyPageComponent.shadowRoot!
+                         .querySelector<HTMLElement>('.secondary');
+    assertTrue(!!textBody);
+    assertEquals(2, textBody.querySelectorAll('*').length);
+    assertEquals(2, textBody.querySelectorAll('p').length);
+    assertEquals(
+        `${emailWithLink} is managed by ${domainWithMarkup}. You can't add ` +
+            'this email as an additional account.\n    To use ' +
+            `${emailWithLink}, first sign out of your ${deviceWithMarkup}. ` +
+            'Then at the bottom of the login screen, select Add Person.',
+        textBody.textContent);
+
+    // Switch away so the next callback verifies view transition succeeds
+    // without throwing when disallowed tags are present.
+    webUIListenerCallback('show-signin-error-page', {
+      email: '',
+      hostedDomain: '',
+      deviceType: '',
+      signinBlockedByPolicy: false,
+    });
+    assertEquals(View.SIGNIN_ERROR, getActiveViewId());
+
+    // Closing tags, disallowed tags, pre-encoded entities, and placeholder
+    // tokens should render as literal text without throwing, double-decoding,
+    // or re-expanding placeholders.
+    const emailWithDisallowedTags =
+        '</p><img src="x"><script>console.log(\'test\');</script>$2';
+    const domainWithEntities =
+        '&lt;a href=&quot;https://example.org/&quot;&gt;example.com&lt;/a&gt;';
+    const deviceWithPlaceholders = '<b>Chromebox</b>$$1';
+    webUIListenerCallback('show-signin-error-page', {
+      email: emailWithDisallowedTags,
+      hostedDomain: domainWithEntities,
+      deviceType: deviceWithPlaceholders,
+      signinBlockedByPolicy: true,
+    });
+    assertEquals(View.SIGNIN_BLOCKED_BY_POLICY, getActiveViewId());
+    assertEquals(2, textBody.querySelectorAll('*').length);
+    assertEquals(2, textBody.querySelectorAll('p').length);
+    assertEquals(
+        `${emailWithDisallowedTags} is managed by ${domainWithEntities}. ` +
+            'You can\'t add this email as an additional account.\n    To use ' +
+            `${emailWithDisallowedTags}, first sign out of your ` +
+            `${deviceWithPlaceholders}. Then at the bottom of the login ` +
+            'screen, select Add Person.',
+        textBody.textContent);
+
+    // Legitimate inputs containing HTML-significant characters should render
+    // verbatim without double-escaping.
+    const benignEmail = 'o\'connor+a&b@example.com';
+    const benignDomain = 'acme & "co".example';
+    const benignDevice = 'Chrome\'i seade';
+    webUIListenerCallback('show-signin-error-page', {
+      email: benignEmail,
+      hostedDomain: benignDomain,
+      deviceType: benignDevice,
+      signinBlockedByPolicy: true,
+    });
+    assertEquals(2, textBody.querySelectorAll('*').length);
+    assertEquals(2, textBody.querySelectorAll('p').length);
+    assertEquals(
+        `${benignEmail} is managed by ${benignDomain}. You can't add ` +
+            'this email as an additional account.\n    To use ' +
+            `${benignEmail}, first sign out of your ${benignDevice}. ` +
+            'Then at the bottom of the login screen, select Add Person.',
+        textBody.textContent);
+  });
+
   test('OkButton', async () => {
     // Fire web UI listener to switch the ui view to
     // `signinBlockedByPolicy`.
