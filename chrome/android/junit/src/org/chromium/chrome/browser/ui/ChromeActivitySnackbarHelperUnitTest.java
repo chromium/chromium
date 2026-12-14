@@ -28,6 +28,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.supplier.ObservableSuppliers;
@@ -46,7 +47,8 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetType;
 
 @RunWith(BaseRobolectricTestRunner.class)
 public class ChromeActivitySnackbarHelperUnitTest {
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     private SettableMonotonicObservableSupplier<EdgeToEdgeController> mEdgeToEdgeControllerSupplier;
 
@@ -222,8 +224,6 @@ public class ChromeActivitySnackbarHelperUnitTest {
 
         BottomSheetContent mockContent = mock(BottomSheetContent.class);
         when(mockContent.allowInSheetContentSnackbars()).thenReturn(true);
-        when(mockContent.hasCustomScrimLifecycle()).thenReturn(false);
-        when(mockContent.getSheetType()).thenReturn(new BottomSheetType.Builder().build());
         when(mBottomSheetController.getCurrentSheetContent()).thenReturn(mockContent);
 
         // HALF state -> push override
@@ -258,7 +258,6 @@ public class ChromeActivitySnackbarHelperUnitTest {
 
         BottomSheetContent mockContent = mock(BottomSheetContent.class);
         when(mockContent.allowInSheetContentSnackbars()).thenReturn(false);
-        when(mockContent.hasCustomScrimLifecycle()).thenReturn(true);
         when(mockContent.getSheetType())
                 .thenReturn(new BottomSheetType.Builder().setModal(false).build());
         when(mBottomSheetController.getCurrentSheetContent()).thenReturn(mockContent);
@@ -280,9 +279,6 @@ public class ChromeActivitySnackbarHelperUnitTest {
         setupBottomSheetSnackbarContainer();
 
         BottomSheetContent mockContent = mock(BottomSheetContent.class);
-        when(mockContent.hasCustomScrimLifecycle()).thenReturn(true);
-        when(mockContent.getSheetType())
-                .thenReturn(new BottomSheetType.Builder().setModal(false).build());
         when(mockContent.allowInSheetContentSnackbars()).thenReturn(true);
         when(mBottomSheetController.getSheetState())
                 .thenReturn(BottomSheetController.SheetState.HALF);
@@ -293,7 +289,6 @@ public class ChromeActivitySnackbarHelperUnitTest {
 
         // Switch to not allowed content -> pop override
         BottomSheetContent mockContent2 = mock(BottomSheetContent.class);
-        when(mockContent2.hasCustomScrimLifecycle()).thenReturn(true);
         when(mockContent2.getSheetType())
                 .thenReturn(new BottomSheetType.Builder().setModal(false).build());
         when(mockContent2.allowInSheetContentSnackbars()).thenReturn(false);
