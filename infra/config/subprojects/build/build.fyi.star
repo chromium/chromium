@@ -71,6 +71,7 @@ ci.builder(
             target_bits = 64,
             target_platform = builder_config.target_platform.MAC,
         ),
+        gn_check_generated = True,
     ),
     gn_args = "ci/Mac Builder",
     targets = targets.bundle(
@@ -214,6 +215,7 @@ ci.builder(
             target_bits = 64,
             target_platform = builder_config.target_platform.LINUX,
         ),
+        gn_check_generated = True,
     ),
     gn_args = "ci/Linux Builder",
     targets = targets.bundle(
