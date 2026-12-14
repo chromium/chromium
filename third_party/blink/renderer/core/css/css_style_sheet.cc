@@ -697,7 +697,8 @@ void CSSStyleSheet::SetText(const String& text, CSSImportRules import_rules) {
   if (use_constructed_cache) {
     if (StyleSheetContents* cached =
             OwnerDocument()->GetStyleEngine().FindStyleSheetContents(
-                text, contents_->ParserContext())) {
+                text, contents_->ParserContext(),
+                StyleEngine::StyleSheetCache::kAuthor)) {
       SetContents(cached);
       DidMutate(Mutation::kContents);
       return;
@@ -717,7 +718,8 @@ void CSSStyleSheet::SetText(const String& text, CSSImportRules import_rules) {
     DidMutate(Mutation::kContents);
     if (parse_result == ParseSheetResult::kSucceeded &&
         contents_->IsCacheableForStyleElement()) {
-      OwnerDocument()->GetStyleEngine().AddStyleSheetContents(text, contents_);
+      OwnerDocument()->GetStyleEngine().AddStyleSheetContents(
+          text, contents_, StyleEngine::StyleSheetCache::kAuthor);
     }
     return;
   }

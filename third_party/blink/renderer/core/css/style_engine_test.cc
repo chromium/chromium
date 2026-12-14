@@ -9062,15 +9062,18 @@ TEST_F(StyleEngineTest, StyleSheetCacheShortAndLongText) {
 
   // 1. Short text (< 1024 chars).
   String short_text = "div { color: red; }";
-  EXPECT_EQ(nullptr, engine.FindStyleSheetContents(short_text, context));
+  EXPECT_EQ(nullptr,
+            engine.FindStyleSheetContents(
+                short_text, context, StyleEngine::StyleSheetCache::kAuthor));
 
   auto* short_contents =
       MakeGarbageCollected<StyleSheetContents>(context, NullUrl());
   short_contents->ParseString(short_text, /*allow_import_rules=*/false);
-  engine.AddStyleSheetContents(short_text, short_contents);
+  engine.AddStyleSheetContents(short_text, short_contents,
+                               StyleEngine::StyleSheetCache::kAuthor);
 
-  StyleSheetContents* found_short =
-      engine.FindStyleSheetContents(short_text, context);
+  StyleSheetContents* found_short = engine.FindStyleSheetContents(
+      short_text, context, StyleEngine::StyleSheetCache::kAuthor);
   EXPECT_EQ(short_contents, found_short);
   EXPECT_TRUE(found_short->IsUsedFromTextCache());
 
@@ -9084,15 +9087,18 @@ TEST_F(StyleEngineTest, StyleSheetCacheShortAndLongText) {
   String long_text = sb.ReleaseString();
   ASSERT_GE(long_text.length(), 1024u);
 
-  EXPECT_EQ(nullptr, engine.FindStyleSheetContents(long_text, context));
+  EXPECT_EQ(nullptr,
+            engine.FindStyleSheetContents(
+                long_text, context, StyleEngine::StyleSheetCache::kAuthor));
 
   auto* long_contents =
       MakeGarbageCollected<StyleSheetContents>(context, NullUrl());
   long_contents->ParseString(long_text, /*allow_import_rules=*/false);
-  engine.AddStyleSheetContents(long_text, long_contents);
+  engine.AddStyleSheetContents(long_text, long_contents,
+                               StyleEngine::StyleSheetCache::kAuthor);
 
-  StyleSheetContents* found_long =
-      engine.FindStyleSheetContents(long_text, context);
+  StyleSheetContents* found_long = engine.FindStyleSheetContents(
+      long_text, context, StyleEngine::StyleSheetCache::kAuthor);
   EXPECT_EQ(long_contents, found_long);
   EXPECT_TRUE(found_long->IsUsedFromTextCache());
 }
@@ -9107,8 +9113,11 @@ TEST_F(StyleEngineTest, StyleSheetCacheRejectsInvalidAndMismatchedBaseURL) {
   auto* import_contents =
       MakeGarbageCollected<StyleSheetContents>(context, NullUrl());
   import_contents->ParseString(text_with_import, /*allow_import_rules=*/true);
-  engine.AddStyleSheetContents(text_with_import, import_contents);
-  EXPECT_EQ(nullptr, engine.FindStyleSheetContents(text_with_import, context));
+  engine.AddStyleSheetContents(text_with_import, import_contents,
+                               StyleEngine::StyleSheetCache::kAuthor);
+  EXPECT_EQ(nullptr, engine.FindStyleSheetContents(
+                         text_with_import, context,
+                         StyleEngine::StyleSheetCache::kAuthor));
 
   // 2. Mismatched BaseURL / parser context.
   KURL other_base("https://other-domain.example.com/");
@@ -9120,12 +9129,16 @@ TEST_F(StyleEngineTest, StyleSheetCacheRejectsInvalidAndMismatchedBaseURL) {
   other_contents->ParseString(text, /*allow_import_rules=*/false);
 
   // Storing with other_context.
-  engine.AddStyleSheetContents(text, other_contents);
+  engine.AddStyleSheetContents(text, other_contents,
+                               StyleEngine::StyleSheetCache::kAuthor);
 
   // Querying with document context should not find it.
-  EXPECT_EQ(nullptr, engine.FindStyleSheetContents(text, context));
+  EXPECT_EQ(nullptr, engine.FindStyleSheetContents(
+                         text, context, StyleEngine::StyleSheetCache::kAuthor));
   // Querying with other_context should find it.
-  EXPECT_EQ(other_contents, engine.FindStyleSheetContents(text, other_context));
+  EXPECT_EQ(other_contents,
+            engine.FindStyleSheetContents(
+                text, other_context, StyleEngine::StyleSheetCache::kAuthor));
 }
 
 TEST_F(StyleEngineTest, StyleSheetCacheNullAndInvalidContexts) {
@@ -9135,25 +9148,79 @@ TEST_F(StyleEngineTest, StyleSheetCacheNullAndInvalidContexts) {
   String text = "span { color: green; }";
 
   // 1. Find with null parser_context returns nullptr.
-  EXPECT_EQ(nullptr, engine.FindStyleSheetContents(text, nullptr));
+  EXPECT_EQ(nullptr, engine.FindStyleSheetContents(
+                         text, nullptr, StyleEngine::StyleSheetCache::kAuthor));
 
   // 2. Add with null contents or null parser_context does nothing.
-  engine.AddStyleSheetContents(text, nullptr);
-  EXPECT_EQ(nullptr, engine.FindStyleSheetContents(text, context));
+  engine.AddStyleSheetContents(text, nullptr,
+                               StyleEngine::StyleSheetCache::kAuthor);
+  EXPECT_EQ(nullptr, engine.FindStyleSheetContents(
+                         text, context, StyleEngine::StyleSheetCache::kAuthor));
 
   // 3. Add valid contents.
   auto* contents = MakeGarbageCollected<StyleSheetContents>(context, NullUrl());
   contents->ParseString(text, /*allow_import_rules=*/false);
-  engine.AddStyleSheetContents(text, contents);
-  EXPECT_EQ(contents, engine.FindStyleSheetContents(text, context));
+  engine.AddStyleSheetContents(text, contents,
+                               StyleEngine::StyleSheetCache::kAuthor);
+  EXPECT_EQ(contents,
+            engine.FindStyleSheetContents(
+                text, context, StyleEngine::StyleSheetCache::kAuthor));
 
   // 4. Invalidate cacheability (e.g. SetHasSyntacticallyValidCSSHeader(false)),
   // verify FindStyleSheetContents erases the entry and returns nullptr.
   contents->SetHasSyntacticallyValidCSSHeader(false);
   EXPECT_FALSE(contents->IsCacheableForStyleElement());
-  EXPECT_EQ(nullptr, engine.FindStyleSheetContents(text, context));
+  EXPECT_EQ(nullptr, engine.FindStyleSheetContents(
+                         text, context, StyleEngine::StyleSheetCache::kAuthor));
   // Subsequent find confirms entry was erased from the cache.
-  EXPECT_EQ(nullptr, engine.FindStyleSheetContents(text, context));
+  EXPECT_EQ(nullptr, engine.FindStyleSheetContents(
+                         text, context, StyleEngine::StyleSheetCache::kAuthor));
+}
+
+TEST_F(StyleEngineTest, StyleSheetCacheSeparatesUAShadowTree) {
+  StyleEngine& engine = GetStyleEngine();
+  const CSSParserContext* context =
+      MakeGarbageCollected<CSSParserContext>(GetDocument());
+
+  auto VerifySeparation = [&](const String& text) {
+    auto* author_contents =
+        MakeGarbageCollected<StyleSheetContents>(context, NullUrl());
+    author_contents->ParseString(text, /*allow_import_rules=*/false);
+    engine.AddStyleSheetContents(text, author_contents,
+                                 StyleEngine::StyleSheetCache::kAuthor);
+
+    EXPECT_EQ(author_contents,
+              engine.FindStyleSheetContents(
+                  text, context, StyleEngine::StyleSheetCache::kAuthor));
+    EXPECT_EQ(nullptr,
+              engine.FindStyleSheetContents(
+                  text, context, StyleEngine::StyleSheetCache::kUAShadowTree));
+
+    auto* ua_contents =
+        MakeGarbageCollected<StyleSheetContents>(context, NullUrl());
+    ua_contents->ParseString(text, /*allow_import_rules=*/false);
+    engine.AddStyleSheetContents(text, ua_contents,
+                                 StyleEngine::StyleSheetCache::kUAShadowTree);
+
+    EXPECT_EQ(ua_contents,
+              engine.FindStyleSheetContents(
+                  text, context, StyleEngine::StyleSheetCache::kUAShadowTree));
+    EXPECT_EQ(author_contents,
+              engine.FindStyleSheetContents(
+                  text, context, StyleEngine::StyleSheetCache::kAuthor));
+  };
+
+  VerifySeparation("div { color: red; }");
+
+  StringBuilder sb;
+  for (int i = 0; i < 60; ++i) {
+    sb.Append(".ua_sep_");
+    sb.AppendNumber(i);
+    sb.Append(" { margin: 10px; padding: 5px; color: blue; }\n");
+  }
+  String long_text = sb.ReleaseString();
+  ASSERT_GE(long_text.length(), 1024u);
+  VerifySeparation(long_text);
 }
 
 TEST_F(StyleEngineTest, NoThrowawayMarkerStyleForListStyleNone) {

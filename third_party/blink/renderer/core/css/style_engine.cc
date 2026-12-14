@@ -33,7 +33,9 @@
 #include <ranges>
 
 #include "base/auto_reset.h"
+#include "base/containers/span.h"
 #include "base/functional/function_ref.h"
+#include "base/hash/hash.h"
 #include "base/rand_util.h"
 #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 #include "third_party/blink/public/mojom/timing/resource_timing.mojom-blink.h"
@@ -133,7 +135,6 @@
 #include "third_party/blink/renderer/core/view_transition/view_transition_supplement.h"
 #include "third_party/blink/renderer/core/view_transition/view_transition_utils.h"
 #include "third_party/blink/renderer/platform/bindings/script_forbidden_scope.h"
-#include "third_party/blink/renderer/platform/crypto.h"
 #include "third_party/blink/renderer/platform/fonts/font_selector.h"
 #include "third_party/blink/renderer/platform/geometry/physical_size.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
@@ -152,8 +153,9 @@ constexpr wtf_size_t kSheetCacheHashThreshold = 1024;
 
 AtomicString KeyForStyleSheetContents(const String& text) {
   // The style sheet text can be long; hundreds of kilobytes. In order not to
-  // insert such a huge string into the AtomicString table, we take its
-  // cryptographic hash instead and use that.
+  // insert such a huge string into the AtomicString table, we take its hash
+  // instead and use that. (This is not a cryptographic hash, so a page could
+  // cause collisions if it wanted to, but only within its own renderer.)
   // Note that in many cases, we won't actually be able to free the
   // memory used by the string, since it may e.g. be already stuck in
   // the DOM (as text contents of the <style> tag), but it may eventually
@@ -161,11 +163,8 @@ AtomicString KeyForStyleSheetContents(const String& text) {
   // or otherwise dropped, so this keeps us from being the only thing
   // that keeps it alive.
   if (text.length() >= kSheetCacheHashThreshold) {
-    DigestValue digest;
-    if (!ComputeDigest(HashAlgorithm::kSha256, text.RawByteSpan(), digest)) {
-      return g_null_atom;
-    }
-    return AtomicString(digest);
+    size_t digest = FastHash(text.RawByteSpan());
+    return AtomicString(base::byte_span_from_ref(digest));
   }
   return AtomicString(text);
 }
@@ -1328,8 +1327,11 @@ CSSStyleSheet* StyleEngine::CreateSheet(
   CSSStyleSheet* style_sheet = nullptr;
   CSSParserContext* inline_context = CSSStyleSheet::InlineParserContext(
       GetDocument(), NullUrl(), GetDocument().Encoding());
+  const StyleSheetCache cache = element.IsInUserAgentShadowRoot()
+                                    ? StyleSheetCache::kUAShadowTree
+                                    : StyleSheetCache::kAuthor;
   if (StyleSheetContents* cached =
-          FindStyleSheetContents(text, inline_context)) {
+          FindStyleSheetContents(text, inline_context, cache)) {
     cached->SetRenderBlocking(render_blocking_behavior);
     style_sheet = CSSStyleSheet::CreateInline(cached, element, start_position);
   } else {
@@ -1343,7 +1345,7 @@ CSSStyleSheet* StyleEngine::CreateSheet(
             ? CSSDeferPropertyParsing::kYes
             : CSSDeferPropertyParsing::kNo);
     if (contents->IsCacheableForStyleElement()) {
-      AddStyleSheetContents(text, contents);
+      AddStyleSheetContents(text, contents, cache);
     }
   }
 
@@ -1358,52 +1360,64 @@ CSSStyleSheet* StyleEngine::CreateSheet(
   return style_sheet;
 }
 
-StyleSheetContents* StyleEngine::FindStyleSheetContents(
-    const String& text,
+template <typename Cache, typename Key>
+StyleSheetContents* StyleEngine::LookupCachedStyleSheetContents(
+    Cache& cache,
+    const Key& key,
     const CSSParserContext* parser_context) {
-  if (!parser_context) {
-    return nullptr;
-  }
-  AtomicString key = KeyForStyleSheetContents(text);
-  if (key.IsNull()) {
-    return nullptr;
-  }
-
-  auto& cache = text.length() >= kSheetCacheHashThreshold
-                    ? hashed_text_to_sheet_cache_
-                    : text_to_sheet_cache_;
   auto it = cache.find(key);
   if (it == cache.end()) {
     return nullptr;
   }
   StyleSheetContents* contents = it->value;
-  if (!contents || !contents->IsCacheableForStyleElement() ||
-      !contents->ParserContext()) {
+  CHECK(contents);
+  if (!contents->IsCacheableForStyleElement() || !contents->ParserContext()) {
     cache.erase(it);
     return nullptr;
   }
   if (*contents->ParserContext() != *parser_context) {
     return nullptr;
   }
-  DCHECK(contents->HasSingleOwnerDocument());
+  CHECK(contents->HasSingleOwnerDocument());
   contents->SetIsUsedFromTextCache();
   return contents;
 }
 
+// `StyleSheetCache::kUAShadowTree` uses a separate exact-String-keyed cache
+// (`ua_text_to_sheet_cache_`) so author stylesheets cannot collide with UA
+// shadow root stylesheets under non-cryptographic hashing.
+StyleSheetContents* StyleEngine::FindStyleSheetContents(
+    const String& text,
+    const CSSParserContext* parser_context,
+    StyleSheetCache cache) {
+  if (!parser_context) {
+    return nullptr;
+  }
+  switch (cache) {
+    case StyleSheetCache::kAuthor:
+      return LookupCachedStyleSheetContents(
+          text_to_sheet_cache_, KeyForStyleSheetContents(text), parser_context);
+    case StyleSheetCache::kUAShadowTree:
+      return LookupCachedStyleSheetContents(ua_text_to_sheet_cache_, text,
+                                            parser_context);
+  }
+}
+
 void StyleEngine::AddStyleSheetContents(const String& text,
-                                        StyleSheetContents* contents) {
+                                        StyleSheetContents* contents,
+                                        StyleSheetCache cache) {
   if (!contents || !contents->IsCacheableForStyleElement() ||
       !contents->ParserContext()) {
     return;
   }
-  AtomicString key = KeyForStyleSheetContents(text);
-  if (key.IsNull()) {
-    return;
+  switch (cache) {
+    case StyleSheetCache::kAuthor:
+      text_to_sheet_cache_.Set(KeyForStyleSheetContents(text), contents);
+      return;
+    case StyleSheetCache::kUAShadowTree:
+      ua_text_to_sheet_cache_.Set(text, contents);
+      return;
   }
-  auto& cache = text.length() >= kSheetCacheHashThreshold
-                    ? hashed_text_to_sheet_cache_
-                    : text_to_sheet_cache_;
-  cache.Set(key, contents);
 }
 
 void StyleEngine::CollectUserStyleFeaturesTo(RuleFeatureSet& features) const {
@@ -5123,7 +5137,7 @@ void StyleEngine::Trace(Visitor* visitor) const {
   visitor->Trace(layout_tree_rebuild_root_);
   visitor->Trace(font_selector_);
   visitor->Trace(text_to_sheet_cache_);
-  visitor->Trace(hashed_text_to_sheet_cache_);
+  visitor->Trace(ua_text_to_sheet_cache_);
   visitor->Trace(tracker_);
   visitor->Trace(text_tracks_);
   visitor->Trace(vtt_originating_element_);

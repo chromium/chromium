@@ -309,10 +309,22 @@ class CORE_EXPORT StyleEngine final : public GarbageCollected<StyleEngine>,
   void AdoptedStyleSheetAdded(TreeScope& tree_scope, CSSStyleSheet* sheet);
   void AdoptedStyleSheetRemoved(TreeScope& tree_scope, CSSStyleSheet* sheet);
 
+  // Selects between the author stylesheet cache and the isolated user-agent
+  // shadow tree stylesheet cache.
+  enum class StyleSheetCache {
+    // Non-UA-shadow-root <style> elements and constructed CSSStyleSheets.
+    kAuthor,
+    // <style> elements inside a user-agent shadow root.
+    kUAShadowTree,
+  };
+
   StyleSheetContents* FindStyleSheetContents(
       const String& text,
-      const CSSParserContext* parser_context);
-  void AddStyleSheetContents(const String& text, StyleSheetContents* contents);
+      const CSSParserContext* parser_context,
+      StyleSheetCache cache);
+  void AddStyleSheetContents(const String& text,
+                             StyleSheetContents* contents,
+                             StyleSheetCache cache);
 
   void WatchedSelectorsChanged();
   void DocumentRulesSelectorsChanged();
@@ -938,6 +950,12 @@ class CORE_EXPORT StyleEngine final : public GarbageCollected<StyleEngine>,
 
   Document& GetDocument() const { return *document_; }
 
+  template <typename Cache, typename Key>
+  static StyleSheetContents* LookupCachedStyleSheetContents(
+      Cache& cache,
+      const Key& key,
+      const CSSParserContext* parser_context);
+
   bool MediaQueryAffectingValueChanged(const ActiveStyleSheetVector&,
                                        MediaValueChange);
   void MediaQueryAffectingValueChanged(TreeScope&, MediaValueChange);
@@ -1238,8 +1256,7 @@ class CORE_EXPORT StyleEngine final : public GarbageCollected<StyleEngine>,
 
   HeapHashMap<AtomicString, WeakMember<StyleSheetContents>>
       text_to_sheet_cache_;
-  HeapHashMap<AtomicString, WeakMember<StyleSheetContents>>
-      hashed_text_to_sheet_cache_;
+  HeapHashMap<String, WeakMember<StyleSheetContents>> ua_text_to_sheet_cache_;
 
   std::unique_ptr<StyleResolverStats> style_resolver_stats_;
   unsigned style_for_element_count_{0};
