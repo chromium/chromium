@@ -9,7 +9,7 @@ import {AnnotationHandlerRemote} from '../../glic.mojom-webui.js';
 import type {WebClientHandlerRemote, WebClientInitialState} from '../../glic.mojom-webui.js';
 import type {GlicBrowserHost, ScrollToParams} from '../../glic_api/glic_api.js';
 import {ScrollToErrorReason} from '../../glic_api/glic_api.js';
-import {scrollToParamsFromClientBase, scrollToSelectorFromClient, urlFromClient} from '../conversions.js';
+import {scrollToParamsFromClientBase, scrollToSelectorFromClient} from '../conversions.js';
 import {ErrorWithReasonImpl} from '../glic_client_common.js';
 import {wrapMojoRemote} from '../mojo_remote.js';
 
@@ -50,9 +50,7 @@ export class GlicBrowserHostAnnotation implements Partial<GlicBrowserHost> {
 
     const mojoParams = {
       ...scrollToParamsFromClientBase(params),
-      highlight: params.highlight === undefined ? true : params.highlight,
       selector: mojoSelector,
-      url: params.url ? urlFromClient(params.url) : null,
     };
     const {errorReason} =
         await this.getAnnotationHandler().scrollTo(mojoParams);

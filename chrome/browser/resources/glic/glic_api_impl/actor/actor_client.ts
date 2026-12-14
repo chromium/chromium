@@ -22,7 +22,6 @@ import type {                                                                //
              SelectAutofillSuggestionsDialogResponse as SelectAutofillSuggestionsDialogResponseMojo, //
              SelectCredentialDialogRequest as SelectCredentialDialogRequestMojo, //
              SelectCredentialDialogResponse as SelectCredentialDialogResponseMojo, //
-             TaskOptions as TaskOptionsMojo, //
              UserConfirmationDialogRequest as UserConfirmationDialogRequestMojo, //
              UserConfirmationDialogResponse as UserConfirmationDialogResponseMojo, //
 } from '../../actor_webui.mojom-webui.js';
@@ -64,7 +63,6 @@ import {                      //
   ActorTaskState,             //
   ActorTaskStopReason,        //
   CreateTaskErrorReason,      //
-  FeatureMode,                //
   PerformActionsErrorReason,  //
 } from '../../glic_api/glic_api.js';
 import {ObservableValue as ObservableValueImpl, Subject} from '../../observable.js';
@@ -89,7 +87,7 @@ import {                                         //
   selectCredentialDialogResponseFromClientBase,  //
   tabContextOptionsFromClient,                   //
   tabContextToClient,                            //
-  taskOptionsFromClientBase,                     //
+  taskOptionsFromClient,                         //
   urlToClient,                                   //
 } from '../conversions.js';
 import {ErrorWithReasonImpl} from '../glic_client_common.js';
@@ -249,7 +247,8 @@ export class GlicBrowserHostActor implements ActorClientInterface,
   async createTask?(taskOptions?: TaskOptions): Promise<number> {
     assert(this.actorHandler);
     try {
-      return await this.actorHandler.createTask(taskOptionsToMojo(taskOptions));
+      return await this.actorHandler.createTask(
+          taskOptionsFromClient(taskOptions));
     } catch (errorReason) {
       throw new ErrorWithReasonImpl(
           'createTask',
@@ -440,7 +439,6 @@ export class GlicBrowserHostActor implements ActorClientInterface,
           resolve({
             response: {
               ...selectCredentialDialogResponseFromClientBase(result.response),
-              taskId: request.taskId,
               errorReason: null,
             },
           });
@@ -683,20 +681,6 @@ export class GlicBrowserHostJournalImpl implements GlicBrowserHostJournal {
   recordFeedback(positive: boolean, reason: string): void {
     this.actorHandler.journalRecordFeedback(positive, reason);
   }
-}
-
-function taskOptionsToMojo(taskOptions?: TaskOptions): TaskOptionsMojo|null {
-  if (taskOptions) {
-    return {
-      ...taskOptionsFromClientBase(taskOptions),
-      featureMode:
-          enumFromClient(taskOptions.featureMode ?? FeatureMode.UNSPECIFIED),
-      actuationTabId: taskOptions.actuationTabId ?
-          idFromClient(taskOptions.actuationTabId) :
-          null,
-    };
-  }
-  return null;
 }
 
 function resumeActorTaskResultToClient(

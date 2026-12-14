@@ -493,7 +493,7 @@ struct ScrollToParams {
   // Whether we should highlight the content selected. True by default if not
   // specified. If false, the content is scrolled to but not highlighted.
   // @glic_optional
-  bool highlight;
+  bool highlight = true;
 
   // Identifies the document we want to perform the scrollTo operation on. When
   // specified, we verify that the currently focused tab's document matches the

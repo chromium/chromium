@@ -1057,7 +1057,16 @@ void GlicActorClientSession::RequestToShowCredentialSelectionDialog(
       /*show_dialog=*/true, std::move(mojo_credentials), std::move(mojo_icons));
 
   actor_client_->RequestToShowCredentialSelectionDialog(
-      std::move(dialog_request), std::move(callback));
+      std::move(dialog_request),
+      base::BindOnce(
+          [](actor::TaskId expected_task_id,
+             actor::ActorTaskDelegate::CredentialSelectedCallback callback,
+             actor::webui::mojom::SelectCredentialDialogResponsePtr response) {
+            CHECK(response);
+            response->task_id = expected_task_id.value();
+            std::move(callback).Run(std::move(response));
+          },
+          task_id, std::move(callback)));
 }
 
 void GlicActorClientSession::RequestToShowGmailOtpOptInDialog(

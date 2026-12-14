@@ -82,10 +82,11 @@ GetVerifiedAnnotationTargetFrameForPDF(const mojom::ScrollToParams& params,
   // Verifies that the `url` parameter is set and that it matches the
   // currently focused tab's url.
   const bool fail_without_url = features::kGlicScrollToEnforceURLForPDF.Get();
-  if (fail_without_url && !params.url) {
+  const bool has_valid_url = params.url && params.url->is_valid();
+  if (fail_without_url && !has_valid_url) {
     return base::unexpected(mojom::ScrollToErrorReason::kNotSupported);
   }
-  if (params.url && params.url != focused_contents->GetLastCommittedURL()) {
+  if (has_valid_url && params.url != focused_contents->GetLastCommittedURL()) {
     return base::unexpected(mojom::ScrollToErrorReason::kNoMatchingDocument);
   }
 

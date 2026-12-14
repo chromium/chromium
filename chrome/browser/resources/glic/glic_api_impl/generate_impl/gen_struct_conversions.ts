@@ -84,21 +84,6 @@ export const CONVERSION_ERRATA: ConversionErrata = {
     // sites.
     'TabContextOptions':
         ['innerTextBytesLimit', 'pdfSizeLimit', 'viewportScreenshot'],
-    // `actor_client.ts` overwrites `taskId` with trusted browser
-    // `request.taskId` (and sets `@glic_ignore` `errorReason: null`). Remove
-    // once C++ ignores renderer-supplied `task_id` (already `*Base` via
-    // `error_reason`).
-    'SelectCredentialDialogResponse': ['taskId'],
-    // Defaults `featureMode` to `UNSPECIFIED` and maps `actuationTabId: ''` to
-    // `null` instead of `0`. Remove by dropping the redundant `featureMode`
-    // default (`actor_task.cc` uses `value_or(kUnspecified)`) and normalizing
-    // empty `actuationTabId` in `createTask()`.
-    'TaskOptions': ['featureMode', 'actuationTabId'],
-    // `highlight` has no `= true` default in `glic.mojom`, and `url` maps `''`
-    // to `null` because C++ checks `params.url.has_value()`. Remove by adding
-    // `highlight = true` in `glic.mojom` and checking `!params.url->is_empty()`
-    // in `glic_annotation_manager.cc`.
-    'ScrollToParams': ['highlight', 'url'],
     // `scriptToolRejectionsFromClient()` validates/normalizes `documentId` via
     // `normalizeUnguessableToken()` (invalid/all-zero tokens throw or close the
     // pipe), checks `reason` range, and filters empty `toolNames`/`documents`;
