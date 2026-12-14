@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -35,7 +36,9 @@
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/agents/agent_task_permission_request.h"
+#include "chrome/browser/devtools/devtools_window.h"
 #include "chrome/browser/extensions/extension_tab_util.h"
+#include "chrome/browser/extensions/window_controller.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/extensions/api/agent.h"
 #include "components/tabs/public/tab_interface.h"
@@ -46,6 +49,7 @@
 #include "extensions/browser/event_router_factory.h"
 #include "extensions/browser/extension_event_histogram_value.h"
 #include "extensions/common/error_utils.h"
+#include "extensions/common/extension.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -66,20 +70,27 @@ constexpr size_t kMaxIdLength = 256;
 constexpr size_t kMaxShortcuts = 10;
 constexpr size_t kMaxTaskOrigins = 100;
 constexpr size_t kMaxTaskTabs = 100;
+constexpr size_t kMaxTabStates = 100;
 constexpr size_t kMaxTextLength = 256;
 // Largest timestamp representable by an ECMAScript Date (in milliseconds).
 constexpr int64_t kMaxDateMs = 8'640'000'000'000'000;
 
 constexpr char kAgentsNotAvailableError[] = "Agents are not available.";
 constexpr char kPermissionDeniedError[] = "Permission denied.";
+constexpr char kTabReadPermissionDeniedError[] =
+    "Tab does not have read permission: *.";
+constexpr char kTabWritePermissionDeniedError[] =
+    "Tab does not have write permission: *.";
 constexpr char kTooManyConversationsError[] =
     "Too many conversations: maximum is *.";
 constexpr char kTooManyShortcutsError[] = "Too many shortcuts: maximum is *.";
 constexpr char kTooManyReadTabsError[] = "Too many read tabs: maximum is *.";
 constexpr char kTooManyWriteTabsError[] = "Too many write tabs: maximum is *.";
+constexpr char kTooManyTabStatesError[] = "Too many tab states: maximum is *.";
 constexpr char kTooManyOriginsError[] = "Too many origins: maximum is *.";
 constexpr char kEmptyIdError[] = "ID must not be empty.";
 constexpr char kDuplicateIdError[] = "Duplicate ID: *.";
+constexpr char kDuplicateTabIdError[] = "Duplicate tab ID: *.";
 constexpr char kConversationNotFoundError[] = "Conversation not found: *.";
 constexpr char kTaskAlreadyActiveError[] =
     "Conversation already has an active task: *.";
@@ -256,10 +267,57 @@ const agents::Agent::Conversation* FindConversation(
   return it == agent.conversations.end() ? nullptr : &*it;
 }
 
+agents::Agent::Conversation::Task::TabState ToTaskTabState(
+    api::agent::TabActivityState state) {
+  using TabState = agents::Agent::Conversation::Task::TabState;
+  switch (state) {
+    case api::agent::TabActivityState::kReading:
+      return TabState::kReading;
+    case api::agent::TabActivityState::kWorking:
+      return TabState::kWorking;
+    case api::agent::TabActivityState::kPaused:
+      return TabState::kPaused;
+    case api::agent::TabActivityState::kNone:
+      break;
+  }
+  NOTREACHED();
+}
+
+base::expected<tabs::TabHandle, std::string> ResolveTabHandle(
+    int tab_id,
+    content::BrowserContext* browser_context,
+    const Extension* extension) {
+  WindowController* window = nullptr;
+  content::WebContents* web_contents = nullptr;
+  // AgentService is regular-profile-only, so exclude incognito tabs even for
+  // spanning-mode extensions with "Allow in Incognito" enabled, and exclude
+  // DevTools and other windows not visible to the tabs API.
+  // TODO(crbug.com/595634851): Reject restricted internal URLs (e.g., chrome://
+  // and other extensions' pages) before launching outside `features::kAgents`.
+  if (!ExtensionTabUtil::GetTabById(tab_id, browser_context,
+                                    /*include_incognito=*/false, &window,
+                                    &web_contents, /*tab_index=*/nullptr) ||
+      !window || !web_contents || web_contents->IsPrivileged() ||
+      DevToolsWindow::IsDevToolsWindow(web_contents) ||
+      !window->IsVisibleToTabsAPIForExtension(
+          extension, /*include_dev_tools_windows=*/false)) {
+    return base::unexpected(ErrorUtils::FormatErrorMessage(
+        kTabNotFoundError, base::NumberToString(tab_id)));
+  }
+  tabs::TabInterface* tab =
+      tabs::TabInterface::MaybeGetFromContents(web_contents);
+  if (!tab) {
+    return base::unexpected(ErrorUtils::FormatErrorMessage(
+        kTabNotFoundError, base::NumberToString(tab_id)));
+  }
+  return tab->GetHandle();
+}
+
 base::expected<base::flat_set<tabs::TabHandle>, std::string> ParseTabHandles(
     const std::vector<int>& tab_ids,
     const char* too_many_error,
-    content::BrowserContext* browser_context) {
+    content::BrowserContext* browser_context,
+    const Extension* extension) {
   if (tab_ids.size() > kMaxTaskTabs) {
     return base::unexpected(ErrorUtils::FormatErrorMessage(
         too_many_error, base::NumberToString(kMaxTaskTabs)));
@@ -267,25 +325,43 @@ base::expected<base::flat_set<tabs::TabHandle>, std::string> ParseTabHandles(
   std::vector<tabs::TabHandle> handles;
   handles.reserve(tab_ids.size());
   for (int tab_id : tab_ids) {
-    content::WebContents* web_contents = nullptr;
-    // AgentService is regular-profile-only, so exclude incognito tabs even for
-    // spanning-mode extensions with "Allow in Incognito" enabled.
-    if (!ExtensionTabUtil::GetTabById(tab_id, browser_context,
-                                      /*include_incognito=*/false,
-                                      &web_contents) ||
-        !web_contents) {
-      return base::unexpected(ErrorUtils::FormatErrorMessage(
-          kTabNotFoundError, base::NumberToString(tab_id)));
-    }
-    tabs::TabInterface* tab =
-        tabs::TabInterface::MaybeGetFromContents(web_contents);
-    if (!tab) {
-      return base::unexpected(ErrorUtils::FormatErrorMessage(
-          kTabNotFoundError, base::NumberToString(tab_id)));
-    }
-    handles.push_back(tab->GetHandle());
+    ASSIGN_OR_RETURN(tabs::TabHandle handle,
+                     ResolveTabHandle(tab_id, browser_context, extension));
+    handles.push_back(handle);
   }
   return base::flat_set<tabs::TabHandle>(std::move(handles));
+}
+
+struct ParsedTabStates {
+  base::flat_map<tabs::TabHandle, agents::Agent::Conversation::Task::TabState>
+      states;
+  // Caller-supplied order for formatting permission errors.
+  std::vector<std::pair<tabs::TabHandle, int>> tab_ids;
+};
+
+base::expected<ParsedTabStates, std::string> ParseTabStates(
+    const std::vector<api::agent::TabState>& input,
+    content::BrowserContext* browser_context,
+    const Extension* extension) {
+  if (input.size() > kMaxTabStates) {
+    return base::unexpected(ErrorUtils::FormatErrorMessage(
+        kTooManyTabStatesError, base::NumberToString(kMaxTabStates)));
+  }
+  ParsedTabStates parsed;
+  parsed.states.reserve(input.size());
+  parsed.tab_ids.reserve(input.size());
+  for (const api::agent::TabState& entry : input) {
+    ASSIGN_OR_RETURN(
+        tabs::TabHandle handle,
+        ResolveTabHandle(entry.tab_id, browser_context, extension));
+    if (!parsed.states.try_emplace(handle, ToTaskTabState(entry.state))
+             .second) {
+      return base::unexpected(ErrorUtils::FormatErrorMessage(
+          kDuplicateTabIdError, base::NumberToString(entry.tab_id)));
+    }
+    parsed.tab_ids.emplace_back(handle, entry.tab_id);
+  }
+  return parsed;
 }
 
 base::expected<url::Origin, std::string> ParseOrigin(std::string_view input) {
@@ -306,17 +382,20 @@ base::expected<url::Origin, std::string> ParseOrigin(std::string_view input) {
 
 base::expected<agents::Agent::Conversation::Permissions, std::string>
 ParseTaskPermissions(const api::agent::TaskPermissions& input,
-                     content::BrowserContext* browser_context) {
+                     content::BrowserContext* browser_context,
+                     const Extension* extension) {
   agents::Agent::Conversation::Permissions permissions;
   if (input.allowed_read_tabs) {
-    ASSIGN_OR_RETURN(permissions.allowed_read_tabs,
-                     ParseTabHandles(*input.allowed_read_tabs,
-                                     kTooManyReadTabsError, browser_context));
+    ASSIGN_OR_RETURN(
+        permissions.allowed_read_tabs,
+        ParseTabHandles(*input.allowed_read_tabs, kTooManyReadTabsError,
+                        browser_context, extension));
   }
   if (input.allowed_write_tabs) {
-    ASSIGN_OR_RETURN(permissions.allowed_write_tabs,
-                     ParseTabHandles(*input.allowed_write_tabs,
-                                     kTooManyWriteTabsError, browser_context));
+    ASSIGN_OR_RETURN(
+        permissions.allowed_write_tabs,
+        ParseTabHandles(*input.allowed_write_tabs, kTooManyWriteTabsError,
+                        browser_context, extension));
   }
   if (input.allowed_origins) {
     if (input.allowed_origins->size() > kMaxTaskOrigins) {
@@ -337,7 +416,8 @@ ParseTaskPermissions(const api::agent::TaskPermissions& input,
 
 base::expected<agents::Agent::Conversation::Task, std::string> ParseTask(
     const api::agent::Task& input,
-    content::BrowserContext* browser_context) {
+    content::BrowserContext* browser_context,
+    const Extension* extension) {
   ASSIGN_OR_RETURN(std::u16string title, SanitizeTitle(input.title));
 
   std::u16string description;
@@ -348,8 +428,9 @@ base::expected<agents::Agent::Conversation::Task, std::string> ParseTask(
 
   agents::Agent::Conversation::Permissions permissions;
   if (input.permissions) {
-    ASSIGN_OR_RETURN(permissions,
-                     ParseTaskPermissions(*input.permissions, browser_context));
+    ASSIGN_OR_RETURN(
+        permissions,
+        ParseTaskPermissions(*input.permissions, browser_context, extension));
   }
 
   agents::Agent::Conversation::Task task;
@@ -719,7 +800,7 @@ ExtensionFunction::ResponseAction AgentStartTaskFunction::Run() {
   }
 
   base::expected<agents::Agent::Conversation::Task, std::string> task =
-      ParseTask(params->task, browser_context());
+      ParseTask(params->task, browser_context(), extension());
   if (!task.has_value()) {
     return RespondNow(Error(std::move(task.error())));
   }
@@ -800,8 +881,8 @@ ExtensionFunction::ResponseAction AgentSetTaskPermissionsFunction::Run() {
   }
 
   base::expected<agents::Agent::Conversation::Permissions, std::string>
-      permissions =
-          ParseTaskPermissions(params->permissions, browser_context());
+      permissions = ParseTaskPermissions(params->permissions, browser_context(),
+                                         extension());
   if (!permissions.has_value()) {
     return RespondNow(Error(std::move(permissions.error())));
   }
@@ -886,6 +967,71 @@ ExtensionFunction::ResponseAction AgentStopTaskFunction::Run() {
   }
 
   if (!context->service->StopTask(extension_id(), context->conversation_id)) {
+    return RespondNow(Error(kNoActiveTaskError, context->conversation_id));
+  }
+  return RespondNow(NoArguments());
+}
+
+AgentSetTabStatesFunction::AgentSetTabStatesFunction() = default;
+AgentSetTabStatesFunction::~AgentSetTabStatesFunction() = default;
+
+ExtensionFunction::ResponseAction AgentSetTabStatesFunction::Run() {
+  EXTENSION_FUNCTION_VALIDATE(extension());
+  std::optional<api::agent::SetTabStates::Params> params =
+      api::agent::SetTabStates::Params::Create(args());
+  EXTENSION_FUNCTION_VALIDATE(params);
+
+  base::expected<AgentCallContext, std::string> context =
+      ResolveAgentCallContext(browser_context(), extension_id(),
+                              params->conversation_id);
+  if (!context.has_value()) {
+    return RespondNow(Error(std::move(context.error())));
+  }
+
+  base::expected<ParsedTabStates, std::string> parsed =
+      ParseTabStates(params->tab_states, browser_context(), extension());
+  if (!parsed.has_value()) {
+    return RespondNow(Error(std::move(parsed.error())));
+  }
+
+  const agents::Agent::Conversation* conversation =
+      FindConversation(*context->agent, context->conversation_id);
+  if (!conversation) {
+    return RespondNow(
+        Error(kConversationNotFoundError, context->conversation_id));
+  }
+  if (!conversation->active_task.has_value()) {
+    return RespondNow(Error(kNoActiveTaskError, context->conversation_id));
+  }
+
+  using TabState = agents::Agent::Conversation::Task::TabState;
+  const agents::Agent::Conversation::Permissions& permissions =
+      conversation->active_task->permissions;
+  for (const auto& [handle, tab_id] : parsed->tab_ids) {
+    switch (parsed->states.at(handle)) {
+      case TabState::kReading:
+        if (!permissions.allowed_read_tabs.contains(handle) &&
+            !permissions.allowed_write_tabs.contains(handle)) {
+          return RespondNow(Error(kTabReadPermissionDeniedError,
+                                  base::NumberToString(tab_id)));
+        }
+        break;
+      case TabState::kWorking:
+      case TabState::kPaused:
+        if (!permissions.allowed_write_tabs.contains(handle)) {
+          return RespondNow(Error(kTabWritePermissionDeniedError,
+                                  base::NumberToString(tab_id)));
+        }
+        break;
+    }
+  }
+
+  // TODO(crbug.com/595634851): Gate BiDi write execution in
+  // `AgentPermissionsManager` on active actuation / non-paused state so an
+  // extension cannot suppress actuation indicators via `setTabStates()` while
+  // continuing to actuate a tab.
+  if (!context->service->SetTabStates(extension_id(), context->conversation_id,
+                                      std::move(parsed->states))) {
     return RespondNow(Error(kNoActiveTaskError, context->conversation_id));
   }
   return RespondNow(NoArguments());

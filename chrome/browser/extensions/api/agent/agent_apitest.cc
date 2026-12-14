@@ -13,6 +13,7 @@
 #include "base/test/with_feature_override.h"
 #include "base/time/time.h"
 #include "base/values.h"
+#include "build/build_config.h"
 #include "chrome/browser/agents/agent.h"
 #include "chrome/browser/agents/agent_permissions_manager.h"
 #include "chrome/browser/agents/agent_service.h"
@@ -38,6 +39,13 @@
 #include "url/gurl.h"
 #include "url/origin.h"
 
+#if !BUILDFLAG(IS_ANDROID)
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "chrome/browser/devtools/devtools_window.h"
+#include "chrome/browser/devtools/devtools_window_testing.h"
+#endif  // !BUILDFLAG(IS_ANDROID)
+
 namespace extensions {
 
 namespace {
@@ -46,6 +54,7 @@ using ::agents::Agent;
 using ::agents::AgentPermissionsManager;
 using ::agents::AgentService;
 using ::agents::AgentServiceFactory;
+using ::agents::TabActivityState;
 using ::testing::AllOf;
 using ::testing::ElementsAre;
 using ::testing::Field;
@@ -145,8 +154,31 @@ class AgentApiTest : public ExtensionApiTest {
   }
 
  protected:
+  struct TabInfo {
+    int id = api::tabs::TAB_ID_NONE;
+    tabs::TabHandle handle;
+  };
+
+  TabInfo GetTabInfo(content::WebContents* web_contents) {
+    EXPECT_NE(nullptr, web_contents);
+    tabs::TabInterface* tab =
+        web_contents ? tabs::TabInterface::MaybeGetFromContents(web_contents)
+                     : nullptr;
+    EXPECT_NE(nullptr, tab);
+    return tab ? TabInfo{.id = ExtensionTabUtil::GetTabId(web_contents),
+                         .handle = tab->GetHandle()}
+               : TabInfo{};
+  }
+
+  TabInfo OpenTab() {
+    content::RenderFrameHost* rfh = NavigateToURLInNewTab(GURL("about:blank"));
+    EXPECT_NE(nullptr, rfh);
+    return GetTabInfo(rfh ? content::WebContents::FromRenderFrameHost(rfh)
+                          : nullptr);
+  }
+
   // Loads an MV3 extension with the `agent` key and a service worker.
-  const Extension* LoadAgentExtension() {
+  const Extension* LoadAgentExtension(const LoadOptions& options = {}) {
     test_dir_.WriteManifest(R"({
       "name": "Agent test",
       "manifest_version": 3,
@@ -155,7 +187,7 @@ class AgentApiTest : public ExtensionApiTest {
       "agent": {}
     })");
     test_dir_.WriteFile(FILE_PATH_LITERAL("background.js"), "");
-    return LoadExtension(test_dir_.UnpackedPath());
+    return LoadExtension(test_dir_.UnpackedPath(), options);
   }
 
   // Calls `chrome.agent.<function>(<args_js>)` and returns `"ok"` on resolution
@@ -1112,6 +1144,208 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, AttachSession) {
                                     "'session-1', 'c2'"));
 }
 
+// Tests that `chrome.agent.setTabStates()` updates per-tab activity overrides
+// on an active task across all enum values and resets overrides on `[]`.
+IN_PROC_BROWSER_TEST_F(AgentApiTest, SetTabStates) {
+  const Extension* extension = LoadAgentExtension();
+  ASSERT_TRUE(extension);
+
+  ASSERT_EQ("ok", CallAgentFunction(extension->id(), "setConversations", R"([
+    {id: 'c1', title: 'First', status: 'ongoing', lastActivityTime: 1000}
+  ])"));
+
+  const TabInfo tab1 = GetTabInfo(GetActiveWebContents());
+  const TabInfo tab2 = OpenTab();
+  ASSERT_NE(tab1.handle, tab2.handle);
+
+  AgentService* service = AgentServiceFactory::GetForProfile(profile());
+  ASSERT_NE(nullptr, service);
+  service->SetAutoApprovePermissions(true);
+
+  auto set_tab_states = [&](const std::string& args_js) {
+    return CallAgentFunction(extension->id(), "setTabStates", args_js);
+  };
+
+  // Start a task granting write access to tab1 and read access to tab2.
+  // Write tabs default to kWorking; read-only tabs stay kIdle.
+  ASSERT_EQ(
+      "ok",
+      CallAgentFunction(
+          extension->id(), "startTask",
+          base::StringPrintf(
+              "'c1', {title: 'Actuate', permissions: {allowedWriteTabs: [%d], "
+              "allowedReadTabs: [%d]}}",
+              tab1.id, tab2.id)));
+  EXPECT_EQ(TabActivityState::kWorking,
+            service->GetTabActivityState(tab1.handle));
+  EXPECT_EQ(TabActivityState::kIdle, service->GetTabActivityState(tab2.handle));
+
+  // Explicit `'paused'` and `'reading'` overrides apply per tab.
+  EXPECT_EQ("ok", set_tab_states(base::StringPrintf(
+                      "'c1', [{tabId: %d, state: 'paused'}, {tabId: %d, state: "
+                      "'reading'}]",
+                      tab1.id, tab2.id)));
+  EXPECT_EQ(TabActivityState::kPausedByAgent,
+            service->GetTabActivityState(tab1.handle));
+  EXPECT_EQ(TabActivityState::kReading,
+            service->GetTabActivityState(tab2.handle));
+
+  // Explicit `'working'` transitions tab1 back from paused and omitting tab2
+  // clears its read override.
+  EXPECT_EQ("ok", set_tab_states(base::StringPrintf(
+                      "'c1', [{tabId: %d, state: 'working'}]", tab1.id)));
+  EXPECT_EQ(TabActivityState::kWorking,
+            service->GetTabActivityState(tab1.handle));
+  EXPECT_EQ(TabActivityState::kIdle, service->GetTabActivityState(tab2.handle));
+
+  // Write-permitted tabs may also report `'reading'`, and passing `[]` resets
+  // overrides back to defaults (tab1 -> kWorking, tab2 -> kIdle).
+  EXPECT_EQ("ok", set_tab_states(base::StringPrintf(
+                      "'c1', [{tabId: %d, state: 'reading'}]", tab1.id)));
+  EXPECT_EQ(TabActivityState::kReading,
+            service->GetTabActivityState(tab1.handle));
+  EXPECT_EQ(TabActivityState::kIdle, service->GetTabActivityState(tab2.handle));
+
+  EXPECT_EQ("ok", set_tab_states("'c1', []"));
+  EXPECT_EQ(TabActivityState::kWorking,
+            service->GetTabActivityState(tab1.handle));
+  EXPECT_EQ(TabActivityState::kIdle, service->GetTabActivityState(tab2.handle));
+}
+
+// Tests that `chrome.agent.setTabStates()` rejects invalid inputs, missing
+// tasks or permissions, and duplicate/unknown/incognito/DevTools tab IDs.
+IN_PROC_BROWSER_TEST_F(AgentApiTest, SetTabStatesRejectsInvalidInput) {
+  const Extension* extension = LoadAgentExtension({.allow_in_incognito = true});
+  ASSERT_TRUE(extension);
+
+  ASSERT_EQ("ok", CallAgentFunction(extension->id(), "setConversations", R"([
+    {id: 'active', title: 'Active', status: 'ongoing', lastActivityTime: 0}
+  ])"));
+
+  content::WebContents* tab_contents = GetActiveWebContents();
+  const TabInfo tab = GetTabInfo(tab_contents);
+
+  content::WebContents* incognito_contents =
+      PlatformOpenURLOffTheRecord(profile(), GURL("about:blank"));
+  ASSERT_NE(nullptr, incognito_contents);
+  const int incognito_tab_id = ExtensionTabUtil::GetTabId(incognito_contents);
+  ASSERT_NE(api::tabs::TAB_ID_NONE, incognito_tab_id);
+
+  auto set_tab_states = [&](const std::string& args_js) {
+    return CallAgentFunction(extension->id(), "setTabStates", args_js);
+  };
+
+  const struct {
+    const char* name;
+    std::string args_js;
+    std::string expected_error;
+  } cases[] = {
+      {"empty conversation ID", "'', []", "ID must not be empty."},
+      {"over-limit conversation ID", "'a'.repeat(257), []",
+       "ID is limited to 256 characters."},
+      {"unknown conversation ID", "'missing', []",
+       "Conversation not found: missing."},
+      {"too many tab states",
+       base::StringPrintf(
+           "'active', Array.from({length: 101}, () => ({tabId: %d, state: "
+           "'reading'}))",
+           tab.id),
+       "Too many tab states: maximum is 100."},
+      {"unknown tab ID", "'active', [{tabId: 999999, state: 'reading'}]",
+       "No tab with id: 999999."},
+      {"incognito tab ID",
+       base::StringPrintf("'active', [{tabId: %d, state: 'reading'}]",
+                          incognito_tab_id),
+       base::StringPrintf("No tab with id: %d.", incognito_tab_id)},
+      {"duplicate tab ID",
+       base::StringPrintf(
+           "'active', [{tabId: %d, state: 'reading'}, {tabId: %d, state: "
+           "'working'}]",
+           tab.id, tab.id),
+       base::StringPrintf("Duplicate tab ID: %d.", tab.id)},
+      {"empty list without active task", "'active', []",
+       "Conversation has no active task: active."},
+  };
+
+  for (const auto& test_case : cases) {
+    SCOPED_TRACE(test_case.name);
+    EXPECT_EQ(test_case.expected_error, set_tab_states(test_case.args_js));
+  }
+
+#if !BUILDFLAG(IS_ANDROID)
+  // An undocked DevTools window has a TabInterface in the regular profile, but
+  // is not visible to the tabs API and must be rejected. Guarded off Android
+  // where `OpenDevToolsWindowSync()` attaches `DevToolsActivity` asynchronously
+  // via Intent.
+  {
+    DevToolsWindow* devtools_window =
+        DevToolsWindowTesting::OpenDevToolsWindowSync(tab_contents,
+                                                      /*is_docked=*/false);
+    ASSERT_NE(nullptr, devtools_window);
+    base::ScopedClosureRunner close_devtools(base::BindOnce(
+        &DevToolsWindowTesting::CloseDevToolsWindowSync, devtools_window));
+    content::WebContents* devtools_contents =
+        DevToolsWindowTesting::Get(devtools_window)->main_web_contents();
+    ASSERT_NE(nullptr, devtools_contents);
+    const int devtools_tab_id = ExtensionTabUtil::GetTabId(devtools_contents);
+    ASSERT_NE(api::tabs::TAB_ID_NONE, devtools_tab_id);
+
+    const std::string expected_devtools_error =
+        base::StringPrintf("No tab with id: %d.", devtools_tab_id);
+    EXPECT_EQ(
+        expected_devtools_error,
+        set_tab_states(base::StringPrintf(
+            "'active', [{tabId: %d, state: 'reading'}]", devtools_tab_id)));
+    EXPECT_EQ(
+        expected_devtools_error,
+        CallAgentFunction(
+            extension->id(), "startTask",
+            base::StringPrintf("'active', {title: 'DevTools', permissions: "
+                               "{allowedReadTabs: [%d]}}",
+                               devtools_tab_id)));
+  }
+#endif  // !BUILDFLAG(IS_ANDROID)
+
+  // Reading requires read or write permission, working/paused require write
+  // permission, errors report the first offending tab ID in caller-supplied
+  // order, and failures are atomic without mutating state.
+  const TabInfo tab2 = OpenTab();
+  ASSERT_LT(tab.handle, tab2.handle);
+
+  AgentService* service = AgentServiceFactory::GetForProfile(profile());
+  ASSERT_NE(nullptr, service);
+  service->SetAutoApprovePermissions(true);
+  ASSERT_EQ(
+      "ok",
+      CallAgentFunction(
+          extension->id(), "startTask",
+          base::StringPrintf(
+              "'active', {title: 'Read only', permissions: {allowedReadTabs: "
+              "[%d]}}",
+              tab.id)));
+  EXPECT_EQ(
+      base::StringPrintf("Tab does not have write permission: %d.", tab.id),
+      set_tab_states(base::StringPrintf(
+          "'active', [{tabId: %d, state: 'working'}]", tab.id)));
+  // Multi-tab batch in reverse handle order reports the first offending tab in
+  // caller order, and a valid `'reading'` entry before an unauthorized entry
+  // fails atomically without mutating state.
+  EXPECT_EQ(
+      base::StringPrintf("Tab does not have read permission: %d.", tab2.id),
+      set_tab_states(base::StringPrintf(
+          "'active', [{tabId: %d, state: 'reading'}, {tabId: %d, state: "
+          "'paused'}]",
+          tab2.id, tab.id)));
+  EXPECT_EQ(
+      base::StringPrintf("Tab does not have write permission: %d.", tab2.id),
+      set_tab_states(base::StringPrintf(
+          "'active', [{tabId: %d, state: 'reading'}, {tabId: %d, state: "
+          "'paused'}]",
+          tab.id, tab2.id)));
+  EXPECT_EQ(TabActivityState::kIdle, service->GetTabActivityState(tab.handle));
+  EXPECT_EQ(TabActivityState::kIdle, service->GetTabActivityState(tab2.handle));
+}
+
 // Runs `chrome.agent` function tests with `features::kAgents` disabled while
 // `extensions_features::kApiAgent` remains enabled.
 class AgentApiWithoutAgentsFeatureTest : public AgentApiTest {
@@ -1146,6 +1380,8 @@ IN_PROC_BROWSER_TEST_F(AgentApiWithoutAgentsFeatureTest,
       CallAgentFunction(extension->id(), "setTaskPermissions", "'c1', {}"));
   EXPECT_EQ("Agents are not available.",
             CallAgentFunction(extension->id(), "stopTask", "'c1'"));
+  EXPECT_EQ("Agents are not available.",
+            CallAgentFunction(extension->id(), "setTabStates", "'c1', []"));
   EXPECT_EQ(
       "Agents are not available.",
       CallAgentFunction(extension->id(), "attachSession", "'session-1', 'c1'"));

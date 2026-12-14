@@ -167,6 +167,20 @@ class AgentStopTaskFunction : public ExtensionFunction {
   ResponseAction Run() override;
 };
 
+// Implements `chrome.agent.setTabStates()`.
+class AgentSetTabStatesFunction : public ExtensionFunction {
+ public:
+  DECLARE_EXTENSION_FUNCTION("agent.setTabStates", AGENT_SETTABSTATES)
+  AgentSetTabStatesFunction();
+  AgentSetTabStatesFunction(const AgentSetTabStatesFunction&) = delete;
+  AgentSetTabStatesFunction& operator=(const AgentSetTabStatesFunction&) =
+      delete;
+
+ private:
+  ~AgentSetTabStatesFunction() override;
+  ResponseAction Run() override;
+};
+
 // Implements `chrome.agent.attachSession()`.
 class AgentAttachSessionFunction : public ExtensionFunction {
  public:

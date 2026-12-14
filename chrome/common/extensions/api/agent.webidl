@@ -77,10 +77,12 @@ dictionary Shortcut {
 // Permissions scoped to a conversation's active task. Omitted lists default to
 // empty sets.
 dictionary TaskPermissions {
-  // Tab IDs the agent may capture screenshots from (at most 100 entries).
+  // Non-incognito regular-profile tab IDs the agent may capture screenshots
+  // from (at most 100 entries).
   sequence<long> allowedReadTabs;
 
-  // Tab IDs the agent may actuate (at most 100 entries).
+  // Non-incognito regular-profile tab IDs the agent may actuate (at most 100
+  // entries).
   sequence<long> allowedWriteTabs;
 
   // HTTP or HTTPS origins (scheme, host, and optional port) to which the agent
@@ -102,6 +104,29 @@ dictionary Task {
   // Initial permissions requested for the task. Defaults to empty permissions
   // when omitted.
   TaskPermissions permissions;
+};
+
+// Activity state override for a tab in an active agent task.
+enum TabActivityState {
+  // The agent is reading or viewing the tab. Requires read or write permission
+  // on the tab.
+  "reading",
+  // The agent is actively working on (actuating) the tab. Requires write
+  // permission on the tab.
+  "working",
+  // The agent's work on the tab is paused. Requires write permission on the
+  // tab.
+  "paused"
+};
+
+// Associates a tab with its current activity state override for an active task.
+dictionary TabState {
+  // The ID of the tab. Must refer to a non-incognito tab in the regular profile
+  // and be unique within the list.
+  required long tabId;
+
+  // Current activity state for the tab.
+  required TabActivityState state;
 };
 
 // The kind of action the user took in the agent's menu in browser UI.
@@ -184,6 +209,22 @@ interface Agent {
   // 256 characters, and match an existing conversation with an active task.
   // |Returns|: Resolves once the task has been stopped.
   static Promise<undefined> stopTask(DOMString conversationId);
+
+  // Replaces the per-tab activity overrides for the active task of an existing
+  // conversation of the calling agent. Tabs marked <code>"working"</code> or
+  // <code>"paused"</code> require write permission
+  // (<code>allowedWriteTabs</code>); tabs marked <code>"reading"</code> require
+  // read or write permission (<code>allowedReadTabs</code> or
+  // <code>allowedWriteTabs</code>). Omitted <code>allowedWriteTabs</code>
+  // default to <code>"working"</code>; omitted <code>allowedReadTabs</code>
+  // stay idle until explicitly reported as <code>"reading"</code>. Passing an
+  // empty list resets all overrides to those defaults.
+  // |conversationId|: Identifies the conversation. Must be non-empty, at most
+  // 256 characters, and match an existing conversation with an active task.
+  // |tabStates|: The per-tab activity overrides (at most 100 entries).
+  // |Returns|: Resolves once the tab states have been updated.
+  static Promise<undefined> setTabStates(DOMString conversationId,
+                                         sequence<TabState> tabStates);
 
   // Attaches a WebDriver BiDi session to an existing conversation of the
   // calling agent so the session's ACL requests are evaluated against that

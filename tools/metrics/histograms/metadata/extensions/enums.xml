@@ -2980,6 +2980,7 @@ Called by update_extension_histograms.py.-->
   <int value="2019" label="GLICPRIVATE_GETEMBEDDERDOCUMENTID"/>
   <int value="2020" label="GLICPRIVATE_GETPINCANDIDATES"/>
   <int value="2021" label="GLICPRIVATE_PINTABS"/>
+  <int value="2022" label="AGENT_SETTABSTATES"/>
 </enum>
 
 <!-- LINT.ThenChange(//extensions/browser/extension_function_histogram_value.h:HistogramValue) -->
