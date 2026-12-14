@@ -4,6 +4,7 @@
 
 chromium::import! {
     "//base:file_path";
+    "//base:safe_conversions";
     "//content/browser:browser_id_types";
     "//content/common:common_id_types";
     "//storage/common:storage_common_rust";
@@ -18,6 +19,7 @@ use std::sync::{LazyLock, Mutex, MutexGuard};
 use browser_id_types::BrowsingInstanceId;
 use common_id_types::ChildProcessId;
 use file_path::ffi::FilePath;
+use safe_conversions::IntCast;
 use storage_common_rust::FileSystemType;
 use unguessable_token::UnguessableToken;
 use url_rust::Origin;
@@ -943,7 +945,8 @@ fn get_isolated_origin_entry_count_for_testing(origin: cxx::UniquePtr<ffi::Origi
                 // underlying C++ `url::Origin` objects.
                 *entry.origin == *origin
             })
-            .count() as i32
+            .count()
+            .strict_as::<i32>()
     } else {
         0
     }

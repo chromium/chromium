@@ -94,6 +94,7 @@ rust_static_library("child_process_security_policy_impl") {
     ":browser_id_types",
     "//base:feature",
     "//base:file_path",
+    "//base:safe_conversions",
     "//base:unguessable_token",
     "//content/common:common_id_types",
     "//storage/common:storage_common_rust",
