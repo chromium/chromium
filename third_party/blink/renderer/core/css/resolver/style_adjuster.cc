@@ -1728,8 +1728,8 @@ bool StyleAdjuster::IsCacheCompatible(
   if (layout_parent_style_a.Display() != layout_parent_style_b.Display() ||
       layout_parent_style_a.BlockifiesChildren() !=
           layout_parent_style_b.BlockifiesChildren() ||
-      layout_parent_style_a.IsInInlinifyingDisplay() !=
-          layout_parent_style_b.IsInInlinifyingDisplay() ||
+      layout_parent_style_a.InlinifiesChildren() !=
+          layout_parent_style_b.InlinifiesChildren() ||
       layout_parent_style_a.IsInZIndexAllowingDisplay() !=
           layout_parent_style_b.IsInZIndexAllowingDisplay()) {
     // The layout parent style's display style affects blockification,
