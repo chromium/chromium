@@ -1371,6 +1371,27 @@ void StyleAdjuster::AdjustComputedStyle(StyleResolverState& state,
         containment |= kContainsSize;
       }
       builder.SetContain(containment);
+    } else if (builder.StyleType() == kPseudoIdScrollMarker) {
+      // For ::scroll-marker, fall back to block / inline for list-item display
+      // types.
+      //
+      // TODO(crbug.com/596011746): This is not from any spec, but
+      // ::scroll-marker pseudo-elements don't allow an associated ::marker
+      // pseudo-element, so no marker would be displayed anyway. If there's an
+      // enclosing ordered <ol> list element, attaching scroll markers would
+      // otherwise cause all preceding or succeeding items (depending on <ol>
+      // order) to be marked for layout, which would be a bad thing to do in the
+      // middle of layout (which is when ::scroll-marker pseudo-elements are
+      // attached). That's also fixable (by forcing style containment), but not
+      // meaningful as long as ::scroll-marker::marker isn't supported (if
+      // that's even something we want).
+      if (builder.Display() == EDisplay::kListItem) {
+        builder.SetDisplay(EDisplay::kBlock);
+      } else if (builder.Display() == EDisplay::kFlowRootListItem) {
+        builder.SetDisplay(EDisplay::kFlowRoot);
+      } else if (builder.Display() == EDisplay::kInlineListItem) {
+        builder.SetDisplay(EDisplay::kInline);
+      }
     }
 
     // If this is a child of a LayoutCustom, we need the name of the parent
