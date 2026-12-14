@@ -17,6 +17,7 @@ include_rules = [
   "+ios/chrome/browser/optimization_guide/model/optimization_guide_service.h",
   "+ios/chrome/browser/optimization_guide/model/optimization_guide_service_factory.h",
   "+ios/chrome/browser/optimization_guide/mojom/model_led_suggestions_service.mojom.h",
+  "+ios/chrome/browser/policy_url_blocking/model",
   "+ios/chrome/browser/shared/model/profile",
   "+ios/chrome/browser/shared/model/url",
   "+ios/chrome/browser/shared/model/web_state_list/tab_utils.h",

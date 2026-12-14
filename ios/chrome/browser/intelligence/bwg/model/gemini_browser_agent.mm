@@ -61,6 +61,8 @@
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/intelligence/persist_tab_context/model/persist_tab_context_browser_agent.h"
 #import "ios/chrome/browser/omnibox/model/omnibox_focus/omnibox_focus_browser_agent.h"
+#import "ios/chrome/browser/policy_url_blocking/model/policy_url_blocking_service_factory.h"
+#import "ios/chrome/browser/search_engines/model/template_url_service_factory.h"
 #import "ios/chrome/browser/shared/coordinator/layout_guide/layout_guide_util.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state_observer.h"
@@ -397,7 +399,11 @@ GeminiBrowserAgent::GeminiBrowserAgent(
 
   CommandDispatcher* dispatcher = browser_->GetCommandDispatcher();
   link_opening_handler_ = [[GeminiLinkOpeningHandler alloc]
-      initWithURLLoader:UrlLoadingBrowserAgent::FromBrowser(browser_)];
+           initWithURLLoader:UrlLoadingBrowserAgent::FromBrowser(browser_)
+      policyBlocklistService:PolicyBlocklistServiceFactory::GetForProfile(
+                                 &profile)
+          templateURLService:ios::TemplateURLServiceFactory::GetForProfile(
+                                 &profile)];
   // Use `static_cast` instead of `HandlerForProtocol` because command handlers
   // have not started dispatching yet when the browser agent is created.
   link_opening_handler_.geminiHandler =
