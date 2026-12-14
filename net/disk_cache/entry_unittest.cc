@@ -47,7 +47,9 @@
 #include "net/base/test_completion_callback.h"
 #include "net/disk_cache/backend_cleanup_tracker.h"
 #include "net/disk_cache/blockfile/backend_impl.h"
+#include "net/disk_cache/blockfile/disk_format.h"
 #include "net/disk_cache/blockfile/entry_impl.h"
+#include "net/disk_cache/blockfile/storage_block.h"
 #include "net/disk_cache/buildflags.h"
 #include "net/disk_cache/cache_util.h"
 #include "net/disk_cache/disk_cache.h"
@@ -7037,6 +7039,54 @@ TEST_F(DiskCacheEntryTest, BlockFileKeyLenCalc) {
   EXPECT_EQ(kFirstBlockPortion + 3 * kOtherBlocksPortion,
             disk_cache::kMaxInternalKeyLength + 1);
 }
+
+// Make sure that restart due to corruption doesn't cause trouble if it happens
+// early on in CreateEntry.
+// See https://crbug.com/589895019
+#if !defined(LEAK_SANITIZER)
+// We'll be leaking an entry from this test.
+TEST_F(DiskCacheEntryTest, BlockFileRestartInCreate) {
+  const char kKey[] = "key";
+
+  SetBackendToTest(BackendToTest::kBlockfile);
+  // Makes it easier to use BlockFile backend's help in injecting the needed
+  // failure.
+  UseCurrentThread();
+  // We don't want kNoRandom since it would prevent us from injecting the
+  // failures.
+  CreateBackend(/*flags=*/0);
+
+  disk_cache::Entry* entry = nullptr;
+  ASSERT_THAT(CreateEntry(kKey, &entry), IsOk());
+  ASSERT_TRUE(entry != nullptr);
+
+  const int kSize = 10;
+  auto buffer = CacheTestCreateAndFillBuffer(kSize, /*no_nulls=*/false);
+  EXPECT_EQ(kSize, WriteData(entry, /*index=*/1, /*offset=*/0,
+                             /*buf=*/buffer.get(), kSize, /*truncate=*/false));
+
+  // Destroy cache with entry still open.
+  ResetCaches();
+
+  // We can't actually close the entry since the backend is destroyed, and so
+  // EntryImpl::Close will end up doing nothing.
+
+  CreateBackend(/*flags=*/0);
+  // Corrupt the LRU chain relevant to the entry.
+  disk_cache::LruData* lru_data = cache_impl_->GetLruData();
+  disk_cache::Addr head_node_addr =
+      disk_cache::Addr(lru_data->heads[disk_cache::Rankings::NO_USE]);
+  disk_cache::CacheRankingsBlock head_node(cache_impl_->File(head_node_addr),
+                                           head_node_addr);
+  ASSERT_TRUE(head_node.Load());
+  head_node.Data()->next = head_node_addr.value() ^ 1;
+  ASSERT_TRUE(head_node.Store());
+
+  disk_cache::Entry* entry2 = nullptr;
+  EXPECT_EQ(CreateEntry(kKey, &entry2), net::ERR_FAILED);
+}
+
+#endif
 
 // nullptr is only acceptable to pass to WriteData with writes of length 0;
 // everything else should fail explicitly.
