@@ -413,10 +413,6 @@ struct Suggestion {
     // Payment method icons start
     kCardGeneric,
     kCardGenericSpark,
-    // A vector representation of the generic card icon, which is used when a
-    // vector icon is preferred over a raster image. In contrast, kCardGeneric
-    // maps to a raster image.
-    kCardGenericVector,
     kCardAmericanExpress,
     kCardDiners,
     kCardDiscover,
