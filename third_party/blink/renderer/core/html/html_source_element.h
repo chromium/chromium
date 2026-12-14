@@ -67,6 +67,7 @@ class HTMLSourceElement final : public HTMLElement {
   void DidMoveToNewDocument(Document& old_document) override;
 
   InsertionNotificationRequest InsertedInto(ContainerNode&) override;
+  void DidNotifySubtreeInsertionsToDocument() override;
   void RemovedFrom(ContainerNode&) override;
   void MovedFrom(ContainerNode& old_parent) override;
   void AttributeChanged(const AttributeModificationParams&) override;
@@ -79,6 +80,7 @@ class HTMLSourceElement final : public HTMLElement {
   Member<MediaQueryList> media_query_list_;
   Member<Listener> listener_;
   TaskHandle pending_error_event_;
+  bool needs_source_changed_after_insertion_ = false;
 };
 
 }  // namespace blink

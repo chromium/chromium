@@ -1,0 +1,34 @@
+<!doctype html><script>if(window.testRunner){testRunner.dumpAsText();testRunner.waitUntilDone()}</script><meta charset=utf-8>
+<style>* { overflow-anchor: none } iframe { width: 300px; height: 200px; border: 0 }</style>
+<iframe id=F src=resources/document.svg></iframe>
+<script>
+let D, s, P;
+const flush = () => D.body.offsetTop;
+function start() {
+  D = F.contentDocument; s = D.getElementById('s'); P = D.getElementById('P');
+}
+async function leave() {
+  const {Q, I, T, L, S, H, y} = Object.fromEntries([...D.querySelectorAll('[id]')].map(e => [e.id, e]));
+  // 1. Out of the document, the slot lists #y. #y then moves to #P and gets its boxes; the list is not renewed.
+  T.remove(); S.remove();
+  H.attachShadow({mode: 'open'}).append(L);
+  L.assignedNodes();
+  P.append(y); flush();
+  // 2. The insertion asks the media query of the other <source>, which updates the style of this document: the slot gives #y a second set of boxes.
+  Q.style.fontSize = '10px';
+  Q.insertBefore(S, I);
+  await new Promise(r => requestAnimationFrame(() => setTimeout(r)));
+  // 3. The removal ends the second set alone.
+  y.remove(); flush();
+  return y;
+}
+// Words alone: every node is kept, no crop id, no collection is timed.
+onload = async () => {
+  start();
+  const Y = window.kept = await leave(), rect = window.rect = Y.firstChild;
+  rect.remove();
+  await new Promise(r => requestAnimationFrame(() => setTimeout(r)));
+  document.title = 'words ' + [Y.isConnected, P.childNodes.length, P.offsetHeight, rect.getBoundingClientRect().height].join(' ') + ' end'; document.body.appendChild(document.createElement('pre')).textContent = document.title;
+  if (window.testRunner) testRunner.notifyDone();
+};
+</script>

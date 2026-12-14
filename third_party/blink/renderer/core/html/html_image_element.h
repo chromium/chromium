@@ -273,6 +273,7 @@ class CORE_EXPORT HTMLImageElement
   bool draggable() const override;
 
   InsertionNotificationRequest InsertedInto(ContainerNode&) override;
+  void DidNotifySubtreeInsertionsToDocument() override;
   void RemovedFrom(ContainerNode&) override;
   void MovedFrom(ContainerNode& old_parent) override;
   NamedItemType GetNamedItemType() const override {
@@ -309,6 +310,7 @@ class CORE_EXPORT HTMLImageElement
   bool is_auto_sized_ : 1;
   bool is_predicted_lcp_element_ : 1;
   bool is_lazy_load_issue_reported_ : 1;
+  bool needs_select_source_after_insertion_ : 1;
   mutable std::optional<TargetBoxSize> last_auto_sizes_size_;
 
   HashSet<String> creator_scripts_;

@@ -124,7 +124,8 @@ HTMLImageElement::HTMLImageElement(Document& document, bool created_by_parser)
       is_lcp_element_(false),
       is_auto_sized_(false),
       is_predicted_lcp_element_(false),
-      is_lazy_load_issue_reported_(false) {
+      is_lazy_load_issue_reported_(false),
+      needs_select_source_after_insertion_(false) {
   if (blink::LcppScriptObserverEnabled()) {
     if (LocalFrame* frame = document.GetFrame()) {
       if (LCPScriptObserver* script_observer = frame->GetScriptObserver()) {
@@ -684,11 +685,17 @@ Node::InsertionNotificationRequest HTMLImageElement::InsertedInto(
   }
 
   if (was_added_to_picture_parent) {
-    // Defer SelectSourceURL() during atomic moves until MovedFrom() so source
-    // selection does not force a style/layout update or attach fallback shadow
-    // DOM mid-move.
+    // Source selection can force a style/layout update or attach fallback
+    // shadow DOM, so it must not run mid-insertion. Defer it during atomic
+    // moves until MovedFrom(), and for connected insertions until
+    // DidNotifySubtreeInsertionsToDocument(), after every descendant of the
+    // inserted subtree has been notified.
     if (!GetDocument().IsNodeBeingAtomicallyMoved(*this)) {
-      SelectSourceURL(ImageLoader::kUpdateIgnorePreviousError);
+      if (insertion_point.isConnected()) {
+        needs_select_source_after_insertion_ = true;
+      } else {
+        SelectSourceURL(ImageLoader::kUpdateIgnorePreviousError);
+      }
     }
   } else if (insertion_point.isConnected()) {
     // If the <img> was inserted into the tree, and the image is not
@@ -726,7 +733,21 @@ Node::InsertionNotificationRequest HTMLImageElement::InsertedInto(
     }
   }
 
-  return HTMLElement::InsertedInto(insertion_point);
+  const InsertionNotificationRequest request =
+      HTMLElement::InsertedInto(insertion_point);
+  return needs_select_source_after_insertion_
+             ? kInsertionShouldCallDidNotifySubtreeInsertions
+             : request;
+}
+
+void HTMLImageElement::DidNotifySubtreeInsertionsToDocument() {
+  if (!needs_select_source_after_insertion_) {
+    return;
+  }
+  needs_select_source_after_insertion_ = false;
+  if (IsA<HTMLPictureElement>(parentNode())) {
+    SelectSourceURL(ImageLoader::kUpdateIgnorePreviousError);
+  }
 }
 
 void HTMLImageElement::RemovedFrom(ContainerNode& insertion_point) {

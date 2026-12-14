@@ -25,6 +25,8 @@
 
 #include "third_party/blink/renderer/core/html/html_source_element.h"
 
+#include <utility>
+
 #include "base/task/single_thread_task_runner.h"
 #include "third_party/blink/public/platform/task_type.h"
 #include "third_party/blink/renderer/core/css/media_list.h"
@@ -96,13 +98,30 @@ Node::InsertionNotificationRequest HTMLSourceElement::InsertedInto(
   auto* html_picture_element = parent == insertion_point
                                    ? DynamicTo<HTMLPictureElement>(parent)
                                    : nullptr;
-  // Defer SourceChanged() during atomic moves until MovedFrom() so source
-  // selection does not force a style/layout update mid-move.
+  // Source selection can force a style/layout update, so it must not run
+  // mid-insertion. Defer SourceChanged() during atomic moves until
+  // MovedFrom(), and for connected insertions until
+  // DidNotifySubtreeInsertionsToDocument(), after every descendant of the
+  // inserted subtree has been notified.
   if (html_picture_element &&
       !GetDocument().IsNodeBeingAtomicallyMoved(*this)) {
-    html_picture_element->SourceChanged(ImageSourceChangeType::kAdded);
+    if (!insertion_point.isConnected()) {
+      html_picture_element->SourceChanged(ImageSourceChangeType::kAdded);
+    } else {
+      needs_source_changed_after_insertion_ = true;
+      return kInsertionShouldCallDidNotifySubtreeInsertions;
+    }
   }
   return kInsertionDone;
+}
+
+void HTMLSourceElement::DidNotifySubtreeInsertionsToDocument() {
+  if (!std::exchange(needs_source_changed_after_insertion_, false)) {
+    return;
+  }
+  if (auto* picture = DynamicTo<HTMLPictureElement>(parentElement())) {
+    picture->SourceChanged(ImageSourceChangeType::kAdded);
+  }
 }
 
 void HTMLSourceElement::RemovedFrom(ContainerNode& removal_root) {

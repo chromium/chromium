@@ -1,0 +1,7 @@
+<html xmlns="http://www.w3.org/1999/xhtml"><head><style>* { overflow-anchor: none } svg, picture, #S { display: block } #Q { height: 60px }</style></head><body>
+<div id="h">text</div>
+<svg xmlns="http://www.w3.org/2000/svg" id="s" width="20" height="20"/>
+<picture id="Q"><source media="(max-width: 0px)" srcset="none.png"/><img id="I"/></picture>
+<div id="T" hidden=""><slot id="L"/><source id="S"><div id="H"><svg xmlns="http://www.w3.org/2000/svg" id="y" width="50" height="50"><rect width="50" height="50"/><text transform="translate(1 1)"/><text transform="translate(1 1)"/><text transform="translate(1 1)"/><text transform="translate(1 1)"/></svg></div></source></div>
+<div id="P"/>
+</body></html>
