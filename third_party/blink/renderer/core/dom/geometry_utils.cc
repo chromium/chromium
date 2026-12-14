@@ -24,6 +24,7 @@
 #include "third_party/blink/renderer/core/layout/layout_object.h"
 #include "third_party/blink/renderer/core/layout/layout_view.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "ui/gfx/geometry/vector2d_f.h"
 
 namespace blink::geometry_utils {
@@ -266,6 +267,21 @@ Node* GetNodeFromGeometryNode(
   NOTREACHED();
 }
 
+bool CheckGeometryNodeInput(
+    const V8UnionCSSPseudoElementOrDocumentOrElementOrText* node,
+    ExceptionState& exception_state) {
+  if (node &&
+      node->GetContentType() ==
+          V8UnionCSSPseudoElementOrDocumentOrElementOrText::ContentType::
+              kCSSPseudoElement &&
+      !RuntimeEnabledFeatures::GeometryUtilsForCSSPseudoElementEnabled()) {
+    exception_state.ThrowTypeError(
+        "CSSPseudoElement is not supported as a geometry input.");
+    return false;
+  }
+  return true;
+}
+
 bool CheckSameOriginPath(const Node* source,
                          const Node* target,
                          ExceptionState& exception_state) {
@@ -322,9 +338,12 @@ HeapVector<Member<DOMQuad>> GetBoxQuads(Node* source_node,
                                         const CSSPseudoElement* source_pseudo,
                                         const BoxQuadOptions* options,
                                         ExceptionState& exception_state) {
-  Node* relative_to_node = options && options->hasRelativeTo()
-                               ? GetNodeFromGeometryNode(options->relativeTo())
-                               : nullptr;
+  const auto* relative_to_input =
+      options && options->hasRelativeTo() ? options->relativeTo() : nullptr;
+  if (!CheckGeometryNodeInput(relative_to_input, exception_state)) {
+    return {};
+  }
+  Node* relative_to_node = GetNodeFromGeometryNode(relative_to_input);
   if (!CheckSameOriginPath(source_node, relative_to_node, exception_state)) {
     return {};
   }
@@ -351,6 +370,9 @@ DOMQuad* ConvertQuadFromNode(
     const V8UnionCSSPseudoElementOrDocumentOrElementOrText* from,
     const ConvertCoordinateOptions* options,
     ExceptionState& exception_state) {
+  if (!CheckGeometryNodeInput(from, exception_state)) {
+    return nullptr;
+  }
   Node* from_node = GetNodeFromGeometryNode(from);
   if (!CheckSameOriginPath(from_node, source_node, exception_state)) {
     return nullptr;
@@ -376,6 +398,9 @@ DOMQuad* ConvertRectFromNode(
     const V8UnionCSSPseudoElementOrDocumentOrElementOrText* from,
     const ConvertCoordinateOptions* options,
     ExceptionState& exception_state) {
+  if (!CheckGeometryNodeInput(from, exception_state)) {
+    return nullptr;
+  }
   Node* from_node = GetNodeFromGeometryNode(from);
   if (!CheckSameOriginPath(from_node, source_node, exception_state)) {
     return nullptr;
@@ -400,6 +425,9 @@ DOMPoint* ConvertPointFromNode(
     const V8UnionCSSPseudoElementOrDocumentOrElementOrText* from,
     const ConvertCoordinateOptions* options,
     ExceptionState& exception_state) {
+  if (!CheckGeometryNodeInput(from, exception_state)) {
+    return nullptr;
+  }
   Node* from_node = GetNodeFromGeometryNode(from);
   if (!CheckSameOriginPath(from_node, source_node, exception_state)) {
     return nullptr;

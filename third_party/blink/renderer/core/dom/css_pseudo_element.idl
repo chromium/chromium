@@ -17,7 +17,10 @@ interface CSSPseudoElement {
     [RuntimeEnabled=SequentialFocusPrimitives] undefined focus(optional FocusOptions options = {});
     [RuntimeEnabled=SequentialFocusPrimitives] Focusable? nextFocusable();
     [RuntimeEnabled=SequentialFocusPrimitives] Focusable? previousFocusable();
-};
 
-[RuntimeEnabled=GeometryUtilsForCSSPseudoElement]
-CSSPseudoElement includes GeometryUtils;
+    // These GeometryUtils methods have a separate launch.
+    [RaisesException, RuntimeEnabled=GeometryUtilsForCSSPseudoElement] sequence<DOMQuad> getBoxQuads(optional BoxQuadOptions options = {});
+    [RaisesException, RuntimeEnabled=GeometryUtilsForCSSPseudoElement] DOMQuad convertQuadFromNode(DOMQuadInit quad, GeometryNode from, optional ConvertCoordinateOptions options = {});
+    [RaisesException, RuntimeEnabled=GeometryUtilsForCSSPseudoElement] DOMQuad convertRectFromNode(DOMRectReadOnly rect, GeometryNode from, optional ConvertCoordinateOptions options = {});
+    [RaisesException, RuntimeEnabled=GeometryUtilsForCSSPseudoElement] DOMPoint convertPointFromNode(DOMPointInit point, GeometryNode from, optional ConvertCoordinateOptions options = {});
+};

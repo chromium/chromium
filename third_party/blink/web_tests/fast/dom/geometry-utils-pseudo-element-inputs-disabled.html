@@ -1,0 +1,40 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>GeometryUtils rejects CSSPseudoElement inputs with the extension disabled</title>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<style>
+#host::before { content: "generated"; }
+</style>
+<div id="host">text</div>
+<script>
+test(t => {
+  const flags = internals.runtimeFlags;
+  const previous = flags.geometryUtilsForCSSPseudoElementEnabled;
+  t.add_cleanup(() => {
+    flags.geometryUtilsForCSSPseudoElementEnabled = previous;
+  });
+  flags.geometryUtilsForCSSPseudoElementEnabled = false;
+  assert_false(flags.geometryUtilsForCSSPseudoElementEnabled);
+
+  const host = document.getElementById("host");
+  const pseudo = host.pseudo("::before");
+  assert_true(pseudo instanceof CSSPseudoElement);
+
+  const calls = [
+    ["getBoxQuads", (node, input) => node.getBoxQuads({relativeTo: input})],
+    ["convertPointFromNode", (node, input) => node.convertPointFromNode({}, input)],
+    ["convertQuadFromNode", (node, input) => node.convertQuadFromNode({}, input)],
+    ["convertRectFromNode",
+      (node, input) => node.convertRectFromNode(new DOMRect(), input)],
+  ];
+  for (const receiver of [host, host.firstChild, document]) {
+    for (const [method, call] of calls) {
+      assert_throws_js(TypeError, () => call(receiver, pseudo),
+                       receiver.nodeName + "." + method);
+      assert_not_equals(call(receiver, host), null,
+                        receiver.nodeName + "." + method + " accepts Element");
+    }
+  }
+}, "The stable GeometryUtils methods reject CSSPseudoElement as relativeTo or from");
+</script>
