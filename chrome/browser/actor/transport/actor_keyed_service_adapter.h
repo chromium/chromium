@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_ACTOR_TRANSPORT_ACTOR_KEYED_SERVICE_ADAPTER_H_
 #define CHROME_BROWSER_ACTOR_TRANSPORT_ACTOR_KEYED_SERVICE_ADAPTER_H_
 
+#include <memory>
 #include <string>
 
 #include "base/callback_list.h"
@@ -14,6 +15,7 @@
 #include "chrome/browser/actor/transport/actuation_yield_coordinator.h"
 #include "chrome/browser/actor/transport/browser_actuator_actor_flow_delegate.h"
 #include "chrome/browser/actor/transport/browser_actuator_actor_task_delegate.h"
+#include "chrome/browser/actor/transport/tab_context_item_uploader.h"
 #include "components/actor/core/task_id.h"
 #include "components/actor/transport/actuation_delegate.h"
 
@@ -31,12 +33,18 @@ class EnterprisePolicyChecker;
 // ActuationTransportHandler.
 class ActorKeyedServiceAdapter : public ActuationDelegate {
  public:
-  // `transport_session_id` identifies the transport session this adapter
-  // serves; every task it starts is tagged with it. Must not be empty.
+  // `actor_service` and `enterprise_policy_checker` must be non-null and
+  // outlive this adapter. `transport_session_id` identifies the transport
+  // session this adapter serves; every task it starts is tagged with it. Must
+  // not be empty. Passing nullptr for `tab_context_item_uploader` causes
+  // credential selection requests to fail the task as unsupported instead of
+  // yielding.
   ActorKeyedServiceAdapter(
       ActorKeyedService* actor_service,
       const EnterprisePolicyChecker* enterprise_policy_checker,
-      std::string transport_session_id);
+      std::string transport_session_id,
+      std::unique_ptr<TabContextItemUploader> tab_context_item_uploader =
+          nullptr);
   ActorKeyedServiceAdapter(const ActorKeyedServiceAdapter&) = delete;
   ActorKeyedServiceAdapter& operator=(const ActorKeyedServiceAdapter&) = delete;
   ~ActorKeyedServiceAdapter() override;
@@ -88,7 +96,7 @@ class ActorKeyedServiceAdapter : public ActuationDelegate {
   // `ActCallback`s during adapter destruction.
   ActuationYieldCoordinator yield_coordinator_;
   // Declared after `yield_coordinator_` so `yield_coordinator_` outlives
-  // `task_delegate_` once prompt yields are wired in.
+  // `task_delegate_` and its in-flight uploads tear down before yield state.
   BrowserActuatorActorTaskDelegate task_delegate_;
   base::CallbackListSubscription task_state_changed_subscription_;
   base::WeakPtrFactory<ActorKeyedServiceAdapter> weak_ptr_factory_{this};

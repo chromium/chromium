@@ -4,12 +4,19 @@
 
 #include "chrome/browser/actor/transport/chrome_actuation_transport_handler_factory.h"
 
+#include <memory>
 #include <string>
+#include <utility>
 
 #include "base/check.h"
+#include "base/feature_list.h"
 #include "chrome/browser/actor/actor_enterprise_policy_checker.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/transport/actor_keyed_service_adapter.h"
+#include "chrome/browser/actor/transport/tab_context_item_uploader.h"
+#include "chrome/browser/signin/identity_manager_factory.h"
+#include "chrome/browser/sync/tab_context_sync_service_factory.h"
+#include "components/actor/core/actor_features.h"
 #include "components/actor/transport/actuation_transport_handler.h"
 #include "components/stream_transport/public/buildflags.h"
 #include "components/stream_transport/public/common.h"
@@ -97,10 +104,19 @@ ChromeActuationTransportHandlerFactory::GetSupportedPayloadTypes() const {
 std::unique_ptr<stream_transport::TransportHandler>
 ChromeActuationTransportHandlerFactory::OnNewSession(
     stream_transport::TransportSession* session) {
+  std::unique_ptr<TabContextItemUploader> tab_context_item_uploader;
+  if (base::FeatureList::IsEnabled(kActorTransportCredentialSelectionYield) &&
+      TabContextItemUploader::IsFeatureEnabled()) {
+    Profile* profile = actor_keyed_service_->GetProfile();
+    tab_context_item_uploader = std::make_unique<TabContextItemUploader>(
+        TabContextSyncServiceFactory::GetForProfile(profile),
+        IdentityManagerFactory::GetForProfile(profile));
+  }
   return std::make_unique<ActuationTransportHandler>(
       session, std::make_unique<ActorKeyedServiceAdapter>(
                    actor_keyed_service_, enterprise_policy_checker_.get(),
-                   std::string(session->GetSessionId())));
+                   std::string(session->GetSessionId()),
+                   std::move(tab_context_item_uploader)));
 }
 
 #if BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)

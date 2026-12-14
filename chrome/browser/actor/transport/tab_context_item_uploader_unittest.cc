@@ -59,8 +59,7 @@ class TabContextItemUploaderTest : public testing::Test {
  protected:
   Container CreateTestContainer(TabContextItemUploader& uploader,
                                 const ContainerId& container_id) {
-    EXPECT_CALL(mock_sync_service_,
-                CreateContainerPossiblyUnencryptedEphemeral())
+    EXPECT_CALL(mock_sync_service_, CreateContainer())
         .WillOnce(Return(container_id));
     base::expected<Container, TabContextUploadError> container =
         uploader.CreateContainer();
@@ -81,16 +80,31 @@ TEST_F(TabContextItemUploaderTest, CreateContainerSuccessAndErrors) {
                                   identity_test_env_.identity_manager());
   EXPECT_TRUE(uploader.CanUpload());
 
-  const ContainerId container_id(base::Uuid::GenerateRandomV4());
+  const ContainerId trusted_vault_id(base::Uuid::GenerateRandomV4());
+  const ContainerId ephemeral_id(base::Uuid::GenerateRandomV4());
+  EXPECT_CALL(mock_sync_service_, CreateContainer())
+      .WillOnce(Return(trusted_vault_id))
+      .WillOnce(Return(std::nullopt))
+      .WillOnce(Return(std::nullopt));
   EXPECT_CALL(mock_sync_service_, CreateContainerPossiblyUnencryptedEphemeral())
-      .WillOnce(Return(container_id))
+      .WillOnce(Return(ephemeral_id))
       .WillOnce(Return(std::nullopt));
 
-  base::expected<Container, TabContextUploadError> ok_result =
+  // Trusted Vault container succeeds directly -> not ephemeral.
+  base::expected<Container, TabContextUploadError> trusted_vault_result =
       uploader.CreateContainer();
-  ASSERT_TRUE(ok_result.has_value());
-  EXPECT_EQ(ok_result->id(), container_id);
+  ASSERT_TRUE(trusted_vault_result.has_value());
+  EXPECT_EQ(trusted_vault_result->id(), trusted_vault_id);
+  EXPECT_FALSE(trusted_vault_result->is_ephemeral());
 
+  // Fallback to ephemeral container -> marked ephemeral.
+  base::expected<Container, TabContextUploadError> ephemeral_result =
+      uploader.CreateContainer();
+  ASSERT_TRUE(ephemeral_result.has_value());
+  EXPECT_EQ(ephemeral_result->id(), ephemeral_id);
+  EXPECT_TRUE(ephemeral_result->is_ephemeral());
+
+  // Both return nullopt -> kContainerCreationFailed.
   EXPECT_EQ(uploader.CreateContainer().error(),
             TabContextUploadError::kContainerCreationFailed);
 
@@ -579,7 +593,7 @@ TEST(TabContextItemUploaderShutdownTest,
                                   local_identity_env->identity_manager());
   EXPECT_TRUE(uploader.CanUpload());
   const ContainerId container_id(base::Uuid::GenerateRandomV4());
-  EXPECT_CALL(mock_sync_service, CreateContainerPossiblyUnencryptedEphemeral())
+  EXPECT_CALL(mock_sync_service, CreateContainer())
       .WillOnce(Return(container_id));
   base::expected<Container, TabContextUploadError> container =
       uploader.CreateContainer();

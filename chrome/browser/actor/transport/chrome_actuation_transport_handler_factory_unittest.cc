@@ -10,19 +10,23 @@
 #include <utility>
 #include <vector>
 
+#include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/enterprise_policy_checker.h"
 #include "chrome/browser/stream_transport/transport_service_factory.h"
+#include "chrome/browser/sync/tab_context_sync_service_factory.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
+#include "components/actor/core/actor_features.h"
 #include "components/actor/core/task_id.h"
 #include "components/actor/core/task_source_info.h"
 #include "components/actor/transport/proto/actuation_transport.pb.h"
 #include "components/browser_actuator/public/features.h"
+#include "components/keyed_service/core/keyed_service.h"
 #include "components/stream_transport/public/buildflags.h"
 #include "components/stream_transport/public/common.h"
 #include "components/stream_transport/public/transport_channel.h"
@@ -30,6 +34,8 @@
 #include "components/stream_transport/public/transport_handler_factory_registry.h"
 #include "components/stream_transport/public/transport_service.h"
 #include "components/stream_transport/public/transport_session.h"
+#include "components/sync/base/features.h"
+#include "components/sync_tab_context/fake_tab_context_sync_service.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -84,7 +90,11 @@ class FakeTransportSession : public stream_transport::TransportSession {
 class ChromeActuationTransportHandlerFactoryTest : public testing::Test {
  public:
   ChromeActuationTransportHandlerFactoryTest()
-      : testing_profile_manager_(TestingBrowserProcess::GetGlobal()) {}
+      : ChromeActuationTransportHandlerFactoryTest(MakeDefaultFeatures()) {}
+  explicit ChromeActuationTransportHandlerFactoryTest(
+      base::test::ScopedFeatureList feature_list)
+      : feature_list_(std::move(feature_list)),
+        testing_profile_manager_(TestingBrowserProcess::GetGlobal()) {}
   ~ChromeActuationTransportHandlerFactoryTest() override = default;
 
   void SetUp() override {
@@ -104,8 +114,14 @@ class ChromeActuationTransportHandlerFactoryTest : public testing::Test {
   }
 
  protected:
-  base::test::ScopedFeatureList feature_list_{
-      browser_actuator::kBrowserActuator};
+  static base::test::ScopedFeatureList MakeDefaultFeatures() {
+    base::test::ScopedFeatureList features;
+    features.InitAndEnableFeature(browser_actuator::kBrowserActuator);
+    return features;
+  }
+
+  // Must be initialized before `task_environment_` starts thread-pool threads.
+  base::test::ScopedFeatureList feature_list_;
   content::BrowserTaskEnvironment task_environment_;
   TestingProfileManager testing_profile_manager_;
   raw_ptr<TestingProfile> profile_ = nullptr;
@@ -365,6 +381,103 @@ TEST_F(ChromeActuationTransportHandlerFactoryTest,
                    .has_value());
 }
 #endif  // BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
+
+TEST_F(ChromeActuationTransportHandlerFactoryTest,
+       OnNewSessionSkipsTabContextLookupWhenEncryptedTabContextDisabled) {
+  int factory_calls = 0;
+  TabContextSyncServiceFactory::GetInstance()->SetTestingFactory(
+      profile_,
+      base::BindRepeating(
+          [](int* calls,
+             content::BrowserContext*) -> std::unique_ptr<KeyedService> {
+            ++(*calls);
+            return std::make_unique<
+                sync_tab_context::FakeTabContextSyncService>();
+          },
+          &factory_calls));
+
+  FakeTransportSession session("session_tab_context_disabled");
+  std::unique_ptr<stream_transport::TransportHandler> handler =
+      factory_->OnNewSession(&session);
+  ASSERT_TRUE(handler);
+  EXPECT_EQ(factory_calls, 0);
+}
+
+class ChromeActuationTransportHandlerFactoryKillswitchDisabledTest
+    : public ChromeActuationTransportHandlerFactoryTest {
+ public:
+  ChromeActuationTransportHandlerFactoryKillswitchDisabledTest()
+      : ChromeActuationTransportHandlerFactoryTest(MakeFeatures()) {}
+
+ private:
+  static base::test::ScopedFeatureList MakeFeatures() {
+    base::test::ScopedFeatureList features;
+    features.InitWithFeatures(
+        /*enabled_features=*/{browser_actuator::kBrowserActuator,
+                              syncer::kSyncEncryptedTabContext},
+        /*disabled_features=*/{kActorTransportCredentialSelectionYield});
+    return features;
+  }
+};
+
+TEST_F(ChromeActuationTransportHandlerFactoryKillswitchDisabledTest,
+       OnNewSessionSkipsTabContextLookupWhenKillswitchDisabled) {
+  int factory_calls = 0;
+  TabContextSyncServiceFactory::GetInstance()->SetTestingFactory(
+      profile_,
+      base::BindRepeating(
+          [](int* calls,
+             content::BrowserContext*) -> std::unique_ptr<KeyedService> {
+            ++(*calls);
+            return std::make_unique<
+                sync_tab_context::FakeTabContextSyncService>();
+          },
+          &factory_calls));
+
+  FakeTransportSession session("session_killswitch_off");
+  std::unique_ptr<stream_transport::TransportHandler> handler =
+      factory_->OnNewSession(&session);
+  ASSERT_TRUE(handler);
+  EXPECT_EQ(factory_calls, 0);
+}
+
+class ChromeActuationTransportHandlerFactoryTabContextEnabledTest
+    : public ChromeActuationTransportHandlerFactoryTest {
+ public:
+  ChromeActuationTransportHandlerFactoryTabContextEnabledTest()
+      : ChromeActuationTransportHandlerFactoryTest(MakeFeatures()) {}
+
+ private:
+  static base::test::ScopedFeatureList MakeFeatures() {
+    base::test::ScopedFeatureList features;
+    features.InitWithFeatures(
+        /*enabled_features=*/{browser_actuator::kBrowserActuator,
+                              syncer::kSyncEncryptedTabContext},
+        /*disabled_features=*/{});
+    return features;
+  }
+};
+
+TEST_F(ChromeActuationTransportHandlerFactoryTabContextEnabledTest,
+       OnNewSessionLooksUpTabContextServiceWhenEnabled) {
+  int factory_calls = 0;
+  TabContextSyncServiceFactory::GetInstance()->SetTestingFactory(
+      profile_,
+      base::BindRepeating(
+          [](int* calls,
+             content::BrowserContext*) -> std::unique_ptr<KeyedService> {
+            ++(*calls);
+            return std::make_unique<
+                sync_tab_context::FakeTabContextSyncService>();
+          },
+          &factory_calls));
+
+  FakeTransportSession session("session_tab_context_enabled");
+  std::unique_ptr<stream_transport::TransportHandler> handler =
+      factory_->OnNewSession(&session);
+  ASSERT_TRUE(handler);
+  EXPECT_EQ(factory_calls, 1);
+}
 
 }  // namespace
 }  // namespace actor

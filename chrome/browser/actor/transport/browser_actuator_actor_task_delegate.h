@@ -5,6 +5,9 @@
 #ifndef CHROME_BROWSER_ACTOR_TRANSPORT_BROWSER_ACTUATOR_ACTOR_TASK_DELEGATE_H_
 #define CHROME_BROWSER_ACTOR_TRANSPORT_BROWSER_ACTUATOR_ACTOR_TASK_DELEGATE_H_
 
+#include <stdint.h>
+
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -12,7 +15,10 @@
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/time/time.h"
+#include "base/types/expected.h"
 #include "chrome/browser/actor/actor_task_delegate.h"
+#include "chrome/browser/actor/transport/tab_context_item_uploader.h"
 #include "components/actor/core/task_id.h"
 #include "components/autofill/core/browser/integrators/actor/actor_form_filling_types.h"
 #include "components/password_manager/core/browser/actor_login/actor_login_types.h"
@@ -22,17 +28,29 @@
 
 namespace actor {
 
+namespace proto {
+class TabContextItemRef;
+}  // namespace proto
+
 class ActorKeyedService;
+class ActuationYieldCoordinator;
 class AutofillSelectionDialogEventHandler;
 class ToolRequest;
+struct CredentialSelectionChoice;
 
 // Handles `ActorTaskDelegate` callbacks (user interventions, confirmation
 // prompts, and task lifecycle hooks) for tasks started over the actuation
 // transport.
 class BrowserActuatorActorTaskDelegate final : public ActorTaskDelegate {
  public:
-  // `actor_service` must be non-null and outlive this delegate.
-  explicit BrowserActuatorActorTaskDelegate(ActorKeyedService* actor_service);
+  // `actor_service` and `yield_coordinator` must be non-null and outlive this
+  // delegate. Passing nullptr for `tab_context_item_uploader` causes
+  // credential selection requests to fail the task as unsupported instead of
+  // yielding.
+  BrowserActuatorActorTaskDelegate(ActorKeyedService* actor_service,
+                                   ActuationYieldCoordinator* yield_coordinator,
+                                   std::unique_ptr<TabContextItemUploader>
+                                       tab_context_item_uploader = nullptr);
   BrowserActuatorActorTaskDelegate(const BrowserActuatorActorTaskDelegate&) =
       delete;
   BrowserActuatorActorTaskDelegate& operator=(
@@ -85,8 +103,22 @@ class BrowserActuatorActorTaskDelegate final : public ActorTaskDelegate {
   // re-entered or destroyed while it is still on the stack.
   void FailTaskForUnsupportedRequest(TaskId task_id, base::OnceClosure respond);
   void RespondAndStopTask(TaskId task_id, base::OnceClosure respond);
+  void PostDeclineCredentialSelection(TaskId task_id,
+                                      CredentialSelectedCallback callback);
+  void DeliverDeclineCredentialSelection(TaskId task_id,
+                                         CredentialSelectedCallback callback);
+  void OnCredentialSelectionPayloadUploaded(
+      TaskId task_id,
+      uint64_t generation,
+      base::Time expire_time,
+      base::flat_map<std::string, CredentialSelectionChoice> choice_map,
+      CredentialSelectedCallback callback,
+      base::expected<proto::TabContextItemRef, TabContextUploadError>
+          upload_result);
 
   const raw_ptr<ActorKeyedService> actor_service_;
+  const raw_ptr<ActuationYieldCoordinator> yield_coordinator_;
+  std::unique_ptr<TabContextItemUploader> tab_context_item_uploader_;
   base::WeakPtrFactory<BrowserActuatorActorTaskDelegate> weak_ptr_factory_{
       this};
 };

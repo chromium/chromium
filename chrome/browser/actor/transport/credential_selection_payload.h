@@ -59,6 +59,14 @@ struct CredentialSelectionPayload {
   base::flat_map<std::string, CredentialSelectionChoice> choice_map;
 };
 
+// Updates `payload.expire_time` and `payload.picker.expire_time` using
+// whole-second truncation. Returns false (leaving `payload` unchanged) if
+// `expire_time` is null, min, max, or not strictly after the Unix epoch after
+// whole-second truncation.
+bool SetCredentialSelectionPayloadExpireTime(
+    CredentialSelectionPayload& payload,
+    base::Time expire_time);
+
 // Builds a `CredentialSelectionPicker` payload and its RAM-only choice map from
 // `credentials` and pre-fetched `icons`.
 //

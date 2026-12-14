@@ -13,6 +13,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/stream_transport/transport_service_factory.h"
+#include "chrome/browser/sync/tab_context_sync_service_factory.h"
 #include "chrome/common/chrome_features.h"
 #include "content/public/browser/browser_context.h"
 
@@ -52,6 +53,7 @@ ActorKeyedServiceFactory::ActorKeyedServiceFactory(
   DependsOn(IdentityManagerFactory::GetInstance());
   DependsOn(origin_gating::OriginGatingServiceFactory::GetInstance());
   DependsOn(stream_transport::TransportServiceFactory::GetInstance());
+  DependsOn(TabContextSyncServiceFactory::GetInstance());
 }
 
 ActorKeyedServiceFactory::~ActorKeyedServiceFactory() = default;

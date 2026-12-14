@@ -12,16 +12,13 @@
 
 namespace actor {
 
-namespace {
-
-webui::mojom::SelectCredentialDialogResponsePtr MakeDeclineResponse(
-    TaskId task_id) {
+// static
+webui::mojom::SelectCredentialDialogResponsePtr
+CredentialSelectionYieldHandler::MakeDeclineResponse(TaskId task_id) {
   auto response = webui::mojom::SelectCredentialDialogResponse::New();
   response->task_id = task_id.value();
   return response;
 }
-
-}  // namespace
 
 CredentialSelectionYieldHandler::CredentialSelectionYieldHandler(
     TaskId task_id,

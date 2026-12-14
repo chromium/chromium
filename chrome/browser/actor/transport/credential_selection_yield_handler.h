@@ -11,6 +11,7 @@
 #include "chrome/browser/actor/actor_task_delegate.h"
 #include "chrome/browser/actor/transport/actuation_yield_coordinator.h"
 #include "chrome/browser/actor/transport/credential_selection_payload.h"
+#include "chrome/common/actor_webui.mojom-forward.h"
 #include "components/actor/core/task_id.h"
 
 namespace actor {
@@ -34,6 +35,11 @@ class CredentialSelectionYieldHandler final
   CredentialSelectionYieldHandler& operator=(
       const CredentialSelectionYieldHandler&) = delete;
   ~CredentialSelectionYieldHandler() override;
+
+  // Builds a `SelectCredentialDialogResponse` declining credential selection
+  // for `task_id` (no credential selected, no error reason).
+  static webui::mojom::SelectCredentialDialogResponsePtr MakeDeclineResponse(
+      TaskId task_id);
 
   // ActuationYieldCoordinator::PendingYieldHandler:
   bool Resolve(const proto::ResolveYieldRequest& request) override;

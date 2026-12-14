@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "base/callback_list.h"
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
@@ -28,6 +29,7 @@
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
+#include "base/uuid.h"
 #include "chrome/browser/actor/actor_enterprise_policy_checker.h"
 #include "chrome/browser/actor/actor_flow_delegate.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
@@ -44,8 +46,10 @@
 #include "chrome/browser/actor/tools/tool_request.h"
 #include "chrome/browser/actor/tools/wait_tool_request.h"
 #include "chrome/browser/actor/transport/actuation_yield_coordinator.h"
+#include "chrome/browser/actor/transport/tab_context_item_uploader.h"
 #include "chrome/common/actor.mojom.h"
 #include "chrome/common/actor/action_result.h"
+#include "chrome/common/actor_webui.mojom.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/actor/core/actor_features.h"
 #include "components/actor/core/actor_surface.h"
@@ -54,14 +58,25 @@
 #include "components/actor/core/task_id.h"
 #include "components/actor/core/task_source_info.h"
 #include "components/actor/transport/proto/actuation_transport.pb.h"
+#include "components/actor/transport/proto/credential_selection_picker.pb.h"
 #include "components/optimization_guide/proto/features/actions_data.pb.h"
 #include "components/origin_gating/core/origin_gating_checker.h"
 #include "components/origin_gating/core/task_policy_config_slot.h"
+#include "components/password_manager/core/browser/actor_login/actor_login_types.h"
+#include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/identity_manager/account_info.h"
+#include "components/signin/public/identity_manager/identity_test_environment.h"
+#include "components/sync/base/features.h"
+#include "components/sync_tab_context/container_id.h"
+#include "components/sync_tab_context/mock_tab_context_sync_service.h"
+#include "components/sync_tab_context/upload_outcome.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_renderer_host.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 namespace actor {
 
@@ -1757,6 +1772,420 @@ TEST_F(ActorKeyedServiceAdapterMockTimeTest,
   ASSERT_TRUE(next_future.Wait());
   EXPECT_EQ(next_future.Get().status(),
             proto::PerformActionsResponse::STATUS_OK);
+}
+
+class ActorKeyedServiceAdapterCredentialSelectionTest
+    : public ActorKeyedServiceAdapterTest {
+ public:
+  ActorKeyedServiceAdapterCredentialSelectionTest()
+      : ActorKeyedServiceAdapterTest(
+            base::test::TaskEnvironment::TimeSource::MOCK_TIME,
+            MakeEnabledFeatures()) {
+    primary_account_ = identity_test_env_.MakePrimaryAccountAvailable(
+        "user@example.com", signin::ConsentLevel::kSignin);
+    yield_adapter_ = std::make_unique<ActorKeyedServiceAdapter>(
+        actor_service_, &enterprise_policy_checker_, kTransportSessionId,
+        std::make_unique<TabContextItemUploader>(
+            &mock_sync_service_, identity_test_env_.identity_manager()));
+  }
+
+  void TearDown() override {
+    yield_adapter_.reset();
+    ActorKeyedServiceAdapterTest::TearDown();
+  }
+
+ protected:
+  static base::test::ScopedFeatureList MakeEnabledFeatures() {
+    base::test::ScopedFeatureList features;
+    features.InitAndEnableFeature(syncer::kSyncEncryptedTabContext);
+    return features;
+  }
+
+  static std::vector<actor_login::Credential> MakeSampleCredentials() {
+    const url::Origin origin = url::Origin::Create(GURL("https://example.com"));
+    actor_login::Credential credential;
+    credential.id = actor_login::Credential::Id(101);
+    credential.username = u"alice@example.com";
+    credential.source_site_or_app = u"example.com";
+    credential.request_origin = origin;
+    credential.type = actor_login::CredentialType::kPassword;
+    return {credential};
+  }
+
+  TaskId StartYieldTask() {
+    base::test::TestFuture<TaskId, proto::StartTaskResponse> future;
+    yield_adapter_->StartTask(proto::StartTaskRequest(), future.GetCallback());
+    return std::get<0>(future.Get());
+  }
+
+  void StartLongWaitAct(
+      TaskId task_id,
+      base::test::TestFuture<proto::PerformActionsResponse>& act_future,
+      int wait_time_ms = 5000) {
+    proto::PerformActionsRequest request;
+    request.add_actions()->mutable_wait()->set_wait_time_ms(wait_time_ms);
+    yield_adapter_->Act(task_id, request, act_future.GetCallback());
+    task_environment_.FastForwardBy(base::Milliseconds(10));
+  }
+
+  ActorTaskDelegate* GetActiveTaskDelegate(TaskId task_id) {
+    ActorTask* task = actor_service_->GetTask(task_id);
+    CHECK(task);
+    CHECK(task->delegate());
+    return task->delegate().get();
+  }
+
+  signin::IdentityTestEnvironment identity_test_env_;
+  AccountInfo primary_account_;
+  testing::StrictMock<sync_tab_context::MockTabContextSyncService>
+      mock_sync_service_;
+  std::unique_ptr<ActorKeyedServiceAdapter> yield_adapter_;
+};
+
+TEST_F(ActorKeyedServiceAdapterCredentialSelectionTest,
+       CredentialSelectionYieldAndResolveEndToEnd) {
+  TaskId task_id = StartYieldTask();
+  base::test::TestFuture<proto::PerformActionsResponse> act_future;
+  StartLongWaitAct(task_id, act_future);
+
+  const sync_tab_context::ContainerId container_id(
+      base::Uuid::GenerateRandomV4());
+  std::string uploaded_bytes;
+  EXPECT_CALL(mock_sync_service_, CreateContainer())
+      .WillOnce(testing::Return(container_id));
+  EXPECT_CALL(mock_sync_service_, UploadPageContext(container_id, testing::_,
+                                                    testing::_, testing::_))
+      .WillOnce(
+          [&](const sync_tab_context::ContainerId&, const std::string&,
+              std::string payload,
+              base::OnceCallback<void(sync_tab_context::UploadOutcome)> cb) {
+            uploaded_bytes = std::move(payload);
+            std::move(cb).Run(sync_tab_context::UploadOutcome::kSucceeded);
+          });
+
+  base::test::TestFuture<webui::mojom::SelectCredentialDialogResponsePtr>
+      dialog_future;
+  GetActiveTaskDelegate(task_id)->RequestToShowCredentialSelectionDialog(
+      task_id, /*icons=*/{}, MakeSampleCredentials(),
+      dialog_future.GetCallback());
+  ASSERT_TRUE(act_future.Wait());
+  EXPECT_EQ(act_future.Get().status(),
+            proto::PerformActionsResponse::STATUS_YIELDED_TO_USER);
+
+  proto::CredentialSelectionPicker picker;
+  ASSERT_TRUE(picker.ParseFromString(uploaded_bytes));
+  ASSERT_EQ(picker.choices_size(), 1);
+
+  proto::ResolveYieldRequest resolve_request;
+  resolve_request.set_yield_id(act_future.Get().user_yield().yield_id());
+  resolve_request.mutable_credential_selection()->set_opaque_choice_id(
+      picker.choices(0).allow_once_choice_id());
+  base::test::TestFuture<proto::ResolveYieldResponse> resolve_future;
+  yield_adapter_->ResolveYield(task_id, resolve_request,
+                               resolve_future.GetCallback());
+  ASSERT_TRUE(dialog_future.IsReady());
+  EXPECT_EQ(dialog_future.Get()->selected_credential_id, 101);
+  EXPECT_EQ(dialog_future.Get()->permission_duration,
+            webui::mojom::UserGrantedPermissionDuration::kOneTime);
+
+  task_environment_.FastForwardBy(base::Seconds(5));
+  ASSERT_TRUE(resolve_future.Wait());
+  EXPECT_EQ(resolve_future.Get().status(),
+            proto::ResolveYieldResponse::STATUS_OK);
+  EXPECT_EQ(resolve_future.Get().perform_actions().status(),
+            proto::PerformActionsResponse::STATUS_OK);
+}
+
+TEST_F(ActorKeyedServiceAdapterCredentialSelectionTest,
+       PauseTaskDuringUploadAndPendingYieldAllowsResumeAndNextAct) {
+  // 1. Pause during in-flight upload.
+  {
+    TaskId task_id = StartYieldTask();
+    base::test::TestFuture<proto::PerformActionsResponse> act_future;
+    StartLongWaitAct(task_id, act_future);
+
+    const sync_tab_context::ContainerId container_id(
+        base::Uuid::GenerateRandomV4());
+    base::OnceCallback<void(sync_tab_context::UploadOutcome)> upload_cb;
+    EXPECT_CALL(mock_sync_service_, CreateContainer())
+        .WillOnce(testing::Return(container_id));
+    EXPECT_CALL(mock_sync_service_, UploadPageContext(container_id, testing::_,
+                                                      testing::_, testing::_))
+        .WillOnce(
+            [&](const sync_tab_context::ContainerId&, const std::string&,
+                std::string,
+                base::OnceCallback<void(sync_tab_context::UploadOutcome)> cb) {
+              upload_cb = std::move(cb);
+            });
+
+    base::test::TestFuture<webui::mojom::SelectCredentialDialogResponsePtr>
+        dialog_future;
+    GetActiveTaskDelegate(task_id)->RequestToShowCredentialSelectionDialog(
+        task_id, /*icons=*/{}, MakeSampleCredentials(),
+        dialog_future.GetCallback());
+    ASSERT_TRUE(upload_cb);
+
+    base::test::TestFuture<proto::PauseTaskResponse> pause_future;
+    proto::PauseTaskRequest pause_req;
+    pause_req.set_reason(proto::PauseTaskRequest::USER_REQUESTED);
+    yield_adapter_->PauseTask(task_id, pause_req, pause_future.GetCallback());
+    EXPECT_EQ(pause_future.Get().status(), proto::PauseTaskResponse::STATUS_OK);
+    ASSERT_TRUE(act_future.Wait());
+    EXPECT_EQ(act_future.Get().status(),
+              proto::PerformActionsResponse::STATUS_TASK_PAUSED_BY_USER);
+
+    // Late upload completion after pause declines cleanly without yielding.
+    std::move(upload_cb).Run(sync_tab_context::UploadOutcome::kSucceeded);
+    ASSERT_TRUE(dialog_future.Wait());
+    EXPECT_FALSE(dialog_future.Get()->selected_credential_id.has_value());
+    task_environment_.FastForwardBy(base::Milliseconds(10));
+
+    base::test::TestFuture<proto::ResumeTaskResponse> resume_future;
+    proto::ResumeTaskRequest resume_req;
+    resume_req.mutable_observation_config()->set_level(
+        proto::ObservationConfig::OBSERVATION_LEVEL_NONE);
+    yield_adapter_->ResumeTask(task_id, resume_req,
+                               resume_future.GetCallback());
+    ASSERT_TRUE(resume_future.Wait());
+    EXPECT_EQ(resume_future.Get().status(),
+              proto::ResumeTaskResponse::STATUS_OK);
+
+    proto::PerformActionsRequest short_wait;
+    short_wait.add_actions()->mutable_wait()->set_wait_time_ms(0);
+    base::test::TestFuture<proto::PerformActionsResponse> next_future;
+    yield_adapter_->Act(task_id, short_wait, next_future.GetCallback());
+    ASSERT_TRUE(next_future.Wait());
+    EXPECT_EQ(next_future.Get().status(),
+              proto::PerformActionsResponse::STATUS_OK);
+  }
+
+  // 2. Pause during pending yield invalidates the yield and allows Resume+Act.
+  {
+    TaskId task_id = StartYieldTask();
+    base::test::TestFuture<proto::PerformActionsResponse> act_future;
+    StartLongWaitAct(task_id, act_future);
+
+    const sync_tab_context::ContainerId container_id(
+        base::Uuid::GenerateRandomV4());
+    EXPECT_CALL(mock_sync_service_, CreateContainer())
+        .WillOnce(testing::Return(container_id));
+    EXPECT_CALL(mock_sync_service_, UploadPageContext(container_id, testing::_,
+                                                      testing::_, testing::_))
+        .WillOnce(
+            [](const sync_tab_context::ContainerId&, const std::string&,
+               std::string,
+               base::OnceCallback<void(sync_tab_context::UploadOutcome)> cb) {
+              std::move(cb).Run(sync_tab_context::UploadOutcome::kSucceeded);
+            });
+
+    bool dialog_invoked = false;
+    GetActiveTaskDelegate(task_id)->RequestToShowCredentialSelectionDialog(
+        task_id, /*icons=*/{}, MakeSampleCredentials(),
+        base::BindLambdaForTesting(
+            [&](webui::mojom::SelectCredentialDialogResponsePtr) {
+              dialog_invoked = true;
+            }));
+    ASSERT_TRUE(act_future.Wait());
+    const std::string yield_id = act_future.Get().user_yield().yield_id();
+
+    base::test::TestFuture<proto::PauseTaskResponse> pause_future;
+    proto::PauseTaskRequest pause_req;
+    pause_req.set_reason(proto::PauseTaskRequest::USER_REQUESTED);
+    yield_adapter_->PauseTask(task_id, pause_req, pause_future.GetCallback());
+    EXPECT_EQ(pause_future.Get().status(), proto::PauseTaskResponse::STATUS_OK);
+    EXPECT_FALSE(dialog_invoked);
+
+    proto::ResolveYieldRequest stale_resolve;
+    stale_resolve.set_yield_id(yield_id);
+    stale_resolve.mutable_credential_selection()->set_denied(true);
+    base::test::TestFuture<proto::ResolveYieldResponse> resolve_future;
+    yield_adapter_->ResolveYield(task_id, stale_resolve,
+                                 resolve_future.GetCallback());
+    ASSERT_TRUE(resolve_future.IsReady());
+    EXPECT_EQ(resolve_future.Get().status(),
+              proto::ResolveYieldResponse::STATUS_YIELD_NOT_FOUND_OR_EXPIRED);
+
+    task_environment_.FastForwardBy(base::Milliseconds(10));
+    base::test::TestFuture<proto::ResumeTaskResponse> resume_future;
+    proto::ResumeTaskRequest resume_req;
+    resume_req.mutable_observation_config()->set_level(
+        proto::ObservationConfig::OBSERVATION_LEVEL_NONE);
+    yield_adapter_->ResumeTask(task_id, resume_req,
+                               resume_future.GetCallback());
+    ASSERT_TRUE(resume_future.Wait());
+    EXPECT_EQ(resume_future.Get().status(),
+              proto::ResumeTaskResponse::STATUS_OK);
+
+    proto::PerformActionsRequest short_wait;
+    short_wait.add_actions()->mutable_wait()->set_wait_time_ms(0);
+    base::test::TestFuture<proto::PerformActionsResponse> next_future;
+    yield_adapter_->Act(task_id, short_wait, next_future.GetCallback());
+    ASSERT_TRUE(next_future.Wait());
+    EXPECT_EQ(next_future.Get().status(),
+              proto::PerformActionsResponse::STATUS_OK);
+  }
+}
+
+TEST_F(ActorKeyedServiceAdapterCredentialSelectionTest,
+       StopTaskDuringUploadAndPendingYieldCleanlyUnwinds) {
+  // 1. Stop during in-flight upload.
+  {
+    TaskId task_id = StartYieldTask();
+    base::test::TestFuture<proto::PerformActionsResponse> act_future;
+    StartLongWaitAct(task_id, act_future);
+
+    const sync_tab_context::ContainerId container_id(
+        base::Uuid::GenerateRandomV4());
+    base::OnceCallback<void(sync_tab_context::UploadOutcome)> upload_cb;
+    EXPECT_CALL(mock_sync_service_, CreateContainer())
+        .WillOnce(testing::Return(container_id));
+    EXPECT_CALL(mock_sync_service_, UploadPageContext(container_id, testing::_,
+                                                      testing::_, testing::_))
+        .WillOnce(
+            [&](const sync_tab_context::ContainerId&, const std::string&,
+                std::string,
+                base::OnceCallback<void(sync_tab_context::UploadOutcome)> cb) {
+              upload_cb = std::move(cb);
+            });
+
+    base::test::TestFuture<webui::mojom::SelectCredentialDialogResponsePtr>
+        dialog_future;
+    GetActiveTaskDelegate(task_id)->RequestToShowCredentialSelectionDialog(
+        task_id, /*icons=*/{}, MakeSampleCredentials(),
+        dialog_future.GetCallback());
+    ASSERT_TRUE(upload_cb);
+
+    base::test::TestFuture<bool> stop_future;
+    yield_adapter_->StopTask(task_id, proto::StopTaskRequest(),
+                             stop_future.GetCallback());
+    EXPECT_TRUE(stop_future.Get());
+    ASSERT_TRUE(act_future.Wait());
+
+    std::move(upload_cb).Run(sync_tab_context::UploadOutcome::kSucceeded);
+    ASSERT_TRUE(dialog_future.Wait());
+    EXPECT_FALSE(dialog_future.Get()->selected_credential_id.has_value());
+  }
+
+  // 2. Stop during pending yield.
+  {
+    TaskId task_id = StartYieldTask();
+    base::test::TestFuture<proto::PerformActionsResponse> act_future;
+    StartLongWaitAct(task_id, act_future);
+
+    const sync_tab_context::ContainerId container_id(
+        base::Uuid::GenerateRandomV4());
+    EXPECT_CALL(mock_sync_service_, CreateContainer())
+        .WillOnce(testing::Return(container_id));
+    EXPECT_CALL(mock_sync_service_, UploadPageContext(container_id, testing::_,
+                                                      testing::_, testing::_))
+        .WillOnce(
+            [](const sync_tab_context::ContainerId&, const std::string&,
+               std::string,
+               base::OnceCallback<void(sync_tab_context::UploadOutcome)> cb) {
+              std::move(cb).Run(sync_tab_context::UploadOutcome::kSucceeded);
+            });
+
+    bool dialog_invoked = false;
+    GetActiveTaskDelegate(task_id)->RequestToShowCredentialSelectionDialog(
+        task_id, /*icons=*/{}, MakeSampleCredentials(),
+        base::BindLambdaForTesting(
+            [&](webui::mojom::SelectCredentialDialogResponsePtr) {
+              dialog_invoked = true;
+            }));
+    ASSERT_TRUE(act_future.Wait());
+    const std::string yield_id = act_future.Get().user_yield().yield_id();
+
+    base::test::TestFuture<bool> stop_future;
+    yield_adapter_->StopTask(task_id, proto::StopTaskRequest(),
+                             stop_future.GetCallback());
+    EXPECT_TRUE(stop_future.Get());
+    EXPECT_FALSE(dialog_invoked);
+
+    proto::ResolveYieldRequest stale_resolve;
+    stale_resolve.set_yield_id(yield_id);
+    stale_resolve.mutable_credential_selection()->set_denied(true);
+    base::test::TestFuture<proto::ResolveYieldResponse> resolve_future;
+    yield_adapter_->ResolveYield(task_id, stale_resolve,
+                                 resolve_future.GetCallback());
+    ASSERT_TRUE(resolve_future.IsReady());
+    EXPECT_EQ(resolve_future.Get().status(),
+              proto::ResolveYieldResponse::STATUS_YIELD_NOT_FOUND_OR_EXPIRED);
+  }
+}
+
+TEST_F(ActorKeyedServiceAdapterCredentialSelectionTest,
+       AdapterDestructionMidUploadAndMidYieldDoesNotInvokeCallback) {
+  // 1. Destroy adapter mid-upload.
+  {
+    TaskId task_id = StartYieldTask();
+    base::test::TestFuture<proto::PerformActionsResponse> act_future;
+    StartLongWaitAct(task_id, act_future);
+
+    const sync_tab_context::ContainerId container_id(
+        base::Uuid::GenerateRandomV4());
+    base::OnceCallback<void(sync_tab_context::UploadOutcome)> upload_cb;
+    EXPECT_CALL(mock_sync_service_, CreateContainer())
+        .WillOnce(testing::Return(container_id));
+    EXPECT_CALL(mock_sync_service_, UploadPageContext(container_id, testing::_,
+                                                      testing::_, testing::_))
+        .WillOnce(
+            [&](const sync_tab_context::ContainerId&, const std::string&,
+                std::string,
+                base::OnceCallback<void(sync_tab_context::UploadOutcome)> cb) {
+              upload_cb = std::move(cb);
+            });
+
+    bool dialog_invoked = false;
+    GetActiveTaskDelegate(task_id)->RequestToShowCredentialSelectionDialog(
+        task_id, /*icons=*/{}, MakeSampleCredentials(),
+        base::BindLambdaForTesting(
+            [&](webui::mojom::SelectCredentialDialogResponsePtr) {
+              dialog_invoked = true;
+            }));
+    ASSERT_TRUE(upload_cb);
+
+    yield_adapter_.reset();
+    std::move(upload_cb).Run(sync_tab_context::UploadOutcome::kSucceeded);
+    task_environment_.FastForwardBy(base::TimeDelta());
+    EXPECT_FALSE(dialog_invoked);
+  }
+
+  // 2. Recreate adapter and destroy mid-pending-yield.
+  {
+    yield_adapter_ = std::make_unique<ActorKeyedServiceAdapter>(
+        actor_service_, &enterprise_policy_checker_, kTransportSessionId,
+        std::make_unique<TabContextItemUploader>(
+            &mock_sync_service_, identity_test_env_.identity_manager()));
+    TaskId task_id = StartYieldTask();
+    base::test::TestFuture<proto::PerformActionsResponse> act_future;
+    StartLongWaitAct(task_id, act_future);
+
+    const sync_tab_context::ContainerId container_id(
+        base::Uuid::GenerateRandomV4());
+    EXPECT_CALL(mock_sync_service_, CreateContainer())
+        .WillOnce(testing::Return(container_id));
+    EXPECT_CALL(mock_sync_service_, UploadPageContext(container_id, testing::_,
+                                                      testing::_, testing::_))
+        .WillOnce(
+            [](const sync_tab_context::ContainerId&, const std::string&,
+               std::string,
+               base::OnceCallback<void(sync_tab_context::UploadOutcome)> cb) {
+              std::move(cb).Run(sync_tab_context::UploadOutcome::kSucceeded);
+            });
+
+    bool dialog_invoked = false;
+    GetActiveTaskDelegate(task_id)->RequestToShowCredentialSelectionDialog(
+        task_id, /*icons=*/{}, MakeSampleCredentials(),
+        base::BindLambdaForTesting(
+            [&](webui::mojom::SelectCredentialDialogResponsePtr) {
+              dialog_invoked = true;
+            }));
+    ASSERT_TRUE(act_future.Wait());
+
+    yield_adapter_.reset();
+    task_environment_.FastForwardBy(base::Hours(25));
+    EXPECT_FALSE(dialog_invoked);
+  }
 }
 
 }  // namespace

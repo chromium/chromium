@@ -113,11 +113,13 @@ TabContextItemUploader::Container::Container(
     sync_tab_context::ContainerId id,
     std::string obfuscated_gaia_id,
     uint64_t account_epoch,
-    base::UnguessableToken uploader_token)
+    base::UnguessableToken uploader_token,
+    bool is_ephemeral)
     : id_(std::move(id)),
       obfuscated_gaia_id_(std::move(obfuscated_gaia_id)),
       account_epoch_(account_epoch),
-      uploader_token_(uploader_token) {}
+      uploader_token_(uploader_token),
+      is_ephemeral_(is_ephemeral) {}
 
 TabContextItemUploader::Container::Container(const Container&) = default;
 TabContextItemUploader::Container& TabContextItemUploader::Container::operator=(
@@ -171,13 +173,22 @@ TabContextItemUploader::CreateContainer() {
     return base::unexpected(TabContextUploadError::kUnavailable);
   }
 
+  // TODO(b/594878715): Replace this two-call fallback heuristic once
+  // `TabContextSyncService` exposes container ephemeral status / actual
+  // ephemeral key expiration directly.
+  bool is_ephemeral = false;
   std::optional<sync_tab_context::ContainerId> container_id =
-      tab_context_sync_service_->CreateContainerPossiblyUnencryptedEphemeral();
+      tab_context_sync_service_->CreateContainer();
+  if (!container_id.has_value()) {
+    is_ephemeral = true;
+    container_id = tab_context_sync_service_
+                       ->CreateContainerPossiblyUnencryptedEphemeral();
+  }
   if (!container_id.has_value() || !container_id->value().is_valid()) {
     return base::unexpected(TabContextUploadError::kContainerCreationFailed);
   }
   return Container(std::move(*container_id), obfuscated_gaia_id, account_epoch_,
-                   uploader_token_);
+                   uploader_token_, is_ephemeral);
 }
 
 void TabContextItemUploader::Upload(const Container& container,

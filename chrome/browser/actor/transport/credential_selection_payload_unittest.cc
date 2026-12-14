@@ -312,5 +312,39 @@ TEST(CredentialSelectionPayloadTest,
   EXPECT_EQ(tall_badge.height(), kSecondaryBadgeMaxDimensionPx);
 }
 
+TEST(CredentialSelectionPayloadTest,
+     SetExpireTimeTruncatesAndRejectsInvalidTimes) {
+  const url::Origin origin = url::Origin::Create(GURL("https://example.com"));
+  const base::Time initial_expire =
+      base::Time::UnixEpoch() + base::Seconds(1700000000);
+  std::optional<CredentialSelectionPayload> payload =
+      BuildCredentialSelectionPayload(
+          {MakePasswordCredential(1, "alice", "https://example.com", origin)},
+          /*icons=*/{}, initial_expire);
+  ASSERT_TRUE(payload.has_value());
+
+  // Sub-second precision is truncated to whole seconds.
+  const base::Time updated_expire = base::Time::UnixEpoch() +
+                                    base::Seconds(1700001800) +
+                                    base::Milliseconds(750);
+  EXPECT_TRUE(
+      SetCredentialSelectionPayloadExpireTime(*payload, updated_expire));
+  EXPECT_EQ(payload->expire_time,
+            base::Time::UnixEpoch() + base::Seconds(1700001800));
+  EXPECT_EQ(payload->picker.expire_time().seconds(), 1700001800);
+  EXPECT_EQ(payload->picker.expire_time().nanos(), 0);
+
+  // Invalid expire times return false and leave the payload unchanged.
+  for (base::Time invalid : {base::Time(), base::Time::Min(), base::Time::Max(),
+                             base::Time::UnixEpoch(),
+                             base::Time::UnixEpoch() + base::Milliseconds(999),
+                             base::Time::UnixEpoch() - base::Seconds(1)}) {
+    EXPECT_FALSE(SetCredentialSelectionPayloadExpireTime(*payload, invalid));
+    EXPECT_EQ(payload->expire_time,
+              base::Time::UnixEpoch() + base::Seconds(1700001800));
+    EXPECT_EQ(payload->picker.expire_time().seconds(), 1700001800);
+  }
+}
+
 }  // namespace
 }  // namespace actor

@@ -93,22 +93,31 @@ CredentialSelectionPayload& CredentialSelectionPayload::operator=(
     CredentialSelectionPayload&&) noexcept = default;
 CredentialSelectionPayload::~CredentialSelectionPayload() = default;
 
-std::optional<CredentialSelectionPayload> BuildCredentialSelectionPayload(
-    const std::vector<actor_login::Credential>& credentials,
-    const base::flat_map<std::string, gfx::Image>& icons,
+bool SetCredentialSelectionPayloadExpireTime(
+    CredentialSelectionPayload& payload,
     base::Time expire_time) {
-  if (credentials.empty()) {
-    return std::nullopt;
-  }
-
   if (expire_time.is_null() || expire_time.is_min() || expire_time.is_max() ||
       expire_time <= base::Time::UnixEpoch()) {
-    return std::nullopt;
+    return false;
   }
 
   const int64_t expire_seconds =
       (expire_time - base::Time::UnixEpoch()).InSeconds();
   if (expire_seconds <= 0) {
+    return false;
+  }
+
+  payload.expire_time = base::Time::UnixEpoch() + base::Seconds(expire_seconds);
+  payload.picker.mutable_expire_time()->set_seconds(expire_seconds);
+  payload.picker.mutable_expire_time()->set_nanos(0);
+  return true;
+}
+
+std::optional<CredentialSelectionPayload> BuildCredentialSelectionPayload(
+    const std::vector<actor_login::Credential>& credentials,
+    const base::flat_map<std::string, gfx::Image>& icons,
+    base::Time expire_time) {
+  if (credentials.empty()) {
     return std::nullopt;
   }
 
@@ -123,10 +132,10 @@ std::optional<CredentialSelectionPayload> BuildCredentialSelectionPayload(
   }
 
   CredentialSelectionPayload result;
-  result.expire_time = base::Time::UnixEpoch() + base::Seconds(expire_seconds);
+  if (!SetCredentialSelectionPayloadExpireTime(result, expire_time)) {
+    return std::nullopt;
+  }
   result.picker.set_request_origin(request_origin.Serialize());
-  result.picker.mutable_expire_time()->set_seconds(expire_seconds);
-  result.picker.mutable_expire_time()->set_nanos(0);
 
   const size_t choice_count =
       std::min(credentials.size(), kMaxCredentialSelectionChoices);

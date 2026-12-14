@@ -4,21 +4,37 @@
 
 #include "chrome/browser/actor/transport/browser_actuator_actor_task_delegate.h"
 
+#include <stddef.h>
+#include <stdint.h>
+
+#include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "base/check_deref.h"
+#include "base/containers/flat_map.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/weak_ptr.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/time/time.h"
+#include "base/types/expected.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
+#include "chrome/browser/actor/transport/actuation_yield_coordinator.h"
+#include "chrome/browser/actor/transport/credential_selection_payload.h"
+#include "chrome/browser/actor/transport/credential_selection_yield_handler.h"
+#include "chrome/browser/actor/transport/tab_context_item_uploader.h"
 #include "chrome/common/actor/action_result.h"
 #include "chrome/common/actor_webui.mojom.h"
+#include "components/actor/core/actor_features.h"
 #include "components/actor/core/task_id.h"
+#include "components/actor/transport/proto/actuation_transport.pb.h"
 #include "components/autofill/core/browser/integrators/actor/actor_form_filling_types.h"
 #include "components/password_manager/core/browser/actor_login/actor_login_types.h"
 #include "components/tabs/public/tab_interface.h"
@@ -28,8 +44,12 @@
 namespace actor {
 
 BrowserActuatorActorTaskDelegate::BrowserActuatorActorTaskDelegate(
-    ActorKeyedService* actor_service)
-    : actor_service_(&CHECK_DEREF(actor_service)) {}
+    ActorKeyedService* actor_service,
+    ActuationYieldCoordinator* yield_coordinator,
+    std::unique_ptr<TabContextItemUploader> tab_context_item_uploader)
+    : actor_service_(&CHECK_DEREF(actor_service)),
+      yield_coordinator_(&CHECK_DEREF(yield_coordinator)),
+      tab_context_item_uploader_(std::move(tab_context_item_uploader)) {}
 
 BrowserActuatorActorTaskDelegate::~BrowserActuatorActorTaskDelegate() = default;
 
@@ -51,12 +71,72 @@ void BrowserActuatorActorTaskDelegate::RequestToShowCredentialSelectionDialog(
     const base::flat_map<std::string, gfx::Image>& icons,
     const std::vector<actor_login::Credential>& credentials,
     CredentialSelectedCallback callback) {
-  // TODO(crbug.com/591850687): Forward credential selection request over
-  // transport instead of failing the task.
-  auto response = webui::mojom::SelectCredentialDialogResponse::New();
-  response->task_id = task_id.value();
-  FailTaskForUnsupportedRequest(
-      task_id, base::BindOnce(std::move(callback), std::move(response)));
+  if (!tab_context_item_uploader_ ||
+      !base::FeatureList::IsEnabled(kActorTransportCredentialSelectionYield) ||
+      !TabContextItemUploader::IsFeatureEnabled()) {
+    FailTaskForUnsupportedRequest(
+        task_id,
+        base::BindOnce(
+            std::move(callback),
+            CredentialSelectionYieldHandler::MakeDeclineResponse(task_id)));
+    return;
+  }
+
+  std::optional<uint64_t> generation =
+      yield_coordinator_->GetActiveActGeneration(task_id);
+  if (!generation.has_value()) {
+    PostDeclineCredentialSelection(task_id, std::move(callback));
+    return;
+  }
+
+  // Build, serialize, and size-check the picker before creating a TabContext
+  // container so invalid, unserializable, or oversized payloads never leak an
+  // empty container.
+  static constexpr base::TimeDelta kTrustedVaultCredentialSelectionTtl =
+      base::Hours(24);
+  std::optional<CredentialSelectionPayload> payload =
+      BuildCredentialSelectionPayload(
+          credentials, icons,
+          base::Time::Now() + kTrustedVaultCredentialSelectionTtl);
+  const size_t max_payload_bytes = TabContextItemUploader::GetMaxPayloadBytes();
+  std::string serialized_payload;
+  if (!payload.has_value() ||
+      !payload->picker.SerializeToString(&serialized_payload) ||
+      serialized_payload.empty() ||
+      serialized_payload.size() > max_payload_bytes) {
+    PostDeclineCredentialSelection(task_id, std::move(callback));
+    return;
+  }
+
+  base::expected<TabContextItemUploader::Container, TabContextUploadError>
+      container = tab_context_item_uploader_->CreateContainer();
+  if (!container.has_value()) {
+    PostDeclineCredentialSelection(task_id, std::move(callback));
+    return;
+  }
+
+  if (container->is_ephemeral()) {
+    // Conservative TTL when TabContext falls back to an ephemeral server-minted
+    // key; see b/594878715 for surfacing the server's actual expiry.
+    static constexpr base::TimeDelta kEphemeralCredentialSelectionTtl =
+        base::Minutes(30);
+    if (!SetCredentialSelectionPayloadExpireTime(
+            *payload, base::Time::Now() + kEphemeralCredentialSelectionTtl) ||
+        !payload->picker.SerializeToString(&serialized_payload) ||
+        serialized_payload.empty() ||
+        serialized_payload.size() > max_payload_bytes) {
+      PostDeclineCredentialSelection(task_id, std::move(callback));
+      return;
+    }
+  }
+
+  tab_context_item_uploader_->Upload(
+      *container, std::move(serialized_payload),
+      base::BindOnce(&BrowserActuatorActorTaskDelegate::
+                         OnCredentialSelectionPayloadUploaded,
+                     weak_ptr_factory_.GetWeakPtr(), task_id, *generation,
+                     payload->expire_time, std::move(payload->choice_map),
+                     std::move(callback)));
 }
 
 void BrowserActuatorActorTaskDelegate::RequestToShowUserConfirmationDialog(
@@ -168,6 +248,56 @@ void BrowserActuatorActorTaskDelegate::RespondAndStopTask(
     return;
   }
   actor_service_->StopTask(task_id, ActorTask::StoppedReason::kChromeFailure);
+}
+
+void BrowserActuatorActorTaskDelegate::PostDeclineCredentialSelection(
+    TaskId task_id,
+    CredentialSelectedCallback callback) {
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(
+          &BrowserActuatorActorTaskDelegate::DeliverDeclineCredentialSelection,
+          weak_ptr_factory_.GetWeakPtr(), task_id, std::move(callback)));
+}
+
+void BrowserActuatorActorTaskDelegate::DeliverDeclineCredentialSelection(
+    TaskId task_id,
+    CredentialSelectedCallback callback) {
+  std::move(callback).Run(
+      CredentialSelectionYieldHandler::MakeDeclineResponse(task_id));
+}
+
+void BrowserActuatorActorTaskDelegate::OnCredentialSelectionPayloadUploaded(
+    TaskId task_id,
+    uint64_t generation,
+    base::Time expire_time,
+    base::flat_map<std::string, CredentialSelectionChoice> choice_map,
+    CredentialSelectedCallback callback,
+    base::expected<proto::TabContextItemRef, TabContextUploadError>
+        upload_result) {
+  if (callback.IsCancelled()) {
+    return;
+  }
+
+  if (!upload_result.has_value()) {
+    std::move(callback).Run(
+        CredentialSelectionYieldHandler::MakeDeclineResponse(task_id));
+    return;
+  }
+
+  auto [handler_cb, fallback_cb] = base::SplitOnceCallback(std::move(callback));
+  proto::UserYield user_yield;
+  *user_yield.mutable_credential_selection()->mutable_tab_context_item() =
+      std::move(*upload_result);
+  auto handler = std::make_unique<CredentialSelectionYieldHandler>(
+      task_id, std::move(choice_map), std::move(handler_cb));
+
+  if (!yield_coordinator_->BeginYield(task_id, generation,
+                                      std::move(user_yield), expire_time,
+                                      std::move(handler))) {
+    std::move(fallback_cb)
+        .Run(CredentialSelectionYieldHandler::MakeDeclineResponse(task_id));
+  }
 }
 
 }  // namespace actor

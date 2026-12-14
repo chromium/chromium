@@ -277,6 +277,11 @@ BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kActorOffscreenFrameInterval);
 // actor tasks. For developers only.
 BASE_DECLARE_FEATURE(kActorTaskViewerDebugUI);
 
+// Killswitch for yielding credential selection dialogs over actuation transport
+// via encrypted TabContext storage (also requires `kSyncEncryptedTabContext`
+// and `kActorTabContextUpload`).
+BASE_DECLARE_FEATURE(kActorTransportCredentialSelectionYield);
+
 }  // namespace actor
 
 #endif  // COMPONENTS_ACTOR_CORE_ACTOR_FEATURES_H_

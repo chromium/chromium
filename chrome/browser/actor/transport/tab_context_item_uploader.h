@@ -82,6 +82,10 @@ enum class TabContextUploadError {
 // Separating container creation from item upload lets callers share a single
 // container across multiple items belonging to the same yield while isolating
 // distinct yields.
+//
+// TODO(b/595205951): Absorb the remaining Sync gaps (encryption mode,
+// Sync-bound GaiaId, and bounded upload timeout) into `TabContextSyncService`
+// and remove this wrapper.
 class TabContextItemUploader {
  public:
   // Handle to a TabContext container bound to the primary signed-in account
@@ -96,6 +100,9 @@ class TabContextItemUploader {
     ~Container();
 
     const sync_tab_context::ContainerId& id() const { return id_; }
+    // True when `CreateContainer()` fell back to an ephemeral container wrapped
+    // with a short-lived server-minted key instead of Trusted Vault.
+    bool is_ephemeral() const { return is_ephemeral_; }
 
    private:
     friend class TabContextItemUploader;
@@ -103,12 +110,14 @@ class TabContextItemUploader {
     Container(sync_tab_context::ContainerId id,
               std::string obfuscated_gaia_id,
               uint64_t account_epoch,
-              base::UnguessableToken uploader_token);
+              base::UnguessableToken uploader_token,
+              bool is_ephemeral);
 
     sync_tab_context::ContainerId id_;
     std::string obfuscated_gaia_id_;
     uint64_t account_epoch_ = 0;
     base::UnguessableToken uploader_token_;
+    bool is_ephemeral_ = false;
   };
 
   using UploadCallback = base::OnceCallback<void(

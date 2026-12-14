@@ -322,4 +322,7 @@ BASE_FEATURE_PARAM(base::TimeDelta,
 
 BASE_FEATURE(kActorTaskViewerDebugUI, base::FEATURE_DISABLED_BY_DEFAULT);
 
+BASE_FEATURE(kActorTransportCredentialSelectionYield,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 }  // namespace actor

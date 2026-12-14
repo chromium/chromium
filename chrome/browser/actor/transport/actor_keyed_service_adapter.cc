@@ -6,6 +6,7 @@
 
 #include <stdint.h>
 
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -23,6 +24,7 @@
 #include "chrome/browser/actor/actor_task_options.h"
 #include "chrome/browser/actor/execution_engine.h"
 #include "chrome/browser/actor/transport/actuation_yield_coordinator.h"
+#include "chrome/browser/actor/transport/tab_context_item_uploader.h"
 #include "chrome/browser/actor/ui/actor_ui_state_manager.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/actor_webui.mojom.h"
@@ -280,12 +282,15 @@ TaskSourceInfo BuildTaskSourceInfo(const proto::StartTaskRequest& request) {
 ActorKeyedServiceAdapter::ActorKeyedServiceAdapter(
     ActorKeyedService* actor_service,
     const EnterprisePolicyChecker* enterprise_policy_checker,
-    std::string transport_session_id)
+    std::string transport_session_id,
+    std::unique_ptr<TabContextItemUploader> tab_context_item_uploader)
     : actor_service_(&CHECK_DEREF(actor_service)),
       enterprise_policy_checker_(enterprise_policy_checker),
       transport_session_id_(std::move(transport_session_id)),
       flow_delegate_(*actor_service_),
-      task_delegate_(actor_service_) {
+      task_delegate_(actor_service_,
+                     &yield_coordinator_,
+                     std::move(tab_context_item_uploader)) {
   CHECK(enterprise_policy_checker_);
   CHECK(!transport_session_id_.empty());
   task_state_changed_subscription_ =
