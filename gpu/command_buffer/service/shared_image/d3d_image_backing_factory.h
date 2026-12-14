@@ -79,21 +79,6 @@ class GPU_GLES2_EXPORT D3DImageBackingFactory
   static bool ClearBackBufferToColor(IDXGISwapChain3* swap_chain,
                                      const SkColor4f& color);
 
-  struct GPU_GLES2_EXPORT SwapChainBackings {
-    SwapChainBackings(std::unique_ptr<SharedImageBacking> front_buffer,
-                      std::unique_ptr<SharedImageBacking> back_buffer);
-
-    SwapChainBackings(const SwapChainBackings&) = delete;
-    SwapChainBackings& operator=(const SwapChainBackings&) = delete;
-
-    ~SwapChainBackings();
-    SwapChainBackings(SwapChainBackings&&);
-    SwapChainBackings& operator=(SwapChainBackings&&);
-
-    std::unique_ptr<SharedImageBacking> front_buffer;
-    std::unique_ptr<SharedImageBacking> back_buffer;
-  };
-
   std::unique_ptr<SharedImageBacking> CreateSharedImage(
       const Mailbox& mailbox,
       const SharedImageInfo& si_info,

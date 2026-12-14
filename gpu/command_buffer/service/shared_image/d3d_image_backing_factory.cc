@@ -396,21 +396,6 @@ D3DImageBackingFactory::D3DImageBackingFactory(
 
 D3DImageBackingFactory::~D3DImageBackingFactory() = default;
 
-D3DImageBackingFactory::SwapChainBackings::SwapChainBackings(
-    std::unique_ptr<SharedImageBacking> front_buffer,
-    std::unique_ptr<SharedImageBacking> back_buffer)
-    : front_buffer(std::move(front_buffer)),
-      back_buffer(std::move(back_buffer)) {}
-
-D3DImageBackingFactory::SwapChainBackings::~SwapChainBackings() = default;
-
-D3DImageBackingFactory::SwapChainBackings::SwapChainBackings(
-    D3DImageBackingFactory::SwapChainBackings&&) = default;
-
-D3DImageBackingFactory::SwapChainBackings&
-D3DImageBackingFactory::SwapChainBackings::operator=(
-    D3DImageBackingFactory::SwapChainBackings&&) = default;
-
 // static
 gfx::GpuMemoryBufferHandle
 D3DImageBackingFactory::CreateGpuMemoryBufferHandleOnIO(

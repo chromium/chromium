@@ -36,11 +36,6 @@ class GpuChannelHost;
 // Proxy that sends commands over GPU channel IPCs for managing shared images.
 class SharedImageInterfaceProxy {
  public:
-  struct SwapChainMailboxes {
-    Mailbox front_buffer;
-    Mailbox back_buffer;
-  };
-
   explicit SharedImageInterfaceProxy(
       GpuChannelHost* host,
       int32_t route_id,
