@@ -5,12 +5,16 @@
 #ifndef ANDROID_WEBVIEW_BROWSER_NETWORK_SERVICE_AW_PROXYING_URL_LOADER_FACTORY_H_
 #define ANDROID_WEBVIEW_BROWSER_NETWORK_SERVICE_AW_PROXYING_URL_LOADER_FACTORY_H_
 
+#include <memory>
 #include <optional>
+#include <vector>
 
+#include "android_webview/browser/aw_contents_io_thread_client.h"
 #include "android_webview/browser/aw_cookie_access_policy.h"
 #include "android_webview/browser/http_headers/aw_header_interceptor_store.h"
 #include "android_webview/browser/http_headers/aw_origin_matched_header.h"
 #include "android_webview/browser/network_service/aw_browser_context_io_thread_handle.h"
+#include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
@@ -118,7 +122,9 @@ class AwProxyingURLLoaderFactory : public network::mojom::URLLoaderFactory {
       std::vector<InterceptorEntryPtr> profile_header_interceptors,
       std::vector<InterceptorEntryPtr> web_contents_header_interceptors,
       scoped_refptr<AwBrowserContextIoThreadHandle> browser_context_handle,
-      std::optional<int64_t> navigation_id);
+      std::optional<int64_t> navigation_id,
+      scoped_refptr<AwContentsIoThreadClient::PendingPopupState>
+          pending_popup_state);
 
   AwProxyingURLLoaderFactory(const AwProxyingURLLoaderFactory&) = delete;
   AwProxyingURLLoaderFactory& operator=(const AwProxyingURLLoaderFactory&) =
@@ -160,7 +166,9 @@ class AwProxyingURLLoaderFactory : public network::mojom::URLLoaderFactory {
       std::vector<InterceptorEntryPtr> profile_header_interceptors,
       std::vector<InterceptorEntryPtr> web_contents_header_interceptors,
       scoped_refptr<AwBrowserContextIoThreadHandle> browser_context_handle,
-      std::optional<int64_t> navigation_id);
+      std::optional<int64_t> navigation_id,
+      scoped_refptr<AwContentsIoThreadClient::PendingPopupState>
+          pending_popup_state);
 
   void CreateLoaderAndStart(
       mojo::PendingReceiver<network::mojom::URLLoader> loader,
@@ -183,10 +191,14 @@ class AwProxyingURLLoaderFactory : public network::mojom::URLLoaderFactory {
                  loader_receiver) override;
 
  private:
+  struct DeferredRequest;
+
   scoped_refptr<ProxySharedState> proxy_shared_state_;
 
   void OnTargetFactoryError();
   void OnProxyBindingError();
+  void OnDeferredClientDisconnected();
+  void OnPendingPopupResolved();
   void GetCookieHeader(bool is_3pc_allowed,
                        const network::ResourceRequest& request,
                        base::OnceCallback<void(std::string)> callback);
@@ -236,6 +248,24 @@ class AwProxyingURLLoaderFactory : public network::mojom::URLLoaderFactory {
   // given load. These sets track which ones have already been recorded.
   network::RequestDestinationSet recorded_file_access_destinations_;
   network::RequestDestinationSet recorded_content_access_destinations_;
+
+  // Non-null when this factory was created for a pending popup `WebContents`.
+  // Requests are deferred while `pending_popup_subscription_` is active, then
+  // replayed once resolved; reset once an associated `AwContentsIoThreadClient`
+  // is observed. If the popup is destroyed unattached, remains non-null so any
+  // subsequent orphaned requests also abort with `net::ERR_ABORTED`.
+  scoped_refptr<AwContentsIoThreadClient::PendingPopupState>
+      pending_popup_state_;
+
+  // Active subscription to `pending_popup_state_` while the popup is still
+  // pending. Declared after `pending_popup_state_` so it unsubscribes before
+  // dropping the reference to `pending_popup_state_`.
+  base::CallbackListSubscription pending_popup_subscription_;
+
+  // Requests held while the popup `WebContents` waits for `Associate()`.
+  // Declared after `pending_popup_state_` so `~DeferredRequest()` releases
+  // slots while `pending_popup_state_` is alive.
+  std::vector<std::unique_ptr<DeferredRequest>> deferred_requests_;
 
   base::WeakPtrFactory<AwProxyingURLLoaderFactory> weak_factory_{this};
 };

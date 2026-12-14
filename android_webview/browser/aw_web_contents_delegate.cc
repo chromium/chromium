@@ -226,7 +226,10 @@ void AwWebContentsDelegate::WebContentsCreated(
     const std::string& frame_name,
     const GURL& target_url,
     content::WebContents* new_contents) {
-  // Intentionally left empty to override implementation in superclasses.
+  if (new_contents && base::FeatureList::IsEnabled(
+                          features::kWebViewDeferPendingPopupRequests)) {
+    AwContentsIoThreadClient::MarkPendingPopup(*new_contents);
+  }
 }
 
 void AwWebContentsDelegate::CloseContents(WebContents* source) {

@@ -132,6 +132,13 @@ BASE_FEATURE(kWebViewCookieManagerSimplerUrlFixups,
 // who require it.
 BASE_FEATURE(kWebViewCrossOriginAllowlistApi, base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Kill switch for deferring URL loader requests on pending popup `WebContents`
+// in `AwProxyingURLLoaderFactory::CreateLoaderAndStart()` until
+// `AwContentsIoThreadClient::Associate()` attaches the target `WebView`, or
+// cancelling them if the `WebContents` is destroyed first.
+BASE_FEATURE(kWebViewDeferPendingPopupRequests,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // When enabled (which is the default state) a navigation will download a
 // Favicon. When disabled (which can be done through Finch or Flag UI) a
 // navigation will not download a Favicon.

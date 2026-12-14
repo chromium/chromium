@@ -750,6 +750,121 @@ public class PopupWindowTest extends AwParameterizedTest {
         Assert.assertEquals(0, mWebServer.getRequestCount("/ws"));
     }
 
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    public void testPendingPopupDefersRequestsAndAppliesTargetBlockNetworkLoads() throws Throwable {
+        String probeUrl = mWebServer.setResponse("/probe", "ok", null);
+        String workerUrl =
+                mWebServer.setResponse(
+                        "/worker.js",
+                        "postMessage('ran');",
+                        CommonResources.getTextJavascriptHeaders(true));
+        String blobWorkerProbeUrl = mWebServer.setResponse("/blob_worker_probe", "ok", null);
+        String openerHtml =
+                CommonResources.makeHtmlPageFrom(
+                        "",
+                        "<script>"
+                                + "window.tryPendingPopup = function() {"
+                                + "  window.w = window.open('');"
+                                + "  var f = window.w.document.createElement('iframe');"
+                                + "  f.src = '"
+                                + probeUrl
+                                + "';"
+                                + "  window.w.document.body.appendChild(f);"
+                                + "  new window.w.Worker('"
+                                + workerUrl
+                                + "');"
+                                + "  var blob = new window.w.Blob(["
+                                + "      \"fetch('"
+                                + blobWorkerProbeUrl
+                                + "').catch(function() {});\""
+                                + "  ], {type: 'application/javascript'});"
+                                + "  new window.w.Worker(window.w.URL.createObjectURL(blob));"
+                                + "};"
+                                + "</script>");
+        String openerUrl = mWebServer.setResponse("/defer_opener.html", openerHtml, null);
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    mParentContents.getSettings().setJavaScriptEnabled(true);
+                    mParentContents.getSettings().setSupportMultipleWindows(true);
+                    mParentContents.getSettings().setJavaScriptCanOpenWindowsAutomatically(true);
+                    mParentContents.getSettings().setBlockNetworkLoads(false);
+                });
+        mParentContentsClient.getOnCreateWindowHelper().setReturnValue(true);
+        mActivityTestRule.loadUrlSync(
+                mParentContents, mParentContentsClient.getOnPageFinishedHelper(), openerUrl);
+
+        TestAwContentsClient.OnCreateWindowHelper helper =
+                mParentContentsClient.getOnCreateWindowHelper();
+        int callCount = helper.getCallCount();
+        mActivityTestRule.executeJavaScriptAndWaitForResult(
+                mParentContents, mParentContentsClient, "tryPendingPopup()");
+        helper.waitForCallback(
+                callCount, 1, AwActivityTestRule.WAIT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        flushOpenerNetwork("/defer_sync_before", "before");
+
+        // All requests stay deferred before attach and do not hit the opener's client.
+        Assert.assertEquals(0, mWebServer.getRequestCount("/probe"));
+        Assert.assertEquals(0, mWebServer.getRequestCount("/worker.js"));
+        Assert.assertEquals(0, mWebServer.getRequestCount("/blob_worker_probe"));
+        ShouldInterceptRequestHelper openerIntercept =
+                mParentContentsClient.getShouldInterceptRequestHelper();
+        Assert.assertEquals(0, openerIntercept.getRequestCountForUrl(probeUrl));
+        Assert.assertEquals(0, openerIntercept.getRequestCountForUrl(workerUrl));
+        Assert.assertEquals(0, openerIntercept.getRequestCountForUrl(blobWorkerProbeUrl));
+
+        // Attaching to a target with BlockNetworkLoads resumes into the target's client without
+        // hitting the network.
+        PopupInfo popupInfo = mActivityTestRule.createPopupContents(mParentContents);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    popupInfo.popupContents.getSettings().setBlockNetworkLoads(true);
+                    mParentContents.supplyContentsForPopup(popupInfo.popupContents);
+                });
+        ShouldInterceptRequestHelper targetIntercept =
+                popupInfo.popupContentsClient.getShouldInterceptRequestHelper();
+        CriteriaHelper.pollInstrumentationThread(
+                () -> {
+                    Criteria.checkThat(
+                            targetIntercept.getCallCount(), Matchers.greaterThanOrEqualTo(3));
+                    Criteria.checkThat(
+                            targetIntercept.getRequestCountForUrl(probeUrl),
+                            Matchers.greaterThanOrEqualTo(1));
+                    Criteria.checkThat(
+                            targetIntercept.getRequestCountForUrl(workerUrl),
+                            Matchers.greaterThanOrEqualTo(1));
+                    Criteria.checkThat(
+                            targetIntercept.getRequestCountForUrl(blobWorkerProbeUrl),
+                            Matchers.greaterThanOrEqualTo(1));
+                },
+                AwActivityTestRule.WAIT_TIMEOUT_MS,
+                AwActivityTestRule.CHECK_INTERVAL);
+        flushOpenerNetwork("/defer_sync_after", "after");
+
+        Assert.assertEquals(0, mWebServer.getRequestCount("/probe"));
+        Assert.assertEquals(0, mWebServer.getRequestCount("/worker.js"));
+        Assert.assertEquals(0, mWebServer.getRequestCount("/blob_worker_probe"));
+    }
+
+    private void flushOpenerNetwork(String path, String title) throws Throwable {
+        String syncUrl = mWebServer.setResponse(path, "done", null);
+        mActivityTestRule.executeJavaScriptAndWaitForResult(
+                mParentContents,
+                mParentContentsClient,
+                "fetch('"
+                        + syncUrl
+                        + "', {mode: 'no-cors'}).then(() => document.title = '"
+                        + title
+                        + "')");
+        CriteriaHelper.pollUiThread(
+                () ->
+                        Criteria.checkThat(
+                                mActivityTestRule.getTitleOnUiThread(mParentContents),
+                                Matchers.is(title)));
+    }
+
     // Copied from imeTest.java.
     private void assertWaitForSelectActionBarStatus(
             boolean show, final SelectionPopupController controller) {

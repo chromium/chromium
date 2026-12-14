@@ -1472,6 +1472,10 @@ public final class ProductionSupportedFlagList {
                 "Enables the Cross Origin Allowlist API, which permits opting out of origin"
                         + " isolation security checks."),
         Flag.baseFeature(
+                AwFeatures.WEBVIEW_DEFER_PENDING_POPUP_REQUESTS,
+                "Defers URL loader requests on pending popup WebContents until the embedder"
+                        + " supplies a target WebView."),
+        Flag.baseFeature(
                 AwFeatures.WEBVIEW_DOWNLOAD_FAVICONS,
                 "Determines whether a Favicon will be downloaded upon navigation."),
         Flag.baseFeature(

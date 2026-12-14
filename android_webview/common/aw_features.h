@@ -40,6 +40,7 @@ extern const base::FeatureParam<base::TimeDelta>
     kWebViewContentRestrictionTimeout;
 BASE_DECLARE_FEATURE(kWebViewCookieManagerSimplerUrlFixups);
 BASE_DECLARE_FEATURE(kWebViewCrossOriginAllowlistApi);
+BASE_DECLARE_FEATURE(kWebViewDeferPendingPopupRequests);
 BASE_DECLARE_FEATURE(kWebViewDownloadFavicons);
 BASE_DECLARE_FEATURE(kWebViewEarlyStartupTracing);
 BASE_DECLARE_FEATURE(kWebViewEarlyTracingInit);

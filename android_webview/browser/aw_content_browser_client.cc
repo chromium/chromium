@@ -1079,8 +1079,14 @@ bool AwContentBrowserClient::HandleExternalProtocol(
   // Pass WebContentsKey to look up AwContentsIoThreadClient in
   // WebContentsToIoThreadClientMap later.
   std::optional<WebContentsKey> web_contents_key;
+  scoped_refptr<AwContentsIoThreadClient::PendingPopupState>
+      pending_popup_state;
   if (web_contents) {
     web_contents_key = GetWebContentsKey(*web_contents);
+    if (!frame_tree_node_id.is_null()) {
+      pending_popup_state =
+          AwContentsIoThreadClient::GetPendingPopupState(web_contents);
+    }
   }
 
   // We don't need to care for |security_options| as the factories constructed
@@ -1097,7 +1103,9 @@ bool AwContentBrowserClient::HandleExternalProtocol(
              content::FrameTreeNodeId frame_tree_node_id,
              scoped_refptr<AwBrowserContextIoThreadHandle>
                  browser_context_handle,
-             const net::IsolationInfo& isolation_info) {
+             const net::IsolationInfo& isolation_info,
+             scoped_refptr<AwContentsIoThreadClient::PendingPopupState>
+                 pending_popup_state) {
             // Manages its own lifetime.
             new android_webview::AwProxyingURLLoaderFactory(
                 /* cookie_manager=*/std::nullopt,
@@ -1113,10 +1121,12 @@ bool AwContentBrowserClient::HandleExternalProtocol(
                 /* profile_header_interceptors=*/{},
                 /* web_contents_header_interceptors=*/{},
                 std::move(browser_context_handle),
-                /* navigation_id=*/std::nullopt);
+                /* navigation_id=*/std::nullopt,
+                std::move(pending_popup_state));
           },
           std::move(receiver), web_contents_key, frame_tree_node_id,
-          std::move(browser_context_handle), isolation_info));
+          std::move(browser_context_handle), isolation_info,
+          std::move(pending_popup_state)));
   return false;
 }
 
@@ -1368,7 +1378,8 @@ void AwContentBrowserClient::WillCreateURLLoaderFactory(
             aw_browser_context->GetOriginMatchedHeaders(),
             std::move(profile_header_interceptors),
             std::move(web_contents_header_interceptors),
-            std::move(browser_context_handle), navigation_id));
+            std::move(browser_context_handle), navigation_id,
+            AwContentsIoThreadClient::GetPendingPopupState(web_contents)));
   } else {
     // A service worker and worker subresources set nullptr to |frame|, and
     // work without seeing the AllowUniversalAccessFromFileURLs setting.
@@ -1386,7 +1397,8 @@ void AwContentBrowserClient::WillCreateURLLoaderFactory(
             std::move(profile_header_interceptors),
             /*web_contents_header_interceptors=*/
             std::vector<InterceptorEntryPtr>(),
-            std::move(browser_context_handle), navigation_id));
+            std::move(browser_context_handle), navigation_id,
+            /*pending_popup_state=*/nullptr));
   }
 }
 

@@ -5,16 +5,21 @@
 #ifndef ANDROID_WEBVIEW_BROWSER_AW_CONTENTS_IO_THREAD_CLIENT_H_
 #define ANDROID_WEBVIEW_BROWSER_AW_CONTENTS_IO_THREAD_CLIENT_H_
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "android_webview/browser/aw_settings.h"
 #include "android_webview/browser/http_headers/aw_header_interceptor_store.h"
 #include "base/android/scoped_java_ref.h"
+#include "base/callback_list.h"
 #include "base/compiler_specific.h"
 #include "base/functional/callback_forward.h"
+#include "base/memory/ref_counted.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/unguessable_token.h"
 #include "content/public/browser/frame_tree_node_id.h"
 #include "content/public/browser/global_routing_id.h"
@@ -64,11 +69,67 @@ class AwContentsIoThreadClient {
     LOAD_CACHE_ONLY = 3,
   };
 
+  // Shared state for a pending popup `WebContents` whose framed requests are
+  // deferred on the IO thread until `Associate()` or `WebContents`
+  // destruction. Constructed on the UI thread; all methods are called on the
+  // IO thread only.
+  class PendingPopupState
+      : public base::RefCountedThreadSafe<PendingPopupState> {
+   public:
+    // Maximum number of requests held across all factories for a single pending
+    // popup `WebContents` while waiting for it to attach. Requests arriving
+    // beyond this cap fail immediately with `net::ERR_INSUFFICIENT_RESOURCES`.
+    static constexpr size_t kMaxDeferredRequests = 16;
+
+    PendingPopupState();
+
+    PendingPopupState(const PendingPopupState&) = delete;
+    PendingPopupState& operator=(const PendingPopupState&) = delete;
+
+    // Registers `callback` to be invoked on the IO thread when
+    // `ResolveOnIoThread()` runs.
+    [[nodiscard]] base::CallbackListSubscription AddCallback(
+        base::OnceClosure callback);
+
+    // Notifies all active subscribers in FIFO order.
+    void ResolveOnIoThread();
+
+    // Returns true if fewer than `kMaxDeferredRequests` are currently deferred
+    // for this pending popup.
+    bool CanDeferRequest() const;
+
+    // Reserves one deferred-request slot against `kMaxDeferredRequests`.
+    // Callers must check `CanDeferRequest()` first.
+    void ReserveDeferredRequest();
+
+    // Releases a slot previously reserved via `ReserveDeferredRequest()`.
+    void ReleaseDeferredRequest();
+
+   private:
+    friend class base::RefCountedThreadSafe<PendingPopupState>;
+    ~PendingPopupState();
+
+    size_t deferred_request_count_ = 0;
+    base::OnceClosureList callbacks_;
+  };
+
   // Associates the |jclient| instance (which must implement the
   // AwContentsIoThreadClient Java interface) with the |web_contents|.
   // This should be called at most once per |web_contents|.
   static void Associate(content::WebContents* web_contents,
                         const base::android::JavaRef<jobject>& jclient);
+
+  // Marks a newly created popup `web_contents` as pending on the UI thread so
+  // framed URL loader factories created for it defer requests until
+  // `Associate()` or `web_contents` destruction. No-op if already marked
+  // pending.
+  static void MarkPendingPopup(content::WebContents& web_contents);
+
+  // Returns the `PendingPopupState` for `web_contents` on the UI thread if it
+  // is a pending popup that has not yet been associated, or nullptr otherwise
+  // (including if `web_contents` is nullptr).
+  static scoped_refptr<PendingPopupState> GetPendingPopupState(
+      content::WebContents* web_contents);
 
   // |jclient| must hold a non-null Java object.
   explicit AwContentsIoThreadClient(

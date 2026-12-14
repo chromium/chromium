@@ -7,18 +7,24 @@
 #include <memory>
 #include <utility>
 
+#include "android_webview/browser/aw_contents_io_thread_client.h"
 #include "android_webview/common/aw_features.h"
 #include "base/android/jni_android.h"
 #include "base/android/scoped_java_ref.h"
+#include "base/callback_list.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/task/thread_pool/thread_pool_instance.h"
+#include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "content/public/browser/browser_task_traits.h"
+#include "content/public/browser/browser_thread.h"
 #include "content/public/browser/network_service_instance.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_task_environment.h"
@@ -178,6 +184,50 @@ TEST_F(AwWebContentsDelegateTest, AddNewContentsKillSwitchUsesDeleteSoon) {
   EXPECT_TRUE(weak_new_contents);
 
   EXPECT_TRUE(base::test::RunUntil([&]() { return !weak_new_contents; }));
+}
+
+TEST_F(AwWebContentsDelegateTest, WebContentsCreatedMarksPendingPopup) {
+  std::unique_ptr<content::WebContents> new_contents = CreateTestWebContents();
+  delegate_->WebContentsCreated(/*source_contents=*/nullptr, {}, "", GURL(),
+                                new_contents.get());
+
+  scoped_refptr<AwContentsIoThreadClient::PendingPopupState> state =
+      AwContentsIoThreadClient::GetPendingPopupState(new_contents.get());
+  ASSERT_TRUE(state);
+
+  bool resolved = false;
+  base::CallbackListSubscription subscription;
+  base::RunLoop resolved_loop;
+  base::RunLoop register_loop;
+  content::GetIOThreadTaskRunner({})->PostTask(
+      FROM_HERE, base::BindLambdaForTesting([&]() {
+        subscription = state->AddCallback(base::BindLambdaForTesting([&]() {
+          resolved = true;
+          subscription = {};
+          resolved_loop.Quit();
+        }));
+        EXPECT_TRUE(subscription);
+        register_loop.Quit();
+      }));
+  register_loop.Run();
+  EXPECT_FALSE(resolved);
+
+  new_contents.reset();
+  resolved_loop.Run();
+  EXPECT_TRUE(resolved);
+}
+
+TEST_F(AwWebContentsDelegateTest,
+       WebContentsCreatedKillSwitchDoesNotMarkPendingPopup) {
+  feature_list_.InitAndDisableFeature(
+      features::kWebViewDeferPendingPopupRequests);
+
+  std::unique_ptr<content::WebContents> new_contents = CreateTestWebContents();
+  delegate_->WebContentsCreated(/*source_contents=*/nullptr, {}, "", GURL(),
+                                new_contents.get());
+
+  EXPECT_EQ(nullptr,
+            AwContentsIoThreadClient::GetPendingPopupState(new_contents.get()));
 }
 
 }  // namespace android_webview

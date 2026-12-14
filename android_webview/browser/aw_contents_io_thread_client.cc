@@ -20,12 +20,15 @@
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/android/jni_weak_ref.h"
+#include "base/check_op.h"
 #include "base/containers/flat_set.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/lazy_instance.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/no_destructor.h"
@@ -38,6 +41,7 @@
 #include "components/embedder_support/android/util/input_stream.h"
 #include "components/embedder_support/android/util/web_resource_response.h"
 #include "components/safe_browsing/core/common/features.h"
+#include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/frame_tree_node_id.h"
 #include "content/public/browser/render_frame_host.h"
@@ -310,6 +314,35 @@ class WebContentsToIoThreadClientMap {
   map<WebContentsKey, JavaObjectWeakGlobalRef> web_contents_to_weak_global_ref_;
 };
 
+class PendingPopupUserData
+    : public content::WebContentsUserData<PendingPopupUserData> {
+ public:
+  ~PendingPopupUserData() override {
+    content::GetIOThreadTaskRunner({})->PostTask(
+        FROM_HERE,
+        base::BindOnce(
+            &AwContentsIoThreadClient::PendingPopupState::ResolveOnIoThread,
+            state_));
+  }
+
+  const scoped_refptr<AwContentsIoThreadClient::PendingPopupState>& state()
+      const {
+    return state_;
+  }
+
+ private:
+  explicit PendingPopupUserData(WebContents* contents)
+      : content::WebContentsUserData<PendingPopupUserData>(*contents),
+        state_(base::MakeRefCounted<
+               AwContentsIoThreadClient::PendingPopupState>()) {}
+  friend class WebContentsUserData<PendingPopupUserData>;
+
+  WEB_CONTENTS_USER_DATA_KEY_DECL();
+  scoped_refptr<AwContentsIoThreadClient::PendingPopupState> state_;
+};
+
+WEB_CONTENTS_USER_DATA_KEY_IMPL(PendingPopupUserData);
+
 // ClientMapEntryUpdater ------------------------------------------------------
 
 class ClientMapEntryUpdater : public content::WebContentsObserver {
@@ -405,6 +438,44 @@ WebContentsKey GetWebContentsKey(content::WebContents& web_contents) {
       ->GetToken();
 }
 
+// AwContentsIoThreadClient::PendingPopupState ---------------------------------
+
+AwContentsIoThreadClient::PendingPopupState::PendingPopupState() = default;
+
+AwContentsIoThreadClient::PendingPopupState::~PendingPopupState() {
+  CHECK_EQ(deferred_request_count_, 0u);
+}
+
+base::CallbackListSubscription
+AwContentsIoThreadClient::PendingPopupState::AddCallback(
+    base::OnceClosure callback) {
+  DCHECK_CURRENTLY_ON(BrowserThread::IO);
+  return callbacks_.Add(std::move(callback));
+}
+
+void AwContentsIoThreadClient::PendingPopupState::ResolveOnIoThread() {
+  DCHECK_CURRENTLY_ON(BrowserThread::IO);
+  scoped_refptr<PendingPopupState> self(this);
+  callbacks_.Notify();
+}
+
+bool AwContentsIoThreadClient::PendingPopupState::CanDeferRequest() const {
+  DCHECK_CURRENTLY_ON(BrowserThread::IO);
+  return deferred_request_count_ < kMaxDeferredRequests;
+}
+
+void AwContentsIoThreadClient::PendingPopupState::ReserveDeferredRequest() {
+  DCHECK_CURRENTLY_ON(BrowserThread::IO);
+  CHECK_LT(deferred_request_count_, kMaxDeferredRequests);
+  ++deferred_request_count_;
+}
+
+void AwContentsIoThreadClient::PendingPopupState::ReleaseDeferredRequest() {
+  DCHECK_CURRENTLY_ON(BrowserThread::IO);
+  CHECK_GT(deferred_request_count_, 0u);
+  --deferred_request_count_;
+}
+
 // AwContentsIoThreadClient -----------------------------------------------
 
 // static
@@ -473,6 +544,31 @@ void AwContentsIoThreadClient::Associate(WebContents* web_contents,
   JNIEnv* env = AttachCurrentThread();
   // The ClientMapEntryUpdater lifespan is tied to the WebContents.
   new ClientMapEntryUpdater(env, web_contents, jclient);
+  // Remove after `ClientMapEntryUpdater` calls
+  // `WebContentsToIoThreadClientMap::Set()` so the posted `ResolveOnIoThread()`
+  // observes the associated client on the IO thread.
+  web_contents->RemoveUserData(PendingPopupUserData::UserDataKey());
+}
+
+// static
+void AwContentsIoThreadClient::MarkPendingPopup(WebContents& web_contents) {
+  DCHECK_CURRENTLY_ON(BrowserThread::UI);
+  PendingPopupUserData::CreateForWebContents(&web_contents);
+}
+
+// static
+scoped_refptr<AwContentsIoThreadClient::PendingPopupState>
+AwContentsIoThreadClient::GetPendingPopupState(WebContents* web_contents) {
+  DCHECK_CURRENTLY_ON(BrowserThread::UI);
+  if (!web_contents) {
+    return nullptr;
+  }
+  PendingPopupUserData* data =
+      PendingPopupUserData::FromWebContents(web_contents);
+  if (!data) {
+    return nullptr;
+  }
+  return data->state();
 }
 
 AwContentsIoThreadClient::AwContentsIoThreadClient(const JavaRef<jobject>& obj)
