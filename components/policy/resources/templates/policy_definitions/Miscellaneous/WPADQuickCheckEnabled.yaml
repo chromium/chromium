@@ -6,6 +6,8 @@ desc: |-
         Setting the policy to Disabled turns off WPAD optimization, causing <ph name="PRODUCT_NAME">$1<ex>Google Chrome</ex></ph> to wait longer for DNS-based WPAD servers.
 
         Whether or not this policy is set, users can't change the WPAD optimization setting.
+
+        On <ph name="ANDROID_NAME">Android</ph>, this policy only has an effect when proxy auto-detection is turned on, for example through the <ph name="PROXY_SETTINGS_POLICY_NAME">ProxySettings</ph> policy.
 example_value: true
 features:
   dynamic_refresh: false
@@ -25,5 +27,6 @@ schema:
 supported_on:
 - chrome.*:35-
 - chrome_os:35-
+- android:161-
 tags:
 - system-security

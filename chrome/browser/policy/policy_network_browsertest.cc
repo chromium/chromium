@@ -1462,6 +1462,48 @@ IN_PROC_BROWSER_TEST_F(DNSInterceptionChecksEnabledPolicyTest,
       local_state->GetString(prefs::kLastKnownIntranetRedirectOrigin).empty());
 }
 
+class WPADQuickCheckEnabledPolicyTest
+    : public PolicyTest,
+      public ::testing::WithParamInterface<bool> {
+ public:
+  bool quick_check_enabled() const { return GetParam(); }
+
+  void SetUpInProcessBrowserTestFixture() override {
+    PolicyTest::SetUpInProcessBrowserTestFixture();
+    PolicyMap policies;
+    SetPolicy(&policies, key::kWPADQuickCheckEnabled,
+              base::Value(quick_check_enabled()));
+    UpdateProviderPolicy(policies);
+  }
+};
+
+IN_PROC_BROWSER_TEST_P(WPADQuickCheckEnabledPolicyTest,
+                       SetsPacQuickCheckEnabled) {
+  PrefService* local_state = g_browser_process->local_state();
+  EXPECT_TRUE(local_state->IsManagedPreference(prefs::kQuickCheckEnabled));
+  EXPECT_EQ(quick_check_enabled(),
+            local_state->GetBoolean(prefs::kQuickCheckEnabled));
+
+  network::mojom::NetworkContextParamsPtr system_context_params =
+      g_browser_process->system_network_context_manager()
+          ->CreateDefaultNetworkContextParams();
+  EXPECT_EQ(quick_check_enabled(),
+            system_context_params->pac_quick_check_enabled);
+
+  network::mojom::NetworkContextParams profile_context_params;
+  cert_verifier::mojom::CertVerifierCreationParams cert_params;
+  ProfileNetworkContextServiceFactory::GetForContext(
+      chrome_test_utils::GetProfile(this))
+      ->ConfigureNetworkContextParams(/*in_memory=*/false, base::FilePath(),
+                                      &profile_context_params, &cert_params);
+  EXPECT_EQ(quick_check_enabled(),
+            profile_context_params.pac_quick_check_enabled);
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         WPADQuickCheckEnabledPolicyTest,
+                         ::testing::Bool());
+
 }  // namespace
 
 }  // namespace policy
