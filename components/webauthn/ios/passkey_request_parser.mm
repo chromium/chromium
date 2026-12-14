@@ -8,6 +8,7 @@
 #import "components/autofill/core/common/unique_ids.h"
 #import "components/autofill/ios/browser/autofill_util.h"
 #import "components/webauthn/core/browser/gpm_user_verification_policy.h"
+#import "components/webauthn/core/browser/passkey_model_utils.h"
 #import "components/webauthn/core/browser/webauthn_security_utils.h"
 #import "device/fido/public/fido_constants.h"
 #import "device/fido/public/fido_types.h"
@@ -150,6 +151,9 @@ BuildUserEntity(const base::DictValue& dict) {
       PasskeysParsingError::kMalformedUserId);
   if (!decoded_id.has_value()) {
     return base::unexpected(decoded_id.error());
+  }
+  if (decoded_id->size() > passkey_model_utils::kUserIdMaxLength) {
+    return base::unexpected(PasskeysParsingError::kUserIdTooLarge);
   }
 
   device::PublicKeyCredentialUserEntity user_entity(*decoded_id);

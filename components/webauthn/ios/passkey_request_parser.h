@@ -68,7 +68,8 @@ enum class PasskeysParsingError {
   kMalformedFirstPRFInput,
   kMalformedSecondPRFInput,
   kPRFInputTooLarge,
-  kMaxValue = kPRFInputTooLarge,
+  kUserIdTooLarge,
+  kMaxValue = kUserIdTooLarge,
 };
 // LINT.ThenChange(//tools/metrics/histograms/enums.xml:PasskeysParsingError)
 

@@ -478,6 +478,30 @@ TEST_F(PasskeyRequestParserTest, MalformedUserId) {
   params.VerifyRegistrationError(PasskeysParsingError::kMalformedUserId);
 }
 
+// Tests that a `user.id` at the 64-byte WebAuthn maximum is accepted, while a
+// `user.id` exceeding 64 bytes returns `kUserIdTooLarge`.
+TEST_F(PasskeyRequestParserTest, UserIdLengthBounds) {
+  {
+    const std::vector<uint8_t> max_user_id(
+        passkey_model_utils::kUserIdMaxLength, 0x01);
+    TestRequestParams params;
+    params.user_id = Base64UrlEncode(max_user_id);
+
+    auto registration_request_params =
+        BuildRegistrationRequestParams(ValidRequestInfo(), params.BuildDict());
+    ASSERT_TRUE(registration_request_params.has_value());
+    EXPECT_EQ(registration_request_params->UserEntity().id, max_user_id);
+  }
+
+  {
+    TestRequestParams params;
+    params.user_id = Base64UrlEncode(
+        std::vector<uint8_t>(passkey_model_utils::kUserIdMaxLength + 1, 0x01));
+
+    params.VerifyRegistrationError(PasskeysParsingError::kUserIdTooLarge);
+  }
+}
+
 // Tests that an error is returned on a missing credential type.
 TEST_F(PasskeyRequestParserTest, MissingCredentialType) {
   TestRequestParams params;
