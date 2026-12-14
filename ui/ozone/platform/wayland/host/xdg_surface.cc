@@ -41,9 +41,9 @@ bool XdgSurface::Initialize() {
 }
 
 void XdgSurface::AckConfigure(uint32_t serial) {
-  // We must not ack any serial more than once, so check for that here.
-  CHECK_LE(last_acked_serial_, serial, base::NotFatalUntil::M163);
-  if (serial == last_acked_serial_) {
+  // Configure serials are opaque uint32_t values that may wrap around or
+  // arrive non-monotonically; only skip acking the same serial twice in a row.
+  if (last_acked_serial_ == serial) {
     return;
   }
 

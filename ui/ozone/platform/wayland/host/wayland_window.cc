@@ -551,6 +551,9 @@ void WaylandWindow::ClearInFlightRequestsSerial() {
   for (auto& request : in_flight_requests_) {
     request.serial = -1;
   }
+  for (auto& [state, serial, force] : reentrant_requests_) {
+    serial = -1;
+  }
 }
 
 void WaylandWindow::OnFrameCommitted(int64_t seq) {
@@ -1673,22 +1676,22 @@ void WaylandWindow::RequestState(PlatformWindowDelegate::State state,
       .state = state, .serial = serial, .from_client = serial == -1};
   if (in_flight_requests_.empty()) {
     in_flight_requests_.push_back(req);
-  } else {
-    // Propagate largest serial number so far, if we have one, since we
-    // can have configure requests with no serial number (value -1).
-    req.serial = std::max(req.serial, in_flight_requests_.back().serial);
-
-    if (!in_flight_requests_.back().applied) {
-      // If the last request has not been applied yet, overwrite it since
-      // there's no point in requesting an old state.
-      in_flight_requests_.back() = req;
-    } else if (in_flight_requests_.back().state == req.state) {
-      // If we already asked for this configure state, we can send back a higher
-      // wayland serial for ack while needing a lower viz_seq.
-      in_flight_requests_.back().serial = req.serial;
-    } else {
-      in_flight_requests_.push_back(req);
+  } else if (!in_flight_requests_.back().applied) {
+    // Overwriting an unapplied request: preserve its configure serial if the
+    // replacement is client-initiated (serial == -1). Otherwise the newer
+    // server configure supersedes it regardless of numeric serial ordering.
+    if (req.serial == -1) {
+      req.serial = in_flight_requests_.back().serial;
     }
+    in_flight_requests_.back() = req;
+  } else if (in_flight_requests_.back().state == req.state) {
+    // The state is already applied; adopt the newer configure serial so it is
+    // acked when that frame latches.
+    if (req.serial != -1) {
+      in_flight_requests_.back().serial = req.serial;
+    }
+  } else {
+    in_flight_requests_.push_back(req);
   }
 
   MaybeApplyLatestStateRequest(force);
@@ -1724,24 +1727,32 @@ void WaylandWindow::ProcessSequencePoint(int64_t viz_seq) {
     return;
   }
 
-  if (UseTestConfigForPlatformWindows()) {
-    const auto end = std::next(iter);
-    for (auto i = in_flight_requests_.begin(); i != end; ++i) {
-      // We need to set `latest_latched_viz_seq_for_testing_` to the highest viz
-      // seq for all requests at or before the last request we latch.
+  // Find the latest configure serial among all requests latched by this
+  // sequence point, as later client-initiated requests have serial == -1.
+  int64_t serial_to_ack = -1;
+  const auto end = std::next(iter);
+  for (auto i = in_flight_requests_.begin(); i != end; ++i) {
+    if (i->serial != -1) {
+      serial_to_ack = i->serial;
+    }
+    if (UseTestConfigForPlatformWindows()) {
+      // Set `latest_latched_viz_seq_for_testing_` to the highest viz seq for
+      // all requests at or before the last request latched.
       latest_latched_viz_seq_for_testing_ =
           std::max(i->viz_seq, latest_latched_viz_seq_for_testing_);
     }
   }
 
   // Latch the latest state which was actually applied.
+  StateRequest latched_req = *iter;
+  latched_req.serial = serial_to_ack;
   auto weak_this = AsWeakPtr();
-  LatchStateRequest(*iter);
+  LatchStateRequest(latched_req);
   if (!weak_this) {
     return;
   }
 
-  in_flight_requests_.erase(in_flight_requests_.begin(), ++iter);
+  in_flight_requests_.erase(in_flight_requests_.begin(), end);
 
   // Now a new state is latched we may want to apply previously throttled
   // requests.
