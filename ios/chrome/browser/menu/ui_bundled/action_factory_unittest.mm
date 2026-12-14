@@ -395,6 +395,23 @@ TEST_F(ActionFactoryTest, SelectTabsAction) {
   EXPECT_EQ(expectedImage, action.image);
 }
 
+// Tests that the create empty tab group action has the right title and image.
+TEST_F(ActionFactoryTest, CreateEmptyTabGroupAction) {
+  ActionFactory* factory =
+      [[ActionFactory alloc] initWithScenario:kTestMenuScenario];
+
+  UIImage* expected_image =
+      SymbolWithPointSize(SymbolNewTabGroupAction, kSymbolActionPointSize);
+  NSString* expected_title =
+      l10n_util::GetNSString(IDS_IOS_CONTENT_CONTEXT_NEWTABGROUP);
+
+  UIAction* action = [factory actionToCreateEmptyTabGroupWithBlock:^{
+  }];
+
+  EXPECT_NSEQ(expected_title, action.title);
+  EXPECT_EQ(expected_image, action.image);
+}
+
 // Tests that the add to new group action has the right title and image when in
 // a submenu.
 TEST_F(ActionFactoryTest, AddTabsToNewGroupInSubmenuAction) {

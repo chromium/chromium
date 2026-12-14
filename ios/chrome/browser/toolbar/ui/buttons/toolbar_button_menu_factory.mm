@@ -154,8 +154,6 @@
         [_actionFactory actionToCreateEmptyTabGroupWithBlock:^{
           [weakSelf.delegate createNewTabGroupFromView:nil];
         }];
-    newTabGroupAction.title =
-        l10n_util::GetNSString(IDS_IOS_APP_BAR_CONTEXT_MENU_NEW_TAB_GROUP);
 
     UIAction* newTabAction =
         [_actionFactory actionToOpenNewTabWithBlock:createNewTabBlock];

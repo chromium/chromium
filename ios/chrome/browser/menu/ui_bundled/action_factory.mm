@@ -371,12 +371,12 @@ constexpr CGFloat kEmojiCanvasPaddingRatio = 1.3;
 - (UIAction*)actionToCreateEmptyTabGroupWithBlock:(ProceduralBlock)block {
   UIImage* image =
       SymbolWithPointSize(SymbolNewTabGroupAction, kSymbolActionPointSize);
-  UIAction* action = [self
-      actionWithTitle:l10n_util::GetNSString(
-                          IDS_IOS_CONTENT_CONTEXT_ADDTABTONEWTABGROUP_SUBMENU)
-                image:image
-                 type:MenuActionType::CreateEmptyTabGroup
-                block:block];
+  UIAction* action =
+      [self actionWithTitle:l10n_util::GetNSString(
+                                IDS_IOS_CONTENT_CONTEXT_NEWTABGROUP)
+                      image:image
+                       type:MenuActionType::CreateEmptyTabGroup
+                      block:block];
   return action;
 }
 

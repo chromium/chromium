@@ -743,9 +743,6 @@
       <message name="IDS_IOS_APP_BAR_CLOSE_GEMINI" is_accessibility_with_no_ui="true" desc="Accessibility label for the assistant button when Gemini is open. Tapping this button closes Gemini. [iOS only]">
         Close Gemini
       </message>
-      <message name="IDS_IOS_APP_BAR_CONTEXT_MENU_NEW_TAB_GROUP" desc="The text for the button opening a new tab group from the app bar's context menu in the tab groups page of the tab grid.">
-        New Tab Group...
-      </message>
       <message name="IDS_IOS_APP_BAR_GEMINI_NOT_AVAILABLE_INCOGNITO" desc="Snackbar message informing the user that Gemini is not available in Incognito mode.">
         Gemini isn't available in Incognito mode
       </message>
@@ -2073,6 +2070,9 @@
       </message>
       <message name="IDS_IOS_CONTENT_CONTEXT_MOVETABTOGROUP" desc="The iOS context menu item for moving a tab to an existing tab group. [iOS only]">
         Move to Tab Group
+      </message>
+      <message name="IDS_IOS_CONTENT_CONTEXT_NEWTABGROUP" desc="The iOS context menu item for creating a new tab group. [iOS only]">
+        New Tab Group...
       </message>
       <message name="IDS_IOS_CONTENT_CONTEXT_NEWTABINGROUP" desc="The iOS context menu item for adding a new tab in a tab group. [iOS only]">
         New Tab in Group
