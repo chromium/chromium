@@ -6,18 +6,18 @@
 
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
+#import "base/check.h"
 #import "base/functional/bind.h"
-#import "base/memory/raw_ptr.h"
+#import "base/memory/weak_ptr.h"
 #import "base/metrics/histogram_macros.h"
-#import "base/strings/sys_string_conversions.h"
 #import "components/strings/grit/components_strings.h"
-#import "ios/chrome/browser/shared/model/browser/browser.h"
+#import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service.h"
 #import "ios/chrome/browser/shared/ui/util/image/image_util.h"
-#import "ios/chrome/browser/shared/ui/util/pasteboard_util.h"
 #import "ios/chrome/browser/web/model/image_fetch/image_fetch_tab_helper.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/web/public/thread/web_task_traits.h"
 #import "ios/web/public/thread/web_thread.h"
+#import "net/base/apple/url_conversions.h"
 #import "ui/base/l10n/l10n_util.h"
 
 namespace {
@@ -51,8 +51,6 @@ const int kNoActiveCopy = 0;
 }  // namespace
 
 @interface ImageCopier ()
-// The browser.
-@property(nonatomic, assign) Browser* browser;
 // A counter which generates one ID for each call on
 // CopyImageAtURL:referrer:webState.
 @property(nonatomic, assign) int idGenerator;
@@ -66,21 +64,25 @@ const int kNoActiveCopy = 0;
 @implementation ImageCopier {
   // Alert controller to give feedback to the user.
   UIAlertController* _alertController;
-  raw_ptr<Browser> _browser;
+  // Service used to write copied images or fallback URLs to the pasteboard.
+  base::WeakPtr<PasteboardService> _pasteboardService;
 }
 
-- (instancetype)initWithBrowser:(Browser*)browser {
+- (instancetype)initWithPasteboardService:
+    (PasteboardService*)pasteboardService {
   self = [super init];
   if (self) {
+    CHECK(pasteboardService);
     _idGenerator = 1;
     _activeID = kNoActiveCopy;
-    _browser = browser;
+    _pasteboardService = pasteboardService->AsWeakPtr();
   }
   return self;
 }
 
 - (void)stop {
-  self.browser = nullptr;
+  self.activeID = kNoActiveCopy;
+  _pasteboardService.reset();
   [self stopAlert];
 }
 
@@ -90,6 +92,10 @@ const int kNoActiveCopy = 0;
                frameID:(const std::string&)frameID
            frameOrigin:(const url::Origin&)frameOrigin
     baseViewController:(UIViewController*)baseViewController {
+  if (!_pasteboardService) {
+    return;
+  }
+
   __weak ImageCopier* weakSelf = self;
 
   // `idGenerator` is initiated to 1 and incremented by 2, so it will always be
@@ -105,26 +111,11 @@ const int kNoActiveCopy = 0;
 
   ImageFetchTabHelper* tabHelper = ImageFetchTabHelper::FromWebState(webState);
   DCHECK(tabHelper);
-  NSString* urlStr = base::SysUTF8ToNSString(url.spec());
+  NSURL* fallbackURL = net::NSURLWithGURL(url);
   tabHelper->GetImageData(url, referrer, frameID, frameOrigin, ^(NSData* data) {
-    // Check that the copy has not been canceled.
-    if (callbackID == weakSelf.activeID) {
-      [weakSelf stopAlert];
-      weakSelf.activeID = kNoActiveCopy;
-
-      ImageCopyResult result =
-          StoreImageInPasteboard(data, [NSURL URLWithString:urlStr]);
-      switch (result) {
-        case ImageCopyResult::kImage:
-          [weakSelf recordCopyImageUMA:ContextMenuCopyImage::kImageCopied];
-          break;
-        case ImageCopyResult::kURL:
-          [weakSelf recordCopyImageUMA:ContextMenuCopyImage::kURLCopied];
-          break;
-      }
-      [weakSelf recordCopyImageUMA:ContextMenuCopyImage::kTryCopyImage];
-    }
-    [weakSelf recordCopyImageUMA:ContextMenuCopyImage::kImageFetched];
+    [weakSelf didGetImageData:data
+                  fallbackURL:fallbackURL
+                   callbackID:callbackID];
   });
 
   // Dismiss current alert.
@@ -165,12 +156,29 @@ const int kNoActiveCopy = 0;
 
 #pragma mark - Private
 
-- (Browser*)browser {
-  return _browser.get();
-}
+// Copies fetched image `data` (or `fallbackURL` if invalid) to the pasteboard.
+- (void)didGetImageData:(NSData*)data
+            fallbackURL:(NSURL*)fallbackURL
+             callbackID:(int)callbackID {
+  // Check that the copy has not been canceled.
+  if (callbackID == self.activeID) {
+    [self stopAlert];
+    self.activeID = kNoActiveCopy;
 
-- (void)setBrowser:(Browser*)browser {
-  _browser = browser;
+    if (_pasteboardService) {
+      // Don't copy the URL alongside image data, otherwise some apps paste
+      // text instead of the image (crbug.com/1270239).
+      if (NSString* imageUTI = GetImageUTIFromData(data)) {
+        _pasteboardService->StoreItem(@{imageUTI : data});
+        [self recordCopyImageUMA:ContextMenuCopyImage::kImageCopied];
+      } else if (fallbackURL) {
+        _pasteboardService->StoreItem(@{UTTypeURL.identifier : fallbackURL});
+        [self recordCopyImageUMA:ContextMenuCopyImage::kURLCopied];
+      }
+      [self recordCopyImageUMA:ContextMenuCopyImage::kTryCopyImage];
+    }
+  }
+  [self recordCopyImageUMA:ContextMenuCopyImage::kImageFetched];
 }
 
 // Records in UMA the Copy Image with `UMAEnum`.

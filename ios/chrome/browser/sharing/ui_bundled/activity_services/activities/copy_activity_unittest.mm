@@ -4,15 +4,43 @@
 
 #import "ios/chrome/browser/sharing/ui_bundled/activity_services/activities/copy_activity.h"
 
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+
+#import <optional>
+#import <utility>
+
+#import "base/functional/bind.h"
+#import "base/memory/weak_ptr.h"
 #import "base/strings/sys_string_conversions.h"
-#import "base/test/task_environment.h"
-#import "ios/chrome/browser/shared/ui/util/pasteboard_util.h"
+#import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service.h"
+#import "ios/chrome/browser/shared/model/pasteboard/pasteboard_write_options.h"
 #import "ios/chrome/browser/sharing/ui_bundled/activity_services/data/share_to_data.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
-#import "third_party/ocmock/OCMock/OCMock.h"
-#import "third_party/ocmock/gtest_support.h"
 #import "url/gurl.h"
+
+// CopyActivity subclass recording completion notifications without OCMock.
+@interface TestCopyActivity : CopyActivity
+
+// Whether `-activityDidFinish:` was called.
+@property(nonatomic, readonly, getter=isFinished) BOOL finished;
+
+// Value passed to the last `-activityDidFinish:` call.
+@property(nonatomic, readonly, getter=isCompleted) BOOL completed;
+
+@end
+
+@implementation TestCopyActivity
+
+#pragma mark - UIActivity
+
+- (void)activityDidFinish:(BOOL)completed {
+  _finished = YES;
+  _completed = completed;
+  [super activityDidFinish:completed];
+}
+
+@end
 
 namespace {
 const char kTestShareURL[] = "https://www.google.com/";
@@ -25,24 +53,12 @@ NSString* const kTestAdditionaText = @"Foo Bar";
 // Test fixture for covering the CopyActivity class.
 class CopyActivityTest : public PlatformTest {
  protected:
-  CopyActivityTest() {}
-
   void SetUp() override {
     PlatformTest::SetUp();
-
-    // Start with a clean pasteboard.
-    base::RunLoop run_loop;
-    ClearPasteboard(run_loop.QuitClosure());
-    run_loop.Run();
-  }
-
-  void TearDown() override {
-    PlatformTest::TearDown();
-
-    // End with a clean pasteboard.
-    base::RunLoop run_loop;
-    ClearPasteboard(run_loop.QuitClosure());
-    run_loop.Run();
+    pasteboard_service_.emplace(
+        /*is_off_the_record=*/false,
+        base::BindRepeating(&CopyActivityTest::RecordPasteboardWrite,
+                            weak_factory_.GetWeakPtr()));
   }
 
   // Creates a ShareToData instance with the given `additional_text`.
@@ -83,107 +99,105 @@ class CopyActivityTest : public PlatformTest {
     return [NSURL URLWithString:GetSecondaryURLString()];
   }
 
-  base::test::TaskEnvironment task_environment_;
+  NSMutableArray<NSDictionary<NSString*, id>*>* recorded_items_ =
+      [[NSMutableArray alloc] init];
+  std::optional<PasteboardService> pasteboard_service_;
+
+ private:
+  // Records written pasteboard `items` and runs `completion`.
+  void RecordPasteboardWrite(NSArray<NSDictionary<NSString*, id>*>* items,
+                             PasteboardWriteOptions options,
+                             base::OnceClosure completion) {
+    [recorded_items_ setArray:items];
+    std::move(completion).Run();
+  }
+
+  base::WeakPtrFactory<CopyActivityTest> weak_factory_{this};
 };
 
-// Tests that the activity can be performed.
+// Tests that the activity can be performed while connected.
 TEST_F(CopyActivityTest, ActivityEnabled) {
   ShareToData* data = CreateData(nil);
-  CopyActivity* activity = [[CopyActivity alloc] initWithDataItems:@[ data ]];
+  CopyActivity* activity =
+      [[CopyActivity alloc] initWithDataItems:@[ data ]
+                            pasteboardService:&*pasteboard_service_];
 
   EXPECT_TRUE([activity canPerformWithActivityItems:@[]]);
+  [activity disconnect];
+}
+
+// Tests that the activity becomes disabled after disconnect.
+TEST_F(CopyActivityTest, ActivityDisabledAfterDisconnect) {
+  ShareToData* data = CreateData(nil);
+  CopyActivity* activity =
+      [[CopyActivity alloc] initWithDataItems:@[ data ]
+                            pasteboardService:&*pasteboard_service_];
+
+  [activity disconnect];
+  EXPECT_FALSE([activity canPerformWithActivityItems:@[]]);
+}
+
+// Tests that performing the activity after `-disconnect` finishes with `NO`
+// and does not write to the pasteboard.
+TEST_F(CopyActivityTest, PerformActivityAfterDisconnectDoesNotWrite) {
+  ShareToData* data = CreateData(nil);
+  TestCopyActivity* activity =
+      [[TestCopyActivity alloc] initWithDataItems:@[ data ]
+                                pasteboardService:&*pasteboard_service_];
+
+  [activity disconnect];
+  [activity performActivity];
+
+  EXPECT_TRUE(activity.finished);
+  EXPECT_FALSE(activity.completed);
+  EXPECT_EQ(0u, recorded_items_.count);
 }
 
 // Tests that executing the activity with just a URL copies it.
 TEST_F(CopyActivityTest, ExecuteActivityJustURL) {
   ShareToData* data = CreateData(nil);
-  CopyActivity* activity = [[CopyActivity alloc] initWithDataItems:@[ data ]];
-
-  base::RunLoop run_loop;
-  base::RunLoop* run_loop_ptr = &run_loop;
-
-  id activity_partial_mock = OCMPartialMock(activity);
-  OCMStub([activity_partial_mock activityDidFinish:YES])
-      .andDo(^(NSInvocation* invocation) {
-        run_loop_ptr->Quit();
-      })
-      .andForwardToRealObject();
+  TestCopyActivity* activity =
+      [[TestCopyActivity alloc] initWithDataItems:@[ data ]
+                                pasteboardService:&*pasteboard_service_];
 
   [activity performActivity];
 
-  run_loop.Run();
-
-  EXPECT_OCMOCK_VERIFY(activity_partial_mock);
-  NSURL* expected_url = GetExpectedURL();
-  EXPECT_TRUE([expected_url isEqual:UIPasteboard.generalPasteboard.URL]);
+  EXPECT_TRUE(activity.finished);
+  EXPECT_TRUE(activity.completed);
+  EXPECT_NSEQ(@[ GetExpectedURL() ],
+              [recorded_items_ valueForKey:UTTypeURL.identifier]);
+  [activity disconnect];
 }
 
 // Tests that executing the activity with two URLs copies them.
 TEST_F(CopyActivityTest, ExecuteActivityMultipleURLs) {
   ShareToData* data = CreateData(nil);
-
-  CopyActivity* activity =
-      [[CopyActivity alloc] initWithDataItems:@[ data, CreateSecondaryData() ]];
-
-  base::RunLoop run_loop;
-  base::RunLoop* run_loop_ptr = &run_loop;
-
-  id activity_partial_mock = OCMPartialMock(activity);
-  OCMStub([activity_partial_mock activityDidFinish:YES])
-      .andDo(^(NSInvocation* invocation) {
-        run_loop_ptr->Quit();
-      })
-      .andForwardToRealObject();
+  TestCopyActivity* activity = [[TestCopyActivity alloc]
+      initWithDataItems:@[ data, CreateSecondaryData() ]
+      pasteboardService:&*pasteboard_service_];
 
   [activity performActivity];
 
-  run_loop.Run();
-
-  EXPECT_OCMOCK_VERIFY(activity_partial_mock);
-
-  ASSERT_TRUE(UIPasteboard.generalPasteboard.hasURLs);
-  ASSERT_TRUE(UIPasteboard.generalPasteboard.hasStrings);
-  EXPECT_EQ(2, UIPasteboard.generalPasteboard.numberOfItems);
-
-  NSArray<NSURL*>* expected_urls =
-      @[ GetExpectedURL(), GetSecondaryExpectedURL() ];
-  EXPECT_TRUE([expected_urls isEqual:UIPasteboard.generalPasteboard.URLs]);
-
-  NSArray<NSString*>* expected_strings =
-      @[ GetURLString(), GetSecondaryURLString() ];
-  EXPECT_TRUE(
-      [expected_strings isEqual:UIPasteboard.generalPasteboard.strings]);
+  EXPECT_TRUE(activity.finished);
+  EXPECT_TRUE(activity.completed);
+  EXPECT_NSEQ((@[ GetExpectedURL(), GetSecondaryExpectedURL() ]),
+              [recorded_items_ valueForKey:UTTypeURL.identifier]);
+  [activity disconnect];
 }
 
 // Tests that executing the activity with a URL and additional text copies them.
 TEST_F(CopyActivityTest, ExecuteActivityURLAndAdditionalText) {
   ShareToData* data = CreateData(kTestAdditionaText);
-  CopyActivity* activity = [[CopyActivity alloc] initWithDataItems:@[ data ]];
-
-  base::RunLoop run_loop;
-  base::RunLoop* run_loop_ptr = &run_loop;
-
-  id activity_partial_mock = OCMPartialMock(activity);
-  OCMStub([activity_partial_mock activityDidFinish:YES])
-      .andDo(^(NSInvocation* invocation) {
-        run_loop_ptr->Quit();
-      })
-      .andForwardToRealObject();
+  TestCopyActivity* activity =
+      [[TestCopyActivity alloc] initWithDataItems:@[ data ]
+                                pasteboardService:&*pasteboard_service_];
 
   [activity performActivity];
 
-  run_loop.Run();
-
-  EXPECT_OCMOCK_VERIFY(activity_partial_mock);
-
-  ASSERT_TRUE(UIPasteboard.generalPasteboard.hasURLs);
-  ASSERT_TRUE(UIPasteboard.generalPasteboard.hasStrings);
-
-  // The first pasteboard item has both a URL and string representation of the
-  // test URL.
-  EXPECT_NSEQ(GetURLString(), UIPasteboard.generalPasteboard.string);
-  EXPECT_TRUE([GetExpectedURL() isEqual:UIPasteboard.generalPasteboard.URL]);
-
-  // The second pasteboard item has the additional text stored as string.
-  EXPECT_NSEQ(kTestAdditionaText, UIPasteboard.generalPasteboard.strings[1]);
+  EXPECT_TRUE(activity.finished);
+  EXPECT_TRUE(activity.completed);
+  ASSERT_EQ(2u, recorded_items_.count);
+  EXPECT_NSEQ(GetExpectedURL(), recorded_items_[0][UTTypeURL.identifier]);
+  EXPECT_NSEQ(kTestAdditionaText, recorded_items_[1][UTTypeText.identifier]);
+  [activity disconnect];
 }

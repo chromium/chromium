@@ -353,6 +353,9 @@ bool FindNavigatorShouldBePresentedInBrowser(Browser* browser) {
 
 - (void)setIncognitoBrowser:(Browser*)incognitoBrowser {
   DCHECK(_incognitoGridCoordinator);
+  if ([self.sharingCoordinator isOffTheRecord]) {
+    [self stopSharingCoordinator];
+  }
   if (incognitoBrowser) {
     [incognitoBrowser->GetCommandDispatcher()
         startDispatchingToTarget:self
@@ -721,6 +724,21 @@ bool FindNavigatorShouldBePresentedInBrowser(Browser* browser) {
   self.sharingCoordinator = nil;
 }
 
+// Starts a new sharing coordinator for `browser` and `params` anchored to
+// `sourceItem`.
+- (void)startSharingCoordinatorWithBrowser:(Browser*)browser
+                                    params:(SharingParams*)params
+                                sourceItem:(UIView*)sourceItem {
+  [self stopSharingCoordinator];
+  SharingCoordinator* coordinator =
+      [[SharingCoordinator alloc] initWithBaseViewController:_viewController
+                                                     browser:browser
+                                                      params:params
+                                                  sourceItem:sourceItem];
+  coordinator.delegate = self;
+  self.sharingCoordinator = coordinator;
+  [coordinator start];
+}
 // Handles the completion of a guided tour step.
 - (void)guidedTourStepCompleted {
   [_guidedTourBubbleCoordinator stop];
@@ -1379,19 +1397,16 @@ bool FindNavigatorShouldBePresentedInBrowser(Browser* browser) {
 - (void)baseGridMediator:(BaseGridMediator*)baseGridMediator
                shareURLs:(NSArray<URLWithTitle*>*)URLs
                   anchor:(UIView*)buttonAnchor {
+  Browser* browser = baseGridMediator.browser;
+  if (!browser) {
+    return;
+  }
   SharingParams* params = [[SharingParams alloc]
       initWithURLs:URLs
           scenario:SharingScenario::TabGridSelectionMode];
-
-  [self stopSharingCoordinator];
-  SharingCoordinator* coordinator =
-      [[SharingCoordinator alloc] initWithBaseViewController:_viewController
-                                                     browser:self.regularBrowser
-                                                      params:params
-                                                  sourceItem:buttonAnchor];
-  coordinator.delegate = self;
-  self.sharingCoordinator = coordinator;
-  [coordinator start];
+  [self startSharingCoordinatorWithBrowser:browser
+                                    params:params
+                                sourceItem:buttonAnchor];
 }
 
 - (void)dismissActionSheetCoordinator {
@@ -1572,19 +1587,18 @@ bool FindNavigatorShouldBePresentedInBrowser(Browser* browser) {
 - (void)shareURL:(const GURL&)URL
            title:(NSString*)title
         scenario:(SharingScenario)scenario
-        fromView:(UIView*)view {
+        fromView:(UIView*)view
+       incognito:(BOOL)incognito {
+  Browser* browser = incognito ? self.incognitoBrowser : self.regularBrowser;
+  if (!browser) {
+    return;
+  }
   SharingParams* params = [[SharingParams alloc] initWithURL:URL
                                                        title:title
                                                     scenario:scenario];
-  [self stopSharingCoordinator];
-  SharingCoordinator* coordinator =
-      [[SharingCoordinator alloc] initWithBaseViewController:_viewController
-                                                     browser:self.regularBrowser
-                                                      params:params
-                                                  sourceItem:view];
-  coordinator.delegate = self;
-  self.sharingCoordinator = coordinator;
-  [coordinator start];
+  [self startSharingCoordinatorWithBrowser:browser
+                                    params:params
+                                sourceItem:view];
 }
 
 - (void)removeSessionAtTableSectionWithIdentifier:(NSInteger)sectionIdentifier {

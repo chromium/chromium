@@ -166,11 +166,9 @@ using tab_groups::SharingState;
   }
 
   if (!IsURLNewTabPage(item.URL)) {
+    __weak __typeof(cell) weakCell = cell;
     shareAction = [actionFactory actionToShareWithBlock:^{
-      [self.contextMenuDelegate shareURL:item.URL
-                                   title:item.title
-                                scenario:SharingScenario::TabGridItem
-                                fromView:cell];
+      [weakSelf shareItem:item fromCell:weakCell];
     }];
 
     if ([self canSendToYourDeviceForItem:item]) {
@@ -603,6 +601,18 @@ using tab_groups::SharingState;
       _incognito ? BrowserList::BrowserType::kIncognito
                  : BrowserList::BrowserType::kRegularAndInactive;
   return browserList->BrowsersOfType(browserType);
+}
+
+// Shares `item` anchored at `cell`.
+- (void)shareItem:(TabItem*)item fromCell:(TabCell*)cell {
+  if (!cell) {
+    return;
+  }
+  [self.contextMenuDelegate shareURL:item.URL
+                               title:item.title
+                            scenario:SharingScenario::TabGridItem
+                            fromView:cell
+                           incognito:self.incognito];
 }
 
 @end

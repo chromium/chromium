@@ -27,6 +27,7 @@ class SendTabToSelfSyncService;
 @class NonModalDefaultBrowserPromoSchedulerSceneAgent;
 @protocol FindInPageCommands;
 @protocol HelpCommands;
+class PasteboardService;
 @protocol SendTabToSelfCommands;
 class PrefService;
 class ReadingListBrowserAgent;
@@ -59,6 +60,7 @@ class WebNavigationBrowserAgent;
      readingListBrowserAgent:(ReadingListBrowserAgent*)readingListBrowserAgent
     sendTabToSelfSyncService:
         (send_tab_to_self::SendTabToSelfSyncService*)sendTabToSelfSyncService
+           pasteboardService:(PasteboardService*)pasteboardService
                userGivenName:(NSString*)userGivenName NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 

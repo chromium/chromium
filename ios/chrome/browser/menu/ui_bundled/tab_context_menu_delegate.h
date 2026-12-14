@@ -22,15 +22,19 @@ class WebStateID;
 }  // namespace web
 
 // Methods used to create context menu actions for tabs.
+// TODO(crbug.com/596874254): Split TabContextMenuDelegate into focused
+// protocols.
 @protocol TabContextMenuDelegate <NSObject>
 
 // Tells the delegate to trigger the URL sharing flow for the given `URL` and
 // `title`, with the origin `view` representing the UI component for that URL.
+// `incognito` indicates whether the tab belongs to the incognito browser.
 // TODO(crbug.com/40759896): Investigate removing `view` as a parameter.
 - (void)shareURL:(const GURL&)URL
            title:(NSString*)title
         scenario:(SharingScenario)scenario
-        fromView:(UIView*)view;
+        fromView:(UIView*)view
+       incognito:(BOOL)incognito;
 
 // Tells the delegate to remove Sessions corresponding to the given the table
 // view's `sectionIdentifier`.

@@ -13,6 +13,7 @@
 #import "components/send_tab_to_self/features.h"
 #import "components/send_tab_to_self/stub_send_tab_to_self_sync_service.h"
 #import "components/sync_device_info/remote_device_info.h"
+#import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/public/commands/bookmarks_commands.h"
 #import "ios/chrome/browser/shared/public/commands/browser_coordinator_commands.h"
@@ -82,6 +83,7 @@ class ActivityServiceMediatorTest : public PlatformTest {
                  navigationAgent:nil
          readingListBrowserAgent:nil
         sendTabToSelfSyncService:nil
+               pasteboardService:&pasteboard_service_
                    userGivenName:nil];
 
     pref_service_->registry()->RegisterBooleanPref(prefs::kPrintingEnabled,
@@ -90,6 +92,27 @@ class ActivityServiceMediatorTest : public PlatformTest {
                                                    0);
     pref_service_->registry()->RegisterTimePref(prefs::kIosShareChromeLastShare,
                                                 base::Time());
+  }
+
+  void TearDown() override {
+    [mediator_ disconnect];
+    mediator_ = nil;
+    PlatformTest::TearDown();
+  }
+
+  // Creates a `ShareToData` instance for `url` and `title`.
+  ShareToData* CreateShareToData(const GURL& url, NSString* title) {
+    return [[ShareToData alloc] initWithShareURL:url
+                                      visibleURL:url
+                                           title:title
+                                  additionalText:nil
+                                 isOriginalTitle:YES
+                                 isPagePrintable:YES
+                                isPageSearchable:YES
+                                canSendTabToSelf:YES
+                                       userAgent:web::UserAgentType::MOBILE
+                                       thumbnail:nil
+                                    linkMetadata:nil];
   }
 
   void VerifyTypes(NSArray* activities, NSArray* expected_types) {
@@ -106,6 +129,7 @@ class ActivityServiceMediatorTest : public PlatformTest {
   id mocked_help_handler_;
   id mocked_qr_generation_handler_;
   std::unique_ptr<TestingPrefServiceSimple> pref_service_;
+  PasteboardService pasteboard_service_{/*is_off_the_record=*/false};
   base::HistogramTester histograms_tester_;
 
   ActivityServiceMediator* mediator_;
@@ -274,35 +298,30 @@ TEST_F(ActivityServiceMediatorTest, ActivitiesForData_HTTPS) {
 
 // Tests that only the CopyActivity is available for multiple data items.
 TEST_F(ActivityServiceMediatorTest, ActivitiesForMultipleDataItems) {
-  ShareToData* data1 =
-      [[ShareToData alloc] initWithShareURL:GURL("https://google.com")
-                                 visibleURL:GURL("https://google.com")
-                                      title:@"Title"
-                             additionalText:nil
-                            isOriginalTitle:YES
-                            isPagePrintable:YES
-                           isPageSearchable:YES
-                           canSendTabToSelf:YES
-                                  userAgent:web::UserAgentType::MOBILE
-                                  thumbnail:nil
-                               linkMetadata:nil];
-  ShareToData* data2 =
-      [[ShareToData alloc] initWithShareURL:GURL("https://example.com")
-                                 visibleURL:GURL("https://example.com")
-                                      title:@"baz"
-                             additionalText:nil
-                            isOriginalTitle:YES
-                            isPagePrintable:YES
-                           isPageSearchable:YES
-                           canSendTabToSelf:YES
-                                  userAgent:web::UserAgentType::MOBILE
-                                  thumbnail:nil
-                               linkMetadata:nil];
+  ShareToData* data1 = CreateShareToData(GURL("https://google.com"), @"Title");
+  ShareToData* data2 = CreateShareToData(GURL("https://example.com"), @"baz");
 
   NSArray* activities =
       [mediator_ applicationActivitiesForDataItems:@[ data1, data2 ]];
 
   VerifyTypes(activities, @[ [CopyActivity class] ]);
+}
+
+// Tests that `-disconnect` disables the copy activity created for multiple
+// items.
+TEST_F(ActivityServiceMediatorTest,
+       DisconnectDisablesCopyActivityForMultipleDataItems) {
+  ShareToData* data1 = CreateShareToData(GURL("https://google.com"), @"bar");
+  ShareToData* data2 = CreateShareToData(GURL("https://example.com"), @"baz");
+
+  NSArray* activities =
+      [mediator_ applicationActivitiesForDataItems:@[ data1, data2 ]];
+
+  ASSERT_EQ(1U, activities.count);
+  UIActivity* copy_activity = activities.firstObject;
+  EXPECT_TRUE([copy_activity canPerformWithActivityItems:@[]]);
+  [mediator_ disconnect];
+  EXPECT_FALSE([copy_activity canPerformWithActivityItems:@[]]);
 }
 
 // Tests that only one ChromeActivityImageSource is initialized from a
@@ -524,6 +543,7 @@ TEST_F(
                  navigationAgent:nil
          readingListBrowserAgent:nil
         sendTabToSelfSyncService:&sync_service
+               pasteboardService:&pasteboard_service_
                    userGivenName:@"John"];
 
     ShareToData* data =
@@ -567,6 +587,7 @@ TEST_F(
                          kTabletGuid];
     EXPECT_NSEQ(expected_phone_activity_type, [phone_activity activityType]);
     EXPECT_NSEQ(expected_tablet_activity_type, [tablet_activity activityType]);
+    [mediator disconnect];
   }
 }
 

@@ -11,8 +11,8 @@
 
 #import "url/origin.h"
 
-class Browser;
 class GURL;
+class PasteboardService;
 
 namespace web {
 struct Referrer;
@@ -22,8 +22,11 @@ class WebState;
 // Object copying images to the system's pasteboard.
 @interface ImageCopier : NSObject
 
-// Init the ImageCopier.
-- (instancetype)initWithBrowser:(Browser*)browser;
+// Initializes the `ImageCopier` with `pasteboardService`.
+- (instancetype)initWithPasteboardService:(PasteboardService*)pasteboardService
+    NS_DESIGNATED_INITIALIZER;
+
+- (instancetype)init NS_UNAVAILABLE;
 
 // Copies the image at `url`. `web_state` is used for fetching image data by
 // JavaScript. `referrer` is used for download. `baseViewController` used to

@@ -19,8 +19,10 @@
 #import "components/send_tab_to_self/stub_send_tab_to_self_sync_service.h"
 #import "components/sync/base/collaboration_id.h"
 #import "components/tab_groups/tab_group_color.h"
+#import "ios/chrome/browser/bookmarks/model/bookmark_model_factory.h"
 #import "ios/chrome/browser/collaboration/model/collaboration_service_factory.h"
 #import "ios/chrome/browser/menu/public/menu_histograms.h"
+#import "ios/chrome/browser/menu/ui_bundled/tab_context_menu_delegate.h"
 #import "ios/chrome/browser/saved_tab_groups/model/tab_group_sync_service_factory.h"
 #import "ios/chrome/browser/saved_tab_groups/ui/tab_group_removal_type.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
@@ -37,15 +39,56 @@
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_group_removal_commands.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
+#import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "ios/web/public/web_state.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 #import "ui/base/l10n/l10n_util_mac.h"
+#import "url/gurl.h"
 
 @interface TabContextMenuHelper (Testing)
 - (BOOL)canCloseOtherTabsForTabWithID:(web::WebStateID)tabID;
 - (BOOL)canSendToYourDeviceForItem:(TabItem*)item;
+@end
+
+// Fake `TabContextMenuDelegate` recording share invocations.
+@interface FakeTabContextMenuShareDelegate : NSObject <TabContextMenuDelegate>
+
+// Number of `-shareURL:...` invocations.
+@property(nonatomic, readonly) int shareCallCount;
+
+// URL passed to the last `-shareURL:...` invocation.
+@property(nonatomic, readonly) GURL lastSharedURL;
+
+// `incognito` flag passed to the last `-shareURL:...` invocation.
+@property(nonatomic, readonly, getter=isLastIncognito) BOOL lastIncognito;
+
+@end
+
+@implementation FakeTabContextMenuShareDelegate
+
+#pragma mark - TabContextMenuDelegate
+
+- (void)shareURL:(const GURL&)URL
+           title:(NSString*)title
+        scenario:(SharingScenario)scenario
+        fromView:(UIView*)view
+       incognito:(BOOL)incognito {
+  _shareCallCount++;
+  _lastSharedURL = URL;
+  _lastIncognito = incognito;
+}
+
+- (void)removeSessionAtTableSectionWithIdentifier:(NSInteger)sectionIdentifier {
+  // No-op.
+}
+
+- (synced_sessions::DistantSession const*)sessionForTableSectionWithIdentifier:
+    (NSInteger)sectionIdentifier {
+  return nullptr;
+}
+
 @end
 
 // Fake `TabGroupRemovalCommands` handler recording the tab group removal
@@ -91,6 +134,8 @@
 
 namespace {
 
+const char kTestShareURL[] = "https://example.com/share";
+
 // Returns the action titled `title` in `elements` or in their submenus, or nil.
 UIAction* FindActionWithTitle(NSArray<UIMenuElement*>* elements,
                               NSString* title) {
@@ -114,6 +159,8 @@ class TabContextMenuHelperTest : public PlatformTest {
  public:
   TabContextMenuHelperTest() {
     TestProfileIOS::Builder builder;
+    builder.AddTestingFactory(ios::BookmarkModelFactory::GetInstance(),
+                              ios::BookmarkModelFactory::GetDefaultFactory());
     builder.AddTestingFactory(
         SendTabToSelfSyncServiceFactory::GetInstance(),
         base::BindOnce(
@@ -131,6 +178,42 @@ class TabContextMenuHelperTest : public PlatformTest {
   }
 
   void SetUp() override { PlatformTest::SetUp(); }
+
+  // Triggers the share menu action for a tab in `browser` and verifies the
+  // `incognito` flag forwarded to the delegate.
+  void ExpectShareMenuForwardsIncognito(Browser* browser,
+                                        bool expected_incognito) {
+    ProfileIOS* profile = browser->GetProfile();
+    WebStateListBuilderFromDescription list_builder(browser->GetWebStateList());
+    ASSERT_TRUE(list_builder.BuildWebStateListFromDescription("| a*", profile));
+    web::WebState* web_state = list_builder.GetWebStateForIdentifier('a');
+    static_cast<web::FakeWebState*>(web_state)->SetCurrentURL(
+        GURL(kTestShareURL));
+
+    FakeTabContextMenuShareDelegate* share_delegate =
+        [[FakeTabContextMenuShareDelegate alloc] init];
+    TabContextMenuHelper* helper =
+        [[TabContextMenuHelper alloc] initWithProfile:profile
+                               tabContextMenuDelegate:share_delegate];
+
+    TabCell* cell = [[TabCell alloc] init];
+    cell.itemIdentifier = [GridItemIdentifier tabIdentifier:web_state];
+    UIContextMenuConfiguration* configuration = [helper
+        contextMenuConfigurationForTabCell:cell
+                              menuScenario:kMenuScenarioHistogramTabGridEntry];
+    UIContextMenuActionProvider action_provider =
+        [configuration valueForKey:@"actionProvider"];
+    UIMenu* menu = action_provider(@[]);
+    UIAction* share_action = FindActionWithTitle(
+        menu.children, l10n_util::GetNSString(IDS_IOS_SHARE_BUTTON_LABEL));
+    ASSERT_TRUE(share_action);
+    [share_action performWithSender:nil target:nil];
+
+    EXPECT_EQ(1, share_delegate.shareCallCount);
+    EXPECT_EQ(GURL(kTestShareURL), share_delegate.lastSharedURL);
+    EXPECT_EQ(expected_incognito,
+              static_cast<bool>(share_delegate.lastIncognito));
+  }
 
  protected:
   web::WebTaskEnvironment task_environment_;
@@ -283,6 +366,22 @@ TEST_F(TabContextMenuHelperTest, CanSendToYourDevice_Incognito) {
   TabItem* item = [[TabItem alloc] initWithTitle:@"Google"
                                              URL:GURL("https://google.com")];
   EXPECT_FALSE([otr_helper canSendToYourDeviceForItem:item]);
+}
+
+// Tests that sharing a regular tab forwards `incognito:NO` to the delegate.
+TEST_F(TabContextMenuHelperTest, ShareActionForwardsRegularState) {
+  ExpectShareMenuForwardsIncognito(browser_.get(),
+                                   /*expected_incognito=*/false);
+}
+
+// Tests that sharing an incognito tab forwards `incognito:YES` to the delegate.
+TEST_F(TabContextMenuHelperTest, ShareActionForwardsIncognitoState) {
+  ProfileIOS* otr_profile = profile_->GetOffTheRecordProfile();
+  TestBrowser otr_browser(otr_profile);
+  BrowserList* list = BrowserListFactory::GetForProfile(otr_profile);
+  list->AddBrowser(&otr_browser);
+  ExpectShareMenuForwardsIncognito(&otr_browser,
+                                   /*expected_incognito=*/true);
 }
 
 // Test fixture for the context menu of the group cells of

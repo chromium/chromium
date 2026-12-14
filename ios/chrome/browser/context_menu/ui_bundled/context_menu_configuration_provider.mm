@@ -4,6 +4,9 @@
 
 #import "ios/chrome/browser/context_menu/ui_bundled/context_menu_configuration_provider.h"
 
+#import <utility>
+
+#import "base/check.h"
 #import "base/ios/block_types.h"
 #import "base/ios/ios_util.h"
 #import "base/memory/raw_ptr.h"
@@ -51,6 +54,8 @@
 #import "ios/chrome/browser/search_engines/model/template_url_service_factory.h"
 #import "ios/chrome/browser/shared/coordinator/alert/action_sheet_coordinator.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
+#import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service.h"
+#import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service_factory.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/model/utils/mime_type_util.h"
@@ -72,7 +77,6 @@
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/browser/shared/ui/util/image/image_copier.h"
 #import "ios/chrome/browser/shared/ui/util/image/image_saver.h"
-#import "ios/chrome/browser/shared/ui/util/pasteboard_util.h"
 #import "ios/chrome/browser/shared/ui/util/url_with_title.h"
 #import "ios/chrome/browser/text_selection/model/text_classifier_util.h"
 #import "ios/chrome/browser/url_loading/model/image_search_param_generator.h"
@@ -154,7 +158,9 @@ NSString* const kAlertAccessibilityIdentifier = @"AlertAccessibilityIdentifier";
     _browser = browser;
     _baseViewController = baseViewController;
     _imageSaver = [[ImageSaver alloc] initWithBrowser:_browser];
-    _imageCopier = [[ImageCopier alloc] initWithBrowser:_browser];
+    _imageCopier = [[ImageCopier alloc]
+        initWithPasteboardService:PasteboardServiceFactory::GetForProfile(
+                                      _browser->GetProfile())];
     _baseWebState = webState ? webState->GetWeakPtr() : nullptr;
     _isLensOverlay = isLensOverlay;
   }
@@ -1180,29 +1186,41 @@ NSString* const kAlertAccessibilityIdentifier = @"AlertAccessibilityIdentifier";
 
 // Checks enterprise policy and copies the given `linkURL` to the pasteboard.
 - (void)copyLinkWithURL:(GURL)linkURL {
-  if (!self.webState) {
+  if (!_browser) {
+    return;
+  }
+  web::WebState* webState = self.webState;
+  if (!webState) {
     return;
   }
 
   RecordClipboardSourceMetrics(ClipboardAction::kCopy,
                                ClipboardSource::kCustomAction);
 
-  web::WebStateDelegate* webStateDelegate = self.webState->GetDelegate();
+  PasteboardService* pasteboardService =
+      PasteboardServiceFactory::GetForProfile(_browser->GetProfile());
+  CHECK(pasteboardService);
+
+  web::WebStateDelegate* webStateDelegate = webState->GetDelegate();
   if (!webStateDelegate) {
     RecordClipboardOutcomeMetrics(ClipboardAction::kCopy, true);
-    StoreURLInPasteboard(linkURL);
+    pasteboardService->StoreURL(linkURL);
     return;
   }
 
   // Check if copying content from the current web page is allowed by
   // policies.
   webStateDelegate->ShouldAllowCopy(
-      self.webState, base::BindOnce(^(bool allowed) {
-        RecordClipboardOutcomeMetrics(ClipboardAction::kCopy, allowed);
-        if (allowed) {
-          StoreURLInPasteboard(linkURL);
-        }
-      }));
+      webState, base::BindOnce(
+                    [](base::WeakPtr<PasteboardService> pasteboard_service,
+                       GURL link_url, bool allowed) {
+                      RecordClipboardOutcomeMetrics(ClipboardAction::kCopy,
+                                                    allowed);
+                      if (allowed && pasteboard_service) {
+                        pasteboard_service->StoreURL(link_url);
+                      }
+                    },
+                    pasteboardService->AsWeakPtr(), std::move(linkURL)));
 }
 
 // Returns true if sharing from the context menu is allowed.

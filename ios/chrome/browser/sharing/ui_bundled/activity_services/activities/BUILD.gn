@@ -33,9 +33,9 @@ source_set("activities") {
     "//ios/chrome/app/strings",
     "//ios/chrome/browser/reading_list/model",
     "//ios/chrome/browser/send_tab_to_self/model",
+    "//ios/chrome/browser/shared/model/pasteboard",
     "//ios/chrome/browser/shared/public/commands",
     "//ios/chrome/browser/shared/ui/symbols",
-    "//ios/chrome/browser/shared/ui/util",
     "//ios/chrome/browser/shared/ui/util:url_with_title",
     "//ios/chrome/browser/sharing/ui_bundled/activity_services/data",
     "//ios/chrome/browser/web/model",
@@ -72,6 +72,8 @@ source_set("unit_tests") {
     "//ios/chrome/browser/bookmarks/model:test_support",
     "//ios/chrome/browser/lens/model",
     "//ios/chrome/browser/shared/model/browser/test:test_support",
+    "//ios/chrome/browser/shared/model/pasteboard",
+    "//ios/chrome/browser/shared/model/pasteboard:options",
     "//ios/chrome/browser/shared/model/profile/test",
     "//ios/chrome/browser/shared/model/web_state_list",
     "//ios/chrome/browser/shared/public/commands",
@@ -85,4 +87,5 @@ source_set("unit_tests") {
     "//ui/base",
     "//url",
   ]
+  frameworks = [ "UniformTypeIdentifiers.framework" ]
 }

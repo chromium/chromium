@@ -22,6 +22,7 @@
 #import "ios/chrome/browser/browser_view/ui_bundled/safe_area_provider.h"
 #import "ios/chrome/browser/incognito_reauth/ui_bundled/incognito_reauth_scene_agent.h"
 #import "ios/chrome/browser/main/ui/browser_layout_view_controller.h"
+#import "ios/chrome/browser/menu/ui_bundled/tab_context_menu_delegate.h"
 #import "ios/chrome/browser/metrics/model/activity_reporter.h"
 #import "ios/chrome/browser/saved_tab_groups/model/tab_group_sync_service_factory.h"
 #import "ios/chrome/browser/sessions/model/ios_chrome_tab_restore_service_factory.h"
@@ -32,19 +33,27 @@
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/profile/test/testing_factories.h"
 #import "ios/chrome/browser/shared/model/web_state_list/tab_group.h"
+#import "ios/chrome/browser/shared/public/commands/browser_coordinator_commands.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
+#import "ios/chrome/browser/shared/public/commands/find_in_page_commands.h"
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
+#import "ios/chrome/browser/shared/public/commands/help_commands.h"
 #import "ios/chrome/browser/shared/public/commands/quick_delete_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
+#import "ios/chrome/browser/shared/public/commands/send_tab_to_self_commands.h"
 #import "ios/chrome/browser/shared/public/commands/settings_commands.h"
 #import "ios/chrome/browser/shared/public/commands/tab_groups_commands.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
+#import "ios/chrome/browser/shared/ui/util/url_with_title.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
+#import "ios/chrome/browser/sharing/ui_bundled/sharing_coordinator.h"
+#import "ios/chrome/browser/sharing/ui_bundled/sharing_scenario.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/browser/snapshots/model/snapshot_browser_agent.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_mediator_delegate.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_grid_coordinator_delegate.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_grid_view_controller.h"
 #import "ios/chrome/test/block_cleanup_test.h"
@@ -53,6 +62,7 @@
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gtest_mac.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
+#import "url/gurl.h"
 
 @interface TestTabGridCoordinatorDelegate
     : NSObject <TabGridCoordinatorDelegate>
@@ -75,14 +85,20 @@
 @end
 
 // Category to allow access for testing.
-@interface TabGridCoordinator (Testing)
+@interface TabGridCoordinator (Testing) <GridMediatorDelegate,
+                                         TabContextMenuDelegate>
 @property(nonatomic, readonly) UIViewController* viewController;
+@property(nonatomic, strong, readonly) SharingCoordinator* sharingCoordinator;
+@property(nonatomic, weak, readonly) BaseGridMediator* regularTabsMediator;
+@property(nonatomic, weak, readonly) BaseGridMediator* incognitoTabsMediator;
 @end
 
 namespace {
 
 // Name of the directory where snapshots are saved.
 const char kIdentifier[] = "Identifier";
+const char kTestShareURL[] = "https://example.com/";
+NSString* const kTestShareTitle = @"Example";
 
 void AddAgentsToBrowser(Browser* browser) {
   SnapshotBrowserAgent::CreateForBrowser(browser);
@@ -199,15 +215,50 @@ class TabGridCoordinatorTest : public BlockCleanupTest {
     incognito_layout_view_controller_.incognito = YES;
     incognito_layout_view_controller_.safeAreaProvider =
         incognito_safe_area_provider_;
+    sharing_command_handlers_ = [[NSMutableArray alloc] init];
   }
 
   void TearDown() override {
     [coordinator_ stop];
+    [view_controller_mock_ stopMocking];
+    view_controller_mock_ = nil;
     scene_state_.window.rootViewController = nil;
     root_view_controller_ = nil;
   }
 
   UIViewController* GetViewController() { return coordinator_.viewController; }
+
+  // Registers mock command handlers required to start `SharingCoordinator` on
+  // `browser`, suppresses modal UI presentation on `GetViewController()`, and
+  // marks the scene foreground-active.
+  void PrepareForSharing(Browser* browser) {
+    scene_state_.activationLevel = SceneActivationLevelForegroundActive;
+    if (!view_controller_mock_) {
+      view_controller_mock_ = OCMPartialMock(GetViewController());
+      OCMStub([view_controller_mock_ presentViewController:[OCMArg any]
+                                                  animated:YES
+                                                completion:[OCMArg any]]);
+    }
+    CommandDispatcher* dispatcher = browser->GetCommandDispatcher();
+    for (Protocol* protocol in @[
+           @protocol(BrowserCoordinatorCommands),
+           @protocol(FindInPageCommands),
+           @protocol(SendTabToSelfCommands),
+           @protocol(HelpCommands),
+         ]) {
+      id mock = OCMProtocolMock(protocol);
+      [sharing_command_handlers_ addObject:mock];
+      [dispatcher startDispatchingToTarget:mock forProtocol:protocol];
+    }
+  }
+
+  // Rebuilds `incognito_browser_` and assigns it on `coordinator_`.
+  void RebuildIncognitoBrowser() {
+    incognito_browser_ = std::make_unique<TestBrowser>(
+        profile_->GetOffTheRecordProfile(), scene_state_);
+    AddAgentsToBrowser(incognito_browser_.get());
+    coordinator_.incognitoBrowser = incognito_browser_.get();
+  }
 
  protected:
   web::WebTaskEnvironment task_environment_;
@@ -224,6 +275,11 @@ class TabGridCoordinatorTest : public BlockCleanupTest {
   id mock_quick_delete_handler_;
   // `SceneCommands` endpoint registered on the coordinator's own dispatcher.
   id mock_scene_handler_;
+  // Mock command handlers registered for sharing tests; kept alive because
+  // `CommandDispatcher` holds targets weakly.
+  NSMutableArray* sharing_command_handlers_;
+  // Partial mock suppressing UI presentation on `GetViewController()`.
+  id view_controller_mock_;
 
   // Incognito browser for the coordinator.
   std::unique_ptr<Browser> incognito_browser_;
@@ -508,6 +564,114 @@ TEST_F(TabGridCoordinatorTest, ShowRecentActivityForDestroyedGroup) {
   [tab_groups_handler showRecentActivityForGroup:weak_tab_group];
 
   EXPECT_FALSE(GetViewController().presentedViewController);
+}
+
+// Tests that `-shareURL:title:scenario:fromView:incognito:` uses the
+// incognito browser when `incognito` is YES.
+TEST_F(TabGridCoordinatorTest, ShareURLFromContextMenuUsesIncognitoBrowser) {
+  PrepareForSharing(incognito_browser_.get());
+  UIView* anchor = GetViewController().view;
+
+  [coordinator_ shareURL:GURL(kTestShareURL)
+                   title:kTestShareTitle
+                scenario:SharingScenario::TabGridItem
+                fromView:anchor
+               incognito:YES];
+  SharingCoordinator* sharing_coordinator = coordinator_.sharingCoordinator;
+  ASSERT_TRUE(sharing_coordinator);
+  EXPECT_EQ(incognito_browser_.get(), sharing_coordinator.browser);
+}
+
+// Tests that `-shareURL:title:scenario:fromView:incognito:` uses the regular
+// browser when `incognito` is NO.
+TEST_F(TabGridCoordinatorTest, ShareURLFromContextMenuUsesRegularBrowser) {
+  PrepareForSharing(browser_.get());
+  UIView* anchor = GetViewController().view;
+
+  [coordinator_ shareURL:GURL(kTestShareURL)
+                   title:kTestShareTitle
+                scenario:SharingScenario::TabGridItem
+                fromView:anchor
+               incognito:NO];
+  SharingCoordinator* sharing_coordinator = coordinator_.sharingCoordinator;
+  ASSERT_TRUE(sharing_coordinator);
+  EXPECT_EQ(browser_.get(), sharing_coordinator.browser);
+}
+
+// Tests that `-baseGridMediator:shareURLs:anchor:` uses the incognito
+// browser when called by `incognitoTabsMediator`.
+TEST_F(TabGridCoordinatorTest, BaseGridMediatorShareURLsUsesIncognitoBrowser) {
+  PrepareForSharing(incognito_browser_.get());
+  UIView* anchor = GetViewController().view;
+  URLWithTitle* item = [[URLWithTitle alloc] initWithURL:GURL(kTestShareURL)
+                                                   title:kTestShareTitle];
+
+  [coordinator_ baseGridMediator:coordinator_.incognitoTabsMediator
+                       shareURLs:@[ item ]
+                          anchor:anchor];
+  SharingCoordinator* sharing_coordinator = coordinator_.sharingCoordinator;
+  ASSERT_TRUE(sharing_coordinator);
+  EXPECT_EQ(incognito_browser_.get(), sharing_coordinator.browser);
+}
+
+// Tests that `-baseGridMediator:shareURLs:anchor:` uses the regular browser
+// when called by `regularTabsMediator`.
+TEST_F(TabGridCoordinatorTest, BaseGridMediatorShareURLsUsesRegularBrowser) {
+  PrepareForSharing(browser_.get());
+  UIView* anchor = GetViewController().view;
+  URLWithTitle* item = [[URLWithTitle alloc] initWithURL:GURL(kTestShareURL)
+                                                   title:kTestShareTitle];
+
+  [coordinator_ baseGridMediator:coordinator_.regularTabsMediator
+                       shareURLs:@[ item ]
+                          anchor:anchor];
+  SharingCoordinator* sharing_coordinator = coordinator_.sharingCoordinator;
+  ASSERT_TRUE(sharing_coordinator);
+  EXPECT_EQ(browser_.get(), sharing_coordinator.browser);
+}
+
+// Tests that `-setIncognitoBrowser:` stops an active incognito
+// `SharingCoordinator`.
+TEST_F(TabGridCoordinatorTest,
+       SetIncognitoBrowserStopsOffTheRecordSharingCoordinator) {
+  PrepareForSharing(incognito_browser_.get());
+  UIView* anchor = GetViewController().view;
+
+  [coordinator_ shareURL:GURL(kTestShareURL)
+                   title:kTestShareTitle
+                scenario:SharingScenario::TabGridItem
+                fromView:anchor
+               incognito:YES];
+  ASSERT_EQ(incognito_browser_.get(), coordinator_.sharingCoordinator.browser);
+
+  coordinator_.incognitoBrowser = nullptr;
+  EXPECT_EQ(nil, coordinator_.sharingCoordinator);
+
+  // Restore an incognito browser before `TearDown()` stops the coordinator.
+  RebuildIncognitoBrowser();
+}
+
+// Tests that `-setIncognitoBrowser:` preserves an active regular
+// `SharingCoordinator`.
+TEST_F(TabGridCoordinatorTest,
+       SetIncognitoBrowserKeepsRegularSharingCoordinator) {
+  PrepareForSharing(browser_.get());
+  UIView* anchor = GetViewController().view;
+
+  [coordinator_ shareURL:GURL(kTestShareURL)
+                   title:kTestShareTitle
+                scenario:SharingScenario::TabGridItem
+                fromView:anchor
+               incognito:NO];
+  SharingCoordinator* regular_sharing_coordinator =
+      coordinator_.sharingCoordinator;
+  ASSERT_EQ(browser_.get(), regular_sharing_coordinator.browser);
+
+  coordinator_.incognitoBrowser = nullptr;
+  EXPECT_EQ(regular_sharing_coordinator, coordinator_.sharingCoordinator);
+
+  RebuildIncognitoBrowser();
+  EXPECT_EQ(regular_sharing_coordinator, coordinator_.sharingCoordinator);
 }
 
 }  // namespace

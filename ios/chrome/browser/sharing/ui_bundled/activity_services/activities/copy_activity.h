@@ -7,18 +7,19 @@
 
 #import "ios/chrome/browser/sharing/ui_bundled/activity_services/activities/chrome_activity.h"
 
+class PasteboardService;
 @class ShareToData;
 
 // Activity that copies the URL to the pasteboard.
 @interface CopyActivity : ChromeActivity
 
-// Initializes the copy activity with the objects in `dataItems` holding URLs
-// and potentially, additional text to be copied. `dataItems` must be non-null
-// and not empty.
-// `ShareToData.additionalText` will only be shared to the pasteboard if a
-// single item is passed in `dataItems`. (When multiple items are passed, the
-// URLs are made available in the pasteboard both as NSURLs and strings.)
-- (instancetype)initWithDataItems:(NSArray<ShareToData*>*)dataItems;
+// Initializes the copy activity with `dataItems` and `pasteboardService`.
+// `dataItems` must be non-null and non-empty. `ShareToData.additionalText` is
+// copied only when `dataItems` has a single item.
+- (instancetype)initWithDataItems:(NSArray<ShareToData*>*)dataItems
+                pasteboardService:(PasteboardService*)pasteboardService
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 @end
 

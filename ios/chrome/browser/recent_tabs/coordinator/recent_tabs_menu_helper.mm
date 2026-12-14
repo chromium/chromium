@@ -90,10 +90,11 @@
 
     [menuElements addObject:[actionFactory actionToShareWithBlock:^{
                     [weakSelf.contextMenuDelegate
-                        shareURL:gurl
-                           title:item.title
-                        scenario:SharingScenario::RecentTabsEntry
-                        fromView:view];
+                         shareURL:gurl
+                            title:item.title
+                         scenario:SharingScenario::RecentTabsEntry
+                         fromView:view
+                        incognito:NO];
                   }]];
 
     return [UIMenu menuWithTitle:@"" children:menuElements];

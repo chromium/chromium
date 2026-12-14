@@ -291,11 +291,9 @@ bool IsSharingCurrentPageOrFile(SharingParams* params) {
       std::make_unique<WebStateListObserverBridge>(self);
   webStateList->AddObserver(_webStateListObserverBridge.get());
 
-  _originatingWebState =
-      activeWebState ? activeWebState->GetWeakPtr() : nullptr;
-
   if (sharingCurrentPageOrFile) {
     CHECK(activeWebState);
+    _originatingWebState = activeWebState->GetWeakPtr();
     _webStateObserverBridge =
         std::make_unique<web::WebStateObserverBridge>(self);
     _webStateObservation = std::make_unique<
@@ -390,7 +388,8 @@ bool IsSharingCurrentPageOrFile(SharingParams* params) {
 - (void)didChangeWebStateList:(WebStateList*)webStateList
                        change:(const WebStateListChange&)change
                        status:(const WebStateListStatus&)status {
-  if (status.active_web_state_change()) {
+  if (status.active_web_state_change() &&
+      IsSharingCurrentPageOrFile(self.params)) {
     if (!_originatingWebState ||
         _originatingWebState.get() != status.new_active_web_state) {
       [self requestStop];
@@ -460,24 +459,27 @@ bool IsSharingCurrentPageOrFile(SharingParams* params) {
   if (_stopped) {
     return;
   }
-  web::WebState* activeWebState =
-      self.browser->GetWebStateList()->GetActiveWebState();
-  if (!_originatingWebState || _originatingWebState.get() != activeWebState) {
-    [self requestStop];
-    return;
+  SharingParams* params = self.params;
+  if (IsSharingCurrentPageOrFile(params)) {
+    web::WebState* activeWebState =
+        self.browser->GetWebStateList()->GetActiveWebState();
+    if (!_originatingWebState || _originatingWebState.get() != activeWebState) {
+      [self requestStop];
+      return;
+    }
   }
 
   if (_sourceItem) {
     self.activityServiceCoordinator = [[ActivityServiceCoordinator alloc]
         initWithBaseViewController:self.baseViewController
                            browser:self.browser
-                            params:self.params
+                            params:params
                         sourceItem:_sourceItem];
   } else {
     self.activityServiceCoordinator = [[ActivityServiceCoordinator alloc]
         initWithBaseViewController:self.baseViewController
                            browser:self.browser
-                            params:self.params
+                            params:params
                         sourceView:_sourceView
                         sourceRect:_sourceRect];
   }

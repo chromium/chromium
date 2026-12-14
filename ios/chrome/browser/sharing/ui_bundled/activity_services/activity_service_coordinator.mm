@@ -17,6 +17,7 @@
 #import "ios/chrome/browser/default_browser/promo/non_modal/model/non_modal_default_browser_promo_scheduler_scene_agent.h"
 #import "ios/chrome/browser/reading_list/model/reading_list_browser_agent.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
+#import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service_factory.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/commands/bookmarks_commands.h"
@@ -176,6 +177,7 @@ using ShareDataCompletion = void (^)(web::WebState* webState,
        readingListBrowserAgent:readingListBrowserAgent
       sendTabToSelfSyncService:SendTabToSelfSyncServiceFactory::GetForProfile(
                                    profile)
+             pasteboardService:PasteboardServiceFactory::GetForProfile(profile)
                  userGivenName:userGivenName];
 
   SceneState* sceneState = self.browser->GetSceneState();

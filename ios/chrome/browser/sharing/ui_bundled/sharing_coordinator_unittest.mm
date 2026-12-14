@@ -988,3 +988,68 @@ TEST_F(SharingCoordinatorTest,
   EXPECT_EQ(delegate_.stopRequestCount, 2);
   EXPECT_EQ(weak_coordinator, nil);
 }
+
+// Tests that sharing an explicit URL presents a `UIActivityViewController`
+// even when the sharing browser has no active `WebState`.
+TEST_F(SharingCoordinatorTest, Start_ShareExplicitURLWithoutActiveWebState) {
+  ASSERT_FALSE(browser_->GetWebStateList()->GetActiveWebState());
+  SharingParams* params =
+      [[SharingParams alloc] initWithURL:GURL(kExampleURL)
+                                   title:@"Example"
+                                scenario:SharingScenario::TabGridItem];
+  SharingCoordinator* coordinator = CreateCoordinator(params);
+
+  id base_view_controller_mock = OCMPartialMock(base_view_controller_);
+  ASSERT_NO_FATAL_FAILURE(
+      StartAndPresentShareSheet(coordinator, base_view_controller_mock));
+
+  EXPECT_EQ(delegate_.stopRequestCount, 0);
+  EXPECT_OCMOCK_VERIFY(base_view_controller_mock);
+  [base_view_controller_mock stopMocking];
+  [coordinator stop];
+}
+
+// Tests that sharing an explicit image presents a `UIActivityViewController`
+// even when the sharing browser has no active `WebState`.
+TEST_F(SharingCoordinatorTest, Start_ShareExplicitImageWithoutActiveWebState) {
+  ASSERT_FALSE(browser_->GetWebStateList()->GetActiveWebState());
+  SharingParams* params =
+      [[SharingParams alloc] initWithImage:[[UIImage alloc] init]
+                                     title:@"QR Code"
+                                  scenario:SharingScenario::QRCodeImage];
+  SharingCoordinator* coordinator = CreateCoordinator(params);
+
+  id base_view_controller_mock = OCMPartialMock(base_view_controller_);
+  ASSERT_NO_FATAL_FAILURE(
+      StartAndPresentShareSheet(coordinator, base_view_controller_mock));
+
+  EXPECT_EQ(delegate_.stopRequestCount, 0);
+  EXPECT_OCMOCK_VERIFY(base_view_controller_mock);
+  [base_view_controller_mock stopMocking];
+  [coordinator stop];
+}
+
+// Tests that activating a tab does not dismiss an explicit URL share started
+// with no active `WebState`.
+TEST_F(SharingCoordinatorTest, ActiveTabChange_DoesNotDismissExplicitURLShare) {
+  ASSERT_FALSE(browser_->GetWebStateList()->GetActiveWebState());
+  SharingParams* params =
+      [[SharingParams alloc] initWithURL:GURL(kExampleURL)
+                                   title:@"Example"
+                                scenario:SharingScenario::TabGridItem];
+  SharingCoordinator* coordinator = CreateCoordinator(params);
+
+  id base_view_controller_mock = OCMPartialMock(base_view_controller_);
+  ASSERT_NO_FATAL_FAILURE(
+      StartAndPresentShareSheet(coordinator, base_view_controller_mock));
+
+  OCMReject([base_view_controller_mock
+      dismissViewControllerAnimated:YES
+                         completion:[OCMArg any]]);
+  AppendNewWebState(std::make_unique<web::FakeWebState>());
+
+  EXPECT_EQ(delegate_.stopRequestCount, 0);
+  EXPECT_OCMOCK_VERIFY(base_view_controller_mock);
+  [base_view_controller_mock stopMocking];
+  [coordinator stop];
+}

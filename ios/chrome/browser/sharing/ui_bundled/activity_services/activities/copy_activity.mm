@@ -4,10 +4,11 @@
 
 #import "ios/chrome/browser/sharing/ui_bundled/activity_services/activities/copy_activity.h"
 
+#import "base/check.h"
 #import "base/functional/bind.h"
-#import "base/functional/callback_helpers.h"
+#import "base/memory/raw_ptr.h"
+#import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
-#import "ios/chrome/browser/shared/ui/util/pasteboard_util.h"
 #import "ios/chrome/browser/sharing/ui_bundled/activity_services/data/share_to_data.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ui/base/l10n/l10n_util_mac.h"
@@ -21,20 +22,26 @@ NSString* const kCopyActivityType = @"com.google.chrome.copyActivity";
 
 @interface CopyActivity ()
 
-@property(nonatomic, strong) NSArray<ShareToData*>* dataItems;
+@property(nonatomic, copy) NSArray<ShareToData*>* dataItems;
 
 @end
 
-@implementation CopyActivity
+@implementation CopyActivity {
+  // Service used to write copied items to the pasteboard.
+  raw_ptr<PasteboardService> _pasteboardService;
+}
 
 #pragma mark - Public
 
-- (instancetype)initWithDataItems:(NSArray<ShareToData*>*)dataItems {
+- (instancetype)initWithDataItems:(NSArray<ShareToData*>*)dataItems
+                pasteboardService:(PasteboardService*)pasteboardService {
   DCHECK(dataItems);
   DCHECK(dataItems.count);
+  CHECK(pasteboardService);
   self = [super init];
   if (self) {
-    _dataItems = dataItems;
+    _dataItems = [dataItems copy];
+    _pasteboardService = pasteboardService;
   }
   return self;
 }
@@ -54,7 +61,7 @@ NSString* const kCopyActivityType = @"com.google.chrome.copyActivity";
 }
 
 - (BOOL)canPerformWithActivityItems:(NSArray*)activityItems {
-  return !!self.dataItems && self.dataItems.count;
+  return _pasteboardService && self.dataItems.count > 0;
 }
 
 - (void)prepareWithActivityItems:(NSArray*)activityItems {
@@ -65,21 +72,35 @@ NSString* const kCopyActivityType = @"com.google.chrome.copyActivity";
 }
 
 - (void)performActivity {
-  __weak __typeof(self) weakSelf = self;
-  if (self.dataItems.count == 1 && self.dataItems.firstObject.additionalText) {
-    StoreInPasteboard(self.dataItems.firstObject.additionalText,
-                      self.dataItems.firstObject.shareURL, base::BindOnce(^{
-                        [weakSelf activityDidFinish:YES];
-                      }));
-  } else {
-    std::vector<GURL> urls;
-    for (ShareToData* shareToData in self.dataItems) {
-      urls.push_back(shareToData.shareURL);
-    }
-    StoreURLsInPasteboard(urls, base::BindOnce(^{
-                            [weakSelf activityDidFinish:YES];
-                          }));
+  if (!_pasteboardService) {
+    [self activityDidFinish:NO];
+    return;
   }
+  __weak __typeof(self) weakSelf = self;
+  NSArray<ShareToData*>* dataItems = self.dataItems;
+  if (dataItems.count == 1) {
+    ShareToData* firstItem = dataItems.firstObject;
+    if (NSString* additionalText = firstItem.additionalText) {
+      _pasteboardService->StoreTextAndURL(additionalText, firstItem.shareURL,
+                                          base::BindOnce(^{
+                                            [weakSelf activityDidFinish:YES];
+                                          }));
+      return;
+    }
+  }
+  std::vector<GURL> urls;
+  for (ShareToData* shareToData in dataItems) {
+    urls.push_back(shareToData.shareURL);
+  }
+  _pasteboardService->StoreURLs(urls, base::BindOnce(^{
+                                  [weakSelf activityDidFinish:YES];
+                                }));
+}
+
+#pragma mark - ChromeActivity
+
+- (void)disconnect {
+  _pasteboardService = nullptr;
 }
 
 @end
