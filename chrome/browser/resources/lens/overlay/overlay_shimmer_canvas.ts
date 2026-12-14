@@ -5,11 +5,13 @@
 import {assert, assertNotReached, assertNotReachedCase} from '//resources/js/assert.js';
 import {EventTracker} from '//resources/js/event_tracker.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
-import {PolymerElement} from '//resources/polymer/v3_0/polymer/polymer_bundled.min.js';
+import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 
 import {getShaderLayerColorRgbas, modifyRgbaTransparency} from './color_utils.js';
 import {CubicBezier} from './cubic_bezier.js';
-import {getTemplate} from './overlay_shimmer_canvas.html.js';
+import {getCss} from './overlay_shimmer_canvas.css.js';
+import {getHtml} from './overlay_shimmer_canvas.html.js';
 import {SelectionOverlayBaseHandler} from './selection_overlay_base_handler.js';
 import type {OverlayShimmerFocusedRegion, OverlayShimmerUnfocusRegion, Point} from './selection_utils.js';
 import {ShimmerControlRequester} from './selection_utils.js';
@@ -236,7 +238,7 @@ function createCircleGradient(
 export interface OverlayShimmerCanvasElement {
   $: {
     shaderCanvas: HTMLCanvasElement,
-    sparklesSvg: SVGImageElement,
+    sparklesSvg: HTMLImageElement,
   };
 }
 
@@ -247,33 +249,33 @@ export interface OverlayShimmerCanvasElement {
  * each circle, not this class. This class is responsible for controlling
  * behavior shared by each circle, like their general positioning and opacity.
  */
-export class OverlayShimmerCanvasElement extends PolymerElement {
+export class OverlayShimmerCanvasElement extends CrLitElement {
   static get is() {
     return 'overlay-shimmer-canvas';
   }
 
-  static get template() {
-    return getTemplate();
+  static override get styles() {
+    return getCss();
   }
 
-  static get properties() {
+  override render() {
+    return getHtml.bind(this)();
+  }
+
+  static override get properties() {
     return {
-      canvasHeight: Number,
-      canvasWidth: Number,
-      shaderLayerRgbaColors: {
-        type: Array,
-        computed: 'computeShaderLayerColorRgbas()',
-      },
+      canvasHeight: {type: Number},
+      canvasWidth: {type: Number},
     };
   }
 
-
   // Canvas height property for setting the pixel height of the canvas element.
-  declare private canvasHeight: number;
+  protected accessor canvasHeight: number = 0;
   // Canvas width property for setting the pixel width of the canvas element.
-  declare private canvasWidth: number;
+  protected accessor canvasWidth: number = 0;
+
   // Shader rgba colors.
-  declare private shaderLayerRgbaColors: string[];
+  private readonly shaderLayerRgbaColors: string[] = getShaderLayerColorRgbas();
 
   // The properties of circles currently being rendered.
   private circles: ShimmerCircle[] = [];
@@ -334,13 +336,6 @@ export class OverlayShimmerCanvasElement extends PolymerElement {
   // Whether the last transition was given time to finish.
   private didLastTransitionFinish = true;
 
-  override ready() {
-    super.ready();
-
-    this.canvas = this.$.shaderCanvas.transferControlToOffscreen();
-    this.context = this.canvas.getContext('2d')!;
-  }
-
   override connectedCallback() {
     super.connectedCallback();
     this.eventTracker_.add(
@@ -377,7 +372,14 @@ export class OverlayShimmerCanvasElement extends PolymerElement {
     }
   }
 
-  private onSparklesLoad() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
+
+    this.canvas = this.$.shaderCanvas.transferControlToOffscreen();
+    this.context = this.canvas.getContext('2d')!;
+  }
+
+  protected onSparklesLoad() {
     // If the flag to enable sparkles is off, ignore the SVG loading in which
     // will cause skip initializing sparklesPattern so no sparkles appear.
     if (!this.enableSparkles || !this.context) {
@@ -448,10 +450,6 @@ export class OverlayShimmerCanvasElement extends PolymerElement {
     this.canvasHeight = height;
     this.canvasPhysicalWidth = Math.floor(width * window.devicePixelRatio);
     this.canvasPhysicalHeight = Math.floor(height * window.devicePixelRatio);
-  }
-
-  private computeShaderLayerColorRgbas() {
-    return getShaderLayerColorRgbas();
   }
 
   private stepAnimation(timeMs: number) {
@@ -1061,13 +1059,11 @@ export class OverlayShimmerCanvasElement extends PolymerElement {
       this.didLastTransitionFinish = false;
     }
     // Mark the fade out as complete unless we are going to begin fading out.
-    this.dispatchEvent(new CustomEvent('shimmer-fade-out-complete', {
-      bubbles: true,
-      composed: true,
-      detail: state !== ShimmerState.TRANSITION_FADE_OUT_TO_REGION &&
-          state !== ShimmerState.TRANSITION_FADE_OUT_TO_SEGMENTATION &&
-          state !== ShimmerState.TRANSITION_FADE_OUT_TO_TRANSLATE,
-    }));
+    this.fire(
+        'shimmer-fade-out-complete',
+        state !== ShimmerState.TRANSITION_FADE_OUT_TO_REGION &&
+            state !== ShimmerState.TRANSITION_FADE_OUT_TO_SEGMENTATION &&
+            state !== ShimmerState.TRANSITION_FADE_OUT_TO_TRANSLATE);
     this.animationStartTime = undefined;
     this.shimmerState = state;
   }
@@ -1100,11 +1096,7 @@ export class OverlayShimmerCanvasElement extends PolymerElement {
     } else if (
         this.shimmerState === ShimmerState.TRANSITION_FADE_OUT_TO_REGION &&
         elapsed >= FADE_OUT_TRANSITION_DURATION) {
-      this.dispatchEvent(new CustomEvent('shimmer-fade-out-complete', {
-        bubbles: true,
-        composed: true,
-        detail: true,
-      }));
+      this.fire('shimmer-fade-out-complete', true);
       this.didLastTransitionFinish = true;
       this.shimmerState = ShimmerState.NONE;
       this.setTransitionState(ShimmerState.TRANSITION_FADE_IN_TO_REGION);
@@ -1112,22 +1104,14 @@ export class OverlayShimmerCanvasElement extends PolymerElement {
         this.shimmerState ===
             ShimmerState.TRANSITION_FADE_OUT_TO_SEGMENTATION &&
         elapsed >= FADE_OUT_TRANSITION_DURATION) {
-      this.dispatchEvent(new CustomEvent('shimmer-fade-out-complete', {
-        bubbles: true,
-        composed: true,
-        detail: true,
-      }));
+      this.fire('shimmer-fade-out-complete', true);
       this.didLastTransitionFinish = true;
       this.shimmerState = ShimmerState.NONE;
       this.setTransitionState(ShimmerState.TRANSITION_FADE_IN_TO_SEGMENTATION);
     } else if (
         this.shimmerState === ShimmerState.TRANSITION_FADE_OUT_TO_TRANSLATE &&
         elapsed >= FADE_OUT_TRANSITION_DURATION) {
-      this.dispatchEvent(new CustomEvent('shimmer-fade-out-complete', {
-        bubbles: true,
-        composed: true,
-        detail: true,
-      }));
+      this.fire('shimmer-fade-out-complete', true);
       this.didLastTransitionFinish = true;
       this.shimmerState = ShimmerState.TRANSLATE;
     } else if (

@@ -14,6 +14,7 @@ import type {SelectedRegion} from 'chrome-untrusted://lens-overlay/selection_ove
 import {GestureState} from 'chrome-untrusted://lens-overlay/selection_utils.js';
 import {loadTimeData} from 'chrome-untrusted://resources/js/load_time_data.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
+import {microtasksFinished} from 'chrome-untrusted://webui-test/test_util.js';
 
 import {flushTasks, waitAfterNextRender} from '../utils/polymer_test_util.js';
 
@@ -351,8 +352,10 @@ suite('LineSelection', () => {
     // With lineSelection enabled, cancelling without an active region drag
     // (e.g. pointercancel during post-selection resize) preserves has-selected.
     runDrag(regionSelection, 'mouse');
+    await microtasksFinished();
     assertTrue(regionSelection.hasAttribute('has-selected'));
     regionSelection.cancelGesture();
+    await microtasksFinished();
     assertTrue(regionSelection.hasAttribute('has-selected'));
 
     // With only lineSelectionForTouchEnabled:
@@ -360,10 +363,12 @@ suite('LineSelection', () => {
     regionSelection = await createRegionSelection(
         {lineSelection: false, lineSelectionForTouchEnabled: true});
     runDrag(regionSelection, 'touch');
+    await microtasksFinished();
     assertTrue(regionSelection.hasAttribute('has-selected'));
 
     // Idle cancel preserves has-selected.
     regionSelection.cancelGesture();
+    await microtasksFinished();
     assertTrue(regionSelection.hasAttribute('has-selected'));
 
     // Cancelling an in-flight touch polyline drag preserves has-selected.
@@ -375,8 +380,10 @@ suite('LineSelection', () => {
       clientY: 100,
       pointerType: 'touch',
     });
+    await microtasksFinished();
     assertTrue(regionSelection.hasAttribute('has-selected'));
     regionSelection.cancelGesture();
+    await microtasksFinished();
     assertTrue(regionSelection.hasAttribute('has-selected'));
 
     // Starting and cancelling a rectangular mouse drag clears has-selected.
@@ -388,8 +395,10 @@ suite('LineSelection', () => {
       clientY: 100,
       pointerType: 'mouse',
     });
+    await microtasksFinished();
     assertFalse(regionSelection.hasAttribute('has-selected'));
     regionSelection.cancelGesture();
+    await microtasksFinished();
     assertFalse(regionSelection.hasAttribute('has-selected'));
   });
 
