@@ -813,7 +813,7 @@ bool ContentAnalysisDelegate::ShowFinalResultInToast() {
         if (!wait_for_verdict) {
           return false;
         }
-        // Some windows can't show toasts, e.g. popups (crbug.com/582866360).
+        // Some windows can't show toasts, e.g. Picture-in-Picture or DevTools.
         // Block the copy then, rather than leaving it waiting on a warning the
         // user can't see. MaybeShowToast() only fails if CanShowToast() does.
         auto* toast_controller =
