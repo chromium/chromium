@@ -112,6 +112,14 @@ class EnterpriseProxyTabHelper
   // owned and must be reset to `nullptr` before it is destroyed.
   void SetDelegate(Delegate* delegate);
 
+  // Sets the `proxy_configuration_provider` telling the route of the page
+  // loads, which starts recording their results, e.g. once a prerendered page
+  // or a link preview becomes a tab. `proxy_configuration_provider` isn't owned
+  // and must outlive this tab helper. It must not be null, and must be the
+  // provider already set, if any.
+  void SetProxyConfigurationProvider(
+      const web::ProxyConfigurationProvider* proxy_configuration_provider);
+
   // Forwards a re-sign-in request to the delegate. Does nothing if there is no
   // delegate.
   void SignIn();
@@ -145,10 +153,11 @@ class EnterpriseProxyTabHelper
   friend class web::WebStateUserData<EnterpriseProxyTabHelper>;
 
   // `error_service` must not be null. Without `proxy_configuration_provider`,
-  // no page load result is recorded. Both outlive the WebStates of their
-  // profile: `error_service` is a profile keyed service, and
-  // `proxy_configuration_provider` is `BrowserState` user data.
-  // `startup_gate` may be null when no startup gate exists for the profile.
+  // no page load result is recorded until `SetProxyConfigurationProvider()`.
+  // Both outlive the WebStates of their profile: `error_service` is a profile
+  // keyed service, and `proxy_configuration_provider` is `BrowserState` user
+  // data. `startup_gate` may be null when no startup gate exists for the
+  // profile.
   EnterpriseProxyTabHelper(
       web::WebState* web_state,
       enterprise_net::EnterpriseProxyErrorService* error_service,
@@ -176,10 +185,10 @@ class EnterpriseProxyTabHelper
   // Service that holds the disguised errors recorded for navigations.
   const raw_ref<enterprise_net::EnterpriseProxyErrorService> error_service_;
   // Tells the route of the page loads. Null in the WebStates that aren't tabs,
-  // e.g. in Reader mode, and in tests. Tab helpers are never recreated, so it
-  // would stay null for such a WebState if it ever became a tab.
-  const raw_ptr<const web::ProxyConfigurationProvider>
-      proxy_configuration_provider_;
+  // e.g. prerendered pages, link previews and Reader mode, and in tests, until
+  // `SetProxyConfigurationProvider()` is called once such a WebState becomes a
+  // tab.
+  raw_ptr<const web::ProxyConfigurationProvider> proxy_configuration_provider_;
   // Handles the re-sign-in requests. Not owned.
   raw_ptr<Delegate> delegate_ = nullptr;
   // ID of the currently pending cross-document main-frame navigation, if any.

@@ -251,9 +251,11 @@ void AttachBrowserAgentsForActiveBrowser(Browser* browser) {
     SigninDisabledBrowserAgent::CreateForBrowser(browser);
   }
 
-  // Mirrors the gating used to attach `EnterpriseProxyTabHelper`, whose
-  // delegate it is.
   // LINT.IfChange(EnterpriseProxyBrowserAgentGating)
+  // Mirrors the gating used to attach `EnterpriseProxyTabHelper`, whose
+  // delegate it is. Prerendered pages, link previews, and embedded `WebState`s
+  // (e.g. Lens overlay, Reader mode, AIM, Gemini) also get the tab helper, but
+  // they do not belong to a tab `Browser`, so they need no browser agent.
   if (!browser_is_inactive && !browser_is_temporary && !browser_is_off_record &&
       enterprise_net::IsDynamicRouteFetchingEnabled()) {
     EnterpriseProxyBrowserAgent::CreateForBrowser(browser);

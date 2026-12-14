@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/tabs/model/tab_helper_util.h"
 
+#import "base/check_deref.h"
 #import "base/feature_list.h"
 #import "components/breadcrumbs/core/breadcrumbs_status.h"
 #import "components/commerce/ios/browser/commerce_tab_helper.h"
@@ -58,6 +59,8 @@
 #import "ios/chrome/browser/enterprise/data_protection/model/data_protection_tab_helper.h"
 #import "ios/chrome/browser/enterprise/proxy/model/enterprise_proxy_error_service_factory_ios.h"
 #import "ios/chrome/browser/enterprise/proxy/model/enterprise_proxy_tab_helper.h"
+#import "ios/chrome/browser/enterprise/proxy/model/proxy_service_controller.h"
+#import "ios/chrome/browser/enterprise/proxy/model/proxy_service_controller_factory.h"
 #import "ios/chrome/browser/favicon/model/favicon_service_factory.h"
 #import "ios/chrome/browser/find_in_page/model/find_tab_helper.h"
 #import "ios/chrome/browser/history/model/history_service_factory.h"
@@ -469,21 +472,35 @@ void AttachTabHelpers(web::WebState* web_state, TabHelperFilter filter_flags) {
       .WithFactory<DeviceTrustServiceFactoryIOS>(profile);
 
   // Lets `ProxyServiceController` attribute proxy auth challenges to the
-  // pending navigation, and records the results of page loads in tabs with the
-  // proxy configurations that WebKit has, but not in other WebStates, e.g.
-  // Reader mode loads its distilled page without the network.
-  // `EnterpriseProxyErrorService` only exists while dynamic route fetching is
-  // enabled. Not needed for prerendering, which is cancelled on auth
-  // challenges, nor in Incognito, where the controller doesn't exist.
+  // pending navigation, and holds startup navigations (including prerendered
+  // pages and link previews) while the enterprise proxy startup gate is closed.
+  // Records the results of page loads in tabs with the proxy configurations
+  // that WebKit has, but not in other WebStates: prerendered pages and link
+  // previews can't answer the Secure Gateway proxy auth challenges, and e.g.
+  // Reader mode loads its distilled page without the network. A prerendered
+  // page or link preview starts recording once it becomes a tab, when this runs
+  // again without a filter. `EnterpriseProxyErrorService` only exists while
+  // dynamic route fetching is enabled. Excluded in Incognito, where the
+  // controller doesn't exist.
   // LINT.IfChange(EnterpriseProxyTabHelperGating)
-  if (!attacher.IsOffTheRecord() && !attacher.IsForPrerender()) {
+  if (!attacher.IsOffTheRecord()) {
     if (enterprise_net::EnterpriseProxyErrorService* error_service =
             EnterpriseProxyErrorServiceFactoryIOS::GetForProfile(profile)) {
-      attacher.Create<EnterpriseProxyTabHelper>(
-          error_service,
-          attacher.IsForStandardNavigation()
+      ProxyServiceController& controller =
+          CHECK_DEREF(ProxyServiceControllerFactory::GetForProfile(profile));
+      const web::ProxyConfigurationProvider* proxy_configuration_provider =
+          attacher.IsNotInTabHelperFilter()
               ? &web::ProxyConfigurationProvider::FromBrowserState(profile)
-              : nullptr);
+              : nullptr;
+      attacher.Create<EnterpriseProxyTabHelper>(error_service,
+                                                proxy_configuration_provider,
+                                                controller.GetStartupGate());
+      if (proxy_configuration_provider) {
+        // A prerendered page or link preview that became a tab already has its
+        // tab helper, created without a provider.
+        EnterpriseProxyTabHelper::FromWebState(web_state)
+            ->SetProxyConfigurationProvider(proxy_configuration_provider);
+      }
     }
   }
   // LINT.ThenChange(//ios/chrome/browser/main/model/browser_agent_util.mm:EnterpriseProxyBrowserAgentGating)

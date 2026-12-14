@@ -4,7 +4,15 @@
 
 #import "ios/chrome/browser/tabs/model/tab_helper_util.h"
 
+#import <Foundation/Foundation.h>
+
+#import <memory>
+#import <string>
+#import <utility>
+
+#import "base/functional/bind.h"
 #import "base/test/scoped_feature_list.h"
+#import "base/test/test_future.h"
 #import "components/enterprise/browser/reporting/reporting_features.h"
 #import "components/enterprise/net/core/features.h"
 #import "components/enterprise/net/core/mock_enterprise_proxy_service.h"
@@ -15,7 +23,11 @@
 #import "ios/chrome/browser/enterprise/connectors/device_trust/model/device_trust_challenge_tab_helper.h"
 #import "ios/chrome/browser/enterprise/proxy/model/enterprise_proxy_error_service_factory_ios.h"
 #import "ios/chrome/browser/enterprise/proxy/model/enterprise_proxy_service_factory_ios.h"
+#import "ios/chrome/browser/enterprise/proxy/model/enterprise_proxy_startup_gate.h"
 #import "ios/chrome/browser/enterprise/proxy/model/enterprise_proxy_tab_helper.h"
+#import "ios/chrome/browser/enterprise/proxy/model/features.h"
+#import "ios/chrome/browser/enterprise/proxy/model/proxy_service_controller.h"
+#import "ios/chrome/browser/enterprise/proxy/model/proxy_service_controller_factory.h"
 #import "ios/chrome/browser/infobars/model/infobar_badge_tab_helper.h"
 #import "ios/chrome/browser/itunes_urls/model/itunes_urls_handler_tab_helper.h"
 #import "ios/chrome/browser/lens/model/lens_tab_helper.h"
@@ -28,12 +40,38 @@
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
+#import "ios/web/public/navigation/web_state_policy_decider.h"
 #import "ios/web/public/test/fakes/fake_navigation_manager.h"
 #import "ios/web/public/test/fakes/fake_web_frames_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
+#import "net/proxy_resolution/proxy_config.h"
 #import "testing/gmock/include/gmock/gmock.h"
+#import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
+#import "ui/base/page_transition_types.h"
+
+namespace {
+
+// Returns a mock enterprise proxy service. If `has_pending_initial_rules`, it
+// reports a startup refresh with domains still pending their initial rules, so
+// that `ProxyServiceController` creates a closed startup gate.
+std::unique_ptr<KeyedService> CreateMockEnterpriseProxyService(
+    bool has_pending_initial_rules) {
+  auto service = std::make_unique<
+      testing::NiceMock<enterprise_net::MockEnterpriseProxyService>>();
+  if (has_pending_initial_rules) {
+    net::ProxyConfig::DynamicRoutingConfig in_progress_config;
+    in_progress_config.is_update_in_progress = true;
+    ON_CALL(*service, GetDynamicRoutingConfig())
+        .WillByDefault(testing::Return(in_progress_config));
+    ON_CALL(*service, HasDomainsPendingInitialRules())
+        .WillByDefault(testing::Return(true));
+  }
+  return service;
+}
+
+}  // namespace
 
 // Test fixture for AttachTabHelpers.
 class TabHelperUtilTest : public PlatformTest,
@@ -80,18 +118,23 @@ class TabHelperUtilTest : public PlatformTest,
 
   // Replaces `profile_` with a profile that has the enterprise proxy services,
   // and points `web_state_` to it. Dynamic route fetching must be enabled
-  // first, as the services are only built while it is.
-  void UseProfileWithEnterpriseProxyServices() {
+  // first, as the services are only built while it is. If
+  // `has_pending_initial_rules`, the enterprise proxy service reports a startup
+  // refresh with domains still pending their initial rules.
+  void UseProfileWithEnterpriseProxyServices(
+      bool has_pending_initial_rules = false) {
     TestProfileIOS::Builder builder;
     builder.AddTestingFactory(SyncServiceFactory::GetInstance(),
                               base::BindOnce(&CreateTestSyncService));
-    builder.AddTestingFactory(
-        EnterpriseProxyServiceFactoryIOS::GetInstance(),
-        base::BindOnce(&std::make_unique<testing::NiceMock<
-                           enterprise_net::MockEnterpriseProxyService>>));
+    builder.AddTestingFactory(EnterpriseProxyServiceFactoryIOS::GetInstance(),
+                              base::BindOnce(&CreateMockEnterpriseProxyService,
+                                             has_pending_initial_rules));
     builder.AddTestingFactory(
         EnterpriseProxyErrorServiceFactoryIOS::GetInstance(),
         EnterpriseProxyErrorServiceFactoryIOS::GetDefaultFactory());
+    builder.AddTestingFactory(
+        ProxyServiceControllerFactory::GetInstance(),
+        ProxyServiceControllerFactory::GetDefaultFactory());
     std::unique_ptr<TestProfileIOS> profile = std::move(builder).Build();
     web_state_.SetBrowserState(profile.get());
     profile_ = std::move(profile);
@@ -261,7 +304,7 @@ TEST_P(TabHelperUtilTest, EnterpriseProxyTabHelperWithoutService) {
 }
 
 // Tests that `EnterpriseProxyTabHelper` is created when its service exists,
-// except for prerendering, which is cancelled on auth challenges, and that it
+// including for prerendered pages and link previews (`kPrerender`), and that it
 // only records the results of page loads in tabs.
 TEST_P(TabHelperUtilTest, EnterpriseProxyTabHelperWithService) {
   base::test::ScopedFeatureList scoped_feature_list;
@@ -273,22 +316,102 @@ TEST_P(TabHelperUtilTest, EnterpriseProxyTabHelperWithService) {
 
   EnterpriseProxyTabHelper* tab_helper =
       EnterpriseProxyTabHelper::FromWebState(&web_state_);
+  ASSERT_TRUE(tab_helper);
   switch (tab_helper_filter()) {
     case TabHelperFilter::kEmpty:
-      ASSERT_TRUE(tab_helper);
       EXPECT_TRUE(tab_helper->RecordsPageLoadResultsForTesting());
       break;
     case TabHelperFilter::kLensOverlay:
     case TabHelperFilter::kReaderMode:
     case TabHelperFilter::kAssistantAim:
     case TabHelperFilter::kGeminiWebModal:
-      ASSERT_TRUE(tab_helper);
+    case TabHelperFilter::kPrerender:
       EXPECT_FALSE(tab_helper->RecordsPageLoadResultsForTesting());
       break;
-    case TabHelperFilter::kPrerender:
-      EXPECT_FALSE(tab_helper);
-      break;
   }
+}
+
+// Tests that the `EnterpriseProxyTabHelper` of a prerendered page or link
+// preview starts recording the results of page loads once it becomes a tab,
+// which attaches the tab helpers again without a filter, and that attaching
+// them again to a tab keeps recording.
+TEST_P(TabHelperUtilTest, EnterpriseProxyTabHelperRecordsOnceInTab) {
+  switch (tab_helper_filter()) {
+    case TabHelperFilter::kEmpty:
+    case TabHelperFilter::kPrerender:
+      break;
+    case TabHelperFilter::kLensOverlay:
+    case TabHelperFilter::kReaderMode:
+    case TabHelperFilter::kAssistantAim:
+    case TabHelperFilter::kGeminiWebModal:
+      GTEST_SKIP() << "Only prerendered pages and link previews become tabs.";
+  }
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(
+      enterprise_net::kEnableDynamicRouteFetching);
+  UseProfileWithEnterpriseProxyServices();
+  AttachTabHelpers(&web_state_, tab_helper_filter());
+  EnterpriseProxyTabHelper* tab_helper =
+      EnterpriseProxyTabHelper::FromWebState(&web_state_);
+  ASSERT_TRUE(tab_helper);
+
+  AttachTabHelpers(&web_state_);
+
+  EXPECT_EQ(EnterpriseProxyTabHelper::FromWebState(&web_state_), tab_helper);
+  EXPECT_TRUE(tab_helper->RecordsPageLoadResultsForTesting());
+}
+
+// Tests that `AttachTabHelpers` wires `ProxyServiceController`'s startup gate
+// to `EnterpriseProxyTabHelper` when the controller exists and has an active
+// startup gate.
+TEST_P(TabHelperUtilTest, EnterpriseProxyTabHelperWiresStartupGate) {
+  if (!@available(iOS 18.1, *)) {
+    GTEST_SKIP() << "Enterprise proxy startup gate requires iOS 18.1+.";
+  }
+
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {enterprise_net::kEnableDynamicRouteFetching,
+       kEnterpriseProxyStartupGate},
+      {});
+  UseProfileWithEnterpriseProxyServices(/*has_pending_initial_rules=*/true);
+
+  ProxyServiceController* controller =
+      ProxyServiceControllerFactory::GetForProfile(profile_.get());
+  ASSERT_NE(controller, nullptr);
+  EnterpriseProxyStartupGate* gate = controller->GetStartupGate();
+  ASSERT_NE(gate, nullptr);
+  ASSERT_FALSE(gate->IsOpen());
+
+  AttachTabHelpers(&web_state_, tab_helper_filter());
+  EnterpriseProxyTabHelper* tab_helper =
+      EnterpriseProxyTabHelper::FromWebState(&web_state_);
+  ASSERT_NE(tab_helper, nullptr);
+
+  base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>
+      decision_future;
+  tab_helper->ShouldAllowRequest(
+      [NSURLRequest
+          requestWithURL:[NSURL URLWithString:@"https://corp.example.com/"]],
+      web::WebStatePolicyDecider::RequestInfo(
+          ui::PAGE_TRANSITION_TYPED, /*target_frame_is_main=*/true,
+          /*target_frame_is_cross_origin=*/false,
+          /*target_window_is_cross_origin=*/false,
+          /*is_user_initiated=*/true, /*user_tapped_recently=*/false),
+      decision_future.GetCallback());
+  EXPECT_FALSE(decision_future.IsReady());
+
+  if (tab_helper_filter() == TabHelperFilter::kPrerender) {
+    // Promoting a prerender `WebState` to a regular tab re-runs
+    // `AttachTabHelpers` with `kEmpty`; the existing helper and its held
+    // decision must remain intact.
+    AttachTabHelpers(&web_state_);
+    EXPECT_EQ(EnterpriseProxyTabHelper::FromWebState(&web_state_), tab_helper);
+    EXPECT_FALSE(decision_future.IsReady());
+  }
+
+  gate->OnRulesApplied();
+  EXPECT_TRUE(decision_future.Get().ShouldAllowNavigation());
 }
 
 // Tests that `EnterpriseProxyTabHelper` is not created in Incognito, even when

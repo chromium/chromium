@@ -10,6 +10,7 @@
 #import <string_view>
 #import <utility>
 
+#import "base/check.h"
 #import "base/check_deref.h"
 #import "base/feature_list.h"
 #import "base/functional/bind.h"
@@ -83,6 +84,16 @@ EnterpriseProxyTabHelper::~EnterpriseProxyTabHelper() {
 
 void EnterpriseProxyTabHelper::SetDelegate(Delegate* delegate) {
   delegate_ = delegate;
+}
+
+void EnterpriseProxyTabHelper::SetProxyConfigurationProvider(
+    const web::ProxyConfigurationProvider* proxy_configuration_provider) {
+  CHECK(proxy_configuration_provider);
+  // Tab helpers are attached again when a tab moves between Browsers, and a
+  // WebState never changes profile, so the provider never changes once set.
+  CHECK(!proxy_configuration_provider_ ||
+        proxy_configuration_provider_ == proxy_configuration_provider);
+  proxy_configuration_provider_ = proxy_configuration_provider;
 }
 
 void EnterpriseProxyTabHelper::SignIn() {

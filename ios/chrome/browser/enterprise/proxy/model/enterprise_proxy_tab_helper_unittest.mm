@@ -199,15 +199,24 @@ class EnterpriseProxyTabHelperTest : public PlatformTest {
         net::NetLogWithSource());
   }
 
+  // Starts and finishes a navigation to `url` in `web_state`, which commits,
+  // or fails with `error` if it isn't nil.
+  void LoadPage(web::FakeWebState& web_state,
+                const GURL& url,
+                NSError* error = nil) {
+    std::unique_ptr<web::FakeNavigationContext> context =
+        CreateNavigationContext(url);
+    context->SetWebState(&web_state);
+    web_state.OnNavigationStarted(context.get());
+    context->SetError(error);
+    context->SetHasCommitted(true);
+    web_state.OnNavigationFinished(context.get());
+  }
+
   // Starts and finishes a navigation to `url` in `web_state_`, which commits,
   // or fails with `error` if it isn't nil.
   void LoadPage(const GURL& url, NSError* error = nil) {
-    std::unique_ptr<web::FakeNavigationContext> context =
-        CreateNavigationContext(url);
-    web_state_.OnNavigationStarted(context.get());
-    context->SetError(error);
-    context->SetHasCommitted(true);
-    web_state_.OnNavigationFinished(context.get());
+    LoadPage(web_state_, url, error);
   }
 
   web::WebTaskEnvironment task_environment_{
@@ -427,15 +436,33 @@ TEST_F(EnterpriseProxyTabHelperTest,
   web::FakeWebState web_state;
   EnterpriseProxyTabHelper::CreateForWebState(
       &web_state, &error_service_, /*proxy_configuration_provider=*/nullptr);
-  std::unique_ptr<web::FakeNavigationContext> context =
-      CreateNavigationContext(GURL(kStartURL));
-  context->SetWebState(&web_state);
-  web_state.OnNavigationStarted(context.get());
-  context->SetHasCommitted(true);
-  web_state.OnNavigationFinished(context.get());
+  LoadPage(web_state, GURL(kStartURL));
 
   histogram_tester.ExpectTotalCount(kPageLoadResultRoutedHistogram, 0);
   histogram_tester.ExpectTotalCount(kPageLoadResultDirectHistogram, 0);
+}
+
+// Tests that a tab helper created without a proxy configuration provider, e.g.
+// for a prerendered page, records the results of page loads once it is given
+// one, e.g. when the prerendered page becomes a tab.
+TEST_F(EnterpriseProxyTabHelperTest,
+       RecordsPageLoadsOnceProxyConfigurationProviderIsSet) {
+  base::HistogramTester histogram_tester;
+  proxy_configuration_provider_.AddProxiedHost(kStartHost);
+  web::FakeWebState web_state;
+  EnterpriseProxyTabHelper::CreateForWebState(
+      &web_state, &error_service_, /*proxy_configuration_provider=*/nullptr);
+  EnterpriseProxyTabHelper* tab_helper =
+      EnterpriseProxyTabHelper::FromWebState(&web_state);
+  LoadPage(web_state, GURL(kStartURL));
+  histogram_tester.ExpectTotalCount(kPageLoadResultRoutedHistogram, 0);
+
+  tab_helper->SetProxyConfigurationProvider(&proxy_configuration_provider_);
+  LoadPage(web_state, GURL(kStartURL));
+
+  EXPECT_TRUE(tab_helper->RecordsPageLoadResultsForTesting());
+  histogram_tester.ExpectUniqueSample(kPageLoadResultRoutedHistogram,
+                                      SecureGatewayPageLoadResult::kSuccess, 1);
 }
 
 // Tests that nothing is recorded while `kSecureGatewayPageLoadMetrics` is
