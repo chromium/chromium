@@ -381,6 +381,14 @@ class CONTENT_EXPORT StoragePartitionImpl
 
   std::optional<base::FilePath> GetStoragePartitionPath() const;
 
+  // Returns the directory of the GPU shader disk caches of the renderers of
+  // this partition, or `std::nullopt` if they must not store shaders on disk.
+  // In-memory partitions have none, although their `GetPath()` is the path of
+  // an on-disk partition. Disabling
+  // `kGpuShaderDiskCacheOnlyForOnDiskPartitions` makes the ones that aren't
+  // off-the-record use the caches at `GetPath()` again.
+  std::optional<base::FilePath> GetGpuShaderDiskCachePath() const;
+
   // Returns the shared top-level connection to the Storage Service.
   static mojo::Remote<storage::mojom::StorageService>& GetStorageService();
 

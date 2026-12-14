@@ -19,6 +19,7 @@
 #include "base/command_line.h"
 #include "base/dcheck_is_on.h"
 #include "base/feature_list.h"
+#include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/functional/concurrent_closures.h"
@@ -2981,10 +2982,16 @@ void StoragePartitionImpl::ClearDataImpl(
   // `helper` deletes itself when done in
   // DataDeletionHelper::DecrementTaskCount().
   deletion_helpers_running_++;
+  // Only clear the GPU shader disk caches that the renderers of this partition
+  // use (see GetGpuShaderDiskCachePath()).
+  base::FilePath path;
+  if (remove_mask & REMOVE_DATA_MASK_SHADER_CACHE) {
+    path = GetGpuShaderDiskCachePath().value_or(base::FilePath());
+  }
   helper->ClearData(
       weak_factory_.GetWeakPtr(), storage_key, filter_builder,
       std::move(storage_key_policy_matcher), std::move(cookie_deletion_filter),
-      GetPath(), dom_storage_context_.get(), quota_manager_.get(),
+      path, dom_storage_context_.get(), quota_manager_.get(),
       special_storage_policy_.get(), filesystem_context_.get(),
       GetCookieManagerForBrowserProcess(),
 #if BUILDFLAG(ENABLE_LIBRARY_CDMS)
@@ -3541,6 +3548,20 @@ std::optional<base::FilePath> StoragePartitionImpl::GetStoragePartitionPath()
     return std::nullopt;
   }
   return browser_context_->GetPath().Append(relative_partition_path_);
+}
+
+std::optional<base::FilePath> StoragePartitionImpl::GetGpuShaderDiskCachePath()
+    const {
+  if (!is_in_memory()) {
+    return partition_path_;
+  }
+  // Only query the kill switch for the partitions whose behavior it changes.
+  if (browser_context_->IsOffTheRecord() ||
+      base::FeatureList::IsEnabled(
+          features::kGpuShaderDiskCacheOnlyForOnDiskPartitions)) {
+    return std::nullopt;
+  }
+  return partition_path_;
 }
 
 // static

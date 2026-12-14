@@ -13,6 +13,7 @@
 #include <list>
 #include <map>
 #include <memory>
+#include <optional>
 #include <ranges>
 #include <set>
 #include <utility>
@@ -30,6 +31,7 @@
 #include "base/debug/dump_without_crashing.h"
 #include "base/feature_list.h"
 #include "base/files/file.h"
+#include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -140,6 +142,7 @@
 #include "content/browser/site_info.h"
 #include "content/browser/site_instance_impl.h"
 #include "content/browser/site_shard.h"
+#include "content/browser/storage_partition_impl.h"
 #include "content/browser/theme_helper.h"
 #include "content/browser/tracing/background_tracing_manager_impl.h"
 #include "content/browser/websockets/websocket_connector_impl.h"
@@ -2065,14 +2068,14 @@ bool RenderProcessHostImpl::Init() {
   // Set cache information after establishing a channel since the handles are
   // stored on the channels. Note that we also check if the factory is
   // initialized because in tests the factory may never have been initialized.
-  if (!GetBrowserContext()->IsOffTheRecord() &&
-      features::IsShaderDiskCacheEnabled(
-          base::CommandLine::ForCurrentProcess())) {
+  if (std::optional<base::FilePath> cache_path =
+          storage_partition_impl_->GetGpuShaderDiskCachePath();
+      cache_path && features::IsShaderDiskCacheEnabled(
+                        base::CommandLine::ForCurrentProcess())) {
     if (auto* cache_factory = GetGpuDiskCacheFactorySingleton()) {
       for (const gpu::GpuDiskCacheType type : gpu::kGpuDiskCacheTypes) {
         auto handle = cache_factory->GetCacheHandle(
-            type, storage_partition_impl_->GetPath().Append(
-                      gpu::GetGpuDiskCacheSubdir(type)));
+            type, cache_path->Append(gpu::GetGpuDiskCacheSubdir(type)));
         gpu_client_->SetDiskCacheHandle(handle);
       }
     }

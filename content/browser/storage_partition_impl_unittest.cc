@@ -61,12 +61,14 @@
 #include "content/browser/process_lock.h"
 #include "content/browser/renderer_host/navigation_request.h"
 #include "content/browser/security/cpsp/child_process_security_policy_impl.h"
+#include "content/common/features.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/browsing_data_filter_builder.h"
 #include "content/public/browser/generated_code_cache_settings.h"
 #include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/storage_partition.h"
+#include "content/public/browser/storage_partition_config.h"
 #include "content/public/browser/storage_usage_info.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
@@ -2225,6 +2227,107 @@ TEST_P(StoragePartitionImplShaderCacheDeletionScopeTest,
   ClearShaderCaches(storage_partition(), /*filter_builder=*/nullptr,
                     /*perform_storage_cleanup=*/false, base::Time(),
                     base::Time::Max(), MatchAllStorageKeys());
+}
+
+// An in-memory partition has no shader disk caches, but its path is the path of
+// the on-disk partition with the same domain and name (and the one of the
+// original profile for an off-the-record profile). Clearing it must not clear
+// the shader disk caches of that partition.
+TEST_F(StoragePartitionImplShaderCacheTest,
+       ClearData_InMemoryPartitionDoesNotClearDiskCaches) {
+  StoragePartition* in_memory_partition =
+      browser_context()->GetStoragePartition(StoragePartitionConfig::Create(
+          browser_context(), "test", "partition", /*in_memory=*/true));
+  StoragePartition* on_disk_partition =
+      browser_context()->GetStoragePartition(StoragePartitionConfig::Create(
+          browser_context(), "test", "partition", /*in_memory=*/false));
+  ASSERT_TRUE(in_memory_partition);
+  ASSERT_TRUE(on_disk_partition);
+  ASSERT_EQ(in_memory_partition->GetPath(), on_disk_partition->GetPath());
+
+  ExpectShaderCachesNotCleared();
+  ClearShaderCaches(in_memory_partition, /*filter_builder=*/nullptr,
+                    /*perform_storage_cleanup=*/true, base::Time(),
+                    base::Time::Max());
+}
+
+TEST_F(StoragePartitionImplShaderCacheTest,
+       ClearData_OnDiskNonDefaultPartitionClearsItsDiskCaches) {
+  StoragePartition* on_disk_partition = browser_context()->GetStoragePartition(
+      StoragePartitionConfig::Create(browser_context(), "test", "on_disk",
+                                     /*in_memory=*/false));
+  ASSERT_TRUE(on_disk_partition);
+
+  ExpectShaderCachesCleared(on_disk_partition);
+  ClearShaderCaches(on_disk_partition, /*filter_builder=*/nullptr,
+                    /*perform_storage_cleanup=*/true, base::Time(),
+                    base::Time::Max());
+}
+
+// With `kGpuShaderDiskCacheOnlyForOnDiskPartitions` disabled, the renderers of
+// an in-memory partition that isn't off-the-record use the shader disk caches
+// at its path again, so clearing the partition clears them too.
+TEST_F(StoragePartitionImplShaderCacheTest,
+       ClearData_InMemoryPartitionClearsDiskCachesIfKillSwitchDisabled) {
+  feature_list_.InitAndDisableFeature(
+      features::kGpuShaderDiskCacheOnlyForOnDiskPartitions);
+  StoragePartition* in_memory_partition =
+      browser_context()->GetStoragePartition(StoragePartitionConfig::Create(
+          browser_context(), "test", "partition", /*in_memory=*/true));
+  ASSERT_TRUE(in_memory_partition);
+
+  ExpectShaderCachesCleared(in_memory_partition);
+  ClearShaderCaches(in_memory_partition, /*filter_builder=*/nullptr,
+                    /*perform_storage_cleanup=*/true, base::Time(),
+                    base::Time::Max());
+}
+
+// Tests where the renderers of a partition store GPU shaders on disk, with
+// `kGpuShaderDiskCacheOnlyForOnDiskPartitions` enabled and disabled.
+class StoragePartitionImplGpuShaderDiskCachePathTest
+    : public StoragePartitionImplTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  StoragePartitionImplGpuShaderDiskCachePathTest() {
+    scoped_feature_list_.InitWithFeatureState(
+        features::kGpuShaderDiskCacheOnlyForOnDiskPartitions,
+        /*enabled=*/GetParam());
+  }
+
+ protected:
+  bool only_on_disk_partitions() const { return GetParam(); }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         StoragePartitionImplGpuShaderDiskCachePathTest,
+                         testing::Bool());
+
+TEST_P(StoragePartitionImplGpuShaderDiskCachePathTest, OnDiskPartition) {
+  auto* partition = static_cast<StoragePartitionImpl*>(
+      browser_context()->GetDefaultStoragePartition());
+  EXPECT_EQ(partition->GetGpuShaderDiskCachePath(), partition->GetPath());
+}
+
+TEST_P(StoragePartitionImplGpuShaderDiskCachePathTest, InMemoryPartition) {
+  auto* partition = static_cast<StoragePartitionImpl*>(
+      browser_context()->GetStoragePartition(StoragePartitionConfig::Create(
+          browser_context(), "test", "partition", /*in_memory=*/true)));
+  if (only_on_disk_partitions()) {
+    EXPECT_EQ(partition->GetGpuShaderDiskCachePath(), std::nullopt);
+  } else {
+    EXPECT_EQ(partition->GetGpuShaderDiskCachePath(), partition->GetPath());
+  }
+}
+
+TEST_P(StoragePartitionImplGpuShaderDiskCachePathTest, OffTheRecordPartition) {
+  TestBrowserContext off_the_record_context;
+  off_the_record_context.set_is_off_the_record(true);
+  auto* partition = static_cast<StoragePartitionImpl*>(
+      off_the_record_context.GetDefaultStoragePartition());
+  EXPECT_EQ(partition->GetGpuShaderDiskCachePath(), std::nullopt);
 }
 
 TEST_F(StoragePartitionImplTest, GetPartitionUuidForOrigin) {

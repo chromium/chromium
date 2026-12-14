@@ -373,6 +373,13 @@ BASE_FEATURE(kFrameRoutingCache, base::FEATURE_ENABLED_BY_DEFAULT);
 const base::FeatureParam<int> kFrameRoutingCacheResponseSize{
     &kFrameRoutingCache, "responseSize", 4};
 
+// Kill switch for giving in-memory storage partitions no GPU shader disk
+// caches. When disabled, the ones that aren't off-the-record use the caches of
+// the on-disk partition with the same domain and name again.
+// TODO(b/567004953): Remove once this has been on stable for a few milestones.
+BASE_FEATURE(kGpuShaderDiskCacheOnlyForOnDiskPartitions,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Group network isolation key(NIK) by storage interest group joining origin to
 // improve privacy and performance -- IGs of the same joining origin can reuse
 // sockets, so we don't need to renegotiate those connections.
