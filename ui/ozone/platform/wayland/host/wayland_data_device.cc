@@ -88,7 +88,9 @@ void WaylandDataDevice::OnDataOffer(void* data,
                                     wl_data_offer* offer) {
   auto* self = static_cast<WaylandDataDevice*>(data);
   CHECK(self, base::NotFatalUntil::M163);
-  CHECK(!self->new_offer_, base::NotFatalUntil::M163);
+  // TODO(crbug.com/595862305): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(!self->new_offer_);
   self->new_offer_ = std::make_unique<WaylandDataOffer>(offer);
 }
 
