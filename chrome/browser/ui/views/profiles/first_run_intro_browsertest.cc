@@ -22,6 +22,7 @@
 #include "content/public/test/browser_test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
+#include "ui/views/view_tracker.h"
 
 // Tests for the chrome://intro WebUI page. They live here and not in the webui
 // directory because they manipulate views.
@@ -147,7 +148,7 @@ class FirstRunIntroPixelTest
         policy::ManagementServiceFactory::GetForPlatform(),
         policy::EnterpriseManagementAuthority::NONE);
 
-    profile_picker_view_ = new ProfileManagementStepTestView(
+    auto* view = new ProfileManagementStepTestView(
         ProfilePicker::Params::ForFirstRun(browser()->GetProfile()->GetPath(),
                                            base::DoNothing()),
         ProfileManagementFlowController::Step::kIntro,
@@ -161,19 +162,19 @@ class FirstRunIntroPixelTest
               /*effects_button_shown_by_default=*/GetParam().use_revamp &&
                   GetParam().enable_sound);
         }));
-    profile_picker_view_->ShowAndWait(
-        GetParam().use_fixed_size
-            ? std::optional<gfx::Size>(gfx::Size(840, 630))
-            : std::nullopt);
+    profile_picker_view_tracker_.SetView(view);
+    view->ShowAndWait(GetParam().use_fixed_size
+                          ? std::optional<gfx::Size>(gfx::Size(840, 630))
+                          : std::nullopt);
 
     if (GetParam().use_longer_strings) {
-      EXPECT_EQ(true, content::EvalJs(profile_picker_view_->GetPickerContents(),
+      EXPECT_EQ(true, content::EvalJs(view->GetPickerContents(),
                                       GetMakeCardDescriptionLongerJsString()));
     }
     if (GetParam().use_refresh) {
       // Explicitly wait for the animations to load to avoid flakiness.
       CHECK_EQ(
-          content::EvalJs(profile_picker_view_->GetPickerContents(),
+          content::EvalJs(view->GetPickerContents(),
                           GetWaitForAnimationsScript("sign-in-promo-refresh")),
           true);
     }
@@ -193,16 +194,20 @@ class FirstRunIntroPixelTest
 
   void WaitForUserDismissal() override {
     DCHECK(GetWidgetForScreenshot());
-    ViewDeletedWaiter(profile_picker_view_).Wait();
+    ViewDeletedWaiter(profile_picker_view()).Wait();
   }
 
  private:
-  views::Widget* GetWidgetForScreenshot() {
-    return profile_picker_view_->GetWidget();
+  ProfileManagementStepTestView* profile_picker_view() {
+    return static_cast<ProfileManagementStepTestView*>(
+        profile_picker_view_tracker_.view());
   }
 
-  raw_ptr<ProfileManagementStepTestView, DanglingUntriaged>
-      profile_picker_view_;
+  views::Widget* GetWidgetForScreenshot() {
+    return profile_picker_view()->GetWidget();
+  }
+
+  views::ViewTracker profile_picker_view_tracker_;
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
