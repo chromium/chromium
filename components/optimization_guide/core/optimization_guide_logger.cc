@@ -174,6 +174,17 @@ void OptimizationGuideLogger::OnLogMessageAdded(
   }
 }
 
+void OptimizationGuideLogger::OverrideCommandLineFlagEnabledForTesting(
+    bool enabled) {
+  command_line_flag_enabled_ = enabled;
+  if (enabled) {
+    recent_log_messages_.reserve(kMaxRecentLogMessages);
+  } else {
+    recent_log_messages_.clear();
+    recent_log_messages_dropped_count_ = 0;
+  }
+}
+
 bool OptimizationGuideLogger::ShouldEnableDebugLogs() const {
   return !observers_.empty() || command_line_flag_enabled_;
 }

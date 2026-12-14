@@ -195,6 +195,7 @@ source_set("unit_tests") {
     "modules/v2/most_relevant_tab_resumption/most_relevant_tab_resumption_page_handler_unittest.cc",
     "modules/widget_platform/widget_platform_page_handler_unittest.cc",
     "modules/widget_platform/widgets/recently_closed/recently_closed_page_handler_unittest.cc",
+    "new_tab_page_util_modules_unittest.cc",
     "new_tab_page_util_unittest.cc",
     "one_google_bar/one_google_bar_loader_impl_unittest.cc",
     "one_google_bar/one_google_bar_service_unittest.cc",
@@ -208,6 +209,7 @@ source_set("unit_tests") {
     "//base/test:test_support",
     "//chrome/browser/launchpad",
     "//chrome/browser/new_tab_page/prefs",
+    "//chrome/browser/optimization_guide",
     "//chrome/browser/personal_context",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/resources/new_tab_page:resources",
@@ -219,9 +221,19 @@ source_set("unit_tests") {
     "//chrome/browser/visited_url_ranking",
     "//chrome/test:test_support",
     "//chrome/test/base:chrome_render_view_host_test_harness",
+    "//chrome/test/base:chrome_test_scoped_utils",
+    "//chrome/test/base:testing_browser_process",
     "//components/feature_engagement/public",
     "//components/feature_engagement/test:test_support",
     "//components/keyed_service/core",
+    "//components/metrics",
+    "//components/metrics:test_support",
+    "//components/ntp_tiles",
+    "//components/ntp_tiles:test_support",
+    "//components/optimization_guide/core",
+    "//components/personal_context/core",
+    "//components/policy:generated",
+    "//components/policy/core/common",
     "//components/prefs",
     "//components/prefs:test_support",
     "//components/search",
@@ -233,6 +245,7 @@ source_set("unit_tests") {
     "//components/signin/public/identity_manager:test_support",
     "//components/sync:test_support",
     "//components/sync_device_info:test_support",
+    "//components/variations:test_support",
     "//components/visited_url_ranking/public:test_support",
     "//content/test:test_support",
     "//google_apis/common:test_support",
@@ -274,18 +287,16 @@ source_set("browser_tests") {
   testonly = true
   visibility = [ "//chrome/test:*" ]
   defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
-  sources = [ "new_tab_page_util_browsertest.cc" ]
+  sources = []
   deps = [
     ":impl",
     ":new_tab_page",
     "//chrome/browser",
     "//chrome/browser/launchpad",
     "//chrome/browser/optimization_guide",
-    "//chrome/browser/signin:signin_browser_test_base",
     "//chrome/browser/sync",
     "//chrome/test:test_support",
     "//chrome/test/base:chrome_test_scoped_utils",
-    "//components/variations/service",
     "//content/test:test_support",
     "//testing/gtest",
   ]

@@ -1,45 +1,55 @@
-// Copyright 2022 The Chromium Authors
+// Copyright 2026 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
-
-#include "chrome/browser/new_tab_page/new_tab_page_util.h"
 
 #include <memory>
 #include <string>
 
 #include "base/hash/hash.h"
 #include "base/test/metrics/histogram_tester.h"
-#include "base/time/time_override.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/launchpad/features.h"
 #include "chrome/browser/new_tab_page/modules/modules_constants.h"
+#include "chrome/browser/new_tab_page/new_tab_page_util.h"
 #include "chrome/browser/new_tab_page/prefs/ntp_pref_names.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
+#include "chrome/browser/personal_context/personal_context_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/signin/signin_browser_test_base.h"
+#include "chrome/browser/signin/chrome_signin_client_factory.h"
+#include "chrome/browser/signin/chrome_signin_client_test_util.h"
+#include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/common/pref_names.h"
-#include "chrome/test/base/platform_browser_test.h"
 #include "chrome/test/base/scoped_browser_locale.h"
+#include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/metrics/metrics_state_manager.h"
+#include "components/metrics/test/test_enabled_state_provider.h"
+#include "components/ntp_tiles/enterprise/enterprise_shortcuts_pref_names.h"
+#if !BUILDFLAG(IS_ANDROID)
+#include "components/ntp_tiles/enterprise/ntp_shortcuts_policy_handler.h"
+#endif
 #include "components/ntp_tiles/features.h"
 #include "components/ntp_tiles/tile_type.h"
 #include "components/optimization_guide/core/optimization_guide_logger.h"
-#include "components/policy/core/browser/browser_policy_connector.h"
-#include "components/policy/core/common/mock_configuration_policy_provider.h"
 #include "components/policy/core/common/policy_map.h"
+#include "components/policy/core/common/schema.h"
 #include "components/policy/policy_constants.h"
 #include "components/prefs/pref_service.h"
+#include "components/prefs/pref_value_map.h"
 #include "components/prefs/scoped_user_pref_update.h"
 #include "components/search/ntp_features.h"
 #include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/sync/test/test_sync_service.h"
+#include "components/sync_preferences/testing_pref_service_syncable.h"
+#include "components/variations/service/test_variations_service.h"
 #include "components/variations/service/variations_service.h"
-#include "components/variations/variations_switches.h"
-#include "content/public/test/browser_test.h"
+#include "content/public/test/browser_task_environment.h"
+#include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 
 namespace {
@@ -57,8 +67,9 @@ const char kSampleUserEmail[] = "user@gmail.com";
 // TODO(b:514161985): Enable on Android once enterprise shortcuts are
 // implemented there. Only used by the enterprise shortcuts tests below.
 #if !BUILDFLAG(IS_ANDROID)
-// Sets the NTPShortcuts policy to a single shortcut.
-void SetNtpShortcutsPolicy(policy::MockConfigurationPolicyProvider& provider,
+// Sets the managed pref the NTPShortcuts policy maps to, running the real
+// policy handler so the stored shape matches production.
+void SetNtpShortcutsPolicy(sync_preferences::TestingPrefServiceSyncable* prefs,
                            const std::string& name,
                            const std::string& url) {
   base::DictValue shortcut;
@@ -70,28 +81,98 @@ void SetNtpShortcutsPolicy(policy::MockConfigurationPolicyProvider& provider,
   policies.Set(policy::key::kNTPShortcuts, policy::POLICY_LEVEL_MANDATORY,
                policy::POLICY_SCOPE_USER, policy::POLICY_SOURCE_PLATFORM,
                base::Value(std::move(shortcuts)), nullptr);
-  provider.UpdateChromePolicy(policies);
+
+  policy::NTPShortcutsPolicyHandler handler(
+      policy::Schema::Wrap(policy::GetChromeSchemaData()));
+  PrefValueMap translated;
+  handler.ApplyPolicySettings(policies, &translated);
+  const base::Value* value = nullptr;
+  ASSERT_TRUE(translated.GetValue(
+      ntp_tiles::prefs::kEnterpriseShortcutsPolicyList, &value));
+  prefs->SetManagedPref(ntp_tiles::prefs::kEnterpriseShortcutsPolicyList,
+                        value->Clone());
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace
 
-class NewTabPageUtilBrowserTest : public SigninBrowserTestBase,
-                                  public testing::WithParamInterface<bool> {
+class NewTabPageUtilTest : public testing::Test,
+                           public testing::WithParamInterface<bool> {
  public:
-  void SetUp() override {
-    policy_provider_.SetDefaultReturns(
-        /*is_initialization_complete_return=*/true,
-        /*is_first_policy_load_complete_return=*/true);
-    policy::BrowserPolicyConnector::SetPolicyProviderForTesting(
-        &policy_provider_);
-    SigninBrowserTestBase::SetUp();
-  }
+  NewTabPageUtilTest()
+      : NewTabPageUtilTest(base::test::TaskEnvironment::TimeSource::DEFAULT) {}
+  explicit NewTabPageUtilTest(
+      base::test::TaskEnvironment::TimeSource time_source)
+      : task_environment_(time_source) {}
 
-  void SetUpOnMainThread() override {
-    SigninBrowserTestBase::SetUpOnMainThread();
+  void SetUp() override {
+    // LogModuleEnablement() records onto the logger singleton, whose
+    // command-line latch predates this test in a batched process.
+    OptimizationGuideLogger::GetInstance()
+        ->OverrideCommandLineFlagEnabledForTesting(true);
+
+    metrics_state_manager_ = metrics::MetricsStateManager::Create(
+        local_state(), &metrics_enabled_state_provider_,
+        /*backup_registry_key=*/std::wstring(),
+        /*user_data_dir=*/base::FilePath(),
+        metrics::StartupVisibility::kUnknown);
+    variations_service_ = std::make_unique<variations::TestVariationsService>(
+        local_state(), metrics_state_manager_.get());
+    TestingBrowserProcess::GetGlobal()->SetVariationsService(
+        variations_service_.get());
+
+    TestingProfile::Builder builder;
+    builder.AddTestingFactories(
+        IdentityTestEnvironmentProfileAdaptor::
+            GetIdentityTestEnvironmentFactoriesWithAppendedFactories(
+                {TestingProfile::TestingFactory{
+                     SyncServiceFactory::GetInstance(),
+                     base::BindRepeating(&CreateTestSyncService)},
+                 TestingProfile::TestingFactory{
+                     ChromeSigninClientFactory::GetInstance(),
+                     base::BindRepeating(&BuildChromeSigninClientWithURLLoader,
+                                         &test_url_loader_factory_)},
+                 TestingProfile::TestingFactory{
+                     PersonalContextServiceFactory::GetInstance(),
+                     PersonalContextServiceFactory::GetDefaultFactory()}}));
+    profile_ = builder.Build();
+    identity_test_env_adaptor_ =
+        std::make_unique<IdentityTestEnvironmentProfileAdaptor>(profile_.get());
+    identity_test_env()->SetTestURLLoaderFactory(&test_url_loader_factory_);
+
     if (GetParam()) {
       SetAccountsCookiesAndTokens({kSampleUserEmail});
+    }
+  }
+
+  void TearDown() override {
+    identity_test_env_adaptor_.reset();
+    profile_.reset();
+    TestingBrowserProcess::GetGlobal()->SetVariationsService(nullptr);
+    variations_service_.reset();
+    metrics_state_manager_.reset();
+    OptimizationGuideLogger::GetInstance()
+        ->OverrideCommandLineFlagEnabledForTesting(false);
+  }
+
+  Profile* GetProfile() { return profile_.get(); }
+
+  PrefService* local_state() {
+    return TestingBrowserProcess::GetGlobal()->local_state();
+  }
+
+  sync_preferences::TestingPrefServiceSyncable* prefs() {
+    return profile_->GetTestingPrefService();
+  }
+
+  void SetAccountsCookiesAndTokens(const std::vector<std::string>& emails) {
+    auto account_availability_options =
+        identity_test_env()
+            ->CreateAccountAvailabilityOptionsBuilder()
+            .WithCookie();
+    for (const auto& email : emails) {
+      identity_test_env()->MakeAccountAvailable(
+          account_availability_options.Build(email));
     }
   }
 
@@ -101,20 +182,8 @@ class NewTabPageUtilBrowserTest : public SigninBrowserTestBase,
         syncer::UserSelectableType::kHistory, history_sync_enabled);
   }
 
-  void SetUpCommandLine(base::CommandLine* cmd) override {
-    // Disable the field trial testing config as the tests in this file care
-    // about whether features are overridden or not.
-    cmd->AppendSwitch(variations::switches::kDisableFieldTrialTestingConfig);
-    cmd->AppendSwitch(optimization_guide::kDebugLoggingEnabledSwitch);
-  }
-
-  OptimizationGuideKeyedService* GetOptimizationGuideKeyedService() {
-    return OptimizationGuideKeyedServiceFactory::GetForProfile(GetProfile());
-  }
-
   void CheckInternalsLog(std::string_view message) {
-    auto* logger =
-        GetOptimizationGuideKeyedService()->GetOptimizationGuideLogger();
+    auto* logger = OptimizationGuideLogger::GetInstance();
     EXPECT_THAT(logger->recent_log_messages_,
                 testing::Contains(testing::Field(
                     &OptimizationGuideLogger::LogMessage::message,
@@ -122,30 +191,36 @@ class NewTabPageUtilBrowserTest : public SigninBrowserTestBase,
   }
 
   base::test::ScopedFeatureList& features() { return features_; }
-  policy::MockConfigurationPolicyProvider& policy_provider() {
-    return policy_provider_;
+
+  signin::IdentityTestEnvironment* identity_test_env() {
+    return identity_test_env_adaptor_->identity_test_env();
+  }
+
+  content::BrowserTaskEnvironment* task_environment() {
+    return &task_environment_;
   }
 
  private:
-  void OnWillCreateBrowserContextServices(
-      content::BrowserContext* context) override {
-    SigninBrowserTestBase::OnWillCreateBrowserContextServices(context);
-    SyncServiceFactory::GetInstance()->SetTestingFactory(
-        context, base::BindRepeating(&CreateTestSyncService));
-  }
-
   syncer::TestSyncService* GetTestSyncService() {
     return static_cast<syncer::TestSyncService*>(
         SyncServiceFactory::GetForProfile(GetProfile()));
   }
 
   base::test::ScopedFeatureList features_;
-  testing::NiceMock<policy::MockConfigurationPolicyProvider> policy_provider_;
+  content::BrowserTaskEnvironment task_environment_;
+  network::TestURLLoaderFactory test_url_loader_factory_;
+  metrics::TestEnabledStateProvider metrics_enabled_state_provider_{
+      /*consent=*/false, /*enabled=*/false};
+  std::unique_ptr<metrics::MetricsStateManager> metrics_state_manager_;
+  std::unique_ptr<variations::TestVariationsService> variations_service_;
+  std::unique_ptr<TestingProfile> profile_;
+  std::unique_ptr<IdentityTestEnvironmentProfileAdaptor>
+      identity_test_env_adaptor_;
 };
 
-class NewTabPageUtilEnableFlagBrowserTest : public NewTabPageUtilBrowserTest {
+class NewTabPageUtilEnableFlagTest : public NewTabPageUtilTest {
  public:
-  NewTabPageUtilEnableFlagBrowserTest() {
+  NewTabPageUtilEnableFlagTest() {
     features().InitWithFeatures(
         {launchpad::features::kLaunchpad, ntp_features::kNtpChromeCartModule,
          ntp_features::kNtpDriveModule, ntp_features::kNtpCalendarModule,
@@ -156,9 +231,9 @@ class NewTabPageUtilEnableFlagBrowserTest : public NewTabPageUtilBrowserTest {
   }
 };
 
-class NewTabPageUtilDisableFlagBrowserTest : public NewTabPageUtilBrowserTest {
+class NewTabPageUtilDisableFlagTest : public NewTabPageUtilTest {
  public:
-  NewTabPageUtilDisableFlagBrowserTest() {
+  NewTabPageUtilDisableFlagTest() {
     features().InitWithFeatures(
         {},
         {ntp_features::kNtpChromeCartModule, ntp_features::kNtpDriveModule,
@@ -169,10 +244,10 @@ class NewTabPageUtilDisableFlagBrowserTest : public NewTabPageUtilBrowserTest {
   }
 };
 
-class NewTabPageUtilWidgetPlatformParamsDisabledBrowserTest
-    : public NewTabPageUtilBrowserTest {
+class NewTabPageUtilWidgetPlatformParamsDisabledTest
+    : public NewTabPageUtilTest {
  public:
-  NewTabPageUtilWidgetPlatformParamsDisabledBrowserTest() {
+  NewTabPageUtilWidgetPlatformParamsDisabledTest() {
     features().InitWithFeaturesAndParameters(
         {{launchpad::features::kLaunchpad, {}},
          {ntp_features::kNtpWidgetPlatform,
@@ -182,7 +257,7 @@ class NewTabPageUtilWidgetPlatformParamsDisabledBrowserTest
   }
 };
 
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilBrowserTest, EnableCartByToT) {
+TEST_P(NewTabPageUtilTest, EnableCartByToT) {
   auto locale = std::make_unique<ScopedBrowserLocale>("en-US");
   g_browser_process->variations_service()->OverrideStoredPermanentCountry("us");
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
@@ -192,24 +267,23 @@ IN_PROC_BROWSER_TEST_P(NewTabPageUtilBrowserTest, EnableCartByToT) {
 #endif
 }
 
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilBrowserTest, DisableCartByToT) {
+TEST_P(NewTabPageUtilTest, DisableCartByToT) {
   auto locale = std::make_unique<ScopedBrowserLocale>("en-US");
   g_browser_process->variations_service()->OverrideStoredPermanentCountry("ca");
   EXPECT_FALSE(IsCartModuleEnabled());
 }
 
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilEnableFlagBrowserTest, EnableCartByFlag) {
+TEST_P(NewTabPageUtilEnableFlagTest, EnableCartByFlag) {
   EXPECT_TRUE(IsCartModuleEnabled());
 }
 
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilDisableFlagBrowserTest,
-                       DisableCartByFlag) {
+TEST_P(NewTabPageUtilDisableFlagTest, DisableCartByFlag) {
   auto locale = std::make_unique<ScopedBrowserLocale>("en-US");
   g_browser_process->variations_service()->OverrideStoredPermanentCountry("us");
   EXPECT_FALSE(IsCartModuleEnabled());
 }
 
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilBrowserTest, EnableDriveByToT) {
+TEST_P(NewTabPageUtilTest, EnableDriveByToT) {
   SetHistorySync(true);
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   EXPECT_EQ(
@@ -226,7 +300,7 @@ IN_PROC_BROWSER_TEST_P(NewTabPageUtilBrowserTest, EnableDriveByToT) {
 #endif
 }
 
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilBrowserTest, Drive_HistorySyncDisabled) {
+TEST_P(NewTabPageUtilTest, Drive_HistorySyncDisabled) {
   SetHistorySync(false);
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   EXPECT_FALSE(IsDriveModuleEnabledForProfile(/*is_managed_profile=*/true,
@@ -242,7 +316,7 @@ IN_PROC_BROWSER_TEST_P(NewTabPageUtilBrowserTest, Drive_HistorySyncDisabled) {
 #endif
 }
 
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilEnableFlagBrowserTest, EnableDriveByFlag) {
+TEST_P(NewTabPageUtilEnableFlagTest, EnableDriveByFlag) {
   EXPECT_EQ(
       IsDriveModuleEnabledForProfile(/*is_managed_profile=*/true, GetProfile()),
       GetParam());
@@ -251,15 +325,14 @@ IN_PROC_BROWSER_TEST_P(NewTabPageUtilEnableFlagBrowserTest, EnableDriveByFlag) {
                                 : " disabled: not signed in"));
 }
 
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilDisableFlagBrowserTest,
-                       DisableDriveByFlag) {
+TEST_P(NewTabPageUtilDisableFlagTest, DisableDriveByFlag) {
   EXPECT_FALSE(IsDriveModuleEnabledForProfile(/*is_managed_profile=*/true,
                                               GetProfile()));
   CheckInternalsLog(std::string(ntp_features::kNtpDriveModule.name) +
                     " disabled: feature flag forced off");
 }
 
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilEnableFlagBrowserTest, DriveIsNotManaged) {
+TEST_P(NewTabPageUtilEnableFlagTest, DriveIsNotManaged) {
   EXPECT_FALSE(IsDriveModuleEnabledForProfile(/*is_managed_profile=*/false,
                                               GetProfile()));
   CheckInternalsLog(std::string(ntp_features::kNtpDriveModule.name) +
@@ -267,14 +340,13 @@ IN_PROC_BROWSER_TEST_P(NewTabPageUtilEnableFlagBrowserTest, DriveIsNotManaged) {
                                 : " disabled: not signed in"));
 }
 
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilBrowserTest, DisableDriveWidgetByToT) {
+TEST_P(NewTabPageUtilTest, DisableDriveWidgetByToT) {
   EXPECT_FALSE(IsDriveWidgetEnabled());
   CheckInternalsLog(std::string(ntp_features::kNtpWidgetPlatform.name) +
                     " disabled: default feature flag value");
 }
 
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilEnableFlagBrowserTest,
-                       EnableDriveWidgetByFlag) {
+TEST_P(NewTabPageUtilEnableFlagTest, EnableDriveWidgetByFlag) {
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   EXPECT_TRUE(IsDriveWidgetEnabled());
   CheckInternalsLog(std::string(ntp_features::kNtpWidgetPlatform.name) +
@@ -287,15 +359,14 @@ IN_PROC_BROWSER_TEST_P(NewTabPageUtilEnableFlagBrowserTest,
 #endif
 }
 
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilDisableFlagBrowserTest,
-                       DisableDriveWidgetByFlag) {
+TEST_P(NewTabPageUtilDisableFlagTest, DisableDriveWidgetByFlag) {
   EXPECT_FALSE(IsDriveWidgetEnabled());
   CheckInternalsLog(std::string(ntp_features::kNtpWidgetPlatform.name) +
                     " disabled: feature flag forced off");
 }
 
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilWidgetPlatformParamsDisabledBrowserTest,
-                       DisableDriveWidgetWhenParamDisabled) {
+TEST_P(NewTabPageUtilWidgetPlatformParamsDisabledTest,
+       DisableDriveWidgetWhenParamDisabled) {
   EXPECT_FALSE(IsDriveWidgetEnabled());
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   CheckInternalsLog(
@@ -308,8 +379,7 @@ IN_PROC_BROWSER_TEST_P(NewTabPageUtilWidgetPlatformParamsDisabledBrowserTest,
 #endif
 }
 
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilEnableFlagBrowserTest,
-                       EnableGoogleCalendarByFlag) {
+TEST_P(NewTabPageUtilEnableFlagTest, EnableGoogleCalendarByFlag) {
   EXPECT_EQ(
       IsGoogleCalendarModuleEnabled(/*is_managed_profile=*/true, GetProfile()),
       GetParam());
@@ -318,8 +388,7 @@ IN_PROC_BROWSER_TEST_P(NewTabPageUtilEnableFlagBrowserTest,
                                 : " disabled: not signed in"));
 }
 
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilDisableFlagBrowserTest,
-                       DisableGoogleCalendarByFlag) {
+TEST_P(NewTabPageUtilDisableFlagTest, DisableGoogleCalendarByFlag) {
   EXPECT_FALSE(
       IsGoogleCalendarModuleEnabled(/*is_managed_profile=*/true, GetProfile()));
   CheckInternalsLog(std::string(ntp_features::kNtpCalendarModule.name) +
@@ -327,8 +396,7 @@ IN_PROC_BROWSER_TEST_P(NewTabPageUtilDisableFlagBrowserTest,
                                 : " disabled: not signed in"));
 }
 
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilEnableFlagBrowserTest,
-                       GoogleCalendarIsNotManaged) {
+TEST_P(NewTabPageUtilEnableFlagTest, GoogleCalendarIsNotManaged) {
   EXPECT_FALSE(IsGoogleCalendarModuleEnabled(/*is_managed_profile=*/false,
                                              GetProfile()));
   CheckInternalsLog(std::string(ntp_features::kNtpCalendarModule.name) +
@@ -336,7 +404,7 @@ IN_PROC_BROWSER_TEST_P(NewTabPageUtilEnableFlagBrowserTest,
                                 : " disabled: not signed in"));
 }
 
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilBrowserTest, DisableLaunchpadWidgetByToT) {
+TEST_P(NewTabPageUtilTest, DisableLaunchpadWidgetByToT) {
   EXPECT_FALSE(
       IsLaunchpadWidgetEnabled(/*is_managed_profile=*/false, GetProfile()));
   CheckInternalsLog(
@@ -347,8 +415,7 @@ IN_PROC_BROWSER_TEST_P(NewTabPageUtilBrowserTest, DisableLaunchpadWidgetByToT) {
                 " disabled: not signed in");
 }
 
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilEnableFlagBrowserTest,
-                       EnableLaunchpadWidgetByFlag) {
+TEST_P(NewTabPageUtilEnableFlagTest, EnableLaunchpadWidgetByFlag) {
   EXPECT_EQ(
       IsLaunchpadWidgetEnabled(/*is_managed_profile=*/false, GetProfile()),
       GetParam());
@@ -360,8 +427,7 @@ IN_PROC_BROWSER_TEST_P(NewTabPageUtilEnableFlagBrowserTest,
                 " disabled: not signed in");
 }
 
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilDisableFlagBrowserTest,
-                       DisableLaunchpadWidgetByFlag) {
+TEST_P(NewTabPageUtilDisableFlagTest, DisableLaunchpadWidgetByFlag) {
   EXPECT_FALSE(
       IsLaunchpadWidgetEnabled(/*is_managed_profile=*/false, GetProfile()));
   CheckInternalsLog(
@@ -372,8 +438,8 @@ IN_PROC_BROWSER_TEST_P(NewTabPageUtilDisableFlagBrowserTest,
                 " disabled: not signed in");
 }
 
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilWidgetPlatformParamsDisabledBrowserTest,
-                       DisableLaunchpadWidgetWhenParamDisabled) {
+TEST_P(NewTabPageUtilWidgetPlatformParamsDisabledTest,
+       DisableLaunchpadWidgetWhenParamDisabled) {
   EXPECT_FALSE(
       IsLaunchpadWidgetEnabled(/*is_managed_profile=*/false, GetProfile()));
   CheckInternalsLog(
@@ -381,8 +447,7 @@ IN_PROC_BROWSER_TEST_P(NewTabPageUtilWidgetPlatformParamsDisabledBrowserTest,
       (GetParam() ? " disabled: param disabled" : " disabled: not signed in"));
 }
 
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilEnableFlagBrowserTest,
-                       LaunchpadWidgetIsManaged) {
+TEST_P(NewTabPageUtilEnableFlagTest, LaunchpadWidgetIsManaged) {
   EXPECT_FALSE(
       IsLaunchpadWidgetEnabled(/*is_managed_profile=*/true, GetProfile()));
   CheckInternalsLog(
@@ -393,33 +458,24 @@ IN_PROC_BROWSER_TEST_P(NewTabPageUtilEnableFlagBrowserTest,
 // TODO(b:502297163): Enable on Android once the NTPSharepointCardVisible
 // policy is supported there. The policy is not generated for Android.
 #if !BUILDFLAG(IS_ANDROID)
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilEnableFlagBrowserTest,
-                       EnableMicrosoftFilesByFlag) {
-  policy::PolicyMap policies;
-  policies.Set(policy::key::kNTPSharepointCardVisible,
-               policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_USER,
-               policy::POLICY_SOURCE_PLATFORM, base::Value(true), nullptr);
-  policy_provider().UpdateChromePolicy(policies);
+TEST_P(NewTabPageUtilEnableFlagTest, EnableMicrosoftFilesByFlag) {
+  prefs()->SetManagedPref(prefs::kNtpSharepointModuleVisible,
+                          base::Value(true));
   EXPECT_TRUE(IsMicrosoftFilesModuleEnabledForProfile(GetProfile()));
   CheckInternalsLog(std::string(ntp_features::kNtpSharepointModule.name) +
                     " enabled: feature flag forced on");
 }
 
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilDisableFlagBrowserTest,
-                       DisableMicrosoftFilesByFlag) {
-  policy::PolicyMap policies;
-  policies.Set(policy::key::kNTPSharepointCardVisible,
-               policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_USER,
-               policy::POLICY_SOURCE_PLATFORM, base::Value(true), nullptr);
-  policy_provider().UpdateChromePolicy(policies);
+TEST_P(NewTabPageUtilDisableFlagTest, DisableMicrosoftFilesByFlag) {
+  prefs()->SetManagedPref(prefs::kNtpSharepointModuleVisible,
+                          base::Value(true));
   EXPECT_FALSE(IsMicrosoftFilesModuleEnabledForProfile(GetProfile()));
   CheckInternalsLog(std::string(ntp_features::kNtpSharepointModule.name) +
                     " disabled: feature flag forced off");
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilEnableFlagBrowserTest,
-                       MicrosoftFilesPolicyDisabled) {
+TEST_P(NewTabPageUtilEnableFlagTest, MicrosoftFilesPolicyDisabled) {
   EXPECT_FALSE(IsMicrosoftFilesModuleEnabledForProfile(GetProfile()));
   CheckInternalsLog(std::string(ntp_features::kNtpSharepointModule.name) +
                     " disabled: disabled by policy");
@@ -428,33 +484,22 @@ IN_PROC_BROWSER_TEST_P(NewTabPageUtilEnableFlagBrowserTest,
 // TODO(b:502297163): Enable on Android once the NTPOutlookCardVisible policy
 // is supported there. The policy is not generated for Android.
 #if !BUILDFLAG(IS_ANDROID)
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilEnableFlagBrowserTest,
-                       EnableOutlookCalendarByFlag) {
-  policy::PolicyMap policies;
-  policies.Set(policy::key::kNTPOutlookCardVisible,
-               policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_USER,
-               policy::POLICY_SOURCE_PLATFORM, base::Value(true), nullptr);
-  policy_provider().UpdateChromePolicy(policies);
+TEST_P(NewTabPageUtilEnableFlagTest, EnableOutlookCalendarByFlag) {
+  prefs()->SetManagedPref(prefs::kNtpOutlookModuleVisible, base::Value(true));
   EXPECT_TRUE(IsOutlookCalendarModuleEnabledForProfile(GetProfile()));
   CheckInternalsLog(std::string(ntp_features::kNtpOutlookCalendarModule.name) +
                     " enabled: feature flag forced on");
 }
 
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilDisableFlagBrowserTest,
-                       DisableOutlookCalendarByFlag) {
-  policy::PolicyMap policies;
-  policies.Set(policy::key::kNTPOutlookCardVisible,
-               policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_USER,
-               policy::POLICY_SOURCE_PLATFORM, base::Value(true), nullptr);
-  policy_provider().UpdateChromePolicy(policies);
+TEST_P(NewTabPageUtilDisableFlagTest, DisableOutlookCalendarByFlag) {
+  prefs()->SetManagedPref(prefs::kNtpOutlookModuleVisible, base::Value(true));
   EXPECT_FALSE(IsOutlookCalendarModuleEnabledForProfile(GetProfile()));
   CheckInternalsLog(std::string(ntp_features::kNtpOutlookCalendarModule.name) +
                     " disabled: feature flag forced off");
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilEnableFlagBrowserTest,
-                       OutlookCalendarPolicyDisabled) {
+TEST_P(NewTabPageUtilEnableFlagTest, OutlookCalendarPolicyDisabled) {
   EXPECT_FALSE(IsOutlookCalendarModuleEnabledForProfile(GetProfile()));
   CheckInternalsLog(std::string(ntp_features::kNtpOutlookCalendarModule.name) +
                     " disabled: disabled by policy");
@@ -464,20 +509,19 @@ IN_PROC_BROWSER_TEST_P(NewTabPageUtilEnableFlagBrowserTest,
 // implemented there. The implementation is compiled out on Android and
 // `IsEnterpriseShortcutsEnabled()` always returns false.
 #if !BUILDFLAG(IS_ANDROID)
-class NewTabPageUtilTileTypesEnterpriseShortcutsBrowserTest
-    : public NewTabPageUtilBrowserTest {
+class NewTabPageUtilTileTypesEnterpriseShortcutsTest
+    : public NewTabPageUtilTest {
  public:
-  NewTabPageUtilTileTypesEnterpriseShortcutsBrowserTest() = default;
+  NewTabPageUtilTileTypesEnterpriseShortcutsTest() = default;
 };
 
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilTileTypesEnterpriseShortcutsBrowserTest,
-                       GetEnabledTileTypes) {
+TEST_P(NewTabPageUtilTileTypesEnterpriseShortcutsTest, GetEnabledTileTypes) {
   // By default, personal shortcuts are visible (Custom Links).
   EXPECT_EQ(GetEnabledTileTypes(GetProfile()),
             std::set<ntp_tiles::TileType>({ntp_tiles::TileType::kCustomLinks}));
 
   // Set enterprise shortcuts policy.
-  SetNtpShortcutsPolicy(policy_provider(), "work name", "https://work.com/");
+  SetNtpShortcutsPolicy(prefs(), "work name", "https://work.com/");
 
   // If enterprise shortcuts are also visible, both should be enabled.
   GetProfile()->GetPrefs()->SetBoolean(
@@ -496,18 +540,18 @@ IN_PROC_BROWSER_TEST_P(NewTabPageUtilTileTypesEnterpriseShortcutsBrowserTest,
                 {ntp_tiles::TileType::kEnterpriseShortcuts}));
 
   // Remove enterprise shortcuts policy, personal shortcuts should be visible.
-  policy_provider().UpdateChromePolicy(policy::PolicyMap());
+  prefs()->RemoveManagedPref(ntp_tiles::prefs::kEnterpriseShortcutsPolicyList);
   EXPECT_EQ(GetEnabledTileTypes(GetProfile()),
             std::set<ntp_tiles::TileType>({ntp_tiles::TileType::kCustomLinks}));
 }
 
 INSTANTIATE_TEST_SUITE_P(All,
-                         NewTabPageUtilTileTypesEnterpriseShortcutsBrowserTest,
+                         NewTabPageUtilTileTypesEnterpriseShortcutsTest,
                          testing::Bool());
 #endif  // !BUILDFLAG(IS_ANDROID)
 
-class NewTabPageUtilFeatureOptimizationModuleRemovalTest :
-  public NewTabPageUtilBrowserTest {
+class NewTabPageUtilFeatureOptimizationModuleRemovalTest
+    : public NewTabPageUtilTest {
  public:
   NewTabPageUtilFeatureOptimizationModuleRemovalTest() {
     features().InitWithFeatures(
@@ -515,9 +559,8 @@ class NewTabPageUtilFeatureOptimizationModuleRemovalTest :
   }
 };
 
-IN_PROC_BROWSER_TEST_P(
-    NewTabPageUtilFeatureOptimizationModuleRemovalTest,
-    DisableModuleAutoRemoval) {
+TEST_P(NewTabPageUtilFeatureOptimizationModuleRemovalTest,
+       DisableModuleAutoRemoval) {
   // Arrange.
   const std::string module_id = ntp_modules::kGoogleCalendarModuleId;
 
@@ -534,8 +577,8 @@ IN_PROC_BROWSER_TEST_P(
   EXPECT_TRUE(actual_value);
 }
 
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilFeatureOptimizationModuleRemovalTest,
-                       DisableModuleListAutoRemoval) {
+TEST_P(NewTabPageUtilFeatureOptimizationModuleRemovalTest,
+       DisableModuleListAutoRemoval) {
   // Arrange.
   const std::vector<std::string> module_ids = {
       ntp_modules::kGoogleCalendarModuleId,
@@ -554,19 +597,13 @@ IN_PROC_BROWSER_TEST_P(NewTabPageUtilFeatureOptimizationModuleRemovalTest,
   }
 }
 
-class NewTabPageUtilStalenessUpdateBrowserTest
-    : public NewTabPageUtilBrowserTest {
+class NewTabPageUtilStalenessUpdateTest : public NewTabPageUtilTest {
  public:
-  void SetUpOnMainThread() override {
-    NewTabPageUtilBrowserTest::SetUpOnMainThread();
-    current_time_ = Time::Now();
-    time_override_ = std::make_unique<base::subtle::ScopedTimeClockOverrides>(
-        &NewTabPageUtilStalenessUpdateBrowserTest::Now, nullptr, nullptr);
-  }
-
-  void TearDownOnMainThread() override {
-    time_override_.reset();
-    NewTabPageUtilBrowserTest::TearDownOnMainThread();
+  // MOCK_TIME installs its clock overrides before any ThreadPool thread
+  // exists, unlike a ScopedTimeClockOverrides created in SetUp(), which races
+  // with running threads under TSan.
+  NewTabPageUtilStalenessUpdateTest()
+      : NewTabPageUtilTest(base::test::TaskEnvironment::TimeSource::MOCK_TIME) {
   }
 
   void InitMockPrefs() {
@@ -592,26 +629,24 @@ class NewTabPageUtilStalenessUpdateBrowserTest
   }
 
   // Advances the mock clock by the given time delta.
-  void FastForwardBy(TimeDelta time_delta) { current_time_ += time_delta; }
+  void FastForwardBy(TimeDelta time_delta) {
+    task_environment()->AdvanceClock(time_delta);
+  }
 
   std::vector<std::string> GetModules() { return loaded_modules; }
 
-  static Time Now() { return current_time_; }
+  static Time Now() { return Time::Now(); }
 
  protected:
   base::HistogramTester histogram_tester_;
 
  private:
-  static Time current_time_;
   std::vector<std::string> loaded_modules;
-  std::unique_ptr<base::subtle::ScopedTimeClockOverrides> time_override_;
 };
 
-Time NewTabPageUtilStalenessUpdateBrowserTest::current_time_;
-
 // Parameterized to test for null timestamp and non-null timestamp.
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilStalenessUpdateBrowserTest,
-                       ShouldUpdateModuleStalenessWithNullTimestamp) {
+TEST_P(NewTabPageUtilStalenessUpdateTest,
+       ShouldUpdateModuleStalenessWithNullTimestamp) {
   // Arrange
   InitMockPrefs();
   InitMockModules();
@@ -655,8 +690,8 @@ IN_PROC_BROWSER_TEST_P(NewTabPageUtilStalenessUpdateBrowserTest,
 }
 
 // Parameterized to test for above and below the staleness update threshold.
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilStalenessUpdateBrowserTest,
-                       ShouldUpdateModuleStalenessWithThreshold) {
+TEST_P(NewTabPageUtilStalenessUpdateTest,
+       ShouldUpdateModuleStalenessWithThreshold) {
   // Arrange.
   InitMockPrefs();
   InitMockModules();
@@ -699,8 +734,8 @@ IN_PROC_BROWSER_TEST_P(NewTabPageUtilStalenessUpdateBrowserTest,
 }
 
 // Parameterized to test for force disabled all modules and not.
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilStalenessUpdateBrowserTest,
-                       ShouldUpdateModuleStalenessWithForceDisableAllModules) {
+TEST_P(NewTabPageUtilStalenessUpdateTest,
+       ShouldUpdateModuleStalenessWithForceDisableAllModules) {
   // Arrange.
   InitMockPrefs();
   InitMockModules();
@@ -746,8 +781,8 @@ IN_PROC_BROWSER_TEST_P(NewTabPageUtilStalenessUpdateBrowserTest,
 }
 
 // Parameterized to test for force disabled on a single module.
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilStalenessUpdateBrowserTest,
-                       ShouldUpdateModuleStalenessWithForceDisableOneModule) {
+TEST_P(NewTabPageUtilStalenessUpdateTest,
+       ShouldUpdateModuleStalenessWithForceDisableOneModule) {
   // Arrange.
   InitMockPrefs();
   InitMockModules();
@@ -804,18 +839,14 @@ IN_PROC_BROWSER_TEST_P(NewTabPageUtilStalenessUpdateBrowserTest,
 // supported there. The policy is not generated for Android.
 #if !BUILDFLAG(IS_ANDROID)
 // Parameterized to test for modules with managed preferences.
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilStalenessUpdateBrowserTest,
-                       ShouldUpdateModuleStalenessWithManagedPreference) {
+TEST_P(NewTabPageUtilStalenessUpdateTest,
+       ShouldUpdateModuleStalenessWithManagedPreference) {
   // Arrange.
   InitMockPrefs();
   InitMockModules();
   const bool is_managed_preference = GetParam();
   if (is_managed_preference) {
-    policy::PolicyMap policies;
-    policies.Set(policy::key::kNTPCardsVisible, policy::POLICY_LEVEL_MANDATORY,
-                 policy::POLICY_SCOPE_USER, policy::POLICY_SOURCE_PLATFORM,
-                 base::Value(true), nullptr);
-    policy_provider().UpdateChromePolicy(policies);
+    prefs()->SetManagedPref(prefs::kNtpModulesVisible, base::Value(true));
   }
 
   const TimeDelta staleness_threshold =
@@ -846,8 +877,7 @@ IN_PROC_BROWSER_TEST_P(NewTabPageUtilStalenessUpdateBrowserTest,
 
 // Parameterized to test for logging the module staleness count metric.
 // In either case, the module staleness count is always logged.
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilStalenessUpdateBrowserTest,
-                       ShouldLogModuleStalenessCountMetric) {
+TEST_P(NewTabPageUtilStalenessUpdateTest, ShouldLogModuleStalenessCountMetric) {
   // Arrange.
   InitMockPrefs();
   InitMockModules();
@@ -888,8 +918,8 @@ IN_PROC_BROWSER_TEST_P(NewTabPageUtilStalenessUpdateBrowserTest,
       outlook_calendar_staleness_count, 1);
 }
 
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilStalenessUpdateBrowserTest,
-                       ShouldUpdateShortcutsStalenessWithNullTimestamp) {
+TEST_P(NewTabPageUtilStalenessUpdateTest,
+       ShouldUpdateShortcutsStalenessWithNullTimestamp) {
   InitMockShortcutsPrefs();
   const bool is_null_timestamp = GetParam();
   if (is_null_timestamp) {
@@ -913,8 +943,8 @@ IN_PROC_BROWSER_TEST_P(NewTabPageUtilStalenessUpdateBrowserTest,
   EXPECT_EQ(updated_count, is_null_timestamp ? 0 : 1);
 }
 
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilStalenessUpdateBrowserTest,
-                       ShouldUpdateShortcutsStalenessWithThreshold) {
+TEST_P(NewTabPageUtilStalenessUpdateTest,
+       ShouldUpdateShortcutsStalenessWithThreshold) {
   InitMockShortcutsPrefs();
   const bool is_above_update_threshold = GetParam();
 
@@ -943,8 +973,8 @@ IN_PROC_BROWSER_TEST_P(NewTabPageUtilStalenessUpdateBrowserTest,
       is_above_update_threshold ? 1 : 0);
 }
 
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilStalenessUpdateBrowserTest,
-                       ShouldUpdateShortcutsStalenessWithAutoRemovalDisabled) {
+TEST_P(NewTabPageUtilStalenessUpdateTest,
+       ShouldUpdateShortcutsStalenessWithAutoRemovalDisabled) {
   InitMockShortcutsPrefs();
   const bool is_auto_removal_disabled = GetParam();
   GetProfile()->GetPrefs()->SetBoolean(
@@ -973,8 +1003,8 @@ IN_PROC_BROWSER_TEST_P(NewTabPageUtilStalenessUpdateBrowserTest,
       is_auto_removal_disabled ? 1 : 0);
 }
 
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilStalenessUpdateBrowserTest,
-                       ShouldUpdateShortcutsStalenessWithShortcutsHidden) {
+TEST_P(NewTabPageUtilStalenessUpdateTest,
+       ShouldUpdateShortcutsStalenessWithShortcutsHidden) {
   InitMockShortcutsPrefs();
   const bool are_shortcuts_hidden = GetParam();
   GetProfile()->GetPrefs()->SetBoolean(ntp_prefs::kNtpShortcutsVisible,
@@ -1007,13 +1037,13 @@ IN_PROC_BROWSER_TEST_P(NewTabPageUtilStalenessUpdateBrowserTest,
 // `IsEnterpriseShortcutsEnabled()` always returns false.
 #if !BUILDFLAG(IS_ANDROID)
 // Parameterized to test for shortcuts with managed preference.
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilStalenessUpdateBrowserTest,
-                       ShouldUpdateShortcutsStalenessWithManagedPreference) {
+TEST_P(NewTabPageUtilStalenessUpdateTest,
+       ShouldUpdateShortcutsStalenessWithManagedPreference) {
   // Arrange.
   InitMockShortcutsPrefs();
   const bool is_managed_preference = GetParam();
   if (is_managed_preference) {
-    SetNtpShortcutsPolicy(policy_provider(), "work name", "https://work.com/");
+    SetNtpShortcutsPolicy(prefs(), "work name", "https://work.com/");
     GetProfile()->GetPrefs()->SetBoolean(
         ntp_prefs::kNtpEnterpriseShortcutsVisible, true);
   }
@@ -1035,8 +1065,8 @@ IN_PROC_BROWSER_TEST_P(NewTabPageUtilStalenessUpdateBrowserTest,
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 // Parameterized to test for logging the shortcuts staleness count metric.
-IN_PROC_BROWSER_TEST_P(NewTabPageUtilStalenessUpdateBrowserTest,
-                       ShouldLogShortcutsStalenessCountMetric) {
+TEST_P(NewTabPageUtilStalenessUpdateTest,
+       ShouldLogShortcutsStalenessCountMetric) {
   // Arrange.
   InitMockShortcutsPrefs();
   const bool is_above_staleness_count = GetParam();
@@ -1064,18 +1094,14 @@ IN_PROC_BROWSER_TEST_P(NewTabPageUtilStalenessUpdateBrowserTest,
       1);
 }
 
-INSTANTIATE_TEST_SUITE_P(All, NewTabPageUtilBrowserTest, testing::Bool());
+INSTANTIATE_TEST_SUITE_P(All, NewTabPageUtilTest, testing::Bool());
+
+INSTANTIATE_TEST_SUITE_P(All, NewTabPageUtilEnableFlagTest, testing::Bool());
+
+INSTANTIATE_TEST_SUITE_P(All, NewTabPageUtilDisableFlagTest, testing::Bool());
 
 INSTANTIATE_TEST_SUITE_P(All,
-                         NewTabPageUtilEnableFlagBrowserTest,
-                         testing::Bool());
-
-INSTANTIATE_TEST_SUITE_P(All,
-                         NewTabPageUtilDisableFlagBrowserTest,
-                         testing::Bool());
-
-INSTANTIATE_TEST_SUITE_P(All,
-                         NewTabPageUtilWidgetPlatformParamsDisabledBrowserTest,
+                         NewTabPageUtilWidgetPlatformParamsDisabledTest,
                          testing::Bool());
 
 INSTANTIATE_TEST_SUITE_P(All,
@@ -1083,5 +1109,5 @@ INSTANTIATE_TEST_SUITE_P(All,
                          testing::Bool());
 
 INSTANTIATE_TEST_SUITE_P(All,
-                         NewTabPageUtilStalenessUpdateBrowserTest,
+                         NewTabPageUtilStalenessUpdateTest,
                          testing::Bool());

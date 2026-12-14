@@ -71,6 +71,11 @@ class OptimizationGuideLogger {
   // Whether debug logs should allowed to be recorded.
   bool ShouldEnableDebugLogs() const;
 
+  // The command-line check is latched at construction and the singleton
+  // outlives any single test, so batched tests toggle recording directly.
+  // Disabling also drops messages recorded so far.
+  void OverrideCommandLineFlagEnabledForTesting(bool enabled);
+
   base::WeakPtr<OptimizationGuideLogger> GetWeakPtr() {
     return weak_ptr_factory_.GetWeakPtr();
   }
@@ -106,7 +111,7 @@ class OptimizationGuideLogger {
 
  private:
   friend class optimization_guide::ModelExecutionInternalsPageBrowserTest;
-  friend class NewTabPageUtilBrowserTest;
+  friend class NewTabPageUtilTest;
 
   struct LogMessage {
     LogMessage(base::Time event_time,
