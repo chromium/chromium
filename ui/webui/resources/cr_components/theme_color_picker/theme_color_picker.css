@@ -38,6 +38,13 @@ cr-grid {
   width: 20px;
 }
 
+/* Hosts set --cr-theme-color-picker-custom-color-background instead, since
+ * this overrides --cr-theme-color-swatch-background set on the picker. */
+#customColor {
+  --cr-theme-color-swatch-background:
+      var(--cr-theme-color-picker-custom-color-background, transparent);
+}
+
 managed-dialog {
   --cr-dialog-width: min(calc(100% - 32px), 512px);
 }
