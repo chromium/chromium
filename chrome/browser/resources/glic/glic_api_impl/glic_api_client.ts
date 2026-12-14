@@ -822,8 +822,15 @@ export class GlicBrowserHostImpl implements GlicBrowserHost,
   }
 
   async sendTabToSelf?(request: SendTabToSelfRequest): Promise<void> {
-    const {errorReason} = await this.handler.sendTabToSelf(
-        sendTabToSelfRequestFromClient(request));
+    // Invalid non-empty GURL closes the Mojo pipe; map to '' so C++ returns
+    // kInvalidUrl.
+    const {errorReason} =
+        await this.handler.sendTabToSelf(sendTabToSelfRequestFromClient({
+          ...request,
+          url: request.url !== undefined && !URL.canParse(request.url) ?
+              '' :
+              request.url,
+        }));
     if (errorReason !== null) {
       throw new ErrorWithReasonImpl('sendTabToSelf', errorReason.valueOf());
     }

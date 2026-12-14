@@ -63,11 +63,6 @@ export type ConversionErrata = Record<Dir, Record<string, string[]>>;
 export const CONVERSION_ERRATA: ConversionErrata = {
   toClient: {},
   fromClient: {
-    // Validates `url` with `URL.canParse()` and maps invalid URLs to `''` so
-    // Mojo `GURL` deserialization doesn't close the pipe. Remove by changing
-    // `SendTabToSelfRequest.url` to `string?` in `glic.mojom` and validating
-    // with `GURL` in C++.
-    'SendTabToSelfRequest': ['url'],
     // `screenshot_compression_quality` has no `= kMedium` default in
     // `glic.mojom`, and the hand-written helper treats `0` as falsy and maps
     // `undefined` to a non-null struct. Remove by adding the mojom default,

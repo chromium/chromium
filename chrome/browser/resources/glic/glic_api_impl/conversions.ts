@@ -26,7 +26,6 @@ import type {                                                                //
              ScreenshotCollectionOptions as ScreenshotCollectionOptionsMojo, //
              ScriptToolRejection as ScriptToolRejectionMojo,                 //
              ScriptToolRejectionDocument as ScriptToolRejectionDocumentMojo, //
-             SendTabToSelfRequest as SendTabToSelfRequestMojo,               //
              TabContextOptions as TabContextOptionsMojo,                     //
              TabContextResult as TabContextResultMojo,                       //
              TabData as TabDataMojo,                                         //
@@ -51,7 +50,6 @@ import type {                                                   //
              PinCandidate,                                      //
              ScreenshotCollectionOptions,                       //
              ScriptToolRejection,                               //
-             SendTabToSelfRequest,                              //
              TabContextOptions,                                 //
              TabContextResult,                                  //
              TabData,                                           //
@@ -76,7 +74,6 @@ import {                                      //
   pendingCapturedRegionToClient,              //
   screenshotCollectionOptionsFromClientBase,  //
   screenshotToClient,                         //
-  sendTabToSelfRequestFromClientBase,         //
   tabContextOptionsFromClientBase,            //
   tabContextResultToClientBase,               //
   tabDataToClientBase,                        //
@@ -90,7 +87,6 @@ import {                        //
   idFromClient,                 //
   idToClient,                   //
   optionalToClient,             //
-  urlFromClient,                //
 } from './conversion_helpers.js';
 import type {RgbaImage} from './image_utils.js';
 import {rgbaImageToBlob} from './image_utils.js';
@@ -100,16 +96,6 @@ export * from '../struct_conversions.js';
 
 // Thin wrappers around generated `*Base` converters (corresponding entries are
 // listed in `CONVERSION_ERRATA` in `generate_impl/gen_struct_conversions.ts`).
-
-export function sendTabToSelfRequestFromClient(request: SendTabToSelfRequest):
-    SendTabToSelfRequestMojo {
-  return {
-    ...sendTabToSelfRequestFromClientBase(request),
-    url: request.url !== undefined ?
-        (URL.canParse(request.url) ? urlFromClient(request.url) : '') :
-        null,
-  };
-}
 
 export function tabDataToClient(tabData: TabDataMojo): TabData;
 export function tabDataToClient(tabData: TabDataMojo|null): TabData|undefined;
