@@ -39,6 +39,7 @@
 #include "chromeos/ash/components/network/network_type_pattern.h"
 #include "chromeos/ash/components/network/network_util.h"
 #include "chromeos/ash/components/network/onc/onc_translation_tables.h"
+#include "chromeos/ash/components/network/onc/onc_translator.h"
 #include "chromeos/ash/components/network/policy_util.h"
 #include "chromeos/ash/components/network/prohibited_technologies_handler.h"
 #include "chromeos/ash/components/network/proxy/ui_proxy_config_service.h"
@@ -46,6 +47,7 @@
 #include "chromeos/ash/components/network/text_message_suppression_state.h"
 #include "chromeos/ash/components/sync_wifi/network_eligibility_checker.h"
 #include "chromeos/ash/components/system/statistics_provider.h"
+#include "chromeos/components/onc/onc_signature.h"
 #include "chromeos/components/onc/onc_utils.h"
 #include "chromeos/services/network_config/public/cpp/cros_network_config_util.h"
 #include "chromeos/services/network_config/public/mojom/cros_network_config.mojom.h"
@@ -1126,6 +1128,82 @@ std::vector<std::string> MojoApnTypesToOnc(
   }
 
   return apn_types_result;
+}
+
+bool HasFakeCredentialPassword(const mojom::ApnProperties& apn) {
+  return apn.password == policy_util::kFakeCredential;
+}
+
+void MaskApnPassword(mojom::ApnProperties* apn) {
+  if (apn && apn->password.has_value() && !apn->password->empty()) {
+    apn->password = policy_util::kFakeCredential;
+  }
+}
+
+bool IsNetworkSimActiveOnDevice(const NetworkState& network,
+                                const base::DictValue& device_properties) {
+  if (network.iccid().empty()) {
+    return false;
+  }
+  const base::ListValue* sim_slot_infos_list =
+      device_properties.FindList(shill::kSIMSlotInfoProperty);
+  if (sim_slot_infos_list && !sim_slot_infos_list->empty()) {
+    std::vector<CellularSIMSlotInfo> sim_slot_infos;
+    if (!network_util::ParseCellularSIMSlotInfo(*sim_slot_infos_list,
+                                                &sim_slot_infos)) {
+      return false;
+    }
+    return std::ranges::any_of(sim_slot_infos, [&](const auto& slot) {
+      return slot.primary && slot.iccid == network.iccid();
+    });
+  }
+
+  // Fallback for single-pSIM devices that do not report `SIMSlotInfo`
+  // (matching `DeviceState::GetSimSlotInfos()`).
+  return device_properties.FindStr(shill::kIccidProperty) == network.iccid();
+}
+
+bool OptionalStringEqual(const std::optional<std::string>& a,
+                         const std::optional<std::string>& b) {
+  return a.value_or(std::string()) == b.value_or(std::string());
+}
+
+// Resolves a masked MODB APN password sent back over Mojo (e.g. from the APN
+// selection dialog) against Shill's unmasked Cellular.APNList.
+std::optional<std::string> ResolveModbApnPassword(
+    const base::ListValue& apn_list,
+    const mojom::ApnProperties& requested_apn) {
+  if (requested_apn.source != mojom::ApnSource::kModb) {
+    return std::nullopt;
+  }
+  for (const base::Value& entry : apn_list) {
+    if (!entry.is_dict()) {
+      continue;
+    }
+    base::DictValue onc_apn = onc::TranslateShillServiceToONCPart(
+        entry.GetDict(), ::onc::ONC_SOURCE_NONE,
+        &chromeos::onc::kCellularApnSignature, /*network_state=*/nullptr);
+    if (!onc_apn.FindStr(::onc::cellular_apn::kAccessPointName)) {
+      continue;
+    }
+    mojom::ApnPropertiesPtr candidate =
+        GetApnProperties(onc_apn, /*is_apn_revamp_enabled=*/true);
+    if (candidate->source == mojom::ApnSource::kModb &&
+        candidate->access_point_name == requested_apn.access_point_name &&
+        OptionalStringEqual(candidate->username, requested_apn.username) &&
+        OptionalStringEqual(candidate->name, requested_apn.name) &&
+        OptionalStringEqual(candidate->localized_name,
+                            requested_apn.localized_name) &&
+        OptionalStringEqual(candidate->language, requested_apn.language) &&
+        OptionalStringEqual(candidate->attach, requested_apn.attach) &&
+        candidate->authentication == requested_apn.authentication &&
+        candidate->ip_type == requested_apn.ip_type &&
+        candidate->apn_types == requested_apn.apn_types &&
+        candidate->password.has_value() && !candidate->password->empty()) {
+      return candidate->password;
+    }
+  }
+  return std::nullopt;
 }
 
 bool DoesDefaultApnExist(const base::ListValue& apns) {
@@ -2979,6 +3057,9 @@ std::vector<mojom::ApnPropertiesPtr> CrosNetworkConfig::GetCustomApnList(
 
     mojom::ApnPropertiesPtr mojo_apn =
         GetApnProperties(apn.GetDict(), /*is_apn_revamp_enabled=*/true);
+    // `NetworkMetadataStore` stores unmasked APN prefs, so mask passwords
+    // before returning them over Mojo.
+    MaskApnPassword(mojo_apn.get());
     mojo_apn->state = OncApnStateTypeToMojo(base::OptionalToPtr(
         GetString(&apn.GetDict(), ::onc::cellular_apn::kState)));
 
@@ -3338,6 +3419,13 @@ void CrosNetworkConfig::CreateCustomApn(const std::string& network_guid,
     return;
   }
 
+  if (HasFakeCredentialPassword(*apn)) {
+    NET_LOG(ERROR) << "CreateCustomApn: Refusing to store fake credential "
+                   << "placeholder for network: " << network_guid << ".";
+    std::move(callback).Run(/*success=*/false);
+    return;
+  }
+
   std::optional<base::ListValue> new_apn_list =
       CopyExistingAndPrependNewApn(network_guid, apn,
                                    /*enable_exclusively=*/false);
@@ -3377,6 +3465,83 @@ void CrosNetworkConfig::CreateCustomApn(const std::string& network_guid,
 }
 
 void CrosNetworkConfig::CreateExclusivelyEnabledCustomApn(
+    const std::string& network_guid,
+    mojom::ApnPropertiesPtr apn,
+    CreateExclusivelyEnabledCustomApnCallback callback) {
+  const NetworkState* network =
+      network_state_handler_->GetNetworkStateFromGuid(network_guid);
+  if (!network || network->profile_path().empty()) {
+    NET_LOG(ERROR) << "CreateExclusivelyEnabledCustomApn: Called with "
+                   << "unconfigured network: " << network_guid << ".";
+    CellularNetworkMetricsLogger::LogCreateExclusivelyEnabledCustomApnResult(
+        /*success=*/false, std::move(apn));
+    std::move(callback).Run(/*success=*/false);
+    return;
+  }
+
+  if (HasFakeCredentialPassword(*apn)) {
+    if (apn->source != mojom::ApnSource::kModb || !network_device_handler_ ||
+        network->device_path().empty()) {
+      NET_LOG(ERROR) << "CreateExclusivelyEnabledCustomApn: Failed to resolve "
+                     << "masked password for APN on network: " << network_guid
+                     << ".";
+      CellularNetworkMetricsLogger::LogCreateExclusivelyEnabledCustomApnResult(
+          /*success=*/false, std::move(apn));
+      std::move(callback).Run(/*success=*/false);
+      return;
+    }
+    network_device_handler_->GetDeviceProperties(
+        network->device_path(),
+        base::BindOnce(&CrosNetworkConfig::OnGetDevicePropertiesForCustomApn,
+                       weak_factory_.GetWeakPtr(), network_guid, std::move(apn),
+                       std::move(callback)));
+    return;
+  }
+
+  CreateExclusivelyEnabledCustomApnInternal(network_guid, std::move(apn),
+                                            std::move(callback));
+}
+
+void CrosNetworkConfig::OnGetDevicePropertiesForCustomApn(
+    const std::string& network_guid,
+    mojom::ApnPropertiesPtr apn,
+    CreateExclusivelyEnabledCustomApnCallback callback,
+    const std::string& device_path,
+    std::optional<base::DictValue> device_properties) {
+  const NetworkState* network =
+      network_state_handler_->GetNetworkStateFromGuid(network_guid);
+  // Shill's device `Cellular.APNList` belongs to the currently active SIM;
+  // refuse to resolve against it if `network_guid` refers to an inactive SIM.
+  if (!network || !device_properties || network->device_path() != device_path ||
+      !IsNetworkSimActiveOnDevice(*network, *device_properties)) {
+    NET_LOG(ERROR) << "CreateExclusivelyEnabledCustomApn: Network is not the "
+                   << "active SIM on cellular device for: " << network_guid
+                   << ".";
+    CellularNetworkMetricsLogger::LogCreateExclusivelyEnabledCustomApnResult(
+        /*success=*/false, std::move(apn));
+    std::move(callback).Run(/*success=*/false);
+    return;
+  }
+
+  const base::ListValue* apn_list =
+      device_properties->FindList(shill::kCellularApnListProperty);
+  std::optional<std::string> resolved_password =
+      apn_list ? ResolveModbApnPassword(*apn_list, *apn) : std::nullopt;
+  if (!resolved_password) {
+    NET_LOG(ERROR) << "CreateExclusivelyEnabledCustomApn: Failed to resolve "
+                   << "masked password for APN on network: " << network_guid
+                   << ".";
+    CellularNetworkMetricsLogger::LogCreateExclusivelyEnabledCustomApnResult(
+        /*success=*/false, std::move(apn));
+    std::move(callback).Run(/*success=*/false);
+    return;
+  }
+  apn->password = std::move(resolved_password);
+  CreateExclusivelyEnabledCustomApnInternal(network_guid, std::move(apn),
+                                            std::move(callback));
+}
+
+void CrosNetworkConfig::CreateExclusivelyEnabledCustomApnInternal(
     const std::string& network_guid,
     mojom::ApnPropertiesPtr apn,
     CreateExclusivelyEnabledCustomApnCallback callback) {
@@ -3570,7 +3735,16 @@ void CrosNetworkConfig::ModifyCustomApn(const std::string& network_guid,
     DCHECK(old_apn_id);
 
     if (*apn->id == *old_apn_id) {
-      new_custom_apns.Append(MojoApnToOnc(*apn));
+      base::DictValue updated_apn = MojoApnToOnc(*apn);
+      if (HasFakeCredentialPassword(*apn)) {
+        if (std::optional<std::string_view> old_password =
+                old_apn.FindStr(::onc::cellular_apn::kPassword)) {
+          updated_apn.Set(::onc::cellular_apn::kPassword, *old_password);
+        } else {
+          updated_apn.Remove(::onc::cellular_apn::kPassword);
+        }
+      }
+      new_custom_apns.Append(std::move(updated_apn));
       modified_apn_old_apn_types = OncApnTypesToMojo(
           GetRequiredStringList(&old_apn, ::onc::cellular_apn::kApnTypes));
       modified_apn_old_apn_state = OncApnStateTypeToMojo(

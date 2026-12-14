@@ -16,6 +16,7 @@ import '//resources/polymer/v3_0/iron-collapse/iron-collapse.js';
 import '//resources/ash/common/cr_elements/cr_expand_button/cr_expand_button.js';
 import '//resources/ash/common/cr_elements/cr_shared_style.css.js';
 import '//resources/ash/common/cr_elements/md_select.css.js';
+import './network_password_input.js';
 
 import type {CrButtonElement} from '//resources/ash/common/cr_elements/cr_button/cr_button.js';
 import type {CrDialogElement} from '//resources/ash/common/cr_elements/cr_dialog/cr_dialog.js';

@@ -157,7 +157,8 @@ std::string TestApnData::AsApnShillDict() const {
   return AsShillApn().DebugString();
 }
 
-bool TestApnData::MojoApnEquals(const mojom::ApnProperties& apn) const {
+bool TestApnData::MojoApnEquals(const mojom::ApnProperties& apn,
+                                bool is_password_masked) const {
   bool ret = access_point_name == apn.access_point_name;
 
   static auto MatchOptionalString =
@@ -169,7 +170,10 @@ bool TestApnData::MojoApnEquals(const mojom::ApnProperties& apn) const {
   };
   ret &= MatchOptionalString(name, apn.name);
   ret &= MatchOptionalString(username, apn.username);
-  ret &= MatchOptionalString(password, apn.password);
+  const std::string expected_password =
+      (is_password_masked && !password.empty()) ? policy_util::kFakeCredential
+                                                : password;
+  ret &= MatchOptionalString(expected_password, apn.password);
   ret &= MatchOptionalString(attach, apn.attach);
   ret &= mojo_authentication == apn.authentication;
 

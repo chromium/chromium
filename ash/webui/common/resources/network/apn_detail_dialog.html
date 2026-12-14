@@ -75,10 +75,10 @@
         label="[[i18n('OncCellular-APN-Username')]]" type="text"
         disabled="[[isUiElementDisabled_(UiElement.INPUT, mode)]]">
     </cr-input>
-    <cr-input id="passwordInput" value="{{password_}}"
-        label="[[i18n('OncCellular-APN-Password')]]" type="password"
+    <network-password-input id="passwordInput" value="{{password_}}"
+        label="[[i18n('OncCellular-APN-Password')]]"
         disabled="[[isUiElementDisabled_(UiElement.INPUT, mode)]]">
-    </cr-input>
+    </network-password-input>
     <cr-expand-button id="advancedSettingsBtn"
         class="advanced-settings cr-row"
         expanded="{{advancedSettingsExpanded_}}"

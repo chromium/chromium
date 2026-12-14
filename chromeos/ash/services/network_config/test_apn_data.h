@@ -72,8 +72,8 @@ struct TestApnData {
 
   // Verifies that an APN constructed as a Mojo struct matches with the test
   // APN data.
-  bool MojoApnEquals(
-      const chromeos::network_config::mojom::ApnProperties& apn) const;
+  bool MojoApnEquals(const chromeos::network_config::mojom::ApnProperties& apn,
+                     bool is_password_masked = false) const;
 
   // Verifies that an APN constructed as an ONC dictionary matches with the
   // test APN data.

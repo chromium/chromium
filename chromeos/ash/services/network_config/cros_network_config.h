@@ -5,11 +5,13 @@
 #ifndef CHROMEOS_ASH_SERVICES_NETWORK_CONFIG_CROS_NETWORK_CONFIG_H_
 #define CHROMEOS_ASH_SERVICES_NETWORK_CONFIG_CROS_NETWORK_CONFIG_H_
 
+#include <optional>
 #include <string>
 
 #include "base/containers/flat_map.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/values.h"
 #include "chromeos/ash/components/network/cellular_inhibitor.h"
 #include "chromeos/ash/components/network/network_certificate_handler.h"
 #include "chromeos/ash/components/network/network_policy_observer.h"
@@ -163,6 +165,16 @@ class CrosNetworkConfig
                                           const std::string& error_name);
   std::vector<chromeos::network_config::mojom::ApnPropertiesPtr>
   GetCustomApnList(const std::string& guid);
+  void OnGetDevicePropertiesForCustomApn(
+      const std::string& network_guid,
+      chromeos::network_config::mojom::ApnPropertiesPtr apn,
+      CreateExclusivelyEnabledCustomApnCallback callback,
+      const std::string& device_path,
+      std::optional<base::DictValue> device_properties);
+  void CreateExclusivelyEnabledCustomApnInternal(
+      const std::string& network_guid,
+      chromeos::network_config::mojom::ApnPropertiesPtr apn,
+      CreateExclusivelyEnabledCustomApnCallback callback);
 
   void StartConnectSuccess(int callback_id);
   void StartConnectFailure(int callback_id, const std::string& error_name);
