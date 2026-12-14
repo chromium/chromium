@@ -112,9 +112,8 @@ END_METADATA
 }  // namespace
 
 PopupSearchBarView::PopupSearchBarView(const std::u16string& placeholder,
-                                       Delegate& delegate,
-                                       base::TimeDelta debounce_delay)
-    : delegate_(delegate), debounce_delay_(debounce_delay) {
+                                       Delegate& delegate)
+    : delegate_(delegate) {
   ChromeLayoutProvider* layout_provider = ChromeLayoutProvider::Get();
 
   SetLayoutManager(std::make_unique<views::FlexLayout>())
@@ -239,7 +238,7 @@ void PopupSearchBarView::OnInputChanged() {
     input_->RequestFocus();
   }
   input_change_notification_timer_.Start(
-      FROM_HERE, debounce_delay_,
+      FROM_HERE, kInputChangeCallbackDelay,
       // `delegate_` is expected to outlive `this`, the timer will either be
       // triggered when it is alive or canceled.
       base::BindOnce(&Delegate::SearchBarOnInputChanged,

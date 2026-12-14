@@ -8,9 +8,10 @@
 #include <string>
 #include <string_view>
 
-#include "base/functional/callback.h"
+#include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
+#include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/gfx/geometry/point.h"
@@ -35,14 +36,10 @@ class PopupSearchBarView : public views::View,
   METADATA_HEADER(PopupSearchBarView, views::View)
 
  public:
-  using OnInputChangedCallback =
-      base::RepeatingCallback<void(const std::u16string&)>;
-
   class Delegate {
    public:
-    // Called when text in the textfield changes. Calls are throttled by the
-    // configured `debounce_delay_` (defaults to `kInputChangeCallbackDelay`) to
-    // avoid excessive triggering.
+    // Called when text in the textfield changes. Calls are throttled by
+    // `kInputChangeCallbackDelay` to avoid excessive triggering.
     virtual void SearchBarOnInputChanged(std::u16string_view text) = 0;
 
     // Called when the controls (textfield and clear button) lose focus.
@@ -60,17 +57,12 @@ class PopupSearchBarView : public views::View,
 
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kInputField);
 
-  // The default delay between a textfield change and triggering
+  // Delay between a textfield change and triggering
   // `Delegate::SearchBarOnInputChanged()`, used to throttle fast user input.
   static constexpr base::TimeDelta kInputChangeCallbackDelay =
       base::Milliseconds(250);
 
-  // Calls to `Delegate::SearchBarOnInputChanged()` are throttled by
-  // `debounce_delay`.
-  PopupSearchBarView(
-      const std::u16string& placeholder,
-      Delegate& delegate,
-      base::TimeDelta debounce_delay = kInputChangeCallbackDelay);
+  PopupSearchBarView(const std::u16string& placeholder, Delegate& delegate);
   PopupSearchBarView(const PopupSearchBarView&) = delete;
   PopupSearchBarView& operator=(const PopupSearchBarView&) = delete;
   ~PopupSearchBarView() override;
@@ -113,7 +105,6 @@ class PopupSearchBarView : public views::View,
 
   base::CallbackListSubscription input_changed_subscription_;
   base::OneShotTimer input_change_notification_timer_;
-  const base::TimeDelta debounce_delay_;
 };
 
 }  // namespace autofill
