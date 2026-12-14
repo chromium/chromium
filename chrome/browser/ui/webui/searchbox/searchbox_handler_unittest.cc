@@ -63,6 +63,8 @@
 #include "components/omnibox/browser/mock_aim_eligibility_service.h"
 #include "components/omnibox/browser/mock_autocomplete_provider_client.h"
 #include "components/omnibox/browser/omnibox_client.h"
+#include "components/omnibox/browser/omnibox_event_global_tracker.h"
+#include "components/omnibox/browser/omnibox_log.h"
 #include "components/omnibox/browser/omnibox_popup_selection.h"
 #include "components/omnibox/browser/omnibox_pref_names.h"
 #include "components/omnibox/browser/omnibox_prefs.h"
@@ -2758,6 +2760,168 @@ TEST_F(WebuiOmniboxHandlerTest, OpenAutocompleteMatch_HistoricalSnapshot) {
       SearchboxHandler::MatchActivationStatus::kSnapshotMatch, 1);
   histogram_tester.ExpectUniqueSample(
       SearchboxHandler::kSnapshotMatchSequenceDistanceHistogram, 1, 1);
+}
+
+TEST_F(WebuiOmniboxHandlerTest,
+       OpenAutocompleteMatch_HistoricalSnapshotEvictedDuringOpen) {
+  page_.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&page_);
+  EXPECT_CALL(page_, AutocompleteResultChanged(testing::_))
+      .Times(testing::AnyNumber());
+
+  scoped_refptr<FakeAutocompleteProvider> provider =
+      new FakeAutocompleteProvider(AutocompleteProvider::Type::kSearch);
+  AutocompleteMatch match1(provider.get(), 1000, false,
+                           omnibox::AutocompleteMatchType::kUrlWhatYouTyped);
+  match1.destination_url = GURL("https://snapshot-match.test");
+
+  auto fake_autocomplete_controller =
+      std::make_unique<FakeAutocompleteController>(&task_environment_);
+  fake_autocomplete_controller->providers_.push_back(provider);
+  fake_autocomplete_controller->internal_result_.AppendMatches({match1});
+  fake_autocomplete_controller->published_result_.AppendMatches({match1});
+  handler_->autocomplete_controller_observation_.Reset();
+  auto* controller_ptr = fake_autocomplete_controller.get();
+  handler_->SetAutocompleteControllerForTesting(
+      std::move(fake_autocomplete_controller));
+
+  controller_ptr->input_ =
+      FakeAutocompleteController::CreateInput(u"snapshot-match.test");
+  controller_ptr->input_.set_added_default_scheme_to_typed_url(true);
+  const uint32_t seq1 = controller_ptr->result().sequence_id();
+  handler_->OnResultChanged(controller_ptr, true);
+  ASSERT_NE(handler_->GetSnapshot(seq1), nullptr);
+
+  // Advance the controller to a newer result so `OpenAutocompleteMatch()` takes
+  // the historical snapshot path for `seq1`.
+  AutocompleteMatch match2(provider.get(), 1000, false,
+                           omnibox::AutocompleteMatchType::kUrlWhatYouTyped);
+  match2.destination_url = GURL("https://newer-match.test");
+  controller_ptr->internal_result_ = AutocompleteResult();
+  controller_ptr->internal_result_.AppendMatches({match2});
+  controller_ptr->published_result_ = AutocompleteResult();
+  controller_ptr->published_result_.AppendMatches({match2});
+  ASSERT_NE(controller_ptr->result().sequence_id(), seq1);
+  controller_ptr->input_ =
+      FakeAutocompleteController::CreateInput(u"newer-match.test");
+
+  // Simulate `OnResultChanged()` firing mid-`OpenMatch()` (e.g., triggered by
+  // `Revert()` stopping autocomplete). Inserting more than the cache size of
+  // newer results forces `autocomplete_result_snapshots_` to reallocate and
+  // evict `seq1` before `OnAutocompleteAccept()` reads from the snapshot's
+  // `AutocompleteInput`.
+  bool evicted_during_open = false;
+  const int num_eviction_updates =
+      omnibox::kWebUIOmniboxFullPopupSnapshotCacheSize.Get() + 1;
+  base::CallbackListSubscription subscription =
+      OmniboxEventGlobalTracker::GetInstance()->RegisterCallback(
+          base::BindLambdaForTesting([&](OmniboxLog* log) {
+            for (int i = 0; i < num_eviction_updates; ++i) {
+              controller_ptr->published_result_ = AutocompleteResult();
+              handler_->OnResultChanged(controller_ptr, true);
+            }
+            evicted_during_open = handler_->GetSnapshot(seq1) == nullptr;
+            // Dereference `log->result` (a `raw_ref` into `snapshot->result`)
+            // after eviction to verify the ref-counted snapshot stays valid.
+            ASSERT_EQ(log->result->size(), 1u);
+            EXPECT_EQ(log->result->match_at(0).destination_url,
+                      GURL("https://snapshot-match.test"));
+          }));
+
+  TestOmniboxClient* client =
+      static_cast<TestOmniboxClient*>(omnibox_controller_->client());
+  EXPECT_CALL(*client, OnAutocompleteAccept(
+                           GURL("https://snapshot-match.test"), _,
+                           ui::mojom::WindowOpenDisposition::kCurrentTab, _,
+                           omnibox::AutocompleteMatchType::kUrlWhatYouTyped, _,
+                           /*destination_url_entered_without_scheme=*/true,
+                           /*destination_url_entered_with_http_scheme=*/false,
+                           std::u16string(u"snapshot-match.test"), _, _))
+      .Times(1);
+
+  auto modifiers = searchbox::mojom::ActionModifiers::New();
+  handler_->OpenAutocompleteMatch(seq1, 0, GURL("https://snapshot-match.test"),
+                                  /*are_matches_showing=*/false,
+                                  /*mouse_button=*/0, std::move(modifiers),
+                                  /*via_keyboard=*/true);
+
+  EXPECT_TRUE(evicted_during_open);
+}
+
+TEST_F(WebuiOmniboxHandlerTest, OnControllerDestroying_ClearsSnapshots) {
+  page_.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&page_);
+  EXPECT_CALL(page_, AutocompleteResultChanged(testing::_))
+      .Times(testing::AnyNumber());
+
+  auto fake_autocomplete_controller =
+      std::make_unique<FakeAutocompleteController>(&task_environment_);
+  // Do in a scope to avoid a dangling AutocompleteMatch::provider.
+  {
+    scoped_refptr<FakeAutocompleteProvider> provider =
+        new FakeAutocompleteProvider(AutocompleteProvider::Type::kSearch);
+    AutocompleteMatch match(provider.get(), 1000, false,
+                            omnibox::AutocompleteMatchType::kUrlWhatYouTyped);
+    match.destination_url = GURL("https://snapshot-match.test");
+    fake_autocomplete_controller->providers_.push_back(std::move(provider));
+    fake_autocomplete_controller->internal_result_.AppendMatches({match});
+    fake_autocomplete_controller->published_result_.AppendMatches({match});
+  }
+
+  handler_->autocomplete_controller_observation_.Reset();
+  auto* controller_ptr = fake_autocomplete_controller.get();
+  handler_->SetAutocompleteControllerForTesting(
+      std::move(fake_autocomplete_controller));
+  handler_->autocomplete_controller_observation_.Observe(controller_ptr);
+
+  controller_ptr->input_ =
+      FakeAutocompleteController::CreateInput(u"snapshot-match.test");
+  const uint32_t seq1 = controller_ptr->result().sequence_id();
+  handler_->OnResultChanged(controller_ptr, true);
+  ASSERT_NE(handler_->GetSnapshot(seq1), nullptr);
+
+  // Destroying the observed AutocompleteController must clear snapshots before
+  // its providers are destroyed so AutocompleteMatch::provider cannot dangle.
+  handler_->SetAutocompleteControllerForTesting(nullptr);
+  EXPECT_EQ(handler_->GetSnapshot(seq1), nullptr);
+  EXPECT_FALSE(handler_->autocomplete_controller_observation_.IsObserving());
+}
+
+TEST_F(WebuiOmniboxHandlerTest, DetachFromOmniboxController_ClearsSnapshots) {
+  page_.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&page_);
+  EXPECT_CALL(page_, AutocompleteResultChanged(testing::_))
+      .Times(testing::AnyNumber());
+
+  auto fake_autocomplete_controller =
+      std::make_unique<FakeAutocompleteController>(&task_environment_);
+  // Do in a scope to avoid a dangling AutocompleteMatch::provider.
+  {
+    scoped_refptr<FakeAutocompleteProvider> provider =
+        new FakeAutocompleteProvider(AutocompleteProvider::Type::kSearch);
+    AutocompleteMatch match(provider.get(), 1000, false,
+                            omnibox::AutocompleteMatchType::kUrlWhatYouTyped);
+    match.destination_url = GURL("https://snapshot-match.test");
+    fake_autocomplete_controller->providers_.push_back(std::move(provider));
+    fake_autocomplete_controller->internal_result_.AppendMatches({match});
+    fake_autocomplete_controller->published_result_.AppendMatches({match});
+  }
+
+  handler_->autocomplete_controller_observation_.Reset();
+  auto* controller_ptr = fake_autocomplete_controller.get();
+  handler_->SetAutocompleteControllerForTesting(
+      std::move(fake_autocomplete_controller));
+  handler_->autocomplete_controller_observation_.Observe(controller_ptr);
+
+  controller_ptr->input_ =
+      FakeAutocompleteController::CreateInput(u"snapshot-match.test");
+  const uint32_t seq1 = controller_ptr->result().sequence_id();
+  handler_->OnResultChanged(controller_ptr, true);
+  ASSERT_NE(handler_->GetSnapshot(seq1), nullptr);
+
+  handler_->DetachFromOmniboxController();
+  EXPECT_EQ(handler_->GetSnapshot(seq1), nullptr);
+  EXPECT_EQ(handler_->omnibox_controller(), nullptr);
 }
 
 TEST_F(WebuiOmniboxHandlerTest, OpenAutocompleteMatch_LiveResultMatch) {

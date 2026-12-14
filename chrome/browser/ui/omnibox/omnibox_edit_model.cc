@@ -2765,6 +2765,11 @@ void OmniboxEditModel::OpenMatch(
   omnibox::RecordActionShownForAllActions(result, selection);
 
   const AutocompleteInput& input = snapshot ? snapshot->input : input_;
+  // Save the flags needed by `OnAutocompleteAccept()` before observers or
+  // `end_edit_session()` can mutate `input_` or invalidate `snapshot`.
+  const bool added_default_scheme_to_typed_url =
+      input.added_default_scheme_to_typed_url();
+  const bool typed_url_had_http_scheme = input.typed_url_had_http_scheme();
 
   std::u16string input_text(pasted_text);
   if (input_text.empty()) {
@@ -2982,8 +2987,8 @@ void OmniboxEditModel::OpenMatch(
           ui::PageTransitionFromInt(match.transition |
                                     ui::PAGE_TRANSITION_FROM_ADDRESS_BAR),
           match.type, match_selection_timestamp,
-          input.added_default_scheme_to_typed_url(),
-          input.typed_url_had_http_scheme() &&
+          added_default_scheme_to_typed_url,
+          typed_url_had_http_scheme &&
               match.type == omnibox::AutocompleteMatchType::kUrlWhatYouTyped,
           input_text, match,
           autocomplete_controller()->ComputeAlternativeNavMatch(

@@ -1708,15 +1708,22 @@ void SearchboxHandler::OpenAutocompleteMatch(
   const AutocompleteMatch* match = nullptr;
   // Non-null only when the match was activated from a stale result; the
   // `edit_model()` path below distinguishes this from the live result case.
-  const searchbox::AutocompleteSnapshot* snapshot = nullptr;
+  // Retained by ref-count so mutations to `autocomplete_result_snapshots_`
+  // (e.g. from `OnResultChanged()` during `OpenSelection()` or `OpenMatch()`)
+  // cannot invalidate or destroy the snapshot while it is in use, without
+  // copying it.
+  AutocompleteSnapshotRef snapshot;
   switch (status) {
     case MatchActivationStatus::kLiveResultMatch:
       match = &ac_result.match_at(line);
       break;
-    case MatchActivationStatus::kSnapshotMatch:
-      snapshot = GetSnapshot(result_sequence_id);
-      match = &snapshot->result.match_at(line);
+    case MatchActivationStatus::kSnapshotMatch: {
+      auto it = autocomplete_result_snapshots_.find(result_sequence_id);
+      CHECK(it != autocomplete_result_snapshots_.end());
+      snapshot = it->second;
+      match = &snapshot->data.result.match_at(line);
       break;
+    }
     case MatchActivationStatus::kSnapshotNotFoundOrEvicted:
     case MatchActivationStatus::kUrlMismatch:
     case MatchActivationStatus::kIndexOutOfBounds:
@@ -1727,14 +1734,14 @@ void SearchboxHandler::OpenAutocompleteMatch(
           omnibox::kWebUISearchboxWithoutModelController)) {
     // Open the match against the input and result it was activated from.
     if (snapshot) {
-      OpenMatch(selection, *match, disposition, timestamp, *snapshot);
+      OpenMatch(selection, *match, disposition, timestamp, snapshot->data);
     } else {
       OpenMatch(selection, *match, disposition, timestamp,
                 searchbox::MakeAutocompleteSnapshot(autocomplete_controller()));
     }
   } else {
     edit_model()->OpenSelection(selection, timestamp, disposition, via_keyboard,
-                                snapshot);
+                                snapshot ? &snapshot->data : nullptr);
   }
 }
 
@@ -2089,8 +2096,11 @@ void SearchboxHandler::OnResultChanged(AutocompleteController* controller,
   }
 
   const auto& result = autocomplete_controller()->result();
-  autocomplete_result_snapshots_[result.sequence_id()] =
-      searchbox::MakeAutocompleteSnapshot(autocomplete_controller());
+  autocomplete_result_snapshots_[result.sequence_id()] = base::MakeRefCounted<
+      base::RefCountedData<searchbox::AutocompleteSnapshot>>(
+      std::in_place, autocomplete_controller()->input(),
+      result.CopyForSnapshot());
+
   const size_t max_snapshots = static_cast<size_t>(
       std::max(0, omnibox::kWebUIOmniboxFullPopupSnapshotCacheSize.Get()));
   while (autocomplete_result_snapshots_.size() > max_snapshots) {
@@ -2144,6 +2154,9 @@ void SearchboxHandler::OnControllerDestroying(
     AutocompleteController* controller) {
   if (autocomplete_controller_observation_.IsObservingSource(controller)) {
     autocomplete_controller_observation_.Reset();
+    // Snapshots store AutocompleteMatch::provider raw_ptrs owned by the
+    // controller; clear them before the controller destroys its providers.
+    autocomplete_result_snapshots_.clear();
   }
 }
 
@@ -2199,7 +2212,7 @@ const AutocompleteMatch* SearchboxHandler::GetMatchWithUrl(
   // result).
   if (auto it = autocomplete_result_snapshots_.find(result_sequence_id);
       it != autocomplete_result_snapshots_.end()) {
-    const auto& snapshot = it->second;
+    const auto& snapshot = it->second->data;
     if (index < snapshot.result.size()) {
       const AutocompleteMatch& match = snapshot.result.match_at(index);
       if (match.destination_url == url) {
@@ -2237,7 +2250,7 @@ SearchboxHandler::GetMatchActivationStatus(uint32_t result_sequence_id,
   if (it == autocomplete_result_snapshots_.end()) {
     return MatchActivationStatus::kSnapshotNotFoundOrEvicted;
   }
-  const AutocompleteResult& snapshot_result = it->second.result;
+  const AutocompleteResult& snapshot_result = it->second->data.result;
   if (line >= snapshot_result.size()) {
     return MatchActivationStatus::kIndexOutOfBounds;
   }
@@ -2262,7 +2275,7 @@ const searchbox::AutocompleteSnapshot* SearchboxHandler::GetSnapshot(
     uint32_t result_sequence_id) const {
   if (auto it = autocomplete_result_snapshots_.find(result_sequence_id);
       it != autocomplete_result_snapshots_.end()) {
-    return &it->second;
+    return &it->second->data;
   }
   return nullptr;
 }
