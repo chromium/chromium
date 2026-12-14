@@ -11,6 +11,7 @@ _ENABLE_FEATURES_SWITCH_NAME = 'enable-features'
 _DISABLE_FEATURES_SWITCH_NAME = 'disable-features'
 _FORCE_FIELD_TRIALS_SWITCH_NAME = 'force-fieldtrials'
 _FORCE_FIELD_TRIAL_PARAMS_SWITCH_NAME = 'force-fieldtrial-params'
+_VARIATIONS_OVERRIDE_COUNTRY_SWITCH_NAME = 'variations-override-country'
 
 
 class SplitVariationsCmdUnittest(unittest.TestCase):
@@ -163,6 +164,52 @@ class SplitVariationsCmdUnittest(unittest.TestCase):
       if 'Trial1' in trials:
         self.assertIn('FeatureA', features)
         self.assertIn('FeatureC', features)
+
+  def testVariationsOverrideCountryRoundTrip(self):
+    input_string = (
+      '--force-fieldtrials="Trial1/Enabled/" '
+      '--enable-features="FeatureA<Trial1" '
+      '--variations-override-country="us"'
+    )
+    data = split_variations_cmd.ParseVariationsCmdFromString(input_string)
+    self.assertEqual(data[_VARIATIONS_OVERRIDE_COUNTRY_SWITCH_NAME], 'us')
+    cmd_list = split_variations_cmd.VariationsCmdToStrings(data)
+    self.assertIn('--variations-override-country="us"', cmd_list)
+    reparsed = split_variations_cmd.ParseVariationsCmdFromString(
+      ' '.join(cmd_list)
+    )
+    self.assertEqual(data, reparsed)
+
+  def testSplitVariationsCmdPreservesVariationCountry(self):
+    input_string = (
+      '--force-fieldtrials="Trial1/Disabled/*Trial2/Enabled/" '
+      '--enable-features="FeatureA<Trial1" '
+      '--variations-override-country="us"'
+    )
+    splits = split_variations_cmd.SplitVariationsCmdFromString(input_string)
+    self.assertEqual(len(splits), 2)
+    for split_str in splits:
+      data = split_variations_cmd.ParseVariationsCmdFromString(split_str)
+      self.assertEqual(data[_VARIATIONS_OVERRIDE_COUNTRY_SWITCH_NAME], 'us')
+
+  def testSplitVariationsCmdSingleTrialWithVariationCountryTerminates(self):
+    input_string = (
+      '--force-fieldtrials="*Trial1/Enabled/" '
+      '--enable-features="FeatureA<Trial1" '
+      '--variations-override-country="us" '
+      '--disable-field-trial-config'
+    )
+    splits = split_variations_cmd.SplitVariationsCmdFromString(input_string)
+    self.assertEqual(len(splits), 1)
+    data = split_variations_cmd.ParseVariationsCmdFromString(splits[0])
+    self.assertEqual(data[_VARIATIONS_OVERRIDE_COUNTRY_SWITCH_NAME], 'us')
+
+  def testSplitVariationsCmdCountryOnlyTerminates(self):
+    input_string = (
+      '--variations-override-country="us" --disable-field-trial-config'
+    )
+    splits = split_variations_cmd.SplitVariationsCmdFromString(input_string)
+    self.assertEqual(splits, ['--variations-override-country="us"'])
 
 
 if __name__ == '__main__':

@@ -45,6 +45,7 @@ _ENABLE_FEATURES_SWITCH_NAME = 'enable-features'
 _DISABLE_FEATURES_SWITCH_NAME = 'disable-features'
 _FORCE_FIELD_TRIALS_SWITCH_NAME = 'force-fieldtrials'
 _FORCE_FIELD_TRIAL_PARAMS_SWITCH_NAME = 'force-fieldtrial-params'
+_VARIATIONS_OVERRIDE_COUNTRY_SWITCH_NAME = 'variations-override-country'
 _DISABLE_FIELD_TRIAL_CONFIG_SWITCH_NAME = 'disable-field-trial-config'
 
 
@@ -361,11 +362,12 @@ def ParseVariationsCmdFromString(input_string):
   """Parses commandline switches string into internal representation.
 
   Commandline switches string comes from chrome://version/?show-variations-cmd.
-  Currently we parse the following four command line switches:
+  Currently we parse the following five command line switches:
     --force-fieldtrials
     --force-fieldtrial-params
     --enable-features
     --disable-features
+    --variations-override-country
   """
   switch_data = ParseCommandLineSwitchesString(input_string)
   results = {}
@@ -391,6 +393,9 @@ def ParseVariationsCmdFromString(input_string):
       built_switch_value = _BuildForceFieldTrialParamsSwitchValue(
         results[switch_name]
       )
+    elif switch_name == _VARIATIONS_OVERRIDE_COUNTRY_SWITCH_NAME:
+      results[switch_name] = switch_value
+      built_switch_value = results[switch_name]
     else:
       raise ValueError('Unexpected: --%s=%s', switch_name, switch_value)
     assert switch_value == built_switch_value
@@ -422,17 +427,18 @@ def VariationsCmdToStrings(data):
   Each string is in the format of '--switch_name=switch_value'.
 
   Args:
-      data: Input data dictionary. Keys are four commandline switches:
+      data: Input data dictionary. Keys are commandline switches:
         'force-fieldtrials'
         'force-fieldtrial-params'
         'enable-features'
         'disable-features'
+        'variations-override-country'
 
   Returns:
       A list of strings.
   """
   cmd_list = []
-  force_field_trials = data[_FORCE_FIELD_TRIALS_SWITCH_NAME]
+  force_field_trials = data.get(_FORCE_FIELD_TRIALS_SWITCH_NAME, [])
   if len(force_field_trials) > 0:
     force_field_trials_switch_value = _BuildForceFieldTrialsSwitchValue(
       force_field_trials
@@ -441,7 +447,7 @@ def VariationsCmdToStrings(data):
       '--%s="%s"'
       % (_FORCE_FIELD_TRIALS_SWITCH_NAME, force_field_trials_switch_value)
     )
-  force_field_trial_params = data[_FORCE_FIELD_TRIAL_PARAMS_SWITCH_NAME]
+  force_field_trial_params = data.get(_FORCE_FIELD_TRIAL_PARAMS_SWITCH_NAME, [])
   if len(force_field_trial_params) > 0:
     force_field_trial_params_switch_value = (
       _BuildForceFieldTrialParamsSwitchValue(force_field_trial_params)
@@ -453,18 +459,24 @@ def VariationsCmdToStrings(data):
         force_field_trial_params_switch_value,
       )
     )
-  enable_features = data[_ENABLE_FEATURES_SWITCH_NAME]
+  enable_features = data.get(_ENABLE_FEATURES_SWITCH_NAME, [])
   if len(enable_features) > 0:
     enable_features_switch_value = _BuildFeaturesSwitchValue(enable_features)
     cmd_list.append(
       '--%s="%s"' % (_ENABLE_FEATURES_SWITCH_NAME, enable_features_switch_value)
     )
-  disable_features = data[_DISABLE_FEATURES_SWITCH_NAME]
+  disable_features = data.get(_DISABLE_FEATURES_SWITCH_NAME, [])
   if len(disable_features) > 0:
     disable_features_switch_value = _BuildFeaturesSwitchValue(disable_features)
     cmd_list.append(
       '--%s="%s"'
       % (_DISABLE_FEATURES_SWITCH_NAME, disable_features_switch_value)
+    )
+  variation_country = data.get(_VARIATIONS_OVERRIDE_COUNTRY_SWITCH_NAME)
+  if variation_country:
+    cmd_list.append(
+      '--%s="%s"'
+      % (_VARIATIONS_OVERRIDE_COUNTRY_SWITCH_NAME, variation_country)
     )
   return cmd_list
 
@@ -481,6 +493,7 @@ def SplitVariationsCmd(results):
   disable_features = results.get(_DISABLE_FEATURES_SWITCH_NAME, [])
   field_trials = results.get(_FORCE_FIELD_TRIALS_SWITCH_NAME, [])
   field_trial_params = results.get(_FORCE_FIELD_TRIAL_PARAMS_SWITCH_NAME, [])
+  variation_country = results.get(_VARIATIONS_OVERRIDE_COUNTRY_SWITCH_NAME, '')
   field_trials_splits = _SplitFieldTrials(field_trials, field_trial_params)
   enable_features_splits = _SplitFeatures(enable_features, field_trials_splits)
   disable_features_splits = _SplitFeatures(
@@ -493,6 +506,17 @@ def SplitVariationsCmd(results):
     cmd_line[_ENABLE_FEATURES_SWITCH_NAME] = enable_features_splits[index]
     cmd_line[_DISABLE_FEATURES_SWITCH_NAME] = disable_features_splits[index]
     splits.append(cmd_line)
+  if variation_country:
+    # Attach the variation country only to non-empty halves (or solely to the
+    # first split if no trials or features are present) so an empty half stays
+    # empty and bisection terminates.
+    has_non_empty_split = False
+    for cmd_line in splits:
+      if any(cmd_line.values()):
+        cmd_line[_VARIATIONS_OVERRIDE_COUNTRY_SWITCH_NAME] = variation_country
+        has_non_empty_split = True
+    if not has_non_empty_split:
+      splits[0][_VARIATIONS_OVERRIDE_COUNTRY_SWITCH_NAME] = variation_country
   return splits
 
 
