@@ -65,11 +65,10 @@ class SESSIONS_EXPORT TabRestoreServiceImpl : public TabRestoreService {
   void ClearEntries() override;
   void DeleteNavigationEntries(const DeletionPredicate& predicate) override;
   const Entries& entries() const override;
-  std::vector<LiveTab*> RestoreMostRecentEntry(
-      LiveTabContext* context) override;
+  void RestoreMostRecentEntry(LiveTabContext* context) override;
   void RemoveEntryById(SessionID id) override;
   void RemoveLeastRecentlyUsedEntries(int num_to_remove) override;
-  std::optional<std::vector<LiveTab*>> RestoreEntryById(
+  RestoreResult RestoreEntryById(
       LiveTabContext* context,
       SessionID id,
       ui::mojom::WindowOpenDisposition disposition) override;

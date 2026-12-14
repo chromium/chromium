@@ -124,10 +124,10 @@ class SESSIONS_EXPORT TabRestoreServiceHelper
   void DeleteNavigationEntries(const DeletionPredicate& predicate);
 
   const Entries& entries() const;
-  std::vector<LiveTab*> RestoreMostRecentEntry(LiveTabContext* context);
+  void RestoreMostRecentEntry(LiveTabContext* context);
   void RemoveEntryById(SessionID id);
   void RemoveLeastRecentlyUsedEntries(int num_to_remove);
-  std::optional<std::vector<LiveTab*>> RestoreEntryById(
+  TabRestoreService::RestoreResult RestoreEntryById(
       LiveTabContext* context,
       SessionID id,
       ui::mojom::WindowOpenDisposition disposition);

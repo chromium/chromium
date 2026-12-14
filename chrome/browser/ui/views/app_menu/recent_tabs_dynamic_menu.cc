@@ -6,7 +6,6 @@
 
 #include <algorithm>
 #include <memory>
-#include <optional>
 #include <utility>
 #include <vector>
 
@@ -160,11 +159,9 @@ void RecentTabsDynamicMenu::ExecuteRestoreEntry(
   if (!live_context) {
     return;
   }
-  if (std::optional<std::vector<sessions::LiveTab*>> restored_tabs =
-          service->RestoreEntryById(live_context, id, disposition)) {
-    chrome::NotifyRestoredPickUpRevisit(
-        PickUpCujController::EntryPoint::kRecentTabs, *restored_tabs);
-  }
+  chrome::NotifyRestoredPickUpRevisit(
+      PickUpCujController::EntryPoint::kRecentTabs,
+      service->RestoreEntryById(live_context, id, disposition));
 }
 
 void RecentTabsDynamicMenu::ExecuteRecentSplit(

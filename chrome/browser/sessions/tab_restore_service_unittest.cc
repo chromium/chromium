@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "components/sessions/core/tab_restore_service.h"
+
 #include <stddef.h>
 
 #include <map>
@@ -78,15 +80,14 @@ using content::WebContentsTester;
 using sessions::ContentTestHelper;
 using sessions::SerializedNavigationEntry;
 using sessions::SerializedNavigationEntryTestHelper;
-
+using RestoreStatus = sessions::TabRestoreService::RestoreResult::Status;
 using WindowOpenDisposition = ui::mojom::WindowOpenDisposition;
 
 using ::testing::_;
 using ::testing::ElementsAre;
+using ::testing::FieldsAre;
 using ::testing::IsEmpty;
-using ::testing::Optional;
 using ::testing::Return;
-using ::testing::UnorderedElementsAre;
 
 // Counts TabRestoreServiceChanged() notifications.
 class ChangeCounter : public sessions::TabRestoreServiceObserver {
@@ -504,7 +505,8 @@ class TabRestoreNestedEntryTest
         .WillOnce(Return(&second_tab_));
     EXPECT_CALL(context_, ShowBrowserWindow());
     EXPECT_THAT(service_->RestoreEntryById(nullptr, nested_id_, disposition),
-                Optional(ElementsAre(&first_tab_, &second_tab_)));
+                FieldsAre(RestoreStatus::kRestored,
+                          ElementsAre(&first_tab_, &second_tab_)));
     EXPECT_FALSE(service_->IsRestoring());
   }
 
@@ -526,7 +528,8 @@ class TabRestoreNestedEntryTest
         .WillOnce(Return(&second_tab_));
     EXPECT_THAT(service_->RestoreEntryById(&context_, nested_id_,
                                            WindowOpenDisposition::kCurrentTab),
-                Optional(ElementsAre(&first_tab_, &second_tab_)));
+                FieldsAre(RestoreStatus::kRestored,
+                          ElementsAre(&first_tab_, &second_tab_)));
   }
 
   void ExpectRemainingWindowTab() {
@@ -664,7 +667,7 @@ TEST_F(TabRestoreServiceImplWithMockClientTest, RestoreGroupedTabByOriginalId) {
   EXPECT_THAT(
       service_->RestoreEntryById(&context, original_id,
                                  WindowOpenDisposition::kNewForegroundTab),
-      Optional(ElementsAre(&restored_tab)));
+      FieldsAre(RestoreStatus::kRestored, ElementsAre(&restored_tab)));
   ASSERT_EQ(1u, service_->entries().size());
   const auto& remaining = static_cast<const sessions::tab_restore::Group&>(
       *service_->entries().front());
@@ -1956,7 +1959,6 @@ TEST_F(TabRestoreServiceImplWithMockClientTest,
   service_->CreateHistoricalSplit(&mock_live_tab_context, split_id);
   ASSERT_EQ(1U, service_->entries().size());
 
-  // Recreate the service to trigger persistence write and load.
   RecreateService();
 
   // Set expectation on the new mock client created inside RecreateService.
@@ -2011,7 +2013,7 @@ TEST_F(TabRestoreServiceImplWithMockClientTest, RestoreOneTabFromSplit) {
   ASSERT_THAT(
       service_->RestoreEntryById(&mock_live_tab_context, tab1_id,
                                  WindowOpenDisposition::kNewForegroundTab),
-      Optional(ElementsAre(&mock_tab1)));
+      FieldsAre(RestoreStatus::kRestored, ElementsAre(&mock_tab1)));
 
   // Verify the Split entry has been replaced by the remaining tab entry.
   ASSERT_EQ(1U, service_->entries().size());
@@ -2028,7 +2030,7 @@ TEST_F(TabRestoreServiceImplWithMockClientTest, RestoreOneTabFromSplit) {
   EXPECT_THAT(
       service_->RestoreEntryById(&mock_live_tab_context, tab2_id,
                                  WindowOpenDisposition::kNewForegroundTab),
-      Optional(ElementsAre(&mock_tab2)));
+      FieldsAre(RestoreStatus::kRestored, ElementsAre(&mock_tab2)));
 
   EXPECT_TRUE(service_->entries().empty());
 }
@@ -2054,7 +2056,7 @@ TEST_F(TabRestoreServiceImplWithMockClientTest,
   EXPECT_THAT(
       service_->RestoreEntryById(&context, original_id,
                                  WindowOpenDisposition::kNewForegroundTab),
-      Optional(ElementsAre(&tab2)));
+      FieldsAre(RestoreStatus::kRestored, ElementsAre(&tab2)));
   ASSERT_EQ(1u, service_->entries().size());
   EXPECT_EQ(sessions::tab_restore::TAB, service_->entries().front()->type);
   EXPECT_EQ(sibling_id, service_->entries().front()->id);
@@ -2121,7 +2123,8 @@ TEST_F(TabRestoreServiceImplWithMockClientTest,
                          sessions::tab_restore::Type) -> sessions::LiveTab* {
         ++restored_tab_count;
         EXPECT_TRUE(service_->IsRestoring());
-        EXPECT_EQ(std::nullopt, service_->CreateHistoricalGroup(&closing_context, closing_group_id));
+        EXPECT_EQ(std::nullopt, service_->CreateHistoricalGroup(
+                                    &closing_context, closing_group_id));
         EXPECT_EQ(group_entry_id, service_->entries().back()->id);
         return nullptr;
       });
@@ -2230,17 +2233,12 @@ TEST_F(TabRestoreServiceImplWithMockClientTest,
 
   auto restored_tab1 = std::make_unique<testing::NiceMock<MockLiveTab>>();
   auto restored_tab2 = std::make_unique<testing::NiceMock<MockLiveTab>>();
-  EXPECT_CALL(restore_context, AddRestoredTab(_, _, _, _, _))
-      .WillOnce(Return(restored_tab1.get()))
-      .RetiresOnSaturation();
-  EXPECT_CALL(restore_context, AddRestoredTab(_, _, _, _, _))
-      .WillOnce(Return(restored_tab2.get()))
-      .RetiresOnSaturation();
   // A tab that can't be created for a tab entry should be excluded from the
   // list, rather than included as a nullptr.
   EXPECT_CALL(restore_context, AddRestoredTab(_, _, _, _, _))
-      .WillOnce(Return(nullptr))
-      .RetiresOnSaturation();
+      .WillOnce(Return(restored_tab1.get()))
+      .WillOnce(Return(restored_tab2.get()))
+      .WillOnce(Return(nullptr));
 
   // Close the first restored tab while the window is being shown, which happens
   // before RestoreEntryById() returns.
@@ -2248,15 +2246,12 @@ TEST_F(TabRestoreServiceImplWithMockClientTest,
     restored_tab1.reset();
   });
 
-  std::optional<std::vector<sessions::LiveTab*>> restored_tabs =
-      service_->RestoreEntryById(
-          &restore_context, entry_id,
-          ui::mojom::WindowOpenDisposition::kNewForegroundTab);
-
   // The result should omit tab 1 (closed during restore) and tab 3 (not
   // created), returning only `restored_tab2`.
-  EXPECT_THAT(restored_tabs,
-              Optional(UnorderedElementsAre(restored_tab2.get())));
+  EXPECT_THAT(
+      service_->RestoreEntryById(&restore_context, entry_id,
+                                 WindowOpenDisposition::kNewForegroundTab),
+      FieldsAre(RestoreStatus::kRestored, ElementsAre(restored_tab2.get())));
 }
 
 // Restoring an entry where all tabs are closed before the restore completes
@@ -2288,20 +2283,51 @@ TEST_F(TabRestoreServiceImplWithMockClientTest,
     restored_tab.reset();
   });
 
-  std::optional<std::vector<sessions::LiveTab*>> restored_tabs =
-      service_->RestoreEntryById(
-          &restore_context, entry_id,
-          ui::mojom::WindowOpenDisposition::kNewForegroundTab);
-  EXPECT_THAT(restored_tabs, Optional(IsEmpty()));
+  EXPECT_THAT(
+      service_->RestoreEntryById(&restore_context, entry_id,
+                                 WindowOpenDisposition::kNewForegroundTab),
+      FieldsAre(RestoreStatus::kRestored, IsEmpty()));
 }
 
-// Attempting to restore an invalid ID returns nullopt.
 TEST_F(TabRestoreServiceImplWithMockClientTest, RestoreEntryByIdInvalidId) {
   testing::NiceMock<MockLiveTabContext> restore_context;
-  auto restored_tabs = service_->RestoreEntryById(
-      &restore_context, SessionID::NewUnique(),
-      ui::mojom::WindowOpenDisposition::kNewForegroundTab);
-  EXPECT_EQ(restored_tabs, std::nullopt);
+  auto tab = std::make_unique<Tab>();
+  tab->navigations.push_back(
+      ContentTestHelper::CreateNavigation(url1_.spec(), "title"));
+  tab->current_navigation_index = 0;
+  mutable_entries()->push_front(std::move(tab));
+  for (SessionID id : {SessionID::NewUnique(), SessionID::InvalidValue()}) {
+    EXPECT_THAT(
+        service_->RestoreEntryById(&restore_context, id,
+                                   WindowOpenDisposition::kNewForegroundTab),
+        FieldsAre(RestoreStatus::kEntryNotFound, IsEmpty()));
+  }
+  EXPECT_EQ(1u, service_->entries().size());
+}
+
+TEST_F(TabRestoreServiceImplWithMockClientTest, RemoveEntryByIdInvalidId) {
+  auto tab = std::make_unique<Tab>();
+  const SessionID id = tab->id;
+  mutable_entries()->push_front(std::move(tab));
+
+  ChangeCounter change_counter;
+  service_->AddObserver(&change_counter);
+  service_->RemoveEntryById(SessionID::InvalidValue());
+  service_->RemoveObserver(&change_counter);
+
+  EXPECT_EQ(0, change_counter.count);
+  ASSERT_EQ(1u, service_->entries().size());
+  EXPECT_EQ(id, service_->entries().front()->id);
+}
+
+TEST_F(TabRestoreServiceImplWithMockClientTest,
+       RestoreMostRecentEntryWhenEmptyDoesNotNotify) {
+  ASSERT_TRUE(service_->entries().empty());
+  ChangeCounter change_counter;
+  service_->AddObserver(&change_counter);
+  service_->RestoreMostRecentEntry(nullptr);
+  service_->RemoveObserver(&change_counter);
+  EXPECT_EQ(0, change_counter.count);
 }
 
 TEST_F(TabRestoreServiceImplWithMockClientTest, PromoteEphemeralTabGroup) {
@@ -2603,13 +2629,11 @@ TEST_F(TabRestoreServiceImplWithMockClientTest,
   EXPECT_CALL(existing_context, GetInitialFocusedTabGroup()).Times(0);
   EXPECT_CALL(existing_context, SetFocusedTabGroup(_)).Times(0);
 
-  std::optional<std::vector<sessions::LiveTab*>> restored_tabs =
+  EXPECT_THAT(
       service_->RestoreEntryById(
           &existing_context, restored_tab_id,
-          ui::mojom::WindowOpenDisposition::kNewForegroundTab);
-
-  EXPECT_THAT(restored_tabs,
-              Optional(UnorderedElementsAre(&restored_live_tab)));
+          ui::mojom::WindowOpenDisposition::kNewForegroundTab),
+      FieldsAre(RestoreStatus::kRestored, ElementsAre(&restored_live_tab)));
   EXPECT_TRUE(service_->entries().empty());
 }
 

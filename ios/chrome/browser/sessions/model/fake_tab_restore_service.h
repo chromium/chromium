@@ -51,11 +51,10 @@ class FakeTabRestoreService : public sessions::TabRestoreService {
   void ClearEntries() override;
   void DeleteNavigationEntries(const DeletionPredicate& predicate) override;
   const Entries& entries() const override;
-  std::vector<sessions::LiveTab*> RestoreMostRecentEntry(
-      sessions::LiveTabContext* context) override;
+  void RestoreMostRecentEntry(sessions::LiveTabContext* context) override;
   void RemoveEntryById(SessionID session_id) override;
   void RemoveLeastRecentlyUsedEntries(int num_to_remove) override;
-  std::optional<std::vector<sessions::LiveTab*>> RestoreEntryById(
+  RestoreResult RestoreEntryById(
       sessions::LiveTabContext* context,
       SessionID session_id,
       ui::mojom::WindowOpenDisposition disposition) override;

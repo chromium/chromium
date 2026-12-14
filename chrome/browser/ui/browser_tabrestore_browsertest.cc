@@ -336,12 +336,12 @@ IN_PROC_BROWSER_TEST_F(BrowserTabRestoreTest, PickUpCujReopenClosedTab) {
 IN_PROC_BROWSER_TEST_F(BrowserTabRestoreTest,
                        NotifyRestoredPickUpRevisitIgnoresNullAndClosedSibling) {
   // Null LiveTab entries must safely no-op.
-  std::vector<sessions::LiveTab*> null_tabs = {nullptr};
+  using RestoreResult = sessions::TabRestoreService::RestoreResult;
   chrome::NotifyRestoredPickUpRevisit(
-      PickUpCujController::EntryPoint::kReopenClosedTab, null_tabs);
+      PickUpCujController::EntryPoint::kReopenClosedTab,
+      {.status = RestoreResult::Status::kRestored, .restored_tabs = {nullptr}});
 
-  // Closing a sibling restored tab inside an ElementTracker callback must not
-  // UAF subsequent entries in the restored tab span.
+  // Skip the sibling tab if it closes during the first revisit notification.
   const GURL test_page = chrome_test_utils::GetTestUrl(
       base::FilePath(),
       base::FilePath(FILE_PATH_LITERAL("tab-restore-visibility.html")));

@@ -338,14 +338,20 @@ WebContents* ReplaceRestoredTab(
 
 void NotifyRestoredPickUpRevisit(
     PickUpCujController::EntryPoint entry_point,
-    base::span<sessions::LiveTab* const> restored_tabs) {
+    sessions::TabRestoreService::RestoreResult result) {
+  if (result.status !=
+      sessions::TabRestoreService::RestoreResult::Status::kRestored) {
+    return;
+  }
   std::vector<base::WeakPtr<sessions::LiveTab>> weak_tabs;
-  weak_tabs.reserve(restored_tabs.size());
-  for (sessions::LiveTab* live_tab : restored_tabs) {
+  weak_tabs.reserve(result.restored_tabs.size());
+  for (sessions::LiveTab* live_tab : result.restored_tabs) {
     if (live_tab) {
       weak_tabs.push_back(live_tab->GetWeakPtr());
     }
   }
+  // A revisit callback may close another restored tab.
+  result.restored_tabs.clear();
   for (const base::WeakPtr<sessions::LiveTab>& weak_tab : weak_tabs) {
     if (!weak_tab) {
       continue;

@@ -8,7 +8,6 @@
 #include <optional>
 #include <string>
 #include <utility>
-#include <vector>
 
 #include "base/functional/bind.h"
 #include "build/build_config.h"
@@ -162,13 +161,14 @@ void UndoCloseTabTool::Invoke(ToolResultCallback callback) {
   //
   // The restore can close the window that owns the context, so neither is used
   // after this call.
-  std::optional<std::vector<sessions::LiveTab*>> restored_tabs =
-      service->RestoreEntryById(context, *tab_id,
-                                ui::mojom::WindowOpenDisposition::kUnknown);
+  using RestoreResult = sessions::TabRestoreService::RestoreResult;
+  RestoreResult result = service->RestoreEntryById(
+      context, *tab_id, ui::mojom::WindowOpenDisposition::kUnknown);
 
   // TODO(crbug.com/583989975): Decide whether the reload is attributed to the
   // actor task.
-  if (!restored_tabs.has_value() || restored_tabs->empty()) {
+  if (result.status != RestoreResult::Status::kRestored ||
+      result.restored_tabs.empty()) {
     PostResponseTask(std::move(callback),
                      ToolResult(ToolError(
                          mojom::ActionResultCode::kUndoCloseTabRestoreFailed)));

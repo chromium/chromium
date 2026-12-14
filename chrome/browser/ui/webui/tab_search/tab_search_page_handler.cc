@@ -493,12 +493,13 @@ void TabSearchPageHandler::OpenRecentlyClosedEntry(
       BrowserLiveTabContext::From(browser);
   CHECK(live_tab_context);
   base::WeakPtr<TabSearchPageHandler> weak_this = weak_factory_.GetWeakPtr();
-  if (const std::optional<std::vector<sessions::LiveTab*>> restored_tabs =
-          tab_restore_service->RestoreEntryById(
-              live_tab_context, SessionID::FromSerializedValue(session_id),
-              ui::mojom::WindowOpenDisposition::kNewForegroundTab)) {
+  using RestoreResult = sessions::TabRestoreService::RestoreResult;
+  RestoreResult result = tab_restore_service->RestoreEntryById(
+      live_tab_context, SessionID::FromSerializedValue(session_id),
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab);
+  if (result.status == RestoreResult::Status::kRestored) {
     chrome::NotifyRestoredPickUpRevisit(
-        PickUpCujController::EntryPoint::kTabSearch, *restored_tabs);
+        PickUpCujController::EntryPoint::kTabSearch, std::move(result));
     if (weak_this) {
       RecordTabSearchCujActionTaken();
     }

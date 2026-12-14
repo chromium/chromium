@@ -9,7 +9,6 @@
 #include <optional>
 #include <string>
 #include <utility>
-#include <vector>
 
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
@@ -49,6 +48,7 @@ using ::testing::_;
 using ::testing::NiceMock;
 using ::testing::Return;
 using ::testing::ReturnRef;
+using RestoreResult = sessions::TabRestoreService::RestoreResult;
 
 // Minimal stubs because UndoCloseTabTool only passes these pointers through and
 // never dereferences them.
@@ -386,7 +386,8 @@ TEST_F(UndoCloseTabToolTest,
   EXPECT_CALL(service,
               RestoreEntryById(&stub_context(), most_recent_tab_id,
                                ::ui::mojom::WindowOpenDisposition::kUnknown))
-      .WillOnce(Return(std::vector<sessions::LiveTab*>{&stub_live_tab()}));
+      .WillOnce(Return(RestoreResult{.status = RestoreResult::Status::kRestored,
+                                     .restored_tabs = {&stub_live_tab()}}));
   std::unique_ptr<UndoCloseTabTool> tool = CreateTool();
 
   mojom::ActionResultPtr validate_result = RunValidate(*tool);
@@ -403,9 +404,10 @@ TEST_F(UndoCloseTabToolTest, InvokeSkipsNewerNonTabEntries) {
   const SessionID target_tab_id = PushTab();
   PushEntry(std::make_unique<sessions::tab_restore::Group>());
   PushEntry(std::make_unique<sessions::tab_restore::Window>());
-  ON_CALL(service, RestoreEntryById).WillByDefault(Return(std::nullopt));
   ON_CALL(service, RestoreEntryById(_, target_tab_id, _))
-      .WillByDefault(Return(std::vector<sessions::LiveTab*>{&stub_live_tab()}));
+      .WillByDefault(
+          Return(RestoreResult{.status = RestoreResult::Status::kRestored,
+                               .restored_tabs = {&stub_live_tab()}}));
   std::unique_ptr<UndoCloseTabTool> tool = CreateTool();
 
   mojom::ActionResultPtr validate_result = RunValidate(*tool);
@@ -415,12 +417,9 @@ TEST_F(UndoCloseTabToolTest, InvokeSkipsNewerNonTabEntries) {
   EXPECT_TRUE(RunInvoke(*tool).Ok());
 }
 
-TEST_F(UndoCloseTabToolTest,
-       InvokeReturnsRestoreFailedWhenRestoreEntryByIdReturnsNullopt) {
-  MockTabRestoreService& service =
-      InstallMockTabRestoreService(/*is_loaded=*/true);
+TEST_F(UndoCloseTabToolTest, InvokeReturnsRestoreFailedWhenEntryNotFound) {
+  InstallMockTabRestoreService(/*is_loaded=*/true);
   PushTab();
-  ON_CALL(service, RestoreEntryById).WillByDefault(Return(std::nullopt));
   std::unique_ptr<UndoCloseTabTool> tool = CreateTool();
 
   mojom::ActionResultPtr validate_result = RunValidate(*tool);
@@ -439,7 +438,8 @@ TEST_F(UndoCloseTabToolTest,
       InstallMockTabRestoreService(/*is_loaded=*/true);
   PushTab();
   ON_CALL(service, RestoreEntryById)
-      .WillByDefault(Return(std::vector<sessions::LiveTab*>{}));
+      .WillByDefault(
+          Return(RestoreResult{.status = RestoreResult::Status::kRestored}));
   std::unique_ptr<UndoCloseTabTool> tool = CreateTool();
 
   mojom::ActionResultPtr validate_result = RunValidate(*tool);

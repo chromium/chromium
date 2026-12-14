@@ -814,13 +814,14 @@ IN_PROC_BROWSER_TEST_F(SessionRestoreTest,
     if (tab.navigations[0].virtual_url() == url2) {
       timestamp = tab.navigations[0].timestamp();
       http_status_code = tab.navigations[0].http_status_code();
-      std::optional<std::vector<sessions::LiveTab*>> content =
-          service->RestoreEntryById(nullptr, tab.id,
-                                    ui::mojom::WindowOpenDisposition::kUnknown);
-      ASSERT_TRUE(content.has_value());
-      ASSERT_EQ(1U, content->size());
+      using RestoreResult = sessions::TabRestoreService::RestoreResult;
+      RestoreResult result = service->RestoreEntryById(
+          nullptr, tab.id, ui::mojom::WindowOpenDisposition::kUnknown);
+      ASSERT_EQ(RestoreResult::Status::kRestored, result.status);
+      ASSERT_EQ(1U, result.restored_tabs.size());
       sessions::ContentLiveTab* live_tab =
-          static_cast<sessions::ContentLiveTab*>((*content)[0]);
+          static_cast<sessions::ContentLiveTab*>(
+              result.restored_tabs.front().get());
       ASSERT_TRUE(live_tab);
       EXPECT_EQ(url2, live_tab->GetWebContents().GetURL());
       break;

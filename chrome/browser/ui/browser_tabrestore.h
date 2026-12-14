@@ -13,6 +13,7 @@
 #include "base/token.h"
 #include "chrome/browser/ui/tabs/pick_up_cuj_controller.h"
 #include "components/sessions/core/session_types.h"
+#include "components/sessions/core/tab_restore_service.h"
 
 class BrowserWindowInterface;
 
@@ -22,7 +23,6 @@ class WebContents;
 }  // namespace content
 
 namespace sessions {
-class LiveTab;
 class SerializedNavigationEntry;
 struct SerializedUserAgentOverride;
 }  // namespace sessions
@@ -78,7 +78,7 @@ content::WebContents* ReplaceRestoredTab(
 // Notifies PickUpCujController for tabs returned by TabRestoreService.
 void NotifyRestoredPickUpRevisit(
     PickUpCujController::EntryPoint entry_point,
-    base::span<sessions::LiveTab* const> restored_tabs);
+    sessions::TabRestoreService::RestoreResult result);
 
 }  // namespace chrome
 

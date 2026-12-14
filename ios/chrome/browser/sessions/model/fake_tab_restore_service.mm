@@ -114,7 +114,7 @@ const FakeTabRestoreService::Entries& FakeTabRestoreService::entries() const {
   return entries_;
 }
 
-std::vector<sessions::LiveTab*> FakeTabRestoreService::RestoreMostRecentEntry(
+void FakeTabRestoreService::RestoreMostRecentEntry(
     sessions::LiveTabContext* context) {
   NOTREACHED();
 }
@@ -138,8 +138,7 @@ void FakeTabRestoreService::RemoveLeastRecentlyUsedEntries(int num_to_remove) {
   entries_.erase(start_it, entries_.end());
 }
 
-std::optional<std::vector<sessions::LiveTab*>>
-FakeTabRestoreService::RestoreEntryById(
+FakeTabRestoreService::RestoreResult FakeTabRestoreService::RestoreEntryById(
     sessions::LiveTabContext* context,
     SessionID session_id,
     ui::mojom::WindowOpenDisposition disposition) {

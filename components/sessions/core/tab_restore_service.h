@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "base/functional/callback_forward.h"
+#include "base/memory/raw_ptr.h"
 #include "base/time/time.h"
 #include "base/token.h"
 #include "base/uuid.h"
@@ -52,6 +53,14 @@ class SESSIONS_EXPORT TabRestoreService : public KeyedService {
   typedef std::list<std::unique_ptr<tab_restore::Entry>> Entries;
   typedef base::RepeatingCallback<bool(const SerializedNavigationEntry& entry)>
       DeletionPredicate;
+
+  struct RestoreResult {
+    enum class Status { kRestored, kEntryNotFound };
+    Status status = Status::kEntryNotFound;
+    // A successful restore can have no surviving tabs if they closed
+    // synchronously.
+    std::vector<raw_ptr<LiveTab>> restored_tabs;
+  };
 
   ~TabRestoreService() override = default;
 
@@ -144,12 +153,9 @@ class SESSIONS_EXPORT TabRestoreService : public KeyedService {
   // front.
   virtual const Entries& entries() const = 0;
 
-  // Restores the most recently closed entry. Does nothing if there are no
-  // entries to restore. If the most recently restored entry is a tab, it is
-  // added to |context|. Returns the LiveTab instances of the restored tab(s)
-  // that are still open when the restore completes.
-  virtual std::vector<LiveTab*> RestoreMostRecentEntry(
-      LiveTabContext* context) = 0;
+  // Restores the most recently closed entry using the same placement rules as
+  // RestoreEntryById(). Does nothing if there are no entries.
+  virtual void RestoreMostRecentEntry(LiveTabContext* context) = 0;
 
   // Removes the Entry with id |id|. The entry could be a Tab, Group, or Window.
   virtual void RemoveEntryById(SessionID id) = 0;
@@ -157,16 +163,14 @@ class SESSIONS_EXPORT TabRestoreService : public KeyedService {
   // Bulk removes the least recently used |num_to_remove| entries.
   virtual void RemoveLeastRecentlyUsedEntries(int num_to_remove) = 0;
 
-  // Restores an entry by id. If there is no entry with an id matching |id|,
-  // this does nothing and returns nullopt. Otherwise, returns the LiveTab
-  // instances of the restored tab(s) that are still open when the restore
-  // completes.
+  // Restores an entry by id. Returns kEntryNotFound if |id| is unknown.
+  // On success, returns only the restored tabs that are still open.
   //
   // If |context| is NULL, this creates a new window for the entry.
   // |disposition| is respected, but the attributes (tabstrip index, browser
   // window) of the tab when it was closed will be respected if disposition is
   // UNKNOWN.
-  virtual std::optional<std::vector<LiveTab*>> RestoreEntryById(
+  virtual RestoreResult RestoreEntryById(
       LiveTabContext* context,
       SessionID id,
       ui::mojom::WindowOpenDisposition disposition) = 0;

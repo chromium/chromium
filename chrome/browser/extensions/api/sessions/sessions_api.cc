@@ -85,6 +85,8 @@ namespace windows = api::windows;
 
 namespace {
 
+using RestoreResult = sessions::TabRestoreService::RestoreResult;
+
 namespace GetRecentlyClosed = api::sessions::GetRecentlyClosed;
 namespace GetDevices = api::sessions::GetDevices;
 namespace Restore = api::sessions::Restore;
@@ -761,19 +763,23 @@ SessionsRestoreFunction::RestoreMostRecentlyClosed(
 #endif
   }
 
-  bool is_window = is_window_entry(*entries.front());
+  const SessionID entry_id = entries.front()->id;
+  const bool is_window = is_window_entry(*entries.front());
   sessions::LiveTabContext* context = GetLiveTabContextForBrowser(browser);
   if (!context) {
     return RespondNow(Error(kNoLiveTabContextError));
   }
-  std::vector<sessions::LiveTab*> restored_tabs =
-      tab_restore_service->RestoreMostRecentEntry(context);
-  if (restored_tabs.empty()) {
+  RestoreResult result = tab_restore_service->RestoreEntryById(
+      context, entry_id, ui::mojom::WindowOpenDisposition::kUnknown);
+  if (result.status != RestoreResult::Status::kRestored) {
+    return RespondNow(Error(kNoRecentlyClosedSessionsError));
+  }
+  if (result.restored_tabs.empty()) {
     return RespondNow(Error(kNoActiveTabError));
   }
 
-  sessions::ContentLiveTab* first_tab =
-      static_cast<sessions::ContentLiveTab*>(restored_tabs[0]);
+  sessions::ContentLiveTab* first_tab = static_cast<sessions::ContentLiveTab*>(
+      result.restored_tabs.front().get());
   if (is_window) {
     return RespondNow(GetRestoredWindowResult(
         ExtensionTabUtil::GetWindowIdOfTab(&first_tab->GetWebContents())));
@@ -951,19 +957,18 @@ ExtensionFunction::ResponseAction SessionsRestoreFunction::RestoreLocalSession(
   if (!context) {
     return RespondNow(Error(kNoLiveTabContextError));
   }
-  std::optional<std::vector<sessions::LiveTab*>> restored_tabs =
-      tab_restore_service->RestoreEntryById(
-          context, SessionID::FromSerializedValue(session_id.id()),
-          ui::mojom::WindowOpenDisposition::kUnknown);
-  if (!restored_tabs.has_value()) {
+  RestoreResult result = tab_restore_service->RestoreEntryById(
+      context, SessionID::FromSerializedValue(session_id.id()),
+      ui::mojom::WindowOpenDisposition::kUnknown);
+  if (result.status != RestoreResult::Status::kRestored) {
     return RespondNow(Error(kInvalidSessionIdError, session_id.ToString()));
   }
-  if (restored_tabs->empty()) {
+  if (result.restored_tabs.empty()) {
     return RespondNow(Error(kNoActiveTabError));
   }
 
-  sessions::ContentLiveTab* first_tab =
-      static_cast<sessions::ContentLiveTab*>((*restored_tabs)[0]);
+  sessions::ContentLiveTab* first_tab = static_cast<sessions::ContentLiveTab*>(
+      result.restored_tabs.front().get());
 
   // Retrieve the window through any of the tabs in restored_tabs.
   if (is_window) {

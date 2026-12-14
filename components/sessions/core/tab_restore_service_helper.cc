@@ -833,14 +833,11 @@ const TabRestoreService::Entries& TabRestoreServiceHelper::entries() const {
   return entries_;
 }
 
-std::vector<LiveTab*> TabRestoreServiceHelper::RestoreMostRecentEntry(
-    LiveTabContext* context) {
-  if (entries_.empty()) {
-    return std::vector<LiveTab*>();
+void TabRestoreServiceHelper::RestoreMostRecentEntry(LiveTabContext* context) {
+  if (!entries_.empty()) {
+    RestoreEntryById(context, entries_.front()->id,
+                     ui::mojom::WindowOpenDisposition::kUnknown);
   }
-  return RestoreEntryById(context, entries_.front()->id,
-                          ui::mojom::WindowOpenDisposition::kUnknown)
-      .value();
 }
 
 void TabRestoreServiceHelper::RemoveEntryById(SessionID id) {
@@ -1082,13 +1079,13 @@ TabRestoreServiceHelper::CreateLocalSavedGroupIDMapping(
   return group_mapping;
 }
 
-std::optional<std::vector<LiveTab*>> TabRestoreServiceHelper::RestoreEntryById(
+TabRestoreService::RestoreResult TabRestoreServiceHelper::RestoreEntryById(
     LiveTabContext* context,
     SessionID id,
     ui::mojom::WindowOpenDisposition disposition) {
   auto entry_iterator = GetEntryIteratorById(id);
   if (entry_iterator == entries_.end()) {
-    return std::nullopt;
+    return {};
   }
 
   if (observer_) {
@@ -1418,11 +1415,12 @@ std::optional<std::vector<LiveTab*>> TabRestoreServiceHelper::RestoreEntryById(
 
   NotifyEntriesChanged();
 
-  std::vector<LiveTab*> result;
-  result.reserve(live_tabs.size());
+  TabRestoreService::RestoreResult result{
+      .status = TabRestoreService::RestoreResult::Status::kRestored};
+  result.restored_tabs.reserve(live_tabs.size());
   for (const base::WeakPtr<LiveTab>& weak_tab : live_tabs) {
     if (weak_tab) {
-      result.push_back(weak_tab.get());
+      result.restored_tabs.push_back(weak_tab.get());
     }
   }
   return result;
@@ -1507,6 +1505,9 @@ void TabRestoreServiceHelper::PruneEntries() {
 
 TabRestoreService::Entries::iterator
 TabRestoreServiceHelper::GetEntryIteratorById(SessionID id) {
+  if (!id.is_valid()) {
+    return entries_.end();
+  }
   return std::ranges::find_if(entries_, [id](const auto& entry) {
     return EntryContainsId(*entry, id);
   });

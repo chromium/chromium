@@ -6,7 +6,6 @@
 #define COMPONENTS_SESSIONS_CORE_MOCK_TAB_RESTORE_SERVICE_H_
 
 #include <optional>
-#include <vector>
 
 #include "components/sessions/core/tab_restore_service.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -110,7 +109,7 @@ class MockTabRestoreService : public sessions::TabRestoreService {
 
   MOCK_METHOD(const Entries&, entries, (), (const, override));
 
-  MOCK_METHOD(std::vector<sessions::LiveTab*>,
+  MOCK_METHOD(void,
               RestoreMostRecentEntry,
               (sessions::LiveTabContext * context),
               (override));
@@ -122,7 +121,7 @@ class MockTabRestoreService : public sessions::TabRestoreService {
               (int num_to_remove),
               (override));
 
-  MOCK_METHOD(std::optional<std::vector<sessions::LiveTab*>>,
+  MOCK_METHOD(RestoreResult,
               RestoreEntryById,
               (sessions::LiveTabContext * context,
                SessionID id,

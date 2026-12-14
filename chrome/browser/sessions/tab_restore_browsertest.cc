@@ -2413,18 +2413,18 @@ IN_PROC_BROWSER_TEST_F(TabRestoreTest, RestoredWindowHasNewGroupIds) {
 
   // Restore the window.
   browser_created_observer.emplace();
-  std::optional<std::vector<sessions::LiveTab*>> restored_window_tabs =
-      service->RestoreEntryById(
-          BrowserLiveTabContext::From(second_browser), entries.front()->id,
-          ui::mojom::WindowOpenDisposition::kNewForegroundTab);
+  using RestoreResult = sessions::TabRestoreService::RestoreResult;
+  RestoreResult result = service->RestoreEntryById(
+      BrowserLiveTabContext::From(second_browser), entries.front()->id,
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab);
   BrowserWindowInterface* const third_browser =
       browser_created_observer->Wait();
   ASSERT_EQ(2u, GlobalBrowserCollection::GetInstance()->GetSize());
 
   // RestoreEntryById returns both the ungrouped tab and the tabs belonging to
   // the reopened saved group.
-  ASSERT_TRUE(restored_window_tabs.has_value());
-  ASSERT_EQ(3u, restored_window_tabs->size());
+  ASSERT_EQ(RestoreResult::Status::kRestored, result.status);
+  ASSERT_EQ(3u, result.restored_tabs.size());
 
   ASSERT_NE(second_browser, third_browser);
   ASSERT_EQ(3, third_browser->GetTabStripModel()->count());

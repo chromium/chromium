@@ -42,6 +42,8 @@ using base::android::ScopedJavaLocalRef;
 namespace recent_tabs {
 namespace {
 
+using RestoreResult = sessions::TabRestoreService::RestoreResult;
+
 bool TabEntryWithIdExists(const sessions::TabRestoreService::Entries& entries,
                           SessionID session_id) {
   const auto end = TabIterator::end(entries);
@@ -329,11 +331,11 @@ bool RecentlyClosedTabsBridge::OpenRecentlyClosedTab(TabModel* model,
   }
 
   AndroidLiveTabContextRestoreWrapper restore_context(model);
-  std::optional<std::vector<sessions::LiveTab*>> restored_tabs =
-      tab_restore_service_->RestoreEntryById(
-          &restore_context, entry_id,
-          static_cast<ui::mojom::WindowOpenDisposition>(j_disposition));
-  return !restored_tabs.value_or({}).empty();
+  RestoreResult result = tab_restore_service_->RestoreEntryById(
+      &restore_context, entry_id,
+      static_cast<ui::mojom::WindowOpenDisposition>(j_disposition));
+  return result.status == RestoreResult::Status::kRestored &&
+         !result.restored_tabs.empty();
 }
 
 bool RecentlyClosedTabsBridge::OpenRecentlyClosedEntry(
@@ -351,12 +353,12 @@ bool RecentlyClosedTabsBridge::OpenRecentlyClosedEntry(
   }
 
   AndroidLiveTabContextRestoreWrapper restore_context(model);
-  std::optional<std::vector<sessions::LiveTab*>> restored_tabs =
-      tab_restore_service_->RestoreEntryById(
-          &restore_context, SessionID::FromSerializedValue(entry_session_id),
-          ui::mojom::WindowOpenDisposition::kNewBackgroundTab);
+  RestoreResult result = tab_restore_service_->RestoreEntryById(
+      &restore_context, SessionID::FromSerializedValue(entry_session_id),
+      ui::mojom::WindowOpenDisposition::kNewBackgroundTab);
   RestoreAndroidTabGroups(env, model, restore_context.GetTabGroups());
-  return !restored_tabs.value_or({}).empty();
+  return result.status == RestoreResult::Status::kRestored &&
+         !result.restored_tabs.empty();
 }
 
 std::vector<int32_t> RecentlyClosedTabsBridge::RestoreForUndo(
@@ -383,13 +385,11 @@ std::vector<int32_t> RecentlyClosedTabsBridge::RestoreForUndo(
 
   AndroidLiveTabContextUndoRestoreWrapper restore_context(
       model, std::move(closed_tabs));
-  std::optional<std::vector<sessions::LiveTab*>> restored_tabs =
-      tab_restore_service_->RestoreEntryById(
-          &restore_context, SessionID::FromSerializedValue(entry_id),
-          ui::mojom::WindowOpenDisposition::kNewBackgroundTab);
+  RestoreResult result = tab_restore_service_->RestoreEntryById(
+      &restore_context, SessionID::FromSerializedValue(entry_id),
+      ui::mojom::WindowOpenDisposition::kNewBackgroundTab);
 
-  if (!restored_tabs.has_value()) {
-    // Return an empty vector if the entry does not exist.
+  if (result.status != RestoreResult::Status::kRestored) {
     return {};
   }
 
@@ -415,12 +415,12 @@ bool RecentlyClosedTabsBridge::OpenMostRecentlyClosedEntry(JNIEnv* env,
   // AndroidLiveTabContext. `restore_context` is required to rebuild groups
   // information. To avoid this just use the first entry in entries when
   // restoring.
-  std::optional<std::vector<sessions::LiveTab*>> restored_tabs =
-      tab_restore_service_->RestoreEntryById(
-          &restore_context, tab_restore_service_->entries().front()->id,
-          ui::mojom::WindowOpenDisposition::kNewBackgroundTab);
+  RestoreResult result = tab_restore_service_->RestoreEntryById(
+      &restore_context, tab_restore_service_->entries().front()->id,
+      ui::mojom::WindowOpenDisposition::kNewBackgroundTab);
   RestoreAndroidTabGroups(env, model, restore_context.GetTabGroups());
-  return !restored_tabs.value_or({}).empty();
+  return result.status == RestoreResult::Status::kRestored &&
+         !result.restored_tabs.empty();
 }
 
 void RecentlyClosedTabsBridge::ClearRecentlyClosedEntries() {

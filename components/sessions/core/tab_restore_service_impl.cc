@@ -1920,9 +1920,8 @@ const TabRestoreService::Entries& TabRestoreServiceImpl::entries() const {
   return helper_.entries();
 }
 
-std::vector<LiveTab*> TabRestoreServiceImpl::RestoreMostRecentEntry(
-    LiveTabContext* context) {
-  return helper_.RestoreMostRecentEntry(context);
+void TabRestoreServiceImpl::RestoreMostRecentEntry(LiveTabContext* context) {
+  helper_.RestoreMostRecentEntry(context);
 }
 
 void TabRestoreServiceImpl::RemoveEntryById(SessionID id) {
@@ -1933,7 +1932,7 @@ void TabRestoreServiceImpl::RemoveLeastRecentlyUsedEntries(int num_to_remove) {
   helper_.RemoveLeastRecentlyUsedEntries(num_to_remove);
 }
 
-std::optional<std::vector<LiveTab*>> TabRestoreServiceImpl::RestoreEntryById(
+TabRestoreService::RestoreResult TabRestoreServiceImpl::RestoreEntryById(
     LiveTabContext* context,
     SessionID id,
     ui::mojom::WindowOpenDisposition disposition) {
