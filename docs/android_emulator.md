@@ -49,8 +49,8 @@ tools/android/avd/avd.py list
 You can use these configuration files to run the same emulator images locally.
 Note that `tools/android/avd/proto/android_google_apis_x64.textpb` is a symlink
 pointing to the highest Android API level currently running on Chromium CQ
-(`android_36_google_apis_x64.textpb`), so local workflows can use it without
-hardcoding an API version.
+(`android_37_google_apis_ps16k_x64.textpb`), so local workflows can use it
+without hardcoding an API version.
 
 [android-10-x86-rel]: https://ci.chromium.org/ui/p/chromium/builders/ci/android-10-x86-rel
 [android-11-x86-rel]: https://ci.chromium.org/ui/p/chromium/builders/ci/android-11-x86-rel

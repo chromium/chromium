@@ -70,7 +70,7 @@ the android test runner `build/android/test_runner.py`, via the flag
 
 There is a softlink `android_google_apis_x64.textpb` under `./proto` that points
 to the AVD config with the highest Android API level currently running on
-Chromium CQ (e.g. `try/android-x64-rel`), which is currently Android 36. Please
+Chromium CQ (e.g. `try/android-x64-rel`), which is currently Android 37. Please
 update this softlink accordingly when Chromium CQ migrates to a newer Android
 API level.
 
