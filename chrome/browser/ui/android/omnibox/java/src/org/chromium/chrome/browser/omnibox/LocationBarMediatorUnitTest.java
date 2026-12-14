@@ -2168,9 +2168,51 @@ public class LocationBarMediatorUnitTest {
         verify(mFuseboxCoordinator).beginInput(mFuseboxSessionStateCaptor.capture());
         verify(mStatusCoordinator).beginInput(mFuseboxSessionStateCaptor.getValue());
         verify(mUrlCoordinator).beginInput(mFuseboxSessionStateCaptor.getValue());
+        verify(mComposeboxBridge).enterExplicitAimMode();
         assertEquals(
                 OmniboxFocusReason.NTP_AI_MODE,
                 mFuseboxSessionStateCaptor.getValue().getAutocompleteInput().getFocusReason());
+    }
+
+    @Test
+    public void testBeginInput_activeSession_ntpAiMode_entersExplicitAimMode() {
+        mMediator.onFinishNativeInitialization();
+        mMediator.beginInput(
+                new AutocompleteInput(OmniboxFocusReason.OMNIBOX_TAP)
+                        .setRequestType(AutocompleteRequestType.SEARCH));
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+        verify(mComposeboxBridge, never()).enterExplicitAimMode();
+
+        mMediator.beginInput(
+                new AutocompleteInput(OmniboxFocusReason.NTP_AI_MODE)
+                        .setRequestType(AutocompleteRequestType.AI_MODE));
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+
+        verify(mComposeboxBridge).enterExplicitAimMode();
+    }
+
+    @Test
+    public void testBeginInput_ntpGalleryChip_doesNotEnterExplicitAimMode() {
+        mMediator.onFinishNativeInitialization();
+
+        mMediator.beginInput(
+                new AutocompleteInput(OmniboxFocusReason.NTP_GALLERY_CHIP_CLICKED)
+                        .setRequestType(AutocompleteRequestType.AI_MODE));
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+
+        verify(mComposeboxBridge, never()).enterExplicitAimMode();
+    }
+
+    @Test
+    public void testBeginInput_ntpCreateImages_doesNotEnterExplicitAimMode() {
+        mMediator.onFinishNativeInitialization();
+
+        mMediator.beginInput(
+                new AutocompleteInput(OmniboxFocusReason.NTP_AI_MODE)
+                        .setRequestType(AutocompleteRequestType.IMAGE_GENERATION));
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+
+        verify(mComposeboxBridge, never()).enterExplicitAimMode();
     }
 
     @Test

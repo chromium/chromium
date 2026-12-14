@@ -58,6 +58,7 @@ import org.chromium.components.omnibox.AutocompleteInput.AutocompleteState;
 import org.chromium.components.omnibox.AutocompleteRequestType;
 import org.chromium.components.omnibox.OmniboxCapabilities;
 import org.chromium.components.omnibox.OmniboxFeatureList;
+import org.chromium.components.omnibox.OmniboxFocusReason;
 import org.chromium.components.omnibox.ToolModeProtoIntDef.ToolMode;
 import org.chromium.url.GURL;
 import org.chromium.url.JUnitTestGURLs;
@@ -758,6 +759,142 @@ public class FuseboxSessionStateUnitTest {
         watcher.assertExpected();
     }
 
+    @Test
+    public void testActivate_ntpAiMode_entersExplicitAimModeBeforeSetActiveTool() {
+        doAnswer(
+                        _ -> {
+                            verify(mComposeboxQueryControllerBridge, never())
+                                    .setActiveTool(anyInt());
+                            return null;
+                        })
+                .when(mComposeboxQueryControllerBridge)
+                .enterExplicitAimMode();
+
+        activateSessionWithInput(OmniboxFocusReason.NTP_AI_MODE, AutocompleteRequestType.AI_MODE);
+
+        verify(mComposeboxQueryControllerBridge).enterExplicitAimMode();
+        verify(mComposeboxQueryControllerBridge).setActiveTool(ToolMode.TOOL_MODE_UNSPECIFIED);
+    }
+
+    @Test
+    public void testActivate_ntpAiMode_reactivationDoesNotReenterExplicitAimMode() {
+        FuseboxSessionState session =
+                activateSessionWithInput(
+                        OmniboxFocusReason.NTP_AI_MODE, AutocompleteRequestType.AI_MODE);
+        verify(mComposeboxQueryControllerBridge).enterExplicitAimMode();
+        clearInvocations(mComposeboxQueryControllerBridge);
+
+        activate(session, mRunnable);
+
+        verify(mComposeboxQueryControllerBridge, never()).enterExplicitAimMode();
+    }
+
+    @Test
+    public void testActivate_coldStartProfile_ntpAiMode_entersWhenProfileArrives() {
+        mProfileSupplier = ObservableSuppliers.createMonotonic();
+        FuseboxSessionState session = new FuseboxSessionState();
+        session.applyAutocompleteInput(
+                new AutocompleteInput(OmniboxFocusReason.NTP_AI_MODE)
+                        .setRequestType(AutocompleteRequestType.AI_MODE));
+
+        activate(session, mRunnable);
+        RobolectricUtil.runAllBackgroundAndUi();
+        verify(mComposeboxQueryControllerBridge, never()).enterExplicitAimMode();
+
+        mProfileSupplier.set(mProfile);
+        RobolectricUtil.runAllBackgroundAndUi();
+        verify(mComposeboxQueryControllerBridge).enterExplicitAimMode();
+        verify(mRunnable).run();
+    }
+
+    @Test
+    public void testActivate_coldStartOverwrittenBeforeProfile_doesNotEnterExplicitAimMode() {
+        mProfileSupplier = ObservableSuppliers.createMonotonic();
+        FuseboxSessionState session = new FuseboxSessionState();
+        session.applyAutocompleteInput(
+                new AutocompleteInput(OmniboxFocusReason.NTP_AI_MODE)
+                        .setRequestType(AutocompleteRequestType.AI_MODE));
+        activate(session, mRunnable);
+        session.applyAutocompleteInput(
+                new AutocompleteInput(OmniboxFocusReason.OMNIBOX_TAP)
+                        .setRequestType(AutocompleteRequestType.SEARCH));
+
+        mProfileSupplier.set(mProfile);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mComposeboxQueryControllerBridge, never()).enterExplicitAimMode();
+    }
+
+    @Test
+    public void testActivate_ntpCreateImages_doesNotEnterExplicitAimMode() {
+        activateSessionWithInput(
+                OmniboxFocusReason.NTP_AI_MODE, AutocompleteRequestType.IMAGE_GENERATION);
+
+        verify(mComposeboxQueryControllerBridge, never()).enterExplicitAimMode();
+        verify(mComposeboxQueryControllerBridge).setActiveTool(ToolMode.TOOL_MODE_IMAGE_GEN);
+    }
+
+    @Test
+    public void testActivate_ntpGalleryChip_doesNotEnterExplicitAimMode() {
+        activateSessionWithInput(
+                OmniboxFocusReason.NTP_GALLERY_CHIP_CLICKED, AutocompleteRequestType.AI_MODE);
+
+        verify(mComposeboxQueryControllerBridge, never()).enterExplicitAimMode();
+        verify(mComposeboxQueryControllerBridge).setActiveTool(ToolMode.TOOL_MODE_UNSPECIFIED);
+    }
+
+    @Test
+    public void testActivate_omniboxTapAiMode_doesNotEnterExplicitAimMode() {
+        activateSessionWithInput(OmniboxFocusReason.OMNIBOX_TAP, AutocompleteRequestType.AI_MODE);
+
+        verify(mComposeboxQueryControllerBridge, never()).enterExplicitAimMode();
+        verify(mComposeboxQueryControllerBridge).setActiveTool(ToolMode.TOOL_MODE_UNSPECIFIED);
+    }
+
+    @Test
+    public void testApplyAutocompleteInput_activeSession_ntpAiMode_entersBeforeCopying() {
+        FuseboxSessionState session =
+                activateSessionWithInput(
+                        OmniboxFocusReason.OMNIBOX_TAP, AutocompleteRequestType.SEARCH);
+        verify(mComposeboxQueryControllerBridge, never()).enterExplicitAimMode();
+        doAnswer(
+                        _ -> {
+                            assertEquals(
+                                    AutocompleteRequestType.SEARCH,
+                                    session.getAutocompleteInput().getRequestType());
+                            return null;
+                        })
+                .when(mComposeboxQueryControllerBridge)
+                .enterExplicitAimMode();
+
+        session.applyAutocompleteInput(
+                new AutocompleteInput(OmniboxFocusReason.NTP_AI_MODE)
+                        .setRequestType(AutocompleteRequestType.AI_MODE));
+
+        verify(mComposeboxQueryControllerBridge).enterExplicitAimMode();
+        assertEquals(
+                AutocompleteRequestType.AI_MODE, session.getAutocompleteInput().getRequestType());
+    }
+
+    @Test
+    public void testApplyAutocompleteInput_activeSession_restoration_doesNotEnterExplicitAimMode() {
+        FuseboxSessionState session =
+                activateSessionWithInput(
+                        OmniboxFocusReason.OMNIBOX_TAP, AutocompleteRequestType.SEARCH);
+
+        session.applyAutocompleteInput(
+                new AutocompleteInput(OmniboxFocusReason.LOCATION_BAR_STATE_RESTORATION)
+                        .setRequestType(AutocompleteRequestType.AI_MODE));
+        session.applyAutocompleteInput(
+                new AutocompleteInput(OmniboxFocusReason.ACTIVITY_RECREATION_RESTORATION)
+                        .setRequestType(AutocompleteRequestType.AI_MODE));
+        session.applyAutocompleteInput(
+                new AutocompleteInput(OmniboxFocusReason.SEARCH_QUERY)
+                        .setRequestType(AutocompleteRequestType.AI_MODE));
+
+        verify(mComposeboxQueryControllerBridge, never()).enterExplicitAimMode();
+    }
+
     private FuseboxSessionState activateAimSession(@AutocompleteRequestType int requestType) {
         FuseboxSessionState session = FuseboxSessionState.from(mLocationBarDataProvider);
         assertNotNull(session);
@@ -774,6 +911,16 @@ public class FuseboxSessionStateUnitTest {
                         "id", /* resourceKey= */ null, "doc.pdf", "application/pdf"),
                 /* startTime= */ 0L,
                 FuseboxAttachmentButtonType.FILES);
+    }
+
+    private FuseboxSessionState activateSessionWithInput(
+            @OmniboxFocusReason int focusReason, @AutocompleteRequestType int requestType) {
+        FuseboxSessionState session = new FuseboxSessionState();
+        AutocompleteInput input = new AutocompleteInput(focusReason).setRequestType(requestType);
+        session.applyAutocompleteInput(input);
+        activate(session, mRunnable);
+        RobolectricUtil.runAllBackgroundAndUi();
+        return session;
     }
 
     private void activate(FuseboxSessionState session) {

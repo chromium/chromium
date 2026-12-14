@@ -288,7 +288,10 @@ public class FuseboxSessionState implements UserData {
                     ComposeboxQueryControllerBridge.create(mProfile, mWebContents);
             if (mComposeBoxQueryControllerBridge != null) {
                 // The request type may have been applied before the bridge existed (e.g. when the
-                // NTP requests a specific tool), so make sure native knows about it.
+                // NTP starts in AI Mode or a specific tool), so make sure native knows about it.
+                if (isExplicitNtpAiModeStart(mAutocompleteInput)) {
+                    mComposeBoxQueryControllerBridge.enterExplicitAimMode();
+                }
                 onRequestTypeChanged(mAutocompleteInput.getRequestType());
                 mComposeBoxQueryControllerBridge
                         .getInputStateSupplier()
@@ -493,8 +496,17 @@ public class FuseboxSessionState implements UserData {
         }
     }
 
-    /** Modifies this session input to have the values of the given input. */
+    /**
+     * Modifies this session input to have the values of {@code input}. If the native bridge is
+     * already active and {@code input} starts from the NTP AI Mode button, notifies native before
+     * copying {@code input} so routing updates ahead of request-type observers.
+     *
+     * @param input The {@link AutocompleteInput} values to apply to this session.
+     */
     public void applyAutocompleteInput(AutocompleteInput input) {
+        if (isExplicitNtpAiModeStart(input)) {
+            enterExplicitAimMode();
+        }
         mAutocompleteInput.copyFrom(input);
     }
 
@@ -531,6 +543,18 @@ public class FuseboxSessionState implements UserData {
      */
     public NonNullObservableSupplier<@FulfillmentMode Integer> getFulfillmentModeSupplier() {
         return mFulfillmentModeSupplier;
+    }
+
+    /**
+     * Returns whether {@code input} starts from the NTP AI Mode button rather than an implicit AI
+     * Mode flow. Both checks are required: NTP Create Images pairs {@link
+     * OmniboxFocusReason#NTP_AI_MODE} with {@link AutocompleteRequestType#IMAGE_GENERATION}, while
+     * the NTP gallery chip and session restorations pair {@link AutocompleteRequestType#AI_MODE}
+     * with other focus reasons.
+     */
+    private static boolean isExplicitNtpAiModeStart(AutocompleteInput input) {
+        return input.getRequestType() == AutocompleteRequestType.AI_MODE
+                && input.getFocusReason() == OmniboxFocusReason.NTP_AI_MODE;
     }
 
     private static boolean canStripTrailingSlash(GURL url) {
