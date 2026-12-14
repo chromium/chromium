@@ -284,6 +284,45 @@ public class DisplayCutoutControllerTest {
     }
 
     @Test
+    public void testStandaloneAutoAndContainMatchCutoutMode() {
+        when(mDelegate.getDisplayMode()).thenReturn(DisplayMode.STANDALONE);
+        when(mDelegate.isShortEdgesCutoutModeEnabled()).thenReturn(true);
+        when(mWebContents.isFullscreenForCurrentTab()).thenReturn(false);
+
+        DisplayCutoutController controller = new DisplayCutoutController(mDelegate);
+
+        controller.setViewportFit(ViewportFit.AUTO);
+        Assert.assertEquals(
+                LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT,
+                controller.computeDisplayCutoutMode());
+
+        controller.setViewportFit(ViewportFit.CONTAIN);
+        Assert.assertEquals(
+                LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT,
+                controller.computeDisplayCutoutMode());
+
+        // HTML fullscreen inside a standalone webapp still honors CONTAIN -> NEVER.
+        when(mWebContents.isFullscreenForCurrentTab()).thenReturn(true);
+        Assert.assertEquals(
+                LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER,
+                controller.computeDisplayCutoutMode());
+    }
+
+    @Test
+    public void testFullscreenWebappContainMapsToNever() {
+        when(mDelegate.getDisplayMode()).thenReturn(DisplayMode.FULLSCREEN);
+        when(mDelegate.isShortEdgesCutoutModeEnabled()).thenReturn(true);
+        when(mWebContents.isFullscreenForCurrentTab()).thenReturn(false);
+
+        DisplayCutoutController controller = new DisplayCutoutController(mDelegate);
+        controller.setViewportFit(ViewportFit.CONTAIN);
+
+        Assert.assertEquals(
+                LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER,
+                controller.computeDisplayCutoutMode());
+    }
+
+    @Test
     public void testBrowserFullscreenExplicitCoverRequestsEdgeToEdge() {
         when(mDelegate.getDisplayMode()).thenReturn(DisplayMode.FULLSCREEN);
         when(mDelegate.isShortEdgesCutoutModeEnabled()).thenReturn(true);

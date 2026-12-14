@@ -643,11 +643,14 @@ public class DisplayCutoutController implements InsetObserver.WindowInsetObserve
             return LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT;
         }
 
-        if (mViewportFit == ViewportFit.CONTAIN) {
-            return LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER;
-        }
         if (shouldTreatViewportFitAsCover(mViewportFit)) {
             return LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        }
+        // Standalone mode keeps the status bar visible; NEVER would paint the top cutout black
+        // over the status bar, so only fullscreen modes map CONTAIN to NEVER.
+        if (mViewportFit == ViewportFit.CONTAIN
+                && (isHtmlFullscreen || mDelegate.getDisplayMode() == DisplayMode.FULLSCREEN)) {
+            return LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER;
         }
         return LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT;
     }
