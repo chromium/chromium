@@ -59,6 +59,8 @@
 #import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
 #import "ios/chrome/browser/toolbar/ui/toolbar_buttons_consumer.h"
 #import "ios/chrome/browser/toolbar/ui/toolbar_tab_grid_menu_consumer.h"
+#import "ios/chrome/browser/url_loading/model/fake_url_loading_browser_agent.h"
+#import "ios/chrome/browser/url_loading/model/url_loading_notifier_browser_agent.h"
 #import "ios/chrome/browser/web/model/web_navigation_browser_agent.h"
 #import "ios/chrome/browser/web/model/web_navigation_util.h"
 #import "ios/chrome/grit/ios_strings.h"
@@ -165,6 +167,8 @@ class ToolbarButtonsMediatorTest : public PlatformTest {
     // The Gemini browser agent observes fullscreen.
     TestFullscreenController::CreateForBrowser(browser_.get());
     FullscreenBrowserAgent::CreateForBrowser(browser_.get());
+    UrlLoadingNotifierBrowserAgent::CreateForBrowser(browser_.get());
+    FakeUrlLoadingBrowserAgent::InjectForBrowser(browser_.get());
     GeminiBrowserAgent::CreateForBrowser(
         browser_.get(), IdentityManagerFactory::GetForProfile(profile_.get()),
         AuthenticationServiceFactory::GetForProfile(profile_.get()),

@@ -67,6 +67,8 @@
 #import "ios/chrome/browser/signin/model/identity_test_environment_browser_state_adaptor.h"
 #import "ios/chrome/browser/sync/model/mock_sync_service_utils.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
+#import "ios/chrome/browser/url_loading/model/fake_url_loading_browser_agent.h"
+#import "ios/chrome/browser/url_loading/model/url_loading_notifier_browser_agent.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/web/public/test/fakes/fake_browser_state.h"
@@ -184,10 +186,12 @@ class LocationBarBadgeMediatorTest : public PlatformTest {
     // Insert an initial active tab with Gemini eligibility and tab helpers.
     InsertAndActivateTab();
 
-    // Seed fullscreen agents to satisfy the GeminiBrowserAgent's dependency
-    // without crashing.
+    // Seed fullscreen and URL loading agents to satisfy the
+    // `GeminiBrowserAgent` dependencies without crashing.
     FullscreenBrowserAgent::CreateForBrowser(browser_.get());
     TestFullscreenController::CreateForBrowser(browser_.get());
+    UrlLoadingNotifierBrowserAgent::CreateForBrowser(browser_.get());
+    FakeUrlLoadingBrowserAgent::InjectForBrowser(browser_.get());
     GeminiBrowserAgent::CreateForBrowser(
         browser_.get(), IdentityManagerFactory::GetForProfile(profile_.get()),
         AuthenticationServiceFactory::GetForProfile(profile_.get()),

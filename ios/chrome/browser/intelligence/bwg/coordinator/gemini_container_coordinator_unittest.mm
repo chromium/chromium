@@ -50,6 +50,8 @@
 #import "ios/chrome/browser/signin/model/signin_test_util.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
+#import "ios/chrome/browser/url_loading/model/fake_url_loading_browser_agent.h"
+#import "ios/chrome/browser/url_loading/model/url_loading_notifier_browser_agent.h"
 #import "ios/chrome/browser/web/model/web_view_proxy/web_view_proxy_tab_helper.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/chrome/test/scoped_key_window.h"
@@ -97,6 +99,8 @@ class GeminiContainerCoordinatorTest : public PlatformTest {
         BrowserListFactory::GetForProfile(personal_profile_);
     browser_list->AddBrowser(browser_.get());
     FullscreenBrowserAgent::CreateForBrowser(browser_.get());
+    UrlLoadingNotifierBrowserAgent::CreateForBrowser(browser_.get());
+    FakeUrlLoadingBrowserAgent::InjectForBrowser(browser_.get());
     GeminiBrowserAgent::CreateForBrowser(
         browser_.get(),
         IdentityManagerFactory::GetForProfile(personal_profile_.get()),

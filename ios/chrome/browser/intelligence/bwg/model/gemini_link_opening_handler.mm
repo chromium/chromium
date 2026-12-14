@@ -39,6 +39,7 @@
                templateURLService:(TemplateURLService*)templateURLService {
   self = [super init];
   if (self) {
+    CHECK(URLLoadingAgent);
     _URLLoadingAgent = URLLoadingAgent;
     _policyBlocklistService = policyBlocklistService;
     _templateURLService = templateURLService;
@@ -62,7 +63,7 @@
   CHECK([NSThread isMainThread]);
   GURL gurl = GURL(base::SysNSStringToUTF8(URL));
   if (!gurl.is_valid() || !_URLLoadingAgent) {
-    // `_URLLoadingAgent` may be null if omitted at init or after `-disconnect`.
+    // `_URLLoadingAgent` is null after `-disconnect` is called.
     return;
   }
 
@@ -148,7 +149,7 @@
 - (void)didAttemptUniversalLinkForURL:(const GURL&)URL opened:(BOOL)opened {
   CHECK([NSThread isMainThread]);
   if (!_URLLoadingAgent) {
-    // `_URLLoadingAgent` may be null if omitted at init or after `-disconnect`.
+    // `_URLLoadingAgent` is null after `-disconnect` is called.
     return;
   }
 
@@ -178,8 +179,7 @@
     [_sceneHandler closePresentedViewsAndOpenURL:command];
   } else {
     if (!_URLLoadingAgent) {
-      // `_URLLoadingAgent` may be null if omitted at init or after
-      // `-disconnect`.
+      // `_URLLoadingAgent` is null after `-disconnect` is called.
       return;
     }
     UrlLoadParams params = UrlLoadParams::InNewTab(URL);

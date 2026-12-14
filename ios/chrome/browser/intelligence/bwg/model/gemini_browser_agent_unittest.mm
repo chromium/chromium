@@ -89,6 +89,8 @@
 #import "ios/chrome/browser/snapshots/model/snapshot_tab_helper.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
+#import "ios/chrome/browser/url_loading/model/fake_url_loading_browser_agent.h"
+#import "ios/chrome/browser/url_loading/model/url_loading_notifier_browser_agent.h"
 #import "ios/chrome/browser/web/model/web_view_proxy/web_view_proxy_tab_helper.h"
 #import "ios/chrome/common/app_group/app_group_constants.h"
 #import "ios/chrome/grit/ios_strings.h"
@@ -215,6 +217,8 @@ class GeminiBrowserAgentTest : public PlatformTest {
     scene_state_ = [[SceneState alloc] init];
     browser_ = std::make_unique<TestBrowser>(personal_profile_, scene_state_);
     InitFullscreenCoordinatorIfNeeded();
+    UrlLoadingNotifierBrowserAgent::CreateForBrowser(browser_.get());
+    FakeUrlLoadingBrowserAgent::InjectForBrowser(browser_.get());
     PersistTabContextBrowserAgent::CreateForBrowser(browser_.get());
     GeminiBrowserAgent::CreateForBrowser(
         browser_.get(),
@@ -591,6 +595,8 @@ TEST_F(GeminiBrowserAgentTest, TestActiveWebStateChanged) {
   if (IsFullscreenRefactoringEnabled()) {
     FullscreenBrowserAgent::CreateForBrowser(scoped_browser.get());
   }
+  UrlLoadingNotifierBrowserAgent::CreateForBrowser(scoped_browser.get());
+  FakeUrlLoadingBrowserAgent::InjectForBrowser(scoped_browser.get());
   GeminiBrowserAgent::CreateForBrowser(
       scoped_browser.get(),
       IdentityManagerFactory::GetForProfile(personal_profile_.get()),
@@ -2199,6 +2205,8 @@ class GeminiBrowserAgentActuationTest : public PlatformTest {
     if (IsFullscreenRefactoringEnabled()) {
       FullscreenBrowserAgent::CreateForBrowser(browser.get());
     }
+    UrlLoadingNotifierBrowserAgent::CreateForBrowser(browser.get());
+    FakeUrlLoadingBrowserAgent::InjectForBrowser(browser.get());
     GeminiBrowserAgent::CreateForBrowser(
         browser.get(), IdentityManagerFactory::GetForProfile(profile_),
         AuthenticationServiceFactory::GetForProfile(profile_),

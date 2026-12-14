@@ -26,11 +26,10 @@ class UrlLoadingBrowserAgent;
 @property(nonatomic, weak) id<SceneCommands> sceneHandler;
 
 // Initializes the handler with `URLLoadingAgent`, `policyBlocklistService`,
-// and `templateURLService`. Any parameter may be null: a null `URLLoadingAgent`
-// makes non-closing new-tab loads and Universal Link handoffs no-ops (while
-// `-closePresentedViewsAndOpenURLInNewTab:` still opens via `sceneHandler`), a
-// null `policyBlocklistService` fails closed and skips Universal Links, and a
-// null `templateURLService` skips default search engine exclusion.
+// and `templateURLService`. `URLLoadingAgent` must be non-null.
+// `policyBlocklistService` and `templateURLService` may be null: a null
+// `policyBlocklistService` fails closed and skips Universal Links, and a null
+// `templateURLService` skips default search engine exclusion.
 - (instancetype)initWithURLLoader:(UrlLoadingBrowserAgent*)URLLoadingAgent
            policyBlocklistService:
                (PolicyBlocklistService*)policyBlocklistService

@@ -157,6 +157,8 @@ source_set("unit_tests") {
     "//ios/chrome/browser/toolbar/ui:constants",
     "//ios/chrome/browser/toolbar/ui:vertical_sidebar",
     "//ios/chrome/browser/toolbar/ui/buttons",
+    "//ios/chrome/browser/url_loading/model",
+    "//ios/chrome/browser/url_loading/model:test_support",
     "//ios/chrome/browser/web/model",
     "//ios/chrome/browser/web/model/web_view_proxy",
     "//ios/chrome/test:test_support",
