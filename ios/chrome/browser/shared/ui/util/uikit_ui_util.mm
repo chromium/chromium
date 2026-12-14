@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 
 #import <Accelerate/Accelerate.h>
+#import <CoreGraphics/CoreGraphics.h>
 #import <CoreImage/CoreImage.h>
 #import <Foundation/Foundation.h>
 #import <QuartzCore/QuartzCore.h>
@@ -13,6 +14,7 @@
 #import <stdint.h>
 
 #import <cmath>
+#import <string_view>
 
 #import "base/apple/foundation_util.h"
 #import "base/check.h"
@@ -72,6 +74,77 @@ UIResponder* GetFirstResponderViewOrViewController(UIView* view) {
   }
 
   return nil;
+}
+
+// Maximum scale factor for greyscale images. Limiting output to 1x reduces the
+// size of rendered backing stores (e.g., 64-bit half-float IOSurfaces created
+// by UIKit for CIImage-backed UIImages).
+constexpr CGFloat kMaxGreyImageScale = 1.0;
+
+// Downscales `input_image` from `input_scale` (> `kMaxGreyImageScale`) to
+// `kMaxGreyImageScale`. Normalizes non-zero origins, clamps before scaling to
+// prevent transparent edge bleeding, and crops to an integral rect so `CICrop`
+// does not introduce semi-transparent fractional-pixel borders.
+CIImage* DownscaleCIImageToMaxGreyScale(CIImage* input_image,
+                                        CGRect input_extent,
+                                        CGFloat input_scale) {
+  CHECK_GT(input_scale, kMaxGreyImageScale);
+  const CGFloat inv_scale = kMaxGreyImageScale / input_scale;
+  CGAffineTransform transform =
+      CGAffineTransformMakeScale(inv_scale, inv_scale);
+  if (!CGPointEqualToPoint(input_extent.origin, CGPointZero)) {
+    transform = CGAffineTransformConcat(
+        CGAffineTransformMakeTranslation(-input_extent.origin.x,
+                                         -input_extent.origin.y),
+        transform);
+  }
+  const CGRect scaled_extent = CGRectMake(
+      0, 0,
+      std::ceil((input_extent.size.width * kMaxGreyImageScale) / input_scale),
+      std::ceil((input_extent.size.height * kMaxGreyImageScale) / input_scale));
+  return [[[input_image imageByClampingToExtent]
+      imageByApplyingTransform:transform] imageByCroppingToRect:scaled_extent];
+}
+
+// Creates a greyscale `UIImage` backed by a `CIColorControls` `CIImage` filter
+// graph, downscaling retina inputs to `kMaxGreyImageScale`. Returns nil if the
+// filter graph cannot be constructed.
+UIImage* GreyImageWithCIFilter(UIImage* image) {
+  CIImage* input_image = image.CIImage;
+  if (!input_image) {
+    CGImageRef cg_image = image.CGImage;
+    if (cg_image) {
+      input_image = [CIImage imageWithCGImage:cg_image];
+    }
+  }
+  // Empty `UIImage` instances have neither a `CIImage` nor a `CGImage`.
+  if (!input_image) {
+    return nil;
+  }
+
+  const CGRect input_extent = input_image.extent;
+  const CGFloat input_scale = image.scale;
+  CGFloat output_scale = input_scale;
+  if (input_scale > kMaxGreyImageScale && !CGRectIsInfinite(input_extent) &&
+      !CGRectIsEmpty(input_extent)) {
+    input_image =
+        DownscaleCIImageToMaxGreyScale(input_image, input_extent, input_scale);
+    output_scale = kMaxGreyImageScale;
+  }
+
+  CIFilter* filter = [CIFilter filterWithName:@"CIColorControls"];
+  [filter setValue:input_image forKey:kCIInputImageKey];
+  [filter setValue:@0.0 forKey:kCIInputSaturationKey];
+  CIImage* output_image = filter.outputImage;
+  // Fall back to software rendering if `CIColorControls` fails to produce an
+  // output image.
+  if (!output_image) {
+    return nil;
+  }
+
+  return [UIImage imageWithCIImage:output_image
+                             scale:output_scale
+                       orientation:image.imageOrientation];
 }
 
 }  // namespace
@@ -144,34 +217,22 @@ UIImage* GreyImage(UIImage* image) {
   DCHECK(image);
 
   if (IsGreyImageCIFilterEnabled()) {
-    static constexpr char kGreyImageCIFilterSuccessHistogram[] =
+    static constexpr std::string_view kGreyImageCIFilterSuccessHistogram =
         "IOS.Snapshots.GreyImageCIFilterSuccess";
-    CIImage* input_image = image.CIImage;
-    if (!input_image && image.CGImage) {
-      input_image = [CIImage imageWithCGImage:image.CGImage];
-    }
-    if (input_image) {
-      CIFilter* filter = [CIFilter filterWithName:@"CIColorControls"];
-      [filter setValue:input_image forKey:kCIInputImageKey];
-      [filter setValue:@0.0 forKey:kCIInputSaturationKey];
-      CIImage* output_image = filter.outputImage;
-      if (output_image) {
-        base::UmaHistogramBoolean(kGreyImageCIFilterSuccessHistogram, true);
-        return [UIImage imageWithCIImage:output_image
-                                   scale:image.scale
-                             orientation:image.imageOrientation];
-      }
+    UIImage* grey_image = GreyImageWithCIFilter(image);
+    base::UmaHistogramBoolean(kGreyImageCIFilterSuccessHistogram,
+                              grey_image != nil);
+    if (grey_image) {
+      return grey_image;
     }
     // Falls back to the software implementation if the hardware filter approach
     // fails for any reason.
-    base::UmaHistogramBoolean(kGreyImageCIFilterSuccessHistogram, false);
   }
 
   UIGraphicsImageRendererFormat* format =
       [UIGraphicsImageRendererFormat preferredFormat];
-  // Grey images, when rendered on the CPU, are non-retina to improve memory
-  // usage.
-  format.scale = 1;
+  // Grey images are non-retina to improve memory usage.
+  format.scale = kMaxGreyImageScale;
   format.opaque = YES;
   CGRect greyImageRect = CGRectMake(0, 0, image.size.width, image.size.height);
   UIGraphicsImageRenderer* renderer =

@@ -7,11 +7,14 @@
 #import <CoreGraphics/CoreGraphics.h>
 #import <CoreImage/CoreImage.h>
 
+#import <cstdint>
+#import <string_view>
 #import <utility>
 #import <vector>
 
 #import "base/ios/ios_util.h"
 #import "base/strings/sys_string_conversions.h"
+#import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/test/app/uikit_test_util.h"
@@ -36,6 +39,10 @@ namespace {
 
 // Height in points used for docked keyboard frames in tests.
 constexpr CGFloat kDockedKeyboardHeight = 250.0;
+
+// Histogram recording whether `GreyImage` succeeded with `CIColorControls`.
+constexpr std::string_view kGreyImageCIFilterSuccessHistogram =
+    "IOS.Snapshots.GreyImageCIFilterSuccess";
 
 using UIKitUIUtilTest = PlatformTest;
 
@@ -82,12 +89,13 @@ TEST_F(UIKitUIUtilTest, TestGreyImage) {
   EXPECT_EQ(1.0, greyImage.scale);
 }
 
-// Tests that GreyImage with kGreyImageCIFilter enabled returns a valid
-// grayscale image matching the source dimensions, and verifies that pixels in
-// black and white regions are rendered as expected.
+// Tests that `GreyImage` with `kGreyImageCIFilter` enabled returns a 1x
+// grayscale image matching the source point dimensions, and verifies that
+// pixels in black and white regions are rendered as expected.
 TEST_F(UIKitUIUtilTest, TestGreyImageWithCIFilter) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitAndEnableFeature(kGreyImageCIFilter);
+  base::HistogramTester histogram_tester;
 
   const CGSize kSize = CGSizeMake(100, 100);
   UIGraphicsImageRendererFormat* format =
@@ -110,10 +118,12 @@ TEST_F(UIKitUIUtilTest, TestGreyImageWithCIFilter) {
   // Convert to grey image and verify its properties.
   UIImage* greyImage = GreyImage(image);
   ASSERT_TRUE(greyImage);
+  histogram_tester.ExpectUniqueSample(kGreyImageCIFilterSuccessHistogram, true,
+                                      1);
   EXPECT_EQ(kSize.width, greyImage.size.width);
   EXPECT_EQ(kSize.height, greyImage.size.height);
-  EXPECT_EQ(image.scale, greyImage.scale);
-  EXPECT_TRUE(greyImage.CIImage != nil);
+  EXPECT_EQ(1.0, greyImage.scale);
+  ASSERT_TRUE(greyImage.CIImage != nil);
   EXPECT_EQ(greyImage.CGImage, nil);
 
   CIContext* testContext = [CIContext contextWithOptions:nil];
@@ -123,6 +133,8 @@ TEST_F(UIKitUIUtilTest, TestGreyImageWithCIFilter) {
 
   const size_t width = CGImageGetWidth(cgImage);
   const size_t height = CGImageGetHeight(cgImage);
+  EXPECT_EQ(100u, width);
+  EXPECT_EQ(100u, height);
   const size_t bytesPerPixel = 4;
   const size_t bytesPerRow = bytesPerPixel * width;
 
@@ -154,6 +166,115 @@ TEST_F(UIKitUIUtilTest, TestGreyImageWithCIFilter) {
   EXPECT_EQ(pixelData[blackOffset], pixelData[blackOffset + 1]);
   EXPECT_EQ(pixelData[blackOffset], pixelData[blackOffset + 2]);
   EXPECT_EQ(pixelData[blackOffset + 3], 255);
+}
+
+// Tests that `GreyImage` with `kGreyImageCIFilter` downscales finite retina
+// `CIImage` extents to 1x (normalizing non-zero origins and rounding fractional
+// extents outward) while leaving scales <= 1x, infinite, and empty extents
+// unchanged.
+TEST_F(UIKitUIUtilTest, TestGreyImageWithCIFilterScaling) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(kGreyImageCIFilter);
+
+  CIImage* base = [CIImage imageWithColor:CIColor.whiteColor];
+
+  constexpr struct {
+    CGRect input_extent;
+    CGFloat input_scale;
+    CGRect expected_extent;
+    CGFloat expected_scale;
+  } kTestCases[] = {
+      {{{0, 0}, {70, 70}}, 0.7, {{0, 0}, {70, 70}}, 0.7},
+      {{{0, 0}, {100, 100}}, 1.0, {{0, 0}, {100, 100}}, 1.0},
+      {{{0, 0}, {200, 200}}, 2.0, {{0, 0}, {100, 100}}, 1.0},
+      {{{1, 1}, {14, 14}}, 1.4, {{0, 0}, {10, 10}}, 1.0},
+      {{{0, 0}, {100, 101}}, 3.0, {{0, 0}, {34, 34}}, 1.0},
+      {{{1, 1}, {100, 100}}, 2.0, {{0, 0}, {50, 50}}, 1.0},
+  };
+
+  for (const auto& test_case : kTestCases) {
+    SCOPED_TRACE(testing::Message()
+                 << NSStringFromCGRect(test_case.input_extent).UTF8String
+                 << " @" << test_case.input_scale << "x");
+    UIImage* input = [UIImage
+        imageWithCIImage:[base imageByCroppingToRect:test_case.input_extent]
+                   scale:test_case.input_scale
+             orientation:UIImageOrientationUp];
+    UIImage* grey_image = GreyImage(input);
+    ASSERT_TRUE(grey_image);
+    ASSERT_TRUE(grey_image.CIImage);
+    EXPECT_DOUBLE_EQ(test_case.expected_scale, grey_image.scale);
+    EXPECT_TRUE(CGRectEqualToRect(test_case.expected_extent,
+                                  grey_image.CIImage.extent));
+  }
+
+  // Infinite extents bypass downscaling.
+  UIImage* infinite_input = [UIImage imageWithCIImage:base
+                                                scale:2.0
+                                          orientation:UIImageOrientationUp];
+  UIImage* infinite_grey = GreyImage(infinite_input);
+  ASSERT_TRUE(infinite_grey);
+  ASSERT_TRUE(infinite_grey.CIImage);
+  EXPECT_TRUE(CGRectIsInfinite(infinite_grey.CIImage.extent));
+  EXPECT_DOUBLE_EQ(2.0, infinite_grey.scale);
+
+  // Empty extents bypass downscaling.
+  UIImage* empty_input = [UIImage imageWithCIImage:[CIImage emptyImage]
+                                             scale:2.0
+                                       orientation:UIImageOrientationUp];
+  UIImage* empty_grey = GreyImage(empty_input);
+  ASSERT_TRUE(empty_grey);
+  ASSERT_TRUE(empty_grey.CIImage);
+  EXPECT_TRUE(CGRectIsEmpty(empty_grey.CIImage.extent));
+  EXPECT_DOUBLE_EQ(2.0, empty_grey.scale);
+}
+
+// Tests that `GreyImage` with `kGreyImageCIFilter` keeps edge pixels opaque
+// when downscaling non-divisible pixel dimensions (verifying edge clamping and
+// integral cropping).
+TEST_F(UIKitUIUtilTest, TestGreyImageWithCIFilterNoColorBleeding) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(kGreyImageCIFilter);
+
+  CIImage* cropped = [[CIImage imageWithColor:CIColor.whiteColor]
+      imageByCroppingToRect:CGRectMake(0, 0, 100, 101)];
+  UIImage* input = [UIImage imageWithCIImage:cropped
+                                       scale:3.0
+                                 orientation:UIImageOrientationUp];
+  UIImage* grey_image = GreyImage(input);
+  ASSERT_TRUE(grey_image);
+  ASSERT_TRUE(grey_image.CIImage);
+
+  // Sample the bottom-left `(0, 0)` and top-right `(33, 33)` corner pixels of
+  // the 34x34 downscaled output, which is sufficient to sample from all 4
+  // edges of the image.
+  CIContext* context = [CIContext contextWithOptions:nil];
+  constexpr CGPoint kCorners[] = {{0, 0}, {33, 33}};
+  for (const CGPoint& corner : kCorners) {
+    SCOPED_TRACE(testing::Message() << "x=" << corner.x << " y=" << corner.y);
+    uint8_t pixel[4] = {};
+    [context render:grey_image.CIImage
+           toBitmap:pixel
+           rowBytes:sizeof(pixel)
+             bounds:CGRectMake(corner.x, corner.y, 1, 1)
+             format:kCIFormatRGBA8
+         colorSpace:nil];
+    EXPECT_EQ(255u, pixel[3]);
+  }
+}
+
+// Tests that `GreyImage` with `kGreyImageCIFilter` falls back to software
+// rendering and records a failure sample when the input has no backing image.
+TEST_F(UIKitUIUtilTest, TestGreyImageWithCIFilterFallback) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(kGreyImageCIFilter);
+  base::HistogramTester histogram_tester;
+
+  UIImage* grey_image = GreyImage([[UIImage alloc] init]);
+  ASSERT_TRUE(grey_image);
+  EXPECT_EQ(grey_image.CIImage, nil);
+  histogram_tester.ExpectUniqueSample(kGreyImageCIFilterSuccessHistogram, false,
+                                      1);
 }
 
 TEST_F(UIKitUIUtilTest, ViewHierarchyRootForView) {
