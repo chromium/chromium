@@ -2029,6 +2029,517 @@ public class BrowserControlsManagerUnitTest {
     }
 
     @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_heightChangeResendsPositionToRenderer() {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+
+        // Adding bottom controls doesn't move the controls, but the renderer keeps the visible
+        // heights it was last sent, so it's sent the new ones.
+        final int bottomControlsHeight = 50;
+        mBrowserControlsManager.setBottomControlsHeight(bottomControlsHeight, 0);
+
+        assertNull(mBrowserControlsManager.getControlsAnimatorForTesting());
+        verify(mConstraintsHelperJni, times(1))
+                .startBrowserControlsAnimation(
+                        any(),
+                        anyFloat(),
+                        anyFloat(),
+                        anyLong(),
+                        anyFloat(),
+                        anyFloat(),
+                        anyFloat(),
+                        anyFloat());
+        verify(mConstraintsHelperJni)
+                .startBrowserControlsAnimation(
+                        eq(mWebContents),
+                        eq(/* targetTopControlsVisibleHeight= */ (float) TOOLBAR_HEIGHT),
+                        eq(/* targetBottomControlsVisibleHeight= */ (float) bottomControlsHeight),
+                        eq(/* durationMs= */ 0L),
+                        eq(/* curveX1= */ 0.f),
+                        eq(/* curveY1= */ 0.f),
+                        eq(/* curveX2= */ 1.f),
+                        eq(/* curveY2= */ 1.f));
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.CONTROLS_IN_BROWSER,
+        ChromeFeatureList.BROWSER_CONTROLS_SNAP_ON_HEIGHT_CHANGE
+    })
+    public void testControlsInBrowser_heightChangeThatMovesControlsSendsPositionOnce() {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+
+        // Snapping to the new top controls height moves the controls, which sends the renderer
+        // the new position. The height change must not send it again.
+        final int topControlsHeight = TOOLBAR_HEIGHT + EXTRA_TOP_CONTROL_HEIGHT;
+        mBrowserControlsManager.setTopControlsHeight(topControlsHeight, EXTRA_TOP_CONTROL_HEIGHT);
+
+        assertNull(mBrowserControlsManager.getControlsAnimatorForTesting());
+        verify(mConstraintsHelperJni, times(1))
+                .startBrowserControlsAnimation(
+                        any(),
+                        anyFloat(),
+                        anyFloat(),
+                        anyLong(),
+                        anyFloat(),
+                        anyFloat(),
+                        anyFloat(),
+                        anyFloat());
+        verify(mConstraintsHelperJni)
+                .startBrowserControlsAnimation(
+                        eq(mWebContents),
+                        eq(/* targetTopControlsVisibleHeight= */ (float) topControlsHeight),
+                        eq(/* targetBottomControlsVisibleHeight= */ 0.f),
+                        eq(/* durationMs= */ 0L),
+                        eq(/* curveX1= */ 0.f),
+                        eq(/* curveY1= */ 0.f),
+                        eq(/* curveX2= */ 1.f),
+                        eq(/* curveY2= */ 1.f));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_heightChangeSendsPositionForNonInteractableTab() {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        // E.g. while the tab switcher is showing.
+        when(mTab.isUserInteractable()).thenReturn(false);
+
+        final int bottomControlsHeight = 50;
+        mBrowserControlsManager.setBottomControlsHeight(bottomControlsHeight, 0);
+
+        verify(mConstraintsHelperJni)
+                .startBrowserControlsAnimation(
+                        eq(mWebContents),
+                        eq(/* targetTopControlsVisibleHeight= */ (float) TOOLBAR_HEIGHT),
+                        eq(/* targetBottomControlsVisibleHeight= */ (float) bottomControlsHeight),
+                        eq(/* durationMs= */ 0L),
+                        eq(/* curveX1= */ 0.f),
+                        eq(/* curveY1= */ 0.f),
+                        eq(/* curveX2= */ 1.f),
+                        eq(/* curveY2= */ 1.f));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_animatedHeightChangeKeepsHiddenControlsHidden() {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        mBrowserControlsManager
+                .getTabControlsObserverForTesting()
+                .onBrowserControlsStateUpdated(
+                        mTab,
+                        BrowserControlsState.HIDDEN,
+                        BrowserControlsState.BOTH,
+                        /* animate= */ false);
+        clearInvocations(mConstraintsHelperJni);
+
+        // The controls stay hidden at the new height, and the renderer is told once.
+        final int topControlsHeight = TOOLBAR_HEIGHT + EXTRA_TOP_CONTROL_HEIGHT;
+        mBrowserControlsManager.setAnimateBrowserControlsHeightChanges(true);
+        mBrowserControlsManager.setTopControlsHeight(topControlsHeight, 0);
+
+        assertNull(mBrowserControlsManager.getControlsAnimatorForTesting());
+        assertEquals(-topControlsHeight, mBrowserControlsManager.getTopControlOffset());
+        verify(mConstraintsHelperJni, times(1))
+                .startBrowserControlsAnimation(
+                        any(),
+                        anyFloat(),
+                        anyFloat(),
+                        anyLong(),
+                        anyFloat(),
+                        anyFloat(),
+                        anyFloat(),
+                        anyFloat());
+        verify(mConstraintsHelperJni)
+                .startBrowserControlsAnimation(
+                        eq(mWebContents),
+                        eq(/* targetTopControlsVisibleHeight= */ 0.f),
+                        eq(/* targetBottomControlsVisibleHeight= */ 0.f),
+                        eq(/* durationMs= */ 0L),
+                        eq(/* curveX1= */ 0.f),
+                        eq(/* curveY1= */ 0.f),
+                        eq(/* curveX2= */ 1.f),
+                        eq(/* curveY2= */ 1.f));
+    }
+
+    /** Verifies that the renderer was told once to jump to the given visible heights. */
+    private void verifyRendererSnappedOnceTo(float topVisibleHeight, float bottomVisibleHeight) {
+        verify(mConstraintsHelperJni, times(1))
+                .startBrowserControlsAnimation(
+                        any(),
+                        anyFloat(),
+                        anyFloat(),
+                        anyLong(),
+                        anyFloat(),
+                        anyFloat(),
+                        anyFloat(),
+                        anyFloat());
+        verify(mConstraintsHelperJni)
+                .startBrowserControlsAnimation(
+                        eq(mWebContents),
+                        eq(topVisibleHeight),
+                        eq(bottomVisibleHeight),
+                        eq(/* durationMs= */ 0L),
+                        eq(/* curveX1= */ 0.f),
+                        eq(/* curveY1= */ 0.f),
+                        eq(/* curveX2= */ 1.f),
+                        eq(/* curveY2= */ 1.f));
+    }
+
+    /** Hides the controls without animation, as if the user scrolled them off. */
+    private void hideControlsWithoutAnimation() {
+        mBrowserControlsManager
+                .getTabControlsObserverForTesting()
+                .onBrowserControlsStateUpdated(
+                        mTab,
+                        BrowserControlsState.HIDDEN,
+                        BrowserControlsState.BOTH,
+                        /* animate= */ false);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_bottomHeightChangeKeepsHiddenControlsHidden() {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        hideControlsWithoutAnimation();
+        clearInvocations(mConstraintsHelperJni);
+
+        final int bottomControlsHeight = 50;
+        mBrowserControlsManager.setBottomControlsHeight(bottomControlsHeight, 0);
+
+        assertNull(mBrowserControlsManager.getControlsAnimatorForTesting());
+        assertEquals(-TOOLBAR_HEIGHT, mBrowserControlsManager.getTopControlOffset());
+        assertEquals(bottomControlsHeight, mBrowserControlsManager.getBottomControlOffset());
+        verifyRendererSnappedOnceTo(0.f, 0.f);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_topHeightChangeKeepsHiddenControlsHidden() {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        hideControlsWithoutAnimation();
+        clearInvocations(mConstraintsHelperJni);
+
+        final int topControlsHeight = TOOLBAR_HEIGHT + EXTRA_TOP_CONTROL_HEIGHT;
+        mBrowserControlsManager.setTopControlsHeight(topControlsHeight, 0);
+
+        assertNull(mBrowserControlsManager.getControlsAnimatorForTesting());
+        assertEquals(-topControlsHeight, mBrowserControlsManager.getTopControlOffset());
+        verifyRendererSnappedOnceTo(0.f, 0.f);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_heightChangeDuringHideKeepsControlsHidden() {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        notifySnapHint(
+                BrowserControlsSnapHintAction.CAN_HIDE,
+                /* slowness= */ 1.f,
+                /* isScrollEndOrInertial= */ false);
+        assertNotNull(mBrowserControlsManager.getControlsAnimatorForTesting());
+        clearInvocations(mConstraintsHelperJni);
+
+        // The hide stops, and the controls and the renderer jump to hidden at the new height.
+        final int topControlsHeight = TOOLBAR_HEIGHT + EXTRA_TOP_CONTROL_HEIGHT;
+        mBrowserControlsManager.setTopControlsHeight(topControlsHeight, 0);
+
+        assertNull(mBrowserControlsManager.getControlsAnimatorForTesting());
+        assertEquals(-topControlsHeight, mBrowserControlsManager.getTopControlOffset());
+        verifyRendererSnappedOnceTo(0.f, 0.f);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_heightChangeAnimationStartsBeforeItsFirstFrame() {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        mBrowserControlsManager.setAnimateBrowserControlsHeightChanges(true);
+        clearInvocations(mBrowserControlsStateProviderObserver);
+
+        // Starting the animator runs its first frame right away, which observers must see as
+        // part of the height change animation.
+        mBrowserControlsManager.setBottomControlsHeight(50, 0);
+        assertNotNull(mBrowserControlsManager.getControlsAnimatorForTesting());
+        InOrder inOrder = inOrder(mBrowserControlsStateProviderObserver);
+        inOrder.verify(mBrowserControlsStateProviderObserver)
+                .onBottomControlsHeightAnimationStarted();
+        inOrder.verify(mBrowserControlsStateProviderObserver)
+                .onControlsOffsetChanged(
+                        anyInt(),
+                        anyInt(),
+                        anyBoolean(),
+                        anyInt(),
+                        anyInt(),
+                        anyBoolean(),
+                        anyBoolean(),
+                        anyBoolean());
+        verify(mBrowserControlsStateProviderObserver, times(1))
+                .onBottomControlsHeightAnimationStarted();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_heightChangeForHiddenControlsHasNoHeightAnimation() {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        mBrowserControlsManager.setAnimateBrowserControlsHeightChanges(true);
+
+        // Hidden controls move to the new heights without animation.
+        hideControlsWithoutAnimation();
+        mBrowserControlsManager.setTopControlsHeight(TOOLBAR_HEIGHT + EXTRA_TOP_CONTROL_HEIGHT, 0);
+        mBrowserControlsManager.setBottomControlsHeight(50, 0);
+        assertNull(mBrowserControlsManager.getControlsAnimatorForTesting());
+        assertFalse(mBrowserControlsManager.hasTopControlsHeightAnimationForTesting());
+        assertFalse(mBrowserControlsManager.hasBottomControlsHeightAnimation());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_heightSnapDropsQueuedSnapHint() {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        hideControlsWithoutAnimation();
+        notifySnapHint(
+                BrowserControlsSnapHintAction.CAN_SHOW,
+                /* slowness= */ 1.f,
+                /* isScrollEndOrInertial= */ false);
+        assertNotNull(mBrowserControlsManager.getControlsAnimatorForTesting());
+        // Queued while the show runs.
+        notifySnapHint(
+                BrowserControlsSnapHintAction.CAN_HIDE,
+                /* slowness= */ 1.f,
+                /* isScrollEndOrInertial= */ true);
+
+        // A height change without animation stops the show and moves the controls to the new
+        // heights, dropping the queued hint.
+        mBrowserControlsManager.setBottomControlsHeight(50, 0);
+        assertNull(mBrowserControlsManager.getControlsAnimatorForTesting());
+
+        // So a later animation's end doesn't apply it.
+        mBrowserControlsManager.setAnimateBrowserControlsHeightChanges(true);
+        mBrowserControlsManager.setTopControlsHeight(TOOLBAR_HEIGHT + EXTRA_TOP_CONTROL_HEIGHT, 0);
+        ValueAnimator heightAnimator = mBrowserControlsManager.getControlsAnimatorForTesting();
+        assertNotNull(heightAnimator);
+        heightAnimator.end();
+        assertNull(mBrowserControlsManager.getControlsAnimatorForTesting());
+        assertEquals(0, mBrowserControlsManager.getTopControlOffset());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_heightChangeDuringShowShowsControls() {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        hideControlsWithoutAnimation();
+        notifySnapHint(
+                BrowserControlsSnapHintAction.CAN_SHOW,
+                /* slowness= */ 1.f,
+                /* isScrollEndOrInertial= */ false);
+        assertNotNull(mBrowserControlsManager.getControlsAnimatorForTesting());
+        clearInvocations(mConstraintsHelperJni);
+
+        // The show stops, and the controls and the renderer jump to shown at the new height.
+        final int bottomControlsHeight = 50;
+        mBrowserControlsManager.setBottomControlsHeight(bottomControlsHeight, 0);
+
+        assertNull(mBrowserControlsManager.getControlsAnimatorForTesting());
+        assertEquals(0, mBrowserControlsManager.getTopControlOffset());
+        assertEquals(0, mBrowserControlsManager.getBottomControlOffset());
+        verifyRendererSnappedOnceTo((float) TOOLBAR_HEIGHT, (float) bottomControlsHeight);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_heightChangeDuringHeightChangeAnimationKeepsControlsShown() {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        mBrowserControlsManager.setAnimateBrowserControlsHeightChanges(true);
+        mBrowserControlsManager.setTopControlsHeight(TOOLBAR_HEIGHT + EXTRA_TOP_CONTROL_HEIGHT, 0);
+        ValueAnimator heightAnimator = mBrowserControlsManager.getControlsAnimatorForTesting();
+        assertNotNull(heightAnimator);
+        heightAnimator.setCurrentFraction(0.5f);
+        assertNotEquals(0, mBrowserControlsManager.getTopControlOffset());
+
+        // The controls are on their way to fully shown, so another height change animates them
+        // too rather than hiding them.
+        mBrowserControlsManager.setTopControlsHeight(TOOLBAR_HEIGHT, 0);
+        ValueAnimator secondHeightAnimator =
+                mBrowserControlsManager.getControlsAnimatorForTesting();
+        assertNotNull(secondHeightAnimator);
+        assertNotEquals(heightAnimator, secondHeightAnimator);
+        secondHeightAnimator.end();
+        assertEquals(0, mBrowserControlsManager.getTopControlOffset());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_cancelledHeightChangeAnimationEnds() {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        mBrowserControlsManager.setAnimateBrowserControlsHeightChanges(true);
+
+        // An animated hide replaces the height change animation.
+        mBrowserControlsManager.setTopControlsHeight(TOOLBAR_HEIGHT + EXTRA_TOP_CONTROL_HEIGHT, 0);
+        assertTrue(mBrowserControlsManager.hasTopControlsHeightAnimationForTesting());
+        mBrowserControlsManager
+                .getTabControlsObserverForTesting()
+                .onBrowserControlsStateUpdated(
+                        mTab,
+                        BrowserControlsState.BOTH,
+                        BrowserControlsState.HIDDEN,
+                        /* animate= */ true);
+        assertFalse(mBrowserControlsManager.hasTopControlsHeightAnimationForTesting());
+        mBrowserControlsManager.getControlsAnimatorForTesting().end();
+
+        // A state update without animation cancels the height change animation.
+        mBrowserControlsManager.showAndroidControls(/* animate= */ false);
+        mBrowserControlsManager.setBottomControlsHeight(100, 0);
+        assertTrue(mBrowserControlsManager.hasBottomControlsHeightAnimation());
+        mBrowserControlsManager
+                .getTabControlsObserverForTesting()
+                .onBrowserControlsStateUpdated(
+                        mTab,
+                        BrowserControlsState.BOTH,
+                        BrowserControlsState.SHOWN,
+                        /* animate= */ false);
+        assertNull(mBrowserControlsManager.getControlsAnimatorForTesting());
+        assertFalse(mBrowserControlsManager.hasBottomControlsHeightAnimation());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_hideDuringHeightChangeAnimationHidesControls() {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        final int topControlsHeight = TOOLBAR_HEIGHT + EXTRA_TOP_CONTROL_HEIGHT;
+        mBrowserControlsManager.setAnimateBrowserControlsHeightChanges(true);
+        mBrowserControlsManager.setTopControlsHeight(topControlsHeight, 0);
+        ValueAnimator heightAnimator = mBrowserControlsManager.getControlsAnimatorForTesting();
+        assertNotNull(heightAnimator);
+
+        // An animated hide replaces the height change animation.
+        mBrowserControlsManager
+                .getTabControlsObserverForTesting()
+                .onBrowserControlsStateUpdated(
+                        mTab,
+                        BrowserControlsState.BOTH,
+                        BrowserControlsState.HIDDEN,
+                        /* animate= */ true);
+        ValueAnimator hideAnimator = mBrowserControlsManager.getControlsAnimatorForTesting();
+        assertNotNull(hideAnimator);
+        assertNotEquals(heightAnimator, hideAnimator);
+        hideAnimator.end();
+        assertEquals(-topControlsHeight, mBrowserControlsManager.getTopControlOffset());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_hiddenTopControlsShrinkingToZeroStayHidden() {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        hideControlsWithoutAnimation();
+
+        // Clamped to the new height of 0, the hidden controls' offset reads as fully shown, but
+        // they were hidden, so they aren't animated back onscreen.
+        mBrowserControlsManager.setAnimateBrowserControlsHeightChanges(true);
+        mBrowserControlsManager.setTopControlsHeight(0, 0);
+
+        assertNull(mBrowserControlsManager.getControlsAnimatorForTesting());
+        assertEquals(0, mBrowserControlsManager.getTopControlOffset());
+        assertEquals(0, mBrowserControlsManager.getContentOffset());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_hiddenBottomControlsShrinkingToZeroStayHidden() {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        mBrowserControlsManager.setTopControlsHeight(0, 0);
+        mBrowserControlsManager.setBottomControlsHeight(50, 0);
+        hideControlsWithoutAnimation();
+        assertEquals(50, mBrowserControlsManager.getBottomControlOffset());
+
+        mBrowserControlsManager.setAnimateBrowserControlsHeightChanges(true);
+        mBrowserControlsManager.setBottomControlsHeight(0, 0);
+
+        assertNull(mBrowserControlsManager.getControlsAnimatorForTesting());
+        assertEquals(0, mBrowserControlsManager.getBottomControlOffset());
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.CONTROLS_IN_BROWSER, ChromeFeatureList.ANDROID_BOTTOM_BAR})
+    public void testControlsInBrowser_heightChangeOnNtpWithScrollOffKeepsTopControlsShown() {
+        // An NTP with scroll off, where only the bottom controls hide.
+        when(mTab.isNativePage()).thenReturn(true);
+        NativePage nativePage = Mockito.mock(NativePage.class);
+        when(nativePage.getHost()).thenReturn("newtab");
+        when(mTab.getNativePage()).thenReturn(nativePage);
+        final int bottomControlsHeight = 50;
+        mBrowserControlsManager.setBottomControlsHeight(bottomControlsHeight, 0);
+        mBrowserControlsManager.hideAndroidControls(/* animate= */ true);
+        mBrowserControlsManager.getControlsAnimatorForTesting().end();
+        assertEquals(0, mBrowserControlsManager.getTopControlOffset());
+        assertEquals(bottomControlsHeight, mBrowserControlsManager.getBottomControlOffset());
+
+        // The bottom controls stay hidden at the new heights, and the top controls stay shown.
+        final int topControlsHeight = TOOLBAR_HEIGHT + EXTRA_TOP_CONTROL_HEIGHT;
+        mBrowserControlsManager.setAnimateBrowserControlsHeightChanges(true);
+        mBrowserControlsManager.setTopControlsHeight(topControlsHeight, 0);
+
+        assertNull(mBrowserControlsManager.getControlsAnimatorForTesting());
+        assertEquals(0, mBrowserControlsManager.getTopControlOffset());
+        assertEquals(topControlsHeight, mBrowserControlsManager.getContentOffset());
+        assertEquals(bottomControlsHeight, mBrowserControlsManager.getBottomControlOffset());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_topHeightChangeAnimationKeepsBottomControlsShown() {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        mBrowserControlsManager.setBottomControlsHeight(50, 0);
+        assertEquals(0, mBrowserControlsManager.getBottomControlOffset());
+
+        mBrowserControlsManager.setAnimateBrowserControlsHeightChanges(true);
+        mBrowserControlsManager.setTopControlsHeight(TOOLBAR_HEIGHT + EXTRA_TOP_CONTROL_HEIGHT, 0);
+        ValueAnimator heightAnimator = mBrowserControlsManager.getControlsAnimatorForTesting();
+        assertNotNull(heightAnimator);
+
+        // The bottom controls, whose height didn't change, stay fully shown throughout.
+        heightAnimator.setCurrentFraction(0.f);
+        assertEquals(0, mBrowserControlsManager.getBottomControlOffset());
+        heightAnimator.setCurrentFraction(0.5f);
+        assertEquals(0, mBrowserControlsManager.getBottomControlOffset());
+        heightAnimator.end();
+        assertEquals(0, mBrowserControlsManager.getBottomControlOffset());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_bottomHeightChangeAnimatesVisibleHeightForward() {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        mBrowserControlsManager.setBottomControlsHeight(50, 0);
+
+        mBrowserControlsManager.setAnimateBrowserControlsHeightChanges(true);
+        mBrowserControlsManager.setBottomControlsHeight(100, 0);
+        ValueAnimator heightAnimator = mBrowserControlsManager.getControlsAnimatorForTesting();
+        assertNotNull(heightAnimator);
+
+        // The visible height goes from 50 to 100, so the hidden part goes from 50 to 0.
+        heightAnimator.setCurrentFraction(0.f);
+        assertEquals(50, mBrowserControlsManager.getBottomControlOffset());
+        heightAnimator.setCurrentFraction(0.5f);
+        assertEquals(25, mBrowserControlsManager.getBottomControlOffset());
+        heightAnimator.end();
+        assertEquals(0, mBrowserControlsManager.getBottomControlOffset());
+        assertFalse(mBrowserControlsManager.hasBottomControlsHeightAnimation());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_topHeightChangeAnimationEnds() {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        mBrowserControlsManager.setAnimateBrowserControlsHeightChanges(true);
+        mBrowserControlsManager.setTopControlsHeight(TOOLBAR_HEIGHT + EXTRA_TOP_CONTROL_HEIGHT, 0);
+        ValueAnimator heightAnimator = mBrowserControlsManager.getControlsAnimatorForTesting();
+        assertNotNull(heightAnimator);
+        assertTrue(mBrowserControlsManager.hasTopControlsHeightAnimationForTesting());
+
+        heightAnimator.end();
+        assertEquals(0, mBrowserControlsManager.getTopControlOffset());
+        assertFalse(mBrowserControlsManager.hasTopControlsHeightAnimationForTesting());
+    }
+
+    @Test
     @DisableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
     public void testStateUpdateIgnoredWithoutControlsInBrowser() {
         when(mTab.getWebContents()).thenReturn(mWebContents);
