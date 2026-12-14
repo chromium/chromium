@@ -9,8 +9,6 @@ import {VisualBrowserProxyImpl} from '../app/visual_browser_proxy.js';
 import {ContentBrowserProxyImpl} from '../content/content_browser_proxy.js';
 import type {ShowAtConfigPrefs} from '../content/read_anything_types.js';
 
-import {TextSegmenter} from './text_segmenter.js';
-
 export const spinnerDebounceTimeout = 150;
 export const playFromSelectionTimeout = spinnerDebounceTimeout + 25;
 
@@ -73,11 +71,6 @@ export function openMenu(
       }
     });
   });
-}
-
-// Estimate the word count of the given text using the TextSegmenter class.
-export function getWordCount(text: string): number {
-  return TextSegmenter.getInstance().getWordCount(text);
 }
 
 // Returns true if the active distillation method is readability.

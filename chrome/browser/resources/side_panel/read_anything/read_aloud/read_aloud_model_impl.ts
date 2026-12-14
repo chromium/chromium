@@ -4,7 +4,7 @@
 
 import {assert} from '//resources/js/assert.js';
 
-import {TextSegmenter} from '../shared/text_segmenter.js';
+import {groupOpeningPunctuationWithNextSentence, TextSegmenter} from '../shared/text_segmenter.js';
 import type {Sentence} from '../shared/text_segmenter.js';
 import {getReadingModeTextNodes} from '../shared/tree_traversal.js';
 
@@ -13,7 +13,6 @@ import {AudioBrowserProxyImpl} from './audio_browser_proxy.js';
 import type {ReadAloudModel} from './read_aloud_model.js';
 import type {OffsetByNode, Segment, SegmentedSentence} from './read_aloud_types.js';
 import {ReadAloudNode} from './read_aloud_types.js';
-import {textEndsWithOpeningPunctuation} from './speech_presentation_rules.js';
 
 // The number of sentences, starting with the current sentence, that phrase
 // boundaries are requested for at once. Prefetching is meant to be repeated as
@@ -23,44 +22,6 @@ import {textEndsWithOpeningPunctuation} from './speech_presentation_rules.js';
 // content changes. This value may be adjusted in the future based on
 // realistic phrase highlighting usage.
 const PHRASE_PREFETCH_WINDOW_SIZE = 5;
-
-// Adjusts sentences where the rules for Intl.Segmenter don't quite match
-// what is needed for read aloud.
-// e.g. Intl.Segmenter will segment "Hello(Goodbye)" into "Hello("
-// and "goodbye)" but for read aloud (especially sentence highlighting), it
-// makes more sense for the trailing parenthesis to be grouped later such
-// that the sentences are "Hello" and "(goodbye)".
-function groupOpeningPunctuationWithNextSentence(initialSentences: Sentence[]):
-    Sentence[] {
-  const finalSentences: Sentence[] = [];
-
-  for (let i = 0; i < initialSentences.length; i++) {
-    const sentence = initialSentences[i];
-    if (!sentence) {
-      continue;
-    }
-
-    // If there's a sentence that ends with opening punctuation and there's
-    // another sentence after it, group the opening punctuation with the
-    // next sentence instead.
-    const match = textEndsWithOpeningPunctuation(sentence.text);
-    if (match) {
-      const openingPunctuation = match[0];
-      const openingPunctuationLength = openingPunctuation.length;
-      sentence.text = sentence.text.slice(0, -openingPunctuationLength);
-      if (i + 1 < initialSentences.length && initialSentences[i + 1]) {
-        initialSentences[i + 1]!.text =
-            `${openingPunctuation}${initialSentences[i + 1]!.text}`;
-        initialSentences[i + 1]!.index -= openingPunctuationLength;
-      }
-    }
-    finalSentences.push({text: sentence.text, index: sentence.index});
-  }
-
-  // TODO: crbug.com/440400392- Filter out "sentences" that are just
-  // punctuation.
-  return finalSentences;
-}
 
 // Read aloud model implementation that segments the DOM content of the
 // Reading mode panel into sentences, words, and phrases for Read Aloud.

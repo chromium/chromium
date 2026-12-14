@@ -8,12 +8,6 @@ import {AudioBrowserProxyImpl} from './audio_browser_proxy.js';
 // by other characters.
 const IGNORED_HIGHLIGHT_CHARACTERS_REGEX: RegExp = /^[.,!?'"(){}\[\]]+$/;
 
-// Opening punctuation characters that text segmentation should not end a
-// sentence on if there's a valid sentence after the current sentence. This
-// reduces the risk of opening punctuation characters being read out loud
-// by read aloud.
-const OPENING_PUNCTUATION_CHARACTERS_REGEX: RegExp = /[({<[]+$/;
-
 export function getCurrentSpeechRate(): number {
   let rate = AudioBrowserProxyImpl.getInstance().getSpeechRate();
   // <if expr="not is_chromeos">
@@ -34,10 +28,4 @@ export function isInvalidHighlightForWordHighlighting(textToHighlight?: string):
     boolean {
   const text = textToHighlight?.trim();
   return !text || text === '' || IGNORED_HIGHLIGHT_CHARACTERS_REGEX.test(text);
-}
-
-// If the given text ends with opening punctuation.
-export function textEndsWithOpeningPunctuation(text: string): RegExpMatchArray|
-    null {
-  return text.match(OPENING_PUNCTUATION_CHARACTERS_REGEX);
 }

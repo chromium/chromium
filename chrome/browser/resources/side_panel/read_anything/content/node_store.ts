@@ -5,10 +5,11 @@
 import type {VisualBrowserProxy} from '../app/visual_browser_proxy.js';
 import {VisualBrowserProxyImpl} from '../app/visual_browser_proxy.js';
 import type {AncestorNode, ReadAloudNode} from '../read_aloud/read_aloud_types.js';
-import {getWordCount, isDistilledByReadability, isTranslatePdfEnabled} from '../shared/common.js';
+import {isDistilledByReadability, isTranslatePdfEnabled} from '../shared/common.js';
 import type {MetricsBrowserProxy} from '../shared/metrics_browser_proxy.js';
 import {MetricsBrowserProxyImpl} from '../shared/metrics_browser_proxy.js';
 import {isRectMostlyVisible} from '../shared/rect_calculations.js';
+import {TextSegmenter} from '../shared/text_segmenter.js';
 
 import type {SelectionWithIds} from './read_anything_types.js';
 
@@ -239,7 +240,9 @@ export class NodeStore {
   private estimateWordCount_(texts: Set<Text>): number {
     return Array.from(texts).reduce((totalCount, currentNode) => {
       const text = currentNode.textContent?.trim();
-      return text ? totalCount + getWordCount(text) : totalCount;
+      return text ?
+          totalCount + TextSegmenter.getInstance().getWordCount(text) :
+          totalCount;
     }, 0);
   }
 

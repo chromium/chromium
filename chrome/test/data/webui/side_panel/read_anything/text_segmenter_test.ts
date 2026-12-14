@@ -7,8 +7,8 @@
 // found in the LICENSE file.
 import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 
-import {TextSegmenter} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
-import {assertEquals} from 'chrome-untrusted://webui-test/chai_assert.js';
+import {groupOpeningPunctuationWithNextSentence, textEndsWithOpeningPunctuation, TextSegmenter} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {assertDeepEquals, assertEquals, assertNull} from 'chrome-untrusted://webui-test/chai_assert.js';
 
 import {setupTestEnvironment} from './common.js';
 import type {TestAudioBrowserProxy} from './test_audio_browser_proxy.js';
@@ -20,6 +20,65 @@ suite('TextSegmenter', () => {
     audioBrowserProxy = setupTestEnvironment().audioBrowserProxy;
   });
 
+  test('textEndsWithOpeningPunctuation', () => {
+    assertNull(textEndsWithOpeningPunctuation(' '));
+    assertNull(textEndsWithOpeningPunctuation('how()'));
+    assertEquals('[', textEndsWithOpeningPunctuation('[')![0]);
+    assertEquals('[', textEndsWithOpeningPunctuation('hello[')![0]);
+    assertEquals('{', textEndsWithOpeningPunctuation('goodbye{')![0]);
+    assertEquals('<', textEndsWithOpeningPunctuation('where?<')![0]);
+    assertEquals('(', textEndsWithOpeningPunctuation('why(')![0]);
+    assertEquals('((', textEndsWithOpeningPunctuation('when((')![0]);
+  });
+
+  test(
+      'groupOpeningPunctuationWithNextSentence moves opening punctuation',
+      () => {
+        assertDeepEquals(
+            [
+              {text: 'Hello', index: 0},
+              {text: '(Goodbye)', index: 5},
+            ],
+            groupOpeningPunctuationWithNextSentence([
+              {text: 'Hello(', index: 0},
+              {text: 'Goodbye)', index: 6},
+            ]));
+
+        assertDeepEquals(
+            [
+              {text: 'First. ', index: 0},
+              {text: '[[Second]]', index: 7},
+              {text: ' Third.', index: 17},
+            ],
+            groupOpeningPunctuationWithNextSentence([
+              {text: 'First. [[', index: 0},
+              {text: 'Second]]', index: 9},
+              {text: ' Third.', index: 17},
+            ]));
+      });
+
+  test(
+      'groupOpeningPunctuationWithNextSentence leaves other sentences as-is',
+      () => {
+        assertDeepEquals(
+            [
+              {text: 'First sentence. ', index: 0},
+              {text: 'Second sentence.', index: 16},
+            ],
+            groupOpeningPunctuationWithNextSentence([
+              {text: 'First sentence. ', index: 0},
+              {text: 'Second sentence.', index: 16},
+            ]));
+
+        // Trailing opening punctuation on the last sentence has no next
+        // sentence to attach to and is stripped.
+        assertDeepEquals(
+            [{text: 'Trailing', index: 0}],
+            groupOpeningPunctuationWithNextSentence([
+              {text: 'Trailing(', index: 0},
+            ]));
+      });
+
   test('getWordCount returns expected word count', () => {
     const segmenter = TextSegmenter.getInstance();
     assertEquals(0, segmenter.getWordCount(''));
@@ -29,6 +88,14 @@ suite('TextSegmenter', () => {
     assertEquals(4, segmenter.getWordCount(', heels, nails, blade , mascara'));
     assertEquals(5, segmenter.getWordCount('ready for my napalm era'));
     assertEquals(8, segmenter.getWordCount('do-re-mi-fa-so-la-ti-do'));
+    assertEquals(5, segmenter.getWordCount('Nothing but the truth now'));
+    assertEquals(
+        8, segmenter.getWordCount('Nothing but the\nproof of\n what I am'));
+    assertEquals(1, segmenter.getWordCount('TheworstofwhatIcamefrom'));
+    assertEquals(
+        4,
+        segmenter.getWordCount(
+            'patterns           I\'m ashamed\n\n\n\n\n\n   of'));
   });
 
   // The purpose of this test is intended to verify that

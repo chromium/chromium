@@ -10,10 +10,11 @@ import {NodeStore} from '../content/node_store.js';
 import type {ContentPosition} from '../content/read_anything_types.js';
 import {ContentPositionSource, PendingLineFocusPosition} from '../content/read_anything_types.js';
 import {HighlightGranularity} from '../read_anything_webui_enums.mojom-webui.js';
-import {getWordCount, playFromSelectionTimeout} from '../shared/common.js';
+import {playFromSelectionTimeout} from '../shared/common.js';
 import type {MetricsBrowserProxy} from '../shared/metrics_browser_proxy.js';
 import {MetricsBrowserProxyImpl, ReadAloudSettingsChange} from '../shared/metrics_browser_proxy.js';
 import {ReadAnythingLogger, SpeechControls} from '../shared/read_anything_logger.js';
+import {TextSegmenter} from '../shared/text_segmenter.js';
 import {getNextValidNodeFromPosition} from '../shared/tree_traversal.js';
 
 import type {AudioBrowserProxy} from './audio_browser_proxy.js';
@@ -780,7 +781,7 @@ export class SpeechController {
   // many words were heard.
   private countWordsHeardIfNeeded(text: string) {
     if (this.wordBoundaries_.notSupported()) {
-      const wordCount = getWordCount(text);
+      const wordCount = TextSegmenter.getInstance().getWordCount(text);
       this.model_.setWordsHeard(this.model_.getWordsHeard() + wordCount);
       this.metricsBrowserProxy_.updateWordsHeard(this.model_.getWordsHeard());
     }

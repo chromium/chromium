@@ -5,7 +5,7 @@
 import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 
 import type {NodeStore} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
-import {ESTIMATED_WORDS_PER_MS, getWordCount, MIN_MS_TO_READ, ReadAloudNode} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {ESTIMATED_WORDS_PER_MS, MIN_MS_TO_READ, ReadAloudNode, TextSegmenter} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertGT, assertNotEquals, assertNull, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {MockTimer} from 'chrome-untrusted://webui-test/mock_timer.js';
 
@@ -387,8 +387,10 @@ suite('NodeStore', () => {
             'And no ones gonna save you from the beast about to strike' +
             'You know its thriller, thriller night' +
             'Youre fighting for your life inside a killer, thriller tonight');
-        const text1WordCount = getWordCount(text1.textContent);
-        const text2WordCount = getWordCount(text2.textContent);
+        const text1WordCount =
+            TextSegmenter.getInstance().getWordCount(text1.textContent);
+        const text2WordCount =
+            TextSegmenter.getInstance().getWordCount(text2.textContent);
         const timeToReadText1 = text1WordCount / ESTIMATED_WORDS_PER_MS;
         const timeToReadText2 = text2WordCount / ESTIMATED_WORDS_PER_MS;
         // Ensure this test is testing delays above the minimum.

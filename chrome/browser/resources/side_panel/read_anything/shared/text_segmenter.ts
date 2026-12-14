@@ -11,6 +11,54 @@ export interface Sentence {
   index: number;
 }
 
+// Opening punctuation that a sentence shouldn't end on if there's a sentence
+// after it, so sentence breaks don't split between it and the text it opens.
+const OPENING_PUNCTUATION_CHARACTERS_REGEX: RegExp = /[({<[]+$/;
+
+// If the given text ends with opening punctuation.
+export function textEndsWithOpeningPunctuation(text: string): RegExpMatchArray|
+    null {
+  return text.match(OPENING_PUNCTUATION_CHARACTERS_REGEX);
+}
+
+// Adjusts sentences where the rules for Intl.Segmenter don't quite match
+// what is needed for Reading mode.
+// e.g. Intl.Segmenter will segment "Hello(Goodbye)" into "Hello("
+// and "goodbye)" but for read aloud (especially sentence highlighting), it
+// makes more sense for the trailing parenthesis to be grouped later such
+// that the sentences are "Hello" and "(goodbye)".
+export function groupOpeningPunctuationWithNextSentence(
+    initialSentences: Sentence[]): Sentence[] {
+  const finalSentences: Sentence[] = [];
+
+  for (let i = 0; i < initialSentences.length; i++) {
+    const sentence = initialSentences[i];
+    if (!sentence) {
+      continue;
+    }
+
+    // If there's a sentence that ends with opening punctuation and there's
+    // another sentence after it, group the opening punctuation with the
+    // next sentence instead.
+    const match = textEndsWithOpeningPunctuation(sentence.text);
+    if (match) {
+      const openingPunctuation = match[0];
+      const openingPunctuationLength = openingPunctuation.length;
+      sentence.text = sentence.text.slice(0, -openingPunctuationLength);
+      if (i + 1 < initialSentences.length && initialSentences[i + 1]) {
+        initialSentences[i + 1]!.text =
+            `${openingPunctuation}${initialSentences[i + 1]!.text}`;
+        initialSentences[i + 1]!.index -= openingPunctuationLength;
+      }
+    }
+    finalSentences.push({text: sentence.text, index: sentence.index});
+  }
+
+  // TODO: crbug.com/440400392- Filter out "sentences" that are just
+  // punctuation.
+  return finalSentences;
+}
+
 // Wrapper class for Intl.Segmenter that manages Intl.Segmenter instances to
 // be used to segment text.
 export class TextSegmenter {
@@ -84,8 +132,8 @@ export class TextSegmenter {
     return 0;
   }
 
-  // Returns the sentences in the given text as split by Intl.Segmenter, without
-  // any read aloud specific adjustments.
+  // Returns the sentences in the given text as split by Intl.Segmenter. See
+  // groupOpeningPunctuationWithNextSentence() for an adjustment on top.
   getSentences(text: string): Sentence[] {
     return Array.from(
         this.sentenceSegmenter_.segment(text),
