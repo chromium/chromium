@@ -14,6 +14,7 @@
 #include "base/check_deref.h"
 #include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
+#include "base/functional/bind.h"
 #include "base/functional/function_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
@@ -500,8 +501,8 @@ TabStatsTracker::TabStatsTracker(PrefService* pref_service)
   base::PowerMonitor::GetInstance()->AddPowerSuspendObserver(this);
 
   // Setup daily reporting of the stats aggregated in |tab_stats_data_store|.
-  daily_event_->AddObserver(std::make_unique<TabStatsDailyObserver>(
-      reporting_delegate_.get(), tab_stats_data_store_.get()));
+  daily_event_->AddObserverClosure(base::BindRepeating(
+      &TabStatsTracker::OnDailyEvent, base::Unretained(this)));
 
   // Call the CheckInterval method to see if the data need to be immediately
   // reported.
@@ -599,11 +600,10 @@ void TabStatsTracker::RegisterPrefs(PrefRegistrySimple* registry) {
       ::prefs::kTabStatsReloadsFrozenWithGrowingMemory, 0);
 }
 
-void TabStatsTracker::TabStatsDailyObserver::OnDailyEvent(
-    DailyEvent::IntervalType type) {
-  reporting_delegate_->ReportDailyMetrics(data_store_->tab_stats());
-  data_store_->ResetMaximumsToCurrentState();
-  data_store_->ClearTabDiscardAndReloadCounts();
+void TabStatsTracker::OnDailyEvent() {
+  reporting_delegate_->ReportDailyMetrics(tab_stats_data_store_->tab_stats());
+  tab_stats_data_store_->ResetMaximumsToCurrentState();
+  tab_stats_data_store_->ClearTabDiscardAndReloadCounts();
 }
 
 class TabStatsTracker::WebContentsUsageObserver

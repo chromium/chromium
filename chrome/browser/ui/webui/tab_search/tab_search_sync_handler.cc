@@ -15,7 +15,11 @@
 #include "ui/base/webui/web_ui_util.h"
 
 TabSearchSyncHandler::TabSearchSyncHandler(Profile* profile)
-    : profile_(profile) {}
+    : profile_(profile) {
+  if (profile_) {
+    profile_observation_.Observe(profile_);
+  }
+}
 
 TabSearchSyncHandler::~TabSearchSyncHandler() = default;
 
@@ -27,6 +31,10 @@ void TabSearchSyncHandler::RegisterMessages() {
 }
 
 void TabSearchSyncHandler::OnJavascriptAllowed() {
+  if (!profile_) {
+    return;
+  }
+
   syncer::SyncService* sync_service = GetSyncService();
   if (sync_service && !sync_service_observation_.IsObserving()) {
     sync_service_observation_.Observe(sync_service);
@@ -45,6 +53,10 @@ void TabSearchSyncHandler::OnJavascriptDisallowed() {
 }
 
 bool TabSearchSyncHandler::GetSignInState() const {
+  if (!profile_) {
+    return false;
+  }
+
   const signin::IdentityManager* const identity_manager(
       IdentityManagerFactory::GetInstance()->GetForProfile(profile_));
   CoreAccountId primary_account_id =
@@ -62,6 +74,13 @@ void TabSearchSyncHandler::HandleGetSignInState(const base::ListValue& args) {
   const base::Value& callback_id = args[0];
 
   ResolveJavascriptCallback(callback_id, GetSignInState());
+}
+
+void TabSearchSyncHandler::OnProfileWillBeDestroyed(Profile* profile) {
+  profile_observation_.Reset();
+  sync_service_observation_.Reset();
+  identity_manager_observation_.Reset();
+  profile_ = nullptr;
 }
 
 void TabSearchSyncHandler::OnStateChanged(syncer::SyncService* sync_service) {
@@ -83,7 +102,7 @@ void TabSearchSyncHandler::OnExtendedAccountInfoRemoved(
 }
 
 syncer::SyncService* TabSearchSyncHandler::GetSyncService() const {
-  return SyncServiceFactory::IsSyncAllowed(profile_)
+  return profile_ && SyncServiceFactory::IsSyncAllowed(profile_)
              ? SyncServiceFactory::GetForProfile(profile_)
              : nullptr;
 }

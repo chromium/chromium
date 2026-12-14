@@ -8,6 +8,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/values.h"
+#include "chrome/browser/profiles/profile_observer.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/sync/service/sync_service.h"
 #include "components/sync/service/sync_service_observer.h"
@@ -19,6 +20,7 @@ class Profile;
 // service and identity manager and observing and propagating relevant
 // events to the WebUI.
 class TabSearchSyncHandler : public content::WebUIMessageHandler,
+                             public ProfileObserver,
                              public signin::IdentityManager::Observer,
                              public syncer::SyncServiceObserver {
  public:
@@ -40,6 +42,9 @@ class TabSearchSyncHandler : public content::WebUIMessageHandler,
   // Handles the request for the sign in state.
   void HandleGetSignInState(const base::ListValue& args);
 
+  // ProfileObserver:
+  void OnProfileWillBeDestroyed(Profile* profile) override;
+
   // syncer::SyncServiceObserver implementation.
   void OnStateChanged(syncer::SyncService* sync_service) override;
   void OnSyncShutdown(syncer::SyncService* sync_service) override;
@@ -50,9 +55,9 @@ class TabSearchSyncHandler : public content::WebUIMessageHandler,
 
   syncer::SyncService* GetSyncService() const;
 
-  // Weak pointer.
-  raw_ptr<Profile, DanglingUntriaged> profile_;
+  raw_ptr<Profile> profile_;
 
+  base::ScopedObservation<Profile, ProfileObserver> profile_observation_{this};
   base::ScopedObservation<syncer::SyncService, syncer::SyncServiceObserver>
       sync_service_observation_{this};
   base::ScopedObservation<signin::IdentityManager,

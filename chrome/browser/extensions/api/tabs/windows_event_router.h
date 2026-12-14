@@ -82,7 +82,7 @@ class WindowsEventRouter :
   bool HasEventListener(const std::string& event_name);
 
   // The main profile that owns this event router.
-  raw_ptr<Profile, DanglingUntriaged> profile_;
+  raw_ptr<Profile> profile_;
 
 #if BUILDFLAG(ENABLE_PLATFORM_APPS)
   AppWindowHelper app_window_helper_;

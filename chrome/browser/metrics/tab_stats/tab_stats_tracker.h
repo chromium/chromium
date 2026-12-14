@@ -276,31 +276,6 @@ class TabStatsTracker :
     };
   };
 
-  // The observer that's used by |daily_event_| to report the metrics.
-  class TabStatsDailyObserver : public DailyEvent::Observer {
-   public:
-    // Constructor. |reporting_delegate| and |data_store| must outlive this
-    // object.
-    TabStatsDailyObserver(UmaStatsReportingDelegate* reporting_delegate,
-                          TabStatsDataStore* data_store)
-        : reporting_delegate_(reporting_delegate), data_store_(data_store) {}
-
-    TabStatsDailyObserver(const TabStatsDailyObserver&) = delete;
-    TabStatsDailyObserver& operator=(const TabStatsDailyObserver&) = delete;
-
-    ~TabStatsDailyObserver() override = default;
-
-    // Callback called when the daily event happen.
-    void OnDailyEvent(DailyEvent::IntervalType type) override;
-
-   private:
-    // The delegate used to report the metrics.
-    raw_ptr<UmaStatsReportingDelegate, DanglingUntriaged> reporting_delegate_;
-
-    // The data store that houses the metrics.
-    raw_ptr<TabStatsDataStore> data_store_;
-  };
-
   // Accessors, exposed for unittests:
   TabStatsDataStore* tab_stats_data_store() {
     return tab_stats_data_store_.get();
@@ -355,6 +330,9 @@ class TabStatsTracker :
 
   // Functions to call when a WebContents get destroyed.
   void OnWebContentsDestroyed(content::WebContents* web_contents);
+
+  // Function to call to report the daily metrics.
+  void OnDailyEvent();
 
   // Function to call to report the tab heartbeat metrics.
   void OnHeartbeatEvent();

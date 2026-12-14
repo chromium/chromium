@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/metrics/histogram_samples.h"
@@ -321,9 +322,8 @@ class TestTabStatsTracker : public TabStatsTracker {
     reset_daily_event_for_testing(
         new DailyEvent(pref_service_, prefs::kTabStatsDailySample,
                        /* histogram_name=*/std::string()));
-    daily_event_for_testing()->AddObserver(
-        std::make_unique<TabStatsDailyObserver>(
-            reporting_delegate_for_testing(), tab_stats_data_store()));
+    daily_event_for_testing()->AddObserverClosure(base::BindRepeating(
+        &TestTabStatsTracker::OnDailyEvent, base::Unretained(this)));
 
     // Update the daily event registry to the previous day and trigger it.
     base::Time last_time = base::Time::Now() - base::Hours(25);
