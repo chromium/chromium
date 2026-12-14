@@ -5,7 +5,7 @@
 #include "chrome/browser/task_manager/providers/web_contents/tool_task.h"
 
 #include "chrome/grit/generated_resources.h"
-#include "chrome/grit/theme_resources.h"
+#include "components/grit/components_scaled_resources.h"
 #include "ui/base/l10n/l10n_util.h"
 
 namespace task_manager {

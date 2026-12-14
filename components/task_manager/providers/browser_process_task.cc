@@ -2,11 +2,10 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/task_manager/providers/browser_process_task.h"
+#include "components/task_manager/providers/browser_process_task.h"
 
 #include "base/byte_size.h"
 #include "base/numerics/safe_conversions.h"
-#include "chrome/grit/theme_resources.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/task_manager/task_manager_observer.h"
 #include "sql/sql_memory_dump_provider.h"
@@ -14,11 +13,9 @@
 
 namespace task_manager {
 
-gfx::ImageSkia* BrowserProcessTask::s_icon_ = nullptr;
-
-BrowserProcessTask::BrowserProcessTask()
+BrowserProcessTask::BrowserProcessTask(const gfx::ImageSkia& icon)
     : Task(l10n_util::GetStringUTF16(IDS_TASK_MANAGER_WEB_BROWSER_CELL_TEXT),
-           FetchIcon(IDR_PRODUCT_LOGO_16, &s_icon_),
+           &icon,
            base::GetCurrentProcessHandle()) {}
 
 BrowserProcessTask::~BrowserProcessTask() = default;

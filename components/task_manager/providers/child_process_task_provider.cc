@@ -2,13 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/task_manager/providers/child_process_task_provider.h"
+#include "components/task_manager/providers/child_process_task_provider.h"
 
 #include <memory>
 
 #include "base/functional/bind.h"
 #include "base/process/process.h"
-#include "chrome/browser/task_manager/providers/child_process_task.h"
+#include "components/task_manager/providers/child_process_task.h"
 #include "content/public/browser/browser_child_process_host_iterator.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
@@ -28,8 +28,9 @@ Task* ChildProcessTaskProvider::GetTaskOfUrlRequest(int child_id,
                                                     int route_id) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M162);
   auto itr = tasks_by_child_id_.find(content::ChildProcessId(child_id));
-  if (itr == tasks_by_child_id_.end())
+  if (itr == tasks_by_child_id_.end()) {
     return nullptr;
+  }
 
   return itr->second.get();
 }

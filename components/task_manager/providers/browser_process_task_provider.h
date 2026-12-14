@@ -2,11 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_TASK_MANAGER_PROVIDERS_BROWSER_PROCESS_TASK_PROVIDER_H_
-#define CHROME_BROWSER_TASK_MANAGER_PROVIDERS_BROWSER_PROCESS_TASK_PROVIDER_H_
+#ifndef COMPONENTS_TASK_MANAGER_PROVIDERS_BROWSER_PROCESS_TASK_PROVIDER_H_
+#define COMPONENTS_TASK_MANAGER_PROVIDERS_BROWSER_PROCESS_TASK_PROVIDER_H_
 
-#include "chrome/browser/task_manager/providers/browser_process_task.h"
+#include "components/task_manager/providers/browser_process_task.h"
 #include "components/task_manager/task_provider.h"
+#include "ui/gfx/image/image_skia.h"
 
 namespace task_manager {
 
@@ -14,7 +15,10 @@ namespace task_manager {
 // lives.
 class BrowserProcessTaskProvider : public TaskProvider {
  public:
-  BrowserProcessTaskProvider();
+  // `icon` is shown for the browser process task; typically the embedder's
+  // product logo.
+  explicit BrowserProcessTaskProvider(
+      const gfx::ImageSkia& icon = gfx::ImageSkia());
   BrowserProcessTaskProvider(const BrowserProcessTaskProvider&) = delete;
   BrowserProcessTaskProvider& operator=(const BrowserProcessTaskProvider&) =
       delete;
@@ -35,4 +39,4 @@ class BrowserProcessTaskProvider : public TaskProvider {
 
 }  // namespace task_manager
 
-#endif  // CHROME_BROWSER_TASK_MANAGER_PROVIDERS_BROWSER_PROCESS_TASK_PROVIDER_H_
+#endif  // COMPONENTS_TASK_MANAGER_PROVIDERS_BROWSER_PROCESS_TASK_PROVIDER_H_

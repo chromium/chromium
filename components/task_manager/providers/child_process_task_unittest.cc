@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/task_manager/providers/child_process_task.h"
+#include "components/task_manager/providers/child_process_task.h"
 
 #include <stdint.h>
 
@@ -10,8 +10,8 @@
 #include "base/process/process.h"
 #include "base/run_loop.h"
 #include "base/strings/utf_string_conversions.h"
-#include "chrome/browser/task_manager/providers/child_process_task_provider.h"
 #include "components/strings/grit/components_strings.h"
+#include "components/task_manager/providers/child_process_task_provider.h"
 #include "components/task_manager/task_manager_observer.h"
 #include "content/public/browser/child_process_data.h"
 #include "content/public/common/process_type.h"
@@ -42,9 +42,7 @@ struct ProcessTypeTaskTypePair {
 
 // Defines a test for the child process task provider and the child process
 // tasks themselves.
-class ChildProcessTaskTest
-    : public testing::Test,
-      public TaskProviderObserver {
+class ChildProcessTaskTest : public testing::Test, public TaskProviderObserver {
  public:
   ChildProcessTaskTest() = default;
   ChildProcessTaskTest(const ChildProcessTaskTest&) = delete;
@@ -54,8 +52,9 @@ class ChildProcessTaskTest
   // task_manager::TaskProviderObserver:
   void TaskAdded(Task* task) override {
     DCHECK(task);
-    if (provided_tasks_.find(task->process_handle()) != provided_tasks_.end())
+    if (provided_tasks_.find(task->process_handle()) != provided_tasks_.end()) {
       FAIL() << "ChildProcessTaskProvider must never provide duplicate tasks";
+    }
 
     provided_tasks_[task->process_handle()] = task;
   }
@@ -84,8 +83,8 @@ TEST_F(ChildProcessTaskTest, BasicTest) {
   EXPECT_TRUE(provided_tasks_.empty());
   provider.SetObserver(this);
   content::RunAllPendingInMessageLoop();
-  ASSERT_TRUE(provided_tasks_.empty()) <<
-      "unit tests don't have any browser child processes";
+  ASSERT_TRUE(provided_tasks_.empty())
+      << "unit tests don't have any browser child processes";
   provider.ClearObserver();
   EXPECT_TRUE(provided_tasks_.empty());
   EXPECT_TRUE(AreProviderContainersEmpty(provider));

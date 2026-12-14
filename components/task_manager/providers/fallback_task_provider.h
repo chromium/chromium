@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_TASK_MANAGER_PROVIDERS_FALLBACK_TASK_PROVIDER_H_
-#define CHROME_BROWSER_TASK_MANAGER_PROVIDERS_FALLBACK_TASK_PROVIDER_H_
+#ifndef COMPONENTS_TASK_MANAGER_PROVIDERS_FALLBACK_TASK_PROVIDER_H_
+#define COMPONENTS_TASK_MANAGER_PROVIDERS_FALLBACK_TASK_PROVIDER_H_
 
 #include <map>
 #include <vector>
@@ -106,4 +106,4 @@ class FallbackTaskProvider::SubproviderSource : public TaskProviderObserver {
 
 }  // namespace task_manager
 
-#endif  // CHROME_BROWSER_TASK_MANAGER_PROVIDERS_FALLBACK_TASK_PROVIDER_H_
+#endif  // COMPONENTS_TASK_MANAGER_PROVIDERS_FALLBACK_TASK_PROVIDER_H_

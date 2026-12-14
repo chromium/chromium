@@ -444,16 +444,6 @@ source_set("net_benchmarking") {
   ]
 }
 
-source_set("process_resource_usage") {
-  public = [ "process_resource_usage.h" ]
-  public_deps = [
-    "//base",
-    "//chrome/common:mojo_bindings",
-    "//mojo/public/cpp/bindings",
-    "//third_party/blink/public/common:headers",
-  ]
-}
-
 source_set("renderer_preferences_util") {
   public = [ "renderer_preferences_util.h" ]
 }
@@ -1031,7 +1021,6 @@ source_set("core") {
     "memory_details.cc",
     "net_benchmarking.cc",
     "platform_util_internal.cc",
-    "process_resource_usage.cc",
     "process_singleton_internal.cc",
     "renderer_preferences_util.cc",
     "resources_util.cc",
@@ -1085,7 +1074,6 @@ source_set("core") {
     ":net_benchmarking",
     ":platform_util_internal",
     ":primitives",
-    ":process_resource_usage",
     ":process_singleton",
     ":process_singleton_internal",
     ":renderer_preferences_util",

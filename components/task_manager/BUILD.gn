@@ -11,6 +11,22 @@ if (is_android) {
 # Embedder-specific task providers are supplied through TaskManagerClient.
 source_set("task_manager") {
   sources = [
+    "process_resource_usage.cc",
+    "process_resource_usage.h",
+    "providers/browser_process_task.cc",
+    "providers/browser_process_task.h",
+    "providers/browser_process_task_provider.cc",
+    "providers/browser_process_task_provider.h",
+    "providers/child_process_task.cc",
+    "providers/child_process_task.h",
+    "providers/child_process_task_provider.cc",
+    "providers/child_process_task_provider.h",
+    "providers/fallback_task_provider.cc",
+    "providers/fallback_task_provider.h",
+    "providers/render_process_host_task_provider.cc",
+    "providers/render_process_host_task_provider.h",
+    "providers/spare_render_process_host_task_provider.cc",
+    "providers/spare_render_process_host_task_provider.h",
     "sampling/shared_sampler.h",
     "sampling/task_group.cc",
     "sampling/task_group.h",
@@ -44,9 +60,14 @@ source_set("task_manager") {
   ]
 
   deps = [
+    "//base:i18n",
+    "//components/resources:components_scaled_resources",
+    "//components/strings",
     "//content/public/common:result_codes",
+    "//mojo/public/cpp/bindings",
     "//services/network/public/cpp",
     "//services/network/public/mojom",
+    "//sql",
     "//ui/base",
   ]
 
@@ -87,9 +108,18 @@ source_set("test_support") {
 
 source_set("unit_tests") {
   testonly = true
-  sources = []
+  sources = [
+    "providers/browser_process_task_unittest.cc",
+    "providers/child_process_task_unittest.cc",
+    "providers/fallback_task_provider_unittest.cc",
+    "providers/render_process_host_task_provider_unittest.cc",
+    "providers/spare_render_process_host_task_unittest.cc",
+  ]
   if (!is_android) {
-    sources += [ "sampling/task_group_unittest.cc" ]
+    sources += [
+      "sampling/task_group_unittest.cc",
+      "sampling/task_manager_impl_unittest.cc",
+    ]
   }
   if (is_win) {
     sources += [ "sampling/shared_sampler_win_unittest.cc" ]
@@ -98,12 +128,19 @@ source_set("unit_tests") {
     ":task_manager",
     ":test_support",
     "//base",
+    "//base:i18n",
     "//base/test:test_support",
     "//components/sessions:session_id",
+    "//components/strings",
     "//content/public/browser",
     "//content/public/common",
     "//content/test:test_support",
     "//gpu/ipc/common",
+    "//services/network/public/mojom",
+    "//testing/gmock",
     "//testing/gtest",
+    "//ui/base",
+    "//ui/gfx",
+    "//ui/gfx:test_support",
   ]
 }

@@ -2,12 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/task_manager/providers/spare_render_process_host_task_provider.h"
+#include "components/task_manager/providers/spare_render_process_host_task_provider.h"
 
 #include <utility>
 
 #include "base/check.h"
-#include "chrome/browser/task_manager/providers/child_process_task.h"
+#include "components/task_manager/providers/child_process_task.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/spare_render_process_host_manager.h"

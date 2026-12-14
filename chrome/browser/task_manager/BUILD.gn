@@ -11,14 +11,7 @@ import("//pdf/features.gni")
 source_set("task_manager") {
   sources = [
     "chrome_task_manager_client.h",
-    "providers/browser_process_task.h",
-    "providers/browser_process_task_provider.h",
-    "providers/child_process_task.h",
-    "providers/child_process_task_provider.h",
-    "providers/fallback_task_provider.h",
     "providers/per_profile_worker_task_tracker.h",
-    "providers/render_process_host_task_provider.h",
-    "providers/spare_render_process_host_task_provider.h",
     "providers/web_contents/back_forward_cache_task.h",
     "providers/web_contents/devtools_tag.h",
     "providers/web_contents/devtools_task.h",
@@ -108,14 +101,7 @@ source_set("task_manager") {
 source_set("impl") {
   sources = [
     "chrome_task_manager_client.cc",
-    "providers/browser_process_task.cc",
-    "providers/browser_process_task_provider.cc",
-    "providers/child_process_task.cc",
-    "providers/child_process_task_provider.cc",
-    "providers/fallback_task_provider.cc",
     "providers/per_profile_worker_task_tracker.cc",
-    "providers/render_process_host_task_provider.cc",
-    "providers/spare_render_process_host_task_provider.cc",
     "providers/web_contents/back_forward_cache_task.cc",
     "providers/web_contents/devtools_tag.cc",
     "providers/web_contents/devtools_task.cc",
@@ -153,7 +139,6 @@ source_set("impl") {
     "//chrome/app/theme:theme_resources",
     "//chrome/app/theme:theme_resources_grit",
     "//chrome/browser:browser_process",
-    "//chrome/browser:process_resource_usage",
     "//chrome/browser/favicon",
     "//chrome/browser/glic",
     "//chrome/browser/profiles:profile",
@@ -165,6 +150,7 @@ source_set("impl") {
     "//chrome/common:constants",
     "//chrome/common:non_code_constants",
     "//components/prefs",
+    "//components/resources:components_scaled_resources",
     "//components/sessions",
     "//components/strings:components_strings",
     "//components/webapps/common",
@@ -287,12 +273,7 @@ source_set("test_support") {
 source_set("unit_tests") {
   testonly = true
 
-  sources = [
-    "providers/browser_process_task_unittest.cc",
-    "providers/child_process_task_unittest.cc",
-    "providers/fallback_task_provider_unittest.cc",
-    "providers/spare_render_process_host_task_unittest.cc",
-  ]
+  sources = []
 
   deps = [
     ":task_manager",
@@ -302,7 +283,6 @@ source_set("unit_tests") {
     "//chrome/browser/task_manager/common",
     "//chrome/test:test_support",
     "//chrome/test/base:testing_browser_process",
-    "//components/strings:components_strings",
     "//components/task_manager:test_support",
     "//content/public/browser",
     "//content/test:test_support",
@@ -312,7 +292,6 @@ source_set("unit_tests") {
 
   if (!is_android) {
     sources += [
-      "sampling/task_manager_impl_unittest.cc",
       "task_manager_metrics_recorder_unittest.cc",
       "task_manager_observer_unittest.cc",
       "test_task_manager.cc",

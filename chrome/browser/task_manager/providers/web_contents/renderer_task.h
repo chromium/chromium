@@ -16,8 +16,6 @@
 #include "components/task_manager/task.h"
 #include "content/public/common/child_process_id.h"
 
-class ProcessResourceUsage;
-
 namespace content {
 class NavigationEntry;
 class RenderFrameHost;
@@ -26,6 +24,8 @@ class WebContents;
 }  // namespace content
 
 namespace task_manager {
+
+class ProcessResourceUsage;
 
 // Defines an abstract base class for various types of renderer process tasks
 // such as background contents, tab contents, ... etc.

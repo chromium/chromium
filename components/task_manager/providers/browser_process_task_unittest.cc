@@ -4,23 +4,22 @@
 
 #include "base/byte_size.h"
 #include "base/memory/raw_ptr.h"
-#include "chrome/browser/task_manager/providers/browser_process_task_provider.h"
 #include "components/strings/grit/components_strings.h"
+#include "components/task_manager/providers/browser_process_task_provider.h"
 #include "components/task_manager/task_manager_observer.h"
 #include "content/public/common/child_process_id.h"
 #include "services/network/public/mojom/network_context.mojom-forward.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/gfx/image/image_skia.h"
+#include "ui/gfx/image/image_unittest_util.h"
 
 namespace task_manager {
 
-class BrowserProcessTaskProviderTest
-    : public testing::Test,
-      public TaskProviderObserver {
+class BrowserProcessTaskProviderTest : public testing::Test,
+                                       public TaskProviderObserver {
  public:
-  BrowserProcessTaskProviderTest()
-      : provided_task_(nullptr) {
-  }
+  BrowserProcessTaskProviderTest() : provided_task_(nullptr) {}
 
   BrowserProcessTaskProviderTest(const BrowserProcessTaskProviderTest&) =
       delete;
@@ -29,9 +28,7 @@ class BrowserProcessTaskProviderTest
   ~BrowserProcessTaskProviderTest() override = default;
 
   // task_manager::TaskProviderObserver:
-  void TaskAdded(Task* task) override {
-    provided_task_ = task;
-  }
+  void TaskAdded(Task* task) override { provided_task_ = task; }
   void TaskRemoved(Task* task) override {
     // This will never be called in the case of a browser process task provider.
     FAIL();
@@ -85,6 +82,17 @@ TEST_F(BrowserProcessTaskProviderTest, TestProvidedTask) {
   // Do a refresh with a 1-second update time.
   provided_task_->Refresh(base::Seconds(1), REFRESH_TYPE_NETWORK_USAGE);
   EXPECT_EQ(received_bytes, provided_task_->GetNetworkUsageRate());
+}
+
+// The icon passed to the provider is the icon of the browser process task.
+TEST_F(BrowserProcessTaskProviderTest, Icon) {
+  const gfx::ImageSkia icon = gfx::test::CreateImageSkia(16);
+
+  BrowserProcessTaskProvider provider(icon);
+  provider.SetObserver(this);
+  ASSERT_NE(nullptr, provided_task_);
+  EXPECT_TRUE(provided_task_->icon().BackedBySameObjectAs(icon));
+  provider.ClearObserver();
 }
 
 }  // namespace task_manager

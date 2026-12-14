@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/task_manager/providers/fallback_task_provider.h"
+#include "components/task_manager/providers/fallback_task_provider.h"
 
 #include <algorithm>
 #include <vector>
@@ -13,8 +13,7 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/process/process.h"
 #include "base/task/single_thread_task_runner.h"
-#include "chrome/browser/task_manager/providers/render_process_host_task_provider.h"
-#include "chrome/browser/task_manager/providers/web_contents/web_contents_task_provider.h"
+#include "components/task_manager/providers/render_process_host_task_provider.h"
 #include "content/public/browser/browser_thread.h"
 
 using content::BrowserThread;
@@ -31,8 +30,9 @@ Task* GetTaskByPidFromVector(
     base::ProcessId process_id,
     std::vector<raw_ptr<Task, DanglingUntriaged>>* which_vector) {
   for (Task* candidate : *which_vector) {
-    if (candidate->process_id() == process_id)
+    if (candidate->process_id() == process_id) {
       return candidate;
+    }
   }
   return nullptr;
 }
@@ -60,8 +60,9 @@ Task* FallbackTaskProvider::GetTaskOfUrlRequest(int child_id, int route_id) {
 
   for (const auto& source : primary_sources_) {
     Task* task = source->subprovider()->GetTaskOfUrlRequest(child_id, route_id);
-    if (task)
+    if (task) {
       return task;
+    }
   }
 
   return secondary_source_->subprovider()->GetTaskOfUrlRequest(child_id,
@@ -152,8 +153,9 @@ void FallbackTaskProvider::OnTaskAddedBySource(Task* task,
     // If a secondary task is added but a primary task is already shown for it,
     // we can ignore showing the secondary.
     for (const auto& primary_source : primary_sources_) {
-      if (GetTaskByPidFromVector(task->process_id(), primary_source->tasks()))
+      if (GetTaskByPidFromVector(task->process_id(), primary_source->tasks())) {
         return;
+      }
     }
 
     // Always delay showing a secondary source in case a primary source comes in
@@ -172,8 +174,9 @@ void FallbackTaskProvider::OnTaskAddedBySource(Task* task,
   // shown we then hide the secondary task and then show the primary task.
   ShowTask(task);
   for (Task* secondary_task : *secondary_source_->tasks()) {
-    if (task->process_id() == secondary_task->process_id())
+    if (task->process_id() == secondary_task->process_id()) {
       HideTask(secondary_task);
+    }
   }
 }
 
@@ -186,13 +189,15 @@ void FallbackTaskProvider::OnTaskRemovedBySource(Task* task,
   // tasks, show them.
   if (source != secondary_source_.get()) {
     for (const auto& primary_source : primary_sources_) {
-      if (GetTaskByPidFromVector(task->process_id(), primary_source->tasks()))
+      if (GetTaskByPidFromVector(task->process_id(), primary_source->tasks())) {
         return;
+      }
     }
 
     for (Task* secondary_task : *secondary_source_->tasks()) {
-      if (task->process_id() == secondary_task->process_id())
+      if (task->process_id() == secondary_task->process_id()) {
         ShowTaskLater(secondary_task);
+      }
     }
   }
 }

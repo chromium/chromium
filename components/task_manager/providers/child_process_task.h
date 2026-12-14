@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_TASK_MANAGER_PROVIDERS_CHILD_PROCESS_TASK_H_
-#define CHROME_BROWSER_TASK_MANAGER_PROVIDERS_CHILD_PROCESS_TASK_H_
+#ifndef COMPONENTS_TASK_MANAGER_PROVIDERS_CHILD_PROCESS_TASK_H_
+#define COMPONENTS_TASK_MANAGER_PROVIDERS_CHILD_PROCESS_TASK_H_
 
 #include <stdint.h>
 
@@ -12,8 +12,6 @@
 #include "base/byte_size.h"
 #include "components/task_manager/task.h"
 #include "content/public/common/child_process_id.h"
-
-class ProcessResourceUsage;
 
 namespace base {
 class Process;
@@ -25,6 +23,8 @@ class RenderProcessHost;
 }  // namespace content
 
 namespace task_manager {
+
+class ProcessResourceUsage;
 
 // Represents several types of the browser's child processes such as
 // a plugin or a GPU process, ... etc.
@@ -42,8 +42,9 @@ class ChildProcessTask : public Task {
     // The "spare" render process, a render process used so that there is always
     // a render process ready to go.
     kSpareRenderProcess,
-    // A render process used for chrome://glic.
-    kGlicRenderProcess,
+    // A render process the embedder uses for one of its own features; its title
+    // comes from RenderProcessHostTaskProvider::EmbedderTitleCallback.
+    kEmbedderRenderProcess,
     // A render process that is unknown and for which no provider is available.
     // Should not be used; all processes should be shown in the Task Manager.
     // See https://crbug.com/40528867 .
@@ -56,8 +57,11 @@ class ChildProcessTask : public Task {
                    const base::Process& process);
 
   // Creates a child process task for a render process (such as a spare,
-  // Glic, or unknown render process host).
-  ChildProcessTask(content::RenderProcessHost& host, ProcessSubtype subtype);
+  // embedder-specific, or unknown render process host). `title` is only used
+  // for kEmbedderRenderProcess.
+  ChildProcessTask(content::RenderProcessHost& host,
+                   ProcessSubtype subtype,
+                   const std::u16string& title = std::u16string());
 
   ChildProcessTask(const ChildProcessTask&) = delete;
   ChildProcessTask& operator=(const ChildProcessTask&) = delete;
@@ -101,4 +105,4 @@ class ChildProcessTask : public Task {
 
 }  // namespace task_manager
 
-#endif  // CHROME_BROWSER_TASK_MANAGER_PROVIDERS_CHILD_PROCESS_TASK_H_
+#endif  // COMPONENTS_TASK_MANAGER_PROVIDERS_CHILD_PROCESS_TASK_H_

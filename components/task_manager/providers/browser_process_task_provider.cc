@@ -2,20 +2,23 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/task_manager/providers/browser_process_task_provider.h"
+#include "components/task_manager/providers/browser_process_task_provider.h"
 
 #include "services/network/public/mojom/network_context.mojom-forward.h"
 
 namespace task_manager {
 
-BrowserProcessTaskProvider::BrowserProcessTaskProvider() = default;
+BrowserProcessTaskProvider::BrowserProcessTaskProvider(
+    const gfx::ImageSkia& icon)
+    : browser_process_task_(icon) {}
 
 BrowserProcessTaskProvider::~BrowserProcessTaskProvider() = default;
 
 Task* BrowserProcessTaskProvider::GetTaskOfUrlRequest(int child_id,
                                                       int route_id) {
-  if (child_id == network::mojom::kBrowserProcessId)
+  if (child_id == network::mojom::kBrowserProcessId) {
     return &browser_process_task_;
+  }
 
   return nullptr;
 }

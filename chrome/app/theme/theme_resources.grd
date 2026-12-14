@@ -148,7 +148,6 @@
         </if>
         <structure type="chrome_scaled_image" name="IDR_PASSWORD_MANAGER_HEADER_BACKGROUND" file="common/password_manager_header_background.png" />
       </if>
-      <structure type="chrome_scaled_image" name="IDR_PLUGINS_FAVICON" file="common/favicon_plugins.png" />
       <structure type="chrome_scaled_image" name="IDR_PRERENDER" file="common/prerender_succeed_icon.png" />
       <structure type="chrome_scaled_image" name="IDR_PRODUCT_LOGO_32" file="${branding_path_component}/product_logo_32.png" />
       <if expr="not is_android">

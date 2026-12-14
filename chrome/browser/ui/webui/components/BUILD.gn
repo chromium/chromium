@@ -16,6 +16,7 @@ source_set("components") {
     "//chrome/browser/resources/components:resources",
     "//chrome/common",
     "//components/component_updater",
+    "//components/resources:components_scaled_resources",
     "//components/strings",
     "//components/update_client",
     "//content/public/browser",

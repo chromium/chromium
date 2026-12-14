@@ -5,11 +5,11 @@
 #include <set>
 
 #include "base/memory/raw_ptr.h"
-#include "chrome/browser/task_manager/providers/spare_render_process_host_task_provider.h"
-#include "chrome/test/base/testing_profile.h"
+#include "components/task_manager/providers/spare_render_process_host_task_provider.h"
 #include "components/task_manager/task_manager_observer.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/mock_render_process_host.h"
+#include "content/public/test/test_browser_context.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -75,7 +75,7 @@ TEST_F(SpareRenderProcessHostTaskTest, Basic) {
   SpareRenderProcessHostTaskProvider provider;
   provider.SetObserver(this);
 
-  auto browser_context = std::make_unique<TestingProfile>();
+  auto browser_context = std::make_unique<content::TestBrowserContext>();
   auto render_process1 =
       std::make_unique<content::MockRenderProcessHost>(browser_context.get());
   auto render_process2 =

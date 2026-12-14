@@ -12,9 +12,8 @@
 #include "base/memory/raw_ptr.h"
 #include "base/strings/utf_string_conversions.h"
 #include "build/build_config.h"
-#include "chrome/browser/task_manager/common/task_manager_features.h"
-#include "chrome/browser/task_manager/providers/browser_process_task_provider.h"
 #include "components/sessions/core/session_id.h"
+#include "components/task_manager/providers/browser_process_task_provider.h"
 #include "components/task_manager/task.h"
 #include "components/task_manager/task_manager_observer.h"
 #include "components/task_manager/test/null_task_manager_client.h"
@@ -22,6 +21,7 @@
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/gfx/image/image_skia.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "components/task_manager/sampling/vm_memory_sampler.h"
@@ -134,7 +134,8 @@ class TestTaskManagerClient : public NullTaskManagerClient {
 
   std::vector<std::unique_ptr<TaskProvider>> CreateTaskProviders() override {
     std::vector<std::unique_ptr<TaskProvider>> providers;
-    providers.push_back(std::make_unique<BrowserProcessTaskProvider>());
+    providers.push_back(
+        std::make_unique<BrowserProcessTaskProvider>(gfx::ImageSkia()));
 #if BUILDFLAG(IS_CHROMEOS)
     providers.push_back(
         std::make_unique<VmMemorySamplerTaskProvider>(vm_memory_sampler_));
@@ -150,15 +151,17 @@ class TestTaskManagerClient : public NullTaskManagerClient {
 
 }  // namespace
 
-class TaskManagerImplTest : public testing::Test, public TaskManagerObserver {
+class TaskManagerImplSortingTest : public testing::Test,
+                                   public TaskManagerObserver {
  public:
-  TaskManagerImplTest()
+  TaskManagerImplSortingTest()
       : TaskManagerObserver(base::Seconds(1), REFRESH_TYPE_NONE) {
     task_manager_->AddObserver(this);
   }
-  TaskManagerImplTest(const TaskManagerImplTest&) = delete;
-  TaskManagerImplTest& operator=(const TaskManagerImplTest&) = delete;
-  ~TaskManagerImplTest() override {
+  TaskManagerImplSortingTest(const TaskManagerImplSortingTest&) = delete;
+  TaskManagerImplSortingTest& operator=(const TaskManagerImplSortingTest&) =
+      delete;
+  ~TaskManagerImplSortingTest() override {
     tasks_.clear();
     observed_task_manager()->RemoveObserver(this);
   }
@@ -203,7 +206,7 @@ class TaskManagerImplTest : public testing::Test, public TaskManagerObserver {
 #if BUILDFLAG(IS_CHROMEOS)
 // The VmMemorySampler from a task provider samples the task groups of the ARC
 // tasks only.
-TEST_F(TaskManagerImplTest, VmMemorySamplerForArcTasks) {
+TEST_F(TaskManagerImplSortingTest, VmMemorySamplerForArcTasks) {
   const base::ProcessId arc_process_id = base::GetCurrentProcId() + 600;
   AddTask(100, Task::GPU, "Gpu Process", /*tab_id=*/SessionID::InvalidValue());
   AddTask(600, Task::ARC, "ARC", /*tab_id=*/SessionID::InvalidValue());
@@ -220,7 +223,7 @@ TEST_F(TaskManagerImplTest, VmMemorySamplerForArcTasks) {
 }
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
-TEST_F(TaskManagerImplTest, SortingTypes) {
+TEST_F(TaskManagerImplSortingTest, SortingTypes) {
   constexpr SessionID kTabId1 = SessionID::FromSerializedValue(10);
   constexpr SessionID kTabId2 = SessionID::FromSerializedValue(20);
 
@@ -288,7 +291,7 @@ TEST_F(TaskManagerImplTest, SortingTypes) {
       DumpSortedTasks());
 }
 
-TEST_F(TaskManagerImplTest, SortingCycles) {
+TEST_F(TaskManagerImplSortingTest, SortingCycles) {
   constexpr SessionID kTabId1 = SessionID::FromSerializedValue(10);
   constexpr SessionID kTabId2 = SessionID::FromSerializedValue(20);
   constexpr SessionID kTabId3 = SessionID::FromSerializedValue(5);

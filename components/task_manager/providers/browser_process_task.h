@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_TASK_MANAGER_PROVIDERS_BROWSER_PROCESS_TASK_H_
-#define CHROME_BROWSER_TASK_MANAGER_PROVIDERS_BROWSER_PROCESS_TASK_H_
+#ifndef COMPONENTS_TASK_MANAGER_PROVIDERS_BROWSER_PROCESS_TASK_H_
+#define COMPONENTS_TASK_MANAGER_PROVIDERS_BROWSER_PROCESS_TASK_H_
 
 #include <stdint.h>
 
@@ -16,7 +16,7 @@ namespace task_manager {
 // Defines the task that represents the one and only browser main process.
 class BrowserProcessTask : public Task {
  public:
-  BrowserProcessTask();
+  explicit BrowserProcessTask(const gfx::ImageSkia& icon);
   BrowserProcessTask(const BrowserProcessTask&) = delete;
   BrowserProcessTask& operator=(const BrowserProcessTask&) = delete;
   ~BrowserProcessTask() override;
@@ -31,11 +31,9 @@ class BrowserProcessTask : public Task {
   std::optional<base::ByteSize> GetSqliteMemoryUsed() const override;
 
  private:
-  static gfx::ImageSkia* s_icon_;
-
   std::optional<base::ByteSize> used_sqlite_memory_;
 };
 
 }  // namespace task_manager
 
-#endif  // CHROME_BROWSER_TASK_MANAGER_PROVIDERS_BROWSER_PROCESS_TASK_H_
+#endif  // COMPONENTS_TASK_MANAGER_PROVIDERS_BROWSER_PROCESS_TASK_H_

@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/process_resource_usage.h"
+#include "components/task_manager/process_resource_usage.h"
 
 #include <utility>
 
@@ -11,6 +11,8 @@
 #include "base/location.h"
 #include "base/task/single_thread_task_runner.h"
 #include "content/public/common/resource_usage_reporter_type_converters.h"
+
+namespace task_manager {
 
 ProcessResourceUsage::ProcessResourceUsage(
     mojo::PendingRemote<content::mojom::ResourceUsageReporter> service)
@@ -29,21 +31,24 @@ void ProcessResourceUsage::RunPendingRefreshCallbacks() {
   auto task_runner = base::SingleThreadTaskRunner::GetCurrentDefault();
   base::circular_deque<base::OnceClosure> callbacks;
   std::swap(callbacks, refresh_callbacks_);
-  for (auto& callback : callbacks)
+  for (auto& callback : callbacks) {
     task_runner->PostTask(FROM_HERE, std::move(callback));
+  }
 }
 
 void ProcessResourceUsage::Refresh(base::OnceClosure callback) {
   CHECK(thread_checker_.CalledOnValidThread(), base::NotFatalUntil::M162);
   if (!service_ || !service_.is_connected()) {
-    if (!callback.is_null())
+    if (!callback.is_null()) {
       base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
           FROM_HERE, std::move(callback));
+    }
     return;
   }
 
-  if (!callback.is_null())
+  if (!callback.is_null()) {
     refresh_callbacks_.push_back(std::move(callback));
+  }
 
   if (!update_in_progress_) {
     update_in_progress_ = true;
@@ -62,23 +67,26 @@ void ProcessResourceUsage::OnRefreshDone(
 
 size_t ProcessResourceUsage::GetV8MemoryAllocated() const {
   CHECK(thread_checker_.CalledOnValidThread(), base::NotFatalUntil::M162);
-  if (stats_ && stats_->reports_v8_stats)
+  if (stats_ && stats_->reports_v8_stats) {
     return stats_->v8_bytes_allocated;
+  }
   return 0;
 }
 
 size_t ProcessResourceUsage::GetV8MemoryUsed() const {
   CHECK(thread_checker_.CalledOnValidThread(), base::NotFatalUntil::M162);
-  if (stats_ && stats_->reports_v8_stats)
+  if (stats_ && stats_->reports_v8_stats) {
     return stats_->v8_bytes_used;
+  }
   return 0;
 }
 
 blink::WebCacheResourceTypeStats
 ProcessResourceUsage::GetBlinkMemoryCacheStats() const {
   CHECK(thread_checker_.CalledOnValidThread(), base::NotFatalUntil::M162);
-  if (stats_ && stats_->web_cache_stats)
+  if (stats_ && stats_->web_cache_stats) {
     return stats_->web_cache_stats->To<blink::WebCacheResourceTypeStats>();
+  }
   return {};
 }
 
@@ -97,3 +105,5 @@ size_t ProcessResourceUsage::GetCppGCMemoryUsed() const {
   }
   return 0;
 }
+
+}  // namespace task_manager

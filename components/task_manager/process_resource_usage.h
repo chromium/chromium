@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_PROCESS_RESOURCE_USAGE_H_
-#define CHROME_BROWSER_PROCESS_RESOURCE_USAGE_H_
+#ifndef COMPONENTS_TASK_MANAGER_PROCESS_RESOURCE_USAGE_H_
+#define COMPONENTS_TASK_MANAGER_PROCESS_RESOURCE_USAGE_H_
 
 #include <stddef.h>
 
@@ -14,6 +14,8 @@
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "third_party/blink/public/common/web_cache/web_cache_resource_type_stats.h"
+
+namespace task_manager {
 
 // Provides resource usage information about a child process.
 //
@@ -96,4 +98,6 @@ class ProcessResourceUsage {
   base::ThreadChecker thread_checker_;
 };
 
-#endif  // CHROME_BROWSER_PROCESS_RESOURCE_USAGE_H_
+}  // namespace task_manager
+
+#endif  // COMPONENTS_TASK_MANAGER_PROCESS_RESOURCE_USAGE_H_

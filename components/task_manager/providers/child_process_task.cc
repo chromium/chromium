@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/task_manager/providers/child_process_task.h"
+#include "components/task_manager/providers/child_process_task.h"
 
 #include <utility>
 
@@ -17,14 +17,9 @@
 #include "base/numerics/safe_conversions.h"
 #include "base/process/process.h"
 #include "base/strings/utf_string_conversions.h"
-#include "chrome/browser/browser_process.h"
-#include "chrome/browser/process_resource_usage.h"
-#include "chrome/browser/profiles/profile_manager.h"
-#include "chrome/common/buildflags.h"
-#include "chrome/common/chrome_switches.h"
-#include "chrome/grit/generated_resources.h"
-#include "chrome/grit/theme_resources.h"
+#include "components/grit/components_scaled_resources.h"
 #include "components/strings/grit/components_strings.h"
+#include "components/task_manager/process_resource_usage.h"
 #include "components/task_manager/task_manager_observer.h"
 #include "content/public/browser/browser_child_process_host.h"
 #include "content/public/browser/browser_task_traits.h"
@@ -36,14 +31,7 @@
 #include "content/public/common/result_codes.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
-#include "services/service_manager/public/cpp/interface_provider.h"
 #include "ui/base/l10n/l10n_util.h"
-
-#if !BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/extensions/chrome_content_browser_client_extensions_part.h"  // nogncheck
-#include "extensions/browser/extension_registry.h"  // nogncheck
-#include "extensions/common/extension_set.h"        // nogncheck
-#endif
 
 namespace task_manager {
 
@@ -74,13 +62,14 @@ std::u16string GetLocalizedTitle(const std::u16string& title,
         case ChildProcessTask::ProcessSubtype::kSpareRenderProcess:
           return l10n_util::GetStringUTF16(
               IDS_TASK_MANAGER_SPARE_RENDERER_PREFIX);
-        case ChildProcessTask::ProcessSubtype::kGlicRenderProcess:
-          return l10n_util::GetStringUTF16(
-              IDS_TASK_MANAGER_GLIC_RENDERER_PREFIX);
+        case ChildProcessTask::ProcessSubtype::kEmbedderRenderProcess:
+          // The embedder's title is already localized. Like the other
+          // subtypes, return it without AdjustStringForLocaleDirection().
+          return title;
         case ChildProcessTask::ProcessSubtype::kUnknownRenderProcess:
           return l10n_util::GetStringUTF16(
               IDS_TASK_MANAGER_UNKNOWN_RENDERER_PREFIX);
-        default:
+        case ChildProcessTask::ProcessSubtype::kNoSubtype:
           break;
       }
       [[fallthrough]];
@@ -155,10 +144,9 @@ ChildProcessTask::ChildProcessTask(const content::ChildProcessData& data,
       uses_v8_memory_(UsesV8Memory(process_type_)) {}
 
 ChildProcessTask::ChildProcessTask(content::RenderProcessHost& host,
-                                   ProcessSubtype subtype)
-    : Task(GetLocalizedTitle(std::u16string(),
-                             content::PROCESS_TYPE_RENDERER,
-                             subtype),
+                                   ProcessSubtype subtype,
+                                   const std::u16string& title)
+    : Task(GetLocalizedTitle(title, content::PROCESS_TYPE_RENDERER, subtype),
            FetchIcon(IDR_PLUGINS_FAVICON, &s_icon_),
            host.GetProcess().Handle()),
       process_resources_sampler_(CreateProcessResourcesSampler(host)),
@@ -250,7 +238,7 @@ Task::SubType ChildProcessTask::GetSubType() const {
   switch (process_subtype_) {
     case ChildProcessTask::ProcessSubtype::kSpareRenderProcess:
       return Task::SubType::kSpareRenderer;
-    case ChildProcessTask::ProcessSubtype::kGlicRenderProcess:
+    case ChildProcessTask::ProcessSubtype::kEmbedderRenderProcess:
     case ChildProcessTask::ProcessSubtype::kUnknownRenderProcess:
       return Task::SubType::kUnknownRenderer;
     default:

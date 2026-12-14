@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_TASK_MANAGER_PROVIDERS_CHILD_PROCESS_TASK_PROVIDER_H_
-#define CHROME_BROWSER_TASK_MANAGER_PROVIDERS_CHILD_PROCESS_TASK_PROVIDER_H_
+#ifndef COMPONENTS_TASK_MANAGER_PROVIDERS_CHILD_PROCESS_TASK_PROVIDER_H_
+#define COMPONENTS_TASK_MANAGER_PROVIDERS_CHILD_PROCESS_TASK_PROVIDER_H_
 
 #include <memory>
 
@@ -22,9 +22,8 @@ class ChildProcessTask;
 
 // Defines a provider to provide the tasks that represent various types of child
 // processes such as the GPU process or a plugin process ... etc.
-class ChildProcessTaskProvider
-    : public TaskProvider,
-      public content::BrowserChildProcessObserver {
+class ChildProcessTaskProvider : public TaskProvider,
+                                 public content::BrowserChildProcessObserver {
  public:
   ChildProcessTaskProvider();
   ChildProcessTaskProvider(const ChildProcessTaskProvider&) = delete;
@@ -64,4 +63,4 @@ class ChildProcessTaskProvider
 
 }  // namespace task_manager
 
-#endif  // CHROME_BROWSER_TASK_MANAGER_PROVIDERS_CHILD_PROCESS_TASK_PROVIDER_H_
+#endif  // COMPONENTS_TASK_MANAGER_PROVIDERS_CHILD_PROCESS_TASK_PROVIDER_H_
