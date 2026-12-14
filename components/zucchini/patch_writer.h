@@ -69,8 +69,8 @@ class EquivalenceSink {
                   const std::vector<uint8_t>& dst_skip,
                   const std::vector<uint8_t>& copy_count);
 
-  EquivalenceSink(EquivalenceSink&&);
-  EquivalenceSink& operator=(EquivalenceSink&&);
+  EquivalenceSink(EquivalenceSink&&) noexcept;
+  EquivalenceSink& operator=(EquivalenceSink&&) noexcept;
   ~EquivalenceSink();
 
   // Core functions.
@@ -99,8 +99,8 @@ class ExtraDataSink {
  public:
   ExtraDataSink();
   explicit ExtraDataSink(const std::vector<uint8_t>& extra_data);
-  ExtraDataSink(ExtraDataSink&&);
-  ExtraDataSink& operator=(ExtraDataSink&&);
+  ExtraDataSink(ExtraDataSink&&) noexcept;
+  ExtraDataSink& operator=(ExtraDataSink&&) noexcept;
   ~ExtraDataSink();
 
   // Core functions.
@@ -118,8 +118,8 @@ class RawDeltaSink {
   RawDeltaSink();
   RawDeltaSink(const std::vector<uint8_t>& raw_delta_skip,
                const std::vector<uint8_t>& raw_delta_diff);
-  RawDeltaSink(RawDeltaSink&&);
-  RawDeltaSink& operator=(RawDeltaSink&&);
+  RawDeltaSink(RawDeltaSink&&) noexcept;
+  RawDeltaSink& operator=(RawDeltaSink&&) noexcept;
   ~RawDeltaSink();
 
   // Core functions.
@@ -143,8 +143,8 @@ class ReferenceDeltaSink {
  public:
   ReferenceDeltaSink();
   explicit ReferenceDeltaSink(const std::vector<uint8_t>& reference_delta);
-  ReferenceDeltaSink(ReferenceDeltaSink&&);
-  ReferenceDeltaSink& operator=(ReferenceDeltaSink&&);
+  ReferenceDeltaSink(ReferenceDeltaSink&&) noexcept;
+  ReferenceDeltaSink& operator=(ReferenceDeltaSink&&) noexcept;
   ~ReferenceDeltaSink();
 
   // Core functions.
@@ -161,8 +161,8 @@ class TargetSink {
  public:
   TargetSink();
   explicit TargetSink(const std::vector<uint8_t>& extra_targets);
-  TargetSink(TargetSink&&);
-  TargetSink& operator=(TargetSink&&);
+  TargetSink(TargetSink&&) noexcept;
+  TargetSink& operator=(TargetSink&&) noexcept;
   ~TargetSink();
 
   // Core functions.
@@ -190,8 +190,8 @@ class PatchElementWriter {
  public:
   PatchElementWriter();
   explicit PatchElementWriter(ElementMatch element_match);
-  PatchElementWriter(PatchElementWriter&&);
-  PatchElementWriter& operator=(PatchElementWriter&&);
+  PatchElementWriter(PatchElementWriter&&) noexcept;
+  PatchElementWriter& operator=(PatchElementWriter&&) noexcept;
   ~PatchElementWriter();
 
   const ElementMatch& element_match() const { return element_match_; }

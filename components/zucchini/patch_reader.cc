@@ -287,9 +287,9 @@ std::optional<offset_t> TargetSource::GetNext() {
 /******** PatchElementReader ********/
 
 PatchElementReader::PatchElementReader() = default;
-PatchElementReader::PatchElementReader(PatchElementReader&&) = default;
-PatchElementReader& PatchElementReader::operator=(PatchElementReader&&) =
-    default;
+PatchElementReader::PatchElementReader(PatchElementReader&&) noexcept = default;
+PatchElementReader& PatchElementReader::operator=(
+    PatchElementReader&&) noexcept = default;
 PatchElementReader::~PatchElementReader() = default;
 
 bool PatchElementReader::Initialize(BufferSource* source) {
@@ -379,9 +379,10 @@ std::optional<EnsemblePatchReader> EnsemblePatchReader::Create(
 }
 
 EnsemblePatchReader::EnsemblePatchReader() = default;
-EnsemblePatchReader::EnsemblePatchReader(EnsemblePatchReader&&) = default;
-EnsemblePatchReader& EnsemblePatchReader::operator=(EnsemblePatchReader&&) =
+EnsemblePatchReader::EnsemblePatchReader(EnsemblePatchReader&&) noexcept =
     default;
+EnsemblePatchReader& EnsemblePatchReader::operator=(
+    EnsemblePatchReader&&) noexcept = default;
 EnsemblePatchReader::~EnsemblePatchReader() = default;
 
 bool EnsemblePatchReader::Initialize(BufferSource* source) {

@@ -64,7 +64,7 @@ class RelocRvaReaderWin32 {
                       const std::vector<offset_t>& reloc_block_offsets,
                       offset_t lo,
                       offset_t hi);
-  RelocRvaReaderWin32(RelocRvaReaderWin32&&);
+  RelocRvaReaderWin32(RelocRvaReaderWin32&&) noexcept;
   RelocRvaReaderWin32& operator=(RelocRvaReaderWin32&&) = delete;
   ~RelocRvaReaderWin32();
 

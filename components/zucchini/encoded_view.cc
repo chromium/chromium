@@ -76,8 +76,9 @@ void EncodedView::SetLabels(PoolTag pool,
 }
 
 EncodedView::PoolInfo::PoolInfo() = default;
-EncodedView::PoolInfo::PoolInfo(PoolInfo&&) = default;
-EncodedView::PoolInfo& EncodedView::PoolInfo::operator=(PoolInfo&&) = default;
+EncodedView::PoolInfo::PoolInfo(PoolInfo&&) noexcept = default;
+EncodedView::PoolInfo& EncodedView::PoolInfo::operator=(PoolInfo&&) noexcept =
+    default;
 EncodedView::PoolInfo::~PoolInfo() = default;
 
 }  // namespace zucchini

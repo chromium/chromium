@@ -29,7 +29,7 @@ class ReferenceSet {
                const TargetPool& target_pool);
   ReferenceSet(const ReferenceSet&) = delete;
   ReferenceSet& operator=(const ReferenceSet&) = delete;
-  ReferenceSet(ReferenceSet&&);
+  ReferenceSet(ReferenceSet&&) noexcept;
   ReferenceSet& operator=(ReferenceSet&&) = delete;
   ~ReferenceSet();
 

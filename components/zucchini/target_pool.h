@@ -27,8 +27,8 @@ class TargetPool {
   TargetPool();
   // Initializes the object with given sorted and unique |targets|.
   explicit TargetPool(std::deque<offset_t> targets);
-  TargetPool(TargetPool&&);
-  TargetPool& operator=(TargetPool&&);
+  TargetPool(TargetPool&&) noexcept;
+  TargetPool& operator=(TargetPool&&) noexcept;
   TargetPool(const TargetPool&);
   TargetPool& operator=(const TargetPool&);
   ~TargetPool();

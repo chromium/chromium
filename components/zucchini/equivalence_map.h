@@ -162,8 +162,8 @@ class EquivalenceMap {
   EquivalenceMap();
   // Initializes the object with `candidates`.
   explicit EquivalenceMap(std::vector<EquivalenceCandidate> candidates);
-  EquivalenceMap(EquivalenceMap&&);
-  EquivalenceMap& operator=(EquivalenceMap&&);
+  EquivalenceMap(EquivalenceMap&&) noexcept;
+  EquivalenceMap& operator=(EquivalenceMap&&) noexcept;
   EquivalenceMap(const EquivalenceMap&) = delete;
   EquivalenceMap& operator=(const EquivalenceMap&) = delete;
   ~EquivalenceMap();

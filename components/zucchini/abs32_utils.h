@@ -23,7 +23,7 @@ namespace zucchini {
 class AbsoluteAddress {
  public:
   AbsoluteAddress(Bitness bitness, uint64_t image_base);
-  AbsoluteAddress(AbsoluteAddress&&);
+  AbsoluteAddress(AbsoluteAddress&&) noexcept;
   AbsoluteAddress& operator=(AbsoluteAddress&&) = delete;
   ~AbsoluteAddress();
 
@@ -74,7 +74,7 @@ class Abs32RvaExtractorWin32 {
                          const std::deque<offset_t>& abs32_locations,
                          offset_t lo,
                          offset_t hi);
-  Abs32RvaExtractorWin32(Abs32RvaExtractorWin32&&);
+  Abs32RvaExtractorWin32(Abs32RvaExtractorWin32&&) noexcept;
   Abs32RvaExtractorWin32& operator=(Abs32RvaExtractorWin32&&) = delete;
   ~Abs32RvaExtractorWin32();
 

@@ -53,7 +53,7 @@ AbsoluteAddress::AbsoluteAddress(Bitness bitness, uint64_t image_base)
   CHECK(bitness_ == kBit64 || image_base_ < 0x100000000ULL);
 }
 
-AbsoluteAddress::AbsoluteAddress(AbsoluteAddress&&) = default;
+AbsoluteAddress::AbsoluteAddress(AbsoluteAddress&&) noexcept = default;
 
 AbsoluteAddress::~AbsoluteAddress() = default;
 
@@ -120,8 +120,8 @@ Abs32RvaExtractorWin32::Abs32RvaExtractorWin32(
   end_abs32_ = find_and_check(abs32_locations, hi);
 }
 
-Abs32RvaExtractorWin32::Abs32RvaExtractorWin32(Abs32RvaExtractorWin32&&) =
-    default;
+Abs32RvaExtractorWin32::Abs32RvaExtractorWin32(
+    Abs32RvaExtractorWin32&&) noexcept = default;
 
 Abs32RvaExtractorWin32::~Abs32RvaExtractorWin32() = default;
 

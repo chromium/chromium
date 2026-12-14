@@ -29,7 +29,7 @@ class ImageIndex {
   explicit ImageIndex(ConstBufferView image);
   ImageIndex(const ImageIndex&) = delete;
   ImageIndex& operator=(const ImageIndex&) = delete;
-  ImageIndex(ImageIndex&&);
+  ImageIndex(ImageIndex&&) noexcept;
   ImageIndex& operator=(ImageIndex&&) = delete;
   ~ImageIndex();
 

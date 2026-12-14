@@ -24,8 +24,8 @@ TargetPool::TargetPool(std::deque<offset_t> targets) {
   targets_ = std::move(targets);
 }
 
-TargetPool::TargetPool(TargetPool&&) = default;
-TargetPool& TargetPool::operator=(TargetPool&&) = default;
+TargetPool::TargetPool(TargetPool&&) noexcept = default;
+TargetPool& TargetPool::operator=(TargetPool&&) noexcept = default;
 TargetPool::TargetPool(const TargetPool&) = default;
 TargetPool& TargetPool::operator=(const TargetPool&) = default;
 TargetPool::~TargetPool() = default;

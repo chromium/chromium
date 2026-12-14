@@ -88,7 +88,8 @@ RelocRvaReaderWin32::RelocRvaReaderWin32(
   }
 }
 
-RelocRvaReaderWin32::RelocRvaReaderWin32(RelocRvaReaderWin32&&) = default;
+RelocRvaReaderWin32::RelocRvaReaderWin32(RelocRvaReaderWin32&&) noexcept =
+    default;
 
 RelocRvaReaderWin32::~RelocRvaReaderWin32() = default;
 

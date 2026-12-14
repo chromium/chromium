@@ -16,7 +16,7 @@ namespace zucchini {
 ImageIndex::ImageIndex(ConstBufferView image)
     : image_(image), type_tags_(image.size(), kNoTypeTag) {}
 
-ImageIndex::ImageIndex(ImageIndex&&) = default;
+ImageIndex::ImageIndex(ImageIndex&&) noexcept = default;
 
 ImageIndex::~ImageIndex() = default;
 

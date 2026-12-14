@@ -409,8 +409,8 @@ EquivalenceMap::EquivalenceMap(std::vector<EquivalenceCandidate> candidates)
   SortByDestination();
 }
 
-EquivalenceMap::EquivalenceMap(EquivalenceMap&&) = default;
-EquivalenceMap& EquivalenceMap::operator=(EquivalenceMap&&) = default;
+EquivalenceMap::EquivalenceMap(EquivalenceMap&&) noexcept = default;
+EquivalenceMap& EquivalenceMap::operator=(EquivalenceMap&&) noexcept = default;
 
 EquivalenceMap::~EquivalenceMap() = default;
 

@@ -28,7 +28,7 @@ bool IsReferenceListSorted(const std::vector<Reference>& refs) {
 ReferenceSet::ReferenceSet(const ReferenceTypeTraits& traits,
                            const TargetPool& target_pool)
     : traits_(traits), target_pool_(target_pool) {}
-ReferenceSet::ReferenceSet(ReferenceSet&&) = default;
+ReferenceSet::ReferenceSet(ReferenceSet&&) noexcept = default;
 ReferenceSet::~ReferenceSet() = default;
 
 void ReferenceSet::InitReferences(ReferenceReader& ref_reader) {

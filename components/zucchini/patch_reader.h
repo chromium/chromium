@@ -210,8 +210,8 @@ class TargetSource {
 class PatchElementReader {
  public:
   PatchElementReader();
-  PatchElementReader(PatchElementReader&&);
-  PatchElementReader& operator=(PatchElementReader&&);
+  PatchElementReader(PatchElementReader&&) noexcept;
+  PatchElementReader& operator=(PatchElementReader&&) noexcept;
   ~PatchElementReader();
 
   // If data read from |source| is well-formed, initialize cached sources to
@@ -264,8 +264,8 @@ class EnsemblePatchReader {
   static std::optional<EnsemblePatchReader> Create(ConstBufferView buffer);
 
   EnsemblePatchReader();
-  EnsemblePatchReader(EnsemblePatchReader&&);
-  EnsemblePatchReader& operator=(EnsemblePatchReader&&);
+  EnsemblePatchReader(EnsemblePatchReader&&) noexcept;
+  EnsemblePatchReader& operator=(EnsemblePatchReader&&) noexcept;
   ~EnsemblePatchReader();
 
   // If data read from |source| is well-formed, initialize internal state to
