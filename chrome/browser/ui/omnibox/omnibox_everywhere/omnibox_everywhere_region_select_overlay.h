@@ -33,6 +33,7 @@ class RegionSelectOverlayView;
 // for region selection across all connected displays.
 class OmniboxEverywhereRegionSelectOverlay {
  public:
+  DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kCloseButtonElementId);
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kShareScreenButtonElementId);
 
   using RegionCaptureSource = OmniboxEverywhereService::RegionCaptureSource;

@@ -69,7 +69,11 @@ class ScopedScreenOverride {
 constexpr int kExpectedTopMargin = 56;
 #else
 constexpr int kExpectedTopMargin = 28;
-#endif
+#endif  // BUILDFLAG(IS_MAC)
+constexpr int kExpectedCloseButtonSize = 36;
+constexpr int kExpectedCloseButtonHorizontalMargin = 26;
+// Vertically centered with the 40px instruction toast chip.
+constexpr int kExpectedCloseButtonTop = kExpectedTopMargin + 2;
 
 }  // namespace
 
@@ -175,9 +179,13 @@ class OmniboxEverywhereRegionSelectOverlayTest : public ChromeViewsTestBase {
     view->OnMouseReleased(release);
   }
 
-  // Clicks `point`, which is in the coordinates of `widget`, by sending the
-  // mouse events through the root view of `widget`.
-  void SimulateWidgetClick(views::Widget* widget, const gfx::Point& point) {
+  // Clicks `button` through `widget`'s root view, verifying `button` is the
+  // hit-test target so a stray overlay click cannot satisfy the test.
+  void ClickButton(views::Widget* widget, views::Button* button) {
+    gfx::Point point = button->GetLocalBounds().CenterPoint();
+    views::View::ConvertPointToWidget(button, &point);
+    EXPECT_EQ(widget->GetRootView()->GetEventHandlerForPoint(point), button);
+
     ui::MouseEvent press(ui::EventType::kMousePressed, point, point,
                          base::TimeTicks::Now(), ui::EF_LEFT_MOUSE_BUTTON,
                          ui::EF_LEFT_MOUSE_BUTTON);
@@ -187,6 +195,13 @@ class OmniboxEverywhereRegionSelectOverlayTest : public ChromeViewsTestBase {
                            base::TimeTicks::Now(), ui::EF_LEFT_MOUSE_BUTTON,
                            ui::EF_LEFT_MOUSE_BUTTON);
     widget->OnMouseEvent(&release);
+  }
+
+  views::Button* GetCloseButton(views::Widget* widget) const {
+    return views::ElementTrackerViews::GetInstance()
+        ->GetUniqueViewAs<views::Button>(
+            OmniboxEverywhereRegionSelectOverlay::kCloseButtonElementId,
+            views::ElementTrackerViews::GetContextForWidget(widget));
   }
 
   views::Button* GetShareButton(views::Widget* access_widget) {
@@ -699,8 +714,8 @@ TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
       overlay->GetActiveWidgetForTesting()->GetContentsView();
   ASSERT_TRUE(contents_view);
 
-  // Contains toast chip and cursor chip child views.
-  EXPECT_EQ(contents_view->children().size(), 2u);
+  // Contains toast chip, cursor chip, and close button child views.
+  EXPECT_EQ(contents_view->children().size(), 3u);
 
   views::View* toast_chip = contents_view->children()[0];
   views::View* cursor_chip = contents_view->children()[1];
@@ -1009,11 +1024,19 @@ TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
   ASSERT_TRUE(contents_view0);
   ASSERT_TRUE(contents_view1);
 
-  // Both toast chips are initially visible.
+  // Both toast chips and close buttons are initially visible.
   views::View* toast0 = contents_view0->children()[0];
   views::View* toast1 = contents_view1->children()[0];
+  views::Button* close0 =
+      GetCloseButton(overlay->widgets_for_testing()[0].get());
+  views::Button* close1 =
+      GetCloseButton(overlay->widgets_for_testing()[1].get());
+  ASSERT_TRUE(close0);
+  ASSERT_TRUE(close1);
   EXPECT_TRUE(toast0->GetVisible());
   EXPECT_TRUE(toast1->GetVisible());
+  EXPECT_TRUE(close0->GetVisible());
+  EXPECT_TRUE(close1->GetVisible());
 
   // Mouse press on monitor 0 starts dragging.
   ui::MouseEvent press(ui::EventType::kMousePressed, gfx::Point(100, 100),
@@ -1021,9 +1044,11 @@ TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
                        ui::EF_LEFT_MOUSE_BUTTON, ui::EF_LEFT_MOUSE_BUTTON);
   contents_view0->OnMousePressed(press);
 
-  // Both toast chips are now hidden across all widgets in unison.
+  // Both toast chips and close buttons are now hidden across all widgets.
   EXPECT_FALSE(toast0->GetVisible());
   EXPECT_FALSE(toast1->GetVisible());
+  EXPECT_FALSE(close0->GetVisible());
+  EXPECT_FALSE(close1->GetVisible());
 
   // Cancel selection to clean up.
   ui::KeyEvent esc(ui::EventType::kKeyPressed, ui::VKEY_ESCAPE, ui::EF_NONE);
@@ -1240,14 +1265,23 @@ TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
   EXPECT_FALSE(widget->GetRootView()->GetMirrored());
   EXPECT_FALSE(contents_view->GetMirrored());
 
-  ASSERT_EQ(contents_view->children().size(), 2u);
+  ASSERT_EQ(contents_view->children().size(), 3u);
   views::View* toast_chip = contents_view->children()[0];
   views::View* cursor_chip = contents_view->children()[1];
 
   // The toast container sits at its unmirrored center position while still
   // mirroring its internal icon/label layout in RTL.
+  widget->LayoutRootViewIfNecessary();
   EXPECT_EQ(toast_chip->GetMirroredBounds(), toast_chip->bounds());
   EXPECT_TRUE(toast_chip->GetMirrored());
+
+  // The close button sits in the top-left corner in RTL.
+  views::Button* close_button = GetCloseButton(widget);
+  ASSERT_TRUE(close_button);
+  EXPECT_EQ(
+      close_button->GetMirroredBounds(),
+      gfx::Rect(kExpectedCloseButtonHorizontalMargin, kExpectedCloseButtonTop,
+                kExpectedCloseButtonSize, kExpectedCloseButtonSize));
 
   // Moving the mouse to (100, 100) keeps the cursor chip at (98, 98, 56, 56)
   // on the left rather than mirroring it to x=646 on the right.
@@ -1640,9 +1674,7 @@ TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
   access_widget->LayoutRootViewIfNecessary();
   views::Button* share_button = GetShareButton(access_widget);
   ASSERT_TRUE(share_button);
-  gfx::Point button_point = share_button->GetLocalBounds().CenterPoint();
-  views::View::ConvertPointToWidget(share_button, &button_point);
-  SimulateWidgetClick(access_widget, button_point);
+  ClickButton(access_widget, share_button);
 
   ASSERT_TRUE(future.IsReady());
   EXPECT_EQ(future.Get().outcome, Outcome::kShareDisplayRequested);
@@ -1674,6 +1706,83 @@ TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
   EXPECT_TRUE(future.Get().bitmap.empty());
   EXPECT_TRUE(overlay->widgets_for_testing().empty());
   EXPECT_TRUE(overlay->access_widgets_for_testing().empty());
+}
+
+TEST_F(OmniboxEverywhereRegionSelectOverlayTest, CloseButtonCancelsOverlay) {
+  SetDisplays({display::Display(1, gfx::Rect(0, 0, 800, 600))});
+
+  base::test::TestFuture<const SkBitmap&> future;
+  auto overlay = OmniboxEverywhereRegionSelectOverlay::Create(
+      CreateTestBitmap(800, 600, SK_ColorRED),
+      RegionCaptureSource::AllDisplays(), future.GetCallback(), GetContext());
+  ASSERT_TRUE(overlay);
+
+  views::Widget* widget = overlay->GetActiveWidgetForTesting();
+  ASSERT_TRUE(widget);
+  widget->LayoutRootViewIfNecessary();
+  views::Button* close_button = GetCloseButton(widget);
+  ASSERT_TRUE(close_button);
+  EXPECT_TRUE(close_button->GetVisible());
+  EXPECT_EQ(close_button->bounds(),
+            gfx::Rect(800 - kExpectedCloseButtonHorizontalMargin -
+                          kExpectedCloseButtonSize,
+                      kExpectedCloseButtonTop, kExpectedCloseButtonSize,
+                      kExpectedCloseButtonSize));
+
+  ClickButton(widget, close_button);
+
+  ASSERT_TRUE(future.IsReady());
+  EXPECT_TRUE(future.Get().empty());
+  EXPECT_TRUE(overlay->widgets_for_testing().empty());
+}
+
+TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
+       ForDisplays_CloseButtonOnAccessWidgetCancelsWithoutRequestingShare) {
+  base::test::TestFuture<const RegionSelectDisplaysResult&> future;
+  auto overlay = CreateOverlayWithBubble(future.GetCallback());
+  ASSERT_TRUE(overlay);
+  ASSERT_EQ(overlay->access_widgets_for_testing().size(), 1u);
+
+  views::Widget* access_widget = overlay->access_widgets_for_testing()[0].get();
+  access_widget->LayoutRootViewIfNecessary();
+  views::Button* close_button = GetCloseButton(access_widget);
+  ASSERT_TRUE(close_button);
+  EXPECT_TRUE(close_button->GetVisible());
+  EXPECT_EQ(close_button->bounds(),
+            gfx::Rect(800 - kExpectedCloseButtonHorizontalMargin -
+                          kExpectedCloseButtonSize,
+                      kExpectedCloseButtonTop, kExpectedCloseButtonSize,
+                      kExpectedCloseButtonSize));
+
+  ClickButton(access_widget, close_button);
+
+  ASSERT_TRUE(future.IsReady());
+  EXPECT_EQ(future.Get().outcome, Outcome::kCancelled);
+  EXPECT_TRUE(future.Get().bitmap.empty());
+  EXPECT_TRUE(overlay->widgets_for_testing().empty());
+  EXPECT_TRUE(overlay->access_widgets_for_testing().empty());
+}
+
+// Access views mirror automatically in RTL; verify the close button is not
+// double-mirrored back to the top-right.
+TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
+       ForDisplays_RTLCloseButtonOnAccessWidgetIsTopLeft) {
+  base::test::ScopedRestoreICUDefaultLocale scoped_locale("he");
+  ASSERT_TRUE(base::i18n::IsRTL());
+
+  base::test::TestFuture<const RegionSelectDisplaysResult&> future;
+  auto overlay = CreateOverlayWithBubble(future.GetCallback());
+  ASSERT_TRUE(overlay);
+  ASSERT_EQ(overlay->access_widgets_for_testing().size(), 1u);
+
+  views::Widget* access_widget = overlay->access_widgets_for_testing()[0].get();
+  access_widget->LayoutRootViewIfNecessary();
+  views::Button* close_button = GetCloseButton(access_widget);
+  ASSERT_TRUE(close_button);
+  EXPECT_EQ(
+      close_button->GetMirroredBounds(),
+      gfx::Rect(kExpectedCloseButtonHorizontalMargin, kExpectedCloseButtonTop,
+                kExpectedCloseButtonSize, kExpectedCloseButtonSize));
 }
 
 }  // namespace omnibox_everywhere
