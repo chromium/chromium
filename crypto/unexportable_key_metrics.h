@@ -7,6 +7,7 @@
 
 #include <string>
 
+#include "base/notreached.h"
 #include "crypto/crypto_export.h"
 #include "crypto/sign.h"
 #include "crypto/unexportable_key.h"
@@ -15,10 +16,8 @@ namespace crypto {
 
 // Operations on unexportable keys, as named in the provider error histograms
 // and the `Crypto.UnexportableKeyOperation{Duration,Success}.*` histograms.
-// TODO(crbug.com/544560849): Rename to `UnexportableKeyOperation`. The
-// operations are not specific to TPMs.
-// LINT.IfChange(TPMOperation)
-enum class TPMOperation {
+// LINT.IfChange(UnexportableKeyOperation)
+enum class UnexportableKeyOperation {
   // An operation to sign data with a TPM key.
   kMessageSigning,
   // An operation to create a TPM key from a wrapped key or a similar
@@ -47,10 +46,51 @@ enum class TPMOperation {
   // Attestation Identity Key) using restricted credentials.
   kRestrictedMessageSigning,
 };
-// LINT.ThenChange(//tools/metrics/histograms/metadata/crypto/histograms.xml:TpmOperation)
+// LINT.ThenChange(//tools/metrics/histograms/metadata/crypto/histograms.xml:UnexportableKeyOperation)
 
-// Converts the given `operation` to a string representation.
-CRYPTO_EXPORT std::string OperationToString(TPMOperation operation);
+// Formats `operation` as the name it has in histograms.
+template <typename Sink>
+void AbslStringify(Sink& sink, UnexportableKeyOperation operation) {
+  switch (operation) {
+    case UnexportableKeyOperation::kMessageSigning:
+      sink.Append("MessageSigning");
+      return;
+    case UnexportableKeyOperation::kWrappedKeyCreation:
+      sink.Append("WrappedKeyCreation");
+      return;
+    case UnexportableKeyOperation::kNewKeyCreation:
+      sink.Append("NewKeyCreation");
+      return;
+    case UnexportableKeyOperation::kWrappedKeyExport:
+      sink.Append("WrappedKeyExport");
+      return;
+    case UnexportableKeyOperation::kSelectAlgorithm:
+      sink.Append("SelectAlgorithm");
+      return;
+    case UnexportableKeyOperation::kKeyDeletion:
+      sink.Append("KeyDeletion");
+      return;
+    case UnexportableKeyOperation::kKeyCertification:
+      sink.Append("KeyCertification");
+      return;
+    case UnexportableKeyOperation::kNewAttestationKeyCreation:
+      sink.Append("NewAttestationKeyCreation");
+      return;
+    case UnexportableKeyOperation::kWrappedAttestationKeyCreation:
+      sink.Append("WrappedAttestationKeyCreation");
+      return;
+    case UnexportableKeyOperation::kWrappedAttestationKeyExport:
+      sink.Append("WrappedAttestationKeyExport");
+      return;
+    case UnexportableKeyOperation::kMessageHashing:
+      sink.Append("MessageHashing");
+      return;
+    case UnexportableKeyOperation::kRestrictedMessageSigning:
+      sink.Append("RestrictedMessageSigning");
+      return;
+  }
+  NOTREACHED();
+}
 
 // Converts the given `algorithm` to a string representation.
 CRYPTO_EXPORT std::string AlgorithmToString(sign::SignatureKind algorithm);

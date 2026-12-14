@@ -54,7 +54,7 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//crypto/tpm_parser.h:TpmCommand) -->
 
-<!-- LINT.IfChange(TpmOperation) -->
+<!-- LINT.IfChange(UnexportableKeyOperation) -->
 
 <!-- Only operations that are defined for all platforms should be added here. -->
 
@@ -62,7 +62,7 @@ chromium-metrics-reviews@google.com.
 
 <!-- Crypto.UnexportableKeyOperation{Duration,Success}.* record every operation listed here. -->
 
-<variants name="TpmOperation">
+<variants name="UnexportableKeyOperation">
   <variant name="KeyCertification" summary="key certification"/>
   <variant name="MessageSigning" summary="message signing"/>
   <variant name="NewAttestationKeyCreation"
@@ -75,7 +75,7 @@ chromium-metrics-reviews@google.com.
   <variant name="WrappedKeyCreation" summary="wrapped key creation"/>
 </variants>
 
-<!-- LINT.ThenChange(//crypto/unexportable_key_metrics.h:TPMOperation) -->
+<!-- LINT.ThenChange(//crypto/unexportable_key_metrics.h:UnexportableKeyOperation) -->
 
 <!-- LINT.IfChange(UnexportableKeysBackgroundTaskOrigin) -->
 
@@ -181,7 +181,7 @@ chromium-metrics-reviews@google.com.
     SecureEnclave-protected ECDSA key. Represents the OSStatus code returned by
     the API corresponding with that operation.
   </summary>
-  <token key="Operation" variants="TpmOperation">
+  <token key="Operation" variants="UnexportableKeyOperation">
     <variant name="KeyDeletion" summary="key deletion"/>
     <variant name="WrappedKeyExport" summary="wrapped key export"/>
   </token>
@@ -203,7 +203,7 @@ chromium-metrics-reviews@google.com.
     Note: This histogram should be removed upon expiration and replaced by
     Crypto.SecureEnclaveOperation.Apple.{Operation}.Error
   </summary>
-  <token key="Operation" variants="TpmOperation">
+  <token key="Operation" variants="UnexportableKeyOperation">
     <variant name="KeyDeletion" summary="key deletion"/>
     <variant name="WrappedKeyExport" summary="wrapped key export"/>
   </token>
@@ -291,7 +291,7 @@ chromium-metrics-reviews@google.com.
     {SignatureAlgorithm}. Represents the Win32 status returned by the API
     corresponding with that operation.
   </summary>
-  <token key="Operation" variants="TpmOperation">
+  <token key="Operation" variants="UnexportableKeyOperation">
     <variant name="MessageHashing" summary="message hashing"/>
     <variant name="SelectAlgorithm" summary="select algorithm"/>
     <variant name="WrappedAttestationKeyExport"
@@ -339,7 +339,7 @@ chromium-metrics-reviews@google.com.
   </summary>
   <token key="Algorithm" variants="KeyAlgorithm"/>
   <token key="Provider" variants="KeyProvider"/>
-  <token key="Operation" variants="TpmOperation"/>
+  <token key="Operation" variants="UnexportableKeyOperation"/>
 </histogram>
 
 <histogram
@@ -362,7 +362,7 @@ chromium-metrics-reviews@google.com.
   </summary>
   <token key="Algorithm" variants="KeyAlgorithm"/>
   <token key="Provider" variants="KeyProvider"/>
-  <token key="Operation" variants="TpmOperation"/>
+  <token key="Operation" variants="UnexportableKeyOperation"/>
 </histogram>
 
 <histogram name="Crypto.UnexportableKeys.BackgroundTaskDuration{Priority}"

@@ -37,7 +37,6 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/string_util_win.h"
-#include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/threading/scoped_blocking_call.h"
 #include "base/threading/scoped_thread_priority.h"
@@ -199,29 +198,26 @@ SecurityStatusOr<void> SetNCryptProperty(NCRYPT_HANDLE handle,
 
 // Logs `status` and `selected_algorithm` to an error histogram capturing that
 // `operation` failed for a TPM-backed key.
-void LogTPMOperationError(TPMOperation operation,
+void LogTPMOperationError(UnexportableKeyOperation operation,
                           HRESULT status,
                           std::optional<sign::SignatureKind> selected_algorithm,
                           bool open_storage_provider_error = false) {
-  static constexpr char kTPMOperationErrorHistogramFormat[] =
-      "Crypto.TPMOperation.Win.%s%s.Error";
   // There are two cases that can be recorded without a `selected_algorithm`:
   //    1- OpenStorageProvider errors because these happen before an algorithm
   //       is chosen.
   //    2- Errors during `kWrappedKeyCreation` TPM operation.
   if (!open_storage_provider_error) {
     CHECK_EQ(!selected_algorithm.has_value(),
-             (operation == TPMOperation::kWrappedKeyCreation ||
-              operation == TPMOperation::kWrappedAttestationKeyCreation));
+             (operation == UnexportableKeyOperation::kWrappedKeyCreation ||
+              operation ==
+                  UnexportableKeyOperation::kWrappedAttestationKeyCreation));
   }
 
   std::string algorithm_string =
       selected_algorithm ? AlgorithmToString(*selected_algorithm) : "";
-  base::UmaHistogramSparse(
-      base::StringPrintf(kTPMOperationErrorHistogramFormat,
-                         OperationToString(operation).c_str(),
-                         algorithm_string.c_str()),
-      status);
+  base::UmaHistogramSparse(absl::StrFormat("Crypto.TPMOperation.Win.%v%s.Error",
+                                           operation, algorithm_string),
+                           status);
 }
 
 // BCryptAlgorithmFor returns the BCrypt algorithm ID for the given Chromium
@@ -302,7 +298,8 @@ std::optional<sign::SignatureKind> GetBestSupported(
       //
       // https://learn.microsoft.com/en-us/windows/win32/api/ncrypt/nf-ncrypt-ncryptisalgsupported#return-value
       if (status != NTE_NOT_SUPPORTED) {
-        LogTPMOperationError(TPMOperation::kSelectAlgorithm, status, algo);
+        LogTPMOperationError(UnexportableKeyOperation::kSelectAlgorithm, status,
+                             algo);
       }
       continue;
     }
@@ -598,9 +595,10 @@ ScopedNCryptKey LoadWrappedKey(base::span<const uint8_t> wrapped,
       NCryptOpenStorageProvider(ScopedNCryptProvider::Receiver(provider).get(),
                                 GetWindowsIdentifierForProvider(provider_type),
                                 /*flags=*/0);
-  TPMOperation operation = usage == KeyUsage::kAttestation
-                               ? TPMOperation::kWrappedAttestationKeyCreation
-                               : TPMOperation::kWrappedKeyCreation;
+  UnexportableKeyOperation operation =
+      usage == KeyUsage::kAttestation
+          ? UnexportableKeyOperation::kWrappedAttestationKeyCreation
+          : UnexportableKeyOperation::kWrappedKeyCreation;
   if (FAILED(status)) {
     LogTPMOperationError(operation, status, std::nullopt,
                          /*open_storage_provider_error=*/true);
@@ -691,8 +689,8 @@ class ECDSASigningKey : public WinKeyImpl<UnexportableSigningKey> {
     return base::OptionalFromExpected(
         SignECDSA(key_.get(), Algorithm(), data)
             .transform_error([&](SECURITY_STATUS status) {
-              LogTPMOperationError(TPMOperation::kMessageSigning, status,
-                                   Algorithm());
+              LogTPMOperationError(UnexportableKeyOperation::kMessageSigning,
+                                   status, Algorithm());
               return status;
             }));
   }
@@ -710,8 +708,8 @@ class RSASigningKey : public WinKeyImpl<UnexportableSigningKey> {
       base::span<const uint8_t> data) override {
     return base::OptionalFromExpected(
         SignRSA(key_.get(), data).transform_error([&](SECURITY_STATUS status) {
-          LogTPMOperationError(TPMOperation::kMessageSigning, status,
-                               Algorithm());
+          LogTPMOperationError(UnexportableKeyOperation::kMessageSigning,
+                               status, Algorithm());
           return status;
         }));
   }
@@ -805,25 +803,27 @@ std::optional<UINT32> GetTpmVersion() {
   return tpm_version;
 }
 
-// Maps a TPM operation (represented by a TPM command) to a TPMOperation enum.
+// Maps a TPM operation (represented by a TPM command) to a
+// UnexportableKeyOperation enum.
 //
 // NOTE: Right now only restricted signing keys directly issue commands to the
 // TPM. Regular signing keys are completely supported by the higher level NCrypt
 // library. The mapping here needs to be changed should this cease to be the
 // case.
-std::optional<TPMOperation> TpmCommandToOperation(tpm::TpmCommand command) {
+std::optional<UnexportableKeyOperation> TpmCommandToOperation(
+    tpm::TpmCommand command) {
   switch (command) {
     case tpm::TpmCommand::kCreate:
     case tpm::TpmCommand::kCreatePrimary:
-      return TPMOperation::kNewAttestationKeyCreation;
+      return UnexportableKeyOperation::kNewAttestationKeyCreation;
     case tpm::TpmCommand::kSign:
-      return TPMOperation::kRestrictedMessageSigning;
+      return UnexportableKeyOperation::kRestrictedMessageSigning;
 
     case tpm::TpmCommand::kHash:
     case tpm::TpmCommand::kHashSequenceStart:
     case tpm::TpmCommand::kSequenceComplete:
     case tpm::TpmCommand::kSequenceUpdate:
-      return TPMOperation::kMessageHashing;
+      return UnexportableKeyOperation::kMessageHashing;
     case tpm::TpmCommand::kFlushContext:
       return std::nullopt;
   }
@@ -901,7 +901,8 @@ std::optional<std::vector<uint8_t>> SubmitTbsCommand(
   if (tbs_result != TBS_SUCCESS) {
     base::UmaHistogramSparse("Crypto.TPMOperation.Win.TbsSubmitCommand.Error",
                              tbs_result);
-    ASSIGN_OR_RETURN(TPMOperation op, TpmCommandToOperation(command));
+    ASSIGN_OR_RETURN(UnexportableKeyOperation op,
+                     TpmCommandToOperation(command));
     LogTPMOperationError(op, tbs_result, algorithm);
     return std::nullopt;
   }
@@ -1236,7 +1237,7 @@ class AttestationKeyWin : public WinKeyImpl<UnexportableAttestationKey> {
         static_cast<DWORD>(claim_blob.size()), &bytes_written, /*dwFlags=*/0);
 
     if (FAILED(status)) {
-      LogTPMOperationError(TPMOperation::kKeyCertification, status,
+      LogTPMOperationError(UnexportableKeyOperation::kKeyCertification, status,
                            Algorithm());
       return std::nullopt;
     }
@@ -1367,7 +1368,7 @@ class UnexportableKeyProviderWin : public UnexportableKeyProvider {
           ScopedNCryptProvider::Receiver(provider).get(),
           GetWindowsIdentifierForProvider(provider_type_), /*flags=*/0);
       if (FAILED(status)) {
-        LogTPMOperationError(TPMOperation::kSelectAlgorithm, status,
+        LogTPMOperationError(UnexportableKeyOperation::kSelectAlgorithm, status,
                              std::nullopt,
                              /*open_storage_provider_error=*/true);
         return std::nullopt;
@@ -1389,7 +1390,7 @@ class UnexportableKeyProviderWin : public UnexportableKeyProvider {
           ScopedNCryptProvider::Receiver(provider).get(),
           GetWindowsIdentifierForProvider(provider_type_), /*flags=*/0);
       if (FAILED(status)) {
-        LogTPMOperationError(TPMOperation::kNewKeyCreation, status,
+        LogTPMOperationError(UnexportableKeyOperation::kNewKeyCreation, status,
                              std::nullopt,
                              /*open_storage_provider_error=*/true);
         return nullptr;
@@ -1449,9 +1450,10 @@ class UnexportableKeyProviderWin : public UnexportableKeyProvider {
           ScopedNCryptProvider::Receiver(provider).get(),
           GetWindowsIdentifierForProvider(provider_type_), /*flags=*/0);
       if (FAILED(status)) {
-        LogTPMOperationError(TPMOperation::kNewAttestationKeyCreation, status,
-                             std::nullopt,
-                             /*open_storage_provider_error=*/true);
+        LogTPMOperationError(
+            UnexportableKeyOperation::kNewAttestationKeyCreation, status,
+            std::nullopt,
+            /*open_storage_provider_error=*/true);
         return nullptr;
       }
     }
@@ -1484,15 +1486,15 @@ class UnexportableKeyProviderWin : public UnexportableKeyProvider {
                          provider, NCRYPT_PCP_PLATFORMHANDLE_PROPERTY),
                      [&](SECURITY_STATUS status) {
                        LogTPMOperationError(
-                           TPMOperation::kNewAttestationKeyCreation, status,
-                           algo);
+                           UnexportableKeyOperation::kNewAttestationKeyCreation,
+                           status, algo);
                        return nullptr;
                      });
 
     // 2. Construct and submit the TPM2_Create command to generate the AIK under
     // the ECC Storage Root Key (SRK).
     ASSIGN_OR_RETURN(hash::HashKind hash_kind, ToHashKind(algo), [&] {
-      LogTPMOperationError(TPMOperation::kNewAttestationKeyCreation,
+      LogTPMOperationError(UnexportableKeyOperation::kNewAttestationKeyCreation,
                            NTE_NOT_SUPPORTED, algo);
       return nullptr;
     });
@@ -1543,9 +1545,9 @@ class UnexportableKeyProviderWin : public UnexportableKeyProvider {
                                             sign::SignatureKind algo,
                                             KeyUsage usage) {
     const bool is_attestation = usage == KeyUsage::kAttestation;
-    const TPMOperation creation_operation =
-        is_attestation ? TPMOperation::kNewAttestationKeyCreation
-                       : TPMOperation::kNewKeyCreation;
+    const UnexportableKeyOperation creation_operation =
+        is_attestation ? UnexportableKeyOperation::kNewAttestationKeyCreation
+                       : UnexportableKeyOperation::kNewKeyCreation;
 
     std::vector<uint8_t> key_id;
     ScopedNCryptKey key;
@@ -1617,15 +1619,16 @@ class UnexportableKeyProviderWin : public UnexportableKeyProvider {
       }
     }
     if (provider_type_ == ProviderType::kTPM) {
-      ASSIGN_OR_RETURN(key_id, ExportKey(key.get(), BCRYPT_OPAQUE_KEY_BLOB),
-                       [&](SECURITY_STATUS status) {
-                         LogTPMOperationError(
-                             is_attestation
-                                 ? TPMOperation::kWrappedAttestationKeyExport
-                                 : TPMOperation::kWrappedKeyExport,
-                             status, algo);
-                         return std::nullopt;
-                       });
+      ASSIGN_OR_RETURN(
+          key_id, ExportKey(key.get(), BCRYPT_OPAQUE_KEY_BLOB),
+          [&](SECURITY_STATUS status) {
+            LogTPMOperationError(
+                is_attestation
+                    ? UnexportableKeyOperation::kWrappedAttestationKeyExport
+                    : UnexportableKeyOperation::kWrappedKeyExport,
+                status, algo);
+            return std::nullopt;
+          });
     }
 
     ASSIGN_OR_RETURN(std::vector<uint8_t> spki,

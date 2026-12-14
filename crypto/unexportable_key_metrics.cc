@@ -88,20 +88,19 @@ void RecordKeySupport(KeyAlgorithm algorithm, KeySupport support) {
 
 // Records whether `operation` succeeded and, if it did, how long it took.
 void RecordKeyOperation(KeyAlgorithm algorithm,
-                        TPMOperation operation,
+                        UnexportableKeyOperation operation,
                         base::TimeDelta duration,
                         KeyOperationResult result) {
-  const std::string operation_string = OperationToString(operation);
   const bool success = result == KeyOperationResult::kSuccess;
   base::UmaHistogramBoolean(
-      absl::StrFormat("Crypto.UnexportableKeyOperationSuccess.%v.Hardware.%s",
-                      algorithm, operation_string),
+      absl::StrFormat("Crypto.UnexportableKeyOperationSuccess.%v.Hardware.%v",
+                      algorithm, operation),
       success);
   if (success) {
     base::UmaHistogramMediumTimes(
         absl::StrFormat(
-            "Crypto.UnexportableKeyOperationDuration.%v.Hardware.%s", algorithm,
-            operation_string),
+            "Crypto.UnexportableKeyOperationDuration.%v.Hardware.%v", algorithm,
+            operation),
         duration);
   }
 }
@@ -120,7 +119,7 @@ bool VerifySignature(sign::SignatureKind alg,
 // and records the outcome as `operation`. The recorded duration covers signing
 // only. Returns whether both steps succeeded.
 bool SignAndRecord(KeyAlgorithm algorithm,
-                   TPMOperation operation,
+                   UnexportableKeyOperation operation,
                    UnexportableSigningKey& key,
                    base::span<const uint8_t> data) {
   base::ElapsedTimer timer;
@@ -159,7 +158,7 @@ void MeasureKeyOperations(UnexportableKeyProvider& provider,
   base::ElapsedTimer key_creation_timer;
   auto current_key =
       wrap_delete_key(provider.GenerateSigningKeySlowly({algorithm}));
-  RecordKeyOperation(key_algorithm, TPMOperation::kNewKeyCreation,
+  RecordKeyOperation(key_algorithm, UnexportableKeyOperation::kNewKeyCreation,
                      key_creation_timer.Elapsed(),
                      current_key ? KeyOperationResult::kSuccess
                                  : KeyOperationResult::kFailure);
@@ -171,7 +170,8 @@ void MeasureKeyOperations(UnexportableKeyProvider& provider,
   base::ElapsedTimer wrapped_key_creation_timer;
   auto wrapped_key = wrap_delete_key(
       provider.FromWrappedSigningKeySlowly(current_key->GetWrappedKey()));
-  RecordKeyOperation(key_algorithm, TPMOperation::kWrappedKeyCreation,
+  RecordKeyOperation(key_algorithm,
+                     UnexportableKeyOperation::kWrappedKeyCreation,
                      wrapped_key_creation_timer.Elapsed(),
                      wrapped_key ? KeyOperationResult::kSuccess
                                  : KeyOperationResult::kFailure);
@@ -179,7 +179,8 @@ void MeasureKeyOperations(UnexportableKeyProvider& provider,
   base::ElapsedTimer attestation_key_creation_timer;
   auto attestation_key =
       wrap_delete_key(provider.GenerateAttestationKeySlowly({algorithm}));
-  RecordKeyOperation(key_algorithm, TPMOperation::kNewAttestationKeyCreation,
+  RecordKeyOperation(key_algorithm,
+                     UnexportableKeyOperation::kNewAttestationKeyCreation,
                      attestation_key_creation_timer.Elapsed(),
                      attestation_key ? KeyOperationResult::kSuccess
                                      : KeyOperationResult::kFailure);
@@ -190,7 +191,7 @@ void MeasureKeyOperations(UnexportableKeyProvider& provider,
         wrap_delete_key(provider.FromWrappedAttestationKeySlowly(
             attestation_key->GetWrappedKey()));
     RecordKeyOperation(key_algorithm,
-                       TPMOperation::kWrappedAttestationKeyCreation,
+                       UnexportableKeyOperation::kWrappedAttestationKeyCreation,
                        wrapped_attestation_key_creation_timer.Elapsed(),
                        wrapped_attestation_key ? KeyOperationResult::kSuccess
                                                : KeyOperationResult::kFailure);
@@ -198,7 +199,8 @@ void MeasureKeyOperations(UnexportableKeyProvider& provider,
     base::ElapsedTimer certification_timer;
     std::optional<AttestationStatement> certification =
         attestation_key->CertifySlowly(*current_key, {5, 6, 7, 8});
-    RecordKeyOperation(key_algorithm, TPMOperation::kKeyCertification,
+    RecordKeyOperation(key_algorithm,
+                       UnexportableKeyOperation::kKeyCertification,
                        certification_timer.Elapsed(),
                        certification ? KeyOperationResult::kSuccess
                                      : KeyOperationResult::kFailure);
@@ -209,15 +211,17 @@ void MeasureKeyOperations(UnexportableKeyProvider& provider,
     // sequence path is benchmarked.
     std::array<uint8_t, 2048> msg;
     msg.fill(1);
-    SignAndRecord(key_algorithm, TPMOperation::kRestrictedMessageSigning,
+    SignAndRecord(key_algorithm,
+                  UnexportableKeyOperation::kRestrictedMessageSigning,
                   *attestation_key, msg);
   }
 
-  RecordKeySupport(key_algorithm,
-                   SignAndRecord(key_algorithm, TPMOperation::kMessageSigning,
-                                 *current_key, {1, 2, 3, 4})
-                       ? KeySupport::kSupported
-                       : KeySupport::kUnsupported);
+  RecordKeySupport(
+      key_algorithm,
+      SignAndRecord(key_algorithm, UnexportableKeyOperation::kMessageSigning,
+                    *current_key, {1, 2, 3, 4})
+          ? KeySupport::kSupported
+          : KeySupport::kUnsupported);
 }
 
 void MeasureTpmOperationsInternal(UnexportableKeyProvider::Config config) {
@@ -323,35 +327,6 @@ void MeasureTpmOperationsInternalForTesting() {
 }
 
 }  // namespace internal
-
-std::string OperationToString(TPMOperation operation) {
-  switch (operation) {
-    case TPMOperation::kMessageSigning:
-      return "MessageSigning";
-    case TPMOperation::kNewKeyCreation:
-      return "NewKeyCreation";
-    case TPMOperation::kWrappedKeyCreation:
-      return "WrappedKeyCreation";
-    case TPMOperation::kWrappedKeyExport:
-      return "WrappedKeyExport";
-    case TPMOperation::kSelectAlgorithm:
-      return "SelectAlgorithm";
-    case TPMOperation::kKeyDeletion:
-      return "KeyDeletion";
-    case TPMOperation::kKeyCertification:
-      return "KeyCertification";
-    case TPMOperation::kNewAttestationKeyCreation:
-      return "NewAttestationKeyCreation";
-    case TPMOperation::kWrappedAttestationKeyCreation:
-      return "WrappedAttestationKeyCreation";
-    case TPMOperation::kWrappedAttestationKeyExport:
-      return "WrappedAttestationKeyExport";
-    case TPMOperation::kMessageHashing:
-      return "MessageHashing";
-    case TPMOperation::kRestrictedMessageSigning:
-      return "RestrictedMessageSigning";
-  }
-}
 
 std::string AlgorithmToString(sign::SignatureKind algorithm) {
   switch (algorithm) {
