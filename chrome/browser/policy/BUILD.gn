@@ -745,7 +745,6 @@ source_set("browser_tests") {
       "cloud/component_cloud_policy_browsertest.cc",
       "cpu_performance_override_browsertest.cc",
       "policy_initialization_browsertest.cc",
-      "test/cast_policy_browsertest.cc",
       "test/content_settings_policy_browsertest.cc",
       "test/default_notifications_setting_browsertest.cc",
       "test/default_search_provider_policy_browsertest.cc",

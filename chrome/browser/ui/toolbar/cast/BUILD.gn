@@ -56,6 +56,20 @@ source_set("impl") {
 }
 
 if (!is_android) {
+  source_set("unit_tests") {
+    testonly = true
+    sources = [ "cast_toolbar_button_controller_unittest.cc" ]
+    deps = [
+      ":cast",
+      "//base",
+      "//chrome/common:constants",
+      "//chrome/test:test_support",
+      "//components/sync_preferences:test_support",
+      "//content/test:test_support",
+      "//testing/gtest",
+    ]
+  }
+
   source_set("browser_tests") {
     testonly = true
     defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
