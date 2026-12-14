@@ -71,6 +71,7 @@ export const defaultConfig = [
       '@webui-eslint/lit-element-expressions': 'error',
       '@webui-eslint/lit-reactive-properties': 'error',
       '@webui-eslint/lit-element-template-structure': 'error',
+      '@webui-eslint/no-unsafe-i18n-html': 'error',
     },
   },
 ];

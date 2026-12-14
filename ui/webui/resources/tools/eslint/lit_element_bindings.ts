@@ -8,7 +8,8 @@ import ts from '/third_party/node/node_modules/typescript/lib/typescript.js';
 import assert from 'node:assert';
 import path from 'node:path';
 
-import {camelCaseToDashCase, dashCaseToCamelCase, extractClassImport, extractPropertiesFromClass, getLitPropertyType, getSourceFiles, isIdentifier, isLiteral, isType, LIT_IMPORT_REGEX} from './query_utils.js';
+import {camelCaseToDashCase, dashCaseToCamelCase, extractClassImport, extractPropertiesFromClass, getLitPropertyType, getOpenTagAtOffset, getSourceFiles, HTML_COMMENT_REGEX, isIdentifier, isLiteral, isType, LIT_IMPORT_REGEX} from './query_utils.js';
+import type {OpenTagInfo} from './query_utils.js';
 
 type Options = [];
 type MessageIds = 'bindingTypeMismatch'|'booleanPropertyAttributeBinding'|
@@ -28,14 +29,11 @@ const ENUMERATED_BOOLEAN_IDL_ATTRIBUTES = new Set([
   'translate',
 ]);
 
-const OPEN_TAG_START_REGEX = /^<([a-zA-Z][a-zA-Z0-9-]*)/;
-const ID_ATTRIBUTE_REGEX = /\bid="([^\s"]+)"/;
 const STATIC_QUESTION_MARK_REGEX = /\s\?(?<boolName>[a-zA-Z0-9_-]+)/g;
 const STATIC_TRUE_REGEX = /\s(?<attrName>[a-zA-Z0-9-]+)="true"/g;
 const CAMEL_CASE_ATTR_REGEX =
     /\s(?<prefix>\??)(?<attrName>[a-z][a-zA-Z0-9-]*[A-Z][a-zA-Z0-9-]*)="/g;
 const STATIC_PROPERTY_REGEX = /\s\.(?<propName>[a-zA-Z0-9_-]+)="/g;
-const HTML_COMMENT_REGEX = /<!--[\s\S]*?-->/g;
 const BINDING_REGEX =
     /(\?(?<boolName>[a-zA-Z0-9_-]+)|@(?<eventName>[a-zA-Z0-9-]+))="$|(\s+(?<attrName>[a-zA-Z0-9_-]+)|\.(?<propName>[a-zA-Z0-9_-]+))="(?<prefix>[^"]*)$/;
 
@@ -53,66 +51,6 @@ function getPropertyVisibility(propSymbol: ts.Symbol): 'private'|'protected'|
     return 'protected';
   }
   return 'public';
-}
-
-interface OpenTagInfo {
-  tagName: string;
-  tagId: string;
-  inQuote: boolean;
-}
-
-function getOpenTagAtOffset(
-    raw: string, offset: number, prevOpenTag: OpenTagInfo|null): OpenTagInfo|
-    null {
-  let tagName = prevOpenTag ? prevOpenTag.tagName : '';
-  let inheritedTagId = prevOpenTag ? prevOpenTag.tagId : '';
-  let inQuote = prevOpenTag ? prevOpenTag.inQuote : false;
-  let tagStartIndex = prevOpenTag ? 0 : -1;
-
-  for (let i = 0; i < offset; i++) {
-    const ch = raw[i]!;
-    if (tagName !== '') {
-      if (ch === '"') {
-        inQuote = !inQuote;
-      } else if (!inQuote && ch === '>') {
-        tagName = '';
-        inheritedTagId = '';
-        tagStartIndex = -1;
-      }
-    } else if (ch === '<') {
-      const match = OPEN_TAG_START_REGEX.exec(raw.slice(i));
-      if (match) {
-        tagName = match[1]!;
-        inQuote = false;
-        tagStartIndex = i;
-        i += match[0].length - 1;
-      }
-    }
-  }
-
-  if (tagName === '') {
-    return null;
-  }
-
-  let scanInQuote = inQuote;
-  let tagEndIndex = raw.length;
-  for (let i = offset; i < raw.length; i++) {
-    const ch = raw[i]!;
-    if (ch === '"') {
-      scanInQuote = !scanInQuote;
-    } else if (!scanInQuote && ch === '>') {
-      tagEndIndex = i;
-      break;
-    }
-  }
-
-  const fullTagChunk = raw.slice(tagStartIndex, tagEndIndex);
-  const idMatch = ID_ATTRIBUTE_REGEX.exec(fullTagChunk);
-  return {
-    tagName,
-    tagId: idMatch ? idMatch[1]! : inheritedTagId,
-    inQuote,
-  };
 }
 
 function getElementApparentType(

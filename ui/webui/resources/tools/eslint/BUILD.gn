@@ -21,6 +21,7 @@ ts_library("build_ts") {
     "no_assert_equals_boolean.ts",
     "no_mixed_type_and_value_imports.ts",
     "no_re_exports.ts",
+    "no_unsafe_i18n_html.ts",
     "polymer_property_class_member.ts",
     "polymer_property_declare.ts",
     "query_utils.ts",

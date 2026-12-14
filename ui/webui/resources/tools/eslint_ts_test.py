@@ -2129,6 +2129,137 @@ class EslintTsTest(unittest.TestCase):
         e in str(context.exception), f'Found unexpected error: {e}'
       )
 
+  def testWebUiEslintPlugin_NoUnsafeI18nHtml(self):
+    with self.assertRaises(RuntimeError) as context:
+      self._run_test(
+        ["with_webui_plugin_no_unsafe_i18n_html_violations.html.ts"]
+      )
+
+    _EXPECTED_STRING = "@webui-eslint/no-unsafe-i18n-html"
+    self.assertTrue(_EXPECTED_STRING in str(context.exception))
+
+    _UNQUOTED_I18N_PLACEHOLDER_ERROR = (
+      "Unquoted i18n placeholder '%(placeholder)s' inside <%(tagName)s> tag."
+      ' Wrap attribute values in double quotes (e.g.'
+      ' attr="%(placeholder)s")'
+    )
+
+    _UNSAFE_I18N_PLACEHOLDER_ERROR = (
+      "Unsafe i18n placeholder '%(placeholder)s' in %(context)s."
+      ' Use a Lit binding or static markup instead'
+    )
+
+    errors = [
+      _UNQUOTED_I18N_PLACEHOLDER_ERROR
+      % {
+        'placeholder': '$i18n{helperUnquotedAttr}',
+        'tagName': 'div',
+      },
+      _UNQUOTED_I18N_PLACEHOLDER_ERROR
+      % {
+        'placeholder': '$i18n{unquotedAttr}',
+        'tagName': 'div',
+      },
+      _UNQUOTED_I18N_PLACEHOLDER_ERROR
+      % {
+        'placeholder': '$i18n{singleQuotedAttr}',
+        'tagName': 'div',
+      },
+      _UNQUOTED_I18N_PLACEHOLDER_ERROR
+      % {
+        'placeholder': '$i18n{unquotedAttrName}',
+        'tagName': 'div',
+      },
+      _UNQUOTED_I18N_PLACEHOLDER_ERROR
+      % {
+        'placeholder': '$i18n{unquotedAttrNameWithValue}',
+        'tagName': 'div',
+      },
+      _UNSAFE_I18N_PLACEHOLDER_ERROR
+      % {
+        'placeholder': '$i18n{srcdocAttr}',
+        'context': "attribute 'srcdoc' on <iframe>",
+      },
+      _UNSAFE_I18N_PLACEHOLDER_ERROR
+      % {
+        'placeholder': '$i18n{onclickAttr}',
+        'context': "attribute 'onclick' on <div>",
+      },
+      _UNSAFE_I18N_PLACEHOLDER_ERROR
+      % {
+        'placeholder': '$i18n{styleAttr}',
+        'context': "attribute 'style' on <div>",
+      },
+      _UNSAFE_I18N_PLACEHOLDER_ERROR
+      % {
+        'placeholder': '$i18n{styleAfterExpr}',
+        'context': "attribute 'style' on <div>",
+      },
+      _UNSAFE_I18N_PLACEHOLDER_ERROR
+      % {
+        'placeholder': '$i18n{dotInnerHtmlProp}',
+        'context': "attribute '.innerHTML' on <div>",
+      },
+      _UNSAFE_I18N_PLACEHOLDER_ERROR
+      % {
+        'placeholder': '$i18n{scriptSrcAttr}',
+        'context': "attribute 'src' on <script>",
+      },
+      _UNSAFE_I18N_PLACEHOLDER_ERROR
+      % {
+        'placeholder': '$i18n{scriptDotSrcProp}',
+        'context': "attribute '.src' on <script>",
+      },
+      _UNSAFE_I18N_PLACEHOLDER_ERROR
+      % {
+        'placeholder': '$i18n{inStyleElem}',
+        'context': '<style> element',
+      },
+      _UNSAFE_I18N_PLACEHOLDER_ERROR
+      % {
+        'placeholder': '$i18n{inScriptElem}',
+        'context': '<script> element',
+      },
+      _UNSAFE_I18N_PLACEHOLDER_ERROR
+      % {
+        'placeholder': '$i18n{tagNameOpen}',
+        'context': 'tag name',
+      },
+      _UNSAFE_I18N_PLACEHOLDER_ERROR
+      % {
+        'placeholder': '$i18n{tagNameClose}',
+        'context': 'tag name',
+      },
+      _UNSAFE_I18N_PLACEHOLDER_ERROR
+      % {
+        'placeholder': '$i18n{partialOpenTag}',
+        'context': 'tag name',
+      },
+      _UNSAFE_I18N_PLACEHOLDER_ERROR
+      % {
+        'placeholder': '$i18n{partialCloseTag}',
+        'context': 'tag name',
+      },
+    ]
+    for e in errors:
+      self.assertTrue(
+        e in str(context.exception), f'Didn\'t find expected error: {e}'
+      )
+
+    non_errors = [
+      '$i18n{quotedAttr}',
+      '$i18n{textContent}',
+      '$i18n{quotedAfterExpr}',
+      '$i18n{commentedAttr}',
+      '$i18n{imgSrcAttr}',
+      '$i18n{quotedLt}',
+      '$i18n{inStyleFoo}',
+    ]
+    for e in non_errors:
+      self.assertFalse(
+        e in str(context.exception), f'Found unexpected error: {e}'
+      )
+
 
 if __name__ == "__main__":
   unittest.main()

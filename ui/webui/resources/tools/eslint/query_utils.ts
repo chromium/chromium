@@ -27,6 +27,86 @@ export const POLYMER_ELEMENT_EXTENDS_MIXIN_SELECTOR =
 export const PROPERTIES_METHOD_PROPERTY_SELECTOR =
     'ClassBody > MethodDefinition[key.name="properties"] > FunctionExpression > BlockStatement > ReturnStatement > ObjectExpression > Property';
 
+export const HTML_COMMENT_REGEX = /<!--[\s\S]*?-->/g;
+
+const OPEN_TAG_START_REGEX = /^<([a-zA-Z][a-zA-Z0-9-]*)/;
+const ID_ATTRIBUTE_REGEX = /\bid="([^\s"]+)"/;
+
+export interface OpenTagInfo {
+  tagName: string;
+  // Value of the tag's static `id="..."` attribute, if present.
+  tagId: string;
+  // Whether the scan offset is currently inside a double-quoted attribute
+  // value.
+  inQuote: boolean;
+}
+
+// Returns info about the unclosed HTML opening tag containing `offset` in
+// `raw` (a single template quasi with HTML comments already stripped), or null
+// if `offset` is outside any opening tag (e.g. in text content or a closing
+// tag).
+//
+// `prevOpenTag` carries state from the end of the previous quasi so that
+// opening tags spanning `${...}` interpolations retain their `tagName`,
+// `tagId`, and `inQuote` state.
+export function getOpenTagAtOffset(
+    raw: string, offset: number, prevOpenTag: OpenTagInfo|null): OpenTagInfo|
+    null {
+  let tagName = prevOpenTag ? prevOpenTag.tagName : '';
+  let inheritedTagId = prevOpenTag ? prevOpenTag.tagId : '';
+  let inQuote = prevOpenTag ? prevOpenTag.inQuote : false;
+  let tagStartIndex = prevOpenTag ? 0 : -1;
+
+  // Walk up to `offset`, toggling `inQuote` on `"` and resetting when an
+  // unquoted `>` closes the current opening tag.
+  for (let i = 0; i < offset; i++) {
+    const ch = raw[i]!;
+    if (tagName !== '') {
+      if (ch === '"') {
+        inQuote = !inQuote;
+      } else if (!inQuote && ch === '>') {
+        tagName = '';
+        inheritedTagId = '';
+        tagStartIndex = -1;
+      }
+    } else if (ch === '<') {
+      const match = OPEN_TAG_START_REGEX.exec(raw.slice(i));
+      if (match) {
+        tagName = match[1]!;
+        inQuote = false;
+        tagStartIndex = i;
+        i += match[0].length - 1;
+      }
+    }
+  }
+
+  if (tagName === '') {
+    return null;
+  }
+
+  // Scan forward to the closing `>` of this opening tag so `id="..."` is found
+  // even when it appears after `offset` in the same quasi.
+  let scanInQuote = inQuote;
+  let tagEndIndex = raw.length;
+  for (let i = offset; i < raw.length; i++) {
+    const ch = raw[i]!;
+    if (ch === '"') {
+      scanInQuote = !scanInQuote;
+    } else if (!scanInQuote && ch === '>') {
+      tagEndIndex = i;
+      break;
+    }
+  }
+
+  const fullTagChunk = raw.slice(tagStartIndex, tagEndIndex);
+  const idMatch = ID_ATTRIBUTE_REGEX.exec(fullTagChunk);
+  return {
+    tagName,
+    tagId: idMatch ? idMatch[1]! : inheritedTagId,
+    inQuote,
+  };
+}
+
 export const THIS_MEMBER_EXPRESSION_QUERY = esquery.parse(
     'MemberExpression[object.type="ThisExpression"], ' +
     'MemberExpression[object.type="Identifier"][object.name="this"]');

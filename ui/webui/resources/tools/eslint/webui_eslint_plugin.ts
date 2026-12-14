@@ -15,6 +15,7 @@ import {litUseFireHelper} from './lit_use_fire_helper.js';
 import {noAssertEqualsBoolean} from './no_assert_equals_boolean.js';
 import {noMixedTypeAndValueImports} from './no_mixed_type_and_value_imports.js';
 import {noReExports} from './no_re_exports.js';
+import {noUnsafeI18nHtml} from './no_unsafe_i18n_html.js';
 import {polymerPropertyClassMemberRule} from './polymer_property_class_member.js';
 import {polymerPropertyDeclareRule} from './polymer_property_declare.js';
 import {useAssertNotReachedCase} from './use_assert_not_reached_case.js';
@@ -35,6 +36,7 @@ const rules = {
   'no-assert-equals-boolean': noAssertEqualsBoolean,
   'no-mixed-type-and-value-imports': noMixedTypeAndValueImports,
   'no-re-exports': noReExports,
+  'no-unsafe-i18n-html': noUnsafeI18nHtml,
   'polymer-property-class-member': polymerPropertyClassMemberRule,
   'polymer-property-declare': polymerPropertyDeclareRule,
   'use-assert-not-reached-case': useAssertNotReachedCase,
