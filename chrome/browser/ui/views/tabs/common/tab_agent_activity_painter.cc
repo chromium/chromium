@@ -17,8 +17,13 @@
 #include "cc/paint/paint_flags.h"
 #include "cc/paint/paint_shader.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
+#include "chrome/browser/ui/layout_constants.h"
+#include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
+#include "chrome/browser/ui/tabs/tab_style.h"
 #include "chrome/browser/ui/views/tabs/common/tab_agent_activity_shader.h"
+#include "chrome/browser/ui/views/tabs/shared/tab_strip_types.h"
+#include "chrome/browser/ui/views/tabs/tab_style_views.h"
 #include "content/public/browser/gpu_data_manager.h"
 #include "third_party/skia/include/core/SkClipOp.h"
 #include "third_party/skia/include/core/SkColor.h"
@@ -35,11 +40,14 @@
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/color_palette.h"
 #include "ui/gfx/color_utils.h"
+#include "ui/gfx/favicon_size.h"
 #include "ui/gfx/geometry/insets_f.h"
 #include "ui/gfx/geometry/rect_f.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/gfx/geometry/skia_conversions.h"
 #include "ui/gfx/scoped_canvas.h"
 #include "ui/views/view.h"
+#include "ui/views/view_observer.h"
 #include "ui/views/widget/widget.h"
 
 namespace {
@@ -74,6 +82,122 @@ SkColor GetPreferredColor(const ui::ColorProvider* color_provider,
                                          : color_provider->GetColor(fallback);
 }
 
+struct HorizontalAgentActivityGeometry {
+  float tab_width = 0.0f;
+  float extension = 0.0f;
+  float top_padding = 0.0f;
+  float paint_bottom = 0.0f;
+  float pill_height = 0.0f;
+  float separator_overlap = 0.0f;
+  float radius = 0.0f;
+  bool is_left_split = false;
+  bool is_right_split = false;
+  bool active = false;
+  bool is_closing = false;
+};
+
+TabAgentActivityPaintParams BuildVerticalPaintParams(
+    const TabStyleViews& tab_styling) {
+  const TabStyleViewDelegate* delegate = tab_styling.delegate();
+  const views::View* view = delegate->GetView();
+  TabAgentActivityPaintParams params;
+  if (delegate->IsPinned() && delegate->IsSplit()) {
+    params.paint_bounds = gfx::RectF(view->GetContentsBounds());
+    params.shape_rect = params.paint_bounds;
+    params.shape_radii = gfx::RoundedCornersF(std::max(
+        0.0f, static_cast<float>(
+                  GetLayoutConstant(LayoutConstant::kVerticalTabCornerRadius)) -
+                  view->GetInsets().top() * 0.5f));
+  } else {
+    params.paint_bounds = gfx::RectF(view->GetLocalBounds());
+    params.shape_rect = params.paint_bounds;
+    const float corner_radius = static_cast<float>(
+        GetLayoutConstant(LayoutConstant::kVerticalTabCornerRadius) +
+        (delegate->IsSplit() ? view->GetInsets().height() : 0));
+    params.shape_radii = gfx::RoundedCornersF(corner_radius);
+  }
+  params.mode = TabAgentActivityPaintParams::RenderMode::kInnerRim;
+  return params;
+}
+
+TabAgentActivityPaintParams BuildPinnedPillPaintParams(
+    const HorizontalAgentActivityGeometry& geom) {
+  const float left = geom.extension;
+  const float right = geom.tab_width - geom.extension;
+  const float paint_left =
+      geom.is_right_split ? (geom.extension - geom.separator_overlap * 0.5f)
+                          : std::max(0.0f, left - geom.separator_overlap);
+  const float paint_right =
+      geom.is_left_split
+          ? (geom.tab_width - geom.extension + geom.separator_overlap * 0.5f)
+          : std::min(geom.tab_width, right + geom.separator_overlap);
+  return {
+      .paint_bounds =
+          gfx::RectF(paint_left, 0.0f, std::max(0.0f, paint_right - paint_left),
+                     geom.paint_bottom),
+      .shape_rect =
+          gfx::RectF(left, geom.top_padding, std::max(0.0f, right - left),
+                     std::max(0.0f, geom.pill_height)),
+      .shape_radii = gfx::RoundedCornersF(geom.radius),
+      .mode = TabAgentActivityPaintParams::RenderMode::kOuterGlow,
+      .fade_left_edge = true,
+      .fade_right_edge = true,
+  };
+}
+
+TabAgentActivityPaintParams BuildStandardHorizontalPaintParams(
+    const HorizontalAgentActivityGeometry& geom) {
+  float left = geom.extension;
+  float right = geom.tab_width - geom.extension;
+  const bool limited_tab_space =
+      !geom.active && !geom.is_closing && (right - left) < gfx::kFaviconSize;
+  if (limited_tab_space || geom.is_right_split) {
+    left -= geom.separator_overlap * 0.5f;
+  }
+  if (limited_tab_space || geom.is_left_split) {
+    right += geom.separator_overlap * 0.5f;
+  }
+
+  // Hard-clip split seams and touching narrow tabs at the pill boundary; clamp
+  // other horizontal bounds to `separator_overlap` (6 DIP) outside `shape_rect`
+  // so glow fades to zero at the neighbor's pill edge.
+  const bool clip_left_seam = geom.is_right_split || limited_tab_space;
+  const bool clip_right_seam = geom.is_left_split || limited_tab_space;
+  const float paint_left =
+      clip_left_seam ? left : std::max(0.0f, left - geom.separator_overlap);
+  const float paint_right =
+      clip_right_seam
+          ? right
+          : std::min(geom.tab_width, right + geom.separator_overlap);
+
+  // Overhang clipped edges past `paint_bounds` to avoid AA vertical seams.
+  constexpr float kSeamOverhangDip = 2.0f;
+  const float shape_left = clip_left_seam ? (left - kSeamOverhangDip) : left;
+  const float shape_right =
+      clip_right_seam ? (right + kSeamOverhangDip) : right;
+  const float shape_height =
+      std::max(0.0f, geom.active ? (geom.paint_bottom - geom.top_padding)
+                                 : geom.pill_height);
+  const float tl_radius = geom.is_right_split ? 0.0f : geom.radius;
+  const float tr_radius = geom.is_left_split ? 0.0f : geom.radius;
+
+  return {
+      .paint_bounds =
+          gfx::RectF(paint_left, 0.0f, std::max(0.0f, paint_right - paint_left),
+                     geom.paint_bottom),
+      .shape_rect =
+          gfx::RectF(shape_left, geom.top_padding,
+                     std::max(0.0f, shape_right - shape_left), shape_height),
+      .shape_radii =
+          geom.active ? gfx::RoundedCornersF(tl_radius, tr_radius, 0.0f, 0.0f)
+                      : gfx::RoundedCornersF(tl_radius, tr_radius, tr_radius,
+                                             tl_radius),
+      .mode = TabAgentActivityPaintParams::RenderMode::kOuterGlow,
+      .fade_left_edge = !clip_left_seam,
+      .fade_right_edge = !clip_right_seam,
+  };
+}
+
 }  // namespace
 
 TabAgentActivityPainter::TabAgentActivityPainter(
@@ -89,6 +213,7 @@ TabAgentActivityPainter::TabAgentActivityPainter(
   has_hardware_acceleration_ =
       gpu_data_manager->IsGpuRasterizationForUIEnabled();
   gpu_data_manager_observation_.Observe(gpu_data_manager);
+  host_view_observation_.Observe(&host_view_.get());
   palette_ = ResolvePalette(host_view_->GetColorProvider());
 }
 
@@ -124,7 +249,7 @@ void TabAgentActivityPainter::SetState(tabs::AgentActivityState state) {
   fade_start_opacity_ = opacity_;
   fade_start_time_ = base::TimeTicks();
 
-  if (NeedsAnimation()) {
+  if (NeedsAnimation(IsHostVisible())) {
     StartObservingCompositor();
     if (!compositor_observation_.IsObserving()) {
       if (state == tabs::AgentActivityState::kNone) {
@@ -146,27 +271,6 @@ void TabAgentActivityPainter::StopImmediately() {
   animation_start_time_ = base::TimeTicks();
   elapsed_seconds_ = 0.0f;
   StopObservingCompositor();
-}
-
-void TabAgentActivityPainter::OnAddedToWidget() {
-  palette_ = ResolvePalette(host_view_->GetColorProvider());
-  SyncAnimationState();
-}
-
-void TabAgentActivityPainter::OnRemovedFromWidget() {
-  StopObservingCompositor();
-  if (target_state_ == tabs::AgentActivityState::kNone && IsShowing()) {
-    FinalizeFadeOut(/*notify=*/true);
-  }
-}
-
-void TabAgentActivityPainter::OnVisibilityChanged() {
-  SyncAnimationState();
-}
-
-void TabAgentActivityPainter::OnThemeChanged() {
-  palette_ = ResolvePalette(host_view_->GetColorProvider());
-  SyncAnimationState();
 }
 
 bool TabAgentActivityPainter::IsShowing() const {
@@ -237,6 +341,58 @@ TabAgentActivityPalette TabAgentActivityPainter::ResolvePalette(
   return palette;
 }
 
+// static
+TabAgentActivityPaintParams TabAgentActivityPainter::BuildPaintParams(
+    const TabStyleViews& tab_styling,
+    TabStripOrientation orientation) {
+  if (orientation == TabStripOrientation::kVertical) {
+    return BuildVerticalPaintParams(tab_styling);
+  }
+
+  const TabStyle* style = tab_styling.tab_style();
+  const TabStyleViewDelegate* delegate = tab_styling.delegate();
+  const views::View* view = delegate->GetView();
+  const float tab_width = static_cast<float>(view->width());
+  const float top_padding =
+      static_cast<float>(GetLayoutConstant(LayoutConstant::kTabStripPadding));
+  const float toolbar_overlap = static_cast<float>(
+      GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap));
+  const float ideal_radius = static_cast<float>(style->GetTopCornerRadius());
+  bool is_left_split = delegate->IsSplit() && delegate->IsLeftSplitTab();
+  bool is_right_split = delegate->IsSplit() && delegate->IsRightSplitTab();
+  if (is_left_split && is_right_split) {
+    // Guard transient single-child SplitTabView teardown frames.
+    is_left_split = false;
+    is_right_split = false;
+  }
+
+  const HorizontalAgentActivityGeometry geom = {
+      .tab_width = tab_width,
+      .extension = static_cast<float>(style->GetBottomCornerRadius()),
+      .top_padding = top_padding,
+      .paint_bottom =
+          std::max(0.0f, static_cast<float>(view->height()) - toolbar_overlap),
+      .pill_height =
+          static_cast<float>(GetLayoutConstant(LayoutConstant::kTabHeight)) -
+          top_padding - toolbar_overlap,
+      .separator_overlap =
+          static_cast<float>(style->GetSeparatorMargins().width() +
+                             style->GetSeparatorSize().width()),
+      .radius = std::clamp((tab_width - 2.0f * ideal_radius) / 3.0f, 0.0f,
+                           ideal_radius),
+      .is_left_split = is_left_split,
+      .is_right_split = is_right_split,
+      .active = delegate->IsActive(),
+      .is_closing = delegate->IsClosing(),
+  };
+
+  if (delegate->IsPinned() && !delegate->IsActive() &&
+      tabs::IsNewHorizontalPinnedTabStylingEnabled()) {
+    return BuildPinnedPillPaintParams(geom);
+  }
+  return BuildStandardHorizontalPaintParams(geom);
+}
+
 void TabAgentActivityPainter::Paint(
     gfx::Canvas* canvas,
     const TabAgentActivityPaintParams& params) const {
@@ -303,7 +459,7 @@ void TabAgentActivityPainter::OnAnimationStep(base::TimeTicks timestamp) {
     FinalizeFadeOut(/*notify=*/true);
     return;
   }
-  if (!NeedsAnimation()) {
+  if (!NeedsAnimation(IsHostVisible())) {
     StopObservingCompositor();
   }
 
@@ -331,6 +487,40 @@ void TabAgentActivityPainter::OnGpuInfoUpdate() {
   SyncAnimationState();
 }
 
+void TabAgentActivityPainter::OnViewAddedToWidget(views::View* observed_view) {
+  palette_ = ResolvePalette(host_view_->GetColorProvider());
+  SyncAnimationState();
+}
+
+void TabAgentActivityPainter::OnViewRemovedFromWidget(
+    views::View* observed_view) {
+  StopObservingCompositor();
+  if (target_state_ == tabs::AgentActivityState::kNone && IsShowing()) {
+    FinalizeFadeOut(/*notify=*/true);
+  }
+}
+
+void TabAgentActivityPainter::OnViewVisibilityChanged(
+    views::View* observed_view,
+    views::View* starting_view,
+    bool visible) {
+  // When `starting_view` is null, the widget's visibility is changing and
+  // `Widget::IsVisible()` may not reflect `visible` yet.
+  const bool host_visible =
+      starting_view ? IsHostVisible() : (visible && host_view_->IsDrawn());
+  SyncAnimationStateForVisibility(host_visible);
+}
+
+void TabAgentActivityPainter::OnViewThemeChanged(views::View* observed_view) {
+  palette_ = ResolvePalette(host_view_->GetColorProvider());
+  SyncAnimationState();
+}
+
+void TabAgentActivityPainter::OnViewIsDeleting(views::View* observed_view) {
+  StopObservingCompositor();
+  host_view_observation_.Reset();
+}
+
 void TabAgentActivityPainter::SetHardwareAccelerationForTesting(bool enabled) {
   if (has_hardware_acceleration_ == enabled) {
     return;
@@ -344,8 +534,8 @@ bool TabAgentActivityPainter::IsHostVisible() const {
   return widget && widget->IsVisible() && host_view_->IsDrawn();
 }
 
-bool TabAgentActivityPainter::NeedsAnimation() const {
-  if (gfx::Animation::PrefersReducedMotion() || !IsHostVisible()) {
+bool TabAgentActivityPainter::NeedsAnimation(bool host_visible) const {
+  if (gfx::Animation::PrefersReducedMotion() || !host_visible) {
     return false;
   }
   const float target_opacity =
@@ -360,7 +550,12 @@ bool TabAgentActivityPainter::NeedsAnimation() const {
 }
 
 void TabAgentActivityPainter::SyncAnimationState() {
-  if (!IsHostVisible()) {
+  SyncAnimationStateForVisibility(IsHostVisible());
+}
+
+void TabAgentActivityPainter::SyncAnimationStateForVisibility(
+    bool host_visible) {
+  if (!host_visible) {
     StopObservingCompositor();
     if (target_state_ == tabs::AgentActivityState::kNone && IsShowing()) {
       FinalizeFadeOut(/*notify=*/true);
@@ -381,7 +576,7 @@ void TabAgentActivityPainter::SyncAnimationState() {
     return;
   }
 
-  if (NeedsAnimation()) {
+  if (NeedsAnimation(host_visible)) {
     const float target_opacity =
         target_state_ == tabs::AgentActivityState::kNone ? 0.0f : 1.0f;
     if (opacity_ != target_opacity && !compositor_observation_.IsObserving()) {

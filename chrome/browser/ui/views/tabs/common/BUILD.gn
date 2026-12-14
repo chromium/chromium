@@ -4,6 +4,7 @@
 
 import("//build/config/ui.gni")
 import("//chrome/common/features.gni")
+import("//extensions/buildflags/buildflags.gni")
 
 source_set("common") {
   sources = [
@@ -251,11 +252,17 @@ source_set("browser_tests") {
     "//chrome/test/base:ui_test_utils",
     "//components/ukm:test_support",
     "//content/test:test_support",
+    "//extensions/buildflags",
     "//net:test_support",
     "//testing/gmock",
     "//ui/events:test_support",
+    "//ui/gfx:test_support",
     "//ui/views:test_support",
   ]
+
+  if (enable_extensions_core) {
+    deps += [ "//chrome/browser/agents" ]
+  }
 
   if (use_ozone) {
     deps += [ "//ui/ozone" ]

@@ -35,6 +35,7 @@
 
 class GlowHoverController;
 class SplitTabView;
+class TabAgentActivityPainter;
 class TabCloseButton;
 class TabCollectionNode;
 class TabIcon;
@@ -114,6 +115,7 @@ class TabView : public views::View,
   bool IsClosing() const { return !collection_node_; }
   bool split() const { return split_; }
   bool pinned() const { return pinned_; }
+  bool HasAgentActivityEffect() const;
   tabs::TabInterface* GetTabInterface();
   const tabs::TabInterface* GetTabInterface() const;
 
@@ -223,6 +225,10 @@ class TabView : public views::View,
   void UpdateLayerRoundedCorners();
 
   void UpdateZOrder();
+  void UpdateAgentActivityEffect();
+  void OnAgentActivityFadeOutComplete();
+  void SchedulePaintForAgentActivity();
+  void PaintAgentActivityEffect(gfx::Canvas* canvas) const;
 
   TabView::LayoutManager* layout_manager();
 
@@ -236,6 +242,7 @@ class TabView : public views::View,
   const raw_ptr<AlertIndicatorButton> alert_indicator_;
   const raw_ptr<TabCloseButton> close_button_;
   raw_ptr<glic::TabUnderlineView> glic_tab_underline_view_ = nullptr;
+  std::unique_ptr<TabAgentActivityPainter> agent_activity_painter_;
 
   base::CallbackListSubscription node_destroyed_subscription_;
   base::CallbackListSubscription tab_state_changed_subscription_;

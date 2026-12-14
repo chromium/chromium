@@ -25,10 +25,11 @@ class TabCollectionZOrderManager : public views::View {
     kGroupHighlight = -1,  // Group drag highlight pill
 
     // --- Propagating Levels (bubbles up to parent containers) ---
-    kDefault = 0,   // Inactive tabs, regular group headers
-    kHovered = 1,   // Hovered tab
-    kSelected = 2,  // Selected tab
-    kActive = 3,    // Active tab
+    kDefault = 0,        // Inactive tabs, regular group headers
+    kAgentActivity = 1,  // Inactive tab with active agent activity effect
+    kHovered = 2,        // Hovered tab
+    kSelected = 3,       // Selected tab
+    kActive = 4,         // Active tab
     kMaxTabLevel = kActive,
 
     // --- Container-Local Levels (Does not bubble up) ---

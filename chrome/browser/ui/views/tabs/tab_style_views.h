@@ -77,6 +77,7 @@ class TabStyleViewDelegate {
   virtual BrowserWindowInterface* GetBrowserWindowInterface() const = 0;
   virtual bool IsGlassFrame() const = 0;
   virtual bool IsPinned() const = 0;
+  virtual bool HasAgentActivityEffect() const = 0;
   virtual bool ShouldPaintTabBackgroundColor() const = 0;
   virtual int GetStrokeThickness() const = 0;
 

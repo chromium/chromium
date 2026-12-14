@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/views/tabs/common/tab_view.h"
 
+#include <algorithm>
 #include <optional>
 #include <string>
 
@@ -37,6 +38,7 @@
 #include "chrome/browser/ui/views/frame/browser_frame_view.h"
 #include "chrome/browser/ui/views/frame/themed_background.h"
 #include "chrome/browser/ui/views/tabs/common/split_tab_view.h"
+#include "chrome/browser/ui/views/tabs/common/tab_agent_activity_painter.h"
 #include "chrome/browser/ui/views/tabs/common/tab_collection_node.h"
 #include "chrome/browser/ui/views/tabs/common/tab_collection_z_order_manager.h"
 #include "chrome/browser/ui/views/tabs/common/tab_drag_handler.h"
@@ -276,6 +278,10 @@ class TabStyleViewDelegateImpl : public TabStyleViewDelegate {
   bool IsGlassFrame() const override { return controller_->IsGlassFrame(); }
 
   bool IsPinned() const override { return tab_view_->pinned_; }
+
+  bool HasAgentActivityEffect() const override {
+    return tab_view_->HasAgentActivityEffect();
+  }
 
   bool ShouldPaintTabBackgroundColor() const override {
     return tab_view_->should_fill_background_tab_color_;
@@ -856,14 +862,28 @@ void TabView::PaintChildren(const views::PaintInfo& info) {
 }
 
 void TabView::OnPaint(gfx::Canvas* canvas) {
-  // Split pinned tabs have a merged background that is rendered in
-  // `SplitTabView`.
-  if (orientation_ == TabStripOrientation::kVertical && pinned_ && split_) {
+  if (orientation_ == TabStripOrientation::kHorizontal) {
+    if (HasAgentActivityEffect()) {
+      PaintAgentActivityEffect(canvas);
+    }
+    tab_styling()->PaintTab(canvas);
+    views::View::OnPaint(canvas);
+    return;
+  }
+
+  // Split pinned vertical tabs have a merged background rendered in
+  // `SplitTabView`, so only paint the inner agent activity rim on this view.
+  if (pinned_ && split_) {
+    if (HasAgentActivityEffect()) {
+      PaintAgentActivityEffect(canvas);
+    }
     return;
   }
 
   tab_styling()->PaintTab(canvas);
-
+  if (HasAgentActivityEffect()) {
+    PaintAgentActivityEffect(canvas);
+  }
   views::View::OnPaint(canvas);
 }
 
@@ -1094,6 +1114,18 @@ void TabView::ResetCollectionNode() {
   collapsed_state_changed_subscription_ = base::CallbackListSubscription();
   node_destroyed_subscription_ = base::CallbackListSubscription();
 
+  // Stop any running agent activity effect before clearing `collection_node_`
+  // so adjacent horizontal separators repaint across container boundaries.
+  // Keep `tab_data_.agent_activity_state` intact so close-button visibility
+  // does not flash back during the close shrink animation.
+  if (agent_activity_painter_) {
+    const bool was_showing = agent_activity_painter_->IsShowing();
+    agent_activity_painter_->StopImmediately();
+    if (was_showing) {
+      SchedulePaintForAgentActivity();
+    }
+  }
+
   collection_node_ = nullptr;
 
   if (hover_card_controller && hover_card_controller->target_tab() == this) {
@@ -1183,6 +1215,8 @@ void TabView::UpdateZOrder() {
     target_z = ZOrderLevel::kSelected;
   } else if (IsHovering() || HasFocus()) {
     target_z = ZOrderLevel::kHovered;
+  } else if (HasAgentActivityEffect()) {
+    target_z = ZOrderLevel::kAgentActivity;
   }
 
   if (GetProperty(kTabZOrderKey) != target_z) {
@@ -1244,6 +1278,13 @@ void TabView::UpdateTabData(const tabs::TabData& data) {
                       tab_data_.needs_attention);
   UpdateTitle(tab_data_.title, tab_data_.should_render_loading_title);
   alert_indicator_->TransitionToAlertState(tab_data_.alert_state);
+  if (!active_ && !pinned_ &&
+      (old_data.agent_activity_state == tabs::AgentActivityState::kWorking) !=
+          (tab_data_.agent_activity_state ==
+           tabs::AgentActivityState::kWorking)) {
+    InvalidateLayout();
+  }
+  UpdateAgentActivityEffect();
   SetHoverCardDataFrom(tab_data_);
   if (old_data != tab_data_) {
     UpdateHoverCardForTabDataChanged();
@@ -1486,6 +1527,77 @@ TabView::GetFreezingVote(FreezingVoteReason reason) {
       return focus_mode_freezing_vote_;
   }
   NOTREACHED();
+}
+
+bool TabView::HasAgentActivityEffect() const {
+  return agent_activity_painter_ && agent_activity_painter_->IsShowing();
+}
+
+void TabView::UpdateAgentActivityEffect() {
+  tabs::AgentActivityState effective_state = tab_data_.agent_activity_state;
+  // On active horizontal tabs, the bottom outer glow is clipped at the toolbar
+  // edge, so suppress viewing animation until the tab becomes inactive.
+  if (orientation_ == TabStripOrientation::kHorizontal && active_ &&
+      effective_state == tabs::AgentActivityState::kViewing) {
+    effective_state = tabs::AgentActivityState::kNone;
+  }
+  const tabs::AgentActivityState previous_state =
+      agent_activity_painter_ ? agent_activity_painter_->target_state()
+                              : tabs::AgentActivityState::kNone;
+  if (previous_state == effective_state) {
+    return;
+  }
+  if (!agent_activity_painter_) {
+    agent_activity_painter_ = std::make_unique<TabAgentActivityPainter>(
+        this, base::BindRepeating(&TabView::OnAgentActivityFadeOutComplete,
+                                  base::Unretained(this)));
+  }
+  agent_activity_painter_->SetState(effective_state);
+  UpdateZOrder();
+  SchedulePaintForAgentActivity();
+}
+
+void TabView::OnAgentActivityFadeOutComplete() {
+  UpdateZOrder();
+  SchedulePaintForAgentActivity();
+}
+
+void TabView::SchedulePaintForAgentActivity() {
+  SchedulePaint();
+  if (orientation_ != TabStripOrientation::kHorizontal) {
+    return;
+  }
+  // Repaint the leading adjacent tab across container boundaries (e.g., when
+  // this tab starts a SplitTabView or TabGroupView) so its trailing separator
+  // updates immediately alongside `HasVisibleBackground()`.
+  if (collection_node_ && collection_node_->GetController()) {
+    if (const tabs::TabInterface* tab = GetTabInterface()) {
+      if (const TabCollectionNode* leading_node =
+              collection_node_->GetController()->GetAdjacentTab(
+                  tab, /*leading=*/true)) {
+        if (views::View* leading_view = leading_node->view()) {
+          leading_view->SchedulePaint();
+          for (views::View* ancestor = leading_view->parent(); ancestor;
+               ancestor = ancestor->parent()) {
+            if (auto* group_view = views::AsViewClass<TabGroupView>(ancestor)) {
+              group_view->SchedulePaintSeparators();
+              break;
+            }
+          }
+        }
+      }
+    }
+  }
+  if (parent()) {
+    parent()->SchedulePaint();
+  }
+}
+
+void TabView::PaintAgentActivityEffect(gfx::Canvas* canvas) const {
+  CHECK(agent_activity_painter_);
+  agent_activity_painter_->Paint(
+      canvas,
+      TabAgentActivityPainter::BuildPaintParams(*tab_styling(), orientation_));
 }
 
 TabView::LayoutManager* TabView::layout_manager() {

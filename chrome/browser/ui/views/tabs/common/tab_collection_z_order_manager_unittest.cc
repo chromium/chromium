@@ -77,14 +77,17 @@ TEST_F(TabCollectionZOrderManagerTest, SortedByZOrderLevel) {
       container.AddChildView(CreateChild(ZOrderLevel::kGroupUnderline));
   views::View* highlight_child =
       container.AddChildView(CreateChild(ZOrderLevel::kGroupHighlight));
+  views::View* agent_activity_child =
+      container.AddChildView(CreateChild(ZOrderLevel::kAgentActivity));
   views::View* hovered_child =
       container.AddChildView(CreateChild(ZOrderLevel::kHovered));
   views::View* selected_child =
       container.AddChildView(CreateChild(ZOrderLevel::kSelected));
 
   EXPECT_THAT(container.GetChildrenInZOrder(),
-              ElementsAre(highlight_child, default_child, hovered_child,
-                          selected_child, active_child, underline_child));
+              ElementsAre(highlight_child, default_child, agent_activity_child,
+                          hovered_child, selected_child, active_child,
+                          underline_child));
 }
 
 TEST_F(TabCollectionZOrderManagerTest, StableSortPreservesRelativeOrder) {
@@ -168,6 +171,8 @@ TEST_F(TabCollectionZOrderManagerTest,
   TestZOrderContainer container;
   EXPECT_TRUE(
       TabCollectionZOrderManager::ShouldPropagateZOrder(ZOrderLevel::kDefault));
+  EXPECT_TRUE(TabCollectionZOrderManager::ShouldPropagateZOrder(
+      ZOrderLevel::kAgentActivity));
   EXPECT_TRUE(
       TabCollectionZOrderManager::ShouldPropagateZOrder(ZOrderLevel::kHovered));
   EXPECT_TRUE(TabCollectionZOrderManager::ShouldPropagateZOrder(

@@ -75,6 +75,7 @@ class FakeTabStyleViewDelegate : public TabStyleViewDelegate {
   }
   bool IsGlassFrame() const override { return false; }
   bool IsPinned() const override { return pinned_; }
+  bool HasAgentActivityEffect() const override { return false; }
   bool ShouldPaintTabBackgroundColor() const override { return true; }
   int GetStrokeThickness() const override { return 0; }
   GlowHoverController* GetHoverControllerForTesting() override {

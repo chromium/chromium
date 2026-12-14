@@ -102,7 +102,6 @@ class TabAgentActivityPainterTest : public views::ViewsTestBase {
 
     painter_ = std::make_unique<TabAgentActivityPainter>(
         host_, base::BindLambdaForTesting([this]() { ++fade_out_count_; }));
-    painter_->OnAddedToWidget();
     painter_->SetHardwareAccelerationForTesting(true);
     now_ = base::TimeTicks::Now();
   }
@@ -251,12 +250,10 @@ TEST_F(TabAgentActivityPainterTest, VisibilityReparentingAndTeardown) {
   // Setting state while hidden snaps opacity to 1.0f without flashing back to
   // 0.0f on the first animation step after becoming visible again.
   host_->SetVisible(false);
-  painter_->OnVisibilityChanged();
   painter_->SetState(tabs::AgentActivityState::kWorking);
   EXPECT_FLOAT_EQ(painter_->opacity(), 1.0f);
   EXPECT_FALSE(IsObservingCompositor());
   host_->SetVisible(true);
-  painter_->OnVisibilityChanged();
   EXPECT_TRUE(IsObservingCompositor());
   Step(0);
   EXPECT_FLOAT_EQ(painter_->opacity(), 1.0f);
@@ -264,10 +261,8 @@ TEST_F(TabAgentActivityPainterTest, VisibilityReparentingAndTeardown) {
   // Hiding the widget detaches the compositor even while IsDrawn() stays true;
   // showing again resumes at opacity 1.0f.
   widget_->Hide();
-  painter_->OnVisibilityChanged();
   EXPECT_FALSE(IsObservingCompositor());
   widget_->Show();
-  painter_->OnVisibilityChanged();
   EXPECT_TRUE(IsObservingCompositor());
   EXPECT_FLOAT_EQ(painter_->opacity(), 1.0f);
 
@@ -277,25 +272,23 @@ TEST_F(TabAgentActivityPainterTest, VisibilityReparentingAndTeardown) {
   Step(100);
   EXPECT_GT(painter_->opacity(), 0.0f);
   widget_->Hide();
-  painter_->OnVisibilityChanged();
   EXPECT_FALSE(painter_->IsShowing());
   EXPECT_FALSE(IsObservingCompositor());
   EXPECT_EQ(fade_out_count_, 1);
 
-  // OnRemovedFromWidget() mid-fade-out finalizes fade-out cleanly.
+  // OnViewRemovedFromWidget() mid-fade-out finalizes fade-out cleanly.
   widget_->Show();
-  painter_->OnVisibilityChanged();
   FadeInToSteadyState(tabs::AgentActivityState::kWorking);
   painter_->SetState(tabs::AgentActivityState::kNone);
   EXPECT_TRUE(painter_->IsShowing());
-  painter_->OnRemovedFromWidget();
+  painter_->OnViewRemovedFromWidget(host_);
   EXPECT_FALSE(painter_->IsShowing());
   EXPECT_FALSE(IsObservingCompositor());
   EXPECT_FLOAT_EQ(painter_->opacity(), 0.0f);
   EXPECT_EQ(fade_out_count_, 2);
 
   // OnCompositingShuttingDown() mid-fade-out finalizes fade-out cleanly.
-  painter_->OnAddedToWidget();
+  painter_->OnViewAddedToWidget(host_);
   FadeInToSteadyState(tabs::AgentActivityState::kWorking);
   painter_->SetState(tabs::AgentActivityState::kNone);
   EXPECT_TRUE(IsObservingCompositor());
@@ -305,7 +298,7 @@ TEST_F(TabAgentActivityPainterTest, VisibilityReparentingAndTeardown) {
   EXPECT_EQ(fade_out_count_, 3);
 
   // StopImmediately clears showing state without firing on_fade_out_complete_.
-  painter_->OnAddedToWidget();
+  painter_->OnViewAddedToWidget(host_);
   painter_->SetState(tabs::AgentActivityState::kWorking);
   EXPECT_TRUE(IsObservingCompositor());
   painter_->StopImmediately();
@@ -314,8 +307,8 @@ TEST_F(TabAgentActivityPainterTest, VisibilityReparentingAndTeardown) {
   EXPECT_FALSE(IsObservingCompositor());
   EXPECT_EQ(fade_out_count_, 3);
 
-  // Pre-widget SetState() followed by OnAddedToWidget() attaches cleanly, and
-  // destroying the painter while observing the compositor detaches safely.
+  // Pre-widget SetState() followed by adding to a widget attaches via
+  // ViewObserver, and destroying the painter while observing detaches safely.
   {
     auto child_owner = std::make_unique<views::View>();
     views::View* child = child_owner.get();
@@ -326,7 +319,6 @@ TEST_F(TabAgentActivityPainterTest, VisibilityReparentingAndTeardown) {
     EXPECT_FALSE(IsObservingCompositor(&pre_widget_painter));
 
     host_->AddChildView(std::move(child_owner));
-    pre_widget_painter.OnAddedToWidget();
     EXPECT_TRUE(IsObservingCompositor(&pre_widget_painter));
     // Let pre_widget_painter destruct while actively observing the compositor.
   }
@@ -342,7 +334,6 @@ TEST_F(TabAgentActivityPainterTest, VisibilityReparentingAndTeardown) {
           destroyed_in_callback = true;
           self_destroying.reset();
         }));
-    self_destroying->OnAddedToWidget();
     self_destroying->SetHardwareAccelerationForTesting(true);
     self_destroying->SetState(tabs::AgentActivityState::kWorking);
     if (via_animation_step) {
@@ -378,7 +369,7 @@ TEST_F(TabAgentActivityPainterTest, ReducedMotionRuntimeTransitions) {
     EXPECT_EQ(fade_out_count_, 1);
   }
 
-  // OFF -> ON mid-fade-in via OnThemeChanged snaps opacity to 1.0f and
+  // OFF -> ON mid-fade-in via OnViewThemeChanged snaps opacity to 1.0f and
   // detaches.
   {
     const ScopedReducedMotion reduced_motion_off(false);
@@ -388,24 +379,24 @@ TEST_F(TabAgentActivityPainterTest, ReducedMotionRuntimeTransitions) {
   }
   {
     const ScopedReducedMotion reduced_motion_on(true);
-    painter_->OnThemeChanged();
+    painter_->OnViewThemeChanged(host_);
     EXPECT_TRUE(painter_->IsShowing());
     EXPECT_FLOAT_EQ(painter_->opacity(), 1.0f);
     EXPECT_FALSE(IsObservingCompositor());
   }
 
   // ON -> OFF resumes compositor; OFF -> ON mid-fade-out finalizes via
-  // OnThemeChanged rather than stranding.
+  // OnViewThemeChanged rather than stranding.
   {
     const ScopedReducedMotion reduced_motion_off(false);
-    painter_->OnThemeChanged();
+    painter_->OnViewThemeChanged(host_);
     EXPECT_TRUE(IsObservingCompositor());
     painter_->SetState(tabs::AgentActivityState::kNone);
     EXPECT_TRUE(painter_->IsShowing());
   }
   {
     const ScopedReducedMotion reduced_motion_on(true);
-    painter_->OnThemeChanged();
+    painter_->OnViewThemeChanged(host_);
     EXPECT_FALSE(painter_->IsShowing());
     EXPECT_FLOAT_EQ(painter_->opacity(), 0.0f);
     EXPECT_FALSE(IsObservingCompositor());

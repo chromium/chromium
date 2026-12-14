@@ -6,6 +6,7 @@
 
 #include "chrome/browser/glic/browser_ui/tab_underline_view.h"
 #include "chrome/browser/ui/layout_constants.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/tabs/common/tab_collection_node.h"
 #include "chrome/browser/ui/views/tabs/common/tab_strip_collection_controller.h"
@@ -316,6 +317,10 @@ TabViewHorizontalLayout::CalculateChildVisibilities(int width,
         !collection_node->GetController()->IsLockedForOnTask();
   }
 #endif  // BUILDFLAG(IS_CHROMEOS)
+  if (!TabView().active_ && TabView().data().agent_activity_state ==
+                                tabs::AgentActivityState::kWorking) {
+    should_show_close_button = false;
+  }
 
   if (TabView().active_) {
     const bool active_tab_declutter_eligible =

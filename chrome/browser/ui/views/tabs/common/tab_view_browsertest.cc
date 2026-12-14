@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/views/tabs/common/tab_view.h"
 
+#include <algorithm>
 #include <string_view>
 
 #include "base/functional/bind.h"
@@ -27,6 +28,7 @@
 #include "chrome/browser/ui/recently_audible_helper.h"
 #include "chrome/browser/ui/tab_ui_helper.h"
 #include "chrome/browser/ui/tabs/alert/tab_alert_controller.h"
+#include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/tab_group_sync_service_initialized_observer.h"
 #include "chrome/browser/ui/tabs/split_tab_metrics.h"
 #include "chrome/browser/ui/tabs/tab_change_type.h"
@@ -45,6 +47,7 @@
 #include "chrome/browser/ui/views/tabs/common/split_tab_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_collection_animating_layout_manager.h"
 #include "chrome/browser/ui/views/tabs/common/tab_collection_node.h"
+#include "chrome/browser/ui/views/tabs/common/tab_collection_z_order_manager.h"
 #include "chrome/browser/ui/views/tabs/common/tab_view_horizontal_layout.h"
 #include "chrome/browser/ui/views/tabs/hovercard/fade_footer_view.h"
 #include "chrome/browser/ui/views/tabs/hovercard/fade_label_view.h"
@@ -56,6 +59,7 @@
 #include "chrome/browser/ui/views/tabs/tab/tab_title.h"
 #include "chrome/browser/ui/views/tabs/tab_style_views.h"
 #include "chrome/browser/ui/views/test/tab_strip_browser_test_mixin.h"
+#include "chrome/common/chrome_features.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/grit/theme_resources.h"
 #include "chrome/test/base/in_process_browser_test.h"
@@ -67,12 +71,16 @@
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "extensions/buildflags/buildflags.h"
 #include "media/base/media_switches.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/base/pointer/touch_ui_controller.h"
+#include "ui/compositor/canvas_painter.h"
 #include "ui/compositor/layer.h"
 #include "ui/compositor/layer_test_api.h"
 #include "ui/events/base_event_utils.h"
@@ -81,14 +89,22 @@
 #include "ui/gfx/color_utils.h"
 #include "ui/gfx/favicon_size.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
+#include "ui/gfx/image/image_unittest_util.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/controls/button/button_controller.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/focus/focus_manager.h"
+#include "ui/views/paint_info.h"
 #include "ui/views/test/mock_activation_controller.h"
 #include "ui/views/widget/widget_utils.h"
 #include "url/gurl.h"
 #include "url/url_constants.h"
+
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+#include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_service.h"
+#include "chrome/browser/agents/agent_service_factory.h"
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 class TestWebContentsObserver : public content::WebContentsObserver {
  public:
@@ -3291,5 +3307,369 @@ IN_PROC_BROWSER_TEST_P(TabViewTest,
   if (base::TimeTicks::IsHighResolution()) {
     histogram_tester.ExpectTotalCount("Tab.Icon.UpdateThrobber.Time.NotCached",
                                       2);
+  }
+}
+
+class TabViewAgentActivityTest : public TabViewTest {
+ public:
+  const std::vector<base::test::FeatureRefAndParams> GetEnabledFeatures()
+      override {
+    std::vector<base::test::FeatureRefAndParams> enabled =
+        TabViewTest::GetEnabledFeatures();
+    enabled.emplace_back(features::kAgents, base::FieldTrialParams{});
+    return enabled;
+  }
+
+ protected:
+  void SetAgentActivityState(TabView* tab, tabs::AgentActivityState state) {
+    tabs::TabData data = tab->data();
+    data.agent_activity_state = state;
+    tab->SetDataForTesting(data);
+  }
+
+  float TrailingSeparatorOpacity(TabView* tab) {
+    return tab->tab_styling()->GetSeparatorOpacitiesForTesting().right;
+  }
+
+  void WaitForContainerAnimations(TabCollectionNode* container) {
+    RunScheduledLayouts();
+    auto* layout_manager = static_cast<TabCollectionAnimatingLayoutManager*>(
+        container->view()->GetLayoutManager());
+    ASSERT_TRUE(base::test::RunUntil(
+        [&]() { return !layout_manager->is_animating(); }));
+  }
+
+  SkBitmap PaintTab(TabView* tab) {
+    // `View::Paint()` offsets by `tab->bounds().origin()`, so size the root
+    // paint canvas to encompass `tab->bounds()` even for non-zero origins
+    // (such as the right half of a vertical SplitTabView).
+    const gfx::Size canvas_size(
+        std::max(tab->width(), tab->bounds().right()),
+        std::max(tab->height(), tab->bounds().bottom()));
+    SkBitmap bitmap;
+    ui::CanvasPainter painter(&bitmap, canvas_size, 1.0f, SK_ColorTRANSPARENT,
+                              /*is_pixel_canvas=*/true);
+    tab->Paint(
+        views::PaintInfo::CreateRootPaintInfo(painter.context(), canvas_size));
+    return bitmap;
+  }
+
+  void ExpectAgentActivityPaintsDelta(TabView* tab,
+                                      tabs::AgentActivityState state) {
+    SetAgentActivityState(tab, tabs::AgentActivityState::kNone);
+    SkBitmap idle = PaintTab(tab);
+    SetAgentActivityState(tab, state);
+    EXPECT_FALSE(gfx::test::AreBitmapsEqual(idle, PaintTab(tab)));
+  }
+};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         TabViewAgentActivityTest,
+                         testing::Values(TabStripOrientation::kVertical,
+                                         TabStripOrientation::kHorizontal),
+                         &TabStripOrientationToString);
+
+IN_PROC_BROWSER_TEST_P(TabViewAgentActivityTest,
+                       ZOrderPrecedenceSeparatorsAndFadeOutLifecycle) {
+  AppendTab();
+  AppendTab();
+  AppendTab();
+  tab_strip_model()->ActivateTabAt(0);
+  WaitForContainerAnimations(unpinned_collection_node());
+  ResetTabHoverStates();
+
+  TabView* leading_idle_tab = GetTabView(1);
+  TabView* target_tab = GetTabView(2);
+  ASSERT_TRUE(leading_idle_tab);
+  ASSERT_TRUE(target_tab);
+  target_tab->GetFocusManager()->ClearFocus();
+
+  // Idle tab has default z-order and visible horizontal separators.
+  EXPECT_EQ(target_tab->GetProperty(kTabZOrderKey),
+            TabCollectionZOrderManager::ZOrderLevel::kDefault);
+  if (GetParam() == TabStripOrientation::kHorizontal) {
+    EXPECT_FLOAT_EQ(TrailingSeparatorOpacity(leading_idle_tab), 1.0f);
+    EXPECT_FLOAT_EQ(TrailingSeparatorOpacity(target_tab), 1.0f);
+  }
+
+  // Active agent activity elevates to kAgentActivity and hides adjacent
+  // horizontal separators; snap opacity to 1.0f via reduced motion so fade-out
+  // runs from full opacity once reduced motion is released.
+  {
+    const gfx::AnimationTestApi::PrefersReducedMotionResetter
+        reduced_motion_on =
+            gfx::AnimationTestApi::SetPrefersReducedMotionForTesting(true);
+    SetAgentActivityState(target_tab, tabs::AgentActivityState::kWorking);
+  }
+  EXPECT_TRUE(target_tab->HasAgentActivityEffect());
+  EXPECT_EQ(target_tab->GetProperty(kTabZOrderKey),
+            TabCollectionZOrderManager::ZOrderLevel::kAgentActivity);
+  if (GetParam() == TabStripOrientation::kHorizontal) {
+    EXPECT_FLOAT_EQ(TrailingSeparatorOpacity(leading_idle_tab), 0.0f);
+    EXPECT_FLOAT_EQ(TrailingSeparatorOpacity(target_tab), 0.0f);
+  }
+
+  // Hovered outranks kAgentActivity, and unhovering falls back to it.
+  target_tab->UpdateHovered(true);
+  EXPECT_EQ(target_tab->GetProperty(kTabZOrderKey),
+            TabCollectionZOrderManager::ZOrderLevel::kHovered);
+  target_tab->UpdateHovered(false);
+  EXPECT_EQ(target_tab->GetProperty(kTabZOrderKey),
+            TabCollectionZOrderManager::ZOrderLevel::kAgentActivity);
+
+  // Mid-fade-out keeps kAgentActivity z-order and hidden separators until
+  // OnAgentActivityFadeOutComplete() fires; finalize deterministically via a
+  // visibility toggle to avoid wall-clock compositor waits.
+  {
+    const gfx::AnimationTestApi::PrefersReducedMotionResetter
+        reduced_motion_off =
+            gfx::AnimationTestApi::SetPrefersReducedMotionForTesting(false);
+    SetAgentActivityState(target_tab, tabs::AgentActivityState::kNone);
+    EXPECT_TRUE(target_tab->HasAgentActivityEffect());
+    EXPECT_EQ(target_tab->GetProperty(kTabZOrderKey),
+              TabCollectionZOrderManager::ZOrderLevel::kAgentActivity);
+    if (GetParam() == TabStripOrientation::kHorizontal) {
+      EXPECT_FLOAT_EQ(TrailingSeparatorOpacity(leading_idle_tab), 0.0f);
+    }
+
+    target_tab->SetVisible(false);
+    target_tab->SetVisible(true);
+    EXPECT_FALSE(target_tab->HasAgentActivityEffect());
+    EXPECT_EQ(target_tab->GetProperty(kTabZOrderKey),
+              TabCollectionZOrderManager::ZOrderLevel::kDefault);
+    if (GetParam() == TabStripOrientation::kHorizontal) {
+      EXPECT_FLOAT_EQ(TrailingSeparatorOpacity(leading_idle_tab), 1.0f);
+      EXPECT_FLOAT_EQ(TrailingSeparatorOpacity(target_tab), 1.0f);
+    }
+  }
+
+  // Closing a tab with an active effect tears down cleanly via
+  // ResetCollectionNode().
+  SetAgentActivityState(target_tab, tabs::AgentActivityState::kWorking);
+  EXPECT_TRUE(target_tab->HasAgentActivityEffect());
+  tab_strip_model()->CloseWebContentsAt(2, TabCloseTypes::CLOSE_NONE);
+  RunScheduledLayouts();
+}
+
+IN_PROC_BROWSER_TEST_P(TabViewAgentActivityTest,
+                       CloseButtonVisibilityAndActiveViewingSuppression) {
+  AppendTab();
+  AppendTab();
+  tab_strip_model()->ActivateTabAt(0);
+  WaitForContainerAnimations(unpinned_collection_node());
+  ResetTabHoverStates();
+
+  TabView* active_tab = GetTabView(0);
+  TabView* target_tab = GetTabView(1);
+  ASSERT_TRUE(active_tab);
+  ASSERT_TRUE(target_tab);
+  target_tab->GetFocusManager()->ClearFocus();
+
+  if (GetParam() == TabStripOrientation::kVertical) {
+    target_tab->UpdateHovered(true);
+  }
+  RunScheduledLayouts();
+
+  // Viewing does not invalidate layout and keeps the close button visible.
+  SetAgentActivityState(target_tab, tabs::AgentActivityState::kViewing);
+  EXPECT_FALSE(target_tab->needs_layout());
+  EXPECT_TRUE(target_tab->close_button_for_testing()->GetVisible());
+
+  // Working invalidates layout and hides the close button on inactive tabs
+  // (even when hovered on vertical tabs).
+  SetAgentActivityState(target_tab, tabs::AgentActivityState::kWorking);
+  EXPECT_TRUE(target_tab->needs_layout());
+  RunScheduledLayouts();
+  EXPECT_FALSE(target_tab->close_button_for_testing()->GetVisible());
+
+  // Paused invalidates layout and restores the close button.
+  SetAgentActivityState(target_tab, tabs::AgentActivityState::kPaused);
+  EXPECT_TRUE(target_tab->needs_layout());
+  RunScheduledLayouts();
+  EXPECT_TRUE(target_tab->close_button_for_testing()->GetVisible());
+
+  // Active tab suppresses Viewing on horizontal (bottom outer glow is clipped
+  // by the toolbar) while keeping it showing on vertical (inner rim), and
+  // toggles cleanly across active <-> inactive transitions.
+  const gfx::AnimationTestApi::PrefersReducedMotionResetter reduced_motion_on =
+      gfx::AnimationTestApi::SetPrefersReducedMotionForTesting(true);
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  agents::AgentService* service =
+      agents::AgentServiceFactory::GetForProfile(browser()->GetProfile());
+  ASSERT_NE(nullptr, service);
+  constexpr char kExtensionId[] = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  agents::Agent agent(kExtensionId);
+  agents::Agent::Conversation conversation;
+  conversation.id = "c1";
+  agent.conversations.push_back(std::move(conversation));
+  service->SetAgentsForTesting({std::move(agent)});
+
+  const tabs::TabHandle target_handle =
+      tab_strip_model()->GetTabAtIndex(1)->GetHandle();
+  agents::Agent::Conversation::Task task;
+  task.title = u"Task";
+  task.permissions.allowed_read_tabs = {target_handle};
+  ASSERT_TRUE(service->StartTask(kExtensionId, "c1", std::move(task)));
+  ASSERT_TRUE(service->SetTabStates(
+      kExtensionId, "c1",
+      {{target_handle,
+        agents::Agent::Conversation::Task::TabState::kReading}}));
+  EXPECT_TRUE(target_tab->HasAgentActivityEffect());
+
+  tab_strip_model()->ActivateTabAt(1);
+  EXPECT_EQ(target_tab->HasAgentActivityEffect(),
+            GetParam() == TabStripOrientation::kVertical);
+
+  tab_strip_model()->ActivateTabAt(0);
+  EXPECT_TRUE(target_tab->HasAgentActivityEffect());
+  ASSERT_TRUE(service->StopTask(kExtensionId, "c1"));
+#else
+  SetAgentActivityState(active_tab, tabs::AgentActivityState::kViewing);
+  EXPECT_EQ(active_tab->HasAgentActivityEffect(),
+            GetParam() == TabStripOrientation::kVertical);
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+
+  // Active tab in Working keeps kActive z-order and its close button.
+  SetAgentActivityState(active_tab, tabs::AgentActivityState::kWorking);
+  LayoutTab(active_tab);
+  EXPECT_EQ(active_tab->GetProperty(kTabZOrderKey),
+            TabCollectionZOrderManager::ZOrderLevel::kActive);
+  EXPECT_TRUE(active_tab->close_button_for_testing()->GetVisible());
+}
+
+IN_PROC_BROWSER_TEST_P(TabViewAgentActivityTest,
+                       PaintsVisibleAgentActivityAcrossStandardNarrowAndSplit) {
+  const gfx::AnimationTestApi::PrefersReducedMotionResetter reduced_motion_on =
+      gfx::AnimationTestApi::SetPrefersReducedMotionForTesting(true);
+
+  AppendTab();
+  AppendTab();
+  tab_strip_model()->ActivateTabAt(0);
+  WaitForContainerAnimations(unpinned_collection_node());
+  ResetTabHoverStates();
+
+  TabView* target_tab = GetTabView(1);
+  ASSERT_TRUE(target_tab);
+  ExpectAgentActivityPaintsDelta(target_tab,
+                                 tabs::AgentActivityState::kWorking);
+
+  // Narrow (`limited_tab_space`) horizontal tab paints visibly while clipping
+  // horizontally at the pill seams so glow does not bleed across neighbors.
+  if (GetParam() == TabStripOrientation::kHorizontal) {
+    constexpr int kNarrowWidth = 34;
+    target_tab->SetBounds(0, 0, kNarrowWidth,
+                          GetLayoutConstant(LayoutConstant::kTabStripHeight));
+    SetAgentActivityState(target_tab, tabs::AgentActivityState::kNone);
+    SkBitmap narrow_idle = PaintTab(target_tab);
+    SetAgentActivityState(target_tab, tabs::AgentActivityState::kPaused);
+    SkBitmap narrow_active = PaintTab(target_tab);
+    EXPECT_FALSE(gfx::test::AreBitmapsEqual(narrow_idle, narrow_active));
+
+    const TabStyle* style = target_tab->tab_styling()->tab_style();
+    const int extension = style->GetBottomCornerRadius();
+    const int separator_overlap = style->GetSeparatorMargins().width() +
+                                  style->GetSeparatorSize().width();
+    const int seam_left = extension - separator_overlap / 2;
+    const int seam_right = kNarrowWidth - seam_left;
+    // Pixels outside `[seam_left, seam_right)` must remain fully transparent
+    // (zero horizontal glow bleed, and trailing separator hidden).
+    int bleed_pixels = 0;
+    for (int y = 0; y < narrow_active.height(); ++y) {
+      for (int x = 0; x < seam_left; ++x) {
+        if (SkColorGetA(narrow_active.getColor(x, y)) != 0u) {
+          ++bleed_pixels;
+        }
+      }
+      for (int x = seam_right; x < kNarrowWidth; ++x) {
+        if (SkColorGetA(narrow_active.getColor(x, y)) != 0u) {
+          ++bleed_pixels;
+        }
+      }
+    }
+    EXPECT_EQ(bleed_pixels, 0);
+  }
+
+  // Split tabs paint visible agent activity deltas when both active and
+  // inactive.
+  tab_strip_model()->ActivateTabAt(1);
+  tab_strip_model()->AddToNewSplit(
+      {2}, {}, split_tabs::SplitTabCreatedSource::kTabContextMenu);
+  WaitForContainerAnimations(unpinned_collection_node());
+  for (int active_index : {1, 0}) {
+    tab_strip_model()->ActivateTabAt(active_index);
+    RunScheduledLayouts();
+    for (int index : {1, 2}) {
+      TabView* split_tab = GetTabView(index);
+      ASSERT_TRUE(split_tab);
+      ASSERT_FALSE(split_tab->size().IsEmpty());
+      ExpectAgentActivityPaintsDelta(split_tab,
+                                     tabs::AgentActivityState::kPaused);
+    }
+  }
+
+  // Vertical pinned split tabs paint their inner rim over SplitTabView's
+  // merged background.
+  if (GetParam() == TabStripOrientation::kVertical) {
+    AppendPinnedTab();
+    AppendPinnedTab();
+    tab_strip_model()->ActivateTabAt(0);
+    tab_strip_model()->AddToNewSplit(
+        {1}, {}, split_tabs::SplitTabCreatedSource::kTabContextMenu);
+    WaitForContainerAnimations(pinned_collection_node());
+    TabView* pinned_split_tab = GetTabView(0);
+    ASSERT_TRUE(pinned_split_tab);
+    ASSERT_FALSE(pinned_split_tab->size().IsEmpty());
+    ExpectAgentActivityPaintsDelta(pinned_split_tab,
+                                   tabs::AgentActivityState::kWorking);
+  }
+}
+
+class TabViewAgentActivityNewPinnedPillTest : public TabViewAgentActivityTest {
+ public:
+  const std::vector<base::test::FeatureRefAndParams> GetEnabledFeatures()
+      override {
+    std::vector<base::test::FeatureRefAndParams> enabled =
+        TabViewAgentActivityTest::GetEnabledFeatures();
+    enabled.emplace_back(tabs::kNewHorizontalPinnedTabStyling,
+                         base::FieldTrialParams{});
+    return enabled;
+  }
+};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         TabViewAgentActivityNewPinnedPillTest,
+                         testing::Values(TabStripOrientation::kHorizontal),
+                         &TabStripOrientationToString);
+
+IN_PROC_BROWSER_TEST_P(TabViewAgentActivityNewPinnedPillTest,
+                       PaintsVisibleAgentActivityOnInactivePinnedAndSplitPill) {
+  const gfx::AnimationTestApi::PrefersReducedMotionResetter reduced_motion_on =
+      gfx::AnimationTestApi::SetPrefersReducedMotionForTesting(true);
+
+  AppendPinnedTab();
+  AppendPinnedTab();
+  AppendTab();
+  // Activate the unpinned tab so both pinned tabs hit the inactive pinned-pill
+  // branch in `TabAgentActivityPainter::BuildPaintParams()`.
+  tab_strip_model()->ActivateTabAt(2);
+  WaitForContainerAnimations(pinned_collection_node());
+
+  TabView* pinned_tab = GetTabView(0);
+  ASSERT_TRUE(pinned_tab);
+  ASSERT_FALSE(pinned_tab->size().IsEmpty());
+  ExpectAgentActivityPaintsDelta(pinned_tab,
+                                 tabs::AgentActivityState::kWorking);
+
+  tab_strip_model()->ActivateTabAt(0);
+  tab_strip_model()->AddToNewSplit(
+      {1}, {}, split_tabs::SplitTabCreatedSource::kTabContextMenu);
+  tab_strip_model()->ActivateTabAt(2);
+  WaitForContainerAnimations(pinned_collection_node());
+  for (int index : {0, 1}) {
+    TabView* pinned_split_tab = GetTabView(index);
+    ASSERT_TRUE(pinned_split_tab);
+    ASSERT_FALSE(pinned_split_tab->size().IsEmpty());
+    ExpectAgentActivityPaintsDelta(pinned_split_tab,
+                                   tabs::AgentActivityState::kPaused);
   }
 }

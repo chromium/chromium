@@ -254,6 +254,7 @@ class TabStyleViewDelegateImpl : public TabStyleViewDelegate {
   }
 
   bool IsPinned() const override { return tab_->data().pinned; }
+  bool HasAgentActivityEffect() const override { return false; }
 
   bool ShouldPaintTabBackgroundColor() const override {
     return tab_->should_fill_background_tab_color();

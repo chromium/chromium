@@ -545,7 +545,7 @@ TabStyle::SeparatorOpacities HorizontalTabStyleViews::GetSeparatorOpacities(
 bool HorizontalTabStyleViews::HasVisibleBackground(
     const TabStyleViewDelegate* delegate) {
   return delegate->IsActive() || delegate->IsSelected() ||
-         delegate->IsHovering() ||
+         delegate->IsHovering() || delegate->HasAgentActivityEffect() ||
          (delegate->IsPinned() &&
           tabs::IsNewHorizontalPinnedTabStylingEnabled());
 }

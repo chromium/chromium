@@ -6,6 +6,7 @@
 
 #include "chrome/browser/glic/browser_ui/tab_underline_view.h"
 #include "chrome/browser/ui/layout_constants.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/vertical_tab_strip_state.h"
 #include "chrome/browser/ui/views/tabs/common/tab_view.h"
 #include "chrome/browser/ui/views/tabs/shared/tab_strip_types.h"
@@ -182,6 +183,10 @@ bool TabViewVerticalLayout::IsChildVisible(const views::View* child_view,
 
   if (child_view == TabView().close_button_) {
     if (TabView().pinned_) {
+      return false;
+    }
+    if (!TabView().active_ && TabView().data().agent_activity_state ==
+                                  tabs::AgentActivityState::kWorking) {
       return false;
     }
 
