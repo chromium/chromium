@@ -17,13 +17,7 @@ extern const CGFloat kFakeLocationBarTopConstraint;
 
 extern const CGFloat kScrolledToTopOmniboxBottomMargin;
 
-extern const CGFloat kCenteredHintLabelSidePadding;
-
 extern const CGFloat kHintLabelHeightMargin;
-
-// The margin to add to the fake omnibox to have it correctly positioned when
-// the NTP is scrolled to the top.
-extern const CGFloat kFakeOmniboxScrolledToTopMargin;
 
 }  // namespace ntp_header
 

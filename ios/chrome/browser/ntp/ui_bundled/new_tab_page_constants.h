@@ -77,13 +77,6 @@ extern const CGFloat kHomeModuleContainerCornerRadius;
 // expressed as a percentage which includes both sides.
 extern const CGFloat kHomeModuleMinimumPadding;
 
-// The maximum number of times to show the new badge on the Customization menu
-// entrypoint.
-extern const NSInteger kCustomizationNewBadgeMaxImpressionCount;
-
-// The bottom spacing underneath the Magic Stack.
-extern const float kBottomMagicStackPadding;
-
 // The horizontal margin on the leading and trailing sides of the NTP content.
 extern const CGFloat kNewTabPageHorizontalMargin;
 

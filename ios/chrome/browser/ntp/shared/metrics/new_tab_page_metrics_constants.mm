@@ -14,8 +14,6 @@ const char kNTPEntrypointTappedAction[] =
 const char kNTPIdentityDiscTappedAction[] = "MobileNTPIdentityDiscTapped";
 const char kNTPCustomizationNewBadgeShownAction[] =
     "MobileNTPCustomizationNewBadgeShown";
-const char kNTPCustomizationNewBadgeTappedAction[] =
-    "MobileNTPCustomizationNewBadgeTapped";
 const char kNTPMIAEntryPointTappedAction[] = "MobileNTPMIAEntryPointTapped";
 const char kNTPIncognitoButtonTappedAction[] = "MobileNTPIncognitoButtonTapped";
 const char kNTPAIMPlusButtonTappedAction[] = "MobileNTPAIMPlusButtonTapped";
