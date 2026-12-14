@@ -6096,6 +6096,25 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Android.SameOriginMinimization.NavigationType"
+    enum="SameOriginMinimizationNavigationType" expires_after="2027-11-23">
+  <owner>ksukh@chromium.org</owner>
+  <owner>pwa-team@google.com</owner>
+  <summary>
+    Classifies a committed main-frame navigation by its origin relation to the
+    previous page and by whether the top toolbar was scrolled off screen when
+    the navigation started. Recorded once when a main frame navigation commits,
+    with the same rule for all clients, in and outside the omnibox minimization
+    study. The slow-load fallback value is recorded only with
+    arm=hide_on_same_origin_nav and fallback_show_after_ms &gt; 0. A same-origin
+    navigation that starts while the load lock holds the toolbar visible is
+    recorded as value 1 (from visible toolbar). A navigation that starts while a
+    lock other than load-lock holds the toolbar visible is recorded as value 4
+    (not a candidate). Not recorded for tabs outside the browser app (Custom
+    Tabs, TWAs, WebAPKs) or on automotive, TV and XR devices.
+  </summary>
+</histogram>
+
 <histogram name="Android.ScreenshotContentProvider.Events"
     enum="ScreenshotContentProviderEvent" expires_after="2027-05-25">
   <owner>salg@google.com</owner>

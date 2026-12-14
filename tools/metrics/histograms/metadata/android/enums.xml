@@ -2500,6 +2500,41 @@ chromium-metrics-reviews@google.com.
   <int value="3" label="Promo was dismissed via swipe down"/>
 </enum>
 
+<!-- LINT.IfChange(SameOriginMinimizationNavigationType) -->
+
+<enum name="SameOriginMinimizationNavigationType">
+  <summary>
+    How a committed main-frame navigation relates to the Omnibox state at its
+    start, for the Clank Omnibox Minimization experiment. Recorded in every
+    experiment arm.
+  </summary>
+  <int value="0" label="Cross-origin at commit">
+    The navigation committed cross-origin. Includes a same-origin start that
+    redirected to another origin before commit.
+  </int>
+  <int value="1" label="Same-origin from visible toolbar">
+    Same-origin navigation that would be a candidate, but the toolbar was at
+    least partly visible when it started. Includes a navigation that started
+    while the load lock of an earlier navigation held the toolbar visible.
+  </int>
+  <int value="2" label="Same-origin from hidden toolbar">
+    Same-origin navigation that started while the toolbar was scrolled off
+    screen. Control shows the Omnibox. With arm=hide_on_same_origin_nav it stays
+    hidden, unless the tab was hidden during the load or the committed page no
+    longer qualifies (for example a scroll-up during the load or a detached
+    activity).
+  </int>
+  <int value="3" label="Same-origin, slow-load fallback showed toolbar"/>
+  <int value="4" label="Same-origin, not a candidate">
+    Same-origin navigation that the experiment does not cover, whatever the
+    toolbar position (for example a reload, a typed URL, a session restore, a
+    toolbar that is locked for a reason other than the load lock, or a
+    navigation in a background tab).
+  </int>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/android/java/src/org/chromium/chrome/browser/tab/TabStateBrowserControlsVisibilityDelegate.java:SameOriginMinimizationNavigationType) -->
+
 <enum name="ScreenshotContentProviderEvent">
   <int value="0" label="REQUEST_STARTED">
     ScreenshotContentProvider request started.

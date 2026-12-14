@@ -67,6 +67,7 @@ import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.pdf.PdfInfo;
 import org.chromium.chrome.browser.price_tracking.PriceTrackingFeatures;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.tab.TabStateBrowserControlsVisibilityDelegate.NavigationType;
 import org.chromium.chrome.browser.tabmodel.TabModelType;
 import org.chromium.chrome.browser.ui.native_page.NativePage;
 import org.chromium.components.browser_ui.util.BrowserControlsVisibilityDelegate;
@@ -112,6 +113,8 @@ public class TabStateBrowserControlsVisibilityDelegateTest {
             ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION
                     + ":fallback_show_after_ms/"
                     + FALLBACK_SHOW_AFTER_MS;
+    private static final String NAVIGATION_TYPE_HISTOGRAM =
+            "Android.SameOriginMinimization.NavigationType";
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
@@ -2813,10 +2816,606 @@ public class TabStateBrowserControlsVisibilityDelegateTest {
         assertSameOriginNavigationLocksControls(delegate);
     }
 
+    /**
+     * Control classifies a hidden-toolbar same-origin navigation like arm=hide_on_same_origin_nav
+     * would.
+     */
+    @Test
+    @DisableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testNavigationType_ControlSameOriginFromHidden() {
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        GURL destinationUrl = JUnitTestGURLs.BLUE_2;
+        TabStateBrowserControlsVisibilityDelegate delegate =
+                createWiredHiddenControlsDelegate(sourceUrl);
+        HistogramWatcher watcher = expectNavigationType(NavigationType.SAME_ORIGIN_FROM_HIDDEN);
+
+        NavigationHandle navigation = startNavigation(destinationUrl);
+        // Control still takes the load lock and shows the Omnibox.
+        assertEquals(BrowserControlsState.SHOWN, delegate.calculateVisibilityConstraints());
+        verifyControlsLockedShown();
+        finishNavigation(navigation, destinationUrl, /* isSameOrigin= */ true);
+
+        watcher.assertExpected();
+    }
+
+    /** arm=hide_on_same_origin_nav keeps the Omnibox hidden and records the Control bucket. */
+    @Test
+    @EnableFeatures(MINIMIZATION_WITH_FALLBACK_PARAM)
+    public void testNavigationType_HideOnSameOriginNavArmSameOriginFromHidden() {
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        GURL destinationUrl = JUnitTestGURLs.BLUE_2;
+        TabStateBrowserControlsVisibilityDelegate delegate =
+                createWiredHiddenControlsDelegate(sourceUrl);
+        HistogramWatcher watcher = expectNavigationType(NavigationType.SAME_ORIGIN_FROM_HIDDEN);
+
+        NavigationHandle navigation = startNavigation(destinationUrl);
+        // arm=hide_on_same_origin_nav skipped the load lock, so the Omnibox can stay hidden.
+        assertEquals(BrowserControlsState.BOTH, delegate.calculateVisibilityConstraints());
+        finishNavigation(navigation, destinationUrl, /* isSameOrigin= */ true);
+
+        watcher.assertExpected();
+    }
+
+    /** arm=hide_on_same_origin_nav: a tab hide during the load is not the slow-load fallback. */
+    @Test
+    @EnableFeatures(MINIMIZATION_WITH_FALLBACK_PARAM)
+    public void testNavigationType_TabHiddenMidNavigationIsNotFallback() {
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        GURL destinationUrl = JUnitTestGURLs.BLUE_2;
+        createWiredHiddenControlsDelegate(sourceUrl);
+        HistogramWatcher watcher = expectNavigationType(NavigationType.SAME_ORIGIN_FROM_HIDDEN);
+
+        NavigationHandle navigation = startNavigation(destinationUrl);
+        hideTab(TabHidingType.ACTIVITY_HIDDEN);
+        mTab.show(TabSelectionType.FROM_USER);
+        // The load lock already shows the Omnibox, so a later timer does not count as the fallback.
+        ShadowSystemClock.advanceBy(FALLBACK_SHOW_AFTER_MS, TimeUnit.MILLISECONDS);
+        ShadowLooper.runUiThreadTasks();
+        finishNavigation(navigation, destinationUrl, /* isSameOrigin= */ true);
+
+        watcher.assertExpected();
+    }
+
+    /** arm=hide_on_same_origin_nav with a fallback delay of 0 never starts the fallback timer. */
+    @Test
+    @EnableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION + ":fallback_show_after_ms/0")
+    public void testNavigationType_ZeroFallbackDelayIsNotFallback() {
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        GURL destinationUrl = JUnitTestGURLs.BLUE_2;
+        createWiredHiddenControlsDelegate(sourceUrl);
+        HistogramWatcher watcher = expectNavigationType(NavigationType.SAME_ORIGIN_FROM_HIDDEN);
+
+        NavigationHandle navigation = startNavigation(destinationUrl);
+        // No slow-load timer was started, so none fires.
+        ShadowSystemClock.advanceBy(FALLBACK_SHOW_AFTER_MS, TimeUnit.MILLISECONDS);
+        ShadowLooper.runUiThreadTasks();
+        finishNavigation(navigation, destinationUrl, /* isSameOrigin= */ true);
+
+        watcher.assertExpected();
+    }
+
+    /** A visible toolbar at start is bucket 1, even though the origin matches. */
+    @Test
+    @DisableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testNavigationType_SameOriginFromVisible() {
+        HistogramWatcher watcher = expectNavigationType(NavigationType.SAME_ORIGIN_FROM_VISIBLE);
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        GURL destinationUrl = JUnitTestGURLs.BLUE_2;
+        // Controls are fully visible rather than off-screen.
+        createWiredDelegate(sourceUrl, /* topControlsOffset= */ 0, Function.identity());
+
+        NavigationHandle navigation = startNavigation(destinationUrl);
+        finishNavigation(navigation, destinationUrl, /* isSameOrigin= */ true);
+
+        watcher.assertExpected();
+    }
+
+    /**
+     * Control: a same-origin navigation that starts during the load lock of the previous page is
+     * bucket 1, like any other navigation that starts with the toolbar visible.
+     */
+    @Test
+    @DisableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testNavigationType_ControlStartedDuringLoadLockIsFromVisible() {
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        GURL firstDestinationUrl = JUnitTestGURLs.BLUE_2;
+        GURL secondDestinationUrl = JUnitTestGURLs.BLUE_3;
+        // Controls are fully visible rather than off-screen.
+        TabStateBrowserControlsVisibilityDelegate delegate =
+                createWiredDelegate(sourceUrl, /* topControlsOffset= */ 0, Function.identity());
+        // Both navigations start with the toolbar visible.
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecordTimes(
+                                NAVIGATION_TYPE_HISTOGRAM,
+                                NavigationType.SAME_ORIGIN_FROM_VISIBLE,
+                                2)
+                        .build();
+
+        NavigationHandle firstNavigation =
+                startNavigation(firstDestinationUrl, /* navigationId= */ 1L);
+        finishNavigation(firstNavigation, firstDestinationUrl, /* isSameOrigin= */ true);
+        // The first page committed, and its load lock still holds the Omnibox visible.
+        assertEquals(BrowserControlsState.SHOWN, delegate.calculateVisibilityConstraints());
+
+        // The user taps a link before the load lock ends: the clock does not advance.
+        NavigationHandle secondNavigation =
+                startNavigation(secondDestinationUrl, /* navigationId= */ 2L);
+        finishNavigation(secondNavigation, secondDestinationUrl, /* isSameOrigin= */ true);
+
+        watcher.assertExpected();
+    }
+
+    /** arm=hide_on_same_origin_nav classifies a start during the load lock like Control. */
+    @Test
+    @EnableFeatures(MINIMIZATION_WITH_FALLBACK_PARAM)
+    public void testNavigationType_HideOnSameOriginNavArmStartedDuringLoadLockIsFromVisible() {
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        GURL firstDestinationUrl = JUnitTestGURLs.BLUE_2;
+        GURL secondDestinationUrl = JUnitTestGURLs.BLUE_3;
+        // Controls are fully visible, so the first navigation takes the load lock in this arm too.
+        TabStateBrowserControlsVisibilityDelegate delegate =
+                createWiredDelegate(sourceUrl, /* topControlsOffset= */ 0, Function.identity());
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecordTimes(
+                                NAVIGATION_TYPE_HISTOGRAM,
+                                NavigationType.SAME_ORIGIN_FROM_VISIBLE,
+                                2)
+                        .build();
+
+        NavigationHandle firstNavigation =
+                startNavigation(firstDestinationUrl, /* navigationId= */ 1L);
+        finishNavigation(firstNavigation, firstDestinationUrl, /* isSameOrigin= */ true);
+        assertEquals(BrowserControlsState.SHOWN, delegate.calculateVisibilityConstraints());
+
+        NavigationHandle secondNavigation =
+                startNavigation(secondDestinationUrl, /* navigationId= */ 2L);
+        finishNavigation(secondNavigation, secondDestinationUrl, /* isSameOrigin= */ true);
+
+        watcher.assertExpected();
+    }
+
+    /**
+     * A toolbar that is locked for another reason stays bucket 4, also while the load lock is
+     * active.
+     */
+    @Test
+    @DisableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testNavigationType_OtherLockDuringLoadLockIsNotCandidate() {
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        GURL firstDestinationUrl = JUnitTestGURLs.BLUE_2;
+        GURL secondDestinationUrl = JUnitTestGURLs.BLUE_3;
+        TabStateBrowserControlsVisibilityDelegate delegate =
+                createWiredDelegate(sourceUrl, /* topControlsOffset= */ 0, Function.identity());
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                NAVIGATION_TYPE_HISTOGRAM, NavigationType.SAME_ORIGIN_FROM_VISIBLE)
+                        .expectIntRecord(
+                                NAVIGATION_TYPE_HISTOGRAM, NavigationType.SAME_ORIGIN_NOT_CANDIDATE)
+                        .build();
+
+        NavigationHandle firstNavigation =
+                startNavigation(firstDestinationUrl, /* navigationId= */ 1L);
+        finishNavigation(firstNavigation, firstDestinationUrl, /* isSameOrigin= */ true);
+
+        // An editable field takes focus while the load lock is still active.
+        delegate.onNodeAttributeUpdated(/* editable= */ true, /* password= */ false);
+        NavigationHandle secondNavigation =
+                startNavigation(secondDestinationUrl, /* navigationId= */ 2L);
+        finishNavigation(secondNavigation, secondDestinationUrl, /* isSameOrigin= */ true);
+
+        watcher.assertExpected();
+    }
+
+    /**
+     * A second navigation that starts while the first is still in flight is bucket 1: the load lock
+     * of the first is active, even though the toolbar has not moved into view yet.
+     */
+    @Test
+    @DisableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testNavigationType_OverlappingNavigationDuringLoadLockIsFromVisible() {
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        GURL firstDestinationUrl = JUnitTestGURLs.BLUE_2;
+        GURL secondDestinationUrl = JUnitTestGURLs.BLUE_3;
+        TabStateBrowserControlsVisibilityDelegate delegate =
+                createWiredHiddenControlsDelegate(sourceUrl);
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                NAVIGATION_TYPE_HISTOGRAM, NavigationType.SAME_ORIGIN_FROM_HIDDEN)
+                        .expectIntRecord(
+                                NAVIGATION_TYPE_HISTOGRAM, NavigationType.SAME_ORIGIN_FROM_VISIBLE)
+                        .build();
+
+        NavigationHandle firstNavigation =
+                startNavigation(firstDestinationUrl, /* navigationId= */ 1L);
+        // The toolbar offset still reads as off screen, but the Omnibox is locked SHOWN.
+        NavigationHandle secondNavigation =
+                startNavigation(secondDestinationUrl, /* navigationId= */ 2L);
+        assertEquals(BrowserControlsState.SHOWN, delegate.calculateVisibilityConstraints());
+        finishNavigation(firstNavigation, firstDestinationUrl, /* isSameOrigin= */ true);
+        finishNavigation(secondNavigation, secondDestinationUrl, /* isSameOrigin= */ true);
+
+        watcher.assertExpected();
+    }
+
+    /** A same-origin start that redirects cross-origin before commit is bucket 0. */
+    @Test
+    @EnableFeatures(MINIMIZATION_WITH_FALLBACK_PARAM)
+    public void testNavigationType_SameOriginRedirectedCrossOriginIsCrossOrigin() {
+        HistogramWatcher watcher = expectNavigationType(NavigationType.CROSS_ORIGIN);
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        GURL destinationUrl = JUnitTestGURLs.BLUE_2;
+        GURL crossOriginRedirectUrl = JUnitTestGURLs.RED_1;
+        createWiredHiddenControlsDelegate(sourceUrl);
+
+        NavigationHandle navigation = startNavigation(destinationUrl);
+        redirectNavigation(navigation, crossOriginRedirectUrl);
+        finishNavigation(navigation, crossOriginRedirectUrl, /* isSameOrigin= */ false);
+
+        watcher.assertExpected();
+    }
+
+    /**
+     * arm=hide_on_same_origin_nav only. The slow-load fallback shows the toolbar before commit:
+     * bucket 3.
+     */
+    @Test
+    @EnableFeatures(MINIMIZATION_WITH_FALLBACK_PARAM)
+    public void testNavigationType_FallbackShownBeforeCommit() {
+        HistogramWatcher watcher =
+                expectNavigationType(NavigationType.SAME_ORIGIN_FALLBACK_SHOWN_ON_SLOW_LOAD);
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        GURL destinationUrl = JUnitTestGURLs.BLUE_2;
+        createWiredHiddenControlsDelegate(sourceUrl);
+
+        NavigationHandle navigation = startNavigation(destinationUrl);
+        // Reach fallback_show_after_ms while the navigation is still in flight.
+        ShadowSystemClock.advanceBy(FALLBACK_SHOW_AFTER_MS, TimeUnit.MILLISECONDS);
+        ShadowLooper.runUiThreadTasks();
+        finishNavigation(navigation, destinationUrl, /* isSameOrigin= */ true);
+
+        watcher.assertExpected();
+    }
+
+    /**
+     * arm=hide_on_same_origin_nav: the user reveals the toolbar before the fallback timer fires.
+     * Not a fallback.
+     */
+    @Test
+    @EnableFeatures(MINIMIZATION_WITH_FALLBACK_PARAM)
+    public void testNavigationType_UserRevealBeforeFallbackTimerIsNotFallback() {
+        HistogramWatcher watcher = expectNavigationType(NavigationType.SAME_ORIGIN_FROM_HIDDEN);
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        GURL destinationUrl = JUnitTestGURLs.BLUE_2;
+        createWiredHiddenControlsDelegate(sourceUrl);
+
+        NavigationHandle navigation = startNavigation(destinationUrl);
+        // The user scrolls up to reveal the Omnibox while the load is still in flight.
+        when(mBrowserControlsStateProvider.getTopControlOffset()).thenReturn(-14);
+        TabBrowserControlsOffsetHelper.get(mTab)
+                .setOffsets(
+                        /* topControlsOffset= */ -14,
+                        /* contentOffset= */ 42,
+                        /* topControlsMinHeightOffset= */ 0,
+                        /* bottomControlsOffset= */ 0,
+                        /* bottomControlsMinHeightOffset= */ 0);
+        // The timer fires, but the toolbar is already partly visible.
+        ShadowSystemClock.advanceBy(FALLBACK_SHOW_AFTER_MS, TimeUnit.MILLISECONDS);
+        ShadowLooper.runUiThreadTasks();
+        finishNavigation(navigation, destinationUrl, /* isSameOrigin= */ true);
+
+        watcher.assertExpected();
+    }
+
+    /**
+     * arm=hide_on_same_origin_nav: another navigation holds the load lock when the timer fires. Not
+     * a fallback.
+     */
+    @Test
+    @EnableFeatures(MINIMIZATION_WITH_FALLBACK_PARAM)
+    public void testNavigationType_FallbackTimerDuringLoadLockIsNotFallback() {
+        HistogramWatcher watcher = expectNavigationType(NavigationType.SAME_ORIGIN_FROM_HIDDEN);
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        GURL destinationUrl = JUnitTestGURLs.BLUE_2;
+        TabStateBrowserControlsVisibilityDelegate delegate =
+                createWiredHiddenControlsDelegate(sourceUrl);
+
+        NavigationHandle keptHidden = startNavigation(destinationUrl, /* navigationId= */ 1L);
+        // An overlapping cross-origin navigation takes the load lock and shows the Omnibox. It
+        // stays in flight, so that only the first navigation records a sample. Its initiator
+        // origin is never read, so it is built without withInitiatorOrigin().
+        NavigationHandle crossOrigin =
+                rendererInitiated(JUnitTestGURLs.RED_1, PageTransition.LINK)
+                        .setNavigationId(2L)
+                        .build();
+        mWebContentsObserver.didStartNavigationInPrimaryMainFrame(crossOrigin);
+        assertEquals(BrowserControlsState.SHOWN, delegate.calculateVisibilityConstraints());
+        // The timer fires, but the load lock already shows the Omnibox.
+        ShadowSystemClock.advanceBy(FALLBACK_SHOW_AFTER_MS, TimeUnit.MILLISECONDS);
+        ShadowLooper.runUiThreadTasks();
+        finishNavigation(keptHidden, destinationUrl, /* isSameOrigin= */ true);
+
+        watcher.assertExpected();
+    }
+
+    /** arm=hide_on_same_origin_nav: a cross-origin commit wins over the slow-load fallback. */
+    @Test
+    @EnableFeatures(MINIMIZATION_WITH_FALLBACK_PARAM)
+    public void testNavigationType_FallbackThenCrossOriginRedirectIsCrossOrigin() {
+        HistogramWatcher watcher = expectNavigationType(NavigationType.CROSS_ORIGIN);
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        GURL destinationUrl = JUnitTestGURLs.BLUE_2;
+        GURL crossOriginRedirectUrl = JUnitTestGURLs.RED_1;
+        createWiredHiddenControlsDelegate(sourceUrl);
+
+        NavigationHandle navigation = startNavigation(destinationUrl);
+        // The slow-load fallback shows the Omnibox, then the navigation redirects.
+        ShadowSystemClock.advanceBy(FALLBACK_SHOW_AFTER_MS, TimeUnit.MILLISECONDS);
+        ShadowLooper.runUiThreadTasks();
+        redirectNavigation(navigation, crossOriginRedirectUrl);
+        finishNavigation(navigation, crossOriginRedirectUrl, /* isSameOrigin= */ false);
+
+        watcher.assertExpected();
+    }
+
+    /**
+     * arm=hide_on_same_origin_nav: the user reveals the toolbar and the page commits before the
+     * fallback timer.
+     */
+    @Test
+    @EnableFeatures(MINIMIZATION_WITH_FALLBACK_PARAM)
+    public void testNavigationType_UserRevealThenCommitIsFromHidden() {
+        HistogramWatcher watcher = expectNavigationType(NavigationType.SAME_ORIGIN_FROM_HIDDEN);
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        GURL destinationUrl = JUnitTestGURLs.BLUE_2;
+        TabStateBrowserControlsVisibilityDelegate delegate =
+                createWiredHiddenControlsDelegate(sourceUrl);
+
+        NavigationHandle navigation = startNavigation(destinationUrl);
+        // The user scrolls up to reveal the Omnibox while the load is still in flight.
+        when(mBrowserControlsStateProvider.getTopControlOffset()).thenReturn(-14);
+        TabBrowserControlsOffsetHelper.get(mTab)
+                .setOffsets(
+                        /* topControlsOffset= */ -14,
+                        /* contentOffset= */ 42,
+                        /* topControlsMinHeightOffset= */ 0,
+                        /* bottomControlsOffset= */ 0,
+                        /* bottomControlsMinHeightOffset= */ 0);
+        finishNavigation(navigation, destinationUrl, /* isSameOrigin= */ true);
+
+        // The commit re-check snaps the Omnibox to shown without animation and locks it, but the
+        // navigation still started hidden.
+        assertEquals(BrowserControlsState.SHOWN, delegate.calculateVisibilityConstraints());
+        verifyControlsShownWithoutAnimation();
+        watcher.assertExpected();
+    }
+
+    /** The minimize_omnibox arm takes the load lock and classifies like Control. */
+    @Test
+    @EnableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION + ":arm/minimize_omnibox")
+    public void testNavigationType_MinimizeOmniboxArmSameOriginFromHidden() {
+        HistogramWatcher watcher = expectNavigationType(NavigationType.SAME_ORIGIN_FROM_HIDDEN);
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        GURL destinationUrl = JUnitTestGURLs.BLUE_2;
+        TabStateBrowserControlsVisibilityDelegate delegate =
+                createWiredHiddenControlsDelegate(sourceUrl);
+
+        NavigationHandle navigation = startNavigation(destinationUrl);
+        assertEquals(BrowserControlsState.SHOWN, delegate.calculateVisibilityConstraints());
+        verifyControlsLockedShown();
+        finishNavigation(navigation, destinationUrl, /* isSameOrigin= */ true);
+
+        watcher.assertExpected();
+    }
+
+    /** A hidden toolbar with a navigation that is not a candidate, such as a reload: bucket 4. */
+    @Test
+    @DisableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testNavigationType_NotCandidateFromHiddenToolbar() {
+        HistogramWatcher watcher = expectNavigationType(NavigationType.SAME_ORIGIN_NOT_CANDIDATE);
+        GURL url = JUnitTestGURLs.BLUE_1;
+        createWiredHiddenControlsDelegate(url);
+
+        // A browser reload, for example from the toolbar or pull-to-refresh.
+        NavigationHandle navigation = startReloadNavigation(url, /* navigationId= */ 0L);
+        finishNavigation(navigation, url, /* isSameOrigin= */ true);
+
+        watcher.assertExpected();
+    }
+
+    /** A navigation that is not a candidate is bucket 4 with a visible toolbar too. */
+    @Test
+    @DisableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testNavigationType_NotCandidateFromVisibleToolbar() {
+        HistogramWatcher watcher = expectNavigationType(NavigationType.SAME_ORIGIN_NOT_CANDIDATE);
+        GURL url = JUnitTestGURLs.BLUE_1;
+        // Controls are fully visible rather than off-screen.
+        createWiredDelegate(url, /* topControlsOffset= */ 0, Function.identity());
+
+        NavigationHandle navigation = startReloadNavigation(url, /* navigationId= */ 0L);
+        finishNavigation(navigation, url, /* isSameOrigin= */ true);
+
+        watcher.assertExpected();
+    }
+
+    /** A navigation in a background tab is not a candidate: bucket 4. */
+    @Test
+    @DisableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testNavigationType_BackgroundTabWithHiddenToolbarIsNotCandidate() {
+        HistogramWatcher watcher = expectNavigationType(NavigationType.SAME_ORIGIN_NOT_CANDIDATE);
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        GURL destinationUrl = JUnitTestGURLs.BLUE_2;
+        // The window's toolbar reads as scrolled off screen.
+        createWiredHiddenControlsDelegate(sourceUrl);
+        // The tab goes to the background, so that reading now belongs to another tab.
+        hideTab(TabHidingType.CHANGED_TABS);
+
+        NavigationHandle navigation = startNavigation(destinationUrl);
+        finishNavigation(navigation, destinationUrl, /* isSameOrigin= */ true);
+
+        watcher.assertExpected();
+    }
+
+    /** A background tab is bucket 4 as well when the window's toolbar reads as visible. */
+    @Test
+    @DisableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testNavigationType_BackgroundTabWithVisibleToolbarIsNotCandidate() {
+        HistogramWatcher watcher = expectNavigationType(NavigationType.SAME_ORIGIN_NOT_CANDIDATE);
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        GURL destinationUrl = JUnitTestGURLs.BLUE_2;
+        // The window's toolbar reads as fully visible.
+        createWiredDelegate(sourceUrl, /* topControlsOffset= */ 0, Function.identity());
+        hideTab(TabHidingType.CHANGED_TABS);
+
+        NavigationHandle navigation = startNavigation(destinationUrl);
+        finishNavigation(navigation, destinationUrl, /* isSameOrigin= */ true);
+
+        watcher.assertExpected();
+    }
+
+    /** A same-document navigation records nothing. */
+    @Test
+    @DisableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testNavigationType_SameDocumentNavigationNotRecorded() {
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder().expectNoRecords(NAVIGATION_TYPE_HISTOGRAM).build();
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        GURL destinationUrl = JUnitTestGURLs.BLUE_2;
+        createWiredHiddenControlsDelegate(sourceUrl);
+
+        NavigationHandle navigation =
+                rendererInitiated(destinationUrl, PageTransition.LINK)
+                        .setIsSameDocument(true)
+                        .build();
+        mWebContentsObserver.didStartNavigationInPrimaryMainFrame(navigation);
+        finishNavigation(navigation, destinationUrl, /* isSameOrigin= */ true);
+
+        watcher.assertExpected();
+    }
+
+    /**
+     * A WebContents swap drops the pending navigations, so a navigation of the old WebContents that
+     * still finishes records nothing.
+     */
+    @Test
+    @EnableFeatures(MINIMIZATION_WITH_FALLBACK_PARAM)
+    public void testNavigationType_WebContentsSwapClearsPendingNavigations() {
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder().expectNoRecords(NAVIGATION_TYPE_HISTOGRAM).build();
+        createWiredHiddenControlsDelegate(JUnitTestGURLs.BLUE_1);
+        InterceptNavigationDelegateTabHelper.getFromTab(mTab).destroy();
+        doAnswer(invocation -> mock((Class<?>) invocation.getArgument(0)))
+                .when(mWebContents)
+                .getOrSetUserData(any(), any());
+        doAnswer(invocation -> mock((Class<?>) invocation.getArgument(0)))
+                .when(mOtherWebContents)
+                .getOrSetUserData(any(), any());
+        for (TabObserver observer : mTab.getTabObservers()) {
+            observer.onContentChanged(mTab);
+        }
+
+        NavigationHandle navigation = startNavigation(JUnitTestGURLs.BLUE_2);
+        // The slow-load fallback fires, so the navigation is pending as "fallback shown".
+        ShadowSystemClock.advanceBy(FALLBACK_SHOW_AFTER_MS, TimeUnit.MILLISECONDS);
+        ShadowLooper.runUiThreadTasks();
+
+        mTab.setWebContentsOverrideForTesting(mOtherWebContents);
+        for (TabObserver observer : mTab.getTabObservers()) {
+            observer.onContentChanged(mTab);
+        }
+        finishNavigation(navigation, JUnitTestGURLs.BLUE_2, /* isSameOrigin= */ true);
+
+        watcher.assertExpected();
+    }
+
+    /** Tabs outside the browser app (Custom Tabs, TWAs, WebAPKs) record nothing. */
+    @Test
+    @DisableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testNavigationType_OutsideBrowserNotRecorded() {
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder().expectNoRecords(NAVIGATION_TYPE_HISTOGRAM).build();
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        GURL destinationUrl = JUnitTestGURLs.BLUE_2;
+        createWiredHiddenControlsDelegate(sourceUrl);
+        mTab.setIsTabInBrowser(false);
+
+        NavigationHandle navigation = startNavigation(destinationUrl);
+        finishNavigation(navigation, destinationUrl, /* isSameOrigin= */ true);
+
+        watcher.assertExpected();
+    }
+
+    /**
+     * A navigation that starts in a tab outside the browser app records nothing, even if the tab
+     * moves to the browser app (for example "Open in Chrome") before the navigation finishes.
+     */
+    @Test
+    @DisableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testNavigationType_StartedOutsideBrowserThenReparentedNotRecorded() {
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder().expectNoRecords(NAVIGATION_TYPE_HISTOGRAM).build();
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        GURL destinationUrl = JUnitTestGURLs.BLUE_2;
+        createWiredHiddenControlsDelegate(sourceUrl);
+        mTab.setIsTabInBrowser(false);
+
+        NavigationHandle navigation = startNavigation(destinationUrl);
+        // The tab is in the browser app at finish, so only the missing entry stops the record.
+        mTab.setIsTabInBrowser(true);
+        finishNavigation(navigation, destinationUrl, /* isSameOrigin= */ true);
+
+        watcher.assertExpected();
+    }
+
+    /** Navigations on an automotive device record nothing. */
+    @Test
+    @DisableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testNavigationType_AutomotiveNotRecorded() {
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder().expectNoRecords(NAVIGATION_TYPE_HISTOGRAM).build();
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        GURL destinationUrl = JUnitTestGURLs.BLUE_2;
+        createWiredHiddenControlsDelegate(sourceUrl);
+        DeviceInfo.setIsAutomotiveForTesting(true);
+
+        NavigationHandle navigation = startNavigation(destinationUrl);
+        finishNavigation(navigation, destinationUrl, /* isSameOrigin= */ true);
+
+        watcher.assertExpected();
+    }
+
+    /** An uncommitted finish (e.g. 204, download, abort) records nothing. */
+    @Test
+    @DisableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testNavigationType_UncommittedNavigationNotRecorded() {
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder().expectNoRecords(NAVIGATION_TYPE_HISTOGRAM).build();
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        GURL destinationUrl = JUnitTestGURLs.BLUE_2;
+        createWiredHiddenControlsDelegate(sourceUrl);
+
+        NavigationHandle navigation = startNavigation(destinationUrl);
+        finishNavigation(
+                navigation,
+                destinationUrl,
+                /* hasCommitted= */ false,
+                /* isSameOrigin= */ true,
+                /* isErrorPage= */ false);
+
+        watcher.assertExpected();
+    }
+
     HistogramWatcher expectBrowserControlLocked() {
         return HistogramWatcher.newBuilder()
                 .expectBooleanRecord("Android.BrowserControls.LockedByTabState", true)
                 .allowExtraRecordsForHistogramsAbove()
                 .build();
+    }
+
+    private static HistogramWatcher expectNavigationType(@NavigationType int type) {
+        return HistogramWatcher.newSingleRecordWatcher(NAVIGATION_TYPE_HISTOGRAM, type);
     }
 }
