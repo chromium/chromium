@@ -660,6 +660,7 @@ if (!is_android) {
       "//components/webauthn/core/browser:signal_api_utils",
       "//components/webauthn/core/browser:test_support",
       "//content/test:test_support",
+      "//crypto",
       "//crypto:test_support",
       "//device/bluetooth:mocks",
       "//device/fido",

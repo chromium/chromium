@@ -185,4 +185,8 @@ BASE_FEATURE(kWebAuthnOmitExtensionsInSilentGetAssertion,
 // `device/fido/large_blob_compression.h` for details.
 BASE_FEATURE(kWebAuthnLargeBlobRustCompression,
              base::FEATURE_DISABLED_BY_DEFAULT);
+
+// Not yet enabled by default.
+COMPONENT_EXPORT(FIDO_PUBLIC)
+BASE_FEATURE(kWebAuthnGpmPasskeysP384Create, base::FEATURE_DISABLED_BY_DEFAULT);
 }  // namespace device

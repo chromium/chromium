@@ -29,6 +29,7 @@
 #include "device/fido/enclave/constants.h"
 #include "device/fido/json_request.h"
 #include "device/fido/public/features.h"
+#include "device/fido/public/fido_constants.h"
 #include "device/fido/public/fido_transport_protocol.h"
 #include "device/fido/public/public_key_credential_params.h"
 #include "device/fido/public/public_key_credential_rp_entity.h"
@@ -917,6 +918,55 @@ TEST_F(EnclaveProtocolUtilsTest, RedactErroneousEnclaveResponse) {
   cbor::Value response = cbor::Value("not a valid response");
   EXPECT_EQ(cbor::Writer::Write(RedactEnclaveResponse(response)),
             cbor::Writer::Write(response));
+}
+
+// Building a MakeCredential command should include supported_algorithms only
+// when kWebAuthnGpmPasskeysP384Create is enabled.
+TEST_F(EnclaveProtocolUtilsTest,
+       BuildMakeCredentialRequest_SupportedAlgorithms) {
+  std::optional<base::Value> parsed_json = base::JSONReader::Read(
+      kMakeCredentialRequestJson, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
+  ASSERT_TRUE(parsed_json);
+  auto json_request =
+      base::MakeRefCounted<JSONRequest>(std::move(*parsed_json));
+
+  auto build = [&] {
+    return BuildMakeCredentialCommand(
+        json_request, /*claimed_pin=*/nullptr, wrapped_secret(),
+        /*secret=*/std::nullopt,
+        UserPresentAndVerifiedBits::kPresentAndVerified,
+        base::as_byte_span(kClientDataJson), /*cmtg_device_key=*/std::nullopt);
+  };
+
+  // Omit supported_algorithms when kWebAuthnGpmPasskeysP384Create is disabled.
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndDisableFeature(device::kWebAuthnGpmPasskeysP384Create);
+
+    const cbor::Value command = build();
+    const cbor::Value::MapValue& map = command.GetMap();
+    EXPECT_EQ(map.find(cbor::Value("supported_algorithms")), map.end());
+  }
+
+  // Include [-7, -35] when kWebAuthnGpmPasskeysP384Create is enabled.
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeature(device::kWebAuthnGpmPasskeysP384Create);
+
+    const cbor::Value command = build();
+    const cbor::Value::MapValue& map = command.GetMap();
+    auto it = map.find(cbor::Value("supported_algorithms"));
+    ASSERT_NE(it, map.end());
+    ASSERT_TRUE(it->second.is_array());
+    const cbor::Value::ArrayValue& algs = it->second.GetArray();
+    ASSERT_EQ(algs.size(), 2u);
+    ASSERT_TRUE(algs[0].is_integer());
+    ASSERT_TRUE(algs[1].is_integer());
+    EXPECT_EQ(algs[0].GetInteger(),
+              static_cast<int64_t>(CoseAlgorithmIdentifier::kEs256));
+    EXPECT_EQ(algs[1].GetInteger(),
+              static_cast<int64_t>(CoseAlgorithmIdentifier::kEs384));
+  }
 }
 
 }  // namespace enclave

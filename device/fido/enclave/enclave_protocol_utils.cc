@@ -62,7 +62,10 @@ const size_t kCredentialIdSize = 16;
 const char kRequestDataKey[] = "request";
 const char kRequestClientDataJSONHashKey[] = "client_data_json_hash";
 const char kRequestClaimedPINKey[] = "claimed_pin";
+
+// JSON keys for MakeCredential request fields.
 const char kRequestUserPresentKey[] = "up";
+const char kRequestSupportedAlgorithmsKey[] = "supported_algorithms";
 
 // JSON keys for GetAssertion request fields.
 const char kGetAssertionRequestProtobufKey[] = "protobuf";
@@ -677,6 +680,15 @@ cbor::Value BuildMakeCredentialCommand(
     entry_map.emplace(
         cbor::Value(kRequestUserPresentKey),
         cbor::Value(up_and_uv_bits != UserPresentAndVerifiedBits::kNeither));
+    if (base::FeatureList::IsEnabled(device::kWebAuthnGpmPasskeysP384Create)) {
+      cbor::Value::ArrayValue supported_algorithms;
+      supported_algorithms.emplace_back(
+          static_cast<int64_t>(CoseAlgorithmIdentifier::kEs256));
+      supported_algorithms.emplace_back(
+          static_cast<int64_t>(CoseAlgorithmIdentifier::kEs384));
+      entry_map.emplace(cbor::Value(kRequestSupportedAlgorithmsKey),
+                        cbor::Value(std::move(supported_algorithms)));
+    }
   }
 
   if (wrapped_secret.has_value()) {
