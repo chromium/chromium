@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/waap/window_creation.h"
 
+#include "base/memory/raw_ptr.h"
 #include "base/metrics/statistics_recorder.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/test_future.h"
@@ -11,14 +12,24 @@
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/actions/chrome_action_properties.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/tabs/existing_base_sub_menu_model.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
+#include "chrome/browser/ui/tabs/tab_menu_model.h"
+#include "chrome/browser/ui/tabs/tab_menu_model_delegate.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/waap/initial_webui_window_metrics_manager.h"
 #include "chrome/browser/ui/waap/waap_ui_metrics_service.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "content/public/test/browser_test.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/actions/actions.h"
+#include "ui/base/models/menu_model.h"
+#include "ui/base/scoped_time.h"
+#include "ui/menus/simple_menu_model.h"
 
 #if !BUILDFLAG(IS_MAC)
 #include "chrome/browser/ui/views/frame/browser_view.h"
@@ -28,6 +39,37 @@
 #endif  // !BUILDFLAG(IS_MAC)
 
 namespace waap {
+
+namespace {
+
+class TabMenuDelegate : public ui::SimpleMenuModel::Delegate {
+ public:
+  TabMenuDelegate(TabStripModel* tab_strip_model, int index)
+      : tab_strip_model_(tab_strip_model), index_(index) {}
+
+  void ExecuteCommand(int command_id, int event_flags) override {
+    tab_strip_model_->ExecuteContextMenuCommand(
+        index_, static_cast<TabStripModel::ContextMenuCommand>(command_id));
+  }
+
+ private:
+  const raw_ptr<TabStripModel> tab_strip_model_;
+  const int index_;
+};
+
+void ExpectMoveTabsToNewWindowTriggerTime(
+    ui_test_utils::BrowserCreatedObserver& observer,
+    base::TimeTicks expected_trigger_time) {
+  BrowserWindowInterface* new_browser = observer.Wait();
+  ASSERT_TRUE(new_browser);
+  auto* manager = InitialWebUIWindowMetricsManager::From(new_browser);
+  ASSERT_TRUE(manager);
+  EXPECT_EQ(NewWindowCreationSource::kMoveTabsToNewWindow,
+            manager->GetCreationSourceForTesting());
+  EXPECT_EQ(expected_trigger_time, manager->GetTriggerTimeForTesting());
+}
+
+}  // namespace
 
 using WaapWindowCreationBrowserTest = InProcessBrowserTest;
 
@@ -134,6 +176,75 @@ IN_PROC_BROWSER_TEST_F(WaapWindowCreationBrowserTest,
   ASSERT_TRUE(manager);
   EXPECT_EQ(NewWindowCreationSource::kTest,
             manager->GetCreationSourceForTesting());
+}
+
+IN_PROC_BROWSER_TEST_F(WaapWindowCreationBrowserTest,
+                       MoveActiveTabToNewWindowCommandRecordsTriggerTime) {
+  chrome::NewTab(browser(), NewTabTypes::kNoUserAction);
+  ASSERT_EQ(2, browser()->GetTabStripModel()->count());
+
+  const base::TimeTicks trigger_time =
+      base::TimeTicks::Now() - base::Milliseconds(25);
+  ui_test_utils::BrowserCreatedObserver browser_created_observer;
+  EXPECT_TRUE(chrome::ExecuteCommandWithContext(
+      browser(), IDC_MOVE_TAB_TO_NEW_WINDOW,
+      actions::ActionInvocationContext::Builder()
+          .SetProperty(chrome::kActionInvocationEventTimeKey, trigger_time)
+          .Build()));
+
+  ExpectMoveTabsToNewWindowTriggerTime(browser_created_observer, trigger_time);
+}
+
+IN_PROC_BROWSER_TEST_F(WaapWindowCreationBrowserTest,
+                       MoveTabToNewWindowContextMenuRecordsTriggerTime) {
+  chrome::NewTab(browser(), NewTabTypes::kNoUserAction);
+  ASSERT_EQ(2, browser()->GetTabStripModel()->count());
+
+  TabMenuDelegate delegate(browser()->GetTabStripModel(), 0);
+  TabMenuModel menu(&delegate, TabMenuModelDelegate::From(browser()),
+                    browser()->GetTabStripModel(), 0);
+
+  std::optional<size_t> move_index =
+      menu.GetIndexOfCommandId(TabStripModel::CommandMoveTabsToNewWindow);
+  ASSERT_TRUE(move_index.has_value());
+
+  const base::TimeTicks trigger_time =
+      base::TimeTicks::Now() - base::Milliseconds(25);
+  ui_test_utils::BrowserCreatedObserver browser_created_observer;
+  {
+    ui::ScopedTime scoped_event_time(ui::kInputEventTime, trigger_time);
+    menu.ActivatedAt(*move_index, 0);
+  }
+  ExpectMoveTabsToNewWindowTriggerTime(browser_created_observer, trigger_time);
+}
+
+IN_PROC_BROWSER_TEST_F(WaapWindowCreationBrowserTest,
+                       MoveTabToNewWindowSubmenuRecordsTriggerTime) {
+  ASSERT_TRUE(CreateBrowser(browser()->GetProfile()));
+  chrome::NewTab(browser(), NewTabTypes::kNoUserAction);
+  ASSERT_EQ(2, browser()->GetTabStripModel()->count());
+
+  TabMenuDelegate delegate(browser()->GetTabStripModel(), 0);
+  TabMenuModel menu(&delegate, TabMenuModelDelegate::From(browser()),
+                    browser()->GetTabStripModel(), 0);
+
+  std::optional<size_t> submenu_index =
+      menu.GetIndexOfCommandId(TabStripModel::CommandMoveToExistingWindow);
+  ASSERT_TRUE(submenu_index.has_value());
+  ui::MenuModel* submenu = menu.GetSubmenuModelAt(*submenu_index);
+  ASSERT_TRUE(submenu);
+  ASSERT_GT(submenu->GetItemCount(), 0u);
+  EXPECT_EQ(ExistingBaseSubMenuModel::kMinExistingWindowCommandId,
+            submenu->GetCommandIdAt(0));
+
+  const base::TimeTicks trigger_time =
+      base::TimeTicks::Now() - base::Milliseconds(25);
+  ui_test_utils::BrowserCreatedObserver browser_created_observer;
+  {
+    ui::ScopedTime scoped_event_time(ui::kInputEventTime, trigger_time);
+    submenu->ActivatedAt(0, 0);
+  }
+  ExpectMoveTabsToNewWindowTriggerTime(browser_created_observer, trigger_time);
 }
 
 }  // namespace waap

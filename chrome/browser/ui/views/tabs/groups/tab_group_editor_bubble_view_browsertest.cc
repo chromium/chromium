@@ -41,6 +41,7 @@
 #include "chrome/browser/ui/views/tabs/shared/tab_strip_types.h"
 #include "chrome/browser/ui/views/tabs/tab_group_header.h"
 #include "chrome/browser/ui/views/tabs/tab_strip.h"
+#include "chrome/browser/ui/waap/initial_webui_window_metrics_manager.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -63,6 +64,7 @@
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/display/screen.h"
 #include "ui/events/event.h"
+#include "ui/events/test/test_event.h"
 #include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/views/bubble/bubble_border.h"
@@ -440,6 +442,58 @@ IN_PROC_BROWSER_TEST_F(TabGroupEditorBubbleViewDialogBrowserTest,
       tab_groups::saved_tab_groups::metrics::TabGroupEditorBubbleAction::
           kMoveGroupToNewWindow,
       1);
+}
+
+// TODO(crbug.com/388544209): Flaky on linux-win-cross-rel.
+#if BUILDFLAG(IS_WIN)
+#define MAYBE_MoveGroupToNewWindowWithTriggerTime \
+  DISABLED_MoveGroupToNewWindowWithTriggerTime
+#else
+#define MAYBE_MoveGroupToNewWindowWithTriggerTime \
+  MoveGroupToNewWindowWithTriggerTime
+#endif
+IN_PROC_BROWSER_TEST_F(TabGroupEditorBubbleViewDialogBrowserTest,
+                       MAYBE_MoveGroupToNewWindowWithTriggerTime) {
+  auto move_group_with_event = [&](const ui::Event& event,
+                                   base::TimeTicks expected_trigger_time) {
+    InProcessBrowserTest::AddBlankTabAndShow(browser());
+    ShowUi("SetUp");
+
+    views::Widget* editor_bubble = WaitForAndGetEditorBubbleWidget();
+    ASSERT_NE(nullptr, editor_bubble);
+
+    views::Button* const move_group_button =
+        views::Button::AsButton(editor_bubble->GetContentsView()->GetViewByID(
+            TabGroupEditorBubbleView::
+                TAB_GROUP_HEADER_CXMENU_MOVE_GROUP_TO_NEW_WINDOW));
+    ASSERT_NE(nullptr, move_group_button);
+
+    views::test::WidgetDestroyedWaiter bubble_destroyed_waiter(editor_bubble);
+    ui_test_utils::BrowserCreatedObserver browser_created_observer;
+    views::test::ButtonTestApi(move_group_button).NotifyClick(event);
+    BrowserWindowInterface* new_browser = browser_created_observer.Wait();
+    ASSERT_TRUE(new_browser);
+    auto* manager = InitialWebUIWindowMetricsManager::From(new_browser);
+    ASSERT_TRUE(manager);
+    EXPECT_EQ(waap::NewWindowCreationSource::kMoveTabsToNewWindow,
+              manager->GetCreationSourceForTesting());
+    EXPECT_EQ(expected_trigger_time, manager->GetTriggerTimeForTesting());
+    bubble_destroyed_waiter.Wait();
+    CloseBrowserSynchronously(new_browser);
+  };
+
+  const base::TimeTicks trigger_time =
+      base::TimeTicks::Now() - base::Milliseconds(25);
+  ui::MouseEvent released_event(ui::EventType::kMouseReleased, gfx::PointF(),
+                                gfx::PointF(), trigger_time, 0, 0);
+  ASSERT_NO_FATAL_FAILURE(move_group_with_event(released_event, trigger_time));
+
+  // A synthetic kUnknown event receives a fallback timestamp from ui::Event and
+  // must not be recorded as a user trigger time.
+  ui::test::TestEvent unknown_event;
+  ASSERT_FALSE(unknown_event.time_stamp().is_null());
+  ASSERT_NO_FATAL_FAILURE(
+      move_group_with_event(unknown_event, base::TimeTicks()));
 }
 
 IN_PROC_BROWSER_TEST_F(TabGroupEditorBubbleViewDialogBrowserTest,

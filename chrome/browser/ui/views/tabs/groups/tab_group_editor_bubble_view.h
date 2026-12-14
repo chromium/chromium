@@ -29,6 +29,10 @@ enum class TabGroupColorId;
 class TabGroupId;
 }  // namespace tab_groups
 
+namespace ui {
+class Event;
+}  // namespace ui
+
 namespace views {
 class Separator;
 }  // namespace views
@@ -147,7 +151,7 @@ class TabGroupEditorBubbleView : public views::BubbleDialogDelegateView,
   void CloseGroupPressed();
   void DeleteGroupPressed();
   void LeaveGroupPressed();
-  void MoveGroupToNewWindowPressed();
+  void MoveGroupToNewWindowPressed(const ui::Event& event);
   void FocusGroupPressed();
   void UnfocusGroupPressed();
   void RecentActivityPressed();

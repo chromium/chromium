@@ -21,6 +21,7 @@
 #include "base/metrics/user_metrics_action.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/string_util.h"
+#include "base/time/time.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/collaboration/collaboration_service_factory.h"
@@ -90,7 +91,9 @@
 #include "ui/base/mojom/menu_source_type.mojom-forward.h"
 #include "ui/base/mojom/ui_base_types.mojom-shared.h"
 #include "ui/base/pointer/touch_ui_controller.h"
+#include "ui/base/scoped_time.h"
 #include "ui/base/ui_base_features.h"
+#include "ui/events/event.h"
 #include "ui/events/types/event_type.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/size.h"
@@ -1102,13 +1105,20 @@ void TabGroupEditorBubbleView::LeaveGroupPressed() {
   }
 }
 
-void TabGroupEditorBubbleView::MoveGroupToNewWindowPressed() {
+void TabGroupEditorBubbleView::MoveGroupToNewWindowPressed(
+    const ui::Event& event) {
   shared_tab_group_metrics::RecordTabGroupEditorBubbleAction(
       shared_tab_group_metrics::TabGroupEditorBubbleAction::
           kMoveGroupToNewWindow);
   base::WeakPtr<views::Widget> widget = GetWidget()->GetWeakPtr();
 
-  browser_->GetTabStripModel()->delegate()->MoveGroupToNewWindow(group_);
+  const base::TimeTicks trigger_time = event.type() == ui::EventType::kUnknown
+                                           ? base::TimeTicks()
+                                           : event.time_stamp();
+  {
+    ui::ScopedTime scoped_event_time(ui::kInputEventTime, trigger_time);
+    browser_->GetTabStripModel()->delegate()->MoveGroupToNewWindow(group_);
+  }
 
   if (widget) {
     widget->Close();

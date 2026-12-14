@@ -221,6 +221,7 @@
 #include "ui/base/models/list_selection_model.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
+#include "ui/base/scoped_time.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/views/focus/focus_manager.h"
 #include "ui/views/views_features.h"
@@ -582,7 +583,8 @@ BrowserWindowInterface* CreateNewBrowser(BrowserWindowInterface* browser,
                                          bool user_gesture) {
   return waap::CreateBrowserWindowAndRecordCreationSource(
       BrowserWindowCreateParams(browser->GetProfile(), user_gesture),
-      waap::NewWindowCreationSource::kMoveTabsToNewWindow);
+      waap::NewWindowCreationSource::kMoveTabsToNewWindow,
+      ui::ScopedTime::GetCurrent(ui::kInputEventTime));
 }
 
 tabs::TabInterface* GetMruTab(BrowserWindowInterface* browser) {

@@ -262,6 +262,7 @@
 #include "ui/base/accelerators/menu_label_accelerator_util.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/resource/resource_bundle.h"
+#include "ui/base/scoped_time.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/image/image_skia_operations.h"
@@ -3450,6 +3451,12 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
           base::BindRepeating(
               [](BrowserWindowInterface* bwi, actions::ActionItem* item,
                  actions::ActionInvocationContext context) {
+                std::optional<ui::ScopedTime> scoped_event_time;
+                if (const base::TimeTicks event_time =
+                        GetInvocationEventTime(context);
+                    !event_time.is_null()) {
+                  scoped_event_time.emplace(ui::kInputEventTime, event_time);
+                }
                 chrome::MoveActiveTabToNewWindow(bwi);
               },
               bwi))
