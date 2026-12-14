@@ -1392,4 +1392,27 @@ TEST_F(ModelContextTest, DeletedUnguessableTokenSentinelMatchesHashTraits) {
       ToolInvocationToken(DeletedUnguessableTokenSentinel())));
 }
 
+// Only tools registered with `naturalLanguageProperties` must have
+// `"type": "object"` at the root of their `inputSchema` (see
+// tool-manager-register-tool.tentative.https.html), so tools registered with
+// the legacy `document.modelContext.registerTool()` can still omit it.
+TEST_F(ModelContextTest, LegacyInputSchemaWithoutObjectType) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Complete(R"HTML(<!DOCTYPE html>
+    <script>
+    document.modelContext.registerTool({
+      name: "legacy_tool",
+      description: "A tool whose inputSchema does not describe an object",
+      inputSchema: {description: "Anything"},
+      execute: () => "done",
+    });
+    </script>
+  )HTML");
+  test::RunPendingTasks();
+
+  auto* model_context = ModelContextSupplement::modelContext(GetDocument());
+  EXPECT_TRUE(model_context->FindToolDataByName("legacy_tool"));
+}
+
 }  // namespace blink

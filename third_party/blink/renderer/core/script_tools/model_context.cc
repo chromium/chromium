@@ -54,6 +54,7 @@
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/source_location.h"
 #include "third_party/blink/renderer/platform/bindings/v8_binding.h"
+#include "third_party/blink/renderer/platform/bindings/v8_throw_exception.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/json/json_parser.h"
 #include "third_party/blink/renderer/platform/json/json_values.h"
@@ -165,6 +166,27 @@ mojom::blink::ScriptToolAnnotationsPtr ToMojoAnnotations(
   CHECK(annotations.hasDebugging());
   script_tool_annotations->debugging = annotations.debugging();
   return script_tool_annotations;
+}
+
+// Returns whether `input_schema`, the JSON serialization of a tool's
+// `inputSchema`, has `"type": "object"` at its root.
+bool HasObjectTypeAtRoot(ScriptState* script_state,
+                         const String& input_schema) {
+  v8::Isolate* isolate = script_state->GetIsolate();
+  v8::TryCatch try_catch(isolate);
+  ScriptObject schema = JSONStringToScriptObject(script_state, input_schema);
+  if (schema.IsEmpty()) {
+    return false;
+  }
+  // Objects created by `JSON.parse()` only have own data properties, so reading
+  // one runs no script. Ignore an inherited `type`, whose getter could.
+  v8::Local<v8::Context> context = script_state->GetContext();
+  v8::Local<v8::Object> object = schema.V8Object();
+  v8::Local<v8::String> key = V8AtomicString(isolate, "type");
+  v8::Local<v8::Value> type;
+  return object->HasOwnProperty(context, key).FromMaybe(false) &&
+         object->Get(context, key).ToLocal(&type) && type->IsString() &&
+         ToCoreString(isolate, type.As<v8::String>()) == "object";
 }
 
 String ComputeScriptToolResult(const Document& document) {
@@ -458,6 +480,18 @@ ScriptPromise<IDLUndefined> ModelContext::RegisterTool(
   if (DOMException* exception = RecheckCanRegisterTool(name)) {
     return ScriptPromise<IDLUndefined>::RejectWithDOMException(script_state,
                                                                exception);
+  }
+
+  // MCP requires a tool's `inputSchema` to have `"type": "object"` at its root,
+  // since tool arguments are always objects. Check the serialization above, so
+  // that this checks exactly the schema that agents see.
+  if (!HasObjectTypeAtRoot(script_state, input_schema)) {
+    return ScriptPromise<IDLUndefined>::Reject(
+        script_state,
+        V8ThrowException::CreateTypeError(
+            script_state->GetIsolate(),
+            "Invalid inputSchema: The root schema must have \"type\": "
+            "\"object\", since tool arguments are always objects."));
   }
 
   auto mojo_natural_language_properties =
