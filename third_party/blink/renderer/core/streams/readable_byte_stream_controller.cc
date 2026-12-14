@@ -978,7 +978,8 @@ void ReadableByteStreamController::SetUp(
   TryRethrowScope rethrow_scope(script_state->GetIsolate(), exception_state);
   auto start_promise = start_algorithm->Run(script_state);
   if (start_promise.IsEmpty()) {
-    CHECK(rethrow_scope.HasCaught());
+    // `start_promise` may be empty without a caught exception if V8 execution
+    // is already terminating; leave the controller unstarted.
     return;
   }
 

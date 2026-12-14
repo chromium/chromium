@@ -249,8 +249,11 @@ TransformStream* TransformStream::Create(
   TryRethrowScope rethrow_scope(script_state->GetIsolate(), exception_state);
   auto start_result = start_algorithm->Run(script_state);
   if (start_result.IsEmpty()) {
-    CHECK(rethrow_scope.HasCaught());
-    return nullptr;
+    // `start_result` may be empty without a caught exception if V8 execution is
+    // terminating; leave `start_promise` pending and still return `stream` when
+    // `exception_state` has no exception.
+    start_promise->SuppressDetachCheck();
+    return rethrow_scope.HasCaught() ? nullptr : stream;
   }
   // 13. Resolve startPromise with startResult.
   start_promise->Resolve(start_result);
@@ -745,8 +748,14 @@ void TransformStream::InitInternal(ScriptState* script_state,
   DCHECK(!exception_state.HadException());
 
   // 19. Resolve startPromise with startResult.
-  start_promise->Resolve(
-      ScriptPromise<IDLUndefined>::FromV8Value(script_state, start_result));
+  auto start_result_promise =
+      ScriptPromise<IDLUndefined>::FromV8Value(script_state, start_result);
+  if (start_result_promise.IsEmpty()) {
+    // Leave `start_promise` pending rather than resolving with an empty handle.
+    start_promise->SuppressDetachCheck();
+    return;
+  }
+  start_promise->Resolve(start_result_promise);
 }
 
 void TransformStream::Initialize(
