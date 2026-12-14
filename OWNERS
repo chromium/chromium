@@ -318,5 +318,4 @@ per-file ui/webui/internal=*
 per-file v8=*
 per-file webkit/data/bmp_decoder=*
 per-file webkit/data/ico_decoder=*
-per-file webkit/data/test_shell/plugins=*
 # LINT.ThenChange(//.gitmodules)

@@ -4127,12 +4127,6 @@ deps = {
         'aba38604e037bdbeedca9c2780c94502a8a6034d',
       'condition': 'checkout_src_internal',
   },
-
-  'src/webkit/data/test_shell/plugins': {
-      'url': Var('chrome_git') + '/chrome/data/webkit_plugin_tests.git' + '@' +
-        'e4bd19f95afa6483a54906c2a3e5d329d2d81690',
-      'condition': 'checkout_src_internal',
-  },
 }
 
 

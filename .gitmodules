@@ -935,7 +935,3 @@
 	path = webkit/data/ico_decoder
 	url = https://chrome-internal.googlesource.com/chrome/data/ico_decoder
 	gclient-condition = checkout_src_internal
-[submodule "webkit/data/test_shell/plugins"]
-	path = webkit/data/test_shell/plugins
-	url = https://chrome-internal.googlesource.com/chrome/data/webkit_plugin_tests
-	gclient-condition = checkout_src_internal
