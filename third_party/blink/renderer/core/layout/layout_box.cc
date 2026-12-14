@@ -31,6 +31,7 @@
 #include <algorithm>
 #include <utility>
 
+#include "base/check_deref.h"
 #include "base/memory/values_equivalent.h"
 #include "cc/input/scroll_snap_data.h"
 #include "third_party/blink/public/platform/platform.h"
@@ -1141,7 +1142,7 @@ void LayoutBox::UpdateAfterLayout() {
       using ClampScope = PaintLayerScrollableArea::DelayScrollOffsetClampScope;
       if (GetFrameView()->IsAutoSizeModeEnabled() &&
           RuntimeEnabledFeatures::AutoSizeUsesScrollWidthForOverflowEnabled() &&
-          ClampScope::ClampingIsDelayed()) {
+          ClampScope::ClampingIsDelayed(CHECK_DEREF(scrollable_area))) {
         ClampScope::SetNeedsClamp(scrollable_area);
       } else {
         scrollable_area->ClampScrollOffsetAfterOverflowChange();

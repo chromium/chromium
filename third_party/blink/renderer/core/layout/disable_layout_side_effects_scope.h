@@ -14,6 +14,11 @@ namespace blink {
 // just return fragments without updating the |LayoutObject| tree, paint
 // properties, and other global objects. This is used e.g., when computing
 // MinMax after layout.
+//
+// TODO(crbug.com/589094220): This state is static, so it is shared by all
+// frames in the process, but the lifecycle of another frame (e.g. an
+// SVGImage's) can run inside this one's. Keep it per frame, as
+// PaintLayerScrollableArea::DelayScrollOffsetClampScope does.
 class CORE_EXPORT DisableLayoutSideEffectsScope {
   STACK_ALLOCATED();
 
