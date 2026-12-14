@@ -14,16 +14,21 @@
 #include "base/time/time.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/mojom/frame/lifecycle.mojom-blink.h"
 #include "third_party/blink/renderer/core/animation/animation_clock.h"
+#include "third_party/blink/renderer/core/animation/animation_trigger.h"
+#include "third_party/blink/renderer/core/animation/document_animations.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/events/event.h"
 #include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
 #include "third_party/blink/renderer/core/dom/frame_request_callback_collection.h"
 #include "third_party/blink/renderer/core/dom/scripted_animation_controller.h"
 #include "third_party/blink/renderer/core/event_type_names.h"
+#include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/testing/core_unit_test_helper.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
 
 namespace blink {
@@ -52,6 +57,24 @@ class RafCallback final : public FrameCallback {
   base::RepeatingClosure cb_;
 };
 
+// `AnimationTrigger` stub counting compositor notification sync calls.
+class CountingTrigger final : public AnimationTrigger {
+ public:
+  bool CanTrigger() const override { return true; }
+  void NotifyActivated(base::TimeTicks) override {}
+  void NotifyDeactivated(base::TimeTicks) override {}
+  void ExecutePendingCompositorNotifications() override {
+    ++compositor_notification_count_;
+  }
+  int CompositorNotificationCount() const {
+    return compositor_notification_count_;
+  }
+
+ private:
+  // Number of `ExecutePendingCompositorNotifications()` calls observed.
+  int compositor_notification_count_ = 0;
+};
+
 }  // namespace
 
 class PageAnimatorTest : public RenderingTest {
@@ -77,6 +100,13 @@ class PageAnimatorTest : public RenderingTest {
   }
   void ServiceFrame() { Animator().ServiceScriptedAnimations(NextFrameTime()); }
 
+  // Calls static `PageAnimator::ServiceScriptedAnimations()` for `Doc()`.
+  void ServiceScriptedAnimationsForDocController() {
+    PageAnimator::ServiceScriptedAnimations(
+        NextFrameTime(),
+        {{Doc().GetScriptedAnimationController(), /*can_throttle=*/false}});
+  }
+
   // Initializes a same-page child iframe for multi-document tests.
   void InitChildFrame() {
     SetBodyInnerHTML("<iframe id='child'></iframe>");
@@ -96,6 +126,13 @@ class PageAnimatorTest : public RenderingTest {
   void AdvanceClock(base::TimeDelta delta) {
     tick_clock_.Advance(delta);
     AnimationClock::NotifyTaskStart();
+  }
+
+  // Clears scheduled state, unpauses `Page`, and expects a scheduled frame.
+  void UnpauseAndExpectScheduled() {
+    ClearScheduled();
+    GetPage().SetPaused(/*paused=*/false);
+    EXPECT_TRUE(IsAnimationScheduled());
   }
 
   // Schedules `fn` on `doc` during `step`.
@@ -207,6 +244,136 @@ TEST_F(PageAnimatorTest, PostAnimateIgnoredWhileServicingAnimations) {
   AdvanceClock(base::Seconds(5));
   EXPECT_GT(Animator().Clock().CurrentTime(), frame_time);
   EXPECT_GT(Doc().GetAnimationClock().CurrentTime(), doc_time);
+}
+
+// While `Page::Paused()`, `ServiceScriptedAnimations()` skips clock updates.
+TEST_F(PageAnimatorTest, PausedPageDoesNotAdvanceOrLockAnimationClock) {
+  const base::TimeTicks frame_time = InitDynamicClock();
+  Animator().PostAnimate();
+  GetPage().SetPaused(/*paused=*/true);
+  const base::TimeTicks paused_time = frame_time + base::Seconds(10);
+  Animator().ServiceScriptedAnimations(paused_time);
+  AdvanceClock(base::Seconds(5));
+  EXPECT_GT(Animator().Clock().CurrentTime(), frame_time);
+  EXPECT_LT(Animator().Clock().CurrentTime(), paused_time);
+  EXPECT_GT(Doc().GetAnimationClock().CurrentTime(), frame_time);
+  EXPECT_LT(Doc().GetAnimationClock().CurrentTime(), paused_time);
+  UnpauseAndExpectScheduled();
+}
+
+// `ServiceScriptedAnimations()` skips paused pages and reschedules on unpause.
+TEST_F(PageAnimatorTest, PausedPageSkipsScriptedAnimationsAndReschedules) {
+  GetPage().SetPaused(/*paused=*/true);
+  Schedule(Doc(), Step::kResize, /*id=*/1);
+  Schedule(Doc(), Step::kTask, /*id=*/2);
+  Schedule(Doc(), Step::kRaf, /*id=*/3);
+  ServiceFrame();
+  EXPECT_TRUE(Order().empty());
+  UnpauseAndExpectScheduled();
+  ServiceFrame();
+  EXPECT_THAT(Order(), testing::ElementsAre(1, 2, 3));
+}
+
+// Static `ServiceScriptedAnimations()` skips paused resize, tasks, triggers.
+TEST_F(PageAnimatorTest, StaticServiceScriptedAnimationsSkipsPausedPage) {
+  auto* trigger = MakeGarbageCollected<CountingTrigger>();
+  Doc().GetDocumentAnimations().AddAnimationTrigger(*trigger);
+  GetPage().SetPaused(/*paused=*/true);
+  Schedule(Doc(), Step::kResize, /*id=*/1);
+  Schedule(Doc(), Step::kTask, /*id=*/2);
+  ServiceScriptedAnimationsForDocController();
+  EXPECT_TRUE(Order().empty());
+  EXPECT_EQ(trigger->CompositorNotificationCount(), 0);
+  GetPage().SetPaused(/*paused=*/false);
+  ServiceScriptedAnimationsForDocController();
+  EXPECT_THAT(Order(), testing::ElementsAre(1, 2));
+  EXPECT_EQ(trigger->CompositorNotificationCount(), 1);
+}
+
+// Pausing `Page` mid-frame skips remaining steps and reschedules on unpause.
+TEST_F(PageAnimatorTest, MidFramePauseSkipsRemainingStepsAndReschedules) {
+  InitChildFrame();
+  Schedule(Doc(), Step::kResize, [&] {
+    Record(/*id=*/1);
+    GetPage().SetPaused(/*paused=*/true);
+  });
+  Schedule(ChildDocument(), Step::kResize, /*id=*/2);
+  Schedule(Doc(), Step::kTask, /*id=*/3);
+  Schedule(ChildDocument(), Step::kRaf, /*id=*/4);
+  ServiceFrame();
+  EXPECT_THAT(Order(), testing::ElementsAre(1));
+  UnpauseAndExpectScheduled();
+  ServiceFrame();
+  EXPECT_THAT(Order(), testing::ElementsAre(1, 2, 3, 4));
+}
+
+// Mid-frame pause without queued tasks relies on `PageAnimator` to reschedule.
+TEST_F(PageAnimatorTest, MidFramePauseReschedulesWithoutScriptedTasks) {
+  auto* trigger = MakeGarbageCollected<CountingTrigger>();
+  Doc().GetDocumentAnimations().AddAnimationTrigger(*trigger);
+  Schedule(Doc(), Step::kResize, [&] { GetPage().SetPaused(/*paused=*/true); });
+  ServiceFrame();
+  EXPECT_EQ(trigger->CompositorNotificationCount(), 0);
+  EXPECT_FALSE(Doc().GetScriptedAnimationController().HasScheduledFrameTasks());
+  UnpauseAndExpectScheduled();
+  ServiceFrame();
+  EXPECT_EQ(trigger->CompositorNotificationCount(), 1);
+}
+
+// Mid-frame pause and unpause waits until outer servicing ends to reschedule.
+TEST_F(PageAnimatorTest,
+       MidFramePauseAndUnpauseDefersRescheduleUntilServicingEnds) {
+  Schedule(Doc(), Step::kResize, [&] {
+    GetPage().SetPaused(/*paused=*/true);
+    ServiceFrame();
+    ClearScheduled();
+    GetPage().SetPaused(/*paused=*/false);
+    EXPECT_FALSE(IsAnimationScheduled());
+  });
+  ServiceFrame();
+  EXPECT_TRUE(IsAnimationScheduled());
+}
+
+// Mid-frame pause with a pending rAF unlocks clocks in `PostAnimate()`.
+TEST_F(PageAnimatorTest,
+       PostAnimateUnlocksClockWhenPausedMidFrameWithPendingRaf) {
+  InitChildFrame();
+  const base::TimeTicks frame_time = InitDynamicClock();
+  Schedule(Doc(), Step::kRaf, [&] { Schedule(Doc(), Step::kRaf, /*id=*/1); });
+  Schedule(ChildDocument(), Step::kRaf,
+           [&] { GetPage().SetPaused(/*paused=*/true); });
+  Animator().ServiceScriptedAnimations(frame_time);
+  Animator().PostAnimate();
+  AdvanceClock(base::Seconds(5));
+  EXPECT_GT(Animator().Clock().CurrentTime(), frame_time);
+  EXPECT_GT(Doc().GetAnimationClock().CurrentTime(), frame_time);
+  UnpauseAndExpectScheduled();
+}
+
+// Freezing an unpaused window defers Step 8 resize events until resumed.
+TEST_F(PageAnimatorTest, FrozenContextDefersResizeUntilResumed) {
+  Doc().domWindow()->SetLifecycleState(
+      mojom::blink::FrameLifecycleState::kFrozen);
+  Schedule(Doc(), Step::kResize, /*id=*/1);
+  ServiceFrame();
+  EXPECT_TRUE(Order().empty());
+  ClearScheduled();
+  Doc().domWindow()->SetLifecycleState(
+      mojom::blink::FrameLifecycleState::kRunning);
+  EXPECT_TRUE(IsAnimationScheduled());
+  ServiceFrame();
+  EXPECT_THAT(Order(), testing::ElementsAre(1));
+}
+
+// Disabling `PageAnimatorSkipWhenPaused` preserves legacy paused behavior.
+TEST_F(PageAnimatorTest, KillSwitchDisabledPreservesLegacyPausedBehavior) {
+  ScopedPageAnimatorSkipWhenPausedForTest disable_skip(/*enabled=*/false);
+  GetPage().SetPaused(/*paused=*/true);
+  Schedule(Doc(), Step::kResize, /*id=*/1);
+  Schedule(Doc(), Step::kTask, /*id=*/2);
+  Schedule(Doc(), Step::kRaf, /*id=*/3);
+  ServiceFrame();
+  EXPECT_THAT(Order(), testing::ElementsAre(1));
 }
 
 }  // namespace blink

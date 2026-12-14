@@ -45,6 +45,11 @@ class CORE_EXPORT PageAnimator final : public GarbageCollected<PageAnimator> {
       const ControllersVector& documents_vector);
   void PostAnimate();
 
+  // Notifies `PageAnimator` that `Page::Paused()` changed, scheduling a
+  // follow-up animation frame on unpause if scripted animation servicing was
+  // deferred.
+  void OnPagePausedChanged();
+
   bool IsServicingAnimations() const { return servicing_animations_; }
 
   // TODO(alancutter): Remove the need for this by implementing frame request
@@ -77,15 +82,16 @@ class CORE_EXPORT PageAnimator final : public GarbageCollected<PageAnimator> {
   void ReportFrameAnimations(cc::AnimationHost* animation_host);
 
  private:
-  // Schedules a follow-up animation frame for each non-throttled, active
-  // document if a re-entrant `ServiceScriptedAnimations()` call was deferred.
+  // Schedules a follow-up animation frame for each non-throttled, unpaused
+  // document if a previous `ServiceScriptedAnimations()` call was deferred
+  // due to re-entry or a paused page.
   void MaybeScheduleDeferredAnimations();
 
   Member<Page> page_;
   bool servicing_animations_ = false;
-  // True if a re-entrant `ServiceScriptedAnimations()` call was deferred while
-  // `servicing_animations_` was true and a follow-up frame should be scheduled
-  // once outer servicing finishes.
+  // True if a `ServiceScriptedAnimations()` call was deferred while
+  // `servicing_animations_` or `page_->Paused()` was true and a follow-up frame
+  // should be scheduled once servicing finishes and the page is unpaused.
   bool has_deferred_service_scripted_animations_ = false;
   bool updating_layout_and_style_for_painting_ = false;
   bool suppress_frame_requests_workaround_for704763_only_ = false;

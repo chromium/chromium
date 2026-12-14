@@ -68,6 +68,15 @@ void UpdateAnimationsForDocument(
   }
 }
 
+// Returns true if scripted animation work for `window` should be skipped
+// because `window` is null or frozen/paused while `should_skip_when_paused` is
+// enabled.
+bool ShouldSkipWindow(const LocalDOMWindow* window,
+                      bool should_skip_when_paused) {
+  return !window ||
+         (should_skip_when_paused && window->IsContextFrozenOrPaused());
+}
+
 }  // namespace
 
 PageAnimator::PageAnimator(Page& page) : page_(page) {}
@@ -84,6 +93,14 @@ void PageAnimator::ServiceScriptedAnimations(
   }
 
   base::AutoReset<bool> servicing(&servicing_animations_, true);
+
+  const bool should_skip_when_paused =
+      RuntimeEnabledFeatures::PageAnimatorSkipWhenPausedEnabled();
+  if (should_skip_when_paused && page_->Paused()) {
+    has_deferred_service_scripted_animations_ = true;
+    page_->GetValidationMessageClient().LayoutOverlay();
+    return;
+  }
 
   // Once we are inside a frame's lifecycle, the AnimationClock should hold its
   // time value until the end of the frame.
@@ -108,6 +125,9 @@ void PageAnimator::ServiceScriptedAnimations(
   TRACE_EVENT0("blink,rail", "PageAnimator::serviceScriptedAnimations");
   if (!RuntimeEnabledFeatures::EventTimingMatchingHTMLEnabled()) {
     for (const auto& [document, can_throttle] : documents) {
+      if (ShouldSkipWindow(document->domWindow(), should_skip_when_paused)) {
+        continue;
+      }
       UpdateAnimationsForDocument(document, can_throttle,
                                   monotonic_animation_start_time);
     }
@@ -122,6 +142,9 @@ void PageAnimator::ServiceScriptedAnimations(
   // impact is understood.
   SyncScrollAttemptHeuristic heuristic(page_->MainFrame());
   ServiceScriptedAnimations(monotonic_animation_start_time, controllers);
+  if (should_skip_when_paused && page_->Paused()) {
+    has_deferred_service_scripted_animations_ = true;
+  }
   page_->GetValidationMessageClient().LayoutOverlay();
   MaybeScheduleDeferredAnimations();
 }
@@ -129,6 +152,8 @@ void PageAnimator::ServiceScriptedAnimations(
 void PageAnimator::ServiceScriptedAnimations(
     base::TimeTicks monotonic_time_now,
     const ControllersVector& controllers) {
+  const bool should_skip_when_paused =
+      RuntimeEnabledFeatures::PageAnimatorSkipWhenPausedEnabled();
   Vector<wtf_size_t> active_controllers_ids{};
   HeapVector<Member<ScriptedAnimationController>> active_controllers{};
   for (wtf_size_t i = 0; i < controllers.size(); ++i) {
@@ -177,6 +202,10 @@ void PageAnimator::ServiceScriptedAnimations(
       [&](const auto& function) {
         auto start_time = base::TimeTicks::Now();
         for (wtf_size_t i = 0; i < active_controllers.size(); ++i) {
+          if (ShouldSkipWindow(active_controllers[i]->GetWindow(),
+                               should_skip_when_paused)) {
+            continue;
+          }
           function(i);
           auto end_time = base::TimeTicks::Now();
           time_intervals[i] += end_time - start_time;
@@ -266,6 +295,10 @@ void PageAnimator::ServiceScriptedAnimations(
 
   // 8. For each doc of docs, run the resize steps for doc.
   run_for_all_controllers_with_timing([&](wtf_size_t i) {
+    if (ShouldSkipWindow(controllers[i].first->GetWindow(),
+                         should_skip_when_paused)) {
+      return;
+    }
     controllers[i].first->DispatchEvents(BindRepeating([](Event* event) {
       return event->type() == event_type_names::kResize;
     }));
@@ -289,6 +322,13 @@ void PageAnimator::ServiceScriptedAnimations(
   // events. Both must be dispatched in Step 10 per spec.
   run_for_all_active_controllers_with_timing([&](wtf_size_t i) {
     active_controllers[i]->CallMediaQueryListListeners();
+    // `CallMediaQueryListListeners()` runs script that may pause, freeze, or
+    // detach the window. Skip dispatching `MediaQueryListEvent`s so queued
+    // events wait until the window resumes.
+    if (ShouldSkipWindow(active_controllers[i]->GetWindow(),
+                         should_skip_when_paused)) {
+      return;
+    }
     if (RuntimeEnabledFeatures::EventTimingMatchingHTMLEnabled()) {
       active_controllers[i]->DispatchEvents(BindRepeating([](Event* event) {
         return event->InterfaceName() ==
@@ -310,6 +350,13 @@ void PageAnimator::ServiceScriptedAnimations(
       if (document) {
         UpdateAnimationsForDocument(document, /*can_throttle=*/false,
                                     monotonic_time_now);
+      }
+      // `UpdateAnimationsForDocument()` runs a microtask checkpoint that may
+      // pause, freeze, or detach the window. Skip dispatching remaining events
+      // so they wait until the window resumes.
+      if (ShouldSkipWindow(active_controllers[i]->GetWindow(),
+                           should_skip_when_paused)) {
+        return;
       }
       // While the HTML spec mentions only animation events for this step,
       // we are sending animation events as well as any event types not
@@ -358,7 +405,11 @@ void PageAnimator::ServiceScriptedAnimations(
   run_for_all_active_controllers_with_timing([&](wtf_size_t i) {
     auto scope = SyncScrollAttemptHeuristic::GetRequestAnimationFrameScope();
     active_controllers[i]->ExecuteFrameCallbacks();
-    if (!active_controllers[i]->GetExecutionContext()) {
+    // `ExecuteFrameCallbacks()` runs script that may pause, freeze, or detach
+    // the window. Skip marking a pending rAF and scheduling another frame
+    // while paused or frozen; deferred work is rescheduled when resumed.
+    if (ShouldSkipWindow(active_controllers[i]->GetWindow(),
+                         should_skip_when_paused)) {
       return;
     }
     auto* animator = active_controllers[i]->GetPageAnimator();
@@ -389,7 +440,12 @@ void PageAnimator::PostAnimate() {
   // events such as setInterval (see https://crbug.com/995806). This isn't a
   // perfect heuristic, but at the very least we know that if there is a pending
   // RAF we will be getting a new frame and thus don't need to unlock the clock.
-  if (!next_frame_has_pending_raf_) {
+  // Also unlock the clock when `page_->Paused()` is true (under
+  // `PageAnimatorSkipWhenPaused`), since pending rAF callbacks are skipped
+  // while paused and will not produce a normal frame unlock.
+  if (!next_frame_has_pending_raf_ ||
+      (page_->Paused() &&
+       RuntimeEnabledFeatures::PageAnimatorSkipWhenPausedEnabled())) {
     Clock().SetAllowedToDynamicallyUpdateTime(true);
     DocumentsVector documents = GetAllDocuments(page_->MainFrame());
     for (const auto& [document, can_throttle] : documents) {
@@ -399,8 +455,16 @@ void PageAnimator::PostAnimate() {
   next_frame_has_pending_raf_ = false;
 }
 
+void PageAnimator::OnPagePausedChanged() {
+  if (!servicing_animations_) {
+    MaybeScheduleDeferredAnimations();
+  }
+}
+
 void PageAnimator::MaybeScheduleDeferredAnimations() {
-  if (!has_deferred_service_scripted_animations_) {
+  if (!has_deferred_service_scripted_animations_ ||
+      (page_->Paused() &&
+       RuntimeEnabledFeatures::PageAnimatorSkipWhenPausedEnabled())) {
     return;
   }
   has_deferred_service_scripted_animations_ = false;

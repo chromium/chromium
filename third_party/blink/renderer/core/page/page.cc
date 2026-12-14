@@ -742,6 +742,7 @@ void Page::SetPaused(bool paused) {
       local_frame->OnPageLifecycleStateUpdated();
     }
   }
+  Animator().OnPagePausedChanged();
 }
 
 void Page::SetShowPausedHudOverlay(bool show_overlay) {
