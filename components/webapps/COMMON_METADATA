@@ -9,13 +9,57 @@ buganizer_public: {
 # Opt in to agentic code review.
 agentic_review {
   # Web apps Mojo security and origin validation in non-test files.
+  # Keep in sync with chrome/browser/web_applications/COMMON_METADATA.
   capability_groups {
-    path_expression: "components/webapps/.*\\.(cc|h|mm)"
+    path_expression: [
+      "components/webapps/.*\\.(cc|h|mm)",
+      "chrome/browser/webapps/.*\\.(cc|h|mm)"
+    ]
+    path_expression_exclusion: [
+      ".*/test(s|_support)?/.*",
+      ".*/(test|fake|mock)_[^/]*",
+      ".*_(unittest|browsertest|interactive_uitest|perftest|ui_test|fuzzer|test)(_[a-z0-9_]+)?\\.(cc|h|mm)"
+    ]
+    content_patterns: [
+      "\\bDocumentService\\b",
+      "\\bReportBadMessage",
+      "\\bmojo::Receiver\\b",
+      "\\bmojo::PendingReceiver\\b",
+      "\\bmojo::SelfOwnedReceiver\\b",
+      "\\bBindReceiver\\b",
+      "\\bGetLastCommittedOrigin\\b",
+      "\\bIsSameOriginWith\\b"
+    ]
+    review_capability_skills: ["components/webapps/_agents/skills/webapps-layering-and-security-review/SKILL.md"]
+  }
+  # Also trigger Mojo security review on edits to existing service implementations
+  # even if the diff does not add a receiver or origin-check token.
+  capability_groups {
+    path_expression: [
+      "components/webapps/(?:.*_service_impl\\.(cc|h)|browser/banners/before_install_prompt_event\\.(cc|h)|renderer/web_page_metadata_agent\\.(cc|h)|services/web_app_origin_association/web_app_origin_association_(?:parser|fetcher)\\.(cc|h))",
+      "chrome/browser/webapps/installable/installed_webapp_geolocation_(?:bridge|context)\\.(cc|h)"
+    ]
     path_expression_exclusion: [
       ".*/test(s|_support)?/.*",
       ".*/(test|fake|mock)_[^/]*",
       ".*_(unittest|browsertest|interactive_uitest|perftest|ui_test|fuzzer|test)(_[a-z0-9_]+)?\\.(cc|h|mm)"
     ]
     review_capability_skills: ["components/webapps/_agents/skills/webapps-layering-and-security-review/SKILL.md"]
+  }
+  # Enforce webapps::ManifestId strong type instead of raw GURL.
+  # Keep in sync with chrome/browser/web_applications/COMMON_METADATA.
+  capability_groups {
+    path_expression: ["(components/webapps|chrome/browser/webapps|chrome/browser/banners)/.*\\.(cc|h)"]
+    path_expression_exclusion: [
+      ".*/test(s|_support)?/.*",
+      ".*/(test|fake|mock)_[^/]*",
+      ".*_(unittest|browsertest|interactive_uitest|perftest|ui_test|fuzzer|test)(_[a-z0-9_]+)?\\.(cc|h|mm)"
+    ]
+    content_patterns: [
+      "\\bGURL\\b.*(?:manifest_id|ManifestId)",
+      "\\b(?:Valid)?ManifestId\\s*\\(",
+      "manifest_id\\.value\\s*\\("
+    ]
+    rules: ["components/webapps/knowledge_base/use-manifest-id-strong-type.md"]
   }
 }

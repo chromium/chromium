@@ -4,3 +4,30 @@ monorail: {
 buganizer_public: {
   component_id: 1456639
 }
+
+# Opt in to agentic code review.
+agentic_review {
+  # Enforce manifest invariants on both Blink and non-Blink Mojo boundaries.
+  capability_groups {
+    path_expression: [
+      "(third_party/blink/(renderer/modules|public/common|common|public/mojom)/manifest|content/browser/manifest)/.*\\.(cc|h|mojom)"
+    ]
+    path_expression_exclusion: [
+      ".*_(unittest|browsertest|fuzzer|test)(_[a-z0-9_]+)?\\.(cc|h)"
+    ]
+    rules: ["third_party/blink/renderer/modules/manifest/knowledge_base/enforce-manifest-invariants-at-mojo-boundary.md"]
+  }
+  # Anchor manifest origin/site checks to document_url, not manifest_url.
+  capability_groups {
+    path_expression: [
+      "(third_party/blink/renderer/modules/manifest|content/browser/manifest)/.*\\.(cc|h)"
+    ]
+    path_expression_exclusion: [
+      ".*_(unittest|browsertest|test)(_[a-z0-9_]+)?\\.(cc|h)"
+    ]
+    content_patterns: [
+      "\\bmanifest_url_?\\b"
+    ]
+    rules: ["third_party/blink/renderer/modules/manifest/knowledge_base/use-document-url-not-manifest-url-for-origin-checks.md"]
+  }
+}

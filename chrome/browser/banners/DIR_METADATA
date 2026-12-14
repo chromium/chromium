@@ -1,1 +1,1 @@
-mixins: "//chrome/browser/banners/COMMON_METADATA"
+mixins: "//components/webapps/COMMON_METADATA"

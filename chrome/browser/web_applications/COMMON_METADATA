@@ -8,39 +8,288 @@ buganizer_public: {
 
 # Opt in to agentic code review.
 agentic_review {
-  # Web apps tests: unit, browser, and interactive UI tests in the desktop
-  # trees, and the web apps sync integration tests.
+  # Retained whole-control-flow and layering review skills.
+  capability_groups {
+    path_expression: "chrome/browser/web_applications/(?:isolated_web_apps/)?commands/.*\\.(cc|h)"
+    path_expression_exclusion: [
+      ".*/test(s|_support)?/.*",
+      ".*/(test|fake|mock)_[^/]*",
+      ".*_(unittest|browsertest|interactive_uitest|interactve_uitest|perftest|ui_test|fuzzer|test)(_[a-z0-9_]+)?\\.(cc|h|mm)"
+    ]
+    review_capability_skills: ["components/webapps/_agents/skills/webapps-command-and-lock-review/SKILL.md"]
+  }
+  capability_groups {
+    path_expression: "chrome/browser/(?:web_applications|ui/web_applications|ui/views/web_apps)/.*\\.(cc|h|mm)"
+    path_expression_exclusion: [
+      ".*/test(s|_support)?/.*",
+      ".*/(test|fake|mock)_[^/]*",
+      ".*_(unittest|browsertest|interactive_uitest|interactve_uitest|perftest|ui_test|fuzzer|test)(_[a-z0-9_]+)?\\.(cc|h|mm)",
+      "chrome/browser/web_applications/(?:isolated_web_apps/)?commands/.*"
+    ]
+    content_patterns: [
+      "\\bWebAppRegistrar\\b",
+      "\\bregistrar_unsafe\\s*\\(",
+      "\\bscheduler\\s*\\(",
+      "\\bScheduleCommand\\b"
+    ]
+    review_capability_skills: ["components/webapps/_agents/skills/webapps-command-and-lock-review/SKILL.md"]
+  }
+  # Keep in sync with components/webapps/COMMON_METADATA.
+  capability_groups {
+    path_expression: "chrome/browser/(web_applications|ui/web_applications)/.*\\.(cc|h|mm)"
+    path_expression_exclusion: [
+      ".*/test(s|_support)?/.*",
+      ".*/(test|fake|mock)_[^/]*",
+      ".*_(unittest|browsertest|interactive_uitest|interactve_uitest|perftest|ui_test|fuzzer|test)(_[a-z0-9_]+)?\\.(cc|h|mm)"
+    ]
+    content_patterns: [
+      "\\bDocumentService\\b",
+      "\\bReportBadMessage",
+      "\\bmojo::Receiver\\b",
+      "\\bmojo::PendingReceiver\\b",
+      "\\bmojo::SelfOwnedReceiver\\b",
+      "\\bBindReceiver\\b",
+      "\\bGetLastCommittedOrigin\\b",
+      "\\bIsSameOriginWith\\b"
+    ]
+    review_capability_skills: ["components/webapps/_agents/skills/webapps-layering-and-security-review/SKILL.md"]
+  }
+  capability_groups {
+    path_expression: "chrome/browser/web_applications/(?:.*_service_impl\\.(cc|h)|os_integration/mac/web_app_shortcut_copier_mac\\.mm)"
+    path_expression_exclusion: [
+      ".*/test(s|_support)?/.*",
+      ".*/(test|fake|mock)_[^/]*",
+      ".*_(unittest|browsertest|interactive_uitest|interactve_uitest|perftest|ui_test|fuzzer|test)(_[a-z0-9_]+)?\\.(cc|h|mm)"
+    ]
+    review_capability_skills: ["components/webapps/_agents/skills/webapps-layering-and-security-review/SKILL.md"]
+  }
+
+  # Cross-hub strong-type manifest ID rule from components/webapps.
+  # Keep in sync with components/webapps/COMMON_METADATA.
+  capability_groups {
+    path_expression: "chrome/browser/(web_applications|ui/web_applications|ui/views/web_apps)/.*\\.(cc|h)"
+    path_expression_exclusion: [
+      ".*/test(s|_support)?/.*",
+      ".*/(test|fake|mock)_[^/]*",
+      ".*_(unittest|browsertest|interactive_uitest|interactve_uitest|perftest|ui_test|fuzzer|test)(_[a-z0-9_]+)?\\.(cc|h|mm)"
+    ]
+    content_patterns: [
+      "\\bGURL\\b.*(?:manifest_id|ManifestId)",
+      "\\b(?:Valid)?ManifestId\\s*\\(",
+      "manifest_id\\.value\\s*\\("
+    ]
+    rules: ["components/webapps/knowledge_base/use-manifest-id-strong-type.md"]
+  }
+
+  # Desktop WebApps production KB rules.
+  capability_groups {
+    path_expression: "chrome/browser/(?:web_applications|ui/web_applications|ui/views/web_apps)/.*\\.(cc|h)"
+    path_expression_exclusion: [
+      ".*/test(s|_support)?/.*",
+      ".*/(test|fake|mock)_[^/]*",
+      ".*_(unittest|browsertest|interactive_uitest|interactve_uitest|perftest|ui_test|fuzzer|test)(_[a-z0-9_]+)?\\.(cc|h|mm)",
+      "chrome/browser/web_applications/web_app_registrar\\.cc",
+      "chrome/browser/web_applications/web_app_filter\\.(cc|h)"
+    ]
+    content_patterns: [
+      "\\bGetAppById\\s*\\(",
+      "\\bGetInstallState\\(",
+      "\\bGetAppIds\\(\\)\\.size\\(",
+      "isolation_data\\(\\)\\.has_value\\(",
+      "\\bInstalledInOperatingSystemForTesting\\b"
+    ]
+    rules: ["chrome/browser/web_applications/knowledge_base/use-webapp-filter-for-registrar-queries.md"]
+  }
+  capability_groups {
+    path_expression: "chrome/browser/(?:web_applications|ui/web_applications|ui/views/web_apps)/.*\\.(cc|h|mm)"
+    path_expression_exclusion: [
+      ".*/test(s|_support)?/.*",
+      ".*/(test|fake|mock)_[^/]*",
+      ".*_(unittest|browsertest|interactive_uitest|interactve_uitest|perftest|ui_test|fuzzer|test)(_[a-z0-9_]+)?\\.(cc|h|mm)",
+      "chrome/browser/web_applications/locks/with_app_resources\\.cc",
+      ".*web_app_sync_bridge\\.(cc|h)",
+      "chrome/browser/web_applications/jobs/finalize_install_or_update_job\\.cc",
+      "chrome/browser/web_applications/os_integration/os_integration_manager\\.cc"
+    ]
+    content_patterns: [
+      "sync_bridge(?:_unsafe)?\\(\\)\\s*\\.\\s*BeginUpdate",
+      "\\b(?:registrar_unsafe|sync_bridge_unsafe)\\s*\\(",
+      "provider(?:_|\\(\\))?\\s*(?:\\.|->)(?:os_integration_manager|install_manager)\\s*\\("
+    ]
+    rules: ["chrome/browser/web_applications/knowledge_base/use-lock-accessors-not-unsafe-provider.md"]
+  }
+  capability_groups {
+    path_expression: "chrome/browser/web_applications/(?:isolated_web_apps/)?commands/.*\\.(cc|h)"
+    path_expression_exclusion: [
+      ".*/test(s|_support)?/.*",
+      ".*/(test|fake|mock)_[^/]*",
+      ".*_(unittest|browsertest|interactive_uitest|interactve_uitest|perftest|ui_test|fuzzer|test)(_[a-z0-9_]+)?\\.(cc|h|mm)"
+    ]
+    content_patterns: [
+      "\\bStartWithLock\\s*\\(",
+      "\\bGetAppById\\s*\\("
+    ]
+    rules: ["chrome/browser/web_applications/knowledge_base/recheck-state-in-command-start-with-lock.md"]
+  }
+  capability_groups {
+    path_expression: "chrome/browser/web_applications/(?:web_app|web_app_registrar|web_app_sync_bridge|web_app_database.*|web_app_icon_manager|web_app_proto_utils|model/.*)\\.(cc|h)"
+    path_expression_exclusion: [
+      ".*/test(s|_support)?/.*",
+      ".*/(test|fake|mock)_[^/]*",
+      ".*_(unittest|browsertest|interactive_uitest|interactve_uitest|perftest|ui_test|fuzzer|test)(_[a-z0-9_]+)?\\.(cc|h|mm)"
+    ]
+    content_patterns: [
+      "\\b(?:CHECK(?:_[A-Z_]+)?|NOTREACHED|ValidManifestId|GenerateManifestId\\w*)\\b"
+    ]
+    rules: ["chrome/browser/web_applications/knowledge_base/no-fatal-checks-on-persisted-db-fields.md"]
+  }
+  capability_groups {
+    path_expression: "chrome/browser/(?:web_applications|ui/web_applications)/.*\\.(cc|h)"
+    path_expression_exclusion: [
+      ".*/test(s|_support)?/.*",
+      ".*/(test|fake|mock)_[^/]*",
+      ".*_(unittest|browsertest|interactive_uitest|interactve_uitest|perftest|ui_test|fuzzer|test)(_[a-z0-9_]+)?\\.(cc|h|mm)"
+    ]
+    content_patterns: [
+      "\\bCreateNetworkServiceDefaultFactory\\b",
+      "\\bSimpleURLLoader::Create\\b",
+      "\\bResourceRequest\\b",
+      "\\bGetURLLoaderFactory\\b"
+    ]
+    rules: ["chrome/browser/web_applications/knowledge_base/set-trusted-client-security-state-on-browser-manifest-fetches.md"]
+  }
+  capability_groups {
+    path_expression: "chrome/browser/web_applications/.*\\.(cc|h)"
+    path_expression_exclusion: [
+      ".*/test(s|_support)?/.*",
+      ".*/(test|fake|mock)_[^/]*",
+      ".*_(unittest|browsertest|interactive_uitest|interactve_uitest|perftest|ui_test|fuzzer|test)(_[a-z0-9_]+)?\\.(cc|h|mm)",
+      "chrome/browser/web_applications/isolated_web_apps/.*",
+      "chrome/browser/web_applications/sub_apps/.*"
+    ]
+    content_patterns: [
+      "\\bManifestUpdateManager\\b",
+      "\\bManifestSilentUpdateCommand\\b",
+      "\\bFetchManifestAndUpdateCommand\\b",
+      "\\bManifestUpdateJob\\b",
+      "manifest_update_"
+    ]
+    rules: ["chrome/browser/web_applications/knowledge_base/decouple-iwa-from-pwa-update-and-core.md"]
+  }
+  capability_groups {
+    path_expression: "chrome/browser/web_applications/(?:manifest_update_manager|commands/manifest_silent_update_command|commands/fetch_manifest_and_update_command|jobs/manifest_update_job)\\.(cc|h)"
+    path_expression_exclusion: [
+      ".*/test(s|_support)?/.*",
+      ".*/(test|fake|mock)_[^/]*",
+      ".*_(unittest|browsertest|interactive_uitest|interactve_uitest|perftest|ui_test|fuzzer|test)(_[a-z0-9_]+)?\\.(cc|h|mm)"
+    ]
+    rules: ["chrome/browser/web_applications/knowledge_base/decouple-iwa-from-pwa-update-and-core.md"]
+  }
+  capability_groups {
+    path_expression: "chrome/browser/ui/(?:web_applications|views/web_apps)/.*\\.(cc|h|mm)"
+    path_expression_exclusion: [
+      ".*/test(s|_support)?/.*",
+      ".*/(test|fake|mock)_[^/]*",
+      ".*_(unittest|browsertest|interactive_uitest|interactve_uitest|perftest|ui_test|fuzzer|test)(_[a-z0-9_]+)?\\.(cc|h|mm)"
+    ]
+    content_patterns: [
+      "\\bAppBrowserController::(?:IsWebApp|From)\\s*\\("
+    ]
+    rules: ["chrome/browser/web_applications/knowledge_base/do-not-conflate-is-web-app-with-window-type.md"]
+  }
+  capability_groups {
+    path_expression: "chrome/browser/ui/views/web_apps/.*\\.(cc|h)"
+    path_expression_exclusion: [
+      ".*/test(s|_support)?/.*",
+      ".*/(test|fake|mock)_[^/]*",
+      ".*_(unittest|browsertest|interactive_uitest|interactve_uitest|perftest|ui_test|fuzzer|test)(_[a-z0-9_]+)?\\.(cc|h|mm)"
+    ]
+    content_patterns: [
+      "\\bDialogModel::Builder\\b",
+      "\\bSetAcceptCallback\\b",
+      "\\bAddOkButton\\b",
+      "\\bSetDefaultButton\\b",
+      "\\bDialogButton::kOk\\b"
+    ]
+    rules: ["chrome/browser/web_applications/knowledge_base/override-default-dialog-button-for-install-prompts.md"]
+  }
+  capability_groups {
+    path_expression: "chrome/browser/web_applications/app_service/.*\\.(cc|h)"
+    path_expression_exclusion: [
+      ".*/test(s|_support)?/.*",
+      ".*/(test|fake|mock)_[^/]*",
+      ".*_(unittest|browsertest|interactive_uitest|interactve_uitest|perftest|ui_test|fuzzer|test)(_[a-z0-9_]+)?\\.(cc|h|mm)"
+    ]
+    content_patterns: [
+      "\\b(?:Maybe)?SetSupportedLinksPreference\\b",
+      "\\bRemoveSupportedLinksPreference\\b",
+      "\\bMaybeMigrateLinkCapturingPreferences\\b",
+      "\\bOnPreferredAppsListInitialized\\b",
+      "\\bOnPreferredAppChanged\\b",
+      "\\bPublishWebApp\\b"
+    ]
+    rules: ["chrome/browser/web_applications/knowledge_base/no-sync-preferred-apps-change-in-observer.md"]
+  }
+  capability_groups {
+    path_expression: "chrome/browser/web_applications/(?:isolated_web_apps/)?(?:commands|jobs)/.*\\.(cc|h)"
+    path_expression_exclusion: [
+      ".*/test(s|_support)?/.*",
+      ".*/(test|fake|mock)_[^/]*",
+      ".*_(unittest|browsertest|interactive_uitest|interactve_uitest|perftest|ui_test|fuzzer|test)(_[a-z0-9_]+)?\\.(cc|h|mm)"
+    ]
+    rules: ["chrome/browser/web_applications/knowledge_base/reset-owned-job-on-completion-callback.md"]
+  }
+
+  # Desktop WebApps testing KB rules.
   capability_groups {
     path_expression: [
       "chrome/browser/(web_applications|ui/web_applications|ui/views/web_apps)/.*_(unittest|browsertest|interactive_uitest|interactve_uitest|ui_test)(_[a-z0-9_]+)?\\.(cc|mm)",
       "chrome/browser/sync/test/integration/web_apps/.*_test(_[a-z0-9_]+)?\\.cc"
     ]
     path_expression_exclusion: [".*_(base|util|utils|helper|helpers|mixin)\\.(cc|mm)"]
-    review_capability_skills: ["chrome/browser/web_applications/docs/skills/webapps-testing-review/SKILL.md"]
-  }
-  capability_groups {
-    path_expression: "chrome/browser/web_applications/app_service/.*\\.(cc|h)"
-    path_expression_exclusion: [".*_(unittest|browsertest)\\.(cc|h)"]
-    review_capability_skills: ["chrome/browser/web_applications/_agents/skills/webapps-app-service-review/SKILL.md"]
-  }
-  # Web apps commands, locks, and provider usage in non-test desktop files.
-  capability_groups {
-    path_expression: "chrome/browser/(web_applications|ui/web_applications|ui/views/web_apps)/.*\\.(cc|h|mm)"
-    path_expression_exclusion: [
-      ".*/test(s|_support)?/.*",
-      ".*/(test|fake|mock)_[^/]*",
-      ".*_(unittest|browsertest|interactive_uitest|perftest|ui_test|fuzzer|test)(_[a-z0-9_]+)?\\.(cc|h|mm)"
+    content_patterns: [
+      "\\bRun(?:AllTasks)?UntilIdle\\s*\\(",
+      "PlatformThread::Sleep",
+      "base::OneShotTimer",
+      "PostDelayedTask"
     ]
-    review_capability_skills: ["components/webapps/_agents/skills/webapps-command-and-lock-review/SKILL.md"]
+    rules: ["chrome/browser/web_applications/knowledge_base/await-commands-instead-of-idle-or-sleep.md"]
   }
-  # Web apps Mojo security and origin validation in non-test files.
   capability_groups {
-    path_expression: "chrome/browser/(web_applications|ui/web_applications)/.*\\.(cc|h|mm)"
-    path_expression_exclusion: [
-      ".*/test(s|_support)?/.*",
-      ".*/(test|fake|mock)_[^/]*",
-      ".*_(unittest|browsertest|interactive_uitest|perftest|ui_test|fuzzer|test)(_[a-z0-9_]+)?\\.(cc|h|mm)"
+    path_expression: [
+      "chrome/browser/(web_applications|ui/web_applications|ui/views/web_apps)/.*_(unittest|browsertest|interactive_uitest|interactve_uitest|ui_test)(_[a-z0-9_]+)?\\.(cc|mm)",
+      "chrome/browser/sync/test/integration/web_apps/.*_test(_[a-z0-9_]+)?\\.cc"
     ]
-    review_capability_skills: ["components/webapps/_agents/skills/webapps-layering-and-security-review/SKILL.md"]
+    path_expression_exclusion: [
+      ".*_(base|util|utils|helper|helpers|mixin)\\.(cc|mm)",
+      ".*web_app(?:_registrar|_sync_bridge|_database.*|_proto_utils)?_unittest\\.cc"
+    ]
+    content_patterns: [
+      "\\bCreateApp\\s*\\(",
+      "\\bCreateWebApp(?:FromSyncProto)?\\s*\\(",
+      "\\bCreateRandomWebApp\\s*\\("
+    ]
+    rules: ["chrome/browser/web_applications/knowledge_base/install-test-apps-with-test-utils.md"]
+  }
+  capability_groups {
+    path_expression: [
+      "chrome/browser/(web_applications|ui/web_applications|ui/views/web_apps)/.*_(unittest|browsertest|interactive_uitest|interactve_uitest|ui_test)(_[a-z0-9_]+)?\\.(cc|mm)",
+      "chrome/browser/sync/test/integration/web_apps/.*_test(_[a-z0-9_]+)?\\.cc"
+    ]
+    path_expression_exclusion: [
+      ".*_(base|util|utils|helper|helpers|mixin)\\.(cc|mm)",
+      ".*web_app_command_manager_unittest\\.cc",
+      ".*web_app_logging_unittest\\.cc",
+      ".*isolated_web_app_cache_browsertest\\.cc",
+      ".*/locks/.*_unittest\\.cc",
+      ".*web_app_unittest\\.cc"
+    ]
+    content_patterns: [
+      "\\bGetEntries\\s*\\(",
+      "\\bToDebugValue\\s*\\(",
+      "\\bGetDebugValue\\s*\\(",
+      "\\bGetMutableDebugValue\\s*\\("
+    ]
+    rules: ["chrome/browser/web_applications/knowledge_base/assert-outcomes-not-command-debug-values.md"]
   }
 }

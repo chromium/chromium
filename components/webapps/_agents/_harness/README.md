@@ -165,12 +165,18 @@ and contributors discover it:
    `_agents/` manifests and `<project>_agent` is optional for teams whose main
    goal is guiding external or automated contributors rather than running the
    full multi-CL harness workflow.
-5. **`COMMON_METADATA` `agentic_review` skills (auto-run on every CL):**
-   Checkable review rubrics (`Look for` / `Do not flag`). Split production and
-   test rules with `path_expression_exclusion`, and keep review skills out of
-   `_agents/skills.json` so they do not bloat interactive sessions. Overlap
-   between authoring docs (prevention) and review rubrics (detection) is
-   expected; keep each authoring rule in only one of items 1-4.
+5. **`COMMON_METADATA` `agentic_review` rules and skills (auto-run on every
+   CL):** Colocate atomic yes/no checks in `knowledge_base/*.md` next to each
+   `COMMON_METADATA` hub and narrow them with `content_patterns` when scoping
+   broader directories. Because `content_patterns` only match added lines, omit
+   `content_patterns` and scope by path whenever the bug is a missing call or
+   check. When wiring a shared rule into another hub's `COMMON_METADATA`, add a
+   `# Keep in sync with <file>` comment on each copied group. Reserve
+   `review_capability_skills` for whole-control-flow checks, and keep review
+   skills out of `_agents/skills.json` so they do not bloat interactive
+   sessions. Split production and test rules with `path_expression_exclusion`.
+   Overlap between authoring docs (prevention) and review rules (detection) is
+   expected. Keep each authoring rule in only one of items 1 to 4.
 
 ### AGENTS.md files
 

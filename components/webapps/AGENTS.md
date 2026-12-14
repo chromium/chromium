@@ -78,3 +78,19 @@ and Web App Manifest processing in Chromium.
 - For copy-pasteable test targets, commands, and runner recipes across Desktop,
   Android, and Shared Components, load skill
   [`webapps-dev`](_agents/skills/webapps-dev/SKILL.md).
+
+## CHAI Code Review Rules
+
+1. **Atomic rules (`knowledge_base/`):** Place yes/no rules in
+   `knowledge_base/<slug>.md` beside the owning `COMMON_METADATA` hub
+   ([`components/webapps/`](COMMON_METADATA),
+   [`chrome/browser/web_applications/`](/chrome/browser/web_applications/COMMON_METADATA),
+   or
+   [`third_party/blink/renderer/modules/manifest/`](/third_party/blink/renderer/modules/manifest/COMMON_METADATA)).
+   Pair rules with `content_patterns` when scoping broader directories. Because
+   `content_patterns` only match added lines, omit `content_patterns` and scope
+   by path whenever the bug is a missing call or check. When wiring a rule from
+   `components/webapps/knowledge_base/` into another hub's `COMMON_METADATA`,
+   add a `# Keep in sync with <file>` comment on each copied group.
+2. **Control-flow checks (`review_capability_skills`):** Reserve review skills
+   for multi-file or whole-control-flow checks that require wider context.
