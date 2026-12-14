@@ -4,7 +4,9 @@
 
 #include "net/tools/transport_security_state_generator/preloaded_state_generator.h"
 
+#include <algorithm>
 #include <string>
+#include <vector>
 
 #include "base/logging.h"
 #include "base/strings/strcat.h"
@@ -200,6 +202,42 @@ std::string PreloadedStateGenerator::GeneratePkp(
   return output;
 }
 
+std::string PreloadedStateGenerator::GenerateStrongKeys(
+    const std::string& preload_template,
+    const StrongKeyEntries& entries) {
+  std::string output = preload_template;
+
+  std::string hosts_output;
+  if (entries.empty()) {
+    hosts_output =
+        "base::fixed_flat_map<std::string_view, "
+        "net::PreloadedStrongKeysSource::Entry, 0>()";
+  } else {
+    // Sort by hostname so constexpr fixed_flat_map construction does not hit
+    // compiler step limits on large lists.
+    std::vector<const StrongKeyEntry*> sorted_entries;
+    sorted_entries.reserve(entries.size());
+    for (const auto& entry : entries) {
+      sorted_entries.push_back(entry.get());
+    }
+    std::ranges::sort(sorted_entries, {}, &StrongKeyEntry::hostname);
+
+    hosts_output =
+        base::StrCat({"base::MakeFixedFlatMap<std::string_view, "
+                      "net::PreloadedStrongKeysSource::Entry>({",
+                      kNewLine});
+    for (const StrongKeyEntry* entry : sorted_entries) {
+      base::StrAppend(&hosts_output,
+                      {kIndent, "{\"", entry->hostname, "\", {",
+                       FormatBool(entry->include_subdomains), "}},", kNewLine});
+    }
+    hosts_output.append("})");
+  }
+
+  ReplaceTag("STRONG_KEY_HOSTS", hosts_output, &output);
+  return output;
+}
+
 void PreloadedStateGenerator::ProcessSPKIHashes(const Pinsets& pinset,
                                                 std::string* tpl) {
   std::string output;
@@ -265,7 +303,6 @@ void PreloadedStateGenerator::ProcessPinsets(const Pinsets& pinset,
          FormatPinsetName(uppercased_name), " = {", accepted_pins_names, ", ",
          rejected_pins_names, "};", kNewLine});
   }
-
 
   base::TrimString(certs_output, kNewLine, &certs_output);
 

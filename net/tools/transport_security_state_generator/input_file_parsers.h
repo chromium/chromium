@@ -62,6 +62,14 @@ bool ParsePkpJson(std::string_view pins_json,
                   PinEntries* pin_entries,
                   Pinsets* pinsets);
 
+// Parses the `strong_keys_json` string; copies the items under the "entries"
+// key to `entries`.
+//
+// More info on the format can be found in
+// net/cert/preloaded_strong_keys_static.json
+bool ParseStrongKeysJson(std::string_view strong_keys_json,
+                         StrongKeyEntries* entries);
+
 }  // namespace net::transport_security_state
 
 #endif  // NET_TOOLS_TRANSPORT_SECURITY_STATE_GENERATOR_INPUT_FILE_PARSERS_H_

@@ -37,10 +37,13 @@ class PreloadedStateGenerator {
                           const Pinsets& pinsets,
                           base::Time timestamp);
 
+  // Returns the generated C++ code on success and the empty string on failure.
+  std::string GenerateStrongKeys(const std::string& preload_template,
+                                 const StrongKeyEntries& entries);
+
  private:
   void ProcessSPKIHashes(const Pinsets& pinset, std::string* tpl);
-  void ProcessPinsets(const Pinsets& pinset,
-                      std::string* tpl);
+  void ProcessPinsets(const Pinsets& pinset, std::string* tpl);
   void ProcessPinEntries(const PinEntries& pin_entries, std::string* tpl);
 };
 

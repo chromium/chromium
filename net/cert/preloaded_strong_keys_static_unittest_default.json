@@ -1,0 +1,13 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+// Preloaded strong public key requirements list for net_unittests. Tests
+// should never depend on the real production list.
+{
+  "entries": [
+    { "name": "strong-key-preloaded.test" },
+    { "name": "include-subdomains-strong-key-preloaded.test", "include_subdomains": true },
+    { "name": "strong-key-example" }
+  ]
+}

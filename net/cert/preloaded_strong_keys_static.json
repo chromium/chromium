@@ -1,0 +1,19 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+// This file contains the preloaded strong public key requirements list in a
+// machine-readable format.
+//
+// The top-level element is a dictionary with a single key, "entries", which is
+// a list of objects. Each object has the following members:
+//   name: (string) the canonicalized DNS name of the host in question.
+//   include_subdomains: (optional boolean) whether the requirement also applies
+//       to all subdomains of |name|. Defaults to false.
+//
+// Hosts covered by this list require every certificate in the verified chain
+// to use a strong public key (ECDSA on P-384 or P-521, RSA >= 3072 bits, or
+// ML-DSA-44/65/87).
+{
+  "entries": []
+}

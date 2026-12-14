@@ -47,6 +47,13 @@ struct PinEntry {
 
 using PinEntries = std::vector<std::unique_ptr<PinEntry>>;
 
+struct StrongKeyEntry {
+  std::string hostname;
+  bool include_subdomains = false;
+};
+
+using StrongKeyEntries = std::vector<std::unique_ptr<StrongKeyEntry>>;
+
 }  // namespace net::transport_security_state
 
 #endif  // NET_TOOLS_TRANSPORT_SECURITY_STATE_GENERATOR_TRANSPORT_SECURITY_STATE_ENTRY_H_

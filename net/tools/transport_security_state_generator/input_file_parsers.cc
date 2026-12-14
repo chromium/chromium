@@ -516,4 +516,22 @@ bool ParsePkpJson(std::string_view pins_json,
   return true;
 }
 
+bool ParseStrongKeysJson(std::string_view strong_keys_json,
+                         StrongKeyEntries* entries) {
+  static constexpr std::array<std::string_view, 2> kValidStrongKeysKeys = {
+      kNameJSONKey,
+      kIncludeSubdomainsJSONKey,
+  };
+
+  return ParseJsonHostEntries(
+             strong_keys_json, "strong keys", kValidStrongKeysKeys,
+             [entries](const base::DictValue& /*parsed*/, std::string hostname,
+                       bool include_subdomains) {
+               entries->push_back(std::make_unique<StrongKeyEntry>(
+                   std::move(hostname), include_subdomains));
+               return true;
+             })
+      .has_value();
+}
+
 }  // namespace net::transport_security_state

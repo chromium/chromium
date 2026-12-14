@@ -118,6 +118,12 @@ data/ssl/certificates/duplicate_cn_2.pem
 data/ssl/certificates/ec-prime256v1-1.key
 data/ssl/certificates/ec-prime256v1-2.key
 data/ssl/certificates/ec-prime256v1-3.key
+data/ssl/certificates/ec-secp384r1-1.key
+data/ssl/certificates/ec-secp384r1-2.key
+data/ssl/certificates/ec-secp384r1-3.key
+data/ssl/certificates/ec-secp521r1-1.key
+data/ssl/certificates/ec-secp521r1-2.key
+data/ssl/certificates/ec-secp521r1-3.key
 data/ssl/certificates/eku-test-root.pem
 data/ssl/certificates/ev_test.pem
 data/ssl/certificates/ev_test_state_only.pem
@@ -190,6 +196,12 @@ data/ssl/certificates/rsa-1024-3.key
 data/ssl/certificates/rsa-2048-1.key
 data/ssl/certificates/rsa-2048-2.key
 data/ssl/certificates/rsa-2048-3.key
+data/ssl/certificates/rsa-3072-1.key
+data/ssl/certificates/rsa-3072-2.key
+data/ssl/certificates/rsa-3072-3.key
+data/ssl/certificates/rsa-4096-1.key
+data/ssl/certificates/rsa-4096-2.key
+data/ssl/certificates/rsa-4096-3.key
 data/ssl/certificates/rsa-768-1.key
 data/ssl/certificates/rsa-768-2.key
 data/ssl/certificates/rsa-768-3.key

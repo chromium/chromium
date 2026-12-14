@@ -2,6 +2,7 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//build/compiled_action.gni")
 import("//third_party/protobuf/proto_library.gni")
 
 proto_library("root_store_proto_full") {
@@ -52,4 +53,31 @@ source_set("chrome_root_store_mtc_ca_certificate") {
     "//net:*",
     "//net/tools/signer_set_tool",
   ]
+}
+
+# Generates a header file based on the preloaded strong public keys list.
+compiled_action("generate_preloaded_strong_keys") {
+  tool = "//net/tools/transport_security_state_generator"
+
+  inputs = [
+    "preloaded_strong_keys_static.json",
+    "preloaded_strong_keys_static.template",
+  ]
+  outputs = [ "$target_gen_dir/preloaded_strong_keys_static.h" ]
+  args = [ "--strong-keys" ] + rebase_path(inputs, root_build_dir) +
+         rebase_path(outputs, root_build_dir)
+}
+
+# Generates a header file for use in unittests.
+compiled_action("preloaded_strong_keys_unittest_data_default") {
+  tool = "//net/tools/transport_security_state_generator"
+
+  inputs = [
+    "preloaded_strong_keys_static_unittest_default.json",
+    "preloaded_strong_keys_static.template",
+  ]
+  outputs =
+      [ "$target_gen_dir/preloaded_strong_keys_static_unittest_default.h" ]
+  args = [ "--strong-keys" ] + rebase_path(inputs, root_build_dir) +
+         rebase_path(outputs, root_build_dir)
 }

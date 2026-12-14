@@ -30,6 +30,7 @@
 using net::transport_security_state::PinEntries;
 using net::transport_security_state::Pinsets;
 using net::transport_security_state::PreloadedStateGenerator;
+using net::transport_security_state::StrongKeyEntries;
 using net::transport_security_state::TransportSecurityStateEntries;
 
 namespace {
@@ -42,6 +43,9 @@ void PrintHelp() {
             << std::endl;
   std::cout
       << "  --pkp <pins-json-file> <pins-file> <template-file> <output-file>"
+      << std::endl;
+  std::cout
+      << "  --strong-keys <strong-keys-json-file> <template-file> <output-file>"
       << std::endl;
 }
 
@@ -335,6 +339,54 @@ int MainPkp(const base::CommandLine::StringVector& args) {
   return 0;
 }
 
+int MainStrongKeys(const base::CommandLine::StringVector& args) {
+  if (args.size() < 3U) {
+    PrintHelp();
+    return 1;
+  }
+
+  std::optional<std::string> strong_keys_json_input =
+      ReadInputFile(args[0], "Input strong keys JSON file");
+  if (!strong_keys_json_input) {
+    return 1;
+  }
+
+  StrongKeyEntries entries;
+  if (!ParseStrongKeysJson(*strong_keys_json_input, &entries)) {
+    LOG(ERROR) << "Error while parsing the input files.";
+    return 1;
+  }
+
+  if (!CheckDuplicateEntries(entries) || !CheckHostnames(entries)) {
+    LOG(ERROR) << "Checks failed. Aborting.";
+    return 1;
+  }
+
+  std::optional<std::string> preload_template =
+      ReadInputFile(args[1], "Template file");
+  if (!preload_template) {
+    return 1;
+  }
+
+  PreloadedStateGenerator generator;
+  std::string output = generator.GenerateStrongKeys(*preload_template, entries);
+  if (output.empty()) {
+    LOG(ERROR) << "Strong keys generation failed.";
+    return 1;
+  }
+
+  base::FilePath output_path(args[2]);
+  if (!base::WriteFile(output_path, output)) {
+    LOG(ERROR) << "Failed to write output.";
+    return 1;
+  }
+
+  VLOG(1) << "Wrote strong keys list containing " << entries.size()
+          << " entries to " << output_path.AsUTF8Unsafe() << std::endl;
+
+  return 0;
+}
+
 }  // namespace
 
 int main(int argc, char* argv[]) {
@@ -353,6 +405,8 @@ int main(int argc, char* argv[]) {
     return MainHsts(args);
   } else if (command_line.HasSwitch("pkp")) {
     return MainPkp(args);
+  } else if (command_line.HasSwitch("strong-keys")) {
+    return MainStrongKeys(args);
   }
 
   PrintHelp();

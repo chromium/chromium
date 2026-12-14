@@ -24,7 +24,7 @@ function genpkey {
   fi
 }
 
-for size in 768 1024 2048
+for size in 768 1024 2048 3072 4096
 do
   for i in 1 2 3
   do
@@ -35,7 +35,7 @@ done
 genpkey rsa rsa_keygen_bits 8000 1
 
 
-for curve in prime256v1
+for curve in prime256v1 secp384r1 secp521r1
 do
   for i in 1 2 3
   do

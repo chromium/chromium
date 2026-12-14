@@ -163,7 +163,11 @@ source_set("net_features") {
 # data source_set can depend on it without circular includes.
 source_set("chrome_root_store_types") {
   visibility = [ ":*" ]
-  sources = [ "cert/internal/chrome_root_store_data.h" ]
+  sources = [
+    "cert/internal/chrome_root_store_data.h",
+    "cert/preloaded_strong_keys_data.h",
+    "cert/preloaded_strong_keys_source.h",
+  ]
   if (chrome_key_pinning_supported) {
     sources += [
       "cert/key_pinning_state_chrome_data.h",
@@ -185,13 +189,18 @@ source_set("chrome_root_store_data") {
   visibility = [ ":*" ]
   public = []
   configs += [ ":net_internal_config" ]
-  sources = []
+  sources = [ "cert/preloaded_strong_keys_data.cc" ]
   deps = [
+    ":buildflags",
     ":chrome_root_store_types",
     "//base",
+    "//base:build_time",
   ]
   if (chrome_root_store_supported || is_fuchsia) {
-    deps += [ "//net/data/ssl/chrome_root_store:gen_root_store_inc" ]
+    deps += [
+      "//net/cert:generate_preloaded_strong_keys",
+      "//net/data/ssl/chrome_root_store:gen_root_store_inc",
+    ]
     if (!is_android) {
       sources += [ "cert/ev_root_ca_metadata_data.cc" ]
     }
@@ -585,6 +594,8 @@ component("net") {
     "cert/signed_certificate_timestamp_and_status.h",
     "cert/signed_tree_head.cc",
     "cert/signed_tree_head.h",
+    "cert/strong_key_requirements.cc",
+    "cert/strong_key_requirements.h",
     "cert/test_root_certs.cc",
     "cert/test_root_certs.h",
     "cert/time_conversions.cc",
@@ -2695,6 +2706,12 @@ static_library("test_support") {
     deps += [ "//net/http:transport_security_state_pins_unittest_data_default" ]
   }
 
+  sources += [
+    "cert/strong_key_requirements_test_util.cc",
+    "cert/strong_key_requirements_test_util.h",
+  ]
+  deps += [ "//net/cert:preloaded_strong_keys_unittest_data_default" ]
+
   allow_circular_includes_from = [ "//net/dns:test_support" ]
 
   # Data dependencies shared with suites other than net_unittests.
@@ -3202,6 +3219,7 @@ target(_test_target_type, "net_unittests") {
     "cert/multi_threaded_cert_verifier_unittest.cc",
     "cert/qwac_unittest.cc",
     "cert/signed_certificate_timestamp_unittest.cc",
+    "cert/strong_key_requirements_unittest.cc",
     "cert/test_root_certs_unittest.cc",
     "cert/time_conversions_unittest.cc",
     "cert/two_qwac_unittest.cc",
