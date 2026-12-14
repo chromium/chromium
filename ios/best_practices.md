@@ -882,6 +882,12 @@ ______________________________________________________________________
   header rather than defining them in a test file. (This applies to
   `//ios/chrome` tests; `//ios/web`, `//ios/components`, and `//ios/web_view`
   cannot depend on that header.)
+- **Reuse shared test utilities across tests:** Reuse existing shared fakes,
+  fixtures, and helpers across unit, integration, and EarlGrey tests instead of
+  hand-rolling local duplicates (check `//ui/base/test/ios/`,
+  `//ios/web/public/test/fakes/`, `//ios/testing/`, `//ios/chrome/test/`, and
+  feature test-support targets). Promote generic helpers needed by multiple
+  tests to shared test support; keep single-test helpers local.
 - **Suppressing failing or flaky tests:**
   - **XCTest and EarlGrey tests (`*_egtest.mm`):** Do **not** use `DISABLED_` or
     `FLAKY_` method prefixes or hard-coded runtime/compile-time skips in test

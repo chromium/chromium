@@ -735,4 +735,14 @@ agentic_review {
     content_patterns: "(?m)^[ \\t]*else\\b"
     rules: "ios/agents/knowledge_base/rules/general/prefer-early-return-over-else.md"
   }
+  capability_groups {
+    path_expression: "ios/(?:.*/)?[^/]*(?:_unittest|_egtest|_inttest|_test)\\.(?:cc|h|mm)"
+    path_expression_exclusion: "ios/third_party/.*"
+    path_expression_exclusion: "ios/(?:.*/)?[^/]*test_util[^/]*\\.(?:cc|h|mm)"
+    content_patterns: "\\bUIGraphics(?:ImageRenderer|BeginImageContext)"
+    content_patterns: "\\b(?:Create|Make|Build)Test[A-Z][A-Za-z0-9_]*\\s*\\("
+    content_patterns: "\\bclass\\s+(?:Local|Test)?Fake[A-Z][A-Za-z0-9_]*(?:\\s+final)?\\s*(?::|$)"
+    content_patterns: "@interface\\s+(?:Local|Test)?Fake[A-Z][A-Za-z0-9_]*\\b"
+    rules: "ios/agents/knowledge_base/rules/general/reuse-shared-test-utilities.md"
+  }
 }
