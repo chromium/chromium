@@ -845,6 +845,85 @@ TEST_F(LimitedEntropyRandomizationTest,
   }
 }
 
+TEST_F(LimitedEntropyRandomizationTest,
+       InvertedVisibilityWindowDoesNotBypassEntropyLimit) {
+  constexpr int64_t kInvertedEnd = 50;
+  constexpr int64_t kRealStart = 100;
+  constexpr int64_t kRealEnd = 200;
+  constexpr int64_t kInvertedStart = 300;
+
+  auto test_layer = CreateLayer(
+      kLimitedEntropyLayerId, /*num_slots=*/100,
+      /*entropy_mode=*/Layer::LIMITED,
+      /*layer_members=*/{CreateLayerMember(kTestLayerMemberId, {{0, 49}})});
+  const auto layer_ref =
+      CreateLayerMemberReference(kLimitedEntropyLayerId, {kTestLayerMemberId});
+
+  // 1 bit from layer member + 2 bits from `real_study` = 3 bits > 2-bit limit.
+  Study real_study =
+      CreateTestStudy(CreateExperimentsWithTwoBitsOfEntropy(), layer_ref);
+  real_study.set_name("real_study");
+  real_study.set_google_web_visibility_start_date(kRealStart);
+  real_study.set_google_web_visibility_end_date(kRealEnd);
+
+  // Two high-entropy inverted-window dummy studies (4 bits each) spanning
+  // `[kRealStart, kRealEnd]` must not offset `real_study`'s entropy.
+  const std::vector<Study::Experiment> four_bit_experiments = {
+      CreateGoogleWebExperiment(1, 200001),
+      CreateExperiment(15),
+  };
+
+  Study inverted_gws_study = CreateTestStudy(four_bit_experiments, layer_ref);
+  inverted_gws_study.set_name("inverted_gws_study");
+  inverted_gws_study.set_google_web_visibility_start_date(kInvertedStart);
+  inverted_gws_study.set_google_web_visibility_end_date(kInvertedEnd);
+
+  Study inverted_filter_study =
+      CreateTestStudy(four_bit_experiments, layer_ref);
+  inverted_filter_study.set_name("inverted_filter_study");
+  inverted_filter_study.mutable_filter()->set_start_date(kInvertedStart);
+  inverted_filter_study.mutable_filter()->set_end_date(kInvertedEnd);
+
+  auto test_seed = CreateTestSeed(
+      {test_layer}, {real_study, inverted_gws_study, inverted_filter_study});
+  const MisconfiguredEntropyResult result = SeedHasMisconfiguredEntropy(
+      client_state_, test_seed, kEntropyLimit_2bits);
+  EXPECT_TRUE(result.is_misconfigured);
+  histogram_tester_.ExpectUniqueSample(kSeedRejectionReasonHistogram,
+                                       kHighEntropyUsageBucket, 1);
+}
+
+TEST_F(LimitedEntropyRandomizationTest,
+       InvertedVisibilityWindowWithWithinBudgetStudyDoesNotRejectSeed) {
+  auto test_layer = CreateLayer(
+      kLimitedEntropyLayerId, /*num_slots=*/100,
+      /*entropy_mode=*/Layer::LIMITED,
+      /*layer_members=*/{CreateLayerMember(kTestLayerMemberId, {{0, 49}})});
+  const auto layer_ref =
+      CreateLayerMemberReference(kLimitedEntropyLayerId, {kTestLayerMemberId});
+
+  // Valid within-budget study: 1 bit member base + 2 bits study = 3 <= 10 bits.
+  Study valid_study =
+      CreateTestStudy(CreateExperimentsWithTwoBitsOfEntropy(), layer_ref);
+  valid_study.set_name("valid_study");
+
+  // Inverted-window study must be skipped without calling `Invalidate()` or
+  // rejecting the seed.
+  Study inverted_study =
+      CreateTestStudy(CreateExperimentsWithTwoBitsOfEntropy(), layer_ref);
+  inverted_study.set_name("inverted_study");
+  inverted_study.set_google_web_visibility_start_date(300);
+  inverted_study.set_google_web_visibility_end_date(50);
+
+  auto test_seed = CreateTestSeed({test_layer}, {valid_study, inverted_study});
+  const MisconfiguredEntropyResult result = SeedHasMisconfiguredEntropy(
+      client_state_, test_seed, kEntropyLimit_10bits);
+  EXPECT_FALSE(result.is_misconfigured);
+  ASSERT_TRUE(result.seed_has_active_limited_layer.has_value());
+  EXPECT_TRUE(result.seed_has_active_limited_layer.value());
+  histogram_tester_.ExpectTotalCount(kSeedRejectionReasonHistogram, 0);
+}
+
 TEST(GetMaxLimitedEntropyInBits, IsPlatformSpecific) {
   EXPECT_EQ(GetMaxLimitedEntropyInBits(Study::PLATFORM_ANDROID), 21.0);
   EXPECT_EQ(GetMaxLimitedEntropyInBits(Study::PLATFORM_WINDOWS), 18.0);

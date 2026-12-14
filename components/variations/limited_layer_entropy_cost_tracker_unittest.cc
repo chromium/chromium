@@ -147,6 +147,33 @@ Layer CreateLayer(int layer_id,
   return layer;
 }
 
+struct StudyTimestamps {
+  std::optional<int64_t> filter_start;
+  std::optional<int64_t> filter_end;
+  std::optional<int64_t> gws_start;
+  std::optional<int64_t> gws_end;
+};
+
+Study CreateWindowedStudy(const std::vector<Study::Experiment>& experiments,
+                          const StudyTimestamps& ts) {
+  Study study = CreateTestStudy(
+      experiments,
+      CreateLayerMemberReference(kTestLayerId, {kTestLayerMemberId}));
+  if (ts.filter_start) {
+    study.mutable_filter()->set_start_date(*ts.filter_start);
+  }
+  if (ts.filter_end) {
+    study.mutable_filter()->set_end_date(*ts.filter_end);
+  }
+  if (ts.gws_start) {
+    study.set_google_web_visibility_start_date(*ts.gws_start);
+  }
+  if (ts.gws_end) {
+    study.set_google_web_visibility_end_date(*ts.gws_end);
+  }
+  return study;
+}
+
 }  // namespace
 
 class LimitedLayerEntropyCostTrackerTest : public ::testing::Test {
@@ -953,6 +980,161 @@ TEST_F(LimitedLayerEntropyCostTrackerTest,
           /*layer_member_ids=*/{7}));  // Undefined layer member id.
   limited_entropy_tracker.AddEntropyUsedByStudy(test_study);
   EXPECT_FALSE(limited_entropy_tracker.IsValid());
+}
+
+TEST_F(LimitedLayerEntropyCostTrackerTest,
+       TestAddEntropyUsedByStudy_SkipsNeverVisibleWindows) {
+  constexpr int64_t kMaxTimestamp = std::numeric_limits<int64_t>::max();
+  auto test_layer = CreateLayer(
+      kTestLayerId, /*num_slots=*/100, /*entropy_mode=*/Layer::LIMITED,
+      {CreateLayerMember(kTestLayerMemberId, {{0, 49}})});
+
+  static constexpr struct {
+    const char* name;
+    StudyTimestamps timestamps;
+  } kCases[] = {
+      {"filter_inverted", {.filter_start = 400, .filter_end = 100}},
+      {"gws_inverted", {.gws_start = 400, .gws_end = 100}},
+      {"gws_zero_duration", {.gws_start = 200, .gws_end = 200}},
+      {"gws_start_at_int64_max", {.gws_start = kMaxTimestamp}},
+      {"gws_both_at_int64_max",
+       {.gws_start = kMaxTimestamp, .gws_end = kMaxTimestamp}},
+  };
+
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(test_case.name);
+    LimitedLayerEntropyCostTracker tracker(test_layer,
+                                           /*entropy_limit_in_bits=*/2.0);
+    Study study = CreateWindowedStudy(CreateExperimentsWithTwoBitsOfEntropy(),
+                                      test_case.timestamps);
+    EXPECT_TRUE(tracker.AddEntropyUsedByStudy(study));
+    EXPECT_TRUE(tracker.IsValid());
+    EXPECT_EQ(0.0, tracker.GetMaxEntropyUsedForTesting());
+    EXPECT_FALSE(tracker.IsEntropyLimitExceeded());
+  }
+}
+
+TEST_F(LimitedLayerEntropyCostTrackerTest,
+       TestAddEntropyUsedByStudy_InvertedWindowsDoNotCancelRealStudy) {
+  auto test_layer = CreateLayer(
+      kTestLayerId, /*num_slots=*/100, /*entropy_mode=*/Layer::LIMITED,
+      {CreateLayerMember(kTestLayerMemberId, {{0, 49}})});
+  // 4-bit study: -log2(1/16) = 4.0 bits.
+  const std::vector<Study::Experiment> four_bit_experiments = {
+      CreateGoogleWebExperiment(1, 100001),
+      CreateExperiment(15),
+  };
+
+  // Real bounded study uses 1.0 base + 4.0 study = 5.0 bits (> 4.0 limit).
+  // Inverted dummy studies spanning [200, 300] must not inject negative credit.
+  LimitedLayerEntropyCostTracker tracker(test_layer,
+                                         /*entropy_limit_in_bits=*/4.0);
+  EXPECT_TRUE(tracker.AddEntropyUsedByStudy(CreateWindowedStudy(
+      four_bit_experiments, {.gws_start = 200, .gws_end = 300})));
+  EXPECT_TRUE(tracker.AddEntropyUsedByStudy(CreateWindowedStudy(
+      four_bit_experiments, {.filter_start = 400, .filter_end = 100})));
+  EXPECT_TRUE(tracker.AddEntropyUsedByStudy(CreateWindowedStudy(
+      four_bit_experiments, {.gws_start = 400, .gws_end = 100})));
+
+  EXPECT_TRUE(tracker.IsValid());
+  EXPECT_EQ(5.0, tracker.GetMaxEntropyUsedForTesting());
+  EXPECT_TRUE(tracker.IsEntropyLimitExceeded());
+}
+
+TEST_F(LimitedLayerEntropyCostTrackerTest,
+       TestAddEntropyUsedByStudy_FallbackToGwsWindowOnEmptyIntersection) {
+  constexpr int64_t kMaxTimestamp = std::numeric_limits<int64_t>::max();
+  auto test_layer = CreateLayer(
+      kTestLayerId, /*num_slots=*/100, /*entropy_mode=*/Layer::LIMITED,
+      {CreateLayerMember(kTestLayerMemberId, {{0, 49}})});
+
+  // Each case has individually satisfiable filter and GWS windows whose
+  // intersection is empty, so entropy falls back to `[gws_start, gws_end)`
+  // (1.0 base + 2.0 study = 3.0 bits, plus 2.0 = 5.0 when overlapping `probe`).
+  static constexpr struct {
+    const char* name;
+    StudyTimestamps timestamps;
+    StudyTimestamps overlapping_probe;
+    std::optional<StudyTimestamps> disjoint_probe;
+  } kCases[] = {
+      {"filter_start_equals_end_gws_unset",
+       {.filter_start = 200, .filter_end = 200},
+       {.gws_start = 500, .gws_end = 600},
+       std::nullopt},
+      {"filter_start_at_int64_max_gws_unset",
+       {.filter_start = kMaxTimestamp},
+       {.gws_start = 500, .gws_end = 600},
+       std::nullopt},
+      {"gws_start_after_filter_end",
+       {.filter_end = 100, .gws_start = 300, .gws_end = 400},
+       {.gws_start = 350, .gws_end = 450},
+       StudyTimestamps{.gws_start = 100, .gws_end = 200}},
+      {"filter_start_after_gws_end",
+       {.filter_start = 400, .gws_end = 200},
+       {.gws_start = 100, .gws_end = 150},
+       StudyTimestamps{.gws_start = 300, .gws_end = 400}},
+  };
+
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(test_case.name);
+    const Study study = CreateWindowedStudy(
+        CreateExperimentsWithTwoBitsOfEntropy(), test_case.timestamps);
+
+    // Overlapping probe confirms the fallback GWS interval is accounted.
+    LimitedLayerEntropyCostTracker overlap_tracker(
+        test_layer, /*entropy_limit_in_bits=*/4.0);
+    EXPECT_TRUE(overlap_tracker.AddEntropyUsedByStudy(study));
+    EXPECT_EQ(3.0, overlap_tracker.GetMaxEntropyUsedForTesting());
+    EXPECT_TRUE(overlap_tracker.AddEntropyUsedByStudy(CreateWindowedStudy(
+        CreateExperimentsWithTwoBitsOfEntropy(), test_case.overlapping_probe)));
+    EXPECT_TRUE(overlap_tracker.IsValid());
+    EXPECT_EQ(5.0, overlap_tracker.GetMaxEntropyUsedForTesting());
+    EXPECT_TRUE(overlap_tracker.IsEntropyLimitExceeded());
+
+    // Disjoint probe confirms no negative credit or unbounded leak.
+    if (test_case.disjoint_probe) {
+      LimitedLayerEntropyCostTracker disjoint_tracker(
+          test_layer, /*entropy_limit_in_bits=*/4.0);
+      EXPECT_TRUE(disjoint_tracker.AddEntropyUsedByStudy(study));
+      EXPECT_TRUE(disjoint_tracker.AddEntropyUsedByStudy(CreateWindowedStudy(
+          CreateExperimentsWithTwoBitsOfEntropy(), *test_case.disjoint_probe)));
+      EXPECT_TRUE(disjoint_tracker.IsValid());
+      EXPECT_EQ(3.0, disjoint_tracker.GetMaxEntropyUsedForTesting());
+    }
+  }
+}
+
+TEST_F(LimitedLayerEntropyCostTrackerTest,
+       TestAddEntropyUsedByStudy_NonPositiveTimestampsTreatedAsUnbounded) {
+  auto test_layer = CreateLayer(
+      kTestLayerId, /*num_slots=*/100, /*entropy_mode=*/Layer::LIMITED,
+      {CreateLayerMember(kTestLayerMemberId, {{0, 49}})});
+
+  for (int64_t ts :
+       {int64_t{0}, int64_t{-1}, std::numeric_limits<int64_t>::min()}) {
+    const struct {
+      const char* name;
+      StudyTimestamps timestamps;
+    } kCases[] = {
+        {"filter_both", {.filter_start = ts, .filter_end = ts}},
+        {"gws_both", {.gws_start = ts, .gws_end = ts}},
+        {"gws_positive_start_non_positive_end",
+         {.gws_start = 200, .gws_end = ts}},
+        {"filter_non_positive_start_positive_end",
+         {.filter_start = ts, .filter_end = 200}},
+    };
+
+    for (const auto& test_case : kCases) {
+      SCOPED_TRACE(testing::Message() << test_case.name << " ts=" << ts);
+      LimitedLayerEntropyCostTracker tracker(test_layer,
+                                             /*entropy_limit_in_bits=*/4.0);
+      EXPECT_TRUE(tracker.AddEntropyUsedByStudy(CreateWindowedStudy(
+          CreateExperimentsWithTwoBitsOfEntropy(), test_case.timestamps)));
+      EXPECT_TRUE(tracker.IsValid());
+      // 1.0 bit member base entropy + 2.0 bits study entropy = 3.0 bits.
+      EXPECT_EQ(3.0, tracker.GetMaxEntropyUsedForTesting());
+    }
+  }
 }
 
 }  // namespace variations

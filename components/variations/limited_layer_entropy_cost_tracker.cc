@@ -9,7 +9,9 @@
 #include <algorithm>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <ranges>
+#include <utility>
 
 #include "base/check_op.h"
 #include "base/debug/dump_without_crashing.h"
@@ -34,16 +36,39 @@ int64_t GetTimestamp(int64_t t, int64_t default_if_not_valid) {
   return t <= kMinTimeStamp ? default_if_not_valid : t;
 }
 
-int64_t GetWebVisibilityStartTime(const Study& study) {
-  return std::max(
-      GetTimestamp(study.filter().start_date(), kMinTimeStamp),
-      GetTimestamp(study.google_web_visibility_start_date(), kMinTimeStamp));
-}
+// Returns the effective `[start, end)` visibility window (with `start < end`)
+// for `study`, or `std::nullopt` if the study can never be visible at runtime.
+std::optional<std::pair<int64_t, int64_t>> GetWebVisibilityWindow(
+    const Study& study) {
+  const int64_t filter_start =
+      GetTimestamp(study.filter().start_date(), kMinTimeStamp);
+  const int64_t filter_end =
+      GetTimestamp(study.filter().end_date(), kMaxTimeStamp);
+  const int64_t gws_start =
+      GetTimestamp(study.google_web_visibility_start_date(), kMinTimeStamp);
+  const int64_t gws_end =
+      GetTimestamp(study.google_web_visibility_end_date(), kMaxTimeStamp);
 
-int64_t GetWebVisibilityEndTime(const Study& study) {
-  return std::min(
-      GetTimestamp(study.filter().end_date(), kMaxTimeStamp),
-      GetTimestamp(study.google_web_visibility_end_date(), kMaxTimeStamp));
+  // Strictly inverted filter dates never pass `CheckStudyStartDate()` and
+  // `CheckStudyEndDate()` (which use inclusive `>=` bounds), and empty or
+  // inverted GWS visibility dates yield an empty `TimeWindow` where
+  // `TimeWindow::Contains()` is always false.
+  if (filter_start > filter_end || gws_start >= gws_end) {
+    return std::nullopt;
+  }
+
+  const int64_t start_time = std::max(filter_start, gws_start);
+  const int64_t end_time = std::min(filter_end, gws_end);
+  if (start_time < end_time) {
+    return std::pair{start_time, end_time};
+  }
+
+  // Both filter and GWS windows can individually pass (e.g.
+  // `filter.start_date == filter.end_date`, or cross-field windows such as
+  // `google_web_visibility_start_date >= filter.end_date`). Since
+  // `GetWebVisibilityTimeWindow()` does not enforce filter dates, fall back to
+  // the non-empty GWS visibility window `[gws_start, gws_end)`.
+  return std::pair{gws_start, gws_end};
 }
 
 // Converts a probability value (represented by numerator/denominator) to an
@@ -222,6 +247,13 @@ bool LimitedLayerEntropyCostTracker::AddEntropyUsedByStudy(const Study& study) {
   if (!ConsumesEntropy(study)) {
     return true;
   }
+  const std::optional<std::pair<int64_t, int64_t>> visibility_window =
+      GetWebVisibilityWindow(study);
+  if (!visibility_window.has_value()) {
+    return true;
+  }
+  const auto [start_time, end_time] = *visibility_window;
+  CHECK_LT(start_time, end_time);
   members_with_entropy_consuming_studies_.insert(layer_member_ids.begin(),
                                                  layer_member_ids.end());
   const double study_entropy = GetEntropyUsedByStudy(study);
@@ -233,9 +265,6 @@ bool LimitedLayerEntropyCostTracker::AddEntropyUsedByStudy(const Study& study) {
     // in which the study runs.
     return true;
   }
-
-  const int64_t start_time = GetWebVisibilityStartTime(study);
-  const int64_t end_time = GetWebVisibilityEndTime(study);
 
   // Update the entropy events for each layer member referenced by the study.
   // It is assumed that layer member references have already been validated by
