@@ -28,7 +28,8 @@ chromium-metrics-reviews@google.com.
 
 <enum name="BrowserActuatorProfileRegistryDeleteReason">
   <int value="0" label="Sign-out"/>
-  <int value="1" label="Primary account switched"/>
+  <int value="1"
+      label="(Obsolete) Primary account switched. Removed in 2026/12."/>
   <int value="2" label="Local DeviceInfo cleared"/>
   <int value="3" label="Profile marked for deletion"/>
   <int value="4" label="Forced ephemeral policy"/>

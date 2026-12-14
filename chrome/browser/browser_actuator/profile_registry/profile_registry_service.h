@@ -130,9 +130,6 @@ class ProfileRegistryService : public KeyedService,
   // or a delete. A `DeviceInfo` notification that leaves the entry unchanged
   // queues no write.
   std::string last_serialized_entry_;
-  // Client ID of the previous primary account after a direct account switch.
-  // No entry is written with it; Sync replaces it with a new one.
-  std::string retired_client_id_;
   // Whether the Keychain may hold an item for this profile. Starts true so a
   // signed-out startup, or a Sync clear before this session writes, removes
   // an earlier session's item.

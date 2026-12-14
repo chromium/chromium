@@ -36,7 +36,7 @@ enum class ProfileRegistryServiceCreationResult {
 // LINT.IfChange(ProfileRegistryDeleteReason)
 enum class ProfileRegistryDeleteReason {
   kSignOut = 0,
-  kAccountSwitched = 1,
+  // DEPRECATED: kAccountSwitched = 1,
   kLocalDeviceInfoCleared = 2,
   kProfileDeleted = 3,
   kForcedEphemeral = 4,

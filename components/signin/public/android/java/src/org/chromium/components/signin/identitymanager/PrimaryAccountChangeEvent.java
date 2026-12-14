@@ -32,7 +32,7 @@ public class PrimaryAccountChangeEvent {
     public @interface Type {
         // No change.
         int NONE = 0;
-        // Primary account set or changed.
+        // Primary account set.
         int SET = 1;
         // Primary account cleared.
         int CLEARED = 2;
@@ -54,7 +54,7 @@ public class PrimaryAccountChangeEvent {
      * @return The event type for the change:
      *     <ul>
      *       <li>NONE - No change in primary account.
-     *       <li>SET - A new primary account is set or changed.
+     *       <li>SET - A primary account is set.
      *       <li>CLEARED - The primary account set is cleared.
      *     </ul>
      */

@@ -692,8 +692,8 @@ void ContextHubService::OnPrimaryAccountChanged(
   if (event_type == signin::PrimaryAccountChangeEvent::Type::kNone) {
     return;
   }
-  // `kSet` also covers a direct switch from one primary account to another, so
-  // any change ends the previous account's Project Resume state.
+  // Reset Project Resume state whenever the primary account changes (sign-in or
+  // sign-out).
   if (project_resume_fetcher_) {
     project_resume_fetcher_->Reset();
   }

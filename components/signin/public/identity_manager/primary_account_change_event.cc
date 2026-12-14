@@ -6,7 +6,7 @@
 
 #include <variant>
 
-#include "base/check_op.h"
+#include "base/check.h"
 #include "build/build_config.h"
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/identity_manager/identity_utils.h"
@@ -52,13 +52,6 @@ PrimaryAccountChangeEvent::Type PrimaryAccountChangeEvent::GetEventTypeFor(
     return Type::kNone;
   }
 
-  // Cannot change the Sync account without clearing the primary account first.
-  // TODO(crbug.com/40067058): Delete this when ConsentLevel::kSync is
-  //     deleted. See ConsentLevel::kSync documentation for details.
-  DCHECK(previous_state_.consent_level != ConsentLevel::kSync ||
-         previous_state_.primary_account == current_state_.primary_account ||
-         current_state_.primary_account.IsEmpty());
-
   // Cannot change the consent level for the empty account.
   DCHECK(previous_state_.primary_account != current_state_.primary_account ||
          !previous_state_.primary_account.IsEmpty());
@@ -78,9 +71,6 @@ PrimaryAccountChangeEvent::Type PrimaryAccountChangeEvent::GetEventTypeFor(
                    ? Type::kSet
                    : Type::kCleared;
       }
-      // Cannot change the Sync account without clearing the primary account
-      // first.
-      DCHECK_EQ(current_state_.consent_level, ConsentLevel::kSignin);
       return Type::kNone;
   }
 }
@@ -161,12 +151,10 @@ bool PrimaryAccountChangeEvent::StatesAndEventSourceAreValid(
     return false;
   }
 
-  // If the primary account changes and the states' consent level stay the same,
-  // the event source should be an access point.
-  if (!current_state.primary_account.IsEmpty() &&
-      previous_state.consent_level == current_state.consent_level &&
-      previous_state.primary_account != current_state.primary_account &&
-      !std::holds_alternative<signin_metrics::AccessPoint>(event_source)) {
+  // Cannot change the primary account without clearing it first.
+  if (!previous_state.primary_account.IsEmpty() &&
+      !current_state.primary_account.IsEmpty() &&
+      previous_state.primary_account != current_state.primary_account) {
     return false;
   }
 

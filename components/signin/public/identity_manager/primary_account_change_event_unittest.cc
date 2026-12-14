@@ -25,7 +25,7 @@ class PrimaryAccountChangeEventTest : public testing::Test {
     CoreAccountInfo account_info1 = GetCoreAccountInfoFrom("account1");
     CoreAccountInfo account_info2 = GetCoreAccountInfoFrom("account2");
 
-    empty_sync_ = State(account_info2, signin::ConsentLevel::kSync);
+    empty_sync_ = State(CoreAccountInfo(), ConsentLevel::kSync);
     empty_signin_ = State(CoreAccountInfo(), ConsentLevel::kSignin);
     account1_signin_ = State(account_info1, ConsentLevel::kSignin);
     account2_signin_ = State(account_info2, ConsentLevel::kSignin);
@@ -77,11 +77,6 @@ TEST_F(PrimaryAccountChangeEventTest,
   EXPECT_EQ(Type::kSet, event.GetEventTypeFor(ConsentLevel::kSignin));
   EXPECT_EQ(Type::kNone, event.GetEventTypeFor(ConsentLevel::kSync));
 
-  event = PrimaryAccountChangeEvent(account1_signin_, account2_signin_,
-                                    access_point_);
-  EXPECT_EQ(Type::kSet, event.GetEventTypeFor(ConsentLevel::kSignin));
-  EXPECT_EQ(Type::kNone, event.GetEventTypeFor(ConsentLevel::kSync));
-
   event = PrimaryAccountChangeEvent(account1_signin_, empty_signin_,
                                     profile_signout_);
   EXPECT_EQ(Type::kCleared, event.GetEventTypeFor(ConsentLevel::kSignin));
@@ -98,11 +93,6 @@ TEST_F(PrimaryAccountChangeEventTest, ConsentLevelChangeFromNotRequiredToSync) {
   event = PrimaryAccountChangeEvent(account1_signin_, account1_sync_,
                                     access_point_);
   EXPECT_EQ(Type::kNone, event.GetEventTypeFor(ConsentLevel::kSignin));
-  EXPECT_EQ(Type::kSet, event.GetEventTypeFor(ConsentLevel::kSync));
-
-  event = PrimaryAccountChangeEvent(account1_signin_, account2_sync_,
-                                    access_point_);
-  EXPECT_EQ(Type::kSet, event.GetEventTypeFor(ConsentLevel::kSignin));
   EXPECT_EQ(Type::kSet, event.GetEventTypeFor(ConsentLevel::kSync));
 }
 
@@ -127,6 +117,10 @@ TEST_F(PrimaryAccountChangeEventTest, StatesAndEventSourceAreValid) {
       empty_sync_, account1_signin_, access_point_));
   EXPECT_FALSE(signin::PrimaryAccountChangeEvent::StatesAndEventSourceAreValid(
       account1_signin_, empty_sync_, profile_signout_));
+  EXPECT_FALSE(signin::PrimaryAccountChangeEvent::StatesAndEventSourceAreValid(
+      empty_sync_, account1_sync_, access_point_));
+  EXPECT_FALSE(signin::PrimaryAccountChangeEvent::StatesAndEventSourceAreValid(
+      account1_sync_, empty_sync_, profile_signout_));
 
   // If the previous state's primary account is empty and the current state's is
   // not, the event source should be an access point.
@@ -156,16 +150,37 @@ TEST_F(PrimaryAccountChangeEventTest, StatesAndEventSourceAreValid) {
   EXPECT_FALSE(signin::PrimaryAccountChangeEvent::StatesAndEventSourceAreValid(
       account1_sync_, account1_signin_, access_point_));
 
-  // If the primary account changes and the states' consent level stay the same,
-  // the event source should be an access point.
-  EXPECT_TRUE(signin::PrimaryAccountChangeEvent::StatesAndEventSourceAreValid(
+  // Switching directly between different primary accounts without clearing is
+  // not allowed.
+  EXPECT_FALSE(signin::PrimaryAccountChangeEvent::StatesAndEventSourceAreValid(
       account1_sync_, account2_sync_, access_point_));
   EXPECT_FALSE(signin::PrimaryAccountChangeEvent::StatesAndEventSourceAreValid(
       account1_sync_, account2_sync_, profile_signout_));
-  EXPECT_TRUE(signin::PrimaryAccountChangeEvent::StatesAndEventSourceAreValid(
+  EXPECT_FALSE(signin::PrimaryAccountChangeEvent::StatesAndEventSourceAreValid(
       account1_signin_, account2_signin_, access_point_));
   EXPECT_FALSE(signin::PrimaryAccountChangeEvent::StatesAndEventSourceAreValid(
       account1_signin_, account2_signin_, profile_signout_));
+  EXPECT_FALSE(signin::PrimaryAccountChangeEvent::StatesAndEventSourceAreValid(
+      account1_signin_, account2_sync_, access_point_));
+  EXPECT_FALSE(signin::PrimaryAccountChangeEvent::StatesAndEventSourceAreValid(
+      account1_sync_, account2_signin_, profile_signout_));
+
+  // Non-empty states with the same `account_id` but differing `CoreAccountInfo`
+  // fields are also rejected to stay consistent with `GetEventTypeFor()`.
+  CoreAccountInfo account1_updated_email = account1_signin_.primary_account;
+  account1_updated_email.email = "account1-renamed@gmail.com";
+  State account1_updated_email_signin(account1_updated_email,
+                                      ConsentLevel::kSignin);
+  EXPECT_FALSE(signin::PrimaryAccountChangeEvent::StatesAndEventSourceAreValid(
+      account1_signin_, account1_updated_email_signin, access_point_));
+  EXPECT_FALSE(signin::PrimaryAccountChangeEvent::StatesAndEventSourceAreValid(
+      account1_signin_, account1_updated_email_signin, profile_signout_));
+
+  CoreAccountInfo account1_updated_app = account1_signin_.primary_account;
+  account1_updated_app.is_under_advanced_protection = true;
+  State account1_updated_app_sync(account1_updated_app, ConsentLevel::kSync);
+  EXPECT_FALSE(signin::PrimaryAccountChangeEvent::StatesAndEventSourceAreValid(
+      account1_signin_, account1_updated_app_sync, access_point_));
 }
 
 TEST_F(PrimaryAccountChangeEventTest, ToStringSupported) {

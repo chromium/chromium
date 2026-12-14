@@ -2119,25 +2119,19 @@ base::CallbackListSubscription GlicEnabling::RegisterProfileReadyStateChanged(
 
 void GlicEnabling::OnPrimaryAccountChanged(
     const signin::PrimaryAccountChangeEvent& event_details) {
-  const auto event_type =
-      event_details.GetEventTypeFor(signin::ConsentLevel::kSignin);
-  if (event_type == signin::PrimaryAccountChangeEvent::Type::kCleared ||
-      (event_type == signin::PrimaryAccountChangeEvent::Type::kSet &&
-       !event_details.GetPreviousState().primary_account.IsEmpty())) {
+  if (event_details.GetEventTypeFor(signin::ConsentLevel::kSignin) ==
+      signin::PrimaryAccountChangeEvent::Type::kCleared) {
     if (auto* service = GlicKeyedService::Get(profile_)) {
       service->client_data_storage().ClearAll();
     } else {
       profile_->GetPrefs()->ClearPref(prefs::kGlicClientDataStorage);
     }
 #if BUILDFLAG(IS_ANDROID)
-    if (event_type == signin::PrimaryAccountChangeEvent::Type::kCleared) {
-      provider_spec_->GetFreStore().OnPrimaryAccountCleared(profile_);
-      profile_->GetPrefs()->ClearPref(prefs::kGlicUserEnabledActuationOnWeb);
-      profile_->GetPrefs()->ClearPref(prefs::kGlicGeolocationEnabled);
-      profile_->GetPrefs()->ClearPref(prefs::kGlicCameraEnabled);
-      profile_->GetPrefs()->ClearPref(
-          prefs::kGlicCameraPermissionDialogDeclined);
-    }
+    provider_spec_->GetFreStore().OnPrimaryAccountCleared(profile_);
+    profile_->GetPrefs()->ClearPref(prefs::kGlicUserEnabledActuationOnWeb);
+    profile_->GetPrefs()->ClearPref(prefs::kGlicGeolocationEnabled);
+    profile_->GetPrefs()->ClearPref(prefs::kGlicCameraEnabled);
+    profile_->GetPrefs()->ClearPref(prefs::kGlicCameraPermissionDialogDeclined);
 #endif
   }
   UpdateEnabledStatus();

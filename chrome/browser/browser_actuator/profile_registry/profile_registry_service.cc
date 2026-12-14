@@ -139,26 +139,10 @@ void ProfileRegistryService::OnPrimaryAccountChanged(
     const signin::PrimaryAccountChangeEvent& event_details) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   switch (event_details.GetEventTypeFor(signin::ConsentLevel::kSignin)) {
-    case signin::PrimaryAccountChangeEvent::Type::kSet: {
-      const GaiaId& prev_gaia =
-          event_details.GetPreviousState().primary_account.gaia;
-      const GaiaId& curr_gaia =
-          event_details.GetCurrentState().primary_account.gaia;
-      if (!prev_gaia.empty() && prev_gaia != curr_gaia) {
-        if (auto* provider =
-                device_info_sync_service_
-                    ? device_info_sync_service_->GetLocalDeviceInfoProvider()
-                    : nullptr;
-            provider && provider->GetLocalDeviceInfo()) {
-          retired_client_id_ = provider->GetLocalDeviceInfo()->guid();
-        }
-        DeleteEntry(ProfileRegistryDeleteReason::kAccountSwitched);
-      }
+    case signin::PrimaryAccountChangeEvent::Type::kSet:
       MaybeUpdateEntry(/*from_device_info_change=*/false);
       break;
-    }
     case signin::PrimaryAccountChangeEvent::Type::kCleared:
-      retired_client_id_.clear();
       DeleteEntry(ProfileRegistryDeleteReason::kSignOut);
       break;
     case signin::PrimaryAccountChangeEvent::Type::kNone:
@@ -240,8 +224,7 @@ void ProfileRegistryService::MaybeUpdateEntry(bool from_device_info_change) {
   }
 
   const syncer::DeviceInfo* local_info = local_provider->GetLocalDeviceInfo();
-  if (!local_info || local_info->guid().empty() ||
-      local_info->guid() == retired_client_id_) {
+  if (!local_info || local_info->guid().empty()) {
     // `last_serialized_entry_` alone misses an item from an earlier session
     // and one that a failed write left unchanged.
     if (!last_serialized_entry_.empty() ||
@@ -249,21 +232,16 @@ void ProfileRegistryService::MaybeUpdateEntry(bool from_device_info_change) {
       DeleteEntry(ProfileRegistryDeleteReason::kLocalDeviceInfoCleared);
     }
     // `RegisterOnInitializedCallback()` requires `GetLocalDeviceInfo()` to be
-    // null. If it still holds `retired_client_id_`, Sync clears it and calls
-    // `OnDeviceInfoChange()`, which runs `MaybeUpdateEntry()` again.
-    if (!local_info) {
-      retired_client_id_.clear();
-      if (!local_device_info_ready_subscription_) {
-        local_device_info_ready_subscription_ =
-            local_provider->RegisterOnInitializedCallback(base::BindRepeating(
-                &ProfileRegistryService::OnLocalDeviceInfoInitialized,
-                weak_ptr_factory_.GetWeakPtr()));
-      }
+    // null.
+    if (!local_info && !local_device_info_ready_subscription_) {
+      local_device_info_ready_subscription_ =
+          local_provider->RegisterOnInitializedCallback(base::BindRepeating(
+              &ProfileRegistryService::OnLocalDeviceInfoInitialized,
+              weak_ptr_factory_.GetWeakPtr()));
     }
     return;
   }
 
-  retired_client_id_.clear();
   local_device_info_ready_subscription_ = {};
 
   ChromeProfileRegistryEntry entry;
