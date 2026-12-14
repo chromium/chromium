@@ -60,6 +60,9 @@ struct WebView2Presentation {
   // True once the install has completed, successfully or not. The page then
   // offers to close instead of to cancel.
   bool is_complete = false;
+
+  // True while waiting for a locally requested cancellation to complete.
+  bool is_canceling = false;
 };
 
 // Converts install progress notifications into the localized content that the
@@ -84,6 +87,12 @@ class WebView2ProgressModel final : public AppInstallProgress {
 
   // Returns true once `OnComplete()` has been called.
   bool is_complete() const { return state_.complete; }
+
+  // Records a local cancellation request and notifies the window once.
+  void SetCanceling();
+
+  // True while waiting for completion after a local cancellation request.
+  bool is_canceling() const { return cancel_requested_ && !is_complete(); }
 
   // Overrides for `AppInstallProgress`.
   void OnCheckingForUpdate() override;
@@ -125,6 +134,7 @@ class WebView2ProgressModel final : public AppInstallProgress {
   const LanguageInfo language_info_;
   std::u16string bundle_name_;
   ProgressState state_;
+  bool cancel_requested_ = false;
 };
 
 }  // namespace updater::ui

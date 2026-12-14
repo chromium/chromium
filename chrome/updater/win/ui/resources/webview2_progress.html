@@ -112,7 +112,8 @@
         // rendering, and never interprets installer states or resource IDs.
         window.updateUI = ({statusText: text, title, language, textDirection,
                             cancelText, closeText, cancelingText: canceling, progress,
-                            isMarquee, complete: isComplete, appName}) => {
+                            isMarquee, complete: isComplete,
+                            canceling: isCanceling, appName}) => {
             if (pageFailed) {
                 return false;
             }
@@ -124,6 +125,9 @@
             complete = isComplete;
             actionButton.textContent = complete ? closeText : cancelText;
             cancelingText = canceling;
+            if (isCanceling && !complete) {
+                actionButton.disabled = true;
+            }
             const position = Number.isFinite(progress) ?
                 Math.max(0, Math.min(100, progress)) : 0;
             bar.style.width = position + '%';

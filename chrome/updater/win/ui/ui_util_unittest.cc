@@ -92,6 +92,16 @@ TEST(UiUtilTest, BundleCompletionUsesApplicationError) {
             CompletionCodes::COMPLETION_CODE_ERROR);
 }
 
+TEST(UiUtilTest, AreAllAppsCanceled) {
+  EXPECT_TRUE(AreAllAppsCanceled({}));
+  EXPECT_TRUE(AreAllAppsCanceled({{.is_canceled = true}}));
+  EXPECT_TRUE(
+      AreAllAppsCanceled({{.is_canceled = true}, {.is_canceled = true}}));
+  EXPECT_FALSE(AreAllAppsCanceled({{.is_canceled = false}}));
+  EXPECT_FALSE(
+      AreAllAppsCanceled({{.is_canceled = true}, {.is_canceled = false}}));
+}
+
 TEST(UiUtilTest, GetBundleCompletionErrorMessages) {
   ObserverCompletionInfo info;
   EXPECT_TRUE(GetBundleCompletionErrorMessages(info).empty());

@@ -29,10 +29,17 @@ WebView2ProgressModel::~WebView2ProgressModel() = default;
 
 WebView2Presentation WebView2ProgressModel::GetPresentation() const {
   const std::wstring& translation = language_info_.translation;
-  std::string status_text = state_.complete && !state_.completion_text.empty()
-                                ? state_.completion_text
-                                : base::WideToUTF8(GetLocalizedString(
-                                      state_.message_id, translation));
+  std::string canceling_text =
+      base::WideToUTF8(GetLocalizedString(IDS_CANCELING_BASE, translation));
+  std::string status_text;
+  if (is_canceling()) {
+    status_text = canceling_text;
+  } else if (state_.complete && !state_.completion_text.empty()) {
+    status_text = state_.completion_text;
+  } else {
+    status_text =
+        base::WideToUTF8(GetLocalizedString(state_.message_id, translation));
+  }
   // Use "\n" line breaks in every status, including success and error
   // summaries.
   base::ReplaceSubstringsAfterOffset(&status_text, 0, "\r\n", "\n");
@@ -44,15 +51,23 @@ WebView2Presentation WebView2ProgressModel::GetPresentation() const {
       .is_rtl = language_info_.is_rtl,
       .cancel_text = base::WideToUTF8(
           GetLocalizedString(IDS_CANCEL_INSTALLATION_BASE, translation)),
-      .canceling_text =
-          base::WideToUTF8(GetLocalizedString(IDS_CANCELING_BASE, translation)),
+      .canceling_text = std::move(canceling_text),
       .close_text = base::WideToUTF8(
           GetLocalizedString(IDS_UPDATER_CLOSE_BASE, translation)),
       .app_name = base::UTF16ToUTF8(state_.app_name),
       .progress = state_.progress_pos,
       .is_marquee = state_.is_marquee,
       .is_complete = state_.complete,
+      .is_canceling = is_canceling(),
   };
+}
+
+void WebView2ProgressModel::SetCanceling() {
+  if (cancel_requested_ || is_complete()) {
+    return;
+  }
+  cancel_requested_ = true;
+  on_changed_.Run();
 }
 
 void WebView2ProgressModel::SetState(ProgressState state) {

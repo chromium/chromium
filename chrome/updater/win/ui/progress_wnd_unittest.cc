@@ -4,6 +4,8 @@
 
 #include "chrome/updater/win/ui/progress_wnd.h"
 
+#include <windows.h>
+
 #include <stddef.h>
 
 #include <array>
@@ -211,6 +213,52 @@ TEST_F(ProgressWndTest, OnInstallStopped) {
   progress_wnd->OnClose(WM_CLOSE, 0, 0);
   EXPECT_TRUE(progress_wnd->is_canceled_);
   progress_wnd->DestroyWindow();
+}
+
+// A window that takes over a cancellation from another UI shows "Canceling...",
+// doesn't request the cancellation again, and closes without an error when the
+// install ends as canceled.
+TEST_F(ProgressWndTest, RestoresPendingCancellation) {
+  EXPECT_CALL(*mock_progress_wnd_events_, DoCancel()).Times(0);
+  EXPECT_CALL(*mock_progress_wnd_events_, DoExit());
+  EXPECT_CALL(*mock_progress_wnd_events_, DoClose());
+
+  MessageLoop message_loop;
+  std::unique_ptr<ProgressWnd> progress_wnd = MakeProgressWindow(&message_loop);
+  // The progress callbacks are private in `ProgressWnd`.
+  AppInstallProgress& progress = *progress_wnd;
+  progress.OnCheckingForUpdate();
+  progress_wnd->SetCanceling();
+
+  const std::wstring canceling_text = GetLocalizedString(IDS_CANCELING_BASE);
+  const auto expect_state_text = [&](const std::wstring& expected) {
+    std::array<wchar_t, kMaxStringLen> state_text = {};
+    ASSERT_GT(::GetDlgItemTextW(progress_wnd->hwnd(), IDC_INSTALLER_STATE_TEXT,
+                                state_text.data(), state_text.size()),
+              0u);
+    EXPECT_EQ(state_text.data(), expected);
+  };
+  expect_state_text(canceling_text);
+
+  // Progress that arrives before the completion keeps "Canceling...".
+  progress.OnDownloading("app-id", u"app-name",
+                         /*time_remaining=*/std::nullopt, /*pos=*/50);
+  expect_state_text(canceling_text);
+
+  // Closing the window doesn't request the cancellation again.
+  ::SendMessage(progress_wnd->hwnd(), WM_CLOSE, 0, 0);
+  EXPECT_TRUE(progress_wnd->IsWindow());
+
+  progress.OnComplete(
+      {.completion_code = CompletionCodes::COMPLETION_CODE_ERROR,
+       .completion_text = u"text",
+       .apps_info = {{.app_id = "app-id",
+                      .completion_code = CompletionCodes::COMPLETION_CODE_ERROR,
+                      .is_canceled = true}}});
+  EXPECT_FALSE(progress_wnd->IsWindow());
+  if (progress_wnd->IsWindow()) {
+    progress_wnd->DestroyWindow();
+  }
 }
 
 TEST_F(ProgressWndTest, MaybeCloseWindow) {

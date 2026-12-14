@@ -10,6 +10,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -304,49 +305,202 @@ TEST_F(WebView2ProgressWndTest, ClosingCancelsRecovery) {
   }));
 }
 
-TEST_F(WebView2ProgressWndTest, CancellationPreventsRecovery) {
+// A cancellation requested before the native UI takes over carries over to it.
+// The controller reads `is_canceling()` in the creation-failed callback, after
+// the window is superseded, so check it there.
+TEST_F(WebView2ProgressWndTest, CancellationAllowsRecovery) {
+  enum class CancelBy {
+    kPage,
+    kClose,
+    kPageAfterFallbackScheduled,
+  };
+  RunOnSTAThread(base::BindOnce([] {
+    for (CancelBy cancel_by : {CancelBy::kPage, CancelBy::kClose,
+                               CancelBy::kPageAfterFallbackScheduled}) {
+      SCOPED_TRACE(testing::Message()
+                   << "cancel_by=" << std::to_underlying(cancel_by));
+      RecoveryTestWindow wnd;
+      int fallbacks = 0;
+      bool canceling_at_fallback = false;
+      wnd.set_creation_failed_callback(base::BindOnce(
+          [](RecoveryTestWindow* wnd, int* count, bool* canceling) {
+            ++*count;
+            *canceling = wnd->is_canceling();
+            // A late completion must leave the native UI's loop running.
+            wnd->OnComplete(
+                {.completion_code = CompletionCodes::COMPLETION_CODE_ERROR,
+                 .apps_info = {
+                     {.completion_code = CompletionCodes::COMPLETION_CODE_ERROR,
+                      .is_canceled = true}}});
+          },
+          base::Unretained(&wnd), &fallbacks, &canceling_at_fallback));
+      wnd.Init(nullptr, gfx::Rect(0, 0, 100, 100));
+      wnd.OnWebMessageReceived(L"ui_ready");
+      if (cancel_by == CancelBy::kPage) {
+        wnd.OnWebMessageReceived(L"cancel_installation");
+      } else if (cancel_by == CancelBy::kClose) {
+        ::SendMessage(wnd.hwnd(), WM_CLOSE, 0, 0);
+      }
+      wnd.ScheduleFallback(E_FAIL);
+      if (cancel_by == CancelBy::kPageAfterFallbackScheduled) {
+        // The page stays visible until the fallback runs.
+        wnd.OnWebMessageReceived(L"cancel_installation");
+      }
+      EXPECT_TRUE(wnd.is_canceling());
+      MSG msg = {};
+      while (::PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE)) {
+        EXPECT_NE(msg.message, static_cast<UINT>(WM_QUIT));
+        ::TranslateMessage(&msg);
+        ::DispatchMessage(&msg);
+      }
+      EXPECT_EQ(fallbacks, 1);
+      EXPECT_TRUE(canceling_at_fallback);
+      EXPECT_FALSE(::IsWindow(wnd.hwnd()));
+    }
+  }));
+}
+
+TEST_F(WebView2ProgressWndTest, CancellationWaitsForCompletion) {
+  RunOnSTAThread(base::BindOnce([] {
+    for (bool page_ready : {false, true}) {
+      for (bool use_close : {false, true}) {
+        for (CompletionCodes code : {CompletionCodes::COMPLETION_CODE_SUCCESS,
+                                     CompletionCodes::COMPLETION_CODE_ERROR}) {
+          SCOPED_TRACE(testing::Message()
+                       << "page_ready=" << page_ready << " use_close="
+                       << use_close << " code=" << std::to_underlying(code));
+          testing::StrictMock<MockCompletionEvents> events;
+          RecoveryTestWindow wnd;
+          wnd.SetEventSink(&events);
+          wnd.Init(nullptr, gfx::Rect(0, 0, 100, 100));
+          if (page_ready) {
+            wnd.OnWebMessageReceived(L"ui_ready");
+          }
+          EXPECT_CALL(events, DoCancel()).Times(1);
+          if (use_close) {
+            ::SendMessage(wnd.hwnd(), WM_CLOSE, 0, 0);
+          } else {
+            wnd.OnWebMessageReceived(L"cancel_installation");
+          }
+          if (page_ready) {
+            // The cancel request updates the page once the update in flight
+            // completes, without waiting for more progress.
+            wnd.CompleteScript(L"true");
+            ASSERT_EQ(wnd.scripts.size(), 2u);
+            EXPECT_NE(wnd.scripts.back().find(L"\"canceling\":true"),
+                      std::wstring::npos);
+          }
+          // Repeated close and page requests must not cancel twice or quit.
+          ::SendMessage(wnd.hwnd(), WM_CLOSE, 0, 0);
+          wnd.OnWebMessageReceived(L"cancel_installation");
+          wnd.OnInstalling("app", u"App", std::nullopt, 50);
+          const base::DictValue update = wnd.GetUIUpdateForTesting();
+          EXPECT_TRUE(wnd.is_canceling());
+          EXPECT_TRUE(::IsWindow(wnd.hwnd()));
+          EXPECT_TRUE(wnd.CanUseWebView());
+          EXPECT_EQ(update.FindBool("canceling"), true);
+          const std::optional<std::string_view> canceling_text =
+              update.FindStr("cancelingText");
+          ASSERT_TRUE(canceling_text.has_value());
+          EXPECT_EQ(update.FindStr("statusText"), canceling_text);
+          EXPECT_EQ(update.FindBool("complete"), false);
+          MSG msg = {};
+          EXPECT_FALSE(
+              ::PeekMessage(&msg, nullptr, WM_QUIT, WM_QUIT, PM_NOREMOVE));
+          // A non-canceled result still needs to be displayed.
+          wnd.OnComplete({.completion_code = code,
+                          .completion_text = u"Install result",
+                          .apps_info = {{.completion_code = code}}});
+          EXPECT_FALSE(wnd.is_canceling());
+          EXPECT_TRUE(::IsWindow(wnd.hwnd()));
+          const base::DictValue completed_update = wnd.GetUIUpdateForTesting();
+          EXPECT_EQ(completed_update.FindBool("complete"), true);
+          EXPECT_EQ(completed_update.FindStr("statusText"), "Install result");
+          wnd.OnWebMessageReceived(L"close_window");
+          EXPECT_EQ(wnd.RunNativeLoop(), 0);
+        }
+      }
+    }
+  }));
+}
+
+TEST_F(WebView2ProgressWndTest, CanceledCompletionCloses) {
+  RunOnSTAThread(base::BindOnce([] {
+    for (bool request_cancel : {false, true}) {
+      testing::StrictMock<MockCompletionEvents> events;
+      RecoveryTestWindow wnd;
+      wnd.SetEventSink(&events);
+      wnd.Init(nullptr, gfx::Rect(0, 0, 100, 100));
+      if (request_cancel) {
+        EXPECT_CALL(events, DoCancel()).Times(1);
+        ::SendMessage(wnd.hwnd(), WM_CLOSE, 0, 0);
+      }
+      wnd.OnComplete({.completion_code = CompletionCodes::COMPLETION_CODE_ERROR,
+                      .apps_info = {{.completion_code =
+                                         CompletionCodes::COMPLETION_CODE_ERROR,
+                                     .is_canceled = true}}});
+      if (!request_cancel) {
+        // Cancellation by another client is an error to display, not a
+        // request to dismiss this window.
+        MSG msg = {};
+        EXPECT_FALSE(
+            ::PeekMessage(&msg, wnd.hwnd(), WM_CLOSE, WM_CLOSE, PM_NOREMOVE));
+        EXPECT_TRUE(::IsWindow(wnd.hwnd()));
+        EXPECT_EQ(wnd.GetUIUpdateForTesting().FindBool("complete"), true);
+        wnd.OnWebMessageReceived(L"close_window");
+      }
+      EXPECT_EQ(wnd.RunNativeLoop(), 0);
+      EXPECT_FALSE(::IsWindow(wnd.hwnd()));
+    }
+  }));
+}
+
+TEST_F(WebView2ProgressWndTest, CanceledCompletionSkipsPendingFallback) {
   RunOnSTAThread(base::BindOnce([] {
     RecoveryTestWindow wnd;
-    int fallbacks = 0;
-    wnd.set_creation_failed_callback(
-        base::BindOnce([](int* count) { ++*count; }, &fallbacks));
+    wnd.set_creation_failed_callback(base::BindOnce([] {
+      ADD_FAILURE() << "Unexpected fallback after canceled completion";
+      ::PostQuitMessage(1);
+    }));
     wnd.Init(nullptr, gfx::Rect(0, 0, 100, 100));
-    wnd.OnWebMessageReceived(L"ui_ready");
-    wnd.OnWebMessageReceived(L"cancel_installation");
+    ::SendMessage(wnd.hwnd(), WM_CLOSE, 0, 0);
     wnd.ScheduleFallback(E_FAIL);
-    ::SendMessage(wnd.hwnd(), WM_TIMER, wnd.kInitTimerId, 0);
-    ::SendMessage(wnd.hwnd(), WM_TIMER, wnd.kUpdateTimerId, 0);
-    wnd.CompleteScript(L"null");
-    EXPECT_EQ(fallbacks, 0);
-    wnd.Close();
-    EXPECT_FALSE(wnd.destroy_handled);
+    wnd.OnComplete({.completion_code = CompletionCodes::COMPLETION_CODE_ERROR,
+                    .apps_info = {{.completion_code =
+                                       CompletionCodes::COMPLETION_CODE_ERROR,
+                                   .is_canceled = true}}});
+    EXPECT_EQ(wnd.RunNativeLoop(), 0);
+    EXPECT_FALSE(::IsWindow(wnd.hwnd()));
   }));
 }
 
 TEST_F(WebView2ProgressWndTest, CloseOnlyAfterCompletion) {
   RunOnSTAThread(base::BindOnce([] {
-    for (const wchar_t* command : {L"close_window", L"cancel_installation"}) {
-      for (CompletionCodes code : {CompletionCodes::COMPLETION_CODE_SUCCESS,
-                                   CompletionCodes::COMPLETION_CODE_ERROR}) {
-        testing::StrictMock<MockCompletionEvents> events;
-        RecoveryTestWindow wnd;
-        wnd.SetEventSink(&events);
-        wnd.Init(nullptr, gfx::Rect(0, 0, 100, 100));
-        wnd.OnWebMessageReceived(L"close_window");
-        EXPECT_TRUE(wnd.CanUseWebView());
-        MSG msg = {};
-        EXPECT_FALSE(
-            ::PeekMessage(&msg, wnd.hwnd(), WM_CLOSE, WM_CLOSE, PM_NOREMOVE));
+    for (CompletionCodes code : {CompletionCodes::COMPLETION_CODE_SUCCESS,
+                                 CompletionCodes::COMPLETION_CODE_ERROR}) {
+      testing::StrictMock<MockCompletionEvents> events;
+      RecoveryTestWindow wnd;
+      wnd.SetEventSink(&events);
+      wnd.Init(nullptr, gfx::Rect(0, 0, 100, 100));
+      wnd.OnWebMessageReceived(L"close_window");
+      EXPECT_TRUE(wnd.CanUseWebView());
+      MSG msg = {};
+      EXPECT_FALSE(
+          ::PeekMessage(&msg, wnd.hwnd(), WM_CLOSE, WM_CLOSE, PM_NOREMOVE));
 
-        wnd.OnComplete({.completion_code = code,
-                        .completion_text = u"Completion details"});
-        // A queued Cancel arriving after completion also closes without
-        // cancelling.
-        wnd.OnWebMessageReceived(command);
-        EXPECT_FALSE(wnd.CanUseWebView());
-        EXPECT_EQ(wnd.RunNativeLoop(), 0);
-        EXPECT_FALSE(::IsWindow(wnd.hwnd()));
-      }
+      wnd.OnComplete({.completion_code = code,
+                      .completion_text = u"Completion details",
+                      .apps_info = {{.completion_code = code}}});
+      wnd.OnWebMessageReceived(L"cancel_installation");
+      EXPECT_TRUE(::IsWindow(wnd.hwnd()));
+      EXPECT_FALSE(
+          ::PeekMessage(&msg, wnd.hwnd(), WM_CLOSE, WM_CLOSE, PM_NOREMOVE));
+      EXPECT_EQ(wnd.GetUIUpdateForTesting().FindStr("statusText"),
+                "Completion details");
+
+      wnd.OnWebMessageReceived(L"close_window");
+      EXPECT_EQ(wnd.RunNativeLoop(), 0);
+      EXPECT_FALSE(::IsWindow(wnd.hwnd()));
     }
   }));
 }
@@ -408,7 +562,8 @@ TEST_F(WebView2ProgressWndTest, CompletionMessagesNormalizeLineEndings) {
     WebView2ProgressWnd wnd;
     EXPECT_EQ(wnd.GetUIUpdateForTesting().FindBool("complete"), false);
     ObserverCompletionInfo info = {
-        .completion_text = u"First line\r\n\r\nMore detail\nLast line"};
+        .completion_text = u"First line\r\n\r\nMore detail\nLast line",
+        .apps_info = {{}}};
     for (CompletionCodes code : {CompletionCodes::COMPLETION_CODE_SUCCESS,
                                  CompletionCodes::COMPLETION_CODE_ERROR}) {
       info.completion_code = code;
@@ -420,8 +575,8 @@ TEST_F(WebView2ProgressWndTest, CompletionMessagesNormalizeLineEndings) {
       EXPECT_EQ(*update.FindString("statusText"),
                 "First line\n\nMore detail\nLast line");
     }
-    info.apps_info.push_back(
-        {.completion_message = u"Specific failure\r\nMore detail"});
+    info.apps_info = {
+        {.completion_message = u"Specific failure\r\nMore detail"}};
     wnd.OnComplete(info);
     const base::DictValue update = wnd.GetUIUpdateForTesting();
     ASSERT_TRUE(update.FindString("statusText"));

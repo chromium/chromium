@@ -459,14 +459,20 @@ class AppInstallControllerImpl : public AppInstallController,
   // Creates and shows the native progress window, and makes it the target of
   // the progress notifications. Returns the window handle. If the window can't
   // be created, the install proceeds silently, and null is returned.
-  HWND ShowNativeProgressWnd();
+  HWND ShowNativeProgressWnd(bool is_canceling = false);
 
   // Called when the WebView2 UI fails after it has been shown.
   // Falls back to the native UI.
   void OnWebViewUIFailed();
 
   // These functions are called on the main updater sequence.
-  void PreInstallApp(const std::string& app_id,
+  void OnUIClosed();
+  void CancelInstall();
+  void StartOnlineInstall(const RegistrationRequest& request);
+  void RegisterAppForOfflineInstall(const RegistrationRequest& request,
+                                    base::OnceCallback<void(int)> callback);
+  // Sets up completion reporting and returns false if startup was canceled.
+  bool PreInstallApp(const std::string& app_id,
                      const std::string& app_name,
                      base::OnceCallback<void(int)> callback);
 
@@ -517,6 +523,10 @@ class AppInstallControllerImpl : public AppInstallController,
 
   // True if the install runs the installer from an offline manifest.
   bool is_offline_install_ = false;
+
+  // Accessed on the main sequence. A request can arrive before install RPCs.
+  bool cancel_requested_ = false;
+  bool install_started_ = false;
 
   // The out-of-process service used for making RPC calls to install the app.
   scoped_refptr<UpdateService> update_service_;
@@ -607,7 +617,9 @@ void AppInstallControllerImpl::InstallApp(
     base::OnceCallback<void(int)> callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  PreInstallApp(app_id, app_name, std::move(callback));
+  if (!PreInstallApp(app_id, app_name, std::move(callback))) {
+    return;
+  }
 
   RegistrationRequest request;
   request.app_id = app_id_;
@@ -635,16 +647,28 @@ void AppInstallControllerImpl::InstallApp(
       FROM_HERE,
       base::BindOnce(&SetUsageStats, GetUpdaterScope(), app_id_,
                      tag_args ? tag_args->usage_stats_enable : std::nullopt),
-      base::BindOnce(
-          &UpdateService::Install, update_service_, request,
-          GetDecodedInstallDataFromAppArgs(app_id_),
-          GetInstallDataIndexFromAppArgs(app_id_),
-          UpdateService::Priority::kForeground, GetTagLanguage(),
-          base::BindRepeating(&AppInstallControllerImpl::StateChange, this),
-          base::BindOnce(&AppInstallControllerImpl::InstallComplete, this)));
+      base::BindOnce(&AppInstallControllerImpl::StartOnlineInstall, this,
+                     std::move(request)));
 }
 
-void AppInstallControllerImpl::PreInstallApp(
+void AppInstallControllerImpl::StartOnlineInstall(
+    const RegistrationRequest& request) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (cancel_requested_) {
+    InstallComplete(UpdateService::Result::kUpdateCanceled);
+    return;
+  }
+
+  install_started_ = true;
+  update_service_->Install(
+      request, GetDecodedInstallDataFromAppArgs(app_id_),
+      GetInstallDataIndexFromAppArgs(app_id_),
+      UpdateService::Priority::kForeground, GetTagLanguage(),
+      base::BindRepeating(&AppInstallControllerImpl::StateChange, this),
+      base::BindOnce(&AppInstallControllerImpl::InstallComplete, this));
+}
+
+bool AppInstallControllerImpl::PreInstallApp(
     const std::string& app_id,
     const std::string& app_name,
     base::OnceCallback<void(int)> callback) {
@@ -655,7 +679,13 @@ void AppInstallControllerImpl::PreInstallApp(
   callback_ = std::move(callback);
   initial_version_ = GetInstalledAppVersion(GetUpdaterScope(), app_id_);
 
+  if (cancel_requested_) {
+    InstallComplete(UpdateService::Result::kUpdateCanceled);
+    return false;
+  }
+
   PostLoadLogo();
+  return true;
 }
 
 void AppInstallControllerImpl::PostLoadLogo() {
@@ -684,7 +714,7 @@ void AppInstallControllerImpl::OnFallbackUIShown(HWND progress_hwnd) {
   // window, which is gone. Load it again for the native window, if there is
   // one. Otherwise, `PreInstallApp` loads it for the native window when the
   // install starts.
-  if (!app_id_.empty() && progress_hwnd) {
+  if (!cancel_requested_ && !app_id_.empty() && progress_hwnd) {
     PostLoadLogo();
   }
 }
@@ -696,7 +726,9 @@ void AppInstallControllerImpl::InstallAppOffline(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   is_offline_install_ = true;
-  PreInstallApp(app_id, app_name, std::move(callback));
+  if (!PreInstallApp(app_id, app_name, std::move(callback))) {
+    return;
+  }
 
   base::ThreadPool::PostTaskAndReplyWithResult(
       FROM_HERE, {base::MayBlock()},
@@ -723,6 +755,11 @@ void AppInstallControllerImpl::InstallAppOffline(
 void AppInstallControllerImpl::DoInstallAppOffline(
     OfflineInstallInfo install_info) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+
+  if (cancel_requested_) {
+    InstallComplete(UpdateService::Result::kUpdateCanceled);
+    return;
+  }
 
   if (!IsOsSupported(install_info.requirements)) {
     HandleOsNotSupported();
@@ -785,7 +822,8 @@ void AppInstallControllerImpl::DoInstallAppOffline(
       base::BindOnce(&SetUsageStats, GetUpdaterScope(), app_id_,
                      tag_args ? tag_args->usage_stats_enable : std::nullopt),
       base::BindOnce(
-          &UpdateService::RegisterApp, update_service_, request,
+          &AppInstallControllerImpl::RegisterAppForOfflineInstall, this,
+          std::move(request),
           base::BindOnce(
               [](scoped_refptr<AppInstallControllerImpl> self,
                  const base::FilePath& installer_path,
@@ -793,11 +831,16 @@ void AppInstallControllerImpl::DoInstallAppOffline(
                  const std::string& install_data,
                  const std::string& install_settings,
                  const std::string& language, int result) {
+                if (self->cancel_requested_) {
+                  self->InstallComplete(UpdateService::Result::kUpdateCanceled);
+                  return;
+                }
                 if (result != kRegistrationSuccess) {
                   VLOG(1) << "Registration failed: " << result;
                   self->InstallComplete(UpdateService::Result::kServiceFailed);
                   return;
                 }
+                self->install_started_ = true;
                 self->update_service_->RunInstaller(
                     self->app_id_, installer_path, install_args, install_data,
                     install_settings, language,
@@ -811,6 +854,17 @@ void AppInstallControllerImpl::DoInstallAppOffline(
               std::move(install_info.install_args),
               std::move(install_info.install_data), std::move(install_settings),
               GetTagLanguage())));
+}
+
+void AppInstallControllerImpl::RegisterAppForOfflineInstall(
+    const RegistrationRequest& request,
+    base::OnceCallback<void(int)> callback) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (cancel_requested_) {
+    InstallComplete(UpdateService::Result::kUpdateCanceled);
+    return;
+  }
+  update_service_->RegisterApp(request, std::move(callback));
 }
 
 void AppInstallControllerImpl::HandleOsNotSupported() {
@@ -1175,7 +1229,7 @@ void AppInstallControllerImpl::SetObserver(
   progress_forwarder_->SetTarget(observer_.get());
 }
 
-HWND AppInstallControllerImpl::ShowNativeProgressWnd() {
+HWND AppInstallControllerImpl::ShowNativeProgressWnd(bool is_canceling) {
   CHECK_EQ(GetUIThreadID(), GetCurrentThreadId());
 
   auto wnd = std::make_unique<ui::ProgressWnd>(ui_message_loop_.get(), nullptr);
@@ -1189,12 +1243,19 @@ HWND AppInstallControllerImpl::ShowNativeProgressWnd() {
     SetObserver(std::make_unique<InstallProgressSilentObserver>(this));
     return nullptr;
   }
-  return ShowProgressWnd(std::move(wnd));
+  auto* const native_wnd = wnd.get();
+  const HWND hwnd = ShowProgressWnd(std::move(wnd));
+  if (is_canceling) {
+    native_wnd->SetCanceling();
+  }
+  return hwnd;
 }
 
 void AppInstallControllerImpl::OnWebViewUIFailed() {
   CHECK_EQ(GetUIThreadID(), GetCurrentThreadId());
   CHECK(observer_);
+  const bool is_canceling =
+      static_cast<ui::WebView2ProgressWnd*>(observer_.get())->is_canceling();
 
   // This runs from a posted message of the WebView2 window, which is still
   // visible so that the native window can take the foreground, and which
@@ -1204,7 +1265,7 @@ void AppInstallControllerImpl::OnWebViewUIFailed() {
 
   // Makes the native window the target of the progress notifications. The
   // handle is null if the native UI is unavailable too.
-  const HWND hwnd = ShowNativeProgressWnd();
+  const HWND hwnd = ShowNativeProgressWnd(is_canceling);
 
   // `observer_hwnd_` and the app logo are handled on the main sequence.
   main_task_runner_->PostTask(
@@ -1225,13 +1286,15 @@ void AppInstallControllerImpl::RunUI() {
   observer_ = nullptr;
   superseded_observer_ = nullptr;
 
-  if (!callback_) {
-    return;
-  }
-
   main_task_runner_->PostTask(
-      FROM_HERE, base::BindOnce(std::move(callback_),
-                                GetInstallExitCode(observer_completion_info_)));
+      FROM_HERE, base::BindOnce(&AppInstallControllerImpl::OnUIClosed, this));
+}
+
+void AppInstallControllerImpl::OnUIClosed() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (callback_) {
+    std::move(callback_).Run(GetInstallExitCode(observer_completion_info_));
+  }
 }
 
 void AppInstallControllerImpl::DoExit() {
@@ -1277,12 +1340,17 @@ bool AppInstallControllerImpl::DoReboot() {
 
 void AppInstallControllerImpl::DoCancel() {
   CHECK_EQ(GetUIThreadID(), GetCurrentThreadId());
-  if (!update_service_) {
-    return;
-  }
   main_task_runner_->PostTask(
       FROM_HERE,
-      base::BindOnce(&UpdateService::CancelInstalls, update_service_, app_id_));
+      base::BindOnce(&AppInstallControllerImpl::CancelInstall, this));
+}
+
+void AppInstallControllerImpl::CancelInstall() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  cancel_requested_ = true;
+  if (install_started_ && update_service_) {
+    update_service_->CancelInstalls(app_id_);
+  }
 }
 
 std::wstring GetTextForStartupError(int error_code, const std::wstring& lang) {

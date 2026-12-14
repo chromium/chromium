@@ -58,6 +58,12 @@ CompletionCodes GetBundleCompletionCode(const ObserverCompletionInfo& info) {
                    ->completion_code;
 }
 
+bool AreAllAppsCanceled(const std::vector<AppCompletionInfo>& apps_info) {
+  return std::ranges::all_of(apps_info, [](const AppCompletionInfo& app_info) {
+    return app_info.is_canceled;
+  });
+}
+
 std::wstring GetBundleCompletionErrorMessages(
     const ObserverCompletionInfo& info) {
   // Combine non-empty app installation completion messages. App-specific

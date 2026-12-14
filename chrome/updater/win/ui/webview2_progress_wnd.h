@@ -100,10 +100,13 @@ class WebView2ProgressWnd : public gfx::WindowImpl, public AppInstallProgress {
   void OnPause() override;
   void OnComplete(const ObserverCompletionInfo& observer_info) override;
 
+  bool is_canceling() const { return model_.is_canceling(); }
+
   CR_BEGIN_MSG_MAP_EX(WebView2ProgressWnd)
     CR_MESSAGE_HANDLER_EX(WM_CREATE, OnCreate)
     CR_MESSAGE_HANDLER_EX(WM_SIZE, OnSize)
     CR_MESSAGE_HANDLER_EX(WM_DPICHANGED, OnDpiChanged)
+    CR_MESSAGE_HANDLER_EX(WM_CLOSE, OnClose)
     CR_MESSAGE_HANDLER_EX(WM_DESTROY, OnDestroy)
     CR_MESSAGE_HANDLER_EX(WM_TIMER, OnTimer)
     CR_MESSAGE_HANDLER_EX(WM_WEBVIEW2_CREATE_FAILED, OnWebViewCreateFailed)
@@ -127,8 +130,12 @@ class WebView2ProgressWnd : public gfx::WindowImpl, public AppInstallProgress {
   FRIEND_TEST_ALL_PREFIXES(WebView2ProgressWndTest, PageFailureFallsBack);
   FRIEND_TEST_ALL_PREFIXES(WebView2ProgressWndTest, ClosingCancelsRecovery);
   FRIEND_TEST_ALL_PREFIXES(WebView2ProgressWndTest, CloseOnlyAfterCompletion);
+  FRIEND_TEST_ALL_PREFIXES(WebView2ProgressWndTest, CancellationAllowsRecovery);
   FRIEND_TEST_ALL_PREFIXES(WebView2ProgressWndTest,
-                           CancellationPreventsRecovery);
+                           CancellationWaitsForCompletion);
+  FRIEND_TEST_ALL_PREFIXES(WebView2ProgressWndTest, CanceledCompletionCloses);
+  FRIEND_TEST_ALL_PREFIXES(WebView2ProgressWndTest,
+                           CanceledCompletionSkipsPendingFallback);
 
   enum class Lifecycle {
     kNotStarted,
@@ -145,6 +152,7 @@ class WebView2ProgressWnd : public gfx::WindowImpl, public AppInstallProgress {
   LRESULT OnCreate(UINT msg, WPARAM wparam, LPARAM lparam);
   LRESULT OnSize(UINT msg, WPARAM wparam, LPARAM lparam);
   LRESULT OnDpiChanged(UINT msg, WPARAM wparam, LPARAM lparam);
+  LRESULT OnClose(UINT msg, WPARAM wparam, LPARAM lparam);
   LRESULT OnDestroy(UINT msg, WPARAM wparam, LPARAM lparam);
   LRESULT OnTimer(UINT msg, WPARAM wparam, LPARAM lparam);
   LRESULT OnWebViewCreateFailed(UINT msg, WPARAM wparam, LPARAM lparam);
@@ -161,6 +169,8 @@ class WebView2ProgressWnd : public gfx::WindowImpl, public AppInstallProgress {
   void StopTimeouts();
   bool CanUseWebView() const;
   void OnUIUpdated(const std::wstring& result);
+
+  void HandleCancelRequest();
 
   // javascript event handler.
   void OnWebMessageReceived(const std::wstring& message);

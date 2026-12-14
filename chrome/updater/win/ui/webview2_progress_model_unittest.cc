@@ -105,6 +105,48 @@ TEST_F(WebView2ProgressModelTest, NotifiesAfterEveryChange) {
   EXPECT_FALSE(presentation.is_complete);
 }
 
+TEST_F(WebView2ProgressModelTest, CancellationPersistsUntilCompletion) {
+  int changes = 0;
+  WebView2ProgressModel model(base::BindLambdaForTesting([&] { ++changes; }));
+
+  EXPECT_FALSE(model.is_canceling());
+  model.SetCanceling();
+  EXPECT_TRUE(model.is_canceling());
+  EXPECT_EQ(changes, 1);
+  model.SetCanceling();
+  EXPECT_EQ(changes, 1);
+
+  model.OnDownloading("app-id", u"App", std::nullopt, 42);
+  const WebView2Presentation downloading = model.GetPresentation();
+  EXPECT_TRUE(downloading.is_canceling);
+  EXPECT_EQ(downloading.status_text, downloading.canceling_text);
+  EXPECT_EQ(downloading.progress, 42);
+  EXPECT_EQ(changes, 2);
+
+  model.OnComplete({.completion_code = CompletionCodes::COMPLETION_CODE_SUCCESS,
+                    .completion_text = u"Installed"});
+  EXPECT_FALSE(model.is_canceling());
+  const WebView2Presentation completed = model.GetPresentation();
+  EXPECT_FALSE(completed.is_canceling);
+  EXPECT_EQ(completed.status_text, "Installed");
+  EXPECT_EQ(changes, 3);
+  model.SetCanceling();
+  EXPECT_EQ(changes, 3);
+  EXPECT_EQ(model.GetPresentation(), completed);
+}
+
+TEST_F(WebView2ProgressModelTest, IgnoresFirstCancellationAfterCompletion) {
+  int changes = 0;
+  WebView2ProgressModel model(base::BindLambdaForTesting([&] { ++changes; }));
+  model.OnComplete({.completion_code = CompletionCodes::COMPLETION_CODE_SUCCESS,
+                    .completion_text = u"Installed"});
+  const WebView2Presentation completed = model.GetPresentation();
+  model.SetCanceling();
+  EXPECT_EQ(changes, 1);
+  EXPECT_FALSE(model.is_canceling());
+  EXPECT_EQ(model.GetPresentation(), completed);
+}
+
 TEST_F(WebView2ProgressModelTest, CompletionShowsNormalizedText) {
   WebView2ProgressModel model(base::DoNothing());
 

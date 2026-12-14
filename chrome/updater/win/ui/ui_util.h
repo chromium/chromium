@@ -20,6 +20,7 @@
 
 namespace updater {
 enum class CompletionCodes;
+struct AppCompletionInfo;
 struct ObserverCompletionInfo;
 }  // namespace updater
 
@@ -28,6 +29,9 @@ namespace updater::ui {
 // Preserves top-level errors and finished-before-cancel results; otherwise
 // selects the highest-priority per-application completion code.
 CompletionCodes GetBundleCompletionCode(const ObserverCompletionInfo& info);
+
+// Returns true if all apps are canceled or if `apps_info` is empty.
+bool AreAllAppsCanceled(const std::vector<AppCompletionInfo>& apps_info);
 
 // Joins non-empty per-application completion messages, falling back to the
 // bundle completion text when no application supplies a message.
