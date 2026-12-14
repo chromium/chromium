@@ -19418,6 +19418,50 @@
             ]
         }
     ],
+    "SimpleCacheAppShaderSkipUnusedStreams": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop",
+                "android_webview",
+                "chromeos",
+                "fuchsia",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "SimpleCacheAppShaderSkipUnusedStreams"
+                    ]
+                }
+            ]
+        }
+    ],
+    "SimpleCacheCodeCacheSkipStream2AndSparse": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop",
+                "android_webview",
+                "chromeos",
+                "fuchsia",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "SimpleCacheCodeCacheSkipStream2AndSparse"
+                    ]
+                }
+            ]
+        }
+    ],
     "SimpleCachePrefetchExperiment2": [
         {
             "platforms": [
