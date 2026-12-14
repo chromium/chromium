@@ -76,7 +76,7 @@ specific_include_rules = {
     "+services/network/public/cpp/permissions_policy/permissions_policy_declaration.h",
   ],
   "remote_frame\\.cc": [
-    "+ui/base/window_open_disposition.h",
+    "+ui/base/mojom/window_open_disposition.mojom-blink.h",
   ],
   "remote_frame_test\\.cc": [
     "+components/viz/common/surfaces/frame_sink_id.h",

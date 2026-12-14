@@ -238,10 +238,11 @@ message WorkspaceDeskSpecifics {
     FLOATED = 7;
   }
 
-  // Enumeration for how a window opens.  Maps to base::WindowOpenDisposition.
-  // (found in ui/base/window_open_disposition.h:10).  Does not include
-  // MAX_VALUE as MAX_VALUE is equivalent to NEW_PICTURE_IN_PICTURE.  All
-  // comments are copied verbatim from aforementioned header.
+  // Enumeration for how a window opens.  Maps to
+  // ui::mojom::WindowOpenDisposition (found in
+  // ui/base/mojom/window_open_disposition.mojom).  Does not include MAX_VALUE
+  // as MAX_VALUE is equivalent to NEW_PICTURE_IN_PICTURE.  All comments are
+  // copied verbatim from aforementioned file.
   enum WindowOpenDisposition {
     UNKNOWN = 0;
     CURRENT_TAB = 1;

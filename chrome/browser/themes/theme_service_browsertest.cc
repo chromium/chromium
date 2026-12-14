@@ -29,7 +29,7 @@
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_utils.h"
 #include "ui/base/buildflags.h"
-#include "ui/base/window_open_disposition.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/color/color_provider.h"
 #include "ui/native_theme/mock_os_settings_provider.h"
 #include "url/url_constants.h"
@@ -373,7 +373,7 @@ IN_PROC_BROWSER_TEST_F(FocusModeThemeServiceBrowserTest,
   // back, and verify the NTP retains its non-Focus-Mode ColorProviderSource.
   ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
       browser_a, GURL(url::kAboutBlankURL),
-      WindowOpenDisposition::kNewForegroundTab,
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
       ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
   ASSERT_EQ(2, tab_strip_model->count());
   ASSERT_EQ(group_a, tab_strip_model->GetFocusedGroup());
@@ -397,7 +397,7 @@ IN_PROC_BROWSER_TEST_F(FocusModeThemeServiceBrowserTest,
   // theme background image and colors.
   ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
       browser_a, GURL(chrome::kChromeUINewTabURL),
-      WindowOpenDisposition::kNewForegroundTab,
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
       ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
   content::WebContents* new_ntp = tab_strip_model->GetActiveWebContents();
   ASSERT_NE(ntp, new_ntp);

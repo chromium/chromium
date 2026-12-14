@@ -280,8 +280,8 @@ export class PdfNavigatorImpl implements PdfNavigator {
 
 /**
  * Represents options when navigating to a new url. C++ counterpart of
- * the enum is in ui/base/window_open_disposition.h. This enum represents
- * the only values that are passed from Plugin.
+ * the enum is in ui/base/mojom/window_open_disposition.mojom. This enum
+ * represents the only values that are passed from Plugin.
  */
 export enum WindowOpenDisposition {
   CURRENT_TAB = 1,
