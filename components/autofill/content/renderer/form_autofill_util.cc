@@ -2560,7 +2560,10 @@ std::optional<FormAndField> FindFormAndFieldForFormControlElement(
     return std::nullopt;
   }
 
-  if (!IsAdmissibleUrl(document.Url())) {
+  if (!IsAdmissibleUrl(document.Url()) &&
+      !base::FeatureList::IsEnabled(
+          features::kAutofillEnableSingleFieldExtractionOnInadmissibleUrls)) {
+    // Returning early here disables datalist support on inadmissible URLs.
     return std::nullopt;
   }
 
