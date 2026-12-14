@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/core/frame/animation_frame_timing_monitor.h"
 
+#include <algorithm>
+
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
 #include "components/viz/common/frame_timing_details.h"
@@ -19,6 +21,7 @@
 #include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/script/script.h"
 #include "third_party/blink/renderer/core/timing/animation_frame_timing_info.h"
+#include "third_party/blink/renderer/core/timing/coarsened_interval_helpers.h"
 #include "third_party/blink/renderer/core/timing/dom_window_performance.h"
 #include "third_party/blink/renderer/core/timing/third_party_script_detector.h"
 #include "third_party/blink/renderer/core/timing/timing_utils.h"
@@ -87,6 +90,10 @@ void AnimationFrameTimingMonitor::Shutdown() {
   pending_script_context_ = nullptr;
   frame_handling_input_ = nullptr;
   task_attributed_window_ = nullptr;
+  render_style_intervals_.clear();
+  render_layout_intervals_.clear();
+  render_style_during_layout_intervals_.clear();
+  render_layout_depth_ = 0;
   if (probe_sink_) {
     probe_sink_->RemoveAnimationFrameTimingMonitor(this);
     probe_sink_ = nullptr;
@@ -180,6 +187,10 @@ void AnimationFrameTimingMonitor::BeginMainFrame(
 
   current_frame_timing_info_->SetRenderStartTime(now);
   current_frame_timing_info_->SetBeginFrameId(frame_id);
+  render_style_intervals_.clear();
+  render_layout_intervals_.clear();
+  render_style_during_layout_intervals_.clear();
+  render_layout_depth_ = 0;
   state_ = State::kRenderingFrame;
   task_intervals_.push_back(TimingInterval(current_task_start_, now));
 
@@ -238,12 +249,6 @@ AnimationFrameTimingMonitor::RecordRenderingUpdateEndTime(
     conditional_measures_.clear();
   }
 
-  current_frame_timing_info_->SetStyleIntervals(
-      std::move(render_style_intervals_));
-  current_frame_timing_info_->SetLayoutIntervals(
-      std::move(render_layout_intervals_));
-  current_frame_timing_info_->SetStyleDuringLayoutIntervals(
-      std::move(render_style_during_layout_intervals_));
   current_frame_timing_info_->SetTaskIntervals(std::move(task_intervals_));
 
   AnimationFrameTimingInfo* long_animation_frame = nullptr;
@@ -253,12 +258,23 @@ AnimationFrameTimingMonitor::RecordRenderingUpdateEndTime(
       current_frame_timing_info_->SetFirstUIEventTime(
           first_ui_event_timestamp_, std::move(first_ui_event_origin_));
     }
+    bool cross_origin_isolated =
+        local_root_window.CrossOriginIsolatedCapability();
+    base::TimeDelta style_duration = CoarsenedIntervalsDuration(
+        render_style_intervals_, cross_origin_isolated);
+    base::TimeDelta layout_duration =
+        CoarsenedIntervalsDuration(render_layout_intervals_,
+                                   cross_origin_isolated) -
+        CoarsenedIntervalsDuration(render_style_during_layout_intervals_,
+                                   cross_origin_isolated);
+    current_frame_timing_info_->SetRenderStyleAndLayoutDurations(
+        style_duration, std::max(base::TimeDelta(), layout_duration));
   }
   RecordLongAnimationFrameUKMAndTrace(*current_frame_timing_info_,
                                       local_root_window);
 
   first_ui_event_timestamp_ = base::TimeTicks();
-  first_ui_event_origin_.reset();
+  first_ui_event_origin_ = nullptr;
   current_frame_timing_info_.Clear();
   current_scripts_.clear();
   script_counts_.clear();
@@ -553,8 +569,8 @@ void AnimationFrameTimingMonitor::OnMainThreadTaskCompleted(
   timing_info->SetTaskIntervals({TimingInterval(start_time, end_time)});
   timing_info->SetBeginFrameId(current_begin_frame_id_);
 
-  // No render-phase style/layout since there was no rendering;
-  // interval vectors are empty by default.
+  // No render-phase style/layout since there was no rendering; durations are
+  // zero by default.
 
   if (did_pause) {
     timing_info->SetDidPause();
@@ -648,10 +664,12 @@ void AnimationFrameTimingMonitor::RecordLongAnimationFrameTrace(
   uint64_t trace_id = info.GetTraceId();
   auto track_id = perfetto::Track::ThreadScoped(this);
   auto flow_id = perfetto::Flow::ProcessScoped(trace_id);
-  if (!info.FirstUIEventTime().is_null()) {
+  if (base::TimeTicks first_ui_event_time = info.UnsafeFirstUIEventTime();
+      !first_ui_event_time.is_null()) {
     TRACE_EVENT_INSTANT("devtools.timeline", "AnimationFrame::FirstUIEvent",
-                        track_id, info.FirstUIEventTime(), flow_id);
+                        track_id, first_ui_event_time, flow_id);
   }
+  const auto& scripts = info.UnsafeScripts();
   TRACE_EVENT_BEGIN(
       "devtools.timeline", "AnimationFrame", track_id, info.FrameStartTime(),
       flow_id, "id", Format("{:016x}", trace_id),
@@ -661,14 +679,14 @@ void AnimationFrameTimingMonitor::RecordLongAnimationFrameTrace(
         data->set_blocking_duration_ms(
             info.UnsafeTotalBlockingDuration().InMilliseconds());
         data->set_duration_ms(info.Duration().InMilliseconds());
-        data->set_num_scripts(info.Scripts().size());
+        data->set_num_scripts(scripts.size());
 
         auto* begin_frame_id = data->set_begin_frame_id();
         begin_frame_id->set_source_id(info.BeginFrameId().source_id);
         begin_frame_id->set_sequence_number(
             info.BeginFrameId().sequence_number);
       });
-  for (ScriptTimingInfo* script : info.Scripts()) {
+  for (ScriptTimingInfo* script : scripts) {
     if (script->StartTime() < script->ExecutionStartTime()) {
       TRACE_EVENT_BEGIN("devtools.timeline", "AnimationFrame::Script::Compile",
                         track_id, script->StartTime());
@@ -745,7 +763,7 @@ void AnimationFrameTimingMonitor::RecordLongAnimationFrameUKMAndTrace(
   base::TimeDelta script_type_duration_script_block;
   uint64_t third_party_script_callback_contributors = 0;
   uint64_t third_party_script_execution_contributors = 0;
-  for (const Member<ScriptTimingInfo>& script : info.Scripts()) {
+  for (const Member<ScriptTimingInfo>& script : info.UnsafeScripts()) {
     total_compilation_duration +=
         (script->ExecutionStartTime() - script->StartTime());
     base::TimeDelta execution_duration =

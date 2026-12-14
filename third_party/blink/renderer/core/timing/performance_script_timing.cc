@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/core/timing/performance_script_timing.h"
 
+#include <algorithm>
+
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_object_builder.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_script_invoker_type.h"
@@ -46,15 +48,20 @@ PerformanceScriptTiming::PerformanceScriptTiming(
                        navigation_id),
       pause_duration_(
           CoarsenedIntervalsDuration(info->PauseIntervals(),
-                                     cross_origin_isolated_capability)) {
-  DOMHighResTimeStamp style_during_layout = CoarsenedIntervalsDuration(
+                                     cross_origin_isolated_capability)
+              .InMillisecondsF()) {
+  base::TimeDelta style_during_layout = CoarsenedIntervalsDuration(
       info->StyleDuringLayoutIntervals(), cross_origin_isolated_capability);
-  forced_style_duration_ = CoarsenedIntervalsDuration(
-      info->StyleIntervals(), cross_origin_isolated_capability);
+  forced_style_duration_ =
+      CoarsenedIntervalsDuration(info->StyleIntervals(),
+                                 cross_origin_isolated_capability)
+          .InMillisecondsF();
   forced_layout_duration_ =
-      CoarsenedIntervalsDuration(info->LayoutIntervals(),
-                                 cross_origin_isolated_capability) -
-      style_during_layout;
+      std::max(base::TimeDelta(),
+               CoarsenedIntervalsDuration(info->LayoutIntervals(),
+                                          cross_origin_isolated_capability) -
+                   style_during_layout)
+          .InMillisecondsF();
   info_ = info;
   if (!info_->Window() || !source) {
     window_attribution_ = V8ScriptWindowAttribution::Enum::kOther;

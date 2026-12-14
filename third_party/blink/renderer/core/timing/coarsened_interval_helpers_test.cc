@@ -19,13 +19,13 @@ TEST(CoarsenedIntervalHelpersTest, WindowBlockingDuration) {
 
   // The 70 ms task is combined with the 20 ms render phase. Both tasks
   // contribute their time beyond the 50 ms threshold.
-  EXPECT_DOUBLE_EQ(
-      UnsafeBlockingDuration(tasks, render_start, render_end, threshold), 50);
+  EXPECT_EQ(UnsafeBlockingDuration(tasks, render_start, render_end, threshold),
+            base::Milliseconds(50));
   for (bool cross_origin_isolated_capability : {false, true}) {
-    EXPECT_DOUBLE_EQ(
+    EXPECT_EQ(
         CoarsenedBlockingDuration(tasks, render_start, render_end, threshold,
                                   cross_origin_isolated_capability),
-        50);
+        base::Milliseconds(50));
   }
 }
 
@@ -38,16 +38,16 @@ TEST(CoarsenedIntervalHelpersTest, CongestedMomentBlockingDuration) {
 
   // A worker congested moment is a single span with no render phase and
   // a 200 ms blocking threshold, rather than the window's 50 ms threshold.
-  EXPECT_DOUBLE_EQ(UnsafeBlockingDuration(tasks, base::TimeTicks(),
-                                          base::TimeTicks(), threshold),
-                   50);
+  EXPECT_EQ(UnsafeBlockingDuration(tasks, base::TimeTicks(), base::TimeTicks(),
+                                   threshold),
+            base::Milliseconds(50));
   for (bool cross_origin_isolated_capability : {false, true}) {
-    const double duration =
+    const base::TimeDelta duration =
         CoarsenedIntervalsDuration(tasks, cross_origin_isolated_capability);
-    EXPECT_DOUBLE_EQ(
+    EXPECT_EQ(
         CoarsenedBlockingDuration(tasks, base::TimeTicks(), base::TimeTicks(),
                                   threshold, cross_origin_isolated_capability),
-        duration - 200);
+        duration - threshold);
   }
 }
 

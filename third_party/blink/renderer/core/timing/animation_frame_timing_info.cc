@@ -92,18 +92,8 @@ void AnimationFrameTimingInfo::Trace(Visitor* visitor) const {
 }
 
 base::TimeDelta AnimationFrameTimingInfo::UnsafeTotalBlockingDuration() const {
-  return base::Milliseconds(
-      UnsafeBlockingDuration(task_intervals_, render_start_time,
-                             render_end_time, blocking_duration_threshold_));
-}
-
-base::TimeDelta AnimationFrameTimingInfo::UnsafeStyleDuration() const {
-  return SumIntervals(style_intervals_);
-}
-
-base::TimeDelta AnimationFrameTimingInfo::UnsafeLayoutDuration() const {
-  return SumIntervals(layout_intervals_) -
-         SumIntervals(style_during_layout_intervals_);
+  return UnsafeBlockingDuration(task_intervals_, render_start_time,
+                                render_end_time, blocking_duration_threshold_);
 }
 
 uint64_t AnimationFrameTimingInfo::GetTraceId() const {

@@ -34,8 +34,9 @@ PerformanceLongAnimationFrameTiming::Create(
     ExecutionContext* execution_context,
     const std::optional<DOMPaintTimingInfo>& paint_timing_info,
     uint64_t navigation_id) {
-  // Worker contexts have no window, so `source` is nullptr there. The observer
-  // security origin filters which scripts may expose their source attribution.
+  // Worker contexts have no window, so `source` is nullptr there. All
+  // origin-sensitive reads from `info` take `observer_security_origin` and
+  // fail closed if it is null.
   DOMWindow* source = DynamicTo<LocalDOMWindow>(execution_context);
   const SecurityOrigin* observer_security_origin =
       execution_context ? execution_context->GetSecurityOrigin() : nullptr;
@@ -79,6 +80,7 @@ PerformanceLongAnimationFrameTiming::PerformanceLongAnimationFrameTiming(
                        startTime,
                        source,
                        navigation_id),
+      script_count_(info->ScriptCount(observer_security_origin)),
       render_start_(Performance::MonotonicTimeToDOMHighResTimeStamp(
           time_origin,
           info->RenderStartTime(),
@@ -89,75 +91,44 @@ PerformanceLongAnimationFrameTiming::PerformanceLongAnimationFrameTiming(
           info->StyleAndLayoutStartTime(),
           /*allow_negative_value=*/false,
           cross_origin_isolated_capability)),
-      first_ui_event_timestamp_(
-          !info->FirstUIEventTime().is_null() &&
-                  (!observer_security_origin ||
-                   (info->FirstUIEventOrigin() &&
-                    observer_security_origin->CanAccess(
-                        info->FirstUIEventOrigin())))
-              ? Performance::MonotonicTimeToDOMHighResTimeStamp(
-                    time_origin,
-                    info->FirstUIEventTime(),
-                    /*allow_negative_value=*/false,
-                    cross_origin_isolated_capability)
-              : 0),
+      first_ui_event_timestamp_(Performance::MonotonicTimeToDOMHighResTimeStamp(
+          time_origin,
+          info->FirstUIEventTime(observer_security_origin),
+          /*allow_negative_value=*/false,
+          cross_origin_isolated_capability)),
       blocking_duration_(
           CoarsenedBlockingDuration(info->TaskIntervals(),
                                     info->RenderStartTime(),
                                     info->RenderEndTime(),
                                     info->BlockingDurationThreshold(),
-                                    cross_origin_isolated_capability)) {
-  DOMHighResTimeStamp style_during_layout = CoarsenedIntervalsDuration(
-      info->StyleDuringLayoutIntervals(), cross_origin_isolated_capability);
-  style_duration_ = CoarsenedIntervalsDuration(
-      info->StyleIntervals(), cross_origin_isolated_capability);
-  layout_duration_ =
-      CoarsenedIntervalsDuration(info->LayoutIntervals(),
-                                 cross_origin_isolated_capability) -
-      style_during_layout;
-
-  for (const auto& entry : info->ScriptCounts()) {
-    if (!observer_security_origin ||
-        observer_security_origin->CanAccess(entry.security_origin.get())) {
-      script_count_ += entry.count;
-    }
-  }
-
-  for (ScriptTimingInfo* script : info->Scripts()) {
-    if (!observer_security_origin ||
-        observer_security_origin->CanAccess(script->GetSecurityOrigin())) {
-      scripts_.push_back(MakeGarbageCollected<PerformanceScriptTiming>(
-          script, time_origin, cross_origin_isolated_capability, source,
-          navigation_id));
-    }
+                                    cross_origin_isolated_capability)
+              .InMillisecondsF()),
+      style_duration_(info->StyleDuration().InMillisecondsF()),
+      layout_duration_(info->LayoutDuration().InMillisecondsF()) {
+  for (ScriptTimingInfo* script : info->Scripts(observer_security_origin)) {
+    scripts_.push_back(MakeGarbageCollected<PerformanceScriptTiming>(
+        script, time_origin, cross_origin_isolated_capability, source,
+        navigation_id));
   }
 
   if (RuntimeEnabledFeatures::ConditionalTracingLoAFEnabled()) {
     // Build mark entries (already sorted by start_time).
     PerformanceEntryVector mark_entries;
     for (const ConditionalMarkInfo* conditional_mark :
-         info->ConditionalMarks()) {
-      if (!observer_security_origin ||
-          observer_security_origin->CanAccess(
-              conditional_mark->GetSecurityOrigin())) {
-        mark_entries.push_back(MakeGarbageCollected<PerformanceMarkConditional>(
-            conditional_mark->Name(), conditional_mark->StartTime(),
-            conditional_mark->Window(), source, navigation_id));
-      }
+         info->ConditionalMarks(observer_security_origin)) {
+      mark_entries.push_back(MakeGarbageCollected<PerformanceMarkConditional>(
+          conditional_mark->Name(), conditional_mark->StartTime(),
+          conditional_mark->Window(), source, navigation_id));
     }
 
     // Build measure entries and sort them by start_time.
     PerformanceEntryVector measure_entries;
     for (const ConditionalMeasureInfo* conditional_measure :
-         info->ConditionalMeasures()) {
-      if (!observer_security_origin ||
-          observer_security_origin->CanAccess(
-              conditional_measure->GetSecurityOrigin())) {
-        measure_entries.push_back(PerformanceMeasureConditional::Create(
-            conditional_measure->Name(), conditional_measure->StartTime(),
-            conditional_measure->EndTime(), conditional_measure->Window(),
-            source, navigation_id));
-      }
+         info->ConditionalMeasures(observer_security_origin)) {
+      measure_entries.push_back(PerformanceMeasureConditional::Create(
+          conditional_measure->Name(), conditional_measure->StartTime(),
+          conditional_measure->EndTime(), conditional_measure->Window(), source,
+          navigation_id));
     }
     std::sort(measure_entries.begin(), measure_entries.end(),
               PerformanceEntry::StartTimeCompareLessThan);
@@ -166,8 +137,7 @@ PerformanceLongAnimationFrameTiming::PerformanceLongAnimationFrameTiming(
     user_timing_entries_ = MergePerformanceEntryVectors(
         mark_entries, measure_entries, AtomicString());
   } else {
-    CHECK(info->ConditionalMarks().empty());
-    CHECK(info->ConditionalMeasures().empty());
+    info->CheckNoConditionalUserTiming();
   }
 }
 
