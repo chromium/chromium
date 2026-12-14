@@ -418,7 +418,7 @@ class ChromeDownloadManagerDelegate
   // Called after user interacted on the incognito download confirmation message
   // before proceeding to save a package.
   void RequestIncognitoSavePackageConfirmationDone(
-      content::WebContents* web_contents,
+      base::WeakPtr<content::WebContents> web_contents,
       const base::FilePath& suggested_path,
       content::SavePackagePathPickedCallback callback,
       bool accept);
