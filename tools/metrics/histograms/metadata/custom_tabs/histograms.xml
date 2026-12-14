@@ -874,11 +874,13 @@ chromium-metrics-reviews@google.com.
 
     Recorded when the omnibox checks if a web app is installed for the current
     page, to show or hide the install button. This check runs on a background
-    sequence, and its result is cached. Also recorded on the UI thread when the
-    app menu checks for an installed app, and when an external navigation checks
-    for an installed TWA. Not recorded when an in-scope WebAPK is already
-    installed, for non-HTTP/HTTPS URLs, or on omnibox cache hits. Emitted once
-    per uncached omnibox query, app menu check, or external navigation check.
+    sequence, and its result is cached. The omnibox checks again when it reads a
+    cached result for another URL, such as after a same-document navigation.
+    Also recorded on the UI thread when the app menu checks for an installed
+    app, and when an external navigation checks for an installed TWA. Not
+    recorded when an in-scope WebAPK is already installed, for non-HTTP/HTTPS
+    URLs, or when the omnibox reads a cached result for the same URL. Emitted
+    once per omnibox check, app menu check, or external navigation check.
 
     Replaces TrustedWebActivity.QueryFirstTwaPackageTime, which recorded the
     omnibox check synchronously on the UI thread on each install button update,

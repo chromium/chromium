@@ -24,17 +24,21 @@ import org.chromium.url.GURL;
  * change, even if the returned value stays the same (e.g. PENDING_INSTALL while a WebAPK install is
  * pending).
  *
- * <p>Limitation: a cached result is refreshed only when the key changes, the entry is evicted, or
- * the registry notifies its observers. Changes that only PackageManager knows about are not seen
- * until then, e.g. a TWA installed from Play and verified only through Android domain verification,
- * or the uninstall of a TWA that Chrome never verified. TWAs are cached per origin, so for a TWA
- * whose intent filters cover only some paths, the result for the first path queried applies to the
- * whole origin.
+ * <p>URLs with equal keys share one entry, but their answers can differ, e.g. for a TWA whose
+ * intent filters cover only some paths of its origin. So when the URL changes within a key, the
+ * entry is queried again, and its state is returned until the new result arrives. A result for a
+ * URL that the tab no longer shows is dropped, and the shown URL is queried. The install button can
+ * then be wrong for one round-trip on each new URL, but it doesn't blink.
+ *
+ * <p>Limitation: a cached result is refreshed only when the URL or the key changes, the entry is
+ * evicted, or the registry notifies its observers. Changes that only PackageManager knows about are
+ * not seen until then, e.g. a TWA installed from Play and verified only through Android domain
+ * verification, or the uninstall of a TWA that Chrome never verified.
  */
 @NullMarked
 public final class WebappRegistryAppInstalledDelegate
         implements LocationBarDataProvider.AppInstalledDelegate, WebappRegistry.Observer {
-    /** The install state of one key. Replaced, never reset, when apps change. */
+    /** The install state of one key. Replaced, never reset, when apps or the URL change. */
     private static final class Entry {
         final String mKey;
 
@@ -43,6 +47,12 @@ public final class WebappRegistryAppInstalledDelegate
 
         /** At most one query per entry; a result applies only while the entry is cached. */
         boolean mIsQueryStarted;
+
+        /** The URL of this entry's query, once its result is in mState. Null before that. */
+        @Nullable GURL mResultUrl;
+
+        /** The URL of the last read. A result for another URL is dropped. */
+        @Nullable GURL mLastReadUrl;
 
         /** The manifest id (or URL) of the tab at the last read that was not INSTALLED. */
         @Nullable String mManifestId;
@@ -77,16 +87,11 @@ public final class WebappRegistryAppInstalledDelegate
         if (tab == null) return AppInstallState.NOT_INSTALLED;
 
         GURL url = tab.getUrl();
-        // URLs with equal keys have equal answers. Null if no app can be installed for the URL.
+        // URLs with equal keys share an entry. Null if no app can be installed for the URL.
         String key = WebappRegistry.getInstance().getAppInstallStateKeyForUrl(url);
         if (key == null) return AppInstallState.NOT_INSTALLED;
-        Entry entry = makeCurrent(key);
-        if (!entry.mIsQueryStarted && !mIsDestroyed) {
-            entry.mIsQueryStarted = true;
-            WebappRegistry.getInstance()
-                    .queryIsAppInstalledForUrl(
-                            url, isInstalled -> onQueryResult(entry, isInstalled));
-        }
+        Entry entry = makeCurrentForUrl(key, url);
+        if (!entry.mIsQueryStarted && !mIsDestroyed) startQuery(entry, url);
 
         // INSTALLED takes precedence over PENDING_INSTALL.
         if (entry.mState == AppInstallState.INSTALLED) return AppInstallState.INSTALLED;
@@ -118,8 +123,8 @@ public final class WebappRegistryAppInstalledDelegate
         // as well as when verified TWAs are uninstalled (via InstalledWebappBroadcastReceiver
         // and InstalledWebappPermissionStore). However, external TWA installs (and uninstalls
         // of TWAs not yet verified in Chrome) are not received via broadcast events; their
-        // state is re-evaluated when a key is next queried: on a cache miss, or on the first
-        // read after any notification.
+        // state is re-evaluated when a key is next queried: on a cache miss, on a read of a new
+        // URL, or on the first read after any notification.
         invalidate();
     }
 
@@ -160,14 +165,66 @@ public final class WebappRegistryAppInstalledDelegate
         return entry;
     }
 
-    private void onQueryResult(Entry entry, boolean isInstalled) {
+    /**
+     * Makes the entry for {@code key} current, and returns it for a read of {@code url}. If the
+     * entry has a result for another URL, it is replaced by a copy that is queried again (see the
+     * class Javadoc). If its query is in progress, the result applies only if the queried URL is
+     * still the last URL read when it arrives. Otherwise the last URL read is queried (see
+     * onQueryResult()).
+     */
+    private Entry makeCurrentForUrl(String key, GURL url) {
+        Entry entry = makeCurrent(key);
+        // The full URL is compared on purpose: Android 15 intent filters can match the query and
+        // the fragment (uri-relative-filter-group).
+        if (entry.mResultUrl != null && !url.equals(entry.mResultUrl)) {
+            entry = copiedForNewQuery(entry);
+            mCurrent = entry;
+        }
+        entry.mLastReadUrl = url;
+        return entry;
+    }
+
+    private void startQuery(Entry entry, GURL url) {
+        entry.mIsQueryStarted = true;
+        WebappRegistry.getInstance()
+                .queryIsAppInstalledForUrl(
+                        url, isInstalled -> onQueryResult(entry, url, isInstalled));
+    }
+
+    private void onQueryResult(Entry entry, GURL queriedUrl, boolean isInstalled) {
         if (mIsDestroyed) return;
         // Drop results for entries that were evicted or replaced by invalidate().
         if (entry != mCurrent && entry != mPrevious) return;
+        GURL lastReadUrl = entry.mLastReadUrl;
+        if (lastReadUrl != null && !queriedUrl.equals(lastReadUrl)) {
+            // The tab shows another URL of the key now, which can have another answer. Keep the
+            // state, so the install button doesn't blink, and query that URL.
+            Entry copy = copiedForNewQuery(entry);
+            if (entry == mPrevious) {
+                mPrevious = copy; // Queried when it is read again.
+                return;
+            }
+            mCurrent = copy;
+            startQuery(copy, lastReadUrl);
+            return;
+        }
+        entry.mResultUrl = queriedUrl;
         @AppInstallState int oldState = entry.mState;
         entry.mState = isInstalled ? AppInstallState.INSTALLED : AppInstallState.NOT_INSTALLED;
         // Only the current entry has been returned; notify if its state changed.
         if (entry == mCurrent && entry.mState != oldState) notifyObservers();
+    }
+
+    /**
+     * Returns a copy of {@code entry} to query again for another URL. Nothing about the apps
+     * changed, so it keeps the state and the pending install marks, unlike {@link #invalidated}.
+     */
+    private static Entry copiedForNewQuery(Entry entry) {
+        Entry copy = new Entry(entry.mKey, entry.mState);
+        copy.mManifestId = entry.mManifestId;
+        copy.mWasPendingInstall = entry.mWasPendingInstall;
+        copy.mLastReadUrl = entry.mLastReadUrl;
+        return copy;
     }
 
     /**

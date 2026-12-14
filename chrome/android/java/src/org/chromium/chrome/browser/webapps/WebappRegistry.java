@@ -478,15 +478,16 @@ public class WebappRegistry {
     /**
      * Returns a cache key for whether an app (WebAPK or TWA) is installed for {@code url}. It is
      * meant for callers, such as the omnibox install button, that cache the result of {@link
-     * #queryIsAppInstalledForUrl} and reuse it for URLs with the same key. It is about installed
+     * #queryIsAppInstalledForUrl} and keep it while the key stays the same. It is about installed
      * apps, not about whether the page is installable.
      *
-     * <p>URLs with equal keys get the same {@link #isAppInstalledForUrl} result, unless an app is
-     * installed or removed in a way only PackageManager knows about. The key is the origin (TWAs
-     * are verified per origin), the number of TWAs verified for the origin, and the sorted package
-     * names of registered WebAPKs whose scope contains the URL. So a registry change that can make
-     * an app installed for the URL changes its key. Makes no IPC calls. Must be called on the UI
-     * thread.
+     * <p>URLs with equal keys usually get the same {@link #isAppInstalledForUrl} result. There are
+     * two exceptions: an app that is installed or removed in a way only PackageManager knows about,
+     * and a TWA whose intent filters cover only some paths of the origin. So callers query again
+     * when the URL changes. The key is the origin (TWAs are verified per origin), the number of
+     * TWAs verified for the origin, and the sorted package names of registered WebAPKs whose scope
+     * contains the URL. So a registry change that can make an app installed for the URL changes its
+     * key. Makes no IPC calls. Must be called on the UI thread.
      *
      * <p>The TWA count is the number of delegate apps that {@link TwaValidator} checks. The key
      * does not use {@code mPermissionStore.hasOrigin()}, because WebAPK permission updates also add

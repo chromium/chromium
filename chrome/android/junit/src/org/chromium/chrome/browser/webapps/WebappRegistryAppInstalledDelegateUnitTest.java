@@ -99,12 +99,14 @@ public class WebappRegistryAppInstalledDelegateUnitTest {
         resolveInstallQuery(0, false);
         verify(mObserver).run();
         assertEquals(AppInstallState.NOT_INSTALLED, getInstallState());
-        // Same key, e.g. same origin and same in-scope WebAPKs: a hit, no new query.
+        // Same key, e.g. same origin and same in-scope WebAPKs: a hit. Answers can still differ
+        // within a key, so the new URL is queried once, and the state is kept until the result.
         GURL sameKeyUrl = JUnitTestGURLs.URL_1_WITH_PATH;
         setInstallStateKey(sameKeyUrl, JUnitTestGURLs.URL_1.getSpec());
         navigateTabTo(sameKeyUrl);
         assertEquals(AppInstallState.NOT_INSTALLED, getInstallState());
-        assertEquals(1, mInstallQueries.size());
+        assertEquals(AppInstallState.NOT_INSTALLED, getInstallState()); // In flight: no new query.
+        assertEquals(2, mInstallQueries.size());
     }
 
     @Test
@@ -233,11 +235,11 @@ public class WebappRegistryAppInstalledDelegateUnitTest {
         mDelegate.onPendingAppInstallStatusChanged(); // A: PENDING_INSTALL.
         navigateTabTo(JUnitTestGURLs.URL_1_WITH_PATH);
         when(mWebappRegistry.isWebApkPending(manifestIdB)).thenReturn(false);
-        assertEquals(AppInstallState.NOT_INSTALLED, getInstallState()); // Same key: a hit.
+        assertEquals(AppInstallState.NOT_INSTALLED, getInstallState()); // A hit. Query 1: B.
         seenStates.clear();
 
         mDelegate.onPendingAppInstallStatusChanged(); // A: installWebApkAsync().
-        mDelegate.onOriginsWithInstalledAppChanged(); // Another app changes. Query 1.
+        mDelegate.onOriginsWithInstalledAppChanged(); // Another app changes. Query 2.
         when(mWebappRegistry.isWebApkPending(manifestIdA)).thenReturn(false);
         mDelegate.onPendingAppInstallStatusChanged(); // A's install fails.
 
@@ -248,7 +250,7 @@ public class WebappRegistryAppInstalledDelegateUnitTest {
                         AppInstallState.NOT_INSTALLED,
                         AppInstallState.NOT_INSTALLED),
                 seenStates);
-        assertEquals(2, mInstallQueries.size());
+        assertEquals(3, mInstallQueries.size());
         navigateTabTo(JUnitTestGURLs.URL_1);
         assertEquals(AppInstallState.NOT_INSTALLED, getInstallState()); // A failed: shown.
     }
@@ -449,6 +451,129 @@ public class WebappRegistryAppInstalledDelegateUnitTest {
         navigateTabTo(JUnitTestGURLs.URL_2);
         getInstallState();
         assertEquals(1, mInstallQueries.size()); // No query after destroy().
+    }
+
+    @Test
+    public void testSameKeyNewUrlQueriesAgainWithoutBlink() {
+        setUpDelegateWithMockRegistry();
+        setInstallStateKey(JUnitTestGURLs.URL_1, "https://www.one.com");
+        setInstallStateKey(JUnitTestGURLs.URL_1_WITH_PATH, "https://www.one.com");
+        getInstallState();
+        resolveInstallQuery(0, false);
+        verify(mObserver).run();
+        assertEquals(AppInstallState.NOT_INSTALLED, getInstallState());
+        assertEquals(1, mInstallQueries.size()); // No new query for the same URL.
+
+        // E.g. a TWA whose intent filters cover only this path of the origin.
+        navigateTabTo(JUnitTestGURLs.URL_1_WITH_PATH);
+        assertEquals(AppInstallState.NOT_INSTALLED, getInstallState()); // Kept: no blink.
+        assertEquals(AppInstallState.NOT_INSTALLED, getInstallState());
+        assertEquals(2, mInstallQueries.size());
+        verify(mWebappRegistry)
+                .queryIsAppInstalledForUrl(eq(JUnitTestGURLs.URL_1_WITH_PATH), any());
+        verify(mObserver).run(); // No notification while the query is in progress.
+
+        resolveInstallQuery(1, true);
+        verify(mObserver, times(2)).run();
+        assertEquals(AppInstallState.INSTALLED, getInstallState());
+        assertEquals(2, mInstallQueries.size());
+    }
+
+    @Test
+    public void testSameKeyNewUrlWaitsForEarlierResult() {
+        setUpDelegateWithMockRegistry();
+        setInstallStateKey(JUnitTestGURLs.URL_1, "https://www.one.com");
+        setInstallStateKey(JUnitTestGURLs.URL_1_WITH_PATH, "https://www.one.com");
+        getInstallState(); // Query 0: URL_1.
+        navigateTabTo(JUnitTestGURLs.URL_1_WITH_PATH);
+        assertEquals(AppInstallState.UNKNOWN, getInstallState());
+        assertEquals(1, mInstallQueries.size()); // At most one query in progress.
+
+        // The result for URL_1 is dropped, and URL_1_WITH_PATH is queried without another read.
+        resolveInstallQuery(0, true);
+        verify(mObserver, never()).run();
+        assertEquals(2, mInstallQueries.size());
+        verify(mWebappRegistry)
+                .queryIsAppInstalledForUrl(eq(JUnitTestGURLs.URL_1_WITH_PATH), any());
+        assertEquals(AppInstallState.UNKNOWN, getInstallState());
+
+        resolveInstallQuery(1, false);
+        verify(mObserver).run();
+        assertEquals(AppInstallState.NOT_INSTALLED, getInstallState());
+        assertEquals(2, mInstallQueries.size());
+    }
+
+    @Test
+    public void testSameKeyResultForUrlNoLongerShownIsDropped() {
+        setUpDelegateWithMockRegistry();
+        setInstallStateKey(JUnitTestGURLs.URL_1, "https://www.one.com");
+        setInstallStateKey(JUnitTestGURLs.URL_1_WITH_PATH, "https://www.one.com");
+        List<Integer> seenStates = new ArrayList<>();
+        mDelegate.addObserver(() -> seenStates.add(getInstallState()));
+        getInstallState();
+        resolveInstallQuery(0, false); // URL_1: NOT_INSTALLED, the button shows.
+
+        // A TWA covers only URL_1_WITH_PATH. The tab goes there and back before the result.
+        navigateTabTo(JUnitTestGURLs.URL_1_WITH_PATH);
+        assertEquals(AppInstallState.NOT_INSTALLED, getInstallState()); // Query 1.
+        navigateTabTo(JUnitTestGURLs.URL_1);
+        assertEquals(AppInstallState.NOT_INSTALLED, getInstallState());
+        resolveInstallQuery(1, true); // For URL_1_WITH_PATH: dropped. Query 2: URL_1.
+        assertEquals(AppInstallState.NOT_INSTALLED, getInstallState());
+        resolveInstallQuery(2, false);
+        assertEquals(AppInstallState.NOT_INSTALLED, getInstallState());
+
+        // The button never hides.
+        assertEquals(List.of(AppInstallState.NOT_INSTALLED), seenStates);
+        assertEquals(3, mInstallQueries.size());
+        verify(mWebappRegistry, times(2))
+                .queryIsAppInstalledForUrl(eq(JUnitTestGURLs.URL_1), any());
+    }
+
+    @Test
+    public void testSameKeyBackToQueriedUrlBeforeResult() {
+        setUpDelegateWithMockRegistry();
+        setInstallStateKey(JUnitTestGURLs.URL_1, "https://www.one.com");
+        setInstallStateKey(JUnitTestGURLs.URL_1_WITH_PATH, "https://www.one.com");
+        getInstallState();
+        resolveInstallQuery(0, false); // URL_1: NOT_INSTALLED. Notify 1.
+        navigateTabTo(JUnitTestGURLs.URL_1_WITH_PATH);
+        getInstallState(); // Query 1: URL_1_WITH_PATH.
+        resolveInstallQuery(1, false);
+        navigateTabTo(JUnitTestGURLs.URL_1);
+        getInstallState(); // Query 2: URL_1.
+        navigateTabTo(JUnitTestGURLs.URL_1_WITH_PATH);
+        getInstallState();
+        navigateTabTo(JUnitTestGURLs.URL_1);
+        getInstallState();
+
+        // URL_1 is shown again: the result applies and notifies. E.g. a TWA for URL_1 was
+        // installed from Play, which only the new query sees.
+        resolveInstallQuery(2, true);
+        verify(mObserver, times(2)).run();
+        assertEquals(AppInstallState.INSTALLED, getInstallState());
+        assertEquals(3, mInstallQueries.size());
+    }
+
+    @Test
+    public void testSameKeyResultInPreviousSlotIsDropped() {
+        setUpDelegateWithMockRegistry();
+        setInstallStateKey(JUnitTestGURLs.URL_1, "https://www.one.com");
+        setInstallStateKey(JUnitTestGURLs.URL_1_WITH_PATH, "https://www.one.com");
+        getInstallState(); // Query 0: URL_1.
+        navigateTabTo(JUnitTestGURLs.URL_1_WITH_PATH);
+        getInstallState(); // In progress: no query.
+        navigateTabTo(JUnitTestGURLs.URL_2);
+        getInstallState(); // Query 1: URL_2. The entry of URL_1 is now the previous entry.
+
+        resolveInstallQuery(0, true); // URL_1_WITH_PATH was read last: dropped.
+        verify(mObserver, never()).run();
+        assertEquals(2, mInstallQueries.size());
+        navigateTabTo(JUnitTestGURLs.URL_1_WITH_PATH);
+        assertEquals(AppInstallState.UNKNOWN, getInstallState()); // Query 2.
+        assertEquals(3, mInstallQueries.size());
+        verify(mWebappRegistry)
+                .queryIsAppInstalledForUrl(eq(JUnitTestGURLs.URL_1_WITH_PATH), any());
     }
 
     @Test
