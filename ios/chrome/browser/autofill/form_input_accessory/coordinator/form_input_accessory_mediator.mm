@@ -5,13 +5,18 @@
 #import "ios/chrome/browser/autofill/form_input_accessory/coordinator/form_input_accessory_mediator.h"
 
 #import <optional>
+#import <string>
 
+#import "base/check.h"
+#import "base/check_op.h"
 #import "base/containers/fixed_flat_set.h"
 #import "base/feature_list.h"
 #import "base/ios/block_types.h"
 #import "base/ios/ios_util.h"
 #import "base/memory/raw_ptr.h"
 #import "base/metrics/histogram_functions.h"
+#import "base/not_fatal_until.h"
+#import "base/strings/string_util.h"
 #import "base/strings/sys_string_conversions.h"
 #import "components/autofill/core/browser/data_manager/addresses/address_data_manager.h"
 #import "components/autofill/core/browser/data_manager/payments/payments_data_manager.h"
@@ -76,6 +81,22 @@ using base::UmaHistogramEnumeration;
 
 namespace {
 
+// Identifies the form field that last received a valid focus or typing event.
+struct FocusedField {
+  std::string frame_id;
+  autofill::FieldRendererId field_renderer_id;
+};
+
+// Result of evaluating a focus or typing form activity under scoping.
+enum class FormActivityDecision {
+  // Ignore the event without mutating mediator state.
+  kDrop,
+  // Accept the event while keeping the existing `_focusedField` unchanged.
+  kAcceptMatchedField,
+  // Accept the event and update `_focusedField` to the event's field and frame.
+  kAcceptUpdateFocusedField,
+};
+
 // Returns whether the input field type triggers the keyboard to open. If the
 // field type isn't recognized, it returns the provided default value.
 bool InputTriggersKeyboard(autofill::FormActivityParams::FieldType field_type,
@@ -132,6 +153,13 @@ bool IsSuggestionRefreshAllowed() {
              ? UIApplication.sharedApplication.applicationState !=
                    UIApplicationStateBackground
              : true;
+}
+
+// Returns true if keyboard accessory state and form activity event handling
+// are scoped to the active focused field.
+bool IsScopeFormActivityToFocusedFieldEnabled() {
+  return base::FeatureList::IsEnabled(
+      kAutofillScopeFormActivityToFocusedFieldIos);
 }
 
 }  // namespace
@@ -213,6 +241,10 @@ bool IsSuggestionRefreshAllowed() {
 
   // If YES `_lastSeenParams` is valid.
   BOOL _hasLastSeenParams;
+
+  // The form field that last received a valid focus or typing event, or
+  // `std::nullopt` when no field is focused.
+  std::optional<FocusedField> _focusedField;
 
   // Pref tracking if bottom omnibox is enabled.
   PrefBackedBoolean* _bottomOmniboxEnabled;
@@ -474,7 +506,7 @@ bool IsSuggestionRefreshAllowed() {
   [self.consumer showAccessorySuggestions:@[]];
   if (params.frame_id.empty()) {
     self.validActivityForAccessoryView = NO;
-    [self setLastFocusFormActivityWebFrameID:nullptr];
+    [self clearFocusedField];
     return;
   }
   // Update params in this mediator because -keyboardWillShow will be called
@@ -482,11 +514,7 @@ bool IsSuggestionRefreshAllowed() {
   // -retrieveSuggestionsForForm with the last seen params. Depending on what
   // the current page is auto focused on, it could be the incorrect params and
   // we need to update it.
-  [self.formNavigationHandler
-      setLastFocusFormActivityWebFrameID:base::SysUTF8ToNSString(
-                                             params.frame_id)];
-  _lastSeenParams = params;
-  _hasLastSeenParams = YES;
+  [self updateFocusedFieldAndLastSeenParams:params frameID:params.frame_id];
   [self updateSuggestionsIfNeeded];
 }
 
@@ -497,10 +525,35 @@ bool IsSuggestionRefreshAllowed() {
                     inFrame:(web::WebFrame*)frame {
   DCHECK_EQ(_webState, webState);
 
-  // Ignore form_changed events to prevent gestureless form changes from
-  // invalidating the accessory view or overwriting the active keyboard
-  // accessory's target web frame ID.
-  if (params.type == ActivityType::kFormChanged) {
+  const BOOL scopeToFocusedField = IsScopeFormActivityToFocusedFieldEnabled();
+  BOOL canSetFocusedField = NO;
+  if (scopeToFocusedField) {
+    // Only focus and typing (`input`, `keyup`) events are processed when
+    // scoping is enabled. Ignore all other events (`form_changed`, `blur`,
+    // `change`, `unknown`) before mutating any state so unrelated events
+    // cannot invalidate the accessory view or overwrite the target frame ID.
+    const BOOL isFocusEvent = params.type == ActivityType::kFocus;
+    const BOOL isTypingEvent = params.type == ActivityType::kInput ||
+                               params.type == ActivityType::kKeyUp;
+    if ((!isFocusEvent && !isTypingEvent) ||
+        (isTypingEvent && params.input_missing)) {
+      return;
+    }
+
+    switch ([self evaluateFormActivityWithParams:params inFrame:frame]) {
+      case FormActivityDecision::kDrop:
+        return;
+      case FormActivityDecision::kAcceptMatchedField:
+        canSetFocusedField = NO;
+        break;
+      case FormActivityDecision::kAcceptUpdateFocusedField:
+        canSetFocusedField = YES;
+        break;
+    }
+  } else if (params.type == ActivityType::kFormChanged) {
+    // Ignore form_changed events to prevent gestureless form changes from
+    // invalidating the accessory view or overwriting the active keyboard
+    // accessory's target web frame ID.
     return;
   }
 
@@ -547,17 +600,28 @@ bool IsSuggestionRefreshAllowed() {
   }
 
   self.validActivityForAccessoryView = YES;
-  [self setLastFocusFormActivityWebFrameID:frame];
+  if (!scopeToFocusedField) {
+    [self.formNavigationHandler
+        setLastFocusFormActivityWebFrameID:base::SysUTF8ToNSString(
+                                               frame->GetFrameId())];
+  }
 
   if (isSelectOne && isDefaultViewEnabled) {
-    _suggestionsHaveBeenShown = NO;
+    if (scopeToFocusedField) {
+      if (canSetFocusedField) {
+        [self setFocusedFieldWithParams:params frameID:frame->GetFrameId()];
+      }
+      [self clearSuggestionState];
+    } else {
+      _suggestionsHaveBeenShown = NO;
+    }
     [self.consumer showNavigationButtons];
     return;
   }
 
   // Skip retrieving suggestions for blur or change events.
-  if (params.type == ActivityType::kBlur ||
-      params.type == ActivityType::kChange) {
+  if (!scopeToFocusedField && (params.type == ActivityType::kBlur ||
+                               params.type == ActivityType::kChange)) {
     return;
   }
 
@@ -569,15 +633,19 @@ bool IsSuggestionRefreshAllowed() {
       (!hadValidActivity || !InputTriggersKeyboard(_lastSeenParams.field_type,
                                                    /*default_value=*/false)) &&
       InputTriggersKeyboard(params.field_type, /*default_value=*/true);
-  // Update `_lastSeenParams` before reloading input views because
-  // `-reloadFirstResponderInputViews` can synchronously post
+  // Update `_focusedField` and `_lastSeenParams` before reloading input views
+  // because `-reloadFirstResponderInputViews` can synchronously post
   // `UIKeyboardWillShowNotification` (which reads `_lastSeenParams` and issues
   // a suggestion query) or trigger a reset, navigation, or re-entrant activity
   // that invalidates the accessory view. Bail out if re-entrancy changed the
   // active WebState, cleared params, invalidated the accessory view, or already
   // started/invalidated a suggestion query.
-  _lastSeenParams = params;
-  _hasLastSeenParams = YES;
+  if (canSetFocusedField) {
+    [self updateFocusedFieldAndLastSeenParams:params
+                                      frameID:frame->GetFrameId()];
+  } else {
+    [self updateLastSeenParams:params];
+  }
   if (shouldReload) {
     const uint queryIDBeforeReload = _latestQueryId;
     [self reloadFirstResponderInputViews];
@@ -777,7 +845,7 @@ bool IsSuggestionRefreshAllowed() {
 // well as reenables suggestions.
 - (void)reset {
   [self clearSuggestionState];
-  [self setLastFocusFormActivityWebFrameID:nullptr];
+  [self clearFocusedField];
   self.consumer.contentEditable = NO;
   [self.consumer showAccessorySuggestions:@[]];
 
@@ -792,6 +860,7 @@ bool IsSuggestionRefreshAllowed() {
                           webState:(web::WebState*)webState {
   DCHECK_EQ(webState, _webState);
   DCHECK(_hasLastSeenParams);
+  [self checkFocusedFieldMatchesLastSeenParams];
 
   __weak id<FormInputSuggestionsProvider> weakProvider = self.provider;
   __weak __typeof(self) weakSelf = self;
@@ -897,16 +966,71 @@ bool IsSuggestionRefreshAllowed() {
                                  completion:completion];
 }
 
-// Sets the last focused form activity web frame ID with the given `frame`.
-- (void)setLastFocusFormActivityWebFrameID:(web::WebFrame*)frame {
-  NSString* frameID =
-      frame ? base::SysUTF8ToNSString(frame->GetFrameId()) : nil;
-  [self.formNavigationHandler setLastFocusFormActivityWebFrameID:frameID];
+// Evaluates whether a focus or typing (`input`, `keyup`) form activity in
+// `frame` should be accepted or dropped when form-activity scoping is enabled.
+- (FormActivityDecision)evaluateFormActivityWithParams:
+                            (const autofill::FormActivityParams&)params
+                                               inFrame:(web::WebFrame*)frame {
+  // Ignore synthetic (untrusted) focus events dispatched via script (e.g.
+  // `dispatchEvent(new Event('focus'))`). User focus as well as legitimate
+  // programmatic focus (`autofocus` and `element.focus()`) dispatch trusted
+  // events (`has_user_gesture == true`).
+  if (params.type == ActivityType::kFocus) {
+    return params.has_user_gesture
+               ? FormActivityDecision::kAcceptUpdateFocusedField
+               : FormActivityDecision::kDrop;
+  }
+
+  CHECK(params.type == ActivityType::kInput ||
+        params.type == ActivityType::kKeyUp);
+  if (params.field_renderer_id.is_null()) {
+    return FormActivityDecision::kDrop;
+  }
+
+  if (!_focusedField.has_value()) {
+    if (params.has_user_gesture && frame &&
+        (params.type == ActivityType::kKeyUp || frame->IsMainFrame())) {
+      return FormActivityDecision::kAcceptUpdateFocusedField;
+    }
+    return FormActivityDecision::kDrop;
+  }
+
+  if (!frame || !base::EqualsCaseInsensitiveASCII(frame->GetFrameId(),
+                                                  _focusedField->frame_id)) {
+    return FormActivityDecision::kDrop;
+  }
+
+  if (params.field_renderer_id == _focusedField->field_renderer_id) {
+    return FormActivityDecision::kAcceptMatchedField;
+  }
+
+  return params.has_user_gesture
+             ? FormActivityDecision::kAcceptUpdateFocusedField
+             : FormActivityDecision::kDrop;
+}
+
+// Updates `_focusedField` and the navigation handler's target frame ID.
+- (void)setFocusedFieldWithParams:(const autofill::FormActivityParams&)params
+                          frameID:(const std::string&)frameID {
+  CHECK(!frameID.empty());
+  const std::string normalizedFrameID = base::ToLowerASCII(frameID);
+  _focusedField = FocusedField{
+      .frame_id = normalizedFrameID,
+      .field_renderer_id = params.field_renderer_id,
+  };
+  [self.formNavigationHandler
+      setLastFocusFormActivityWebFrameID:base::SysUTF8ToNSString(
+                                             normalizedFrameID)];
+}
+
+// Clears `_focusedField` and the navigation handler's target frame ID.
+- (void)clearFocusedField {
+  _focusedField.reset();
+  [self.formNavigationHandler setLastFocusFormActivityWebFrameID:nil];
 }
 
 // Invalidates in-flight suggestion queries and clears cached suggestion and
-// provider state without modifying the navigation target frame or navigation
-// UI.
+// provider state without modifying `_focusedField` or navigation UI.
 - (void)clearSuggestionState {
   ++_latestQueryId;
   _lastSeenParams = autofill::FormActivityParams();
@@ -914,6 +1038,41 @@ bool IsSuggestionRefreshAllowed() {
   _suggestionsHaveBeenShown = NO;
   self.currentProvider = nil;
   _currentSuggestionProvider = nil;
+}
+
+// Updates `_focusedField` and `_lastSeenParams` together so they stay aligned
+// across synchronous re-entrancy, then verifies the invariant.
+- (void)updateFocusedFieldAndLastSeenParams:
+            (const autofill::FormActivityParams&)params
+                                    frameID:(const std::string&)frameID {
+  [self setFocusedFieldWithParams:params frameID:frameID];
+  [self updateLastSeenParams:params];
+}
+
+// Updates `_lastSeenParams` and verifies that `_focusedField` stays aligned
+// with it.
+- (void)updateLastSeenParams:(const autofill::FormActivityParams&)params {
+  _lastSeenParams = params;
+  _hasLastSeenParams = YES;
+  [self checkFocusedFieldMatchesLastSeenParams];
+}
+
+// Verifies that `_focusedField` matches the field location in
+// `_lastSeenParams` when form-activity scoping is enabled.
+- (void)checkFocusedFieldMatchesLastSeenParams {
+  if (!IsScopeFormActivityToFocusedFieldEnabled()) {
+    return;
+  }
+  CHECK(_focusedField.has_value(), base::NotFatalUntil::M164);
+  if (!_focusedField.has_value()) {
+    return;
+  }
+  CHECK_EQ(_focusedField->field_renderer_id, _lastSeenParams.field_renderer_id,
+           base::NotFatalUntil::M164);
+  CHECK(_lastSeenParams.frame_id.empty() ||
+            base::EqualsCaseInsensitiveASCII(_focusedField->frame_id,
+                                             _lastSeenParams.frame_id),
+        base::NotFatalUntil::M164);
 }
 
 #pragma mark - Boolean Observer

@@ -10,6 +10,7 @@
 #import "base/functional/bind.h"
 #import "base/functional/callback_helpers.h"
 #import "base/memory/weak_ptr.h"
+#import "base/strings/sys_string_conversions.h"
 #import "base/test/scoped_feature_list.h"
 #import "components/autofill/core/browser/data_manager/autofill_ai/entity_data_manager.h"
 #import "components/autofill/core/browser/data_model/autofill_ai/entity_instance.h"
@@ -455,6 +456,7 @@ TEST_F(FormSuggestionControllerTest,
   params.type = ActivityType::kFocus;
   params.value = "value";
   params.input_missing = false;
+  params.has_user_gesture = true;
   test_form_activity_tab_helper_.FormActivityRegistered(main_frame.get(),
                                                         params);
 
@@ -485,6 +487,7 @@ TEST_F(FormSuggestionControllerTest,
   params.type = ActivityType::kFocus;
   params.value = "value";
   params.input_missing = false;
+  params.has_user_gesture = true;
   test_form_activity_tab_helper_.FormActivityRegistered(main_frame.get(),
                                                         params);
 
@@ -528,6 +531,7 @@ TEST_F(
   params.type = ActivityType::kFocus;
   params.value = "value";
   params.input_missing = false;
+  params.has_user_gesture = true;
 
   // Register 2 subsequent form activities so there are 2 concurrent requests.
   test_form_activity_tab_helper_.FormActivityRegistered(main_frame.get(),
@@ -562,6 +566,7 @@ TEST_F(FormSuggestionControllerTest,
   params.type = ActivityType::kFocus;
   params.value = "value";
   params.input_missing = false;
+  params.has_user_gesture = true;
 
   TestSuggestionProvider* provider1 =
       [[TestSuggestionProvider alloc] initWithSuggestions:@[]];
@@ -633,6 +638,7 @@ TEST_F(
   params.type = ActivityType::kFocus;
   params.value = "value";
   params.input_missing = false;
+  params.has_user_gesture = true;
 
   AsyncTestSuggestionProvider* provider =
       [[AsyncTestSuggestionProvider alloc] initWithSuggestions:@[]];
@@ -691,8 +697,9 @@ TEST_F(FormSuggestionControllerTest, SelectingSuggestionShouldNotifyDelegate) {
   params.field_type = FieldType::kText;
   params.type = ActivityType::kFocus;
   params.value = "value";
-  params.frame_id = "frame_id";
+  params.frame_id = main_frame->GetFrameId();
   params.input_missing = false;
+  params.has_user_gesture = true;
 
   TestSuggestionProvider* provider =
       [[TestSuggestionProvider alloc] initWithSuggestions:@[]];
@@ -724,7 +731,8 @@ TEST_F(FormSuggestionControllerTest, SelectingSuggestionShouldNotifyDelegate) {
   EXPECT_TRUE([provider selected]);
   EXPECT_NSEQ(@"form", [provider formName]);
   EXPECT_NSEQ(@"field_id", [provider fieldIdentifier]);
-  EXPECT_NSEQ(@"frame_id", [provider frameID]);
+  EXPECT_NSEQ(base::SysUTF8ToNSString(main_frame->GetFrameId()),
+              [provider frameID]);
   EXPECT_NSEQ(suggestions[0], [provider suggestion]);
 }
 

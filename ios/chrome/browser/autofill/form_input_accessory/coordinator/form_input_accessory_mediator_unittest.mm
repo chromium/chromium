@@ -7,9 +7,11 @@
 #import <UIKit/UIKit.h>
 
 #import <optional>
+#import <string>
 
 #import "base/functional/bind.h"
 #import "base/functional/callback_helpers.h"
+#import "base/strings/string_util.h"
 #import "base/test/scoped_feature_list.h"
 #import "components/autofill/core/browser/data_manager/test_personal_data_manager.h"
 #import "components/autofill/core/browser/filling/filling_product.h"
@@ -17,6 +19,7 @@
 #import "components/autofill/ios/browser/form_suggestion.h"
 #import "components/autofill/ios/browser/form_suggestion_provider.h"
 #import "components/autofill/ios/browser/suggestion_controller_java_script_feature.h"
+#import "components/autofill/ios/common/features.h"
 #import "components/autofill/ios/common/javascript_feature_util.h"
 #import "components/autofill/ios/form_util/form_activity_params.h"
 #import "components/autofill/ios/form_util/test_form_activity_tab_helper.h"
@@ -61,6 +64,7 @@ FormActivityParams CreateFormActivityParams(
   params.type = FormActivityParams::ActivityType::kFocus;
   params.value = "value";
   params.input_missing = false;
+  params.has_user_gesture = true;
   return params;
 }
 
@@ -1125,6 +1129,603 @@ TEST_F(FormInputAccessoryMediatorTest,
   EXPECT_OCMOCK_VERIFY(new_mock_view);
 }
 
+// Tests that non-focus events (blur, change, form_changed, unknown) from a
+// cross-origin iframe do not overwrite the navigation target frame, mutate
+// accessory UI state, or query suggestions.
+TEST_F(FormInputAccessoryMediatorTest,
+       CrossOriginNonFocusEventsDoNotRedirectNavigation) {
+  web::FakeWebFrame* main_frame_ptr = AddWebFrame(
+      web::FakeWebFrame::CreateMainWebFrame(GURL("https://victim.example")));
+  web::FakeWebFrame* child_frame_ptr = AddWebFrame(
+      web::FakeWebFrame::CreateChildWebFrame(GURL("https://attacker.example")));
+
+  provider_ = OCMProtocolMock(@protocol(FormInputSuggestionsProvider));
+  [mediator_ injectProvider:provider_];
+
+  FormActivityParams focus_params =
+      CreateFormActivityParams(FormActivityParams::FieldType::kText);
+  focus_params.frame_id = main_frame_ptr->GetFrameId();
+  focus_params.form_renderer_id = autofill::FormRendererId(1);
+  focus_params.field_renderer_id = autofill::FieldRendererId(2);
+  OCMExpect([provider_ retrieveSuggestionsForForm:focus_params
+                                         webState:GetActiveFakeWebState()
+                         accessoryViewUpdateBlock:[OCMArg any]]);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_ptr,
+                                                         focus_params);
+  EXPECT_OCMOCK_VERIFY(provider_);
+  ASSERT_TRUE(mediator_.inputAccessoryViewActive);
+
+  [[handler_ reject] resetFormInputView];
+  [[consumer_ reject] showNavigationButtons];
+  [[consumer_ reject] setContentEditable:YES];
+  [[[provider_ reject] ignoringNonObjectArgs]
+      retrieveSuggestionsForForm:FormActivityParams()
+                        webState:nullptr
+        accessoryViewUpdateBlock:[OCMArg any]];
+
+  for (FormActivityParams::ActivityType type : {
+           FormActivityParams::ActivityType::kBlur,
+           FormActivityParams::ActivityType::kChange,
+           FormActivityParams::ActivityType::kFormChanged,
+           FormActivityParams::ActivityType::kUnknown,
+       }) {
+    for (bool has_user_gesture : {false, true}) {
+      for (FormActivityParams::FieldType field_type : {
+               FormActivityParams::FieldType::kText,
+               FormActivityParams::FieldType::kSelectOne,
+               FormActivityParams::FieldType::kContentEditable,
+           }) {
+        FormActivityParams attacker_params =
+            CreateFormActivityParams(field_type);
+        attacker_params.frame_id = child_frame_ptr->GetFrameId();
+        attacker_params.type = type;
+        attacker_params.has_user_gesture = has_user_gesture;
+        test_form_activity_tab_helper_->FormActivityRegistered(child_frame_ptr,
+                                                               attacker_params);
+      }
+    }
+  }
+
+  EXPECT_TRUE(mediator_.inputAccessoryViewActive);
+  EXPECT_OCMOCK_VERIFY(provider_);
+
+  id<FormInputAccessoryViewDelegate> delegate = GetNavigationDelegate();
+  [delegate formInputAccessoryViewDidTapNextButton:nil];
+  [delegate formInputAccessoryViewDidTapPreviousButton:nil];
+
+  ASSERT_EQ(2u, main_frame_ptr->GetJavaScriptCallHistory().size());
+  EXPECT_NE(
+      main_frame_ptr->GetJavaScriptCallHistory()[0].find(u"selectNextElement"),
+      std::u16string::npos);
+  EXPECT_NE(main_frame_ptr->GetJavaScriptCallHistory()[1].find(
+                u"selectPreviousElement"),
+            std::u16string::npos);
+  EXPECT_TRUE(child_frame_ptr->GetJavaScriptCallHistory().empty());
+}
+
+// Tests that synthetic (untrusted) focus events from a cross-origin iframe do
+// not overwrite the navigation target frame, mutate UI state, or trigger
+// suggestion retrieval.
+TEST_F(FormInputAccessoryMediatorTest,
+       SyntheticUntrustedFocusDoesNotRedirectNavigation) {
+  web::FakeWebFrame* main_frame_ptr = AddWebFrame(
+      web::FakeWebFrame::CreateMainWebFrame(GURL("https://victim.example")));
+  web::FakeWebFrame* child_frame_ptr = AddWebFrame(
+      web::FakeWebFrame::CreateChildWebFrame(GURL("https://attacker.example")));
+
+  provider_ = OCMProtocolMock(@protocol(FormInputSuggestionsProvider));
+  [mediator_ injectProvider:provider_];
+
+  FormActivityParams focus_params =
+      CreateFormActivityParams(FormActivityParams::FieldType::kText);
+  focus_params.frame_id = main_frame_ptr->GetFrameId();
+  OCMExpect([provider_ retrieveSuggestionsForForm:focus_params
+                                         webState:GetActiveFakeWebState()
+                         accessoryViewUpdateBlock:[OCMArg any]]);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_ptr,
+                                                         focus_params);
+  EXPECT_OCMOCK_VERIFY(provider_);
+
+  [[handler_ reject] resetFormInputView];
+  [[consumer_ reject] showNavigationButtons];
+  [[consumer_ reject] setContentEditable:YES];
+  [[[provider_ reject] ignoringNonObjectArgs]
+      retrieveSuggestionsForForm:FormActivityParams()
+                        webState:nullptr
+        accessoryViewUpdateBlock:[OCMArg any]];
+
+  for (FormActivityParams::FieldType field_type : {
+           FormActivityParams::FieldType::kText,
+           FormActivityParams::FieldType::kSelectOne,
+           FormActivityParams::FieldType::kContentEditable,
+       }) {
+    FormActivityParams synthetic_focus = CreateFormActivityParams(field_type);
+    synthetic_focus.frame_id = child_frame_ptr->GetFrameId();
+    synthetic_focus.has_user_gesture = false;
+    test_form_activity_tab_helper_->FormActivityRegistered(child_frame_ptr,
+                                                           synthetic_focus);
+  }
+  EXPECT_OCMOCK_VERIFY(provider_);
+  EXPECT_TRUE(mediator_.inputAccessoryViewActive);
+
+  [GetNavigationDelegate() formInputAccessoryViewDidTapNextButton:nil];
+  EXPECT_EQ(1u, main_frame_ptr->GetJavaScriptCallHistory().size());
+  EXPECT_TRUE(child_frame_ptr->GetJavaScriptCallHistory().empty());
+}
+
+// Tests that typing events (`input` and `keyup`) from another frame, untrusted
+// typing for another field in the focused frame, typing with a null
+// `field_renderer_id`, or typing with `input_missing` are ignored and do not
+// redirect navigation, deactivate the accessory view, or query suggestions.
+TEST_F(FormInputAccessoryMediatorTest,
+       UnfocusedTypingEventsDoNotRedirectNavigationOrQuerySuggestions) {
+  web::FakeWebFrame* main_frame_ptr = AddWebFrame(
+      web::FakeWebFrame::CreateMainWebFrame(GURL("https://victim.example")));
+  web::FakeWebFrame* child_frame_ptr = AddWebFrame(
+      web::FakeWebFrame::CreateChildWebFrame(GURL("https://attacker.example")));
+
+  provider_ = OCMProtocolMock(@protocol(FormInputSuggestionsProvider));
+  [mediator_ injectProvider:provider_];
+
+  FormActivityParams focus_params =
+      CreateFormActivityParams(FormActivityParams::FieldType::kText);
+  focus_params.frame_id = main_frame_ptr->GetFrameId();
+  focus_params.form_renderer_id = autofill::FormRendererId(1);
+  focus_params.field_renderer_id = autofill::FieldRendererId(2);
+  OCMExpect([provider_ retrieveSuggestionsForForm:focus_params
+                                         webState:GetActiveFakeWebState()
+                         accessoryViewUpdateBlock:[OCMArg any]]);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_ptr,
+                                                         focus_params);
+  EXPECT_OCMOCK_VERIFY(provider_);
+
+  [[handler_ reject] resetFormInputView];
+  [[[provider_ reject] ignoringNonObjectArgs]
+      retrieveSuggestionsForForm:FormActivityParams()
+                        webState:nullptr
+        accessoryViewUpdateBlock:[OCMArg any]];
+
+  for (FormActivityParams::ActivityType type : {
+           FormActivityParams::ActivityType::kInput,
+           FormActivityParams::ActivityType::kKeyUp,
+       }) {
+    for (bool has_user_gesture : {false, true}) {
+      // Typing events from a cross-origin iframe (even with
+      // `has_user_gesture`).
+      FormActivityParams child_typing = focus_params;
+      child_typing.frame_id = child_frame_ptr->GetFrameId();
+      child_typing.type = type;
+      child_typing.has_user_gesture = has_user_gesture;
+      test_form_activity_tab_helper_->FormActivityRegistered(child_frame_ptr,
+                                                             child_typing);
+
+      // Typing events targeting a `<form>` carry a null `field_renderer_id`.
+      FormActivityParams null_field_typing = focus_params;
+      null_field_typing.field_renderer_id = autofill::FieldRendererId();
+      null_field_typing.type = type;
+      null_field_typing.has_user_gesture = has_user_gesture;
+      test_form_activity_tab_helper_->FormActivityRegistered(main_frame_ptr,
+                                                             null_field_typing);
+
+      // Incomplete typing events on the focused field must not deactivate the
+      // accessory view.
+      FormActivityParams missing_input_typing = focus_params;
+      missing_input_typing.input_missing = true;
+      missing_input_typing.type = type;
+      missing_input_typing.has_user_gesture = has_user_gesture;
+      test_form_activity_tab_helper_->FormActivityRegistered(
+          main_frame_ptr, missing_input_typing);
+    }
+
+    // Untrusted typing events from another form/field in the focused frame.
+    FormActivityParams other_form_typing = focus_params;
+    other_form_typing.form_renderer_id = autofill::FormRendererId(99);
+    other_form_typing.field_renderer_id = autofill::FieldRendererId(98);
+    other_form_typing.type = type;
+    other_form_typing.has_user_gesture = false;
+    test_form_activity_tab_helper_->FormActivityRegistered(main_frame_ptr,
+                                                           other_form_typing);
+
+    FormActivityParams other_field_typing = focus_params;
+    other_field_typing.field_renderer_id = autofill::FieldRendererId(99);
+    other_field_typing.type = type;
+    other_field_typing.has_user_gesture = false;
+    test_form_activity_tab_helper_->FormActivityRegistered(main_frame_ptr,
+                                                           other_field_typing);
+  }
+  EXPECT_TRUE(mediator_.inputAccessoryViewActive);
+  EXPECT_OCMOCK_VERIFY(provider_);
+
+  [GetNavigationDelegate() formInputAccessoryViewDidTapNextButton:nil];
+  EXPECT_EQ(1u, main_frame_ptr->GetJavaScriptCallHistory().size());
+  EXPECT_TRUE(child_frame_ptr->GetJavaScriptCallHistory().empty());
+}
+
+// Tests that trusted typing events (`input` and `keyup`) within the already
+// focused frame update `_focusedField` and query suggestions.
+TEST_F(FormInputAccessoryMediatorTest,
+       TrustedSameFrameTypingUpdatesFocusedField) {
+  web::FakeWebFrame* main_frame_ptr = AddWebFrame(
+      web::FakeWebFrame::CreateMainWebFrame(GURL("https://victim.example")));
+  web::FakeWebFrame* child_frame_ptr = AddWebFrame(
+      web::FakeWebFrame::CreateChildWebFrame(GURL("https://child.example")));
+
+  provider_ = OCMProtocolMock(@protocol(FormInputSuggestionsProvider));
+  [mediator_ injectProvider:provider_];
+
+  FormActivityParams main_focus =
+      CreateFormActivityParams(FormActivityParams::FieldType::kText);
+  main_focus.frame_id = main_frame_ptr->GetFrameId();
+  main_focus.field_renderer_id = autofill::FieldRendererId(2);
+  OCMExpect([provider_ retrieveSuggestionsForForm:main_focus
+                                         webState:GetActiveFakeWebState()
+                         accessoryViewUpdateBlock:[OCMArg any]]);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_ptr,
+                                                         main_focus);
+
+  // Trusted `input` on another field in the focused main frame updates
+  // `_focusedField`.
+  FormActivityParams other_main_input = main_focus;
+  other_main_input.field_renderer_id = autofill::FieldRendererId(99);
+  other_main_input.type = FormActivityParams::ActivityType::kInput;
+  other_main_input.has_user_gesture = true;
+  OCMExpect([provider_ retrieveSuggestionsForForm:other_main_input
+                                         webState:GetActiveFakeWebState()
+                         accessoryViewUpdateBlock:[OCMArg any]]);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_ptr,
+                                                         other_main_input);
+
+  // Subsequent untrusted `keyup` on field 99 now matches `_focusedField`.
+  FormActivityParams matching_keyup = other_main_input;
+  matching_keyup.type = FormActivityParams::ActivityType::kKeyUp;
+  matching_keyup.has_user_gesture = false;
+  OCMExpect([provider_ retrieveSuggestionsForForm:matching_keyup
+                                         webState:GetActiveFakeWebState()
+                         accessoryViewUpdateBlock:[OCMArg any]]);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_ptr,
+                                                         matching_keyup);
+
+  // Focus a field in a subframe, then verify trusted `input` on another field
+  // in that same subframe also updates `_focusedField`.
+  FormActivityParams child_focus =
+      CreateFormActivityParams(FormActivityParams::FieldType::kText);
+  child_focus.frame_id = child_frame_ptr->GetFrameId();
+  child_focus.field_renderer_id = autofill::FieldRendererId(10);
+  OCMExpect([provider_ retrieveSuggestionsForForm:child_focus
+                                         webState:GetActiveFakeWebState()
+                         accessoryViewUpdateBlock:[OCMArg any]]);
+  test_form_activity_tab_helper_->FormActivityRegistered(child_frame_ptr,
+                                                         child_focus);
+
+  FormActivityParams other_child_input = child_focus;
+  other_child_input.field_renderer_id = autofill::FieldRendererId(20);
+  other_child_input.type = FormActivityParams::ActivityType::kInput;
+  other_child_input.has_user_gesture = true;
+  OCMExpect([provider_ retrieveSuggestionsForForm:other_child_input
+                                         webState:GetActiveFakeWebState()
+                         accessoryViewUpdateBlock:[OCMArg any]]);
+  test_form_activity_tab_helper_->FormActivityRegistered(child_frame_ptr,
+                                                         other_child_input);
+
+  EXPECT_OCMOCK_VERIFY(provider_);
+}
+
+// Tests that after a reset clears `_focusedField`, trusted `keyup` in any
+// frame and trusted `input` in the main frame recover suggestions and
+// navigation, whereas subframe `input` and untrusted typing cannot claim an
+// empty `_focusedField`.
+TEST_F(FormInputAccessoryMediatorTest,
+       TrustedTypingRecoversAfterResetAndBlocksSubframeInputPreClaim) {
+  web::FakeWebFrame* main_frame_ptr = AddWebFrame(
+      web::FakeWebFrame::CreateMainWebFrame(GURL("https://victim.example")));
+  web::FakeWebFrame* child_frame_ptr = AddWebFrame(
+      web::FakeWebFrame::CreateChildWebFrame(GURL("https://attacker.example")));
+
+  // Trigger a reset so `_focusedField` is empty.
+  OCMExpect([handler_ resetFormInputView]);
+  GetActiveFakeWebState()->WasHidden();
+  GetActiveFakeWebState()->WasShown();
+
+  // Subframe `input` (even trusted) and untrusted main-frame typing cannot
+  // claim an empty `_focusedField`.
+  SetUpProviderRejectingSuggestionQueries();
+  FormActivityParams child_input =
+      CreateFormActivityParams(FormActivityParams::FieldType::kText);
+  child_input.frame_id = child_frame_ptr->GetFrameId();
+  child_input.field_renderer_id = autofill::FieldRendererId(10);
+  child_input.type = FormActivityParams::ActivityType::kInput;
+  child_input.has_user_gesture = true;
+  test_form_activity_tab_helper_->FormActivityRegistered(child_frame_ptr,
+                                                         child_input);
+
+  FormActivityParams untrusted_main_keyup =
+      CreateFormActivityParams(FormActivityParams::FieldType::kText);
+  untrusted_main_keyup.frame_id = main_frame_ptr->GetFrameId();
+  untrusted_main_keyup.field_renderer_id = autofill::FieldRendererId(2);
+  untrusted_main_keyup.type = FormActivityParams::ActivityType::kKeyUp;
+  untrusted_main_keyup.has_user_gesture = false;
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_ptr,
+                                                         untrusted_main_keyup);
+  EXPECT_OCMOCK_VERIFY(provider_);
+
+  [GetNavigationDelegate() formInputAccessoryViewDidTapNextButton:nil];
+  EXPECT_TRUE(main_frame_ptr->GetJavaScriptCallHistory().empty());
+  EXPECT_TRUE(child_frame_ptr->GetJavaScriptCallHistory().empty());
+
+  // Trusted `keyup` in a subframe recovers `_focusedField`, suggestions, and
+  // navigation.
+  provider_ = OCMProtocolMock(@protocol(FormInputSuggestionsProvider));
+  [mediator_ injectProvider:provider_];
+  FormActivityParams child_keyup = child_input;
+  child_keyup.type = FormActivityParams::ActivityType::kKeyUp;
+  child_keyup.has_user_gesture = true;
+  OCMExpect([provider_ retrieveSuggestionsForForm:child_keyup
+                                         webState:GetActiveFakeWebState()
+                         accessoryViewUpdateBlock:[OCMArg any]]);
+  test_form_activity_tab_helper_->FormActivityRegistered(child_frame_ptr,
+                                                         child_keyup);
+  EXPECT_OCMOCK_VERIFY(provider_);
+
+  [GetNavigationDelegate() formInputAccessoryViewDidTapNextButton:nil];
+  EXPECT_EQ(1u, child_frame_ptr->GetJavaScriptCallHistory().size());
+  EXPECT_TRUE(main_frame_ptr->GetJavaScriptCallHistory().empty());
+  child_frame_ptr->ClearJavaScriptCallHistory();
+
+  // Reset again, then verify trusted `input` in the main frame recovers
+  // `_focusedField`, suggestions, and navigation.
+  OCMExpect([handler_ resetFormInputView]);
+  GetActiveFakeWebState()->WasHidden();
+  GetActiveFakeWebState()->WasShown();
+
+  FormActivityParams main_input = untrusted_main_keyup;
+  main_input.type = FormActivityParams::ActivityType::kInput;
+  main_input.has_user_gesture = true;
+  OCMExpect([provider_ retrieveSuggestionsForForm:main_input
+                                         webState:GetActiveFakeWebState()
+                         accessoryViewUpdateBlock:[OCMArg any]]);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_ptr,
+                                                         main_input);
+  EXPECT_OCMOCK_VERIFY(provider_);
+
+  [GetNavigationDelegate() formInputAccessoryViewDidTapNextButton:nil];
+  EXPECT_EQ(1u, main_frame_ptr->GetJavaScriptCallHistory().size());
+  EXPECT_TRUE(child_frame_ptr->GetJavaScriptCallHistory().empty());
+}
+
+// Tests that main-frame typing events (even trusted) cannot steal
+// `_focusedField` or navigation from a focused iframe.
+TEST_F(FormInputAccessoryMediatorTest,
+       MainFrameInputCannotStealFocusFromFocusedIframe) {
+  web::FakeWebFrame* main_frame_ptr = AddWebFrame(
+      web::FakeWebFrame::CreateMainWebFrame(GURL("https://host.example")));
+  web::FakeWebFrame* child_frame_ptr = AddWebFrame(
+      web::FakeWebFrame::CreateChildWebFrame(GURL("https://pay.example")));
+
+  provider_ = OCMProtocolMock(@protocol(FormInputSuggestionsProvider));
+  [mediator_ injectProvider:provider_];
+
+  FormActivityParams child_focus =
+      CreateFormActivityParams(FormActivityParams::FieldType::kText);
+  child_focus.frame_id = child_frame_ptr->GetFrameId();
+  child_focus.field_renderer_id = autofill::FieldRendererId(10);
+  OCMExpect([provider_ retrieveSuggestionsForForm:child_focus
+                                         webState:GetActiveFakeWebState()
+                         accessoryViewUpdateBlock:[OCMArg any]]);
+  test_form_activity_tab_helper_->FormActivityRegistered(child_frame_ptr,
+                                                         child_focus);
+  EXPECT_OCMOCK_VERIFY(provider_);
+
+  [[[provider_ reject] ignoringNonObjectArgs]
+      retrieveSuggestionsForForm:FormActivityParams()
+                        webState:nullptr
+        accessoryViewUpdateBlock:[OCMArg any]];
+
+  for (FormActivityParams::ActivityType type : {
+           FormActivityParams::ActivityType::kInput,
+           FormActivityParams::ActivityType::kKeyUp,
+       }) {
+    FormActivityParams main_typing =
+        CreateFormActivityParams(FormActivityParams::FieldType::kText);
+    main_typing.frame_id = main_frame_ptr->GetFrameId();
+    main_typing.field_renderer_id = autofill::FieldRendererId(10);
+    main_typing.type = type;
+    main_typing.has_user_gesture = true;
+    test_form_activity_tab_helper_->FormActivityRegistered(main_frame_ptr,
+                                                           main_typing);
+  }
+  EXPECT_OCMOCK_VERIFY(provider_);
+
+  [GetNavigationDelegate() formInputAccessoryViewDidTapNextButton:nil];
+  EXPECT_EQ(1u, child_frame_ptr->GetJavaScriptCallHistory().size());
+  EXPECT_TRUE(main_frame_ptr->GetJavaScriptCallHistory().empty());
+}
+
+// Tests that typing events (`input` and `keyup`) on the currently focused
+// field continue to refresh suggestions.
+TEST_F(FormInputAccessoryMediatorTest,
+       TypingEventsOnFocusedFieldRefreshSuggestions) {
+  web::FakeWebFrame* main_frame_ptr = AddWebFrame(
+      web::FakeWebFrame::CreateMainWebFrame(GURL("https://victim.example")));
+
+  provider_ = OCMProtocolMock(@protocol(FormInputSuggestionsProvider));
+  [mediator_ injectProvider:provider_];
+
+  FormActivityParams focus_params =
+      CreateFormActivityParams(FormActivityParams::FieldType::kText);
+  focus_params.frame_id = main_frame_ptr->GetFrameId();
+  focus_params.form_renderer_id = autofill::FormRendererId(1);
+  focus_params.field_renderer_id = autofill::FieldRendererId(2);
+  OCMExpect([provider_ retrieveSuggestionsForForm:focus_params
+                                         webState:GetActiveFakeWebState()
+                         accessoryViewUpdateBlock:[OCMArg any]]);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_ptr,
+                                                         focus_params);
+
+  FormActivityParams input_params = focus_params;
+  input_params.type = FormActivityParams::ActivityType::kInput;
+  input_params.value = "typed";
+  OCMExpect([provider_ retrieveSuggestionsForForm:input_params
+                                         webState:GetActiveFakeWebState()
+                         accessoryViewUpdateBlock:[OCMArg any]]);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_ptr,
+                                                         input_params);
+
+  FormActivityParams keyup_params = focus_params;
+  keyup_params.type = FormActivityParams::ActivityType::kKeyUp;
+  keyup_params.value = "typed";
+  keyup_params.has_user_gesture = false;
+  OCMExpect([provider_ retrieveSuggestionsForForm:keyup_params
+                                         webState:GetActiveFakeWebState()
+                         accessoryViewUpdateBlock:[OCMArg any]]);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_ptr,
+                                                         keyup_params);
+
+  EXPECT_OCMOCK_VERIFY(provider_);
+}
+
+// Tests that focusing a `<select>` picker on iPhone clears previous field
+// params, invalidates in-flight suggestion queries, and targets the picker's
+// frame for form navigation.
+TEST_F(FormInputAccessoryMediatorTest,
+       SelectOneClearsPreviousParamsAndInvalidatesPendingSuggestions) {
+  if (ui::GetDeviceFormFactor() != ui::DEVICE_FORM_FACTOR_PHONE) {
+    GTEST_SKIP() << "The test is for iPhone.";
+  }
+
+  web::FakeWebFrame* main_frame_ptr = AddWebFrame(
+      web::FakeWebFrame::CreateMainWebFrame(GURL("https://victim.example")));
+  web::FakeWebFrame* child_frame_ptr = AddWebFrame(
+      web::FakeWebFrame::CreateChildWebFrame(GURL("https://child.example")));
+
+  FormActivityParams password_params =
+      CreateFormActivityParams(FormActivityParams::FieldType::kObfuscated);
+  password_params.frame_id = main_frame_ptr->GetFrameId();
+  password_params.form_renderer_id = autofill::FormRendererId(1);
+  password_params.field_renderer_id = autofill::FieldRendererId(2);
+  NSMutableArray<FormSuggestionsReadyCompletion>* pending_completions =
+      SetUpProviderWithPendingSuggestionQueries(password_params);
+
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_ptr,
+                                                         password_params);
+  ASSERT_EQ(pending_completions.count, 1ul);
+  ASSERT_TRUE([mediator_ lastFocusedFieldWasObfuscated]);
+
+  // Resolve the first query so `currentProviderMainFillingProduct` is
+  // populated, then issue a second in-flight query before focusing `<select>`.
+  FormSuggestion* resolved_suggestion =
+      CreateAutocompleteSuggestion(password_params);
+  pending_completions[0](@[ resolved_suggestion ], provider_);
+  ASSERT_EQ(autofill::FillingProduct::kAutocomplete,
+            [mediator_ currentProviderMainFillingProduct]);
+
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_ptr,
+                                                         password_params);
+  ASSERT_EQ(pending_completions.count, 2ul);
+
+  // Focusing a `<select>` picker in a second frame should clear previous params
+  // and provider state, show navigation buttons, invalidate the in-flight
+  // suggestion query, and retarget navigation to the picker's frame.
+  OCMExpect([consumer_ showNavigationButtons]);
+  OCMReject([consumer_ showAccessorySuggestions:[OCMArg any]]);
+  FormActivityParams select_params =
+      CreateFormActivityParams(FormActivityParams::FieldType::kSelectOne);
+  select_params.frame_id = child_frame_ptr->GetFrameId();
+  select_params.form_renderer_id = autofill::FormRendererId(1);
+  select_params.field_renderer_id = autofill::FieldRendererId(3);
+  test_form_activity_tab_helper_->FormActivityRegistered(child_frame_ptr,
+                                                         select_params);
+  EXPECT_FALSE([mediator_ lastFocusedFieldWasObfuscated]);
+  EXPECT_EQ(autofill::FillingProduct::kNone,
+            [mediator_ currentProviderMainFillingProduct]);
+
+  // Completing the stale suggestion query must not overwrite the navigation
+  // buttons.
+  pending_completions[1](@[ resolved_suggestion ], provider_);
+
+  // Triggering a suggestion refresh must not re-query for the old field.
+  mediator_.suggestionsEnabled = NO;
+  mediator_.suggestionsEnabled = YES;
+  EXPECT_EQ(pending_completions.count, 2ul);
+
+  // Typing on the old field must not re-query suggestions.
+  FormActivityParams stale_input = password_params;
+  stale_input.type = FormActivityParams::ActivityType::kInput;
+  stale_input.has_user_gesture = false;
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_ptr,
+                                                         stale_input);
+  EXPECT_EQ(pending_completions.count, 2ul);
+
+  [GetNavigationDelegate() formInputAccessoryViewDidTapNextButton:nil];
+  EXPECT_TRUE(main_frame_ptr->GetJavaScriptCallHistory().empty());
+  ASSERT_EQ(1u, child_frame_ptr->GetJavaScriptCallHistory().size());
+  EXPECT_NE(
+      child_frame_ptr->GetJavaScriptCallHistory()[0].find(u"selectNextElement"),
+      std::u16string::npos);
+}
+
+// Tests that uppercase `frame_id` values in form activity or payments bottom
+// sheet params are normalized case-insensitively without tripping
+// focused-field invariants or breaking subsequent typing on the same frame.
+TEST_F(FormInputAccessoryMediatorTest,
+       UppercaseFrameIdNormalizedForFocusedFieldAndBottomSheet) {
+  web::FakeWebFrame* main_frame_ptr = AddWebFrame(
+      web::FakeWebFrame::CreateMainWebFrame(GURL("https://shop.example")));
+  web::FakeWebFrame* payment_frame_ptr = AddWebFrame(
+      web::FakeWebFrame::CreateChildWebFrame(GURL("https://pay.example")));
+
+  // Uppercase `params.frame_id` on focus must not trip the focused-field CHECK
+  // against lowercase `frame->GetFrameId()`, and subsequent untrusted typing in
+  // `main_frame_ptr` must still match `_focusedField`.
+  FormActivityParams uppercase_focus =
+      CreateFormActivityParams(FormActivityParams::FieldType::kText);
+  uppercase_focus.frame_id = base::ToUpperASCII(main_frame_ptr->GetFrameId());
+  uppercase_focus.field_renderer_id = autofill::FieldRendererId(2);
+  NSMutableArray<FormSuggestionsReadyCompletion>* focus_completions =
+      SetUpProviderWithPendingSuggestionQueries(uppercase_focus);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_ptr,
+                                                         uppercase_focus);
+  EXPECT_EQ(focus_completions.count, 1ul);
+
+  FormActivityParams lowercase_input = uppercase_focus;
+  lowercase_input.frame_id = main_frame_ptr->GetFrameId();
+  lowercase_input.type = FormActivityParams::ActivityType::kInput;
+  lowercase_input.has_user_gesture = false;
+  NSMutableArray<FormSuggestionsReadyCompletion>* input_completions =
+      SetUpProviderWithPendingSuggestionQueries(lowercase_input);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_ptr,
+                                                         lowercase_input);
+  EXPECT_EQ(input_completions.count, 1ul);
+
+  // Uppercase `params.frame_id` passed to
+  // `willShowPaymentsBottomSheetWithParams:` must normalize `_focusedField` so
+  // subsequent untrusted typing on `payment_frame_ptr` matches it.
+  id<AutofillBottomSheetObserving> bottom_sheet_observer =
+      GetBottomSheetObserver();
+
+  FormActivityParams uppercase_payment_params =
+      CreateFormActivityParams(FormActivityParams::FieldType::kText);
+  uppercase_payment_params.frame_id =
+      base::ToUpperASCII(payment_frame_ptr->GetFrameId());
+  uppercase_payment_params.field_renderer_id = autofill::FieldRendererId(20);
+  NSMutableArray<FormSuggestionsReadyCompletion>* bottom_sheet_completions =
+      SetUpProviderWithPendingSuggestionQueries(uppercase_payment_params);
+  OCMExpect([consumer_ showAccessorySuggestions:@[]]);
+  [bottom_sheet_observer
+      willShowPaymentsBottomSheetWithParams:uppercase_payment_params];
+  EXPECT_OCMOCK_VERIFY(consumer_);
+  EXPECT_EQ(bottom_sheet_completions.count, 1ul);
+
+  FormActivityParams payment_input = uppercase_payment_params;
+  payment_input.frame_id = payment_frame_ptr->GetFrameId();
+  payment_input.type = FormActivityParams::ActivityType::kInput;
+  payment_input.has_user_gesture = false;
+  NSMutableArray<FormSuggestionsReadyCompletion>* payment_input_completions =
+      SetUpProviderWithPendingSuggestionQueries(payment_input);
+  test_form_activity_tab_helper_->FormActivityRegistered(payment_frame_ptr,
+                                                         payment_input);
+  EXPECT_EQ(payment_input_completions.count, 1ul);
+}
+
 // Tests that resetting the mediator clears the stored navigation target frame
 // and invalidates in-flight suggestion queries.
 TEST_F(FormInputAccessoryMediatorTest,
@@ -1163,7 +1764,7 @@ TEST_F(FormInputAccessoryMediatorTest,
 }
 
 // Tests that `willShowPaymentsBottomSheetWithParams:` keeps the navigation
-// target frame in sync with the bottom sheet's params.
+// target frame and focused field in sync with the bottom sheet's params.
 TEST_F(FormInputAccessoryMediatorTest,
        PaymentsBottomSheetUpdatesNavigationTargetFrame) {
   web::FakeWebFrame* main_frame_ptr = AddWebFrame(
@@ -1183,7 +1784,8 @@ TEST_F(FormInputAccessoryMediatorTest,
       GetBottomSheetObserver();
 
   // Switching to a payments bottom sheet in `payment_frame_ptr` must clear
-  // stale chips and retarget navigation to `payment_frame_ptr`.
+  // stale chips and retarget navigation and focused-field typing to
+  // `payment_frame_ptr`.
   OCMExpect([consumer_ showAccessorySuggestions:@[]]);
   FormActivityParams payment_params =
       CreateFormActivityParams(FormActivityParams::FieldType::kText);
@@ -1209,9 +1811,9 @@ TEST_F(FormInputAccessoryMediatorTest,
   ASSERT_EQ(autofill::FillingProduct::kAutocomplete,
             [mediator_ currentProviderMainFillingProduct]);
 
-  // An empty `frame_id` clears `inputAccessoryViewActive`, visible chips,
-  // cached params, provider state, and navigation target frame without querying
-  // suggestions.
+  // An empty `frame_id` clears `inputAccessoryViewActive`, visible chips, the
+  // focused field, cached params, provider state, and navigation target frame
+  // without querying suggestions.
   OCMExpect([consumer_ showAccessorySuggestions:@[]]);
   SetUpProviderRejectingSuggestionQueries();
   FormActivityParams empty_frame_params = payment_params;
@@ -1222,6 +1824,8 @@ TEST_F(FormInputAccessoryMediatorTest,
   EXPECT_FALSE(mediator_.inputAccessoryViewActive);
   EXPECT_EQ(autofill::FillingProduct::kNone,
             [mediator_ currentProviderMainFillingProduct]);
+  test_form_activity_tab_helper_->FormActivityRegistered(payment_frame_ptr,
+                                                         matching_input);
   mediator_.suggestionsEnabled = NO;
   mediator_.suggestionsEnabled = YES;
   EXPECT_OCMOCK_VERIFY(provider_);
@@ -1348,9 +1952,63 @@ TEST_F(FormInputAccessoryMediatorTest, EmptyFrameIdResetsMediator) {
   EXPECT_TRUE(main_frame_ptr->GetJavaScriptCallHistory().empty());
 }
 
+// Tests that disabling `kAutofillScopeFormActivityToFocusedFieldIos` restores
+// legacy behavior for untrusted focus and blur/change events without hitting
+// scoping invariants.
+TEST_F(FormInputAccessoryMediatorTest,
+       DisabledScopingFlagRestoresLegacyBehavior) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      kAutofillScopeFormActivityToFocusedFieldIos);
+
+  web::FakeWebFrame* main_frame_ptr = AddWebFrame(
+      web::FakeWebFrame::CreateMainWebFrame(GURL("https://victim.example")));
+  web::FakeWebFrame* child_frame_ptr = AddWebFrame(
+      web::FakeWebFrame::CreateChildWebFrame(GURL("https://child.example")));
+
+  FormActivityParams untrusted_focus =
+      CreateFormActivityParams(FormActivityParams::FieldType::kText);
+  untrusted_focus.frame_id = main_frame_ptr->GetFrameId();
+  untrusted_focus.field_renderer_id = autofill::FieldRendererId(2);
+  untrusted_focus.has_user_gesture = false;
+  NSMutableArray<FormSuggestionsReadyCompletion>* pending_completions =
+      SetUpProviderWithPendingSuggestionQueries(untrusted_focus);
+
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_ptr,
+                                                         untrusted_focus);
+  ASSERT_EQ(pending_completions.count, 1ul);
+
+  // A subsequent `blur` or `change` on another field/frame skips suggestion
+  // retrieval without breaking a later suggestion refresh for
+  // `_lastSeenParams`.
+  FormActivityParams other_field_blur = untrusted_focus;
+  other_field_blur.frame_id = child_frame_ptr->GetFrameId();
+  other_field_blur.field_renderer_id = autofill::FieldRendererId(99);
+  other_field_blur.type = FormActivityParams::ActivityType::kBlur;
+  test_form_activity_tab_helper_->FormActivityRegistered(child_frame_ptr,
+                                                         other_field_blur);
+  EXPECT_EQ(pending_completions.count, 1ul);
+
+  if (ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_PHONE) {
+    // On iPhone, a `<select>` `change` event still shows navigation buttons
+    // without clearing `_lastSeenParams` when scoping is disabled.
+    OCMExpect([consumer_ showNavigationButtons]);
+    FormActivityParams select_change = untrusted_focus;
+    select_change.field_type = FormActivityParams::FieldType::kSelectOne;
+    select_change.field_renderer_id = autofill::FieldRendererId(100);
+    select_change.type = FormActivityParams::ActivityType::kChange;
+    test_form_activity_tab_helper_->FormActivityRegistered(main_frame_ptr,
+                                                           select_change);
+    EXPECT_EQ(pending_completions.count, 1ul);
+  }
+
+  [mediator_ resetSuggestions];
+  EXPECT_EQ(pending_completions.count, 2ul);
+}
+
 // Tests that a synchronous `UIKeyboardWillShowNotification` posted during
-// `-reloadFirstResponderInputViews` sees the updated `_lastSeenParams` and
-// avoids issuing a duplicate query.
+// `-reloadFirstResponderInputViews` sees the updated `_lastSeenParams` (without
+// triggering an invariant failure) and avoids issuing a duplicate query.
 TEST_F(FormInputAccessoryMediatorTest,
        SynchronousKeyboardWillShowDuringReloadDoesNotCrashOrDuplicateQuery) {
   web::FakeWebFrame* main_frame_ptr = AddWebFrame(
