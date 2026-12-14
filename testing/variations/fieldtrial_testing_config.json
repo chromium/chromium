@@ -19718,21 +19718,6 @@
             ]
         }
     ],
-    "SkipRedundantInitialDwmFrameExtension": [
-        {
-            "platforms": [
-                "windows"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "SkipRedundantInitialDwmFrameExtension"
-                    ]
-                }
-            ]
-        }
-    ],
     "SkipRedundantRemoteFrameCheckCompleted": [
         {
             "platforms": [
@@ -22955,6 +22940,7 @@
                         "PrioritizeWebUINavigationURLLoader",
                         "SendGPUChannelEarly",
                         "SkipIPCChannelPausingForNonGuests",
+                        "SkipRedundantInitialDwmFrameExtension",
                         "TopChromeWebUIPrerendering",
                         "TopChromeWebUISharedRenderer",
                         "WebUIBackForwardButton",
