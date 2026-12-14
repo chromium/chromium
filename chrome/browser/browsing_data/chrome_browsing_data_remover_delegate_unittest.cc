@@ -77,7 +77,6 @@
 #include "chrome/browser/private_verification_tokens/private_verification_tokens_service.h"
 #include "chrome/browser/private_verification_tokens/private_verification_tokens_service_factory.h"
 #include "chrome/browser/reading_list/reading_list_model_factory.h"
-#include "chrome/browser/safe_browsing/safe_browsing_service.h"
 #include "chrome/browser/safe_browsing/verdict_cache_manager_factory.h"
 #include "chrome/browser/segmentation_platform/segmentation_platform_service_factory.h"
 #include "chrome/browser/segmentation_platform/ukm_data_manager_test_utils.h"
@@ -185,6 +184,7 @@
 #include "components/private_verification_tokens/common/private_verification_tokens_token.h"
 #include "components/reading_list/core/mock_reading_list_model_observer.h"
 #include "components/reading_list/core/reading_list_model.h"
+#include "components/safe_browsing/buildflags.h"
 #include "components/safe_browsing/core/browser/verdict_cache_manager.h"
 #include "components/security_interstitials/content/stateful_ssl_host_state_delegate.h"
 #include "components/segmentation_platform/public/features.h"
@@ -243,6 +243,10 @@
 #include "url/gurl.h"
 #include "url/origin.h"
 #include "url/scheme_host_port.h"
+
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+#include "chrome/browser/safe_browsing/safe_browsing_service.h"
+#endif
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/device_info.h"
@@ -447,6 +451,7 @@ class RemoveCookieTester {
   mojo::Remote<network::mojom::CookieManager> cookie_manager_;
 };
 
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 // Test `safe_browsing::SafeBrowsingService` subclass that creates and owns an
 // isolated in-process `network::NetworkContext` so that Safe Browsing cookie
 // removal can be tested in unit tests without a production network service.
@@ -512,6 +517,7 @@ class RemoveSafeBrowsingCookieTester : public RemoveCookieTester {
  private:
   raw_ptr<TestingBrowserProcess> browser_process_;
 };
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
 class RemoveHistoryTester {
  public:
@@ -1535,6 +1541,7 @@ class ChromeBrowsingDataRemoverDelegateWithPasswordsTest
   }
 };
 
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 // Tests that clearing cookies with an all-time time range successfully removes
 // Safe Browsing cookies.
 TEST_F(ChromeBrowsingDataRemoverDelegateTest, RemoveSafeBrowsingCookieForever) {
@@ -1604,6 +1611,7 @@ TEST_F(ChromeBrowsingDataRemoverDelegateTest,
                               std::move(filter2));
   EXPECT_FALSE(tester.ContainsCookie());
 }
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
 #if !BUILDFLAG(IS_ANDROID)
 TEST_F(ChromeBrowsingDataRemoverDelegateTest, ClearWebAppData) {

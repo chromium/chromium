@@ -57,6 +57,7 @@
 #include "components/password_manager/core/browser/features/password_features.h"
 #include "components/password_manager/core/browser/features/password_manager_features_util.h"
 #include "components/prefs/pref_service.h"
+#include "components/safe_browsing/buildflags.h"
 #include "components/signin/core/browser/account_reconcilor.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
@@ -1043,8 +1044,14 @@ const std::vector<std::string> kSupportsOriginFilteringDelegate{
 #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_WIN)
     "CdmLicenses",
 #endif
-    "Cookies",           "DisableAutoSigninForProfilePasswords",
-    "DomainReliability", "MediaDeviceSalts",
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+    // The delegate's "Cookies" task only clears Safe Browsing's own cookie jar.
+    // Regular cookies are cleared by content's BrowsingDataRemoverImpl.
+    "Cookies",
+#endif
+    "DisableAutoSigninForProfilePasswords",
+    "DomainReliability",
+    "MediaDeviceSalts",
     "Synchronous",
 };
 
