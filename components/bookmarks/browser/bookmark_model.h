@@ -541,6 +541,12 @@ class BookmarkModel : public BookmarkUndoProvider,
       NodeTypeForUuidLookup old_type_for_uuid_lookup,
       NodeTypeForUuidLookup new_type_for_uuid_lookup);
 
+  // Returns true if `node` is non-null and currently part of this model
+  // (including `root_node()`, permanent folders, managed nodes, and user
+  // bookmarks). Returns false for null, removed nodes (even if still alive for
+  // undo), or nodes belonging to another model or tree.
+  bool IsNodeInModel(const BookmarkNode* node) const;
+
   // Returns true if the parent and index are valid.
   bool IsValidIndex(const BookmarkNode* parent, size_t index, bool allow_end);
 

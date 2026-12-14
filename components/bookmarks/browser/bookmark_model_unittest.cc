@@ -18,6 +18,7 @@
 #include "base/files/scoped_temp_dir.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/not_fatal_until.h"
 #include "base/scoped_observation.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_split.h"
@@ -1423,6 +1424,37 @@ TEST_F(BookmarkModelDeathTest, MoveOutOfBoundsIndexCrashes) {
       model()->AddFolder(model()->bookmark_bar_node(), 1, u"Folder");
 
   EXPECT_CHECK_DEATH(model()->Move(node, folder, 1));
+}
+
+TEST_F(BookmarkModelDeathTest, MutatingNullOrRemovedNodeCrashes) {
+  const BookmarkNode* node =
+      model()->AddURL(model()->bookmark_bar_node(), 0, u"Bookmark",
+                      GURL("https://example.com"));
+  // `BookmarkModelTest` installs `TestBookmarkClientWithUndo`, so `node`
+  // remains alive in undo storage after removal.
+  model()->Remove(node, metrics::BookmarkEditSource::kOther, FROM_HERE);
+
+  EXPECT_CHECK_DEATH(
+      model()->SetTitle(nullptr, u"Title", metrics::BookmarkEditSource::kOther),
+      base::NotFatalUntil::M167);
+  EXPECT_CHECK_DEATH(
+      model()->SetTitle(node, u"Title", metrics::BookmarkEditSource::kOther),
+      base::NotFatalUntil::M167);
+}
+
+TEST_F(BookmarkModelDeathTest, MutatingForeignModelNodeWithSameIdCrashes) {
+  const BookmarkNode* local_node = model()->AddURL(
+      model()->bookmark_bar_node(), 0, u"Local", GURL("https://example.com"));
+  std::unique_ptr<BookmarkModel> other_model =
+      TestBookmarkClient::CreateModel();
+  const BookmarkNode* foreign_node =
+      other_model->AddURL(other_model->bookmark_bar_node(), 0, u"Foreign",
+                          GURL("https://example.com"));
+  ASSERT_EQ(local_node->id(), foreign_node->id());
+
+  EXPECT_CHECK_DEATH(model()->SetTitle(foreign_node, u"Title",
+                                       metrics::BookmarkEditSource::kOther),
+                     base::NotFatalUntil::M167);
 }
 
 // Tests the default node if no bookmarks have been added yet
