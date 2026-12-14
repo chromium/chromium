@@ -8,7 +8,6 @@ import android.os.Bundle;
 import android.os.PersistableBundle;
 
 import androidx.annotation.AnyThread;
-import androidx.annotation.UiThread;
 import androidx.annotation.VisibleForTesting;
 
 import org.chromium.base.Log;
@@ -19,7 +18,6 @@ import org.chromium.build.annotations.Nullable;
 import java.security.GeneralSecurityException;
 import java.security.Key;
 import java.security.SecureRandom;
-import java.util.Arrays;
 
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
@@ -104,30 +102,13 @@ public class SessionStateCryptor {
     public void setKeyForTabStateStorage(byte[] key) {
         ThreadUtils.assertOnUiThread();
         assert mTabStateStorageKey == null;
-        mTabStateStorageKey = key.clone();
+        mTabStateStorageKey = key;
     }
 
-    /** Returns a copy of the encryption key for tab state storage. */
+    /** Returns the encryption key for tab state storage. */
     public byte @Nullable [] getKeyForTabStateStorage() {
         ThreadUtils.assertOnUiThread();
-        return mTabStateStorageKey != null ? mTabStateStorageKey.clone() : null;
-    }
-
-    /**
-     * Clears all in-memory encryption keys so subsequent sessions generate fresh keys and no stale
-     * keys are persisted into future Bundles. Must be called on the UI thread.
-     */
-    @UiThread
-    public void clearKeys() {
-        ThreadUtils.assertOnUiThread();
-        // mGcmKey is non-volatile and accessed off the UI thread by getGcmKey() and updateGcmKey().
-        synchronized (mGcmKeyLock) {
-            mGcmKey = null;
-        }
-        if (mTabStateStorageKey != null) {
-            Arrays.fill(mTabStateStorageKey, (byte) 0);
-            mTabStateStorageKey = null;
-        }
+        return mTabStateStorageKey;
     }
 
     /**
@@ -248,15 +229,13 @@ public class SessionStateCryptor {
     /**
      * Restores the encryption key from the given Bundle. Expected to be called when an Activity is
      * being restored after being killed in the background. If the Activity was explicitly killed by
-     * the user, Android gives no Bundle (and therefore no key). Must be called on the UI thread.
+     * the user, Android gives no Bundle (and therefore no key).
      *
      * @param savedInstanceState Bundle containing the Activity's previous state. Null if the user
      *     explicitly killed the Activity.
      * @return True if the GCM key was restored from the Bundle or matched the key already in use.
      */
-    @UiThread
     public boolean restoreFromBundle(@Nullable Bundle savedInstanceState) {
-        ThreadUtils.assertOnUiThread();
         if (savedInstanceState == null) return false;
 
         byte[] wrappedGcmKey = savedInstanceState.getByteArray(BUNDLE_KEY_GCM);
@@ -345,7 +324,7 @@ public class SessionStateCryptor {
     private void saveTabStateStorageKey(Bundle outState) {
         ThreadUtils.assertOnUiThread();
         if (mTabStateStorageKey != null) {
-            outState.putByteArray(BUNDLE_TAB_STATE_STORAGE_KEY, mTabStateStorageKey.clone());
+            outState.putByteArray(BUNDLE_TAB_STATE_STORAGE_KEY, mTabStateStorageKey);
         }
     }
 
@@ -354,7 +333,7 @@ public class SessionStateCryptor {
         byte[] key = savedInstanceState.getByteArray(BUNDLE_TAB_STATE_STORAGE_KEY);
         if (key != null) {
             if (mTabStateStorageKey == null) {
-                mTabStateStorageKey = key.clone();
+                mTabStateStorageKey = key;
             } else if (!constantTimeCompare(mTabStateStorageKey, key)) {
                 Log.e(TAG, "Attempted to restore different tab state storage key.");
             }
