@@ -16851,6 +16851,21 @@
             ]
         }
     ],
+    "PingSso": [
+        {
+            "platforms": [
+                "mac"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "PingSso"
+                    ]
+                }
+            ]
+        }
+    ],
     "PinweaverPasswords": [
         {
             "platforms": [
