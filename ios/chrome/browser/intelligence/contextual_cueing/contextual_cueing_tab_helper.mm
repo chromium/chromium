@@ -77,6 +77,22 @@ namespace {
 
 using private_insights::events::ContextualCueLogEvent;
 
+// Maps an optional `ContextualCueUiType` to the UMA `CueFormFactor`,
+// defaulting to `kAnchoredMessage` when no UI type was assigned (e.g. in tests
+// that set a cue directly).
+CueFormFactor CueFormFactorForUiType(
+    std::optional<ContextualCueUiType> ui_type) {
+  if (!ui_type.has_value()) {
+    return CueFormFactor::kAnchoredMessage;
+  }
+  switch (*ui_type) {
+    case ContextualCueUiType::kMessage:
+      return CueFormFactor::kAnchoredMessage;
+    case ContextualCueUiType::kOmniboxChip:
+      return CueFormFactor::kChip;
+  }
+}
+
 // Returns the Private Insights service of the profile of `web_state`, or null
 // if it has none: `kIOSPrivateInsightsService` is disabled or the profile is
 // off-the-record.
@@ -214,6 +230,7 @@ bool ContextualCueingTabHelper::RecordCueShown() {
   // Each call starts a new presentation, even if FET rejects it below, so a
   // later click is never attributed to an earlier one.
   shown_cue_snapshot_.reset();
+  shown_cue_metrics_state_.reset();
   feature_engagement::Tracker* tracker = GetFeatureEngagementTracker();
   if (tracker && !IsIgnoreContextualCueingThresholdsEnabled()) {
     if (!tracker->ShouldTriggerHelpUI(
@@ -234,6 +251,18 @@ bool ContextualCueingTabHelper::RecordCueShown() {
   }
 
   RecordContextualCueingDecision(ContextualCueingDecision::kSuccess);
+  CueFormFactor form_factor = CueFormFactorForUiType(cue_ui_type_);
+  std::optional<base::TimeDelta> latency;
+  if (!classification_start_time_.is_null()) {
+    latency = base::TimeTicks::Now() - classification_start_time_;
+    classification_start_time_ = base::TimeTicks();
+  }
+  shown_cue_metrics_state_ = ShownCueMetricsState{
+      .form_factor = form_factor,
+      .category = active_category_type_,
+  };
+  RecordContextualCueShown(form_factor, active_category_type_, latency);
+
   ContextualCueingCapTrackerService* cap_service = GetCapTrackerService();
   if (cap_service && web_state_) {
     cap_service->RecordCueShown(web_state_->GetLastCommittedURL(),
@@ -244,25 +273,22 @@ bool ContextualCueingTabHelper::RecordCueShown() {
 }
 
 void ContextualCueingTabHelper::RecordCueDismissed() {
-  if (cue_ui_type_ == ContextualCueUiType::kMessage) {
-    ContextualCueingCapTrackerService* cap_service = GetCapTrackerService();
-    if (cap_service && web_state_) {
-      cap_service->RecordCueDismissed(web_state_->GetLastCommittedURL(),
-                                      active_category_type_);
-    }
-  }
+  EndCuePresentationAsDismissed(/*record_interaction=*/true);
+}
 
-  // Only SHOWN and CLICKED are logged to Private Insights on iOS. A dismissal
-  // still ends the presentation, so a later click is not attributed to it.
-  shown_cue_snapshot_.reset();
-  DismissFeatureEngagementPromo();
+void ContextualCueingTabHelper::RecordCueTimedOut() {
+  EndCuePresentationAsDismissed(/*record_interaction=*/false);
 }
 
 void ContextualCueingTabHelper::RecordCueClicked() {
+  std::optional<page_content_annotations::CategoryType> category =
+      shown_cue_metrics_state_.has_value() ? shown_cue_metrics_state_->category
+                                           : active_category_type_;
+  RecordTerminalCueInteraction(ContextualCueingInteraction::kCueClicked);
+
   ContextualCueingCapTrackerService* cap_service = GetCapTrackerService();
   if (cap_service && web_state_) {
-    cap_service->RecordCueClicked(web_state_->GetLastCommittedURL(),
-                                  active_category_type_);
+    cap_service->RecordCueClicked(web_state_->GetLastCommittedURL(), category);
   }
 
   feature_engagement::Tracker* tracker = GetFeatureEngagementTracker();
@@ -412,6 +438,7 @@ void ContextualCueingTabHelper::DidFinishNavigation(
   // legacy "Ask Gemini" chip, which shares the badge type) is not attributed
   // to it.
   shown_cue_snapshot_.reset();
+  shown_cue_metrics_state_.reset();
 
   if (!IsGeminiSuggestionsSettingEnabled()) {
     CancelClassification();
@@ -485,6 +512,7 @@ void ContextualCueingTabHelper::CancelClassification() {
   cancelable_task_tracker_.TryCancelAll();
   log_entry_.reset();
   is_model_execution_in_flight_ = false;
+  classification_start_time_ = base::TimeTicks();
 
   DismissFeatureEngagementPromo();
 
@@ -559,6 +587,9 @@ void ContextualCueingTabHelper::StartClassification() {
     RecordContextualCueingDecision(page_decision);
     return;
   }
+
+  classification_start_time_ =
+      web_state_->IsVisible() ? base::TimeTicks::Now() : base::TimeTicks();
 
   PageClassificationMode mode = IsIgnoreContextualCueingThresholdsEnabled()
                                     ? PageClassificationMode::kOnDeviceOnly
@@ -937,16 +968,26 @@ void ContextualCueingTabHelper::NotifyContextualCueReceived(
   if (cue_.has_value() && web_state_ && web_state_->IsVisible()) {
     PresentContextualCue();
   }
+  // Clear the classification timestamp whether or not presentation succeeded so
+  // background tab dwell time or deferred retries are never attributed to
+  // end-to-end cue latency.
+  classification_start_time_ = base::TimeTicks();
 }
 
 void ContextualCueingTabHelper::InvalidateCue() {
   active_category_type_.reset();
   has_presented_cue_ = false;
+  classification_start_time_ = base::TimeTicks();
   cue_request_background_tabs_.clear();
   DismissFeatureEngagementPromo();
   if (!cue_.has_value()) {
     return;
   }
+  // Reset the cue before removing its UI: the removal can synchronously call
+  // back into `RecordCueDismissed()`, which must not record a dismissal for a
+  // cue that the user did not dismiss.
+  cue_.reset();
+  cue_ui_type_.reset();
   if (web_state_) {
     ContextualCueInfobarDelegate::Remove(web_state_);
   }
@@ -954,8 +995,6 @@ void ContextualCueingTabHelper::InvalidateCue() {
     [location_bar_badge_handler_
         hideBadgeForType:LocationBarBadgeType::kGeminiContextualCueChip];
   }
-  cue_.reset();
-  cue_ui_type_.reset();
   for (Observer& observer : observers_) {
     observer.OnContextualCueInvalidated(this);
   }
@@ -1097,6 +1136,7 @@ void ContextualCueingTabHelper::OnSuggestionsPreferenceChanged() {
     // or chip, so no click can follow for it. Ending its presentation also
     // keeps a later click from being logged after the user opted out.
     shown_cue_snapshot_.reset();
+    shown_cue_metrics_state_.reset();
     CancelClassification();
     categories_.reset();
     page_classification_result_.reset();
@@ -1160,6 +1200,45 @@ void ContextualCueingTabHelper::LogCueClickedToPrivateInsights() {
     return;
   }
   LogToPrivateInsights(web_state_, ContextualCueLogEvent::CLICKED, *snapshot);
+}
+
+void ContextualCueingTabHelper::EndCuePresentationAsDismissed(
+    bool record_interaction) {
+  // Tearing down the UI of a cue that was invalidated programmatically (e.g.
+  // Gemini opened from another entry point, or the tab was hidden) can still
+  // notify this method. `InvalidateCue()` resets `cue_` before removing the UI
+  // so that those notifications are not recorded as a dismissal.
+  if (cue_.has_value() && shown_cue_metrics_state_.has_value()) {
+    ShownCueMetricsState state = *shown_cue_metrics_state_;
+    if (state.form_factor == CueFormFactor::kAnchoredMessage) {
+      ContextualCueingCapTrackerService* cap_service = GetCapTrackerService();
+      if (cap_service && web_state_) {
+        cap_service->RecordCueDismissed(web_state_->GetLastCommittedURL(),
+                                        state.category);
+      }
+    }
+    if (record_interaction) {
+      RecordTerminalCueInteraction(ContextualCueingInteraction::kCueDismissed);
+    } else {
+      shown_cue_metrics_state_.reset();
+    }
+  }
+
+  // Only SHOWN and CLICKED are logged to Private Insights on iOS. A dismissal
+  // still ends the presentation, so a later click is not attributed to it.
+  shown_cue_snapshot_.reset();
+  DismissFeatureEngagementPromo();
+}
+
+void ContextualCueingTabHelper::RecordTerminalCueInteraction(
+    ContextualCueingInteraction interaction) {
+  if (!shown_cue_metrics_state_.has_value()) {
+    return;
+  }
+  ShownCueMetricsState state =
+      *std::exchange(shown_cue_metrics_state_, std::nullopt);
+  RecordContextualCueInteraction(interaction, state.form_factor,
+                                 state.category);
 }
 
 }  // namespace contextual_cueing
