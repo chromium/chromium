@@ -22,11 +22,11 @@ import org.chromium.chrome.browser.ActivityTabProvider.ActivityTabTabObserver;
 import org.chromium.chrome.browser.bookmarks.BookmarkManagerOpener;
 import org.chromium.chrome.browser.bookmarks.BookmarkModel;
 import org.chromium.chrome.browser.bookmarks.BookmarkUiState;
+import org.chromium.chrome.browser.bookmarks.BookmarkUtils;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.components.bookmarks.BookmarkId;
-import org.chromium.components.bookmarks.BookmarkType;
 import org.chromium.components.browser_ui.widget.gesture.BackPressHandler;
 import org.chromium.content_public.browser.WebContents;
 
@@ -42,6 +42,7 @@ public class ReadingListBackPressHandler implements BackPressHandler, Destroyabl
     private final Activity mActivity;
     private final ActivityTabProvider mActivityTabProvider;
     private final ActivityTabTabObserver mActivityTabTabObserver;
+    private final NullableObservableSupplier<BookmarkModel> mBookmarkModelSupplier;
     private final MonotonicObservableSupplier<BookmarkManagerOpener> mBookmarkManagerOpenerSupplier;
 
     private @Nullable BookmarkId mLastUsedParent;
@@ -61,6 +62,7 @@ public class ReadingListBackPressHandler implements BackPressHandler, Destroyabl
             MonotonicObservableSupplier<BookmarkManagerOpener> bookmarkManagerOpenerSupplier) {
         mActivity = activity;
         mActivityTabProvider = activityTabProvider;
+        mBookmarkModelSupplier = bookmarkModelSupplier;
         mActivityTabTabObserver =
                 new ActivityTabTabObserver(mActivityTabProvider, true) {
                     @Override
@@ -104,9 +106,11 @@ public class ReadingListBackPressHandler implements BackPressHandler, Destroyabl
             return BackPressResult.FAILURE;
         }
         int result = shouldInterceptBackPress() ? BackPressResult.SUCCESS : BackPressResult.FAILURE;
-        // If the last used parent failed to load somehow, default to the local reading list.
+        // If the last used parent failed to load somehow, fall back to the default Reading List
+        // folder (or the local Reading List folder ID if the model is unavailable).
         if (mLastUsedParent == null) {
-            mLastUsedParent = new BookmarkId(/* id= */ 0, BookmarkType.READING_LIST);
+            mLastUsedParent =
+                    BookmarkUtils.getDefaultReadingListFolder(mBookmarkModelSupplier.get());
         }
         assumeNonNull(mBookmarkManagerOpenerSupplier.get())
                 .showBookmarkManager(mActivity, tab, tab.getProfile(), mLastUsedParent);

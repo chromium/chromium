@@ -118,7 +118,6 @@ import org.chromium.chrome.browser.back_press.BackPressManager;
 import org.chromium.chrome.browser.back_press.MinimizeAppAndCloseTabBackPressHandler;
 import org.chromium.chrome.browser.back_press.MinimizeAppAndCloseTabBackPressHandler.MinimizeAppAndCloseTabType;
 import org.chromium.chrome.browser.bookmarks.BookmarkManagerOpenerImpl;
-import org.chromium.chrome.browser.bookmarks.BookmarkModel;
 import org.chromium.chrome.browser.bookmarks.BookmarkOpenerImpl;
 import org.chromium.chrome.browser.bookmarks.BookmarkPane;
 import org.chromium.chrome.browser.bookmarks.BookmarkUtils;
@@ -4826,11 +4825,9 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
             assumeNonNull(getCompositorViewHolderSupplier().get())
                     .hideKeyboard(
                             () -> {
-                                BookmarkModel bookmarkModel = mBookmarkModelSupplier.get();
                                 BookmarkId folderId =
-                                        bookmarkModel != null
-                                                ? bookmarkModel.getDefaultReadingListFolder()
-                                                : null;
+                                        BookmarkUtils.getDefaultReadingListFolder(
+                                                mBookmarkModelSupplier.get());
                                 var bookmarkManagerOpener =
                                         assumeNonNull(mBookmarkManagerOpenerSupplier.get());
                                 var profile = assertNonNull(getCurrentTabModel().getProfile());

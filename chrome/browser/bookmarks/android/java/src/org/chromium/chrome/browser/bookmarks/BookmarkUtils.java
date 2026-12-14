@@ -968,6 +968,19 @@ public class BookmarkUtils {
     }
 
     /**
+     * Returns {@link BookmarkModel#getDefaultReadingListFolder()} when {@code bookmarkModel} is
+     * available and loaded, falling back to the local Reading List folder ID ({@code id = 0})
+     * otherwise.
+     */
+    public static BookmarkId getDefaultReadingListFolder(@Nullable BookmarkModel bookmarkModel) {
+        BookmarkId folderId =
+                bookmarkModel != null && bookmarkModel.isBookmarkModelLoaded()
+                        ? bookmarkModel.getDefaultReadingListFolder()
+                        : null;
+        return folderId != null ? folderId : new BookmarkId(/* id= */ 0, BookmarkType.READING_LIST);
+    }
+
+    /**
      * Gets the full list of top-level desktop BookmarkIds. This combines all account desktop
      * bookmarks followed by the local desktop bookmarks, as both should be surfaced together in
      * desktop-aligned UI surfaces.

@@ -14,6 +14,7 @@ import android.view.KeyEvent;
 import android.view.ViewGroup;
 
 import androidx.annotation.ColorInt;
+import androidx.annotation.VisibleForTesting;
 
 import org.chromium.base.IntentUtils;
 import org.chromium.base.ServiceLoaderUtil;
@@ -56,10 +57,10 @@ import org.chromium.ui.modaldialog.ModalDialogManager.ModalDialogType;
 import org.chromium.ui.util.ColorUtils;
 
 /**
- * The activity that displays the bookmark UI on the phone. It keeps a {@link
- * BookmarkManagerCoordinator} inside of it and creates a snackbar manager. This activity should
- * only be shown on phones; on tablet the bookmark UI is shown inside of a tab (see {@link
- * BookmarkPage}).
+ * The activity that displays the native bookmark UI on the phone, and serves as the native Reading
+ * List fallback on tablets when WebUI Bookmarks is enabled. It keeps a {@link
+ * BookmarkManagerCoordinator} inside of it and creates a snackbar manager. On tablets without WebUI
+ * Bookmarks, the native bookmark UI is shown inside of a tab (see {@link BookmarkPage}).
  */
 @NullMarked
 public class BookmarkActivity extends SnackbarActivity {
@@ -83,7 +84,7 @@ public class BookmarkActivity extends SnackbarActivity {
         setContentView(R.layout.bookmark_activity);
         mIsTabletDisplay = BookmarkUtils.isCurrentDisplayTabletWidth(this);
         mIsIncognito = profile.isOffTheRecord();
-        mPendingSwapToTab = mIsTabletDisplay && BookmarkUtils.isDesktopBookmarksLayoutEnabled();
+        mPendingSwapToTab = shouldSwapToTab(mIsTabletDisplay);
 
         @Nullable ComponentName parentComponent =
                 IntentUtils.safeGetParcelableExtra(
@@ -185,8 +186,23 @@ public class BookmarkActivity extends SnackbarActivity {
         boolean isTabletDisplay = BookmarkUtils.isCurrentDisplayTabletWidth(this);
         if (isTabletDisplay == mIsTabletDisplay) return;
         mIsTabletDisplay = isTabletDisplay;
-        mPendingSwapToTab = isTabletDisplay && BookmarkUtils.isDesktopBookmarksLayoutEnabled();
+        mPendingSwapToTab = shouldSwapToTab(isTabletDisplay);
         maybeSwapToTab();
+    }
+
+    // TODO(crbug.com/573205576): Confirm tablet/desktop Reading List presentation and
+    // up-navigation behavior with UX before launch.
+    /**
+     * Returns whether {@link BookmarkActivity} should swap itself into a tab for the current
+     * display width. When WebUI Bookmarks is enabled, {@link BookmarkActivity} is only used as a
+     * native fallback for Reading List, so do not swap to a tab since {@code NativePage} disables
+     * native {@link BookmarkPage} tabs.
+     */
+    @VisibleForTesting
+    public static boolean shouldSwapToTab(boolean isTabletDisplay) {
+        return isTabletDisplay
+                && BookmarkUtils.isDesktopBookmarksLayoutEnabled()
+                && !BookmarkManagerOpenerImpl.isWebUiBookmarksEnabled();
     }
 
     @Override

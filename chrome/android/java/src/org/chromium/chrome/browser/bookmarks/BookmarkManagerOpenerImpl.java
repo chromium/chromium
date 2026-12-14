@@ -14,14 +14,17 @@ import android.net.Uri;
 import android.text.TextUtils;
 
 import org.chromium.base.ContextUtils;
+import org.chromium.base.ResettersForTesting;
 import org.chromium.base.ServiceLoaderUtil;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.metrics.RecordUserAction;
+import org.chromium.build.annotations.Contract;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.app.bookmarks.BookmarkActivity;
 import org.chromium.chrome.browser.app.bookmarks.BookmarkEditActivity;
 import org.chromium.chrome.browser.app.bookmarks.BookmarkFolderPickerActivity;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -35,15 +38,31 @@ import org.chromium.chrome.browser.tabmodel.AsyncTabLauncherFactory;
 import org.chromium.chrome.browser.url_constants.UrlConstantResolver;
 import org.chromium.chrome.browser.url_constants.UrlConstantResolverFactory;
 import org.chromium.components.bookmarks.BookmarkId;
+import org.chromium.components.bookmarks.BookmarkType;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.ui.base.DeviceFormFactor;
+import org.chromium.ui.webui.WebUiBuildflags;
 
 @NullMarked
 public class BookmarkManagerOpenerImpl implements BookmarkManagerOpener {
 
+    private static @Nullable Boolean sWebUiBookmarksBuildEnabledForTesting;
+
     // TODO(crbug.com/): Figure out what dependencies can be injected here.
     public BookmarkManagerOpenerImpl() {}
+
+    // TODO(crbug.com/573205576): Align Java CachedFlag evaluation here and in NativePage with live
+    // C++ FeatureList checks in HandleBookmarksURL() before Finch rollout, and consider sharing a
+    // single Java helper with NativePage.
+    /** Returns whether WebUI Bookmarks is enabled in both build configuration and feature flags. */
+    public static boolean isWebUiBookmarksEnabled() {
+        boolean buildEnabled =
+                sWebUiBookmarksBuildEnabledForTesting != null
+                        ? sWebUiBookmarksBuildEnabledForTesting
+                        : WebUiBuildflags.ENABLE_WEBUI_BOOKMARKS;
+        return buildEnabled && ChromeFeatureList.sUseWebUiBookmarksAndroid.isEnabled();
+    }
 
     @Override
     public void showBookmarkManager(
@@ -51,22 +70,37 @@ public class BookmarkManagerOpenerImpl implements BookmarkManagerOpener {
         ThreadUtils.assertOnUiThread();
         String url = getFirstUrlToLoad(folderId, profile);
 
-        if (!TextUtils.isEmpty(
-                UserPrefs.get(profile.getOriginalProfile())
-                        .getString(Pref.BOOKMARKS_LAST_USED_URL))) {
+        boolean useWebUi = isWebUiBookmarksEnabled();
+        boolean isReadingList = isReadingListFolder(folderId);
+        // Only record the native session-reopen action on the native UI path, since WebUI neither
+        // reads nor writes `Pref.BOOKMARKS_LAST_USED_URL`.
+        if ((!useWebUi || isReadingList)
+                && !TextUtils.isEmpty(
+                        UserPrefs.get(profile.getOriginalProfile())
+                                .getString(Pref.BOOKMARKS_LAST_USED_URL))) {
             RecordUserAction.record("MobileBookmarkManagerReopenBookmarksInSameSession");
         }
 
         int parentTabId = tab == null ? Tab.INVALID_TAB_ID : tab.getId();
-        if (DeviceFormFactor.isNonMultiDisplayContextOnTablet(activity)) {
-            showBookmarkManagerOnTablet(
+        // Reading List is only hosted in the native Android UI. When WebUI Bookmarks is enabled,
+        // open Reading List in BookmarkActivity even on tablets because NativePage no longer
+        // handles chrome-native://bookmarks/ tabs.
+        boolean openInTab =
+                useWebUi
+                        ? !isReadingList
+                        : DeviceFormFactor.isNonMultiDisplayContextOnTablet(activity);
+        if (openInTab) {
+            // TODO(crbug.com/573205576): Consider switching to an existing `chrome://bookmarks`
+            // tab (matching desktop's singleton-tab behavior) instead of always creating a new
+            // tab, especially on phones where repeated opens can accumulate tabs.
+            showBookmarkManagerInNewTab(
                     activity,
                     parentTabId,
                     /* parentComponent= */ activity == null ? null : activity.getComponentName(),
                     url,
                     profile.isOffTheRecord());
         } else {
-            showBookmarkManagerOnPhone(activity, url, profile, parentTabId);
+            showBookmarkManagerInActivity(activity, url, profile, parentTabId);
         }
     }
 
@@ -84,7 +118,7 @@ public class BookmarkManagerOpenerImpl implements BookmarkManagerOpener {
             Profile profile,
             @TabId int parentTabId,
             @Nullable ComponentName parentComponent) {
-        showBookmarkManagerOnTablet(
+        showBookmarkManagerInNewTab(
                 activity,
                 parentTabId,
                 parentComponent,
@@ -139,7 +173,17 @@ public class BookmarkManagerOpenerImpl implements BookmarkManagerOpener {
         return TextUtils.isEmpty(url) ? resolver.getBookmarksPageUrl() : url;
     }
 
-    private void showBookmarkManagerOnPhone(
+    @Contract("null -> false")
+    private static boolean isReadingListFolder(@Nullable BookmarkId folderId) {
+        return folderId != null && folderId.getType() == BookmarkType.READING_LIST;
+    }
+
+    private static boolean isBookmarksPageOverriddenByExtension(Profile profile) {
+        return ChromeFeatureList.sChromeNativeUrlOverriding.isEnabled()
+                && isBookmarksPageOverridden(profile.isOffTheRecord());
+    }
+
+    private void showBookmarkManagerInActivity(
             Activity activity, String url, Profile profile, int parentTabId) {
         Intent intent =
                 new Intent(
@@ -161,13 +205,13 @@ public class BookmarkManagerOpenerImpl implements BookmarkManagerOpener {
         }
     }
 
-    private void showBookmarkManagerOnTablet(
+    private void showBookmarkManagerInNewTab(
             Activity activity,
             @TabId int parentTabId,
             @Nullable ComponentName parentComponent,
             String url,
             boolean incognito) {
-        // Bookmarks show up as a tab on tablets.
+        // Bookmarks show up as a tab on tablets and when WebUI Bookmarks is enabled on phones.
         LoadUrlParams loadUrlParams = new LoadUrlParams(url);
         AsyncTabCreationParams params =
                 parentComponent != null
@@ -184,8 +228,24 @@ public class BookmarkManagerOpenerImpl implements BookmarkManagerOpener {
     private String getFirstUrlToLoad(@Nullable BookmarkId folderId, Profile profile) {
         String url;
         UrlConstantResolver resolver = UrlConstantResolverFactory.getForProfile(profile);
-        if (isBookmarksPageOverridden(profile.isIncognitoBranded())) {
+        boolean useWebUi = isWebUiBookmarksEnabled();
+        if (useWebUi && isReadingListFolder(folderId)) {
+            // Reading List is hosted in the native Android UI when WebUI Bookmarks is enabled.
+            url = BookmarkUiState.createFolderUrl(folderId).toString();
+        } else if (isBookmarksPageOverriddenByExtension(profile)) {
             url = resolver.getBookmarksPageUrl();
+        } else if (useWebUi) {
+            // Match desktop `chrome://bookmarks` by opening the default folder instead of reading
+            // the native-only `BOOKMARKS_LAST_USED_URL` pref (which WebUI never updates).
+            // `chrome://bookmarks/?id=<numeric id>` resolves legacy `BookmarkModel` node IDs.
+            url =
+                    folderId != null
+                                    && folderId.getType() == BookmarkType.NORMAL
+                                    && folderId.getId() > 0
+                            ? UrlConstantResolver.getOriginalBookmarksUrl()
+                                    + "?id="
+                                    + folderId.getId()
+                            : UrlConstantResolver.getOriginalBookmarksUrl();
         } else if (folderId == null) {
             // Load most recently visited bookmark folder.
             url = getLastUsedUrl(profile);
@@ -202,5 +262,10 @@ public class BookmarkManagerOpenerImpl implements BookmarkManagerOpener {
         intent.putExtra(BookmarkEditActivity.INTENT_BOOKMARK_ID, bookmarkId.toString());
         ProfileTokenUtils.addProfileToIntent(profile, intent);
         return intent;
+    }
+
+    static void setWebUiBookmarksBuildEnabledForTesting(boolean enabled) {
+        sWebUiBookmarksBuildEnabledForTesting = enabled;
+        ResettersForTesting.register(() -> sWebUiBookmarksBuildEnabledForTesting = null);
     }
 }

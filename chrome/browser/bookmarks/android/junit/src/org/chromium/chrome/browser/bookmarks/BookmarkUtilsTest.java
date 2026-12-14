@@ -131,6 +131,7 @@ public class BookmarkUtilsTest {
     @Mock private BookmarkManagerOpener mBookmarkManagerOpener;
     @Mock private PriceDropNotificationManager mPriceDropNotificationManager;
     @Mock private BookmarkModel mTabBookmarkModel;
+    @Mock private BookmarkModel mMockBookmarkModel;
     @Mock private PriceTrackingUtils.Natives mPriceTrackingUtilsJni;
 
     private Activity mActivity;
@@ -1041,6 +1042,25 @@ public class BookmarkUtilsTest {
 
         // invalid url
         assertFalse(BookmarkUtils.isReadingListSupported(JUnitTestGURLs.INVALID_URL));
+    }
+
+    @Test
+    public void testGetDefaultReadingListFolder() {
+        BookmarkId localFallback = new BookmarkId(/* id= */ 0, BookmarkType.READING_LIST);
+        assertEquals(localFallback, BookmarkUtils.getDefaultReadingListFolder(null));
+
+        when(mMockBookmarkModel.isBookmarkModelLoaded()).thenReturn(false);
+        assertEquals(localFallback, BookmarkUtils.getDefaultReadingListFolder(mMockBookmarkModel));
+        verify(mMockBookmarkModel, never()).getDefaultReadingListFolder();
+
+        when(mMockBookmarkModel.isBookmarkModelLoaded()).thenReturn(true);
+        when(mMockBookmarkModel.getDefaultReadingListFolder()).thenReturn(null);
+        assertEquals(localFallback, BookmarkUtils.getDefaultReadingListFolder(mMockBookmarkModel));
+        verify(mMockBookmarkModel).getDefaultReadingListFolder();
+
+        assertEquals(
+                mBookmarkModel.getDefaultReadingListFolder(),
+                BookmarkUtils.getDefaultReadingListFolder(mBookmarkModel));
     }
 
     @Test

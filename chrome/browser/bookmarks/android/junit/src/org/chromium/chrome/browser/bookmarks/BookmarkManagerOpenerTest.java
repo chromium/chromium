@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.bookmarks;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.AdditionalMatchers.aryEq;
@@ -35,12 +36,15 @@ import org.robolectric.annotation.Config;
 
 import org.chromium.base.ServiceLoaderUtil;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.Features.DisableFeatures;
+import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.browser.IntentRecordingActivity;
 import org.chromium.chrome.browser.app.bookmarks.BookmarkActivity;
 import org.chromium.chrome.browser.app.bookmarks.BookmarkEditActivity;
 import org.chromium.chrome.browser.app.bookmarks.BookmarkFolderPickerActivity;
 import org.chromium.chrome.browser.app.tabmodel.AsyncTabParamsManagerSingleton;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileResolver;
@@ -51,6 +55,8 @@ import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tabmodel.AsyncTabCreationParams;
 import org.chromium.chrome.browser.tabmodel.AsyncTabLauncher;
 import org.chromium.chrome.browser.tabmodel.AsyncTabLauncherFactory;
+import org.chromium.chrome.browser.url_constants.ExtensionsUrlOverrideRegistry;
+import org.chromium.chrome.browser.url_constants.UrlConstantResolver;
 import org.chromium.components.bookmarks.BookmarkId;
 import org.chromium.components.bookmarks.BookmarkType;
 import org.chromium.components.prefs.PrefService;
@@ -96,6 +102,7 @@ public class BookmarkManagerOpenerTest {
     @After
     public void tearDown() {
         AsyncTabParamsManagerSingleton.getInstance().getAsyncTabParams().clear();
+        ExtensionsUrlOverrideRegistry.resetRegistry();
     }
 
     /** Asserts that {@code intent} carries the token for {@link #mProfile}. */
@@ -242,6 +249,336 @@ public class BookmarkManagerOpenerTest {
         assertEquals(
                 BookmarkFolderPickerActivity.class.getName(), intent.getComponent().getClassName());
         assertIntentHasProfileToken(intent);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.USE_WEB_UI_BOOKMARKS_ANDROID)
+    public void testShowBookmarkManager_webUiEnabled_opensInTabOnPhone() {
+        BookmarkManagerOpenerImpl.setWebUiBookmarksBuildEnabledForTesting(true);
+        doReturn(7).when(mCurrentTab).getId();
+        IntentRecordingActivity activity = buildIntentRecordingActivity();
+
+        mBookmarkManagerOpener.showBookmarkManager(
+                activity, mCurrentTab, mProfile, /* folderId= */ null);
+
+        Intent intent = getActivityStartedIntent(activity);
+        assertEquals(activity.getComponentName(), intent.getComponent());
+        assertEquals(
+                7, intent.getIntExtra(BrowserIntentUtils.EXTRA_PARENT_TAB_ID, Tab.INVALID_TAB_ID));
+        assertEquals(UrlConstantResolver.getOriginalBookmarksUrl(), intent.getDataString());
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.USE_WEB_UI_BOOKMARKS_ANDROID)
+    public void testShowBookmarkManager_webUiFeatureDisabled_staysNativeOnPhone() {
+        BookmarkManagerOpenerImpl.setWebUiBookmarksBuildEnabledForTesting(true);
+
+        mBookmarkManagerOpener.showBookmarkManager(
+                mActivity, mCurrentTab, mProfile, /* folderId= */ null);
+
+        Intent intent = shadowOf(mActivity).getNextStartedActivity();
+        assertNotNull(intent);
+        assertNotNull(intent.getComponent());
+        assertEquals(BookmarkActivity.class.getName(), intent.getComponent().getClassName());
+        assertEquals(UrlConstantResolver.getOriginalNativeBookmarksUrl(), intent.getDataString());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.USE_WEB_UI_BOOKMARKS_ANDROID)
+    public void testShowBookmarkManager_webUiBuildDisabled_staysNativeOnPhone() {
+        BookmarkManagerOpenerImpl.setWebUiBookmarksBuildEnabledForTesting(false);
+
+        mBookmarkManagerOpener.showBookmarkManager(
+                mActivity, mCurrentTab, mProfile, /* folderId= */ null);
+
+        Intent intent = shadowOf(mActivity).getNextStartedActivity();
+        assertNotNull(intent);
+        assertNotNull(intent.getComponent());
+        assertEquals(BookmarkActivity.class.getName(), intent.getComponent().getClassName());
+        assertEquals(UrlConstantResolver.getOriginalNativeBookmarksUrl(), intent.getDataString());
+    }
+
+    @Test
+    @Config(qualifiers = "sw600dp")
+    @EnableFeatures(ChromeFeatureList.USE_WEB_UI_BOOKMARKS_ANDROID)
+    public void testShowBookmarkManager_webUiEnabled_opensInTabOnTabletAndIncognito() {
+        BookmarkManagerOpenerImpl.setWebUiBookmarksBuildEnabledForTesting(true);
+        doReturn(true).when(mProfile).isOffTheRecord();
+        doReturn(11).when(mCurrentTab).getId();
+        IntentRecordingActivity activity = buildIntentRecordingActivity();
+
+        mBookmarkManagerOpener.showBookmarkManager(
+                activity, mCurrentTab, mProfile, /* folderId= */ null);
+
+        Intent intent = getActivityStartedIntent(activity);
+        assertEquals(activity.getComponentName(), intent.getComponent());
+        assertEquals(
+                11, intent.getIntExtra(BrowserIntentUtils.EXTRA_PARENT_TAB_ID, Tab.INVALID_TAB_ID));
+        assertTrue(
+                intent.getBooleanExtra(
+                        BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB,
+                        /* defaultValue= */ false));
+        assertEquals(UrlConstantResolver.getOriginalBookmarksUrl(), intent.getDataString());
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.ANDROID_DESKTOP_BOOKMARK_LAYOUT,
+        ChromeFeatureList.USE_WEB_UI_BOOKMARKS_ANDROID
+    })
+    public void testBookmarkActivityShouldSwapToTab_skippedWhenWebUiEnabled() {
+        BookmarkManagerOpenerImpl.setWebUiBookmarksBuildEnabledForTesting(true);
+        assertFalse(BookmarkActivity.shouldSwapToTab(/* isTabletDisplay= */ true));
+
+        BookmarkManagerOpenerImpl.setWebUiBookmarksBuildEnabledForTesting(false);
+        assertTrue(BookmarkActivity.shouldSwapToTab(/* isTabletDisplay= */ true));
+        assertFalse(BookmarkActivity.shouldSwapToTab(/* isTabletDisplay= */ false));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.USE_WEB_UI_BOOKMARKS_ANDROID)
+    public void testShowBookmarkManager_webUiEnabled_readingListOpensNativeActivity() {
+        BookmarkManagerOpenerImpl.setWebUiBookmarksBuildEnabledForTesting(true);
+        BookmarkId readingListId = new BookmarkId(/* id= */ 0, BookmarkType.READING_LIST);
+
+        mBookmarkManagerOpener.showBookmarkManager(mActivity, mCurrentTab, mProfile, readingListId);
+
+        Intent intent = shadowOf(mActivity).getNextStartedActivity();
+        assertNotNull(intent);
+        assertNotNull(intent.getComponent());
+        assertEquals(BookmarkActivity.class.getName(), intent.getComponent().getClassName());
+        assertEquals("chrome-native://bookmarks/folder/r0", intent.getDataString());
+        assertIntentHasProfileToken(intent);
+    }
+
+    @Test
+    @Config(qualifiers = "sw600dp")
+    @EnableFeatures(ChromeFeatureList.USE_WEB_UI_BOOKMARKS_ANDROID)
+    public void testShowBookmarkManager_webUiEnabled_readingListOnTabletOpensNativeActivity() {
+        BookmarkManagerOpenerImpl.setWebUiBookmarksBuildEnabledForTesting(true);
+        BookmarkId readingListId = new BookmarkId(/* id= */ 0, BookmarkType.READING_LIST);
+
+        mBookmarkManagerOpener.showBookmarkManager(mActivity, mCurrentTab, mProfile, readingListId);
+
+        Intent intent = shadowOf(mActivity).getNextStartedActivity();
+        assertNotNull(intent);
+        assertNotNull(intent.getComponent());
+        assertEquals(BookmarkActivity.class.getName(), intent.getComponent().getClassName());
+        assertEquals("chrome-native://bookmarks/folder/r0", intent.getDataString());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.USE_WEB_UI_BOOKMARKS_ANDROID)
+    public void testShowBookmarkManager_webUiEnabled_ignoresStaleLastUsedUrlAndNativeMetric() {
+        BookmarkManagerOpenerImpl.setWebUiBookmarksBuildEnabledForTesting(true);
+        UserActionTester userActionTester = new UserActionTester();
+
+        // Stale native folder pref is ignored so WebUI opens its default folder and does not
+        // record the native reopen metric.
+        BookmarkUtils.setLastUsedUrl(mProfile, "chrome-native://bookmarks/folder/3");
+        IntentRecordingActivity folderActivity = buildIntentRecordingActivity();
+        mBookmarkManagerOpener.showBookmarkManager(
+                folderActivity, mCurrentTab, mProfile, /* folderId= */ null);
+        Intent folderIntent = getActivityStartedIntent(folderActivity);
+        assertEquals(folderActivity.getComponentName(), folderIntent.getComponent());
+        assertEquals(UrlConstantResolver.getOriginalBookmarksUrl(), folderIntent.getDataString());
+
+        BookmarkUtils.setLastUsedUrl(mProfile, "chrome-native://bookmarks/folder/r0");
+        IntentRecordingActivity readingListActivity = buildIntentRecordingActivity();
+        mBookmarkManagerOpener.showBookmarkManager(
+                readingListActivity, mCurrentTab, mProfile, /* folderId= */ null);
+        Intent readingListIntent = getActivityStartedIntent(readingListActivity);
+        assertEquals(readingListActivity.getComponentName(), readingListIntent.getComponent());
+        assertEquals(
+                UrlConstantResolver.getOriginalBookmarksUrl(), readingListIntent.getDataString());
+        assertEquals(
+                0,
+                userActionTester.getActionCount(
+                        "MobileBookmarkManagerReopenBookmarksInSameSession"));
+
+        // Preserved native Reading List pref stays readable for ReadingListBackPressHandler.
+        assertEquals(
+                "chrome-native://bookmarks/folder/r0",
+                mBookmarkManagerOpener.getLastUsedUrl(mProfile));
+
+        // Opening Reading List still routes through the native UI and records the reopen action.
+        mBookmarkManagerOpener.showBookmarkManager(
+                mActivity,
+                mCurrentTab,
+                mProfile,
+                new BookmarkId(/* id= */ 0, BookmarkType.READING_LIST));
+        assertEquals(
+                1,
+                userActionTester.getActionCount(
+                        "MobileBookmarkManagerReopenBookmarksInSameSession"));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.USE_WEB_UI_BOOKMARKS_ANDROID)
+    public void testShowBookmarkManager_webUiEnabled_normalFolderIdAppendsQueryParam() {
+        BookmarkManagerOpenerImpl.setWebUiBookmarksBuildEnabledForTesting(true);
+        IntentRecordingActivity activity = buildIntentRecordingActivity();
+        BookmarkId folderId = new BookmarkId(/* id= */ 42, BookmarkType.NORMAL);
+
+        mBookmarkManagerOpener.showBookmarkManager(activity, mCurrentTab, mProfile, folderId);
+
+        Intent intent = getActivityStartedIntent(activity);
+        assertEquals(activity.getComponentName(), intent.getComponent());
+        assertEquals(
+                UrlConstantResolver.getOriginalBookmarksUrl() + "?id=42", intent.getDataString());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.USE_WEB_UI_BOOKMARKS_ANDROID)
+    public void testShowBookmarkManager_webUiEnabled_nonNormalOrZeroFolderIdFallsBackToRoot() {
+        BookmarkManagerOpenerImpl.setWebUiBookmarksBuildEnabledForTesting(true);
+        IntentRecordingActivity partnerActivity = buildIntentRecordingActivity();
+        mBookmarkManagerOpener.showBookmarkManager(
+                partnerActivity,
+                mCurrentTab,
+                mProfile,
+                new BookmarkId(/* id= */ 42, BookmarkType.PARTNER));
+        assertEquals(
+                UrlConstantResolver.getOriginalBookmarksUrl(),
+                getActivityStartedIntent(partnerActivity).getDataString());
+
+        IntentRecordingActivity rootActivity = buildIntentRecordingActivity();
+        mBookmarkManagerOpener.showBookmarkManager(
+                rootActivity,
+                mCurrentTab,
+                mProfile,
+                new BookmarkId(/* id= */ 0, BookmarkType.NORMAL));
+        assertEquals(
+                UrlConstantResolver.getOriginalBookmarksUrl(),
+                getActivityStartedIntent(rootActivity).getDataString());
+
+        IntentRecordingActivity invalidActivity = buildIntentRecordingActivity();
+        mBookmarkManagerOpener.showBookmarkManager(
+                invalidActivity,
+                mCurrentTab,
+                mProfile,
+                new BookmarkId(BookmarkId.INVALID_ID, BookmarkType.NORMAL));
+        assertEquals(
+                UrlConstantResolver.getOriginalBookmarksUrl(),
+                getActivityStartedIntent(invalidActivity).getDataString());
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.USE_WEB_UI_BOOKMARKS_ANDROID,
+        ChromeFeatureList.CHROME_NATIVE_URL_OVERRIDING
+    })
+    public void testShowBookmarkManager_webUiEnabled_respectsExtensionOverride() {
+        BookmarkManagerOpenerImpl.setWebUiBookmarksBuildEnabledForTesting(true);
+        ExtensionsUrlOverrideRegistry.setBookmarksPageOverrideEnabled(true);
+        IntentRecordingActivity activity = buildIntentRecordingActivity();
+        BookmarkId folderId = new BookmarkId(/* id= */ 42, BookmarkType.NORMAL);
+
+        mBookmarkManagerOpener.showBookmarkManager(activity, mCurrentTab, mProfile, folderId);
+
+        Intent intent = getActivityStartedIntent(activity);
+        assertEquals(activity.getComponentName(), intent.getComponent());
+        assertEquals(UrlConstantResolver.getOriginalBookmarksUrl(), intent.getDataString());
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.USE_WEB_UI_BOOKMARKS_ANDROID,
+        ChromeFeatureList.CHROME_NATIVE_URL_OVERRIDING
+    })
+    public void testShowBookmarkManager_webUiEnabled_readingListPrecedesExtensionOverride() {
+        BookmarkManagerOpenerImpl.setWebUiBookmarksBuildEnabledForTesting(true);
+        ExtensionsUrlOverrideRegistry.setBookmarksPageOverrideEnabled(true);
+        BookmarkId readingListId = new BookmarkId(/* id= */ 0, BookmarkType.READING_LIST);
+
+        mBookmarkManagerOpener.showBookmarkManager(mActivity, mCurrentTab, mProfile, readingListId);
+
+        Intent intent = shadowOf(mActivity).getNextStartedActivity();
+        assertNotNull(intent);
+        assertNotNull(intent.getComponent());
+        assertEquals(BookmarkActivity.class.getName(), intent.getComponent().getClassName());
+        assertEquals("chrome-native://bookmarks/folder/r0", intent.getDataString());
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.USE_WEB_UI_BOOKMARKS_ANDROID,
+        ChromeFeatureList.CHROME_NATIVE_URL_OVERRIDING
+    })
+    public void testShowBookmarkManager_webUiEnabled_incognitoExtensionOverrideUsesOtrFlag() {
+        BookmarkManagerOpenerImpl.setWebUiBookmarksBuildEnabledForTesting(true);
+        doReturn(true).when(mProfile).isOffTheRecord();
+        BookmarkId folderId = new BookmarkId(/* id= */ 42, BookmarkType.NORMAL);
+
+        // Regular override alone does not apply to OTR profiles, so `?id=42` is preserved.
+        ExtensionsUrlOverrideRegistry.setBookmarksPageOverrideEnabled(true);
+        IntentRecordingActivity regularOnlyActivity = buildIntentRecordingActivity();
+        mBookmarkManagerOpener.showBookmarkManager(
+                regularOnlyActivity, mCurrentTab, mProfile, folderId);
+        assertEquals(
+                UrlConstantResolver.getOriginalBookmarksUrl() + "?id=42",
+                getActivityStartedIntent(regularOnlyActivity).getDataString());
+
+        // Incognito override applies to OTR profiles and drops `?id=42`.
+        ExtensionsUrlOverrideRegistry.setIncognitoBookmarksPageOverrideEnabled(true);
+        IntentRecordingActivity incognitoOverrideActivity = buildIntentRecordingActivity();
+        mBookmarkManagerOpener.showBookmarkManager(
+                incognitoOverrideActivity, mCurrentTab, mProfile, folderId);
+        assertEquals(
+                UrlConstantResolver.getOriginalBookmarksUrl(),
+                getActivityStartedIntent(incognitoOverrideActivity).getDataString());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.USE_WEB_UI_BOOKMARKS_ANDROID)
+    @DisableFeatures(ChromeFeatureList.CHROME_NATIVE_URL_OVERRIDING)
+    public void testShowBookmarkManager_overrideFeatureDisabled_preservesFolderId() {
+        BookmarkManagerOpenerImpl.setWebUiBookmarksBuildEnabledForTesting(true);
+        ExtensionsUrlOverrideRegistry.setBookmarksPageOverrideEnabled(true);
+        IntentRecordingActivity activity = buildIntentRecordingActivity();
+        BookmarkId folderId = new BookmarkId(/* id= */ 42, BookmarkType.NORMAL);
+
+        mBookmarkManagerOpener.showBookmarkManager(activity, mCurrentTab, mProfile, folderId);
+
+        Intent intent = getActivityStartedIntent(activity);
+        assertEquals(
+                UrlConstantResolver.getOriginalBookmarksUrl() + "?id=42", intent.getDataString());
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.USE_WEB_UI_BOOKMARKS_ANDROID)
+    @EnableFeatures(ChromeFeatureList.CHROME_NATIVE_URL_OVERRIDING)
+    public void testShowBookmarkManager_webUiDisabled_extensionOverrideWithReadingList() {
+        BookmarkManagerOpenerImpl.setWebUiBookmarksBuildEnabledForTesting(true);
+        ExtensionsUrlOverrideRegistry.setBookmarksPageOverrideEnabled(true);
+        BookmarkId readingListId = new BookmarkId(/* id= */ 0, BookmarkType.READING_LIST);
+
+        mBookmarkManagerOpener.showBookmarkManager(mActivity, mCurrentTab, mProfile, readingListId);
+
+        Intent intent = shadowOf(mActivity).getNextStartedActivity();
+        assertNotNull(intent);
+        assertNotNull(intent.getComponent());
+        assertEquals(BookmarkActivity.class.getName(), intent.getComponent().getClassName());
+        assertEquals(UrlConstantResolver.getOriginalBookmarksUrl(), intent.getDataString());
+    }
+
+    @Test
+    @DisableFeatures({
+        ChromeFeatureList.USE_WEB_UI_BOOKMARKS_ANDROID,
+        ChromeFeatureList.CHROME_NATIVE_URL_OVERRIDING
+    })
+    public void testShowBookmarkManager_webUiDisabled_overrideFeatureDisabled_preservesFolderId() {
+        BookmarkManagerOpenerImpl.setWebUiBookmarksBuildEnabledForTesting(true);
+        ExtensionsUrlOverrideRegistry.setBookmarksPageOverrideEnabled(true);
+        BookmarkId folderId = new BookmarkId(/* id= */ 42, BookmarkType.NORMAL);
+
+        mBookmarkManagerOpener.showBookmarkManager(mActivity, mCurrentTab, mProfile, folderId);
+
+        Intent intent = shadowOf(mActivity).getNextStartedActivity();
+        assertNotNull(intent);
+        assertNotNull(intent.getComponent());
+        assertEquals(BookmarkActivity.class.getName(), intent.getComponent().getClassName());
+        assertEquals("chrome-native://bookmarks/folder/42", intent.getDataString());
     }
 
     private static IntentRecordingActivity buildIntentRecordingActivity() {
