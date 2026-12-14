@@ -71,6 +71,9 @@
 #include "ui/views/controls/image_view.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/layout/box_layout.h"
+#include "ui/views/layout/delegating_layout_manager.h"
+#include "ui/views/layout/layout_types.h"
+#include "ui/views/layout/proposed_layout.h"
 #include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
 #include "ui/views/view_utils.h"
@@ -516,7 +519,8 @@ class RegionSelectAccessView : public views::View {
 BEGIN_METADATA(RegionSelectAccessView)
 END_METADATA
 
-class RegionSelectOverlayView : public views::View {
+class RegionSelectOverlayView : public views::View,
+                                public views::LayoutDelegate {
   METADATA_HEADER(RegionSelectOverlayView, views::View)
 
  public:
@@ -538,10 +542,12 @@ class RegionSelectOverlayView : public views::View {
     GetViewAccessibility().SetName(l10n_util::GetStringUTF16(
         IDS_OMNIBOX_EVERYWHERE_REGION_SELECT_ACCESSIBLE_NAME));
     AddAccelerator(ui::Accelerator(ui::VKEY_ESCAPE, ui::EF_NONE));
+    SetLayoutManager(std::make_unique<views::DelegatingLayoutManager>(this));
 
     toast_chip_ = AddChildView(std::make_unique<InstructionToastChipView>());
     cursor_chip_ = AddChildView(std::make_unique<TeardropCursorChipView>());
     cursor_chip_->SetVisible(false);
+    cursor_chip_->SetProperty(views::kViewIgnoredByLayoutKey, true);
   }
 
   RegionSelectOverlayView(const RegionSelectOverlayView&) = delete;
@@ -614,12 +620,35 @@ class RegionSelectOverlayView : public views::View {
     if (views::Widget* widget = GetWidget(); widget && widget->GetRootView()) {
       widget->GetRootView()->SetMirrored(false);
     }
-    UpdateToastPosition();
   }
 
-  void OnBoundsChanged(const gfx::Rect& previous_bounds) override {
-    views::View::OnBoundsChanged(previous_bounds);
-    UpdateToastPosition();
+  views::ProposedLayout CalculateProposedLayout(
+      const views::SizeBounds& size_bounds) const override {
+    views::ProposedLayout layout;
+    if (!size_bounds.is_fully_bounded()) {
+      return layout;
+    }
+    const gfx::Size host_size(size_bounds.width().value(),
+                              size_bounds.height().value());
+    layout.host_size = host_size;
+    if (toast_chip_) {
+      // On macOS, provide extra top clearance to account for the system menu
+      // bar and MacBook display notches (which occupy up to ~44pt at the top).
+      // On other platforms, y = 0 is clear of system chrome.
+#if BUILDFLAG(IS_MAC)
+      constexpr int kTopMargin = 56;
+#else
+      constexpr int kTopMargin = 28;
+#endif  // BUILDFLAG(IS_MAC)
+      const gfx::Size toast_size = toast_chip_->GetPreferredSize();
+      const int toast_x =
+          std::max(0, (host_size.width() - toast_size.width()) / 2);
+      layout.child_layouts.emplace_back(
+          toast_chip_.get(), toast_chip_->GetVisible(),
+          gfx::Rect(toast_x, kTopMargin, toast_size.width(),
+                    toast_size.height()));
+    }
+    return layout;
   }
 
   void DrawScreenshotImage(gfx::Canvas* canvas) {
@@ -770,25 +799,6 @@ class RegionSelectOverlayView : public views::View {
   }
 
  private:
-  void UpdateToastPosition() {
-    if (!toast_chip_ || width() <= 0 || height() <= 0) {
-      return;
-    }
-    const gfx::Size toast_size = toast_chip_->GetPreferredSize();
-    // On macOS, provide extra top clearance to account for the system menu bar
-    // and MacBook display notches (which occupy up to ~44pt at the top). On
-    // other platforms, y = 0 is clear of system chrome.
-#if BUILDFLAG(IS_MAC)
-    constexpr int kTopMargin = 56;
-#else
-    constexpr int kTopMargin = 28;
-#endif
-    const int toast_x = std::max(0, (width() - toast_size.width()) / 2);
-    const int toast_y = kTopMargin;
-    toast_chip_->SetBounds(toast_x, toast_y, toast_size.width(),
-                           toast_size.height());
-  }
-
   void UpdateCursorChipPosition(const gfx::Point& pos) {
     if (!cursor_chip_) {
       return;
