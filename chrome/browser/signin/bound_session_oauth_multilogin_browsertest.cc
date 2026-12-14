@@ -760,7 +760,7 @@ IN_PROC_BROWSER_TEST_F(BoundSessionOAuthMultiloginSecondaryPartitionTest,
           run_loop.QuitClosure()));
 
   glic::GlicCookieSynchronizer synchronizer(browser()->GetProfile(),
-                                            &identity_manager());
+                                            &identity_manager(), glic_config);
   base::test::TestFuture<bool> copy_future;
   synchronizer.CopyCookiesToWebviewStoragePartition(copy_future.GetCallback());
 

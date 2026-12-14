@@ -20,7 +20,6 @@
 #include "base/metrics/user_metrics.h"
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
-#include "chrome/browser/glic/host/guest_util.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/common/chrome_features.h"
@@ -212,13 +211,6 @@ class GlicCookieSynchronizer::SyncCookiesForDevelopmentTask {
   bool failed_ = false;
   base::WeakPtrFactory<SyncCookiesForDevelopmentTask> weak_ptr_factory_{this};
 };
-
-GlicCookieSynchronizer::GlicCookieSynchronizer(
-    content::BrowserContext* context,
-    signin::IdentityManager* identity_manager)
-    : GlicCookieSynchronizer(context,
-                             identity_manager,
-                             GetGlicStoragePartitionConfig(context)) {}
 
 GlicCookieSynchronizer::GlicCookieSynchronizer(
     content::BrowserContext* context,

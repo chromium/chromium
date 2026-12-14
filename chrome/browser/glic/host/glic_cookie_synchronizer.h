@@ -61,11 +61,6 @@ class GlicCookieSynchronizer
   // underlying multilogin operation hangs.
   static constexpr base::TimeDelta kCookieSyncDefaultTimeout = base::Seconds(7);
 
-  // Create with the default glic storage partition as the target storage
-  // partition.
-  GlicCookieSynchronizer(content::BrowserContext* context,
-                         signin::IdentityManager* identity_manager);
-
   // Create with the provided target storage partition.
   GlicCookieSynchronizer(
       content::BrowserContext* context,
