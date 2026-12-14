@@ -14,7 +14,6 @@ features:
   dynamic_refresh: true
   per_profile: true
 future_on:
-- android
 - fuchsia
 owners:
 - msw@chromium.org
@@ -25,4 +24,5 @@ schema:
 supported_on:
 - chrome.*:111-
 - chrome_os:111-
+- android:161-
 tags: []

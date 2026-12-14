@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <string_view>
+#include <utility>
 
 #include "base/values.h"
 #include "build/build_config.h"
@@ -62,9 +63,7 @@ constexpr char kCheckPermissionScript[] = R"(
 
 struct PolicySet {
   const char* default_setting;
-#if !BUILDFLAG(IS_ANDROID)
   const char* allowed_for_urls_setting;
-#endif  // !BUILDFLAG(IS_ANDROID)
   const char* blocked_for_urls_setting;
 };
 
@@ -223,12 +222,42 @@ IN_PROC_BROWSER_TEST_P(PolicyTestWindowManagement,
                 url, url, ContentSettingsType::WINDOW_MANAGEMENT));
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_P(PolicyTestWindowManagement, AllowedForUrlsSettings) {
   ASSERT_TRUE(embedded_test_server()->Start());
   const GURL url(embedded_test_server()->GetURL("/empty.html"));
   ASSERT_TRUE(NavigateToUrl(url, this));
   auto* tab = chrome_test_utils::GetActiveWebContents(this);
+  auto eval_no_gesture = [tab](const char* script) {
+    return EvalJs(tab, script, content::EXECUTE_SCRIPT_NO_USER_GESTURE);
+  };
+
+  HostContentSettingsMap* host_content_settings_map =
+      HostContentSettingsMapFactory::GetForProfile(
+          chrome_test_utils::GetProfile(this));
+  auto expect_url_setting = [&](ContentSetting expected_setting,
+                                content_settings::SettingSource expected_source,
+                                std::string_view expected_permission,
+                                std::string_view expected_screens_result) {
+    content_settings::SettingInfo info;
+    EXPECT_EQ(expected_setting,
+              host_content_settings_map->GetContentSetting(
+                  url, url, ContentSettingsType::WINDOW_MANAGEMENT, &info));
+    EXPECT_EQ(expected_source, info.source);
+    EXPECT_EQ(expected_permission, eval_no_gesture(kCheckPermissionScript));
+    EXPECT_EQ(expected_screens_result, eval_no_gesture(kGetScreensScript));
+  };
+
+  EXPECT_EQ(CONTENT_SETTING_ASK,
+            host_content_settings_map->GetDefaultContentSetting(
+                ContentSettingsType::WINDOW_MANAGEMENT, nullptr));
+  expect_url_setting(CONTENT_SETTING_ASK,
+                     content_settings::SettingSource::kUser, "prompt", "error");
+
+  // Verify the policy overrides an existing user-level block (dirty profile).
+  host_content_settings_map->SetContentSettingDefaultScope(
+      url, url, ContentSettingsType::WINDOW_MANAGEMENT, CONTENT_SETTING_BLOCK);
+  expect_url_setting(CONTENT_SETTING_BLOCK,
+                     content_settings::SettingSource::kUser, "denied", "error");
 
   PolicyMap policies;
   base::ListValue list;
@@ -237,19 +266,30 @@ IN_PROC_BROWSER_TEST_P(PolicyTestWindowManagement, AllowedForUrlsSettings) {
             base::Value(std::move(list)));
   UpdateProviderPolicy(policies);
 
-  HostContentSettingsMap* host_content_settings_map =
-      HostContentSettingsMapFactory::GetForProfile(
-          chrome_test_utils::GetProfile(this));
   EXPECT_EQ(CONTENT_SETTING_ASK,
             host_content_settings_map->GetDefaultContentSetting(
                 ContentSettingsType::WINDOW_MANAGEMENT, nullptr));
-  EXPECT_EQ(CONTENT_SETTING_ALLOW,
-            host_content_settings_map->GetContentSetting(
-                url, url, ContentSettingsType::WINDOW_MANAGEMENT));
-  EXPECT_EQ("granted", EvalJs(tab, kCheckPermissionScript));
-  EXPECT_EQ("granted", EvalJs(tab, kGetScreensScript));
+  EXPECT_EQ(false, eval_no_gesture("navigator.userActivation.isActive"));
+  expect_url_setting(CONTENT_SETTING_ALLOW,
+                     content_settings::SettingSource::kPolicy, "granted",
+                     "granted");
+
+  // Clearing the policy dynamically restores the underlying user block.
+  UpdateProviderPolicy(PolicyMap());
+  EXPECT_EQ(CONTENT_SETTING_ASK,
+            host_content_settings_map->GetDefaultContentSetting(
+                ContentSettingsType::WINDOW_MANAGEMENT, nullptr));
+  expect_url_setting(CONTENT_SETTING_BLOCK,
+                     content_settings::SettingSource::kUser, "denied", "error");
+
+  // Same-URL overlap with the block policy fails closed to block.
+  SetPolicy(&policies, PolicySet().blocked_for_urls_setting,
+            base::Value(base::ListValue().Append(url.spec())));
+  UpdateProviderPolicy(policies);
+  expect_url_setting(CONTENT_SETTING_BLOCK,
+                     content_settings::SettingSource::kPolicy, "denied",
+                     "error");
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 IN_PROC_BROWSER_TEST_P(PolicyTestWindowManagement, BlockedForUrlsSettings) {
   ASSERT_TRUE(embedded_test_server()->Start());
@@ -328,14 +368,10 @@ INSTANTIATE_TEST_SUITE_P(All,
                              PolicySet{key::kDefaultWindowPlacementSetting,
                                        key::kWindowPlacementAllowedForUrls,
                                        key::kWindowPlacementBlockedForUrls},
+#endif  // !BUILDFLAG(IS_ANDROID)
                              PolicySet{key::kDefaultWindowManagementSetting,
                                        key::kWindowManagementAllowedForUrls,
-                                       key::kWindowManagementBlockedForUrls}
-#else
-                             PolicySet{key::kDefaultWindowManagementSetting,
-                                       key::kWindowManagementBlockedForUrls}
-#endif  // !BUILDFLAG(IS_ANDROID)
-                             ));
+                                       key::kWindowManagementBlockedForUrls}));
 }  // namespace
 
 }  // namespace policy

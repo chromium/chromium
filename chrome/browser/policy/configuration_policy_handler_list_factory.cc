@@ -2887,9 +2887,11 @@ std::unique_ptr<ConfigurationPolicyHandlerList> BuildHandlerList(
       std::make_unique<SimplePolicyHandler>(key::kPromotionsEnabled,
                                             prefs::kPromotionsEnabled,
                                             base::Value::Type::BOOLEAN);
-  // TODO(crbug.com/443002352): Move `android` from `future_on` to
-  // `supported_on` in WindowManagementBlockedForUrls.yaml when
-  // `kAndroidWindowManagementWebApi` launches.
+  auto window_management_allowed_for_urls_policy_handler =
+      std::make_unique<SimplePolicyHandler>(
+          key::kWindowManagementAllowedForUrls,
+          prefs::kManagedWindowManagementAllowedForUrls,
+          base::Value::Type::LIST);
   auto window_management_blocked_for_urls_policy_handler =
       std::make_unique<SimplePolicyHandler>(
           key::kWindowManagementBlockedForUrls,
@@ -2906,6 +2908,8 @@ std::unique_ptr<ConfigurationPolicyHandlerList> BuildHandlerList(
   handlers->AddHandler(
       std::make_unique<ContextualSearchPolicyHandlerAndroid>());
   handlers->AddHandler(std::move(promotions_enabled_policy_handler));
+  handlers->AddHandler(
+      std::move(window_management_allowed_for_urls_policy_handler));
   handlers->AddHandler(
       std::move(window_management_blocked_for_urls_policy_handler));
   handlers->AddHandler(std::move(default_window_management_policy_handler));
@@ -3014,10 +3018,7 @@ std::unique_ptr<ConfigurationPolicyHandlerList> BuildHandlerList(
           key::kWindowPlacementAllowedForUrls,
           prefs::kManagedWindowManagementAllowedForUrls,
           base::Value::Type::LIST),
-      std::make_unique<SimplePolicyHandler>(
-          key::kWindowManagementAllowedForUrls,
-          prefs::kManagedWindowManagementAllowedForUrls,
-          base::Value::Type::LIST)));
+      std::move(window_management_allowed_for_urls_policy_handler)));
   handlers->AddHandler(std::make_unique<SimpleDeprecatingPolicyHandler>(
       std::make_unique<SimplePolicyHandler>(
           key::kWindowPlacementBlockedForUrls,
