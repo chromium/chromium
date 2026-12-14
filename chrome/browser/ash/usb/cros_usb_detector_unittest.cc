@@ -460,6 +460,40 @@ TEST_F(CrosUsbDetectorTest, NotificationNotShownForWacomDevices) {
   ASSERT_FALSE(notification);
 }
 
+TEST_F(CrosUsbDetectorTest, NotificationNotShownForVideoInterface) {
+  ConnectToDeviceManager();
+  base::RunLoop().RunUntilIdle();
+
+  // Composite webcam with a vendor-specific interface alongside video/audio/HID
+  // (e.g. Logitech MX Brio) should not trigger a passthrough notification.
+  scoped_refptr<device::FakeUsbDeviceInfo> webcam = CreateTestDeviceFromCodes(
+      USB_CLASS_MISC, {InterfaceCodes(USB_CLASS_VIDEO, 0x01, 0x00),
+                       InterfaceCodes(USB_CLASS_VIDEO, 0x02, 0x00),
+                       InterfaceCodes(USB_CLASS_HID, 0x00, 0x00),
+                       InterfaceCodes(USB_CLASS_VENDOR_SPEC, 0xff, 0x00),
+                       InterfaceCodes(USB_CLASS_AUDIO, 0x01, 0x00),
+                       InterfaceCodes(USB_CLASS_AUDIO, 0x02, 0x00)});
+
+  crostini::FakeCrostiniFeatures crostini_features;
+  crostini_features.set_enabled(true);
+  device_manager_.AddDevice(webcam);
+  base::RunLoop().RunUntilIdle();
+
+  EXPECT_FALSE(
+      GetNotification(CrosUsbDetector::MakeNotificationId(webcam->guid())));
+  EXPECT_EQ(1U, cros_usb_detector_->GetShareableDevices().size());
+
+  // Pure video class device should also not trigger a notification.
+  scoped_refptr<device::FakeUsbDeviceInfo> video_only =
+      CreateTestDeviceOfClass(USB_CLASS_VIDEO);
+  device_manager_.AddDevice(video_only);
+  base::RunLoop().RunUntilIdle();
+
+  EXPECT_FALSE(
+      GetNotification(CrosUsbDetector::MakeNotificationId(video_only->guid())));
+  EXPECT_EQ(2U, cros_usb_detector_->GetShareableDevices().size());
+}
+
 TEST_F(CrosUsbDetectorTest, NotificationControlledByPolicy) {
   ConnectToDeviceManager();
   base::RunLoop().RunUntilIdle();

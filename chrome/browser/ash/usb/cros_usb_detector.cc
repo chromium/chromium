@@ -428,8 +428,6 @@ CrosUsbDetector::CrosUsbDetector() {
   guest_os_usb_int_all_filter_.emplace_back(
       UsbFilterByClassCode(USB_CLASS_MASS_STORAGE));
   guest_os_usb_int_all_filter_.emplace_back(
-      UsbFilterByClassCode(USB_CLASS_VIDEO));
-  guest_os_usb_int_all_filter_.emplace_back(
       UsbFilterByClassCode(USB_CLASS_BILLBOARD));
   guest_os_usb_int_all_filter_.emplace_back(
       UsbFilterByClassCode(USB_CLASS_PERSONAL_HEALTHCARE));
@@ -438,6 +436,12 @@ CrosUsbDetector::CrosUsbDetector() {
   // be shown.
   guest_os_usb_int_any_filter_.emplace_back(UsbFilterByClassAndSubclassCode(
       USB_CLASS_COMM, USB_COMM_SUBCLASS_ETHERNET));
+
+  // Webcams often expose a vendor-specific interface alongside video/audio
+  // interfaces, and USB video devices require isochronous transfers which are
+  // not supported in guest VMs anyway.
+  guest_os_usb_int_any_filter_.emplace_back(
+      UsbFilterByClassCode(USB_CLASS_VIDEO));
 
   // Wacom graphics tablets have a storage partition that is usually disabled
   // when first used on other platforms with their driver. This causes them to
