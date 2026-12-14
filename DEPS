@@ -261,7 +261,7 @@ vars = {
   # luci-go CIPD package version.
   # Make sure the revision is uploaded by infra-packagers builder.
   # https://ci.chromium.org/p/infra-internal/g/infra-packagers/console
-  'luci_go': 'git_revision:6a9cc0317007ffa499bec88402829682f05e9aef',
+  'luci_go': 'git_revision:6c133b1c135dd1e818c2daffa36916c9445e1176',
 
   # This can be overridden, e.g. with custom_vars, to build clang from HEAD
   # instead of downloading the prebuilt pinned revision.
