@@ -28,10 +28,10 @@ import org.chromium.base.test.util.DisableIf;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.SupportedProfileType;
-import org.chromium.chrome.browser.ui.appmenu.AppMenuTestSupport;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
+import org.chromium.chrome.test.transit.ntp.RegularNewTabPageAppMenuFacility;
 import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
 import org.chromium.chrome.test.transit.page.TabSwitcherActionMenuFacility;
 import org.chromium.chrome.test.util.browser.signin.SigninTestRule;
@@ -88,12 +88,12 @@ public class SupervisedUserCriticalJourneysIntegrationTest {
 
     @Test
     @LargeTest
-    public void incognitoModeIsUnavailableFromAppMenu() throws InterruptedException {
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    AppMenuTestSupport.showAppMenu(
-                            mActivityTestRule.getAppMenuCoordinator(), null, false);
-                });
+    public void incognitoModeIsUnavailableFromAppMenu() {
+        mNtp.getToolbar()
+                .menuButtonElement
+                .clickTo()
+                .enterFacility(
+                        new RegularNewTabPageAppMenuFacility(/* expectIncognitoEnabled= */ false));
         int incognitoMenuItemStringId =
                 mActivityTestRule.getActivity().getSupportedProfileType()
                                 == SupportedProfileType.REGULAR

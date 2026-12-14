@@ -4,6 +4,8 @@
 
 package org.chromium.chrome.test.transit.ntp;
 
+import androidx.annotation.IdRes;
+
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.tabbed_mode.TabbedAppMenuPropertiesDelegate;
 import org.chromium.chrome.test.transit.page.PageAppMenuFacility;
@@ -14,11 +16,26 @@ public class RegularNewTabPageAppMenuFacility
         extends PageAppMenuFacility<RegularNewTabPageStation> {
     public Item mQuickDelete;
 
+    private final boolean mExpectIncognitoEnabled;
+
+    /** Expects the incognito items to be enabled. */
+    public RegularNewTabPageAppMenuFacility() {
+        this(/* expectIncognitoEnabled= */ true);
+    }
+
+    /**
+     * @param expectIncognitoEnabled Whether to expect the incognito items to be enabled. They are
+     *     disabled when incognito is disabled, e.g. for supervised users.
+     */
+    public RegularNewTabPageAppMenuFacility(boolean expectIncognitoEnabled) {
+        mExpectIncognitoEnabled = expectIncognitoEnabled;
+    }
+
     @Override
     protected void declareItems(ItemsBuilder items) {
         mNewTab = declareMenuItem(items, NEW_TAB_ID);
         if (!IncognitoUtils.shouldOpenIncognitoAsWindow()) {
-            mNewIncognitoTab = declareMenuItem(items, NEW_INCOGNITO_TAB_ID);
+            mNewIncognitoTab = declareIncognitoMenuItem(items, NEW_INCOGNITO_TAB_ID);
         }
 
         boolean isSubmenusEnabled =
@@ -32,7 +49,7 @@ public class RegularNewTabPageAppMenuFacility
 
         mNewWindow = declarePossibleMenuItem(items, NEW_WINDOW_ID);
         if (IncognitoUtils.shouldOpenIncognitoAsWindow()) {
-            mNewIncognitoWindow = declareMenuItem(items, NEW_INCOGNITO_WINDOW_ID);
+            mNewIncognitoWindow = declareIncognitoMenuItem(items, NEW_INCOGNITO_WINDOW_ID);
         }
 
         if (isSubmenusEnabled) {
@@ -53,6 +70,12 @@ public class RegularNewTabPageAppMenuFacility
         declarePossibleStubMenuItem(items, GLIC_ID);
 
         mSettings = declareMenuItem(items, SETTINGS_ID);
+    }
+
+    private Item declareIncognitoMenuItem(ItemsBuilder items, @IdRes int id) {
+        return mExpectIncognitoEnabled
+                ? declareMenuItem(items, id)
+                : declareDisabledMenuItem(items, id);
     }
 
     /** Select "Clear browsing data" from the app menu. */
