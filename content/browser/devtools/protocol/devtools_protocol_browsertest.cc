@@ -1910,20 +1910,31 @@ IN_PROC_BROWSER_TEST_F(CaptureScreenshotTest, ScreencastSendsLastRepaint) {
   ForceNewCompositorFrameFromBrowser(shell()->web_contents());
   WaitForBrowserCompositorFramePresented(shell()->web_contents());
 
-  base::DictValue ack;
-  ack.Set("sessionId", *session_id);
-  SendCommandSync("Page.screencastFrameAck", std::move(ack));
+  // The capturer delivers frames to the page handler asynchronously. The frame
+  // withheld by the page handler can still show the old content when the ack
+  // arrives: the capturer can produce more than one frame of the red page, and
+  // the frame with the repaint can arrive after the ack. Acknowledge frames
+  // until the frame with the repaint arrives. The test times out if the page
+  // handler does not deliver the repaint.
+  while (true) {
+    base::DictValue ack;
+    ack.Set("sessionId", *session_id);
+    SendCommandSync("Page.screencastFrameAck", std::move(ack));
 
-  // The repaint was captured while the first frame was in flight, and has to
-  // be delivered now that there is room for it again.
-  base::DictValue next = WaitForNotification("Page.screencastFrame", true);
-  const std::string* next_data = next.FindString("data");
-  ASSERT_TRUE(next_data) << "Did not receive the withheld screencast frame";
-  SkBitmap next_bitmap = DecodePNG(*next_data);
-  EXPECT_TRUE(ColorsMatchWithinLimit(
-      SK_ColorGREEN,
-      next_bitmap.getColor(next_bitmap.width() / 2, next_bitmap.height() / 2),
-      kMaxColorDiff));
+    base::DictValue next = WaitForNotification("Page.screencastFrame", true);
+    // Acknowledge each frame with the session id of that frame.
+    session_id = next.FindInt("sessionId");
+    const std::string* next_data = next.FindString("data");
+    ASSERT_TRUE(session_id && next_data)
+        << "Did not receive the withheld screencast frame";
+    SkBitmap next_bitmap = DecodePNG(*next_data);
+    if (ColorsMatchWithinLimit(SK_ColorGREEN,
+                               next_bitmap.getColor(next_bitmap.width() / 2,
+                                                    next_bitmap.height() / 2),
+                               kMaxColorDiff)) {
+      break;
+    }
+  }
 
   SendCommandSync("Page.stopScreencast");
 }
