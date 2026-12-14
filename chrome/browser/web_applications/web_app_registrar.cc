@@ -26,13 +26,11 @@
 #include "base/notreached.h"
 #include "base/observer_list.h"
 #include "base/strings/strcat.h"
-#include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
 #include "base/strings/to_string.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/web_applications/commands/manifest_silent_update_command.h"
-#include "chrome/browser/web_applications/link_capturing_features.h"
 #include "chrome/browser/web_applications/model/management_data.h"
 #include "chrome/browser/web_applications/mojom/user_display_mode.mojom.h"
 #include "chrome/browser/web_applications/policy/web_app_policy_manager.h"
@@ -54,7 +52,6 @@
 #include "chrome/browser/web_applications/web_app_utils.h"
 #include "chrome/common/chrome_features.h"
 #include "components/webapps/common/web_app_id.h"
-#include "content/public/common/content_features.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/manifest/manifest_util.h"
@@ -78,63 +75,6 @@ BASE_FEATURE(kDiyAppsDefaultCaptureForcedOff,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
 #endif
-
-struct AppStateForNavigationCapturing {
-  bool is_diy_app = false;
-  bool is_preinstalled_browser_tab_app = false;
-  bool client_mode_valid_and_specified = false;
-};
-
-// ChromeOS stores the per-app capturing setting in PreferredAppsImpl, not here.
-#if !BUILDFLAG(IS_CHROMEOS)
-bool IsNavigationCapturingSettingOffByDefault(
-    AppStateForNavigationCapturing app_state) {
-  // If the app is a DIY app, capture navigations by default unless enforced via
-  // flag.
-  if (app_state.is_diy_app &&
-      base::FeatureList::IsEnabled(kDiyAppsDefaultCaptureForcedOff)) {
-    return true;
-  }
-
-  // If the app is a preinstalled app that opens in a new browser tab, then
-  // prevent disabling capturing if the
-  // kPreinstalledBrowserTabWebAppsCaptureOnDefault flag is used. This is a
-  // stopgap in case we need to disable the setting by default, but want to keep
-  // the preinstalled apps having it on by default.
-  if (app_state.is_preinstalled_browser_tab_app &&
-      base::FeatureList::IsEnabled(
-          kPreinstalledBrowserTabWebAppsCaptureOnDefault)) {
-    return false;
-  }
-
-  switch (apps::features::GetNavigationCapturingDefaultState()) {
-    case features::CapturingState::kReimplDefaultOff:
-      return true;
-    case features::CapturingState::kReimplDefaultOn:
-      return false;
-    case features::CapturingState::kReimplOnViaClientMode:
-      // Disallow navigation capturing if the client mode is invalid or not
-      // specified in the manifest.
-      return !app_state.client_mode_valid_and_specified;
-  }
-}
-#endif
-
-bool IsAppCapturingSettingForcedOff(const webapps::AppId& app_id) {
-  if (!features::kForcedOffCapturingAppsUserSetting.Get().empty()) {
-    std::vector<std::string> forced_capturing_off_user_app_ids =
-        base::SplitString(features::kForcedOffCapturingAppsUserSetting.Get(),
-                          ",", base::TRIM_WHITESPACE,
-                          base::SPLIT_WANT_NONEMPTY);
-    for (const std::string& forced_capturing_off_user_app_id :
-         forced_capturing_off_user_app_ids) {
-      if (app_id == forced_capturing_off_user_app_id) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
 
 // Note: This can never return kBrowser. This is because the user has
 // specified that the web app should be displayed in a window, and thus
@@ -230,9 +170,6 @@ DisplayMode ResolveEffectiveDisplayMode(
 }
 
 }  // namespace
-
-BASE_FEATURE(kPreinstalledBrowserTabWebAppsCaptureOnDefault,
-             base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kPreinstalledBrowserTabWebAppsForcedDefaultCaptureOff,
              base::FEATURE_DISABLED_BY_DEFAULT);
@@ -1185,12 +1122,6 @@ int WebAppRegistrar::CountUserInstalledDiyApps() const {
 
 bool WebAppRegistrar::CanCaptureLinksInScope(
     const webapps::AppId& app_id) const {
-  if (IsAppCapturingSettingForcedOff(app_id)) {
-    return false;
-  }
-  if (!base::FeatureList::IsEnabled(features::kPwaNavigationCapturing)) {
-    return false;
-  }
   if (!AppMatches(app_id, WebAppFilter::InstalledInChrome()) ||
       !IsSupportedDisplayModeForNavigationCapture(
           GetAppEffectiveDisplayMode(app_id))) {
@@ -1232,14 +1163,10 @@ bool WebAppRegistrar::CapturesLinksInScope(const webapps::AppId& app_id) const {
 
   switch (web_app->user_link_capturing_preference()) {
     case proto::NAVIGATION_CAPTURING_PREFERENCE_DEFAULT:
-      if (IsNavigationCapturingSettingOffByDefault(
-              {.is_diy_app = web_app->is_diy_app(),
-               .is_preinstalled_browser_tab_app =
-                   is_preinstalled_browser_tab_app,
-               .client_mode_valid_and_specified =
-                   web_app->launch_handler()
-                       .value_or(LaunchHandler())
-                       .client_mode_valid_and_specified()})) {
+      // If the app is a DIY app, capture navigations by default unless enforced
+      // via flag.
+      if (web_app->is_diy_app() &&
+          base::FeatureList::IsEnabled(kDiyAppsDefaultCaptureForcedOff)) {
         return false;
       }
       break;

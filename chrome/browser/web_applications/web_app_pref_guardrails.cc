@@ -23,7 +23,6 @@
 #include "components/webapps/browser/features.h"
 #include "components/webapps/common/web_app_id.h"
 #include "content/public/browser/browser_thread.h"
-#include "content/public/common/content_features.h"
 
 namespace web_app {
 
@@ -106,7 +105,7 @@ WebAppPrefGuardrails WebAppPrefGuardrails::GetForNavigationCapturingIph(
   return WebAppPrefGuardrails(
       pref_service, web_app::kIPHNavigationCapturingGuardrails,
       web_app::kIPHNavigationCapturingPrefNames,
-      features::kNavigationCapturingIPHGuardrailStorageDuration.Get());
+      kNavigationCapturingIphGuardrailStorageDurationDays);
 }
 
 // static

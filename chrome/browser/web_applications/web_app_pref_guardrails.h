@@ -277,6 +277,10 @@ inline constexpr GuardrailPrefNames kMlPromoPrefNames{
 //   - User launches a site in an installed app with navigation capturing
 //   enabled and dismisses the IPH prompt. The prompt is then seen on days 0, 1,
 //   2, 3, 4 and 5, after which the user never sees the IPH prompt again.
+// Number of days to store IPH guardrails for navigation captured app launches
+// till they are cleared.
+inline constexpr int kNavigationCapturingIphGuardrailStorageDurationDays = 30;
+
 inline constexpr GuardrailData kIPHNavigationCapturingGuardrails{
     // Number of times IPH bubble can show up for any apps launched via
     // navigation capturing before it's muted.

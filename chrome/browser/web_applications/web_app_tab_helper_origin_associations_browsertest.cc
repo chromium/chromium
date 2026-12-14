@@ -46,11 +46,11 @@
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/url_formatter/url_formatter.h"
+#include "components/webapps/browser/installable/installable_metrics.h"
 #include "components/webapps/services/web_app_origin_association/test/test_web_app_origin_association_fetcher.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
-#include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_navigation_observer.h"
@@ -61,7 +61,13 @@
 #include "third_party/blink/public/common/features.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
+#include "base/values.h"
 #include "chrome/browser/apps/app_service/app_registry_cache_waiter.h"
+#include "chrome/browser/web_applications/policy/web_app_policy_constants.h"
+#include "chrome/browser/web_applications/policy/web_app_policy_manager.h"
+#include "chrome/common/pref_names.h"
+#include "components/prefs/pref_service.h"
+#include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 #endif
 
 namespace web_app {
@@ -112,8 +118,7 @@ class ControllableAssociationFetcher
 
 class WebAppOriginAssociationLifecycleTest : public WebAppBrowserTestBase {
  public:
-  WebAppOriginAssociationLifecycleTest()
-      : WebAppBrowserTestBase({features::kPwaNavigationCapturing}, {}) {}
+  WebAppOriginAssociationLifecycleTest() = default;
 
   void SetUpOnMainThread() override {
     WebAppBrowserTestBase::SetUpOnMainThread();
@@ -141,7 +146,9 @@ class WebAppOriginAssociationLifecycleTest : public WebAppBrowserTestBase {
 
   webapps::AppId InstallApp(
       std::optional<ClientMode> client_mode = std::nullopt,
-      bool tabbed = false) {
+      bool tabbed = false,
+      webapps::WebappInstallSource install_source =
+          webapps::WebappInstallSource::OMNIBOX_INSTALL_ICON) {
     fetcher_->SetData(
         {{url::Origin::Create(ExtendedUrl()),
           base::StringPrintf(R"({"%s": {"scope": "/"}})", AppUrl().spec())}});
@@ -157,7 +164,9 @@ class WebAppOriginAssociationLifecycleTest : public WebAppBrowserTestBase {
     }
     info->scope_extensions = {ScopeExtensionInfo::CreateForOrigin(
         url::Origin::Create(ExtendedUrl()))};
-    auto app_id = test::InstallWebApp(profile(), std::move(info));
+    webapps::AppId app_id = test::InstallWebApp(
+        profile(), std::move(info),
+        /*overwrite_existing_manifest_fields=*/false, install_source);
     EXPECT_FALSE(provider()
                      .registrar_unsafe()
                      .GetAppById(app_id)
@@ -588,31 +597,41 @@ IN_PROC_BROWSER_TEST_F(WebAppOriginAssociationTabbedTest,
       UpdateValidatedOriginAssociationsResult::kUnvalidatedItemsRemain, 1);
 }
 
-class WebAppOriginAssociationDirectReparentTest
-    : public WebAppOriginAssociationTabbedTest {
- public:
-  WebAppOriginAssociationDirectReparentTest() {
-    // Exercise the direct launch path instead of the Intent Picker shortcut.
-    features_.InitAndDisableFeature(features::kPwaNavigationCapturing);
-  }
+#if BUILDFLAG(IS_CHROMEOS)
+IN_PROC_BROWSER_TEST_F(WebAppOriginAssociationTabbedTest,
+                       PreventCloseReparentRevalidates) {
+  const webapps::AppId app_id =
+      InstallApp(/*client_mode=*/std::nullopt, /*tabbed=*/true,
+                 webapps::WebappInstallSource::EXTERNAL_POLICY);
+  profile()->GetPrefs()->SetList(
+      prefs::kWebAppSettings,
+      base::ListValue().Append(
+          base::DictValue()
+              .Set(kManifestId, provider()
+                                    .registrar_unsafe()
+                                    .GetComputedManifestId(app_id)
+                                    .spec())
+              .Set(kRunOnOsLogin, kRunWindowed)
+              .Set(kPreventClose, true)));
+  provider().policy_manager().RefreshPolicySettingsForTesting();
+  absl::Cleanup clear_policy = [this] {
+    profile()->GetPrefs()->SetList(prefs::kWebAppSettings, base::ListValue());
+    provider().policy_manager().RefreshPolicySettingsForTesting();
+  };
+  ASSERT_TRUE(provider().registrar_unsafe().IsPreventCloseEnabled(app_id));
 
- private:
-  base::test::ScopedFeatureList features_;
-};
-
-IN_PROC_BROWSER_TEST_F(WebAppOriginAssociationDirectReparentTest,
-                       PinnedHomeTabReparentRevalidates) {
-  const auto app_id = InstallApp(ClientMode::kFocusExisting, /*tabbed=*/true);
-  auto* app_browser = LaunchWebAppBrowserAndWait(app_id);
-  auto* tabs = app_browser->GetTabStripModel();
+  BrowserWindowInterface* app_browser = LaunchWebAppBrowserAndWait(app_id);
+  TabStripModel* tabs = app_browser->GetTabStripModel();
   ASSERT_TRUE(tabs->IsTabPinned(0));
-  auto* home = tabs->GetWebContentsAt(0);
+  content::WebContents* home = tabs->GetWebContentsAt(0);
   ASSERT_EQ(AppUrl(), home->GetLastCommittedURL());
-  const auto home_document = home->GetPrimaryMainFrame()->GetGlobalId();
+  const content::GlobalRenderFrameHostId home_document =
+      home->GetPrimaryMainFrame()->GetGlobalId();
   ASSERT_TRUE(AddTabAtIndexToBrowser(app_browser, 1, ExtendedUrl(),
                                      ui::PAGE_TRANSITION_TYPED));
   ASSERT_TRUE(AddTabAtIndex(1, AppUrl(), ui::PAGE_TRANSITION_TYPED));
-  auto* source = browser()->GetTabStripModel()->GetActiveWebContents();
+  content::WebContents* source =
+      browser()->GetTabStripModel()->GetActiveWebContents();
   content::WebContentsDestroyedWatcher source_closed(source);
   RevokeAndExpire();
   base::HistogramTester histograms;
@@ -631,6 +650,7 @@ IN_PROC_BROWSER_TEST_F(WebAppOriginAssociationDirectReparentTest,
       kRevalidationHistogram,
       UpdateValidatedOriginAssociationsResult::kUnvalidatedItemsRemain, 1);
 }
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 class WebAppOriginAssociationExistingClientTest
     : public WebAppOriginAssociationLifecycleTest,

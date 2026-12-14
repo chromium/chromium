@@ -40,10 +40,9 @@ sequenceDiagram
 ### 1. Initiation
 
 The process begins in `Navigate()` within
-[browser_navigator.cc](https://source.chromium.org/search?q=file:browser_navigator.cc%20function:Navigate).
-If the navigation capturing experiment is enabled, it calls
-`NavigationCapturingProcess::MaybeHandleAppNavigation()` to determine if this
-navigation is a candidate for capturing. If so, it creates a
+[browser_navigator.cc](https://source.chromium.org/search?q=file:browser_navigator.cc%20function:Navigate),
+which calls `NavigationCapturingProcess::MaybeHandleAppNavigation()` to
+determine if this navigation is a candidate for capturing. If so, it creates a
 `NavigationCapturingProcess` instance.
 
 ### 2. Initial Decision (`GetInitialNavigationParamsOverride`)
@@ -116,15 +115,13 @@ and feature flags:
   Handles the redirection phase of the navigation capturing flow, working in
   tandem with `NavigationCapturingProcess`.
 
-  - *Status*: **Enabled by default on Windows, Mac, Linux, and ChromeOS** (via
-    the `kPwaNavigationCapturing` flag).
+  - *Status*: **Enabled on Windows, Mac, Linux, and ChromeOS**.
 
 - **[ChromeOsReimplNavigationCapturingThrottle](https://source.chromium.org/search?q=class:ChromeOsReimplNavigationCapturingThrottle)**:
   A ChromeOS-specific throttle that implements parts of the navigation capturing
   reimplementation that are not covered by `NavigationCapturingProcess`.
 
-  - *Status*: **Enabled by default on ChromeOS** (when `kPwaNavigationCapturing`
-    is active).
+  - *Status*: **Enabled on ChromeOS**.
 
 - **[TabbedWebAppNavigationThrottle](https://source.chromium.org/search?q=class:TabbedWebAppNavigationThrottle)**:
   Handles navigation routing specifically inside tabbed web apps (e.g., ensuring
@@ -148,7 +145,6 @@ Browser tests for navigation capturing are located in:
 - [web_app_navigation_capturing_browsertest_base.h/cc](https://source.chromium.org/search?q=file:web_app_navigation_capturing_browsertest_base.cc)
 - Specific test suites like
   `navigation_capturing_browser_navigator_browsertest.cc`,
-  `navigation_capturing_forced_off_browsertest.cc`,
   `web_app_navigation_capturing_parameterized_browsertest.cc`, etc., in
   `chrome/browser/web_applications/`.
 

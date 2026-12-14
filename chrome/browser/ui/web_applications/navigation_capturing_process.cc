@@ -18,7 +18,6 @@
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
-#include "base/strings/string_split.h"
 #include "base/strings/to_string.h"
 #include "base/time/clock.h"
 #include "base/time/time.h"
@@ -61,7 +60,6 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/site_isolation_policy.h"
 #include "content/public/browser/web_contents.h"
-#include "content/public/common/content_features.h"
 #include "services/network/public/mojom/web_sandbox_flags.mojom-shared.h"
 #include "third_party/blink/public/mojom/manifest/display_mode.mojom-shared.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
@@ -470,7 +468,7 @@ NavigationCapturingProcess::MaybeHandleAppNavigation(
 
   auto result = base::WrapUnique(new NavigationCapturingProcess(params));
   const bool should_handle_navigations_in_app =
-      result->IsNavigationCapturingReimplExperimentEnabled() ||
+      result->IsNavigationCapturingEnabledForDisplayMode() ||
       params.is_service_worker_open_window ||
       content::SiteIsolationPolicy::ShouldUrlUseApplicationIsolationLevel(
           profile, params.url);
@@ -661,8 +659,7 @@ NavigationCapturingProcess::GetInitialNavigationParamsOverride(
   // the redirection info has to store the result of this check, so that the
   // logic in `OnWebAppNavigationAfterWebContentsCreation()` is skipped when not
   // needed.
-  navigation_capturing_enabled_ =
-      IsNavigationCapturingReimplExperimentEnabled();
+  navigation_capturing_enabled_ = IsNavigationCapturingEnabledForDisplayMode();
   debug_data_.Set("is_service_worker_clients_open_window",
                   params.is_service_worker_open_window);
 
@@ -1658,29 +1655,10 @@ void NavigationCapturingProcess::OnAttachedToNavigationHandle() {
   navigation_handle_user_data->set_is_navigation_capturing(true);
 }
 
-bool NavigationCapturingProcess::
-    IsNavigationCapturingReimplExperimentEnabled() {
-  if (first_navigation_app_display_mode_ &&
-      !WebAppRegistrar::IsSupportedDisplayModeForNavigationCapture(
-          *first_navigation_app_display_mode_)) {
-    return false;
-  }
-  if (!base::FeatureList::IsEnabled(features::kPwaNavigationCapturing)) {
-    return false;
-  }
-  if (!features::kForcedOffCapturingAppsOnFirstNavigation.Get().empty() &&
-      first_navigation_app_id_.has_value()) {
-    std::vector<std::string> forced_capturing_off_app_ids = base::SplitString(
-        features::kForcedOffCapturingAppsOnFirstNavigation.Get(), ",",
-        base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY);
-    for (const std::string& forced_capturing_off_app_id :
-         forced_capturing_off_app_ids) {
-      if (first_navigation_app_id_ == forced_capturing_off_app_id) {
-        return false;
-      }
-    }
-  }
-  return true;
+bool NavigationCapturingProcess::IsNavigationCapturingEnabledForDisplayMode() {
+  return !first_navigation_app_display_mode_ ||
+         WebAppRegistrar::IsSupportedDisplayModeForNavigationCapture(
+             *first_navigation_app_display_mode_);
 }
 
 NavigationCapturingProcess::ClientModeAndBrowser

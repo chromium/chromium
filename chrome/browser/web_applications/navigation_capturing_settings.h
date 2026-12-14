@@ -34,9 +34,7 @@ class NavigationCapturingSettings {
 
   // Returns whether an auxiliary context opened from `source_browser_app_id`'s
   // app window should stay in that app container. The default implementation
-  // returns true when `url` is in the scope of that app. This can be turned off
-  // with the `aux_context_keep_same_container` param of
-  // `kPwaNavigationCapturing`.
+  // returns true when `url` is in the scope of that app.
   //
   // ChromeOS additionally returns true for some ChromeOsWebAppExperiments
   // cases, see `NavigationCapturingSettingsCrosImpl`.

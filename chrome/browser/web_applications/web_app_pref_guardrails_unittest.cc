@@ -18,7 +18,6 @@
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "components/webapps/browser/features.h"
 #include "components/webapps/common/web_app_id.h"
-#include "content/public/common/content_features.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -562,10 +561,6 @@ class WebAppPrefsLinkCapturingIPHGuardrailsTest : public WebAppTest {
   WebAppPrefsLinkCapturingIPHGuardrailsTest()
       : WebAppTest(base::test::TaskEnvironment::TimeSource::MOCK_TIME) {
     WebAppPrefGuardrails::RegisterProfilePrefs(prefs_.registry());
-    base::FieldTrialParams params;
-    params["link_capturing_guardrail_storage_duration"] = "2";
-    feature_list_.InitAndEnableFeatureWithParameters(
-        features::kPwaNavigationCapturing, std::move(params));
   }
 
   void SetUp() override { WebAppTest::SetUp(); }
@@ -587,8 +582,8 @@ class WebAppPrefsLinkCapturingIPHGuardrailsTest : public WebAppTest {
   }
 
   void FastForwardTimeForMaxDaysToStoreGuardrails() {
-    task_environment()->FastForwardBy(base::Days(
-        features::kNavigationCapturingIPHGuardrailStorageDuration.Get()));
+    task_environment()->FastForwardBy(
+        base::Days(kNavigationCapturingIphGuardrailStorageDurationDays));
   }
 
   bool IsDesktopLinkCapturingIphBlocked(const webapps::AppId& app) {
@@ -613,7 +608,6 @@ class WebAppPrefsLinkCapturingIPHGuardrailsTest : public WebAppTest {
   sync_preferences::TestingPrefServiceSyncable* prefs() { return &prefs_; }
 
  private:
-  base::test::ScopedFeatureList feature_list_;
   sync_preferences::TestingPrefServiceSyncable prefs_;
 };
 

@@ -199,9 +199,9 @@ class NavigationCapturingProcess
       content::WebContents& web_contents,
       content::NavigationHandle* navigation_handle);
 
-  // Returns true if based on the NavigateParams this instance was created with
-  // the navigation capturing reimpl experiment is enabled.
-  bool IsNavigationCapturingReimplExperimentEnabled();
+  // Returns true if navigation capturing is supported for the display mode of
+  // the app for the first navigation.
+  bool IsNavigationCapturingEnabledForDisplayMode();
 
   // Called when this process is attached to a NavigationHandle.
   void OnAttachedToNavigationHandle();
