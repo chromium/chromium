@@ -777,6 +777,52 @@ TEST_F(AppControllerTest, TryToTerminateAbortedByDownloadsClearsRestartState) {
             std::nullopt);
 }
 
+TEST_F(AppControllerTest, TryToTerminateConsumesPoweringOffOnAbortedDownloads) {
+  browser_shutdown::ResetShutdownGlobalsForTesting();
+  absl::Cleanup cleanup = [] {
+    g_profile_to_force_incognito_during_prompt = nullptr;
+    browser_shutdown::ResetShutdownGlobalsForTesting();
+  };
+
+  ASSERT_NO_FATAL_FAILURE(SetUpBlockingDownload(profile_));
+
+  g_in_progress_download_prompt_count = 0;
+  g_profile_to_force_incognito_during_prompt = profile_.get();
+  base::apple::ScopedObjCClassSwizzler swizzler(
+      [AppController class], [AppControllerDownloadPromptTestHelper class],
+      @selector(userWillWaitForInProgressDownloads:));
+
+  [AppController.sharedController willPowerOff:nil];
+  [AppController.sharedController tryToTerminateApplication];
+
+  EXPECT_EQ(1, g_in_progress_download_prompt_count);
+  EXPECT_FALSE(browser_shutdown::IsOsShutdownForTesting());
+
+  // A subsequent termination attempt must not see a sticky `_isPoweringOff`
+  // flag from the aborted download prompt.
+  browser_shutdown::SetTryingToQuit(true);
+  [AppController.sharedController tryToTerminateApplication];
+  EXPECT_FALSE(browser_shutdown::IsOsShutdownForTesting());
+}
+
+TEST_F(AppControllerTest, TryToTerminatePoweringOffInterruptsInFlightQuit) {
+  browser_shutdown::ResetShutdownGlobalsForTesting();
+  absl::Cleanup cleanup = [] {
+    browser_shutdown::ResetShutdownGlobalsForTesting();
+  };
+
+  browser_shutdown::SetTryingToQuit(true);
+  [AppController.sharedController willPowerOff:nil];
+  [AppController.sharedController tryToTerminateApplication];
+
+  EXPECT_TRUE(browser_shutdown::IsOsShutdownForTesting());
+
+  // Confirm `_isPoweringOff` was consumed on the redundant-termination return.
+  browser_shutdown::SetIsOsShutdown(false);
+  [AppController.sharedController tryToTerminateApplication];
+  EXPECT_FALSE(browser_shutdown::IsOsShutdownForTesting());
+}
+
 TEST_F(AppControllerTest, TabRestorerSkipsUnsuitableProfile) {
   auto* mock_trs = static_cast<testing::NiceMock<MockTabRestoreService>*>(
       TabRestoreServiceFactory::GetInstance()->SetTestingFactoryAndUse(

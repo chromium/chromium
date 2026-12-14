@@ -13,6 +13,12 @@
 #include "base/feature_list.h"
 #include "build/build_config.h"
 
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#include <string>
+
+#include "base/time/time.h"
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+
 class PrefRegistrySimple;
 
 namespace base {
@@ -24,6 +30,10 @@ enum class RestartReason;
 }  // namespace chrome
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+namespace base {
+class DictValue;
+}  // namespace base
+
 namespace features {
 
 // Controls recording pending restart reasons, shutdown snapshots, and
@@ -219,6 +229,38 @@ void ClearPendingRestartReason();
 // Returns the currently pending restart reason stored in memory for testing.
 // Always returns `std::nullopt` outside Windows, macOS, and Linux.
 std::optional<chrome::RestartReason> GetPendingRestartReasonForTesting();
+
+// Records that the OS session is ending so shutdown metadata reflects the
+// session end instead of an in-flight restart or clean quit. No-op outside
+// Windows, macOS, and Linux.
+void OnSessionEnding();
+
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+// Minimal metadata captured when Desktop Chrome commits to shutting down,
+// persisted in Local State (`prefs::kShutdownSnapshot`) and consumed on the
+// next startup to classify the restart.
+struct ShutdownSnapshot {
+  std::string previous_version;
+  bool clean_quit = false;
+  bool is_os_shutdown = false;
+  base::Time os_shutdown_timestamp;
+};
+
+// Serializes `snapshot` into a Local State dictionary, omitting
+// `os_shutdown_timestamp` when null.
+base::DictValue ShutdownSnapshotToDict(const ShutdownSnapshot& snapshot);
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+
+#if BUILDFLAG(IS_MAC)
+// Marks whether termination is driven by GUI macOS logout or reboot. Needed
+// because `NSWorkspaceWillPowerOffNotification` routes through
+// `CloseAllBrowsersAndQuit()` instead of `chrome::SessionEnding()`, whereas
+// `launchd` `SIGTERM` still flows through `chrome::SessionEnding()`.
+void SetIsOsShutdown(bool is_os_shutdown);
+
+// Returns whether macOS OS shutdown state is currently set for testing.
+bool IsOsShutdownForTesting();
+#endif  // BUILDFLAG(IS_MAC)
 
 // Allows setting a fake shutdown type for testing purposes.
 base::AutoReset<ShutdownType> SetShutdownTypeForTesting(

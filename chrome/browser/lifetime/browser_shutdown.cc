@@ -60,6 +60,13 @@
 #include "content/public/browser/browser_main_runner.h"
 #endif
 
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#include "base/json/values_util.h"
+#include "base/values.h"
+#include "chrome/browser/headless/headless_mode_util.h"  // nogncheck
+#include "components/version_info/version_info.h"        // nogncheck
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/first_run/upgrade_util.h"
 #endif
@@ -111,7 +118,37 @@ base::Time* g_shutdown_started = nullptr;
 ShutdownType g_shutdown_type = ShutdownType::kNotValid;
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+constexpr char kShutdownSnapshotPreviousVersionKey[] = "previous_version";
+constexpr char kShutdownSnapshotCleanQuitKey[] = "clean_quit";
+constexpr char kShutdownSnapshotIsOsShutdownKey[] = "is_os_shutdown";
+constexpr char kShutdownSnapshotOsShutdownTimestampKey[] =
+    "os_shutdown_timestamp";
+
 std::optional<chrome::RestartReason> g_pending_restart_reason;
+
+// Tracks OS session-end intent separately from `g_shutdown_type` because:
+// (1) `OnShutdownStarting()` ignores subsequent calls, so a late
+// `SessionEnding()` interrupting an in-flight quit or restart cannot update
+// `g_shutdown_type`; and
+// (2) macOS GUI power-off routes through `NSWorkspaceWillPowerOffNotification`
+// and `CloseAllBrowsersAndQuit()` (recorded via `SetIsOsShutdown()`), whereas
+// `chrome::SessionEnding()` handles OS session-end signals across Windows,
+// macOS, and Linux uniformly.
+bool g_is_os_shutdown = false;
+
+// Tracks what shutdown metadata has already been written in this process.
+// `RecordShutdownInfoPrefs()` can run more than once during one shutdown (for
+// example, normal teardown followed by an interrupting OS shutdown, or a
+// repeated call after `kRestartLastSessionOnShutdown` was cleared), so this
+// state prevents overwriting a restart snapshot and preserves the first OS
+// shutdown timestamp without reading the pref back from Local State.
+enum class ShutdownMetadataState {
+  kNotRecorded,
+  kRecorded,
+  kOsShutdownRecorded,
+};
+ShutdownMetadataState g_shutdown_metadata_state =
+    ShutdownMetadataState::kNotRecorded;
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -215,6 +252,106 @@ void CheckAccessedOnCorrectThread() {
       !content::BrowserThread::IsThreadInitialized(content::BrowserThread::UI));
 }
 
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+bool IsOsShutdown() {
+  return g_is_os_shutdown || g_shutdown_type == ShutdownType::kEndSession;
+}
+
+void UpdatePendingRestartReasonPref(PrefService* prefs,
+                                    RestartMode restart_mode,
+                                    bool is_os_shutdown,
+                                    bool is_clean_quit) {
+  if (is_os_shutdown) {
+    g_pending_restart_reason.reset();
+    prefs->ClearPref(prefs::kPendingRestartReason);
+  } else if (restart_mode != RestartMode::kNoRestart) {
+    if (base::FeatureList::IsEnabled(features::kRecordStartupRestartReason) &&
+        g_pending_restart_reason.has_value()) {
+      prefs->SetInteger(prefs::kPendingRestartReason,
+                        static_cast<int>(*g_pending_restart_reason));
+      g_pending_restart_reason.reset();
+    } else {
+      g_pending_restart_reason.reset();
+      prefs->ClearPref(prefs::kPendingRestartReason);
+    }
+  } else if (g_shutdown_metadata_state == ShutdownMetadataState::kNotRecorded &&
+             (is_clean_quit || g_shutdown_type == ShutdownType::kSilentExit)) {
+    // Clear any stale pref on a normal non-restart browser exit so it cannot
+    // leak into a future session.
+    g_pending_restart_reason.reset();
+    prefs->ClearPref(prefs::kPendingRestartReason);
+  } else {
+    // Only clear in-memory state on early non-browser exits (`kNotValid` /
+    // `kOtherExit`) or repeated calls so an unconsumed or just-written pref is
+    // preserved.
+    g_pending_restart_reason.reset();
+  }
+}
+
+void RecordShutdownSnapshotPref(PrefService* prefs,
+                                RestartMode restart_mode,
+                                bool is_os_shutdown,
+                                bool is_clean_quit) {
+  if (!base::FeatureList::IsEnabled(features::kRecordStartupRestartReason)) {
+    return;
+  }
+
+  if (is_os_shutdown) {
+    if (g_shutdown_metadata_state !=
+        ShutdownMetadataState::kOsShutdownRecorded) {
+      ShutdownSnapshot snapshot{
+          .previous_version = std::string(version_info::GetVersionNumber()),
+          .clean_quit = false,
+          .is_os_shutdown = true,
+          .os_shutdown_timestamp = base::Time::Now(),
+      };
+      prefs->SetDict(prefs::kShutdownSnapshot,
+                     ShutdownSnapshotToDict(snapshot));
+      g_shutdown_metadata_state = ShutdownMetadataState::kOsShutdownRecorded;
+    }
+    return;
+  }
+
+  if (g_shutdown_metadata_state == ShutdownMetadataState::kNotRecorded &&
+      (restart_mode != RestartMode::kNoRestart || is_clean_quit)) {
+    ShutdownSnapshot snapshot{
+        .previous_version = std::string(version_info::GetVersionNumber()),
+        .clean_quit = is_clean_quit,
+        .is_os_shutdown = false,
+    };
+    prefs->SetDict(prefs::kShutdownSnapshot, ShutdownSnapshotToDict(snapshot));
+    g_shutdown_metadata_state = ShutdownMetadataState::kRecorded;
+  }
+}
+
+void RecordDesktopShutdownMetadata(PrefService* prefs,
+                                   RestartMode restart_mode) {
+  // `chrome --headless` runs the full browser process and Local State, so
+  // automated headless runs sharing a user data directory must not overwrite
+  // unconsumed shutdown state.
+  if (headless::IsHeadlessMode()) {
+    return;
+  }
+
+  const bool is_os_shutdown = IsOsShutdown();
+
+  // Require an explicit quit or window-close signal so early startup exits
+  // (such as `--list-apps` or EULA refusal) and silent exits do not record a
+  // clean user quit.
+  const bool is_user_or_window_exit =
+      g_trying_to_quit || g_shutdown_type == ShutdownType::kWindowClose ||
+      g_shutdown_type == ShutdownType::kBrowserExit;
+  const bool is_clean_quit =
+      !is_os_shutdown && restart_mode == RestartMode::kNoRestart &&
+      g_shutdown_type != ShutdownType::kSilentExit && is_user_or_window_exit;
+
+  UpdatePendingRestartReasonPref(prefs, restart_mode, is_os_shutdown,
+                                 is_clean_quit);
+  RecordShutdownSnapshotPref(prefs, restart_mode, is_os_shutdown,
+                             is_clean_quit);
+}
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+
 }  // namespace
 
 void RegisterPrefs(PrefRegistrySimple* registry) {
@@ -222,6 +359,7 @@ void RegisterPrefs(PrefRegistrySimple* registry) {
   registry->RegisterBooleanPref(prefs::kRestartInBackgroundOnShutdown, false);
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   registry->RegisterIntegerPref(prefs::kPendingRestartReason, -1);
+  registry->RegisterDictionaryPref(prefs::kShutdownSnapshot);
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 }
 
@@ -441,31 +579,7 @@ RestartMode RecordShutdownInfoPrefs() {
   }
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-  if (g_shutdown_type == ShutdownType::kEndSession) {
-    g_pending_restart_reason.reset();
-    prefs->ClearPref(prefs::kPendingRestartReason);
-  } else if (restart_mode != RestartMode::kNoRestart) {
-    if (base::FeatureList::IsEnabled(features::kRecordStartupRestartReason) &&
-        g_pending_restart_reason.has_value()) {
-      prefs->SetInteger(prefs::kPendingRestartReason,
-                        static_cast<int>(*g_pending_restart_reason));
-      g_pending_restart_reason.reset();
-    } else {
-      g_pending_restart_reason.reset();
-      prefs->ClearPref(prefs::kPendingRestartReason);
-    }
-  } else if (g_shutdown_type == ShutdownType::kWindowClose ||
-             g_shutdown_type == ShutdownType::kBrowserExit ||
-             g_shutdown_type == ShutdownType::kSilentExit) {
-    // Clear any stale pref on a normal non-restart browser exit so it cannot
-    // leak into a future session.
-    g_pending_restart_reason.reset();
-    prefs->ClearPref(prefs::kPendingRestartReason);
-  } else {
-    // Only clear in-memory state on early non-browser exits (`kNotValid` /
-    // `kOtherExit`) so an unconsumed pref from a prior restart is preserved.
-    g_pending_restart_reason.reset();
-  }
+  RecordDesktopShutdownMetadata(prefs, restart_mode);
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
   return restart_mode;
@@ -630,6 +744,9 @@ void SetTryingToQuit(bool quitting) {
 #endif  // !BUILDFLAG(IS_ANDROID)
     pref_service->ClearPref(prefs::kRestartLastSessionOnShutdown);
   }
+#if BUILDFLAG(IS_MAC)
+  SetIsOsShutdown(false);
+#endif  // BUILDFLAG(IS_MAC)
   ClearPendingRestartReason();
 
 #if BUILDFLAG(ENABLE_BACKGROUND_MODE)
@@ -657,6 +774,24 @@ std::optional<chrome::RestartReason> GetPendingRestartReasonForTesting() {
   CheckAccessedOnCorrectThread();
   return g_pending_restart_reason;
 }
+
+void OnSessionEnding() {
+  CheckAccessedOnCorrectThread();
+  g_is_os_shutdown = true;
+  ClearPendingRestartReason();
+}
+
+base::DictValue ShutdownSnapshotToDict(const ShutdownSnapshot& snapshot) {
+  base::DictValue dict;
+  dict.Set(kShutdownSnapshotPreviousVersionKey, snapshot.previous_version);
+  dict.Set(kShutdownSnapshotCleanQuitKey, snapshot.clean_quit);
+  dict.Set(kShutdownSnapshotIsOsShutdownKey, snapshot.is_os_shutdown);
+  if (!snapshot.os_shutdown_timestamp.is_null()) {
+    dict.Set(kShutdownSnapshotOsShutdownTimestampKey,
+             base::TimeToValue(snapshot.os_shutdown_timestamp));
+  }
+  return dict;
+}
 #else
 void SetPendingRestartReason(chrome::RestartReason /*reason*/) {
   CheckAccessedOnCorrectThread();
@@ -670,7 +805,23 @@ std::optional<chrome::RestartReason> GetPendingRestartReasonForTesting() {
   CheckAccessedOnCorrectThread();
   return std::nullopt;
 }
+
+void OnSessionEnding() {
+  CheckAccessedOnCorrectThread();
+}
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+
+#if BUILDFLAG(IS_MAC)
+void SetIsOsShutdown(bool is_os_shutdown) {
+  CheckAccessedOnCorrectThread();
+  g_is_os_shutdown = is_os_shutdown;
+}
+
+bool IsOsShutdownForTesting() {
+  CheckAccessedOnCorrectThread();
+  return g_is_os_shutdown;
+}
+#endif  // BUILDFLAG(IS_MAC)
 
 base::AutoReset<ShutdownType> SetShutdownTypeForTesting(
     ShutdownType shutdown_type) {
@@ -689,6 +840,8 @@ void ResetShutdownGlobalsForTesting() {
   g_shutdown_type = ShutdownType::kNotValid;
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   g_pending_restart_reason.reset();
+  g_is_os_shutdown = false;
+  g_shutdown_metadata_state = ShutdownMetadataState::kNotRecorded;
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #if BUILDFLAG(IS_CHROMEOS)
   g_shutdown_phase = ShutdownPhase::kNotStarted;

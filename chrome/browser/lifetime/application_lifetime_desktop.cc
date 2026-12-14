@@ -513,7 +513,7 @@ void SessionEnding() {
 
   browser_shutdown::OnShutdownStarting(
       browser_shutdown::ShutdownType::kEndSession);
-  browser_shutdown::ClearPendingRestartReason();
+  browser_shutdown::OnSessionEnding();
 
   // In a clean shutdown, browser_shutdown::OnShutdownStarting sets
   // g_shutdown_type, and browser_shutdown::ShutdownPreThreadsStop calls

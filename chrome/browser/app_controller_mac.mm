@@ -936,24 +936,35 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
 }
 
 - (void)tryToTerminateApplication {
+  // Consume `_isPoweringOff` up front so an aborted or redundant termination
+  // attempt never leaves it sticky for a later manual quit.
+  BOOL isPoweringOff = _isPoweringOff;
+  _isPoweringOff = NO;
+
   if ([self confirmQuitIfNeeded] == ConfirmQuitResultAborted) {
-    // Clear any pending restart state if a relaunch was aborted at the
-    // confirm-quit panel, without disrupting an already-in-flight quit.
-    if (!browser_shutdown::IsTryingToQuit()) {
+    if (browser_shutdown::IsTryingToQuit()) {
+      // Preserve macOS power-off intent if OS shutdown interrupted an in-flight
+      // quit or restart.
+      if (isPoweringOff) {
+        browser_shutdown::SetIsOsShutdown(true);
+      }
+    } else {
+      // Clear any pending restart state if a relaunch was aborted at the
+      // confirm-quit panel, without disrupting an already-in-flight quit.
       browser_shutdown::SetTryingToQuit(false);
     }
     return;
   }
 
   // If termination is already underway (and this is a redundant attempt to
-  // quit) then there's nothing to be done.
+  // quit) then there's nothing to be done, except preserving OS power-off
+  // intent if macOS interrupted an in-flight quit or restart.
   if (browser_shutdown::IsTryingToQuit()) {
+    if (isPoweringOff) {
+      browser_shutdown::SetIsOsShutdown(true);
+    }
     return;
   }
-
-  // Reset this now that we've received the call to terminate.
-  BOOL isPoweringOff = _isPoweringOff;
-  _isPoweringOff = NO;
 
   // Stop the browser from re-opening when we close Chrome while
   // in the first run experience.
@@ -991,6 +1002,11 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
     return;
   }
 
+  // Record OS power-off before closing browsers because macOS power-off exits
+  // through `CloseAllBrowsersAndQuit()` instead of `chrome::SessionEnding()`.
+  if (isPoweringOff) {
+    browser_shutdown::SetIsOsShutdown(true);
+  }
   // Initiate the shutdown.
   chrome::OnClosingAllBrowsers(true);
   chrome::CloseAllBrowsersAndQuit();

@@ -209,9 +209,11 @@ source_set("impl") {
     sources += [ "scheduled_restart_manager.cc" ]
     deps += [
       "//chrome/browser/enterprise",
+      "//chrome/browser/headless",
       "//chrome/common:constants",
       "//components/policy/core/common",
       "//components/prefs",
+      "//components/version_info",
     ]
   }
 
@@ -223,7 +225,6 @@ source_set("impl") {
     deps += [
       "//chrome/browser:flags",
       "//chrome/browser:shell_integration_linux",
-      "//chrome/browser/headless",
     ]
   }
 
@@ -232,10 +233,7 @@ source_set("impl") {
       "dbus_app_quit_action_linux.cc",
       "session_end_listener_linux.cc",
     ]
-    deps += [
-      "//components/dbus",
-      "//components/version_info",
-    ]
+    deps += [ "//components/dbus" ]
   }
 
   if (!is_android && !is_chromeos) {
@@ -300,6 +298,8 @@ if (!is_android) {
         "//chrome/browser/enterprise",
         "//components/policy/core/common",
         "//components/policy/core/common:test_support",
+        "//components/version_info",
+        "//ui/gfx:gfx_switches",
       ]
     }
     if (is_linux) {
@@ -322,7 +322,6 @@ if (!is_android) {
       ]
       deps += [
         "//components/dbus",
-        "//components/version_info",
         "//dbus:test_support",
       ]
     }
