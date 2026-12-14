@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-package org.chromium.chrome.browser.omnibox.suggestions;
+package org.chromium.chrome.browser.omnibox.suggestions.omt_prefetch;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -54,9 +54,9 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.omnibox.R;
-import org.chromium.chrome.browser.omnibox.suggestions.OmniboxSuggestionsDropdown.SuggestionLayoutScrollListener;
-import org.chromium.chrome.browser.omnibox.suggestions.SuggestionsOmtInputAnchor.NativeOmtInputReceiverState;
-import org.chromium.chrome.browser.omnibox.suggestions.SuggestionsOmtInputAnchor.NativeSurfaceControl;
+import org.chromium.chrome.browser.omnibox.suggestions.OmniboxSuggestionsDropdown;
+import org.chromium.chrome.browser.omnibox.suggestions.omt_prefetch.SuggestionsOmtInputAnchor.NativeOmtInputReceiverState;
+import org.chromium.chrome.browser.omnibox.suggestions.omt_prefetch.SuggestionsOmtInputAnchor.NativeSurfaceControl;
 import org.chromium.components.omnibox.OmniboxFeatureList;
 import org.chromium.ui.accessibility.AccessibilityStateTestHelper;
 import org.chromium.ui.base.DeviceInput;
@@ -93,9 +93,7 @@ public class SuggestionsOmtOverlayViewUnitTest {
         mParent = new FrameLayout(mContext);
         mActivity.setContentView(mParent);
         RobolectricUtil.runAllBackgroundAndUi();
-        mDropdown =
-                new OmniboxSuggestionsDropdown(
-                        mContext, null, new SuggestionLayoutScrollListener(mContext));
+        mDropdown = new OmniboxSuggestionsDropdown(mContext, /* attrs= */ null);
         mOverlayView = new SuggestionsOmtOverlayView(mContext, mDropdown);
     }
 

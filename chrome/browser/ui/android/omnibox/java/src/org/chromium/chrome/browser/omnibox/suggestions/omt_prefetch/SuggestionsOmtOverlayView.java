@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-package org.chromium.chrome.browser.omnibox.suggestions;
+package org.chromium.chrome.browser.omnibox.suggestions.omt_prefetch;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
@@ -34,8 +34,9 @@ import org.jni_zero.JniUniquePtr;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.omnibox.R;
-import org.chromium.chrome.browser.omnibox.suggestions.SuggestionsOmtInputAnchor.NativeOmtInputReceiverState;
-import org.chromium.chrome.browser.omnibox.suggestions.SuggestionsOmtInputAnchor.NativeSurfaceControl;
+import org.chromium.chrome.browser.omnibox.suggestions.OmniboxSuggestionsDropdown;
+import org.chromium.chrome.browser.omnibox.suggestions.omt_prefetch.SuggestionsOmtInputAnchor.NativeOmtInputReceiverState;
+import org.chromium.chrome.browser.omnibox.suggestions.omt_prefetch.SuggestionsOmtInputAnchor.NativeSurfaceControl;
 import org.chromium.ui.accessibility.AccessibilityState;
 import org.chromium.ui.base.DeviceInput;
 
@@ -48,7 +49,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * enabled on Android 16+ (Baklava).
  */
 @NullMarked
-class SuggestionsOmtOverlayView extends SurfaceView implements SurfaceHolder.Callback {
+public class SuggestionsOmtOverlayView extends SurfaceView implements SurfaceHolder.Callback {
     private final HandlerThread mInputThread;
     private final Handler mInputHandler;
     private final Handler mMainHandler = new Handler(Looper.getMainLooper());
@@ -64,7 +65,7 @@ class SuggestionsOmtOverlayView extends SurfaceView implements SurfaceHolder.Cal
      *
      * <ul>
      *   <li>Written to {@code true} on the background input thread via {@link
-     *       #onTouchTransferred()} when {@link WindowManager#transferTouchGesture} succeeds in
+     *       #onTouchTransferred()} when {@code WindowManager#transferTouchGesture} succeeds in
      *       native code.
      *   <li>Read on the UI thread in {@link
      *       OmniboxSuggestionsDropdown#dispatchWindowFocusChanged(boolean)} to suppress transient
@@ -142,7 +143,7 @@ class SuggestionsOmtOverlayView extends SurfaceView implements SurfaceHolder.Cal
      * @param context The Context the view is running in.
      * @param dropdown The companion {@link OmniboxSuggestionsDropdown}.
      */
-    SuggestionsOmtOverlayView(Context context, OmniboxSuggestionsDropdown dropdown) {
+    public SuggestionsOmtOverlayView(Context context, OmniboxSuggestionsDropdown dropdown) {
         super(context);
         mDropdown = dropdown;
         mInputThread = new HandlerThread("OmniboxOmtInputThread");
@@ -169,7 +170,7 @@ class SuggestionsOmtOverlayView extends SurfaceView implements SurfaceHolder.Cal
      * @param parent The parent {@link FrameLayout} (typically the container layout) to attach into.
      */
     @SuppressLint("RtlHardcoded")
-    void attachToParent(FrameLayout parent) {
+    public void attachToParent(FrameLayout parent) {
         setVisibility(View.GONE);
         // Pin to physical TOP|LEFT rather than FrameLayout's default TOP|START (which resolves to
         // RIGHT in RTL) so getLeft() remains 0 when targetWidth < parentWidth and
@@ -197,7 +198,7 @@ class SuggestionsOmtOverlayView extends SurfaceView implements SurfaceHolder.Cal
     }
 
     /** Cleans up resources associated with the overlay view. */
-    void destroy() {
+    public void destroy() {
         detachFromParent();
         mInputThread.quitSafely();
     }
@@ -214,7 +215,7 @@ class SuggestionsOmtOverlayView extends SurfaceView implements SurfaceHolder.Cal
      *
      * <p>Must be called on the UI thread.
      */
-    void updateOverlayVisualState() {
+    public void updateOverlayVisualState() {
         updateOverlayVisibility(matchSuggestionsDropdownPlacement(getRootWindowInsets()));
     }
 
@@ -360,7 +361,8 @@ class SuggestionsOmtOverlayView extends SurfaceView implements SurfaceHolder.Cal
                 });
     }
 
-    boolean isTouchTransferActive() {
+    /** Returns whether a touch gesture transfer to the main window is currently in progress. */
+    public boolean isTouchTransferActive() {
         return mTouchTransferActive.get();
     }
 
@@ -368,7 +370,11 @@ class SuggestionsOmtOverlayView extends SurfaceView implements SurfaceHolder.Cal
         mTouchTransferActive.set(false);
     }
 
-    void onGestureEnded() {
+    /**
+     * Notifies the overlay that the active touch gesture on the dropdown ended so transient focus
+     * loss suppression can be cleared once queued window-focus messages are processed.
+     */
+    public void onGestureEnded() {
         // WindowManager dispatches MSG_WINDOW_FOCUS_CHANGED asynchronously via the main
         // Looper queue. For fast taps or flings, ACTION_UP completes before the queued focus
         // messages are processed. Posting the reset places it at the tail of the FIFO queue
@@ -478,7 +484,7 @@ class SuggestionsOmtOverlayView extends SurfaceView implements SurfaceHolder.Cal
                 });
     }
 
-    HandlerThread getInputThreadForTesting() {
+    public HandlerThread getInputThreadForTesting() {
         return mInputThread;
     }
 

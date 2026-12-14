@@ -178,8 +178,6 @@ android_library("java") {
     "java/src/org/chromium/chrome/browser/omnibox/suggestions/SuggestionListViewBinder.java",
     "java/src/org/chromium/chrome/browser/omnibox/suggestions/SuggestionProcessor.java",
     "java/src/org/chromium/chrome/browser/omnibox/suggestions/SuggestionsListAnimation.java",
-    "java/src/org/chromium/chrome/browser/omnibox/suggestions/SuggestionsOmtInputAnchor.java",
-    "java/src/org/chromium/chrome/browser/omnibox/suggestions/SuggestionsOmtOverlayView.java",
     "java/src/org/chromium/chrome/browser/omnibox/suggestions/UnsyncedSuggestionsListAnimation.java",
     "java/src/org/chromium/chrome/browser/omnibox/suggestions/UrlBarDelegate.java",
     "java/src/org/chromium/chrome/browser/omnibox/suggestions/action/CrossDeviceTabAction.java",
@@ -225,6 +223,8 @@ android_library("java") {
     "java/src/org/chromium/chrome/browser/omnibox/suggestions/mostvisited/MostVisitedTileViewBinder.java",
     "java/src/org/chromium/chrome/browser/omnibox/suggestions/mostvisited/MostVisitedTileViewProperties.java",
     "java/src/org/chromium/chrome/browser/omnibox/suggestions/mostvisited/MostVisitedTilesProcessor.java",
+    "java/src/org/chromium/chrome/browser/omnibox/suggestions/omt_prefetch/SuggestionsOmtInputAnchor.java",
+    "java/src/org/chromium/chrome/browser/omnibox/suggestions/omt_prefetch/SuggestionsOmtOverlayView.java",
     "java/src/org/chromium/chrome/browser/omnibox/suggestions/tabgroup/TabGroupSuggestionProcessor.java",
     "java/src/org/chromium/chrome/browser/omnibox/suggestions/tail/AlignmentManager.java",
     "java/src/org/chromium/chrome/browser/omnibox/suggestions/tail/TailSuggestionProcessor.java",
@@ -405,7 +405,7 @@ generate_jni("jni_headers") {
     "java/src/org/chromium/chrome/browser/omnibox/fusebox/SuggestedTabInfo.java",
     "java/src/org/chromium/chrome/browser/omnibox/geo/GeolocationHeader.java",
     "java/src/org/chromium/chrome/browser/omnibox/suggestions/AutocompleteController.java",
-    "java/src/org/chromium/chrome/browser/omnibox/suggestions/SuggestionsOmtInputAnchor.java",
+    "java/src/org/chromium/chrome/browser/omnibox/suggestions/omt_prefetch/SuggestionsOmtInputAnchor.java",
   ]
 }
 
@@ -529,7 +529,7 @@ android_library("unit_device_javatests") {
   sources = [
     "java/src/org/chromium/chrome/browser/omnibox/UrlBarUiTest.java",
     "java/src/org/chromium/chrome/browser/omnibox/status/StatusViewRenderTest.java",
-    "java/src/org/chromium/chrome/browser/omnibox/suggestions/SuggestionsOmtOverlayViewUiTest.java",
+    "java/src/org/chromium/chrome/browser/omnibox/suggestions/omt_prefetch/SuggestionsOmtOverlayViewUiTest.java",
   ]
   deps = [
     ":java",
@@ -654,8 +654,6 @@ robolectric_library("junit") {
     "java/src/org/chromium/chrome/browser/omnibox/suggestions/SimpleSelectionControllerUnitTest.java",
     "java/src/org/chromium/chrome/browser/omnibox/suggestions/SuggestionHorizontalDividerUnitTest.java",
     "java/src/org/chromium/chrome/browser/omnibox/suggestions/SuggestionListViewBinderUnitTest.java",
-    "java/src/org/chromium/chrome/browser/omnibox/suggestions/SuggestionsOmtInputAnchorUnitTest.java",
-    "java/src/org/chromium/chrome/browser/omnibox/suggestions/SuggestionsOmtOverlayViewUnitTest.java",
     "java/src/org/chromium/chrome/browser/omnibox/suggestions/UnsyncedSuggestionsListAnimationUnitTest.java",
     "java/src/org/chromium/chrome/browser/omnibox/suggestions/action/CrossDeviceTabActionUnitTest.java",
     "java/src/org/chromium/chrome/browser/omnibox/suggestions/action/OmniboxActionDelegateImplUnitTest.java",
@@ -690,6 +688,8 @@ robolectric_library("junit") {
     "java/src/org/chromium/chrome/browser/omnibox/suggestions/entity/EntitySuggestionViewBinderUnitTest.java",
     "java/src/org/chromium/chrome/browser/omnibox/suggestions/mostvisited/MostVisitedTileViewBinderUnitTest.java",
     "java/src/org/chromium/chrome/browser/omnibox/suggestions/mostvisited/MostVisitedTilesProcessorUnitTest.java",
+    "java/src/org/chromium/chrome/browser/omnibox/suggestions/omt_prefetch/SuggestionsOmtInputAnchorUnitTest.java",
+    "java/src/org/chromium/chrome/browser/omnibox/suggestions/omt_prefetch/SuggestionsOmtOverlayViewUnitTest.java",
     "java/src/org/chromium/chrome/browser/omnibox/suggestions/tabgroup/TabGroupSuggestionProcessorUnitTest.java",
     "java/src/org/chromium/chrome/browser/omnibox/suggestions/tail/AlignmentManagerUnitTest.java",
     "java/src/org/chromium/chrome/browser/omnibox/suggestions/tail/TailSuggestionProcessorUnitTest.java",

@@ -33,6 +33,7 @@ import org.chromium.chrome.browser.omnibox.OmniboxMetrics;
 import org.chromium.chrome.browser.omnibox.R;
 import org.chromium.chrome.browser.omnibox.styles.OmniboxResourceProvider;
 import org.chromium.chrome.browser.omnibox.suggestions.SelectionController.TraversalMode;
+import org.chromium.chrome.browser.omnibox.suggestions.omt_prefetch.SuggestionsOmtOverlayView;
 import org.chromium.components.omnibox.OmniboxFeatures;
 import org.chromium.ui.base.KeyNavigationUtil;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
@@ -98,8 +99,8 @@ public class OmniboxSuggestionsDropdown extends RecyclerView {
     }
 
     /**
-     * Interface that will receive notifications when the user navigates the Suggestions list
-     * using tab or arrow keys.
+     * Interface that will receive notifications when the user navigates the Suggestions list using
+     * tab or arrow keys.
      */
     public interface NavigationListener {
         /**
@@ -678,8 +679,7 @@ public class OmniboxSuggestionsDropdown extends RecyclerView {
     public void emitWindowContentChangedAnnouncement() {
         cancelWindowContentChangedAnnouncement();
 
-        @StringRes
-        int announcedStringRes = R.string.accessibility_omnibox_suggested_items;
+        @StringRes int announcedStringRes = R.string.accessibility_omnibox_suggested_items;
 
         // Note: can't use postDelayed until minSdk is 28.
         mHandler.postAtTime(
@@ -739,7 +739,7 @@ public class OmniboxSuggestionsDropdown extends RecyclerView {
     }
 
     /** Sets the active OMT overlay SurfaceView instance. */
-    void setOmtOverlayView(@Nullable SuggestionsOmtOverlayView view) {
+    public void setOmtOverlayView(@Nullable SuggestionsOmtOverlayView view) {
         mOmtOverlayView = view;
     }
 

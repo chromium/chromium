@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_ANDROID_OMNIBOX_SUGGESTIONS_OMT_INPUT_ANCHOR_H_
-#define CHROME_BROWSER_ANDROID_OMNIBOX_SUGGESTIONS_OMT_INPUT_ANCHOR_H_
+#ifndef CHROME_BROWSER_ANDROID_OMNIBOX_OMT_PREFETCH_SUGGESTIONS_OMT_INPUT_ANCHOR_H_
+#define CHROME_BROWSER_ANDROID_OMNIBOX_OMT_PREFETCH_SUGGESTIONS_OMT_INPUT_ANCHOR_H_
 
 #include <android/input.h>
 #include <jni.h>
@@ -72,4 +72,4 @@ bool OnMotionEvent(void* context, AInputEvent* motion_event);
 
 }  // namespace omnibox
 
-#endif  // CHROME_BROWSER_ANDROID_OMNIBOX_SUGGESTIONS_OMT_INPUT_ANCHOR_H_
+#endif  // CHROME_BROWSER_ANDROID_OMNIBOX_OMT_PREFETCH_SUGGESTIONS_OMT_INPUT_ANCHOR_H_

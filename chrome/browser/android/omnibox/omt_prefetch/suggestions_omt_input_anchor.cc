@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/android/omnibox/suggestions_omt_input_anchor.h"
+#include "chrome/browser/android/omnibox/omt_prefetch/suggestions_omt_input_anchor.h"
 
 #include <android/input.h>
 #include <android/looper.h>
