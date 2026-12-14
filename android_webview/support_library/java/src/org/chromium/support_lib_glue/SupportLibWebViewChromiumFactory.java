@@ -174,7 +174,7 @@ public class SupportLibWebViewChromiumFactory
                 Features.PROFILE_SELECTED_SITE_ISOLATION_V1,
                 Features.WEBGPU + Features.DEV_SUFFIX,
                 WebFeatures.WEB_CONTENT_V2,
-                Features.SERIALIZE_STATE + Features.DEV_SUFFIX,
+                Features.SERIALIZE_STATE,
                 Features.WEBVIEW_NAVIGATE_REFERRER,
                 Features.DOWNLOAD_HANDLER,
                 Features.PAGE_GET_CANONICAL_URL,
