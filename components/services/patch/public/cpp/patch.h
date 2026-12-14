@@ -6,7 +6,7 @@
 #define COMPONENTS_SERVICES_PATCH_PUBLIC_CPP_PATCH_H_
 
 #include "base/functional/callback_forward.h"
-#include "components/services/patch/public/mojom/file_patcher.mojom.h"
+#include "components/services/patch/public/mojom/file_patcher.mojom-forward.h"
 #include "components/zucchini/zucchini.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 
@@ -25,12 +25,13 @@ void PuffPatch(mojo::PendingRemote<mojom::FilePatcher> file_patcher,
                base::OnceCallback<void(int result)> callback);
 
 // Patches `in` with `patch` using Zucchini and writes the output to `out`.
-// `callback` will be run on the same sequence.
+// Runs `callback` on the calling sequence, or drops it if `file_patcher`
+// disconnects.
 void ZucchiniPatch(
     mojo::PendingRemote<mojom::FilePatcher> file_patcher,
-    base::File input_abs_path,
-    base::File patch_abs_path,
-    base::File output_abs_path,
+    base::File in,
+    base::File patch,
+    base::File out,
     base::OnceCallback<void(zucchini::status::Code result)> callback);
 
 }  // namespace patch

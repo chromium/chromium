@@ -31,11 +31,10 @@ void FilePatcherImpl::PatchFilePuffPatch(base::File input_file,
   std::move(callback).Run(patch_result_status);
 }
 
-void FilePatcherImpl::PatchFileZucchini(
-    base::File input_file,
-    base::File patch_file,
-    base::File output_file,
-    base::OnceCallback<void(zucchini::status::Code)> callback) {
+void FilePatcherImpl::PatchFileZucchini(base::File input_file,
+                                        base::File patch_file,
+                                        base::File output_file,
+                                        PatchFileZucchiniCallback callback) {
   std::move(callback).Run(zucchini::Apply(
       std::move(input_file), std::move(patch_file), std::move(output_file)));
 }

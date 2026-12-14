@@ -5,7 +5,6 @@
 #ifndef COMPONENTS_SERVICES_PATCH_FILE_PATCHER_IMPL_H_
 #define COMPONENTS_SERVICES_PATCH_FILE_PATCHER_IMPL_H_
 
-#include "base/functional/callback_forward.h"
 #include "components/services/patch/public/mojom/file_patcher.mojom.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/receiver.h"
@@ -32,16 +31,15 @@ class FilePatcherImpl : public mojom::FilePatcher {
 
  private:
   // patch::mojom::FilePatcher:
-  void PatchFilePuffPatch(base::File input_file_path,
-                          base::File patch_file_path,
-                          base::File output_file_path,
+  void PatchFilePuffPatch(base::File input_file,
+                          base::File patch_file,
+                          base::File output_file,
                           PatchFilePuffPatchCallback callback) override;
 
-  void PatchFileZucchini(
-      base::File input_file_path,
-      base::File patch_file_path,
-      base::File output_file_path,
-      base::OnceCallback<void(zucchini::status::Code)> callback) override;
+  void PatchFileZucchini(base::File input_file,
+                         base::File patch_file,
+                         base::File output_file,
+                         PatchFileZucchiniCallback callback) override;
 
   mojo::Receiver<mojom::FilePatcher> receiver_{this};
 };
