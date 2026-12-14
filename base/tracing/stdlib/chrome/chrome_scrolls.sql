@@ -131,7 +131,10 @@ CREATE PERFETTO TABLE chrome_scroll_update_input_pipeline (
   is_presented BOOL,
   -- Whether the corresponding frame is janky based on the
   -- Event.ScrollJank.DelayedFramesPercentage.FixedWindow metric. This comes
-  -- directly from `perfetto.protos.EventLatency.is_janky_scrolled_frame`.
+  -- directly from `perfetto.protos.EventLatency.is_janky_scrolled_frame` and
+  -- is NULL when the v1 metric did not assign jankiness to this EventLatency
+  -- (e.g. unpresented/coalesced/non-damaging scroll updates, scroll starts
+  -- presented in the same frame, or older Chrome versions).
   is_janky BOOL,
   -- Whether the corresponding scroll is inertial (fling).
   -- If this is `true`, "generation" and "touch_move" related timestamps and
@@ -752,7 +755,10 @@ CREATE PERFETTO TABLE chrome_scroll_update_info (
   is_presented BOOL,
   -- Whether the corresponding frame is janky based on the
   -- Event.ScrollJank.DelayedFramesPercentage.FixedWindow metric. This comes
-  -- directly from `perfetto.protos.EventLatency.is_janky_scrolled_frame`.
+  -- directly from `perfetto.protos.EventLatency.is_janky_scrolled_frame` and
+  -- is NULL when the v1 metric did not assign jankiness to this EventLatency
+  -- (e.g. unpresented/coalesced/non-damaging scroll updates, scroll starts
+  -- presented in the same frame, or older Chrome versions).
   is_janky BOOL,
   -- Whether the corresponding scroll is inertial (fling).
   -- If this is `true`, "generation" and "touch_move" related timestamps and
@@ -1046,7 +1052,10 @@ CREATE PERFETTO TABLE chrome_scroll_frame_info (
   vsync_interval_dur DURATION,
   -- Whether the corresponding frame is janky based on the
   -- Event.ScrollJank.DelayedFramesPercentage.FixedWindow metric. This comes
-  -- directly from `perfetto.protos.EventLatency.is_janky_scrolled_frame`.
+  -- directly from `perfetto.protos.EventLatency.is_janky_scrolled_frame` and
+  -- is NULL when the v1 metric did not assign jankiness to this EventLatency
+  -- (e.g. unpresented/coalesced/non-damaging scroll updates, scroll starts
+  -- presented in the same frame, or older Chrome versions).
   is_janky BOOL,
   -- Whether the corresponding scroll is inertial (fling).
   is_inertial BOOL,

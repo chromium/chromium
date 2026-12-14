@@ -43,7 +43,10 @@ CREATE PERFETTO TABLE chrome_event_latencies (
   -- Vsync interval (in milliseconds).
   vsync_interval_ms DOUBLE,
   -- Whether the corresponding frame is janky based on the
-  -- Event.ScrollJank.DelayedFramesPercentage.FixedWindow metric.
+  -- Event.ScrollJank.DelayedFramesPercentage.FixedWindow metric. NULL if the v1
+  -- metric did not assign jankiness to this EventLatency (e.g. non-scroll
+  -- events, unpresented/coalesced/non-damaging scroll updates, scroll starts
+  -- presented in the same frame, or older Chrome versions).
   is_janky_scrolled_frame BOOL,
   -- Timestamp when the event arrived in the renderer compositor, inferred from
   -- the end of `BrowserMainToRendererCompositor` /
@@ -153,7 +156,7 @@ SELECT
   extract_arg(arg_set_id, 'event_latency.event_type') AS event_type,
   slice.track_id,
   extract_arg(arg_set_id, 'event_latency.vsync_interval_ms') AS vsync_interval_ms,
-  coalesce(extract_arg(arg_set_id, 'event_latency.is_janky_scrolled_frame'), 0) AS is_janky_scrolled_frame,
+  extract_arg(arg_set_id, 'event_latency.is_janky_scrolled_frame') AS is_janky_scrolled_frame,
   pivoted_stages.arrived_in_renderer_compositor_ts,
   pivoted_stages.buffer_available_timestamp,
   pivoted_stages.buffer_ready_timestamp,
@@ -190,7 +193,10 @@ CREATE PERFETTO TABLE chrome_gesture_scroll_updates (
   -- Vsync interval (in milliseconds).
   vsync_interval_ms DOUBLE,
   -- Whether the corresponding frame is janky based on the
-  -- Event.ScrollJank.DelayedFramesPercentage.FixedWindow metric.
+  -- Event.ScrollJank.DelayedFramesPercentage.FixedWindow metric. NULL if the v1
+  -- metric did not assign jankiness to this EventLatency (e.g.
+  -- unpresented/coalesced/non-damaging scroll updates, scroll starts presented
+  -- in the same frame, or older Chrome versions).
   is_janky BOOL,
   -- Timestamp when the event arrived in the renderer compositor, or NULL if
   -- unavailable.
