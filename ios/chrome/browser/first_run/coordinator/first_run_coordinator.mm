@@ -105,8 +105,8 @@ class FirstRunCoordinatorMetricsHelper final {
 }
 
 - (void)dealloc {
-  CHECK(!_navigationController, base::NotFatalUntil::M155);
-  CHECK(!_childCoordinator, base::NotFatalUntil::M155);
+  CHECK(!_navigationController);
+  CHECK(!_childCoordinator);
   CHECK(!_liveActivityHelper);
 }
 
@@ -150,7 +150,7 @@ class FirstRunCoordinatorMetricsHelper final {
 
 - (void)firstRunScreenCoordinatorWantsToBeStopped:
     (ChromeCoordinator*)coordinator {
-  CHECK_EQ(coordinator, self.childCoordinator, base::NotFatalUntil::M155);
+  CHECK_EQ(coordinator, self.childCoordinator);
   [self stopChildCoordinator];
   [self presentScreen:[self.screenProvider nextScreenType]];
 

@@ -127,12 +127,12 @@ bool UserActionIsRequiredToHaveTabSyncWork(syncer::SyncService* sync_service) {
                    syncService:(syncer::SyncService*)syncService {
   self = [super init];
   if (self) {
-    CHECK(authService, base::NotFatalUntil::M155);
-    CHECK(sessionSyncService, base::NotFatalUntil::M155);
-    CHECK(identityManager, base::NotFatalUntil::M155);
-    CHECK(restoreService, base::NotFatalUntil::M155);
-    CHECK(faviconLoader, base::NotFatalUntil::M155);
-    CHECK(syncService, base::NotFatalUntil::M155);
+    CHECK(authService);
+    CHECK(sessionSyncService);
+    CHECK(identityManager);
+    CHECK(restoreService);
+    CHECK(faviconLoader);
+    CHECK(syncService);
     _sessionSyncService = sessionSyncService;
     _identityManager = identityManager;
     _authService = authService;

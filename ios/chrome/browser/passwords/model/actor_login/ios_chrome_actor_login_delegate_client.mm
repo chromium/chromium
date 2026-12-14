@@ -130,9 +130,7 @@ IOSChromeActorLoginDelegateClient::CreateSiwgController(
     base::TimeTicks attempt_login_tool_start_time,
     base::OnceCallback<void(bool)> post_button_click_login_result_callback) {
   // Not supported on iOS.
-  NOTREACHED(base::NotFatalUntil::M155)
-      << "Should not have received federated login credential on iOS.";
-  return nullptr;
+  NOTREACHED() << "Should not have received federated login credential on iOS.";
 }
 
 bool IOSChromeActorLoginDelegateClient::IsTaskInFocus() {
@@ -147,15 +145,13 @@ bool IOSChromeActorLoginDelegateClient::SupportsFedCmEmbedderInitiatedLogin() {
 }
 
 void IOSChromeActorLoginDelegateClient::RemoveFederatedEmbedderLoginRequest() {
-  NOTREACHED(base::NotFatalUntil::M155)
-      << "Should not have received federated login credential on iOS.";
+  NOTREACHED() << "Should not have received federated login credential on iOS.";
 }
 
 void IOSChromeActorLoginDelegateClient::ObserveControlStateForCurrentTask(
     base::OnceClosure on_released_callback) {
   // Not supported on iOS.
-  NOTREACHED(base::NotFatalUntil::M155)
-      << "Should not have received federated login credential on iOS.";
+  NOTREACHED() << "Should not have received federated login credential on iOS.";
 }
 
 base::WeakPtr<ActorLoginDelegateClient>

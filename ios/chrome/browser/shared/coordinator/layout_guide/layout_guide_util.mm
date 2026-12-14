@@ -9,37 +9,14 @@
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
-#import "ios/chrome/browser/shared/ui/util/util_swift.h"
-
-namespace {
-
-LayoutGuideCenter* SharedInstance() {
-  NOTREACHED(base::NotFatalUntil::M155);
-  static LayoutGuideCenter* globalLayoutGuideCenter;
-  static dispatch_once_t onceToken;
-  dispatch_once(&onceToken, ^{
-    globalLayoutGuideCenter = [[LayoutGuideCenter alloc] init];
-  });
-  return globalLayoutGuideCenter;
-}
-
-}  // namespace
 
 LayoutGuideCenter* LayoutGuideCenterForBrowser(Browser* browser) {
-  CHECK(browser, base::NotFatalUntil::M155)
-      << "Use the new Scene scoped center.";
-  if (!browser) {
-    // If there is no browser, return a global layout guide center.
-    return SharedInstance();
-  }
+  CHECK(browser) << "Use the new Scene scoped center.";
 
   SceneState* sceneState = browser->GetSceneState();
   LayoutGuideSceneAgent* layoutGuideSceneAgent =
       [LayoutGuideSceneAgent agentFromScene:sceneState];
-  CHECK(layoutGuideSceneAgent, base::NotFatalUntil::M155);
-  if (!layoutGuideSceneAgent) {
-    return SharedInstance();
-  }
+  CHECK(layoutGuideSceneAgent);
 
   ProfileIOS* profile = browser->GetProfile();
   if (profile && profile->IsOffTheRecord()) {

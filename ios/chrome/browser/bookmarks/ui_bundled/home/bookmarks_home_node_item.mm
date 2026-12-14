@@ -134,7 +134,7 @@ const NSInteger kNumberOfTitleLines = 2;
 
 - (const bookmarks::BookmarkNode*)bookmarkNode:
     (const bookmarks::BookmarkModel*)model {
-  CHECK(model, base::NotFatalUntil::M155);
+  CHECK(model);
   return model->GetNodeById(_id_);
 }
 

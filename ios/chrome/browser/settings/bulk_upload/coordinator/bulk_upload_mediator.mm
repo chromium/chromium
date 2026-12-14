@@ -106,7 +106,7 @@ const std::array<BulkUploadModelItem, 3> GetUploadModelItems() {
 }
 
 - (void)dealloc {
-  CHECK(!_syncService, base::NotFatalUntil::M155);
+  CHECK(!_syncService);
 }
 
 - (void)disconnect {

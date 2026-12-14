@@ -17,7 +17,6 @@
 #import "base/functional/callback.h"
 #import "base/functional/callback_helpers.h"
 #import "base/memory/weak_ptr.h"
-#import "base/not_fatal_until.h"
 #import "base/time/time.h"
 #import "components/feature_engagement/public/event_constants.h"
 #import "components/feature_engagement/public/feature_constants.h"
@@ -771,7 +770,7 @@ void GeminiBrowserAgent::StartGeminiFlow(UIViewController* base_view_controller,
   // invoked.
   if (is_floaty_invoked_) {
     entry_point_ = startup_state.entryPoint;
-    CHECK(gemini_container_mediator_, base::NotFatalUntil::M155);
+    CHECK(gemini_container_mediator_);
     [gemini_container_mediator_ updateWithStartupState:startup_state];
     if (IsChromeNextIaEnabled() && IsFullscreenRefactoringEnabled()) {
       [HandlerForProtocol(browser_->GetCommandDispatcher(), FullscreenCommands)
@@ -825,7 +824,7 @@ void GeminiBrowserAgent::InvokeNewFloaty(UIViewController* base_view_controller,
   entry_point_ = startup_state.entryPoint;
   SetSessionCommandHandlers();
 
-  CHECK(gemini_container_mediator_, base::NotFatalUntil::M155);
+  CHECK(gemini_container_mediator_);
   [gemini_container_mediator_.gatewayManager.pageStateChangeHandler
       setBaseViewController:base_view_controller];
   GeminiConfiguration* config = [gemini_container_mediator_
@@ -1042,7 +1041,7 @@ void GeminiBrowserAgent::InvokeFloaty(GeminiConfiguration* config) {
   ios::provider::StartGeminiOverlay(config);
   last_shown_view_state_ = ios::provider::GetCurrentGeminiViewState();
   is_floaty_invoked_ = true;
-  CHECK(gemini_container_mediator_, base::NotFatalUntil::M155);
+  CHECK(gemini_container_mediator_);
   [gemini_container_mediator_ onFloatyInvoked];
   if (IsChromeNextIaEnabled()) {
     ios::provider::UpdateOverlayOffsetWithOpacity(GetFloatyOffset(),
@@ -1386,7 +1385,7 @@ void GeminiBrowserAgent::DismissFloaty() {
 
   LogLiveSessionMetrics(/*force=*/true);
 
-  CHECK(gemini_container_mediator_, base::NotFatalUntil::M155);
+  CHECK(gemini_container_mediator_);
   [gemini_container_mediator_ onFloatyDismiss];
 
   [session_metrics_manager_
@@ -1853,7 +1852,7 @@ void GeminiBrowserAgent::LogLiveSessionStartedMetrics() {
 }
 
 void GeminiBrowserAgent::SetSessionCommandHandlers() {
-  CHECK(gemini_container_mediator_, base::NotFatalUntil::M155);
+  CHECK(gemini_container_mediator_);
   CommandDispatcher* dispatcher = browser_->GetCommandDispatcher();
   gemini_container_mediator_.gatewayManager.sessionHandler.settingsHandler =
       HandlerForProtocol(dispatcher, SettingsCommands);

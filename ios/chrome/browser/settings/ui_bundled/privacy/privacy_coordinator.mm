@@ -120,13 +120,13 @@
 
 - (void)privacyTableViewControllerWasRemoved:
     (PrivacyTableViewController*)controller {
-  CHECK_EQ(self.viewController, controller, base::NotFatalUntil::M155);
+  CHECK_EQ(self.viewController, controller);
   [self.delegate privacyCoordinatorViewControllerWasRemoved:self];
 }
 
 - (void)showSyncSettingsWithViewController:
     (PrivacyTableViewController*)controller {
-  CHECK_EQ(self.viewController, controller, base::NotFatalUntil::M155);
+  CHECK_EQ(self.viewController, controller);
   AuthenticationService* authService =
       AuthenticationServiceFactory::GetForProfile(self.profile);
   if (!authService->HasPrimaryIdentity() || !authService->SigninEnabled()) {

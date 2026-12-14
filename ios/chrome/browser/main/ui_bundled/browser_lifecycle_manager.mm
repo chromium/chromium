@@ -74,10 +74,10 @@
   CHECK(!_isShutdown);
   TRACE_EVENT("ui",
               "-[BrowserLifecycleManager createMainCoordinatorAndInterface]");
-  CHECK(!_mainInterface, base::NotFatalUntil::M155)
+  CHECK(!_mainInterface)
       << "-createMainCoordinatorAndInterface must not be called multiple times";
 
-  CHECK(!_mainBrowserCoordinator, base::NotFatalUntil::M155);
+  CHECK(!_mainBrowserCoordinator);
   // Create the main coordinator, and thus the main interface.
   _mainBrowserCoordinator = [[BrowserCoordinator alloc]
       initWithBaseViewController:nil
@@ -312,10 +312,10 @@
 - (WrangledBrowser*)createOTRInterface {
   CHECK(!_isShutdown);
   TRACE_EVENT("ui", "-[BrowserLifecycleManager createOTRInterface]");
-  CHECK(!_incognitoInterface, base::NotFatalUntil::M155);
+  CHECK(!_incognitoInterface);
 
   // The backing coordinator should not have been created yet.
-  CHECK(!_incognitoBrowserCoordinator, base::NotFatalUntil::M155);
+  CHECK(!_incognitoBrowserCoordinator);
   _incognitoBrowserCoordinator =
       [[BrowserCoordinator alloc] initWithBaseViewController:nil
                                                      browser:_otrBrowser.get()];

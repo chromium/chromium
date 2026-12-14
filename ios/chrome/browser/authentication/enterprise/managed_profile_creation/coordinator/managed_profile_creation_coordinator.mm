@@ -51,7 +51,7 @@
   if (self) {
     // Sign-in related work should be done on regular browser.
     CHECK_EQ(browser->type(), Browser::Type::kRegular);
-    CHECK(identity, base::NotFatalUntil::M155);
+    CHECK(identity);
     _identity = identity;
     _hostedDomain = hostedDomain;
     _mode = mode;
@@ -60,7 +60,7 @@
 }
 
 - (void)dealloc {
-  CHECK(!_mediator, base::NotFatalUntil::M155);
+  CHECK(!_mediator);
 }
 
 #pragma mark - ChromeCoordinator

@@ -25,7 +25,7 @@
                               hostedDomain:(NSString*)hostedDomain {
   self = [super initWithBaseViewController:viewController browser:browser];
   if (self) {
-    CHECK(userEmail, base::NotFatalUntil::M155);
+    CHECK(userEmail);
     _userEmail = userEmail;
     _hostedDomain = hostedDomain;
   }
@@ -33,7 +33,7 @@
 }
 
 - (void)dealloc {
-  CHECK(!_navigationController, base::NotFatalUntil::M155);
+  CHECK(!_navigationController);
 }
 
 #pragma mark - ChromeCoordinator

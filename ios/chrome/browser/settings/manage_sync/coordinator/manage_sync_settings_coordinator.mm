@@ -770,7 +770,7 @@ enum class ActionAfterReauth {
 #pragma mark - BulkUploadCoordinatorDelegate
 
 - (void)bulkUploadCoordinatorShouldStop:(BulkUploadCoordinator*)coordinator {
-  CHECK_EQ(coordinator, _bulkUploadCoordinator, base::NotFatalUntil::M155);
+  CHECK_EQ(coordinator, _bulkUploadCoordinator);
   [self stopBulkUpload];
 }
 

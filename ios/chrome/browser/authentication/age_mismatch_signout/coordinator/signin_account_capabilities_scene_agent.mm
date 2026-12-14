@@ -11,7 +11,6 @@
 #import "base/functional/callback.h"
 #import "base/location.h"
 #import "base/metrics/histogram_functions.h"
-#import "base/not_fatal_until.h"
 #import "base/time/time.h"
 #import "components/prefs/pref_service.h"
 #import "components/signin/public/base/consent_level.h"
@@ -223,8 +222,7 @@ void SignOutDoneForSceneState(id<SystemIdentity> identity,
 
 - (void)ageMismatchSignoutCoordinatorUserWantsToUseAnotherAccount:
     (AgeMismatchSignoutCoordinator*)coordinator {
-  CHECK_EQ(coordinator, _ageMismatchSignoutCoordinator,
-           base::NotFatalUntil::M155);
+  CHECK_EQ(coordinator, _ageMismatchSignoutCoordinator);
   // The coordinator should not be stopped while the delegate method is called,
   // to avoid reentry issues.
   __weak __typeof(self) weakSelf = self;
@@ -405,19 +403,19 @@ void SignOutDoneForSceneState(id<SystemIdentity> identity,
   if (_isAgeMismatchSignoutInProgress) {
     // This case is when there was no profile switching during sign-out.
     // This method is called on the scene agent who triggered the sign-out flow.
-    CHECK(_applicationUIBlocker, base::NotFatalUntil::M155);
+    CHECK(_applicationUIBlocker);
     // Sign-out is done.
     _isAgeMismatchSignoutInProgress = NO;
   } else {
     // This case is when there was a profile switching during sign-out.
     // This method is called on the newly created scene agent. This scene agent
     // didn't trigger the sign-out. But it needs to finish the workflow.
-    CHECK(!_applicationUIBlocker, base::NotFatalUntil::M155);
+    CHECK(!_applicationUIBlocker);
     SceneState* sceneState = self.sceneState;
     _applicationUIBlocker = ScopedUIBlocker::AppScoped(
         sceneState, sceneState.profileState.appState);
   }
-  CHECK(!_ageMismatchSignoutCoordinator, base::NotFatalUntil::M155);
+  CHECK(!_ageMismatchSignoutCoordinator);
   // Show the age mismatch signout screen.
   _ageMismatchSignoutCoordinator = [[AgeMismatchSignoutCoordinator alloc]
       initWithBaseViewController:[_sceneUIProvider activeViewController]

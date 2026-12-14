@@ -1027,11 +1027,11 @@ NSString* const kSettingsDoneButtonId = @"kSettingsDoneButtonId";
     // No need to open it.
     return;
   }
-  CHECK(!self.manageSyncSettingsCoordinator, base::NotFatalUntil::M155);
+  CHECK(!self.manageSyncSettingsCoordinator);
   AuthenticationService* authService =
       AuthenticationServiceFactory::GetForProfile(_browser->GetProfile());
-  CHECK(authService->HasPrimaryIdentity(), base::NotFatalUntil::M155);
-  CHECK(authService->SigninEnabled(), base::NotFatalUntil::M155);
+  CHECK(authService->HasPrimaryIdentity());
+  CHECK(authService->SigninEnabled());
   self.manageSyncSettingsCoordinator = [[ManageSyncSettingsCoordinator alloc]
       initWithBaseNavigationController:self
                                browser:self.browser];

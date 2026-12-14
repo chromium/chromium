@@ -512,7 +512,7 @@ void LogSuggestionAcceptedMetrics(autofill::SuggestionType suggestion_type,
 }
 
 - (void)dealloc {
-  CHECK(!_suggestionsProviderWrapper, base::NotFatalUntil::M155);
+  CHECK(!_suggestionsProviderWrapper);
 }
 
 - (void)didSelectSuggestion:(FormSuggestion*)suggestion

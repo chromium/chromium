@@ -848,7 +848,7 @@ id<SystemIdentity> GetDisplayedIdentity(
     CHECK(changeProfileContinuationProvider);
     CHECK(identityManager);
     CHECK(accountManagerService);
-    CHECK(IsSupportedAccessPoint(accessPoint), base::NotFatalUntil::M155);
+    CHECK(IsSupportedAccessPoint(accessPoint));
     _identityManager = identityManager;
     _accountManagerService = accountManagerService;
     _changeProfileContinuationProvider = changeProfileContinuationProvider;

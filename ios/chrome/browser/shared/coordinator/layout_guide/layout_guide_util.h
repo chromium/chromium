@@ -9,8 +9,7 @@ class Browser;
 @class LayoutGuideCenter;
 @class SceneState;
 
-// Returns the layout guide center assigned to the given `browser`. If there is
-// none, it returns a global shared layout guide center.
+// Returns the layout guide center assigned to the given `browser`.
 LayoutGuideCenter* LayoutGuideCenterForBrowser(Browser* browser);
 
 // Returns the scene-wide layout guide center assigned to the given

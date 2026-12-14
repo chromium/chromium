@@ -1918,14 +1918,13 @@ bool IsTabGroupActuating(const TabGroup* group, WebStateList* web_state_list) {
 }
 
 - (void)exitTabGridButtonTapped:(id)sender {
-  CHECK_EQ(_modeHolder.mode, TabGridMode::kNormal, base::NotFatalUntil::M155);
+  CHECK_EQ(_modeHolder.mode, TabGridMode::kNormal);
   base::RecordAction(base::UserMetricsAction("MobileTabGridDone"));
   [self.tabGridHandler exitTabGrid];
 }
 
 - (void)exitSelectionButtonTapped:(id)sender {
-  CHECK_EQ(_modeHolder.mode, TabGridMode::kSelection,
-           base::NotFatalUntil::M155);
+  CHECK_EQ(_modeHolder.mode, TabGridMode::kSelection);
   // Tapping Done when in selection mode, should only return back to the normal
   // mode.
   _modeHolder.mode = TabGridMode::kNormal;

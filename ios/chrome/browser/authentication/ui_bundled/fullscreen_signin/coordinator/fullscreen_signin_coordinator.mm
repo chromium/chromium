@@ -226,7 +226,7 @@
 // Stops the child coordinator and prepares the next screen to present.
 - (void)firstRunScreenCoordinatorWantsToBeStopped:
     (ChromeCoordinator*)coordinator {
-  CHECK_EQ(coordinator, self.childCoordinator, base::NotFatalUntil::M155);
+  CHECK_EQ(coordinator, self.childCoordinator);
   [self stopChildCoordinator];
   [self presentScreen:[self.screenProvider nextScreenType]];
 }

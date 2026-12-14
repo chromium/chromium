@@ -167,7 +167,7 @@
 
 - (void)firstRunScreenCoordinatorWantsToBeStopped:
     (ChromeCoordinator*)coordinator {
-  CHECK_EQ(coordinator, _detailScreenCoordinator, base::NotFatalUntil::M155);
+  CHECK_EQ(coordinator, _detailScreenCoordinator);
   [_detailScreenCoordinator stop];
   _detailScreenCoordinator = nil;
   [_delegate firstRunScreenCoordinatorWantsToBeStopped:self];

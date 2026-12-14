@@ -45,7 +45,7 @@
 }
 
 - (void)dealloc {
-  CHECK(!_mediator, base::NotFatalUntil::M155);
+  CHECK(!_mediator);
 }
 
 - (void)start {
@@ -79,8 +79,8 @@
 }
 
 - (void)stop {
-  CHECK(_viewController, base::NotFatalUntil::M155);
-  CHECK(_mediator, base::NotFatalUntil::M155);
+  CHECK(_viewController);
+  CHECK(_mediator);
   [_mediator disconnect];
   _mediator.consumer = nil;
   _mediator.delegate = nil;

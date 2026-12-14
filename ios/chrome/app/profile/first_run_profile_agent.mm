@@ -65,9 +65,9 @@
 }
 
 - (void)dealloc {
-  CHECK(!_firstRunUIBlocker, base::NotFatalUntil::M155);
-  CHECK(!_scopedForceOrientation, base::NotFatalUntil::M155);
-  CHECK(!_displayLock, base::NotFatalUntil::M155);
+  CHECK(!_firstRunUIBlocker);
+  CHECK(!_scopedForceOrientation);
+  CHECK(!_displayLock);
 }
 
 #pragma mark - SceneStateObserver

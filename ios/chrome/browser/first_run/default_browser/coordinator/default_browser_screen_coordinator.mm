@@ -72,9 +72,9 @@
 }
 
 - (void)dealloc {
-  CHECK(!_instructionsCoordinator, base::NotFatalUntil::M155);
-  CHECK(!_mediator, base::NotFatalUntil::M155);
-  CHECK(!_viewController, base::NotFatalUntil::M155);
+  CHECK(!_instructionsCoordinator);
+  CHECK(!_mediator);
+  CHECK(!_viewController);
   CHECK(!_transparentView);
 }
 

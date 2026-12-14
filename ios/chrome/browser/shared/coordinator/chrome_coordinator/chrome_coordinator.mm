@@ -54,7 +54,7 @@
   // `_browser` is only nullptr if the Browser was destroyed before this
   // coordinator was stopped and deallocated. Coordinators should not execute
   // code or access `browser` after `-stop`.
-  CHECK(_browser.get(), base::NotFatalUntil::M155);
+  CHECK(_browser.get());
   return _browser.get();
 }
 
@@ -62,7 +62,7 @@
   ProfileIOS* profile = self.browser->GetProfile();
   // `profile` should always be non-nil for a live Browser. Coordinators should
   // not execute code or access `profile` after `-stop`.
-  CHECK(profile, base::NotFatalUntil::M155);
+  CHECK(profile);
   return profile;
 }
 

@@ -18,7 +18,7 @@
 
 - (instancetype)initWithBrowser:(Browser*)browser {
   if ((self = [super init])) {
-    CHECK(browser, base::NotFatalUntil::M155);
+    CHECK(browser);
     _browser = browser;
   }
   return self;

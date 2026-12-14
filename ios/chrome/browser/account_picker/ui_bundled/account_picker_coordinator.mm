@@ -330,15 +330,12 @@
 - (void)navigationController:(UINavigationController*)navigationController
        didShowViewController:(UIViewController*)viewController
                     animated:(BOOL)animated {
-  CHECK_EQ(navigationController, _navigationController,
-           base::NotFatalUntil::M155)
+  CHECK_EQ(navigationController, _navigationController)
       << base::SysNSStringToUTF8([self description]);
-  CHECK_GT(navigationController.viewControllers.count, 0U,
-           base::NotFatalUntil::M155)
+  CHECK_GT(navigationController.viewControllers.count, 0U)
       << base::SysNSStringToUTF8([self description]);
   CHECK_EQ(navigationController.viewControllers[0],
-           _accountPickerConfirmationScreenCoordinator.viewController,
-           base::NotFatalUntil::M155)
+           _accountPickerConfirmationScreenCoordinator.viewController)
       << base::SysNSStringToUTF8([self description]);
   if (_navigationController.viewControllers.count == 1 &&
       _accountPickerSelectionScreenCoordinator) {
@@ -416,8 +413,7 @@
                             presentingViewController:
                                 (UIViewController*)presentingViewController
                                 sourceViewController:(UIViewController*)source {
-  CHECK_EQ(_navigationController, presentedViewController,
-           base::NotFatalUntil::M155)
+  CHECK_EQ(_navigationController, presentedViewController)
       << base::SysNSStringToUTF8([self description]);
   AccountPickerScreenPresentationController* controller =
       [[AccountPickerScreenPresentationController alloc]

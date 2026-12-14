@@ -184,7 +184,7 @@
 - (void)addAccountDoneWithCoordinator:(SigninCoordinator*)coordinator
                                result:
                                    (SigninCoordinatorResultOrIdentity)result {
-  CHECK_EQ(_childCoordinator, coordinator, base::NotFatalUntil::M155);
+  CHECK_EQ(_childCoordinator, coordinator);
   [self stopChildCoordinator];
 
   if (result.has_value() &&

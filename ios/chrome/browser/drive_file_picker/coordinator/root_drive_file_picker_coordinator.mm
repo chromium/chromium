@@ -134,7 +134,7 @@ void ConfirmChangeProfileWithCompletion(
 }
 
 - (void)dealloc {
-  CHECK(!_mediator, base::NotFatalUntil::M155);
+  CHECK(!_mediator);
 }
 
 #pragma mark - ChromeCoordinator

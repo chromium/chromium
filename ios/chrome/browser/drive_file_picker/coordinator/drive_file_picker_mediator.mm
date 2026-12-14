@@ -189,7 +189,7 @@ constexpr base::TimeDelta kClearItemsDelay = base::Seconds(2.0);
 }
 
 - (void)dealloc {
-  CHECK(!_authenticationService, base::NotFatalUntil::M155);
+  CHECK(!_authenticationService);
 }
 
 #pragma mark - Public properties

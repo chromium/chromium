@@ -2137,7 +2137,7 @@ BookmarkNodeIDSet GetBookmarkNodeIDSet(
 
 // Returns YES if the given node can be edited by user.
 - (BOOL)isNodeEditableByUser:(const BookmarkNode*)node {
-  CHECK(node, base::NotFatalUntil::M155);
+  CHECK(node);
   // Note that IsNodeManaged() below returns false for Bookmarks Bar, Mobile
   // Bookmarks, and Other Bookmarks since the user can add, delete, and edit
   // items within those folders. IsNodeManaged() returns true for the

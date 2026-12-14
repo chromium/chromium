@@ -7,7 +7,6 @@
 #import <utility>
 
 #import "base/metrics/user_metrics.h"
-#import "base/not_fatal_until.h"
 #import "base/strings/sys_string_conversions.h"
 #import "components/signin/public/base/signin_metrics.h"
 #import "ios/chrome/browser/account_picker/ui_bundled/account_picker_selection/account_picker_selection_screen_mediator.h"
@@ -52,7 +51,7 @@
                                    (signin_metrics::AccessPoint)accessPoint {
   self = [super initWithBaseViewController:viewController browser:browser];
   if (self) {
-    CHECK(selectedIdentity, base::NotFatalUntil::M155);
+    CHECK(selectedIdentity);
     _accessPoint = accessPoint;
     _selectedIdentity = selectedIdentity;
   }
@@ -150,8 +149,7 @@
 - (void)addAccountDoneWithSigninCoordinator:(SigninCoordinator*)coordinator
                                      result:(SigninCoordinatorResultOrIdentity)
                                                 result {
-  CHECK_EQ(coordinator, _addAccountSigninCoordinator,
-           base::NotFatalUntil::M155);
+  CHECK_EQ(coordinator, _addAccountSigninCoordinator);
   [self stopAddAccountSigninCoordinator];
   if (result.has_value()) {
     _mediator.selectedIdentity = result.value();

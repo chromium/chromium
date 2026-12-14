@@ -248,7 +248,7 @@ using base::UserMetricsAction;
 // Stops the child coordinator and prepares the next screen to present.
 - (void)firstRunScreenCoordinatorWantsToBeStopped:
     (ChromeCoordinator*)coordinator {
-  CHECK_EQ(_childCoordinator, coordinator, base::NotFatalUntil::M155);
+  CHECK_EQ(_childCoordinator, coordinator);
   CHECK(_childCoordinator) << base::SysNSStringToUTF8([self description]);
   [self stopChildCoordinator];
   [self presentScreenIfNeeded:[_screenProvider nextScreenType]];

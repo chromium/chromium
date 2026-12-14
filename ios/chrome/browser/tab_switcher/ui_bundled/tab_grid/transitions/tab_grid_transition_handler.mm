@@ -165,7 +165,7 @@ enum class TabGridTransitionType {
                                   sideInsets:sideInsets];
   }
 
-  CHECK(_browserLayoutState, base::NotFatalUntil::M155);
+  CHECK(_browserLayoutState);
   if (!IsChromeNextIaEnabled() ||
       _browserLayoutState.toolbarPosition == ToolbarPosition::kBottom) {
     _bottomToolbarSnapshotView =

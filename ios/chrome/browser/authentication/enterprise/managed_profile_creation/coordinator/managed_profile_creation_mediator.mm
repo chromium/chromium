@@ -37,8 +37,8 @@
   self = [super init];
   if (self) {
     _mode = mode;
-    CHECK(accountManagerService, base::NotFatalUntil::M155);
-    CHECK(identityManager, base::NotFatalUntil::M155);
+    CHECK(accountManagerService);
+    CHECK(identityManager);
     _accountManagerService = accountManagerService;
     _identityManager = identityManager;
     _identityManagerObserver =
@@ -50,7 +50,7 @@
 }
 
 - (void)dealloc {
-  CHECK(!_accountManagerService, base::NotFatalUntil::M155);
+  CHECK(!_accountManagerService);
 }
 
 - (void)disconnect {

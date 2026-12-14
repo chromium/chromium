@@ -158,8 +158,8 @@ constexpr CGFloat kBatchUploadSymbolPointSize = 22.;
              subscriptionEligibilityService {
   self = [super init];
   if (self) {
-    CHECK(syncService, base::NotFatalUntil::M155);
-    CHECK(authenticationService, base::NotFatalUntil::M155);
+    CHECK(syncService);
+    CHECK(authenticationService);
     CHECK(authenticationService->SigninEnabled());
     CHECK(subscriptionEligibilityService, base::NotFatalUntil::M156);
     _syncService = syncService;
@@ -174,7 +174,7 @@ constexpr CGFloat kBatchUploadSymbolPointSize = 22.;
     _authenticationService = authenticationService;
     _chromeAccountManagerService = accountManagerService;
     _signedInIdentity = _authenticationService->GetPrimaryIdentity();
-    CHECK(_signedInIdentity, base::NotFatalUntil::M155);
+    CHECK(_signedInIdentity);
     _prefService = prefService;
     _subscriptionEligibilityService = subscriptionEligibilityService;
     _subscriptionEligibilityObserver = std::make_unique<
