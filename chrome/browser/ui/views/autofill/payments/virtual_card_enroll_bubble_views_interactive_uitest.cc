@@ -36,6 +36,7 @@
 #include "ui/base/mojom/dialog_button.mojom.h"
 #include "ui/gfx/image/image_unittest_util.h"
 #include "ui/views/accessibility/view_accessibility.h"
+#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/throbber.h"
 #include "ui/views/test/widget_test.h"
 #include "ui/views/view_observer.h"

@@ -16,6 +16,7 @@
 #include "ui/base/metadata/metadata_header_macros.h"
 
 namespace views {
+class Label;
 class StyledLabel;
 class Throbber;
 class View;

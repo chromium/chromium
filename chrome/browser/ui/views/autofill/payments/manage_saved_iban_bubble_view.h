@@ -11,6 +11,10 @@
 #include "chrome/browser/ui/views/autofill/autofill_location_bar_bubble.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 
+namespace views {
+class Label;
+}  // namespace views
+
 namespace autofill {
 
 // This class displays the manage saved IBAN bubble that is shown after the user
