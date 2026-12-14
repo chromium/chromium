@@ -298,8 +298,8 @@ class CORE_EXPORT ImageLoader : public GarbageCollected<ImageLoader>,
     State state() const { return state_; }
     ScriptPromise<IDLUndefined> promise() { return resolver_->Promise(); }
 
-    void Resolve();
-    void Reject();
+    // Detaches from `loader_` and settles the promise in a task.
+    void Settle(bool success);
 
     void ProcessForTask();
     void NotifyDecodeDispatched();

@@ -7,26 +7,36 @@
 #include <memory>
 #include <optional>
 
+#include "base/functional/callback_helpers.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/platform/web_runtime_features.h"
+#include "third_party/blink/renderer/bindings/core/v8/script_promise_tester.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/pseudo_element.h"
 #include "third_party/blink/renderer/core/execution_context/security_context.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
+#include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/loader/resource/image_resource_content.h"
 #include "third_party/blink/renderer/core/style/computed_style.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
+#include "third_party/blink/renderer/platform/bindings/exception_state.h"
+#include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/graphics/bitmap_image.h"
+#include "third_party/blink/renderer/platform/heap/process_heap.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
+#include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
+#include "v8/include/v8-isolate.h"
+#include "v8/include/v8-microtask-queue.h"
 
 namespace blink {
 
@@ -209,7 +219,112 @@ TEST_F(HTMLImageElementTest, BeforeAfterForPrimaryContentWithoutSkip) {
   EXPECT_TRUE(image->GetPseudoElement(kPseudoIdAfter));
 }
 
+// The default `ChromeClient::RequestDecode()` runs its callback synchronously
+// with failure, which erases the request from `ImageLoader::decode_requests_`
+// while the requests are being dispatched.
+TEST_F(HTMLImageElementTest, DecodeWithSynchronousRequestDecodeFailure) {
+  GetDocument().GetSettings()->SetLoadsImagesAutomatically(true);
+  SetBodyInnerHTML(R"HTML(
+    <img id="i" src="data:image/gif;base64,R0lGODlhAQABAIAAAP///////yH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==">
+  )HTML");
+  test::RunPendingTasks();
+  HTMLImageElement* image = To<HTMLImageElement>(GetElementById("i"));
+  ASSERT_TRUE(image->complete());
+
+  ScriptState* script_state =
+      ToScriptStateForMainWorld(GetDocument().GetFrame());
+  ScriptState::Scope scope(script_state);
+  ScriptPromiseTester tester1(script_state,
+                              image->decode(script_state, ASSERT_NO_EXCEPTION));
+  ScriptPromiseTester tester2(script_state,
+                              image->decode(script_state, ASSERT_NO_EXCEPTION));
+  tester1.WaitUntilSettled();
+  tester2.WaitUntilSettled();
+  EXPECT_TRUE(tester1.IsRejected());
+  EXPECT_TRUE(tester2.IsRejected());
+}
+
 using HTMLImageElementSimTest = SimTest;
+
+// Regression test for crbug.com/593846519 when `ImageDecodeSettleInTask` is
+// disabled: re-entrant `decode()` during synchronous rejection in
+// `RejectPendingDecodes()` must not invalidate `decode_requests_` iterators.
+TEST_F(HTMLImageElementSimTest, ReentrantDecodeInRejectPendingDecodes) {
+  ScopedImageDecodeSettleInTaskForTest disable_async(false);
+  const bool was_enabled = ProcessHeap::IsHeapVectorPromptlyFreeEnabled();
+  ProcessHeap::SetHeapVectorPromptlyFreeEnabledForTesting(true);
+  base::ScopedClosureRunner restore_promptly_free(base::BindOnce(
+      &ProcessHeap::SetHeapVectorPromptlyFreeEnabledForTesting, was_enabled));
+
+  SimRequest main_resource("https://example.com/", "text/html");
+  SimRequest slow_image("https://example.com/slow.png", "image/png");
+  LoadURL("https://example.com/");
+  main_resource.Complete(R"HTML(
+    <img src="https://example.com/slow.png">
+    <img id="i" src="https://example.com/slow.png">
+  )HTML");
+  test::RunPendingTasks();
+
+  HTMLImageElement* image = To<HTMLImageElement>(GetElementById("i"));
+  ASSERT_FALSE(image->complete());
+
+  ScriptState* script_state =
+      ToScriptStateForMainWorld(GetDocument().GetFrame());
+  ScriptState::Scope scope(script_state);
+  v8::Isolate* isolate = script_state->GetIsolate();
+
+  ScriptPromiseTester tester1(script_state,
+                              image->decode(script_state, ASSERT_NO_EXCEPTION));
+  ScriptPromiseTester tester2(script_state,
+                              image->decode(script_state, ASSERT_NO_EXCEPTION));
+  // Advance decode requests from kPendingMicrotask to kPendingLoad while
+  // slow.png is still loading.
+  script_state->GetContext()->GetMicrotaskQueue()->PerformCheckpoint(isolate);
+
+  struct HookState {
+    STACK_ALLOCATED();
+
+   public:
+    HTMLImageElement* image = nullptr;
+    ScriptState* script_state = nullptr;
+    bool triggered = false;
+  };
+  static HookState* g_hook_state = nullptr;
+  HookState hook_state;
+  hook_state.image = image;
+  hook_state.script_state = script_state;
+  g_hook_state = &hook_state;
+  base::ScopedClosureRunner clear_hook(base::BindOnce(
+      [](v8::Isolate* isolate) {
+        isolate->SetPromiseHook(nullptr);
+        g_hook_state = nullptr;
+      },
+      isolate));
+  isolate->SetPromiseHook([](v8::PromiseHookType type, v8::Local<v8::Promise>,
+                             v8::Local<v8::Value>) {
+    if (type != v8::PromiseHookType::kResolve || !g_hook_state ||
+        g_hook_state->triggered) {
+      return;
+    }
+    g_hook_state->triggered = true;
+    for (int i = 0; i < 16; ++i) {
+      g_hook_state->image->decode(g_hook_state->script_state,
+                                  ASSERT_NO_EXCEPTION);
+    }
+  });
+
+  image->setAttribute(
+      html_names::kSrcAttr,
+      AtomicString(
+          "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>"));
+  tester1.WaitUntilSettled();
+  tester2.WaitUntilSettled();
+  slow_image.Complete();
+
+  EXPECT_TRUE(hook_state.triggered);
+  EXPECT_TRUE(tester1.IsRejected());
+  EXPECT_TRUE(tester2.IsRejected());
+}
 
 TEST_F(HTMLImageElementSimTest, OnloadTransparentPlaceholderImage) {
   SimRequest main_resource("http://example.com/index.html", "text/html");
