@@ -10,6 +10,7 @@
 #include "base/functional/callback_forward.h"
 #include "components/ttc/app/public/page_context_types.h"
 #include "third_party/blink/public/mojom/content_extraction/ai_page_content.mojom-forward.h"
+#include "third_party/blink/public/mojom/content_extraction/ai_page_content_metadata.mojom-forward.h"
 
 class GURL;
 
@@ -28,16 +29,21 @@ std::optional<PageRestrictionReason> GetPageRestrictionForUrlSync(
     const actor::EnterprisePolicyChecker* enterprise_policy_checker);
 
 // Evaluates whether TTC must withhold page context for a page at `url`, and
-// invokes `callback` with the `PageRestrictionReason`, or `std::nullopt` when
-// page context may be shared.
+// invokes `callback` asynchronously with the `PageRestrictionReason`, or
+// `std::nullopt` when page context may be shared.
 //
 // Unlike `GetPageRestrictionForUrlSync()`, this also checks the actor safety
-// lists (`actor::SafetyListManager`) asynchronously, evaluated as a navigation
-// from `url` to itself. The safety list check fails open: if the lists have
-// not been loaded (or failed to parse), the URL is not blocked by them.
+// lists (`actor::SafetyListManager`, evaluated as a navigation from `url` to
+// itself) asynchronously. When `page_metadata` is non-null, it also evaluates
+// `optimization_guide::PageContextEligibility` (`IsPageContextEligible()`)
+// across the main frame, subframes, and any meta tags present in
+// `page_metadata`. Both checks fail open when their backing data or library is
+// unavailable. Pass `nullptr` for `page_metadata` when no extracted page
+// metadata is available (which skips `PageContextEligibility`).
 void GetPageRestrictionForUrl(
     const GURL& url,
     const actor::EnterprisePolicyChecker* enterprise_policy_checker,
+    blink::mojom::PageMetadataPtr page_metadata,
     base::OnceCallback<void(std::optional<PageRestrictionReason>)> callback);
 
 // Builds TTC's canonical actionable `AIPageContentOptions` with

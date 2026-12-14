@@ -92,6 +92,24 @@ class ScopedNullOutputVolumeMonitor {
   std::unique_ptr<Impl> impl_;
 };
 
+// Installs a deterministic test `optimization_guide::PageContextEligibility`
+// singleton for the lifetime of this object. Hosts or paths containing
+// "ineligible" and frames with a `block-context=true` meta tag are marked
+// ineligible.
+class ScopedTestPageContextEligibility {
+ public:
+  ScopedTestPageContextEligibility();
+  ScopedTestPageContextEligibility(const ScopedTestPageContextEligibility&) =
+      delete;
+  ScopedTestPageContextEligibility& operator=(
+      const ScopedTestPageContextEligibility&) = delete;
+  ~ScopedTestPageContextEligibility();
+
+ private:
+  struct Impl;
+  std::unique_ptr<Impl> impl_;
+};
+
 // Flushes all tasks currently queued on the default sequenced task runner.
 void FlushMessageLoop();
 

@@ -21,6 +21,7 @@
 #include "components/optimization_guide/content/browser/page_content_proto_provider.h"
 #include "components/ttc/app/public/page_context_types.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "third_party/blink/public/mojom/content_extraction/ai_page_content_metadata.mojom-forward.h"
 
 namespace actor {
 class EnterprisePolicyChecker;
@@ -31,10 +32,6 @@ class NavigationHandle;
 class Page;
 class WebContents;
 }  // namespace content
-
-namespace optimization_guide {
-class PageContextEligibility;
-}  // namespace optimization_guide
 
 namespace ttc {
 
@@ -50,8 +47,8 @@ class SessionJournalImpl;
 // renderer crashes.
 //
 // Extracted page context is never emitted for a restricted page (see
-// `GetPageRestrictionForUrl()` and server-upload eligibility). Instead,
-// `PageContextError::Restricted(...)` is emitted.
+// `GetPageRestrictionForUrl()`). Instead, `PageContextError::Restricted(...)`
+// is emitted.
 //
 // For an unrestricted PDF, `PageContextError::FetchFailed()` is emitted so the
 // tab metadata and MIME type can still be shared without APC.
@@ -127,19 +124,18 @@ class TtcPageContextMonitor : public content::WebContentsObserver,
   void PostRestrictedPageContext(content::Page& page,
                                  PageRestrictionReason reason);
 
-  // Evaluates `GetPageRestrictionForUrl()` for `page`, then invokes
-  // `NotifyPageContextFetched()`.
-  void MaybeNotifyPageContextFetched(content::Page& page,
-                                     PageContextResult result);
+  // Evaluates `GetPageRestrictionForUrl()` for `page` (including
+  // `PageContextEligibility` using `page_metadata` when available), then
+  // invokes `NotifyPageContextFetched()`.
+  void MaybeNotifyPageContextFetched(
+      content::Page& page,
+      PageContextResult result,
+      blink::mojom::PageMetadataPtr page_metadata);
   void NotifyPageContextFetched(base::WeakPtr<content::Page> weak_page,
                                 PageContextResult result);
   void OnPageContentFetched(
       base::WeakPtr<content::Page> weak_page,
       optimization_guide::AIPageContentResultOrError result);
-  void OnEligibilityResolved(
-      base::WeakPtr<content::Page> weak_page,
-      optimization_guide::AIPageContentResult result,
-      optimization_guide::PageContextEligibility* page_context_eligibility);
 
   const raw_ref<SessionControllerImpl> session_controller_;
   base::ScopedObservation<SessionController, SessionController::Observer>

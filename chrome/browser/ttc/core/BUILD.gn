@@ -118,6 +118,7 @@ source_set("core") {
     "//components/ttc/app/public",
     "//content/public/browser",
     "//media",
+    "//third_party/blink/public/mojom:mojom_platform_headers",
     "//ui/gfx/geometry",
     "//url",
   ]
@@ -393,6 +394,8 @@ source_set("test_support") {
   deps = [
     ":impl",
     "//base/test:test_support",
+    "//components/optimization_guide/content/browser:page_context_eligibility",
+    "//components/optimization_guide/content/browser:page_context_eligibility_api",
   ]
 }
 
@@ -450,6 +453,7 @@ source_set("unit_tests") {
     "//mojo/public/cpp/bindings",
     "//testing/gmock",
     "//testing/gtest",
+    "//third_party/blink/public/mojom:mojom_platform_headers",
     "//ui/base",
     "//ui/events:event_constants",
     "//ui/events:events_base",
@@ -622,8 +626,6 @@ source_set("browser_tests") {
     "//components/bookmarks/browser",
     "//components/bookmarks/test",
     "//components/optimization_guide/content/browser",
-    "//components/optimization_guide/content/browser:page_context_eligibility",
-    "//components/optimization_guide/content/browser:page_context_eligibility_api",
     "//components/optimization_guide/content/browser:test_support",
     "//components/optimization_guide/proto:optimization_guide_proto",
     "//components/search_engines",
@@ -643,6 +645,7 @@ source_set("browser_tests") {
     "//testing/gmock",
     "//testing/gtest",
     "//third_party/blink/public/common",
+    "//third_party/blink/public/mojom:mojom_platform_headers",
     "//ui/base",
     "//ui/gfx:test_support",
     "//ui/gfx/codec",

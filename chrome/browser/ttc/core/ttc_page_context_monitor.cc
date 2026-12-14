@@ -23,7 +23,6 @@
 #include "components/actor/core/aggregated_journal.h"
 #include "components/actor/core/journal_details_builder.h"
 #include "components/optimization_guide/content/browser/page_content_proto_provider.h"
-#include "components/optimization_guide/content/browser/page_context_eligibility.h"
 #include "components/pdf/common/constants.h"
 #include "components/ttc/app/public/page_context_types.h"
 #include "content/public/browser/navigation_handle.h"
@@ -32,6 +31,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "third_party/blink/public/mojom/content_extraction/ai_page_content.mojom.h"
+#include "third_party/blink/public/mojom/content_extraction/ai_page_content_metadata.mojom.h"
 #include "url/gurl.h"
 
 namespace ttc {
@@ -128,6 +128,9 @@ void TtcPageContextMonitor::RefreshPageContext() {
   pending_refresh_journal_event_ = GetJournal().BeginAsyncEvent(
       "TtcPageContextRefresh",
       actor::JournalDetailsBuilder().Add("url", url).Build());
+  // TODO(crbug.com/590474045): Wire `<meta>` tag extraction (e.g.
+  // `max_meta_elements` or `PageContentMetadataObserver`) if TTC needs
+  // meta-tag-based `PageContextEligibility` rules beyond frame URLs.
   optimization_guide::GetAIPageContent(
       web_contents(), CreateActionablePageContentOptions(),
       base::BindOnce(&TtcPageContextMonitor::OnPageContentFetched,
@@ -165,7 +168,8 @@ bool TtcPageContextMonitor::MaybeNotifyImmediatePageContext(
     GetJournal().Log("TtcPageContextPdf",
                      actor::JournalDetailsBuilder().Add("url", url).Build());
     MaybeNotifyPageContextFetched(
-        page, base::unexpected(PageContextError::FetchFailed()));
+        page, base::unexpected(PageContextError::FetchFailed()),
+        /*page_metadata=*/nullptr);
     return true;
   }
 
@@ -184,10 +188,11 @@ void TtcPageContextMonitor::PostRestrictedPageContext(
 
 void TtcPageContextMonitor::MaybeNotifyPageContextFetched(
     content::Page& page,
-    PageContextResult result) {
+    PageContextResult result,
+    blink::mojom::PageMetadataPtr page_metadata) {
   const GURL& url = page.GetMainDocument().GetLastCommittedURL();
   GetPageRestrictionForUrl(
-      url, enterprise_policy_checker_,
+      url, enterprise_policy_checker_, std::move(page_metadata),
       base::BindOnce(
           [](PageContextResult result,
              std::optional<PageRestrictionReason> url_restriction)
@@ -240,49 +245,21 @@ void TtcPageContextMonitor::OnPageContentFetched(
       ->EndEntry(actor::JournalDetailsBuilder()
                      .Add("success", result.has_value())
                      .Build());
-  if (!weak_page || !IsMonitoredPage(*weak_page)) {
-    fetch_weak_ptr_factory_.InvalidateWeakPtrs();
-    return;
-  }
-  if (!result.has_value()) {
-    fetch_weak_ptr_factory_.InvalidateWeakPtrs();
-    if (web_contents()->GetPrimaryMainFrame()->IsRenderFrameLive()) {
-      MaybeNotifyPageContextFetched(
-          *weak_page, base::unexpected(PageContextError::FetchFailed()));
-    }
-    return;
-  }
-
-  // TODO(crbug.com/590474045): Move `PageContextEligibility` into
-  // `GetPageRestrictionForUrl()`.
-  optimization_guide::PageContextEligibility::GetAsync(base::BindOnce(
-      &TtcPageContextMonitor::OnEligibilityResolved,
-      fetch_weak_ptr_factory_.GetWeakPtr(), weak_page, std::move(*result)));
-}
-
-void TtcPageContextMonitor::OnEligibilityResolved(
-    base::WeakPtr<content::Page> weak_page,
-    optimization_guide::AIPageContentResult result,
-    optimization_guide::PageContextEligibility* page_context_eligibility) {
   fetch_weak_ptr_factory_.InvalidateWeakPtrs();
   if (!weak_page || !IsMonitoredPage(*weak_page)) {
     return;
   }
-
-  const GURL& url = weak_page->GetMainDocument().GetLastCommittedURL();
-  const bool is_eligible_for_server_upload =
-      optimization_guide::IsPageContextEligible(
-          url.GetHost(), url.GetPath(),
-          optimization_guide::GetFrameMetadataFromPageContent(result),
-          page_context_eligibility);
-
-  if (!is_eligible_for_server_upload) {
-    NotifyPageContextFetched(std::move(weak_page),
-                             base::unexpected(PageContextError::Restricted(
-                                 PageRestrictionReason::kSafetyPolicy)));
+  if (!result.has_value()) {
+    if (web_contents()->GetPrimaryMainFrame()->IsRenderFrameLive()) {
+      MaybeNotifyPageContextFetched(
+          *weak_page, base::unexpected(PageContextError::FetchFailed()),
+          /*page_metadata=*/nullptr);
+    }
     return;
   }
-  MaybeNotifyPageContextFetched(*weak_page, std::move(result.proto));
+
+  MaybeNotifyPageContextFetched(*weak_page, std::move(result->proto),
+                                std::move(result->metadata));
 }
 
 }  // namespace ttc

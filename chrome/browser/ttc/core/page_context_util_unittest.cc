@@ -6,14 +6,17 @@
 
 #include <optional>
 #include <string_view>
+#include <utility>
 
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/actor/enterprise_policy_checker.h"
+#include "chrome/browser/ttc/core/test_utils.h"
 #include "components/actor/core/safety_list_manager.h"
 #include "components/ttc/app/public/page_context_types.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/mojom/content_extraction/ai_page_content_metadata.mojom.h"
 #include "url/gurl.h"
 
 namespace ttc {
@@ -22,8 +25,8 @@ namespace {
 class PageContextUtilTest : public testing::Test {
  protected:
   void TearDown() override {
-    // SafetyListManager is a process-wide singleton; clear any lists a test
-    // set.
+    // `SafetyListManager` is a process-wide singleton; clear any test
+    // overrides.
     actor::SetSafetyListsForTesting(actor::SafetyListManager::GetInstance(),
                                     "{}");
   }
@@ -32,14 +35,25 @@ class PageContextUtilTest : public testing::Test {
       const GURL& url,
       const actor::EnterprisePolicyChecker* enterprise_policy_checker =
           nullptr) {
+    return GetRestrictionWithMetadata(url, /*page_metadata=*/nullptr,
+                                      enterprise_policy_checker);
+  }
+
+  std::optional<PageRestrictionReason> GetRestrictionWithMetadata(
+      const GURL& url,
+      blink::mojom::PageMetadataPtr page_metadata,
+      const actor::EnterprisePolicyChecker* enterprise_policy_checker =
+          nullptr) {
     base::test::TestFuture<std::optional<PageRestrictionReason>> restriction;
     GetPageRestrictionForUrl(url, enterprise_policy_checker,
+                             std::move(page_metadata),
                              restriction.GetCallback());
     return restriction.Get();
   }
 
  private:
   base::test::TaskEnvironment task_environment_;
+  ScopedTestPageContextEligibility test_eligibility_;
 };
 
 // HTTP(S) pages and the New Tab Page are supported.
@@ -182,6 +196,110 @@ TEST_F(PageContextUtilTest, EnterprisePolicyAndSafetyListInteraction) {
   EXPECT_EQ(GetRestriction(safety_allowed_url, &policy_checker), std::nullopt);
   EXPECT_EQ(GetRestriction(GURL("chrome://settings/"), &policy_checker),
             PageRestrictionReason::kUnsupportedScheme);
+}
+
+// Passing extracted `PageMetadata` checks main-frame host/path and subframes
+// via `IsPageContextEligible()`, while enterprise policy still takes
+// precedence.
+TEST_F(PageContextUtilTest,
+       PageContextEligibilityBlocksIneligibleFrameAndPathWithMetadata) {
+  const GURL allowed_url("https://allowed.com/page");
+  const GURL ineligible_url("https://ineligible.com/page");
+  const GURL ineligible_path_url("https://allowed.com/ineligible-path");
+
+  EXPECT_EQ(GetPageRestrictionForUrlSync(ineligible_url, nullptr),
+            std::nullopt);
+  EXPECT_EQ(GetRestrictionWithMetadata(allowed_url,
+                                       blink::mojom::PageMetadata::New()),
+            std::nullopt);
+  EXPECT_EQ(GetRestrictionWithMetadata(ineligible_url,
+                                       blink::mojom::PageMetadata::New()),
+            PageRestrictionReason::kSafetyPolicy);
+  EXPECT_EQ(GetRestrictionWithMetadata(ineligible_path_url,
+                                       blink::mojom::PageMetadata::New()),
+            PageRestrictionReason::kSafetyPolicy);
+
+  actor::MockPolicyChecker policy_checker(
+      actor::EnterprisePolicyChecker::UrlBlockReason::kExplicitlyBlocked);
+  EXPECT_EQ(
+      GetRestrictionWithMetadata(
+          ineligible_url, blink::mojom::PageMetadata::New(), &policy_checker),
+      PageRestrictionReason::kEnterprisePolicy);
+
+  auto subframe_ineligible = blink::mojom::PageMetadata::New();
+  auto main_frame = blink::mojom::FrameMetadata::New();
+  main_frame->url = allowed_url;
+  auto subframe = blink::mojom::FrameMetadata::New();
+  subframe->url = GURL("https://ineligible.com/embed");
+  subframe_ineligible->frame_metadata.push_back(std::move(main_frame));
+  subframe_ineligible->frame_metadata.push_back(std::move(subframe));
+  EXPECT_EQ(
+      GetRestrictionWithMetadata(allowed_url, std::move(subframe_ineligible)),
+      PageRestrictionReason::kSafetyPolicy);
+}
+
+// Passing extracted `PageMetadata` evaluates meta tags via
+// `IsPageContextEligible()`, while a null `PageMetadataPtr` skips
+// `PageContextEligibility`.
+TEST_F(PageContextUtilTest,
+       PageContextEligibilityEvaluatesMetaTagsAndSkipsNullMetadata) {
+  const GURL allowed_url("https://allowed.com/page");
+  const GURL ineligible_url("https://ineligible.com/page");
+
+  auto blocked_meta = blink::mojom::PageMetadata::New();
+  auto blocked_frame = blink::mojom::FrameMetadata::New();
+  blocked_frame->url = allowed_url;
+  auto tag = blink::mojom::MetaTag::New();
+  tag->name = "block-context";
+  tag->content = "true";
+  blocked_frame->meta_tags.push_back(std::move(tag));
+  blocked_meta->frame_metadata.push_back(std::move(blocked_frame));
+  EXPECT_EQ(GetRestrictionWithMetadata(allowed_url, std::move(blocked_meta)),
+            PageRestrictionReason::kSafetyPolicy);
+
+  auto allowed_meta = blink::mojom::PageMetadata::New();
+  auto allowed_frame = blink::mojom::FrameMetadata::New();
+  allowed_frame->url = allowed_url;
+  allowed_meta->frame_metadata.push_back(std::move(allowed_frame));
+  EXPECT_EQ(GetRestrictionWithMetadata(allowed_url, std::move(allowed_meta)),
+            std::nullopt);
+
+  // Null metadata skips `PageContextEligibility`.
+  EXPECT_EQ(GetRestrictionWithMetadata(allowed_url, nullptr), std::nullopt);
+  EXPECT_EQ(GetRestrictionWithMetadata(ineligible_url, nullptr), std::nullopt);
+}
+
+// Actor safety-list allow rules do not bypass `PageContextEligibility`, and
+// safety-list block rules still restrict eligible pages.
+TEST_F(PageContextUtilTest, SafetyListAndPageContextEligibilityInteraction) {
+  // Use unique hostnames so rules do not interact with other tests.
+  actor::SetSafetyListsForTesting(actor::SafetyListManager::GetInstance(),
+                                  R"json(
+    {
+      "navigation_allowed": [
+        { "from": "*", "to": "[*.]safetylist-allowed-ineligible.com" }
+      ],
+      "navigation_blocked": [
+        { "from": "*", "to": "[*.]safetylist-blocked-eligible.com" }
+      ]
+    }
+  )json");
+
+  const GURL allowed_but_ineligible(
+      "https://safetylist-allowed-ineligible.com/path");
+  const GURL blocked_but_eligible(
+      "https://safetylist-blocked-eligible.com/path");
+
+  EXPECT_EQ(GetRestriction(allowed_but_ineligible), std::nullopt);
+  EXPECT_EQ(GetRestrictionWithMetadata(allowed_but_ineligible,
+                                       blink::mojom::PageMetadata::New()),
+            PageRestrictionReason::kSafetyPolicy);
+
+  EXPECT_EQ(GetRestriction(blocked_but_eligible),
+            PageRestrictionReason::kSafetyPolicy);
+  EXPECT_EQ(GetRestrictionWithMetadata(blocked_but_eligible,
+                                       blink::mojom::PageMetadata::New()),
+            PageRestrictionReason::kSafetyPolicy);
 }
 
 }  // namespace

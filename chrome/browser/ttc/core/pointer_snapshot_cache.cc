@@ -23,6 +23,7 @@
 #include "content/public/browser/page.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/blink/public/mojom/content_extraction/ai_page_content_metadata.mojom.h"
 #include "ui/gfx/geometry/point_f.h"
 #include "url/gurl.h"
 
@@ -58,7 +59,8 @@ PointerSnapshotCache::PointerSnapshotCache(
              const GURL& url,
              base::OnceCallback<void(std::optional<PageRestrictionReason>)>
                  callback) {
-            GetPageRestrictionForUrl(url, checker, std::move(callback));
+            GetPageRestrictionForUrl(url, checker, /*page_metadata=*/nullptr,
+                                     std::move(callback));
           },
           base::Unretained(enterprise_policy_checker))),
       capture_callback_(

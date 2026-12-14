@@ -2,12 +2,10 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <algorithm>
 #include <iterator>
 #include <memory>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -29,8 +27,6 @@
 #include "chrome/browser/ttc/core/ttc_page_context_monitor.h"
 #include "components/actor/core/safety_list_manager.h"
 #include "components/optimization_guide/content/browser/no_response_ai_page_content_agent.h"
-#include "components/optimization_guide/content/browser/page_context_eligibility.h"
-#include "components/optimization_guide/content/browser/page_context_eligibility_api.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/ttc/app/public/page_context_types.h"
@@ -46,6 +42,7 @@
 #include "pdf/buildflags.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/mojom/content_extraction/ai_page_content_metadata.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
 #include "url/origin.h"
@@ -116,56 +113,6 @@ std::vector<std::string> CollectText(
 
   return text;
 }
-
-bool IsIneligibleTestHost(std::string_view host) {
-  return host.contains("ineligible");
-}
-
-bool HasIneligibleFrame(
-    const std::vector<optimization_guide::FrameMetadata>& frame_metadata) {
-  return std::ranges::any_of(frame_metadata, &IsIneligibleTestHost,
-                             &optimization_guide::FrameMetadata::host);
-}
-
-constexpr optimization_guide::PageContextEligibilityAPI kTestEligibilityApi = {
-    .IsPageContextEligible =
-        [](const std::string& host,
-           const std::string&,
-           const std::vector<optimization_guide::FrameMetadata>&
-               frame_metadata) {
-          return !IsIneligibleTestHost(host) &&
-                 !HasIneligibleFrame(frame_metadata);
-        },
-    .IsPageContextEligibleWithAccount =
-        [](const std::string& host,
-           const std::string&,
-           const std::string&,
-           const std::vector<optimization_guide::FrameMetadata>&
-               frame_metadata) {
-          return !IsIneligibleTestHost(host) &&
-                 !HasIneligibleFrame(frame_metadata);
-        },
-    .ShouldReextractPageContext =
-        [](const std::string&,
-           const std::string&,
-           const std::vector<std::string>&) { return false; },
-    .GetMetaTagNamesAffectingEligibility =
-        [](std::string_view,
-           std::string_view,
-           const std::vector<optimization_guide::FrameMetadata>&) {
-          return optimization_guide::StringViewSpan{};
-        },
-    .CheckPageEligibility =
-        [](const std::vector<optimization_guide::FrameUrl>& frames) {
-          const bool ineligible =
-              std::ranges::any_of(frames, &IsIneligibleTestHost,
-                                  &optimization_guide::FrameUrl::host);
-          return optimization_guide::PageEligibilityResult{
-              .status = ineligible
-                            ? optimization_guide::PageEligibility::kIneligible
-                            : optimization_guide::PageEligibility::kEligible};
-        },
-};
 
 class PageContextMonitorBrowserTest : public TtcCoreBrowserTestBase {
  public:
@@ -314,6 +261,7 @@ class PageContextMonitorBrowserTest : public TtcCoreBrowserTestBase {
                           enterprise_policy_checker = nullptr) {
     base::test::TestFuture<std::optional<PageRestrictionReason>> restriction;
     GetPageRestrictionForUrl(url, enterprise_policy_checker,
+                             /*page_metadata=*/nullptr,
                              restriction.GetCallback());
     return !restriction.Get().has_value();
   }
@@ -684,18 +632,16 @@ class PageContextMonitorEligibilityBrowserTest
  public:
   void SetUpInProcessBrowserTestFixture() override {
     PageContextMonitorBrowserTest::SetUpInProcessBrowserTestFixture();
-    optimization_guide::PageContextEligibility::SetForTesting(
-        &test_eligibility_);
+    test_eligibility_.emplace();
   }
 
   void TearDownInProcessBrowserTestFixture() override {
-    optimization_guide::PageContextEligibility::SetForTesting(nullptr);
+    test_eligibility_.reset();
     PageContextMonitorBrowserTest::TearDownInProcessBrowserTestFixture();
   }
 
  private:
-  optimization_guide::PageContextEligibility test_eligibility_{
-      &kTestEligibilityApi};
+  std::optional<ScopedTestPageContextEligibility> test_eligibility_;
 };
 
 // Pages marked ineligible for server upload by `PageContextEligibility` must
@@ -734,6 +680,27 @@ IN_PROC_BROWSER_TEST_F(PageContextMonitorEligibilityBrowserTest,
   // Speaking again on an eligible page triggers another actionable APC refresh
   // under `PageContextEligibility`.
   SpeakExpectingContext(TabContextIs(allowed_url, "OK"));
+}
+
+// An eligible main frame containing an ineligible subframe must emit
+// `kSafetyPolicy` when extracted metadata is evaluated by
+// `GetPageRestrictionForUrl()`.
+IN_PROC_BROWSER_TEST_F(
+    PageContextMonitorEligibilityBrowserTest,
+    ServerUploadIneligibleSubframeSendsSafetyPolicyRestriction) {
+  const GURL main_url =
+      embedded_test_server()->GetURL("allowed.com", "/iframe.html");
+  const GURL subframe_url =
+      embedded_test_server()->GetURL("ineligible.com", "/simple.html");
+  ASSERT_TRUE(IsUrlSupported(main_url));
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), main_url));
+  ASSERT_TRUE(
+      content::NavigateIframeToURL(web_contents(), "test", subframe_url));
+
+  StartSession();
+  SpeakExpectingRestricted(PageRestrictionReason::kSafetyPolicy,
+                           /*expect_fetch=*/true);
+  SpeakExpectingNoUpdate();
 }
 
 // Extracted page context includes the content of a cross-site iframe.
