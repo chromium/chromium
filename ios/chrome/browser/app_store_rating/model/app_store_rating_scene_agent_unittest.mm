@@ -133,6 +133,7 @@ class AppStoreRatingSceneAgentTest : public PlatformTest {
   ~AppStoreRatingSceneAgentTest() override {
     ClearDefaultBrowserPromoData();
     local_state()->ClearPref(prefs::kAppStoreRatingPolicyEnabled);
+    test_scene_agent_ = nil;
     [fake_scene_state_ shutdown];
     fake_scene_state_ = nil;
   }
@@ -145,8 +146,8 @@ class AppStoreRatingSceneAgentTest : public PlatformTest {
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   web::WebTaskEnvironment task_environment_;
   std::unique_ptr<TestProfileIOS> profile_;
-  AppStoreRatingSceneAgent* test_scene_agent_;
   std::unique_ptr<MockPromosManager> promos_manager_;
+  AppStoreRatingSceneAgent* test_scene_agent_;
   FakeSceneState* fake_scene_state_;
 
   // Create a MockPromosManager.

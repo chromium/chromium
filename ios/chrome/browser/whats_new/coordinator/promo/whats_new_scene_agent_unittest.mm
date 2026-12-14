@@ -30,11 +30,11 @@ class WhatsNewSceneAgentTest : public PlatformTest {
   }
 
  protected:
-  WhatsNewSceneAgent* agent_;
   base::test::ScopedFeatureList feature_list_;
   SceneState* scene_state_;
   web::WebTaskEnvironment task_environment_;
   std::unique_ptr<MockPromosManager> promos_manager_;
+  WhatsNewSceneAgent* agent_;
 };
 
 // Tests that the What's New promo continuous registers in the promo manager.

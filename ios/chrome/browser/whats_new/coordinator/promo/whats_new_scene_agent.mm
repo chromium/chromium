@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/whats_new/coordinator/promo/whats_new_scene_agent.h"
 
+#import "base/memory/raw_ptr.h"
 #import "ios/chrome/browser/promos_manager/model/constants.h"
 #import "ios/chrome/browser/promos_manager/model/promos_manager.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
@@ -13,18 +14,14 @@
 #import "ios/chrome/browser/shared/public/commands/whats_new_commands.h"
 #import "ios/chrome/browser/whats_new/coordinator/whats_new_util.h"
 
-@interface WhatsNewSceneAgent ()
-
-@property(nonatomic, assign) PromosManager* promosManager;
-
-@end
-
-@implementation WhatsNewSceneAgent
+@implementation WhatsNewSceneAgent {
+  raw_ptr<PromosManager> _promosManager;
+}
 
 - (instancetype)initWithPromosManager:(PromosManager*)promosManager {
   self = [super init];
   if (self) {
-    self.promosManager = promosManager;
+    _promosManager = promosManager;
   }
   return self;
 }
@@ -35,8 +32,8 @@
     transitionedToActivationLevel:(SceneActivationLevel)level {
   switch (level) {
     case SceneActivationLevelForegroundActive: {
-      DCHECK(self.promosManager);
-      self.promosManager->RegisterPromoForContinuousDisplay(
+      DCHECK(_promosManager);
+      _promosManager->RegisterPromoForContinuousDisplay(
           promos_manager::Promo::WhatsNew);
       break;
     }
@@ -56,6 +53,11 @@
       break;
     }
   }
+}
+
+- (void)sceneStateDidDisableUI:(SceneState*)sceneState {
+  [self.sceneState removeObserver:self];
+  _promosManager = nullptr;
 }
 
 @end

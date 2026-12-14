@@ -197,7 +197,12 @@ class PromoInfoBarManagerObserver : public infobars::InfoBarManager::Observer {
 
 @end
 
-@implementation NonModalDefaultBrowserPromoSchedulerSceneAgent
+@implementation NonModalDefaultBrowserPromoSchedulerSceneAgent {
+  raw_ptr<web::WebState> _webStateToListenTo;
+  raw_ptr<WebStateList> _webStateList;
+  raw_ptr<OverlayPresenter> _overlayPresenter;
+  raw_ptr<Browser> _browser;
+}
 
 - (instancetype)init {
   if ((self = [super init])) {
@@ -492,6 +497,10 @@ class PromoInfoBarManagerObserver : public infobars::InfoBarManager::Observer {
 
 #pragma mark - Accessors
 
+- (Browser*)browser {
+  return _browser.get();
+}
+
 - (void)setBrowser:(Browser*)browser {
   if (_browser) {
     [self cancelShowPromoTimer];
@@ -524,11 +533,19 @@ class PromoInfoBarManagerObserver : public infobars::InfoBarManager::Observer {
   }
 }
 
+- (web::WebState*)webStateToListenTo {
+  return _webStateToListenTo.get();
+}
+
 - (void)setWebStateToListenTo:(web::WebState*)webStateToListenTo {
   _webStateToListenTo = webStateToListenTo;
   // Any (re)assignment, including retargeting and clearing, disarms
   // retargeting; only `-logUserEnteredAppViaFirstPartyScheme` re-arms it.
   _canRetargetToInsertedWebState = NO;
+}
+
+- (WebStateList*)webStateList {
+  return _webStateList.get();
 }
 
 - (void)setWebStateList:(WebStateList*)webStateList {
@@ -542,6 +559,10 @@ class PromoInfoBarManagerObserver : public infobars::InfoBarManager::Observer {
     _forwarder = std::make_unique<ActiveWebStateObservationForwarder>(
         _webStateList, _webStateObserver.get());
   }
+}
+
+- (OverlayPresenter*)overlayPresenter {
+  return _overlayPresenter.get();
 }
 
 - (void)setOverlayPresenter:(OverlayPresenter*)overlayPresenter {

@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/whats_new/coordinator/whats_new_mediator.h"
 
+#import "base/memory/raw_ptr.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/metrics/user_metrics.h"
 #import "base/notreached.h"
@@ -44,7 +45,10 @@ void OpenNewTabWithUrl(UrlLoadingBrowserAgent* url_loading_agent,
 @end
 
 // The mediator to display What's New data.
-@implementation WhatsNewMediator
+@implementation WhatsNewMediator {
+  raw_ptr<UrlLoadingBrowserAgent> _urlLoadingAgent;
+  raw_ptr<PromosManager> _promosManager;
+}
 
 #pragma mark - Public
 
@@ -136,6 +140,22 @@ void OpenNewTabWithUrl(UrlLoadingBrowserAgent* url_loading_agent,
 }
 
 #pragma mark - Properties
+
+- (UrlLoadingBrowserAgent*)urlLoadingAgent {
+  return _urlLoadingAgent.get();
+}
+
+- (void)setUrlLoadingAgent:(UrlLoadingBrowserAgent*)urlLoadingAgent {
+  _urlLoadingAgent = urlLoadingAgent;
+}
+
+- (PromosManager*)promosManager {
+  return _promosManager.get();
+}
+
+- (void)setPromosManager:(PromosManager*)promosManager {
+  _promosManager = promosManager;
+}
 
 - (void)setConsumer:(id<WhatsNewMediatorConsumer>)consumer {
   _consumer = consumer;

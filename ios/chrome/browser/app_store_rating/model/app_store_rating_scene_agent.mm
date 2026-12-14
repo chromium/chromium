@@ -6,6 +6,7 @@
 
 #import <algorithm>
 
+#import "base/memory/raw_ptr.h"
 #import "base/metrics/histogram_functions.h"
 #import "components/password_manager/core/browser/password_manager_util.h"
 #import "components/prefs/pref_service.h"
@@ -14,6 +15,7 @@
 #import "ios/chrome/browser/default_browser/model/utils.h"
 #import "ios/chrome/browser/promos_manager/model/constants.h"
 #import "ios/chrome/browser/promos_manager/model/promos_manager.h"
+#import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
@@ -25,13 +27,25 @@
 
 @end
 
-@implementation AppStoreRatingSceneAgent
+@implementation AppStoreRatingSceneAgent {
+  raw_ptr<PromosManager> _promosManager;
+}
 
 - (instancetype)initWithPromosManager:(PromosManager*)promosManager {
   if ((self = [super init])) {
     _promosManager = promosManager;
   }
   return self;
+}
+
+#pragma mark - Properties
+
+- (PromosManager*)promosManager {
+  return _promosManager.get();
+}
+
+- (void)setPromosManager:(PromosManager*)promosManager {
+  _promosManager = promosManager;
 }
 
 #pragma mark - SceneStateObserver
@@ -46,6 +60,11 @@
       [self requestPromoDisplay];
     }
   }
+}
+
+- (void)sceneStateDidDisableUI:(SceneState*)sceneState {
+  [self.sceneState removeObserver:self];
+  _promosManager = nullptr;
 }
 
 #pragma mark - Private

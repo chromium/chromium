@@ -165,6 +165,11 @@ class PriceNotificationsPriceTrackingMediatorTest : public PlatformTest {
   }
 
  protected:
+  void TearDown() override {
+    mediator_ = nil;
+    PlatformTest::TearDown();
+  }
+
   web::WebTaskEnvironment task_environment_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   TestProfileManagerIOS profile_manager_;

@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/default_browser/promo/model/default_browser_promo_scene_agent.h"
 
+#import "base/memory/raw_ptr.h"
 #import "base/metrics/histogram_functions.h"
 #import "components/feature_engagement/public/event_constants.h"
 #import "components/feature_engagement/public/feature_constants.h"
@@ -50,6 +51,15 @@
   // Prevents multiple calls to promo registration logic in the same session
   // when the scene transitions to the foreground active state.
   BOOL _foregroundPromoHandled;
+  raw_ptr<PromosManager> _promosManager;
+}
+
+- (PromosManager*)promosManager {
+  return _promosManager.get();
+}
+
+- (void)setPromosManager:(PromosManager*)promosManager {
+  _promosManager = promosManager;
 }
 
 #pragma mark - Private

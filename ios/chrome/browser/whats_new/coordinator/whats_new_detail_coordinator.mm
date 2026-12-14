@@ -41,7 +41,6 @@
 @implementation WhatsNewDetailCoordinator
 
 @synthesize baseNavigationController = _baseNavigationController;
-@synthesize browser = _browser;
 
 - (instancetype)
     initWithBaseNavigationController:
@@ -54,7 +53,6 @@
   self = [super initWithBaseViewController:navigationController
                                    browser:browser];
   if (self) {
-    _browser = browser;
     _baseNavigationController = navigationController;
     self.item = item;
     self.actionHandler = actionHandler;

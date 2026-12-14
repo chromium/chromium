@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/safe_browsing/ui_bundled/safe_browsing_coordinator.h"
 
 #import "base/feature_list.h"
+#import "base/memory/raw_ptr.h"
 #import "base/memory/weak_ptr.h"
 #import "components/prefs/pref_change_registrar.h"
 #import "components/prefs/pref_service.h"
@@ -40,10 +41,6 @@
     SuspiciousSiteWarningViewControllerDelegate,
     TabsDependencyInstalling>
 
-// The WebStateList that this mediator listens for any changes on the active web
-// state.
-@property(nonatomic, readonly) WebStateList* webStateList;
-
 - (void)handlePreferenceChange;
 - (void)showSafeBrowsingSyncInfobarForState:(BOOL)isEnhancedProtectionEnabled
                                   withEmail:(const std::string&)email;
@@ -51,6 +48,9 @@
 @end
 
 @implementation SafeBrowsingCoordinator {
+  // The WebStateList that this coordinator listens to for changes on the active
+  // web state.
+  raw_ptr<WebStateList> _webStateList;
   TabsDependencyInstallerBridge _dependencyInstallerBridge;
   PrefChangeRegistrar _prefChangeRegistrar;
   SuspiciousSiteWarningViewController* _suspiciousSiteWarningViewController;
@@ -87,6 +87,7 @@
   }
   // Stop observing the WebStateList before destroying the bridge object.
   _dependencyInstallerBridge.StopObserving();
+  _webStateList = nullptr;
   [super stop];
 }
 

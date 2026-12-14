@@ -74,7 +74,11 @@ using PriceNotificationItems =
 
 @end
 
-@implementation PriceNotificationsPriceTrackingMediator
+@implementation PriceNotificationsPriceTrackingMediator {
+  raw_ptr<commerce::ShoppingService> _shoppingService;
+  raw_ptr<bookmarks::BookmarkModel> _bookmarkModel;
+  raw_ptr<PushNotificationService> _pushNotificationService;
+}
 
 - (instancetype)
     initWithShoppingService:(commerce::ShoppingService*)service
@@ -107,6 +111,29 @@ using PriceNotificationItems =
 
   _consumer = consumer;
   [self fetchPriceTrackingData];
+}
+
+#pragma mark - Properties
+
+- (commerce::ShoppingService*)shoppingService {
+  return _shoppingService.get();
+}
+
+- (void)setShoppingService:(commerce::ShoppingService*)shoppingService {
+  _shoppingService = shoppingService;
+}
+
+- (bookmarks::BookmarkModel*)bookmarkModel {
+  return _bookmarkModel.get();
+}
+
+- (PushNotificationService*)pushNotificationService {
+  return _pushNotificationService.get();
+}
+
+- (void)setPushNotificationService:
+    (PushNotificationService*)pushNotificationService {
+  _pushNotificationService = pushNotificationService;
 }
 
 #pragma mark - PriceNotificationsMutator
