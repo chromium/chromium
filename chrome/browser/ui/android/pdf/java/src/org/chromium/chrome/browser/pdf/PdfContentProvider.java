@@ -46,12 +46,15 @@ public class PdfContentProvider extends ContentProvider {
 
     static class PdfFileInfo {
         public final String tabId;
-        public final String filePath;
+        public final @Nullable String filePath;
         public final String fileName;
         public final ParcelFileDescriptor pfd;
 
         public PdfFileInfo(
-                String tabId, String filePath, String fileName, ParcelFileDescriptor pfd) {
+                String tabId,
+                @Nullable String filePath,
+                String fileName,
+                ParcelFileDescriptor pfd) {
             this.tabId = tabId;
             this.filePath = filePath;
             this.fileName = fileName;
@@ -125,13 +128,15 @@ public class PdfContentProvider extends ContentProvider {
      * Creates a content URI for a given file descriptor.
      *
      * @param tabId Unique identifier for the tab.
-     * @param filePath Path to the PDF file.
-     * @param pfd The ParcelFileDescriptor of the PDF.
+     * @param filePath Path to the PDF file, or null if the PDF is only available through {@code
+     *     pfd}.
+     * @param pfd The ParcelFileDescriptor of the PDF. The provider takes ownership of it and closes
+     *     it when the stream is removed.
      * @param fileName Display name of the file.
      * @return A content Uri to access the file.
      */
     public static @Nullable Uri createContentUri(
-            String tabId, String filePath, ParcelFileDescriptor pfd, String fileName) {
+            String tabId, @Nullable String filePath, ParcelFileDescriptor pfd, String fileName) {
         removeStreamsForTab(tabId);
 
         String streamId = UUID.randomUUID().toString();
@@ -202,7 +207,9 @@ public class PdfContentProvider extends ContentProvider {
         synchronized (sStreamRegistry) {
             for (Map.Entry<String, PdfFileInfo> entry : sStreamRegistry.entrySet()) {
                 PdfFileInfo info = entry.getValue();
-                if (info.tabId.equals(tabId) && info.filePath.equals(filePath)) {
+                if (info.tabId.equals(tabId)
+                        && info.filePath != null
+                        && info.filePath.equals(filePath)) {
                     try (ParcelFileDescriptor validationDup = info.pfd.dup()) {
                         if (validationDup != null && validationDup.getFileDescriptor().valid()) {
                             return getUriForUniqueId(entry.getKey());
@@ -292,7 +299,11 @@ public class PdfContentProvider extends ContentProvider {
 
         PdfFileInfo info = sStreamRegistry.get(uniqueId);
         if (info != null) {
-            if (info.filePath != null) {
+            // A stream registered from a file descriptor has no path, or a "/proc/.../fd/N" path
+            // that only names a descriptor number (see extractFd()). The process can reuse that
+            // number for an unrelated file once the descriptor is closed, so never open such a
+            // path. Serve the descriptor retained at registration instead.
+            if (info.filePath != null && !info.filePath.startsWith("/proc/")) {
                 try {
                     File file = new File(info.filePath);
                     int pfdMode =

@@ -4,6 +4,7 @@
 
 package org.chromium.chrome.browser.pdf;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
@@ -40,17 +41,30 @@ import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 @RunWith(BaseRobolectricTestRunner.class)
 @Config(shadows = {PdfContentProviderUnitTest.CustomShadowParcelFileDescriptor.class})
 public class PdfContentProviderUnitTest {
     @Implements(ParcelFileDescriptor.class)
     public static class CustomShadowParcelFileDescriptor extends ShadowParcelFileDescriptor {
+        /** Paths passed to {@link ParcelFileDescriptor#open(File, int)}, in call order. */
+        static final List<String> sOpenedPaths = new ArrayList<>();
+
         @Implementation
         protected static ParcelFileDescriptor fromFd(int fd) throws IOException {
             File tempFile = File.createTempFile("shadow_pfd", ".pdf");
             tempFile.deleteOnExit();
             return ParcelFileDescriptor.open(tempFile, ParcelFileDescriptor.MODE_READ_ONLY);
+        }
+
+        @Implementation
+        protected static ParcelFileDescriptor open(File file, int mode)
+                throws FileNotFoundException {
+            sOpenedPaths.add(file.getPath());
+            return ShadowParcelFileDescriptor.open(file, mode);
         }
     }
 
@@ -63,6 +77,7 @@ public class PdfContentProviderUnitTest {
 
     @Before
     public void setUp() throws IOException {
+        CustomShadowParcelFileDescriptor.sOpenedPaths.clear();
         mProvider = new PdfContentProvider();
         ContextUtils.initApplicationContextForTests(mContext);
         // Mock the package name for generating the URI
@@ -270,6 +285,84 @@ public class PdfContentProviderUnitTest {
         assertNull("Uri should be null for null path", uriNull);
     }
 
+    @Test
+    public void testOpenFile_ProcPath_ServesRetainedDescriptorWithoutOpeningPath()
+            throws IOException {
+        byte[] pdfBytes = {1, 2, 3};
+        byte[] otherBytes = {9, 9, 9, 9};
+        File otherFile = createTempFileWithBytes(otherBytes);
+        ParcelFileDescriptor retainedPfd =
+                ParcelFileDescriptor.open(
+                        createTempFileWithBytes(pdfBytes), ParcelFileDescriptor.MODE_READ_ONLY);
+        // Stands in for an unrelated file that now owns the descriptor number named by the
+        // registered path.
+        try (ParcelFileDescriptor otherPfd =
+                ParcelFileDescriptor.open(otherFile, ParcelFileDescriptor.MODE_READ_ONLY)) {
+            String procPath = "/proc/self/fd/" + otherPfd.getFd();
+            Uri uri =
+                    PdfContentProvider.createContentUri(
+                            TEST_UNIQUE_ID, procPath, retainedPfd, TEST_FILE_NAME);
+            CustomShadowParcelFileDescriptor.sOpenedPaths.clear();
+
+            assertArrayEquals(pdfBytes, readAndClose(mProvider.openFile(uri, "r")));
+            assertArrayEquals(pdfBytes, readAndClose(mProvider.openFile(uri, "wt")));
+
+            for (String path : CustomShadowParcelFileDescriptor.sOpenedPaths) {
+                assertFalse(
+                        "A /proc path must never be opened: " + path, path.startsWith("/proc/"));
+            }
+            assertEquals(
+                    "The file behind the /proc path must not be truncated",
+                    otherBytes.length,
+                    otherFile.length());
+        }
+    }
+
+    @Test
+    public void testOpenFile_NullFilePath_ServesRetainedDescriptor() throws IOException {
+        byte[] pdfBytes = {1, 2, 3};
+        ParcelFileDescriptor pfd =
+                ParcelFileDescriptor.open(
+                        createTempFileWithBytes(pdfBytes), ParcelFileDescriptor.MODE_READ_ONLY);
+        Uri uri =
+                PdfContentProvider.createContentUri(
+                        TEST_UNIQUE_ID, /* filePath= */ null, pfd, TEST_FILE_NAME);
+        assertNotNull(uri);
+
+        assertArrayEquals(pdfBytes, readAndClose(mProvider.openFile(uri, "r")));
+        assertEquals(MimeTypeUtils.PDF_MIME_TYPE, mProvider.getType(uri));
+        try (Cursor cursor = mProvider.query(uri, null, null, null, null)) {
+            assertTrue(cursor.moveToFirst());
+            assertEquals(
+                    TEST_FILE_NAME,
+                    cursor.getString(cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)));
+            assertEquals(
+                    pdfBytes.length, cursor.getLong(cursor.getColumnIndex(OpenableColumns.SIZE)));
+        }
+    }
+
+    @Test
+    public void testRegisterStream_ExistingStreamWithNullFilePath_IsNotMatchedByPath()
+            throws IOException {
+        Uri fdUri =
+                PdfContentProvider.createContentUri(
+                        TEST_UNIQUE_ID, /* filePath= */ null, createMockPfd(), TEST_FILE_NAME);
+        assertNotNull(fdUri);
+
+        assertNull(PdfContentProvider.getUriForStream(TEST_UNIQUE_ID, "/proc/self/fd/123"));
+        assertNull(PdfContentProvider.registerStream(TEST_UNIQUE_ID, null, TEST_FILE_NAME));
+        assertTrue(PdfContentProvider.hasStreamForTesting(fdUri.toString()));
+
+        Uri pathUri =
+                PdfContentProvider.registerStream(
+                        TEST_UNIQUE_ID, "/proc/self/fd/123", TEST_FILE_NAME);
+        assertNotNull(pathUri);
+        assertNotEquals("A stream without a path must not be reused by path", fdUri, pathUri);
+        assertFalse(
+                "A new registration replaces the tab's previous stream",
+                PdfContentProvider.hasStreamForTesting(fdUri.toString()));
+    }
+
     private File createTempFile() {
         try {
             File tempFile = File.createTempFile("test_pdf", ".pdf");
@@ -280,6 +373,24 @@ public class PdfContentProviderUnitTest {
             return tempFile;
         } catch (IOException e) {
             throw new AssertionError("Cannot create temporary file.", e);
+        }
+    }
+
+    private static File createTempFileWithBytes(byte[] bytes) throws IOException {
+        File file = File.createTempFile("test_pdf", ".pdf");
+        file.deleteOnExit();
+        try (FileOutputStream outputStream = new FileOutputStream(file)) {
+            outputStream.write(bytes);
+        }
+        return file;
+    }
+
+    private static byte[] readAndClose(ParcelFileDescriptor pfd) throws IOException {
+        try (ParcelFileDescriptor toClose = pfd;
+                FileInputStream inputStream = new FileInputStream(pfd.getFileDescriptor())) {
+            byte[] buffer = new byte[64];
+            int count = inputStream.read(buffer);
+            return Arrays.copyOf(buffer, Math.max(count, 0));
         }
     }
 }

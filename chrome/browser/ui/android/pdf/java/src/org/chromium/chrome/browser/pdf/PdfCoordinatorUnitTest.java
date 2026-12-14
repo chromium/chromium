@@ -121,6 +121,7 @@ import org.chromium.url.GURL;
 import org.chromium.url.Origin;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.FileWriter;
@@ -129,6 +130,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -233,6 +235,24 @@ public class PdfCoordinatorUnitTest {
         ShadowLooper.idleMainLooper();
         if (mPdfCoordinator.getUri() != null) {
             mPdfCoordinator.mChromePdfViewerFragment.setDocumentUri(mPdfCoordinator.getUri());
+        }
+    }
+
+    private static ParcelFileDescriptor createSavedPfd(byte[] content) throws IOException {
+        File file = File.createTempFile("test_saved_incognito", ".pdf");
+        file.deleteOnExit();
+        try (FileOutputStream outputStream = new FileOutputStream(file)) {
+            outputStream.write(content);
+        }
+        return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_WRITE);
+    }
+
+    private static byte[] readPdfContentProviderBytes(Uri uri) throws IOException {
+        try (ParcelFileDescriptor pfd = new PdfContentProvider().openFile(uri, "r");
+                FileInputStream inputStream = new FileInputStream(pfd.getFileDescriptor())) {
+            byte[] buffer = new byte[64];
+            int count = inputStream.read(buffer);
+            return Arrays.copyOf(buffer, Math.max(count, 0));
         }
     }
 
@@ -5021,10 +5041,8 @@ public class PdfCoordinatorUnitTest {
         when(mProfile.isOffTheRecord()).thenReturn(true);
         createPdfCoordinator();
 
-        File tempFile = File.createTempFile("test_saved_incognito", ".pdf");
-        tempFile.deleteOnExit();
-        ParcelFileDescriptor pfd =
-                ParcelFileDescriptor.open(tempFile, ParcelFileDescriptor.MODE_READ_WRITE);
+        byte[] savedBytes = {1, 2, 3, 4};
+        ParcelFileDescriptor pfd = createSavedPfd(savedBytes);
 
         Uri initialUri = Uri.parse("content://test.PdfContentProvider/initial_stream");
         mPdfCoordinator.mChromePdfViewerFragment.setDocumentUri(initialUri);
@@ -5055,6 +5073,61 @@ public class PdfCoordinatorUnitTest {
                 mPdfCoordinator.getUri(),
                 mPdfCoordinator.mChromePdfViewerFragment.getDocumentUri());
         assertEquals(PDF_TITLE, mPdfCoordinator.mChromePdfViewerFragment.getFileName());
+        assertArrayEquals(
+                "The registered stream must serve the saved descriptor",
+                savedBytes,
+                readPdfContentProviderBytes(mPdfCoordinator.getUri()));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testOnPdfEditsSaved_Incognito_SecondSaveRegistersNewStream() throws Exception {
+        when(mProfile.isOffTheRecord()).thenReturn(true);
+        createPdfCoordinator();
+
+        byte[] firstBytes = {1, 2, 3};
+        mPdfCoordinator.onPdfEditsSaved(null, createSavedPfd(firstBytes), () -> {});
+        ShadowLooper.idleMainLooper();
+        Uri firstUri = mPdfCoordinator.getUri();
+        assertNotNull(firstUri);
+        assertArrayEquals(firstBytes, readPdfContentProviderBytes(firstUri));
+
+        byte[] secondBytes = {4, 5, 6, 7};
+        mPdfCoordinator.onPdfEditsSaved(null, createSavedPfd(secondBytes), () -> {});
+        ShadowLooper.idleMainLooper();
+        Uri secondUri = mPdfCoordinator.getUri();
+        assertNotNull(secondUri);
+        assertNotEquals("Each save must get its own stream", firstUri, secondUri);
+        assertFalse(PdfContentProvider.hasStreamForTesting(firstUri.toString()));
+        assertTrue(PdfContentProvider.hasStreamForTesting(secondUri.toString()));
+        assertArrayEquals(secondBytes, readPdfContentProviderBytes(secondUri));
+        assertEquals(secondUri, mPdfCoordinator.mChromePdfViewerFragment.getDocumentUri());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testOnPdfEditsSaved_Incognito_TempFile_RegistersStreamAndDeletesFile()
+            throws Exception {
+        when(mProfile.isOffTheRecord()).thenReturn(true);
+        createPdfCoordinator();
+        Uri initialUri = mPdfCoordinator.getUri();
+
+        File tempFile = File.createTempFile("test_saved_incognito_file", ".pdf");
+        tempFile.deleteOnExit();
+        AtomicBoolean onDoneCalled = new AtomicBoolean(false);
+
+        mPdfCoordinator.onPdfEditsSaved(tempFile, /* pfd= */ null, () -> onDoneCalled.set(true));
+        ShadowLooper.idleMainLooper();
+
+        assertTrue(onDoneCalled.get());
+        assertFalse("Incognito must not leave the saved PDF on disk", tempFile.exists());
+        Uri savedUri = mPdfCoordinator.getUri();
+        assertNotNull(savedUri);
+        assertNotEquals(initialUri, savedUri);
+        assertTrue(savedUri.getAuthority().endsWith(".PdfContentProvider"));
+        assertTrue(PdfContentProvider.hasStreamForTesting(savedUri.toString()));
     }
 
     @Test

@@ -1996,22 +1996,20 @@ public class PdfCoordinator
      *
      * @param tempFile The temporary file containing the saved PDF content (non-Incognito).
      * @param pfd The ParcelFileDescriptor containing the saved PDF content in memory (Incognito).
+     *     In Incognito, ownership passes to {@link PdfContentProvider}.
      * @param onDone The callback to execute when the update has completed.
      */
     private void updatePdfAfterSave(
             @Nullable File tempFile, @Nullable ParcelFileDescriptor pfd, Runnable onDone) {
         if (mIsIncognito) {
-            int fd = -1;
-            if (pfd != null) {
-                fd = pfd.detachFd();
-            } else if (tempFile != null) {
+            ParcelFileDescriptor savedPfd = pfd;
+            if (savedPfd == null && tempFile != null) {
                 try {
                     // In incognito, adopt the new temporary file descriptor into the
                     // PdfContentProvider so that it matches the secure sharing design.
-                    ParcelFileDescriptor openedPfd =
+                    savedPfd =
                             ParcelFileDescriptor.open(
                                     tempFile, ParcelFileDescriptor.MODE_READ_ONLY);
-                    fd = openedPfd.detachFd();
                 } catch (IOException e) {
                     Log.e(TAG, "Failed to open temporary PDF file descriptor", e);
                 } finally {
@@ -2023,20 +2021,19 @@ public class PdfCoordinator
                 }
             }
 
-            final int finalFd = fd;
+            final ParcelFileDescriptor finalPfd = savedPfd;
             ThreadUtils.postOnUiThread(
                     () -> {
                         Uri oldUri = null;
                         boolean uriUpdated = false;
-                        if (finalFd >= 0) {
-                            String securePath = "/proc/self/fd/" + finalFd;
+                        if (finalPfd != null) {
+                            // Give the descriptor itself to PdfContentProvider, which takes
+                            // ownership of it. Do not register a "/proc/self/fd/N" path: N only
+                            // names a descriptor number, which the process can reuse for an
+                            // unrelated file after N is closed.
                             Uri newUri =
-                                    PdfContentProvider.registerStream(mTabId, securePath, mTitle);
-                            try {
-                                ParcelFileDescriptor.adoptFd(finalFd).close();
-                            } catch (IOException e) {
-                                /* ignore */
-                            }
+                                    PdfContentProvider.createContentUri(
+                                            mTabId, /* filePath= */ null, finalPfd, mTitle);
                             if (newUri != null) {
                                 oldUri = mUri;
                                 mPdfFilePath = newUri.toString();
