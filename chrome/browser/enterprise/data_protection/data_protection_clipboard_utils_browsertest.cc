@@ -5,6 +5,7 @@
 #include "chrome/browser/enterprise/data_protection/data_protection_clipboard_utils.h"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -84,6 +85,8 @@
 #include "third_party/blink/public/common/permissions/permission_utils.h"
 #include "third_party/blink/public/mojom/permissions/permission_status.mojom.h"
 #include "third_party/skia/include/core/SkBitmap.h"
+#include "ui/base/clipboard/clipboard.h"
+#include "ui/base/clipboard/clipboard_buffer.h"
 #include "ui/base/clipboard/clipboard_format_type.h"
 #include "ui/base/clipboard/clipboard_metadata.h"
 #include "ui/base/clipboard/clipboard_monitor.h"
@@ -4322,6 +4325,13 @@ IN_PROC_BROWSER_TEST_P(DataControlsClipboardUtilsBrowserTest,
 
   EXPECT_EQ(data_controls::GetLastReplacedClipboardData().restriction_level,
             ExpectedContentAnalysisKeptLevel());
+  // Pastes in managed Chrome get the kept text, so its type is reported.
+  EXPECT_THAT(content::GetContentClientForTesting()
+                  ->browser()
+                  ->GetClipboardTypesIfPolicyApplied(
+                      ui::Clipboard::GetForCurrentThread()->GetSequenceNumber(
+                          ui::ClipboardBuffer::kCopyPaste)),
+              testing::Optional(testing::ElementsAre(u"text/plain")));
 }
 
 // A copy kept in managed Chrome can be pasted in another profile of the browser
@@ -5712,5 +5722,73 @@ IN_PROC_BROWSER_TEST_P(DataControlsClipboardUtilsBrowserTest,
   EXPECT_EQ(enterprise_connectors::test::FakeContentAnalysisDelegate::
                 GetTotalAnalysisRequestsCount(),
             copy_scan_requests);
+}
+
+// A blocked image copy is never restored on paste, so pasting it exposes only
+// the placeholder left on the OS clipboard and no empty image.
+IN_PROC_BROWSER_TEST_P(DataControlsClipboardUtilsBrowserTest,
+                       Paste_BlockedImageCopyExposesOnlyPlaceholder) {
+  SetupDMToken();
+  SetupContentAnalysisToBlockCopy();
+
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("/title1.html")));
+
+  const std::u16string expected_blocked_message = l10n_util::GetStringUTF16(
+      IDS_ENTERPRISE_CONTENT_ANALYSIS_COPY_BLOCKED_MESSAGE);
+  base::test::TestFuture<void> copy_blocked;
+  ClipboardEnterpriseMessageObserver waiter(expected_blocked_message,
+                                            copy_blocked.GetCallback());
+  data_controls::GetLastReplacedClipboardData() = {};
+
+  SkBitmap bitmap;
+  bitmap.allocN32Pixels(10, 10);
+  bitmap.eraseColor(SK_ColorRED);
+  CopyImageToClipboard(*contents()->GetPrimaryMainFrame(), bitmap);
+
+  // Until the verdict comes in, pastes get the scanning placeholder.
+  const ui::ClipboardSequenceNumberToken scanning_seqno =
+      ui::Clipboard::GetForCurrentThread()->GetSequenceNumber(
+          ui::ClipboardBuffer::kCopyPaste);
+  ASSERT_EQ(data_controls::GetLastReplacedClipboardData().restriction_level,
+            data_controls::CopyRestrictionLevel::kOngoingScan);
+  ASSERT_EQ(data_controls::GetLastReplacedClipboardData().seqno,
+            scanning_seqno);
+  EXPECT_EQ(content::GetContentClientForTesting()
+                ->browser()
+                ->GetClipboardTypesIfPolicyApplied(scanning_seqno),
+            std::nullopt);
+
+  ASSERT_TRUE(copy_blocked.Wait());
+  ASSERT_EQ(data_controls::GetLastReplacedClipboardData().restriction_level,
+            data_controls::CopyRestrictionLevel::kBlocked);
+
+  // TestClipboard increments its sequence number for each format inside one
+  // commit, whereas real clipboards commit once. Sync the tracked seqno to the
+  // final committed sequence number.
+  data_controls::GetLastReplacedClipboardData().seqno =
+      ui::Clipboard::GetForCurrentThread()->GetSequenceNumber(
+          ui::ClipboardBuffer::kCopyPaste);
+
+  // The page lists what the paste exposes, and returns it.
+  ASSERT_TRUE(content::ExecJs(contents(), R"(
+      var pasted = new Promise((resolve) => {
+        document.addEventListener('paste', (e) => {
+          const files = Array.from(
+              e.clipboardData.files, (f) => `${f.name} (${f.size} bytes)`);
+          const summary = [
+            'types: ' + Array.from(e.clipboardData.types).join(', '),
+            'files: ' + files.join(', '),
+            'text/plain: ' + e.clipboardData.getData('text/plain'),
+          ].join('\n');
+          document.body.innerText = summary;
+          resolve(summary);
+        }, {once: true});
+      });)"));
+  contents()->Paste();
+  EXPECT_EQ(content::EvalJs(contents(), "pasted"),
+            "types: text/plain\nfiles: \ntext/plain: " +
+                base::UTF16ToUTF8(expected_blocked_message));
 }
 }  // namespace enterprise_data_protection

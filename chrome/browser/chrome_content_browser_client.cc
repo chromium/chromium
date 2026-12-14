@@ -10273,12 +10273,23 @@ ChromeContentBrowserClient::GetClipboardTypesIfPolicyApplied(
     const ui::ClipboardSequenceNumberToken& seqno) {
   const data_controls::LastReplacedClipboardData& last_replaced_data =
       data_controls::GetLastReplacedClipboardData();
-
-  if (last_replaced_data.seqno == seqno) {
-    return last_replaced_data.GetAvailableTypes();
+  if (last_replaced_data.seqno != seqno) {
+    return std::nullopt;
   }
 
-  return std::nullopt;
+  // The data of a copy that is blocked or still being scanned is never restored
+  // on paste, so the types reported for it are those of the placeholder left on
+  // the OS clipboard.
+  switch (last_replaced_data.restriction_level) {
+    case data_controls::CopyRestrictionLevel::kNone:
+    case data_controls::CopyRestrictionLevel::kKeptInManagedBrowser:
+    case data_controls::CopyRestrictionLevel::kKeptInManagedProfile:
+      return last_replaced_data.GetAvailableTypes();
+    case data_controls::CopyRestrictionLevel::kOngoingScan:
+    case data_controls::CopyRestrictionLevel::kBlocked:
+      return std::nullopt;
+  }
+  NOTREACHED();
 }
 
 #if !BUILDFLAG(IS_ANDROID)
