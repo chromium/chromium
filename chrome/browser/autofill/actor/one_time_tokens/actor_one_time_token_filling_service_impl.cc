@@ -246,6 +246,7 @@ ActorOneTimeTokenFillingServiceImpl::~ActorOneTimeTokenFillingServiceImpl() {
 void ActorOneTimeTokenFillingServiceImpl::OnPasswordFillingStarted(
     content::WebContents* web_contents,
     const url::Origin& origin,
+    const url::Origin& login_form_origin,
     bool should_use_strong_matching,
     base::span<const int> global_frame_ids) {
   if (!web_contents) {
@@ -258,7 +259,8 @@ void ActorOneTimeTokenFillingServiceImpl::OnPasswordFillingStarted(
         return std::pair(content::FrameTreeNodeId(frame_id), 0);
       });
   initial_navigations.emplace_back(sign_in_main_frame_id, 0);
-  active_login_context_ = {origin, should_use_strong_matching,
+  active_login_context_ = {origin, login_form_origin,
+                           should_use_strong_matching,
                            base::flat_map<content::FrameTreeNodeId, int>(
                                std::move(initial_navigations))};
   Observe(web_contents);
@@ -294,6 +296,14 @@ ActorOneTimeTokenFillingServiceImpl::GetLoginContextOrigin() const {
     return std::nullopt;
   }
   return active_login_context_->origin;
+}
+
+std::optional<url::Origin>
+ActorOneTimeTokenFillingServiceImpl::GetLoginContextFormOrigin() const {
+  if (!active_login_context_) {
+    return std::nullopt;
+  }
+  return active_login_context_->login_form_origin;
 }
 
 bool ActorOneTimeTokenFillingServiceImpl::

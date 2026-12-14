@@ -1022,49 +1022,60 @@ TEST_F(ActorOneTimeTokenFillingServiceImplTest, FillOtp_NoOtpFieldsInForm) {
 }
 
 TEST_F(ActorOneTimeTokenFillingServiceImplTest, OnPasswordFillingStarted) {
-  url::Origin test_origin = url::Origin::Create(GURL("https://example.com"));
+  url::Origin test_origin =
+      url::Origin::Create(GURL("https://portal.example.com"));
+  url::Origin login_form_origin =
+      url::Origin::Create(GURL("https://login.example.com"));
   std::vector<int> target_global_frame_ids = {123, 456};
 
-  service().OnPasswordFillingStarted(web_contents(), test_origin,
-                                     /*should_use_strong_matching=*/true,
-                                     target_global_frame_ids);
+  service().OnPasswordFillingStarted(
+      web_contents(), test_origin, login_form_origin,
+      /*should_use_strong_matching=*/true, target_global_frame_ids);
+
+  EXPECT_EQ(service().GetLoginContextOrigin(), test_origin);
+  EXPECT_EQ(service().GetLoginContextFormOrigin(), login_form_origin);
 
   std::optional<ActorLoginContext> context = service().ConsumeLoginContext();
   ASSERT_TRUE(context.has_value());
   EXPECT_EQ(context->origin, test_origin);
+  EXPECT_EQ(context->login_form_origin, login_form_origin);
   EXPECT_TRUE(context->should_use_strong_matching);
   EXPECT_EQ(context->navigations_per_frame.size(), 3u);
+  EXPECT_FALSE(service().GetLoginContextFormOrigin().has_value());
 }
 
 // Tests that `OnPasswordFillingStarted` is a no-op when the WebContents is
 // null, e.g. because the actor surface went away before filling started.
 TEST_F(ActorOneTimeTokenFillingServiceImplTest,
        OnPasswordFillingStarted_WebContentsNull) {
+  url::Origin test_origin = url::Origin::Create(GURL("https://example.com"));
   service().OnPasswordFillingStarted(
-      /*web_contents=*/nullptr,
-      url::Origin::Create(GURL("https://example.com")),
+      /*web_contents=*/nullptr, test_origin, test_origin,
       /*should_use_strong_matching=*/true, /*global_frame_ids=*/{123});
 
   EXPECT_FALSE(service().GetLoginContextOrigin().has_value());
+  EXPECT_FALSE(service().GetLoginContextFormOrigin().has_value());
   EXPECT_FALSE(service().ConsumeLoginContext().has_value());
 }
 
 TEST_F(ActorOneTimeTokenFillingServiceImplTest, ConsumeLoginContext) {
   url::Origin test_origin = url::Origin::Create(GURL("https://example.com"));
-  service().OnPasswordFillingStarted(web_contents(), test_origin,
+  service().OnPasswordFillingStarted(web_contents(), test_origin, test_origin,
                                      /*should_use_strong_matching=*/true,
                                      /*global_frame_ids=*/{123});
 
   EXPECT_TRUE(service().ConsumeLoginContext().has_value());
+  EXPECT_FALSE(service().GetLoginContextFormOrigin().has_value());
   EXPECT_FALSE(service().ConsumeLoginContext().has_value());
 }
 
 TEST_F(ActorOneTimeTokenFillingServiceImplTest, AbortLoginTracking) {
   url::Origin test_origin = url::Origin::Create(GURL("https://example.com"));
-  service().OnPasswordFillingStarted(web_contents(), test_origin,
+  service().OnPasswordFillingStarted(web_contents(), test_origin, test_origin,
                                      /*should_use_strong_matching=*/false,
                                      /*global_frame_ids=*/{});
   service().AbortLoginTracking();
+  EXPECT_FALSE(service().GetLoginContextFormOrigin().has_value());
   EXPECT_FALSE(service().ConsumeLoginContext().has_value());
 }
 

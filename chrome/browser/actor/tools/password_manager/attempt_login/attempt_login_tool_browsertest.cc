@@ -300,8 +300,10 @@ IN_PROC_BROWSER_TEST_F(ActorAttemptLoginToolTest,
   ASSERT_TRUE(frame_filling_started_cb);
   content::FrameTreeNodeId main_frame_id =
       web_contents()->GetPrimaryMainFrame()->GetFrameTreeNodeId();
+  const url::Origin login_form_origin =
+      url::Origin::Create(GURL("https://login.example.com"));
   std::move(frame_filling_started_cb)
-      .Run(/*global_frame_ids=*/{main_frame_id.value()});
+      .Run(login_form_origin, /*global_frame_ids=*/{main_frame_id.value()});
 
   std::optional<autofill::ActorLoginContext> login_context =
       actor_task()
@@ -310,6 +312,7 @@ IN_PROC_BROWSER_TEST_F(ActorAttemptLoginToolTest,
           .ConsumeLoginContext();
   ASSERT_TRUE(login_context.has_value());
   EXPECT_EQ(login_context->origin, url::Origin::Create(url));
+  EXPECT_EQ(login_context->login_form_origin, login_form_origin);
   EXPECT_TRUE(login_context->should_use_strong_matching);
   EXPECT_TRUE(login_context->navigations_per_frame.contains(main_frame_id));
 }

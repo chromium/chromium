@@ -39,6 +39,7 @@
 #include "components/strings/grit/components_strings.h"
 #include "services/metrics/public/cpp/metrics_utils.h"
 #include "services/network/public/cpp/is_potentially_trustworthy.h"
+#include "url/origin.h"
 
 namespace actor_login {
 
@@ -500,9 +501,22 @@ void ActorLoginCredentialFiller::FillAllEligibleFields(
 
   // TODO(crbug.com/504573041): Consider removing frames where we failed to
   // fill. This would need to be done after filling is done though.
-  if (on_frame_filling_started_cb_) {
+  // If the filters above removed every form, there is nothing to fill and no
+  // login context to record. The attempt then ends in `kErrorNoFillableFields`.
+  if (on_frame_filling_started_cb_ && !eligible_managers.empty()) {
+    // Several frames may be filled, but only the first one's origin is passed
+    // on. This is enough: all frames left in `eligible_managers` are same-site
+    // with the main frame and match the credential with the same strength
+    // (exact, affiliated or PSL; see `DoesStoredCredentialBelongToManager()`),
+    // so the OTP origin check reaches the same decision whichever of them is
+    // used.
+    // `eligible_managers` only contains forms with a live driver (see
+    // `ActorLoginFormFinder::OnAllEligibleChecksCompleted()`).
+    const url::Origin login_form_origin =
+        eligible_managers.front()->GetDriver()->GetLastCommittedOrigin();
     std::move(on_frame_filling_started_cb_)
         .Run(
+            login_form_origin,
             base::ToVector(eligible_managers, [](PasswordFormManager* manager) {
               return manager->GetFrameId();
             }));

@@ -6,8 +6,11 @@
 
 #include <memory>
 #include <optional>
+#include <utility>
 
+#include "base/containers/flat_map.h"
 #include "base/strings/to_string.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/autofill/actor/one_time_tokens/actor_login_context.h"
 #include "chrome/test/base/testing_profile.h"
@@ -21,12 +24,13 @@
 #include "content/public/test/test_web_contents_factory.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace actor {
 
 class ActorLoginFlowVerifierTest : public testing::Test {
  public:
-  ActorLoginFlowVerifierTest() = default;
+  ActorLoginFlowVerifierTest() : ActorLoginFlowVerifierTest(true) {}
   ~ActorLoginFlowVerifierTest() override = default;
 
   void SetUp() override {
@@ -50,7 +54,48 @@ class ActorLoginFlowVerifierTest : public testing::Test {
         std::move(context));
   }
 
+  // Runs the verifier for a login that was filled into a same-site subframe
+  // (`login.example.com`) of the main frame (`portal.example.com`). The OTP
+  // form is in that subframe if `otp_in_login_subframe` is true, and in the
+  // main frame otherwise.
+  ActorLoginFlowVerifier::Result VerifySubframeLoginFlow(
+      bool should_use_strong_matching,
+      bool otp_in_login_subframe) {
+    const url::Origin main_origin =
+        url::Origin::Create(GURL("https://portal.example.com"));
+    const url::Origin login_iframe_origin =
+        url::Origin::Create(GURL("https://login.example.com"));
+    const content::FrameTreeNodeId main_frame_id =
+        main_rfh()->GetFrameTreeNodeId();
+    const content::FrameTreeNodeId login_iframe_id(101);
+    base::flat_map<content::FrameTreeNodeId, int> navigations_per_frame = {
+        {main_frame_id, 0}};
+    if (otp_in_login_subframe) {
+      navigations_per_frame.insert({login_iframe_id, 1});
+    }
+    autofill::ActorLoginContext context(main_origin, login_iframe_origin,
+                                        should_use_strong_matching,
+                                        std::move(navigations_per_frame));
+
+    base::test::TestFuture<ActorLoginFlowVerifier::Result> future;
+    verifier_->VerifyIsActorLoginFlow(
+        otp_in_login_subframe ? login_iframe_id : main_frame_id,
+        /*otp_frame_origin=*/
+        otp_in_login_subframe ? login_iframe_origin : main_origin,
+        /*main_frame_origin=*/main_origin, /*context_origin=*/main_origin,
+        login_iframe_origin, should_use_strong_matching,
+        MakeConsumeContextCallback(std::move(context)), future.GetCallback());
+    return future.Get();
+  }
+
  protected:
+  explicit ActorLoginFlowVerifierTest(bool verify_login_form_origin) {
+    feature_list_.InitWithFeatureState(kActorOtpVerifyLoginFormOrigin,
+                                       verify_login_form_origin);
+  }
+
+  // Declared before `task_environment_` so that it outlives the threads.
+  base::test::ScopedFeatureList feature_list_;
   variations::test::ScopedVariationsIdsProvider scoped_variations_ids_provider_{
       variations::VariationsIdsProvider::Mode::kUseSignedInState};
   content::BrowserTaskEnvironment task_environment_;
@@ -61,11 +106,19 @@ class ActorLoginFlowVerifierTest : public testing::Test {
   std::unique_ptr<ActorLoginFlowVerifier> verifier_;
 };
 
+// Runs the tests with `kActorOtpVerifyLoginFormOrigin` disabled.
+class ActorLoginFlowVerifierFlagDisabledTest
+    : public ActorLoginFlowVerifierTest {
+ public:
+  ActorLoginFlowVerifierFlagDisabledTest()
+      : ActorLoginFlowVerifierTest(false) {}
+};
+
 TEST_F(ActorLoginFlowVerifierTest, NullContext_ReturnsNoActorLoginContext) {
   base::test::TestFuture<ActorLoginFlowVerifier::Result> future;
   verifier_->VerifyIsActorLoginFlow(
       main_rfh()->GetFrameTreeNodeId(), main_rfh()->GetLastCommittedOrigin(),
-      main_rfh()->GetLastCommittedOrigin(), std::nullopt,
+      main_rfh()->GetLastCommittedOrigin(), std::nullopt, std::nullopt,
       /*should_use_strong_matching=*/false,
       MakeConsumeContextCallback(std::nullopt), future.GetCallback());
 
@@ -74,10 +127,55 @@ TEST_F(ActorLoginFlowVerifierTest, NullContext_ReturnsNoActorLoginContext) {
 }
 
 TEST_F(ActorLoginFlowVerifierTest,
+       NullLoginFormOrigin_ReturnsNoActorLoginContext) {
+  // The context is valid, so only the missing `login_form_origin` can cause
+  // `kNoActorLoginContext`.
+  autofill::ActorLoginContext context(
+      main_rfh()->GetLastCommittedOrigin(),
+      main_rfh()->GetLastCommittedOrigin(),
+      /*should_use_strong_matching=*/false,
+      /*navigations_per_frame=*/{{main_rfh()->GetFrameTreeNodeId(), 1}});
+
+  base::test::TestFuture<ActorLoginFlowVerifier::Result> future;
+  verifier_->VerifyIsActorLoginFlow(
+      main_rfh()->GetFrameTreeNodeId(), main_rfh()->GetLastCommittedOrigin(),
+      main_rfh()->GetLastCommittedOrigin(),
+      main_rfh()->GetLastCommittedOrigin(), std::nullopt,
+      /*should_use_strong_matching=*/false,
+      MakeConsumeContextCallback(std::move(context)), future.GetCallback());
+
+  EXPECT_EQ(future.Get(), ActorLoginFlowVerifier::Result::kNoActorLoginContext);
+  EXPECT_FALSE(ActorLoginFlowVerifier::IsSuccess(future.Get()));
+}
+
+// With the kill switch disabled, a missing `login_form_origin` is ignored and
+// the OTP frame is checked against the main frame origin (the old behavior).
+TEST_F(ActorLoginFlowVerifierFlagDisabledTest,
+       NullLoginFormOrigin_FlagDisabled_ReturnsExactAllowed) {
+  autofill::ActorLoginContext context(
+      main_rfh()->GetLastCommittedOrigin(),
+      main_rfh()->GetLastCommittedOrigin(),
+      /*should_use_strong_matching=*/false,
+      /*navigations_per_frame=*/{{main_rfh()->GetFrameTreeNodeId(), 1}});
+
+  base::test::TestFuture<ActorLoginFlowVerifier::Result> future;
+  verifier_->VerifyIsActorLoginFlow(
+      main_rfh()->GetFrameTreeNodeId(), main_rfh()->GetLastCommittedOrigin(),
+      main_rfh()->GetLastCommittedOrigin(),
+      main_rfh()->GetLastCommittedOrigin(), std::nullopt,
+      /*should_use_strong_matching=*/false,
+      MakeConsumeContextCallback(std::move(context)), future.GetCallback());
+
+  EXPECT_EQ(future.Get(), ActorLoginFlowVerifier::Result::kExactMatchAllowed);
+  EXPECT_TRUE(ActorLoginFlowVerifier::IsSuccess(future.Get()));
+}
+
+TEST_F(ActorLoginFlowVerifierTest,
        NullContextAfterCheck_ReturnsNoActorLoginContext) {
   base::test::TestFuture<ActorLoginFlowVerifier::Result> future;
   verifier_->VerifyIsActorLoginFlow(
       main_rfh()->GetFrameTreeNodeId(), main_rfh()->GetLastCommittedOrigin(),
+      main_rfh()->GetLastCommittedOrigin(),
       main_rfh()->GetLastCommittedOrigin(),
       main_rfh()->GetLastCommittedOrigin(),
       /*should_use_strong_matching=*/false,
@@ -93,12 +191,13 @@ TEST_F(ActorLoginFlowVerifierTest,
                                       /*should_use_strong_matching=*/false,
                                       /*navigations_per_frame=*/{});
   url::Origin context_origin = context.origin;
+  url::Origin login_form_origin = context.login_form_origin;
   bool should_use_strong_matching = context.should_use_strong_matching;
 
   base::test::TestFuture<ActorLoginFlowVerifier::Result> future;
   verifier_->VerifyIsActorLoginFlow(
       main_rfh()->GetFrameTreeNodeId(), main_rfh()->GetLastCommittedOrigin(),
-      main_rfh()->GetLastCommittedOrigin(), context_origin,
+      main_rfh()->GetLastCommittedOrigin(), context_origin, login_form_origin,
       should_use_strong_matching,
       MakeConsumeContextCallback(std::move(context)), future.GetCallback());
 
@@ -114,12 +213,13 @@ TEST_F(ActorLoginFlowVerifierTest,
       /*should_use_strong_matching=*/false,
       /*navigations_per_frame=*/{{main_rfh()->GetFrameTreeNodeId(), 2}});
   url::Origin context_origin = context.origin;
+  url::Origin login_form_origin = context.login_form_origin;
   bool should_use_strong_matching = context.should_use_strong_matching;
 
   base::test::TestFuture<ActorLoginFlowVerifier::Result> future;
   verifier_->VerifyIsActorLoginFlow(
       main_rfh()->GetFrameTreeNodeId(), main_rfh()->GetLastCommittedOrigin(),
-      main_rfh()->GetLastCommittedOrigin(), context_origin,
+      main_rfh()->GetLastCommittedOrigin(), context_origin, login_form_origin,
       should_use_strong_matching,
       MakeConsumeContextCallback(std::move(context)), future.GetCallback());
 
@@ -134,12 +234,13 @@ TEST_F(ActorLoginFlowVerifierTest, SameOrigin_ReturnsExactMatchAllowed) {
       /*should_use_strong_matching=*/false,
       /*navigations_per_frame=*/{{main_rfh()->GetFrameTreeNodeId(), 1}});
   url::Origin context_origin = context.origin;
+  url::Origin login_form_origin = context.login_form_origin;
   bool should_use_strong_matching = context.should_use_strong_matching;
 
   base::test::TestFuture<ActorLoginFlowVerifier::Result> future;
   verifier_->VerifyIsActorLoginFlow(
       main_rfh()->GetFrameTreeNodeId(), main_rfh()->GetLastCommittedOrigin(),
-      main_rfh()->GetLastCommittedOrigin(), context_origin,
+      main_rfh()->GetLastCommittedOrigin(), context_origin, login_form_origin,
       should_use_strong_matching,
       MakeConsumeContextCallback(std::move(context)), future.GetCallback());
 
@@ -153,13 +254,14 @@ TEST_F(ActorLoginFlowVerifierTest, OtpFrameOriginMismatch_ReturnsNoMatch) {
       /*should_use_strong_matching=*/false,
       /*navigations_per_frame=*/{{main_rfh()->GetFrameTreeNodeId(), 1}});
   url::Origin context_origin = context.origin;
+  url::Origin login_form_origin = context.login_form_origin;
   bool should_use_strong_matching = context.should_use_strong_matching;
 
   base::test::TestFuture<ActorLoginFlowVerifier::Result> future;
   verifier_->VerifyIsActorLoginFlow(
       main_rfh()->GetFrameTreeNodeId(),
       url::Origin::Create(GURL("https://other-domain.com")),
-      main_rfh()->GetLastCommittedOrigin(), context_origin,
+      main_rfh()->GetLastCommittedOrigin(), context_origin, login_form_origin,
       should_use_strong_matching,
       MakeConsumeContextCallback(std::move(context)), future.GetCallback());
 
@@ -180,12 +282,13 @@ TEST_F(ActorLoginFlowVerifierTest,
       /*should_use_strong_matching=*/true,
       /*navigations_per_frame=*/{{main_rfh()->GetFrameTreeNodeId(), 1}});
   url::Origin context_origin = context.origin;
+  url::Origin login_form_origin = context.login_form_origin;
   bool should_use_strong_matching = context.should_use_strong_matching;
 
   base::test::TestFuture<ActorLoginFlowVerifier::Result> future;
   verifier_->VerifyIsActorLoginFlow(
       main_rfh()->GetFrameTreeNodeId(), main_rfh()->GetLastCommittedOrigin(),
-      main_rfh()->GetLastCommittedOrigin(), context_origin,
+      main_rfh()->GetLastCommittedOrigin(), context_origin, login_form_origin,
       should_use_strong_matching,
       MakeConsumeContextCallback(std::move(context)), future.GetCallback());
 
@@ -201,6 +304,7 @@ TEST_F(ActorLoginFlowVerifierTest,
       /*should_use_strong_matching=*/false,
       /*navigations_per_frame=*/{{main_rfh()->GetFrameTreeNodeId(), 1}});
   url::Origin context_origin = context.origin;
+  url::Origin login_form_origin = context.login_form_origin;
   bool should_use_strong_matching = context.should_use_strong_matching;
 
   base::test::TestFuture<ActorLoginFlowVerifier::Result> future;
@@ -208,7 +312,7 @@ TEST_F(ActorLoginFlowVerifierTest,
       main_rfh()->GetFrameTreeNodeId(),
       url::Origin::Create(GURL("https://a.example.com")),
       url::Origin::Create(GURL("https://b.example.com")), context_origin,
-      should_use_strong_matching,
+      login_form_origin, should_use_strong_matching,
       MakeConsumeContextCallback(std::move(context)), future.GetCallback());
 
   EXPECT_EQ(future.Get(), ActorLoginFlowVerifier::Result::kPslMatchAllowed);
@@ -222,6 +326,7 @@ TEST_F(ActorLoginFlowVerifierTest,
       /*should_use_strong_matching=*/true,
       /*navigations_per_frame=*/{{main_rfh()->GetFrameTreeNodeId(), 1}});
   url::Origin context_origin = context.origin;
+  url::Origin login_form_origin = context.login_form_origin;
   bool should_use_strong_matching = context.should_use_strong_matching;
 
   base::test::TestFuture<ActorLoginFlowVerifier::Result> future;
@@ -229,7 +334,7 @@ TEST_F(ActorLoginFlowVerifierTest,
       main_rfh()->GetFrameTreeNodeId(),
       url::Origin::Create(GURL("https://a.example.com")),
       url::Origin::Create(GURL("https://b.example.com")), context_origin,
-      should_use_strong_matching,
+      login_form_origin, should_use_strong_matching,
       MakeConsumeContextCallback(std::move(context)), future.GetCallback());
 
   EXPECT_EQ(future.Get(), ActorLoginFlowVerifier::Result::kPslMatchDisallowed);
@@ -250,13 +355,14 @@ TEST_F(ActorLoginFlowVerifierTest,
       /*should_use_strong_matching=*/false,
       /*navigations_per_frame=*/{{main_rfh()->GetFrameTreeNodeId(), 1}});
   url::Origin context_origin = context.origin;
+  url::Origin login_form_origin = context.login_form_origin;
   bool should_use_strong_matching = context.should_use_strong_matching;
 
   base::test::TestFuture<ActorLoginFlowVerifier::Result> future;
   verifier_->VerifyIsActorLoginFlow(
       main_rfh()->GetFrameTreeNodeId(),
       url::Origin::Create(GURL("https://grouped.com")),
-      main_rfh()->GetLastCommittedOrigin(), context_origin,
+      main_rfh()->GetLastCommittedOrigin(), context_origin, login_form_origin,
       should_use_strong_matching,
       MakeConsumeContextCallback(std::move(context)), future.GetCallback());
 
@@ -272,6 +378,7 @@ TEST_F(ActorLoginFlowVerifierTest,
       /*should_use_strong_matching=*/false,
       /*navigations_per_frame=*/{{main_rfh()->GetFrameTreeNodeId(), 1}});
   url::Origin context_origin = context.origin;
+  url::Origin login_form_origin = context.login_form_origin;
   bool should_use_strong_matching = context.should_use_strong_matching;
 
   base::test::TestFuture<ActorLoginFlowVerifier::Result> future;
@@ -279,7 +386,7 @@ TEST_F(ActorLoginFlowVerifierTest,
       main_rfh()->GetFrameTreeNodeId(),
       url::Origin::Create(GURL("https://b.example.com")),
       url::Origin::Create(GURL("https://a.example.com")), context_origin,
-      should_use_strong_matching,
+      login_form_origin, should_use_strong_matching,
       MakeConsumeContextCallback(std::move(context)), future.GetCallback());
 
   EXPECT_EQ(future.Get(),
@@ -300,19 +407,81 @@ TEST_F(ActorLoginFlowVerifierTest,
       /*should_use_strong_matching=*/false,
       /*navigations_per_frame=*/{{main_rfh()->GetFrameTreeNodeId(), 1}});
   url::Origin context_origin = context.origin;
+  url::Origin login_form_origin = context.login_form_origin;
   bool should_use_strong_matching = context.should_use_strong_matching;
 
   base::test::TestFuture<ActorLoginFlowVerifier::Result> future;
   verifier_->VerifyIsActorLoginFlow(
       main_rfh()->GetFrameTreeNodeId(),
       url::Origin::Create(GURL("https://grouped.com")),
-      main_rfh()->GetLastCommittedOrigin(), context_origin,
+      main_rfh()->GetLastCommittedOrigin(), context_origin, login_form_origin,
       should_use_strong_matching,
       MakeConsumeContextCallback(std::move(context)), future.GetCallback());
 
   EXPECT_EQ(future.Get(),
             ActorLoginFlowVerifier::Result::kMainFrameOriginMismatch);
   EXPECT_FALSE(ActorLoginFlowVerifier::IsSuccess(future.Get()));
+}
+
+// With the kill switch disabled, the OTP frame is checked against the main
+// frame origin where the login started (the old behavior), so a main-frame OTP
+// is an exact match even though the credential was filled into a PSL-matched
+// subframe.
+TEST_F(
+    ActorLoginFlowVerifierFlagDisabledTest,
+    SubframeLoginStrongMatching_WeakMatchNotAllowed_FlagDisabled_MainFrameOtpExactMatch_ReturnsExactAllowed) {
+  const ActorLoginFlowVerifier::Result result = VerifySubframeLoginFlow(
+      /*should_use_strong_matching=*/true, /*otp_in_login_subframe=*/false);
+
+  EXPECT_EQ(result, ActorLoginFlowVerifier::Result::kExactMatchAllowed);
+  EXPECT_TRUE(ActorLoginFlowVerifier::IsSuccess(result));
+}
+
+TEST_F(
+    ActorLoginFlowVerifierTest,
+    SubframeLoginStrongMatching_WeakMatchNotAllowed_MainFrameOtpPslMatch_ReturnsPslDisallowed) {
+  const ActorLoginFlowVerifier::Result result = VerifySubframeLoginFlow(
+      /*should_use_strong_matching=*/true, /*otp_in_login_subframe=*/false);
+
+  EXPECT_EQ(result, ActorLoginFlowVerifier::Result::kPslMatchDisallowed);
+  EXPECT_FALSE(ActorLoginFlowVerifier::IsSuccess(result));
+}
+
+TEST_F(
+    ActorLoginFlowVerifierTest,
+    SubframeLoginWeakMatching_WeakMatchAllowed_MainFrameOtpPslMatch_ReturnsPslAllowed) {
+  const ActorLoginFlowVerifier::Result result = VerifySubframeLoginFlow(
+      /*should_use_strong_matching=*/false, /*otp_in_login_subframe=*/false);
+
+  EXPECT_EQ(result, ActorLoginFlowVerifier::Result::kPslMatchAllowed);
+  EXPECT_TRUE(ActorLoginFlowVerifier::IsSuccess(result));
+}
+
+TEST_F(
+    ActorLoginFlowVerifierTest,
+    SubframeLoginStrongMatching_WeakMatchNotAllowed_SubframeOtpExactMatch_ReturnsExactAllowed) {
+  const ActorLoginFlowVerifier::Result result = VerifySubframeLoginFlow(
+      /*should_use_strong_matching=*/true, /*otp_in_login_subframe=*/true);
+
+  EXPECT_EQ(result, ActorLoginFlowVerifier::Result::kExactMatchAllowed);
+  EXPECT_TRUE(ActorLoginFlowVerifier::IsSuccess(result));
+}
+
+TEST_F(
+    ActorLoginFlowVerifierTest,
+    SubframeLoginStrongMatching_WeakMatchNotAllowed_MainFrameOtpAffiliated_ReturnsAffiliatedAllowed) {
+  fake_affiliation_service_.AddAffiliationGroup({
+      affiliations::Facet(affiliations::FacetURI::FromCanonicalSpec(
+          "https://portal.example.com")),
+      affiliations::Facet(affiliations::FacetURI::FromCanonicalSpec(
+          "https://login.example.com")),
+  });
+
+  const ActorLoginFlowVerifier::Result result = VerifySubframeLoginFlow(
+      /*should_use_strong_matching=*/true, /*otp_in_login_subframe=*/false);
+
+  EXPECT_EQ(result, ActorLoginFlowVerifier::Result::kAffiliatedMatchAllowed);
+  EXPECT_TRUE(ActorLoginFlowVerifier::IsSuccess(result));
 }
 
 TEST(ActorLoginFlowVerifierResultTest, StreamOutput) {
