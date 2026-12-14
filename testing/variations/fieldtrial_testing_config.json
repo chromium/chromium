@@ -10563,6 +10563,9 @@
             "experiments": [
                 {
                     "name": "Enabled_20261106",
+                    "params": {
+                        "BrowserActuatorEndpointUrl": "https://autobrowse.pa.googleapis.com/v1:"
+                    },
                     "enable_features": [
                         "BrowserActuator",
                         "EnableBrowserActuatorForGlicExperimentalTriggering"
