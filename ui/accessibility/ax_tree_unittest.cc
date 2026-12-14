@@ -24,7 +24,6 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/accessibility/ax_enum_util.h"
 #include "ui/accessibility/ax_node.h"
-#include "ui/accessibility/ax_serializable_tree.h"
 #include "ui/accessibility/ax_tree_observer.h"
 #include "ui/accessibility/ax_tree_serializer.h"
 #include "ui/gfx/geometry/transform.h"
@@ -431,10 +430,10 @@ TEST(AXTreeTest, SerializeSimpleAXTree) {
   initial_state.nodes.push_back(checkbox);
   initial_state.has_tree_data = true;
   initial_state.tree_data.title = "Title";
-  AXSerializableTree src_tree(initial_state);
+  AXTree src_tree(initial_state);
 
   std::unique_ptr<AXTreeSource<const AXNode*, AXTreeData*, AXNodeData>>
-      tree_source(src_tree.CreateTreeSource());
+      tree_source = CreateAXTreeSource(&src_tree);
   AXTreeSerializer<const AXNode*, std::vector<const AXNode*>, AXTreeUpdate*,
                    AXTreeData*, AXNodeData>
       serializer(tree_source.get());

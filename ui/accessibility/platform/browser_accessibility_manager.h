@@ -30,7 +30,6 @@
 #include "ui/accessibility/ax_node_id_forward.h"
 #include "ui/accessibility/ax_node_position.h"
 #include "ui/accessibility/ax_range.h"
-#include "ui/accessibility/ax_serializable_tree.h"
 #include "ui/accessibility/ax_tree.h"
 #include "ui/accessibility/ax_tree_manager.h"
 #include "ui/accessibility/ax_tree_observer.h"
@@ -429,10 +428,6 @@ class COMPONENT_EXPORT(AX_PLATFORM) BrowserAccessibilityManager
   virtual void UpdateDeviceScaleFactor();
 
   float device_scale_factor() const;
-
-  AXSerializableTree* ax_serializable_tree() const {
-    return static_cast<AXSerializableTree*>(ax_tree());
-  }
 
   // AXTreeObserver implementation.
   void OnNodeCreated(AXTree* tree, AXNode* node) override;

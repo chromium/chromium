@@ -12,7 +12,7 @@
 #include "chrome/renderer/accessibility/ax_tree_distiller.h"
 #include "ui/accessibility/ax_node.h"
 #include "ui/accessibility/ax_node_data.h"
-#include "ui/accessibility/ax_serializable_tree.h"
+#include "ui/accessibility/ax_tree.h"
 #include "ui/accessibility/ax_tree_data.h"
 #include "ui/accessibility/ax_tree_serializer.h"
 #include "ui/accessibility/ax_tree_source.h"
@@ -47,7 +47,7 @@ void Screen2xDistiller::Distill(const DistillationRequest& request) {
 
   std::unique_ptr<
       ui::AXTreeSource<const ui::AXNode*, ui::AXTreeData*, ui::AXNodeData>>
-      tree_source(request.tree->CreateTreeSource());
+      tree_source = ui::CreateAXTreeSource(request.tree);
   ui::AXTreeSerializer<const ui::AXNode*, std::vector<const ui::AXNode*>,
                        ui::AXTreeUpdate*, ui::AXTreeData*, ui::AXNodeData>
       serializer(tree_source.get());

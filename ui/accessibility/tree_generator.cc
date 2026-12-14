@@ -4,7 +4,6 @@
 
 #include "ui/accessibility/tree_generator.h"
 
-#include "ui/accessibility/ax_serializable_tree.h"
 #include "ui/accessibility/ax_tree.h"
 #include "ui/accessibility/ax_tree_data.h"
 #include "ui/accessibility/ax_tree_id.h"

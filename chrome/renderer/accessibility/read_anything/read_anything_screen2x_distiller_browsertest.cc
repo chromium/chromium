@@ -15,7 +15,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/accessibility/ax_node_data.h"
-#include "ui/accessibility/ax_serializable_tree.h"
+#include "ui/accessibility/ax_tree.h"
 #include "ui/accessibility/ax_tree_update.h"
 
 class Screen2xDistillerTest : public ChromeRenderViewTest {
@@ -28,7 +28,7 @@ class Screen2xDistillerTest : public ChromeRenderViewTest {
     return content::RenderFrame::FromWebFrame(GetMainFrame());
   }
 
-  ui::AXSerializableTree CreateSimpleTree(
+  ui::AXTree CreateSimpleTree(
       ax::mojom::Role root_role = ax::mojom::Role::kRootWebArea,
       const ui::AXTreeID& tree_id = ui::AXTreeID::CreateNewAXTreeID()) {
     ui::AXTreeUpdate initial_state;
@@ -39,7 +39,7 @@ class Screen2xDistillerTest : public ChromeRenderViewTest {
     initial_state.nodes = {root};
     initial_state.root_id = root.id;
     initial_state.has_tree_data = true;
-    return ui::AXSerializableTree(initial_state);
+    return ui::AXTree(initial_state);
   }
 };
 
@@ -53,8 +53,7 @@ TEST_F(Screen2xDistillerTest, Distill_ValidTree_RunsDistillationAndCompletes) {
 
   // Construct a sample accessibility tree for distillation.
   ui::AXTreeID tree_id = ui::AXTreeID::CreateNewAXTreeID();
-  ui::AXSerializableTree tree =
-      CreateSimpleTree(ax::mojom::Role::kRootWebArea, tree_id);
+  ui::AXTree tree = CreateSimpleTree(ax::mojom::Role::kRootWebArea, tree_id);
 
   // Execute distillation and verify the result payload and tree ID.
   DistillationRequest request;
@@ -78,12 +77,10 @@ TEST_F(Screen2xDistillerTest, ConsecutiveDistillations_CompletesActiveTree) {
 
   // Create two distinct accessibility trees.
   ui::AXTreeID tree_id_1 = ui::AXTreeID::CreateNewAXTreeID();
-  ui::AXSerializableTree tree1 =
-      CreateSimpleTree(ax::mojom::Role::kRootWebArea, tree_id_1);
+  ui::AXTree tree1 = CreateSimpleTree(ax::mojom::Role::kRootWebArea, tree_id_1);
 
   ui::AXTreeID tree_id_2 = ui::AXTreeID::CreateNewAXTreeID();
-  ui::AXSerializableTree tree2 =
-      CreateSimpleTree(ax::mojom::Role::kRootWebArea, tree_id_2);
+  ui::AXTree tree2 = CreateSimpleTree(ax::mojom::Role::kRootWebArea, tree_id_2);
 
   // Trigger distillation on both trees sequentially and verify results.
   DistillationRequest request1;
@@ -110,7 +107,7 @@ TEST_F(Screen2xDistillerTest, Distill_QueriesScreenAIReadinessCallback) {
                               base::DoNothing());
 
   // Create an accessibility tree for distillation.
-  ui::AXSerializableTree tree = CreateSimpleTree();
+  ui::AXTree tree = CreateSimpleTree();
 
   // Trigger distillation and confirm the readiness callback was executed.
   DistillationRequest request;
@@ -130,7 +127,7 @@ TEST_F(Screen2xDistillerTest, Distill_EmptyContent_CompletesWithEmptyNodeIds) {
 
   // Create an accessibility tree with no article or main content nodes.
   ui::AXTreeID tree_id = ui::AXTreeID::CreateNewAXTreeID();
-  ui::AXSerializableTree tree =
+  ui::AXTree tree =
       CreateSimpleTree(ax::mojom::Role::kGenericContainer, tree_id);
 
   // Execute distillation and verify it completes with an empty node ID list.
@@ -154,7 +151,7 @@ TEST_F(Screen2xDistillerTest, Distill_ScreenAIReady_DefersToScreen2xService) {
       base::BindLambdaForTesting(
           [&](const DistillationResult& result) { captured_result = result; }));
 
-  ui::AXSerializableTree tree = CreateSimpleTree();
+  ui::AXTree tree = CreateSimpleTree();
   DistillationRequest request;
   request.tree = &tree;
 

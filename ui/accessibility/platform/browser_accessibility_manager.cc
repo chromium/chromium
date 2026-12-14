@@ -175,7 +175,7 @@ BrowserAccessibilityManager::AsBrowserAccessibilityManager() const {
 BrowserAccessibilityManager::BrowserAccessibilityManager(
     AXNodeIdDelegate& node_id_delegate,
     AXPlatformTreeManagerDelegate* delegate)
-    : AXPlatformTreeManager(std::make_unique<AXSerializableTree>()),
+    : AXPlatformTreeManager(std::make_unique<AXTree>()),
       delegate_(delegate),
       node_id_delegate_(node_id_delegate),
       user_is_navigating_away_(false),
@@ -2068,7 +2068,7 @@ bool BrowserAccessibilityManager::IsWebContentSource() const {
 
 AXTreeUpdate BrowserAccessibilityManager::SnapshotAXTreeForTesting() {
   std::unique_ptr<AXTreeSource<const AXNode*, AXTreeData*, AXNodeData>>
-      tree_source(ax_serializable_tree()->CreateTreeSource());
+      tree_source = CreateAXTreeSource(ax_tree());
   AXTreeSerializer<const AXNode*, std::vector<const AXNode*>, AXTreeUpdate*,
                    AXTreeData*, AXNodeData>
       serializer(tree_source.get());

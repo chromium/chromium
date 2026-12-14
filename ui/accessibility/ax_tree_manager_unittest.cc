@@ -9,7 +9,7 @@
 
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/accessibility/ax_node.h"
-#include "ui/accessibility/ax_serializable_tree.h"
+#include "ui/accessibility/ax_tree.h"
 #include "ui/accessibility/ax_tree_id.h"
 #include "ui/accessibility/ax_tree_update.h"
 #include "ui/accessibility/test_single_ax_tree_manager.h"
@@ -114,7 +114,7 @@ TEST(AXTreeManagerTest, ConstructFromInitialState) {
   initial_state.nodes.push_back(root);
   initial_state.has_tree_data = true;
 
-  TestSingleAXTreeManager manager(std::make_unique<AXSerializableTree>());
+  TestSingleAXTreeManager manager(std::make_unique<AXTree>());
 
   manager.Initialize(initial_state);
 
@@ -196,9 +196,9 @@ TEST(AXTreeManagerTest, GetRootManagerUnserializedParent) {
 
   // Create the managers. We don't `Initialize` the middle manager to test the
   // scenario where the parent manager is not serialized yet.
-  TestSingleAXTreeManager first_manager(std::make_unique<AXSerializableTree>());
+  TestSingleAXTreeManager first_manager(std::make_unique<AXTree>());
   first_manager.Initialize(first_state);
-  TestSingleAXTreeManager last_manager(std::make_unique<AXSerializableTree>());
+  TestSingleAXTreeManager last_manager(std::make_unique<AXTree>());
   last_manager.Initialize(last_state);
 
   ASSERT_EQ(first_manager.GetRootManager(), &first_manager);
@@ -278,12 +278,11 @@ TEST(AXTreeManagerTest, GetRootManagerAndIsRoot) {
   generic_container_5.AddChildTreeId(last_state.tree_data.tree_id);
 
   // Create the managers.
-  TestSingleAXTreeManager first_manager(std::make_unique<AXSerializableTree>());
+  TestSingleAXTreeManager first_manager(std::make_unique<AXTree>());
   first_manager.Initialize(first_state);
-  TestSingleAXTreeManager middle_manager(
-      std::make_unique<AXSerializableTree>());
+  TestSingleAXTreeManager middle_manager(std::make_unique<AXTree>());
   middle_manager.Initialize(middle_state);
-  TestSingleAXTreeManager last_manager(std::make_unique<AXSerializableTree>());
+  TestSingleAXTreeManager last_manager(std::make_unique<AXTree>());
   last_manager.Initialize(last_state);
 
   ASSERT_EQ(first_manager.GetRootManager(), &first_manager);
@@ -356,7 +355,7 @@ TEST(AXTreeManagerTest, CrashOnRoleChangeToInlineText) {
   initial_state.nodes[1].id = 2;
   initial_state.nodes[1].role = ax::mojom::Role::kImage;
 
-  TestSingleAXTreeManager manager(std::make_unique<AXSerializableTree>());
+  TestSingleAXTreeManager manager(std::make_unique<AXTree>());
   manager.Initialize(initial_state);
 
   ui::AXTreeUpdate update;
@@ -378,7 +377,7 @@ TEST(AXTreeManagerTest, CrashOnRoleChangeFromInlineText) {
   initial_state.nodes[1].id = 2;
   initial_state.nodes[1].role = ax::mojom::Role::kInlineTextBox;
 
-  TestSingleAXTreeManager manager(std::make_unique<AXSerializableTree>());
+  TestSingleAXTreeManager manager(std::make_unique<AXTree>());
   manager.Initialize(initial_state);
 
   ui::AXTreeUpdate update;

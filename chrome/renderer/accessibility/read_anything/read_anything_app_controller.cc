@@ -63,7 +63,6 @@
 #include "ui/accessibility/ax_node.h"
 #include "ui/accessibility/ax_node_id_forward.h"
 #include "ui/accessibility/ax_selection.h"
-#include "ui/accessibility/ax_serializable_tree.h"
 #include "ui/accessibility/ax_tree.h"
 #include "ui/accessibility/ax_tree_id.h"
 #include "ui/accessibility/ax_tree_serializer.h"
@@ -856,7 +855,7 @@ void ReadAnythingAppController::Distill() {
 
   model_.set_requires_distillation(false);
 
-  ui::AXSerializableTree* tree = model_.GetActiveTree();
+  ui::AXTree* tree = model_.GetActiveTree();
   if (tree->GetAXTreeID() == ui::AXTreeIDUnknown()) {
     VLOG(1)
         << "Active tree's ID has not been populated yet, skipping distillation";
@@ -897,7 +896,7 @@ void ReadAnythingAppController::Distill() {
   } else {
     std::unique_ptr<
         ui::AXTreeSource<const ui::AXNode*, ui::AXTreeData*, ui::AXNodeData>>
-        tree_source(tree->CreateTreeSource());
+        tree_source = ui::CreateAXTreeSource(tree);
     ui::AXTreeSerializer<const ui::AXNode*, std::vector<const ui::AXNode*>,
                          ui::AXTreeUpdate*, ui::AXTreeData*, ui::AXNodeData>
         serializer(tree_source.get());
@@ -1565,7 +1564,7 @@ gin::ObjectTemplateBuilder ReadAnythingAppController::GetObjectTemplateBuilder(
 }
 
 ui::AXNodeID ReadAnythingAppController::RootId() const {
-  ui::AXSerializableTree* tree = model_.GetActiveTree();
+  ui::AXTree* tree = model_.GetActiveTree();
   // Fail gracefully if RootId() is ever called with an invalid active tree.
   DUMP_WILL_BE_CHECK(tree);
   if (!tree) {
@@ -1826,7 +1825,7 @@ std::string ReadAnythingAppController::GetDocumentUrl() const {
   if (!model_.ContainsTree(model_.active_tree_id())) {
     return "";
   }
-  ui::AXSerializableTree* tree = model_.GetActiveTree();
+  ui::AXTree* tree = model_.GetActiveTree();
   if (!tree) {
     return "";
   }
@@ -3276,7 +3275,7 @@ void ReadAnythingAppController::MaybeMapRenderedTextToTree() {
     return;
   }
 
-  const ui::AXSerializableTree* tree = model_.GetValidActiveTree();
+  const ui::AXTree* tree = model_.GetValidActiveTree();
   if (!tree) {
     return;
   }

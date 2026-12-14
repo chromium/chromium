@@ -17,7 +17,7 @@
 #include "content/public/renderer/render_frame.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/accessibility/ax_node_data.h"
-#include "ui/accessibility/ax_serializable_tree.h"
+#include "ui/accessibility/ax_tree.h"
 #include "ui/accessibility/ax_tree_update.h"
 
 namespace {
@@ -52,7 +52,7 @@ class ReadAnythingDistillerFactoryTest : public ChromeRenderViewTest {
     return content::RenderFrame::FromWebFrame(GetMainFrame());
   }
 
-  ui::AXSerializableTree CreateSimpleTree(
+  ui::AXTree CreateSimpleTree(
       ax::mojom::Role root_role = ax::mojom::Role::kRootWebArea,
       const ui::AXTreeID& tree_id = ui::AXTreeID::CreateNewAXTreeID()) {
     ui::AXTreeUpdate initial_state;
@@ -63,7 +63,7 @@ class ReadAnythingDistillerFactoryTest : public ChromeRenderViewTest {
     initial_state.nodes = {root};
     initial_state.root_id = root.id;
     initial_state.has_tree_data = true;
-    return ui::AXSerializableTree(initial_state);
+    return ui::AXTree(initial_state);
   }
 };
 
@@ -93,8 +93,7 @@ TEST_F(ReadAnythingDistillerFactoryTest,
   ASSERT_NE(distiller, nullptr);
 
   ui::AXTreeID tree_id = ui::AXTreeID::CreateNewAXTreeID();
-  ui::AXSerializableTree tree =
-      CreateSimpleTree(ax::mojom::Role::kRootWebArea, tree_id);
+  ui::AXTree tree = CreateSimpleTree(ax::mojom::Role::kRootWebArea, tree_id);
 
   DistillationRequest request;
   request.tree = &tree;
@@ -120,7 +119,7 @@ TEST_F(ReadAnythingDistillerFactoryTest,
       ReadAnythingAppModel::DistillationMethod::kScreen2x, base::DoNothing());
   ASSERT_NE(distiller, nullptr);
 
-  ui::AXSerializableTree tree = CreateSimpleTree();
+  ui::AXTree tree = CreateSimpleTree();
   DistillationRequest request;
   request.tree = &tree;
 

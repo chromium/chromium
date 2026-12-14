@@ -32,7 +32,7 @@
 #include "ui/accessibility/ax_node_id_forward.h"
 #include "ui/accessibility/ax_role_properties.h"
 #include "ui/accessibility/ax_selection.h"
-#include "ui/accessibility/ax_serializable_tree.h"
+#include "ui/accessibility/ax_tree.h"
 #include "ui/accessibility/ax_tree_id.h"
 #include "ui/accessibility/ax_tree_observer.h"
 #include "url/gurl.h"
@@ -397,7 +397,7 @@ ReadAnythingAppModel::GetOriginalPageMetrics() const {
     return tree_info->original_page_metrics.value();
   }
 
-  ui::AXSerializableTree* active_tree = GetTreeFromId(active_tree_id_);
+  ui::AXTree* active_tree = GetTreeFromId(active_tree_id_);
   if (!active_tree || !active_tree->root()) {
     tree_info->original_page_metrics = OriginalPageMetrics();
     return tree_info->original_page_metrics.value();
@@ -566,11 +566,11 @@ void ReadAnythingAppModel::ComputeReadabilityDisplayNodeIds() {
   }
 }
 
-ui::AXSerializableTree* ReadAnythingAppModel::GetActiveTree() const {
+ui::AXTree* ReadAnythingAppModel::GetActiveTree() const {
   return GetTreeFromId(active_tree_id_);
 }
 
-ui::AXSerializableTree* ReadAnythingAppModel::GetTreeFromId(
+ui::AXTree* ReadAnythingAppModel::GetTreeFromId(
     const ui::AXTreeID& tree_id) const {
   // If the tree id is unknown or not associated with a tree, fail gracefully,
   // since reading mode can sometimes get into a state with invalid data, and
@@ -581,8 +581,7 @@ ui::AXSerializableTree* ReadAnythingAppModel::GetTreeFromId(
   if (!ContainsTree(tree_id) || tree_id == ui::AXTreeIDUnknown()) {
     return nullptr;
   }
-  return static_cast<ui::AXSerializableTree*>(
-      tree_infos_.at(tree_id)->manager->ax_tree());
+  return tree_infos_.at(tree_id)->manager->ax_tree();
 }
 
 bool ReadAnythingAppModel::ContainsTree(const ui::AXTreeID& tree_id) const {
@@ -702,7 +701,7 @@ bool ReadAnythingAppModel::IsPdfFullyLoaded() const {
   if (!IsPdf() || !ContainsActiveTree()) {
     return false;
   }
-  const ui::AXSerializableTree* tree = GetActiveTree();
+  const ui::AXTree* tree = GetActiveTree();
   // The PDF's accessibility tree reports that it's loaded once all of its pages
   // are in the tree. See PdfAccessibilityTree::GetTreeData().
   if (!tree->root() || !tree->data().loaded) {
@@ -775,7 +774,7 @@ void ReadAnythingAppModel::ResetDistillationCompleteIfNeeded() {
 
 void ReadAnythingAppModel::AddPendingUpdates(const ui::AXTreeID& tree_id,
                                              Updates& updates) {
-  const ui::AXSerializableTree* tree = GetTreeFromId(tree_id);
+  const ui::AXTree* tree = GetTreeFromId(tree_id);
   if (IsPdf() && tree && HasSelectionChange(updates, tree->data())) {
     // PDF selection updates are sent via tree_data without a separate
     // selection AXEvent.
@@ -836,8 +835,7 @@ bool ReadAnythingAppModel::UnserializeUpdates(const Updates& updates,
   const auto it = tree_infos_.find(tree_id);
   DCHECK(it != tree_infos_.end());
   CHECK(it->second->manager);
-  auto* const tree =
-      static_cast<ui::AXSerializableTree*>(it->second->manager->ax_tree());
+  auto* const tree = it->second->manager->ax_tree();
   CHECK(tree);
 
   // Unserialize the updates.
@@ -903,7 +901,7 @@ void ReadAnythingAppModel::EnsureAXTreeExists(const ui::AXTreeID& tree_id) {
   if (ContainsTree(tree_id)) {
     return;
   }
-  auto new_tree = std::make_unique<ui::AXSerializableTree>();
+  auto new_tree = std::make_unique<ui::AXTree>();
   for (auto& observer : observers_) {
     observer.OnTreeAdded(new_tree.get());
   }
@@ -1089,7 +1087,7 @@ void ReadAnythingAppModel::SetNumSelections(int num_selections) {
 
 ui::AXNode* ReadAnythingAppModel::GetAXNode(
     const ui::AXNodeID& ax_node_id) const {
-  ui::AXSerializableTree* tree = GetTreeFromId(active_tree_id_);
+  ui::AXTree* tree = GetTreeFromId(active_tree_id_);
   if (!tree) {
     return nullptr;
   }
@@ -1098,7 +1096,7 @@ ui::AXNode* ReadAnythingAppModel::GetAXNode(
 
 ui::AXNode* ReadAnythingAppModel::GetAXNodeFromRoot(
     const ui::AXNodeID& ax_node_id) const {
-  ui::AXSerializableTree* tree = GetTreeFromId(root_tree_id_);
+  ui::AXTree* tree = GetTreeFromId(root_tree_id_);
   if (!tree) {
     return nullptr;
   }
@@ -1522,7 +1520,7 @@ GURL ReadAnythingAppModel::GetActiveTreeUrl() const {
     return GURL();
   }
 
-  ui::AXSerializableTree* tree = GetActiveTree();
+  ui::AXTree* tree = GetActiveTree();
   if (tree && tree->root() &&
       tree->root()->HasStringAttribute(ax::mojom::StringAttribute::kUrl)) {
     return GURL(
@@ -1555,7 +1553,7 @@ void ReadAnythingAppModel::AllowChildTreeForActiveTree(bool use_child_tree) {
     child_tree_ids_.clear();
   }
 
-  ui::AXSerializableTree* active_tree = GetTreeFromId(active_tree_id_);
+  ui::AXTree* active_tree = GetTreeFromId(active_tree_id_);
   if (!active_tree) {
     VLOG(1) << "Not allowing child tree for active tree because active tree is "
                "null";
@@ -1580,7 +1578,7 @@ bool ReadAnythingAppModel::ProcessAXTreeAnchors() {
     return false;
   }
 
-  ui::AXSerializableTree* tree = GetValidActiveTree();
+  ui::AXTree* tree = GetValidActiveTree();
   if (!tree) {
     return false;
   }
@@ -1590,12 +1588,12 @@ bool ReadAnythingAppModel::ProcessAXTreeAnchors() {
   return true;
 }
 
-ui::AXSerializableTree* ReadAnythingAppModel::GetValidActiveTree() const {
+ui::AXTree* ReadAnythingAppModel::GetValidActiveTree() const {
   if (active_tree_id_ == ui::AXTreeIDUnknown() || !ContainsActiveTree()) {
     return nullptr;
   }
 
-  ui::AXSerializableTree* tree = GetActiveTree();
+  ui::AXTree* tree = GetActiveTree();
   if (!tree || !tree->root()) {
     return nullptr;
   }
@@ -1604,7 +1602,7 @@ ui::AXSerializableTree* ReadAnythingAppModel::GetValidActiveTree() const {
 }
 
 std::map<std::string, std::vector<ReadAnythingAppModel::AnchorData>>
-ReadAnythingAppModel::CollectAnchorsFromAXTree(ui::AXSerializableTree* tree) {
+ReadAnythingAppModel::CollectAnchorsFromAXTree(ui::AXTree* tree) {
   std::map<std::string, std::vector<AnchorData>> grouped_links;
   if (!tree || !tree->root()) {
     return grouped_links;

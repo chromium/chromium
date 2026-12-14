@@ -34,7 +34,7 @@
 namespace ui {
 class AXNode;
 class AXSelection;
-class AXSerializableTree;
+class AXTree;
 }  // namespace ui
 
 // A class that holds state for the ReadAnythingAppController for the Read
@@ -691,11 +691,11 @@ class ReadAnythingAppModel {
   // Readability text.
   void ComputeReadabilityDisplayNodeIds();
 
-  ui::AXSerializableTree* GetActiveTree() const;
+  ui::AXTree* GetActiveTree() const;
 
   // Returns the active AXTree if it is available, initialized, and contains a
   // root node. Returns nullptr otherwise.
-  ui::AXSerializableTree* GetValidActiveTree() const;
+  ui::AXTree* GetValidActiveTree() const;
 
   // Returns whether accessibility updates have created the AXTree for
   // `tree_id`. Metadata added before the first update doesn't count.
@@ -849,7 +849,7 @@ class ReadAnythingAppModel {
     int offset = -1;
   };
 
-  ui::AXSerializableTree* GetTreeFromId(const ui::AXTreeID& tree_id) const;
+  ui::AXTree* GetTreeFromId(const ui::AXTreeID& tree_id) const;
 
   ui::AXNode* GetAXNodeFromRoot(const ui::AXNodeID& ax_node_id) const;
 
@@ -880,7 +880,7 @@ class ReadAnythingAppModel {
 
   void SetFontSize(double font_size, int increment = 0);
   std::map<std::string, std::vector<AnchorData>> CollectAnchorsFromAXTree(
-      ui::AXSerializableTree* tree);
+      ui::AXTree* tree);
 
   // Updates the current distillation for Docs if it was previously updated
   // in SetTreeInfoUrlInformation.

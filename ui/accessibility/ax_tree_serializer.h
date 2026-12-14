@@ -26,13 +26,21 @@
 #include "ui/accessibility/ax_common.h"
 #include "ui/accessibility/ax_error_types.h"
 #include "ui/accessibility/ax_export.h"
+#include "ui/accessibility/ax_node_data.h"
 #include "ui/accessibility/ax_tree_data.h"
 #include "ui/accessibility/ax_tree_source.h"
 #include "ui/accessibility/ax_tree_update.h"
 
 namespace ui {
 
+class AXNode;
+class AXTree;
 struct ClientTreeNode;
+
+// Creates an AXTreeSource adapter backed by |tree|. |tree| must be non-null and
+// must outlive the returned AXTreeSource.
+AX_EXPORT std::unique_ptr<AXTreeSource<const AXNode*, AXTreeData*, AXNodeData>>
+CreateAXTreeSource(const AXTree* tree);
 
 // AXTreeSerializer is a helper class that serializes incremental
 // updates to an AXTreeSource as a AXTreeUpdateType struct.

@@ -15,7 +15,6 @@
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/functional/bind.h"
-#include "base/memory/ptr_util.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notimplemented.h"
 #include "base/notreached.h"
@@ -1162,10 +1161,8 @@ void AXMediaAppUntrustedService::UpdateDocumentTree(
     document_update.tree_data.tree_id = document_tree_id_;
     // TODO(b/319543924): Add a localized version of an accessible name.
     document_update.tree_data.title = "PDF document";
-    auto document_tree =
-        std::make_unique<ui::AXSerializableTree>(document_update);
-    document_source_ =
-        base::WrapUnique<TreeSource>(document_tree->CreateTreeSource());
+    auto document_tree = std::make_unique<ui::AXTree>(document_update);
+    document_source_ = ui::CreateAXTreeSource(document_tree.get());
     document_serializer_ = std::make_unique<TreeSerializer>(
         document_source_.get(), /* crash_on_error */ true);
     document_ = std::make_unique<ui::AXTreeManager>();
@@ -1364,12 +1361,10 @@ void AXMediaAppUntrustedService::OnPageOcred(
   auto pages_it = pages_.find(dirty_page_id);
   if (pages_it == pages_.end()) {
     // Add a newly generated tree id to the tree update so that the new
-    // `AXSerializableTree` that's generated has a non-empty tree id.
+    // `AXTree` that's generated has a non-empty tree id.
     complete_tree_update.tree_data.tree_id = ui::AXTreeID::CreateNewAXTreeID();
-    auto page_tree =
-        std::make_unique<ui::AXSerializableTree>(complete_tree_update);
-    page_sources_[dirty_page_id] =
-        base::WrapUnique<TreeSource>(page_tree->CreateTreeSource());
+    auto page_tree = std::make_unique<ui::AXTree>(complete_tree_update);
+    page_sources_[dirty_page_id] = ui::CreateAXTreeSource(page_tree.get());
     page_serializers_[dirty_page_id] = std::make_unique<TreeSerializer>(
         page_sources_[dirty_page_id].get(), /* crash_on_error */ true);
     pages_it =

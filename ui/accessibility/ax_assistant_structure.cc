@@ -17,7 +17,7 @@
 #include "ui/accessibility/ax_node.h"
 #include "ui/accessibility/ax_role_properties.h"
 #include "ui/accessibility/ax_selection.h"
-#include "ui/accessibility/ax_serializable_tree.h"
+#include "ui/accessibility/ax_tree.h"
 #include "ui/accessibility/platform/ax_android_constants.h"
 #include "ui/gfx/geometry/rect_conversions.h"
 #include "ui/gfx/geometry/transform.h"
@@ -357,7 +357,7 @@ AssistantTree::AssistantTree(const AssistantTree& other) {
 }
 
 std::unique_ptr<AssistantTree> CreateAssistantTree(const AXTreeUpdate& update) {
-  auto tree = std::make_unique<AXSerializableTree>();
+  auto tree = std::make_unique<AXTree>();
   auto assistant_tree = std::make_unique<AssistantTree>();
   auto* root = AddChild(assistant_tree.get());
   if (!tree->Unserialize(update))

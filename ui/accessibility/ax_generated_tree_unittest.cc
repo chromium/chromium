@@ -14,7 +14,6 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/accessibility/ax_event_generator.h"
 #include "ui/accessibility/ax_node.h"
-#include "ui/accessibility/ax_serializable_tree.h"
 #include "ui/accessibility/ax_tree.h"
 #include "ui/accessibility/ax_tree_serializer.h"
 #include "ui/accessibility/ax_tree_update.h"
@@ -74,9 +73,9 @@ std::string TreeToString(const AXTree& tree) {
   return "(" + TreeToStringHelper(tree.root()) + ")";
 }
 
-AXTreeUpdate SerializeEntireTree(AXSerializableTree& tree) {
+AXTreeUpdate SerializeEntireTree(AXTree& tree) {
   std::unique_ptr<AXTreeSource<const AXNode*, AXTreeData*, AXNodeData>>
-      tree_source(tree.CreateTreeSource());
+      tree_source = CreateAXTreeSource(&tree);
   AXTreeSerializer<const AXNode*, std::vector<const AXNode*>, AXTreeUpdate*,
                    AXTreeData*, AXNodeData>
       serializer(tree_source.get());
@@ -87,8 +86,7 @@ AXTreeUpdate SerializeEntireTree(AXSerializableTree& tree) {
 
 // Create an AXTreeUpdate consisting of only those nodes from
 // |tree0| that changed their ignored status in |tree1|.
-AXTreeUpdate MakeTreeUpdateFromIgnoredChanges(AXSerializableTree& tree0,
-                                              AXSerializableTree& tree1) {
+AXTreeUpdate MakeTreeUpdateFromIgnoredChanges(AXTree& tree0, AXTree& tree1) {
   AXTreeUpdate update = SerializeEntireTree(tree1);
   AXTreeUpdate result;
   for (auto& node : update.nodes) {
@@ -114,8 +112,7 @@ void SerializeUnignoredNodes(AXNode* node, AXTreeUpdate* update) {
   }
 }
 
-void MakeTreeOfUnignoredNodesOnly(AXSerializableTree& src,
-                                  AXSerializableTree* dst) {
+void MakeTreeOfUnignoredNodesOnly(AXTree& src, AXTree* dst) {
   AXTreeUpdate update;
   update.root_id = src.root()->id();
   SerializeUnignoredNodes(src.root(), &update);
@@ -249,13 +246,13 @@ TEST_P(SerializeGeneratedTreesTest, SerializeGeneratedTrees) {
 
   for (int i = first_tree0_; i < last_tree0_; i++) {
     // Build the first tree, tree0.
-    AXSerializableTree tree0;
+    AXTree tree0;
     generator0.BuildUniqueTree(i, &tree0);
     SCOPED_TRACE("tree0 is " + TreeToString(tree0));
 
     for (int j = first_tree1_; j < last_tree1_; j++) {
       // Build the second tree, tree1.
-      AXSerializableTree tree1;
+      AXTree tree1;
       generator1.BuildUniqueTree(j, &tree1);
       SCOPED_TRACE("tree1 is " + TreeToString(tree1));
 
@@ -273,7 +270,7 @@ TEST_P(SerializeGeneratedTreesTest, SerializeGeneratedTrees) {
           // Start by serializing tree0 and unserializing it into a new
           // empty tree |dst_tree|.
           std::unique_ptr<AXTreeSource<const AXNode*, AXTreeData*, AXNodeData>>
-              tree0_source(tree0.CreateTreeSource());
+              tree0_source = CreateAXTreeSource(&tree0);
           AXTreeSerializer<const AXNode*, std::vector<const AXNode*>,
                            AXTreeUpdate*, AXTreeData*, AXNodeData>
               serializer(tree0_source.get());
@@ -291,7 +288,7 @@ TEST_P(SerializeGeneratedTreesTest, SerializeGeneratedTrees) {
 
           // Next, pretend that tree0 turned into tree1.
           std::unique_ptr<AXTreeSource<const AXNode*, AXTreeData*, AXNodeData>>
-              tree1_source(tree1.CreateTreeSource());
+              tree1_source = CreateAXTreeSource(&tree1);
           serializer.ChangeTreeSourceForTesting(tree1_source.get());
 
           // Mark as dirty the subtree rooted at one of the nodes.
@@ -386,7 +383,7 @@ TEST(AXGeneratedTreeTest, GeneratedTreesWithIgnoredNodes) {
         generator.IgnoredPermutationCountPerUniqueTree(tree_index);
     for (int perm_index0 = 0; perm_index0 < ignored_permutation_count;
          perm_index0++) {
-      AXSerializableTree fat_tree;
+      AXTree fat_tree;
       generator.BuildUniqueTreeWithIgnoredNodes(
           tree_index, perm_index0, /* focused_node */ std::nullopt, &fat_tree);
       SCOPED_TRACE("fat_tree is " + TreeToString(fat_tree));
@@ -395,7 +392,7 @@ TEST(AXGeneratedTreeTest, GeneratedTreesWithIgnoredNodes) {
       // the root being ignored.
       for (int perm_index1 = 1; perm_index1 < ignored_permutation_count;
            perm_index1++) {
-        AXSerializableTree fat_tree1;
+        AXTree fat_tree1;
         generator.BuildUniqueTreeWithIgnoredNodes(
             tree_index, perm_index1, /* focused_node */ std::nullopt,
             &fat_tree1);
@@ -403,9 +400,9 @@ TEST(AXGeneratedTreeTest, GeneratedTreesWithIgnoredNodes) {
 
         // Make a source and destination tree using only the unignored nodes.
         // We call this one the "skinny" tree.
-        AXSerializableTree skinny_tree;
+        AXTree skinny_tree;
         MakeTreeOfUnignoredNodesOnly(fat_tree, &skinny_tree);
-        AXSerializableTree skinny_tree1;
+        AXTree skinny_tree1;
         MakeTreeOfUnignoredNodesOnly(fat_tree1, &skinny_tree1);
 
         // Now, turn fat_tree into fat_tree1, and record the generated events.

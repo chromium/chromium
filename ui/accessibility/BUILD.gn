@@ -186,8 +186,6 @@ component("accessibility_internal") {
     "ax_range.h",
     "ax_selection.cc",
     "ax_selection.h",
-    "ax_serializable_tree.cc",
-    "ax_serializable_tree.h",
     "ax_table_info.cc",
     "ax_table_info.h",
     "ax_text_utils.cc",

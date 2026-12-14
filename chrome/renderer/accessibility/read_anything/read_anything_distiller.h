@@ -18,7 +18,7 @@
 #include "ui/accessibility/ax_tree_id.h"
 
 namespace ui {
-class AXSerializableTree;
+class AXTree;
 }  // namespace ui
 
 // Represents the output of a distillation engine.
@@ -38,7 +38,7 @@ struct DistillationResult {
 // Encapsulates the input parameters needed for distillation.
 struct DistillationRequest {
   // Used by tree-based engines (Screen2x).
-  raw_ptr<ui::AXSerializableTree> tree = nullptr;
+  raw_ptr<ui::AXTree> tree = nullptr;
   ukm::SourceId ukm_source_id = ukm::kInvalidSourceId;
 
   // Used by DOM-based engines (Readability).

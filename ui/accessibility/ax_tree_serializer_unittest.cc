@@ -16,7 +16,7 @@
 #include "testing/gmock/include/gmock/gmock-matchers.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/accessibility/ax_node.h"
-#include "ui/accessibility/ax_serializable_tree.h"
+#include "ui/accessibility/ax_tree.h"
 #include "ui/accessibility/ax_tree_update.h"
 
 using testing::UnorderedElementsAre;
@@ -50,8 +50,8 @@ class AXTreeSerializerTest : public testing::Test {
 
   AXTreeUpdate treedata0_;
   AXTreeUpdate treedata1_;
-  std::unique_ptr<AXSerializableTree> tree0_;
-  std::unique_ptr<AXSerializableTree> tree1_;
+  std::unique_ptr<AXTree> tree0_;
+  std::unique_ptr<AXTree> tree1_;
   std::unique_ptr<AXTreeSource<const AXNode*, AXTreeData*, AXNodeData>>
       tree0_source_;
   std::unique_ptr<AXTreeSource<const AXNode*, AXTreeData*, AXNodeData>>
@@ -63,12 +63,12 @@ void AXTreeSerializerTest::CreateTreeSerializer() {
   if (serializer_)
     return;
 
-  tree0_ = std::make_unique<AXSerializableTree>(treedata0_);
-  tree1_ = std::make_unique<AXSerializableTree>(treedata1_);
+  tree0_ = std::make_unique<AXTree>(treedata0_);
+  tree1_ = std::make_unique<AXTree>(treedata1_);
 
   // Serialize tree0 so that AXTreeSerializer thinks that its client
   // is totally in sync.
-  tree0_source_.reset(tree0_->CreateTreeSource());
+  tree0_source_ = CreateAXTreeSource(tree0_.get());
   serializer_ = std::make_unique<BasicAXTreeSerializer>(tree0_source_.get());
   AXTreeUpdate unused_update;
   ASSERT_TRUE(serializer_->SerializeChanges(tree0_->root(), &unused_update));
@@ -76,7 +76,7 @@ void AXTreeSerializerTest::CreateTreeSerializer() {
   // Pretend that tree0_ turned into tree1_. The next call to
   // AXTreeSerializer will force it to consider these changes to
   // the tree and send them as part of the next update.
-  tree1_source_.reset(tree1_->CreateTreeSource());
+  tree1_source_ = CreateAXTreeSource(tree1_.get());
   serializer_->ChangeTreeSourceForTesting(tree1_source_.get());
 }
 
@@ -403,8 +403,8 @@ TEST_F(AXTreeSerializerTest, MaximumSerializedNodeCount) {
   treedata0_.nodes[5].id = 6;
   treedata0_.nodes[6].id = 7;
 
-  tree0_ = std::make_unique<AXSerializableTree>(treedata0_);
-  tree0_source_.reset(tree0_->CreateTreeSource());
+  tree0_ = std::make_unique<AXTree>(treedata0_);
+  tree0_source_ = CreateAXTreeSource(tree0_.get());
   serializer_ = std::make_unique<BasicAXTreeSerializer>(tree0_source_.get());
   serializer_->set_max_node_count(4);
   AXTreeUpdate update;
@@ -575,7 +575,7 @@ TEST_F(AXTreeSerializerTest, TestPartialSerialization) {
     ASSERT_TRUE(serializer_->SerializeChanges(tree1_->GetFromId(1), &update));
 
     // The update should unserialize without errors.
-    AXSerializableTree dst_tree(treedata0_);
+    AXTree dst_tree(treedata0_);
     EXPECT_TRUE(dst_tree.Unserialize(update)) << dst_tree.error();
 
     // The tree should be incomplete; it should have too few nodes.
