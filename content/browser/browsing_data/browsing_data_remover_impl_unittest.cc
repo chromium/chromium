@@ -2088,6 +2088,43 @@ TEST_F(BrowsingDataRemoverImplTest, FailedDataTypes) {
   remover->SetEmbedderDelegate(nullptr);
 }
 
+// Tests that a removal that runs once shutdown has started reports all of its
+// data types as failed, rather than those of the removal before it.
+TEST_F(BrowsingDataRemoverImplTest, FailedDataTypesAfterShutdownStarted) {
+  const uint64_t kSomeEmbedderType = BrowsingDataRemover::DATA_TYPE_CONTENT_END
+                                     << 1;
+
+  BrowsingDataRemover* remover = GetBrowserContext()->GetBrowsingDataRemover();
+
+  TestBrowsingDataRemoverDelegate delegate;
+  remover->SetEmbedderDelegate(&delegate);
+  delegate.set_failed_data_types(kSomeEmbedderType);
+
+  {
+    BrowsingDataRemoverCompletionObserver completion_observer(remover);
+    remover->RemoveAndReply(
+        base::Time(), base::Time::Max(),
+        BrowsingDataRemover::DATA_TYPE_COOKIES | kSomeEmbedderType,
+        BrowsingDataRemover::ORIGIN_TYPE_UNPROTECTED_WEB, &completion_observer);
+    completion_observer.BlockUntilCompletion();
+    EXPECT_EQ(completion_observer.failed_data_types(), kSomeEmbedderType);
+  }
+
+  GetBrowserContext()->NotifyWillBeDestroyed();
+
+  {
+    BrowsingDataRemoverCompletionObserver completion_observer(remover);
+    remover->RemoveAndReply(
+        base::Time(), base::Time::Max(), BrowsingDataRemover::DATA_TYPE_CACHE,
+        BrowsingDataRemover::ORIGIN_TYPE_UNPROTECTED_WEB, &completion_observer);
+    completion_observer.BlockUntilCompletion();
+    EXPECT_EQ(completion_observer.failed_data_types(),
+              BrowsingDataRemover::DATA_TYPE_CACHE);
+  }
+
+  remover->SetEmbedderDelegate(nullptr);
+}
+
 TEST_F(BrowsingDataRemoverImplTest, RemoveStorageBucketsAndReply) {
   class TestObserver : public BrowsingDataRemover::Observer {
     void OnBrowsingDataRemoverDone(uint64_t failed_data_types) override {

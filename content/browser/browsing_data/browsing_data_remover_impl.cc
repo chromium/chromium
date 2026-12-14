@@ -344,7 +344,7 @@ void BrowsingDataRemoverImpl::RemoveImpl(
   // meantime.  See also https://crbug.com/1216406.
   if (browser_context_->ShutdownStarted()) {
     // Conservatively mark *all* data types as failures.
-    failed_data_types_ |= remove_mask_;
+    failed_data_types_ = remove_mask;
     return;
   }
 
