@@ -47,10 +47,10 @@ BASE_FEATURE(kAndroidFallbackToNextSlot, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kAndroidForceTextInputStateUpdateUponFocus,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
-// Posts showSoftKeyboard() on window focus gain when a hardware keyboard is
-// attached to restore InsetsController IME visibility (for Gboard accessory UI
-// such as Quick Insert / dictation), while preserving editable state across
-// window focus loss.
+// Posts showIme() on window focus gain when a hardware keyboard is attached to
+// restore InsetsController IME visibility (for Gboard accessory UI such as
+// Quick Insert / dictation), while preserving editable state across window
+// focus loss.
 BASE_FEATURE(kAndroidForceTextInputStateUpdateUponWindowFocus,
              base::FEATURE_ENABLED_BY_DEFAULT);
 

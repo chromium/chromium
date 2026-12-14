@@ -860,7 +860,7 @@ public class ImeAdapterImpl
             if (vkPolicy == VirtualKeyboardPolicy.MANUAL) {
                 // policy is manual.
                 if (lastVkVisibilityRequest == VirtualKeyboardVisibilityRequest.SHOW) {
-                    showSoftKeyboard();
+                    showIme();
                 } else if (lastVkVisibilityRequest == VirtualKeyboardVisibilityRequest.HIDE) {
                     hideKeyboard();
                 }
@@ -881,7 +881,7 @@ public class ImeAdapterImpl
                         // There is no API for us to get notified of user's dismissal of keyboard.
                         // Therefore, we should try to show keyboard even when text input type
                         // hasn't changed.
-                        showSoftKeyboard();
+                        showIme();
                     }
                 }
             }
@@ -952,14 +952,20 @@ public class ImeAdapterImpl
         updateInputStateForStylusWriting();
     }
 
-    /** Show soft keyboard only if it is the current keyboard configuration. */
-    private void showSoftKeyboard() {
+    /**
+     * Requests Android's InputMethodManager to show the current IME's input window. This drives
+     * both the virtual (soft) keyboard and hardware-keyboard IME UI (e.g., composition/candidate
+     * bars, Quick Insert, dictation), with the active {@link
+     * android.inputmethodservice.InputMethodService} deciding what to display via {@code
+     * onEvaluateInputViewShown()}.
+     */
+    private void showIme() {
         if (!isValid()) return;
         if (mKeyboardSuppressed) {
-            Log.d(TAG, "showSoftKeyboard: blocked because keyboard is suppressed");
+            Log.d(TAG, "showIme: blocked because keyboard is suppressed");
             return;
         }
-        if (DEBUG_LOGS) Log.i(TAG, "showSoftKeyboard");
+        if (DEBUG_LOGS) Log.i(TAG, "showIme");
         View containerView = getContainerView();
         EventForwarder forwarder = mWebContents.getEventForwarder();
 
@@ -971,7 +977,7 @@ public class ImeAdapterImpl
                         || lastToolType == MotionEvent.TOOL_TYPE_ERASER)
                 && mTextInputType != TextInputType.PASSWORD
                 && !mForceShowKeyboardDuringStylusWriting) {
-            if (DEBUG_LOGS) Log.i(TAG, "showSoftKeyboard: blocked during stylus writing");
+            if (DEBUG_LOGS) Log.i(TAG, "showIme: blocked during stylus writing");
             return;
         }
 
@@ -979,9 +985,7 @@ public class ImeAdapterImpl
                 && isFullscreenOrImmersive(mWebContents, containerView)
                 && forwarder.hasTouchOriginatingInGestureInsets(containerView)) {
             if (DEBUG_LOGS) {
-                Log.i(
-                        TAG,
-                        "showSoftKeyboard: deferred or suppressed due to touch in gesture insets");
+                Log.i(TAG, "showIme: deferred or suppressed due to touch in gesture insets");
             }
             if (!forwarder.hasCurrentTouchExceededTouchSlop()) {
                 setPendingShowKeyboardOnTouchUp(true);
@@ -1002,7 +1006,7 @@ public class ImeAdapterImpl
 
         setPendingShowKeyboardOnTouchUp(false);
         if (!hasExceededTouchSlop && focusedNodeAllowsSoftKeyboard()) {
-            showSoftKeyboard();
+            showIme();
         }
     }
 
@@ -1156,7 +1160,7 @@ public class ImeAdapterImpl
             // By default, we show soft keyboard on keyboard changes. This is useful
             // when the user switches from hardware keyboard to software keyboard.
             // TODO(changwan): check if we can skip this for hardware keyboard configurations.
-            showSoftKeyboard();
+            showIme();
         } else if (focusedNodeEditable()) {
             // The focused node is editable but disllows the virtual keyboard. We may need to
             // show soft keyboard (for IME composition window only) if a hardware keyboard is
@@ -1165,7 +1169,7 @@ public class ImeAdapterImpl
             if (!isHardwareKeyboardAttached()) {
                 hideKeyboard();
             } else {
-                showSoftKeyboard();
+                showIme();
             }
         }
     }
@@ -1176,7 +1180,7 @@ public class ImeAdapterImpl
 
         // Preserve editable state on window focus loss so Android keeps the soft keyboard visible
         // across transient overlays (crbug.com/592235213). On focus regain with a hardware
-        // keyboard, post showSoftKeyboard() to restore IME window visibility (for IME accessory
+        // keyboard, post showIme() to restore IME window visibility (for IME accessory
         // UI such as Quick Insert / dictation) cleared on focus loss (crbug.com/558115274).
         if (gainFocus
                 && isValid()
@@ -1189,9 +1193,7 @@ public class ImeAdapterImpl
                 containerView.post(
                         () -> {
                             if (focusedNodeEditable() && containerView.hasWindowFocus()) {
-                                // Despite the name, showSoftKeyboard() drives both virtual and
-                                // hardware-keyboard IME UI via InputMethodManager#showSoftInput().
-                                showSoftKeyboard();
+                                showIme();
                             }
                         });
             }
@@ -1926,7 +1928,7 @@ public class ImeAdapterImpl
                         @Override
                         public void showSoftKeyboard() {
                             mForceShowKeyboardDuringStylusWriting = true;
-                            ImeAdapterImpl.this.showSoftKeyboard();
+                            ImeAdapterImpl.this.showIme();
                             mForceShowKeyboardDuringStylusWriting = false;
                         }
 
