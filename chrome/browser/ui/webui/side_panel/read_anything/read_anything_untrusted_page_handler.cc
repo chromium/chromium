@@ -771,20 +771,8 @@ void ReadAnythingUntrustedPageHandler::OnTranslationRequested() {
   // while reading mode is open, ContentTranslateDriver dispatches the
   // translation to both the tab's and the side panel's TranslateAgent. See
   // ContentTranslateDriver::GetTranslateAgents().
-  content::WebContents* main_contents = tab_->GetContents();
-  if (!main_contents) {
-    return;
-  }
-
-  ChromeTranslateClient* translate_client =
-      ChromeTranslateClient::FromWebContents(main_contents);
-  if (!translate_client) {
-    return;
-  }
-
-  translate::TranslateManager* translate_manager =
-      translate_client->GetTranslateManager();
-  if (!translate_manager) {
+  translate::TranslateManager* translate_manager = GetTranslateManager();
+  if (!translate_manager || !translate_manager->CanManuallyTranslate()) {
     return;
   }
 
@@ -1931,6 +1919,17 @@ void ReadAnythingUntrustedPageHandler::SendTranslationFailed() {
     return;
   }
   page_->OnTranslationFailed();
+}
+
+translate::TranslateManager*
+ReadAnythingUntrustedPageHandler::GetTranslateManager() {
+  content::WebContents* contents = web_contents();
+  if (!contents) {
+    return nullptr;
+  }
+  ChromeTranslateClient* translate_client =
+      ChromeTranslateClient::FromWebContents(contents);
+  return translate_client ? translate_client->GetTranslateManager() : nullptr;
 }
 
 void ReadAnythingUntrustedPageHandler::LogExtensionState() {

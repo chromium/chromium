@@ -73,6 +73,7 @@ class Extension;
 
 namespace translate {
 class ContentTranslateDriver;
+class TranslateManager;
 }  // namespace translate
 
 namespace ui {
@@ -361,6 +362,10 @@ class ReadAnythingUntrustedPageHandler :
   // Tells the page that a translation of the tab failed. Only sent when
   // translate::kEnableTranslatePdf is enabled.
   void SendTranslationFailed();
+
+  // Returns the TranslateManager for the observed tab's WebContents, or
+  // nullptr if unavailable.
+  translate::TranslateManager* GetTranslateManager();
 
   // Called when reading_mode_hidden_ack_timer_ times out without hearing back
   // from the page_.

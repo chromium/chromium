@@ -29,6 +29,7 @@
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_command_line.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/test/values_test_util.h"
 #include "base/values.h"
@@ -68,6 +69,11 @@
 #include "components/feature_engagement/public/feature_constants.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/language_detection/core/constants.h"
+#include "components/policy/core/browser/browser_policy_connector.h"
+#include "components/policy/core/common/mock_configuration_policy_provider.h"
+#include "components/policy/core/common/policy_map.h"
+#include "components/policy/core/common/policy_types.h"
+#include "components/policy/policy_constants.h"
 #include "components/prefs/pref_service.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/translate/content/browser/content_translate_driver.h"
@@ -76,6 +82,7 @@
 #include "components/translate/core/browser/language_state.h"
 #include "components/translate/core/browser/translate_download_manager.h"
 #include "components/translate/core/browser/translate_manager.h"
+#include "components/translate/core/browser/translate_pref_names.h"
 #include "components/translate/core/browser/translate_script.h"
 #include "components/translate/core/common/language_detection_details.h"
 #include "components/translate/core/common/translate_errors.h"
@@ -110,6 +117,7 @@
 #include "ui/base/clipboard/clipboard_buffer.h"
 #include "ui/base/clipboard/clipboard_sequence_number_token.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
+#include "url/gurl.h"
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/speech/extension_api/tts_engine_extension_api.h"
 #include "chrome/browser/ui/webui/side_panel/read_anything/chrome_os_extension_wrapper.h"
@@ -2319,24 +2327,73 @@ IN_PROC_BROWSER_TEST_F(
 class ReadAnythingUntrustedPageHandlerTranslateEntryPointTest
     : public ReadAnythingUntrustedPageHandlerTest {
  public:
-  ReadAnythingUntrustedPageHandlerTranslateEntryPointTest()
-      : ReadAnythingUntrustedPageHandlerTest(
-            {features::kReadAnythingTranslation}) {}
+  explicit ReadAnythingUntrustedPageHandlerTranslateEntryPointTest(
+      std::vector<base::test::FeatureRef> enabled_features =
+          {features::kReadAnythingTranslation},
+      std::vector<base::test::FeatureRef> disabled_features = {})
+      : ReadAnythingUntrustedPageHandlerTest(std::move(enabled_features),
+                                             std::move(disabled_features)) {}
+
+  void SetUpInProcessBrowserTestFixture() override {
+    ReadAnythingUntrustedPageHandlerTest::SetUpInProcessBrowserTestFixture();
+    policy_provider_.SetDefaultReturns(
+        /*is_initialization_complete_return=*/true,
+        /*is_first_policy_load_complete_return=*/true);
+    policy::BrowserPolicyConnector::SetPolicyProviderForTesting(
+        &policy_provider_);
+  }
+
+  void SetUpOnMainThread() override {
+    ReadAnythingUntrustedPageHandlerTest::SetUpOnMainThread();
+    ASSERT_TRUE(embedded_test_server()->Start());
+    translate::TranslateManager::SetIgnoreMissingKeyForTesting(true);
+  }
+
+  void TearDownOnMainThread() override {
+    translate::TranslateManager::SetIgnoreMissingKeyForTesting(false);
+    ReadAnythingUntrustedPageHandlerTest::TearDownOnMainThread();
+  }
+
+  void SetTranslateEnabledPolicy(bool enabled) {
+    policy::PolicyMap policies;
+    policies.Set(policy::key::kTranslateEnabled, policy::POLICY_LEVEL_MANDATORY,
+                 policy::POLICY_SCOPE_USER, policy::POLICY_SOURCE_CLOUD,
+                 base::Value(enabled), nullptr);
+    policy_provider_.UpdateChromePolicy(policies);
+  }
+
+  void ClearPolicies() {
+    policy_provider_.UpdateChromePolicy(policy::PolicyMap());
+  }
+
+  void NavigateAndWaitForLanguage(const GURL& url) {
+    translate::TranslateWaiter translate_waiter(
+        GetChromeTranslateClient()->translate_driver(),
+        translate::TranslateWaiter::WaitEvent::kLanguageDetermined);
+    ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+    translate_waiter.Wait();
+  }
+
+  void RequestTranslationOverMojo() {
+    handler_remote_->OnTranslationRequested();
+    handler_remote_.FlushForTesting();
+  }
+
+ private:
+  testing::NiceMock<policy::MockConfigurationPolicyProvider> policy_provider_;
 };
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTranslateEntryPointTest,
                        OnTranslationRequested_TranslatesMainPage) {
-  // Navigate to a simple page and set up the handler.
-  ASSERT_TRUE(embedded_test_server()->Start());
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), embedded_test_server()->GetURL("/simple.html")));
-  translate::TranslateManager::SetIgnoreMissingKeyForTesting(true);
-
+  // Navigate to a simple page and wait for language detection so the page is
+  // manually translatable.
+  NavigateAndWaitForLanguage(embedded_test_server()->GetURL("/simple.html"));
   handler_ = CreateHandler();
+
   TranslateController* controller = TranslateController::From(browser());
   EXPECT_TRUE(!controller || !controller->GetTranslateBubble());
 
-  OnTranslationRequested();
+  RequestTranslationOverMojo();
 
   // Translation is requested on the tab, which also covers the reading mode
   // content. See ContentTranslateDriver::GetTranslateAgents().
@@ -2352,6 +2409,80 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTranslateEntryPointTest,
   controller = TranslateController::From(browser());
   ASSERT_NE(controller, nullptr);
   EXPECT_NE(controller->GetTranslateBubble(), nullptr);
+}
+
+IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTranslateEntryPointTest,
+                       OnTranslationRequested_BlockedByTranslateEnabledPolicy) {
+  NavigateAndWaitForLanguage(embedded_test_server()->GetURL("/simple.html"));
+  SetTranslateEnabledPolicy(false);
+  handler_ = CreateHandler();
+
+  RequestTranslationOverMojo();
+
+  ChromeTranslateClient* main_translate_client = GetChromeTranslateClient();
+  ASSERT_NE(main_translate_client, nullptr);
+  EXPECT_FALSE(main_translate_client->GetLanguageState().translate_enabled());
+
+  TranslateController* controller = TranslateController::From(browser());
+  EXPECT_TRUE(!controller || !controller->GetTranslateBubble());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ReadAnythingUntrustedPageHandlerTranslateEntryPointTest,
+    OnTranslationRequested_AllowedAfterPolicyUnsetWithUserPrefFalse) {
+  NavigateAndWaitForLanguage(embedded_test_server()->GetURL("/simple.html"));
+  browser()->GetProfile()->GetPrefs()->SetBoolean(
+      translate::prefs::kOfferTranslateEnabled, false);
+  SetTranslateEnabledPolicy(false);
+  handler_ = CreateHandler();
+
+  RequestTranslationOverMojo();
+  TranslateController* controller = TranslateController::From(browser());
+  EXPECT_TRUE(!controller || !controller->GetTranslateBubble());
+
+  // Clearing the mandatory policy restores manual translation even though the
+  // unmanaged user preference remains false.
+  ClearPolicies();
+  RequestTranslationOverMojo();
+  controller = TranslateController::From(browser());
+  ASSERT_NE(controller, nullptr);
+  EXPECT_NE(controller->GetTranslateBubble(), nullptr);
+}
+
+IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTranslateEntryPointTest,
+                       OnTranslationRequested_BlockedOnUntranslatableUrl) {
+  ASSERT_TRUE(
+      ui_test_utils::NavigateToURL(browser(), GURL("chrome://version")));
+  handler_ = CreateHandler();
+
+  RequestTranslationOverMojo();
+
+  TranslateController* controller = TranslateController::From(browser());
+  EXPECT_TRUE(!controller || !controller->GetTranslateBubble());
+}
+
+class ReadAnythingUntrustedPageHandlerTranslateEntryPointDisabledTest
+    : public ReadAnythingUntrustedPageHandlerTranslateEntryPointTest {
+ public:
+  ReadAnythingUntrustedPageHandlerTranslateEntryPointDisabledTest()
+      : ReadAnythingUntrustedPageHandlerTranslateEntryPointTest(
+            /*enabled_features=*/{},
+            /*disabled_features=*/{features::kReadAnythingTranslation}) {}
+};
+
+IN_PROC_BROWSER_TEST_F(
+    ReadAnythingUntrustedPageHandlerTranslateEntryPointDisabledTest,
+    OnTranslationRequested_ReportsBadMessageWhenFlagDisabled) {
+  NavigateAndWaitForLanguage(embedded_test_server()->GetURL("/simple.html"));
+  handler_ = CreateHandler();
+
+  mojo::test::BadMessageObserver bad_message_observer;
+  handler_remote_->OnTranslationRequested();
+  EXPECT_EQ("Translate entry point not enabled",
+            bad_message_observer.WaitForBadMessage());
+
+  TranslateController* controller = TranslateController::From(browser());
+  EXPECT_TRUE(!controller || !controller->GetTranslateBubble());
 }
 
 class ReadAnythingUntrustedPageHandlerSendFeedbackTest
