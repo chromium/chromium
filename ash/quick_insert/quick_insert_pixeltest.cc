@@ -11,6 +11,9 @@
 #include "ash/quick_insert/mock_quick_insert_client.h"
 #include "ash/quick_insert/quick_insert_controller.h"
 #include "ash/quick_insert/views/quick_insert_feature_tour.h"
+#include "ash/quick_insert/views/quick_insert_search_bar_textfield.h"
+#include "ash/quick_insert/views/quick_insert_search_field_view.h"
+#include "ash/quick_insert/views/quick_insert_view.h"
 #include "ash/session/session_controller_impl.h"
 #include "ash/shell.h"
 #include "ash/test/ash_test_base.h"
@@ -29,8 +32,11 @@
 #include "ui/base/ime/ash/scoped_input_method_manager_for_testing.h"
 #include "ui/base/ime/fake_text_input_client.h"
 #include "ui/base/ime/input_method.h"
+#include "ui/views/controls/textfield/textfield_test_api.h"
 #include "ui/views/test/widget_test.h"
+#include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
+#include "ui/views/widget/widget_delegate.h"
 
 namespace ash {
 namespace {
@@ -92,6 +98,20 @@ class QuickInsertPixelTest : public AshTestBase,
 
   QuickInsertController& controller() { return *controller_; }
 
+  void ShowWidgetAndHideCursor() {
+    controller().ToggleWidget();
+    views::Widget* widget = controller().widget_for_testing();
+    ASSERT_TRUE(widget);
+    views::test::WidgetVisibleWaiter(widget).Wait();
+    auto* view = views::AsViewClass<QuickInsertView>(
+        widget->widget_delegate()->GetContentsView());
+    ASSERT_TRUE(view);
+    // Hide the search field cursor to avoid flakiness due to blinking.
+    views::TextfieldTestApi(
+        &view->search_field_view_for_testing().textfield_for_testing())
+        .SetCursorLayerOpacity(0.0f);
+  }
+
  private:
   // Created before `SetUp()`, so `AshTestHelper` uses it instead of its own.
   input_method::ScopedInputMethodManagerForTesting<
@@ -110,24 +130,22 @@ ui::InputMethod* GetInputMethod() {
 INSTANTIATE_TEST_SUITE_P(, QuickInsertPixelTest, testing::Bool());
 
 TEST_P(QuickInsertPixelTest, UnfocusedMode) {
-  controller().ToggleWidget();
-  views::test::WidgetVisibleWaiter(controller().widget_for_testing()).Wait();
+  ASSERT_NO_FATAL_FAILURE(ShowWidgetAndHideCursor());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       "quick_insert_unfocused",
-      /*revision_number=*/3, controller().widget_for_testing()));
+      /*revision_number=*/4, controller().widget_for_testing()));
 }
 
 TEST_P(QuickInsertPixelTest, FocusedModeNoSelection) {
   ui::FakeTextInputClient input_field(GetInputMethod(),
                                       {.type = ui::TEXT_INPUT_TYPE_TEXT});
   input_field.Focus();
-  controller().ToggleWidget();
-  views::test::WidgetVisibleWaiter(controller().widget_for_testing()).Wait();
+  ASSERT_NO_FATAL_FAILURE(ShowWidgetAndHideCursor());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       "quick_insert_focused_no_selection",
-      /*revision_number=*/3, controller().widget_for_testing()));
+      /*revision_number=*/4, controller().widget_for_testing()));
 }
 
 TEST_P(QuickInsertPixelTest, FocusedModeHasSelection) {
@@ -135,12 +153,11 @@ TEST_P(QuickInsertPixelTest, FocusedModeHasSelection) {
                                       {.type = ui::TEXT_INPUT_TYPE_TEXT});
   input_field.SetTextAndSelection(u"abcd", gfx::Range(0, 4));
   input_field.Focus();
-  controller().ToggleWidget();
-  views::test::WidgetVisibleWaiter(controller().widget_for_testing()).Wait();
+  ASSERT_NO_FATAL_FAILURE(ShowWidgetAndHideCursor());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       "quick_insert_focused_no_selection",
-      /*revision_number=*/3, controller().widget_for_testing()));
+      /*revision_number=*/4, controller().widget_for_testing()));
 }
 
 }  // namespace
