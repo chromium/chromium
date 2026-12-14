@@ -20,6 +20,8 @@ enum class ComposeboxEntrypoint {
   kNTPPlusButton,
   /// The cobrowse experience.
   kCobrowse,
+  /// Voice search plate stop-to-edit entrypoint.
+  kVoiceSearch,
   /// Other, commands from OmniboxCommand.
   kOther,
 };

@@ -113,6 +113,7 @@ contextual_search::ContextualSearchSource ContextualSearchSourceFromEntrypoint(
     case ComposeboxEntrypoint::kNTPPlusButton:
       return contextual_search::ContextualSearchSource::kNewTabPage;
     case ComposeboxEntrypoint::kNTPFakebox:
+    case ComposeboxEntrypoint::kVoiceSearch:
     case ComposeboxEntrypoint::kOther:
       return contextual_search::ContextualSearchSource::kOmnibox;
     case ComposeboxEntrypoint::kCobrowse:

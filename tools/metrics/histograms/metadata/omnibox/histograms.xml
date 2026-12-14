@@ -118,6 +118,7 @@ chromium-metrics-reviews@google.com.
       summary="NTP image generation button entrypoint"/>
   <variant name=".NTPPlusButton" summary="NTP plus button entrypoint"/>
   <variant name=".Other" summary="Other entrypoint (Omnibox)"/>
+  <variant name=".VoiceSearch" summary="Voice search entrypoint"/>
 </variants>
 
 <!-- LINT.ThenChange(//ios/chrome/browser/composebox/public/composebox_entrypoint.h:ComposeboxEntrypoint) -->

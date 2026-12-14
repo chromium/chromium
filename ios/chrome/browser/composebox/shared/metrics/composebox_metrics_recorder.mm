@@ -148,6 +148,8 @@ std::string GetStringForEntrypoint(ComposeboxEntrypoint entrypoint) {
       return ".NTPPlusButton";
     case ComposeboxEntrypoint::kCobrowse:
       return ".Cobrowse";
+    case ComposeboxEntrypoint::kVoiceSearch:
+      return ".VoiceSearch";
     case ComposeboxEntrypoint::kOther:
       return ".Other";
   }

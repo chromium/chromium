@@ -67,6 +67,7 @@
       break;
     case ComposeboxEntrypoint::kNTPFakebox:
     case ComposeboxEntrypoint::kNTPPlusButton:
+    case ComposeboxEntrypoint::kVoiceSearch:
     case ComposeboxEntrypoint::kOther:
       break;
   }

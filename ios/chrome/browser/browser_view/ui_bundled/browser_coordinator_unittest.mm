@@ -29,6 +29,8 @@
 #import "ios/chrome/browser/browser_view/ui_bundled/browser_view_controller.h"
 #import "ios/chrome/browser/commerce/model/shopping_service_factory.h"
 #import "ios/chrome/browser/composebox/coordinator/composebox_coordinator.h"
+#import "ios/chrome/browser/composebox/public/composebox_entrypoint.h"
+#import "ios/chrome/browser/composebox/public/composebox_focus_params.h"
 #import "ios/chrome/browser/discover_feed/model/discover_feed_visibility_browser_agent.h"
 #import "ios/chrome/browser/favicon/model/favicon_service_factory.h"
 #import "ios/chrome/browser/favicon/model/ios_chrome_favicon_loader_factory.h"
@@ -614,4 +616,37 @@ TEST_F(BrowserCoordinatorTest, TestComposeboxVisibilityTransitions) {
 
   [browser_coordinator stop];
   EXPECT_OCMOCK_VERIFY((id)composebox_mock);
+}
+
+// Tests that `-voiceSearchCoordinator:didRequestEditingQuery:` opens
+// `ComposeboxCoordinator` with `ComposeboxEntrypoint::kVoiceSearch`.
+TEST_F(BrowserCoordinatorTest,
+       TestVoiceSearchDidRequestEditingQueryOpensComposebox) {
+  BrowserCoordinator* browser_coordinator = GetBrowserCoordinator();
+  [browser_coordinator start];
+
+  ComposeboxCoordinator* composebox_mock =
+      OCMStrictClassMock([ComposeboxCoordinator class]);
+  OCMExpect([((id)composebox_mock) alloc]).andReturn(composebox_mock);
+  OCMExpect(
+      [composebox_mock
+          initWithBaseViewController:browser_coordinator.viewController
+                             browser:browser_.get()
+                         focusParams:[OCMArg checkWithBlock:^BOOL(
+                                                 ComposeboxFocusParams*
+                                                     params) {
+                           return params.entrypoint ==
+                                      ComposeboxEntrypoint::kVoiceSearch &&
+                                  [params.query isEqualToString:@"weather"];
+                         }]
+             composeboxAnimationBase:[OCMArg any]])
+      .andReturn(composebox_mock);
+  OCMExpect([composebox_mock start]);
+  OCMExpect([composebox_mock stop]);
+
+  [browser_coordinator voiceSearchCoordinator:nil
+                       didRequestEditingQuery:@"weather"];
+  [browser_coordinator stop];
+  EXPECT_OCMOCK_VERIFY((id)composebox_mock);
+  [(id)composebox_mock stopMocking];
 }

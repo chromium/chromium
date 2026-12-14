@@ -2896,9 +2896,7 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
         didRequestEditingQuery:(NSString*)query {
   CHECK_EQ(coordinator, _voiceSearchCoordinator);
   [self stopVoiceSearchCoordinator];
-  // TODO(crbug.com/571185104): Consider adding a Voice Search
-  // `ComposeboxEntrypoint` to measure the composebox sessions it starts.
-  [self showComposeboxFromEntrypoint:ComposeboxEntrypoint::kOther
+  [self showComposeboxFromEntrypoint:ComposeboxEntrypoint::kVoiceSearch
                            withQuery:query];
 }
 
