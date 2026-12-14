@@ -275,6 +275,7 @@ source_set("enterprise") {
       safe_browsing_mode == 1) {
     public += [
       "connectors/analysis/content_analysis_info.h",
+      "connectors/analysis/content_area_account_metrics.h",
       "connectors/common.h",
     ]
     public_deps +=
@@ -769,6 +770,7 @@ source_set("impl") {
       safe_browsing_mode == 1) {
     sources += [
       "connectors/analysis/content_analysis_info.cc",
+      "connectors/analysis/content_area_account_metrics.cc",
       "connectors/common.cc",
     ]
   }

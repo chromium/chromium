@@ -26,6 +26,7 @@ constexpr auto kGoogleDomains = std::to_array<std::string_view>({
     "google.com",
 });
 
+// LINT.IfChange(TabWorkspaceDomains)
 constexpr auto kTabWorkspaceDomains = std::to_array<std::string_view>({
     "mail.google.com",
     "meet.google.com",
@@ -40,6 +41,7 @@ constexpr auto kTabWorkspaceDomains = std::to_array<std::string_view>({
     "datastudio.google.com",
     "gemini.google.com",
 });
+// LINT.ThenChange(//tools/metrics/histograms/metadata/enterprise/histograms.xml:ContentAreaAccountSite)
 
 constexpr auto kFrameWorkspaceDomains = std::to_array<std::string_view>({
     "ogs.google.com",
@@ -137,6 +139,10 @@ std::string GetNavigationActiveContentAreaUser(signin::IdentityManager* im,
   }
 
   return GetDefaultActiveUser(im, tab_url);
+}
+
+base::span<const std::string_view> GetTabWorkspaceDomains() {
+  return kTabWorkspaceDomains;
 }
 
 bool CanRetrieveActiveUser(const GURL& tab_url) {

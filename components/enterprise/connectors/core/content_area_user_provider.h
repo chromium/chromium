@@ -5,6 +5,9 @@
 #ifndef COMPONENTS_ENTERPRISE_CONNECTORS_CORE_CONTENT_AREA_USER_PROVIDER_H_
 #define COMPONENTS_ENTERPRISE_CONNECTORS_CORE_CONTENT_AREA_USER_PROVIDER_H_
 
+#include <string_view>
+
+#include "base/containers/span.h"
 #include "url/gurl.h"
 
 namespace signin {
@@ -35,6 +38,9 @@ std::string GetDefaultActiveUser(signin::IdentityManager* im, const GURL& url);
 // Only returns a value for google.com sites.
 std::string GetNavigationActiveContentAreaUser(signin::IdentityManager* im,
                                                const GURL& tab_url);
+
+// Returns the domains of the Workspace sites, such as "mail.google.com".
+base::span<const std::string_view> GetTabWorkspaceDomains();
 
 // Returns true if the main tab should be able to have its active user
 // retrieved. If this returns false, none of the other functions in this file

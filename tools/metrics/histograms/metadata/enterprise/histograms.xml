@@ -87,6 +87,42 @@ chromium-metrics-reviews@google.com.
   <variant name="Text" summary="Content analysis of pasted text."/>
 </variants>
 
+<!-- LINT.IfChange(ContentAreaAccountComparison) -->
+
+<variants name="ContentAreaAccountComparison">
+  <variant name="Fallback"
+      summary="the meta tag was not used and the URL heuristic supplied the
+               account"/>
+  <variant name="Match"
+      summary="the meta tag was used and the URL heuristic named the same
+               account"/>
+  <variant name="Mismatch"
+      summary="the meta tag was used and the URL heuristic named a different
+               account"/>
+</variants>
+
+<!-- LINT.ThenChange(//chrome/browser/enterprise/connectors/analysis/content_area_account_metrics.cc:ContentAreaAccountComparison) -->
+
+<!-- LINT.IfChange(ContentAreaAccountSite) -->
+
+<variants name="ContentAreaAccountSite">
+  <variant name="Calendar" summary="calendar.google.com"/>
+  <variant name="Cloudsearch" summary="cloudsearch.google.com"/>
+  <variant name="Console" summary="console.cloud.google.com"/>
+  <variant name="Datastudio" summary="datastudio.google.com"/>
+  <variant name="Docs" summary="docs.google.com"/>
+  <variant name="Drive" summary="drive.google.com"/>
+  <variant name="Gemini" summary="gemini.google.com"/>
+  <variant name="Keep" summary="keep.google.com"/>
+  <variant name="Mail" summary="mail.google.com"/>
+  <variant name="Meet" summary="meet.google.com"/>
+  <variant name="OtherGoogle" summary="any other google.com site"/>
+  <variant name="Script" summary="script.google.com"/>
+  <variant name="Sites" summary="sites.google.com"/>
+</variants>
+
+<!-- LINT.ThenChange(//components/enterprise/connectors/core/content_area_user_provider.cc:TabWorkspaceDomains) -->
+
 <!-- LINT.IfChange(DeepScanAccessPoint) -->
 
 <variants name="DeepScanAccessPoint">
@@ -1482,6 +1518,57 @@ chromium-metrics-reviews@google.com.
     The trigger detected by the ReportScheduler responsible that led to an
     attempt to upload an enterprise report.
   </summary>
+</histogram>
+
+<histogram
+    name="Enterprise.ContentAnalysis.ContentAreaAccount.FallbackReason.{Site}"
+    enum="EnterpriseContentAreaAccountFallbackReason"
+    expires_after="2027-12-01">
+  <owner>przybytniowska@google.com</owner>
+  <owner>zmin@chromium.org</owner>
+  <summary>
+    Records why the og-profile-acct meta tag of a google.com page was not used
+    as the content area account, so that the URL heuristic was used instead.
+    Logged each time Enterprise.ContentAnalysis.ContentAreaAccount.Result
+    records that the URL heuristic was used. Not recorded when the
+    EnterpriseActiveAccountMetaTag feature is disabled, or when the Gaia cookie
+    jar is empty. Tab site: {Site}.
+  </summary>
+  <token key="Site" variants="ContentAreaAccountSite"/>
+</histogram>
+
+<histogram name="Enterprise.ContentAnalysis.ContentAreaAccount.Result.{Site}"
+    enum="EnterpriseContentAreaAccountResult" expires_after="2027-12-01">
+  <owner>przybytniowska@google.com</owner>
+  <owner>zmin@chromium.org</owner>
+  <summary>
+    Records whether the content area account of a google.com tab, used for
+    enterprise content analysis, Data Controls and their reporting events, came
+    from the og-profile-acct meta tag of the page or from the URL heuristic, and
+    whether the two sources named the same account. Logged each time the account
+    is computed. Not recorded when the EnterpriseActiveAccountMetaTag feature is
+    disabled, or when the Gaia cookie jar is empty. Tab site: {Site}.
+  </summary>
+  <token key="Site" variants="ContentAreaAccountSite"/>
+</histogram>
+
+<histogram
+    name="Enterprise.ContentAnalysis.ContentAreaAccount.UrlHeuristicStep.{Comparison}"
+    enum="EnterpriseContentAreaAccountUrlHeuristicStep"
+    expires_after="2027-12-01">
+  <owner>przybytniowska@google.com</owner>
+  <owner>zmin@chromium.org</owner>
+  <summary>
+    Records which step of the URL heuristic produced its answer for the content
+    area account of a google.com tab. Logged each time
+    Enterprise.ContentAnalysis.ContentAreaAccount.Result is logged. A guess of
+    the default account is recorded under Match or Mismatch like any other step.
+    Under Mismatch, the steps that infer the account indirectly are expected; a
+    mismatch in the tab URL index step is not. Not recorded when the
+    EnterpriseActiveAccountMetaTag feature is disabled, or when the Gaia cookie
+    jar is empty. Recorded when {Comparison}.
+  </summary>
+  <token key="Comparison" variants="ContentAreaAccountComparison"/>
 </histogram>
 
 <histogram name="Enterprise.CwsPromotionBannerEvent"

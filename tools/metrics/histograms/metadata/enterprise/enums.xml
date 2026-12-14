@@ -704,6 +704,52 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//components/enterprise/browser/reporting/report_uploader.h:ReportStatus) -->
 
+<!-- LINT.IfChange(EnterpriseContentAreaAccountFallbackReason) -->
+
+<enum name="EnterpriseContentAreaAccountFallbackReason">
+  <summary>
+    Why the og-profile-acct meta tag of a page was not used as the source of the
+    content area account.
+  </summary>
+  <int value="0" label="Tag missing or not reported yet"/>
+  <int value="1" label="Tag content empty"/>
+  <int value="2" label="Tag content too long"/>
+  <int value="3" label="Tag content did not match the email pattern"/>
+  <int value="4" label="Tag account not in cookie jar"/>
+  <int value="5" label="No live page to read the tag from"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/enterprise/connectors/analysis/content_area_account_metrics.h:ContentAreaAccountFallbackReason) -->
+
+<!-- LINT.IfChange(EnterpriseContentAreaAccountResult) -->
+
+<enum name="EnterpriseContentAreaAccountResult">
+  <summary>
+    Which source the content area account came from, the og-profile-acct meta
+    tag or the URL heuristic, and how the two compare.
+  </summary>
+  <int value="0" label="Tag used: URL heuristic named the same account"/>
+  <int value="1" label="Tag used: URL heuristic named a different account"/>
+  <int value="2" label="URL heuristic used: tag not usable"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/enterprise/connectors/analysis/content_area_account_metrics.h:ContentAreaAccountResult) -->
+
+<!-- LINT.IfChange(EnterpriseContentAreaAccountUrlHeuristicStep) -->
+
+<enum name="EnterpriseContentAreaAccountUrlHeuristicStep">
+  <summary>
+    The step of the URL heuristic that produced the content area account.
+  </summary>
+  <int value="0" label="Single account signed in on the web"/>
+  <int value="1" label="Account index in the tab URL"/>
+  <int value="2" label="Account index in the OneGoogle Bar frame URL"/>
+  <int value="3" label="Account index in a referrer chain URL"/>
+  <int value="4" label="Default (first) account guessed"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/enterprise/connectors/analysis/content_area_account_metrics.h:ContentAreaAccountUrlHeuristicStep) -->
+
 <enum name="EnterpriseCrdSessionResultCode">
   <summary>Types of CRD sessions connection request result code.</summary>
   <int value="0" label="SUCCESS"/>
