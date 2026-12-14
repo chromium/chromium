@@ -2264,9 +2264,12 @@ class CONTENT_EXPORT RenderFrameHostImpl
   }
 
   // This function mimics DidCommitProvisionalLoad for page activation
-  // (back-forward cache restore or prerender activation).
-  void DidCommitPageActivation(NavigationRequest* committing_navigation_request,
-                               mojom::DidCommitProvisionalLoadParamsPtr params);
+  // (back-forward cache restore or prerender activation). Returns false if the
+  // commit was rejected or `this` was deleted. The caller is responsible for
+  // discarding a rejected page.
+  [[nodiscard]] bool DidCommitPageActivation(
+      NavigationRequest* committing_navigation_request,
+      mojom::DidCommitProvisionalLoadParamsPtr params);
 
   // Utility function used to validate potentially harmful parameters sent by
   // the renderer during the commit notification (or synthesized for a page

@@ -23,6 +23,7 @@
 #include "content/browser/back_forward_cache/back_forward_cache_impl.h"
 #include "content/browser/back_forward_cache_browsertest.h"
 #include "content/browser/bad_message.h"
+#include "content/browser/renderer_host/browsing_context_state.h"
 #include "content/browser/renderer_host/frame_navigation_entry.h"
 #include "content/browser/renderer_host/navigation_entry_impl.h"
 #include "content/browser/renderer_host/navigation_request.h"
@@ -69,11 +70,14 @@
 #include "net/test/embedded_test_server/expectation_handler.h"
 #include "services/network/public/mojom/fetch_api.mojom.h"
 #include "third_party/blink/public/common/features.h"
+#include "third_party/blink/public/common/frame/frame_policy.h"
 #include "third_party/blink/public/common/page_state/page_state.h"
 #include "third_party/blink/public/common/page_state/page_state_serialization.h"
+#include "third_party/blink/public/common/permissions_policy/policy_value.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/frame/policy_container.mojom.h"
 #include "third_party/blink/public/mojom/loader/fetch_client_settings_object.mojom.h"
+#include "third_party/blink/public/mojom/permissions_policy/document_policy_feature.mojom.h"
 #include "third_party/blink/public/mojom/worker/dedicated_worker_host_factory.mojom.h"
 #include "ui/accessibility/ax_action_data.h"
 #include "ui/accessibility/ax_location_and_scroll_updates.h"
@@ -4728,6 +4732,103 @@ IN_PROC_BROWSER_TEST_F(HighCacheSizeBackForwardCacheBrowserTest,
   controller.GoBack();
   EXPECT_TRUE(WaitForLoadStop(web_contents()));
   EXPECT_EQ(url_d, web_contents()->GetLastCommittedURL());
+  EXPECT_FALSE(root->render_manager()->speculative_frame_host());
+}
+
+namespace {
+
+// Runs `callback` when a back/forward cache restore reaches
+// `ReadyToCommitNavigation()`, i.e. after `CommitPageActivation()` validated
+// the commit params for the first time.
+class ReadyToCommitRestoreObserver : public WebContentsObserver {
+ public:
+  ReadyToCommitRestoreObserver(
+      WebContents* web_contents,
+      base::OnceCallback<void(RenderFrameHostImpl*)> callback)
+      : WebContentsObserver(web_contents), callback_(std::move(callback)) {}
+
+  bool triggered() const { return !callback_; }
+
+  void ReadyToCommitNavigation(NavigationHandle* navigation_handle) override {
+    if (callback_ && navigation_handle->IsServedFromBackForwardCache()) {
+      std::move(callback_).Run(static_cast<RenderFrameHostImpl*>(
+          navigation_handle->GetRenderFrameHost()));
+    }
+  }
+
+ private:
+  base::OnceCallback<void(RenderFrameHostImpl*)> callback_;
+};
+
+}  // namespace
+
+// Tests that if the commit-time validation in `DidCommitPageActivation()`
+// rejects a back/forward cache restore that passed the earlier validation in
+// `CommitPageActivation()`, the restored page and its subframes are not left
+// in `speculative_render_frame_host_`. See https://crbug.com/594580761.
+IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest,
+                       RejectedRestoreCommitDoesNotLeaveSpeculativeRFH) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  GURL url_a(embedded_test_server()->GetURL(
+      "a.com", "/cross_site_iframe_factory.html?a(c)"));
+  GURL url_b(embedded_test_server()->GetURL("b.com", "/title1.html"));
+
+  // 1) Navigate to A(C), then B, so that A(C) is stored in the back/forward
+  // cache.
+  EXPECT_TRUE(NavigateToURL(shell(), url_a));
+  RenderFrameHostImplWrapper rfh_a(current_frame_host());
+  RenderFrameHostImplWrapper rfh_c(rfh_a->child_at(0)->current_frame_host());
+  EXPECT_TRUE(NavigateToURL(shell(), url_b));
+  RenderFrameHostImplWrapper rfh_b(current_frame_host());
+  ASSERT_TRUE(rfh_a->IsInBackForwardCache());
+
+  // 2) After the first validation, make A's browsing context require a
+  // document policy that A's page doesn't have, so only the commit-time
+  // validation fails. This can't happen in practice. It stands in for the real
+  // case, where the only ChildProcessSecurityPolicy record that allows A's
+  // origin in its process belongs to a destroyed BrowsingInstance, and the IO
+  // thread removes it between the two validations.
+  const blink::FramePolicy original_frame_policy =
+      rfh_a->browsing_context_state()->effective_frame_policy();
+  ReadyToCommitRestoreObserver observer(
+      web_contents(), base::BindLambdaForTesting([&](RenderFrameHostImpl* rfh) {
+        EXPECT_EQ(rfh_a.get(), rfh);
+        blink::FramePolicy frame_policy = original_frame_policy;
+        frame_policy.required_document_policy
+            [blink::mojom::DocumentPolicyFeature::kSyncXHR] =
+            blink::PolicyValue::CreateBool(false);
+        rfh->browsing_context_state()->CommitFramePolicy(frame_policy);
+      }));
+
+  // 3) Go back to A. The restore commit is rejected and A's renderer process
+  // is terminated.
+  base::HistogramTester histogram_tester;
+  RenderProcessHostWatcher exit_watcher(
+      rfh_a->GetProcess(), RenderProcessHostWatcher::WATCH_FOR_PROCESS_EXIT);
+  web_contents()->GetController().GoBack();
+  exit_watcher.Wait();
+  EXPECT_TRUE(observer.triggered());
+  histogram_tester.ExpectUniqueSample(
+      "Stability.BadMessageTerminated.Content",
+      bad_message::RFH_BAD_DOCUMENT_POLICY_HEADER, 1);
+
+  // 4) A and its subframe must be gone, not left as the speculative
+  // RenderFrameHost.
+  FrameTreeNode* root = web_contents()->GetPrimaryFrameTree().root();
+  EXPECT_FALSE(root->render_manager()->speculative_frame_host());
+  EXPECT_TRUE(rfh_a.IsDestroyed());
+  EXPECT_TRUE(rfh_c.IsDestroyed());
+  EXPECT_FALSE(web_contents()->IsLoading());
+  EXPECT_EQ(rfh_b.get(), current_frame_host());
+
+  // 5) Going back to A again works. A was evicted, so it loads in a new
+  // RenderFrameHost. Undo the policy change first, as the browsing context
+  // state may be shared with B.
+  rfh_b->browsing_context_state()->CommitFramePolicy(original_frame_policy);
+  web_contents()->GetController().GoBack();
+  EXPECT_TRUE(WaitForLoadStop(web_contents()));
+  EXPECT_EQ(url_a, web_contents()->GetLastCommittedURL());
+  EXPECT_NE(rfh_b.get(), current_frame_host());
   EXPECT_FALSE(root->render_manager()->speculative_frame_host());
 }
 

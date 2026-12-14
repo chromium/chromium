@@ -6980,7 +6980,7 @@ void RenderFrameHostImpl::DidCommitProvisionalLoad(
   DidCommitNavigation(nullptr, std::move(params), std::move(interface_params));
 }
 
-void RenderFrameHostImpl::DidCommitPageActivation(
+bool RenderFrameHostImpl::DidCommitPageActivation(
     NavigationRequest* committing_navigation_request,
     mojom::DidCommitProvisionalLoadParamsPtr params) {
   TRACE_EVENT("navigation", "RenderFrameHostImpl::DidCommitPageActivation",
@@ -7044,14 +7044,19 @@ void RenderFrameHostImpl::DidCommitPageActivation(
 #endif
 
   base::WeakPtr<RenderFrameHostImpl> weak_ptr = GetWeakPtr();
-  DidCommitNavigationInternal(
+  bool committed = DidCommitNavigationInternal(
       std::move(owned_request), std::move(params),
       /*same_document_params=*/nullptr,
       /*did_commit_ipc_received_time=*/base::TimeTicks());
   if (!weak_ptr) {
     // This RFH may be deleted after DidCommitNavigationInternal due to a nested
     // message loop. All callers should handle this.
-    return;
+    return false;
+  }
+
+  if (!committed) {
+    // The commit was rejected. The caller discards the page.
+    return false;
   }
 
   // NOTE: Navigation metrics assume that not much work is done between
@@ -7112,6 +7117,7 @@ void RenderFrameHostImpl::DidCommitPageActivation(
   } else if (auto* view = GetView()) {
     view->ActivatedOrEvictedFromBackForwardCache();
   }
+  return true;
 }
 
 void RenderFrameHostImpl::StartLoadingForAsyncNavigationApiCommit() {

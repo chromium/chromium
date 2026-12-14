@@ -8175,13 +8175,23 @@ void NavigationRequest::CommitPageActivation() {
   // For back/forward cache restores, reuse the `params` built (and
   // pre-validated) above: they can't be built again because
   // `TakeLastCommitParams()` hands over the page's saved params.
-  GetRenderFrameHost()->DidCommitPageActivation(
+  const GlobalRenderFrameHostId rfh_id = GetRenderFrameHost()->GetGlobalId();
+  base::WeakPtr<RenderFrameHostManager> rfhm =
+      frame_tree_node_->render_manager()->GetWeakPtr();
+  bool committed = GetRenderFrameHost()->DidCommitPageActivation(
       this, IsPrerenderedPageActivation()
                 ? MakeDidCommitProvisionalLoadParamsForPrerenderActivation()
                 : std::move(params));
 
-  // DO NOT ADD CODE AFTER THIS, as the NavigationRequest might have been
-  // deleted by the previous call.
+  // `this` is deleted now. Only use locals. If the commit-time validation
+  // rejected the commit, the page is still stored as the speculative
+  // RenderFrameHost and nothing else cleans it up. Ask the
+  // RenderFrameHostManager to discard it here, since it owns the speculative
+  // RenderFrameHost, and the RenderFrameHost can't delete itself in the middle
+  // of DidCommitPageActivation().
+  if (!committed && rfhm) {
+    rfhm->DiscardRejectedPageActivation(rfh_id);
+  }
 }
 
 void NavigationRequest::SetExpectedProcess(
