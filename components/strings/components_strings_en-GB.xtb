@@ -121,6 +121,7 @@ This will otherwise be blocked by your privacy settings. This will allow the con
 <translation id="1198412233443148072"><ph name="MEMBER_FIRST_NAME" /> removed tab '<ph name="WEBSITE_TITLE" />'</translation>
 <translation id="1201402288615127009">Next</translation>
 <translation id="1201895884277373915">More from this site</translation>
+<translation id="1203942045716040624">Shared worker: <ph name="SCRIPT_URL" /></translation>
 <translation id="1204184165594298176">{0,plural, =1{File blocked from copying}other{<ph name="FILE_COUNT" /> files blocked from copying}}</translation>
 <translation id="1205344127823614428">You can autofill cards that are saved in Google Wallet.</translation>
 <translation id="1206967143813997005">Bad initial signature</translation>
@@ -407,6 +408,7 @@ This will otherwise be blocked by your privacy settings. This will allow the con
 <translation id="1664389769577564606">Flexo photopolymer</translation>
 <translation id="1667730174533834274">verify that it's you before you change settings</translation>
 <translation id="1668071460721346172">Get an email</translation>
+<translation id="1670070366970670971">PDF subframe: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="1670861525135254448">Save vehicle</translation>
 <translation id="1674504678466460478"><ph name="SOURCE_LANGUAGE" /> to <ph name="TARGET_LANGUAGE" /></translation>
 <translation id="1682696192498422849">Short edge first</translation>
@@ -687,6 +689,7 @@ This will otherwise be blocked by your privacy settings. This will allow the con
 <translation id="2154144347038514978">Auto-start on your device</translation>
 <translation id="2154484045852737596">Edit card</translation>
 <translation id="2155260325161282517">5 in x 7 in</translation>
+<translation id="2156294658807918600">Service Worker: <ph name="SCRIPT_URL" /></translation>
 <translation id="2156467141257470387">You can use saved addresses across Google products. This won't change your existing work address. It'll be saved in your Google Account, <ph name="ACCOUNT" />.</translation>
 <translation id="2157640075051554492">Price tracking notifications</translation>
 <translation id="2161656808144014275">Text</translation>
@@ -703,6 +706,7 @@ This will otherwise be blocked by your privacy settings. This will allow the con
 <translation id="2174875517416416684">Your transaction didn't go through. No funds were withdrawn from your account.</translation>
 <translation id="2175630235841878061">Files over 100MB are not available for download</translation>
 <translation id="217631816678106981">Don't paste</translation>
+<translation id="2177950615300672361">Incognito Tab: <ph name="TAB_NAME" /></translation>
 <translation id="2178665390943006934">Update Chrome button, activate to update Chrome from your Chrome settings</translation>
 <translation id="2178904466768126352">Attackers on the site that you tried visiting might install harmful software that steals or deletes things like your passwords, photos, messages or credit card numbers.</translation>
 <translation id="2179003720612888584"><ph name="SITE_TITLE" /> on <ph name="SITE_DOMAIN_NAME" /></translation>
@@ -770,6 +774,7 @@ This will otherwise be blocked by your privacy settings. This will allow the con
 <translation id="2277949605527755300"><ph name="URL" /> wants to track your hands</translation>
 <translation id="22792995594807632">Review is required before downloading</translation>
 <translation id="2279607542590042584">Passkey • Apple Passwords</translation>
+<translation id="2282146716419988068">GPU Process</translation>
 <translation id="2283340219607151381">Save and fill addresses</translation>
 <translation id="2283447177162560884">'<ph name="PAGE_TITLE" />' deleted</translation>
 <translation id="2283599456633275070">Travel</translation>
@@ -1007,6 +1012,7 @@ This will otherwise be blocked by your privacy settings. This will allow the con
 <translation id="2656194288057285221">Dismiss Chrome tip button, press Enter to dismiss</translation>
 <translation id="2657637947725373811">{0,plural, =1{Transfer confidential file?}other{Transfer confidential files?}}</translation>
 <translation id="2660779039299703961">Event</translation>
+<translation id="2661315027005813059">Back-forward cached page: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="2664887757054927933">{COUNT,plural, =0{None}=1{1 password (for <ph name="DOMAIN_LIST" />)}=2{2 passwords (for <ph name="DOMAIN_LIST" />)}other{# passwords (for <ph name="DOMAIN_LIST" />)}}</translation>
 <translation id="2666092431469916601">Top</translation>
 <translation id="2666117266261740852">Close other tabs or apps</translation>
@@ -1181,6 +1187,7 @@ This will otherwise be blocked by your privacy settings. This will allow the con
 <translation id="2985848978986605722">Use the left or right arrow keys to navigate the source links.</translation>
 <translation id="2986485254770343131">Saving camera files</translation>
 <translation id="2987034854559945715">No matching features</translation>
+<translation id="2988018669686457659">Spare renderer</translation>
 <translation id="2989742184762224133">Dual staple top</translation>
 <translation id="2991174974383378012">Sharing with Websites</translation>
 <translation id="299122504639061328">Manage your default search engine and site search</translation>
@@ -1325,6 +1332,7 @@ To hide pay later options, go to <ph name="BEGIN_LINK" />payment settings<ph nam
 <translation id="3218181027817787318">Relative</translation>
 <translation id="3218388919950135939">Only visit <ph name="BEGIN_LINK" />this unsafe site<ph name="END_LINK" /> if you're sure you understand the risks.</translation>
 <translation id="3219056262712778751">Video is lost due to an unknown error</translation>
+<translation id="3222066309010235055">Prerender: <ph name="PRERENDER_CONTENTS_NAME" /></translation>
 <translation id="3223287115535306850">App launching throbber</translation>
 <translation id="3223425961342298674">Location not allowed</translation>
 <translation id="3225277284238802910"><ph name="FIELD_1" /> or <ph name="FIELD_2" /> is required</translation>
@@ -1599,6 +1607,7 @@ To hide pay later options, go to <ph name="BEGIN_LINK" />payment settings<ph nam
 <translation id="3676592649209844519">Device ID:</translation>
 <translation id="3677008721441257057">Did you mean &lt;a href="#" id="dont-proceed-link"&gt;<ph name="DOMAIN" />&lt;/a&gt;?</translation>
 <translation id="3678029195006412963">Request could not be signed</translation>
+<translation id="3678156199662914018">Extension: <ph name="EXTENSION_NAME" /></translation>
 <translation id="3678529606614285348">Open page in a new incognito window (Ctrl-Shift-N)</translation>
 <translation id="3678914302246317895">Enter <ph name="OTP_LENGTH" />-digit verification code</translation>
 <translation id="3681007416295224113">Certificate information</translation>
@@ -1635,6 +1644,7 @@ To hide pay later options, go to <ph name="BEGIN_LINK" />payment settings<ph nam
 <translation id="372429172604983730">Applications that can cause this error include antivirus, firewall and web-filtering or proxy software.</translation>
 <translation id="3727101516080730231"><ph name="CREATE_GOOGLE_SLIDE_FOCUSED_FRIENDLY_MATCH_TEXT" />: press Tab then Enter to create a new Google presentation in Slides quickly</translation>
 <translation id="3727309136762649052">Namespace</translation>
+<translation id="3727473233247516571">Back-forward cached subframe: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="3727850735097852673">To use Google Password Manager with macOS Keychain, relaunch Chrome and allow Keychain access. Your tabs will reopen after relaunching.</translation>
 <translation id="3728173127485570463">Chrome browser will no longer require your fingerprint to autofill passwords</translation>
 <translation id="3729811201279509483">Manually add tabs</translation>
@@ -2466,6 +2476,7 @@ To hide pay later options, go to <ph name="BEGIN_LINK" />payment settings<ph nam
 <translation id="5089810972385038852">State</translation>
 <translation id="5093232627742069661">Z-fold</translation>
 <translation id="5093417502834168387">Trouble signing in? Try another way</translation>
+<translation id="5093569275467863761">Incognito back-forward cached subframe: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="5094747076828555589">This server could not prove that it is <ph name="DOMAIN" />; its security certificate is not trusted by Chromium. This may be caused by a misconfiguration or an attacker intercepting your connection.</translation>
 <translation id="5096066272198024688">Saving your info…</translation>
 <translation id="5097099694988056070">Device statistics such as CPU/RAM usage</translation>
@@ -2744,6 +2755,7 @@ To hide pay later options, go to <ph name="BEGIN_LINK" />payment settings<ph nam
 <translation id="5541546772353173584">Add Email</translation>
 <translation id="5543452229212526547">Your text and the content and URL of the page that you're writing on will be sent to Google. Your content will not be used by human reviewers to improve AI. Your organisation may change these settings at any time.</translation>
 <translation id="5543722831081909240">180 degrees</translation>
+<translation id="554517701842997186">Renderer</translation>
 <translation id="5546252337258681768">Device unlocked</translation>
 <translation id="5548606607480005320">Safety check</translation>
 <translation id="554868699913876106">Draft an 8-week training schedule for a 5K</translation>
@@ -2764,6 +2776,7 @@ To hide pay later options, go to <ph name="BEGIN_LINK" />payment settings<ph nam
 <translation id="5572434905385510939">22 in x 28 in</translation>
 <translation id="5573090972398558474">Your organisation has blocked this page in Incognito mode.</translation>
 <translation id="5573641252776268565">Edit passport</translation>
+<translation id="5575473780076478375">Incognito Extension: <ph name="EXTENSION_NAME" /></translation>
 <translation id="5580958916614886209">Check your expiry month and try again</translation>
 <translation id="5582453333200265572">Update ID card</translation>
 <translation id="5583442610070676234">More actions for comparison table <ph name="COMPARE_SET_NAME" /></translation>
@@ -3318,6 +3331,7 @@ To hide pay later options, go to <ph name="BEGIN_LINK" />payment settings<ph nam
 <translation id="6506936645890046535">Can ask to access cookies</translation>
 <translation id="6506959208958864820">Envelope</translation>
 <translation id="6507117483253822672">Write with more confidence anywhere on the web</translation>
+<translation id="6508261954199872201">App: <ph name="APP_NAME" /></translation>
 <translation id="6508722015517270189">Restart Chrome</translation>
 <translation id="6513005815064132016">Can ask to track your camera position</translation>
 <translation id="6516242269547757923">Pay in Chrome without using your bank app</translation>
@@ -3783,6 +3797,7 @@ Additional details:
 <translation id="7319430975418800333">A3</translation>
 <translation id="7320336641823683070">Connection help</translation>
 <translation id="7328315434053660512">Open Isolated Window</translation>
+<translation id="7332053360324989309">Dedicated worker: <ph name="SCRIPT_URL" /></translation>
 <translation id="733354035281974745">Device local account override</translation>
 <translation id="7334320624316649418">&amp;Redo reorder</translation>
 <translation id="7335157162773372339">Can ask to use your camera</translation>
@@ -3856,6 +3871,7 @@ Additional details:
 <translation id="742435751935045381">Installed apps and extensions in your work profile</translation>
 <translation id="7425037327577270384">Help me write</translation>
 <translation id="7426745633088095666">Shared tabs</translation>
+<translation id="7427348830195639090">Background Page: <ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7429429656042611765">Executive</translation>
 <translation id="7430649113830485349">Review key actions</translation>
 <translation id="7432774160230062882">Verify it's you so Chromium can fill in your payment info.</translation>
@@ -3980,6 +3996,7 @@ Additional details:
 <translation id="7627785503571172573">Photo (film)</translation>
 <translation id="762844065391966283">One at a time</translation>
 <translation id="7629058630148860366">Work address</translation>
+<translation id="7629827748548208700">Tab: <ph name="TAB_NAME" /></translation>
 <translation id="7631072086707140121">URL must be https.</translation>
 <translation id="7633909222644580952">Performance data and crash reports</translation>
 <translation id="7634963626477752453">Saved to your <ph name="FOLDER_NAME" /> folder</translation>
@@ -4147,6 +4164,7 @@ Additional details:
 <translation id="7892865709991296481">payment settings</translation>
 <translation id="7894280532028510793">If spelling is correct, <ph name="BEGIN_LINK" />try running network Diagnostics<ph name="END_LINK" />.</translation>
 <translation id="7901831439558593470">Envelope 7 x 9 in</translation>
+<translation id="7903925330883316394">Utility: <ph name="UTILITY_TYPE" /></translation>
 <translation id="7905064834449738336">When you use a password, Chromium warns you if it has been published online. When doing this, your passwords and usernames are encrypted, so they can’t be read by anyone, including Google.</translation>
 <translation id="7906177144646315659">{NUM_HOURS,plural, =1{Created 1 hour ago}other{Created {NUM_HOURS} hours ago}}</translation>
 <translation id="7908648876066812348">Turning on virtual card</translation>
@@ -4227,6 +4245,7 @@ Additional details:
 <translation id="8028993641010258682">Size</translation>
 <translation id="8029829038322015001">Red 1</translation>
 <translation id="8032546467100845887">Transparency</translation>
+<translation id="8035059678007243127">Incognito back-forward cached page: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="8035152190676905274">Pen</translation>
 <translation id="803703704549420287">Clear filters</translation>
 <translation id="8037117624646282037">Who has used the device recently</translation>
@@ -4392,6 +4411,7 @@ Additional details:
 <translation id="8312841338723044391">LIVE</translation>
 <translation id="8314036873065514376">Merchant name</translation>
 <translation id="8316555157357957253">Using now</translation>
+<translation id="8318680582681577962">Incognito PDF subframe: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8319414634934645341">Extended Key Usage</translation>
 <translation id="831997045666694187">Evening</translation>
 <translation id="8321448084834652864">You can change your search engine at any time in Chromium's settings.</translation>
@@ -4557,6 +4577,7 @@ Additional details:
 <translation id="8601206103050338563">TLS WWW Client Authentication</translation>
 <translation id="8604103095921958091">Buy now, pay later Terms of Service screen opened at full height.</translation>
 <translation id="8605014984308506350">You are seeing this warning because this site does not support HTTPS and you are in Isolated mode. <ph name="LEARN_MORE" /></translation>
+<translation id="8615618338313291042">Incognito App: <ph name="APP_NAME" /></translation>
 <translation id="8617269623452051934">your device use</translation>
 <translation id="8619130384334725124">Current default</translation>
 <translation id="8620276786115098679">Envelope Kaku 7</translation>
@@ -4697,6 +4718,7 @@ Additional details:
 <translation id="885730110891505394">Sharing with Google</translation>
 <translation id="8858065207712248076">Chrome recommends resetting your <ph name="BEGIN_BOLD" /><ph name="ORG_NAME" /><ph name="END_BOLD" /> password if you reused it on other sites.</translation>
 <translation id="885906927438988819">If spelling is correct, <ph name="BEGIN_LINK" />try running windows network Diagnostics<ph name="END_LINK" />.</translation>
+<translation id="8859174528519900719">Subframe: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8861482055962701239">Couldn't save this info to your Google Wallet. It's been saved to Chrome on this device instead. Chrome will offer to save it to Wallet next time you use it.</translation>
 <translation id="8863218129525348270">To pay faster next time, save your card to your device</translation>
 <translation id="8866481888320382733">Error parsing policy settings</translation>
@@ -4730,6 +4752,7 @@ Additional details:
 <translation id="8910898109640902752">8 x 10 in</translation>
 <translation id="8912362522468806198">Google Account</translation>
 <translation id="8914504000324227558">Relaunch Chrome</translation>
+<translation id="8916476537757519021">Incognito Subframe: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8918062451146297192">CVC for virtual card</translation>
 <translation id="8919895429178014996">Hide all items</translation>
 <translation id="8919989290032064330">Verify that it's you to autofill payment methods?</translation>

@@ -12,7 +12,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/task_manager/providers/web_contents/renderer_task.h"
 #include "chrome/browser/ui/url_identity.h"
-#include "chrome/grit/generated_resources.h"
+#include "components/strings/grit/components_strings.h"
 #include "components/task_manager/task.h"
 #include "components/webapps/isolated_web_apps/scheme.h"
 #include "content/public/browser/web_contents.h"

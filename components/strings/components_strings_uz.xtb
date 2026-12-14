@@ -121,6 +121,7 @@ Aks holda bu maxfiylik sozlamalaringiz tomonidan bloklanadi. Bunda siz ochgan sa
 <translation id="1198412233443148072"><ph name="MEMBER_FIRST_NAME" /> “<ph name="WEBSITE_TITLE" />” nomli varaqni olib tashladi</translation>
 <translation id="1201402288615127009">Keyingisi</translation>
 <translation id="1201895884277373915">Bu sayt bo‘yicha boshqa yozuvlar</translation>
+<translation id="1203942045716040624">Shared Worker: <ph name="SCRIPT_URL" /></translation>
 <translation id="1204184165594298176">{0,plural, =1{Faylni nusxalash taqiqlangan}other{<ph name="FILE_COUNT" /> ta faylni nusxalash taqiqlangan}}</translation>
 <translation id="1205344127823614428">Google Walletda saqlangan kartalarni avtomatik kiritish mumkin.</translation>
 <translation id="1206967143813997005">Boshlang‘ich imzo tasdiqlanmadi</translation>
@@ -406,6 +407,7 @@ Aks holda bu maxfiylik sozlamalaringiz tomonidan bloklanadi. Bunda siz ochgan sa
 <translation id="1664389769577564606">Flekso bosib chiqarish uchun fotopolimer</translation>
 <translation id="1667730174533834274">soʻzlamalarni oʻzgartirish uchun shaxsingizni tasdiqlash</translation>
 <translation id="1668071460721346172">Email orqali</translation>
+<translation id="1670070366970670971">PDF quyi freymi: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="1670861525135254448">Transportni saqlash</translation>
 <translation id="1674504678466460478"><ph name="SOURCE_LANGUAGE" /> – <ph name="TARGET_LANGUAGE" /></translation>
 <translation id="1682696192498422849">Avval eniga</translation>
@@ -686,6 +688,7 @@ Aks holda bu maxfiylik sozlamalaringiz tomonidan bloklanadi. Bunda siz ochgan sa
 <translation id="2154144347038514978">Qurilmada avtomatik ishga tushirish</translation>
 <translation id="2154484045852737596">Karta ma’lumotlarini tahrirlash</translation>
 <translation id="2155260325161282517">5 x 7 in</translation>
+<translation id="2156294658807918600">Service Worker: <ph name="SCRIPT_URL" /></translation>
 <translation id="2156467141257470387">Saqlangan manzillardan Google xizmatlarida foydalanish mumkin. Bunda mavjud ish manzilingiz oʻzgarmaydi. Bu axborot Google hisobingizda (<ph name="ACCOUNT" />) saqlanadi.</translation>
 <translation id="2157640075051554492">Narxlarni kuzatish bildirishnomalari</translation>
 <translation id="2161656808144014275">Matn</translation>
@@ -702,6 +705,7 @@ Aks holda bu maxfiylik sozlamalaringiz tomonidan bloklanadi. Bunda siz ochgan sa
 <translation id="2174875517416416684">Tranzaksiya amalga oshmadi. Hisobingizdan hech qanday summa yechilmadi.</translation>
 <translation id="2175630235841878061">100MB dan katta fayllar yuklab olinmaydi</translation>
 <translation id="217631816678106981">Joylanmasin</translation>
+<translation id="2177950615300672361">Inkognito tab: <ph name="TAB_NAME" /></translation>
 <translation id="2178665390943006934">Chromeni yangilash tugmasi, Chrome sozlamalari orqali Chromeni yangilash uchun faollashtiring</translation>
 <translation id="2178904466768126352">Siz ochayotgan saytda firibgarlar sizni aldab, suratlaringiz, xabarlaringiz yoki kredit karta raqamlaringizni oʻgʻirlashi yoki oʻchirishi mumkin zararli dasurni oʻrnatishi mumkin.</translation>
 <translation id="2179003720612888584"><ph name="SITE_TITLE" />, <ph name="SITE_DOMAIN_NAME" /></translation>
@@ -769,6 +773,7 @@ Aks holda bu maxfiylik sozlamalaringiz tomonidan bloklanadi. Bunda siz ochgan sa
 <translation id="2277949605527755300"><ph name="URL" /> qoʻllaringiz holatini kuzatmoqchi</translation>
 <translation id="22792995594807632">Yuklab olishdan oldin tekshirilishi lozim</translation>
 <translation id="2279607542590042584">Kirish kaliti • Apple Passwords</translation>
+<translation id="2282146716419988068">GPU jarayoni</translation>
 <translation id="2283340219607151381">Manzillarni saqlash va avtomatik kiritish</translation>
 <translation id="2283447177162560884"><ph name="PAGE_TITLE" /> oʻchirib tashlandi</translation>
 <translation id="2283599456633275070">Sayohat</translation>
@@ -1007,6 +1012,7 @@ Aks holda bu maxfiylik sozlamalaringiz tomonidan bloklanadi. Bunda siz ochgan sa
 <translation id="2656194288057285221">Chrome maslahatini yopish tugmasi, yopish uchun Enter tugmasini bosing</translation>
 <translation id="2657637947725373811">{0,plural, =1{Maxfiy fayl uzatilsinmi?}other{Maxfiy fayllar uzatilsinmi?}}</translation>
 <translation id="2660779039299703961">Hodisa</translation>
+<translation id="2661315027005813059">orqaga qaytarilgan kesh sahifasi: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="2664887757054927933">{COUNT,plural, =0{Hech qanday}=1{1 ta parol (<ph name="DOMAIN_LIST" /> uchun)}=2{2 ta parol (<ph name="DOMAIN_LIST" /> uchun)}other{# ta parol (<ph name="DOMAIN_LIST" /> uchun)}}</translation>
 <translation id="2666092431469916601">Tepaga</translation>
 <translation id="2666117266261740852">Boshqa varaq va ilovalarni yoping</translation>
@@ -1183,6 +1189,7 @@ Aks holda bu maxfiylik sozlamalaringiz tomonidan bloklanadi. Bunda siz ochgan sa
 <translation id="2985848978986605722">Manba havolalarini kezish uchun chap yoki oʻng strelka tugmalaridan foydalaning.</translation>
 <translation id="2986485254770343131">Kamera fayllari saqlanmoqda</translation>
 <translation id="2987034854559945715">Mos funksiya topilmadi</translation>
+<translation id="2988018669686457659">Taqsimlab renderlash vositasi</translation>
 <translation id="2989742184762224133">Yuqoridan 2 ta teshik ochish</translation>
 <translation id="2991174974383378012">Veb-saytlarga ulashish</translation>
 <translation id="299122504639061328">Birlamchi qidiruv tizimi va qidiruv saytini boshqarish</translation>
@@ -1325,6 +1332,7 @@ Keyinroq toʻlash usullarini berkitish uchun <ph name="BEGIN_LINK" />toʻlov soz
 <translation id="3218181027817787318">Aloqador</translation>
 <translation id="3218388919950135939">Faqatgina yetkazilishi mumkin zararlarni tushunsangiz, <ph name="BEGIN_LINK" />ushbu xavfli saytga<ph name="END_LINK" /> kirishingiz mumkin.</translation>
 <translation id="3219056262712778751">Video notanish xato sababli yuklanmadi</translation>
+<translation id="3222066309010235055">Oldindan ishlov berish: <ph name="PRERENDER_CONTENTS_NAME" /></translation>
 <translation id="3223287115535306850">Ilova yuklanishi belgisi</translation>
 <translation id="3223425961342298674">Joylashuv axborotiga kirishga ruxsat berilmagan</translation>
 <translation id="3225277284238802910"><ph name="FIELD_1" /> yoki <ph name="FIELD_2" /> kiritilishi shart</translation>
@@ -1597,6 +1605,7 @@ Keyinroq toʻlash usullarini berkitish uchun <ph name="BEGIN_LINK" />toʻlov soz
 <translation id="3676592649209844519">Qurilma identifikatori:</translation>
 <translation id="3677008721441257057">&lt;a href="#" id="dont-proceed-link"&gt;<ph name="DOMAIN" />&lt;/a&gt; saytini nazarda tutdingizmi?</translation>
 <translation id="3678029195006412963">So‘rovni imzolab bo‘lmadi</translation>
+<translation id="3678156199662914018">Kengaytma: <ph name="EXTENSION_NAME" /></translation>
 <translation id="3678529606614285348">Sahifani yangi inkognito oynada ochish (Ctrl-Shift-N)</translation>
 <translation id="3678914302246317895"><ph name="OTP_LENGTH" /> xonali tasdiqlash kodini kiriting</translation>
 <translation id="3681007416295224113">Sertifikat haqida ma’lumot</translation>
@@ -1633,6 +1642,7 @@ Keyinroq toʻlash usullarini berkitish uchun <ph name="BEGIN_LINK" />toʻlov soz
 <translation id="372429172604983730">Bu xatoga odatda antivirus, himoya devori, internet filterlari yoki proksi-server dasturlari sabab bo‘ladi.</translation>
 <translation id="3727101516080730231"><ph name="CREATE_GOOGLE_SLIDE_FOCUSED_FRIENDLY_MATCH_TEXT" />, yangi Google taqdimotini tez yaratish uchun avval Tab, keyin Enter tugmasini bosing</translation>
 <translation id="3727309136762649052">Nom maydoni</translation>
+<translation id="3727473233247516571">Orqaga qaytarilgan kesh subfreymi: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="3727850735097852673">MacOS Keychain bilan Google Parol menejeridan foydalanish uchun Chrome brauzerini qayta ishga tushiring va Keychainʼdan foydalanish ruxsatini bering. Qayta ishga tushirilgandan keyin varaqlar qayta ochiladi.</translation>
 <translation id="3728173127485570463">Chrome endi parollarni avtomatik kiritishda barmoq izingizni talab qilmaydi</translation>
 <translation id="3729811201279509483">Varaqlarni mustaqil kiritish</translation>
@@ -2464,6 +2474,7 @@ Keyinroq toʻlash usullarini berkitish uchun <ph name="BEGIN_LINK" />toʻlov soz
 <translation id="5089810972385038852">Shtat</translation>
 <translation id="5093232627742069661">Z shaklida taxlash</translation>
 <translation id="5093417502834168387">Kirishda muammo yuz berdimi? Boshqa usulni sinang</translation>
+<translation id="5093569275467863761">Inkognito rejimida orqaga qaytarilgan kesh subfreymi: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="5094747076828555589">Bu <ph name="DOMAIN" /> serveri ekanligini tasdiqlab bo‘lmadi. Uning havfsizlik sertifikati Chromium‘ga ishonchli tuyulmayapti. Server noto‘g‘ri sozlangan yoki kimdir ma’lumotlaringizni o‘g‘rilashga urinayotgan bo‘lishi mumkin.</translation>
 <translation id="5096066272198024688">Axborotingiz saqlanmoqda...</translation>
 <translation id="5097099694988056070">Protsessor yoki operativ xotiradan foydalanish (CPU/RAM) statistikasi</translation>
@@ -2742,6 +2753,7 @@ Keyinroq toʻlash usullarini berkitish uchun <ph name="BEGIN_LINK" />toʻlov soz
 <translation id="5541546772353173584">Email manzilini qo‘shing</translation>
 <translation id="5543452229212526547">Matningiz va siz yozayotgan sahifaning kontenti va URL manzili Googlega yuboriladi. AI sifatini yaxshilashda odam muharrirlar kontentingizdan foydalanmaydi. Tashkilotingiz bu sozlamalarni istalgan vaqt oʻzgartirishi mumkin.</translation>
 <translation id="5543722831081909240">180 dajara</translation>
+<translation id="554517701842997186">Renderlash vositasi</translation>
 <translation id="5546252337258681768">Qurilma qulfdan chiqarildi</translation>
 <translation id="5548606607480005320">Xavfsizlik tekshiruvi</translation>
 <translation id="554868699913876106">5k masofaga yugurish uchun 8 haftalik mashgʻulot rejasini tuzib ber</translation>
@@ -2762,6 +2774,7 @@ Keyinroq toʻlash usullarini berkitish uchun <ph name="BEGIN_LINK" />toʻlov soz
 <translation id="5572434905385510939">22 x 28 in</translation>
 <translation id="5573090972398558474">Tashkilotingiz bu sahifani Inkognito rejimida bloklagan.</translation>
 <translation id="5573641252776268565">Pasportni tahrirlash</translation>
+<translation id="5575473780076478375">Inkognito rejimidagi kengaytma: <ph name="EXTENSION_NAME" /></translation>
 <translation id="5580958916614886209">Kartangiz muddatining tugash oyini tekshiring va yana urinib ko‘ring.</translation>
 <translation id="5582453333200265572">ID kartani yangilash</translation>
 <translation id="5583442610070676234"><ph name="COMPARE_SET_NAME" /> taqqoslash jadvali uchun boshqa amallar</translation>
@@ -3315,6 +3328,7 @@ Keyinroq toʻlash usullarini berkitish uchun <ph name="BEGIN_LINK" />toʻlov soz
 <translation id="6506936645890046535">Cookie fayllarga ruxsat soʻrashi mumkin</translation>
 <translation id="6506959208958864820">Konvert</translation>
 <translation id="6507117483253822672">Har qanday veb-saytda ishonchli matnlar yarating</translation>
+<translation id="6508261954199872201">Ilova: <ph name="APP_NAME" /></translation>
 <translation id="6508722015517270189">Chrome’ni qaytadan ishga tushiring</translation>
 <translation id="6513005815064132016">Kamerangiz joylashuvini kuzatish uchun ruxsat soʻrashi mumkin</translation>
 <translation id="6516242269547757923">Chromeda bank ilovasingiz orqali toʻlash</translation>
@@ -3779,6 +3793,7 @@ Batafsil axborot:
 <translation id="7319430975418800333">A3</translation>
 <translation id="7320336641823683070">Internetga ulanish yuzasidan yordam</translation>
 <translation id="7328315434053660512">Izolyatsiyalangan oynada ochish</translation>
+<translation id="7332053360324989309">Dedicated Worker: <ph name="SCRIPT_URL" /></translation>
 <translation id="733354035281974745">Qurilmadagi mahalliy hisob qayta tayinlanishi</translation>
 <translation id="7334320624316649418">&amp;Qayta tartiblashni qayta bajarish</translation>
 <translation id="7335157162773372339">Kameradan foydalanish uchun ruxsat soʻrashi mumkin</translation>
@@ -3852,6 +3867,7 @@ Batafsil axborot:
 <translation id="742435751935045381">Ish profilingizda oʻrnatilgan ilova va kengaytmalar</translation>
 <translation id="7425037327577270384">Yozishda yordam ber</translation>
 <translation id="7426745633088095666">Umumiy varaqlar</translation>
+<translation id="7427348830195639090">Orqa fon sahifasi: <ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7429429656042611765">Ijrochi</translation>
 <translation id="7430649113830485349">Asosiy amallarni tekshirish</translation>
 <translation id="7432774160230062882">Chromium toʻlov axborotini kiritishi uchun shaxsingizni tasdiqlang.</translation>
@@ -3976,6 +3992,7 @@ Batafsil axborot:
 <translation id="7627785503571172573">Fotoqogʻoz (plyonka)</translation>
 <translation id="762844065391966283">Bir obyektdan</translation>
 <translation id="7629058630148860366">Ishxona manzili</translation>
+<translation id="7629827748548208700">Ichki oyna: <ph name="TAB_NAME" /></translation>
 <translation id="7631072086707140121">URL https bilan boshlanishi lozim.</translation>
 <translation id="7633909222644580952">Foydalanish statistikasi va ishdan chiqishlar hisoboti</translation>
 <translation id="7634963626477752453"><ph name="FOLDER_NAME" /> jildiga saqlandi</translation>
@@ -4143,6 +4160,7 @@ Batafsil axborot:
 <translation id="7892865709991296481">toʻlov sozlamalari</translation>
 <translation id="7894280532028510793">Xatosiz kiritilgan boʻlsa, <ph name="BEGIN_LINK" />Tarmoq diagnostikasini<ph name="END_LINK" /> ishga tushiring.</translation>
 <translation id="7901831439558593470">Envelope 7 x 9 in</translation>
+<translation id="7903925330883316394">Vosita: <ph name="UTILITY_TYPE" /></translation>
 <translation id="7905064834449738336">Paroldan foydalansangiz, u internetga chiqib ketgan boʻlsa, Chromium sizni ogohlantiradi. Bunda parolingiz va foydalanuvchi nomingiz shifrlanadi, hatto Google xodimlariga ham koʻrinmaydi.</translation>
 <translation id="7906177144646315659">{NUM_HOURS,plural, =1{1 soat oldin yaratilgan}other{{NUM_HOURS} soat oldin yaratilgan}}</translation>
 <translation id="7908648876066812348">Virtual karta yoqilmoqda</translation>
@@ -4223,6 +4241,7 @@ Batafsil axborot:
 <translation id="8028993641010258682">Hajm</translation>
 <translation id="8029829038322015001">Qizil 1</translation>
 <translation id="8032546467100845887">Shaffoflik</translation>
+<translation id="8035059678007243127">Inkognito rejimida orqaga qaytarilgan kesh sahifasi: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="8035152190676905274">Pero</translation>
 <translation id="803703704549420287">Filtrlarni tozalash</translation>
 <translation id="8037117624646282037">Oxirgi marta ishlatgan foydalanuvchi</translation>
@@ -4388,6 +4407,7 @@ Batafsil axborot:
 <translation id="8312841338723044391">JONLI</translation>
 <translation id="8314036873065514376">Sotuvchi nomi</translation>
 <translation id="8316555157357957253">Hozir foydalanilmoqda</translation>
+<translation id="8318680582681577962">Inkognito PDF quyi freymi: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8319414634934645341">Kalitdan keng miqyosda foydalanish</translation>
 <translation id="831997045666694187">Kechqurun</translation>
 <translation id="8321448084834652864">Qidiruv vositasini istalgan vaqt Chromium sozlamalari orqali almashtirishingiz mumkin.</translation>
@@ -4553,6 +4573,7 @@ Batafsil axborot:
 <translation id="8601206103050338563">TLS WWW mijoz haqiqiylik tekshiruvi</translation>
 <translation id="8604103095921958091">Hozir olib, keyin toʻlash xizmat shartlari ekrani toʻliq hajmda ochildi.</translation>
 <translation id="8605014984308506350">Bu sayt HTTPS protokolda ishlamasligi va izolyatsiyalangan rejimda ochilgani uchun bu ogohlantiruv chiqarildi. <ph name="LEARN_MORE" /></translation>
+<translation id="8615618338313291042">Inkognito rejimidagi Ilova: <ph name="APP_NAME" /></translation>
 <translation id="8617269623452051934">qurilmadan foydalanish</translation>
 <translation id="8619130384334725124">Hozirda asosiy ilova</translation>
 <translation id="8620276786115098679">Envelope Kaku 7</translation>
@@ -4693,6 +4714,7 @@ Batafsil axborot:
 <translation id="885730110891505394">Google bilan baham ko‘rish</translation>
 <translation id="8858065207712248076">Parolingizni <ph name="BEGIN_BOLD" /><ph name="ORG_NAME" /><ph name="END_BOLD" /> domenidan tashqaridagi saytda kiritgan bo‘lsangiz, uni zudlik bilan almashtirishingizni tavsiya etamiz.</translation>
 <translation id="885906927438988819">Xatosiz kiritilgan boʻlsa, <ph name="BEGIN_LINK" />Windows Tarmoq diagnostikasini<ph name="END_LINK" /> ishga tushiring.</translation>
+<translation id="8859174528519900719">Subramka: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8861482055962701239">Bu axborotni Google Walletga saqlash imkonsiz. Ammo bu qurilmadagi Chrome xotirasiga saqlandi. Keyingi safar ishlatganingizda Chrome uni Walletga saqlashni taklif qiladi.</translation>
 <translation id="8863218129525348270">Keyingi safar tezroq toʻlash uchun kartangizni qurilmangizga saqlang</translation>
 <translation id="8866481888320382733">Siyosat sozlamalarini tahlil qilib bo‘lmadi</translation>
@@ -4726,6 +4748,7 @@ Batafsil axborot:
 <translation id="8910898109640902752">8 x 10 duym</translation>
 <translation id="8912362522468806198">Google hisobi</translation>
 <translation id="8914504000324227558">Chrome’ni qayta ishga tushiring</translation>
+<translation id="8916476537757519021">Inkognito rejimidagi quyi freym: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8918062451146297192">Virtual karta CVC kodi</translation>
 <translation id="8919895429178014996">Barchasini berkitish</translation>
 <translation id="8919989290032064330">Toʻlov usullarini avtomatik kiritish uchun shaxsingiz tasdiqlansinmi?</translation>

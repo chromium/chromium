@@ -140,6 +140,7 @@ components/supervised_user_strings.grdp
 components/sync_ui_strings.grdp
 components/tab_groups_strings.grdp
 components/tab_resume_strings.grdp
+components/task_manager_strings.grdp
 components/translate_strings.grdp
 components/undo_strings.grdp
 components/user_data_importer_strings.grdp

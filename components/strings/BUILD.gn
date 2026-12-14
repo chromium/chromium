@@ -83,6 +83,7 @@ grit_strings("components_strings") {
     "../sync_ui_strings.grdp",
     "../tab_groups_strings.grdp",
     "../tab_resume_strings.grdp",
+    "../task_manager_strings.grdp",
     "../translate_strings.grdp",
     "../undo_strings.grdp",
     "../user_data_importer_strings.grdp",

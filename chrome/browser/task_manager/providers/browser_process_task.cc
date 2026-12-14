@@ -6,8 +6,8 @@
 
 #include "base/byte_size.h"
 #include "base/numerics/safe_conversions.h"
-#include "chrome/grit/generated_resources.h"
 #include "chrome/grit/theme_resources.h"
+#include "components/strings/grit/components_strings.h"
 #include "components/task_manager/task_manager_observer.h"
 #include "sql/sql_memory_dump_provider.h"
 #include "ui/base/l10n/l10n_util.h"

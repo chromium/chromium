@@ -121,6 +121,7 @@
 <translation id="1198412233443148072"><ph name="MEMBER_FIRST_NAME" /> "<ph name="WEBSITE_TITLE" />" қойындысын өшірді.</translation>
 <translation id="1201402288615127009">Келесі</translation>
 <translation id="1201895884277373915">Бұл сайттан толығырақ</translation>
+<translation id="1203942045716040624">Shared Worker: <ph name="SCRIPT_URL" /></translation>
 <translation id="1204184165594298176">{0,plural, =1{Файлды көшіруге блок қойылған}other{<ph name="FILE_COUNT" /> файлды көшіруге блок қойылған}}</translation>
 <translation id="1205344127823614428">Google Wallet-ке сақталған карталарды автоматты түрде толтыруға болады.</translation>
 <translation id="1206967143813997005">Бастапқы қолтаңба дұрыс емес</translation>
@@ -407,6 +408,7 @@
 <translation id="1664389769577564606">Флексографиялық фотополимер</translation>
 <translation id="1667730174533834274">параметрлерді өзгертпей тұрып, жеке басыңызды растағысы келеді.</translation>
 <translation id="1668071460721346172">Электрондық хат алу</translation>
+<translation id="1670070366970670971">PDF қосалқы кадры: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="1670861525135254448">Көлік құралы деректерін сақтаңыз</translation>
 <translation id="1674504678466460478"><ph name="SOURCE_LANGUAGE" /> тілінен <ph name="TARGET_LANGUAGE" /> тіліне</translation>
 <translation id="1682696192498422849">Алдымен қысқа беті</translation>
@@ -687,6 +689,7 @@
 <translation id="2154144347038514978">Құрылғыңызда автоматты іске қосу</translation>
 <translation id="2154484045852737596">Карта мәліметін өңдеу</translation>
 <translation id="2155260325161282517">5 x 7 дюйм</translation>
+<translation id="2156294658807918600">Service Worker: <ph name="SCRIPT_URL" /></translation>
 <translation id="2156467141257470387">Google өнімдерінде сақталған мекенжайларды пайдалана аласыз. Бұрыннан бар жұмыс мекенжайы өзгермейді. Ол Google аккаунтыңызға (<ph name="ACCOUNT" />) сақталады.</translation>
 <translation id="2157640075051554492">Бағаны қадағалау хабарландырулары</translation>
 <translation id="2161656808144014275">Мәтін</translation>
@@ -703,6 +706,7 @@
 <translation id="2174875517416416684">Транзакцияңыз өтпеді. Шотыңыздан қаражат алынбады.</translation>
 <translation id="2175630235841878061">100 МБ-тан үлкен файлдарды жүктеп алу мүмкін емес</translation>
 <translation id="217631816678106981">Қоймау</translation>
+<translation id="2177950615300672361">Инкогнито қойындысы: <ph name="TAB_NAME" /></translation>
 <translation id="2178665390943006934">"Chrome-ды жаңарту" түймесі, Chrome параметрлерінен Chrome-ды жаңарту үшін белсендіріңіз</translation>
 <translation id="2178904466768126352">Сіз кіргіңіз келген сайттағы шабуылдаушылар құпия сөздер, фотосуреттер, хабарлар немесе несиелік карта нөмірлері сияқты нәрселерді ұрлайтын не жоятын зиянды бағдарламалық құралды орнатуы мүмкін.</translation>
 <translation id="2179003720612888584"><ph name="SITE_TITLE" /> (<ph name="SITE_DOMAIN_NAME" />)</translation>
@@ -770,6 +774,7 @@
 <translation id="2277949605527755300"><ph name="URL" /> қолыңызды бақылауға рұқсат сұрайды</translation>
 <translation id="22792995594807632">Жүктеп алу алдында қарап шығу қажет</translation>
 <translation id="2279607542590042584">Кіру кілті • Apple Passwords</translation>
+<translation id="2282146716419988068">GPU процесі</translation>
 <translation id="2283340219607151381">Мекенжайларды сақтау және толтыру</translation>
 <translation id="2283447177162560884">"<ph name="PAGE_TITLE" />" жойылды</translation>
 <translation id="2283599456633275070">Саяхат</translation>
@@ -1008,6 +1013,7 @@
 <translation id="2656194288057285221">Chrome кеңесін жабу түймесі. Жабу үшін Enter пернесін басыңыз.</translation>
 <translation id="2657637947725373811">{0,plural, =1{Құпия файлды тасымалдау керек пе?}other{Құпия файлдарды тасымалдау керек пе?}}</translation>
 <translation id="2660779039299703961">Оқиға</translation>
+<translation id="2661315027005813059">Алға-артқа өту кэшінде сақталған бет: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="2664887757054927933">{COUNT,plural, =0{Жоқ}=1{1 құпия сөз (<ph name="DOMAIN_LIST" />)}=2{2 құпия сөз (<ph name="DOMAIN_LIST" />)}other{# құпия сөз (<ph name="DOMAIN_LIST" />)}}</translation>
 <translation id="2666092431469916601">Жоғары</translation>
 <translation id="2666117266261740852">Басқа қойындыларды не қолданбаларды жабу</translation>
@@ -1184,6 +1190,7 @@
 <translation id="2985848978986605722">Дереккөз сілтемелеріне өту үшін сол немесе оң бағыт пернелерін пайдаланыңыз.</translation>
 <translation id="2986485254770343131">Камера файлдары сақталып жатыр</translation>
 <translation id="2987034854559945715">Сәйкес келетін функциялар жоқ.</translation>
+<translation id="2988018669686457659">Қосалқы рендеринг құралы</translation>
 <translation id="2989742184762224133">Жоғарғы жағын екі рет қапсыру</translation>
 <translation id="2991174974383378012">Веб-сайттармен бөлісу</translation>
 <translation id="299122504639061328">Әдепкі іздеу жүйесін және сайттан іздеуді басқару</translation>
@@ -1327,6 +1334,7 @@
 <translation id="3218181027817787318">Ұқсас</translation>
 <translation id="3218388919950135939">Қауіптерді түсінетініңізге сенімді болсаңыз ғана <ph name="BEGIN_LINK" />осы қауіпті сайтқа<ph name="END_LINK" /> кіріңіз.</translation>
 <translation id="3219056262712778751">Бейне белгісіз қатеге байланысты жоғалып кетті.</translation>
+<translation id="3222066309010235055">Алдын ала кескіндеу: <ph name="PRERENDER_CONTENTS_NAME" /></translation>
 <translation id="3223287115535306850">Қолданбаны іске қосу белгішесі</translation>
 <translation id="3223425961342298674">Локацияға рұқсат берілмеді.</translation>
 <translation id="3225277284238802910"><ph name="FIELD_1" /> немесе <ph name="FIELD_2" /> өрісін толтыру қажет.</translation>
@@ -1601,6 +1609,7 @@
 <translation id="3676592649209844519">Құрылғы идентификаторы:</translation>
 <translation id="3677008721441257057">&lt;a href="#" id="dont-proceed-link"&gt;<ph name="DOMAIN" />&lt;/a&gt; деп жазғыңыз келіп пе еді?</translation>
 <translation id="3678029195006412963">Сұрауға қол қойылмады</translation>
+<translation id="3678156199662914018">Кеңейтім: <ph name="EXTENSION_NAME" /></translation>
 <translation id="3678529606614285348">Бетті жаңа инкогнито терезесінде ашу (Ctrl-Shift-N)</translation>
 <translation id="3678914302246317895"><ph name="OTP_LENGTH" /> цифрлы растау кодын енгізіңіз</translation>
 <translation id="3681007416295224113">Сертификат ақпараты</translation>
@@ -1637,6 +1646,7 @@
 <translation id="372429172604983730">Мұндай қате тудыратын қолданбаларға антивирустар, брандмауэрлер, вебсүзгілер және прокси-сервер бағдарламалық құралдары жатады.</translation>
 <translation id="3727101516080730231"><ph name="CREATE_GOOGLE_SLIDE_FOCUSED_FRIENDLY_MATCH_TEXT" />, Slides-да жаңа Google презентациясын жылдам жасау үшін Tab, содан кейін Enter пернесін басыңыз.</translation>
 <translation id="3727309136762649052">Атау кеңістігі</translation>
+<translation id="3727473233247516571">Алға-артқа өту кэшінде сақталған ішкі жақтау: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="3727850735097852673">Google Password Manager қызметін macOS кілттер тізбегімен бірге пайдалану үшін Chrome-ды қайта іске қосып, кілттер тізбегін пайдалануға рұқсат беріңіз. Қайта іске қосқаннан кейін, қойындылар қайта ашылады.</translation>
 <translation id="3728173127485570463">Chrome браузері құпия сөздерді автоматты түрде толтыру үшін енді саусақ ізін сұрамайды.</translation>
 <translation id="3729811201279509483">Қойындыларды қолмен қосу</translation>
@@ -2468,6 +2478,7 @@
 <translation id="5089810972385038852">Штат</translation>
 <translation id="5093232627742069661">Z тәрізді бүктеу</translation>
 <translation id="5093417502834168387">Аккаунтқа кіру кезінде қиындық туындады ма? Басқа жолмен кіріп көріңіз.</translation>
+<translation id="5093569275467863761">Алға-артқа өту кэшінде сақталған инкогнито ішкі жақтауы: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="5094747076828555589">Бұл сервер өзінің <ph name="DOMAIN" /> екенін дәлелдей алмады; оның қауіпсіздік сертификатына Chromium сенім артпайды. Бұған қате конфигурация немесе қаскүнемнің байланысты тоқтатуы себеп болуы мүмкін.</translation>
 <translation id="5096066272198024688">Ақпаратыңыз сақталып жатыр...</translation>
 <translation id="5097099694988056070">CPU/RAM пайдалануы сияқты құрылғы статистикасы</translation>
@@ -2746,6 +2757,7 @@
 <translation id="5541546772353173584">Электрондық пошта мекенжайын енгізу</translation>
 <translation id="5543452229212526547">Мәтініңіз және сіз жазып отырған беттің контенті мен URL мекенжайы Google-ға жіберіледі. Контентіңізді жасанды интеллектіні жақсарту үшін тексерушілер қолданбайды. Ұйымыңыз бұл параметрлерді кез келген уақытта өзгерте алады.</translation>
 <translation id="5543722831081909240">180 градус</translation>
+<translation id="554517701842997186">Рендеринг құралы</translation>
 <translation id="5546252337258681768">Құрылғы құлпы ашылды</translation>
 <translation id="5548606607480005320">Қауіпсіздік тексерісі</translation>
 <translation id="554868699913876106">5 км қашықтыққа жүгіруге арналған 8 апталық жаттығу кестесінің нобайын жаса</translation>
@@ -2766,6 +2778,7 @@
 <translation id="5572434905385510939">22 x 28 дюйм</translation>
 <translation id="5573090972398558474">Ұйымыңыз бұл бетті инкогнито режимінде блоктап қойды.</translation>
 <translation id="5573641252776268565">Паспортты өзгерту</translation>
+<translation id="5575473780076478375">Инкогнито кеңейтімі: <ph name="EXTENSION_NAME" /></translation>
 <translation id="5580958916614886209">Жарамдылық мерзімі бітетін айды тексеріп, әрекетті қайталаңыз</translation>
 <translation id="5582453333200265572">Жеке куәлік деректерін жаңартыңыз</translation>
 <translation id="5583442610070676234"><ph name="COMPARE_SET_NAME" /> салыстыру кестесіне қатысты басқа әрекеттер</translation>
@@ -3320,6 +3333,7 @@
 <translation id="6506936645890046535">Cookie файлдарын пайдалануға рұқсат сұрай алады.</translation>
 <translation id="6506959208958864820">Конверт</translation>
 <translation id="6507117483253822672">Интернетте жазба қалдыруға сенімділік береді</translation>
+<translation id="6508261954199872201">Қолданба: <ph name="APP_NAME" /></translation>
 <translation id="6508722015517270189">Chrome-ды өшіріп қосу</translation>
 <translation id="6513005815064132016">Камераңыздың орнын қадағалауға рұқсат сұрай алады</translation>
 <translation id="6516242269547757923">Chrome-да банк қолданбасынсыз төлеңіз.</translation>
@@ -3784,6 +3798,7 @@
 <translation id="7319430975418800333">A3</translation>
 <translation id="7320336641823683070">Байланыс анықтамасы</translation>
 <translation id="7328315434053660512">Оқшау терезені ашу</translation>
+<translation id="7332053360324989309">Dedicated Worker: <ph name="SCRIPT_URL" /></translation>
 <translation id="733354035281974745">Құрылғының жергілікті аккаунтын қайта анықтау</translation>
 <translation id="7334320624316649418">&amp;Қайта ретке келтіруді қайталау</translation>
 <translation id="7335157162773372339">Камераңызды қолдануға рұқсат сұрай алады</translation>
@@ -3857,6 +3872,7 @@
 <translation id="742435751935045381">жұмыс профиліндегі орнатылған қолданбалар мен кеңейтімдер;</translation>
 <translation id="7425037327577270384">Жазуға көмектесіңіз</translation>
 <translation id="7426745633088095666">Ортақ қойындылар</translation>
+<translation id="7427348830195639090">Фондық бет: <ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7429429656042611765">Executive</translation>
 <translation id="7430649113830485349">Негізгі әрекеттерді тексеру</translation>
 <translation id="7432774160230062882">Chromium төлем туралы ақпаратыңызды толтыруы үшін, жеке басыңызды растаңыз.</translation>
@@ -3981,6 +3997,7 @@
 <translation id="7627785503571172573">Фотосурет (үлдір)</translation>
 <translation id="762844065391966283">Бір-бірден</translation>
 <translation id="7629058630148860366">Жұмыс мекенжайы</translation>
+<translation id="7629827748548208700">Қойынды: <ph name="TAB_NAME" /></translation>
 <translation id="7631072086707140121">URL мекенжайы https болуы керек.</translation>
 <translation id="7633909222644580952">Жұмыс өнімділігі туралы дерек және жаңылыс туралы есеп</translation>
 <translation id="7634963626477752453"><ph name="FOLDER_NAME" /> қалтасына сақталды.</translation>
@@ -4148,6 +4165,7 @@
 <translation id="7892865709991296481">төлем параметрлері</translation>
 <translation id="7894280532028510793">Дұрыс жазылған болса, <ph name="BEGIN_LINK" />Network Diagnostics құралын іске қосып көріңіз<ph name="END_LINK" />.</translation>
 <translation id="7901831439558593470">178 x 229 мм хатқалта</translation>
+<translation id="7903925330883316394">Утилита: <ph name="UTILITY_TYPE" /></translation>
 <translation id="7905064834449738336">Құпия сөзді пайдаланған кезде, ол онлайн жарияланған болса, Chromium сізге ескертеді. Тексеру кезінде құпия сөздер мен пайдаланушылар аты шифрланады. Сондықтан оларды ешкім, тіпті Google да оқи алмайды.</translation>
 <translation id="7906177144646315659">{NUM_HOURS,plural, =1{1 сағат бұрын жасалды.}other{{NUM_HOURS} сағат бұрын жасалды.}}</translation>
 <translation id="7908648876066812348">Виртуалдық карта қосылып жатыр</translation>
@@ -4228,6 +4246,7 @@
 <translation id="8028993641010258682">Көлемі</translation>
 <translation id="8029829038322015001">Қызыл 1</translation>
 <translation id="8032546467100845887">Ашықтық</translation>
+<translation id="8035059678007243127">Алға-артқа өту кэшінде сақталған инкогнито беті: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="8035152190676905274">Қалам</translation>
 <translation id="803703704549420287">Сүзгілерді тазалау</translation>
 <translation id="8037117624646282037">Құрылғыны жақында пайдаланғандар</translation>
@@ -4393,6 +4412,7 @@
 <translation id="8312841338723044391">ОЙНАТЫЛЫП ЖАТЫР</translation>
 <translation id="8314036873065514376">Сатушының аты</translation>
 <translation id="8316555157357957253">Қазір пайдаланылып жатыр</translation>
+<translation id="8318680582681577962">Инкогнито режиміндегі PDF қосалқы кадры: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8319414634934645341">Кеңейтілген кілтті пайдалану</translation>
 <translation id="831997045666694187">Кеш</translation>
 <translation id="8321448084834652864">Іздеу жүйесін Chromium параметрлерінен кез келген уақытта өзгерте аласыз.</translation>
@@ -4558,6 +4578,7 @@
 <translation id="8601206103050338563">TLS WWW клиент аутентификациясы</translation>
 <translation id="8604103095921958091">Бөліп төлеудің Қызмет көрсету шарттарының экраны толық ашылды.</translation>
 <translation id="8605014984308506350">Бұл сайт HTTPS протоколына қолдау көрсетпейтіндіктен және сіз оқшау режимде болғандығыңыздан, осы ескерту көрсетілді. <ph name="LEARN_MORE" /></translation>
+<translation id="8615618338313291042">Жасырын қолданба: <ph name="APP_NAME" /></translation>
 <translation id="8617269623452051934">құрылғыны пайдалануыңыз</translation>
 <translation id="8619130384334725124">Қазіргі әдепкі жүйе</translation>
 <translation id="8620276786115098679">Kaku 7 хатқалтасы</translation>
@@ -4698,6 +4719,7 @@
 <translation id="885730110891505394">Google-мен бөлісу</translation>
 <translation id="8858065207712248076">Chrome басқа сайттарда пайдаланылған <ph name="BEGIN_BOLD" /><ph name="ORG_NAME" /><ph name="END_BOLD" /> құпия сөзін қайта орнатуды ұсынады.</translation>
 <translation id="885906927438988819">Дұрыс жазылған болса, <ph name="BEGIN_LINK" />Windows Network Diagnostics құралын іске қосып көріңіз<ph name="END_LINK" />.</translation>
+<translation id="8859174528519900719">Ішкі жақтау: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8861482055962701239">Бұл ақпаратты Google Wallet-ке сақтау мүмкін болмады. Ол осы құрылғыдағы Chrome-ға сақталды. Келесі жолы пайдаланған кезде, Chrome оны Wallet-ке сақтауды ұсынады.</translation>
 <translation id="8863218129525348270">Келесіде жылдамырақ төлеу үшін картаңызды құрылғыңызға сақтаңыз.</translation>
 <translation id="8866481888320382733">Қате талдау саясатының параметрлері</translation>
@@ -4731,6 +4753,7 @@
 <translation id="8910898109640902752">8 x 10 дюйм</translation>
 <translation id="8912362522468806198">Google аккаунты</translation>
 <translation id="8914504000324227558">Chrome қолданбасын қайта іске қосу</translation>
+<translation id="8916476537757519021">Инкогнито режиміндегі ішкі жақтау: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8918062451146297192">Виртуалдық картаға арналған CVC</translation>
 <translation id="8919895429178014996">Барлық элементті жасыру</translation>
 <translation id="8919989290032064330">Төлеу әдістерін автоматты түрде толтыру үшін жеке басыңызды растайсыз ба?</translation>

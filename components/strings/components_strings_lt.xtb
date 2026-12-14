@@ -121,6 +121,7 @@ Kitu atveju tai bus užblokuota pagal jūsų privatumo nustatymus. Taip turinys,
 <translation id="1198412233443148072"><ph name="MEMBER_FIRST_NAME" /> pašalino skirtuką „<ph name="WEBSITE_TITLE" />“</translation>
 <translation id="1201402288615127009">Kitas</translation>
 <translation id="1201895884277373915">Daugiau iš šios svetainės</translation>
+<translation id="1203942045716040624">Bendrinamas elementas: <ph name="SCRIPT_URL" /></translation>
 <translation id="1204184165594298176">{0,plural, =1{Failas užblokuotas, kad nebūtų galima kopijuoti}one{<ph name="FILE_COUNT" /> failas užblokuotas, kad nebūtų galima kopijuoti}few{<ph name="FILE_COUNT" /> failai užblokuoti, kad nebūtų galima kopijuoti}many{<ph name="FILE_COUNT" /> failo užblokuota, kad nebūtų galima kopijuoti}other{<ph name="FILE_COUNT" /> failų užblokuota, kad nebūtų galima kopijuoti}}</translation>
 <translation id="1205344127823614428">Galite automatiškai pildyti korteles, išsaugotas „Google Wallet“.</translation>
 <translation id="1206967143813997005">Netinkamas pirminis parašas</translation>
@@ -407,6 +408,7 @@ Kitu atveju tai bus užblokuota pagal jūsų privatumo nustatymus. Taip turinys,
 <translation id="1664389769577564606">Lankstusis fotopolimeras</translation>
 <translation id="1667730174533834274">prieš keisdami nustatymus patvirtinkite savo tapatybę</translation>
 <translation id="1668071460721346172">Gauti el. laišką</translation>
+<translation id="1670070366970670971">PDF antrinis rėmelis: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="1670861525135254448">Išsaugokite transporto priemonę</translation>
 <translation id="1674504678466460478"><ph name="SOURCE_LANGUAGE" /> į <ph name="TARGET_LANGUAGE" /></translation>
 <translation id="1682696192498422849">Pirmiau trumpasis kraštas</translation>
@@ -687,6 +689,7 @@ Kitu atveju tai bus užblokuota pagal jūsų privatumo nustatymus. Taip turinys,
 <translation id="2154144347038514978">Automatinis paleidimas įrenginyje</translation>
 <translation id="2154484045852737596">Kortelės informacijos redagavimas</translation>
 <translation id="2155260325161282517">5 x 7 col.</translation>
+<translation id="2156294658807918600">Pagalbinis „JavaScript“ failas: <ph name="SCRIPT_URL" /></translation>
 <translation id="2156467141257470387">Išsaugotus adresus galite naudoti „Google“ produktuose. Dėl to esamas darbo adresas nepasikeis. Jis bus išsaugotas „Google“ paskyroje (<ph name="ACCOUNT" />).</translation>
 <translation id="2157640075051554492">Kainų stebėjimo pranešimai</translation>
 <translation id="2161656808144014275">Tekstas</translation>
@@ -703,6 +706,7 @@ Kitu atveju tai bus užblokuota pagal jūsų privatumo nustatymus. Taip turinys,
 <translation id="2174875517416416684">Operacija neatlikta. Iš jūsų sąskaitos lėšos neišskaitytos.</translation>
 <translation id="2175630235841878061">Negalima atsisiųsti didesnių nei 100 MB failų</translation>
 <translation id="217631816678106981">Neįklijuoti</translation>
+<translation id="2177950615300672361">Inkognito skirtukas: „<ph name="TAB_NAME" />“</translation>
 <translation id="2178665390943006934">Mygtukas „Atnaujinti „Chrome“; suaktyvinkite, kad atnaujintumėte „Chrome“ skiltyje „Chrome“ nustatymai“</translation>
 <translation id="2178904466768126352">Svetainės, kurioje bandėte apsilankyti, atakos vykdytojai gali įdiegti žalingą programinę įrangą, kuri vagia arba ištrina informaciją, pvz., slaptažodžius, nuotraukas, pranešimus ar kredito kortelių numerius.</translation>
 <translation id="2179003720612888584">„<ph name="SITE_TITLE" />“ <ph name="SITE_DOMAIN_NAME" /></translation>
@@ -770,6 +774,7 @@ Kitu atveju tai bus užblokuota pagal jūsų privatumo nustatymus. Taip turinys,
 <translation id="2277949605527755300"><ph name="URL" /> nori stebėti jūsų rankas</translation>
 <translation id="22792995594807632">Prieš atsisiunčiant reikia peržiūrėti</translation>
 <translation id="2279607542590042584">Prieigos raktas • „Apple“ slaptažodžiai</translation>
+<translation id="2282146716419988068">GPU procesas</translation>
 <translation id="2283340219607151381">Išsaugoti ir užpildyti adresus</translation>
 <translation id="2283447177162560884">„<ph name="PAGE_TITLE" />“ ištrintas</translation>
 <translation id="2283599456633275070">Kelionės</translation>
@@ -1008,6 +1013,7 @@ Kitu atveju tai bus užblokuota pagal jūsų privatumo nustatymus. Taip turinys,
 <translation id="2656194288057285221">„Chrome“ patarimo uždarymo mygtukas, paspauskite „Enter“, kad uždarytumėte</translation>
 <translation id="2657637947725373811">{0,plural, =1{Perkelti konfidencialų failą?}one{Perkelti konfidencialius failus?}few{Perkelti konfidencialius failus?}many{Perkelti konfidencialius failus?}other{Perkelti konfidencialius failus?}}</translation>
 <translation id="2660779039299703961">Įvykis</translation>
+<translation id="2661315027005813059">Ilgalaikis viso puslapio saugojimas talpykloje: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="2664887757054927933">{COUNT,plural, =0{Nėra}=1{1 slaptažodis (skirta <ph name="DOMAIN_LIST" />)}=2{2 slaptažodžiai (skirta <ph name="DOMAIN_LIST" />)}one{# slaptažodis (skirta <ph name="DOMAIN_LIST" />)}few{# slaptažodžiai (skirta <ph name="DOMAIN_LIST" />)}many{# slaptažodžio (skirta <ph name="DOMAIN_LIST" />)}other{# slaptažodžių (skirta <ph name="DOMAIN_LIST" />)}}</translation>
 <translation id="2666092431469916601">Į viršų</translation>
 <translation id="2666117266261740852">Uždarykite kitus skirtukus arba programas</translation>
@@ -1184,6 +1190,7 @@ Kitu atveju tai bus užblokuota pagal jūsų privatumo nustatymus. Taip turinys,
 <translation id="2985848978986605722">Rodyklių kairėn arba dešinėn klavišais naršykite šaltinių nuorodas.</translation>
 <translation id="2986485254770343131">Išsaugomi fotoaparato failai</translation>
 <translation id="2987034854559945715">Nėra jokių atitinkančių funkcijų</translation>
+<translation id="2988018669686457659">Atsarginis pateikėjas</translation>
 <translation id="2989742184762224133">Dvi sankabėlės viršuje</translation>
 <translation id="2991174974383378012">Bendrinimas su svetainėmis</translation>
 <translation id="299122504639061328">Valdykite numatytąjį paieškos variklį ir svetainių paiešką</translation>
@@ -1329,6 +1336,7 @@ Jei norite paslėpti mokėjimo vėliau parinktis, eikite į <ph name="BEGIN_LINK
 <translation id="3218181027817787318">Santykinis</translation>
 <translation id="3218388919950135939">Apsilankykite <ph name="BEGIN_LINK" />šioje nesaugioje svetainėje<ph name="END_LINK" />, tik jei esate tikri, kad suprantate riziką.</translation>
 <translation id="3219056262712778751">Vaizdo įrašas prarastas dėl nežinomos klaidos</translation>
+<translation id="3222066309010235055">Iš anksto pateikti: <ph name="PRERENDER_CONTENTS_NAME" /></translation>
 <translation id="3223287115535306850">Animuota programų paleidimo piktograma</translation>
 <translation id="3223425961342298674">Vietovė neleidžiama</translation>
 <translation id="3225277284238802910">Laukas „<ph name="FIELD_1" />“ arba „<ph name="FIELD_2" />“ yra būtinas</translation>
@@ -1603,6 +1611,7 @@ Jei norite paslėpti mokėjimo vėliau parinktis, eikite į <ph name="BEGIN_LINK
 <translation id="3676592649209844519">Įrenginio ID:</translation>
 <translation id="3677008721441257057">Ar norėjote apsilankyti &lt;a href="#" id="dont-proceed-link"&gt;<ph name="DOMAIN" />&lt;/a&gt;?</translation>
 <translation id="3678029195006412963">Nepavyko pasirašyti užklausos</translation>
+<translation id="3678156199662914018">Plėtinys: <ph name="EXTENSION_NAME" /></translation>
 <translation id="3678529606614285348">Atidarykite puslapį naujame inkognito lange („Ctrl“ – „Shift“ – N)</translation>
 <translation id="3678914302246317895">Įveskite <ph name="OTP_LENGTH" /> skaitm. patvirtinimo kodą</translation>
 <translation id="3681007416295224113">Sertifikato informacija</translation>
@@ -1639,6 +1648,7 @@ Jei norite paslėpti mokėjimo vėliau parinktis, eikite į <ph name="BEGIN_LINK
 <translation id="372429172604983730">Ši klaida galėjo įvykti dėl antivirusinės, užkardos ar žiniatinklio filtravimo programos arba tarpinio serverio programinės įrangos.</translation>
 <translation id="3727101516080730231"><ph name="CREATE_GOOGLE_SLIDE_FOCUSED_FRIENDLY_MATCH_TEXT" />, paspauskite tabuliavimo klavišą, tada – „Enter“, jei norite greitai sukurti naują „Google“ pristatymą Skaidrėse</translation>
 <translation id="3727309136762649052">Pavadinimų sritis</translation>
+<translation id="3727473233247516571">Ilgalaikis viso antrinio rėmelio saugojimas talpykloje: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="3727850735097852673">Jei norite naudoti „Google“ slaptažodžių tvarkyklę su „macOS Keychain“, iš naujo paleiskite „Chrome“ ir leiskite pasiekti „Keychain“. Paleidus iš naujo skirtukai bus atidaryti iš naujo.</translation>
 <translation id="3728173127485570463">„Chrome“ naršyklėje nebebus reikalaujama piršto atspaudo, kad būtų galima automatiškai užpildyti slaptažodžius</translation>
 <translation id="3729811201279509483">Skirtukų pridėjimas neautomatiškai</translation>
@@ -2470,6 +2480,7 @@ Jei norite paslėpti mokėjimo vėliau parinktis, eikite į <ph name="BEGIN_LINK
 <translation id="5089810972385038852">Valstija</translation>
 <translation id="5093232627742069661">Z formos perlenkimas</translation>
 <translation id="5093417502834168387">Nepavyksta prisijungti? Išbandykite kitą metodą</translation>
+<translation id="5093569275467863761">Ilgalaikis viso antrinio inkognito rėmelio saugojimas talpykloje: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="5094747076828555589">Šiam serveriui nepavyko patvirtinti, kad tai yra <ph name="DOMAIN" />; jo saugos sertifikatas nėra patikimas „Chromium“. Taip gali nutikti dėl netinkamos konfigūracijos ar dėl ryšį pertraukusio užgrobėjo.</translation>
 <translation id="5096066272198024688">Informacija išsaugoma...</translation>
 <translation id="5097099694988056070">Įrenginio statistika, pvz., centrinio procesoriaus / laisvosios prieigos atminties naudojimas</translation>
@@ -2748,6 +2759,7 @@ Jei norite paslėpti mokėjimo vėliau parinktis, eikite į <ph name="BEGIN_LINK
 <translation id="5541546772353173584">El. pašto adreso pridėjimas</translation>
 <translation id="5543452229212526547">Puslapio, kuriame rašote, tekstas, turinys ir URL bus siunčiami „Google“. Tikrinantys žmonės jūsų turinio nenaudos DI tobulinti. Organizacija gali bet kada pakeisti šiuos nustatymus.</translation>
 <translation id="5543722831081909240">180 laipsnių</translation>
+<translation id="554517701842997186">Pateikėjas</translation>
 <translation id="5546252337258681768">Įrenginys atrakintas</translation>
 <translation id="5548606607480005320">Saugos patikra</translation>
 <translation id="554868699913876106">Sukurk aštuonių savaičių treniruočių tvarkaraščio juodraštį, pagal kurį galėčiau pasiruošti penkių kilometrų bėgimui</translation>
@@ -2768,6 +2780,7 @@ Jei norite paslėpti mokėjimo vėliau parinktis, eikite į <ph name="BEGIN_LINK
 <translation id="5572434905385510939">22 x 28 col.</translation>
 <translation id="5573090972398558474">Jūsų organizacija užblokavo šį puslapį inkognito režimu.</translation>
 <translation id="5573641252776268565">Paso redagavimas</translation>
+<translation id="5575473780076478375">Inkognito plėtinys: <ph name="EXTENSION_NAME" /></translation>
 <translation id="5580958916614886209">Patikrinkite galiojimo pabaigos mėnesį ir bandykite dar kartą</translation>
 <translation id="5582453333200265572">Atnaujinkite asmens tapatybės kortelę</translation>
 <translation id="5583442610070676234">Daugiau veiksmų, susijusių su lentele „<ph name="COMPARE_SET_NAME" />“</translation>
@@ -3322,6 +3335,7 @@ Jei norite paslėpti mokėjimo vėliau parinktis, eikite į <ph name="BEGIN_LINK
 <translation id="6506936645890046535">Gali būti prašoma pasiekti slapukus</translation>
 <translation id="6506959208958864820">Vokas</translation>
 <translation id="6507117483253822672">Užtikrintai rašykite bet kur žiniatinklyje</translation>
+<translation id="6508261954199872201">Programa: <ph name="APP_NAME" /></translation>
 <translation id="6508722015517270189">Iš naujo paleiskite „Chrome“</translation>
 <translation id="6513005815064132016">Gali būti prašoma stebėti fotoaparato poziciją</translation>
 <translation id="6516242269547757923">Mokėkite naršyklėje „Chrome“ nenaudodami banko programos</translation>
@@ -3787,6 +3801,7 @@ Papildoma išsami informacija:
 <translation id="7319430975418800333">A3</translation>
 <translation id="7320336641823683070">Su ryšiu susijusi pagalba</translation>
 <translation id="7328315434053660512">Atidaryti izoliuotą langą</translation>
+<translation id="7332053360324989309">Skirtasis elementas: <ph name="SCRIPT_URL" /></translation>
 <translation id="733354035281974745">Įrenginio vietos paskyros nepaisymas</translation>
 <translation id="7334320624316649418">&amp;Pertvarkyti dar kartą</translation>
 <translation id="7335157162773372339">Gali būti prašoma naudoti fotoaparatą</translation>
@@ -3860,6 +3875,7 @@ Papildoma išsami informacija:
 <translation id="742435751935045381">Įdiegtos programos ir plėtiniai darbo profilyje</translation>
 <translation id="7425037327577270384">Padėkite man rašyti</translation>
 <translation id="7426745633088095666">Bendrinami skirtukai</translation>
+<translation id="7427348830195639090">Foninis puslapis: <ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7429429656042611765">Executive</translation>
 <translation id="7430649113830485349">Peržiūrėti pagrindinius veiksmus</translation>
 <translation id="7432774160230062882">Patvirtinkite savo tapatybę, kad „Chromium“ galėtų užpildyti jūsų mokėjimo informaciją.</translation>
@@ -3984,6 +4000,7 @@ Papildoma išsami informacija:
 <translation id="7627785503571172573">Fotopopierius (juosta)</translation>
 <translation id="762844065391966283">Po vieną</translation>
 <translation id="7629058630148860366">Darbo adresas</translation>
+<translation id="7629827748548208700">Skirtukas: <ph name="TAB_NAME" /></translation>
 <translation id="7631072086707140121">URL turi būti „https“.</translation>
 <translation id="7633909222644580952">Našumo duomenys ir strigčių ataskaitos</translation>
 <translation id="7634963626477752453">Išsaugota aplanke „<ph name="FOLDER_NAME" />“</translation>
@@ -4151,6 +4168,7 @@ Papildoma išsami informacija:
 <translation id="7892865709991296481">mokėjimo nustatymus</translation>
 <translation id="7894280532028510793">Jei parašyta tinkamai, <ph name="BEGIN_LINK" />pabandykite paleisti tinklo diagnostiką<ph name="END_LINK" />.</translation>
 <translation id="7901831439558593470">7 x 9 col. vokas</translation>
+<translation id="7903925330883316394">Paslaugų programa: <ph name="UTILITY_TYPE" /></translation>
 <translation id="7905064834449738336">Kai naudojate slaptažodį, „Chromium“ įspėja jus, jei jis paskelbtas internete. Tai atliekant, slaptažodžiai ir naudotojų vardai užšifruojami, kad niekas negalėtų jų perskaityti, įskaitant „Google“.</translation>
 <translation id="7906177144646315659">{NUM_HOURS,plural, =1{Sukurta prieš 1 valandą}one{Sukurta prieš {NUM_HOURS} valandą}few{Sukurta prieš {NUM_HOURS} valandas}many{Sukurta prieš {NUM_HOURS} valandos}other{Sukurta prieš {NUM_HOURS} valandų}}</translation>
 <translation id="7908648876066812348">Įjungiama virtuali kortelė</translation>
@@ -4231,6 +4249,7 @@ Papildoma išsami informacija:
 <translation id="8028993641010258682">Dydis</translation>
 <translation id="8029829038322015001">1 raudona</translation>
 <translation id="8032546467100845887">Skaidrumas</translation>
+<translation id="8035059678007243127">Ilgalaikis viso inkognito puslapio saugojimas talpykloje: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="8035152190676905274">Rašiklis</translation>
 <translation id="803703704549420287">Išvalyti filtrus</translation>
 <translation id="8037117624646282037">Kas neseniai naudojo įrenginį</translation>
@@ -4396,6 +4415,7 @@ Papildoma išsami informacija:
 <translation id="8312841338723044391">TIESIOGIAI</translation>
 <translation id="8314036873065514376">Prekybininko pavadinimas</translation>
 <translation id="8316555157357957253">Naudojama dabar</translation>
+<translation id="8318680582681577962">Inkognito PDF antrinis rėmelis: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8319414634934645341">Išplėstinis rakto naudojimas</translation>
 <translation id="831997045666694187">Vakaras</translation>
 <translation id="8321448084834652864">Paieškos variklį galite bet kada pakeisti „Chromium“ nustatymuose.</translation>
@@ -4562,6 +4582,7 @@ Papildoma išsami informacija:
 <translation id="8601206103050338563">TLS WWW kliento tapatybės nustatymas</translation>
 <translation id="8604103095921958091">Funkcijos „Pirkite dabar, mokėkite vėliau“ paslaugų teikimo sąlygų ekranas atidarytas per visą aukštį.</translation>
 <translation id="8605014984308506350">Matote šį įspėjimą, nes ši svetainė nepalaiko HTTPS, o jūs naudojate izoliuotą režimą. <ph name="LEARN_MORE" /></translation>
+<translation id="8615618338313291042">Inkognito programa: <ph name="APP_NAME" /></translation>
 <translation id="8617269623452051934">įrenginio naudojimas</translation>
 <translation id="8619130384334725124">Dabartinis numatytasis</translation>
 <translation id="8620276786115098679">„Kaku 7“ vokas</translation>
@@ -4702,6 +4723,7 @@ Papildoma išsami informacija:
 <translation id="885730110891505394">Bendrinimas su „Google“</translation>
 <translation id="8858065207712248076">„Chrome“ rekomenduoja iš naujo nustatyti <ph name="BEGIN_BOLD" /><ph name="ORG_NAME" /><ph name="END_BOLD" /> slaptažodį, jei naudojate jį kitose svetainėse.</translation>
 <translation id="885906927438988819">Jei parašyta tinkamai, <ph name="BEGIN_LINK" />pabandykite paleisti „Windows“ tinklo diagnostiką<ph name="END_LINK" />.</translation>
+<translation id="8859174528519900719">Antrinis kadras: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8861482055962701239">Nepavyko išsaugoti šios informacijos „Google Wallet“. Vietoje to ji išsaugota naršyklėje „Chrome“ šiame įrenginyje. „Chrome“ pasiūlys išsaugoti ją „Wallet“ kitą kartą, kai ją naudosite.</translation>
 <translation id="8863218129525348270">Kad kitą kartą galėtumėte sparčiau atlikti mokėjimą, išsaugokite kortelę įrenginyje</translation>
 <translation id="8866481888320382733">Analizuojant politikos nustatymus įvyko klaida</translation>
@@ -4735,6 +4757,7 @@ Papildoma išsami informacija:
 <translation id="8910898109640902752">8 x 10 col.</translation>
 <translation id="8912362522468806198">„Google“ paskyra</translation>
 <translation id="8914504000324227558">Iš naujo paleisti „Chrome“</translation>
+<translation id="8916476537757519021">Inkognito antrinis kadras: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8918062451146297192">Virtualios kortelės saugos kodas (CVC)</translation>
 <translation id="8919895429178014996">Slėpti visus elementus</translation>
 <translation id="8919989290032064330">Patvirtinti tapatybę, kad būtų galima automatiškai užpildyti mokėjimo metodus?</translation>

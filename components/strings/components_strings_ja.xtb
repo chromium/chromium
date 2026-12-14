@@ -121,6 +121,7 @@
 <translation id="1198412233443148072"><ph name="MEMBER_FIRST_NAME" /> さんがタブ「<ph name="WEBSITE_TITLE" />」を削除しました</translation>
 <translation id="1201402288615127009">次へ</translation>
 <translation id="1201895884277373915">このサイトからの他の履歴</translation>
+<translation id="1203942045716040624">共有ワーカー: <ph name="SCRIPT_URL" /></translation>
 <translation id="1204184165594298176">{0,plural, =1{ファイルのコピーがブロックされています}other{<ph name="FILE_COUNT" /> 個のファイルのコピーがブロックされています}}</translation>
 <translation id="1205344127823614428">Google ウォレットに保存されているカードの情報を自動入力できます。</translation>
 <translation id="1206967143813997005">最初の署名に問題があります</translation>
@@ -407,6 +408,7 @@
 <translation id="1664389769577564606">フレキソ フォトポリマー</translation>
 <translation id="1667730174533834274">設定を変更する前に本人確認を行う</translation>
 <translation id="1668071460721346172">メールを送信する</translation>
+<translation id="1670070366970670971">PDF サブフレーム: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="1670861525135254448">車両情報を保存</translation>
 <translation id="1674504678466460478"><ph name="SOURCE_LANGUAGE" />から<ph name="TARGET_LANGUAGE" /></translation>
 <translation id="1682696192498422849">短辺から</translation>
@@ -688,6 +690,7 @@
 <translation id="2154144347038514978">デバイスで自動的に開始する</translation>
 <translation id="2154484045852737596">カードを編集</translation>
 <translation id="2155260325161282517">5x7 インチ（2L 判）</translation>
+<translation id="2156294658807918600">Service Worker: <ph name="SCRIPT_URL" /></translation>
 <translation id="2156467141257470387">保存した住所は Google サービス全体で使用できます。既存の職場の住所は変更されません。この住所は Google アカウント（<ph name="ACCOUNT" />）に保存されます。</translation>
 <translation id="2157640075051554492">価格トラッキングの通知</translation>
 <translation id="2161656808144014275">テキスト</translation>
@@ -704,6 +707,7 @@
 <translation id="2174875517416416684">取引が完了しませんでした。口座からの引き落としは行われていません。</translation>
 <translation id="2175630235841878061">100 MB を超えるファイルはダウンロードできません</translation>
 <translation id="217631816678106981">貼り付けない</translation>
+<translation id="2177950615300672361">シークレット タブ: <ph name="TAB_NAME" /></translation>
 <translation id="2178665390943006934">[Chrome を更新] ボタンです。実行すると、Chrome の設定で Chrome を更新できます</translation>
 <translation id="2178904466768126352">アクセスしようとしたサイトでは、攻撃者がパスワード、写真、メッセージ、クレジット カード番号などを盗んだり削除したりする有害なソフトウェアをインストールする可能性があります。</translation>
 <translation id="2179003720612888584"><ph name="SITE_TITLE" />（<ph name="SITE_DOMAIN_NAME" />）</translation>
@@ -771,6 +775,7 @@
 <translation id="2277949605527755300"><ph name="URL" /> がハンド トラッキングの許可を求めています</translation>
 <translation id="22792995594807632">ダウンロードする前に確認が必要です</translation>
 <translation id="2279607542590042584">パスキー • Apple パスワード</translation>
+<translation id="2282146716419988068">GPU プロセス</translation>
 <translation id="2283340219607151381">住所を保存して自動入力する</translation>
 <translation id="2283447177162560884">「<ph name="PAGE_TITLE" />」を削除しました</translation>
 <translation id="2283599456633275070">旅行</translation>
@@ -1010,6 +1015,7 @@
 <translation id="2656194288057285221">Chrome のヒントを閉じるボタンです。閉じるには Enter キーを押します</translation>
 <translation id="2657637947725373811">{0,plural, =1{機密ファイルを転送しますか？}other{機密ファイルを転送しますか？}}</translation>
 <translation id="2660779039299703961">イベント</translation>
+<translation id="2661315027005813059">バックフォワード キャッシュのページ: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="2664887757054927933">{COUNT,plural, =0{なし}=1{<ph name="DOMAIN_LIST" /> のパスワード 1 件}=2{<ph name="DOMAIN_LIST" /> のパスワード 2 件}other{<ph name="DOMAIN_LIST" /> のパスワード # 件}}</translation>
 <translation id="2666092431469916601">上部</translation>
 <translation id="2666117266261740852">他のタブやアプリを閉じる</translation>
@@ -1186,6 +1192,7 @@
 <translation id="2985848978986605722">左右の矢印キーを使用して、ソースのリンクを移動します。</translation>
 <translation id="2986485254770343131">カメラファイルを保存しています</translation>
 <translation id="2987034854559945715">一致する機能はありません</translation>
+<translation id="2988018669686457659">スペアレンダラ</translation>
 <translation id="2989742184762224133">2 か所のステープル（上）</translation>
 <translation id="2991174974383378012">ウェブサイトとの共有</translation>
 <translation id="299122504639061328">デフォルトの検索エンジンとサイト内検索を管理します</translation>
@@ -1330,6 +1337,7 @@
 <translation id="3218181027817787318">相対的</translation>
 <translation id="3218388919950135939">リスクを十分に理解している場合に限り、<ph name="BEGIN_LINK" />この安全でないサイト<ph name="END_LINK" />にアクセスしてください。</translation>
 <translation id="3219056262712778751">不明なエラーが発生したため動画が失われました</translation>
+<translation id="3222066309010235055">事前レンダリング: <ph name="PRERENDER_CONTENTS_NAME" /></translation>
 <translation id="3223287115535306850">アプリ起動スロバー</translation>
 <translation id="3223425961342298674">位置情報は許可されていません</translation>
 <translation id="3225277284238802910"><ph name="FIELD_1" /> または <ph name="FIELD_2" /> のいずれかが必要です</translation>
@@ -1604,6 +1612,7 @@
 <translation id="3676592649209844519">デバイス ID:</translation>
 <translation id="3677008721441257057">もしかして: &lt;a href="#" id="dont-proceed-link"&gt;<ph name="DOMAIN" />&lt;/a&gt;</translation>
 <translation id="3678029195006412963">リクエストに署名できませんでした</translation>
+<translation id="3678156199662914018">拡張機能: <ph name="EXTENSION_NAME" /></translation>
 <translation id="3678529606614285348">ページを新しいシークレット ウィンドウで開く（Ctrl-Shift-N）</translation>
 <translation id="3678914302246317895"><ph name="OTP_LENGTH" /> 桁の確認コードを入力してください</translation>
 <translation id="3681007416295224113">証明書情報</translation>
@@ -1640,6 +1649,7 @@
 <translation id="372429172604983730">このエラーの原因としては、ウィルス対策ソフトウェア、ファイアウォール ソフトウェア、ウェブ フィルタリング ソフトウェア、プロキシ ソフトウェアなどが考えられます。</translation>
 <translation id="3727101516080730231"><ph name="CREATE_GOOGLE_SLIDE_FOCUSED_FRIENDLY_MATCH_TEXT" /> です。Tab キー、Enter キーの順に押すと、スライドで新しい Google プレゼンテーションをすばやく作成します</translation>
 <translation id="3727309136762649052">名前空間</translation>
+<translation id="3727473233247516571">バックフォワード キャッシュのサブフレーム: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="3727850735097852673">macOS キーチェーンで Google パスワード マネージャーを使用するには、Chrome を再起動してキーチェーンへのアクセスを許可してください。再起動すると、タブが再度開きます。</translation>
 <translation id="3728173127485570463">Chrome ブラウザでパスワードを自動入力する際に指紋認証が不要になります</translation>
 <translation id="3729811201279509483">タブを手動で追加</translation>
@@ -2471,6 +2481,7 @@
 <translation id="5089810972385038852">都道府県 / 州</translation>
 <translation id="5093232627742069661">Z 折り</translation>
 <translation id="5093417502834168387">ログインできない場合は、別の方法を試すことができます</translation>
+<translation id="5093569275467863761">バックフォワード キャッシュのシークレット サブフレーム: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="5094747076828555589">このサーバーが <ph name="DOMAIN" /> であることを確認できませんでした。このサーバーのセキュリティ証明書は Chromium によって信頼されているものではありません。原因としては、不適切な設定や、悪意のあるユーザーによる接続妨害が考えられます。</translation>
 <translation id="5096066272198024688">情報を保存しています...</translation>
 <translation id="5097099694988056070">CPU や RAM の使用率などのデバイスの統計情報</translation>
@@ -2749,6 +2760,7 @@
 <translation id="5541546772353173584">メールの追加</translation>
 <translation id="5543452229212526547">入力したテキストとページのコンテンツおよび URL が Google に送信されます。AI を改善するために、コンテンツが人間のレビュアーによって使用されることはありません。組織はこれらの設定をいつでも変更できます。</translation>
 <translation id="5543722831081909240">180°</translation>
+<translation id="554517701842997186">レンダラ</translation>
 <translation id="5546252337258681768">デバイスのロックを解除しました</translation>
 <translation id="5548606607480005320">安全チェック</translation>
 <translation id="554868699913876106">5 km 走るための 8 週間のトレーニング スケジュールを作成して</translation>
@@ -2769,6 +2781,7 @@
 <translation id="5572434905385510939">22x28 インチ</translation>
 <translation id="5573090972398558474">シークレット モードでは、このページは組織によってブロックされています。</translation>
 <translation id="5573641252776268565">パスポートの編集</translation>
+<translation id="5575473780076478375">シークレット モード拡張機能: <ph name="EXTENSION_NAME" /></translation>
 <translation id="5580958916614886209">有効期限の「月」を確認してもう一度お試しください</translation>
 <translation id="5582453333200265572">ID カードを更新</translation>
 <translation id="5583442610070676234"><ph name="COMPARE_SET_NAME" /> の比較表のその他の操作</translation>
@@ -3323,6 +3336,7 @@
 <translation id="6506936645890046535">Cookie へのアクセスを要求できる</translation>
 <translation id="6506959208958864820">封筒</translation>
 <translation id="6507117483253822672">ウェブ上のどこでも文章の作成をサポート</translation>
+<translation id="6508261954199872201">アプリ: <ph name="APP_NAME" /></translation>
 <translation id="6508722015517270189">Chrome を再起動する</translation>
 <translation id="6513005815064132016">カメラ位置の追跡を要求できる</translation>
 <translation id="6516242269547757923">銀行アプリを使用せずに Chrome でお支払い</translation>
@@ -3788,6 +3802,7 @@
 <translation id="7319430975418800333">A3</translation>
 <translation id="7320336641823683070">接続に関するヘルプ</translation>
 <translation id="7328315434053660512">アイソレート ウィンドウを開く</translation>
+<translation id="7332053360324989309">専用ワーカー: <ph name="SCRIPT_URL" /></translation>
 <translation id="733354035281974745">デバイスのローカル アカウントのオーバーライド</translation>
 <translation id="7334320624316649418">順序変更のやり直し（&amp;R）</translation>
 <translation id="7335157162773372339">カメラの使用を要求できる</translation>
@@ -3861,6 +3876,7 @@
 <translation id="742435751935045381">仕事用プロファイルでインストールしたアプリと拡張機能</translation>
 <translation id="7425037327577270384">文書作成サポート</translation>
 <translation id="7426745633088095666">共有タブ</translation>
+<translation id="7427348830195639090">バックグラウンド ページ: <ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7429429656042611765">エグゼクティブ</translation>
 <translation id="7430649113830485349">主な操作を確認</translation>
 <translation id="7432774160230062882">Chromium　でお支払い情報を入力できるよう、本人確認を行ってください。</translation>
@@ -3985,6 +4001,7 @@
 <translation id="7627785503571172573">写真（フィルム）</translation>
 <translation id="762844065391966283">1 件ずつ</translation>
 <translation id="7629058630148860366">職場の住所</translation>
+<translation id="7629827748548208700">タブ: <ph name="TAB_NAME" /></translation>
 <translation id="7631072086707140121">URL は https でなければなりません。</translation>
 <translation id="7633909222644580952">パフォーマンス データと障害レポート</translation>
 <translation id="7634963626477752453">「<ph name="FOLDER_NAME" />」フォルダに保存しました</translation>
@@ -4152,6 +4169,7 @@
 <translation id="7892865709991296481">お支払い設定</translation>
 <translation id="7894280532028510793">タイプミスでない場合は、<ph name="BEGIN_LINK" />ネットワーク診断をお試しください<ph name="END_LINK" />。</translation>
 <translation id="7901831439558593470">7×9 インチ封筒</translation>
+<translation id="7903925330883316394">ユーティリティ: <ph name="UTILITY_TYPE" /></translation>
 <translation id="7905064834449738336">ウェブ上に公開されたことがあるパスワードを使用すると警告が表示されます。その際、パスワードとユーザー名は Google を含め誰も読み取ることができないよう暗号化されます。</translation>
 <translation id="7906177144646315659">{NUM_HOURS,plural, =1{1 時間前に作成}other{{NUM_HOURS} 時間前に作成}}</translation>
 <translation id="7908648876066812348">仮想カードを有効にしています</translation>
@@ -4232,6 +4250,7 @@
 <translation id="8028993641010258682">サイズ</translation>
 <translation id="8029829038322015001">赤 1</translation>
 <translation id="8032546467100845887">透明</translation>
+<translation id="8035059678007243127">バックフォワード キャッシュのシークレット ページ: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="8035152190676905274">ペン</translation>
 <translation id="803703704549420287">フィルタをクリア</translation>
 <translation id="8037117624646282037">最近デバイスを使用したユーザー</translation>
@@ -4397,6 +4416,7 @@
 <translation id="8312841338723044391">ライブ</translation>
 <translation id="8314036873065514376">販売者名</translation>
 <translation id="8316555157357957253">現在使用中</translation>
+<translation id="8318680582681577962">シークレット モードの PDF サブフレーム: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8319414634934645341">拡張キーの用途</translation>
 <translation id="831997045666694187">夕方</translation>
 <translation id="8321448084834652864">検索エンジンは Chromium の設定でいつでも変更できます。</translation>
@@ -4563,6 +4583,7 @@
 <translation id="8601206103050338563">TLS WWW クライアント認証</translation>
 <translation id="8604103095921958091">後払い決済の利用規約画面が画面全体に表示されています。</translation>
 <translation id="8605014984308506350">この警告は、サイトが HTTPS に対応しておらず、アイソレート モードを使用している場合に表示されます。<ph name="LEARN_MORE" /></translation>
+<translation id="8615618338313291042">シークレット モード アプリ: <ph name="APP_NAME" /></translation>
 <translation id="8617269623452051934">デバイスのアクティブ状態</translation>
 <translation id="8619130384334725124">現在のデフォルト設定</translation>
 <translation id="8620276786115098679">角形 7 号封筒</translation>
@@ -4703,6 +4724,7 @@
 <translation id="885730110891505394">Google との共有</translation>
 <translation id="8858065207712248076"><ph name="BEGIN_BOLD" /><ph name="ORG_NAME" /><ph name="END_BOLD" /> パスワードを他のサイトで再使用した場合、Chrome ではパスワードの再設定を促すメッセージが表示されます。</translation>
 <translation id="885906927438988819">タイプミスでない場合は、<ph name="BEGIN_LINK" />Windows ネットワーク診断をお試しください<ph name="END_LINK" />。</translation>
+<translation id="8859174528519900719">サブフレーム: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8861482055962701239">この情報を Google ウォレットに保存できませんでした。代わりにこのデバイスの Chrome に保存されました。次回この情報を使用するときに、ウォレットに保存するかどうかを確認するメッセージが表示されます。</translation>
 <translation id="8863218129525348270">カードをデバイスに保存すると、次回のお支払いが簡単になります</translation>
 <translation id="8866481888320382733">ポリシー設定の解析中にエラーが発生しました</translation>
@@ -4736,6 +4758,7 @@
 <translation id="8910898109640902752">8x10 インチ</translation>
 <translation id="8912362522468806198">Google アカウントを使用</translation>
 <translation id="8914504000324227558">Chrome の再起動</translation>
+<translation id="8916476537757519021">シークレット サブフレーム: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8918062451146297192">仮想カードの CVC</translation>
 <translation id="8919895429178014996">すべてのアイテムを非表示にする</translation>
 <translation id="8919989290032064330">お支払い方法を自動入力するため、本人確認を行いますか？</translation>

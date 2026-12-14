@@ -166,6 +166,7 @@ source_set("impl") {
     "//chrome/common:non_code_constants",
     "//components/prefs",
     "//components/sessions",
+    "//components/strings:components_strings",
     "//components/webapps/common",
     "//content/public/browser",
     "//content/public/common",
@@ -273,6 +274,7 @@ source_set("test_support") {
       "//chrome/browser:browser_process",
       "//chrome/browser/ui/dialogs:browser_dialogs",
       "//chrome/common:constants",
+      "//components/strings:components_strings",
       "//extensions/strings",
     ]
 
@@ -300,6 +302,7 @@ source_set("unit_tests") {
     "//chrome/browser/task_manager/common",
     "//chrome/test:test_support",
     "//chrome/test/base:testing_browser_process",
+    "//components/strings:components_strings",
     "//components/task_manager:test_support",
     "//content/public/browser",
     "//content/test:test_support",
@@ -330,6 +333,7 @@ source_set("browser_tests") {
     "//chrome/browser/ui/dialogs:browser_dialogs",
     "//chrome/test/base:chrome_test_path_utils",
     "//chrome/test/base:testing_browser_process",
+    "//components/strings:components_strings",
     "//content/public/browser",
     "//content/test:test_support",
   ]

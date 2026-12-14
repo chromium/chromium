@@ -11,7 +11,7 @@
 #include "base/run_loop.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/task_manager/providers/child_process_task_provider.h"
-#include "chrome/grit/generated_resources.h"
+#include "components/strings/grit/components_strings.h"
 #include "components/task_manager/task_manager_observer.h"
 #include "content/public/browser/child_process_data.h"
 #include "content/public/common/process_type.h"

@@ -121,6 +121,7 @@ Par défaut, ce type d'accès est bloqué par vos paramètres de confidentialit�
 <translation id="1198412233443148072"><ph name="MEMBER_FIRST_NAME" /> a supprimé l'onglet "<ph name="WEBSITE_TITLE" />"</translation>
 <translation id="1201402288615127009">Suivant</translation>
 <translation id="1201895884277373915">Plus de résultats pour ce site</translation>
+<translation id="1203942045716040624">Nœud de calcul partagé : <ph name="SCRIPT_URL" /></translation>
 <translation id="1204184165594298176">{0,plural, =1{Copie bloquée pour le fichier}one{Copie bloquée pour <ph name="FILE_COUNT" /> fichier}other{Copie bloquée pour <ph name="FILE_COUNT" /> fichiers}}</translation>
 <translation id="1205344127823614428">Vous pouvez saisir automatiquement les cartes enregistrées dans Google Wallet.</translation>
 <translation id="1206967143813997005">Signature initiale incorrecte</translation>
@@ -407,6 +408,7 @@ Par défaut, ce type d'accès est bloqué par vos paramètres de confidentialit�
 <translation id="1664389769577564606">Photopolymère pour flexographie</translation>
 <translation id="1667730174533834274">valider votre identité avant que ne vous ne modifiiez les paramètres</translation>
 <translation id="1668071460721346172">Recevoir un e-mail</translation>
+<translation id="1670070366970670971">Sous-frame PDF : <ph name="SUBFRAME_SITE" /></translation>
 <translation id="1670861525135254448">Enregistrer le véhicule</translation>
 <translation id="1674504678466460478"><ph name="SOURCE_LANGUAGE" /> vers <ph name="TARGET_LANGUAGE" /></translation>
 <translation id="1682696192498422849">Bord court en premier</translation>
@@ -687,6 +689,7 @@ Par défaut, ce type d'accès est bloqué par vos paramètres de confidentialit�
 <translation id="2154144347038514978">Démarrage automatique sur votre appareil</translation>
 <translation id="2154484045852737596">Modifier la carte</translation>
 <translation id="2155260325161282517">5 x 7 pouces</translation>
+<translation id="2156294658807918600">Service worker : <ph name="SCRIPT_URL" /></translation>
 <translation id="2156467141257470387">Vous pouvez utiliser les adresses enregistrées dans les produits Google. Votre adresse professionnelle ne sera pas modifiée. Elle sera enregistrée dans votre compte Google (<ph name="ACCOUNT" />).</translation>
 <translation id="2157640075051554492">Notifications de suivi des prix</translation>
 <translation id="2161656808144014275">Texte</translation>
@@ -703,6 +706,7 @@ Par défaut, ce type d'accès est bloqué par vos paramètres de confidentialit�
 <translation id="2174875517416416684">Votre transaction n'a pas abouti. Aucuns fonds n'ont été prélevés sur votre compte.</translation>
 <translation id="2175630235841878061">Les fichiers de plus de 100 Mo ne sont pas disponibles pour le téléchargement</translation>
 <translation id="217631816678106981">Ne pas coller</translation>
+<translation id="2177950615300672361">Onglet de navigation privée : <ph name="TAB_NAME" /></translation>
 <translation id="2178665390943006934">Bouton "Mise à jour de Chrome" à activer pour mettre à jour Chrome depuis les paramètres du navigateur</translation>
 <translation id="2178904466768126352">Des pirates informatiques sur le site que vous avez essayé de consulter pourraient installer un logiciel malveillant qui vole ou supprime des éléments comme vos mots de passe, photos, messages ou numéros de carte de crédit.</translation>
 <translation id="2179003720612888584"><ph name="SITE_TITLE" /> sur <ph name="SITE_DOMAIN_NAME" /></translation>
@@ -770,6 +774,7 @@ Par défaut, ce type d'accès est bloqué par vos paramètres de confidentialit�
 <translation id="2277949605527755300"><ph name="URL" /> souhaite suivre vos mains</translation>
 <translation id="22792995594807632">Examen requis avant le téléchargement</translation>
 <translation id="2279607542590042584">Clé d'accès • Mots de passe Apple</translation>
+<translation id="2282146716419988068">GPU</translation>
 <translation id="2283340219607151381">Enregistrer et saisir automatiquement les adresses</translation>
 <translation id="2283447177162560884">Page "<ph name="PAGE_TITLE" />" supprimée</translation>
 <translation id="2283599456633275070">Voyages</translation>
@@ -1008,6 +1013,7 @@ Par défaut, ce type d'accès est bloqué par vos paramètres de confidentialit�
 <translation id="2656194288057285221">Bouton "Fermer l'astuce Chrome", appuyer sur Entrée pour fermer</translation>
 <translation id="2657637947725373811">{0,plural, =1{Transférer le fichier confidentiel ?}one{Transférer le fichier confidentiel ?}other{Transférer les fichiers confidentiels ?}}</translation>
 <translation id="2660779039299703961">Événement</translation>
+<translation id="2661315027005813059">Page de cache back/forward : <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="2664887757054927933">{COUNT,plural, =0{Aucun}=1{1 mot de passe (associé à <ph name="DOMAIN_LIST" />)}=2{2 mots de passe (associés à <ph name="DOMAIN_LIST" />)}one{# mot de passe (associé à <ph name="DOMAIN_LIST" />)}other{# mots de passe (associés à <ph name="DOMAIN_LIST" />)}}</translation>
 <translation id="2666092431469916601">En haut</translation>
 <translation id="2666117266261740852">Fermez les autres onglets ou applications</translation>
@@ -1184,6 +1190,7 @@ Par défaut, ce type d'accès est bloqué par vos paramètres de confidentialit�
 <translation id="2985848978986605722">Utiliser les flèches vers la gauche ou vers la droite pour parcourir les liens sources.</translation>
 <translation id="2986485254770343131">Enregistrement des fichiers de l'appareil photo</translation>
 <translation id="2987034854559945715">Aucune fonctionnalité correspondante</translation>
+<translation id="2988018669686457659">Moteur de rendu de rechange</translation>
 <translation id="2989742184762224133">Double agrafe en haut</translation>
 <translation id="2991174974383378012">Partage avec les sites Web</translation>
 <translation id="299122504639061328">Gérez votre moteur de recherche par défaut et la recherche de sites</translation>
@@ -1328,6 +1335,7 @@ Pour masquer les options de paiement différé, accédez aux <ph name="BEGIN_LIN
 <translation id="3218181027817787318">Valeur relative</translation>
 <translation id="3218388919950135939">Ne consultez ce <ph name="BEGIN_LINK" />site non sécurisé<ph name="END_LINK" /> que si vous êtes sûr de bien comprendre les risques encourus.</translation>
 <translation id="3219056262712778751">La vidéo a été perdue en raison d'une erreur inconnue</translation>
+<translation id="3222066309010235055">Prérendu : <ph name="PRERENDER_CONTENTS_NAME" /></translation>
 <translation id="3223287115535306850">Indicateur de lancement de l'appli</translation>
 <translation id="3223425961342298674">Position non autorisée</translation>
 <translation id="3225277284238802910">Veuillez indiquer : <ph name="FIELD_1" /> ou <ph name="FIELD_2" /></translation>
@@ -1602,6 +1610,7 @@ Pour masquer les options de paiement différé, accédez aux <ph name="BEGIN_LIN
 <translation id="3676592649209844519">ID de l'appareil :</translation>
 <translation id="3677008721441257057">Vouliez-vous accéder à &lt;a href="#" id="dont-proceed-link"&gt;<ph name="DOMAIN" />&lt;/a&gt; ?</translation>
 <translation id="3678029195006412963">Impossible de signer la demande</translation>
+<translation id="3678156199662914018">Extension : <ph name="EXTENSION_NAME" /></translation>
 <translation id="3678529606614285348">Ouvrir la page dans une nouvelle fenêtre de navigation privée (Ctrl+Maj+N)</translation>
 <translation id="3678914302246317895">Entrez le code de validation (<ph name="OTP_LENGTH" /> chiffres)</translation>
 <translation id="3681007416295224113">Informations relatives au certificat</translation>
@@ -1638,6 +1647,7 @@ Pour masquer les options de paiement différé, accédez aux <ph name="BEGIN_LIN
 <translation id="372429172604983730">Les antivirus, les pare-feu et les logiciels de filtrage Web ou de proxy font partie des applications qui peuvent être à l'origine du problème.</translation>
 <translation id="3727101516080730231"><ph name="CREATE_GOOGLE_SLIDE_FOCUSED_FRIENDLY_MATCH_TEXT" />, appuyez sur Tabulation, puis sur Entrée pour créer rapidement une présentation Google dans Slides</translation>
 <translation id="3727309136762649052">Espace de noms</translation>
+<translation id="3727473233247516571">Sous-cadre en cache back/forward : <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="3727850735097852673">Pour utiliser le Gestionnaire de mots de passe de Google avec le trousseau macOS, relancez Chrome et autorisez l'accès au trousseau. Vos onglets s'ouvriront alors de nouveau.</translation>
 <translation id="3728173127485570463">Le navigateur Chrome n'exigera plus votre empreinte digitale pour saisir automatiquement les mots de passe</translation>
 <translation id="3729811201279509483">Ajouter des onglets manuellement</translation>
@@ -2469,6 +2479,7 @@ Pour masquer les options de paiement différé, accédez aux <ph name="BEGIN_LIN
 <translation id="5089810972385038852">État</translation>
 <translation id="5093232627742069661">Pli en Z</translation>
 <translation id="5093417502834168387">Problème de connexion ? Essayez autrement.</translation>
+<translation id="5093569275467863761">Sous-cadre de navigation privée en cache back/forward : <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="5094747076828555589">Impossible de vérifier sur le serveur qu'il s'agit bien du domaine <ph name="DOMAIN" />, car son certificat de sécurité n'est pas considéré comme fiable par Chromium. Cela peut être dû à une mauvaise configuration ou bien à l'interception de votre connexion par un pirate informatique.</translation>
 <translation id="5096066272198024688">Enregistrement de vos informations en cours</translation>
 <translation id="5097099694988056070">Statistiques concernant l'appareil, telles que l'utilisation du processeur et de la RAM</translation>
@@ -2747,6 +2758,7 @@ Pour masquer les options de paiement différé, accédez aux <ph name="BEGIN_LIN
 <translation id="5541546772353173584">Ajouter une adresse e-mail</translation>
 <translation id="5543452229212526547">Votre texte ainsi que le contenu et l'URL de la page sur laquelle vous écrivez seront envoyés à Google. Votre contenu ne sera pas utilisé par des réviseurs humains pour améliorer l'IA. Votre organisation peut modifier ces paramètres à tout moment.</translation>
 <translation id="5543722831081909240">180 degrés</translation>
+<translation id="554517701842997186">Moteur de rendu</translation>
 <translation id="5546252337258681768">Appareil déverrouillé</translation>
 <translation id="5548606607480005320">Contrôle de sécurité</translation>
 <translation id="554868699913876106">Crée un programme d'entraînement de huit semaines pour courir 5 km</translation>
@@ -2767,6 +2779,7 @@ Pour masquer les options de paiement différé, accédez aux <ph name="BEGIN_LIN
 <translation id="5572434905385510939">22 x 28 pouces</translation>
 <translation id="5573090972398558474">Votre organisation a bloqué cette page en mode navigation privée.</translation>
 <translation id="5573641252776268565">Modifier le passeport</translation>
+<translation id="5575473780076478375">Extension en mode navigation privée :<ph name="EXTENSION_NAME" /></translation>
 <translation id="5580958916614886209">Veuillez vérifier le mois d'expiration, puis réessayer</translation>
 <translation id="5582453333200265572">Mettre à jour la pièce d'identité</translation>
 <translation id="5583442610070676234">Plus d'actions pour le tableau comparatif <ph name="COMPARE_SET_NAME" /></translation>
@@ -3321,6 +3334,7 @@ Pour masquer les options de paiement différé, accédez aux <ph name="BEGIN_LIN
 <translation id="6506936645890046535">Peut demander à accéder aux cookies</translation>
 <translation id="6506959208958864820">Enveloppe</translation>
 <translation id="6507117483253822672">Écrivez avec plus d'assurance partout sur le Web</translation>
+<translation id="6508261954199872201">Application : <ph name="APP_NAME" /></translation>
 <translation id="6508722015517270189">Redémarrer Chrome</translation>
 <translation id="6513005815064132016">Peut demander à suivre la position de la caméra</translation>
 <translation id="6516242269547757923">Payez dans Chrome sans utiliser l'appli de votre banque</translation>
@@ -3787,6 +3801,7 @@ Informations supplémentaires :
 <translation id="7319430975418800333">A3</translation>
 <translation id="7320336641823683070">Aide à la connexion</translation>
 <translation id="7328315434053660512">Ouvrir une fenêtre isolée</translation>
+<translation id="7332053360324989309">Nœud de calcul dédié : <ph name="SCRIPT_URL" /></translation>
 <translation id="733354035281974745">Ignorer le compte local de l'appareil</translation>
 <translation id="7334320624316649418">&amp;Rétablir la réorganisation</translation>
 <translation id="7335157162773372339">Peut demander à utiliser votre appareil photo</translation>
@@ -3860,6 +3875,7 @@ Informations supplémentaires :
 <translation id="742435751935045381">Applis et extensions installées dans votre profil professionnel</translation>
 <translation id="7425037327577270384">Aide-moi à écrire</translation>
 <translation id="7426745633088095666">Onglets partagés</translation>
+<translation id="7427348830195639090">Page en arrière-plan : <ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7429429656042611765">Executive</translation>
 <translation id="7430649113830485349">Voir les actions</translation>
 <translation id="7432774160230062882">Validez votre identité afin que Chromium puisse insérer vos infos de paiement.</translation>
@@ -3984,6 +4000,7 @@ Informations supplémentaires :
 <translation id="7627785503571172573">Photo (pellicule)</translation>
 <translation id="762844065391966283">Un à la fois</translation>
 <translation id="7629058630148860366">Adresse professionnelle</translation>
+<translation id="7629827748548208700">Onglet : <ph name="TAB_NAME" /></translation>
 <translation id="7631072086707140121">L'URL doit être au format HTTPS.</translation>
 <translation id="7633909222644580952">Données relatives aux performances et rapports d'erreur</translation>
 <translation id="7634963626477752453">Enregistré dans votre dossier <ph name="FOLDER_NAME" /></translation>
@@ -4151,6 +4168,7 @@ Informations supplémentaires :
 <translation id="7892865709991296481">paramètres de paiement</translation>
 <translation id="7894280532028510793">S'il n'y a pas d'erreur, essayez de <ph name="BEGIN_LINK" />faire un diagnostic réseau<ph name="END_LINK" />.</translation>
 <translation id="7901831439558593470">Enveloppe 180x230</translation>
+<translation id="7903925330883316394">Utilitaire : <ph name="UTILITY_TYPE" /></translation>
 <translation id="7905064834449738336">Lorsque vous utilisez un mot de passe, Chromium vous avertit s'il a été publié en ligne. Lors de cette opération, vos mots de passe et vos noms d'utilisateur sont chiffrés afin que personne ne puisse les consulter, y compris Google.</translation>
 <translation id="7906177144646315659">{NUM_HOURS,plural, =1{Créé il y a 1 heure}one{Créé il y a {NUM_HOURS} heure}other{Créé il y a {NUM_HOURS} heures}}</translation>
 <translation id="7908648876066812348">Activation en cours de la carte virtuelle</translation>
@@ -4231,6 +4249,7 @@ Informations supplémentaires :
 <translation id="8028993641010258682">Taille</translation>
 <translation id="8029829038322015001">Rouge 1</translation>
 <translation id="8032546467100845887">Transparence</translation>
+<translation id="8035059678007243127">Page de navigation privée en cache back/forward : <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="8035152190676905274">Stylo</translation>
 <translation id="803703704549420287">Effacer les filtres</translation>
 <translation id="8037117624646282037">Utilisateurs récents de l'appareil</translation>
@@ -4396,6 +4415,7 @@ Informations supplémentaires :
 <translation id="8312841338723044391">EN DIRECT</translation>
 <translation id="8314036873065514376">Nom du marchand</translation>
 <translation id="8316555157357957253">Utilisée actuellement</translation>
+<translation id="8318680582681577962">Sous-frame PDF de navigation privée : <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8319414634934645341">Utilisation étendue de la clé</translation>
 <translation id="831997045666694187">Soirée</translation>
 <translation id="8321448084834652864">Vous pouvez changer de moteur de recherche à tout moment dans les paramètres de Chromium.</translation>
@@ -4561,6 +4581,7 @@ Informations supplémentaires :
 <translation id="8601206103050338563">Authentification du client WWW TLS</translation>
 <translation id="8604103095921958091">Écran des Conditions d'utilisation Acheter maintenant, payer plus tard ouvert à pleine hauteur.</translation>
 <translation id="8605014984308506350">Vous voyez cet avertissement, car ce site ne prend pas en charge HTTPS et que vous êtes en mode isolé. <ph name="LEARN_MORE" /></translation>
+<translation id="8615618338313291042">Application en mode navigation privée : <ph name="APP_NAME" /></translation>
 <translation id="8617269623452051934">si vous utilisez cet appareil</translation>
 <translation id="8619130384334725124">Moteur par défaut actuel</translation>
 <translation id="8620276786115098679">Enveloppe Kaku 7</translation>
@@ -4701,6 +4722,7 @@ Informations supplémentaires :
 <translation id="885730110891505394">Partage avec Google</translation>
 <translation id="8858065207712248076">L'équipe Chrome vous recommande de réinitialiser votre mot de passe <ph name="BEGIN_BOLD" /><ph name="ORG_NAME" /><ph name="END_BOLD" /> si vous l'avez réutilisé sur d'autres sites.</translation>
 <translation id="885906927438988819">S'il n'y a pas d'erreur, essayez de <ph name="BEGIN_LINK" />faire un diagnostic réseau Windows<ph name="END_LINK" />.</translation>
+<translation id="8859174528519900719">Sous-cadre : <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8861482055962701239">Impossible d'enregistrer ces informations dans Google Wallet. Elles ont été enregistrées dans Chrome sur cet appareil à la place. Chrome vous proposera de les enregistrer dans Wallet la prochaine fois que vous l'utiliserez.</translation>
 <translation id="8863218129525348270">Pour payer plus rapidement la prochaine fois, enregistrez votre carte sur votre appareil</translation>
 <translation id="8866481888320382733">Erreur d'analyse des paramètres de la règle.</translation>
@@ -4734,6 +4756,7 @@ Informations supplémentaires :
 <translation id="8910898109640902752">8 x 10 pouces</translation>
 <translation id="8912362522468806198">Compte Google</translation>
 <translation id="8914504000324227558">Relancer Google Chrome</translation>
+<translation id="8916476537757519021">Sous-cadre de navigation privée : <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8918062451146297192">Code CVC pour la carte virtuelle</translation>
 <translation id="8919895429178014996">Masquer tous les éléments</translation>
 <translation id="8919989290032064330">Confirmer votre identité pour saisir automatiquement les modes de paiement ?</translation>

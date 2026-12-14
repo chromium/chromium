@@ -121,6 +121,7 @@ De lo contrario, la configuración de privacidad bloqueará esta acción. Esto p
 <translation id="1198412233443148072"><ph name="MEMBER_FIRST_NAME" /> quitó la pestaña "<ph name="WEBSITE_TITLE" />"</translation>
 <translation id="1201402288615127009">Siguiente</translation>
 <translation id="1201895884277373915">Más sobre este sitio</translation>
+<translation id="1203942045716040624">Trabajador compartido: <ph name="SCRIPT_URL" /></translation>
 <translation id="1204184165594298176">{0,plural, =1{No se permite copiar el archivo}other{No se permite copiar <ph name="FILE_COUNT" /> archivos}}</translation>
 <translation id="1205344127823614428">Puedes autocompletar las tarjetas que se guardan en la Billetera de Google.</translation>
 <translation id="1206967143813997005">La firma inicial no es válida</translation>
@@ -407,6 +408,7 @@ De lo contrario, la configuración de privacidad bloqueará esta acción. Esto p
 <translation id="1664389769577564606">Fotopolímero flexográfico</translation>
 <translation id="1667730174533834274">verificar tu identidad antes de que cambies la configuración</translation>
 <translation id="1668071460721346172">Recibir un correo electrónico</translation>
+<translation id="1670070366970670971">Submarco de PDF: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="1670861525135254448">Guardar el vehículo</translation>
 <translation id="1674504678466460478"><ph name="SOURCE_LANGUAGE" /> a <ph name="TARGET_LANGUAGE" /></translation>
 <translation id="1682696192498422849">Borde corto primero</translation>
@@ -687,6 +689,7 @@ De lo contrario, la configuración de privacidad bloqueará esta acción. Esto p
 <translation id="2154144347038514978">Inicio automático en el dispositivo</translation>
 <translation id="2154484045852737596">Editar tarjeta</translation>
 <translation id="2155260325161282517">12.7 × 17.8 cm (5 × 7 in)</translation>
+<translation id="2156294658807918600">Service Worker: <ph name="SCRIPT_URL" /></translation>
 <translation id="2156467141257470387">Puedes usar las direcciones guardadas en todos los productos de Google. Esto no cambiará tu dirección de trabajo existente. Se guardará en tu Cuenta de Google, <ph name="ACCOUNT" />.</translation>
 <translation id="2157640075051554492">Notificaciones de seguimiento de precios</translation>
 <translation id="2161656808144014275">Texto</translation>
@@ -703,6 +706,7 @@ De lo contrario, la configuración de privacidad bloqueará esta acción. Esto p
 <translation id="2174875517416416684">No se pudo realizar la transacción. No se retiraron fondos de tu cuenta.</translation>
 <translation id="2175630235841878061">No se pueden descargar archivos de más de 100 MB</translation>
 <translation id="217631816678106981">No pegar</translation>
+<translation id="2177950615300672361">Pestaña de incógnito: <ph name="TAB_NAME" /></translation>
 <translation id="2178665390943006934">Botón Actualizar Chrome: actívalo para actualizar Chrome desde la configuración del navegador</translation>
 <translation id="2178904466768126352">Los atacantes del sitio que intentaste visitar podrían instalar software dañino que roba o borra elementos como tus contraseñas, fotos, mensajes o números de tarjeta de crédito.</translation>
 <translation id="2179003720612888584"><ph name="SITE_TITLE" /> en <ph name="SITE_DOMAIN_NAME" /></translation>
@@ -770,6 +774,7 @@ De lo contrario, la configuración de privacidad bloqueará esta acción. Esto p
 <translation id="2277949605527755300"><ph name="URL" /> quiere hacer un seguimiento de tus manos</translation>
 <translation id="22792995594807632">Se debe revisar antes de descargar los archivos</translation>
 <translation id="2279607542590042584">Llave de acceso • Contraseñas de Apple</translation>
+<translation id="2282146716419988068">Proceso de GPU</translation>
 <translation id="2283340219607151381">Guardar y completar direcciones</translation>
 <translation id="2283447177162560884">Se borró "<ph name="PAGE_TITLE" />"</translation>
 <translation id="2283599456633275070">Viajes</translation>
@@ -1008,6 +1013,7 @@ De lo contrario, la configuración de privacidad bloqueará esta acción. Esto p
 <translation id="2656194288057285221">Botón para descartar la sugerencia de Chrome, presiona Intro para descartarla</translation>
 <translation id="2657637947725373811">{0,plural, =1{¿Quieres transferir el archivo confidencial?}other{¿Quieres transferir los archivos confidenciales?}}</translation>
 <translation id="2660779039299703961">Evento</translation>
+<translation id="2661315027005813059">Página en la Memoria caché atrás/adelante: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="2664887757054927933">{COUNT,plural, =0{Ninguna}=1{1 contraseña (para <ph name="DOMAIN_LIST" />)}=2{2 contraseñas (para <ph name="DOMAIN_LIST" />)}other{# contraseñas (para <ph name="DOMAIN_LIST" />)}}</translation>
 <translation id="2666092431469916601">Superior</translation>
 <translation id="2666117266261740852">Cierra las demás pestañas o apps.</translation>
@@ -1184,6 +1190,7 @@ De lo contrario, la configuración de privacidad bloqueará esta acción. Esto p
 <translation id="2985848978986605722">Usa las teclas de flecha hacia la izquierda o la derecha para desplazarte entre los vínculos de fuentes.</translation>
 <translation id="2986485254770343131">Guardando archivos de la cámara</translation>
 <translation id="2987034854559945715">No hay funciones que coincidan</translation>
+<translation id="2988018669686457659">Renderizador anticipado</translation>
 <translation id="2989742184762224133">Grapas dobles en la parte superior</translation>
 <translation id="2991174974383378012">Compartir con los sitios web</translation>
 <translation id="299122504639061328">Administra el motor de búsqueda predeterminado y las búsquedas en sitios</translation>
@@ -1329,6 +1336,7 @@ Para ocultar las opciones de pago más tarde, ve a la <ph name="BEGIN_LINK" />co
 <translation id="3218181027817787318">Relativo</translation>
 <translation id="3218388919950135939">Visita <ph name="BEGIN_LINK" />este sitio no seguro<ph name="END_LINK" /> únicamente si estás seguro de que comprendes los riesgos.</translation>
 <translation id="3219056262712778751">Se perdió el video debido a un error desconocido</translation>
+<translation id="3222066309010235055">Renderizar previamente: <ph name="PRERENDER_CONTENTS_NAME" /></translation>
 <translation id="3223287115535306850">Ícono de carga para el inicio de la app</translation>
 <translation id="3223425961342298674">No se permite la ubicación</translation>
 <translation id="3225277284238802910">Debes completar el campo <ph name="FIELD_1" /> o <ph name="FIELD_2" /></translation>
@@ -1603,6 +1611,7 @@ Para ocultar las opciones de pago más tarde, ve a la <ph name="BEGIN_LINK" />co
 <translation id="3676592649209844519">ID de dispositivo:</translation>
 <translation id="3677008721441257057">¿Quisiste decir &lt;a href="#" id="dont-proceed-link"&gt;<ph name="DOMAIN" />&lt;/a&gt;?</translation>
 <translation id="3678029195006412963">La solicitud no se pudo firmar</translation>
+<translation id="3678156199662914018">Extensión: <ph name="EXTENSION_NAME" /></translation>
 <translation id="3678529606614285348">Abre la página en una nueva ventana de incógnito (Ctrl-mayúscula-N).</translation>
 <translation id="3678914302246317895">Ingresa el código de verificación de <ph name="OTP_LENGTH" /> dígitos</translation>
 <translation id="3681007416295224113">Información sobre el certificado</translation>
@@ -1639,6 +1648,7 @@ Para ocultar las opciones de pago más tarde, ve a la <ph name="BEGIN_LINK" />co
 <translation id="372429172604983730">Las apps que pueden causar este error incluyen antivirus, firewall, filtros web o software proxy.</translation>
 <translation id="3727101516080730231"><ph name="CREATE_GOOGLE_SLIDE_FOCUSED_FRIENDLY_MATCH_TEXT" />, presiona Tab y, luego, Intro para crear una presentación de Google nueva en Presentaciones rápidamente</translation>
 <translation id="3727309136762649052">Espacio de nombres</translation>
+<translation id="3727473233247516571">Submarco en la Memoria caché atrás/adelante: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="3727850735097852673">Para usar el Administrador de contraseñas de Google con el llavero de macOS, reinicia Chrome y permite el acceso al llavero. Las pestañas se volverán a abrir después de que lo reinicies.</translation>
 <translation id="3728173127485570463">El navegador Chrome ya no requerirá tu huella dactilar para autocompletar contraseñas</translation>
 <translation id="3729811201279509483">Agregar pestañas manualmente</translation>
@@ -2470,6 +2480,7 @@ Para ocultar las opciones de pago más tarde, ve a la <ph name="BEGIN_LINK" />co
 <translation id="5089810972385038852">Estado</translation>
 <translation id="5093232627742069661">Plegado en Z</translation>
 <translation id="5093417502834168387">¿Problemas para acceder? Prueba otro método</translation>
+<translation id="5093569275467863761">Submarco de incógnito en la Memoria caché atrás/adelante: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="5094747076828555589">Este servidor no pudo probar que su dominio es <ph name="DOMAIN" />; Chromium no confía en el certificado de seguridad. Es posible que esto se deba a una configuración incorrecta o a que un atacante interceptó la conexión.</translation>
 <translation id="5096066272198024688">Guardando tu información…</translation>
 <translation id="5097099694988056070">Estadísticas del dispositivo, como el uso de CPU/RAM</translation>
@@ -2748,6 +2759,7 @@ Para ocultar las opciones de pago más tarde, ve a la <ph name="BEGIN_LINK" />co
 <translation id="5541546772353173584">Agregar correo electrónico</translation>
 <translation id="5543452229212526547">El texto, el contenido y la URL de la página en la que escribas se enviarán a Google. Los revisores humanos no usarán tu contenido para mejorar la IA. Tu organización puede cambiar esta configuración en cualquier momento.</translation>
 <translation id="5543722831081909240">180 grados</translation>
+<translation id="554517701842997186">Renderizador</translation>
 <translation id="5546252337258681768">Dispositivo desbloqueado</translation>
 <translation id="5548606607480005320">Verificación de seguridad</translation>
 <translation id="554868699913876106">Crea un programa de entrenamiento de 8 semanas para una carrera de 5 km</translation>
@@ -2768,6 +2780,7 @@ Para ocultar las opciones de pago más tarde, ve a la <ph name="BEGIN_LINK" />co
 <translation id="5572434905385510939">55.9 × 71.1 cm (22 × 28 in)</translation>
 <translation id="5573090972398558474">Tu organización bloqueó esta página en el modo Incógnito.</translation>
 <translation id="5573641252776268565">Editar el pasaporte</translation>
+<translation id="5575473780076478375">Extensión de incógnito: <ph name="EXTENSION_NAME" /></translation>
 <translation id="5580958916614886209">Comprueba el mes de vencimiento y vuelve a intentarlo</translation>
 <translation id="5582453333200265572">Actualizar el documento de identidad</translation>
 <translation id="5583442610070676234">Más acciones para la tabla de comparación <ph name="COMPARE_SET_NAME" /></translation>
@@ -3322,6 +3335,7 @@ Para ocultar las opciones de pago más tarde, ve a la <ph name="BEGIN_LINK" />co
 <translation id="6506936645890046535">Puede solicitar permiso para acceder a las cookies</translation>
 <translation id="6506959208958864820">Sobre</translation>
 <translation id="6507117483253822672">Escribe con más confianza en cualquier lugar de la Web</translation>
+<translation id="6508261954199872201">Aplicación: <ph name="APP_NAME" /></translation>
 <translation id="6508722015517270189">Reiniciar Chrome</translation>
 <translation id="6513005815064132016">Puede solicitar permiso para registrar la posición de la cámara</translation>
 <translation id="6516242269547757923">Paga en Chrome sin usar la app de tu banco</translation>
@@ -3787,6 +3801,7 @@ Detalles adicionales:
 <translation id="7319430975418800333">A3</translation>
 <translation id="7320336641823683070">Ayuda con la conexión</translation>
 <translation id="7328315434053660512">Abrir Ventana aislada</translation>
+<translation id="7332053360324989309">Trabajador dedicado: <ph name="SCRIPT_URL" /></translation>
 <translation id="733354035281974745">Se anuló la cuenta local del dispositivo</translation>
 <translation id="7334320624316649418">&amp;Rehacer Reorganizar</translation>
 <translation id="7335157162773372339">Puede solicitar permiso para usar la cámara</translation>
@@ -3860,6 +3875,7 @@ Detalles adicionales:
 <translation id="742435751935045381">Apps y extensiones instaladas en tu perfil de trabajo</translation>
 <translation id="7425037327577270384">Ayúdame a escribir</translation>
 <translation id="7426745633088095666">Pestañas compartidas</translation>
+<translation id="7427348830195639090">Página de fondo: <ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7429429656042611765">Ejecutivo</translation>
 <translation id="7430649113830485349">Revisar acciones clave</translation>
 <translation id="7432774160230062882">Verifica tu identidad para que Chromium pueda completar tu información de pago.</translation>
@@ -3984,6 +4000,7 @@ Detalles adicionales:
 <translation id="7627785503571172573">Foto (película)</translation>
 <translation id="762844065391966283">Uno por vez</translation>
 <translation id="7629058630148860366">Dirección de trabajo</translation>
+<translation id="7629827748548208700">Pestaña: <ph name="TAB_NAME" /></translation>
 <translation id="7631072086707140121">La URL debe ser https.</translation>
 <translation id="7633909222644580952">Informes sobre fallos y datos de rendimiento</translation>
 <translation id="7634963626477752453">Se guardó en tu carpeta <ph name="FOLDER_NAME" /></translation>
@@ -4151,6 +4168,7 @@ Detalles adicionales:
 <translation id="7892865709991296481">configuración de pagos</translation>
 <translation id="7894280532028510793">Si no hay errores, <ph name="BEGIN_LINK" />prueba ejecutar el diagnóstico de red<ph name="END_LINK" />.</translation>
 <translation id="7901831439558593470">Sobre de 17.7 × 22.8 cm</translation>
+<translation id="7903925330883316394">Utilidad: <ph name="UTILITY_TYPE" /></translation>
 <translation id="7905064834449738336">Cuando usas una contraseña, Chromium te advierte si se publicó en línea. Si lo haces, se encriptan tus contraseñas y nombres de usuario para que nadie, ni siquiera Google, pueda leer esta información.</translation>
 <translation id="7906177144646315659">{NUM_HOURS,plural, =1{Se creó hace 1 hora}other{Se creó hace {NUM_HOURS} horas}}</translation>
 <translation id="7908648876066812348">Activando la tarjeta virtual</translation>
@@ -4231,6 +4249,7 @@ Detalles adicionales:
 <translation id="8028993641010258682">Tamaño</translation>
 <translation id="8029829038322015001">Rojo 1</translation>
 <translation id="8032546467100845887">Transparencia</translation>
+<translation id="8035059678007243127">Página de incógnito en la Memoria caché atrás/adelante: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="8035152190676905274">Lápiz</translation>
 <translation id="803703704549420287">Borrar filtros</translation>
 <translation id="8037117624646282037">Quién usó el dispositivo recientemente</translation>
@@ -4396,6 +4415,7 @@ Detalles adicionales:
 <translation id="8312841338723044391">EN VIVO</translation>
 <translation id="8314036873065514376">Nombre del comercio</translation>
 <translation id="8316555157357957253">Está en uso</translation>
+<translation id="8318680582681577962">Submarco de PDF en modo incógnito: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8319414634934645341">Uso extendido de la clave</translation>
 <translation id="831997045666694187">Tarde</translation>
 <translation id="8321448084834652864">Puedes cambiar el motor de búsqueda en cualquier momento desde la configuración de Chromium.</translation>
@@ -4562,6 +4582,7 @@ Detalles adicionales:
 <translation id="8601206103050338563">Autenticación de cliente TLS WWW</translation>
 <translation id="8604103095921958091">La pantalla de las condiciones del servicio de Compra ahora y paga después está totalmente abierta.</translation>
 <translation id="8605014984308506350">Se muestra esta advertencia porque este sitio no admite HTTPS y estás en el modo aislado. <ph name="LEARN_MORE" /></translation>
+<translation id="8615618338313291042">Aplicación de incógnito: <ph name="APP_NAME" /></translation>
 <translation id="8617269623452051934">uso de tu dispositivo</translation>
 <translation id="8619130384334725124">Motor de búsqueda predeterminado actualmente</translation>
 <translation id="8620276786115098679">Sobre Kaku n.º 7</translation>
@@ -4702,6 +4723,7 @@ Detalles adicionales:
 <translation id="885730110891505394">Compartir con Google</translation>
 <translation id="8858065207712248076">Chrome te recomienda que restablezcas la contraseña de <ph name="BEGIN_BOLD" /><ph name="ORG_NAME" /><ph name="END_BOLD" /> si la volviste a usar en otros sitios.</translation>
 <translation id="885906927438988819">Si no hay errores, <ph name="BEGIN_LINK" />prueba ejecutar el diagnóstico de red de Windows<ph name="END_LINK" />.</translation>
+<translation id="8859174528519900719">Submarco: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8861482055962701239">No se pudo guardar esta información en tu Billetera de Google. Se guardó en Chrome en este dispositivo. Chrome te ofrecerá guardarla en la Billetera la próxima vez que la uses.</translation>
 <translation id="8863218129525348270">Para realizar pagos de forma más rápida la próxima vez, guarda tu tarjeta en el dispositivo</translation>
 <translation id="8866481888320382733">Error al analizar la configuración de la política</translation>
@@ -4735,6 +4757,7 @@ Detalles adicionales:
 <translation id="8910898109640902752">20.3 × 25.4 cm (8 × 10 in)</translation>
 <translation id="8912362522468806198">Cuenta de Google</translation>
 <translation id="8914504000324227558">Volver a iniciar Chrome</translation>
+<translation id="8916476537757519021">Submarco incógnito: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8918062451146297192">CVC para tarjeta virtual</translation>
 <translation id="8919895429178014996">Ocultar todos los elementos</translation>
 <translation id="8919989290032064330">¿Quieres verificar tu identidad para completar automáticamente las formas de pago?</translation>

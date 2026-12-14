@@ -7,7 +7,7 @@
 #include <string>
 
 #include "chrome/browser/task_manager/providers/web_contents/renderer_task.h"
-#include "chrome/grit/generated_resources.h"
+#include "components/strings/grit/components_strings.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/gfx/image/image_skia.h"

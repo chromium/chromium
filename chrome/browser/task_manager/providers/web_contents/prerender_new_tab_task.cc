@@ -4,8 +4,8 @@
 
 #include "chrome/browser/task_manager/providers/web_contents/prerender_new_tab_task.h"
 
-#include "chrome/grit/generated_resources.h"
 #include "chrome/grit/theme_resources.h"
+#include "components/strings/grit/components_strings.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/gfx/image/image_skia.h"

@@ -5,7 +5,7 @@
 #include "base/byte_size.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/task_manager/providers/browser_process_task_provider.h"
-#include "chrome/grit/generated_resources.h"
+#include "components/strings/grit/components_strings.h"
 #include "components/task_manager/task_manager_observer.h"
 #include "content/public/common/child_process_id.h"
 #include "services/network/public/mojom/network_context.mojom-forward.h"
