@@ -11,6 +11,7 @@
 
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/metrics/field_trial.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/notreached.h"
@@ -222,12 +223,19 @@ class TestPermissionContext : public T {
     respond_permission_ = std::move(callback);
   }
 
+  void SetUpdateTabContextCallback(base::OnceClosure callback) {
+    update_tab_context_callback_ = std::move(callback);
+  }
+
   void SetUsesAutomaticEmbargo(bool value) { uses_automatic_embargo_ = value; }
 
  protected:
   void UpdateTabContext(const PermissionRequestData& request_data,
                         bool allowed) override {
     tab_context_updated_ = true;
+    if (update_tab_context_callback_) {
+      std::move(update_tab_context_callback_).Run();
+    }
   }
 
   bool IsRestrictedToSecureOrigins() const override { return false; }
@@ -241,6 +249,7 @@ class TestPermissionContext : public T {
   // Callback for responding to a permission once the request has been completed
   // (valid URL, kill switch disabled)
   base::OnceClosure respond_permission_;
+  base::OnceClosure update_tab_context_callback_;
   bool uses_automatic_embargo_ = true;
 };
 
@@ -1354,5 +1363,43 @@ TEST_F(PermissionContextBaseTests,
       false, 1);
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
+
+// Regression test for crbug.com/592817720: UpdateTabContext() can synchronously
+// destroy the requesting RenderFrameHost, so NotifyPermissionSet() must not
+// dereference a stale RenderFrameHost* afterwards.
+TEST_F(PermissionContextBaseTests,
+       NotifyPermissionSet_UpdateTabContextDestroysFrame) {
+  auto permission_context =
+      CreateTestPermissionContext<ContentSettingsType::SENSORS>();
+  const GURL url("https://example.com");
+  SetUpUrl(url);
+
+  PermissionsClient::Get()
+      ->GetSettingsMap(browser_context())
+      ->SetContentSettingDefaultScope(url, url, ContentSettingsType::SENSORS,
+                                      CONTENT_SETTING_ALLOW);
+
+  permission_context.SetUpdateTabContextCallback(base::BindOnce(
+      &PermissionContextBaseTests::DeleteContents, base::Unretained(this)));
+
+  const PermissionRequestID id(main_rfh()->GetGlobalId(),
+                               PermissionRequestID::RequestLocalId());
+  base::HistogramTester histograms;
+  permission_context.RequestPermission(
+      std::make_unique<PermissionRequestData>(
+          content::PermissionDescriptorUtil::
+              CreatePermissionDescriptorForPermissionType(
+                  blink::PermissionType::SENSORS),
+          id, /*user_gesture=*/true, url),
+      base::BindOnce(&decltype(permission_context)::TrackPermissionDecision,
+                     base::Unretained(&permission_context)));
+
+  ASSERT_EQ(permission_context.permission_statuses().size(), 1u);
+  EXPECT_EQ(permission_context.permission_statuses()[0],
+            PermissionStatus::GRANTED);
+  EXPECT_TRUE(permission_context.tab_context_updated());
+  histograms.ExpectTotalCount(
+      "Permissions.Experimental.Usage.Sensors.IsCrossOriginFrame", 0);
+}
 
 }  // namespace permissions
