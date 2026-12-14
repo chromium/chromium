@@ -170,7 +170,6 @@ PageContextWrapper* CreatePageContextWrapper(
   PageContextWrapperConfigBuilder builder;
   if (rich_extraction) {
     builder.SetUseRichExtraction(true)
-        .SetUseRefactoredExtractor(true)
         .SetGraftCrossOriginFrameContent(true)
         .SetExtractPaidContent(true);
   }

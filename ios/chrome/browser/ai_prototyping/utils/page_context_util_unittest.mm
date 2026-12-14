@@ -143,7 +143,6 @@ TEST_F(PageContextUtilTest, CreatePageContextWrapperWithRichExtraction) {
                                    &factory));
 
   EXPECT_TRUE(fake_wrapper.config.use_rich_extraction());
-  EXPECT_TRUE(fake_wrapper.config.use_refactored_extractor());
   EXPECT_TRUE(fake_wrapper.config.graft_cross_origin_frame_content());
   EXPECT_TRUE(fake_wrapper.config.extract_paid_content());
   EXPECT_TRUE(fake_wrapper.shouldGetAnnotatedPageContent);

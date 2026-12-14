@@ -166,13 +166,6 @@ BASE_DECLARE_FEATURE(kZeroStateSuggestionsCentralization);
 // Returns true if centralization of zero-state suggestions is enabled.
 bool IsZeroStateSuggestionsCentralizationEnabled();
 
-// Feature flag to use the new refactored version of the page context extractor.
-// Acts as a killswitch where the feature is enabled by default.
-BASE_DECLARE_FEATURE(kPageContextExtractorRefactored);
-
-// Returns true if the refactored page context extractor is enabled.
-bool IsPageContextExtractorRefactoredEnabled();
-
 // Feature flag for enabling the Gemini eligibility ablation experiment.
 BASE_DECLARE_FEATURE(kGeminiEligibilityAblation);
 bool IsGeminiEligibilityAblationEnabled();

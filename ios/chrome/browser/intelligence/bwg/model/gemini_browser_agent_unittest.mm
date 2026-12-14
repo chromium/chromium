@@ -186,8 +186,7 @@ class GeminiBrowserAgentTest : public PlatformTest {
   GeminiBrowserAgentTest()
       : web_client_(std::make_unique<web::FakeWebClient>()),
         task_environment_(base::test::TaskEnvironment::TimeSource::MOCK_TIME) {
-    feature_list_.InitWithFeatures(
-        {kPageActionMenu, kPageContextExtractorRefactored}, {});
+    feature_list_.InitAndEnableFeature(kPageActionMenu);
     static_cast<web::FakeWebClient*>(web_client_.Get())
         ->SetJavaScriptFeatures(
             {web::FindInPageJavaScriptFeature::GetInstance(),
@@ -283,18 +282,10 @@ class GeminiBrowserAgentTest : public PlatformTest {
     web_frames_manager->AddWebFrame(std::move(main_frame));
     web_state->SetWebFramesManager(web::ContentWorld::kIsolatedWorld,
                                    std::move(web_frames_manager));
-
-    // Also set for kPageContentWorld as PageContextExtractor might use it
-    // depending on flags
-    auto page_content_frames_manager =
-        std::make_unique<web::FakeWebFramesManager>();
-    auto main_frame_page_content =
-        web::FakeWebFrame::CreateMainWebFrame(GURL("https://example.com"));
-    main_frame_page_content->set_browser_state(personal_profile_);
-    page_content_frames_manager->AddWebFrame(
-        std::move(main_frame_page_content));
-    web_state->SetWebFramesManager(web::ContentWorld::kPageContentWorld,
-                                   std::move(page_content_frames_manager));
+    // `ChildFrameRegistrar` unconditionally observes both content worlds.
+    web_state->SetWebFramesManager(
+        web::ContentWorld::kPageContentWorld,
+        std::make_unique<web::FakeWebFramesManager>());
 
     browser_->GetWebStateList()->InsertWebState(
         std::move(web_state),

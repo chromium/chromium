@@ -31,9 +31,6 @@ class PageContextWrapperConfig {
   PageContextWrapperConfig& operator=(const PageContextWrapperConfig&);
   ~PageContextWrapperConfig();
 
-  // True to use the refactored PageContextExtractor.
-  bool use_refactored_extractor() const;
-
   // True to graft cross-origin frames. When true, the extractor will return
   // remote frame tokens for cross-origin frames instead of skipping them. These
   // tokens are then used to match with the content of the corresponding frames
@@ -93,7 +90,6 @@ class PageContextWrapperConfig {
 
   // Private constructor forces usage of the Builder.
   explicit PageContextWrapperConfig(
-      bool use_refactored_extractor,
       bool graft_cross_origin_frame_content,
       bool use_rich_extraction,
       bool use_rich_extraction_with_actionable,
@@ -107,9 +103,6 @@ class PageContextWrapperConfig {
       bool block_unsafe_pages,
       bool include_same_site_only,
       SnapshotCachePolicy snapshot_cache_policy);
-
-  // Bit to use the refactored PageContextExtractor.
-  bool use_refactored_extractor_;
 
   // Bit to graft cross-origin frames.
   bool graft_cross_origin_frame_content_;
@@ -157,10 +150,6 @@ class PageContextWrapperConfigBuilder {
  public:
   PageContextWrapperConfigBuilder();
   ~PageContextWrapperConfigBuilder();
-
-  // Sets whether to use the refactored content extractor.
-  PageContextWrapperConfigBuilder& SetUseRefactoredExtractor(
-      bool use_refactored_extractor);
 
   // Sets whether to graft cross-origin frames.
   PageContextWrapperConfigBuilder& SetGraftCrossOriginFrameContent(
@@ -238,7 +227,6 @@ class PageContextWrapperConfigBuilder {
   PageContextWrapperConfig Build() const;
 
  private:
-  bool use_refactored_extractor_;
   bool graft_cross_origin_frame_content_;
   bool use_rich_extraction_;
   bool use_rich_extraction_with_actionable_;

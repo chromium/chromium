@@ -15,13 +15,11 @@ using PageContextWrapperConfigTest = PlatformTest;
 // Tests that when flags are disabled, the builder defaults are correct.
 TEST_F(PageContextWrapperConfigTest, BuilderDefaults_FlagsDisabled) {
   base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures(
-      {}, {kPageContextExtractorRefactored,
-           kPageContextScreenshotPasswordRedaction});
+  scoped_feature_list.InitAndDisableFeature(
+      kPageContextScreenshotPasswordRedaction);
 
   PageContextWrapperConfig config = PageContextWrapperConfigBuilder().Build();
 
-  EXPECT_FALSE(config.use_refactored_extractor());
   EXPECT_FALSE(config.graft_cross_origin_frame_content());
   EXPECT_FALSE(config.use_rich_extraction());
   EXPECT_FALSE(config.use_rich_extraction_with_actionable());
@@ -32,32 +30,15 @@ TEST_F(PageContextWrapperConfigTest, BuilderDefaults_FlagsDisabled) {
                 kCaptureWhenVisibleOrUncached);
 }
 
-// Tests that when the refactored extractor flag is enabled, it's reflected in
-// the default.
-TEST_F(PageContextWrapperConfigTest,
-       BuilderDefaults_RefactoredExtractorEnabled) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures({kPageContextExtractorRefactored}, {});
-
-  PageContextWrapperConfig config = PageContextWrapperConfigBuilder().Build();
-
-  EXPECT_TRUE(config.use_refactored_extractor());
-  EXPECT_FALSE(config.graft_cross_origin_frame_content());
-  EXPECT_FALSE(config.use_rich_extraction());
-  EXPECT_FALSE(config.use_rich_extraction_with_actionable());
-}
-
 // Tests that the builder's setter methods correctly override defaults.
 TEST_F(PageContextWrapperConfigTest, BuilderSetters) {
   // Regardless of the feature flag state, explicit setters should work.
   base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures(
-      {}, {kPageContextExtractorRefactored,
-           kPageContextScreenshotPasswordRedaction});
+  scoped_feature_list.InitAndDisableFeature(
+      kPageContextScreenshotPasswordRedaction);
 
   PageContextWrapperConfig config =
       PageContextWrapperConfigBuilder()
-          .SetUseRefactoredExtractor(true)
           .SetGraftCrossOriginFrameContent(true)
           .SetUseRichExtraction(true)
           .SetUseRichExtractionWithActionable(true)
@@ -66,7 +47,6 @@ TEST_F(PageContextWrapperConfigTest, BuilderSetters) {
               PageContextWrapperConfig::SnapshotCachePolicy::kBypassCache)
           .Build();
 
-  EXPECT_TRUE(config.use_refactored_extractor());
   EXPECT_TRUE(config.graft_cross_origin_frame_content());
   EXPECT_TRUE(config.use_rich_extraction());
   EXPECT_TRUE(config.use_rich_extraction_with_actionable());

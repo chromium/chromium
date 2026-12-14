@@ -19,13 +19,11 @@
 #import "base/base64.h"
 #import "base/check.h"
 #import "base/check_op.h"
-#import "base/feature_list.h"
 #import "base/functional/bind.h"
 #import "base/logging.h"
 #import "base/memory/weak_ptr.h"
 #import "base/not_fatal_until.h"
 #import "base/numerics/safe_conversions.h"
-#import "base/strings/string_util.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversions.h"
 #import "base/task/bind_post_task.h"
@@ -40,7 +38,6 @@
 #import "components/autofill/ios/form_util/child_frame_registrar.h"
 #import "components/optimization_guide/core/page_content_proto_serializer.h"
 #import "components/optimization_guide/proto/features/common_quality_data.pb.h"
-#import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/intelligence/proto_wrappers/annotated_page_content_extraction_utils.h"
 #import "ios/chrome/browser/intelligence/proto_wrappers/frame_grafter.h"
 #import "ios/chrome/browser/intelligence/proto_wrappers/page_context_extractor_java_script_feature.h"
@@ -50,7 +47,6 @@
 #import "ios/chrome/browser/snapshots/model/snapshot_tab_helper.h"
 #import "ios/public/provider/chrome/browser/intelligence/proto_wrappers/page_context_wrapper_api.h"
 #import "ios/web/find_in_page/find_in_page_java_script_feature.h"
-#import "ios/web/public/js_messaging/content_world.h"
 #import "ios/web/public/js_messaging/web_frame.h"
 #import "ios/web/public/js_messaging/web_frame_user_data.h"
 #import "ios/web/public/js_messaging/web_frames_manager.h"
@@ -116,167 +112,6 @@ constexpr optimization_guide::proto::AnnotatedPageContentVersion
     kAnnotatedPageContentVersion = optimization_guide::proto::
         AnnotatedPageContentVersion::ANNOTATED_PAGE_CONTENT_VERSION_1_0;
 // LINT.ThenChange(//components/optimization_guide/core/optimization_guide_proto_util.h:AnnotatedPageContentVersion)
-
-// The JavaScript to be executed on each WebState's WebFrames, which retrieves
-// the innerText of the document body, and recursively traverses through
-// same-origin nested iframes to retrieve their innerTexts as well,
-// constructing a tree structure. The innerText of a node also includes text
-// inside open Shadow DOM roots, which is otherwise excluded from
-// Element.innerText. iframes are marked as processed with a nonce to avoid
-// duplicate text from frames, but only for the current run. Early returns if
-// the PageContext should be detached, or the frame is not the top-most
-// same-origin frame.
-constexpr const char16_t* kInnerTextTreeJavaScript = uR"DELIM(
-(() => {
-    // Checks whether the PageContext should be detached.
-    const shouldDetachPageContext = () => {
-      // PageContext detachment logic injected below.
-      $1
-    };
-
-    // If the PageContext should be detached, early return.
-    if (shouldDetachPageContext()) {
-        return { shouldDetachPageContext: true };
-    }
-
-    // The script should only run if it has no same-origin parent. (The script
-    // should only start execution on top-most nodes of a given origin).
-    if (window.self !== window.top &&
-        location.ancestorOrigins?.[0] === location.origin) {
-        // Not the top-most same-origin frame, early exit.
-        return null;
-    }
-
-    // Direct references to `Element` members, used to read shadow roots and
-    // query descendants without going through instance properties that a
-    // hostile page could clobber (e.g. a form control named `querySelectorAll`
-    // or `shadowRoot`).
-    const shadowRootGetter =
-        Object.getOwnPropertyDescriptor(Element.prototype, 'shadowRoot')?.get;
-    const querySelectorAllMethod = Element.prototype.querySelectorAll;
-    const safeShadowRoot = (element) =>
-        element ? (shadowRootGetter ? shadowRootGetter.call(element) :
-                                      element.shadowRoot) :
-                  null;
-    const safeQuerySelectorAllAsArray = (element, selector) =>
-        Array.from(querySelectorAllMethod.call(element, selector));
-
-    // Keep this implementation in sync with `getInnerTextIncludingShadowDom()`
-    // in page_context_extractor.ts.
-    // Collects the innerText of a node, additionally piercing open Shadow DOM
-    // roots whose text is not reflected in Element.innerText. Nested shadow
-    // roots are handled through the recursion. Closed shadow roots are
-    // inaccessible from script and are skipped.
-    const getInnerTextIncludingShadowDom = (node) => {
-        if (!node) {
-            return '';
-        }
-        const texts = [];
-        const nodeText = (node.innerText || '').trim();
-        if (nodeText) {
-            texts.push(nodeText);
-        }
-        // The node itself and its light-DOM descendants may be shadow hosts.
-        // querySelectorAll does not cross shadow boundaries, so shadow hosts
-        // nested inside another shadow tree are reached via the recursion.
-        const hosts = safeQuerySelectorAllAsArray(node, '*');
-        if (safeShadowRoot(node)) {
-            hosts.unshift(node);
-        }
-        for (const host of hosts) {
-            const shadowRoot = safeShadowRoot(host);
-            if (!shadowRoot) {
-                continue;
-            }
-            // Iterate all child nodes (not just elements) so text authored
-            // directly under the shadow root is not dropped.
-            for (const shadowChild of shadowRoot.childNodes) {
-                let shadowText = '';
-                if (shadowChild.nodeType === Node.ELEMENT_NODE) {
-                    shadowText = getInnerTextIncludingShadowDom(shadowChild);
-                } else if (shadowChild.nodeType === Node.TEXT_NODE) {
-                    shadowText = (shadowChild.textContent || '').trim();
-                }
-                if (shadowText) {
-                    texts.push(shadowText);
-                }
-            }
-        }
-        // `innerText` above collects all light-DOM text at once. Shadow-DOM
-        // chunks are therefore appended after it rather than inserted at their
-        // visual positions.
-        return texts.join('\n');
-    };
-
-    // Recursively constructs the innerText tree for the passed node and its
-    // children same-origin iframes.
-    const constructSameOriginInnerTextTree = (node, frameURL, frameTitle, nonceAttributeValue) => {
-        // Early return if the node is null or already processed.
-        if (!node || node.getAttribute('data-__gCrWeb-innerText-processed') === nonceAttributeValue) {
-            return null;
-        }
-
-        // Mark node as processed.
-        node.setAttribute('data-__gCrWeb-innerText-processed', nonceAttributeValue);
-
-        // Get all nested iframes within the current node.
-        const nestedIframes = node.getElementsByTagName('iframe');
-        const childNodeInnerTexts = [...nestedIframes].map(iframe => {
-            if (!iframe) {
-                return null;
-            }
-
-            // Try to access the iframe's body, failure is possible (cross-origin iframes).
-            let iframeBody;
-            let iframeTitle;
-            try {
-                const contentDoc = iframe.contentDocument;
-                iframeBody = contentDoc ? contentDoc.body : null;
-                iframeTitle = contentDoc ? contentDoc.title : '';
-            } catch (error) {
-                return null;
-            }
-
-            // Recursively construct the innerText tree for the iframe's body.
-            return iframeBody ? constructSameOriginInnerTextTree(iframeBody,
-                iframe.src, iframeTitle, nonceAttributeValue) : null;
-        });
-
-        const result = {
-            currentNodeInnerText: getInnerTextIncludingShadowDom(node),
-            children: childNodeInnerTexts.filter(item => item !== null),
-            sourceUrl: frameURL,
-            title: frameTitle,
-        };
-
-        // Anchor tag retrieval logic injected below.
-        $2
-
-        return result;
-    };
-
-    return constructSameOriginInnerTextTree(document.body, window.location.href, document.title, "$3");
-})();
-  )DELIM";
-
-// The JavaScript to be executed in each WebFrame which gets all of a frame's
-// anchor tags and adds them to an array with their corresponding URL and
-// textContent (which includes all text, including text that is not visually
-// rendered). Injected into the main script.
-constexpr const char16_t* kAnchorTagsJavaScript = uR"DELIM(
-// Add all the frame's anchor tags to a links array with their HREF/URL and
-// textContent.
-const linksArray = [];
-const anchorElements = node.querySelectorAll('a[href]');
-anchorElements.forEach((anchor) => {
-    linksArray.push({
-        href: (anchor instanceof SVGAElement) ? anchor.href.baseVal : anchor.href,
-        linkText: anchor.textContent
-    });
-});
-
-result.links = linksArray;
-  )DELIM";
 
 // We match Blue*'s PDF size limit of 64 MB.
 // TODO(crbug.com/485311221): make this configurable per-provider, e.g.
@@ -553,12 +388,9 @@ int LastCommittedNavigationItemID(const web::WebState& web_state) {
 // Returns the WebFramesManager to use for executing Page Context script on
 // frames.
 - (web::WebFramesManager*)webFramesManager {
-  web::ContentWorld world =
-      base::FeatureList::IsEnabled(kPageContextExtractorRefactored)
-          ? PageContextExtractorJavaScriptFeature::GetInstance()
-                ->GetSupportedContentWorld()
-          : web::ContentWorld::kPageContentWorld;
-  return _webState->GetWebFramesManager(world);
+  return _webState->GetWebFramesManager(
+      PageContextExtractorJavaScriptFeature::GetInstance()
+          ->GetSupportedContentWorld());
 }
 
 // Populates the fields of the PageContext proto which necessitate async
@@ -719,11 +551,7 @@ int LastCommittedNavigationItemID(const web::WebState& web_state) {
                      const url::Origin& securityOrigin,
                      std::optional<autofill::LocalFrameToken> frameId,
                      std::optional<base::Value> value) {
-    // TODO(crbug.com/454261374): Remove `withError` from args once we
-    // cleanup the old code. Can't provide an error object since the
-    // javascript feature doesn't support that.
     [weakWrapper aggregateJavaScriptValue:value ? &value.value() : nullptr
-                                withError:nil
                               isMainFrame:isMainFrame
                            securityOrigin:securityOrigin
                           localFrameToken:frameId];
@@ -820,128 +648,52 @@ int LastCommittedNavigationItemID(const web::WebState& web_state) {
 
   std::string nonce = base::Token::CreateRandom().ToString();
 
-  if (_config->use_refactored_extractor()) {
-    // Use the new way for extracting context.
+  // Autofill information is only needed when extracting detailed annotated
+  // page content. It is not needed when extracting inner text.
+  // TODO(crbug.com/493904351): Add kill switch by using autofill config bit.
+  if (_shouldGetAnnotatedPageContent) {
+    optimization_guide::proto::AutofillInformation* autofillInformation =
+        _rootAPCNode->mutable_profile_information()
+            ->mutable_autofill_information();
+    PopulateAutofillInformation(_webState.get(), autofillInformation);
+  }
 
-    // Autofill information is only needed when extracting detailed annotated
-    // page content. It is not needed when extracting inner text.
-    // TODO(crbug.com/493904351): Add kill switch by using autofill config bit.
-    if (_shouldGetAnnotatedPageContent) {
-      optimization_guide::proto::AutofillInformation* autofillInformation =
-          _rootAPCNode->mutable_profile_information()
-              ->mutable_autofill_information();
-      PopulateAutofillInformation(_webState.get(), autofillInformation);
-    }
-
-    if (ios::provider::IsProtectedUrl(mainFrame->GetUrl())) {
-      _forceDetachPageContext = YES;
-      annotatedPageContentBarrier.Run();
-    } else {
-      [self extractPageContextForFrame:mainFrame
-                           isMainFrame:YES
-                                 nonce:nonce
-           annotatedPageContentBarrier:annotatedPageContentBarrier];
-    }
-
-    // Execute the JavaScript on each other WebFrame and pass in the callback
-    // (which executes the barrier when run).
-    for (web::WebFrame* webFrame : webFrames) {
-      if (ios::provider::IsProtectedUrl(webFrame->GetUrl())) {
-        _forceDetachPageContext = YES;
-      }
-
-      // Skip if it's the main frame since it was already processed above, or
-      // if Page Context should already be force detached.
-      if (!webFrame || webFrame->IsMainFrame() || _forceDetachPageContext) {
-        annotatedPageContentBarrier.Run();
-        continue;
-      }
-
-      if (_config->include_same_site_only()) {
-        net::SchemefulSite childSite(webFrame->GetSecurityOrigin());
-        if (_mainFrameSite != childSite) {
-          annotatedPageContentBarrier.Run();
-          continue;
-        }
-      }
-
-      [self extractPageContextForFrame:webFrame
-                           isMainFrame:NO
-                                 nonce:nonce
-           annotatedPageContentBarrier:annotatedPageContentBarrier];
-    }
+  if (ios::provider::IsProtectedUrl(mainFrame->GetUrl())) {
+    _forceDetachPageContext = YES;
+    annotatedPageContentBarrier.Run();
   } else {
-    // Use the legacy way for extracting context.
+    [self extractPageContextForFrame:mainFrame
+                         isMainFrame:YES
+                               nonce:nonce
+         annotatedPageContentBarrier:annotatedPageContentBarrier];
+  }
 
-    // Callback to aggregate values from the JS execution.
-    auto callback = [](PageContextWrapper* weakWrapper,
-                       base::RepeatingClosure barrier, BOOL isMainFrame,
-                       const url::Origin& securityOrigin,
-                       std::optional<autofill::LocalFrameToken> frameId,
-                       const base::Value* value, NSError* error) {
-      [weakWrapper aggregateJavaScriptValue:value
-                                  withError:error
-                                isMainFrame:isMainFrame
-                             securityOrigin:securityOrigin
-                            localFrameToken:frameId];
-      barrier.Run();
-    };
-
-    // Construct the JavaScript script to be executed on each Web Frame with a
-    // random token as nonce to differentiate between runs/executions.
-    std::u16string script = base::ReplaceStringPlaceholders(
-        kInnerTextTreeJavaScript,
-        base::span<const std::u16string>(
-            {ios::provider::GetPageContextShouldDetachScript(),
-             kAnchorTagsJavaScript, base::UTF8ToUTF16(nonce)}),
-        nullptr);
-
-    // TODO(crbug.com/452568673): Refactor the force detach logic.
-
-    // If the page is not protected, execute the JavaScript on the main
-    // WebFrame first and pass in the callback (which executes the barrier
-    // when run).
-    if (ios::provider::IsProtectedUrl(mainFrame->GetUrl())) {
+  // Execute the JavaScript on each other WebFrame and pass in the callback
+  // (which executes the barrier when run).
+  for (web::WebFrame* webFrame : webFrames) {
+    if (ios::provider::IsProtectedUrl(webFrame->GetUrl())) {
       _forceDetachPageContext = YES;
-      annotatedPageContentBarrier.Run();
-    } else {
-      mainFrame->ExecuteJavaScript(
-          script,
-          base::BindOnce(
-              callback, weakSelf, annotatedPageContentBarrier,
-              /*isMainFrame=*/YES, mainFrame->GetSecurityOrigin(),
-              DeserializeFrameIdAsLocalFrameToken(mainFrame->GetFrameId())));
     }
 
-    // Execute the JavaScript on each other WebFrame and pass in the callback
-    // (which executes the barrier when run).
-    for (web::WebFrame* webFrame : webFrames) {
-      if (ios::provider::IsProtectedUrl(webFrame->GetUrl())) {
-        _forceDetachPageContext = YES;
-      }
+    // Skip if it's the main frame since it was already processed above, or
+    // if Page Context should already be force detached.
+    if (!webFrame || webFrame->IsMainFrame() || _forceDetachPageContext) {
+      annotatedPageContentBarrier.Run();
+      continue;
+    }
 
-      // Skip if it's the main frame since it was already processed above, or
-      // if Page Context should already be force detached.
-      if (!webFrame || webFrame->IsMainFrame() || _forceDetachPageContext) {
+    if (_config->include_same_site_only()) {
+      net::SchemefulSite childSite(webFrame->GetSecurityOrigin());
+      if (_mainFrameSite != childSite) {
         annotatedPageContentBarrier.Run();
         continue;
       }
-
-      if (_config->include_same_site_only()) {
-        net::SchemefulSite childSite(webFrame->GetSecurityOrigin());
-        if (_mainFrameSite != childSite) {
-          annotatedPageContentBarrier.Run();
-          continue;
-        }
-      }
-
-      webFrame->ExecuteJavaScript(
-          script,
-          base::BindOnce(
-              callback, weakSelf, annotatedPageContentBarrier,
-              /*isMainFrame=*/NO, webFrame->GetSecurityOrigin(),
-              DeserializeFrameIdAsLocalFrameToken(webFrame->GetFrameId())));
     }
+
+    [self extractPageContextForFrame:webFrame
+                         isMainFrame:NO
+                               nonce:nonce
+         annotatedPageContentBarrier:annotatedPageContentBarrier];
   }
 }
 
@@ -1558,17 +1310,11 @@ int LastCommittedNavigationItemID(const web::WebState& web_state) {
 // If it exists, parse the returned JavaScript value from the WebFrame,
 // construct its ContentNode subtree and insert it into the APC tree.
 - (void)aggregateJavaScriptValue:(const base::Value*)value
-                       withError:(NSError*)error
                      isMainFrame:(BOOL)isMainFrame
                   securityOrigin:(const url::Origin&)securityOrigin
                  localFrameToken:
                      (std::optional<autofill::LocalFrameToken>)localFrameToken {
-  if (error || !value || !value->is_dict() || !_webState) {
-    if (error) {
-      // TODO(crbug.com/401282824): Log the failure rate of aggregation.
-      DLOG(WARNING) << "Failed to fetch frame's innerText tree."
-                    << base::SysNSStringToUTF8([error localizedDescription]);
-    }
+  if (!value || !value->is_dict() || !_webState) {
     return;
   }
 

@@ -69,8 +69,7 @@ class GeminiSharedTabsManagerImplTest : public PlatformTest {
  protected:
   GeminiSharedTabsManagerImplTest()
       : task_environment_(base::test::TaskEnvironment::TimeSource::MOCK_TIME) {
-    feature_list_.InitWithFeatures(
-        {kPageActionMenu, kPageContextExtractorRefactored}, {});
+    feature_list_.InitAndEnableFeature(kPageActionMenu);
     TestProfileIOS::Builder profile_builder;
     profile_builder.AddTestingFactory(
         OptimizationGuideServiceFactory::GetInstance(),

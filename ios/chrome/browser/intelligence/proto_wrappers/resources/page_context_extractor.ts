@@ -79,8 +79,6 @@ function shouldDetachPageContext(): boolean {
   return (window as any).gCrWebPlaceholderPageContextShouldDetach() ?? false;
 }
 
-// Keep this implementation in sync with `getInnerTextIncludingShadowDom()` in
-// page_context_wrapper.mm.
 // Collects the innerText of a node, additionally piercing open Shadow DOM
 // roots whose text is not reflected in Element.innerText. Nested shadow roots
 // are handled through the recursion. Closed shadow roots are inaccessible from

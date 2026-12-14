@@ -542,12 +542,6 @@ bool IsZeroStateSuggestionsCentralizationEnabled() {
   return base::FeatureList::IsEnabled(kZeroStateSuggestionsCentralization);
 }
 
-BASE_FEATURE(kPageContextExtractorRefactored, base::FEATURE_ENABLED_BY_DEFAULT);
-
-bool IsPageContextExtractorRefactoredEnabled() {
-  return base::FeatureList::IsEnabled(kPageContextExtractorRefactored);
-}
-
 BASE_FEATURE(kGeminiEligibilityAblation, base::FEATURE_DISABLED_BY_DEFAULT);
 
 bool IsGeminiEligibilityAblationEnabled() {
