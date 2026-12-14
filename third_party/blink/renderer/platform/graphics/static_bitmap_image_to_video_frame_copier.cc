@@ -142,7 +142,14 @@ void StaticBitmapImageToVideoFrameCopier::ReadARGBPixelsSync(
     FrameReadyCallback callback) {
   DCHECK_CALLED_ON_VALID_THREAD(main_render_thread_checker_);
 
+  // `PaintImageForCurrentFrame()` on an `AcceleratedStaticBitmapImage` may
+  // re-establish `SharedGpuContext`, synchronously running queued GPU channel
+  // callbacks that trigger Oilpan sweeping and destroy our owner (and `this`).
+  auto weak_this = weak_ptr_factory_.GetWeakPtr();
   PaintImage paint_image = image->PaintImageForCurrentFrame();
+  if (!weak_this) {
+    return;
+  }
   const gfx::Size image_size(paint_image.width(), paint_image.height());
   const bool is_opaque = paint_image.IsOpaque();
   const media::VideoPixelFormat temp_argb_pixel_format =
