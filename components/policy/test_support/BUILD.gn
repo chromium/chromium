@@ -112,10 +112,6 @@ static_library("test_support") {
     deps += [
       "//components/gcm_driver:test_support",
       "//components/policy:generated_testonly",
-
-      # request_handler_for_admin.cc uses the enum name functions, and the
-      # policy proto component does not export them.
-      "//components/policy/proto:proto_internal",
     ]
     data_deps = [ "//third_party/protobuf:protoc($host_toolchain)" ]
     data = [

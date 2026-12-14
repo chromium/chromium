@@ -55,8 +55,63 @@ std::unique_ptr<HttpResponse> CreateDashboardResponse() {
   return CreateHttpResponse(net::HTTP_OK, html, "text/html; charset=utf-8");
 }
 
-std::string_view EnumNameOrUnknown(std::string_view name) {
-  return name.empty() ? "UNKNOWN" : name;
+std::string_view RemoteCommandTypeToString(em::RemoteCommand::Type type) {
+  switch (type) {
+    case em::RemoteCommand::COMMAND_ECHO_TEST:
+      return "COMMAND_ECHO_TEST";
+    case em::RemoteCommand::DEVICE_REBOOT:
+      return "DEVICE_REBOOT";
+    case em::RemoteCommand::DEVICE_SCREENSHOT:
+      return "DEVICE_SCREENSHOT";
+    case em::RemoteCommand::DEVICE_SET_VOLUME:
+      return "DEVICE_SET_VOLUME";
+    case em::RemoteCommand::DEVICE_FETCH_STATUS:
+      return "DEVICE_FETCH_STATUS";
+    case em::RemoteCommand::USER_ARC_COMMAND:
+      return "USER_ARC_COMMAND";
+    case em::RemoteCommand::DEVICE_WIPE_USERS:
+      return "DEVICE_WIPE_USERS";
+    case em::RemoteCommand::DEVICE_START_CRD_SESSION:
+      return "DEVICE_START_CRD_SESSION";
+    case em::RemoteCommand::DEVICE_REMOTE_POWERWASH:
+      return "DEVICE_REMOTE_POWERWASH";
+    case em::RemoteCommand::DEVICE_REFRESH_ENTERPRISE_MACHINE_CERTIFICATE:
+      return "DEVICE_REFRESH_ENTERPRISE_MACHINE_CERTIFICATE";
+    case em::RemoteCommand::DEVICE_GET_AVAILABLE_DIAGNOSTIC_ROUTINES:
+      return "DEVICE_GET_AVAILABLE_DIAGNOSTIC_ROUTINES";
+    case em::RemoteCommand::DEVICE_RUN_DIAGNOSTIC_ROUTINE:
+      return "DEVICE_RUN_DIAGNOSTIC_ROUTINE";
+    case em::RemoteCommand::DEVICE_GET_DIAGNOSTIC_ROUTINE_UPDATE:
+      return "DEVICE_GET_DIAGNOSTIC_ROUTINE_UPDATE";
+    case em::RemoteCommand::BROWSER_CLEAR_BROWSING_DATA:
+      return "BROWSER_CLEAR_BROWSING_DATA";
+    case em::RemoteCommand::DEVICE_RESET_EUICC:
+      return "DEVICE_RESET_EUICC";
+    case em::RemoteCommand::BROWSER_ROTATE_ATTESTATION_CREDENTIAL:
+      return "BROWSER_ROTATE_ATTESTATION_CREDENTIAL";
+    case em::RemoteCommand::FETCH_CRD_AVAILABILITY_INFO:
+      return "FETCH_CRD_AVAILABILITY_INFO";
+    case em::RemoteCommand::FETCH_SUPPORT_PACKET:
+      return "FETCH_SUPPORT_PACKET";
+    case em::RemoteCommand::QUERY_GEOLOCATION:
+      return "QUERY_GEOLOCATION";
+    case em::RemoteCommand::BROWSER_EXTENSION_UPDATE_CHECK:
+      return "BROWSER_EXTENSION_UPDATE_CHECK";
+  }
+  return "UNKNOWN";
+}
+
+std::string_view RemoteCommandResultTypeToString(
+    em::RemoteCommandResult::ResultType result) {
+  switch (result) {
+    case em::RemoteCommandResult::RESULT_IGNORED:
+      return "RESULT_IGNORED";
+    case em::RemoteCommandResult::RESULT_FAILURE:
+      return "RESULT_FAILURE";
+    case em::RemoteCommandResult::RESULT_SUCCESS:
+      return "RESULT_SUCCESS";
+  }
+  return "UNKNOWN";
 }
 
 std::unique_ptr<HttpResponse> CreateJsonResponse(net::HttpStatusCode code,
@@ -190,14 +245,12 @@ base::DictValue BuildCommandDict(const IssuedRemoteCommand& issued) {
   const em::RemoteCommand& command = issued.command;
   base::DictValue dict;
   dict.Set("command_id", static_cast<double>(command.command_id()));
-  dict.Set("type",
-           EnumNameOrUnknown(em::RemoteCommand::Type_Name(command.type())));
+  dict.Set("type", RemoteCommandTypeToString(command.type()));
   dict.Set("payload", command.payload());
   dict.Set("status", IssuedCommandStatusToString(issued.status));
   if (issued.result) {
     dict.Set("result",
-             EnumNameOrUnknown(em::RemoteCommandResult::ResultType_Name(
-                 issued.result->result())));
+             RemoteCommandResultTypeToString(issued.result->result()));
     dict.Set("result_payload", issued.result->payload());
     dict.Set("timestamp_ms", static_cast<double>(issued.result->timestamp()));
   }
