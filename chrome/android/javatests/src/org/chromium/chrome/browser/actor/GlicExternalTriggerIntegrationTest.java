@@ -38,7 +38,6 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.CriteriaHelper;
-import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
@@ -165,7 +164,6 @@ public class GlicExternalTriggerIntegrationTest {
 
     @Test
     @MediumTest
-    @DisabledTest(message = "https://crbug.com/596232777")
     public void testTriggerBeforeFirstRun_IsReplayedAfterFirstRunWithoutCaller() throws Exception {
         // First run is checked before the external trigger, so the launcher hands the trigger to
         // first run as a PendingIntent and dispatches nothing yet. Chrome sends that PendingIntent
@@ -173,38 +171,55 @@ public class GlicExternalTriggerIntegrationTest {
         // signature check today.
         // TODO(crbug.com/585203398): Update this expectation once the routing migration decides how
         // such a trigger is handled.
-        var whileFirstRunShows =
-                HistogramWatcher.newBuilder().expectNoRecords(DISPATCH_RESULT_HISTOGRAM).build();
-
-        FirstRunActivity firstRun =
-                ApplicationTestUtils.waitForActivityWithClass(
-                        FirstRunActivity.class,
-                        Stage.CREATED,
-                        () ->
-                                ContextUtils.getApplicationContext()
-                                        .startActivity(
-                                                createTrigger(CONVERSATION_ID)
-                                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
-
-        whileFirstRunShows.assertExpected();
-        PendingIntent replay =
-                IntentUtils.safeGetParcelableExtra(
-                        firstRun.getIntent(),
-                        FirstRunActivityBase.EXTRA_FRE_COMPLETE_LAUNCH_INTENT);
-        assertNotNull(replay);
-
-        var afterFirstRun =
-                HistogramWatcher.newSingleRecordWatcher(
-                        DISPATCH_RESULT_HISTOGRAM,
-                        ExternalTriggerDispatchResult.REJECTED_NOT_GOOGLE_SIGNED);
+        // Clear persisted FRE state left by earlier tests in the shard so FirstRunActivity opens.
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    FirstRunStatus.setFirstRunFlowComplete(false);
+                    FirstRunStatus.setFirstRunSkippedByPolicy(false);
+                });
+        FirstRunActivity firstRun = null;
         try {
+            var whileFirstRunShows =
+                    HistogramWatcher.newBuilder()
+                            .expectNoRecords(DISPATCH_RESULT_HISTOGRAM)
+                            .build();
+
+            firstRun =
+                    ApplicationTestUtils.waitForActivityWithClass(
+                            FirstRunActivity.class,
+                            Stage.CREATED,
+                            () ->
+                                    ContextUtils.getApplicationContext()
+                                            .startActivity(
+                                                    createTrigger(CONVERSATION_ID)
+                                                            .addFlags(
+                                                                    Intent
+                                                                            .FLAG_ACTIVITY_NEW_TASK)));
+
+            whileFirstRunShows.assertExpected();
+            PendingIntent replay =
+                    IntentUtils.safeGetParcelableExtra(
+                            firstRun.getIntent(),
+                            FirstRunActivityBase.EXTRA_FRE_COMPLETE_LAUNCH_INTENT);
+            assertNotNull(replay);
+
+            var afterFirstRun =
+                    HistogramWatcher.newSingleRecordWatcher(
+                            DISPATCH_RESULT_HISTOGRAM,
+                            ExternalTriggerDispatchResult.REJECTED_NOT_GOOGLE_SIGNED);
             ThreadUtils.runOnUiThreadBlocking(() -> FirstRunStatus.setFirstRunFlowComplete(true));
             // Sent from first run, as FirstRunActivityBase#sendFirstRunCompleteIntent() does.
             replay.send(firstRun, /* code= */ 0, /* intent= */ null);
             afterFirstRun.pollInstrumentationThreadUntilSatisfied();
         } finally {
-            ThreadUtils.runOnUiThreadBlocking(() -> FirstRunStatus.setFirstRunFlowComplete(false));
-            ApplicationTestUtils.finishActivity(firstRun);
+            if (firstRun != null) {
+                ApplicationTestUtils.finishActivity(firstRun);
+            }
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> {
+                        FirstRunStatus.setFirstRunFlowComplete(false);
+                        FirstRunStatus.setFirstRunSkippedByPolicy(false);
+                    });
         }
     }
 
