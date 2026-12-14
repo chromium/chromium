@@ -6,6 +6,9 @@
 
 #include <stddef.h>
 
+#include <memory>
+
+#include "base/check_op.h"
 #include "base/functional/bind.h"
 #include "base/strings/utf_string_conversions.h"
 #include "build/build_config.h"
@@ -72,10 +75,10 @@ END_METADATA
 MediaGalleriesDialogViews::MediaGalleriesDialogViews(
     MediaGalleriesDialogController* controller)
     : controller_(controller),
-      contents_(new views::View()),
-      auxiliary_button_(nullptr),
+      contents_(SetContentsView(std::make_unique<views::View>())),
       confirm_available_(false),
       accepted_(false) {
+  contents_observation_.Observe(contents_);
   SetButtonLabel(ui::mojom::DialogButton::kOk,
                  controller_->GetAcceptButtonText());
   SetAcceptCallback(base::BindOnce(
@@ -88,13 +91,15 @@ MediaGalleriesDialogViews::MediaGalleriesDialogViews(
       RegisterDeleteCallbackPassKey(),
       base::BindOnce(
           [](MediaGalleriesDialogViews* dialog) {
-            dialog->controller_->DialogFinished(dialog->accepted_);
+            MediaGalleriesDialogController* controller = dialog->controller_;
+            dialog->controller_ = nullptr;
+            controller->DialogFinished(dialog->accepted_);
           },
           this));
 
   std::u16string label = controller_->GetAuxiliaryButtonText();
   if (!label.empty()) {
-    auxiliary_button_ = SetExtraView(std::make_unique<views::MdTextButton>(
+    SetExtraView(std::make_unique<views::MdTextButton>(
         base::BindRepeating(
             &MediaGalleriesDialogViews::ButtonPressed, base::Unretained(this),
             base::BindRepeating(
@@ -111,9 +116,9 @@ MediaGalleriesDialogViews::MediaGalleriesDialogViews(
 }
 
 MediaGalleriesDialogViews::~MediaGalleriesDialogViews() {
-  if (!ControllerHasWebContents()) {
-    delete contents_;
-  }
+  contents_observation_.Reset();
+  contents_ = nullptr;
+  checkbox_map_.clear();
 }
 
 void MediaGalleriesDialogViews::AcceptDialogForTesting() {
@@ -238,15 +243,18 @@ bool MediaGalleriesDialogViews::AddOrUpdateGallery(
 }
 
 views::Widget* MediaGalleriesDialogViews::GetWidget() {
-  return contents_->GetWidget();
+  return contents_ ? contents_->GetWidget() : nullptr;
 }
 
 const views::Widget* MediaGalleriesDialogViews::GetWidget() const {
-  return contents_->GetWidget();
+  return contents_ ? contents_->GetWidget() : nullptr;
 }
 
-views::View* MediaGalleriesDialogViews::GetContentsView() {
-  return contents_;
+void MediaGalleriesDialogViews::OnViewIsDeleting(views::View* observed_view) {
+  CHECK_EQ(observed_view, contents_);
+  contents_observation_.Reset();
+  checkbox_map_.clear();
+  contents_ = nullptr;
 }
 
 bool MediaGalleriesDialogViews::IsDialogButtonEnabled(

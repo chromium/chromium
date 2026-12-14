@@ -6,19 +6,22 @@
 #define CHROME_BROWSER_UI_VIEWS_EXTENSIONS_MEDIA_GALLERIES_DIALOG_VIEWS_H_
 
 #include <map>
+#include <memory>
 
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
+#include "base/scoped_observation.h"
 #include "chrome/browser/media_galleries/media_galleries_dialog_controller.h"
 #include "ui/base/mojom/dialog_button.mojom.h"
 #include "ui/base/mojom/menu_source_type.mojom-forward.h"
 #include "ui/views/context_menu_controller.h"
+#include "ui/views/view_observer.h"
 #include "ui/views/window/dialog_delegate.h"
 
 namespace views {
 class Checkbox;
-class LabelButton;
 class MenuRunner;
+class View;
 class Widget;
 }  // namespace views
 
@@ -28,7 +31,8 @@ class MediaGalleryCheckboxView;
 // upon construction.
 class MediaGalleriesDialogViews : public MediaGalleriesDialog,
                                   public views::ContextMenuController,
-                                  public views::DialogDelegate {
+                                  public views::DialogDelegate,
+                                  public views::ViewObserver {
  public:
   explicit MediaGalleriesDialogViews(
       MediaGalleriesDialogController* controller);
@@ -45,7 +49,6 @@ class MediaGalleriesDialogViews : public MediaGalleriesDialog,
   // views::DialogDelegate:
   views::Widget* GetWidget() override;
   const views::Widget* GetWidget() const override;
-  views::View* GetContentsView() override;
   bool IsDialogButtonEnabled(ui::mojom::DialogButton button) const override;
 
   // views::ContextMenuController:
@@ -53,6 +56,9 @@ class MediaGalleriesDialogViews : public MediaGalleriesDialog,
       views::View* source,
       const gfx::Point& point,
       ui::mojom::MenuSourceType source_type) override;
+
+  // views::ViewObserver:
+  void OnViewIsDeleting(views::View* observed_view) override;
 
  private:
   friend class MediaGalleriesDialogTest;
@@ -88,17 +94,17 @@ class MediaGalleriesDialogViews : public MediaGalleriesDialog,
   // Callback for MenuRunner.
   void OnMenuClosed();
 
-  raw_ptr<MediaGalleriesDialogController, DanglingUntriaged> controller_;
+  raw_ptr<MediaGalleriesDialogController> controller_;
 
-  // The contents of the dialog. Owned by the view hierarchy, except in tests.
-  raw_ptr<views::View, AcrossTasksDanglingUntriaged> contents_;
+  // The contents of the dialog, owned by WidgetDelegate until transferred to
+  // the Widget view hierarchy, and cleared via OnViewIsDeleting().
+  raw_ptr<views::View> contents_;
+
+  base::ScopedObservation<views::View, views::ViewObserver>
+      contents_observation_{this};
 
   // A map from gallery ID to views::Checkbox view.
   CheckboxMap checkbox_map_;
-
-  // Pointer to the controller specific auxiliary button, NULL otherwise.
-  // Owned by parent in the dialog views tree.
-  raw_ptr<views::LabelButton, AcrossTasksDanglingUntriaged> auxiliary_button_;
 
   // This tracks whether the confirm button can be clicked. It starts as false
   // if no checkboxes are ticked. After there is any interaction, or some

@@ -6,6 +6,8 @@
 
 #include <stdint.h>
 
+#include <memory>
+
 #include "base/memory/raw_ptr.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
@@ -84,12 +86,13 @@ class MediaGalleriesDialogTest : public ChromeViewsTestBase {
   }
 
   views::Checkbox* checkbox() { return checkbox_; }
+  void clear_checkbox() { checkbox_ = nullptr; }
 
  private:
   // TODO(gbillock): Get rid of this mock; make something specialized.
   NiceMock<MediaGalleriesDialogControllerMock> controller_;
 
-  raw_ptr<views::Checkbox, DanglingUntriaged> checkbox_ = nullptr;
+  raw_ptr<views::Checkbox> checkbox_ = nullptr;
 };
 
 // Tests that checkboxes are initialized according to the contents of
@@ -130,6 +133,7 @@ TEST_F(MediaGalleriesDialogTest, ToggleCheckboxes) {
   EXPECT_CALL(*controller(), DidToggleEntry(1, true));
   test_api.NotifyClick(dummy_event);  // Toggles to checked before notifying.
 
+  clear_checkbox();
   widget->CloseNow();
 }
 
@@ -181,4 +185,49 @@ TEST_F(MediaGalleriesDialogTest, ForgetDeletes) {
   attached_permissions.pop_back();
   dialog.UpdateGalleries();
   EXPECT_EQ(1U, dialog.checkbox_map_.size());
+}
+
+// Verifies that closing the widget does not leave a dangling controller
+// pointer when DialogFinished() synchronously deletes the controller and its
+// owned dialog (mirroring MediaGalleriesPermissionController in production).
+TEST_F(MediaGalleriesDialogTest, SelfDeletingControllerOnDialogFinished) {
+  class SelfDeletingController
+      : public NiceMock<MediaGalleriesDialogControllerMock> {
+   public:
+    explicit SelfDeletingController(bool* finished) : finished_(finished) {
+      std::vector<std::u16string> headers = {std::u16string()};
+      ON_CALL(*this, GetSectionHeaders()).WillByDefault(Return(headers));
+      EXPECT_CALL(*this, GetSectionEntries(_)).Times(AnyNumber());
+    }
+
+    void StartDialog(std::unique_ptr<MediaGalleriesDialogViews> dialog) {
+      dialog_ = std::move(dialog);
+    }
+
+    void DialogFinished(bool accepted) override {
+      *finished_ = true;
+      delete this;
+    }
+
+   private:
+    raw_ptr<bool> finished_;
+    std::unique_ptr<MediaGalleriesDialogViews> dialog_;
+  };
+
+  bool dialog_finished = false;
+  auto* self_deleting_controller = new SelfDeletingController(&dialog_finished);
+  auto owned_dialog =
+      std::make_unique<MediaGalleriesDialogViews>(self_deleting_controller);
+  owned_dialog->SetModalType(ui::mojom::ModalType::kWindow);
+
+  views::Widget::InitParams params = ChromeViewsTestBase::CreateParams(
+      views::Widget::InitParams::CLIENT_OWNS_WIDGET,
+      views::Widget::InitParams::TYPE_WINDOW);
+  params.delegate = owned_dialog.get();
+  self_deleting_controller->StartDialog(std::move(owned_dialog));
+
+  auto widget = std::make_unique<views::Widget>();
+  widget->Init(std::move(params));
+  widget->CloseNow();
+  EXPECT_TRUE(dialog_finished);
 }
