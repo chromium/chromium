@@ -14,6 +14,7 @@
 
 #include "base/memory/raw_ref.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/run_loop.h"
 #include "base/synchronization/waitable_event.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
@@ -42,6 +43,12 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
+#include "components/password_manager/core/browser/password_hash_data.h"
+#endif
 
 namespace password_manager {
 namespace {
@@ -212,13 +219,18 @@ class PasswordReuseManagerImplTest : public testing::Test {
     account_store_->Init();
   }
 
-  void Initialize(bool should_mock_password_reuse_detector = false) {
+  void Initialize(
+      bool should_mock_password_reuse_detector = false,
+      [[maybe_unused]] std::unique_ptr<MockSharedPreferencesDelegateAndroid>
+          custom_shared_pref_delegate = nullptr) {
     std::unique_ptr<MockSharedPreferencesDelegateAndroid>
         mock_shared_pref_delegate_android;
     std::unique_ptr<MockPasswordReuseDetector> mock_password_reuse_detector;
 #if BUILDFLAG(IS_ANDROID)
     mock_shared_pref_delegate_android =
-        std::make_unique<MockSharedPreferencesDelegateAndroid>();
+        custom_shared_pref_delegate
+            ? std::move(custom_shared_pref_delegate)
+            : std::make_unique<MockSharedPreferencesDelegateAndroid>();
     shared_pref_delegate_android_ = mock_shared_pref_delegate_android.get();
     mock_password_reuse_detector =
         std::make_unique<MockPasswordReuseDetector>();
@@ -718,13 +730,16 @@ TEST_F(PasswordReuseManagerImplTest, GaiaPasswordSavedFromSharedPref) {
   ON_CALL(*shared_pref_delegate_android(), GetCredentials(_))
       .WillByDefault(Return(
           "[{\"Login.accountIdentifier\": \"test_user@gmail.com\", "
-          "\"Login.hashedPassword\": 23423423432, \"Login.salt\": \"salt\"}]"));
+          "\"Login.hashedPassword\": 23423423432, \"Login.salt\": \"salt\", "
+          "\"Login.passwordLength\": 12}]"));
   EXPECT_CALL(*shared_pref_delegate_android(), SetCredentials("[]"));
-  EXPECT_CALL(*password_reuse_detector(), UseGaiaPasswordHash(_));
+  base::RunLoop run_loop;
+  EXPECT_CALL(*password_reuse_detector(), UseGaiaPasswordHash(_))
+      .WillOnce([&run_loop]() { run_loop.Quit(); });
   identity_test_env().SetPrimaryAccount("test_user@gmail.com",
                                         signin::ConsentLevel::kSignin);
 
-  RunUntilIdle();
+  run_loop.Run();
 
   PasswordHashData password_hash_data =
       ConvertToPasswordHashData(
@@ -733,8 +748,47 @@ TEST_F(PasswordReuseManagerImplTest, GaiaPasswordSavedFromSharedPref) {
   EXPECT_EQ("test_user@gmail.com", password_hash_data.username);
   EXPECT_EQ("salt", password_hash_data.salt);
   EXPECT_EQ(23423423432u, password_hash_data.hash);
-  EXPECT_EQ(8u, password_hash_data.length);
+  EXPECT_EQ(12u, password_hash_data.length);
   EXPECT_EQ(1u, prefs().GetList(prefs::kPasswordHashDataList).size());
+}
+
+TEST_F(PasswordReuseManagerImplTest,
+       GaiaPasswordNotSavedFromSharedPrefWithoutPasswordLength) {
+  base::HistogramTester histogram_tester;
+  Initialize(/*should_mock_password_reuse_detector=*/true);
+  ON_CALL(*shared_pref_delegate_android(), GetCredentials(_))
+      .WillByDefault(Return(
+          "[{\"Login.accountIdentifier\": \"test_user@gmail.com\", "
+          "\"Login.hashedPassword\": 23423423432, \"Login.salt\": \"salt\"}]"));
+  EXPECT_CALL(*shared_pref_delegate_android(), SetCredentials("[]"));
+  EXPECT_CALL(*password_reuse_detector(), UseGaiaPasswordHash(_)).Times(0);
+  identity_test_env().SetPrimaryAccount("test_user@gmail.com",
+                                        signin::ConsentLevel::kSignin);
+  FastForwardUntilNoTasksRemain();
+
+  EXPECT_EQ(0u, prefs().GetList(prefs::kPasswordHashDataList).size());
+  histogram_tester.ExpectTotalCount(
+      "PasswordProtection.SharedPrefCredentialsAccessOutcome", 0);
+}
+
+TEST_F(PasswordReuseManagerImplTest,
+       GaiaPasswordNotSavedFromSharedPrefWithInvalidPasswordLength) {
+  base::HistogramTester histogram_tester;
+  Initialize(/*should_mock_password_reuse_detector=*/true);
+  ON_CALL(*shared_pref_delegate_android(), GetCredentials(_))
+      .WillByDefault(Return(
+          "[{\"Login.accountIdentifier\": \"test_user@gmail.com\", "
+          "\"Login.hashedPassword\": 23423423432, \"Login.salt\": \"salt\", "
+          "\"Login.passwordLength\": -1}]"));
+  EXPECT_CALL(*shared_pref_delegate_android(), SetCredentials("[]"));
+  EXPECT_CALL(*password_reuse_detector(), UseGaiaPasswordHash(_)).Times(0);
+  identity_test_env().SetPrimaryAccount("test_user@gmail.com",
+                                        signin::ConsentLevel::kSignin);
+  FastForwardUntilNoTasksRemain();
+
+  EXPECT_EQ(0u, prefs().GetList(prefs::kPasswordHashDataList).size());
+  histogram_tester.ExpectTotalCount(
+      "PasswordProtection.SharedPrefCredentialsAccessOutcome", 0);
 }
 
 TEST_F(PasswordReuseManagerImplTest,
@@ -767,13 +821,178 @@ TEST_F(PasswordReuseManagerImplTest, NoPasswordSavedFromDifferentUsernames) {
   ON_CALL(*shared_pref_delegate_android(), GetCredentials(_))
       .WillByDefault(Return(
           "[{\"Login.accountIdentifier\": \"test_user@gmail.com\", "
-          "\"Login.hashedPassword\": 23423423432, \"Login.salt\": \"salt\"}]"));
+          "\"Login.hashedPassword\": 23423423432, \"Login.salt\": \"salt\", "
+          "\"Login.passwordLength\": 12}]"));
   identity_test_env().SetPrimaryAccount("different_test_user@gmail.com",
                                         signin::ConsentLevel::kSignin);
 
   RunUntilIdle();
 
   EXPECT_EQ(0u, prefs().GetList(prefs::kPasswordHashDataList).size());
+}
+
+TEST_F(PasswordReuseManagerImplTest,
+       GaiaPasswordSavedFromSharedPrefWhenAlreadySignedInOnInit) {
+  base::HistogramTester histogram_tester;
+  auto delegate = std::make_unique<MockSharedPreferencesDelegateAndroid>();
+  ON_CALL(*delegate, GetCredentials(_))
+      .WillByDefault(Return(
+          "[{\"Login.accountIdentifier\": \"test_user@gmail.com\", "
+          "\"Login.hashedPassword\": 23423423432, \"Login.salt\": \"salt\", "
+          "\"Login.passwordLength\": 12}]"));
+  EXPECT_CALL(*delegate, SetCredentials("[]"));
+
+  identity_test_env().SetPrimaryAccount("test_user@gmail.com",
+                                        signin::ConsentLevel::kSignin);
+  Initialize(/*should_mock_password_reuse_detector=*/true, std::move(delegate));
+
+  ASSERT_EQ(1u, prefs().GetList(prefs::kPasswordHashDataList).size());
+  std::optional<PasswordHashData> password_hash_data =
+      ConvertToPasswordHashData(
+          prefs().GetList(prefs::kPasswordHashDataList)[0]);
+  ASSERT_TRUE(password_hash_data.has_value());
+  EXPECT_EQ("test_user@gmail.com", password_hash_data->username);
+  EXPECT_EQ("salt", password_hash_data->salt);
+  EXPECT_EQ(23423423432u, password_hash_data->hash);
+  EXPECT_EQ(12u, password_hash_data->length);
+  histogram_tester.ExpectUniqueSample(
+      "PasswordManager.SyncPasswordHashChange",
+      metrics_util::GaiaPasswordHashChange::SAVED_ON_CHROME_SIGNIN, 1);
+  histogram_tester.ExpectTotalCount(
+      "PasswordProtection.SharedPrefCredentialsAccessOutcome", 0);
+}
+
+TEST_F(PasswordReuseManagerImplTest,
+       GaiaPasswordUpdatedFromSharedPrefWhenHashExistsOnInit) {
+  base::HistogramTester histogram_tester;
+  HashPasswordManager hash_password_manager(CreateTestEncryptor());
+  hash_password_manager.set_prefs(&prefs());
+  ASSERT_TRUE(hash_password_manager.SavePasswordHash(
+      "test_user@gmail.com", u"longpassword2", /*is_gaia_password=*/true));
+
+  auto delegate = std::make_unique<MockSharedPreferencesDelegateAndroid>();
+  ON_CALL(*delegate, GetCredentials(_))
+      .WillByDefault(Return(
+          "[{\"Login.accountIdentifier\": \"test_user@gmail.com\", "
+          "\"Login.hashedPassword\": 23423423432, \"Login.salt\": \"salt\", "
+          "\"Login.passwordLength\": 12}]"));
+  EXPECT_CALL(*delegate, SetCredentials("[]"));
+
+  identity_test_env().SetPrimaryAccount("test_user@gmail.com",
+                                        signin::ConsentLevel::kSignin);
+  Initialize(/*should_mock_password_reuse_detector=*/true, std::move(delegate));
+
+  ASSERT_EQ(1u, prefs().GetList(prefs::kPasswordHashDataList).size());
+  std::optional<PasswordHashData> password_hash_data =
+      ConvertToPasswordHashData(
+          prefs().GetList(prefs::kPasswordHashDataList)[0]);
+  ASSERT_TRUE(password_hash_data.has_value());
+  EXPECT_EQ("test_user@gmail.com", password_hash_data->username);
+  EXPECT_EQ(12u, password_hash_data->length);
+  EXPECT_EQ("salt", password_hash_data->salt);
+  EXPECT_EQ(23423423432u, password_hash_data->hash);
+  histogram_tester.ExpectUniqueSample(
+      "PasswordManager.SyncPasswordHashChange",
+      metrics_util::GaiaPasswordHashChange::SAVED_ON_CHROME_SIGNIN, 1);
+  histogram_tester.ExpectTotalCount(
+      "PasswordProtection.SharedPrefCredentialsAccessOutcome", 0);
+}
+
+TEST_F(PasswordReuseManagerImplTest,
+       GaiaPasswordSavedFromSharedPrefDetectedByCheckReuse) {
+  const std::u16string password = u"longpassword";
+  const std::string salt = "salt";
+  const uint64_t expected_hash = CalculatePasswordHash(password, salt);
+
+  auto delegate = std::make_unique<MockSharedPreferencesDelegateAndroid>();
+  ON_CALL(*delegate, GetCredentials(_))
+      .WillByDefault(Return(base::StrCat(
+          {"[{\"Login.accountIdentifier\": \"test_user@gmail.com\", "
+           "\"Login.hashedPassword\": ",
+           base::NumberToString(expected_hash), ", \"Login.salt\": \"", salt,
+           "\", \"Login.passwordLength\": ",
+           base::NumberToString(password.size()), "}]"})));
+  EXPECT_CALL(*delegate, SetCredentials("[]"));
+
+  identity_test_env().SetPrimaryAccount("test_user@gmail.com",
+                                        signin::ConsentLevel::kSignin);
+  Initialize(/*should_mock_password_reuse_detector=*/false,
+             std::move(delegate));
+
+  std::optional<PasswordHashData> stored_hash =
+      GetPasswordFromPref(CreateTestEncryptor(), "test_user@gmail.com",
+                          /*is_gaia_password=*/true, prefs());
+  ASSERT_TRUE(stored_hash.has_value());
+
+  MockPasswordReuseDetectorConsumer mock_consumer;
+  base::RunLoop run_loop;
+  EXPECT_CALL(mock_consumer,
+              OnReuseCheckDone(true, password.size(), Matches(stored_hash),
+                               IsEmpty(), 0, _, _))
+      .WillOnce([&run_loop]() { run_loop.Quit(); });
+  reuse_manager()->CheckReuse(u"prefix" + password, "https://evil.com",
+                              &mock_consumer);
+  run_loop.Run();
+}
+
+TEST_F(PasswordReuseManagerImplTest,
+       GaiaPasswordSavedFromSharedPrefWhenAlreadySignedInAsyncOsCrypt) {
+  auto async_os_crypt = os_crypt_async::GetTestOSCryptAsyncForTesting(
+      /*is_sync_for_unittests=*/false);
+  PasswordReuseManagerImpl async_reuse_manager(async_os_crypt.get());
+
+  auto delegate = std::make_unique<MockSharedPreferencesDelegateAndroid>();
+  ON_CALL(*delegate, GetCredentials(_))
+      .WillByDefault(Return(
+          "[{\"Login.accountIdentifier\": \"test_user@gmail.com\", "
+          "\"Login.hashedPassword\": 23423423432, \"Login.salt\": \"salt\", "
+          "\"Login.passwordLength\": 12}]"));
+  EXPECT_CALL(*delegate, SetCredentials("[]"));
+
+  auto detector = std::make_unique<MockPasswordReuseDetector>();
+  EXPECT_CALL(*detector, UseGaiaPasswordHash(_));
+
+  identity_test_env().SetPrimaryAccount("test_user@gmail.com",
+                                        signin::ConsentLevel::kSignin);
+  async_reuse_manager.Init(&prefs(), &local_prefs(), profile_store(),
+                           account_store(), std::move(detector),
+                           identity_test_env().identity_manager(),
+                           std::move(delegate));
+  FastForwardUntilNoTasksRemain();
+
+  ASSERT_EQ(1u, prefs().GetList(prefs::kPasswordHashDataList).size());
+  ASSERT_NE(nullptr, async_reuse_manager.GetHashPasswordManager());
+  std::optional<PasswordHashData> password_hash_data =
+      async_reuse_manager.GetHashPasswordManager()->RetrievePasswordHash(
+          "test_user@gmail.com", /*is_gaia_password=*/true);
+  ASSERT_TRUE(password_hash_data.has_value());
+  EXPECT_EQ("test_user@gmail.com", password_hash_data->username);
+  EXPECT_EQ("salt", password_hash_data->salt);
+  EXPECT_EQ(23423423432u, password_hash_data->hash);
+  EXPECT_EQ(12u, password_hash_data->length);
+
+  async_reuse_manager.Shutdown();
+  FastForwardUntilNoTasksRemain();
+}
+
+TEST_F(PasswordReuseManagerImplTest,
+       NoPasswordSavedFromDifferentUsernamesWhenAlreadySignedInOnInit) {
+  base::HistogramTester histogram_tester;
+  auto delegate = std::make_unique<MockSharedPreferencesDelegateAndroid>();
+  ON_CALL(*delegate, GetCredentials(_))
+      .WillByDefault(Return(
+          "[{\"Login.accountIdentifier\": \"test_user@gmail.com\", "
+          "\"Login.hashedPassword\": 23423423432, \"Login.salt\": \"salt\", "
+          "\"Login.passwordLength\": 12}]"));
+  EXPECT_CALL(*delegate, SetCredentials(_)).Times(0);
+
+  identity_test_env().SetPrimaryAccount("different_test_user@gmail.com",
+                                        signin::ConsentLevel::kSignin);
+  Initialize(/*should_mock_password_reuse_detector=*/true, std::move(delegate));
+
+  EXPECT_EQ(0u, prefs().GetList(prefs::kPasswordHashDataList).size());
+  histogram_tester.ExpectTotalCount(
+      "PasswordProtection.SharedPrefCredentialsAccessOutcome", 0);
 }
 
 TEST_F(PasswordReuseManagerImplTest, OnLoginsRetainedCalledWithCorrectParams) {

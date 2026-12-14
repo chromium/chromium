@@ -47,6 +47,7 @@ public class PasswordProtectionBroadcastReceiverTest {
                 PasswordProtectionBroadcastReceiver.EXTRA_ACCOUNT_IDENTIFIER, "user1@gmail.com");
         intent.putExtra(PasswordProtectionBroadcastReceiver.EXTRA_SALT, "salt");
         intent.putExtra(PasswordProtectionBroadcastReceiver.EXTRA_HASHED_PASSWORD, 1L);
+        intent.putExtra(PasswordProtectionBroadcastReceiver.EXTRA_PASSWORD_LENGTH, 12);
         mReceiver.onReceive(mContext, intent);
         JSONArray entries =
                 new JSONArray(
@@ -65,6 +66,48 @@ public class PasswordProtectionBroadcastReceiverTest {
                 1L,
                 ((JSONObject) entries.get(0))
                         .getLong(PasswordProtectionBroadcastReceiver.EXTRA_HASHED_PASSWORD));
+        Assert.assertEquals(
+                12,
+                ((JSONObject) entries.get(0))
+                        .getInt(PasswordProtectionBroadcastReceiver.EXTRA_PASSWORD_LENGTH));
+    }
+
+    @Test
+    public void testExtrasNotSavedOnMissingPasswordLength() throws JSONException {
+        Intent intent = new Intent(LOGIN_ACTION);
+        intent.putExtra(
+                PasswordProtectionBroadcastReceiver.EXTRA_ACCOUNT_IDENTIFIER, "user1@gmail.com");
+        intent.putExtra(PasswordProtectionBroadcastReceiver.EXTRA_SALT, "salt");
+        intent.putExtra(PasswordProtectionBroadcastReceiver.EXTRA_HASHED_PASSWORD, 1L);
+        mReceiver.onReceive(mContext, intent);
+        Assert.assertNull(
+                mPrefManager.readString(ChromePreferenceKeys.PASSWORD_PROTECTION_ACCOUNTS, null));
+    }
+
+    @Test
+    public void testExtrasNotSavedOnZeroPasswordLength() throws JSONException {
+        Intent intent = new Intent(LOGIN_ACTION);
+        intent.putExtra(
+                PasswordProtectionBroadcastReceiver.EXTRA_ACCOUNT_IDENTIFIER, "user1@gmail.com");
+        intent.putExtra(PasswordProtectionBroadcastReceiver.EXTRA_SALT, "salt");
+        intent.putExtra(PasswordProtectionBroadcastReceiver.EXTRA_HASHED_PASSWORD, 1L);
+        intent.putExtra(PasswordProtectionBroadcastReceiver.EXTRA_PASSWORD_LENGTH, 0);
+        mReceiver.onReceive(mContext, intent);
+        Assert.assertNull(
+                mPrefManager.readString(ChromePreferenceKeys.PASSWORD_PROTECTION_ACCOUNTS, null));
+    }
+
+    @Test
+    public void testExtrasNotSavedOnNegativePasswordLength() throws JSONException {
+        Intent intent = new Intent(LOGIN_ACTION);
+        intent.putExtra(
+                PasswordProtectionBroadcastReceiver.EXTRA_ACCOUNT_IDENTIFIER, "user1@gmail.com");
+        intent.putExtra(PasswordProtectionBroadcastReceiver.EXTRA_SALT, "salt");
+        intent.putExtra(PasswordProtectionBroadcastReceiver.EXTRA_HASHED_PASSWORD, 1L);
+        intent.putExtra(PasswordProtectionBroadcastReceiver.EXTRA_PASSWORD_LENGTH, -1);
+        mReceiver.onReceive(mContext, intent);
+        Assert.assertNull(
+                mPrefManager.readString(ChromePreferenceKeys.PASSWORD_PROTECTION_ACCOUNTS, null));
     }
 
     @Test
@@ -73,6 +116,7 @@ public class PasswordProtectionBroadcastReceiverTest {
         intent.putExtra(PasswordProtectionBroadcastReceiver.EXTRA_ACCOUNT_IDENTIFIER, "");
         intent.putExtra(PasswordProtectionBroadcastReceiver.EXTRA_SALT, "salt");
         intent.putExtra(PasswordProtectionBroadcastReceiver.EXTRA_HASHED_PASSWORD, 1L);
+        intent.putExtra(PasswordProtectionBroadcastReceiver.EXTRA_PASSWORD_LENGTH, 12);
         mReceiver.onReceive(mContext, intent);
         Assert.assertNull(
                 mPrefManager.readString(ChromePreferenceKeys.PASSWORD_PROTECTION_ACCOUNTS, null));
@@ -85,6 +129,7 @@ public class PasswordProtectionBroadcastReceiverTest {
                 PasswordProtectionBroadcastReceiver.EXTRA_ACCOUNT_IDENTIFIER, "user1@gmail.com");
         intent.putExtra(PasswordProtectionBroadcastReceiver.EXTRA_SALT, "");
         intent.putExtra(PasswordProtectionBroadcastReceiver.EXTRA_HASHED_PASSWORD, 1L);
+        intent.putExtra(PasswordProtectionBroadcastReceiver.EXTRA_PASSWORD_LENGTH, 12);
         mReceiver.onReceive(mContext, intent);
         Assert.assertNull(
                 mPrefManager.readString(ChromePreferenceKeys.PASSWORD_PROTECTION_ACCOUNTS, null));
@@ -97,6 +142,7 @@ public class PasswordProtectionBroadcastReceiverTest {
                 PasswordProtectionBroadcastReceiver.EXTRA_ACCOUNT_IDENTIFIER, "user1@gmail.com");
         intent.putExtra(PasswordProtectionBroadcastReceiver.EXTRA_SALT, "salt");
         intent.putExtra(PasswordProtectionBroadcastReceiver.EXTRA_HASHED_PASSWORD, 0L);
+        intent.putExtra(PasswordProtectionBroadcastReceiver.EXTRA_PASSWORD_LENGTH, 12);
         mReceiver.onReceive(mContext, intent);
         Assert.assertNull(
                 mPrefManager.readString(ChromePreferenceKeys.PASSWORD_PROTECTION_ACCOUNTS, null));
@@ -109,11 +155,13 @@ public class PasswordProtectionBroadcastReceiverTest {
                 PasswordProtectionBroadcastReceiver.EXTRA_ACCOUNT_IDENTIFIER, "user1@gmail.com");
         intent.putExtra(PasswordProtectionBroadcastReceiver.EXTRA_SALT, "salt");
         intent.putExtra(PasswordProtectionBroadcastReceiver.EXTRA_HASHED_PASSWORD, 1L);
+        intent.putExtra(PasswordProtectionBroadcastReceiver.EXTRA_PASSWORD_LENGTH, 12);
         mReceiver.onReceive(mContext, intent);
         intent.putExtra(
                 PasswordProtectionBroadcastReceiver.EXTRA_ACCOUNT_IDENTIFIER, "user2@gmail.com");
         intent.putExtra(PasswordProtectionBroadcastReceiver.EXTRA_SALT, "salt");
         intent.putExtra(PasswordProtectionBroadcastReceiver.EXTRA_HASHED_PASSWORD, 2L);
+        intent.putExtra(PasswordProtectionBroadcastReceiver.EXTRA_PASSWORD_LENGTH, 16);
         mReceiver.onReceive(mContext, intent);
         JSONArray entries =
                 new JSONArray(
@@ -133,6 +181,10 @@ public class PasswordProtectionBroadcastReceiverTest {
                 ((JSONObject) entries.get(0))
                         .getLong(PasswordProtectionBroadcastReceiver.EXTRA_HASHED_PASSWORD));
         Assert.assertEquals(
+                12,
+                ((JSONObject) entries.get(0))
+                        .getInt(PasswordProtectionBroadcastReceiver.EXTRA_PASSWORD_LENGTH));
+        Assert.assertEquals(
                 "user2@gmail.com",
                 ((JSONObject) entries.get(1))
                         .getString(PasswordProtectionBroadcastReceiver.EXTRA_ACCOUNT_IDENTIFIER));
@@ -144,6 +196,10 @@ public class PasswordProtectionBroadcastReceiverTest {
                 2L,
                 ((JSONObject) entries.get(1))
                         .getLong(PasswordProtectionBroadcastReceiver.EXTRA_HASHED_PASSWORD));
+        Assert.assertEquals(
+                16,
+                ((JSONObject) entries.get(1))
+                        .getInt(PasswordProtectionBroadcastReceiver.EXTRA_PASSWORD_LENGTH));
     }
 
     @Test
@@ -153,11 +209,13 @@ public class PasswordProtectionBroadcastReceiverTest {
                 PasswordProtectionBroadcastReceiver.EXTRA_ACCOUNT_IDENTIFIER, "user1@gmail.com");
         intent.putExtra(PasswordProtectionBroadcastReceiver.EXTRA_SALT, "salt");
         intent.putExtra(PasswordProtectionBroadcastReceiver.EXTRA_HASHED_PASSWORD, 1L);
+        intent.putExtra(PasswordProtectionBroadcastReceiver.EXTRA_PASSWORD_LENGTH, 12);
         mReceiver.onReceive(mContext, intent);
         intent.putExtra(
                 PasswordProtectionBroadcastReceiver.EXTRA_ACCOUNT_IDENTIFIER, "user1@gmail.com");
         intent.putExtra(PasswordProtectionBroadcastReceiver.EXTRA_SALT, "salt2");
         intent.putExtra(PasswordProtectionBroadcastReceiver.EXTRA_HASHED_PASSWORD, 2L);
+        intent.putExtra(PasswordProtectionBroadcastReceiver.EXTRA_PASSWORD_LENGTH, 16);
         mReceiver.onReceive(mContext, intent);
         JSONArray entries =
                 new JSONArray(
@@ -176,5 +234,9 @@ public class PasswordProtectionBroadcastReceiverTest {
                 2L,
                 ((JSONObject) entries.get(0))
                         .getLong(PasswordProtectionBroadcastReceiver.EXTRA_HASHED_PASSWORD));
+        Assert.assertEquals(
+                16,
+                ((JSONObject) entries.get(0))
+                        .getInt(PasswordProtectionBroadcastReceiver.EXTRA_PASSWORD_LENGTH));
     }
 }

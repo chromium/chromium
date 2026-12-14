@@ -30,11 +30,14 @@
 #include "google_apis/gaia/gaia_auth_util.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include <string_view>
+
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
+#include "base/logging.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/numerics/safe_conversions.h"
 #include "components/os_crypt/async/common/encryptor.h"
-#include "google_apis/gaia/gaia_auth_util.h"
 #endif
 
 using base::RecordAction;
@@ -48,11 +51,6 @@ namespace {
 // Time in seconds by which calls to the password store happening on startup
 // should be delayed.
 constexpr base::TimeDelta kPasswordStoreCallDelaySeconds = base::Seconds(5);
-// Keys for accessing credentials passed from Android.
-// Must be kept in sync with PasswordProtectionBroadcastReceiver.java.
-constexpr char kLoginAccountIdentifier[] = "Login.accountIdentifier";
-constexpr char kLoginHashedPassword[] = "Login.hashedPassword";
-constexpr char kLoginSalt[] = "Login.salt";
 #endif
 
 // Represents a single CheckReuse() request. Implements functionality to
@@ -161,7 +159,9 @@ void PasswordReuseManagerImpl::Init(
 #if BUILDFLAG(IS_ANDROID)
   if (shared_pref_delegate) {
     shared_pref_delegate_ = std::move(shared_pref_delegate);
-    identity_manager_observation_.Observe(identity_manager_);
+    if (identity_manager_) {
+      identity_manager_observation_.Observe(identity_manager_);
+    }
   }
 #endif
   main_task_runner_ = base::SequencedTaskRunner::GetCurrentDefault();
@@ -180,6 +180,11 @@ void PasswordReuseManagerImpl::Init(
   account_store_ = account_store;
   profile_store_ = profile_store;
 #if BUILDFLAG(IS_ANDROID)
+  // If the user is already signed in before `PasswordReuseManager` is created
+  // (e.g. during Android first-run sign-in), `OnPrimaryAccountChanged()` was
+  // not yet observing `IdentityManager`, so check SharedPreferences on init as
+  // well.
+  SaveGaiaPasswordHashFromSharedPrefs(/*is_init=*/true);
   // Calls to the password store result in a call to Google Play Services which
   // can be resource-intesive. In order not to slow down other startup
   // operations, requesting logins is delayed by
@@ -593,79 +598,116 @@ void PasswordReuseManagerImpl::HashPasswordManagerStateChanged(
 
 void PasswordReuseManagerImpl::OnPrimaryAccountChanged(
     const signin::PrimaryAccountChangeEvent& event_details) {
-  if (DelayUntilReady(&PasswordReuseManagerImpl::OnPrimaryAccountChanged,
-                      event_details)) {
-    return;
-  }
-  if (!shared_pref_delegate_) {
-    return;
-  }
 #if BUILDFLAG(IS_ANDROID)
   // Check for a Chrome sign-in event.
   if (event_details.GetEventTypeFor(signin::ConsentLevel::kSignin) ==
       signin::PrimaryAccountChangeEvent::Type::kSet) {
-    // On Android, check if there are any gaia credentials saved for this user.
-    auto saved_creds = shared_pref_delegate_->GetCredentials("");
-    if (saved_creds.empty()) {
-      metrics_util::LogSharedPrefCredentialsAccessOutcome(
-          metrics_util::SharedPrefCredentialsAccessOutcome::kNoCredentials);
-      return;
-    }
-    auto parsed_json = base::JSONReader::ReadAndReturnValueWithError(
-        saved_creds, base::JSON_ALLOW_TRAILING_COMMAS);
-    if (!parsed_json.has_value()) {
-      LOG(ERROR) << "Error parsing JSON: " << parsed_json.error().message;
-      metrics_util::LogSharedPrefCredentialsAccessOutcome(
-          metrics_util::SharedPrefCredentialsAccessOutcome::kParseError);
-      return;
-    }
-    if (!parsed_json->is_list()) {
-      LOG(ERROR) << "Error parsing JSON: Expected a list but got non-list.";
-      metrics_util::LogSharedPrefCredentialsAccessOutcome(
-          metrics_util::SharedPrefCredentialsAccessOutcome::kBadType);
-      return;
-    }
-    auto& saved_creds_list = parsed_json->GetList();
-    if (saved_creds_list.empty()) {
-      metrics_util::LogSharedPrefCredentialsAccessOutcome(
-          metrics_util::SharedPrefCredentialsAccessOutcome::kEmptyCredentials);
-      return;
-    }
-    for (size_t i = 0; i < saved_creds_list.size(); i++) {
-      base::DictValue* saved_creds_entry = saved_creds_list[i].GetIfDict();
-      const std::string* account_id =
-          saved_creds_entry->FindString(kLoginAccountIdentifier);
-      CHECK(account_id);
-      if (identity_manager_
-              ->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin)
-              .email == *account_id) {
-        metrics_util::LogSharedPrefCredentialsAccessOutcome(
-            metrics_util::SharedPrefCredentialsAccessOutcome::kLoginMatch);
-        PasswordHashData password_hash_data;
-        password_hash_data.username = gaia::CanonicalizeEmail(*account_id);
-        password_hash_data.length = 8;  // Min size for gaia passwords is 8.
-        password_hash_data.salt = *saved_creds_entry->FindString(kLoginSalt);
-        password_hash_data.hash = static_cast<uint64_t>(
-            saved_creds_entry->FindDouble(kLoginHashedPassword).value());
-        password_hash_data.force_update = true;
-        hash_password_manager_->SavePasswordHash(password_hash_data);
-        SchedulePasswordHashUpdate(/*sign_in_state_for_metrics=*/std::nullopt);
-        metrics_util::LogGaiaPasswordHashChange(
-            metrics_util::GaiaPasswordHashChange::SAVED_ON_CHROME_SIGNIN,
-            /*is_sync_password=*/true);
-        // Remove the saved credential that matched the signed in user.
-        saved_creds_list.EraseValue(saved_creds_list[i]);
-        shared_pref_delegate_->SetCredentials(
-            base::WriteJson(saved_creds_list).value());
-        break;
-      } else {
-        metrics_util::LogSharedPrefCredentialsAccessOutcome(
-            metrics_util::SharedPrefCredentialsAccessOutcome::kLoginMismatch);
-      }
-    }
+    SaveGaiaPasswordHashFromSharedPrefs(/*is_init=*/false);
   }
 #endif
 }
+
+#if BUILDFLAG(IS_ANDROID)
+void PasswordReuseManagerImpl::SaveGaiaPasswordHashFromSharedPrefs(
+    bool is_init) {
+  if (DelayUntilReady(
+          &PasswordReuseManagerImpl::SaveGaiaPasswordHashFromSharedPrefs,
+          is_init)) {
+    return;
+  }
+  if (!shared_pref_delegate_ || !identity_manager_ ||
+      !identity_manager_->HasPrimaryAccount(signin::ConsentLevel::kSignin)) {
+    return;
+  }
+  auto maybe_log_outcome =
+      [is_init](metrics_util::SharedPrefCredentialsAccessOutcome outcome) {
+        if (!is_init) {
+          metrics_util::LogSharedPrefCredentialsAccessOutcome(outcome);
+        }
+      };
+  // Keys for accessing credentials passed from Android.
+  // Must be kept in sync with PasswordProtectionBroadcastReceiver.java.
+  static constexpr char kLoginAccountIdentifier[] = "Login.accountIdentifier";
+  static constexpr char kLoginHashedPassword[] = "Login.hashedPassword";
+  static constexpr char kLoginPasswordLength[] = "Login.passwordLength";
+  static constexpr char kLoginSalt[] = "Login.salt";
+  // On Android, check if there are any gaia credentials saved for this user.
+  auto saved_creds = shared_pref_delegate_->GetCredentials("");
+  if (saved_creds.empty()) {
+    maybe_log_outcome(
+        metrics_util::SharedPrefCredentialsAccessOutcome::kNoCredentials);
+    return;
+  }
+  auto parsed_json = base::JSONReader::ReadAndReturnValueWithError(
+      saved_creds, base::JSON_ALLOW_TRAILING_COMMAS);
+  if (!parsed_json.has_value()) {
+    LOG(ERROR) << "Error parsing JSON: " << parsed_json.error().message;
+    maybe_log_outcome(
+        metrics_util::SharedPrefCredentialsAccessOutcome::kParseError);
+    return;
+  }
+  if (!parsed_json->is_list()) {
+    LOG(ERROR) << "Error parsing JSON: Expected a list but got non-list.";
+    maybe_log_outcome(
+        metrics_util::SharedPrefCredentialsAccessOutcome::kBadType);
+    return;
+  }
+  auto& saved_creds_list = parsed_json->GetList();
+  if (saved_creds_list.empty()) {
+    maybe_log_outcome(
+        metrics_util::SharedPrefCredentialsAccessOutcome::kEmptyCredentials);
+    return;
+  }
+  const std::string primary_account_email =
+      identity_manager_->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin)
+          .email;
+  for (size_t i = 0; i < saved_creds_list.size(); ++i) {
+    base::DictValue* saved_creds_entry = saved_creds_list[i].GetIfDict();
+    const std::optional<std::string_view> account_id =
+        saved_creds_entry->FindStr(kLoginAccountIdentifier);
+    CHECK(account_id.has_value());
+    if (primary_account_email == *account_id) {
+      const std::optional<int> password_length =
+          saved_creds_entry->FindInt(kLoginPasswordLength);
+      if (password_length.has_value() && *password_length > 0) {
+        maybe_log_outcome(
+            metrics_util::SharedPrefCredentialsAccessOutcome::kLoginMatch);
+        PasswordHashData password_hash_data;
+        password_hash_data.username = gaia::CanonicalizeEmail(*account_id);
+        password_hash_data.length =
+            base::checked_cast<size_t>(*password_length);
+        password_hash_data.salt =
+            std::string(saved_creds_entry->FindStr(kLoginSalt).value());
+        password_hash_data.hash = static_cast<uint64_t>(
+            saved_creds_entry->FindDouble(kLoginHashedPassword).value());
+        // Any entry still pending in SharedPreferences was written after the
+        // previous session consumed entries (e.g., following an out-of-band
+        // password change and device re-authentication), so overwrite any
+        // existing saved hash even during Init().
+        password_hash_data.force_update = true;
+        if (hash_password_manager_->SavePasswordHash(password_hash_data)) {
+          SchedulePasswordHashUpdate(
+              /*sign_in_state_for_metrics=*/std::nullopt);
+          metrics_util::LogGaiaPasswordHashChange(
+              metrics_util::GaiaPasswordHashChange::SAVED_ON_CHROME_SIGNIN,
+              /*is_sync_password=*/true);
+        }
+      }
+      // Remove the saved (or stale lengthless) credential for the signed-in
+      // user.
+      saved_creds_list.erase(saved_creds_list.begin() + i);
+      if (std::optional<std::string> serialized_creds =
+              base::WriteJson(saved_creds_list)) {
+        shared_pref_delegate_->SetCredentials(*serialized_creds);
+      }
+      break;
+    } else {
+      maybe_log_outcome(
+          metrics_util::SharedPrefCredentialsAccessOutcome::kLoginMismatch);
+    }
+  }
+}
+#endif
 
 void PasswordReuseManagerImpl::MaybeSavePasswordHash(
     const PasswordForm* submitted_form,

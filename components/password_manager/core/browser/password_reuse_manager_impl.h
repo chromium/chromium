@@ -16,6 +16,7 @@
 #include "base/scoped_observation.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/types/expected.h"
+#include "build/build_config.h"
 #include "components/password_manager/core/browser/hash_password_manager.h"
 #include "components/password_manager/core/browser/password_manager_metrics_util.h"
 #include "components/password_manager/core/browser/password_reuse_manager.h"
@@ -136,6 +137,13 @@ class PasswordReuseManagerImpl : public PasswordReuseManager,
   // Implements signin::IdentityManager::Observer.
   void OnPrimaryAccountChanged(
       const signin::PrimaryAccountChangeEvent& event_details) override;
+
+#if BUILDFLAG(IS_ANDROID)
+  // Checks Android SharedPreferences for pending Gaia credentials matching the
+  // current primary account and saves the password hash if present. When
+  // `is_init` is true, access outcome histograms are not recorded.
+  void SaveGaiaPasswordHashFromSharedPrefs(bool is_init);
+#endif
 
   // Saves |username| and a hash of |password| for password reuse checking.
   // |is_gaia_password| indicates if it is a Gaia account. |event| is used for
