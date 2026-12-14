@@ -6,6 +6,7 @@
 
 #include "base/callback_list.h"
 #include "base/functional/bind.h"
+#include "base/i18n/language_tag.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
@@ -51,7 +52,8 @@ std::unique_ptr<KeyedService> BuildMockAimEligibilityService(
       /*url_loader_factory=*/nullptr, /*identity_manager=*/nullptr,
       AimEligibilityService::Configuration{});
   ON_CALL(*service, IsAimEligible()).WillByDefault(testing::Return(true));
-  ON_CALL(*service, GetLocaleImpl()).WillByDefault(testing::Return("en-US"));
+  ON_CALL(*service, GetLocaleImpl())
+      .WillByDefault(testing::Return(base::i18n::GetKnownLanguageTag("en-US")));
   return service;
 }
 

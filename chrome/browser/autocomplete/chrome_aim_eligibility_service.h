@@ -5,8 +5,7 @@
 #ifndef CHROME_BROWSER_AUTOCOMPLETE_CHROME_AIM_ELIGIBILITY_SERVICE_H_
 #define CHROME_BROWSER_AUTOCOMPLETE_CHROME_AIM_ELIGIBILITY_SERVICE_H_
 
-#include <string>
-
+#include "base/i18n/language_tag.h"
 #include "base/memory/scoped_refptr.h"
 #include "components/omnibox/browser/aim_eligibility_service.h"
 
@@ -30,7 +29,7 @@ class ChromeAimEligibilityService : public AimEligibilityService {
   ~ChromeAimEligibilityService() override;
 
   // AimEligibilityService:
-  std::string GetLocaleImpl() const override;
+  base::i18n::LanguageTag GetLocaleImpl() const override;
   variations::VariationsService* GetVariationsService() const override;
 };
 

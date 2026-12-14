@@ -316,7 +316,7 @@ AimEligibilityService::AimEligibilityService(
     TemplateURLService* template_url_service,
     scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
     signin::IdentityManager* identity_manager,
-    const std::string& locale,
+    const base::i18n::LanguageTag& locale,
     Configuration configuration)
     : pref_service_(pref_service),
       template_url_service_(template_url_service),
@@ -388,18 +388,8 @@ AimEligibilityService::~AimEligibilityService() {
   }
 }
 
-// static
-bool AimEligibilityService::IsIetfBcp47(const std::string& locale) {
-  return locale.find('_') == std::string::npos;
-}
-
-std::string AimEligibilityService::GetLocale() const {
-  std::string locale = GetLocaleImpl();
-  DCHECK(IsIetfBcp47(locale))
-      << "GetLocaleImpl() must return a BCP 47 formatted locale with hyphens, "
-         "not underscores: "
-      << locale;
-  return locale;
+base::i18n::LanguageTag AimEligibilityService::GetLocale() const {
+  return GetLocaleImpl();
 }
 
 std::string AimEligibilityService::GetCountryCode() const {
@@ -420,7 +410,8 @@ std::string AimEligibilityService::GetCountryCode() const {
 bool AimEligibilityService::IsLanguage(const std::string& language) const {
   // Locale follows BCP 47 format; e.g., en-US, fr-FR, ja-JP.
   // See ui/base/l10n/l10n_util.h
-  return base::StartsWith(GetLocale(), language, base::CompareCase::SENSITIVE);
+  return base::StartsWith(GetLocale().tag_string(), language,
+                          base::CompareCase::SENSITIVE);
 }
 
 base::CallbackListSubscription
@@ -1017,7 +1008,7 @@ GURL AimEligibilityService::GetRequestUrl(
     RequestSource request_source,
     const TemplateURLService* template_url_service,
     signin::IdentityManager* identity_manager,
-    const std::string& locale) {
+    const base::i18n::LanguageTag& locale) {
   if (!search::DefaultSearchProviderIsGoogle(template_url_service)) {
     return GURL();
   }
@@ -1047,14 +1038,14 @@ GURL AimEligibilityService::GetRequestUrl(
   // Append locale if mode is `kGetWithLocale`.
   if (GetServerEligibilityRequestMode() ==
       ServerEligibilityRequestMode::kGetWithLocale) {
-    url = net::AppendQueryParameter(url, "client_locale", locale);
+    url = net::AppendQueryParameter(url, "client_locale", locale.tag_string());
   }
 
   if (base::FeatureList::IsEnabled(
           omnibox::kAimEligibilityForceUsCountryCode)) {
     url = net::AppendQueryParameter(url, "client_country", "us");
   } else if (base::FeatureList::IsEnabled(
-          omnibox::kAimServerEligibilityIncludeClientCountry)) {
+                 omnibox::kAimServerEligibilityIncludeClientCountry)) {
     std::string country_code = GetCountryCode();
     url = net::AppendQueryParameter(url, "client_country", country_code);
   }
@@ -1096,7 +1087,7 @@ GURL AimEligibilityService::GetRequestUrl(
 
 void AimEligibilityService::ScheduleServerEligibilityRequest(
     RequestSource request_source,
-    const std::string& locale) {
+    const base::i18n::LanguageTag& locale) {
   bool is_debounced = false;
   if (base::FeatureList::IsEnabled(omnibox::kAimEligibilityServiceDebounce)) {
     if (request_debounce_timer_.IsRunning()) {
@@ -1114,7 +1105,7 @@ void AimEligibilityService::ScheduleServerEligibilityRequest(
 
 void AimEligibilityService::StartServerEligibilityRequest(
     RequestSource request_source,
-    const std::string& locale) {
+    const base::i18n::LanguageTag& locale) {
   if (IsManualOverrideActive() && request_source != RequestSource::kUser) {
     return;
   }
@@ -1207,7 +1198,7 @@ void AimEligibilityService::StartServerEligibilityRequest(
 
 void AimEligibilityService::OnAccessTokenAvailable(
     RequestSource request_source,
-    const std::string& locale,
+    const base::i18n::LanguageTag& locale,
     GaiaId pending_request_account,
     std::unique_ptr<network::ResourceRequest> request,
     GoogleServiceAuthError error,
@@ -1245,7 +1236,7 @@ void AimEligibilityService::OnAccessTokenAvailable(
 
 void AimEligibilityService::SendServerEligibilityRequest(
     RequestSource request_source,
-    const std::string& locale,
+    const base::i18n::LanguageTag& locale,
     GaiaId request_account,
     std::unique_ptr<network::ResourceRequest> request,
     AuthenticationMethod auth_method) {
@@ -1260,7 +1251,7 @@ void AimEligibilityService::SendServerEligibilityRequest(
   if (GetServerEligibilityRequestMode() ==
       ServerEligibilityRequestMode::kPostWithProto) {
     omnibox::AimEligibilityClientRequest client_request;
-    client_request.set_client_locale(locale);
+    client_request.set_client_locale(std::string(locale.tag_string()));
     std::string request_body;
     client_request.SerializeToString(&request_body);
     active_loader_->AttachStringForUpload(request_body,

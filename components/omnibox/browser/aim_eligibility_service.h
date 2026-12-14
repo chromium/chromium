@@ -11,6 +11,7 @@
 #include <string>
 
 #include "base/callback_list.h"
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/scoped_refptr.h"
@@ -132,7 +133,7 @@ class AimEligibilityService
       TemplateURLService* template_url_service,
       scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
       signin::IdentityManager* identity_manager,
-      const std::string& locale,
+      const base::i18n::LanguageTag& locale,
       Configuration configuration);
   ~AimEligibilityService() override;
 
@@ -311,15 +312,11 @@ class AimEligibilityService
   virtual void FetchEligibility(RequestSource source);
 
  protected:
-  // Returns the locale in the BCP 47 IETF standard.
-  // Natively enforces that the result from platform overrides does not contain
-  // underscores.
-  std::string GetLocale() const;
+  // Returns the locale as a canonical BCP-47 LanguageTag.
+  base::i18n::LanguageTag GetLocale() const;
 
   // Platform-specific implementation for fetching the locale.
-  // Implementations MUST return the locale natively formatted to the IETF BCP
-  // 47 standard (with hyphens).
-  virtual std::string GetLocaleImpl() const = 0;
+  virtual base::i18n::LanguageTag GetLocaleImpl() const = 0;
 
   // Returns the variations service.
   virtual variations::VariationsService* GetVariationsService() const = 0;
@@ -328,10 +325,6 @@ class AimEligibilityService
   std::string GetCountryCode() const;
 
   friend class AimEligibilityServiceFriend;
-
-  // Verifies that the provided locale strictly conforms to the IETF BCP 47
-  // standard by explicitly ensuring no underscores are present.
-  static bool IsIetfBcp47(const std::string& locale);
 
   // Converts RequestSource enum to histogram suffix string.
   static std::string RequestSourceToString(RequestSource source);
@@ -433,22 +426,22 @@ class AimEligibilityService
   GURL GetRequestUrl(RequestSource request_source,
                      const TemplateURLService* template_url_service,
                      signin::IdentityManager* identity_manager,
-                     const std::string& locale);
+                     const base::i18n::LanguageTag& locale);
 
   // Schedules the server request to execute after a fixed period to ensure that
   // a burst of rapid calls results in only a single server request within the
   // debounce period.
   void ScheduleServerEligibilityRequest(RequestSource request_source,
-                                        const std::string& locale);
+                                        const base::i18n::LanguageTag& locale);
 
   // Starts a server eligibility request, first fetching an access token if
   // OAuth is enabled and the user is logged in.
   void StartServerEligibilityRequest(RequestSource request_source,
-                                     const std::string& locale);
+                                     const base::i18n::LanguageTag& locale);
 
   // Callback for when an access token is available.
   void OnAccessTokenAvailable(RequestSource request_source,
-                              const std::string& locale,
+                              const base::i18n::LanguageTag& locale,
                               GaiaId pending_request_account,
                               std::unique_ptr<network::ResourceRequest> request,
                               GoogleServiceAuthError error,
@@ -458,7 +451,7 @@ class AimEligibilityService
   // token or directly by `StartServerEligibilityRequest` if OAuth is disabled.
   void SendServerEligibilityRequest(
       RequestSource request_source,
-      const std::string& locale,
+      const base::i18n::LanguageTag& locale,
       GaiaId pending_request_account,
       std::unique_ptr<network::ResourceRequest> request,
       AuthenticationMethod auth_method);

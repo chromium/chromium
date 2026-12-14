@@ -24,6 +24,7 @@
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/i18n/language_tag.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -358,7 +359,9 @@ class OmniboxPopupResourceBudgetBrowserTest
     auto eligible = [this] { return aim_eligible_; };
     ON_CALL(*service, IsAimEligible()).WillByDefault(eligible);
     ON_CALL(*service, IsFuseboxEligible()).WillByDefault(eligible);
-    ON_CALL(*service, GetLocaleImpl()).WillByDefault(testing::Return("en-US"));
+    ON_CALL(*service, GetLocaleImpl())
+        .WillByDefault(
+            testing::Return(base::i18n::GetKnownLanguageTag("en-US")));
     ON_CALL(*service, RegisterEligibilityChangedCallback(testing::_))
         .WillByDefault([this](base::RepeatingClosure callback) {
           return eligibility_changed_callbacks_.Add(std::move(callback));

@@ -47,7 +47,7 @@ class MockAimEligibilityService : public AimEligibilityService {
               (base::RepeatingClosure),
               (override));
 
-  MOCK_METHOD(std::string, GetLocaleImpl, (), (const, override));
+  MOCK_METHOD(base::i18n::LanguageTag, GetLocaleImpl, (), (const, override));
   MOCK_METHOD(variations::VariationsService*,
               GetVariationsService,
               (),

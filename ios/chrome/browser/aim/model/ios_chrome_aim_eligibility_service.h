@@ -5,8 +5,9 @@
 #ifndef IOS_CHROME_BROWSER_AIM_MODEL_IOS_CHROME_AIM_ELIGIBILITY_SERVICE_H_
 #define IOS_CHROME_BROWSER_AIM_MODEL_IOS_CHROME_AIM_ELIGIBILITY_SERVICE_H_
 
-#include <string>
+#include <string_view>
 
+#include "base/i18n/language_tag.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/omnibox/browser/aim_eligibility_service.h"
 
@@ -34,8 +35,14 @@ class IOSChromeAimEligibilityService : public AimEligibilityService {
   ~IOSChromeAimEligibilityService() override;
 
   // AimEligibilityService:
-  std::string GetLocaleImpl() const override;
+  base::i18n::LanguageTag GetLocaleImpl() const override;
   variations::VariationsService* GetVariationsService() const override;
+
+  // Parses an iOS/Apple locale identifier (e.g. "en_GB", "es_ES_PREEURO", or
+  // mixed language/region identifiers like "en-GB_US") into a canonical
+  // LanguageTag, falling back to "und" if parsing fails.
+  static base::i18n::LanguageTag ParseLocaleIdentifier(
+      std::string_view locale_identifier);
 };
 
 #endif  // IOS_CHROME_BROWSER_AIM_MODEL_IOS_CHROME_AIM_ELIGIBILITY_SERVICE_H_

@@ -36,12 +36,11 @@ ChromeAimEligibilityService::ChromeAimEligibilityService(
 
 ChromeAimEligibilityService::~ChromeAimEligibilityService() = default;
 
-std::string ChromeAimEligibilityService::GetLocaleImpl() const {
-  return g_browser_process ? std::string(g_browser_process->GetFeatures()
-                                             ->application_locale_storage()
-                                             ->GetTag()
-                                             .tag_string())
-                           : "";
+base::i18n::LanguageTag ChromeAimEligibilityService::GetLocaleImpl() const {
+  return g_browser_process ? g_browser_process->GetFeatures()
+                                 ->application_locale_storage()
+                                 ->GetTag()
+                           : base::i18n::GetKnownLanguageTag("und");
 }
 
 variations::VariationsService*

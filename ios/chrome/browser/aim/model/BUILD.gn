@@ -52,6 +52,7 @@ source_set("aim_availability") {
   ]
   deps = [
     "//base",
+    "//base/i18n:language_tag",
     "//build:branding_buildflags",
     "//components/contextual_tasks/public:feature_list",
     "//components/omnibox/browser",
@@ -124,6 +125,7 @@ source_set("unit_tests") {
     "ai_mode_button_service_ios_unittest.mm",
     "aim_tab_helper_unittest.mm",
     "ios_chrome_aim_eligibility_service_factory_unittest.mm",
+    "ios_chrome_aim_eligibility_service_unittest.mm",
   ]
   deps = [
     ":aim_availability",
@@ -131,6 +133,7 @@ source_set("unit_tests") {
     ":tab_helper",
     ":test_support",
     "//base",
+    "//base/i18n:language_tag",
     "//base/test:test_support",
     "//build:branding_buildflags",
     "//components/contextual_tasks/public:feature_list",

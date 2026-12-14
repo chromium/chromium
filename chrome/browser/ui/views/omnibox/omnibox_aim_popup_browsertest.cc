@@ -10,6 +10,7 @@
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/callback_helpers.h"
+#include "base/i18n/language_tag.h"
 #include "base/strings/strcat.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
@@ -92,7 +93,8 @@ std::unique_ptr<KeyedService> BuildMockAimEligibilityService(
       /*url_loader_factory=*/nullptr, /*identity_manager=*/nullptr,
       AimEligibilityService::Configuration{});
   ON_CALL(*service, IsAimEligible()).WillByDefault(testing::Return(true));
-  ON_CALL(*service, GetLocaleImpl()).WillByDefault(testing::Return("en-US"));
+  ON_CALL(*service, GetLocaleImpl())
+      .WillByDefault(testing::Return(base::i18n::GetKnownLanguageTag("en-US")));
   return service;
 }
 
@@ -1357,7 +1359,9 @@ class OmniboxAimPopupDeferCreationLateEligibilityBrowserTest
     ON_CALL(*service, IsAimEligible()).WillByDefault([this]() {
       return eligible_;
     });
-    ON_CALL(*service, GetLocaleImpl()).WillByDefault(testing::Return("en-US"));
+    ON_CALL(*service, GetLocaleImpl())
+        .WillByDefault(
+            testing::Return(base::i18n::GetKnownLanguageTag("en-US")));
     ON_CALL(*service, RegisterEligibilityChangedCallback(testing::_))
         .WillByDefault([this](base::RepeatingClosure callback) {
           return eligibility_changed_callbacks_.Add(std::move(callback));

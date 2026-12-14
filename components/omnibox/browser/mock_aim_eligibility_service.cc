@@ -16,7 +16,7 @@ MockAimEligibilityService::MockAimEligibilityService(
                             template_url_service,
                             url_loader_factory,
                             identity_manager,
-                            "en-US",
+                            base::i18n::GetKnownLanguageTag("en-US"),
                             std::move(configuration)) {
   ON_CALL(*this, IsServerEligibilityEnabled())
       .WillByDefault(testing::Return(true));
@@ -46,6 +46,8 @@ MockAimEligibilityService::MockAimEligibilityService(
       .WillByDefault(testing::ReturnRef(mock_response_));
   ON_CALL(*this, GetSearchboxConfig())
       .WillByDefault(testing::Return(&mock_config));
+  ON_CALL(*this, GetLocaleImpl())
+      .WillByDefault(testing::Return(base::i18n::GetKnownLanguageTag("en-US")));
   ON_CALL(*this, GetVariationsService())
       .WillByDefault(testing::Return(nullptr));
 }

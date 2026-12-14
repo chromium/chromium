@@ -370,6 +370,7 @@ static_library("browser") {
     ":pref_names",
     "//base",
     "//base:i18n",
+    "//base/i18n:language_tag",
     "//components/content_settings/core/browser",
     "//components/google/core/common",
     "//components/history/core/browser",
@@ -819,6 +820,7 @@ static_library("test_support") {
   public_deps = [
     ":browser",
     "//base",
+    "//base/i18n:language_tag",
   ]
 
   deps = [
