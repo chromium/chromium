@@ -120,8 +120,16 @@ public class MediaCaptureNotificationServiceImpl extends SplitCompatService.Impl
     @Override
     public int onStartCommand(@Nullable Intent intent, int flags, int startId) {
         if (intent == null || intent.getExtras() == null) {
-            cancelPreviousWebRtcNotifications();
-            getService().stopSelf();
+            // This is a clean-up request, e.g. from clearMediaNotifications() during deferred
+            // startup, or a sticky restart after the process was killed. Media capture may have
+            // already started in this process before the request is handled, so only clean up
+            // notifications that this service does not own. Stopping the service here would
+            // otherwise tear down an active foreground service (and its notification), which
+            // breaks background media capturing for the ongoing capture session.
+            cancelStaleWebRtcNotifications();
+            if (mNotificationsType.isEmpty()) {
+                getService().stopSelf(startId);
+            }
         } else {
             String action = intent.getAction();
             int notificationId = intent.getIntExtra(NOTIFICATION_ID_EXTRA, Tab.INVALID_TAB_ID);
@@ -184,6 +192,34 @@ public class MediaCaptureNotificationServiceImpl extends SplitCompatService.Impl
             mNotificationManager.cancel(NOTIFICATION_NAMESPACE, Integer.parseInt(iterator.next()));
         }
         mSharedPreferences.removeKey(ChromePreferenceKeys.MEDIA_WEBRTC_NOTIFICATION_IDS);
+    }
+
+    /**
+     * Cancel notifications left over from a previous browser process, while keeping the ones that
+     * are owned by this service instance. The service runs in the browser process, so any
+     * notification id tracked in {@link #mNotificationsType} was created by the current process and
+     * is still in use.
+     */
+    private void cancelStaleWebRtcNotifications() {
+        Set<String> notificationIds =
+                mSharedPreferences.readStringSet(
+                        ChromePreferenceKeys.MEDIA_WEBRTC_NOTIFICATION_IDS, null);
+        if (notificationIds == null) return;
+        Set<String> activeNotificationIds = new HashSet<>();
+        for (String id : notificationIds) {
+            int notificationId = Integer.parseInt(id);
+            if (doesNotificationExist(notificationId)) {
+                activeNotificationIds.add(id);
+                continue;
+            }
+            mNotificationManager.cancel(NOTIFICATION_NAMESPACE, notificationId);
+        }
+        if (activeNotificationIds.isEmpty()) {
+            mSharedPreferences.removeKey(ChromePreferenceKeys.MEDIA_WEBRTC_NOTIFICATION_IDS);
+        } else {
+            mSharedPreferences.writeStringSet(
+                    ChromePreferenceKeys.MEDIA_WEBRTC_NOTIFICATION_IDS, activeNotificationIds);
+        }
     }
 
     /**

@@ -227,15 +227,90 @@ public class MediaCaptureNotificationServiceImplTest {
                 ArgumentCaptor.forClass(NotificationWrapper.class);
         verify(mMockNotificationManager).notify(notificationCaptor.capture());
 
-        // Simulate sticky service restart with null intent after process crash.
-        mService.onStartCommand(null, /* flags= */ 0, /* startId= */ 2);
+        // Simulate sticky service restart with null intent after process crash. The restarted
+        // service is a new instance, which does not own the notification of the old process.
+        MockServiceImpl restartedService = new MockServiceImpl();
+        restartedService.setServiceForTesting(mMockService);
+        restartedService.onCreate();
+        restartedService.onStartCommand(null, /* flags= */ 0, /* startId= */ 2);
 
         verify(mMockNotificationManager)
                 .cancel(notificationCaptor.getValue().getMetadata().tag, NOTIFICATION_ID_1);
         assertNull(
                 ChromeSharedPreferences.getInstance()
                         .readStringSet(ChromePreferenceKeys.MEDIA_WEBRTC_NOTIFICATION_IDS, null));
-        verify(mMockService).stopSelf();
+        verify(mMockService).stopSelf(2);
+        verify(mMockService, never()).stopSelf();
+    }
+
+    @Test
+    public void testCleanupIntentWhileCapturing_keepsForegroundService() {
+        // NOTIFICATION_ID_2 was left over by a previous browser process.
+        ChromeSharedPreferences.getInstance()
+                .writeStringSet(
+                        ChromePreferenceKeys.MEDIA_WEBRTC_NOTIFICATION_IDS,
+                        Set.of(String.valueOf(NOTIFICATION_ID_2)));
+        // A restored tab starts capturing before the deferred cleanup runs.
+        when(mMediaCaptureJniMock.isCapturingAudio(mMockWebContents1)).thenReturn(true);
+        mService.onStartCommand(
+                captureUpdateIntent(TAB_ID_1, mMockWebContents1), /* flags= */ 0, /* startId= */ 1);
+
+        // clearMediaNotifications() sends an intent without extras during deferred startup.
+        mService.onStartCommand(new Intent(), /* flags= */ 0, /* startId= */ 2);
+
+        // Only the stale id is cleaned up. The foreground service and the service keep running.
+        verify(mMockNotificationManager).cancel(any(), eq(NOTIFICATION_ID_2));
+        verify(mMockForegroundServiceUtils, never()).stopForeground(any(), anyInt());
+        verify(mMockService, never()).stopSelf();
+        verify(mMockService, never()).stopSelf(anyInt());
+        Set<String> ids =
+                ChromeSharedPreferences.getInstance()
+                        .readStringSet(ChromePreferenceKeys.MEDIA_WEBRTC_NOTIFICATION_IDS, null);
+        assertNotNull(ids);
+        assertTrue(ids.contains(String.valueOf(NOTIFICATION_ID_1)));
+        assertFalse(ids.contains(String.valueOf(NOTIFICATION_ID_2)));
+
+        // The active id is still in the prefs, so the update sent when the capture ends reaches
+        // the service, which stops the foreground service and itself.
+        when(mMediaCaptureJniMock.isCapturingAudio(mMockWebContents1)).thenReturn(false);
+        mService.onStartCommand(
+                captureUpdateIntent(TAB_ID_1, mMockWebContents1), /* flags= */ 0, /* startId= */ 3);
+        verify(mMockForegroundServiceUtils)
+                .stopForeground(eq(mMockService), eq(Service.STOP_FOREGROUND_REMOVE));
+        verify(mMockService).stopSelf(3);
+    }
+
+    @Test
+    @DisableFeatures(ContentFeatureList.ANDROID_ENABLE_BACKGROUND_MEDIA_CAPTURING)
+    public void testCleanupIntentWhileCapturing_notificationManagerMode_keepsNotification() {
+        when(mMediaCaptureJniMock.isCapturingAudio(mMockWebContents1)).thenReturn(true);
+        mService.onStartCommand(
+                captureUpdateIntent(TAB_ID_1, mMockWebContents1), /* flags= */ 0, /* startId= */ 1);
+        ArgumentCaptor<NotificationWrapper> notificationCaptor =
+                ArgumentCaptor.forClass(NotificationWrapper.class);
+        verify(mMockNotificationManager).notify(notificationCaptor.capture());
+
+        // clearMediaNotifications() sends an intent without extras during deferred startup.
+        mService.onStartCommand(new Intent(), /* flags= */ 0, /* startId= */ 2);
+
+        // The notification of the ongoing capture stays, and so does the service.
+        verify(mMockNotificationManager, never())
+                .cancel(notificationCaptor.getValue().getMetadata().tag, NOTIFICATION_ID_1);
+        verify(mMockService, never()).stopSelf();
+        verify(mMockService, never()).stopSelf(anyInt());
+        Set<String> ids =
+                ChromeSharedPreferences.getInstance()
+                        .readStringSet(ChromePreferenceKeys.MEDIA_WEBRTC_NOTIFICATION_IDS, null);
+        assertNotNull(ids);
+        assertTrue(ids.contains(String.valueOf(NOTIFICATION_ID_1)));
+
+        // When the capture ends, the notification is cancelled and the service stops.
+        when(mMediaCaptureJniMock.isCapturingAudio(mMockWebContents1)).thenReturn(false);
+        mService.onStartCommand(
+                captureUpdateIntent(TAB_ID_1, mMockWebContents1), /* flags= */ 0, /* startId= */ 3);
+        verify(mMockNotificationManager)
+                .cancel(notificationCaptor.getValue().getMetadata().tag, NOTIFICATION_ID_1);
+        verify(mMockService).stopSelf(3);
     }
 
     @Test
