@@ -2,7 +2,7 @@ Name: ds_store
 Short Name: ds_store
 URL: https://github.com/dmgbuild/ds_store
 Version: N/A
-Revision: e94c714c6d1cd25e17eae5597e405eec5ba184b9
+Revision: 147e438b292ee0d50047cb2d9566ddf945ea4fd9
 Update Mechanism: Autoroll
 License: MIT
 License File: src/LICENSE
