@@ -36,7 +36,7 @@ class ChoiceCompletionMetadataStoreTest : public ::testing::Test {
   ChoiceCompletionMetadataStore store_{pref_service_};
 };
 
-TEST_F(ChoiceCompletionMetadataStoreTest, GetMetadata_Success) {
+TEST_F(ChoiceCompletionMetadataStoreTest, GetMetadataForProgram_Success) {
   const base::Time now = base::Time::Now();
   const base::Version version = version_info::GetVersion();
 
@@ -51,7 +51,9 @@ TEST_F(ChoiceCompletionMetadataStoreTest, GetMetadata_Success) {
       regional_capabilities::SerializeProgram(
           regional_capabilities::Program::kTaiyaki));
 
-  ChoiceCompletionMetadataOrError metadata = store().GetMetadata();
+  ChoiceCompletionMetadataOrError metadata =
+      store().GetMetadataForProgram(regional_capabilities::SerializeProgram(
+          regional_capabilities::Program::kTaiyaki));
 
   ASSERT_TRUE(metadata.has_value());
   EXPECT_EQ(metadata->timestamp.ToDeltaSinceWindowsEpoch().InSeconds(),
@@ -60,9 +62,17 @@ TEST_F(ChoiceCompletionMetadataStoreTest, GetMetadata_Success) {
   EXPECT_EQ(metadata->serialized_program,
             regional_capabilities::SerializeProgram(
                 regional_capabilities::Program::kTaiyaki));
+
+  ChoiceCompletionMetadataOrError other_program_metadata =
+      store().GetMetadataForProgram(regional_capabilities::SerializeProgram(
+          regional_capabilities::Program::kWaffle));
+  ASSERT_FALSE(other_program_metadata.has_value());
+  EXPECT_EQ(other_program_metadata.error(),
+            ChoiceCompletionMetadata::ParseError::kAbsent);
 }
 
-TEST_F(ChoiceCompletionMetadataStoreTest, GetMetadata_Success_Legacy) {
+TEST_F(ChoiceCompletionMetadataStoreTest,
+       GetMetadataForProgram_Success_Legacy) {
   const base::Time now = base::Time::Now();
   const base::Version version = version_info::GetVersion();
 
@@ -73,7 +83,9 @@ TEST_F(ChoiceCompletionMetadataStoreTest, GetMetadata_Success_Legacy) {
       prefs::kDefaultSearchProviderChoiceScreenCompletionVersion,
       version.GetString());
 
-  ChoiceCompletionMetadataOrError metadata = store().GetMetadata();
+  ChoiceCompletionMetadataOrError metadata =
+      store().GetMetadataForProgram(regional_capabilities::SerializeProgram(
+          regional_capabilities::Program::kWaffle));
 
   ASSERT_TRUE(metadata.has_value());
   EXPECT_EQ(metadata->timestamp.ToDeltaSinceWindowsEpoch().InSeconds(),
@@ -84,59 +96,74 @@ TEST_F(ChoiceCompletionMetadataStoreTest, GetMetadata_Success_Legacy) {
                 regional_capabilities::Program::kWaffle));
 }
 
-TEST_F(ChoiceCompletionMetadataStoreTest, GetMetadata_Error_Absent) {
-  ChoiceCompletionMetadataOrError metadata = store().GetMetadata();
+TEST_F(ChoiceCompletionMetadataStoreTest, GetMetadataForProgram_Error_Absent) {
+  ChoiceCompletionMetadataOrError metadata =
+      store().GetMetadataForProgram(regional_capabilities::SerializeProgram(
+          regional_capabilities::Program::kWaffle));
   ASSERT_FALSE(metadata.has_value());
   EXPECT_EQ(metadata.error(), ChoiceCompletionMetadata::ParseError::kAbsent);
 }
 
-TEST_F(ChoiceCompletionMetadataStoreTest, GetMetadata_Error_MissingVersion) {
+TEST_F(ChoiceCompletionMetadataStoreTest,
+       GetMetadataForProgram_Error_MissingVersion) {
   pref_service()->SetInt64(
       prefs::kDefaultSearchProviderChoiceScreenCompletionTimestamp,
       base::Time::Now().ToDeltaSinceWindowsEpoch().InSeconds());
 
-  ChoiceCompletionMetadataOrError metadata = store().GetMetadata();
+  ChoiceCompletionMetadataOrError metadata =
+      store().GetMetadataForProgram(regional_capabilities::SerializeProgram(
+          regional_capabilities::Program::kWaffle));
   ASSERT_FALSE(metadata.has_value());
   EXPECT_EQ(metadata.error(),
             ChoiceCompletionMetadata::ParseError::kMissingVersion);
 }
 
-TEST_F(ChoiceCompletionMetadataStoreTest, GetMetadata_Error_InvalidVersion) {
+TEST_F(ChoiceCompletionMetadataStoreTest,
+       GetMetadataForProgram_Error_InvalidVersion) {
   pref_service()->SetInt64(
       prefs::kDefaultSearchProviderChoiceScreenCompletionTimestamp,
       base::Time::Now().ToDeltaSinceWindowsEpoch().InSeconds());
   pref_service()->SetString(
       prefs::kDefaultSearchProviderChoiceScreenCompletionVersion, "invalid");
 
-  ChoiceCompletionMetadataOrError metadata = store().GetMetadata();
+  ChoiceCompletionMetadataOrError metadata =
+      store().GetMetadataForProgram(regional_capabilities::SerializeProgram(
+          regional_capabilities::Program::kWaffle));
   ASSERT_FALSE(metadata.has_value());
   EXPECT_EQ(metadata.error(),
             ChoiceCompletionMetadata::ParseError::kInvalidVersion);
 }
 
-TEST_F(ChoiceCompletionMetadataStoreTest, GetMetadata_Error_MissingTimestamp) {
+TEST_F(ChoiceCompletionMetadataStoreTest,
+       GetMetadataForProgram_Error_MissingTimestamp) {
   pref_service()->SetString(
       prefs::kDefaultSearchProviderChoiceScreenCompletionVersion,
       version_info::GetVersion().GetString());
-  ChoiceCompletionMetadataOrError metadata = store().GetMetadata();
+  ChoiceCompletionMetadataOrError metadata =
+      store().GetMetadataForProgram(regional_capabilities::SerializeProgram(
+          regional_capabilities::Program::kWaffle));
   ASSERT_FALSE(metadata.has_value());
   EXPECT_EQ(metadata.error(),
             ChoiceCompletionMetadata::ParseError::kMissingTimestamp);
 }
 
-TEST_F(ChoiceCompletionMetadataStoreTest, GetMetadata_Error_NullTimestamp) {
+TEST_F(ChoiceCompletionMetadataStoreTest,
+       GetMetadataForProgram_Error_NullTimestamp) {
   pref_service()->SetInt64(
       prefs::kDefaultSearchProviderChoiceScreenCompletionTimestamp, 0);
   pref_service()->SetString(
       prefs::kDefaultSearchProviderChoiceScreenCompletionVersion,
       version_info::GetVersion().GetString());
-  ChoiceCompletionMetadataOrError metadata = store().GetMetadata();
+  ChoiceCompletionMetadataOrError metadata =
+      store().GetMetadataForProgram(regional_capabilities::SerializeProgram(
+          regional_capabilities::Program::kWaffle));
   ASSERT_FALSE(metadata.has_value());
   EXPECT_EQ(metadata.error(),
             ChoiceCompletionMetadata::ParseError::kNullTimestamp);
 }
 
-TEST_F(ChoiceCompletionMetadataStoreTest, GetMetadata_Error_InvalidProgram) {
+TEST_F(ChoiceCompletionMetadataStoreTest,
+       GetMetadataForProgram_Error_InvalidProgram) {
   const base::Time now = base::Time::Now();
   const base::Version version = version_info::GetVersion();
 
@@ -149,18 +176,20 @@ TEST_F(ChoiceCompletionMetadataStoreTest, GetMetadata_Error_InvalidProgram) {
   pref_service()->SetInteger(
       prefs::kDefaultSearchProviderChoiceScreenCompletionProgram, -1);
 
-  ChoiceCompletionMetadataOrError metadata = store().GetMetadata();
+  ChoiceCompletionMetadataOrError metadata =
+      store().GetMetadataForProgram(regional_capabilities::SerializeProgram(
+          regional_capabilities::Program::kWaffle));
   ASSERT_FALSE(metadata.has_value());
   EXPECT_EQ(metadata.error(),
             ChoiceCompletionMetadata::ParseError::kInvalidProgram);
 }
 
 TEST_F(ChoiceCompletionMetadataStoreTest, GetAllMetadata) {
-  base::expected<std::vector<ChoiceCompletionMetadata>,
-                 ChoiceCompletionMetadata::ParseError>
-      absent_metadata = store().GetAllMetadata();
-  ASSERT_TRUE(absent_metadata.has_value());
-  EXPECT_TRUE(absent_metadata->empty());
+  ChoiceCompletionMetadataListOrError absent_metadata =
+      store().GetAllMetadata();
+  ASSERT_FALSE(absent_metadata.has_value());
+  EXPECT_EQ(absent_metadata.error(),
+            ChoiceCompletionMetadata::ParseError::kAbsent);
 
   const base::Time now = base::Time::Now();
   const base::Version version = version_info::GetVersion();
@@ -176,9 +205,7 @@ TEST_F(ChoiceCompletionMetadataStoreTest, GetAllMetadata) {
       prefs::kDefaultSearchProviderChoiceScreenCompletionProgram,
       taiyaki_program);
 
-  base::expected<std::vector<ChoiceCompletionMetadata>,
-                 ChoiceCompletionMetadata::ParseError>
-      valid_metadata = store().GetAllMetadata();
+  ChoiceCompletionMetadataListOrError valid_metadata = store().GetAllMetadata();
   ASSERT_TRUE(valid_metadata.has_value());
   ASSERT_EQ(valid_metadata->size(), 1u);
   EXPECT_EQ(
@@ -189,9 +216,8 @@ TEST_F(ChoiceCompletionMetadataStoreTest, GetAllMetadata) {
 
   pref_service()->SetInteger(
       prefs::kDefaultSearchProviderChoiceScreenCompletionProgram, -1);
-  base::expected<std::vector<ChoiceCompletionMetadata>,
-                 ChoiceCompletionMetadata::ParseError>
-      invalid_metadata = store().GetAllMetadata();
+  ChoiceCompletionMetadataListOrError invalid_metadata =
+      store().GetAllMetadata();
   ASSERT_FALSE(invalid_metadata.has_value());
   EXPECT_EQ(invalid_metadata.error(),
             ChoiceCompletionMetadata::ParseError::kInvalidProgram);
@@ -223,9 +249,7 @@ TEST_F(ChoiceCompletionMetadataStoreTest, SetAllMetadata) {
       older_metadata, newer_metadata, middle_metadata};
   store().SetAllMetadata(records);
 
-  base::expected<std::vector<ChoiceCompletionMetadata>,
-                 ChoiceCompletionMetadata::ParseError>
-      persisted = store().GetAllMetadata();
+  ChoiceCompletionMetadataListOrError persisted = store().GetAllMetadata();
   ASSERT_TRUE(persisted.has_value());
   ASSERT_EQ(persisted->size(), 1u);
   EXPECT_EQ(persisted->at(0).timestamp.ToDeltaSinceWindowsEpoch().InSeconds(),
@@ -236,11 +260,9 @@ TEST_F(ChoiceCompletionMetadataStoreTest, SetAllMetadata) {
 
   // Passing an empty span clears all completion metadata prefs.
   store().SetAllMetadata({});
-  base::expected<std::vector<ChoiceCompletionMetadata>,
-                 ChoiceCompletionMetadata::ParseError>
-      cleared = store().GetAllMetadata();
-  ASSERT_TRUE(cleared.has_value());
-  EXPECT_TRUE(cleared->empty());
+  ChoiceCompletionMetadataListOrError cleared = store().GetAllMetadata();
+  ASSERT_FALSE(cleared.has_value());
+  EXPECT_EQ(cleared.error(), ChoiceCompletionMetadata::ParseError::kAbsent);
   EXPECT_FALSE(pref_service()->HasPrefPath(
       prefs::kDefaultSearchProviderChoiceScreenCompletionTimestamp));
   EXPECT_FALSE(pref_service()->HasPrefPath(
@@ -264,6 +286,36 @@ TEST_F(ChoiceCompletionMetadataStoreTest, GetCompletionTimestamp) {
   ASSERT_TRUE(timestamp.has_value());
   EXPECT_EQ(timestamp->ToDeltaSinceWindowsEpoch().InSeconds(),
             now.ToDeltaSinceWindowsEpoch().InSeconds());
+}
+
+TEST_F(ChoiceCompletionMetadataStoreTest, GetLatestMetadata) {
+  ChoiceCompletionMetadataOrError absent = store().GetLatestMetadata();
+  ASSERT_FALSE(absent.has_value());
+  EXPECT_EQ(absent.error(), ChoiceCompletionMetadata::ParseError::kAbsent);
+
+  const base::Time now = base::Time::Now();
+  const base::Version version = version_info::GetVersion();
+  const int taiyaki_program = regional_capabilities::SerializeProgram(
+      regional_capabilities::Program::kTaiyaki);
+  store().SetMetadata({
+      .timestamp = now,
+      .version = version,
+      .serialized_program = taiyaki_program,
+  });
+
+  ChoiceCompletionMetadataOrError latest = store().GetLatestMetadata();
+  ASSERT_TRUE(latest.has_value());
+  EXPECT_EQ(latest->timestamp.ToDeltaSinceWindowsEpoch().InSeconds(),
+            now.ToDeltaSinceWindowsEpoch().InSeconds());
+  EXPECT_EQ(latest->version, version);
+  EXPECT_EQ(latest->serialized_program, taiyaki_program);
+
+  pref_service()->SetInteger(
+      prefs::kDefaultSearchProviderChoiceScreenCompletionProgram, -1);
+  ChoiceCompletionMetadataOrError invalid = store().GetLatestMetadata();
+  ASSERT_FALSE(invalid.has_value());
+  EXPECT_EQ(invalid.error(),
+            ChoiceCompletionMetadata::ParseError::kInvalidProgram);
 }
 
 }  // namespace search_engines

@@ -5,8 +5,10 @@
 #include "components/search_engines/search_engine_choice/choice_completion_metadata_store.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -46,18 +48,16 @@ std::optional<int> SerializedProgramFromPreference(
   return std::nullopt;
 }
 
-ChoiceCompletionMetadataOrError GetMetadataFromPrefs(const PrefService& prefs) {
-  if (!prefs.HasPrefPath(
-          prefs::kDefaultSearchProviderChoiceScreenCompletionVersion)) {
+ChoiceCompletionMetadataOrError ValidateChoiceCompletionFields(
+    std::optional<std::string_view> version_str,
+    std::optional<int64_t> raw_timestamp,
+    std::optional<int> serialized_program) {
+  if (!version_str.has_value()) {
     return base::unexpected(
-        prefs.HasPrefPath(
-            prefs::kDefaultSearchProviderChoiceScreenCompletionTimestamp)
-            ? ChoiceCompletionMetadata::ParseError::kMissingVersion
-            : ChoiceCompletionMetadata::ParseError::kAbsent);
+        ChoiceCompletionMetadata::ParseError::kMissingVersion);
   }
 
-  base::Version version(prefs.GetString(
-      prefs::kDefaultSearchProviderChoiceScreenCompletionVersion));
+  base::Version version(*version_str);
   if (!version.IsValid() ||
       version.components().size() !=
           version_info::GetVersion().components().size()) {
@@ -65,25 +65,19 @@ ChoiceCompletionMetadataOrError GetMetadataFromPrefs(const PrefService& prefs) {
         ChoiceCompletionMetadata::ParseError::kInvalidVersion);
   }
 
-  if (!prefs.HasPrefPath(
-          prefs::kDefaultSearchProviderChoiceScreenCompletionTimestamp)) {
+  if (!raw_timestamp.has_value()) {
     return base::unexpected(
         ChoiceCompletionMetadata::ParseError::kMissingTimestamp);
   }
 
   base::Time timestamp =
-      base::Time::FromDeltaSinceWindowsEpoch(base::Seconds(prefs.GetInt64(
-          prefs::kDefaultSearchProviderChoiceScreenCompletionTimestamp)));
-
+      base::Time::FromDeltaSinceWindowsEpoch(base::Seconds(*raw_timestamp));
   if (timestamp.is_null()) {
     return base::unexpected(
         ChoiceCompletionMetadata::ParseError::kNullTimestamp);
   }
 
-  std::optional<int> serialized_choice_program =
-      SerializedProgramFromPreference(CHECK_DEREF(prefs.FindPreference(
-          prefs::kDefaultSearchProviderChoiceScreenCompletionProgram)));
-  if (!serialized_choice_program.has_value()) {
+  if (!serialized_program.has_value()) {
     return base::unexpected(
         ChoiceCompletionMetadata::ParseError::kInvalidProgram);
   }
@@ -91,10 +85,35 @@ ChoiceCompletionMetadataOrError GetMetadataFromPrefs(const PrefService& prefs) {
   return ChoiceCompletionMetadata{
       .timestamp = timestamp,
       .version = std::move(version),
-      .serialized_program = *serialized_choice_program,
+      .serialized_program = *serialized_program,
   };
 }
 
+ChoiceCompletionMetadataOrError GetLegacyMetadataFromPrefs(
+    const PrefService& prefs) {
+  std::optional<std::string_view> version_str;
+  if (prefs.HasPrefPath(
+          prefs::kDefaultSearchProviderChoiceScreenCompletionVersion)) {
+    version_str = prefs.GetString(
+        prefs::kDefaultSearchProviderChoiceScreenCompletionVersion);
+  }
+
+  std::optional<int64_t> raw_timestamp;
+  if (prefs.HasPrefPath(
+          prefs::kDefaultSearchProviderChoiceScreenCompletionTimestamp)) {
+    raw_timestamp = prefs.GetInt64(
+        prefs::kDefaultSearchProviderChoiceScreenCompletionTimestamp);
+  }
+
+  if (!version_str.has_value() && !raw_timestamp.has_value()) {
+    return base::unexpected(ChoiceCompletionMetadata::ParseError::kAbsent);
+  }
+
+  return ValidateChoiceCompletionFields(
+      version_str, raw_timestamp,
+      SerializedProgramFromPreference(CHECK_DEREF(prefs.FindPreference(
+          prefs::kDefaultSearchProviderChoiceScreenCompletionProgram))));
+}
 }  // namespace
 
 ChoiceCompletionMetadata CreateChoiceCompletionMetadataWithProgram(
@@ -131,22 +150,44 @@ void ChoiceCompletionMetadataStore::RegisterProfilePrefs(
       prefs::kDefaultSearchProviderChoiceScreenCompletionProgram, 0);
 }
 
-ChoiceCompletionMetadataOrError ChoiceCompletionMetadataStore::GetMetadata()
-    const {
-  return GetMetadataFromPrefs(*prefs_);
+ChoiceCompletionMetadataOrError
+ChoiceCompletionMetadataStore::GetMetadataForProgram(
+    int serialized_program) const {
+  ChoiceCompletionMetadataOrError legacy = GetLegacyMetadataFromPrefs(*prefs_);
+  if (!legacy.has_value()) {
+    return base::unexpected(legacy.error());
+  }
+  if (legacy->serialized_program == serialized_program) {
+    return *std::move(legacy);
+  }
+  return base::unexpected(ChoiceCompletionMetadata::ParseError::kAbsent);
 }
 
-base::expected<std::vector<ChoiceCompletionMetadata>,
-               ChoiceCompletionMetadata::ParseError>
+ChoiceCompletionMetadataOrError
+ChoiceCompletionMetadataStore::GetMetadataForActiveProgram(
+    regional_capabilities::RegionalCapabilitiesService&
+        regional_capabilities_service) const {
+  return GetMetadataForProgram(
+      regional_capabilities_service.GetSerializedActiveProgram());
+}
+
+ChoiceCompletionMetadataListOrError
 ChoiceCompletionMetadataStore::GetAllMetadata() const {
-  ChoiceCompletionMetadataOrError metadata = GetMetadataFromPrefs(*prefs_);
-  if (!metadata.has_value()) {
-    if (metadata.error() == ChoiceCompletionMetadata::ParseError::kAbsent) {
-      return std::vector<ChoiceCompletionMetadata>{};
-    }
-    return base::unexpected(metadata.error());
+  ChoiceCompletionMetadataOrError legacy = GetLegacyMetadataFromPrefs(*prefs_);
+  if (!legacy.has_value()) {
+    return base::unexpected(legacy.error());
   }
-  return std::vector<ChoiceCompletionMetadata>{*std::move(metadata)};
+  return std::vector<ChoiceCompletionMetadata>{*std::move(legacy)};
+}
+
+ChoiceCompletionMetadataOrError
+ChoiceCompletionMetadataStore::GetLatestMetadata() const {
+  ChoiceCompletionMetadataListOrError all_metadata = GetAllMetadata();
+  if (!all_metadata.has_value()) {
+    return base::unexpected(all_metadata.error());
+  }
+  return std::move(*std::ranges::max_element(
+      *all_metadata, /*comp=*/{}, &ChoiceCompletionMetadata::timestamp));
 }
 
 void ChoiceCompletionMetadataStore::SetMetadata(
@@ -179,12 +220,12 @@ void ChoiceCompletionMetadataStore::ClearAllMetadata() {
 
 std::optional<base::Time>
 ChoiceCompletionMetadataStore::GetCompletionTimestamp() const {
-  ChoiceCompletionMetadataOrError metadata = GetMetadata();
-  if (!metadata.has_value()) {
+  ChoiceCompletionMetadataOrError latest_metadata = GetLatestMetadata();
+  if (!latest_metadata.has_value()) {
     return std::nullopt;
   }
 
-  return metadata->timestamp;
+  return latest_metadata->timestamp;
 }
 
 }  // namespace search_engines

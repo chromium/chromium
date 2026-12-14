@@ -664,11 +664,9 @@ TEST_F(SearchEngineChoiceDialogServiceTest,
   EXPECT_EQ(template_url_service->GetDefaultSearchProvider()->url(),
             default_search_engine.url());
 
-  base::expected<std::vector<search_engines::ChoiceCompletionMetadata>,
-                 search_engines::ChoiceCompletionMetadata::ParseError>
-      profile_metadata =
-          search_engines::ChoiceCompletionMetadataStore(*profile()->GetPrefs())
-              .GetAllMetadata();
+  search_engines::ChoiceCompletionMetadataListOrError profile_metadata =
+      search_engines::ChoiceCompletionMetadataStore(*profile()->GetPrefs())
+          .GetAllMetadata();
   ASSERT_TRUE(profile_metadata.has_value());
   ASSERT_EQ(profile_metadata->size(), 1u);
   EXPECT_EQ(
@@ -710,11 +708,9 @@ TEST_F(SearchEngineChoiceDialogServiceTest,
   EXPECT_EQ(template_url_service->GetDefaultSearchProvider()->url(),
             default_search_engine.url());
 
-  base::expected<std::vector<search_engines::ChoiceCompletionMetadata>,
-                 search_engines::ChoiceCompletionMetadata::ParseError>
-      profile_metadata =
-          search_engines::ChoiceCompletionMetadataStore(*profile()->GetPrefs())
-              .GetAllMetadata();
+  search_engines::ChoiceCompletionMetadataListOrError profile_metadata =
+      search_engines::ChoiceCompletionMetadataStore(*profile()->GetPrefs())
+          .GetAllMetadata();
   ASSERT_TRUE(profile_metadata.has_value());
   ASSERT_EQ(profile_metadata->size(), 1u);
   EXPECT_EQ(

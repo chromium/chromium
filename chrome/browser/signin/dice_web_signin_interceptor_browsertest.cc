@@ -3802,11 +3802,10 @@ IN_PROC_BROWSER_TEST_F(DiceWebSigninInterceptorBrowserTest, InterceptionTest) {
 
   search_engines::MarkSearchEngineChoiceCompletedForTesting(
       *browser()->GetProfile()->GetPrefs());
-  base::expected<std::vector<search_engines::ChoiceCompletionMetadata>,
-                 search_engines::ChoiceCompletionMetadata::ParseError>
-      original_metadata_list = search_engines::ChoiceCompletionMetadataStore(
-                                   *browser()->GetProfile()->GetPrefs())
-                                   .GetAllMetadata();
+  search_engines::ChoiceCompletionMetadataListOrError original_metadata_list =
+      search_engines::ChoiceCompletionMetadataStore(
+          *browser()->GetProfile()->GetPrefs())
+          .GetAllMetadata();
   ASSERT_TRUE(original_metadata_list.has_value());
   ASSERT_EQ(original_metadata_list->size(), 1u);
   const search_engines::ChoiceCompletionMetadata& original_metadata =
@@ -3850,11 +3849,9 @@ IN_PROC_BROWSER_TEST_F(DiceWebSigninInterceptorBrowserTest, InterceptionTest) {
                   .has_value());
 
   PrefService* new_pref_service = new_profile->GetPrefs();
-  base::expected<std::vector<search_engines::ChoiceCompletionMetadata>,
-                 search_engines::ChoiceCompletionMetadata::ParseError>
-      new_metadata_list =
-          search_engines::ChoiceCompletionMetadataStore(*new_pref_service)
-              .GetAllMetadata();
+  search_engines::ChoiceCompletionMetadataListOrError new_metadata_list =
+      search_engines::ChoiceCompletionMetadataStore(*new_pref_service)
+          .GetAllMetadata();
   ASSERT_TRUE(new_metadata_list.has_value());
   ASSERT_EQ(new_metadata_list->size(), 1u);
   const search_engines::ChoiceCompletionMetadata& new_metadata =

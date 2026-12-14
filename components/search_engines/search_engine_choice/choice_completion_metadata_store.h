@@ -41,6 +41,9 @@ struct ChoiceCompletionMetadata {
 using ChoiceCompletionMetadataOrError =
     base::expected<ChoiceCompletionMetadata,
                    ChoiceCompletionMetadata::ParseError>;
+using ChoiceCompletionMetadataListOrError =
+    base::expected<std::vector<ChoiceCompletionMetadata>,
+                   ChoiceCompletionMetadata::ParseError>;
 
 // Creates a `ChoiceCompletionMetadata` with the specified program and current
 // timestamp and version.
@@ -56,8 +59,7 @@ ChoiceCompletionMetadata CreateChoiceCompletionMetadataForCurrentState(
 // Manages reading and writing search engine choice completion metadata stored
 // in profile prefs.
 //
-// Only one completion record is persisted for now. Methods that return or
-// replace a single record operate on the most recent one.
+// Only one completion record is persisted for now.
 // TODO(crbug.com/593409565): Persist one record per choice program.
 //
 // This class is a stateless wrapper around a non-owning `PrefService`
@@ -79,18 +81,31 @@ class ChoiceCompletionMetadataStore {
   // Registers the profile preferences managed by this store.
   static void RegisterProfilePrefs(PrefRegistrySimple* registry);
 
-  // Returns the most recent persisted completion record, or the `ParseError`
-  // explaining why it is absent or malformed.
-  ChoiceCompletionMetadataOrError GetMetadata() const;
+  // Returns the `ChoiceCompletionMetadata` persisted for `serialized_program`,
+  // `ParseError::kAbsent` if no record exists for `serialized_program`, or
+  // another `ParseError` if persisted choice metadata is malformed.
+  ChoiceCompletionMetadataOrError GetMetadataForProgram(
+      int serialized_program) const;
 
-  // Returns all valid persisted completion records (empty if none exist), or
-  // the first `ParseError` if any record is malformed.
-  base::expected<std::vector<ChoiceCompletionMetadata>,
-                 ChoiceCompletionMetadata::ParseError>
-  GetAllMetadata() const;
+  // Returns the `ChoiceCompletionMetadata` persisted for the active program
+  // from `regional_capabilities_service`, `ParseError::kAbsent` if no record
+  // exists for that program, or another `ParseError` if persisted choice
+  // metadata is malformed.
+  ChoiceCompletionMetadataOrError GetMetadataForActiveProgram(
+      regional_capabilities::RegionalCapabilitiesService&
+          regional_capabilities_service) const;
 
-  // Persists `metadata` as the most recent completion record, overwriting the
-  // existing one.
+  // Returns all valid persisted completion records (guaranteed non-empty),
+  // `ParseError::kAbsent` if none exist, or the first `ParseError` if any
+  // record is malformed.
+  ChoiceCompletionMetadataListOrError GetAllMetadata() const;
+
+  // Returns the valid persisted completion record with the latest `timestamp`,
+  // `ParseError::kAbsent` if none exist, or the first `ParseError` if any
+  // record is malformed.
+  ChoiceCompletionMetadataOrError GetLatestMetadata() const;
+
+  // Persists `metadata`, overwriting any existing completion record.
   void SetMetadata(const ChoiceCompletionMetadata& metadata);
 
   // Replaces all persisted completion records with `metadata_records`, or
@@ -102,8 +117,9 @@ class ChoiceCompletionMetadataStore {
   // Clears all persisted completion records.
   void ClearAllMetadata();
 
-  // Returns the timestamp of the most recent valid completion record, or
-  // `std::nullopt` if there is none.
+  // Returns the latest search engine choice screen completion timestamp across
+  // persisted regional programs, or `std::nullopt` if there is no completion or
+  // any persisted completion is malformed.
   std::optional<base::Time> GetCompletionTimestamp() const;
 
  private:

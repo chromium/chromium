@@ -35,6 +35,8 @@
 namespace {
 
 using ::regional_capabilities::SearchEngineChoiceScreenConditions;
+using ::search_engines::ChoiceCompletionMetadata;
+using ::search_engines::ChoiceCompletionMetadataListOrError;
 using ::search_engines::ChoiceCompletionMetadataStore;
 using ::search_engines::SearchEngineChoiceService;
 using ::search_engines::SearchEngineChoiceServiceFactory;
@@ -231,9 +233,8 @@ IN_PROC_BROWSER_TEST_P(SearchEngineChoiceServiceRestoreBrowserTest,
       TemplateURLServiceFactory::GetForProfile(profile));
 
   ChoiceCompletionMetadataStore metadata_store(*profile->GetPrefs());
-  base::expected<std::vector<search_engines::ChoiceCompletionMetadata>,
-                 search_engines::ChoiceCompletionMetadata::ParseError>
-      metadata_list = metadata_store.GetAllMetadata();
+  ChoiceCompletionMetadataListOrError metadata_list =
+      metadata_store.GetAllMetadata();
   ASSERT_TRUE(metadata_list.has_value());
   ASSERT_EQ(metadata_list->size(), 1u);
   ASSERT_TRUE(HasChoiceTimestamp(profile));
@@ -268,15 +269,14 @@ IN_PROC_BROWSER_TEST_P(SearchEngineChoiceServiceRestoreBrowserTest,
       SearchEngineChoiceServiceFactory::GetForProfile(profile);
   ASSERT_TRUE(search_engine_choice_service->GetClientForTesting()
                   .IsDeviceRestoreDetectedInCurrentSession());
-  base::expected<std::vector<search_engines::ChoiceCompletionMetadata>,
-                 search_engines::ChoiceCompletionMetadata::ParseError>
-      choice_completion_metadata =
-          ChoiceCompletionMetadataStore(*profile->GetPrefs()).GetAllMetadata();
+  ChoiceCompletionMetadataListOrError choice_completion_metadata =
+      ChoiceCompletionMetadataStore(*profile->GetPrefs()).GetAllMetadata();
 
   EXPECT_EQ(GetRunExpectations().has_dialog_service,
             !!SearchEngineChoiceDialogServiceFactory::GetForProfile(profile));
-  ASSERT_TRUE(choice_completion_metadata.has_value());
-  EXPECT_TRUE(choice_completion_metadata->empty());
+  ASSERT_FALSE(choice_completion_metadata.has_value());
+  EXPECT_EQ(choice_completion_metadata.error(),
+            ChoiceCompletionMetadata::ParseError::kAbsent);
   EXPECT_FALSE(HasChoiceTimestamp(profile));
 
   EXPECT_EQ(GetStaticConditions(profile),
@@ -315,10 +315,8 @@ IN_PROC_BROWSER_TEST_P(SearchEngineChoiceServiceRestoreBrowserTest,
   ASSERT_FALSE(search_engine_choice_service->GetClientForTesting()
                    .IsDeviceRestoreDetectedInCurrentSession());
 
-  base::expected<std::vector<search_engines::ChoiceCompletionMetadata>,
-                 search_engines::ChoiceCompletionMetadata::ParseError>
-      choice_completion_metadata =
-          ChoiceCompletionMetadataStore(*profile->GetPrefs()).GetAllMetadata();
+  ChoiceCompletionMetadataListOrError choice_completion_metadata =
+      ChoiceCompletionMetadataStore(*profile->GetPrefs()).GetAllMetadata();
 
   EXPECT_EQ(GetRunExpectations().has_dialog_service,
             !!SearchEngineChoiceDialogServiceFactory::GetForProfile(profile));

@@ -1919,6 +1919,81 @@ TEST_P(SearchEngineChoiceServiceDeviceRestoreTest, RepromptOnRestoreDetection) {
       RepromptResult::kInvalidDictionary, 0);
 }
 
+TEST_F(SearchEngineChoiceServiceTest,
+       NoRepromptWhenCompletionIsForOtherProgram) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      switches::kSearchEngineChoiceTriggerReprompt,
+      {{switches::kSearchEngineChoiceTriggerRepromptParams.name,
+        R"({"BE":"1.0.0.1"})"}});
+  ASSERT_EQ(R"({"BE":"1.0.0.1"})",
+            switches::kSearchEngineChoiceTriggerRepromptParams.Get());
+
+  const int taiyaki_program = regional_capabilities::SerializeProgram(
+      regional_capabilities::Program::kTaiyaki);
+  ChoiceCompletionMetadataStore(*pref_service())
+      .SetMetadata(
+          {base::Time::Now(), base::Version("1.0.0.0"), taiyaki_program});
+
+  InitService({.variation_country_id = kBelgiumCountryId,
+               .client_country_id = kBelgiumCountryId,
+               .force_reset = true});
+
+  EXPECT_TRUE(pref_service()->HasPrefPath(
+      prefs::kDefaultSearchProviderChoiceScreenCompletionTimestamp));
+  EXPECT_EQ(pref_service()->GetInteger(
+                prefs::kDefaultSearchProviderChoiceScreenCompletionProgram),
+            taiyaki_program);
+  histogram_tester_.ExpectTotalCount(kSearchEngineChoiceWipeReasonHistogram, 0);
+  histogram_tester_.ExpectTotalCount(kSearchEngineChoiceRepromptHistogram, 0);
+}
+
+#if BUILDFLAG(CHOICE_SCREEN_IN_CHROME)
+TEST_F(SearchEngineChoiceServiceTest,
+       RestoredOtherProgramChoiceIsDetectedAsFromRestoredDevice) {
+  base::CommandLine::ForCurrentProcess()->RemoveSwitch(
+      switches::kSearchEngineChoiceCountry);
+#if !BUILDFLAG(IS_IOS)
+  base::test::ScopedFeatureList scoped_feature_list{
+      switches::kInvalidateSearchEngineChoiceOnDeviceRestoreDetection};
+#endif
+
+  // Select a non-Google DSE: Waffle preserves those, so `kFromRestoredDevice`
+  // below proves `kOutdated` was collected from the other program's record.
+  {
+    GetOrInitEnvironment({.variation_country_id = kBelgiumCountryId,
+                          .client_country_id = kBelgiumCountryId,
+                          .force_reset = true});
+    template_url_service().SetUserSelectedDefaultSearchProviderByPrepopulateId(
+        TemplateURLPrepopulateData::bing.id);
+    ASSERT_EQ(
+        template_url_service().GetDefaultSearchProvider()->prepopulate_id(),
+        TemplateURLPrepopulateData::bing.id);
+    ResetServices();
+  }
+
+  GetOrInitEnvironment({.variation_country_id = kBelgiumCountryId,
+                        .client_country_id = kBelgiumCountryId,
+                        .force_reset = true,
+                        .restore_detected_in_current_session = true,
+                        .choice_predates_restore = true});
+  ChoiceCompletionMetadataStore(*pref_service())
+      .SetMetadata({base::Time::Now() - base::Days(1), base::Version("1.0.0.0"),
+                    regional_capabilities::SerializeProgram(
+                        regional_capabilities::Program::kTaiyaki)});
+  // Initialize the choice service (runs `Init()`).
+  search_engine_choice_service();
+
+  EXPECT_EQ(
+      search_engine_choice_service().EvaluateSearchProviderChoiceForTesting(
+          template_url_service()),
+      SearchEngineChoiceService::ChoiceStatus::kFromRestoredDevice);
+  EXPECT_EQ(search_engine_choice_service().GetStaticChoiceScreenConditions(
+                policy_service(), template_url_service()),
+            SearchEngineChoiceScreenConditions::kEligibleForRestore);
+}
+#endif  // BUILDFLAG(CHOICE_SCREEN_IN_CHROME)
+
 struct RepromptTestParam {
   // Whether the user should be reprompted or not.
   std::optional<SearchEngineChoiceWipeReason> wipe_reason;

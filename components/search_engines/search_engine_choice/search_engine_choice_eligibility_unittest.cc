@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <variant>
+#include <vector>
 
 #include "base/command_line.h"
 #include "base/containers/fixed_flat_map.h"
@@ -1062,11 +1063,14 @@ class SearchEngineChoiceEligibilityOnRestoreTest
         latest_restore_time_ = base::Time::Now() - base::Minutes(1);
         search_engines::ChoiceCompletionMetadataStore metadata_store(
             pref_service_);
-        if (search_engines::ChoiceCompletionMetadataOrError metadata =
-                metadata_store.GetMetadata();
-            metadata.has_value()) {
-          metadata->timestamp = latest_restore_time_.value() - base::Minutes(1);
-          metadata_store.SetMetadata(*metadata);
+        if (search_engines::ChoiceCompletionMetadataListOrError all_metadata =
+                metadata_store.GetAllMetadata();
+            all_metadata.has_value()) {
+          for (search_engines::ChoiceCompletionMetadata& entry :
+               *all_metadata) {
+            entry.timestamp = latest_restore_time_.value() - base::Minutes(1);
+          }
+          metadata_store.SetAllMetadata(*all_metadata);
         }
       }
 
