@@ -29,6 +29,7 @@ class WebContents;
 }  // namespace content
 
 namespace ui {
+struct AXActionData;
 struct AXUpdatesAndEvents;
 }  // namespace ui
 
@@ -45,8 +46,8 @@ enum class ReadAnythingRendererRequestResult {
 // LINT.ThenChange(/tools/metrics/histograms/metadata/accessibility/enums.xml:ReadAnythingRendererRequestResult)
 
 // Observes a tab's WebContents to enable accessibility, forward updates and
-// tree removals for allowed frames to the Reading Mode page, and validate
-// renderer requests against the observed trees.
+// tree removals for allowed frames to the Reading Mode page, and validate and
+// perform renderer actions against the observed trees.
 class ReadAnythingAccessibilityBridge : public ui::AXActionHandlerObserver,
                                         public content::WebContentsObserver {
  public:
@@ -84,6 +85,31 @@ class ReadAnythingAccessibilityBridge : public ui::AXActionHandlerObserver,
   // Returns whether the observed WebContents is displaying a full-page PDF.
   bool IsPdf() const;
 
+  // Copies the current selection in the observed tab if actions are allowed in
+  // its focused frame. Callers must verify transient user activation on the
+  // Reading Mode WebUI frame first.
+  void OnCopy();
+
+  // Clicks `target_node_id` in `target_tree_id` if it is a known clickable link
+  // in an observed tree where actions are allowed. Callers must verify
+  // transient user activation on the Reading Mode WebUI frame first.
+  void OnLinkClicked(const ui::AXTreeID& target_tree_id,
+                     ui::AXNodeID target_node_id);
+
+  // Sets the selection in `target_tree_id` if actions are allowed in it.
+  // Returns whether the action was dispatched. Callers must verify transient
+  // user activation on the Reading Mode WebUI frame first.
+  bool OnSelectionChange(const ui::AXTreeID& target_tree_id,
+                         ui::AXNodeID anchor_node_id,
+                         int anchor_offset,
+                         ui::AXNodeID focus_node_id,
+                         int focus_offset);
+
+  // Collapses the selection in the observed tab if actions are allowed in its
+  // focused frame. Returns whether the request was allowed. Callers must verify
+  // transient user activation on the Reading Mode WebUI frame first.
+  bool OnCollapseSelection();
+
   // Returns whether `tree_id` belongs to a frame whose accessibility data may
   // be sent to, and whose nodes may be acted on by, the Reading Mode page.
   // Allowed frames are:
@@ -106,6 +132,9 @@ class ReadAnythingAccessibilityBridge : public ui::AXActionHandlerObserver,
       std::optional<ui::AXNodeID> link_node_id = std::nullopt) const;
 
  private:
+  // Returns false if the target tree has no action handler.
+  bool PerformActionInTargetTree(const ui::AXActionData& data);
+
   // Applies `details` to the copy of its tree in `observed_trees_`, so link
   // click checks only allow nodes that are currently links.
   void UpdateObservedTree(const ui::AXUpdatesAndEvents& details);

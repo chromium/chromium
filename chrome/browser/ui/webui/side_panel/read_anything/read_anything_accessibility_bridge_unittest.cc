@@ -6,13 +6,15 @@
 
 #include <cstdint>
 #include <memory>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "base/functional/bind.h"
+#include "base/memory/weak_ptr.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/metrics/user_action_tester.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/ui/webui/side_panel/read_anything/mock_read_anything_untrusted_page.h"
@@ -22,16 +24,23 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/scoped_accessibility_mode.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
 #include "extensions/browser/mime_handler/mime_handler_stream_manager.h"
+#include "mojo/public/cpp/bindings/associated_receiver_set.h"
+#include "mojo/public/cpp/bindings/pending_associated_receiver.h"
+#include "mojo/public/cpp/bindings/scoped_interface_endpoint_handle.h"
 #include "net/base/net_errors.h"
 #include "pdf/buildflags.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
+#include "third_party/blink/public/mojom/render_accessibility.mojom.h"
+#include "ui/accessibility/ax_action_data.h"
 #include "ui/accessibility/ax_action_handler_registry.h"
 #include "ui/accessibility/ax_common.h"
 #include "ui/accessibility/ax_enums.mojom-shared.h"
@@ -42,6 +51,7 @@
 #include "ui/accessibility/ax_tree_id.h"
 #include "ui/accessibility/ax_tree_update.h"
 #include "ui/accessibility/ax_updates_and_events.h"
+#include "ui/gfx/geometry/point.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 #include "url/url_constants.h"
@@ -62,6 +72,7 @@
 namespace {
 
 using ::testing::_;
+using ::testing::IsEmpty;
 using ::testing::SizeIs;
 
 constexpr char kPageUrl[] = "https://example.test/";
@@ -70,11 +81,68 @@ constexpr char kSameSiteCrossOriginUrl[] = "https://sub.example.test/";
 constexpr char kCrossSiteUrl[] = "https://other.test/";
 constexpr char kPdfUrl[] = "https://example.test/doc.pdf";
 constexpr char kPdfContentUrl[] = "https://pdf-content.test/doc.pdf";
-constexpr std::string_view kTestRequestHistogram =
+constexpr std::string_view kLinkClickHistogram =
     "Accessibility.ReadAnything.RendererRequestForLinkClick.Result";
+constexpr std::string_view kSelectionHistogram =
+    "Accessibility.ReadAnything.RendererRequestForSelection.Result";
+constexpr std::string_view kCopyHistogram =
+    "Accessibility.ReadAnything.RendererRequestForCopy.Result";
+constexpr std::string_view kCollapseSelectionHistogram =
+    "Accessibility.ReadAnything.RendererRequestForCollapseSelection.Result";
 
 constexpr uint32_t kExpectedReadAnythingAXModeFlags =
     (ui::kAXModeWebContentsOnly | ui::AXMode::kHTML).flags();
+
+// Captures `PerformAction()` calls dispatched to any frame in a WebContents.
+class FakeRenderAccessibility : public blink::mojom::RenderAccessibility,
+                                public content::WebContentsObserver {
+ public:
+  explicit FakeRenderAccessibility(content::WebContents* web_contents)
+      : content::WebContentsObserver(web_contents) {
+    web_contents->ForEachRenderFrameHost(
+        [this](content::RenderFrameHost* rfh) { OverrideOnFrame(rfh); });
+  }
+  ~FakeRenderAccessibility() override = default;
+
+  // content::WebContentsObserver:
+  void RenderFrameCreated(content::RenderFrameHost* rfh) override {
+    OverrideOnFrame(rfh);
+  }
+
+  // blink::mojom::RenderAccessibility:
+  void SetMode(const ui::AXMode& ax_mode, uint32_t reset_token) override {}
+  void FatalError() override {}
+  void HitTest(const gfx::Point& point,
+               ax::mojom::Event event_to_fire,
+               int32_t request_id,
+               HitTestCallback callback) override {}
+  void PerformAction(const ui::AXActionData& action_data) override {
+    actions_.push_back(action_data);
+  }
+  void Reset(uint32_t reset_token) override {}
+
+  const std::vector<ui::AXActionData>& actions() const { return actions_; }
+  void ClearActions() { actions_.clear(); }
+
+ private:
+  void OverrideOnFrame(content::RenderFrameHost* rfh) {
+    rfh->GetRemoteAssociatedInterfaces()->OverrideBinderForTesting(
+        blink::mojom::RenderAccessibility::Name_,
+        base::BindRepeating(&FakeRenderAccessibility::BindReceiver,
+                            weak_factory_.GetWeakPtr()));
+  }
+
+  void BindReceiver(mojo::ScopedInterfaceEndpointHandle handle) {
+    receivers_.Add(
+        this,
+        mojo::PendingAssociatedReceiver<blink::mojom::RenderAccessibility>(
+            std::move(handle)));
+  }
+
+  std::vector<ui::AXActionData> actions_;
+  mojo::AssociatedReceiverSet<blink::mojom::RenderAccessibility> receivers_;
+  base::WeakPtrFactory<FakeRenderAccessibility> weak_factory_{this};
+};
 
 #if BUILDFLAG(ENABLE_PDF)
 // Matches the bridge's delay before re-checking whether a loaded page is a PDF.
@@ -139,25 +207,83 @@ class ReadAnythingAccessibilityBridgeTest
   void SetUp() override {
     ChromeRenderViewHostTestHarness::SetUp();
     NavigateAndCommit(GURL(kPageUrl));
+    fake_render_accessibility_ =
+        std::make_unique<FakeRenderAccessibility>(web_contents());
     bridge_ = std::make_unique<ReadAnythingAccessibilityBridge>(page_);
   }
 
   void TearDown() override {
     bridge_.reset();
+    fake_render_accessibility_.reset();
     ChromeRenderViewHostTestHarness::TearDown();
   }
 
  protected:
-  void ExpectRequestResult(
+  void ExpectLinkClickResult(
       const ui::AXTreeID& tree_id,
-      ReadAnythingRendererRequestResult expected_result,
-      std::optional<ui::AXNodeID> link_node_id = std::nullopt) {
+      ui::AXNodeID node_id,
+      ReadAnythingRendererRequestResult expected_result) {
     base::HistogramTester histogram_tester;
-    EXPECT_EQ(bridge_->CheckAndRecordRendererRequestAllowed(
-                  tree_id, kTestRequestHistogram, "test", link_node_id),
-              expected_result == ReadAnythingRendererRequestResult::kAllowed);
-    histogram_tester.ExpectUniqueSample(kTestRequestHistogram, expected_result,
+    fake_render_accessibility_->ClearActions();
+    bridge_->OnLinkClicked(tree_id, node_id);
+    task_environment()->RunUntilIdle();
+    histogram_tester.ExpectUniqueSample(kLinkClickHistogram, expected_result,
                                         1);
+    if (expected_result == ReadAnythingRendererRequestResult::kAllowed) {
+      ASSERT_THAT(fake_render_accessibility_->actions(), SizeIs(1));
+      const ui::AXActionData& action = fake_render_accessibility_->actions()[0];
+      EXPECT_EQ(action.action, ax::mojom::Action::kDoDefault);
+      EXPECT_EQ(action.target_tree_id, tree_id);
+      EXPECT_EQ(action.target_node_id, node_id);
+    } else {
+      EXPECT_THAT(fake_render_accessibility_->actions(), IsEmpty());
+    }
+  }
+
+  void ExpectSelectionResult(
+      const ui::AXTreeID& tree_id,
+      ReadAnythingRendererRequestResult expected_result) {
+    base::HistogramTester histogram_tester;
+    fake_render_accessibility_->ClearActions();
+    EXPECT_EQ(bridge_->OnSelectionChange(tree_id, /*anchor_node_id=*/1,
+                                         /*anchor_offset=*/0,
+                                         /*focus_node_id=*/2,
+                                         /*focus_offset=*/5),
+              expected_result == ReadAnythingRendererRequestResult::kAllowed);
+    task_environment()->RunUntilIdle();
+    histogram_tester.ExpectUniqueSample(kSelectionHistogram, expected_result,
+                                        1);
+    if (expected_result == ReadAnythingRendererRequestResult::kAllowed) {
+      ASSERT_THAT(fake_render_accessibility_->actions(), SizeIs(1));
+      const ui::AXActionData& action = fake_render_accessibility_->actions()[0];
+      EXPECT_EQ(action.action, ax::mojom::Action::kSetSelection);
+      EXPECT_EQ(action.target_tree_id, tree_id);
+      EXPECT_EQ(action.anchor_node_id, 1);
+      EXPECT_EQ(action.anchor_offset, 0);
+      EXPECT_EQ(action.focus_node_id, 2);
+      EXPECT_EQ(action.focus_offset, 5);
+    } else {
+      EXPECT_THAT(fake_render_accessibility_->actions(), IsEmpty());
+    }
+  }
+
+  void ExpectCopyResult(ReadAnythingRendererRequestResult expected_result) {
+    base::HistogramTester histogram_tester;
+    base::UserActionTester user_action_tester;
+    bridge_->OnCopy();
+    histogram_tester.ExpectUniqueSample(kCopyHistogram, expected_result, 1);
+    EXPECT_EQ(
+        user_action_tester.GetActionCount("Copy"),
+        expected_result == ReadAnythingRendererRequestResult::kAllowed ? 1 : 0);
+  }
+
+  void ExpectCollapseSelectionResult(
+      ReadAnythingRendererRequestResult expected_result) {
+    base::HistogramTester histogram_tester;
+    EXPECT_EQ(bridge_->OnCollapseSelection(),
+              expected_result == ReadAnythingRendererRequestResult::kAllowed);
+    histogram_tester.ExpectUniqueSample(kCollapseSelectionHistogram,
+                                        expected_result, 1);
   }
 
   void ExpectAccessibilityEventForwarded(
@@ -250,6 +376,7 @@ class ReadAnythingAccessibilityBridgeTest
 #endif  // BUILDFLAG(ENABLE_PDF)
 
   testing::StrictMock<MockReadAnythingUntrustedPage> page_;
+  std::unique_ptr<FakeRenderAccessibility> fake_render_accessibility_;
   std::unique_ptr<ReadAnythingAccessibilityBridge> bridge_;
 };
 
@@ -755,78 +882,112 @@ TEST_F(ReadAnythingAccessibilityBridgeTest,
 }
 
 TEST_F(ReadAnythingAccessibilityBridgeTest,
-       CheckAndRecordRendererRequestAllowed_NotObservedTree_Rejected) {
-  ExpectRequestResult(main_rfh()->GetAXTreeID(),
-                      ReadAnythingRendererRequestResult::kNotObservedTree);
+       OnSelectionChange_NotObservedTree_Rejected) {
+  ExpectSelectionResult(main_rfh()->GetAXTreeID(),
+                        ReadAnythingRendererRequestResult::kNotObservedTree);
 
   bridge_->ObserveWebContents(web_contents());
-  ExpectRequestResult(ui::AXTreeID::CreateNewAXTreeID(),
-                      ReadAnythingRendererRequestResult::kNotObservedTree);
+  ExpectSelectionResult(ui::AXTreeID::CreateNewAXTreeID(),
+                        ReadAnythingRendererRequestResult::kNotObservedTree);
 
   content::RenderFrameHost* cross_site =
       AddSubframe(main_rfh(), "cross_site", GURL(kCrossSiteUrl));
-  ExpectRequestResult(cross_site->GetAXTreeID(),
-                      ReadAnythingRendererRequestResult::kNotObservedTree);
+  ExpectSelectionResult(cross_site->GetAXTreeID(),
+                        ReadAnythingRendererRequestResult::kNotObservedTree);
 }
 
 TEST_F(ReadAnythingAccessibilityBridgeTest,
-       CheckAndRecordRendererRequestAllowed_DisallowedPageTypes_Rejected) {
+       OnSelectionChange_DisallowedPageTypes_Rejected) {
   bridge_->ObserveWebContents(web_contents());
 
   NavigateAndCommit(GURL("data:text/html,hello"));
-  ExpectRequestResult(
+  ExpectSelectionResult(
       main_rfh()->GetAXTreeID(),
       ReadAnythingRendererRequestResult::kDisallowedActionOnPageType);
 
   NavigateAndCommit(GURL("file:///tmp/page.html"));
-  ExpectRequestResult(
+  ExpectSelectionResult(
       main_rfh()->GetAXTreeID(),
       ReadAnythingRendererRequestResult::kDisallowedActionOnPageType);
 
   content::NavigationSimulator::NavigateAndFailFromBrowser(
       web_contents(), GURL(kPageUrl), net::ERR_CONNECTION_REFUSED);
   ASSERT_TRUE(main_rfh()->IsErrorDocument());
-  ExpectRequestResult(
+  ExpectSelectionResult(
       main_rfh()->GetAXTreeID(),
       ReadAnythingRendererRequestResult::kDisallowedActionOnPageType);
 }
 
 TEST_F(ReadAnythingAccessibilityBridgeTest,
-       CheckAndRecordRendererRequestAllowed_AllowedPageTypes) {
+       OnSelectionChange_AllowedPageTypes) {
   content::RenderFrameHost* same_origin =
       AddSubframe(main_rfh(), "same_origin", GURL(kSubframeUrl));
   bridge_->ObserveWebContents(web_contents());
 
-  ExpectRequestResult(main_rfh()->GetAXTreeID(),
-                      ReadAnythingRendererRequestResult::kAllowed);
-  ExpectRequestResult(same_origin->GetAXTreeID(),
-                      ReadAnythingRendererRequestResult::kAllowed);
+  ExpectSelectionResult(main_rfh()->GetAXTreeID(),
+                        ReadAnythingRendererRequestResult::kAllowed);
+  ExpectSelectionResult(same_origin->GetAXTreeID(),
+                        ReadAnythingRendererRequestResult::kAllowed);
 }
 
 #if BUILDFLAG(ENABLE_PDF)
 TEST_F(ReadAnythingAccessibilityBridgeTest,
-       CheckAndRecordRendererRequestAllowed_FullPagePdfFrames_Allowed) {
+       OnSelectionChange_FullPagePdfFrames_Allowed) {
   PdfFrames pdf = SetUpFullPagePdf();
   bridge_->ObserveWebContents(web_contents());
 
-  ExpectRequestResult(pdf.extension_host->GetAXTreeID(),
-                      ReadAnythingRendererRequestResult::kAllowed);
-  ExpectRequestResult(pdf.content_frame->GetAXTreeID(),
-                      ReadAnythingRendererRequestResult::kAllowed);
-  ExpectRequestResult(main_rfh()->GetAXTreeID(),
-                      ReadAnythingRendererRequestResult::kNotObservedTree);
+  ExpectSelectionResult(pdf.extension_host->GetAXTreeID(),
+                        ReadAnythingRendererRequestResult::kAllowed);
+  ExpectSelectionResult(pdf.content_frame->GetAXTreeID(),
+                        ReadAnythingRendererRequestResult::kAllowed);
+  ExpectSelectionResult(main_rfh()->GetAXTreeID(),
+                        ReadAnythingRendererRequestResult::kNotObservedTree);
 }
 #endif  // BUILDFLAG(ENABLE_PDF)
 
 TEST_F(ReadAnythingAccessibilityBridgeTest,
-       CheckAndRecordRendererRequestAllowed_LinkNodeValidation) {
+       OnSelectionChange_InvalidNodeIds_Rejected) {
+  bridge_->ObserveWebContents(web_contents());
+  const ui::AXTreeID tree_id = main_rfh()->GetAXTreeID();
+
+  fake_render_accessibility_->ClearActions();
+  EXPECT_FALSE(bridge_->OnSelectionChange(
+      tree_id, ui::kFirstGeneratedBrowserNodeID, 0, /*focus_node_id=*/2, 5));
+  EXPECT_FALSE(bridge_->OnSelectionChange(
+      tree_id, ui::kInitialEmptyDocumentRootNodeID, 0, /*focus_node_id=*/2, 5));
+  EXPECT_FALSE(bridge_->OnSelectionChange(tree_id, /*anchor_node_id=*/1, 0,
+                                          ui::kFirstGeneratedBrowserNodeID, 5));
+  EXPECT_FALSE(bridge_->OnSelectionChange(tree_id, /*anchor_node_id=*/1, 0,
+                                          ui::kLastGeneratedBrowserNodeID, 5));
+  task_environment()->RunUntilIdle();
+  EXPECT_THAT(fake_render_accessibility_->actions(), IsEmpty());
+}
+
+TEST_F(ReadAnythingAccessibilityBridgeTest,
+       OnLinkClicked_NotObservedOrDisallowedPageType_Rejected) {
+  ExpectLinkClickResult(main_rfh()->GetAXTreeID(), /*node_id=*/2,
+                        ReadAnythingRendererRequestResult::kNotObservedTree);
+
+  bridge_->ObserveWebContents(web_contents());
+  content::RenderFrameHost* cross_site =
+      AddSubframe(main_rfh(), "cross_site", GURL(kCrossSiteUrl));
+  ExpectLinkClickResult(cross_site->GetAXTreeID(), /*node_id=*/2,
+                        ReadAnythingRendererRequestResult::kNotObservedTree);
+
+  NavigateAndCommit(GURL("data:text/html,hello"));
+  ExpectLinkClickResult(
+      main_rfh()->GetAXTreeID(), /*node_id=*/2,
+      ReadAnythingRendererRequestResult::kDisallowedActionOnPageType);
+}
+
+TEST_F(ReadAnythingAccessibilityBridgeTest, OnLinkClicked_LinkNodeValidation) {
   bridge_->ObserveWebContents(web_contents());
   const ui::AXTreeID tree_id = main_rfh()->GetAXTreeID();
 
   // Rejected before any tree updates have been applied.
-  ExpectRequestResult(
-      tree_id, ReadAnythingRendererRequestResult::kDisallowedActionOnNode,
-      /*link_node_id=*/2);
+  ExpectLinkClickResult(
+      tree_id, /*node_id=*/2,
+      ReadAnythingRendererRequestResult::kDisallowedActionOnNode);
 
   ui::AXNodeData root = MakeNode(1, ax::mojom::Role::kRootWebArea);
   root.child_ids = {2, 3, 4, 5, 6};
@@ -843,26 +1004,45 @@ TEST_F(ReadAnythingAccessibilityBridgeTest,
               MakeNode(6, ax::mojom::Role::kLink, "javascript:void(0)"),
           })});
 
-  ExpectRequestResult(tree_id, ReadAnythingRendererRequestResult::kAllowed,
-                      /*link_node_id=*/2);
-  ExpectRequestResult(tree_id, ReadAnythingRendererRequestResult::kAllowed,
-                      /*link_node_id=*/3);
-  ExpectRequestResult(
-      tree_id, ReadAnythingRendererRequestResult::kDisallowedActionOnNode,
-      /*link_node_id=*/4);
-  ExpectRequestResult(
-      tree_id, ReadAnythingRendererRequestResult::kDisallowedActionOnNode,
-      /*link_node_id=*/5);
-  ExpectRequestResult(
-      tree_id, ReadAnythingRendererRequestResult::kDisallowedActionOnNode,
-      /*link_node_id=*/6);
-  ExpectRequestResult(
-      tree_id, ReadAnythingRendererRequestResult::kDisallowedActionOnNode,
-      /*link_node_id=*/99);
+  ExpectLinkClickResult(tree_id, /*node_id=*/2,
+                        ReadAnythingRendererRequestResult::kAllowed);
+  ExpectLinkClickResult(tree_id, /*node_id=*/3,
+                        ReadAnythingRendererRequestResult::kAllowed);
+  ExpectLinkClickResult(
+      tree_id, /*node_id=*/4,
+      ReadAnythingRendererRequestResult::kDisallowedActionOnNode);
+  ExpectLinkClickResult(
+      tree_id, /*node_id=*/5,
+      ReadAnythingRendererRequestResult::kDisallowedActionOnNode);
+  ExpectLinkClickResult(
+      tree_id, /*node_id=*/6,
+      ReadAnythingRendererRequestResult::kDisallowedActionOnNode);
+  ExpectLinkClickResult(
+      tree_id, /*node_id=*/99,
+      ReadAnythingRendererRequestResult::kDisallowedActionOnNode);
 }
 
 TEST_F(ReadAnythingAccessibilityBridgeTest,
-       CheckAndRecordRendererRequestAllowed_ClearedSubtreeAndRemovedTree) {
+       OnLinkClicked_InvalidNodeId_DoesNotDispatch) {
+  bridge_->ObserveWebContents(web_contents());
+  const ui::AXTreeID tree_id = main_rfh()->GetAXTreeID();
+
+  ui::AXNodeData root = MakeNode(1, ax::mojom::Role::kRootWebArea);
+  root.child_ids = {ui::kFirstGeneratedBrowserNodeID};
+  ExpectAccessibilityEventForwarded(
+      tree_id, {MakeTreeUpdate(tree_id, root.id,
+                               {root, MakeNode(ui::kFirstGeneratedBrowserNodeID,
+                                               ax::mojom::Role::kLink,
+                                               "https://example.test/")})});
+
+  fake_render_accessibility_->ClearActions();
+  bridge_->OnLinkClicked(tree_id, ui::kFirstGeneratedBrowserNodeID);
+  task_environment()->RunUntilIdle();
+  EXPECT_THAT(fake_render_accessibility_->actions(), IsEmpty());
+}
+
+TEST_F(ReadAnythingAccessibilityBridgeTest,
+       OnLinkClicked_ClearedSubtreeAndRemovedTree) {
   bridge_->ObserveWebContents(web_contents());
   const ui::AXTreeID tree_id = main_rfh()->GetAXTreeID();
 
@@ -881,10 +1061,10 @@ TEST_F(ReadAnythingAccessibilityBridgeTest,
               MakeNode(4, ax::mojom::Role::kLink, "https://example.test/2"),
           })});
 
-  ExpectRequestResult(tree_id, ReadAnythingRendererRequestResult::kAllowed,
-                      /*link_node_id=*/3);
-  ExpectRequestResult(tree_id, ReadAnythingRendererRequestResult::kAllowed,
-                      /*link_node_id=*/4);
+  ExpectLinkClickResult(tree_id, /*node_id=*/3,
+                        ReadAnythingRendererRequestResult::kAllowed);
+  ExpectLinkClickResult(tree_id, /*node_id=*/4,
+                        ReadAnythingRendererRequestResult::kAllowed);
 
   // Clearing the container removes its descendants, even though the update
   // only sends the container itself again.
@@ -893,11 +1073,11 @@ TEST_F(ReadAnythingAccessibilityBridgeTest,
   clear_update.nodes = {MakeNode(2, ax::mojom::Role::kParagraph)};
   ExpectAccessibilityEventForwarded(tree_id, {std::move(clear_update)});
 
-  ExpectRequestResult(
-      tree_id, ReadAnythingRendererRequestResult::kDisallowedActionOnNode,
-      /*link_node_id=*/3);
-  ExpectRequestResult(tree_id, ReadAnythingRendererRequestResult::kAllowed,
-                      /*link_node_id=*/4);
+  ExpectLinkClickResult(
+      tree_id, /*node_id=*/3,
+      ReadAnythingRendererRequestResult::kDisallowedActionOnNode);
+  ExpectLinkClickResult(tree_id, /*node_id=*/4,
+                        ReadAnythingRendererRequestResult::kAllowed);
 
   // TreeRemoved() drops the observed tree copy. Call directly so `tree_id`
   // remains registered with RenderFrameHost::FromAXTreeID() and the check
@@ -906,13 +1086,13 @@ TEST_F(ReadAnythingAccessibilityBridgeTest,
   bridge_->TreeRemoved(tree_id);
   testing::Mock::VerifyAndClearExpectations(&page_);
 
-  ExpectRequestResult(
-      tree_id, ReadAnythingRendererRequestResult::kDisallowedActionOnNode,
-      /*link_node_id=*/4);
+  ExpectLinkClickResult(
+      tree_id, /*node_id=*/4,
+      ReadAnythingRendererRequestResult::kDisallowedActionOnNode);
 }
 
 TEST_F(ReadAnythingAccessibilityBridgeTest,
-       CheckAndRecordRendererRequestAllowed_SkipsRootlessUpdateOnEmptyTree) {
+       OnLinkClicked_SkipsRootlessUpdateOnEmptyTree) {
   bridge_->ObserveWebContents(web_contents());
   const ui::AXTreeID tree_id = main_rfh()->GetAXTreeID();
 
@@ -922,9 +1102,9 @@ TEST_F(ReadAnythingAccessibilityBridgeTest,
   rootless_update.nodes = {
       MakeNode(2, ax::mojom::Role::kLink, "https://example.test/")};
   ExpectAccessibilityEventForwarded(tree_id, {rootless_update});
-  ExpectRequestResult(
-      tree_id, ReadAnythingRendererRequestResult::kDisallowedActionOnNode,
-      /*link_node_id=*/2);
+  ExpectLinkClickResult(
+      tree_id, /*node_id=*/2,
+      ReadAnythingRendererRequestResult::kDisallowedActionOnNode);
 
   // A later rooted update in the same batch still initializes the tree.
   ui::AXNodeData root = MakeNode(1, ax::mojom::Role::kRootWebArea);
@@ -934,8 +1114,8 @@ TEST_F(ReadAnythingAccessibilityBridgeTest,
                 MakeTreeUpdate(tree_id, root.id,
                                {root, MakeNode(2, ax::mojom::Role::kLink,
                                                "https://example.test/")})});
-  ExpectRequestResult(tree_id, ReadAnythingRendererRequestResult::kAllowed,
-                      /*link_node_id=*/2);
+  ExpectLinkClickResult(tree_id, /*node_id=*/2,
+                        ReadAnythingRendererRequestResult::kAllowed);
 
   // After TreeRemoved(), a late rootless update is also skipped.
   EXPECT_CALL(page_, OnAXTreeDestroyed(tree_id));
@@ -943,14 +1123,14 @@ TEST_F(ReadAnythingAccessibilityBridgeTest,
   testing::Mock::VerifyAndClearExpectations(&page_);
 
   ExpectAccessibilityEventForwarded(tree_id, {rootless_update});
-  ExpectRequestResult(
-      tree_id, ReadAnythingRendererRequestResult::kDisallowedActionOnNode,
-      /*link_node_id=*/2);
+  ExpectLinkClickResult(
+      tree_id, /*node_id=*/2,
+      ReadAnythingRendererRequestResult::kDisallowedActionOnNode);
 }
 
 #if !AX_FAIL_FAST_BUILD()
 TEST_F(ReadAnythingAccessibilityBridgeTest,
-       CheckAndRecordRendererRequestAllowed_InvalidTreeUpdate_DropsTree) {
+       OnLinkClicked_InvalidTreeUpdate_DropsTree) {
   bridge_->ObserveWebContents(web_contents());
   const ui::AXTreeID tree_id = main_rfh()->GetAXTreeID();
 
@@ -960,8 +1140,8 @@ TEST_F(ReadAnythingAccessibilityBridgeTest,
       tree_id, {MakeTreeUpdate(tree_id, root.id,
                                {root, MakeNode(2, ax::mojom::Role::kLink,
                                                "https://example.test/")})});
-  ExpectRequestResult(tree_id, ReadAnythingRendererRequestResult::kAllowed,
-                      /*link_node_id=*/2);
+  ExpectLinkClickResult(tree_id, /*node_id=*/2,
+                        ReadAnythingRendererRequestResult::kAllowed);
 
   // An update that fails to unserialize drops the tree until a full update
   // replaces it.
@@ -969,17 +1149,66 @@ TEST_F(ReadAnythingAccessibilityBridgeTest,
   bad_update.nodes = {MakeNode(99, ax::mojom::Role::kParagraph)};
   ExpectAccessibilityEventForwarded(tree_id, {std::move(bad_update)});
 
-  ExpectRequestResult(
-      tree_id, ReadAnythingRendererRequestResult::kDisallowedActionOnNode,
-      /*link_node_id=*/2);
+  ExpectLinkClickResult(
+      tree_id, /*node_id=*/2,
+      ReadAnythingRendererRequestResult::kDisallowedActionOnNode);
 
   ExpectAccessibilityEventForwarded(
       tree_id, {MakeTreeUpdate(tree_id, root.id,
                                {root, MakeNode(2, ax::mojom::Role::kLink,
                                                "https://example.test/")})});
-  ExpectRequestResult(tree_id, ReadAnythingRendererRequestResult::kAllowed,
-                      /*link_node_id=*/2);
+  ExpectLinkClickResult(tree_id, /*node_id=*/2,
+                        ReadAnythingRendererRequestResult::kAllowed);
 }
 #endif  // !AX_FAIL_FAST_BUILD()
+
+TEST_F(ReadAnythingAccessibilityBridgeTest, OnCopy_ValidatesFocusedFrame) {
+  ExpectCopyResult(ReadAnythingRendererRequestResult::kNotObservedTree);
+
+  content::RenderFrameHost* same_origin =
+      AddSubframe(main_rfh(), "same_origin", GURL(kSubframeUrl));
+  content::RenderFrameHost* cross_site =
+      AddSubframe(main_rfh(), "cross_site", GURL(kCrossSiteUrl));
+  bridge_->ObserveWebContents(web_contents());
+
+  // Unfocused tab falls back to the primary main frame.
+  ExpectCopyResult(ReadAnythingRendererRequestResult::kAllowed);
+
+  FocusWebContentsOnFrame(same_origin);
+  ExpectCopyResult(ReadAnythingRendererRequestResult::kAllowed);
+
+  FocusWebContentsOnFrame(cross_site);
+  ExpectCopyResult(ReadAnythingRendererRequestResult::kNotObservedTree);
+
+  NavigateAndCommit(GURL("data:text/html,hello"));
+  ExpectCopyResult(
+      ReadAnythingRendererRequestResult::kDisallowedActionOnPageType);
+}
+
+TEST_F(ReadAnythingAccessibilityBridgeTest,
+       OnCollapseSelection_ValidatesFocusedFrame) {
+  ExpectCollapseSelectionResult(
+      ReadAnythingRendererRequestResult::kNotObservedTree);
+
+  content::RenderFrameHost* same_origin =
+      AddSubframe(main_rfh(), "same_origin", GURL(kSubframeUrl));
+  content::RenderFrameHost* cross_site =
+      AddSubframe(main_rfh(), "cross_site", GURL(kCrossSiteUrl));
+  bridge_->ObserveWebContents(web_contents());
+
+  // Unfocused tab falls back to the primary main frame.
+  ExpectCollapseSelectionResult(ReadAnythingRendererRequestResult::kAllowed);
+
+  FocusWebContentsOnFrame(same_origin);
+  ExpectCollapseSelectionResult(ReadAnythingRendererRequestResult::kAllowed);
+
+  FocusWebContentsOnFrame(cross_site);
+  ExpectCollapseSelectionResult(
+      ReadAnythingRendererRequestResult::kNotObservedTree);
+
+  NavigateAndCommit(GURL("data:text/html,hello"));
+  ExpectCollapseSelectionResult(
+      ReadAnythingRendererRequestResult::kDisallowedActionOnPageType);
+}
 
 }  // namespace

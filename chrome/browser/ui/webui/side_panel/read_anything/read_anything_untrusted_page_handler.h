@@ -76,10 +76,6 @@ class ContentTranslateDriver;
 class TranslateManager;
 }  // namespace translate
 
-namespace ui {
-struct AXActionData;
-}  // namespace ui
-
 namespace web_distiller {
 class DistilledArticleProto;
 }  // namespace web_distiller
@@ -386,9 +382,6 @@ class ReadAnythingUntrustedPageHandler :
 
   // Restores settings from preferences.
   void RestoreSettingsFromPrefs();
-
-  // Returns false if the target tree has no action handler.
-  bool PerformActionInTargetTree(const ui::AXActionData& data);
 
   bool IsGoogleDocs(const GURL& url) const;
 

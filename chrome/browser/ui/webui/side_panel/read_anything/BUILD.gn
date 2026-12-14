@@ -149,7 +149,10 @@ source_set("unit_tests") {
     "//services/metrics/public/cpp:metrics_cpp",
     "//testing/gmock",
     "//testing/gtest",
+    "//third_party/blink/public/common",
+    "//third_party/blink/public/mojom:mojom_platform_headers",
     "//ui/accessibility",
+    "//ui/gfx/geometry",
     "//url",
   ]
 }

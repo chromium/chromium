@@ -84,10 +84,6 @@
 #include "services/network/public/cpp/header_util.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/accessibility/accessibility_features.h"
-#include "ui/accessibility/ax_action_data.h"
-#include "ui/accessibility/ax_action_handler_base.h"
-#include "ui/accessibility/ax_action_handler_registry.h"
-#include "ui/accessibility/ax_enums.mojom-shared.h"
 #include "ui/accessibility/ax_mode.h"
 #include "ui/accessibility/ax_node_id_forward.h"
 #include "ui/accessibility/ax_tree_id.h"
@@ -294,26 +290,8 @@ EngineInstallationState GetTtsEngineInstallationState(
 }
 #endif
 
-constexpr std::string_view kRendererLinkRequestHistogram =
-    "Accessibility.ReadAnything.RendererRequestForLinkClick.Result";
 constexpr std::string_view kRendererImageRequestHistogram =
     "Accessibility.ReadAnything.RendererRequestForImageDataDownload.Result";
-constexpr std::string_view kRendererSelectionRequestHistogram =
-    "Accessibility.ReadAnything.RendererRequestForSelection.Result";
-constexpr std::string_view kRendererCopyRequestHistogram =
-    "Accessibility.ReadAnything.RendererRequestForCopy.Result";
-constexpr std::string_view kRendererCollapseSelectionRequestHistogram =
-    "Accessibility.ReadAnything.RendererRequestForCollapseSelection.Result";
-
-// Returns the tree ID of the focused frame of `contents`, or of its primary
-// main frame if no frame has focus.
-ui::AXTreeID GetFocusedFrameTreeId(content::WebContents* contents) {
-  content::RenderFrameHost* frame = contents->GetFocusedFrame();
-  if (!frame) {
-    frame = contents->GetPrimaryMainFrame();
-  }
-  return frame->GetAXTreeID();
-}
 
 }  // namespace
 
@@ -725,13 +703,7 @@ void ReadAnythingUntrustedPageHandler::OnCopy() {
     return;
   }
 
-  content::WebContents* contents = tab_->GetContents();
-  if (!contents || !accessibility_bridge_.CheckAndRecordRendererRequestAllowed(
-                       GetFocusedFrameTreeId(contents),
-                       kRendererCopyRequestHistogram, "copy")) {
-    return;
-  }
-  contents->Copy();
+  accessibility_bridge_.OnCopy();
 }
 
 void ReadAnythingUntrustedPageHandler::OnLineSpaceChange(
@@ -1025,23 +997,7 @@ void ReadAnythingUntrustedPageHandler::OnLinkClicked(
     return;
   }
 
-  if (!accessibility_bridge_.CheckAndRecordRendererRequestAllowed(
-          target_tree_id, kRendererLinkRequestHistogram, "link click",
-          target_node_id)) {
-    return;
-  }
-
-  if (!ui::IsValidAXNodeIDFromRenderer(target_node_id)) {
-    VLOG(1) << "Received link click request with invalid target_node_id "
-            << target_node_id;
-    return;
-  }
-  ui::AXActionData action_data;
-  action_data.target_tree_id = target_tree_id;
-  action_data.action = ax::mojom::Action::kDoDefault;
-  action_data.target_node_id = target_node_id;
-
-  PerformActionInTargetTree(action_data);
+  accessibility_bridge_.OnLinkClicked(target_tree_id, target_node_id);
 }
 
 void ReadAnythingUntrustedPageHandler::OnImageDataRequested(
@@ -1235,19 +1191,6 @@ void ReadAnythingUntrustedPageHandler::ResetReadabilityState() {
   readability_distillation_tree_change_start_time_ = base::TimeTicks();
 }
 
-bool ReadAnythingUntrustedPageHandler::PerformActionInTargetTree(
-    const ui::AXActionData& data) {
-  CHECK(accessibility_bridge_.IsObservingTree(data.target_tree_id));
-  ui::AXActionHandlerBase* handler =
-      ui::AXActionHandlerRegistry::GetInstance()->GetActionHandler(
-          data.target_tree_id);
-  if (!handler) {
-    return false;
-  }
-  handler->PerformAction(data);
-  return true;
-}
-
 void ReadAnythingUntrustedPageHandler::OnSelectionChange(
     const ui::AXTreeID& target_tree_id,
     ui::AXNodeID anchor_node_id,
@@ -1261,33 +1204,9 @@ void ReadAnythingUntrustedPageHandler::OnSelectionChange(
     return;
   }
 
-  if (!accessibility_bridge_.CheckAndRecordRendererRequestAllowed(
-          target_tree_id, kRendererSelectionRequestHistogram, "selection")) {
-    std::move(callback).Run(false);
-    return;
-  }
-
-  if (!ui::IsValidAXNodeIDFromRenderer(anchor_node_id)) {
-    VLOG(1) << "Received selection request with invalid anchor_node_id "
-            << anchor_node_id;
-    std::move(callback).Run(false);
-    return;
-  }
-  if (!ui::IsValidAXNodeIDFromRenderer(focus_node_id)) {
-    VLOG(1) << "Received selection request with invalid focus_node_id "
-            << focus_node_id;
-    std::move(callback).Run(false);
-    return;
-  }
-  ui::AXActionData action_data;
-  action_data.target_tree_id = target_tree_id;
-  action_data.action = ax::mojom::Action::kSetSelection;
-  action_data.anchor_node_id = anchor_node_id;
-  action_data.anchor_offset = anchor_offset;
-  action_data.focus_node_id = focus_node_id;
-  action_data.focus_offset = focus_offset;
-
-  std::move(callback).Run(PerformActionInTargetTree(action_data));
+  std::move(callback).Run(accessibility_bridge_.OnSelectionChange(
+      target_tree_id, anchor_node_id, anchor_offset, focus_node_id,
+      focus_offset));
 }
 
 void ReadAnythingUntrustedPageHandler::OnCollapseSelection(
@@ -1298,16 +1217,7 @@ void ReadAnythingUntrustedPageHandler::OnCollapseSelection(
     return;
   }
 
-  content::WebContents* contents = tab_->GetContents();
-  if (!contents ||
-      !accessibility_bridge_.CheckAndRecordRendererRequestAllowed(
-          GetFocusedFrameTreeId(contents),
-          kRendererCollapseSelectionRequestHistogram, "collapse selection")) {
-    std::move(callback).Run(false);
-    return;
-  }
-  contents->CollapseSelection();
-  std::move(callback).Run(true);
+  std::move(callback).Run(accessibility_bridge_.OnCollapseSelection());
 }
 
 void ReadAnythingUntrustedPageHandler::OnDistillationStatus(

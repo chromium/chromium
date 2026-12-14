@@ -8,6 +8,7 @@
 #include <optional>
 #include <string_view>
 
+#include "base/check.h"
 #include "base/containers/map_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -24,6 +25,9 @@
 #include "extensions/browser/mime_handler/mime_handler_stream_manager.h"
 #include "pdf/buildflags.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
+#include "ui/accessibility/ax_action_data.h"
+#include "ui/accessibility/ax_action_handler_base.h"
+#include "ui/accessibility/ax_action_handler_registry.h"
 #include "ui/accessibility/ax_enums.mojom-shared.h"
 #include "ui/accessibility/ax_mode.h"
 #include "ui/accessibility/ax_node.h"
@@ -62,6 +66,15 @@ constexpr ui::AXMode kReadAnythingAXMode =
 // receive the callback for the page before the pdf has finished loading, which
 // results in the last committed origin being invalid.
 constexpr base::TimeDelta kPdfLoadDelay = base::Seconds(1);
+
+constexpr std::string_view kRendererLinkRequestHistogram =
+    "Accessibility.ReadAnything.RendererRequestForLinkClick.Result";
+constexpr std::string_view kRendererSelectionRequestHistogram =
+    "Accessibility.ReadAnything.RendererRequestForSelection.Result";
+constexpr std::string_view kRendererCopyRequestHistogram =
+    "Accessibility.ReadAnything.RendererRequestForCopy.Result";
+constexpr std::string_view kRendererCollapseSelectionRequestHistogram =
+    "Accessibility.ReadAnything.RendererRequestForCollapseSelection.Result";
 
 // The contents MIME type is fixed when the main frame commits, so this reliably
 // identifies full-page PDFs before their content frame exists.
@@ -120,6 +133,19 @@ bool IsWhatsNewEmbeddedContentFrame(content::RenderFrameHost* rfh,
 #else
   return false;
 #endif
+}
+
+// Returns the tree ID of the focused frame of `contents`, its primary main
+// frame if no frame has focus, or an unknown ID if `contents` is null.
+ui::AXTreeID GetFocusedFrameTreeId(content::WebContents* contents) {
+  if (!contents) {
+    return ui::AXTreeIDUnknown();
+  }
+  content::RenderFrameHost* frame = contents->GetFocusedFrame();
+  if (!frame) {
+    frame = contents->GetPrimaryMainFrame();
+  }
+  return frame->GetAXTreeID();
 }
 
 // Returns whether `node` is a link that Reading Mode may click. Requiring an
@@ -270,6 +296,95 @@ void ReadAnythingAccessibilityBridge::SendActiveTree() {
   forwarded_tree_ids_.insert(rfh->GetAXTreeID());
   page_->OnActiveAXTreeIDChanged(rfh->GetAXTreeID(), rfh->GetPageUkmSourceId(),
                                  /*is_pdf=*/false);
+}
+
+void ReadAnythingAccessibilityBridge::OnCopy() {
+  content::WebContents* contents = web_contents();
+  if (!CheckAndRecordRendererRequestAllowed(GetFocusedFrameTreeId(contents),
+                                            kRendererCopyRequestHistogram,
+                                            "copy")) {
+    return;
+  }
+  contents->Copy();
+}
+
+void ReadAnythingAccessibilityBridge::OnLinkClicked(
+    const ui::AXTreeID& target_tree_id,
+    ui::AXNodeID target_node_id) {
+  if (!CheckAndRecordRendererRequestAllowed(target_tree_id,
+                                            kRendererLinkRequestHistogram,
+                                            "link click", target_node_id)) {
+    return;
+  }
+
+  if (!ui::IsValidAXNodeIDFromRenderer(target_node_id)) {
+    VLOG(1) << "Received link click request with invalid target_node_id "
+            << target_node_id;
+    return;
+  }
+  ui::AXActionData action_data;
+  action_data.target_tree_id = target_tree_id;
+  action_data.action = ax::mojom::Action::kDoDefault;
+  action_data.target_node_id = target_node_id;
+
+  PerformActionInTargetTree(action_data);
+}
+
+bool ReadAnythingAccessibilityBridge::OnSelectionChange(
+    const ui::AXTreeID& target_tree_id,
+    ui::AXNodeID anchor_node_id,
+    int anchor_offset,
+    ui::AXNodeID focus_node_id,
+    int focus_offset) {
+  if (!CheckAndRecordRendererRequestAllowed(
+          target_tree_id, kRendererSelectionRequestHistogram, "selection")) {
+    return false;
+  }
+
+  if (!ui::IsValidAXNodeIDFromRenderer(anchor_node_id)) {
+    VLOG(1) << "Received selection request with invalid anchor_node_id "
+            << anchor_node_id;
+    return false;
+  }
+  if (!ui::IsValidAXNodeIDFromRenderer(focus_node_id)) {
+    VLOG(1) << "Received selection request with invalid focus_node_id "
+            << focus_node_id;
+    return false;
+  }
+  ui::AXActionData action_data;
+  action_data.target_tree_id = target_tree_id;
+  action_data.action = ax::mojom::Action::kSetSelection;
+  action_data.anchor_node_id = anchor_node_id;
+  action_data.anchor_offset = anchor_offset;
+  action_data.focus_node_id = focus_node_id;
+  action_data.focus_offset = focus_offset;
+
+  return PerformActionInTargetTree(action_data);
+}
+
+bool ReadAnythingAccessibilityBridge::OnCollapseSelection() {
+  content::WebContents* contents = web_contents();
+  if (!CheckAndRecordRendererRequestAllowed(
+          GetFocusedFrameTreeId(contents),
+          kRendererCollapseSelectionRequestHistogram, "collapse selection")) {
+    return false;
+  }
+
+  contents->CollapseSelection();
+  return true;
+}
+
+bool ReadAnythingAccessibilityBridge::PerformActionInTargetTree(
+    const ui::AXActionData& data) {
+  CHECK(IsObservingTree(data.target_tree_id));
+  ui::AXActionHandlerBase* handler =
+      ui::AXActionHandlerRegistry::GetInstance()->GetActionHandler(
+          data.target_tree_id);
+  if (!handler) {
+    return false;
+  }
+  handler->PerformAction(data);
+  return true;
 }
 
 bool ReadAnythingAccessibilityBridge::IsPdf() const {
