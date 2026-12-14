@@ -9,7 +9,6 @@ android_library("java") {
   srcjar_deps = [ ":jni_headers" ]
   sources = [
     "java/src/org/chromium/components/content_relationship_verification/OriginVerifier.java",
-    "java/src/org/chromium/components/content_relationship_verification/OriginVerifierHelper.java",
     "java/src/org/chromium/components/content_relationship_verification/Relationship.java",
     "java/src/org/chromium/components/content_relationship_verification/VerificationResultStore.java",
   ]
