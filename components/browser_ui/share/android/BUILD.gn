@@ -33,7 +33,6 @@ android_library("java") {
   sources = [
     "java/src/org/chromium/components/browser_ui/share/ClipboardImageFileProvider.java",
     "java/src/org/chromium/components/browser_ui/share/IntentHelper.java",
-    "java/src/org/chromium/components/browser_ui/share/ShareDialogAdapter.java",
     "java/src/org/chromium/components/browser_ui/share/ShareHelper.java",
     "java/src/org/chromium/components/browser_ui/share/ShareImageFileUtils.java",
     "java/src/org/chromium/components/browser_ui/share/ShareParams.java",
@@ -58,10 +57,7 @@ android_library("java") {
 }
 
 android_resources("java_resources") {
-  sources = [
-    "java/res/layout/share_dialog_item.xml",
-    "java/res/values/dimens.xml",
-  ]
+  sources = [ "java/res/values/dimens.xml" ]
   deps = [
     "//components/browser_ui/strings/android:browser_ui_strings_grd",
     "//components/browser_ui/styles/android:java_resources",
