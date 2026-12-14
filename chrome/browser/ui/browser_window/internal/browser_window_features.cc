@@ -971,7 +971,9 @@ void BrowserWindowFeatures::InitPostWindowConstruction(
           browser->GetSessionID(), browser->GetType());
 
   if (browser->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL ||
-      browser->GetType() == BrowserWindowInterface::Type::TYPE_APP) {
+      browser->GetType() == BrowserWindowInterface::Type::TYPE_APP ||
+      browser->GetType() == BrowserWindowInterface::Type::TYPE_POPUP ||
+      browser->GetType() == BrowserWindowInterface::Type::TYPE_APP_POPUP) {
     toast_service_ =
         GetUserDataFactory().CreateInstance<ToastService>(*browser, browser);
     toast_controller_ = GetUserDataFactory().CreateInstance<ToastController>(

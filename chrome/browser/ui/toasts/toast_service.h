@@ -24,7 +24,8 @@ class ToastService {
   ~ToastService();
 
   // Returns the service for `browser`, or null if it does not have one
-  // (toasts are only supported for normal and app windows).
+  // (toasts are only supported for normal, app, pop-up, and app pop-up
+  // windows).
   static ToastService* From(BrowserWindowInterface* browser);
 
   const ToastRegistry* toast_registry() { return toast_registry_.get(); }

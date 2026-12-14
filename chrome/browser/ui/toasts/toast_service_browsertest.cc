@@ -12,12 +12,15 @@
 
 #include "base/containers/enum_set.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/metrics/action_variants_reader.h"
 #include "base/test/metrics/histogram_enum_reader.h"
 #include "base/test/metrics/histogram_variants_reader.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
 #include "base/threading/thread_restrictions.h"
+#include "base/timer/timer.h"
 #include "chrome/browser/dictation/features.h"
 #include "chrome/browser/ttc/core/features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
@@ -28,6 +31,7 @@
 #include "chrome/browser/ui/toasts/api/toast_specification.h"
 #include "chrome/browser/ui/toasts/test/mock_toast_controller.h"
 #include "chrome/browser/ui/toasts/toast_controller.h"
+#include "chrome/browser/ui/toasts/toast_view.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/autofill/core/common/autofill_features.h"
@@ -36,7 +40,11 @@
 #include "components/safe_browsing/core/common/features.h"
 #include "content/public/test/browser_test.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "ui/base/base_window.h"
 #include "ui/base/unowned_user_data/user_data_factory.h"
+#include "ui/gfx/geometry/rect.h"
+#include "ui/views/view.h"
+#include "ui/views/widget/widget.h"
 
 namespace {
 
@@ -87,6 +95,62 @@ class ToastServiceBrowserTest : public InProcessBrowserTest {
          {ttc::kTtc, {}}},
         /*disabled_features*/ {});
     InProcessBrowserTest::SetUp();
+  }
+
+ protected:
+  BrowserWindowInterface* CreateAppPopupBrowser(Profile* profile) {
+    BrowserWindowInterface* const app_popup_browser =
+        CreateBrowserWindow(BrowserWindowCreateParams::CreateForAppPopup(
+            "test_app_name", /*trusted_source=*/false, gfx::Rect(), profile,
+            /*user_gesture=*/false));
+    AddBlankTabAndShow(app_popup_browser);
+    return app_popup_browser;
+  }
+
+  void VerifyShowAndCloseToasts(BrowserWindowInterface* browser_window) {
+    ToastController* const toast_controller =
+        ToastController::From(browser_window);
+    ASSERT_TRUE(toast_controller);
+
+    const gfx::Rect window_bounds = browser_window->GetWindow()->GetBounds();
+    auto expect_toast_shown = [&](ToastId toast_id,
+                                  base::test::TestFuture<void>& closed) {
+      ToastParams params(toast_id);
+      params.toast_close_callback =
+          base::ScopedClosureRunner(closed.GetCallback());
+      EXPECT_TRUE(toast_controller->MaybeShowToast(std::move(params)));
+      EXPECT_TRUE(toast_controller->IsShowingToast());
+      EXPECT_EQ(toast_controller->GetCurrentToastId(), toast_id);
+
+      views::Widget* const widget =
+          toast_controller->GetToastWidgetForTesting();
+      ASSERT_TRUE(widget);
+      EXPECT_TRUE(widget->IsVisible());
+      toasts::ToastView* const toast_view =
+          toast_controller->GetToastViewForTesting();
+      ASSERT_TRUE(toast_view);
+
+      const gfx::Rect toast_bounds = toast_view->GetBoundsInScreen();
+      EXPECT_GE(toast_bounds.x(), window_bounds.x());
+      EXPECT_LE(toast_bounds.right(), window_bounds.right());
+    };
+
+    // Tab-scoped toast (anchored to MultiContentsView) closes on timer expiry.
+    base::test::TestFuture<void> tab_toast_closed;
+    ASSERT_NO_FATAL_FAILURE(
+        expect_toast_shown(ToastId::kLinkCopied, tab_toast_closed));
+    toast_controller->GetToastCloseTimerForTesting()->FireNow();
+    EXPECT_TRUE(tab_toast_closed.Wait());
+    EXPECT_FALSE(toast_controller->IsShowingToast());
+
+    // Global-scoped toast (anchored to TopContainerView) runs its close
+    // callback when dismissed.
+    base::test::TestFuture<void> global_toast_closed;
+    ASSERT_NO_FATAL_FAILURE(
+        expect_toast_shown(ToastId::kNonMilestoneUpdate, global_toast_closed));
+    toast_controller->GetToastWidgetForTesting()->CloseNow();
+    EXPECT_TRUE(global_toast_closed.Wait());
+    EXPECT_FALSE(toast_controller->IsShowingToast());
   }
 
  private:
@@ -190,22 +254,28 @@ IN_PROC_BROWSER_TEST_F(ToastServiceBrowserTest, InteractiveToastsInActionsXml) {
   }
 }
 
-// Verifies that the ToastService and ToastController should exist for normal
-// browser windows, and PWAs. The ToastService and ToastController should be
-// null for other browser types since toasts are not supported on them.
+// Verifies that the ToastService and ToastController should exist for normal,
+// pop-up, app, and app pop-up browser windows. The ToastService and
+// ToastController should be null for other browser types since toasts are not
+// supported on them.
 IN_PROC_BROWSER_TEST_F(ToastServiceBrowserTest, ServiceExistForBrowserTypes) {
   EXPECT_TRUE(ToastService::From(browser()));
   EXPECT_TRUE(ToastController::From(browser()));
   Profile* const profile = browser()->GetProfile();
 
   BrowserWindowInterface* const popup_browser = CreateBrowserForPopup(profile);
-  EXPECT_FALSE(ToastService::From(popup_browser));
-  EXPECT_FALSE(ToastController::From(popup_browser));
+  EXPECT_TRUE(ToastService::From(popup_browser));
+  EXPECT_TRUE(ToastController::From(popup_browser));
 
   BrowserWindowInterface* const app_browser =
       CreateBrowserForApp("test_app_name", profile);
   EXPECT_TRUE(ToastService::From(app_browser));
   EXPECT_TRUE(ToastController::From(app_browser));
+
+  BrowserWindowInterface* const app_popup_browser =
+      CreateAppPopupBrowser(profile);
+  EXPECT_TRUE(ToastService::From(app_popup_browser));
+  EXPECT_TRUE(ToastController::From(app_popup_browser));
 
   BrowserWindowInterface* const pip_browser =
       CreateBrowserWindow(BrowserWindowCreateParams::CreateForPictureInPicture(
@@ -220,6 +290,18 @@ IN_PROC_BROWSER_TEST_F(ToastServiceBrowserTest, ServiceExistForBrowserTypes) {
   AddBlankTabAndShow(devtools_browser);
   EXPECT_FALSE(ToastService::From(devtools_browser));
   EXPECT_FALSE(ToastController::From(devtools_browser));
+}
+
+IN_PROC_BROWSER_TEST_F(ToastServiceBrowserTest, ShowAndCloseToastInPopup) {
+  BrowserWindowInterface* const popup_browser =
+      CreateBrowserForPopup(browser()->GetProfile());
+  VerifyShowAndCloseToasts(popup_browser);
+}
+
+IN_PROC_BROWSER_TEST_F(ToastServiceBrowserTest, ShowAndCloseToastInAppPopup) {
+  BrowserWindowInterface* const app_popup_browser =
+      CreateAppPopupBrowser(browser()->GetProfile());
+  VerifyShowAndCloseToasts(app_popup_browser);
 }
 
 class ToastControllerFactoryBrowserTest : public InProcessBrowserTest {
@@ -238,6 +320,22 @@ class ToastControllerFactoryBrowserTest : public InProcessBrowserTest {
   }
 
  protected:
+  MockToastController* ExpectInjectedController(BrowserWindowInterface* target,
+                                                bool return_value) {
+    auto* const controller = last_created_controller_.get();
+    EXPECT_TRUE(controller);
+    EXPECT_EQ(controller, ToastController::From(target));
+    if (!controller) {
+      return nullptr;
+    }
+    EXPECT_CALL(*controller, MaybeShowToast(testing::Field(
+                                 &ToastParams::toast_id, ToastId::kLinkCopied)))
+        .WillOnce(testing::Return(return_value));
+    EXPECT_EQ(return_value, ToastController::From(target)->MaybeShowToast(
+                                ToastParams(ToastId::kLinkCopied)));
+    return controller;
+  }
+
   raw_ptr<MockToastController> last_created_controller_ = nullptr;
 
  private:
@@ -253,29 +351,34 @@ class ToastControllerFactoryBrowserTest : public InProcessBrowserTest {
 };
 
 IN_PROC_BROWSER_TEST_F(ToastControllerFactoryBrowserTest,
-                       UsesInjectedControllerForNormalAndAppWindows) {
-  auto* normal_controller = last_created_controller_.get();
-  ASSERT_TRUE(normal_controller);
-  ASSERT_EQ(normal_controller, ToastController::From(browser()));
-  EXPECT_CALL(*normal_controller,
-              MaybeShowToast(
-                  testing::Field(&ToastParams::toast_id, ToastId::kLinkCopied)))
-      .WillOnce(testing::Return(false));
-  EXPECT_FALSE(ToastController::From(browser())->MaybeShowToast(
-      ToastParams(ToastId::kLinkCopied)));
+                       UsesInjectedControllerForSupportedWindows) {
+  auto* const normal_controller =
+      ExpectInjectedController(browser(), /*return_value=*/false);
 
-  BrowserWindowInterface* app_browser =
+  BrowserWindowInterface* const app_browser =
       CreateBrowserForApp("test_app_name", browser()->GetProfile());
-  auto* app_controller = last_created_controller_.get();
-  ASSERT_TRUE(app_controller);
-  ASSERT_NE(normal_controller, app_controller);
-  ASSERT_EQ(app_controller, ToastController::From(app_browser));
-  EXPECT_CALL(*app_controller,
-              MaybeShowToast(
-                  testing::Field(&ToastParams::toast_id, ToastId::kLinkCopied)))
-      .WillOnce(testing::Return(true));
-  EXPECT_TRUE(ToastController::From(app_browser)
-                  ->MaybeShowToast(ToastParams(ToastId::kLinkCopied)));
+  auto* const app_controller =
+      ExpectInjectedController(app_browser, /*return_value=*/true);
+  EXPECT_NE(normal_controller, app_controller);
+
+  BrowserWindowInterface* const popup_browser =
+      CreateBrowserForPopup(browser()->GetProfile());
+  auto* const popup_controller =
+      ExpectInjectedController(popup_browser, /*return_value=*/true);
+  EXPECT_NE(normal_controller, popup_controller);
+  EXPECT_NE(app_controller, popup_controller);
+
+  BrowserWindowInterface* const app_popup_browser =
+      CreateBrowserWindow(BrowserWindowCreateParams::CreateForAppPopup(
+          "test_app_name", /*trusted_source=*/false, gfx::Rect(),
+          browser()->GetProfile(), /*user_gesture=*/false));
+  AddBlankTabAndShow(app_popup_browser);
+  auto* const app_popup_controller =
+      ExpectInjectedController(app_popup_browser, /*return_value=*/true);
+  EXPECT_NE(normal_controller, app_popup_controller);
+  EXPECT_NE(app_controller, app_popup_controller);
+  EXPECT_NE(popup_controller, app_popup_controller);
+
   EXPECT_EQ(normal_controller, ToastController::From(browser()));
 }
 

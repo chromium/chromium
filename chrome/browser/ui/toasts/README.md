@@ -144,8 +144,8 @@ call `ToastController::MaybeShowToast(ToastParams params)`.
 Note: `ToastController::From()` returns null when no controller is registered on
 the window, including before the controller is constructed and after it is
 destroyed. The window must still be alive when calling `From()`. Production code
-creates controllers only for normal and app windows. Check that the controller
-exists before attempting to trigger the toast.
+creates controllers only for normal, app, pop-up, and app pop-up windows. Check
+that the controller exists before attempting to trigger the toast.
 
 #### Triggering a Toast Without Needing to Replace Placeholder Strings
 ```
@@ -201,9 +201,9 @@ toast, thus preempting your toast from being seen by users.
 ## Ownership and Testing
 
 In `InitPostWindowConstruction()`, `BrowserWindowFeatures` creates and owns both
-`ToastService` and `ToastController` for normal and app windows. It creates the
-service first, then creates the controller through `UserDataFactory` and calls
-`Init()` on it. `ToastService` registers the toast specifications and owns the
+`ToastService` and `ToastController` for normal, app, pop-up, and app pop-up
+windows. It creates the service first, then creates the controller through
+`UserDataFactory` and calls `Init()` on it. `ToastService` registers the toast specifications and owns the
 `ToastRegistry` passed to the controller. In
 `TearDownPreBrowserWindowDestruction()`, the controller is destroyed before the
 service while the browser window is still available.
