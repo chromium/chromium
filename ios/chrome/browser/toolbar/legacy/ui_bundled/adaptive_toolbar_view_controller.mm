@@ -642,8 +642,8 @@ const base::TimeDelta kProgressBarEndAnimationDuration =
 
 // Exits fullscreen.
 - (void)exitFullscreen {
-  [self.adaptiveDelegate
-      exitFullscreen:FullscreenModeTransitionTrigger::kForcedByUser];
+  [self.adaptiveDelegate exitFullscreen:FullscreenModeTransitionTrigger::
+                                            kUserTappedCollapsedToolbar];
 }
 
 // Modifies the UI based on the UITraits that changed on the device.

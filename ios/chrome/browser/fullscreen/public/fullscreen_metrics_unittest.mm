@@ -391,9 +391,11 @@ TEST_F(FullscreenMetricsTest, RecordsExitUserTappedStatusBar) {
       FullscreenModeTransitionTrigger::kUserTappedStatusBar, 1);
 }
 
-// Tests that LegacyFullscreenMediator records only kForcedByUser when exiting
-// force fullscreen mode via user interaction.
-TEST_F(FullscreenMetricsTest, RecordsExitForcedByUserOnForceExit) {
+// Tests that `LegacyFullscreenMediator` records only
+// `kUserTappedCollapsedToolbar` when exiting force fullscreen mode via user
+// interaction.
+TEST_F(FullscreenMetricsTest,
+       RecordsExitUserTappedCollapsedToolbarOnForceExit) {
   model()->ResetForNavigation();
   model()->SetScrollViewHeight(200.0);
   model()->SetContentHeight(1000.0);
@@ -405,12 +407,12 @@ TEST_F(FullscreenMetricsTest, RecordsExitForcedByUserOnForceExit) {
 
   base::HistogramTester histogram_tester;
   mediator_->ForceExitFullscreen(
-      FullscreenModeTransitionTrigger::kForcedByUser);
+      FullscreenModeTransitionTrigger::kUserTappedCollapsedToolbar);
   ASSERT_EQ(model()->progress(), 1.0);
 
   histogram_tester.ExpectUniqueSample(
       kExitFullscreenModeTransitionTriggerHistogram,
-      FullscreenModeTransitionTrigger::kForcedByUser, 1);
+      FullscreenModeTransitionTrigger::kUserTappedCollapsedToolbar, 1);
 }
 
 // Tests that LegacyFullscreenMediator records only kForcedByCode when exiting

@@ -33,8 +33,8 @@ enum class FullscreenModeTransitionTrigger {
   // gesture. The system automatically completes the fullscreen animation after
   // the user lifts their finger during the animation.
   kUserInitiatedFinishedByCode = 2,
-  // Reported when exiting fullscreen mode by tapping on the toolbar.
-  kForcedByUser = 3,
+  // Numeric value 3 was previously `kForcedByUser` (obsolete).
+  // kForcedByUser = 3,
   // Reported when exiting fullscreen mode by reaching the bottom of the page.
   kBottomReached = 4,
   // Reported when the animation is called but the state is still the same, so

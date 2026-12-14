@@ -86,7 +86,6 @@ bool IsForcedByCodeTransitionTrigger(FullscreenModeTransitionTrigger trigger) {
       return true;
     case FullscreenModeTransitionTrigger::kUserControlled:
     case FullscreenModeTransitionTrigger::kUserInitiatedFinishedByCode:
-    case FullscreenModeTransitionTrigger::kForcedByUser:
     case FullscreenModeTransitionTrigger::kBottomReached:
     case FullscreenModeTransitionTrigger::kNoChange:
     case FullscreenModeTransitionTrigger::kForcedByHideToolbars:

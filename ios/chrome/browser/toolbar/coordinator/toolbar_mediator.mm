@@ -158,7 +158,7 @@
 
 - (void)exitFullscreen {
   FullscreenModeTransitionTrigger trigger =
-      FullscreenModeTransitionTrigger::kForcedByUser;
+      FullscreenModeTransitionTrigger::kUserTappedCollapsedToolbar;
 
   if (IsFullscreenRefactoringEnabled()) {
     [self.fullscreenCommands exitForceFullscreenWithTrigger:trigger];

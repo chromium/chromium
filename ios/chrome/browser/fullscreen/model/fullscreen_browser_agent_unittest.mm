@@ -1041,8 +1041,8 @@ TEST_F(FullscreenBrowserAgentTest,
                          /*animated=*/false);
   agent->ForceFullscreen(PassKey(), /*enable=*/true,
                          ForceFullscreenFeature::kKeyboard);
-  agent->ExitForceFullscreen(PassKey(),
-                             FullscreenModeTransitionTrigger::kForcedByUser);
+  agent->ExitForceFullscreen(
+      PassKey(), FullscreenModeTransitionTrigger::kUserTappedCollapsedToolbar);
   EXPECT_FALSE(agent->IsForceFullscreen());
   EXPECT_EQ(FullscreenState::kUIExpanded, agent->State());
 }
@@ -1065,13 +1065,13 @@ TEST_F(FullscreenBrowserAgentTest, ExitForceFullscreen) {
       kEnterFullscreenModeTransitionTriggerHistogram,
       FullscreenModeTransitionTrigger::kForcedByHideToolbars, 1);
 
-  agent->ExitForceFullscreen(PassKey(),
-                             FullscreenModeTransitionTrigger::kForcedByUser);
+  agent->ExitForceFullscreen(
+      PassKey(), FullscreenModeTransitionTrigger::kUserTappedCollapsedToolbar);
   EXPECT_FALSE(agent->IsForceFullscreen());
   EXPECT_EQ(FullscreenState::kUIExpanded, agent->State());
   histogram_tester.ExpectUniqueSample(
       kExitFullscreenModeTransitionTriggerHistogram,
-      FullscreenModeTransitionTrigger::kForcedByUser, 1);
+      FullscreenModeTransitionTrigger::kUserTappedCollapsedToolbar, 1);
 
   // Calling `ExitForceFullscreen()` when fullscreen was not forced still exits
   // regular fullscreen and records the passed trigger.
@@ -1081,13 +1081,13 @@ TEST_F(FullscreenBrowserAgentTest, ExitForceFullscreen) {
   EXPECT_FALSE(agent->IsForceFullscreen());
   EXPECT_EQ(FullscreenState::kUICollapsed, agent->State());
 
-  agent->ExitForceFullscreen(PassKey(),
-                             FullscreenModeTransitionTrigger::kForcedByUser);
+  agent->ExitForceFullscreen(
+      PassKey(), FullscreenModeTransitionTrigger::kUserTappedCollapsedToolbar);
   EXPECT_FALSE(agent->IsForceFullscreen());
   EXPECT_EQ(FullscreenState::kUIExpanded, agent->State());
   histogram_tester.ExpectUniqueSample(
       kExitFullscreenModeTransitionTriggerHistogram,
-      FullscreenModeTransitionTrigger::kForcedByUser, 2);
+      FullscreenModeTransitionTrigger::kUserTappedCollapsedToolbar, 2);
 }
 
 // Test interaction between disabled counter and forced fullscreen mode.

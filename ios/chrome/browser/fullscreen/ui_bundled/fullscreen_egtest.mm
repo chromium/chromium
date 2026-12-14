@@ -958,11 +958,11 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
   // Verify that it exits force fullscreen mode and the toolbar is visible.
   [ChromeEarlGreyUI waitForToolbarVisible:YES];
 
-  // Verify kForcedByUser was recorded for Exit.
+  // Verify `kUserTappedCollapsedToolbar` was recorded for Exit.
   NSError* exitError = [MetricsAppInterface
        expectCount:1
-         forBucket:static_cast<int>(
-                       FullscreenModeTransitionTrigger::kForcedByUser)
+         forBucket:static_cast<int>(FullscreenModeTransitionTrigger::
+                                        kUserTappedCollapsedToolbar)
       forHistogram:@"IOS.Fullscreen.TransitionTrigger.Exit"];
   GREYAssertNil(exitError, @"Histogram error for Exit: %@", exitError);
 
