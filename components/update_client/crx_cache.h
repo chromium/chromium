@@ -43,9 +43,10 @@ class CrxCache : public base::RefCountedThreadSafe<CrxCache> {
   CrxCache(const CrxCache&) = delete;
   CrxCache& operator=(const CrxCache&) = delete;
 
-  // Constructs a CrxCache that operates in `cache_root`. If `cache_root` is
-  // not provided, the CrxCache returns errors from most methods. Deletes any
-  // contents in `cache_root` that do not belong to the cache.
+  // Constructs a `CrxCache` that operates in `cache_root` and deletes any
+  // contents in `cache_root` that do not belong to the cache. If `cache_root`
+  // is `std::nullopt`, `GetByHash()` and `Put()` return errors, while
+  // `Discard()` still deletes external files.
   explicit CrxCache(std::optional<base::FilePath> cache_root);
 
   // Returns a multimap of app IDs to hashes that are present in the cache.
@@ -74,6 +75,18 @@ class CrxCache : public base::RefCountedThreadSafe<CrxCache> {
   // Removes all entries associated with a particular app ID. O(N) time.
   void RemoveAll(const std::string& app_id, base::OnceClosure callback);
 
+  // Deletes `file` unless the cache owns it, then runs `callback` on the
+  // calling sequence.
+  // - If `file` is the path `GetByHash()` returns for a 64-character ASCII
+  //   hex SHA-256 entry, verifies `file` against that hash and evicts the
+  //   entry if unreadable or mismatched.
+  // - Leaves alone an empty or relative `file`, a `file` containing `..`,
+  //   directories or paths ending with a separator, the cache directory,
+  //   and anything inside it.
+  // - Otherwise deletes `file` if present, and its parent directory if
+  //   empty.
+  void Discard(const base::FilePath& file, base::OnceClosure callback);
+
   // Removes all entries that are not associated with any of the listed
   // app IDs. O(N+M) time.
   void RemoveIfNot(const std::vector<std::string>& app_ids,
@@ -89,9 +102,9 @@ class CrxCache : public base::RefCountedThreadSafe<CrxCache> {
  private:
   friend class base::RefCountedThreadSafe<CrxCache>;
 
-  // Mutations (`Put`, `RemoveAll`, `RemoveIfNot`) write `metadata.json`
-  // atomically on `delegate_`'s `SKIP_ON_SHUTDOWN` sequence before invoking
-  // their callbacks. Operations already running when
+  // Mutations (`Put()`, `RemoveAll()`, `Discard()`, `RemoveIfNot()`) write
+  // `metadata.json` atomically on `delegate_`'s `SKIP_ON_SHUTDOWN` sequence
+  // before invoking their callbacks. Operations already running when
   // `ThreadPoolInstance::Shutdown()` begins run to completion, while queued
   // operations that have not started are skipped. Callers with fire-and-forget
   // or in-flight operations that must finish before releasing an external lock

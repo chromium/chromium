@@ -4,6 +4,7 @@
 
 #include "components/update_client/crx_cache.h"
 
+#include <algorithm>
 #include <map>
 #include <optional>
 #include <string>
@@ -23,6 +24,7 @@
 #include "base/json/json_writer.h"
 #include "base/logging.h"
 #include "base/sequence_checker.h"
+#include "base/strings/string_util.h"
 #include "base/task/bind_post_task.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/task_traits.h"
@@ -32,6 +34,7 @@
 #include "base/values.h"
 #include "components/update_client/update_client_errors.h"
 #include "components/update_client/utils.h"
+#include "crypto/hash.h"
 #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 
@@ -42,6 +45,21 @@ namespace {
 constexpr base::FilePath::CharType kMetadataFileName[] =
     FILE_PATH_LITERAL("metadata.json");
 constexpr std::string_view kMetadataFileNameUtf8 = "metadata.json";
+
+// Deletes `file` and its parent directory if empty. Skips empty or relative
+// paths (which could resolve against the working directory), paths containing
+// `..` (which could escape the intended directory), and paths ending with a
+// separator or naming an existing directory (which are not files, so deleting
+// them could remove directories the caller did not mean to touch).
+void DeleteExternalFile(const base::FilePath& file) {
+  if (!file.IsAbsolute() || file.ReferencesParent() ||
+      file.EndsWithSeparator() || base::DirectoryExists(file)) {
+    return;
+  }
+  if (!DeleteFileAndEmptyParentDirectory(file)) {
+    PLOG(ERROR) << "Error deleting file or parent directory: " << file;
+  }
+}
 
 }  // namespace
 
@@ -57,6 +75,7 @@ class CrxCacheSynchronous {
       const std::string& app_id,
       const std::string& hash) = 0;
   virtual void RemoveAll(const std::string& app_id) = 0;
+  virtual void Discard(const base::FilePath& file) = 0;
   virtual void RemoveIfNot(const std::vector<std::string>& app_ids) = 0;
 };
 
@@ -88,6 +107,7 @@ class CrxCacheImpl : public CrxCacheSynchronous {
       const std::string& app_id,
       const std::string& hash) override;
   void RemoveAll(const std::string& app_id) override;
+  void Discard(const base::FilePath& file) override;
   void RemoveIfNot(const std::vector<std::string>& app_ids) override;
 
  private:
@@ -260,6 +280,34 @@ bool CrxCacheImpl::RemoveAllInternal(const std::string& app_id) {
   return !eviction_hashes.empty();
 }
 
+void CrxCacheImpl::Discard(const base::FilePath& file) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!file.IsAbsolute() || file.ReferencesParent() ||
+      file.EndsWithSeparator()) {
+    return;
+  }
+  if (file.DirName().StripTrailingSeparators() ==
+      cache_root_.StripTrailingSeparators()) {
+    const std::string hash = file.BaseName().AsUTF8Unsafe();
+    const bool is_valid_hash =
+        hash.size() == crypto::hash::kSha256Size * 2 &&
+        std::ranges::all_of(hash, base::IsHexDigit<char>);
+    const base::DictValue* hashes_dict = metadata_.FindDict("hashes");
+    if (is_valid_hash && hashes_dict && hashes_dict->contains(hash)) {
+      if (!VerifyFileHash256(file, hash)) {
+        Remove(hash);
+        PersistMetadata();
+      }
+    }
+    return;
+  }
+  if (file.StripTrailingSeparators() == cache_root_.StripTrailingSeparators() ||
+      cache_root_.IsParent(file)) {
+    return;
+  }
+  DeleteExternalFile(file);
+}
+
 void CrxCacheImpl::RemoveIfNot(const std::vector<std::string>& app_ids) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   absl::flat_hash_set<std::string> retained_ids(app_ids.begin(), app_ids.end());
@@ -292,7 +340,9 @@ void CrxCacheImpl::PersistMetadata() {
   metadata_writer_.WriteNow(std::move(*json));
 }
 
-// CrxCacheError implements CrxCache but always returns an error.
+// `CrxCacheError` implements `CrxCacheSynchronous` when no cache directory is
+// provided. `GetByHash()` and `Put()` return errors, while `Discard()` still
+// deletes external files.
 class CrxCacheError : public CrxCacheSynchronous {
  public:
   CrxCacheError(const CrxCacheError&) = delete;
@@ -319,6 +369,10 @@ class CrxCacheError : public CrxCacheSynchronous {
   }
   void RemoveAll(const std::string& app_id) override {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  }
+  void Discard(const base::FilePath& file) override {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    DeleteExternalFile(file);
   }
   void RemoveIfNot(const std::vector<std::string>& app_ids) override {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -382,6 +436,13 @@ void CrxCache::RemoveAll(const std::string& app_id,
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   delegate_.AsyncCall(&CrxCacheSynchronous::RemoveAll)
       .WithArgs(app_id)
+      .Then(std::move(callback));
+}
+
+void CrxCache::Discard(const base::FilePath& file, base::OnceClosure callback) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  delegate_.AsyncCall(&CrxCacheSynchronous::Discard)
+      .WithArgs(file)
       .Then(std::move(callback));
 }
 
