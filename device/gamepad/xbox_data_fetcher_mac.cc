@@ -216,6 +216,7 @@ bool XboxDataFetcher::TryOpenDevice(io_service_t service) {
       XboxControllerMac::OpenDeviceResult::kOpenFailedExclusiveAccess) {
     RegisterForInterestNotifications(service);
   }
+  controller->Shutdown();
   return false;
 }
 
