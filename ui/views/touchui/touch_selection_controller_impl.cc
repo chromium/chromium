@@ -248,8 +248,17 @@ class TouchSelectionControllerImpl::EditingHandleView : public View {
         // Can only drag one handle at a time.
         CHECK(!controller_->GetDraggingHandle(), base::NotFatalUntil::M163);
         is_dragging_ = true;
+        // Setting capture or starting the drag may destroy `this`.
+        base::WeakPtr<EditingHandleView> weak_this =
+            weak_ptr_factory_.GetWeakPtr();
         GetWidget()->SetCapture(this);
+        if (!weak_this) {
+          return;
+        }
         controller_->OnDragBegin(this);
+        if (!weak_this) {
+          return;
+        }
         // Distance from the point which is |kSelectionHandleVerticalDragOffset|
         // pixels above the bottom of the selection bound edge to the event
         // location (aka the touch-drag point).
@@ -266,12 +275,18 @@ class TouchSelectionControllerImpl::EditingHandleView : public View {
       case ui::EventType::kGestureScrollEnd:
       case ui::EventType::kScrollFlingStart: {
         is_dragging_ = false;
-        GetWidget()->ReleaseCapture();
-        controller_->OnDragEnd();
         ui::RecordTouchSelectionDrag(
             is_cursor_handle_
                 ? ui::TouchSelectionDragType::kCursorHandleDrag
                 : ui::TouchSelectionDragType::kSelectionHandleDrag);
+        // Releasing capture or ending the drag may destroy `this`.
+        base::WeakPtr<EditingHandleView> weak_this =
+            weak_ptr_factory_.GetWeakPtr();
+        GetWidget()->ReleaseCapture();
+        if (!weak_this) {
+          return;
+        }
+        controller_->OnDragEnd();
         break;
       }
       default:
@@ -334,7 +349,13 @@ class TouchSelectionControllerImpl::EditingHandleView : public View {
     if (is_visible) {
       selection_bound_.SetEdge(bound.edge_start(), bound.edge_end());
 
+      // Moving the widget may destroy the controller and `this`.
+      base::WeakPtr<EditingHandleView> weak_this =
+          weak_ptr_factory_.GetWeakPtr();
       GetWidget()->SetBounds(GetSelectionWidgetBounds(selection_bound_));
+      if (!weak_this) {
+        return;
+      }
 
       aura::Window* window = GetWidget()->GetNativeView();
       gfx::Point edge_start = selection_bound_.edge_start_rounded();
@@ -356,6 +377,10 @@ class TouchSelectionControllerImpl::EditingHandleView : public View {
 
   gfx::Size GetHandleImageSize() const { return handle_image_.Size(); }
 
+  base::WeakPtr<EditingHandleView> GetWeakPtr() {
+    return weak_ptr_factory_.GetWeakPtr();
+  }
+
  private:
   raw_ptr<TouchSelectionControllerImpl> controller_;
 
@@ -373,6 +398,8 @@ class TouchSelectionControllerImpl::EditingHandleView : public View {
 
   // Whether the handle is currently being dragged.
   bool is_dragging_ = false;
+
+  base::WeakPtrFactory<EditingHandleView> weak_ptr_factory_{this};
 };
 
 BEGIN_METADATA(TouchSelectionControllerImpl, EditingHandleView)
@@ -404,10 +431,12 @@ TouchSelectionControllerImpl::TouchSelectionControllerImpl(
 }
 
 TouchSelectionControllerImpl::~TouchSelectionControllerImpl() {
-  HideQuickMenu();
-  HideMagnifier();
+  // Prevent re-entrant callbacks into `this` while tearing down widgets.
+  weak_ptr_factory_.InvalidateWeakPtrs();
   aura::Env::GetInstance()->RemoveEventObserver(this);
   client_widget_observation_.Reset();
+  HideQuickMenu();
+  HideMagnifier();
   // Close the handle widgets to clean up the EditingHandleViews. We do this
   // here to ensure that the EditingHandleViews aren't left with a pointer to a
   // deleted TouchSelectionControllerImpl.
@@ -419,6 +448,9 @@ TouchSelectionControllerImpl::~TouchSelectionControllerImpl() {
 }
 
 void TouchSelectionControllerImpl::SelectionChanged() {
+  if (!client_view_) {
+    return;
+  }
   EditingHandleView* selection_handle_1 = GetSelectionHandle1();
   EditingHandleView* selection_handle_2 = GetSelectionHandle2();
   EditingHandleView* cursor_handle = GetCursorHandle();
@@ -459,13 +491,32 @@ void TouchSelectionControllerImpl::SelectionChanged() {
   selection_bound_1_clipped_ = screen_bound_anchor_clipped;
   selection_bound_2_clipped_ = screen_bound_focus_clipped;
 
+  // Widget or menu updates may destroy `this` or handles.
+  base::WeakPtr<TouchSelectionControllerImpl> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
+
   if (is_client_selection_dragging) {
     selection_handle_1->SetWidgetVisible(false);
-    selection_handle_2->SetWidgetVisible(false);
-    cursor_handle->SetWidgetVisible(false);
+    if (!IsAliveAndValid(weak_this)) {
+      return;
+    }
+    GetSelectionHandle2()->SetWidgetVisible(false);
+    if (!IsAliveAndValid(weak_this)) {
+      return;
+    }
+    GetCursorHandle()->SetWidgetVisible(false);
+    if (!IsAliveAndValid(weak_this)) {
+      return;
+    }
     UpdateQuickMenu();
+    if (!IsAliveAndValid(weak_this)) {
+      return;
+    }
     ShowMagnifier(screen_bound_focus);
   } else if (EditingHandleView* dragging_handle = GetDraggingHandle()) {
+    const bool is_dragging_cursor_handle = dragging_handle == cursor_handle;
+    const bool is_dragging_selection_handle_1 =
+        dragging_handle == selection_handle_1;
     // We need to reposition only the selection handle that is being dragged.
     // The other handle stays the same. Also, the selection handle being dragged
     // will always be at the end of selection, while the other handle will be at
@@ -474,13 +525,16 @@ void TouchSelectionControllerImpl::SelectionChanged() {
     // should not get hidden, since it should still receive touch events.
     // Hence, we are not using |SetHandleBound()| method here.
     dragging_handle->SetBoundInScreen(screen_bound_focus_clipped, true);
+    if (!IsAliveAndValid(weak_this)) {
+      return;
+    }
     ShowMagnifier(screen_bound_focus);
 
-    if (dragging_handle != cursor_handle) {
+    if (!is_dragging_cursor_handle) {
       // The non-dragging-handle might have recently become visible.
-      EditingHandleView* non_dragging_handle = selection_handle_1;
-      if (dragging_handle == selection_handle_1) {
-        non_dragging_handle = selection_handle_2;
+      EditingHandleView* non_dragging_handle = GetSelectionHandle1();
+      if (is_dragging_selection_handle_1) {
+        non_dragging_handle = GetSelectionHandle2();
         // if handle 1 is being dragged, it is corresponding to the end of
         // selection and the other handle to the start of selection.
         selection_bound_1_ = screen_bound_focus;
@@ -495,17 +549,39 @@ void TouchSelectionControllerImpl::SelectionChanged() {
         screen_bound_anchor.edge_end() == screen_bound_focus.edge_end()) {
       // Empty selection, show cursor handle.
       selection_handle_1->SetWidgetVisible(false);
-      selection_handle_2->SetWidgetVisible(false);
-      SetHandleBound(cursor_handle, anchor, screen_bound_anchor_clipped);
+      if (!IsAliveAndValid(weak_this)) {
+        return;
+      }
+      GetSelectionHandle2()->SetWidgetVisible(false);
+      if (!IsAliveAndValid(weak_this)) {
+        return;
+      }
+      SetHandleBound(GetCursorHandle(), anchor, screen_bound_anchor_clipped);
+      if (!IsAliveAndValid(weak_this)) {
+        return;
+      }
       quick_menu_requested_ = !toggle_menu_enabled_;
     } else {
       // Non-empty selection, show selection handles.
       cursor_handle->SetWidgetVisible(false);
-      SetHandleBound(selection_handle_1, anchor, screen_bound_anchor_clipped);
-      SetHandleBound(selection_handle_2, focus, screen_bound_focus_clipped);
+      if (!IsAliveAndValid(weak_this)) {
+        return;
+      }
+      SetHandleBound(GetSelectionHandle1(), anchor,
+                     screen_bound_anchor_clipped);
+      if (!IsAliveAndValid(weak_this)) {
+        return;
+      }
+      SetHandleBound(GetSelectionHandle2(), focus, screen_bound_focus_clipped);
+      if (!IsAliveAndValid(weak_this)) {
+        return;
+      }
       quick_menu_requested_ = true;
     }
     UpdateQuickMenu();
+    if (!weak_this) {
+      return;
+    }
     HideMagnifier();
   }
 }
@@ -526,7 +602,13 @@ void TouchSelectionControllerImpl::ShowQuickMenuImmediatelyForTesting() {
 
 void TouchSelectionControllerImpl::OnDragBegin(EditingHandleView* handle) {
   CHECK_EQ(handle, GetDraggingHandle(), base::NotFatalUntil::M163);
+  base::WeakPtr<TouchSelectionControllerImpl> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
   UpdateQuickMenu();
+  // Closing the quick menu may have destroyed `this` and `handle`.
+  if (!IsAliveAndValid(weak_this)) {
+    return;
+  }
   if (handle == GetCursorHandle()) {
     return;
   }
@@ -570,7 +652,13 @@ void TouchSelectionControllerImpl::OnDragUpdate(EditingHandleView* handle,
 
 void TouchSelectionControllerImpl::OnDragEnd() {
   CHECK(!GetDraggingHandle(), base::NotFatalUntil::M163);
+  base::WeakPtr<TouchSelectionControllerImpl> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
   UpdateQuickMenu();
+  // Closing the quick menu may have destroyed `this`.
+  if (!weak_this) {
+    return;
+  }
   HideMagnifier();
 }
 
@@ -585,7 +673,12 @@ void TouchSelectionControllerImpl::SetHandleBound(
     EditingHandleView* handle,
     const gfx::SelectionBound& bound,
     const gfx::SelectionBound& bound_in_screen) {
+  base::WeakPtr<EditingHandleView> weak_handle = handle->GetWeakPtr();
   handle->SetWidgetVisible(ShouldShowHandleFor(bound));
+  // Showing or hiding the handle widget may destroy `this` and `handle`.
+  if (!weak_handle) {
+    return;
+  }
   handle->SetBoundInScreen(bound_in_screen, handle->GetWidgetVisible());
 }
 
@@ -714,7 +807,13 @@ void TouchSelectionControllerImpl::StartQuickMenuTimer() {
 }
 
 void TouchSelectionControllerImpl::UpdateQuickMenu() {
+  base::WeakPtr<TouchSelectionControllerImpl> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
   HideQuickMenu();
+  // Closing the quick menu may have destroyed `this`.
+  if (!IsAliveAndValid(weak_this)) {
+    return;
+  }
   if (quick_menu_requested_ && GetDraggingHandle() == nullptr &&
       !client_view_->IsSelectionDragging()) {
     StartQuickMenuTimer();
@@ -723,11 +822,20 @@ void TouchSelectionControllerImpl::UpdateQuickMenu() {
 
 void TouchSelectionControllerImpl::HideQuickMenu() {
   menu_request_weak_ptr_factory_.InvalidateWeakPtrs();
+  quick_menu_timer_.Stop();
+  // Close the menu last since it may synchronously destroy `this`.
   auto* menu_runner = ui::TouchSelectionMenuRunner::GetInstance();
   if (menu_runner && menu_runner->IsRunning()) {
     menu_runner->CloseMenu();
   }
-  quick_menu_timer_.Stop();
+}
+
+// static
+bool TouchSelectionControllerImpl::IsAliveAndValid(
+    const base::WeakPtr<TouchSelectionControllerImpl>& controller) {
+  return controller && controller->client_view_ &&
+         controller->GetSelectionHandle1() &&
+         controller->GetSelectionHandle2() && controller->GetCursorHandle();
 }
 
 gfx::Rect TouchSelectionControllerImpl::GetQuickMenuAnchorRect() const {
@@ -814,14 +922,14 @@ EditingHandleView* TouchSelectionControllerImpl::GetSelectionHandle1() {
 }
 
 EditingHandleView* TouchSelectionControllerImpl::GetSelectionHandle2() {
-  return selection_handle_1_widget_->IsClosed()
+  return selection_handle_2_widget_->IsClosed()
              ? nullptr
              : AsViewClass<EditingHandleView>(
                    selection_handle_2_widget_->GetContentsView());
 }
 
 EditingHandleView* TouchSelectionControllerImpl::GetCursorHandle() {
-  return selection_handle_1_widget_->IsClosed()
+  return cursor_handle_widget_->IsClosed()
              ? nullptr
              : AsViewClass<EditingHandleView>(
                    cursor_handle_widget_->GetContentsView());
@@ -832,11 +940,11 @@ EditingHandleView* TouchSelectionControllerImpl::GetDraggingHandle() {
   EditingHandleView* selection_handle_2 = GetSelectionHandle2();
   EditingHandleView* cursor_handle = GetCursorHandle();
 
-  if (selection_handle_1->GetIsDragging()) {
+  if (selection_handle_1 && selection_handle_1->GetIsDragging()) {
     return selection_handle_1;
-  } else if (selection_handle_2->GetIsDragging()) {
+  } else if (selection_handle_2 && selection_handle_2->GetIsDragging()) {
     return selection_handle_2;
-  } else if (cursor_handle->GetIsDragging()) {
+  } else if (cursor_handle && cursor_handle->GetIsDragging()) {
     return cursor_handle;
   }
   return nullptr;

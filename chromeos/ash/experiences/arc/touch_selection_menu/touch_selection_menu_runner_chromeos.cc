@@ -130,6 +130,10 @@ void TouchSelectionMenuRunnerChromeOS::OpenMenu(
     aura::Window* context,
     bool can_paste) {
   CloseMenu();
+  // Closing the previous menu may destroy `client`.
+  if (!client) {
+    return;
+  }
 
   // If there are no commands to show in the menu finish right away.
   // Also if classification is possible delegate creating/showing a

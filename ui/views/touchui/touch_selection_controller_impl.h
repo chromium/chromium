@@ -64,8 +64,7 @@ class VIEWS_EXPORT TouchSelectionControllerImpl
   // system to that of the client view.
   void ConvertPointToClientView(EditingHandleView* source, gfx::Point* point);
 
-  // Convenience method to set a handle's selection bound and hide it if it is
-  // located out of client view.
+  // Sets a handle's bound, hiding it if out of client view. May destroy `this`.
   void SetHandleBound(EditingHandleView* handle,
                       const gfx::SelectionBound& bound,
                       const gfx::SelectionBound& bound_in_screen);
@@ -94,11 +93,15 @@ class VIEWS_EXPORT TouchSelectionControllerImpl
 
   void StartQuickMenuTimer();
 
-  // Convenience method to update the position/visibility of the quick menu.
+  // Updates the quick menu's position and visibility. May destroy `this`.
   void UpdateQuickMenu();
 
-  // Convenience method for hiding quick menu.
+  // Convenience method for hiding quick menu. May destroy `this`.
   void HideQuickMenu();
+
+  // Returns whether `controller` is alive with a client and unclosed handles.
+  static bool IsAliveAndValid(
+      const base::WeakPtr<TouchSelectionControllerImpl>& controller);
 
   // Convenience method to calculate anchor rect for quick menu, in screen
   // coordinates.
@@ -184,6 +187,9 @@ class VIEWS_EXPORT TouchSelectionControllerImpl
   // Factory used for cancelling in-flight OpenMenu requests.
   base::WeakPtrFactory<TouchSelectionControllerImpl>
       menu_request_weak_ptr_factory_{this};
+
+  // Detects destruction of `this`; invalidated only when destruction begins.
+  base::WeakPtrFactory<TouchSelectionControllerImpl> weak_ptr_factory_{this};
 };
 
 }  // namespace views
