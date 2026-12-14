@@ -107,8 +107,12 @@
 
     _mediator.consumer = _scannedCardEditViewController;
 
-    // Start the scanner directly on the base view controller.
-    [self startCreditCardScanner];
+    if (_mediator.hasSavedScanSaveAndFillEditState) {
+      [self presentScannedCardEditViewController];
+    } else {
+      // Start the scanner directly on the base view controller.
+      [self startCreditCardScanner];
+    }
   }
 }
 
@@ -186,10 +190,8 @@
   [_creditCardScannerCoordinator start];
 }
 
-#pragma mark - CreditCardScannerCoordinatorDelegate
-
-- (void)creditCardScannerCoordinatorDidFinish:
-    (CreditCardScannerCoordinator*)coordinator {
+// Presents the scanned card edit view controller in a navigation controller.
+- (void)presentScannedCardEditViewController {
   UINavigationController* navigationController = [[UINavigationController alloc]
       initWithRootViewController:_scannedCardEditViewController];
 
@@ -201,6 +203,13 @@
                                       completion:^{
                                         [weakSelf setInitialVoiceOverFocus];
                                       }];
+}
+
+#pragma mark - CreditCardScannerCoordinatorDelegate
+
+- (void)creditCardScannerCoordinatorDidFinish:
+    (CreditCardScannerCoordinator*)coordinator {
+  [self presentScannedCardEditViewController];
 }
 
 @end

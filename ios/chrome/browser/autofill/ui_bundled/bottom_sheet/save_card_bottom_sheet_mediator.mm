@@ -268,6 +268,7 @@ std::pair<NSString*, NSString*> ParseExpirationDate(NSString* expirationDate) {
         model->save_card_delegate()->GetSaveCreditCardOptions(),
         SaveCreditCardPromptOverlayType::kBottomSheet);
   }
+  [self restoreScanSaveAndFillEditStateFromModel:model];
   [self updateSaveButtonStatus];
 }
 
@@ -281,6 +282,11 @@ std::pair<NSString*, NSString*> ParseExpirationDate(NSString* expirationDate) {
     return SaveCardActionType::kLocal;
   }
   return SaveCardActionType::kSaveScanAndFill;
+}
+
+- (BOOL)hasSavedScanSaveAndFillEditState {
+  autofill::SaveCardBottomSheetModel* model = [self model];
+  return model && model->scan_save_and_fill_edit_state().has_value();
 }
 
 #pragma mark - SaveCardBottomSheetDataSource
@@ -491,6 +497,53 @@ std::pair<NSString*, NSString*> ParseExpirationDate(NSString* expirationDate) {
   state.scanned_expiration_year =
       base::SysNSStringToUTF16(_scannedExpirationYear);
   model->set_scan_save_and_fill_edit_state(std::move(state));
+}
+
+// Restores previously saved Scan and Save form values and scan baselines from
+// `model` into this mediator and the consumer.
+- (void)restoreScanSaveAndFillEditStateFromModel:
+    (autofill::SaveCardBottomSheetModel*)model {
+  CHECK(model);
+  const std::optional<
+      autofill::SaveCardBottomSheetModel::ScanSaveAndFillEditState>&
+      savedState = model->scan_save_and_fill_edit_state();
+  if (!savedState.has_value()) {
+    return;
+  }
+  _cardNumber = base::SysUTF16ToNSString(savedState->card_number);
+  _expirationDate = base::SysUTF16ToNSString(savedState->expiration_date);
+  _cardholderName = base::SysUTF16ToNSString(savedState->cardholder_name);
+  _cvc = base::SysUTF16ToNSString(savedState->cvc);
+  _nickname = base::SysUTF16ToNSString(savedState->nickname);
+  _scannedCardNumber =
+      base::SysUTF16ToNSString(savedState->scanned_card_number);
+  _scannedExpirationMonth =
+      base::SysUTF16ToNSString(savedState->scanned_expiration_month);
+  _scannedExpirationYear =
+      base::SysUTF16ToNSString(savedState->scanned_expiration_year);
+  _cardNumberValid = [self isValidValue:_cardNumber
+                               forField:AutofillCreditCardUIType::kNumber];
+  _expirationDateValid =
+      [self isValidValue:_expirationDate
+                forField:AutofillCreditCardUIType::kExpMonth];
+  _cardCVCValid = [self isValidValue:_cvc
+                            forField:AutofillCreditCardUIType::kSecurityCode];
+  _nicknameValid = [self isValidValue:_nickname
+                             forField:AutofillCreditCardUIType::kNickname];
+  if ([self.consumer
+          respondsToSelector:
+              @selector(restoreCardNumber:expirationDate:cardholderName:CVC:
+                        nickname:scannedCardNumber:scannedExpirationMonth:
+                        scannedExpirationYear:)]) {
+    [self.consumer restoreCardNumber:_cardNumber
+                      expirationDate:_expirationDate
+                      cardholderName:_cardholderName
+                                 CVC:_cvc
+                            nickname:_nickname
+                   scannedCardNumber:_scannedCardNumber
+              scannedExpirationMonth:_scannedExpirationMonth
+               scannedExpirationYear:_scannedExpirationYear];
+  }
 }
 
 - (void)showConfirmationForUploadSave:(BOOL)forUpload {

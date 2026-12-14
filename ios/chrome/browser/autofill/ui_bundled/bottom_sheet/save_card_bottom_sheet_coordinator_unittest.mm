@@ -8,8 +8,10 @@
 
 #import <string>
 
+#import "base/apple/foundation_util.h"
 #import "base/functional/callback_helpers.h"
 #import "base/test/metrics/histogram_tester.h"
+#import "base/test/scoped_feature_list.h"
 #import "components/autofill/core/browser/payments/autofill_save_card_delegate.h"
 #import "components/autofill/core/browser/payments/autofill_save_card_ui_info.h"
 #import "components/autofill/ios/browser/credit_card_save_metrics_ios.h"
@@ -17,6 +19,7 @@
 #import "ios/chrome/browser/autofill/model/bottom_sheet/autofill_bottom_sheet_java_script_feature.h"
 #import "ios/chrome/browser/autofill/model/bottom_sheet/autofill_bottom_sheet_tab_helper.h"
 #import "ios/chrome/browser/autofill/model/bottom_sheet/save_card_bottom_sheet_model.h"
+#import "ios/chrome/browser/autofill/model/features.h"
 #import "ios/chrome/browser/autofill/scan_save_and_fill/ui/payments_scan_save_and_fill_edit_view_controller.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/chrome/browser/net/model/crurl.h"
@@ -38,6 +41,10 @@
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
 #import "url/gurl.h"
+
+namespace {
+NSString* const kTestLinkURL = @"https://example.test";
+}  // namespace
 
 class SaveCardBottomSheetCoordinatorTest : public PlatformTest {
  public:
@@ -108,6 +115,25 @@ class SaveCardBottomSheetCoordinatorTest : public PlatformTest {
   }
 
  protected:
+  // Replaces the prompt staged on the active tab with a Scan and Save prompt.
+  void StageScanAndSaveModel() {
+    autofill::AutofillSaveCardUiInfo ui_info;
+    ui_info.is_for_upload = true;
+    autofill::payments::PaymentsAutofillClient::SaveCreditCardOptions options;
+    options.source_feature = autofill::payments::PaymentsAutofillClient::
+        SourceFeature::kScanCardSaveAndFill;
+    AutofillBottomSheetTabHelper::FromWebState(
+        browser_->GetWebStateList()->GetActiveWebState())
+        ->ShowSaveCardBottomSheet(
+            std::make_unique<autofill::SaveCardBottomSheetModel>(
+                std::move(ui_info),
+                std::make_unique<autofill::AutofillSaveCardDelegate>(
+                    static_cast<autofill::payments::PaymentsAutofillClient::
+                                    CardSaveAndFillDialogCallback>(
+                        base::DoNothing()),
+                    options)));
+  }
+
   web::WebTaskEnvironment task_environment_;
   std::unique_ptr<TestProfileIOS> profile_;
   std::unique_ptr<TestBrowser> browser_;
@@ -123,8 +149,7 @@ TEST_F(SaveCardBottomSheetCoordinatorTest, OpensNewTabForLinkClicked) {
   base::HistogramTester histogram_tester;
 
   [coordinator_ start];
-  CrURL* url = [[CrURL alloc]
-      initWithNSURL:[NSURL URLWithString:@"https://example.test"]];
+  CrURL* url = [[CrURL alloc] initWithNSURL:[NSURL URLWithString:kTestLinkURL]];
 
   OCMExpect([scene_handler_
       openURLInNewTab:[OCMArg checkWithBlock:^(OpenNewTabCommand* command) {
@@ -246,4 +271,51 @@ TEST_F(SaveCardBottomSheetCoordinatorTest,
   [coordinator_ creditCardScannerCoordinatorDidFinish:nil];
 
   EXPECT_OCMOCK_VERIFY(mock_base_view_controller);
+}
+
+// Tests that reshowing a Scan and Save coordinator after a legal link click
+// skips the scanner and presents the edit view controller directly.
+TEST_F(SaveCardBottomSheetCoordinatorTest,
+       ScanAndSaveReshowSkipsScannerAndPresentsEditSheet) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({kAutofillReshowSavePromptOnTabReturn,
+                                 kAutofillReshowScanCardPromptOnTabReturn},
+                                {});
+  StageScanAndSaveModel();
+
+  id mock_base_view_controller = OCMClassMock([UIViewController class]);
+  coordinator_ = [[SaveCardBottomSheetCoordinator alloc]
+      initWithBaseViewController:mock_base_view_controller
+                         browser:browser_.get()];
+
+  [coordinator_ start];
+
+  CrURL* url = [[CrURL alloc] initWithNSURL:[NSURL URLWithString:kTestLinkURL]];
+  OCMExpect([scene_handler_ openURLInNewTab:[OCMArg any]]);
+  [coordinator_ didTapLinkURL:url];
+  [coordinator_ stop];
+
+  // Simulate tab return by starting a new coordinator on the same tab.
+  SaveCardBottomSheetCoordinator* reshow_coordinator =
+      [[SaveCardBottomSheetCoordinator alloc]
+          initWithBaseViewController:mock_base_view_controller
+                             browser:browser_.get()];
+  OCMReject([mock_base_view_controller
+      presentViewController:[OCMArg
+                                isKindOfClass:[CreditCardScannerViewController
+                                                  class]]
+                   animated:YES
+                 completion:[OCMArg any]]);
+  OCMExpect([mock_base_view_controller
+      presentViewController:[OCMArg checkWithBlock:^BOOL(id view_controller) {
+        UINavigationController* navigation_controller =
+            base::apple::ObjCCast<UINavigationController>(view_controller);
+        return [navigation_controller.viewControllers.firstObject
+            isKindOfClass:[PaymentsScanSaveAndFillEditViewController class]];
+      }]
+                   animated:YES
+                 completion:[OCMArg any]]);
+  [reshow_coordinator start];
+  EXPECT_OCMOCK_VERIFY(mock_base_view_controller);
+  [reshow_coordinator stop];
 }

@@ -7,6 +7,7 @@
 #import <string>
 
 #import "base/apple/foundation_util.h"
+#import "base/check.h"
 #import "base/feature_list.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/numerics/safe_conversions.h"
@@ -491,6 +492,25 @@ NSString* ScannedExpirationMonthForDisplay(NSString* month) {
 
 - (void)setSaveButtonEnabled:(BOOL)enabled {
   _saveButton.enabled = enabled;
+}
+
+- (void)restoreCardNumber:(NSString*)cardNumber
+            expirationDate:(NSString*)expirationDate
+            cardholderName:(NSString*)cardholderName
+                       CVC:(NSString*)CVC
+                  nickname:(NSString*)nickname
+         scannedCardNumber:(NSString*)scannedCardNumber
+    scannedExpirationMonth:(NSString*)scannedExpirationMonth
+     scannedExpirationYear:(NSString*)scannedExpirationYear {
+  CHECK(!self.viewLoaded);
+  _cardNumber = [cardNumber copy];
+  _expirationDate = [expirationDate copy];
+  _cardholderName = [cardholderName copy];
+  _cardCVC = [CVC copy];
+  _nickname = [nickname copy];
+  _scannedCardNumber = [scannedCardNumber copy];
+  _scannedExpirationMonth = [scannedExpirationMonth copy];
+  _scannedExpirationYear = [scannedExpirationYear copy];
 }
 
 - (void)setCardNameAndLastFourDigits:(NSString*)cardNameAndLastFourDigits

@@ -49,7 +49,17 @@ const NSInteger kSectionIdentifierCardDetails = 0;
 NSString* const kScannedCardNumber = @"4111222233334444";
 NSString* const kUnpaddedExpirationMonth = @"3";
 NSString* const kZeroPaddedExpirationMonth = @"03";
+NSString* const kScannedExpirationMonth = @"12";
 NSString* const kScannedExpirationYear = @"29";
+NSString* const kRestoredCardNumber = @"4111222233339999";
+NSString* const kExpirationDate = @"12/29";
+NSString* const kCardholderName = @"Jane Doe";
+NSString* const kCVC = @"123";
+NSString* const kNickname = @"Personal";
+
+constexpr char kNumberEditedHistogram[] = "IOS.ScannedCard.NumberEdited";
+constexpr char kExpMonthEditedHistogram[] = "IOS.ScannedCard.ExpMonthEdited";
+constexpr char kExpYearEditedHistogram[] = "IOS.ScannedCard.ExpYearEdited";
 }  // namespace
 
 @interface FakePaymentsScanSaveAndFillEditMutator
@@ -254,7 +264,7 @@ TEST_F(PaymentsScanSaveAndFillEditViewControllerTest, TestScannerUpdatesUI) {
 
   // Simulate incoming scanned results.
   [view_controller_ setCreditCardNumber:kScannedCardNumber
-                        expirationMonth:@"12"
+                        expirationMonth:kScannedExpirationMonth
                          expirationYear:kScannedExpirationYear];
 
   NSDiffableDataSourceSnapshot* snapshot = GetSnapshot();
@@ -269,7 +279,7 @@ TEST_F(PaymentsScanSaveAndFillEditViewControllerTest, TestScannerUpdatesUI) {
   // Expiration Date.
   TableViewTextEditItem* expItem =
       base::apple::ObjCCastStrict<TableViewTextEditItem>(cardDetailsItems[1]);
-  EXPECT_NSEQ(@"12/29", expItem.textFieldValue);
+  EXPECT_NSEQ(kExpirationDate, expItem.textFieldValue);
 }
 
 // Tests if the UI model correctly configures placeholder texts for the fields.
@@ -344,14 +354,14 @@ TEST_F(PaymentsScanSaveAndFillEditViewControllerTest, TestDidTapSave) {
 
   // Initially populate fields using scanner simulation.
   [view_controller_ setCreditCardNumber:kScannedCardNumber
-                        expirationMonth:@"12"
+                        expirationMonth:kScannedExpirationMonth
                          expirationYear:kScannedExpirationYear];
 
   // Populate optional fields manually.
   TableViewTextEditItem* nameItem = GetItem(kSectionIdentifierCardDetails, 2);
   nameItem.textFieldValue = @"John Doe";
   TableViewTextEditItem* cvcItem = GetItem(kSectionIdentifierCardDetails, 3);
-  cvcItem.textFieldValue = @"123";
+  cvcItem.textFieldValue = kCVC;
   TableViewTextEditItem* nicknameItem =
       GetItem(kSectionIdentifierCardDetails, 4);
   nicknameItem.textFieldValue = @"My Card";
@@ -370,13 +380,15 @@ TEST_F(PaymentsScanSaveAndFillEditViewControllerTest, TestDidTapSave) {
   EXPECT_TRUE(fake_mutator_.saveAndFillCalled);
   EXPECT_EQ(base::SysNSStringToUTF16(kScannedCardNumber),
             fake_mutator_.savedDetails.card_number);
-  EXPECT_EQ(u"12", fake_mutator_.savedDetails.expiration_date_month);
+  EXPECT_EQ(base::SysNSStringToUTF16(kScannedExpirationMonth),
+            fake_mutator_.savedDetails.expiration_date_month);
   EXPECT_EQ(base::SysNSStringToUTF16(kScannedExpirationYear),
             fake_mutator_.savedDetails.expiration_date_year);
   EXPECT_EQ(u"John Doe", fake_mutator_.savedDetails.cardholder_name);
-  EXPECT_EQ(u"123", fake_mutator_.savedDetails.cvc);
+  EXPECT_EQ(base::SysNSStringToUTF16(kCVC), fake_mutator_.savedDetails.cvc);
   EXPECT_TRUE(fake_mutator_.savedDetails.security_code.has_value());
-  EXPECT_EQ(u"123", fake_mutator_.savedDetails.security_code.value());
+  EXPECT_EQ(base::SysNSStringToUTF16(kCVC),
+            fake_mutator_.savedDetails.security_code.value());
   EXPECT_TRUE(fake_mutator_.savedDetails.nickname.has_value());
   EXPECT_EQ(u"My Card", fake_mutator_.savedDetails.nickname.value());
 
@@ -449,7 +461,7 @@ TEST_F(PaymentsScanSaveAndFillEditViewControllerTest,
   EXPECT_TRUE(expItem.hasValidText);
 
   // Correct it while focused. Still valid visually.
-  expItem.textFieldValue = @"12/29";
+  expItem.textFieldValue = kExpirationDate;
   [delegate tableViewItemDidChange:expItem];
   EXPECT_TRUE(expItem.hasValidText);
 
@@ -602,7 +614,7 @@ TEST_F(PaymentsScanSaveAndFillEditViewControllerTest, TestMetricsOnScan) {
 
   // Simulate incoming scanned results.
   [view_controller_ setCreditCardNumber:@"4242424242424242"
-                        expirationMonth:@"12"
+                        expirationMonth:kScannedExpirationMonth
                          expirationYear:expirationYear];
 
   histogram_tester.ExpectUniqueSample("IOS.ScanCardOfferToSave.ValidNumber",
@@ -640,7 +652,7 @@ TEST_F(PaymentsScanSaveAndFillEditViewControllerTest,
 
   // Populate initial scanned data.
   [view_controller_ setCreditCardNumber:@"1234567812345678"
-                        expirationMonth:@"12"
+                        expirationMonth:kScannedExpirationMonth
                          expirationYear:@"26"];
 
   // Simulate manual edits.
@@ -654,11 +666,9 @@ TEST_F(PaymentsScanSaveAndFillEditViewControllerTest,
 
   [view_controller_ didTapSave];
 
-  histogram_tester.ExpectUniqueSample("IOS.ScannedCard.NumberEdited", true, 1);
-  histogram_tester.ExpectUniqueSample("IOS.ScannedCard.ExpMonthEdited", true,
-                                      1);
-  histogram_tester.ExpectUniqueSample("IOS.ScannedCard.ExpYearEdited", false,
-                                      1);
+  histogram_tester.ExpectUniqueSample(kNumberEditedHistogram, true, 1);
+  histogram_tester.ExpectUniqueSample(kExpMonthEditedHistogram, true, 1);
+  histogram_tester.ExpectUniqueSample(kExpYearEditedHistogram, false, 1);
 }
 
 TEST_F(PaymentsScanSaveAndFillEditViewControllerTest,
@@ -669,16 +679,14 @@ TEST_F(PaymentsScanSaveAndFillEditViewControllerTest,
 
   // Populate initial scanned data.
   [view_controller_ setCreditCardNumber:@"1234567812345678"
-                        expirationMonth:@"12"
+                        expirationMonth:kScannedExpirationMonth
                          expirationYear:@"26"];
 
   [view_controller_ didTapSave];
 
-  histogram_tester.ExpectUniqueSample("IOS.ScannedCard.NumberEdited", false, 1);
-  histogram_tester.ExpectUniqueSample("IOS.ScannedCard.ExpMonthEdited", false,
-                                      1);
-  histogram_tester.ExpectUniqueSample("IOS.ScannedCard.ExpYearEdited", false,
-                                      1);
+  histogram_tester.ExpectUniqueSample(kNumberEditedHistogram, false, 1);
+  histogram_tester.ExpectUniqueSample(kExpMonthEditedHistogram, false, 1);
+  histogram_tester.ExpectUniqueSample(kExpYearEditedHistogram, false, 1);
 }
 
 // Tests that a scanned single-digit month is shown zero-padded and that the
@@ -697,8 +705,44 @@ TEST_F(PaymentsScanSaveAndFillEditViewControllerTest,
 
   [view_controller_ didTapSave];
 
-  histogram_tester.ExpectUniqueSample("IOS.ScannedCard.ExpMonthEdited", false,
-                                      1);
+  histogram_tester.ExpectUniqueSample(kExpMonthEditedHistogram, false, 1);
+}
+
+// Tests that restored card details populate the fields and that the restored
+// scan baselines drive the `IOS.ScannedCard.*Edited` metrics on Save.
+TEST_F(PaymentsScanSaveAndFillEditViewControllerTest,
+       TestRestoreCardDetailsPopulatesFieldsAndBaselines) {
+  base::HistogramTester histogram_tester;
+  view_controller_.mutator = fake_mutator_;
+
+  [view_controller_ restoreCardNumber:kRestoredCardNumber
+                       expirationDate:kExpirationDate
+                       cardholderName:kCardholderName
+                                  CVC:kCVC
+                             nickname:kNickname
+                    scannedCardNumber:kScannedCardNumber
+               scannedExpirationMonth:kScannedExpirationMonth
+                scannedExpirationYear:kScannedExpirationYear];
+
+  CreateController();
+
+  EXPECT_NSEQ(GetItem(kSectionIdentifierCardDetails, 0).textFieldValue,
+              kRestoredCardNumber);
+  EXPECT_NSEQ(GetItem(kSectionIdentifierCardDetails, 1).textFieldValue,
+              kExpirationDate);
+  EXPECT_NSEQ(GetItem(kSectionIdentifierCardDetails, 2).textFieldValue,
+              kCardholderName);
+  EXPECT_NSEQ(GetItem(kSectionIdentifierCardDetails, 3).textFieldValue, kCVC);
+  EXPECT_NSEQ(GetItem(kSectionIdentifierCardDetails, 4).textFieldValue,
+              kNickname);
+
+  [view_controller_ didTapSave];
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return fake_mutator_.saveAndFillCalled; }));
+
+  histogram_tester.ExpectUniqueSample(kNumberEditedHistogram, true, 1);
+  histogram_tester.ExpectUniqueSample(kExpMonthEditedHistogram, false, 1);
+  histogram_tester.ExpectUniqueSample(kExpYearEditedHistogram, false, 1);
 }
 
 // Tests that scanner results are reported to the mutator with the displayed

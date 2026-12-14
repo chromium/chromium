@@ -33,6 +33,9 @@ enum class SaveCardActionType {
 // Consumer interface for updating the save card bottomsheet.
 @property(nonatomic, weak) id<SaveCardBottomSheetConsumer> consumer;
 
+// Whether saved Scan and Save edit state is available for reshow.
+@property(nonatomic, readonly) BOOL hasSavedScanSaveAndFillEditState;
+
 // Initialize this mediator with the save card bottomsheet model.
 - (instancetype)initWithUIModel:
                     (std::unique_ptr<autofill::SaveCardBottomSheetModel>)model

@@ -105,6 +105,7 @@ source_set("save_card_bottom_sheet_coordinator_unittest") {
     ":save_card_bottom_sheet_mediator",
     "//base/test:test_support",
     "//components/autofill/ios/browser",
+    "//ios/chrome/browser/autofill/model:features",
     "//ios/chrome/browser/autofill/model/bottom_sheet",
     "//ios/chrome/browser/autofill/model/bottom_sheet:save_card_bottom_sheet_model",
     "//ios/chrome/browser/autofill/scan_save_and_fill/ui:edit_ui",
