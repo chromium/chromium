@@ -19394,22 +19394,6 @@
             ]
         }
     ],
-    "SigninButtonProfileMenuRefinements": [
-        {
-            "platforms": [
-                "android",
-                "android_desktop"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "SigninButtonProfileMenuRefinements"
-                    ]
-                }
-            ]
-        }
-    ],
     "SimdutfTextCodecUtf8Decode": [
         {
             "platforms": [
