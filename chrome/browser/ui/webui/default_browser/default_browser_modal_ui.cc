@@ -58,13 +58,10 @@ DefaultBrowserModalUI::DefaultBrowserModalUI(content::WebUI* web_ui)
     is_modal = value == "true";
   }
 
-  // The data sources are added to the profile of the WebUI, which is shared by
-  // the windows of all profiles in TopChromeWebUIProfile.
-  Profile* webui_profile = Profile::FromWebUI(web_ui);
+  Profile* profile = Profile::FromWebUI(web_ui);
   content::WebUIDataSource* source = content::WebUIDataSource::CreateAndAdd(
-      webui_profile, chrome::kChromeUIDefaultBrowserModalHost);
-  content::URLDataSource::Add(webui_profile,
-                              std::make_unique<ThemeSource>(webui_profile));
+      profile, chrome::kChromeUIDefaultBrowserModalHost);
+  content::URLDataSource::Add(profile, std::make_unique<ThemeSource>(profile));
 
   webui::SetupWebUIDataSource(
       source, kDefaultBrowserModalResources,

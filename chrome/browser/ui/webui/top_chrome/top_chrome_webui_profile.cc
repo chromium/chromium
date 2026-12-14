@@ -202,9 +202,6 @@ bool IsInTopChromeWebUIProfile(const GURL& url) {
       chrome::kChromeUITabSearchHost,
       chrome::kChromeUIWebUIToolbarHost,
 #endif  // BUILDFLAG(IS_ANDROID)
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-      chrome::kChromeUIDefaultBrowserModalHost,
-#endif
   });
   return kHosts.contains(url.host());
 }
