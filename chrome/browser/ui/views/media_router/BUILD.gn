@@ -123,21 +123,27 @@ source_set("unit_tests") {
     "cast_dialog_sink_button_unittest.cc",
     "cast_dialog_sink_view_unittest.cc",
     "cast_dialog_view_unittest.cc",
+    "media_router_dialog_controller_views_unittest.cc",
     "web_contents_display_observer_view_unittest.cc",
   ]
 
   deps = [
     ":media_router",
     "//base",
+    "//base/test:test_support",
     "//chrome/app:generated_resources",
+    "//chrome/browser/media/router",
     "//chrome/browser/media/router:media_router_feature",
     "//chrome/browser/media/router/discovery/access_code:access_code_cast_feature",
+    "//chrome/browser/profiles:profile",
     "//chrome/browser/ui/media_router",
     "//chrome/browser/ui/views/controls",
     "//chrome/common",
     "//chrome/test:test_support",
     "//chrome/test/base:chrome_render_view_host_test_harness",
+    "//components/keyed_service/core",
     "//components/media_router/browser",
+    "//components/media_router/browser:test_support",
     "//components/media_router/common",
     "//components/prefs",
     "//content/public/browser",
@@ -149,6 +155,7 @@ source_set("unit_tests") {
     "//ui/events",
     "//ui/views",
     "//ui/views:test_support",
+    "//url",
   ]
 }
 

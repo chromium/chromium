@@ -9,6 +9,7 @@
 
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "content/public/browser/presentation_request.h"
 #include "content/public/browser/presentation_service_delegate.h"
 #include "content/public/browser/web_contents_observer.h"
@@ -76,9 +77,11 @@ class MediaRouterDialogController {
   // instance.
   explicit MediaRouterDialogController(content::WebContents* initiator);
 
-  // Creates a media router dialog if necessary, then activates the WebContents
-  // that initiated the dialog, e.g. focuses the tab.
-  void FocusOnMediaRouterDialog(
+  // Activates the WebContents that initiated the dialog (e.g. focuses the tab),
+  // then creates a media router dialog if |dialog_needs_creation| is true.
+  // Returns true if dialog creation was initiated, or false if a dialog already
+  // existed or |this| or |initiator_| was destroyed during activation.
+  bool FocusOnMediaRouterDialog(
       bool dialog_needs_creation,
       MediaRouterDialogActivationLocation activation_location);
 
@@ -104,6 +107,10 @@ class MediaRouterDialogController {
   // is destroyed or navigated.
   std::unique_ptr<InitiatorWebContentsObserver> initiator_observer_;
   const raw_ptr<content::WebContents> initiator_;
+
+  // Kept private and used only for synchronous liveness checks across
+  // re-entrant calls such as ActivateContents().
+  base::WeakPtrFactory<MediaRouterDialogController> weak_ptr_factory_{this};
 };
 
 }  // namespace media_router

@@ -48,7 +48,9 @@ enum class ShowCastDialogStatus {
 
 class CastDialogCoordinator {
  public:
-  // Callback type called after a dialog is attempted to be shown.
+  // Callback type called after a dialog is attempted to be shown. The callback
+  // is run synchronously and must not destroy this coordinator or close the
+  // dialog.
   using AfterShownCallback = base::OnceCallback<void(ShowCastDialogStatus)>;
 
   CastDialogCoordinator();
@@ -102,9 +104,10 @@ class CastDialogCoordinator {
   // TODO(crbug.com/1346127): Remove friend class.
   friend class CastDialogViewTest;
 
-  // Instantiates and shows the singleton dialog. The dialog must not be
-  // currently shown.
-  void Show(views::BubbleAnchor anchor,
+  // Instantiates and shows the singleton dialog. Returns true if this
+  // coordinator and the dialog widget are still alive and showing after
+  // `after_shown_callback` runs.
+  bool Show(views::BubbleAnchor anchor,
             views::BubbleBorder::Arrow anchor_position,
             CastDialogController* controller,
             Profile* profile,
