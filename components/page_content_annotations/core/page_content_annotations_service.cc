@@ -14,9 +14,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros_local.h"
-#include "base/numerics/safe_conversions.h"
 #include "base/strings/string_util.h"
-#include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "components/google/core/common/google_util.h"
@@ -30,6 +28,7 @@
 #include "components/page_content_annotations/core/on_device_category_classifier.h"
 #include "components/page_content_annotations/core/page_content_annotations_enums.h"
 #include "components/page_content_annotations/core/page_content_annotations_features.h"
+#include "components/page_content_annotations/core/page_content_annotations_metrics.h"
 #include "components/page_content_annotations/core/page_content_annotations_model_manager.h"
 #include "components/page_content_annotations/core/page_content_annotations_switches.h"
 #include "components/page_content_annotations/core/page_content_annotations_validator.h"
@@ -281,54 +280,8 @@ void PageContentAnnotationsService::OnCategoriesClassified(
     const GURL& url,
     ukm::SourceId source_id,
     const std::vector<Category>& categories) {
-  ukm::builders::PageContentAnnotations2 builder(source_id);
-  bool has_ukm = false;
-
-  for (const Category& category : categories) {
-    int64_t score = base::ClampRound(category.score * 100);
-    int64_t noisy_score = GenerateRapporNoisedScore(category.score);
-    if (optimization_guide_logger_ &&
-        optimization_guide_logger_->ShouldEnableDebugLogs()) {
-      OPTIMIZATION_GUIDE_LOGGER(
-          optimization_guide_common::mojom::LogSource::PAGE_CONTENT_ANNOTATIONS,
-          optimization_guide_logger_)
-          << base::StringPrintf(
-                 "URL: %s, Category classifier result (CategoryType, score): "
-                 "(%d, %f)",
-                 url.spec(), static_cast<int>(category.category_type),
-                 category.score);
-    }
-    switch (category.category_type) {
-      case CategoryType::kEducation:
-        base::UmaHistogramPercentage(
-            "OptimizationGuide.PageContentAnnotations.CategoryClassifier."
-            "EducationScore",
-            score);
-        builder.SetCategoryClassifier_EducationScore(noisy_score);
-        has_ukm = true;
-        break;
-      case CategoryType::kShopping:
-        base::UmaHistogramPercentage(
-            "OptimizationGuide.PageContentAnnotations.CategoryClassifier."
-            "ShoppingScore",
-            score);
-        builder.SetCategoryClassifier_ShoppingScore(noisy_score);
-        has_ukm = true;
-        break;
-      case CategoryType::kTravel:
-        base::UmaHistogramPercentage(
-            "OptimizationGuide.PageContentAnnotations.CategoryClassifier."
-            "TravelScore",
-            score);
-        builder.SetCategoryClassifier_TravelScore(noisy_score);
-        has_ukm = true;
-        break;
-    }
-  }
-
-  if (has_ukm) {
-    builder.Record(ukm::UkmRecorder::Get());
-  }
+  RecordCategoryClassifierMetrics(url, source_id, categories,
+                                  optimization_guide_logger_);
 
   auto it = last_visit_for_url_.Peek(url);
   if (it == last_visit_for_url_.end()) {

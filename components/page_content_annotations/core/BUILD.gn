@@ -38,6 +38,8 @@ static_library("core") {
     "page_content_annotation_type.h",
     "page_content_annotations_common.cc",
     "page_content_annotations_common.h",
+    "page_content_annotations_metrics.cc",
+    "page_content_annotations_metrics.h",
     "page_content_annotations_model_manager.cc",
     "page_content_annotations_model_manager.h",
     "page_content_annotations_service.cc",
@@ -80,6 +82,7 @@ static_library("core") {
     "//components/optimization_guide/core",
     "//components/search",
     "//components/search_engines",
+    "//services/metrics/public/cpp:metrics_cpp",
     "//sql",
     "//ui/base",
   ]
@@ -89,7 +92,6 @@ static_library("core") {
     "//components/omnibox/common",
     "//components/optimization_guide/core/inference:tflite_tensor_conversions",
     "//components/passage_embeddings/core",
-    "//services/metrics/public/cpp:metrics_cpp",
     "//services/metrics/public/cpp:ukm_builders",
     "//third_party/tensorflow_models:tflite_custom_ops",
   ]
@@ -126,6 +128,7 @@ source_set("unit_tests") {
     "page_content_annotation_job_unittest.cc",
     "page_content_annotations_common_unittest.cc",
     "page_content_annotations_features_unittest.cc",
+    "page_content_annotations_metrics_unittest.cc",
     "page_content_annotations_service_unittest.cc",
     "page_content_annotations_validator_unittest.cc",
     "page_content_cache_unittest.cc",

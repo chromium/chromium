@@ -39,7 +39,6 @@ source_set("on_device_category_classifier") {
     "//ios/web/public",
     "//ios/web/public/js_messaging",
     "//services/metrics/public/cpp:metrics_cpp",
-    "//services/metrics/public/cpp:ukm_builders",
     "//services/passage_embeddings",
     "//url",
   ]

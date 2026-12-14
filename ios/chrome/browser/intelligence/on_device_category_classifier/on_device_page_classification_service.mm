@@ -9,11 +9,10 @@
 #import "base/check.h"
 #import "base/functional/bind.h"
 #import "base/functional/callback.h"
-#import "base/metrics/histogram_functions.h"
-#import "base/numerics/safe_conversions.h"
 #import "base/strings/string_util.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversions.h"
+#import "components/page_content_annotations/core/page_content_annotations_metrics.h"
 #import "components/page_content_annotations/core/simple_page_content_verbalization.h"
 #import "components/ukm/ios/ukm_url_recorder.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/page_stability_monitor.h"
@@ -25,8 +24,6 @@
 #import "ios/web/public/js_messaging/web_frame.h"
 #import "ios/web/public/js_messaging/web_frames_manager.h"
 #import "ios/web/public/web_state.h"
-#import "services/metrics/public/cpp/ukm_builders.h"
-#import "services/metrics/public/cpp/ukm_recorder.h"
 
 namespace {
 
@@ -297,48 +294,8 @@ void OnDevicePageClassificationService::OnCategoriesClassified(
   }
   active_classifications_.erase(it);
 
-  ukm::builders::PageContentAnnotations2 builder(source_id);
-  bool has_ukm = false;
-
-  for (const page_content_annotations::Category& category : categories) {
-    int64_t score = base::ClampRound(category.score * 100);
-    switch (category.category_type) {
-      case page_content_annotations::CategoryType::kEducation:
-        base::UmaHistogramPercentage(
-            "OptimizationGuide.PageContentAnnotations.CategoryClassifier."
-            "EducationScore",
-            score);
-        builder.SetCategoryClassifier_EducationScore(
-            page_content_annotations::GenerateRapporNoisedScore(
-                category.score));
-        has_ukm = true;
-        break;
-      case page_content_annotations::CategoryType::kShopping:
-        base::UmaHistogramPercentage(
-            "OptimizationGuide.PageContentAnnotations.CategoryClassifier."
-            "ShoppingScore",
-            score);
-        builder.SetCategoryClassifier_ShoppingScore(
-            page_content_annotations::GenerateRapporNoisedScore(
-                category.score));
-        has_ukm = true;
-        break;
-      case page_content_annotations::CategoryType::kTravel:
-        base::UmaHistogramPercentage(
-            "OptimizationGuide.PageContentAnnotations.CategoryClassifier."
-            "TravelScore",
-            score);
-        builder.SetCategoryClassifier_TravelScore(
-            page_content_annotations::GenerateRapporNoisedScore(
-                category.score));
-        has_ukm = true;
-        break;
-    }
-  }
-
-  if (has_ukm) {
-    builder.Record(ukm::UkmRecorder::Get());
-  }
+  page_content_annotations::RecordCategoryClassifierMetrics(
+      expected_url, source_id, categories);
 
   std::move(callback).Run(categories);
 }
