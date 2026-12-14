@@ -40,8 +40,10 @@ source_set("impl") {
     "//chrome/browser/profiles:profile",
     "//components/enterprise/connectors/core",
     "//components/prefs",
+    "//components/safe_browsing:buildflags",
     "//components/safe_browsing/content/browser",
     "//components/safe_browsing/core/common:features",
+    "//components/safe_browsing/core/common:safe_browsing_prefs",
     "//components/sessions",
     "//content/public/browser",
   ]

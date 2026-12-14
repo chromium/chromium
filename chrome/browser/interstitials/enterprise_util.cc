@@ -5,16 +5,21 @@
 #include "chrome/browser/interstitials/enterprise_util.h"
 
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/safe_browsing/navigation_observer/safe_browsing_navigation_observer_manager_factory.h"
 #include "components/enterprise/buildflags/buildflags.h"
 #include "components/enterprise/connectors/core/reporting_utils.h"
 #include "components/prefs/pref_service.h"
-#include "components/safe_browsing/content/browser/navigation_observer/safe_browsing_navigation_observer_manager.h"
+#include "components/safe_browsing/buildflags.h"
 #include "components/safe_browsing/core/common/features.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/sessions/core/session_id.h"
 #include "content/public/browser/web_contents.h"
 #include "extensions/buildflags/buildflags.h"
+
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+#include "chrome/browser/safe_browsing/navigation_observer/safe_browsing_navigation_observer_manager_factory.h"
+#include "components/safe_browsing/content/browser/navigation_observer/safe_browsing_navigation_observer_manager.h"
+#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS) && BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 #include "chrome/browser/extensions/api/safe_browsing_private/safe_browsing_private_event_router.h"
@@ -83,6 +88,7 @@ void SetReferrerChain(
     const GURL& page_url,
     google::protobuf::RepeatedPtrField<safe_browsing::ReferrerChainEntry>&
         referrer_chain) {
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
   safe_browsing::SafeBrowsingNavigationObserverManager*
       navigation_observer_manager =
           safe_browsing::SafeBrowsingNavigationObserverManagerFactory::
@@ -99,6 +105,7 @@ void SetReferrerChain(
         page_url, tab_id, enterprise_connectors::kReferrerUserGestureLimit,
         &referrer_chain);
   }
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 }
 #endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
 
@@ -122,8 +129,6 @@ void MaybeTriggerSecurityInterstitialShownEvent(
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS) && BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
 #if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
-  content::BrowserContext* browser_context = web_contents->GetBrowserContext();
-  PrefService* prefs = Profile::FromBrowserContext(browser_context)->GetPrefs();
   enterprise_connectors::ReportingEventRouter* reporting_event_router =
       GetReportingEventRouter(web_contents);
 
@@ -137,10 +142,18 @@ void MaybeTriggerSecurityInterstitialShownEvent(
     SetReferrerChain(web_contents, page_url, referrer_chain);
   }
 
+  // Safe Browsing prefs are only registered when Safe Browsing is available.
+  bool proceed_anyway_disabled = false;
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+  proceed_anyway_disabled =
+      Profile::FromBrowserContext(web_contents->GetBrowserContext())
+          ->GetPrefs()
+          ->GetBoolean(prefs::kSafeBrowsingProceedAnywayDisabled);
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+
   reporting_event_router->OnSecurityInterstitialShown(
-      page_url, reason, net_error_code,
-      prefs->GetBoolean(prefs::kSafeBrowsingProceedAnywayDisabled),
-      referrer_chain, tab_title,
+      page_url, reason, net_error_code, proceed_anyway_disabled, referrer_chain,
+      tab_title,
       enterprise_connectors::GetActiveEventInitiatorInfo(web_contents));
 
 #endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
