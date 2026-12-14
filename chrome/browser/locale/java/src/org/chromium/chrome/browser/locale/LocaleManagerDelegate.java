@@ -122,9 +122,6 @@ public class LocaleManagerDelegate {
     /** @see LocaleManager#stopObservingPhoneChanges */
     public void stopObservingPhoneChanges() {}
 
-    /** @see LocaleManager#recordStartupMetrics */
-    public void recordStartupMetrics() {}
-
     /** Returns whether the Chrome instance is running in a special locale. */
     @VisibleForTesting
     protected boolean isSpecialLocaleEnabled() {

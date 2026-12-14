@@ -66,11 +66,6 @@ public class LocaleManager implements DefaultSearchEngineDialogHelper.Delegate {
         mDelegate.stopObservingPhoneChanges();
     }
 
-    /** Starts recording metrics in deferred startup. */
-    public void recordStartupMetrics() {
-        mDelegate.recordStartupMetrics();
-    }
-
     /**
      * Shows a promotion dialog about search engines depending on Locale and other conditions. See
      * {@link LocaleManager#getSearchEnginePromoShowType} for possible types and logic.
