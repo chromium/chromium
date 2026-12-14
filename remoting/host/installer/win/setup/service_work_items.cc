@@ -48,6 +48,12 @@ class DefaultServiceManager : public ServiceManager {
     return remoting::installer::SetServiceBinaryPathName(binary_path_name);
   }
 
+  ServiceAutoStartQueryResult IsServiceAutoStart() const override {
+    return IsHostServiceAutoStart();
+  }
+
+  bool SetServiceAutoStart() override { return SetHostServiceAutoStart(); }
+
   bool StartService() override { return StartHostService(); }
 
   bool StopService() override { return StopHostService(); }

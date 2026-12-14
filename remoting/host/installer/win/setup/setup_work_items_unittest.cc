@@ -26,6 +26,7 @@
 #include "chrome/installer/util/work_item_list.h"
 #include "remoting/host/installer/win/setup/file_util.h"
 #include "remoting/host/installer/win/setup/installer_constants.h"
+#include "remoting/host/installer/win/setup/service_util.h"
 #include "remoting/host/installer/win/setup/service_work_items.h"
 #include "remoting/host/win/config_dir_security.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -62,6 +63,12 @@ class FakeServiceManager : public ServiceManager {
     binary_path_name_ = binary_path_name;
     return true;
   }
+
+  ServiceAutoStartQueryResult IsServiceAutoStart() const override {
+    return ServiceAutoStartQueryResult::kNotInstalled;
+  }
+
+  bool SetServiceAutoStart() override { return true; }
 
   bool StartService() override {
     if (!start_succeeds_) {

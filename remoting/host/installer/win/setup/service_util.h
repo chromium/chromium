@@ -36,6 +36,15 @@ enum class ServiceStateQueryResult {
   kError,
 };
 
+// Result of querying whether the Chrome Remote Desktop Windows service is
+// configured to start automatically (`SERVICE_AUTO_START`).
+enum class ServiceAutoStartQueryResult {
+  kAutoStart,
+  kNotAutoStart,
+  kNotInstalled,
+  kError,
+};
+
 // Returns true if the specified kernel event exists and can be opened.
 bool DoesEventExist(const wchar_t* event_name);
 
@@ -61,6 +70,15 @@ std::optional<std::wstring> GetServiceBinaryPathName();
 // Updates the binary path name (`lpBinaryPathName`) of an existing Chrome
 // Remote Desktop Windows service.
 bool SetServiceBinaryPathName(const std::wstring& binary_path_name);
+
+// Queries whether the Chrome Remote Desktop Windows service is configured to
+// start automatically (`SERVICE_AUTO_START`), distinguishing absence
+// (`kNotInstalled`) from SCM query failures (`kError`).
+ServiceAutoStartQueryResult IsHostServiceAutoStart();
+
+// Configures an existing Chrome Remote Desktop Windows service to start
+// automatically (`SERVICE_AUTO_START`).
+bool SetHostServiceAutoStart();
 
 // Installs or updates the Windows service configuration for Chrome Remote
 // Desktop, including 1-minute failure recovery actions.

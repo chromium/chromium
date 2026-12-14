@@ -15,6 +15,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/unguessable_token.h"
 #include "base/win/scoped_handle.h"
+#include "remoting/host/installer/win/setup/service_util.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace remoting::installer {
@@ -50,6 +51,12 @@ class FakeServiceManager : public ServiceManager {
     binary_path_name_ = binary_path_name;
     return true;
   }
+
+  ServiceAutoStartQueryResult IsServiceAutoStart() const override {
+    return ServiceAutoStartQueryResult::kNotInstalled;
+  }
+
+  bool SetServiceAutoStart() override { return true; }
 
   bool StartService() override {
     start_called_ = true;

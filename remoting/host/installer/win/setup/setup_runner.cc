@@ -4,6 +4,8 @@
 
 #include "remoting/host/installer/win/setup/setup_runner.h"
 
+#include <windows.h>
+
 #include <cstddef>
 #include <memory>
 #include <optional>
@@ -15,10 +17,13 @@
 #include "base/command_line.h"
 #include "base/logging.h"
 #include "base/path_service.h"
+#include "base/strings/strcat.h"
 #include "base/threading/platform_thread.h"
 #include "base/time/time.h"
+#include "base/win/registry.h"
 #include "chrome/installer/util/work_item.h"
 #include "chrome/installer/util/work_item_list.h"
+#include "remoting/base/registry_util_win.h"
 #include "remoting/host/installer/win/setup/installer_constants.h"
 #include "remoting/host/installer/win/setup/legacy_msi_util.h"
 #include "remoting/host/installer/win/setup/legacy_registry_migration.h"
@@ -30,21 +35,85 @@ namespace remoting::installer {
 
 namespace {
 
+constexpr wchar_t kPendingAutoStartRestoreValueName[] =
+    L"PendingAutoStartRestore";
+
 enum class LegacyMigrationResult {
   kNotNeeded,
   kMigrated,
   kFailed,
 };
 
+struct LegacyMigrationOutcome {
+  LegacyMigrationResult result = LegacyMigrationResult::kNotNeeded;
+  bool service_auto_start = false;
+};
+
+std::wstring GetChromotingRegistryKeyPath() {
+  return base::StrCat({L"SOFTWARE\\", kChromotingKeyPath});
+}
+
+bool HasPendingAutoStartRestore() {
+  base::win::RegKey key;
+  if (key.Open(HKEY_LOCAL_MACHINE, GetChromotingRegistryKeyPath().c_str(),
+               KEY_QUERY_VALUE | KEY_WOW64_64KEY) != ERROR_SUCCESS) {
+    return false;
+  }
+  DWORD value = 0;
+  return key.ReadValueDW(kPendingAutoStartRestoreValueName, &value) ==
+             ERROR_SUCCESS &&
+         value != 0;
+}
+
+void SetPendingAutoStartRestore() {
+  const std::wstring key_path = GetChromotingRegistryKeyPath();
+  base::win::RegKey key;
+  LONG result = key.Create(HKEY_LOCAL_MACHINE, key_path.c_str(),
+                           KEY_SET_VALUE | KEY_WOW64_64KEY);
+  if (result != ERROR_SUCCESS) {
+    LOG(WARNING) << "Failed to open/create " << key_path
+                 << " to persist pending auto-start restore: " << result;
+    return;
+  }
+  result = key.WriteValue(kPendingAutoStartRestoreValueName, DWORD{1});
+  if (result != ERROR_SUCCESS) {
+    LOG(WARNING) << "Failed to persist " << kPendingAutoStartRestoreValueName
+                 << ": " << result;
+  }
+}
+
+void ClearPendingAutoStartRestore() {
+  const std::wstring key_path = GetChromotingRegistryKeyPath();
+  base::win::RegKey key;
+  LONG result = key.Open(HKEY_LOCAL_MACHINE, key_path.c_str(),
+                         KEY_SET_VALUE | KEY_WOW64_64KEY);
+  if (result != ERROR_SUCCESS) {
+    if (result != ERROR_FILE_NOT_FOUND) {
+      LOG(WARNING) << "Failed to open " << key_path
+                   << " to clear pending auto-start restore: " << result;
+    }
+    return;
+  }
+  result = key.DeleteValue(kPendingAutoStartRestoreValueName);
+  if (result != ERROR_SUCCESS && result != ERROR_FILE_NOT_FOUND) {
+    LOG(WARNING) << "Failed to clear " << kPendingAutoStartRestoreValueName
+                 << ": " << result;
+  }
+  key.Close();
+  DeleteKeyIfEmpty(HKEY_LOCAL_MACHINE, key_path, KEY_WOW64_64KEY);
+}
+
 void HandleLegacyMsiUninstallFailure(LegacyMsiDelegate& delegate,
                                      size_t expected_product_count,
+                                     bool service_auto_start,
                                      WorkItem& registry_migration) {
-  // Only roll back migrated registry values when both the legacy service and
-  // all legacy MSI products are confirmed intact. Otherwise the uninstall may
-  // have already unregistered the MSI product (for example, returning
-  // ERROR_SUCCESS_REBOOT_INITIATED or failing late while a handle keeps the
-  // service in kStopPending) or removed the 32-bit originals, and rolling back
-  // would permanently delete the only copy of host settings.
+  // Only roll back migrated registry values and clear the pending auto-start
+  // marker when both the legacy service and all legacy MSI products are
+  // confirmed intact. Otherwise the uninstall may have already unregistered the
+  // MSI product (for example, returning ERROR_SUCCESS_REBOOT_INITIATED or
+  // failing late while a handle keeps the service in kStopPending) or removed
+  // the 32-bit originals, and discarding the migrated state would permanently
+  // lose host settings or SERVICE_AUTO_START on retry.
   const ServiceStateQueryResult state = GetServiceManager().GetServiceState();
   const bool service_still_installed =
       state != ServiceStateQueryResult::kNotInstalled &&
@@ -54,9 +123,17 @@ void HandleLegacyMsiUninstallFailure(LegacyMsiDelegate& delegate,
   const bool legacy_install_intact =
       service_still_installed && remaining_products.has_value() &&
       remaining_products->size() == expected_product_count;
-  if (legacy_install_intact) {
-    registry_migration.Rollback();
+  if (!legacy_install_intact) {
+    return;
   }
+
+  if (service_auto_start) {
+    // Clear the marker before rolling back registry migration so
+    // `CreateRegKeyWorkItem::RollbackImpl()` sees an empty host key if it
+    // created it.
+    ClearPendingAutoStartRestore();
+  }
+  registry_migration.Rollback();
 }
 
 // Waits for the legacy `chromoting` service to be deleted after the MSI
@@ -93,16 +170,21 @@ bool WaitForLegacyServiceDeletion(base::TimeDelta timeout,
 // This runs before the install pipeline so that `HostRegistryWorkItem`
 // re-registers the host (including with Omaha in both registry views) after
 // the MSI is gone.
-LegacyMigrationResult MigrateFromLegacyMsi(LegacyMsiDelegate& delegate,
-                                           const SetupConfig& config) {
+//
+// When migrated, `service_auto_start` records whether the legacy service was
+// configured to start automatically (`SERVICE_AUTO_START`), since the install
+// pipeline recreates the service as demand-start. Preserving `SERVICE_DISABLED`
+// is out of scope.
+LegacyMigrationOutcome MigrateFromLegacyMsi(LegacyMsiDelegate& delegate,
+                                            const SetupConfig& config) {
   std::optional<std::vector<std::wstring>> products =
       FindLegacyMsiProducts(delegate);
   if (!products.has_value()) {
     LOG(ERROR) << "Failed to check for a legacy MSI installation.";
-    return LegacyMigrationResult::kFailed;
+    return {.result = LegacyMigrationResult::kFailed};
   }
   if (products->empty()) {
-    return LegacyMigrationResult::kNotNeeded;
+    return {.result = LegacyMigrationResult::kNotNeeded};
   }
 
   // The 64-bit host reads the native view and MSI uninstall may remove
@@ -114,7 +196,30 @@ LegacyMigrationResult MigrateFromLegacyMsi(LegacyMsiDelegate& delegate,
   if (!registry_migration->Do()) {
     LOG(ERROR) << "Failed to migrate legacy host registry values.";
     registry_migration->Rollback();
-    return LegacyMigrationResult::kFailed;
+    return {.result = LegacyMigrationResult::kFailed};
+  }
+
+  // The MSI uninstall deletes the service, so record its start type first.
+  const ServiceAutoStartQueryResult auto_start_result =
+      GetServiceManager().IsServiceAutoStart();
+  if (auto_start_result == ServiceAutoStartQueryResult::kError) {
+    LOG(ERROR) << "Failed to query legacy host service start type.";
+    registry_migration->Rollback();
+    return {.result = LegacyMigrationResult::kFailed};
+  }
+  const bool service_auto_start =
+      auto_start_result == ServiceAutoStartQueryResult::kAutoStart;
+  if (service_auto_start) {
+    // Persist the auto-start intent before uninstalling the MSI so a retry
+    // after a subsequent install failure still restores auto-start even though
+    // the legacy MSI and service are already gone.
+    SetPendingAutoStartRestore();
+  } else if (auto_start_result == ServiceAutoStartQueryResult::kNotAutoStart) {
+    // Clear any stale marker left by a prior failed run (e.g. a transient SCM
+    // query error during failure handling) so it does not override a live
+    // non-auto-start service. Preserve any existing marker on `kNotInstalled`,
+    // where the service may already have been deleted by an earlier attempt.
+    ClearPendingAutoStartRestore();
   }
 
   // TODO(crbug.com/551615326): Uninstalling the legacy MSI cannot be rolled
@@ -125,16 +230,17 @@ LegacyMigrationResult MigrateFromLegacyMsi(LegacyMsiDelegate& delegate,
   if (!UninstallLegacyMsiProducts(delegate, *products)) {
     LOG(ERROR) << "Failed to uninstall the legacy MSI.";
     HandleLegacyMsiUninstallFailure(delegate, products->size(),
-                                    *registry_migration);
-    return LegacyMigrationResult::kFailed;
+                                    service_auto_start, *registry_migration);
+    return {.result = LegacyMigrationResult::kFailed};
   }
 
   if (!WaitForLegacyServiceDeletion(
           config.legacy_service_deletion_timeout,
           config.legacy_service_deletion_poll_interval)) {
-    return LegacyMigrationResult::kFailed;
+    return {.result = LegacyMigrationResult::kFailed};
   }
-  return LegacyMigrationResult::kMigrated;
+  return {.result = LegacyMigrationResult::kMigrated,
+          .service_auto_start = service_auto_start};
 }
 
 }  // namespace
@@ -200,9 +306,9 @@ SetupExitCode RunSetupWithConfig(const base::CommandLine& command_line,
   // remove it before the new host is installed), so an in-progress legacy host
   // session is intentionally stopped to complete the one-time migration.
   CHECK(config.legacy_msi_delegate);
-  LegacyMigrationResult migration =
+  LegacyMigrationOutcome migration =
       MigrateFromLegacyMsi(*config.legacy_msi_delegate, config);
-  switch (migration) {
+  switch (migration.result) {
     case LegacyMigrationResult::kNotNeeded:
     case LegacyMigrationResult::kMigrated:
       break;
@@ -210,7 +316,10 @@ SetupExitCode RunSetupWithConfig(const base::CommandLine& command_line,
       return SetupExitCode::kLegacyMigrationFailed;
   }
   const bool migrated_from_legacy_msi =
-      migration == LegacyMigrationResult::kMigrated;
+      migration.result == LegacyMigrationResult::kMigrated;
+  const bool restore_auto_start =
+      (migrated_from_legacy_msi && migration.service_auto_start) ||
+      HasPendingAutoStartRestore();
 
   // After a legacy MSI migration the old service is gone, so always run the
   // full install pipeline to install and start the new service.
@@ -228,6 +337,18 @@ SetupExitCode RunSetupWithConfig(const base::CommandLine& command_line,
     LOG(ERROR) << "Installation pipeline failed; rolling back changes.";
     list->Rollback();
     return SetupExitCode::kInstallFailed;
+  }
+
+  // The new service is created as demand-start; restore the legacy service's
+  // automatic start so an enabled host keeps starting at boot. Always clear
+  // the marker once the installation succeeds so a failure to update the start
+  // type cannot cause a future background update to override a user who later
+  // disables the host.
+  if (restore_auto_start) {
+    if (!GetServiceManager().SetServiceAutoStart()) {
+      LOG(ERROR) << "Failed to restore automatic start of the host service.";
+    }
+    ClearPendingAutoStartRestore();
   }
 
   return SetupExitCode::kSuccess;

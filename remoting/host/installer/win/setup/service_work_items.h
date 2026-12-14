@@ -41,6 +41,8 @@ class ServiceManager {
       const base::FilePath& host_config_path) = 0;
   virtual bool SetServiceBinaryPathName(
       const std::wstring& binary_path_name) = 0;
+  virtual ServiceAutoStartQueryResult IsServiceAutoStart() const = 0;
+  virtual bool SetServiceAutoStart() = 0;
   virtual bool StartService() = 0;
   virtual bool StopService() = 0;
   virtual bool UninstallService() = 0;

@@ -29,6 +29,7 @@
 #include "base/test/test_reg_util_win.h"
 #include "base/time/time.h"
 #include "base/unguessable_token.h"
+#include "base/win/registry.h"
 #include "base/win/scoped_handle.h"
 #include "chrome/installer/util/work_item.h"
 #include "remoting/host/installer/win/setup/file_util.h"
@@ -69,6 +70,7 @@ class FakeServiceManager : public ServiceManager {
     install_called_ = true;
     if (state_ == ServiceStateQueryResult::kNotInstalled) {
       state_ = ServiceStateQueryResult::kStopped;
+      auto_start_ = ServiceAutoStartQueryResult::kNotAutoStart;
     }
     binary_path_name_ = host_binary_path.value();
     return true;
@@ -76,6 +78,19 @@ class FakeServiceManager : public ServiceManager {
 
   bool SetServiceBinaryPathName(const std::wstring& binary_path_name) override {
     binary_path_name_ = binary_path_name;
+    return true;
+  }
+
+  ServiceAutoStartQueryResult IsServiceAutoStart() const override {
+    return auto_start_;
+  }
+
+  bool SetServiceAutoStart() override {
+    set_auto_start_called_ = true;
+    if (!set_auto_start_succeeds_) {
+      return false;
+    }
+    auto_start_ = ServiceAutoStartQueryResult::kAutoStart;
     return true;
   }
 
@@ -97,6 +112,7 @@ class FakeServiceManager : public ServiceManager {
   bool UninstallService() override {
     uninstall_called_ = true;
     state_ = ServiceStateQueryResult::kNotInstalled;
+    auto_start_ = ServiceAutoStartQueryResult::kNotInstalled;
     binary_path_name_.reset();
     return true;
   }
@@ -106,28 +122,41 @@ class FakeServiceManager : public ServiceManager {
     state_sequence_.push_back(state);
   }
   void set_start_succeeds(bool succeeds) { start_succeeds_ = succeeds; }
+  void set_auto_start(ServiceAutoStartQueryResult auto_start) {
+    auto_start_ = auto_start;
+  }
+  void set_set_auto_start_succeeds(bool succeeds) {
+    set_auto_start_succeeds_ = succeeds;
+  }
+  void reset_set_auto_start_called() { set_auto_start_called_ = false; }
 
   bool install_called() const { return install_called_; }
   bool start_called() const { return start_called_; }
   bool stop_called() const { return stop_called_; }
   bool uninstall_called() const { return uninstall_called_; }
+  bool set_auto_start_called() const { return set_auto_start_called_; }
   bool has_queued_states() const { return !state_sequence_.empty(); }
 
  private:
   ServiceStateQueryResult state_ = ServiceStateQueryResult::kNotInstalled;
   std::deque<ServiceStateQueryResult> state_sequence_;
   std::optional<std::wstring> binary_path_name_;
+  ServiceAutoStartQueryResult auto_start_ =
+      ServiceAutoStartQueryResult::kNotInstalled;
   bool start_succeeds_ = true;
+  bool set_auto_start_succeeds_ = true;
   bool install_called_ = false;
   bool start_called_ = false;
   bool stop_called_ = false;
   bool uninstall_called_ = false;
+  bool set_auto_start_called_ = false;
 };
 
 struct FakeRegistryMigrationState {
   bool do_succeeds = true;
   bool do_called = false;
   bool rollback_called = false;
+  bool pending_auto_start_present_on_rollback = false;
 };
 
 class FakeRegistryMigrationWorkItem : public WorkItem {
@@ -142,7 +171,17 @@ class FakeRegistryMigrationWorkItem : public WorkItem {
     return state_->do_succeeds;
   }
 
-  void RollbackImpl() override { state_->rollback_called = true; }
+  void RollbackImpl() override {
+    state_->rollback_called = true;
+    const std::wstring key_path =
+        base::StrCat({L"SOFTWARE\\", kChromotingKeyPath});
+    base::win::RegKey key;
+    if (key.Open(HKEY_LOCAL_MACHINE, key_path.c_str(),
+                 KEY_QUERY_VALUE | KEY_WOW64_64KEY) == ERROR_SUCCESS) {
+      state_->pending_auto_start_present_on_rollback =
+          key.HasValue(L"PendingAutoStartRestore");
+    }
+  }
 
   const raw_ref<FakeRegistryMigrationState> state_;
 };
@@ -172,6 +211,8 @@ class FakeLegacyMsiDelegate : public LegacyMsiDelegate {
       }
       // The MSI uninstall deletes the legacy `chromoting` service.
       service_manager_->set_state(post_uninstall_state_);
+      service_manager_->set_auto_start(
+          ServiceAutoStartQueryResult::kNotInstalled);
       if (post_uninstall_related_products_.has_value()) {
         related_products_ = *post_uninstall_related_products_;
       }
@@ -313,7 +354,87 @@ TEST_F(SetupRunnerTest, LegacyMsiIsMigratedBeforeInstall) {
   EXPECT_FALSE(fake_legacy_msi_delegate_.service_installed_before_uninstall());
   EXPECT_TRUE(fake_service_manager_.install_called());
   EXPECT_TRUE(fake_service_manager_.start_called());
+  EXPECT_FALSE(fake_service_manager_.set_auto_start_called());
   EXPECT_TRUE(base::PathExists(config_.install_dir.Append(kHostBinaryName)));
+}
+
+TEST_F(SetupRunnerTest, LegacyMsiServiceAutoStartIsPreserved) {
+  fake_service_manager_.set_state(ServiceStateQueryResult::kRunning);
+  fake_service_manager_.set_auto_start(ServiceAutoStartQueryResult::kAutoStart);
+  fake_legacy_msi_delegate_.set_related_products(
+      std::vector<std::wstring>{kLegacyProductCode});
+
+  EXPECT_EQ(RunInstall(), SetupExitCode::kSuccess);
+  EXPECT_TRUE(fake_service_manager_.install_called());
+  EXPECT_TRUE(fake_service_manager_.set_auto_start_called());
+  EXPECT_EQ(fake_service_manager_.IsServiceAutoStart(),
+            ServiceAutoStartQueryResult::kAutoStart);
+
+  // Verify the pending auto-start marker was cleared so a subsequent update
+  // does not override a later manual start-type change.
+  fake_legacy_msi_delegate_.set_related_products(std::vector<std::wstring>());
+  fake_service_manager_.set_auto_start(
+      ServiceAutoStartQueryResult::kNotAutoStart);
+  fake_service_manager_.reset_set_auto_start_called();
+  EXPECT_EQ(RunInstall(), SetupExitCode::kSuccess);
+  EXPECT_FALSE(fake_service_manager_.set_auto_start_called());
+}
+
+TEST_F(SetupRunnerTest, LegacyMsiServiceDemandStartIsNotChanged) {
+  fake_service_manager_.set_state(ServiceStateQueryResult::kStopped);
+  fake_service_manager_.set_auto_start(
+      ServiceAutoStartQueryResult::kNotAutoStart);
+  fake_legacy_msi_delegate_.set_related_products(
+      std::vector<std::wstring>{kLegacyProductCode});
+
+  EXPECT_EQ(RunInstall(), SetupExitCode::kSuccess);
+  EXPECT_TRUE(fake_service_manager_.install_called());
+  EXPECT_FALSE(fake_service_manager_.set_auto_start_called());
+}
+
+TEST_F(SetupRunnerTest, LegacyMsiAutoStartRestoredOnRetryAfterInstallFailure) {
+  fake_service_manager_.set_state(ServiceStateQueryResult::kRunning);
+  fake_service_manager_.set_auto_start(ServiceAutoStartQueryResult::kAutoStart);
+  fake_service_manager_.set_start_succeeds(false);
+  fake_legacy_msi_delegate_.set_related_products(
+      std::vector<std::wstring>{kLegacyProductCode});
+
+  // First attempt uninstalls the legacy MSI and then fails during install.
+  EXPECT_EQ(RunInstall(), SetupExitCode::kInstallFailed);
+  EXPECT_FALSE(fake_service_manager_.set_auto_start_called());
+
+  // Retry runs with no legacy MSI left, and restores auto-start from the
+  // persisted migration marker.
+  fake_legacy_msi_delegate_.set_related_products(std::vector<std::wstring>());
+  fake_service_manager_.set_start_succeeds(true);
+  EXPECT_EQ(RunInstall(), SetupExitCode::kSuccess);
+  EXPECT_TRUE(fake_service_manager_.set_auto_start_called());
+  EXPECT_EQ(fake_service_manager_.IsServiceAutoStart(),
+            ServiceAutoStartQueryResult::kAutoStart);
+}
+
+TEST_F(SetupRunnerTest, LegacyMsiSetAutoStartFailureDoesNotFailInstall) {
+  fake_service_manager_.set_state(ServiceStateQueryResult::kRunning);
+  fake_service_manager_.set_auto_start(ServiceAutoStartQueryResult::kAutoStart);
+  fake_service_manager_.set_set_auto_start_succeeds(false);
+  fake_legacy_msi_delegate_.set_related_products(
+      std::vector<std::wstring>{kLegacyProductCode});
+
+  EXPECT_EQ(RunInstall(), SetupExitCode::kSuccess);
+  EXPECT_TRUE(fake_service_manager_.install_called());
+  EXPECT_TRUE(fake_service_manager_.start_called());
+  EXPECT_TRUE(fake_service_manager_.set_auto_start_called());
+
+  // The pending auto-start marker is cleared once installation succeeds so a
+  // later background update will not silently re-enable auto-start if the user
+  // disables the host.
+  fake_legacy_msi_delegate_.set_related_products(std::vector<std::wstring>());
+  fake_service_manager_.set_set_auto_start_succeeds(true);
+  fake_service_manager_.set_auto_start(
+      ServiceAutoStartQueryResult::kNotAutoStart);
+  fake_service_manager_.reset_set_auto_start_called();
+  EXPECT_EQ(RunInstall(), SetupExitCode::kSuccess);
+  EXPECT_FALSE(fake_service_manager_.set_auto_start_called());
 }
 
 TEST_F(SetupRunnerTest, LegacyMsiMigrationRunsFullInstallEvenIfSessionActive) {
@@ -357,8 +478,22 @@ TEST_F(SetupRunnerTest, LegacyMsiRegistryMigrationFailureAbortsInstall) {
   EXPECT_FALSE(base::DirectoryExists(config_.install_dir));
 }
 
+TEST_F(SetupRunnerTest, LegacyMsiAutoStartQueryErrorAbortsInstall) {
+  fake_legacy_msi_delegate_.set_related_products(
+      std::vector<std::wstring>{kLegacyProductCode});
+  fake_service_manager_.set_auto_start(ServiceAutoStartQueryResult::kError);
+
+  EXPECT_EQ(RunInstall(), SetupExitCode::kLegacyMigrationFailed);
+  EXPECT_TRUE(registry_migration_state_.do_called);
+  EXPECT_TRUE(registry_migration_state_.rollback_called);
+  EXPECT_TRUE(fake_legacy_msi_delegate_.uninstalled().empty());
+  EXPECT_FALSE(fake_service_manager_.install_called());
+  EXPECT_FALSE(base::DirectoryExists(config_.install_dir));
+}
+
 TEST_F(SetupRunnerTest, LegacyMsiUninstallFailureAbortsInstall) {
   fake_service_manager_.set_state(ServiceStateQueryResult::kRunning);
+  fake_service_manager_.set_auto_start(ServiceAutoStartQueryResult::kAutoStart);
   fake_legacy_msi_delegate_.set_related_products(
       std::vector<std::wstring>{kLegacyProductCode});
   fake_legacy_msi_delegate_.set_uninstall_result(ERROR_INSTALL_FAILURE);
@@ -366,29 +501,51 @@ TEST_F(SetupRunnerTest, LegacyMsiUninstallFailureAbortsInstall) {
   EXPECT_EQ(RunInstall(), SetupExitCode::kLegacyMigrationFailed);
   EXPECT_TRUE(registry_migration_state_.do_called);
   EXPECT_TRUE(registry_migration_state_.rollback_called);
+  EXPECT_FALSE(
+      registry_migration_state_.pending_auto_start_present_on_rollback);
   EXPECT_FALSE(fake_service_manager_.install_called());
   EXPECT_FALSE(base::DirectoryExists(config_.install_dir));
+
+  // Because the legacy service still exists, the pending auto-start marker
+  // was cleared and will not affect an unrelated subsequent install.
+  fake_legacy_msi_delegate_.set_related_products(std::vector<std::wstring>());
+  fake_service_manager_.set_auto_start(
+      ServiceAutoStartQueryResult::kNotAutoStart);
+  EXPECT_EQ(RunInstall(), SetupExitCode::kSuccess);
+  EXPECT_FALSE(fake_service_manager_.set_auto_start_called());
 }
 
 TEST_F(SetupRunnerTest,
        LegacyMsiUninstallFailureAfterServiceRemovalPreservesMigration) {
   fake_service_manager_.set_state(ServiceStateQueryResult::kRunning);
+  fake_service_manager_.set_auto_start(ServiceAutoStartQueryResult::kAutoStart);
   fake_legacy_msi_delegate_.set_related_products(
       std::vector<std::wstring>{kLegacyProductCode});
   fake_legacy_msi_delegate_.set_uninstall_result(ERROR_INSTALL_FAILURE);
   fake_legacy_msi_delegate_.set_apply_side_effects_on_failure(true);
 
-  // Uninstall removes the service before failing: migrated registry values must
-  // be preserved for the retry.
+  // Uninstall removes the service before failing: migrated registry values and
+  // the pending auto-start marker must be preserved for the retry.
   EXPECT_EQ(RunInstall(), SetupExitCode::kLegacyMigrationFailed);
   EXPECT_TRUE(registry_migration_state_.do_called);
   EXPECT_FALSE(registry_migration_state_.rollback_called);
   EXPECT_FALSE(fake_service_manager_.install_called());
+
+  // Keep `kLegacyProductCode` registered on the retry so `MigrateFromLegacyMsi`
+  // runs while the service is already `kNotInstalled`, verifying that the
+  // persisted pending auto-start marker is preserved rather than cleared.
+  fake_legacy_msi_delegate_.set_uninstall_result(ERROR_SUCCESS);
+  EXPECT_EQ(RunInstall(), SetupExitCode::kSuccess);
+  EXPECT_EQ(fake_legacy_msi_delegate_.uninstalled().size(), 2u);
+  EXPECT_TRUE(fake_service_manager_.set_auto_start_called());
+  EXPECT_EQ(fake_service_manager_.IsServiceAutoStart(),
+            ServiceAutoStartQueryResult::kAutoStart);
 }
 
 TEST_F(SetupRunnerTest,
        LegacyMsiUninstallFailureWithServiceQueryErrorPreservesMigration) {
   fake_service_manager_.set_state(ServiceStateQueryResult::kRunning);
+  fake_service_manager_.set_auto_start(ServiceAutoStartQueryResult::kAutoStart);
   fake_legacy_msi_delegate_.set_related_products(
       std::vector<std::wstring>{kLegacyProductCode});
   fake_legacy_msi_delegate_.set_uninstall_result(ERROR_INSTALL_FAILURE);
@@ -397,16 +554,54 @@ TEST_F(SetupRunnerTest,
       ServiceStateQueryResult::kError);
 
   // A transient SCM query error after uninstall failure must not discard
-  // migrated registry values.
+  // migrated registry values or clear the pending auto-start marker.
   EXPECT_EQ(RunInstall(), SetupExitCode::kLegacyMigrationFailed);
   EXPECT_TRUE(registry_migration_state_.do_called);
   EXPECT_FALSE(registry_migration_state_.rollback_called);
   EXPECT_FALSE(fake_service_manager_.install_called());
+
+  fake_legacy_msi_delegate_.set_related_products(std::vector<std::wstring>());
+  fake_service_manager_.set_state(ServiceStateQueryResult::kNotInstalled);
+  EXPECT_EQ(RunInstall(), SetupExitCode::kSuccess);
+  EXPECT_TRUE(fake_service_manager_.set_auto_start_called());
+  EXPECT_EQ(fake_service_manager_.IsServiceAutoStart(),
+            ServiceAutoStartQueryResult::kAutoStart);
+}
+
+TEST_F(SetupRunnerTest,
+       LegacyMsiRetryWithDemandStartClearsStalePendingAutoStartMarker) {
+  fake_service_manager_.set_state(ServiceStateQueryResult::kRunning);
+  fake_service_manager_.set_auto_start(ServiceAutoStartQueryResult::kAutoStart);
+  fake_legacy_msi_delegate_.set_related_products(
+      std::vector<std::wstring>{kLegacyProductCode});
+  fake_legacy_msi_delegate_.set_uninstall_result(ERROR_INSTALL_FAILURE);
+  fake_legacy_msi_delegate_.set_apply_side_effects_on_failure(true);
+  fake_legacy_msi_delegate_.set_post_uninstall_state(
+      ServiceStateQueryResult::kError);
+
+  // First attempt fails uninstall and hits a transient SCM query error,
+  // preserving `PendingAutoStartRestore` even though the legacy install is
+  // still present.
+  EXPECT_EQ(RunInstall(), SetupExitCode::kLegacyMigrationFailed);
+
+  // Before retry, the user switches the intact legacy service to demand-start.
+  // The retry must clear the stale marker and keep demand-start.
+  fake_service_manager_.set_state(ServiceStateQueryResult::kStopped);
+  fake_service_manager_.set_auto_start(
+      ServiceAutoStartQueryResult::kNotAutoStart);
+  fake_legacy_msi_delegate_.set_uninstall_result(ERROR_SUCCESS);
+  fake_legacy_msi_delegate_.set_post_uninstall_state(
+      ServiceStateQueryResult::kNotInstalled);
+  EXPECT_EQ(RunInstall(), SetupExitCode::kSuccess);
+  EXPECT_FALSE(fake_service_manager_.set_auto_start_called());
+  EXPECT_EQ(fake_service_manager_.IsServiceAutoStart(),
+            ServiceAutoStartQueryResult::kNotAutoStart);
 }
 
 TEST_F(SetupRunnerTest,
        LegacyMsiUninstallFailureAfterProductUnregistrationPreservesMigration) {
   fake_service_manager_.set_state(ServiceStateQueryResult::kRunning);
+  fake_service_manager_.set_auto_start(ServiceAutoStartQueryResult::kAutoStart);
   fake_legacy_msi_delegate_.set_related_products(
       std::vector<std::wstring>{kLegacyProductCode});
   fake_legacy_msi_delegate_.set_uninstall_result(ERROR_INSTALL_FAILURE);
@@ -417,12 +612,20 @@ TEST_F(SetupRunnerTest,
       std::vector<std::wstring>());
 
   // Uninstall unregisters the MSI product before failing while another process
-  // still holds a handle to the service (kStopPending): migrated registry
-  // values must be preserved for the retry.
+  // still holds a handle to the service (kStopPending): both migrated registry
+  // values and the pending auto-start marker must be preserved for the retry.
   EXPECT_EQ(RunInstall(), SetupExitCode::kLegacyMigrationFailed);
   EXPECT_TRUE(registry_migration_state_.do_called);
   EXPECT_FALSE(registry_migration_state_.rollback_called);
   EXPECT_FALSE(fake_service_manager_.install_called());
+
+  // Once the handle closes and SCM finishes deleting the service, retry runs
+  // with no remaining MSI products and must still restore SERVICE_AUTO_START.
+  fake_service_manager_.set_state(ServiceStateQueryResult::kNotInstalled);
+  EXPECT_EQ(RunInstall(), SetupExitCode::kSuccess);
+  EXPECT_TRUE(fake_service_manager_.set_auto_start_called());
+  EXPECT_EQ(fake_service_manager_.IsServiceAutoStart(),
+            ServiceAutoStartQueryResult::kAutoStart);
 }
 
 TEST_F(SetupRunnerTest, LegacyMsiWaitsForServiceDeletionAcrossMultiplePolls) {
