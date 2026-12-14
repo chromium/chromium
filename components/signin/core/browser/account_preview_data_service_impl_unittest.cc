@@ -34,6 +34,7 @@
 #include "components/signin/core/browser/account_preview_data_fetcher.h"
 #include "components/signin/core/browser/account_preview_data_service.h"
 #include "components/signin/core/browser/account_preview_data_test_util.h"
+#include "components/signin/core/browser/account_preview_metrics_recorder.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/base/signin_pref_names.h"
@@ -1324,6 +1325,50 @@ TEST_F(AccountPreviewDataServiceTest,
   histogram_tester.ExpectUniqueSample(
       "Signin.SelectionHeuristic.Reason",
       AccountPreviewSelectionReason::kSyncDataScore, 1);
+}
+
+TEST_F(AccountPreviewDataServiceTest,
+       RecordsDailyBlessedAccountStateWhenFeaturesDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{},
+      /*disabled_features=*/{
+          switches::kEnableAccountPreviewPreferredAccount,
+#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
+          switches::kEnableAccountPreviewPreferredAccountFRE,
+#endif
+          switches::kEnableAccountPreviewSwitchingAccount,
+      });
+  signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
+
+  base::HistogramTester histogram_tester;
+  AllDataAvailableWaiter waiter(service_.get());
+  AccountInfo primary = MakeRegularPrimaryAccountAvailable(
+      "primary@gmail.com", ConsentLevel::kSignin);
+  AccountInfo secondary = MakeRegularAccountAvailable("secondary@gmail.com");
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+  identity_test_env_.SetCookieAccounts(
+      {{std::string(primary.GetEmail()), primary.GetGaiaId()},
+       {std::string(secondary.GetEmail()), secondary.GetGaiaId()}});
+#endif
+  SimulateSuccessfulFetch(&test_url_loader_factory_);
+  SimulateSuccessfulFetch(
+      &test_url_loader_factory_, {.password_count = 50},
+      {DevicePreview{
+          .cache_guid = "other_device",
+          .last_updated = base::Time::Now(),
+          .os_type = sync_pb::SyncEnums_OsType_OS_TYPE_ANDROID,
+          .form_factor =
+              sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_PHONE}});
+  waiter.Wait();
+
+  EXPECT_EQ(service_->GetPreferredAccountForSignin(), std::nullopt);
+  EXPECT_EQ(service_->GetPreferredAccountForSwitching(), std::nullopt);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.BlessedAccount.DailyState.SignedIn",
+      AccountPreviewMetricsRecorder::BlessedAccountDailyState::
+          kOtherAccountWithSwitchingEligible,
+      1);
 }
 
 #if !BUILDFLAG(IS_CHROMEOS)

@@ -7,12 +7,14 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/time/time.h"
 #include "components/metrics/profile_metrics_service.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/signin/core/browser/account_metrics_id_allocator.h"
@@ -992,6 +994,270 @@ TEST_F(AccountPreviewMetricsRecorderTest, RecordBlessedAccountStatus) {
     histogram_tester.ExpectUniqueSample(histogram_name + ".Profile1",
                                         kAccessPoint, 1);
   }
+}
+
+TEST_F(AccountPreviewMetricsRecorderTest,
+       RecordDailyBlessedAccountState_SignedIn) {
+  using State = AccountPreviewMetricsRecorder::BlessedAccountDailyState;
+  AccountInfo primary_info = identity_test_env()->MakePrimaryAccountAvailable(
+      "primary@gmail.com", ConsentLevel::kSignin);
+  AccountPreviewMetricsRecorder recorder(*pref_service(), *identity_manager(),
+                                         profile_metrics_service_);
+
+  AccountPreviewData low_data;
+  low_data.counts[syncer::PASSWORDS] = switches::kPasswordsQ1Threshold.Get();
+  AccountPreviewData low_cross_device_data = low_data;
+  low_cross_device_data.devices.push_back(DevicePreview{});
+  AccountPreviewData high_cross_device_data;
+  high_cross_device_data.counts[syncer::PASSWORDS] =
+      switches::kPasswordsQ3Threshold.Get();
+  high_cross_device_data.devices.push_back(DevicePreview{});
+
+  auto record_and_expect =
+      [&](std::vector<AccountPreviewHeuristicContext> accounts,
+          State expected_state) {
+        pref_service()->ClearPref(
+            prefs::kAccountPreviewDailyStateLastRecordedPref);
+        base::HistogramTester histogram_tester;
+        recorder.RecordDailyBlessedAccountState(
+            accounts, ComputePreferredAccountForSignin(accounts),
+            ComputeAccountSwitchingSelection(accounts));
+        EXPECT_THAT(
+            histogram_tester.GetTotalCountsForPrefix(
+                "Signin.BlessedAccount.DailyState."),
+            testing::UnorderedElementsAre(
+                testing::Pair("Signin.BlessedAccount.DailyState.SignedIn", 1),
+                testing::Pair("Signin.BlessedAccount.DailyState.SignedIn."
+                              "Profile1",
+                              1)));
+        histogram_tester.ExpectUniqueSample(
+            "Signin.BlessedAccount.DailyState.SignedIn", expected_state, 1);
+        histogram_tester.ExpectUniqueSample(
+            "Signin.BlessedAccount.DailyState.SignedIn.Profile1",
+            expected_state, 1);
+      };
+
+  // Single account (even without preview data).
+  record_and_expect({{.gaia_id = primary_info.GetGaiaId(),
+                      .preview_data = &low_data,
+                      .is_primary = true}},
+                    State::kSingleAccount);
+  record_and_expect({{.gaia_id = primary_info.GetGaiaId(),
+                      .preview_data = nullptr,
+                      .is_primary = true}},
+                    State::kSingleAccount);
+
+  // Primary is blessed (sync data score).
+  record_and_expect(
+      {{.gaia_id = primary_info.GetGaiaId(),
+        .preview_data = &high_cross_device_data,
+        .is_primary = true},
+       {.gaia_id = GaiaId("secondary"), .preview_data = &low_data}},
+      State::kBlessedAccount);
+
+  // Primary is blessed (AGA external app primary).
+  record_and_expect({{.gaia_id = primary_info.GetGaiaId(),
+                      .preview_data = &low_data,
+                      .is_primary = true,
+                      .is_external_app_primary = true},
+                     {.gaia_id = GaiaId("secondary"),
+                      .preview_data = &high_cross_device_data}},
+                    State::kBlessedAccount);
+
+  // Primary is not blessed, but not switching-eligible (primary already has
+  // other devices).
+  record_and_expect({{.gaia_id = primary_info.GetGaiaId(),
+                      .preview_data = &low_cross_device_data,
+                      .is_primary = true},
+                     {.gaia_id = GaiaId("secondary"),
+                      .preview_data = &high_cross_device_data}},
+                    State::kOtherAccountWithBlessedAvailable);
+
+  // Primary is not blessed and switching heuristic would show promo.
+  record_and_expect({{.gaia_id = primary_info.GetGaiaId(),
+                      .preview_data = &low_data,
+                      .is_primary = true},
+                     {.gaia_id = GaiaId("secondary"),
+                      .preview_data = &high_cross_device_data}},
+                    State::kOtherAccountWithSwitchingEligible);
+
+  // No blessed account: managed primary.
+  record_and_expect({{.gaia_id = primary_info.GetGaiaId(),
+                      .preview_data = &low_data,
+                      .is_primary = true,
+                      .is_managed = true},
+                     {.gaia_id = GaiaId("secondary"),
+                      .preview_data = &high_cross_device_data}},
+                    State::kNoBlessedAccount);
+
+  // Incomplete data: regular secondary missing preview data.
+  record_and_expect({{.gaia_id = primary_info.GetGaiaId(),
+                      .preview_data = &low_data,
+                      .is_primary = true},
+                     {.gaia_id = GaiaId("secondary"), .preview_data = nullptr}},
+                    State::kIncompleteData);
+
+  // Incomplete data: regular secondary missing preview data even when primary
+  // is AGA external app primary.
+  record_and_expect({{.gaia_id = primary_info.GetGaiaId(),
+                      .preview_data = &low_data,
+                      .is_primary = true,
+                      .is_external_app_primary = true},
+                     {.gaia_id = GaiaId("secondary"), .preview_data = nullptr}},
+                    State::kIncompleteData);
+
+  // Non-regular secondary missing preview data does not block a blessed
+  // account.
+  record_and_expect({{.gaia_id = primary_info.GetGaiaId(),
+                      .preview_data = &high_cross_device_data,
+                      .is_primary = true},
+                     {.gaia_id = GaiaId("secondary"),
+                      .preview_data = nullptr,
+                      .is_managed = true}},
+                    State::kBlessedAccount);
+
+  // No blessed account: preferred secondary already signed in on another
+  // profile (e.g. after switching into a new profile).
+  record_and_expect({{.gaia_id = primary_info.GetGaiaId(),
+                      .preview_data = &low_data,
+                      .is_primary = true},
+                     {.gaia_id = GaiaId("secondary"),
+                      .preview_data = &high_cross_device_data,
+                      .is_signed_in_on_other_profile = true}},
+                    State::kNoBlessedAccount);
+
+  // Daily rate limit: records once, suppresses calls within 23 hours, and
+  // records again after 24 hours.
+  std::vector<AccountPreviewHeuristicContext> rate_limit_accounts = {
+      {.gaia_id = primary_info.GetGaiaId(),
+       .preview_data = &high_cross_device_data,
+       .is_primary = true},
+      {.gaia_id = GaiaId("secondary"), .preview_data = &low_data},
+  };
+  const AccountPreviewSelectionResult selection =
+      ComputePreferredAccountForSignin(rate_limit_accounts);
+  const AccountSwitchingSelectionResult switching =
+      ComputeAccountSwitchingSelection(rate_limit_accounts);
+  {
+    pref_service()->ClearPref(prefs::kAccountPreviewDailyStateLastRecordedPref);
+    base::HistogramTester histogram_tester;
+    recorder.RecordDailyBlessedAccountState(rate_limit_accounts, selection,
+                                            switching);
+    histogram_tester.ExpectUniqueSample(
+        "Signin.BlessedAccount.DailyState.SignedIn", State::kBlessedAccount, 1);
+
+    task_environment_.FastForwardBy(base::Hours(22));
+    recorder.RecordDailyBlessedAccountState(rate_limit_accounts, selection,
+                                            switching);
+    histogram_tester.ExpectUniqueSample(
+        "Signin.BlessedAccount.DailyState.SignedIn", State::kBlessedAccount, 1);
+
+    task_environment_.FastForwardBy(base::Hours(2));
+    recorder.RecordDailyBlessedAccountState(rate_limit_accounts, selection,
+                                            switching);
+    histogram_tester.ExpectUniqueSample(
+        "Signin.BlessedAccount.DailyState.SignedIn", State::kBlessedAccount, 2);
+  }
+
+  // Primary account in persistent auth error.
+  identity_test_env()->SetInvalidRefreshTokenForPrimaryAccount();
+  record_and_expect({{.gaia_id = primary_info.GetGaiaId(),
+                      .preview_data = nullptr,
+                      .is_primary = true},
+                     {.gaia_id = GaiaId("secondary"),
+                      .preview_data = &high_cross_device_data}},
+                    State::kPrimaryAccountInAuthError);
+}
+
+TEST_F(AccountPreviewMetricsRecorderTest,
+       RecordDailyBlessedAccountState_SignedOut) {
+  using State = AccountPreviewMetricsRecorder::BlessedAccountDailyState;
+  AccountPreviewMetricsRecorder recorder(*pref_service(), *identity_manager(),
+                                         profile_metrics_service_);
+
+  AccountPreviewData low_data;
+  low_data.counts[syncer::PASSWORDS] = switches::kPasswordsQ1Threshold.Get();
+  AccountPreviewData high_data;
+  high_data.counts[syncer::PASSWORDS] = switches::kPasswordsQ3Threshold.Get();
+  high_data.devices.push_back(DevicePreview{});
+
+  // Empty contexts do not record or update the rate-limit timestamp.
+  {
+    base::HistogramTester histogram_tester;
+    recorder.RecordDailyBlessedAccountState(
+        {}, ComputePreferredAccountForSignin({}),
+        ComputeAccountSwitchingSelection({}));
+    EXPECT_THAT(histogram_tester.GetTotalCountsForPrefix(
+                    "Signin.BlessedAccount.DailyState."),
+                testing::IsEmpty());
+    EXPECT_TRUE(pref_service()
+                    ->GetTime(prefs::kAccountPreviewDailyStateLastRecordedPref)
+                    .is_null());
+  }
+
+  auto record_and_expect =
+      [&](std::vector<AccountPreviewHeuristicContext> accounts,
+          State expected_state) {
+        pref_service()->ClearPref(
+            prefs::kAccountPreviewDailyStateLastRecordedPref);
+        base::HistogramTester histogram_tester;
+        recorder.RecordDailyBlessedAccountState(
+            accounts, ComputePreferredAccountForSignin(accounts),
+            ComputeAccountSwitchingSelection(accounts));
+        EXPECT_THAT(
+            histogram_tester.GetTotalCountsForPrefix(
+                "Signin.BlessedAccount.DailyState."),
+            testing::UnorderedElementsAre(
+                testing::Pair("Signin.BlessedAccount.DailyState.SignedOut", 1),
+                testing::Pair("Signin.BlessedAccount.DailyState.SignedOut."
+                              "Profile1",
+                              1)));
+        histogram_tester.ExpectUniqueSample(
+            "Signin.BlessedAccount.DailyState.SignedOut", expected_state, 1);
+        histogram_tester.ExpectUniqueSample(
+            "Signin.BlessedAccount.DailyState.SignedOut.Profile1",
+            expected_state, 1);
+      };
+
+  // Single account.
+  record_and_expect({{.gaia_id = GaiaId("user0"), .preview_data = &low_data}},
+                    State::kSingleAccount);
+
+  // Default account is blessed.
+  record_and_expect({{.gaia_id = GaiaId("user0"), .preview_data = &high_data},
+                     {.gaia_id = GaiaId("user1"), .preview_data = &low_data}},
+                    State::kBlessedAccount);
+
+  // Non-default account is blessed (sync data score).
+  record_and_expect({{.gaia_id = GaiaId("user0"), .preview_data = &low_data},
+                     {.gaia_id = GaiaId("user1"), .preview_data = &high_data}},
+                    State::kOtherAccountWithBlessedAvailable);
+
+  // Non-default account is blessed (AGA external app primary).
+  record_and_expect({{.gaia_id = GaiaId("user0"), .preview_data = &high_data},
+                     {.gaia_id = GaiaId("user1"),
+                      .preview_data = &low_data,
+                      .is_external_app_primary = true}},
+                    State::kOtherAccountWithBlessedAvailable);
+
+  // No blessed account: managed default.
+  record_and_expect({{.gaia_id = GaiaId("user0"),
+                      .preview_data = &low_data,
+                      .is_managed = true},
+                     {.gaia_id = GaiaId("user1"), .preview_data = &high_data}},
+                    State::kNoBlessedAccount);
+
+  // Incomplete data: regular candidate missing preview data.
+  record_and_expect({{.gaia_id = GaiaId("user0"), .preview_data = &low_data},
+                     {.gaia_id = GaiaId("user1"), .preview_data = nullptr}},
+                    State::kIncompleteData);
+
+  // No blessed account: preferred account already signed in on another profile.
+  record_and_expect({{.gaia_id = GaiaId("user0"), .preview_data = &low_data},
+                     {.gaia_id = GaiaId("user1"),
+                      .preview_data = &high_data,
+                      .is_signed_in_on_other_profile = true}},
+                    State::kNoBlessedAccount);
 }
 
 }  // namespace signin

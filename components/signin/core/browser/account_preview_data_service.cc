@@ -37,6 +37,8 @@ void AccountPreviewDataService::RegisterProfilePrefs(
       base::Time());
   registry->RegisterTimePref(
       prefs::kAccountPreviewSwitchingHeuristicLastRecordedPref, base::Time());
+  registry->RegisterTimePref(prefs::kAccountPreviewDailyStateLastRecordedPref,
+                             base::Time());
 #if BUILDFLAG(IS_ANDROID)
   registry->RegisterDictionaryPref(prefs::kAccountPreviewExternalAppAccount);
 #endif

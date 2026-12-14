@@ -61,6 +61,11 @@ const char kAccountPreviewSelectionHeuristicScoresLastRecordedPref[] =
 const char kAccountPreviewSwitchingHeuristicLastRecordedPref[] =
     "signin.account_preview.switching_heuristic_last_recorded";
 
+// Time pref that tracks the last time daily blessed account state metrics were
+// recorded.
+const char kAccountPreviewDailyStateLastRecordedPref[] =
+    "signin.account_preview.daily_state_last_recorded";
+
 #if BUILDFLAG(IS_ANDROID)
 // Dictionary pref that contains the external app account GaiaId and timestamp.
 const char kAccountPreviewExternalAppAccount[] =

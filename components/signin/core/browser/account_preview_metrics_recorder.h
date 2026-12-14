@@ -40,6 +40,32 @@ class AccountPreviewMetricsRecorder {
     kSingleAccount,
   };
 
+  // Daily state of a profile relative to the account preview heuristics'
+  // recommended ("blessed") account.
+  // These values are persisted to logs. Entries should not be renumbered and
+  // numeric values should never be reused.
+  //
+  // LINT.IfChange(BlessedAccountDailyState)
+  enum class BlessedAccountDailyState {
+    kSingleAccount = 0,
+    kNoBlessedAccount = 1,
+    kBlessedAccount = 2,
+    kOtherAccountWithBlessedAvailable = 3,
+    // Recorded for SignedIn profiles only, when the switching heuristic would
+    // offer an account switching promo.
+    kOtherAccountWithSwitchingEligible = 4,
+    // Preview data is missing for a regular account of a multi-account
+    // profile (e.g. after a failed fetch), so the heuristics are unreliable.
+    kIncompleteData = 5,
+    // Recorded for SignedIn profiles only, when the primary account of a
+    // multi-account profile is in a persistent auth error and cannot be
+    // fetched.
+    kPrimaryAccountInAuthError = 6,
+
+    kMaxValue = kPrimaryAccountInAuthError,
+  };
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/signin/enums.xml:BlessedAccountDailyState)
+
   AccountPreviewMetricsRecorder(
       PrefService& pref_service,
       const IdentityManager& identity_manager,
@@ -64,6 +90,13 @@ class AccountPreviewMetricsRecorder {
   void RecordBlessedAccountStatus(
       BlessedAccountStatus status,
       signin_metrics::AccessPoint access_point) const;
+
+  // Records Signin.BlessedAccount.DailyState.{SignedIn,SignedOut} at most once
+  // per day when `contexts` is non-empty.
+  void RecordDailyBlessedAccountState(
+      base::span<const AccountPreviewHeuristicContext> contexts,
+      const AccountPreviewSelectionResult& selection_result,
+      const AccountSwitchingSelectionResult& switching_result);
 
  private:
   // Records Signin.SelectionHeuristicScore.IsPrimaryDifferentFromPreferred

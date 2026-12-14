@@ -10,6 +10,7 @@
 #include <string>
 #include <string_view>
 
+#include "base/check.h"
 #include "base/feature_list.h"
 #include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
@@ -100,6 +101,45 @@ std::string_view GetBlessedAccountStatusSuffix(
   NOTREACHED();
 }
 // LINT.ThenChange(//tools/metrics/histograms/metadata/signin/histograms.xml:BlessedAccountStatus)
+
+AccountPreviewMetricsRecorder::BlessedAccountDailyState
+ClassifyDailyBlessedAccountState(
+    base::span<const AccountPreviewHeuristicContext> contexts,
+    const CoreAccountInfo& primary_account,
+    const AccountPreviewSelectionResult& selection_result,
+    const AccountSwitchingSelectionResult& switching_result,
+    bool is_primary_in_auth_error) {
+  using State = AccountPreviewMetricsRecorder::BlessedAccountDailyState;
+  CHECK(!contexts.empty());
+  if (contexts.size() == 1) {
+    return State::kSingleAccount;
+  }
+  if (is_primary_in_auth_error) {
+    return State::kPrimaryAccountInAuthError;
+  }
+  if (std::ranges::any_of(contexts, [](const auto& context) {
+        return context.is_regular_account() && !context.preview_data;
+      })) {
+    return State::kIncompleteData;
+  }
+
+  const bool is_signed_in = !primary_account.IsEmpty();
+  if (is_signed_in && switching_result.selected_account.has_value()) {
+    return State::kOtherAccountWithSwitchingEligible;
+  }
+
+  if (!selection_result.selected_account.has_value() ||
+      selection_result.selection_reason ==
+          AccountPreviewSelectionReason::kNonRegularDefault) {
+    return State::kNoBlessedAccount;
+  }
+
+  const GaiaId& current_gaia_id =
+      is_signed_in ? primary_account.gaia : contexts[0].gaia_id;
+  return current_gaia_id == *selection_result.selected_account
+             ? State::kBlessedAccount
+             : State::kOtherAccountWithBlessedAvailable;
+}
 
 }  // namespace
 
@@ -319,6 +359,42 @@ void AccountPreviewMetricsRecorder::RecordBlessedAccountStatus(
       base::StrCat({"Signin.BlessedAccount.SigninStatus.",
                     GetBlessedAccountStatusSuffix(status)}),
       access_point);
+}
+
+void AccountPreviewMetricsRecorder::RecordDailyBlessedAccountState(
+    base::span<const AccountPreviewHeuristicContext> contexts,
+    const AccountPreviewSelectionResult& selection_result,
+    const AccountSwitchingSelectionResult& switching_result) {
+  if (contexts.empty()) {
+    return;
+  }
+
+  // Slightly under a day so a periodic (24h) refresh that completes a bit
+  // faster than the previous one still records.
+  static constexpr base::TimeDelta kDailyStateMinInterval = base::Hours(23);
+  base::Time last_recorded =
+      pref_service_->GetTime(prefs::kAccountPreviewDailyStateLastRecordedPref);
+  base::Time now = base::Time::Now();
+  if (!last_recorded.is_null() && now >= last_recorded &&
+      (now - last_recorded) < kDailyStateMinInterval) {
+    return;
+  }
+
+  const CoreAccountInfo primary_account =
+      identity_manager_->GetPrimaryAccountInfo(ConsentLevel::kSignin);
+  const bool is_primary_in_auth_error =
+      !primary_account.IsEmpty() &&
+      identity_manager_->HasAccountWithRefreshTokenInPersistentErrorState(
+          primary_account.account_id);
+  const std::string_view signin_state =
+      primary_account.IsEmpty() ? "SignedOut" : "SignedIn";
+  profile_metrics_service_->UmaHistogramEnumeration(
+      base::StrCat({"Signin.BlessedAccount.DailyState.", signin_state}),
+      ClassifyDailyBlessedAccountState(contexts, primary_account,
+                                       selection_result, switching_result,
+                                       is_primary_in_auth_error));
+
+  pref_service_->SetTime(prefs::kAccountPreviewDailyStateLastRecordedPref, now);
 }
 
 }  // namespace signin

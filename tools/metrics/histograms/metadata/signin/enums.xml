@@ -408,6 +408,21 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//ios/chrome/browser/authentication/age_mismatch_signout/coordinator/age_mismatch_signout_constants.h:AgeMismatchStaySignedOutButtonState) -->
 
+<!-- LINT.IfChange(BlessedAccountDailyState) -->
+
+<enum name="BlessedAccountDailyState">
+  <int value="0" label="Single account"/>
+  <int value="1" label="No blessed account"/>
+  <int value="2" label="On blessed account"/>
+  <int value="3" label="Other account with blessed available"/>
+  <int value="4"
+      label="Other account with switching promo eligible (SignedIn only)"/>
+  <int value="5" label="Incomplete preview data"/>
+  <int value="6" label="Primary account in auth error (SignedIn only)"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/signin/core/browser/account_preview_metrics_recorder.h:BlessedAccountDailyState) -->
+
 <enum name="BooleanBoundToTheSameKey">
   <int value="0" label="Bound to different keys"/>
   <int value="1" label="Bound to the same key"/>

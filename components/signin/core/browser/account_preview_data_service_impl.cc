@@ -1138,7 +1138,8 @@ AccountPreviewDataServiceImpl::GetHeuristicContexts() const {
   return contexts;
 }
 
-void AccountPreviewDataServiceImpl::ComputeAndStorePreferredAccount(
+AccountPreviewSelectionResult
+AccountPreviewDataServiceImpl::ComputeAndStorePreferredAccount(
     base::span<const AccountPreviewHeuristicContext> contexts) {
   AccountPreviewSelectionResult result =
       ComputePreferredAccountForSignin(contexts);
@@ -1146,9 +1147,11 @@ void AccountPreviewDataServiceImpl::ComputeAndStorePreferredAccount(
     WritePreferredAccountToPrefs(result.preference);
   }
   metrics_recorder_.RecordSelectionHeuristicResult(contexts, result);
+  return result;
 }
 
-void AccountPreviewDataServiceImpl::ComputeAndStoreSwitchingAccount(
+AccountSwitchingSelectionResult
+AccountPreviewDataServiceImpl::ComputeAndStoreSwitchingAccount(
     base::span<const AccountPreviewHeuristicContext> contexts) {
   AccountSwitchingSelectionResult result =
       ComputeAccountSwitchingSelection(contexts);
@@ -1157,6 +1160,7 @@ void AccountPreviewDataServiceImpl::ComputeAndStoreSwitchingAccount(
     WriteSwitchingAccountToPrefs(result.preference);
   }
   metrics_recorder_.RecordSwitchingHeuristicResult(result);
+  return result;
 }
 
 std::vector<CoreAccountInfo>
@@ -1220,8 +1224,12 @@ void AccountPreviewDataServiceImpl::OnAllFetchesCompleted(
   RecordAccountsUsedForLastFetch();
 
   std::vector<AccountPreviewHeuristicContext> contexts = GetHeuristicContexts();
-  ComputeAndStorePreferredAccount(contexts);
-  ComputeAndStoreSwitchingAccount(contexts);
+  AccountPreviewSelectionResult selection_result =
+      ComputeAndStorePreferredAccount(contexts);
+  AccountSwitchingSelectionResult switching_result =
+      ComputeAndStoreSwitchingAccount(contexts);
+  metrics_recorder_.RecordDailyBlessedAccountState(contexts, selection_result,
+                                                   switching_result);
 
   if (should_reset_periodic_timer) {
     ResetTimer();

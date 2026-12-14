@@ -1529,6 +1529,36 @@ prefs when the profile is loaded.  -->
   </summary>
 </histogram>
 
+<histogram name="Signin.BlessedAccount.DailyState.{SigninState}{ProfileIndex}"
+    enum="BlessedAccountDailyState" expires_after="2027-12-01">
+  <owner>pmeuleman@chromium.org</owner>
+  <owner>rsult@google.com</owner>
+  <owner>chrome-signin-team@google.com</owner>
+  <summary>
+    Records the daily state of a {SigninState} profile relative to the account
+    preview heuristics' recommended (&quot;blessed&quot;) account, at most once
+    per day when the heuristics run across all experiment groups.
+
+    For SignedIn profiles, compares the primary account against the selection
+    and switching heuristics (splitting non-blessed profiles by whether the
+    switching heuristic would offer a promo). For SignedOut profiles, compares
+    the default promo account against the selection heuristic. Managed, child,
+    and unknown-type defaults, and preferred accounts already signed in on
+    another profile are recorded as No blessed account. For multi-account
+    profiles, missing preview data for a regular account (e.g. after a failed
+    fetch) is recorded as Incomplete preview data, and a primary account in a
+    persistent auth error as Primary account in auth error. Not recorded for
+    profiles without any eligible account.
+
+    {ProfileIndex}
+  </summary>
+  <token key="SigninState">
+    <variant name="SignedIn" summary="signed-in"/>
+    <variant name="SignedOut" summary="signed-out"/>
+  </token>
+  <token key="ProfileIndex" variants="ProfileIndex"/>
+</histogram>
+
 <histogram
     name="Signin.BlessedAccount.SigninStatus.{BlessedAccountStatus}{ProfileIndex}"
     enum="SigninAccessPoint" expires_after="2027-12-01">

@@ -33,6 +33,8 @@ COMPONENT_EXPORT(SIGNIN_SWITCHES)
 extern const char kAccountPreviewSelectionHeuristicScoresLastRecordedPref[];
 COMPONENT_EXPORT(SIGNIN_SWITCHES)
 extern const char kAccountPreviewSwitchingHeuristicLastRecordedPref[];
+COMPONENT_EXPORT(SIGNIN_SWITCHES)
+extern const char kAccountPreviewDailyStateLastRecordedPref[];
 #if BUILDFLAG(IS_ANDROID)
 COMPONENT_EXPORT(SIGNIN_SWITCHES)
 extern const char kAccountPreviewExternalAppAccount[];

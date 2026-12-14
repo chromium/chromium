@@ -177,9 +177,9 @@ class AccountPreviewDataServiceImpl : public AccountPreviewDataService,
   void CreateAndStartRepeatingTimer();
   void ResetTimer();
   std::vector<AccountPreviewHeuristicContext> GetHeuristicContexts() const;
-  void ComputeAndStorePreferredAccount(
+  AccountPreviewSelectionResult ComputeAndStorePreferredAccount(
       base::span<const AccountPreviewHeuristicContext> contexts);
-  void ComputeAndStoreSwitchingAccount(
+  AccountSwitchingSelectionResult ComputeAndStoreSwitchingAccount(
       base::span<const AccountPreviewHeuristicContext> contexts);
 
   // Records blessed account status for a newly set primary account. Must run
