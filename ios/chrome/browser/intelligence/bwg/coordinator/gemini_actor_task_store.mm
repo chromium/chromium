@@ -47,15 +47,15 @@ ActuationWorklogItem* TaskEndItemForState(actor::ActorTaskState state) {
   }
 }
 
-// Returns whether `state` represents an actively running (neither paused nor
-// terminal) task.
+// Returns whether `state` represents an actively running task (not waiting on
+// the user, paused, or terminal).
 bool IsActuationActive(actor::ActorTaskState state) {
   switch (state) {
     case actor::ActorTaskState::kInit:
     case actor::ActorTaskState::kActing:
     case actor::ActorTaskState::kReflecting:
-    case actor::ActorTaskState::kWaitingOnUser:
       return true;
+    case actor::ActorTaskState::kWaitingOnUser:
     case actor::ActorTaskState::kPausedByActor:
     case actor::ActorTaskState::kPausedByUser:
     case actor::ActorTaskState::kCancelled:

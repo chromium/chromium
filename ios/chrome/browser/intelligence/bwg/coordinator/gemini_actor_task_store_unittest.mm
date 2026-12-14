@@ -446,13 +446,13 @@ TEST_F(GeminiActorTaskStoreTest, StateChangeIsPublished) {
               l10n_util::GetNSString(IDS_IOS_ACTOR_HEADER_TASK_DONE));
 }
 
-// Tests that `actuationActive` is true only while the task is neither paused
-// nor terminal.
+// Tests that `actuationActive` is true only while the task is actively running
+// (not waiting on the user, paused, or terminal).
 TEST_F(GeminiActorTaskStoreTest, ActuationActiveForTaskStates) {
   const std::pair<actor::ActorTaskState, bool> kExpectations[] = {
-      {kInit, true},          {kActing, true},         {kReflecting, true},
-      {kWaitingOnUser, true}, {kPausedByActor, false}, {kPausedByUser, false},
-      {kCancelled, false},    {kFinished, false},      {kFailed, false},
+      {kInit, true},           {kActing, true},         {kReflecting, true},
+      {kWaitingOnUser, false}, {kPausedByActor, false}, {kPausedByUser, false},
+      {kCancelled, false},     {kFinished, false},      {kFailed, false},
   };
   for (const auto& [state, expected_active] : kExpectations) {
     SCOPED_TRACE(static_cast<int>(state));
