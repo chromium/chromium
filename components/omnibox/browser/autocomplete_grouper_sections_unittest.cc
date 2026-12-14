@@ -1577,7 +1577,6 @@ TEST(AutocompleteGrouperSectionsTest, AndroidWebZpsSection) {
 // Tests the groups, limits, and rules for the Android NTP ZPS + Inspire Me.
 TEST(AutocompleteGrouperSectionsTest, AndroidNTPZpsSection_withInspireMe) {
   auto test = [](ACMatches matches, std::vector<int> expected_relevances) {
-
     PSections sections;
     omnibox::GroupConfigMap group_configs;
     sections.push_back(
@@ -2633,8 +2632,13 @@ TEST(AutocompleteGrouperSectionsTest,
 
     test(kSearchesOnly, matches,
          {
-             20,                 // Default match is URL
-             10, 9, 8, 7, 6, 5,  // top adaptive group.
+             20,  // Default match is URL
+             10,
+             9,
+             8,
+             7,
+             6,
+             5,  // top adaptive group.
          });
   }
   {

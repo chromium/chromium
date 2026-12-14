@@ -63,8 +63,9 @@ ACMatches Section::GroupMatches(PSections sections, ACMatches& matches) {
   for (const auto& match : matches) {
     DCHECK(match.suggestion_group_id.has_value());
     for (const auto& section : sections) {
-      if (section->Add(match))
+      if (section->Add(match)) {
         break;
+      }
     }
   }
 
