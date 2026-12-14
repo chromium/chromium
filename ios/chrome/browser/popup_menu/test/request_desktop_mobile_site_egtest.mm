@@ -342,7 +342,7 @@ std::unique_ptr<net::test_server::HttpResponse> HandleUserAgentRequest(
 
 // Tests that requesting desktop site button is not enabled on new tab pages.
 - (void)testRequestDesktopSiteNotEnabledOnNewTabPage {
-  if ([ChromeEarlGrey isOverflowMenuNTPRefactorEnabled]) {
+  if ([ChromeEarlGrey isChromeNextEnabled]) {
     EARL_GREY_TEST_SKIPPED(
         @"Request desktop site button is not visible on the NTP.")
   }

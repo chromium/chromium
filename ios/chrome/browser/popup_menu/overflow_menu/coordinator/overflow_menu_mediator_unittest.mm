@@ -70,7 +70,6 @@
 #import "ios/chrome/browser/policy/model/cloud/user_policy_constants.h"
 #import "ios/chrome/browser/policy/model/enterprise_policy_test_helper.h"
 #import "ios/chrome/browser/popup_menu/overflow_menu/coordinator/overflow_menu_orderer.h"
-#import "ios/chrome/browser/popup_menu/overflow_menu/public/features.h"
 #import "ios/chrome/browser/popup_menu/overflow_menu/public/overflow_menu_constants.h"
 #import "ios/chrome/browser/popup_menu/overflow_menu/ui/ui_swift.h"
 #import "ios/chrome/browser/popup_menu/public/popup_menu_constants.h"
@@ -1996,9 +1995,7 @@ TEST_F(OverflowMenuMediatorTest, TestReloadHandlerAfterDisconnectDoesNotCrash) {
 // `baseViewController` and command handlers read after `-dismissMenu`.
 TEST_F(OverflowMenuMediatorTest, TestDisconnectCleanup) {
   base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures(
-      /*enabled_features=*/{kChromeNextIa, kOverflowMenuNTPRefactor},
-      /*disabled_features=*/{});
+  scoped_feature_list.InitAndEnableFeature(kChromeNextIa);
 
   UIViewController* base_view_controller = [[UIViewController alloc] init];
   id mock_scene_handler = OCMProtocolMock(@protocol(SceneCommands));

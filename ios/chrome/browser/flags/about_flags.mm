@@ -122,7 +122,6 @@
 #import "ios/chrome/browser/omnibox/public/omnibox_ui_features.h"
 #import "ios/chrome/browser/policy/model/policy_util.h"
 #import "ios/chrome/browser/policy/model/reporting/features.h"
-#import "ios/chrome/browser/popup_menu/overflow_menu/public/features.h"
 #import "ios/chrome/browser/settings/password/public/password_manager_ui_features.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/public/features/system_flags.h"
@@ -2708,10 +2707,6 @@ constexpr auto kFeatureEntries = std::to_array<flags_ui::FeatureEntry>({
     {"infobar-banner-revamp", flag_descriptions::kInfobarBannerRevampName,
      flag_descriptions::kInfobarBannerRevampDescription, flags_ui::kOsIos,
      FEATURE_VALUE_TYPE(kInfobarBannerRevamp)},
-    {"overflow-menu-ntp-refactor",
-     flag_descriptions::kOverflowMenuNTPRefactorName,
-     flag_descriptions::kOverflowMenuNTPRefactorDescription, flags_ui::kOsIos,
-     FEATURE_VALUE_TYPE(kOverflowMenuNTPRefactor)},
     {"enable-discover-background-refresh",
      flag_descriptions::kEnableDiscoverBackgroundRefreshName,
      flag_descriptions::kEnableDiscoverBackgroundRefreshDescription,

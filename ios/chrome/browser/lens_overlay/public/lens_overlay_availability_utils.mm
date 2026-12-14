@@ -13,7 +13,6 @@
 #import "ios/chrome/browser/lens_overlay/public/lens_overlay_availability.h"
 #import "ios/chrome/browser/lens_overlay/public/lens_overlay_entrypoint.h"
 #import "ios/chrome/browser/ntp/model/new_tab_page_util.h"
-#import "ios/chrome/browser/popup_menu/overflow_menu/public/features.h"
 #import "ios/chrome/browser/search_engines/model/search_engines_util.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
@@ -72,8 +71,7 @@ bool IsLensOverlayEntrypointAvailable(LensOverlayEntrypoint entrypoint,
              !lens::IsLensMWebResult(visible_url);
     }
     case LensOverlayEntrypoint::kOverflowMenu: {
-      if (IsOverflowMenuNTPRefactorEnabled() &&
-          IsVisibleURLNewTabPage(web_state)) {
+      if (IsChromeNextIaEnabled() && IsVisibleURLNewTabPage(web_state)) {
         return false;
       }
       bool is_portrait =

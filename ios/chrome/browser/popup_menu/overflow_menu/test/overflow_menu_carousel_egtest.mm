@@ -236,9 +236,9 @@ void ResolvePassphraseErrorFromOverflowMenu() {
 }
 
 - (void)testOverflowMenuCustomizationIPH {
-  if ([ChromeEarlGrey isOverflowMenuNTPRefactorEnabled]) {
+  if ([ChromeEarlGrey isChromeNextEnabled]) {
     EARL_GREY_TEST_SKIPPED(
-        @"Customization IPH is disabled on NTP when OverflowMenuNTPRefactor is "
+        @"Customization IPH is disabled on NTP when Chrome Next IA is "
         @"enabled.");
   }
 

@@ -29,7 +29,6 @@
 #import "ios/chrome/browser/popup_menu/coordinator/popup_menu_help_coordinator.h"
 #import "ios/chrome/browser/popup_menu/overflow_menu/coordinator/overflow_menu_mediator.h"
 #import "ios/chrome/browser/popup_menu/overflow_menu/coordinator/overflow_menu_orderer.h"
-#import "ios/chrome/browser/popup_menu/overflow_menu/public/features.h"
 #import "ios/chrome/browser/popup_menu/overflow_menu/ui/overflow_menu_metrics.h"
 #import "ios/chrome/browser/popup_menu/overflow_menu/ui/ui_swift.h"
 #import "ios/chrome/browser/popup_menu/public/popup_menu_constants.h"
@@ -831,13 +830,13 @@ NSString* const kPreferredContentSizeKey = @"preferredContentSize";
 
   sheetPresentationController.prefersGrabberVisible = YES;
 
-  BOOL isNTPRefactorEnabled =
-      IsOverflowMenuNTPRefactorEnabled() &&
+  BOOL isChromeNextIaNTP =
+      IsChromeNextIaEnabled() &&
       IsVisibleURLNewTabPage(
           self.browser->GetWebStateList()->GetActiveWebState());
 
   NSArray<UISheetPresentationControllerDetent*>* regularDetents;
-  if (isNTPRefactorEnabled) {
+  if (isChromeNextIaNTP) {
     __weak UIViewController* weakMenu = menu;
     __weak __typeof(self) weakSelf = self;
     UISheetPresentationControllerDetent* customLargeDetent =

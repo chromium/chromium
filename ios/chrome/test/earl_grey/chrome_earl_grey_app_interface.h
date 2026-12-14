@@ -736,9 +736,6 @@ enum class TipsNotificationType;
 // Returns whether the glass toolbar is enabled.
 + (BOOL)isGlassToolbarEnabled;
 
-// Returns whether overflow menu refactoring on the NTP is enabled.
-+ (BOOL)isOverflowMenuNTPRefactorEnabled;
-
 // Returns whether the Pinned Tabs feature is enabled.
 + (BOOL)isPinnedTabsEnabled;
 

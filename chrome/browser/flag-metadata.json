@@ -7844,11 +7844,6 @@
     "expiry_milestone": 170
   },
   {
-    "name": "overflow-menu-ntp-refactor",
-    "owners": [ "gambard@google.com", "ericekey@google.com", "bling-meridian@google.com" ],
-    "expiry_milestone": 163
-  },
-  {
     "name": "overlay-scrollbars",
     "owners": [
       "zhzhliu@chromium.org",

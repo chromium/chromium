@@ -1859,10 +1859,6 @@ id<GREYAction> grey_longPressWithDuration(base::TimeDelta duration) {
          ![self isDuoFoldedLayout];
 }
 
-- (BOOL)isOverflowMenuNTPRefactorEnabled {
-  return [ChromeEarlGreyAppInterface isOverflowMenuNTPRefactorEnabled];
-}
-
 - (BOOL)isAimCobrowseWebSelectionSearchEnabled {
   return [ChromeEarlGreyAppInterface isAimCobrowseWebSelectionSearchEnabled];
 }

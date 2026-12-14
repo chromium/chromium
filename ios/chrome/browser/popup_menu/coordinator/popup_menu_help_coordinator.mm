@@ -23,7 +23,6 @@
 #import "ios/chrome/browser/default_browser/model/utils.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/ntp/model/new_tab_page_util.h"
-#import "ios/chrome/browser/popup_menu/overflow_menu/public/features.h"
 #import "ios/chrome/browser/popup_menu/overflow_menu/public/overflow_menu_action_provider.h"
 #import "ios/chrome/browser/popup_menu/overflow_menu/public/overflow_menu_constants.h"
 #import "ios/chrome/browser/popup_menu/overflow_menu/ui/ui_swift.h"
@@ -1001,7 +1000,7 @@ BubbleAlignment OverflowMenuBubbleAlignment(CGFloat anchor_x,
 // Customization IPH can be displayed. If this returns YES, the IPH MUST be
 // shown and dismissed.
 - (BOOL)canShowOverflowMenuCustomizationIPH {
-  if (IsOverflowMenuNTPRefactorEnabled()) {
+  if (IsChromeNextIaEnabled()) {
     // Edit button is not available on the NTP.
     if (IsVisibleURLNewTabPage(
             self.browser->GetWebStateList()->GetActiveWebState())) {

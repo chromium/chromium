@@ -74,7 +74,6 @@
 #import "ios/chrome/browser/policy/ui_bundled/user_policy_util.h"
 #import "ios/chrome/browser/popup_menu/overflow_menu/coordinator/overflow_menu_orderer.h"
 #import "ios/chrome/browser/popup_menu/overflow_menu/model/destination_usage_history.h"
-#import "ios/chrome/browser/popup_menu/overflow_menu/public/features.h"
 #import "ios/chrome/browser/popup_menu/overflow_menu/public/overflow_menu_constants.h"
 #import "ios/chrome/browser/popup_menu/overflow_menu/ui/overflow_menu_metrics.h"
 #import "ios/chrome/browser/popup_menu/overflow_menu/ui/ui_swift.h"
@@ -488,7 +487,7 @@ OverflowMenuFooter* CreateOverflowMenuManagedFooter(
 #pragma mark - Property getters/setters
 
 - (OverflowMenuAction*)editActionsAction {
-  if (IsOverflowMenuNTPRefactorEnabled() && [self isCurrentWebPageNTP]) {
+  if (IsChromeNextIaEnabled() && [self isCurrentWebPageNTP]) {
     // NTP does not support the edit actions button.
     return nil;
   }
@@ -1546,7 +1545,7 @@ OverflowMenuFooter* CreateOverflowMenuManagedFooter(
                                             handler:handlerWithMetrics];
 
   result.destination = static_cast<NSInteger>(destination);
-  if (!IsOverflowMenuNTPRefactorEnabled() || ![self isCurrentWebPageNTP]) {
+  if (!IsChromeNextIaEnabled() || ![self isCurrentWebPageNTP]) {
     NSMutableArray<OverflowMenuLongPressItem*>* longPressItems =
         [[NSMutableArray alloc] init];
 
@@ -1604,7 +1603,7 @@ OverflowMenuFooter* CreateOverflowMenuManagedFooter(
                                        handler:newHandler];
   action.actionType = static_cast<NSInteger>(actionType);
 
-  if (!IsOverflowMenuNTPRefactorEnabled() || ![self isCurrentWebPageNTP]) {
+  if (!IsChromeNextIaEnabled() || ![self isCurrentWebPageNTP]) {
     ActionRanking reorderableActions = [self basePageActions];
     // If this action is not reorderable, then don't add any longpress items.
     bool actionIsReorderable =
@@ -2159,7 +2158,7 @@ OverflowMenuFooter* CreateOverflowMenuManagedFooter(
     return NO;
   }
 
-  if (IsOverflowMenuNTPRefactorEnabled() && [self isCurrentWebPageNTP]) {
+  if (IsChromeNextIaEnabled() && [self isCurrentWebPageNTP]) {
     return NO;
   }
 
@@ -2291,7 +2290,7 @@ OverflowMenuFooter* CreateOverflowMenuManagedFooter(
     return NO;
   }
 
-  if (IsOverflowMenuNTPRefactorEnabled() && [self isCurrentWebPageNTP]) {
+  if (IsChromeNextIaEnabled() && [self isCurrentWebPageNTP]) {
     return NO;
   }
 
@@ -2649,7 +2648,7 @@ OverflowMenuFooter* CreateOverflowMenuManagedFooter(
 - (OverflowMenuAction*)actionForActionType:
     (overflow_menu::ActionType)actionType {
   OverflowMenuAction* action = [self baseActionForActionType:actionType];
-  if (IsOverflowMenuNTPRefactorEnabled()) {
+  if (IsChromeNextIaEnabled()) {
     if (action && !action.enabled && [self isCurrentWebPageNTP]) {
       // NTP does not support disabled actions.
       return nil;
