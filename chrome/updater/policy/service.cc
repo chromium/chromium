@@ -191,17 +191,16 @@ void PolicyService::DoFetchPolicies(policy::PolicyFetchReason reason,
     return;
   }
 
-  scoped_refptr<PolicyFetcher> fetcher = CreateOutOfProcessPolicyFetcher(
-      persisted_data_, external_constants_->IsMachineManaged(),
-      external_constants_->CecaConnectionTimeout());
-  fetcher->FetchPolicies(
-      reason,
-      base::BindOnce(&PolicyService::FetchPoliciesDone, this, fetcher,
-                     LoadPolicyStartEvent().WriteAsyncAndReturnEndEvent()));
+  CreateOutOfProcessPolicyFetcher(persisted_data_,
+                                  external_constants_->IsMachineManaged(),
+                                  external_constants_->CecaConnectionTimeout())
+      ->FetchPolicies(
+          reason,
+          base::BindOnce(&PolicyService::FetchPoliciesDone, this,
+                         LoadPolicyStartEvent().WriteAsyncAndReturnEndEvent()));
 }
 
 void PolicyService::FetchPoliciesDone(
-    scoped_refptr<PolicyFetcher> fetcher,
     LoadPolicyEndEvent event,
     int result,
     scoped_refptr<PolicyManagerInterface> dm_policy_manager) {

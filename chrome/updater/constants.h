@@ -663,6 +663,10 @@ inline constexpr base::TimeDelta kInitialDelay = base::Seconds(1);
 inline constexpr base::TimeDelta kServerKeepAliveTime = base::Seconds(10);
 
 inline constexpr base::TimeDelta kCecaConnectionTimeout = base::Seconds(30);
+// Caps the `FetchPolicies` RPC timeout independently of larger
+// launch/connection timeout overrides (e.g. on slow test bots), while staying
+// above CECA's 25s `DMClient` task timeout in production.
+inline constexpr base::TimeDelta kCecaRpcTimeout = base::Seconds(30);
 
 // The maximum number of server starts before the updater uninstalls itself
 // while waiting for the first app registration.

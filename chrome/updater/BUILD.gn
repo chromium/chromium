@@ -226,7 +226,6 @@ if (is_win || is_mac || is_linux) {
       "//chrome/enterprise_companion:constants_prod",
       "//chrome/enterprise_companion:installer_paths",
       "//chrome/enterprise_companion/device_management_storage",
-      "//chrome/enterprise_companion/mojom",
       "//chrome/enterprise_companion/telemetry_logger",
       "//chrome/enterprise_companion/telemetry_logger/proto",
       "//chrome/updater/mojom",
@@ -259,6 +258,8 @@ if (is_win || is_mac || is_linux) {
     public_deps = [
       ":base_app",
       ":external_constants",
+      "//chrome/enterprise_companion/mojom",
+      "//mojo/public/cpp/bindings",
     ]
 
     defines = []
@@ -950,6 +951,7 @@ if (is_win || is_mac || is_linux) {
       "persisted_data_unittest.cc",
       "policy/dm_policy_manager_unittest.cc",
       "policy/manager_unittest.cc",
+      "policy/policy_fetcher_unittest.cc",
       "policy/policy_manager_unittest.cc",
       "policy/service_unittest.cc",
       "prefs_unittest.cc",
@@ -996,10 +998,12 @@ if (is_win || is_mac || is_linux) {
       "//base",
       "//base/test:test_support",
       "//chrome/common:constants",
+      "//chrome/enterprise_companion:client",
       "//chrome/enterprise_companion:constants_test",
       "//chrome/enterprise_companion:installer_paths",
       "//chrome/enterprise_companion:version_header",
       "//chrome/enterprise_companion/device_management_storage",
+      "//chrome/enterprise_companion/mojom",
       "//chrome/enterprise_companion/telemetry_logger/proto",
       "//chrome/updater/mojom",
       "//chrome/updater/protos:omaha_proto",
@@ -1008,7 +1012,9 @@ if (is_win || is_mac || is_linux) {
       "//components/policy/proto",
       "//components/prefs:test_support",
       "//components/update_client",
+      "//mojo/public/cpp/bindings",
       "//mojo/public/cpp/platform",
+      "//mojo/public/cpp/system",
       "//net:test_support",
       "//testing/gmock",
       "//testing/gtest",
@@ -1119,7 +1125,6 @@ if (is_win || is_mac || is_linux) {
         "win/test:test_strings",
         "win/ui/resources",
         "//components/named_mojo_ipc_server",
-        "//mojo/public/cpp/system",
         "//ui/gfx/geometry",
       ]
 

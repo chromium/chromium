@@ -92,7 +92,8 @@ class ExternalConstants : public base::RefCountedThreadSafe<ExternalConstants> {
   // Overrides machine management state.
   virtual std::optional<bool> IsMachineManaged() const = 0;
 
-  // The maximum time allowed to establish a connection to CECA.
+  // The maximum time allowed to connect/launch CECA. Also caps the subsequent
+  // `FetchPolicies` RPC when smaller than `kCecaRpcTimeout`.
   virtual base::TimeDelta CecaConnectionTimeout() const = 0;
 
  protected:

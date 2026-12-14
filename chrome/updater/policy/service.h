@@ -33,8 +33,6 @@ enum class PolicyFetchReason;
 
 namespace updater {
 
-class PolicyFetcher;
-
 struct PolicyValue {
   std::string policy_value;
   std::string policy_source;
@@ -306,7 +304,6 @@ class PolicyService : public base::RefCountedThreadSafe<PolicyService> {
   // the policy managers within the policy service are reloaded/reset with the
   // provided DM policy manager.
   void FetchPoliciesDone(
-      scoped_refptr<PolicyFetcher> fetcher,
       LoadPolicyEndEvent event,
       int result,
       scoped_refptr<PolicyManagerInterface> dm_policy_manager);

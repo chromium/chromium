@@ -519,7 +519,7 @@ class IntegrationTest : public ::testing::Test {
       const GURL& event_logging_url,
       base::TimeDelta idle_timeout,
       base::TimeDelta server_keep_alive_time = base::Seconds(2),
-      base::TimeDelta ceca_connection_timeout = base::Seconds(10),
+      base::TimeDelta ceca_connection_timeout = TestTimeouts::action_timeout(),
       std::optional<EventLoggingPermissionProvider>
           event_logging_permission_provider = std::nullopt) {
     test_commands_->EnterTestMode(
@@ -4023,7 +4023,7 @@ class IntegrationTestUserInSystem : public IntegrationTest {
           test_server_->update_url(), test_server_->crash_upload_url(),
           /*app_logo_url=*/{},
           /*event_logging_url=*/{}, base::Minutes(5), base::Seconds(2),
-          base::Seconds(10),
+          TestTimeouts::action_timeout(),
           /*event_logging_permission_provider=*/std::nullopt);
     }
   }
@@ -7023,7 +7023,7 @@ TEST_F(EventLoggingIntegrationTest, SendsLogs) {
       test_update_server.update_url(), test_update_server.crash_upload_url(),
       /*app_logo_url=*/{}, test_event_logging_server.event_logging_url(),
       base::Minutes(5), /*server_keep_alive_time=*/base::Seconds(2),
-      /*ceca_connection_timeout=*/base::Seconds(10), provider());
+      /*ceca_connection_timeout=*/TestTimeouts::action_timeout(), provider());
 
   ExpectInstallEvent(test_update_server, kUpdaterAppId);
   ASSERT_NO_FATAL_FAILURE(ExpectInstallSequence(
@@ -7068,7 +7068,7 @@ TEST_F(EventLoggingIntegrationTest, SkipsLoggingWhenDisallowed) {
       test_update_server.update_url(), test_update_server.crash_upload_url(),
       /*app_logo_url=*/{}, test_event_logging_server.event_logging_url(),
       base::Minutes(5), /*server_keep_alive_time=*/base::Seconds(2),
-      /*ceca_connection_timeout=*/base::Seconds(10), provider());
+      /*ceca_connection_timeout=*/TestTimeouts::action_timeout(), provider());
 
   ExpectInstallEvent(test_update_server, kUpdaterAppId);
   ASSERT_NO_FATAL_FAILURE(ExpectInstallSequence(
