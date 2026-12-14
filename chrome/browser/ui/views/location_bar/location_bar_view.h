@@ -197,6 +197,7 @@ class LocationBarView
   OmniboxController* GetOmniboxController() override;
   bool ShouldCloseOmniboxPopup(ui::MouseEvent* event) override;
   ChipController* GetChipController() override;
+  bool IsPermissionPromptChipVisible() const override;
   PermissionDashboardController* GetPermissionDashboardController() override;
   void UpdateWithoutTabRestore() override;
   LocationBarModel* GetLocationBarModel() override;

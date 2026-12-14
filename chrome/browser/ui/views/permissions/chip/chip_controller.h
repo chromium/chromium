@@ -126,7 +126,7 @@ class ChipController : public permissions::PermissionRequestManager::Observer,
   // method is no-op if the confirmation chip is displayed.
   void ResetPermissionRequestChip();
 
-  bool IsPermissionPromptChipVisible() {
+  bool IsPermissionPromptChipVisible() const {
     return chip_ && chip_->GetVisible() && permission_prompt_model_;
   }
 

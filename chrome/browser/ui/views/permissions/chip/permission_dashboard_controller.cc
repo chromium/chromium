@@ -16,6 +16,7 @@
 #include "chrome/browser/ui/views/content_setting_bubble_contents.h"
 #include "chrome/browser/ui/views/page_info/page_info_bubble_specification.h"
 #include "chrome/browser/ui/views/page_info/page_info_bubble_view.h"
+#include "chrome/browser/ui/views/permissions/chip/chip_controller.h"
 #include "chrome/browser/ui/views/permissions/chip/permission_chip_interface.h"
 #include "chrome/browser/ui/views/permissions/chip/permission_chip_view.h"
 #include "chrome/browser/ui/views/permissions/chip/permission_dashboard_interface.h"
@@ -454,6 +455,11 @@ bool PermissionDashboardController::SuppressVerboseIndicator() {
   }
 
   return false;
+}
+
+bool PermissionDashboardController::IsPermissionPromptChipVisible() const {
+  return request_chip_controller_ &&
+         request_chip_controller_->IsPermissionPromptChipVisible();
 }
 
 void PermissionDashboardController::StartCollapseTimer() {

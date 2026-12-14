@@ -2,22 +2,31 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/ui/views/tabs/tab/tab_accessibility.h"
+#include "chrome/browser/ui/tabs/tab_accessibility.h"
 
+#include <algorithm>
+#include <iterator>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "base/byte_size.h"
+#include "base/notreached.h"
+#include "build/build_config.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/location_bar/location_bar.h"
+#include "chrome/browser/ui/location_bar/location_bar_override_data.h"
 #include "chrome/browser/ui/performance_controls/tab_resource_usage_tab_helper.h"
 #include "chrome/browser/ui/tabs/alert/tab_alert_controller.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/collaboration_messaging_tab_data.h"
 #include "chrome/browser/ui/tabs/tab_data.h"
 #include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
-#include "chrome/browser/ui/views/frame/browser_view.h"
-#include "chrome/browser/ui/views/frame/tab_strip_region_view.h"
-#include "chrome/browser/ui/views/permissions/chip/chip_controller.h"
-#include "chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.h"
 #include "chrome/browser/ui/window_metadata/window_metadata_controller.h"
+#include "chrome/common/pref_names.h"
 #include "chrome/grit/generated_resources.h"
+#include "components/prefs/pref_service.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tabs/public/split_tab_data.h"
@@ -25,6 +34,10 @@
 #include "components/tabs/public/tab_interface.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/text/bytes_formatting.h"
+
+#if BUILDFLAG(IS_CHROMEOS)
+#include "chrome/browser/ui/web_applications/app_browser_controller.h"
+#endif
 
 namespace {
 int GetAccessibleTabLabelFormatStringForSplit(split_tabs::SplitTabLayout layout,
@@ -49,6 +62,24 @@ int GetAccessibleTabLabelFormatStringForSplit(split_tabs::SplitTabLayout layout,
           NOTREACHED();
       }
   }
+}
+
+bool IsHoverCardMemoryUsageEnabled(const BrowserWindowInterface* bwi) {
+#if BUILDFLAG(IS_CHROMEOS)
+  if (web_app::GetSystemWebAppType(bwi).has_value()) {
+    return false;
+  }
+#endif
+  if (!g_browser_process) {
+    return false;
+  }
+  const PrefService* local_state = g_browser_process->local_state();
+  if (!local_state) {
+    return false;
+  }
+  const PrefService::Preference* pref =
+      local_state->FindPreference(prefs::kHoverCardMemoryUsageEnabled);
+  return pref && pref->GetValue()->is_bool() && pref->GetValue()->GetBool();
 }
 }  // namespace
 
@@ -85,23 +116,33 @@ bool ShouldUpdateAccessibleName(const TabData& old_data,
 std::u16string GetAccessibleTabLabel(const TabInterface* tab,
                                      bool is_for_tab,
                                      const TabData* tab_data) {
+  if (!tab) {
+    return std::u16string();
+  }
+
   const BrowserWindowInterface* bwi = tab->GetBrowserWindowInterface();
   if (!bwi) {
     return std::u16string();
   }
 
-  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(bwi);
   const TabStripModel* tab_strip_model = bwi->GetTabStripModel();
-
-  if (!tab_data) {
-    tab_data = &browser_view->tab_strip_view()->GetTabData(tab->GetHandle());
+  if (!tab_strip_model) {
+    return std::u16string();
   }
 
-  auto* controller = WindowMetadataController::From(bwi);
+  std::optional<TabData> computed_tab_data;
+  if (!tab_data) {
+    computed_tab_data =
+        TabData::FromTabInterface(const_cast<TabInterface*>(tab));
+    tab_data = &computed_tab_data.value();
+  }
 
+  const auto* controller = WindowMetadataController::From(bwi);
   std::u16string title =
-      is_for_tab ? controller->GetTitleForTab(tab->GetHandle())
-                 : controller->GetWindowTitleForTab(tab->GetHandle());
+      controller
+          ? (is_for_tab ? controller->GetTitleForTab(tab->GetHandle())
+                        : controller->GetWindowTitleForTab(tab->GetHandle()))
+          : tab_data->title;
 
   if (const std::optional<split_tabs::SplitTabId> split = tab->GetSplit()) {
     if (!tab_strip_model->ContainsSplit(split.value())) {
@@ -155,9 +196,9 @@ std::u16string GetAccessibleTabLabel(const TabInterface* tab,
   }
 
   // Tab has a pending permission request.
-  LocationBar* location_bar = browser_view->GetLocationBar();
-  if (location_bar && location_bar->GetChipController() &&
-      location_bar->GetChipController()->IsPermissionPromptChipVisible()) {
+  const LocationBar* location_bar =
+      location_bar::GetLocationBarForWebContents(tab->GetContents());
+  if (location_bar && location_bar->IsPermissionPromptChipVisible()) {
     return l10n_util::GetStringFUTF16(
         IDS_TAB_AX_LABEL_PERMISSION_REQUESTED_FORMAT, title);
   }
@@ -194,17 +235,8 @@ std::u16string GetAccessibleTabLabel(const TabInterface* tab,
     const bool is_high_memory_usage =
         tab_data->tab_resource_usage->is_high_memory_usage();
 
-    TabHoverCardController* const hover_card_controller =
-        browser_view->tab_strip_view()
-            ? browser_view->tab_strip_view()->GetHoverCardController()
-            : nullptr;
-
-    const bool hover_card_memory_usage_enabled =
-        hover_card_controller &&
-        hover_card_controller->hover_card_memory_usage_enabled();
-
     if (is_high_memory_usage ||
-        (is_for_tab && hover_card_memory_usage_enabled)) {
+        (is_for_tab && IsHoverCardMemoryUsageEnabled(bwi))) {
       const int message_id = is_high_memory_usage ? IDS_TAB_AX_HIGH_MEMORY_USAGE
                                                   : IDS_TAB_AX_MEMORY_USAGE;
       title = l10n_util::GetStringFUTF16(message_id, title,

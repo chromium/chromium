@@ -142,6 +142,10 @@ class LocationBar {
   // Controls the chip in the LocationBar.
   virtual ChipController* GetChipController() = 0;
 
+  // Returns true if a permission prompt chip is currently visible in this
+  // location bar.
+  virtual bool IsPermissionPromptChipVisible() const;
+
   // Controls the permission dashboard in the LocationBar.
   virtual PermissionDashboardController* GetPermissionDashboardController();
 

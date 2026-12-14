@@ -182,6 +182,11 @@ ChipController* ContextualTasksLocationBar::GetChipController() {
              : nullptr;
 }
 
+bool ContextualTasksLocationBar::IsPermissionPromptChipVisible() const {
+  return permission_dashboard_controller_ &&
+         permission_dashboard_controller_->IsPermissionPromptChipVisible();
+}
+
 PermissionDashboardController*
 ContextualTasksLocationBar::GetPermissionDashboardController() {
   return permission_dashboard_controller_.get();

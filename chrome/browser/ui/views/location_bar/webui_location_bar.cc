@@ -543,6 +543,11 @@ ChipController* WebUILocationBar::GetChipController() {
   return permission_dashboard_controller_->request_chip_controller();
 }
 
+bool WebUILocationBar::IsPermissionPromptChipVisible() const {
+  return permission_dashboard_controller_ &&
+         permission_dashboard_controller_->IsPermissionPromptChipVisible();
+}
+
 PermissionDashboardController*
 WebUILocationBar::GetPermissionDashboardController() {
   return permission_dashboard_controller_.get();

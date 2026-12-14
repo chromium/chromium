@@ -81,9 +81,6 @@
 #include "chrome/browser/ui/views/side_panel/side_panel.h"
 #include "chrome/browser/ui/views/side_panel/side_panel_coordinator.h"
 #include "chrome/browser/ui/views/tab_modal_confirm_dialog_views.h"
-#include "chrome/browser/ui/views/tabs/common/tab_view.h"
-#include "chrome/browser/ui/views/tabs/tab.h"
-#include "chrome/browser/ui/views/tabs/tab/tab_accessibility.h"
 #include "chrome/browser/ui/views/tabs/tab_strip.h"
 #include "chrome/browser/ui/views/toolbar/app_menu_control.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
@@ -1164,22 +1161,10 @@ IN_PROC_BROWSER_TEST_F(BrowserViewIsolatedTest,
 #endif  // !BUILDFLAG(IS_MAC)
 
 IN_PROC_BROWSER_TEST_F(BrowserViewTest, WindowTitleOmitsLowMemoryUsage) {
-  scoped_refptr<TabResourceUsage> tab_resource_usage =
-      base::MakeRefCounted<TabResourceUsage>();
-  tab_resource_usage->SetMemoryUsage(base::ByteSize(100));
-
-  tabs::TabData memory_usage;
-  memory_usage.tab_resource_usage = tab_resource_usage;
-
-  views::View* anchor_view = browser_view()->tab_strip_view()->GetTabAnchorView(
-      browser()->GetTabStripModel()->GetTabAtIndex(0)->GetHandle());
-  if (TabView* tab_view = views::AsViewClass<TabView>(anchor_view)) {
-    tab_view->SetDataForTesting(std::move(memory_usage));
-  } else {
-    Tab* tab = views::AsViewClass<Tab>(anchor_view);
-    ASSERT_TRUE(tab);
-    tab->SetDataForTesting(std::move(memory_usage));
-  }
+  auto* helper = TabResourceUsageTabHelper::From(
+      browser()->GetTabStripModel()->GetTabAtIndex(0));
+  ASSERT_TRUE(helper);
+  helper->SetMemoryUsage(base::ByteSize(100));
 
   // Expect that low memory usage isn't in the accessible window title.
   EXPECT_FALSE(browser_view()->GetAccessibleWindowTitle().contains(
@@ -1187,7 +1172,7 @@ IN_PROC_BROWSER_TEST_F(BrowserViewTest, WindowTitleOmitsLowMemoryUsage) {
 
   base::ByteSize memory_used =
       TabResourceUsage::kHighMemoryUsageThreshold + base::ByteSize(1);
-  tab_resource_usage->SetMemoryUsage(memory_used);
+  helper->SetMemoryUsage(memory_used);
 
   // Expect that high memory usage is in the accessible window title.
   EXPECT_TRUE(browser_view()->GetAccessibleWindowTitle().contains(

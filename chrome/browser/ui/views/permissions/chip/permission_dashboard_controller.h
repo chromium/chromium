@@ -67,6 +67,8 @@ class PermissionDashboardController : public PermissionChipInterface::Observer {
   // running. Return `false` otherwise.
   bool SuppressVerboseIndicator();
 
+  bool IsPermissionPromptChipVisible() const;
+
   base::OneShotTimer& get_collapse_timer_for_testing() {
     return collapse_timer_;
   }

@@ -26,13 +26,19 @@
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
 #include "chrome/browser/ui/exclusive_access/fullscreen_controller.h"
+#include "chrome/browser/ui/location_bar/location_bar.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
 #include "chrome/browser/ui/side_panel/side_panel_registry.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
+#include "chrome/browser/ui/tabs/tab_accessibility.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
+#include "chrome/browser/ui/tabs/tab_group_data.h"
+#include "chrome/browser/ui/tabs/tab_group_model.h"
+#include "chrome/browser/ui/tabs/tab_group_strings.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/webui/cr_components/searchbox/searchbox_handler.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_web_contents_helper.h"
 #include "chrome/browser/ui/webui/searchbox/realbox_handler.h"
@@ -45,12 +51,18 @@
 #include "chrome/browser/ui/webui_browser/webui_browser_window.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/webui_url_constants.h"
+#include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_node.h"
 #include "components/enterprise/isolated_mode/scoped_isolated_mode_override_for_testing.h"
 #include "components/surface_embed/common/features.h"
+#include "components/tab_groups/tab_group_color.h"
+#include "components/tab_groups/tab_group_id.h"
+#include "components/tab_groups/tab_group_visual_data.h"
+#include "components/tabs/public/tab_group.h"
+#include "components/tabs/public/tab_interface.h"
 #include "components/viz/common/frame_sinks/copy_output_result.h"
 #include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/render_widget_host_view.h"
@@ -64,6 +76,7 @@
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/base_window.h"
+#include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
@@ -764,4 +777,62 @@ IN_PROC_BROWSER_TEST_F(WebUIBrowserTest,
   // Closing the window while a side panel is active and another is cached must
   // tear down side panel views before the Widget/FocusManager is destroyed.
   CloseBrowserSynchronously(second_browser);
+}
+
+IN_PROC_BROWSER_TEST_F(WebUIBrowserTest, TabAndGroupAccessibility) {
+  ASSERT_EQ(nullptr, BrowserView::GetBrowserViewForBrowser(browser()));
+  auto* window = WebUIBrowserWindow::FromBrowser(browser());
+  ASSERT_TRUE(window);
+  ASSERT_TRUE(window->GetLocationBar());
+  EXPECT_FALSE(window->GetLocationBar()->IsPermissionPromptChipVisible());
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_https_test_server().GetURL("/title2.html")));
+  chrome::AddTabAt(browser(), GURL("about:blank"), -1, /*foreground=*/false);
+
+  TabStripModel* tab_strip_model = browser()->GetTabStripModel();
+  // Wait for both tabs to finish embedding so in-flight GetGuestIdForTabId
+  // calls cannot race with test teardown.
+  auto wait_for_tab_embedded = [](content::WebContents* tab_contents) {
+    ASSERT_TRUE(tab_contents);
+    ASSERT_TRUE(content::WaitForLoadStop(tab_contents));
+    ASSERT_TRUE(base::test::RunUntil([tab_contents]() {
+      return tab_contents->GetOuterWebContents() != nullptr ||
+             tab_contents->GetSurfaceEmbedConnector() != nullptr;
+    }));
+  };
+  ASSERT_NO_FATAL_FAILURE(
+      wait_for_tab_embedded(tab_strip_model->GetWebContentsAt(0)));
+  ASSERT_NO_FATAL_FAILURE(
+      wait_for_tab_embedded(tab_strip_model->GetWebContentsAt(1)));
+  tabs::TabInterface* tab0 = tab_strip_model->GetTabAtIndex(0);
+  ASSERT_TRUE(tab0);
+
+  std::u16string base_label =
+      tabs::GetAccessibleTabLabel(tab0, /*is_for_tab=*/true);
+  EXPECT_EQ(u"Title Of Awesomeness", base_label);
+  EXPECT_EQ(u"Title Of Awesomeness",
+            tabs::GetAccessibleTabLabel(tab0, /*is_for_tab=*/false));
+
+  tab_groups::TabGroupId group_id = tab_strip_model->AddToNewGroup({0, 1});
+  TabGroup* group = tab_strip_model->group_model()->GetTabGroup(group_id);
+  ASSERT_TRUE(group);
+  group->SetVisualData(tab_groups::TabGroupVisualData(
+      u"Reading", tab_groups::TabGroupColorId::kBlue));
+
+  EXPECT_EQ(l10n_util::GetStringFUTF16(IDS_TAB_AX_LABEL_NAMED_GROUP_FORMAT,
+                                       base_label, u"Reading"),
+            tabs::GetAccessibleTabLabel(tab0, /*is_for_tab=*/true));
+  EXPECT_NE(std::u16string::npos, tab_groups::GetGroupContentString(group).find(
+                                      u"Title Of Awesomeness"));
+
+  tabs::TabGroupDataObserver group_observer(group);
+  const tabs::TabGroupData& group_data = group_observer.tab_group_data();
+  EXPECT_NE(
+      std::u16string::npos,
+      tab_groups::GetHoverCardAccessibilityText(group_data).find(u"Reading"));
+  EXPECT_FALSE(
+      tab_groups::GetFocusedGroupAccessibilityText(group_data).empty());
+  EXPECT_FALSE(
+      tab_groups::GetEphemeralGroupAccessibilityText(group_data).empty());
 }

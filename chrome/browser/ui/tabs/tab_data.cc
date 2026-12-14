@@ -74,27 +74,31 @@ TabData TabData::FromTabInterface(tabs::TabInterface* tab_interface) {
       tabs::TabAlertController::From(tab_interface);
 
   TabData tab_data;
-  tab_data.title = tab_ui_helper->GetTitle();
-  tab_data.should_render_loading_title =
-      tab_ui_helper->ShouldRenderLoadingTitle();
-  tab_data.should_themify_favicon = tab_ui_helper->ShouldThemifyFavicon();
-  tab_data.should_display_favicon =
-      tab_interface->IsPinned() || tab_ui_helper->ShouldDisplayFavicon();
-  tab_data.is_monochrome_favicon = tab_ui_helper->IsMonochromeFavicon();
-  tab_data.favicon = tab_ui_helper->GetFavicon();
-  tab_data.should_hide_throbber = tab_ui_helper->ShouldHideThrobber();
-  tab_data.is_crashed = tab_ui_helper->IsCrashed();
-  tab_data.should_display_url = tab_ui_helper->ShouldDisplayURL();
-  tab_data.visible_url = tab_ui_helper->GetVisibleURL();
-  tab_data.needs_attention = tab_ui_helper->needs_attention();
-  tab_data.should_show_discard_status =
-      tab_ui_helper->ShouldShowDiscardStatus();
-  tab_data.discarded_memory_savings =
-      tab_ui_helper->GetDiscardedMemorySavings();
-  tab_data.network_state = tab_ui_helper->GetTabNetworkState();
-  tab_data.is_tab_discarded = tab_ui_helper->IsDiscarded();
-  tab_data.last_committed_url = tab_ui_helper->GetLastCommittedURL();
-  tab_data.alert_state = tab_alert_controller->GetAlertToShow();
+  if (tab_ui_helper) {
+    tab_data.title = tab_ui_helper->GetTitle();
+    tab_data.should_render_loading_title =
+        tab_ui_helper->ShouldRenderLoadingTitle();
+    tab_data.should_themify_favicon = tab_ui_helper->ShouldThemifyFavicon();
+    tab_data.should_display_favicon =
+        tab_interface->IsPinned() || tab_ui_helper->ShouldDisplayFavicon();
+    tab_data.is_monochrome_favicon = tab_ui_helper->IsMonochromeFavicon();
+    tab_data.favicon = tab_ui_helper->GetFavicon();
+    tab_data.should_hide_throbber = tab_ui_helper->ShouldHideThrobber();
+    tab_data.is_crashed = tab_ui_helper->IsCrashed();
+    tab_data.should_display_url = tab_ui_helper->ShouldDisplayURL();
+    tab_data.visible_url = tab_ui_helper->GetVisibleURL();
+    tab_data.needs_attention = tab_ui_helper->needs_attention();
+    tab_data.should_show_discard_status =
+        tab_ui_helper->ShouldShowDiscardStatus();
+    tab_data.discarded_memory_savings =
+        tab_ui_helper->GetDiscardedMemorySavings();
+    tab_data.network_state = tab_ui_helper->GetTabNetworkState();
+    tab_data.is_tab_discarded = tab_ui_helper->IsDiscarded();
+    tab_data.last_committed_url = tab_ui_helper->GetLastCommittedURL();
+  }
+  if (tab_alert_controller) {
+    tab_data.alert_state = tab_alert_controller->GetAlertToShow();
+  }
   tab_data.agent_activity_state = ComputeAgentActivityState(tab_interface);
   tab_data.pinned = tab_interface->IsPinned();
   tab_data.blocked = tab_interface->IsBlocked();
@@ -106,7 +110,10 @@ TabData TabData::FromTabInterface(tabs::TabInterface* tab_interface) {
 
   TabResourceUsageTabHelper* const tab_resource_usage_tab_helper =
       TabResourceUsageTabHelper::From(tab_interface);
-  tab_data.tab_resource_usage = tab_resource_usage_tab_helper->resource_usage();
+  if (tab_resource_usage_tab_helper) {
+    tab_data.tab_resource_usage =
+        tab_resource_usage_tab_helper->resource_usage();
+  }
 
   tab_groups::CollaborationMessagingTabData* collaboration_messaging =
       tab_groups::CollaborationMessagingTabData::From(tab_interface);

@@ -1147,6 +1147,11 @@ ChipController* LocationBarView::GetChipController() {
   return permission_dashboard_controller_->request_chip_controller();
 }
 
+bool LocationBarView::IsPermissionPromptChipVisible() const {
+  return permission_dashboard_controller_ &&
+         permission_dashboard_controller_->IsPermissionPromptChipVisible();
+}
+
 PermissionDashboardController*
 LocationBarView::GetPermissionDashboardController() {
   return permission_dashboard_controller_.get();

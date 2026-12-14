@@ -89,6 +89,7 @@ class ContextualTasksLocationBar : public LocationBarStub,
   std::optional<bubble_anchor_util::AnchorConfiguration> GetChipAnchor()
       override;
   ChipController* GetChipController() override;
+  bool IsPermissionPromptChipVisible() const override;
   PermissionDashboardController* GetPermissionDashboardController() override;
   void AnnounceAlert(const std::u16string& announcement) override;
   bool ShouldAnnounceAddressBarHint() const override;

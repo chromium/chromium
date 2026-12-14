@@ -16,6 +16,10 @@ OmniboxPopupPresenterDelegate* LocationBar::GetPresenterDelegate() {
   return nullptr;
 }
 
+bool LocationBar::IsPermissionPromptChipVisible() const {
+  return false;
+}
+
 PermissionDashboardController* LocationBar::GetPermissionDashboardController() {
   return nullptr;
 }
