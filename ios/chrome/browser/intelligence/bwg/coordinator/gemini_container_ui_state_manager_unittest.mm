@@ -897,15 +897,6 @@ TEST_F(GeminiContainerUIStateManagerTest,
   [state_manager_ handleNewChat];
   EXPECT_FALSE(state_manager_.zeroStateSuggestionChipsSuppressed);
 
-  // `AtMemorySearch` also suppresses chips until `handleNewChat` or a
-  // non-suppressing entry point update.
-  [state_manager_ updateSuggestionChipsSuppressionForEntryPoint:
-                      gemini::EntryPoint::AtMemorySearch];
-  EXPECT_TRUE(state_manager_.zeroStateSuggestionChipsSuppressed);
-  [state_manager_ updateSuggestionChipsSuppressionForEntryPoint:
-                      gemini::EntryPoint::OverflowMenu];
-  EXPECT_FALSE(state_manager_.zeroStateSuggestionChipsSuppressed);
-
   // Dismissing the personalization notice does not clear entry-point
   // suppression.
   [state_manager_ updateSuggestionChipsSuppressionForEntryPoint:

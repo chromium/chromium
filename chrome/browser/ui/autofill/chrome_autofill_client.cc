@@ -2016,12 +2016,6 @@ void ChromeAutofillClient::OpenGmailForOtps() {
       /*navigation_handle_callback=*/{});
 }
 
-bool ChromeAutofillClient::IsGlicEnabled() const {
-  return glic::GlicEnabling::IsEnabledForProfile(GetProfile()) &&
-         glic::GetGlicProviderSpec(GetProfile())
-             .SupportsFeature(glic::GlicFeature::kAutofill);
-}
-
 bool ChromeAutofillClient::IsGlicConsented() const {
   return glic::GlicEnabling::HasConsentedForProfile(GetProfile()) &&
          glic::GetGlicProviderSpec(GetProfile())

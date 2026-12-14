@@ -293,7 +293,6 @@ source_set("unit_tests") {
     "//components/actor/core",
     "//components/autofill/core/browser",
     "//components/autofill/core/browser/integrators/actor:actor_form_filling_types",
-    "//components/autofill/core/common",
     "//components/feature_engagement/public",
     "//components/feature_engagement/test:test_support",
     "//components/password_manager/core/browser/actor_login:common",

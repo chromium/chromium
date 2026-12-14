@@ -1119,7 +1119,7 @@ chromium-metrics-reviews@google.com.
   <int value="11" label="External App Store Event"/>
   <int value="12" label="Toolbar"/>
   <int value="13" label="App Switcher AI Summarization"/>
-  <int value="14" label="AtMemory Search Unsupported Query"/>
+  <int value="14" label="AtMemory Search Unsupported Query (Deprecated)"/>
   <int value="15" label="Contextual Cue Chip"/>
   <int value="16" label="Contextual Cue Infobar"/>
   <int value="17" label="Contextual Cue Edit Prompt"/>

@@ -547,10 +547,6 @@ OtpPhishGuardDelegate* AutofillClient::GetOtpPhishGuardDelegate() {
 
 void AutofillClient::OpenGmailForOtps() {}
 
-bool AutofillClient::IsGlicEnabled() const {
-  return false;
-}
-
 bool AutofillClient::IsGlicConsented() const {
   return false;
 }

@@ -59,9 +59,6 @@
 #import "ios/chrome/browser/infobars/model/infobar_manager_impl.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_control_state.h"
-#import "ios/chrome/browser/intelligence/bwg/model/fake_gemini_service.h"
-#import "ios/chrome/browser/intelligence/bwg/model/gemini_service_factory.h"
-#import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/intelligence/proto_wrappers/page_context_extractor_java_script_feature.h"
 #import "ios/chrome/browser/personal_context/model/ios_personal_context_eligibility_service_factory.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
@@ -159,9 +156,6 @@ class ChromeAutofillClientIOSTest : public PlatformTest {
         IOSChromeAffiliationServiceFactory::GetInstance(),
         base::BindOnce(
             &std::make_unique<affiliations::FakeAffiliationService>));
-    builder.AddTestingFactory(
-        GeminiServiceFactory::GetInstance(),
-        base::BindOnce(&std::make_unique<FakeGeminiService>));
     builder.AddTestingFactory(
         IOSPersonalContextEligibilityServiceFactory::GetInstance(),
         base::BindOnce([](ProfileIOS&) {
@@ -785,20 +779,6 @@ TEST_F(ChromeAutofillClientIOSTest, UpdateSuggestionsKeepsFormAndFieldId) {
   EXPECT_EQ(SuggestionType::kAddressEntry, suggestions[0].type);
   EXPECT_EQ(form_id, suggestions[0].metadata.form_id);
   EXPECT_EQ(field_id, suggestions[0].metadata.field_id);
-}
-
-// Test that `IsGlicEnabled` reflects Gemini eligibility for the profile.
-TEST_F(ChromeAutofillClientIOSTest, IsGlicEnabled) {
-  base::test::ScopedFeatureList feature_list(kPageActionMenu);
-  FakeGeminiService* fake_gemini_service = static_cast<FakeGeminiService*>(
-      GeminiServiceFactory::GetForProfile(profile()));
-  ASSERT_TRUE(fake_gemini_service);
-
-  fake_gemini_service->SetIsEligible(false);
-  EXPECT_FALSE(client().IsGlicEnabled());
-
-  fake_gemini_service->SetIsEligible(true);
-  EXPECT_TRUE(client().IsGlicEnabled());
 }
 
 // Tests that `GetAiPageContent` extracts page content in default mode when

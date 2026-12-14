@@ -698,9 +698,6 @@ class AutofillClient {
   // Opens Gmail for the OTP retrieval flow.
   virtual void OpenGmailForOtps();
 
-  // Returns true if the Glic sidebar is enabled and can be opened.
-  virtual bool IsGlicEnabled() const;
-
   // Returns true if the user has completed onboarding / opted in to Gemini in
   // Chrome (Glic).
   virtual bool IsGlicConsented() const;

@@ -798,17 +798,6 @@ class ChromeAutofillClientGeminiEnterpriseTest
       glic::GlicProvider::kGeminiEnterprise};
 };
 
-// Autofill doesn't report Gemini Enterprise as Glic enabled.
-TEST_F(ChromeAutofillClientGeminiEnterpriseTest, GlicEntryPointsDisabled) {
-  glic::MockGlicKeyedService* mock_glic_service = SetUpMockGlicKeyedService();
-  ASSERT_TRUE(mock_glic_service);
-  ASSERT_TRUE(glic::GlicEnabling::IsEnabledForProfile(profile()));
-  ASSERT_EQ(glic::GetGlicProviderSpec(profile()).GetSettingsSectionId(),
-            glic::kGeminiEnterpriseSettingsSectionId);
-
-  EXPECT_FALSE(client()->IsGlicEnabled());
-}
-
 // Gemini Enterprise consent isn't reported to Autofill as Gemini in Chrome
 // consent.
 TEST_F(ChromeAutofillClientGeminiEnterpriseTest, GlicConsentNotReported) {

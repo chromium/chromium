@@ -42,8 +42,7 @@ enum class EntryPoint {
   Toolbar = 12,
   // Gemini was opened via App Switcher AI Summarization entry point.
   AppSwitcherAISummarization = 13,
-  // Gemini was opened from an unsupported query in AtMemory search.
-  AtMemorySearch = 14,
+  // AtMemorySearch = 14, // Deprecated, no longer used.
   // Gemini was opened from the contextual cue chip in the omnibox.
   ContextualCueChip = 15,
   // Gemini was opened from the contextual cue infobar banner.

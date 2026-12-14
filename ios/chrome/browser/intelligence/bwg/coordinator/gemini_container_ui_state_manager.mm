@@ -97,22 +97,21 @@ GeminiContainerUIState::WorklogDisplayMode() const {
   // Whether the personalization notice is currently shown, suppressing
   // zero-state suggestion chips until dismissed.
   BOOL _personalizationNoticeVisible;
-  // Entry points such as `AppSwitcherAISummarization` and `AtMemorySearch`
-  // require suppressing zero-state suggestion chips on invocation while
-  // restoring them once the user starts a new chat. Cached here until
-  // `handleNewChat`, a new invocation, or `reset` so intermediate refetches
-  // (e.g. when a loading page's context becomes eligible, when the
-  // personalization notice is dismissed, or on tab/attachment changes) keep
-  // chips suppressed, while tapping New Chat can clear suppression without
-  // mutating the session's initial entry point.
+  // Entry points such as `AppSwitcherAISummarization` require suppressing
+  // zero-state suggestion chips on invocation while restoring them once the
+  // user starts a new chat. Cached here until `handleNewChat`, a new
+  // invocation, or `reset` so intermediate refetches (e.g. when a loading
+  // page's context becomes eligible, when the personalization notice is
+  // dismissed, or on tab/attachment changes) keep chips suppressed, while
+  // tapping New Chat can clear suppression without mutating the session's
+  // initial entry point.
   BOOL _entryPointSuppressesSuggestionChips;
 }
 
 + (BOOL)shouldSuppressSuggestionChipsForEntryPoint:
     (gemini::EntryPoint)entryPoint {
-  return entryPoint == gemini::EntryPoint::AtMemorySearch ||
-         (entryPoint == gemini::EntryPoint::AppSwitcherAISummarization &&
-          IsAppSwitcherAISummarizationEnabled());
+  return entryPoint == gemini::EntryPoint::AppSwitcherAISummarization &&
+         IsAppSwitcherAISummarizationEnabled();
 }
 
 - (instancetype)init {

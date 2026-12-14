@@ -17,8 +17,6 @@
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/metrics/user_action_tester.h"
 #import "base/test/scoped_feature_list.h"
-#import "components/autofill/core/common/autofill_debug_features.h"
-#import "components/autofill/core/common/autofill_features.h"
 #import "components/feature_engagement/public/event_constants.h"
 #import "components/feature_engagement/public/feature_constants.h"
 #import "components/feature_engagement/test/mock_tracker.h"
@@ -553,27 +551,6 @@ TEST_F(GeminiContainerMediatorTest, TestCreateConfigurationWithPageContext) {
             config.pageContext.geminiPageContextAttachmentState);
 }
 
-// Tests that suggestion chips are hidden when creating configuration for
-// AtMemorySearch.
-TEST_F(GeminiContainerMediatorTest, TestCreateConfigurationForAtMemorySearch) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      /*enabled_features=*/{autofill::features::kAutofillAtMemory,
-                            autofill::features::debug::
-                                kAtMemorySkipEnablementChecks},
-      /*disabled_features=*/{});
-
-  AppendActiveWebState();
-
-  GeminiStartupState* at_memory_startup_state = [[GeminiStartupState alloc]
-      initWithEntryPoint:gemini::EntryPoint::AtMemorySearch];
-
-  GeminiConfiguration* config = [mediator_
-      createGeminiConfigurationForActiveWebState:at_memory_startup_state
-                                     pageContext:nil];
-  EXPECT_FALSE(config.shouldShowSuggestionChips);
-}
-
 // Tests that kIPHiOSGeminiLiveIPHFeature and kIPHiOSGeminiLiveNewBadgeFeature
 // are successfully triggered when creating configuration and dismissed when
 // disconnect is called.
@@ -715,25 +692,6 @@ TEST_F(GeminiContainerMediatorTest,
 
   EXPECT_FALSE([mediator_ shouldShowSuggestionChipsForEntryPoint:
                               gemini::EntryPoint::AppSwitcherAISummarization]);
-  EXPECT_TRUE([mediator_
-      shouldShowSuggestionChipsForEntryPoint:gemini::EntryPoint::OverflowMenu]);
-}
-
-// Tests that shouldShowSuggestionChipsForEntryPoint returns false for
-// AtMemorySearch.
-TEST_F(GeminiContainerMediatorTest,
-       TestShouldShowSuggestionChipsForEntryPointAtMemorySearch) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      /*enabled_features=*/{autofill::features::kAutofillAtMemory,
-                            autofill::features::debug::
-                                kAtMemorySkipEnablementChecks},
-      /*disabled_features=*/{});
-
-  AppendActiveWebState();
-
-  EXPECT_FALSE([mediator_ shouldShowSuggestionChipsForEntryPoint:
-                              gemini::EntryPoint::AtMemorySearch]);
   EXPECT_TRUE([mediator_
       shouldShowSuggestionChipsForEntryPoint:gemini::EntryPoint::OverflowMenu]);
 }
