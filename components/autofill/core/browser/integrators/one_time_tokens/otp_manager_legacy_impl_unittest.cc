@@ -92,7 +92,7 @@ class OtpManagerLegacyImplTest
     test_api(*form_structure).SetFieldTypes(GetServerTypes(form_description));
     test_api(*form_structure).AssignSections();
     test_api(manager).AddSeenFormStructure(std::move(form_structure));
-    test_api(manager).OnFormsParsed({form});
+    test_api(manager).OnFieldTypesDeterminedImpl({form_id});
 
     // This would typically happen during parsing but is skipped if a form is
     // injected via the test API.

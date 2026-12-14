@@ -178,7 +178,7 @@ class OtpTabToFrameOrchestratorTest
     test_api(*form_structure).AssignSections();
     test_api(autofill_manager())
         .AddSeenFormStructure(std::move(form_structure));
-    test_api(autofill_manager()).OnFormsParsed({form});
+    test_api(autofill_manager()).OnFieldTypesDeterminedImpl({form_id});
 
     autofill_manager().NotifyObservers(
         &AutofillManager::Observer::OnFieldTypesDetermined, form_id,

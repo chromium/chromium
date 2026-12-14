@@ -669,15 +669,20 @@ class AutofillManager
   void LogServerQueryResponseMetrics(
       const std::vector<raw_ref<FormStructure>>& forms);
 
-  // Invoked when forms from OnFormsSeen() have been parsed to
-  // `form_structures_`.
-  void OnFormsParsed(const std::vector<FormData>& forms);
+  // Invoked on the UI thread when `ParseFormsAsyncCommon()` finishes computing
+  // local predictions in `context`.
+  void OnFormsParsed(
+      bool triggered_by_forms_seen,
+      bool small_forms_were_parsed,
+      base::OnceCallback<void(AutofillManager&, const std::vector<FormData>&)>
+          callback,
+      PredictionContext context);
 
   // Updates `form_structures_` with the predictions in `context`, flushes
   // `context.log_manager`, invokes `OnFieldTypesDeterminedImpl()`, logs field
   // types, and notifies `Observer::OnFieldTypesDetermined` with `source`.
   void OnFieldTypesDetermined(PredictionContext& context,
-                              Observer::FieldTypeSource source,
+                              FieldTypeSource source,
                               bool triggered_by_forms_seen,
                               bool small_forms_were_parsed);
 
@@ -689,7 +694,7 @@ class AutofillManager
   // `FormSignature`s; otherwise, only credit card forms do.
   void UpdateFormCache(base::span<const FormData> forms,
                        base::optional_ref<const PredictionContext> context,
-                       std::optional<Observer::FieldTypeSource> source,
+                       std::optional<FieldTypeSource> source,
                        bool preserve_signatures);
 
   std::unique_ptr<autofill_metrics::FormInteractionsUkmLogger>

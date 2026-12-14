@@ -76,7 +76,7 @@ class OtpTargetFieldIdentifierTest
       form_structure->field(0)->AddFieldModifier(FieldModifier::kUser);
     }
     test_api(manager).AddSeenFormStructure(std::move(form_structure));
-    test_api(manager).OnFormsParsed({form});
+    test_api(manager).OnFieldTypesDeterminedImpl({form.global_id()});
     return form;
   }
 

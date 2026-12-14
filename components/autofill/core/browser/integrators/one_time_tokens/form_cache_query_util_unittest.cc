@@ -57,7 +57,7 @@ class FormCacheQueryUtilTest
     test_api(*form_structure).AssignSections();
     FormStructure* added_form = form_structure.get();
     test_api(manager).AddSeenFormStructure(std::move(form_structure));
-    test_api(manager).OnFormsParsed({form});
+    test_api(manager).OnFieldTypesDeterminedImpl({form.global_id()});
     return added_form;
   }
 

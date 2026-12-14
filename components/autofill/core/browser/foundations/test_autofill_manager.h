@@ -166,13 +166,9 @@ class TestAutofillManagerTemplate : public T {
     test_api(*form_structure).SetFieldTypes(heuristic_types, server_types);
     test_api(*form_structure).AssignSections();
     test_api(*this).AddSeenFormStructure(std::move(form_structure));
-    test_api(*this).OnFormsParsed({form});
-    // Awaits the CrowdsourcingManager's response if OnFormsParsed() started a
-    // request. This is necessary because TestAutofillManagerWaiter fails if
-    // there are pending events.
-    //
-    // This response, i.e., AutofillManager::OnLoadedServerPredictions(), is
-    // asynchronous even if crowdsourcing is disabled.
+    test_api(*this).OnFieldTypesDeterminedImpl({form.global_id()});
+    // Awaits any pending asynchronous events started above. This is necessary
+    // because TestAutofillManagerWaiter fails if there are pending events.
     ASSERT_TRUE(waiter_.Wait(0));
   }
 
