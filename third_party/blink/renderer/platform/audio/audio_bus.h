@@ -175,6 +175,8 @@ class PLATFORM_EXPORT AudioBus final : public ThreadSafeRefCounted<AudioBus> {
   // normalization).
   float MaxAbsValue() const;
 
+  // Decodes a bundled WAV data resource (e.g. HRTF impulse responses) and
+  // sample-rate converts it to `sample_rate` if needed.
   static scoped_refptr<AudioBus> GetDataResource(int resource_id,
                                                  float sample_rate);
 

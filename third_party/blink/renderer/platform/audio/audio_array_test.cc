@@ -5,9 +5,13 @@
 #include "third_party/blink/renderer/platform/audio/audio_array.h"
 
 #include <algorithm>
+#include <array>
 #include <limits>
+#include <string>
 
+#include "base/containers/span.h"
 #include "base/memory/aligned_memory.h"
+#include "base/strings/string_view_util.h"
 #include "base/test/gtest_util.h"
 #include "build/build_config.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -143,7 +147,80 @@ class FakeAudioDecodePlatform : public TestingPlatformSupport {
   }
 };
 
+class FakeWavResourcePlatform : public TestingPlatformSupport {
+ public:
+  static constexpr int kValidWavResourceId = 1;
+  static constexpr int kInvalidWavResourceId = 2;
+  static constexpr int kHeaderOnlyWavResourceId = 3;
+
+  std::string GetDataResourceString(int resource_id) override {
+    // 2-frame, 16-bit, stereo, 44.1 kHz PCM WAV with constant samples:
+    // L = 8192 (~0.25f), R = 24576 (~0.75f).
+    static constexpr std::array<uint8_t, 52> kValidWav = {
+        'R',  'I',  'F',  'F',  0x2c, 0x00, 0x00, 0x00, 'W',  'A',  'V',
+        'E',  'f',  'm',  't',  ' ',  0x10, 0x00, 0x00, 0x00, 0x01, 0x00,
+        0x02, 0x00, 0x44, 0xac, 0x00, 0x00, 0x10, 0xb1, 0x02, 0x00, 0x04,
+        0x00, 0x10, 0x00, 'd',  'a',  't',  'a',  0x08, 0x00, 0x00, 0x00,
+        0x00, 0x20, 0x00, 0x60, 0x00, 0x20, 0x00, 0x60};
+    if (resource_id == kValidWavResourceId) {
+      return std::string(base::as_string_view(kValidWav));
+    }
+    if (resource_id == kHeaderOnlyWavResourceId) {
+      // RIFF + fmt chunk only (no data chunk -> WavAudioHandler::Create()
+      // succeeds with total_frames() == 0).
+      return std::string(
+          base::as_string_view(base::span(kValidWav).first<36>()));
+    }
+    if (resource_id == kInvalidWavResourceId) {
+      return std::string("not-a-wav");
+    }
+    return std::string();
+  }
+
+  std::unique_ptr<WebAudioBus> DecodeAudioFileData(
+      base::span<const char> audio_file_data) override {
+    ADD_FAILURE() << "GetDataResource should decode WAV via WavAudioHandler";
+    return nullptr;
+  }
+};
+
 }  // namespace
+
+TEST(AudioBusTest, GetDataResourceDecodesWav) {
+  ScopedTestingPlatformSupport<FakeWavResourcePlatform> platform;
+  scoped_refptr<AudioBus> bus = AudioBus::GetDataResource(
+      FakeWavResourcePlatform::kValidWavResourceId, 44100.0f);
+  ASSERT_NE(bus, nullptr);
+  EXPECT_FALSE(bus->IsSilent());
+  EXPECT_EQ(bus->SampleRate(), 44100.0f);
+  EXPECT_EQ(bus->NumberOfChannels(), 2u);
+  EXPECT_EQ(bus->length(), 2u);
+  for (size_t i = 0; i < bus->length(); ++i) {
+    EXPECT_FLOAT_EQ(bus->Channel(0)->Span()[i], 8192.0f / 32767.0f);
+    EXPECT_FLOAT_EQ(bus->Channel(1)->Span()[i], 24576.0f / 32767.0f);
+  }
+
+  scoped_refptr<AudioBus> resampled = AudioBus::GetDataResource(
+      FakeWavResourcePlatform::kValidWavResourceId, 48000.0f);
+  ASSERT_NE(resampled, nullptr);
+  EXPECT_FALSE(resampled->IsSilent());
+  EXPECT_EQ(resampled->SampleRate(), 48000.0f);
+  EXPECT_EQ(resampled->NumberOfChannels(), 2u);
+  EXPECT_GT(resampled->length(), 0u);
+}
+
+TEST(AudioBusTest, GetDataResourceInvalidWavReturnsNull) {
+  ScopedTestingPlatformSupport<FakeWavResourcePlatform> platform;
+  EXPECT_EQ(AudioBus::GetDataResource(
+                FakeWavResourcePlatform::kInvalidWavResourceId, 44100.0f),
+            nullptr);
+  EXPECT_EQ(AudioBus::GetDataResource(
+                FakeWavResourcePlatform::kHeaderOnlyWavResourceId, 44100.0f),
+            nullptr);
+  EXPECT_EQ(AudioBus::GetDataResource(
+                FakeWavResourcePlatform::kValidWavResourceId, -44100.0f),
+            nullptr);
+}
 
 TEST(AudioBusTest, CreateBusFromInMemoryAudioFileNativeSampleRate) {
   ScopedTestingPlatformSupport<FakeAudioDecodePlatform> platform;

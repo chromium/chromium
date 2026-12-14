@@ -56,6 +56,7 @@ class MEDIA_EXPORT WavAudioHandler : public AudioHandler {
 
   // Accessors.
   base::span<const uint8_t> data() const { return original_data_; }
+  uint32_t total_frames() const { return total_frames_; }
 
   int total_frames_for_testing() const {
     return static_cast<int>(total_frames_);

@@ -34,10 +34,12 @@
 #include <algorithm>
 #include <array>
 #include <memory>
+#include <string>
 
 #include "base/compiler_specific.h"
 #include "base/functional/bind.h"
 #include "base/numerics/safe_conversions.h"
+#include "media/audio/wav_audio_handler.h"
 #include "media/base/audio_bus.h"
 #include "media/base/sinc_resampler.h"
 #include "third_party/blink/public/platform/platform.h"
@@ -45,7 +47,6 @@
 #include "third_party/blink/renderer/platform/audio/audio_utilities.h"
 #include "third_party/blink/renderer/platform/audio/denormal_disabler.h"
 #include "third_party/blink/renderer/platform/audio/vector_math.h"
-#include "third_party/blink/renderer/platform/wtf/shared_buffer.h"
 
 namespace blink {
 
@@ -772,20 +773,38 @@ scoped_refptr<AudioBus> DecodeAudioFileData(base::span<const char> data) {
 
 scoped_refptr<AudioBus> AudioBus::GetDataResource(int resource_id,
                                                   float sample_rate) {
-  const WebData& resource = Platform::Current()->GetDataResource(resource_id);
-  if (resource.IsEmpty()) {
+  const std::string resource =
+      Platform::Current()->GetDataResourceString(resource_id);
+  if (resource.empty()) {
     return nullptr;
   }
 
-  // Currently, the only client of this method is caching the result -- so
-  // it's reasonable to (potentially) pay a one-time flat access cost.
-  // If this becomes problematic, we'll have the refactor DecodeAudioFileData
-  // to take WebData and use segmented access.
-  SegmentedBuffer::DeprecatedFlatData flat_data(
-      resource.operator scoped_refptr<SharedBuffer>().get());
-  scoped_refptr<AudioBus> audio_bus = DecodeAudioFileData(flat_data);
+  std::unique_ptr<media::WavAudioHandler> wav_handler =
+      media::WavAudioHandler::Create(base::as_byte_span(resource));
+  if (!wav_handler || !wav_handler->Initialize() ||
+      wav_handler->total_frames() == 0 ||
+      !base::IsValueInRangeForNumericType<int>(wav_handler->total_frames())) {
+    return nullptr;
+  }
 
+  const int num_channels = wav_handler->GetNumChannels();
+  const int num_frames = static_cast<int>(wav_handler->total_frames());
+
+  scoped_refptr<AudioBus> audio_bus = TryCreate(num_channels, num_frames);
   if (!audio_bus) {
+    return nullptr;
+  }
+  audio_bus->SetSampleRate(wav_handler->GetSampleRate());
+
+  auto wrapper = media::AudioBus::CreateWrapper(num_channels);
+  wrapper->set_frames(num_frames);
+  for (int ch = 0; ch < num_channels; ++ch) {
+    wrapper->SetChannelData(ch, audio_bus->Channel(ch)->MutableSpan());
+  }
+
+  size_t frames_written = 0;
+  if (!wav_handler->CopyTo(wrapper.get(), &frames_written) ||
+      frames_written != static_cast<size_t>(num_frames)) {
     return nullptr;
   }
 
@@ -794,8 +813,8 @@ scoped_refptr<AudioBus> AudioBus::GetDataResource(int resource_id,
     return audio_bus;
   }
 
-  return AudioBus::CreateBySampleRateConverting(audio_bus.get(), false,
-                                                sample_rate);
+  return AudioBus::TryCreateBySampleRateConverting(audio_bus.get(), false,
+                                                   sample_rate);
 }
 
 scoped_refptr<AudioBus> AudioBus::CreateBusFromInMemoryAudioFile(
