@@ -32,6 +32,9 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import static org.chromium.base.test.transit.ViewFinder.expectView;
+import static org.chromium.base.test.transit.ViewFinder.waitForView;
+
 import android.app.Activity;
 import android.app.PendingIntent;
 import android.content.Context;
@@ -50,6 +53,7 @@ import androidx.fragment.app.Fragment;
 import androidx.preference.CheckBoxPreference;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceScreen;
+import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.espresso.NoMatchingViewException;
 import androidx.test.espresso.UiController;
@@ -74,11 +78,14 @@ import org.mockito.stubbing.Answer;
 
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.test.transit.TravelException;
+import org.chromium.base.test.transit.ViewPresence;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
+import org.chromium.base.test.util.CriteriaNotSatisfiedException;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.EnableFeatures;
@@ -134,6 +141,7 @@ import org.chromium.ui.test.util.ViewUtils;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 
 /** Tests for ClearBrowsingDataFragment interaction with underlying data model. */
 @RunWith(ChromeJUnit4ClassRunner.class)
@@ -154,6 +162,7 @@ public class ClearBrowsingDataFragmentTest {
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Mock private BrowsingDataBridge.Natives mBrowsingDataBridgeMock;
+    @Mock private BrowsingDataCounterBridge.Natives mBrowsingDataCounterBridgeMock;
 
     @Mock private HelpAndFeedbackLauncher mHelpAndFeedbackLauncher;
 
@@ -176,6 +185,7 @@ public class ClearBrowsingDataFragmentTest {
     @Before
     public void setUp() throws Exception {
         BrowsingDataBridgeJni.setInstanceForTesting(mBrowsingDataBridgeMock);
+        BrowsingDataCounterBridgeJni.setInstanceForTesting(mBrowsingDataCounterBridgeMock);
         // Ensure that whenever the mock is asked to clear browsing data, the callback is
         // immediately called.
         doAnswer(
@@ -242,6 +252,12 @@ public class ClearBrowsingDataFragmentTest {
                         ClearBrowsingDataFragment.createFragmentArgs(
                                 mActivityTestRule.getActivity().getClass().getName()));
         ClearBrowsingDataFragment fragment = mSettingsActivityTestRule.getFragment();
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    RecyclerView recyclerView = fragment.getListView();
+                    Criteria.checkThat(recyclerView, Matchers.notNullValue());
+                    Criteria.checkThat(recyclerView.getChildCount(), Matchers.greaterThan(0));
+                });
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     fragment.getClearBrowsingDataFetcher()
@@ -1211,15 +1227,36 @@ public class ClearBrowsingDataFragmentTest {
         verifyPrefWithTextHidden(myActivityLinkOutTitle);
     }
 
+    private ViewPresence<View> scrollToAndWaitForPrefWithText(String text) {
+        ViewPresence<View> recyclerView =
+                waitForView(
+                        allOf(
+                                withId(R.id.recycler_view),
+                                isDescendantOfA(withId(R.id.preferences_detail))));
+        AtomicReference<ViewPresence<View>> prefView = new AtomicReference<>();
+        CriteriaHelper.pollInstrumentationThread(
+                () -> {
+                    recyclerView.performViewAction(
+                            RecyclerViewActions.scrollTo(hasDescendant(withText(text))));
+                    try {
+                        prefView.set(
+                                expectView(
+                                        allOf(
+                                                withText(text),
+                                                isDescendantOfA(withId(R.id.preferences_detail)))));
+                    } catch (TravelException e) {
+                        throw new CriteriaNotSatisfiedException(e);
+                    }
+                });
+        return prefView.get();
+    }
+
     private void clickOnPrefWithTitle(String title) {
-        onView(allOf(withId(R.id.recycler_view), isDescendantOfA(withId(R.id.preferences_detail))))
-                .perform(RecyclerViewActions.actionOnItem(hasDescendant(withText(title)), click()));
+        scrollToAndWaitForPrefWithText(title).click();
     }
 
     private void verifyPrefWithTextVisible(String text) {
-        onView(allOf(withId(R.id.recycler_view), isDescendantOfA(withId(R.id.preferences_detail))))
-                .perform(RecyclerViewActions.scrollTo(hasDescendant(withText(text))));
-        onView(withText(text)).check(matches(isDisplayed()));
+        scrollToAndWaitForPrefWithText(text);
     }
 
     private void verifyPrefWithTextHidden(String text) {
