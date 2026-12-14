@@ -142,12 +142,15 @@ NSDictionary<NSString*, id>* NSDictionaryFromValue(const base::DictValue& dict,
   }
 
   NSMutableDictionary<NSString*, id>* dictionary =
-      [[NSMutableDictionary alloc] init];
+      [[NSMutableDictionary alloc] initWithCapacity:dict.size()];
   for (const auto pair : dict) {
     NSString* key = base::SysUTF8ToNSString(pair.first);
+    if (!key) {
+      continue;
+    }
     id wk_result = NSObjectFromValueResult(&pair.second, max_depth - 1);
     if (wk_result) {
-      [dictionary setValue:wk_result forKey:key];
+      dictionary[key] = wk_result;
     }
   }
   return [dictionary copy];

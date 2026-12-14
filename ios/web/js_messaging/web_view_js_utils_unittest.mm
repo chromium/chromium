@@ -399,6 +399,30 @@ TEST_F(WebViewJsUtilsTest, NSDictionaryFromValueWithDepthCheck) {
   EXPECT_FALSE(current_dictionary);
 }
 
+// Tests that `NSDictionaryFromValue` stores keys containing `@` and `.`
+// literally rather than interpreting them as KVC operators or key paths.
+TEST_F(WebViewJsUtilsTest, NSDictionaryFromValueWithSpecialKeys) {
+  base::DictValue inner_dict;
+  inner_dict.Set("@nested", "nested_value");
+
+  base::DictValue test_dict;
+  test_dict.Set("@key", "at_value");
+  test_dict.Set("@count", 7);
+  test_dict.Set("a.b", "dotted_value");
+  test_dict.Set("@dict", std::move(inner_dict));
+
+  NSDictionary<NSString*, id>* result = web::NSDictionaryFromValue(test_dict);
+  ASSERT_TRUE(result);
+  EXPECT_EQ(4UL, result.count);
+  EXPECT_NSEQ(@"at_value", result[@"@key"]);
+  EXPECT_NSEQ(@(7), result[@"@count"]);
+  EXPECT_NSEQ(@"dotted_value", result[@"a.b"]);
+
+  NSDictionary* nested = base::apple::ObjCCast<NSDictionary>(result[@"@dict"]);
+  ASSERT_TRUE(nested);
+  EXPECT_NSEQ(@"nested_value", nested[@"@nested"]);
+}
+
 // Tests that NSObjectFromValueResult converts Value::Type::LIST to NSArray.
 TEST_F(WebViewJsUtilsTest, NSObjectFromListValueResult) {
   base::ListValue test_list;
