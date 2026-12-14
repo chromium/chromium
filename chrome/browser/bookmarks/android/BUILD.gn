@@ -221,6 +221,7 @@ android_library("java") {
     "//components/profile_metrics:browser_profile_type_enum_java",
     "//components/signin/public/android:java",
     "//components/sync/android:sync_java",
+    "//components/url_formatter/android:url_formatter_java",
     "//components/user_prefs/android:java",
     "//content/public/android:content_full_java",
     "//mojo/public/java:bindings_java",

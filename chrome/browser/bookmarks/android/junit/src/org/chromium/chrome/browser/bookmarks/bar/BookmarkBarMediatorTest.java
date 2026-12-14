@@ -98,6 +98,7 @@ import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.modelutil.PropertyModelChangeProcessor;
 import org.chromium.ui.util.ClickWithMetaStateCallback;
+import org.chromium.url.GURL;
 import org.chromium.url.JUnitTestGURLs;
 
 import java.util.ArrayList;
@@ -1608,6 +1609,145 @@ public class BookmarkBarMediatorTest {
 
         verify(mBookmarkOpener).openBookmarkInCurrentTab(bookmarkId, /* incognito= */ false);
         verify(mPopupCoordinator, never()).showContextMenuPopup(any(), any(), any(), anyBoolean());
+    }
+
+    @Test
+    public void testBarButton_TitledUrlBookmark_TwoLineTooltip() {
+        GURL url = new GURL("https://testing.com/");
+        BookmarkId bookmarkId =
+                mBookmarkModel.addBookmark(mBookmarkModel.getDesktopFolderId(), 0, "Testing", url);
+        PropertyModel model = addBookmarkBarItem(bookmarkId);
+
+        assertEquals("Testing", model.get(BookmarkBarButtonProperties.TITLE));
+        assertNull(model.get(BookmarkBarButtonProperties.FOLDER_CONTENT_DESCRIPTION));
+        assertEquals(
+                "Testing\nhttps://testing.com", model.get(BookmarkBarButtonProperties.TOOLTIP));
+    }
+
+    @Test
+    public void testBarButton_TitledHttpUrlBookmark_OmitsHttpScheme() {
+        GURL url = new GURL("http://testing.com/");
+        BookmarkId bookmarkId =
+                mBookmarkModel.addBookmark(mBookmarkModel.getDesktopFolderId(), 0, "Testing", url);
+        PropertyModel model = addBookmarkBarItem(bookmarkId);
+
+        assertEquals("Testing", model.get(BookmarkBarButtonProperties.TITLE));
+        assertEquals("Testing\ntesting.com", model.get(BookmarkBarButtonProperties.TOOLTIP));
+    }
+
+    @Test
+    public void testBarButton_UrlWithCredentials_StripsUsernameAndPassword() {
+        GURL url = new GURL("https://user:password@testing.com/");
+        BookmarkId bookmarkId =
+                mBookmarkModel.addBookmark(mBookmarkModel.getDesktopFolderId(), 0, "Testing", url);
+        PropertyModel model = addBookmarkBarItem(bookmarkId);
+
+        assertEquals(
+                "Testing\nhttps://testing.com", model.get(BookmarkBarButtonProperties.TOOLTIP));
+    }
+
+    @Test
+    public void testBarButton_EmptyUrl_NoBlankSecondLine() {
+        BookmarkId bookmarkId =
+                mBookmarkModel.addBookmark(
+                        mBookmarkModel.getDesktopFolderId(), 0, "Testing", GURL.emptyGURL());
+        PropertyModel model = addBookmarkBarItem(bookmarkId);
+
+        assertEquals("Testing", model.get(BookmarkBarButtonProperties.TOOLTIP));
+    }
+
+    @Test
+    public void testBarButton_UntitledUrlBookmark_OneLineUrlTooltip() {
+        GURL url = new GURL("https://testing.com/");
+        BookmarkId bookmarkId =
+                mBookmarkModel.addBookmark(mBookmarkModel.getDesktopFolderId(), 0, "Testing", url);
+        mBookmarkModel.setBookmarkTitle(bookmarkId, "");
+        PropertyModel model = addBookmarkBarItem(bookmarkId);
+
+        assertEquals("", model.get(BookmarkBarButtonProperties.TITLE));
+        assertNull(model.get(BookmarkBarButtonProperties.FOLDER_CONTENT_DESCRIPTION));
+        assertEquals("https://testing.com", model.get(BookmarkBarButtonProperties.TOOLTIP));
+    }
+
+    @Test
+    public void testBarButton_UrlTitleMatchesUrl_OneLineUrlTooltip() {
+        GURL url = new GURL("https://testing.com/");
+        BookmarkId bookmarkId =
+                mBookmarkModel.addBookmark(
+                        mBookmarkModel.getDesktopFolderId(), 0, "https://testing.com", url);
+        PropertyModel model = addBookmarkBarItem(bookmarkId);
+
+        assertEquals("https://testing.com", model.get(BookmarkBarButtonProperties.TITLE));
+        assertEquals("https://testing.com", model.get(BookmarkBarButtonProperties.TOOLTIP));
+    }
+
+    @Test
+    public void testBarButton_TitledFolder_OneLineTooltip() {
+        BookmarkId folderId =
+                mBookmarkModel.addFolder(mBookmarkModel.getDesktopFolderId(), 0, "Something");
+        PropertyModel model = addBookmarkBarItem(folderId);
+
+        assertEquals("Something", model.get(BookmarkBarButtonProperties.TITLE));
+        assertEquals(
+                mActivity.getString(R.string.bookmark_bar_folder_content_description, "Something"),
+                model.get(BookmarkBarButtonProperties.FOLDER_CONTENT_DESCRIPTION));
+        assertEquals("Something", model.get(BookmarkBarButtonProperties.TOOLTIP));
+    }
+
+    @Test
+    public void testBarButton_UntitledFolder_UnnamedFolderTooltip() {
+        BookmarkId folderId = mBookmarkModel.addFolder(mBookmarkModel.getDesktopFolderId(), 0, "");
+        PropertyModel model = addBookmarkBarItem(folderId);
+
+        assertEquals("", model.get(BookmarkBarButtonProperties.TITLE));
+        assertEquals(
+                mActivity.getString(R.string.bookmark_bar_folder_content_description, ""),
+                model.get(BookmarkBarButtonProperties.FOLDER_CONTENT_DESCRIPTION));
+        assertEquals(
+                mActivity.getString(R.string.unnamed_bookmark_folder),
+                model.get(BookmarkBarButtonProperties.TOOLTIP));
+    }
+
+    @Test
+    public void testPopupItems_BookmarkAndFolderTooltipsAndTitles() {
+        GURL url = new GURL("https://testing.com/");
+        BookmarkId parentFolderId =
+                mBookmarkModel.addFolder(mBookmarkModel.getDesktopFolderId(), 0, "Parent");
+        mBookmarkModel.addBookmark(parentFolderId, 0, "Testing", url);
+        BookmarkId untitledBookmarkId = mBookmarkModel.addBookmark(parentFolderId, 1, "Temp", url);
+        mBookmarkModel.setBookmarkTitle(untitledBookmarkId, "");
+        mBookmarkModel.addFolder(parentFolderId, 2, "Something");
+        mBookmarkModel.addFolder(parentFolderId, 3, "");
+
+        ModelList modelList = mMediator.buildMenuModelListForFolder(mBookmarkModel, parentFolderId);
+        assertEquals(4, modelList.size());
+
+        PropertyModel titledBookmark = modelList.get(0).model;
+        assertEquals("Testing", titledBookmark.get(ListMenuItemProperties.TITLE));
+        assertNull(titledBookmark.get(ListMenuItemProperties.CONTENT_DESCRIPTION));
+        assertEquals(
+                "Testing\nhttps://testing.com", titledBookmark.get(ListMenuItemProperties.TOOLTIP));
+
+        PropertyModel untitledBookmark = modelList.get(1).model;
+        assertEquals("", untitledBookmark.get(ListMenuItemProperties.TITLE));
+        assertNull(untitledBookmark.get(ListMenuItemProperties.CONTENT_DESCRIPTION));
+        assertEquals("https://testing.com", untitledBookmark.get(ListMenuItemProperties.TOOLTIP));
+
+        PropertyModel titledFolder = modelList.get(2).model;
+        assertEquals("Something", titledFolder.get(ListMenuItemProperties.TITLE));
+        assertEquals(
+                mActivity.getString(R.string.bookmark_bar_folder_content_description, "Something"),
+                titledFolder.get(ListMenuItemProperties.CONTENT_DESCRIPTION));
+        assertEquals("Something", titledFolder.get(ListMenuItemProperties.TOOLTIP));
+
+        PropertyModel untitledFolder = modelList.get(3).model;
+        assertEquals("", untitledFolder.get(ListMenuItemProperties.TITLE));
+        assertEquals(
+                mActivity.getString(R.string.bookmark_bar_folder_content_description, ""),
+                untitledFolder.get(ListMenuItemProperties.CONTENT_DESCRIPTION));
+        assertEquals(
+                mActivity.getString(R.string.unnamed_bookmark_folder),
+                untitledFolder.get(ListMenuItemProperties.TOOLTIP));
     }
 
     private PropertyModel addBookmarkBarItem(BookmarkId itemId) {

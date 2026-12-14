@@ -13,6 +13,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Point;
 import android.graphics.drawable.Drawable;
+import android.text.TextUtils;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
@@ -66,6 +67,7 @@ import org.chromium.components.bookmarks.BookmarkItem;
 import org.chromium.components.browser_ui.util.GlobalDiscardableReferencePool;
 import org.chromium.components.image_fetcher.ImageFetcherConfig;
 import org.chromium.components.image_fetcher.ImageFetcherFactory;
+import org.chromium.components.url_formatter.UrlFormatter;
 import org.chromium.ui.base.ActivityWindowAndroid;
 import org.chromium.ui.base.KeyNavigationUtil;
 import org.chromium.ui.listmenu.ListItemType;
@@ -943,8 +945,11 @@ class BookmarkBarMediator
                         : Resources.ID_NULL;
 
         return new PropertyModel.Builder(keys)
-                .with(ListMenuItemProperties.TITLE, bookmarkItem.getTitle())
-                .with(ListMenuItemProperties.TOOLTIP, bookmarkItem.getTitle())
+                .with(ListMenuItemProperties.TITLE, getTitle(bookmarkItem))
+                .with(
+                        ListMenuItemProperties.CONTENT_DESCRIPTION,
+                        getContentDescription(bookmarkItem))
+                .with(ListMenuItemProperties.TOOLTIP, getTooltip(bookmarkItem))
                 .with(ListMenuItemProperties.IS_TEXT_ELLIPSIZED_AT_END, true)
                 .with(ListMenuItemProperties.ENABLED, true)
                 .with(
@@ -1022,11 +1027,6 @@ class BookmarkBarMediator
 
         final PropertyModel model =
                 createBasePopupMenuItemBuilder(ListMenuSubmenuItemProperties.ALL_KEYS, bookmarkItem)
-                        .with(
-                                ListMenuItemProperties.CONTENT_DESCRIPTION,
-                                mActivity.getString(
-                                        R.string.bookmark_bar_folder_content_description,
-                                        bookmarkItem.getTitle()))
                         .with(
                                 ListMenuSubmenuItemProperties.SUBMENU_PROVIDER,
                                 () -> assertNonNull(childrenSupplier.get()))
@@ -1372,13 +1372,9 @@ class BookmarkBarMediator
                                 item.isFolder() ? iconTintRes : Resources.ID_NULL)
                         .with(
                                 BookmarkBarButtonProperties.FOLDER_CONTENT_DESCRIPTION,
-                                item.isFolder()
-                                        ? mActivity.getString(
-                                                R.string.bookmark_bar_folder_content_description,
-                                                item.getTitle())
-                                        : null)
-                        .with(BookmarkBarButtonProperties.TITLE, item.getTitle())
-                        .with(BookmarkBarButtonProperties.TOOLTIP, item.getTitle())
+                                getContentDescription(item))
+                        .with(BookmarkBarButtonProperties.TITLE, getTitle(item))
+                        .with(BookmarkBarButtonProperties.TOOLTIP, getTooltip(item))
                         .with(BookmarkBarButtonProperties.BOOKMARK_ITEM, item)
                         .with(BookmarkBarButtonProperties.TEXT_APPEARANCE_ID, textStyleRes)
                         .with(BookmarkBarButtonProperties.BACKGROUND_DRAWABLE_ID, backgroundResId);
@@ -1389,6 +1385,31 @@ class BookmarkBarMediator
                     createIconSupplierFor(imageFetcher, item));
         }
         return new ListItem(BookmarkBarUtils.ViewType.ITEM, modelBuilder.build());
+    }
+
+    private static String getTitle(BookmarkItem item) {
+        return item.getTitle();
+    }
+
+    private @Nullable String getContentDescription(BookmarkItem item) {
+        if (!item.isFolder()) return null;
+        return mActivity.getString(
+                R.string.bookmark_bar_folder_content_description, item.getTitle());
+    }
+
+    private String getTooltip(BookmarkItem item) {
+        String title = item.getTitle();
+        if (item.isFolder()) {
+            return TextUtils.isEmpty(title)
+                    ? mActivity.getString(R.string.unnamed_bookmark_folder)
+                    : title;
+        }
+        String urlSpec = item.getUrl().getSpec();
+        String formattedUrl = UrlFormatter.formatUrlForDisplayOmitHTTPScheme(urlSpec);
+        if (TextUtils.isEmpty(title)) return formattedUrl;
+        if (TextUtils.isEmpty(formattedUrl)) return title;
+        if (title.equals(urlSpec) || title.equals(formattedUrl)) return formattedUrl;
+        return title + "\n" + formattedUrl;
     }
 
     private LazyOneshotSupplier<Drawable> createIconSupplierFor(
