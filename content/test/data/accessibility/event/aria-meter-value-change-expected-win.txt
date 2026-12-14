@@ -1,0 +1,1 @@
+EVENT_OBJECT_VALUECHANGE on <div#meter> role=ROLE_SYSTEM_PROGRESSBAR name="Storage Space" value="50%"

@@ -1,0 +1,2 @@
+AriaProperties changed on role=textbox, name=Input field
+IsDataValidForForm changed on role=textbox, name=Input field
