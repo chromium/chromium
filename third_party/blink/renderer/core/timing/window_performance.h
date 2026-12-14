@@ -79,7 +79,6 @@ class CORE_EXPORT WindowPerformance final : public Performance,
                                             public ExecutionContextClient,
                                             public PageVisibilityObserver {
   friend class WindowPerformanceTest;
-  friend class ResponsivenessMetrics;
 
  public:
   explicit WindowPerformance(LocalDOMWindow*);
@@ -121,8 +120,6 @@ class CORE_EXPORT WindowPerformance final : public Performance,
   // Caches the runtime feature flag (and origin trial) to see if
   // ContainerTiming support is enabled
   bool IsContainerTimingEnabled();
-
-  bool FirstInputDetected() const { return !!first_input_timing_; }
 
   void WillShowModalDialog();
 
@@ -308,7 +305,6 @@ class CORE_EXPORT WindowPerformance final : public Performance,
 
   HeapVector<Member<PerformanceEventTiming>> active_event_timing_entries_;
 
-  Member<PerformanceEventTiming> first_pointer_down_event_timing_;
   Member<EventCounts> event_counts_;
   mutable Member<PerformanceNavigation> navigation_;
   mutable Member<PerformanceTiming> timing_;
