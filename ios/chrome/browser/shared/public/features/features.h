@@ -836,12 +836,6 @@ BASE_DECLARE_FEATURE(kGlassToolbar);
 // Returns true if the GlassToolbar feature is enabled.
 bool IsGlassToolbarEnabled();
 
-// Enables the NextOldDesign feature.
-BASE_DECLARE_FEATURE(kNextOldDesign);
-
-// Returns true if the NextOldDesign feature is enabled.
-bool IsNextOldDesignEnabled();
-
 // Feature to control whether the application should try to restore the tabs
 // of the last closed window on startup when possible.
 BASE_DECLARE_FEATURE(kRecoverTabsOfLastClosedWindow);

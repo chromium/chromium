@@ -8,7 +8,6 @@
 #import "components/omnibox/browser/omnibox_pref_names.h"
 #import "components/strings/grit/components_strings.h"
 #import "ios/chrome/browser/app_bar/ui/app_bar_constants.h"
-#import "ios/chrome/browser/location_bar/ui_bundled/location_bar_constants.h"
 #import "ios/chrome/browser/omnibox/public/omnibox_constants.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
@@ -130,12 +129,6 @@ id<GREYMatcher> ToolbarShareButton() {
       grey_anyOf(grey_accessibilityID(kLegacyToolbarShareButtonIdentifier),
                  grey_accessibilityID(kToolbarShareButtonIdentifier), nil),
       grey_sufficientlyVisible(), nil);
-}
-
-// Returns a matcher for the share button in the location bar.
-id<GREYMatcher> LocationBarShareButton() {
-  return grey_allOf(grey_accessibilityID(kOmniboxShareButtonIdentifier),
-                    grey_sufficientlyVisible(), nil);
 }
 
 // Returns a matcher for the tab grid button.
@@ -377,15 +370,14 @@ void CheckButtonsVisibilityIPhoneLandscape(BOOL omniboxFocused) {
 void CheckButtonsVisibilityIPad() {
   CheckVisibilityInToolbar(CancelButton(), ButtonVisibilityNone);
 
+  // The glass toolbar only shows the share button in compact height.
   if ([ChromeEarlGrey isChromeNextEnabled] &&
-      ![ChromeEarlGrey isNextOldDesignEnabled]) {
+      [ChromeEarlGrey isGlassToolbarEnabled]) {
     CheckVisibilityInToolbar(ToolbarShareButton(), ButtonVisibilityNone);
-    CheckVisibilityInToolbar(LocationBarShareButton(), ButtonVisibilityPrimary);
-    CheckVisibilityInToolbar(ToolbarForwardButton(), ButtonVisibilityNone);
   } else {
     CheckVisibilityInToolbar(ToolbarShareButton(), ButtonVisibilityPrimary);
-    CheckVisibilityInToolbar(ToolbarForwardButton(), ButtonVisibilityPrimary);
   }
+  CheckVisibilityInToolbar(ToolbarForwardButton(), ButtonVisibilityPrimary);
   CheckVisibilityInToolbar(ReloadButton(), ButtonVisibilityPrimary);
   CheckVisibilityInToolbar(TabGridButton(), ButtonVisibilityPrimary);
 
@@ -671,10 +663,9 @@ id<GREYMatcher> FormInputAccessoryOmniboxTypingShield() {
 // Tests share button is enabled only on pages that can be shared.
 - (void)testShareButton {
   if ([ChromeEarlGrey isChromeNextEnabled] &&
-      ![ChromeEarlGrey isNextOldDesignEnabled] &&
-      [ChromeEarlGrey isIPadIdiom]) {
+      [ChromeEarlGrey isGlassToolbarEnabled] && [ChromeEarlGrey isIPadIdiom]) {
     EARL_GREY_TEST_SKIPPED(
-        @"Share button is hidden on iPad toolbar under Chrome Next.");
+        @"Share button is hidden on the iPad glass toolbar under Chrome Next.");
   }
 
   if (![ChromeEarlGrey isIPadIdiom]) {

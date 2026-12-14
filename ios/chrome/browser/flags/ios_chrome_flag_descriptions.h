@@ -1478,10 +1478,6 @@ inline constexpr char kNewTabPageUICleanupDescription[] =
     "styling, and color improvements. Different variations adjust the "
     "spacing between modules.";
 
-inline constexpr char kNextOldDesignName[] = "NextOldDesign";
-inline constexpr char kNextOldDesignDescription[] =
-    "Enables the NextOldDesign feature.";
-
 inline constexpr char kNonModalSignInPromoName[] = "Non-modal sign-in promo";
 inline constexpr char kNonModalSignInPromoDescription[] =
     "Enables a non-modal sign-in promo that prompts users to sign in.";

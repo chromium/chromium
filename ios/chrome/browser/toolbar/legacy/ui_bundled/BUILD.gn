@@ -277,7 +277,6 @@ source_set("eg2_tests") {
     "//ios/chrome/app/strings",
     "//ios/chrome/browser/app_bar/ui:constants",
     "//ios/chrome/browser/content_suggestions/public:ntp_home_constants",
-    "//ios/chrome/browser/location_bar/ui_bundled:constants",
     "//ios/chrome/browser/omnibox/eg_tests:eg_test_support+eg2",
     "//ios/chrome/browser/omnibox/public:constants",
     "//ios/chrome/browser/popup_menu/public",

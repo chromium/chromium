@@ -116,10 +116,6 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
   AppLaunchConfiguration config;
   config.features_enabled.push_back(kActorTools);
   config.features_enabled.push_back(kChromeNextIa);
-  if ([self isRunningTest:@selector(
-                              testAppBarBackForwardDisabledDuringActuation)]) {
-    config.features_enabled.push_back(kNextOldDesign);
-  }
   return config;
 }
 

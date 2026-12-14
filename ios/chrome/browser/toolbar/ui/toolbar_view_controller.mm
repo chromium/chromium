@@ -84,7 +84,6 @@ constexpr CGFloat kStackViewMarginRegularRegular = 16;
 // iPhone landscape margin.
 constexpr CGFloat kStackViewMarginLandscape = 46;
 // iPhone portrait margin.
-constexpr CGFloat kStackViewMarginPortrait = 9;
 constexpr CGFloat kGlassStackViewMarginPortrait = 10;
 
 // The margin between the stack views and the location bar.
@@ -1286,7 +1285,7 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
 // Returns the base leading and trailing margin of the button stack views for
 // the current layout, without any fullscreen collapse offset.
 - (CGFloat)stackViewBaseMargin {
-  if (IsNextOldDesignEnabled()) {
+  if (!IsGlassToolbarEnabled()) {
     return kLegacyOutsideMargin;
   }
   if (IsRegularXRegularSizeClass(self)) {
@@ -1295,9 +1294,7 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
   if (IsIPhoneLandscape(self)) {
     return kStackViewMarginLandscape;
   }
-  return IsGlassToolbarEnabled()
-             ? kGlassStackViewMarginPortrait + kGlassToolbarMargin
-             : kStackViewMarginPortrait;
+  return kGlassStackViewMarginPortrait + kGlassToolbarMargin;
 }
 
 // Sole writer of the glass pill's horizontal insets. Interpolates between the
@@ -1416,7 +1413,7 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
     return colorPalette ? colorPalette.omniboxColor
                         : [UIColor colorNamed:kSolidWhiteColor];
   }
-  if (IsNextOldDesignEnabled() && !IsGlassToolbarEnabled()) {
+  if (!IsGlassToolbarEnabled()) {
     return _incognito ? [UIColor colorNamed:kStaticGrey900Color]
                       : [UIColor colorNamed:kTextfieldBackgroundColor];
   }
@@ -1852,7 +1849,7 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
 
 // Returns the stack view spacing depending on feature flags.
 - (CGFloat)stackViewSpacing {
-  return IsNextOldDesignEnabled() ? kLegacyStackViewSpacing : kStackViewSpacing;
+  return IsGlassToolbarEnabled() ? kStackViewSpacing : kLegacyStackViewSpacing;
 }
 
 - (UIStackView*)makeStackViewWithButtons:(NSArray<UIView*>*)buttons {
@@ -2086,23 +2083,20 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
       constraintEqualToAnchor:self.view.widthAnchor];
   widthConstraint.priority = UILayoutPriorityRequired - 1;
 
-  if (!IsNextOldDesignEnabled()) {
+  if (IsGlassToolbarEnabled()) {
     [_locationBarContainer.widthAnchor
         constraintLessThanOrEqualToConstant:kLocationBarMaxWidth]
         .active = YES;
-  }
-
-  if (IsNextOldDesignEnabled()) {
+    _leadingStackLeadingConstraint = [_leadingStackView.leadingAnchor
+        constraintEqualToAnchor:self.view.leadingAnchor];
+    _trailingStackTrailingConstraint = [self.view.trailingAnchor
+        constraintEqualToAnchor:_trailingStackView.trailingAnchor];
+  } else {
     _leadingStackLeadingConstraint = [_leadingStackView.leadingAnchor
         constraintEqualToAnchor:self.view.safeAreaLayoutGuide.leadingAnchor];
     _trailingStackTrailingConstraint =
         [self.view.safeAreaLayoutGuide.trailingAnchor
             constraintEqualToAnchor:_trailingStackView.trailingAnchor];
-  } else {
-    _leadingStackLeadingConstraint = [_leadingStackView.leadingAnchor
-        constraintEqualToAnchor:self.view.leadingAnchor];
-    _trailingStackTrailingConstraint = [self.view.trailingAnchor
-        constraintEqualToAnchor:_trailingStackView.trailingAnchor];
   }
   _leadingStackLeadingConstraint.active = YES;
   _trailingStackTrailingConstraint.active = YES;
@@ -2120,9 +2114,9 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
     widthConstraint,
   ];
 
-  CGFloat regularMargin = IsNextOldDesignEnabled()
-                              ? kLegacyLocationBarStackViewMarginRegularRegular
-                              : kLocationBarStackViewMarginRegularRegular;
+  CGFloat regularMargin = IsGlassToolbarEnabled()
+                              ? kLocationBarStackViewMarginRegularRegular
+                              : kLegacyLocationBarStackViewMarginRegularRegular;
   _regularRegularConstraints = @[
     [_locationBarContainer.leadingAnchor
         constraintGreaterThanOrEqualToAnchor:_leadingStackView.trailingAnchor
@@ -2409,11 +2403,11 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
                hide:hideLeadingShare];
 
   // The trailing share button is only visible in compact height (or in
-  // Regular-Regular when NextOldDesign is enabled); otherwise, the leading
+  // Regular-Regular when glass toolbar is disabled); otherwise, the leading
   // share button owns `kShareButtonGuide` in compact width.
   BOOL isTrailingShareVisibleInLayout =
       IsCompactHeight(self) ||
-      (IsNextOldDesignEnabled() && IsRegularXRegularSizeClass(self));
+      (!IsGlassToolbarEnabled() && IsRegularXRegularSizeClass(self));
   BOOL hideShare = hideToolbar || !isTrailingShareVisibleInLayout ||
                    _trailingShareButton.forceHidden;
   [self updateGuide:kShareButtonGuide

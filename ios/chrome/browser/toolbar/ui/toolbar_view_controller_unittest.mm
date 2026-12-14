@@ -65,7 +65,7 @@ bool IsShownIn(UIView* view, UIView* root) {
 class ToolbarViewControllerTest : public PlatformTest {
  protected:
   ToolbarViewControllerTest() {
-    feature_list_.InitWithFeatures({kChromeNextIa, kNextOldDesign}, {});
+    feature_list_.InitWithFeatures({kChromeNextIa}, {});
   }
 
   void SetUp() override {

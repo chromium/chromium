@@ -94,9 +94,9 @@ constexpr CGFloat kSymbolPointSize = 23.0;
       [[ToolbarButton alloc] initWithImageLoader:imageLoader
                                        incognito:_incognito];
   button.geminiHandler = self.geminiHandler;
-  button.visibilityMask = IsNextOldDesignEnabled()
-                              ? ToolbarButtonVisibility::kWideLayout
-                              : ToolbarButtonVisibility::kCompactHeight;
+  button.visibilityMask = IsGlassToolbarEnabled()
+                              ? ToolbarButtonVisibility::kCompactHeight
+                              : ToolbarButtonVisibility::kWideLayout;
   button.accessibilityIdentifier = kToolbarShareButtonIdentifier;
   button.accessibilityLabel = l10n_util::GetNSString(IDS_IOS_TOOLS_MENU_SHARE);
   return button;

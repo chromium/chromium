@@ -28,7 +28,7 @@ constexpr NSTimeInterval kActiveHighlightAnimationDuration = 0.2;
 
 // Returns the tint color to be used in the normal mode.
 UIColor* NormalTintColor() {
-  if (IsNextOldDesignEnabled()) {
+  if (!IsGlassToolbarEnabled()) {
     return [UIColor colorNamed:kToolbarButtonColor];
   }
   return [UIColor colorNamed:kSolidBlackColor];
@@ -78,7 +78,7 @@ UIColor* ActiveHighlightBackgroundColor() {
       [self.heightAnchor constraintEqualToConstant:kToolbarButtonSize],
     ]];
 
-    if (!IsNextOldDesignEnabled()) {
+    if (IsGlassToolbarEnabled()) {
       _backgroundView = [[UIView alloc] initWithFrame:CGRectZero];
       _backgroundView.translatesAutoresizingMaskIntoConstraints = NO;
       _backgroundView.backgroundColor =

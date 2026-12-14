@@ -1081,8 +1081,8 @@ id<GREYAction> grey_longPressWithDuration(base::TimeDelta duration);
 // Returns whether Chrome Next is enabled.
 - (BOOL)isChromeNextEnabled;
 
-// Returns whether Next Old Design is enabled.
-- (BOOL)isNextOldDesignEnabled;
+// Returns whether the glass toolbar is enabled.
+- (BOOL)isGlassToolbarEnabled;
 
 // Returns whether the App Bar hosts the toolbar buttons, including the Tab Grid
 // ones. This is the case with Chrome Next outside Regular x Regular size

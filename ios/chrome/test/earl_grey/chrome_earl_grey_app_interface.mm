@@ -2010,8 +2010,8 @@ UIView* PresentedContainerView(UIView* view) {
   return IsChromeNextIaEnabled();
 }
 
-+ (BOOL)isNextOldDesignEnabled {
-  return IsNextOldDesignEnabled();
++ (BOOL)isGlassToolbarEnabled {
+  return IsGlassToolbarEnabled();
 }
 
 + (BOOL)isOverflowMenuNTPRefactorEnabled {

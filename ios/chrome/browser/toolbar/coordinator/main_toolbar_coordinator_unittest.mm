@@ -738,6 +738,6 @@ TEST_F(MainToolbarCoordinatorTest, VerticalSidebarFollowsOmniboxMoves) {
     return;
   }
   ScopedDuoVerticalBarSupportedForTesting duo_supported;
-  feature_list_.InitWithFeatures({kChromeNextIa, kNextOldDesign}, {});
+  feature_list_.InitWithFeatures({kChromeNextIa}, {});
   ExpectVerticalSidebarFollowsOmniboxMoves();
 }

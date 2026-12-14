@@ -1048,15 +1048,6 @@ bool IsGlassToolbarEnabled() {
   return false;
 }
 
-BASE_FEATURE(kNextOldDesign, base::FEATURE_ENABLED_BY_DEFAULT);
-
-bool IsNextOldDesignEnabled() {
-  if (!IsChromeNextIaEnabled()) {
-    return false;
-  }
-  return base::FeatureList::IsEnabled(kNextOldDesign);
-}
-
 BASE_FEATURE(kRecoverTabsOfLastClosedWindow, base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kDomainLevelSitePermissions, base::FEATURE_DISABLED_BY_DEFAULT);

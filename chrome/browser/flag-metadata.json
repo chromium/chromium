@@ -7064,11 +7064,6 @@
     "expiry_milestone": 166
   },
   {
-    "name": "next-old-design",
-    "owners": [ "gambard@google.com", "bling-meridian@google.com" ],
-    "expiry_milestone": 160
-  },
-  {
     "name": "notebook-home-url",
     "owners": [
       "chrome-ai-productivity-eng@google.com"

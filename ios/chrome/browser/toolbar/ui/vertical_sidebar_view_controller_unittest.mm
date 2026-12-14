@@ -265,10 +265,10 @@ TEST_F(VerticalSidebarViewControllerTest,
 }
 
 // Tests that the buttons keep no shadow, the pills being their background, even
-// in the old design after a style change.
+// in the non-glass design after a style change.
 TEST_F(VerticalSidebarViewControllerTest, ButtonsHaveNoShadowAfterStyleChange) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures({kChromeNextIa, kNextOldDesign}, {});
+  feature_list.InitWithFeatures({kChromeNextIa}, {});
   [view_controller_ setAssistantButtonVisible:YES enabled:YES invoked:NO];
   ShowInCompactHeightWindow();
   for (NSString* identifier in @[
