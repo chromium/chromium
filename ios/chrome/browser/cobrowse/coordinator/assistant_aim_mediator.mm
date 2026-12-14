@@ -28,6 +28,7 @@
 #import "ios/chrome/browser/cobrowse/model/assistant_aim_tab_helper.h"
 #import "ios/chrome/browser/cobrowse/model/cobrowse_browser_agent.h"
 #import "ios/chrome/browser/cobrowse/model/cobrowse_context.h"
+#import "ios/chrome/browser/cobrowse/shared/metrics/assistant_aim_metrics_constants.h"
 #import "ios/chrome/browser/cobrowse/shared/metrics/assistant_aim_metrics_recorder.h"
 #import "ios/chrome/browser/cobrowse/ui/assistant_aim_consumer.h"
 #import "ios/chrome/browser/cobrowse/ui/assistant_aim_history_item.h"
@@ -327,6 +328,12 @@
   if (userInitiated) {
     [self.metricsRecorder recordLinkClicked];
   }
+  // Capture `URLLoader` and build `params` locally before terminating or
+  // minimizing so ephemeral dismissal is attributed to `kSheetLinkClick` rather
+  // than a tab change; ephemeral termination synchronously stops the
+  // coordinator and calls `-disconnect`, which clears `_urlLoader` and resets
+  // `_webState`.
+  UrlLoadingBrowserAgent* URLLoader = _urlLoader;
   // Cobrowse is not supported in incognito, so new tabs are always opened in
   // regular mode.
   UrlLoadParams params = UrlLoadParams::InNewTab(URL);
@@ -334,23 +341,18 @@
   params.web_params.transition_type = ui::PAGE_TRANSITION_LINK;
   params.web_params.referrer = web::Referrer();
   params.user_initiated = userInitiated;
-  _urlLoader->Load(params);
-  [self minimizeOrCloseAssistant];
-}
-
-// Minimizes the assistant container, or terminates the session when
-// `kEphemeralBottomSheet` is enabled.
-- (void)minimizeOrCloseAssistant {
   if (IsEphemeralBottomSheetEnabled()) {
     if (_cobrowseBrowserAgent) {
-      _cobrowseBrowserAgent->TerminateSession();
+      _cobrowseBrowserAgent->TerminateSession(
+          AssistantAimDismissalReason::kSheetLinkClick);
     }
-    return;
+  } else {
+    [_containerHandler
+        animateAssistantContainerToDetent:AssistantContainerDetent::kMinimized
+                                 duration:kSheetDetentAnimationDuration
+                                    curve:UIViewAnimationCurveEaseInOut];
   }
-  [_containerHandler
-      animateAssistantContainerToDetent:AssistantContainerDetent::kMinimized
-                               duration:kSheetDetentAnimationDuration
-                                  curve:UIViewAnimationCurveEaseInOut];
+  URLLoader->Load(params);
 }
 
 // Loads the URL defined in the cobrowse context.

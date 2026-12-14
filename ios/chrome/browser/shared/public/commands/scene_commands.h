@@ -11,6 +11,7 @@
 #include "ios/public/provider/chrome/browser/user_feedback/user_feedback_sender.h"
 
 enum class AccountMenuAccessPoint;
+enum class AssistantAimDismissalReason;
 @class CobrowseContext;
 class GURL;
 @class OpenNewTabCommand;
@@ -208,8 +209,8 @@ enum class GeminiDismissalBehavior {
 // Hides the assistant sheet if it is currently presented.
 - (void)hideAssistant;
 
-// Closes the assistant and destroys its resources.
-- (void)closeAssistant;
+// Closes the assistant for `reason` and destroys its resources.
+- (void)closeAssistantWithReason:(AssistantAimDismissalReason)reason;
 
 // Shows the user the modal that contains a button to start the workflow to
 // import Safari data to Chrome. Optionally attach a UI handler for the

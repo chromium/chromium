@@ -91,7 +91,8 @@ base::DictValue BuildSessionPrefDict(CobrowseContext* context) {
     // elapsed, terminate the active cobrowse session so it is not restored with
     // stale context.
     if (ShouldShowStartSurfaceForSceneState(sceneState)) {
-      _browserAgent->TerminateSession();
+      _browserAgent->TerminateSession(
+          AssistantAimDismissalReason::kStartSurfaceTimeout);
     }
   }
 }
@@ -100,7 +101,7 @@ base::DictValue BuildSessionPrefDict(CobrowseContext* context) {
 
 - (void)willEnterTabGrid {
   if (IsEphemeralBottomSheetEnabled() && _browserAgent->IsSessionActive()) {
-    _browserAgent->TerminateSession();
+    _browserAgent->TerminateSession(AssistantAimDismissalReason::kTabGrid);
   }
 }
 
@@ -147,7 +148,7 @@ CobrowseBrowserAgent::CobrowseBrowserAgent(Browser* browser)
   // timeout threshold has elapsed since last backgrounding, discard any saved
   // session pref to avoid restoring a stale cobrowse session.
   if (ShouldShowStartSurfaceForSceneState(scene_state)) {
-    TerminateSession();
+    TerminateSession(AssistantAimDismissalReason::kStartSurfaceTimeout);
     return;
   }
 
@@ -375,13 +376,14 @@ void CobrowseBrowserAgent::SetSessionActive(bool active) {
   browser_->GetProfile()->GetPrefs()->CommitPendingWrite();
 }
 
-void CobrowseBrowserAgent::TerminateSession() {
+void CobrowseBrowserAgent::TerminateSession(
+    AssistantAimDismissalReason reason) {
   if (is_session_active_) {
     CommandDispatcher* dispatcher = browser_->GetCommandDispatcher();
     if ([dispatcher dispatchingForProtocol:@protocol(SceneCommands)]) {
       id<SceneCommands> scene_commands_handler =
           HandlerForProtocol(dispatcher, SceneCommands);
-      [scene_commands_handler closeAssistant];
+      [scene_commands_handler closeAssistantWithReason:reason];
     }
   }
 
@@ -399,7 +401,7 @@ void CobrowseBrowserAgent::TerminateSession() {
 
 void CobrowseBrowserAgent::OnEligibilityChanged() {
   if (!IsAimCobrowseEligible(browser_->GetProfile())) {
-    TerminateSession();
+    TerminateSession(AssistantAimDismissalReason::kEligibilityRevoked);
   }
 }
 
@@ -445,6 +447,6 @@ void CobrowseBrowserAgent::OnWebStateDeleted(web::WebState* web_state) {
 void CobrowseBrowserAgent::OnActiveWebStateChanged(web::WebState* old_active,
                                                    web::WebState* new_active) {
   if (IsEphemeralBottomSheetEnabled() && is_session_active_) {
-    TerminateSession();
+    TerminateSession(AssistantAimDismissalReason::kTabSwitch);
   }
 }

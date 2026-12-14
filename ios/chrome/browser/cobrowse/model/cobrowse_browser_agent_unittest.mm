@@ -13,6 +13,7 @@
 #import "ios/chrome/browser/aim/model/ios_chrome_aim_eligibility_service_factory.h"
 #import "ios/chrome/browser/aim/model/mock_ios_chrome_aim_eligibility_service.h"
 #import "ios/chrome/browser/cobrowse/model/cobrowse_context.h"
+#import "ios/chrome/browser/cobrowse/shared/metrics/assistant_aim_metrics_constants.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state_prefs.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/tab_grid_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/test/fake_scene_state.h"
@@ -34,6 +35,7 @@
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 #import "url/gurl.h"
 
 namespace {
@@ -97,6 +99,15 @@ class CobrowseBrowserAgentTest : public PlatformTest {
     scene_state_.prefs = nil;
     scene_state_ = nil;
     PlatformTest::TearDown();
+  }
+
+  // Registers and returns a strict mock `SceneCommands` handler on `browser_`.
+  id RegisterMockSceneHandler() {
+    id mock_scene_handler = OCMStrictProtocolMock(@protocol(SceneCommands));
+    [browser_->GetCommandDispatcher()
+        startDispatchingToTarget:mock_scene_handler
+                     forProtocol:@protocol(SceneCommands)];
+    return mock_scene_handler;
   }
 
   // Foundational environment fixtures must precede profile/browser state so
@@ -237,6 +248,8 @@ TEST_F(CobrowseBrowserAgentTest, TerminateSessionClearsStateAndContext) {
   update->Set("test_session_id",
               CreateSessionPrefDict("my_server_id_123", "my_turn_id_456"));
 
+  id mock_scene_handler = RegisterMockSceneHandler();
+
   CobrowseBrowserAgent::CreateForBrowser(browser_.get());
   CobrowseBrowserAgent* agent =
       CobrowseBrowserAgent::FromBrowser(browser_.get());
@@ -244,13 +257,16 @@ TEST_F(CobrowseBrowserAgentTest, TerminateSessionClearsStateAndContext) {
   EXPECT_TRUE(agent->IsSessionActive());
   EXPECT_NE(agent->GetCobrowseContext(), nil);
 
-  agent->TerminateSession();
+  OCMExpect([mock_scene_handler
+      closeAssistantWithReason:AssistantAimDismissalReason::kUnknown]);
+  agent->TerminateSession(AssistantAimDismissalReason::kUnknown);
 
   EXPECT_FALSE(agent->IsSessionActive());
   EXPECT_EQ(agent->GetCobrowseContext(), nil);
   EXPECT_FALSE(personal_profile_->GetPrefs()
                    ->GetDict(prefs::kCobrowseSessionActiveMap)
                    .contains("test_session_id"));
+  EXPECT_OCMOCK_VERIFY(mock_scene_handler);
 }
 
 // Tests that transitioning to foreground active terminates the active session
@@ -262,6 +278,8 @@ TEST_F(CobrowseBrowserAgentTest,
   update->Set("test_session_id",
               CreateSessionPrefDict("my_server_id_123", "my_turn_id_456"));
 
+  id mock_scene_handler = RegisterMockSceneHandler();
+
   CobrowseBrowserAgent::CreateForBrowser(browser_.get());
   CobrowseBrowserAgent* agent =
       CobrowseBrowserAgent::FromBrowser(browser_.get());
@@ -272,6 +290,9 @@ TEST_F(CobrowseBrowserAgentTest,
   test::SetStartSurfaceSessionObjectForSceneStateForTesting(
       scene_state_, base::Time::Now() - base::Hours(8));
 
+  OCMExpect(
+      [mock_scene_handler closeAssistantWithReason:AssistantAimDismissalReason::
+                                                       kStartSurfaceTimeout]);
   scene_state_.activationLevel = SceneActivationLevelForegroundActive;
 
   EXPECT_FALSE(agent->IsSessionActive());
@@ -279,6 +300,7 @@ TEST_F(CobrowseBrowserAgentTest,
   EXPECT_FALSE(personal_profile_->GetPrefs()
                    ->GetDict(prefs::kCobrowseSessionActiveMap)
                    .contains("test_session_id"));
+  EXPECT_OCMOCK_VERIFY(mock_scene_handler);
 }
 
 // Test that `CobrowseBrowserAgent` does not restore the session when
@@ -312,6 +334,8 @@ TEST_F(CobrowseBrowserAgentTest,
   update->Set("test_session_id",
               CreateSessionPrefDict("my_server_id_123", "my_turn_id_456"));
 
+  id mock_scene_handler = RegisterMockSceneHandler();
+
   CobrowseBrowserAgent::CreateForBrowser(browser_.get());
   CobrowseBrowserAgent* agent =
       CobrowseBrowserAgent::FromBrowser(browser_.get());
@@ -319,6 +343,9 @@ TEST_F(CobrowseBrowserAgentTest,
   EXPECT_TRUE(agent->IsSessionActive());
   EXPECT_NE(agent->GetCobrowseContext(), nil);
 
+  OCMExpect(
+      [mock_scene_handler closeAssistantWithReason:AssistantAimDismissalReason::
+                                                       kEligibilityRevoked]);
   personal_profile_->GetPrefs()->SetInteger(
       contextual_search::kSearchContentSharingSettings,
       static_cast<int>(
@@ -329,6 +356,7 @@ TEST_F(CobrowseBrowserAgentTest,
   EXPECT_FALSE(personal_profile_->GetPrefs()
                    ->GetDict(prefs::kCobrowseSessionActiveMap)
                    .contains("test_session_id"));
+  EXPECT_OCMOCK_VERIFY(mock_scene_handler);
 }
 
 // Tests that `CobrowseBrowserAgent` does not restore the session from prefs on
@@ -376,10 +404,7 @@ TEST_F(CobrowseBrowserAgentTest,
 TEST_F(CobrowseBrowserAgentTest,
        TerminatesSessionOnActiveTabChangeWhenEphemeralEnabled) {
   base::test::ScopedFeatureList feature_list(kEphemeralBottomSheet);
-  id mock_scene_handler = OCMStrictProtocolMock(@protocol(SceneCommands));
-  [browser_->GetCommandDispatcher()
-      startDispatchingToTarget:mock_scene_handler
-                   forProtocol:@protocol(SceneCommands)];
+  id mock_scene_handler = RegisterMockSceneHandler();
 
   CobrowseBrowserAgent::CreateForBrowser(browser_.get());
   CobrowseBrowserAgent* agent =
@@ -396,7 +421,8 @@ TEST_F(CobrowseBrowserAgentTest,
                                                 "udm=50&q=hello")]);
 
   // Opening a new active tab terminates the session.
-  OCMExpect([mock_scene_handler closeAssistant]);
+  OCMExpect([mock_scene_handler
+      closeAssistantWithReason:AssistantAimDismissalReason::kTabSwitch]);
   web_state_list->InsertWebState(
       std::make_unique<web::FakeWebState>(),
       WebStateList::InsertionParams::Automatic().Activate());
@@ -407,7 +433,8 @@ TEST_F(CobrowseBrowserAgentTest,
 
   // Switching back to the first tab also terminates a new active session.
   agent->SetSessionActive(true);
-  OCMExpect([mock_scene_handler closeAssistant]);
+  OCMExpect([mock_scene_handler
+      closeAssistantWithReason:AssistantAimDismissalReason::kTabSwitch]);
   web_state_list->ActivateWebStateAt(0);
 
   EXPECT_FALSE(agent->IsSessionActive());
@@ -418,10 +445,7 @@ TEST_F(CobrowseBrowserAgentTest,
 // `kEphemeralBottomSheet` is disabled.
 TEST_F(CobrowseBrowserAgentTest,
        DoesNotTerminateSessionOnActiveTabChangeWhenEphemeralDisabled) {
-  id mock_scene_handler = OCMStrictProtocolMock(@protocol(SceneCommands));
-  [browser_->GetCommandDispatcher()
-      startDispatchingToTarget:mock_scene_handler
-                   forProtocol:@protocol(SceneCommands)];
+  id mock_scene_handler = RegisterMockSceneHandler();
 
   CobrowseBrowserAgent::CreateForBrowser(browser_.get());
   CobrowseBrowserAgent* agent =
@@ -433,7 +457,8 @@ TEST_F(CobrowseBrowserAgentTest,
       WebStateList::InsertionParams::Automatic().Activate());
   agent->SetSessionActive(true);
 
-  [[mock_scene_handler reject] closeAssistant];
+  [[[mock_scene_handler reject] ignoringNonObjectArgs]
+      closeAssistantWithReason:AssistantAimDismissalReason::kUnknown];
   web_state_list->InsertWebState(
       std::make_unique<web::FakeWebState>(),
       WebStateList::InsertionParams::Automatic().Activate());
@@ -447,10 +472,7 @@ TEST_F(CobrowseBrowserAgentTest,
 TEST_F(CobrowseBrowserAgentTest,
        TerminatesSessionOnEnterTabGridWhenEphemeralEnabled) {
   base::test::ScopedFeatureList feature_list(kEphemeralBottomSheet);
-  id mock_scene_handler = OCMStrictProtocolMock(@protocol(SceneCommands));
-  [browser_->GetCommandDispatcher()
-      startDispatchingToTarget:mock_scene_handler
-                   forProtocol:@protocol(SceneCommands)];
+  id mock_scene_handler = RegisterMockSceneHandler();
 
   CobrowseBrowserAgent::CreateForBrowser(browser_.get());
   CobrowseBrowserAgent* agent =
@@ -460,7 +482,8 @@ TEST_F(CobrowseBrowserAgentTest,
       [[CobrowseContext alloc] initWithURL:GURL("https://www.google.com/search?"
                                                 "udm=50&q=hello")]);
 
-  OCMExpect([mock_scene_handler closeAssistant]);
+  OCMExpect([mock_scene_handler
+      closeAssistantWithReason:AssistantAimDismissalReason::kTabGrid]);
   scene_state_.tabGridState.tabGridVisible = YES;
 
   EXPECT_FALSE(agent->IsSessionActive());
@@ -472,17 +495,15 @@ TEST_F(CobrowseBrowserAgentTest,
 // `kEphemeralBottomSheet` is disabled.
 TEST_F(CobrowseBrowserAgentTest,
        DoesNotTerminateSessionOnEnterTabGridWhenEphemeralDisabled) {
-  id mock_scene_handler = OCMStrictProtocolMock(@protocol(SceneCommands));
-  [browser_->GetCommandDispatcher()
-      startDispatchingToTarget:mock_scene_handler
-                   forProtocol:@protocol(SceneCommands)];
+  id mock_scene_handler = RegisterMockSceneHandler();
 
   CobrowseBrowserAgent::CreateForBrowser(browser_.get());
   CobrowseBrowserAgent* agent =
       CobrowseBrowserAgent::FromBrowser(browser_.get());
   agent->SetSessionActive(true);
 
-  [[mock_scene_handler reject] closeAssistant];
+  [[[mock_scene_handler reject] ignoringNonObjectArgs]
+      closeAssistantWithReason:AssistantAimDismissalReason::kUnknown];
   scene_state_.tabGridState.tabGridVisible = YES;
 
   EXPECT_TRUE(agent->IsSessionActive());
@@ -495,17 +516,15 @@ TEST_F(CobrowseBrowserAgentTest,
 TEST_F(CobrowseBrowserAgentTest,
        PreservesSessionOnAppBackgroundWhenEphemeralEnabled) {
   base::test::ScopedFeatureList feature_list(kEphemeralBottomSheet);
-  id mock_scene_handler = OCMStrictProtocolMock(@protocol(SceneCommands));
-  [browser_->GetCommandDispatcher()
-      startDispatchingToTarget:mock_scene_handler
-                   forProtocol:@protocol(SceneCommands)];
+  id mock_scene_handler = RegisterMockSceneHandler();
 
   CobrowseBrowserAgent::CreateForBrowser(browser_.get());
   CobrowseBrowserAgent* agent =
       CobrowseBrowserAgent::FromBrowser(browser_.get());
   agent->SetSessionActive(true);
 
-  [[mock_scene_handler reject] closeAssistant];
+  [[[mock_scene_handler reject] ignoringNonObjectArgs]
+      closeAssistantWithReason:AssistantAimDismissalReason::kUnknown];
   scene_state_.activationLevel = SceneActivationLevelBackground;
   scene_state_.activationLevel = SceneActivationLevelForegroundActive;
 

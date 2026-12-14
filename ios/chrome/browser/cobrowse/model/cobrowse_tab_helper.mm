@@ -10,6 +10,7 @@
 #import "components/search_engines/template_url_service.h"
 #import "components/search_engines/util.h"
 #import "ios/chrome/browser/cobrowse/model/cobrowse_context.h"
+#import "ios/chrome/browser/cobrowse/shared/metrics/assistant_aim_metrics_constants.h"
 #import "ios/chrome/browser/shared/model/url/url_util.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
@@ -94,22 +95,30 @@ void CobrowseTabHelper::DidStartNavigation(
     return;
   }
 
+  const ui::PageTransition transition = navigation_context->GetPageTransition();
   if (IsEphemeralBottomSheetEnabled() && delegate_->IsSessionActive()) {
     // Keep the assistant open across same-document navigations (e.g., anchor
     // jumps or `pushState`/`replaceState` updates on infinite-scroll pages) and
     // automatic redirects (e.g., a result page that client-redirects right
     // after the session opens) to avoid closing the sheet prematurely.
-    if (!navigation_context->IsSameDocument() &&
-        !ui::PageTransitionIsRedirect(
-            navigation_context->GetPageTransition())) {
-      delegate_->TerminateSession();
+    if (navigation_context->IsSameDocument() ||
+        ui::PageTransitionIsRedirect(transition)) {
+      return;
     }
+    // Exclude back/forward navigations to a previously reloaded history entry,
+    // which preserve `PAGE_TRANSITION_RELOAD` as their core type.
+    const bool is_reload =
+        !(transition & ui::PAGE_TRANSITION_FORWARD_BACK) &&
+        ui::PageTransitionCoreTypeIs(transition, ui::PAGE_TRANSITION_RELOAD);
+    const AssistantAimDismissalReason reason =
+        is_reload ? AssistantAimDismissalReason::kWebpageReload
+                  : AssistantAimDismissalReason::kWebpageNavigation;
+    delegate_->TerminateSession(reason);
     return;
   }
 
   // Do not trigger the assistant on reloads.
-  if (ui::PageTransitionCoreTypeIs(navigation_context->GetPageTransition(),
-                                   ui::PAGE_TRANSITION_RELOAD)) {
+  if (ui::PageTransitionCoreTypeIs(transition, ui::PAGE_TRANSITION_RELOAD)) {
     return;
   }
 

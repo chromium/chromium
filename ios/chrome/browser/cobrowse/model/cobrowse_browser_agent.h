@@ -43,7 +43,7 @@ class CobrowseBrowserAgent : public BrowserUserData<CobrowseBrowserAgent>,
   bool ShouldHideAssistantForWebState(web::WebState* web_state) override;
   void SetCobrowseContext(CobrowseContext* context) override;
   bool IsWebStateActive(web::WebState* web_state) override;
-  void TerminateSession() override;
+  void TerminateSession(AssistantAimDismissalReason reason) override;
 
   // TabsDependencyInstaller:
   void OnWebStateInserted(web::WebState* web_state) override;

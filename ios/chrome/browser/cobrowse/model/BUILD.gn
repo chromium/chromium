@@ -102,6 +102,7 @@ source_set("unit_tests") {
     "//components/search_engines",
     "//ios/chrome/browser/aim/model:aim_availability",
     "//ios/chrome/browser/aim/model:test_support",
+    "//ios/chrome/browser/cobrowse/shared/metrics:metrics_constants",
     "//ios/chrome/browser/composebox/public:features",
     "//ios/chrome/browser/search_engines/model:template_url_service_factory",
     "//ios/chrome/browser/shared/coordinator/scene:scene_state_header",

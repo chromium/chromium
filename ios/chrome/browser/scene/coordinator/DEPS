@@ -36,3 +36,11 @@ include_rules = [
   "+ios/chrome/browser/youtube_incognito/coordinator",
   # keep-sorted end
 ]
+
+specific_include_rules = {
+  "^scene_coordinator\\.mm$": [
+    # keep-sorted start
+    "+ios/chrome/browser/cobrowse/shared/metrics/assistant_aim_metrics_constants.h",
+    # keep-sorted end
+  ],
+}

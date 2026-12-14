@@ -7,6 +7,7 @@
 
 #import "ios/chrome/browser/shared/coordinator/chrome_coordinator/chrome_coordinator.h"
 
+enum class AssistantAimDismissalReason;
 @class CobrowseContext;
 
 // Coordinator for the "AI Mode" flow.
@@ -14,6 +15,9 @@
 
 // Starts the coordinator and specifies whether to present minimized.
 - (void)startInMinimizedState:(BOOL)shouldStartInMinimized;
+
+// Stops the coordinator and records `reason` as the session dismissal reason.
+- (void)stopWithDismissalReason:(AssistantAimDismissalReason)reason;
 
 // Sets the visibility of the assistant without stopping the coordinator.
 - (void)setVisible:(BOOL)visible;

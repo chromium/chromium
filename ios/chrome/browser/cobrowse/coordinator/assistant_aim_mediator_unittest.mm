@@ -201,6 +201,18 @@ class AssistantAIMMediatorTest : public PlatformTest {
     run_loop.Run();
   }
 
+  // Expects `closeAssistantWithReason:` with `reason`, verifying that no new
+  // tab has been loaded yet before simulating synchronous mediator disconnect.
+  void ExpectCloseAssistantWithSynchronousDisconnect(
+      AssistantAimDismissalReason reason) {
+    OCMExpect([mock_scene_handler_ closeAssistantWithReason:reason])
+        .andDo(^(NSInvocation* invocation) {
+          EXPECT_EQ(url_loader_->load_new_tab_call_count, 0);
+          fake_web_state_ = nullptr;
+          [mediator_ disconnect];
+        });
+  }
+
   web::WebTaskEnvironment task_environment_{
       web::WebTaskEnvironment::TimeSource::MOCK_TIME};
   net::test::ScopedMockNetworkChangeNotifier scoped_network_change_notifier_;
@@ -1448,7 +1460,8 @@ TEST_F(AssistantAIMMediatorTest,
       animateAssistantContainerToDetent:AssistantContainerDetent::kMinimized
                                duration:kSheetDetentAnimationDuration
                                   curve:UIViewAnimationCurveEaseInOut];
-  OCMExpect([mock_scene_handler_ closeAssistant]);
+  ExpectCloseAssistantWithSynchronousDisconnect(
+      AssistantAimDismissalReason::kSheetLinkClick);
 
   id<CRWWebStatePolicyDecider> policy_decider =
       static_cast<id<CRWWebStatePolicyDecider>>(mediator_);
@@ -1488,7 +1501,8 @@ TEST_F(AssistantAIMMediatorTest,
   agent->SetSessionActive(true);
 
   GURL url("https://example.com");
-  OCMExpect([mock_scene_handler_ closeAssistant]);
+  ExpectCloseAssistantWithSynchronousDisconnect(
+      AssistantAimDismissalReason::kSheetLinkClick);
   [[mock_container_handler_ reject]
       animateAssistantContainerToDetent:AssistantContainerDetent::kMinimized
                                duration:kSheetDetentAnimationDuration

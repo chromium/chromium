@@ -13,6 +13,7 @@
 #import "ios/chrome/browser/aim/model/ios_chrome_aim_eligibility_service_factory.h"
 #import "ios/chrome/browser/cobrowse/model/cobrowse_browser_agent.h"
 #import "ios/chrome/browser/cobrowse/model/cobrowse_context.h"
+#import "ios/chrome/browser/cobrowse/shared/metrics/assistant_aim_metrics_constants.h"
 #import "ios/chrome/browser/composebox/public/features.h"
 #import "ios/chrome/browser/search_engines/model/template_url_service_factory.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
@@ -34,6 +35,7 @@
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 
 class CobrowseTabHelperTest : public PlatformTest {
  public:
@@ -302,7 +304,8 @@ TEST_F(CobrowseTabHelperTest, NoCloseAssistantOnRegularSearchNavigation) {
   web::FakeNavigationContext context;
   context.SetUrl(search_url);
 
-  [[mock_scene_commands_handler() reject] closeAssistant];
+  [[[mock_scene_commands_handler() reject] ignoringNonObjectArgs]
+      closeAssistantWithReason:AssistantAimDismissalReason::kUnknown];
   [[mock_scene_commands_handler() reject] hideAssistant];
 
   tab_helper->DidStartNavigation(web_state, &context);
@@ -321,7 +324,8 @@ TEST_F(CobrowseTabHelperTest, NoHideAssistantOnAboutBlankNavigation) {
   web::FakeNavigationContext context;
   context.SetUrl(about_blank_url);
 
-  [[mock_scene_commands_handler() reject] closeAssistant];
+  [[[mock_scene_commands_handler() reject] ignoringNonObjectArgs]
+      closeAssistantWithReason:AssistantAimDismissalReason::kUnknown];
   [[mock_scene_commands_handler() reject] hideAssistant];
   [[mock_scene_commands_handler() reject] showAssistant];
   [[mock_scene_commands_handler() reject] showAssistantInMinimizedState:YES];
@@ -532,11 +536,13 @@ TEST_F(CobrowseTabHelperTest,
   context.SetUrl(GURL("https://www.example.com/next"));
   context.SetIsSameDocument(false);
 
-  OCMExpect([mock_scene_commands_handler() closeAssistant]);
+  OCMExpect([mock_scene_commands_handler()
+      closeAssistantWithReason:AssistantAimDismissalReason::
+                                   kWebpageNavigation]);
 
   tab_helper->DidStartNavigation(web_state, &context);
 
-  [mock_scene_commands_handler() verify];
+  EXPECT_OCMOCK_VERIFY(mock_scene_commands_handler());
   EXPECT_FALSE(agent()->IsSessionActive());
 }
 
@@ -557,11 +563,43 @@ TEST_F(CobrowseTabHelperTest, CloseAssistantOnReloadWhenEphemeral) {
   context.SetPageTransition(ui::PAGE_TRANSITION_RELOAD);
   context.SetIsSameDocument(false);
 
-  OCMExpect([mock_scene_commands_handler() closeAssistant]);
+  OCMExpect([mock_scene_commands_handler()
+      closeAssistantWithReason:AssistantAimDismissalReason::kWebpageReload]);
 
   tab_helper->DidStartNavigation(web_state, &context);
 
   [mock_scene_commands_handler() verify];
+  EXPECT_FALSE(agent()->IsSessionActive());
+}
+
+// Tests that a cross-document back/forward navigation to a previously reloaded
+// history entry closes the assistant with `kWebpageNavigation` (rather than
+// `kWebpageReload`) and terminates the session when `kEphemeralBottomSheet` is
+// enabled.
+TEST_F(CobrowseTabHelperTest,
+       CloseAssistantWithWebpageNavigationOnBackForwardReloadWhenEphemeral) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(kEphemeralBottomSheet);
+
+  web::FakeWebState* web_state =
+      CreateAndInsertWebState(GURL("https://www.example.com"));
+  web_state->WasShown();
+  agent()->SetSessionActive(true);
+  CobrowseTabHelper* tab_helper = CobrowseTabHelper::FromWebState(web_state);
+
+  web::FakeNavigationContext context;
+  context.SetUrl(GURL("https://www.example.com/previous"));
+  context.SetPageTransition(ui::PageTransitionFromInt(
+      ui::PAGE_TRANSITION_RELOAD | ui::PAGE_TRANSITION_FORWARD_BACK));
+  context.SetIsSameDocument(false);
+
+  OCMExpect([mock_scene_commands_handler()
+      closeAssistantWithReason:AssistantAimDismissalReason::
+                                   kWebpageNavigation]);
+
+  tab_helper->DidStartNavigation(web_state, &context);
+
+  EXPECT_OCMOCK_VERIFY(mock_scene_commands_handler());
   EXPECT_FALSE(agent()->IsSessionActive());
 }
 
@@ -579,7 +617,8 @@ TEST_F(CobrowseTabHelperTest,
   agent()->SetSessionActive(true);
   CobrowseTabHelper* tab_helper = CobrowseTabHelper::FromWebState(web_state);
 
-  [[mock_scene_commands_handler() reject] closeAssistant];
+  [[[mock_scene_commands_handler() reject] ignoringNonObjectArgs]
+      closeAssistantWithReason:AssistantAimDismissalReason::kUnknown];
 
   // Simulate `pushState` / anchor navigation (`PAGE_TRANSITION_LINK`).
   web::FakeNavigationContext push_state_context;
@@ -621,7 +660,8 @@ TEST_F(CobrowseTabHelperTest,
       ui::PAGE_TRANSITION_RELOAD | ui::PAGE_TRANSITION_FORWARD_BACK));
   context.SetIsSameDocument(true);
 
-  [[mock_scene_commands_handler() reject] closeAssistant];
+  [[[mock_scene_commands_handler() reject] ignoringNonObjectArgs]
+      closeAssistantWithReason:AssistantAimDismissalReason::kUnknown];
 
   tab_helper->DidStartNavigation(web_state, &context);
 
@@ -646,7 +686,8 @@ TEST_F(CobrowseTabHelperTest, NoCloseAssistantOnClientRedirectWhenEphemeral) {
   context.SetPageTransition(ui::PAGE_TRANSITION_CLIENT_REDIRECT);
   context.SetIsSameDocument(false);
 
-  [[mock_scene_commands_handler() reject] closeAssistant];
+  [[[mock_scene_commands_handler() reject] ignoringNonObjectArgs]
+      closeAssistantWithReason:AssistantAimDismissalReason::kUnknown];
 
   tab_helper->DidStartNavigation(web_state, &context);
 
@@ -668,7 +709,8 @@ TEST_F(CobrowseTabHelperTest,
   context.SetUrl(GURL("https://www.example.com/next"));
   context.SetIsSameDocument(false);
 
-  [[mock_scene_commands_handler() reject] closeAssistant];
+  [[[mock_scene_commands_handler() reject] ignoringNonObjectArgs]
+      closeAssistantWithReason:AssistantAimDismissalReason::kUnknown];
 
   tab_helper->DidStartNavigation(web_state, &context);
 

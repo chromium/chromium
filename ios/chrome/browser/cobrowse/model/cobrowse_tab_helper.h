@@ -11,11 +11,10 @@
 #import "ios/web/public/web_state_observer.h"
 #import "ios/web/public/web_state_user_data.h"
 
-class TemplateURLService;
-
+enum class AssistantAimDismissalReason;
 @class CobrowseContext;
-
 @protocol SceneCommands;
+class TemplateURLService;
 
 // Tab helper that listens for new tabs to triggers or not the cobrowse view.
 class CobrowseTabHelper : public web::WebStateObserver,
@@ -43,8 +42,8 @@ class CobrowseTabHelper : public web::WebStateObserver,
     // Sets the context directly.
     virtual void SetCobrowseContext(CobrowseContext* context) = 0;
 
-    // Terminates the cobrowse session and hides the assistant.
-    virtual void TerminateSession() = 0;
+    // Terminates the cobrowse session and hides the assistant for `reason`.
+    virtual void TerminateSession(AssistantAimDismissalReason reason) = 0;
   };
 
   CobrowseTabHelper(const CobrowseTabHelper&) = delete;

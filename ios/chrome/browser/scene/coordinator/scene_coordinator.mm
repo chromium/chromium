@@ -48,6 +48,7 @@
 #import "ios/chrome/browser/cobrowse/coordinator/assistant_aim_coordinator.h"
 #import "ios/chrome/browser/cobrowse/model/cobrowse_browser_agent.h"
 #import "ios/chrome/browser/cobrowse/model/cobrowse_context.h"
+#import "ios/chrome/browser/cobrowse/shared/metrics/assistant_aim_metrics_constants.h"
 #import "ios/chrome/browser/default_browser/model/utils.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/first_run/coordinator/first_run_coordinator.h"
@@ -396,7 +397,8 @@ void DisplaySafariDataImportAfterClosingViews(
   [self stopRemoteActorCredentialBottomSheetCoordinator];
   [_AIPrototypingCoordinator stop];
   _AIPrototypingCoordinator = nil;
-  [self stopAssistantAIMCoordinator];
+  [self stopAssistantAIMCoordinatorWithReason:AssistantAimDismissalReason::
+                                                  kSceneTeardown];
   [self stopAssistantContainerCoordinator];
   [_sceneMediator disconnect];
   _sceneMediator = nil;
@@ -608,7 +610,8 @@ void DisplaySafariDataImportAfterClosingViews(
     CobrowseBrowserAgent* agent =
         CobrowseBrowserAgent::FromBrowser(_regularBrowser.get());
     if (agent) {
-      agent->TerminateSession();
+      agent->TerminateSession(
+          AssistantAimDismissalReason::kModalOrPresentedViewsDismissed);
     }
   }
 
@@ -820,7 +823,8 @@ void DisplaySafariDataImportAfterClosingViews(
 }
 
 - (void)showAssistantWithNewSession {
-  [self closeAssistant];
+  [self
+      closeAssistantWithReason:AssistantAimDismissalReason::kNewSessionStarted];
   // Close any active gemini session.
   [self dismissGeminiFlowWithCompletion:nil];
   [self showAssistant];
@@ -860,9 +864,8 @@ void DisplaySafariDataImportAfterClosingViews(
   [_assistantAIMCoordinator setVisible:NO];
 }
 
-- (void)closeAssistant {
-  [_assistantAIMCoordinator stop];
-  _assistantAIMCoordinator = nil;
+- (void)closeAssistantWithReason:(AssistantAimDismissalReason)reason {
+  [self stopAssistantAIMCoordinatorWithReason:reason];
 }
 
 - (void)closePresentedViewsAndOpenURL:(OpenNewTabCommand*)command {
@@ -2119,9 +2122,10 @@ void DisplaySafariDataImportAfterClosingViews(
   _assistantContainerCoordinator = nil;
 }
 
-// Stops the AssistantAIMCoordinator.
-- (void)stopAssistantAIMCoordinator {
-  [_assistantAIMCoordinator stop];
+// Stops the AssistantAIMCoordinator with `reason`.
+- (void)stopAssistantAIMCoordinatorWithReason:
+    (AssistantAimDismissalReason)reason {
+  [_assistantAIMCoordinator stopWithDismissalReason:reason];
   _assistantAIMCoordinator = nil;
 }
 
@@ -2565,7 +2569,8 @@ void DisplaySafariDataImportAfterClosingViews(
   [self stopHistoryCoordinator];
 
   // If AIM Assistant is active, stop it.
-  [self stopAssistantAIMCoordinator];
+  [self stopAssistantAIMCoordinatorWithReason:
+            AssistantAimDismissalReason::kModalOrPresentedViewsDismissed];
 
   // Stop Safari Data Import if active. Skip animation when
   // `_settingsNavigationController` is active, since dismissing Settings right
@@ -2940,7 +2945,8 @@ void DisplaySafariDataImportAfterClosingViews(
 // Starts the Gemini session directly via the browser agent.
 - (void)startGeminiSessionWithStartupState:(GeminiStartupState*)startupState {
   // Close any active assistant aim session.
-  [self closeAssistant];
+  [self closeAssistantWithReason:AssistantAimDismissalReason::
+                                     kGeminiSessionStarted];
 
   if (IsIOSGeminiBottomSheetMigrationEnabled()) {
     if (!_geminiContainerCoordinator) {
