@@ -3354,7 +3354,7 @@ chromium-metrics-reviews@google.com.
   <int value="2" label="Reject"/>
 </enum>
 
-<!-- LINT.ThenChange(/ios/chrome/browser/autofill/scan_save_and_fill/ui/payments_scan_save_and_fill_edit_view_controller.h:ScanCardOfferToSaveAction) -->
+<!-- LINT.ThenChange(/ios/chrome/browser/autofill/public/scan_card_metrics.h:ScanCardOfferToSaveAction) -->
 
 <!-- LINT.IfChange(ScanCardSuggestionBottomSheetExitReason) -->
 

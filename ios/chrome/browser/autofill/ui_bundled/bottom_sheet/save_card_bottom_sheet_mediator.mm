@@ -174,6 +174,11 @@ std::pair<NSString*, NSString*> ParseExpirationDate(NSString* expirationDate) {
         base::FeatureList::IsEnabled(
             kAutofillReshowScanCardPromptOnTabReturn)) {
       [self saveScanSaveAndFillEditStateToModel];
+      [self model]->set_scan_card_offer_result_pending(true);
+      if ([self.consumer
+              respondsToSelector:@selector(skipOfferResultLogging)]) {
+        [self.consumer skipOfferResultLogging];
+      }
     }
     _dismissedForLinkClick = YES;
     _dismissing = YES;
@@ -268,6 +273,8 @@ std::pair<NSString*, NSString*> ParseExpirationDate(NSString* expirationDate) {
         model->save_card_delegate()->GetSaveCreditCardOptions(),
         SaveCreditCardPromptOverlayType::kBottomSheet);
   }
+  // The reshown sheet logs `IOS.ScanCardOfferToSave` itself.
+  model->set_scan_card_offer_result_pending(false);
   [self restoreScanSaveAndFillEditStateFromModel:model];
   [self updateSaveButtonStatus];
 }

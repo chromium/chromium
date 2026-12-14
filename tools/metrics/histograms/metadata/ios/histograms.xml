@@ -8501,6 +8501,9 @@ chromium-metrics-reviews@google.com.
   <summary>
     Records the user action on the scanned card save dialog (Accept, Reject, or
     Ignore). Recorded when the user taps Save, Cancel, or dismisses the dialog.
+    If the dialog closes to open a legal link and is restored on tab return,
+    recorded once with the final action, or as Ignore if the prompt expires
+    before being restored.
   </summary>
 </histogram>
 

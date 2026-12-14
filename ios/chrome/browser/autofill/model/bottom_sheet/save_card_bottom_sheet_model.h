@@ -195,6 +195,15 @@ class SaveCardBottomSheetModel {
     scan_save_and_fill_edit_state_ = std::move(state);
   }
 
+  // Returns whether `IOS.ScanCardOfferToSave` awaits a result because the Scan
+  // and Save sheet closed for a legal link click. If so, `OnIgnored()` logs it.
+  bool scan_card_offer_result_pending() const {
+    return scan_card_offer_result_pending_;
+  }
+  void set_scan_card_offer_result_pending(bool pending) {
+    scan_card_offer_result_pending_ = pending;
+  }
+
   void SetSaveCardStateForTesting(SaveCardState state) {
     save_card_state_ = state;
   }
@@ -220,6 +229,10 @@ class SaveCardBottomSheetModel {
 
   // Saved Scan and Save edit form state across link-click dismissal.
   std::optional<ScanSaveAndFillEditState> scan_save_and_fill_edit_state_;
+
+  // Whether `IOS.ScanCardOfferToSave` awaits a result after a link-click
+  // dismissal.
+  bool scan_card_offer_result_pending_ = false;
 
   base::ObserverList<Observer> observer_list_;
 

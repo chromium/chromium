@@ -14,6 +14,7 @@
 #import "base/test/task_environment.h"
 #import "components/application_locale_storage/application_locale_storage.h"
 #import "components/autofill/core/browser/payments/payments_autofill_client.h"
+#import "ios/chrome/browser/autofill/public/scan_card_metrics.h"
 #import "ios/chrome/browser/autofill/ui_bundled/autofill_credit_card_ui_type.h"
 #import "ios/chrome/browser/autofill/ui_bundled/bottom_sheet/save_card_bottom_sheet_delegate.h"
 #import "ios/chrome/browser/autofill/ui_bundled/bottom_sheet/save_card_bottom_sheet_mutator.h"
@@ -554,7 +555,7 @@ TEST_F(PaymentsScanSaveAndFillEditViewControllerTest, TestMetricsOnSave) {
   [view_controller_ didTapSave];
 
   histogram_tester.ExpectUniqueSample(
-      "IOS.ScanCardOfferToSave",
+      kScanCardOfferToSaveHistogram,
       static_cast<int>(ScanCardOfferToSaveAction::kAccept), 1);
 }
 
@@ -566,7 +567,7 @@ TEST_F(PaymentsScanSaveAndFillEditViewControllerTest, TestMetricsOnCancel) {
   [view_controller_ didTapCancel];
 
   histogram_tester.ExpectUniqueSample(
-      "IOS.ScanCardOfferToSave",
+      kScanCardOfferToSaveHistogram,
       static_cast<int>(ScanCardOfferToSaveAction::kReject), 1);
 }
 
@@ -579,7 +580,7 @@ TEST_F(PaymentsScanSaveAndFillEditViewControllerTest, TestMetricsOnDismiss) {
   [view_controller_ viewDidDisappear:NO];
 
   histogram_tester.ExpectUniqueSample(
-      "IOS.ScanCardOfferToSave",
+      kScanCardOfferToSaveHistogram,
       static_cast<int>(ScanCardOfferToSaveAction::kIgnore), 1);
 }
 
@@ -593,11 +594,11 @@ TEST_F(PaymentsScanSaveAndFillEditViewControllerTest,
   [view_controller_ viewDidDisappear:NO];
 
   histogram_tester.ExpectUniqueSample(
-      "IOS.ScanCardOfferToSave",
+      kScanCardOfferToSaveHistogram,
       static_cast<int>(ScanCardOfferToSaveAction::kAccept), 1);
 
   histogram_tester.ExpectBucketCount(
-      "IOS.ScanCardOfferToSave",
+      kScanCardOfferToSaveHistogram,
       static_cast<int>(ScanCardOfferToSaveAction::kIgnore), 0);
 }
 

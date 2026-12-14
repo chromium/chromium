@@ -4,6 +4,7 @@ include_rules = [
   "+components/strings",
   "+ios/chrome/app/strings",
   "+ios/chrome/browser/autofill/model/message",
+  "+ios/chrome/browser/autofill/public",
   "+ios/chrome/browser/autofill/ui_bundled",
   "+ios/chrome/browser/net/model",
   "+ios/chrome/browser/settings/ui_bundled/credit_card_scanner",

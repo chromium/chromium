@@ -84,6 +84,10 @@ typedef NS_ENUM(NSInteger, AboveTitleImageLogoType) {
     scannedExpirationMonth:(NSString*)scannedExpirationMonth
      scannedExpirationYear:(NSString*)scannedExpirationYear;
 
+// Stops the sheet from logging its offer result, which is logged after the
+// prompt is reshown or expires instead.
+- (void)skipOfferResultLogging;
+
 @end
 
 // Data source protocol to provide data on demand.

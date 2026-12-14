@@ -12,3 +12,7 @@ source_set("public") {
     "//components/autofill/core/browser",
   ]
 }
+
+source_set("scan_card_metrics") {
+  sources = [ "scan_card_metrics.h" ]
+}

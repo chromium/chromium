@@ -23,6 +23,7 @@
 #import "components/grit/components_scaled_resources.h"
 #import "components/strings/grit/components_strings.h"
 #import "ios/chrome/browser/autofill/model/message/autofill_legal_message_line.h"
+#import "ios/chrome/browser/autofill/public/scan_card_metrics.h"
 #import "ios/chrome/browser/autofill/scan_save_and_fill/ui/scan_card_expiration_date_formatter.h"
 #import "ios/chrome/browser/autofill/ui_bundled/autofill_credit_card_ui_type.h"
 #import "ios/chrome/browser/autofill/ui_bundled/bottom_sheet/save_card_bottom_sheet_delegate.h"
@@ -345,7 +346,7 @@ NSString* ScannedExpirationMonthForDisplay(NSString* month) {
   if (_actionLogged) {
     return;
   }
-  base::UmaHistogramEnumeration("IOS.ScanCardOfferToSave", action);
+  base::UmaHistogramEnumeration(kScanCardOfferToSaveHistogram, action);
 
   if (action == ScanCardOfferToSaveAction::kAccept) {
     if (_scannedCardNumber.length > 0) {
@@ -511,6 +512,10 @@ NSString* ScannedExpirationMonthForDisplay(NSString* month) {
   _scannedCardNumber = [scannedCardNumber copy];
   _scannedExpirationMonth = [scannedExpirationMonth copy];
   _scannedExpirationYear = [scannedExpirationYear copy];
+}
+
+- (void)skipOfferResultLogging {
+  _actionLogged = YES;
 }
 
 - (void)setCardNameAndLastFourDigits:(NSString*)cardNameAndLastFourDigits

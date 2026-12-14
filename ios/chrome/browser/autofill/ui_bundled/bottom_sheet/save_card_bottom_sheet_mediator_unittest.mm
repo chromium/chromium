@@ -31,6 +31,7 @@
 #import "ios/chrome/browser/autofill/model/bottom_sheet/save_card_bottom_sheet_model.h"
 #import "ios/chrome/browser/autofill/model/features.h"
 #import "ios/chrome/browser/autofill/model/message/autofill_legal_message_line.h"
+#import "ios/chrome/browser/autofill/public/scan_card_metrics.h"
 #import "ios/chrome/browser/autofill/ui_bundled/autofill_credit_card_ui_type.h"
 #import "ios/chrome/browser/autofill/ui_bundled/bottom_sheet/save_card_bottom_sheet_consumer.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
@@ -1547,6 +1548,7 @@ TEST_F(SaveCardBottomSheetMediatorTestForSaveScanAndFill,
   [mediator disconnect];
 
   EXPECT_FALSE(model_ptr->scan_save_and_fill_edit_state().has_value());
+  EXPECT_FALSE(model_ptr->scan_card_offer_result_pending());
 }
 
 // Tests that tapping a legal link with `kAutofillReshowSavePromptOnTabReturn`
@@ -1563,4 +1565,72 @@ TEST_F(SaveCardBottomSheetMediatorTestForSaveScanAndFill,
   [mediator_ onBottomSheetDismissedWithLinkClicked:YES];
 
   EXPECT_FALSE(model_->scan_save_and_fill_edit_state().has_value());
+  EXPECT_FALSE(model_->scan_card_offer_result_pending());
+}
+
+// Tests that a Scan and Save prompt closed for a legal link logs
+// `IOS.ScanCardOfferToSave` as `kIgnore` once when it expires without reshow.
+TEST_F(SaveCardBottomSheetMediatorTestForSaveScanAndFill,
+       LinkClickThenExpiryLogsScanCardOfferIgnoreOnce) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({kAutofillReshowSavePromptOnTabReturn,
+                                 kAutofillReshowScanCardPromptOnTabReturn},
+                                {});
+  base::HistogramTester histogram_tester;
+  web::FakeWebState web_state;
+  AutofillBottomSheetTabHelper* tab_helper =
+      CreateTabHelperForWebState(&web_state);
+  StageScanSaveAndFillModelInTabHelper(tab_helper);
+
+  SaveCardBottomSheetMediator* mediator = [[SaveCardBottomSheetMediator alloc]
+            initWithTabHelper:tab_helper
+      autofillCommandsHandler:mock_autofill_commands_handler_];
+  [mediator onBottomSheetDismissedWithLinkClicked:YES];
+  [mediator disconnect];
+  histogram_tester.ExpectTotalCount(kScanCardOfferToSaveHistogram, 0);
+
+  // Staging a new prompt expires the pending one.
+  StageScanSaveAndFillModelInTabHelper(tab_helper);
+
+  histogram_tester.ExpectUniqueSample(kScanCardOfferToSaveHistogram,
+                                      ScanCardOfferToSaveAction::kIgnore, 1);
+}
+
+// Tests that a prompt reshown after a legal link click and then saved does not
+// log `IOS.ScanCardOfferToSave` on expiry, since the reshown sheet logs it.
+TEST_F(SaveCardBottomSheetMediatorTestForSaveScanAndFill,
+       ReshowThenSaveDoesNotLogScanCardOfferOnExpiry) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({kAutofillReshowSavePromptOnTabReturn,
+                                 kAutofillReshowScanCardPromptOnTabReturn},
+                                {});
+  base::HistogramTester histogram_tester;
+  web::FakeWebState web_state;
+  AutofillBottomSheetTabHelper* tab_helper =
+      CreateTabHelperForWebState(&web_state);
+  MockSaveCardBottomSheetModel* model_ptr =
+      StageScanSaveAndFillModelInTabHelper(tab_helper);
+
+  SaveCardBottomSheetMediator* first_mediator =
+      [[SaveCardBottomSheetMediator alloc]
+                initWithTabHelper:tab_helper
+          autofillCommandsHandler:mock_autofill_commands_handler_];
+  [first_mediator onBottomSheetDismissedWithLinkClicked:YES];
+  [first_mediator disconnect];
+
+  SaveCardBottomSheetMediator* second_mediator =
+      [[SaveCardBottomSheetMediator alloc]
+                initWithTabHelper:tab_helper
+          autofillCommandsHandler:mock_autofill_commands_handler_];
+  FakeSaveCardBottomSheetConsumer* second_consumer =
+      [[FakeSaveCardBottomSheetConsumer alloc] init];
+  second_mediator.consumer = second_consumer;
+  EXPECT_CALL(*model_ptr, OnUpdatedAndAcceptedForSaveAndFill(testing::_));
+  [second_mediator didTapSave];
+
+  // Expires the prompt while the reshown sheet is still open.
+  model_ptr->OnIgnored();
+  [second_mediator disconnect];
+
+  histogram_tester.ExpectTotalCount(kScanCardOfferToSaveHistogram, 0);
 }

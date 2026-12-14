@@ -7,8 +7,10 @@
 #import <utility>
 
 #import "base/check.h"
+#import "base/metrics/histogram_functions.h"
 #import "components/autofill/core/browser/payments/payments_autofill_client.h"
 #import "components/autofill/ios/browser/credit_card_save_metrics_ios.h"
+#import "ios/chrome/browser/autofill/public/scan_card_metrics.h"
 
 namespace autofill {
 
@@ -70,6 +72,11 @@ void SaveCardBottomSheetModel::OnIgnored() {
       is_for_upload(), options,
       autofill::autofill_metrics::SaveCreditCardPromptOverlayType::
           kBottomSheet);
+  // A Scan and Save sheet closed for a legal link deferred its result to here.
+  if (scan_card_offer_result_pending_) {
+    base::UmaHistogramEnumeration(kScanCardOfferToSaveHistogram,
+                                  ScanCardOfferToSaveAction::kIgnore);
+  }
 }
 
 void SaveCardBottomSheetModel::CreditCardUploadCompleted(

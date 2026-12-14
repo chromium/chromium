@@ -20,6 +20,7 @@
 #import "ios/chrome/browser/autofill/model/bottom_sheet/autofill_bottom_sheet_tab_helper.h"
 #import "ios/chrome/browser/autofill/model/bottom_sheet/save_card_bottom_sheet_model.h"
 #import "ios/chrome/browser/autofill/model/features.h"
+#import "ios/chrome/browser/autofill/public/scan_card_metrics.h"
 #import "ios/chrome/browser/autofill/scan_save_and_fill/ui/payments_scan_save_and_fill_edit_view_controller.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/chrome/browser/net/model/crurl.h"
@@ -211,6 +212,11 @@ TEST_F(SaveCardBottomSheetCoordinatorTest, OnViewDisappeared) {
       /*expected_count=*/1);
 }
 
+// Exposes the private Save action so tests can simulate tapping Save.
+@interface PaymentsScanSaveAndFillEditViewController (Testing)
+- (void)didTapSave;
+@end
+
 // Tests that starting the coordinator for a scan-and-save flow presents the
 // ScannedCardBottomSheetViewController and executes the completion block.
 @interface SaveCardBottomSheetCoordinator (Testing)
@@ -318,4 +324,57 @@ TEST_F(SaveCardBottomSheetCoordinatorTest,
   [reshow_coordinator start];
   EXPECT_OCMOCK_VERIFY(mock_base_view_controller);
   [reshow_coordinator stop];
+}
+
+// Tests that a Scan and Save sheet closed for a legal link logs nothing to
+// `IOS.ScanCardOfferToSave`, and the reshown sheet logs only `kAccept` on Save.
+TEST_F(SaveCardBottomSheetCoordinatorTest,
+       ScanAndSaveLinkClickThenReshowSaveLogsOnlyAccept) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({kAutofillReshowSavePromptOnTabReturn,
+                                 kAutofillReshowScanCardPromptOnTabReturn},
+                                {});
+  base::HistogramTester histogram_tester;
+  StageScanAndSaveModel();
+
+  id mock_base_view_controller = OCMClassMock([UIViewController class]);
+  __block PaymentsScanSaveAndFillEditViewController* edit_view_controller;
+  OCMStub([mock_base_view_controller
+      presentViewController:[OCMArg checkWithBlock:^BOOL(id view_controller) {
+        UINavigationController* navigation_controller =
+            base::apple::ObjCCast<UINavigationController>(view_controller);
+        edit_view_controller =
+            base::apple::ObjCCast<PaymentsScanSaveAndFillEditViewController>(
+                navigation_controller.viewControllers.firstObject);
+        return YES;
+      }]
+                   animated:YES
+                 completion:[OCMArg any]]);
+  coordinator_ = [[SaveCardBottomSheetCoordinator alloc]
+      initWithBaseViewController:mock_base_view_controller
+                         browser:browser_.get()];
+  [coordinator_ start];
+  [coordinator_ creditCardScannerCoordinatorDidFinish:nil];
+  ASSERT_TRUE(edit_view_controller);
+
+  OCMExpect([scene_handler_ openURLInNewTab:[OCMArg any]]);
+  [coordinator_
+      didTapLinkURL:[[CrURL alloc]
+                        initWithNSURL:[NSURL URLWithString:kTestLinkURL]]];
+  [edit_view_controller viewDidDisappear:NO];
+  [coordinator_ stop];
+  histogram_tester.ExpectTotalCount(kScanCardOfferToSaveHistogram, 0);
+
+  edit_view_controller = nil;
+  SaveCardBottomSheetCoordinator* reshow_coordinator =
+      [[SaveCardBottomSheetCoordinator alloc]
+          initWithBaseViewController:mock_base_view_controller
+                             browser:browser_.get()];
+  [reshow_coordinator start];
+  ASSERT_TRUE(edit_view_controller);
+  [edit_view_controller didTapSave];
+  [reshow_coordinator stop];
+
+  histogram_tester.ExpectUniqueSample(kScanCardOfferToSaveHistogram,
+                                      ScanCardOfferToSaveAction::kAccept, 1);
 }

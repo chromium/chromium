@@ -115,6 +115,7 @@ source_set("save_card_bottom_sheet_model") {
     "//base",
     "//components/autofill/core/browser",
     "//components/autofill/ios/browser",
+    "//ios/chrome/browser/autofill/public:scan_card_metrics",
   ]
 }
 
