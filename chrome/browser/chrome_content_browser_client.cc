@@ -520,6 +520,7 @@
 #include "ash/constants/ash_switches.h"
 #include "ash/public/cpp/tablet_mode.h"
 #include "ash/webui/camera_app_ui/url_constants.h"
+#include "ash/webui/file_manager/url_constants.h"
 #include "ash/webui/help_app_ui/url_constants.h"
 #include "ash/webui/media_app_ui/url_constants.h"
 #include "ash/webui/print_management/url_constants.h"
@@ -8665,6 +8666,15 @@ bool ChromeContentBrowserClient::IsClipboardAllowedForServiceWorker(
   return false;
 #endif
 }
+
+#if BUILDFLAG(IS_CHROMEOS)
+bool ChromeContentBrowserClient::CanUseFileSystemCustomData(
+    const url::Origin& origin) const {
+  static const base::NoDestructor<url::Origin> kFileManagerOrigin(
+      url::Origin::Create(GURL(ash::file_manager::kChromeUIFileManagerURL)));
+  return origin.IsSameOriginWith(*kFileManagerOrigin);
+}
+#endif
 
 void ChromeContentBrowserClient::IsClipboardPasteAllowedByPolicy(
     const content::ClipboardEndpoint& source,

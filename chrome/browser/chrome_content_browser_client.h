@@ -966,6 +966,10 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
 
   bool IsClipboardAllowedForServiceWorker(const url::Origin& origin) override;
 
+#if BUILDFLAG(IS_CHROMEOS)
+  bool CanUseFileSystemCustomData(const url::Origin& origin) const override;
+#endif
+
   std::optional<GURL> MaybeOverrideSourceURLForClipboardAccess(
       content::RenderFrameHost* render_frame_host,
       const GURL& original_url) override;

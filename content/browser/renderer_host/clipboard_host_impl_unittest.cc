@@ -36,6 +36,7 @@
 #include "content/public/browser/clipboard_types.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/common/url_constants.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_browser_context.h"
@@ -291,6 +292,168 @@ TEST_F(ClipboardHostImplTest, ReadAvailableTypes_TextUriList) {
   EXPECT_TRUE(std::ranges::contains(types, u"text/plain"));
   EXPECT_TRUE(std::ranges::contains(types, u"text/uri-list"));
 }
+
+#if BUILDFLAG(IS_CHROMEOS)
+// Allows only the Files app to use `fs/*` custom types, like Chrome does.
+class FilesAppBrowserClient : public TestContentBrowserClient {
+ public:
+  bool CanUseFileSystemCustomData(const url::Origin& origin) const override {
+    return origin == url::Origin::Create(GURL("chrome://file-manager/"));
+  }
+};
+
+TEST_F(ClipboardHostImplTest,
+       WriteDataTransferCustomData_StripsFsTypesByOrigin) {
+  FilesAppBrowserClient browser_client;
+  ScopedContentBrowserClientSetting browser_client_setting(&browser_client);
+
+  auto make_fs_custom_data = []() {
+    base::flat_map<std::u16string, std::u16string> custom_data;
+    custom_data[u"fs/tag"] = u"filemanager-data";
+    custom_data[u"fs/sources"] =
+        u"filesystem:chrome://file-manager/external/Downloads-hash/a.txt";
+    custom_data[u"FS/Upper"] = u"upper";
+    custom_data[u"text/custom"] = u"other";
+    return custom_data;
+  };
+
+  auto read_custom_data = [&](const std::u16string& type) {
+    base::test::TestFuture<std::u16string> future;
+    system_clipboard()->ReadDataTransferCustomData(
+        ui::ClipboardBuffer::kCopyPaste, type, /*data_dst=*/std::nullopt,
+        future.GetCallback());
+    return future.Take();
+  };
+
+  // A chrome:// main frame may write fs/* custom types.
+  NavigateAndCreateClipboardHostImpl(GURL("chrome://file-manager/main.html"));
+  mojo_clipboard()->WriteDataTransferCustomData(make_fs_custom_data());
+  mojo_clipboard()->CommitWrite();
+  mojo_clipboard().FlushForTesting();
+  EXPECT_EQ(u"filemanager-data", read_custom_data(u"fs/tag"));
+  EXPECT_EQ(u"filesystem:chrome://file-manager/external/Downloads-hash/a.txt",
+            read_custom_data(u"fs/sources"));
+  EXPECT_EQ(u"other", read_custom_data(u"text/custom"));
+
+  // A same-origin about:blank child frame (e.g. Files app #command-dispatcher)
+  // inherits the chrome://file-manager origin and may still write fs/* keys.
+  RenderFrameHost* blank_child =
+      RenderFrameHostTester::For(web_contents()->GetPrimaryMainFrame())
+          ->AppendChild("command-dispatcher");
+  mojo::Remote<blink::mojom::ClipboardHost> blank_remote;
+  ClipboardHostImpl::Create(blank_child,
+                            blank_remote.BindNewPipeAndPassReceiver());
+  blank_remote->WriteDataTransferCustomData({{u"fs/clear", u"cleared"}});
+  blank_remote->CommitWrite();
+  blank_remote.FlushForTesting();
+  EXPECT_EQ(u"cleared", read_custom_data(u"fs/clear"));
+
+  // A cross-origin subframe embedded inside a chrome:// main frame has all
+  // fs/* keys (case-insensitively) stripped while keeping other custom types.
+  // Like FileManagerUI, let the parent navigate to chrome-untrusted:// URLs.
+  ChildProcessSecurityPolicyImpl::GetInstance()->GrantRequestScheme(
+      web_contents()->GetPrimaryMainFrame()->GetProcess()->GetDeprecatedID(),
+      kChromeUIUntrustedScheme);
+  RenderFrameHost* child_subframe =
+      NavigationSimulator::NavigateAndCommitFromDocument(
+          GURL("chrome-untrusted://test/"),
+          RenderFrameHostTester::For(web_contents()->GetPrimaryMainFrame())
+              ->AppendChild("child"));
+  ASSERT_EQ(url::Origin::Create(GURL("chrome-untrusted://test/")),
+            child_subframe->GetLastCommittedOrigin());
+  EXPECT_TRUE(child_subframe->IsCrossProcessSubframe());
+  mojo::Remote<blink::mojom::ClipboardHost> subframe_remote;
+  ClipboardHostImpl::Create(child_subframe,
+                            subframe_remote.BindNewPipeAndPassReceiver());
+  subframe_remote->WriteDataTransferCustomData(make_fs_custom_data());
+  subframe_remote->CommitWrite();
+  subframe_remote.FlushForTesting();
+  EXPECT_TRUE(read_custom_data(u"fs/tag").empty());
+  EXPECT_TRUE(read_custom_data(u"fs/sources").empty());
+  EXPECT_TRUE(read_custom_data(u"FS/Upper").empty());
+  EXPECT_EQ(u"other", read_custom_data(u"text/custom"));
+
+  // If a subframe from another origin writes only fs/* keys, the clipboard is
+  // not overwritten with custom data.
+  {
+    ui::ScopedClipboardWriter writer(ui::ClipboardBuffer::kCopyPaste);
+    writer.WriteText(u"sentinel");
+  }
+  subframe_remote->WriteDataTransferCustomData(
+      {{u"fs/sources",
+        u"filesystem:chrome://file-manager/external/Downloads-hash/a.txt"}});
+  subframe_remote->CommitWrite();
+  subframe_remote.FlushForTesting();
+  EXPECT_FALSE(
+      IsFormatAvailable(ui::ClipboardFormatType::DataTransferCustomType()));
+  base::test::TestFuture<std::u16string> text_future;
+  system_clipboard()->ReadText(ui::ClipboardBuffer::kCopyPaste,
+                               /*data_dst=*/std::nullopt,
+                               text_future.GetCallback());
+  EXPECT_EQ(u"sentinel", text_future.Take());
+
+  // Regular web origins also have fs/* keys stripped.
+  NavigateAndCreateClipboardHostImpl(GURL("https://example.com/"));
+  mojo_clipboard()->WriteDataTransferCustomData(make_fs_custom_data());
+  mojo_clipboard()->CommitWrite();
+  mojo_clipboard().FlushForTesting();
+  EXPECT_TRUE(read_custom_data(u"fs/tag").empty());
+  EXPECT_TRUE(read_custom_data(u"fs/sources").empty());
+  EXPECT_EQ(u"other", read_custom_data(u"text/custom"));
+}
+
+TEST_F(ClipboardHostImplTest,
+       ReadAvailableTypes_IncludeAllTypesOnlyForAllowedOrigin) {
+  FilesAppBrowserClient browser_client;
+  ScopedContentBrowserClientSetting browser_client_setting(&browser_client);
+
+  {
+    ui::ScopedClipboardWriter writer(ui::ClipboardBuffer::kCopyPaste);
+    writer.WriteFilenames("file:///test/file");
+    writer.WriteText(u"text");
+  }
+
+  // Main frame chrome://file-manager receives all types alongside files.
+  NavigateAndCreateClipboardHostImpl(GURL("chrome://file-manager/main.html"));
+  std::vector<std::u16string> types;
+  mojo_clipboard()->ReadAvailableTypes(ui::ClipboardBuffer::kCopyPaste, &types);
+  EXPECT_TRUE(std::ranges::contains(types, u"text/plain"));
+  EXPECT_TRUE(std::ranges::contains(types, u"text/uri-list"));
+
+  // Same-origin about:blank child frame inherits chrome://file-manager origin.
+  RenderFrameHost* blank_child =
+      RenderFrameHostTester::For(web_contents()->GetPrimaryMainFrame())
+          ->AppendChild("command-dispatcher");
+  mojo::Remote<blink::mojom::ClipboardHost> blank_remote;
+  ClipboardHostImpl::Create(blank_child,
+                            blank_remote.BindNewPipeAndPassReceiver());
+  types.clear();
+  blank_remote->ReadAvailableTypes(ui::ClipboardBuffer::kCopyPaste, &types);
+  EXPECT_TRUE(std::ranges::contains(types, u"text/plain"));
+  EXPECT_TRUE(std::ranges::contains(types, u"text/uri-list"));
+
+  // A cross-origin subframe inside a chrome:// main frame only sees
+  // text/uri-list.
+  // Like FileManagerUI, let the parent navigate to chrome-untrusted:// URLs.
+  ChildProcessSecurityPolicyImpl::GetInstance()->GrantRequestScheme(
+      web_contents()->GetPrimaryMainFrame()->GetProcess()->GetDeprecatedID(),
+      kChromeUIUntrustedScheme);
+  RenderFrameHost* child_subframe =
+      NavigationSimulator::NavigateAndCommitFromDocument(
+          GURL("chrome-untrusted://test/"),
+          RenderFrameHostTester::For(web_contents()->GetPrimaryMainFrame())
+              ->AppendChild("child"));
+  ASSERT_EQ(url::Origin::Create(GURL("chrome-untrusted://test/")),
+            child_subframe->GetLastCommittedOrigin());
+  EXPECT_TRUE(child_subframe->IsCrossProcessSubframe());
+  mojo::Remote<blink::mojom::ClipboardHost> subframe_remote;
+  ClipboardHostImpl::Create(child_subframe,
+                            subframe_remote.BindNewPipeAndPassReceiver());
+  types.clear();
+  subframe_remote->ReadAvailableTypes(ui::ClipboardBuffer::kCopyPaste, &types);
+  EXPECT_EQ(std::vector<std::u16string>({u"text/uri-list"}), types);
+}
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 TEST_F(ClipboardHostImplTest, GetSequenceNumber) {
   NavigateAndCreateClipboardHostImpl(GURL("https://google.com/"));
@@ -2638,7 +2801,7 @@ class FakeClipboardContext : public ClipboardHostImpl::Context {
   void OnTextCopiedToClipboard(const std::u16string&) override {}
 
 #if BUILDFLAG(IS_CHROMEOS)
-  bool IncludeAllTypesWhenFilesPresent() override { return false; }
+  bool CanUseFileSystemCustomData() const override { return false; }
 #endif
 
  private:

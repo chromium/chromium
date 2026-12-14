@@ -2757,6 +2757,17 @@ class CONTENT_EXPORT ContentBrowserClient {
   // any individual clipboard call is allowed.
   virtual bool IsClipboardAllowedForServiceWorker(const url::Origin& origin);
 
+#if BUILDFLAG(IS_CHROMEOS)
+  // Returns whether `origin` may use the reserved `fs/*` DataTransfer custom
+  // types. Embedder UI can use these types to pass file system entries between
+  // its own windows via copy/paste and drag-and-drop. The main example is the
+  // ChromeOS Files app (`chrome://file-manager`). content/ strips `fs/*` types
+  // from clipboard writes and drags that start in frames whose origin isn't
+  // allowed. Allowed origins also see all clipboard formats when the clipboard
+  // has files, not just the file list. Defaults to false.
+  virtual bool CanUseFileSystemCustomData(const url::Origin& origin) const;
+#endif
+
   // Determines if a clipboard paste containing |data| of type |data_type| is
   // allowed in this renderer frame.  Possible data types supported for paste
   // are in the ClipboardHostImpl class.  Text based formats will use the

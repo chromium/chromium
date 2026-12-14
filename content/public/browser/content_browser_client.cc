@@ -1601,6 +1601,13 @@ bool ContentBrowserClient::IsClipboardAllowedForServiceWorker(
   return false;
 }
 
+#if BUILDFLAG(IS_CHROMEOS)
+bool ContentBrowserClient::CanUseFileSystemCustomData(
+    const url::Origin& origin) const {
+  return false;
+}
+#endif
+
 void ContentBrowserClient::IsClipboardPasteAllowedByPolicy(
     const ClipboardEndpoint& source,
     const ClipboardEndpoint& destination,

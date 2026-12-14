@@ -36,6 +36,7 @@
 #include "base/metrics/histogram_macros.h"
 #include "base/observer_list.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/current_thread.h"
 #include "base/task/single_thread_task_runner.h"
@@ -3591,6 +3592,23 @@ void RenderWidgetHostImpl::StartDragging(
       filtered_data.file_system_files.push_back(file_system_file);
     }
   }
+
+#if BUILDFLAG(IS_CHROMEOS)
+  // `fs/*` custom DataTransfer types are reserved for the ChromeOS Files app.
+  // Strip them unless the initiating frame's origin is allowed to use them.
+  if (!GetContentClient()->browser()->CanUseFileSystemCustomData(
+          source_rfh.GetLastCommittedOrigin())) {
+    std::erase_if(filtered_data.custom_data, [](const auto& kv) {
+      return base::StartsWith(kv.first, u"fs/",
+                              base::CompareCase::INSENSITIVE_ASCII);
+    });
+    std::erase_if(drag_data->items, [](const blink::mojom::DragItemPtr& item) {
+      return item->is_string() &&
+             base::StartsWith(item->get_string()->string_type, "fs/",
+                              base::CompareCase::INSENSITIVE_ASCII);
+    });
+  }
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
   if (frame_tree_) {
     bool intercepted = false;

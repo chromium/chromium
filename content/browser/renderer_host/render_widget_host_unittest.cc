@@ -51,6 +51,7 @@
 #include "content/browser/renderer_host/render_widget_host_view_base.h"
 #include "content/browser/renderer_host/text_input_manager.h"
 #include "content/browser/renderer_host/visible_time_request_trigger.h"
+#include "content/browser/security/cpsp/child_process_security_policy_impl.h"
 #include "content/browser/site_instance_group.h"
 #include "content/browser/storage_partition_impl.h"
 #include "content/common/content_constants_internal.h"
@@ -67,6 +68,7 @@
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/fake_frame_widget.h"
 #include "content/public/test/mock_render_process_host.h"
+#include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_browser_context.h"
 #include "content/test/mock_render_input_router.h"
 #include "content/test/mock_widget.h"
@@ -3567,6 +3569,12 @@ class DragTestContentBrowserClient : public ContentBrowserClient {
   bool IsHandledURL(const GURL& url) override {
     return url.SchemeIs(url::kFileScheme);
   }
+
+#if BUILDFLAG(IS_CHROMEOS)
+  bool CanUseFileSystemCustomData(const url::Origin& origin) const override {
+    return origin == url::Origin::Create(GURL("chrome://file-manager/"));
+  }
+#endif
 };
 
 class DragCaptureFrameWidget : public FakeFrameWidget {
@@ -3754,6 +3762,72 @@ TEST_F(RenderWidgetHostDragTest, SanitizeFilenameExtensionOnDrag) {
   EXPECT_EQ(drop_data().file_contents_filename_extension,
             FILE_PATH_LITERAL("payload.so"));
 }
+
+#if BUILDFLAG(IS_CHROMEOS)
+TEST_F(RenderWidgetHostDragTest, StartDragging_StripsFsCustomDataByOrigin) {
+  auto make_fs_drop_data = []() {
+    DropData data;
+    data.custom_data[u"fs/tag"] = u"filemanager-data";
+    data.custom_data[u"fs/sources"] =
+        u"filesystem:chrome://file-manager/external/Downloads-hash/a.txt";
+    data.custom_data[u"FS/Upper"] = u"upper";
+    data.custom_data[u"text/custom"] = u"other";
+    return data;
+  };
+
+  auto start_drag_from = [&](RenderFrameHost* source_rfh,
+                             const DropData& data) {
+    auto* rwh =
+        static_cast<RenderWidgetHostImpl*>(source_rfh->GetRenderWidgetHost());
+    rwh->StartDragging(
+        *source_rfh,
+        DropDataToDragData(data, GetFileSystemAccessManager(),
+                           source_rfh->GetProcess()->GetDeprecatedID(),
+                           GetChromeBlobStorageContext()),
+        blink::kDragOperationEvery, SkBitmap(), gfx::Vector2d(), gfx::Rect(),
+        blink::mojom::DragEventSourceInfo::New());
+  };
+
+  // A chrome:// main frame retains fs/* custom types.
+  NavigateAndCommit(GURL("chrome://file-manager/main.html"));
+  start_drag_from(main_test_rfh(), make_fs_drop_data());
+  ASSERT_EQ(start_dragging_count(), 1);
+  EXPECT_TRUE(drop_data().custom_data.contains(u"fs/tag"));
+  EXPECT_TRUE(drop_data().custom_data.contains(u"fs/sources"));
+  EXPECT_TRUE(drop_data().custom_data.contains(u"text/custom"));
+
+  // A cross-origin subframe inside a chrome:// main frame has fs/* custom types
+  // stripped.
+  // Like FileManagerUI, let the parent navigate to chrome-untrusted:// URLs.
+  ChildProcessSecurityPolicyImpl::GetInstance()->GrantRequestScheme(
+      main_test_rfh()->GetProcess()->GetDeprecatedID(),
+      kChromeUIUntrustedScheme);
+  RenderFrameHost* child_subframe =
+      NavigationSimulator::NavigateAndCommitFromDocument(
+          GURL("chrome-untrusted://test/"),
+          RenderFrameHostTester::For(main_test_rfh())->AppendChild("child"));
+  ASSERT_EQ(url::Origin::Create(GURL("chrome-untrusted://test/")),
+            child_subframe->GetLastCommittedOrigin());
+  EXPECT_TRUE(child_subframe->IsCrossProcessSubframe());
+  start_drag_from(child_subframe, make_fs_drop_data());
+  ASSERT_EQ(start_dragging_count(), 2);
+  EXPECT_FALSE(drop_data().custom_data.contains(u"fs/tag"));
+  EXPECT_FALSE(drop_data().custom_data.contains(u"fs/sources"));
+  EXPECT_FALSE(drop_data().custom_data.contains(u"FS/Upper"));
+  ASSERT_TRUE(drop_data().custom_data.contains(u"text/custom"));
+  EXPECT_EQ(u"other", drop_data().custom_data.at(u"text/custom"));
+
+  // Regular web origins also have fs/* custom types stripped.
+  NavigateAndCommit(GURL("https://example.com/"));
+  start_drag_from(main_test_rfh(), make_fs_drop_data());
+  ASSERT_EQ(start_dragging_count(), 3);
+  EXPECT_FALSE(drop_data().custom_data.contains(u"fs/tag"));
+  EXPECT_FALSE(drop_data().custom_data.contains(u"fs/sources"));
+  EXPECT_FALSE(drop_data().custom_data.contains(u"FS/Upper"));
+  ASSERT_TRUE(drop_data().custom_data.contains(u"text/custom"));
+  EXPECT_EQ(u"other", drop_data().custom_data.at(u"text/custom"));
+}
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 // Internal drag_id in DropData must never be exposed to untrusted
 // drop target renderers in outgoing DragData.
