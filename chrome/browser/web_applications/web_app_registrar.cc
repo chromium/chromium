@@ -76,11 +76,14 @@ BASE_FEATURE(kDiyAppsDefaultCaptureForcedOff,
 
 #endif
 
-// Note: This can never return kBrowser. This is because the user has
-// specified that the web app should be displayed in a window, and thus
-// the lowest fallback that we can go to is kMinimalUi.
+// Resolves an app's manifest display mode when launched in a standalone window.
+// Note: This can never return `kBrowser` because the user specified a
+// window container, so the lowest fallback is `kMinimalUi`. `kUnframed` is
+// permitted only when `is_isolated` is true (Isolated Web Apps and isolated
+// sub-apps) and falls back to `kStandalone` otherwise.
 DisplayMode ResolveAppDisplayModeForStandaloneLaunchContainer(
-    DisplayMode app_display_mode) {
+    DisplayMode app_display_mode,
+    bool is_isolated) {
   switch (app_display_mode) {
     case DisplayMode::kBrowser:
     case DisplayMode::kMinimalUi:
@@ -100,17 +103,21 @@ DisplayMode ResolveAppDisplayModeForStandaloneLaunchContainer(
         return DisplayMode::kStandalone;
       }
     case DisplayMode::kUnframed:
-      return DisplayMode::kUnframed;
+      return is_isolated ? DisplayMode::kUnframed : DisplayMode::kStandalone;
   }
 }
 
-// Resolve the final display mode based on the user display mode first, then the
-// DisplayMode overrides if any. If that doesn't end up happening, fallback to
-// using the manifest provided value to resolve the final display mode.
-DisplayMode ResolveNonIsolatedEffectiveDisplayMode(
+// Resolves the base display mode from `user_display_mode` first, then
+// `display_mode_overrides` (skipping `kUnframed` when `is_isolated` is false),
+// and finally falls back to `app_display_mode` via
+// `ResolveAppDisplayModeForStandaloneLaunchContainer`. Isolated-only
+// restrictions on `kMinimalUi` and `kTabbed` are applied afterwards by
+// `ResolveEffectiveDisplayMode`.
+DisplayMode ResolveBaseEffectiveDisplayMode(
     DisplayMode app_display_mode,
     const std::vector<DisplayMode>& display_mode_overrides,
-    mojom::UserDisplayMode user_display_mode) {
+    mojom::UserDisplayMode user_display_mode,
+    bool is_isolated) {
   // First, try to resolve the DisplayMode based on the user choice of opening
   // in a tab. Fall through to the next logic if that does not work. At that
   // point, it is guaranteed to open in a standalone container.
@@ -127,8 +134,8 @@ DisplayMode ResolveNonIsolatedEffectiveDisplayMode(
   // overrides.
   for (DisplayMode override_display_mode : display_mode_overrides) {
     DisplayMode resolved_display_mode =
-        ResolveAppDisplayModeForStandaloneLaunchContainer(
-            override_display_mode);
+        ResolveAppDisplayModeForStandaloneLaunchContainer(override_display_mode,
+                                                          is_isolated);
     if (override_display_mode == resolved_display_mode) {
       return resolved_display_mode;
     }
@@ -138,26 +145,28 @@ DisplayMode ResolveNonIsolatedEffectiveDisplayMode(
   // manifest provided display mode, except for certain use-cases. Please look
   // at the comment above `ResolveAppDisplayModeForStandaloneLaunchContainer()`
   // to understand more about it.
-  return ResolveAppDisplayModeForStandaloneLaunchContainer(app_display_mode);
+  return ResolveAppDisplayModeForStandaloneLaunchContainer(app_display_mode,
+                                                           is_isolated);
 }
 
-// When user_display_mode indicates a user preference for opening in
-// a browser tab, we open in a browser tab. If the developer has specified
-// the app should utilize more advanced display modes and/or fallback chain,
-// attempt honor those preferences. Otherwise, we open in a standalone
-// window (for app_display_mode 'standalone' or 'fullscreen'), or a minimal-ui
-// window (for app_display_mode 'browser' or 'minimal-ui').
+// When `user_display_mode` indicates a user preference for opening in a browser
+// tab, opens in a browser tab. Otherwise resolves the `display_override`
+// fallback chain or falls back to `app_display_mode` ('standalone' for
+// 'standalone', 'fullscreen', or non-isolated 'unframed'; 'minimal-ui' for
+// 'browser' or 'minimal-ui').
 //
-// |is_isolated| overrides browser display mode for Isolated Web Apps because
-// they can't be open as a tab.
+// When `is_isolated` is true (for Isolated Web Apps and isolated sub-apps,
+// where `GetAppEffectiveDisplayMode` already forces a standalone user display
+// mode), `kUnframed` is permitted and `kMinimalUi` / `kTabbed` are promoted to
+// `kStandalone`.
 DisplayMode ResolveEffectiveDisplayMode(
     DisplayMode app_display_mode,
     const std::vector<DisplayMode>& app_display_mode_overrides,
     mojom::UserDisplayMode user_display_mode,
     bool is_isolated) {
-  const DisplayMode resolved_display_mode =
-      ResolveNonIsolatedEffectiveDisplayMode(
-          app_display_mode, app_display_mode_overrides, user_display_mode);
+  const DisplayMode resolved_display_mode = ResolveBaseEffectiveDisplayMode(
+      app_display_mode, app_display_mode_overrides, user_display_mode,
+      is_isolated);
   // TODO(https://crbug.com/389919693): Remove this if display mode restrictions
   // are added to the WebAppProvider system.
   if (is_isolated && (resolved_display_mode == DisplayMode::kMinimalUi ||
@@ -503,7 +512,8 @@ DisplayMode WebAppRegistrar::GetAppEffectiveDisplayMode(
     return DisplayMode::kBrowser;
   }
 
-  bool is_isolated = IsIsolatedApp(app_id);
+  bool is_isolated = AppMatches(
+      app_id, WebAppFilter::IsIsolatedApp() | WebAppFilter::IsIsolatedSubApp());
 
   auto app_display_mode = GetAppDisplayMode(app_id);
   std::optional<mojom::UserDisplayMode> user_display_mode =

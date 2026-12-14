@@ -51,6 +51,7 @@
 #include "third_party/blink/public/common/manifest/manifest.h"
 #include "third_party/blink/public/common/manifest/manifest_icon_selector.h"
 #include "third_party/blink/public/common/safe_url_pattern.h"
+#include "third_party/blink/public/common/scheme_registry.h"
 #include "third_party/blink/public/mojom/manifest/display_mode.mojom.h"
 #include "third_party/blink/public/mojom/manifest/manifest.mojom.h"
 #include "third_party/blink/public/mojom/manifest/manifest_migration_behavior.mojom.h"
@@ -58,6 +59,7 @@
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/gfx/geometry/size.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace web_app {
 
@@ -818,8 +820,11 @@ void ManifestToWebAppInstallInfoJob::ParseManifestAndPopulateInfo() {
   }
   for (const auto& override_item : manifest_.display_override()) {
     if (override_item.display() == DisplayMode::kUnframed) {
-      install_info().display_override.push_back(
-          DisplayOverride::CreateUnframed(override_item.url_patterns()));
+      if (blink::CommonSchemeRegistry::IsIsolatedAppScheme(
+              manifest_.GetOrigin().scheme())) {
+        install_info().display_override.push_back(
+            DisplayOverride::CreateUnframed(override_item.url_patterns()));
+      }
     } else {
       install_info().display_override.push_back(
           DisplayOverride::Create(override_item.display()));

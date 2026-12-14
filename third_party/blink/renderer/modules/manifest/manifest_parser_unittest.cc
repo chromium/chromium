@@ -29,8 +29,11 @@
 #include "third_party/blink/public/mojom/manifest/manifest_launch_handler.mojom-blink.h"
 #include "third_party/blink/public/mojom/manifest/manifest_migration_behavior.mojom-blink.h"
 #include "third_party/blink/public/mojom/use_counter/metrics/webdx_feature.mojom.h"
+#include "third_party/blink/renderer/core/execution_context/agent.h"
+#include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/frame/web_feature.h"
 #include "third_party/blink/renderer/core/loader/document_loader.h"
+#include "third_party/blink/renderer/core/testing/sim/sim_request.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
@@ -196,6 +199,52 @@ class ManifestParserTest : public SimTest {
     expected_manifest->scope = KURL(document_url.BaseAsString().ToString());
     return manifest == expected_manifest;
   }
+
+  void NavigateToNonOpaqueOriginIfNeeded() {
+    if (GetDocument().GetExecutionContext()->GetSecurityOrigin()->IsOpaque()) {
+      SimRequest main_resource("https://foo.com/index.html", "text/html");
+      LoadURL("https://foo.com/index.html");
+      main_resource.Complete("");
+    }
+    ASSERT_FALSE(
+        GetDocument().GetExecutionContext()->GetSecurityOrigin()->IsOpaque());
+  }
+
+  // Sets the process-global `Agent` isolated-context flag to true for the
+  // current scope, ensuring `Agent::ResetIsIsolatedContextForTest()` always
+  // runs on exit (even on early `ASSERT_*` failure). Resets first because
+  // `Agent` rejects re-setting the flag without an intervening reset.
+  class ScopedAgentIsolatedContext {
+   public:
+    ScopedAgentIsolatedContext() {
+      Agent::ResetIsIsolatedContextForTest();
+      Agent::SetIsIsolatedContext(true);
+    }
+    ScopedAgentIsolatedContext(const ScopedAgentIsolatedContext&) = delete;
+    ScopedAgentIsolatedContext& operator=(const ScopedAgentIsolatedContext&) =
+        delete;
+    ~ScopedAgentIsolatedContext() { Agent::ResetIsIsolatedContextForTest(); }
+  };
+
+  // Navigates to a non-opaque origin so `ExecutionContext::IsIsolatedContext()`
+  // can become true, then enables `Agent` isolated-context state for the scope.
+  // Resets the process-global `Agent` state both before setting (via
+  // `ScopedAgentIsolatedContext`) and on destruction so state never leaks.
+  class ScopedIsolatedContext {
+   public:
+    explicit ScopedIsolatedContext(ManifestParserTest& test) {
+      test.NavigateToNonOpaqueOriginIfNeeded();
+      agent_isolated_context_.emplace();
+      EXPECT_TRUE(
+          test.GetDocument().GetExecutionContext()->IsIsolatedContext());
+    }
+    ScopedIsolatedContext(const ScopedIsolatedContext&) = delete;
+    ScopedIsolatedContext& operator=(const ScopedIsolatedContext&) = delete;
+    ~ScopedIsolatedContext() = default;
+
+   private:
+    std::optional<ScopedAgentIsolatedContext> agent_isolated_context_;
+  };
 
  private:
   mojom::blink::ManifestPtr manifest_;
@@ -1284,8 +1333,9 @@ TEST_F(ManifestParserTest, DisplayOverrideParseRules) {
     EXPECT_EQ(0u, GetErrorCount());
   }
 
-  // Accept 'unframed'.
+  // Accept 'unframed' in an isolated context.
   {
+    ScopedIsolatedContext isolated_context(*this);
     auto& manifest = ParseManifest(R"({ "display_override": [ "unframed" ] })");
     EXPECT_THAT(manifest->display_override,
                 ElementsAre(DisplayOverrideItemIs(
@@ -1311,8 +1361,9 @@ TEST_F(ManifestParserTest, DisplayOverrideParseRules) {
     EXPECT_EQ(0u, GetErrorCount());
   }
 
-  // Accept 'unframed' with url_patterns.
+  // Accept 'unframed' with url_patterns in an isolated context.
   {
+    ScopedIsolatedContext isolated_context(*this);
     auto& manifest = ParseManifest(R"({
       "display_override": [
         {
@@ -1363,8 +1414,9 @@ TEST_F(ManifestParserTest, DisplayOverrideParseRules) {
         errors()[0]);
   }
 
-  // Accept mixed strings and objects.
+  // Accept mixed strings and objects in an isolated context.
   {
+    ScopedIsolatedContext isolated_context(*this);
     auto& manifest = ParseManifest(R"({
       "display_override": [
         "minimal-ui",
@@ -1389,6 +1441,7 @@ TEST_F(ManifestParserTest, DisplayOverrideParseRules) {
 
   // Invalid property type in url_patterns reports 'url_patterns' as member.
   {
+    ScopedIsolatedContext isolated_context(*this);
     auto& manifest = ParseManifest(R"({
       "display_override": [
         {
@@ -1411,6 +1464,7 @@ TEST_F(ManifestParserTest, DisplayOverrideParseRules) {
 }
 
 TEST_F(ManifestParserTest, DisplayOverrideAcceptsOutOfScopeUrlPatterns) {
+  ScopedIsolatedContext isolated_context(*this);
   // The manifest parser does not validate that URL patterns are same-origin or
   // in-scope. Consumers should verify the pattern is within the app scope
   // before applying the display mode.
@@ -1436,6 +1490,73 @@ TEST_F(ManifestParserTest, DisplayOverrideAcceptsOutOfScopeUrlPatterns) {
                           .pathname = {"/bar"}}),
            PatternDataEq({.protocol = {"http"}, .hostname = {"bar.com"}})})));
   EXPECT_EQ(0u, GetErrorCount());
+}
+
+TEST_F(ManifestParserTest, DisplayOverrideIgnoresUnframedInNonIsolatedContext) {
+  NavigateToNonOpaqueOriginIfNeeded();
+  Agent::ResetIsIsolatedContextForTest();
+  ASSERT_FALSE(GetDocument().GetExecutionContext()->IsIsolatedContext());
+
+  // Ignore 'unframed' string and fall through to subsequent overrides.
+  {
+    auto& manifest = ParseManifest(
+        R"({ "display_override": [ "unframed", "window-controls-overlay" ] })");
+    EXPECT_THAT(manifest->display_override,
+                ElementsAre(DisplayOverrideItemIs(
+                    mojom::blink::DisplayMode::kWindowControlsOverlay)));
+    EXPECT_EQ(0u, GetErrorCount());
+    EXPECT_FALSE(GetDocument().Loader()->GetUseCounter().IsCounted(
+        WebFeature::kUnframedIwa));
+  }
+
+  // Ignore 'unframed' object with url_patterns without error and fall through.
+  {
+    auto& manifest = ParseManifest(R"({
+      "display_override": [
+        {
+          "display": "unframed",
+          "url_patterns": [ {"pathname": "/bar"} ]
+        },
+        "minimal-ui"
+      ]
+    })");
+    EXPECT_THAT(manifest->display_override,
+                ElementsAre(DisplayOverrideItemIs(
+                    mojom::blink::DisplayMode::kMinimalUi)));
+    EXPECT_EQ(0u, GetErrorCount());
+    EXPECT_FALSE(GetDocument().Loader()->GetUseCounter().IsCounted(
+        WebFeature::kUnframedIwa));
+  }
+}
+
+TEST_F(ManifestParserTest,
+       DisplayOverrideIgnoresUnframedInOpaqueOriginEvenIfAgentIsolated) {
+  ASSERT_TRUE(
+      GetDocument().GetExecutionContext()->GetSecurityOrigin()->IsOpaque());
+  ScopedAgentIsolatedContext agent_isolated_context;
+  ASSERT_FALSE(GetDocument().GetExecutionContext()->IsIsolatedContext());
+
+  auto& manifest = ParseManifest(
+      R"({ "display_override": [ "unframed", "window-controls-overlay" ] })");
+  EXPECT_THAT(manifest->display_override,
+              ElementsAre(DisplayOverrideItemIs(
+                  mojom::blink::DisplayMode::kWindowControlsOverlay)));
+  EXPECT_EQ(0u, GetErrorCount());
+  EXPECT_FALSE(GetDocument().Loader()->GetUseCounter().IsCounted(
+      WebFeature::kUnframedIwa));
+}
+
+TEST_F(ManifestParserTest, UnframedUseCounterInIsolatedContext) {
+  ScopedIsolatedContext isolated_context(*this);
+  ASSERT_FALSE(GetDocument().Loader()->GetUseCounter().IsCounted(
+      WebFeature::kUnframedIwa));
+  auto& manifest = ParseManifest(R"({ "display_override": [ "unframed" ] })");
+  EXPECT_THAT(
+      manifest->display_override,
+      ElementsAre(DisplayOverrideItemIs(mojom::blink::DisplayMode::kUnframed)));
+  EXPECT_EQ(0u, GetErrorCount());
+  EXPECT_TRUE(GetDocument().Loader()->GetUseCounter().IsCounted(
+      WebFeature::kUnframedIwa));
 }
 
 TEST_F(ManifestParserTest, OrientationParseRules) {

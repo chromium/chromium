@@ -27,6 +27,7 @@
 #include "chrome/browser/web_applications/commands/run_on_os_login_command.h"
 #include "chrome/browser/web_applications/commands/web_app_uninstall_command.h"
 #include "chrome/browser/web_applications/model/display_override.h"
+#include "chrome/browser/web_applications/model/isolation_data.h"
 #include "chrome/browser/web_applications/mojom/user_display_mode.mojom.h"
 #include "chrome/browser/web_applications/policy/web_app_policy_manager.h"
 #include "chrome/browser/web_applications/proto/web_app.pb.h"
@@ -41,6 +42,7 @@
 #include "chrome/browser/web_applications/web_app_command_manager.h"
 #include "chrome/browser/web_applications/web_app_command_scheduler.h"
 #include "chrome/browser/web_applications/web_app_constants.h"
+#include "chrome/browser/web_applications/web_app_filter.h"
 #include "chrome/browser/web_applications/web_app_helpers.h"
 #include "chrome/browser/web_applications/web_app_icon_generator.h"
 #include "chrome/browser/web_applications/web_app_install_manager.h"
@@ -52,6 +54,7 @@
 #include "components/webapps/browser/uninstall_result_code.h"
 #include "components/webapps/common/web_app_id.h"
 #include "components/webapps/isolated_web_apps/scheme.h"
+#include "components/webapps/isolated_web_apps/types/iwa_version.h"
 #include "components/webapps/isolated_web_apps/types/storage_location.h"
 #include "content/public/common/content_features.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -202,6 +205,31 @@ class WebAppRegistrarTest : public WebAppTest {
     ScopedRegistryUpdate update =
         fake_provider().sync_bridge_unsafe().BeginUpdate();
     update->CreateApp(std::move(app));
+  }
+
+  webapps::AppId RegisterStandaloneAppWithDisplayOverride(
+      const GURL& start_url,
+      std::vector<DisplayOverride> display_mode_override,
+      std::optional<webapps::AppId> parent_app_id = std::nullopt,
+      bool is_isolated = false) {
+    auto web_app = test::CreateWebApp(start_url);
+    web_app->SetDisplayMode(DisplayMode::kStandalone);
+    web_app->SetUserDisplayMode(mojom::UserDisplayMode::kStandalone);
+    web_app->SetInstallState(proto::INSTALLED_WITH_OS_INTEGRATION);
+    web_app->SetDisplayModeOverride(std::move(display_mode_override));
+    if (parent_app_id) {
+      web_app->SetParentAppId(std::move(*parent_app_id));
+    }
+    if (is_isolated) {
+      web_app->SetIsolationData(
+          IsolationData::Builder(
+              IwaStorageOwnedBundle{"random_name", /*dev_mode=*/false},
+              *IwaVersion::Create("1.0.0"))
+              .Build());
+    }
+    const webapps::AppId app_id = web_app->app_id();
+    RegisterAppUnsafe(std::move(web_app));
+    return app_id;
   }
 
   void Uninstall(const webapps::AppId& app_id) {
@@ -1936,8 +1964,8 @@ class WebAppRegistrarDisplayModeTest
   // When user_display_mode indicates a user preference for opening in
   // a standalone window, we open in a minimal-ui window (for app_display_mode
   // 'browser' or 'minimal-ui') or a standalone window (for app_display_mode
-  // 'standalone' or 'fullscreen'). For all other display modes, keep the
-  // display modes as they're specified.
+  // 'standalone', 'fullscreen', or 'unframed' when non-isolated). For all
+  // other display modes, keep the display modes as they're specified.
   DisplayMode GetResolvedDisplayModeForStandaloneUDM() {
     switch (GetParam()) {
       case DisplayMode::kBrowser:
@@ -1945,9 +1973,8 @@ class WebAppRegistrarDisplayModeTest
         return DisplayMode::kMinimalUi;
       case DisplayMode::kStandalone:
       case DisplayMode::kFullscreen:
-        return DisplayMode::kStandalone;
       case DisplayMode::kUnframed:
-        return DisplayMode::kUnframed;
+        return DisplayMode::kStandalone;
       case DisplayMode::kWindowControlsOverlay:
         return DisplayMode::kWindowControlsOverlay;
       case DisplayMode::kTabbed:
@@ -2064,6 +2091,54 @@ TEST_P(WebAppRegistrarDisplayModeTest, UserStandaloneNoOverrideIsolated) {
           mojom::UserDisplayMode::kStandalone, {}, /*is_isolated=*/true);
   EXPECT_EQ(GetResolvedDisplayModeForStandaloneUDMIsolated(),
             registrar().GetAppEffectiveDisplayMode(app_id));
+}
+
+TEST_F(WebAppRegistrarTest, NonIwaDisplayOverrideSkipsUnframedAndFallsThrough) {
+  StartWebAppProvider();
+
+  const webapps::AppId fallback_app_id =
+      RegisterStandaloneAppWithDisplayOverride(
+          GURL("https://example.com/app1"),
+          {DisplayOverride::Create(DisplayMode::kUnframed),
+           DisplayOverride::Create(DisplayMode::kWindowControlsOverlay)});
+
+  EXPECT_EQ(DisplayMode::kWindowControlsOverlay,
+            registrar().GetAppEffectiveDisplayMode(fallback_app_id));
+
+  const webapps::AppId standalone_fallback_id =
+      RegisterStandaloneAppWithDisplayOverride(
+          GURL("https://example.com/app2"),
+          {DisplayOverride::Create(DisplayMode::kUnframed)});
+
+  EXPECT_EQ(DisplayMode::kStandalone,
+            registrar().GetAppEffectiveDisplayMode(standalone_fallback_id));
+}
+
+TEST_F(WebAppRegistrarTest, IwaAndIsolatedSubAppDisplayOverrideAllowUnframed) {
+  base::test::ScopedFeatureList scoped_feature_list(features::kIsolatedWebApps);
+  StartWebAppProvider();
+
+  const webapps::AppId iwa_id = RegisterStandaloneAppWithDisplayOverride(
+      GURL(kIwaUrl),
+      {DisplayOverride::Create(DisplayMode::kUnframed),
+       DisplayOverride::Create(DisplayMode::kWindowControlsOverlay)},
+      /*parent_app_id=*/std::nullopt,
+      /*is_isolated=*/true);
+
+  EXPECT_EQ(DisplayMode::kUnframed,
+            registrar().GetAppEffectiveDisplayMode(iwa_id));
+
+  const webapps::AppId sub_app_id = RegisterStandaloneAppWithDisplayOverride(
+      GURL(kIwaUrl).Resolve("sub_app/"),
+      {DisplayOverride::Create(DisplayMode::kUnframed)},
+      /*parent_app_id=*/iwa_id);
+  ASSERT_FALSE(
+      registrar().GetAppById(sub_app_id)->isolation_data().has_value());
+  ASSERT_TRUE(
+      registrar().AppMatches(sub_app_id, WebAppFilter::IsIsolatedSubApp()));
+
+  EXPECT_EQ(DisplayMode::kUnframed,
+            registrar().GetAppEffectiveDisplayMode(sub_app_id));
 }
 
 INSTANTIATE_TEST_SUITE_P(All,

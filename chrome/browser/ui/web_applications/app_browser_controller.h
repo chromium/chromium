@@ -286,10 +286,6 @@ class AppBrowserController : public ui::ColorProviderKey::InitializerSupplier,
 
   virtual bool IsIsolatedWebApp() const;
 
-  // TODO(crbug.com/40222062): Remove this mock when `WebAppBrowserTest`s
-  // support creating Isolated Web Apps.
-  virtual void SetIsolatedWebAppTrueForTesting();
-
   // Returns true when the app's effective display mode is
   // window-controls-overlay and the user has toggled WCO on for the app.
   virtual bool IsWindowControlsOverlayEnabled() const;

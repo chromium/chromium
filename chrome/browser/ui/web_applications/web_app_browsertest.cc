@@ -2936,7 +2936,7 @@ IN_PROC_BROWSER_TEST_F(WebAppBrowserTest, ManifestWithDisplayStandalone) {
        {blink::mojom::WebFeature::kWebAppManifestDisplayStandalone, 1}});
 }
 
-IN_PROC_BROWSER_TEST_F(WebAppBrowserTest, Unframed) {
+IN_PROC_BROWSER_TEST_F(WebAppBrowserTest, UnframedIgnoredForNonIsolatedPwa) {
   GURL test_url = embedded_https_test_server().GetURL(
       "/banners/"
       "manifest_test_page.html?manifest=manifest_unframed.json");
@@ -2945,17 +2945,13 @@ IN_PROC_BROWSER_TEST_F(WebAppBrowserTest, Unframed) {
   const webapps::AppId app_id = test::InstallPwaForCurrentUrl(browser());
   auto* provider = WebAppProvider::GetForTest(profile());
 
-  std::vector<DisplayMode> app_display_mode_override =
-      provider->registrar_unsafe().GetAppDisplayModeOverride(app_id);
-
-  ASSERT_EQ(1u, app_display_mode_override.size());
-  EXPECT_EQ(DisplayMode::kUnframed, app_display_mode_override[0]);
+  EXPECT_TRUE(
+      provider->registrar_unsafe().GetAppDisplayModeOverride(app_id).empty());
+  EXPECT_EQ(DisplayMode::kStandalone,
+            provider->registrar_unsafe().GetAppEffectiveDisplayMode(app_id));
 
   BrowserWindowInterface* const app_browser = LaunchWebAppBrowser(app_id);
-  web_app::AppBrowserController::From(app_browser)
-      ->SetIsolatedWebAppTrueForTesting();
-
-  EXPECT_TRUE(
+  EXPECT_FALSE(
       web_app::AppBrowserController::From(app_browser)->AppUsesUnframedMode());
 }
 

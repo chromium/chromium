@@ -36,6 +36,7 @@
 #include "third_party/blink/public/platform/web_string.h"
 #include "third_party/blink/renderer/core/css/media_list.h"
 #include "third_party/blink/renderer/core/css/parser/css_parser.h"
+#include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/frame/web_feature.h"
 #include "third_party/blink/renderer/core/permissions_policy/permissions_policy_parser.h"
 #include "third_party/blink/renderer/core/permissions_policy/policy_helper.h"
@@ -951,8 +952,10 @@ ManifestParser::ParseDisplayOverride(const JSONObject* object) {
     mojom::blink::DisplayMode display_enum =
         DisplayModeFromString(display_enum_string.Utf8());
 
-    if (!RuntimeEnabledFeatures::WebAppTabStripEnabled(execution_context_) &&
-        display_enum == mojom::blink::DisplayMode::kTabbed) {
+    if ((display_enum == mojom::blink::DisplayMode::kTabbed &&
+         !RuntimeEnabledFeatures::WebAppTabStripEnabled(execution_context_)) ||
+        (display_enum == mojom::blink::DisplayMode::kUnframed &&
+         !(execution_context_ && execution_context_->IsIsolatedContext()))) {
       display_enum = mojom::blink::DisplayMode::kUndefined;
     }
 

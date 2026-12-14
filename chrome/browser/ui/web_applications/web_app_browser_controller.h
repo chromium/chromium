@@ -118,7 +118,6 @@ class WebAppBrowserController : public AppBrowserController,
   bool AppUsesUnframedMode() const override;
   bool UrlMatchesUnframedPattern(const GURL& url) const override;
   bool IsIsolatedWebApp() const override;
-  void SetIsolatedWebAppTrueForTesting() override;
   gfx::Rect GetDefaultBounds() const override;
   bool HasReloadButton() const override;
   bool HasPendingUpdate() const override;
@@ -215,7 +214,6 @@ class WebAppBrowserController : public AppBrowserController,
   // change with manifest updates but the app window should continue using
   // whatever it was launched with.
   DisplayMode effective_display_mode_ = DisplayMode::kUndefined;
-  bool is_isolated_web_app_for_testing_ = false;
 
 #if BUILDFLAG(IS_CHROMEOS)
   const raw_ptr<const ash::SystemWebAppDelegate> system_app_;

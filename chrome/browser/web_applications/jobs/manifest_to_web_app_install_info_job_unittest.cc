@@ -15,6 +15,7 @@
 #include "base/check.h"
 #include "base/i18n/language_tag.h"
 #include "base/i18n/tag_converters.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
@@ -61,6 +62,9 @@ namespace {
 using testing::ElementsAre;
 
 constexpr SquareSizePx kIconSize = 64;
+
+constexpr std::string_view kIwaOrigin =
+    "isolated-app://berugqztij5biqquuk3mfwpsaibuegaqcitgfchwuosuofdjabzqaaic";
 
 // This value is greater than `kMaxIcons` in web_app_install_utils.cc.
 constexpr unsigned int kNumMaxIcons = 30;
@@ -164,6 +168,8 @@ class ManifestToWebAppInstallInfoJobTest : public WebAppTest {
 };
 
 TEST_F(ManifestToWebAppInstallInfoJobTest, BasicFieldsPopulated) {
+  start_url_ = GURL(base::StrCat({kIwaOrigin, "/index.html"}));
+  icon_url_ = GURL(base::StrCat({kIwaOrigin, "/icon.png"}));
   SetupBasicPageState();
   auto& manifest = GetPageManifest();
 
@@ -173,13 +179,13 @@ TEST_F(ManifestToWebAppInstallInfoJobTest, BasicFieldsPopulated) {
       blink::Manifest::DisplayOverride::CreateUnframed({FooUrlPattern()})};
 
   blink::Manifest::FileHandler handler;
-  handler.action = GURL("https://www.foo.bar/open-files");
+  handler.action = GURL(base::StrCat({kIwaOrigin, "/open-files"}));
   handler.accept[u"image/png"].push_back(u".png");
   handler.name = u"Images";
 
   blink::Manifest::ProtocolHandler protocol_handler;
   protocol_handler.protocol = u"mailto";
-  protocol_handler.url = GURL("https://www.foo.bar/handle=%s");
+  protocol_handler.url = GURL(base::StrCat({kIwaOrigin, "/handle=%s"}));
 
   blink::Manifest::ScopeExtension scope_extension;
   scope_extension.origin =
@@ -192,7 +198,7 @@ TEST_F(ManifestToWebAppInstallInfoJobTest, BasicFieldsPopulated) {
   related_app.id = u"id";
 
   blink::Manifest::NoteTaking note_taking;
-  note_taking.new_note_url = GURL("https://www.foo.bar/new-note-url");
+  note_taking.new_note_url = GURL(base::StrCat({kIwaOrigin, "/new-note-url"}));
 
   manifest = manifest.ToBuilder()
                  .SetDisplayOverride(std::move(display_override))
@@ -238,7 +244,8 @@ TEST_F(ManifestToWebAppInstallInfoJobTest, BasicFieldsPopulated) {
   EXPECT_EQ(1u, web_app_info->protocol_handlers.size());
   auto protocol_handler_info = web_app_info->protocol_handlers[0];
   EXPECT_EQ(protocol_handler_info.protocol, "mailto");
-  EXPECT_EQ(protocol_handler_info.url, GURL("https://www.foo.bar/handle=%s"));
+  EXPECT_EQ(protocol_handler_info.url,
+            GURL(base::StrCat({kIwaOrigin, "/handle=%s"})));
 
   // Check scope extensions were updated.
   EXPECT_EQ(1u, web_app_info->scope_extensions.size());
@@ -247,7 +254,7 @@ TEST_F(ManifestToWebAppInstallInfoJobTest, BasicFieldsPopulated) {
             url::Origin::Create(GURL("https://scope_extensions_origin.com/")));
   EXPECT_FALSE(scope_extension_info.has_origin_wildcard);
 
-  EXPECT_EQ(GURL("https://www.foo.bar/new-note-url"),
+  EXPECT_EQ(GURL(base::StrCat({kIwaOrigin, "/new-note-url"})),
             web_app_info->note_taking_new_note_url);
 
   // Check related applications were updated.
@@ -2370,6 +2377,8 @@ TEST_F(ManifestToWebAppInstallInfoLocalizationTest,
 }
 
 TEST_F(ManifestToWebAppInstallInfoJobTest, AcceptsUnframedDisplayOverride) {
+  start_url_ = GURL(base::StrCat({kIwaOrigin, "/index.html"}));
+  icon_url_ = GURL(base::StrCat({kIwaOrigin, "/icon.png"}));
   SetupBasicPageState();
   auto& manifest = GetPageManifest();
   manifest =
@@ -2382,6 +2391,27 @@ TEST_F(ManifestToWebAppInstallInfoJobTest, AcceptsUnframedDisplayOverride) {
   EXPECT_THAT(
       web_app_info->display_override,
       testing::ElementsAre(DisplayOverride::CreateUnframed({FooUrlPattern()})));
+}
+
+TEST_F(ManifestToWebAppInstallInfoJobTest,
+       SkipsUnframedDisplayOverrideForNonIsolatedApp) {
+  SetupBasicPageState();
+  auto& manifest = GetPageManifest();
+  manifest =
+      manifest.ToBuilder()
+          .SetDisplayOverride({blink::Manifest::DisplayOverride::CreateUnframed(
+                                   {FooUrlPattern()}),
+                               blink::Manifest::DisplayOverride::Create(
+                                   DisplayMode::kWindowControlsOverlay),
+                               blink::Manifest::DisplayOverride::Create(
+                                   DisplayMode::kMinimalUi)})
+          .BuildChecked();
+
+  auto web_app_info = GetWebAppInstallInfoFromJob(manifest);
+  EXPECT_THAT(web_app_info->display_override,
+              testing::ElementsAre(
+                  DisplayOverride::Create(DisplayMode::kWindowControlsOverlay),
+                  DisplayOverride::Create(DisplayMode::kMinimalUi)));
 }
 
 TEST_F(ManifestToWebAppInstallInfoJobTest, PopulateAnyIconsWithSvgMimeType) {
