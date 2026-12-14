@@ -1,26 +1,28 @@
 include_rules = [
+  # keep-sorted start
   "+components/browsing_data/content",
   "+components/browsing_data/core",
   "+components/page_load_metrics/browser",
+  "+components/privacy_sandbox",
   "+components/security_state/core",
   "+components/services/storage/public/cpp",
+  "+components/site_engagement/content",
+  "+components/strings",
   "+components/sync_preferences",
   "+components/tabs/public",
   "+components/url_formatter",
+  "+components/vector_icons",
   "+content/public/browser",
   "+content/public/common",
   "+content/public/test",
   "+mojo/public",
   "+net/base/schemeful_site.h",
   "+net/cookies",
-  "+third_party/blink/public",
-  "+components/privacy_sandbox",
-  "+components/site_engagement/content",
   "+services/metrics/public",
-  "+components/strings",
-  "+components/vector_icons",
+  "+third_party/blink/public",
   "+ui/base",
   "+ui/gfx",
+  # keep-sorted end
 ]
 
 specific_include_rules = {

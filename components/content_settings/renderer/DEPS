@@ -1,4 +1,5 @@
 include_rules = [
+  # keep-sorted start
   "+components/client_hints/common",
   "+content/public/child",
   "+content/public/common",
@@ -7,6 +8,7 @@ include_rules = [
   "+mojo/public",
   "+net/cookies/site_for_cookies.h",
   "+third_party/blink/public",
+  # keep-sorted end
 ]
 specific_include_rules = {
   "content_settings_agent_impl_browsertest.cc": [
