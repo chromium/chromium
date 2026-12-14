@@ -56,5 +56,5 @@ void PrintJavaScriptFeature::ScriptMessageReceived(
     return;
   }
 
-  helper->Print();
+  helper->Print(message.is_user_interacting());
 }

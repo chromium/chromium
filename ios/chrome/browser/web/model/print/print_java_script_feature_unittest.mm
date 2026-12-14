@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/web/model/print/print_java_script_feature.h"
 
 #import "base/strings/sys_string_conversions.h"
+#import "base/test/task_environment.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/web/model/print/print_handler.h"
 #import "ios/chrome/browser/web/model/print/print_tab_helper.h"
@@ -26,24 +27,24 @@ const char kButtonPageHtml[] =
 }
 
 @interface PrintJavaScriptFeatureTestPrinter : NSObject <PrintHandler>
-@property(nonatomic, readwrite) BOOL printInvoked;
+@property(nonatomic, readwrite) int printCount;
 @end
 
 @implementation PrintJavaScriptFeatureTestPrinter
 - (void)printView:(UIView*)view withTitle:(NSString*)title {
-  self.printInvoked = YES;
+  self.printCount++;
 }
 
 - (void)printView:(UIView*)view
              withTitle:(NSString*)title
     baseViewController:(UIViewController*)baseViewController {
-  self.printInvoked = YES;
+  self.printCount++;
 }
 
 - (void)printImage:(UIImage*)image
                  title:(NSString*)title
     baseViewController:(UIViewController*)baseViewController {
-  self.printInvoked = YES;
+  self.printCount++;
 }
 @end
 
@@ -84,7 +85,8 @@ class PrintJavaScriptFeatureTest : public PlatformTest {
   }
 
   web::ScopedTestingWebClient web_client_;
-  web::WebTaskEnvironment task_environment_;
+  web::WebTaskEnvironment task_environment_{
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   std::unique_ptr<TestProfileIOS> profile_;
   std::unique_ptr<web::WebState> web_state_;
   PrintJavaScriptFeatureTestPrinter* printer_;
@@ -92,41 +94,61 @@ class PrintJavaScriptFeatureTest : public PlatformTest {
 };
 
 TEST_F(PrintJavaScriptFeatureTest, PrintInvoked) {
-  ASSERT_FALSE(printer_.printInvoked);
+  ASSERT_EQ(printer_.printCount, 0);
 
   web_state()->WasShown();
   web::test::LoadHtml(base::SysUTF8ToNSString(kButtonPageHtml), web_state());
 
   ASSERT_TRUE(web::test::TapWebViewElementWithId(web_state(), "button"));
-  EXPECT_TRUE(printer_.printInvoked);
+  EXPECT_EQ(printer_.printCount, 1);
 }
 
 // Tests that window.print() from the main frame of a visible WebState is
 // forwarded to the printer.
 TEST_F(PrintJavaScriptFeatureTest, PrintFromVisibleMainFrame) {
-  ASSERT_FALSE(printer_.printInvoked);
+  ASSERT_EQ(printer_.printCount, 0);
 
   web_state()->WasShown();
   DeliverPrintMessage(/*is_user_interacting=*/false, /*is_main_frame=*/true);
-  EXPECT_TRUE(printer_.printInvoked);
+  EXPECT_EQ(printer_.printCount, 1);
+}
+
+// Tests that repeated ungestured window.print() calls from the main frame are
+// throttled after the first call, while user-interacting calls bypass the
+// throttle without unblocking subsequent ungestured calls.
+TEST_F(PrintJavaScriptFeatureTest, RepeatedUngesturedMainFramePrintsThrottled) {
+  ASSERT_EQ(printer_.printCount, 0);
+
+  web_state()->WasShown();
+  DeliverPrintMessage(/*is_user_interacting=*/false, /*is_main_frame=*/true);
+  EXPECT_EQ(printer_.printCount, 1);
+
+  DeliverPrintMessage(/*is_user_interacting=*/false, /*is_main_frame=*/true);
+  EXPECT_EQ(printer_.printCount, 1);
+
+  DeliverPrintMessage(/*is_user_interacting=*/true, /*is_main_frame=*/true);
+  EXPECT_EQ(printer_.printCount, 2);
+
+  DeliverPrintMessage(/*is_user_interacting=*/false, /*is_main_frame=*/true);
+  EXPECT_EQ(printer_.printCount, 2);
 }
 
 // Tests that window.print() from the main frame of a hidden WebState is
 // ignored.
 TEST_F(PrintJavaScriptFeatureTest, PrintIgnoredFromHiddenMainFrame) {
-  ASSERT_FALSE(printer_.printInvoked);
+  ASSERT_EQ(printer_.printCount, 0);
 
   web_state()->WasHidden();
   DeliverPrintMessage(/*is_user_interacting=*/false, /*is_main_frame=*/true);
-  EXPECT_FALSE(printer_.printInvoked);
+  EXPECT_EQ(printer_.printCount, 0);
 }
 
 // Tests that window.print() from a subframe of a hidden WebState is ignored
 // even when the user is interacting.
 TEST_F(PrintJavaScriptFeatureTest, PrintIgnoredFromHiddenSubframe) {
-  ASSERT_FALSE(printer_.printInvoked);
+  ASSERT_EQ(printer_.printCount, 0);
 
   web_state()->WasHidden();
   DeliverPrintMessage(/*is_user_interacting=*/true, /*is_main_frame=*/false);
-  EXPECT_FALSE(printer_.printInvoked);
+  EXPECT_EQ(printer_.printCount, 0);
 }

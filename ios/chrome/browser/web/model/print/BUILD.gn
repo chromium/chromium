@@ -21,6 +21,7 @@ source_set("print") {
     "//ios/chrome/browser/tabs/model",
     "//ios/web/public",
     "//ios/web/public/js_messaging",
+    "//ios/web/public/navigation",
   ]
   frameworks = [ "Foundation.framework" ]
 }
