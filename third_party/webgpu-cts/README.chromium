@@ -1,7 +1,7 @@
 Name: WebGPU Conformance Test Suite
 Short Name: webgpu-cts
 Version: N/A
-Revision: eceff4b8e6da5fb120fbcd0f5c60d58b2d8f7642
+Revision: 4bb3570b7ec5a0b76926627fd6ac1a07c437b718
 Update Mechanism: Autoroll
 URL: https://gpuweb.github.io/cts/
 SOURCE CODE: git clone https://github.com/gpuweb/cts.git
