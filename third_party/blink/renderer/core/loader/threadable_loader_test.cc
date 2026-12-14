@@ -647,6 +647,81 @@ TEST(ThreadableLoaderCCNSTest, ClassifyCCNSResponse) {
             Classification::kOpaqueFetchNonEmpty);
 }
 
+TEST(ThreadableLoaderCCNSTest, ShouldExemptEmptyOpaqueFetchForCCNS) {
+  test::TaskEnvironment task_environment;
+  using RequestContext = mojom::blink::RequestContextType;
+  using ResponseType = network::mojom::FetchResponseType;
+
+  auto make_empty_opaque_204 = [](bool include_credentials) {
+    ResourceResponse response(KURL("https://analytics.example/g/collect"));
+    response.SetHttpStatusCode(204);
+    response.SetExpectedContentLength(-1);
+    response.SetType(ResponseType::kOpaque);
+    response.SetTimingAllowPassed(false);
+    response.SetRequestIncludeCredentials(include_credentials);
+    response.SetHttpHeaderField(AtomicString("Cache-Control"),
+                                AtomicString("no-store"));
+    return response;
+  };
+
+  auto make_empty_opaque_200 = [](bool include_credentials) {
+    ResourceResponse response(KURL("https://ads.example/ccm/collect"));
+    response.SetHttpStatusCode(200);
+    response.SetExpectedContentLength(0);
+    response.SetType(ResponseType::kOpaque);
+    response.SetTimingAllowPassed(false);
+    response.SetRequestIncludeCredentials(include_credentials);
+    response.SetHttpHeaderField(AtomicString("Cache-Control"),
+                                AtomicString("no-store"));
+    response.SetHttpHeaderField(AtomicString("Content-Length"),
+                                AtomicString("0"));
+    return response;
+  };
+
+  // Feature disabled (default): never exempt.
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndDisableFeature(
+        features::kBackForwardCacheCCNSExemptEmptyOpaqueFetch);
+    EXPECT_FALSE(
+        ThreadableLoader::ShouldExemptEmptyOpaqueFetchForCCNSForTesting(
+            RequestContext::FETCH, make_empty_opaque_204(false)));
+    EXPECT_FALSE(
+        ThreadableLoader::ShouldExemptEmptyOpaqueFetchForCCNSForTesting(
+            RequestContext::FETCH, make_empty_opaque_200(true)));
+  }
+
+  // Feature enabled: exempts empty opaque `fetch()` regardless of credentials.
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeature(
+        features::kBackForwardCacheCCNSExemptEmptyOpaqueFetch);
+    EXPECT_TRUE(ThreadableLoader::ShouldExemptEmptyOpaqueFetchForCCNSForTesting(
+        RequestContext::FETCH, make_empty_opaque_204(true)));
+    EXPECT_TRUE(ThreadableLoader::ShouldExemptEmptyOpaqueFetchForCCNSForTesting(
+        RequestContext::FETCH, make_empty_opaque_204(false)));
+    EXPECT_TRUE(ThreadableLoader::ShouldExemptEmptyOpaqueFetchForCCNSForTesting(
+        RequestContext::FETCH, make_empty_opaque_200(true)));
+    EXPECT_TRUE(ThreadableLoader::ShouldExemptEmptyOpaqueFetchForCCNSForTesting(
+        RequestContext::FETCH, make_empty_opaque_200(false)));
+
+    // Guards still reject non-FETCH, TAO, non-opaque, and non-empty responses.
+    EXPECT_FALSE(
+        ThreadableLoader::ShouldExemptEmptyOpaqueFetchForCCNSForTesting(
+            RequestContext::SCRIPT, make_empty_opaque_204(false)));
+    ResourceResponse r_tao = make_empty_opaque_204(false);
+    r_tao.SetTimingAllowPassed(true);
+    EXPECT_FALSE(
+        ThreadableLoader::ShouldExemptEmptyOpaqueFetchForCCNSForTesting(
+            RequestContext::FETCH, r_tao));
+    ResourceResponse r_cors = make_empty_opaque_204(false);
+    r_cors.SetType(ResponseType::kCors);
+    EXPECT_FALSE(
+        ThreadableLoader::ShouldExemptEmptyOpaqueFetchForCCNSForTesting(
+            RequestContext::FETCH, r_cors));
+  }
+}
+
 TEST_F(ThreadableLoaderTest, RecordsCCNSResponseClassificationHistogram) {
   base::HistogramTester histogram_tester;
   KURL ccns_url("http://example.com/ccns-no-body");

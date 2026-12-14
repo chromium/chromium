@@ -194,6 +194,12 @@ BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE_PARAM(
     std::string,
     kBackForwardCacheCCNSAllowedDomains);
 
+// When enabled, empty cross-origin `no-cors` opaque `fetch()` responses without
+// `Timing-Allow-Origin` that carry `Cache-Control: no-store` will not disable
+// back/forward cache.
+BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(
+    kBackForwardCacheCCNSExemptEmptyOpaqueFetch);
+
 BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(kBackgroundResourceFetch);
 BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE_PARAM(
     bool,

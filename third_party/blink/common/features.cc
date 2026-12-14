@@ -211,6 +211,9 @@ BASE_FEATURE_PARAM(std::string,
                    &kBackForwardCacheCCNSAllowlist,
                    "");
 
+BASE_FEATURE(kBackForwardCacheCCNSExemptEmptyOpaqueFetch,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 // Enable background resource fetch in Blink. See https://crbug.com/1379780 for
 // more details.
 BASE_FEATURE(kBackgroundResourceFetch, base::FEATURE_ENABLED_BY_DEFAULT);

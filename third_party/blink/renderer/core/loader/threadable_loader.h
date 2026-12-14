@@ -169,6 +169,13 @@ class CORE_EXPORT ThreadableLoader final
       mojom::blink::RequestContextType request_context,
       const ResourceResponse& response);
 
+  // Returns whether a `Cache-Control: no-store` response received for
+  // `request_context` is exempted from blocking BFCache under
+  // `kBackForwardCacheCCNSExemptEmptyOpaqueFetch`.
+  static bool ShouldExemptEmptyOpaqueFetchForCCNSForTesting(
+      mojom::blink::RequestContextType request_context,
+      const ResourceResponse& response);
+
  private:
   void Clear();
 

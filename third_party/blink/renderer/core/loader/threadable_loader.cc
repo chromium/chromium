@@ -103,6 +103,14 @@ bool IsDomainAllowedForCCNS(const KURL& url) {
 // `Transfer-Encoding` (which overrides `Content-Length` per RFC 9112 §6.3),
 // and Service Worker responses (where `ExpectedContentLength()` may default
 // to 0 even with a body stream).
+//
+// The CCNS exemption trusts these headers and does not re-check the body as it
+// arrives. `net::HttpStreamParser` enforces them for HTTP/1.1, while
+// Chromium's HTTP/2 and HTTP/3 streams do not reject DATA frames that
+// contradict them (unlike RFC 9113 §8.1.1 / RFC 9114 §4.1.2). Any such bytes
+// stay inside an opaque response the page cannot read, so they are less
+// exposed than `no-store` subresources such as images, which never block
+// BFCache.
 bool IsResponseGuaranteedEmptyByHeaders(const ResourceResponse& response) {
   if (response.WasFetchedViaServiceWorker()) {
     return false;
@@ -150,6 +158,28 @@ ThreadableLoader::CCNSResponseClassification ClassifyCCNSResponse(
   return response.RequestIncludeCredentials()
              ? Classification::kOpaqueFetchEmptyNoTAOCredentialed
              : Classification::kOpaqueFetchEmptyNoTAOUncredentialed;
+}
+
+bool ShouldExemptEmptyOpaqueFetchForCCNS(
+    mojom::blink::RequestContextType request_context,
+    const ResourceResponse& response) {
+  if (!base::FeatureList::IsEnabled(
+          features::kBackForwardCacheCCNSExemptEmptyOpaqueFetch)) {
+    return false;
+  }
+
+  using Classification = ThreadableLoader::CCNSResponseClassification;
+  switch (ClassifyCCNSResponse(request_context, response)) {
+    case Classification::kOpaqueFetchEmptyNoTAOUncredentialed:
+    case Classification::kOpaqueFetchEmptyNoTAOCredentialed:
+      return true;
+    case Classification::kNonFetchContext:
+    case Classification::kNonOpaqueFetchNonEmpty:
+    case Classification::kNonOpaqueFetchEmpty:
+    case Classification::kOpaqueFetchNonEmpty:
+    case Classification::kOpaqueFetchEmptyWithTimingAllow:
+      return false;
+  }
 }
 
 }  // namespace
@@ -407,7 +437,8 @@ void ThreadableLoader::ResponseReceived(Resource* resource,
     base::UmaHistogramEnumeration(
         "BackForwardCache.CCNS.JSNetworkRequestResponseClassification",
         ClassifyCCNSResponse(request_context_, response));
-    if (!IsDomainAllowedForCCNS(resource->Url())) {
+    if (!IsDomainAllowedForCCNS(resource->Url()) &&
+        !ShouldExemptEmptyOpaqueFetchForCCNS(request_context_, response)) {
       execution_context_->GetScheduler()->RegisterStickyFeature(
           SchedulingPolicy::Feature::
               kJsNetworkRequestReceivedCacheControlNoStoreResource,
@@ -516,6 +547,13 @@ ThreadableLoader::ClassifyCCNSResponseForTesting(
     mojom::blink::RequestContextType request_context,
     const ResourceResponse& response) {
   return ClassifyCCNSResponse(request_context, response);
+}
+
+// static
+bool ThreadableLoader::ShouldExemptEmptyOpaqueFetchForCCNSForTesting(
+    mojom::blink::RequestContextType request_context,
+    const ResourceResponse& response) {
+  return ShouldExemptEmptyOpaqueFetchForCCNS(request_context, response);
 }
 
 }  // namespace blink

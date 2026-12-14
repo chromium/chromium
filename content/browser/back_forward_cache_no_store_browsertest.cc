@@ -35,6 +35,7 @@
 #include "net/dns/mock_host_resolver.h"
 #include "net/net_buildflags.h"
 #include "net/test/embedded_test_server/controllable_http_response.h"
+#include "net/test/embedded_test_server/http_response.h"
 #include "net/test/embedded_test_server/install_default_websocket_handlers.h"
 #include "net/test/test_data_directory.h"
 #include "services/network/public/mojom/clear_data_filter.mojom.h"
@@ -1251,6 +1252,490 @@ IN_PROC_BROWSER_TEST_P(
   ASSERT_TRUE(rfh_a.WaitUntilRenderFrameDeleted());
 
   // Go back and check that it was not restored.
+  ASSERT_TRUE(HistoryGoBack(shell()->web_contents()));
+  ExpectNotRestored({NotRestoredReason::kBlocklistedFeatures},
+                    {BlocklistedFeature::kMainResourceHasCacheControlNoStore,
+                     BlocklistedFeature::
+                         kJsNetworkRequestReceivedCacheControlNoStoreResource},
+                    {}, {}, {}, FROM_HERE);
+}
+
+namespace {
+
+// Mirrors `blink::ThreadableLoader::CCNSResponseClassification` enum values
+// recorded to `BackForwardCache.CCNS.JSNetworkRequestResponseClassification`.
+constexpr int kClassificationOpaqueFetchEmptyWithTimingAllow = 4;
+constexpr int kClassificationOpaqueFetchEmptyNoTAOUncredentialed = 5;
+constexpr int kClassificationOpaqueFetchEmptyNoTAOCredentialed = 6;
+
+// Sends a `fetch()` with explicit `mode` and `credentials` options in
+// `execution_target` and awaits the response headers.
+void SendFetchRequestWithOptions(const ToRenderFrameHost& execution_target,
+                                 const GURL& url,
+                                 const std::string& mode,
+                                 const std::string& credentials) {
+  ASSERT_EQ(42, EvalJs(execution_target, JsReplace(
+                                             R"(
+      fetch($1, {mode: $2, credentials: $3}).then(() => 42);
+      )",
+                                             url, mode, credentials)));
+}
+
+// Registers custom CCNS response handlers used by the empty opaque fetch
+// BFCache browser tests.
+void RegisterEmptyOpaqueFetchTestHandlers(net::EmbeddedTestServer* server) {
+  server->RegisterRequestHandler(base::BindRepeating(
+      [](const net::test_server::HttpRequest& request)
+          -> std::unique_ptr<net::test_server::HttpResponse> {
+        const GURL& url = request.GetURL();
+        if (url.path() == "/ccns-204") {
+          auto response =
+              std::make_unique<net::test_server::BasicHttpResponse>();
+          response->set_code(net::HTTP_NO_CONTENT);
+          response->AddCustomHeader("Cache-Control", "no-store");
+          return response;
+        }
+        if (url.path() == "/ccns-200-empty") {
+          auto response =
+              std::make_unique<net::test_server::BasicHttpResponse>();
+          response->set_code(net::HTTP_OK);
+          response->AddCustomHeader("Cache-Control", "no-store");
+          response->set_content_type("text/plain");
+          response->set_content("");
+          return response;
+        }
+        if (url.path() == "/ccns-200-body") {
+          auto response =
+              std::make_unique<net::test_server::BasicHttpResponse>();
+          response->set_code(net::HTTP_OK);
+          response->AddCustomHeader("Cache-Control", "no-store");
+          response->set_content_type("text/plain");
+          response->set_content("sensitive-payload");
+          return response;
+        }
+        if (url.path() == "/ccns-200-chunked-empty") {
+          return std::make_unique<net::test_server::RawHttpResponse>(
+              "HTTP/1.1 200 OK\r\n"
+              "Cache-Control: no-store\r\n"
+              "Content-Type: text/plain\r\n"
+              "Transfer-Encoding: chunked\r\n",
+              "0\r\n\r\n");
+        }
+        if (url.path() == "/ccns-200-cl0-chunked-body") {
+          return std::make_unique<net::test_server::RawHttpResponse>(
+              "HTTP/1.1 200 OK\r\n"
+              "Cache-Control: no-store\r\n"
+              "Content-Type: text/plain\r\n"
+              "Content-Length: 0\r\n"
+              "Transfer-Encoding: chunked\r\n",
+              "6\r\nsecret\r\n0\r\n\r\n");
+        }
+        if (url.path() == "/ccns-204-tao") {
+          auto response =
+              std::make_unique<net::test_server::BasicHttpResponse>();
+          response->set_code(net::HTTP_NO_CONTENT);
+          response->AddCustomHeader("Cache-Control", "no-store");
+          response->AddCustomHeader("Timing-Allow-Origin", "*");
+          response->AddCustomHeader("Server-Timing", "user;desc=\"alice\"");
+          return response;
+        }
+        if (url.path() == "/ccns-204-cors") {
+          auto response =
+              std::make_unique<net::test_server::BasicHttpResponse>();
+          response->set_code(net::HTTP_NO_CONTENT);
+          response->AddCustomHeader("Cache-Control", "no-store");
+          response->AddCustomHeader("Access-Control-Allow-Origin", "*");
+          return response;
+        }
+        if (url.path() == "/worker-import-scripts.js") {
+          auto response =
+              std::make_unique<net::test_server::BasicHttpResponse>();
+          response->set_code(net::HTTP_OK);
+          response->set_content_type("application/javascript");
+          response->set_content(
+              "const target = new URLSearchParams(location.search).get('url');"
+              "importScripts(target);"
+              "postMessage('done');");
+          return response;
+        }
+        if (url.path() == "/ccns-empty-script.js") {
+          auto response =
+              std::make_unique<net::test_server::BasicHttpResponse>();
+          response->set_code(net::HTTP_OK);
+          response->AddCustomHeader("Cache-Control", "no-store");
+          response->set_content_type("application/javascript");
+          response->set_content("");
+          return response;
+        }
+        return nullptr;
+      }));
+}
+
+}  // namespace
+
+// Tests BFCache behavior when `kBackForwardCacheCCNSExemptEmptyOpaqueFetch` is
+// enabled.
+class BackForwardCacheWithCCNSExemptEmptyOpaqueFetchBrowserTest
+    : public BackForwardCacheBrowserTest {
+ public:
+  // Enables `kBackForwardCacheCCNSExemptEmptyOpaqueFetch`.
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    EnableFeatureAndSetParams(
+        blink::features::kBackForwardCacheCCNSExemptEmptyOpaqueFetch, "", "");
+    BackForwardCacheBrowserTest::SetUpCommandLine(command_line);
+  }
+};
+
+// Cross-origin `no-cors` `fetch()` receiving a 204 CCNS response without TAO
+// should not block BFCache and should record the credentialed empty-opaque
+// classification bucket.
+IN_PROC_BROWSER_TEST_F(
+    BackForwardCacheWithCCNSExemptEmptyOpaqueFetchBrowserTest,
+    CrossOriginNoCors204Restored) {
+  RegisterEmptyOpaqueFetchTestHandlers(embedded_test_server());
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  GURL url_a_no_store(embedded_test_server()->GetURL(
+      "a.com", "/set-header?Cache-Control: no-store"));
+  GURL url_b(embedded_test_server()->GetURL("b.com", "/title1.html"));
+  GURL url_b_204(embedded_test_server()->GetURL("b.com", "/ccns-204"));
+
+  ASSERT_TRUE(NavigateToURL(shell(), url_a_no_store));
+  RenderFrameHostImplWrapper rfh_a(current_frame_host());
+
+  SendFetchRequestWithOptions(shell(), url_b_204, "no-cors", "include");
+
+  ASSERT_TRUE(NavigateToURL(shell(), url_b));
+  ASSERT_TRUE(rfh_a->IsInBackForwardCache());
+
+  ASSERT_TRUE(HistoryGoBack(shell()->web_contents()));
+  ExpectRestored(FROM_HERE);
+
+  FetchHistogramsFromChildProcesses();
+  histogram_tester().ExpectUniqueSample(
+      "BackForwardCache.CCNS.JSNetworkRequestResponseClassification",
+      kClassificationOpaqueFetchEmptyNoTAOCredentialed, 1);
+}
+
+// Cross-origin `no-cors` `fetch()` receiving a 200 OK with `Content-Length: 0`
+// and CCNS (such as Google Ads `/ccm/collect`) should not block BFCache.
+IN_PROC_BROWSER_TEST_F(
+    BackForwardCacheWithCCNSExemptEmptyOpaqueFetchBrowserTest,
+    CrossOriginNoCors200EmptyBodyRestored) {
+  RegisterEmptyOpaqueFetchTestHandlers(embedded_test_server());
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  GURL url_a_no_store(embedded_test_server()->GetURL(
+      "a.com", "/set-header?Cache-Control: no-store"));
+  GURL url_b(embedded_test_server()->GetURL("b.com", "/title1.html"));
+  GURL url_b_empty(embedded_test_server()->GetURL("b.com", "/ccns-200-empty"));
+
+  ASSERT_TRUE(NavigateToURL(shell(), url_a_no_store));
+  RenderFrameHostImplWrapper rfh_a(current_frame_host());
+
+  SendFetchRequestWithOptions(shell(), url_b_empty, "no-cors", "include");
+
+  ASSERT_TRUE(NavigateToURL(shell(), url_b));
+  ASSERT_TRUE(rfh_a->IsInBackForwardCache());
+
+  ASSERT_TRUE(HistoryGoBack(shell()->web_contents()));
+  ExpectRestored(FROM_HERE);
+}
+
+// Cross-origin `no-cors` `fetch()` receiving a non-empty CCNS response body
+// must still block BFCache (prevents `InternalResponse` / `Cache::put()` body
+// resurrection across BFCache).
+IN_PROC_BROWSER_TEST_F(
+    BackForwardCacheWithCCNSExemptEmptyOpaqueFetchBrowserTest,
+    CrossOriginNoCorsNonEmptyBodyBlocked) {
+  RegisterEmptyOpaqueFetchTestHandlers(embedded_test_server());
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  GURL url_a_no_store(embedded_test_server()->GetURL(
+      "a.com", "/set-header?Cache-Control: no-store"));
+  GURL url_b(embedded_test_server()->GetURL("b.com", "/title1.html"));
+  GURL url_b_body(embedded_test_server()->GetURL("b.com", "/ccns-200-body"));
+
+  ASSERT_TRUE(NavigateToURL(shell(), url_a_no_store));
+  RenderFrameHostImplWrapper rfh_a(current_frame_host());
+
+  SendFetchRequestWithOptions(shell(), url_b_body, "no-cors", "include");
+
+  ASSERT_TRUE(NavigateToURL(shell(), url_b));
+  ASSERT_TRUE(rfh_a.WaitUntilRenderFrameDeleted());
+
+  ASSERT_TRUE(HistoryGoBack(shell()->web_contents()));
+  ExpectNotRestored({NotRestoredReason::kBlocklistedFeatures},
+                    {BlocklistedFeature::kMainResourceHasCacheControlNoStore,
+                     BlocklistedFeature::
+                         kJsNetworkRequestReceivedCacheControlNoStoreResource},
+                    {}, {}, {}, FROM_HERE);
+}
+
+// Cross-origin `no-cors` `fetch()` with `Transfer-Encoding: chunked` and no
+// `Content-Length` header fails closed and blocks BFCache.
+IN_PROC_BROWSER_TEST_F(
+    BackForwardCacheWithCCNSExemptEmptyOpaqueFetchBrowserTest,
+    CrossOriginNoCorsChunkedUnknownLengthBlocked) {
+  RegisterEmptyOpaqueFetchTestHandlers(embedded_test_server());
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  GURL url_a_no_store(embedded_test_server()->GetURL(
+      "a.com", "/set-header?Cache-Control: no-store"));
+  GURL url_b(embedded_test_server()->GetURL("b.com", "/title1.html"));
+  GURL url_b_chunked(
+      embedded_test_server()->GetURL("b.com", "/ccns-200-chunked-empty"));
+
+  ASSERT_TRUE(NavigateToURL(shell(), url_a_no_store));
+  RenderFrameHostImplWrapper rfh_a(current_frame_host());
+
+  SendFetchRequestWithOptions(shell(), url_b_chunked, "no-cors", "include");
+
+  ASSERT_TRUE(NavigateToURL(shell(), url_b));
+  ASSERT_TRUE(rfh_a.WaitUntilRenderFrameDeleted());
+
+  ASSERT_TRUE(HistoryGoBack(shell()->web_contents()));
+  ExpectNotRestored({NotRestoredReason::kBlocklistedFeatures},
+                    {BlocklistedFeature::kMainResourceHasCacheControlNoStore,
+                     BlocklistedFeature::
+                         kJsNetworkRequestReceivedCacheControlNoStoreResource},
+                    {}, {}, {}, FROM_HERE);
+}
+
+// A response sending both `Content-Length: 0` and `Transfer-Encoding: chunked`
+// with a non-empty chunked body must fail closed and block BFCache.
+IN_PROC_BROWSER_TEST_F(
+    BackForwardCacheWithCCNSExemptEmptyOpaqueFetchBrowserTest,
+    CrossOriginNoCorsContentLengthZeroWithChunkedBodyBlocked) {
+  RegisterEmptyOpaqueFetchTestHandlers(embedded_test_server());
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  GURL url_a_no_store(embedded_test_server()->GetURL(
+      "a.com", "/set-header?Cache-Control: no-store"));
+  GURL url_b(embedded_test_server()->GetURL("b.com", "/title1.html"));
+  GURL url_b_cl0_chunked(
+      embedded_test_server()->GetURL("b.com", "/ccns-200-cl0-chunked-body"));
+
+  ASSERT_TRUE(NavigateToURL(shell(), url_a_no_store));
+  RenderFrameHostImplWrapper rfh_a(current_frame_host());
+
+  SendFetchRequestWithOptions(shell(), url_b_cl0_chunked, "no-cors", "include");
+
+  ASSERT_TRUE(NavigateToURL(shell(), url_b));
+  ASSERT_TRUE(rfh_a.WaitUntilRenderFrameDeleted());
+
+  ASSERT_TRUE(HistoryGoBack(shell()->web_contents()));
+  ExpectNotRestored({NotRestoredReason::kBlocklistedFeatures},
+                    {BlocklistedFeature::kMainResourceHasCacheControlNoStore,
+                     BlocklistedFeature::
+                         kJsNetworkRequestReceivedCacheControlNoStoreResource},
+                    {}, {}, {}, FROM_HERE);
+}
+
+// Cross-origin `no-cors` `fetch()` receiving a 204 CCNS response with
+// `Timing-Allow-Origin` passing must still block BFCache (guards against
+// `Server-Timing` and body-size leaks via `PerformanceResourceTiming`).
+IN_PROC_BROWSER_TEST_F(
+    BackForwardCacheWithCCNSExemptEmptyOpaqueFetchBrowserTest,
+    CrossOriginNoCors204WithTimingAllowOriginBlocked) {
+  RegisterEmptyOpaqueFetchTestHandlers(embedded_test_server());
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  GURL url_a_no_store(embedded_test_server()->GetURL(
+      "a.com", "/set-header?Cache-Control: no-store"));
+  GURL url_b(embedded_test_server()->GetURL("b.com", "/title1.html"));
+  GURL url_b_tao(embedded_test_server()->GetURL("b.com", "/ccns-204-tao"));
+
+  ASSERT_TRUE(NavigateToURL(shell(), url_a_no_store));
+  RenderFrameHostImplWrapper rfh_a(current_frame_host());
+
+  SendFetchRequestWithOptions(shell(), url_b_tao, "no-cors", "include");
+
+  FetchHistogramsFromChildProcesses();
+  histogram_tester().ExpectUniqueSample(
+      "BackForwardCache.CCNS.JSNetworkRequestResponseClassification",
+      kClassificationOpaqueFetchEmptyWithTimingAllow, 1);
+
+  ASSERT_TRUE(NavigateToURL(shell(), url_b));
+  ASSERT_TRUE(rfh_a.WaitUntilRenderFrameDeleted());
+
+  ASSERT_TRUE(HistoryGoBack(shell()->web_contents()));
+  ExpectNotRestored({NotRestoredReason::kBlocklistedFeatures},
+                    {BlocklistedFeature::kMainResourceHasCacheControlNoStore,
+                     BlocklistedFeature::
+                         kJsNetworkRequestReceivedCacheControlNoStoreResource},
+                    {}, {}, {}, FROM_HERE);
+}
+
+// Same-origin `fetch()` with `mode: 'no-cors'` produces `kBasic` (not
+// `kOpaque`) and must still block BFCache even on 204 No Content.
+IN_PROC_BROWSER_TEST_F(
+    BackForwardCacheWithCCNSExemptEmptyOpaqueFetchBrowserTest,
+    SameOriginNoCors204Blocked) {
+  RegisterEmptyOpaqueFetchTestHandlers(embedded_test_server());
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  GURL url_a_no_store(embedded_test_server()->GetURL(
+      "a.com", "/set-header?Cache-Control: no-store"));
+  GURL url_a_204(embedded_test_server()->GetURL("a.com", "/ccns-204"));
+  GURL url_b(embedded_test_server()->GetURL("b.com", "/title1.html"));
+
+  ASSERT_TRUE(NavigateToURL(shell(), url_a_no_store));
+  RenderFrameHostImplWrapper rfh_a(current_frame_host());
+
+  SendFetchRequestWithOptions(shell(), url_a_204, "no-cors", "include");
+
+  ASSERT_TRUE(NavigateToURL(shell(), url_b));
+  ASSERT_TRUE(rfh_a.WaitUntilRenderFrameDeleted());
+
+  ASSERT_TRUE(HistoryGoBack(shell()->web_contents()));
+  ExpectNotRestored({NotRestoredReason::kBlocklistedFeatures},
+                    {BlocklistedFeature::kMainResourceHasCacheControlNoStore,
+                     BlocklistedFeature::
+                         kJsNetworkRequestReceivedCacheControlNoStoreResource},
+                    {}, {}, {}, FROM_HERE);
+}
+
+// Cross-origin CORS 204 No Content (`FetchResponseType::kCors`) must remain
+// blocked (rejects same-origin/CORS 204 auth-oracle and header leaks).
+IN_PROC_BROWSER_TEST_F(
+    BackForwardCacheWithCCNSExemptEmptyOpaqueFetchBrowserTest,
+    CrossOriginCors204Blocked) {
+  RegisterEmptyOpaqueFetchTestHandlers(embedded_test_server());
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  GURL url_a_no_store(embedded_test_server()->GetURL(
+      "a.com", "/set-header?Cache-Control: no-store"));
+  GURL url_b(embedded_test_server()->GetURL("b.com", "/title1.html"));
+  GURL url_b_cors_204(
+      embedded_test_server()->GetURL("b.com", "/ccns-204-cors"));
+
+  ASSERT_TRUE(NavigateToURL(shell(), url_a_no_store));
+  RenderFrameHostImplWrapper rfh_a(current_frame_host());
+
+  SendFetchRequestWithOptions(shell(), url_b_cors_204, "cors", "omit");
+
+  ASSERT_TRUE(NavigateToURL(shell(), url_b));
+  ASSERT_TRUE(rfh_a.WaitUntilRenderFrameDeleted());
+
+  ASSERT_TRUE(HistoryGoBack(shell()->web_contents()));
+  ExpectNotRestored({NotRestoredReason::kBlocklistedFeatures},
+                    {BlocklistedFeature::kMainResourceHasCacheControlNoStore,
+                     BlocklistedFeature::
+                         kJsNetworkRequestReceivedCacheControlNoStoreResource},
+                    {}, {}, {}, FROM_HERE);
+}
+
+// DedicatedWorker `importScripts()` loads a cross-origin `no-cors` `kOpaque`
+// CCNS script through `ThreadableLoader` with `RequestContextType::SCRIPT`.
+// Even with an empty (`Content-Length: 0`) body, it must NOT be exempted.
+IN_PROC_BROWSER_TEST_F(
+    BackForwardCacheWithCCNSExemptEmptyOpaqueFetchBrowserTest,
+    DedicatedWorkerCrossOriginImportScriptsBlocked) {
+  RegisterEmptyOpaqueFetchTestHandlers(embedded_test_server());
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  GURL url_a_no_store(embedded_test_server()->GetURL(
+      "a.com", "/set-header?Cache-Control: no-store"));
+  GURL url_b(embedded_test_server()->GetURL("b.com", "/title1.html"));
+  GURL url_b_script(
+      embedded_test_server()->GetURL("b.com", "/ccns-empty-script.js"));
+
+  ASSERT_TRUE(NavigateToURL(shell(), url_a_no_store));
+  RenderFrameHostImplWrapper rfh_a(current_frame_host());
+
+  ASSERT_EQ("done", EvalJs(shell(), JsReplace(
+                                        R"(
+      new Promise((resolve, reject) => {
+        const w = new Worker(
+            '/worker-import-scripts.js?url=' + encodeURIComponent($1));
+        w.onmessage = (e) => resolve(e.data);
+        w.onerror = (e) => reject(e.message);
+      });
+      )",
+                                        url_b_script)));
+
+  ASSERT_TRUE(NavigateToURL(shell(), url_b));
+  ASSERT_TRUE(rfh_a.WaitUntilRenderFrameDeleted());
+
+  ASSERT_TRUE(HistoryGoBack(shell()->web_contents()));
+  ExpectNotRestored({NotRestoredReason::kBlocklistedFeatures},
+                    {BlocklistedFeature::kMainResourceHasCacheControlNoStore,
+                     BlocklistedFeature::
+                         kJsNetworkRequestReceivedCacheControlNoStoreResource},
+                    {}, {}, {}, FROM_HERE);
+}
+
+// Cross-origin `no-cors` `fetch()` with `credentials: 'omit'` receiving a 204
+// CCNS response restores from BFCache and records the uncredentialed
+// empty-opaque classification bucket.
+IN_PROC_BROWSER_TEST_F(
+    BackForwardCacheWithCCNSExemptEmptyOpaqueFetchBrowserTest,
+    UncredentialedCrossOriginNoCors204Restored) {
+  RegisterEmptyOpaqueFetchTestHandlers(embedded_test_server());
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  GURL url_a_no_store(embedded_test_server()->GetURL(
+      "a.com", "/set-header?Cache-Control: no-store"));
+  GURL url_b(embedded_test_server()->GetURL("b.com", "/title1.html"));
+  GURL url_b_204(embedded_test_server()->GetURL("b.com", "/ccns-204"));
+
+  ASSERT_TRUE(NavigateToURL(shell(), url_a_no_store));
+  RenderFrameHostImplWrapper rfh_a(current_frame_host());
+
+  SendFetchRequestWithOptions(shell(), url_b_204, "no-cors", "omit");
+
+  ASSERT_TRUE(NavigateToURL(shell(), url_b));
+  ASSERT_TRUE(rfh_a->IsInBackForwardCache());
+
+  ASSERT_TRUE(HistoryGoBack(shell()->web_contents()));
+  ExpectRestored(FROM_HERE);
+
+  FetchHistogramsFromChildProcesses();
+  histogram_tester().ExpectUniqueSample(
+      "BackForwardCache.CCNS.JSNetworkRequestResponseClassification",
+      kClassificationOpaqueFetchEmptyNoTAOUncredentialed, 1);
+}
+
+// Tests default disabled behavior of
+// `kBackForwardCacheCCNSExemptEmptyOpaqueFetch`.
+class BackForwardCacheWithCCNSExemptEmptyOpaqueFetchDisabledBrowserTest
+    : public BackForwardCacheBrowserTest {
+ public:
+  // Explicitly disables `kBackForwardCacheCCNSExemptEmptyOpaqueFetch`.
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    DisableFeature(
+        blink::features::kBackForwardCacheCCNSExemptEmptyOpaqueFetch);
+    BackForwardCacheBrowserTest::SetUpCommandLine(command_line);
+  }
+};
+
+// When the feature is disabled, cross-origin `no-cors` 204 CCNS responses must
+// still block BFCache while still recording classification UMA.
+IN_PROC_BROWSER_TEST_F(
+    BackForwardCacheWithCCNSExemptEmptyOpaqueFetchDisabledBrowserTest,
+    CrossOriginNoCors204BlockedWhenDisabled) {
+  RegisterEmptyOpaqueFetchTestHandlers(embedded_test_server());
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  GURL url_a_no_store(embedded_test_server()->GetURL(
+      "a.com", "/set-header?Cache-Control: no-store"));
+  GURL url_b(embedded_test_server()->GetURL("b.com", "/title1.html"));
+  GURL url_b_204(embedded_test_server()->GetURL("b.com", "/ccns-204"));
+
+  ASSERT_TRUE(NavigateToURL(shell(), url_a_no_store));
+  RenderFrameHostImplWrapper rfh_a(current_frame_host());
+
+  SendFetchRequestWithOptions(shell(), url_b_204, "no-cors", "include");
+
+  FetchHistogramsFromChildProcesses();
+  histogram_tester().ExpectUniqueSample(
+      "BackForwardCache.CCNS.JSNetworkRequestResponseClassification",
+      kClassificationOpaqueFetchEmptyNoTAOCredentialed, 1);
+
+  ASSERT_TRUE(NavigateToURL(shell(), url_b));
+  ASSERT_TRUE(rfh_a.WaitUntilRenderFrameDeleted());
+
   ASSERT_TRUE(HistoryGoBack(shell()->web_contents()));
   ExpectNotRestored({NotRestoredReason::kBlocklistedFeatures},
                     {BlocklistedFeature::kMainResourceHasCacheControlNoStore,
