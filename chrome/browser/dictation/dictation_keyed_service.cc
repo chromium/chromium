@@ -588,12 +588,10 @@ void DictationKeyedService::OnOnDevicePrefChanged() {
   if (!model_broker_client) {
     return;
   }
-  // TODO(crbug.com/565835493): Temporary workaround to download in foreground
-  // (kUserBlocking priority). Switch to kBestEffort background download once
-  // manifest broker exposes a best-effort request API before teamfood launch.
   model_broker_client->RequestAssetsFor(
       optimization_guide::mojom::OnDeviceFeature::
-          kSpeechRecognitionSmallExpertModel);
+          kSpeechRecognitionSmallExpertModel,
+      optimization_guide::mojom::AssetRequestPriority::kBestEffort);
 }
 
 void DictationKeyedService::DidInstallConnector() {

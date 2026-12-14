@@ -912,17 +912,22 @@ class FakeModelBroker : public optimization_guide::mojom::ModelBroker {
       const std::string& use_case,
       mojo::PendingRemote<on_device_model::mojom::DownloadObserver> observer)
       override {}
+  struct AssetRequest {
+    std::string use_case;
+    optimization_guide::mojom::AssetRequestPriority priority;
+  };
+
   void RequestAssetsFor(
       const std::string& use_case,
       optimization_guide::mojom::AssetRequestPriority priority) override {
-    request_future_.SetValue(use_case);
+    request_future_.SetValue(AssetRequest{use_case, priority});
   }
 
-  std::string TakeRequestedUseCase() { return request_future_.Take(); }
+  AssetRequest TakeAssetRequest() { return request_future_.Take(); }
 
  private:
   mojo::Receiver<optimization_guide::mojom::ModelBroker> receiver_{this};
-  base::test::TestFuture<std::string> request_future_;
+  base::test::TestFuture<AssetRequest> request_future_;
 };
 
 class DictationKeyedServiceOnDeviceDownloadTest : public testing::Test {
@@ -964,10 +969,12 @@ TEST_F(DictationKeyedServiceOnDeviceDownloadTest,
   });
 
   profile_->GetPrefs()->SetBoolean(prefs::kVoiceTypingOnDeviceEnabled, true);
-  EXPECT_EQ(fake_broker_.TakeRequestedUseCase(),
-            optimization_guide::ToUseCaseName(
-                optimization_guide::mojom::OnDeviceFeature::
-                    kSpeechRecognitionSmallExpertModel));
+  const FakeModelBroker::AssetRequest request = fake_broker_.TakeAssetRequest();
+  EXPECT_EQ(request.use_case, optimization_guide::ToUseCaseName(
+                                  optimization_guide::mojom::OnDeviceFeature::
+                                      kSpeechRecognitionSmallExpertModel));
+  EXPECT_EQ(request.priority,
+            optimization_guide::mojom::AssetRequestPriority::kBestEffort);
 
   // Turning the pref off does not create another broker client (enforced by
   // WillOnce above).
