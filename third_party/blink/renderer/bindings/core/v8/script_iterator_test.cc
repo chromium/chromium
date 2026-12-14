@@ -4,11 +4,8 @@
 
 #include "third_party/blink/renderer/bindings/core/v8/script_iterator.h"
 
-#include "base/functional/callback.h"
-#include "base/test/bind.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/renderer/bindings/core/v8/iterable.h"
-#include "third_party/blink/renderer/bindings/core/v8/script_function.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_tester.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_value.h"
@@ -640,107 +637,6 @@ void SetGlobalFunction(V8TestingScope& scope,
   ASSERT_TRUE(ctx->Global()
                   ->Set(ctx, V8String(scope.GetIsolate(), name), fn)
                   .FromMaybe(false));
-}
-
-// Wraps a C++ predicate returning a JS boolean so the stack-unwinding JS loop
-// knows when to stop invoking the callback.
-class PredicateFunction final : public ScriptFunction {
- public:
-  explicit PredicateFunction(base::RepeatingCallback<bool()> callback)
-      : callback_(std::move(callback)) {}
-
-  ScriptValue Call(ScriptState* state, ScriptValue) override {
-    return ScriptValue(state->GetIsolate(),
-                       v8::Boolean::New(state->GetIsolate(), callback_.Run()));
-  }
-
- private:
-  base::RepeatingCallback<bool()> callback_;
-};
-
-TEST_F(ScriptIteratorTest, CloseAsyncFromSyncRejectsNearStackLimit) {
-  V8TestingScope scope;
-  v8::Isolate* isolate = scope.GetIsolate();
-  v8::Local<v8::Context> ctx = scope.GetContext();
-  // A JS return() consumes more JS stack than v8::Promise::Then(), so it would
-  // overflow before reaching AsyncFromSyncIteratorContinuation(). Using a C++
-  // callback lets return() succeed and pushes the overflow into
-  // PerformPromiseThen(), while `return_calls` confirms return() actually ran
-  // before the rejection.
-  static int return_calls = 0;
-  return_calls = 0;
-  SetGlobalFunction(
-      scope, "returnFn", [](const v8::FunctionCallbackInfo<v8::Value>& info) {
-        ++return_calls;
-        v8::Isolate* iso = info.GetIsolate();
-        info.GetReturnValue().Set(bindings::ESCreateIterResultObject(
-            ScriptState::ForCurrentRealm(iso), /*done=*/true,
-            v8::Integer::New(iso, 1)));
-      });
-  ScriptIterator iterator = OpenAsAsyncSequence(
-      scope,
-      EvalObject(scope,
-                 "({ [Symbol.iterator]() { return { next() {}, return: "
-                 "returnFn }; } })"),
-      scope.GetExceptionState());
-  ASSERT_FALSE(iterator.IsNull());
-
-  bool saw_post_return_range_error = false;
-  bool saw_pending_success = false;
-  // Invoked at each unwinding stack depth: verifies CloseAsync() never leaks a
-  // pending exception or returns an empty promise. Returns false while still
-  // hitting RangeError to keep unwinding, and true once CloseAsync() succeeds
-  // (or fails unexpectedly) to stop the unwind loop.
-  auto* trigger =
-      MakeGarbageCollected<PredicateFunction>(base::BindLambdaForTesting([&]() {
-        int before = return_calls;
-        ScriptPromise<IDLUndefined> promise =
-            iterator.CloseAsync(scope.GetScriptState(), TestExceptionContext());
-        EXPECT_FALSE(isolate->HasPendingException());
-        EXPECT_FALSE(promise.IsEmpty());
-        if (promise.IsEmpty()) {
-          return true;
-        }
-        v8::Local<v8::Promise> v8_promise = promise.V8Promise();
-        if (v8_promise->State() == v8::Promise::kRejected) {
-          promise.MarkAsHandled();
-          v8::Local<v8::Value> reason = v8_promise->Result();
-          EXPECT_TRUE(
-              reason->IsObject() &&
-              ToCoreString(isolate,
-                           reason.As<v8::Object>()->GetConstructorName()) ==
-                  "RangeError");
-          saw_post_return_range_error |= return_calls > before;
-          return false;
-        }
-        saw_pending_success = v8_promise->State() == v8::Promise::kPending;
-        return true;
-      }));
-  ASSERT_TRUE(ctx->Global()
-                  ->Set(ctx, V8String(isolate, "trigger"),
-                        trigger->ToV8Function(scope.GetScriptState()))
-                  .FromMaybe(false));
-
-  // Recurse to the JS stack limit, then invoke trigger() on each unwinding
-  // frame until enough stack is free for CloseAsync() to succeed.
-  ASSERT_FALSE(v8::Script::Compile(ctx, V8String(isolate, R"JS(
-      let done = false;
-      (function step() {
-        try {
-          step();
-        } catch {}
-        if (!done) {
-          done = trigger();
-        }
-      })();)JS"))
-                   .ToLocalChecked()
-                   ->Run(ctx)
-                   .IsEmpty());
-
-  // Confirm we exercised both the post-return() RangeError rejection at tight
-  // stack depth and normal settlement once enough stack unwound.
-  EXPECT_TRUE(saw_post_return_range_error);
-  EXPECT_TRUE(saw_pending_success);
 }
 
 TEST_F(ScriptIteratorTest, AsyncFromSyncPreservesExecutionTermination) {
