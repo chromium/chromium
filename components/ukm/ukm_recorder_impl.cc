@@ -1003,6 +1003,17 @@ bool UkmRecorderImpl::ShouldRecordUrl(SourceId source_id,
     return false;
   }
 
+  // app:// and isolated-app:// URLs require app-sync consent, whatever the
+  // type of `source_id` is (e.g. Isolated Web App navigations use
+  // NAVIGATION_ID sources, which only require MSBB consent).
+  if ((sanitized_url.SchemeIs(kAppScheme) ||
+       sanitized_url.SchemeIs(kIsolatedAppScheme)) &&
+      !recording_enabled(UkmConsentType::APPS)) {
+    MaybeRecordDroppedSource(record_dropped_reason,
+                             DroppedDataReason::APPS_CONSENT_DISABLED);
+    return false;
+  }
+
   if (GetSourceIdType(source_id) == SourceIdType::EXTENSION_ID) {
     if (ShouldDropExtensionUrl(sanitized_url, record_dropped_reason)) {
       return false;

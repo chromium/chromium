@@ -590,6 +590,78 @@ TEST(UkmRecorderImplTest, VerifyShouldDropEntry) {
   EXPECT_TRUE(impl.ShouldDropEntryForTesting(app_entry.get()));
 }
 
+TEST(UkmRecorderImplTest, AppSchemesRequireAppsConsent) {
+  TestUkmRecorderImpl impl;
+  impl.UpdateRecording({MSBB});
+
+  const GURL kWebUrl("https://example.com/");
+  const GURL kAppUrl("app://play/abcdefghijklmnopqrstuvwxyzabcdef/");
+  const GURL kIsolatedAppUrl(
+      "isolated-app://"
+      "pl2ctdpnkf7ltse22mpjdb376etd3ydo7s72lgspuopgzcwl5tkqaaic/");
+  // app:// URLs are only supported for APP_ID sources.
+  const SourceId app_id = ConvertToSourceId(1, SourceIdType::APP_ID);
+  const SourceId isolated_app_id = ConvertToSourceId(2, SourceIdType::DEFAULT);
+  const SourceId navigation_id =
+      ConvertToSourceId(3, SourceIdType::NAVIGATION_ID);
+  const SourceId isolated_app_navigation_id =
+      ConvertToSourceId(4, SourceIdType::NAVIGATION_ID);
+
+  {
+    base::HistogramTester histogram_tester;
+
+    // Without APPS consent, app:// and isolated-app:// URLs are dropped, the
+    // latter even for source types that only require MSBB consent.
+    impl.UpdateSourceURL(app_id, kAppUrl);
+    impl.UpdateSourceURL(isolated_app_id, kIsolatedAppUrl);
+    EXPECT_TRUE(impl.sources().empty());
+
+    // isolated-app:// redirect hops are stripped from navigations.
+    UkmSource::NavigationData navigation_data;
+    navigation_data.urls = {kIsolatedAppUrl, kWebUrl};
+    impl.RecordNavigation(navigation_id, navigation_data);
+    ASSERT_TRUE(impl.sources().contains(navigation_id));
+    EXPECT_THAT(impl.sources().at(navigation_id)->urls(),
+                testing::ElementsAre(kWebUrl));
+
+    // Navigations landing on an isolated-app:// URL are dropped.
+    UkmSource::NavigationData isolated_app_navigation_data;
+    isolated_app_navigation_data.urls = {kWebUrl, kIsolatedAppUrl};
+    impl.RecordNavigation(isolated_app_navigation_id,
+                          isolated_app_navigation_data);
+    EXPECT_FALSE(impl.sources().contains(isolated_app_navigation_id));
+
+    histogram_tester.ExpectUniqueSample(
+        "UKM.Sources.Dropped", DroppedDataReason::APPS_CONSENT_DISABLED, 3);
+  }
+
+  // With APPS consent, app:// and isolated-app:// URLs are kept.
+  impl.UpdateRecording({MSBB, APPS});
+  impl.UpdateSourceURL(app_id, kAppUrl);
+  impl.UpdateSourceURL(isolated_app_id, kIsolatedAppUrl);
+  ASSERT_TRUE(impl.sources().contains(app_id));
+  EXPECT_EQ(kAppUrl, impl.sources().at(app_id)->url());
+  ASSERT_TRUE(impl.sources().contains(isolated_app_id));
+  EXPECT_EQ(kIsolatedAppUrl, impl.sources().at(isolated_app_id)->url());
+}
+
+TEST(UkmRecorderImplTest, AppSchemesWithConsentRestructure) {
+  base::test::ScopedFeatureList feature_list(
+      metrics::features::kRestructureMetricsConsentSettings);
+  TestUkmRecorderImpl impl;
+  // Consent types are ignored with the consent restructure, so enabling
+  // recording is enough to record isolated-app:// URLs.
+  impl.EnableRecording();
+
+  const GURL kIsolatedAppUrl(
+      "isolated-app://"
+      "pl2ctdpnkf7ltse22mpjdb376etd3ydo7s72lgspuopgzcwl5tkqaaic/");
+  const SourceId isolated_app_id = ConvertToSourceId(1, SourceIdType::DEFAULT);
+  impl.UpdateSourceURL(isolated_app_id, kIsolatedAppUrl);
+  ASSERT_TRUE(impl.sources().contains(isolated_app_id));
+  EXPECT_EQ(kIsolatedAppUrl, impl.sources().at(isolated_app_id)->url());
+}
+
 TEST(UkmRecorderImplTest, WebDXFeaturesConsent) {
   TestUkmRecorderImpl impl;
 

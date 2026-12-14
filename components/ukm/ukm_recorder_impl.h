@@ -241,6 +241,9 @@ class COMPONENT_EXPORT(UKM_RECORDER) UkmRecorderImpl : public UkmRecorder {
   FRIEND_TEST_ALL_PREFIXES(UkmRecorderImplTest, AddRemoveObserver);
   FRIEND_TEST_ALL_PREFIXES(UkmRecorderImplTest,
                            ObserverNotifiedWhenNotRecording);
+  FRIEND_TEST_ALL_PREFIXES(UkmRecorderImplTest, AppSchemesRequireAppsConsent);
+  FRIEND_TEST_ALL_PREFIXES(UkmRecorderImplTest,
+                           AppSchemesWithConsentRestructure);
   FRIEND_TEST_ALL_PREFIXES(UkmRecorderImplTest, WebDXFeaturesConsent);
   FRIEND_TEST_ALL_PREFIXES(UkmRecorderImplTest, WebDXFeaturesSampling);
   FRIEND_TEST_ALL_PREFIXES(UkmRecorderImplTest, WebDXFeaturesMaxLimit);

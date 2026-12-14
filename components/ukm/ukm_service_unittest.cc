@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "base/containers/flat_map.h"
+#include "base/containers/span.h"
 #include "base/containers/to_vector.h"
 #include "base/functional/bind.h"
 #include "base/hash/hash.h"
@@ -260,6 +261,56 @@ class UkmServiceTest : public testing::Test {
 
   static SourceId GetNonAllowlistedSourceId(int64_t id) {
     return ConvertToSourceId(id, SourceIdType::DEFAULT);
+  }
+
+  struct SchemeTestCase {
+    const char* url;
+    bool expected_kept;
+  };
+
+  // Records an entry for a NAVIGATION_ID source of each URL in `test_cases`,
+  // with `consent_state` granted, and verifies which source URLs are reported.
+  void VerifySupportedSchemes(UkmConsentState consent_state,
+                              base::span<const SchemeTestCase> test_cases) {
+    ScopedUkmFeatureParams params({});
+    UkmService service(&prefs_, &client_,
+                       std::make_unique<MockDemographicMetricsProvider>());
+    TestRecordingHelper recorder(&service);
+    service.SetIsWebstoreExtensionCallback(
+        base::BindRepeating(&TestIsWebstoreExtension));
+
+    EXPECT_EQ(GetPersistedLogCount(), 0);
+    service.Initialize();
+    task_runner_->RunUntilIdle();
+    service.UpdateRecording(consent_state);
+    service.EnableReporting();
+
+    int64_t id_counter = 1;
+    int expected_kept_count = 0;
+    for (const auto& test : test_cases) {
+      auto source_id = GetAllowlistedSourceId(id_counter++);
+      recorder.UpdateSourceURL(source_id, GURL(test.url));
+      TestEvent1(source_id).Record(&service);
+      if (test.expected_kept) {
+        ++expected_kept_count;
+      }
+    }
+
+    service.Flush(metrics::MetricsLogsEventManager::CreateReason::kUnknown);
+    EXPECT_EQ(GetPersistedLogCount(), 1);
+    Report proto_report = GetPersistedReport();
+
+    EXPECT_EQ(expected_kept_count, proto_report.sources_size());
+    for (const auto& test : test_cases) {
+      bool found = false;
+      for (int i = 0; i < proto_report.sources_size(); ++i) {
+        if (proto_report.sources(i).urls(0).url() == test.url) {
+          found = true;
+          break;
+        }
+      }
+      EXPECT_EQ(test.expected_kept, found) << test.url;
+    }
   }
 
  protected:
@@ -1656,10 +1707,7 @@ TEST_F(UkmServiceTest, AllowlistIdType) {
 }
 
 TEST_F(UkmServiceTest, SupportedSchemes) {
-  struct {
-    const char* url;
-    bool expected_kept;
-  } test_cases[] = {
+  static constexpr SchemeTestCase kTestCases[] = {
       {"http://google.ca/", true},
       {"https://google.ca/", true},
       {"about:blank", true},
@@ -1677,59 +1725,22 @@ TEST_F(UkmServiceTest, SupportedSchemes) {
       {"abc://google.ca/", false},
       {"www.google.ca/", false},
   };
-
-  ScopedUkmFeatureParams params({});
-  UkmService service(&prefs_, &client_,
-                     std::make_unique<MockDemographicMetricsProvider>());
-  TestRecordingHelper recorder(&service);
-  service.SetIsWebstoreExtensionCallback(
-      base::BindRepeating(&TestIsWebstoreExtension));
-
-  EXPECT_EQ(GetPersistedLogCount(), 0);
-  service.Initialize();
-  task_runner_->RunUntilIdle();
-  service.UpdateRecording({UkmConsentType::MSBB, UkmConsentType::EXTENSIONS});
-  service.EnableReporting();
-
-  int64_t id_counter = 1;
-  int expected_kept_count = 0;
-  for (const auto& test : test_cases) {
-    auto source_id = GetAllowlistedSourceId(id_counter++);
-    recorder.UpdateSourceURL(source_id, GURL(test.url));
-    TestEvent1(source_id).Record(&service);
-    if (test.expected_kept) {
-      ++expected_kept_count;
-    }
-  }
-
-  service.Flush(metrics::MetricsLogsEventManager::CreateReason::kUnknown);
-  EXPECT_EQ(GetPersistedLogCount(), 1);
-  Report proto_report = GetPersistedReport();
-
-  EXPECT_EQ(expected_kept_count, proto_report.sources_size());
-  for (const auto& test : test_cases) {
-    bool found = false;
-    for (int i = 0; i < proto_report.sources_size(); ++i) {
-      if (proto_report.sources(i).urls(0).url() == test.url) {
-        found = true;
-        break;
-      }
-    }
-    EXPECT_EQ(test.expected_kept, found) << test.url;
-  }
+  VerifySupportedSchemes(
+      {UkmConsentType::MSBB, UkmConsentType::EXTENSIONS, UkmConsentType::APPS},
+      kTestCases);
 }
 
-TEST_F(UkmServiceTest, SupportedSchemesNoExtensions) {
-  struct {
-    const char* url;
-    bool expected_kept;
-  } test_cases[] = {
+TEST_F(UkmServiceTest, SupportedSchemesMsbbOnly) {
+  static constexpr SchemeTestCase kTestCases[] = {
       {"http://google.ca/", true},
       {"https://google.ca/", true},
       {"about:blank", true},
       {"chrome://version/", true},
       // app:// URLs are only supported for APP_ID sources.
       {"app://play/abcdefghijklmnopqrstuvwxyzabcdef/", false},
+      {"isolated-app://"
+       "pl2ctdpnkf7ltse22mpjdb376etd3ydo7s72lgspuopgzcwl5tkqaaic/",
+       false},
       {"chrome-extension://bhcnanendmgjjeghamaccjnochlnhcgj/", false},
       {"chrome-extension://abcdefghijklmnopqrstuvwxyzabcdef/", false},
       {"ftp://google.ca/", false},
@@ -1737,44 +1748,23 @@ TEST_F(UkmServiceTest, SupportedSchemesNoExtensions) {
       {"abc://google.ca/", false},
       {"www.google.ca/", false},
   };
+  VerifySupportedSchemes({UkmConsentType::MSBB}, kTestCases);
+}
 
-  ScopedUkmFeatureParams params({});
-  UkmService service(&prefs_, &client_,
-                     std::make_unique<MockDemographicMetricsProvider>());
-  TestRecordingHelper recorder(&service);
-
-  EXPECT_EQ(GetPersistedLogCount(), 0);
-  service.Initialize();
-  task_runner_->RunUntilIdle();
-  service.UpdateRecording({UkmConsentType::MSBB});
-  service.EnableReporting();
-
-  int64_t id_counter = 1;
-  int expected_kept_count = 0;
-  for (const auto& test : test_cases) {
-    auto source_id = GetAllowlistedSourceId(id_counter++);
-    recorder.UpdateSourceURL(source_id, GURL(test.url));
-    TestEvent1(source_id).Record(&service);
-    if (test.expected_kept) {
-      ++expected_kept_count;
-    }
-  }
-
-  service.Flush(metrics::MetricsLogsEventManager::CreateReason::kUnknown);
-  EXPECT_EQ(GetPersistedLogCount(), 1);
-  Report proto_report = GetPersistedReport();
-
-  EXPECT_EQ(expected_kept_count, proto_report.sources_size());
-  for (const auto& test : test_cases) {
-    bool found = false;
-    for (int i = 0; i < proto_report.sources_size(); ++i) {
-      if (proto_report.sources(i).urls(0).url() == test.url) {
-        found = true;
-        break;
-      }
-    }
-    EXPECT_EQ(test.expected_kept, found) << test.url;
-  }
+TEST_F(UkmServiceTest, SupportedSchemesNoApps) {
+  static constexpr SchemeTestCase kTestCases[] = {
+      {"https://google.ca/", true},
+      {"chrome-extension://bhcnanendmgjjeghamaccjnochlnhcgj/", true},
+      // app:// URLs are only supported for APP_ID sources. isolated-app://
+      // URLs require APPS consent, even when recorded with a source type that
+      // only requires MSBB consent.
+      {"app://play/abcdefghijklmnopqrstuvwxyzabcdef/", false},
+      {"isolated-app://"
+       "pl2ctdpnkf7ltse22mpjdb376etd3ydo7s72lgspuopgzcwl5tkqaaic/",
+       false},
+  };
+  VerifySupportedSchemes({UkmConsentType::MSBB, UkmConsentType::EXTENSIONS},
+                         kTestCases);
 }
 
 TEST_F(UkmServiceTest, SanitizeUrlAuthParams) {
