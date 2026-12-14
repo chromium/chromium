@@ -58,7 +58,7 @@ class MultipleFieldsTemporalInputTypeView final
 
  private:
   // DateTimeEditElement::EditControlOwner functions
-  void DidBlurFromControl(mojom::blink::FocusType) final;
+  void DidBlurFromControl(mojom::blink::FocusType, BlurEventBehavior) final;
   void DidFocusOnControl(mojom::blink::FocusType) final;
   void EditControlValueChanged() final;
   String FormatDateTimeFieldsState(const DateTimeFieldsState&) const override;

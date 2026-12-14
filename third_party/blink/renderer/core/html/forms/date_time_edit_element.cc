@@ -577,9 +577,11 @@ const ComputedStyle* DateTimeEditElement::CustomStyleForLayoutObject(
   return builder.TakeStyle();
 }
 
-void DateTimeEditElement::DidBlurFromField(mojom::blink::FocusType focus_type) {
+void DateTimeEditElement::DidBlurFromField(
+    mojom::blink::FocusType focus_type,
+    BlurEventBehavior blur_event_behavior) {
   if (edit_control_owner_)
-    edit_control_owner_->DidBlurFromControl(focus_type);
+    edit_control_owner_->DidBlurFromControl(focus_type, blur_event_behavior);
 }
 
 void DateTimeEditElement::DidFocusOnField(mojom::blink::FocusType focus_type) {

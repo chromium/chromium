@@ -179,7 +179,8 @@ inline bool MultipleFieldsTemporalInputTypeView::ContainsFocusedShadowElement()
 }
 
 void MultipleFieldsTemporalInputTypeView::DidBlurFromControl(
-    mojom::blink::FocusType focus_type) {
+    mojom::blink::FocusType focus_type,
+    BlurEventBehavior blur_event_behavior) {
   // We don't need to call blur(). This function is called when control
   // lost focus.
 
@@ -187,7 +188,11 @@ void MultipleFieldsTemporalInputTypeView::DidBlurFromControl(
     return;
   EventQueueScope scope;
   // Remove focus ring by CSS "focus" pseudo-class.
-  GetElement().SetFocused(false, focus_type, BlurEventBehavior::kFire);
+  if (!RuntimeEnabledFeatures::
+          ForwardBlurEventBehaviorInTemporalInputsEnabled()) {
+    blur_event_behavior = BlurEventBehavior::kFire;
+  }
+  GetElement().SetFocused(false, focus_type, blur_event_behavior);
 }
 
 void MultipleFieldsTemporalInputTypeView::DidFocusOnControl(

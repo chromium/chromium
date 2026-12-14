@@ -155,7 +155,7 @@ void DateTimeFieldElement::SetFocused(bool value,
               .SetDoNotSetFocus(true)
               .Build());
     } else {
-      field_owner_->DidBlurFromField(focus_type);
+      field_owner_->DidBlurFromField(focus_type, blur_event_behavior);
     }
   }
 
