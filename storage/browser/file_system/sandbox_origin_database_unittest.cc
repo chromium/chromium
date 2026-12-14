@@ -31,6 +31,7 @@ const base::FilePath::CharType kFileSystemDirName[] =
     FILE_PATH_LITERAL("File System");
 const base::FilePath::CharType kOriginDatabaseName[] =
     FILE_PATH_LITERAL("Origins");
+
 }  // namespace
 
 TEST(SandboxOriginDatabaseTest, BasicTest) {
@@ -296,6 +297,28 @@ TEST(SandboxOriginDatabaseTest, DatabaseRecoveryForMissingDBFileTest) {
     EXPECT_FALSE(path.empty());
     EXPECT_TRUE(database->HasOriginPath(kOrigin2));
   }
+}
+
+TEST(SandboxOriginDatabaseTest, NoRecoveryForTransientErrorTest) {
+  base::ScopedTempDir dir;
+  ASSERT_TRUE(dir.CreateUniqueTempDir());
+  const base::FilePath kFSDir = dir.GetPath().Append(kFileSystemDirName);
+  EXPECT_TRUE(base::CreateDirectory(kFSDir));
+
+  TooManyOpenFilesEnv env;
+  SandboxOriginDatabase database(kFSDir, &env);
+  const std::string kOrigin("foo.example.com");
+  base::FilePath path;
+  EXPECT_TRUE(database.GetPathForOrigin(kOrigin, &path));
+  EXPECT_TRUE(base::CreateDirectory(kFSDir.Append(path)));
+  database.DropDatabase();
+
+  // A transient error must not make the database get repaired or deleted.
+  env.set_fail_opens(true);
+  EXPECT_FALSE(database.HasOriginPath(kOrigin));
+  env.set_fail_opens(false);
+  EXPECT_TRUE(database.HasOriginPath(kOrigin));
+  EXPECT_TRUE(base::DirectoryExists(kFSDir.Append(path)));
 }
 
 }  // namespace storage

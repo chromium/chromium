@@ -15,6 +15,7 @@
 #include "base/check.h"
 #include "base/containers/span.h"
 #include "base/containers/stack.h"
+#include "base/files/file.h"
 #include "base/files/file_enumerator.h"
 #include "base/files/file_util.h"
 #include "base/location.h"
@@ -114,6 +115,27 @@ const char* LastIntegerKey() {
 std::string GetFileLookupKey(SandboxDirectoryDatabase::FileId file_id) {
   return base::NumberToString(file_id);
 }
+
+namespace {
+
+// Returns whether `status`, from opening the database, indicates that the
+// database is corrupt.
+bool IndicatesCorruption(const leveldb::Status& status) {
+  if (status.IsCorruption()) {
+    return true;
+  }
+  // A missing MANIFEST-* file causes an IOError with FILE_ERROR_NOT_FOUND from
+  // opening it, instead of a Corruption error.
+  leveldb_env::MethodID method;
+  base::File::Error error = base::File::FILE_OK;
+  return status.IsIOError() &&
+         leveldb_env::ParseMethodAndError(status, &method, &error) ==
+             leveldb_env::METHOD_AND_BFE &&
+         method == leveldb_env::kNewSequentialFile &&
+         error == base::File::FILE_ERROR_NOT_FOUND;
+}
+
+}  // namespace
 
 // Assumptions:
 //  - Any database entry is one of:
@@ -730,11 +752,12 @@ bool SandboxDirectoryDatabase::Init(RecoveryOption recovery_option) {
   }
   HandleError(FROM_HERE, status);
 
-  // Corruption due to missing necessary MANIFEST-* file causes IOError instead
-  // of Corruption error.
-  // Try to repair database even when IOError case.
-  if (!status.IsCorruption() && !status.IsIOError())
+  // Only try to repair (or delete) the database if it is corrupt. Other errors,
+  // e.g. from running out of file descriptors, may be transient, and repairing
+  // a database that can't be read right now can lose its contents.
+  if (!IndicatesCorruption(status)) {
     return false;
+  }
 
   switch (recovery_option) {
     case FAIL_ON_CORRUPTION:

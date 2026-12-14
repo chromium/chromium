@@ -691,4 +691,22 @@ TEST_F(SandboxDirectoryDatabaseTest, TestRepairDatabase_MissingManifest) {
   EXPECT_TRUE(db()->IsFileSystemConsistent());
 }
 
+TEST_F(SandboxDirectoryDatabaseTest, NoRecoveryForTransientErrorTest) {
+  FileId file_id;
+  CreateFile(0, FPL("foo"), FPL("hoge"), &file_id);
+  CloseDatabase();
+
+  TooManyOpenFilesEnv env;
+  SandboxDirectoryDatabase database(path(), &env);
+
+  // A transient error must not make the database get repaired or deleted.
+  env.set_fail_opens(true);
+  FileId found_id;
+  EXPECT_FALSE(database.GetFileWithPath(base::FilePath(FPL("foo")), &found_id));
+  env.set_fail_opens(false);
+  EXPECT_TRUE(database.GetFileWithPath(base::FilePath(FPL("foo")), &found_id));
+  EXPECT_EQ(file_id, found_id);
+  EXPECT_TRUE(base::PathExists(path().Append(FPL("hoge"))));
+}
+
 }  // namespace storage
