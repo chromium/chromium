@@ -102,10 +102,3 @@ void ActorTaskSidePanelCoordinator::Close() {
     side_panel_ui->ResetLoadingEntry(key);
   }
 }
-
-bool ActorTaskSidePanelCoordinator::IsShowing() const {
-  const BrowserWindowInterface* browser = &browser_.get();
-  const SidePanelUI* side_panel_ui = SidePanelUI::From(browser);
-  return side_panel_ui && side_panel_ui->IsSidePanelEntryShowing(
-                              SidePanelEntryKey(SidePanelEntryId::kActorTask));
-}

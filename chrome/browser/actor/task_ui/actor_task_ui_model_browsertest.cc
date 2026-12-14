@@ -20,6 +20,9 @@
 #include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
+#include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
+#include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/side_panel/actor_task/actor_task_side_panel_coordinator.h"
@@ -197,13 +200,19 @@ IN_PROC_BROWSER_TEST_F(ActorTaskUiModelBrowserTest,
   ActorTaskSidePanelCoordinator* coordinator =
       ActorTaskSidePanelCoordinator::From(browser());
   ASSERT_NE(coordinator, nullptr);
+  SidePanelUI* side_panel_ui = SidePanelUI::From(browser());
+  ASSERT_NE(side_panel_ui, nullptr);
+  const SidePanelEntryKey actor_task_key(SidePanelEntryId::kActorTask);
 
   coordinator->Show();
-  ASSERT_TRUE(base::test::RunUntil([&]() { return coordinator->IsShowing(); }));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return side_panel_ui->IsSidePanelEntryShowing(actor_task_key);
+  }));
 
   coordinator->Close();
-  ASSERT_TRUE(
-      base::test::RunUntil([&]() { return !coordinator->IsShowing(); }));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return !side_panel_ui->IsSidePanelEntryShowing(actor_task_key);
+  }));
 
   ActorTask* task = GetActorService().GetTask(task_id);
   ASSERT_NE(task, nullptr);

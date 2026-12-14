@@ -25,6 +25,16 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/actions/actions.h"
 
+namespace {
+
+bool IsActorTaskSidePanelShowing(BrowserWindowInterface* browser) {
+  SidePanelUI* side_panel_ui = SidePanelUI::From(browser);
+  return side_panel_ui && side_panel_ui->IsSidePanelEntryShowing(
+                              SidePanelEntryKey(SidePanelEntryId::kActorTask));
+}
+
+}  // namespace
+
 class ActorTaskSidePanelBrowserTest : public InProcessBrowserTest {
  public:
   ActorTaskSidePanelBrowserTest() {
@@ -41,14 +51,15 @@ IN_PROC_BROWSER_TEST_F(ActorTaskSidePanelBrowserTest, ShowAndClose) {
       ActorTaskSidePanelCoordinator::From(browser());
   ASSERT_TRUE(coordinator);
 
-  // `IsShowing()` is false until the page has loaded and called `ShowUI()`.
+  // The entry is not showing until the page has loaded and called `ShowUI()`.
   coordinator->Show();
-  EXPECT_FALSE(coordinator->IsShowing());
-  EXPECT_TRUE(base::test::RunUntil([&]() { return coordinator->IsShowing(); }));
+  EXPECT_FALSE(IsActorTaskSidePanelShowing(browser()));
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return IsActorTaskSidePanelShowing(browser()); }));
 
   coordinator->Close();
-  EXPECT_TRUE(
-      base::test::RunUntil([&]() { return !coordinator->IsShowing(); }));
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return !IsActorTaskSidePanelShowing(browser()); }));
 }
 
 IN_PROC_BROWSER_TEST_F(ActorTaskSidePanelBrowserTest,
@@ -69,7 +80,7 @@ IN_PROC_BROWSER_TEST_F(ActorTaskSidePanelBrowserTest,
 
   coordinator->Close();
   EXPECT_TRUE(side_panel_ui->IsSidePanelEntryShowing(reading_list_key));
-  EXPECT_FALSE(coordinator->IsShowing());
+  EXPECT_FALSE(IsActorTaskSidePanelShowing(browser()));
 }
 
 IN_PROC_BROWSER_TEST_F(ActorTaskSidePanelBrowserTest,
@@ -104,9 +115,8 @@ IN_PROC_BROWSER_TEST_F(ActorTaskSidePanelBrowserTest, ShowFromAction) {
   ASSERT_TRUE(action_item);
 
   action_item->InvokeAction();
-  EXPECT_TRUE(base::test::RunUntil([&]() {
-    return ActorTaskSidePanelCoordinator::From(browser())->IsShowing();
-  }));
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return IsActorTaskSidePanelShowing(browser()); }));
 }
 
 IN_PROC_BROWSER_TEST_F(ActorTaskSidePanelBrowserTest, NotAvailableInIncognito) {
@@ -188,5 +198,6 @@ IN_PROC_BROWSER_TEST_F(ActorTaskSidePanelWebUIPinnedToolbarActionsBrowserTest,
   ASSERT_TRUE(coordinator);
 
   coordinator->Show();
-  EXPECT_TRUE(base::test::RunUntil([&]() { return coordinator->IsShowing(); }));
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return IsActorTaskSidePanelShowing(browser()); }));
 }

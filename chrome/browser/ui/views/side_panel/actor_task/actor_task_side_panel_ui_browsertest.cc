@@ -37,6 +37,8 @@
 #include "chrome/browser/actor/transport/test_support/fake_transport_session.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
+#include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/test/test_browser_ui.h"
 #include "chrome/browser/ui/views/side_panel/actor_task/actor_task_side_panel_coordinator.h"
@@ -123,14 +125,20 @@ class ActorTaskSidePanelUiTest : public UiBrowserTest {
 
     auto* coordinator = ActorTaskSidePanelCoordinator::From(browser());
     ASSERT_TRUE(coordinator);
+    auto* side_panel_ui = SidePanelUI::From(browser());
+    ASSERT_TRUE(side_panel_ui);
     coordinator->Show();
-    ASSERT_TRUE(
-        base::test::RunUntil([&]() { return coordinator->IsShowing(); }));
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      return side_panel_ui->IsSidePanelEntryShowing(
+          SidePanelEntryKey(SidePanelEntryId::kActorTask));
+    }));
   }
 
   bool VerifyUi() override {
-    auto* coordinator = ActorTaskSidePanelCoordinator::From(browser());
-    if (!coordinator || !coordinator->IsShowing()) {
+    auto* side_panel_ui = SidePanelUI::From(browser());
+    if (!side_panel_ui ||
+        !side_panel_ui->IsSidePanelEntryShowing(
+            SidePanelEntryKey(SidePanelEntryId::kActorTask))) {
       ADD_FAILURE() << "Expected actor task side panel to be showing.";
       return false;
     }

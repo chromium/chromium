@@ -107,7 +107,7 @@ if (!is_android) {
     deps = [
       ":internals",
       "//base/test:test_support",
-      "//chrome/browser/ui/views/side_panel",
+      "//chrome/browser/ui/side_panel",
       "//chrome/common:chrome_features",
       "//chrome/test:test_support",
       "//chrome/test/base:chrome_test_utils",

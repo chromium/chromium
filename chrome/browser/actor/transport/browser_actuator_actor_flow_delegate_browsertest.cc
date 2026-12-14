@@ -54,6 +54,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
+#include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/tabs/public/tab_features.h"
 #include "chrome/browser/ui/views/side_panel/actor_task/actor_task_side_panel_coordinator.h"
@@ -433,6 +434,12 @@ IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateBrowserTest,
   CloseBrowserSynchronously(popup_browser);
 }
 
+bool IsActorTaskSidePanelShowing(BrowserWindowInterface* browser) {
+  SidePanelUI* side_panel_ui = SidePanelUI::From(browser);
+  return side_panel_ui && side_panel_ui->IsSidePanelEntryShowing(
+                              SidePanelEntryKey(SidePanelEntryId::kActorTask));
+}
+
 class BrowserActuatorActorFlowDelegateActorTaskUiBrowserTest
     : public BrowserActuatorActorFlowDelegateBrowserTest {
  public:
@@ -449,14 +456,11 @@ IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateActorTaskUiBrowserTest,
   ASSERT_TRUE(tab);
   BrowserWindowInterface* browser = tab->GetBrowserWindowInterface();
   ASSERT_TRUE(browser);
-  ActorTaskSidePanelCoordinator* coordinator =
-      ActorTaskSidePanelCoordinator::From(browser);
-  ASSERT_TRUE(coordinator);
   SidePanelUI* side_panel_ui = SidePanelUI::From(browser);
   ASSERT_TRUE(side_panel_ui);
 
   auto expect_not_opened = [&]() {
-    EXPECT_FALSE(coordinator->IsShowing());
+    EXPECT_FALSE(IsActorTaskSidePanelShowing(browser));
     EXPECT_EQ(side_panel_ui->GetLoadingEntryForTesting(), nullptr);
   };
 
@@ -496,21 +500,19 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_TRUE(tab);
   BrowserWindowInterface* browser = tab->GetBrowserWindowInterface();
   ASSERT_TRUE(browser);
-  ActorTaskSidePanelCoordinator* coordinator =
-      ActorTaskSidePanelCoordinator::From(browser);
-  ASSERT_TRUE(coordinator);
   SidePanelUI* side_panel_ui = SidePanelUI::From(browser);
   ASSERT_TRUE(side_panel_ui);
 
   TaskId gemini_task = CreateTaskWithGeminiConversation("gemini-conv-task-ui");
   flow_delegate().OnTabAddedToTask(gemini_task, tab->GetHandle());
-  ASSERT_TRUE(base::test::RunUntil([&]() { return coordinator->IsShowing(); }));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return IsActorTaskSidePanelShowing(browser); }));
   EXPECT_FALSE(glic::GlicSidePanelCoordinator::IsGlicSidePanelActive(tab));
   EXPECT_EQ(GetInstanceForTab(tab), nullptr);
 
   // Re-calling while already showing is a no-op and does not start a new load.
   flow_delegate().OnTabAddedToTask(gemini_task, tab->GetHandle());
-  EXPECT_TRUE(coordinator->IsShowing());
+  EXPECT_TRUE(IsActorTaskSidePanelShowing(browser));
   EXPECT_EQ(side_panel_ui->GetLoadingEntryForTesting(), nullptr);
   histogram_tester.ExpectBucketCount(
       "Glic.Invoke.InvocationSource",
@@ -524,9 +526,6 @@ IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateActorTaskUiBrowserTest,
   ASSERT_TRUE(tab);
   BrowserWindowInterface* browser = tab->GetBrowserWindowInterface();
   ASSERT_TRUE(browser);
-  ActorTaskSidePanelCoordinator* coordinator =
-      ActorTaskSidePanelCoordinator::From(browser);
-  ASSERT_TRUE(coordinator);
 
   glic::GlicTestEnvironment::GetService(GetProfile())
       ->SetFRECompletion(glic::prefs::FreStatus::kNotStarted);
@@ -534,7 +533,8 @@ IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateActorTaskUiBrowserTest,
 
   TaskId non_gemini_task = CreateTaskWithGeminiConversation(std::nullopt);
   flow_delegate().OnTabAddedToTask(non_gemini_task, tab->GetHandle());
-  ASSERT_TRUE(base::test::RunUntil([&]() { return coordinator->IsShowing(); }));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return IsActorTaskSidePanelShowing(browser); }));
   EXPECT_EQ(GetInstanceForTab(tab), nullptr);
   histogram_tester.ExpectBucketCount(
       "Glic.Invoke.InvocationSource",
@@ -586,9 +586,6 @@ IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateActorTaskUiBrowserTest,
 
   BrowserWindowInterface* browser = background_tab->GetBrowserWindowInterface();
   ASSERT_TRUE(browser);
-  ActorTaskSidePanelCoordinator* coordinator =
-      ActorTaskSidePanelCoordinator::From(browser);
-  ASSERT_TRUE(coordinator);
   SidePanelUI* side_panel_ui = SidePanelUI::From(browser);
   ASSERT_TRUE(side_panel_ui);
 
@@ -596,7 +593,7 @@ IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateActorTaskUiBrowserTest,
       CreateTaskWithGeminiConversation("gemini-conv-background-tab");
   flow_delegate().OnTabAddedToTask(gemini_task, background_tab->GetHandle());
 
-  EXPECT_FALSE(coordinator->IsShowing());
+  EXPECT_FALSE(IsActorTaskSidePanelShowing(browser));
   EXPECT_EQ(side_panel_ui->GetLoadingEntryForTesting(), nullptr);
   EXPECT_EQ(GetInstanceForTab(background_tab), nullptr);
   EXPECT_EQ(GetInstanceForTab(active_tab), nullptr);
@@ -612,9 +609,6 @@ IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateActorTaskUiBrowserTest,
   ASSERT_TRUE(tab);
   BrowserWindowInterface* browser = tab->GetBrowserWindowInterface();
   ASSERT_TRUE(browser);
-  ActorTaskSidePanelCoordinator* coordinator =
-      ActorTaskSidePanelCoordinator::From(browser);
-  ASSERT_TRUE(coordinator);
   SidePanelUI* side_panel_ui = SidePanelUI::From(browser);
   ASSERT_TRUE(side_panel_ui);
 
@@ -628,7 +622,7 @@ IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateActorTaskUiBrowserTest,
   flow_delegate().OnTabAddedToTask(gemini_task, tab->GetHandle());
 
   EXPECT_EQ(side_panel_ui->GetCurrentEntryId(), SidePanelEntryId::kBookmarks);
-  EXPECT_FALSE(coordinator->IsShowing());
+  EXPECT_FALSE(IsActorTaskSidePanelShowing(browser));
   EXPECT_EQ(side_panel_ui->GetLoadingEntryForTesting(), nullptr);
   EXPECT_EQ(GetInstanceForTab(tab), nullptr);
   histogram_tester.ExpectBucketCount(

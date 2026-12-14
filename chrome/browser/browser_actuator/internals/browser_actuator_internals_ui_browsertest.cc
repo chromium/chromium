@@ -10,7 +10,9 @@
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/browser_actuator/internals/browser_actuator_internals.mojom.h"
 #include "chrome/browser/browser_process.h"
-#include "chrome/browser/ui/views/side_panel/actor_task/actor_task_side_panel_coordinator.h"
+#include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
+#include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
+#include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/chrome_test_utils.h"
 #include "chrome/test/base/in_process_browser_test.h"
@@ -125,9 +127,9 @@ IN_PROC_BROWSER_TEST_F(BrowserActuatorInternalsUIActorTaskUiBrowserTest,
                        ShowsAndHidesActorTaskUi) {
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), content::GetWebUIURL(kChromeUIBrowserActuatorInternalsHost)));
-  ActorTaskSidePanelCoordinator* coordinator =
-      ActorTaskSidePanelCoordinator::From(browser());
-  ASSERT_TRUE(coordinator);
+  SidePanelUI* side_panel_ui = SidePanelUI::From(browser());
+  ASSERT_TRUE(side_panel_ui);
+  const SidePanelEntryKey actor_task_key(SidePanelEntryId::kActorTask);
   content::WebContents* web_contents =
       chrome_test_utils::GetActiveWebContents(this);
 
@@ -135,14 +137,17 @@ IN_PROC_BROWSER_TEST_F(BrowserActuatorInternalsUIActorTaskUiBrowserTest,
       web_contents,
       "document.querySelector('browser-actuator-internals-app').shadowRoot"
       ".querySelector('#show-actor-task-ui-btn').click();"));
-  EXPECT_TRUE(base::test::RunUntil([&]() { return coordinator->IsShowing(); }));
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return side_panel_ui->IsSidePanelEntryShowing(actor_task_key);
+  }));
 
   ASSERT_TRUE(content::ExecJs(
       web_contents,
       "document.querySelector('browser-actuator-internals-app').shadowRoot"
       ".querySelector('#hide-actor-task-ui-btn').click();"));
-  EXPECT_TRUE(
-      base::test::RunUntil([&]() { return !coordinator->IsShowing(); }));
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return !side_panel_ui->IsSidePanelEntryShowing(actor_task_key);
+  }));
 }
 
 class BrowserActuatorInternalsUIBrowserTestDisabled
