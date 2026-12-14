@@ -252,6 +252,41 @@ bool SupportsPackedYuvSampling(ID3D11Device* device, DXGI_FORMAT format) {
       device->CreateShaderResourceView(texture.Get(), &srv_desc, &srv));
 }
 
+// Returns whether an RTV with the aliased format can actually be created on a
+// packed YUV (Y210) texture bound as a render target. CheckFormatSupport()
+// describes the packed format itself and doesn't report RENDER_TARGET for it,
+// even where the aliased RTV works (seen on NVIDIA and Intel). Not every
+// implementation supports the aliased RTV either (WARP doesn't), so probe by
+// creating the view.
+bool SupportsPackedYuvRendering(ID3D11Device* device, DXGI_FORMAT format) {
+  const DXGI_FORMAT aliased_format = GetPackedYuvAliasedFormat(format);
+  if (aliased_format == DXGI_FORMAT_UNKNOWN) {
+    return false;
+  }
+  D3D11_TEXTURE2D_DESC desc = {
+      4,
+      4,
+      1,
+      1,
+      format,
+      {1, 0},
+      D3D11_USAGE_DEFAULT,
+      D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET,
+      0,
+      0};
+  Microsoft::WRL::ComPtr<ID3D11Texture2D> texture;
+  if (FAILED(device->CreateTexture2D(&desc, nullptr, &texture))) {
+    return false;
+  }
+  D3D11_RENDER_TARGET_VIEW_DESC rtv_desc = {};
+  rtv_desc.Format = aliased_format;
+  rtv_desc.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2D;
+  rtv_desc.Texture2D.MipSlice = 0;
+  Microsoft::WRL::ComPtr<ID3D11RenderTargetView> rtv;
+  return SUCCEEDED(
+      device->CreateRenderTargetView(texture.Get(), &rtv_desc, &rtv));
+}
+
 // Formats supported by CreateSharedImage(GMB).
 DXGI_FORMAT GetDXGIFormatForGMB(viz::SharedImageFormat format) {
   if (format == viz::SinglePlaneFormat::kRGBA_8888) {
@@ -341,6 +376,9 @@ D3DImageBackingFactory::D3DImageBackingFactory(
 
     d3d11_supports_y210_ =
         SupportsPackedYuvSampling(d3d11_device_.Get(), DXGI_FORMAT_Y210);
+    d3d11_supports_y210_rtv_ =
+        d3d11_supports_y210_ &&
+        SupportsPackedYuvRendering(d3d11_device_.Get(), DXGI_FORMAT_Y210);
 
     D3D_FEATURE_LEVEL feature_level = d3d11_device_->GetFeatureLevel();
     if (feature_level < D3D_FEATURE_LEVEL_9_3) {
@@ -439,9 +477,11 @@ gfx::GpuMemoryBufferHandle D3DImageBackingFactory::CreateGpuMemoryBufferHandle(
          usage == gfx::BufferUsage::SCANOUT_CPU_READ_WRITE)
       << "Incorrect usage, usage=" << gfx::BufferUsageToString(usage);
 
-  // Packed YUV formats cannot be bound as render targets.
+  // Packed YUV formats can only be rendered to through an aliased RTV, which
+  // not every driver supports.
   UINT bind_flags = D3D11_BIND_SHADER_RESOURCE;
-  if (dxgi_format != DXGI_FORMAT_Y210) {
+  if (dxgi_format != DXGI_FORMAT_Y210 ||
+      SupportsPackedYuvRendering(d3d11_device.Get(), dxgi_format)) {
     bind_flags |= D3D11_BIND_RENDER_TARGET;
   }
 
@@ -756,9 +796,10 @@ std::unique_ptr<SharedImageBacking> D3DImageBackingFactory::CreateSharedImage(
   desc.SampleDesc.Count = 1;
   desc.SampleDesc.Quality = 0;
   desc.Usage = D3D11_USAGE_DEFAULT;
-  // Packed YUV formats cannot be bound as render targets.
+  // Packed YUV formats can only be rendered to through an aliased RTV, which
+  // not every driver supports.
   desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-  if (dxgi_format != DXGI_FORMAT_Y210) {
+  if (dxgi_format != DXGI_FORMAT_Y210 || d3d11_supports_y210_rtv_) {
     desc.BindFlags |= D3D11_BIND_RENDER_TARGET;
   }
   desc.CPUAccessFlags = 0;
@@ -1246,17 +1287,18 @@ bool D3DImageBackingFactory::IsSupported(SharedImageUsageSet usage,
   }
 
   if (format == viz::SinglePlaneFormat::kY210) {
-    // Y210 is currently "sample-only". Skia YUV sampling and the
-    // video decode / encode paths are supported; GPU writes and WebGPU usage
-    // are not. Checked before the early returns below.
+    // Y210 supports Skia YUV sampling and the video decode / encode paths. GPU
+    // writes need an aliased RTV, which is probed by the factory. WebGPU usage
+    // is not supported. Checked before the early returns below.
+    constexpr auto kWriteUsages = gpu::SHARED_IMAGE_USAGE_GLES2_WRITE |
+                                  gpu::SHARED_IMAGE_USAGE_RASTER_WRITE |
+                                  gpu::SHARED_IMAGE_USAGE_DISPLAY_WRITE;
     constexpr auto kUnsupportedUsages =
-        gpu::SHARED_IMAGE_USAGE_GLES2_WRITE |
-        gpu::SHARED_IMAGE_USAGE_RASTER_WRITE |
-        gpu::SHARED_IMAGE_USAGE_DISPLAY_WRITE |
         gpu::SHARED_IMAGE_USAGE_CONCURRENT_READ_WRITE |
         gpu::SHARED_IMAGE_USAGE_WEBGPU_READ |
         gpu::SHARED_IMAGE_USAGE_WEBGPU_WRITE;
-    if (usage.HasAny(kUnsupportedUsages)) {
+    if (usage.HasAny(kUnsupportedUsages) ||
+        (usage.HasAny(kWriteUsages) && !d3d11_supports_y210_rtv_)) {
       return false;
     }
     if (!d3d11_supports_y210_) {

@@ -2839,10 +2839,7 @@ TEST_P(D3DImageBackingFactoryTest, Y210UnsupportedUsages) {
   }
 
   for (gpu::SharedImageUsageSet usage :
-       {gpu::SHARED_IMAGE_USAGE_GLES2_WRITE,
-        gpu::SHARED_IMAGE_USAGE_RASTER_WRITE,
-        gpu::SHARED_IMAGE_USAGE_DISPLAY_WRITE,
-        gpu::SHARED_IMAGE_USAGE_CONCURRENT_READ_WRITE,
+       {gpu::SHARED_IMAGE_USAGE_CONCURRENT_READ_WRITE,
         gpu::SHARED_IMAGE_USAGE_WEBGPU_READ,
         gpu::SHARED_IMAGE_USAGE_WEBGPU_WRITE}) {
     EXPECT_FALSE(can_create(gpu::SHARED_IMAGE_USAGE_DISPLAY_READ | usage, size))
@@ -2852,6 +2849,40 @@ TEST_P(D3DImageBackingFactoryTest, Y210UnsupportedUsages) {
                               gpu::SHARED_IMAGE_USAGE_WEBGPU_READ |
                               gpu::SHARED_IMAGE_USAGE_WEBGPU_WRITE,
                           gfx::Size(64, 1)));
+}
+
+// Write usages are allowed iff the device accepts an aliased RTV, in which case
+// the texture must be created with the RENDER_TARGET bind flag.
+TEST_P(D3DImageBackingFactoryTest, Y210WriteUsagesNeedRenderTarget) {
+  constexpr viz::SharedImageFormat format = viz::SinglePlaneFormat::kY210;
+  constexpr gfx::Size size(32, 32);
+  const gpu::SharedImageUsageSet usage = gpu::SHARED_IMAGE_USAGE_DISPLAY_READ |
+                                         gpu::SHARED_IMAGE_USAGE_RASTER_WRITE;
+  if (!shared_image_factory_->CanCreateSharedImage(
+          usage, format, size, /*thread_safe=*/false,
+          gfx::GpuMemoryBufferType::EMPTY_BUFFER,
+          context_state_->gr_context_type(), {})) {
+    GTEST_SKIP() << "D3D device can't render to Y210 through its aliased view";
+  }
+  const gpu::Mailbox mailbox = gpu::Mailbox::Generate();
+  auto backing = shared_image_factory_->CreateSharedImage(
+      mailbox,
+      {format, size, gfx::ColorSpace::CreateSRGB(), kTopLeft_GrSurfaceOrigin,
+       kPremul_SkAlphaType, usage, "TestLabel"},
+      kNullSurfaceHandle, /*is_thread_safe=*/false);
+  ASSERT_NE(backing, nullptr);
+  auto ref = shared_image_manager_.Register(std::move(backing),
+                                            memory_type_tracker_.get());
+  ref->SetCleared();
+
+  auto representation = shared_image_manager_.ProduceVideo(
+      shared_image_factory_->GetDeviceForTesting(), mailbox,
+      memory_type_tracker_.get());
+  ASSERT_NE(representation, nullptr);
+  auto read_access = representation->BeginScopedReadAccess();
+  D3D11_TEXTURE2D_DESC desc;
+  read_access->GetD3D11Texture().texture->GetDesc(&desc);
+  EXPECT_TRUE(desc.BindFlags & D3D11_BIND_RENDER_TARGET);
 }
 
 TEST_P(D3DImageBackingFactoryTest, Y210CreateSkImage) {

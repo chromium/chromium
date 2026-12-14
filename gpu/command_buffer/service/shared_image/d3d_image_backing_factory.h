@@ -173,6 +173,10 @@ class GPU_GLES2_EXPORT D3DImageBackingFactory
   // their aliased views. Will be probed with aliased SRV creation.
   bool d3d11_supports_y210_ = false;
 
+  // Whether Y210 textures can be rendered to through an aliased RTV. Will be
+  // probed with aliased RTV creation.
+  bool d3d11_supports_y210_rtv_ = false;
+
   // Capabilities needed for getting the correct GL format for creating GL
   // textures.
   const GLFormatCaps gl_format_caps_;
