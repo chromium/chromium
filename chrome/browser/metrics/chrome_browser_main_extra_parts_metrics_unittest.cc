@@ -27,6 +27,11 @@
 #include "content/public/test/test_utils.h"
 #endif
 
+#if BUILDFLAG(IS_WIN)
+#include "base/test/test_reg_util_win.h"
+#include "base/win/windows_types.h"
+#endif  // BUILDFLAG(IS_WIN)
+
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
 #include "components/version_info/channel.h"
 #endif
@@ -76,6 +81,10 @@ class ChromeBrowserMainExtraPartsMetricsTest : public testing::Test {
     // which would ordinarily have been set up by browser DBus initialization.
     chromeos::U2FClient::InitializeFake();
 #endif
+#if BUILDFLAG(IS_WIN)
+    ASSERT_NO_FATAL_FAILURE(
+        registry_override_.OverrideRegistry(HKEY_CURRENT_USER));
+#endif  // BUILDFLAG(IS_WIN)
   }
 
   void TearDown() override {
@@ -86,6 +95,13 @@ class ChromeBrowserMainExtraPartsMetricsTest : public testing::Test {
   }
 
  private:
+#if BUILDFLAG(IS_WIN)
+  // Ensures any registry changes by this test don't affect the host registry
+  // and are cleaned up. Declared before `task_environment_` so background tasks
+  // complete before the override is torn down.
+  registry_util::RegistryOverrideManager registry_override_;
+#endif  // BUILDFLAG(IS_WIN)
+
   // Provides a message loop and allows the use of the task scheduler
   content::BrowserTaskEnvironment task_environment_;
 
