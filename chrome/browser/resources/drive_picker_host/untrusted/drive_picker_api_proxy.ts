@@ -80,6 +80,9 @@ export interface GooglePickerResponse {
   [key: string]: unknown;
 }
 
+// Not part of `google.picker.Feature`. See its use in `showPicker()`.
+const DARK_MODE_FEATURE = 'darkMode';
+
 export interface DrivePickerApiProxy {
   // `onLoaded` is invoked when the picker reports that it has rendered.
   showPicker(
@@ -187,6 +190,13 @@ export class DrivePickerApiProxyImpl implements DrivePickerApiProxy {
             .setMaxItems(10);
       } else {
         builder.addView(docsView());
+      }
+      // The picker is light unless asked otherwise; it doesn't follow
+      // `prefers-color-scheme`. The Picker API has no public dark mode setter,
+      // but `enableFeature(name)` adds `name=true` to the picker URL, and the
+      // picker renders its dark theme for `darkMode=true`.
+      if (isGlic && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        builder.enableFeature(DARK_MODE_FEATURE);
       }
       builder.setOAuthToken(oauthToken).setDeveloperKey(apiKey);
       // When invoked from Glic, appId is empty so setAppId is skipped.

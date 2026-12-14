@@ -283,6 +283,7 @@ suite('DrivePickerHostUntrustedAppTest', function() {
         let capturedViews: RecordedView[] = [];
         let capturedMaxItems: number|null = null;
         let capturedAppId: string|null = null;
+        let capturedFeatures: string[] = [];
         let capturedCallback: (data: GooglePickerResponse) => void = () => {
           assertTrue(false, 'Picker callback was not set');
         };
@@ -347,7 +348,8 @@ suite('DrivePickerHostUntrustedAppTest', function() {
             capturedMaxItems = max;
             return this;
           }
-          enableFeature(_feature: string) {
+          enableFeature(feature: string) {
+            capturedFeatures.push(feature);
             return this;
           }
           setCallback(callback: (data: GooglePickerResponse) => void) {
@@ -561,5 +563,31 @@ suite('DrivePickerHostUntrustedAppTest', function() {
         assertEquals('video/mp4', mediaResult[1]!.mimeType);
         assertEquals(videoIconUrl, mediaResult[1]!.iconUrl);
         assertFalse('thumbnailUrl' in mediaResult[1]!);
+
+        // 6. Only Glic mode on a dark page asks the picker for dark mode.
+        const originalMatchMedia = window.matchMedia;
+        const showPickerAndGetFeatures =
+            async (isGlic: boolean, isDark: boolean) => {
+          window.matchMedia = (query: string) =>
+              ({
+                matches: isDark && query === '(prefers-color-scheme: dark)',
+              }) as MediaQueryList;
+          capturedFeatures = [];
+          const promise = realProxy.showPicker('tok', 'key', '', isGlic);
+          await microtasksFinished();
+          capturedCallback({action: 'cancel'});
+          assertEquals('CANCEL', await promise);
+          return capturedFeatures;
+        };
+        try {
+          assertTrue((await showPickerAndGetFeatures(true, true))
+                         .includes('darkMode'));
+          assertFalse((await showPickerAndGetFeatures(true, false))
+                          .includes('darkMode'));
+          assertFalse((await showPickerAndGetFeatures(false, true))
+                          .includes('darkMode'));
+        } finally {
+          window.matchMedia = originalMatchMedia;
+        }
       });
 });
