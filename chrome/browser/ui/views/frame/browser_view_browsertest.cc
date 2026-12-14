@@ -14,6 +14,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
@@ -400,7 +401,7 @@ class TestWebContentsObserver : public content::WebContentsObserver {
  public:
   TestWebContentsObserver(content::WebContents* source,
                           content::WebContents* other)
-      : content::WebContentsObserver(source), other_(other) {}
+      : content::WebContentsObserver(source), other_(other->GetWeakPtr()) {}
 
   TestWebContentsObserver(const TestWebContentsObserver&) = delete;
   TestWebContentsObserver& operator=(const TestWebContentsObserver&) = delete;
@@ -408,12 +409,15 @@ class TestWebContentsObserver : public content::WebContentsObserver {
   ~TestWebContentsObserver() override = default;
 
   void WebContentsDestroyed() override {
-    other_->NotifyNavigationStateChanged(static_cast<content::InvalidateTypes>(
-        content::INVALIDATE_TYPE_URL | content::INVALIDATE_TYPE_LOAD));
+    if (other_) {
+      other_->NotifyNavigationStateChanged(
+          static_cast<content::InvalidateTypes>(content::INVALIDATE_TYPE_URL |
+                                                content::INVALIDATE_TYPE_LOAD));
+    }
   }
 
  private:
-  raw_ptr<content::WebContents, DanglingUntriaged> other_;
+  base::WeakPtr<content::WebContents> other_;
 };
 
 // Waits for a view matching (or contained within) the specified

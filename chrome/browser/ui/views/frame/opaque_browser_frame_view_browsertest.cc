@@ -100,6 +100,13 @@ class WebAppOpaqueBrowserFrameViewTest : public web_app::WebAppBrowserTestBase {
 #endif
   }
 
+  void TearDownOnMainThread() override {
+    web_app_frame_toolbar_ = nullptr;
+    opaque_browser_frame_view_ = nullptr;
+    browser_view_ = nullptr;
+    web_app::WebAppBrowserTestBase::TearDownOnMainThread();
+  }
+
   bool InstallAndLaunchWebApp(
       std::optional<SkColor> theme_color = std::nullopt) {
     auto web_app_info =
@@ -162,11 +169,9 @@ class WebAppOpaqueBrowserFrameViewTest : public web_app::WebAppBrowserTestBase {
               theme_mode == ThemeMode::kDefault);
   }
 
-  raw_ptr<BrowserView, AcrossTasksDanglingUntriaged> browser_view_ = nullptr;
-  raw_ptr<OpaqueBrowserFrameView, AcrossTasksDanglingUntriaged>
-      opaque_browser_frame_view_ = nullptr;
-  raw_ptr<WebAppFrameToolbarView, AcrossTasksDanglingUntriaged>
-      web_app_frame_toolbar_ = nullptr;
+  raw_ptr<BrowserView> browser_view_ = nullptr;
+  raw_ptr<OpaqueBrowserFrameView> opaque_browser_frame_view_ = nullptr;
+  raw_ptr<WebAppFrameToolbarView> web_app_frame_toolbar_ = nullptr;
 #if BUILDFLAG(IS_LINUX)
   std::unique_ptr<ui::LinuxUiGetter> linux_ui_getter_;
 #endif
@@ -318,6 +323,12 @@ class WebAppOpaqueBrowserFrameViewWindowControlsOverlayTest
     InProcessBrowserTest::SetUp();
   }
 
+  void TearDownOnMainThread() override {
+    opaque_browser_frame_view_ = nullptr;
+    browser_view_ = nullptr;
+    InProcessBrowserTest::TearDownOnMainThread();
+  }
+
   bool InstallAndLaunchWebAppWithWindowControlsOverlay() {
     GURL start_url = web_app_frame_toolbar_helper_
                          .LoadWindowControlsOverlayTestPageWithDataAndGetURL(
@@ -374,9 +385,8 @@ class WebAppOpaqueBrowserFrameViewWindowControlsOverlayTest
     std::ignore = title_watcher.WaitAndGetTitle();
   }
 
-  raw_ptr<BrowserView, AcrossTasksDanglingUntriaged> browser_view_ = nullptr;
-  raw_ptr<OpaqueBrowserFrameView, AcrossTasksDanglingUntriaged>
-      opaque_browser_frame_view_ = nullptr;
+  raw_ptr<BrowserView> browser_view_ = nullptr;
+  raw_ptr<OpaqueBrowserFrameView> opaque_browser_frame_view_ = nullptr;
   WebAppFrameToolbarTestHelper web_app_frame_toolbar_helper_;
 
  private:

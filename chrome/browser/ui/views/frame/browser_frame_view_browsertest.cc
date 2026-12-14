@@ -92,6 +92,13 @@ class BrowserFrameViewBrowserTest : public extensions::ExtensionBrowserTest {
     extensions::ExtensionBrowserTest::SetUp();
   }
 
+  void TearDownOnMainThread() override {
+    web_contents_ = nullptr;
+    app_browser_view_ = nullptr;
+    app_browser_ = nullptr;
+    extensions::ExtensionBrowserTest::TearDownOnMainThread();
+  }
+
   // Note: A "bookmark app" is a type of hosted app. All of these tests apply
   // equally to hosted and bookmark apps, but it's easier to install a bookmark
   // app in a test.
@@ -131,12 +138,9 @@ class BrowserFrameViewBrowserTest : public extensions::ExtensionBrowserTest {
 
  protected:
   SkColor app_theme_color_ = SK_ColorBLUE;
-  raw_ptr<BrowserWindowInterface, AcrossTasksDanglingUntriaged> app_browser_ =
-      nullptr;
-  raw_ptr<BrowserView, AcrossTasksDanglingUntriaged> app_browser_view_ =
-      nullptr;
-  raw_ptr<content::WebContents, AcrossTasksDanglingUntriaged> web_contents_ =
-      nullptr;
+  raw_ptr<BrowserWindowInterface> app_browser_ = nullptr;
+  raw_ptr<BrowserView> app_browser_view_ = nullptr;
+  raw_ptr<content::WebContents> web_contents_ = nullptr;
   autofill::test::AutofillBrowserTestEnvironment autofill_test_environment_;
   autofill::TestAutofillManagerInjector<TestAutofillManager>
       autofill_manager_injector_;

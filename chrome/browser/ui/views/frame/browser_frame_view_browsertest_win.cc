@@ -208,6 +208,14 @@ class WebAppBrowserFrameViewWinTest : public InProcessBrowserTest {
     WebAppToolbarButtonContainer::DisableAnimationForTesting(true);
   }
 
+  void TearDownOnMainThread() override {
+    web_app_frame_toolbar_ = nullptr;
+    frame_view_ = nullptr;
+    browser_view_ = nullptr;
+    app_browser_ = nullptr;
+    InProcessBrowserTest::TearDownOnMainThread();
+  }
+
   void InstallAndLaunchWebApp() {
     auto web_app_info =
         web_app::WebAppInstallInfo::CreateWithStartUrlForTesting(GetStartURL());
@@ -241,13 +249,10 @@ class WebAppBrowserFrameViewWinTest : public InProcessBrowserTest {
 
   std::optional<SkColor> theme_color_ = SK_ColorBLUE;
   std::vector<web_app::DisplayOverride> display_override_;
-  raw_ptr<BrowserWindowInterface, AcrossTasksDanglingUntriaged> app_browser_ =
-      nullptr;
-  raw_ptr<BrowserView, AcrossTasksDanglingUntriaged> browser_view_ = nullptr;
-  raw_ptr<BrowserFrameViewWin, AcrossTasksDanglingUntriaged> frame_view_ =
-      nullptr;
-  raw_ptr<WebAppFrameToolbarView, AcrossTasksDanglingUntriaged>
-      web_app_frame_toolbar_ = nullptr;
+  raw_ptr<BrowserWindowInterface> app_browser_ = nullptr;
+  raw_ptr<BrowserView> browser_view_ = nullptr;
+  raw_ptr<BrowserFrameViewWin> frame_view_ = nullptr;
+  raw_ptr<WebAppFrameToolbarView> web_app_frame_toolbar_ = nullptr;
 
  private:
   web_app::OsIntegrationTestOverrideBlockingRegistration faked_os_integration_;
@@ -369,6 +374,12 @@ class WebAppBrowserFrameViewWinWindowControlsOverlayTest
     InProcessBrowserTest::SetUp();
   }
 
+  void TearDownOnMainThread() override {
+    frame_view_ = nullptr;
+    browser_view_ = nullptr;
+    InProcessBrowserTest::TearDownOnMainThread();
+  }
+
   void InstallAndLaunchWebAppWithWindowControlsOverlay() {
     GURL start_url = web_app_frame_toolbar_helper_
                          .LoadWindowControlsOverlayTestPageWithDataAndGetURL(
@@ -426,9 +437,8 @@ class WebAppBrowserFrameViewWinWindowControlsOverlayTest
     browser_view_->GetWidget()->LayoutRootViewIfNecessary();
   }
 
-  raw_ptr<BrowserView, AcrossTasksDanglingUntriaged> browser_view_ = nullptr;
-  raw_ptr<BrowserFrameViewWin, AcrossTasksDanglingUntriaged> frame_view_ =
-      nullptr;
+  raw_ptr<BrowserView> browser_view_ = nullptr;
+  raw_ptr<BrowserFrameViewWin> frame_view_ = nullptr;
   WebAppFrameToolbarTestHelper web_app_frame_toolbar_helper_;
 
  private:

@@ -58,6 +58,7 @@
 #include "ui/views/animation/widget_fade_animator.h"
 #include "ui/views/controls/button/image_button.h"
 #include "ui/views/controls/label.h"
+#include "ui/views/view_tracker.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget_delegate.h"
 #include "ui/views/widget/widget_observer.h"
@@ -445,9 +446,9 @@ class PictureInPictureBrowserFrameViewTestBase : public WebRtcTestBase {
       ASSERT_EQ(browser_view->browser()->GetType(),
                 BrowserWindowInterface::Type::TYPE_FLOATING);
 
-      pip_frame_view_ = static_cast<PictureInPictureBrowserFrameView*>(
+      pip_frame_view_tracker_.SetView(
           browser_view->browser_widget()->GetFrameView());
-      ASSERT_TRUE(pip_frame_view_);
+      ASSERT_TRUE(pip_frame_view());
     }
 
     event_generator_ = std::make_unique<ui::test::EventGenerator>(
@@ -473,8 +474,8 @@ class PictureInPictureBrowserFrameViewTestBase : public WebRtcTestBase {
   }
 
   bool IsPointInPIPFrameView(gfx::Point point_in_screen) {
-    views::View::ConvertPointFromScreen(pip_frame_view_, &point_in_screen);
-    return pip_frame_view_->GetLocalBounds().Contains(point_in_screen);
+    views::View::ConvertPointFromScreen(pip_frame_view(), &point_in_screen);
+    return pip_frame_view()->GetLocalBounds().Contains(point_in_screen);
   }
 
   void UpdateTopBarView(const gfx::Point& point) {
@@ -524,7 +525,10 @@ class PictureInPictureBrowserFrameViewTestBase : public WebRtcTestBase {
     return child_dialog;
   }
 
-  PictureInPictureBrowserFrameView* pip_frame_view() { return pip_frame_view_; }
+  PictureInPictureBrowserFrameView* pip_frame_view() {
+    return static_cast<PictureInPictureBrowserFrameView*>(
+        pip_frame_view_tracker_.view());
+  }
 
   views::Widget* GetPipWidget() {
     return UseStandaloneDocumentPip() ? GetStandaloneHost()->GetWidget()
@@ -562,8 +566,7 @@ class PictureInPictureBrowserFrameViewTestBase : public WebRtcTestBase {
   test::ScopedPrewarmFeatureList scoped_prewarm_feature_list_{
       test::ScopedPrewarmFeatureList::PrewarmState::kDisabled};
   base::test::ScopedFeatureList scoped_feature_list_;
-  raw_ptr<PictureInPictureBrowserFrameView, AcrossTasksDanglingUntriaged>
-      pip_frame_view_ = nullptr;
+  views::ViewTracker pip_frame_view_tracker_;
   std::unique_ptr<ui::test::EventGenerator> event_generator_;
   std::unique_ptr<ModalWidgetDelegate> delegate_;
 };

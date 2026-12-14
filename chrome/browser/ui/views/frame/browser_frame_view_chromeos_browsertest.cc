@@ -480,16 +480,13 @@ class WebAppFrameViewChromeOSTest
 
   static SkColor GetThemeColor() { return SK_ColorBLUE; }
 
-  raw_ptr<BrowserWindowInterface, DanglingUntriaged> app_browser_ = nullptr;
-  raw_ptr<BrowserView, DanglingUntriaged> browser_view_ = nullptr;
-  raw_ptr<chromeos::DefaultFrameHeader, DanglingUntriaged> frame_header_ =
-      nullptr;
-  raw_ptr<WebAppFrameToolbarView, DanglingUntriaged> web_app_frame_toolbar_ =
-      nullptr;
-  raw_ptr<const std::vector<raw_ptr<ContentSettingImageView>>,
-          DanglingUntriaged>
+  raw_ptr<BrowserWindowInterface> app_browser_ = nullptr;
+  raw_ptr<BrowserView> browser_view_ = nullptr;
+  raw_ptr<chromeos::DefaultFrameHeader> frame_header_ = nullptr;
+  raw_ptr<WebAppFrameToolbarView> web_app_frame_toolbar_ = nullptr;
+  raw_ptr<const std::vector<raw_ptr<ContentSettingImageView>>>
       content_setting_views_ = nullptr;
-  raw_ptr<AppMenuButton, DanglingUntriaged> web_app_menu_button_ = nullptr;
+  raw_ptr<AppMenuButton> web_app_menu_button_ = nullptr;
 
   void SetUpCommandLine(base::CommandLine* command_line) override {
     TopChromeMdParamTest<ChromeOSBrowserUITest>::SetUpCommandLine(command_line);
@@ -519,6 +516,16 @@ class WebAppFrameViewChromeOSTest
     https_server_.AddDefaultHandlers(GetChromeTestDataDir());
     ASSERT_TRUE(https_server_.Start());
     ASSERT_TRUE(embedded_test_server()->Start());
+  }
+
+  void TearDownOnMainThread() override {
+    web_app_menu_button_ = nullptr;
+    content_setting_views_ = nullptr;
+    web_app_frame_toolbar_ = nullptr;
+    frame_header_ = nullptr;
+    browser_view_ = nullptr;
+    app_browser_ = nullptr;
+    TopChromeMdParamTest<ChromeOSBrowserUITest>::TearDownOnMainThread();
   }
 
   // |SetUpWebApp()| must be called after |SetUpOnMainThread()| to make sure

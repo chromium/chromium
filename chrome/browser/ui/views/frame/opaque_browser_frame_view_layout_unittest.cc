@@ -154,6 +154,14 @@ class OpaqueBrowserFrameViewLayoutTest
   }
 
   void TearDown() override {
+    minimize_button_ = nullptr;
+    maximize_button_ = nullptr;
+    restore_button_ = nullptr;
+    close_button_ = nullptr;
+    tab_icon_view_ = nullptr;
+    window_title_ = nullptr;
+    layout_manager_ = nullptr;
+    root_view_ = nullptr;
     widget_.reset();
 
     ChromeViewsTestBase::TearDown();
@@ -367,19 +375,18 @@ class OpaqueBrowserFrameViewLayoutTest
   }
 
   std::unique_ptr<views::Widget> widget_;
-  raw_ptr<views::View, DanglingUntriaged> root_view_ = nullptr;
-  raw_ptr<OpaqueBrowserFrameViewLayout, DanglingUntriaged> layout_manager_ =
-      nullptr;
+  raw_ptr<views::View> root_view_ = nullptr;
+  raw_ptr<OpaqueBrowserFrameViewLayout> layout_manager_ = nullptr;
   std::unique_ptr<TestLayoutDelegate> delegate_;
 
   // Widgets:
-  raw_ptr<views::ImageButton, DanglingUntriaged> minimize_button_ = nullptr;
-  raw_ptr<views::ImageButton, DanglingUntriaged> maximize_button_ = nullptr;
-  raw_ptr<views::ImageButton, DanglingUntriaged> restore_button_ = nullptr;
-  raw_ptr<views::ImageButton, DanglingUntriaged> close_button_ = nullptr;
+  raw_ptr<views::ImageButton> minimize_button_ = nullptr;
+  raw_ptr<views::ImageButton> maximize_button_ = nullptr;
+  raw_ptr<views::ImageButton> restore_button_ = nullptr;
+  raw_ptr<views::ImageButton> close_button_ = nullptr;
 
-  raw_ptr<TabIconView, DanglingUntriaged> tab_icon_view_ = nullptr;
-  raw_ptr<views::Label, DanglingUntriaged> window_title_ = nullptr;
+  raw_ptr<TabIconView> tab_icon_view_ = nullptr;
+  raw_ptr<views::Label> window_title_ = nullptr;
 };
 
 TEST_P(OpaqueBrowserFrameViewLayoutTest, BasicWindow) {
@@ -434,6 +441,10 @@ TEST_P(OpaqueBrowserFrameViewLayoutTest, MdButtonsMatchHoverCircle) {
   delegate_->set_frame_button_style(
       OpaqueBrowserFrameViewLayoutDelegate::FrameButtonStyle::kMdButton);
   delegate_->set_top_area_height(40);
+  minimize_button_ = nullptr;
+  maximize_button_ = nullptr;
+  restore_button_ = nullptr;
+  close_button_ = nullptr;
   for (ViewID id : {VIEW_ID_MINIMIZE_BUTTON, VIEW_ID_MAXIMIZE_BUTTON,
                     VIEW_ID_RESTORE_BUTTON, VIEW_ID_CLOSE_BUTTON}) {
     root_view_->RemoveChildViewT(root_view_->GetViewByID(id));

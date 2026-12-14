@@ -88,6 +88,13 @@ class ImmersiveModeControllerChromeosWebAppBrowserTest
     app_id = InstallWebApp(std::move(web_app_info));
   }
 
+  void TearDownOnMainThread() override {
+    revealed_lock_.reset();
+    controller_ = nullptr;
+    browser_ = nullptr;
+    WebAppBrowserTestBase::TearDownOnMainThread();
+  }
+
   GURL GetAppUrl() { return https_server_.GetURL("/simple.html"); }
 
   void LaunchAppBrowser(bool wait = true) {
@@ -146,8 +153,8 @@ class ImmersiveModeControllerChromeosWebAppBrowserTest
 
  private:
   webapps::AppId app_id;
-  raw_ptr<BrowserWindowInterface, DanglingUntriaged> browser_ = nullptr;
-  raw_ptr<ImmersiveModeController, DanglingUntriaged> controller_ = nullptr;
+  raw_ptr<BrowserWindowInterface> browser_ = nullptr;
+  raw_ptr<ImmersiveModeController> controller_ = nullptr;
 
   std::unique_ptr<ImmersiveRevealedLock> revealed_lock_;
 

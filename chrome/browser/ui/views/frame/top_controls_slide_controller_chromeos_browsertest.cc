@@ -373,6 +373,13 @@ class TopControlsSlideControllerTest : public InProcessBrowserTest {
     InjectTestController();
   }
 
+  void TearDownOnMainThread() override {
+    ResetTestController();
+    InProcessBrowserTest::TearDownOnMainThread();
+  }
+
+  void ResetTestController() { test_controller_ = nullptr; }
+
   void InjectTestController() {
     browser_view()->top_controls_slide_controller_ = CreateTestController(
         std::move(browser_view()->top_controls_slide_controller_));
@@ -573,14 +580,14 @@ class TopControlsSlideControllerTest : public InProcessBrowserTest {
     return std::move(controller);
   }
 
-  raw_ptr<TestController, DanglingUntriaged> test_controller_ =
-      nullptr;  // Not owned.
+  raw_ptr<TestController> test_controller_ = nullptr;  // Not owned.
 };
 
 namespace {
 
 IN_PROC_BROWSER_TEST_F(TopControlsSlideControllerTest, DisabledForHostedApps) {
   Profile* profile = browser()->GetProfile();
+  ResetTestController();
   CloseBrowserSynchronously(browser());
 
   // Open a new app window.
