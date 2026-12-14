@@ -891,20 +891,15 @@ CreateIDLSequenceFromIterator(v8::Isolate* isolate,
 // Faster case: non template-specialized implementation that iterates over an
 // Array that adheres to %ArrayIteratorPrototype%'s protocol.
 template <typename T>
-typename NativeValueTraits<IDLSequence<T>>::ImplType
-CreateIDLSequenceFromV8ArraySlow(v8::Isolate* isolate,
-                                 v8::Local<v8::Array> v8_array,
-                                 ExceptionState& exception_state) {
-  // https://webidl.spec.whatwg.org/#create-sequence-from-iterable
-  const uint32_t length = v8_array->Length();
-  if (length > NativeValueTraits<IDLSequence<T>>::ImplType::MaxCapacity()) {
-    exception_state.ThrowRangeError("Array length exceeds supported limit.");
-    return {};
-  }
-
+void CreateIDLSequenceFromV8ArraySlow(
+    v8::Isolate* isolate,
+    v8::Local<v8::Array> v8_array,
+    typename NativeValueTraits<IDLSequence<T>>::ImplType& result,
+    ExceptionState& exception_state) {
+  // Discard any pre-sized elements from a failed fast-path copy while keeping
+  // the allocated backing store.
+  result.Shrink(0);
   using ResultType = typename NativeValueTraits<IDLSequence<T>>::ImplType;
-  ResultType result;
-  result.ReserveInitialCapacity(length);
   v8::Local<v8::Context> current_context = isolate->GetCurrentContext();
   TryRethrowScope rethrow_scope(isolate, exception_state);
 
@@ -974,29 +969,25 @@ CreateIDLSequenceFromV8ArraySlow(v8::Isolate* isolate,
     if (!v8_array->Iterate(current_context, callback, &callback_data)
              .IsJust()) {
       DCHECK(exception_state.HadException());
-      return {};
     }
-    return result;
+    return;
   }
 
   // Array length may change if array is mutated during iteration.
   for (uint32_t i = 0; i < v8_array->Length(); ++i) {
     v8::Local<v8::Value> v8_element;
     if (!v8_array->Get(current_context, i).ToLocal(&v8_element)) {
-      return {};
+      return;
     }
     // 3.4. Initialize Si to the result of converting nextItem to an IDL value
     //   of type T.
     auto&& element =
         NativeValueTraits<T>::NativeValue(isolate, v8_element, exception_state);
-    if (exception_state.HadException())
-      return {};
+    if (exception_state.HadException()) {
+      return;
+    }
     result.push_back(std::move(element));
   }
-
-  // 3.2. If next is false, then return an IDL sequence value of type
-  //   sequence<T> of length i, where the value of the element at index j is Sj.
-  return result;
 }
 
 // Fastest case: template-specialized implementation that directly copies the
@@ -1006,8 +997,21 @@ typename NativeValueTraits<IDLSequence<T>>::ImplType
 CreateIDLSequenceFromV8Array(v8::Isolate* isolate,
                              v8::Local<v8::Array> v8_array,
                              ExceptionState& exception_state) {
-  return CreateIDLSequenceFromV8ArraySlow<T>(isolate, v8_array,
-                                             exception_state);
+  // https://webidl.spec.whatwg.org/#create-sequence-from-iterable
+  using ResultType = typename NativeValueTraits<IDLSequence<T>>::ImplType;
+  const uint32_t length = v8_array->Length();
+  if (length > ResultType::MaxCapacity()) {
+    exception_state.ThrowRangeError("Array length exceeds supported limit.");
+    return {};
+  }
+
+  ResultType result;
+  result.ReserveInitialCapacity(length);
+  CreateIDLSequenceFromV8ArraySlow<T>(isolate, v8_array, result,
+                                      exception_state);
+  // 3.2. If next is false, then return an IDL sequence value of type
+  //   sequence<T> of length i, where the value of the element at index j is Sj.
+  return result;
 }
 
 template <>

@@ -191,25 +191,21 @@ typename NativeValueTraits<IDLSequence<IDLType>>::ImplType
 CreateNumericIDLSequenceFromV8Array(v8::Isolate* isolate,
                                     v8::Local<v8::Array> v8_array,
                                     ExceptionState& exception_state) {
-  typename NativeValueTraits<IDLSequence<IDLType>>::ImplType result;
-
   // https://webidl.spec.whatwg.org/#create-sequence-from-iterable
+  using ResultType = typename NativeValueTraits<IDLSequence<IDLType>>::ImplType;
   const uint32_t length = v8_array->Length();
-  if (length >
-      NativeValueTraits<IDLSequence<IDLType>>::ImplType::MaxCapacity()) {
+  if (length > ResultType::MaxCapacity()) {
     exception_state.ThrowRangeError("Array length exceeds supported limit.");
     return {};
   }
 
-  result.ReserveInitialCapacity(length);
-  result.resize(length);
-  if (v8_array->TryCopyElements(result)) {
-    return result;
+  ResultType result(length);
+  if (!v8_array->TryCopyElements(result)) [[unlikely]] {
+    // Slow path
+    bindings::CreateIDLSequenceFromV8ArraySlow<IDLType>(
+        isolate, v8_array, result, exception_state);
   }
-
-  // Slow path
-  return bindings::CreateIDLSequenceFromV8ArraySlow<IDLType>(isolate, v8_array,
-                                                             exception_state);
+  return result;
 }
 
 }  // namespace

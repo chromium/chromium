@@ -503,6 +503,27 @@ TEST(NativeValueTraitsImplTest, NumericIDLSequenceFastPath) {
         NativeValueTraits<IDLSequence<IDLUnrestrictedDouble>>::NativeValue(
             isolate, mixed, exception_state));
   }
+  // Fallback path when array length changes or element conversion throws.
+  {
+    v8::Local<v8::Array> shrinking = EvaluateScriptForArray(
+        scope, "let s = [1, {valueOf() { s.length = 2; return 2; }}, 3, 4]; s");
+    EXPECT_EQ(Vector<int32_t>({1, 2}),
+              NativeValueTraits<IDLSequence<IDLLong>>::NativeValue(
+                  isolate, shrinking, exception_state));
+
+    v8::Local<v8::Array> growing = EvaluateScriptForArray(
+        scope, "let g = [1, {valueOf() { g.push(4); return 2; }}, 3]; g");
+    EXPECT_EQ(Vector<int32_t>({1, 2, 3, 4}),
+              NativeValueTraits<IDLSequence<IDLLong>>::NativeValue(
+                  isolate, growing, exception_state));
+
+    v8::Local<v8::Array> throwing = EvaluateScriptForArray(
+        scope, "[1, {valueOf() { throw new Error('boom'); }}, 3]");
+    DummyExceptionStateForTesting throwing_exception_state;
+    std::ignore = NativeValueTraits<IDLSequence<IDLLong>>::NativeValue(
+        isolate, throwing, throwing_exception_state);
+    EXPECT_TRUE(throwing_exception_state.HadException());
+  }
   {
     v8::Local<v8::Array> holey =
         EvaluateScriptForArray(scope, "Array.prototype[1] = 99; [1.5, , 3.5]");
