@@ -32,4 +32,8 @@ specific_include_rules = {
   'PageContentProtoViewStructureBuilderTest\\.java':[
      "+chrome/test/android",
   ],
+  'context_menu_builder_unittest\\.cc': [
+    "+content/public/test/test_renderer_host.h",
+    "+services/network/public/mojom/referrer_policy.mojom-shared.h",
+  ],
 }

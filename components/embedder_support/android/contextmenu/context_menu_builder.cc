@@ -30,9 +30,7 @@ base::android::ScopedJavaGlobalRef<jobject> BuildJavaContextMenuParams(
     const content::ContextMenuParams& params,
     ui::MenuModel* menu_model,
     content::RenderFrameHost& initiator_frame_host) {
-  GURL sanitizedReferrer =
-      (params.frame_url.is_empty() ? params.page_url : params.frame_url)
-          .GetAsReferrer();
+  GURL sanitized_referrer = params.frame_url.GetAsReferrer();
 
   bool can_save = params.media_flags & blink::ContextMenuData::kMediaCanSave;
   JNIEnv* env = base::android::AttachCurrentThread();
@@ -60,7 +58,7 @@ base::android::ScopedJavaGlobalRef<jobject> BuildJavaContextMenuParams(
           url::GURLAndroid::FromNativeGURL(env, params.unfiltered_link_url),
           url::GURLAndroid::FromNativeGURL(env, params.src_url),
           ConvertUTF16ToJavaString(env, title_text),
-          url::GURLAndroid::FromNativeGURL(env, sanitizedReferrer),
+          url::GURLAndroid::FromNativeGURL(env, sanitized_referrer),
           static_cast<int>(params.referrer_policy), can_save, params.x,
           params.y, static_cast<int>(params.source_type),
           params.annotation_type ==

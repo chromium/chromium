@@ -357,12 +357,17 @@ if (current_toolchain == default_toolchain) {
   android_library("native_java_unittests_java") {
     testonly = true
     deps = [
+      ":context_menu_java",
       ":native_j_unittests_jni_java",
       ":util_java",
+      "//build/android:build_java",
+      "//content/public/android:content_main_dex_java",
       "//third_party/jni_zero:jni_zero_java",
       "//third_party/junit",
+      "//url:gurl_java",
     ]
     sources = [
+      "native_java_unittests/src/org/chromium/components/embedder_support/contextmenu/ContextMenuBuilderUnittest.java",
       "native_java_unittests/src/org/chromium/components/embedder_support/util/InputStreamUnittest.java",
       "native_java_unittests/src/org/chromium/components/embedder_support/util/WebResourceResponseUnittest.java",
     ]
@@ -373,6 +378,7 @@ if (current_toolchain == default_toolchain) {
   generate_jni("native_j_unittests_jni") {
     testonly = true
     sources = [
+      "native_java_unittests/src/org/chromium/components/embedder_support/contextmenu/ContextMenuBuilderUnittest.java",
       "native_java_unittests/src/org/chromium/components/embedder_support/util/InputStreamUnittest.java",
       "native_java_unittests/src/org/chromium/components/embedder_support/util/WebResourceResponseUnittest.java",
     ]

@@ -15,7 +15,9 @@ class RenderFrameHost;
 
 namespace context_menu {
 
-// Builds Java ContextMenuParams.
+// Builds Java ContextMenuParams. The referrer is derived from
+// `params.frame_url` without falling back to `params.page_url` when
+// `params.frame_url` is empty.
 base::android::ScopedJavaGlobalRef<jobject> BuildJavaContextMenuParams(
     const content::ContextMenuParams& params,
     ui::MenuModel* menu_model,

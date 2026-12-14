@@ -99,6 +99,7 @@ source_set("unit_tests") {
 
   if (is_android) {
     sources += [
+      "android/contextmenu/context_menu_builder_unittest.cc",
       "android/util/android_stream_reader_url_loader_unittest.cc",
       "android/util/input_stream_reader_unittest.cc",
       "android/util/input_stream_unittest.cc",
@@ -106,9 +107,15 @@ source_set("unit_tests") {
     ]
 
     deps += [
+      "android:context_menu",
       "android:native_j_unittests_jni",
       "android:native_java_unittests_java",
       "android:util",
+      "//content/public/browser",
+      "//content/test:test_support",
+      "//services/network/public/mojom:url_loader_base",
+      "//third_party/jni_zero",
+      "//url",
     ]
   }
 

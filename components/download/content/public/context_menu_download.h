@@ -16,7 +16,9 @@ struct ContextMenuParams;
 
 namespace download {
 
-// Starts a download for the given ContextMenuParams.
+// Starts a download for the given ContextMenuParams. The download referrer is
+// derived from `params.frame_url` without falling back to `params.page_url`
+// when `params.frame_url` is empty.
 void CreateContextMenuDownload(const GURL& url,
                                content::WebContents* web_contents,
                                const content::ContextMenuParams& params,

@@ -46,4 +46,16 @@ source_set("unit_tests") {
     "//testing/gmock",
     "//testing/gtest",
   ]
+
+  if (is_android) {
+    sources += [ "context_menu_download_unittest.cc" ]
+    deps += [
+      "//base",
+      "//components/download/public/common:public",
+      "//content/public/browser",
+      "//net",
+      "//services/network/public/mojom:url_loader_base",
+      "//url",
+    ]
+  }
 }

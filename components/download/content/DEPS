@@ -10,3 +10,9 @@ include_rules = [
   "+third_party/blink/public/mojom/devtools/console_message.mojom.h",
   "+ui/base/page_transition_types.h",
 ]
+
+specific_include_rules = {
+  "context_menu_download_unittest\\.cc": [
+    "+services/network/public/mojom/referrer_policy.mojom-shared.h",
+  ],
+}

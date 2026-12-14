@@ -22,8 +22,6 @@ void CreateContextMenuDownload(const GURL& url,
                                const content::ContextMenuParams& params,
                                const std::string& origin,
                                bool is_media) {
-  const GURL& referring_url =
-      params.frame_url.is_empty() ? params.page_url : params.frame_url;
   content::DownloadManager* dlm =
       web_contents->GetBrowserContext()->GetDownloadManager();
   std::unique_ptr<download::DownloadUrlParameters> dl_params(
@@ -31,8 +29,8 @@ void CreateContextMenuDownload(const GURL& url,
           web_contents, url,
           TRAFFIC_ANNOTATION_WITHOUT_PROTO("Download via context menu")));
   content::Referrer referrer = content::Referrer::SanitizeForRequest(
-      url,
-      content::Referrer(referring_url.GetAsReferrer(), params.referrer_policy));
+      url, content::Referrer(params.frame_url.GetAsReferrer(),
+                             params.referrer_policy));
   dl_params->set_referrer(referrer.url);
   dl_params->set_referrer_policy(
       content::Referrer::ReferrerPolicyForUrlRequest(referrer.policy));
