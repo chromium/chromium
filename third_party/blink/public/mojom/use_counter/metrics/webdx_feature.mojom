@@ -368,7 +368,7 @@ enum WebDXFeature {
   kAppShareTargets = 304,
   kAppShortcuts = 305,
   kFetchlater = 306,
-  kDRAFT_WasmBranchHinting = 307,
+  kWasmBranchHinting = 307,
   kExplicitResourceManagement = 308,
   kAppLaunchHandler = 309,
   kFunction = 310,

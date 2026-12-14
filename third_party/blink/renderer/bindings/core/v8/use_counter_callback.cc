@@ -464,7 +464,7 @@ void UseCounterCallback(v8::Isolate* isolate,
       webdx_feature = WebDXFeature::kFloat16array;
       break;
     case v8::Isolate::kWasmBranchHinting:
-      webdx_feature = WebDXFeature::kDRAFT_WasmBranchHinting;
+      webdx_feature = WebDXFeature::kWasmBranchHinting;
       break;
     case v8::Isolate::kExplicitResourceManagement:
       webdx_feature = WebDXFeature::kExplicitResourceManagement;

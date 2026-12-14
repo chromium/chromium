@@ -45,9 +45,10 @@ TEST(WebDXFeatureTracingTest, WebDXFeatureEnumToString) {
 }
 
 TEST(WebDXFeatureTracingTest, WebDXFeatureEnumToString_Draft) {
-  EXPECT_EQ(WebDXFeatureEnumToString(
-                mojom::blink::WebDXFeature::kDRAFT_WasmBranchHinting),
-            "wasm-branch-hinting");
+  EXPECT_EQ(
+      WebDXFeatureEnumToString(mojom::blink::WebDXFeature::
+                                   kDRAFT_GeolocationAccuracyModeApproximate),
+      "geolocation-accuracy-mode-approximate");
 }
 
 TEST(WebDXFeatureTracingTest, WebDXFeatureEnumToString_EmptyStringForObsolete) {

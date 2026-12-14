@@ -9315,7 +9315,7 @@ Called by update_use_counter_feature_enum.py.-->
   <int value="304" label="AppShareTargets"/>
   <int value="305" label="AppShortcuts"/>
   <int value="306" label="Fetchlater"/>
-  <int value="307" label="DRAFT_WasmBranchHinting"/>
+  <int value="307" label="WasmBranchHinting"/>
   <int value="308" label="ExplicitResourceManagement"/>
   <int value="309" label="AppLaunchHandler"/>
   <int value="310" label="Function"/>
