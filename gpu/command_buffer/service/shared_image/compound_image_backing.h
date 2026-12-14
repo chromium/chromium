@@ -429,6 +429,13 @@ class GPU_GLES2_EXPORT CompoundImageBacking
   // Gets the element corresponding to the backing.
   ElementHolder* GetElement(const SharedImageBacking* backing);
 
+  struct CopyToGmbPlan;
+
+  // Validates state and locates the source and destination elements for a
+  // CopyToGpuMemoryBuffer[Async]() operation.
+  CopyToGmbPlan PrepareCopyToGpuMemoryBuffer(bool is_async)
+      EXCLUSIVE_LOCKS_REQUIRED(lock_);
+
   // Finds the first permanent element (excluding `exclude_element` when
   // non-null) that holds the most recent content (`content_id_ ==
   // latest_content_id_`).
