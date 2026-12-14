@@ -16,6 +16,7 @@ content_app_deps = [
   "//base:i18n",
   "//content:export",
   "//content:sandbox_helper_win",
+  "//content/public/app:app_interface",
   "//content/public/common:common_sources",
   "//crypto",
   "//mojo/core/embedder",

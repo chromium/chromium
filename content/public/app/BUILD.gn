@@ -2,23 +2,25 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-# App different than the regular content subcomponents (see comments in
-# //content/BUILD.gn) because it has to support the browser/child process split
-# (the "both" target include both browser and child process files and is used
-# for testing).
+# App is different from the other content subcomponents (see the comments in
+# //content/BUILD.gn): //content/app implements the interfaces declared here and
+# depends on :app_interface, so the public targets link both.
 #
-# In non-component mode, browser, child, and both all follow the same structure:
+# In non-component mode:
 # foo ->
-#   //content/public/app:child (group) ->
-#     //content/public/app:child_sources (source set) ->
-#       //content/app:child (source set)
-
-# In component mode, content is linked as one big turd so there is only one
-# app target containing sources ("both") and the other ones forward to it:
+#   //content/public/app (group) ->
+#     //content/public/app:app_interface (source set)
+#     //content/app (source set) ->
+#       //content/public/app:app_interface
+#
+# In component mode, all of content is one shared library:
 # foo ->
-#   //content/public/app:child (group; "browser" and "both" ones look the same)
+#   //content/public/app (group) ->
 #     //content (shared library) ->
-#       //content/public/app:app_sources (source set)
+#       //content/public/app:app_sources (group) ->
+#         //content/public/app:app_interface (source set)
+#         //content/app (source set) ->
+#           //content/public/app:app_interface
 
 import("//build/config/chrome_build.gni")
 import("//build/config/ui.gni")
@@ -42,7 +44,6 @@ public_app_shared_public_deps = [
 
 public_app_shared_deps = [
   "//base:i18n",
-  "//content/app",
   "//content/public/common:common_sources",
   "//content/public/gpu:gpu_sources",
   "//content/public/renderer:renderer_sources",
@@ -54,19 +55,36 @@ if (is_win) {
   public_app_shared_deps += [ "//sandbox/win:common" ]
 }
 
+# The interfaces that //content/app implements, and the default
+# ContentMainDelegate. //content/app depends on this target, so this target must
+# not depend on //content/app.
+source_set("app_interface") {
+  visibility = [
+    ":*",
+    "//content/app:*",
+  ]
+
+  sources = public_app_shared_sources
+  configs += [ "//content:content_implementation" ]
+  public_deps = public_app_shared_public_deps
+  deps = public_app_shared_deps
+  if (is_component_build) {
+    deps += [ "//content/public/browser:browser_sources" ]
+  } else {
+    deps += [
+      "//content/public/browser",
+      "//content/public/common",
+    ]
+  }
+}
+
 if (is_component_build) {
-  source_set("app_sources") {
+  group("app_sources") {
     # Only the main content shared library can pull this in.
     visibility = [ "//content" ]
 
-    sources = public_app_shared_sources
-
-    configs += [ "//content:content_implementation" ]
-
-    public_deps = public_app_shared_public_deps
-
-    deps =
-        public_app_shared_deps + [ "//content/public/browser:browser_sources" ]
+    public_deps = [ ":app_interface" ]
+    deps = [ "//content/app" ]
   }
 
   # This just forwards to content, which in turn depends on "app_sources".
@@ -74,14 +92,9 @@ if (is_component_build) {
     public_deps = [ "//content" ]
   }
 } else {
-  source_set("app") {
-    sources = public_app_shared_sources
-    configs += [ "//content:content_implementation" ]
-    public_deps = public_app_shared_public_deps
-    deps = public_app_shared_deps + [
-             "//content/public/browser",
-             "//content/public/common",
-           ]
+  group("app") {
+    public_deps = [ ":app_interface" ]
+    deps = [ "//content/app" ]
   }
 }
 
