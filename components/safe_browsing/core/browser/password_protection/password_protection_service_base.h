@@ -280,6 +280,9 @@ class PasswordProtectionServiceBase : public history::HistoryServiceObserver {
   // the requests.
   void CancelPendingRequests();
 
+  // Removes `request` from `warning_requests_` if present.
+  void RemoveWarningRequest(PasswordProtectionRequest* request);
+
   // Gets the total number of verdicts of the specified |trigger_type| we cached
   // for this profile. This counts both expired and active verdicts.
   virtual int GetStoredVerdictCount(

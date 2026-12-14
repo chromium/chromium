@@ -11,6 +11,7 @@
 
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/strings/escape.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_split.h"
@@ -94,10 +95,10 @@ PasswordProtectionServiceBase::PasswordProtectionServiceBase(
 }
 
 PasswordProtectionServiceBase::~PasswordProtectionServiceBase() {
+  weak_factory_.InvalidateWeakPtrs();
   tracker_.TryCancelAll();
   CancelPendingRequests();
   history_service_observation_.Reset();
-  weak_factory_.InvalidateWeakPtrs();
 }
 
 // static
@@ -235,15 +236,22 @@ void PasswordProtectionServiceBase::RequestFinished(
 
 void PasswordProtectionServiceBase::CancelPendingRequests() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  for (auto it = pending_requests_.begin(); it != pending_requests_.end();) {
-    PasswordProtectionRequest* request = it->get();
-    // These are the requests for whom we're still waiting for verdicts.
-    // We need to advance the iterator before we cancel because canceling
-    // the request will invalidate it when RequestFinished is called.
-    it++;
+  while (!pending_requests_.empty()) {
+    scoped_refptr<PasswordProtectionRequest> request =
+        *pending_requests_.begin();
+    pending_requests_.erase(pending_requests_.begin());
     request->Cancel(false);
   }
-  DCHECK(pending_requests_.empty());
+}
+
+void PasswordProtectionServiceBase::RemoveWarningRequest(
+    PasswordProtectionRequest* request) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (warning_requests_.empty()) {
+    return;
+  }
+  scoped_refptr<PasswordProtectionRequest> request_holder(request);
+  warning_requests_.erase(request_holder);
 }
 
 int PasswordProtectionServiceBase::GetStoredVerdictCount(

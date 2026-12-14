@@ -13,6 +13,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/read_only_shared_memory_region.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
@@ -326,8 +327,36 @@ class PasswordProtectionServiceTest : public ::testing::Test {
     content_setting_map_->ShutdownOnUIThread();
   }
 
+  class TestModalWarningService
+      : public NiceMock<MockPasswordProtectionService> {
+   public:
+    using NiceMock<MockPasswordProtectionService>::NiceMock;
+    using PasswordProtectionService::RemoveWarningRequestsByWebContents;
+  };
+
   size_t GetNumberOfDeferredNavigations() {
     return request_ ? request_->deferred_navigations_.size() : 0u;
+  }
+
+  std::unique_ptr<TestModalWarningService> CreateModalWarningService() {
+    ON_CALL(*database_manager_, CheckCsdAllowlistUrl(_, _))
+        .WillByDefault(Return(AsyncMatch::NO_MATCH));
+    auto service = std::make_unique<TestModalWarningService>(
+        database_manager_,
+        base::MakeRefCounted<network::WeakWrapperSharedURLLoaderFactory>(
+            &test_url_loader_factory_),
+        /*history_service=*/nullptr, &test_pref_service_,
+        /*token_fetcher=*/nullptr, /*is_off_the_record=*/false,
+        /*identity_manager=*/nullptr, /*try_token_fetch=*/false,
+        /*metrics_collector=*/nullptr);
+    ON_CALL(*service, GetPasswordProtectionWarningTriggerPref(_))
+        .WillByDefault(Return(PHISHING_REUSE));
+    return service;
+  }
+
+  std::unique_ptr<content::WebContents> CreateTestWebContentsInstance() {
+    return base::WrapUnique(content::WebContentsTester::CreateTestWebContents(
+        content::WebContents::CreateParams(&browser_context_)));
   }
 
   // |task_environment_| is needed here because this test involves both UI and
@@ -364,6 +393,52 @@ TEST_F(PasswordProtectionServiceTest,
   EXPECT_EQ(1U, GetNumberOfDeferredNavigations());
   request_->Cancel(/*timed_out=*/false);
   EXPECT_EQ(0U, GetNumberOfDeferredNavigations());
+}
+
+TEST_F(PasswordProtectionServiceTest,
+       WebContentsDestroyedDuringOtpVerdictCallback) {
+  std::unique_ptr<TestModalWarningService> service =
+      CreateModalWarningService();
+  std::unique_ptr<content::WebContents> test_web_contents =
+      CreateTestWebContentsInstance();
+
+  bool callback_invoked = false;
+  service->StartRequestForTesting(
+      test_web_contents.get(), GURL(kTargetUrl), GURL(), GURL(),
+      /*username=*/"", PasswordType::PASSWORD_TYPE_UNKNOWN,
+      /*matching_reused_credentials=*/{},
+      LoginReputationClientRequest::ONE_TIME_PASSWORD_FIELD_DETECTED,
+      /*password_field_exists=*/false,
+      base::BindLambdaForTesting([&](OtpPhishingVerdict verdict) {
+        EXPECT_EQ(verdict, OtpPhishingVerdict::kPhishing);
+        callback_invoked = true;
+        test_web_contents.reset();
+      }));
+  task_environment_.RunUntilIdle();
+  ASSERT_EQ(1u, service->get_pending_requests_for_testing().size());
+
+  PasswordProtectionRequest* raw_request =
+      service->get_pending_requests_for_testing().begin()->get();
+  base::WeakPtr<PasswordProtectionRequest> weak_request =
+      raw_request->AsWeakPtr();
+  EXPECT_CALL(*service,
+              MaybeReportPasswordReuseDetected(
+                  GURL(kTargetUrl), "", PasswordType::PASSWORD_TYPE_UNKNOWN,
+                  /*is_phishing_url=*/true, /*warning_shown=*/false, _))
+      .Times(1);
+
+  base::HistogramTester histograms;
+  auto response = std::make_unique<LoginReputationClientResponse>();
+  response->set_verdict_type(LoginReputationClientResponse::PHISHING);
+  raw_request->finish_for_testing(RequestOutcome::SUCCEEDED,
+                                  std::move(response));
+
+  EXPECT_TRUE(callback_invoked);
+  EXPECT_FALSE(weak_request);
+  EXPECT_TRUE(service->get_pending_requests_for_testing().empty());
+  histograms.ExpectUniqueSample(
+      kOneTimePasswordFieldDetectedRequestOutcomeHistogram,
+      RequestOutcome::SUCCEEDED, 1);
 }
 
 TEST_F(PasswordProtectionServiceTest,

@@ -10,7 +10,6 @@
 #include <string>
 #include <vector>
 
-#include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/ref_counted_delete_on_sequence.h"
 #include "base/memory/weak_ptr.h"
@@ -109,6 +108,10 @@ class PasswordProtectionRequest
     is_modal_warning_showing_ = is_warning_showing;
   }
 
+  bool is_finished() const { return state_ != RequestState::kPending; }
+
+  bool is_canceled() const { return state_ == RequestState::kCanceled; }
+
   RequestOutcome request_outcome() const { return request_outcome_; }
 
   void set_request_outcome(RequestOutcome request_outcome) {
@@ -165,10 +168,10 @@ class PasswordProtectionRequest
   virtual void MaybeAddResponseToWebUI(
       const LoginReputationClientResponse& response) {}
 
-  // The PasswordProtectionServiceBase instance owns |this|.
-  // Can only be accessed on UI thread.
+  // The PasswordProtectionServiceBase instance that owns `this`. May be null
+  // after service teardown. Can only be accessed on UI thread.
   PasswordProtectionServiceBase* password_protection_service() {
-    return password_protection_service_;
+    return password_protection_service_.get();
   }
 
   std::unique_ptr<LoginReputationClientRequest> request_proto_;
@@ -178,6 +181,12 @@ class PasswordProtectionRequest
   bool prevent_initiating_url_loader_for_testing_ = false;
 
  private:
+  enum class RequestState {
+    kPending,
+    kFinished,
+    kCanceled,
+  };
+
   friend base::RefCountedDeleteOnSequence<PasswordProtectionRequest>;
   friend base::DeleteHelper<PasswordProtectionRequest>;
 
@@ -217,7 +226,9 @@ class PasswordProtectionRequest
   // Start a timer to cancel the request if it takes too long.
   void StartTimeout();
 
-  // |this| will be destroyed after calling this function.
+  // Completes the request at most once and notifies
+  // `password_protection_service_`. Keeps `this` alive until RequestFinished()
+  // returns.
   void Finish(RequestOutcome outcome,
               std::unique_ptr<LoginReputationClientResponse> response);
 
@@ -274,10 +285,9 @@ class PasswordProtectionRequest
   // SimpleURLLoader instance for sending request and receiving response.
   std::unique_ptr<network::SimpleURLLoader> url_loader_;
 
-  // The PasswordProtectionServiceBase instance owns |this|.
-  // Can only be accessed on UI thread.
-  raw_ptr<PasswordProtectionServiceBase, DanglingUntriaged>
-      password_protection_service_;
+  // The PasswordProtectionServiceBase instance that owns `this`. May be null
+  // after service teardown. Accessed strictly on the UI sequence.
+  base::WeakPtr<PasswordProtectionServiceBase> password_protection_service_;
 
   // The outcome of the password protection request.
   RequestOutcome request_outcome_ = RequestOutcome::UNKNOWN;
@@ -288,6 +298,9 @@ class PasswordProtectionRequest
 
   // Needed for canceling tasks posted to different threads.
   base::CancelableTaskTracker tracker_;
+
+  // Tracks single-completion lifecycle state for this request.
+  RequestState state_ = RequestState::kPending;
 
   // Whether there is a modal warning triggered by this request.
   bool is_modal_warning_showing_;

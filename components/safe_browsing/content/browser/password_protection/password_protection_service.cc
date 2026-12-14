@@ -257,8 +257,8 @@ void PasswordProtectionService::StartRequestForTesting(
 void PasswordProtectionService::StartRequestInternal(
     scoped_refptr<PasswordProtectionRequest> request) {
   DCHECK(content::BrowserThread::CurrentlyOn(content::BrowserThread::UI));
+  pending_requests_.insert(request);
   request->Start();
-  pending_requests_.insert(std::move(request));
 }
 
 std::unique_ptr<PasswordProtectionCommitDeferringCondition>

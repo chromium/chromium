@@ -18,7 +18,9 @@ RequestCancelerContent::RequestCancelerContent(
     : RequestCanceler(request), content::WebContentsObserver(web_contents) {}
 
 void RequestCancelerContent::WebContentsDestroyed() {
-  request_->Cancel(/*timed_out=*/false);
+  if (request_) {
+    request_->Cancel(/*timed_out=*/false);
+  }
 }
 
 }  // namespace safe_browsing

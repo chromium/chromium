@@ -20,13 +20,13 @@
 #include "components/viz/common/frame_sinks/copy_output_result.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
+#include "content/public/browser/web_contents.h"
 #include "url/gurl.h"
 
 #if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 #include "components/safe_browsing/core/common/visual_utils.h"
 #include "components/zoom/zoom_controller.h"
 #include "content/public/browser/render_widget_host_view.h"
-#include "content/public/browser/web_contents.h"
 #include "mojo/public/cpp/base/proto_wrapper.h"
 #endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
@@ -126,10 +126,13 @@ PasswordProtectionRequestContent::~PasswordProtectionRequestContent() = default;
 
 void PasswordProtectionRequestContent::Cancel(bool timed_out) {
   DCHECK(content::BrowserThread::CurrentlyOn(content::BrowserThread::UI));
-  // If request is canceled because |password_protection_service_| is shutting
-  // down, ignore all these deferred navigations.
+  scoped_refptr<PasswordProtectionRequestContent> self(this);
+  // If request is canceled because `password_protection_service_` is shutting
+  // down or `web_contents_` is destroyed, ignore all these deferred
+  // navigations and clear `web_contents_`.
   if (!timed_out) {
     deferred_navigations_.clear();
+    web_contents_ = nullptr;
   }
   PasswordProtectionRequest::Cancel(timed_out);
 }
@@ -184,10 +187,15 @@ bool PasswordProtectionRequestContent::IsVisualFeaturesEnabled() {
 }
 
 void PasswordProtectionRequestContent::AddDebuggingMetadata() {
+  if (is_finished() || !password_protection_service()) {
+    return;
+  }
   // We first include the debugging metadata in the request_proto_ before
   // checking if visual features can be added.
   ClientSideDetectionFeatureCache* feature_cache_map =
-      ClientSideDetectionFeatureCache::FromWebContents(web_contents_);
+      web_contents_
+          ? ClientSideDetectionFeatureCache::FromWebContents(web_contents_)
+          : nullptr;
   if (feature_cache_map &&
       password_protection_service()->IsExtendedReporting() &&
       trigger_type() == LoginReputationClientRequest::PASSWORD_REUSE_EVENT) {
@@ -218,6 +226,9 @@ void PasswordProtectionRequestContent::AddDebuggingMetadata() {
 }
 
 bool PasswordProtectionRequestContent::ShouldCollectVisualFeatures() {
+  if (is_finished() || !password_protection_service() || !web_contents_) {
+    return false;
+  }
   // TODO(crbug.com/40926113): Unify this with the code to populate
   // content_area_width and content_area_height on desktop.
 #if BUILDFLAG(IS_ANDROID)
@@ -294,6 +305,9 @@ void PasswordProtectionRequestContent::CollectVisualFeatures() {
 
 void PasswordProtectionRequestContent::OnScreenshotTaken(
     const content::CopyFromSurfaceResult& result) {
+  if (is_finished() || !password_protection_service()) {
+    return;
+  }
   // TODO(crbug.com/466199824): Update callsite to handle error case.
   const SkBitmap& bitmap = result.has_value() ? result->bitmap : SkBitmap();
   // Do the feature extraction on a worker thread, to avoid blocking the UI.
@@ -311,6 +325,9 @@ void PasswordProtectionRequestContent::OnScreenshotTaken(
 void PasswordProtectionRequestContent::OnVisualFeatureCollectionDone(
     std::unique_ptr<VisualFeatures> visual_features) {
   DCHECK(content::BrowserThread::CurrentlyOn(content::BrowserThread::UI));
+  if (is_finished() || !password_protection_service()) {
+    return;
+  }
 
   request_proto_->mutable_visual_features()->Swap(visual_features.get());
 
