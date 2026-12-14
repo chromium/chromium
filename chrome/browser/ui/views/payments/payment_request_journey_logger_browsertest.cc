@@ -4,7 +4,6 @@
 
 #include <utility>
 
-#include "base/numerics/safe_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -679,36 +678,16 @@ IN_PROC_BROWSER_TEST_F(PaymentRequestCompleteSuggestionsForEverythingTest,
   EXPECT_FALSE(buckets[0].min & toInt(Event2::kCouldNotShow));
 }
 
-// Parameters for the PaymentRequestIframeFeatureParamTest to verify UKM
-// recording consistency both when the window size check feature is enabled
-// and disabled.
-struct FeatureTestParams {
-  bool feature_enabled;
-  size_t expected_metrics_count;
-};
-
-class PaymentRequestIframeFeatureParamTest
-    : public PaymentRequestBrowserTestBase,
-      public testing::WithParamInterface<FeatureTestParams> {
+class PaymentRequestIframeTest : public PaymentRequestBrowserTestBase {
  public:
-  PaymentRequestIframeFeatureParamTest() {
-    if (GetParam().feature_enabled) {
-      feature_list_.InitAndEnableFeature(
-          features::kPaymentRequestRejectTooSmallWindows);
-    } else {
-      feature_list_.InitAndDisableFeature(
-          features::kPaymentRequestRejectTooSmallWindows);
-    }
-  }
-
-  PaymentRequestIframeFeatureParamTest(
-      const PaymentRequestIframeFeatureParamTest&) = delete;
-  PaymentRequestIframeFeatureParamTest& operator=(
-      const PaymentRequestIframeFeatureParamTest&) = delete;
+  PaymentRequestIframeTest(const PaymentRequestIframeTest&) = delete;
+  PaymentRequestIframeTest& operator=(const PaymentRequestIframeTest&) = delete;
 
  protected:
-  void SetUpOnMainThread() override {
-    PaymentRequestBrowserTestBase::SetUpOnMainThread();
+  PaymentRequestIframeTest() { SetBypassUserInteractionForTesting(); }
+
+  void PreRunTestOnMainThread() override {
+    InProcessBrowserTest::PreRunTestOnMainThread();
 
     test_ukm_recorder_ = std::make_unique<ukm::TestAutoSetUkmRecorder>();
   }
@@ -716,11 +695,11 @@ class PaymentRequestIframeFeatureParamTest
   std::unique_ptr<ukm::TestAutoSetUkmRecorder> test_ukm_recorder_;
 
  private:
-  base::test::ScopedFeatureList feature_list_;
+  base::test::ScopedFeatureList feature_list_{
+      features::kPaymentRequestMandatoryPaymentAppUi};
 };
 
-IN_PROC_BROWSER_TEST_P(PaymentRequestIframeFeatureParamTest,
-                       CrossOriginIframe) {
+IN_PROC_BROWSER_TEST_F(PaymentRequestIframeTest, CrossOriginIframe) {
   // Installs two apps to ensure that the payment request UI is shown.
   std::string a_method;
   InstallPaymentApp("a.com", "/payment_request_success_responder.js",
@@ -779,9 +758,7 @@ IN_PROC_BROWSER_TEST_P(PaymentRequestIframeFeatureParamTest,
   EXPECT_EQ(1u, entries.size());
   for (const ukm::mojom::UkmEntry* const entry : entries) {
     test_ukm_recorder_->ExpectEntrySourceHasUrl(entry, main_frame_url);
-
-    EXPECT_EQ(GetParam().expected_metrics_count, entry->metrics.size());
-
+    EXPECT_EQ(2U, entry->metrics.size());
     test_ukm_recorder_->ExpectEntryMetric(
         entry,
         ukm::builders::PaymentRequest_CheckoutEvents::kCompletionStatusName,
@@ -789,47 +766,8 @@ IN_PROC_BROWSER_TEST_P(PaymentRequestIframeFeatureParamTest,
     test_ukm_recorder_->ExpectEntryMetric(
         entry, ukm::builders::PaymentRequest_CheckoutEvents::kEvents2Name,
         expected_step_metric);
-
-    if (GetParam().feature_enabled) {
-      test_ukm_recorder_->ExpectEntryMetric(
-          entry,
-          ukm::builders::PaymentRequest_CheckoutEvents::
-              kWindowSizeCheckRejectionReasonName,
-          base::checked_cast<int64_t>(
-              JourneyLogger::WindowSizeCheckRejectionReason::
-                  kNotRejectedOrNotShown));
-    }
   }
 }
-
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    PaymentRequestIframeFeatureParamTest,
-    testing::Values(FeatureTestParams{/*feature_enabled=*/false,
-                                      /*expected_metrics_count=*/2U},
-                    FeatureTestParams{/*feature_enabled=*/true,
-                                      /*expected_metrics_count=*/3U}));
-
-class PaymentRequestIframeTest : public PaymentRequestBrowserTestBase {
- public:
-  PaymentRequestIframeTest(const PaymentRequestIframeTest&) = delete;
-  PaymentRequestIframeTest& operator=(const PaymentRequestIframeTest&) = delete;
-
- protected:
-  PaymentRequestIframeTest() { SetBypassUserInteractionForTesting(); }
-
-  void PreRunTestOnMainThread() override {
-    InProcessBrowserTest::PreRunTestOnMainThread();
-
-    test_ukm_recorder_ = std::make_unique<ukm::TestAutoSetUkmRecorder>();
-  }
-
-  std::unique_ptr<ukm::TestAutoSetUkmRecorder> test_ukm_recorder_;
-
- private:
-  base::test::ScopedFeatureList feature_list_{
-      features::kPaymentRequestMandatoryPaymentAppUi};
-};
 
 IN_PROC_BROWSER_TEST_F(PaymentRequestIframeTest, IframeNavigation_UserAborted) {
   // Installs two apps to ensure that the payment request UI is shown.

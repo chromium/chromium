@@ -66,7 +66,7 @@ constexpr float kMinimumWindowToDialogRatio = 1.05f;
 // shrinking a dialog with a preferred size to fit the browser. It is larger
 // than kMinimumWindowToDialogRatio because the dialog also needs room for its
 // frame and its offset within the browser window, so that the shrunk dialog
-// still passes DialogFitsInBrowserWindow().
+// still passes GetWindowSizeCheckResult().
 constexpr float kShrinkToBrowserRatio = 1.15f;
 
 // The amount of time to wait before re-checking if the dialog fits in the
@@ -165,7 +165,9 @@ bool PaymentRequestDialogView::ShouldShowCloseButton() const {
 }
 
 void PaymentRequestDialogView::ShowDialog() {
-  if (!DialogFitsInBrowserWindow()) {
+  const WindowSizeCheckResult window_size_check_result =
+      GetWindowSizeCheckResult();
+  if (window_size_check_result == WindowSizeCheckResult::kDoesNotFit) {
     VLOG(2) << "ShowDialog: Rejected because dialog does not fit";
     request_->SetWindowSizeCheckRejectionReason(
         JourneyLogger::WindowSizeCheckRejectionReason::kRejectedAtShow);
@@ -178,6 +180,13 @@ void PaymentRequestDialogView::ShowDialog() {
     // deletion of 'this' is not required.
     delete this;
     return;
+  }
+
+  // Only record a passing result if the dialog was actually measured. Later
+  // rejections (e.g. on resize) overwrite this value.
+  if (window_size_check_result == WindowSizeCheckResult::kFits) {
+    request_->SetWindowSizeCheckRejectionReason(
+        JourneyLogger::WindowSizeCheckRejectionReason::kNotRejected);
   }
 
   views::Widget* widget = constrained_window::ShowWebModalDialogViews(
@@ -324,7 +333,7 @@ void PaymentRequestDialogView::ShowPaymentHandlerScreen(
 
   // Once we have resized the dialog, re-check that it still fits in the
   // available window space.
-  if (!DialogFitsInBrowserWindow()) {
+  if (GetWindowSizeCheckResult() == WindowSizeCheckResult::kDoesNotFit) {
     VLOG(2) << "ShowPaymentHandlerScreen: Rejected because dialog does not fit";
     request_->SetWindowSizeCheckRejectionReason(
         JourneyLogger::WindowSizeCheckRejectionReason::
@@ -895,7 +904,7 @@ void PaymentRequestDialogView::ResizeToPaymentHandlerSize() {
 
 void PaymentRequestDialogView::CheckIfDialogFitsInBrowserWindow() {
   last_check_for_too_small_window_time_ = base::TimeTicks::Now();
-  if (!DialogFitsInBrowserWindow()) {
+  if (GetWindowSizeCheckResult() == WindowSizeCheckResult::kDoesNotFit) {
     VLOG(2) << "After browser resize: Rejected because dialog does not fit";
     request_->SetWindowSizeCheckRejectionReason(
         JourneyLogger::WindowSizeCheckRejectionReason::kRejectedAtResize);
@@ -907,25 +916,26 @@ void PaymentRequestDialogView::CheckIfDialogFitsInBrowserWindow() {
   }
 }
 
-bool PaymentRequestDialogView::DialogFitsInBrowserWindow() const {
-  VLOG(2) << "DialogFitsInBrowserWindow called";
+PaymentRequestDialogView::WindowSizeCheckResult
+PaymentRequestDialogView::GetWindowSizeCheckResult() const {
+  VLOG(2) << "GetWindowSizeCheckResult called";
   if (!base::FeatureList::IsEnabled(
           features::kPaymentRequestRejectTooSmallWindows)) {
-    VLOG(2) << "DialogFitsInBrowserWindow: Feature disabled, returning true";
-    return true;
+    VLOG(2) << "GetWindowSizeCheckResult: Feature disabled, not checked";
+    return WindowSizeCheckResult::kNotChecked;
   }
 
   // This method may trigger from the timer after our PaymentRequest is no
   // longer valid but before we ourselves have been torn down.
   if (!request_) {
-    VLOG(2) << "DialogFitsInBrowserWindow: request_ is null, returning true";
-    return true;
+    VLOG(2) << "GetWindowSizeCheckResult: request_ is null, not checked";
+    return WindowSizeCheckResult::kNotChecked;
   }
 
   if (!request_->window_size_check_enabled()) {
-    VLOG(2) << "DialogFitsInBrowserWindow: Window size check disabled, "
-               "returning true";
-    return true;
+    VLOG(2) << "GetWindowSizeCheckResult: Window size check disabled, not "
+               "checked";
+    return WindowSizeCheckResult::kNotChecked;
   }
 
   views::Widget* browser_widget =
@@ -944,11 +954,11 @@ bool PaymentRequestDialogView::DialogFitsInBrowserWindow() const {
       origin_in_browser = views::View::ConvertPointFromScreen(
           browser_widget->GetRootView(), dialog_bounds.origin());
       payment_request_size = dialog_bounds.size();
-      VLOG(2) << "DialogFitsInBrowserWindow: Dialog widget exists. "
+      VLOG(2) << "GetWindowSizeCheckResult: Dialog widget exists. "
               << "Dialog bounds: " << dialog_bounds.ToString()
               << ", origin in browser: " << origin_in_browser.ToString();
     } else {
-      VLOG(2) << "DialogFitsInBrowserWindow: Dialog widget does not exist. "
+      VLOG(2) << "GetWindowSizeCheckResult: Dialog widget does not exist. "
               << "Preferred size: " << payment_request_size.ToString();
     }
 
@@ -964,7 +974,7 @@ bool PaymentRequestDialogView::DialogFitsInBrowserWindow() const {
     // to find the actual size the browser window needs to have to fit it.
     payment_request_size.Enlarge(origin_in_browser.x(), origin_in_browser.y());
 
-    VLOG(2) << "DialogFitsInBrowserWindow: "
+    VLOG(2) << "GetWindowSizeCheckResult: "
             << "Browser bounds: " << browser_bounds.ToString()
             << ", Dialog size (unscaled): "
             << unscaled_payment_request_size.ToString()
@@ -974,18 +984,16 @@ bool PaymentRequestDialogView::DialogFitsInBrowserWindow() const {
 
     if (browser_bounds.width() < payment_request_size.width() ||
         browser_bounds.height() < payment_request_size.height()) {
-      VLOG(2)
-          << "DialogFitsInBrowserWindow: Dialog does NOT fit, returning false";
-      return false;
+      VLOG(2) << "GetWindowSizeCheckResult: Dialog does NOT fit";
+      return WindowSizeCheckResult::kDoesNotFit;
     }
   } else {
-    VLOG(2) << "DialogFitsInBrowserWindow: Browser widget is null, will return "
-               "true by default";
-    return true;
+    VLOG(2) << "GetWindowSizeCheckResult: Browser widget is null, not checked";
+    return WindowSizeCheckResult::kNotChecked;
   }
 
-  VLOG(2) << "DialogFitsInBrowserWindow: Dialog fits, returning true";
-  return true;
+  VLOG(2) << "GetWindowSizeCheckResult: Dialog fits";
+  return WindowSizeCheckResult::kFits;
 }
 
 BEGIN_METADATA(PaymentRequestDialogView)

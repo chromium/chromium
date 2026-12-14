@@ -159,7 +159,9 @@ class PaymentRequest : public content::DocumentService<mojom::PaymentRequest>,
   // window.
   void OnPaymentHandlerOpenWindowCalled();
 
-  // Sets the reason why the browser window size check failed.
+  // Records the result of the browser window size check, including
+  // kNotRejected when the check passed. See
+  // JourneyLogger::SetWindowSizeCheckRejectionReason().
   void SetWindowSizeCheckRejectionReason(
       JourneyLogger::WindowSizeCheckRejectionReason reason);
 

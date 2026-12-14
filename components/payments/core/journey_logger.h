@@ -180,7 +180,11 @@ class JourneyLogger {
     kMaxValue = kGooglePayAuthentication,
   };
 
-  // The reason why the browser window size check failed.
+  // The result of the browser window size check.
+  //
+  // These values are persisted to logs. Entries should not be renumbered and
+  // numeric values should never be reused.
+  // LINT.IfChange(PaymentRequestWindowSizeCheckRejectionReason2)
   enum class WindowSizeCheckRejectionReason {
     // The check failed during the initial ShowDialog() call.
     kRejectedAtShow = 0,
@@ -190,11 +194,11 @@ class JourneyLogger {
     // The check failed because the browser window was resized to be too small
     // while the dialog was already open.
     kRejectedAtResize = 2,
-    // The check did not fail, or the dialog was never shown to the user (e.g.
-    // because of no matching payment methods).
-    kNotRejectedOrNotShown = 3,
-    kMaxValue = kNotRejectedOrNotShown,
+    // The check passed when the dialog was shown, and did not fail later.
+    kNotRejected = 3,
+    kMaxValue = kNotRejected,
   };
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/payment/enums.xml:PaymentRequestWindowSizeCheckRejectionReason2)
 
   // Records different checkout steps for payment requests. The difference
   // between number of requests recorded for each step and its successor shows
@@ -313,9 +317,11 @@ class JourneyLogger {
   void RecordPaymentHandlerPausedResolutionOutcome(
       PaymentHandlerPausedResolutionOutcome outcome);
 
-  // Sets the reason why the browser window size check failed. The reason
-  // will eventually be logged when the PaymentRequest is completed or aborted.
-  // If this method is called multiple times, the last value will be used.
+  // Records the result of the browser window size check, including
+  // kNotRejected when the check passed. The result will be logged when the
+  // PaymentRequest finishes (completed, aborted, or not shown). Nothing is
+  // logged if this method was never called. If this method is called multiple
+  // times, the last value will be used.
   void SetWindowSizeCheckRejectionReason(WindowSizeCheckRejectionReason reason);
 
   base::WeakPtr<JourneyLogger> GetWeakPtr();
@@ -385,8 +391,9 @@ class JourneyLogger {
   ukm::SourceId payment_request_source_id_;
   ukm::SourceId payment_app_source_id_ = ukm::kInvalidSourceId;
 
-  WindowSizeCheckRejectionReason window_size_check_rejection_reason_ =
-      WindowSizeCheckRejectionReason::kNotRejectedOrNotShown;
+  // Unset if the browser window size check never ran for this request.
+  std::optional<WindowSizeCheckRejectionReason>
+      window_size_check_rejection_reason_;
 
   bool was_payment_app_window_opened_ = false;
   bool was_payment_app_user_interaction_captured_ = false;

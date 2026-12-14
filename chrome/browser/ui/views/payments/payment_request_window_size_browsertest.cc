@@ -74,7 +74,7 @@ IN_PROC_BROWSER_TEST_F(PaymentRequestWindowSizeTest,
   ASSERT_TRUE(WaitForObservedEvent());
 
   histograms.ExpectUniqueSample(
-      "PaymentRequest.WindowSizeCheckRejectionReason",
+      "PaymentRequest.WindowSizeCheckRejectionReason2",
       JourneyLogger::WindowSizeCheckRejectionReason::kRejectedAtShow, 1);
 }
 
@@ -107,8 +107,67 @@ IN_PROC_BROWSER_TEST_F(PaymentRequestWindowSizeTest, AbortOnResizeToTooSmall) {
   ASSERT_TRUE(WaitForObservedEvent());
 
   histograms.ExpectUniqueSample(
-      "PaymentRequest.WindowSizeCheckRejectionReason",
+      "PaymentRequest.WindowSizeCheckRejectionReason2",
       JourneyLogger::WindowSizeCheckRejectionReason::kRejectedAtResize, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(PaymentRequestWindowSizeTest,
+                       NotRejectedInLargeEnoughWindow) {
+  base::HistogramTester histograms;
+
+  ui_test_utils::SetAndWaitForBounds(*browser(), gfx::Rect(0, 0, 800, 800));
+
+  // Install two payment apps to prevent "skip the sheet", so that the dialog
+  // stays open until the user cancels it.
+  std::string method_name;
+  InstallPaymentApp("a.com", "/payment_request_success_responder.js",
+                    &method_name);
+  std::string method_name2;
+  InstallPaymentApp("b.com", "/payment_request_success_responder.js",
+                    &method_name2);
+  NavigateTo("/payment_request_no_shipping_test.html");
+
+  ResetEventWaiterForDialogOpened();
+  content::ExecuteScriptAsync(
+      GetActiveWebContents(),
+      content::JsReplace(
+          "buyWithMethods([{supportedMethods:$1}, {supportedMethods:$2}]);",
+          method_name, method_name2));
+  ASSERT_TRUE(WaitForObservedEvent());
+  ASSERT_NE(nullptr, dialog_view());
+
+  ClickOnCancel();
+
+  histograms.ExpectUniqueSample(
+      "PaymentRequest.WindowSizeCheckRejectionReason2",
+      JourneyLogger::WindowSizeCheckRejectionReason::kNotRejected, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(PaymentRequestWindowSizeTest, NotRecordedWithoutShow) {
+  base::HistogramTester histograms;
+
+  std::string method_name;
+  InstallPaymentApp("a.com", "/payment_request_success_responder.js",
+                    &method_name);
+  NavigateTo("/payment_request_no_shipping_test.html");
+
+  // Construct a PaymentRequest and call canMakePayment(), but never call
+  // show().
+  ASSERT_EQ(true, content::EvalJs(
+                      GetActiveWebContents(),
+                      content::JsReplace(
+                          "window.unshownRequest = new PaymentRequest("
+                          "[{supportedMethods: $1}], {total: {label: 'Total', "
+                          "amount: {currency: 'USD', value: '1.00'}}}); "
+                          "unshownRequest.canMakePayment().then(() => true);",
+                          method_name)));
+
+  // Navigating away aborts the PaymentRequest, which records its metrics.
+  NavigateTo("/payment_request_no_shipping_test.html");
+
+  histograms.ExpectTotalCount("PaymentRequest.Events2", 1);
+  histograms.ExpectTotalCount("PaymentRequest.WindowSizeCheckRejectionReason2",
+                              0);
 }
 
 // Regression test for a bug where the 5% 'safety buffer' was incorrectly
@@ -177,10 +236,13 @@ IN_PROC_BROWSER_TEST_F(PaymentRequestWindowSizeTest,
   ASSERT_TRUE(WaitForObservedEvent());
 
   // The dialog should still be open.
-  EXPECT_NE(nullptr, dialog_view());
-  histograms.ExpectBucketCount(
-      "PaymentRequest.WindowSizeCheckRejectionReason",
-      JourneyLogger::WindowSizeCheckRejectionReason::kRejectedAtResize, 0);
+  ASSERT_NE(nullptr, dialog_view());
+
+  // The resize check passed, so the result recorded at show is kept.
+  ClickOnCancel();
+  histograms.ExpectUniqueSample(
+      "PaymentRequest.WindowSizeCheckRejectionReason2",
+      JourneyLogger::WindowSizeCheckRejectionReason::kNotRejected, 1);
 }
 
 // Regression test for crbug.com/572422506 where synchronous Picture-in-Picture
@@ -249,8 +311,53 @@ IN_PROC_BROWSER_TEST_F(PaymentRequestWindowSizeTest,
   ASSERT_TRUE(WaitForObservedEvent());
 
   histograms.ExpectUniqueSample(
-      "PaymentRequest.WindowSizeCheckRejectionReason",
+      "PaymentRequest.WindowSizeCheckRejectionReason2",
       JourneyLogger::WindowSizeCheckRejectionReason::kRejectedAtResize, 1);
+}
+
+// Enables the feature, but leaves the test-only window size check override off
+// (as most browser tests do), so the dialog is never measured and the result is
+// kNotChecked.
+class PaymentRequestWindowSizeCheckNotRunTest
+    : public PaymentRequestBrowserTestBase {
+ public:
+  PaymentRequestWindowSizeCheckNotRunTest() {
+    feature_list_.InitAndEnableFeature(
+        features::kPaymentRequestRejectTooSmallWindows);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(PaymentRequestWindowSizeCheckNotRunTest,
+                       NotRecordedWhenCheckNotRun) {
+  base::HistogramTester histograms;
+
+  // Install two payment apps to prevent "skip the sheet", so that the dialog
+  // stays open until the user cancels it.
+  std::string method_name;
+  InstallPaymentApp("a.com", "/payment_request_success_responder.js",
+                    &method_name);
+  std::string method_name2;
+  InstallPaymentApp("b.com", "/payment_request_success_responder.js",
+                    &method_name2);
+  NavigateTo("/payment_request_no_shipping_test.html");
+
+  ResetEventWaiterForDialogOpened();
+  content::ExecuteScriptAsync(
+      GetActiveWebContents(),
+      content::JsReplace(
+          "buyWithMethods([{supportedMethods:$1}, {supportedMethods:$2}]);",
+          method_name, method_name2));
+  ASSERT_TRUE(WaitForObservedEvent());
+  ASSERT_NE(nullptr, dialog_view());
+
+  ClickOnCancel();
+
+  histograms.ExpectTotalCount("PaymentRequest.Events2", 1);
+  histograms.ExpectTotalCount("PaymentRequest.WindowSizeCheckRejectionReason2",
+                              0);
 }
 
 }  // namespace payments

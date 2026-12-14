@@ -367,11 +367,18 @@ void JourneyLogger::RecordEventsMetric(CompletionStatus completion_status) {
   ValidateEventBits();
   base::UmaHistogramSparse("PaymentRequest.Events2", events2_);
 
-  if (base::FeatureList::IsEnabled(
-          features::kPaymentRequestRejectTooSmallWindows)) {
+  // Only record the window size check result for requests where the check
+  // ran, so that requests which are constructed but never shown, or flows that
+  // skip the check (e.g. Secure Payment Confirmation), do not inflate the
+  // denominator.
+  const bool should_record_window_size_check =
+      window_size_check_rejection_reason_.has_value() &&
+      base::FeatureList::IsEnabled(
+          features::kPaymentRequestRejectTooSmallWindows);
+  if (should_record_window_size_check) {
     base::UmaHistogramEnumeration(
-        "PaymentRequest.WindowSizeCheckRejectionReason",
-        window_size_check_rejection_reason_);
+        "PaymentRequest.WindowSizeCheckRejectionReason2",
+        *window_size_check_rejection_reason_);
   }
 
   if (payment_request_source_id_ == ukm::kInvalidSourceId)
@@ -382,10 +389,9 @@ void JourneyLogger::RecordEventsMetric(CompletionStatus completion_status) {
       payment_request_source_id_);
   ukm_builder.SetCompletionStatus(completion_status).SetEvents2(events2_);
 
-  if (base::FeatureList::IsEnabled(
-          features::kPaymentRequestRejectTooSmallWindows)) {
-    ukm_builder.SetWindowSizeCheckRejectionReason(
-        base::checked_cast<int64_t>(window_size_check_rejection_reason_));
+  if (should_record_window_size_check) {
+    ukm_builder.SetWindowSizeCheckRejectionReason2(
+        base::checked_cast<int64_t>(*window_size_check_rejection_reason_));
   }
 
   ukm_builder.Record(ukm::UkmRecorder::Get());

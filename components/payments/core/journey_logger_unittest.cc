@@ -599,8 +599,6 @@ TEST(JourneyLoggerTest, RecordJourneyStatsHistograms_TwoPaymentRequests) {
 // the Payment Request.
 TEST(JourneyLoggerTest,
      RecordJourneyStatsHistograms_CheckoutFunnelUkm_UserAborted) {
-  base::test::ScopedFeatureList feature_list(
-      features::kPaymentRequestRejectTooSmallWindows);
   base::test::TaskEnvironment task_environment_;
   using UkmEntry = ukm::builders::PaymentRequest_CheckoutEvents;
   ukm::TestAutoSetUkmRecorder ukm_recorder;
@@ -636,16 +634,12 @@ TEST(JourneyLoggerTest,
   EXPECT_EQ(1u, entries.size());
   for (const ukm::mojom::UkmEntry* const entry : entries) {
     ukm_recorder.ExpectEntrySourceHasUrl(entry, GURL(test_url));
-    EXPECT_EQ(3U, entry->metrics.size());
+    EXPECT_EQ(2U, entry->metrics.size());
     ukm_recorder.ExpectEntryMetric(
         entry, UkmEntry::kCompletionStatusName,
         JourneyLogger::COMPLETION_STATUS_USER_ABORTED);
     ukm_recorder.ExpectEntryMetric(entry, UkmEntry::kEvents2Name,
                                    expected_step_metric);
-    ukm_recorder.ExpectEntryMetric(
-        entry, UkmEntry::kWindowSizeCheckRejectionReasonName,
-        static_cast<int64_t>(JourneyLogger::WindowSizeCheckRejectionReason::
-                                 kNotRejectedOrNotShown));
   }
 }
 
@@ -653,8 +647,6 @@ TEST(JourneyLoggerTest,
 // completes the Payment Request.
 TEST(JourneyLoggerTest,
      RecordJourneyStatsHistograms_CheckoutFunnelUkm_Completed) {
-  base::test::ScopedFeatureList feature_list(
-      features::kPaymentRequestRejectTooSmallWindows);
   base::test::TaskEnvironment task_environment_;
   using UkmEntry = ukm::builders::PaymentRequest_CheckoutEvents;
   ukm::TestAutoSetUkmRecorder ukm_recorder;
@@ -690,23 +682,17 @@ TEST(JourneyLoggerTest,
   EXPECT_EQ(1u, entries.size());
   for (const ukm::mojom::UkmEntry* const entry : entries) {
     ukm_recorder.ExpectEntrySourceHasUrl(entry, GURL(test_url));
-    EXPECT_EQ(3U, entry->metrics.size());
+    EXPECT_EQ(2U, entry->metrics.size());
     ukm_recorder.ExpectEntryMetric(entry, UkmEntry::kCompletionStatusName,
                                    JourneyLogger::COMPLETION_STATUS_COMPLETED);
     ukm_recorder.ExpectEntryMetric(entry, UkmEntry::kEvents2Name,
                                    expected_step_metric);
-    ukm_recorder.ExpectEntryMetric(
-        entry, UkmEntry::kWindowSizeCheckRejectionReasonName,
-        static_cast<int64_t>(JourneyLogger::WindowSizeCheckRejectionReason::
-                                 kNotRejectedOrNotShown));
   }
 }
 
 // Tests that the Payment Request UKMs and UMAs are logged correctly when the
 // user selects the play billing method.
 TEST(JourneyLoggerTest, RecordJourneyStatsHistograms_SelectedPlayBilling) {
-  base::test::ScopedFeatureList feature_list(
-      features::kPaymentRequestRejectTooSmallWindows);
   base::test::TaskEnvironment task_environment_;
   using UkmEntry = ukm::builders::PaymentRequest_CheckoutEvents;
   ukm::TestAutoSetUkmRecorder ukm_recorder;
@@ -734,15 +720,11 @@ TEST(JourneyLoggerTest, RecordJourneyStatsHistograms_SelectedPlayBilling) {
   EXPECT_EQ(1u, entries.size());
   for (const ukm::mojom::UkmEntry* const entry : entries) {
     ukm_recorder.ExpectEntrySourceHasUrl(entry, GURL(test_url));
-    EXPECT_EQ(3U, entry->metrics.size());
+    EXPECT_EQ(2U, entry->metrics.size());
     ukm_recorder.ExpectEntryMetric(entry, UkmEntry::kCompletionStatusName,
                                    JourneyLogger::COMPLETION_STATUS_COMPLETED);
     ukm_recorder.ExpectEntryMetric(entry, UkmEntry::kEvents2Name,
                                    expected_events);
-    ukm_recorder.ExpectEntryMetric(
-        entry, UkmEntry::kWindowSizeCheckRejectionReasonName,
-        static_cast<int64_t>(JourneyLogger::WindowSizeCheckRejectionReason::
-                                 kNotRejectedOrNotShown));
   }
 
   std::vector<base::Bucket> buckets =
@@ -759,8 +741,6 @@ TEST(JourneyLoggerTest, RecordJourneyStatsHistograms_SelectedPlayBilling) {
 
 TEST(JourneyLoggerTest,
      RecordJourneyStatsHistograms_MethodGooglePayAuthentication) {
-  base::test::ScopedFeatureList feature_list(
-      features::kPaymentRequestRejectTooSmallWindows);
   base::test::TaskEnvironment task_environment_;
   using UkmEntry = ukm::builders::PaymentRequest_CheckoutEvents;
   ukm::TestAutoSetUkmRecorder ukm_recorder;
@@ -789,15 +769,11 @@ TEST(JourneyLoggerTest,
   EXPECT_EQ(1u, entries.size());
   for (const ukm::mojom::UkmEntry* const entry : entries) {
     ukm_recorder.ExpectEntrySourceHasUrl(entry, GURL(test_url));
-    EXPECT_EQ(3U, entry->metrics.size());
+    EXPECT_EQ(2U, entry->metrics.size());
     ukm_recorder.ExpectEntryMetric(entry, UkmEntry::kCompletionStatusName,
                                    JourneyLogger::COMPLETION_STATUS_COMPLETED);
     ukm_recorder.ExpectEntryMetric(entry, UkmEntry::kEvents2Name,
                                    expected_events);
-    ukm_recorder.ExpectEntryMetric(
-        entry, UkmEntry::kWindowSizeCheckRejectionReasonName,
-        static_cast<int64_t>(JourneyLogger::WindowSizeCheckRejectionReason::
-                                 kNotRejectedOrNotShown));
   }
 
   std::vector<base::Bucket> buckets =
@@ -833,19 +809,19 @@ TEST(JourneyLoggerTest, RecordJourneyStatsHistograms_WindowSizeCheckRejection) {
   for (const ukm::mojom::UkmEntry* const entry : entries) {
     ukm_recorder.ExpectEntrySourceHasUrl(entry, GURL(test_url));
     // The entry should have 3 metrics: CompletionStatus, Events2, and
-    // WindowSizeCheckRejectionReason.
+    // WindowSizeCheckRejectionReason2.
     EXPECT_EQ(3U, entry->metrics.size());
     ukm_recorder.ExpectEntryMetric(
         entry, UkmEntry::kCompletionStatusName,
         JourneyLogger::COMPLETION_STATUS_OTHER_ABORTED);
     ukm_recorder.ExpectEntryMetric(
-        entry, UkmEntry::kWindowSizeCheckRejectionReasonName,
+        entry, UkmEntry::kWindowSizeCheckRejectionReason2Name,
         static_cast<int64_t>(
             JourneyLogger::WindowSizeCheckRejectionReason::kRejectedAtResize));
   }
 
   histogram_tester.ExpectUniqueSample(
-      "PaymentRequest.WindowSizeCheckRejectionReason",
+      "PaymentRequest.WindowSizeCheckRejectionReason2",
       JourneyLogger::WindowSizeCheckRejectionReason::kRejectedAtResize, 1);
 }
 
@@ -864,8 +840,233 @@ TEST(JourneyLoggerTest,
   logger.SetAborted(JourneyLogger::ABORT_REASON_INTERNAL_ERROR);
 
   histogram_tester.ExpectUniqueSample(
-      "PaymentRequest.WindowSizeCheckRejectionReason",
+      "PaymentRequest.WindowSizeCheckRejectionReason2",
       JourneyLogger::WindowSizeCheckRejectionReason::kRejectedAtResize, 1);
+}
+
+// Tests that the window size check result is logged as not rejected when the
+// check passed at show and the checkout completes.
+TEST(JourneyLoggerTest, RecordJourneyStatsHistograms_WindowSizeCheck_Passed) {
+  base::test::ScopedFeatureList feature_list(
+      features::kPaymentRequestRejectTooSmallWindows);
+  base::test::TaskEnvironment task_environment;
+  base::HistogramTester histogram_tester;
+  using UkmEntry = ukm::builders::PaymentRequest_CheckoutEvents;
+  ukm::TestAutoSetUkmRecorder ukm_recorder;
+  char test_url[] = "http://www.google.com/";
+
+  ukm::SourceId source_id = ukm::UkmRecorder::GetNewSourceID();
+  ukm_recorder.UpdateSourceURL(source_id, GURL(test_url));
+  JourneyLogger logger(source_id);
+  std::vector<PaymentMethodCategory> methods{PaymentMethodCategory::kBasicCard};
+  logger.SetRequestedPaymentMethods(methods);
+
+  logger.SetWindowSizeCheckRejectionReason(
+      JourneyLogger::WindowSizeCheckRejectionReason::kNotRejected);
+  logger.SetShown();
+  logger.SetPayClicked();
+  logger.SetSelectedMethod(PaymentMethodCategory::kBasicCard);
+  logger.SetCompleted();
+
+  auto entries = ukm_recorder.GetEntriesByName(UkmEntry::kEntryName);
+  ASSERT_EQ(1u, entries.size());
+  ukm_recorder.ExpectEntryMetric(
+      entries[0], UkmEntry::kWindowSizeCheckRejectionReason2Name,
+      static_cast<int64_t>(
+          JourneyLogger::WindowSizeCheckRejectionReason::kNotRejected));
+
+  histogram_tester.ExpectUniqueSample(
+      "PaymentRequest.WindowSizeCheckRejectionReason2",
+      JourneyLogger::WindowSizeCheckRejectionReason::kNotRejected, 1);
+}
+
+// Tests that a window size check rejection at show time is logged, even though
+// the payment UI is never marked as shown.
+TEST(JourneyLoggerTest,
+     RecordJourneyStatsHistograms_WindowSizeCheck_RejectedAtShow) {
+  base::test::ScopedFeatureList feature_list(
+      features::kPaymentRequestRejectTooSmallWindows);
+  base::test::TaskEnvironment task_environment;
+  base::HistogramTester histogram_tester;
+  using UkmEntry = ukm::builders::PaymentRequest_CheckoutEvents;
+  ukm::TestAutoSetUkmRecorder ukm_recorder;
+  char test_url[] = "http://www.google.com/";
+
+  ukm::SourceId source_id = ukm::UkmRecorder::GetNewSourceID();
+  ukm_recorder.UpdateSourceURL(source_id, GURL(test_url));
+  JourneyLogger logger(source_id);
+
+  logger.SetWindowSizeCheckRejectionReason(
+      JourneyLogger::WindowSizeCheckRejectionReason::kRejectedAtShow);
+  logger.SetAborted(JourneyLogger::ABORT_REASON_INTERNAL_ERROR);
+
+  auto entries = ukm_recorder.GetEntriesByName(UkmEntry::kEntryName);
+  ASSERT_EQ(1u, entries.size());
+  ukm_recorder.ExpectEntryMetric(
+      entries[0], UkmEntry::kWindowSizeCheckRejectionReason2Name,
+      static_cast<int64_t>(
+          JourneyLogger::WindowSizeCheckRejectionReason::kRejectedAtShow));
+
+  histogram_tester.ExpectUniqueSample(
+      "PaymentRequest.WindowSizeCheckRejectionReason2",
+      JourneyLogger::WindowSizeCheckRejectionReason::kRejectedAtShow, 1);
+}
+
+// Tests that when the check passes at show and later fails on resize, the last
+// value is logged.
+TEST(JourneyLoggerTest,
+     RecordJourneyStatsHistograms_WindowSizeCheck_PassedThenRejectedAtResize) {
+  base::test::ScopedFeatureList feature_list(
+      features::kPaymentRequestRejectTooSmallWindows);
+  base::HistogramTester histogram_tester;
+
+  JourneyLogger logger(ukm::kInvalidSourceId);
+  logger.SetWindowSizeCheckRejectionReason(
+      JourneyLogger::WindowSizeCheckRejectionReason::kNotRejected);
+  logger.SetShown();
+  logger.SetWindowSizeCheckRejectionReason(
+      JourneyLogger::WindowSizeCheckRejectionReason::kRejectedAtResize);
+  logger.SetAborted(JourneyLogger::ABORT_REASON_INTERNAL_ERROR);
+
+  histogram_tester.ExpectUniqueSample(
+      "PaymentRequest.WindowSizeCheckRejectionReason2",
+      JourneyLogger::WindowSizeCheckRejectionReason::kRejectedAtResize, 1);
+}
+
+// Tests that a window size check rejection when transitioning to a Payment
+// Handler is logged.
+TEST(
+    JourneyLoggerTest,
+    RecordJourneyStatsHistograms_WindowSizeCheck_RejectedAtPaymentHandlerTransition) {
+  base::test::ScopedFeatureList feature_list(
+      features::kPaymentRequestRejectTooSmallWindows);
+  base::test::TaskEnvironment task_environment;
+  base::HistogramTester histogram_tester;
+  using UkmEntry = ukm::builders::PaymentRequest_CheckoutEvents;
+  ukm::TestAutoSetUkmRecorder ukm_recorder;
+  char test_url[] = "http://www.google.com/";
+
+  ukm::SourceId source_id = ukm::UkmRecorder::GetNewSourceID();
+  ukm_recorder.UpdateSourceURL(source_id, GURL(test_url));
+  JourneyLogger logger(source_id);
+
+  logger.SetShown();
+  logger.SetWindowSizeCheckRejectionReason(
+      JourneyLogger::WindowSizeCheckRejectionReason::
+          kRejectedAtPaymentHandlerTransition);
+  logger.SetAborted(JourneyLogger::ABORT_REASON_INTERNAL_ERROR);
+
+  auto entries = ukm_recorder.GetEntriesByName(UkmEntry::kEntryName);
+  ASSERT_EQ(1u, entries.size());
+  ukm_recorder.ExpectEntryMetric(
+      entries[0], UkmEntry::kWindowSizeCheckRejectionReason2Name,
+      static_cast<int64_t>(JourneyLogger::WindowSizeCheckRejectionReason::
+                               kRejectedAtPaymentHandlerTransition));
+
+  histogram_tester.ExpectUniqueSample(
+      "PaymentRequest.WindowSizeCheckRejectionReason2",
+      JourneyLogger::WindowSizeCheckRejectionReason::
+          kRejectedAtPaymentHandlerTransition,
+      1);
+}
+
+// Tests that a passing window size check is logged when the request then
+// finishes as not shown.
+TEST(JourneyLoggerTest,
+     RecordJourneyStatsHistograms_WindowSizeCheck_PassedThenNotShown) {
+  base::test::ScopedFeatureList feature_list(
+      features::kPaymentRequestRejectTooSmallWindows);
+  base::test::TaskEnvironment task_environment;
+  base::HistogramTester histogram_tester;
+  using UkmEntry = ukm::builders::PaymentRequest_CheckoutEvents;
+  ukm::TestAutoSetUkmRecorder ukm_recorder;
+  char test_url[] = "http://www.google.com/";
+
+  ukm::SourceId source_id = ukm::UkmRecorder::GetNewSourceID();
+  ukm_recorder.UpdateSourceURL(source_id, GURL(test_url));
+  JourneyLogger logger(source_id);
+
+  logger.SetWindowSizeCheckRejectionReason(
+      JourneyLogger::WindowSizeCheckRejectionReason::kNotRejected);
+  logger.SetNotShown(
+      JourneyLogger::NOT_SHOWN_REASON_NO_SUPPORTED_PAYMENT_METHOD);
+
+  auto entries = ukm_recorder.GetEntriesByName(UkmEntry::kEntryName);
+  ASSERT_EQ(1u, entries.size());
+  ukm_recorder.ExpectEntryMetric(
+      entries[0], UkmEntry::kWindowSizeCheckRejectionReason2Name,
+      static_cast<int64_t>(
+          JourneyLogger::WindowSizeCheckRejectionReason::kNotRejected));
+
+  histogram_tester.ExpectUniqueSample(
+      "PaymentRequest.WindowSizeCheckRejectionReason2",
+      JourneyLogger::WindowSizeCheckRejectionReason::kNotRejected, 1);
+}
+
+// Tests that the window size check result is not logged when the request was
+// shown and completed without running the check, e.g. a Secure Payment
+// Confirmation flow, which does not use the Payment Request dialog.
+TEST(JourneyLoggerTest,
+     RecordJourneyStatsHistograms_WindowSizeCheck_NotRunShownAndCompleted) {
+  base::test::ScopedFeatureList feature_list(
+      features::kPaymentRequestRejectTooSmallWindows);
+  base::test::TaskEnvironment task_environment;
+  base::HistogramTester histogram_tester;
+  using UkmEntry = ukm::builders::PaymentRequest_CheckoutEvents;
+  ukm::TestAutoSetUkmRecorder ukm_recorder;
+  char test_url[] = "http://www.google.com/";
+
+  ukm::SourceId source_id = ukm::UkmRecorder::GetNewSourceID();
+  ukm_recorder.UpdateSourceURL(source_id, GURL(test_url));
+  JourneyLogger logger(source_id);
+  std::vector<PaymentMethodCategory> methods{
+      PaymentMethodCategory::kSecurePaymentConfirmation};
+  logger.SetRequestedPaymentMethods(methods);
+
+  logger.SetShown();
+  logger.SetPayClicked();
+  logger.SetSelectedMethod(PaymentMethodCategory::kSecurePaymentConfirmation);
+  logger.SetCompleted();
+
+  auto entries = ukm_recorder.GetEntriesByName(UkmEntry::kEntryName);
+  ASSERT_EQ(1u, entries.size());
+  // The entry should ONLY have 2 metrics: CompletionStatus and Events2.
+  EXPECT_EQ(2U, entries[0]->metrics.size());
+  EXPECT_FALSE(ukm_recorder.EntryHasMetric(
+      entries[0], UkmEntry::kWindowSizeCheckRejectionReason2Name));
+
+  histogram_tester.ExpectTotalCount(
+      "PaymentRequest.WindowSizeCheckRejectionReason2", 0);
+}
+
+// Tests that the window size check result is not logged when the request was
+// never shown, e.g. when the page navigates away after constructing a
+// PaymentRequest.
+TEST(JourneyLoggerTest,
+     RecordJourneyStatsHistograms_WindowSizeCheck_NotRunNeverShown) {
+  base::test::ScopedFeatureList feature_list(
+      features::kPaymentRequestRejectTooSmallWindows);
+  base::test::TaskEnvironment task_environment;
+  base::HistogramTester histogram_tester;
+  using UkmEntry = ukm::builders::PaymentRequest_CheckoutEvents;
+  ukm::TestAutoSetUkmRecorder ukm_recorder;
+  char test_url[] = "http://www.google.com/";
+
+  ukm::SourceId source_id = ukm::UkmRecorder::GetNewSourceID();
+  ukm_recorder.UpdateSourceURL(source_id, GURL(test_url));
+  JourneyLogger logger(source_id);
+
+  logger.SetAborted(JourneyLogger::ABORT_REASON_MOJO_RENDERER_CLOSING);
+
+  auto entries = ukm_recorder.GetEntriesByName(UkmEntry::kEntryName);
+  ASSERT_EQ(1u, entries.size());
+  // The entry should ONLY have 2 metrics: CompletionStatus and Events2.
+  EXPECT_EQ(2U, entries[0]->metrics.size());
+  EXPECT_FALSE(ukm_recorder.EntryHasMetric(
+      entries[0], UkmEntry::kWindowSizeCheckRejectionReason2Name));
+
+  histogram_tester.ExpectTotalCount(
+      "PaymentRequest.WindowSizeCheckRejectionReason2", 0);
 }
 
 // Tests that the browser window size check rejection reason is NOT logged to
@@ -886,6 +1087,8 @@ TEST(JourneyLoggerTest,
   ukm_recorder.UpdateSourceURL(source_id, GURL(test_url));
   JourneyLogger logger(source_id);
 
+  logger.SetWindowSizeCheckRejectionReason(
+      JourneyLogger::WindowSizeCheckRejectionReason::kRejectedAtResize);
   logger.SetAborted(JourneyLogger::ABORT_REASON_INTERNAL_ERROR);
 
   // Make sure the UKM was logged correctly.
@@ -894,14 +1097,14 @@ TEST(JourneyLoggerTest,
   for (const ukm::mojom::UkmEntry* const entry : entries) {
     ukm_recorder.ExpectEntrySourceHasUrl(entry, GURL(test_url));
     // The entry should ONLY have 2 metrics: CompletionStatus and Events2.
-    // It should NOT have the WindowSizeCheckRejectionReason metric.
+    // It should NOT have the WindowSizeCheckRejectionReason2 metric.
     EXPECT_EQ(2U, entry->metrics.size());
     EXPECT_FALSE(ukm_recorder.EntryHasMetric(
-        entry, UkmEntry::kWindowSizeCheckRejectionReasonName));
+        entry, UkmEntry::kWindowSizeCheckRejectionReason2Name));
   }
 
   histogram_tester.ExpectTotalCount(
-      "PaymentRequest.WindowSizeCheckRejectionReason", 0);
+      "PaymentRequest.WindowSizeCheckRejectionReason2", 0);
 }
 
 TEST(JourneyLoggerTest,

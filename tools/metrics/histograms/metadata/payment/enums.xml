@@ -115,6 +115,17 @@ uploading your change for review.  These are checked by presubmit scripts.
 
 <!-- LINT.ThenChange(//components/payments/content/payment_request_display_manager.h:PaymentRequestTryShowOutcome) -->
 
+<!-- LINT.IfChange(PaymentRequestWindowSizeCheckRejectionReason2) -->
+
+<enum name="PaymentRequestWindowSizeCheckRejectionReason2">
+  <int value="0" label="Rejected at .show()"/>
+  <int value="1" label="Rejected due to Payment Handler transition"/>
+  <int value="2" label="Rejected due to browser window resize"/>
+  <int value="3" label="Not rejected"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/payments/core/journey_logger.h:PaymentRequestWindowSizeCheckRejectionReason2) -->
+
 <!-- LINT.IfChange(SecurePaymentConfirmationBrowserBoundKeyAndroidCreateKeyResult) -->
 
 <enum name="SecurePaymentConfirmationBrowserBoundKeyAndroidCreateKeyResult">

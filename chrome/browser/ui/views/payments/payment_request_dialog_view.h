@@ -216,6 +216,17 @@ class PaymentRequestDialogView : public views::DialogDelegateView,
  private:
   friend class PaymentRequestDialogViewTestApi;
 
+  // The result of checking whether the dialog fits in the browser window.
+  enum class WindowSizeCheckResult {
+    // The dialog was measured and fits.
+    kFits,
+    // The dialog was measured and does not fit.
+    kDoesNotFit,
+    // The dialog was not measured (e.g. the check is disabled or there is no
+    // browser window), so it is allowed to show.
+    kNotChecked,
+  };
+
   PaymentRequestDialogView(
       base::WeakPtr<PaymentRequest> request,
       base::WeakPtr<PaymentRequestDialogView::ObserverForTest> observer);
@@ -232,7 +243,7 @@ class PaymentRequestDialogView : public views::DialogDelegateView,
   void ResizeDialogWindow(const gfx::Size& size);
   void ResizeToPaymentHandlerSize();
   void CheckIfDialogFitsInBrowserWindow();
-  bool DialogFitsInBrowserWindow() const;
+  WindowSizeCheckResult GetWindowSizeCheckResult() const;
 
   // views::View
   void ViewHierarchyChanged(

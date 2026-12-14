@@ -18443,11 +18443,17 @@ be describing additional metrics about the same event.
       components/payments/core/journey_logger.h.
     </summary>
   </metric>
-  <metric name="WindowSizeCheckRejectionReason"
-      enum="PaymentRequestWindowSizeCheckRejectionReason">
+  <metric name="WindowSizeCheckRejectionReason2"
+      enum="PaymentRequestWindowSizeCheckRejectionReason2">
     <summary>
       The reason why the browser window size check failed and the Payment
-      Request or Payment Handler dialog was rejected.
+      Request or Payment Handler dialog was rejected, or that it did not fail.
+      Recorded once per PaymentRequest whose dialog ran the browser window size
+      check, when the request finishes. Requests that never ran the check
+      (show() was never called or failed before opening the dialog, or flows
+      like Secure Payment Confirmation that do not use this dialog) are not
+      recorded. Only recorded when the PaymentRequestRejectTooSmallWindows
+      feature is enabled. Desktop only.
     </summary>
   </metric>
 </event>
