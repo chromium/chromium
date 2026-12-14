@@ -351,7 +351,7 @@ cr-icon-button {
 }
 
 /* Keeps the hover color on the entrypoint button while menu is open on omnibox. */
-:host([apply-context-button-background].menu-open) #entrypoint {
+:host([apply-context-button-background][menu-open]) #entrypoint {
   background-color: var(
       --cr-icon-button-hover-background-color,
       var(--cr-active-neutral-on-subtle-background-color));
@@ -407,7 +407,7 @@ cr-icon-button {
     forced-color-adjust: none;
   }
   #entrypoint:hover:not([disabled]),
-  :host(.menu-open) #entrypoint:not([disabled]) {
+  :host([menu-open]) #entrypoint:not([disabled]) {
     --cr-button-text-color: HighlightText;
     --cr-hover-background-color: Highlight;
     --cr-icon-button-fill-color: HighlightText !important;

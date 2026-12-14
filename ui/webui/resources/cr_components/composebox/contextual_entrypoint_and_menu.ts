@@ -254,10 +254,6 @@ export class ContextualEntrypointAndMenuElement extends
   }
 
   protected onMenuClose_() {
-    const {entrypointButton} = this.getEntrypointElements_();
-    if (entrypointButton) {
-      entrypointButton.classList.remove('menu-open');
-    }
     this.menuOpen_ = false;
     this.fire('context-menu-closed');
   }
@@ -287,16 +283,17 @@ export class ContextualEntrypointAndMenuElement extends
   private async showMenuAtEntrypoint_() {
     const {entrypointButton, entrypoint} = this.getEntrypointElements_();
     if (entrypointButton && entrypoint) {
-      entrypointButton.classList.add('menu-open');
+      // Set before the menu renders, so the button shows its open state
+      // while the menu opens.
+      this.menuOpen_ = true;
       await this.updateComplete;
       await this.$.menu.updateComplete;
       if (!this.$.menu.open) {
         this.$.menu.showAt(entrypoint);
         if (this.$.menu.open || this.unboundedMenuEnabled) {
-          this.menuOpen_ = true;
           this.fire('context-menu-opened');
         } else {
-          entrypointButton.classList.remove('menu-open');
+          this.menuOpen_ = false;
         }
       }
     }

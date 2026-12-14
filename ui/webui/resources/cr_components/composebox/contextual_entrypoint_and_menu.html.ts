@@ -14,7 +14,7 @@ ${hasAllowedInputs(this.inputState) ? html`
       exportparts="context-menu-entrypoint-icon, entrypoint-button"
       .inputState="${this.inputState}" .sharedTabs="${this.sharedTabs}"
       .applyContextButtonBackground="${this.applyContextButtonBackground}"
-      .isOblongShape="${this.isOblongShape}"
+      .isOblongShape="${this.isOblongShape}" .menuOpen="${this.menuOpen_}"
       .restoredTabs="${this.aimThreadRestoredTabs}"
       .smartTabSharingActive="${this.smartTabSharingActive}"
       @context-menu-entrypoint-click="${this.onContextMenuEntrypointClick_}"

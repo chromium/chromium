@@ -52,6 +52,10 @@ export class ContextualEntrypointButtonElement extends
       inputState: {type: Object},
       glifAnimationState: {type: String, reflect: true},
       hasVirtualFocus: {type: Boolean, reflect: true},
+      // Whether the menu this button opens is showing, exposed to assistive
+      // technology through aria-expanded and reflected for styling. Null when
+      // the host doesn't track it, in which case aria-expanded is omitted.
+      menuOpen: {type: Boolean, reflect: true, attribute: 'menu-open'},
       applyContextButtonBackground: {type: Boolean, reflect: true},
       isOblongShape: {type: Boolean, reflect: true},
       windowWidthBelowThreshold_: {type: Boolean},
@@ -75,6 +79,7 @@ export class ContextualEntrypointButtonElement extends
   accessor glifAnimationState: GlifAnimationState =
       GlifAnimationState.INELIGIBLE;
   accessor hasVirtualFocus: boolean = false;
+  accessor menuOpen: boolean|null = null;
   accessor applyContextButtonBackground: boolean = false;
   accessor isOblongShape: boolean = false;
   accessor energyEffectAnimationEnabled: boolean = false;
@@ -155,6 +160,10 @@ export class ContextualEntrypointButtonElement extends
         await MojoPluralStringProxy.getInstance().getPluralString(
             'sharingTabs', tabCount);
     this.entrypointAriaLabel_ = `${baseLabel}, ${sharingTabsStr}`;
+  }
+
+  protected getAriaExpanded_(): string|undefined {
+    return this.menuOpen === null ? undefined : String(this.menuOpen);
   }
 
   protected getEntrypointAriaLabel_(): string {

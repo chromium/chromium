@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
+import {html, nothing} from '//resources/lit/v3_0/lit.rollup.js';
 
 import {GlifAnimationState} from './common.js';
 import type {ContextualEntrypointButtonElement} from './contextual_entrypoint_button.js';
@@ -16,7 +16,8 @@ export function getHtml(this: ContextualEntrypointButtonElement) {
     <cr-button id="entrypoint" class="ai-mode-button" part="entrypoint-button"
         @click="${this.onEntrypointClick_}"
         title="${this.getEntrypointAriaLabel_()}" noink
-        aria-label="${this.getEntrypointAriaLabel_()}">
+        aria-label="${this.getEntrypointAriaLabel_()}" aria-haspopup="menu"
+        aria-expanded="${this.getAriaExpanded_() ?? nothing}">
       <cr-icon id="entrypointIcon" icon="cr:add" slot="prefix-icon"
           aria-hidden="true" @animationend="${this.onIconAnimationend_}">
       </cr-icon>
@@ -47,7 +48,8 @@ export function getHtml(this: ContextualEntrypointButtonElement) {
       <cr-button id="entrypoint" class="ai-mode-button pill-button"
           part="entrypoint-button" @click="${this.onEntrypointClick_}"
           title="${this.getEntrypointAriaLabel_()}" noink
-          aria-label="${this.getEntrypointAriaLabel_()}">
+          aria-label="${this.getEntrypointAriaLabel_()}" aria-haspopup="menu"
+          aria-expanded="${this.getAriaExpanded_() ?? nothing}">
         <cr-icon id="entrypointIcon" icon="cr:add" slot="prefix-icon"
             aria-hidden="true" @animationend="${this.onIconAnimationend_}">
         </cr-icon>
@@ -68,7 +70,8 @@ export function getHtml(this: ContextualEntrypointButtonElement) {
           part="context-menu-entrypoint-icon entrypoint-button"
           iron-icon="cr:add" @click="${this.onEntrypointClick_}"
           title="${this.getEntrypointAriaLabel_()}" noink
-          aria-label="${this.getEntrypointAriaLabel_()}"
+          aria-label="${this.getEntrypointAriaLabel_()}" aria-haspopup="menu"
+          aria-expanded="${this.getAriaExpanded_() ?? nothing}"
           @animationend="${this.onIconAnimationend_}">
       </cr-icon-button>
     `}

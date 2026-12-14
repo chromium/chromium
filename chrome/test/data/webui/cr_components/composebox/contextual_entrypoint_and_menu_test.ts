@@ -196,17 +196,17 @@ suite('ContextualEntrypointAndMenu', () => {
     // Assert open menu.
     assertTrue(entrypointAndMenu.$.menu.open);
     assertTrue(!!(await openEventPromise));
-    assertTrue(entrypointButton.classList.contains('menu-open'));
+    assertTrue(entrypointButton.hasAttribute('menu-open'));
 
     // Act close menu.
     const closeEventPromise =
         eventToPromise('context-menu-closed', entrypointAndMenu);
     entrypointAndMenu.closeMenu();
-    await microtasksFinished();
 
     // Assert close menu.
     assertTrue(!!(await closeEventPromise));
-    assertFalse(entrypointButton.classList.contains('menu-open'));
+    await microtasksFinished();
+    assertFalse(entrypointButton.hasAttribute('menu-open'));
   });
 
   test('DisableAutoRepositionForwardsToInnerMenu', async () => {
@@ -530,6 +530,40 @@ suite('ContextualEntrypointAndMenuHostApi', () => {
     entrypointAndMenu.closeMenu();
   });
 
+  test('ButtonReportsMenuStateToAssistiveTechnology', async () => {
+    const anchor = entrypointAndMenu.getMenuAnchor()!;
+    assertEquals('menu', anchor.getAttribute('aria-haspopup'));
+    assertEquals('false', anchor.getAttribute('aria-expanded'));
+
+    const opened = eventToPromise('context-menu-opened', entrypointAndMenu);
+    entrypointAndMenu.openMenu();
+    await opened;
+    await microtasksFinished();
+    assertEquals(
+        'true',
+        entrypointAndMenu.getMenuAnchor()!.getAttribute('aria-expanded'));
+
+    // The dialog reports closing asynchronously.
+    const closed = eventToPromise('context-menu-closed', entrypointAndMenu);
+    entrypointAndMenu.closeMenu();
+    await closed;
+    await microtasksFinished();
+    assertEquals(
+        'false',
+        entrypointAndMenu.getMenuAnchor()!.getAttribute('aria-expanded'));
+  });
+
+  test('BareButtonOmitsAriaExpanded', async () => {
+    const button =
+        document.createElement('cr-composebox-contextual-entrypoint-button');
+    button.inputState = createValidInputState();
+    document.body.appendChild(button);
+    await microtasksFinished();
+    const entrypoint = button.shadowRoot.querySelector('#entrypoint');
+    assertTrue(!!entrypoint);
+    assertEquals('menu', entrypoint.getAttribute('aria-haspopup'));
+    assertFalse(entrypoint.hasAttribute('aria-expanded'));
+  });
   test('GetA11yLabelReturnsEntrypointLabel', () => {
     const label = entrypointAndMenu.getA11yLabel();
     assertTrue(!!label);
