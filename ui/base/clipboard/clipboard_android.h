@@ -12,6 +12,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "base/android/scoped_java_ref.h"
 #include "base/component_export.h"
@@ -160,6 +161,10 @@ class ClipboardAndroid : public Clipboard {
 
 COMPONENT_EXPORT(UI_BASE_CLIPBOARD)
 void SetCustomClipDataForTesting(std::optional<std::string> data);
+
+COMPONENT_EXPORT(UI_BASE_CLIPBOARD)
+void SetGetPngDataCallbackForTesting(
+    base::RepeatingCallback<std::vector<uint8_t>()> callback);
 
 }  // namespace ui
 

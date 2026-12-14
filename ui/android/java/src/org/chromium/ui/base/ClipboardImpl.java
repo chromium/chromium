@@ -11,6 +11,7 @@ import android.content.ContentResolver;
 import android.content.Context;
 import android.content.res.AssetFileDescriptor;
 import android.graphics.Bitmap;
+import android.graphics.ImageDecoder;
 import android.net.Uri;
 import android.os.Build;
 import android.os.PersistableBundle;
@@ -30,7 +31,6 @@ import androidx.annotation.VisibleForTesting;
 import org.jni_zero.JNINamespace;
 import org.jni_zero.JniType;
 
-import org.chromium.base.ApiCompatibilityUtils;
 import org.chromium.base.ContentUriOwner;
 import org.chromium.base.ContentUriUtils;
 import org.chromium.base.ContextUtils;
@@ -50,6 +50,7 @@ import org.chromium.url.GURL;
 
 import java.io.ByteArrayOutputStream;
 import java.io.FileInputStream;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -451,18 +452,28 @@ public class ClipboardImpl extends Clipboard
 
             // Android system clipboard contains an image, but it is not a PNG.
             // Try reading it as a bitmap and encoding to a PNG.
+            Bitmap bitmap = null;
             try {
                 // TODO(crbug.com/40811473): This uses the unsafe ImageDecoder class.
-                Bitmap bitmap = ApiCompatibilityUtils.getBitmapByUri(cr, uri);
+                bitmap = decodeBitmap(cr, uri);
                 ByteArrayOutputStream baos = new ByteArrayOutputStream();
                 // |quality| is ignored since PNG encoding is lossless. See
                 // https://developer.android.com/reference/android/graphics/Bitmap.CompressFormat#PNG.
-                bitmap.compress(Bitmap.CompressFormat.PNG, /* quality= */ 100, baos);
-                if (baos.size() > MAX_ALLOWED_PNG_SIZE_BYTES) return null;
+                if (!bitmap.compress(Bitmap.CompressFormat.PNG, /* quality= */ 100, baos)
+                        || baos.size() > MAX_ALLOWED_PNG_SIZE_BYTES) {
+                    return null;
+                }
 
+                // Release the decoded native pixel buffer before toByteArray() copies the PNG.
+                bitmap.recycle();
+                bitmap = null;
                 return baos.toByteArray();
             } catch (Exception | OutOfMemoryError e) {
                 return null;
+            } finally {
+                if (bitmap != null) {
+                    bitmap.recycle();
+                }
             }
         }
 
@@ -483,6 +494,12 @@ public class ClipboardImpl extends Clipboard
         } finally {
             StreamUtil.closeQuietly(fileStream);
         }
+    }
+
+    private static Bitmap decodeBitmap(ContentResolver cr, Uri uri) throws IOException {
+        return ImageDecoder.decodeBitmap(
+                ImageDecoder.createSource(cr, uri),
+                (decoder, info, source) -> decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE));
     }
 
     @Override

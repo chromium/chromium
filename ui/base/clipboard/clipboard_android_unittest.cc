@@ -4,6 +4,7 @@
 
 #include "ui/base/clipboard/clipboard_android.h"
 
+#include <atomic>
 #include <memory>
 #include <optional>
 #include <string>
@@ -15,7 +16,11 @@
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/pickle.h"
+#include "base/run_loop.h"
+#include "base/synchronization/waitable_event.h"
 #include "base/test/bind.h"
+#include "base/test/task_environment.h"
+#include "base/threading/thread_restrictions.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/base/clipboard/clipboard.h"
@@ -370,6 +375,172 @@ TEST_F(ClipboardAndroidTest, GetSourcePreservesOffTheRecord) {
   EXPECT_TRUE(get_source().has_value());
   clipboard_->Clear(ClipboardBuffer::kCopyPaste);
   EXPECT_FALSE(get_source().has_value());
+}
+
+TEST_F(ClipboardAndroidTest, CoalescesConcurrentReadPngForSameSequenceNumber) {
+  base::test::TaskEnvironment task_environment;
+  base::ScopedClosureRunner reset_callback(base::BindOnce(
+      []() { SetGetPngDataCallbackForTesting(base::NullCallback()); }));
+
+  base::WaitableEvent started;
+  base::WaitableEvent release;
+  std::atomic<int> call_count{0};
+  const std::vector<uint8_t> kExpectedPng = {0x89, 'P', 'N', 'G'};
+
+  SetGetPngDataCallbackForTesting(base::BindLambdaForTesting([&]() {
+    call_count.fetch_add(1);
+    started.Signal();
+    base::ScopedAllowBaseSyncPrimitivesForTesting allow_wait;
+    release.Wait();
+    return kExpectedPng;
+  }));
+
+  std::vector<std::vector<uint8_t>> results(3);
+  int completed = 0;
+  base::RunLoop run_loop;
+  for (size_t i = 0; i < results.size(); ++i) {
+    clipboard_->ReadPng(
+        ClipboardBuffer::kCopyPaste, /*data_dst=*/std::nullopt,
+        base::BindLambdaForTesting([&, i](const std::vector<uint8_t>& png) {
+          results[i] = png;
+          if (++completed == static_cast<int>(results.size())) {
+            run_loop.Quit();
+          }
+        }));
+  }
+
+  started.Wait();
+  release.Signal();
+  run_loop.Run();
+
+  EXPECT_EQ(call_count.load(), 1);
+  for (const auto& result : results) {
+    EXPECT_EQ(result, kExpectedPng);
+  }
+}
+
+TEST_F(ClipboardAndroidTest, DoesNotCoalesceReadPngAcrossSequenceNumbers) {
+  base::test::TaskEnvironment task_environment;
+  base::ScopedClosureRunner reset_callback(base::BindOnce(
+      []() { SetGetPngDataCallbackForTesting(base::NullCallback()); }));
+
+  base::WaitableEvent first_started;
+  base::WaitableEvent release_first;
+  std::atomic<int> call_count{0};
+  std::atomic<int> in_flight{0};
+  const std::vector<uint8_t> kFirstPng = {1, 2, 3};
+  const std::vector<uint8_t> kSecondPng = {4, 5, 6};
+
+  SetGetPngDataCallbackForTesting(base::BindLambdaForTesting([&]() {
+    EXPECT_EQ(in_flight.fetch_add(1), 0);
+    int n = call_count.fetch_add(1) + 1;
+    if (n == 1) {
+      first_started.Signal();
+      base::ScopedAllowBaseSyncPrimitivesForTesting allow_wait;
+      release_first.Wait();
+      in_flight.fetch_sub(1);
+      return kFirstPng;
+    }
+    in_flight.fetch_sub(1);
+    return kSecondPng;
+  }));
+
+  std::vector<uint8_t> first_result;
+  std::vector<uint8_t> second_result;
+  int completed = 0;
+  base::RunLoop run_loop;
+
+  clipboard_->ReadPng(
+      ClipboardBuffer::kCopyPaste, /*data_dst=*/std::nullopt,
+      base::BindLambdaForTesting([&](const std::vector<uint8_t>& png) {
+        first_result = png;
+        if (++completed == 2) {
+          run_loop.Quit();
+        }
+      }));
+
+  first_started.Wait();
+  static_cast<ClipboardAndroid*>(clipboard_)->OnPrimaryClipChanged(nullptr);
+
+  clipboard_->ReadPng(
+      ClipboardBuffer::kCopyPaste, /*data_dst=*/std::nullopt,
+      base::BindLambdaForTesting([&](const std::vector<uint8_t>& png) {
+        second_result = png;
+        if (++completed == 2) {
+          run_loop.Quit();
+        }
+      }));
+
+  release_first.Signal();
+  run_loop.Run();
+
+  EXPECT_EQ(call_count.load(), 2);
+  EXPECT_EQ(first_result, kFirstPng);
+  EXPECT_EQ(second_result, kSecondPng);
+}
+
+TEST_F(ClipboardAndroidTest,
+       DoesNotCoalesceReadPngAcrossOnNativeImageClipWritten) {
+  base::test::TaskEnvironment task_environment;
+  base::ScopedClosureRunner reset_callback(base::BindOnce(
+      []() { SetGetPngDataCallbackForTesting(base::NullCallback()); }));
+
+  base::WaitableEvent first_started;
+  base::WaitableEvent release_first;
+  std::atomic<int> call_count{0};
+  std::atomic<int> in_flight{0};
+  const std::vector<uint8_t> kFirstPng = {1, 2, 3};
+  const std::vector<uint8_t> kSecondPng = {4, 5, 6};
+
+  SetGetPngDataCallbackForTesting(base::BindLambdaForTesting([&]() {
+    EXPECT_EQ(in_flight.fetch_add(1), 0);
+    int n = call_count.fetch_add(1) + 1;
+    if (n == 1) {
+      first_started.Signal();
+      base::ScopedAllowBaseSyncPrimitivesForTesting allow_wait;
+      release_first.Wait();
+      in_flight.fetch_sub(1);
+      return kFirstPng;
+    }
+    in_flight.fetch_sub(1);
+    return kSecondPng;
+  }));
+
+  std::vector<uint8_t> first_result;
+  std::vector<uint8_t> second_result;
+  int completed = 0;
+  base::RunLoop run_loop;
+
+  clipboard_->ReadPng(
+      ClipboardBuffer::kCopyPaste, /*data_dst=*/std::nullopt,
+      base::BindLambdaForTesting([&](const std::vector<uint8_t>& png) {
+        first_result = png;
+        if (++completed == 2) {
+          run_loop.Quit();
+        }
+      }));
+
+  first_started.Wait();
+  // OnNativeImageClipWritten() marks the cache out of date without changing
+  // sequence_number_; a subsequent ReadPng() must still dispatch a fresh read.
+  static_cast<ClipboardAndroid*>(clipboard_)
+      ->OnNativeImageClipWritten(/*j_timestamp_ms=*/0);
+
+  clipboard_->ReadPng(
+      ClipboardBuffer::kCopyPaste, /*data_dst=*/std::nullopt,
+      base::BindLambdaForTesting([&](const std::vector<uint8_t>& png) {
+        second_result = png;
+        if (++completed == 2) {
+          run_loop.Quit();
+        }
+      }));
+
+  release_first.Signal();
+  run_loop.Run();
+
+  EXPECT_EQ(call_count.load(), 2);
+  EXPECT_EQ(first_result, kFirstPng);
+  EXPECT_EQ(second_result, kSecondPng);
 }
 
 }  // namespace ui
