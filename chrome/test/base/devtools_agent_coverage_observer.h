@@ -5,9 +5,9 @@
 #ifndef CHROME_TEST_BASE_DEVTOOLS_AGENT_COVERAGE_OBSERVER_H_
 #define CHROME_TEST_BASE_DEVTOOLS_AGENT_COVERAGE_OBSERVER_H_
 
+#include <functional>
 #include <map>
 #include <memory>
-#include <utility>
 
 #include "base/memory/scoped_refptr.h"
 #include "chrome/test/base/devtools_listener.h"
@@ -53,9 +53,9 @@ class DevToolsAgentCoverageObserver
 
  private:
   using DevToolsAgentMap =  // agent hosts: have a unique devtools listener
-      std::map<content::DevToolsAgentHost*,
-               std::pair<scoped_refptr<content::DevToolsAgentHost>,
-                         std::unique_ptr<coverage::DevToolsListener>>>;
+      std::map<scoped_refptr<content::DevToolsAgentHost>,
+               std::unique_ptr<coverage::DevToolsListener>,
+               std::less<>>;
   base::FilePath devtools_code_coverage_dir_;
   DevToolsAgentMap devtools_agents_;
   ShouldInspectDevToolsAgentHostCallback should_inspect_callback_;

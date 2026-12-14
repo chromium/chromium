@@ -69,17 +69,15 @@ void DevToolsAgentCoverageObserver::CollectCoverage(
   DevToolsListener::SetupCoverageStore(store);
 
   VLOG(1) << "Collecting coverage for " << devtools_agents_.size() << " agents";
-  for (auto& agent : devtools_agents_) {
-    DevToolsAgentHost* host = agent.first;
-    DevToolsListener* listener = agent.second.second.get();
-    if (listener->HasCoverage(host) &&
+  for (auto& [host, listener] : devtools_agents_) {
+    if (listener->HasCoverage(host.get()) &&
         (collect_coverage_for_host_ == "" ||
          host->GetURL().GetHost() == collect_coverage_for_host_)) {
-      VLOG(1) << host << ": Collecting coverage";
-      listener->GetCoverage(host, store, test_name);
+      VLOG(1) << host.get() << ": Collecting coverage";
+      listener->GetCoverage(host.get(), store, test_name);
     }
-    VLOG(1) << host << ": Detaching";
-    listener->Detach(host);
+    VLOG(1) << host.get() << ": Detaching";
+    listener->Detach(host.get());
   }
 
   DevToolsAgentHost::DetachAllClients();
@@ -100,9 +98,9 @@ void DevToolsAgentCoverageObserver::DevToolsAgentHostCreated(
   }
 
   uint32_t process_id = base::GetUniqueIdForProcess().GetUnsafeValue();
-  devtools_agents_[host] =
-      std::make_pair(base::WrapRefCounted(host),
-                     std::make_unique<DevToolsListener>(host, process_id));
+  devtools_agents_.emplace(
+      base::WrapRefCounted(host),
+      std::make_unique<DevToolsListener>(host, process_id));
 }
 
 void DevToolsAgentCoverageObserver::DevToolsAgentHostAttached(
@@ -119,7 +117,7 @@ void DevToolsAgentCoverageObserver::DevToolsAgentHostNavigated(
     return;
   }
 
-  it->second.second->Navigated(host);
+  it->second->Navigated(host);
 }
 
 void DevToolsAgentCoverageObserver::DevToolsAgentHostDetached(
