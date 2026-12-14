@@ -87,8 +87,8 @@
         (subpath (string-append dir "/com.apple.metalfe"))
         (subpath (string-append dir "/com.apple.metal")))))
 
-  ; File read and write access to known Metal cache files, matching paths
-  ; such as:
+  ; Regular file (and *only* regular file, e.g. not symlink) read and write
+  ; access to known Metal cache files, matching paths such as:
   ;   <dir>/com.apple.metalfe/modules.timestamp
   ;   <dir>/com.apple.metal/16777235_355/functions.data
   ;   <dir>/com.apple.metal/16777235_355/functions.list
@@ -100,10 +100,13 @@
     file-write-create
     file-write-unlink
     file-write-xattr
-    (literal (string-append dir "/com.apple.metalfe/modules.timestamp"))
-    (regex (string-append
-      "^" (regex-quote dir) #"/com\.apple\.metal/[^/]+/"
-      #"(functions|libraries)[0-9]*\.(data|list)(\.tmp)?$"))))
+    (require-all
+      (vnode-type REGULAR-FILE)
+      (require-any
+        (literal (string-append dir "/com.apple.metalfe/modules.timestamp"))
+        (regex (string-append
+          "^" (regex-quote dir) #"/com\.apple\.metal/[^/]+/"
+          #"(functions|libraries)[0-9]*\.(data|list)(\.tmp)?$"))))))
 
 ; Metal shader compilation may be offloaded to a helper process that needs
 ; access to the user cache directory in order to cache its work to disk. This

@@ -363,6 +363,17 @@ MULTIPROCESS_TEST_MAIN(MetalShaderCacheRestrictedProcess) {
   test_allowed_file(metal_arch2_dir.Append("libraries.data"));
   test_allowed_file(metal_arch2_dir.Append("libraries.list"));
 
+  // Ensure we can't create symbolic links at known Metal cache file names.
+  std::string symlink_target =
+      base::StrCat({"test_symlink_target_", helper_bundle_id});
+  auto test_denied_symlink = [&](const base::FilePath& path) {
+    CHECK(!base::CreateSymbolicLink(user_dir.Append(symlink_target), path));
+    CHECK_EQ(base::File::GetLastFileError(),
+             base::File::FILE_ERROR_ACCESS_DENIED);
+  };
+  test_denied_symlink(metal_arch3_dir.Append("functions.data"));
+  test_denied_symlink(metal_arch3_dir.Append("libraries.list"));
+
   // Ensure we deny directory creation outside of the allowed helper dir path.
   base::File::Error dir_error = base::File::FILE_OK;
   CHECK(!base::CreateDirectoryAndGetError(helper_dir.Append("unauthorized_dir"),
@@ -402,6 +413,7 @@ class SandboxMacMetalShaderCacheTest
 //   com.apple.gpuarchiver, com.apple.metal, and subdirectories).
 // - Allows creating, writing, and reading allowed cache files
 //   (modules.timestamp, functions.data/list, and libraries.data/list).
+// - Denies creating symbolic links at allowed cache file names.
 // - Denies creating unauthorized directories or files in the cache directory.
 // - Denies creating unauthorized files in the Darwin temp or user directories.
 TEST_P(SandboxMacMetalShaderCacheTest, DarwinUserDirsRestricted) {
