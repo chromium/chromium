@@ -500,6 +500,59 @@ TEST_F(ChunkedDataPipeUploadDataStreamTest, GetSizeFailsDuringRead) {
               net::test::IsError(net::ERR_FAILED));
 }
 
+// Test where the whole body is read before GetSize() is invoked, so the size
+// completes a pending read. Resetting the stream afterwards, as happens when a
+// request is retried, should replay the body.
+TEST_F(ChunkedDataPipeUploadDataStreamTest, GetSizeSucceedsAtEndThenReplay) {
+  const std::string kData = "1234567890";
+
+  mojo::BlockingCopyFromString(kData, write_pipe_);
+  std::string read_data;
+  while (read_data.size() < kData.size()) {
+    net::TestCompletionCallback callback;
+    int read_size = kData.size() - read_data.size();
+    auto io_buffer = base::MakeRefCounted<net::IOBufferWithSize>(read_size);
+    int result = callback.GetResult(chunked_upload_stream_->Read(
+        io_buffer.get(), io_buffer->size(), callback.callback()));
+    ASSERT_LT(0, result);
+    read_data.append(std::string(io_buffer->data(), result));
+  }
+  EXPECT_EQ(read_data, kData);
+
+  // Start a read that waits on the size, then complete the upload.
+  net::TestCompletionCallback final_callback;
+  auto final_buffer = base::MakeRefCounted<net::IOBufferWithSize>(1);
+  int final_result = chunked_upload_stream_->Read(final_buffer.get(), 1,
+                                                  final_callback.callback());
+  ASSERT_EQ(net::ERR_IO_PENDING, final_result);
+  std::move(get_size_callback_).Run(kData.size());
+  EXPECT_THAT(final_callback.GetResult(final_result), net::test::IsOk());
+  EXPECT_TRUE(chunked_upload_stream_->IsEOF());
+
+  // Reset and read through the body again.
+  chunked_upload_stream_->Reset();
+  net::TestCompletionCallback init_callback;
+  ASSERT_THAT(chunked_upload_stream_->Init(init_callback.callback(),
+                                           net::NetLogWithSource()),
+              net::test::IsOk());
+  write_pipe_ = chunked_data_pipe_getter_->WaitForStartReading();
+
+  read_data.erase();
+  mojo::BlockingCopyFromString(kData, write_pipe_);
+  while (read_data.size() < kData.size()) {
+    net::TestCompletionCallback callback;
+    int read_size = kData.size() - read_data.size();
+    auto io_buffer = base::MakeRefCounted<net::IOBufferWithSize>(read_size);
+    int result = callback.GetResult(chunked_upload_stream_->Read(
+        io_buffer.get(), io_buffer->size(), callback.callback()));
+    ASSERT_LT(0, result);
+    read_data.append(std::string(io_buffer->data(), result));
+    EXPECT_EQ(read_data.size() == kData.size(),
+              chunked_upload_stream_->IsEOF());
+  }
+  EXPECT_EQ(read_data, kData);
+}
+
 // Three variations on when the stream can be closed before a request succeeds.
 
 // Stream is closed, then a read attempted, then the GetSizeCallback is invoked.

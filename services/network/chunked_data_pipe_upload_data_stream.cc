@@ -212,7 +212,6 @@ void ChunkedDataPipeUploadDataStream::OnSizeReceived(
     // Clear |buf_| as well, so it's only non-null while there's a pending read.
     buf_ = nullptr;
     buf_len_ = 0;
-    chunked_data_pipe_getter_.reset();
 
     if (status_ < net::ERR_IO_PENDING) {
       LOG(ERROR) << "OnSizeReceived failed with Error: " << status_;
