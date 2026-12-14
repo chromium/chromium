@@ -6,13 +6,14 @@ source_set("image") {
   sources = [
     "g_with_point_size.h",
     "g_with_point_size.mm",
+    "image_names.h",
     "image_names.mm",
   ]
+  public_deps = [ "//ios/chrome/browser/shared/ui:buildflags" ]
   deps = [
     "//base",
     "//build:branding_buildflags",
     "//ios/chrome/browser/shared/ui:branded_assets",
-    "//ios/chrome/browser/shared/ui:buildflags",
     "//ios/chrome/browser/shared/ui/image/resources",
     "//ios/chrome/browser/shared/ui/image/resources:branded_assets",
   ]
