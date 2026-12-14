@@ -45,6 +45,7 @@
 #include "components/webapps/common/web_app_id.h"
 #include "content/public/browser/browsing_data_filter_builder.h"
 #include "content/public/browser/browsing_data_remover.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "net/cookies/cookie_util.h"
@@ -55,6 +56,7 @@
 #include "ui/views/controls/styled_label.h"
 #include "ui/views/layout/box_layout_view.h"
 #include "ui/views/view_class_properties.h"
+#include "url/gurl.h"
 #include "url/origin.h"
 
 namespace {
@@ -138,7 +140,9 @@ class PageSpecificSiteDataDialogModelDelegate : public ui::DialogModelDelegate {
  public:
   explicit PageSpecificSiteDataDialogModelDelegate(
       content::WebContents* web_contents)
-      : web_contents_(web_contents->GetWeakPtr()) {
+      : web_contents_(web_contents->GetWeakPtr()),
+        opening_url_(
+            web_contents->GetPrimaryMainFrame()->GetLastCommittedURL()) {
     Profile* profile =
         Profile::FromBrowserContext(web_contents_->GetBrowserContext());
     favicon_cache_ = std::make_unique<FaviconCache>(
@@ -166,7 +170,14 @@ class PageSpecificSiteDataDialogModelDelegate : public ui::DialogModelDelegate {
       return;
     }
 
-    if (status_changed_) {
+    const GURL& current_url =
+        web_contents_->GetPrimaryMainFrame()->GetLastCommittedURL();
+    const bool same_site =
+        opening_url_ == current_url ||
+        net::registry_controlled_domains::SameDomainOrHost(
+            opening_url_, current_url,
+            net::registry_controlled_domains::INCLUDE_PRIVATE_REGISTRIES);
+    if (status_changed_ && same_site) {
       PageSpecificSiteDataDialogController::ShowInfoBar(web_contents_.get());
     }
 
@@ -464,6 +475,7 @@ class PageSpecificSiteDataDialogModelDelegate : public ui::DialogModelDelegate {
   }
 
   base::WeakPtr<content::WebContents> web_contents_;
+  const GURL opening_url_;
   // Each model represent separate data container. The implementation
   // doesn't make a difference between allowed and blocked models and checks
   // the actual content settings to determine the state.

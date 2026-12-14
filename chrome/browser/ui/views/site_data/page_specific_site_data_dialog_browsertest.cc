@@ -36,7 +36,9 @@
 #include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/test/button_test_api.h"
 #include "ui/views/test/widget_test.h"
+#include "ui/views/view.h"
 #include "ui/views/widget/any_widget_observer.h"
+#include "ui/views/widget/widget.h"
 
 namespace {
 
@@ -530,4 +532,38 @@ IN_PROC_BROWSER_TEST_F(PageSpecificSiteDataDialogBrowserTest,
   EXPECT_TRUE(row_view->delete_button_for_testing()->GetVisible());
   ClickButton(row_view->delete_button_for_testing());
   EXPECT_FALSE(dialog->IsClosed());
+}
+
+IN_PROC_BROWSER_TEST_F(PageSpecificSiteDataDialogBrowserTest,
+                       CrossOriginNavigationDoesNotShowInfoBar) {
+  EXPECT_EQ(0u, infobar_count());
+
+  views::Widget* dialog = OpenDialog();
+  EXPECT_FALSE(dialog->IsClosed());
+
+  ui::ElementContext context =
+      views::ElementTrackerViews::GetContextForWidget(dialog);
+  views::View* view =
+      GetViewByIdentifier(context, kPageSpecificSiteDataDialogRow);
+  auto* row_view = static_cast<SiteDataRowView*>(view);
+  EXPECT_TRUE(row_view->GetVisible());
+  EXPECT_TRUE(row_view->delete_button_for_testing()->GetVisible());
+
+  ClickButton(row_view->delete_button_for_testing());
+  EXPECT_FALSE(row_view->GetVisible());
+
+  views::test::WidgetDestroyedWaiter destroyed_waiter(dialog);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), https_server()->GetURL("b.test", "/cookie2.html")));
+  destroyed_waiter.Wait();
+
+  // Navigating away to a different site closes the dialog; the reload infobar
+  // for changes made on the previous site must not appear on the new site.
+  EXPECT_EQ(0u, infobar_count());
+
+  // Verify the controller user data was still cleared so the dialog can be
+  // reopened on the new site.
+  views::Widget* new_dialog = OpenDialog();
+  EXPECT_FALSE(new_dialog->IsClosed());
+  new_dialog->Close();
 }
