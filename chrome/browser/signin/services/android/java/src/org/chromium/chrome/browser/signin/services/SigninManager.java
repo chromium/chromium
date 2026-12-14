@@ -43,6 +43,13 @@ public interface SigninManager {
 
         /** Notifies observers when {@link #isSignOutAllowed()} value changes. */
         default void onSignOutAllowedChanged() {}
+
+        /**
+         * Notifies observers when the results of {@link
+         * #getPrimaryAccountEligibility(CoreAccountId)} and {@link
+         * #isPrimaryAccountEligibilityRestrictedByPolicy()} may have changed.
+         */
+        default void onPrimaryAccountEligibilityChanged() {}
     }
 
     /** Callbacks for the sign-in flow. */

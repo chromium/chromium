@@ -42,6 +42,7 @@
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
 #include "components/policy/core/common/cloud/mock_user_cloud_policy_store.h"
 #include "components/policy/core/common/cloud/user_cloud_policy_manager.h"
+#include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/signin/public/base/signin_pref_names.h"
@@ -269,7 +270,9 @@ class SigninManagerAndroidEligibilityTest : public ::testing::Test {
 
   void TearDown() override {
     if (signin_manager_) {
-      signin_manager_->Shutdown();
+      if (!signin_manager_shutdown_) {
+        signin_manager_->Shutdown();
+      }
       signin_manager_.reset();
     }
     identity_test_env_adaptor_.reset();
@@ -278,6 +281,16 @@ class SigninManagerAndroidEligibilityTest : public ::testing::Test {
 
  protected:
   SigninManagerAndroid* signin_manager() { return signin_manager_.get(); }
+
+  void ShutdownSigninManager() {
+    signin_manager_->Shutdown();
+    signin_manager_shutdown_ = true;
+  }
+
+  bool IsObservingUsernamePattern() const {
+    return signin_manager_->local_state_pref_change_registrar_.IsObserved(
+        prefs::kGoogleServicesUsernamePattern);
+  }
 
   signin::IdentityTestEnvironment* identity_test_env() {
     return identity_test_env_adaptor_->identity_test_env();
@@ -299,6 +312,7 @@ class SigninManagerAndroidEligibilityTest : public ::testing::Test {
   std::unique_ptr<IdentityTestEnvironmentProfileAdaptor>
       identity_test_env_adaptor_;
   std::unique_ptr<SigninManagerAndroid> signin_manager_;
+  bool signin_manager_shutdown_ = false;
 };
 
 TEST_F(SigninManagerAndroidEligibilityTest, NoPattern) {
@@ -392,6 +406,7 @@ TEST_F(SigninManagerAndroidEligibilityFeatureDisabledTest, FeatureDisabled) {
   const CoreAccountId unknown_id =
       CoreAccountId::FromGaiaId(GaiaId("unknown-gaia-id"));
 
+  EXPECT_FALSE(IsObservingUsernamePattern());
   SetPattern(".*@example\\.com");
   EXPECT_FALSE(
       signin_manager()->IsPrimaryAccountEligibilityRestrictedByPolicy());
@@ -400,4 +415,17 @@ TEST_F(SigninManagerAndroidEligibilityFeatureDisabledTest, FeatureDisabled) {
       signin::PrimaryAccountEligibility::kEligible);
   EXPECT_EQ(signin_manager()->GetPrimaryAccountEligibility(unknown_id),
             signin::PrimaryAccountEligibility::kEligible);
+}
+
+TEST_F(SigninManagerAndroidEligibilityTest,
+       StopsObservingUsernamePatternAfterShutdown) {
+  EXPECT_TRUE(IsObservingUsernamePattern());
+  SetPattern(".*@example\\.com");
+
+  ShutdownSigninManager();
+  EXPECT_FALSE(IsObservingUsernamePattern());
+
+  // Updating local state after Shutdown() must not invoke the destroyed Java
+  // SigninManagerImpl.
+  ClearPattern();
 }

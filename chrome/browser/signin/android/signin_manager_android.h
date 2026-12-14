@@ -18,6 +18,7 @@
 #include "base/threading/thread_checker.h"
 #include "base/time/time.h"
 #include "components/keyed_service/core/keyed_service.h"
+#include "components/prefs/pref_change_registrar.h"
 #include "google_apis/gaia/gaia_id.h"
 
 namespace policy {
@@ -109,6 +110,7 @@ class SigninManagerAndroid : public KeyedService {
   bool IsPrimaryAccountEligibilityRestrictedByPolicy() const;
 
  private:
+  friend class SigninManagerAndroidEligibilityTest;
   friend class SigninManagerAndroidTest;
   FRIEND_TEST_ALL_PREFIXES(SigninManagerAndroidTest,
                            DeleteGoogleServiceWorkerCaches);
@@ -151,6 +153,8 @@ class SigninManagerAndroid : public KeyedService {
                                base::OnceCallback<void()> policy_callback,
                                const ManagementCredentials& credentials);
 
+  void OnUsernamePatternChanged();
+
   static void WipeData(Profile* profile,
                        ClearedTypes cleared_types,
                        base::OnceClosure callback);
@@ -166,6 +170,8 @@ class SigninManagerAndroid : public KeyedService {
 
   // Java-side SigninManager object.
   base::android::ScopedJavaGlobalRef<jobject> java_signin_manager_;
+
+  PrefChangeRegistrar local_state_pref_change_registrar_;
 
   base::ThreadChecker thread_checker_;
 

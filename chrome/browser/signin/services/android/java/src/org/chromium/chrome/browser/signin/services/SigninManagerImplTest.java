@@ -72,6 +72,7 @@ import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.content_public.browser.test.NativeLibraryTestUtils;
 import org.chromium.url.GURL;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -841,6 +842,86 @@ public class SigninManagerImplTest {
                             PrimaryAccountEligibility.ELIGIBLE,
                             mSigninManager.getPrimaryAccountEligibility(
                                     TestAccounts.ACCOUNT2.getId()));
+                });
+    }
+
+    @Test
+    @MediumTest
+    @EnableFeatures(SigninFeatures.SUPPORT_RESTRICT_SIGNIN_TO_PATTERN_POLICY)
+    public void testSignInStateObserverCalledOnUsernamePatternChange() {
+        mSigninTestRule.addAccount(TestAccounts.MANAGED_ACCOUNT);
+        final List<Boolean> restrictedStatesObserved = new ArrayList<>();
+        final List<Integer> eligibilitiesObserved = new ArrayList<>();
+        // Each call adds one entry to both lists, so the lists also show how often the observer
+        // was called. mSignInStateObserver isn't stubbed for this, because SigninManager calls it
+        // from tasks posted to the UI thread, and such a call can race with the stubbing.
+        final SigninManager.SignInStateObserver observer =
+                new SigninManager.SignInStateObserver() {
+                    @Override
+                    public void onPrimaryAccountEligibilityChanged() {
+                        restrictedStatesObserved.add(
+                                mSigninManager.isPrimaryAccountEligibilityRestrictedByPolicy());
+                        eligibilitiesObserved.add(
+                                mSigninManager.getPrimaryAccountEligibility(
+                                        TestAccounts.MANAGED_ACCOUNT.getId()));
+                    }
+                };
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    mSigninManager.addSignInStateObserver(observer);
+
+                    LocalStatePrefs.get()
+                            .setString(Pref.GOOGLE_SERVICES_USERNAME_PATTERN, ".*@example\\.com");
+                    assertEquals(List.of(true), restrictedStatesObserved);
+                    assertEquals(
+                            List.of(PrimaryAccountEligibility.ELIGIBLE), eligibilitiesObserved);
+
+                    // A change from one pattern to another also notifies the observer.
+                    LocalStatePrefs.get()
+                            .setString(Pref.GOOGLE_SERVICES_USERNAME_PATTERN, ".*@other\\.com");
+                    assertEquals(List.of(true, true), restrictedStatesObserved);
+                    assertEquals(
+                            List.of(
+                                    PrimaryAccountEligibility.ELIGIBLE,
+                                    PrimaryAccountEligibility.NOT_ALLOWED_BY_POLICY),
+                            eligibilitiesObserved);
+
+                    LocalStatePrefs.get().clearPref(Pref.GOOGLE_SERVICES_USERNAME_PATTERN);
+                    assertEquals(List.of(true, true, false), restrictedStatesObserved);
+                    assertEquals(
+                            List.of(
+                                    PrimaryAccountEligibility.ELIGIBLE,
+                                    PrimaryAccountEligibility.NOT_ALLOWED_BY_POLICY,
+                                    PrimaryAccountEligibility.ELIGIBLE),
+                            eligibilitiesObserved);
+
+                    mSigninManager.removeSignInStateObserver(observer);
+                });
+    }
+
+    @Test
+    @MediumTest
+    @DisableFeatures(SigninFeatures.SUPPORT_RESTRICT_SIGNIN_TO_PATTERN_POLICY)
+    public void testSignInStateObserverNotCalledOnUsernamePatternChange_featureDisabled() {
+        final AtomicInteger eligibilityChangeCount = new AtomicInteger();
+        final SigninManager.SignInStateObserver observer =
+                new SigninManager.SignInStateObserver() {
+                    @Override
+                    public void onPrimaryAccountEligibilityChanged() {
+                        eligibilityChangeCount.incrementAndGet();
+                    }
+                };
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    mSigninManager.addSignInStateObserver(observer);
+
+                    LocalStatePrefs.get()
+                            .setString(Pref.GOOGLE_SERVICES_USERNAME_PATTERN, ".*@example\\.com");
+                    assertEquals(0, eligibilityChangeCount.get());
+
+                    mSigninManager.removeSignInStateObserver(observer);
                 });
     }
 

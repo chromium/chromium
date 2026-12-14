@@ -334,6 +334,19 @@ class SigninManagerImpl implements SigninManager, AccountsChangeObserver {
                 });
     }
 
+    // Notifies observers on the UI thread.
+    @CalledByNative
+    private void onPrimaryAccountEligibilityChanged() {
+        PostTask.runOrPostTask(
+                TaskTraits.UI_DEFAULT,
+                () -> {
+                    if (mNativeSigninManagerAndroid == 0) return;
+                    for (final SignInStateObserver observer : mSignInStateObservers) {
+                        observer.onPrimaryAccountEligibilityChanged();
+                    }
+                });
+    }
+
     @Override
     public void signin(
             CoreAccountInfo coreAccountInfo,

@@ -25,7 +25,9 @@
 #include "components/google/core/common/google_util.h"
 #include "components/policy/core/common/cloud/user_cloud_policy_manager.h"
 #include "components/prefs/android/pref_service_android.h"
+#include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_service.h"
+#include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/account_managed_status_finder.h"
@@ -136,6 +138,15 @@ SigninManagerAndroid::SigninManagerAndroid(
       base::android::AttachCurrentThread(), reinterpret_cast<intptr_t>(this),
       profile_->GetPrefs(), identity_manager_,
       identity_manager_->GetIdentityMutatorJavaObject());
+
+  if (base::FeatureList::IsEnabled(
+          switches::kSupportRestrictSigninToPatternPolicy)) {
+    local_state_pref_change_registrar_.Init(&local_state_.get());
+    local_state_pref_change_registrar_.Add(
+        prefs::kGoogleServicesUsernamePattern,
+        base::BindRepeating(&SigninManagerAndroid::OnUsernamePatternChanged,
+                            base::Unretained(this)));
+  }
 }
 
 base::android::ScopedJavaLocalRef<jobject>
@@ -146,6 +157,7 @@ SigninManagerAndroid::GetJavaObject() {
 SigninManagerAndroid::~SigninManagerAndroid() = default;
 
 void SigninManagerAndroid::Shutdown() {
+  local_state_pref_change_registrar_.Reset();
   Java_SigninManagerImpl_destroy(base::android::AttachCurrentThread(),
                                  java_signin_manager_);
 }
@@ -324,6 +336,11 @@ bool SigninManagerAndroid::IsPrimaryAccountEligibilityRestrictedByPolicy()
     const {
   return signin::IsPrimaryAccountEligibilityRestrictedByPolicy(
       &local_state_.get());
+}
+
+void SigninManagerAndroid::OnUsernamePatternChanged() {
+  Java_SigninManagerImpl_onPrimaryAccountEligibilityChanged(
+      base::android::AttachCurrentThread(), java_signin_manager_);
 }
 
 DEFINE_JNI(SigninManagerImpl)
