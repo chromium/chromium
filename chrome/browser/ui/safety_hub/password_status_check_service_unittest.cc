@@ -4,16 +4,21 @@
 
 #include "chrome/browser/ui/safety_hub/password_status_check_service.h"
 
+#include <memory>
 #include <string>
 #include <string_view>
 
+#include "base/functional/bind.h"
 #include "base/json/values_util.h"
 #include "base/location.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
+#include "chrome/browser/password_manager/factories/profile_password_store_factory.h"
 #include "chrome/browser/password_manager/password_manager_test_util.h"
 #include "chrome/browser/ui/safety_hub/password_status_check_result.h"
+#include "chrome/browser/ui/safety_hub/password_status_check_service_factory.h"
 #include "chrome/browser/ui/safety_hub/safety_hub_constants.h"
 #include "chrome/browser/ui/safety_hub/safety_hub_prefs.h"
 #include "chrome/browser/ui/safety_hub/safety_hub_result.h"
@@ -23,6 +28,8 @@
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/affiliations/core/browser/match_type.h"
+#include "components/keyed_service/content/browser_context_dependency_manager.h"
+#include "components/keyed_service/core/keyed_service_base_factory.h"
 #include "components/password_manager/core/browser/leak_detection/bulk_leak_check_service.h"
 #include "components/password_manager/core/browser/password_manager_test_utils.h"
 #include "components/password_manager/core/browser/password_store/test_password_store.h"
@@ -31,6 +38,7 @@
 #include "components/prefs/pref_service.h"
 #include "components/safety_check/features.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/test/browser_task_environment.h"
 #include "services/network/test/test_shared_url_loader_factory.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -1073,3 +1081,46 @@ INSTANTIATE_TEST_SUITE_P(AccountOrProfileStore,
 INSTANTIATE_TEST_SUITE_P(All,
                          PasswordStatusCheckServiceParameterizedSchedulingTest,
                          testing::Range(0, 7));
+
+TEST(PasswordStatusCheckServiceFactoryTest, CreationTiming) {
+  const KeyedServiceBaseFactory* factory =
+      PasswordStatusCheckServiceFactory::GetInstance();
+
+  struct TestCase {
+    bool lazy_enabled;
+    bool safety_hub_lazy;
+  };
+  for (const TestCase tc :
+       {TestCase{false, true}, TestCase{true, false}, TestCase{true, true}}) {
+    base::test::ScopedFeatureList feature_list;
+    if (tc.lazy_enabled) {
+      feature_list.InitAndEnableFeatureWithParameters(
+          features::kLazyKeyedServiceInstantiation,
+          {{features::kLazyKeyedServiceInstantiationSafetyHub.name,
+            tc.safety_hub_lazy ? "true" : "false"}});
+    } else {
+      feature_list.InitAndDisableFeature(
+          features::kLazyKeyedServiceInstantiation);
+    }
+
+    content::BrowserTaskEnvironment task_env;
+    TestingProfile::Builder builder;
+    builder.AddTestingFactory(
+        ProfilePasswordStoreFactory::GetInstance(),
+        base::BindRepeating(
+            &password_manager::BuildPasswordStore<content::BrowserContext,
+                                                  TestPasswordStore>));
+    std::unique_ptr<TestingProfile> profile = builder.Build();
+
+    const bool expect_after_startup = tc.lazy_enabled && tc.safety_hub_lazy;
+    EXPECT_EQ(factory->IsServiceCreated(profile.get()), !expect_after_startup);
+    if (expect_after_startup) {
+      // Runs the global after-startup pass; there is no per-factory hook.
+      BrowserContextDependencyManager::GetInstance()
+          ->CreateBrowserContextServicesAfterStartup(profile.get());
+      EXPECT_TRUE(factory->IsServiceCreated(profile.get()));
+    }
+    profile.reset();
+    task_env.RunUntilIdle();
+  }
+}

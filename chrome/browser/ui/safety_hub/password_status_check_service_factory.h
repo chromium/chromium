@@ -38,6 +38,7 @@ class PasswordStatusCheckServiceFactory : public ProfileKeyedServiceFactory {
       content::BrowserContext* context) const override;
 
   bool ServiceIsCreatedWithBrowserContext() const override;
+  bool ServiceIsCreatedAfterStartup() const override;
 };
 
 #endif  // CHROME_BROWSER_UI_SAFETY_HUB_PASSWORD_STATUS_CHECK_SERVICE_FACTORY_H_
