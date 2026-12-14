@@ -7,6 +7,7 @@
 #import <memory>
 #import <optional>
 #import <string>
+#import <utility>
 
 #import "base/functional/bind.h"
 #import "base/functional/callback_helpers.h"
@@ -78,17 +79,18 @@ class GeminiServiceImplTest : public PlatformTest {
  protected:
   void SetUp() override {
     PlatformTest::SetUp();
-    InitializeGeminiServiceForProfile(
-        profile_manager_.AddProfileWithBuilder(CreateProfileBuilder()));
-  }
-
-  TestProfileIOS::Builder CreateProfileBuilder() {
-    TestProfileIOS::Builder builder;
+    TestProfileIOS::Builder builder = CreateProfileBuilder();
     builder.AddTestingFactory(
         AuthenticationServiceFactory::GetInstance(),
         AuthenticationServiceFactory::GetDefaultFactory());
     builder.AddTestingFactory(SyncServiceFactory::GetInstance(),
                               base::BindOnce(&CreateTestSyncService));
+    InitializeGeminiServiceForProfile(
+        profile_manager_.AddProfileWithBuilder(std::move(builder)));
+  }
+
+  TestProfileIOS::Builder CreateProfileBuilder() {
+    TestProfileIOS::Builder builder;
     builder.AddTestingFactory(
         OptimizationGuideServiceFactory::GetInstance(),
         OptimizationGuideServiceFactory::GetDefaultFactory());
