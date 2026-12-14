@@ -19,6 +19,7 @@
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/synchronization/waitable_event.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/gmock_expected_support.h"
@@ -38,6 +39,7 @@
 #include "components/password_manager/core/browser/form_parsing/form_data_parser.h"
 #include "components/password_manager/core/browser/password_manager_test_utils.h"
 #include "components/password_manager/core/browser/password_store/fake_password_store_backend.h"
+#include "components/password_manager/core/browser/password_store/mock_password_store_backend.h"
 #include "components/password_manager/core/browser/password_store/mock_password_store_consumer.h"
 #include "components/password_manager/core/browser/password_store/password_form_converters.h"
 #include "components/password_manager/core/browser/password_store/password_store_backend.h"
@@ -991,6 +993,72 @@ TEST_F(PasswordStoreTest,
   store->ShutdownOnUIThread();
 }
 #endif
+
+TEST_F(PasswordStoreTest, NotifiesObserverOnShutdownAndAllowsRemoval) {
+  scoped_refptr<PasswordStore> store = CreatePasswordStore();
+  store->Init();
+  MockPasswordStoreObserver mock_observer;
+  store->AddObserver(&mock_observer);
+
+  EXPECT_CALL(mock_observer, OnPasswordStoreShutdown(store.get()))
+      .WillOnce([&](PasswordStoreInterface* shutting_down_store) {
+        shutting_down_store->RemoveObserver(&mock_observer);
+      });
+  store->ShutdownOnUIThread();
+  WaitForPasswordStore();
+  store.reset();
+}
+
+TEST_F(PasswordStoreTest, NotifiesObserverOnlyOnFirstShutdown) {
+  scoped_refptr<PasswordStore> store = CreatePasswordStore();
+  store->Init();
+  MockPasswordStoreObserver mock_observer;
+  store->AddObserver(&mock_observer);
+
+  EXPECT_CALL(mock_observer, OnPasswordStoreShutdown(store.get()));
+  store->ShutdownOnUIThread();
+  store->ShutdownOnUIThread();
+
+  store->RemoveObserver(&mock_observer);
+  WaitForPasswordStore();
+}
+
+TEST_F(PasswordStoreTest, NotifiesAllObserversWhenOneReleasesLastReference) {
+  auto backend =
+      std::make_unique<testing::NiceMock<MockPasswordStoreBackend>>();
+  // Complete the initialization synchronously and don't retain the callbacks
+  // bound to the store, so that `store` holds the only reference to it.
+  EXPECT_CALL(*backend, InitBackend)
+      .WillOnce(base::test::RunOnceCallback<2>(/*success=*/true));
+  EXPECT_CALL(*backend, Shutdown)
+      .WillOnce([](base::OnceClosure shutdown_completed) {
+        base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+            FROM_HERE, std::move(shutdown_completed));
+      });
+  scoped_refptr<PasswordStore> store =
+      base::MakeRefCounted<PasswordStore>(std::move(backend));
+  store->Init();
+  // Let `BindPostTask()` destroy the wrapped callback bound to the store.
+  WaitForPasswordStore();
+  ASSERT_TRUE(store->HasOneRef());
+  testing::StrictMock<MockPasswordStoreObserver> first_observer;
+  testing::StrictMock<MockPasswordStoreObserver> second_observer;
+  store->AddObserver(&first_observer);
+  store->AddObserver(&second_observer);
+  PasswordStore* raw_store = store.get();
+
+  EXPECT_CALL(first_observer, OnPasswordStoreShutdown(raw_store))
+      .WillOnce([&](PasswordStoreInterface* shutting_down_store) {
+        shutting_down_store->RemoveObserver(&first_observer);
+        store.reset();
+      });
+  EXPECT_CALL(second_observer, OnPasswordStoreShutdown(raw_store))
+      .WillOnce([&](PasswordStoreInterface* shutting_down_store) {
+        shutting_down_store->RemoveObserver(&second_observer);
+      });
+  raw_store->ShutdownOnUIThread();
+  WaitForPasswordStore();
+}
 
 // Collection of origin-related testcases common to all platform-specific
 // stores.

@@ -427,7 +427,10 @@ void PasswordStore::ShutdownOnUIThread() {
     backend_->Shutdown(base::BindOnce(
         [](std::unique_ptr<PasswordStoreBackend> backend) { backend.reset(); },
         std::move(backend_)));
-    // Now, backend_ == nullptr (guaranteed by move).
+    // Now `backend_` is null, so this runs once. Keep the store alive while
+    // observers drop their references to it.
+    scoped_refptr<PasswordStore> self(this);
+    observers_.Notify(&Observer::OnPasswordStoreShutdown, this);
   }
 }
 

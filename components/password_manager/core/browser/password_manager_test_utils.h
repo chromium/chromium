@@ -264,6 +264,10 @@ class MockPasswordStoreObserver : public PasswordStoreInterface::Observer {
               OnErrorStateChanged,
               (PasswordStoreInterface*, ActionableError),
               (override));
+  MOCK_METHOD((void),
+              OnPasswordStoreShutdown,
+              (PasswordStoreInterface*),
+              (override));
 };
 
 // Can be used to wait for changes (add or change password) in the password

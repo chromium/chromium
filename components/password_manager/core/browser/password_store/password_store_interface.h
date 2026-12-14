@@ -80,6 +80,11 @@ class PasswordStoreInterface : public RefcountedKeyedService {
     // notification in case there might be multiple ones.
     virtual void OnErrorStateChanged(PasswordStoreInterface* store,
                                      ActionableError changed_error) {}
+
+    // Notifies the observer that `store` is shutting down and will soon be
+    // destroyed. Observers that may outlive `store` must stop observing it and
+    // drop any references to it.
+    virtual void OnPasswordStoreShutdown(PasswordStoreInterface* store) {}
   };
 
   // Necessary condition to offer saving passwords.
