@@ -160,7 +160,7 @@ public final class ProductionSupportedFlagList {
         // (ignoring any Java class prefix and '_'/'-' characters, case-insensitively).
         //
         // This uses a block syntax comment to avoid getting reformatted.
-        /* go/keep-sorted start block=yes case=no allow_yaml_lists=yes by_regex=[{'(?:^.*?\(\s*\w*[."]|[_-]+)([^\W_]+)|\W.*': $1}] presubmit: ignore-long-line */
+        /* go/keep-sorted start block=yes case=no allow_yaml_lists=yes by_regex=[{'(?:^.*?\(\s*\w*\s*[."]|[_-]+)([^\W_]+)|\W.*': $1}] presubmit: ignore-long-line */
         Flag.baseFeature(
                 GpuFeatures.AAPM_BLOCKS_WEB_GPU,
                 "Android Advanced Protection Mode (AAPM) blocks WebGPU for At-Risk Users."),
@@ -175,7 +175,8 @@ public final class ProductionSupportedFlagList {
                 AccessibilityFeatures.ACCESSIBILITY_CLEAR_CACHE_ON_CROSS_DOCUMENT_NAV,
                 "Clear AccessibilityNodeInfo cache on cross-document navigation"),
         Flag.baseFeature(
-                "AccessibilityDeprecateEditorialAnnotationsRoleDescriptions",
+                AccessibilityFeatures
+                        .ACCESSIBILITY_DEPRECATE_EDITORIAL_ANNOTATIONS_ROLE_DESCRIPTIONS,
                 "When enabled alongside AccessibilityMapToNewEditorialAnnotationsClassNames,"
                         + " stops populating roleDescription for editorial annotation roles."),
         Flag.baseFeature(
