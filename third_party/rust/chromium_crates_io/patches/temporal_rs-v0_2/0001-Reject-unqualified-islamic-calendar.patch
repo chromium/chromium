@@ -1,0 +1,35 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Manish Goregaokar <manishearth@google.com>
+Date: Mon, 14 Dec 2026 18:45:00 +0000
+Subject: [PATCH] Reject unqualified "islamic" calendar in string parsing
+
+Upstream PR: https://github.com/boa-dev/temporal/pull/791
+
+Per proposal-intl-era-monthcode (Stage 4) and tc39/test262#5207,
+AvailableCalendars excludes "islamic" and Temporal must reject it in
+both property-bag/withCalendar construction and ISO/IXDTF string
+parsing.
+---
+ .../src/builtins/core/calendar.rs                  | 7 -------
+ 1 file changed, 7 deletions(-)
+
+diff --git a/third_party/rust/chromium_crates_io/vendor/temporal_rs-v0_2/src/builtins/core/calendar.rs b/third_party/rust/chromium_crates_io/vendor/temporal_rs-v0_2/src/builtins/core/calendar.rs
+index 9d9c1ab46b..cf1bacb831 100644
+--- a/third_party/rust/chromium_crates_io/vendor/temporal_rs-v0_2/src/builtins/core/calendar.rs
++++ b/third_party/rust/chromium_crates_io/vendor/temporal_rs-v0_2/src/builtins/core/calendar.rs
+@@ -189,13 +189,6 @@ pub(crate) fn try_kind_from_utf8(bytes: &[u8]) -> TemporalResult<AnyCalendarKind
+             .map_err(|_| TemporalError::range().with_message("unknown calendar"))?;
+         let calendar_kind = match AnyCalendarKind::try_from(algorithm) {
+             Ok(c) => c,
+-            // Handle `islamic` calendar idenitifier.
+-            //
+-            // This should be updated depending on `icu_calendar` support and
+-            // intl-era-monthcode.
+-            Err(()) if algorithm == CalendarAlgorithm::Hijri(None) => {
+-                AnyCalendarKind::HijriTabularTypeIIFriday
+-            }
+             Err(()) => return Err(TemporalError::range().with_message("unknown calendar")),
+         };
+         Ok(calendar_kind)
+-- 
+2.47.0
