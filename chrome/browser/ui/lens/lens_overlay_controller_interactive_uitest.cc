@@ -552,6 +552,7 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerCUJTest, NavigationsUpdateCSB) {
                    EnsurePresent(kContextualTasksSidePanelWebViewElementId),
                    PressButton(kToolbarAppMenuButtonElementId),
                    WaitForShow(AppMenuModel::kShowLensOverlay),
+                   ScrollIntoView(AppMenuModel::kShowLensOverlay),
                    SelectMenuItem(AppMenuModel::kShowLensOverlay)),
 
       InAnyContext(InstrumentNonTabWebView(kSecondOverlayId,

@@ -3107,6 +3107,7 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksExtensionsInteractiveUiTest,
       // Open the 3-dot App Menu and select the Lens Overlay option.
       PressButton(kToolbarAppMenuButtonElementId),
       WaitForShow(AppMenuModel::kShowLensOverlay),
+      ScrollIntoView(AppMenuModel::kShowLensOverlay),
       SelectMenuItem(AppMenuModel::kShowLensOverlay),
 
       // Wait for the Lens Overlay to load and submit a query to open the

@@ -244,6 +244,7 @@ LensOverlayInteractiveTestBase::OpenLensOverlay() {
                // Open the three dot menu and select the Lens Overlay option.
                PressButton(kToolbarAppMenuButtonElementId),
                WaitForShow(AppMenuModel::kShowLensOverlay),
+               ScrollIntoView(AppMenuModel::kShowLensOverlay),
                SelectMenuItem(AppMenuModel::kShowLensOverlay));
 }
 
@@ -419,6 +420,7 @@ LensOverlayInteractiveTestBase::OpenLensOverlayWithRegionSearch(
           // Open the three dot menu and select the Lens Overlay option.
           PressButton(kToolbarAppMenuButtonElementId),
           WaitForShow(AppMenuModel::kShowLensOverlay),
+          ScrollIntoView(AppMenuModel::kShowLensOverlay),
           SelectMenuItem(AppMenuModel::kShowLensOverlay)),
       SelectRegionInLensOverlay(overlay_id, std::move(target_point),
                                 tab_id_int));
