@@ -94,8 +94,7 @@ void AimCobrowseJavaScriptFeature::ScriptMessageReceived(
     return;
   }
   std::optional<GURL> request_url = message.request_url();
-  if (!request_url ||
-      (!IsAimURL(*request_url) && !IsAimZeroStateURL(*request_url))) {
+  if (!request_url || !IsAimOrZeroStateURL(*request_url)) {
     return;
   }
   const web::ScriptMessageValue& body = message.body();

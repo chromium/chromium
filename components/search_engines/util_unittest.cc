@@ -136,6 +136,26 @@ TEST_F(SearchEngineUtilTest, IsAimURL) {
   EXPECT_FALSE(IsAimURL(GURL("https://www.google.com/search?q=test")));
 }
 
+TEST_F(SearchEngineUtilTest, IsAimOrZeroStateURL) {
+  EXPECT_TRUE(
+      IsAimOrZeroStateURL(GURL("https://www.google.com/search?udm=50&q=test")));
+  EXPECT_TRUE(
+      IsAimOrZeroStateURL(GURL("https://google.com/search?udm=50&q=test")));
+  EXPECT_TRUE(IsAimOrZeroStateURL(GURL("https://www.google.com/?udm=50")));
+  EXPECT_TRUE(IsAimOrZeroStateURL(GURL("https://google.com/?udm=50")));
+  EXPECT_TRUE(
+      IsAimOrZeroStateURL(GURL("https://www.google.com/search?udm=50")));
+
+  // Subdomains, non-AIM paths, and missing udm=50 should be rejected.
+  EXPECT_FALSE(
+      IsAimOrZeroStateURL(GURL("https://amp.google.com/search?udm=50&q=test")));
+  EXPECT_FALSE(IsAimOrZeroStateURL(GURL("https://sub.google.com/?udm=50")));
+  EXPECT_FALSE(
+      IsAimOrZeroStateURL(GURL("https://www.google.com/phish?udm=50")));
+  EXPECT_FALSE(IsAimOrZeroStateURL(GURL("https://www.google.com/search?q=a")));
+  EXPECT_FALSE(IsAimOrZeroStateURL(GURL("https://www.google.com/")));
+}
+
 // The AIM URL keeps a single `udm` when the params already have `udm=50` (e.g.
 // from a tool), since its own `udm=50` is only a fallback.
 TEST_F(SearchEngineUtilTemplateUrlTest, GetUrlForAim_KeepsSingleUdm) {

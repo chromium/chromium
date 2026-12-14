@@ -237,7 +237,7 @@
   GURL URL = net::GURLWithNSURL(request.URL);
 
   // 1. Allow main-frame navigation to Google/AIM domains.
-  if (IsAimURL(URL) || IsAimZeroStateURL(URL)) {
+  if (IsAimOrZeroStateURL(URL)) {
     decisionHandler(web::WebStatePolicyDecider::PolicyDecision::Allow());
     return;
   }
@@ -535,7 +535,7 @@
   if (webFrame->IsMainFrame()) {
     // Stop the handshake timer if the user navigated away from an AIM page.
     const GURL URL = _webState->GetLastCommittedURL();
-    if (!IsAimURL(URL) && !IsAimZeroStateURL(URL)) {
+    if (!IsAimOrZeroStateURL(URL)) {
       _handshakeTimer.Stop();
       _capabilities = std::nullopt;
       return;
@@ -575,7 +575,7 @@
 
   // Do not send a handshake ping if the user is no longer on an AIM page.
   const GURL URL = _webState->GetLastCommittedURL();
-  if (!IsAimURL(URL) && !IsAimZeroStateURL(URL)) {
+  if (!IsAimOrZeroStateURL(URL)) {
     _handshakeTimer.Stop();
     return;
   }
@@ -693,7 +693,7 @@
   GURL url = webState->GetVisibleURL();
   CobrowseContext* context = [[CobrowseContext alloc] initWithURL:url];
 
-  if (IsAimURL(url) || IsAimZeroStateURL(url)) {
+  if (IsAimOrZeroStateURL(url)) {
     _context = context;
     if (_cobrowseBrowserAgent) {
       _cobrowseBrowserAgent->SetCobrowseContext(_context);

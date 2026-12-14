@@ -407,7 +407,7 @@ bool GeminiTabHelper::IsGeminiChatAvailableForWebState() {
   const GURL& url = web_state_->GetVisibleURL();
 
   bool is_ntp = IsUrlNtp(url);
-  bool is_aim_url = IsAimZeroStateURL(url) || IsAimURL(url);
+  bool is_aim_url = IsAimOrZeroStateURL(url);
 
   // With Page Action Menu, AIM and NTP are ineligible, and SRP is conditionally
   // enabled.

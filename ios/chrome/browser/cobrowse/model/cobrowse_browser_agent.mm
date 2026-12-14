@@ -211,7 +211,7 @@ bool CobrowseBrowserAgent::ShouldAcceptContextUpdate(
   }
 
   // Reject contexts that are not AIM URLs.
-  if (!IsAimURL(context.url) && !IsAimZeroStateURL(context.url)) {
+  if (!IsAimOrZeroStateURL(context.url)) {
     return false;
   }
 
@@ -317,7 +317,7 @@ void CobrowseBrowserAgent::ConfigureAssistantContextForWebState(
   web::WebState* opener = web_state_list->GetOpenerOfWebStateAt(index).opener;
   if (opener) {
     GURL opener_url = opener->GetLastCommittedURL();
-    if (IsAimURL(opener_url) || IsAimZeroStateURL(opener_url)) {
+    if (IsAimOrZeroStateURL(opener_url)) {
       CobrowseContext* new_context =
           [[CobrowseContext alloc] initWithURL:opener_url];
 

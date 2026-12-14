@@ -17,15 +17,6 @@
 #import "ios/web/public/navigation/navigation_context.h"
 #import "ios/web/public/web_state.h"
 
-namespace {
-
-// Returns true if `url` is an AIM or AIM Zero-State URL.
-bool IsAimOrZeroStateURL(const GURL& url) {
-  return IsAimURL(url) || IsAimZeroStateURL(url);
-}
-
-}  // namespace
-
 CobrowseTabHelper::CobrowseTabHelper(web::WebState* web_state,
                                      TemplateURLService* template_url_service)
     : template_url_service_(template_url_service) {

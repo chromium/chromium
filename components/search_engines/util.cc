@@ -1204,6 +1204,10 @@ bool IsAimZeroStateURL(const GURL& url) {
          !google_util::IsGoogleSearchUrl(url);
 }
 
+bool IsAimOrZeroStateURL(const GURL& url) {
+  return IsAimURL(url) || IsAimZeroStateURL(url);
+}
+
 GURL GetUrlForAim(
     TemplateURLService* turl_service,
     omnibox::ChromeAimEntryPoint aim_entrypoint,

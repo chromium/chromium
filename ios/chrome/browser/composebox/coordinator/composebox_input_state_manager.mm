@@ -530,7 +530,7 @@ omnibox::InputType InputTypeForItemType(ComposeboxInputItemType item_type) {
   }
 
   const GURL& URL = webState->GetVisibleURL();
-  if (IsAimURL(URL) || IsAimZeroStateURL(URL)) {
+  if (IsAimOrZeroStateURL(URL)) {
     return NO;
   }
 
