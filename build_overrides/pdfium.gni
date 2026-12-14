@@ -30,8 +30,8 @@ pdf_use_skia_override = true
 # Allow PDFium Fontations support at run time.
 pdf_enable_fontations_override = true
 
-# Disable Rust-based BMP decoder in PDFium.
-pdf_enable_rust_bmp_override = false
+# Enable Rust-based BMP decoder in PDFium.
+pdf_enable_rust_bmp_override = true
 
 # Disable Rust-based JPEG decoder in PDFium.
 pdf_enable_rust_jpeg_override = false
