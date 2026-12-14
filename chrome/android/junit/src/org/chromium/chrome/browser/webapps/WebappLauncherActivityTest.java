@@ -50,7 +50,7 @@ import org.chromium.chrome.browser.app.tabmodel.AsyncTabParamsManagerSingleton;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider;
 import org.chromium.chrome.browser.browserservices.intents.WebappConstants;
-import org.chromium.chrome.browser.customtabs.CustomTabIntentDataProvider;
+import org.chromium.chrome.browser.customtabs.content.WebAppLaunchHandler;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.tab.SadTab;
 import org.chromium.chrome.browser.tab.Tab;
@@ -111,6 +111,7 @@ public class WebappLauncherActivityTest {
     @After
     public void tearDown() {
         WebApkReparentingHandler.getInstance().clear();
+        WebAppLaunchHandler.clearVerifiedDataForTesting();
     }
 
     private Tab createReparentableMockTab(int tabId) {
@@ -703,10 +704,7 @@ public class WebappLauncherActivityTest {
 
         Intent launchIntent = getNextStartedActivity();
         assertNotNull(launchIntent);
-        Bundle verifiedBundle =
-                launchIntent.getBundleExtra(CustomTabIntentDataProvider.EXTRA_VERIFIED_SHARE_DATA);
-        assertNotNull(verifiedBundle);
-        ShareData verifiedData = ShareData.fromBundle(verifiedBundle);
+        ShareData verifiedData = WebAppLaunchHandler.getVerifiedShareDataForTesting(launchIntent);
         assertNotNull(verifiedData);
         assertEquals("title", verifiedData.title);
         assertEquals("text", verifiedData.text);
@@ -719,23 +717,21 @@ public class WebappLauncherActivityTest {
         registerWebApk(WEBAPK_PACKAGE_NAME, START_URL);
 
         Intent intent = WebApkTestHelper.createMinimalWebApkIntent(WEBAPK_PACKAGE_NAME, START_URL);
-        Bundle spoofedBundle =
+        ShareData spoofedData =
                 new ShareData(
-                                "spoofed",
-                                "spoofed",
-                                Arrays.asList(Uri.parse("content://victim/secret")))
-                        .toBundle();
-        intent.putExtra(CustomTabIntentDataProvider.EXTRA_VERIFIED_SHARE_DATA, spoofedBundle);
+                        "spoofed", "spoofed", Arrays.asList(Uri.parse("content://victim/secret")));
+        WebAppLaunchHandler.stashVerifiedShareDataForTesting(intent, spoofedData);
 
         Robolectric.buildActivity(WebappLauncherActivity.class, intent).create();
 
         Intent launchIntent = getNextStartedActivity();
         assertNotNull(launchIntent);
-        assertFalse(launchIntent.hasExtra(CustomTabIntentDataProvider.EXTRA_VERIFIED_SHARE_DATA));
+        assertFalse(launchIntent.hasExtra(WebAppLaunchHandler.EXTRA_VERIFIED_SHARE_DATA_TOKEN));
+        assertNull(WebAppLaunchHandler.getVerifiedShareDataForTesting(launchIntent));
     }
 
     @Test
-    public void testWebApkShareIntent_TextOnlyShare_StashesVerifiedShareData() {
+    public void testWebApkShareIntent_TextOnlyShare_DoesNotStashVerifiedShareData() {
         registerWebApk(WEBAPK_PACKAGE_NAME, START_URL);
 
         Intent intent = WebApkTestHelper.createMinimalWebApkIntent(WEBAPK_PACKAGE_NAME, START_URL);
@@ -750,14 +746,8 @@ public class WebappLauncherActivityTest {
 
         Intent launchIntent = getNextStartedActivity();
         assertNotNull(launchIntent);
-        Bundle verifiedBundle =
-                launchIntent.getBundleExtra(CustomTabIntentDataProvider.EXTRA_VERIFIED_SHARE_DATA);
-        assertNotNull(verifiedBundle);
-        ShareData verifiedData = ShareData.fromBundle(verifiedBundle);
-        assertNotNull(verifiedData);
-        assertEquals("title", verifiedData.title);
-        assertEquals("text", verifiedData.text);
-        assertTrue(verifiedData.uris == null || verifiedData.uris.isEmpty());
+        assertFalse(launchIntent.hasExtra(WebAppLaunchHandler.EXTRA_VERIFIED_SHARE_DATA_TOKEN));
+        assertNull(WebAppLaunchHandler.getVerifiedShareDataForTesting(launchIntent));
     }
 
     @Test
@@ -778,10 +768,7 @@ public class WebappLauncherActivityTest {
 
         Intent launchIntent = getNextStartedActivity();
         assertNotNull(launchIntent);
-        Bundle verifiedBundle =
-                launchIntent.getBundleExtra(CustomTabIntentDataProvider.EXTRA_VERIFIED_SHARE_DATA);
-        assertNotNull(verifiedBundle);
-        ShareData verifiedData = ShareData.fromBundle(verifiedBundle);
+        ShareData verifiedData = WebAppLaunchHandler.getVerifiedShareDataForTesting(launchIntent);
         assertNotNull(verifiedData);
         assertTrue(verifiedData.uris.isEmpty());
     }
@@ -806,10 +793,7 @@ public class WebappLauncherActivityTest {
 
         Intent launchIntent = getNextStartedActivity();
         assertNotNull(launchIntent);
-        Bundle verifiedBundle =
-                launchIntent.getBundleExtra(CustomTabIntentDataProvider.EXTRA_VERIFIED_SHARE_DATA);
-        assertNotNull(verifiedBundle);
-        ShareData verifiedData = ShareData.fromBundle(verifiedBundle);
+        ShareData verifiedData = WebAppLaunchHandler.getVerifiedShareDataForTesting(launchIntent);
         assertNotNull(verifiedData);
         assertEquals(1, verifiedData.uris.size());
         assertEquals(validContentUri, verifiedData.uris.get(0));
