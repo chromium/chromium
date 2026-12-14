@@ -771,6 +771,15 @@ BASE_FEATURE(kAutofillEnableSecurityTouchEventFilteringAndroid,
              base::FEATURE_DISABLED_BY_DEFAULT);
 #endif  // BUILDFLAG(IS_ANDROID)
 
+// Kill switch: When enabled, `FindFormAndFieldForFormControlElement()` falls
+// back to extracting the single form control element even on inadmissible URLs
+// (e.g., `file:` or `chrome:` URLs), giving Autocomplete and other handlers,
+// including the Autofill Provider on WebView, a chance to handle it.
+// TODO(crbug.com/574335794): Find a way of disabling Autofill on `file:` URLs
+// without disabling datalist.
+BASE_FEATURE(kAutofillEnableSingleFieldExtractionOnInadmissibleUrls,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Kill switch: If enabled, `AutofillField` may not suppress suggestions on
 // field that has autocomplete=unrecognized attribute.
 BASE_FEATURE(kAutofillEnableSkippingUnrecognizedAttribute,
