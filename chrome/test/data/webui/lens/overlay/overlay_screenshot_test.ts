@@ -46,7 +46,7 @@ suite('OverlayScreenshot', () => {
   // Verify selection overlay is hidden until screenshot data URI is received
   test('ShowSelectionOverlay', async () => {
     const appContainerBeforeScreenshot =
-        lensOverlayElement.shadowRoot!.querySelector('.app-container');
+        lensOverlayElement.shadowRoot.querySelector('.app-container');
     assertTrue(!!appContainerBeforeScreenshot);
     const selectionOverlayBeforeScreenshot =
         appContainerBeforeScreenshot.querySelector('lens-selection-overlay');
@@ -61,7 +61,7 @@ suite('OverlayScreenshot', () => {
     await waitForScreenshotRendered(selectionOverlayBeforeScreenshot);
 
     const appContainer =
-        lensOverlayElement.shadowRoot!.querySelector('.app-container');
+        lensOverlayElement.shadowRoot.querySelector('.app-container');
     assertTrue(!!appContainer);
     const selectionOverlay =
         appContainer.querySelector('lens-selection-overlay');
@@ -71,7 +71,7 @@ suite('OverlayScreenshot', () => {
 
   test('ScreenshotWithSidePanel', async () => {
     const appContainerBeforeScreenshot =
-        lensOverlayElement.shadowRoot!.querySelector('.app-container');
+        lensOverlayElement.shadowRoot.querySelector('.app-container');
     assertTrue(!!appContainerBeforeScreenshot);
     const selectionOverlayBeforeScreenshot =
         appContainerBeforeScreenshot.querySelector('lens-selection-overlay');
@@ -84,7 +84,7 @@ suite('OverlayScreenshot', () => {
     await waitAfterNextRender(lensOverlayElement);
 
     const appContainer =
-        lensOverlayElement.shadowRoot!.querySelector('.app-container');
+        lensOverlayElement.shadowRoot.querySelector('.app-container');
     assertTrue(!!appContainer);
     const selectionOverlay =
         appContainer.querySelector('lens-selection-overlay');
@@ -95,7 +95,7 @@ suite('OverlayScreenshot', () => {
 
   test('ScreenshotWithSidePanelAndReshow', async () => {
     const selectionOverlay =
-        lensOverlayElement.shadowRoot!.querySelector('lens-selection-overlay');
+        lensOverlayElement.shadowRoot.querySelector('lens-selection-overlay');
     assertTrue(!!selectionOverlay);
 
     assertFalse(lensOverlayElement.getSidePanelOpenedForTesting());

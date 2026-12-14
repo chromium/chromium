@@ -38,21 +38,19 @@ suite('OverlayFeedbackButton', () => {
 
   test('verify clicking more options toggles more options menu', async () => {
     // Menu should be hidden at first
-    const moreOptionsMenu =
-        lensOverlayElement.shadowRoot!.querySelector<HTMLElement>(
-            '#moreOptionsMenu');
-    assertEquals(window.getComputedStyle(moreOptionsMenu!).display, 'none');
+    const moreOptionsMenu = lensOverlayElement.$.moreOptionsMenu;
+    assertEquals(window.getComputedStyle(moreOptionsMenu).display, 'none');
     lensOverlayElement.$.moreOptionsButton.click();
     await waitAfterNextRender(lensOverlayElement);
-    assertEquals(window.getComputedStyle(moreOptionsMenu!).display, 'flex');
+    assertEquals(window.getComputedStyle(moreOptionsMenu).display, 'flex');
     lensOverlayElement.$.moreOptionsButton.click();
     await waitAfterNextRender(lensOverlayElement);
-    assertEquals(window.getComputedStyle(moreOptionsMenu!).display, 'none');
+    assertEquals(window.getComputedStyle(moreOptionsMenu).display, 'none');
   });
 
   test('verify clicking my activity calls browser proxy', async () => {
     // My activity button
-    lensOverlayElement.shadowRoot!
+    lensOverlayElement.shadowRoot
         .querySelector<HTMLElement>('[aria-labelledby="myActivity"]')!
         .dispatchEvent(new MouseEvent('click', {
           button: 1,
@@ -85,7 +83,7 @@ suite('OverlayFeedbackButton', () => {
 
   test('verify clicking learn more calls browser proxy', async () => {
     // Learn more button
-    lensOverlayElement.shadowRoot!
+    lensOverlayElement.shadowRoot
         .querySelector<HTMLElement>('[aria-labelledby="learnMore"]')!
         .dispatchEvent(new MouseEvent('click', {
           button: 1,
@@ -118,7 +116,7 @@ suite('OverlayFeedbackButton', () => {
 
   test('verify clicking send feedback calls browser proxy', async () => {
     // Send feedback button
-    lensOverlayElement.shadowRoot!
+    lensOverlayElement.shadowRoot
         .querySelector<HTMLElement>(
             '[aria-labelledby="sendFeedback"]')!.click();
     assertEquals(1, metrics.count('Lens.Overlay.Overlay.UserAction'));
@@ -140,30 +138,26 @@ suite('OverlayFeedbackButton', () => {
   test(
       'verify focus moving outside more options closes more options menu',
       async () => {
-        const moreOptionsMenu =
-            lensOverlayElement.shadowRoot!.querySelector<HTMLElement>(
-                '#moreOptionsMenu');
+        const moreOptionsMenu = lensOverlayElement.$.moreOptionsMenu;
         lensOverlayElement.$.moreOptionsButton.click();
         await waitAfterNextRender(lensOverlayElement);
-        assertEquals(window.getComputedStyle(moreOptionsMenu!).display, 'flex');
+        assertEquals(window.getComputedStyle(moreOptionsMenu).display, 'flex');
         assertTrue(lensOverlayElement.getMoreOptionsMenuVisibleForTesting());
 
         lensOverlayElement.$.moreOptions.dispatchEvent(new FocusEvent(
             'focusout',
             {bubbles: true, relatedTarget: lensOverlayElement.$.closeButton}));
         await waitAfterNextRender(lensOverlayElement);
-        assertEquals(window.getComputedStyle(moreOptionsMenu!).display, 'none');
+        assertEquals(window.getComputedStyle(moreOptionsMenu).display, 'none');
         assertFalse(lensOverlayElement.getMoreOptionsMenuVisibleForTesting());
       });
 
   test(
       'verify focus leaving the overlay closes more options menu', async () => {
-        const moreOptionsMenu =
-            lensOverlayElement.shadowRoot!.querySelector<HTMLElement>(
-                '#moreOptionsMenu');
+        const moreOptionsMenu = lensOverlayElement.$.moreOptionsMenu;
         lensOverlayElement.$.moreOptionsButton.click();
         await waitAfterNextRender(lensOverlayElement);
-        assertEquals(window.getComputedStyle(moreOptionsMenu!).display, 'flex');
+        assertEquals(window.getComputedStyle(moreOptionsMenu).display, 'flex');
         assertTrue(lensOverlayElement.getMoreOptionsMenuVisibleForTesting());
 
         // Clicking outside of the overlay's WebContents (e.g. on a side panel
@@ -172,29 +166,27 @@ suite('OverlayFeedbackButton', () => {
         lensOverlayElement.$.moreOptions.dispatchEvent(
             new FocusEvent('focusout', {bubbles: true, relatedTarget: null}));
         await waitAfterNextRender(lensOverlayElement);
-        assertEquals(window.getComputedStyle(moreOptionsMenu!).display, 'none');
+        assertEquals(window.getComputedStyle(moreOptionsMenu).display, 'none');
         assertFalse(lensOverlayElement.getMoreOptionsMenuVisibleForTesting());
       });
 
   test(
       'verify focus moving within more options keeps more options menu open',
       async () => {
-        const moreOptionsMenu =
-            lensOverlayElement.shadowRoot!.querySelector<HTMLElement>(
-                '#moreOptionsMenu');
+        const moreOptionsMenu = lensOverlayElement.$.moreOptionsMenu;
         lensOverlayElement.$.moreOptionsButton.click();
         await waitAfterNextRender(lensOverlayElement);
-        assertEquals(window.getComputedStyle(moreOptionsMenu!).display, 'flex');
+        assertEquals(window.getComputedStyle(moreOptionsMenu).display, 'flex');
         assertTrue(lensOverlayElement.getMoreOptionsMenuVisibleForTesting());
 
         // Tabbing from the button onto a menu item must not close the menu.
         const menuItem =
-            moreOptionsMenu!.querySelector<HTMLElement>('.menu-item');
+            moreOptionsMenu.querySelector<HTMLElement>('.menu-item');
         assertTrue(!!menuItem);
         lensOverlayElement.$.moreOptions.dispatchEvent(new FocusEvent(
             'focusout', {bubbles: true, relatedTarget: menuItem}));
         await waitAfterNextRender(lensOverlayElement);
-        assertEquals(window.getComputedStyle(moreOptionsMenu!).display, 'flex');
+        assertEquals(window.getComputedStyle(moreOptionsMenu).display, 'flex');
         assertTrue(lensOverlayElement.getMoreOptionsMenuVisibleForTesting());
       });
 });

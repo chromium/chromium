@@ -6,7 +6,6 @@ import './cursor_tooltip.js';
 import './initial_gradient.js';
 import './selection_overlay.js';
 import '/lens/shared/searchbox_ghost_loader.js';
-import '/lens/shared/searchbox_shared_style.css.js';
 import '/lens/shared/searchbox/lens_searchbox.js';
 import '//resources/cr_elements/cr_button/cr_button.js';
 import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
@@ -15,22 +14,23 @@ import '//resources/cr_elements/icons.html.js';
 
 import type {CrIconButtonElement} from '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import type {CrToastElement} from '//resources/cr_elements/cr_toast/cr_toast.js';
+import {I18nMixinLit} from '//resources/cr_elements/i18n_mixin_lit.js';
 import {assert} from '//resources/js/assert.js';
 import {EventTracker} from '//resources/js/event_tracker.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
-import {PolymerElement} from '//resources/polymer/v3_0/polymer/polymer_bundled.min.js';
+import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 import type {LensSearchboxElement} from '/lens/shared/searchbox/lens_searchbox.js';
 import type {SearchboxGhostLoaderElement} from '/lens/shared/searchbox_ghost_loader.js';
 
 import {BrowserProxyImpl} from './browser_proxy.js';
 import type {CursorTooltipData, CursorTooltipElement} from './cursor_tooltip.js';
 import {CursorTooltipType} from './cursor_tooltip.js';
-import {HelpBubbleMixin} from './help_bubble_mixin.js';
-import {I18nMixin} from './i18n_mixin.js';
 import type {InitialGradientElement} from './initial_gradient.js';
 import type {BrowserProxy} from './lens.mojom-webui.js';
 import {UserAction} from './lens.mojom-webui.js';
-import {getTemplate} from './lens_overlay_app.html.js';
+import {getCss} from './lens_overlay_app.css.js';
+import {getHtml} from './lens_overlay_app.html.js';
 import {recordLensOverlayInteraction, recordTimeToWebUIReady} from './metrics_utils.js';
 import {PageContentType} from './page_content_type.mojom-webui.js';
 import {PerformanceTracker} from './performance_tracker.js';
@@ -49,7 +49,6 @@ export interface LensOverlayAppElement {
     moreOptions: HTMLElement,
     moreOptionsButton: CrIconButtonElement,
     moreOptionsMenu: HTMLElement,
-    privacyNotice: HTMLElement,
     searchbox: LensSearchboxElement,
     searchboxContainer: HTMLElement,
     searchboxGhostLoader: SearchboxGhostLoaderElement,
@@ -58,255 +57,187 @@ export interface LensOverlayAppElement {
   };
 }
 
-const LensOverlayAppElementBase = HelpBubbleMixin(I18nMixin(PolymerElement));
+const LensOverlayAppElementBase = I18nMixinLit(CrLitElement);
 
 export class LensOverlayAppElement extends LensOverlayAppElementBase {
   static get is() {
     return 'lens-overlay-app';
   }
 
-  static get template() {
-    return getTemplate();
+  static override get styles() {
+    return getCss();
   }
 
-  static get properties() {
+  override render() {
+    return getHtml.bind(this)();
+  }
+
+  static override get properties() {
     return {
-      autocompleteRequestStarted: {
-        type: Boolean,
-        value: false,
-      },
-      enableBorderGlow: {
-        type: Boolean,
-        value: () => loadTimeData.getBoolean('enableBorderGlow'),
-      },
+      autocompleteRequestStarted: {type: Boolean},
       enableCsbMotionTweaks: {
-        reflectToAttribute: true,
         type: Boolean,
-        value: () => loadTimeData.getBoolean('enableCsbMotionTweaks'),
+        reflect: true,
       },
-      forceHideSearchBox: {
-        type: Boolean,
-        value: false,
-      },
+      forceHideSearchBox: {type: Boolean},
       isImageRendered: {
         type: Boolean,
-        reflectToAttribute: true,
-        value: false,
+        reflect: true,
       },
       initialFlashAnimationHasEnded: {
         type: Boolean,
-        reflectToAttribute: true,
-        value: false,
+        reflect: true,
       },
       sidePanelOpened: {
         type: Boolean,
-        reflectToAttribute: true,
-        value: () => loadTimeData.getBoolean('isSidePanelOpen'),
+        reflect: true,
       },
       searchBoxHidden: {
         type: Boolean,
-        computed:
-            'computeShouldHideSearchBox(sidePanelOpened, forceHideSearchBox)',
-        reflectToAttribute: true,
+        reflect: true,
       },
       privacyNoticeHidden: {
         type: Boolean,
-        computed: 'computeShouldHidePrivacyNotice(forceHideSearchBox)',
-        reflectToAttribute: true,
+        reflect: true,
       },
       isClosing: {
         type: Boolean,
-        reflectToAttribute: true,
-        value: false,
+        reflect: true,
       },
       moreOptionsMenuVisible: {
         type: Boolean,
-        reflectToAttribute: true,
-        value: false,
+        reflect: true,
       },
-      isPointerDown: {
-        type: Boolean,
-        value: false,
-      },
+      isPointerDown: {type: Boolean},
       shouldFadeOutButtons: {
         type: Boolean,
-        computed: 'computeShouldFadeOutButtons(isPointerDown)',
-        reflectToAttribute: true,
-      },
-      isLensOverlayContextualSearchboxEnabled: {
-        type: Boolean,
-        reflectToAttribute: true,
-        readOnly: true,
-        value: () =>
-            loadTimeData.getBoolean('enableOverlayContextualSearchbox'),
+        reflect: true,
       },
       isLensOverlayContextualSearchboxVisible: {
         type: Boolean,
-        reflectToAttribute: true,
-        value: false,
+        reflect: true,
       },
       isRoutingToContextualTasks: {
         type: Boolean,
-        reflectToAttribute: true,
-        readOnly: true,
-        value: () => loadTimeData.getBoolean('isRoutingToContextualTasks'),
-      },
-      darkMode: {
-        type: Boolean,
-        value: () => loadTimeData.getBoolean('darkMode'),
-        reflectToAttribute: true,
+        reflect: true,
       },
       isSearchboxFocused: {
         type: Boolean,
-        reflectToAttribute: true,
-        value: false,
+        reflect: true,
       },
-      suppressGhostLoader: {
-        type: Boolean,
-        value: false,
-      },
-      enableGhostLoader: {
-        type: Boolean,
-        value: () => loadTimeData.getBoolean('enableGhostLoader'),
-      },
+      suppressGhostLoader: {type: Boolean},
       showGhostLoader: {
         type: Boolean,
-        computed: `computeShowGhostLoader(
-                enableGhostLoader,
-                isSearchboxFocused,
-                autocompleteRequestStarted,
-                showErrorState,
-                suppressGhostLoader)`,
-        reflectToAttribute: true,
+        reflect: true,
       },
-      pageContentType: {
-        type: Number,
-        value: PageContentType.kUnknown,
-      },
-      placeholderText: {
-        type: String,
-        computed: 'computePlaceholderText(pageContentType)',
-      },
-      showErrorState: {
-        type: Boolean,
-        value: false,
-        notify: true,
-      },
-      toastMessage: {
-        type: String,
-        value: '',
-      },
+      pageContentType: {type: Number},
+      showErrorState: {type: Boolean},
+      toastMessage: {type: String},
       enableCloseButtonTweaks: {
         type: Boolean,
-        value: () => loadTimeData.getBoolean('enableCloseButtonTweaks'),
-        reflectToAttribute: true,
+        reflect: true,
       },
       enableVisualSelectionUpdates: {
         type: Boolean,
-        value: () => loadTimeData.getBoolean('enableVisualSelectionUpdates'),
-        reflectToAttribute: true,
+        reflect: true,
       },
-      searchboxSuggestionCount: {
-        type: Number,
-        value: 0,
-      },
+      searchboxSuggestionCount: {type: Number},
       canAnimateInCloseButton: {
         type: Boolean,
-        value: false,
-        reflectToAttribute: true,
+        reflect: true,
       },
       overlayReshowInProgress: {
         type: Boolean,
-        value: false,
-        reflectToAttribute: true,
+        reflect: true,
       },
-      isPrivacyNoticeVisible: {
-        type: Boolean,
-        reflectToAttribute: true,
-        value: () => loadTimeData.getBoolean('enablePrivacyNotice'),
-      },
-      hasPermissionsForSession: {
-        type: Boolean,
-        reflectToAttribute: true,
-        value: () => loadTimeData.getBoolean('hasPermissionsForSession'),
-      },
+      isPrivacyNoticeVisible: {type: Boolean},
+      hasPermissionsForSession: {type: Boolean},
     };
   }
 
-  // Whether the border glow is enabled via feature flag.
-  declare enableBorderGlow: boolean;
   // Whether the user is currently focused into the searchbox.
-  // Whether CSB motion tweaks are enabled via feature flag.
-  declare enableCsbMotionTweaks: boolean;
-  declare isSearchboxFocused: boolean;
+  accessor isSearchboxFocused: boolean = false;
   // Whether to purposely suppress the ghost loader. Done when escaping from
   // the searchbox when there's text (this doesn't create a zero suggset
   // request).
-  declare suppressGhostLoader: boolean;
+  accessor suppressGhostLoader: boolean = false;
   // Whether the ghost loader should show its error state.
-  declare showErrorState: boolean;
-  // Whether this is an in flight request to autocomplete.
-  declare private autocompleteRequestStarted: boolean;
+  protected accessor showErrorState: boolean = false;
   // Whether the image has finished rendering.
-  declare private isImageRendered: boolean;
+  protected accessor isImageRendered: boolean = false;
+  // Whether more options menu should be shown.
+  protected accessor moreOptionsMenuVisible: boolean = false;
+  // Whether the Lens panel is routing to contextual tasks.
+  protected accessor isRoutingToContextualTasks: boolean =
+      loadTimeData.getBoolean('isRoutingToContextualTasks');
+  protected accessor toastMessage: string = '';
+  protected accessor enableCloseButtonTweaks: boolean =
+      loadTimeData.getBoolean('enableCloseButtonTweaks');
+  protected accessor enableVisualSelectionUpdates: boolean =
+      loadTimeData.getBoolean('enableVisualSelectionUpdates');
+  // The number of suggestions currently being shown to the user.
+  protected accessor searchboxSuggestionCount: number = 0;
+  // What the current page content type is.
+  protected accessor pageContentType: PageContentType =
+      PageContentType.kUnknown;
+  // Whether to show the privacy notice.
+  protected accessor isPrivacyNoticeVisible: boolean =
+      loadTimeData.getBoolean('enablePrivacyNotice');
+  // Whether CSB motion tweaks are enabled via feature flag.
+  private accessor enableCsbMotionTweaks: boolean =
+      loadTimeData.getBoolean('enableCsbMotionTweaks');
+  // Whether this is an in flight request to autocomplete.
+  private accessor autocompleteRequestStarted: boolean = false;
   // Whether the initial flash animation has ended on the selection overlay.
-  declare private initialFlashAnimationHasEnded: boolean;
+  private accessor initialFlashAnimationHasEnded: boolean = false;
   // Whether the side panel has been opened.
-  declare private sidePanelOpened: boolean;
+  private accessor sidePanelOpened: boolean =
+      loadTimeData.getBoolean('isSidePanelOpen');
   // Whether the search box should be hidden.
-  declare private searchBoxHidden: boolean;
+  private accessor searchBoxHidden: boolean = false;
   // Whether the privacy notice should be hidden.
-  declare private privacyNoticeHidden: boolean;
+  private accessor privacyNoticeHidden: boolean = false;
   // Whether the search box should be forced to hide. Used to prevent the search
   // box from showing when we know the side panel will be opened.
-  declare private forceHideSearchBox: boolean;
+  private accessor forceHideSearchBox: boolean = false;
   // Whether the overlay is being shut down.
-  declare private isClosing: boolean;
-  // Whether more options menu should be shown.
-  declare private moreOptionsMenuVisible: boolean;
+  private accessor isClosing: boolean = false;
   // Whether the user is pressing down on the selection overlay. Updated in
   // response to events dispatched from the selection overlay.
-  declare private isPointerDown: boolean;
+  private accessor isPointerDown: boolean = false;
   // Whether the button containers should be faded out.
-  declare private shouldFadeOutButtons: boolean;
-  declare private darkMode: boolean;
-  // Whether the contextual searchbox feature is enabled.
-  declare private isLensOverlayContextualSearchboxEnabled: boolean;
+  private accessor shouldFadeOutButtons: boolean = false;
   // Whether the contextual searchbox is visible to the user.
-  declare private isLensOverlayContextualSearchboxVisible: boolean;
-  // Whether the Lens panel is routing to contextual tasks.
-  declare private isRoutingToContextualTasks: boolean;
+  private accessor isLensOverlayContextualSearchboxVisible: boolean = false;
+  // Whether the close button can animate in. This is used in the new CSB
+  // animation to ensure the close button animates in with the searchbox. Cannot
+  // rely solely on isLensOverlayContextualSearchboxVisible because that might
+  // never become true, which would prevent the close button from animating in.
+  private accessor canAnimateInCloseButton: boolean = false;
+  // Whether to show the ghost loader.
+  private accessor showGhostLoader: boolean = false;
+  // Whether the overlay is currently being reshown.
+  private accessor overlayReshowInProgress: boolean = false;
+  // Whether permissions have been granted for this session, either temporarily
+  // following a user interaction, or permanently following the user accepting
+  // the privacy notice.
+  private accessor hasPermissionsForSession: boolean =
+      loadTimeData.getBoolean('hasPermissionsForSession');
+
+  // Whether the contextual searchbox feature is enabled.
+  private readonly isLensOverlayContextualSearchboxEnabled: boolean =
+      loadTimeData.getBoolean('enableOverlayContextualSearchbox');
+  // Whether the border glow is enabled via feature flag.
+  private readonly enableBorderGlow: boolean =
+      loadTimeData.getBoolean('enableBorderGlow');
   // Whether the contextual searchbox should be auto-focused when the overlay is
   // first opened.
   private autoFocusSearchbox: boolean =
       loadTimeData.getBoolean('autoFocusSearchbox') &&
       !loadTimeData.getBoolean('enablePrivacyNotice');
-  declare private toastMessage: string;
-  declare private enableCloseButtonTweaks: boolean;
-  declare private enableVisualSelectionUpdates: boolean;
-  // The number of suggestions currently being shown to the user.
-  declare private searchboxSuggestionCount: number;
-  // Whether the close button can animate in. This is used in the new CSB
-  // animation to ensure the close button animates in with the searchbox. Cannot
-  // rely solely on isLensOverlayContextualSearchboxVisible because that might
-  // never become true, which would prevent the close button from animating in.
-  declare private canAnimateInCloseButton: boolean;
-  // What the current page content type is.
-  declare private pageContentType: PageContentType;
   // Whether the ghost loader is enabled via feature flag.
-  declare private enableGhostLoader: boolean;
-  // Whether to show the ghost loader.
-  declare private showGhostLoader: boolean;
-  // What the placeholder text should be.
-  declare private placeholderText: string;
-  // Whether the overlay is currently being reshown.
-  declare private overlayReshowInProgress: boolean;
-  // Whether to show the privacy notice.
-  declare private isPrivacyNoticeVisible: boolean;
-  // Whether permissions have been granted for this session, either temporarily
-  // following a user interaction, or permanently following the user accepting
-  // the privacy notice.
-  declare private hasPermissionsForSession: boolean;
+  private readonly enableGhostLoader: boolean =
+      loadTimeData.getBoolean('enableGhostLoader');
 
   // The performance tracker used to log performance metrics for the overlay.
   private performanceTracker: PerformanceTracker = new PerformanceTracker();
@@ -321,7 +252,7 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
   private eventTracker_: EventTracker = new EventTracker();
 
   private browserProxy: BrowserProxy = BrowserProxyImpl.getInstance();
-  private listenerIds: number[];
+  private listenerIds: number[] = [];
   private invocationTime: number = loadTimeData.getValue('invocationTime');
 
   private searchboxBoundingClientRectObserver: ResizeObserver =
@@ -393,20 +324,6 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
         this.handleQueryAutocomplete.bind(this));
     this.eventTracker_.add(
         document, 'pointermove', this.updateCursorPosition.bind(this));
-    this.eventTracker_.add(this.$.searchbox, 'mousedown', () => {
-      this.suppressGhostLoader = false;
-    });
-    this.eventTracker_.add(
-        this.$.selectionOverlay, 'on-finish-reshow-overlay', () => {
-          if (!this.overlayReshowInProgress) {
-            return;
-          }
-
-          this.overlayReshowInProgress = false;
-          this.browserProxy.handler.finishReshowOverlay();
-        });
-    this.eventTracker_.add(
-        this.$.moreOptions, 'focusout', this.onMoreOptionsFocusout.bind(this));
 
     this.performanceTracker.startSession();
   }
@@ -420,37 +337,94 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
     this.eventTracker_.removeAll();
   }
 
-  override ready() {
-    super.ready();
+  override willUpdate(changedProperties: PropertyValues<this>) {
+    super.willUpdate(changedProperties);
+
+    const changedPrivateProperties =
+        changedProperties as Map<PropertyKey, unknown>;
+    if (changedPrivateProperties.has('sidePanelOpened') ||
+        changedPrivateProperties.has('forceHideSearchBox')) {
+      this.searchBoxHidden = this.sidePanelOpened || this.forceHideSearchBox;
+    }
+
+    if (changedPrivateProperties.has('forceHideSearchBox')) {
+      this.privacyNoticeHidden = this.forceHideSearchBox;
+    }
+
+    if (changedPrivateProperties.has('isPointerDown')) {
+      this.shouldFadeOutButtons = this.isPointerDown;
+    }
+
+    if (changedProperties.has('isSearchboxFocused') ||
+        changedPrivateProperties.has('autocompleteRequestStarted') ||
+        changedPrivateProperties.has('showErrorState') ||
+        changedProperties.has('suppressGhostLoader') ||
+        changedPrivateProperties.has('hasPermissionsForSession')) {
+      this.showGhostLoader = this.computeShowGhostLoader();
+    }
+  }
+
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     recordTimeToWebUIReady(Date.now() - this.invocationTime);
   }
 
-  private handlePointerEnter() {
+  override updated(changedProperties: PropertyValues<this>) {
+    super.updated(changedProperties);
+
+    const changedPrivateProperties =
+        changedProperties as Map<PropertyKey, unknown>;
+    if (changedPrivateProperties.has('showErrorState') ||
+        changedPrivateProperties.has('showGhostLoader') ||
+        changedPrivateProperties.has('pageContentType')) {
+      this.$.searchbox.searchboxAriaDescription =
+          this.showGhostLoader ? this.$.searchboxGhostLoader.getText() : '';
+    }
+  }
+
+  protected onPointerenter() {
     this.$.cursorTooltip.markPointerEnteredContentArea();
   }
 
-  private handlePointerLeave() {
+  protected onPointerleave() {
     this.$.cursorTooltip.markPointerLeftContentArea();
   }
 
-  private handlePointerEnterBackgroundScrim() {
+  protected onBackgroundScrimPointerenter() {
     this.$.cursorTooltip.setTooltip(CursorTooltipType.LIVE_PAGE);
     this.$.cursorTooltip.unhideTooltip();
   }
 
-  private handlePointerLeaveBackgroundScrim() {
+  protected onBackgroundScrimPointerleave() {
     this.$.cursorTooltip.hideTooltip();
   }
 
-  private handlePointerEnterSelectionOverlay() {
+  protected onSelectionOverlayPointerenter() {
     this.$.cursorTooltip.unhideTooltip();
   }
 
-  private handlePointerLeaveSelectionOverlay() {
+  protected onSelectionOverlayPointerleave() {
     this.$.cursorTooltip.hideTooltip();
   }
 
-  private handleSearchboxFocused() {
+  protected onOnFinishReshowOverlay() {
+    if (!this.overlayReshowInProgress) {
+      return;
+    }
+
+    this.overlayReshowInProgress = false;
+    this.browserProxy.handler.finishReshowOverlay();
+  }
+
+  protected onSearchboxMousedown() {
+    this.suppressGhostLoader = false;
+  }
+
+  protected onShowErrorStateChanged(e: CustomEvent<{value: boolean}>) {
+    this.showErrorState = e.detail.value;
+  }
+
+  protected onSearchboxFocusin() {
     this.isPrivacyNoticeVisible = false;
     this.suppressGhostLoader = false;
     this.isSearchboxFocused = true;
@@ -466,7 +440,7 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
   }
 
   // Called when the searchbox requests autocomplete suggestions.
-  private handleQueryAutocomplete(e: CustomEvent) {
+  private handleQueryAutocomplete(e: CustomEvent<{inputValue: string}>) {
     // A request is only started for zero suggest, which is when the input value
     // is empty.
     this.autocompleteRequestStarted = !e.detail.inputValue;
@@ -522,7 +496,7 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
         ShimmerControlRequester.SEARCHBOX);
   }
 
-  private handleSearchboxBlurred(event: FocusEvent) {
+  protected onSearchboxFocusout(event: FocusEvent) {
     // Ignore the blurred event if focus left one child element to enter another
     // child element.
     if (event.relatedTarget instanceof Node &&
@@ -543,19 +517,20 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
     this.searchboxBoundingClientRectObserver.disconnect();
   }
 
-  private handleEscapeSearchbox(e: CustomEvent) {
+  protected onEscapeSearchbox(
+      e: CustomEvent<{event: {preventDefault(): void}, emptyInput: boolean}>) {
     handleEscapeSearchbox(this, this.$.searchbox, e);
   }
 
-  private onBackgroundScrimClicked() {
+  protected onBackgroundScrimClick() {
     this.browserProxy.handler.closeRequestedByOverlayBackgroundClick();
   }
 
-  private onCloseButtonClick() {
+  protected onCloseButtonClick() {
     this.browserProxy.handler.closeRequestedByOverlayCloseButton();
   }
 
-  private onFeedbackClick(event: MouseEvent|KeyboardEvent) {
+  protected onFeedbackClick(event: MouseEvent|KeyboardEvent) {
     if (event instanceof KeyboardEvent &&
         !(event.key === 'Enter' || event.key === ' ')) {
       return;
@@ -565,7 +540,11 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
     recordLensOverlayInteraction(INVOCATION_SOURCE, UserAction.kSendFeedback);
   }
 
-  private onLearnMoreClick(event: MouseEvent|KeyboardEvent) {
+  protected onFeedbackKeydown(event: KeyboardEvent) {
+    this.onFeedbackClick(event);
+  }
+
+  protected onLearnMoreClick(event: MouseEvent|KeyboardEvent) {
     if (event instanceof KeyboardEvent &&
         !(event.key === 'Enter' || event.key === ' ')) {
       return;
@@ -579,6 +558,10 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
     });
     this.moreOptionsMenuVisible = false;
     recordLensOverlayInteraction(INVOCATION_SOURCE, UserAction.kLearnMore);
+  }
+
+  protected onLearnMoreKeydown(event: KeyboardEvent) {
+    this.onLearnMoreClick(event);
   }
 
   private computeShowGhostLoader(): boolean {
@@ -595,7 +578,7 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
         (this.autocompleteRequestStarted || this.showErrorState);
   }
 
-  private computePlaceholderText(): string {
+  protected getPlaceholderText(): string {
     return this.pageContentType === PageContentType.kPdf ?
         this.i18n('searchBoxHintPdf') :
         this.i18n('searchBoxHintDefault');
@@ -610,11 +593,11 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
     this.pageContentType = newPageContentType;
   }
 
-  private onMoreOptionsButtonClick() {
+  protected onMoreOptionsButtonClick() {
     this.moreOptionsMenuVisible = !this.moreOptionsMenuVisible;
   }
 
-  private onMoreOptionsFocusout(event: FocusEvent) {
+  protected onMoreOptionsFocusout(event: FocusEvent) {
     if (!this.moreOptionsMenuVisible) {
       return;
     }
@@ -629,7 +612,7 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
     }
   }
 
-  private onMyActivityClick(event: MouseEvent|KeyboardEvent) {
+  protected onMyActivityClick(event: MouseEvent|KeyboardEvent) {
     if (event instanceof KeyboardEvent &&
         !(event.key === 'Enter' || event.key === ' ')) {
       return;
@@ -643,6 +626,10 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
     });
     this.moreOptionsMenuVisible = false;
     recordLensOverlayInteraction(INVOCATION_SOURCE, UserAction.kMyActivity);
+  }
+
+  protected onMyActivityKeydown(event: KeyboardEvent) {
+    this.onMyActivityClick(event);
   }
 
   private onBackendHandshakeComplete() {
@@ -675,14 +662,14 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
   }
 
   // The user started making a selection on the selection overlay.
-  private handleSelectionStarted() {
+  protected onSelectionStarted() {
     this.$.cursorTooltip.setPauseTooltipChanges(true);
     this.isPointerDown = true;
     this.forceHideSearchBox = true;
   }
 
   // The user finished making their selection on the selection overlay.
-  private handleSelectionFinished() {
+  protected onSelectionFinished() {
     if (!this.enableBorderGlow) {
       this.$.initialGradient.triggerHideScrimAnimation();
     }
@@ -690,7 +677,7 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
     this.isPointerDown = false;
   }
 
-  private onScreenshotRendered(e: CustomEvent<{isSidePanelOpen: boolean}>) {
+  protected onScreenshotRendered(e: CustomEvent<{isSidePanelOpen: boolean}>) {
     this.isImageRendered = true;
     this.sidePanelOpened = e.detail.isSidePanelOpen;
     this.updatePrivacyNoticePosition(window.innerWidth, window.innerHeight);
@@ -701,11 +688,14 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
     }
   }
 
-  private onInitialFlashAnimationEnd() {
+  protected async onInitialFlashAnimationEnd() {
     this.initialFlashAnimationHasEnded = true;
     if (!this.enableBorderGlow) {
       this.$.initialGradient.setScrimVisible();
     }
+    // Wait for `initial-flash-animation-has-ended` to reflect so the searchbox
+    // and privacy notice are visible before focusing them.
+    await this.updateComplete;
     // The searchbox is not focusable until the animation has ended.
     // Only called here if not already called in onScreenshotRendered
     if (this.autoFocusSearchbox &&
@@ -716,7 +706,7 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
     if (loadTimeData.getValue('enablePrivacyNotice')) {
       // Focus the privacy notice to ensure all its elements are read by screen
       // readers.
-      this.$.privacyNotice.focus();
+      this.shadowRoot.querySelector<HTMLElement>('#privacyNotice')?.focus();
     }
   }
 
@@ -749,23 +739,7 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
   }
 
   private focusSearchbox() {
-    const searchbox = this.shadowRoot!.querySelector<LensSearchboxElement>(
-        'cr-lens-searchbox');
-    if (searchbox) {
-      searchbox.focusInput();
-    }
-  }
-
-  private computeShouldFadeOutButtons(): boolean {
-    return this.isPointerDown;
-  }
-
-  private computeShouldHideSearchBox(): boolean {
-    return this.sidePanelOpened || this.forceHideSearchBox;
-  }
-
-  private computeShouldHidePrivacyNotice(): boolean {
-    return this.forceHideSearchBox;
+    this.$.searchbox.focusInput();
   }
 
   private async showToast(message: string) {
@@ -783,7 +757,7 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
     }
   }
 
-  private onHideToastClick() {
+  protected onHideToastClick() {
     this.$.toast.hide();
   }
 
@@ -805,19 +779,12 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
     });
   }
 
-
-  private getSearchboxAriaDescription(): string {
-    // Get the the text from the ghost loader to add to the searchbox aria
-    // description.
-    return this.showGhostLoader ? this.$.searchboxGhostLoader.getText() : '';
-  }
-
-  private onPrivacyNoticeCancel() {
+  protected onPrivacyNoticeCancelClick() {
     this.browserProxy.handler.dismissPrivacyNotice();
     this.isPrivacyNoticeVisible = false;
   }
 
-  private onPrivacyNoticeContinue() {
+  protected onPrivacyNoticeContinueClick() {
     this.browserProxy.handler.acceptPrivacyNotice();
     this.isPrivacyNoticeVisible = false;
     this.hasPermissionsForSession = true;
@@ -828,8 +795,9 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
     this.isSearchboxFocused = isFocused;
   }
 
-  handleEscapeSearchboxForTesting(e: CustomEvent) {
-    this.handleEscapeSearchbox(e);
+  handleEscapeSearchboxForTesting(
+      e: CustomEvent<{event: {preventDefault(): void}, emptyInput: boolean}>) {
+    this.onEscapeSearchbox(e);
   }
 
   getSidePanelOpenedForTesting(): boolean {
@@ -865,7 +833,7 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
     // is open (i.e. in the non-blocking image context menu search case).
     // Otherwise, the styles in the HTML file are sufficient.
     const privacyNotice =
-        this.shadowRoot!.querySelector<HTMLElement>('#privacyNotice');
+        this.shadowRoot.querySelector<HTMLElement>('#privacyNotice');
     if (!privacyNotice || !this.sidePanelOpened) {
       return;
     }

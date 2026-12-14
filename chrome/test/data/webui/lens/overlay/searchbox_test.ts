@@ -584,7 +584,7 @@ suite('SearchboxMotionTweaks', () => {
     await waitAfterNextRender(lensOverlayElement);
 
     // Assert ghost loader is visible
-    const ghostLoader = lensOverlayElement.shadowRoot!.querySelector(
+    const ghostLoader = lensOverlayElement.shadowRoot.querySelector(
         'cr-searchbox-ghost-loader');
     assertTrue(ghostLoader !== null);
 

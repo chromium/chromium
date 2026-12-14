@@ -99,6 +99,7 @@ build_webui("build_overlay") {
   css_files = [
     "cursor_tooltip.css",
     "initial_gradient.css",
+    "lens_overlay_app.css",
     "object_layer.css",
     "overlay_border_glow.css",
     "overlay_shimmer_canvas.css",

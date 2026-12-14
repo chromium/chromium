@@ -141,7 +141,7 @@ suite('OverlayCursor', () => {
 
   async function simulateEnterViewport() {
     const appContainerEl =
-        lensOverlayElement.shadowRoot!.querySelector('.app-container')!;
+        lensOverlayElement.shadowRoot.querySelector('.app-container')!;
     simulateHover(appContainerEl);
     return waitAfterNextRender(lensOverlayElement);
   }
