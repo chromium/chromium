@@ -303,10 +303,9 @@ views::Widget* CreateWebModalDialogViews(views::WidgetDelegate* dialog,
   CHECK(dialog_host);
 
   // Use desktop widget so that it is not constrained by the boundary of the
-  // host window. Preserve an explicit override already set on `dialog`.
-  if (!dialog_host->ShouldConstrainDialogBoundsByHost()) {
-    dialog->set_use_desktop_widget_override(true);
-  }
+  // host window.
+  dialog->set_use_desktop_widget_override(
+      !dialog_host->ShouldConstrainDialogBoundsByHost());
 
   views::Widget* widget = views::DialogDelegate::CreateDialogWidget(
       dialog, gfx::NativeWindow(), dialog_host->GetHostView());
