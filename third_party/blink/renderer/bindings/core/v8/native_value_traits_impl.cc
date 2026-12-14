@@ -12,7 +12,7 @@
 #include "third_party/blink/renderer/platform/bindings/exception_messages.h"
 #include "third_party/blink/renderer/platform/bindings/string_resource.h"
 #include "third_party/blink/renderer/platform/bindings/to_blink_string.h"
-#include "v8/include/v8-fast-api-calls.h"
+#include "v8/include/v8-container.h"
 
 namespace blink {
 
@@ -184,32 +184,76 @@ bool ThrowIfResizable(v8::Local<v8::ArrayBufferBase> array_buffer,
   return true;
 }
 
-template <>
-CORE_TEMPLATE_EXPORT typename NativeValueTraits<IDLSequence<IDLLong>>::ImplType
-CreateIDLSequenceFromV8Array<IDLLong>(v8::Isolate* isolate,
-                                      v8::Local<v8::Array> v8_array,
-                                      ExceptionState& exception_state) {
-  typename NativeValueTraits<IDLSequence<IDLLong>>::ImplType result;
+namespace {
+
+template <typename IDLType>
+typename NativeValueTraits<IDLSequence<IDLType>>::ImplType
+CreateNumericIDLSequenceFromV8Array(v8::Isolate* isolate,
+                                    v8::Local<v8::Array> v8_array,
+                                    ExceptionState& exception_state) {
+  typename NativeValueTraits<IDLSequence<IDLType>>::ImplType result;
 
   // https://webidl.spec.whatwg.org/#create-sequence-from-iterable
   const uint32_t length = v8_array->Length();
   if (length >
-      NativeValueTraits<IDLSequence<IDLLong>>::ImplType::MaxCapacity()) {
+      NativeValueTraits<IDLSequence<IDLType>>::ImplType::MaxCapacity()) {
     exception_state.ThrowRangeError("Array length exceeds supported limit.");
     return {};
   }
 
   result.ReserveInitialCapacity(length);
   result.resize(length);
-  if (v8::TryToCopyAndConvertArrayToCppBuffer<
-          v8::CTypeInfoBuilder<int32_t>::Build().GetId()>(
-          v8_array, result.data(), length)) {
+  if (v8_array->TryCopyElements(result)) {
     return result;
   }
 
   // Slow path
-  return bindings::CreateIDLSequenceFromV8ArraySlow<IDLLong>(isolate, v8_array,
+  return bindings::CreateIDLSequenceFromV8ArraySlow<IDLType>(isolate, v8_array,
                                                              exception_state);
+}
+
+}  // namespace
+
+template <>
+CORE_TEMPLATE_EXPORT typename NativeValueTraits<IDLSequence<IDLLong>>::ImplType
+CreateIDLSequenceFromV8Array<IDLLong>(v8::Isolate* isolate,
+                                      v8::Local<v8::Array> v8_array,
+                                      ExceptionState& exception_state) {
+  return CreateNumericIDLSequenceFromV8Array<IDLLong>(isolate, v8_array,
+                                                      exception_state);
+}
+
+template <>
+CORE_TEMPLATE_EXPORT
+    typename NativeValueTraits<IDLSequence<IDLUnsignedLong>>::ImplType
+    CreateIDLSequenceFromV8Array<IDLUnsignedLong>(
+        v8::Isolate* isolate,
+        v8::Local<v8::Array> v8_array,
+        ExceptionState& exception_state) {
+  return CreateNumericIDLSequenceFromV8Array<IDLUnsignedLong>(isolate, v8_array,
+                                                              exception_state);
+}
+
+template <>
+CORE_TEMPLATE_EXPORT
+    typename NativeValueTraits<IDLSequence<IDLUnrestrictedFloat>>::ImplType
+    CreateIDLSequenceFromV8Array<IDLUnrestrictedFloat>(
+        v8::Isolate* isolate,
+        v8::Local<v8::Array> v8_array,
+        ExceptionState& exception_state) {
+  return CreateNumericIDLSequenceFromV8Array<IDLUnrestrictedFloat>(
+      isolate, v8_array, exception_state);
+}
+
+template <>
+CORE_TEMPLATE_EXPORT
+    typename NativeValueTraits<IDLSequence<IDLUnrestrictedDouble>>::ImplType
+    CreateIDLSequenceFromV8Array<IDLUnrestrictedDouble>(
+        v8::Isolate* isolate,
+        v8::Local<v8::Array> v8_array,
+        ExceptionState& exception_state) {
+  return CreateNumericIDLSequenceFromV8Array<IDLUnrestrictedDouble>(
+      isolate, v8_array, exception_state);
 }
 
 }  // namespace bindings

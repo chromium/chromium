@@ -396,6 +396,125 @@ TEST(NativeValueTraitsImplTest, IDLSequence) {
   }
 }
 
+TEST(NativeValueTraitsImplTest, NumericIDLSequenceFastPath) {
+  test::TaskEnvironment task_environment;
+  V8TestingScope scope;
+  v8::Isolate* isolate = scope.GetIsolate();
+  NonThrowableExceptionState exception_state;
+
+  // Packed Smi array.
+  {
+    v8::Local<v8::Array> v8_array =
+        EvaluateScriptForArray(scope, "[0, 1, -1, 42]");
+    EXPECT_EQ(Vector<int32_t>({0, 1, -1, 42}),
+              NativeValueTraits<IDLSequence<IDLLong>>::NativeValue(
+                  isolate, v8_array, exception_state));
+    EXPECT_EQ(Vector<uint32_t>({0u, 1u, 0xFFFFFFFFu, 42u}),
+              NativeValueTraits<IDLSequence<IDLUnsignedLong>>::NativeValue(
+                  isolate, v8_array, exception_state));
+    EXPECT_EQ(Vector<float>({0.0f, 1.0f, -1.0f, 42.0f}),
+              NativeValueTraits<IDLSequence<IDLUnrestrictedFloat>>::NativeValue(
+                  isolate, v8_array, exception_state));
+    EXPECT_EQ(
+        Vector<double>({0.0, 1.0, -1.0, 42.0}),
+        NativeValueTraits<IDLSequence<IDLUnrestrictedDouble>>::NativeValue(
+            isolate, v8_array, exception_state));
+  }
+
+  // Packed double array including wrap-around and non-finite values.
+  {
+    v8::Local<v8::Array> v8_array = EvaluateScriptForArray(
+        scope, "[1.5, -2.5, 2147483648.0, Infinity, -Infinity, NaN]");
+    EXPECT_EQ(
+        Vector<int32_t>({1, -2, std::numeric_limits<int32_t>::min(), 0, 0, 0}),
+        NativeValueTraits<IDLSequence<IDLLong>>::NativeValue(isolate, v8_array,
+                                                             exception_state));
+    EXPECT_EQ(Vector<uint32_t>({1u, 0xFFFFFFFEu, 0x80000000u, 0u, 0u, 0u}),
+              NativeValueTraits<IDLSequence<IDLUnsignedLong>>::NativeValue(
+                  isolate, v8_array, exception_state));
+
+    Vector<float> float_seq =
+        NativeValueTraits<IDLSequence<IDLUnrestrictedFloat>>::NativeValue(
+            isolate, v8_array, exception_state);
+    ASSERT_EQ(6u, float_seq.size());
+    EXPECT_EQ(1.5f, float_seq[0]);
+    EXPECT_EQ(-2.5f, float_seq[1]);
+    EXPECT_EQ(2147483648.0f, float_seq[2]);
+    EXPECT_TRUE(std::isinf(float_seq[3]) && float_seq[3] > 0);
+    EXPECT_TRUE(std::isinf(float_seq[4]) && float_seq[4] < 0);
+    EXPECT_TRUE(std::isnan(float_seq[5]));
+
+    Vector<double> double_seq =
+        NativeValueTraits<IDLSequence<IDLUnrestrictedDouble>>::NativeValue(
+            isolate, v8_array, exception_state);
+    ASSERT_EQ(6u, double_seq.size());
+    EXPECT_EQ(1.5, double_seq[0]);
+    EXPECT_EQ(-2.5, double_seq[1]);
+    EXPECT_EQ(2147483648.0, double_seq[2]);
+    EXPECT_TRUE(std::isinf(double_seq[3]) && double_seq[3] > 0);
+    EXPECT_TRUE(std::isinf(double_seq[4]) && double_seq[4] < 0);
+    EXPECT_TRUE(std::isnan(double_seq[5]));
+  }
+
+  // Holey Smi and holey double arrays (holes convert as undefined: 0 / NaN).
+  {
+    v8::Local<v8::Array> holey_smi =
+        EvaluateScriptForArray(scope, "[10, , -3]");
+    EXPECT_EQ(Vector<int32_t>({10, 0, -3}),
+              NativeValueTraits<IDLSequence<IDLLong>>::NativeValue(
+                  isolate, holey_smi, exception_state));
+    EXPECT_EQ(Vector<uint32_t>({10u, 0u, static_cast<uint32_t>(-3)}),
+              NativeValueTraits<IDLSequence<IDLUnsignedLong>>::NativeValue(
+                  isolate, holey_smi, exception_state));
+    Vector<float> holey_smi_f32 =
+        NativeValueTraits<IDLSequence<IDLUnrestrictedFloat>>::NativeValue(
+            isolate, holey_smi, exception_state);
+    ASSERT_EQ(3u, holey_smi_f32.size());
+    EXPECT_EQ(10.0f, holey_smi_f32[0]);
+    EXPECT_TRUE(std::isnan(holey_smi_f32[1]));
+    EXPECT_EQ(-3.0f, holey_smi_f32[2]);
+
+    v8::Local<v8::Array> holey_double =
+        EvaluateScriptForArray(scope, "[1.5, , -3.5]");
+    EXPECT_EQ(Vector<int32_t>({1, 0, -3}),
+              NativeValueTraits<IDLSequence<IDLLong>>::NativeValue(
+                  isolate, holey_double, exception_state));
+    Vector<double> holey_double_f64 =
+        NativeValueTraits<IDLSequence<IDLUnrestrictedDouble>>::NativeValue(
+            isolate, holey_double, exception_state);
+    ASSERT_EQ(3u, holey_double_f64.size());
+    EXPECT_EQ(1.5, holey_double_f64[0]);
+    EXPECT_TRUE(std::isnan(holey_double_f64[1]));
+    EXPECT_EQ(-3.5, holey_double_f64[2]);
+  }
+
+  // Fallback path for mixed element types and prototype elements on holes.
+  {
+    v8::Local<v8::Array> mixed =
+        EvaluateScriptForArray(scope, "[1, '2.5', null]");
+    EXPECT_EQ(Vector<int32_t>({1, 2, 0}),
+              NativeValueTraits<IDLSequence<IDLLong>>::NativeValue(
+                  isolate, mixed, exception_state));
+    EXPECT_EQ(Vector<float>({1.0f, 2.5f, 0.0f}),
+              NativeValueTraits<IDLSequence<IDLUnrestrictedFloat>>::NativeValue(
+                  isolate, mixed, exception_state));
+    EXPECT_EQ(
+        Vector<double>({1.0, 2.5, 0.0}),
+        NativeValueTraits<IDLSequence<IDLUnrestrictedDouble>>::NativeValue(
+            isolate, mixed, exception_state));
+  }
+  {
+    v8::Local<v8::Array> holey =
+        EvaluateScriptForArray(scope, "Array.prototype[1] = 99; [1.5, , 3.5]");
+    EXPECT_EQ(Vector<int32_t>({1, 99, 3}),
+              NativeValueTraits<IDLSequence<IDLLong>>::NativeValue(
+                  isolate, holey, exception_state));
+    EXPECT_EQ(Vector<float>({1.5f, 99.0f, 3.5f}),
+              NativeValueTraits<IDLSequence<IDLUnrestrictedFloat>>::NativeValue(
+                  isolate, holey, exception_state));
+  }
+}
+
 TEST(NativeValueTraitsImplTest, IDLBigint) {
   test::TaskEnvironment task_environment;
   V8TestingScope scope;

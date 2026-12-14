@@ -1017,6 +1017,30 @@ CORE_EXTERN_TEMPLATE_EXPORT
                                           v8::Local<v8::Array> v8_array,
                                           ExceptionState& exception_state);
 
+template <>
+CORE_EXTERN_TEMPLATE_EXPORT
+    typename NativeValueTraits<IDLSequence<IDLUnsignedLong>>::ImplType
+    CreateIDLSequenceFromV8Array<IDLUnsignedLong>(
+        v8::Isolate* isolate,
+        v8::Local<v8::Array> v8_array,
+        ExceptionState& exception_state);
+
+template <>
+CORE_EXTERN_TEMPLATE_EXPORT
+    typename NativeValueTraits<IDLSequence<IDLUnrestrictedFloat>>::ImplType
+    CreateIDLSequenceFromV8Array<IDLUnrestrictedFloat>(
+        v8::Isolate* isolate,
+        v8::Local<v8::Array> v8_array,
+        ExceptionState& exception_state);
+
+template <>
+CORE_EXTERN_TEMPLATE_EXPORT
+    typename NativeValueTraits<IDLSequence<IDLUnrestrictedDouble>>::ImplType
+    CreateIDLSequenceFromV8Array<IDLUnrestrictedDouble>(
+        v8::Isolate* isolate,
+        v8::Local<v8::Array> v8_array,
+        ExceptionState& exception_state);
+
 }  // namespace bindings
 
 template <typename T>
