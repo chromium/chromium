@@ -5,11 +5,15 @@
 #ifndef IOS_CHROME_BROWSER_DRIVE_FILE_PICKER_UI_DRIVE_FILE_PICKER_TABLE_VIEW_CONTROLLER_DELEGATE_H_
 #define IOS_CHROME_BROWSER_DRIVE_FILE_PICKER_UI_DRIVE_FILE_PICKER_TABLE_VIEW_CONTROLLER_DELEGATE_H_
 
+@class DriveFilePickerTableViewController;
+
 // Delegate protocol for `DriveFilePickerTableViewController`.
 @protocol DriveFilePickerTableViewControllerDelegate
 
-// Called when the view associated with `viewController` did disappear.
-- (void)viewControllerDidDisappear:(UIViewController*)viewController;
+// Called when `viewController` has been removed from its parent view
+// controller.
+- (void)driveFilePickerTableViewControllerDidMoveFromParent:
+    (DriveFilePickerTableViewController*)viewController;
 
 @end
 

@@ -328,7 +328,11 @@ void ConfirmChangeProfileWithCompletion(
 - (void)coordinatorShouldStop:(ChromeCoordinator*)coordinator {
   CHECK(coordinator == _childBrowseCoordinator);
   [self stopChildBrowseCoordinator];
-  [_mediator setActive:YES];
+  // Only reactivate when back on top so teardown or dismissal does not briefly
+  // treat the root mediator as active.
+  if (_navigationController.topViewController == _viewController) {
+    [_mediator setActive:YES];
+  }
 }
 
 - (void)browseDriveFilePickerCoordinator:

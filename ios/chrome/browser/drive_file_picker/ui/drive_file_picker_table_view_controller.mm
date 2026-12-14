@@ -339,10 +339,10 @@ void SetSearchBarText(UISearchBar* searchBar, NSString* text) {
   }
 }
 
-- (void)viewDidDisappear:(BOOL)animated {
-  [super viewDidDisappear:animated];
-  if ([self isMovingFromParentViewController]) {
-    [self.delegate viewControllerDidDisappear:self];
+- (void)didMoveToParentViewController:(UIViewController*)parent {
+  [super didMoveToParentViewController:parent];
+  if (!parent) {
+    [self.delegate driveFilePickerTableViewControllerDidMoveFromParent:self];
   }
 }
 

@@ -15,6 +15,7 @@
 #import "ios/chrome/browser/signin/model/fake_system_identity.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/earl_grey/chrome_earl_grey.h"
+#import "ios/chrome/test/earl_grey/chrome_earl_grey_ui.h"
 #import "ios/chrome/test/earl_grey/chrome_matchers.h"
 #import "ios/chrome/test/earl_grey/chrome_test_case.h"
 #import "ios/testing/earl_grey/app_launch_manager.h"
@@ -74,6 +75,31 @@ id<GREYMatcher> SigninPromo() {
 id<GREYMatcher> SigninPromoPrimaryButton() {
   return chrome_test_util::ConsistencySigninPrimaryButtonMatcher();
 }
+
+// Configures the fake Drive service to return a single item on the next list
+// request.
+void SetNextDriveListSingleItem(NSString* identifier,
+                                NSString* name,
+                                BOOL is_folder,
+                                BOOL can_download) {
+  [DriveFilePickerAppInterface beginDriveListResult];
+  [DriveFilePickerAppInterface addDriveItemWithIdentifier:identifier
+                                                     name:name
+                                                 isFolder:is_folder
+                                                 mimeType:nil
+                                              canDownload:can_download];
+  [DriveFilePickerAppInterface endDriveListResult];
+}
+
+// Duration long enough for UIKit to present the navigation bar back-button
+// history menu.
+constexpr NSTimeInterval kBackButtonLongPressDuration = 1.5;
+
+// Vertical offset (in points) from the back button center to the second row
+// (root) of a two-entry navigation history menu. Row 0 overlaps the back
+// button (`dy ~= 0`) and each standard menu row is ~44pt tall on both iOS 18
+// and iOS 26+.
+constexpr CGFloat kSecondHistoryMenuRowVerticalOffset = 45.0;
 
 }  // namespace
 
@@ -415,6 +441,80 @@ id<GREYMatcher> SigninPromoPrimaryButton() {
                                               kSignedOutWithoutAccountOnDevice)
                          forHistogram:@("IOS.FilePicker.Drive.SignIn.Status")],
       @"Unexpected histogram error for sign in status.");
+}
+
+// Tests that jumping back to the root via the navigation bar back-button
+// history menu tears down intermediate coordinators so folders can still be
+// opened from the root.
+- (void)testBackButtonLongPressJumpToRootAllowsBrowsingAgain {
+  [SigninEarlGrey signinWithFakeIdentity:[FakeSystemIdentity fakeIdentity1]];
+  [DriveFilePickerAppInterface startChoosingSingleFileInCurrentWebState];
+  [DriveFilePickerAppInterface showDriveFilePicker];
+  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:
+                      DriveFilePickerNavigationViewControllerMatcher()];
+
+  // Drill two levels deep (Root -> "My Drive" -> "Folder 1") so "My Drive" is
+  // an already-hidden intermediate view controller when popping back to root.
+  SetNextDriveListSingleItem(@"kTestDriveFolder1", @"Folder 1",
+                             /*is_folder=*/YES, /*can_download=*/NO);
+  [[EarlGrey
+      selectElementWithMatcher:grey_accessibilityID(
+                                   kDriveFilePickerMyDriveItemIdentifier)]
+      performAction:grey_tap()];
+  [ChromeEarlGrey
+      waitForUIElementToAppearWithMatcher:grey_accessibilityID(
+                                              @"kTestDriveFolder1")];
+
+  SetNextDriveListSingleItem(@"kTestDriveFile1", @"File 1",
+                             /*is_folder=*/NO, /*can_download=*/YES);
+  [[EarlGrey
+      selectElementWithMatcher:grey_accessibilityID(@"kTestDriveFolder1")]
+      performAction:grey_tap()];
+  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:grey_accessibilityID(
+                                                          @"kTestDriveFile1")];
+
+  XCUIApplication* app = [[XCUIApplication alloc] init];
+  XCUIElement* picker =
+      app.otherElements[kDriveFilePickerAccessibilityIdentifier];
+  XCUIElement* backButton = picker.navigationBars.buttons[@"BackButton"];
+  if (!backButton.exists) {
+    backButton = picker.navigationBars.buttons.firstMatch;
+  }
+  GREYAssertTrue(backButton.exists, @"Expected navigation bar back button.");
+
+  // Drag straight down from the back button to the second menu row (root).
+  // Releasing without dragging activates row 0 ("My Drive") because the menu
+  // overlaps the back button, and row labels are empty or generic "Back"
+  // because `DriveFilePickerTableViewController` only sets `titleView`.
+  XCUICoordinate* backButtonCenter =
+      [backButton coordinateWithNormalizedOffset:CGVectorMake(0.5, 0.5)];
+  XCUICoordinate* rootMenuItem = [backButtonCenter
+      coordinateWithOffset:CGVectorMake(0,
+                                        kSecondHistoryMenuRowVerticalOffset)];
+  [backButtonCenter pressForDuration:kBackButtonLongPressDuration
+                thenDragToCoordinate:rootMenuItem];
+
+  [ChromeEarlGrey
+      waitForUIElementToAppearWithMatcher:
+          grey_accessibilityID(kDriveFilePickerMyDriveItemIdentifier)];
+  // Wait for the popped subfolder transition and context-menu dismissal
+  // animation to finish before tapping "My Drive".
+  [ChromeEarlGrey
+      waitForUIElementToDisappearWithMatcher:grey_accessibilityID(
+                                                 @"kTestDriveFile1")];
+  [ChromeEarlGreyUI waitForAppToIdle];
+
+  // Confirm root's `_childBrowseCoordinator` was cleared so tapping "My Drive"
+  // opens it again instead of being silently ignored.
+  SetNextDriveListSingleItem(@"kTestDriveFileAfterJump", @"File After Jump",
+                             /*is_folder=*/NO, /*can_download=*/YES);
+  [[EarlGrey
+      selectElementWithMatcher:grey_accessibilityID(
+                                   kDriveFilePickerMyDriveItemIdentifier)]
+      performAction:grey_tap()];
+  [ChromeEarlGrey
+      waitForUIElementToAppearWithMatcher:grey_accessibilityID(
+                                              @"kTestDriveFileAfterJump")];
 }
 
 @end

@@ -59,7 +59,8 @@ const FakeSystemIdentity* kPrimaryIdentity = [FakeSystemIdentity fakeIdentity1];
     DriveFilePickerTableViewController* tableViewController =
         static_cast<DriveFilePickerTableViewController*>(popped);
     [tableViewController.delegate
-        viewControllerDidDisappear:tableViewController];
+        driveFilePickerTableViewControllerDidMoveFromParent:
+            tableViewController];
   }
   return popped;
 }
@@ -179,8 +180,8 @@ TEST_F(BrowseDriveFilePickerCoordinatorTest, StartCoordinator) {
 }
 
 // Tests that stopping the coordinator does not re-enter its delegate when UIKit
-// synchronously delivers `viewControllerDidDisappear:` during
-// `popViewControllerAnimated:`.
+// synchronously delivers `driveFilePickerTableViewControllerDidMoveFromParent:`
+// during `popViewControllerAnimated:`.
 TEST_F(BrowseDriveFilePickerCoordinatorTest,
        StopDoesNotReenterDelegateOnSynchronousPop) {
   id mock_delegate = OCMStrictProtocolMock(
