@@ -7,16 +7,16 @@
 #include <stdint.h>
 
 #include <array>
+#include <optional>
 #include <utility>
 
 #include "base/check.h"
-#include "base/check_op.h"
-#include "base/functional/bind.h"
+#include "base/containers/span.h"
 #include "base/logging.h"
 #include "components/private_ai/crypto/constants.h"
 #include "components/private_ai/crypto/handshake_message.h"
-#include "third_party/boringssl/src/include/openssl/ecdh.h"
-#include "third_party/boringssl/src/include/openssl/nid.h"
+#include "crypto/kex.h"
+#include "crypto/keypair.h"
 
 namespace private_ai {
 
@@ -31,15 +31,10 @@ HandshakeMessage SecureSessionImpl::GetHandshakeMessage() {
   prologue[0] = 0;
   noise_->MixHash(prologue);
 
-  ephemeral_key_.reset(EC_KEY_new_by_curve_name(NID_X9_62_prime256v1));
-  const EC_GROUP* group = EC_KEY_get0_group(ephemeral_key_.get());
-  CHECK(EC_KEY_generate_key(ephemeral_key_.get()));
+  ephemeral_key_ = crypto::keypair::PrivateKey::GenerateEcP256();
   std::array<uint8_t, kP256X962Length> ephemeral_public_key;
-  CHECK_EQ(ephemeral_public_key.size(),
-           EC_POINT_point2oct(
-               group, EC_KEY_get0_public_key(ephemeral_key_.get()),
-               POINT_CONVERSION_UNCOMPRESSED, ephemeral_public_key.data(),
-               ephemeral_public_key.size(), /*ctx=*/nullptr));
+  base::span(ephemeral_public_key)
+      .copy_from(ephemeral_key_->ToUncompressedX962Point());
   noise_->MixHash(ephemeral_public_key);
   noise_->MixKey(ephemeral_public_key);
 
@@ -55,21 +50,18 @@ bool SecureSessionImpl::ProcessHandshakeResponse(
     DLOG(ERROR) << "Handshake not initiated.";
     return false;
   }
+  CHECK(ephemeral_key_.has_value());
 
-  bssl::UniquePtr<EC_POINT> peer_point(
-      EC_POINT_new(EC_KEY_get0_group(ephemeral_key_.get())));
-  uint8_t shared_key_ee[32];
-  const EC_GROUP* group = EC_KEY_get0_group(ephemeral_key_.get());
-  if (!EC_POINT_oct2point(group, peer_point.get(),
-                          response.ephemeral_public_key.data(),
-                          response.ephemeral_public_key.size(),
-                          /*ctx=*/nullptr) ||
-      ECDH_compute_key(shared_key_ee, sizeof(shared_key_ee), peer_point.get(),
-                       ephemeral_key_.get(),
-                       /*kdf=*/nullptr) != sizeof(shared_key_ee)) {
+  std::optional<crypto::keypair::PublicKey> peer_key =
+      crypto::keypair::PublicKey::FromEcP256Point(
+          response.ephemeral_public_key);
+  if (!peer_key) {
     DLOG(ERROR) << "Peer's P-256 point not on curve.";
     return false;
   }
+
+  std::array<uint8_t, 32> shared_key_ee;
+  crypto::kex::EcdhP256(*peer_key, *ephemeral_key_, shared_key_ee);
 
   noise_->MixHash(response.ephemeral_public_key);
   noise_->MixKey(response.ephemeral_public_key);

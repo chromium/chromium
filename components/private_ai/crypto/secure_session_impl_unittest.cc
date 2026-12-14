@@ -7,8 +7,6 @@
 #include "components/private_ai/crypto/constants.h"
 #include "components/private_ai/crypto/test_server_secure_session.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/boringssl/src/include/openssl/ecdh.h"
-#include "third_party/boringssl/src/include/openssl/nid.h"
 
 namespace private_ai {
 

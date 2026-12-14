@@ -18,8 +18,6 @@
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/browser_test.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/boringssl/src/include/openssl/ecdh.h"
-#include "third_party/boringssl/src/include/openssl/nid.h"
 #include "third_party/oak/chromium/proto/session/session.pb.h"
 
 namespace private_ai {

@@ -9,12 +9,13 @@
 #include <optional>
 #include <vector>
 
+#include "base/containers/span.h"
 #include "components/private_ai/crypto/constants.h"
 #include "components/private_ai/crypto/crypter.h"
 #include "components/private_ai/crypto/noise.h"
 #include "components/private_ai/crypto/secure_session_impl.h"
-#include "third_party/boringssl/src/include/openssl/ecdh.h"
-#include "third_party/boringssl/src/include/openssl/nid.h"
+#include "crypto/kex.h"
+#include "crypto/keypair.h"
 
 namespace private_ai {
 
@@ -30,21 +31,14 @@ TestServerSecureSession::~TestServerSecureSession() = default;
 std::optional<HandshakeMessage> TestServerSecureSession::ProcessHandshake(
     const HandshakeMessage& client_handshake_request,
     const std::vector<uint8_t>& payload) {
-  bssl::UniquePtr<EC_KEY> server_e_key(
-      EC_KEY_new_by_curve_name(NID_X9_62_prime256v1));
-  const EC_GROUP* group = EC_KEY_get0_group(server_e_key.get());
-
-  bssl::UniquePtr<EC_POINT> client_e_point;
-  if (!ProcessClientRequest(client_handshake_request, group, &client_e_point)) {
+  std::optional<crypto::keypair::PublicKey> client_e_key =
+      ProcessClientRequest(client_handshake_request);
+  if (!client_e_key) {
     return std::nullopt;
   }
 
-  if (!EC_KEY_generate_key(server_e_key.get())) {
-    return std::nullopt;
-  }
-
-  return GenerateHandshakeResponse(server_e_key.get(), client_e_point.get(),
-                                   payload);
+  const auto server_e_key = crypto::keypair::PrivateKey::GenerateEcP256();
+  return GenerateHandshakeResponse(server_e_key, *client_e_key, payload);
 }
 
 std::optional<std::vector<uint8_t>> TestServerSecureSession::Decrypt(
@@ -63,52 +57,33 @@ std::optional<std::vector<uint8_t>> TestServerSecureSession::Encrypt(
   return crypter_->Encrypt(input);
 }
 
-bool TestServerSecureSession::ProcessClientRequest(
-    const HandshakeMessage& request,
-    const EC_GROUP* group,
-    bssl::UniquePtr<EC_POINT>* out_client_e_point) {
+std::optional<crypto::keypair::PublicKey>
+TestServerSecureSession::ProcessClientRequest(const HandshakeMessage& request) {
   noise_.MixHash(request.ephemeral_public_key);
   noise_.MixKey(request.ephemeral_public_key);
 
   auto decoded_msg = noise_.DecryptAndHash(request.ciphertext);
   if (!decoded_msg.has_value() || !decoded_msg->empty()) {
-    return false;
-  }
-
-  *out_client_e_point = bssl::UniquePtr<EC_POINT>(EC_POINT_new(group));
-  if (!EC_POINT_oct2point(group, out_client_e_point->get(),
-                          request.ephemeral_public_key.data(),
-                          request.ephemeral_public_key.size(), nullptr)) {
-    return false;
-  }
-  return true;
-}
-
-std::optional<HandshakeMessage>
-TestServerSecureSession::GenerateHandshakeResponse(
-    EC_KEY* server_e_key,
-    const EC_POINT* client_e_point,
-    const std::vector<uint8_t>& payload) {
-  const EC_GROUP* group = EC_KEY_get0_group(server_e_key);
-
-  std::array<uint8_t, kP256X962Length> server_ephemeral_public_key;
-  if (server_ephemeral_public_key.size() !=
-      EC_POINT_point2oct(group, EC_KEY_get0_public_key(server_e_key),
-                         POINT_CONVERSION_UNCOMPRESSED,
-                         server_ephemeral_public_key.data(),
-                         server_ephemeral_public_key.size(), nullptr)) {
     return std::nullopt;
   }
+
+  return crypto::keypair::PublicKey::FromEcP256Point(
+      request.ephemeral_public_key);
+}
+
+HandshakeMessage TestServerSecureSession::GenerateHandshakeResponse(
+    const crypto::keypair::PrivateKey& server_e_key,
+    const crypto::keypair::PublicKey& client_e_key,
+    const std::vector<uint8_t>& payload) {
+  std::array<uint8_t, kP256X962Length> server_ephemeral_public_key;
+  base::span(server_ephemeral_public_key)
+      .copy_from(server_e_key.ToUncompressedX962Point());
 
   noise_.MixHash(server_ephemeral_public_key);
   noise_.MixKey(server_ephemeral_public_key);
 
-  uint8_t shared_key_ee[32] = {0};
-  if (sizeof(shared_key_ee) !=
-      ECDH_compute_key(shared_key_ee, sizeof(shared_key_ee), client_e_point,
-                       server_e_key, nullptr)) {
-    return std::nullopt;
-  }
+  std::array<uint8_t, 32> shared_key_ee;
+  crypto::kex::EcdhP256(client_e_key, server_e_key, shared_key_ee);
   noise_.MixKey(shared_key_ee);
 
   std::vector<uint8_t> server_ciphertext = noise_.EncryptAndHash(payload);

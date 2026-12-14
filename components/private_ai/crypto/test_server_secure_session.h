@@ -12,8 +12,7 @@
 #include "components/private_ai/crypto/crypter.h"
 #include "components/private_ai/crypto/noise.h"
 #include "components/private_ai/crypto/secure_session_impl.h"
-#include "third_party/boringssl/src/include/openssl/ecdh.h"
-#include "third_party/boringssl/src/include/openssl/nid.h"
+#include "crypto/keypair.h"
 
 namespace private_ai {
 
@@ -40,17 +39,16 @@ class TestServerSecureSession {
 
  private:
   // Processes the client's handshake request and performs the initial part of
-  // the Noise handshake protocol. Returns the client's ephemeral public key
-  // point on success.
-  bool ProcessClientRequest(const HandshakeMessage& request,
-                            const EC_GROUP* group,
-                            bssl::UniquePtr<EC_POINT>* out_client_e_point);
+  // the Noise handshake protocol. Returns the client's ephemeral public key on
+  // success.
+  std::optional<crypto::keypair::PublicKey> ProcessClientRequest(
+      const HandshakeMessage& request);
 
   // Completes the handshake, generates the server's handshake response, and
   // establishes session keys.
-  std::optional<HandshakeMessage> GenerateHandshakeResponse(
-      EC_KEY* server_e_key,
-      const EC_POINT* client_e_point,
+  HandshakeMessage GenerateHandshakeResponse(
+      const crypto::keypair::PrivateKey& server_e_key,
+      const crypto::keypair::PublicKey& client_e_key,
       const std::vector<uint8_t>& payload);
 
   Noise noise_;

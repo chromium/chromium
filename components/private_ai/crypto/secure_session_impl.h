@@ -14,7 +14,7 @@
 #include "components/private_ai/crypto/crypter.h"
 #include "components/private_ai/crypto/handshake_message.h"
 #include "components/private_ai/crypto/noise.h"
-#include "third_party/boringssl/src/include/openssl/ec.h"
+#include "crypto/keypair.h"
 
 namespace private_ai {
 
@@ -37,7 +37,7 @@ class SecureSessionImpl {
 
  private:
   std::optional<Noise> noise_;
-  bssl::UniquePtr<EC_KEY> ephemeral_key_;
+  std::optional<crypto::keypair::PrivateKey> ephemeral_key_;
   std::unique_ptr<Crypter> crypter_;
 };
 

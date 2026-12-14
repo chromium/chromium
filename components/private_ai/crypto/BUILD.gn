@@ -32,8 +32,8 @@ source_set("test_support") {
   ]
   deps = [
     ":crypto",
+    "//base",
     "//crypto",
-    "//third_party/boringssl",
   ]
 }
 
