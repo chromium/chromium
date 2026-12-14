@@ -67,8 +67,8 @@ bool AutofillGenAiSettingsPolicyHandler::IsGeminiDisabled(
 void AutofillGenAiSettingsPolicyHandler::ApplyPolicySettings(
     const PolicyMap& policies,
     PrefValueMap* prefs) {
-  // AtMemory and Ambient Autofill. This runs even when `AutofillGenAiSettings`
-  // is unset, so that disabling the Gemini app always disables these features.
+  // Ambient Autofill. This runs even when `AutofillGenAiSettings` is unset, so
+  // that disabling the Gemini app always disables this feature.
   if (IsGeminiDisabled(policies)) {
     prefs->SetInteger(optimization_guide::prefs::kFindAndFillWithGeminiSettings,
                       kAutofillGenAiDisabled);

@@ -19,12 +19,6 @@ BASE_FEATURE_PARAM(int,
                    "state",
                    2);
 
-BASE_FEATURE(kMockPersonalContextResult, base::FEATURE_DISABLED_BY_DEFAULT);
-BASE_FEATURE_PARAM(int,
-                   kMockPersonalContextResultTypeParam,
-                   &kMockPersonalContextResult,
-                   2);
-
 // When enabled, all ambient autofill eligibility checks will be overridden and
 // return true. Used for development purposes.
 BASE_FEATURE(kAutofillAmbientAutofillSkipEligibilityChecks,

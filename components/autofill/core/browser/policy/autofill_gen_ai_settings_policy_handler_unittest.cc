@@ -50,7 +50,7 @@ class AutofillGenAiSettingsPolicyHandlerTest : public testing::Test {
     handler_->ApplyPolicySettings(policies_, &prefs_);
   }
 
-  // Pref gating AtMemory and Ambient Autofill.
+  // Pref gating Ambient Autofill.
   std::optional<int> GetFindAndFillPrefValue() const {
     return GetPrefValue(
         optimization_guide::prefs::kFindAndFillWithGeminiSettings);
@@ -90,7 +90,7 @@ TEST_F(AutofillGenAiSettingsPolicyHandlerTest, InvalidPolicyValue) {
 // Tests that when GeminiSettings is set to 1 (Disabled) and
 // AutofillGenAiSettings = 0 (Allowed), CheckPolicySettings succeeds without
 // emitting a dependency error (since "Smarter form understanding" can still be
-// enabled) and ApplyPolicySettings sets the AtMemory/Ambient pref to 2
+// enabled) and ApplyPolicySettings sets the Ambient Autofill pref to 2
 // (Disabled) while keeping "Smarter form understanding" at 0 (Allowed).
 TEST_F(AutofillGenAiSettingsPolicyHandlerTest,
        GeminiDisabled_ForcesFindAndFillDisabled_ButNotFormsAi) {
@@ -103,10 +103,10 @@ TEST_F(AutofillGenAiSettingsPolicyHandlerTest,
   EXPECT_EQ(GetFormsAiPrefValue(), 0);
 }
 
-// Tests that disabling the Gemini app disables AtMemory and Ambient Autofill
-// even when AutofillGenAiSettings is unset, and that the "Smarter form
-// understanding" pref is left untouched so that the legacy
-// AutofillPredictionSettings policy and GenAiDefaultSettings still apply.
+// Tests that disabling the Gemini app disables Ambient Autofill even when
+// AutofillGenAiSettings is unset, and that the "Smarter form understanding"
+// pref is left untouched so that the legacy AutofillPredictionSettings policy
+// and GenAiDefaultSettings still apply.
 TEST_F(AutofillGenAiSettingsPolicyHandlerTest,
        PolicyUnset_GeminiDisabled_ForcesFindAndFillDisabledOnly) {
   SetPolicyValue(key::kGeminiSettings, 1);

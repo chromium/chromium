@@ -28,7 +28,7 @@
     ],
     "policy_pref_mapping_tests": [
       {
-        "note": "The AtMemory and Ambient Autofill pref is forced to disabled (2) when GeminiSettings is set to disabled (1). Smarter form understanding does not depend on the Gemini app, so its pref keeps the policy value.",
+        "note": "The Ambient Autofill pref is forced to disabled (2) when GeminiSettings is set to disabled (1). Smarter form understanding does not depend on the Gemini app, so its pref keeps the policy value.",
         "policies": {
           "GeminiSettings": 1,
           "AutofillGenAiSettings": 0
@@ -101,7 +101,7 @@
         }
       },
       {
-        "note": "When GenAiDefaultSettings is disabled (2), GeminiSettings is disabled too, so an explicit AutofillGenAiSettings (0) is forced to disabled (2) for AtMemory and Ambient Autofill only.",
+        "note": "When GenAiDefaultSettings is disabled (2), GeminiSettings is disabled too, so an explicit AutofillGenAiSettings (0) is forced to disabled (2) for Ambient Autofill only.",
         "policies": {
           "GenAiDefaultSettings": 2,
           "AutofillGenAiSettings": 0

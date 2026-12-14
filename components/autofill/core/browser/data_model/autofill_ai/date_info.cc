@@ -15,7 +15,6 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
 #include "components/autofill/core/browser/data_model/data_model_util.h"
-#include "components/personal_context/proto/features/common_data.pb.h"
 
 namespace autofill {
 
@@ -66,14 +65,6 @@ std::u16string DateInfo::GetIcuDate(
           .with_time_zone(base::i18n::TimeZone::GMT())
           .Get();
   return formatter.Format(time, options);
-}
-
-personal_context::proto::Date DateInfo::GetDateProto() const {
-  personal_context::proto::Date proto_date;
-  proto_date.set_year(date_.year);
-  proto_date.set_month(date_.month);
-  proto_date.set_day(date_.day);
-  return proto_date;
 }
 
 }  // namespace autofill

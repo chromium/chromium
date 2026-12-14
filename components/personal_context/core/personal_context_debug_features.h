@@ -20,12 +20,6 @@ inline constexpr char kContextMemoryServiceBaseUrlSwitch[] =
 BASE_DECLARE_FEATURE(kPersonalContextForceEnablementState);
 BASE_DECLARE_FEATURE_PARAM(int, kPersonalContextForceEnablementStateParam);
 
-// When enabled, `AtMemoryQueryService` will always return local suggestions
-// for the configured `MemoryDataType` (obtained via `AutofillDataProvider`)
-// regardless of the query.
-BASE_DECLARE_FEATURE(kMockPersonalContextResult);
-BASE_DECLARE_FEATURE_PARAM(int, kMockPersonalContextResultTypeParam);
-
 BASE_DECLARE_FEATURE(kAutofillAmbientAutofillSkipEligibilityChecks);
 
 }  // namespace personal_context::features::debug

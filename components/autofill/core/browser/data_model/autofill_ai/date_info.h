@@ -14,10 +14,6 @@ namespace base::i18n {
 class LanguageTag;
 }  // namespace base::i18n
 
-namespace personal_context::proto {
-class Date;
-}  // namespace personal_context::proto
-
 namespace autofill {
 
 // Stores a year, month, day tuple.
@@ -46,9 +42,6 @@ class DateInfo {
   // Returns an empty string if the date is partially set (e.g. day is not set)
   // or invalid.
   std::u16string GetIcuDate(const base::i18n::LanguageTag& locale) const;
-
-  // Returns the date in a `personal_context::proto::Date` representation.
-  personal_context::proto::Date GetDateProto() const;
 
   friend bool operator==(const DateInfo&, const DateInfo&) = default;
 

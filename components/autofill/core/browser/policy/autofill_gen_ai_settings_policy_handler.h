@@ -19,8 +19,7 @@ class SimplePolicyHandler;
 
 // Policy handler for `AutofillGenAiSettings`, the umbrella policy for the
 // generative AI features in Autofill. It controls two prefs:
-// - `kFindAndFillWithGeminiSettings`, which gates AtMemory and Ambient
-//   Autofill, and
+// - `kFindAndFillWithGeminiSettings`, which gates Ambient Autofill, and
 // - `kAutofillPredictionImprovementsEnterprisePolicyAllowed`, which gates
 //   "Smarter form understanding".
 //
@@ -28,8 +27,8 @@ class SimplePolicyHandler;
 // - If the Gemini app is disabled (either via `GeminiSettings` or via
 //   `GenAiDefaultSettings` when `GeminiSettings` is unset), then
 //   `kFindAndFillWithGeminiSettings` is forced to disabled. This dependency
-//   exists because AtMemory and Ambient Autofill surface through the Gemini
-//   app. "Smarter form understanding" does not, so
+//   exists because Ambient Autofill surfaces through the Gemini app. "Smarter
+//   form understanding" does not, so
 //   `kAutofillPredictionImprovementsEnterprisePolicyAllowed` is unaffected by
 //   `GeminiSettings` (and no policy error is emitted on
 //   `AutofillGenAiSettings`).
