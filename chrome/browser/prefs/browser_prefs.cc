@@ -1944,6 +1944,24 @@ void RegisterProfilePrefsForMigration(
   // Deprecated 12/2026.
   registry->RegisterListPref(kWebAppsPreviouslyAppSupportedLinks);
 #endif  // BUILDFLAG(IS_CHROMEOS)
+
+#if BUILDFLAG(IS_CHROMEOS)
+  // Deprecated 12/2026.
+  registry->RegisterListPref(prefs::kAccountPreviewDataLastFetchAccounts);
+  registry->RegisterTimePref(prefs::kAccountPreviewDataLastUpdatePref,
+                             base::Time());
+  registry->RegisterDictionaryPref(prefs::kAccountPreviewPreference);
+  registry->RegisterDictionaryPref(prefs::kAccountPreviewSwitchingPreference);
+  registry->RegisterIntegerPref(prefs::kAccountPreviewNonPeriodicFetchCountPref,
+                                0);
+  registry->RegisterTimePref(prefs::kAccountPreviewDataLast429TimePref,
+                             base::Time());
+  registry->RegisterTimePref(
+      prefs::kAccountPreviewSelectionHeuristicScoresLastRecordedPref,
+      base::Time());
+  registry->RegisterTimePref(
+      prefs::kAccountPreviewSwitchingHeuristicLastRecordedPref, base::Time());
+#endif  // BUILDFLAG(IS_CHROMEOS)
 }
 
 }  // namespace
@@ -3547,6 +3565,20 @@ void MigrateObsoleteProfilePrefs(PrefService* profile_prefs,
 #if BUILDFLAG(IS_CHROMEOS)
   // Added 12/2026.
   profile_prefs->ClearPref(kWebAppsPreviouslyAppSupportedLinks);
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
+#if BUILDFLAG(IS_CHROMEOS)
+  // Added 12/2026.
+  profile_prefs->ClearPref(prefs::kAccountPreviewDataLastFetchAccounts);
+  profile_prefs->ClearPref(prefs::kAccountPreviewDataLastUpdatePref);
+  profile_prefs->ClearPref(prefs::kAccountPreviewPreference);
+  profile_prefs->ClearPref(prefs::kAccountPreviewSwitchingPreference);
+  profile_prefs->ClearPref(prefs::kAccountPreviewNonPeriodicFetchCountPref);
+  profile_prefs->ClearPref(prefs::kAccountPreviewDataLast429TimePref);
+  profile_prefs->ClearPref(
+      prefs::kAccountPreviewSelectionHeuristicScoresLastRecordedPref);
+  profile_prefs->ClearPref(
+      prefs::kAccountPreviewSwitchingHeuristicLastRecordedPref);
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
   // Please don't delete the following line. It is used by PRESUBMIT.py.

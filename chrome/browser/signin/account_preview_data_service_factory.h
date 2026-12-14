@@ -20,7 +20,8 @@ class AccountPreviewDataServiceFactory : public ProfileKeyedServiceFactory {
  public:
   // Returns the AccountPreviewDataService instance associated with this
   // profile (creating one if it does not exist). Returns null if `profile`
-  // is not regular user profile.
+  // is not a regular user profile, or on ChromeOS where the service is
+  // disabled.
   static signin::AccountPreviewDataService* GetForProfile(Profile* profile);
 
   // Returns an instance of the factory singleton.

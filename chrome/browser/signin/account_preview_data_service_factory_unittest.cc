@@ -6,6 +6,7 @@
 
 #include "base/functional/bind.h"
 #include "base/test/with_feature_override.h"
+#include "build/build_config.h"
 #include "chrome/browser/prefs/browser_prefs.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/signin/public/base/signin_pref_names.h"
@@ -39,12 +40,16 @@ TEST_P(AccountPreviewDataServiceFactoryTest, GetForProfile) {
           &AccountPreviewDataServiceFactoryTest::BuildServiceInstance));
   std::unique_ptr<TestingProfile> profile = builder.Build();
 
+#if BUILDFLAG(IS_CHROMEOS)
+  EXPECT_FALSE(AccountPreviewDataServiceFactory::GetForProfile(profile.get()));
+#else
   if (IsParamFeatureEnabled()) {
     EXPECT_TRUE(AccountPreviewDataServiceFactory::GetForProfile(profile.get()));
   } else {
     EXPECT_FALSE(
         AccountPreviewDataServiceFactory::GetForProfile(profile.get()));
   }
+#endif
 }
 
 TEST_P(AccountPreviewDataServiceFactoryTest, NullWhileTestingByDefault) {

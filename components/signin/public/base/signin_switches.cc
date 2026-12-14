@@ -301,6 +301,8 @@ BASE_FEATURE(kEnableAccountPreviewEntityPreviews,
 // Controls whether storing and exposing the preferred account when offering
 // signed-out users to sign in is enabled. This flag has no effect if
 // `kEnableAccountPreviewData` is not enabled.
+// ChromeOS does not create `AccountPreviewDataService`, so this flag has no
+// effect there and needs no ChromeOS guard when removed.
 BASE_FEATURE(kEnableAccountPreviewPreferredAccount,
 #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || \
     BUILDFLAG(IS_LINUX)

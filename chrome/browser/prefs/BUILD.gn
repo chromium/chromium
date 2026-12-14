@@ -638,6 +638,7 @@ source_set("unit_tests") {
       "//ash/constants",
       "//chromeos/ash/components/dbus",
       "//chromeos/ash/components/install_attributes:test_support",
+      "//components/signin/public/base:signin_switches",
     ]
   }
 

@@ -26,11 +26,15 @@
 #endif
 
 #if BUILDFLAG(IS_CHROMEOS)
+#include <utility>
+
 #include "ash/constants/ash_features.h"
 #include "ash/constants/ash_pref_names.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
 #include "base/values.h"
 #include "components/prefs/testing_pref_service.h"
+#include "components/signin/public/base/signin_pref_names.h"
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 namespace {
@@ -227,3 +231,49 @@ TEST_F(BrowserPrefsTest, ClearObsoleteContextualSearchCueUcbPrefs) {
     EXPECT_FALSE(prefs_.HasPrefPath(pref)) << pref;
   }
 }
+
+#if BUILDFLAG(IS_CHROMEOS)
+TEST_F(BrowserPrefsTest, ClearObsoleteAccountPreviewPrefs) {
+  base::ScopedTempDir profile_dir;
+  ASSERT_TRUE(profile_dir.CreateUniqueTempDir());
+
+  const base::Time now = base::Time::Now();
+  base::ListValue accounts;
+  accounts.Append("gaia_id");
+  prefs_.SetList(prefs::kAccountPreviewDataLastFetchAccounts,
+                 std::move(accounts));
+  prefs_.SetTime(prefs::kAccountPreviewDataLastUpdatePref, now);
+  base::DictValue preferred;
+  preferred.Set("gaia_id", "gaia_id");
+  prefs_.SetDict(prefs::kAccountPreviewPreference, std::move(preferred));
+  base::DictValue switching;
+  switching.Set("gaia_id", "gaia_id");
+  prefs_.SetDict(prefs::kAccountPreviewSwitchingPreference,
+                 std::move(switching));
+  prefs_.SetInteger(prefs::kAccountPreviewNonPeriodicFetchCountPref, 3);
+  prefs_.SetTime(prefs::kAccountPreviewDataLast429TimePref, now);
+  prefs_.SetTime(prefs::kAccountPreviewSelectionHeuristicScoresLastRecordedPref,
+                 now);
+  prefs_.SetTime(prefs::kAccountPreviewSwitchingHeuristicLastRecordedPref, now);
+
+  const char* const kObsoletePrefs[] = {
+      prefs::kAccountPreviewDataLastFetchAccounts,
+      prefs::kAccountPreviewDataLastUpdatePref,
+      prefs::kAccountPreviewPreference,
+      prefs::kAccountPreviewSwitchingPreference,
+      prefs::kAccountPreviewNonPeriodicFetchCountPref,
+      prefs::kAccountPreviewDataLast429TimePref,
+      prefs::kAccountPreviewSelectionHeuristicScoresLastRecordedPref,
+      prefs::kAccountPreviewSwitchingHeuristicLastRecordedPref,
+  };
+  for (const char* pref : kObsoletePrefs) {
+    ASSERT_TRUE(prefs_.HasPrefPath(pref)) << pref;
+  }
+
+  MigrateObsoleteProfilePrefs(&prefs_, profile_dir.GetPath());
+
+  for (const char* pref : kObsoletePrefs) {
+    EXPECT_FALSE(prefs_.HasPrefPath(pref)) << pref;
+  }
+}
+#endif  // BUILDFLAG(IS_CHROMEOS)

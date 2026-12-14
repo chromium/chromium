@@ -13046,32 +13046,34 @@ const FeatureEntry kFeatureEntries[] = {
 
     {"enable-account-preview-data",
      flag_descriptions::kEnableAccountPreviewDataName,
-     flag_descriptions::kEnableAccountPreviewDataDescription, kOsAll,
+     flag_descriptions::kEnableAccountPreviewDataDescription,
+     kOsMac | kOsWin | kOsLinux | kOsAndroid,
      FEATURE_VALUE_TYPE(switches::kEnableAccountPreviewData)},
 
     {"enable-account-preview-entity-previews",
      flag_descriptions::kEnableAccountPreviewEntityPreviewsName,
-     flag_descriptions::kEnableAccountPreviewEntityPreviewsDescription, kOsAll,
+     flag_descriptions::kEnableAccountPreviewEntityPreviewsDescription,
+     kOsMac | kOsWin | kOsLinux | kOsAndroid,
      FEATURE_VALUE_TYPE(switches::kEnableAccountPreviewEntityPreviews)},
 
     {"enable-account-preview-preferred-account",
      flag_descriptions::kEnableAccountPreviewPreferredAccountName,
      flag_descriptions::kEnableAccountPreviewPreferredAccountDescription,
-     kOsAll,
+     kOsMac | kOsWin | kOsLinux | kOsAndroid,
      FEATURE_VALUE_TYPE(switches::kEnableAccountPreviewPreferredAccount)},
 
     {"enable-account-preview-preferred-account-followup",
      flag_descriptions::kEnableAccountPreviewPreferredAccountFollowupName,
      flag_descriptions::
          kEnableAccountPreviewPreferredAccountFollowupDescription,
-     kOsAll,
+     kOsMac | kOsWin | kOsLinux | kOsAndroid,
      FEATURE_VALUE_TYPE(
          switches::kEnableAccountPreviewPreferredAccountFollowup)},
 
     {"enable-account-preview-switching-account",
      flag_descriptions::kEnableAccountPreviewSwitchingAccountName,
      flag_descriptions::kEnableAccountPreviewSwitchingAccountDescription,
-     kOsAll,
+     kOsMac | kOsWin | kOsLinux | kOsAndroid,
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
      FEATURE_WITH_PARAMS_VALUE_TYPE(
          switches::kEnableAccountPreviewSwitchingAccount,

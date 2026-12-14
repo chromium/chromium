@@ -17,10 +17,14 @@
 #include "chrome/browser/ui/webui/bookmarks/bookmarks_message_handler.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_model_observer.h"
-#include "components/prefs/pref_change_registrar.h"
+#include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/sync/service/sync_service.h"
 #include "components/sync/service/sync_service_observer.h"
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+#include "components/prefs/pref_change_registrar.h"
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 // Desktop (non-Android) WebUI message handler for `chrome://bookmarks`, adding
 // promo delegates, per-item account storage upload, and desktop window opening.
@@ -126,7 +130,9 @@ class BookmarksMessageHandlerDesktop : public BookmarksMessageHandler,
   std::vector<std::unique_ptr<BookmarkPromoDelegate>> promo_delegates_;
   raw_ptr<BookmarkPromoDelegate> active_promo_delegate_ = nullptr;
 
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
   PrefChangeRegistrar promo_pref_change_registrar_;
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
   base::ScopedObservation<syncer::SyncService, syncer::SyncServiceObserver>
       sync_service_observation_{this};
   base::ScopedObservation<signin::IdentityManager,
