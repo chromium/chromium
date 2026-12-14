@@ -6,9 +6,10 @@ import 'chrome://settings/lazy_load.js';
 import 'chrome://settings/settings.js';
 
 import {webUIListenerCallback} from 'chrome://resources/js/cr.js';
-import type {SettingsOnDeviceAiPageElement, SettingsOnDeviceAiPageEntryElement} from 'chrome://settings/lazy_load.js';
+import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
+import type {OnDeviceAiCapability, SettingsOnDeviceAiPageElement, SettingsOnDeviceAiPageEntryElement} from 'chrome://settings/lazy_load.js';
 import {OnDeviceAiBrowserProxyImpl, OnDeviceModelCategory, OnDeviceModelStatus} from 'chrome://settings/lazy_load.js';
-import {loadTimeData, OpenWindowProxyImpl, PrefsBrowserProxy, PrefService, resetRouterForTesting} from 'chrome://settings/settings.js';
+import {loadTimeData, OpenWindowProxyImpl, PrefsBrowserProxy, PrefService, resetRouterForTesting, Router} from 'chrome://settings/settings.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertNull, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {TestOpenWindowProxy} from 'chrome://webui-test/test_open_window_proxy.js';
 import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
@@ -596,4 +597,103 @@ suite('OnDeviceAiPage', function() {
     assertEquals(0, getModelEntries().length);
     assertTrue(isVisible(page.shadowRoot.querySelector('#noSearchResults')));
   });
+
+  test(
+      'refreshes models when on-device AI enabled state changes',
+      async function() {
+        testBrowserProxy.reset();
+        testBrowserProxy.setGetOnDeviceAiCapabilitiesResponse(
+            [createGemmaCapability(), createAsrCapability()]);
+        await createPage();
+
+        // Baseline: both models are shown and empty state is absent.
+        assertEquals(2, getModelEntries().length);
+        assertNull(page.shadowRoot.querySelector('#noModels'));
+
+        // Turning on-device AI off fires 'on-device-ai-enabled-changed' and
+        // uninstalls models in the backend.
+        testBrowserProxy.resetResolver('getOnDeviceAiCapabilities');
+        testBrowserProxy.setGetOnDeviceAiCapabilitiesResponse([]);
+        webUIListenerCallback('on-device-ai-enabled-changed', {
+          enabled: false,
+          allowedByPolicy: true,
+        });
+        await testBrowserProxy.whenCalled('getOnDeviceAiCapabilities');
+        await microtasksFinished();
+
+        assertFalse(page.$.onDeviceAiToggle.checked);
+        assertEquals(0, getModelEntries().length);
+        assertTrue(isVisible(page.shadowRoot.querySelector('#noModels')));
+      });
+
+  test('refreshes models when navigating back to route', async function() {
+    const routes = Router.getInstance().getRoutes();
+    Router.getInstance().navigateTo(routes.ON_DEVICE_AI);
+    testBrowserProxy.reset();
+    testBrowserProxy.setGetOnDeviceAiCapabilitiesResponse(
+        [createGemmaCapability()]);
+    await createPage();
+
+    // Baseline: only the initial model is shown.
+    assertEquals(1, getModelEntries().length);
+
+    // Leave the subpage, update backend models, and return to ON_DEVICE_AI.
+    Router.getInstance().navigateTo(routes.AI);
+    testBrowserProxy.resetResolver('getOnDeviceAiCapabilities');
+    testBrowserProxy.setGetOnDeviceAiCapabilitiesResponse(
+        [createGemmaCapability(), createAsrCapability()]);
+    Router.getInstance().navigateTo(routes.ON_DEVICE_AI);
+    await testBrowserProxy.whenCalled('getOnDeviceAiCapabilities');
+    await microtasksFinished();
+
+    const entries = getModelEntries();
+    assertEquals(2, entries.length);
+    assertDeepEquals(createGemmaCapability(), entries[0]!.capability);
+    assertDeepEquals(createAsrCapability(), entries[1]!.capability);
+  });
+
+  test(
+      'ignores stale delete response when a newer refresh completes',
+      async function() {
+        testBrowserProxy.reset();
+        testBrowserProxy.setGetOnDeviceAiCapabilitiesResponse(
+            [createGemmaCapability(), createAsrCapability()]);
+        await createPage();
+        assertEquals(2, getModelEntries().length);
+
+        const deleteResolver = new PromiseResolver<OnDeviceAiCapability[]>();
+        testBrowserProxy.deleteOnDeviceAiCapability = (id: number) => {
+          testBrowserProxy.methodCalled('deleteOnDeviceAiCapability', id);
+          return deleteResolver.promise;
+        };
+
+        clickDeleteButton(0);
+        assertEquals(
+            createGemmaCapability().id,
+            await testBrowserProxy.whenCalled('deleteOnDeviceAiCapability'));
+
+        // While the deletion is in-flight, turning on-device AI off triggers a
+        // newer refresh that resolves with no installed models.
+        testBrowserProxy.resetResolver('getOnDeviceAiCapabilities');
+        testBrowserProxy.setGetOnDeviceAiCapabilitiesResponse([]);
+        webUIListenerCallback('on-device-ai-enabled-changed', {
+          enabled: false,
+          allowedByPolicy: true,
+        });
+        await testBrowserProxy.whenCalled('getOnDeviceAiCapabilities');
+        await microtasksFinished();
+        assertEquals(0, getModelEntries().length);
+        assertTrue(isVisible(page.shadowRoot.querySelector('#noModels')));
+
+        // When the older deletion resolves later with a stale list, it must not
+        // overwrite the newer empty state.
+        deleteResolver.resolve([
+          createGemmaCapability({status: OnDeviceModelStatus.DOWNLOADABLE}),
+          createAsrCapability(),
+        ]);
+        await microtasksFinished();
+
+        assertEquals(0, getModelEntries().length);
+        assertTrue(isVisible(page.shadowRoot.querySelector('#noModels')));
+      });
 });

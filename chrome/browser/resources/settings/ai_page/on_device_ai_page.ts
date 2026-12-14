@@ -26,6 +26,8 @@ import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import type {SettingsToggleButtonElement} from '../controls/settings_toggle_button.js';
 import {loadTimeData} from '../i18n_setup.js';
+import type {Route} from '../router.js';
+import {Router} from '../router.js';
 import {SettingsViewMixinLit} from '../settings_page/settings_view_mixin_lit.js';
 
 import type {OnDeviceAiBrowserProxy, OnDeviceAiCapability, OnDeviceAiEnabled} from './on_device_ai_browser_proxy.js';
@@ -80,24 +82,29 @@ export class SettingsOnDeviceAiPageElement extends
   protected accessor showTurnOffDialog_: boolean = false;
   protected accessor toastLabel_: string = '';
 
+  private capabilitiesRequestId_: number = 0;
   private onDeviceAiBrowserProxy_: OnDeviceAiBrowserProxy =
       OnDeviceAiBrowserProxyImpl.getInstance();
 
   override connectedCallback() {
     super.connectedCallback();
 
-    const setOnDeviceAiPref = (onDeviceAiEnabled: OnDeviceAiEnabled) =>
-        this.setOnDeviceAiPref_(onDeviceAiEnabled);
-    this.addWebUiListener('on-device-ai-enabled-changed', setOnDeviceAiPref);
+    this.addWebUiListener(
+        'on-device-ai-enabled-changed',
+        (onDeviceAiEnabled: OnDeviceAiEnabled) => {
+          this.setOnDeviceAiPref_(onDeviceAiEnabled);
+          this.refreshCapabilities_();
+        });
     Promise
         .all([
           this.onDeviceAiBrowserProxy_.getOnDeviceAiEnabled(),
           PrefService.getInstance().whenInitialized(),
         ])
-        .then(([onDeviceAiEnabled]) => setOnDeviceAiPref(onDeviceAiEnabled));
+        .then(
+            ([onDeviceAiEnabled]) =>
+                this.setOnDeviceAiPref_(onDeviceAiEnabled));
 
-    this.onDeviceAiBrowserProxy_.getOnDeviceAiCapabilities().then(
-        capabilities => this.updateCapabilities_(capabilities));
+    this.refreshCapabilities_();
   }
 
   override willUpdate(changedProperties: PropertyValues<this>) {
@@ -109,6 +116,16 @@ export class SettingsOnDeviceAiPageElement extends
     if (changedPrivateProperties.has('capabilities_') ||
         changedPrivateProperties.has('searchTerm_')) {
       this.matchingCapabilities_ = this.computeMatchingCapabilities_();
+    }
+  }
+
+  // SettingsViewMixinLit implementation.
+  override currentRouteChanged(newRoute: Route, oldRoute?: Route) {
+    super.currentRouteChanged(newRoute, oldRoute);
+
+    if (oldRoute !== undefined &&
+        newRoute === Router.getInstance().getRoutes().ON_DEVICE_AI) {
+      this.refreshCapabilities_();
     }
   }
 
@@ -177,10 +194,16 @@ export class SettingsOnDeviceAiPageElement extends
     const capability = this.matchingCapabilities_[deletedIndex];
     assert(capability);
     const deletedEntry = e.currentTarget as HTMLElement;
+    // Track this request so earlier refreshes cannot overwrite the
+    // post-deletion list, and a stale deletion response cannot overwrite a
+    // newer refresh or deletion.
+    const requestId = ++this.capabilitiesRequestId_;
     const capabilities =
         await this.onDeviceAiBrowserProxy_.deleteOnDeviceAiCapability(e.detail);
     const shouldRestoreFocus = this.shadowRoot.activeElement === deletedEntry;
-    this.updateCapabilities_(capabilities);
+    if (requestId === this.capabilitiesRequestId_) {
+      this.updateCapabilities_(capabilities);
+    }
     this.toastLabel_ =
         this.i18n('onDeviceAiModelRemovedToastLabel', capability.categoryTitle);
     this.$.toast.show();
@@ -197,6 +220,16 @@ export class SettingsOnDeviceAiPageElement extends
         focusWithoutInk(nextEntry);
       }
     }
+  }
+
+  private refreshCapabilities_() {
+    const requestId = ++this.capabilitiesRequestId_;
+    this.onDeviceAiBrowserProxy_.getOnDeviceAiCapabilities().then(
+        capabilities => {
+          if (requestId === this.capabilitiesRequestId_) {
+            this.updateCapabilities_(capabilities);
+          }
+        });
   }
 
   private updateCapabilities_(capabilities: OnDeviceAiCapability[]) {
