@@ -63,6 +63,7 @@ class OmniboxPopupAimPresenter
       std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>> contents) override;
   WebUIContentCreationStrategy GetDeferredWebUIContentCreationStrategy()
       const override;
+  bool ShouldDeferPrewarmUntilFirstTabPaint() const override;
 
  private:
   // views::WidgetObserver:
