@@ -4,9 +4,13 @@
 
 #include "third_party/blink/renderer/modules/compute_pressure/pressure_observer_test_utils.h"
 
+#include <utility>
+
+#include "base/check.h"
 #include "base/run_loop.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "services/device/public/mojom/pressure_update.mojom-blink.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/compute_pressure/web_pressure_update.mojom-blink.h"
 #include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_dom_exception.h"
@@ -17,7 +21,9 @@
 namespace blink {
 
 FakePressureService::FakePressureService() = default;
-FakePressureService::~FakePressureService() = default;
+FakePressureService::~FakePressureService() {
+  Reset();
+}
 
 void FakePressureService::BindRequest(mojo::ScopedMessagePipeHandle handle) {
   mojo::PendingReceiver<mojom::blink::WebPressureManager> receiver(
@@ -28,6 +34,11 @@ void FakePressureService::BindRequest(mojo::ScopedMessagePipeHandle handle) {
       BindOnce(&FakePressureService::OnConnectionError, Unretained(this)));
 }
 
+void FakePressureService::SendUpdate(
+    mojom::blink::WebPressureUpdatePtr update) {
+  client_remote_->OnPressureUpdated(std::move(update));
+}
+
 void FakePressureService::AddClient(
     device::mojom::blink::PressureSource source,
     mojo::PendingAssociatedRemote<mojom::blink::WebPressureClient> client,
@@ -36,18 +47,42 @@ void FakePressureService::AddClient(
   client_remote_.reset();
   client_remote_.Bind(std::move(client));
 
+  if (should_defer_add_client_) {
+    pending_add_client_callbacks_.push_back(std::move(callback));
+    return;
+  }
+
   std::move(callback).Run(
       device::mojom::blink::PressureManagerAddClientResult::kOk);
 }
 
-void FakePressureService::SendUpdate(
-    mojom::blink::WebPressureUpdatePtr update) {
-  client_remote_->OnPressureUpdated(std::move(update));
+void FakePressureService::SetShouldDeferAddClient(bool should_defer) {
+  should_defer_add_client_ = should_defer;
+}
+
+void FakePressureService::RespondToNextAddClient(
+    device::mojom::blink::PressureManagerAddClientResult result) {
+  ASSERT_FALSE(pending_add_client_callbacks_.empty());
+  AddClientCallback callback = pending_add_client_callbacks_.TakeFirst();
+  std::move(callback).Run(result);
+}
+
+bool FakePressureService::HasPendingAddClientCallbacks() const {
+  return !pending_add_client_callbacks_.empty();
+}
+
+wtf_size_t FakePressureService::PendingAddClientCallbackCount() const {
+  return pending_add_client_callbacks_.size();
+}
+
+void FakePressureService::Reset() {
+  manager_receiver_.reset();
+  client_remote_.reset();
+  pending_add_client_callbacks_.clear();
 }
 
 void FakePressureService::OnConnectionError() {
-  manager_receiver_.reset();
-  client_remote_.reset();
+  Reset();
 }
 
 ComputePressureTestingContext::ComputePressureTestingContext(

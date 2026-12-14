@@ -19,8 +19,10 @@
 #include "third_party/blink/renderer/platform/bindings/exception_code.h"
 #include "third_party/blink/renderer/platform/bindings/script_wrappable.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_set.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/scheduler/public/post_cancellable_task.h"
+#include "third_party/blink/renderer/platform/wtf/forward.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "third_party/blink/renderer/platform/wtf/wtf_size_t.h"
 
@@ -73,8 +75,25 @@ class MODULES_EXPORT PressureObserver final : public ScriptWrappable {
 
   // Called by PressureObserverManager.
   void OnBindingSucceeded(V8PressureSource::Enum);
-  void OnBindingFailed(V8PressureSource::Enum, DOMExceptionCode);
-  void OnConnectionError();
+
+  // Appends pending resolvers for `source` into `out_resolvers` (preserving
+  // any existing elements in `out_resolvers`) and clears them from this
+  // observer.
+  void TakePendingResolvers(
+      V8PressureSource::Enum source,
+      HeapVector<Member<ScriptPromiseResolver<IDLUndefined>>>& out_resolvers);
+
+  // Settling a promise can synchronously run script (for example via debugger
+  // Error.prepareStackTrace) that mutates PressureObserver, detaches the frame,
+  // or terminates execution before remaining resolvers are processed. Callers
+  // must pass a stack-local snapshot of `resolvers` that remains valid even if
+  // script modifies the state of the PressureObserver.
+  static void ResolveResolvers(
+      const HeapVector<Member<ScriptPromiseResolver<IDLUndefined>>>& resolvers);
+  static void RejectResolvers(
+      const HeapVector<Member<ScriptPromiseResolver<IDLUndefined>>>& resolvers,
+      DOMExceptionCode exception_code,
+      const StringView& message);
 
   ChangeRateMonitor& change_rate_monitor_for_testing() {
     return change_rate_monitor_;
@@ -97,12 +116,6 @@ class MODULES_EXPORT PressureObserver final : public ScriptWrappable {
   void QueuePressureRecord(ExecutionContext*,
                            V8PressureSource::Enum,
                            PressureRecord*);
-
-  // Resolve/reject pending resolvers.
-  void ResolvePendingResolvers(V8PressureSource::Enum);
-  void RejectPendingResolvers(V8PressureSource::Enum,
-                              DOMExceptionCode,
-                              const String&);
 
   // Scheduled method to invoke callback.
   void ReportToCallback(ExecutionContext*);

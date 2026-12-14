@@ -13,6 +13,8 @@
 #include "third_party/blink/public/mojom/compute_pressure/web_pressure_update.mojom-blink.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
+#include "third_party/blink/renderer/platform/wtf/deque.h"
+#include "third_party/blink/renderer/platform/wtf/wtf_size_t.h"
 
 namespace blink {
 
@@ -36,11 +38,19 @@ class FakePressureService final : public mojom::blink::WebPressureManager {
       mojo::PendingAssociatedRemote<mojom::blink::WebPressureClient> client,
       AddClientCallback callback) override;
 
-  void Reset() { manager_receiver_.reset(); }
+  void SetShouldDeferAddClient(bool should_defer);
+  void RespondToNextAddClient(
+      device::mojom::blink::PressureManagerAddClientResult result);
+  bool HasPendingAddClientCallbacks() const;
+  wtf_size_t PendingAddClientCallbackCount() const;
+
+  void Reset();
 
  private:
   void OnConnectionError();
 
+  bool should_defer_add_client_ = false;
+  Deque<AddClientCallback> pending_add_client_callbacks_;
   mojo::AssociatedRemote<mojom::blink::WebPressureClient> client_remote_;
   mojo::Receiver<mojom::blink::WebPressureManager> manager_receiver_{this};
 };

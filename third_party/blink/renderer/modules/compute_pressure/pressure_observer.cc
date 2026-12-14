@@ -22,7 +22,9 @@
 #include "third_party/blink/renderer/modules/compute_pressure/pressure_source_index.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/wtf/text/string_view.h"
 
 namespace blink {
 
@@ -31,20 +33,6 @@ namespace {
 constexpr char kFeaturePolicyBlocked[] =
     "Access to the feature \"compute pressure\" is disallowed by permissions "
     "policy.";
-
-// Settling a promise can synchronously run script (for example via debugger
-// Error.prepareStackTrace) that mutates PressureObserver, detaches the frame,
-// or terminates execution before remaining resolvers are processed. Callers
-// must pass a stack-local snapshot of `resolvers` that remains valid even if
-// script modifies the state of the PressureObserver.
-void RejectResolvers(
-    const HeapHashSet<Member<ScriptPromiseResolver<IDLUndefined>>>& resolvers,
-    DOMExceptionCode exception_code,
-    const String& message) {
-  for (const auto& resolver : resolvers) {
-    resolver->RejectWithDOMException(exception_code, message);
-  }
-}
 
 }  // namespace
 
@@ -113,8 +101,10 @@ void PressureObserver::unobserve(V8PressureSource source) {
   auto removed = std::ranges::remove(records_, source, &PressureRecord::source);
   records_.erase(removed.begin(), removed.end());
   // Reject all pending promises for `source`.
-  RejectPendingResolvers(source.AsEnum(), DOMExceptionCode::kAbortError,
-                         "Called unobserve method.");
+  HeapVector<Member<ScriptPromiseResolver<IDLUndefined>>> pending_resolvers;
+  TakePendingResolvers(source.AsEnum(), pending_resolvers);
+  RejectResolvers(pending_resolvers, DOMExceptionCode::kAbortError,
+                  "Called unobserve method.");
 }
 
 void PressureObserver::disconnect() {
@@ -139,14 +129,12 @@ void PressureObserver::disconnect() {
   // Drain all pending resolvers across all sources before rejecting any
   // promise, so re-entrant observe() calls are not rejected by this
   // disconnect().
-  std::array<HeapHashSet<Member<ScriptPromiseResolver<IDLUndefined>>>,
-             V8PressureSource::kEnumSize>
-      pending_resolvers;
-  pending_resolvers_.swap(pending_resolvers);
+  HeapVector<Member<ScriptPromiseResolver<IDLUndefined>>> pending_resolvers;
   for (const auto& source : knownSources()) {
-    RejectResolvers(pending_resolvers[ToSourceIndex(source.AsEnum())],
-                    DOMExceptionCode::kAbortError, "Called disconnect method.");
+    TakePendingResolvers(source.AsEnum(), pending_resolvers);
   }
+  RejectResolvers(pending_resolvers, DOMExceptionCode::kAbortError,
+                  "Called disconnect method.");
 }
 
 void PressureObserver::Trace(blink::Visitor* visitor) const {
@@ -246,20 +234,38 @@ void PressureObserver::QueuePressureRecord(ExecutionContext* execution_context,
 }
 
 void PressureObserver::OnBindingSucceeded(V8PressureSource::Enum source) {
-  ResolvePendingResolvers(source);
+  HeapVector<Member<ScriptPromiseResolver<IDLUndefined>>> pending_resolvers;
+  TakePendingResolvers(source, pending_resolvers);
+  ResolveResolvers(pending_resolvers);
 }
 
-void PressureObserver::OnBindingFailed(V8PressureSource::Enum source,
-                                       DOMExceptionCode exception_code) {
-  RejectPendingResolvers(source, exception_code,
-                         "Not available on this platform.");
+void PressureObserver::TakePendingResolvers(
+    V8PressureSource::Enum source,
+    HeapVector<Member<ScriptPromiseResolver<IDLUndefined>>>& out_resolvers) {
+  auto& source_resolvers = pending_resolvers_[ToSourceIndex(source)];
+  out_resolvers.append_range(source_resolvers);
+  source_resolvers.clear();
 }
 
-void PressureObserver::OnConnectionError() {
-  for (const auto& source : knownSources()) {
-    RejectPendingResolvers(source.AsEnum(),
-                           DOMExceptionCode::kNotSupportedError,
-                           "Connection error.");
+// static
+void PressureObserver::ResolveResolvers(
+    const HeapVector<Member<ScriptPromiseResolver<IDLUndefined>>>& resolvers) {
+  for (ScriptPromiseResolver<IDLUndefined>* resolver : resolvers) {
+    resolver->Resolve();
+  }
+}
+
+// static
+void PressureObserver::RejectResolvers(
+    const HeapVector<Member<ScriptPromiseResolver<IDLUndefined>>>& resolvers,
+    DOMExceptionCode exception_code,
+    const StringView& message) {
+  if (resolvers.empty()) {
+    return;
+  }
+  const String message_str = message.ToString();
+  for (ScriptPromiseResolver<IDLUndefined>* resolver : resolvers) {
+    resolver->RejectWithDOMException(exception_code, message_str);
   }
 }
 
@@ -321,24 +327,6 @@ bool PressureObserver::ShouldDispatch(V8PressureSource::Enum source,
 bool PressureObserver::PassesRateObfuscation(
     V8PressureSource::Enum source) const {
   return !change_rate_monitor_.ChangeCountExceedsLimit(source);
-}
-
-void PressureObserver::ResolvePendingResolvers(V8PressureSource::Enum source) {
-  const auto source_index = ToSourceIndex(source);
-  HeapHashSet<Member<ScriptPromiseResolver<IDLUndefined>>> pending_resolvers;
-  pending_resolvers_[source_index].swap(pending_resolvers);
-  for (const auto& resolver : pending_resolvers) {
-    resolver->Resolve();
-  }
-}
-
-void PressureObserver::RejectPendingResolvers(V8PressureSource::Enum source,
-                                              DOMExceptionCode exception_code,
-                                              const String& message) {
-  const auto source_index = ToSourceIndex(source);
-  HeapHashSet<Member<ScriptPromiseResolver<IDLUndefined>>> pending_resolvers;
-  pending_resolvers_[source_index].swap(pending_resolvers);
-  RejectResolvers(pending_resolvers, exception_code, message);
 }
 
 }  // namespace blink
