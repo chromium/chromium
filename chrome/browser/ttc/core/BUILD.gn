@@ -139,6 +139,8 @@ source_set("impl") {
   sources = [
     "actor_task_holder.cc",
     "actor_task_holder.h",
+    "audio_ducking_controller.cc",
+    "audio_ducking_controller.h",
     "click_link_policy.cc",
     "click_link_policy.h",
     "eval_audio_controller.cc",
@@ -321,6 +323,7 @@ source_set("impl") {
       "//chrome/browser/ui/views/interaction",
       "//chrome/browser/ui/views/toolbar",
       "//components/prefs",
+      "//services/media_session/public/mojom",
       "//ui/actions:actions_headers",
       "//ui/base",
       "//ui/views",
@@ -657,6 +660,7 @@ source_set("browser_tests") {
   }
   if (!is_android) {
     sources += [
+      "audio_ducking_controller_browsertest.cc",
       "hotl/hotl_click_confirmation_browsertest.cc",
       "voice_focused_contents_tracker_browsertest.cc",
     ]
@@ -666,6 +670,9 @@ source_set("browser_tests") {
       "//chrome/browser/ui/browser_window",
       "//chrome/browser/ui/tabs:tab_strip",
       "//chrome/browser/ui/views/ttc",
+      "//mojo/public/cpp/bindings",
+      "//services/media_session/public/cpp/test:test_support",
+      "//services/media_session/public/mojom",
       "//ui/base/interaction",
       "//ui/views",
       "//ui/views:test_support",

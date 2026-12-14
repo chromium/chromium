@@ -103,6 +103,10 @@ BASE_DECLARE_FEATURE(kTtcOpenUrlValidation);
 // TODO(b/592436054): Re-enable by default once follow-up work lands.
 BASE_DECLARE_FEATURE(kTtcGetScreenshot);
 
+// Ducks playing Chrome tab audio via MediaSession AudioFocusManager while the
+// model is speaking on Desktop.
+BASE_DECLARE_FEATURE(kTtcAudioDucking);
+
 }  // namespace ttc
 
 #endif  // CHROME_BROWSER_TTC_CORE_FEATURES_H_

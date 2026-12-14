@@ -50,6 +50,7 @@ class PointF;
 
 namespace ttc {
 
+class AudioDuckingController;
 class PointerInputObserver;
 class PointerSnapshotCache;
 class PointerTracker;
@@ -204,6 +205,7 @@ class SessionControllerImpl : public SessionController,
   // Passes the transcripts of the current exchange on to observers.
   void NotifyTranscriptsUpdated();
   void MaybeStartSpeechMonitor();
+  void UpdateAudioDucking();
 
   // Called when `pointer_snapshot_cache_` starts the capture for a word that
   // was spoken with the pointer at `point`.
@@ -289,6 +291,8 @@ class SessionControllerImpl : public SessionController,
   // Never null. Declared after `hotl_manager_` and `observers_` so it
   // destructs first and detaches its `HotlObserver` observation automatically.
   std::unique_ptr<SessionView> session_view_;
+
+  std::unique_ptr<AudioDuckingController> audio_ducking_controller_;
 
   base::WeakPtrFactory<SessionControllerImpl> weak_ptr_factory_{this};
 };

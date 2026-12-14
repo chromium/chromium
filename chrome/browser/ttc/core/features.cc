@@ -22,4 +22,6 @@ BASE_FEATURE(kTtcOpenUrlValidation, base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kTtcGetScreenshot, base::FEATURE_DISABLED_BY_DEFAULT);
 
+BASE_FEATURE(kTtcAudioDucking, base::FEATURE_ENABLED_BY_DEFAULT);
+
 }  // namespace ttc
