@@ -171,6 +171,21 @@ using SystemTest = DoNothingProto;
 extern std::unique_ptr<SystemTest> GetSystemTest(const SystemTestStruct&);
 extern std::unique_ptr<SystemTestStruct> GetSystemTestStruct(const SystemTest&);
 
+// ===============================
+// NetworkTraversalService helpers
+// ===============================
+
+struct GenerateIceConfigResponseStruct;
+
+extern std::string_view GetGenerateIceConfigRequestPath();
+
+using GenerateIceConfigResponse = DoNothingProto;
+extern std::unique_ptr<GenerateIceConfigResponseStruct>
+GetGenerateIceConfigResponseStruct(const GenerateIceConfigResponse&);
+// Used by unit tests to construct fake GenerateIceConfigResponse protos.
+extern std::unique_ptr<GenerateIceConfigResponse>
+GetGenerateIceConfigResponseForTesting(const GenerateIceConfigResponseStruct&);
+
 }  // namespace remoting::internal
 
 #endif  // REMOTING_PROTO_INTERNAL_STUBS_H_

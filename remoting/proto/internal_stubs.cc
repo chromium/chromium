@@ -6,9 +6,12 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 
+#include "base/check_is_test.h"
 #include "base/notreached.h"
 #include "base/strings/string_util.h"
+#include "remoting/proto/network_traversal_service.h"
 
 namespace remoting::internal {
 
@@ -247,6 +250,25 @@ std::unique_ptr<SystemTest> GetSystemTest(const SystemTestStruct&) {
 
 std::unique_ptr<SystemTestStruct> GetSystemTestStruct(const SystemTest&) {
   return std::make_unique<SystemTestStruct>();
+}
+
+// ===============================
+// NetworkTraversalService helpers
+// ===============================
+
+std::string_view GetGenerateIceConfigRequestPath() {
+  return "/fake/for_testing/generate_ice_config";
+}
+
+std::unique_ptr<GenerateIceConfigResponseStruct>
+GetGenerateIceConfigResponseStruct(const GenerateIceConfigResponse&) {
+  return std::make_unique<GenerateIceConfigResponseStruct>();
+}
+
+std::unique_ptr<GenerateIceConfigResponse>
+GetGenerateIceConfigResponseForTesting(const GenerateIceConfigResponseStruct&) {
+  CHECK_IS_TEST();
+  return std::make_unique<GenerateIceConfigResponse>();
 }
 
 }  // namespace remoting::internal

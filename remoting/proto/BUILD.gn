@@ -40,6 +40,7 @@ source_set("internal_structs") {
   public = [
     "logging_service.h",
     "messaging_service.h",
+    "network_traversal_service.h",
     "remote_support_service.h",
     "session_authz_service.h",
   ]
@@ -48,6 +49,8 @@ source_set("internal_structs") {
     "logging_service.h",
     "messaging_service.cc",
     "messaging_service.h",
+    "network_traversal_service.cc",
+    "network_traversal_service.h",
     "remote_support_service.cc",
     "remote_support_service.h",
     "service_common.h",
