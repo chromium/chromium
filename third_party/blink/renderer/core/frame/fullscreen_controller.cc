@@ -296,10 +296,15 @@ void FullscreenController::EnterFullscreen(LocalFrame& frame,
   // Don't send redundant EnterFullscreen message to the browser for the
   // ancestor frames if the subframe has already entered fullscreen.
   if (!(request_type & FullscreenRequestType::kForCrossProcessDescendant)) {
+    // Use a WeakPtr: the reply arrives on the frame's LocalFrameHost remote,
+    // which can outlive this view-owned controller (e.g. if
+    // WebViewImpl::Close() destroys it before the browser replies).
+    // TODO(crbug.com/596043901): Stop late replies from reaching a destroyed
+    // controller at the frame level, then remove the WeakPtr.
     frame.GetLocalFrameHostRemote().EnterFullscreen(
         std::move(fullscreen_options),
-        BindOnce(&FullscreenController::EnterFullscreenCallback,
-                 Unretained(this)));
+        blink::BindOnce(&FullscreenController::EnterFullscreenCallback,
+                        weak_ptr_factory_.GetWeakPtr()));
   }
 
   if (state_ == State::kInitial) {
