@@ -54,6 +54,7 @@
 #include "components/signin/public/identity_manager/identity_utils.h"
 #include "components/signin/public/identity_manager/primary_account_change_event.h"
 #include "components/signin/public/identity_manager/tribool.h"
+#include "components/sync/service/sync_service.h"
 #include "google_apis/gaia/core_account_id.h"
 #include "google_apis/gaia/gaia_id.h"
 
@@ -221,6 +222,7 @@ AccountSwitchingManager::AccountSwitchingManager(
     SigninClient* signin_client,
     IdentityManager* identity_manager,
     AccountPreviewDataService* account_preview_data_service,
+    syncer::SyncService* sync_service,
     AccountReconcilor* account_reconcilor,
     metrics::ProfileMetricsService* profile_metrics_service,
     ProfileBrowserCollection* browser_collection,
@@ -230,6 +232,7 @@ AccountSwitchingManager::AccountSwitchingManager(
       signin_client_(CHECK_DEREF(signin_client)),
       identity_manager_(CHECK_DEREF(identity_manager)),
       account_preview_data_service_(account_preview_data_service),
+      sync_service_(sync_service),
       account_reconcilor_(CHECK_DEREF(account_reconcilor)),
       profile_metrics_service_(CHECK_DEREF(profile_metrics_service)),
       browser_collection_(browser_collection),
@@ -250,6 +253,7 @@ void AccountSwitchingManager::Shutdown() {
   is_waiting_for_startup_candidate_ = false;
   CancelPendingPromoFetch();
   startup_delay_timer_.Stop();
+  sync_service_ = nullptr;
   browser_collection_ = nullptr;
   profile_ = nullptr;
   active_promo_.reset();
@@ -269,7 +273,9 @@ AccountSwitchingManager::GetSwitchBackTargetAccount() {
   ValidateOrClearSwitchBackWindow();
   std::optional<SwitchBackWindow> window = FindSwitchBackWindow();
   if (!window.has_value() ||
-      signin_util::IsSigninPending(&identity_manager_.get())) {
+      signin_util::IsSigninPending(&identity_manager_.get()) ||
+      (sync_service_ && sync_service_->GetUserActionableError() !=
+                            syncer::SyncService::UserActionableError::kNone)) {
     return std::nullopt;
   }
 
@@ -323,6 +329,10 @@ bool AccountSwitchingManager::SwitchBackAccount() {
 
 void AccountSwitchingManager::OnPrimaryAccountChanged(
     const PrimaryAccountChangeEvent& event) {
+  if (event.GetEventTypeFor(ConsentLevel::kSync) ==
+      PrimaryAccountChangeEvent::Type::kSet) {
+    ClearSwitchBackWindow();
+  }
   switch (event.GetEventTypeFor(ConsentLevel::kSignin)) {
     case PrimaryAccountChangeEvent::Type::kNone:
       return;
@@ -458,6 +468,18 @@ AccountSwitchingManager::GetEligiblePromoPair(
     return std::nullopt;
   }
 
+  if (switches::kAccountPreviewSwitchingAccountDesktopArm.Get() ==
+      switches::AccountPreviewSwitchingAccountDesktopArm::kInProfileSwitch) {
+    const AccountInfo target_account =
+        identity_manager_->FindExtendedAccountInfoByGaiaId(candidate->gaia_id);
+    if (signin_util::CanSwitchPrimaryAccountWithinProfile(
+            &prefs_.get(), local_state_, &signin_client_.get(),
+            &identity_manager_.get(), target_account.GetAccountId()) !=
+        signin_util::SwitchPrimaryAccountWithinProfileResult::kSuccess) {
+      return std::nullopt;
+    }
+  }
+
   AccountPair pair{primary_account->gaia, candidate->gaia_id};
   if (check_promo_eligibility && !CanShowPromoForPair(pair)) {
     return std::nullopt;
@@ -468,6 +490,14 @@ AccountSwitchingManager::GetEligiblePromoPair(
 
 std::optional<CoreAccountInfo>
 AccountSwitchingManager::GetEligiblePrimaryAccount() const {
+  if (identity_manager_->HasPrimaryAccount(ConsentLevel::kSync)) {
+    return std::nullopt;
+  }
+  if (sync_service_ && sync_service_->GetUserActionableError() !=
+                           syncer::SyncService::UserActionableError::kNone) {
+    return std::nullopt;
+  }
+
   const CoreAccountInfo primary_account =
       identity_manager_->GetPrimaryAccountInfo(ConsentLevel::kSignin);
   if (primary_account.IsEmpty() || primary_account.gaia.empty() ||
@@ -623,17 +653,27 @@ bool AccountSwitchingManager::IsProfileEligibleForSwitching() const {
       !signin_client_->AreSigninCookiesAllowed()) {
     return false;
   }
-  if (switches::IsAccountPreviewSwitchingAccountNewProfileArm() &&
-      (!local_state_ ||
-       !local_state_->GetBoolean(prefs::kBrowserAddPersonEnabled))) {
-    return false;
+  switch (switches::kAccountPreviewSwitchingAccountDesktopArm.Get()) {
+    case switches::AccountPreviewSwitchingAccountDesktopArm::kInProfileSwitch:
+      if (!signin_client_->IsClearPrimaryAccountAllowed() ||
+          signin_util::IsForceSigninEnabled()) {
+        return false;
+      }
+      break;
+    case switches::AccountPreviewSwitchingAccountDesktopArm::kNewProfile:
+      if (!local_state_ ||
+          !local_state_->GetBoolean(prefs::kBrowserAddPersonEnabled)) {
+        return false;
+      }
+      break;
   }
   return !active_switch_.has_value() && !IsSwitchBackWindowActive();
 }
 
 std::optional<AccountSwitchingManager::SwitchBackWindow>
 AccountSwitchingManager::FindSwitchBackWindow() const {
-  if (!identity_manager_->AreRefreshTokensLoaded()) {
+  if (!identity_manager_->AreRefreshTokensLoaded() ||
+      identity_manager_->HasPrimaryAccount(ConsentLevel::kSync)) {
     return std::nullopt;
   }
   const CoreAccountInfo primary_account =
@@ -710,6 +750,10 @@ void AccountSwitchingManager::ValidateOrClearSwitchBackWindow() {
   // timer or `ProfileAttributesStorage` observer), so a window that expires or
   // is invalidated by another profile mid-session may remain stored until the
   // next validation or session restart.
+  if (identity_manager_->HasPrimaryAccount(ConsentLevel::kSync)) {
+    ClearSwitchBackWindow();
+    return;
+  }
   const CoreAccountInfo primary_account =
       identity_manager_->GetPrimaryAccountInfo(ConsentLevel::kSignin);
   if (primary_account.IsEmpty() || primary_account.gaia.empty()) {

@@ -789,6 +789,16 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
     identity_test_env()->RemoveRefreshTokenForAccount(
         primary_account_.GetAccountId());
   });
+
+  // Granting legacy Sync consent to the primary account closes the bubble.
+  identity_test_env()->ClearPrimaryAccount();
+  primary_account_ = identity_test_env()->MakePrimaryAccountAvailable(
+      kPrimaryEmail, signin::ConsentLevel::kSignin);
+  target_account_ = identity_test_env()->MakeAccountAvailable(kTargetEmail);
+  show_and_verify_closes_ignored([&]() {
+    identity_test_env()->SetPrimaryAccount(kPrimaryEmail,
+                                           signin::ConsentLevel::kSync);
+  });
 }
 
 IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,

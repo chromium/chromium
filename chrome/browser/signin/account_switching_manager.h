@@ -43,6 +43,10 @@ namespace metrics {
 class ProfileMetricsService;
 }
 
+namespace syncer {
+class SyncService;
+}
+
 namespace signin {
 
 // Outcome of presenting the Desktop Smart Account Switching prompt bubble.
@@ -112,8 +116,9 @@ class AccountSwitchingManager : public KeyedService,
 
   // `prefs`, `signin_client`, `identity_manager`, `account_reconcilor`, and
   // `profile_metrics_service` must be non-null and outlive `this`.
-  // `local_state`, `account_preview_data_service`, and `browser_collection` may
-  // be null (e.g. in tests) and must outlive `this` until `Shutdown()` if
+  // `local_state`, `account_preview_data_service`, `sync_service`, and
+  // `browser_collection` may be null (e.g. when Sync is disabled via
+  // `--disable-sync` or in tests) and must outlive `this` until `Shutdown()` if
   // non-null. When the feature is disabled or `browser_collection` is null, the
   // constructor is a no-op. Otherwise, it observes `identity_manager`,
   // validates any switch-back window, and evaluates cold-startup eligibility
@@ -136,6 +141,7 @@ class AccountSwitchingManager : public KeyedService,
       SigninClient* signin_client,
       IdentityManager* identity_manager,
       AccountPreviewDataService* account_preview_data_service,
+      syncer::SyncService* sync_service,
       AccountReconcilor* account_reconcilor,
       metrics::ProfileMetricsService* profile_metrics_service,
       ProfileBrowserCollection* browser_collection,
@@ -258,6 +264,7 @@ class AccountSwitchingManager : public KeyedService,
   const raw_ref<SigninClient> signin_client_;
   const raw_ref<IdentityManager> identity_manager_;
   const raw_ptr<AccountPreviewDataService> account_preview_data_service_;
+  raw_ptr<syncer::SyncService> sync_service_;
   const raw_ref<AccountReconcilor> account_reconcilor_;
   const raw_ref<metrics::ProfileMetricsService> profile_metrics_service_;
   raw_ptr<ProfileBrowserCollection> browser_collection_;

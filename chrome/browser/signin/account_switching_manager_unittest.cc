@@ -44,6 +44,7 @@
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/browser/signin/signin_util.h"
+#include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/ui/browser_manager_service.h"
 #include "chrome/browser/ui/browser_manager_service_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -81,6 +82,8 @@
 #include "components/signin/public/identity_manager/tribool.h"
 #include "components/sync/base/data_type.h"
 #include "components/sync/protocol/sync_enums.pb.h"
+#include "components/sync/service/sync_service.h"
+#include "components/sync/test/test_sync_service.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "content/public/test/browser_task_environment.h"
 #include "google_apis/gaia/core_account_id.h"
@@ -176,6 +179,12 @@ class AccountSwitchingManagerTest : public testing::Test {
             [](content::BrowserContext*) -> std::unique_ptr<KeyedService> {
               return std::make_unique<TestAccountPreviewDataService>();
             }));
+    factories.emplace_back(
+        SyncServiceFactory::GetInstance(),
+        base::BindRepeating(
+            [](content::BrowserContext*) -> std::unique_ptr<KeyedService> {
+              return std::make_unique<syncer::TestSyncService>();
+            }));
 
     profile_ = profile_manager_.CreateTestingProfile("Profile 1",
                                                      std::move(factories));
@@ -185,8 +194,11 @@ class AccountSwitchingManagerTest : public testing::Test {
         std::make_unique<IdentityTestEnvironmentProfileAdaptor>(profile_);
     preview_service_ = static_cast<TestAccountPreviewDataService*>(
         AccountPreviewDataServiceFactory::GetForProfile(profile_));
+    sync_service_ = static_cast<syncer::TestSyncService*>(
+        SyncServiceFactory::GetForProfile(profile_));
     manager_ = AccountSwitchingManagerFactory::GetForProfile(profile_);
     ASSERT_NE(preview_service_, nullptr);
+    ASSERT_NE(sync_service_, nullptr);
     ASSERT_NE(manager_, nullptr);
 
     primary_account_ = identity_test_env()->MakePrimaryAccountAvailable(
@@ -230,6 +242,7 @@ class AccountSwitchingManagerTest : public testing::Test {
     last_promo_result_callback_.Reset();
     show_bubble_callback_override_.reset();
     manager_ = nullptr;
+    sync_service_ = nullptr;
     preview_service_ = nullptr;
     identity_test_env_adaptor_.reset();
     profile_ = nullptr;
@@ -413,6 +426,7 @@ class AccountSwitchingManagerTest : public testing::Test {
         ChromeSigninClientFactory::GetForProfile(profile_),
         IdentityManagerFactory::GetForProfile(profile_),
         AccountPreviewDataServiceFactory::GetForProfile(profile_),
+        SyncServiceFactory::GetForProfile(profile_),
         AccountReconcilorFactory::GetForProfile(profile_),
         ProfileMetricsServiceFactory::GetForProfile(profile_),
         ProfileBrowserCollection::GetForProfile(profile_), profile);
@@ -472,6 +486,7 @@ class AccountSwitchingManagerTest : public testing::Test {
   raw_ptr<TestingProfile> profile_ = nullptr;
   raw_ptr<TestingProfile> other_profile_ = nullptr;
   raw_ptr<TestAccountPreviewDataService> preview_service_ = nullptr;
+  raw_ptr<syncer::TestSyncService> sync_service_ = nullptr;
   raw_ptr<AccountSwitchingManager> manager_ = nullptr;
   std::unique_ptr<ScopedTestBrowser> default_test_browser_;
 
@@ -885,6 +900,7 @@ TEST_F(AccountSwitchingManagerTest,
 
   default_test_browser_.reset();
   manager_ = nullptr;
+  sync_service_ = nullptr;
   preview_service_ = nullptr;
   identity_test_env_adaptor_.reset();
   profile_ = nullptr;
@@ -1552,8 +1568,9 @@ TEST_F(AccountSwitchingManagerTest,
 TEST_F(AccountSwitchingManagerTest,
        SwitchBackWindowNotActivatedOnFailureOrArm2) {
   {
+    ASSERT_TRUE(TriggerPromo());
     signin_util::ScopedForceSigninSetterForTesting force_signin(true);
-    ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+    ResolvePendingPromo(AccountSwitchingPromoResult::kAccepted);
     EXPECT_FALSE(manager_->IsSwitchBackWindowActiveForTesting());
   }
 
@@ -2445,17 +2462,24 @@ TEST_F(AccountSwitchingManagerTest,
 }
 
 TEST_F(AccountSwitchingManagerTest,
-       Arm1SwitchFailureCallsOnSwitchFinishedFalseWithoutWedging) {
+       Arm1RestrictionsBlockPromoAndAbortSwitchWithoutWedging) {
   const SigninPrefs signin_prefs(*profile_->GetPrefs());
   IdentityManager* identity_manager = identity_test_env()->identity_manager();
 
-  // 1. Real `SwitchPrimaryAccountWithinProfile()` failure
-  // (`kForceSigninEnabled`) maps non-`kSuccess` to `OnSwitchFinished(false)`.
+  // 1. Force sign-in enabled before promo display blocks promo eligibility in
+  // Arm 1, and enabling it while the promo is open safely aborts the switch on
+  // acceptance without wedging state or recording suppression/cooldowns.
   {
+    signin_util::ScopedForceSigninSetterForTesting force_signin(true);
+    EXPECT_FALSE(manager_->CanShowPromoForTesting());
+    EXPECT_FALSE(TriggerPromo());
+  }
+  {
+    ASSERT_TRUE(TriggerPromo());
     signin_util::ScopedForceSigninSetterForTesting force_signin(true);
 
     base::HistogramTester histogram_tester;
-    ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+    ResolvePendingPromo(AccountSwitchingPromoResult::kAccepted);
 
     EXPECT_FALSE(manager_->IsSwitchInProgressForTesting());
     EXPECT_EQ(identity_manager->GetPrimaryAccountId(ConsentLevel::kSignin),
@@ -2470,9 +2494,9 @@ TEST_F(AccountSwitchingManagerTest,
   }
   EXPECT_TRUE(manager_->CanShowPromoForTesting());
 
-  // 2. Real `SwitchPrimaryAccountWithinProfile()` failure (`kSignoutDisallowed`
-  // via `ChromeSigninClient`) also cleans up `active_switch_` without recording
-  // suppression or cooldowns.
+  // 2. Disallowing clear-primary-account via `ChromeSigninClient` blocks Arm 1
+  // promo eligibility, and toggling it while the promo is open also aborts
+  // cleanly without recording suppression or cooldowns.
   {
     SigninClient* signin_client =
         ChromeSigninClientFactory::GetForProfile(profile_);
@@ -2483,9 +2507,17 @@ TEST_F(AccountSwitchingManagerTest,
     }));
     signin_client->set_is_clear_primary_account_allowed_for_testing(
         SigninClient::SignoutDecision::CLEAR_PRIMARY_ACCOUNT_DISALLOWED);
+    EXPECT_FALSE(manager_->CanShowPromoForTesting());
+    EXPECT_FALSE(TriggerPromo());
+    signin_client->set_is_clear_primary_account_allowed_for_testing(
+        SigninClient::SignoutDecision::ALLOW);
+
+    ASSERT_TRUE(TriggerPromo());
+    signin_client->set_is_clear_primary_account_allowed_for_testing(
+        SigninClient::SignoutDecision::CLEAR_PRIMARY_ACCOUNT_DISALLOWED);
 
     base::HistogramTester histogram_tester;
-    ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+    ResolvePendingPromo(AccountSwitchingPromoResult::kAccepted);
 
     EXPECT_FALSE(manager_->IsSwitchInProgressForTesting());
     EXPECT_EQ(identity_manager->GetPrimaryAccountId(ConsentLevel::kSignin),
@@ -2550,10 +2582,11 @@ TEST_F(AccountSwitchingManagerTest,
     signin_client->set_is_clear_primary_account_allowed_for_testing(
         SigninClient::SignoutDecision::ALLOW);
   }));
+  ASSERT_TRUE(TriggerPromo());
   signin_client->set_is_clear_primary_account_allowed_for_testing(
       SigninClient::SignoutDecision::CLEAR_PRIMARY_ACCOUNT_DISALLOWED);
 
-  ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+  ResolvePendingPromo(AccountSwitchingPromoResult::kAccepted);
 
   const SigninPrefs signin_prefs(*profile_->GetPrefs());
   EXPECT_EQ(signin_prefs.GetAccountSwitchingTag(secondary_account_.GetGaiaId()),
@@ -3837,8 +3870,9 @@ TEST_F(AccountSwitchingManagerTest,
 
   // 1. Failed in-profile switch does not show the confirmation bubble.
   {
+    ASSERT_TRUE(TriggerPromo());
     signin_util::ScopedForceSigninSetterForTesting force_signin(true);
-    ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+    ResolvePendingPromo(AccountSwitchingPromoResult::kAccepted);
     FlushPostedTasks();
     EXPECT_TRUE(confirmation_browsers.empty());
   }
@@ -3943,6 +3977,139 @@ TEST_F(AccountSwitchingManagerNewProfileArmTest,
       .Run(AccountSwitchingProfileCreationResult(
           new_profile->GetWeakPtr(), new_browser.browser()->GetWeakPtr()));
   EXPECT_TRUE(confirmation_browsers.empty());
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       IneligibleWhenPrimaryAccountHasSyncConsent) {
+  ASSERT_TRUE(manager_->CanShowPromoForTesting());
+
+  identity_test_env()->SetPrimaryAccount(primary_account_.GetEmail(),
+                                         ConsentLevel::kSync);
+  ASSERT_TRUE(identity_test_env()->identity_manager()->HasPrimaryAccount(
+      ConsentLevel::kSync));
+
+  EXPECT_FALSE(manager_->CanShowPromoForTesting());
+  EXPECT_FALSE(TriggerPromo());
+
+  // Cold startup short-circuits in `PassesPreliminaryPromoChecks()` without
+  // waiting on `AccountPreviewDataService`.
+  preview_service_->set_defer_switching_account_requests(true);
+  auto startup_manager = CreateStandaloneManager(profile_);
+  EXPECT_TRUE(startup_manager->HasCompletedStartupEvaluationForTesting());
+  EXPECT_FALSE(preview_service_->HasPendingSwitchingAccountRequests());
+  startup_manager->Shutdown();
+
+  // `SkipCooldown` never bypasses the `ConsentLevel::kSync` exclusion.
+  base::test::ScopedFeatureList skip_cooldown_list;
+  skip_cooldown_list.InitWithFeaturesAndParameters(
+      {{switches::kEnableAccountPreviewData, {}},
+       {switches::kEnableAccountPreviewSwitchingAccount,
+        {{"AccountPreviewSwitchingAccountDesktopArm", "in_profile_switch"},
+         {"SkipCooldown", "true"}}}},
+      {});
+  EXPECT_FALSE(manager_->CanShowPromoForTesting());
+  EXPECT_FALSE(TriggerPromo());
+}
+
+TEST_F(AccountSwitchingManagerNewProfileArmTest,
+       IneligibleWhenPrimaryAccountHasSyncConsent) {
+  ASSERT_TRUE(manager_->CanShowPromoForTesting());
+
+  identity_test_env()->SetPrimaryAccount(primary_account_.GetEmail(),
+                                         ConsentLevel::kSync);
+  ASSERT_TRUE(identity_test_env()->identity_manager()->HasPrimaryAccount(
+      ConsentLevel::kSync));
+
+  EXPECT_FALSE(manager_->CanShowPromoForTesting());
+  EXPECT_FALSE(TriggerPromo());
+
+  // `SkipCooldown` never bypasses the `ConsentLevel::kSync` exclusion in Arm 2.
+  base::test::ScopedFeatureList skip_cooldown_list;
+  InitNewProfileArm(skip_cooldown_list, /*skip_cooldown=*/true);
+  EXPECT_FALSE(manager_->CanShowPromoForTesting());
+  EXPECT_FALSE(TriggerPromo());
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       EnablingSyncConsentClearsActiveSwitchBackWindow) {
+  ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+  ASSERT_TRUE(manager_->IsSwitchBackWindowActiveForTesting());
+  ASSERT_TRUE(manager_->GetSwitchBackTargetAccount().has_value());
+
+  identity_test_env()->SetPrimaryAccount(secondary_account_.GetEmail(),
+                                         ConsentLevel::kSync);
+
+  EXPECT_FALSE(manager_->IsSwitchBackWindowActiveForTesting());
+  EXPECT_EQ(manager_->GetSwitchBackTargetAccount(), std::nullopt);
+  EXPECT_FALSE(manager_->SwitchBackAccount());
+  EXPECT_EQ(
+      SigninPrefs(*profile_->GetPrefs())
+          .GetAccountSwitchingSwitchBackWindowStartTime(
+              primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()),
+      std::nullopt);
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       IneligibleWhenPrimaryAccountHasSyncErrorAndRecovers) {
+  ASSERT_TRUE(manager_->CanShowPromoForTesting());
+
+  sync_service_->SetTrustedVaultKeyRequired(true);
+  ASSERT_NE(sync_service_->GetUserActionableError(),
+            syncer::SyncService::UserActionableError::kNone);
+  EXPECT_FALSE(manager_->CanShowPromoForTesting());
+  EXPECT_FALSE(TriggerPromo());
+
+  // Recovers once the Sync actionable error clears.
+  sync_service_->SetTrustedVaultKeyRequired(false);
+  ASSERT_EQ(sync_service_->GetUserActionableError(),
+            syncer::SyncService::UserActionableError::kNone);
+  EXPECT_TRUE(manager_->CanShowPromoForTesting());
+
+  // After switching, a temporary Sync actionable error hides the Profile Menu
+  // switch-back row without permanently clearing the switch-back window.
+  ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+  ASSERT_TRUE(manager_->IsSwitchBackWindowActiveForTesting());
+  ASSERT_TRUE(manager_->GetSwitchBackTargetAccount().has_value());
+
+  sync_service_->SetTrustedVaultKeyRequired(true);
+  EXPECT_EQ(manager_->GetSwitchBackTargetAccount(), std::nullopt);
+  EXPECT_FALSE(manager_->SwitchBackAccount());
+  EXPECT_TRUE(manager_->IsSwitchBackWindowActiveForTesting());
+
+  sync_service_->SetTrustedVaultKeyRequired(false);
+  EXPECT_TRUE(manager_->GetSwitchBackTargetAccount().has_value());
+}
+
+TEST_F(AccountSwitchingManagerNewProfileArmTest,
+       IneligibleWhenPrimaryAccountHasSyncErrorAndAllowsArm1OnlyRestrictions) {
+  ASSERT_TRUE(manager_->CanShowPromoForTesting());
+
+  // Sync actionable error blocks Arm 2 as well.
+  sync_service_->SetTrustedVaultKeyRequired(true);
+  ASSERT_NE(sync_service_->GetUserActionableError(),
+            syncer::SyncService::UserActionableError::kNone);
+  EXPECT_FALSE(manager_->CanShowPromoForTesting());
+  EXPECT_FALSE(TriggerPromo());
+
+  sync_service_->SetTrustedVaultKeyRequired(false);
+  EXPECT_TRUE(manager_->CanShowPromoForTesting());
+
+  // Arm-1-only in-profile restrictions (force sign-in, sign-out disallowed) do
+  // not block Arm 2 new-profile switching.
+  {
+    signin_util::ScopedForceSigninSetterForTesting force_signin(true);
+    EXPECT_TRUE(manager_->CanShowPromoForTesting());
+  }
+  SigninClient* signin_client =
+      ChromeSigninClientFactory::GetForProfile(profile_);
+  ASSERT_NE(signin_client, nullptr);
+  base::ScopedClosureRunner reset_signout(base::BindLambdaForTesting([&]() {
+    signin_client->set_is_clear_primary_account_allowed_for_testing(
+        SigninClient::SignoutDecision::ALLOW);
+  }));
+  signin_client->set_is_clear_primary_account_allowed_for_testing(
+      SigninClient::SignoutDecision::CLEAR_PRIMARY_ACCOUNT_DISALLOWED);
+  EXPECT_TRUE(manager_->CanShowPromoForTesting());
 }
 
 }  // namespace

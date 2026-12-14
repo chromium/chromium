@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "base/command_line.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/scoped_observation.h"
@@ -26,6 +27,7 @@
 #include "chrome/browser/profiles/profile_test_util.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/signin_browser_test_base.h"
+#include "chrome/browser/signin/signin_util.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
@@ -46,12 +48,14 @@
 #include "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
+#include "components/sync/base/command_line_switches.h"
 #include "components/sync/base/user_selectable_type.h"
 #include "components/sync/test/test_sync_service.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "google_apis/gaia/gaia_id.h"
+#include "google_apis/gaia/google_service_auth_error.h"
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -389,6 +393,83 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingProfileCreatorBrowserTest,
   EXPECT_EQ(result.new_browser.get(), nullptr);
   EXPECT_EQ(identity_manager()->GetPrimaryAccountId(ConsentLevel::kSignin),
             primary_id);
+}
+
+// A `ConsentLevel::kSync` primary account or a user-actionable Sync error in
+// `source_profile` fails asynchronously without creating a new profile.
+IN_PROC_BROWSER_TEST_F(AccountSwitchingProfileCreatorBrowserTest,
+                       SyncConsentOrSyncErrorFailsAsynchronously) {
+  AccountInfo candidate = SetupPrimaryAndCandidateAccounts();
+
+  // 1. User-actionable Sync error blocks new-profile creation.
+  auto* sync_service = static_cast<syncer::TestSyncService*>(
+      SyncServiceFactory::GetForProfile(GetProfile()));
+  ASSERT_NE(sync_service, nullptr);
+  sync_service->SetTrustedVaultKeyRequired(true);
+  {
+    base::test::TestFuture<AccountSwitchingProfileCreationResult> result_future;
+    StartAccountSwitchingProfileCreation(GetProfile(), candidate.GetAccountId(),
+                                         result_future.GetCallback());
+    EXPECT_FALSE(result_future.IsReady());
+    AccountSwitchingProfileCreationResult result = result_future.Get();
+    EXPECT_EQ(result.new_profile.get(), nullptr);
+    EXPECT_EQ(result.new_browser.get(), nullptr);
+  }
+  sync_service->SetTrustedVaultKeyRequired(false);
+
+  // 2. Legacy `ConsentLevel::kSync` primary account blocks new-profile
+  // creation.
+  identity_test_env()->SetPrimaryAccount(kPrimaryEmail, ConsentLevel::kSync);
+  ASSERT_TRUE(identity_manager()->HasPrimaryAccount(ConsentLevel::kSync));
+  {
+    base::test::TestFuture<AccountSwitchingProfileCreationResult> result_future;
+    StartAccountSwitchingProfileCreation(GetProfile(), candidate.GetAccountId(),
+                                         result_future.GetCallback());
+    EXPECT_FALSE(result_future.IsReady());
+    AccountSwitchingProfileCreationResult result = result_future.Get();
+    EXPECT_EQ(result.new_profile.get(), nullptr);
+    EXPECT_EQ(result.new_browser.get(), nullptr);
+  }
+}
+
+class AccountSwitchingProfileCreatorSyncDisabledBrowserTest
+    : public AccountSwitchingProfileCreatorBrowserTest {
+ public:
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    AccountSwitchingProfileCreatorBrowserTest::SetUpCommandLine(command_line);
+    command_line->AppendSwitch(syncer::kDisableSync);
+  }
+
+  void OnWillCreateBrowserContextServices(
+      content::BrowserContext* context) override {
+    // Skip installing `TestSyncService` so `SyncServiceFactory` returns null
+    // as with `--disable-sync`.
+    SigninBrowserTestBase::OnWillCreateBrowserContextServices(context);
+  }
+};
+
+// A primary account in sign-in pending state fails asynchronously even when
+// `SyncService` is null (e.g. `--disable-sync`).
+IN_PROC_BROWSER_TEST_F(AccountSwitchingProfileCreatorSyncDisabledBrowserTest,
+                       SigninPendingFailsAsynchronously) {
+  ASSERT_EQ(SyncServiceFactory::GetForProfile(GetProfile()), nullptr);
+  AccountInfo candidate = SetupPrimaryAndCandidateAccounts();
+  CoreAccountId primary_id =
+      identity_manager()->GetPrimaryAccountId(ConsentLevel::kSignin);
+  identity_test_env()->UpdatePersistentErrorOfRefreshTokenForAccount(
+      primary_id,
+      GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
+          GoogleServiceAuthError::InvalidGaiaCredentialsReason::UNKNOWN));
+  ASSERT_TRUE(signin_util::IsSigninPending(identity_manager()));
+
+  base::test::TestFuture<AccountSwitchingProfileCreationResult> result_future;
+  StartAccountSwitchingProfileCreation(GetProfile(), candidate.GetAccountId(),
+                                       result_future.GetCallback());
+  EXPECT_FALSE(result_future.IsReady());
+
+  AccountSwitchingProfileCreationResult result = result_future.Get();
+  EXPECT_EQ(result.new_profile.get(), nullptr);
+  EXPECT_EQ(result.new_browser.get(), nullptr);
 }
 
 class AccountSwitchingProfileCreatorReorderingBrowserTest

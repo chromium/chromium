@@ -3244,6 +3244,13 @@ IN_PROC_BROWSER_TEST_F(
         identity_test_env()->MakePrimaryAccountAvailable(
             "other@gmail.com", signin::ConsentLevel::kSignin);
       }));
+
+  // Granting legacy Sync consent while RunWhenVisible is pending.
+  expect_aborted_when_mutated(base::BindLambdaForTesting(
+      [&](const AccountInfo& primary_account, const AccountInfo&) {
+        identity_test_env()->SetPrimaryAccount(primary_account.GetEmail(),
+                                               signin::ConsentLevel::kSync);
+      }));
 }
 
 IN_PROC_BROWSER_TEST_F(

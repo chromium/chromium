@@ -513,12 +513,12 @@ SwitchPrimaryAccountWithinProfileResult CanSwitchPrimaryAccountWithinProfile(
     return SwitchPrimaryAccountWithinProfileResult::kForceSigninEnabled;
   }
 
-  // TODO(crbug.com/588424046): Check and confirm how Sync state should be
-  // handled here, both for `ConsentLevel::kSync` primary accounts (ignored for
-  // now because clearing the primary account would silently revoke Sync consent
-  // without confirmation and leave local synced data under the new primary
-  // account) and for `ConsentLevel::kSignin` accounts with unsynced data
-  // (`SyncService::GetTypesWithUnsyncedData()`).
+  // Legacy `ConsentLevel::kSync` primary accounts are intentionally excluded
+  // from switching across all experiment arms; these users will migrate to
+  // `ConsentLevel::kSignin` separately.
+  // TODO(crbug.com/588424046): Determine whether `ConsentLevel::kSignin`
+  // accounts with unsynced data (`SyncService::GetTypesWithUnsyncedData()`)
+  // should also be blocked before switching.
   if (identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSync)) {
     return SwitchPrimaryAccountWithinProfileResult::
         kPrimaryAccountHasSyncConsent;

@@ -35,6 +35,8 @@
 #include "chrome/browser/signin/dice_intercepted_session_startup_helper.h"
 #include "chrome/browser/signin/dice_signed_in_profile_creator.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
+#include "chrome/browser/signin/signin_util.h"
+#include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/desktop_browser_window_capabilities.h"
 #include "chrome/browser/ui/profiles/profile_colors_util.h"
@@ -53,6 +55,7 @@
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_utils.h"
 #include "components/signin/public/identity_manager/tribool.h"
+#include "components/sync/service/sync_service.h"
 #include "third_party/skia/include/core/SkColor.h"
 
 namespace signin {
@@ -314,8 +317,14 @@ void StartAccountSwitchingProfileCreation(
       IdentityManagerFactory::GetForProfile(source_profile);
   SigninClient* signin_client =
       ChromeSigninClientFactory::GetForProfile(source_profile);
+  syncer::SyncService* sync_service =
+      SyncServiceFactory::GetForProfile(source_profile);
   if (!source_identity_manager || !signin_client ||
       !signin_client->AreSigninCookiesAllowed() ||
+      source_identity_manager->HasPrimaryAccount(ConsentLevel::kSync) ||
+      signin_util::IsSigninPending(source_identity_manager) ||
+      (sync_service && sync_service->GetUserActionableError() !=
+                           syncer::SyncService::UserActionableError::kNone) ||
       source_identity_manager->GetPrimaryAccountId(ConsentLevel::kSignin) ==
           target_account_id ||
       !source_identity_manager->HasAccountWithRefreshToken(target_account_id) ||
