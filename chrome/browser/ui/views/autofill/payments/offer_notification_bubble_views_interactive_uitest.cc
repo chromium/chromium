@@ -2,7 +2,10 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <string_view>
+#include "chrome/browser/ui/views/autofill/payments/offer_notification_bubble_views.h"
+
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "base/strings/strcat.h"
@@ -11,89 +14,101 @@
 #include "build/build_config.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/autofill/payments/payments_ui_constants.h"
-#include "chrome/browser/ui/browser_actions.h"
 #include "chrome/browser/ui/browser_commands.h"
-#include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/chrome_pages.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
-#include "chrome/browser/ui/views/autofill/payments/offer_notification_bubble_views_test_api.h"
 #include "chrome/browser/ui/views/autofill/payments/offer_notification_bubble_views_test_base.h"
-#include "chrome/browser/ui/views/controls/subpage_view.h"
-#include "chrome/browser/ui/views/location_bar/icon_label_bubble_view.h"
 #include "chrome/browser/ui/views/page_action/page_action_view_interface.h"
+#include "chrome/browser/ui/views/page_action/test_support/page_action_interactive_test_mixin.h"
 #include "chrome/common/webui_url_constants.h"
-#include "chrome/test/base/interactive_test_utils.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "chrome/test/interaction/interactive_browser_test.h"
 #include "components/autofill/core/browser/data_manager/payments/payments_data_manager_test_api.h"
-#include "components/autofill/core/browser/data_model/payments/autofill_offer_data.h"
 #include "components/autofill/core/browser/test_utils/test_autofill_clock.h"
 #include "components/autofill/core/common/autofill_payments_features.h"
 #include "components/strings/grit/components_strings.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "ui/actions/actions.h"
-#include "ui/base/clipboard/clipboard.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/strings/grit/ui_strings.h"
-#include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/bubble/bubble_frame_view.h"
-#include "ui/views/controls/button/label_button.h"
-#include "ui/views/interaction/element_tracker_views.h"
-#include "ui/views/test/widget_activation_waiter.h"
-#include "ui/views/test/widget_test.h"
+#include "ui/views/controls/button/button.h"
+#include "ui/views/controls/styled_label.h"
+#include "ui/views/interaction/polling_view_observer.h"
+#include "ui/views/view.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_delegate.h"
+#include "url/gurl.h"
 
 namespace autofill {
 
+namespace {
+
+using CloseButtonFocusObserver =
+    views::test::PollingViewObserver<bool, OfferNotificationBubbleViews>;
+DEFINE_LOCAL_STATE_IDENTIFIER_VALUE(CloseButtonFocusObserver,
+                                    kCloseButtonFocusObserver);
+
+}  // namespace
+
 class OfferNotificationBubbleViewsInteractiveUiTest
-    : public OfferNotificationBubbleViewsTestBase {
+    : public PageActionInteractiveTestMixin<
+          InteractiveBrowserTestMixin<OfferNotificationBubbleViewsTestBase>> {
  public:
   OfferNotificationBubbleViewsInteractiveUiTest() = default;
-
   ~OfferNotificationBubbleViewsInteractiveUiTest() override = default;
   OfferNotificationBubbleViewsInteractiveUiTest(
       const OfferNotificationBubbleViewsInteractiveUiTest&) = delete;
   OfferNotificationBubbleViewsInteractiveUiTest& operator=(
       const OfferNotificationBubbleViewsInteractiveUiTest&) = delete;
 
-  void ShowBubbleForOfferAndVerify() {
-    NavigateTo(chrome::ChromeUINewTabPageURLAsGURL());
-    // Set the initial origin that the bubble will be displayed on.
-    SetUpWalletDirectOfferDataWithDomains(
-        {GetUrl("www.merchantsite1.test", "/"),
-         GetUrl("www.merchantsite2.test", "/")});
-    ResetEventWaiterForSequence({DialogEvent::BUBBLE_SHOWN});
-    NavigateToAndWaitForForm(GetUrl("www.merchantsite1.test", "/first"));
-    ASSERT_TRUE(WaitForObservedEvent());
-    EXPECT_TRUE(IsIconVisible());
-    EXPECT_TRUE(GetOfferNotificationBubbleViews());
+ protected:
+  auto CheckIconVisible(bool visible) {
+    return CheckResult([this]() { return IsIconVisible(); }, visible,
+                       "CheckIconVisible()");
   }
 
-  void CloseBubbleWithReason(views::Widget::ClosedReason closed_reason) {
-    ASSERT_TRUE(GetOfferNotificationBubbleViews());
-    auto* widget = GetOfferNotificationBubbleViews()->GetWidget();
-    ASSERT_TRUE(widget);
-    views::test::WidgetDestroyedWaiter destroyed_waiter(widget);
-    widget->CloseWithReason(closed_reason);
-    destroyed_waiter.Wait();
-    EXPECT_FALSE(GetOfferNotificationBubbleViews());
-    EXPECT_TRUE(IsIconVisible());
+  // Sets up an offer for two merchant sites, navigates to the first one and
+  // waits for the bubble and the icon to show.
+  auto ShowBubbleForOffer() {
+    return Steps(Do([this]() {
+                   NavigateTo(chrome::ChromeUINewTabPageURLAsGURL());
+                   SetUpWalletDirectOfferDataWithDomains(
+                       {GetUrl("www.merchantsite1.test", "/"),
+                        GetUrl("www.merchantsite2.test", "/")});
+                   NavigateTo(GetUrl("www.merchantsite1.test", "/first"));
+                 }),
+                 WaitForShow(kOfferNotificationBubbleElementId),
+                 CheckIconVisible(true));
   }
 
-  void InvokeActionAndReshowBubble() {
-    auto* icon = GetOfferNotificationPageActionView();
-    EXPECT_TRUE(icon);
-    ResetEventWaiterForSequence({DialogEvent::BUBBLE_SHOWN});
-    actions::ActionManager::Get()
-        .FindAction(kActionOffersAndRewardsForPage,
-                    BrowserActions::From(browser())->root_action_item())
-        ->InvokeAction();
-    ASSERT_TRUE(WaitForObservedEvent());
-    EXPECT_TRUE(IsIconVisible());
-    EXPECT_TRUE(GetOfferNotificationBubbleViews());
+  // Checks the bubble's body text. As in the bubble, the `BEGIN_LINK` and
+  // `END_LINK` placeholders around the link text are replaced with empty
+  // strings.
+  auto CheckLabelText(int message_id) {
+    std::vector<size_t> offsets;
+    return CheckViewProperty(
+        kOfferNotificationBubbleLabelElementId, &views::StyledLabel::GetText,
+        l10n_util::GetStringFUTF16(message_id, std::u16string(),
+                                   std::u16string(), &offsets));
+  }
+
+  // Clicks the link at the end of the bubble's body text.
+  auto ClickLabelLink() {
+    return WithView(kOfferNotificationBubbleLabelElementId,
+                    [](views::StyledLabel* label) {
+                      label->ClickFirstLinkForTesting();
+                    })
+        .SetMustRemainVisible(false);
+  }
+
+  auto CheckActiveTabUrl(GURL url) {
+    return CheckResult(
+        [this]() { return GetActiveWebContents()->GetVisibleURL(); },
+        std::move(url), "CheckActiveTabUrl()");
   }
 
   void ClearNotificationActiveDomainsForTesting() {
@@ -162,34 +177,19 @@ IN_PROC_BROWSER_TEST_F(
     SCOPED_TRACE(base::StrCat(
         {test_case.url_navigated_to.spec(), ", bubble should be=",
          test_case.bubble_should_be_visible ? "visible" : "invisible"}));
-    ClearNotificationActiveDomainsForTesting();
-    NavigateTo(chrome::ChromeUINewTabPageURLAsGURL());
-
-    ResetEventWaiterForSequence({DialogEvent::BUBBLE_SHOWN});
-    NavigateToAndWaitForForm(GetUrl("www.merchantsite1.test", "/first"));
-    ASSERT_TRUE(WaitForObservedEvent());
-
-    // Bubble should be visible.
-    ASSERT_TRUE(IsIconVisible());
-    ASSERT_TRUE(GetOfferNotificationBubbleViews());
-
-    auto navigate = [&]() {
-      NavigateToAndWaitForForm(test_case.url_navigated_to);
-    };
-
-    // Navigate to a different url, and verify bubble/icon visibility.
-    if (test_case.bubble_should_be_visible) {
-      navigate();
-    } else {
-      views::test::WidgetDestroyedWaiter destroyed_waiter(
-          GetOfferNotificationBubbleViews()->GetWidget());
-      navigate();
-      destroyed_waiter.Wait();
-    }
-
-    EXPECT_EQ(test_case.bubble_should_be_visible, IsIconVisible());
-    EXPECT_EQ(test_case.bubble_should_be_visible,
-              !!GetOfferNotificationBubbleViews());
+    RunTestSequence(
+        Do([this]() {
+          ClearNotificationActiveDomainsForTesting();
+          NavigateTo(chrome::ChromeUINewTabPageURLAsGURL());
+          NavigateTo(GetUrl("www.merchantsite1.test", "/first"));
+        }),
+        WaitForShow(kOfferNotificationBubbleElementId), CheckIconVisible(true),
+        // Navigate to a different url, and verify bubble/icon visibility.
+        Do([&]() { NavigateTo(test_case.url_navigated_to); }),
+        test_case.bubble_should_be_visible
+            ? Steps(EnsurePresent(kOfferNotificationBubbleElementId))
+            : Steps(WaitForHide(kOfferNotificationBubbleElementId)),
+        CheckIconVisible(test_case.bubble_should_be_visible));
   }
 }
 
@@ -198,16 +198,14 @@ IN_PROC_BROWSER_TEST_F(
 // notification must show when that happens, not just on navigation.
 IN_PROC_BROWSER_TEST_F(OfferNotificationBubbleViewsInteractiveUiTest,
                        OfferArrivesAfterNavigation) {
-  NavigateToAndWaitForForm(GetUrl("www.merchantsite1.test", "/first"));
-  ASSERT_FALSE(IsIconVisible());
-
-  ResetEventWaiterForSequence({DialogEvent::BUBBLE_SHOWN});
-  SetUpWalletDirectOfferDataWithDomains(
-      {GetUrl("www.merchantsite1.test", "/")});
-  ASSERT_TRUE(WaitForObservedEvent());
-
-  EXPECT_TRUE(IsIconVisible());
-  EXPECT_TRUE(GetOfferNotificationBubbleViews());
+  RunTestSequence(
+      Do([this]() { NavigateTo(GetUrl("www.merchantsite1.test", "/first")); }),
+      CheckIconVisible(false),
+      EnsureNotPresent(kOfferNotificationBubbleElementId), Do([this]() {
+        SetUpWalletDirectOfferDataWithDomains(
+            {GetUrl("www.merchantsite1.test", "/")});
+      }),
+      WaitForShow(kOfferNotificationBubbleElementId), CheckIconVisible(true));
 }
 
 // Verifies the behavior of the offer notification bubble on different tabs.
@@ -225,176 +223,153 @@ IN_PROC_BROWSER_TEST_F(OfferNotificationBubbleViewsInteractiveUiTest,
 // is not, since we have shown the offer bubble in the tab of merchant site 1.
 IN_PROC_BROWSER_TEST_F(OfferNotificationBubbleViewsInteractiveUiTest,
                        CrossTabTracking) {
-  SetUpWalletDirectOfferDataWithDomains(
-      {GetUrl("www.merchantsite1.test", "/"),
-       GetUrl("www.merchantsite2.test", "/")});
+  auto activate_tab = [this](int index) {
+    return Do([this, index]() {
+      browser()->GetTabStripModel()->ActivateTabAt(index);
+    });
+  };
 
-  // Makes sure the foreground tab is a blank site.
-  NavigateTo(GURL("about:blank"));
+  RunTestSequence(
+      Do([this]() {
+        SetUpWalletDirectOfferDataWithDomains(
+            {GetUrl("www.merchantsite1.test", "/"),
+             GetUrl("www.merchantsite2.test", "/")});
 
-  // Creates first background tab.
-  ui_test_utils::NavigateToURLWithDisposition(
-      browser(), GetUrl("www.merchantsite1.test", "/"),
-      ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
-      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
-  OfferNotificationBubbleControllerImpl* controller =
-      static_cast<OfferNotificationBubbleControllerImpl*>(
-          OfferNotificationBubbleController::GetOrCreate(
-              browser()->GetTabStripModel()->GetWebContentsAt(1)));
-  ASSERT_TRUE(controller);
-  AddEventObserverToController(controller);
+        // Makes sure the foreground tab is a blank site.
+        NavigateTo(GURL("about:blank"));
 
-  // Creates another merchant website in a second background tab.
-  ui_test_utils::NavigateToURLWithDisposition(
-      browser(), GetUrl("www.merchantsite2.test", "/"),
-      ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
-      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
-  controller = static_cast<OfferNotificationBubbleControllerImpl*>(
-      OfferNotificationBubbleController::GetOrCreate(
-          browser()->GetTabStripModel()->GetWebContentsAt(2)));
-  ASSERT_TRUE(controller);
-  AddEventObserverToController(controller);
-
-  // On current page notification should not be active.
-  EXPECT_FALSE(IsIconVisible());
-  EXPECT_FALSE(GetOfferNotificationBubbleViews());
-
-  // Change to the first background tab.
-  ResetEventWaiterForSequence({DialogEvent::BUBBLE_SHOWN});
-  browser()->GetTabStripModel()->ActivateTabAt(1);
-  ASSERT_TRUE(WaitForObservedEvent());
-  // Icon should always be visible, and the bubble should be visible too.
-  EXPECT_TRUE(IsIconVisible());
-  ASSERT_TRUE(GetOfferNotificationBubbleViews());
-
-  // Change back to the "original tab". The destroyed_waiter will wail until the
-  // bubble is successfully dismissed and destroyed before proceeding with the
-  // checks.
-  views::test::WidgetDestroyedWaiter destroyed_waiter(
-      GetOfferNotificationBubbleViews()->GetWidget());
-  browser()->GetTabStripModel()->ActivateTabAt(0);
-  destroyed_waiter.Wait();
-  // The icon and the bubble should not be visible.
-  EXPECT_FALSE(IsIconVisible());
-  EXPECT_FALSE(GetOfferNotificationBubbleViews());
-
-  // Change to the second background tab.
-  browser()->GetTabStripModel()->ActivateTabAt(2);
-  // Icon should be visible and the bubble should not be visible.
-  EXPECT_TRUE(IsIconVisible());
-  EXPECT_FALSE(GetOfferNotificationBubbleViews());
+        // Creates a merchant website in each of two background tabs.
+        for (const char* host :
+             {"www.merchantsite1.test", "www.merchantsite2.test"}) {
+          ui_test_utils::NavigateToURLWithDisposition(
+              browser(), GetUrl(host, "/"),
+              ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
+              ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+        }
+      }),
+      // On current page notification should not be active.
+      CheckIconVisible(false),
+      EnsureNotPresent(kOfferNotificationBubbleElementId),
+      // Change to the first background tab. The icon and the bubble should be
+      // visible.
+      activate_tab(1), WaitForShow(kOfferNotificationBubbleElementId),
+      CheckIconVisible(true),
+      // Change back to the original tab. The icon and the bubble should not be
+      // visible.
+      activate_tab(0), WaitForHide(kOfferNotificationBubbleElementId),
+      CheckIconVisible(false),
+      // Change to the second background tab. The icon should be visible but
+      // the bubble should not.
+      activate_tab(2), CheckIconVisible(true),
+      EnsureNotPresent(kOfferNotificationBubbleElementId));
 }
 
 IN_PROC_BROWSER_TEST_F(
     OfferNotificationBubbleViewsWithoutOffersAndLoyaltyCardsSettingsInteractiveUiTest,
     ShowWalletDirectOfferBubble) {
-  ShowBubbleForOfferAndVerify();
-  ASSERT_TRUE(GetOfferNotificationBubbleViews());
-  ASSERT_TRUE(IsIconVisible());
-
-  EXPECT_EQ(GetOfferNotificationBubbleViews()
-                ->GetWidget()
+  RunTestSequence(
+      ShowBubbleForOffer(),
+      CheckView(
+          kOfferNotificationBubbleElementId,
+          [](views::View* bubble) {
+            return bubble->GetWidget()->widget_delegate()->GetWindowTitle();
+          },
+          base::ASCIIToUTF16(GetDefaultTestOfferShortTitle())),
+      CheckLabelText(IDS_AUTOFILL_WALLET_DIRECT_OFFER_REMINDER_BODY_TEXT),
+      // The accessible title includes the Google Wallet logo.
+      CheckView(
+          kOfferNotificationBubbleElementId,
+          [](views::View* bubble) {
+            return bubble->GetWidget()
                 ->widget_delegate()
-                ->GetWindowTitle(),
-            base::ASCIIToUTF16(GetDefaultTestOfferShortTitle()));
-  std::vector<size_t> offsets;
-  EXPECT_EQ(test_api(*GetOfferNotificationBubbleViews())
-                .wallet_direct_offer_label()
-                ->GetText(),
-            l10n_util::GetStringFUTF16(
-                IDS_AUTOFILL_WALLET_DIRECT_OFFER_REMINDER_BODY_TEXT,
-                std::u16string(), std::u16string(), &offsets));
-
-  // The accessible title includes the Google Wallet logo.
-  EXPECT_EQ(GetOfferNotificationBubbleViews()
-                ->GetWidget()
-                ->widget_delegate()
-                ->GetAccessibleWindowTitle(),
-            l10n_util::GetStringFUTF16(
-                IDS_CONCAT_TWO_STRINGS_WITH_COMMA,
-                base::ASCIIToUTF16(GetDefaultTestOfferShortTitle()),
-                l10n_util::GetStringUTF16(
-                    IDS_AUTOFILL_GOOGLE_WALLET_LOGO_ACCESSIBLE_NAME)));
-
-  // Simulate clicking on the terms and conditions link.
-  test_api(*GetOfferNotificationBubbleViews()).OnOfferDetailsLinkClicked();
-  EXPECT_EQ(
-      browser()->GetTabStripModel()->GetActiveWebContents()->GetVisibleURL(),
-      GURL(GetDefaultTestDetailsUrlString()));
+                ->GetAccessibleWindowTitle();
+          },
+          l10n_util::GetStringFUTF16(
+              IDS_CONCAT_TWO_STRINGS_WITH_COMMA,
+              base::ASCIIToUTF16(GetDefaultTestOfferShortTitle()),
+              l10n_util::GetStringUTF16(
+                  IDS_AUTOFILL_GOOGLE_WALLET_LOGO_ACCESSIBLE_NAME))),
+      // Click on the terms and conditions link.
+      ClickLabelLink(),
+      CheckActiveTabUrl(GURL(GetDefaultTestDetailsUrlString())));
 }
 
 // The accessibility shortcut to focus an inactive bubble focuses the bubble's
 // close button.
 IN_PROC_BROWSER_TEST_F(OfferNotificationBubbleViewsInteractiveUiTest,
                        FocusInactivePopupForAccessibility_FocusesBubble) {
-  ShowBubbleForOfferAndVerify();
-  OfferNotificationBubbleViews* bubble = GetOfferNotificationBubbleViews();
-  ASSERT_TRUE(bubble);
-  views::Button* close_button = bubble->GetBubbleFrameView()->close_button();
-  ASSERT_TRUE(close_button);
-  EXPECT_FALSE(close_button->HasFocus());
-
-  chrome::FocusInactivePopupForAccessibility(browser());
-  views::test::WaitForWidgetActive(bubble->GetWidget(), true);
-
-  EXPECT_TRUE(close_button->HasFocus());
+  RunTestSequence(
+      ShowBubbleForOffer(),
+      CheckView(
+          kOfferNotificationBubbleElementId,
+          [](OfferNotificationBubbleViews* bubble) {
+            return bubble->GetBubbleFrameView()->close_button()->HasFocus();
+          },
+          false),
+      PollView(
+          kCloseButtonFocusObserver, kOfferNotificationBubbleElementId,
+          [](const OfferNotificationBubbleViews* bubble) {
+            return bubble->GetBubbleFrameView()->close_button()->HasFocus();
+          }),
+      Do([this]() { chrome::FocusInactivePopupForAccessibility(browser()); }),
+      WaitForState(kCloseButtonFocusObserver, true));
 }
 
 IN_PROC_BROWSER_TEST_F(
     OfferNotificationBubbleViewsWithoutOffersAndLoyaltyCardsSettingsInteractiveUiTest,
     ReshowOfferNotificationBubble_OfferDeletedBetweenShows) {
-  ShowBubbleForOfferAndVerify();
-  ASSERT_TRUE(GetOfferNotificationBubbleViews());
-  ASSERT_TRUE(IsIconVisible());
-
-  // Simulate the user closing the bubble.
-  CloseBubbleWithReason(views::Widget::ClosedReason::kCloseButtonClicked);
-
-  // Simulate the user clearing server data.
-  personal_data()->payments_data_manager().ClearAllServerDataForTesting();
-
-  // Simulate the user re-showing the bubble by clicking on the icon.
-  InvokeActionAndReshowBubble();
-  ASSERT_TRUE(GetOfferNotificationBubbleViews());
-  ASSERT_TRUE(IsIconVisible());
-
-  std::vector<size_t> offsets;
-  EXPECT_EQ(test_api(*GetOfferNotificationBubbleViews())
-                .wallet_direct_offer_label()
-                ->GetText(),
-            l10n_util::GetStringFUTF16(
-                IDS_AUTOFILL_WALLET_DIRECT_OFFER_REMINDER_BODY_TEXT,
-                std::u16string(), std::u16string(), &offsets));
-
-  // Simulate clicking on the terms and conditions link.
-  test_api(*GetOfferNotificationBubbleViews()).OnOfferDetailsLinkClicked();
-  EXPECT_EQ(
-      browser()->GetTabStripModel()->GetActiveWebContents()->GetVisibleURL(),
-      GURL(GetDefaultTestDetailsUrlString()));
+  RunTestSequence(
+      ShowBubbleForOffer(),
+      // Simulate the user closing the bubble.
+      WithView(kOfferNotificationBubbleElementId,
+               [](views::View* bubble) {
+                 bubble->GetWidget()->CloseWithReason(
+                     views::Widget::ClosedReason::kCloseButtonClicked);
+               })
+          .SetMustRemainVisible(false),
+      WaitForHide(kOfferNotificationBubbleElementId), CheckIconVisible(true),
+      // Simulate the user clearing server data.
+      Do([this]() {
+        personal_data()->payments_data_manager().ClearAllServerDataForTesting();
+      }),
+      // Simulate the user re-showing the bubble by clicking on the icon.
+      InvokePageAction(kActionOffersAndRewardsForPage),
+      WaitForShow(kOfferNotificationBubbleElementId), CheckIconVisible(true),
+      CheckLabelText(IDS_AUTOFILL_WALLET_DIRECT_OFFER_REMINDER_BODY_TEXT),
+      // Click on the terms and conditions link.
+      ClickLabelLink(),
+      CheckActiveTabUrl(GURL(GetDefaultTestDetailsUrlString())));
 }
 
 // Payments data changes, e.g. to cards or to offers for other sites, must not
 // collapse a showing bubble to its icon.
 IN_PROC_BROWSER_TEST_F(OfferNotificationBubbleViewsInteractiveUiTest,
                        PaymentsDataChanged_KeepsBubbleShowing) {
-  ShowBubbleForOfferAndVerify();
-  test_clock_.Advance(kAutofillBubbleSurviveNavigationTime + base::Seconds(1));
-
-  test_api(personal_data()->payments_data_manager()).NotifyObservers();
-
-  EXPECT_TRUE(GetOfferNotificationBubbleViews());
-  EXPECT_TRUE(IsIconVisible());
+  RunTestSequence(
+      ShowBubbleForOffer(), Do([this]() {
+        test_clock_.Advance(kAutofillBubbleSurviveNavigationTime +
+                            base::Seconds(1));
+        test_api(personal_data()->payments_data_manager()).NotifyObservers();
+      }),
+      EnsurePresent(kOfferNotificationBubbleElementId), CheckIconVisible(true));
 }
 
 IN_PROC_BROWSER_TEST_F(OfferNotificationBubbleViewsInteractiveUiTest,
                        IconViewAccessibleName) {
-  ShowBubbleForOfferAndVerify();
-  EXPECT_EQ(GetOfferNotificationPageActionView()->GetAccessibleName(),
-            l10n_util::GetStringUTF16(
-                IDS_AUTOFILL_OFFERS_REMINDER_ICON_TOOLTIP_TEXT));
-  EXPECT_EQ(GetOfferNotificationPageActionView()->GetTooltipText(),
-            l10n_util::GetStringUTF16(
-                IDS_AUTOFILL_OFFERS_REMINDER_ICON_TOOLTIP_TEXT));
+  const std::u16string expected_name =
+      l10n_util::GetStringUTF16(IDS_AUTOFILL_OFFERS_REMINDER_ICON_TOOLTIP_TEXT);
+  RunTestSequence(
+      ShowBubbleForOffer(),
+      CheckResult(
+          [this]() {
+            return GetOfferNotificationPageActionView()->GetAccessibleName();
+          },
+          expected_name, "CheckIconAccessibleName()"),
+      CheckResult(
+          [this]() {
+            return GetOfferNotificationPageActionView()->GetTooltipText();
+          },
+          expected_name, "CheckIconTooltip()"));
 }
 
 class
@@ -415,23 +390,14 @@ class
 IN_PROC_BROWSER_TEST_F(
     OfferNotificationBubbleViewsWithOffersAndLoyaltyCardsSettingsInteractiveUiTest,
     ShowWalletDirectOfferBubble_ManageOffersLink) {
-  ShowBubbleForOfferAndVerify();
-  ASSERT_TRUE(GetOfferNotificationBubbleViews());
-
-  std::vector<size_t> offsets;
-  EXPECT_EQ(
-      test_api(*GetOfferNotificationBubbleViews())
-          .wallet_direct_offer_label()
-          ->GetText(),
-      l10n_util::GetStringFUTF16(
-          IDS_AUTOFILL_WALLET_DIRECT_OFFER_REMINDER_BODY_TEXT_WITH_MANAGE_OFFERS_LINK,
-          std::u16string(), std::u16string(), &offsets));
-
-  // Simulate clicking on the "Manage offers" link.
-  test_api(*GetOfferNotificationBubbleViews()).OnManageOffersLinkClicked();
-  EXPECT_EQ(
-      browser()->GetTabStripModel()->GetActiveWebContents()->GetVisibleURL(),
-      chrome::GetSettingsUrl(chrome::kOffersAndLoyaltyCardsSubPage));
+  RunTestSequence(
+      ShowBubbleForOffer(),
+      CheckLabelText(
+          IDS_AUTOFILL_WALLET_DIRECT_OFFER_REMINDER_BODY_TEXT_WITH_MANAGE_OFFERS_LINK),
+      // Click on the "Manage offers" link.
+      ClickLabelLink(),
+      CheckActiveTabUrl(
+          chrome::GetSettingsUrl(chrome::kOffersAndLoyaltyCardsSubPage)));
 }
 
 }  // namespace autofill

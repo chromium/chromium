@@ -21,6 +21,7 @@ class WebContents;
 namespace autofill {
 
 DECLARE_ELEMENT_IDENTIFIER_VALUE(kOfferNotificationBubbleElementId);
+DECLARE_ELEMENT_IDENTIFIER_VALUE(kOfferNotificationBubbleLabelElementId);
 
 // This class implements the Desktop bubble that displays an offer saved to the
 // user's Google Wallet for the current page domain. It shows the offer's short
@@ -38,10 +39,6 @@ class OfferNotificationBubbleViews : public AutofillLocationBarBubble {
   ~OfferNotificationBubbleViews() override;
 
  private:
-  // TODO(crbug.com/40947801): Convert the interactive UI tests to use the
-  // Kombucha framework.
-  friend class OfferNotificationBubbleViewsTestApi;
-
   // AutofillBubbleBase:
   void Hide() override;
 

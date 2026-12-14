@@ -5,7 +5,6 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_AUTOFILL_PAYMENTS_OFFER_NOTIFICATION_BUBBLE_VIEWS_TEST_BASE_H_
 #define CHROME_BROWSER_UI_VIEWS_AUTOFILL_PAYMENTS_OFFER_NOTIFICATION_BUBBLE_VIEWS_TEST_BASE_H_
 
-#include <list>
 #include <memory>
 #include <string>
 #include <vector>
@@ -24,7 +23,6 @@
 #include "components/autofill/core/browser/foundations/test_autofill_manager_waiter.h"
 #include "components/autofill/core/browser/payments/autofill_offer_manager.h"
 #include "components/autofill/core/browser/test_utils/autofill_test_util.h"
-#include "components/autofill/core/browser/test_utils/test_event_waiter.h"
 #include "content/public/test/content_mock_cert_verifier.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
@@ -38,9 +36,7 @@ namespace autofill {
 
 // Test base class for the OfferNotificationBubbleViews related tests. Provides
 // helper function and common setups.
-class OfferNotificationBubbleViewsTestBase
-    : public InProcessBrowserTest,
-      public OfferNotificationBubbleControllerImpl::ObserverForTest {
+class OfferNotificationBubbleViewsTestBase : public InProcessBrowserTest {
  public:
   class TestAutofillManager : public BrowserAutofillManager {
    public:
@@ -57,11 +53,6 @@ class OfferNotificationBubbleViewsTestBase
         {AutofillManagerEvent::kFormsSeen}};
   };
 
-  // Various events that can be waited on by the DialogEventWaiter.
-  enum class DialogEvent : int {
-    BUBBLE_SHOWN,
-  };
-
   OfferNotificationBubbleViewsTestBase();
   ~OfferNotificationBubbleViewsTestBase() override;
   OfferNotificationBubbleViewsTestBase(
@@ -73,9 +64,6 @@ class OfferNotificationBubbleViewsTestBase
   void SetUpOnMainThread() override;
   void TearDownOnMainThread() override;
   void SetUpCommandLine(base::CommandLine* command_line) override;
-
-  // OfferNotificationBubbleControllerImpl::ObserverForTest:
-  void OnBubbleShown() override;
 
   std::unique_ptr<AutofillOfferData> CreateWalletDirectOfferDataWithDomains(
       const std::vector<GURL>& domains);
@@ -99,16 +87,7 @@ class OfferNotificationBubbleViewsTestBase
 
   content::WebContents* GetActiveWebContents();
 
-  void AddEventObserverToController(
-      OfferNotificationBubbleControllerImpl* controller);
-
-  void ResetEventWaiterForSequence(std::list<DialogEvent> event_sequence);
-
   AutofillOfferManager* GetOfferManager();
-
-  [[nodiscard]] testing::AssertionResult WaitForObservedEvent() {
-    return event_waiter_->Wait();
-  }
 
   PersonalDataManager* personal_data() { return personal_data_; }
 
@@ -129,7 +108,6 @@ class OfferNotificationBubbleViewsTestBase
   test::AutofillBrowserTestEnvironment autofill_test_environment_;
   TestAutofillManagerInjector<TestAutofillManager> autofill_manager_injector_;
   raw_ptr<PersonalDataManager> personal_data_ = nullptr;
-  std::unique_ptr<EventWaiter<DialogEvent>> event_waiter_;
   net::EmbeddedTestServer https_server_;
   content::ContentMockCertVerifier cert_verifier_;
   base::test::ScopedFeatureList feature_list_;

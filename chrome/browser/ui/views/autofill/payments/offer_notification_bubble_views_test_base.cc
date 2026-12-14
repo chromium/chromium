@@ -48,13 +48,6 @@ OfferNotificationBubbleViewsTestBase::~OfferNotificationBubbleViewsTestBase() =
     default;
 
 void OfferNotificationBubbleViewsTestBase::SetUpOnMainThread() {
-  // Set up this class as the ObserverForTest implementation.
-  OfferNotificationBubbleControllerImpl* controller =
-      static_cast<OfferNotificationBubbleControllerImpl*>(
-          OfferNotificationBubbleController::GetOrCreate(
-              GetActiveWebContents()));
-  AddEventObserverToController(controller);
-
   personal_data_ =
       PersonalDataManagerFactory::GetForBrowserContext(browser()->GetProfile());
 
@@ -93,12 +86,6 @@ void OfferNotificationBubbleViewsTestBase::TearDownOnMainThread() {
 void OfferNotificationBubbleViewsTestBase::SetUpCommandLine(
     base::CommandLine* command_line) {
   cert_verifier_.SetUpCommandLine(command_line);
-}
-
-void OfferNotificationBubbleViewsTestBase::OnBubbleShown() {
-  if (event_waiter_) {
-    event_waiter_->OnEvent(DialogEvent::BUBBLE_SHOWN);
-  }
 }
 
 std::unique_ptr<AutofillOfferData>
@@ -173,18 +160,6 @@ bool OfferNotificationBubbleViewsTestBase::IsIconVisible() {
 content::WebContents*
 OfferNotificationBubbleViewsTestBase::GetActiveWebContents() {
   return browser()->GetTabStripModel()->GetActiveWebContents();
-}
-
-void OfferNotificationBubbleViewsTestBase::AddEventObserverToController(
-    OfferNotificationBubbleControllerImpl* controller) {
-  DCHECK(controller);
-  controller->SetEventObserverForTesting(this);
-}
-
-void OfferNotificationBubbleViewsTestBase::ResetEventWaiterForSequence(
-    std::list<DialogEvent> event_sequence) {
-  event_waiter_ =
-      std::make_unique<EventWaiter<DialogEvent>>(std::move(event_sequence));
 }
 
 std::string OfferNotificationBubbleViewsTestBase::GetDefaultTestPromoCode()

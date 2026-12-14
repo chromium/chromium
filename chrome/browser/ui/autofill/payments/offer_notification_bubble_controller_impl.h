@@ -8,7 +8,7 @@
 #include <optional>
 
 #include "base/auto_reset.h"
-#include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/scoped_observation.h"
 #include "base/time/time.h"
 #include "chrome/browser/ui/autofill/autofill_bubble_controller_base.h"
@@ -33,14 +33,6 @@ class OfferNotificationBubbleControllerImpl
       public content::WebContentsUserData<
           OfferNotificationBubbleControllerImpl> {
  public:
-  // An observer class used by browsertests that gets notified whenever
-  // particular actions occur.
-  class ObserverForTest {
-   public:
-    virtual ~ObserverForTest() = default;
-    virtual void OnBubbleShown() {}
-  };
-
   ~OfferNotificationBubbleControllerImpl() override;
   OfferNotificationBubbleControllerImpl(
       const OfferNotificationBubbleControllerImpl&) = delete;
@@ -92,7 +84,6 @@ class OfferNotificationBubbleControllerImpl
   friend class content::WebContentsUserData<
       OfferNotificationBubbleControllerImpl>;
   friend class OfferNotificationBubbleControllerImplTest;
-  friend class OfferNotificationBubbleViewsTestBase;
 
   // AutofillBubbleControllerBase:
   AutofillBubbleBase* DoShowBubble() override;
@@ -104,11 +95,6 @@ class OfferNotificationBubbleControllerImpl
   // `should_show_icon` decides whether the icon should be visible after the
   // bubble is dismissed.
   void HideBubbleAndClearTimestamp(bool should_show_icon);
-
-  // For testing.
-  void SetEventObserverForTesting(ObserverForTest* observer) {
-    observer_for_testing_ = observer;
-  }
 
   // The timestamp that the bubble has been shown. Used to check if the bubble
   // has been shown for longer than kAutofillBubbleSurviveNavigationTime.
@@ -124,8 +110,6 @@ class OfferNotificationBubbleControllerImpl
 
   // Whether the omnibox icon for the bubble should be visible.
   bool is_icon_visible_ = false;
-
-  raw_ptr<ObserverForTest> observer_for_testing_ = nullptr;
 
   const raw_ref<tabs::TabInterface> tab_interface_;
 

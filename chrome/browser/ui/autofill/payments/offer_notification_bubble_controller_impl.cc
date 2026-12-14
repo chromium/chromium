@@ -185,9 +185,6 @@ AutofillBubbleBase* OfferNotificationBubbleControllerImpl::DoShowBubble() {
 
   bubble_shown_timestamp_ = AutofillClock::Now();
 
-  if (observer_for_testing_) {
-    observer_for_testing_->OnBubbleShown();
-  }
   return bubble;
 }
 

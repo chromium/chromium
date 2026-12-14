@@ -33,6 +33,7 @@
 
 namespace autofill {
 DEFINE_ELEMENT_IDENTIFIER_VALUE(kOfferNotificationBubbleElementId);
+DEFINE_ELEMENT_IDENTIFIER_VALUE(kOfferNotificationBubbleLabelElementId);
 
 OfferNotificationBubbleViews::OfferNotificationBubbleViews(
     views::BubbleAnchor anchor_view,
@@ -94,6 +95,8 @@ void OfferNotificationBubbleViews::Init() {
 
   wallet_direct_offer_label_ =
       AddChildView(std::make_unique<views::StyledLabel>());
+  wallet_direct_offer_label_->SetProperty(
+      views::kElementIdentifierKey, kOfferNotificationBubbleLabelElementId);
   wallet_direct_offer_label_->SetText(label_text);
   wallet_direct_offer_label_->SetTextContext(
       ChromeTextContext::CONTEXT_DIALOG_BODY_TEXT_SMALL);
