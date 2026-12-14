@@ -453,9 +453,6 @@ chromium-metrics-reviews@google.com.
       summary="IOS Lens overlay Escape Hatch"/>
   <variant name="IPH_iOSLensPromoDesktop"
       summary="showing the iOS lens promo on desktop"/>
-  <variant name="IPH_iOSNewIAPromoFeature"
-      summary="showing the IPH when the user is starting the app with the new
-               IA for the first time"/>
   <variant name="IPH_iOSOverflowMenuCustomization"
       summary="overflow menu customization"/>
   <variant name="IPH_iOSPageActionMenu"
