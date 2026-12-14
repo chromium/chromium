@@ -14,12 +14,14 @@
 #include "chrome/test/views/chrome_views_test_base.h"
 #include "components/strings/grit/components_strings.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/interaction/element_test_util.h"
 #include "ui/base/interaction/element_tracker.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/bubble/bubble_frame_view.h"
+#include "ui/views/controls/button/button.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/styled_label.h"
@@ -194,6 +196,44 @@ TEST_F(ContextualTasksOnboardingBubbleViewTest,
   EXPECT_TRUE(delegate->GetAnchor().IsNull());
   EXPECT_TRUE(bubble_widget_->IsClosed());
   close_waiter.Wait();
+}
+
+TEST_F(ContextualTasksOnboardingBubbleViewTest,
+       AcceptButtonDoesNotAppearDisabledWhenInactive) {
+  views::test::WidgetTest::SimulateNativeActivate(anchor_widget_.get());
+  ASSERT_TRUE(anchor_widget_->ShouldPaintAsActive());
+
+  CreateAndShowBubble(Variant::kOnboarding);
+  auto* view = GetBubbleView();
+  ASSERT_NE(view, nullptr);
+  views::MdTextButton* accept_button = view->accept_button_for_testing();
+  EXPECT_FALSE(accept_button->has_paint_as_active_subscription_for_testing());
+  EXPECT_EQ(accept_button->GetVisualState(), views::Button::STATE_NORMAL);
+  EXPECT_EQ(accept_button->GetCurrentTextColor(), SK_ColorWHITE);
+
+  // Deactivate the anchor widget so neither the anchor nor the bubble paints as
+  // active.
+  std::unique_ptr<views::Widget> other_widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  other_widget->Show();
+  views::test::WidgetTest::SimulateNativeActivate(other_widget.get());
+  ASSERT_FALSE(anchor_widget_->ShouldPaintAsActive());
+  ASSERT_FALSE(bubble_widget_->ShouldPaintAsActive());
+
+  EXPECT_EQ(accept_button->GetVisualState(), views::Button::STATE_NORMAL);
+  EXPECT_EQ(accept_button->GetCurrentTextColor(), SK_ColorWHITE);
+
+  // Creating and showing the bubble while the anchor widget is already inactive
+  // also keeps the accept button in its enabled visual state.
+  bubble_widget_.reset();
+  CreateAndShowBubble(Variant::kAskGoogle);
+  view = GetBubbleView();
+  ASSERT_NE(view, nullptr);
+  ASSERT_FALSE(bubble_widget_->ShouldPaintAsActive());
+  accept_button = view->accept_button_for_testing();
+  EXPECT_FALSE(accept_button->has_paint_as_active_subscription_for_testing());
+  EXPECT_EQ(accept_button->GetVisualState(), views::Button::STATE_NORMAL);
+  EXPECT_EQ(accept_button->GetCurrentTextColor(), SK_ColorWHITE);
 }
 
 }  // namespace

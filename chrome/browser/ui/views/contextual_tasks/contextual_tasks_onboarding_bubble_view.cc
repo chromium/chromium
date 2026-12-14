@@ -157,6 +157,10 @@ ContextualTasksOnboardingBubbleView::ContextualTasksOnboardingBubbleView(
   accept_button->SetLabelStyle(views::style::STYLE_BODY_4_MEDIUM);
   accept_button->SetBgColorOverride(ui::kColorRefPrimary40);
   accept_button->SetEnabledTextColors(kBubbleBgColor);
+  // Keep the button in its enabled visual state when the bubble or its parent
+  // window is inactive so the white label remains legible on the custom
+  // primary background override on macOS.
+  accept_button->SetAppearDisabledInInactiveWidget(false);
   accept_button->SetCornerRadius(100);
   accept_button->SetMinSize(gfx::Size(62, 32));
   accept_button->SetCustomPadding(gfx::Insets::VH(6, 16));
