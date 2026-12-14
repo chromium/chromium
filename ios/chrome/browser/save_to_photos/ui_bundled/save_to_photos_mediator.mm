@@ -309,7 +309,7 @@ NSString* const kGooglePhotosAppURLScheme = @"googlephotos";
 
 // Resume the process of saving the image once the data has been fetched.
 - (void)continueSaveImageWithData:(NSData*)imageData {
-  CHECK(_imageName, base::NotFatalUntil::M156);
+  CHECK(_imageName);
   _imageData = imageData;
 
   // Although it is unlikely, the user could sign-out while the image data is
@@ -390,8 +390,8 @@ NSString* const kGooglePhotosAppURLScheme = @"googlephotos";
 // Once the destination account is known, tries to upload the image using the
 // Photos service.
 - (void)tryUploadImage {
-  CHECK(_imageName, base::NotFatalUntil::M156);
-  CHECK(_identity, base::NotFatalUntil::M156);
+  CHECK(_imageName);
+  CHECK(_identity);
   if (!_identity.hasValidAuth) {
     // The account is on the device, but the user is not identified anymore.
     // Let’s offer them to reauthentify first.

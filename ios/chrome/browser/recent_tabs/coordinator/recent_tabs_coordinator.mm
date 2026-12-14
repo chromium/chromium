@@ -117,8 +117,8 @@
   CHECK(!_authenticationService);
   CHECK(!_syncService);
   CHECK(!_reauthCoordinator);
-  CHECK(!_signinCoordinator, base::NotFatalUntil::M156);
-  CHECK(!_signinPromoViewMediator, base::NotFatalUntil::M156);
+  CHECK(!_signinCoordinator);
+  CHECK(!_signinPromoViewMediator);
 }
 
 #pragma mark - ChromeCoordinator

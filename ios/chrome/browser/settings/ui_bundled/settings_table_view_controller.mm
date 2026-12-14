@@ -489,7 +489,7 @@ enum class IOSDefaultBrowserSettingsPassivePromoAction {
                                                               self);
     _subscriptionEligibilityService =
         SubscriptionEligibilityServiceFactory::GetForProfile(_profile);
-    CHECK(_subscriptionEligibilityService, base::NotFatalUntil::M156);
+    CHECK(_subscriptionEligibilityService);
     _subscriptionEligibilityObserverBridge = std::make_unique<
         subscription_eligibility::SubscriptionEligibilityObserverBridge>(
         _subscriptionEligibilityService, self);

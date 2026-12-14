@@ -6,7 +6,6 @@
 
 #import "base/check_op.h"
 #import "base/memory/ptr_util.h"
-#import "base/not_fatal_until.h"
 #import "ios/chrome/app/application_delegate/startup_information.h"
 #import "ios/chrome/app/profile/profile_state.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_callback_manager.h"
@@ -342,7 +341,7 @@ void OverlayPresenterImpl::OverlayWasDismissed(
     request = removed_request_awaiting_dismissal_.get();
   }
 
-  CHECK(request, base::NotFatalUntil::M156);
+  CHECK(request);
   DCHECK_EQ(request->GetRequestId(), request_id);
 
   // Pop the request for overlays dismissed by the user.  The check against

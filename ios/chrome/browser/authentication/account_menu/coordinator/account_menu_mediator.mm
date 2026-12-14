@@ -129,7 +129,7 @@
     CHECK(authService);
     CHECK(identityManager);
     CHECK(avatarProvider);
-    CHECK(subscriptionEligibilityService, base::NotFatalUntil::M156);
+    CHECK(subscriptionEligibilityService);
     _blockUpdates = NO;
     _userInteractionsBlocked = NO;
     _identities = [NSMutableArray array];

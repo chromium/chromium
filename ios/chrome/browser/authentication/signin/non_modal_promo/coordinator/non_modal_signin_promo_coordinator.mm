@@ -50,7 +50,7 @@
 }
 
 - (void)dealloc {
-  CHECK(!_mediator, base::NotFatalUntil::M156);
+  CHECK(!_mediator);
 }
 
 #pragma mark - ChromeCoordinator

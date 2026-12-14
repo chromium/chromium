@@ -8,7 +8,6 @@
 #import "base/files/file_util.h"
 #import "base/functional/bind.h"
 #import "base/functional/callback_helpers.h"
-#import "base/not_fatal_until.h"
 #import "base/task/thread_pool.h"
 #import "components/affiliations/core/browser/affiliation_service.h"
 #import "components/keyed_service/core/service_access_type.h"
@@ -157,7 +156,7 @@ void WebkitStorageDeleted(base::FilePath profile_path, NSError* error) {
 
 + (instancetype)configurationWithIdentifier:(NSUUID*)storageIdentifier {
   if (@available(iOS 17.0, *)) {
-    CHECK(storageIdentifier, base::NotFatalUntil::M156);
+    CHECK(storageIdentifier);
 
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
@@ -185,14 +184,14 @@ void WebkitStorageDeleted(base::FilePath profile_path, NSError* error) {
 
 - (void)remove {
   if (@available(iOS 17.0, *)) {
-    CHECK(_storageIdentifier, base::NotFatalUntil::M156);
-    CHECK(_browserState, base::NotFatalUntil::M156);
+    CHECK(_storageIdentifier);
+    CHECK(_browserState);
 
-    CHECK_EQ(_webViews.allObjects.count, 0u, base::NotFatalUntil::M156);
+    CHECK_EQ(_webViews.allObjects.count, 0u);
     [gProfileScopedConfigurations removeObjectForKey:_storageIdentifier];
 
     base::FilePath profilePath = _browserState->GetStatePath();
-    CHECK(!profilePath.empty(), base::NotFatalUntil::M156);
+    CHECK(!profilePath.empty());
     base::Uuid webkitStorageId = _browserState->GetWebKitStorageID();
 
     __weak __typeof(self) weakSelf = self;

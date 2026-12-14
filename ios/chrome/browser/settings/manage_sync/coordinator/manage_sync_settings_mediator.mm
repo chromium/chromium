@@ -161,7 +161,7 @@ constexpr CGFloat kBatchUploadSymbolPointSize = 22.;
     CHECK(syncService);
     CHECK(authenticationService);
     CHECK(authenticationService->SigninEnabled());
-    CHECK(subscriptionEligibilityService, base::NotFatalUntil::M156);
+    CHECK(subscriptionEligibilityService);
     _syncService = syncService;
     _syncObserver = std::make_unique<SyncObserverBridge>(self, syncService);
     _identityManager = identityManager;

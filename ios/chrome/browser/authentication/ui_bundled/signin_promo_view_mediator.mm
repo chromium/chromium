@@ -883,8 +883,7 @@ id<SystemIdentity> GetDisplayedIdentity(
 }
 
 - (void)dealloc {
-  CHECK_EQ(SigninPromoViewState::kDisconnected, _signinPromoViewState,
-           base::NotFatalUntil::M156)
+  CHECK_EQ(SigninPromoViewState::kDisconnected, _signinPromoViewState)
       << base::SysNSStringToUTF8([self description]);
 }
 
@@ -900,7 +899,7 @@ id<SystemIdentity> GetDisplayedIdentity(
       // received yet. Let's update the promo identity.
       [self accountsOnDeviceDidChange];
     }
-    CHECK(self.displayedIdentity, base::NotFatalUntil::M156)
+    CHECK(self.displayedIdentity)
         << base::SysNSStringToUTF8([self description]);
     SigninPromoViewConfigurator* configurator =
         [[SigninPromoViewConfigurator alloc]
@@ -957,7 +956,7 @@ id<SystemIdentity> GetDisplayedIdentity(
   // Increments the "shown" counter used for histograms. Called when the signin
   // promo view is visible. If the sign-in promo is already visible, this method
   // does nothing.
-  CHECK([self shouldProceedInteraction], base::NotFatalUntil::M156)
+  CHECK([self shouldProceedInteraction])
       << base::SysNSStringToUTF8([self description]);
   if (_signinPromoViewVisibleOnScreen) {
     return;
@@ -1029,7 +1028,7 @@ id<SystemIdentity> GetDisplayedIdentity(
   if (!_signinPromoViewVisibleOnScreen) {
     return;
   }
-  CHECK([self shouldProceedInteraction], base::NotFatalUntil::M156)
+  CHECK([self shouldProceedInteraction])
       << base::SysNSStringToUTF8([self description]);
   _signinPromoViewVisibleOnScreen = NO;
 }
@@ -1166,7 +1165,7 @@ id<SystemIdentity> GetDisplayedIdentity(
 // Note that this number may be zero if the user tap on a promo’s button before
 // the promo is entirely displayed.
 - (void)sendImpressionsTillSigninButtonsHistogram {
-  CHECK([self shouldProceedInteraction], base::NotFatalUntil::M156)
+  CHECK([self shouldProceedInteraction])
       << base::SysNSStringToUTF8([self description]);
   const char* displayedCountPreferenceKey =
       DisplayedCountPreferenceKey(self.accessPoint);
@@ -1212,15 +1211,14 @@ id<SystemIdentity> GetDisplayedIdentity(
 // Shows account settings.
 // The user must be signed-in and sign-in must be enabled.
 - (void)showAccountSettings {
-  CHECK(self.accountSettingsPresenter, base::NotFatalUntil::M156);
+  CHECK(self.accountSettingsPresenter);
   self.signinPromoViewState = SigninPromoViewState::kUserInteracted;
   [self.accountSettingsPresenter showAccountSettings];
 }
 
 // Changes the promo view state, and records the metrics.
 - (void)signinPromoViewIsRemoved {
-  CHECK_NE(SigninPromoViewState::kDisconnected, self.signinPromoViewState,
-           base::NotFatalUntil::M156)
+  CHECK_NE(SigninPromoViewState::kDisconnected, self.signinPromoViewState)
       << base::SysNSStringToUTF8([self description]);
   self.signinPromoViewState = SigninPromoViewState::kDisconnected;
   _signinPromoViewVisibleOnScreen = NO;
@@ -1258,8 +1256,7 @@ id<SystemIdentity> GetDisplayedIdentity(
   if (![self shouldProceedInteraction]) {
     return;
   }
-  CHECK(!self.displayedIdentity, base::NotFatalUntil::M156)
-      << base::SysNSStringToUTF8([self description]);
+  CHECK(!self.displayedIdentity) << base::SysNSStringToUTF8([self description]);
   [self sendImpressionsTillSigninButtonsHistogram];
   // On iOS, the promo does not have a button to add and account when there is
   // already an account on the device. That flow goes through the NOT_DEFAULT
@@ -1286,8 +1283,7 @@ id<SystemIdentity> GetDisplayedIdentity(
 
 - (void)signinPromoViewDidTapPrimaryButtonWithDefaultAccount:
     (SigninPromoView*)signinPromoView {
-  CHECK(self.displayedIdentity, base::NotFatalUntil::M156)
-      << base::SysNSStringToUTF8([self description]);
+  CHECK(self.displayedIdentity) << base::SysNSStringToUTF8([self description]);
   if (![self shouldProceedInteraction]) {
     return;
   }
@@ -1323,8 +1319,7 @@ id<SystemIdentity> GetDisplayedIdentity(
 
 - (void)signinPromoViewDidTapSigninWithOtherAccount:
     (SigninPromoView*)signinPromoView {
-  CHECK(self.displayedIdentity, base::NotFatalUntil::M156)
-      << base::SysNSStringToUTF8([self description]);
+  CHECK(self.displayedIdentity) << base::SysNSStringToUTF8([self description]);
   if (![self shouldProceedInteraction]) {
     return;
   }
@@ -1362,7 +1357,7 @@ id<SystemIdentity> GetDisplayedIdentity(
   const char* alreadySeenSigninViewPreferenceKey =
       AlreadySeenSigninViewPreferenceKey(self.accessPoint,
                                          self.signinPromoAction);
-  CHECK(alreadySeenSigninViewPreferenceKey, base::NotFatalUntil::M156)
+  CHECK(alreadySeenSigninViewPreferenceKey)
       << base::SysNSStringToUTF8([self description]);
   self.prefService->SetBoolean(alreadySeenSigninViewPreferenceKey, true);
 

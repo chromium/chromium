@@ -57,7 +57,7 @@ WebViewBrowserState::WebViewBrowserState(
   if (storage_identifier) {
     webkit_storage_id_ = base::Uuid::ParseCaseInsensitive(
         base::SysNSStringToUTF8(storage_identifier));
-    CHECK(webkit_storage_id_.is_valid(), base::NotFatalUntil::M156);
+    CHECK(webkit_storage_id_.is_valid());
   }
   // A recording browser state must not be associated with another recording
   // browser state. An off the record browser state must be associated with
