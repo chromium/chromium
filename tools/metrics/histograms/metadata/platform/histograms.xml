@@ -2952,30 +2952,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="Platform.ZramCompressedSize" units="MB"
-    expires_after="2023-03-19">
-  <owner>bgeffon@chromium.org</owner>
-  <owner>chromeos-memory@google.com</owner>
-  <summary>
-    Compressed swap size in megabytes. This is the actual amount of RAM used by
-    the system to compress memory (i.e. after compression). Snapshot every 30s.
-  </summary>
-</histogram>
-
-<histogram name="Platform.ZramCompressionRatioPercent" units="%"
-    expires_after="2023-03-19">
-  <owner>bgeffon@chromium.org</owner>
-  <owner>chromeos-memory@google.com</owner>
-  <summary>
-    The ratio of compressed memory (zram) before and after compression when the
-    denominator at least 1 MB. Ratios of interest are between 1 and 6 (typically
-    between 2 and 3), and we express them as a percentage (between 100% and
-    600%). The size of memory before compression includes zero-filled pages.
-    Values close to 100% indicate low compression effectiveness. Snapshot every
-    30s.
-  </summary>
-</histogram>
-
 <histogram name="Platform.{GSC}.ARVStatus" enum="GscArvStatus"
     expires_after="2028-01-31">
   <owner>vbendeb@chromium.org</owner>
