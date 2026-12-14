@@ -326,6 +326,7 @@ void InlineItemsBuilderTemplate<MappingBuilder>::AppendEmptyTextItem(
   item.SetEndCollapseType(InlineItem::kOpaqueToCollapsing);
   item.SetIsEmptyItem(true);
   item.SetIsBlockLevel(true);
+  has_text_ = true;
 }
 
 // Same as AppendBreakOpportunity, but mark the item as IsGenerated().
@@ -1760,6 +1761,7 @@ void InlineItemsBuilderTemplate<MappingBuilder>::DidFinishCollectInlines(
   data->has_ruby_ = has_ruby_;
   data->has_text_emphasis_ = has_text_emphasis_;
   data->is_block_level_ = IsBlockLevel();
+  data->has_block_level_text_ = IsBlockLevel() && has_text_;
   data->changes_may_affect_earlier_lines_ = HasUnicodeBidiPlainText();
   data->is_bisect_line_break_disabled_ = is_bisect_line_break_disabled_;
   data->is_score_line_break_disabled_ = is_score_line_break_disabled_;
@@ -1812,8 +1814,10 @@ void InlineItemsBuilderTemplate<MappingBuilder>::ClearNeedsLayout(
   // Reset previous items if they cannot be reused to prevent stale items
   // for subsequent layouts. Items that can be reused have already been
   // added to the builder.
-  if (object->IsText())
+  if (object->IsText()) {
     To<LayoutText>(object)->ClearInlineItems();
+    has_text_ = true;
+  }
 }
 
 template <typename MappingBuilder>

@@ -38,6 +38,9 @@ struct CORE_EXPORT InlineNodeData final : InlineItemsData {
   bool HasTextEmphasis() const { return has_text_emphasis_; }
 
   bool IsBlockLevel() const { return is_block_level_; }
+  bool HasBlockLevelText() const {
+    return !text_content.IsNull() && has_block_level_text_;
+  }
 
   // True if this node can't use the bisection in `ParagraphLineBreaker`.
   bool IsBisectLineBreakDisabled() const {
@@ -101,6 +104,10 @@ struct CORE_EXPORT InlineNodeData final : InlineItemsData {
   // |BlockLayoutAlgorithm| instead of the |InlineLayoutAlgorithm|. This is
   // done to pick up block-level static-position behaviour.
   bool is_block_level_ : 1;
+
+  // True if `is_block_level_` is true and at least one collapsed LayoutText
+  // child was collected.
+  bool has_block_level_text_ : 1;
 
   // True if changes to an item may affect different layout of earlier lines.
   // May not be able to use line caches even when the line or earlier lines are
