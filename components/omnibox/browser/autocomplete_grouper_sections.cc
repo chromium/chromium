@@ -526,6 +526,44 @@ AndroidWebZpsContextualAskTopSection::AndroidWebZpsContextualAskTopSection(
           },
           group_configs) {}
 
+AndroidWidgetZpsSection::AndroidWidgetZpsSection(
+    const omnibox::GroupConfigMap& group_configs,
+    bool mia_enabled)
+    : ZpsSectionWithMVTiles(
+          15,  // Excludes MV tile count (calculated at runtime).
+          {
+              Group(1,
+                    {
+                        {omnibox::GROUP_MOBILE_SEARCH_READY_OMNIBOX, 1},
+                    }),
+              Group(1,
+                    {
+                        {omnibox::GROUP_MOBILE_CLIPBOARD, 1},
+                    }),
+              Group(OmniboxFieldTrial::kOmniboxNumWebZpsMostVisitedUrls.Get(),
+                    {
+                        {omnibox::GROUP_MOBILE_MOST_VISITED,
+                         OmniboxFieldTrial::kOmniboxNumWebZpsMostVisitedUrls
+                             .Get()},
+                    }),
+              Group(1,
+                    {
+                        {omnibox::GROUP_CROSS_DEVICE_TABS, 1},
+                    }),
+              Group(
+                  OmniboxFieldTrial::kOmniboxNumWebZpsRecentSearches.Get(),
+                  {
+                      {omnibox::GROUP_PERSONALIZED_ZERO_SUGGEST_WITH_MIA,
+                       mia_enabled
+                           ? OmniboxFieldTrial::kOmniboxNumWebZpsRecentSearches
+                                 .Get()
+                           : 0},
+                      {omnibox::GROUP_PERSONALIZED_ZERO_SUGGEST,
+                       OmniboxFieldTrial::kOmniboxNumWebZpsRecentSearches
+                           .Get()},
+                  }),
+          },
+          group_configs) {}
 DesktopNTPZpsSection::DesktopNTPZpsSection(
     const omnibox::GroupConfigMap& group_configs,
     size_t limit,

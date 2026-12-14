@@ -206,6 +206,18 @@ class AndroidWebZpsContextualAskTopSection : public ZpsSectionWithLocalHistory {
       size_t contextual_suggestions_limit);
 };
 
+// Section expressing the Android ZPS limits and grouping for Android widgets.
+// - up to 15 suggestions total (excluding MV tiles).
+//  - up to 1 verbatim suggestion.
+//  - up to 1 clipboard suggestion.
+//  - up to 1 most visited carousel.
+//  - up to 1 cross-device tab suggestion.
+//  - up to 15 personalized (or MIA personalized) suggestions.
+class AndroidWidgetZpsSection : public ZpsSectionWithMVTiles {
+ public:
+  explicit AndroidWidgetZpsSection(const omnibox::GroupConfigMap& group_configs,
+                                   bool mia_enabled = false);
+};
 // Section expressing the Desktop ZPS limits and grouping for the NTP.
 // - up to 8 suggestions total or 7 total if the ZPS IPH is enabled (the 8th
 // suggestion being the IPH).

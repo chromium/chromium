@@ -3991,7 +3991,8 @@ TEST_F(AutocompleteResultTest, AndroidWebZpsMobileContextualSuggestions) {
             (std::vector<int>{700, 603, 602, 400}));
 
   // Incognito, active Lens, unavailable mobile contextual suggest eligibility,
-  // Android widgets, and Custom Tabs fall back to `AndroidWebZpsSection`.
+  // and Custom Tabs fall back to `AndroidWebZpsSection`. Android widgets route
+  // to `AndroidWidgetZpsSection` instead of `AndroidWebZpsSection`.
   EXPECT_EQ(run_sort_and_cull(Arm::kTitleAskBottom, /*limit=*/2u,
                               OmniboxEventProto::OTHER,
                               /*is_lens_active=*/false, /*is_incognito=*/true,
@@ -4011,7 +4012,7 @@ TEST_F(AutocompleteResultTest, AndroidWebZpsMobileContextualSuggestions) {
                               OmniboxEventProto::ANDROID_SHORTCUTS_WIDGET,
                               /*is_lens_active=*/false, /*is_incognito=*/false,
                               /*can_show_mobile_contextual_suggestions=*/true),
-            (std::vector<int>{800, 700, 500, 400}));
+            (std::vector<int>{800, 400}));
   EXPECT_EQ(run_sort_and_cull(Arm::kTitleAskBottom, /*limit=*/2u,
                               OmniboxEventProto::OTHER_ON_CCT,
                               /*is_lens_active=*/false, /*is_incognito=*/false,

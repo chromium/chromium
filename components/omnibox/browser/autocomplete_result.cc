@@ -611,8 +611,8 @@ void AutocompleteResult::SortAndCull(
           std::make_unique<AndroidTabSearchZPSSection>(suggestion_groups_map_));
     } else if (is_android_any &&
                omnibox::IsAndroidWidget(page_classification)) {
-      sections.push_back(
-          std::make_unique<AndroidWebZpsSection>(suggestion_groups_map_));
+      sections.push_back(std::make_unique<AndroidWidgetZpsSection>(
+          suggestion_groups_map_, mia_enabled));
     } else if (is_android_any && omnibox::IsComposebox(page_classification) &&
                !IsDesktopAndroidNtpComposebox(page_classification)) {
 #if BUILDFLAG(IS_ANDROID)
