@@ -1910,11 +1910,7 @@ public class ExternalNavigationHandler implements ExternalNavigationHelper {
         // Don't allow external fallback URLs by default.
         canLaunchExternalFallbackResult.set(false);
 
-        if (ExternalIntentFilter.shouldBlockOrSanitize(targetIntent)) {
-            if (debug()) Log.i(TAG, "Blocked by ExternalIntentFilter.");
-            isHiddenCrossFrameRenavigation(params);
-            return OverrideUrlLoadingResult.forNoOverride();
-        }
+        ServerControlledIntentFilter.stripBlockedExtras(targetIntent);
 
         sanitizeQueryIntentActivitiesIntent(targetIntent);
 
@@ -2121,11 +2117,16 @@ public class ExternalNavigationHandler implements ExternalNavigationHelper {
                     params,
                     targetIntent,
                     intentTargetUrl,
-                    resolvingInfos.get(),
+                    resolvingInfos,
+                    resolveActivity,
                     browserFallbackUrl);
         }
 
         if (isDigitalCredentialsIntent(params.getUrl(), targetIntent)) {
+            if (isBlockedByServerControlledIntentFilter(
+                    targetIntent, resolvingInfos, resolveActivity)) {
+                return OverrideUrlLoadingResult.forNoOverride();
+            }
             return handleDigitalCredentialsIntent(params, targetIntent);
         }
 
@@ -2134,10 +2135,16 @@ public class ExternalNavigationHandler implements ExternalNavigationHelper {
             return OverrideUrlLoadingResult.forExternalIntent();
         }
 
-        boolean requiresIntentChooser = false;
         if (navigationChainResult == NavigationChainResult.FOR_TRUSTED_CALLER) {
             mDelegate.setPackageForTrustedCallingApp(targetIntent);
-        } else {
+        }
+        if (isBlockedByServerControlledIntentFilter(
+                targetIntent, resolvingInfos, resolveActivity)) {
+            return OverrideUrlLoadingResult.forNoOverride();
+        }
+
+        boolean requiresIntentChooser = false;
+        if (navigationChainResult != NavigationChainResult.FOR_TRUSTED_CALLER) {
             requiresIntentChooser =
                     isInsecureIntentToOtherBrowser(
                             targetIntent, resolvingInfos, resolveActivity, intentHasExtras);
@@ -2213,6 +2220,41 @@ public class ExternalNavigationHandler implements ExternalNavigationHelper {
         return false;
     }
 
+    private boolean isBlockedByServerControlledIntentFilter(
+            Intent targetIntent,
+            QueryIntentActivitiesSupplier resolvingInfos,
+            ResolveActivitySupplier resolveActivity) {
+        if (!shouldBlockForServerControlledIntentFilter(
+                targetIntent, resolvingInfos, resolveActivity)) {
+            return false;
+        }
+        if (debug()) Log.i(TAG, "Blocked by ServerControlledIntentFilter.");
+        return true;
+    }
+
+    private boolean shouldBlockForServerControlledIntentFilter(
+            Intent targetIntent,
+            QueryIntentActivitiesSupplier resolvingInfos,
+            ResolveActivitySupplier resolveActivity) {
+        String targetPackage = targetIntent.getPackage();
+        if (targetPackage != null) {
+            return ServerControlledIntentFilter.isPackageBlocked(targetPackage);
+        }
+
+        List<ResolveInfo> infos = resolvingInfos.get();
+        if (!ServerControlledIntentFilter.containsBlockedPackage(infos)) return false;
+
+        ResolveInfo intentResolveInfo = resolveActivity.get();
+        if (intentResolveInfo == null || intentResolveInfo.activityInfo == null) return true;
+
+        // A blocked package among the candidates is only reachable if the intent resolves to it
+        // directly or to the system disambiguation dialog (where the user could pick it).
+        String resolvedPackage = intentResolveInfo.activityInfo.packageName;
+        return resolvedPackage == null
+                || ServerControlledIntentFilter.isPackageBlocked(resolvedPackage)
+                || resolvesToChooser(intentResolveInfo, infos);
+    }
+
     private boolean shouldAvoidShowingDisambiguationPrompt(
             boolean isExternalProtocol,
             GURL intentTargetUrl,
@@ -2239,14 +2281,15 @@ public class ExternalNavigationHandler implements ExternalNavigationHelper {
             ExternalNavigationParams params,
             Intent targetIntent,
             GURL intentTargetUrl,
-            List<ResolveInfo> resolvingInfos,
+            QueryIntentActivitiesSupplier resolvingInfos,
+            ResolveActivitySupplier resolveActivity,
             GURL browserFallbackUrl) {
         boolean intentTargetedToApp = mDelegate.willAppHandleIntent(targetIntent);
 
         GURL fallbackUrl = browserFallbackUrl;
         // If we can handle the intent, then fall back to handling the target URL instead of
         // the fallbackUrl if the user decides not to leave incognito.
-        if (resolveInfoContainsSelf(resolvingInfos)) {
+        if (resolveInfoContainsSelf(resolvingInfos.get())) {
             GURL targetUrl =
                     UrlUtilities.hasIntentScheme(params.getUrl())
                             ? intentTargetUrl
@@ -2259,6 +2302,10 @@ public class ExternalNavigationHandler implements ExternalNavigationHelper {
         // The user is about to potentially leave the app, so we should ask whether they want to
         // leave incognito or not.
         if (!intentTargetedToApp) {
+            if (isBlockedByServerControlledIntentFilter(
+                    targetIntent, resolvingInfos, resolveActivity)) {
+                return OverrideUrlLoadingResult.forNoOverride();
+            }
             return handleExternalIncognitoIntent(targetIntent, params, fallbackUrl);
         }
 

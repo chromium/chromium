@@ -6,6 +6,7 @@ package org.chromium.components.external_intents;
 
 import static com.google.common.truth.Truth.assertThat;
 
+import static org.junit.Assert.assertNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 
@@ -130,6 +131,8 @@ public class ExternalNavigationHandlerTest {
                     + Uri.encode(SOME_JAVASCRIPT_PAGE)
                     + ";end";
     private static final String IMDB_APP_INTENT_FOR_TOM_HANKS = "imdb:///name/nm0000158";
+    private static final String BLOCKED_PACKAGE = "com.example.blocked";
+    private static final String ALLOWED_PACKAGE = "com.example.allowed";
     private static final String INTENT_URL_WITH_CHAIN_FALLBACK_URL =
             "intent://scan/#Intent;scheme=zxing;"
                     + "S."
@@ -3953,6 +3956,199 @@ public class ExternalNavigationHandlerTest {
                         OverrideUrlLoadingResultType.OVERRIDE_WITH_EXTERNAL_INTENT, START_WEBAPK);
     }
 
+    @Test
+    @SmallTest
+    @Features.EnableFeatures(
+            ExternalIntentsFeatures.EXTERNAL_INTENT_FILTER_NAME
+                    + ":"
+                    + ServerControlledIntentFilter.PARAM_BLOCK_PACKAGES
+                    + "/"
+                    + INTENT_APP_PACKAGE_NAME)
+    public void testExternalIntentFilter_BlocksImplicitIntentResolvedPackage() {
+        mDelegate.setCanResolveActivityForExternalSchemes(false);
+        mDelegate.add(new IntentActivity("imdb:", INTENT_APP_PACKAGE_NAME));
+
+        checkUrl(IMDB_APP_INTENT_FOR_TOM_HANKS, redirectHandlerForLinkClick())
+                .expecting(OverrideUrlLoadingResultType.NO_OVERRIDE, IGNORE);
+
+        // With a browser fallback URL, the blocked implicit intent falls back to the fallback URL.
+        checkUrl(INTENT_URL_WITH_FALLBACK_URL_WITHOUT_PACKAGE_NAME, redirectHandlerForLinkClick())
+                .expecting(OverrideUrlLoadingResultType.OVERRIDE_WITH_NAVIGATE_TAB, IGNORE);
+        assertThat(mUrlHandler.mNewUrlAfterClobbering).isEqualTo(IMDB_WEBPAGE_FOR_TOM_HANKS);
+
+        // Incognito: blocked external resolver is suppressed without showing the dialog;
+        // non-blocked external and self-handled intents still work and query willAppHandleIntent
+        // only once.
+        mUrlHandler.mCanShowIncognitoDialog = true;
+        checkUrl(IMDB_APP_INTENT_FOR_TOM_HANKS, redirectHandlerForLinkClick())
+                .withIsIncognito(true)
+                .expecting(OverrideUrlLoadingResultType.NO_OVERRIDE, IGNORE);
+        assertThat(mUrlHandler.mStartIncognitoIntentCalled).isFalse();
+        assertThat(mDelegate.mWillAppHandleIntentCount).isEqualTo(1);
+
+        mDelegate.add(new IntentActivity("allowed:", ALLOWED_PACKAGE));
+        checkUrl("allowed://open", redirectHandlerForLinkClick())
+                .withIsIncognito(true)
+                .expecting(
+                        OverrideUrlLoadingResultType.OVERRIDE_WITH_ASYNC_ACTION, START_INCOGNITO);
+        assertThat(mDelegate.mWillAppHandleIntentCount).isEqualTo(1);
+        mUrlHandler.mAsyncActionCallback.onResult(AsyncActionTakenParams.forNoAction());
+
+        checkUrl(INTENT_URL_FOR_SELF, redirectHandlerForLinkClick())
+                .withIsIncognito(true)
+                .expecting(OverrideUrlLoadingResultType.OVERRIDE_WITH_NAVIGATE_TAB, IGNORE);
+        assertThat(mUrlHandler.mNewUrlAfterClobbering).isEqualTo(YOUTUBE_URL);
+        assertThat(mDelegate.mWillAppHandleIntentCount).isEqualTo(1);
+    }
+
+    @Test
+    @SmallTest
+    @Features.EnableFeatures(
+            ExternalIntentsFeatures.EXTERNAL_INTENT_FILTER_NAME
+                    + ":"
+                    + ServerControlledIntentFilter.PARAM_BLOCK_PACKAGES
+                    + "/"
+                    + BLOCKED_PACKAGE)
+    public void testExternalIntentFilter_BlocksHttpsSpecializedHandler() {
+        mDelegate.add(new IntentActivity("https://example.com", BLOCKED_PACKAGE));
+        mDelegate.add(new IntentActivity("https://example.com", ALLOWED_PACKAGE));
+
+        // Block when the resolved default handler is blocked.
+        mDelegate.setResolvedPackageName(BLOCKED_PACKAGE);
+        checkUrl("https://example.com/item", redirectHandlerForLinkClick())
+                .expecting(OverrideUrlLoadingResultType.NO_OVERRIDE, IGNORE);
+
+        // Block when resolution falls back to a disambiguation dialog containing a blocked app.
+        mDelegate.setResolvedPackageName(null);
+        mDelegate.setWillResolveToDisambiguationDialog(true);
+        checkUrl("https://example.com/item", redirectHandlerForLinkClick())
+                .expecting(OverrideUrlLoadingResultType.NO_OVERRIDE, IGNORE);
+
+        // Allow when the resolved default handler is not blocked.
+        mDelegate.setWillResolveToDisambiguationDialog(false);
+        mDelegate.setResolvedPackageName(ALLOWED_PACKAGE);
+        checkUrl("https://example.com/item", redirectHandlerForLinkClick())
+                .expecting(
+                        OverrideUrlLoadingResultType.OVERRIDE_WITH_EXTERNAL_INTENT,
+                        START_OTHER_ACTIVITY);
+    }
+
+    @Test
+    @SmallTest
+    @Features.EnableFeatures(
+            ExternalIntentsFeatures.EXTERNAL_INTENT_FILTER_NAME
+                    + ":"
+                    + ServerControlledIntentFilter.PARAM_BLOCK_PACKAGES
+                    + "/"
+                    + BLOCKED_PACKAGE)
+    public void testExternalIntentFilter_BlocksChooserContainingBlockedPackage() {
+        mDelegate.setCanResolveActivityForExternalSchemes(false);
+        mDelegate.setWillResolveToDisambiguationDialog(true);
+        mDelegate.add(new IntentActivity("customapp:", ALLOWED_PACKAGE));
+        mDelegate.add(new IntentActivity("customapp:", BLOCKED_PACKAGE));
+
+        checkUrl("customapp://open", redirectHandlerForLinkClick())
+                .expecting(OverrideUrlLoadingResultType.NO_OVERRIDE, IGNORE);
+
+        // Digital Credentials intent resolving to a blocked wallet package is blocked before
+        // showing the warning dialog.
+        mDelegate.setWillResolveToDisambiguationDialog(false);
+        mDelegate.add(new IntentActivity("openid4vp-v1-unsigned", BLOCKED_PACKAGE));
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    checkUrl(DIGITAL_CREDENTIALS_URL, redirectHandlerForLinkClick())
+                            .withHasUserGesture(true)
+                            .expecting(OverrideUrlLoadingResultType.NO_OVERRIDE, IGNORE);
+                    assertNull(mUrlHandler.mDigitalCredentialsWarningDialogDelegate);
+                });
+    }
+
+    @Test
+    @SmallTest
+    @Features.EnableFeatures(
+            ExternalIntentsFeatures.EXTERNAL_INTENT_FILTER_NAME
+                    + ":"
+                    + ServerControlledIntentFilter.PARAM_BLOCK_PACKAGES
+                    + "/"
+                    + BLOCKED_PACKAGE)
+    public void testExternalIntentFilter_AllowsDefaultAppWhenNonDefaultBlocked() {
+        mDelegate.setCanResolveActivityForExternalSchemes(false);
+        // The first added IntentActivity acts as the resolved default app.
+        mDelegate.add(new IntentActivity("customapp:", ALLOWED_PACKAGE));
+        mDelegate.add(new IntentActivity("customapp:", BLOCKED_PACKAGE));
+
+        checkUrl("customapp://open", redirectHandlerForLinkClick())
+                .expecting(
+                        OverrideUrlLoadingResultType.OVERRIDE_WITH_EXTERNAL_INTENT,
+                        START_OTHER_ACTIVITY);
+    }
+
+    @Test
+    @SmallTest
+    @Features.EnableFeatures({
+        ExternalIntentsFeatures.WEBAPK_SELF_OWNED_RENDERER_NAV_LAUNCH_NAME,
+        ExternalIntentsFeatures.EXTERNAL_INTENT_FILTER_NAME
+                + ":"
+                + ServerControlledIntentFilter.PARAM_BLOCK_PACKAGES
+                + "/"
+                + WEBAPK_PACKAGE_NAME
+    })
+    public void testExternalIntentFilter_AllowsSoleWebApk() {
+        mDelegate.setShouldLaunchWebApksOnInitialIntent(true);
+        // A WebAPK is Chrome-owned, so a sole blocked WebAPK still launches.
+        mDelegate.addNonDefault(new IntentActivity(WEBAPK_SCOPE, WEBAPK_PACKAGE_NAME));
+        checkUrl(WEBAPK_SCOPE, redirectHandlerForLinkClick())
+                .withReferrer(OTHER_HOST_URL)
+                .expecting(
+                        OverrideUrlLoadingResultType.OVERRIDE_WITH_EXTERNAL_INTENT, START_WEBAPK);
+        assertThat(mUrlHandler.mStartActivityIntent.getPackage()).isEqualTo(WEBAPK_PACKAGE_NAME);
+        assertThat(mDelegate.mIncludingNonDefaultQueryCount).isEqualTo(1);
+    }
+
+    @Test
+    @SmallTest
+    @Features.EnableFeatures(
+            ExternalIntentsFeatures.EXTERNAL_INTENT_FILTER_NAME
+                    + ":"
+                    + ServerControlledIntentFilter.PARAM_BLOCK_PACKAGES
+                    + "/"
+                    + BLOCKED_PACKAGE)
+    public void testExternalIntentFilter_BlocksDefaultSmsPackage() {
+        mDelegate.setCanResolveActivityForExternalSchemes(false);
+        mDelegate.add(new IntentActivity("sms", ALLOWED_PACKAGE));
+        mDelegate.add(new IntentActivity("sms", BLOCKED_PACKAGE));
+        mUrlHandler.defaultSmsPackageName = BLOCKED_PACKAGE;
+
+        checkUrl("sms:+012345678?body=hello%20there", redirectHandlerForLinkClick())
+                .expecting(OverrideUrlLoadingResultType.NO_OVERRIDE, IGNORE);
+    }
+
+    @Test
+    @SmallTest
+    @Features.EnableFeatures(
+            ExternalIntentsFeatures.EXTERNAL_INTENT_FILTER_NAME
+                    + ":"
+                    + ServerControlledIntentFilter.PARAM_BLOCK_PACKAGES
+                    + "/"
+                    + BLOCKED_PACKAGE)
+    public void testExternalIntentFilter_BlocksTrustedCallingApp() {
+        mDelegate.add(new IntentActivity(YOUTUBE_URL, BLOCKED_PACKAGE));
+        mDelegate.add(new IntentActivity(YOUTUBE_URL, ALLOWED_PACKAGE));
+        mDelegate.setIsCallingAppTrusted(true);
+
+        mDelegate.setTargetPackageName(BLOCKED_PACKAGE);
+        checkUrl(YOUTUBE_URL, redirectHandlerForLinkClick())
+                .expecting(OverrideUrlLoadingResultType.NO_OVERRIDE, IGNORE);
+        assertNull(mUrlHandler.mStartActivityIntent);
+
+        mDelegate.setTargetPackageName(ALLOWED_PACKAGE);
+        checkUrl(YOUTUBE_URL, redirectHandlerForLinkClick())
+                .expecting(
+                        OverrideUrlLoadingResultType.OVERRIDE_WITH_EXTERNAL_INTENT,
+                        START_OTHER_ACTIVITY);
+        assertThat(mUrlHandler.mStartActivityIntent.getPackage()).isEqualTo(ALLOWED_PACKAGE);
+    }
+
     private static List<ResolveInfo> makeResolveInfos(ResolveInfo... infos) {
         return Arrays.asList(infos);
     }
@@ -4238,6 +4434,9 @@ public class ExternalNavigationHandlerTest {
             if (mResolvesToMarketApp) {
                 return newMarketResolveInfo("com.example.market");
             }
+            if (mResolvedPackageName != null) {
+                return newResolveInfo(mResolvedPackageName);
+            }
 
             List<ResolveInfo> list = queryIntentActivities(intent);
             return list.size() > 0 ? list.get(0) : null;
@@ -4250,6 +4449,7 @@ public class ExternalNavigationHandlerTest {
 
         @Override
         public boolean willAppHandleIntent(Intent intent) {
+            mWillAppHandleIntentCount++;
             String chromePackageName = ContextUtils.getApplicationContext().getPackageName();
             if (chromePackageName.equals(intent.getPackage())
                     || (intent.getComponent() != null
@@ -4440,6 +4640,7 @@ public class ExternalNavigationHandlerTest {
             startIncognitoIntentCalled = false;
             mIsUrlInPwaScope = false;
             reparentTabToSamePwaCalled = false;
+            mWillAppHandleIntentCount = 0;
         }
 
         public boolean reparentTabToSamePwaCalled;
@@ -4538,6 +4739,10 @@ public class ExternalNavigationHandlerTest {
             mResolvesToMarketApp = value;
         }
 
+        public void setResolvedPackageName(@Nullable String packageName) {
+            mResolvedPackageName = packageName;
+        }
+
         public void setWindowAndroid(WindowAndroid windowAndroid) {
             mWindowAndroid = windowAndroid;
         }
@@ -4575,9 +4780,11 @@ public class ExternalNavigationHandlerTest {
         private Context mContext;
         private boolean mResolvesToOtherBrowser;
         private boolean mResolvesToMarketApp;
+        private @Nullable String mResolvedPackageName;
         private boolean mShouldDisableAllExternalIntents;
         private boolean mShouldReturnAsActivityResult;
         private int mIncludingNonDefaultQueryCount;
+        private int mWillAppHandleIntentCount;
     }
 
     private void checkIntentValidity(Intent intent, String name) {
