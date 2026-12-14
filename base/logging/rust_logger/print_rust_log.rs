@@ -4,11 +4,13 @@
 
 chromium::import! {
     "//base/logging:log_severity_bindgen" as log_severity_bindgen;
+    "//base:safe_conversions";
 }
 
 use log_severity_bindgen::root::logging::{
     LOGGING_ERROR, LOGGING_FATAL, LOGGING_INFO, LOGGING_WARNING,
 };
+use safe_conversions::IntCast;
 use std::ffi::CStr;
 use std::pin::Pin;
 
@@ -41,7 +43,7 @@ pub(crate) fn print_rust_log(
         ffi::print_rust_log(
             &wrapped_args,
             filename.to_bytes_with_nul(),
-            line.unwrap_or(0) as i32,
+            line.unwrap_or(0).saturating_as::<i32>(),
             severity.as_log_severity(),
         )
     }

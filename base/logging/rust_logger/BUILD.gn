@@ -7,6 +7,7 @@ import("//build/rust/rust_static_library.gni")
 rust_static_library("rust_logger") {
   allow_unsafe = true  # Unsafe needed for FFI.
   deps = [
+    "//base:safe_conversions",
     "//base/logging:log_severity_bindgen",
     "//third_party/rust/log/v0_4:lib",
   ]
