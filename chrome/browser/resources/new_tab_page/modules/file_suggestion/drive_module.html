@@ -10,9 +10,11 @@
 </ntp-module-header>
 <ntp-file-suggestion id="fileSuggestion"
     module-name="Drive"
-    see-more-url="${this.showDriveModuleSeeMoreLink_ ?
+    see-more-url="${this.widgetPlatformEnabled_ ||
+        this.showDriveModuleSeeMoreLink_ ?
         'https://drive.google.com' : ''}"
-    see-more-text="${this.i18n('modulesDriveSeeMore')}"
+    see-more-text="${this.i18n(this.widgetPlatformEnabled_ ?
+        'modulesDriveOpenDrive' : 'modulesDriveSeeMore')}"
     see-more-aria-label="${this.i18n('modulesDriveSeeMoreAcc')}"
     zero-state-icon-url="https://drive-thirdparty.googleusercontent.com/32/type/application/vnd.google-apps.document"
     .files="${this.files}">

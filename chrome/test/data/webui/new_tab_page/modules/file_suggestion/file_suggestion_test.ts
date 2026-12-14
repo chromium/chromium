@@ -201,7 +201,7 @@ suite('FileSuggestion', () => {
         await microtasksFinished();
         assertFalse(!!fileSuggestion.shadowRoot.querySelector('#zeroState'));
         assertEquals(
-            1, fileSuggestion.shadowRoot.querySelectorAll('a.file').length);
+            1, fileSuggestion.shadowRoot.querySelectorAll('a.file-row').length);
       });
 
   test(
@@ -237,4 +237,124 @@ suite('FileSuggestion', () => {
             metrics.count(
                 'NewTabPage.Drive.UserAction', FileAction.SEE_MORE_CLICKED));
       });
+
+  suite('WidgetPlatform', () => {
+    function createWidgetFile(
+        index: number, overrides: Partial<File> = {}): File {
+      return {
+        id: `id-${index}`,
+        title: `File ${index}`,
+        justificationText: `You opened ${index}`,
+        iconUrl: 'https://example.com/application/vnd.google-apps.spreadsheet',
+        itemUrl: `https://example.com/${index}`,
+        recommendationType: null,
+        timeBucket: TimeBucket.kRecent,
+        hasMention: false,
+        ...overrides,
+      };
+    }
+
+    setup(() => {
+      document.body.innerHTML = window.trustedTypes!.emptyHTML;
+      loadTimeData.overrideValues({widgetPlatformEnabled: true});
+      fileSuggestion = document.createElement('ntp-file-suggestion');
+      fileSuggestion.moduleName = 'Drive';
+      document.body.appendChild(fileSuggestion);
+    });
+
+    test(
+        'renders compact widget rows with mention highlight and footer link',
+        async () => {
+          fileSuggestion.files = [
+            createWidgetFile(0, {
+              title: '2027 Budget',
+              justificationText: 'Pete K. left 2 comments',
+            }),
+            createWidgetFile(1, {
+              title: 'Leads Demo',
+              justificationText: 'Lynn mentioned you',
+              hasMention: true,
+            }),
+          ];
+          fileSuggestion.seeMoreUrl = 'https://drive.google.com';
+          fileSuggestion.seeMoreText = 'Open Drive';
+          fileSuggestion.seeMoreAriaLabel = 'See more in Google Drive';
+          await microtasksFinished();
+
+          assertTrue(fileSuggestion.hasAttribute('widget-platform-enabled'));
+          const rows = Array.from(
+              fileSuggestion.shadowRoot.querySelectorAll<HTMLElement>(
+                  '.widget-file'));
+          assertEquals(2, rows.length);
+          assertEquals(
+              '2027 Budget',
+              rows[0]!.querySelector('.widget-file-title')!.textContent.trim());
+          assertFalse(
+              rows[0]!.querySelector('.widget-file-description')!.classList
+                  .contains('mention'));
+          assertEquals(
+              'Leads Demo',
+              rows[1]!.querySelector('.widget-file-title')!.textContent.trim());
+          assertTrue(
+              rows[1]!.querySelector('.widget-file-description')!.classList
+                  .contains('mention'));
+
+          const link = fileSuggestion.shadowRoot.querySelector<HTMLElement>(
+              '#seeMoreButtonContainer a');
+          assertTrue(!!link);
+          assertTrue(isVisible(link));
+          assertEquals('https://drive.google.com', link.getAttribute('href'));
+          assertEquals('Open Drive', link.textContent.trim());
+          assertFalse(!!link.querySelector('#hoverContainer'));
+        });
+
+    test(
+        'clicking widget row and footer link records metrics and usage',
+        async () => {
+          const metrics = fakeMetricsPrivate();
+          fileSuggestion.files = [
+            createWidgetFile(
+                0, {recommendationType: RecommendationType.kShared}),
+            createWidgetFile(1),
+          ];
+          fileSuggestion.seeMoreUrl = 'https://drive.google.com';
+          fileSuggestion.seeMoreText = 'Open Drive';
+          await microtasksFinished();
+
+          const rows = fileSuggestion.shadowRoot.querySelectorAll<HTMLElement>(
+              '.widget-file');
+          assertEquals(2, rows.length);
+          rows[0]!.addEventListener(
+              'click', e => e.preventDefault(), {once: true});
+          let usagePromise = eventToPromise('usage', fileSuggestion);
+          rows[0]!.click();
+          await usagePromise;
+
+          assertEquals(1, metrics.count('NewTabPage.Drive.FileClick'));
+          assertEquals(1, metrics.count('NewTabPage.Drive.FileClick', 0));
+          assertEquals(
+              1,
+              metrics.count(
+                  'NewTabPage.Drive.RecommendationTypeClick',
+                  RecommendationType.kShared));
+          assertEquals(
+              1,
+              metrics.count(
+                  'NewTabPage.Drive.UserAction',
+                  FileAction.FILE_SUGGESTION_CLICKED));
+
+          const link = fileSuggestion.shadowRoot.querySelector<HTMLElement>(
+              '#seeMoreButtonContainer a');
+          assertTrue(!!link);
+          link.addEventListener('click', e => e.preventDefault(), {once: true});
+          usagePromise = eventToPromise('usage', fileSuggestion);
+          link.click();
+          await usagePromise;
+
+          assertEquals(
+              1,
+              metrics.count(
+                  'NewTabPage.Drive.UserAction', FileAction.SEE_MORE_CLICKED));
+        });
+  });
 });

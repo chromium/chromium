@@ -21,11 +21,13 @@ suite('DriveModuleV2', () => {
     loadTimeData.overrideValues({
       showDriveModuleSeeMoreLink: true,
       modulesDriveSeeMoreAcc: 'See more in Google Drive',
+      modulesDriveOpenDrive: 'Open Drive',
     });
   });
 
   setup(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    loadTimeData.overrideValues({widgetPlatformEnabled: false});
     handler = installMock(DriveSuggestionHandlerRemote, FileProxy.setHandler);
   });
 
@@ -281,5 +283,43 @@ suite('DriveModuleV2', () => {
         assertFalse(!!fileSuggestion.shadowRoot.querySelector('a.file'));
         assertTrue(
             isVisible(fileSuggestion.shadowRoot.querySelector('#zeroState')));
+      });
+
+  test(
+      'passes Open Drive footer to file suggestion when widget platform ' +
+          'is enabled',
+      async () => {
+        loadTimeData.overrideValues({
+          widgetPlatformEnabled: true,
+          showDriveModuleSeeMoreLink: false,
+        });
+        handler.setPromiseResolveFor('getFiles', {
+          files: [
+            {
+              justificationText: 'Edited yesterday',
+              title: 'Abc',
+              id: '012',
+              iconUrl: iconUrl,
+              itemUrl: 'https://abc.com',
+            },
+          ],
+        });
+
+        const module =
+            await driveModuleDescriptor.initialize(0) as DriveModuleElement;
+        assertTrue(!!module);
+        document.body.append(module);
+        await microtasksFinished();
+
+        const fileSuggestion = module.$.fileSuggestion;
+        assertEquals('https://drive.google.com', fileSuggestion.seeMoreUrl);
+        assertEquals('Open Drive', fileSuggestion.seeMoreText);
+        assertEquals(
+            'See more in Google Drive', fileSuggestion.seeMoreAriaLabel);
+
+        const link = fileSuggestion.shadowRoot.querySelector<HTMLElement>(
+            '#seeMoreButtonContainer a');
+        assertTrue(isVisible(link));
+        assertEquals('Open Drive', link!.textContent.trim());
       });
 });

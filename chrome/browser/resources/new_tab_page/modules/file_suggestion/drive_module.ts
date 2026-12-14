@@ -50,6 +50,8 @@ export class DriveModuleElement extends DriveModuleElementBase {
   protected accessor showInfoDialog_: boolean = false;
   protected readonly showDriveModuleSeeMoreLink_: boolean =
       loadTimeData.getBoolean('showDriveModuleSeeMoreLink');
+  protected readonly widgetPlatformEnabled_: boolean =
+      loadTimeData.getBoolean('widgetPlatformEnabled');
 
   protected getMenuItems_(): MenuItem[] {
     return [

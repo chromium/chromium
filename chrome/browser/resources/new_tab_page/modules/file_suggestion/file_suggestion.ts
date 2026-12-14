@@ -60,6 +60,11 @@ export class FileSuggestionElement extends FileSuggestionElementBase {
       seeMoreText: {type: String},
       seeMoreAriaLabel: {type: String},
       zeroStateIconUrl: {type: String},
+      widgetPlatformEnabled_: {
+        type: Boolean,
+        reflect: true,
+        attribute: 'widget-platform-enabled',
+      },
     };
   }
 
@@ -69,7 +74,7 @@ export class FileSuggestionElement extends FileSuggestionElementBase {
   accessor seeMoreText: string = '';
   accessor seeMoreAriaLabel: string = '';
   accessor zeroStateIconUrl: string = '';
-  protected readonly widgetPlatformEnabled_: boolean =
+  protected accessor widgetPlatformEnabled_: boolean =
       loadTimeData.getBoolean('widgetPlatformEnabled');
 
   private recordFileAction_(action: FileAction) {
