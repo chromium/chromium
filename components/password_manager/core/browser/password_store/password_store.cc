@@ -95,14 +95,14 @@ void PasswordStore::Init() {
   TRACE_EVENT_INSTANT("passwords", "PasswordStore::InitOnBackgroundSequence",
                       perfetto::Flow::FromPointer(this));
   backend_->InitBackend(
-      base::BindRepeating(&PasswordStore::NotifyLoginsChangedOnMainSequence,
-                          this, LoginsChangedTrigger::ExternalUpdate),
+      BindRepeatingToThis(&PasswordStore::NotifyLoginsChangedOnMainSequence,
+                          LoginsChangedTrigger::ExternalUpdate),
       base::BindPostTask(
           main_task_runner_,
-          base::BindRepeating(
-              &PasswordStore::NotifySyncEnabledOrDisabledOnMainSequence, this)),
+          BindRepeatingToThis(
+              &PasswordStore::NotifySyncEnabledOrDisabledOnMainSequence)),
       metrics_util::TimeCallback(
-          base::BindOnce(&PasswordStore::OnInitCompleted, this),
+          BindOnceToThis(&PasswordStore::OnInitCompleted),
           "PasswordManager.PasswordStore.InitTime"));
 }
 
@@ -127,17 +127,17 @@ void PasswordStore::AddLogins(std::vector<StoredCredential> forms,
   if (post_init_callback_) {
     post_init_callback_ =
         std::move(post_init_callback_)
-            .Then(base::BindOnce(&PasswordStore::AddLogins, this,
-                                 std::move(forms), std::move(completion)));
+            .Then(BindOnceToThis(&PasswordStore::AddLogins, std::move(forms),
+                                 std::move(completion)));
     return;
   }
 
   auto barrier_callback = base::BarrierCallback<base::expected<
       std::optional<PasswordStoreChangeList>, PasswordStoreBackendError>>(
       forms.size(), base::BindOnce(&JoinPasswordStoreChanges)
-                        .Then(base::BindOnce(
+                        .Then(BindOnceToThis(
                             &PasswordStore::NotifyLoginsChangedOnMainSequence,
-                            this, LoginsChangedTrigger::Addition))
+                            LoginsChangedTrigger::Addition))
                         .Then(std::move(completion)));
 
   for (auto& form : forms) {
@@ -168,17 +168,17 @@ void PasswordStore::UpdateLogins(std::vector<StoredCredential> forms,
   if (post_init_callback_) {
     post_init_callback_ =
         std::move(post_init_callback_)
-            .Then(base::BindOnce(&PasswordStore::UpdateLogins, this,
-                                 std::move(forms), std::move(completion)));
+            .Then(BindOnceToThis(&PasswordStore::UpdateLogins, std::move(forms),
+                                 std::move(completion)));
     return;
   }
 
   auto barrier_callback = base::BarrierCallback<base::expected<
       std::optional<PasswordStoreChangeList>, PasswordStoreBackendError>>(
       forms.size(), base::BindOnce(&JoinPasswordStoreChanges)
-                        .Then(base::BindOnce(
+                        .Then(BindOnceToThis(
                             &PasswordStore::NotifyLoginsChangedOnMainSequence,
-                            this, LoginsChangedTrigger::Update))
+                            LoginsChangedTrigger::Update))
                         .Then(std::move(completion)));
 
   for (auto& form : forms) {
@@ -203,10 +203,9 @@ void PasswordStore::UpdateLoginWithPrimaryKey(
   if (post_init_callback_) {
     post_init_callback_ =
         std::move(post_init_callback_)
-            .Then(base::BindOnce(&PasswordStore::UpdateLoginWithPrimaryKey,
-                                 this, std::move(new_form),
-                                 CloneStoredCredential(old_primary_key),
-                                 std::move(completion)));
+            .Then(BindOnceToThis(
+                &PasswordStore::UpdateLoginWithPrimaryKey, std::move(new_form),
+                CloneStoredCredential(old_primary_key), std::move(completion)));
     return;
   }
   StoredCredential new_form_with_correct_password_issues = std::move(new_form);
@@ -231,8 +230,8 @@ void PasswordStore::UpdateLoginWithPrimaryKey(
   auto barrier_callback = base::BarrierCallback<base::expected<
       std::optional<PasswordStoreChangeList>, PasswordStoreBackendError>>(
       2, base::BindOnce(&JoinPasswordStoreChanges)
-             .Then(base::BindOnce(
-                 &PasswordStore::NotifyLoginsChangedOnMainSequence, this,
+             .Then(BindOnceToThis(
+                 &PasswordStore::NotifyLoginsChangedOnMainSequence,
                  LoginsChangedTrigger::Update))
              .Then(std::move(completion)));
 
@@ -255,14 +254,14 @@ void PasswordStore::RemoveLogin(const base::Location& location,
   if (post_init_callback_) {
     post_init_callback_ =
         std::move(post_init_callback_)
-            .Then(base::BindOnce(&PasswordStore::RemoveLogin, this, location,
+            .Then(BindOnceToThis(&PasswordStore::RemoveLogin, location,
                                  CloneStoredCredential(form)));
     return;
   }
 
   backend_->RemoveLoginAsync(
       location, CloneStoredCredential(form),
-      base::BindOnce(&PasswordStore::NotifyLoginsChangedOnMainSequence, this,
+      BindOnceToThis(&PasswordStore::NotifyLoginsChangedOnMainSequence,
                      LoginsChangedTrigger::Deletion));
 }
 
@@ -283,14 +282,14 @@ void PasswordStore::RemoveLoginsCreatedBetween(
   if (post_init_callback_) {
     post_init_callback_ =
         std::move(post_init_callback_)
-            .Then(base::BindOnce(&PasswordStore::RemoveLoginsCreatedBetween,
-                                 this, location, delete_begin, delete_end,
+            .Then(BindOnceToThis(&PasswordStore::RemoveLoginsCreatedBetween,
+                                 location, delete_begin, delete_end,
                                  std::move(completion)));
     return;
   }
 
   auto callback =
-      base::BindOnce(&PasswordStore::NotifyLoginsChangedOnMainSequence, this,
+      BindOnceToThis(&PasswordStore::NotifyLoginsChangedOnMainSequence,
                      LoginsChangedTrigger::BatchDeletion);
   backend_->RemoveLoginsCreatedBetweenAsync(
       location, delete_begin, delete_end,
@@ -312,8 +311,8 @@ void PasswordStore::DisableAutoSignInForOrigins(
   if (post_init_callback_) {
     post_init_callback_ =
         std::move(post_init_callback_)
-            .Then(base::BindOnce(&PasswordStore::DisableAutoSignInForOrigins,
-                                 this, origin_filter, std::move(completion)));
+            .Then(BindOnceToThis(&PasswordStore::DisableAutoSignInForOrigins,
+                                 origin_filter, std::move(completion)));
     return;
   }
 
@@ -334,14 +333,14 @@ void PasswordStore::Unblocklist(const PasswordFormDigest& form_digest,
   if (post_init_callback_) {
     post_init_callback_ =
         std::move(post_init_callback_)
-            .Then(base::BindOnce(&PasswordStore::Unblocklist, this, form_digest,
+            .Then(BindOnceToThis(&PasswordStore::Unblocklist, form_digest,
                                  std::move(completion)));
     return;
   }
 
   auto adapter = base::BindOnce(&GetLoginsOrEmptyListOnFailure)
-                     .Then(base::BindOnce(&PasswordStore::UnblocklistInternal,
-                                          this, std::move(completion)));
+                     .Then(BindOnceToThis(&PasswordStore::UnblocklistInternal,
+                                          std::move(completion)));
 
   backend_->FillMatchingLoginsAsync(std::move(adapter), /*include_psl=*/false,
                                     {form_digest});
@@ -358,15 +357,15 @@ void PasswordStore::GetLogins(const PasswordFormDigest& form,
   }
 
   if (post_init_callback_) {
-    post_init_callback_ = std::move(post_init_callback_)
-                              .Then(base::BindOnce(&PasswordStore::GetLogins,
-                                                   this, form, consumer));
+    post_init_callback_ =
+        std::move(post_init_callback_)
+            .Then(BindOnceToThis(&PasswordStore::GetLogins, form, consumer));
     return;
   }
 
   backend_->GetGroupedMatchingLoginsAsync(
-      form, base::BindOnce(&PasswordStore::ForwardLoginsResultOrError, this,
-                           consumer));
+      form,
+      BindOnceToThis(&PasswordStore::ForwardLoginsResultOrError, consumer));
 }
 
 void PasswordStore::GetAutofillableLogins(
@@ -382,13 +381,13 @@ void PasswordStore::GetAutofillableLogins(
   if (post_init_callback_) {
     post_init_callback_ =
         std::move(post_init_callback_)
-            .Then(base::BindOnce(&PasswordStore::GetAutofillableLogins, this,
+            .Then(BindOnceToThis(&PasswordStore::GetAutofillableLogins,
                                  consumer));
     return;
   }
 
-  backend_->GetAutofillableLoginsAsync(base::BindOnce(
-      &PasswordStore::ForwardLoginsResultOrError, this, consumer));
+  backend_->GetAutofillableLoginsAsync(
+      BindOnceToThis(&PasswordStore::ForwardLoginsResultOrError, consumer));
   UmaHistogramMediumTimes("PasswordManager.GetAutofillableLogins.TimeSinceInit",
                           base::Time::Now() - construction_time_);
 }
@@ -406,12 +405,12 @@ void PasswordStore::GetAllLogins(
   if (post_init_callback_) {
     post_init_callback_ =
         std::move(post_init_callback_)
-            .Then(base::BindOnce(&PasswordStore::GetAllLogins, this, consumer));
+            .Then(BindOnceToThis(&PasswordStore::GetAllLogins, consumer));
     return;
   }
 
-  backend_->GetAllLoginsAsync(base::BindOnce(
-      &PasswordStore::ForwardLoginsResultOrError, this, consumer));
+  backend_->GetAllLoginsAsync(
+      BindOnceToThis(&PasswordStore::ForwardLoginsResultOrError, consumer));
   UmaHistogramMediumTimes("PasswordManager.GetAllLogins.TimeSinceInit",
                           base::Time::Now() - construction_time_);
 }
@@ -429,15 +428,15 @@ void PasswordStore::GetAllLoginsWithAffiliationAndBrandingInformation(
   if (post_init_callback_) {
     post_init_callback_ =
         std::move(post_init_callback_)
-            .Then(base::BindOnce(
+            .Then(BindOnceToThis(
                 &PasswordStore::
                     GetAllLoginsWithAffiliationAndBrandingInformation,
-                this, consumer));
+                consumer));
     return;
   }
 
-  backend_->GetAllLoginsWithAffiliationAndBrandingAsync(base::BindOnce(
-      &PasswordStore::ForwardLoginsResultOrError, this, consumer));
+  backend_->GetAllLoginsWithAffiliationAndBrandingAsync(
+      BindOnceToThis(&PasswordStore::ForwardLoginsResultOrError, consumer));
   UmaHistogramMediumTimes(
       "PasswordManager.GetAllLoginsWithAffiliationAndBrandingInformation."
       "TimeSinceInit",
@@ -476,6 +475,7 @@ ActionableError PasswordStore::GetError() const {
 void PasswordStore::ShutdownOnUIThread() {
   DCHECK(main_task_runner_->RunsTasksInCurrentSequence());
 
+  weak_ptr_factory_.InvalidateWeakPtrs();
   post_init_callback_.Reset();
 
   // Prevent in-flight tasks posted from the backend to invoke the callback
@@ -600,8 +600,8 @@ void PasswordStore::NotifyLoginsChangedOnMainSequence(
     TRACE_EVENT_INSTANT("passwords", "LoginsRetrievedForOnLoginsRetained",
                         perfetto::Flow::FromPointer(this));
     // If the changes aren't provided, the store propagates the latest logins.
-    backend_->GetAllLoginsAsync(base::BindOnce(
-        &PasswordStore::NotifyLoginsRetainedOnMainSequence, this));
+    backend_->GetAllLoginsAsync(
+        BindOnceToThis(&PasswordStore::NotifyLoginsRetainedOnMainSequence));
     return;
   }
 #else
@@ -714,7 +714,7 @@ void PasswordStore::UnblocklistInternal(base::OnceClosure completion,
   }
 
   auto notify_callback =
-      base::BindOnce(&PasswordStore::NotifyLoginsChangedOnMainSequence, this,
+      BindOnceToThis(&PasswordStore::NotifyLoginsChangedOnMainSequence,
                      LoginsChangedTrigger::Unblocklisting);
   if (completion) {
     notify_callback = std::move(notify_callback).Then(std::move(completion));

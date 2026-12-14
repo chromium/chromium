@@ -13,6 +13,8 @@
 
 #include "base/callback_list.h"
 #include "base/cancelable_callback.h"
+#include "base/feature_list.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/scoped_refptr.h"
@@ -23,6 +25,7 @@
 #include "base/types/expected.h"
 #include "base/types/strong_alias.h"
 #include "build/build_config.h"
+#include "components/password_manager/core/browser/features/password_features.h"
 #include "components/password_manager/core/browser/password_form_digest.h"
 #include "components/password_manager/core/browser/password_manager_metrics_util.h"
 #include "components/password_manager/core/browser/password_store/password_store_backend.h"
@@ -132,6 +135,34 @@ class PasswordStore : public PasswordStoreInterface {
   // |post_init_callback_|.
   void OnInitCompleted(bool success);
 
+  // Binds `method` and `args` to this store. Unless
+  // `features::kDestroyPasswordStoreOnProfileShutdown` is enabled, the
+  // callbacks hold a strong reference that keeps the store alive until they are
+  // destroyed. This preserves the store lifetime from before the feature: the
+  // backend owns such callbacks until it is destroyed after shutdown.
+  // TODO(crbug.com/595110688): Remove these wrapper functions once callbacks
+  // are always bound with weak pointers (feature cleanup).
+  template <typename Method, typename... Args>
+  auto BindOnceToThis(Method method, Args&&... args) {
+    if (base::FeatureList::IsEnabled(
+            features::kDestroyPasswordStoreOnProfileShutdown)) {
+      return base::BindOnce(method, weak_ptr_factory_.GetWeakPtr(),
+                            std::forward<Args>(args)...);
+    }
+    return base::BindOnce(method, base::WrapRefCounted(this),
+                          std::forward<Args>(args)...);
+  }
+  template <typename Method, typename... Args>
+  auto BindRepeatingToThis(Method method, Args&&... args) {
+    if (base::FeatureList::IsEnabled(
+            features::kDestroyPasswordStoreOnProfileShutdown)) {
+      return base::BindRepeating(method, weak_ptr_factory_.GetWeakPtr(),
+                                 std::forward<Args>(args)...);
+    }
+    return base::BindRepeating(method, base::WrapRefCounted(this),
+                               std::forward<Args>(args)...);
+  }
+
   // Notifies observers that password store data may have been changed. If
   // available, it forwards the changes to observers. Otherwise, all logins are
   // requested and forwarded to `NotifyLoginsRetainedOnMainSequence`.
@@ -197,6 +228,8 @@ class PasswordStore : public PasswordStoreInterface {
 
   // Set by `OnContextDestroyed()`.
   bool is_context_destroyed_ = false;
+
+  base::WeakPtrFactory<PasswordStore> weak_ptr_factory_{this};
 };
 
 }  // namespace password_manager

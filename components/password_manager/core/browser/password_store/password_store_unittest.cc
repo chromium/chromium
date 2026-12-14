@@ -13,8 +13,10 @@
 
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
+#include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
@@ -188,6 +190,21 @@ auto EqAddition(const StoredCredential& cred) {
 auto EqUpdate(const StoredCredential& cred) {
   return EqChange(PasswordStoreChange::UPDATE, cred);
 }
+
+// Runs `on_destroyed` when it is destroyed.
+class DestructionObservingPasswordStore : public PasswordStore {
+ public:
+  DestructionObservingPasswordStore(
+      std::unique_ptr<PasswordStoreBackend> backend,
+      base::OnceClosure on_destroyed)
+      : PasswordStore(std::move(backend)),
+        on_destroyed_(std::move(on_destroyed)) {}
+
+ private:
+  ~DestructionObservingPasswordStore() override = default;
+
+  base::ScopedClosureRunner on_destroyed_;
+};
 
 }  // namespace
 
@@ -1230,6 +1247,78 @@ TEST_F(PasswordStoreTest, ReportsUseAfterContextDestroyed) {
   store->RemoveObserver(&observer);
   histogram_tester.ExpectUniqueSample(
       "PasswordManager.PasswordStore.UsedAfterContextDestroyed", true, 2);
+}
+
+TEST_F(PasswordStoreTest, StaysAliveUntilBackendIsDestroyedByDefault) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kDestroyPasswordStoreOnProfileShutdown);
+  bool destroyed = false;
+  auto store = base::MakeRefCounted<DestructionObservingPasswordStore>(
+      std::make_unique<FakePasswordStoreBackend>(IsAccountStore(false)),
+      base::BindLambdaForTesting([&destroyed] { destroyed = true; }));
+  store->Init();
+  WaitForPasswordStore();
+  store->ShutdownOnUIThread();
+
+  store.reset();
+  // The backend still holds callbacks referencing the store until it's
+  // destroyed once its shutdown completes.
+  EXPECT_FALSE(destroyed);
+
+  WaitForPasswordStore();
+  EXPECT_TRUE(destroyed);
+}
+
+TEST_F(PasswordStoreTest, IsDestroyedWithLastReferenceWhenFeatureIsEnabled) {
+  base::test::ScopedFeatureList feature_list(
+      features::kDestroyPasswordStoreOnProfileShutdown);
+  bool destroyed = false;
+  auto store = base::MakeRefCounted<DestructionObservingPasswordStore>(
+      std::make_unique<FakePasswordStoreBackend>(IsAccountStore(false)),
+      base::BindLambdaForTesting([&destroyed] { destroyed = true; }));
+  store->Init();
+  WaitForPasswordStore();
+  store->ShutdownOnUIThread();
+
+  store.reset();
+
+  EXPECT_TRUE(destroyed);
+  WaitForPasswordStore();
+}
+
+// With the feature enabled, nothing but the caller keeps the store alive, so
+// the store must keep itself alive while notifying observers about shutdown.
+TEST_F(PasswordStoreTest,
+       NotifiesAllObserversWhenOneReleasesLastReferenceWithFeature) {
+  base::test::ScopedFeatureList feature_list(
+      features::kDestroyPasswordStoreOnProfileShutdown);
+  bool destroyed = false;
+  auto store = base::MakeRefCounted<DestructionObservingPasswordStore>(
+      std::make_unique<FakePasswordStoreBackend>(IsAccountStore(false)),
+      base::BindLambdaForTesting([&destroyed] { destroyed = true; }));
+  store->Init();
+  WaitForPasswordStore();
+  testing::StrictMock<MockPasswordStoreObserver> first_observer;
+  testing::StrictMock<MockPasswordStoreObserver> second_observer;
+  store->AddObserver(&first_observer);
+  store->AddObserver(&second_observer);
+  PasswordStore* raw_store = store.get();
+
+  EXPECT_CALL(first_observer, OnPasswordStoreShutdown(raw_store))
+      .WillOnce([&](PasswordStoreInterface* shutting_down_store) {
+        shutting_down_store->RemoveObserver(&first_observer);
+        store.reset();
+        EXPECT_FALSE(destroyed);
+      });
+  EXPECT_CALL(second_observer, OnPasswordStoreShutdown(raw_store))
+      .WillOnce([&](PasswordStoreInterface* shutting_down_store) {
+        shutting_down_store->RemoveObserver(&second_observer);
+      });
+  raw_store->ShutdownOnUIThread();
+
+  EXPECT_TRUE(destroyed);
+  WaitForPasswordStore();
 }
 
 }  // namespace password_manager
