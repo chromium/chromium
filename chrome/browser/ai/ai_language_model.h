@@ -15,6 +15,7 @@
 #include "base/containers/queue.h"
 #include "base/containers/span.h"
 #include "base/functional/callback_forward.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/types/expected.h"
 #include "chrome/browser/ai/ai_context_bound_object.h"
@@ -268,8 +269,8 @@ class AILanguageModel : public AIContextBoundObject,
   // remotes (e.g. a service crash).
   mojo::Remote<on_device_model::mojom::Session> initial_session_;
   on_device_model::mojom::InputPtr initial_input_;
-  // The tools declared for this session.
-  std::vector<blink::mojom::AILanguageModelToolDeclarationPtr> tools_;
+  // Names of tools declared for this session.
+  base::flat_set<std::string> declared_tool_names_;
   // The default thinking effort for prompts in this session.
   blink::mojom::AILanguageModelThinkingEffort thinking_effort_ =
       blink::mojom::AILanguageModelThinkingEffort::kNone;

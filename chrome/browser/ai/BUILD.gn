@@ -122,6 +122,7 @@ source_set("impl") {
     "//services/on_device_model/public/cpp",
     "//services/on_device_model/public/cpp:buildflags",
     "//skia",
+    "//third_party/abseil-cpp:absl",
     "//third_party/protobuf:protobuf_lite",
   ]
   if (!is_android) {

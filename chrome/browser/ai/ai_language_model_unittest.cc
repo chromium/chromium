@@ -3458,6 +3458,358 @@ TEST_F(AILanguageModelOpenLoopToolTest,
   EXPECT_EQ(constraints[1]->get_regex(), kYesNoRegex);
 }
 
+TEST_F(AILanguageModelOpenLoopToolTest, RejectUndeclaredToolCallName) {
+  auto session = CreateWeatherSession();
+  SetupSimulatedToolCall("call_undeclared", "undeclared_tool", "TestCity");
+
+  mojo::test::BadMessageObserver observer;
+  AITestUtils::TestStreamingResponder responder;
+  session->Prompt(MakeInput("What's the weather?"), /*constraint=*/nullptr,
+                  /*thinking_effort=*/std::nullopt, responder.BindRemote());
+  EXPECT_EQ(observer.WaitForBadMessage(),
+            "Received undeclared tool call name.");
+  EXPECT_FALSE(responder.WaitForCompletion());
+  EXPECT_EQ(
+      responder.error_status(),
+      blink::mojom::ModelStreamingResponseStatus::kErrorResponseParsingFailed);
+  EXPECT_TRUE(responder.tool_calls().empty());
+
+  // The failed turn must roll back cleanly without polluting context.
+  DisableToolCallSimulation();
+  std::string followup =
+      base::JoinString(Prompt(*session, MakeInput("Followup")), "");
+  EXPECT_THAT(followup, testing::HasSubstr("Followup"));
+  EXPECT_THAT(followup, testing::Not(testing::HasSubstr("call_undeclared")));
+  EXPECT_THAT(followup, testing::Not(testing::HasSubstr("undeclared_tool")));
+}
+
+TEST_F(AILanguageModelOpenLoopToolTest,
+       RejectMixedBatchWithUndeclaredToolCallAtomically) {
+  auto session = CreateWeatherSession();
+
+  auto make_call = [](std::string call_id, std::string name) {
+    base::DictValue args;
+    args.Set("location", "TestCity");
+    return on_device_model::mojom::ToolCall::New(
+        std::move(call_id), std::move(name), std::move(args));
+  };
+
+  std::vector<on_device_model::mojom::ToolCallPtr> batch;
+  batch.push_back(make_call("call_valid", "get_weather"));
+  batch.push_back(make_call("call_bad", "undeclared_tool"));
+  fake_broker_->settings().simulated_tool_calls = std::move(batch);
+
+  mojo::test::BadMessageObserver observer;
+  AITestUtils::TestStreamingResponder responder;
+  session->Prompt(MakeInput("Check weather"), /*constraint=*/nullptr,
+                  /*thinking_effort=*/std::nullopt, responder.BindRemote());
+  EXPECT_EQ(observer.WaitForBadMessage(),
+            "Received undeclared tool call name.");
+  EXPECT_FALSE(responder.WaitForCompletion());
+  EXPECT_EQ(
+      responder.error_status(),
+      blink::mojom::ModelStreamingResponseStatus::kErrorResponseParsingFailed);
+  EXPECT_TRUE(responder.tool_calls().empty());
+
+  // A subsequent valid prompt succeeds cleanly after atomic rejection.
+  SetupSimulatedToolCall("call_valid", "get_weather", "TestCity");
+  AITestUtils::TestStreamingResponder retry;
+  session->Prompt(MakeInput("Retry"), /*constraint=*/nullptr,
+                  /*thinking_effort=*/std::nullopt, retry.BindRemote());
+  EXPECT_TRUE(retry.WaitForToolCalls());
+  EXPECT_TRUE(retry.WaitForCompletion());
+  ASSERT_EQ(retry.tool_calls().size(), 1u);
+  EXPECT_EQ(retry.tool_calls()[0]->call_id, "call_valid");
+}
+
+TEST_F(AILanguageModelOpenLoopToolTest, RejectToolCallWithoutDeclaredTools) {
+  auto session = CreateSession();
+  SetupSimulatedToolCall("call_no_tools", "get_weather", "TestCity");
+
+  mojo::test::BadMessageObserver observer;
+  AITestUtils::TestStreamingResponder responder;
+  session->Prompt(MakeInput("Hello"), /*constraint=*/nullptr,
+                  /*thinking_effort=*/std::nullopt, responder.BindRemote());
+  EXPECT_EQ(observer.WaitForBadMessage(),
+            "Received undeclared tool call name.");
+  EXPECT_FALSE(responder.WaitForCompletion());
+  EXPECT_EQ(
+      responder.error_status(),
+      blink::mojom::ModelStreamingResponseStatus::kErrorResponseParsingFailed);
+  EXPECT_TRUE(responder.tool_calls().empty());
+}
+
+TEST_F(AILanguageModelOpenLoopToolTest, RejectEmptyToolCallNameAndEmptyCallId) {
+  auto session = CreateWeatherSession();
+
+  {
+    SetupSimulatedToolCall("call_empty_name", "", "TestCity");
+    mojo::test::BadMessageObserver observer;
+    AITestUtils::TestStreamingResponder responder;
+    session->Prompt(MakeInput("Empty name"), /*constraint=*/nullptr,
+                    /*thinking_effort=*/std::nullopt, responder.BindRemote());
+    EXPECT_EQ(observer.WaitForBadMessage(),
+              "Received undeclared tool call name.");
+    EXPECT_FALSE(responder.WaitForCompletion());
+    EXPECT_EQ(responder.error_status(),
+              blink::mojom::ModelStreamingResponseStatus::
+                  kErrorResponseParsingFailed);
+    EXPECT_TRUE(responder.tool_calls().empty());
+  }
+
+  {
+    SetupSimulatedToolCall("", "get_weather", "TestCity");
+    mojo::test::BadMessageObserver observer;
+    AITestUtils::TestStreamingResponder responder;
+    session->Prompt(MakeInput("Empty id"), /*constraint=*/nullptr,
+                    /*thinking_effort=*/std::nullopt, responder.BindRemote());
+    EXPECT_EQ(observer.WaitForBadMessage(), "Received empty tool call id.");
+    EXPECT_FALSE(responder.WaitForCompletion());
+    EXPECT_EQ(responder.error_status(),
+              blink::mojom::ModelStreamingResponseStatus::
+                  kErrorResponseParsingFailed);
+    EXPECT_TRUE(responder.tool_calls().empty());
+  }
+}
+
+TEST_F(AILanguageModelOpenLoopToolTest, RejectDuplicateToolCallIdInBatch) {
+  auto session = CreateWeatherSession();
+
+  auto make_call = [](std::string call_id) {
+    base::DictValue args;
+    args.Set("location", "TestCity");
+    return on_device_model::mojom::ToolCall::New(
+        std::move(call_id), "get_weather", std::move(args));
+  };
+  std::vector<on_device_model::mojom::ToolCallPtr> batch;
+  batch.push_back(make_call("dup_id"));
+  batch.push_back(make_call("dup_id"));
+  fake_broker_->settings().simulated_tool_calls = std::move(batch);
+
+  mojo::test::BadMessageObserver observer;
+  AITestUtils::TestStreamingResponder responder;
+  session->Prompt(MakeInput("Duplicate in batch"), /*constraint=*/nullptr,
+                  /*thinking_effort=*/std::nullopt, responder.BindRemote());
+  EXPECT_EQ(observer.WaitForBadMessage(), "Received duplicate tool call id.");
+  EXPECT_FALSE(responder.WaitForCompletion());
+  EXPECT_EQ(
+      responder.error_status(),
+      blink::mojom::ModelStreamingResponseStatus::kErrorResponseParsingFailed);
+  EXPECT_TRUE(responder.tool_calls().empty());
+}
+
+TEST_F(AILanguageModelOpenLoopToolTest, ForkPreservesDeclaredToolNames) {
+  auto session = CreateWeatherSession();
+  auto forked = Fork(*session);
+
+  SetupSimulatedToolCall("call_undeclared", "undeclared_tool", "TestCity");
+  {
+    mojo::test::BadMessageObserver observer;
+    AITestUtils::TestStreamingResponder responder;
+    forked->Prompt(MakeInput("Undeclared on fork"), /*constraint=*/nullptr,
+                   /*thinking_effort=*/std::nullopt, responder.BindRemote());
+    EXPECT_EQ(observer.WaitForBadMessage(),
+              "Received undeclared tool call name.");
+    EXPECT_FALSE(responder.WaitForCompletion());
+    EXPECT_EQ(responder.error_status(),
+              blink::mojom::ModelStreamingResponseStatus::
+                  kErrorResponseParsingFailed);
+    EXPECT_TRUE(responder.tool_calls().empty());
+  }
+
+  SetupSimulatedToolCall("call_declared", "get_weather", "OtherCity");
+  {
+    AITestUtils::TestStreamingResponder responder;
+    forked->Prompt(MakeInput("Declared on fork"), /*constraint=*/nullptr,
+                   /*thinking_effort=*/std::nullopt, responder.BindRemote());
+    EXPECT_TRUE(responder.WaitForToolCalls());
+    EXPECT_TRUE(responder.WaitForCompletion());
+    ASSERT_EQ(responder.tool_calls().size(), 1u);
+    EXPECT_EQ(responder.tool_calls()[0]->call_id, "call_declared");
+  }
+}
+
+TEST_F(AILanguageModelOpenLoopToolTest,
+       RejectEmptyToolCallsBatchAndDuplicateAcrossCallbacks) {
+  class ScriptedToolCallSession final : public on_device_model::mojom::Session {
+   public:
+    mojo::PendingRemote<on_device_model::mojom::Session> BindNewPipe() {
+      mojo::PendingRemote<on_device_model::mojom::Session> remote;
+      receivers_.push_back(
+          std::make_unique<mojo::Receiver<on_device_model::mojom::Session>>(
+              this, remote.InitWithNewPipeAndPassReceiver()));
+      return remote;
+    }
+
+    void SetNextBatches(
+        std::vector<std::vector<on_device_model::mojom::ToolCallPtr>> batches) {
+      next_batches_ = std::move(batches);
+    }
+
+    // on_device_model::mojom::Session:
+    void Append(on_device_model::mojom::AppendOptionsPtr options,
+                mojo::PendingRemote<on_device_model::mojom::ContextClient>
+                    client) override {
+      if (client.is_valid()) {
+        mojo::Remote<on_device_model::mojom::ContextClient> remote(
+            std::move(client));
+        remote->OnComplete(/*tokens_processed=*/1,
+                           /*execution_duration=*/std::nullopt);
+      }
+    }
+    void Generate(
+        on_device_model::mojom::GenerateOptionsPtr options,
+        mojo::PendingRemote<on_device_model::mojom::StreamingResponder>
+            responder) override {
+      auto remote = std::make_unique<
+          mojo::Remote<on_device_model::mojom::StreamingResponder>>(
+          std::move(responder));
+      for (const auto& batch : next_batches_) {
+        (*remote)->OnToolCalls(mojo::Clone(batch));
+      }
+      (*remote)->OnComplete(on_device_model::mojom::ResponseSummary::New());
+      responders_.push_back(std::move(remote));
+    }
+    void GetSizeInTokens(on_device_model::mojom::InputPtr input,
+                         GetSizeInTokensCallback callback) override {
+      std::move(callback).Run(1u);
+    }
+    void Score(const std::string& text, ScoreCallback callback) override {
+      std::move(callback).Run(0.0f);
+    }
+    void ScoreTokens(const std::vector<std::string>& texts,
+                     ScoreTokensCallback callback) override {
+      std::move(callback).Run(std::nullopt);
+    }
+    void GetProbabilitiesBlocking(
+        const std::string& text,
+        GetProbabilitiesBlockingCallback callback) override {
+      std::move(callback).Run({});
+    }
+    void Clone(mojo::PendingReceiver<on_device_model::mojom::Session> session)
+        override {
+      receivers_.push_back(
+          std::make_unique<mojo::Receiver<on_device_model::mojom::Session>>(
+              this, std::move(session)));
+    }
+    void SetPriority(on_device_model::mojom::Priority priority) override {}
+    void AsrStream(
+        on_device_model::mojom::AsrStreamOptionsPtr options,
+        mojo::PendingReceiver<on_device_model::mojom::AsrStreamInput> stream,
+        mojo::PendingRemote<on_device_model::mojom::AsrStreamResponder>
+            responder) override {}
+    void Hint(on_device_model::mojom::HintOptionsPtr options) override {}
+
+   private:
+    std::vector<
+        std::unique_ptr<mojo::Receiver<on_device_model::mojom::Session>>>
+        receivers_;
+    std::vector<std::unique_ptr<
+        mojo::Remote<on_device_model::mojom::StreamingResponder>>>
+        responders_;
+    std::vector<std::vector<on_device_model::mojom::ToolCallPtr>> next_batches_;
+  };
+
+  auto make_call = [](std::string call_id) {
+    base::DictValue args;
+    args.Set("location", "TestCity");
+    return on_device_model::mojom::ToolCall::New(
+        std::move(call_id), "get_weather", std::move(args));
+  };
+
+  EnsureModelIsReady();
+  auto broker_client =
+      mock_optimization_guide_keyed_service_->CreateModelBrokerClient();
+  base::test::TestFuture<base::WeakPtr<optimization_guide::ModelClient>>
+      client_future;
+  broker_client
+      ->GetSubscriber(optimization_guide::mojom::OnDeviceFeature::kPromptApi)
+      .WaitForClient(client_future.GetCallback());
+  auto model_client = client_future.Take();
+  ASSERT_TRUE(model_client);
+
+  ScriptedToolCallSession fake_session;
+  AIContextBoundObjectSet object_set(
+      on_device_model::mojom::Priority::kForeground);
+  auto session_params = on_device_model::mojom::SessionParams::New();
+  session_params->capabilities.Put(on_device_model::CapabilityFlags::kToolUse);
+  auto model = std::make_unique<AILanguageModel>(
+      object_set, std::move(session_params), model_client,
+      fake_session.BindNewPipe(), /*logger=*/nullptr);
+  AILanguageModel* model_ptr = model.get();
+  object_set.AddContextBoundObject(std::move(model));
+
+  std::vector<blink::mojom::AILanguageModelToolDeclarationPtr> tools;
+  tools.push_back(CreateWeatherTool());
+  TestCreateLanguageModelClient create_client;
+  model_ptr->Initialize(/*initial_prompts=*/{}, std::move(tools),
+                        blink::mojom::AILanguageModelThinkingEffort::kNone,
+                        /*include_thoughts=*/false,
+                        create_client.BindNewPipeAndPassRemote());
+  auto create_result = create_client.result().Take();
+  ASSERT_TRUE(create_result.has_value());
+  mojo::Remote<blink::mojom::AILanguageModel> session(
+      std::move(create_result.value().language_model));
+
+  // Empty OnToolCalls batch is rejected.
+  {
+    std::vector<std::vector<on_device_model::mojom::ToolCallPtr>> batches;
+    batches.emplace_back();
+    fake_session.SetNextBatches(std::move(batches));
+
+    mojo::test::BadMessageObserver observer;
+    AITestUtils::TestStreamingResponder responder;
+    session->Prompt(MakeInput("Empty batch"), /*constraint=*/nullptr,
+                    /*thinking_effort=*/std::nullopt, responder.BindRemote());
+    EXPECT_EQ(observer.WaitForBadMessage(), "Received empty tool calls batch.");
+    EXPECT_FALSE(responder.WaitForCompletion());
+    EXPECT_EQ(responder.error_status(),
+              blink::mojom::ModelStreamingResponseStatus::
+                  kErrorResponseParsingFailed);
+    EXPECT_TRUE(responder.tool_calls().empty());
+  }
+
+  // Duplicate call_id across two OnToolCalls callbacks within one prompt is
+  // rejected on the second callback.
+  {
+    std::vector<std::vector<on_device_model::mojom::ToolCallPtr>> batches;
+    batches.emplace_back();
+    batches.back().push_back(make_call("dup_cb_id"));
+    batches.emplace_back();
+    batches.back().push_back(make_call("dup_cb_id"));
+    fake_session.SetNextBatches(std::move(batches));
+
+    mojo::test::BadMessageObserver observer;
+    AITestUtils::TestStreamingResponder responder;
+    session->Prompt(MakeInput("Dup across callbacks"), /*constraint=*/nullptr,
+                    /*thinking_effort=*/std::nullopt, responder.BindRemote());
+    EXPECT_EQ(observer.WaitForBadMessage(), "Received duplicate tool call id.");
+    EXPECT_FALSE(responder.WaitForCompletion());
+    EXPECT_EQ(responder.error_status(),
+              blink::mojom::ModelStreamingResponseStatus::
+                  kErrorResponseParsingFailed);
+    ASSERT_EQ(responder.tool_calls().size(), 1u);
+    EXPECT_EQ(responder.tool_calls()[0]->call_id, "dup_cb_id");
+  }
+
+  // Because uniqueness is scoped to a single turn, a subsequent prompt can
+  // succeed cleanly (including with the same call_id).
+  {
+    std::vector<std::vector<on_device_model::mojom::ToolCallPtr>> batches;
+    batches.emplace_back();
+    batches.back().push_back(make_call("dup_cb_id"));
+    fake_session.SetNextBatches(std::move(batches));
+
+    AITestUtils::TestStreamingResponder responder;
+    session->Prompt(MakeInput("Next turn"), /*constraint=*/nullptr,
+                    /*thinking_effort=*/std::nullopt, responder.BindRemote());
+    EXPECT_TRUE(responder.WaitForToolCalls());
+    EXPECT_TRUE(responder.WaitForCompletion());
+    ASSERT_EQ(responder.tool_calls().size(), 1u);
+    EXPECT_EQ(responder.tool_calls()[0]->call_id, "dup_cb_id");
+  }
+}
+
 TEST_F(AILanguageModelTest, CanCreatePermissionsPolicyDisabled) {
   DisablePolicy(network::mojom::PermissionsPolicyFeature::kLanguageModel);
   mojo::test::BadMessageObserver observer;

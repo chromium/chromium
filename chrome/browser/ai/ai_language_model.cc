@@ -52,6 +52,7 @@
 #include "services/on_device_model/public/cpp/capabilities.h"
 #include "services/on_device_model/public/cpp/features.h"
 #include "services/on_device_model/public/cpp/tool_validation.h"
+#include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 #include "third_party/blink/public/common/features_generated.h"
 #include "third_party/blink/public/mojom/ai/ai_common.mojom-shared.h"
 #include "third_party/blink/public/mojom/ai/ai_language_model.mojom-shared.h"
@@ -347,6 +348,10 @@ ConvertToOnDeviceExecutionResult(
     case blink::mojom::ModelStreamingResponseStatus::kErrorResponseLowQuality:
       return optimization_guide::OnDeviceRequestTelemetryLogger::Result::
           kResponseHadRepeats;
+    case blink::mojom::ModelStreamingResponseStatus::
+        kErrorResponseParsingFailed:
+      return optimization_guide::OnDeviceRequestTelemetryLogger::Result::
+          kFailedConstructingResponseMessage;
     case blink::mojom::ModelStreamingResponseStatus::kErrorSessionDestroyed:
     case blink::mojom::ModelStreamingResponseStatus::kErrorFailedToCountTokens:
     case blink::mojom::ModelStreamingResponseStatus::kErrorUnknown:
@@ -426,6 +431,7 @@ class AILanguageModel::PromptState
       on_device_model::mojom::ResponseConstraintPtr constraint,
       blink::mojom::AILanguageModelThinkingEffort thinking_effort,
       bool include_thoughts,
+      const base::flat_set<std::string>& declared_tool_names,
       base::WeakPtr<OptimizationGuideLogger> logger,
       Mode mode,
       std::unique_ptr<optimization_guide::OnDeviceRequestTelemetryLogger>
@@ -435,6 +441,7 @@ class AILanguageModel::PromptState
         constraint_(std::move(constraint)),
         thinking_effort_(thinking_effort),
         include_thoughts_(include_thoughts),
+        declared_tool_names_(declared_tool_names),
         logger_(std::move(logger)),
         mode_(mode),
         telemetry_logger_(std::move(telemetry_logger)) {
@@ -776,6 +783,39 @@ class AILanguageModel::PromptState
       return;
     }
 
+    auto reject_bad_message = [&](std::string_view reason) {
+      response_receiver_.ReportBadMessage(reason);
+      OnError(blink::mojom::ModelStreamingResponseStatus::
+                  kErrorResponseParsingFailed);
+    };
+
+    // Validate the entire batch before logging, recording state, or forwarding
+    // to Blink so invalid batches are rejected atomically.
+    if (tool_calls.empty()) {
+      reject_bad_message("Received empty tool calls batch.");
+      return;
+    }
+    absl::flat_hash_set<std::string_view> batch_call_ids;
+    batch_call_ids.reserve(tool_calls.size());
+    for (const auto& tc : tool_calls) {
+      if (tc->name.empty() || !declared_tool_names_->contains(tc->name)) {
+        reject_bad_message("Received undeclared tool call name.");
+        return;
+      }
+      if (tc->call_id.empty()) {
+        reject_bad_message("Received empty tool call id.");
+        return;
+      }
+      if (turn_call_ids_.contains(tc->call_id) ||
+          !batch_call_ids.insert(tc->call_id).second) {
+        reject_bad_message("Received duplicate tool call id.");
+        return;
+      }
+    }
+    for (const auto& tc : tool_calls) {
+      turn_call_ids_.emplace(tc->call_id);
+    }
+
     if (logger_ && logger_->ShouldEnableDebugLogs()) {
       for (const auto& tc : tool_calls) {
         std::string arguments_json;
@@ -843,6 +883,10 @@ class AILanguageModel::PromptState
   uint32_t thought_chunks_ = 0;
   // Generated tool calls retained for context replay.
   std::vector<on_device_model::mojom::ToolCallPtr> tool_calls_;
+  // Tool call IDs accepted so far in this turn.
+  absl::flat_hash_set<std::string> turn_call_ids_;
+  // Owned by `AILanguageModel`, which outlives `PromptState`.
+  const base::raw_ref<const base::flat_set<std::string>> declared_tool_names_;
 
   base::WeakPtr<OptimizationGuideLogger> logger_;
   std::optional<RepetitionGuardConfig> repetition_guard_config_;
@@ -1097,13 +1141,17 @@ void AILanguageModel::Initialize(
     return;
   }
 
-  tools_ = std::move(tools);
+  declared_tool_names_.clear();
+  for (const auto& tool : tools) {
+    CHECK(!tool->name.empty());
+    CHECK(declared_tool_names_.insert(tool->name).second);
+  }
   thinking_effort_ = thinking_effort;
   include_thoughts_ = include_thoughts;
 
   // If tools are provided but no system prompt exists, prepend a synthetic
   // system prompt so tool declarations have a place to be embedded.
-  if (!tools_.empty() &&
+  if (!tools.empty() &&
       !std::ranges::any_of(initial_prompts, [](const auto& prompt) {
         return prompt->role == blink::mojom::AILanguageModelPromptRole::kSystem;
       })) {
@@ -1116,7 +1164,7 @@ void AILanguageModel::Initialize(
     InitializeGetInputSizeComplete(nullptr, std::move(create_client), 0);
   } else {
     auto input =
-        ConvertToInput(initial_prompts, session_params_->capabilities, tools_);
+        ConvertToInput(initial_prompts, session_params_->capabilities, tools);
     if (!input) {
       mojo::Remote<blink::mojom::AIManagerCreateLanguageModelClient>
           client_remote(std::move(create_client));
@@ -1375,7 +1423,7 @@ void AILanguageModel::ForkInternal(
   clone->context_ = std::make_unique<Context>(*context_);
   clone->initial_input_ = initial_input_.Clone();
 
-  clone->tools_ = mojo::Clone(tools_);
+  clone->declared_tool_names_ = declared_tool_names_;
   clone->thinking_effort_ = thinking_effort_;
   clone->include_thoughts_ = include_thoughts_;
 
@@ -1425,8 +1473,9 @@ void AILanguageModel::PromptInternal(
   }
   prompt_state_ = std::make_unique<PromptState>(
       std::move(pending_responder), input.Clone(), std::move(constraint),
-      thinking_effort.value_or(thinking_effort_), include_thoughts_, logger_,
-      PromptState::Mode::kAppendAndGenerate, std::move(logger));
+      thinking_effort.value_or(thinking_effort_), include_thoughts_,
+      declared_tool_names_, logger_, PromptState::Mode::kAppendAndGenerate,
+      std::move(logger));
   GetSizeInTokens(
       std::move(input),
       base::BindOnce(&AILanguageModel::PromptGetInputSizeComplete,
@@ -1567,8 +1616,8 @@ void AILanguageModel::AppendInternal(
   prompt_state_ = std::make_unique<PromptState>(
       std::move(pending_responder), input.Clone(), /*constraint=*/nullptr,
       blink::mojom::AILanguageModelThinkingEffort::kNone,
-      /*include_thoughts=*/false, logger_, PromptState::Mode::kAppendOnly,
-      std::move(logger));
+      /*include_thoughts=*/false, declared_tool_names_, logger_,
+      PromptState::Mode::kAppendOnly, std::move(logger));
   // The rest of the logic can be shared with Prompt() since PromptState() will
   // handle correctly calling this for append mode.
   GetSizeInTokens(
