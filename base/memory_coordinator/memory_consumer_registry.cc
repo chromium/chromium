@@ -20,7 +20,9 @@ namespace base {
 
 namespace {
 
-MemoryConsumerRegistry* g_memory_consumer_registry = nullptr;
+// The registry of the current thread. See the class comment.
+constinit thread_local MemoryConsumerRegistry* g_memory_consumer_registry =
+    nullptr;
 
 }  // namespace
 
@@ -52,10 +54,13 @@ MemoryConsumerRegistry* MemoryConsumerRegistry::MaybeGet() {
 }
 
 // static
-void MemoryConsumerRegistry::Set(MemoryConsumerRegistry* instance) {
+void MemoryConsumerRegistry::SetForCurrentThread(
+    MemoryConsumerRegistry* instance) {
   CHECK_NE(bool(g_memory_consumer_registry), bool(instance));
   g_memory_consumer_registry = instance;
 #if BUILDFLAG(IS_ANDROID)
+  // Java MemoryConsumers only live on the UI thread. The Java side ignores
+  // registries that are set on other threads.
   if (g_memory_consumer_registry) {
     android::FlushPendingMemoryConsumerRegistrations();
   } else {

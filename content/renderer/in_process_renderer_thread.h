@@ -6,11 +6,14 @@
 #define CONTENT_RENDERER_IN_PROCESS_RENDERER_THREAD_H_
 
 #include <memory>
+#include <optional>
 
 #include "base/memory/read_only_shared_memory_region.h"
+#include "base/memory_coordinator/memory_consumer_registry.h"
 #include "base/threading/thread.h"
 #include "content/common/content_export.h"
 #include "content/common/in_process_child_thread_params.h"
+#include "content/common/memory_coordinator/forwarding_memory_consumer_registry.h"
 
 namespace blink::scheduler {
 class WebThreadScheduler;
@@ -52,6 +55,12 @@ class InProcessRendererThread : public base::Thread {
   const int32_t renderer_client_id_;
   base::ReadOnlySharedMemoryRegion renderer_process_security_state_;
   std::unique_ptr<RenderProcess> render_process_;
+
+  // The MemoryConsumerRegistry of this thread, which is not the main thread of
+  // the process. Lives on this thread.
+  std::optional<
+      base::ScopedMemoryConsumerRegistry<ForwardingMemoryConsumerRegistry>>
+      memory_consumer_registry_;
 };
 
 CONTENT_EXPORT base::Thread* CreateInProcessRendererThread(

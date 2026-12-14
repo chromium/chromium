@@ -144,6 +144,8 @@ source_set("common") {
     "memory_coordinator/background_policy.cc",
     "memory_coordinator/background_policy.h",
     "memory_coordinator/constants.h",
+    "memory_coordinator/forwarding_memory_consumer_registry.cc",
+    "memory_coordinator/forwarding_memory_consumer_registry.h",
     "memory_coordinator/memory_consumer_group_controller.h",
     "memory_coordinator/memory_consumer_group_host.h",
     "memory_coordinator/memory_consumer_registry.cc",

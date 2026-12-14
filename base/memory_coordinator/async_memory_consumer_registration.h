@@ -20,8 +20,9 @@ namespace base {
 
 class SingleThreadTaskRunner;
 
-// Used to register a MemoryConsumer that does not live on the main thread,
-// which means that the consumer will receive its notifications asynchronously.
+// Used to register a MemoryConsumer that lives on a thread without a
+// MemoryConsumerRegistry, which means that the consumer will receive its
+// notifications asynchronously.
 class BASE_EXPORT AsyncMemoryConsumerRegistration {
  public:
   using CheckUnregister = MemoryConsumerRegistration::CheckUnregister;

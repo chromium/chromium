@@ -156,13 +156,12 @@ class BASE_EXPORT PassiveMemoryConsumer : public MemoryConsumer {
   bool IsPassive() const final;
 };
 
-// Similar to ScopedObservation, registers a MemoryConsumer with the global
+// Similar to ScopedObservation, registers a MemoryConsumer with the
 // MemoryConsumerRegistry.
 //
 // If `check_unregister` is kEnabled, this class will assert that the
-// registration object is destroyed before the destruction of the global
-// registry. It can be useful to disable this assert for globals that are
-// sometimes leaked.
+// registration object is destroyed before the destruction of the registry. It
+// can be useful to disable this assert for globals that are sometimes leaked.
 class BASE_EXPORT MemoryConsumerRegistration
     : public MemoryConsumerRegistryDestructionObserver {
  public:

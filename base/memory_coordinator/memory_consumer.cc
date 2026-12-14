@@ -96,12 +96,11 @@ void MemoryConsumerRegistration::OnBeforeMemoryConsumerRegistryDestroyed() {
       CHECK(handle_destroyed)
           << ". The AsyncMemoryConsumerRegistration handle for "
           << consumer_name_
-          << " must be destroyed before the global MemoryConsumerRegistry.";
+          << " must be destroyed before the MemoryConsumerRegistry.";
     } else {
       // Synchronous registration case.
-      CHECK(false)
-          << ". The MemoryConsumerRegistration " << consumer_name_
-          << " must be destroyed before the global MemoryConsumerRegistry.";
+      CHECK(false) << ". The MemoryConsumerRegistration " << consumer_name_
+                   << " must be destroyed before the MemoryConsumerRegistry.";
     }
   }
 

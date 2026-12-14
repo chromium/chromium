@@ -14,12 +14,12 @@
 namespace base {
 
 TestMemoryConsumerRegistry::TestMemoryConsumerRegistry() {
-  MemoryConsumerRegistry::Set(this);
+  MemoryConsumerRegistry::SetForCurrentThread(this);
 }
 
 TestMemoryConsumerRegistry::~TestMemoryConsumerRegistry() {
   NotifyDestruction();
-  MemoryConsumerRegistry::Set(nullptr);
+  MemoryConsumerRegistry::SetForCurrentThread(nullptr);
 
   CHECK(memory_consumers_.empty());
 }

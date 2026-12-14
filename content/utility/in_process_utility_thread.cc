@@ -41,6 +41,7 @@ void InProcessUtilityThread::Init() {
 void InProcessUtilityThread::CleanUp()
     UNLOCK_FUNCTION(g_one_utility_thread_lock.Get()) {
   child_process_.reset();
+  memory_consumer_registry_.reset();
 
   // See comment in RendererMainThread.
   SetThreadWasQuitProperly(true);
@@ -50,6 +51,11 @@ void InProcessUtilityThread::CleanUp()
 void InProcessUtilityThread::InitInternal()
     EXCLUSIVE_LOCK_FUNCTION(g_one_utility_thread_lock.Get()) {
   g_one_utility_thread_lock.Get().Acquire();
+
+  // Allows MemoryConsumers that live on this thread to register synchronously,
+  // like they would on the main thread of a utility process.
+  memory_consumer_registry_.emplace();
+
   child_process_ = std::make_unique<ChildProcess>();
   child_process_->set_main_thread(new UtilityThreadImpl(params_));
 }

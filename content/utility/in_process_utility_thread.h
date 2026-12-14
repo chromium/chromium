@@ -6,10 +6,13 @@
 #define CONTENT_UTILITY_IN_PROCESS_UTILITY_THREAD_H_
 
 #include <memory>
+#include <optional>
 
+#include "base/memory_coordinator/memory_consumer_registry.h"
 #include "base/threading/thread.h"
 #include "content/common/content_export.h"
 #include "content/common/in_process_child_thread_params.h"
+#include "content/common/memory_coordinator/forwarding_memory_consumer_registry.h"
 
 namespace content {
 
@@ -32,6 +35,13 @@ class InProcessUtilityThread : public base::Thread {
   void InitInternal();
 
   InProcessChildThreadParams params_;
+
+  // The MemoryConsumerRegistry of this thread, which is not the main thread of
+  // the process. Lives on this thread.
+  std::optional<
+      base::ScopedMemoryConsumerRegistry<ForwardingMemoryConsumerRegistry>>
+      memory_consumer_registry_;
+
   std::unique_ptr<ChildProcess> child_process_;
 };
 

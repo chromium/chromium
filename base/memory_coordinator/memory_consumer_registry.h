@@ -26,14 +26,26 @@ namespace base {
 
 class MemoryConsumerRegistration;
 
-// A base class for registering a MemoryConsumer with the global registry for
-// the current process.
+// A base class for registering a MemoryConsumer with the registry of the
+// current thread.
+//
+// Registries are thread-local. The main thread of each process always has one,
+// which is the registry that is connected to the rest of the memory
+// coordinator. Other important threads, such as the renderer or utility main
+// thread when they don't run on the main thread of their process (e.g.
+// --single-process), can optionally have their own forwarding registry. All
+// other threads have no registry, and their consumers must use
+// AsyncMemoryConsumerRegistration.
 class BASE_EXPORT MemoryConsumerRegistry {
  public:
+  // Returns the registry of the current thread, if any.
   static bool Exists();
   static MemoryConsumerRegistry& Get();
   static MemoryConsumerRegistry* MaybeGet();
-  static void Set(MemoryConsumerRegistry* instance);
+
+  // Sets the registry of the current thread. `instance` can be null to clear
+  // the current registry.
+  static void SetForCurrentThread(MemoryConsumerRegistry* instance);
 
   MemoryConsumerRegistry();
   virtual ~MemoryConsumerRegistry();
@@ -111,23 +123,25 @@ class BASE_EXPORT MemoryConsumerRegistry {
   std::vector<std::pair<uint32_t, raw_ptr<MemoryConsumer>>> early_consumers_;
 };
 
-// Helper class for creating and registering a singleton registry. This is
-// separate from the base interface so that tests can instantiate multiple
-// registries in the same process.
+// Helper class for creating and registering the registry of the current thread.
+// This is separate from the base interface so that tests can instantiate
+// multiple registries in the same process.
 template <class RegistryType>
 class ScopedMemoryConsumerRegistry {
  public:
   template <class... Args>
   explicit ScopedMemoryConsumerRegistry(Args&&... args)
       : registry_(std::forward<Args>(args)...) {
-    MemoryConsumerRegistry::Set(&registry_);
+    MemoryConsumerRegistry::SetForCurrentThread(&registry_);
   }
 
   ScopedMemoryConsumerRegistry(const ScopedMemoryConsumerRegistry&) = delete;
   ScopedMemoryConsumerRegistry operator=(ScopedMemoryConsumerRegistry&) =
       delete;
 
-  ~ScopedMemoryConsumerRegistry() { MemoryConsumerRegistry::Set(nullptr); }
+  ~ScopedMemoryConsumerRegistry() {
+    MemoryConsumerRegistry::SetForCurrentThread(nullptr);
+  }
 
   RegistryType& Get() { return registry_; }
 
