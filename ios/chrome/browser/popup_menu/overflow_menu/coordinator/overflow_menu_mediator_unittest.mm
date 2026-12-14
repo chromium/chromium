@@ -2068,3 +2068,95 @@ TEST_F(OverflowMenuMediatorTest, DefaultBrowserPromoShowsOnlyShortcut) {
   // dismissing the promo requires the feature.
   [mediator_ disconnect];
 }
+
+// Tests that both the destination and shortcut default browser promos are shown
+// when the `kBoth` promo type is enabled, and that each FET feature is
+// triggered and dismissed once.
+TEST_F(OverflowMenuMediatorTest, DefaultBrowserPromoShowsBoth) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kDefaultBrowserPromoOverflowMenu,
+      {{kDefaultBrowserPromoOverflowMenuTypeParam, "2"}});
+  ClearDefaultBrowserPromoData();
+  EXPECT_CALL(tracker_, ShouldTriggerHelpUI(_)).WillRepeatedly(Return(true));
+  EXPECT_CALL(
+      tracker_,
+      ShouldTriggerHelpUI(testing::Ref(
+          feature_engagement::
+              kIPHiOSPromoOverflowMenuDestinationDefaultBrowserFeature)))
+      .WillOnce(Return(true));
+  EXPECT_CALL(tracker_,
+              ShouldTriggerHelpUI(testing::Ref(
+                  feature_engagement::
+                      kIPHiOSPromoOverflowMenuShortcutsDefaultBrowserFeature)))
+      .WillOnce(Return(true));
+  EXPECT_CALL(tracker_, Dismissed(_)).Times(testing::AnyNumber());
+  EXPECT_CALL(
+      tracker_,
+      Dismissed(testing::Ref(
+          feature_engagement::
+              kIPHiOSPromoOverflowMenuDestinationDefaultBrowserFeature)))
+      .Times(1);
+  EXPECT_CALL(tracker_,
+              Dismissed(testing::Ref(
+                  feature_engagement::
+                      kIPHiOSPromoOverflowMenuShortcutsDefaultBrowserFeature)))
+      .Times(1);
+
+  CreateMediator(/*incognito=*/NO);
+  mediator_.engagementTracker = &tracker_;
+  mediator_.model = model_;
+
+  EXPECT_NE(nil, GetDestination(kToolsMenuDefaultBrowserId));
+  EXPECT_NE(nil, GetAction(kToolsMenuDefaultBrowserId));
+
+  // Disconnects while `kDefaultBrowserPromoOverflowMenu` is still enabled, as
+  // dismissing the promo requires the feature.
+  [mediator_ disconnect];
+}
+
+// Tests that when the `kBoth` promo type is enabled, each placement's FET
+// eligibility is evaluated and dismissed independently.
+TEST_F(OverflowMenuMediatorTest,
+       DefaultBrowserPromoBothUsesIndependentEligibility) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kDefaultBrowserPromoOverflowMenu,
+      {{kDefaultBrowserPromoOverflowMenuTypeParam, "2"}});
+  ClearDefaultBrowserPromoData();
+  EXPECT_CALL(tracker_, ShouldTriggerHelpUI(_)).WillRepeatedly(Return(true));
+  EXPECT_CALL(
+      tracker_,
+      ShouldTriggerHelpUI(testing::Ref(
+          feature_engagement::
+              kIPHiOSPromoOverflowMenuDestinationDefaultBrowserFeature)))
+      .WillOnce(Return(false));
+  EXPECT_CALL(tracker_,
+              ShouldTriggerHelpUI(testing::Ref(
+                  feature_engagement::
+                      kIPHiOSPromoOverflowMenuShortcutsDefaultBrowserFeature)))
+      .WillOnce(Return(true));
+  EXPECT_CALL(tracker_, Dismissed(_)).Times(testing::AnyNumber());
+  EXPECT_CALL(
+      tracker_,
+      Dismissed(testing::Ref(
+          feature_engagement::
+              kIPHiOSPromoOverflowMenuDestinationDefaultBrowserFeature)))
+      .Times(0);
+  EXPECT_CALL(tracker_,
+              Dismissed(testing::Ref(
+                  feature_engagement::
+                      kIPHiOSPromoOverflowMenuShortcutsDefaultBrowserFeature)))
+      .Times(1);
+
+  CreateMediator(/*incognito=*/NO);
+  mediator_.engagementTracker = &tracker_;
+  mediator_.model = model_;
+
+  EXPECT_EQ(nil, GetDestination(kToolsMenuDefaultBrowserId));
+  EXPECT_NE(nil, GetAction(kToolsMenuDefaultBrowserId));
+
+  // Disconnects while `kDefaultBrowserPromoOverflowMenu` is still enabled, as
+  // dismissing the promo requires the feature.
+  [mediator_ disconnect];
+}

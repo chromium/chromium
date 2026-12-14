@@ -9,7 +9,9 @@
 #import <cmath>
 
 #import "base/apple/foundation_util.h"
+#import "base/check.h"
 #import "base/command_line.h"
+#import "base/containers/flat_map.h"
 #import "base/ios/ios_util.h"
 #import "base/metrics/field_trial_params.h"
 #import "base/metrics/histogram_functions.h"
@@ -280,13 +282,45 @@ bool ShouldTriggerDefaultBrowserHighlightFeature(
   return false;
 }
 
-// Struct used to count active overflow menu default browser promos across
-// windows (as the FET does not support showing multiple promos for the same
-// FET feature at the same time in a multi-window setup).
+namespace {
+
+// Returns the FET feature associated with an overflow menu default browser
+// promo placement.
+const base::Feature& FeatureForDefaultBrowserPromoOverflowMenuPlacement(
+    DefaultBrowserPromoOverflowMenuType type) {
+  switch (type) {
+    case DefaultBrowserPromoOverflowMenuType::kDestination:
+      return feature_engagement::
+          kIPHiOSPromoOverflowMenuDestinationDefaultBrowserFeature;
+    case DefaultBrowserPromoOverflowMenuType::kShortcuts:
+      return feature_engagement::
+          kIPHiOSPromoOverflowMenuShortcutsDefaultBrowserFeature;
+  }
+}
+
+// Returns whether `type` is enabled under the configured feature `state`.
+bool IsDefaultBrowserPromoTypeEnabledForState(
+    DefaultBrowserPromoOverflowMenuType type,
+    DefaultBrowserPromoOverflowMenuState state) {
+  switch (state) {
+    case DefaultBrowserPromoOverflowMenuState::kDestination:
+      return type == DefaultBrowserPromoOverflowMenuType::kDestination;
+    case DefaultBrowserPromoOverflowMenuState::kShortcuts:
+      return type == DefaultBrowserPromoOverflowMenuType::kShortcuts;
+    case DefaultBrowserPromoOverflowMenuState::kBoth:
+      return true;
+  }
+}
+
+}  // namespace
+
+// Struct used to count active overflow menu default browser promos per
+// placement across windows (as the FET does not support showing multiple promos
+// for the same FET feature at the same time in a multi-window setup).
 struct DefaultBrowserPromoOverflowMenuActiveData
     : public base::SupportsUserData::Data {
-  // The number of active menus across all windows.
-  int active_menus = 0;
+  // The number of active menus per placement across all windows.
+  base::flat_map<DefaultBrowserPromoOverflowMenuType, int> active_menus;
 
   // Key to use for this type in SupportsUserData.
   static constexpr char key[] = "DefaultBrowserPromoOverflowMenuActiveData";
@@ -295,16 +329,10 @@ struct DefaultBrowserPromoOverflowMenuActiveData
 bool ShouldShowDefaultBrowserPromoOverflowMenu(
     DefaultBrowserPromoOverflowMenuType type,
     feature_engagement::Tracker* tracker) {
-  if (!tracker) {
-    return false;
-  }
-
-  if (IsChromeLikelyDefaultBrowser()) {
-    return false;
-  }
-
-  if (!IsDefaultBrowserPromoOverflowMenuEnabled() ||
-      CurrentDefaultBrowserPromoOverflowMenuType() != type) {
+  if (!tracker || IsChromeLikelyDefaultBrowser() ||
+      !IsDefaultBrowserPromoOverflowMenuEnabled() ||
+      !IsDefaultBrowserPromoTypeEnabledForState(
+          type, CurrentDefaultBrowserPromoOverflowMenuState())) {
     return false;
   }
 
@@ -312,26 +340,19 @@ bool ShouldShowDefaultBrowserPromoOverflowMenu(
       static_cast<DefaultBrowserPromoOverflowMenuActiveData*>(
           tracker->GetUserData(DefaultBrowserPromoOverflowMenuActiveData::key));
 
-  // If the promo is already active in another window, increment the refcount
-  // without re-querying the FET.
-  if (data && data->active_menus > 0) {
-    data->active_menus++;
-    return true;
+  // If this placement is already active in another window, increment its
+  // refcount without re-querying the FET.
+  if (data) {
+    auto it = data->active_menus.find(type);
+    if (it != data->active_menus.end() && it->second > 0) {
+      it->second++;
+      return true;
+    }
   }
 
-  const base::Feature* feature = nullptr;
-  switch (type) {
-    case DefaultBrowserPromoOverflowMenuType::kDestination:
-      feature = &feature_engagement::
-                    kIPHiOSPromoOverflowMenuDestinationDefaultBrowserFeature;
-      break;
-    case DefaultBrowserPromoOverflowMenuType::kShortcuts:
-      feature = &feature_engagement::
-                    kIPHiOSPromoOverflowMenuShortcutsDefaultBrowserFeature;
-      break;
-  }
-
-  if (!tracker->ShouldTriggerHelpUI(*feature)) {
+  const base::Feature& feature =
+      FeatureForDefaultBrowserPromoOverflowMenuPlacement(type);
+  if (!tracker->ShouldTriggerHelpUI(feature)) {
     return false;
   }
 
@@ -344,43 +365,40 @@ bool ShouldShowDefaultBrowserPromoOverflowMenu(
                          std::move(new_data));
   }
 
-  data->active_menus++;
+  data->active_menus[type]++;
   return true;
 }
 
 void DismissDefaultBrowserPromoOverflowMenu(
+    DefaultBrowserPromoOverflowMenuType type,
     feature_engagement::Tracker* tracker) {
   if (!tracker) {
     return;
   }
 
+  CHECK(IsDefaultBrowserPromoOverflowMenuEnabled());
+  const base::Feature& feature =
+      FeatureForDefaultBrowserPromoOverflowMenuPlacement(type);
   DefaultBrowserPromoOverflowMenuActiveData* data =
       static_cast<DefaultBrowserPromoOverflowMenuActiveData*>(
           tracker->GetUserData(DefaultBrowserPromoOverflowMenuActiveData::key));
 
-  CHECK(IsDefaultBrowserPromoOverflowMenuEnabled());
-  const base::Feature* feature = nullptr;
-  switch (CurrentDefaultBrowserPromoOverflowMenuType()) {
-    case DefaultBrowserPromoOverflowMenuType::kDestination:
-      feature = &feature_engagement::
-                    kIPHiOSPromoOverflowMenuDestinationDefaultBrowserFeature;
-      break;
-    case DefaultBrowserPromoOverflowMenuType::kShortcuts:
-      feature = &feature_engagement::
-                    kIPHiOSPromoOverflowMenuShortcutsDefaultBrowserFeature;
-      break;
+  if (!data) {
+    tracker->Dismissed(feature);
+    return;
   }
 
-  if (data) {
-    data->active_menus--;
-    if (data->active_menus <= 0) {
-      if (feature) {
-        tracker->Dismissed(*feature);
-      }
-      tracker->RemoveUserData(DefaultBrowserPromoOverflowMenuActiveData::key);
-    }
-  } else if (feature) {
-    tracker->Dismissed(*feature);
+  auto it = data->active_menus.find(type);
+  const bool should_dismiss =
+      it == data->active_menus.end() || --it->second <= 0;
+  if (should_dismiss && it != data->active_menus.end()) {
+    data->active_menus.erase(it);
+  }
+  if (data->active_menus.empty()) {
+    tracker->RemoveUserData(DefaultBrowserPromoOverflowMenuActiveData::key);
+  }
+  if (should_dismiss) {
+    tracker->Dismissed(feature);
   }
 }
 

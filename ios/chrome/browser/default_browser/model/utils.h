@@ -179,16 +179,18 @@ void RecordDefaultBrowserBlueDotFirstDisplay();
 bool ShouldTriggerDefaultBrowserHighlightFeature(
     feature_engagement::Tracker* tracker);
 
-// Returns true if the default browser promo should be shown in the
-// overflow menu. Uses FET and tracks active menus using `UserData` in a
-// multi-window environment.
+// Returns true if the default browser promo placement `type` should be shown
+// in the overflow menu. Uses FET and tracks active menus per placement using
+// `UserData` in a multi-window environment.
 bool ShouldShowDefaultBrowserPromoOverflowMenu(
     DefaultBrowserPromoOverflowMenuType type,
     feature_engagement::Tracker* tracker);
 
-// Dismisses the default browser promo overflow menu FET feature and cleans up
-// active tracking data across windows if no active menus remain.
+// Dismisses the default browser promo overflow menu FET feature for placement
+// `type` and cleans up active tracking data across windows if no active menus
+// remain.
 void DismissDefaultBrowserPromoOverflowMenu(
+    DefaultBrowserPromoOverflowMenuType type,
     feature_engagement::Tracker* tracker);
 
 // Returns the number of times the user has seen and interacted with the

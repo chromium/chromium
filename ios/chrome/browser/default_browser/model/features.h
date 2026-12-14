@@ -39,19 +39,27 @@ BASE_DECLARE_FEATURE(kDefaultBrowserPromoOverflowMenu);
 // Parameter name for the Default Browser Promo Overflow Menu type.
 extern const char kDefaultBrowserPromoOverflowMenuTypeParam[];
 
-// Enum defining the available overflow menu default browser promo types.
+// Enum defining the available overflow menu default browser promo placements.
 enum class DefaultBrowserPromoOverflowMenuType {
   kDestination = 0,
   kShortcuts = 1,
 };
 
+// Enum defining the configured feature states for the overflow menu default
+// browser promo.
+enum class DefaultBrowserPromoOverflowMenuState {
+  kDestination = 0,
+  kShortcuts = 1,
+  kBoth = 2,
+};
+
 // Returns whether `kDefaultBrowserPromoOverflowMenu` is enabled.
 bool IsDefaultBrowserPromoOverflowMenuEnabled();
 
-// Returns the current `DefaultBrowserPromoOverflowMenuType` based on feature
+// Returns the current `DefaultBrowserPromoOverflowMenuState` based on feature
 // parameters.
-DefaultBrowserPromoOverflowMenuType
-CurrentDefaultBrowserPromoOverflowMenuType();
+DefaultBrowserPromoOverflowMenuState
+CurrentDefaultBrowserPromoOverflowMenuState();
 
 // Feature to enable the Contextual Default Browser Promo.
 BASE_DECLARE_FEATURE(kIOSDefaultBrowserContextualPromo);

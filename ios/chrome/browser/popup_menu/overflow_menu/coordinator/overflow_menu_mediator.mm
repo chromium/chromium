@@ -9,6 +9,7 @@
 #import "base/apple/foundation_util.h"
 #import "base/callback_list.h"
 #import "base/check_op.h"
+#import "base/containers/flat_map.h"
 #import "base/functional/bind.h"
 #import "base/ios/block_types.h"
 #import "base/metrics/histogram_functions.h"
@@ -298,10 +299,10 @@ OverflowMenuFooter* CreateOverflowMenuManagedFooter(
   // Whether an action (tap) was taken on the default browser promo shortcut.
   BOOL _defaultBrowserShortcutActionTaken;
 
-  // The default browser promo type shown in this menu, if any. At most one
-  // promo type is shown per menu.
-  std::optional<DefaultBrowserPromoOverflowMenuType>
-      _shownDefaultBrowserPromoType;
+  // Latched eligibility results per default browser promo placement
+  // (`kDestination`, `kShortcuts`) for this menu.
+  base::flat_map<DefaultBrowserPromoOverflowMenuType, BOOL>
+      _defaultBrowserPromoVisibility;
 
   // Whether an action (tap or hide) was taken on the default browser promo
   // destination.
@@ -446,10 +447,12 @@ OverflowMenuFooter* CreateOverflowMenuManagedFooter(
       }
     }
 
-    if (_shownDefaultBrowserPromoType) {
-      DismissDefaultBrowserPromoOverflowMenu(self.engagementTracker);
-      _shownDefaultBrowserPromoType.reset();
+    for (const auto& [type, shown] : _defaultBrowserPromoVisibility) {
+      if (shown) {
+        DismissDefaultBrowserPromoOverflowMenu(type, self.engagementTracker);
+      }
     }
+    _defaultBrowserPromoVisibility.clear();
 
     self.engagementTracker = nullptr;
   }
@@ -1691,22 +1694,25 @@ OverflowMenuFooter* CreateOverflowMenuManagedFooter(
 
 #pragma mark - Private
 
-// Returns whether the default browser promo of `type` should be shown in this
-// menu. The first promo type that passes
-// `ShouldShowDefaultBrowserPromoOverflowMenu()` is latched for the menu's
-// lifetime, so the promo stays stable across model updates, other promo types
-// are not shown alongside it, and the shared promo refcount is only incremented
-// once per menu.
+// Returns whether the default browser promo placement `type` should be shown
+// in this menu. Once `engagementTracker` is available, each placement's result
+// from `ShouldShowDefaultBrowserPromoOverflowMenu()` is latched for the menu's
+// lifetime so the menu stays stable across model updates, ineligible placements
+// do not re-query the FET, and active cross-window refcounts are incremented
+// only once per menu.
 - (BOOL)shouldShowDefaultBrowserPromoOfType:
     (DefaultBrowserPromoOverflowMenuType)type {
-  if (!_shownDefaultBrowserPromoType) {
-    if (!ShouldShowDefaultBrowserPromoOverflowMenu(type,
-                                                   self.engagementTracker)) {
-      return NO;
-    }
-    _shownDefaultBrowserPromoType = type;
+  if (!self.engagementTracker) {
+    return NO;
   }
-  return *_shownDefaultBrowserPromoType == type;
+  if (auto it = _defaultBrowserPromoVisibility.find(type);
+      it != _defaultBrowserPromoVisibility.end()) {
+    return it->second;
+  }
+  BOOL shouldShow =
+      ShouldShowDefaultBrowserPromoOverflowMenu(type, self.engagementTracker);
+  _defaultBrowserPromoVisibility[type] = shouldShow;
+  return shouldShow;
 }
 
 // Creates an OverflowMenuDestination for the Spotlight debugger.

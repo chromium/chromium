@@ -523,10 +523,13 @@ constexpr FeatureEntry::FeatureParam kDefaultBrowserPromoDestinationParam[] = {
     {kDefaultBrowserPromoOverflowMenuTypeParam, "0"}};
 constexpr FeatureEntry::FeatureParam kDefaultBrowserPromoShortcutsParam[] = {
     {kDefaultBrowserPromoOverflowMenuTypeParam, "1"}};
+constexpr FeatureEntry::FeatureParam kDefaultBrowserPromoBothParam[] = {
+    {kDefaultBrowserPromoOverflowMenuTypeParam, "2"}};
 constexpr FeatureEntry::FeatureVariation
     kDefaultBrowserPromoOverflowMenuVariations[] = {
         {"Destination", kDefaultBrowserPromoDestinationParam, nullptr},
         {"Shortcuts", kDefaultBrowserPromoShortcutsParam, nullptr},
+        {"Both", kDefaultBrowserPromoBothParam, nullptr},
 };
 
 constexpr FeatureEntry::FeatureParam

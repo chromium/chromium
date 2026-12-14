@@ -496,7 +496,8 @@ TEST_F(DefaultBrowserUtilsTest, TestShouldShowDefaultBrowserPromoOverflowMenu) {
                   feature_engagement::
                       kIPHiOSPromoOverflowMenuShortcutsDefaultBrowserFeature)))
       .Times(0);
-  DismissDefaultBrowserPromoOverflowMenu(&mock_tracker);
+  DismissDefaultBrowserPromoOverflowMenu(
+      DefaultBrowserPromoOverflowMenuType::kShortcuts, &mock_tracker);
 
   // Dismissing second window should dismiss FET.
   EXPECT_CALL(mock_tracker,
@@ -504,7 +505,8 @@ TEST_F(DefaultBrowserUtilsTest, TestShouldShowDefaultBrowserPromoOverflowMenu) {
                   feature_engagement::
                       kIPHiOSPromoOverflowMenuShortcutsDefaultBrowserFeature)))
       .Times(1);
-  DismissDefaultBrowserPromoOverflowMenu(&mock_tracker);
+  DismissDefaultBrowserPromoOverflowMenu(
+      DefaultBrowserPromoOverflowMenuType::kShortcuts, &mock_tracker);
 }
 
 // Tests ShouldShowDefaultBrowserPromoOverflowMenu with Destination type.
@@ -545,7 +547,8 @@ TEST_F(DefaultBrowserUtilsTest,
           feature_engagement::
               kIPHiOSPromoOverflowMenuDestinationDefaultBrowserFeature)))
       .Times(0);
-  DismissDefaultBrowserPromoOverflowMenu(&mock_tracker);
+  DismissDefaultBrowserPromoOverflowMenu(
+      DefaultBrowserPromoOverflowMenuType::kDestination, &mock_tracker);
 
   // Dismissing second window should dismiss FET.
   EXPECT_CALL(
@@ -554,7 +557,84 @@ TEST_F(DefaultBrowserUtilsTest,
           feature_engagement::
               kIPHiOSPromoOverflowMenuDestinationDefaultBrowserFeature)))
       .Times(1);
-  DismissDefaultBrowserPromoOverflowMenu(&mock_tracker);
+  DismissDefaultBrowserPromoOverflowMenu(
+      DefaultBrowserPromoOverflowMenuType::kDestination, &mock_tracker);
+}
+
+// Tests `ShouldShowDefaultBrowserPromoOverflowMenu()` and independent
+// multi-window refcounting per placement when `kBoth` is active.
+TEST_F(DefaultBrowserUtilsTest,
+       TestShouldShowDefaultBrowserPromoOverflowMenuBoth) {
+  testing::NiceMock<feature_engagement::test::MockTracker> mock_tracker;
+
+  feature_list_.InitAndEnableFeatureWithParameters(
+      kDefaultBrowserPromoOverflowMenu,
+      {{kDefaultBrowserPromoOverflowMenuTypeParam, "2"}});
+
+  EXPECT_FALSE(IsChromeLikelyDefaultBrowser());
+
+  // Eligibility is evaluated independently per placement.
+  EXPECT_CALL(
+      mock_tracker,
+      ShouldTriggerHelpUI(testing::Ref(
+          feature_engagement::
+              kIPHiOSPromoOverflowMenuDestinationDefaultBrowserFeature)))
+      .WillOnce(testing::Return(false))
+      .WillOnce(testing::Return(true));
+  EXPECT_CALL(mock_tracker,
+              ShouldTriggerHelpUI(testing::Ref(
+                  feature_engagement::
+                      kIPHiOSPromoOverflowMenuShortcutsDefaultBrowserFeature)))
+      .WillOnce(testing::Return(true));
+
+  EXPECT_FALSE(ShouldShowDefaultBrowserPromoOverflowMenu(
+      DefaultBrowserPromoOverflowMenuType::kDestination, &mock_tracker));
+  EXPECT_TRUE(ShouldShowDefaultBrowserPromoOverflowMenu(
+      DefaultBrowserPromoOverflowMenuType::kShortcuts, &mock_tracker));
+  EXPECT_TRUE(ShouldShowDefaultBrowserPromoOverflowMenu(
+      DefaultBrowserPromoOverflowMenuType::kDestination, &mock_tracker));
+
+  // Second window increments each placement's refcount without re-querying FET.
+  EXPECT_TRUE(ShouldShowDefaultBrowserPromoOverflowMenu(
+      DefaultBrowserPromoOverflowMenuType::kDestination, &mock_tracker));
+  EXPECT_TRUE(ShouldShowDefaultBrowserPromoOverflowMenu(
+      DefaultBrowserPromoOverflowMenuType::kShortcuts, &mock_tracker));
+
+  // Dismissing destination across both windows only dismisses destination.
+  EXPECT_CALL(
+      mock_tracker,
+      Dismissed(testing::Ref(
+          feature_engagement::
+              kIPHiOSPromoOverflowMenuDestinationDefaultBrowserFeature)))
+      .Times(0);
+  EXPECT_CALL(mock_tracker,
+              Dismissed(testing::Ref(
+                  feature_engagement::
+                      kIPHiOSPromoOverflowMenuShortcutsDefaultBrowserFeature)))
+      .Times(0);
+  DismissDefaultBrowserPromoOverflowMenu(
+      DefaultBrowserPromoOverflowMenuType::kDestination, &mock_tracker);
+
+  EXPECT_CALL(
+      mock_tracker,
+      Dismissed(testing::Ref(
+          feature_engagement::
+              kIPHiOSPromoOverflowMenuDestinationDefaultBrowserFeature)))
+      .Times(1);
+  DismissDefaultBrowserPromoOverflowMenu(
+      DefaultBrowserPromoOverflowMenuType::kDestination, &mock_tracker);
+
+  // Shortcuts remains refcounted across both windows after destination clears.
+  DismissDefaultBrowserPromoOverflowMenu(
+      DefaultBrowserPromoOverflowMenuType::kShortcuts, &mock_tracker);
+
+  EXPECT_CALL(mock_tracker,
+              Dismissed(testing::Ref(
+                  feature_engagement::
+                      kIPHiOSPromoOverflowMenuShortcutsDefaultBrowserFeature)))
+      .Times(1);
+  DismissDefaultBrowserPromoOverflowMenu(
+      DefaultBrowserPromoOverflowMenuType::kShortcuts, &mock_tracker);
 }
 
 // Tests MaybeShowContextualDefaultBrowserPromo under various conditions.

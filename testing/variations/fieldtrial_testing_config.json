@@ -7239,7 +7239,7 @@
                 {
                     "name": "Enabled",
                     "params": {
-                        "DefaultBrowserPromoOverflowMenuType": "0"
+                        "DefaultBrowserPromoOverflowMenuType": "2"
                     },
                     "enable_features": [
                         "DefaultBrowserPromoOverflowMenu"
