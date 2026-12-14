@@ -191,7 +191,7 @@ class AppMenu final : public views::MenuDelegate,
   CommandIDToEntry command_id_to_entry_;
 
   // Browser the menu is being shown for.
-  const raw_ptr<BrowserWindowInterface, DanglingUntriaged> browser_;
+  const raw_ptr<BrowserWindowInterface> browser_;
 
   const raw_ptr<ui::MenuModel> model_;
 
@@ -209,7 +209,7 @@ class AppMenu final : public views::MenuDelegate,
   std::unique_ptr<AppMenuBookmarkDelegate> bookmark_menu_delegate_;
 
   // Menu corresponding to IDC_BOOKMARKS_MENU.
-  raw_ptr<views::MenuItemView, DanglingUntriaged> bookmark_menu_ = nullptr;
+  raw_ptr<views::MenuItemView> bookmark_menu_ = nullptr;
 
   // Used for managing the tab group menu items.
   std::unique_ptr<tab_groups::STGEverythingMenu> stg_everything_menu_;
@@ -218,11 +218,10 @@ class AppMenu final : public views::MenuDelegate,
   raw_ptr<views::MenuItemView> saved_tab_groups_menu_ = nullptr;
 
   // Menu corresponding to IDC_FEEDBACK.
-  raw_ptr<views::MenuItemView, DanglingUntriaged> feedback_menu_item_ = nullptr;
+  raw_ptr<views::MenuItemView> feedback_menu_item_ = nullptr;
 
   // Menu corresponding to IDC_TAKE_SCREENSHOT.
-  raw_ptr<views::MenuItemView, DanglingUntriaged> screenshot_menu_item_ =
-      nullptr;
+  raw_ptr<views::MenuItemView> screenshot_menu_item_ = nullptr;
 
   // Used for managing "Recent tabs" menu items.
   std::unique_ptr<RecentTabsMenuModelDelegate> recent_tabs_menu_model_delegate_;
