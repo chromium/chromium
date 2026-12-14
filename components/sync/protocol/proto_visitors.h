@@ -721,13 +721,13 @@ VISIT_PROTO_FIELDS(const sync_pb::TabContextItemContent& proto) {
 VISIT_PROTO_FIELDS(const sync_pb::EncryptedTabContextItemSpecifics& proto) {
   VISIT(container_id);
   VISIT(item_id);
-  VISIT(encrypted_content);
+  VISIT(deprecated_encrypted_content);
 }
 
 VISIT_PROTO_FIELDS(
     const sync_pb::EncryptedTabContextContainerSpecifics& proto) {
   VISIT(uuid);
-  VISIT(encryption_key);
+  VISIT(deprecated_encryption_key);
   VISIT_BYTES(container_access_token);
 }
 
@@ -1679,7 +1679,7 @@ VISIT_PROTO_FIELDS(const google::protobuf::Timestamp& proto) {
 
 VISIT_PROTO_FIELDS(
     const sync_pb::TabContextContainerAccessToken::Payload& proto) {
-  VISIT(container_key);
+  VISIT(deprecated_container_key);
   VISIT(obfuscated_gaia_id);
   VISIT(container_id);
 }

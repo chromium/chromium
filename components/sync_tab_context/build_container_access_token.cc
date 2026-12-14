@@ -46,7 +46,7 @@ std::optional<std::string> BuildContainerAccessToken(
   CHECK(ephemeral_key_result.ephemeral_key);
 
   sync_pb::TabContextContainerAccessToken::Payload payload;
-  *payload.mutable_container_key() = container_key_set.ToProto();
+  *payload.mutable_deprecated_container_key() = container_key_set.ToProto();
   payload.set_obfuscated_gaia_id(gaia_id.ToString());
   payload.set_container_id(container_id.value().AsLowercaseString());
 

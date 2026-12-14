@@ -77,7 +77,7 @@ TEST(BuildContainerAccessTokenTest, ShouldBuildAccessTokenAndEncryptPayload) {
   sync_pb::TabContextContainerAccessToken::Payload payload;
   ASSERT_TRUE(payload.ParseFromArray(decrypted_payload_bytes->data(),
                                      decrypted_payload_bytes->size()));
-  EXPECT_EQ(payload.container_key().SerializeAsString(),
+  EXPECT_EQ(payload.deprecated_container_key().SerializeAsString(),
             container_key_set->ToProto().SerializeAsString());
   EXPECT_EQ(payload.obfuscated_gaia_id(), kTestGaiaId.ToString());
   EXPECT_EQ(payload.container_id(), kTestContainerUuid);

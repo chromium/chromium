@@ -149,7 +149,8 @@ class FakeEphemeralKeyFetcher : public EphemeralKeyFetcher {
     if (!payload.has_value()) {
       return nullptr;
     }
-    return syncer::AgileSymmetricKeySet::FromProto(payload->container_key());
+    return syncer::AgileSymmetricKeySet::FromProto(
+        payload->deprecated_container_key());
   }
 
   // Simulates server-side decryption: extracts the container key set from
@@ -492,7 +493,7 @@ TEST_F(TabContextSyncServiceImplTest,
   EXPECT_EQ(item_specifics.container_id(),
             container_id->value().AsLowercaseString());
   EXPECT_EQ(item_specifics.item_id(), "entry_1");
-  ASSERT_TRUE(item_specifics.has_encrypted_content());
+  ASSERT_TRUE(item_specifics.has_deprecated_encrypted_content());
 
   // Decrypt the uploaded payload using the container access token.
   std::optional<std::string> token_string =
@@ -500,8 +501,8 @@ TEST_F(TabContextSyncServiceImplTest,
   ASSERT_TRUE(token_string.has_value());
 
   std::optional<std::vector<uint8_t>> decrypted_bytes =
-      fake_fetcher_->DecryptWithAccessToken(*token_string,
-                                            item_specifics.encrypted_content());
+      fake_fetcher_->DecryptWithAccessToken(
+          *token_string, item_specifics.deprecated_encrypted_content());
   ASSERT_TRUE(decrypted_bytes.has_value());
 
   sync_pb::TabContextItemContent item_content;
@@ -611,7 +612,7 @@ TEST_F(TabContextSyncServiceImplTest,
   ASSERT_TRUE(container_id.has_value());
 
   // Verify the committed container specifics have `container_access_token` set
-  // and `encryption_key` stripped.
+  // and `deprecated_encryption_key` stripped.
   const std::vector<const syncer::CommitRequestData*> container_commit_batch =
       container_worker()->WaitForPendingCommits();
   ASSERT_EQ(container_commit_batch.size(), 1u);
@@ -621,7 +622,7 @@ TEST_F(TabContextSyncServiceImplTest,
           ->entity->specifics.encrypted_tab_context_container();
   EXPECT_EQ(container_specifics.uuid(),
             container_id->value().AsLowercaseString());
-  EXPECT_FALSE(container_specifics.has_encryption_key());
+  EXPECT_FALSE(container_specifics.has_deprecated_encryption_key());
   ASSERT_TRUE(container_specifics.has_container_access_token());
   container_worker()->AckOnePendingCommit();
 
@@ -652,8 +653,8 @@ TEST_F(TabContextSyncServiceImplTest,
       item_commit_batch[0]->entity->specifics.encrypted_tab_context_item();
 
   const std::optional<std::vector<uint8_t>> decrypted_bytes =
-      fake_fetcher_->DecryptWithAccessToken(*token_string,
-                                            item_specifics.encrypted_content());
+      fake_fetcher_->DecryptWithAccessToken(
+          *token_string, item_specifics.deprecated_encrypted_content());
   ASSERT_TRUE(decrypted_bytes.has_value());
 
   sync_pb::TabContextItemContent item_content;
@@ -713,10 +714,11 @@ TEST_F(TabContextSyncServiceImplTest,
   ASSERT_EQ(item_commit_batch.size(), 1u);
   const sync_pb::EncryptedTabContextItemSpecifics& item_specifics =
       item_commit_batch[0]->entity->specifics.encrypted_tab_context_item();
-  EXPECT_TRUE(fake_fetcher_
-                  ->DecryptWithAccessToken(*token_string,
-                                           item_specifics.encrypted_content())
-                  .has_value());
+  EXPECT_TRUE(
+      fake_fetcher_
+          ->DecryptWithAccessToken(
+              *token_string, item_specifics.deprecated_encrypted_content())
+          .has_value());
 
   item_worker_->AckOnePendingCommit();
   EXPECT_EQ(upload_future.Get(), UploadOutcome::kSucceeded);
@@ -743,7 +745,7 @@ TEST_F(TabContextSyncServiceImplTest,
           ->entity->specifics.encrypted_tab_context_container();
   EXPECT_EQ(container_specifics.uuid(),
             container_id->value().AsLowercaseString());
-  EXPECT_TRUE(container_specifics.has_encryption_key());
+  EXPECT_TRUE(container_specifics.has_deprecated_encryption_key());
   EXPECT_FALSE(container_specifics.has_container_access_token());
 }
 
@@ -869,8 +871,8 @@ TEST_F(TabContextSyncServiceImplTest,
       GetContainerAccessToken(container_id);
   ASSERT_TRUE(token_string.has_value());
   const std::optional<std::vector<uint8_t>> decrypted_bytes =
-      fake_fetcher_->DecryptWithAccessToken(*token_string,
-                                            item_specifics.encrypted_content());
+      fake_fetcher_->DecryptWithAccessToken(
+          *token_string, item_specifics.deprecated_encrypted_content());
   ASSERT_TRUE(decrypted_bytes.has_value());
 
   sync_pb::TabContextItemContent item_content;
@@ -922,8 +924,8 @@ TEST_F(TabContextSyncServiceImplTest,
       GetContainerAccessToken(container_id);
   ASSERT_TRUE(token_string.has_value());
   const std::optional<std::vector<uint8_t>> decrypted_bytes =
-      fake_fetcher_->DecryptWithAccessToken(*token_string,
-                                            item_specifics.encrypted_content());
+      fake_fetcher_->DecryptWithAccessToken(
+          *token_string, item_specifics.deprecated_encrypted_content());
   ASSERT_TRUE(decrypted_bytes.has_value());
 
   sync_pb::TabContextItemContent item_content;

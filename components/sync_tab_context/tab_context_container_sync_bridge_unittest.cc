@@ -51,7 +51,7 @@ syncer::EntityData CreateEntityDataWithEncryptionKey(
   sync_pb::EncryptedTabContextContainerSpecifics* specifics =
       entity_data.specifics.mutable_encrypted_tab_context_container();
   specifics->set_uuid(container_id.value().AsLowercaseString());
-  *specifics->mutable_encryption_key() = key_set.ToProto();
+  *specifics->mutable_deprecated_encryption_key() = key_set.ToProto();
   entity_data.name = container_id.value().AsLowercaseString();
   return entity_data;
 }
@@ -123,7 +123,7 @@ TEST_F(TabContextContainerSyncBridgeTest,
   const sync_pb::EncryptedTabContextContainerSpecifics& specifics =
       put_entity_data->specifics.encrypted_tab_context_container();
   EXPECT_EQ(specifics.uuid(), container_id.value().AsLowercaseString());
-  EXPECT_TRUE(specifics.has_encryption_key());
+  EXPECT_TRUE(specifics.has_deprecated_encryption_key());
   EXPECT_FALSE(specifics.has_container_access_token());
 }
 
@@ -154,16 +154,17 @@ TEST_F(TabContextContainerSyncBridgeTest,
   EXPECT_THAT(bridge_->GetStoredPreMintedAccessTokenForContainer(container_id),
               Optional(Eq(kAccessToken)));
 
-  // In the `EntityData` sent to Sync via `Put()`, `encryption_key` is stripped.
+  // In the `EntityData` sent to Sync via `Put()`, `deprecated_encryption_key`
+  // is stripped.
   ASSERT_THAT(put_entity_data, NotNull());
   const sync_pb::EncryptedTabContextContainerSpecifics& put_specifics =
       put_entity_data->specifics.encrypted_tab_context_container();
   EXPECT_EQ(put_specifics.uuid(), container_id.value().AsLowercaseString());
-  EXPECT_FALSE(put_specifics.has_encryption_key());
+  EXPECT_FALSE(put_specifics.has_deprecated_encryption_key());
   EXPECT_EQ(put_specifics.container_access_token(), kAccessToken);
 
-  // `GetDataForCommit()` also strips `encryption_key` when `access_token` is
-  // present.
+  // `GetDataForCommit()` also strips `deprecated_encryption_key` when
+  // `access_token` is present.
   std::unique_ptr<syncer::DataBatch> batch =
       bridge_->GetDataForCommit({container_id.value().AsLowercaseString()});
   ASSERT_THAT(batch, NotNull());
@@ -172,7 +173,7 @@ TEST_F(TabContextContainerSyncBridgeTest,
   const sync_pb::EncryptedTabContextContainerSpecifics& commit_specifics =
       pair.second->specifics.encrypted_tab_context_container();
   EXPECT_EQ(commit_specifics.uuid(), container_id.value().AsLowercaseString());
-  EXPECT_FALSE(commit_specifics.has_encryption_key());
+  EXPECT_FALSE(commit_specifics.has_deprecated_encryption_key());
   EXPECT_EQ(commit_specifics.container_access_token(), kAccessToken);
   EXPECT_FALSE(batch->HasNext());
 }
@@ -281,7 +282,7 @@ TEST_F(TabContextContainerSyncBridgeTest, ShouldReturnDataForCommit) {
   const sync_pb::EncryptedTabContextContainerSpecifics& specifics =
       pair.second->specifics.encrypted_tab_context_container();
   EXPECT_EQ(specifics.uuid(), container_id.value().AsLowercaseString());
-  EXPECT_TRUE(specifics.has_encryption_key());
+  EXPECT_TRUE(specifics.has_deprecated_encryption_key());
   EXPECT_FALSE(specifics.has_container_access_token());
   EXPECT_FALSE(batch->HasNext());
 }

@@ -38,7 +38,7 @@ sync_pb::EncryptedTabContextContainerSpecifics ToLocalStoreSpecifics(
   sync_pb::EncryptedTabContextContainerSpecifics specifics;
   specifics.set_uuid(container_id.value().AsLowercaseString());
   if (key_set) {
-    *specifics.mutable_encryption_key() = key_set->ToProto();
+    *specifics.mutable_deprecated_encryption_key() = key_set->ToProto();
   }
   if (pre_minted_access_token.has_value()) {
     specifics.set_container_access_token(std::string(*pre_minted_access_token));
@@ -53,9 +53,9 @@ std::unique_ptr<syncer::EntityData> ToEntityData(
   auto entity_data = std::make_unique<syncer::EntityData>();
   sync_pb::EncryptedTabContextContainerSpecifics* specifics =
       entity_data->specifics.mutable_encrypted_tab_context_container();
-  // If `pre_minted_access_token` is present, omit `encryption_key` from the
-  // specifics handed to the Sync processor so that the raw key is never
-  // uploaded to the Sync server for ephemeral containers.
+  // If `pre_minted_access_token` is present, omit `deprecated_encryption_key`
+  // from the specifics handed to the Sync processor so that the raw key is
+  // never uploaded to the Sync server for ephemeral containers.
   const syncer::AgileSymmetricKeySet* sync_key_set =
       pre_minted_access_token.has_value() ? nullptr : key_set;
   *specifics = ToLocalStoreSpecifics(container_id, sync_key_set,
@@ -70,14 +70,15 @@ bool AreSpecificsValid(
     return false;
   }
 
-  if (!specifics.has_encryption_key() &&
+  if (!specifics.has_deprecated_encryption_key() &&
       !specifics.has_container_access_token()) {
     return false;
   }
 
-  if (specifics.has_encryption_key()) {
+  if (specifics.has_deprecated_encryption_key()) {
     std::unique_ptr<syncer::AgileSymmetricKeySet> encryption_key =
-        syncer::AgileSymmetricKeySet::FromProto(specifics.encryption_key());
+        syncer::AgileSymmetricKeySet::FromProto(
+            specifics.deprecated_encryption_key());
     if (!encryption_key || encryption_key->size() == 0) {
       return false;
     }
@@ -317,8 +318,9 @@ TabContextContainerSyncBridge::ExtractOrPreserveEncryptionKey(
     const ContainerId& container_id,
     const sync_pb::EncryptedTabContextContainerSpecifics& specifics) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (specifics.has_encryption_key()) {
-    return syncer::AgileSymmetricKeySet::FromProto(specifics.encryption_key());
+  if (specifics.has_deprecated_encryption_key()) {
+    return syncer::AgileSymmetricKeySet::FromProto(
+        specifics.deprecated_encryption_key());
   }
   if (const syncer::AgileSymmetricKeySet* existing_key =
           GetStoredEncryptionKeyForContainer(container_id)) {
@@ -367,9 +369,9 @@ void TabContextContainerSyncBridge::OnReadAllDataAndMetadata(
     const ContainerId container_id(
         base::Uuid::ParseCaseInsensitive(specifics.uuid()));
     std::unique_ptr<syncer::AgileSymmetricKeySet> encryption_key =
-        specifics.has_encryption_key()
+        specifics.has_deprecated_encryption_key()
             ? syncer::AgileSymmetricKeySet::FromProto(
-                  specifics.encryption_key())
+                  specifics.deprecated_encryption_key())
             : nullptr;
     std::optional<std::string> pre_minted_access_token =
         specifics.has_container_access_token()

@@ -92,7 +92,8 @@ void TabContextItemSyncBridge::UploadItem(
   sync_pb::EncryptedTabContextItemSpecifics specifics;
   specifics.set_container_id(container_id.value().AsLowercaseString());
   specifics.set_item_id(item_id);
-  *specifics.mutable_encrypted_content() = std::move(encrypted_content);
+  *specifics.mutable_deprecated_encrypted_content() =
+      std::move(encrypted_content);
 
   const std::string storage_key = GetStorageKeyFromSpecifics(specifics);
   const syncer::ClientTagHash client_tag_hash =
@@ -193,7 +194,8 @@ bool TabContextItemSyncBridge::IsEntityDataValid(
       entity_data.specifics.encrypted_tab_context_item();
   return base::Uuid::ParseCaseInsensitive(specifics.container_id())
              .is_valid() &&
-         !specifics.item_id().empty() && specifics.has_encrypted_content();
+         !specifics.item_id().empty() &&
+         specifics.has_deprecated_encrypted_content();
 }
 
 void TabContextItemSyncBridge::OnCommitAttemptErrors(

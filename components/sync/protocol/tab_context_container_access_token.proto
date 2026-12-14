@@ -20,7 +20,7 @@ message TabContextContainerAccessToken {
   // Plaintext structure serialized and encrypted into `encrypted_payload`
   // using the ephemeral key identified by `name`.
   message Payload {
-    optional AgileSymmetricKeySet container_key = 1;
+    optional AgileSymmetricKeySet deprecated_container_key = 1;
     optional string obfuscated_gaia_id = 2;
     // Lowercase string representation of a base::Uuid.
     optional string container_id = 3;

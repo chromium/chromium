@@ -27,9 +27,9 @@
                   entryID:(NSString*)entryID
               containerID:(NSString*)containerID;
 
-// Returns the `encrypted_content` bytes of the `ENCRYPTED_TAB_CONTEXT_ITEM`
-// entity committed to the fake sync server for `containerID` and `entryID`,
-// or `nil` if not found.
+// Returns the `deprecated_encrypted_content` bytes of the
+// `ENCRYPTED_TAB_CONTEXT_ITEM` entity committed to the fake sync server for
+// `containerID` and `entryID`, or `nil` if not found.
 + (NSData*)encryptedContentForServerItemWithContainerID:(NSString*)containerID
                                                 entryID:(NSString*)entryID;
 

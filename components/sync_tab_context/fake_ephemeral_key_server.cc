@@ -124,7 +124,8 @@ std::optional<std::string> FakeEphemeralKeyServer::DecryptContent(
   }
 
   const std::unique_ptr<syncer::AgileSymmetricKeySet> container_key_set =
-      syncer::AgileSymmetricKeySet::FromProto(payload->container_key());
+      syncer::AgileSymmetricKeySet::FromProto(
+          payload->deprecated_container_key());
   if (!container_key_set) {
     return std::nullopt;
   }

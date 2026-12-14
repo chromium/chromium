@@ -69,7 +69,7 @@ void InjectEncryptedContainerToFakeServer(
   sync_pb::EncryptedTabContextContainerSpecifics* const container_specifics =
       unencrypted_specifics.mutable_encrypted_tab_context_container();
   container_specifics->set_uuid(container_id.value().AsLowercaseString());
-  *container_specifics->mutable_encryption_key() = key_set_proto;
+  *container_specifics->mutable_deprecated_encryption_key() = key_set_proto;
 
   const syncer::KeyParamsForTesting key_params =
       syncer::TrustedVaultKeyParamsForTesting(GetTestEncryptionKey());
@@ -258,15 +258,16 @@ IN_PROC_BROWSER_TEST_P(SingleClientTabContextSyncTest,
   EXPECT_EQ(server_item_specifics.container_id(),
             container_id->value().AsLowercaseString());
   EXPECT_EQ(server_item_specifics.item_id(), kEntryId);
-  ASSERT_TRUE(server_item_specifics.has_encrypted_content());
+  ASSERT_TRUE(server_item_specifics.has_deprecated_encrypted_content());
 
   const std::optional<std::string> access_token =
       GetContainerAccessToken(*container_id);
   ASSERT_TRUE(access_token.has_value());
 
-  EXPECT_EQ(GetEphemeralKeyServer()->DecryptContent(
-                *access_token, server_item_specifics.encrypted_content()),
-            kPageContext);
+  EXPECT_EQ(
+      GetEphemeralKeyServer()->DecryptContent(
+          *access_token, server_item_specifics.deprecated_encrypted_content()),
+      kPageContext);
   const GaiaId expected_gaia_id =
       GetClient(0)->GetGaiaIdForAccount(SyncTestAccount::kDefaultAccount);
   EXPECT_TRUE(GetEphemeralKeyServer()->VerifyAssociatedContainer(
@@ -310,9 +311,10 @@ IN_PROC_BROWSER_TEST_P(SingleClientTabContextSyncTest,
       GetContainerAccessToken(remote_container_id);
   ASSERT_TRUE(access_token.has_value());
 
-  EXPECT_EQ(GetEphemeralKeyServer()->DecryptContent(
-                *access_token, server_item_specifics.encrypted_content()),
-            kPageContext);
+  EXPECT_EQ(
+      GetEphemeralKeyServer()->DecryptContent(
+          *access_token, server_item_specifics.deprecated_encrypted_content()),
+      kPageContext);
   EXPECT_TRUE(GetEphemeralKeyServer()->VerifyAssociatedContainer(
       *access_token,
       GetClient(0)->GetGaiaIdForAccount(SyncTestAccount::kDefaultAccount),
@@ -365,15 +367,16 @@ IN_PROC_BROWSER_TEST_P(
   EXPECT_EQ(server_item_specifics.container_id(),
             container_id->value().AsLowercaseString());
   EXPECT_EQ(server_item_specifics.item_id(), kEntryId);
-  ASSERT_TRUE(server_item_specifics.has_encrypted_content());
+  ASSERT_TRUE(server_item_specifics.has_deprecated_encrypted_content());
 
   const std::optional<std::string> access_token =
       GetContainerAccessToken(*container_id);
   ASSERT_TRUE(access_token.has_value());
 
-  EXPECT_EQ(GetEphemeralKeyServer()->DecryptContent(
-                *access_token, server_item_specifics.encrypted_content()),
-            kPageContext);
+  EXPECT_EQ(
+      GetEphemeralKeyServer()->DecryptContent(
+          *access_token, server_item_specifics.deprecated_encrypted_content()),
+      kPageContext);
   EXPECT_TRUE(GetEphemeralKeyServer()->VerifyAssociatedContainer(
       *access_token,
       GetClient(0)->GetGaiaIdForAccount(SyncTestAccount::kDefaultAccount),
