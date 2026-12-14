@@ -2622,9 +2622,7 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(/ios/chrome/browser/home_customization/utils/home_customization_constants.h:UserUploadedImageError) -->
 
-<!-- Defined in downstream //ios_internal; LINT.ThenChange is omitted because
-     the backing enums live in an internal repository. Entries are append-only
-     and must never be renumbered or reused. -->
+<!-- LINT.IfChange(IOSVoiceSearchAutoSearchToggleAction) -->
 
 <enum name="IOSVoiceSearchAutoSearchToggleAction">
   <summary>
@@ -2637,6 +2635,10 @@ chromium-metrics-reviews@google.com.
   <int value="4" label="Chrome Settings: Turned off"/>
   <int value="5" label="Chrome Settings: Turned on"/>
 </enum>
+
+<!-- LINT.ThenChange(/ios/chrome/browser/voice/model/voice_search_metrics_constants.h:IOSVoiceSearchAutoSearchToggleAction) -->
+
+<!-- LINT.IfChange(IOSVoiceSearchEntryPoint) -->
 
 <enum name="IOSVoiceSearchEntryPoint">
   <summary>
@@ -2652,6 +2654,12 @@ chromium-metrics-reviews@google.com.
   <int value="7" label="Retry snackbar"/>
   <int value="8" label="Other"/>
 </enum>
+
+<!-- LINT.ThenChange(/ios/chrome/browser/voice/model/voice_search_metrics_constants.h:IOSVoiceSearchEntryPoint) -->
+
+<!-- Defined in downstream //ios_internal; LINT.ThenChange is omitted because
+     the backing enums live in an internal repository. Entries are append-only
+     and must never be renumbered or reused. -->
 
 <enum name="IOSVoiceSearchErrorCode">
   <summary>

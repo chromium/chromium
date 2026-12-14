@@ -186,6 +186,8 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(/ios/chrome/browser/shared/coordinator/utils/credential_provider_settings_utils.mm:TurnOnCredentialProviderExtensionPromptSourceToString) -->
 
+<!-- LINT.IfChange(IOSVoiceSearchEntryPoint) -->
+
 <variants name="IOSVoiceSearchEntryPoint">
   <variant name="" summary="Aggregated across all entry points."/>
   <variant name=".Composebox"
@@ -219,6 +221,8 @@ chromium-metrics-reviews@google.com.
       summary="Recorded for attempts initiated from the iOS Home Screen Quick
                Actions widget or Lockscreen Launcher widget."/>
 </variants>
+
+<!-- LINT.ThenChange(/ios/chrome/browser/voice/model/voice_search_metrics_constants.h:IOSVoiceSearchEntryPoint) -->
 
 <variants name="MXVersion">
   <variant name=""

@@ -26,6 +26,10 @@ source_set("model") {
   public_deps = [ "//ios/web/public" ]
 }
 
+source_set("metrics_constants") {
+  sources = [ "voice_search_metrics_constants.h" ]
+}
+
 source_set("voice_search_language") {
   sources = [
     "voice_search_language.h",
