@@ -18,8 +18,9 @@
 #import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
 #import "ios/web/public/navigation/web_state_policy_decider.h"
 
-namespace actor {
+class GURL;
 
+namespace actor {
 // Context passed to `OriginGatingChecker::ComputeGatingDecision` for
 // `GateableEvent::kNavigationResponse` checks so response-specific
 // predicates can inspect the response MIME type.
@@ -64,6 +65,24 @@ class ActorWebStatePolicyDecider : public web::WebStatePolicyDecider {
       web::WebStatePolicyDecider::PolicyDecisionCallback callback) override;
 
  private:
+  // Evaluates `GateableEvent::kNavigationResponse` for a navigation from
+  // `source_url` to `destination_url` with optional `response_mime_type`.
+  void ComputeResponseGatingDecision(
+      const GURL& source_url,
+      const GURL& destination_url,
+      std::optional<std::string> response_mime_type,
+      web::WebStatePolicyDecider::PolicyDecisionCallback callback);
+
+  // Handles the `kNavigationRequest` decision for
+  // `PAGE_TRANSITION_FORWARD_BACK` navigations, chaining a response-level
+  // check because WKWebView BFCache restorations skip `ShouldAllowResponse`.
+  void OnForwardBackRequestGatingDecision(
+      const GURL& source_url,
+      const GURL& destination_url,
+      web::WebStatePolicyDecider::PolicyDecisionCallback callback,
+      std::unique_ptr<origin_gating::GatingDecisionContext> context,
+      origin_gating::GatingDecision decision);
+
   void OnGatingDecisionComputed(
       web::WebStatePolicyDecider::PolicyDecisionCallback callback,
       std::unique_ptr<origin_gating::GatingDecisionContext> context,

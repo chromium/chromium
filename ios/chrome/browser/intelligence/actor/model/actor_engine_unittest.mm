@@ -1509,6 +1509,41 @@ TEST_F(
   EXPECT_EQ(task_->GetState(), ActorTaskState::kInit);
 }
 
+// Tests that a `FORWARD_BACK` navigation (e.g. page-initiated `history.back()`
+// restoring from WKWebView BFCache without firing `ShouldAllowResponse`) to a
+// safety-list-blocked destination is cancelled at `ShouldAllowRequest` time.
+TEST_F(ActorEngineOriginGatingTest,
+       ForwardBackNavigation_BlockedBySafetyListAtRequestTime) {
+  const std::string mock_rules_json = R"json({
+    "navigation_blocked": [
+      {"from": "https://safe.com", "to": "https://malicious.com"}
+    ]
+  })json";
+  actor::SetSafetyListsForTesting(actor::SafetyListManager::GetInstance(),
+                                  mock_rules_json);
+
+  ControlledTab tab = AddControlledTab(GURL("https://safe.com"));
+
+  NSURLRequest* request = [NSURLRequest
+      requestWithURL:[NSURL URLWithString:@"https://malicious.com"]];
+  const web::WebStatePolicyDecider::RequestInfo request_info(
+      ui::PageTransitionFromInt(
+          ui::PageTransition::PAGE_TRANSITION_LINK |
+          ui::PageTransition::PAGE_TRANSITION_FORWARD_BACK),
+      /*target_frame_is_main=*/true,
+      /*target_frame_is_cross_origin=*/false,
+      /*target_window_is_cross_origin=*/false,
+      /*is_user_initiated=*/false,
+      /*user_tapped_recently=*/false);
+
+  base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>
+      decision_future;
+  tab.web_state->ShouldAllowRequest(request, request_info,
+                                    decision_future.GetCallback());
+
+  EXPECT_TRUE(decision_future.Get().ShouldCancelNavigation());
+}
+
 // Test that an implicit navigation (e.g. link click) to an allowed destination
 // is permitted by origin gating and does not stop the ActorTask.
 TEST_F(ActorEngineOriginGatingTest,

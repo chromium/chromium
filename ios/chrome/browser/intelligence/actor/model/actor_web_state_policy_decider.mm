@@ -64,19 +64,6 @@ void ActorWebStatePolicyDecider::ShouldAllowRequest(
     return;
   }
 
-  // Bypass explicit navigations initiated by NavigateTool and HistoryTool,
-  // which are already validated in Tool::Validate(), but only for the initial
-  // request. If it redirects, we still check the redirected URL.
-  if (!ui::PageTransitionIsRedirect(request_info.transition_type) &&
-      (ui::PageTransitionCoreTypeIs(
-           request_info.transition_type,
-           ui::PageTransition::PAGE_TRANSITION_AUTO_TOPLEVEL) ||
-       (request_info.transition_type &
-        ui::PageTransition::PAGE_TRANSITION_FORWARD_BACK))) {
-    std::move(callback).Run(PolicyDecision::Allow());
-    return;
-  }
-
   const GURL destination_url = net::GURLWithNSURL(request.URL);
   if (!destination_url.is_valid()) {
     std::move(callback).Run(PolicyDecision::Cancel());
@@ -100,13 +87,25 @@ void ActorWebStatePolicyDecider::ShouldAllowRequest(
   const GURL source_url =
       web_state() ? web_state()->GetLastCommittedURL() : GURL();
   auto context = std::make_unique<origin_gating::GatingDecisionContext>();
+  const bool is_forward_back =
+      (request_info.transition_type &
+       ui::PageTransition::PAGE_TRANSITION_FORWARD_BACK) != 0;
+
+  origin_gating::GatingDecisionCallback decision_callback =
+      is_forward_back
+          ? base::BindOnce(
+                &ActorWebStatePolicyDecider::OnForwardBackRequestGatingDecision,
+                weak_ptr_factory_.GetWeakPtr(), source_url, destination_url,
+                std::move(callback))
+          : base::BindOnce(
+                &ActorWebStatePolicyDecider::OnGatingDecisionComputed,
+                weak_ptr_factory_.GetWeakPtr(), std::move(callback));
 
   gating_checker->ComputeGatingDecision(
       std::move(context),
       origin_gating::GateableEvent(origin_gating::NavigationRequestEvent{
           .source = source_url, .destination = destination_url}),
-      base::BindOnce(&ActorWebStatePolicyDecider::OnGatingDecisionComputed,
-                     weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
+      std::move(decision_callback));
 }
 
 void ActorWebStatePolicyDecider::ShouldAllowResponse(
@@ -131,6 +130,17 @@ void ActorWebStatePolicyDecider::ShouldAllowResponse(
     return;
   }
 
+  const GURL source_url =
+      web_state() ? web_state()->GetLastCommittedURL() : GURL();
+  ComputeResponseGatingDecision(source_url, destination_url,
+                                ExtractMimeType(response), std::move(callback));
+}
+
+void ActorWebStatePolicyDecider::ComputeResponseGatingDecision(
+    const GURL& source_url,
+    const GURL& destination_url,
+    std::optional<std::string> response_mime_type,
+    web::WebStatePolicyDecider::PolicyDecisionCallback callback) {
   origin_gating::OriginGatingChecker* gating_checker =
       gating_service_ ? gating_service_->GetChecker(gating_checker_id_)
                       : nullptr;
@@ -144,10 +154,8 @@ void ActorWebStatePolicyDecider::ShouldAllowResponse(
     return;
   }
 
-  const GURL source_url =
-      web_state() ? web_state()->GetLastCommittedURL() : GURL();
   auto context = std::make_unique<NavigationResponseGatingContext>(
-      ExtractMimeType(response));
+      std::move(response_mime_type));
 
   gating_checker->ComputeGatingDecision(
       std::move(context),
@@ -155,6 +163,36 @@ void ActorWebStatePolicyDecider::ShouldAllowResponse(
           .source = source_url, .destination = destination_url}),
       base::BindOnce(&ActorWebStatePolicyDecider::OnGatingDecisionComputed,
                      weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
+}
+
+void ActorWebStatePolicyDecider::OnForwardBackRequestGatingDecision(
+    const GURL& source_url,
+    const GURL& destination_url,
+    web::WebStatePolicyDecider::PolicyDecisionCallback callback,
+    std::unique_ptr<origin_gating::GatingDecisionContext> context,
+    origin_gating::GatingDecision decision) {
+  if (!decision.is_allowed) {
+    OnGatingDecisionComputed(std::move(callback), std::move(context),
+                             std::move(decision));
+    return;
+  }
+
+  // `about:blank` has an opaque origin and is explicitly allowed via
+  // `kAllowAboutBlank` on `kNavigationRequest`; do not pass it into
+  // `kNavigationResponse` where opaque origins fail closed.
+  if (destination_url.IsAboutBlank()) {
+    std::move(callback).Run(PolicyDecision::Allow());
+    return;
+  }
+
+  // WKWebView BFCache restorations fire `ShouldAllowRequest` but skip
+  // `ShouldAllowResponse`, so run response-level gating now (without a MIME
+  // type). If the navigation later hits the network, approved origins are
+  // cached so `ShouldAllowResponse` still checks MIME type without prompting
+  // again.
+  ComputeResponseGatingDecision(source_url, destination_url,
+                                /*response_mime_type=*/std::nullopt,
+                                std::move(callback));
 }
 
 void ActorWebStatePolicyDecider::OnGatingDecisionComputed(
