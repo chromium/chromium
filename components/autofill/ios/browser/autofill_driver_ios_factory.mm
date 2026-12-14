@@ -6,17 +6,51 @@
 
 #import <memory>
 #import <ranges>
+#import <vector>
 
 #import "base/check.h"
 #import "base/check_deref.h"
+#import "base/feature_list.h"
+#import "base/memory/weak_ptr.h"
 #import "base/metrics/histogram_functions.h"
+#import "components/autofill/core/common/mojom/autofill_types.mojom-shared.h"
 #import "components/autofill/ios/browser/autofill_client_ios.h"
 #import "components/autofill/ios/browser/autofill_driver_ios.h"
 #import "components/autofill/ios/browser/autofill_java_script_feature.h"
+#import "components/autofill/ios/common/features.h"
+#import "ios/web/public/js_messaging/web_frame.h"
 #import "ios/web/public/navigation/navigation_context.h"
 #import "ios/web/public/web_state.h"
 
 namespace autofill {
+
+namespace {
+
+// Maximum number of levels below an unloading frame in which to look for a last
+// interacted form. Card field iframes are usually at most one level below the
+// iframe that a checkout page removes, so this leaves room for deeper nesting.
+// The limit also bounds the walk up the frame tree in case the parent links
+// form a cycle.
+constexpr int kMaxNestedFrameDepth = 4;
+
+// Returns whether the frame of `driver` is nested in the frame of `ancestor`,
+// at most `kMaxNestedFrameDepth` levels below it. A frame isn't nested in
+// itself, even if the parent links form a cycle.
+bool IsNestedIn(AutofillDriverIOS& driver, const AutofillDriverIOS& ancestor) {
+  if (&driver == &ancestor) {
+    return false;
+  }
+  AutofillDriverIOS* parent = driver.GetParent();
+  for (int depth = 1; parent && depth <= kMaxNestedFrameDepth; ++depth) {
+    if (parent == &ancestor) {
+      return true;
+    }
+    parent = parent->GetParent();
+  }
+  return false;
+}
+
+}  // namespace
 
 void AutofillDriverIOSFactory::Observer::OnAutofillDriverFactoryDestroyed(
     AutofillDriverFactory& factory) {
@@ -151,6 +185,16 @@ void AutofillDriverIOSFactory::WebFrameBecameUnavailable(
     if (driver->GetLifecycleState() == LifecycleState::kPendingDeletion) {
       return;
     }
+    if (base::FeatureList::IsEnabled(kAutofillSubmissionDetectionIframesIos)) {
+      // Submit while the frame's forms still exist. Relies on
+      // `ChildFrameRegistrar` erasing the frame's token mapping after this.
+      base::WeakPtr<AutofillDriverIOS> weak_driver = driver->GetWeakPtr();
+      SubmitLastInteractedFormsOnUnload(*driver);
+      if (!weak_driver ||
+          driver->GetLifecycleState() == LifecycleState::kPendingDeletion) {
+        return;
+      }
+    }
     SetLifecycleStateAndNotifyObservers(*driver,
                                         LifecycleState::kPendingDeletion);
   }
@@ -171,6 +215,40 @@ void AutofillDriverIOSFactory::DeleteDriver(const std::string& frame_id) {
   SetLifecycleStateAndNotifyObservers(*it->second,
                                       LifecycleState::kPendingDeletion);
   driver_map_.erase(frame_id);
+}
+
+void AutofillDriverIOSFactory::SubmitLastInteractedFormsOnUnload(
+    AutofillDriverIOS& driver) {
+  // `FRAME_DETACHED` only applies to subframes. The main frame unloads on a
+  // cross-document navigation (a separate submission signal, e.g.
+  // `PROBABLY_FORM_SUBMITTED`, rather than `FRAME_DETACHED`) or teardown.
+  web::WebFrame* frame = driver.web_frame();
+  if (!frame || frame->IsMainFrame()) {
+    return;
+  }
+  // All frames also unload when the WebState is destroyed or its web content
+  // process crashes, which aren't submissions.
+  if (web_state()->IsBeingDestroyed() || web_state()->IsCrashed()) {
+    return;
+  }
+  // Collect the drivers first, because a submission can create drivers.
+  std::vector<base::WeakPtr<AutofillDriverIOS>> drivers_to_submit = {
+      driver.GetWeakPtr()};
+  for (const auto& [frame_id, nested_driver] : driver_map_) {
+    if (nested_driver && IsNestedIn(*nested_driver, driver)) {
+      drivers_to_submit.push_back(nested_driver->GetWeakPtr());
+    }
+  }
+  // If the frame of `driver` is in a form across frames, the frames nested in
+  // it are in the same form. The first submission then clears the last
+  // interacted forms of all these frames, so the form is submitted only once.
+  for (const base::WeakPtr<AutofillDriverIOS>& driver_to_submit :
+       drivers_to_submit) {
+    if (driver_to_submit) {
+      driver_to_submit->SubmitLastInteractedForm(
+          mojom::SubmissionSource::FRAME_DETACHED);
+    }
+  }
 }
 
 AutofillDriverIOS* AutofillDriverIOSFactory::DriverForFrame(

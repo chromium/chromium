@@ -216,6 +216,11 @@ class AutofillDriverIOS final : public AutofillDriver,
   void FormsRemoved(const std::set<FormRendererId>& removed_forms,
                     const std::set<FieldRendererId>& removed_unowned_fields);
 
+  // Submits the last interacted form with `submission_source`, after updating
+  // it with the field values in `FieldDataManager`. Does nothing if there is no
+  // last interacted form.
+  void SubmitLastInteractedForm(mojom::SubmissionSource submission_source);
+
   // Unregisters the driver as a standalone node which means that the
   // corresponding frame is now invalid. It is possible to unregister without
   // deleting the frame so it is definitely possible that the frame lives while

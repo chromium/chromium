@@ -665,7 +665,7 @@ void AutofillDriverIOS::FormsSeen(
 void AutofillDriverIOS::FormSubmitted(
     const FormData& form,
     mojom::SubmissionSource submission_source) {
-  auto callback = [webstate_ptr = web_state_](
+  auto callback = [this, webstate_ptr = web_state_](
                       AutofillDriver& driver, const FormData& form,
                       mojom::SubmissionSource submission_source) {
     CHECK(webstate_ptr);
@@ -674,46 +674,49 @@ void AutofillDriverIOS::FormSubmitted(
     AutofillManager& manager = driver.GetAutofillManager();
     std::optional<FormData> updated_form =
         GetFormWithCachedPasswordFieldTypes(form, manager);
-    manager.OnFormSubmitted(WithNewVersion(updated_form ? *updated_form : form),
-                            submission_source,
-                            /*pass_key=*/{});
-    if (UseXhrFix() && !form.child_frames().empty()) {
-      if (base::FeatureList::IsEnabled(
-              kAutofillClearLastInteractedFormInAllFramesIos)) {
-        // Clear the last interacted form of every frame that has a field in
-        // the submitted form, so that none of these frames submits the form
-        // again, covering frames nested deeper than the child frames of the
-        // root form.
-        const auto frames_in_form = base::MakeFlatSet<LocalFrameToken>(
-            form.fields(), /*comp=*/{}, &FormFieldData::host_frame);
-        for (LocalFrameToken frame_token : frames_in_form) {
-          if (AutofillDriverIOS* frame_driver =
-                  FromWebStateAndLocalFrameToken(webstate_ptr, frame_token)) {
-            frame_driver->ClearLastInteractedForm();
+    // Clear last interacted forms before notifying `OnFormSubmitted()`, so
+    // re-entrant teardown can't submit the same form again and observers
+    // destroying `this` or `driver` can't cause a use-after-free afterwards.
+    if (UseXhrFix()) {
+      ClearLastInteractedForm();
+      if (!form.child_frames().empty()) {
+        if (base::FeatureList::IsEnabled(
+                kAutofillClearLastInteractedFormInAllFramesIos)) {
+          // Clear the last interacted form of every frame that has a field in
+          // the submitted form, so that none of these frames submits the form
+          // again, covering frames nested deeper than the child frames of the
+          // root form.
+          const auto frames_in_form = base::MakeFlatSet<LocalFrameToken>(
+              form.fields(), /*comp=*/{}, &FormFieldData::host_frame);
+          for (LocalFrameToken frame_token : frames_in_form) {
+            if (AutofillDriverIOS* frame_driver =
+                    FromWebStateAndLocalFrameToken(webstate_ptr, frame_token)) {
+              frame_driver->ClearLastInteractedForm();
+            }
           }
-        }
-      } else {
-        // Clear the last interacted form on the child frames to not trigger
-        // XHR again in case there were some interactions with forms in these
-        // frames prior to submission. This is to avoid spamming submits.
-        for (const auto& remote_token : form.child_frames()) {
-          if (std::optional<LocalFrameToken> local_token =
-                  driver.Resolve(remote_token.token)) {
-            if (AutofillDriverIOS* child_driver =
-                    FromWebStateAndLocalFrameToken(webstate_ptr,
-                                                   *local_token)) {
-              child_driver->ClearLastInteractedForm();
+        } else {
+          // Clear the last interacted form on the child frames to not trigger
+          // XHR again in case there were some interactions with forms in these
+          // frames prior to submission. This is to avoid spamming submits.
+          for (const auto& remote_token : form.child_frames()) {
+            if (std::optional<LocalFrameToken> local_token =
+                    driver.Resolve(remote_token.token)) {
+              if (AutofillDriverIOS* child_driver =
+                      FromWebStateAndLocalFrameToken(webstate_ptr,
+                                                     *local_token)) {
+                child_driver->ClearLastInteractedForm();
+              }
             }
           }
         }
       }
     }
     cast(&driver)->ClearLastInteractedForm();
+    manager.OnFormSubmitted(WithNewVersion(updated_form ? *updated_form : form),
+                            submission_source,
+                            /*pass_key=*/{});
   };
   router_->FormSubmitted(callback, *this, form, submission_source);
-  if (UseXhrFix()) {
-    ClearLastInteractedForm();
-  }
 }
 
 void AutofillDriverIOS::CaretMovedInFormField(const FormData& form,
@@ -851,10 +854,7 @@ void AutofillDriverIOS::FormsRemoved(
       /*removed_unowned_fields_count=*/removed_unowned_fields.size());
 
   if (submission_detected) {
-    UpdateLastInteractedFormFromFieldDataManager();
-
-    FormSubmitted(WithNewVersion(last_interacted_form_->form_data),
-                  mojom::SubmissionSource::XHR_SUCCEEDED);
+    SubmitLastInteractedForm(mojom::SubmissionSource::XHR_SUCCEEDED);
   }
 
   // Report the removed forms so Autofill can be synced with the DOM state.
@@ -891,6 +891,18 @@ void AutofillDriverIOS::FormsRemoved(
   if (!forms_to_report.empty()) {
     FormsSeen(/*updated_forms=*/{}, /*removed_forms=*/forms_to_report);
   }
+}
+
+void AutofillDriverIOS::SubmitLastInteractedForm(
+    mojom::SubmissionSource submission_source) {
+  if (!last_interacted_form_) {
+    return;
+  }
+  UpdateLastInteractedFormFromFieldDataManager();
+  // Copy the form so that `FormSubmitted()` doesn't get a reference to
+  // `last_interacted_form_`, which the submission clears.
+  FormData form = last_interacted_form_->form_data;
+  FormSubmitted(WithNewVersion(form), submission_source);
 }
 
 bool AutofillDriverIOS::DetectFormSubmissionAfterFormRemoval(

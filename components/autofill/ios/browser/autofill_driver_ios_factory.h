@@ -111,6 +111,13 @@ class AutofillDriverIOSFactory final
   // main frame has not finished yet.
   bool IsCrossDocumentNavigationInProgress() const;
 
+  // Submits the last interacted forms of the unloading frame of `driver` and of
+  // the frames nested in it, up to four levels below it. An iframe that unloads
+  // after the user edited it is a sign that the page submitted the edits.
+  // Unlike on desktop, this includes iframes that navigate or reload, which
+  // unload too.
+  void SubmitLastInteractedFormsOnUnload(AutofillDriverIOS& driver);
+
   raw_ref<AutofillClientIOS> client_;
   AutofillDriverRouter router_;
   id<AutofillDriverIOSBridge> bridge_ = nil;
