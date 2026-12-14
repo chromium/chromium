@@ -448,7 +448,7 @@ UIViewController* TopPresentedViewController() {
       performAction:grey_tap()];
 
   // Focus the search bar.
-  [[EarlGrey selectElementWithMatcher:SearchBar()] performAction:grey_tap()];
+  [ChromeEarlGreyUI focusSearchBar];
 
   [[EarlGrey selectElementWithMatcher:SearchBar()]
       performAction:grey_replaceText(@"Canada")];

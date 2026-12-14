@@ -42,6 +42,9 @@ NSString* const kCountryForSelection = @"Germany";
 
 constexpr base::TimeDelta kSnackbarAppearanceTimeout = base::Seconds(5);
 
+// Scroll amount used to search for elements below the fold.
+constexpr CGFloat kScrollAmount = 150;
+
 NSString* const kProfileLabel = @"John H. Doe, 666 Erebus St.";
 NSString* const kHomeProfileLabel = @"John H. Doe, 666 Erebus St., Home";
 
@@ -69,6 +72,20 @@ id<GREYMatcher> MigrateToAccountButton() {
   return grey_accessibilityID(kAutofillAddressMigrateToAccountButtonId);
 }
 
+// Returns the interaction with the element matching `matcher` in the profile
+// edit table view, after scrolling down until it is sufficiently visible. The
+// element can be below the fold on short screens (e.g. iPad or the folded
+// iPhone Duo).
+id<GREYInteraction> ScrollToElementInProfileEditTable(id<GREYMatcher> matcher) {
+  return [[EarlGrey
+      selectElementWithMatcher:grey_allOf(matcher, grey_sufficientlyVisible(),
+                                          nil)]
+         usingSearchAction:grey_scrollInDirection(kGREYDirectionDown,
+                                                  kScrollAmount)
+      onElementWithMatcher:grey_accessibilityID(
+                               kAutofillProfileEditTableViewId)];
+}
+
 id<GREYMatcher> EditCellButton() {
   return grey_accessibilityID(kAutofillEditButtonCellId);
 }
@@ -84,6 +101,13 @@ id<GREYMatcher> ContactInfoNavBarTitle() {
 // Matcher for the toolbar's done button.
 id<GREYMatcher> SettingsToolbarDoneButton() {
   return grey_accessibilityID(kSettingsToolbarEditDoneButtonId);
+}
+
+// Matcher for the footer of an account address saved for foo1@gmail.com.
+id<GREYMatcher> AccountProfileFooter() {
+  return grey_text(l10n_util::GetNSStringF(
+      IDS_IOS_SETTINGS_AUTOFILL_ACCOUNT_ADDRESS_FOOTER_TEXT,
+      u"foo1@gmail.com"));
 }
 
 // Matcher to text field with label `textFieldLabel`.
@@ -458,7 +482,7 @@ id<GREYMatcher> TextFieldWithLabel(NSString* textFieldLabel) {
       performAction:grey_tap()];
 
   // Focus the search bar.
-  [[EarlGrey selectElementWithMatcher:SearchBar()] performAction:grey_tap()];
+  [ChromeEarlGreyUI focusSearchBar];
 
   // Verify the scrim is visible when search bar is focused but not typed in.
   [[EarlGrey selectElementWithMatcher:SearchBarScrim()]
@@ -468,7 +492,7 @@ id<GREYMatcher> TextFieldWithLabel(NSString* textFieldLabel) {
   [ChromeEarlGreyUI clearAndDismissSearchBar];
 
   // Verify countries are searchable using their name in the current locale.
-  [[EarlGrey selectElementWithMatcher:SearchBar()] performAction:grey_tap()];
+  [ChromeEarlGreyUI focusSearchBar];
 
   [[EarlGrey selectElementWithMatcher:SearchBar()]
       performAction:grey_replaceText(kCountryForSelection)];
@@ -540,7 +564,7 @@ id<GREYMatcher> TextFieldWithLabel(NSString* textFieldLabel) {
       performAction:grey_tap()];
 
   // Focus the search bar.
-  [[EarlGrey selectElementWithMatcher:SearchBar()] performAction:grey_tap()];
+  [ChromeEarlGreyUI focusSearchBar];
 
   [[EarlGrey selectElementWithMatcher:SearchBar()]
       performAction:grey_replaceText(kCountryForSelection)];
@@ -623,7 +647,7 @@ id<GREYMatcher> TextFieldWithLabel(NSString* textFieldLabel) {
       performAction:grey_tap()];
 
   // Focus the search bar.
-  [[EarlGrey selectElementWithMatcher:SearchBar()] performAction:grey_tap()];
+  [ChromeEarlGreyUI focusSearchBar];
 
   [[EarlGrey selectElementWithMatcher:SearchBar()]
       performAction:grey_replaceText(kCountryForSelection)];
@@ -646,7 +670,7 @@ id<GREYMatcher> TextFieldWithLabel(NSString* textFieldLabel) {
       performAction:grey_tap()];
 
   // Focus the search bar.
-  [[EarlGrey selectElementWithMatcher:SearchBar()] performAction:grey_tap()];
+  [ChromeEarlGreyUI focusSearchBar];
 
   [[EarlGrey selectElementWithMatcher:SearchBar()]
       performAction:grey_replaceText(@"India")];
@@ -702,13 +726,7 @@ id<GREYMatcher> TextFieldWithLabel(NSString* textFieldLabel) {
                                l10n_util::GetNSString(
                                    IDS_IOS_LOCAL_ADDRESS_ACCESSIBILITY_LABEL)]];
 
-  if ([ChromeEarlGrey isIPadIdiom]) {
-    // Scroll to the bottom for ipad.
-    [self scrollDownWithMatcher:grey_accessibilityID(
-                                    kAutofillProfileEditTableViewId)];
-  }
-
-  [[EarlGrey selectElementWithMatcher:MigrateToAccountButton()]
+  [ScrollToElementInProfileEditTable(MigrateToAccountButton())
       performAction:grey_tap()];
   // Wait for the snackbar to appear.
   id<GREYMatcher> snackbarMatcher = chrome_test_util::SnackbarViewMatcher();
@@ -734,16 +752,11 @@ id<GREYMatcher> TextFieldWithLabel(NSString* textFieldLabel) {
       waitForUIElementToAppearWithMatcher:grey_accessibilityID(
                                               kAutofillProfileEditTableViewId)];
 
-  id<GREYMatcher> accountProfileFooterMatcher =
-      grey_text(l10n_util::GetNSStringF(
-          IDS_IOS_SETTINGS_AUTOFILL_ACCOUNT_ADDRESS_FOOTER_TEXT,
-          u"foo1@gmail.com"));
-
   // Switch on edit mode to make sure the page has opened.
   [[EarlGrey selectElementWithMatcher:NavigationBarEditButton()]
       performAction:grey_tap()];
 
-  [[EarlGrey selectElementWithMatcher:accountProfileFooterMatcher]
+  [ScrollToElementInProfileEditTable(AccountProfileFooter())
       assertWithMatcher:grey_sufficientlyVisible()];
   [SigninEarlGrey signOut];
 }
@@ -774,18 +787,18 @@ id<GREYMatcher> TextFieldWithLabel(NSString* textFieldLabel) {
   [[EarlGrey selectElementWithMatcher:NavigationBarDoneButton()]
       performAction:grey_tap()];
 
-  if ([ChromeEarlGrey isIPadIdiom]) {
-    // Scroll to the bottom for ipad.
-    [self scrollDownWithMatcher:grey_accessibilityID(
-                                    kAutofillProfileEditTableViewId)];
-  }
-
-  [[EarlGrey selectElementWithMatcher:MigrateToAccountButton()]
+  [ScrollToElementInProfileEditTable(MigrateToAccountButton())
       performAction:grey_tap()];
 
   // Change text of city to empty.
   [[EarlGrey selectElementWithMatcher:TextFieldWithLabel(@"City")]
       performAction:grey_replaceText(@"New York")];
+
+  // Scrolling to the migrate button can scroll the navigation bar out of view
+  // on short screens (e.g. the folded iPhone Duo), so scroll back to the top.
+  [[EarlGrey selectElementWithMatcher:grey_accessibilityID(
+                                          kAutofillProfileEditTableViewId)]
+      performAction:grey_scrollToContentEdge(kGREYContentEdgeTop)];
 
   // Save the profile.
   [ChromeEarlGrey
@@ -805,6 +818,10 @@ id<GREYMatcher> TextFieldWithLabel(NSString* textFieldLabel) {
   GREYAssert(base::test::ios::WaitUntilConditionOrTimeout(
                  kSnackbarAppearanceTimeout, wait_for_appearance),
              @"Snackbar did not appear.");
+  // Tap the snackbar to make it disappear, as it can cover the bottom of the
+  // profile view on short screens (e.g. the folded iPhone Duo).
+  [[EarlGrey selectElementWithMatcher:snackbar_matcher]
+      performAction:grey_tap()];
 
   // Go back to the list view page.
   [[EarlGrey selectElementWithMatcher:SettingsMenuBackButton(0)]
@@ -815,16 +832,11 @@ id<GREYMatcher> TextFieldWithLabel(NSString* textFieldLabel) {
   [[EarlGrey selectElementWithMatcher:grey_accessibilityLabel(kProfileLabel)]
       performAction:grey_tap()];
 
-  id<GREYMatcher> accountProfileFooterMatcher =
-      grey_text(l10n_util::GetNSStringF(
-          IDS_IOS_SETTINGS_AUTOFILL_ACCOUNT_ADDRESS_FOOTER_TEXT,
-          u"foo1@gmail.com"));
-
   // Switch on edit mode to make sure the page has opened.
   [[EarlGrey selectElementWithMatcher:NavigationBarEditButton()]
       performAction:grey_tap()];
 
-  [[EarlGrey selectElementWithMatcher:accountProfileFooterMatcher]
+  [ScrollToElementInProfileEditTable(AccountProfileFooter())
       assertWithMatcher:grey_sufficientlyVisible()];
   [SigninEarlGrey signOut];
 }

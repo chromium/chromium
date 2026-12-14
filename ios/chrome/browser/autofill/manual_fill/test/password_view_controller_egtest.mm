@@ -756,8 +756,7 @@ void CheckKeyboardIsUpAndNotCovered() {
   CheckPasswordFillingOptionIsVisible(/*site=*/@"example.com");
 
   // Tap the password search.
-  [[EarlGrey selectElementWithMatcher:chrome_test_util::SearchBar()]
-      performAction:grey_tap()];
+  [ChromeEarlGreyUI focusSearchBar];
 
   // Verify that the password controller is still present.
   [[EarlGrey selectElementWithMatcher:manual_fill::PasswordTableViewMatcher()]

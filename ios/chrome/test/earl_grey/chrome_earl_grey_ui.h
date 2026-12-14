@@ -193,6 +193,11 @@
 // Convenient function to trigger the Edit Menu on `selector`.
 - (void)triggerEditMenu:(ElementSelector*)selector;
 
+// Taps the search bar to focus it. If the search bar is collapsed into a
+// toolbar search button (e.g. in the vertical sidebar of the folded iPhone
+// Duo), taps that button first to expand the search bar.
+- (void)focusSearchBar;
+
 // Clears the search bar text and dismisses the search bar.
 - (void)clearAndDismissSearchBar;
 

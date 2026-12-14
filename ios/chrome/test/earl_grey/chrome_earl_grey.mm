@@ -201,6 +201,46 @@ class ScopedMatchNonAccessibilityElements {
   BOOL original_value_;
 };
 
+// Dismisses the Activity View popover by tapping outside of it through
+// XCUITest, and waits for it to disappear. Returns false if the Activity View
+// is not presented as a popover.
+bool TapOutsideActivityViewPopover(XCUIApplication* application)
+    API_AVAILABLE(ios(26)) {
+  XCUIElement* dismiss_region =
+      application.otherElements[kPopoverDismissRegionIdentifier].firstMatch;
+  XCUIElement* share_sheet =
+      application.otherElements[kShareSheetContainerIdentifier].firstMatch;
+  if (!dismiss_region.exists || !share_sheet.exists) {
+    return false;
+  }
+
+  // Since iOS 26, the Activity View can be an anchored popover whose position
+  // depends on the device, so the window center may be covered by it (e.g. on
+  // iPad Pro 13-inch, the popover anchored to an entry of a form sheet ends
+  // just below the window center). The EarlGrey tap on the window also
+  // intermittently failed to dismiss the popover on iOS 27, so tap through
+  // XCUITest outside of the popover instead. EarlGrey's
+  // `-closeActivitySheetWithError:` is not used, because it taps the center of
+  // the dismiss region, which may also be covered by the popover, and fails
+  // when several dismiss regions are present. The first matching dismiss region
+  // may belong to another presentation and extend beyond the screen (e.g. the
+  // form sheet dimming view in Recent Tabs on iPad), so only its on-screen part
+  // is considered.
+  CGRect visible_region =
+      CGRectIntersection(dismiss_region.frame, application.frame);
+  CGPoint tap_point = chrome_test_util::PointInRegionOutsideOfRect(
+      visible_region, share_sheet.frame);
+  XCUICoordinate* screen_origin =
+      [application coordinateWithNormalizedOffset:CGVectorMake(0, 0)];
+  [[screen_origin coordinateWithOffset:CGVectorMake(tap_point.x, tap_point.y)]
+      tap];
+  GREYAssertTrue(
+      [share_sheet
+          waitForNonExistenceWithTimeout:kWaitForUIElementTimeout.InSecondsF()],
+      @"The Activity View popover was not dismissed");
+  return true;
+}
+
 }  // namespace
 
 namespace chrome_test_util {
@@ -2207,30 +2247,7 @@ id<GREYAction> grey_longPressWithDuration(base::TimeDelta duration) {
 // Dismisses the Activity View by tapping outside of its bounds.
 - (void)dismissActivityViewByTappingOutside:(XCUIApplication*)application {
   if (@available(iOS 26, *)) {
-    XCUIElement* dismissRegion =
-        application.otherElements[kPopoverDismissRegionIdentifier].firstMatch;
-    XCUIElement* shareSheet =
-        application.otherElements[kShareSheetContainerIdentifier].firstMatch;
-    if (dismissRegion.exists && shareSheet.exists) {
-      // Since iOS 26, the Activity View can be an anchored popover whose
-      // position depends on the device, so the window center may be covered by
-      // it (e.g. on iPad Pro 13-inch, the popover anchored to an entry of a
-      // form sheet ends just below the window center). The EarlGrey tap on the
-      // window also intermittently failed to dismiss the popover on iOS 27, so
-      // tap through XCUITest outside of the popover instead.
-      // `-closeActivitySheet` is not used, because it taps the center of the
-      // dismiss region, which may also be covered by the popover. The first
-      // matching dismiss region may belong to another presentation and extend
-      // beyond the screen (e.g. the form sheet dimming view in Recent Tabs on
-      // iPad), so only its on-screen part is considered.
-      CGRect visibleRegion =
-          CGRectIntersection(dismissRegion.frame, application.frame);
-      CGPoint tapPoint = chrome_test_util::PointInRegionOutsideOfRect(
-          visibleRegion, shareSheet.frame);
-      XCUICoordinate* screenOrigin =
-          [application coordinateWithNormalizedOffset:CGVectorMake(0, 0)];
-      [[screenOrigin coordinateWithOffset:CGVectorMake(tapPoint.x, tapPoint.y)]
-          tap];
+    if (TapOutsideActivityViewPopover(application)) {
       return;
     }
   }
@@ -2385,6 +2402,13 @@ id<GREYAction> grey_longPressWithDuration(base::TimeDelta duration) {
     [[EarlGrey selectElementWithMatcher:chrome_test_util::ToolsMenuButton()]
         performAction:grey_tap()];
   } else {
+    // On iOS 27, the Activity View can be a popover over a sheet (e.g. in the
+    // credential export flow), which EarlGrey fails to close.
+    if (@available(iOS 27, *)) {
+      if (TapOutsideActivityViewPopover([[XCUIApplication alloc] init])) {
+        return;
+      }
+    }
     GREYAssertTrue([EarlGrey closeActivitySheetWithError:nil],
                    @"Failed to close the activity sheet");
   }

@@ -601,6 +601,31 @@ const int kMaxNumberOfAttemptsAtTypingTextInOmnibox = 3;
   }
 }
 
+- (void)focusSearchBar {
+  // On iOS 26+, UIKit can collapse a navigation item's search bar into a
+  // search button in the floating toolbar, which covers the search field. The
+  // floating toolbar class doesn't exist on older iOS versions.
+  Class floatingBarClass = NSClassFromString(@"_UIFloatingBarContainerView");
+  if (floatingBarClass) {
+    id<GREYMatcher> collapsedSearchButton =
+        grey_allOf(grey_kindOfClassName(@"_UIButtonBarButton"),
+                   grey_accessibilityLabel(@"Search"),
+                   grey_ancestor(grey_kindOfClass(floatingBarClass)),
+                   grey_sufficientlyVisible(), nil);
+    NSError* error = nil;
+    [[EarlGrey selectElementWithMatcher:collapsedSearchButton]
+        assertWithMatcher:grey_notNil()
+                    error:&error];
+    if (!error) {
+      [[EarlGrey selectElementWithMatcher:collapsedSearchButton]
+          performAction:grey_tap()];
+    }
+  }
+
+  [[EarlGrey selectElementWithMatcher:chrome_test_util::SearchBar()]
+      performAction:grey_tap()];
+}
+
 - (void)clearAndDismissSearchBar {
   if ([ChromeEarlGrey isIPadIdiom]) {
     // On iPad, when running on iOS 26+ and building with the iOS 26+ SDK, the
@@ -622,9 +647,15 @@ const int kMaxNumberOfAttemptsAtTypingTextInOmnibox = 3;
     // a single button press.
 
     // When running on iOS 26+ and building with the iOS 26+ SDK, tap the
-    // "Close" button.
+    // "Close" button of the search bar. The Settings close button is excluded
+    // because it can be visible at the same time (e.g. in the vertical sidebar
+    // on the folded iPhone Duo). The search bar's close button is not scoped to
+    // the search bar, because it can be in the floating toolbar instead.
     if (@available(iOS 26, *)) {
-      [[EarlGrey selectElementWithMatcher:chrome_test_util::CloseButton()]
+      [[EarlGrey
+          selectElementWithMatcher:
+              grey_allOf(chrome_test_util::CloseButton(),
+                         grey_not(chrome_test_util::SettingsDoneButton()), nil)]
           performAction:grey_tap()];
       return;
     }
