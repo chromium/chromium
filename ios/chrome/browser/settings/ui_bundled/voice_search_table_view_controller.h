@@ -10,11 +10,28 @@
 
 class PrefService;
 
+// The surface that presented the Voice Search Settings screen. Used to
+// attribute Auto-Search toggle metrics.
+enum class VoiceSearchSettingsSource {
+  // Presented from Chrome Settings.
+  kChromeSettings,
+  // Presented from the Voice Plate.
+  kVoicePlate,
+};
+
 // Table view controller for the voice search language selection.
 @interface VoiceSearchTableViewController
     : SettingsRootTableViewController <SettingsControllerProtocol>
 
-// The designated initializer.
+// Initializes the controller for a screen presented from `source`. Auto-Search
+// toggles in this screen are recorded for `source`.
+- (instancetype)initWithPrefs:(PrefService*)prefs
+                       source:(VoiceSearchSettingsSource)source;
+
+// Initializes the controller without a known source. Auto-Search toggles are
+// not recorded since they can't be attributed to a surface.
+// TODO(crbug.com/571185104): Remove once ios_internal migrates to
+// `-initWithPrefs:source:`.
 - (instancetype)initWithPrefs:(PrefService*)prefs NS_DESIGNATED_INITIALIZER;
 
 - (instancetype)initWithStyle:(UITableViewStyle)style NS_UNAVAILABLE;

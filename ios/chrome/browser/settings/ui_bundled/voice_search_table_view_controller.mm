@@ -4,11 +4,15 @@
 
 #import "ios/chrome/browser/settings/ui_bundled/voice_search_table_view_controller.h"
 
+#import <optional>
+
 #import "base/apple/foundation_util.h"
 #import "base/check_op.h"
 #import "base/memory/raw_ptr.h"
+#import "base/metrics/histogram_functions.h"
 #import "base/metrics/user_metrics.h"
 #import "base/metrics/user_metrics_action.h"
+#import "base/notreached.h"
 #import "base/strings/sys_string_conversions.h"
 #import "components/prefs/ios/pref_observer_bridge.h"
 #import "components/prefs/pref_change_registrar.h"
@@ -20,6 +24,7 @@
 #import "ios/chrome/browser/shared/ui/table_view/cells/table_view_switch_item.h"
 #import "ios/chrome/browser/shared/ui/table_view/table_view_utils.h"
 #import "ios/chrome/browser/voice/model/speech_input_locale_config.h"
+#import "ios/chrome/browser/voice/model/voice_search_metrics_constants.h"
 #import "ios/chrome/browser/voice/model/voice_search_prefs.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ui/base/l10n/l10n_util.h"
@@ -40,10 +45,32 @@ typedef NS_ENUM(NSInteger, ItemType) {
   ItemTypeLanguagesLanguageOption,
 };
 
+// Returns the Auto-Search toggle bucket for a toggle to `is_on` in a screen
+// presented from `source`.
+VoiceSearchAutoSearchToggleAction AutoSearchToggleAction(
+    VoiceSearchSettingsSource source,
+    bool is_on) {
+  switch (source) {
+    case VoiceSearchSettingsSource::kChromeSettings:
+      return is_on
+                 ? VoiceSearchAutoSearchToggleAction::kChromeSettingsTurnedOn
+                 : VoiceSearchAutoSearchToggleAction::kChromeSettingsTurnedOff;
+    case VoiceSearchSettingsSource::kVoicePlate:
+      return is_on ? VoiceSearchAutoSearchToggleAction::
+                         kVoicePlateSettingsTurnedOn
+                   : VoiceSearchAutoSearchToggleAction::
+                         kVoicePlateSettingsTurnedOff;
+  }
+  NOTREACHED();
+}
+
 }  // namespace
 
 @interface VoiceSearchTableViewController () <PrefObserverDelegate> {
   raw_ptr<PrefService> _prefs;  // weak
+  // The surface that presented this screen, or `std::nullopt` if unknown, in
+  // which case Auto-Search toggles are not recorded.
+  std::optional<VoiceSearchSettingsSource> _source;
   StringPrefMember _selectedLanguage;
   BooleanPrefMember _ttsEnabled;
   BooleanPrefMember _autoSubmitEnabled;
@@ -65,6 +92,15 @@ typedef NS_ENUM(NSInteger, ItemType) {
 @end
 
 @implementation VoiceSearchTableViewController
+
+- (instancetype)initWithPrefs:(PrefService*)prefs
+                       source:(VoiceSearchSettingsSource)source {
+  self = [self initWithPrefs:prefs];
+  if (self) {
+    _source = source;
+  }
+  return self;
+}
 
 - (instancetype)initWithPrefs:(PrefService*)prefs {
   self = [super initWithStyle:ChromeTableViewStyle()];
@@ -232,6 +268,13 @@ typedef NS_ENUM(NSInteger, ItemType) {
   BOOL isOn = sender.isOn;
   switchItem.on = isOn;
   _autoSubmitEnabled.SetValue(isOn);
+
+  // Recorded here rather than on pref changes so that only user toggles in
+  // this screen are counted.
+  if (_source) {
+    base::UmaHistogramEnumeration(kVoiceSearchAutoSearchToggleActionHistogram,
+                                  AutoSearchToggleAction(*_source, isOn));
+  }
 }
 
 - (void)TTSSwitchToggled:(UISwitch*)sender {

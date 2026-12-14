@@ -1547,7 +1547,8 @@ enum class IOSDefaultBrowserSettingsPassivePromoAction {
     case SettingsItemTypeVoiceSearch:
       base::RecordAction(base::UserMetricsAction("Settings.VoiceSearch"));
       controller = [[VoiceSearchTableViewController alloc]
-          initWithPrefs:_profile->GetPrefs()];
+          initWithPrefs:_profile->GetPrefs()
+                 source:VoiceSearchSettingsSource::kChromeSettings];
       break;
     case SettingsItemTypeSafetyCheck:
       base::RecordAction(base::UserMetricsAction("Settings.SafetyCheck"));

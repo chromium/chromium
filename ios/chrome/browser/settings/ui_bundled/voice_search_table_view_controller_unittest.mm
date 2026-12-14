@@ -5,9 +5,11 @@
 #import "ios/chrome/browser/settings/ui_bundled/voice_search_table_view_controller.h"
 
 #import <memory>
+#import <optional>
 
 #import "base/apple/foundation_util.h"
 #import "base/files/file_path.h"
+#import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/task_environment.h"
 #import "components/prefs/pref_member.h"
@@ -18,6 +20,7 @@
 #import "ios/chrome/browser/shared/ui/table_view/cells/table_view_switch_item.h"
 #import "ios/chrome/browser/shared/ui/table_view/legacy_chrome_table_view_controller_test.h"
 #import "ios/chrome/browser/voice/model/speech_input_locale_config_impl.h"
+#import "ios/chrome/browser/voice/model/voice_search_metrics_constants.h"
 #import "ios/chrome/browser/voice/model/voice_search_prefs.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "testing/gtest/include/gtest/gtest.h"
@@ -44,8 +47,25 @@ class VoiceSearchTableViewControllerTest
   }
 
   LegacyChromeTableViewController* InstantiateController() override {
+    if (source_) {
+      return [[VoiceSearchTableViewController alloc]
+          initWithPrefs:pref_service_.get()
+                 source:*source_];
+    }
     return [[VoiceSearchTableViewController alloc]
         initWithPrefs:pref_service_.get()];
+  }
+
+  // Simulates the user flipping the Auto-Search switch to `on`, the same way
+  // the switch cell forwards its value-changed action to the controller.
+  void ToggleAutoSearchSwitch(bool on) {
+    TableViewSwitchItem* switch_item = GetTableViewItem(0, 0);
+    UISwitch* switch_view = [[UISwitch alloc] init];
+    [switch_view addTarget:switch_item.target
+                    action:switch_item.selector
+          forControlEvents:UIControlEventValueChanged];
+    switch_view.on = on;
+    [switch_view sendActionsForControlEvents:UIControlEventValueChanged];
   }
 
   std::unique_ptr<PrefService> CreateLocalState() {
@@ -60,6 +80,9 @@ class VoiceSearchTableViewControllerTest
   base::test::TaskEnvironment task_environment_;
   base::test::ScopedFeatureList feature_list_;
   std::unique_ptr<PrefService> pref_service_;
+  // Source passed to `-initWithPrefs:source:`. When unset, the legacy
+  // `-initWithPrefs:` initializer is used.
+  std::optional<VoiceSearchSettingsSource> source_;
 };
 
 TEST_F(VoiceSearchTableViewControllerTest, NumberOfSectionsAndItems) {
@@ -322,6 +345,69 @@ TEST_F(VoiceSearchTableViewControllerTest, TTSRemovedWithPhase1) {
   TableViewDetailTextItem* lastLanguageItem =
       GetTableViewItem(1, locales.size());
   EXPECT_EQ(lastLanguageItem.accessoryType, UITableViewCellAccessoryCheckmark);
+}
+
+// Tests that Auto-Search toggles in a screen presented from Chrome Settings are
+// recorded with the Chrome Settings buckets.
+TEST_F(VoiceSearchTableViewControllerTest,
+       AutoSearchToggleRecordedFromChromeSettings) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kVoiceSearchEvolutionPhase1);
+  source_ = VoiceSearchSettingsSource::kChromeSettings;
+  base::HistogramTester histogram_tester;
+
+  CreateController();
+  ToggleAutoSearchSwitch(false);
+  EXPECT_FALSE(pref_service_->GetBoolean(prefs::kVoiceSearchAutoSubmit));
+  histogram_tester.ExpectUniqueSample(
+      kVoiceSearchAutoSearchToggleActionHistogram,
+      VoiceSearchAutoSearchToggleAction::kChromeSettingsTurnedOff, 1);
+
+  ToggleAutoSearchSwitch(true);
+  EXPECT_TRUE(pref_service_->GetBoolean(prefs::kVoiceSearchAutoSubmit));
+  histogram_tester.ExpectBucketCount(
+      kVoiceSearchAutoSearchToggleActionHistogram,
+      VoiceSearchAutoSearchToggleAction::kChromeSettingsTurnedOn, 1);
+  histogram_tester.ExpectTotalCount(kVoiceSearchAutoSearchToggleActionHistogram,
+                                    2);
+}
+
+// Tests that Auto-Search toggles in a screen presented from the Voice Plate are
+// recorded with the Voice Plate Settings buckets.
+TEST_F(VoiceSearchTableViewControllerTest,
+       AutoSearchToggleRecordedFromVoicePlate) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kVoiceSearchEvolutionPhase1);
+  source_ = VoiceSearchSettingsSource::kVoicePlate;
+  base::HistogramTester histogram_tester;
+
+  CreateController();
+  ToggleAutoSearchSwitch(false);
+  histogram_tester.ExpectUniqueSample(
+      kVoiceSearchAutoSearchToggleActionHistogram,
+      VoiceSearchAutoSearchToggleAction::kVoicePlateSettingsTurnedOff, 1);
+
+  ToggleAutoSearchSwitch(true);
+  histogram_tester.ExpectBucketCount(
+      kVoiceSearchAutoSearchToggleActionHistogram,
+      VoiceSearchAutoSearchToggleAction::kVoicePlateSettingsTurnedOn, 1);
+  histogram_tester.ExpectTotalCount(kVoiceSearchAutoSearchToggleActionHistogram,
+                                    2);
+}
+
+// Tests that Auto-Search pref changes made outside this screen are not
+// recorded.
+TEST_F(VoiceSearchTableViewControllerTest, AutoSearchPrefChangeNotRecorded) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kVoiceSearchEvolutionPhase1);
+  source_ = VoiceSearchSettingsSource::kChromeSettings;
+  base::HistogramTester histogram_tester;
+
+  CreateController();
+  pref_service_->SetBoolean(prefs::kVoiceSearchAutoSubmit, false);
+  pref_service_->SetBoolean(prefs::kVoiceSearchAutoSubmit, true);
+  histogram_tester.ExpectTotalCount(kVoiceSearchAutoSearchToggleActionHistogram,
+                                    0);
 }
 
 }  // namespace

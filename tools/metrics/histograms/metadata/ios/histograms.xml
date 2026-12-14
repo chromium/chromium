@@ -9921,9 +9921,13 @@ chromium-metrics-reviews@google.com.
   <summary>
     Records the toggle direction and UI surface each time the user toggles
     Auto-Search on the Voice Plate, in Voice Plate Settings, or in Chrome
-    Settings. Initially emitted from the Voice Plate pill; Voice Plate Settings
-    and Chrome Settings buckets are emitted when toggled from those settings
-    screens.
+    Settings. The Voice Plate buckets are recorded from the Voice Plate pill.
+    The Chrome Settings buckets are recorded when the user flips the Auto-Search
+    switch in the Voice Search screen opened from Chrome Settings. The Voice
+    Plate Settings buckets are recorded when the user flips the same switch in
+    the Voice Search Settings screen opened from the Voice Plate. Auto-Search
+    changes made outside these surfaces (e.g. by policy or sync) are not
+    recorded.
   </summary>
 </histogram>
 

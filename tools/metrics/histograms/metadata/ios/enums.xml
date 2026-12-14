@@ -2626,7 +2626,8 @@ chromium-metrics-reviews@google.com.
 
 <enum name="IOSVoiceSearchAutoSearchToggleAction">
   <summary>
-    Direction and UI surface of an Auto-Search toggle change in the Voice Plate.
+    Direction and UI surface of an Auto-Search toggle change on the Voice Plate
+    or in the Voice Search Settings screen.
   </summary>
   <int value="0" label="Voice Plate: Turned off"/>
   <int value="1" label="Voice Plate: Turned on"/>
