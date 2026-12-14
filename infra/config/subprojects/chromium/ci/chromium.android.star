@@ -2396,15 +2396,15 @@ ci.builder(
             ),
 
             # If you change this, make similar changes in android-x86-code-coverage
-            "chrome_public_test_apk": targets.mixin(
-                swarming = targets.swarming(
-                    dimensions = {
-                        # use 8-core to shorten runtime
-                        "cores": "8",
-                    },
-                    shards = 75,
+            "chrome_public_test_apk": [
+                targets.mixin(
+                    swarming = targets.swarming(
+                        shards = 75,
+                    ),
                 ),
-            ),
+                # use 8-core to shorten runtime
+                "emulator-8-cores",
+            ],
             # If you change this, make similar changes in android-x86-code-coverage
             "components_browsertests": targets.mixin(
                 swarming = targets.swarming(
@@ -2412,32 +2412,32 @@ ci.builder(
                 ),
             ),
             # If you change this, make similar changes in android-x86-code-coverage
-            "content_browsertests": targets.mixin(
-                args = [
-                    "--test-launcher-filter-file=../../testing/buildbot/filters/android.emulator_10_11.content_browsertests.filter",
-                ],
-                swarming = targets.swarming(
-                    dimensions = {
-                        # use 8-core to shorten runtime
-                        "cores": "8",
-                    },
-                    shards = 75,
+            "content_browsertests": [
+                targets.mixin(
+                    args = [
+                        "--test-launcher-filter-file=../../testing/buildbot/filters/android.emulator_10_11.content_browsertests.filter",
+                    ],
+                    swarming = targets.swarming(
+                        shards = 75,
+                    ),
                 ),
-            ),
+                # use 8-core to shorten runtime
+                "emulator-8-cores",
+            ],
             # If you change this, make similar changes in android-x86-code-coverage
             "content_shell_crash_test": targets.remove(
                 reason = "crbug.com/40131701",
             ),
             # If you change this, make similar changes in android-x86-code-coverage
-            "content_shell_test_apk": targets.mixin(
-                swarming = targets.swarming(
-                    dimensions = {
-                        # use 8-core to shorten runtime
-                        "cores": "8",
-                    },
-                    shards = 6,
+            "content_shell_test_apk": [
+                targets.mixin(
+                    swarming = targets.swarming(
+                        shards = 6,
+                    ),
                 ),
-            ),
+                # use 8-core to shorten runtime
+                "emulator-8-cores",
+            ],
             # If you change this, make similar changes in android-x86-code-coverage
             "content_unittests": targets.mixin(
                 ci_only = True,
@@ -2607,22 +2607,22 @@ ci.builder(
                     shards = 10,
                 ),
             ),
-            "chrome_public_test_apk": targets.mixin(
-                args = [
-                    "--disable-field-trial-config",
-                    "--skia-gold-consider-unsupported",
-                ],
-                # Remove from CQ to save test resource. More details can be
-                # found in https://crbug.com/548722074
-                ci_only = True,
-                swarming = targets.swarming(
-                    dimensions = {
-                        # use 8-core to shorten runtime
-                        "cores": "8",
-                    },
-                    shards = 75,
+            "chrome_public_test_apk": [
+                targets.mixin(
+                    args = [
+                        "--disable-field-trial-config",
+                        "--skia-gold-consider-unsupported",
+                    ],
+                    # Remove from CQ to save test resource. More details can be
+                    # found in https://crbug.com/548722074
+                    ci_only = True,
+                    swarming = targets.swarming(
+                        shards = 75,
+                    ),
                 ),
-            ),
+                # use 8-core to shorten runtime
+                "emulator-8-cores",
+            ],
             "chrome_public_unit_test_apk": targets.mixin(
                 args = [
                     "--disable-field-trial-config",
@@ -2638,36 +2638,36 @@ ci.builder(
             "components_unittests": targets.mixin(
                 enable_rts_filtering = True,
             ),
-            "content_browsertests": targets.mixin(
-                args = [
-                    "--test-launcher-filter-file=../../testing/buildbot/filters/android.emulator_10_11.content_browsertests.filter",
-                ],
-                enable_rts_filtering = True,
-                swarming = targets.swarming(
-                    dimensions = {
-                        # use 8-core to shorten runtime
-                        "cores": "8",
-                    },
-                    shards = 75,
+            "content_browsertests": [
+                targets.mixin(
+                    args = [
+                        "--test-launcher-filter-file=../../testing/buildbot/filters/android.emulator_10_11.content_browsertests.filter",
+                    ],
+                    enable_rts_filtering = True,
+                    swarming = targets.swarming(
+                        shards = 75,
+                    ),
                 ),
-            ),
+                # use 8-core to shorten runtime
+                "emulator-8-cores",
+            ],
             "content_shell_crash_test": targets.remove(
                 reason = "crbug.com/40131701",
             ),
-            "content_shell_test_apk": targets.mixin(
-                args = [
-                    "--disable-field-trial-config",
-                    "--skia-gold-consider-unsupported",
-                ],
-                enable_rts_filtering = True,
-                swarming = targets.swarming(
-                    dimensions = {
-                        # use 8-core to shorten runtime
-                        "cores": "8",
-                    },
-                    shards = 6,
+            "content_shell_test_apk": [
+                targets.mixin(
+                    args = [
+                        "--disable-field-trial-config",
+                        "--skia-gold-consider-unsupported",
+                    ],
+                    enable_rts_filtering = True,
+                    swarming = targets.swarming(
+                        shards = 6,
+                    ),
                 ),
-            ),
+                # use 8-core to shorten runtime
+                "emulator-8-cores",
+            ],
             "content_unittests": targets.mixin(
                 ci_only = True,
             ),
@@ -2827,18 +2827,18 @@ ci.builder(
                     "--test-launcher-filter-file=../../testing/buildbot/filters/android.emulator_11_12.cc_unittests.filter",
                 ],
             ),
-            "chrome_public_test_apk": targets.mixin(
-                args = [
-                    "--test-launcher-filter-file=../../testing/buildbot/filters/android.emulator_11.chrome_public_test_apk.filter",
-                    "--timeout-scale=2.0",
-                ],
-                swarming = targets.swarming(
-                    dimensions = {
-                        "cores": "8",
-                    },
-                    shards = 13,
+            "chrome_public_test_apk": [
+                targets.mixin(
+                    args = [
+                        "--test-launcher-filter-file=../../testing/buildbot/filters/android.emulator_11.chrome_public_test_apk.filter",
+                        "--timeout-scale=2.0",
+                    ],
+                    swarming = targets.swarming(
+                        shards = 13,
+                    ),
                 ),
-            ),
+                "emulator-8-cores",
+            ],
             "chrome_public_unit_test_apk": targets.mixin(
                 swarming = targets.swarming(
                     hard_timeout_sec = 7200,
@@ -2860,19 +2860,19 @@ ci.builder(
                     shards = 1,
                 ),
             ),
-            "content_browsertests": targets.mixin(
-                args = [
-                    "--test-launcher-filter-file=../../testing/buildbot/filters/android.emulator_10_11.content_browsertests.filter",
-                ],
-                swarming = targets.swarming(
-                    dimensions = {
-                        # use 8-core to shorten runtime
-                        "cores": "8",
-                    },
-                    hard_timeout_sec = 7200,
-                    shards = 9,
+            "content_browsertests": [
+                targets.mixin(
+                    args = [
+                        "--test-launcher-filter-file=../../testing/buildbot/filters/android.emulator_10_11.content_browsertests.filter",
+                    ],
+                    swarming = targets.swarming(
+                        hard_timeout_sec = 7200,
+                        shards = 9,
+                    ),
                 ),
-            ),
+                # use 8-core to shorten runtime
+                "emulator-8-cores",
+            ],
             "content_shell_test_apk": targets.mixin(
                 args = [
                     "--test-launcher-filter-file=../../testing/buildbot/filters/android.emulator_11.content_shell_test_apk.filter",

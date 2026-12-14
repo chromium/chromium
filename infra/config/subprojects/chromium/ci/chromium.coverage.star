@@ -387,15 +387,15 @@ nightly_coverage_builder(
             ),
 
             # Keep this same as android-10-x86-rel
-            "chrome_public_test_apk": targets.mixin(
-                swarming = targets.swarming(
-                    dimensions = {
-                        # use 8-core to shorten runtime
-                        "cores": "8",
-                    },
-                    shards = 75,
+            "chrome_public_test_apk": [
+                targets.mixin(
+                    swarming = targets.swarming(
+                        shards = 75,
+                    ),
                 ),
-            ),
+                # use 8-core to shorten runtime
+                "emulator-8-cores",
+            ],
             # Keep this same as android-10-x86-rel
             "components_browsertests": targets.mixin(
                 swarming = targets.swarming(
@@ -403,32 +403,32 @@ nightly_coverage_builder(
                 ),
             ),
             # Keep this same as android-10-x86-rel
-            "content_browsertests": targets.mixin(
-                args = [
-                    "--test-launcher-filter-file=../../testing/buildbot/filters/android.emulator_10_11.content_browsertests.filter",
-                ],
-                swarming = targets.swarming(
-                    dimensions = {
-                        # use 8-core to shorten runtime
-                        "cores": "8",
-                    },
-                    shards = 75,
+            "content_browsertests": [
+                targets.mixin(
+                    args = [
+                        "--test-launcher-filter-file=../../testing/buildbot/filters/android.emulator_10_11.content_browsertests.filter",
+                    ],
+                    swarming = targets.swarming(
+                        shards = 75,
+                    ),
                 ),
-            ),
+                # use 8-core to shorten runtime
+                "emulator-8-cores",
+            ],
             # Keep this same as android-10-x86-rel
             "content_shell_crash_test": targets.remove(
                 reason = "crbug.com/1084353",
             ),
             # Keep this same as android-10-x86-rel
-            "content_shell_test_apk": targets.mixin(
-                swarming = targets.swarming(
-                    dimensions = {
-                        # use 8-core to shorten runtime
-                        "cores": "8",
-                    },
-                    shards = 6,
+            "content_shell_test_apk": [
+                targets.mixin(
+                    swarming = targets.swarming(
+                        shards = 6,
+                    ),
                 ),
-            ),
+                # use 8-core to shorten runtime
+                "emulator-8-cores",
+            ],
             # Keep this same as android-10-x86-rel
             "content_unittests": targets.mixin(
                 ci_only = True,
