@@ -295,11 +295,14 @@ NSArray* FindDescendantToolbarItemsForActionName(
 
 // Attempts to fetch the frame object from its id. May return nil.
 - (web::WebFrame*)webFrame {
+  NSString* frameID = self.lastFocusFormActivityWebFrameID;
+  if (!frameID.length) {
+    return nullptr;
+  }
   web::WebFramesManager* framesManager =
       autofill::SuggestionControllerJavaScriptFeature::GetInstance()
           ->GetWebFramesManager(_webState.get());
-  return framesManager->GetFrameWithId(
-      base::SysNSStringToUTF8(_lastFocusFormActivityWebFrameID));
+  return framesManager->GetFrameWithId(base::SysNSStringToUTF8(frameID));
 }
 
 @end

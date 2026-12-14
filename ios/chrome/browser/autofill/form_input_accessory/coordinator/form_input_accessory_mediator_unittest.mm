@@ -8,12 +8,15 @@
 
 #import <optional>
 
+#import "base/functional/bind.h"
+#import "base/functional/callback_helpers.h"
 #import "base/test/scoped_feature_list.h"
 #import "components/autofill/core/browser/data_manager/test_personal_data_manager.h"
 #import "components/autofill/core/browser/filling/filling_product.h"
 #import "components/autofill/core/browser/test_utils/autofill_test_util.h"
 #import "components/autofill/ios/browser/form_suggestion.h"
 #import "components/autofill/ios/browser/form_suggestion_provider.h"
+#import "components/autofill/ios/browser/suggestion_controller_java_script_feature.h"
 #import "components/autofill/ios/common/javascript_feature_util.h"
 #import "components/autofill/ios/form_util/form_activity_params.h"
 #import "components/autofill/ios/form_util/test_form_activity_tab_helper.h"
@@ -22,6 +25,7 @@
 #import "components/test/ios/test_utils.h"
 #import "ios/chrome/browser/autofill/form_input_accessory/coordinator/form_input_accessory_mediator_handler.h"
 #import "ios/chrome/browser/autofill/form_input_accessory/ui/form_input_accessory_consumer.h"
+#import "ios/chrome/browser/autofill/model/bottom_sheet/autofill_bottom_sheet_observer_bridge.h"
 #import "ios/chrome/browser/autofill/model/bottom_sheet/autofill_bottom_sheet_tab_helper.h"
 #import "ios/chrome/browser/autofill/model/features.h"
 #import "ios/chrome/browser/autofill/model/form_input_suggestions_provider.h"
@@ -37,6 +41,7 @@
 #import "ios/web/public/test/fakes/fake_web_frame.h"
 #import "ios/web/public/test/fakes/fake_web_frames_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
+#import "ios/web/public/test/js_test_util.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
@@ -134,6 +139,10 @@ class FormInputAccessoryMediatorTest : public PlatformTest {
   void SetUp() override {
     PlatformTest::SetUp();
 
+    web::test::OverrideJavaScriptFeatures(
+        profile_.get(),
+        {autofill::SuggestionControllerJavaScriptFeature::GetInstance()});
+
     GURL url("http://foo.com");
     test_web_state_->SetCurrentURL(url);
 
@@ -175,6 +184,11 @@ class FormInputAccessoryMediatorTest : public PlatformTest {
   }
 
   void TearDown() override {
+    if (mock_mediator_) {
+      EXPECT_OCMOCK_VERIFY(mock_mediator_);
+      [mock_mediator_ stopMocking];
+      mock_mediator_ = nil;
+    }
     [mediator_ disconnect];
     EXPECT_OCMOCK_VERIFY(consumer_);
     EXPECT_OCMOCK_VERIFY(handler_);
@@ -218,6 +232,7 @@ class FormInputAccessoryMediatorTest : public PlatformTest {
 
     NSMutableArray<FormSuggestionsReadyCompletion>* completions =
         [NSMutableArray array];
+    FormActivityParams expected_params = params;
     OCMStub(
         [provider_
             retrieveSuggestionsForForm:params
@@ -230,20 +245,67 @@ class FormInputAccessoryMediatorTest : public PlatformTest {
                                                  addObject:[completion copy]];
                                              return YES;
                                            }]])
-        .ignoringNonObjectArgs();
+        .ignoringNonObjectArgs()
+        .andCompareObjectAtIndex(expected_params, 0);
     OCMStub([provider_ mainFillingProduct])
         .andReturn(autofill::FillingProduct::kAutocomplete);
     return completions;
+  }
+
+  void SetUpProviderRejectingSuggestionQueries() {
+    provider_ = OCMProtocolMock(@protocol(FormInputSuggestionsProvider));
+    [mediator_ injectProvider:provider_];
+    [[[provider_ reject] ignoringNonObjectArgs]
+        retrieveSuggestionsForForm:FormActivityParams()
+                          webState:nullptr
+          accessoryViewUpdateBlock:[OCMArg any]];
+  }
+
+  FormSuggestion* CreateAutocompleteSuggestion(
+      const FormActivityParams& params) {
+    if (!suggestion_provider_) {
+      suggestion_provider_ = [[TestFormSuggestionProvider alloc] init];
+      [suggestion_provider_
+          setType:SuggestionProviderType::SuggestionProviderTypeUnknown];
+      [suggestion_provider_
+          setMainFillingProduct:autofill::FillingProduct::kAutocomplete];
+    }
+    return [FormSuggestion copy:CreateFormSuggestion(kTestSuggestionValue)
+                   andSetParams:params
+                       provider:suggestion_provider_];
   }
 
   web::FakeWebState* GetActiveFakeWebState() {
     return static_cast<web::FakeWebState*>(web_state_list_.GetActiveWebState());
   }
 
+  web::FakeWebFrame* AddWebFrame(std::unique_ptr<web::FakeWebFrame> frame) {
+    frame->set_browser_state(profile_.get());
+    web::FakeWebFrame* frame_ptr = frame.get();
+    static_cast<web::FakeWebFramesManager*>(
+        GetActiveFakeWebState()->GetWebFramesManager(
+            ContentWorldForAutofillJavascriptFeatures()))
+        ->AddWebFrame(std::move(frame));
+    return frame_ptr;
+  }
+
   id<FormInputAccessoryViewDelegate> GetNavigationDelegate() {
     EXPECT_TRUE([mediator_
         conformsToProtocol:@protocol(FormInputAccessoryViewDelegate)]);
     return static_cast<id<FormInputAccessoryViewDelegate>>(mediator_);
+  }
+
+  id<AutofillBottomSheetObserving> GetBottomSheetObserver() {
+    EXPECT_TRUE(
+        [mediator_ conformsToProtocol:@protocol(AutofillBottomSheetObserving)]);
+    return static_cast<id<AutofillBottomSheetObserving>>(mediator_);
+  }
+
+  FormInputAccessoryMediator* PartialMockMediator() {
+    if (!mock_mediator_) {
+      mock_mediator_ = OCMPartialMock(mediator_);
+    }
+    return mock_mediator_;
   }
 
   void CloseActiveWebState() {
@@ -269,6 +331,8 @@ class FormInputAccessoryMediatorTest : public PlatformTest {
   id consumer_;
   id handler_;
   id provider_;
+  id mock_mediator_ = nil;
+  TestFormSuggestionProvider* suggestion_provider_ = nil;
   NSArray* received_suggestions_ = nil;
   std::optional<autofill::TestFormActivityTabHelper>
       test_form_activity_tab_helper_;
@@ -1059,4 +1123,346 @@ TEST_F(FormInputAccessoryMediatorTest,
   [delegate formInputAccessoryViewDidTapCloseButton:nil];
   EXPECT_OCMOCK_VERIFY(previous_mock_view);
   EXPECT_OCMOCK_VERIFY(new_mock_view);
+}
+
+// Tests that resetting the mediator clears the stored navigation target frame
+// and invalidates in-flight suggestion queries.
+TEST_F(FormInputAccessoryMediatorTest,
+       ResetClearsNavigationTargetFrameAndInvalidatesPendingSuggestions) {
+  web::FakeWebFrame* main_frame_ptr = AddWebFrame(
+      web::FakeWebFrame::CreateMainWebFrame(GURL("https://victim.example")));
+
+  FormActivityParams focus_params =
+      CreateFormActivityParams(FormActivityParams::FieldType::kText);
+  focus_params.frame_id = main_frame_ptr->GetFrameId();
+  NSMutableArray<FormSuggestionsReadyCompletion>* pending_completions =
+      SetUpProviderWithPendingSuggestionQueries(focus_params);
+
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_ptr,
+                                                         focus_params);
+  ASSERT_EQ(pending_completions.count, 1ul);
+
+  // Confirm navigation targets `main_frame_ptr` before resetting.
+  [GetNavigationDelegate() formInputAccessoryViewDidTapNextButton:nil];
+  ASSERT_EQ(1u, main_frame_ptr->GetJavaScriptCallHistory().size());
+  main_frame_ptr->ClearJavaScriptCallHistory();
+
+  OCMExpect([handler_ resetFormInputView]);
+  OCMExpect([consumer_ showAccessorySuggestions:@[]]);
+  web::FakeNavigationContext navigation_context;
+  navigation_context.SetHasCommitted(true);
+  GetActiveFakeWebState()->OnNavigationFinished(&navigation_context);
+
+  // Completing the stale suggestion query after reset must be ignored.
+  OCMReject([consumer_ showAccessorySuggestions:[OCMArg any]]);
+  pending_completions[0](@[ CreateFormSuggestion(kTestSuggestionValue) ],
+                         provider_);
+
+  [GetNavigationDelegate() formInputAccessoryViewDidTapNextButton:nil];
+  EXPECT_TRUE(main_frame_ptr->GetJavaScriptCallHistory().empty());
+}
+
+// Tests that `willShowPaymentsBottomSheetWithParams:` keeps the navigation
+// target frame in sync with the bottom sheet's params.
+TEST_F(FormInputAccessoryMediatorTest,
+       PaymentsBottomSheetUpdatesNavigationTargetFrame) {
+  web::FakeWebFrame* main_frame_ptr = AddWebFrame(
+      web::FakeWebFrame::CreateMainWebFrame(GURL("https://shop.example")));
+  web::FakeWebFrame* payment_frame_ptr = AddWebFrame(
+      web::FakeWebFrame::CreateChildWebFrame(GURL("https://pay.example")));
+
+  FormActivityParams main_focus =
+      CreateFormActivityParams(FormActivityParams::FieldType::kText);
+  main_focus.frame_id = main_frame_ptr->GetFrameId();
+  main_focus.form_renderer_id = autofill::FormRendererId(1);
+  main_focus.field_renderer_id = autofill::FieldRendererId(2);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_ptr,
+                                                         main_focus);
+
+  id<AutofillBottomSheetObserving> bottom_sheet_observer =
+      GetBottomSheetObserver();
+
+  // Switching to a payments bottom sheet in `payment_frame_ptr` must clear
+  // stale chips and retarget navigation to `payment_frame_ptr`.
+  OCMExpect([consumer_ showAccessorySuggestions:@[]]);
+  FormActivityParams payment_params =
+      CreateFormActivityParams(FormActivityParams::FieldType::kText);
+  payment_params.frame_id = payment_frame_ptr->GetFrameId();
+  payment_params.form_renderer_id = autofill::FormRendererId(10);
+  payment_params.field_renderer_id = autofill::FieldRendererId(20);
+  [bottom_sheet_observer willShowPaymentsBottomSheetWithParams:payment_params];
+  EXPECT_OCMOCK_VERIFY(consumer_);
+
+  [GetNavigationDelegate() formInputAccessoryViewDidTapNextButton:nil];
+  EXPECT_TRUE(main_frame_ptr->GetJavaScriptCallHistory().empty());
+  EXPECT_EQ(1u, payment_frame_ptr->GetJavaScriptCallHistory().size());
+  payment_frame_ptr->ClearJavaScriptCallHistory();
+
+  FormSuggestion* resolved_suggestion =
+      CreateAutocompleteSuggestion(payment_params);
+  FormActivityParams matching_input = payment_params;
+  matching_input.type = FormActivityParams::ActivityType::kInput;
+  matching_input.has_user_gesture = false;
+  SetUpProviderWithSuggestions(matching_input, @[ resolved_suggestion ]);
+  test_form_activity_tab_helper_->FormActivityRegistered(payment_frame_ptr,
+                                                         matching_input);
+  ASSERT_EQ(autofill::FillingProduct::kAutocomplete,
+            [mediator_ currentProviderMainFillingProduct]);
+
+  // An empty `frame_id` clears `inputAccessoryViewActive`, visible chips,
+  // cached params, provider state, and navigation target frame without querying
+  // suggestions.
+  OCMExpect([consumer_ showAccessorySuggestions:@[]]);
+  SetUpProviderRejectingSuggestionQueries();
+  FormActivityParams empty_frame_params = payment_params;
+  empty_frame_params.frame_id.clear();
+  [bottom_sheet_observer
+      willShowPaymentsBottomSheetWithParams:empty_frame_params];
+
+  EXPECT_FALSE(mediator_.inputAccessoryViewActive);
+  EXPECT_EQ(autofill::FillingProduct::kNone,
+            [mediator_ currentProviderMainFillingProduct]);
+  mediator_.suggestionsEnabled = NO;
+  mediator_.suggestionsEnabled = YES;
+  EXPECT_OCMOCK_VERIFY(provider_);
+
+  [GetNavigationDelegate() formInputAccessoryViewDidTapNextButton:nil];
+  EXPECT_TRUE(main_frame_ptr->GetJavaScriptCallHistory().empty());
+  EXPECT_TRUE(payment_frame_ptr->GetJavaScriptCallHistory().empty());
+}
+
+// Tests that a non-empty `willShowPaymentsBottomSheetWithParams:` clears stale
+// visible chips, provider state, and `_suggestionsHaveBeenShown`, and cancels
+// earlier in-flight suggestion queries even when `updateSuggestionsIfNeeded`
+// returns early without issuing a new query.
+TEST_F(FormInputAccessoryMediatorTest,
+       PaymentsBottomSheetCancelsInFlightQueryWhenRefreshSkipped) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(
+      kThrottleFormInputAccessorySuggestionRefresh);
+
+  web::FakeWebFrame* main_frame_ptr = AddWebFrame(
+      web::FakeWebFrame::CreateMainWebFrame(GURL("https://shop.example")));
+  web::FakeWebFrame* payment_frame_ptr = AddWebFrame(
+      web::FakeWebFrame::CreateChildWebFrame(GURL("https://pay.example")));
+
+  FormActivityParams main_focus =
+      CreateFormActivityParams(FormActivityParams::FieldType::kText);
+  main_focus.frame_id = main_frame_ptr->GetFrameId();
+  main_focus.field_renderer_id = autofill::FieldRendererId(2);
+  NSMutableArray<FormSuggestionsReadyCompletion>* pending_completions =
+      SetUpProviderWithPendingSuggestionQueries(main_focus);
+
+  // Deliver suggestions for `main_focus` so stale chips, provider state, and
+  // `_suggestionsHaveBeenShown` are populated, then start a second in-flight
+  // query.
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_ptr,
+                                                         main_focus);
+  ASSERT_EQ(pending_completions.count, 1ul);
+  pending_completions[0](@[ CreateAutocompleteSuggestion(main_focus) ],
+                         provider_);
+  ASSERT_EQ(autofill::FillingProduct::kAutocomplete,
+            [mediator_ currentProviderMainFillingProduct]);
+
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_ptr,
+                                                         main_focus);
+  ASSERT_EQ(pending_completions.count, 2ul);
+
+  id<AutofillBottomSheetObserving> bottom_sheet_observer =
+      GetBottomSheetObserver();
+
+  // Force `IsSuggestionRefreshAllowed()` to return false so
+  // `updateSuggestionsIfNeeded` returns early without starting a new query.
+  __block UIApplicationState application_state = UIApplicationStateBackground;
+  id application_mock = OCMPartialMock(UIApplication.sharedApplication);
+  base::ScopedClosureRunner stop_mocking(
+      base::BindOnce([](id mock) { [mock stopMocking]; }, application_mock));
+  OCMStub([application_mock applicationState])
+      .andDo(^(NSInvocation* invocation) {
+        [invocation setReturnValue:&application_state];
+      });
+
+  OCMExpect([consumer_ showAccessorySuggestions:@[]]);
+  FormActivityParams payment_params =
+      CreateFormActivityParams(FormActivityParams::FieldType::kText);
+  payment_params.frame_id = payment_frame_ptr->GetFrameId();
+  payment_params.field_renderer_id = autofill::FieldRendererId(20);
+  [bottom_sheet_observer willShowPaymentsBottomSheetWithParams:payment_params];
+  EXPECT_OCMOCK_VERIFY(consumer_);
+  ASSERT_EQ(pending_completions.count, 2ul);
+  EXPECT_EQ(autofill::FillingProduct::kNone,
+            [mediator_ currentProviderMainFillingProduct]);
+
+  OCMReject([consumer_ showAccessorySuggestions:[OCMArg any]]);
+  pending_completions[1](@[ CreateFormSuggestion(kTestSuggestionValue) ],
+                         provider_);
+
+  // Re-enabling suggestions when foregrounded must not be throttled by the
+  // prior field's `_suggestionsHaveBeenShown` state and must query with
+  // `payment_params`.
+  application_state = UIApplicationStateActive;
+  NSMutableArray<FormSuggestionsReadyCompletion>* payment_completions =
+      SetUpProviderWithPendingSuggestionQueries(payment_params);
+  mediator_.suggestionsEnabled = YES;
+  EXPECT_EQ(payment_completions.count, 1ul);
+}
+
+// Tests that registering form activity for a frame with an empty ID resets the
+// mediator, clears the navigation target frame, and invalidates in-flight
+// suggestion queries.
+TEST_F(FormInputAccessoryMediatorTest, EmptyFrameIdResetsMediator) {
+  web::FakeWebFrame* main_frame_ptr = AddWebFrame(
+      web::FakeWebFrame::CreateMainWebFrame(GURL("https://victim.example")));
+
+  FormActivityParams focus_params =
+      CreateFormActivityParams(FormActivityParams::FieldType::kText);
+  focus_params.frame_id = main_frame_ptr->GetFrameId();
+  NSMutableArray<FormSuggestionsReadyCompletion>* pending_completions =
+      SetUpProviderWithPendingSuggestionQueries(focus_params);
+
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_ptr,
+                                                         focus_params);
+  ASSERT_TRUE(mediator_.inputAccessoryViewActive);
+  ASSERT_EQ(pending_completions.count, 1ul);
+
+  [GetNavigationDelegate() formInputAccessoryViewDidTapNextButton:nil];
+  ASSERT_EQ(1u, main_frame_ptr->GetJavaScriptCallHistory().size());
+  main_frame_ptr->ClearJavaScriptCallHistory();
+
+  std::unique_ptr<web::FakeWebFrame> empty_id_frame = web::FakeWebFrame::Create(
+      "", /*is_main_frame=*/false, GURL("https://example.test"));
+  OCMExpect([handler_ resetFormInputView]);
+  OCMExpect([consumer_ showAccessorySuggestions:@[]]);
+  test_form_activity_tab_helper_->FormActivityRegistered(empty_id_frame.get(),
+                                                         focus_params);
+  EXPECT_OCMOCK_VERIFY(handler_);
+  EXPECT_OCMOCK_VERIFY(consumer_);
+
+  EXPECT_FALSE(mediator_.inputAccessoryViewActive);
+
+  OCMReject([consumer_ showAccessorySuggestions:[OCMArg any]]);
+  pending_completions[0](@[ CreateFormSuggestion(kTestSuggestionValue) ],
+                         provider_);
+
+  [GetNavigationDelegate() formInputAccessoryViewDidTapNextButton:nil];
+  EXPECT_TRUE(main_frame_ptr->GetJavaScriptCallHistory().empty());
+}
+
+// Tests that a synchronous `UIKeyboardWillShowNotification` posted during
+// `-reloadFirstResponderInputViews` sees the updated `_lastSeenParams` and
+// avoids issuing a duplicate query.
+TEST_F(FormInputAccessoryMediatorTest,
+       SynchronousKeyboardWillShowDuringReloadDoesNotCrashOrDuplicateQuery) {
+  web::FakeWebFrame* main_frame_ptr = AddWebFrame(
+      web::FakeWebFrame::CreateMainWebFrame(GURL("https://victim.example")));
+
+  FormActivityParams date_params =
+      CreateFormActivityParams(FormActivityParams::FieldType::kDate);
+  date_params.frame_id = main_frame_ptr->GetFrameId();
+  date_params.field_renderer_id = autofill::FieldRendererId(1);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_ptr,
+                                                         date_params);
+
+  FormActivityParams text_params =
+      CreateFormActivityParams(FormActivityParams::FieldType::kText);
+  text_params.frame_id = main_frame_ptr->GetFrameId();
+  text_params.field_renderer_id = autofill::FieldRendererId(2);
+  NSMutableArray<FormSuggestionsReadyCompletion>* pending_completions =
+      SetUpProviderWithPendingSuggestionQueries(text_params);
+
+  FormInputAccessoryMediator* mock_mediator = PartialMockMediator();
+  OCMExpect([mock_mediator reloadFirstResponderInputViews])
+      .andDo(^(NSInvocation*) {
+        [NSNotificationCenter.defaultCenter
+            postNotificationName:UIKeyboardWillShowNotification
+                          object:nil];
+        EXPECT_EQ(pending_completions.count, 1ul);
+      });
+
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_ptr,
+                                                         text_params);
+
+  EXPECT_OCMOCK_VERIFY((id)mock_mediator);
+  EXPECT_EQ(pending_completions.count, 1ul);
+}
+
+// Tests that if `-reloadFirstResponderInputViews` synchronously triggers a
+// reset, suggestion retrieval is skipped instead of querying with cleared
+// state.
+TEST_F(FormInputAccessoryMediatorTest,
+       SynchronousResetDuringReloadSkipsSuggestionRetrieval) {
+  web::FakeWebFrame* main_frame_ptr = AddWebFrame(
+      web::FakeWebFrame::CreateMainWebFrame(GURL("https://victim.example")));
+
+  FormActivityParams date_params =
+      CreateFormActivityParams(FormActivityParams::FieldType::kDate);
+  date_params.frame_id = main_frame_ptr->GetFrameId();
+  date_params.field_renderer_id = autofill::FieldRendererId(1);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_ptr,
+                                                         date_params);
+
+  SetUpProviderRejectingSuggestionQueries();
+
+  OCMExpect([handler_ resetFormInputView]);
+  OCMExpect([consumer_ showAccessorySuggestions:@[]]);
+
+  FormInputAccessoryMediator* mock_mediator = PartialMockMediator();
+  web::FakeWebState* active_web_state = GetActiveFakeWebState();
+  OCMExpect([mock_mediator reloadFirstResponderInputViews])
+      .andDo(^(NSInvocation*) {
+        web::FakeNavigationContext navigation_context;
+        navigation_context.SetHasCommitted(true);
+        active_web_state->OnNavigationFinished(&navigation_context);
+      });
+
+  FormActivityParams text_params =
+      CreateFormActivityParams(FormActivityParams::FieldType::kText);
+  text_params.frame_id = main_frame_ptr->GetFrameId();
+  text_params.field_renderer_id = autofill::FieldRendererId(2);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_ptr,
+                                                         text_params);
+
+  EXPECT_OCMOCK_VERIFY((id)mock_mediator);
+  EXPECT_OCMOCK_VERIFY(provider_);
+}
+
+// Tests that if `-reloadFirstResponderInputViews` synchronously triggers a
+// re-entrant `input_missing` form activity that invalidates the accessory view,
+// suggestion retrieval is skipped.
+TEST_F(FormInputAccessoryMediatorTest,
+       SynchronousInvalidActivityDuringReloadSkipsSuggestionRetrieval) {
+  web::FakeWebFrame* main_frame_ptr = AddWebFrame(
+      web::FakeWebFrame::CreateMainWebFrame(GURL("https://victim.example")));
+
+  FormActivityParams date_params =
+      CreateFormActivityParams(FormActivityParams::FieldType::kDate);
+  date_params.frame_id = main_frame_ptr->GetFrameId();
+  date_params.field_renderer_id = autofill::FieldRendererId(1);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_ptr,
+                                                         date_params);
+
+  SetUpProviderRejectingSuggestionQueries();
+
+  FormInputAccessoryMediator* mock_mediator = PartialMockMediator();
+  autofill::TestFormActivityTabHelper* tab_helper =
+      &test_form_activity_tab_helper_.value();
+  OCMExpect([mock_mediator reloadFirstResponderInputViews])
+      .andDo(^(NSInvocation*) {
+        FormActivityParams missing_params =
+            CreateFormActivityParams(FormActivityParams::FieldType::kText);
+        missing_params.frame_id = main_frame_ptr->GetFrameId();
+        missing_params.input_missing = true;
+        tab_helper->FormActivityRegistered(main_frame_ptr, missing_params);
+      });
+
+  FormActivityParams text_params =
+      CreateFormActivityParams(FormActivityParams::FieldType::kText);
+  text_params.frame_id = main_frame_ptr->GetFrameId();
+  text_params.field_renderer_id = autofill::FieldRendererId(2);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_ptr,
+                                                         text_params);
+
+  EXPECT_FALSE(mediator_.inputAccessoryViewActive);
+  EXPECT_OCMOCK_VERIFY((id)mock_mediator);
+  EXPECT_OCMOCK_VERIFY(provider_);
 }

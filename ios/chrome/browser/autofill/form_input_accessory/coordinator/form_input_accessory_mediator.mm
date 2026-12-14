@@ -173,10 +173,6 @@ bool IsSuggestionRefreshAllowed() {
 // Used to present alerts.
 @property(nonatomic, weak) id<SecurityAlertCommands> securityAlertHandler;
 
-// ID of the latest query to get suggestions. Using a uint to handle overflow
-// which will realistically never happen, but just in case.
-@property(nonatomic, assign) uint latestQueryId;
-
 @end
 
 @implementation FormInputAccessoryMediator {
@@ -236,6 +232,10 @@ bool IsSuggestionRefreshAllowed() {
 
   // Feature engagement tracker for notifying promo events.
   raw_ptr<feature_engagement::Tracker> _engagementTracker;
+
+  // ID of the latest query to get suggestions. Using a uint to handle overflow
+  // which will realistically never happen, but just in case.
+  uint _latestQueryId;
 }
 
 - (instancetype)
@@ -470,11 +470,21 @@ bool IsSuggestionRefreshAllowed() {
 
 - (void)willShowPaymentsBottomSheetWithParams:
     (const autofill::FormActivityParams&)params {
+  [self clearSuggestionState];
+  [self.consumer showAccessorySuggestions:@[]];
+  if (params.frame_id.empty()) {
+    self.validActivityForAccessoryView = NO;
+    [self setLastFocusFormActivityWebFrameID:nullptr];
+    return;
+  }
   // Update params in this mediator because -keyboardWillShow will be called
   // before the bottom sheet is being notified to show and that will call
   // -retrieveSuggestionsForForm with the last seen params. Depending on what
   // the current page is auto focused on, it could be the incorrect params and
   // we need to update it.
+  [self.formNavigationHandler
+      setLastFocusFormActivityWebFrameID:base::SysUTF8ToNSString(
+                                             params.frame_id)];
   _lastSeenParams = params;
   _hasLastSeenParams = YES;
   [self updateSuggestionsIfNeeded];
@@ -515,8 +525,8 @@ bool IsSuggestionRefreshAllowed() {
     return;
   }
 
-  // Return early and reset if frame is missing or can't call JS.
-  if (!frame) {
+  // Return early and reset if frame is missing or has an empty ID.
+  if (!frame || frame->GetFrameId().empty()) {
     [self reset];
     return;
   }
@@ -555,13 +565,28 @@ bool IsSuggestionRefreshAllowed() {
   // require the keyboard accessory to show up, or if the accessory view was
   // previously inactive. Err on the side of calling `reloadInputViews` if the
   // input field types are unrecognized.
-  if ((!hadValidActivity || !InputTriggersKeyboard(_lastSeenParams.field_type,
+  const BOOL shouldReload =
+      (!hadValidActivity || !InputTriggersKeyboard(_lastSeenParams.field_type,
                                                    /*default_value=*/false)) &&
-      InputTriggersKeyboard(params.field_type, /*default_value=*/true)) {
-    [self reloadFirstResponderInputViews];
-  }
+      InputTriggersKeyboard(params.field_type, /*default_value=*/true);
+  // Update `_lastSeenParams` before reloading input views because
+  // `-reloadFirstResponderInputViews` can synchronously post
+  // `UIKeyboardWillShowNotification` (which reads `_lastSeenParams` and issues
+  // a suggestion query) or trigger a reset, navigation, or re-entrant activity
+  // that invalidates the accessory view. Bail out if re-entrancy changed the
+  // active WebState, cleared params, invalidated the accessory view, or already
+  // started/invalidated a suggestion query.
   _lastSeenParams = params;
   _hasLastSeenParams = YES;
+  if (shouldReload) {
+    const uint queryIDBeforeReload = _latestQueryId;
+    [self reloadFirstResponderInputViews];
+    if (_webState != webState || !_hasLastSeenParams ||
+        !self.validActivityForAccessoryView ||
+        _latestQueryId != queryIDBeforeReload) {
+      return;
+    }
+  }
   [self retrieveSuggestionsForForm:params webState:webState];
 }
 
@@ -751,17 +776,14 @@ bool IsSuggestionRefreshAllowed() {
 // Resets the current provider, the consumer view and the navigation handler. As
 // well as reenables suggestions.
 - (void)reset {
-  _lastSeenParams = autofill::FormActivityParams();
-  _hasLastSeenParams = NO;
-  _suggestionsHaveBeenShown = NO;
+  [self clearSuggestionState];
+  [self setLastFocusFormActivityWebFrameID:nullptr];
   self.consumer.contentEditable = NO;
   [self.consumer showAccessorySuggestions:@[]];
 
   [self.handler resetFormInputView];
 
   self.suggestionsEnabled = YES;
-  self.currentProvider = nil;
-  _currentSuggestionProvider = nil;
 }
 
 // Asynchronously queries the providers for an accessory view. Sends it to
@@ -880,6 +902,18 @@ bool IsSuggestionRefreshAllowed() {
   NSString* frameID =
       frame ? base::SysUTF8ToNSString(frame->GetFrameId()) : nil;
   [self.formNavigationHandler setLastFocusFormActivityWebFrameID:frameID];
+}
+
+// Invalidates in-flight suggestion queries and clears cached suggestion and
+// provider state without modifying the navigation target frame or navigation
+// UI.
+- (void)clearSuggestionState {
+  ++_latestQueryId;
+  _lastSeenParams = autofill::FormActivityParams();
+  _hasLastSeenParams = NO;
+  _suggestionsHaveBeenShown = NO;
+  self.currentProvider = nil;
+  _currentSuggestionProvider = nil;
 }
 
 #pragma mark - Boolean Observer
