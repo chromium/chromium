@@ -64,7 +64,7 @@ TEST_F(ArchivableCredentialStoreTest, add) {
   ArchivableCredentialStore* credentialStore =
       [[ArchivableCredentialStore alloc] initWithFileURL:testStorageFileURL()];
   EXPECT_TRUE(credentialStore);
-  [credentialStore addCredential:TestCredential()];
+  [credentialStore addOrUpdateCredential:TestCredential()];
   EXPECT_EQ(1u, credentialStore.credentials.count);
 }
 
@@ -74,7 +74,7 @@ TEST_F(ArchivableCredentialStoreTest, update) {
       [[ArchivableCredentialStore alloc] initWithFileURL:testStorageFileURL()];
   EXPECT_TRUE(credentialStore);
   ArchivableCredential* credential = TestCredential();
-  [credentialStore addCredential:credential];
+  [credentialStore addOrUpdateCredential:credential];
   EXPECT_EQ(1u, credentialStore.credentials.count);
 
   ArchivableCredential* updatedCredential =
@@ -90,7 +90,7 @@ TEST_F(ArchivableCredentialStoreTest, update) {
                                                note:@"other_note"
                                        lastUsedTime:0];
 
-  [credentialStore updateCredential:updatedCredential];
+  [credentialStore addOrUpdateCredential:updatedCredential];
   EXPECT_EQ(1u, credentialStore.credentials.count);
   EXPECT_EQ(updatedCredential.rank,
             credentialStore.credentials.firstObject.rank);
@@ -102,7 +102,7 @@ TEST_F(ArchivableCredentialStoreTest, remove) {
       [[ArchivableCredentialStore alloc] initWithFileURL:testStorageFileURL()];
   EXPECT_TRUE(credentialStore);
   ArchivableCredential* credential = TestCredential();
-  [credentialStore addCredential:credential];
+  [credentialStore addOrUpdateCredential:credential];
   EXPECT_EQ(1u, credentialStore.credentials.count);
 
   [credentialStore
@@ -117,7 +117,7 @@ TEST_F(ArchivableCredentialStoreTest, persist) {
   EXPECT_TRUE(credentialStore);
 
   ArchivableCredential* credential = TestCredential();
-  [credentialStore addCredential:credential];
+  [credentialStore addOrUpdateCredential:credential];
   EXPECT_EQ(1u, credentialStore.credentials.count);
 
   __block BOOL blockWaitCompleted = false;
@@ -147,7 +147,7 @@ TEST_F(ArchivableCredentialStoreTest, createFolder) {
   EXPECT_TRUE(credentialStore);
 
   ArchivableCredential* credential = TestCredential();
-  [credentialStore addCredential:credential];
+  [credentialStore addOrUpdateCredential:credential];
   EXPECT_EQ(1u, credentialStore.credentials.count);
 
   __block BOOL blockWaitCompleted = false;

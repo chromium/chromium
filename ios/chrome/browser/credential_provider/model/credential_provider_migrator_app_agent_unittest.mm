@@ -239,7 +239,7 @@ class CredentialProviderMigratorAppAgentTest : public PlatformTest {
       return testing::AssertionFailure() << "store is nil";
     }
     for (ArchivableCredential* credential in credentials) {
-      [store addCredential:credential];
+      [store addOrUpdateCredential:credential];
     }
     base::test::TestFuture<NSError*> save_future;
     [store saveDataWithCompletion:base::CallbackToBlock(

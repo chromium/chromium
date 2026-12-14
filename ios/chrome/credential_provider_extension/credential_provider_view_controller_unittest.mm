@@ -450,7 +450,7 @@ class CredentialProviderViewControllerTest : public PlatformTest {
             initWithFileURL:TestStorageFileURL()];
 
     for (id<Credential> credential : credentials) {
-      [archivable_store addCredential:credential];
+      [archivable_store addOrUpdateCredential:credential];
     }
     TestFuture<NSError*> save_future;
     [archivable_store saveDataWithCompletion:base::CallbackToBlock(

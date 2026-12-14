@@ -37,7 +37,7 @@ TEST_F(MemoryCredentialStoreTest, create) {
 TEST_F(MemoryCredentialStoreTest, add) {
   MemoryCredentialStore* credentialStore = [[MemoryCredentialStore alloc] init];
   EXPECT_TRUE(credentialStore);
-  [credentialStore addCredential:TestCredential()];
+  [credentialStore addOrUpdateCredential:TestCredential()];
   EXPECT_EQ(1u, credentialStore.credentials.count);
 }
 
@@ -46,7 +46,7 @@ TEST_F(MemoryCredentialStoreTest, update) {
   MemoryCredentialStore* credentialStore = [[MemoryCredentialStore alloc] init];
   EXPECT_TRUE(credentialStore);
   ArchivableCredential* credential = TestCredential();
-  [credentialStore addCredential:credential];
+  [credentialStore addOrUpdateCredential:credential];
   EXPECT_EQ(1u, credentialStore.credentials.count);
 
   ArchivableCredential* updatedCredential =
@@ -62,7 +62,7 @@ TEST_F(MemoryCredentialStoreTest, update) {
                                                note:@"other_note"
                                        lastUsedTime:0];
 
-  [credentialStore updateCredential:updatedCredential];
+  [credentialStore addOrUpdateCredential:updatedCredential];
   EXPECT_EQ(1u, credentialStore.credentials.count);
   EXPECT_EQ(updatedCredential.rank,
             credentialStore.credentials.firstObject.rank);
@@ -73,7 +73,7 @@ TEST_F(MemoryCredentialStoreTest, remove) {
   MemoryCredentialStore* credentialStore = [[MemoryCredentialStore alloc] init];
   EXPECT_TRUE(credentialStore);
   ArchivableCredential* credential = TestCredential();
-  [credentialStore addCredential:credential];
+  [credentialStore addOrUpdateCredential:credential];
   EXPECT_EQ(1u, credentialStore.credentials.count);
 
   [credentialStore

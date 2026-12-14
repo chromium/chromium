@@ -40,13 +40,10 @@ typedef void (^CredentialFetchCompletion)(NSArray<id<Credential>>*);
 // update the data on disk.
 - (void)removeAllCredentials;
 
-// Adds a credential to the memory storage. Use `-saveDataWithCompletion:` to
-// update the data on disk.
-- (void)addCredential:(id<Credential>)credential;
-
-// Updates a credential in the memory storage. Use `-saveDataWithCompletion:` to
-// update the data on disk.
-- (void)updateCredential:(id<Credential>)credential;
+// Adds a credential to the memory storage, or updates the existing credential
+// with the same `recordIdentifier`. Use `-saveDataWithCompletion:` to update
+// the data on disk.
+- (void)addOrUpdateCredential:(id<Credential>)credential;
 
 // Removes a credential from the memory storage. Use `-saveDataWithCompletion:`
 // to update the data on disk.

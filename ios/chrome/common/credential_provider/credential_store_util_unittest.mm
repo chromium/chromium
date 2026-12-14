@@ -59,13 +59,13 @@ TEST_F(CredentialStoreUtilTest, ReadFromMultipleCredentialStoresAsync) {
   // dispatch tasks to queues.
   MemoryCredentialStore* credential_store_1 =
       [[MemoryCredentialStore alloc] init];
-  [credential_store_1 addCredential:GetTestCredential(@"1")];
-  [credential_store_1 addCredential:GetTestCredential(@"2")];
+  [credential_store_1 addOrUpdateCredential:GetTestCredential(@"1")];
+  [credential_store_1 addOrUpdateCredential:GetTestCredential(@"2")];
 
   MemoryCredentialStore* credential_store_2 =
       [[MemoryCredentialStore alloc] init];
-  [credential_store_2 addCredential:GetTestCredential(@"3")];
-  [credential_store_2 addCredential:GetTestCredential(@"4")];
+  [credential_store_2 addOrUpdateCredential:GetTestCredential(@"3")];
+  [credential_store_2 addOrUpdateCredential:GetTestCredential(@"4")];
 
   // Wrap Obj-C pointer in a struct to allow a C++ callback to write to it
   // without taking ownership.

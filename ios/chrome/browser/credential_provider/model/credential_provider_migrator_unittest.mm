@@ -122,7 +122,7 @@ TEST_F(CredentialProviderMigratorTest, Migration) {
   // Create temp store and add 1 credential.
   id<MutableCredentialStore> store = CreateStore();
   id<Credential> credential = TestPasswordCredential();
-  [store addCredential:credential];
+  [store addOrUpdateCredential:credential];
   ASSERT_TRUE(SaveStore(store));
   EXPECT_EQ(store.credentials.count, 1u);
 
@@ -152,7 +152,7 @@ TEST_F(CredentialProviderMigratorTest, PasskeyMigration) {
   // Create temp store and add 1 credential.
   id<MutableCredentialStore> store = CreateStore();
   id<Credential> credential = TestPasskeyCredential();
-  [store addCredential:credential];
+  [store addOrUpdateCredential:credential];
   ASSERT_TRUE(SaveStore(store));
   EXPECT_EQ(store.credentials.count, 1u);
 
@@ -202,7 +202,7 @@ TEST_F(CredentialProviderMigratorTest, PasskeyMigration) {
 
   // Try to only update the last used time.
   credential.lastUsedTime = kDefaultLastUsedTime + 10;
-  [store updateCredential:credential];
+  [store addOrUpdateCredential:credential];
   ASSERT_TRUE(SaveStore(store));
   EXPECT_EQ(store.credentials.count, 1u);
 
@@ -243,7 +243,7 @@ TEST_F(CredentialProviderMigratorTest, InvalidPasskeyMigration) {
   id<Credential> invalidCredential =
       TestPasskeyCredential(TestPasskeyCredentialOverrides{.rp_id = nil});
 
-  [store addCredential:invalidCredential];
+  [store addOrUpdateCredential:invalidCredential];
   ASSERT_TRUE(SaveStore(store));
   EXPECT_EQ(store.credentials.count, 1u);
 
@@ -282,7 +282,7 @@ TEST_F(CredentialProviderMigratorTest, PasskeyMigrationUpdatesHidden) {
 
   // `TestPasskeyCredential()` is created with hidden = NO.
   ArchivableCredential* credential = TestPasskeyCredential();
-  [store addCredential:credential];
+  [store addOrUpdateCredential:credential];
   ASSERT_TRUE(SaveStore(store));
   EXPECT_EQ(store.credentials.count, 1u);
 
@@ -317,7 +317,7 @@ TEST_F(CredentialProviderMigratorTest, PasskeyMigrationUpdatesHidden) {
   // Add the same credential back to the store, but this time set `hidden: YES`.
   credential.hidden = YES;
   credential.hiddenTime = kDefaultLastUsedTime;
-  [store addCredential:credential];
+  [store addOrUpdateCredential:credential];
   ASSERT_TRUE(SaveStore(store));
   EXPECT_EQ(store.credentials.count, 1u);
 
@@ -366,7 +366,7 @@ TEST_F(CredentialProviderMigratorTest, PasskeyMigrationRestoresHiddenPasskey) {
   // Add the credential to the store with `hidden: NO`.
   id<MutableCredentialStore> store = CreateStore();
   credential.hidden = NO;
-  [store addCredential:credential];
+  [store addOrUpdateCredential:credential];
   ASSERT_TRUE(SaveStore(store));
   EXPECT_EQ(store.credentials.count, 1u);
 
@@ -405,7 +405,7 @@ TEST_F(CredentialProviderMigratorTest, PasskeyMigrationRestoresHiddenPasskey) {
 TEST_F(CredentialProviderMigratorTest, PasskeyMigrationUpdatesUsername) {
   id<MutableCredentialStore> store = CreateStore();
   ArchivableCredential* credential = TestPasskeyCredential();
-  [store addCredential:credential];
+  [store addOrUpdateCredential:credential];
   ASSERT_TRUE(SaveStore(store));
   EXPECT_EQ(store.credentials.count, 1u);
 
@@ -439,7 +439,7 @@ TEST_F(CredentialProviderMigratorTest, PasskeyMigrationUpdatesUsername) {
 
   // Add the same credential with a new username.
   credential.username = @"newUsername";
-  [store addCredential:credential];
+  [store addOrUpdateCredential:credential];
   ASSERT_TRUE(SaveStore(store));
   EXPECT_EQ(store.credentials.count, 1u);
 
@@ -490,8 +490,8 @@ TEST_F(CredentialProviderMigratorTest, MigrationFiltersByGaiaID) {
                       username:@"username2"
                           note:nil
                   lastUsedTime:0];
-  [store addCredential:matchingCredential];
-  [store addCredential:mismatchingCredential];
+  [store addOrUpdateCredential:matchingCredential];
+  [store addOrUpdateCredential:mismatchingCredential];
   ASSERT_TRUE(SaveStore(store));
   EXPECT_EQ(store.credentials.count, 2u);
 
@@ -520,7 +520,7 @@ TEST_F(CredentialProviderMigratorTest, MigrationFiltersByGaiaID) {
 TEST_F(CredentialProviderMigratorTest, MigrationAllowsNilGaiaID) {
   id<MutableCredentialStore> store = CreateStore();
   id<Credential> credential = TestPasswordCredential(nil);
-  [store addCredential:credential];
+  [store addOrUpdateCredential:credential];
   ASSERT_TRUE(SaveStore(store));
   EXPECT_EQ(store.credentials.count, 1u);
 
@@ -599,11 +599,11 @@ TEST_F(CredentialProviderMigratorTest,
       TestPasswordCredential(kDefaultGaia);
 
   id<MutableCredentialStore> store = CreateStore();
-  [store addCredential:existing_passkey];
-  [store addCredential:created_passkey_1];
-  [store addCredential:invalid_passkey];
-  [store addCredential:password_credential];
-  [store addCredential:created_passkey_2];
+  [store addOrUpdateCredential:existing_passkey];
+  [store addOrUpdateCredential:created_passkey_1];
+  [store addOrUpdateCredential:invalid_passkey];
+  [store addOrUpdateCredential:password_credential];
+  [store addOrUpdateCredential:created_passkey_2];
   ASSERT_TRUE(SaveStore(store));
 
   PasswordForm expected_password =
@@ -635,8 +635,8 @@ TEST_F(CredentialProviderMigratorTest,
   });
 
   id<MutableCredentialStore> store = CreateStore();
-  [store addCredential:password_credential];
-  [store addCredential:passkey_credential];
+  [store addOrUpdateCredential:password_credential];
+  [store addOrUpdateCredential:passkey_credential];
   ASSERT_TRUE(SaveStore(store));
 
   PasswordForm expected_password =
@@ -687,8 +687,8 @@ TEST_F(CredentialProviderMigratorTest,
   });
 
   id<MutableCredentialStore> store = CreateStore();
-  [store addCredential:password_credential];
-  [store addCredential:other_account_passkey];
+  [store addOrUpdateCredential:password_credential];
+  [store addOrUpdateCredential:other_account_passkey];
   ASSERT_TRUE(SaveStore(store));
 
   PasswordForm expected_password =
@@ -724,8 +724,8 @@ TEST_F(CredentialProviderMigratorTest,
   });
 
   id<MutableCredentialStore> store = CreateStore();
-  [store addCredential:password_credential];
-  [store addCredential:passkey_credential];
+  [store addOrUpdateCredential:password_credential];
+  [store addOrUpdateCredential:passkey_credential];
   ASSERT_TRUE(SaveStore(store));
 
   PasswordForm expected_password =
@@ -772,8 +772,8 @@ TEST_F(CredentialProviderMigratorTest,
   });
 
   id<MutableCredentialStore> store = CreateStore();
-  [store addCredential:password_credential];
-  [store addCredential:passkey_credential];
+  [store addOrUpdateCredential:password_credential];
+  [store addOrUpdateCredential:passkey_credential];
   ASSERT_TRUE(SaveStore(store));
 
   PasswordForm expected_password =
@@ -813,7 +813,7 @@ TEST_F(CredentialProviderMigratorTest,
   });
 
   id<MutableCredentialStore> store = CreateStore();
-  [store addCredential:passkey_credential];
+  [store addOrUpdateCredential:passkey_credential];
   ASSERT_TRUE(SaveStore(store));
 
   CredentialProviderMigrator* migrator =
@@ -849,9 +849,9 @@ TEST_F(CredentialProviderMigratorTest,
   passkey_model.reset();
 
   id<MutableCredentialStore> store = CreateStore();
-  [store addCredential:TestPasskeyCredential({
-                           .record_identifier = @"passkey_record",
-                       })];
+  [store addOrUpdateCredential:TestPasskeyCredential({
+                                   .record_identifier = @"passkey_record",
+                               })];
   ASSERT_TRUE(SaveStore(store));
 
   base::test::TestFuture<CredentialMigrationResult> second_future;
@@ -879,7 +879,7 @@ TEST_F(CredentialProviderMigratorTest,
   });
 
   id<MutableCredentialStore> store = CreateStore();
-  [store addCredential:initial_passkey];
+  [store addOrUpdateCredential:initial_passkey];
   ASSERT_TRUE(SaveStore(store));
 
   CredentialProviderMigrator* migrator =
@@ -897,8 +897,8 @@ TEST_F(CredentialProviderMigratorTest,
       .record_identifier = @"other_account_passkey_record",
   });
   id<MutableCredentialStore> cpe_store = CreateStore();
-  [cpe_store addCredential:concurrent_password];
-  [cpe_store addCredential:other_account_passkey];
+  [cpe_store addOrUpdateCredential:concurrent_password];
+  [cpe_store addOrUpdateCredential:other_account_passkey];
   ASSERT_TRUE(SaveStore(cpe_store));
 
   PasswordForm expected_password =
@@ -981,11 +981,11 @@ TEST_F(CredentialProviderMigratorTest,
   });
 
   id<MutableCredentialStore> store = CreateStore();
-  [store addCredential:passkey_1];
-  [store addCredential:password_2];
-  [store addCredential:passkey_2];
-  [store addCredential:password_3];
-  [store addCredential:passkey_3];
+  [store addOrUpdateCredential:passkey_1];
+  [store addOrUpdateCredential:password_2];
+  [store addOrUpdateCredential:passkey_2];
+  [store addOrUpdateCredential:password_3];
+  [store addOrUpdateCredential:passkey_3];
   ASSERT_TRUE(SaveStore(store));
 
   webauthn::TestPasskeyModel passkey_model_1;
@@ -1060,7 +1060,7 @@ TEST_F(CredentialProviderMigratorTest,
   });
 
   id<MutableCredentialStore> store = CreateStore();
-  [store addCredential:passkey_1];
+  [store addOrUpdateCredential:passkey_1];
   ASSERT_TRUE(SaveStore(store));
 
   CredentialProviderMigrator* migrator =
@@ -1087,7 +1087,7 @@ TEST_F(CredentialProviderMigratorTest,
       .credential_id = TestDataFromString("credIdDeferred16"),
   });
   store = CreateStore();
-  [store addCredential:deferred_passkey];
+  [store addOrUpdateCredential:deferred_passkey];
   ASSERT_TRUE(SaveStore(store));
 
   CredentialProviderMigrator* deferred_migrator =
@@ -1150,7 +1150,7 @@ TEST_F(CredentialProviderMigratorTest,
   shadowed_credential.lastUsedTime = kDefaultLastUsedTime + 100;
 
   id<MutableCredentialStore> store = CreateStore();
-  [store addCredential:shadowed_credential];
+  [store addOrUpdateCredential:shadowed_credential];
   ASSERT_TRUE(SaveStore(store));
 
   CredentialProviderMigrator* migrator =
@@ -1234,9 +1234,9 @@ TEST_F(CredentialProviderMigratorTest,
   });
 
   id<MutableCredentialStore> store = CreateStore();
-  [store addCredential:existing_credential];
-  [store addCredential:created_newer];
-  [store addCredential:created_older];
+  [store addOrUpdateCredential:existing_credential];
+  [store addOrUpdateCredential:created_newer];
+  [store addOrUpdateCredential:created_older];
   ASSERT_TRUE(SaveStore(store));
 
   CredentialProviderMigrator* migrator =
@@ -1293,7 +1293,7 @@ TEST_F(CredentialProviderMigratorTest,
 
   credential.username = @"signal_api_username";
   id<MutableCredentialStore> store = CreateStore();
-  [store addCredential:credential];
+  [store addOrUpdateCredential:credential];
   ASSERT_TRUE(SaveStore(store));
 
   CredentialProviderMigrator* migrator =
@@ -1341,8 +1341,8 @@ TEST_F(CredentialProviderMigratorTest,
   });
 
   id<MutableCredentialStore> store = CreateStore();
-  [store addCredential:second_entry];
-  [store addCredential:first_entry];
+  [store addOrUpdateCredential:second_entry];
+  [store addOrUpdateCredential:first_entry];
   ASSERT_TRUE(SaveStore(store));
 
   CredentialProviderMigrator* migrator =
@@ -1378,7 +1378,7 @@ TEST_F(CredentialProviderMigratorTest,
   });
 
   id<MutableCredentialStore> store = CreateStore();
-  [store addCredential:passkey_credential];
+  [store addOrUpdateCredential:passkey_credential];
   ASSERT_TRUE(SaveStore(store));
 
   CredentialProviderMigrator* migrator =

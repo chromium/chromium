@@ -386,7 +386,7 @@ void CredentialProviderService::CompleteSync(
 
   [dual_credential_store_ removeAllCredentials];
   for (id<Credential> credential in credentials) {
-    [dual_credential_store_ addCredential:credential];
+    [dual_credential_store_ addOrUpdateCredential:credential];
   }
   [dual_credential_store_ saveDataWithCompletion:nil];
   SyncASIdentityStore(credentials);
@@ -444,7 +444,7 @@ void CredentialProviderService::AddCredentialsLegacy(
                        favicon:favicon_key
                           gaia:gaia];
       DCHECK(credential);
-      [store addCredential:credential];
+      [store addOrUpdateCredential:credential];
     }
   }
 
@@ -473,7 +473,7 @@ void CredentialProviderService::AddCredentialsRefactored(
                        favicon:favicon_key
                           gaia:gaia];
       DCHECK(credential);
-      [store addCredential:credential];
+      [store addOrUpdateCredential:credential];
     }
   }
 
@@ -551,7 +551,7 @@ void CredentialProviderService::AddCredentials(
                                                  gaia:gaia
                                               passkey:passkey];
     DCHECK(credential);
-    [store addCredential:credential];
+    [store addOrUpdateCredential:credential];
   }
 }
 

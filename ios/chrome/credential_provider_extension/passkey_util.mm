@@ -318,11 +318,7 @@ void SavePasskeyCredential(id<Credential> credential) {
       initWithUserDefaults:app_group::GetGroupUserDefaults()
                        key:key];
 
-  if ([store credentialWithRecordIdentifier:credential.recordIdentifier]) {
-    [store updateCredential:credential];
-  } else {
-    [store addCredential:credential];
-  }
+  [store addOrUpdateCredential:credential];
 
   [store saveDataWithCompletion:^(NSError* error) {
     if (error != nil) {

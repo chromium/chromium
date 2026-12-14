@@ -75,7 +75,7 @@
   });
 }
 
-- (void)addCredential:(id<Credential>)credential {
+- (void)addOrUpdateCredential:(id<Credential>)credential {
   DCHECK(credential.recordIdentifier)
       << "credential must have a record identifier";
   __weak __typeof(self) weakSelf = self;
@@ -84,13 +84,6 @@
     strongSelf.memoryStorage[credential.recordIdentifier] =
         base::apple::ObjCCastStrict<ArchivableCredential>(credential);
   });
-}
-
-- (void)updateCredential:(id<Credential>)credential {
-  // Only calling `addCredential:` is safe because `addCredential:` uses
-  // subscript assignment (`memoryStorage[identifier] = ...`) which completely
-  // overwrites any existing value for the key in `NSMutableDictionary`.
-  [self addCredential:credential];
 }
 
 - (void)removeCredentialWithRecordIdentifier:(NSString*)recordIdentifier {

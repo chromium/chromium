@@ -120,7 +120,7 @@ void NewPasswordMediatorTest::TearDown() {
 TEST_F(NewPasswordMediatorTest, SaveNewCredential) {
   // Manually store a credential.
   ArchivableCredential* tempCredential = TestCredential(@"abc");
-  [store_ addCredential:tempCredential];
+  [store_ addOrUpdateCredential:tempCredential];
   EXPECT_EQ(1u, store_.credentials.count);
   __block BOOL blockWaitCompleted = NO;
   [store_ saveDataWithCompletion:^(NSError* error) {
@@ -179,7 +179,7 @@ TEST_F(NewPasswordMediatorTest, SaveUpdateCredential) {
   // Create an initial credential with a known record identifier and store that
   // one to disk.
   ArchivableCredential* tempCredential = TestCredential(recordIdentifier);
-  [store_ addCredential:tempCredential];
+  [store_ addOrUpdateCredential:tempCredential];
   EXPECT_EQ(1u, store_.credentials.count);
   __block BOOL blockWaitCompleted = NO;
   [store_ saveDataWithCompletion:^(NSError* error) {

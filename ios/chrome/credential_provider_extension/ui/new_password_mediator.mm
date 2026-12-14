@@ -170,11 +170,7 @@ using base::SysUTF16ToNSString;
       initWithUserDefaults:self.userDefaults
                        key:key];
 
-  if ([store credentialWithRecordIdentifier:credential.recordIdentifier]) {
-    [store updateCredential:credential];
-  } else {
-    [store addCredential:credential];
-  }
+  [store addOrUpdateCredential:credential];
 
   [store saveDataWithCompletion:completion];
 }

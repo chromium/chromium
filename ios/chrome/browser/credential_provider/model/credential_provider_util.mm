@@ -367,12 +367,7 @@ void UpdateFaviconsStorage(FaviconLoader* favicon_loader,
       ArchivableCredential* newCredential =
           [[ArchivableCredential alloc] initWithFavicon:filename
                                              credential:credential];
-      if ([archivable_store
-              credentialWithRecordIdentifier:newCredential.recordIdentifier]) {
-        [archivable_store updateCredential:newCredential];
-      } else {
-        [archivable_store addCredential:newCredential];
-      }
+      [archivable_store addOrUpdateCredential:newCredential];
     }
 
     // Fetch the favicon and save it to the app group storage.

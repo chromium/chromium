@@ -33,9 +33,9 @@ ArchivableCredential* TestCredential(NSString* user) {
 
 NSArray<id<CredentialStore>>* TestStoreArray() {
   MemoryCredentialStore* store1 = [[MemoryCredentialStore alloc] init];
-  [store1 addCredential:TestCredential(@"store1user")];
+  [store1 addOrUpdateCredential:TestCredential(@"store1user")];
   MemoryCredentialStore* store2 = [[MemoryCredentialStore alloc] init];
-  [store2 addCredential:TestCredential(@"store2user")];
+  [store2 addOrUpdateCredential:TestCredential(@"store2user")];
   return @[ store1, store2 ];
 }
 
