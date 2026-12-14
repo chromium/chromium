@@ -118,8 +118,9 @@ bool ShouldOfferTrustedVaultOptIn(const SyncService* service) {
       // passphrase type to trusted vault is disallowed.
       return false;
     case PassphraseType::kKeystorePassphrase:
-      // Passphrase required should be extremely rare.
-      return !service->GetUserSettings()->IsPassphraseRequired();
+      // Missing keystore keys are already handled above, since encrypted types
+      // are inactive when there is a crypto error.
+      return true;
   }
 }
 

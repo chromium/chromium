@@ -173,8 +173,6 @@ TEST_F(SyncHandlerTest, HandleTrustedVaultBannerStateOfferOptIn) {
       .WillByDefault(testing::Return(syncer::DataTypeSet({syncer::PASSWORDS})));
   ON_CALL(*sync_service()->GetMockUserSettings(), GetPassphraseType())
       .WillByDefault(Return(syncer::PassphraseType::kKeystorePassphrase));
-  ON_CALL(*sync_service()->GetMockUserSettings(), IsPassphraseRequired())
-      .WillByDefault(Return(false));
   ASSERT_TRUE(syncer::ShouldOfferTrustedVaultOptIn(
       static_cast<syncer::SyncService*>(sync_service())));
 
