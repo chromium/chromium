@@ -180,14 +180,14 @@ void RfhToIoThreadClientMap::Erase(RenderFrameHost* rfh) {
   content::FrameTreeNodeId frame_tree_node_id = rfh->GetFrameTreeNodeId();
   auto rfh_token = rfh->GetGlobalFrameToken();
   base::AutoLock lock(map_lock_);
-  HostsAndWeakGlobalRefPair& current_entry =
-      frame_tree_node_to_weak_global_ref_[frame_tree_node_id];
-  size_t num_erased = current_entry.first.erase(rfh);
-  DCHECK_EQ(num_erased, 1u);
-  // Only remove this entry from the FrameTreeNodeId map if there are no more
-  // live RenderFrameHosts.
-  if (current_entry.first.empty()) {
-    frame_tree_node_to_weak_global_ref_.erase(frame_tree_node_id);
+  if (auto it = frame_tree_node_to_weak_global_ref_.find(frame_tree_node_id);
+      it != frame_tree_node_to_weak_global_ref_.end()) {
+    it->second.first.erase(rfh);
+    // Only remove this entry from the `FrameTreeNodeId` map if there are no
+    // more live `RenderFrameHost`s.
+    if (it->second.first.empty()) {
+      frame_tree_node_to_weak_global_ref_.erase(it);
+    }
   }
 
   // Always safe to remove the entry from the HostIdPair map, since entries are
@@ -336,9 +336,15 @@ ClientMapEntryUpdater::ClientMapEntryUpdater(
   DCHECK(web_contents);
   DCHECK(jdelegate);
 
-  if (web_contents->GetPrimaryMainFrame()) {
-    RenderFrameCreated(web_contents->GetPrimaryMainFrame());
-  }
+  // Register the primary main frame (even if not yet live) and any live
+  // subframes created before `Associate()` (e.g. inside a pending popup).
+  web_contents->ForEachRenderFrameHost(
+      [this, web_contents](RenderFrameHost* rfh) {
+        if (rfh == web_contents->GetPrimaryMainFrame() ||
+            rfh->IsRenderFrameLive()) {
+          RfhToIoThreadClientMap::GetInstance()->Set(rfh, jdelegate_);
+        }
+      });
 
   WebContentsToIoThreadClientMap::GetInstance()->Set(
       GetWebContentsKey(*web_contents), jdelegate_);
@@ -354,6 +360,15 @@ void ClientMapEntryUpdater::RenderFrameDeleted(RenderFrameHost* rfh) {
 
 void ClientMapEntryUpdater::RenderFrameHostChanged(RenderFrameHost* old_rfh,
                                                    RenderFrameHost* new_rfh) {
+  // A speculative `RenderFrameHost` created before `Associate()` is not visited
+  // by `ForEachRenderFrameHost()`, so register it when it commits. Prerendered
+  // hosts are already mapped under their prerender `FrameTreeNodeId` and still
+  // flow through the swap logic below.
+  if (old_rfh && new_rfh->IsRenderFrameLive() &&
+      !RfhToIoThreadClientMap::GetInstance()->Get(
+          new_rfh->GetGlobalFrameToken())) {
+    RfhToIoThreadClientMap::GetInstance()->Set(new_rfh, jdelegate_);
+  }
   RfhToIoThreadClientMap::GetInstance()->RenderFrameHostChanged(old_rfh,
                                                                 new_rfh);
 }
