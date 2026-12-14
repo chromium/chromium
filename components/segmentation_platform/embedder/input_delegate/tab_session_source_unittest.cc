@@ -146,9 +146,9 @@ TEST_F(TabSessionSourceTest, Bucketize) {
 }
 
 TEST_F(TabSessionSourceTest, ProcessLocal) {
-  const sync_sessions::SyncedSession* local_session = nullptr;
-  ASSERT_TRUE(session_sync_service_.GetOpenTabsUIDelegate()->GetLocalSession(
-      &local_session));
+  const sync_sessions::SyncedSession* local_session =
+      session_sync_service_.GetOpenTabsUIDelegate()->GetLocalSession();
+  ASSERT_NE(local_session, nullptr);
   auto& picked_tab =
       local_session->windows.begin()->second->wrapped_window.tabs[0];
   const base::TimeDelta kNavTime1 = base::Seconds(40);
@@ -212,9 +212,8 @@ TEST_F(TabSessionSourceTest, ProcessForeign) {
 // Verifies that in-session ranking for a local tab counts newer tabs in the
 // local session via `GetLocalSession()`.
 TEST_F(TabSessionSourceTest, ProcessLocalTabRanksMultipleLocalTabs) {
-  const sync_sessions::SyncedSession* local_session = nullptr;
-  ASSERT_TRUE(session_sync_service_.GetOpenTabsUIDelegate()->GetLocalSession(
-      &local_session));
+  const sync_sessions::SyncedSession* local_session =
+      session_sync_service_.GetOpenTabsUIDelegate()->GetLocalSession();
   ASSERT_NE(local_session, nullptr);
   ASSERT_EQ(local_session->windows.size(), 1u);
   const SessionID older_tab_id =

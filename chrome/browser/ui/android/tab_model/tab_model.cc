@@ -113,8 +113,9 @@ void TabModel::RecordActualSyncedTabsHistogram() {
   // This null check will early exit if the user has a null sync session,
   // which includes but is not limited to: no synced tabs or an opt out of
   // syncing tabs even if sync is enabled.
-  const sync_sessions::SyncedSession* local_session = nullptr;
-  if (!open_tabs_delegate->GetLocalSession(&local_session)) {
+  const sync_sessions::SyncedSession* local_session =
+      open_tabs_delegate->GetLocalSession();
+  if (!local_session) {
     return;
   }
 

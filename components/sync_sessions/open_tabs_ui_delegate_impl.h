@@ -49,7 +49,7 @@ class OpenTabsUIDelegateImpl : public OpenTabsUIDelegate {
   std::vector<const sessions::SessionTab*> GetForeignSessionTabs(
       const std::string& tag) override;
   void DeleteForeignSession(const std::string& tag) override;
-  bool GetLocalSession(const SyncedSession** local_session) override;
+  const SyncedSession* GetLocalSession() override;
 
  private:
   const raw_ptr<SyncSessionsClient> sessions_client_;

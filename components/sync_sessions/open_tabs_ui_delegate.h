@@ -82,9 +82,9 @@ class OpenTabsUIDelegate {
   virtual std::vector<const sessions::SessionTab*> GetForeignSessionTabs(
       const std::string& tag) = 0;
 
-  // Sets |*local| to point to the sessions sync representation of the
-  // local machine.
-  virtual bool GetLocalSession(const SyncedSession** local) = 0;
+  // Returns the sessions sync representation of the local machine, or nullptr
+  // if not available. Caller does NOT own the returned SyncedSession.
+  virtual const SyncedSession* GetLocalSession() = 0;
 
  protected:
   virtual ~OpenTabsUIDelegate();

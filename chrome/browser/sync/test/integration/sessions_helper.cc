@@ -149,7 +149,8 @@ bool GetLocalSession(int profile_index,
   if (!delegate) {
     return false;
   }
-  return delegate->GetLocalSession(session);
+  *session = delegate->GetLocalSession();
+  return *session != nullptr;
 }
 
 bool OpenTab(int profile_index, const GURL& url) {

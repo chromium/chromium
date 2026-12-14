@@ -102,9 +102,8 @@ FakeOpenTabsUIDelegate::GetForeignSessionTabs(const std::string& tag) {
   return tabs;
 }
 
-bool FakeOpenTabsUIDelegate::GetLocalSession(const SyncedSession** local) {
-  *local = local_session_.get();
-  return *local != nullptr;
+const SyncedSession* FakeOpenTabsUIDelegate::GetLocalSession() {
+  return local_session_.get();
 }
 
 SyncedSession* FakeOpenTabsUIDelegate::SetLocalSession(

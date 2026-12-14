@@ -54,7 +54,7 @@ class MockOpenTabsUIDelegate : public OpenTabsUIDelegate {
               GetForeignSessionTabs,
               (const std::string& tag),
               (override));
-  MOCK_METHOD(bool, GetLocalSession, (const SyncedSession** local), (override));
+  MOCK_METHOD(const SyncedSession*, GetLocalSession, (), (override));
 };
 
 }  // namespace sync_sessions

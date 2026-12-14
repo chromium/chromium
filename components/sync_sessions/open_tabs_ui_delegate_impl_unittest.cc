@@ -438,8 +438,7 @@ TEST_F(OpenTabsUIDelegateImplTest,
   EXPECT_THAT(delegate_.GetForeignSessionTabs(""), IsEmpty());
 
   // `GetLocalSession()` remains unaffected.
-  const SyncedSession* local_session = nullptr;
-  EXPECT_TRUE(delegate_.GetLocalSession(&local_session));
+  const SyncedSession* local_session = delegate_.GetLocalSession();
   ASSERT_NE(local_session, nullptr);
   EXPECT_EQ(local_session->GetSessionTag(), kLocalTag);
 

@@ -25,9 +25,9 @@ namespace {
 std::vector<const sessions::SessionWindow*> GetSessionWindows(
     sync_sessions::OpenTabsUIDelegate& open_tab_delegate,
     const std::string& session_tag) {
-  const sync_sessions::SyncedSession* local_session = nullptr;
-  if (open_tab_delegate.GetLocalSession(&local_session) && local_session &&
-      local_session->GetSessionTag() == session_tag) {
+  const sync_sessions::SyncedSession* local_session =
+      open_tab_delegate.GetLocalSession();
+  if (local_session && local_session->GetSessionTag() == session_tag) {
     std::vector<const sessions::SessionWindow*> windows;
     windows.reserve(local_session->windows.size());
     for (const auto& [window_id, window] : local_session->windows) {

@@ -132,10 +132,8 @@ void OpenTabsUIDelegateImpl::DeleteForeignSession(const std::string& tag) {
   delete_foreign_session_cb_.Run(tag);
 }
 
-bool OpenTabsUIDelegateImpl::GetLocalSession(
-    const SyncedSession** local_session) {
-  *local_session = session_tracker_->LookupLocalSession();
-  return *local_session != nullptr;
+const SyncedSession* OpenTabsUIDelegateImpl::GetLocalSession() {
+  return session_tracker_->LookupLocalSession();
 }
 
 }  // namespace sync_sessions

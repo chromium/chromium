@@ -1891,9 +1891,7 @@ TEST_F(SessionSyncBridgeTest, ShouldIgnoreLocalSessionDeletionFromUI) {
 
   bridge()->GetOpenTabsUIDelegate()->DeleteForeignSession(kLocalCacheGuid);
 
-  const SyncedSession* session = nullptr;
-  EXPECT_TRUE(bridge()->GetOpenTabsUIDelegate()->GetLocalSession(&session));
-  EXPECT_THAT(session, NotNull());
+  EXPECT_THAT(bridge()->GetOpenTabsUIDelegate()->GetLocalSession(), NotNull());
   EXPECT_THAT(
       GetDataForCommit(SessionStore::GetHeaderStorageKey(kLocalCacheGuid)),
       NotNull());

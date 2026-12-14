@@ -640,8 +640,8 @@ IN_PROC_BROWSER_TEST_F(ExtensionSessionsTest, RestoreLocalSessionTagRejected) {
       service->GetOpenTabsUIDelegate();
   ASSERT_TRUE(open_tabs);
 
-  const sync_sessions::SyncedSession* local_session = nullptr;
-  ASSERT_TRUE(open_tabs->GetLocalSession(&local_session));
+  const sync_sessions::SyncedSession* local_session =
+      open_tabs->GetLocalSession();
   ASSERT_TRUE(local_session);
   ASSERT_EQ(local_session->GetSessionTag(), kTestCacheGuid);
   ASSERT_FALSE(local_session->windows.empty());
@@ -671,8 +671,7 @@ IN_PROC_BROWSER_TEST_F(ExtensionSessionsTest, RestoreLocalSessionTagRejected) {
   ASSERT_TRUE(empty_normal_browser);
 
   // Confirm the closed local window is still tracked in the local session.
-  local_session = nullptr;
-  ASSERT_TRUE(open_tabs->GetLocalSession(&local_session));
+  local_session = open_tabs->GetLocalSession();
   ASSERT_TRUE(local_session);
   ASSERT_TRUE(local_session->windows.contains(
       SessionID::FromSerializedValue(local_window_id)));

@@ -38,7 +38,7 @@ class FakeOpenTabsUIDelegate : public OpenTabsUIDelegate {
   std::vector<const sessions::SessionTab*> GetForeignSessionTabs(
       const std::string& tag) override;
 
-  bool GetLocalSession(const SyncedSession** local) override;
+  const SyncedSession* GetLocalSession() override;
 
   SyncedSession* local_session() { return local_session_.get(); }
 
