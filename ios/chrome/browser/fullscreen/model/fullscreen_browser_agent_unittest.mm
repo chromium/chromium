@@ -905,6 +905,22 @@ TEST_F(FullscreenBrowserAgentTest, ForceFullscreenSingleFeature) {
   histogram_tester.ExpectBucketCount(
       kExitFullscreenModeTransitionTriggerHistogram,
       FullscreenModeTransitionTrigger::kForcedByFindInPage, 1);
+
+  agent->ForceFullscreen(PassKey(), /*enable=*/true,
+                         ForceFullscreenFeature::kKeyboard);
+  EXPECT_TRUE(agent->IsForceFullscreen());
+  EXPECT_EQ(FullscreenState::kUICollapsed, agent->State());
+  histogram_tester.ExpectBucketCount(
+      kEnterFullscreenModeTransitionTriggerHistogram,
+      FullscreenModeTransitionTrigger::kForcedByKeyboard, 1);
+
+  agent->ForceFullscreen(PassKey(), /*enable=*/false,
+                         ForceFullscreenFeature::kKeyboard);
+  EXPECT_FALSE(agent->IsForceFullscreen());
+  EXPECT_EQ(FullscreenState::kUIExpanded, agent->State());
+  histogram_tester.ExpectBucketCount(
+      kExitFullscreenModeTransitionTriggerHistogram,
+      FullscreenModeTransitionTrigger::kForcedByKeyboard, 1);
 }
 
 // Test forcing fullscreen mode with multiple features.

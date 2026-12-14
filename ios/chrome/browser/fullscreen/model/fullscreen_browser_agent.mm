@@ -147,7 +147,7 @@ FullscreenModeTransitionTrigger TriggerForForcedFeature(
     case ForceFullscreenFeature::kAssistant:
       return FullscreenModeTransitionTrigger::kForcedByAssistant;
     case ForceFullscreenFeature::kKeyboard:
-      return FullscreenModeTransitionTrigger::kForcedByCode;
+      return FullscreenModeTransitionTrigger::kForcedByKeyboard;
   }
 }
 

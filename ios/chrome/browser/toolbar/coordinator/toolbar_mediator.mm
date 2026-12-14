@@ -339,13 +339,13 @@
           forceFullscreen:targetIndicatorActive
                   feature:ForceFullscreenFeature::kKeyboard];
     } else if (_fullscreenController) {
-      FullscreenModeTransitionTrigger trigger =
-          FullscreenModeTransitionTrigger::kForcedByCode;
       if (targetIndicatorActive) {
         _fullscreenController->EnterForceFullscreenMode(
-            /* insets_update_enabled= */ false, trigger);
+            /*insets_update_enabled=*/false,
+            FullscreenModeTransitionTrigger::kForcedByKeyboard);
       } else {
-        _fullscreenController->ExitForceFullscreenMode(trigger);
+        _fullscreenController->ExitForceFullscreenMode(
+            FullscreenModeTransitionTrigger::kForcedByKeyboard);
       }
     }
   }
