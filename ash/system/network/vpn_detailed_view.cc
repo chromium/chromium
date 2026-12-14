@@ -398,9 +398,9 @@ void VpnDetailedView::OnGetNetworkStateList(NetworkStateList networks) {
   }
 
   // Clear the list.
-  scroll_content()->RemoveAllChildViews();
   provider_view_map_.clear();
   network_view_guid_map_.clear();
+  scroll_content()->RemoveAllChildViews();
   list_empty_ = true;
 
   // Show all VPN providers and all networks that are currently disconnected.

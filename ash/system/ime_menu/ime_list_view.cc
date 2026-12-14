@@ -238,8 +238,6 @@ void ImeListView::Update(const std::string& current_ime_id,
                          bool show_keyboard_toggle,
                          SingleImeBehavior single_ime_behavior) {
   ResetImeListView();
-  ime_map_.clear();
-  property_map_.clear();
   CreateScrollableList();
 
   // Setup the container for the IME list views.
@@ -267,6 +265,8 @@ void ImeListView::Update(const std::string& current_ime_id,
 
 void ImeListView::ResetImeListView() {
   // Children are removed from the view hierarchy and deleted in Reset().
+  ime_map_.clear();
+  property_map_.clear();
   Reset();
   keyboard_status_row_ = nullptr;
   current_ime_view_ = nullptr;
@@ -343,8 +343,8 @@ void ImeListView::KeyboardStatusTogglePressed() {
 
 void ImeListView::HandleViewClicked(views::View* view) {
   ImeControllerImpl* ime_controller = Shell::Get()->ime_controller();
-  std::map<raw_ptr<views::View, DanglingUntriaged>, std::string>::const_iterator
-      ime = ime_map_.find(view);
+  std::map<raw_ptr<views::View>, std::string>::const_iterator ime =
+      ime_map_.find(view);
   if (ime != ime_map_.end()) {
     base::RecordAction(base::UserMetricsAction("StatusArea_IME_SwitchMode"));
     std::string ime_id = ime->second;
@@ -353,8 +353,8 @@ void ImeListView::HandleViewClicked(views::View* view) {
     UMA_HISTOGRAM_ENUMERATION("InputMethod.ImeSwitch", ImeSwitchType::kTray);
 
   } else {
-    std::map<raw_ptr<views::View, DanglingUntriaged>,
-             std::string>::const_iterator property = property_map_.find(view);
+    std::map<raw_ptr<views::View>, std::string>::const_iterator property =
+        property_map_.find(view);
     if (property == property_map_.end()) {
       return;
     }

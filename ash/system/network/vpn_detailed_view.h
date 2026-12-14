@@ -99,12 +99,10 @@ class ASH_EXPORT VpnDetailedView : public NetworkStateListDetailedView,
   void AddProvidersAndNetworks(const NetworkStateList& networks);
 
   // A mapping from each VPN provider's list entry to the provider.
-  std::map<raw_ptr<const views::View, DanglingUntriaged>, VpnProviderPtr>
-      provider_view_map_;
+  std::map<raw_ptr<const views::View>, VpnProviderPtr> provider_view_map_;
 
   // A mapping from each network's list entry to the network's guid.
-  std::map<raw_ptr<const views::View, DanglingUntriaged>, std::string>
-      network_view_guid_map_;
+  std::map<raw_ptr<const views::View>, std::string> network_view_guid_map_;
 
   // Whether the list is currently empty (i.e., the next entry added will become
   // the topmost entry).
