@@ -9959,16 +9959,8 @@ class LensOverlayControllerReinvocationBrowserTest
   }
 };
 
-// TODO(crbug.com/510100103): Re-enable after fixing flakiness.
-#if BUILDFLAG(IS_LINUX)
-#define MAYBE_NotifiesSidePanelOfOverlayVisibilityChanges \
-  DISABLED_NotifiesSidePanelOfOverlayVisibilityChanges
-#else
-#define MAYBE_NotifiesSidePanelOfOverlayVisibilityChanges \
-  NotifiesSidePanelOfOverlayVisibilityChanges
-#endif
 IN_PROC_BROWSER_TEST_F(LensOverlayControllerReinvocationBrowserTest,
-                       MAYBE_NotifiesSidePanelOfOverlayVisibilityChanges) {
+                       NotifiesSidePanelOfOverlayVisibilityChanges) {
   WaitForPaint();
   auto* controller = GetLensOverlayController();
   ASSERT_EQ(controller->state(), State::kOff);
@@ -9987,6 +9979,11 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerReinvocationBrowserTest,
       static_cast<lens::TestLensOverlaySidePanelCoordinator*>(
           GetLensOverlaySidePanelCoordinator());
   ASSERT_TRUE(test_side_panel_coordinator);
+
+  // Binding the side panel WebUI pushes a one-time snapshot of the overlay
+  // visibility, so wait for it before verifying visibility transitions.
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return test_side_panel_coordinator->IsSidePanelBound(); }));
 
   // Verify overlay showing is sent on initial showing.
   ASSERT_TRUE(base::test::RunUntil([&]() {

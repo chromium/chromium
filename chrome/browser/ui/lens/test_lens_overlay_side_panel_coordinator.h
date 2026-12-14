@@ -20,6 +20,8 @@ class TestLensOverlaySidePanelCoordinator
       LensSearchController* lens_search_controller);
   ~TestLensOverlaySidePanelCoordinator() override;
 
+  using LensOverlaySidePanelCoordinator::IsSidePanelBound;
+
   void SetSidePanelIsLoadingResults(bool is_loading) override;
 
   void SendClientMessageToAim(
