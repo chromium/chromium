@@ -428,6 +428,8 @@ if (!is_android) {
       "webrtc_browsertest_common.h",
       "webrtc_browsertest_perf.cc",
       "webrtc_browsertest_perf.h",
+      "webrtc_getdisplaymedia_browsertest_base.cc",
+      "webrtc_getdisplaymedia_browsertest_base.h",
     ]
     deps = [
       "//chrome/browser/ui:browser_tabstrip",
@@ -496,6 +498,11 @@ if (!is_android) {
       "//testing/perf",
       "//third_party/zlib/google:compression_utils",
     ]
+
+    if (!is_mac) {
+      # This is in the interactive_ui_tests target on Mac.
+      sources += [ "webrtc_getdisplaymedia_picker_browsertest.cc" ]
+    }
 
     if (is_chromeos) {
       sources += [
@@ -726,6 +733,14 @@ if (!is_android && !is_chromeos_device) {
       "//ui/gl",
       "//ui/views",
     ]
+
+    if (is_mac) {
+      # This is in the browser_tests target on other platforms. On Mac its
+      # screen capture tests often fail when run in parallel with other tests
+      # (crbug.com/590645673), and this suite runs one test at a time.
+      sources += [ "webrtc_getdisplaymedia_picker_browsertest.cc" ]
+      deps += [ "//build/config/chromebox_for_meetings:buildflags" ]
+    }
 
     if (use_ozone) {
       deps += [ "//ui/ozone" ]

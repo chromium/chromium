@@ -25,13 +25,13 @@
 #include "base/threading/thread_restrictions.h"
 #include "base/values.h"
 #include "build/build_config.h"
-#include "build/config/chromebox_for_meetings/buildflags.h"  // PLATFORM_CFM
 #include "chrome/browser/apps/platform_apps/app_browsertest_util.h"
 #include "chrome/browser/extensions/api/tab_capture/tab_capture_registry.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
 #include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
 #include "chrome/browser/media/webrtc/tab_capture_access_handler.h"
 #include "chrome/browser/media/webrtc/webrtc_browsertest_base.h"
+#include "chrome/browser/media/webrtc/webrtc_getdisplaymedia_browsertest_base.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -53,7 +53,6 @@
 #include "components/policy/policy_constants.h"
 #include "components/prefs/pref_service.h"
 #include "components/url_formatter/elide_url.h"
-#include "content/public/browser/audio_service.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/desktop_media_id.h"
 #include "content/public/browser/host_zoom_map.h"
@@ -69,7 +68,6 @@
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/mock_captured_surface_controller.h"
 #include "media/audio/audio_features.h"
-#include "media/audio/audio_system.h"
 #include "media/base/media_switches.h"
 #include "media/mojo/mojom/display_media_information.mojom.h"
 #include "net/base/filename_util.h"
@@ -82,15 +80,6 @@
 #include "ui/gl/gl_switches.h"
 #include "url/gurl.h"
 #include "url/origin.h"
-
-#if BUILDFLAG(IS_MAC)
-#include "base/mac/mac_util.h"
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/policy/dlp/dlp_content_restriction_set.h"
-#include "chrome/browser/ash/policy/dlp/test/dlp_content_manager_test_helper.h"
-#endif
 
 namespace {
 
@@ -115,7 +104,6 @@ using CapturedSurfaceControllerFactoryCallback =
         GlobalRenderFrameHostId,
         WebContentsMediaCaptureId)>;
 
-static const char kMainHtmlPage[] = "/webrtc/webrtc_getdisplaymedia_test.html";
 static const char kMainHtmlFileName[] = "webrtc_getdisplaymedia_test.html";
 static const char kSameOriginRenamedTitle[] = "Renamed Same Origin Tab";
 static const char kMainHtmlTitle[] = "WebRTC Automated Test";
@@ -129,32 +117,6 @@ constexpr TabSharingInfoBarButton kCscIndicator =
 
 enum class DisplaySurfaceType { kTab, kWindow, kScreen };
 
-enum class GetDisplayMediaVariant : int {
-  kStandard = 0,
-  kPreferCurrentTab = 1
-};
-
-struct TestConfigForPicker {
-  TestConfigForPicker(bool should_prefer_current_tab,
-                      bool accept_this_tab_capture)
-      : should_prefer_current_tab(should_prefer_current_tab),
-        accept_this_tab_capture(accept_this_tab_capture) {}
-
-  explicit TestConfigForPicker(std::tuple<bool, bool> input_tuple)
-      : TestConfigForPicker(std::get<0>(input_tuple),
-                            std::get<1>(input_tuple)) {}
-
-  // If true, specify {preferCurrentTab: true}.
-  // Otherwise, either don't specify it, or set it to false.
-  bool should_prefer_current_tab;
-
-  // |accept_this_tab_capture| is only applicable if
-  // |should_prefer_current_tab| is set to true. Then, setting
-  // |accept_this_tab_capture| to true accepts the current tab, and
-  // |accept_this_tab_capture| set to false implies dismissing the media picker.
-  bool accept_this_tab_capture;
-};
-
 struct TestConfigForFakeUI {
   bool should_prefer_current_tab;
   const char* display_surface;
@@ -163,19 +125,6 @@ struct TestConfigForFakeUI {
 struct TestConfigForMediaResolution {
   int constraint_width;
   int constraint_height;
-};
-
-struct TestConfigForRestrictOwnAudio {
-  TestConfigForRestrictOwnAudio(bool restrict_own_audio,
-                                bool suppress_local_audio_playback)
-      : restrict_own_audio(restrict_own_audio),
-        suppress_local_audio_playback(suppress_local_audio_playback) {}
-
-  explicit TestConfigForRestrictOwnAudio(std::tuple<bool, bool> input_tuple)
-      : TestConfigForRestrictOwnAudio(std::get<0>(input_tuple),
-                                      std::get<1>(input_tuple)) {}
-  bool restrict_own_audio;
-  bool suppress_local_audio_playback;
 };
 
 constexpr char kAppWindowTitle[] = "AppWindow Display Capture Test";
@@ -194,29 +143,6 @@ std::string DisplaySurfaceTypeAsString(
       return "screen";
   }
   NOTREACHED();
-}
-
-void RunGetDisplayMedia(content::WebContents* tab,
-                        const std::string& constraints,
-                        bool expect_success,
-                        const std::string& expected_error = "",
-                        bool with_user_gesture = true) {
-  DCHECK(!expect_success || expected_error.empty());
-
-  const content::ToRenderFrameHost& adapter = tab->GetPrimaryMainFrame();
-  const std::string script = base::StringPrintf(
-      "runGetDisplayMedia(%s, \"top-level-document\", \"%s\");",
-      constraints.c_str(), expected_error.c_str());
-  std::string result =
-      content::EvalJs(adapter, script,
-                      with_user_gesture
-                          ? content::EXECUTE_SCRIPT_DEFAULT_OPTIONS
-                          : content::EXECUTE_SCRIPT_NO_USER_GESTURE)
-          .ExtractString();
-
-  EXPECT_EQ(result, expect_success           ? "capture-success"
-                    : expected_error.empty() ? "capture-failure"
-                                             : "expected-error");
 }
 
 void RunGetUserMedia(content::WebContents* tab,
@@ -432,216 +358,6 @@ void SetZoomFactor(WebContents* wc, double zoom_factor) {
 }
 
 }  // namespace
-
-// Base class for top level tests for getDisplayMedia().
-class WebRtcScreenCaptureBrowserTest : public WebRtcTestBase {
- public:
-  ~WebRtcScreenCaptureBrowserTest() override = default;
-
-  void SetUpInProcessBrowserTestFixture() override {
-    DetectErrorsInJavaScript();
-  }
-
-  virtual bool PreferCurrentTab() const = 0;
-
-  std::string GetConstraints(bool video,
-                             bool audio,
-                             bool prefer_current_tab) const {
-    return base::StringPrintf("{video: %s, audio: %s, preferCurrentTab: %s}",
-                              base::ToString(video), base::ToString(audio),
-                              base::ToString(prefer_current_tab));
-  }
-
-  std::string GetConstraints(bool video,
-                             bool audio,
-                             GetDisplayMediaVariant variant) const {
-    return GetConstraints(video, audio,
-                          variant == GetDisplayMediaVariant::kPreferCurrentTab);
-  }
-
-  std::string GetConstraints(bool video, bool audio) const {
-    return GetConstraints(video, audio, PreferCurrentTab());
-  }
-};
-
-// Top level test for getDisplayMedia().
-// Pops picker UI and shares by default.
-class WebRtcScreenCaptureBrowserTestWithPicker
-    : public WebRtcScreenCaptureBrowserTest,
-      public testing::WithParamInterface<std::tuple<bool, bool>> {
- public:
-  WebRtcScreenCaptureBrowserTestWithPicker() : test_config_(GetParam()) {
-#if BUILDFLAG(IS_MAC)
-    feature_list_.InitAndEnableFeature(media::kUseSCContentSharingPicker);
-#endif
-  }
-
-  void SetUpOnMainThread() override {
-    WebRtcScreenCaptureBrowserTest::SetUpOnMainThread();
-#if BUILDFLAG(PLATFORM_CFM)
-    if (test_config_.should_prefer_current_tab &&
-        !test_config_.accept_this_tab_capture) {
-      GTEST_SKIP() << "Skipping test: CFMs always automatically accept "
-                      "current-tab captures.";
-    }
-#endif
-
-#if BUILDFLAG(IS_WIN)
-    if (!test_config_.should_prefer_current_tab) {
-      // Win bots don't usually have GPU adapter, therefore DXGI capturers
-      // aren't available. WGC capturers aren't available on older platforms.
-      // Therefore we can't capture screens.
-      GTEST_SKIP() << "Skipping desktop capture tests";
-    }
-#elif BUILDFLAG(IS_MAC)
-    if (!test_config_.should_prefer_current_tab &&
-        base::mac::MacOSVersion() < 26'04'00) {
-      // Automated desktop capture without system-level TCC permissions uses
-      // the fake native picker, which is only enabled on macOS 26.4+.
-      GTEST_SKIP() << "Skipping desktop capture tests on macOS < 26.4";
-    }
-#endif
-  }
-
-  void SetUpCommandLine(base::CommandLine* command_line) override {
-    command_line->AppendSwitch(
-        switches::kEnableExperimentalWebPlatformFeatures);
-    if (test_config_.should_prefer_current_tab) {
-      command_line->AppendSwitch(test_config_.accept_this_tab_capture
-                                     ? switches::kThisTabCaptureAutoAccept
-                                     : switches::kThisTabCaptureAutoReject);
-    } else {
-      command_line->AppendSwitch(switches::kAutoSelectScreenCaptureSource);
-#if BUILDFLAG(IS_MAC)
-      command_line->AppendSwitch(switches::kUseFakeNativeScreenCapturePicker);
-#endif
-    }
-  }
-
-  bool PreferCurrentTab() const override {
-    return test_config_.should_prefer_current_tab;
-  }
-
-  const TestConfigForPicker test_config_;
-
-#if BUILDFLAG(IS_MAC)
- private:
-  base::test::ScopedFeatureList feature_list_;
-#endif
-};
-
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    WebRtcScreenCaptureBrowserTestWithPicker,
-    Combine(
-        /*should_prefer_current_tab=*/Bool(),
-        /*accept_this_tab_capture=*/Bool()),
-    [](const testing::TestParamInfo<
-        WebRtcScreenCaptureBrowserTestWithPicker::ParamType>& info) {
-      return base::JoinString(
-          {std::get<0>(info.param) ? "PreferCurrentTab" : "Standard",
-           std::get<1>(info.param) ? "Accept" : "Reject"},
-          "_");
-    });
-
-// TODO(crbug.com/40744542): Real desktop capture is flaky on below platforms.
-// TODO(crbug.com/41493366): enable this flaky test.
-// TODO(crbug.com/461258716): enable this flaky test.
-// TODO(crbug.com/590645673): Re-enable on Mac once RunLoop timeout in
-// ScreenCaptureVideo/All.Standard_Reject and Standard_Accept flakes are fixed.
-#if (BUILDFLAG(IS_LINUX) && defined(MEMORY_SANITIZER)) || BUILDFLAG(IS_MAC)
-#define MAYBE_ScreenCaptureVideo DISABLED_ScreenCaptureVideo
-#else
-#define MAYBE_ScreenCaptureVideo ScreenCaptureVideo
-#endif
-IN_PROC_BROWSER_TEST_P(WebRtcScreenCaptureBrowserTestWithPicker,
-                       MAYBE_ScreenCaptureVideo) {
-  if (!test_config_.should_prefer_current_tab &&
-      !test_config_.accept_this_tab_capture) {
-    GTEST_SKIP();
-  }
-
-  ASSERT_TRUE(embedded_test_server()->Start());
-
-  content::WebContents* tab = OpenTestPageInNewTab(kMainHtmlPage);
-  RunGetDisplayMedia(tab,
-                     GetConstraints(
-                         /*video=*/true, /*audio=*/false),
-                     /*expect_success=*/test_config_.accept_this_tab_capture);
-}
-
-#if BUILDFLAG(IS_CHROMEOS)
-IN_PROC_BROWSER_TEST_P(WebRtcScreenCaptureBrowserTestWithPicker,
-                       ScreenCaptureVideoWithDlp) {
-  if (!test_config_.should_prefer_current_tab &&
-      !test_config_.accept_this_tab_capture) {
-    GTEST_SKIP();
-  }
-
-  ASSERT_TRUE(embedded_test_server()->Start());
-
-  policy::DlpContentManagerTestHelper helper;
-  content::WebContents* tab = OpenTestPageInNewTab(kMainHtmlPage);
-  RunGetDisplayMedia(tab,
-                     GetConstraints(
-                         /*video=*/true, /*audio=*/false),
-                     /*expect_success=*/test_config_.accept_this_tab_capture);
-
-  if (!test_config_.accept_this_tab_capture) {
-    // This test is not relevant for this parameterized test case because it
-    // does not capture the tab/display surface.
-    return;
-  }
-
-  EXPECT_EQ(content::EvalJs(tab->GetPrimaryMainFrame(), "waitVideoUnmuted();"),
-            "unmuted");
-
-  const policy::DlpContentRestrictionSet kScreenShareRestricted(
-      policy::DlpContentRestriction::kScreenShare,
-      policy::DlpRulesManager::Level::kBlock);
-
-  helper.ChangeConfidentiality(tab, kScreenShareRestricted);
-  content::WaitForLoadStop(tab);
-
-  EXPECT_EQ(content::EvalJs(tab->GetPrimaryMainFrame(), "waitVideoMuted();"),
-            "muted");
-
-  const policy::DlpContentRestrictionSet kEmptyRestrictionSet;
-  helper.ChangeConfidentiality(tab, kEmptyRestrictionSet);
-
-  EXPECT_EQ(content::EvalJs(tab->GetPrimaryMainFrame(), "waitVideoUnmuted();"),
-            "unmuted");
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-// TODO(crbug.com/40744542): Real desktop capture is flaky on below platforms.
-// TODO(crbug.com/41493366): enable this flaky test.
-// TODO(crbug.com/461258716): enable this flaky test.
-// On linux debug bots, it's flaky as well.
-#if BUILDFLAG(IS_LINUX) && !defined(NDEBUG)
-#define MAYBE_ScreenCaptureVideoAndAudio DISABLED_ScreenCaptureVideoAndAudio
-// On linux asan and msan bots, it's flaky as well.
-#elif BUILDFLAG(IS_LINUX) && \
-    (defined(ADDRESS_SANITIZER) || defined(MEMORY_SANITIZER))
-#define MAYBE_ScreenCaptureVideoAndAudio DISABLED_ScreenCaptureVideoAndAudio
-#else
-#define MAYBE_ScreenCaptureVideoAndAudio ScreenCaptureVideoAndAudio
-#endif
-IN_PROC_BROWSER_TEST_P(WebRtcScreenCaptureBrowserTestWithPicker,
-                       MAYBE_ScreenCaptureVideoAndAudio) {
-  if (!test_config_.should_prefer_current_tab &&
-      !test_config_.accept_this_tab_capture) {
-    GTEST_SKIP();
-  }
-
-  ASSERT_TRUE(embedded_test_server()->Start());
-
-  content::WebContents* tab = OpenTestPageInNewTab(kMainHtmlPage);
-  RunGetDisplayMedia(tab,
-                     GetConstraints(
-                         /*video=*/true, /*audio=*/true),
-                     /*expect_success=*/test_config_.accept_this_tab_capture);
-}
 
 // Top level test for getDisplayMedia().
 // Skips picker UI and uses fake device with specified type.
@@ -3238,147 +2954,3 @@ IN_PROC_BROWSER_TEST_P(WebRtcScreenCaptureBrowserTestUserRejection,
       /*expect_success=*/false,
       /*expected_error=*/"NotAllowedError: Permission denied by user");
 }
-
-// RestrictOwnAudio is only supported on macOS and Windows.
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
-class GetDisplayMediaRestrictOwnAudioTest
-    : public WebRtcTestBase,
-      public testing::WithParamInterface<std::tuple<bool, bool>> {
- public:
-  GetDisplayMediaRestrictOwnAudioTest() : test_config_(GetParam()) {}
-
-  void SetUpCommandLine(base::CommandLine* command_line) override {
-    command_line->AppendSwitch(switches::kAutoSelectScreenCaptureSource);
-    command_line->AppendSwitch(switches::kSystemAudioCaptureDefaultChecked);
-#if BUILDFLAG(IS_MAC)
-    command_line->AppendSwitch(switches::kUseFakeNativeScreenCapturePicker);
-#endif
-  }
-
-  void SetUpOnMainThread() override {
-    WebRtcTestBase::SetUpOnMainThread();
-    // Ensure that the bot has audio devices since we know that the test will
-    // fail without it. getDisplayMedia() hangs on bots without audio devices
-    // unless fake audio is used. A real audio track is required to verify that
-    // both the device ID and track label are correct; hence using a fake audio
-    // device will not work for this test.
-    if (!HasAudioOutputDevices() || !HasAudioInputDevices()) {
-      GTEST_SKIP() << "Missing audio devices: skipping test...";
-    }
-#if BUILDFLAG(IS_MAC)
-    // Automated screen capture without system-level TCC permissions uses the
-    // fake native picker, which is only enabled from macOS 26.4.
-    if (base::mac::MacOSVersion() < 26'04'00) {
-      GTEST_SKIP() << "Skipping test on macOS < 26.4...";
-    }
-#endif
-  }
-
-  void SetUpInProcessBrowserTestFixture() override {
-#if BUILDFLAG(IS_MAC)
-    feature_list_.InitWithFeatures(
-        {blink::features::kRestrictOwnAudio, media::kUseSCContentSharingPicker},
-        {});
-#elif BUILDFLAG(IS_WIN)
-    feature_list_.InitWithFeatures({blink::features::kRestrictOwnAudio}, {});
-#endif
-
-    WebRtcTestBase::SetUpInProcessBrowserTestFixture();
-
-    DetectErrorsInJavaScript();
-  }
-
-  // Synchronously checks if the system/bot has audio output devices.
-  bool HasAudioOutputDevices() {
-    bool has_devices = false;
-    base::RunLoop run_loop;
-    auto audio_system = content::CreateAudioSystemForAudioService();
-    audio_system->HasOutputDevices(base::BindOnce(
-        [](base::OnceClosure finished_callback, bool* result, bool received) {
-          *result = received;
-          std::move(finished_callback).Run();
-        },
-        run_loop.QuitClosure(), &has_devices));
-    run_loop.Run();
-    return has_devices;
-  }
-  // Synchronously checks if the system/bot has audio input devices.
-  bool HasAudioInputDevices() {
-    bool has_devices = false;
-    base::RunLoop run_loop;
-    auto audio_system = content::CreateAudioSystemForAudioService();
-    audio_system->HasInputDevices(base::BindOnce(
-        [](base::OnceClosure finished_callback, bool* result, bool received) {
-          *result = received;
-          std::move(finished_callback).Run();
-        },
-        run_loop.QuitClosure(), &has_devices));
-    run_loop.Run();
-    return has_devices;
-  }
-
-  std::string GetConstraintsSystemAudio(bool suppress_local_audio_playback,
-                                        bool restrict_own_audio) const {
-    return base::StringPrintf(
-        "{video: true, audio: {suppressLocalAudioPlayback: %s, "
-        "restrictOwnAudio: %s}, preferCurrentTab: false, systemAudio: "
-        "\"include\"}",
-        base::ToString(suppress_local_audio_playback),
-        base::ToString(restrict_own_audio));
-  }
-
-  const TestConfigForRestrictOwnAudio test_config_;
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    GetDisplayMediaRestrictOwnAudioTest,
-    Combine(
-        /*restrict_own_audio=*/Bool(),
-        /*suppress_local_audio_playback=*/Bool()),
-    [](const testing::TestParamInfo<
-        GetDisplayMediaRestrictOwnAudioTest::ParamType>& info) {
-      return base::JoinString(
-          {
-              std::get<0>(info.param) ? "RestrictOwnAudio"
-                                      : "NoRestrictOwnAudio",
-              std::get<1>(info.param) ? "SuppressLocalAudio"
-                                      : "NoSuppressLocalAudio",
-          },
-          "_");
-    });
-
-IN_PROC_BROWSER_TEST_P(GetDisplayMediaRestrictOwnAudioTest,
-                       ScreenCaptureWithRestrictOwnAudio) {
-  ASSERT_TRUE(embedded_test_server()->Start());
-  content::WebContents* tab = OpenTestPageInNewTab(kMainHtmlPage);
-  RunGetDisplayMedia(
-      tab,
-      GetConstraintsSystemAudio(test_config_.suppress_local_audio_playback,
-                                test_config_.restrict_own_audio),
-      /*expect_success=*/true);
-  EXPECT_EQ(content::EvalJs(tab->GetPrimaryMainFrame(), "hasAudioTrack();"),
-            "true");
-  EXPECT_EQ(
-      content::EvalJs(tab->GetPrimaryMainFrame(), "getAudioTrackLabel();"),
-      "System Audio");
-
-  if (test_config_.restrict_own_audio) {
-    EXPECT_EQ(
-        content::EvalJs(tab->GetPrimaryMainFrame(), "getAudioDeviceId();"),
-        "loopbackWithoutChrome");
-  } else if (test_config_.suppress_local_audio_playback) {
-    EXPECT_EQ(
-        content::EvalJs(tab->GetPrimaryMainFrame(), "getAudioDeviceId();"),
-        "loopbackWithMute");
-  } else {
-    EXPECT_EQ(
-        content::EvalJs(tab->GetPrimaryMainFrame(), "getAudioDeviceId();"),
-        "loopback");
-  }
-}
-
-#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
