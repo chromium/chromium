@@ -8,9 +8,7 @@
 #include <utility>
 
 #include "base/containers/queue.h"
-#include "base/functional/bind.h"
 #include "base/functional/callback.h"
-#include "base/strings/string_util.h"
 #include "google_apis/google_api_keys.h"
 #include "remoting/base/logging.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
@@ -46,31 +44,6 @@ OAuthTokenGetterImpl::~OAuthTokenGetterImpl() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 }
 
-void OAuthTokenGetterImpl::OnGetTokensResponse(const std::string& refresh_token,
-                                               const std::string& access_token,
-                                               int expires_seconds) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  DCHECK(intermediate_credentials_);
-  VLOG(1) << "Received OAuth tokens.";
-
-  // Update the access token and any other auto-update timers.
-  UpdateAccessToken(access_token, expires_seconds);
-
-  // Keep the refresh token in the authorization_credentials.
-  authorization_credentials_ =
-      std::make_unique<OAuthTokenGetter::OAuthAuthorizationCredentials>(
-          std::string(), refresh_token,
-          intermediate_credentials_->is_service_account,
-          intermediate_credentials_->scopes);
-
-  // Clear out the one time use token.
-  intermediate_credentials_.reset();
-
-  // At this point we don't know the email address so we need to fetch it.
-  email_discovery_ = true;
-  gaia_oauth_client_->GetUserEmail(access_token, kMaxRetries, this);
-}
-
 void OAuthTokenGetterImpl::OnRefreshTokenResponse(
     const std::string& access_token,
     int expires_seconds) {
@@ -96,10 +69,7 @@ void OAuthTokenGetterImpl::OnGetUserEmailResponse(
   DCHECK(authorization_credentials_);
   VLOG(1) << "Received user email.";
 
-  if (email_discovery_) {
-    authorization_credentials_->login = user_email;
-    email_discovery_ = false;
-  } else if (user_email != authorization_credentials_->login) {
+  if (user_email != authorization_credentials_->login) {
     LOG(ERROR) << "OAuth token and email address do not refer to "
                   "the same account.";
     OnOAuthError();
@@ -151,7 +121,6 @@ void OAuthTokenGetterImpl::OnOAuthError() {
 
   // Throw away invalid credentials and force a refresh.
   oauth_access_token_.clear();
-  scopes_.clear();
   access_token_expiry_time_ = base::Time();
   email_verified_ = false;
 
@@ -170,28 +139,22 @@ void OAuthTokenGetterImpl::CallWithToken(TokenCallback on_access_token) {
 
   pending_callbacks_.push(std::move(on_access_token));
 
-  if (intermediate_credentials_) {
+  bool need_new_auth_token =
+      access_token_expiry_time_.is_null() ||
+      base::Time::Now() >= access_token_expiry_time_ ||
+      (!authorization_credentials_->is_service_account && !email_verified_);
+
+  if (need_new_auth_token) {
     if (!IsResponsePending()) {
-      GetOAuthTokensFromAuthCode();
+      RefreshAccessToken();
     }
   } else {
-    bool need_new_auth_token =
-        access_token_expiry_time_.is_null() ||
-        base::Time::Now() >= access_token_expiry_time_ ||
-        (!authorization_credentials_->is_service_account && !email_verified_);
-
-    if (need_new_auth_token) {
-      if (!IsResponsePending()) {
-        RefreshAccessToken();
-      }
-    } else {
-      // If IsResponsePending() is true here, |on_access_token| will be called
-      // when the response is received.
-      if (!IsResponsePending()) {
-        NotifyTokenCallbacks(OAuthTokenGetterImpl::SUCCESS,
-                             OAuthTokenInfo(oauth_access_token_,
-                                            authorization_credentials_->login));
-      }
+    // If IsResponsePending() is true here, |on_access_token| will be called
+    // when the response is received.
+    if (!IsResponsePending()) {
+      NotifyTokenCallbacks(OAuthTokenGetterImpl::SUCCESS,
+                           OAuthTokenInfo(oauth_access_token_,
+                                          authorization_credentials_->login));
     }
   }
 }
@@ -203,33 +166,6 @@ void OAuthTokenGetterImpl::InvalidateCache() {
 
 base::WeakPtr<OAuthTokenGetter> OAuthTokenGetterImpl::GetWeakPtr() {
   return weak_factory_.GetWeakPtr();
-}
-
-void OAuthTokenGetterImpl::GetOAuthTokensFromAuthCode() {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  VLOG(1) << "Fetching OAuth token from Auth Code.";
-  DCHECK(!IsResponsePending());
-
-  // Service accounts use different API keys, as they use the client app flow.
-  google_apis::OAuth2Client oauth2_client =
-      intermediate_credentials_->is_service_account
-          ? google_apis::CLIENT_REMOTING_HOST
-          : google_apis::CLIENT_REMOTING;
-
-  // For the case of fetching an OAuth token from a one-time-use code, the
-  // caller should provide a redirect URI.
-  std::string redirect_uri = intermediate_credentials_->oauth_redirect_uri;
-  DCHECK(!redirect_uri.empty());
-
-  gaia::OAuthClientInfo client_info = {
-      google_apis::GetOAuth2ClientID(oauth2_client),
-      google_apis::GetOAuth2ClientSecret(oauth2_client), redirect_uri};
-
-  SetResponsePending(true);
-
-  gaia_oauth_client_->GetTokensFromAuthCode(
-      client_info, intermediate_credentials_->authorization_code, kMaxRetries,
-      this);
 }
 
 void OAuthTokenGetterImpl::RefreshAccessToken() {

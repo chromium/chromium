@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/functional/callback.h"
+#include "base/memory/weak_ptr.h"
 #include "remoting/base/oauth_token_info.h"
 
 namespace remoting {
@@ -56,35 +57,6 @@ class OAuthTokenGetter {
 
     // The scopes for the token to be fetched. If unset, the scopes from the
     // refresh token will be used.
-    std::vector<std::string> scopes;
-  };
-
-  // This structure contains information required to perform authentication
-  // with the authorization server.
-  struct OAuthIntermediateCredentials {
-    // |authorization_code| is a one time use code used to authenticate with
-    // the authorization server.
-    // |is_service_account| should be True if the OAuth refresh token is for a
-    // service account, False for a user account, to allow the correct client-ID
-    // to be used.
-    OAuthIntermediateCredentials(const std::string& authorization_code,
-                                 bool is_service_account,
-                                 std::vector<std::string> scopes = {});
-
-    ~OAuthIntermediateCredentials();
-
-    // Code used to exchange for an access token from the authorization service.
-    std::string authorization_code;
-
-    // Override uri for oauth redirect. This is used for client accounts only
-    // and is optionally set to override the default used for authentication.
-    std::string oauth_redirect_uri;
-
-    // Whether these credentials belong to a service account.
-    bool is_service_account;
-
-    // The scopes for the token to be fetched. If unset, the scopes from the
-    // access token will be used.
     std::vector<std::string> scopes;
   };
 
