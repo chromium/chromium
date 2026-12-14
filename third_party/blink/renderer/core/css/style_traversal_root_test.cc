@@ -157,6 +157,31 @@ TEST_F(StyleTraversalRootTest, Update_CommonRootDocumentFallback) {
   EXPECT_TRUE(root.IsCommonRoot());
 }
 
+TEST_F(StyleTraversalRootTest, Update_CommonRootFallbackRoot) {
+  StyleTraversalRootTestImpl root;
+
+  // Initially make B a common root for D and E.
+  root.MarkDirty(DivElement(kD));
+  root.Update(nullptr, DivElement(kD), DivElement(kA));
+  root.MarkDirty(DivElement(kE));
+  root.Update(DivElement(kB), DivElement(kE), DivElement(kA));
+  EXPECT_EQ(DivElement(kB), root.GetRootNode());
+  EXPECT_TRUE(root.IsCommonRoot());
+
+  // Adding F falls back to the provided fallback_root A instead of Document.
+  root.MarkDirty(DivElement(kF));
+  root.Update(DivElement(kA), DivElement(kF), DivElement(kA));
+  EXPECT_EQ(DivElement(kA), root.GetRootNode());
+  EXPECT_TRUE(root.IsCommonRoot());
+
+  // Subsequent updates below A stay rooted at A rather than falling back to
+  // Document.
+  root.MarkDirty(DivElement(kG));
+  root.Update(DivElement(kC), DivElement(kG), DivElement(kA));
+  EXPECT_EQ(DivElement(kA), root.GetRootNode());
+  EXPECT_TRUE(root.IsCommonRoot());
+}
+
 TEST_F(StyleTraversalRootTest, SubtreeModified) {
   StyleTraversalRootTestImpl root;
   // Initially make E a single root.

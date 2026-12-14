@@ -9454,4 +9454,47 @@ TEST_F(StyleEngineSimTest, TextTrackStyleEngineClearedOnDetach) {
   EXPECT_FALSE(video->NeedsStyleRecalc());
 }
 
+TEST_F(StyleEngineTest, InterleavedContainerReattachMultipleSubtrees) {
+  GetDocument().body()->SetInnerHTMLWithoutTrustedTypes(R"HTML(
+    <style>
+      #cq {
+        container-type: inline-size;
+        width: 100px;
+      }
+      @container (width > 150px) {
+        .toggle {
+          display: inline;
+        }
+      }
+    </style>
+    <div id="cq">
+      <div>
+        <div>
+          <div id="a" class="toggle">a</div>
+          <div id="b" class="toggle">b</div>
+        </div>
+        <div><div id="c" class="toggle">c</div></div>
+      </div>
+    </div>
+  )HTML");
+  UpdateAllLifecyclePhases();
+
+  Element* cq = GetElementById("cq");
+  Element* a = GetElementById("a");
+  Element* b = GetElementById("b");
+  Element* c = GetElementById("c");
+  EXPECT_TRUE(a->GetLayoutObject()->IsLayoutBlock());
+  EXPECT_TRUE(b->GetLayoutObject()->IsLayoutBlock());
+  EXPECT_TRUE(c->GetLayoutObject()->IsLayoutBlock());
+
+  cq->SetInlineStyleProperty(CSSPropertyID::kWidth, "200px");
+  UpdateAllLifecyclePhases();
+
+  EXPECT_TRUE(a->GetLayoutObject()->IsLayoutInline());
+  EXPECT_TRUE(b->GetLayoutObject()->IsLayoutInline());
+  EXPECT_TRUE(c->GetLayoutObject()->IsLayoutInline());
+  EXPECT_FALSE(GetStyleEngine().NeedsLayoutTreeRebuild());
+  EXPECT_FALSE(GetStyleEngine().NeedsStyleRecalc());
+}
+
 }  // namespace blink

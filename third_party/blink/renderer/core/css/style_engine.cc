@@ -35,6 +35,7 @@
 #include "base/auto_reset.h"
 #include "base/functional/function_ref.h"
 #include "base/rand_util.h"
+#include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 #include "third_party/blink/public/mojom/timing/resource_timing.mojom-blink.h"
 #include "third_party/blink/renderer/core/css/cascade_layer_map.h"
 #include "third_party/blink/renderer/core/css/cascade_layered.h"
@@ -4362,6 +4363,10 @@ void StyleEngine::RecalcStyleAndRebuildLayoutTree(
     CHECK(style_recalc_context);
   }
 
+  CHECK(!interleaving_root_);
+  interleaving_root_ = interleaving_root;
+  absl::Cleanup reset_interleaving_root = [&] { interleaving_root_ = nullptr; };
+
   if (!interleaving_root) {
     if (NeedsStyleRecalc()) {
       TRACE_EVENT0("blink,blink_style", "Document::recalcStyle");
@@ -4411,16 +4416,8 @@ void StyleEngine::RecalcStyleAndRebuildLayoutTree(
         interleaving_root->NeedsReattachLayoutTree()) {
       ReattachContainerSubtree(*interleaving_root);
     } else if (NeedsLayoutTreeRebuild()) {
-      if (layout_tree_rebuild_root_.GetRootNode()->IsDocumentNode()) {
-        // Avoid traversing from outside the interleaving root. We know none of
-        // the elements outside the subtree should be marked dirty in this pass,
-        // but we may have fallen back to the document root.
-        layout_tree_rebuild_root_.Clear();
-        layout_tree_rebuild_root_.Update(nullptr, interleaving_root);
-      } else {
-        DCHECK(FlatTreeTraversal::ContainsIncludingPseudoElement(
-            *interleaving_root, *layout_tree_rebuild_root_.GetRootNode()));
-      }
+      DCHECK(FlatTreeTraversal::ContainsIncludingPseudoElement(
+          *interleaving_root, *layout_tree_rebuild_root_.GetRootNode()));
       RebuildLayoutTree(interleaving_root);
     }
   }
@@ -4576,6 +4573,7 @@ void StyleEngine::UpdateStyleRecalcRoot(ContainerNode* ancestor,
     DCHECK(allow_mark_style_dirty_from_recalc_);
     return;
   }
+  DCHECK(!interleaving_root_);
   DCHECK(!InRebuildLayoutTree());
   if (InDOMRemoval()) {
     ancestor = nullptr;
@@ -4584,7 +4582,7 @@ void StyleEngine::UpdateStyleRecalcRoot(ContainerNode* ancestor,
 #if DCHECK_IS_ON()
   DCHECK(!dirty_node || DisplayLockUtilities::AssertStyleAllowed(*dirty_node));
 #endif
-  style_recalc_root_.Update(ancestor, dirty_node);
+  style_recalc_root_.Update(ancestor, dirty_node, interleaving_root_);
 }
 
 void StyleEngine::UpdateLayoutTreeRebuildRoot(ContainerNode* ancestor,
@@ -4602,7 +4600,7 @@ void StyleEngine::UpdateLayoutTreeRebuildRoot(ContainerNode* ancestor,
   DCHECK(dirty_node);
   DCHECK(DisplayLockUtilities::AssertStyleAllowed(*dirty_node));
 #endif
-  layout_tree_rebuild_root_.Update(ancestor, dirty_node);
+  layout_tree_rebuild_root_.Update(ancestor, dirty_node, interleaving_root_);
 }
 
 namespace {
@@ -5129,6 +5127,7 @@ void StyleEngine::Trace(Visitor* visitor) const {
   visitor->Trace(tracker_);
   visitor->Trace(text_tracks_);
   visitor->Trace(vtt_originating_element_);
+  visitor->Trace(interleaving_root_);
   visitor->Trace(applying_animation_update_element_);
   visitor->Trace(pending_animation_style_recalc_elements_);
   visitor->Trace(parent_for_detached_subtree_);

@@ -12,9 +12,14 @@
 namespace blink {
 
 void StyleTraversalRoot::Update(ContainerNode* common_ancestor,
-                                Node* dirty_node) {
+                                Node* dirty_node,
+                                Node* fallback_root) {
   DCHECK(dirty_node);
   DCHECK(dirty_node->isConnected());
+#if DCHECK_IS_ON()
+  DCHECK(!fallback_root ||
+         IsInclusiveDescendantOf(*dirty_node, *fallback_root));
+#endif
   AssertRootNodeInvariants();
 
   if (!common_ancestor) {
@@ -56,9 +61,11 @@ void StyleTraversalRoot::Update(ContainerNode* common_ancestor,
   }
   if (root_type_ == RootType::kCommonRoot) {
     // We already have a common root and we don't know if the common ancestor is
-    // a descendent or ancestor of the current root. Fall back to make the
-    // document the root node.
-    root_node_ = &common_ancestor->GetDocument();
+    // a descendent or ancestor of the current root. Fall back to
+    // `fallback_root` if provided, or make the document the root node.
+    root_node_ =
+        fallback_root ? fallback_root : &common_ancestor->GetDocument();
+    AssertRootNodeInvariants();
     return;
   }
   root_node_ = common_ancestor;
@@ -70,6 +77,19 @@ bool StyleTraversalRoot::IsModifyingFlatTree() const {
   DCHECK(root_node_);
   return root_node_->GetDocument().GetStyleEngine().InDOMRemoval() ||
          SlotAssignmentRecalcInProgressScope::IsActive();
+}
+
+bool StyleTraversalRoot::IsInclusiveDescendantOf(const Node& node,
+                                                 const Node& ancestor) const {
+  if (ancestor.IsDocumentNode()) {
+    return &node.GetDocument() == &ancestor;
+  }
+  for (const Node* current = &node; current; current = Parent(*current)) {
+    if (current == &ancestor) {
+      return true;
+    }
+  }
+  return false;
 }
 #endif
 

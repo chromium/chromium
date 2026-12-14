@@ -1332,6 +1332,12 @@ class CORE_EXPORT StyleEngine final : public GarbageCollected<StyleEngine>,
   HeapHashSet<Member<TextTrack>> text_tracks_;
   Member<Element> vtt_originating_element_;
 
+  // The root element of the active interleaved
+  // `RecalcStyleAndRebuildLayoutTree()` call (size container or out-of-flow),
+  // used to bound traversal root fallback so updates stay within the
+  // interleaving subtree.
+  Member<Element> interleaving_root_;
+
   // The element whose pending CSSAnimationUpdate is currently being applied in
   // PostStyleUpdateScope::ApplyAnimations(), used to suppress redundant
   // animation style invalidation on that element while deferring invalidations
