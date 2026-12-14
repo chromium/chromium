@@ -5,17 +5,21 @@
 #ifndef IOS_CHROME_BROWSER_DEFAULT_BROWSER_PROMO_MODEL_DEFAULT_BROWSER_PROMO_DISPLAY_HANDLER_H_
 #define IOS_CHROME_BROWSER_DEFAULT_BROWSER_PROMO_MODEL_DEFAULT_BROWSER_PROMO_DISPLAY_HANDLER_H_
 
+#import <Foundation/Foundation.h>
+
 #import "ios/chrome/browser/promos_manager/coordinator/standard_promo_display_handler.h"
+
+@protocol PromosManagerCommands;
 
 // Handler for displaying Default Browser Promos. This handler is called by the
 // Promos Manager once on the 7th day or 7th launch after the FRE.
 @interface DefaultBrowserPromoDisplayHandler
     : NSObject <StandardPromoDisplayHandler>
 
-#pragma mark - PromoProtocol
-
-// PromosManagerCommands handler.
-@property(nonatomic, weak) id<PromosManagerCommands> handler;
+// Initializes the handler with `promosManagerHandler`.
+- (instancetype)initWithPromosManagerHandler:
+    (id<PromosManagerCommands>)promosManagerHandler NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 @end
 

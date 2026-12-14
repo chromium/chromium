@@ -67,8 +67,11 @@ class DefaultBrowserRemindMeLaterPromoDisplayHandlerTest : public PlatformTest {
 
 // Tests that the handler's config has the correct data.
 TEST_F(DefaultBrowserRemindMeLaterPromoDisplayHandlerTest, TestConfig) {
+  FakePromosManagerCommandHandler* command_handler =
+      [[FakePromosManagerCommandHandler alloc] init];
   DefaultBrowserRemindMeLaterPromoDisplayHandler* handler =
-      [[DefaultBrowserRemindMeLaterPromoDisplayHandler alloc] init];
+      [[DefaultBrowserRemindMeLaterPromoDisplayHandler alloc]
+          initWithPromosManagerHandler:command_handler];
   PromoConfig config = [handler config];
   EXPECT_EQ(promos_manager::Promo::DefaultBrowserRemindMeLater,
             config.identifier);
@@ -78,11 +81,11 @@ TEST_F(DefaultBrowserRemindMeLaterPromoDisplayHandlerTest, TestConfig) {
 
 // Tests that calling handleDisplay correctly delegates to the correct command.
 TEST_F(DefaultBrowserRemindMeLaterPromoDisplayHandlerTest, TestHandleDisplay) {
-  DefaultBrowserRemindMeLaterPromoDisplayHandler* display_handler =
-      [[DefaultBrowserRemindMeLaterPromoDisplayHandler alloc] init];
   FakePromosManagerCommandHandler* command_handler =
       [[FakePromosManagerCommandHandler alloc] init];
-  display_handler.handler = command_handler;
+  DefaultBrowserRemindMeLaterPromoDisplayHandler* display_handler =
+      [[DefaultBrowserRemindMeLaterPromoDisplayHandler alloc]
+          initWithPromosManagerHandler:command_handler];
 
   // Calls method and checks that the fake has been notified.
   [display_handler handleDisplay];

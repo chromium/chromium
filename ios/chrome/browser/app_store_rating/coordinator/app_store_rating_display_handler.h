@@ -5,7 +5,11 @@
 #ifndef IOS_CHROME_BROWSER_APP_STORE_RATING_COORDINATOR_APP_STORE_RATING_DISPLAY_HANDLER_H_
 #define IOS_CHROME_BROWSER_APP_STORE_RATING_COORDINATOR_APP_STORE_RATING_DISPLAY_HANDLER_H_
 
+#import <Foundation/Foundation.h>
+
 #import "ios/chrome/browser/promos_manager/coordinator/standard_promo_display_handler.h"
+
+@protocol PromosManagerCommands;
 
 // Handler for displaying the App Store Rating Promo.
 // This handler is called by the Promos Manager and presents the App Store
@@ -13,10 +17,10 @@
 // eligibility conditions.
 @interface AppStoreRatingDisplayHandler : NSObject <StandardPromoDisplayHandler>
 
-#pragma mark - PromoProtocol
-
-// PromosManagerCommands handler.
-@property(nonatomic, weak) id<PromosManagerCommands> handler;
+// Initializes the handler with `promosManagerHandler`.
+- (instancetype)initWithPromosManagerHandler:
+    (id<PromosManagerCommands>)promosManagerHandler NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 @end
 

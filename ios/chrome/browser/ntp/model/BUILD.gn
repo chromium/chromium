@@ -119,6 +119,7 @@ source_set("home_background_customization_promo") {
     "//ios/chrome/app/profile",
     "//ios/chrome/browser/promos_manager/coordinator:promos",
     "//ios/chrome/browser/promos_manager/model",
+    "//ios/chrome/browser/promos_manager/model:constants",
     "//ios/chrome/browser/promos_manager/model:factory",
     "//ios/chrome/browser/promos_manager/model:types",
   ]

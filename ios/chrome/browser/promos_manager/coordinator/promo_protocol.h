@@ -7,28 +7,19 @@
 
 #import <Foundation/Foundation.h>
 
-#import "ios/chrome/browser/promos_manager/model/constants.h"
-#import "ios/chrome/browser/shared/public/commands/promos_manager_commands.h"
-
 struct PromoConfig;
 
-// PromoProtocol defines the minimum set of data required to create a
-// Promo maintained by the PromosManager. A promo object must have a
-// unique mapping to a promo enum (promos_manager::Promo), and
-// (optionally) can define promo-specific impression limits to control
-// its display behavior.
+// `PromoProtocol` defines the minimum set of data required to create a
+// promo maintained by the `PromosManager`. A promo object must have a
+// unique mapping to a promo enum (`promos_manager::Promo`).
 @protocol PromoProtocol <NSObject>
 
 @required
 
-// Which promos_manager::Promo the object is uniquely associated with.
+// Which `promos_manager::Promo` the object is uniquely associated with.
 - (PromoConfig)config;
 
 @optional
-
-// If implemented, a PromosManagerCommands handler will be provided to the
-// class.
-@property(nonatomic, weak) id<PromosManagerCommands> handler;
 
 // A generic callback that's invoked immediately after the promo, `identifier`,
 // is displayed.

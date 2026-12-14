@@ -262,15 +262,8 @@
   // promos report their dismissal synchronously.
   [self.mediator promoWillBeDisplayed:promoData];
 
-  id<PromosManagerCommands> promosManagerCommandsHandler = HandlerForProtocol(
-      self.browser->GetCommandDispatcher(), PromosManagerCommands);
-
   if (handler_it != _displayHandlerPromos.end()) {
     id<StandardPromoDisplayHandler> handler = handler_it->second;
-
-    if ([handler respondsToSelector:@selector(setHandler:)]) {
-      handler.handler = promosManagerCommandsHandler;
-    }
 
     [handler handleDisplay];
 
@@ -286,10 +279,6 @@
     }
   } else if (provider_it != _viewProviderPromos.end()) {
     id<StandardPromoViewProvider> provider = provider_it->second;
-
-    if ([provider respondsToSelector:@selector(setHandler:)]) {
-      provider.handler = promosManagerCommandsHandler;
-    }
 
     self.viewController = [provider viewControllerWithActionHandler:self];
     self.viewController.presentationController.delegate = self;
@@ -314,10 +303,6 @@
     id<BanneredPromoViewProvider> banneredProvider =
         bannered_provider_it->second;
 
-    if ([banneredProvider respondsToSelector:@selector(setHandler:)]) {
-      banneredProvider.handler = promosManagerCommandsHandler;
-    }
-
     self.banneredViewController = [banneredProvider viewController];
 
     self.banneredViewController.presentationController.delegate = self;
@@ -340,10 +325,6 @@
     }
   } else if (alert_provider_it != _alertProviderPromos.end()) {
     id<StandardPromoAlertProvider> alertProvider = alert_provider_it->second;
-
-    if ([alertProvider respondsToSelector:@selector(setHandler:)]) {
-      alertProvider.handler = promosManagerCommandsHandler;
-    }
 
     DCHECK([alertProvider.title length] != 0);
     DCHECK([alertProvider.message length] != 0);
@@ -577,14 +558,16 @@
 }
 
 // LINT.IfChange(PromosManagerRegisteredPromos)
-- (void)registerStandardPromoDisplayHandlerPromos {
+- (void)registerStandardPromoDisplayHandlerPromosWithPromosManagerHandler:
+    (id<PromosManagerCommands>)promosManagerHandler {
   ProfileIOS* profile = self.profile;
   CommandDispatcher* dispatcher = self.browser->GetCommandDispatcher();
 
   // App Store rating promo handler.
   if (IsAppStoreRatingEnabled()) {
     _displayHandlerPromos[promos_manager::Promo::AppStoreRating] =
-        [[AppStoreRatingDisplayHandler alloc] init];
+        [[AppStoreRatingDisplayHandler alloc]
+            initWithPromosManagerHandler:promosManagerHandler];
   }
 
   // What's New promo handler.
@@ -604,23 +587,28 @@
 
   // Default browser promo handler.
   _displayHandlerPromos[promos_manager::Promo::DefaultBrowser] =
-      [[DefaultBrowserPromoDisplayHandler alloc] init];
+      [[DefaultBrowserPromoDisplayHandler alloc]
+          initWithPromosManagerHandler:promosManagerHandler];
   _displayHandlerPromos[promos_manager::Promo::DefaultBrowserRemindMeLater] =
-      [[DefaultBrowserRemindMeLaterPromoDisplayHandler alloc] init];
+      [[DefaultBrowserRemindMeLaterPromoDisplayHandler alloc]
+          initWithPromosManagerHandler:promosManagerHandler];
   if (IsDefaultBrowserOffCyclePromoEnabled()) {
     _displayHandlerPromos[promos_manager::Promo::DefaultBrowserOffCycle] =
-        [[DefaultBrowserOffCyclePromoDisplayHandler alloc] init];
+        [[DefaultBrowserOffCyclePromoDisplayHandler alloc]
+            initWithPromosManagerHandler:promosManagerHandler];
   }
 
   // Sign-in fullscreen promo handler.
   _displayHandlerPromos[promos_manager::Promo::FullscreenSignin] =
-      [[FullscreenSigninPromoDisplayHandler alloc] init];
+      [[FullscreenSigninPromoDisplayHandler alloc]
+          initWithPromosManagerHandler:promosManagerHandler];
 
   // Smart account switching startup promo handler.
   if (base::FeatureList::IsEnabled(
           switches::kEnableAccountPreviewSwitchingAccount)) {
     _displayHandlerPromos[promos_manager::Promo::AccountSwitching] =
-        [[AccountSwitchingPromoDisplayHandler alloc] init];
+        [[AccountSwitchingPromoDisplayHandler alloc]
+            initWithPromosManagerHandler:promosManagerHandler];
   }
 
   // Safari Import remind me later handler.
@@ -655,7 +643,8 @@
   if (!localState->GetList(prefs::kFirstRunDeferredScreens).empty() &&
       first_run::IsFREAblationEnabled()) {
     _displayHandlerPromos[promos_manager::Promo::DeferredFirstRun] =
-        [[DeferredFirstRunPromoDisplayHandler alloc] init];
+        [[DeferredFirstRunPromoDisplayHandler alloc]
+            initWithPromosManagerHandler:promosManagerHandler];
   }
 
   // Ephemeral theme promo handler.
@@ -670,11 +659,10 @@
   }
 }
 
-- (void)registerStandardPromoViewProviderPromos {
+- (void)registerStandardPromoViewProviderPromosWithPromosManagerHandler:
+    (id<PromosManagerCommands>)promosManagerHandler {
   id<PictureInPictureCommands> PIPHandler = HandlerForProtocol(
       self.browser->GetCommandDispatcher(), PictureInPictureCommands);
-  id<PromosManagerCommands> promosManagerHandler = HandlerForProtocol(
-      self.browser->GetCommandDispatcher(), PromosManagerCommands);
 
   AllTabsDefaultBrowserPromoViewProvider* allTabsProvider =
       [[AllTabsDefaultBrowserPromoViewProvider alloc] init];
@@ -702,7 +690,8 @@
   // None yet.
 }
 
-- (void)registerStandardPromoAlertProviderPromos {
+- (void)registerStandardPromoAlertProviderPromosWithPromosManagerHandler:
+    (id<PromosManagerCommands>)promosManagerHandler {
   ProfileIOS* profile = self.profile;
   // Post-restore sign-in promo handler.
   PostRestoreSignInProvider* postRestoreSignInProvider =
@@ -721,8 +710,7 @@
       [[PostRestoreDefaultBrowserPromoProvider alloc] init];
   postRestoreProvider.PIPHandler = HandlerForProtocol(
       self.browser->GetCommandDispatcher(), PictureInPictureCommands);
-  postRestoreProvider.promosManagerHandler = HandlerForProtocol(
-      self.browser->GetCommandDispatcher(), PromosManagerCommands);
+  postRestoreProvider.promosManagerHandler = promosManagerHandler;
   _alertProviderPromos[promos_manager::Promo::PostRestoreDefaultBrowserAlert] =
       postRestoreProvider;
 
@@ -734,10 +722,15 @@
 }
 
 - (void)registerPromos {
-  [self registerStandardPromoDisplayHandlerPromos];
-  [self registerStandardPromoViewProviderPromos];
+  id<PromosManagerCommands> promosManagerHandler = HandlerForProtocol(
+      self.browser->GetCommandDispatcher(), PromosManagerCommands);
+  [self registerStandardPromoDisplayHandlerPromosWithPromosManagerHandler:
+            promosManagerHandler];
+  [self registerStandardPromoViewProviderPromosWithPromosManagerHandler:
+            promosManagerHandler];
   [self registerBanneredPromoViewProviderPromos];
-  [self registerStandardPromoAlertProviderPromos];
+  [self registerStandardPromoAlertProviderPromosWithPromosManagerHandler:
+            promosManagerHandler];
 }
 // LINT.ThenChange(
 //   /ios/chrome/browser/catalogs/ui/promos_manager_catalog_view_controller.mm:PromosManagerRegisteredPromos

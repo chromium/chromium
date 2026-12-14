@@ -5,18 +5,30 @@
 #import "ios/chrome/browser/default_browser/promo/model/default_browser_promo_display_handler.h"
 
 #import "base/check.h"
-#import "base/metrics/user_metrics.h"
 #import "components/feature_engagement/public/feature_constants.h"
 #import "ios/chrome/browser/promos_manager/model/constants.h"
 #import "ios/chrome/browser/promos_manager/model/promo_config.h"
+#import "ios/chrome/browser/shared/public/commands/promos_manager_commands.h"
 
-@implementation DefaultBrowserPromoDisplayHandler
+@implementation DefaultBrowserPromoDisplayHandler {
+  // Handler for `PromosManagerCommands`.
+  __weak id<PromosManagerCommands> _promosManagerHandler;
+}
+
+- (instancetype)initWithPromosManagerHandler:
+    (id<PromosManagerCommands>)promosManagerHandler {
+  self = [super init];
+  if (self) {
+    CHECK(promosManagerHandler);
+    _promosManagerHandler = promosManagerHandler;
+  }
+  return self;
+}
 
 #pragma mark - StandardPromoDisplayHandler
 
 - (void)handleDisplay {
-  DCHECK(self.handler);
-  [self.handler showDefaultBrowserPromo];
+  [_promosManagerHandler showDefaultBrowserPromo];
 }
 
 #pragma mark - PromoProtocol

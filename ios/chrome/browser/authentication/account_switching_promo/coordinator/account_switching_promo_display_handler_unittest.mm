@@ -20,22 +20,26 @@ using AccountSwitchingPromoDisplayHandlerTest = PlatformTest;
 // Tests that `AccountSwitchingPromoDisplayHandler` returns the Account
 // Switching promo configuration.
 TEST_F(AccountSwitchingPromoDisplayHandlerTest, TestConfig) {
+  id mock_promos_manager_handler =
+      OCMStrictProtocolMock(@protocol(PromosManagerCommands));
   AccountSwitchingPromoDisplayHandler* handler =
-      [[AccountSwitchingPromoDisplayHandler alloc] init];
+      [[AccountSwitchingPromoDisplayHandler alloc]
+          initWithPromosManagerHandler:mock_promos_manager_handler];
   PromoConfig config = [handler config];
   EXPECT_EQ(promos_manager::Promo::AccountSwitching, config.identifier);
   EXPECT_EQ(feature_engagement::kIPHAccountSwitchingPromoFeature,
             config.feature_engagement_feature);
+  EXPECT_OCMOCK_VERIFY(mock_promos_manager_handler);
 }
 
 // Tests that `AccountSwitchingPromoDisplayHandler` asks its command handler to
 // show the Account Switching promo.
 TEST_F(AccountSwitchingPromoDisplayHandlerTest, TestHandleDisplay) {
-  AccountSwitchingPromoDisplayHandler* display_handler =
-      [[AccountSwitchingPromoDisplayHandler alloc] init];
   id mock_promos_manager_handler =
       OCMStrictProtocolMock(@protocol(PromosManagerCommands));
-  display_handler.handler = mock_promos_manager_handler;
+  AccountSwitchingPromoDisplayHandler* display_handler =
+      [[AccountSwitchingPromoDisplayHandler alloc]
+          initWithPromosManagerHandler:mock_promos_manager_handler];
   OCMExpect([mock_promos_manager_handler showAccountSwitchingPromo]);
   [display_handler handleDisplay];
   EXPECT_OCMOCK_VERIFY(mock_promos_manager_handler);

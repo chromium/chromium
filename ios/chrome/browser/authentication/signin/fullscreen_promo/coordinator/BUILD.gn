@@ -14,5 +14,6 @@ source_set("coordinator") {
     "//ios/chrome/browser/promos_manager/coordinator:promos",
     "//ios/chrome/browser/promos_manager/model:constants",
     "//ios/chrome/browser/promos_manager/model:types",
+    "//ios/chrome/browser/shared/public/commands",
   ]
 }

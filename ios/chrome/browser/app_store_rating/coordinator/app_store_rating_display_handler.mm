@@ -11,16 +11,29 @@
 #import "ios/chrome/browser/promos_manager/model/promo_config.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
+#import "ios/chrome/browser/shared/public/commands/promos_manager_commands.h"
 
-@implementation AppStoreRatingDisplayHandler
+@implementation AppStoreRatingDisplayHandler {
+  // Handler for `PromosManagerCommands`.
+  __weak id<PromosManagerCommands> _promosManagerHandler;
+}
+
+- (instancetype)initWithPromosManagerHandler:
+    (id<PromosManagerCommands>)promosManagerHandler {
+  self = [super init];
+  if (self) {
+    CHECK(promosManagerHandler);
+    _promosManagerHandler = promosManagerHandler;
+  }
+  return self;
+}
 
 #pragma mark - StandardPromoDisplayHandler
 
 - (void)handleDisplay {
-  DCHECK(self.handler);
   if (GetApplicationContext()->GetLocalState()->GetBoolean(
           prefs::kAppStoreRatingPolicyEnabled)) {
-    [self.handler showAppStoreReviewPrompt];
+    [_promosManagerHandler showAppStoreReviewPrompt];
   }
 }
 

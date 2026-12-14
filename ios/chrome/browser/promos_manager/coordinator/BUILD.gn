@@ -84,7 +84,6 @@ source_set("promos") {
   ]
   frameworks = [ "UIKit.framework" ]
   public_deps = [
-    "//ios/chrome/browser/shared/public/commands",
     "//ios/chrome/common/ui/confirmation_alert",
     "//ios/chrome/common/ui/promo_style",
   ]

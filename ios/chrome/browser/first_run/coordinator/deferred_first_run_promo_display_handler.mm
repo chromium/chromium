@@ -7,14 +7,27 @@
 #import "base/check.h"
 #import "components/feature_engagement/public/feature_constants.h"
 #import "ios/chrome/browser/promos_manager/model/promo_config.h"
+#import "ios/chrome/browser/shared/public/commands/promos_manager_commands.h"
 
-@implementation DeferredFirstRunPromoDisplayHandler
+@implementation DeferredFirstRunPromoDisplayHandler {
+  // Handler for `PromosManagerCommands`.
+  __weak id<PromosManagerCommands> _promosManagerHandler;
+}
+
+- (instancetype)initWithPromosManagerHandler:
+    (id<PromosManagerCommands>)promosManagerHandler {
+  self = [super init];
+  if (self) {
+    CHECK(promosManagerHandler);
+    _promosManagerHandler = promosManagerHandler;
+  }
+  return self;
+}
 
 #pragma mark - StandardPromoDisplayHandler
 
 - (void)handleDisplay {
-  CHECK(self.handler);
-  [self.handler showDeferredFirstRunPromo];
+  [_promosManagerHandler showDeferredFirstRunPromo];
 }
 
 #pragma mark - PromoProtocol

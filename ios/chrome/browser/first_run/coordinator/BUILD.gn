@@ -181,5 +181,6 @@ source_set("deferred_first_run_promo") {
     "//components/feature_engagement/public:feature_constants",
     "//ios/chrome/browser/promos_manager/model:constants",
     "//ios/chrome/browser/promos_manager/model:types",
+    "//ios/chrome/browser/shared/public/commands",
   ]
 }

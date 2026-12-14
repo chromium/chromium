@@ -5,15 +5,20 @@
 #ifndef IOS_CHROME_BROWSER_AUTHENTICATION_SIGNIN_FULLSCREEN_PROMO_COORDINATOR_FULLSCREEN_SIGNIN_PROMO_DISPLAY_HANDLER_H_
 #define IOS_CHROME_BROWSER_AUTHENTICATION_SIGNIN_FULLSCREEN_PROMO_COORDINATOR_FULLSCREEN_SIGNIN_PROMO_DISPLAY_HANDLER_H_
 
+#import <Foundation/Foundation.h>
+
 #import "ios/chrome/browser/promos_manager/coordinator/standard_promo_display_handler.h"
 
+@protocol PromosManagerCommands;
+
+// Handler for displaying the fullscreen sign-in promo.
 @interface FullscreenSigninPromoDisplayHandler
     : NSObject <StandardPromoDisplayHandler>
 
-#pragma mark - PromoProtocol
-
-// PromosManagerCommands handler.
-@property(nonatomic, weak) id<PromosManagerCommands> handler;
+// Initializes the handler with `promosManagerHandler`.
+- (instancetype)initWithPromosManagerHandler:
+    (id<PromosManagerCommands>)promosManagerHandler NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 @end
 
