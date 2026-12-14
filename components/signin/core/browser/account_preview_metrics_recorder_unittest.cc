@@ -739,6 +739,86 @@ TEST_F(AccountPreviewMetricsRecorderTest,
             base::Time::Now());
 }
 
+TEST_F(
+    AccountPreviewMetricsRecorderTest,
+    RecordSelectionHeuristicScores_Priority2_AGAAccountDifferentFromPrimary) {
+  base::HistogramTester histogram_tester;
+  AccountInfo primary_info = identity_test_env()->MakePrimaryAccountAvailable(
+      "user0@gmail.com", ConsentLevel::kSignin);
+  AccountPreviewMetricsRecorder recorder(*pref_service(), *identity_manager(),
+                                         profile_metrics_service_);
+
+  AccountPreviewData data;
+  data.counts[syncer::PASSWORDS] = switches::kPasswordsMedianThreshold.Get();
+  std::vector<AccountPreviewHeuristicContext> accounts = {
+      {.gaia_id = primary_info.GetGaiaId(),
+       .preview_data = &data,
+       .is_primary = true},
+      {.gaia_id = GaiaId("user1"),
+       .preview_data = &data,
+       .is_external_app_primary = true},
+  };
+  recorder.RecordSelectionHeuristicResult(
+      accounts, ComputePreferredAccountForSignin(accounts));
+
+  histogram_tester.ExpectUniqueSample(
+      "Signin.SelectionHeuristic.Reason",
+      AccountPreviewSelectionReason::kExternalAppPrimary, 1);
+  constexpr char kExpectedHistogram[] =
+      "Signin.SelectionHeuristicScore.IsPrimaryDifferentFromPreferred"
+      ".ExternalAppPrimary.MultipleAccounts";
+  EXPECT_THAT(
+      histogram_tester.GetTotalCountsForPrefix(
+          "Signin.SelectionHeuristicScore."),
+      testing::UnorderedElementsAre(
+          testing::Pair(kExpectedHistogram, 1),
+          testing::Pair(base::StrCat({kExpectedHistogram, ".Profile1"}), 1)));
+  histogram_tester.ExpectUniqueSample(kExpectedHistogram, true, 1);
+  histogram_tester.ExpectUniqueSample(
+      base::StrCat({kExpectedHistogram, ".Profile1"}), true, 1);
+  EXPECT_EQ(pref_service()->GetTime(
+                prefs::kAccountPreviewSelectionHeuristicScoresLastRecordedPref),
+            base::Time::Now());
+}
+
+TEST_F(AccountPreviewMetricsRecorderTest,
+       RecordSelectionHeuristicScores_Priority2_AGAAccountIsPrimary) {
+  base::HistogramTester histogram_tester;
+  AccountInfo primary_info = identity_test_env()->MakePrimaryAccountAvailable(
+      "user0@gmail.com", ConsentLevel::kSignin);
+  AccountPreviewMetricsRecorder recorder(*pref_service(), *identity_manager(),
+                                         profile_metrics_service_);
+
+  AccountPreviewData data;
+  data.counts[syncer::PASSWORDS] = switches::kPasswordsMedianThreshold.Get();
+  // Managed accounts are excluded from the regular account count suffix.
+  std::vector<AccountPreviewHeuristicContext> accounts = {
+      {.gaia_id = primary_info.GetGaiaId(),
+       .preview_data = &data,
+       .is_primary = true,
+       .is_external_app_primary = true},
+      {.gaia_id = GaiaId("user1"), .preview_data = &data, .is_managed = true},
+  };
+  recorder.RecordSelectionHeuristicResult(
+      accounts, ComputePreferredAccountForSignin(accounts));
+
+  histogram_tester.ExpectUniqueSample(
+      "Signin.SelectionHeuristic.Reason",
+      AccountPreviewSelectionReason::kExternalAppPrimary, 1);
+  constexpr char kExpectedHistogram[] =
+      "Signin.SelectionHeuristicScore.IsPrimaryDifferentFromPreferred"
+      ".ExternalAppPrimary.SingleAccount";
+  EXPECT_THAT(
+      histogram_tester.GetTotalCountsForPrefix(
+          "Signin.SelectionHeuristicScore."),
+      testing::UnorderedElementsAre(
+          testing::Pair(kExpectedHistogram, 1),
+          testing::Pair(base::StrCat({kExpectedHistogram, ".Profile1"}), 1)));
+  histogram_tester.ExpectUniqueSample(kExpectedHistogram, false, 1);
+  histogram_tester.ExpectUniqueSample(
+      base::StrCat({kExpectedHistogram, ".Profile1"}), false, 1);
+}
+
 TEST_F(AccountPreviewMetricsRecorderTest,
        RecordSelectionHeuristicScores_DailyRateLimit) {
   base::HistogramTester histogram_tester;

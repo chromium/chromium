@@ -4,6 +4,7 @@
 
 #include "components/signin/core/browser/account_preview_metrics_recorder.h"
 
+#include <algorithm>
 #include <array>
 #include <optional>
 #include <string>
@@ -179,6 +180,24 @@ void AccountPreviewMetricsRecorder::RecordSelectionHeuristicResult(
   profile_metrics_service_->UmaHistogramEnumeration(
       "Signin.SelectionHeuristic.Reason", selection_result.selection_reason);
 
+  const CoreAccountInfo primary_account =
+      identity_manager_->GetPrimaryAccountInfo(ConsentLevel::kSignin);
+
+  if (selection_result.selection_reason ==
+      AccountPreviewSelectionReason::kExternalAppPrimary) {
+    CHECK(selection_result.selected_account.has_value());
+    // Scores are not computed in this case, so count the regular accounts with
+    // preview data, which are the accounts that would have been scored.
+    const size_t regular_account_count =
+        std::ranges::count_if(accounts, [](const auto& account) {
+          return account.is_regular_account() && account.preview_data;
+        });
+    RecordIsPrimaryDifferentFromPreferred(
+        primary_account, *selection_result.selected_account,
+        ".ExternalAppPrimary",
+        regular_account_count > 1 ? ".MultipleAccounts" : ".SingleAccount");
+  }
+
   if (selection_result.selection_reason !=
       AccountPreviewSelectionReason::kSyncDataScore) {
     pref_service_->SetTime(
@@ -199,17 +218,11 @@ void AccountPreviewMetricsRecorder::RecordSelectionHeuristicResult(
           {"Signin.SelectionHeuristicScore.PreferredAccount", count_suffix}),
       pref_score_it->second);
 
-  CoreAccountInfo primary_account =
-      identity_manager_->GetPrimaryAccountInfo(ConsentLevel::kSignin);
-  bool has_primary_account = !primary_account.IsEmpty();
+  RecordIsPrimaryDifferentFromPreferred(primary_account, preferred_gaia_id,
+                                        /*reason_suffix=*/"", count_suffix);
 
+  const bool has_primary_account = !primary_account.IsEmpty();
   if (has_primary_account) {
-    profile_metrics_service_->UmaHistogramBoolean(
-        base::StrCat(
-            {"Signin.SelectionHeuristicScore.IsPrimaryDifferentFromPreferred",
-             count_suffix}),
-        primary_account.gaia != preferred_gaia_id);
-
     auto primary_score_it =
         selection_result.account_scores.find(primary_account.gaia);
     if (primary_score_it != selection_result.account_scores.end()) {
@@ -245,6 +258,21 @@ void AccountPreviewMetricsRecorder::RecordSelectionHeuristicResult(
 
   pref_service_->SetTime(
       prefs::kAccountPreviewSelectionHeuristicScoresLastRecordedPref, now);
+}
+
+void AccountPreviewMetricsRecorder::RecordIsPrimaryDifferentFromPreferred(
+    const CoreAccountInfo& primary_account,
+    const GaiaId& preferred_gaia_id,
+    std::string_view reason_suffix,
+    std::string_view count_suffix) {
+  if (primary_account.IsEmpty()) {
+    return;
+  }
+  profile_metrics_service_->UmaHistogramBoolean(
+      base::StrCat(
+          {"Signin.SelectionHeuristicScore.IsPrimaryDifferentFromPreferred",
+           reason_suffix, count_suffix}),
+      primary_account.gaia != preferred_gaia_id);
 }
 
 void AccountPreviewMetricsRecorder::RecordSwitchingHeuristicResult(

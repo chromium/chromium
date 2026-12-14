@@ -4342,27 +4342,35 @@ accounts .-->
 </histogram>
 
 <histogram
-    name="Signin.SelectionHeuristicScore.IsPrimaryDifferentFromPreferred{AccountCount}{ProfileIndex}"
+    name="Signin.SelectionHeuristicScore.IsPrimaryDifferentFromPreferred{Reason}{AccountCount}{ProfileIndex}"
     enum="Boolean" expires_after="2027-08-26">
   <owner>rsult@google.com</owner>
   <owner>chrome-signin-team@google.com</owner>
   <summary>
-    Records whether the Chrome primary account (signed in to Chrome) is
-    different from the computed preferred account. Recorded only if a primary
-    account exists in the profile, and once per day at most when account scores
-    are used as part of the heuristic computation (i.e. regular consumer
-    accounts evaluated based on sync data).
+    Records whether the signed-in primary account differs from the heuristic's
+    preferred account. Recorded at most once per day for signed-in profiles,
+    {Reason}. Not recorded when a managed or child default account is kept.
+    Combine the base and .ExternalAppPrimary histograms for the overall total
+    across both reasons (Android).
 
     {AccountCount}
 
     {ProfileIndex}
   </summary>
+  <token key="Reason">
+    <variant name=""
+        summary="when consumer accounts are ranked by sync data score"/>
+    <variant name=".ExternalAppPrimary"
+        summary="when the preferred account is the primary account in another
+                 Google app on the device (Android only, since M161)"/>
+  </token>
   <token key="AccountCount">
     <variant name=".MultipleAccounts"
-        summary="Recorded when multiple regular accounts exist for scoring."/>
+        summary="Recorded when multiple consumer accounts with preview data
+                 are available."/>
     <variant name=".SingleAccount"
-        summary="Recorded when only a single regular account exists for
-                 scoring."/>
+        summary="Recorded when only one consumer account with preview data is
+                 available."/>
   </token>
   <token key="ProfileIndex" variants="ProfileIndex"/>
 </histogram>

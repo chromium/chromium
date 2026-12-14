@@ -6,6 +6,7 @@
 #define COMPONENTS_SIGNIN_CORE_BROWSER_ACCOUNT_PREVIEW_METRICS_RECORDER_H_
 
 #include <optional>
+#include <string_view>
 
 #include "base/containers/span.h"
 #include "base/memory/raw_ref.h"
@@ -13,6 +14,7 @@
 #include "google_apis/gaia/gaia_id.h"
 
 class PrefService;
+struct CoreAccountInfo;
 
 namespace metrics {
 class ProfileMetricsService;
@@ -49,6 +51,14 @@ class AccountPreviewMetricsRecorder {
       const AccountSwitchingSelectionResult& switching_result);
 
  private:
+  // Records Signin.SelectionHeuristicScore.IsPrimaryDifferentFromPreferred
+  // with `reason_suffix` and `count_suffix`, if `primary_account` is set.
+  void RecordIsPrimaryDifferentFromPreferred(
+      const CoreAccountInfo& primary_account,
+      const GaiaId& preferred_gaia_id,
+      std::string_view reason_suffix,
+      std::string_view count_suffix);
+
   raw_ref<PrefService> pref_service_;
   SigninPrefs signin_prefs_;
   raw_ref<const IdentityManager> identity_manager_;
