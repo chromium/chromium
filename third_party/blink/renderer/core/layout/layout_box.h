@@ -599,41 +599,8 @@ class CORE_EXPORT LayoutBox : public LayoutBoxModelObject {
   // reliably during style changes.
   bool IsValidColumnSpannerInTree(const ComputedStyle&) const;
 
-  // Return true if this box in itself is a valid column spanner, without
-  // checking the ancestry whether it will actually become one. In order to
-  // return true, `column-span` needs to be `all` and there are also certain
-  // additional requirements to the box itself.
-  bool IsSelfValidColumnSpanner(const ComputedStyle&) const;
-  bool IsSelfValidColumnSpanner() const {
-    NOT_DESTROYED();
-    return IsSelfValidColumnSpanner(Style());
-  }
-
-  // Return true if the ancestry between this box and the nearest multicol
-  // container allows column spanners. Among other things, this box needs to be
-  // in the block formatting context established by the columns, and there may
-  // not be any transforms on the path. Note that this function doesn't care if
-  // this box itself is `column-span:all` or not. It just checks if the ancestry
-  // would allow for spanners at this location.
-  bool DoesAncestryAllowColumnSpanner(const ComputedStyle&) const;
-  bool DoesAncestryAllowColumnSpanner() const {
-    NOT_DESTROYED();
-    return DoesAncestryAllowColumnSpanner(Style());
-  }
-
-  // Return true if this box prevents descendants from becoming column spanners.
-  // This only performs checks on the box itself, and does not care whether or
-  // not the box is inside an ancestry that allows spanners.
-  bool ShouldPreventColumnSpannerDescendants() const;
-
-  // Mark (any) column spanner candidate descendants for layout. Descendants
-  // with `column-span:all` may have become valid spanners, because this box no
-  // longer prevents them from becoming a spanner (e.g. if a box used to
-  // establish a transform, but not anymore (transforms disqualify descendants
-  // from becoming spanners). Similarly, descendants with `column-span:all` that
-  // were previously valid spanners, may now have become invalid, because this
-  // box now e.g. sets a transform.
-  void MarkColumnSpannerCandidatesForLayoutIfNeeded();
+  bool IsSelfValidColumnSpanner(const ComputedStyle&) const override;
+  using LayoutBoxModelObject::IsSelfValidColumnSpanner;
 
   void RemovePositionedObjects(LayoutObject* stay_within);
 
