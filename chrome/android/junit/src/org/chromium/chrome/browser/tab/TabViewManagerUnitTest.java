@@ -24,6 +24,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.ContextUtils;
@@ -41,9 +42,10 @@ import java.lang.ref.WeakReference;
 /** Unit tests for the {@link TabViewManager} class. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class TabViewManagerUnitTest {
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     @Mock private TabImpl mTab;
-    @Mock private TabBrowserControlsOffsetHelper mTabBrowserControlsOffsetHelper;
     @Mock private TabViewProvider mTabViewProvider0;
     @Mock private TabViewProvider mTabViewProvider1;
     @Mock private TabViewProvider mTabViewProvider2;
@@ -55,11 +57,9 @@ public class TabViewManagerUnitTest {
 
     private final View mTabView0 = new View(ContextUtils.getApplicationContext());
     private final View mTabView1 = new View(ContextUtils.getApplicationContext());
-    private final View mTabView2 = new View(ContextUtils.getApplicationContext());
 
     private static final int VIEW_BACKGROUND0 = Color.WHITE;
     private static final int VIEW_BACKGROUND1 = Color.BLACK;
-    private static final int VIEW_BACKGROUND2 = Color.RED;
 
     private TabViewManagerImpl mTabViewManager;
 
@@ -74,23 +74,24 @@ public class TabViewManagerUnitTest {
     @Before
     public void setUp() {
         mActivity = Robolectric.buildActivity(Activity.class).get();
-        TabBrowserControlsOffsetHelper.setInstanceForTesting(mTabBrowserControlsOffsetHelper);
-        when(mTabBrowserControlsOffsetHelper.contentOffset()).thenReturn(0);
-        when(mTabBrowserControlsOffsetHelper.bottomControlsOffset()).thenReturn(0);
-
         mTabViewManager = new TabViewManagerImpl(mTab);
+        when(mTabViewProvider1.getView()).thenReturn(mTabView1);
+        when(mTabViewProvider1.getBackgroundColor(any())).thenReturn(VIEW_BACKGROUND1);
+    }
+
+    private void stubTabViewProvider0() {
         when(mTabViewProvider0.getTabViewProviderType())
                 .thenReturn(TabViewManagerImpl.PRIORITIZED_TAB_VIEW_PROVIDER_TYPES[0]);
+        when(mTabViewProvider0.getView()).thenReturn(mTabView0);
+        when(mTabViewProvider0.getBackgroundColor(any())).thenReturn(VIEW_BACKGROUND0);
+    }
+
+    private void stubAllTabViewProviders() {
+        stubTabViewProvider0();
         when(mTabViewProvider1.getTabViewProviderType())
                 .thenReturn(TabViewManagerImpl.PRIORITIZED_TAB_VIEW_PROVIDER_TYPES[1]);
         when(mTabViewProvider2.getTabViewProviderType())
                 .thenReturn(TabViewManagerImpl.PRIORITIZED_TAB_VIEW_PROVIDER_TYPES[2]);
-        when(mTabViewProvider0.getView()).thenReturn(mTabView0);
-        when(mTabViewProvider0.getBackgroundColor(any())).thenReturn(VIEW_BACKGROUND0);
-        when(mTabViewProvider1.getView()).thenReturn(mTabView1);
-        when(mTabViewProvider1.getBackgroundColor(any())).thenReturn(VIEW_BACKGROUND1);
-        when(mTabViewProvider2.getView()).thenReturn(mTabView2);
-        when(mTabViewProvider2.getBackgroundColor(any())).thenReturn(VIEW_BACKGROUND2);
     }
 
     /**
@@ -99,6 +100,7 @@ public class TabViewManagerUnitTest {
      */
     @Test
     public void testAddTabViewProvider() {
+        stubAllTabViewProviders();
         mTabViewManager.addTabViewProvider(mTabViewProvider1);
         Assert.assertTrue(
                 "TabViewProvider with the highest priority should be shown",
@@ -131,11 +133,12 @@ public class TabViewManagerUnitTest {
     }
 
     /**
-     * Verifies that the {@link TabViewProvider} with the highest priority is always
-     * showing after each call to {@link TabViewManager#removeTabViewProvider}.
+     * Verifies that the {@link TabViewProvider} with the highest priority is always showing after
+     * each call to {@link TabViewManager#removeTabViewProvider}.
      */
     @Test
     public void testRemoveTabViewProvider() {
+        stubAllTabViewProviders();
         mTabViewManager.addTabViewProvider(mTabViewProvider0);
         mTabViewManager.addTabViewProvider(mTabViewProvider2);
         mTabViewManager.addTabViewProvider(mTabViewProvider1);
@@ -179,6 +182,9 @@ public class TabViewManagerUnitTest {
 
     @Test
     public void testMarginsFollowBrowserControlsOfNewWindowAfterReparenting() {
+        stubTabViewProvider0();
+        when(mTabViewProvider1.getTabViewProviderType())
+                .thenReturn(TabViewManagerImpl.PRIORITIZED_TAB_VIEW_PROVIDER_TYPES[1]);
         TabImpl tab = createTabShowingViewInWindowA();
 
         tab.updateAttachment(/* window= */ null, /* tabDelegateFactory= */ null);
@@ -238,7 +244,6 @@ public class TabViewManagerUnitTest {
         UnownedUserDataHost host = new UnownedUserDataHost();
         BrowserControlsStateProviderSupplier.attach(host, browserControlsSupplier);
         WindowAndroid window = mock(WindowAndroid.class);
-        when(window.getActivity()).thenReturn(new WeakReference<>(mActivity));
         when(window.getContext()).thenReturn(new WeakReference<>(mActivity));
         when(window.getOcclusionSupplier()).thenReturn(ObservableSuppliers.alwaysFalse());
         when(window.getUnownedUserDataHost()).thenReturn(host);
