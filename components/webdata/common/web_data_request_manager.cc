@@ -4,8 +4,10 @@
 
 #include "components/webdata/common/web_data_request_manager.h"
 
+#include <memory>
 #include <utility>
 
+#include "base/debug/leak_annotations.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/memory/ptr_util.h"
@@ -22,6 +24,16 @@ WebDataRequest::~WebDataRequest() {
   WebDataRequestManager* manager = GetManager();
   if (manager) {
     manager->CancelRequest(handle_);
+  }
+  if (consumer_ && task_runner_ &&
+      !task_runner_->RunsTasksInCurrentSequence()) {
+    auto consumer_to_delete =
+        std::make_unique<WebDataServiceRequestCallback>(std::move(consumer_));
+    // If `task_runner_` has already stopped running tasks during shutdown,
+    // `DeleteSoon()` intentionally leaks `consumer_to_delete` rather than
+    // destroying sequence-affine state on the wrong sequence.
+    ANNOTATE_LEAKING_OBJECT_PTR(consumer_to_delete.get());
+    task_runner_->DeleteSoon(FROM_HERE, std::move(consumer_to_delete));
   }
 }
 
