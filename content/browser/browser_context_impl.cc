@@ -67,11 +67,6 @@ void NotifyContextWillBeDestroyed(StoragePartition* partition) {
       ->OnBrowserContextWillBeDestroyed();
 }
 
-// Kill switch that controls whether to cancel navigations as part of
-// BrowserContext shutdown. See https://crbug.com/40274462.
-BASE_FEATURE(kCancelNavigationsDuringBrowserContextShutdown,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
 }  // namespace
 
 // static
@@ -189,10 +184,7 @@ void BrowserContextImpl::NotifyWillBeDestroyed() {
 
   // Cancel navigations that are happening in the BrowserContext that's going
   // away.
-  if (base::FeatureList::IsEnabled(
-          kCancelNavigationsDuringBrowserContextShutdown)) {
-    RenderFrameHostImpl::CancelAllNavigationsForBrowserContextShutdown(self_);
-  }
+  RenderFrameHostImpl::CancelAllNavigationsForBrowserContextShutdown(self_);
 
   // Also forcibly release keep alive refcounts on RenderProcessHosts, to ensure
   // they destruct before the BrowserContext does.
