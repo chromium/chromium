@@ -148,6 +148,8 @@ source_set("unit_tests") {
     ":url_lookup_service",
     "//base/test:test_support",
     "//components/content_settings/core/browser",
+    "//components/content_settings/core/browser:test_support",
+    "//components/content_settings/core/common",
     "//components/enterprise/connectors/core",
     "//components/safe_browsing:buildflags",
     "//components/safe_browsing/core/browser:referrer_chain_provider",

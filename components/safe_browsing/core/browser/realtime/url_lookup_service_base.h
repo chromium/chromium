@@ -370,8 +370,8 @@ class RealTimeUrlLookupServiceBase : public KeyedService {
   std::unique_ptr<RTLookupResponse> GetCachedRealTimeUrlVerdict(
       const GURL& url);
 
-  // Called to post a task to store the response in |cache_manager|.
-  void MayBeCacheRealTimeUrlVerdict(RTLookupResponse response);
+  // Stores `response` in `cache_manager_` if available and non-empty.
+  void MayBeCacheRealTimeUrlVerdict(const RTLookupResponse& response);
 
   // Maybe logs protego ping times to preferences. The base class provides this
   // as an empty implementation that subclasses can implement. This method gets

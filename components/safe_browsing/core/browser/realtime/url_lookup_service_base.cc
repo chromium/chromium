@@ -375,12 +375,10 @@ RealTimeUrlLookupServiceBase::GetCachedRealTimeUrlVerdict(const GURL& url) {
 }
 
 void RealTimeUrlLookupServiceBase::MayBeCacheRealTimeUrlVerdict(
-    RTLookupResponse response) {
+    const RTLookupResponse& response) {
   if (cache_manager_ && response.threat_info_size() > 0) {
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, base::BindOnce(&VerdictCacheManager::CacheRealTimeUrlVerdict,
-                                  cache_manager_->GetWeakPtr(), response,
-                                  base::Time::Now()));
+    // Cache synchronously so a queued lookup can reuse this verdict.
+    cache_manager_->CacheRealTimeUrlVerdict(response, base::Time::Now());
   }
 }
 
@@ -616,6 +614,13 @@ void RealTimeUrlLookupServiceBase::OnURLLoaderComplete(
                                     GetMetricSuffix(), is_rt_lookup_successful);
 
   MayBeCacheRealTimeUrlVerdict(*response);
+
+  // Updating content settings notifies observers synchronously. An observer
+  // may shut down the service and clear the pending requests.
+  it = pending_requests_.find(url);
+  if (it == pending_requests_.end()) {
+    return;
+  }
 
   if (is_rt_lookup_successful) {
     LogLookupResponseForToken(webui_token, *response);

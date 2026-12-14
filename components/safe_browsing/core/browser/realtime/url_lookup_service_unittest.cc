@@ -5,8 +5,12 @@
 #include "components/safe_browsing/core/browser/realtime/url_lookup_service.h"
 
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/metrics/statistics_recorder.h"
+#include "base/run_loop.h"
+#include "base/scoped_observation.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
@@ -15,8 +19,11 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "base/test/test_simple_task_runner.h"
 #include "build/build_config.h"
+#include "components/content_settings/core/browser/content_settings_mock_observer.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
+#include "components/content_settings/core/common/content_settings_types.h"
 #include "components/safe_browsing/buildflags.h"
 #include "components/safe_browsing/core/browser/client_side_detection/intelligent_scan_delegate/intelligent_scan_delegate.h"
 #include "components/safe_browsing/core/browser/referrer_chain_provider.h"
@@ -363,10 +370,6 @@ class RealTimeUrlLookupServiceTest : public PlatformTest {
           ->set_llama_trigger_rule_id(rule_id);
     }
     rt_service_->MayBeCacheRealTimeUrlVerdict(response);
-
-    // Call RunUntilIdle() in order to execute task which was posted by
-    // RealTimeUrlLookupServiceBase::MayBeCacheRealTimeUrlVerdict().
-    task_environment_.RunUntilIdle();
   }
 
   void SetUpRTLookupResponse(
@@ -1115,6 +1118,62 @@ TEST_F(RealTimeUrlLookupServiceTest, TestStartLookup_PendingRequestForSameUrl) {
   histograms.ExpectBucketCount("SafeBrowsing.RT.Request.Concurrent",
                                /* sample */ true,
                                /* expected_count */ 1);
+}
+
+TEST_F(RealTimeUrlLookupServiceTest, StartLookupImmediatelyAfterResponse) {
+  EnableRealTimeUrlLookup({}, {});
+  const GURL url(kTestUrl);
+  using ThreatInfo = RTLookupResponse::ThreatInfo;
+  SetUpRTLookupResponse(ThreatInfo::SAFE, ThreatInfo::THREAT_TYPE_UNSPECIFIED,
+                        60, "example.test/", ThreatInfo::EXACT_MATCH);
+
+  auto task_runner = base::SequencedTaskRunner::GetCurrentDefault();
+  WaitableMockRTLookupResponseCallback first_response;
+  WaitableMockRTLookupResponseCallback second_response;
+  EXPECT_CALL(first_response, Run(true, /*is_cached_response=*/false, _));
+  EXPECT_CALL(second_response, Run(true, /*is_cached_response=*/true, _));
+
+  // Start the next lookup immediately after completion, without draining tasks
+  // posted by the completion handler.
+  base::StatisticsRecorder::HistogramWaiter response_received(
+      "SafeBrowsing.RT.IsLookupSuccessful");
+  rt_service()->StartLookup(url, first_response.Get(), task_runner,
+                            SessionID::InvalidValue(), std::nullopt);
+  response_received.Wait();
+  rt_service()->StartLookup(url, second_response.Get(), task_runner,
+                            SessionID::InvalidValue(), std::nullopt);
+
+  first_response.Wait();
+  second_response.Wait();
+  EXPECT_EQ(1u, test_url_loader_factory_.total_requests());
+}
+
+TEST_F(RealTimeUrlLookupServiceTest, ShutdownWhileCachingLookupResponse) {
+  EnableRealTimeUrlLookup({}, {});
+  using ThreatInfo = RTLookupResponse::ThreatInfo;
+  SetUpRTLookupResponse(ThreatInfo::SAFE, ThreatInfo::THREAT_TYPE_UNSPECIFIED,
+                        60, "example.test/", ThreatInfo::EXACT_MATCH);
+
+  base::RunLoop run_loop;
+  content_settings::MockObserver observer;
+  base::ScopedObservation<HostContentSettingsMap, content_settings::Observer>
+      observation(&observer);
+  observation.Observe(content_setting_map_.get());
+  EXPECT_CALL(observer,
+              OnContentSettingChanged(
+                  _, _, ContentSettingsType::SAFE_BROWSING_URL_CHECK_DATA))
+      .WillOnce([this, &run_loop] {
+        rt_service()->Shutdown();
+        run_loop.Quit();
+      });
+
+  auto response_task_runner =
+      base::MakeRefCounted<base::TestSimpleTaskRunner>();
+  rt_service()->StartLookup(GURL(kTestUrl), base::DoNothing(),
+                            response_task_runner, SessionID::InvalidValue(),
+                            std::nullopt);
+  run_loop.Run();
+  EXPECT_FALSE(response_task_runner->HasPendingTask());
 }
 
 TEST_F(RealTimeUrlLookupServiceTest, TestStartLookup_ResponseIsAlreadyCached) {
