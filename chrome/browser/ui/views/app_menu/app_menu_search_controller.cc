@@ -130,6 +130,22 @@ WrenchMenuSearchSessionOutcome SessionOutcomeForCategory(
   }
 }
 
+WrenchMenuSearchResultMatchSource ToWrenchMenuSearchResultMatchSource(
+    FuzzySearchResult::MatchSource source) {
+  switch (source) {
+    case FuzzySearchResult::MatchSource::kExactTitle:
+      return WrenchMenuSearchResultMatchSource::kExactTitle;
+    case FuzzySearchResult::MatchSource::kFuzzyTitle:
+      return WrenchMenuSearchResultMatchSource::kFuzzyTitle;
+    case FuzzySearchResult::MatchSource::kSecondaryText:
+      return WrenchMenuSearchResultMatchSource::kSecondaryText;
+    case FuzzySearchResult::MatchSource::kSynonym:
+      return WrenchMenuSearchResultMatchSource::kSynonym;
+    case FuzzySearchResult::MatchSource::kMultiToken:
+      return WrenchMenuSearchResultMatchSource::kMultiToken;
+  }
+}
+
 // Maps known dynamic submenus to their corresponding search category type.
 AppMenuSearchItem::Type GetSubmenuType(
     std::optional<actions::ActionId> action_id,
@@ -568,7 +584,7 @@ AppMenuSearchController::ProcessSearchResults(
   auto try_add_item = [&remaining_capacity](
                           std::vector<SearchResults::Item>& section,
                           size_t max_cap, const AppMenuSearchItem* search_item,
-                          const std::vector<gfx::Range>& highlight_ranges) {
+                          const FuzzySearchResult& match) {
     if (section.size() < max_cap) {
       section.push_back({
           .action_item = search_item->GetActionItem(),
@@ -576,7 +592,9 @@ AppMenuSearchController::ProcessSearchResults(
           .breadcrumb = search_item->GetSecondaryText(),
           .icon_override = search_item->GetIconOverride(),
           .is_checkable = search_item->IsCheckable(),
-          .highlight_ranges = highlight_ranges,
+          .highlight_ranges = match.highlight_ranges,
+          .match_source =
+              ToWrenchMenuSearchResultMatchSource(match.match_source),
       });
       --remaining_capacity;
     }
@@ -597,20 +615,16 @@ AppMenuSearchController::ProcessSearchResults(
     // maximum per-section result caps to keep search results concise.
     switch (search_item->GetType()) {
       case AppMenuSearchItem::Type::kAction:
-        try_add_item(results.actions, kMaxActions, search_item,
-                     match.highlight_ranges);
+        try_add_item(results.actions, kMaxActions, search_item, match);
         break;
       case AppMenuSearchItem::Type::kBookmark:
-        try_add_item(results.bookmarks, kMaxBookmarks, search_item,
-                     match.highlight_ranges);
+        try_add_item(results.bookmarks, kMaxBookmarks, search_item, match);
         break;
       case AppMenuSearchItem::Type::kRecentTabs:
-        try_add_item(results.recent_tabs, kMaxRecentTabs, search_item,
-                     match.highlight_ranges);
+        try_add_item(results.recent_tabs, kMaxRecentTabs, search_item, match);
         break;
       case AppMenuSearchItem::Type::kTabGroup:
-        try_add_item(results.tab_groups, kMaxTabGroups, search_item,
-                     match.highlight_ranges);
+        try_add_item(results.tab_groups, kMaxTabGroups, search_item, match);
         break;
     }
   }
@@ -664,7 +678,9 @@ AppMenuSearchController::BuildSearchResultsTree(
           std::make_unique<actions::IndirectActionItem>(item.action_item);
       indirect_item->SetProperty(
           kSearchResultMetadataKey,
-          SearchResultMetadata{.category = category, .position = position++});
+          SearchResultMetadata{.category = category,
+                               .position = position++,
+                               .match_source = item.match_source});
       // Always show the title that matched, even when it's the action's own
       // text. Otherwise the row shows the action's text, which can differ
       // (e.g. a text override on the menu row) or be empty (icon-only
