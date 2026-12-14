@@ -287,7 +287,6 @@ to the classpath for downstream development. See "additional_entries" below.
     <classpathentry kind="src" path="components/background_task_scheduler/internal/android/junit/src"/>
     <classpathentry kind="src" path="components/bookmarks/common/android/java/src"/>
     <classpathentry kind="src" path="components/browser_ui/accessibility/android/java/src"/>
-    <classpathentry kind="src" path="components/browser_ui/banners/android/java/src"/>
     <classpathentry kind="src" path="components/browser_ui/bottomsheet/android/internal/java/src"/>
     <classpathentry kind="src" path="components/browser_ui/bottomsheet/android/java/src"/>
     <classpathentry kind="src" path="components/browser_ui/bottomsheet/android/test/java/src"/>

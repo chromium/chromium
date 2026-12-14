@@ -28,7 +28,6 @@ android_library("java") {
     ":jni_headers_java",
     "//base:base_java",
     "//build/android:build_java",
-    "//components/browser_ui/banners/android:java",
     "//components/browser_ui/widget/android:java",
     "//content/public/android:content_java",
     "//third_party/androidx:androidx_annotation_annotation_java",
