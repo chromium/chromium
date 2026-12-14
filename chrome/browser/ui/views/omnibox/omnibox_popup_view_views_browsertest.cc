@@ -73,10 +73,6 @@
 #include "ui/views/widget/widget.h"
 #include "url/gurl.h"
 
-#if BUILDFLAG(IS_OZONE)
-#include "ui/ozone/public/ozone_platform.h"
-#endif
-
 #if defined(USE_AURA)
 #include "ui/aura/window.h"
 #endif
@@ -388,15 +384,6 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupViewViewsTest, PopupAlignment) {
 }
 
 IN_PROC_BROWSER_TEST_F(OmniboxPopupViewViewsTest, ResultToContentReadyPerShow) {
-#if BUILDFLAG(IS_OZONE)
-  // TODO(crbug.com/505910277): This is flaky on Wayland because presentation
-  // feedback can be dropped if it arrives before the submission ACK (race
-  // condition in GbmSurfacelessWayland).
-  if (ui::OzonePlatform::RunningOnWaylandForTest()) {
-    GTEST_SKIP()
-        << "Flaky on Wayland due to presentation feedback race condition.";
-  }
-#endif
   if (omnibox::IsWebUIOmniboxPopupEnabled()) {
     GTEST_SKIP() << "Skipping for WebUI popup.";
   }
@@ -425,15 +412,6 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupViewViewsTest, ResultToContentReadyPerShow) {
 
 IN_PROC_BROWSER_TEST_F(OmniboxPopupViewViewsTest,
                        ResultToContentReadyOnFirstShow) {
-#if BUILDFLAG(IS_OZONE)
-  // TODO(crbug.com/505910277): This is flaky on Wayland because presentation
-  // feedback can be dropped if it arrives before the submission ACK (race
-  // condition in GbmSurfacelessWayland).
-  if (ui::OzonePlatform::RunningOnWaylandForTest()) {
-    GTEST_SKIP()
-        << "Flaky on Wayland due to presentation feedback race condition.";
-  }
-#endif
   if (omnibox::IsWebUIOmniboxPopupEnabled()) {
     GTEST_SKIP() << "Skipping for WebUI popup.";
   }
@@ -1413,15 +1391,6 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupSuggestionGroupHeadersTest,
 // Verifies that the TopChromeUI metrics are recorded for native UI.
 IN_PROC_BROWSER_TEST_F(OmniboxPopupViewViewsTest,
                        EmitTopChromeWebUIMetricsNative) {
-#if BUILDFLAG(IS_OZONE)
-  // TODO(crbug.com/491337216): This is flaky on Wayland because presentation
-  // feedback can be dropped if it arrives before the submission ACK (race
-  // condition in GbmSurfacelessWayland).
-  if (ui::OzonePlatform::RunningOnWaylandForTest()) {
-    GTEST_SKIP()
-        << "Flaky on Wayland due to presentation feedback race condition.";
-  }
-#endif
   base::HistogramTester histogram_tester;
 
   CreatePopupForTestQuery();
