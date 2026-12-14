@@ -57,6 +57,7 @@ def _rebaseline_builder_spec(*, target_platform):
             target_bits = 64,
             target_platform = target_platform,
         ),
+        gn_check_generated = True,
     )
 
 def _mac_rebaseline_builder(*, name, **kwargs):
@@ -496,6 +497,7 @@ _rebaseline_builder(
         android_config = builder_config.android_config(
             config = "base_config",
         ),
+        gn_check_generated = True,
     ),
     builder_config_settings = builder_config.try_settings(
         retry_failed_shards = False,
