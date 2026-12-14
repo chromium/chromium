@@ -9,7 +9,6 @@
 #include "third_party/blink/renderer/core/layout/layout_object.h"
 #include "third_party/blink/renderer/core/testing/core_unit_test_helper.h"
 #include "third_party/blink/renderer/platform/fonts/canvas_rotation_in_vertical.h"
-#include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
 
 namespace blink {
@@ -41,13 +40,8 @@ TEST_F(HyphenResultTest, Horizontal) {
                             hyphenate-character: '+='"></div>
   )HTML");
 
-  for (bool fix_enabled : {false, true}) {
-    SCOPED_TRACE(testing::Message() << "fix_enabled=" << fix_enabled);
-    ScopedHyphenVerticalOrientationFixForTest scoped_fix(fix_enabled);
-
-    // In horizontal writing, "+=" is rendered without rotation.
-    ExpectGlyphRotation(CanvasRotationInVertical::kRegular);
-  }
+  // In horizontal writing, "+=" is rendered without rotation.
+  ExpectGlyphRotation(CanvasRotationInVertical::kRegular);
 }
 
 TEST_F(HyphenResultTest, VerticalUpright) {
@@ -58,13 +52,8 @@ TEST_F(HyphenResultTest, VerticalUpright) {
                             hyphenate-character: '+='"></div>
   )HTML");
 
-  for (bool fix_enabled : {false, true}) {
-    SCOPED_TRACE(testing::Message() << "fix_enabled=" << fix_enabled);
-    ScopedHyphenVerticalOrientationFixForTest scoped_fix(fix_enabled);
-
-    // With text-orientation: upright, "+=" is rendered upright.
-    ExpectGlyphRotation(CanvasRotationInVertical::kRotateCanvasUpright);
-  }
+  // With text-orientation: upright, "+=" is rendered upright.
+  ExpectGlyphRotation(CanvasRotationInVertical::kRotateCanvasUpright);
 }
 
 TEST_F(HyphenResultTest, VerticalMixed) {
@@ -75,16 +64,9 @@ TEST_F(HyphenResultTest, VerticalMixed) {
                             hyphenate-character: '+='"></div>
   )HTML");
 
-  for (bool fix_enabled : {false, true}) {
-    SCOPED_TRACE(testing::Message() << "fix_enabled=" << fix_enabled);
-    ScopedHyphenVerticalOrientationFixForTest scoped_fix(fix_enabled);
-
-    // With the fix enabled, "+=" is rendered sideways in vertical writing
-    // with text-orientation: mixed.
-    ExpectGlyphRotation(fix_enabled
-                            ? CanvasRotationInVertical::kRegular
-                            : CanvasRotationInVertical::kRotateCanvasUpright);
-  }
+  // In vertical writing with text-orientation: mixed, "+=" is rendered
+  // sideways.
+  ExpectGlyphRotation(CanvasRotationInVertical::kRegular);
 }
 
 }  // namespace blink
