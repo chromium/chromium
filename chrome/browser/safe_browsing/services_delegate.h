@@ -118,9 +118,6 @@ class ServicesDelegate {
       const SBProtocolConfig& config) = 0;
   virtual void StopOnUIThread(bool shutdown) = 0;
 
-  virtual void CreateTelemetryService(Profile* profile) {}
-  virtual void RemoveTelemetryService(Profile* profile) {}
-
   virtual void OnProfileWillBeDestroyed(Profile* profile) {}
 
  protected:

@@ -78,7 +78,7 @@ chromium-metrics-reviews@google.com.
 <enum name="ApkDownloadTelemetryOutcome">
   <int value="0" label="NOT_SENT_SAFE_BROWSING_NOT_ENABLED"/>
   <int value="1" label="NOT_SENT_MISSING_WEB_CONTENTS"/>
-  <int value="2" label="NOT_SENT_INCOGNITO"/>
+  <int value="2" label="(Obsolete) NOT_SENT_INCOGNITO"/>
   <int value="3" label="NOT_SENT_EXTENDED_REPORTING_DISABLED"/>
   <int value="4" label="NOT_SENT_DOWNLOAD_CANCELLED"/>
   <int value="5" label="NOT_SENT_FAILED_TO_SERIALIZE"/>

@@ -59,22 +59,33 @@ void RecordApkDownloadTelemetryOutcome(ApkDownloadTelemetryOutcome outcome) {
 }  // namespace
 
 AndroidTelemetryService::AndroidTelemetryService(Profile* profile)
-    : TelemetryService(), profile_(profile) {
+    : profile_(profile) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M162);
   CHECK(profile_, base::NotFatalUntil::M162);
 
   download::SimpleDownloadManagerCoordinator* coordinator =
       SimpleDownloadManagerCoordinatorFactory::GetForKey(
           profile_->GetProfileKey());
-  coordinator->AddObserver(this);
+  download_manager_observation_.Observe(coordinator);
 }
 
 AndroidTelemetryService::~AndroidTelemetryService() {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M162);
-  download::SimpleDownloadManagerCoordinator* coordinator =
-      SimpleDownloadManagerCoordinatorFactory::GetForKey(
-          profile_->GetProfileKey());
-  coordinator->RemoveObserver(this);
+}
+
+void AndroidTelemetryService::Shutdown() {
+  CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M162);
+  download_observations_.RemoveAllObservations();
+  download_manager_observation_.Reset();
+  reports_in_progress_.clear();
+  referrer_chain_result_.clear();
+  weak_ptr_factory_.InvalidateWeakPtrs();
+}
+
+void AndroidTelemetryService::OnManagerGoingDown(
+    download::SimpleDownloadManagerCoordinator* coordinator) {
+  CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M162);
+  download_manager_observation_.Reset();
 }
 
 void AndroidTelemetryService::OnDownloadCreated(download::DownloadItem* item) {
@@ -87,7 +98,9 @@ void AndroidTelemetryService::OnDownloadCreated(download::DownloadItem* item) {
     return;
   }
 
-  item->AddObserver(this);
+  if (!download_observations_.IsObservingSource(item)) {
+    download_observations_.AddObservation(item);
+  }
   FillReferrerChain(item);
 }
 
@@ -107,7 +120,9 @@ void AndroidTelemetryService::OnDownloadUpdated(download::DownloadItem* item) {
         ApkDownloadTelemetryOutcome::NOT_SENT_DOWNLOAD_CANCELLED);
     // No longer interested in this |DownloadItem| since the download did not
     // complete so remove the observer.
-    item->RemoveObserver(this);
+    if (download_observations_.IsObservingSource(item)) {
+      download_observations_.RemoveObservation(item);
+    }
   }
 }
 
@@ -120,11 +135,26 @@ void AndroidTelemetryService::OnGetReportDone(
         content::DownloadItemUtils::GetBrowserContext(item), std::move(report));
     // No longer interested in this |DownloadItem| since the report has been
     // sent so remove the observer.
-    item->RemoveObserver(this);
+    if (download_observations_.IsObservingSource(item)) {
+      download_observations_.RemoveObservation(item);
+    }
   }
 }
 
 void AndroidTelemetryService::OnDownloadRemoved(download::DownloadItem* item) {
+  CleanUpDownloadItem(item);
+}
+
+void AndroidTelemetryService::OnDownloadDestroyed(
+    download::DownloadItem* item) {
+  CleanUpDownloadItem(item);
+}
+
+void AndroidTelemetryService::CleanUpDownloadItem(
+    download::DownloadItem* item) {
+  if (download_observations_.IsObservingSource(item)) {
+    download_observations_.RemoveObservation(item);
+  }
   referrer_chain_result_.erase(item);
   reports_in_progress_.erase(item);
 }
@@ -140,12 +170,6 @@ bool AndroidTelemetryService::CanSendPing(download::DownloadItem* item) {
   if (!IsSafeBrowsingEnabled(*GetPrefs())) {
     RecordApkDownloadTelemetryOutcome(
         ApkDownloadTelemetryOutcome::NOT_SENT_SAFE_BROWSING_NOT_ENABLED);
-    return false;
-  }
-
-  if (profile_->IsOffTheRecord()) {
-    RecordApkDownloadTelemetryOutcome(
-        ApkDownloadTelemetryOutcome::NOT_SENT_INCOGNITO);
     return false;
   }
 

@@ -669,6 +669,10 @@
 #include "chrome/browser/safe_browsing/tailored_security/tailored_security_service_factory.h"
 #endif
 
+#if BUILDFLAG(SAFE_BROWSING_DB_REMOTE) && BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/safe_browsing/telemetry/android/android_telemetry_service_factory.h"
+#endif
+
 #if defined(TOOLKIT_VIEWS)
 #include "chrome/browser/bookmarks/bookmark_merged_surface_service_factory.h"
 #endif
@@ -1405,6 +1409,9 @@ void ChromeBrowserMainExtraPartsProfiles::
 #endif
 #if BUILDFLAG(FULL_SAFE_BROWSING)
   safe_browsing::AdvancedProtectionStatusManagerFactory::GetInstance();
+#endif
+#if BUILDFLAG(SAFE_BROWSING_DB_REMOTE) && BUILDFLAG(IS_ANDROID)
+  safe_browsing::AndroidTelemetryServiceFactory::GetInstance();
 #endif
 #if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
   safe_browsing::ChromeEnterpriseRealTimeUrlLookupServiceFactory::GetInstance();

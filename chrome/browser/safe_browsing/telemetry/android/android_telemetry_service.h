@@ -9,9 +9,11 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
-#include "chrome/browser/safe_browsing/telemetry/telemetry_service.h"
+#include "base/scoped_multi_source_observation.h"
+#include "base/scoped_observation.h"
 #include "components/download/public/common/download_item.h"
 #include "components/download/public/common/simple_download_manager_coordinator.h"
+#include "components/keyed_service/core/keyed_service.h"
 #include "components/safe_browsing/android/safe_browsing_api_handler_util.h"
 #include "components/safe_browsing/content/browser/navigation_observer/safe_browsing_navigation_observer_manager.h"
 #include "components/safe_browsing/core/common/proto/csd.pb.h"
@@ -24,13 +26,15 @@ class PrefService;
 namespace safe_browsing {
 
 // Enumerates the possibilities for whether the CSBRR report was sent (or not).
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
 enum class ApkDownloadTelemetryOutcome {
   NOT_SENT_SAFE_BROWSING_NOT_ENABLED = 0,
   // |web_contents| was nullptr. This happens sometimes when downloads are
   // resumed but it's not clear exactly when.
   NOT_SENT_MISSING_WEB_CONTENTS = 1,
-  // No ping sent because the user is in Incognito mode.
-  NOT_SENT_INCOGNITO = 2,
+  // Deprecated: the service is only created for regular profiles.
+  // NOT_SENT_INCOGNITO = 2,
   // No ping sent because the user hasn't enabled extended reporting.
   // Deprecated for NOT_SENT_UNCONSENTED.
   NOT_SENT_EXTENDED_REPORTING_DISABLED = 3,
@@ -59,9 +63,9 @@ enum class ApkDownloadTelemetryOutcome {
 // 1. Downloading off-market APKs. See: go/zurkon-v1-referrer-dd
 
 class AndroidTelemetryService
-    : public download::DownloadItem::Observer,
-      public download::SimpleDownloadManagerCoordinator::Observer,
-      public TelemetryService {
+    : public KeyedService,
+      public download::DownloadItem::Observer,
+      public download::SimpleDownloadManagerCoordinator::Observer {
  public:
   explicit AndroidTelemetryService(Profile* profile);
 
@@ -70,12 +74,18 @@ class AndroidTelemetryService
 
   ~AndroidTelemetryService() override;
 
+  // KeyedService:
+  void Shutdown() override;
+
   // download::SimpleDownloadManagerCoordinator::Observer.
+  void OnManagerGoingDown(
+      download::SimpleDownloadManagerCoordinator* coordinator) override;
   void OnDownloadCreated(download::DownloadItem* item) override;
 
   // download::DownloadItem::Observer.
   void OnDownloadUpdated(download::DownloadItem* item) override;
   void OnDownloadRemoved(download::DownloadItem* item) override;
+  void OnDownloadDestroyed(download::DownloadItem* item) override;
 
   Profile* profile() { return profile_; }
 
@@ -137,6 +147,9 @@ class AndroidTelemetryService
       content::BrowserContext* browser_context,
       std::unique_ptr<ClientSafeBrowsingReportRequest> report);
 
+  // Stops observing `item` and clears any associated state.
+  void CleanUpDownloadItem(download::DownloadItem* item);
+
   // Helper method to get prefs from |profile_|.
   const PrefService* GetPrefs();
 
@@ -151,6 +164,13 @@ class AndroidTelemetryService
 
   // The collection of `DownloadItem`s we're currently collecting reports for.
   std::set<raw_ptr<download::DownloadItem>> reports_in_progress_;
+
+  base::ScopedObservation<download::SimpleDownloadManagerCoordinator,
+                          download::SimpleDownloadManagerCoordinator::Observer>
+      download_manager_observation_{this};
+  base::ScopedMultiSourceObservation<download::DownloadItem,
+                                     download::DownloadItem::Observer>
+      download_observations_{this};
 
   base::WeakPtrFactory<AndroidTelemetryService> weak_ptr_factory_{this};
 };

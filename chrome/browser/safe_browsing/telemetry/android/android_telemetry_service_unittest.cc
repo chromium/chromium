@@ -11,11 +11,16 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/download/simple_download_manager_coordinator_factory.h"
+#include "chrome/browser/profiles/profile_key.h"
 #include "chrome/browser/safe_browsing/safe_browsing_service.h"
+#include "chrome/browser/safe_browsing/telemetry/android/android_telemetry_service_factory.h"
 #include "chrome/browser/safe_browsing/test_safe_browsing_service.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/download/public/common/mock_download_item.h"
+#include "components/download/public/common/mock_simple_download_manager.h"
+#include "components/download/public/common/simple_download_manager_coordinator.h"
 #include "components/prefs/pref_service.h"
 #include "components/safe_browsing/android/safe_browsing_api_handler_bridge.h"
 #include "components/safe_browsing/android/safe_browsing_api_handler_util.h"
@@ -70,10 +75,13 @@ class AndroidTelemetryServiceTest : public testing::Test {
         std::make_unique<::testing::NiceMock<download::MockDownloadItem>>();
     profile_ = std::make_unique<TestingProfile>();
 
-    telemetry_service_ = std::make_unique<AndroidTelemetryService>(profile());
+    telemetry_service_ =
+        AndroidTelemetryServiceFactory::GetForProfile(profile());
+    ASSERT_NE(nullptr, telemetry_service_);
   }
 
   void TearDown() override {
+    telemetry_service_ = nullptr;
     // Make sure the NetworkContext owned by SafeBrowsingService is destructed
     // before the NetworkService object..
     browser_process_->safe_browsing_service()->ShutDown();
@@ -106,6 +114,18 @@ class AndroidTelemetryServiceTest : public testing::Test {
         .SetVerifyAppsEnableResultForTesting(result);
   }
 
+  bool IsObservingDownload(download::DownloadItem* item) const {
+    return telemetry_service_->download_observations_.IsObservingSource(item);
+  }
+
+  bool IsObservingAnyDownload() const {
+    return telemetry_service_->download_observations_.IsObservingAnySource();
+  }
+
+  bool HasReferrerChainResults() const {
+    return !telemetry_service_->referrer_chain_result_.empty();
+  }
+
  protected:
   content::BrowserTaskEnvironment task_environment_;
   raw_ptr<TestingBrowserProcess> browser_process_;
@@ -113,7 +133,7 @@ class AndroidTelemetryServiceTest : public testing::Test {
   base::HistogramTester histograms_;
   std::unique_ptr<TestingProfile> profile_;
   scoped_refptr<safe_browsing::SafeBrowsingService> sb_service_;
-  std::unique_ptr<AndroidTelemetryService> telemetry_service_;
+  raw_ptr<AndroidTelemetryService> telemetry_service_ = nullptr;
 };
 
 TEST_F(AndroidTelemetryServiceTest, CantSendPing_NonApk) {
@@ -151,30 +171,6 @@ TEST_F(AndroidTelemetryServiceTest, CantSendPing_SafeBrowsingDisabled) {
   get_histograms()->ExpectBucketCount(
       kApkDownloadTelemetryOutcomeMetric,
       ApkDownloadTelemetryOutcome::NOT_SENT_SAFE_BROWSING_NOT_ENABLED, 1);
-}
-
-TEST_F(AndroidTelemetryServiceTest, CantSendPing_IncognitoMode) {
-  // No event is triggered if in incognito mode..
-  SetOffTheRecordProfile();
-
-  // Enable Safe Browsing.
-  profile()->GetPrefs()->SetBoolean(prefs::kSafeBrowsingEnabled, true);
-  // Enable Scout Reporting.
-  profile()->GetPrefs()->SetBoolean(prefs::kSafeBrowsingScoutReportingEnabled,
-                                    true);
-  // Simulate APK download.
-  ON_CALL(*download_item_, GetFileNameToReportUser())
-      .WillByDefault(
-          testing::Return(base::FilePath(FILE_PATH_LITERAL("file.apk"))));
-
-  EXPECT_FALSE(CanSendPing(download_item_.get()));
-
-  get_histograms()->ExpectTotalCount(kApkDownloadTelemetryOutcomeMetric, 1);
-  get_histograms()->ExpectBucketCount(
-      kApkDownloadTelemetryOutcomeMetric,
-      ApkDownloadTelemetryOutcome::NOT_SENT_INCOGNITO, 1);
-
-  ResetProfile();
 }
 
 TEST_F(AndroidTelemetryServiceTest, CantSendPing_EnhancedProtectionDisabled) {
@@ -336,9 +332,17 @@ TEST_F(AndroidTelemetryServiceTest, AppVerification) {
 // Regression test for https://crbug.com/40746010#comment18.
 TEST_F(AndroidTelemetryServiceTest,
        OnDownloadUpdated_ObserverNotRemovedIfDownloadIsNotCompleted) {
+  download::MockSimpleDownloadManager mock_manager;
+  download::SimpleDownloadManagerCoordinator* coordinator =
+      SimpleDownloadManagerCoordinatorFactory::GetForKey(
+          profile()->GetProfileKey());
+  coordinator->SetSimpleDownloadManager(&mock_manager,
+                                        /*manages_all_history_downloads=*/true);
+  mock_manager.NotifyOnDownloadInitialized();
+
   // Disable Safe Browsing so we can log the telemetry outcome metric.
   profile()->GetPrefs()->SetBoolean(prefs::kSafeBrowsingEnabled, false);
-  download_item_->AddObserver(telemetry_service_.get());
+  mock_manager.NotifyOnNewDownloadCreated(download_item_.get());
 
   // Simulate APK download. The file name is not populated yet but the MIME type
   // is APK.
@@ -355,8 +359,27 @@ TEST_F(AndroidTelemetryServiceTest,
   // OnDownloadUpdated should still be called.
   download_item_->NotifyObserversDownloadUpdated();
   get_histograms()->ExpectTotalCount(kApkDownloadTelemetryOutcomeMetric, 2);
+}
 
-  download_item_->RemoveObserver(telemetry_service_.get());
+TEST_F(AndroidTelemetryServiceTest, OnDownloadDestroyed_CleansUpState) {
+  download::MockSimpleDownloadManager mock_manager;
+  download::SimpleDownloadManagerCoordinator* coordinator =
+      SimpleDownloadManagerCoordinatorFactory::GetForKey(
+          profile()->GetProfileKey());
+  coordinator->SetSimpleDownloadManager(&mock_manager,
+                                        /*manages_all_history_downloads=*/true);
+  mock_manager.NotifyOnDownloadInitialized();
+  mock_manager.NotifyOnNewDownloadCreated(download_item_.get());
+
+  EXPECT_TRUE(IsObservingDownload(download_item_.get()));
+  EXPECT_TRUE(HasReferrerChainResults());
+
+  // Destroying the download item without calling `OnDownloadRemoved()` triggers
+  // `OnDownloadDestroyed()`.
+  download_item_.reset();
+
+  EXPECT_FALSE(IsObservingAnyDownload());
+  EXPECT_FALSE(HasReferrerChainResults());
 }
 
 }  // namespace safe_browsing

@@ -330,9 +330,6 @@ class SafeBrowsingServiceImpl : public SafeBrowsingServiceInterface,
   void OnOffTheRecordProfileCreated(Profile* off_the_record) override;
   void OnProfileWillBeDestroyed(Profile* profile) override;
 
-  // Creates services for |profile|, which may be normal or off the record.
-  void CreateServicesForProfile(Profile* profile);
-
   // Refreshes the state (calls RefreshState()), updates the min allowed time
   // for referrer chains, and potentially shows a toast about Enhanced
   // Protection setting changes when its preference value updates.
