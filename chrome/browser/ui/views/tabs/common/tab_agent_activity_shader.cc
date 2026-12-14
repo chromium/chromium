@@ -227,7 +227,7 @@ half4 main(float2 coord) {
     float wave = 0.5 + 0.5 * sin(t * (kTwoPi / 4.2) - (x - 0.5) * 3.4);
 
     float coreRatio = sdField / max(shorterSide * 0.105, kEpsilon);
-    float haloRatio = sdField / max(shorterSide * 0.26, kEpsilon);
+    float haloRatio = sdField / max(shorterSide * 0.145, kEpsilon);
     float coreFall = exp(-coreRatio * coreRatio * 1.95);
     float haloFall = exp(-haloRatio * haloRatio * 1.42);
 
@@ -259,7 +259,7 @@ half4 main(float2 coord) {
       float prog = saturate(0.5 - relU / max(segHalf * 1.5, 0.1));
 
       float coreW = shorterSide * mix(0.105, 0.145, prog);
-      float haloW = shorterSide * mix(0.21, 0.29, prog);
+      float haloW = shorterSide * mix(0.115, 0.155, prog);
       float coreRatio = sdField / max(coreW, kEpsilon);
       float haloRatio = sdField / max(haloW, kEpsilon);
       float core = exp(-coreRatio * coreRatio * 2.25);
@@ -284,7 +284,7 @@ half4 main(float2 coord) {
       float pulse = pulseRaw * pulseRaw * (3.0 - 2.0 * pulseRaw);
 
       float coreSpread = mix(0.050, 0.135, pulse);
-      float haloSpread = mix(0.12, 0.34, pulse);
+      float haloSpread = mix(0.095, 0.165, pulse);
       float coreGain = mix(0.34, 0.64, pulse);
       float haloGain = mix(0.38, 0.74, pulse);
       float flow = u_static > 0.5 ? 0.0 : t / 11.2;

@@ -241,6 +241,22 @@ TEST(TabAgentActivityShaderTest, EdgeFeatheringSplitSeamAndTinyGeometry) {
   EXPECT_LT(SkColorGetA(split_bitmap.getColor(6, 20)),
             SkColorGetA(unfaded_left_bitmap.getColor(6, 20)));
 
+  // Even at peak paused pulse without horizontal edge feathering, outer-glow
+  // halo naturally decays well below pill-adjacent intensity by the 6 DIP
+  // paint-bounds edge so the edge fade never creates a visible box cutoff.
+  sk_sp<cc::PaintShader> peak_unfaded_shader = BuildTabAgentActivityShader(
+      tabs::AgentActivityState::kPaused, unfaded_left, palette,
+      /*time_seconds=*/2.8f, 1.0f, /*static_pose=*/false, 1.0f);
+  ASSERT_NE(peak_unfaded_shader, nullptr);
+  SkBitmap peak_unfaded_bitmap =
+      RasterizeShader(peak_unfaded_shader, unfaded_left);
+  const SkAlpha pill_adjacent_alpha =
+      SkColorGetA(peak_unfaded_bitmap.getColor(11, 20));
+  const SkAlpha outer_edge_alpha =
+      SkColorGetA(peak_unfaded_bitmap.getColor(6, 20));
+  EXPECT_GT(pill_adjacent_alpha, 100u);
+  EXPECT_LT(outer_edge_alpha * 6, pill_adjacent_alpha);
+
   TabAgentActivityPaintParams faded_right = left_split;
   faded_right.fade_right_edge = true;
   sk_sp<cc::PaintShader> faded_right_shader =
