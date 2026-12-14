@@ -32,11 +32,13 @@
 #include "base/syslog_logging.h"
 #include "base/test/scoped_path_override.h"
 #include "base/test/test_reg_util_win.h"
+#include "base/win/access_token.h"
 #include "base/win/atl.h"
 #include "base/win/pe_image.h"
 #include "base/win/registry.h"
 #include "base/win/scoped_bstr.h"
 #include "base/win/scoped_com_initializer.h"
+#include "base/win/security_descriptor.h"
 #include "base/win/win_util.h"
 #include "build/build_config.h"
 #include "chrome/common/chrome_version.h"
@@ -248,8 +250,10 @@ void GcpSetupTest::CreateSentinelFileToSimulateCrash(
     const std::wstring& product_version) {
   base::FilePath sentinel_file = sentinel_path_for_version(product_version);
 
-  // Create the destination folder
-  ASSERT_TRUE(base::CreateDirectory(sentinel_file.DirName()));
+  // Create the destination folder the way GCPW does. A folder created with
+  // inherited permissions could be refused by SecureCreateDirectory() later.
+  ASSERT_FALSE(GetDataDirectory().empty());
+  ASSERT_TRUE(SecureCreateDirectory(sentinel_file.DirName()));
   base::win::ScopedHandle file(
       CreateFile(sentinel_file.value().c_str(), GENERIC_WRITE, 0, nullptr,
                  CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr));
@@ -420,6 +424,31 @@ TEST_F(GcpSetupTest, DoInstall) {
   EXPECT_EQ(
       kDefaultGaiaAccountName,
       fake_scoped_lsa_policy_factory()->private_data()[kLsaKeyGaiaUsername]);
+}
+
+// The install fails if the data directory cannot be used, such as when SYSTEM
+// or Administrators do not own it.
+TEST_F(GcpSetupTest, DoInstallFailsIfDataDirectoryIsRefused) {
+  logging::ResetEventSourceForTesting();
+
+  const base::FilePath data_dir =
+      sentinel_path_for_version(product_version()).DirName().DirName();
+  ASSERT_TRUE(base::CreateDirectory(data_dir));
+  auto token = base::win::AccessToken::FromCurrentProcess();
+  ASSERT_TRUE(token);
+  base::win::SecurityDescriptor user_sd;
+  user_sd.set_owner(token->User());
+  ASSERT_TRUE(user_sd.WriteToFile(data_dir, OWNER_SECURITY_INFORMATION));
+
+  EXPECT_EQ(HRESULT_FROM_WIN32(ERROR_CANNOT_MAKE),
+            DoInstall(module_path(), product_version(), fakes_for_testing()));
+  EXPECT_FALSE(base::PathExists(installed_path()));
+
+  // The install succeeds once the directory is gone.
+  ASSERT_TRUE(base::DeleteFile(data_dir));
+  ASSERT_EQ(S_OK,
+            DoInstall(module_path(), product_version(), fakes_for_testing()));
+  ExpectAllFilesToExist(true, product_version());
 }
 
 TEST_F(GcpSetupTest, DoInstallWithExtension) {

@@ -19,6 +19,7 @@
 #include <array>
 #include <iomanip>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -266,6 +267,21 @@ base::FilePath GetDirectoryFilePath(const std::wstring& sid,
     return base::FilePath();
   }
   return path.Append(file_dir).Append(sid);
+}
+
+// Returns true if SYSTEM or Administrators own the file or directory open as
+// |handle|, which must have been opened with READ_CONTROL.
+bool IsOwnedByAdminOrSystem(HANDLE handle) {
+  std::optional<base::win::SecurityDescriptor> sd =
+      base::win::SecurityDescriptor::FromHandle(
+          handle, base::win::SecurityObjectType::kFile,
+          OWNER_SECURITY_INFORMATION);
+  if (!sd || !sd->owner()) {
+    return false;
+  }
+  PSID owner = sd->owner()->GetPSID();
+  return ::IsWellKnownSid(owner, WinLocalSystemSid) ||
+         ::IsWellKnownSid(owner, WinBuiltinAdministratorsSid);
 }
 
 }  // namespace
@@ -1058,6 +1074,16 @@ bool SecureCreateDirectory(const base::FilePath& path,
   if ((file_info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0) {
     LOGFN(ERROR) << "Path exists but is a reparse point (junction/symlink): "
                  << path;
+    return false;
+  }
+
+  // An object's owner can always change its DACL, and rights already granted
+  // to an open handle outlive a change of owner. Whoever created this directory
+  // could therefore undo the hardening below, so refuse to use the directory
+  // unless SYSTEM or Administrators own it.
+  if (!IsOwnedByAdminOrSystem(handle.GetPlatformFile())) {
+    LOGFN(ERROR) << "Existing directory is not owned by SYSTEM or "
+                 << "Administrators: " << path;
     return false;
   }
 
