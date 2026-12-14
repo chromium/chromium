@@ -109,6 +109,28 @@ class CountingEventListener final : public NativeEventListener {
   int count_ = 0;
 };
 
+// Records, when the event is dispatched, whether the window's document is
+// active and its frame has transient user activation.
+class ActivationStateListener final : public NativeEventListener {
+ public:
+  void Invoke(ExecutionContext* context, Event*) override {
+    auto* window = To<LocalDOMWindow>(context);
+    fired_ = true;
+    document_active_ = window->document()->IsActive();
+    has_transient_activation_ =
+        LocalFrame::HasTransientUserActivation(window->GetFrame());
+  }
+
+  bool fired() const { return fired_; }
+  bool document_active() const { return document_active_; }
+  bool has_transient_activation() const { return has_transient_activation_; }
+
+ private:
+  bool fired_ = false;
+  bool document_active_ = false;
+  bool has_transient_activation_ = false;
+};
+
 // A LocalFrameHost that holds on to the EnterFullscreen() callback, so that
 // tests can decide when, and whether, the browser grants the request.
 class DeferredFullscreenLocalFrameHost : public FakeLocalFrameHost {
@@ -622,6 +644,47 @@ TEST_F(WebFrameWidgetFullscreenReenterTest, ReplyAfterWebViewClosed) {
   // directly, since ResolveEnterFullscreen() uses the closed WebView.
   frame_host_.ResolveEnterFullscreen(/*granted=*/false);
   test::RunPendingTasks();
+}
+
+// Script that runs while the WebView is closing (here a pagehide handler, run
+// when the main frame is detached) must not send an EnterFullscreen() request
+// to the browser.
+TEST_F(WebFrameWidgetFullscreenReenterTest, RequestWhileWebViewClosing) {
+  // Native listeners registered around the script handler, so that the test
+  // can tell that the handler really ran and could request fullscreen.
+  Persistent<ActivationStateListener> before =
+      MakeGarbageCollected<ActivationStateListener>();
+  Window().addEventListener(event_type_names::kPagehide, before, false);
+  MainFrame().ExecuteScript(
+      WebScriptSource("window.onpagehide = () => "
+                      "document.getElementById('first').requestFullscreen();"));
+  Persistent<ActivationStateListener> after =
+      MakeGarbageCollected<ActivationStateListener>();
+  Window().addEventListener(event_type_names::kPagehide, after, false);
+  LocalFrame::NotifyUserActivation(
+      GetDocument().GetFrame(),
+      mojom::blink::UserActivationNotificationType::kTest);
+
+  WebViewHelper().Reset();
+  test::RunPendingTasks();
+
+  // The handler ran with an active document and transient user activation...
+  ASSERT_TRUE(before->fired());
+  EXPECT_TRUE(before->document_active());
+  EXPECT_TRUE(before->has_transient_activation());
+  // ...and requestFullscreen() passed its checks, since it consumes the
+  // activation only after asking the WebView to enter fullscreen.
+  ASSERT_TRUE(after->fired());
+  EXPECT_FALSE(after->has_transient_activation());
+
+  EXPECT_FALSE(frame_host_.HasPendingEnterFullscreen());
+  // If a request was sent anyway, resolve it so the test fails on the
+  // expectation above rather than on the mojo DCHECK for a dropped reply
+  // callback at teardown.
+  if (frame_host_.HasPendingEnterFullscreen()) {
+    frame_host_.ResolveEnterFullscreen(/*granted=*/false);
+    test::RunPendingTasks();
+  }
 }
 
 TEST_F(WebFrameWidgetSimTest, FrameSinkIdHitTestAPI) {

@@ -2075,6 +2075,13 @@ void WebViewImpl::ThemeChanged() {
 void WebViewImpl::EnterFullscreen(LocalFrame& frame,
                                   const FullscreenOptions* options,
                                   FullscreenRequestType request_type) {
+  if (is_closing_) {
+    // Like OpenPagePopup(), don't start new work from script run during
+    // Close() (e.g. a pagehide handler). The browser-side frame may still be
+    // alive and would otherwise act on a request from a view that is going
+    // away.
+    return;
+  }
   fullscreen_controller_->EnterFullscreen(frame, options, request_type);
 }
 
