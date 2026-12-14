@@ -2,8 +2,8 @@ Name: The ruy matrix multiplication library
 Short Name: ruy
 URL: https://github.com/google/ruy
 Version: N/A
-Revision: 922de128296c181e812eba5a1038898e04b51253
-Date: 2026-11-27
+Revision: f63268d9c3acd2c44d938cb92e73d0295ab44f8c
+Date: 2026-12-14
 Update Mechanism: Autoroll
 License: Apache-2.0
 License File: LICENSE
