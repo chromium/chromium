@@ -29,6 +29,7 @@
 #include "third_party/blink/renderer/core/dom/subscriber.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
+#include "third_party/blink/renderer/platform/bindings/script_forbidden_scope.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
 
@@ -996,6 +997,10 @@ class OperatorInspectSubscribeDelegate final
     }
 
     void Run() override {
+      if (ScriptForbiddenScope::IsScriptForbidden() ||
+          !script_state_->ContextIsValid()) {
+        return;
+      }
       abort_handler_->InvokeAndReportException(nullptr,
                                                signal_->reason(script_state_));
     }
@@ -1785,7 +1790,8 @@ class OperatorFromAsyncIterableSubscribeDelegate final
     void Run() override {
       // The abort algorithm is only set up once the `iterator_` is established.
       DCHECK(!iterator_.IsNull());
-      if (!script_state_->ContextIsValid() ||
+      if (ScriptForbiddenScope::IsScriptForbidden() ||
+          !script_state_->ContextIsValid() ||
           !incumbent_script_state_->ContextIsValid()) {
         return;
       }
@@ -2104,7 +2110,8 @@ class OperatorFromIterableSubscribeDelegate final
     void Run() override {
       // The abort algorithm is only set up once the `iterator_` is established.
       DCHECK(!iterator_.IsNull());
-      if (!script_state_->ContextIsValid() ||
+      if (ScriptForbiddenScope::IsScriptForbidden() ||
+          !script_state_->ContextIsValid() ||
           !incumbent_script_state_->ContextIsValid()) {
         return;
       }

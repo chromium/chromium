@@ -6,6 +6,7 @@
 
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/commit_result/commit_result.mojom-blink.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/core/execution_context/agent.h"
 #include "third_party/blink/renderer/core/frame/frame_test_helpers.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
@@ -13,6 +14,7 @@
 #include "third_party/blink/renderer/core/loader/document_loader.h"
 #include "third_party/blink/renderer/core/loader/frame_load_request.h"
 #include "third_party/blink/renderer/core/script/classic_script.h"
+#include "third_party/blink/renderer/platform/bindings/script_forbidden_scope.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/url_test_helpers.h"
@@ -492,6 +494,108 @@ TEST_F(NavigationApiTest,
   EXPECT_EQ(document_loader->Url(),
             url_test_helpers::ToKURL("https://example.com/pushed2.html"));
   EXPECT_FALSE(document_loader->LastNavigationHadTransientUserActivation());
+}
+
+TEST_F(NavigationApiTest,
+       InformAboutCanceledNavigationWhileScriptForbiddenDuringDetach) {
+  url_test_helpers::RegisterMockedURLLoad(
+      url_test_helpers::ToKURL("https://example.com/foo.html"),
+      test::CoreTestDataPath("foo.html"));
+
+  frame_test_helpers::WebViewHelper web_view_helper;
+  web_view_helper.InitializeAndLoad("https://example.com/foo.html");
+
+  LocalFrame* frame = web_view_helper.LocalMainFrame()->GetFrame();
+  Document* document = frame->GetDocument();
+  NavigationApi* navigation = frame->DomWindow()->navigation();
+  ScriptState* script_state = ToScriptStateForMainWorld(frame);
+  v8::Isolate* isolate = script_state->GetIsolate();
+  v8::Global<v8::Context> global_context;
+  v8::Global<v8::Promise::Resolver> global_resolver;
+  {
+    ScriptState::Scope scope(script_state);
+    v8::Local<v8::Context> context = script_state->GetContext();
+    v8::MicrotasksScope microtasks_scope(
+        isolate, context->GetMicrotaskQueue(),
+        v8::MicrotasksScope::kDoNotRunMicrotasks);
+    v8::Local<v8::Promise::Resolver> resolver =
+        v8::Promise::Resolver::New(context).ToLocalChecked();
+    context->Global()
+        ->Set(context, V8String(isolate, "precommitPromise"),
+              resolver->GetPromise())
+        .Check();
+    global_context.Reset(isolate, context);
+    global_resolver.Reset(isolate, resolver);
+  }
+
+  ClassicScript::CreateUnspecifiedScript("history.pushState({}, '', '#1');")
+      ->RunScript(frame->DomWindow());
+  document->GetAgent().PerformMicrotaskCheckpoint();
+
+  ClassicScript::CreateUnspecifiedScript(R"JS(
+    document.body.dataset.log = '';
+    navigation.addEventListener('navigateerror', () => {
+      document.body.dataset.log += 'navigateerror,';
+    });
+    navigation.addEventListener('navigate', e => {
+      e.signal.addEventListener('abort', () => {
+        document.body.dataset.log += 'abort,';
+      });
+      const asyncIterable = {
+        [Symbol.asyncIterator]() {
+          return {
+            next() { return new Promise(() => {}); },
+            get return() {
+              document.body.dataset.log += 'returnGetter,';
+              return () => ({ done: true });
+            },
+          };
+        },
+      };
+      Observable.from(asyncIterable).subscribe({}, { signal: e.signal });
+      e.intercept({
+        precommitHandler: () => globalThis.precommitPromise,
+        handler: () => new Promise(() => {}),
+      });
+    });
+    navigation.navigate('#bar');
+    navigation.back();
+  )JS")
+      ->RunScript(frame->DomWindow());
+
+  ASSERT_TRUE(navigation->HasNonDroppedOngoingNavigation());
+  ASSERT_EQ(AtomicString(""),
+            document->body()->getAttribute(AtomicString("data-log")));
+
+  {
+    ScriptForbiddenScope forbid_script;
+    frame->Detach(FrameDetachType::kRemove);
+  }
+  {
+    v8::HandleScope handle_scope(isolate);
+    v8::Local<v8::Context> context = global_context.Get(isolate);
+    v8::Context::Scope context_scope(context);
+    v8::MicrotasksScope microtasks_scope(
+        isolate, context->GetMicrotaskQueue(),
+        v8::MicrotasksScope::kDoNotRunMicrotasks);
+    global_resolver.Get(isolate)
+        ->Resolve(context, v8::Undefined(isolate))
+        .Check();
+  }
+  document->GetAgent().PerformMicrotaskCheckpoint();
+  test::RunPendingTasks();
+
+  EXPECT_FALSE(navigation->HasNonDroppedOngoingNavigation());
+  EXPECT_EQ(AtomicString(""),
+            document->body()->getAttribute(AtomicString("data-log")));
+  // Subsequent DispatchNavigateEvent calls after detach must not hit stale
+  // ongoing or upcoming traverse tracker CHECKs.
+  EXPECT_EQ(
+      NavigationApi::DispatchResult::kContinue,
+      navigation->DispatchNavigateEvent(
+          MakeGarbageCollected<NavigateEventDispatchParams>(
+              url_test_helpers::ToKURL("https://example.com/foo.html#baz"),
+              NavigateEventType::kFragment, WebFrameLoadType::kStandard)));
 }
 
 }  // namespace blink

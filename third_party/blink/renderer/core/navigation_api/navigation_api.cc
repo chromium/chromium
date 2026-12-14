@@ -54,6 +54,7 @@
 #include "third_party/blink/renderer/core/view_transition/view_transition_supplement.h"
 #include "third_party/blink/renderer/platform/bindings/exception_context.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
+#include "third_party/blink/renderer/platform/bindings/script_forbidden_scope.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/scheduler/public/task_attribution_info.h"
 #include "third_party/blink/renderer/platform/scheduler/public/task_attribution_tracker.h"
@@ -794,7 +795,7 @@ NavigationApi::DispatchResult NavigationApi::DispatchNavigateEvent(
     AbortOngoingNavigation(script_state);
   }
   CHECK(!ongoing_api_method_tracker_);
-  if (!window_) {
+  if (HasEntriesAndEventsDisabled()) {
     return DispatchResult::kAbort;
   }
 
@@ -865,7 +866,7 @@ NavigationApi::DispatchResult NavigationApi::DispatchNavigateEvent(
                 : DynamicTo<HTMLFormElement>(params->source_element.Get());
     if (form && form->Method() == FormSubmission::kPostMethod) {
       init->setFormData(FormData::Create(form, control, ASSERT_NO_EXCEPTION));
-      if (ongoing_navigate_event_ || !window_ || !window_->GetFrame()) {
+      if (ongoing_navigate_event_ || HasEntriesAndEventsDisabled()) {
         // `FormData::Create` can fire a synchronous `formdata` event that
         // starts another navigation or detaches the frame.
         return DispatchResult::kAbort;
@@ -926,6 +927,10 @@ NavigationApi::DispatchResult NavigationApi::DispatchNavigateEvent(
     }
 
     DispatchEvent(*navigate_event);
+  }
+
+  if (HasEntriesAndEventsDisabled()) {
+    return DispatchResult::kAbort;
   }
 
   if (navigate_event->defaultPrevented()) {
@@ -997,8 +1002,18 @@ void NavigationApi::InformAboutCanceledNavigation(
     has_dropped_navigation_ = true;
     return;
   }
-  if (HasEntriesAndEventsDisabled())
+  // Skip script-triggering abort/event steps if entries/events are disabled
+  // or script execution is forbidden (e.g. a subframe being detached during
+  // a DOM removal notification, whose context is about to be destroyed).
+  // Still clear tracked navigation state so subsequent calls (e.g.
+  // DispatchNavigateEvent after memory purge) do not observe stale trackers.
+  if (HasEntriesAndEventsDisabled() ||
+      ScriptForbiddenScope::IsScriptForbidden()) {
+    ongoing_navigate_event_ = nullptr;
+    ongoing_api_method_tracker_ = nullptr;
+    upcoming_traverse_api_method_trackers_.clear();
     return;
+  }
 
   if (ongoing_navigate_event_) {
     auto* script_state = ToScriptStateForMainWorld(window_->GetFrame());
