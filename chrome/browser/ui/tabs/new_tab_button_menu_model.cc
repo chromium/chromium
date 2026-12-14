@@ -2,12 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/ui/views/tabs/shared/new_tab_button_menu_model.h"
+#include "chrome/browser/ui/tabs/new_tab_button_menu_model.h"
 
 #include <optional>
 #include <string>
 
+#include "base/check.h"
+#include "base/check_deref.h"
 #include "base/metrics/user_metrics.h"
+#include "base/metrics/user_metrics_action.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_window.h"
@@ -16,7 +19,9 @@
 #include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/grit/generated_resources.h"
+#include "components/split_tabs/split_tab_visual_data.h"
 #include "components/tab_groups/tab_group_id.h"
+#include "components/tab_groups/tab_group_visual_data.h"
 #include "components/tabs/public/tab_group.h"
 #include "components/tabs/public/tab_interface.h"
 #include "ui/base/accelerators/accelerator.h"
@@ -30,8 +35,7 @@ DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(NewTabButtonMenuModel,
                                       kCreateNewTabGroup);
 
 NewTabButtonMenuModel::NewTabButtonMenuModel(BrowserWindowInterface* browser)
-    : ui::SimpleMenuModel(this), browser_(browser) {
-  CHECK(browser_);
+    : ui::SimpleMenuModel(this), browser_(CHECK_DEREF(browser)) {
   TabStripModel* const tab_strip_model = browser_->GetTabStripModel();
   CHECK(tab_strip_model);
 
@@ -57,8 +61,6 @@ NewTabButtonMenuModel::NewTabButtonMenuModel(BrowserWindowInterface* browser)
 NewTabButtonMenuModel::~NewTabButtonMenuModel() = default;
 
 void NewTabButtonMenuModel::ExecuteCommand(int command_id, int event_flags) {
-  CHECK(browser_);
-
   switch (command_id) {
     case IDC_NEW_TAB:
       base::RecordAction(
@@ -76,29 +78,31 @@ void NewTabButtonMenuModel::ExecuteCommand(int command_id, int event_flags) {
       base::RecordAction(
           base::UserMetricsAction("NewTabButton_ContextMenu_NewSplitTab"));
       break;
+    default:
+      break;
   }
 
   if (command_id == IDC_NEW_SPLIT_TAB) {
     // Handle this command directly because we want to specify the source
     // as the new tab button.
-    chrome::NewSplitTab(browser_, split_tabs::SplitTabLayout::kSideBySide,
+    chrome::NewSplitTab(&browser_.get(),
+                        split_tabs::SplitTabLayout::kSideBySide,
                         split_tabs::SplitTabCreatedSource::kNewTabButton);
     return;
   }
 
-  chrome::ExecuteCommand(browser_, command_id);
+  chrome::ExecuteCommand(&browser_.get(), command_id);
 }
 
 bool NewTabButtonMenuModel::GetAcceleratorForCommandId(
     int command_id,
     ui::Accelerator* accelerator) const {
-  CHECK(browser_);
   if (command_id < 0) {
     // This is a non-interactive title.
     return false;
   }
 
-  return BrowserWindow::FromBrowser(browser_)
+  return BrowserWindow::FromBrowser(&browser_.get())
       ->GetAcceleratorProvider()
       ->GetAcceleratorForCommandId(command_id, accelerator);
 }

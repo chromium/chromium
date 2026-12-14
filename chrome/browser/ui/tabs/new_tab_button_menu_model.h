@@ -2,15 +2,17 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_UI_VIEWS_TABS_SHARED_NEW_TAB_BUTTON_MENU_MODEL_H_
-#define CHROME_BROWSER_UI_VIEWS_TABS_SHARED_NEW_TAB_BUTTON_MENU_MODEL_H_
+#ifndef CHROME_BROWSER_UI_TABS_NEW_TAB_BUTTON_MENU_MODEL_H_
+#define CHROME_BROWSER_UI_TABS_NEW_TAB_BUTTON_MENU_MODEL_H_
 
-#include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/menus/simple_menu_model.h"
 
 class BrowserWindowInterface;
 
+// Context menu model for the new tab button, shared across Views and WebUI
+// tab strip surfaces.
 class NewTabButtonMenuModel : public ui::SimpleMenuModel,
                               public ui::SimpleMenuModel::Delegate {
  public:
@@ -32,7 +34,7 @@ class NewTabButtonMenuModel : public ui::SimpleMenuModel,
   void AddNewTabInGroupItem();
   void AddNewSplitTabItem();
 
-  raw_ptr<BrowserWindowInterface> browser_;
+  const raw_ref<BrowserWindowInterface> browser_;
 };
 
-#endif  // CHROME_BROWSER_UI_VIEWS_TABS_SHARED_NEW_TAB_BUTTON_MENU_MODEL_H_
+#endif  // CHROME_BROWSER_UI_TABS_NEW_TAB_BUTTON_MENU_MODEL_H_

@@ -518,7 +518,7 @@ source_set("new_tab_button") {
     "//base",
     "//chrome/browser/ui:browser_element_identifiers",
     "//chrome/browser/ui/browser_window",
-    "//chrome/browser/ui/views/tabs/shared",
+    "//chrome/browser/ui/tabs:tab_menu",
     "//ui/base:features",
     "//ui/views",
   ]
@@ -751,6 +751,7 @@ if (!is_chromeos_device) {
       "//chrome/browser/ui/tabs",
       "//chrome/browser/ui/tabs:features",
       "//chrome/browser/ui/tabs:tab_group",
+      "//chrome/browser/ui/tabs:tab_menu",
       "//chrome/browser/ui/user_education",
       "//chrome/browser/ui/views/frame:browser_view_header",
       "//chrome/browser/ui/views/frame:horizontal_tab_strip_region_view",
