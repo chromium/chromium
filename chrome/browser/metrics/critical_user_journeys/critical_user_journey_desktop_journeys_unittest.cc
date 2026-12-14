@@ -11,6 +11,7 @@
 
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/memory/raw_ref.h"
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -1445,5 +1446,112 @@ TEST_F(CriticalUserJourneyEditPdfTest, OutcomesDwellTimeoutAndHatsPsd) {
       "CriticalUserJourney.EditPdfJourney.OverallDuration", 2);
 }
 #endif  // BUILDFLAG(ENABLE_PDF)
+
+TEST_F(CriticalUserJourneyProductionJourneysTest,
+       SearchJourneyEntryPointsCompleteAcrossContexts) {
+  ASSERT_TRUE(CriticalUserJourneyServiceFactory::GetForProfile(&profile_));
+  auto* mock_hats = static_cast<MockHatsService*>(
+      HatsServiceFactory::GetForProfile(&profile_, true));
+
+  SurveyStringData captured_psd;
+  base::OnceClosure on_survey_launched;
+  EXPECT_CALL(*mock_hats, LaunchSurvey(kHatsSurveyTriggerSearchJourney,
+                                       testing::_, testing::_, testing::_,
+                                       testing::_, testing::_, testing::_))
+      .Times(2)
+      .WillRepeatedly([&](auto, base::OnceClosure ok, auto, auto,
+                          const SurveyStringData& psd, auto, auto) {
+        captured_psd = psd;
+        std::move(ok).Run();
+        if (on_survey_launched) {
+          std::move(on_survey_launched).Run();
+        }
+        return HatsService::LaunchError::kNone;
+      });
+
+  constexpr ui::ElementContext kSecondContext =
+      ui::ElementContext::CreateFakeContextForTesting(2);
+  ui::test::TestElement source_browser(kBrowserViewElementId, kTestContext);
+  source_browser.Show();
+  ui::test::TestElement target_browser(kBrowserViewElementId, kSecondContext);
+  target_browser.Show();
+
+  auto* delegate = ui::ElementTracker::GetFrameworkDelegate();
+  struct EntryCase {
+    ui::CustomElementEventType event;
+    SearchJourneySteps step;
+    const char* entry_point;
+    const raw_ref<ui::test::TestElement> completion_element;
+  };
+  const EntryCase kCases[] = {
+      {kSearchInitiatedFromOmniboxEventId,
+       SearchJourneySteps::kInitiatedFromOmnibox, "omnibox",
+       raw_ref(target_browser)},
+      {kSearchInitiatedFromNtpSearchboxEventId,
+       SearchJourneySteps::kInitiatedFromNtpSearchbox, "new tab searchbox",
+       raw_ref(source_browser)},
+  };
+
+  constexpr char kResult[] = "CriticalUserJourney.SearchJourney.Result";
+  constexpr char kStepReached[] =
+      "CriticalUserJourney.SearchJourney.StepReached";
+  constexpr char kHatsEvent[] =
+      "CriticalUserJourney.SearchJourney.HaTSSurveyEvent";
+
+  for (const auto& entry : kCases) {
+    SCOPED_TRACE(entry.entry_point);
+    base::HistogramTester histograms;
+    base::RunLoop run_loop;
+    on_survey_launched = run_loop.QuitClosure();
+    delegate->NotifyCustomEvent(&source_browser, entry.event);
+    delegate->NotifyCustomEvent(&entry.completion_element.get(),
+                                kSearchResultsLoadedEventId);
+    run_loop.Run();
+
+    histograms.ExpectUniqueSample(
+        kResult, CriticalUserJourneySession::JourneyResult::kCompleted, 1);
+    histograms.ExpectBucketCount(kStepReached, static_cast<int>(entry.step), 1);
+    histograms.ExpectBucketCount(
+        kStepReached, static_cast<int>(SearchJourneySteps::kResultsLoaded), 1);
+    histograms.ExpectTotalCount(
+        base::StringPrintf(
+            "CriticalUserJourney.SearchJourney.Step%dToStep3Duration",
+            static_cast<int>(entry.step)),
+        1);
+    histograms.ExpectTotalCount(
+        "CriticalUserJourney.SearchJourney.OverallDuration", 1);
+    histograms.ExpectBucketCount(
+        kHatsEvent,
+        CriticalUserJourneyService::CriticalUserJourneyHaTSEvent::kTriggered,
+        1);
+    histograms.ExpectBucketCount(
+        kHatsEvent,
+        CriticalUserJourneyService::CriticalUserJourneyHaTSEvent::kShown, 1);
+    EXPECT_EQ(captured_psd[kCujJourneyNameKey], "SearchJourney");
+    EXPECT_EQ(captured_psd[kCujJourneyOutcomeKey], kCujJourneyOutcomeCompleted);
+    EXPECT_EQ(captured_psd[kCujEntryStepKey], entry.entry_point);
+    EXPECT_FALSE(captured_psd[kCujJourneyDurationKey].empty());
+    EXPECT_EQ(captured_psd.size(), 4u);
+  }
+}
+
+TEST(CriticalUserJourneySearchSurveyConfigTest,
+     RegistersExpectedTriggerIdAndPsdWhenEnabled) {
+  hats::SurveyConfigs default_configs;
+  hats::GetActiveSurveyConfigs(default_configs);
+  EXPECT_FALSE(default_configs.contains(kHatsSurveyTriggerSearchJourney));
+
+  base::test::ScopedFeatureList feature_list(
+      kHappinessTrackingSurveysForSearchJourney);
+  hats::SurveyConfigs active_configs;
+  hats::GetActiveSurveyConfigs(active_configs);
+  auto it = active_configs.find(kHatsSurveyTriggerSearchJourney);
+  ASSERT_NE(it, active_configs.end());
+  EXPECT_EQ(it->second.trigger_id, "BKy8JpnJ50ugnJ3q1cK0YpTiy7AG");
+  EXPECT_TRUE(it->second.product_specific_bits_data_fields.empty());
+  EXPECT_THAT(it->second.product_specific_string_data_fields,
+              testing::ElementsAre(kCujJourneyOutcomeKey, kCujJourneyNameKey,
+                                   kCujEntryStepKey, kCujJourneyDurationKey));
+}
 
 }  // namespace metrics

@@ -774,6 +774,13 @@ std::vector<hats::SurveyConfig> GetAllSurveyConfigs() {
       /*product_specific_bits_data_fields=*/std::vector<std::string>{},
       /*product_specific_string_data_fields=*/cuj_string_psd_fields);
 
+  survey_configs.emplace_back(
+      &metrics::kHappinessTrackingSurveysForSearchJourney,
+      metrics::kHatsSurveyTriggerSearchJourney,
+      /*presupplied_trigger_id=*/"BKy8JpnJ50ugnJ3q1cK0YpTiy7AG",
+      /*product_specific_bits_data_fields=*/std::vector<std::string>{},
+      /*product_specific_string_data_fields=*/cuj_string_psd_fields);
+
   // Lens overlay surveys.
   survey_configs.emplace_back(
       &lens::features::kLensOverlaySurvey, kHatsSurveyTriggerLensOverlayResults,

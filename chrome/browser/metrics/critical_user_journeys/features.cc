@@ -44,6 +44,11 @@ BASE_FEATURE_PARAM(base::TimeDelta,
                    kPickUpDwellThreshold,
                    &kPickUpJourney,
                    base::Seconds(15));
+BASE_FEATURE(kSearchJourney, base::FEATURE_ENABLED_BY_DEFAULT);
+BASE_FEATURE_PARAM(base::TimeDelta,
+                   kSearchJourneyPostLoadDelay,
+                   &kSearchJourney,
+                   base::Seconds(5));
 
 // HaTS.
 BASE_FEATURE(kHappinessTrackingSurveysForDownloadJourney,
@@ -96,5 +101,9 @@ const char kHatsSurveyTriggerPickUpJourney[] = "pick-up-journey";
 BASE_FEATURE(kHappinessTrackingSurveysForEditPdfJourney,
              base::FEATURE_DISABLED_BY_DEFAULT);
 const char kHatsSurveyTriggerEditPdfJourney[] = "edit-pdf-journey";
+
+BASE_FEATURE(kHappinessTrackingSurveysForSearchJourney,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+const char kHatsSurveyTriggerSearchJourney[] = "search-journey";
 
 }  // namespace metrics

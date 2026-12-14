@@ -37,6 +37,8 @@ BASE_DECLARE_FEATURE(kFocusModeJourney);
 BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kFocusModeMinCompletionDwell);
 BASE_DECLARE_FEATURE(kPickUpJourney);
 BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kPickUpDwellThreshold);
+BASE_DECLARE_FEATURE(kSearchJourney);
+BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kSearchJourneyPostLoadDelay);
 
 // HaTS Survey feature flags.
 BASE_DECLARE_FEATURE(kHappinessTrackingSurveysForDownloadJourney);
@@ -74,6 +76,9 @@ extern const char kHatsSurveyTriggerPickUpJourney[];
 
 BASE_DECLARE_FEATURE(kHappinessTrackingSurveysForEditPdfJourney);
 extern const char kHatsSurveyTriggerEditPdfJourney[];
+
+BASE_DECLARE_FEATURE(kHappinessTrackingSurveysForSearchJourney);
+extern const char kHatsSurveyTriggerSearchJourney[];
 
 }  // namespace metrics
 

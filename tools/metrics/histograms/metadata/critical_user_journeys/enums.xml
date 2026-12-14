@@ -150,6 +150,16 @@ This file defines enums used in Critical User Journey histograms.
 
 <!-- LINT.ThenChange(//chrome/browser/metrics/critical_user_journeys/critical_user_journey_registry.h:ReadAnythingJourneySteps) -->
 
+<!-- LINT.IfChange(SearchJourneySteps) -->
+
+<enum name="SearchJourneySteps">
+  <int value="1" label="Search initiated from omnibox"/>
+  <int value="2" label="Search initiated from NTP searchbox"/>
+  <int value="3" label="Search results loaded"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/metrics/critical_user_journeys/critical_user_journey_registry.h:SearchJourneySteps) -->
+
 <!-- LINT.IfChange(SettingsAppearanceThemesJourneySteps) -->
 
 <enum name="SettingsAppearanceThemesJourneySteps">

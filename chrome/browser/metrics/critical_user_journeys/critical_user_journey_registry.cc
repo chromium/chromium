@@ -60,6 +60,9 @@ void CriticalUserJourneyRegistry::AddJourneys() {
   HatsParams pick_up_hats_params;
   pick_up_hats_params.trigger = metrics::kHatsSurveyTriggerPickUpJourney;
 
+  HatsParams search_hats_params;
+  search_hats_params.trigger = metrics::kHatsSurveyTriggerSearchJourney;
+
   // ---------------------------------------------------------------------------
   // Existing Browser Journeys
   // ---------------------------------------------------------------------------
@@ -361,6 +364,22 @@ void CriticalUserJourneyRegistry::AddJourneys() {
                       PickUpJourneySteps::kExitedQuickBounce)
                    .SetExitBranch()})
           .LaunchHatsSurveyOnCompletion(pick_up_hats_params)
+          .Build());
+
+  // Search
+  AddJourney(
+      CriticalUserJourney::Builder(&kSearchJourney)
+          .AddAnyOf({Branch(kSearchInitiatedFromOmniboxEventId,
+                            SearchJourneySteps::kInitiatedFromOmnibox)
+                         .SetHatsEntryPoint("omnibox"),
+                     Branch(kSearchInitiatedFromNtpSearchboxEventId,
+                            SearchJourneySteps::kInitiatedFromNtpSearchbox)
+                         .SetHatsEntryPoint("new tab searchbox")})
+          .AddStep(kSearchResultsLoadedEventId,
+                   ui::InteractionSequence::StepType::kCustomEvent,
+                   SearchJourneySteps::kResultsLoaded,
+                   ui::InteractionSequence::ContextMode::kAny)
+          .LaunchHatsSurveyOnCompletion(search_hats_params)
           .Build());
 
   // ---------------------------------------------------------------------------

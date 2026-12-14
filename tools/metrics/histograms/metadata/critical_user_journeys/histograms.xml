@@ -35,6 +35,7 @@ chromium-metrics-reviews@google.com.
   <variant name="PinExtensionJourney"/>
   <variant name="PrintPreviewJourney" summary="Print Preview"/>
   <variant name="ReadAnythingJourney" summary="Reading Mode (Read Anything)"/>
+  <variant name="SearchJourney" summary="Search for information"/>
   <variant name="SettingsAppearanceThemesJourney"
       summary="Settings Appearance &amp; GM3 Themes"/>
   <variant name="SettingsClearBrowsingDataJourney"
@@ -166,6 +167,14 @@ chromium-metrics-reviews@google.com.
   <summary>
     Recorded when a step is {StepAction} in the ReadAnythingJourney.
   </summary>
+  <token key="StepAction" variants="CriticalUserJourneyStepAction"/>
+</histogram>
+
+<histogram name="CriticalUserJourney.SearchJourney.{StepAction}"
+    enum="SearchJourneySteps" expires_after="2027-05-09">
+  <owner>dljames@chromium.org</owner>
+  <owner>top-chrome-desktop-ui@google.com</owner>
+  <summary>Recorded when a step is {StepAction} in the SearchJourney.</summary>
   <token key="StepAction" variants="CriticalUserJourneyStepAction"/>
 </histogram>
 

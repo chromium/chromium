@@ -184,6 +184,16 @@ enum class PickUpJourneySteps {
 
 // These values are persisted to logs. Entries should not be renumbered and
 // numeric values should never be reused.
+// LINT.IfChange(SearchJourneySteps)
+enum class SearchJourneySteps {
+  kInitiatedFromOmnibox = 1,
+  kInitiatedFromNtpSearchbox = 2,
+  kResultsLoaded = 3,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/critical_user_journeys/enums.xml:SearchJourneySteps)
+
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
 // LINT.IfChange(SettingsAppearanceThemesJourneySteps)
 enum class SettingsAppearanceThemesJourneySteps {
   kAppearanceNavClicked = 1,
