@@ -413,6 +413,7 @@ Kung ayaw mo, iba-block ito ng iyong mga setting ng privacy. Papayagan nito ang 
 <translation id="1683083957814090281">Secure na i-update ang sasakyan</translation>
 <translation id="168693727862418163">Hindi na-validate ang value ng patakarang ito sa schema nito at babalewalain ito.</translation>
 <translation id="168841957122794586">Naglalaman ang server certificate ng isang mahinang cryptographic key.</translation>
+<translation id="1688473540025662423">Alisin ang <ph name="ATTACHMENT_TITLE" /></translation>
 <translation id="1688718429648938412">I-save ang loyalty card sa Wallet</translation>
 <translation id="1689333818294560261">Nickname</translation>
 <translation id="1699651774646344471">Puwede ka na ngayong gumamit ng mga address mula sa iyong Google Account</translation>
@@ -901,6 +902,7 @@ Kung ayaw mo, iba-block ito ng iyong mga setting ng privacy. Papayagan nito ang 
 <translation id="2482878487686419369">Mga Abiso</translation>
 <translation id="248348093745724435">Mga patakaran sa machine</translation>
 <translation id="248395913932153421">Araw</translation>
+<translation id="2484466472376869486">Lalabas dito ang iyong history</translation>
 <translation id="2491120439723279231">Naglalaman ng mga error ang certificate ng server.</translation>
 <translation id="2491414235131909199">Na-block ng extension ang page na ito</translation>
 <translation id="2493122313108999546">Na-resize</translation>

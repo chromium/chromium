@@ -892,6 +892,7 @@ Suriin ang iyong mga password anumang oras sa <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="1947136734041527201">Pinapayagan kang mag-sign in sa mga website gamit ang account mo sa serbisyo ng pagkakakilanlan</translation>
 <translation id="1949054568937504107">Sikat sa iyong rehiyon</translation>
 <translation id="1949332606889020901">Mga Crash ID</translation>
+<translation id="1949393936404125385"><ph name="MEMORY" /> (<ph name="MEMORY_LIVE" /> ang live)</translation>
 <translation id="1949980990364952348">Pangalan ng app</translation>
 <translation id="1951823516285577843">Maghanap ng alternatibo</translation>
 <translation id="1953626242273481999">Payagan ang remote na pag-debug?</translation>
@@ -2120,6 +2121,7 @@ Suriin ang iyong mga password anumang oras sa <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="3275464924531706548">I-collapse ang <ph name="HEADER" /></translation>
 <translation id="3275778913554317645">Buksan bilang window</translation>
 <translation id="3277325180914877290">Palakihin ang text</translation>
+<translation id="3278775704893809168">Panatilihing nakikita ang mga pamagat ng page at walang kahirap-hirap na pamahalaan ang mga grupo ng tab sa pamamagitan ng paglipat sa mga vertical na tab</translation>
 <translation id="3280237271814976245">I-save &amp;bilang...</translation>
 <translation id="3280243678470289153">Manatili sa Chrome</translation>
 <translation id="3282210178675490297">Nagbabahagi ng tab sa <ph name="APP_NAME" /></translation>
@@ -2865,6 +2867,7 @@ Suriin ang iyong mga password anumang oras sa <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="4029556917477724407">Bumalik mula sa page na <ph name="PAGE_TITLE" /></translation>
 <translation id="4031179711345676612">Pinapayagan ang mikropono</translation>
 <translation id="4031527940632463547">Na-block ang mga sensor</translation>
+<translation id="4032175885665689035">Siksikan ang mga tab?</translation>
 <translation id="4033471457476425443">Magdagdag ng bagong folder</translation>
 <translation id="4033963223187371752">Posibleng mag-embed ng content na tulad ng mga imahe o web frame na hindi secure ang mga secure na site</translation>
 <translation id="4034824040120875894">Printer</translation>
@@ -6467,6 +6470,7 @@ Ilagay ang iyong key file sa ligtas na lugar. Kailangan mo ito upang lumikha ng 
 <translation id="8018298733481692628">I-delete ang profile na ito?</translation>
 <translation id="8018313076035239964">Kontrolin kung anong impormasyon ang maaaring gamitin ng mga website at anong content ang maaaring ipakita ng mga ito sa iyo</translation>
 <translation id="801927266093816478">Pamahalaan kung paano ginagamit ng mga site ang cookies at iyong data</translation>
+<translation id="8019287756929464919">Nagpapadala ng data sa Google ang ilan sa mga feature na ito. Suriin ang mga nauugnay na setting para sa mga detalye</translation>
 <translation id="802154636333426148">Hindi na-download</translation>
 <translation id="8023133589013344428">Pamahalaan ang mga wika sa mga setting ng ChromeOS Flex</translation>
 <translation id="8023801379949507775">I-update ang mga extension ngayon</translation>
@@ -6607,6 +6611,7 @@ Ilagay ang iyong key file sa ligtas na lugar. Kailangan mo ito upang lumikha ng 
 <translation id="8163152278172770963">Huwag payagan ang mga site na awtomatikong pumasok sa picture-in-picture</translation>
 <translation id="8163708146810922598">pinakaluma</translation>
 <translation id="8164842729077473463">Patuloy na i-block ang site na ito sa paggamit ng mga identifier para mag-play ng pinoprotektahang content</translation>
+<translation id="8165789580595874008">Subukan Ito Ngayon</translation>
 <translation id="8168423969194642240">Puwede ka na ngayong mag-browse gamit ang Gemini na binuo para sa trabaho. Puwede itong maghanap ng impormasyon o magbigay ng mga sagot na nakabatay sa mga file at serbisyo ng iyong organisasyon.</translation>
 <translation id="8168435359814927499">Content</translation>
 <translation id="8169165065843881617">{NUM_TABS,plural, =1{Idagdag ang Tab sa Listahan ng Babasahin}one{Idagdag ang Mga Tab sa Listahan ng Babasahin}other{Idagdag ang Mga Tab sa Listahan ng Babasahin}}</translation>
@@ -6698,6 +6703,7 @@ Ilagay ang iyong key file sa ligtas na lugar. Kailangan mo ito upang lumikha ng 
 <translation id="8260177673299865994">Pahusayin ang proteksyon sa pag-download</translation>
 <translation id="8261378640211443080">Hindi nakalista ang extension na ito sa <ph name="IDS_EXTENSION_WEB_STORE_TITLE" /> at maaaring naidagdag nang hindi mo nalalaman.</translation>
 <translation id="8261506727792406068">I-delete</translation>
+<translation id="8262511836401011407">Makita ang higit pa sa mga pamagat ng page mo</translation>
 <translation id="8263149565724023141">Mga kaugnay na application</translation>
 <translation id="8263228331881858381">Na-save ang passkey</translation>
 <translation id="8264024885325823677">Pinapamahalaan ng iyong administrator ang setting na ito.</translation>
@@ -6821,6 +6827,7 @@ Ilagay ang iyong key file sa ligtas na lugar. Kailangan mo ito upang lumikha ng 
 <translation id="8398877366907290961">Magpatuloy</translation>
 <translation id="8399282673057829204">Tingnan ang password</translation>
 <translation id="8399889560226245071">{SELECTED_ITEMS,plural, =0{Mga bookmark}=1{Mga bookmark ({SELECTED_ITEMS})}one{Mga bookmark ({SELECTED_ITEMS})}other{Mga bookmark ({SELECTED_ITEMS})}}</translation>
+<translation id="8401381774125364040">Subukang ilipat sa gilid ang iyong mga tab</translation>
 <translation id="8403807918453631441">Masusuri ng <ph name="BRAND" /> ang iyong mga password kapag na-save mo ang mga ito</translation>
 <translation id="8405118833120731611">{0,plural, =1{Isara ang profile na ito}one{Isara ang profile na ito (# window)}other{Isara ang profile na ito (# na window)}}</translation>
 <translation id="8407199357649073301">Antas ng Log:</translation>

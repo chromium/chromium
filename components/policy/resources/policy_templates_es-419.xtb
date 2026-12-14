@@ -690,6 +690,7 @@ Si se establece en un valor mayor que 0 y menor que 2147483647, el dispositivo s
 
 Ten en cuenta que otros parámetros de configuración de actualización del dispositivo, como la fijación de versiones (<ph name="DEVICE_TARGET_VERSION_PREFIX_POLICY" />), la inhabilitación de actualizaciones (<ph name="DEVICE_AUTO_UPDATE_DISABLED_POLICY" />) o la configuración del canal de versiones (<ph name="DEVICE_RELEASE_CHANNEL_POLICY" />), pueden impedir que el dispositivo reciba las actualizaciones necesarias para iniciar la migración, incluso si se establece una fecha objetivo aquí. La política debe aplicarse siempre y el valor no establecido corresponde al valor predeterminado de Google, ya que su valor puede influir en el procesamiento de las políticas de actualización del dispositivo.</translation>
 <translation id="1447252610864877219">Permite que la app de Gemini realice acciones en las páginas web.</translation>
+<translation id="1448532609997015362">Habilitar la encriptación de encabezados RTP (cryptex) para WebRTC</translation>
 <translation id="1449083855104537880">Si estableces el valor "True" para la política, se mostrarán las opciones de accesibilidad en el menú de la bandeja del sistema. Si estableces el valor "False", no se mostrarán las opciones en el menú.
 
       Si configuras la política, los usuarios no podrán cambiarla. Si no la configuras, no se mostrarán las opciones de accesibilidad en el menú, pero los usuarios podrán hacerlas aparecer mediante la página Configuración.
@@ -1121,6 +1122,18 @@ En <ph name="MAC_OS_NAME" />, esta política solo está disponible en instancias
 Para los dispositivos administrados, si no estableces la política <ph name="CLOUD_REPORTING_ENABLED_POLICY_NAME" /> o la inhabilitas, se ignorará a nivel del navegador. En plataformas que no son <ph name="PRODUCT_OS_NAME" />, esa política solo es compatible con los navegadores que se inscribieron en <ph name="CLOUD_MANAGEMENT_ENROLLMENT_TOKEN" /> para <ph name="PRODUCT_NAME" />.
 
 En el caso de los perfiles administrados, si no estableces la política <ph name="CLOUD_PROFILE_REPORTING_ENABLED_POLICY_NAME" /> o la inhabilitas, se ignorarán estas políticas a nivel del perfil.</translation>
+<translation id="167696939740943514">Esta política controla la encriptación de encabezados RTP, según se define en la RFC 9335 ("cryptex")
+para WebRTC.
+
+Si habilitas esta política, se negocia la encriptación de encabezados RTP para
+WebRTC, a menos que el sitio establezca rtpHeaderEncryptionPolicy como "disable".
+
+Si inhabilitas esta política, no se ofrecerá ni se aceptará la encriptación de encabezados RTP para WebRTC, a menos que el sitio establezca rtpHeaderEncryptionPolicy como "require".
+
+Si no la estableces, el valor se define a través del proceso de lanzamiento predeterminado
+para la encriptación de encabezados RTP para WebRTC.
+
+Esta política es una medida temporal y se quitará después de algunos hitos.</translation>
 <translation id="1678137412645922426">Controlar el uso de <ph name="AES_KL_NAME" /> para la encriptación del almacenamiento de datos del usuario (en caso de ser compatible)</translation>
 <translation id="1682063842123336408">Indica el espacio libre en disco (expresado en GB) que se necesita para instalar <ph name="PLUGIN_VM_NAME" />.
 
@@ -4176,6 +4189,7 @@ Se quitó en Chrome 145 y, en su lugar, se recomienda usar el método requestSto
       Para obtener información detallada sobre los patrones de URL de sitios válidos, consulta https://chromeenterprise.google/policies/url-patterns. Se permite el uso de caracteres comodín (<ph name="WILDCARD_VALUE" />). Esta política solo establece coincidencias basadas en el origen; por lo tanto, se ignoran todas las rutas de acceso que se incluyan en el patrón de URL.
 
       Si no estableces esta política para un sitio, se aplicará la política de <ph name="DEFAULT_LOCAL_FONTS_SETTING_POLICY_NAME" /> al sitio, si se establece. De lo contrario, el permiso seguirá la configuración predeterminada del navegador y permitirá a los usuarios elegir este permiso para cada sitio.</translation>
+<translation id="3435774311504119791">Usar el valor predeterminado para la encriptación de encabezados RTP para WebRTC</translation>
 <translation id="3435796032110614169">Permite borrar el historial de trabajos de impresión</translation>
 <translation id="3435849940943480491">Las extensiones instaladas de manera automática siempre están habilitadas en el modo Aislado y no se pueden inhabilitar</translation>
 <translation id="3436217793443508863">El período sin intervención del usuario después del cual se bloquea la pantalla cuando el dispositivo esté funcionando con batería (en milisegundos)</translation>
@@ -10808,6 +10822,7 @@ Si un dominio no está presente en la lista, el <ph name="PASSWORD_MANAGER_NAME"
 Si no estableces la política, el <ph name="PASSWORD_MANAGER_NAME" /> estará disponible para todos los dominios.
 
 Para obtener información detallada sobre los patrones válidos de <ph name="URL_LABEL" />, consulta https://support.google.com/chrome/a?p=url_blocklist_filter_format.</translation>
+<translation id="7350486684289471921">Habilitar la encriptación de encabezados RTP para WebRTC</translation>
 <translation id="7357148531287978404">Inhabilitar la entrada de audio</translation>
 <translation id="7358299261566939984">Habilitar ServiceWorkerAutoPreload</translation>
 <translation id="7358359585412734876">Habilitar <ph name="LACROS_NAME" /></translation>
@@ -11213,6 +11228,7 @@ Para obtener información detallada sobre los patrones de URL válidos, consulta
 <translation id="7635106595080609261">Si habilitas la política o no la estableces, Chrome podrá mostrar diálogos de selección de archivos, y los usuarios podrán abrirlos.
 
       Si inhabilitas la política, cuando los usuarios realicen acciones que generen un diálogo de selección de archivos, como importar favoritos, subir archivos o guardar vínculos, se mostrará en su lugar un mensaje. Se considerará como si el usuario hubiera hecho clic en Cancelar en el diálogo de selección de archivos.</translation>
+<translation id="7636125652726482842">Inhabilitar la encriptación de encabezados RTP para WebRTC</translation>
 <translation id="7637522465980672147">Habilitar el control con gestos faciales</translation>
 <translation id="7638300388094655454">Google Cast</translation>
 <translation id="7638764766629234761">Permite el uso de notificaciones del sistema</translation>

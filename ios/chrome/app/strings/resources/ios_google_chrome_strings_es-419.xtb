@@ -1,6 +1,7 @@
 <?xml version="1.0" ?>
 <!DOCTYPE translationbundle>
 <translationbundle lang="es-419">
+<translation id="1074351264807130949">Gemini en Chrome usa la navegación automática para trabajar en tus pestañas y ayudarte a realizar tareas, como reservar citas, crear carritos de compras y más. Muestra sus pasos y trata de confirmar antes de realizar acciones sensibles. Puedes detenerlo o tomar el control en cualquier momento.</translation>
 <translation id="1076643793026027628">Chrome abre automáticamente los vínculos de Incógnito de YouTube en modo Incógnito.</translation>
 <translation id="1081114897601629648">No se importaron las siguientes contraseñas al Administrador de contraseñas de Google porque no cumplen con los requisitos.</translation>
 <translation id="1086486568852410168">Buscar con Google Lens</translation>
@@ -245,6 +246,7 @@ Espera unos minutos antes de cambiar de cuenta. Si cambias de cuenta ahora, se b
 <translation id="6373751563207403289">La Verificación de seguridad te protege de violaciones de la seguridad de los datos, sitios web inseguros y mucho más. Recibe alertas sobre cualquier problema de privacidad o seguridad que Chrome detecte.</translation>
 <translation id="6389317667633680932">Explora nuevas funciones que te ayudarán a aprovechar Chrome al máximo.</translation>
 <translation id="6427126399757991875">Tu organización está configurando Chrome…</translation>
+<translation id="6453685805545451386">Realiza tareas con la navegación automática de Chrome</translation>
 <translation id="6481963882741794338">Vincula Chrome y otros servicios de Google para la personalización y otros fines</translation>
 <translation id="6484712497741564393">Accediste como <ph name="EMAIL" />.
 
