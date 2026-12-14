@@ -205,6 +205,7 @@ source_set("impl") {
       "//chrome/browser/feed",
       "//chrome/browser/settings:jni_headers",
       "//chrome/browser/ui/android/tab_model",
+      "//components/cdm/browser",
       "//components/installedapp/android:jni_headers",
     ]
   }
@@ -362,6 +363,7 @@ source_set("unit_tests") {
       "//chrome/browser/android",
       "//chrome/browser/bookmarks",
       "//chrome/browser/ui/android/tab_model:test_support",
+      "//components/cdm/browser",
     ]
   }
 }

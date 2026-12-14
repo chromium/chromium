@@ -42,6 +42,15 @@
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/web_applications/web_app_command_manager.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
+#else
+#include "base/json/values_util.h"
+#include "base/time/time.h"
+#include "base/unguessable_token.h"
+#include "base/values.h"
+#include "components/cdm/browser/media_drm_storage_impl.h"
+#include "components/prefs/scoped_user_pref_update.h"
+#include "content/public/browser/storage_partition_config.h"
+#include "net/base/schemeful_site.h"
 #endif
 
 using ::testing::Contains;
@@ -229,6 +238,104 @@ TEST_F(ChromeBrowsingDataModelDelegateTest, RemoveIsolatedWebAppData) {
              content::BrowsingDataRemover::DATA_TYPE_CACHE) &
                 ~content::BrowsingDataRemover::DATA_TYPE_COOKIES,
             remover->GetLastUsedRemovalMaskForTesting());
+}
+#else
+namespace {
+
+// Stores a MediaDrm origin ID for `key` in the format used by
+// `cdm::MediaDrmStorageImpl`.
+void AddMediaDrmOriginId(PrefService* prefs, const blink::StorageKey& key) {
+  ScopedDictPrefUpdate update(prefs, cdm::prefs::kMediaDrmStorage);
+  update->Set(
+      key.origin().Serialize(),
+      base::DictValue()
+          .Set("origin_id",
+               base::UnguessableTokenToValue(base::UnguessableToken::Create()))
+          .Set("creation_time", base::Time::Now().InSecondsFSinceUnixEpoch())
+          .Set("sessions", base::DictValue()));
+}
+
+bool HasMediaDrmOriginId(PrefService* prefs, const blink::StorageKey& key) {
+  return prefs->GetDict(cdm::prefs::kMediaDrmStorage)
+      .contains(key.origin().Serialize());
+}
+
+std::vector<BrowsingDataModel::DataKey> GetCdmStorageKeys(
+    ChromeBrowsingDataModelDelegate* delegate) {
+  base::test::TestFuture<
+      std::vector<ChromeBrowsingDataModelDelegate::DelegateEntry>>
+      future;
+  delegate->GetAllDataKeys(future.GetCallback());
+  std::vector<BrowsingDataModel::DataKey> keys;
+  for (const auto& entry : future.Get()) {
+    if (entry.storage_type == BrowsingDataModel::StorageType::kCdmStorage) {
+      EXPECT_GT(entry.storage_size, 0u);
+      keys.push_back(entry.data_key);
+    }
+  }
+  return keys;
+}
+
+void RemoveCdmStorageKey(ChromeBrowsingDataModelDelegate* delegate,
+                         const blink::StorageKey& key) {
+  base::test::TestFuture<void> done;
+  delegate->RemoveDataKey(key, {BrowsingDataModel::StorageType::kCdmStorage},
+                          done.GetCallback());
+  EXPECT_TRUE(done.Wait());
+}
+
+}  // namespace
+
+TEST_F(ChromeBrowsingDataModelDelegateTest, GetAllDataKeysForMediaDrm) {
+  AddMediaDrmOriginId(profile()->GetPrefs(), StorageKey1());
+  EXPECT_THAT(GetCdmStorageKeys(delegate()),
+              ElementsAre(BrowsingDataModel::DataKey(StorageKey1())));
+}
+
+TEST_F(ChromeBrowsingDataModelDelegateTest, RemoveDataKeyForMediaDrm) {
+  PrefService* prefs = profile()->GetPrefs();
+  AddMediaDrmOriginId(prefs, StorageKey1());
+  AddMediaDrmOriginId(prefs, StorageKey2());
+
+  // Third-party storage keys must not clear first-party MediaDrm origin IDs.
+  blink::StorageKey third_party_key = blink::StorageKey::Create(
+      StorageKey1().origin(), net::SchemefulSite(StorageKey2().origin()),
+      blink::mojom::AncestorChainBit::kCrossSite);
+  RemoveCdmStorageKey(delegate(), third_party_key);
+  EXPECT_TRUE(HasMediaDrmOriginId(prefs, StorageKey1()));
+
+  RemoveCdmStorageKey(delegate(), StorageKey1());
+  EXPECT_FALSE(HasMediaDrmOriginId(prefs, StorageKey1()));
+  EXPECT_TRUE(HasMediaDrmOriginId(prefs, StorageKey2()));
+}
+
+TEST_F(ChromeBrowsingDataModelDelegateTest, OffTheRecordIgnoresMediaDrm) {
+  PrefService* regular_prefs = profile()->GetPrefs();
+  AddMediaDrmOriginId(regular_prefs, StorageKey1());
+
+  Profile* otr_profile =
+      profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  auto otr_delegate =
+      ChromeBrowsingDataModelDelegate::CreateForProfile(otr_profile);
+  EXPECT_TRUE(GetCdmStorageKeys(otr_delegate.get()).empty());
+  RemoveCdmStorageKey(otr_delegate.get(), StorageKey1());
+  EXPECT_TRUE(HasMediaDrmOriginId(regular_prefs, StorageKey1()));
+}
+
+TEST_F(ChromeBrowsingDataModelDelegateTest,
+       NonDefaultStoragePartitionIgnoresMediaDrm) {
+  PrefService* prefs = profile()->GetPrefs();
+  AddMediaDrmOriginId(prefs, StorageKey1());
+
+  content::StoragePartition* non_default_partition =
+      profile()->GetStoragePartition(content::StoragePartitionConfig::Create(
+          profile(), "test_domain", "test_name", /*in_memory=*/false));
+  auto non_default_delegate =
+      ChromeBrowsingDataModelDelegate::CreateForStoragePartition(
+          profile(), non_default_partition);
+  EXPECT_TRUE(GetCdmStorageKeys(non_default_delegate.get()).empty());
+  RemoveCdmStorageKey(non_default_delegate.get(), StorageKey1());
+  EXPECT_TRUE(HasMediaDrmOriginId(prefs, StorageKey1()));
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 

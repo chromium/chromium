@@ -31,6 +31,11 @@
 #include "chrome/browser/web_applications/isolated_web_apps/iwa_command_scheduler.h"
 #include "chrome/browser/web_applications/isolated_web_apps/remove_isolated_web_app_data.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
+#else
+#include "base/functional/bind.h"
+#include "base/time/time.h"
+#include "components/cdm/browser/media_drm_storage_impl.h"
+#include "url/gurl.h"
 #endif
 
 namespace {
@@ -63,6 +68,23 @@ void GetAllIsolatedWebAppDataKeys(
   web_app::IwaCommandScheduler::From(*provider).GetIsolatedWebAppBrowsingData(
       base::BindOnce(&IsolatedWebAppBrowsingDataToDelegateEntries)
           .Then(std::move(callback)));
+}
+#else
+std::vector<ChromeBrowsingDataModelDelegate::DelegateEntry>
+GetMediaDrmDelegateEntries(PrefService* prefs) {
+  // MediaDrm origin IDs have no known size, so report a small one.
+  static constexpr uint64_t kMediaDrmEntrySize = 100;
+  std::vector<ChromeBrowsingDataModelDelegate::DelegateEntry> entries;
+  for (const GURL& url : cdm::MediaDrmStorageImpl::GetAllOrigins(prefs)) {
+    url::Origin origin = url::Origin::Create(url);
+    if (origin.opaque()) {
+      continue;
+    }
+    entries.emplace_back(blink::StorageKey::CreateFirstParty(origin),
+                         BrowsingDataModel::StorageType::kCdmStorage,
+                         kMediaDrmEntrySize);
+  }
+  return entries;
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
@@ -137,6 +159,12 @@ void ChromeBrowsingDataModelDelegate::GetAllDataKeys(
   if (storage_partition_->GetConfig().is_default()) {
     GetAllIsolatedWebAppDataKeys(profile_, concurrent.CreateCallback());
   }
+#else
+  if (!profile_->IsOffTheRecord() &&
+      storage_partition_->GetConfig().is_default()) {
+    concurrent.CreateCallback().Run(
+        GetMediaDrmDelegateEntries(profile_->GetPrefs()));
+  }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
   GetAllMediaDeviceSaltDataKeys(concurrent.CreateCallback(), {});
@@ -191,6 +219,23 @@ void ChromeBrowsingDataModelDelegate::RemoveDataKey(
 
     web_app::RemoveIsolatedWebAppBrowsingData(profile_, origin,
                                               concurrent.CreateClosure());
+  }
+#else
+  if (!profile_->IsOffTheRecord() &&
+      storage_types.Has(BrowsingDataModel::StorageType::kCdmStorage) &&
+      storage_partition_->GetConfig().is_default()) {
+    if (const blink::StorageKey* storage_key =
+            std::get_if<blink::StorageKey>(&data_key);
+        storage_key && storage_key->IsFirstPartyContext()) {
+      cdm::MediaDrmStorageImpl::ClearMatchingLicenses(
+          profile_->GetPrefs(), base::Time::Min(), base::Time::Max(),
+          base::BindRepeating(
+              [](const url::Origin& origin, const GURL& url) {
+                return origin.IsSameOriginWith(url);
+              },
+              storage_key->origin()),
+          concurrent.CreateClosure());
+    }
   }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
