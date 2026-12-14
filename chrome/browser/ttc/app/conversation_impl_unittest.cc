@@ -296,8 +296,8 @@ class ConversationImplTest : public testing::Test {
   const media::AudioParameters params_{
       media::AudioParameters::AUDIO_PCM_LOW_LATENCY,
       media::ChannelLayoutConfig::Mono(), /*sample_rate=*/16000,
-      /*frames_per_buffer=*/1600};
-  const std::vector<int16_t> samples_ = std::vector<int16_t>(1600, 8192);
+      /*frames_per_buffer=*/640};
+  const std::vector<int16_t> samples_ = std::vector<int16_t>(640, 8192);
 };
 
 TEST_F(ConversationImplTest, ConstructorInitializesComponents) {
@@ -447,7 +447,7 @@ TEST_F(ConversationImplTest, SystemMicMuteReportedToSession) {
   EXPECT_CALL(backend(), SendAudioChunk(testing::_)).WillOnce([&run_loop] {
     run_loop.Quit();
   });
-  auto bus = media::AudioBus::Create(1, 1600);
+  auto bus = media::AudioBus::Create(1, 640);
   bus->Zero();
   audio_controller().Capture(bus.get(), base::TimeTicks::Now(), {}, 1.0);
   run_loop.Run();
@@ -464,8 +464,8 @@ TEST_F(ConversationImplTest, CapturedAudioRoutedToBackend) {
 
   // Use values that have exact representations in float:
   // e.g. 4096 = 4096/32768 = 0.125f, 8192 = 0.25f, 16384 = 0.5f.
-  // The FIFO expects a full 100ms chunk (1600 frames at 16kHz) to emit.
-  const size_t kNumFrames = 1600;
+  // The FIFO expects a full 40ms chunk (640 frames at 16kHz) to emit.
+  const size_t kNumFrames = 640;
   std::vector<int16_t> samples(kNumFrames);
   for (size_t i = 0; i < kNumFrames; ++i) {
     samples[i] = (i % 2 == 0) ? 4096 : 8192;
@@ -493,7 +493,7 @@ TEST_F(ConversationImplTest, CapturedAudioLevelReportedToSession) {
     run_loop.Quit();
   });
 
-  auto bus = media::AudioBus::Create(1, 1600);
+  auto bus = media::AudioBus::Create(1, 640);
   constexpr float kAmplitude = 0.25f;
   std::ranges::fill(bus->channel(0), kAmplitude);
   audio_controller().Capture(bus.get(), base::TimeTicks::Now(), {}, 1.0);
@@ -733,7 +733,7 @@ TEST_F(ConversationImplTest, AudioCapturedBeforeMuteIsNotSent) {
   conversation.OnBackendInitialized();
 
   // A full chunk is captured and posted to the main thread...
-  auto bus = media::AudioBus::Create(1, 1600);
+  auto bus = media::AudioBus::Create(1, 640);
   std::ranges::fill(bus->channel(0), 0.25f);
   audio_controller().Capture(bus.get(), base::TimeTicks::Now(), {}, 1.0);
 

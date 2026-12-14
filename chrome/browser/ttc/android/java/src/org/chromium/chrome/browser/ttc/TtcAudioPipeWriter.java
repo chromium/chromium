@@ -25,14 +25,16 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 @NullMarked
 class TtcAudioPipeWriter {
-    // 1 s of 100 ms chunks. Keeps queued audio fresh if the recognizer stalls briefly.
-    @VisibleForTesting static final int MAX_PENDING_CHUNKS = 10;
+    // 1 s of 16 kHz mono PCM16 audio (16000 samples/s * 2 bytes/sample). Keeps queued audio
+    // fresh if the recognizer stalls briefly, independent of the input chunk duration.
+    @VisibleForTesting static final int MAX_PENDING_BYTES = 32_000;
 
     private final ParcelFileDescriptor mReadFd;
     private final OutputStream mOut;
     private final Executor mWriterExecutor;
     private final Object mQueueLock = new Object();
     private final ArrayDeque<byte[]> mPendingChunks = new ArrayDeque<>();
+    private int mPendingBytes;
     private boolean mDrainScheduled;
     private final AtomicBoolean mClosed = new AtomicBoolean();
     private final AtomicBoolean mReadFdClosed = new AtomicBoolean();
@@ -84,10 +86,11 @@ class TtcAudioPipeWriter {
             if (mClosed.get()) {
                 return false;
             }
-            while (mPendingChunks.size() >= MAX_PENDING_CHUNKS) {
-                mPendingChunks.removeFirst();
+            while (!mPendingChunks.isEmpty() && mPendingBytes + pcm.length > MAX_PENDING_BYTES) {
+                mPendingBytes -= mPendingChunks.removeFirst().length;
             }
             mPendingChunks.addLast(pcm);
+            mPendingBytes += pcm.length;
             if (!mDrainScheduled) {
                 mDrainScheduled = true;
                 scheduleDrain = true;
@@ -119,6 +122,7 @@ class TtcAudioPipeWriter {
         }
         synchronized (mQueueLock) {
             mPendingChunks.clear();
+            mPendingBytes = 0;
         }
         closeReadFd();
         try {
@@ -136,6 +140,7 @@ class TtcAudioPipeWriter {
                     return;
                 }
                 pcm = mPendingChunks.removeFirst();
+                mPendingBytes -= pcm.length;
             }
             try {
                 mOut.write(pcm);

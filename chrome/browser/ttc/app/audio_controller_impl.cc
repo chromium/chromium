@@ -39,13 +39,15 @@ namespace {
 
 // Captured audio is always delivered to the backend as 16kHz mono PCM16. The
 // capture device itself is opened with its native parameters and converted to
-// this format.
+// this format. Use 40ms chunks (matching the backend audio tokenizer block
+// size) to minimize capture-buffering latency at the end of a user turn.
 constexpr int kBackendInputSampleRate = 16000;
-constexpr int kBackendInputChunkDurationMs = 100;
+constexpr int kBackendInputChunkDurationMs = 40;
 constexpr int kBackendInputSamplesPerChunk =
     kBackendInputSampleRate * kBackendInputChunkDurationMs / 1000;
 
-// WebRTC Audio Processing Module (APM) operates strictly on 10ms frames.
+// WebRTC Audio Processing Module (APM) operates strictly on 10ms frames,
+// independent of the backend delivery chunk duration above.
 constexpr int kAPMChunkDurationMs = 10;
 constexpr int kAPMSamplesPerBuffer =
     kBackendInputSampleRate * kAPMChunkDurationMs / 1000;
@@ -312,8 +314,6 @@ void AudioControllerImpl::OnInputDeviceParametersReceived(
         input_params, GetBackendInputAudioParameters());
   }
 
-  capture_fifo_->Reset(kBackendInputSamplesPerChunk);
-
   mojo::PendingRemote<media::mojom::AudioStreamFactory> stream_factory;
   factory_binder_.Run(stream_factory.InitWithNewPipeAndPassReceiver());
 
@@ -370,6 +370,9 @@ void AudioControllerImpl::StopCapture() {
     audio_capturer_source_ = nullptr;
   }
   capture_converter_.reset();
+  // Discard any partial audio buffered in the capture FIFO now that the capture
+  // thread has joined so pre-mute samples cannot carry over after unmuting.
+  capture_fifo_->Reset(kBackendInputSamplesPerChunk);
   // Drops audio captured before this that's still on its way to the main
   // thread.
   ResetCaptureCallbackRunner();

@@ -70,24 +70,32 @@ public class TtcAudioPipeWriterTest {
         ManualExecutor executor = new ManualExecutor();
         TtcAudioPipeWriter writer = new TtcAudioPipeWriter(readFd, out, executor);
 
-        int totalChunks = TtcAudioPipeWriter.MAX_PENDING_CHUNKS + 2;
+        // 40 ms at 16 kHz mono PCM16 = 640 samples * 2 bytes/sample = 1280 bytes.
+        // MAX_PENDING_BYTES (32000) holds 25 such chunks.
+        int chunkBytes = 1280;
+        int retainedChunks = TtcAudioPipeWriter.MAX_PENDING_BYTES / chunkBytes;
+        int totalChunks = retainedChunks + 2;
         for (int i = 0; i < totalChunks; i++) {
-            assertTrue(writer.write(new byte[] {(byte) i}));
+            byte[] chunk = new byte[chunkBytes];
+            chunk[0] = (byte) i;
+            assertTrue(writer.write(chunk));
         }
 
-        // Draining writes only the newest MAX_PENDING_CHUNKS chunks.
+        // Draining writes only the newest chunks fitting within MAX_PENDING_BYTES in order.
         executor.runAll();
         byte[] written = out.toByteArray();
-        assertEquals(TtcAudioPipeWriter.MAX_PENDING_CHUNKS, written.length);
-        for (int i = 0; i < written.length; i++) {
-            assertEquals((byte) (i + 2), written[i]);
+        assertEquals(TtcAudioPipeWriter.MAX_PENDING_BYTES, written.length);
+        for (int i = 0; i < retainedChunks; i++) {
+            assertEquals((byte) (i + 2), written[i * chunkBytes]);
         }
 
         // New chunks are accepted after draining.
-        assertTrue(writer.write(new byte[] {99}));
+        byte[] nextChunk = new byte[chunkBytes];
+        nextChunk[0] = (byte) 99;
+        assertTrue(writer.write(nextChunk));
         executor.runAll();
-        assertEquals(TtcAudioPipeWriter.MAX_PENDING_CHUNKS + 1, out.size());
-        assertEquals((byte) 99, out.toByteArray()[out.size() - 1]);
+        assertEquals(TtcAudioPipeWriter.MAX_PENDING_BYTES + chunkBytes, out.size());
+        assertEquals((byte) 99, out.toByteArray()[TtcAudioPipeWriter.MAX_PENDING_BYTES]);
     }
 
     @Test

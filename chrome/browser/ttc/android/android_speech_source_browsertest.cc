@@ -35,8 +35,8 @@
 namespace ttc {
 namespace {
 
-// 100 ms of 16 kHz mono audio, the chunk that a TTC session delivers.
-constexpr size_t kChunkSamples = 1600;
+// 40 ms of 16 kHz mono audio, the chunk that a TTC session delivers.
+constexpr size_t kChunkSamples = 640;
 
 // Returns 20 s of speech as 16 kHz mono from the 48 kHz stereo PCM16 test
 // fixture by averaging 3 left-channel samples per output sample.
@@ -97,7 +97,7 @@ IN_PROC_BROWSER_TEST_F(AndroidSpeechSourceBrowserTest,
                        MANUAL_FeedsRecordedSpeech) {
   std::vector<int16_t> pcm = ReadSpeech();
   ASSERT_FALSE(pcm.empty());
-  pcm.resize(pcm.size() + 50 * kChunkSamples);
+  pcm.resize(pcm.size() + 125 * kChunkSamples);
 
   const media::AudioParameters params(
       media::AudioParameters::AUDIO_PCM_LOW_LATENCY,
@@ -121,7 +121,7 @@ IN_PROC_BROWSER_TEST_F(AndroidSpeechSourceBrowserTest,
 
   base::span<const int16_t> rest(pcm);
   base::RepeatingTimer timer;
-  timer.Start(FROM_HERE, base::Milliseconds(100),
+  timer.Start(FROM_HERE, base::Milliseconds(40),
               base::BindLambdaForTesting([&] {
                 if (rest.empty()) {
                   run_loop.Quit();

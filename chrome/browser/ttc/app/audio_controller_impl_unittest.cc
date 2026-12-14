@@ -109,6 +109,13 @@ class AudioControllerImplTest : public testing::Test {
         });
   }
 
+  void FlushCurrentSequence() {
+    base::RunLoop run_loop;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
+  }
+
   base::test::SingleThreadTaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   media::MockAudioManager audio_manager_{
@@ -141,7 +148,7 @@ TEST_F(AudioControllerImplTest, LoopbackCaptureToPlayback) {
         completion_loop.Quit();
       });
 
-  const int frames = 1600;
+  const int frames = 640;
   auto input_bus = media::AudioBus::Create(1, frames);
   for (int i = 0; i < frames; ++i) {
     // Generate a simple linear ramp signal normalized between -0.5 and +0.5
@@ -164,7 +171,7 @@ TEST_F(AudioControllerImplTest, LoopbackCaptureToPlayback) {
   EXPECT_EQ(rendered, frames);
   completion_loop.Run();
 
-  EXPECT_EQ(played_duration, base::Milliseconds(100));
+  EXPECT_EQ(played_duration, base::Milliseconds(40));
   EXPECT_FALSE(controller.is_playing());
 
   // Verify the rendered audio samples match the input audio samples closely
@@ -193,7 +200,7 @@ TEST_F(AudioControllerImplTest, LoopbackWithDelay) {
         capture_loop.Quit();
       });
 
-  const int frames = 1600;
+  const int frames = 640;
   auto input_bus = media::AudioBus::Create(1, frames);
   for (int i = 0; i < frames; ++i) {
     input_bus->channel(0)[i] = 0.25f;
@@ -231,7 +238,7 @@ TEST_F(AudioControllerImplTest, AudioEnergyCalculation) {
         energy_loop.Quit();
       });
 
-  const int frames = 1600;
+  const int frames = 640;
   auto input_bus = media::AudioBus::Create(1, frames);
   for (int i = 0; i < frames; ++i) {
     input_bus->channel(0)[i] = 0.5f;
@@ -408,7 +415,7 @@ TEST_F(AudioControllerImplTest, CaptureMutedReportsWhetherAtStreamStart) {
 
   bool delivered = false;
   EXPECT_CALL(observer_, OnCapturedAudio).WillOnce([&] { delivered = true; });
-  auto bus = media::AudioBus::Create(1, 1600);
+  auto bus = media::AudioBus::Create(1, 640);
   bus->Zero();
   controller.Capture(bus.get(), base::TimeTicks::Now(), {}, 1.0);
   ASSERT_TRUE(base::test::RunUntil([&]() { return delivered; }));
@@ -434,7 +441,7 @@ TEST_F(AudioControllerImplTest, StopCaptureDropsUndeliveredAudio) {
 
   // A full chunk is captured and posted to the main thread, but capture stops
   // before it's delivered.
-  auto bus = media::AudioBus::Create(1, 1600);
+  auto bus = media::AudioBus::Create(1, 640);
   bus->Zero();
   controller.Capture(bus.get(), base::TimeTicks::Now(), {}, 1.0);
   controller.StopCapture();
@@ -694,6 +701,7 @@ TEST_F(AudioControllerImplTest,
   EXPECT_FALSE(fake_factory.has_processing_config());
   EXPECT_FALSE(fake_factory.last_enable_agc());
   EXPECT_EQ(fake_factory.last_params().sample_rate(), 48000);
+  EXPECT_EQ(fake_factory.last_params().frames_per_buffer(), 1920);
 }
 
 TEST_F(AudioControllerImplTest, HardwareLackingAecEngagesSoftwareAec) {
@@ -773,8 +781,7 @@ TEST_F(AudioControllerImplTest, ChromeOSUsesAndReportsBoardCrasEffects) {
 }
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
-TEST_F(AudioControllerImplTest,
-       FifoAggregatesTen10msChunksIntoOne100msChunk) {
+TEST_F(AudioControllerImplTest, FifoAggregatesFour10msChunksIntoOne40msChunk) {
   AudioControllerImpl controller;
   controller.AddObserver(&observer_);
 
@@ -787,26 +794,28 @@ TEST_F(AudioControllerImplTest,
         callback_count++;
         delivered_pcm.assign(pcm_data.begin(), pcm_data.end());
         EXPECT_EQ(params.sample_rate(), 16000);
-        EXPECT_EQ(params.frames_per_buffer(), 1600);
+        EXPECT_EQ(params.frames_per_buffer(), 640);
         capture_loop.Quit();
       });
 
-  // Deliver nine 10ms chunks (160 frames each at 16kHz) -> total 1440 frames.
-  // Should NOT trigger delivery yet (1600 required).
+  // Deliver three 10ms chunks (160 frames each at 16kHz) -> total 480 frames.
+  // Should NOT trigger delivery yet (640 required).
   auto chunk_bus = media::AudioBus::Create(1, 160);
   chunk_bus->Zero();
-  for (int i = 0; i < 9; ++i) {
+  for (int i = 0; i < 3; ++i) {
     controller.Capture(chunk_bus.get(), base::TimeTicks::Now(), {}, 1.0);
   }
+  FlushCurrentSequence();
   EXPECT_EQ(callback_count, 0);
 
-  // Deliver the 10th 10ms chunk (total reaches 1600 frames).
-  // Exactly one 100ms chunk (1600 frames) should be emitted.
+  // Deliver the 4th 10ms chunk (total reaches 640 frames).
+  // Exactly one 40ms chunk (640 frames) should be emitted.
   controller.Capture(chunk_bus.get(), base::TimeTicks::Now(), {}, 1.0);
   capture_loop.Run();
+  FlushCurrentSequence();
 
   EXPECT_EQ(callback_count, 1);
-  EXPECT_EQ(delivered_pcm.size(), 1600u);
+  EXPECT_EQ(delivered_pcm.size(), 640u);
 }
 
 TEST_F(AudioControllerImplTest, StopCaptureFlushesFifo) {
@@ -819,23 +828,32 @@ TEST_F(AudioControllerImplTest, StopCaptureFlushesFifo) {
                           const media::AudioParameters& params,
                           float energy) { callback_count++; });
 
-  // Push partial audio into FIFO (5 chunks of 160 frames = 800 frames).
+  // Push partial audio into FIFO (2 chunks of 160 frames = 320 frames).
   auto chunk_bus = media::AudioBus::Create(1, 160);
   chunk_bus->Zero();
-  for (int i = 0; i < 5; ++i) {
+  for (int i = 0; i < 2; ++i) {
     controller.Capture(chunk_bus.get(), base::TimeTicks::Now(), {}, 1.0);
   }
+  FlushCurrentSequence();
   EXPECT_EQ(callback_count, 0);
 
   // StopCapture resets the FIFO.
   controller.StopCapture();
 
-  // In a new session, pushing 5 more chunks (800 frames) should NOT trigger
-  // delivery from old leftover frames (it would if old 800 + new 800 = 1600).
-  for (int i = 0; i < 5; ++i) {
+  // In a new session, pushing 2 more chunks (320 frames) should NOT trigger
+  // delivery from old leftover frames (it would if old 320 + new 320 = 640).
+  for (int i = 0; i < 2; ++i) {
     controller.Capture(chunk_bus.get(), base::TimeTicks::Now(), {}, 1.0);
   }
+  FlushCurrentSequence();
   EXPECT_EQ(callback_count, 0);
+
+  // Pushing 2 more chunks reaches 640 fresh frames and does trigger delivery.
+  for (int i = 0; i < 2; ++i) {
+    controller.Capture(chunk_bus.get(), base::TimeTicks::Now(), {}, 1.0);
+  }
+  FlushCurrentSequence();
+  EXPECT_EQ(callback_count, 1);
 }
 
 TEST_F(AudioControllerImplTest, PlayAudioExtractsAndDispatchesAudioEnvelope) {
@@ -963,7 +981,7 @@ TEST_F(AudioControllerImplTest, ReportsMicLevelToDebugSink) {
                     const media::AudioParameters& params,
                     float energy) { observed_energy = energy; });
 
-  auto input_bus = media::AudioBus::Create(1, 1600);
+  auto input_bus = media::AudioBus::Create(1, 640);
   for (int i = 0; i < input_bus->frames(); ++i) {
     input_bus->channel(0)[i] = 0.5f;
   }
@@ -1002,7 +1020,7 @@ TEST_F(AudioControllerImplTest, DebugSinkIsOptional) {
   controller.AddObserver(&observer_);
   EXPECT_CALL(observer_, OnCapturedAudio);
 
-  auto input_bus = media::AudioBus::Create(1, 1600);
+  auto input_bus = media::AudioBus::Create(1, 640);
   input_bus->Zero();
   controller.Capture(input_bus.get(), base::TimeTicks::Now(), {}, 1.0);
   controller.OnCaptureMuted(true);

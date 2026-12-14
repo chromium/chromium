@@ -166,7 +166,7 @@ void TtcEvalHarness::SendAudio(base::span<const int16_t> pcm16_samples,
   injected_audio_.assign(pcm16_samples.begin(), pcm16_samples.end());
   injected_audio_offset_ = 0;
 
-  audio_pump_timer_.Start(FROM_HERE, base::Milliseconds(100),
+  audio_pump_timer_.Start(FROM_HERE, base::Milliseconds(40),
                           base::BindRepeating(&TtcEvalHarness::PumpAudio,
                                               weak_factory_.GetWeakPtr()));
 }
@@ -177,7 +177,7 @@ void TtcEvalHarness::PumpAudio() {
     return;
   }
 
-  constexpr size_t kChunkSamples = 1600;  // 100 ms at 16 kHz.
+  constexpr size_t kChunkSamples = 640;  // 40 ms at 16 kHz.
   if (injected_audio_offset_ < injected_audio_.size()) {
     size_t chunk_size = std::min(
         kChunkSamples, injected_audio_.size() - injected_audio_offset_);

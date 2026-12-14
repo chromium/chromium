@@ -294,16 +294,21 @@ class TtcDebugSession final : public DebugSink {
   static constexpr float kSpeechOffLevel = 0.01f;
   static constexpr float kDigitalSilenceLevel = 1e-4f;
   // Duration of one mic level / audio input chunk.
-  static constexpr base::TimeDelta kChunkDuration = base::Milliseconds(100);
-  static constexpr int kSpeechOnChunks = 3;   // 300 ms at 100 ms chunks.
-  static constexpr int kSpeechOffChunks = 8;  // 800 ms.
+  static constexpr base::TimeDelta kChunkDuration = base::Milliseconds(40);
+  static constexpr base::TimeDelta kSpeechOnDuration = base::Milliseconds(320);
+  static constexpr base::TimeDelta kSpeechOffDuration = base::Milliseconds(800);
+  static constexpr int kSpeechOnChunks =
+      static_cast<int>(kSpeechOnDuration.IntDiv(kChunkDuration));
+  static constexpr int kSpeechOffChunks =
+      static_cast<int>(kSpeechOffDuration.IntDiv(kChunkDuration));
   static constexpr base::TimeDelta kNoResponseTimeout = base::Seconds(6);
   static constexpr base::TimeDelta kFlushInterval = base::Milliseconds(100);
 
   // Memory bounds. The frequent events (IsFrequentEvent()), several a second
   // while audio flows, have a cap of their own, so that they can't crowd out
   // the others in a long session.
-  static constexpr size_t kMaxFrequentEvents = 200000;
+  // ~2.8 hours at 40 ms audio chunks (~50 frequent events/s).
+  static constexpr size_t kMaxFrequentEvents = 500000;
   static constexpr size_t kMaxOtherEvents = 50000;
   // Total bytes of event labels; further events are dropped like past their
   // cap.
@@ -337,7 +342,9 @@ class TtcDebugSession final : public DebugSink {
   // Detector thresholds.
   static constexpr base::TimeDelta kToolTimeout = base::Seconds(15);
   static constexpr base::TimeDelta kModelFollowUpTimeout = base::Seconds(10);
-  static constexpr int kMicSilenceIssueChunks = 30;  // 3 s.
+  static constexpr base::TimeDelta kMicSilenceIssueDuration = base::Seconds(3);
+  static constexpr int kMicSilenceIssueChunks =
+      static_cast<int>(kMicSilenceIssueDuration.IntDiv(kChunkDuration));
   static constexpr base::TimeDelta kPlaybackStallTimeout = base::Seconds(2);
   static constexpr base::TimeDelta kDetectorInterval = base::Milliseconds(250);
   static constexpr size_t kMaxActorStepsPerTool = 60;
