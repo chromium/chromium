@@ -32,10 +32,6 @@ class WebContents;
 struct ClipboardPasteData;
 }  // namespace content
 
-namespace safe_browsing {
-class SafeBrowsingNavigationObserverManager;
-}  // namespace safe_browsing
-
 namespace enterprise_connectors {
 
 class BinaryUploadService;
@@ -402,9 +398,6 @@ class ContentAnalysisDelegate : public ContentAnalysisDelegateBase,
   // Returns the BinaryUploadService used to upload content for deep scanning.
   // Virtual to override in tests.
   virtual BinaryUploadService* GetBinaryUploadService();
-
-  safe_browsing::SafeBrowsingNavigationObserverManager*
-  GetNavigationObserverManager() const;
 
   // Returns the content transfer method for the action. This is only used for
   // reporting and can be empty if the exact transfer method isn't supported in

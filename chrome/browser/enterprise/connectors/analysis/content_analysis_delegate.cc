@@ -32,14 +32,9 @@
 #include "chrome/browser/enterprise/connectors/connectors_service.h"
 #include "chrome/browser/enterprise/connectors/referrer_cache_utils.h"
 #include "chrome/browser/enterprise/connectors/reporting/reporting_event_router_factory.h"
-#include "chrome/browser/file_util_service.h"
 #include "chrome/browser/policy/dm_token_utils.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/safe_browsing/cloud_content_scanning/deep_scanning_utils.h"
-#include "chrome/browser/safe_browsing/cloud_content_scanning/file_analysis_request.h"
-#include "chrome/browser/safe_browsing/download_protection/check_client_download_request.h"
-#include "chrome/browser/safe_browsing/navigation_observer/safe_browsing_navigation_observer_manager_factory.h"
-#include "chrome/browser/safe_browsing/realtime/chrome_enterprise_url_lookup_service_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/enterprise/buildflags/buildflags.h"
@@ -1174,12 +1169,6 @@ void ContentAnalysisDelegate::FillAllResultsWith(bool status) {
 
 BinaryUploadService* ContentAnalysisDelegate::GetBinaryUploadService() {
   return GetBinaryUploadServiceForConnector(profile_, data_.settings);
-}
-
-safe_browsing::SafeBrowsingNavigationObserverManager*
-ContentAnalysisDelegate::GetNavigationObserverManager() const {
-  return safe_browsing::SafeBrowsingNavigationObserverManagerFactory::
-      GetForBrowserContext(profile_);
 }
 
 bool ContentAnalysisDelegate::UpdateUI() {
