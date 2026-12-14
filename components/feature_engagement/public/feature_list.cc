@@ -142,7 +142,7 @@ const base::Feature* const kAllFeatures[] = {
     &kIPHThreeDotMenuBackButton,
     &kIPHTouchToSearchCalloutFeature,
     &kIPHTranslateMenuButtonFeature,
-    // keep-sorted end
+// keep-sorted end
 // ALL_FEATURES_ANDROID_END
 #else
     // keep-sorted start case=no
@@ -265,6 +265,7 @@ const base::Feature* const kAllFeatures[] = {
     &kIPHExtensionsZeroStatePromoFeature,
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
     // keep-sorted start case=no
+    &kIPH_VerticalTabsPostUndoFeature,
     &kIPH_VerticalTabsTabGroupsInOrganizerFeature,
     &kIPHBackNavigationMenuFeature,
     &kIPHBatterySaverModeFeature,

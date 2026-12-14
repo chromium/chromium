@@ -2330,6 +2330,19 @@ void MaybeRegisterChromeFeaturePromos(
                 "their ideal width.")));
   }
 
+  // kIPH_VerticalTabsPostUndoFeature:
+  registry.RegisterFeature(std::move(
+      FeaturePromoSpecification::CreateForToastPromo(
+          feature_engagement::kIPH_VerticalTabsPostUndoFeature,
+          kTabStripFrameDialogAnchorId, IDS_VERTICAL_TABS_POST_UNDO_IPH_BODY,
+          IDS_VERTICAL_TABS_POST_UNDO_IPH_SCREENREADER,
+          FeaturePromoSpecification::AcceleratorInfo())
+          .SetBubbleArrow(HelpBubbleArrow::kTopCenter)
+          .SetBubbleIcon(kLightbulbOutlineIcon)
+          .SetMetadata(161, "agale@chromium.org",
+                       "Triggered when the user clicks Undo on the vertical "
+                       "tabs undo infobar.")));
+
   // kIPHTabGroupsFocusingFeature:
   registry.RegisterFeature(std::move(
       FeaturePromoSpecification::CreateForSnoozePromo(
@@ -2394,10 +2407,10 @@ void MaybeRegisterChromeFeaturePromos(
                   tutorial_service->LogIPHLinkClicked(
                       kContextualTasksTutorialId, true);
                 }
-                if (auto* model = PinnedToolbarActionsModel::Get(
-                        browser->GetProfile())) {
-                  model->UpdatePinnedState(
-                      kActionSidePanelShowContextualTasks, true);
+                if (auto* model =
+                        PinnedToolbarActionsModel::Get(browser->GetProfile())) {
+                  model->UpdatePinnedState(kActionSidePanelShowContextualTasks,
+                                           true);
                 }
               }))
           .SetBubbleTitleText(

@@ -299,6 +299,8 @@ BASE_FEATURE(kIPHSplitViewHorizontalIndirectAccessFeature,
 BASE_FEATURE(kIPHVerticalTabsExpandOnHoverFeature,
              "IPH_VerticalTabsExpandOnHoverFeature",
              base::FEATURE_ENABLED_BY_DEFAULT);
+BASE_FEATURE(kIPH_VerticalTabsPostUndoFeature,
+             base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kIPH_VerticalTabsTabGroupsInOrganizerFeature,
              base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kIPHVerticalTabstripTutorialFeature,
@@ -998,7 +1000,6 @@ BASE_FEATURE(kIPHiOSFeedSwipeStaticFeature,
 BASE_FEATURE(kIPHiOSFeedSwipeAnimatedFeature,
              "IPH_iOSFeedSwipeAnimatedFeature",
              base::FEATURE_ENABLED_BY_DEFAULT);
-
 
 BASE_FEATURE(kIPHIOSPageActionMenu,
              "IPH_iOSPageActionMenu",

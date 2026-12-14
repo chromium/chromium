@@ -32,8 +32,10 @@
 #include "chrome/browser/ui/tabs/vertical_tab_strip_enablement_utils.h"
 #include "chrome/browser/ui/tabs/vertical_tab_strip_metrics.h"
 #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
+#include "chrome/browser/ui/user_education/browser_user_education_interface.h"
 #include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
+#include "components/feature_engagement/public/feature_constants.h"
 #include "components/infobars/core/infobar_delegate.h"
 #include "components/prefs/pref_service.h"
 #include "components/strings/grit/components_strings.h"
@@ -627,14 +629,20 @@ void RegisterInfoBars() {
                   auto* const tab =
                       tabs::TabInterface::MaybeGetFromContents(web_contents);
                   CHECK(tab);
+                  BrowserWindowInterface* const browser =
+                      tab->GetBrowserWindowInterface();
                   auto* const controller =
-                      tabs::VerticalTabStripStateController::From(
-                          tab->GetBrowserWindowInterface());
+                      tabs::VerticalTabStripStateController::From(browser);
                   CHECK(controller);
                   controller->SetVerticalTabsEnabled(false);
                   tabs::RecordVerticalTabStripModeChanged(
                       /*is_vertical=*/false,
                       tabs::VerticalTabStripEntryPoint::kUndoInfoBar);
+                  if (auto* const user_education =
+                          BrowserUserEducationInterface::From(browser)) {
+                    user_education->MaybeShowFeaturePromo(
+                        feature_engagement::kIPH_VerticalTabsPostUndoFeature);
+                  }
                 }))
             .Build();
     browser_infobar_manager->Register(std::move(spec));

@@ -12,6 +12,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/profiles/profile_test_util.h"
+#include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/interaction/browser_elements.h"
@@ -40,6 +41,9 @@
 #include "ui/views/controls/button/label_button.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/label.h"
+#include "ui/views/view.h"
+#include "ui/views/view_class_properties.h"
+#include "ui/views/view_utils.h"
 #include "ui/webui/resources/js/browser_command/browser_command.mojom.h"
 #include "url/gurl.h"
 
@@ -69,7 +73,8 @@ class VerticalTabIphControllerInteractiveUiTest
   VerticalTabIphControllerInteractiveUiTest()
       : InteractiveFeaturePromoTest(UseDefaultTrackerAllowingPromosWithParams(
             {{feature_engagement::kIPHVerticalTabstripTutorialFeature,
-              {{"x_min_tabs_for_promo", "2"}}}})) {}
+              {{"x_min_tabs_for_promo", "2"}}},
+             {feature_engagement::kIPH_VerticalTabsPostUndoFeature, {}}})) {}
   ~VerticalTabIphControllerInteractiveUiTest() override = default;
 };
 
@@ -133,7 +138,9 @@ IN_PROC_BROWSER_TEST_F(VerticalTabIphControllerInteractiveUiTest,
         tabs::VerticalTabStripStateController::From(browser())
             ->SetVerticalTabsEnabled(false);
       }),
-      WaitForHide(ConfirmInfoBar::kInfoBarElementId));
+      WaitForHide(ConfirmInfoBar::kInfoBarElementId),
+      CheckPromoRequested(feature_engagement::kIPH_VerticalTabsPostUndoFeature,
+                          false));
 
   EXPECT_FALSE(tabs::VerticalTabStripStateController::From(browser())
                    ->ShouldDisplayVerticalTabs());
@@ -148,7 +155,24 @@ IN_PROC_BROWSER_TEST_F(VerticalTabIphControllerInteractiveUiTest,
       Do([this]() { ExecuteWhatsNewEnableVerticalTabsCommand(browser()); }),
       WaitForShow(ConfirmInfoBar::kInfoBarElementId),
       PressButton(ConfirmInfoBar::kCancelButtonElementId),
-      WaitForHide(ConfirmInfoBar::kInfoBarElementId));
+      WaitForHide(ConfirmInfoBar::kInfoBarElementId),
+      WaitForPromo(feature_engagement::kIPH_VerticalTabsPostUndoFeature),
+      CheckViewProperty(
+          user_education::HelpBubbleView::kBodyTextIdForTesting,
+          &views::Label::GetText,
+          l10n_util::GetStringUTF16(IDS_VERTICAL_TABS_POST_UNDO_IPH_BODY)),
+      CheckView(user_education::HelpBubbleView::kHelpBubbleElementIdForTesting,
+                [](views::View* view) {
+                  auto* const bubble =
+                      views::AsViewClass<user_education::HelpBubbleView>(view);
+                  return bubble &&
+                         bubble->GetDefaultButtonForTesting() == nullptr &&
+                         bubble->GetAnchorView() &&
+                         bubble->GetAnchorView()->GetProperty(
+                             views::kElementIdentifierKey) ==
+                             kTabStripFrameGrabHandleElementId;
+                }),
+      PressClosePromoButton());
 
   EXPECT_FALSE(tabs::VerticalTabStripStateController::From(browser())
                    ->ShouldDisplayVerticalTabs());
@@ -170,7 +194,9 @@ IN_PROC_BROWSER_TEST_F(VerticalTabIphControllerInteractiveUiTest,
       Do([this]() { ExecuteWhatsNewEnableVerticalTabsCommand(browser()); }),
       WaitForShow(ConfirmInfoBar::kInfoBarElementId),
       PressButton(ConfirmInfoBar::kDismissButtonElementId),
-      WaitForHide(ConfirmInfoBar::kInfoBarElementId));
+      WaitForHide(ConfirmInfoBar::kInfoBarElementId),
+      CheckPromoRequested(feature_engagement::kIPH_VerticalTabsPostUndoFeature,
+                          false));
 
   EXPECT_TRUE(tabs::VerticalTabStripStateController::From(browser())
                   ->ShouldDisplayVerticalTabs());
@@ -312,7 +338,8 @@ class VerticalTabIphDirectEntryInteractiveUiTest
       : InteractiveFeaturePromoTest(UseDefaultTrackerAllowingPromosWithParams(
             {{feature_engagement::kIPHVerticalTabstripTutorialFeature,
               {{"x_min_tabs_for_promo", "2"},
-               {"x_iph_variant", GetParam().variant_param}}}})) {}
+               {"x_iph_variant", GetParam().variant_param}}},
+             {feature_engagement::kIPH_VerticalTabsPostUndoFeature, {}}})) {}
   ~VerticalTabIphDirectEntryInteractiveUiTest() override = default;
 };
 
@@ -407,10 +434,49 @@ IN_PROC_BROWSER_TEST_P(VerticalTabIphDirectEntryInteractiveUiTest,
             return tabs::VerticalTabStripStateController::From(browser())
                 ->ShouldDisplayVerticalTabs();
           },
-          true));
+          true),
+      CheckPromoRequested(feature_engagement::kIPH_VerticalTabsPostUndoFeature,
+                          false));
 
   histogram_tester.ExpectBucketCount("TabStrip.Vertical.EnteredMode",
                                      tabs::VerticalTabStripEntryPoint::kIph, 1);
   EXPECT_EQ(
       1, user_action_tester.GetActionCount("SwitchToVerticalTabStrip_FromIph"));
+}
+
+class VerticalTabIphPostUndoInteractiveUiTest
+    : public InteractiveFeaturePromoTest {
+ public:
+  VerticalTabIphPostUndoInteractiveUiTest()
+      : InteractiveFeaturePromoTest(UseDefaultTrackerAllowingPromosWithParams(
+            {{feature_engagement::kIPHVerticalTabstripTutorialFeature,
+              {{"x_min_tabs_for_promo", "2"}, {"x_iph_variant", "try_moving"}}},
+             {feature_engagement::kIPH_VerticalTabsPostUndoFeature, {}}})) {}
+  ~VerticalTabIphPostUndoInteractiveUiTest() override = default;
+};
+
+IN_PROC_BROWSER_TEST_F(VerticalTabIphPostUndoInteractiveUiTest,
+                       ShowsPostUndoIphAfterDirectEntryAndUndo) {
+  RunTestSequence(
+      Do([this]() {
+        chrome::AddTabAt(browser(), GURL("about:blank"), -1, true);
+        chrome::AddTabAt(browser(), GURL("about:blank"), -1, true);
+      }),
+      WaitForPromo(feature_engagement::kIPHVerticalTabstripTutorialFeature),
+      PressDefaultPromoButton(), WaitForShow(ConfirmInfoBar::kInfoBarElementId),
+      PressButton(ConfirmInfoBar::kCancelButtonElementId),
+      WaitForHide(ConfirmInfoBar::kInfoBarElementId),
+      WaitForPromo(feature_engagement::kIPH_VerticalTabsPostUndoFeature),
+      CheckViewProperty(
+          user_education::HelpBubbleView::kBodyTextIdForTesting,
+          &views::Label::GetText,
+          l10n_util::GetStringUTF16(IDS_VERTICAL_TABS_POST_UNDO_IPH_BODY)),
+      PressClosePromoButton());
+
+  const auto data =
+      UserEducationServiceFactory::GetForBrowserContext(browser()->GetProfile())
+          ->user_education_storage_service()
+          .ReadPromoData(feature_engagement::kIPH_VerticalTabsPostUndoFeature);
+  ASSERT_TRUE(data.has_value());
+  EXPECT_TRUE(data->is_dismissed);
 }

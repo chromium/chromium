@@ -10005,6 +10005,12 @@ Keep your key file in a safe place. You will need it to create new versions of y
           <message name="IDS_VERTICAL_TABS_IPH_TRY_IT_NOW_BUTTON" desc="In Title Case: The primary CTA button on the vertical tabs in-product help bubble that immediately switches to vertical tabs.">
             Try It Now
           </message>
+          <message name="IDS_VERTICAL_TABS_POST_UNDO_IPH_BODY" desc="The body for the post-undo in-product help bubble explaining how to return to vertical tabs.">
+            You can move your tabs back to the side by right-clicking the tab strip and selecting “Show Tabs Vertically”
+          </message>
+          <message name="IDS_VERTICAL_TABS_POST_UNDO_IPH_SCREENREADER" is_accessibility_with_no_ui="true" desc="Accessible text for the post-undo in-product help bubble explaining how to return to vertical tabs via the tab context menu.">
+            You can move your tabs to the side by opening a tab context menu and selecting “Show Tabs Vertically”
+          </message>
         </then>
         <else>
           <message name="IDS_COLLAPSE_VERTICAL_TABS" desc="The text for the menu item that collapses the vertical tab strip.">
@@ -10042,6 +10048,12 @@ Keep your key file in a safe place. You will need it to create new versions of y
           </message>
           <message name="IDS_VERTICAL_TABS_IPH_TRY_IT_NOW_BUTTON" desc="The primary CTA button on the vertical tabs in-product help bubble that immediately switches to vertical tabs.">
             Try it now
+          </message>
+          <message name="IDS_VERTICAL_TABS_POST_UNDO_IPH_BODY" desc="The body for the post-undo in-product help bubble explaining how to return to vertical tabs.">
+            You can move your tabs back to the side by right-clicking the tab strip and selecting “Show tabs vertically”
+          </message>
+          <message name="IDS_VERTICAL_TABS_POST_UNDO_IPH_SCREENREADER" is_accessibility_with_no_ui="true" desc="Accessible text for the post-undo in-product help bubble explaining how to return to vertical tabs via the tab context menu.">
+            You can move your tabs to the side by opening a tab context menu and selecting “Show tabs vertically”
           </message>
         </else>
       </if>
