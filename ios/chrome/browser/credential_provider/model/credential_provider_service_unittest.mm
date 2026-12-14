@@ -74,6 +74,7 @@ constexpr char kEmailFoo[] = "foo@gmail.com";
 constexpr char kGaiaId[] = "gaia";
 constexpr char kManagedDomain[] = "managed.com";
 constexpr NSUInteger kMaxFaviconsForTesting = 10;
+constexpr base::TimeDelta kInitialSyncFastForwardDuration = base::Seconds(30);
 NSString* const kDummyFaviconFileFormat = @"file%d";
 NSString* const kDummyFaviconContent = @"dummy";
 
@@ -1044,6 +1045,76 @@ TEST_F(CredentialProviderServiceTest,
   // Check that only the shadowing passkey is present in the store.
   ASSERT_TRUE(WaitForCredentialCount(1u));
   EXPECT_NSEQ(credential_store_.credentials[0].username, @"shadowing_username");
+}
+
+// Tests that `Shutdown()` cancels pending sync work, unsubscribes pref and
+// model observers, and clears references to observed services.
+TEST_F(CredentialProviderServiceTest,
+       ShutdownCancelsPendingSyncAndStopsObserving) {
+  sync_service_.SetSignedOut();
+
+  password_manager::PasswordForm existing_form;
+  existing_form.url = GURL(kTestUrl1);
+  existing_form.username_value = kTestUsername1;
+  existing_form.password_value =
+      password_manager::PasswordString(kTestPassword1);
+  password_store_->AddLogin(password_manager::FromPasswordForm(existing_form));
+  task_environment_.RunUntilIdle();
+
+  CreateCredentialProviderService(/*with_account_store=*/true);
+  ASSERT_EQ(credential_store_.credentials.count, 0u);
+
+  credential_provider_service_->Shutdown();
+
+  base::HistogramTester histogram_tester;
+
+  // Delayed initial sync must be cancelled by Shutdown().
+  task_environment_.FastForwardBy(kInitialSyncFastForwardDuration);
+
+  // Pref changes after Shutdown() must not update shared defaults.
+  testing_pref_service_.SetBoolean(
+      password_manager::prefs::kCredentialsEnableService, false);
+  testing_pref_service_.SetBoolean(
+      password_manager::prefs::kCredentialsEnablePasskeys, false);
+  testing_pref_service_.SetBoolean(
+      password_manager::prefs::kAutomaticPasskeyUpgrades, false);
+  EXPECT_TRUE([[app_group::GetGroupUserDefaults()
+      objectForKey:
+          AppGroupUserDefaultsCredentialProviderSavingPasswordsEnabled()]
+      boolValue]);
+  EXPECT_TRUE([[app_group::GetGroupUserDefaults()
+      objectForKey:
+          AppGroupUserDefaulsCredentialProviderAutomaticPasskeyUpgradeEnabled()]
+      boolValue]);
+
+  // Store, passkey, identity, and sync updates after Shutdown() are ignored.
+  password_manager::PasswordForm new_form = existing_form;
+  new_form.url = GURL(kTestUrl2);
+  password_store_->AddLogin(password_manager::FromPasswordForm(new_form));
+  account_password_store_->AddLogin(
+      password_manager::FromPasswordForm(new_form));
+  test_passkey_model_->AddNewPasskeyForTesting(CreatePasskey(
+      kRpId, /*user_id=*/{1, 2, 3, 4}, "passkey_username", "passkey_name"));
+
+  CoreAccountInfo account =
+      identity_test_environment_.MakeAccountAvailable(kEmailFoo)
+          .GetCoreAccountInfo();
+  identity_test_environment_.SetPrimaryAccount(kEmailFoo,
+                                               signin::ConsentLevel::kSignin);
+  sync_service_.SetSignedIn(signin::ConsentLevel::kSignin, account);
+  sync_service_.FireStateChanged();
+  task_environment_.RunUntilIdle();
+
+  // Destroying observed dependencies before service destruction must not
+  // leave dangling pointers.
+  test_passkey_model_.reset();
+
+  histogram_tester.ExpectTotalCount(kSyncStoreHistogramName, 0);
+  EXPECT_EQ(credential_store_.credentials.count, 0u);
+  EXPECT_FALSE([app_group::GetGroupUserDefaults()
+      stringForKey:AppGroupUserDefaultsCredentialProviderUserID()]);
+  EXPECT_FALSE([app_group::GetGroupUserDefaults()
+      stringForKey:AppGroupUserDefaultsCredentialProviderUserEmail()]);
 }
 
 TEST_F(CredentialProviderServiceTest,

@@ -218,30 +218,29 @@ class CredentialProviderService
   const std::string profile_name_;
 
   // The local state. Used to query the last used profile.
-  const raw_ptr<PrefService> local_state_;
+  raw_ptr<PrefService> local_state_;
 
   // The interfaces for getting and manipulating a user's saved passwords.
-  const scoped_refptr<password_manager::PasswordStoreInterface>
+  scoped_refptr<password_manager::PasswordStoreInterface>
       profile_password_store_;
-  const scoped_refptr<password_manager::PasswordStoreInterface>
+  scoped_refptr<password_manager::PasswordStoreInterface>
       account_password_store_;
 
   // Passkey store.
   raw_ptr<webauthn::PasskeyModel> passkey_model_;
 
   // Identity manager to observe.
-  const raw_ptr<signin::IdentityManager> identity_manager_;
+  raw_ptr<signin::IdentityManager> identity_manager_;
 
   // Sync Service to observe.
   raw_ptr<syncer::SyncService> sync_service_;
 
   // Helper which injects branding information from affiliation service.
-  const std::unique_ptr<password_manager::AffiliatedMatchHelper>
-      affiliated_helper_;
+  std::unique_ptr<password_manager::AffiliatedMatchHelper> affiliated_helper_;
 
   // FaviconLoader is a keyed service that uses LargeIconService to retrieve
   // favicon images.
-  const raw_ptr<FaviconLoader> favicon_loader_;
+  raw_ptr<FaviconLoader> favicon_loader_;
 
   // In-memory stores used to dedupe entries from `profile_password_store_` and
   // `account_password_store_` before persisting via `dual_credential_store_`.

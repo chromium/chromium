@@ -250,18 +250,33 @@ CredentialProviderService::CredentialProviderService(
 CredentialProviderService::~CredentialProviderService() {}
 
 void CredentialProviderService::Shutdown() {
-  profile_password_store_->RemoveObserver(this);
+  saving_passwords_enabled_.Destroy();
+  saving_passkeys_enabled_.Destroy();
+  automatic_passkey_upgrades_enabled_.Destroy();
+  affiliated_helper_.reset();
+  if (profile_password_store_) {
+    profile_password_store_->RemoveObserver(this);
+    profile_password_store_.reset();
+  }
   if (account_password_store_) {
     account_password_store_->RemoveObserver(this);
+    account_password_store_.reset();
   }
   if (passkey_model_) {
     passkey_model_->RemoveObserver(this);
+    passkey_model_ = nullptr;
   }
-  identity_manager_->RemoveObserver(this);
+  if (identity_manager_) {
+    identity_manager_->RemoveObserver(this);
+    identity_manager_ = nullptr;
+  }
   if (sync_service_) {
     sync_service_->RemoveObserver(this);
     sync_service_ = nullptr;
   }
+  favicon_loader_ = nullptr;
+  local_state_ = nullptr;
+  weak_ptr_factory_.InvalidateWeakPtrs();
 }
 
 void CredentialProviderService::OnLoginsChanged(
