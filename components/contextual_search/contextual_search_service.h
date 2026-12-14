@@ -105,8 +105,19 @@ class ContextualSearchService : public KeyedService {
   // Called by SessionHandle to manage ref counts.
   void ReleaseSession(const SessionId& session_id);
 
+  // Destroys sessions queued for deferred deletion.
+  void DestroyPendingSessions();
+
+  // Destroys both active and pending-deletion sessions synchronously.
+  void DestroyAllSessions();
+
   // Map of active sessions, keyed by the session ID.
   std::map<SessionId, ContextualSearchSessionEntry> sessions_;
+
+  // Sessions removed from `sessions_` whose destruction is deferred to the next
+  // task turn so a controller cannot be destroyed synchronously while one of
+  // its methods is still on the stack.
+  std::map<SessionId, ContextualSearchSessionEntry> sessions_pending_deletion_;
 
   std::unique_ptr<ContextualSearchSessionHandle::TabValidator> tab_validator_;
 

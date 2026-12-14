@@ -4,7 +4,12 @@
 
 #include "components/contextual_search/contextual_search_service.h"
 
+#include <utility>
+
+#include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/memory/ptr_util.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/unguessable_token.h"
 #include "components/contextual_search/contextual_search_context_controller.h"
 #include "components/contextual_search/contextual_search_metrics_recorder.h"
@@ -54,15 +59,19 @@ ContextualSearchService::ContextualSearchService(
       locale_(locale),
       get_auth_headers_callback_(get_auth_headers_callback) {}
 
-ContextualSearchService::~ContextualSearchService() = default;
+ContextualSearchService::~ContextualSearchService() {
+  DestroyAllSessions();
+}
 
 void ContextualSearchService::Shutdown() {
   // The IdentityManager may be destroyed before this service, so clear the
   // pointer to avoid dangling pointer issues.
   identity_manager_ = nullptr;
-  // Destroy sessions now to invalidate the WeakPtrs held by pending
-  // callbacks (e.g. the cluster-info reset timer in ComposeboxQueryController).
-  sessions_.clear();
+  // Destroy active and pending sessions now to invalidate the WeakPtrs held by
+  // pending callbacks (e.g. the cluster-info reset timer in
+  // `ComposeboxQueryController`) and drop `raw_ptr`s before dependencies shut
+  // down.
+  DestroyAllSessions();
 }
 
 // static
@@ -166,8 +175,34 @@ void ContextualSearchService::ReleaseSession(
   if (auto it = sessions_.find(session_id); it != sessions_.end()) {
     it->second.ref_count_--;
     if (it->second.ref_count_ == 0) {
-      sessions_.erase(it);
+      auto node = sessions_.extract(it);
+      if (base::SequencedTaskRunner::HasCurrentDefault()) {
+        const bool should_post = sessions_pending_deletion_.empty();
+        sessions_pending_deletion_.insert(std::move(node));
+        if (should_post) {
+          base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+              FROM_HERE,
+              base::BindOnce(&ContextualSearchService::DestroyPendingSessions,
+                             weak_ptr_factory_.GetWeakPtr()));
+        }
+      }
     }
+  }
+}
+
+void ContextualSearchService::DestroyPendingSessions() {
+  while (!sessions_pending_deletion_.empty()) {
+    auto pending = std::exchange(sessions_pending_deletion_, {});
+    pending.clear();
+  }
+}
+
+void ContextualSearchService::DestroyAllSessions() {
+  while (!sessions_.empty() || !sessions_pending_deletion_.empty()) {
+    auto sessions = std::exchange(sessions_, {});
+    auto pending = std::exchange(sessions_pending_deletion_, {});
+    sessions.clear();
+    pending.clear();
   }
 }
 
