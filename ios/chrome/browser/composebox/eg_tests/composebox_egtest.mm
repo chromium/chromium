@@ -256,6 +256,10 @@ void NavigateToAboutBlankFromPage() {
     config.features_disabled.push_back(kPlusButtonMenuMoreOptionsSubmenu);
     config.features_disabled.push_back(kPlusButtonMenuStringUpdates);
     config.features_disabled.push_back(kPlusButtonMenuVerticalListView);
+  } else if ([self
+                 isRunningTest:@selector(
+                                   testComposeboxMicVisibleWithAttachments)]) {
+    config.features_enabled.push_back(kVoiceSearchEvolutionPhase1);
   }
 
   return config;
@@ -335,6 +339,66 @@ void NavigateToAboutBlankFromPage() {
       selectElementWithMatcher:grey_accessibilityID(
                                    kComposeboxMicButtonAccessibilityIdentifier)]
       assertWithMatcher:grey_notVisible()];
+}
+
+// Tests that with Voice Plate Phase 1 enabled, the mic button remains visible
+// alongside the send button when an attachment is added without typed text, and
+// hides once the user starts typing.
+- (void)testComposeboxMicVisibleWithAttachments {
+  [ComposeboxAppInterface setFuseboxEligible:YES];
+  [ComposeboxAppInterface setTabUploadAutoSucceed:YES];
+
+  [ChromeEarlGrey
+      loadURL:self.testServer->GetURL(base::StringPrintf(kPageURL, 1))];
+  [ChromeEarlGreyUI focusOmnibox];
+  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:ComposeboxMatcher()];
+
+  // Clear the omnibox so there is no typed text.
+  [[EarlGrey selectElementWithMatcher:ComposeboxClearButtonMatcher()]
+      performAction:grey_tap()];
+
+  // Attach the current tab.
+  [[EarlGrey
+      selectElementWithMatcher:
+          grey_accessibilityID(kComposeboxPlusButtonAccessibilityIdentifier)]
+      performAction:grey_tap()];
+  [[EarlGrey selectElementWithMatcher:
+                 grey_accessibilityID(
+                     kComposeboxAttachCurrentTabActionAccessibilityIdentifier)]
+      performAction:grey_tap()];
+
+  VerifyTabIsAttachedWithTitle(
+      base::SysUTF8ToNSString(base::StringPrintf(kPageTitle, 1)));
+
+  // Both Send and Mic buttons are visible, while Lens / QR scanner are hidden.
+  [ChromeEarlGrey
+      waitForUIElementToAppearWithMatcher:
+          grey_allOf(grey_accessibilityID(
+                         kComposeboxSendButtonAccessibilityIdentifier),
+                     grey_sufficientlyVisible(), nil)];
+  [[EarlGrey
+      selectElementWithMatcher:grey_accessibilityID(
+                                   kComposeboxMicButtonAccessibilityIdentifier)]
+      assertWithMatcher:grey_sufficientlyVisible()];
+  [[EarlGrey
+      selectElementWithMatcher:
+          grey_accessibilityID(kComposeboxLensButtonAccessibilityIdentifier)]
+      assertWithMatcher:grey_notVisible()];
+  [[EarlGrey
+      selectElementWithMatcher:
+          grey_accessibilityID(kComposeboxQRCodeButtonAccessibilityIdentifier)]
+      assertWithMatcher:grey_notVisible()];
+
+  // Typing text hides the Mic button while keeping Send visible.
+  [ChromeEarlGreyUI replaceTextInOmnibox:@"hello"];
+  [[EarlGrey
+      selectElementWithMatcher:grey_accessibilityID(
+                                   kComposeboxMicButtonAccessibilityIdentifier)]
+      assertWithMatcher:grey_notVisible()];
+  [[EarlGrey
+      selectElementWithMatcher:
+          grey_accessibilityID(kComposeboxSendButtonAccessibilityIdentifier)]
+      assertWithMatcher:grey_sufficientlyVisible()];
 }
 
 // Tests that empty text with attached tab and AI mode launches Assistant.

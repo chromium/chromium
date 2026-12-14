@@ -1589,7 +1589,7 @@ UIImage* SendButtonImage(BOOL highlighted,
       [[UIStackView alloc] initWithArrangedSubviews:@[
         _plusButtonContainer, _aimButton, _imageGenerationButton, _canvasButton,
         _deepSearchButton, _ptmButton, _askAboutThisPageButton, spacerView,
-        _sendButton, _micButton, _visualSearchButton
+        _micButton, _visualSearchButton, _sendButton
       ]];
   buttonsStackView.translatesAutoresizingMaskIntoConstraints = NO;
   [buttonsStackView setCustomSpacing:kShortcutsSpacing afterView:_micButton];

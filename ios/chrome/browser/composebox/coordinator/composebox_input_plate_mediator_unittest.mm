@@ -848,6 +848,64 @@ TEST_F(ComposeboxInputPlateMediatorTest, ShowsSendButtonWithAttachments) {
   EXPECT_TRUE([consumer_ showsControls:ComposeboxInputPlateControls::kSend]);
 }
 
+// Tests that with Voice Plate Phase 1 enabled, the mic stays visible alongside
+// Send when attachments are present and there is no typed text, and hides once
+// the user types.
+TEST_F(ComposeboxInputPlateMediatorTest,
+       ShowsMicAlongsideSendWithAttachmentsWhenVoicePlateEnabled) {
+  scoped_feature_list_.Reset();
+  scoped_feature_list_.InitAndEnableFeature(kVoiceSearchEvolutionPhase1);
+  SetAIMEligible(true);
+  SetDSEGoogle(true);
+  EraseOmniboxText();
+
+  UIImage* image = [[UIImage alloc] init];
+  NSItemProvider* provider = [[NSItemProvider alloc] initWithObject:image];
+  [mediator_
+      processImageItemProvider:provider
+                       assetID:@"123"
+                        source:ComposeboxInputItemSource::kGalleryPicker];
+
+  EXPECT_TRUE([consumer_ showsControls:ComposeboxInputPlateControls::kSend]);
+  EXPECT_TRUE([consumer_ showsControls:ComposeboxInputPlateControls::kVoice]);
+  EXPECT_FALSE([consumer_ showsControls:ComposeboxInputPlateControls::kLens]);
+  EXPECT_FALSE(
+      [consumer_ showsControls:ComposeboxInputPlateControls::kQRScanner]);
+
+  SetOmniboxText(u"some text");
+  EXPECT_TRUE([consumer_ showsControls:ComposeboxInputPlateControls::kSend]);
+  EXPECT_FALSE([consumer_ showsControls:ComposeboxInputPlateControls::kVoice]);
+
+  EraseOmniboxText();
+  EXPECT_TRUE([consumer_ showsControls:ComposeboxInputPlateControls::kSend]);
+  EXPECT_TRUE([consumer_ showsControls:ComposeboxInputPlateControls::kVoice]);
+}
+
+// Tests that in Cobrowse, the mic stays hidden when attachments are added even
+// with Voice Plate Phase 1 enabled.
+TEST_F(ComposeboxInputPlateMediatorTest,
+       HidesMicWithAttachmentsInCobrowseWhenVoicePlateEnabled) {
+  scoped_feature_list_.Reset();
+  scoped_feature_list_.InitAndEnableFeature(kVoiceSearchEvolutionPhase1);
+  [mediator_ disconnect];
+  SetAIMEligible(true);
+  SetDSEGoogle(true);
+  mediator_ =
+      CreateMediator(ComposeboxEntrypoint::kCobrowse, ComposeboxMode::kAIM);
+  mediator_.consumer = consumer_;
+  EraseOmniboxText();
+
+  UIImage* image = [[UIImage alloc] init];
+  NSItemProvider* provider = [[NSItemProvider alloc] initWithObject:image];
+  [mediator_
+      processImageItemProvider:provider
+                       assetID:@"123"
+                        source:ComposeboxInputItemSource::kGalleryPicker];
+
+  EXPECT_TRUE([consumer_ showsControls:ComposeboxInputPlateControls::kSend]);
+  EXPECT_FALSE([consumer_ showsControls:ComposeboxInputPlateControls::kVoice]);
+}
+
 // Tests that, with dynamic AIM fulfillment, an image in regular search keeps
 // the input plate expanded with the Send button and without the AI Mode pill.
 TEST_F(ComposeboxInputPlateMediatorTest,

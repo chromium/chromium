@@ -2877,19 +2877,20 @@ lens::ImageEncodingOptions GetDefaultImageEncodingOptions() {
 - (void)updateButtonsVisibility {
   using enum ComposeboxInputPlateControls;
   BOOL compactMode = [self compactModeRequired];
+  BOOL isCobrowse = self.isCobrowse;
   BOOL hasAttachments = !_items.empty;
   BOOL hasContent = hasAttachments || _hasText;
   BOOL dseGoogle = [_stateManager isDSEGoogle];
   BOOL eligibleToAIM = [_stateManager isEligibleToAIM];
   BOOL lensAvailable = lens_availability::IsLensAvailable(dseGoogle);
-  BOOL compactInCobrowse = compactMode && self.isCobrowse;
+  BOOL compactInCobrowse = compactMode && isCobrowse;
   BOOL allowsMultimodalActions =
       dseGoogle && eligibleToAIM && !compactInCobrowse;
   BOOL canSend = hasContent && !compactMode && allowsMultimodalActions;
   BOOL hasVisibleContent = compactMode ? _hasText : hasContent;
   // Note: Temporarily disable shortcuts for cobrowse.
   // See http://crbug.com/539904096 for more details.
-  BOOL showShortcuts = !hasVisibleContent && !canSend && !self.isCobrowse;
+  BOOL showShortcuts = !hasVisibleContent && !canSend && !isCobrowse;
   // Hide the plus button is different from !allowsMultimodalActions. When the
   // plus button is hidden, the user can still use multimodal actions from other
   // sources such as drag and drop.
@@ -2897,10 +2898,10 @@ lens::ImageEncodingOptions GetDefaultImageEncodingOptions() {
       _uiInputState.activeTool == ComposeboxMode::kRegularSearch;
   BOOL isURLQuery = _userInputInProgress && _hasText && !_isSearchQuery;
   BOOL hidePlusButton =
-      !self.isCobrowse && isRegularSearch && compactMode && isURLQuery;
+      !isCobrowse && isRegularSearch && compactMode && isURLQuery;
 
   BOOL showLeadingImage =
-      !self.isCobrowse &&
+      !isCobrowse &&
       (!compactMode || !allowsMultimodalActions || hidePlusButton);
   BOOL allowsAIMControl = _entrypoint != ComposeboxEntrypoint::kCobrowse;
   BOOL shouldPersistAIMButton = allowsAIMControl &&
@@ -2947,6 +2948,9 @@ lens::ImageEncodingOptions GetDefaultImageEncodingOptions() {
   ComposeboxInputPlateControls trailingAction = kNone;
   if (canSend) {
     trailingAction = kSend;
+    if (IsVoiceSearchEvolutionPhase1Enabled() && !_hasText && !isCobrowse) {
+      trailingAction |= kVoice;
+    }
   } else if (showShortcuts) {
     trailingAction |= kVoice;
     trailingAction |= lensAvailable ? kLens : kQRScanner;
