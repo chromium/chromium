@@ -9,11 +9,13 @@ import {TabSuggestionsState} from 'chrome://resources/cr_components/composebox/c
 import type {ContextualEntrypointAndMenuElement} from 'chrome://resources/cr_components/composebox/contextual_entrypoint_and_menu.js';
 import type {ContextualEntrypointButtonElement} from 'chrome://resources/cr_components/composebox/contextual_entrypoint_button.js';
 import {MojoPluralStringProxy} from 'chrome://resources/cr_components/search/mojo_plural_string_proxy.js';
+import {FocusOutlineManager} from 'chrome://resources/js/focus_outline_manager.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
+import {getDeepActiveElement} from 'chrome://resources/js/util.js';
 import type {TabInfo} from 'chrome://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
 import {ToolMode} from 'chrome://resources/mojo/components/omnibox/composebox/composebox_query.mojom-webui.js';
 import type {InputState} from 'chrome://resources/mojo/components/omnibox/composebox/composebox_query.mojom-webui.js';
-import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {MockTimer} from 'chrome://webui-test/mock_timer.js';
 import {TestPluralStringProxy} from 'chrome://webui-test/test_plural_string_proxy.js';
 import {$$, eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
@@ -413,6 +415,24 @@ suite('ContextualEntrypointAndMenu', () => {
   });
 });
 
+async function setupHostApiElement():
+    Promise<ContextualEntrypointAndMenuElement> {
+  MojoPluralStringProxy.setInstance(new TestPluralStringProxy());
+  loadTimeData.overrideValues({
+    composeboxShowContextMenuDescription: false,
+  });
+  document.body.innerHTML = window.trustedTypes!.emptyHTML;
+  const element =
+      document.createElement('cr-composebox-contextual-entrypoint-and-menu');
+  Object.assign(element, {
+    inputState: createValidInputState(),
+    tabSuggestionsState: TabSuggestionsState.LOADED,
+  });
+  document.body.appendChild(element);
+  await microtasksFinished();
+  return element;
+}
+
 suite('ContextualEntrypointAndMenuHostApi', () => {
   let entrypointAndMenu: ContextualEntrypointAndMenuElement;
 
@@ -424,19 +444,97 @@ suite('ContextualEntrypointAndMenuHostApi', () => {
   }
 
   setup(async () => {
-    MojoPluralStringProxy.setInstance(new TestPluralStringProxy());
-    loadTimeData.overrideValues({
-      composeboxShowContextMenuDescription: false,
-    });
-    document.body.innerHTML = window.trustedTypes!.emptyHTML;
-    entrypointAndMenu =
-        document.createElement('cr-composebox-contextual-entrypoint-and-menu');
-    Object.assign(entrypointAndMenu, {
-      inputState: createValidInputState(),
-      tabSuggestionsState: TabSuggestionsState.LOADED,
-    });
-    document.body.appendChild(entrypointAndMenu);
+    entrypointAndMenu = await setupHostApiElement();
+  });
+
+  test('GetEntrypointResolvesToMenuAnchor', async () => {
+    const entrypoint = await entrypointAndMenu.getEntrypoint();
+    assertTrue(!!entrypoint);
+    assertEquals(entrypointAndMenu.getMenuAnchor(), entrypoint);
+  });
+
+  test('GetMenuAnchorReturnsEntrypoint', () => {
+    const anchor = entrypointAndMenu.getMenuAnchor();
+    assertTrue(!!anchor);
+    assertEquals(
+        getEntrypointButton().shadowRoot.querySelector('#entrypoint'), anchor);
+  });
+
+  test('GetMenuAnchorAndA11yLabelWhenNotRendered', async () => {
+    entrypointAndMenu.inputState = null;
     await microtasksFinished();
+    assertEquals(null, entrypointAndMenu.getMenuAnchor());
+    assertEquals('', entrypointAndMenu.getA11yLabel());
+  });
+
+  test('ReflectsMenuOpenAttributeOnOpenAndClose', async () => {
+    assertFalse(entrypointAndMenu.hasAttribute('menu-open'));
+
+    const opened = eventToPromise('context-menu-opened', entrypointAndMenu);
+    entrypointAndMenu.openMenu();
+    await opened;
+    await microtasksFinished();
+    assertTrue(entrypointAndMenu.hasAttribute('menu-open'));
+
+    const closed = eventToPromise('context-menu-closed', entrypointAndMenu);
+    entrypointAndMenu.closeMenu();
+    await closed;
+    await microtasksFinished();
+    assertFalse(entrypointAndMenu.hasAttribute('menu-open'));
+  });
+
+  test('CloseMenuClearsMenuOpenWhenShowAtDidNotOpen', async () => {
+    entrypointAndMenu.$.menu.showAt = () => {};
+    entrypointAndMenu.openMenu();
+    await microtasksFinished();
+    assertFalse(entrypointAndMenu.hasAttribute('menu-open'));
+    assertFalse(getEntrypointButton().classList.contains('menu-open'));
+
+    entrypointAndMenu.unboundedMenuEnabled = true;
+    await microtasksFinished();
+    const opened = eventToPromise('context-menu-opened', entrypointAndMenu);
+    entrypointAndMenu.openMenu();
+    await opened;
+    await microtasksFinished();
+    assertTrue(entrypointAndMenu.hasAttribute('menu-open'));
+
+    const closed = eventToPromise('context-menu-closed', entrypointAndMenu);
+    entrypointAndMenu.closeMenu();
+    await closed;
+    await microtasksFinished();
+    assertFalse(entrypointAndMenu.hasAttribute('menu-open'));
+  });
+
+  test('RepositionMenuIsNoOpWhileClosed', () => {
+    let repositionCount = 0;
+    entrypointAndMenu.$.menu.reposition = () => repositionCount++;
+    entrypointAndMenu.repositionMenu();
+    assertEquals(0, repositionCount);
+  });
+
+  test('OpenMenuOpensAndRepositionMenuRepositionsOpenMenu', async () => {
+    const opened = eventToPromise('context-menu-opened', entrypointAndMenu);
+    entrypointAndMenu.openMenu();
+    await opened;
+    assertTrue(entrypointAndMenu.$.menu.open);
+
+    let repositionCount = 0;
+    let anchorArg: HTMLElement|undefined;
+    entrypointAndMenu.$.menu.reposition = (anchor?: HTMLElement) => {
+      repositionCount++;
+      anchorArg = anchor;
+    };
+    entrypointAndMenu.repositionMenu();
+    assertEquals(1, repositionCount);
+    assertEquals(entrypointAndMenu.getMenuAnchor(), anchorArg);
+    entrypointAndMenu.closeMenu();
+  });
+
+  test('GetA11yLabelReturnsEntrypointLabel', () => {
+    const label = entrypointAndMenu.getA11yLabel();
+    assertTrue(!!label);
+    assertEquals(
+        entrypointAndMenu.getMenuAnchor()!.getAttribute('aria-label'), label);
   });
 
   test('ForwardsAndReflectsButtonProperties', async () => {
@@ -466,5 +564,66 @@ suite('ContextualEntrypointAndMenuHostApi', () => {
     entrypointAndMenu.hasVirtualFocus = false;
     await microtasksFinished();
     assertForwarded(false);
+  });
+});
+
+suite('ContextualEntrypointAndMenuFocusTest', () => {
+  let entrypointAndMenu: ContextualEntrypointAndMenuElement;
+
+  setup(async () => {
+    entrypointAndMenu = await setupHostApiElement();
+  });
+
+  test('RepositionMenuKeepsFocusedItem', async () => {
+    const opened = eventToPromise('context-menu-opened', entrypointAndMenu);
+    entrypointAndMenu.openMenu();
+    await opened;
+    const items =
+        entrypointAndMenu.$.menu.shadowRoot.querySelectorAll<HTMLElement>(
+            'button.dropdown-item:not([disabled])');
+    assertTrue(items.length > 1);
+    const item = items[1]!;
+
+    const focusOutlineManager = FocusOutlineManager.forDocument(document);
+    const wasVisible = focusOutlineManager.visible;
+    focusOutlineManager.visible = true;
+    try {
+      item.focus();
+      entrypointAndMenu.repositionMenu();
+      assertEquals(item, getDeepActiveElement());
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      assertEquals(item, getDeepActiveElement());
+    } finally {
+      focusOutlineManager.visible = wasVisible;
+      entrypointAndMenu.closeMenu();
+    }
+  });
+
+  test('RepositionMenuDoesNotRestoreFocusAfterClose', async () => {
+    const opened = eventToPromise('context-menu-opened', entrypointAndMenu);
+    entrypointAndMenu.openMenu();
+    await opened;
+    const items =
+        entrypointAndMenu.$.menu.shadowRoot.querySelectorAll<HTMLElement>(
+            'button.dropdown-item:not([disabled])');
+    assertTrue(items.length > 1);
+    const item = items[1]!;
+    item.focus();
+
+    entrypointAndMenu.repositionMenu();
+    let postCloseFocusCalls = 0;
+    const origFocus = item.focus.bind(item);
+    item.focus = (options?: FocusOptions) => {
+      postCloseFocusCalls++;
+      origFocus(options);
+    };
+
+    entrypointAndMenu.closeMenu();
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    assertFalse(entrypointAndMenu.$.menu.open);
+    assertEquals(0, postCloseFocusCalls);
+    assertNotEquals(item, getDeepActiveElement());
   });
 });

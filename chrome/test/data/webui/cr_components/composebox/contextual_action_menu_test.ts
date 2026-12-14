@@ -63,7 +63,8 @@ interface InternalContextualActionMenu {
   addTabContext_: (tabInfo: TabInfo) => void;
   deleteTabContext_: (uuid: string) => void;
   readonly closeMenuOnSelect: boolean;
-  reposition_: () => void;
+  reapplyPosition_: () => void;
+  finalizeMenuOpen_: () => void;
   maybeCloseMenuBasedOnEntrypoint_: () => void;
 }
 
@@ -3533,8 +3534,55 @@ suite('ContextualActionMenu', () => {
       await microtasksFinished();
 
       assertEquals(2, showAtCalls.length);
-      assertEquals(AnchorAlignment.BEFORE_START, showAtCalls[1].anchorAlignmentY);
+      assertEquals(
+          AnchorAlignment.BEFORE_START, showAtCalls[1].anchorAlignmentY);
     });
+
+    test('Reposition is no-op while closed', () => {
+      actionMenu.reposition();
+      assertEquals(0, showAtCalls.length);
+    });
+
+    test(
+        'Reposition re-picks placement when viewport space grows', async () => {
+          Object.defineProperty(actionMenu.$.menu.getDialog(), 'scrollHeight', {
+            value: 144,
+            configurable: true,
+          });
+          Object.defineProperty(window, 'innerHeight', {
+            value: 600,
+            configurable: true,
+          });
+          anchor.getBoundingClientRect = () => {
+            return {
+              bottom: 500,
+              top: 450,
+              left: 100,
+              right: 200,
+              width: 100,
+              height: 50,
+              x: 100,
+              y: 450,
+            } as DOMRect;
+          };
+
+          actionMenu.showAt(anchor);
+          await microtasksFinished();
+          assertEquals(2, showAtCalls.length);
+          assertEquals(
+              AnchorAlignment.BEFORE_START, showAtCalls[1].anchorAlignmentY);
+
+          Object.defineProperty(window, 'innerHeight', {
+            value: 800,
+            configurable: true,
+          });
+          actionMenu.reposition();
+          await microtasksFinished();
+
+          assertEquals(4, showAtCalls.length);
+          assertEquals(
+              AnchorAlignment.AFTER_END, showAtCalls[3].anchorAlignmentY);
+        });
 
     test(
         'Anchors to the right if space above and below are both < 362px',
@@ -4098,9 +4146,9 @@ suite('ContextualActionMenu', () => {
           currentTop = -50;
           currentBottom = -20;
 
-          // Trigger reposition_() (e.g. from layoutResizeObserver_ on layout
-          // change).
-          asInternal(actionMenu).reposition_();
+          // Trigger reapplyPosition_() (e.g. from layoutResizeObserver_ on
+          // layout change).
+          asInternal(actionMenu).reapplyPosition_();
           await microtasksFinished();
 
           // Verify dialog style.top in document coordinates remains 330px
@@ -4209,7 +4257,7 @@ suite('ContextualActionMenu', () => {
           actionMenu.showAt = () => {
             showAtCalled = true;
           };
-          asInternal(actionMenu).reposition_ = () => {
+          asInternal(actionMenu).reapplyPosition_ = () => {
             repositionCalled = true;
           };
 
@@ -4481,6 +4529,49 @@ suite('ContextualActionMenu', () => {
       assertFalse(flyout.style.getPropertyValue('scrollbar-width') === 'thin');
     });
 
+    test('Reposition retains share tabs flyout scroll position', async () => {
+      const tabSuggestions: TabInfo[] = [];
+      for (let i = 0; i < 15; i++) {
+        tabSuggestions.push(createTabSuggestion({
+          tabId: 100 + i,
+          title: `Tab ${i}`,
+          url: `about:blank/${i}`,
+        }));
+      }
+      actionMenu.tabSuggestions = tabSuggestions;
+      actionMenu.inputState = new MockInputState({
+        allowedInputTypes: [InputType.kBrowserTab],
+      });
+      await microtasksFinished();
+
+      actionMenu.showAt(actionMenu);
+      await microtasksFinished();
+
+      const trigger = $$(actionMenu, '#shareTabsTrigger') as HTMLElement;
+      assertTrue(!!trigger);
+      trigger.dispatchEvent(new PointerEvent('pointerenter'));
+      await microtasksFinished();
+
+      const flyout = $$(actionMenu, '.share-tabs-flyout') as HTMLElement;
+      assertTrue(!!flyout);
+      assertFalse(flyout.hidden);
+
+      // Flush the initial open-flyout scroll-reset rAF before scrolling so it
+      // cannot race with setting `scrollTop` below.
+      await new Promise(resolve => requestAnimationFrame(resolve));
+
+      flyout.scrollTop = 120;
+      assertEquals(120, flyout.scrollTop);
+
+      actionMenu.reposition();
+      await microtasksFinished();
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      assertEquals(120, flyout.scrollTop);
+
+      actionMenu.close();
+      await microtasksFinished();
+    });
+
     test('Unbounded menu enabled property and flyout positioning', async () => {
       actionMenu.unboundedMenuEnabled = true;
       await microtasksFinished();
@@ -4589,6 +4680,53 @@ suite('ContextualActionMenu', () => {
                 getComputedStyle(actionMenu.$.menu.getDialog()).cursor);
             assertTrue(!!actionMenu.$.menu.style.getPropertyValue(
                 '--contextual-menu-max-height'));
+          } finally {
+            actionMenu.close();
+            if (!hadShowUnbounded) {
+              delete (
+                  HTMLElement.prototype as unknown as
+                  Record<string, unknown>)['showUnboundedElement'];
+            }
+          }
+        });
+
+    test(
+        'reposition in unbounded mode repositions without re-finalizing',
+        async () => {
+          const hadShowUnbounded =
+              'showUnboundedElement' in HTMLElement.prototype;
+          if (!hadShowUnbounded) {
+            Object.defineProperty(
+                HTMLElement.prototype, 'showUnboundedElement', {
+                  configurable: true,
+                  value: () => Promise.resolve(),
+                });
+          }
+
+          try {
+            actionMenu.unboundedMenuEnabled = true;
+            await microtasksFinished();
+
+            actionMenu.showAt(actionMenu);
+            await microtasksFinished();
+            assertTrue(actionMenu.$.menu.open);
+
+            let reapplyCount = 0;
+            let finalizeCount = 0;
+            const origReapply =
+                asInternal(actionMenu).reapplyPosition_.bind(actionMenu);
+            asInternal(actionMenu).reapplyPosition_ = () => {
+              reapplyCount++;
+              origReapply();
+            };
+            asInternal(actionMenu).finalizeMenuOpen_ = () => {
+              finalizeCount++;
+            };
+
+            actionMenu.reposition();
+            await microtasksFinished();
+            assertEquals(1, reapplyCount);
+            assertEquals(0, finalizeCount);
           } finally {
             actionMenu.close();
             if (!hadShowUnbounded) {
@@ -4842,8 +4980,18 @@ suite('ContextualActionMenu', () => {
 
       assertEquals(1, recordedMetrics.length);
 
-      // Trigger update again without closing, should not log again
+      // Trigger update and reposition without closing, should not log again
       actionMenu.requestUpdate();
+      await microtasksFinished();
+      assertEquals(1, recordedMetrics.length);
+
+      actionMenu.reposition();
+      await microtasksFinished();
+      assertEquals(1, recordedMetrics.length);
+
+      // Refreshing tabSuggestions calls showAt() from updated(); should still
+      // log only once per open.
+      actionMenu.tabSuggestions = [createTabSuggestion({tabId: 1})];
       await microtasksFinished();
       assertEquals(1, recordedMetrics.length);
 
@@ -5233,7 +5381,7 @@ suite('ContextualActionMenu', () => {
             origPositionDialog(c);
           };
 
-          asInternal(actionMenu).reposition_();
+          asInternal(actionMenu).reapplyPosition_();
           assertFalse(positionDialogCalled);
           const dialog = actionMenu.$.menu.getDialog();
           assertEquals('', dialog.style.left);

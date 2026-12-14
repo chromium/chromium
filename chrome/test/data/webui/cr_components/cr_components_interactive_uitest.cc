@@ -73,6 +73,12 @@ IN_PROC_BROWSER_TEST_F(CrComponentsFocusTest, ContextualActionMenu) {
           "mocha.run()");
 }
 
+IN_PROC_BROWSER_TEST_F(CrComponentsFocusTest, ContextualEntrypointAndMenu) {
+  auto config = RegisterComposeboxTestConfig();
+  RunTest("cr_components/composebox/contextual_entrypoint_and_menu_test.js",
+          "runMochaSuite('ContextualEntrypointAndMenuFocusTest')");
+}
+
 class CrComponentsHistoryClustersFocusTest : public WebUIMochaFocusTest {
  protected:
   CrComponentsHistoryClustersFocusTest() {

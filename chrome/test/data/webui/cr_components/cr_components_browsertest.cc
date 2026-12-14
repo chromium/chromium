@@ -380,7 +380,14 @@ IN_PROC_BROWSER_TEST_F(CrComponentsComposeboxTest,
                        ContextualEntrypointAndMenu) {
   auto config = RegisterComposeboxTestConfig();
   RunTest("cr_components/composebox/contextual_entrypoint_and_menu_test.js",
-          "mocha.run()");
+          "runMochaSuite('ContextualEntrypointAndMenu')");
+}
+
+IN_PROC_BROWSER_TEST_F(CrComponentsComposeboxTest,
+                       ContextualEntrypointAndMenuHostApi) {
+  auto config = RegisterComposeboxTestConfig();
+  RunTest("cr_components/composebox/contextual_entrypoint_and_menu_test.js",
+          "runMochaSuite('ContextualEntrypointAndMenuHostApi')");
 }
 
 IN_PROC_BROWSER_TEST_F(CrComponentsComposeboxTest, ComposeboxFaviconGroup) {

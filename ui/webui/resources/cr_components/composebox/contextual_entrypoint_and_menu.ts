@@ -88,6 +88,12 @@ export class ContextualEntrypointAndMenuElement extends
       // virtually, e.g. with the arrow keys in the omnibox popup. Reflected so
       // that hosts can style this element like a bare entrypoint button.
       hasVirtualFocus: {type: Boolean, reflect: true},
+
+      // =========================================================================
+      // Protected properties
+      // =========================================================================
+      // Reflected so hosts can style the open state.
+      menuOpen_: {type: Boolean, reflect: true, attribute: 'menu-open'},
     };
   }
 
@@ -112,6 +118,7 @@ export class ContextualEntrypointAndMenuElement extends
   accessor applyContextButtonBackground: boolean = false;
   accessor isOblongShape: boolean = false;
   accessor hasVirtualFocus: boolean = false;
+  protected accessor menuOpen_: boolean = false;
   accessor tabSuggestionsState: TabSuggestionsState =
       TabSuggestionsState.NOT_STARTED;
   menuOpenDelayMs: number = 200;
@@ -133,7 +140,12 @@ export class ContextualEntrypointAndMenuElement extends
     this.requestUpdate();
   }
 
-  // Lets hosts reach the "+" without depending on this element's private ids.
+  /**
+   * Resolves to the `#entrypoint` button once this element and its button child
+   * have finished rendering, or null if no entrypoint is rendered. Use
+   * `getMenuAnchor()` when the caller only needs the already-rendered anchor
+   * synchronously.
+   */
   async getEntrypoint(): Promise<HTMLElement|null> {
     await this.updateComplete;
     const {entrypointButton} = this.getEntrypointElements_();
@@ -141,7 +153,7 @@ export class ContextualEntrypointAndMenuElement extends
       return null;
     }
     await entrypointButton.updateComplete;
-    return this.getEntrypointElements_().entrypoint ?? null;
+    return this.getMenuAnchor();
   }
 
   private getEntrypointElements_(): EntrypointElements {
@@ -203,11 +215,42 @@ export class ContextualEntrypointAndMenuElement extends
       this.openTimeoutId_ = null;
       this.onMenuClose_();
     }
+    const wasMenuOpen = this.$.menu.open;
     this.$.menu.close();
+    if (!wasMenuOpen && this.menuOpen_) {
+      this.onMenuClose_();
+    }
   }
 
+  /** Opens the menu as if the entrypoint button was clicked. */
   openMenu() {
     this.onContextMenuEntrypointClick_();
+  }
+
+  /** The label screen readers narrate for the entrypoint button. */
+  getA11yLabel(): string {
+    return this.getMenuAnchor()?.getAttribute('aria-label') || '';
+  }
+
+  /**
+   * Synchronously returns the `#entrypoint` button the menu is anchored to, or
+   * null if not rendered yet. Prefer `getEntrypoint()` when awaiting initial
+   * render.
+   */
+  getMenuAnchor(): HTMLElement|null {
+    return this.getEntrypointElements_().entrypoint || null;
+  }
+
+  /**
+   * Re-runs the menu placement against the current viewport, e.g. after the
+   * host grew the viewport to make room for the menu.
+   */
+  repositionMenu() {
+    const anchor = this.getMenuAnchor();
+    if (!anchor || !this.$.menu.open) {
+      return;
+    }
+    this.$.menu.reposition(anchor);
   }
 
   protected onMenuClose_() {
@@ -215,6 +258,7 @@ export class ContextualEntrypointAndMenuElement extends
     if (entrypointButton) {
       entrypointButton.classList.remove('menu-open');
     }
+    this.menuOpen_ = false;
     this.fire('context-menu-closed');
   }
 
@@ -248,7 +292,12 @@ export class ContextualEntrypointAndMenuElement extends
       await this.$.menu.updateComplete;
       if (!this.$.menu.open) {
         this.$.menu.showAt(entrypoint);
-        this.fire('context-menu-opened');
+        if (this.$.menu.open || this.unboundedMenuEnabled) {
+          this.menuOpen_ = true;
+          this.fire('context-menu-opened');
+        } else {
+          entrypointButton.classList.remove('menu-open');
+        }
       }
     }
   }

@@ -17,6 +17,7 @@ import type {CrActionMenuElement, ShowAtPositionConfig} from '//resources/cr_ele
 import {I18nMixinLit} from '//resources/cr_elements/i18n_mixin_lit.js';
 import {assert, assertNotReachedCase} from '//resources/js/assert.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
+import {getDeepActiveElement} from '//resources/js/util.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 import {TabAttachmentSource} from '//resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
@@ -239,6 +240,10 @@ export class ContextualActionMenuElement extends
 
   override disconnectedCallback() {
     super.disconnectedCallback();
+    if (this.repositionFocusRafId_ !== null) {
+      cancelAnimationFrame(this.repositionFocusRafId_);
+      this.repositionFocusRafId_ = null;
+    }
     this.close();
     window.removeEventListener('blur', this.onWindowBlur_);
     if (this.layoutResizeObserver_) {
@@ -307,7 +312,7 @@ export class ContextualActionMenuElement extends
             !this.shareTabsFlyoutOpen && !this.unboundedMenuEnabled) {
           this.showAt(this.anchor_);
         } else {
-          this.reposition_();
+          this.reapplyPosition_();
         }
       }
       if (this.shareTabsFlyoutOpen) {
@@ -372,8 +377,13 @@ export class ContextualActionMenuElement extends
   private layoutResizeObserver_?: ResizeObserver|null = null;
   private lastConfig_?: Parameters<CrActionMenuElement['showAt']>[1];
   private unboundedOpenRequestId_: number = 0;
+  private repositionFocusRafId_: number|null = null;
 
-  private reposition_() {
+  /**
+   * Re-pins the open dialog to the anchor's current rect using `lastConfig_`
+   * without re-evaluating above/below/beside placement (unlike `reposition()`).
+   */
+  private reapplyPosition_() {
     if (!this.anchor_ || !this.open || !this.lastConfig_) {
       return;
     }
@@ -463,14 +473,69 @@ export class ContextualActionMenuElement extends
     return limitX;
   }
 
+  /**
+   * Re-evaluates menu placement (above, below, or beside the anchor) and
+   * height constraints against the current viewport while the menu is open,
+   * without resetting open-session state or metrics. Preserves focus within
+   * the menu. Optionally updates the anchor element if re-rendered.
+   */
+  reposition(anchor?: HTMLElement) {
+    const target = anchor ?? this.anchor_;
+    if (!this.open || !target) {
+      return;
+    }
+    this.anchor_ = target;
+    // Placing the menu via `this.$.menu.showAt()` moves focus to it, as when
+    // it opens. Keep the user's place in the menu instead.
+    const focused = getDeepActiveElement();
+    const keepFocus =
+        focused instanceof HTMLElement && this.shadowRoot.contains(focused);
+    if (this.placeAt_(target)) {
+      this.updateScrollable_();
+    }
+    if (keepFocus) {
+      focused.focus();
+      if (this.repositionFocusRafId_ !== null) {
+        cancelAnimationFrame(this.repositionFocusRafId_);
+      }
+      // `showAt()` may also focus the first item on the next frame.
+      this.repositionFocusRafId_ = requestAnimationFrame(() => {
+        this.repositionFocusRafId_ = null;
+        if (this.open && focused.isConnected) {
+          focused.focus();
+        }
+      });
+    }
+  }
+
   showAt(anchor: HTMLElement) {
-    this.wasSmartTabSharingOptionShown_ = false;
-    this.shouldResetFlyoutScroll_ = true;
+    const wasOpen = this.open;
+    if (!wasOpen) {
+      this.wasSmartTabSharingOptionShown_ = false;
+      this.shouldResetFlyoutScroll_ = true;
+    }
     this.anchor_ = anchor;
+    if (!this.placeAt_(anchor)) {
+      return;
+    }
+    if (wasOpen) {
+      this.updateScrollable_();
+    } else {
+      this.finalizeMenuOpen_();
+    }
+  }
+
+  /**
+   * Places the menu relative to `anchor`. Returns true when the bounded menu
+   * was placed synchronously and the caller should finish post-placement work
+   * (`finalizeMenuOpen_()` or `updateScrollable_()`), or false if placement was
+   * skipped (empty rect) or handled by the unbounded path.
+   */
+  private placeAt_(anchor: HTMLElement): boolean {
     const rect = anchor.getBoundingClientRect();
     if (rect.width === 0 && rect.height === 0 && rect.top === 0 &&
         rect.left === 0) {
-      return;
+      return false;
     }
 
     const menuWidth = this.computeMenuWidth_();
@@ -481,10 +546,10 @@ export class ContextualActionMenuElement extends
         'showUnboundedElement' in HTMLElement.prototype) {
       if (!this.$.menu.getDialog().hasAttribute('unbounded')) {
         void this.ensureUnboundedAndOpen_(anchor);
-        return;
+        return false;
       }
       this.openUnboundedMenu_(anchor);
-      return;
+      return false;
     }
 
     // Show the menu initially to render it and measure its natural height.
@@ -578,8 +643,8 @@ export class ContextualActionMenuElement extends
     // Position the menu using the finalized alignment.
     this.lastConfig_ = config;
     this.$.menu.showAt(anchor, config);
-    this.reposition_();
-    this.finalizeMenuOpen_();
+    this.reapplyPosition_();
+    return true;
   }
 
   private async ensureUnboundedAndOpen_(anchor: HTMLElement) {
@@ -593,6 +658,7 @@ export class ContextualActionMenuElement extends
   }
 
   private openUnboundedMenu_(anchor: HTMLElement) {
+    const wasOpen = this.open;
     this.constrainMenuHeight_(window.screen.availHeight - VIEWPORT_BUFFER_PX);
     const config: ShowAtConfig = {
       anchorAlignmentX: AnchorAlignment.AFTER_START,
@@ -600,13 +666,15 @@ export class ContextualActionMenuElement extends
       noOffset: true,
     };
     this.lastConfig_ = config;
-    if (this.open) {
-      this.reposition_();
+    if (wasOpen) {
+      this.reapplyPosition_();
     } else {
       this.$.menu.showAt(anchor, config);
     }
     this.isOpen_ = true;
-    this.finalizeMenuOpen_();
+    if (!wasOpen) {
+      this.finalizeMenuOpen_();
+    }
   }
 
   private finalizeMenuOpen_() {
@@ -616,7 +684,7 @@ export class ContextualActionMenuElement extends
       this.layoutResizeObserver_.disconnect();
     }
     this.layoutResizeObserver_ = new ResizeObserver(() => {
-      this.reposition_();
+      this.reapplyPosition_();
     });
     this.layoutResizeObserver_.observe(document.body);
     if (this.isUnboundedDialog_()) {
@@ -1400,6 +1468,10 @@ export class ContextualActionMenuElement extends
   }
 
   protected onMenuClose_() {
+    if (this.repositionFocusRafId_ !== null) {
+      cancelAnimationFrame(this.repositionFocusRafId_);
+      this.repositionFocusRafId_ = null;
+    }
     window.removeEventListener('blur', this.onWindowBlur_);
     if (this.layoutResizeObserver_) {
       this.layoutResizeObserver_.disconnect();
