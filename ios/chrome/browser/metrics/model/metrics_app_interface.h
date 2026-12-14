@@ -15,9 +15,6 @@ namespace syncher {
 // Constant for timeout while waiting for asynchronous sync and UKM operations.
 constexpr base::TimeDelta kSyncUKMOperationsTimeout = base::Seconds(10);
 
-// Constant for timeout while waiting for asynchronous sync and DWA operations.
-constexpr base::TimeDelta kSyncDWAOperationsTimeout = base::Seconds(60);
-
 }  // namespace syncher
 
 // MetricsAppInterface contains the app-side implementation for helpers. These
@@ -109,7 +106,7 @@ constexpr base::TimeDelta kSyncDWAOperationsTimeout = base::Seconds(60);
 // Returns YES if the UKM service's report has user demographics.
 + (BOOL)UKMReportHasUserDemographics;
 
-#pragma mark - UMA, DWA, and Histogram Verification
+#pragma mark - UMA and Histogram Verification
 
 // If data are available, creates an UMA log and stores it in the
 // MetricsLogStore.
@@ -123,27 +120,6 @@ constexpr base::TimeDelta kSyncDWAOperationsTimeout = base::Seconds(60);
 // UserDemographicsProto::Gender.
 + (BOOL)UMALogHasBirthYear:(int)year
                     gender:(metrics::UserDemographicsProto::Gender)gender;
-
-// Returns whether DWA recording is `enabled`.
-+ (BOOL)checkDWARecordingEnabled:(BOOL)enabled;
-
-// Returns YES if the DWA recorder has entries matching `state`.
-+ (BOOL)DWARecorderHasEntries:(BOOL)state;
-
-// Returns YES if the DWA service has unsent logs matching `state`.
-+ (BOOL)hasUnsentDWALogs:(BOOL)state;
-
-// Records a new entry metric for DWA.
-+ (void)recordTestDWAEntryMetric;
-
-// Returns YES iff DWA allowed-for-all-profiles matches `state`.
-+ (BOOL)DWARecorderAllowedForAllProfiles:(BOOL)state;
-
-// Flushes the DWA service with a periodic trigger.
-+ (void)DWAServiceFlushCall;
-
-// Purges DWA recorder.
-+ (void)clearDWARecorder;
 
 // Creates a chrome_test_util::HistogramTester that will record every histogram
 // sent during test. Returns an NSError if setup fails, or nil on success.

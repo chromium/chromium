@@ -839,7 +839,6 @@ if (!is_android) {
 
     sources = [
       "chrome_feature_list_creator_browsertest.cc",
-      "dwa_browsertest.cc",
       "metrics_consent_migration_browsertest.cc",
       "metrics_reporting_state_browsertest.cc",
       "metrics_service_browsertest.cc",
@@ -872,9 +871,6 @@ if (!is_android) {
       "//chrome/test/base:tracing",
       "//components/metrics/demographics",
       "//components/metrics/demographics:test_support",
-      "//components/metrics/private_metrics",
-      "//components/metrics/private_metrics:dwa_recorder",
-      "//components/metrics/private_metrics:private_metrics_features",
       "//components/metrics/structured",
       "//components/policy:cloud_policy_proto_generated_compile",
       "//components/policy:generated",
@@ -890,8 +886,6 @@ if (!is_android) {
       "//extensions/buildflags",
       "//testing/gmock",
       "//testing/gtest",
-      "//third_party/federated_compute:confidential_compute",
-      "//third_party/federated_compute:confidential_compute_crypto_test_util",
     ]
 
     if (is_chromeos) {
@@ -939,7 +933,6 @@ if (is_android) {
 
     sources = [
       "android/background_upload_task_browsertest.cc",
-      "dwa_browsertest.cc",
       "metrics_service_user_demographics_browsertest.cc",
       "ukm_browsertest.cc",
     ]
@@ -958,9 +951,6 @@ if (is_android) {
       "//components/background_task_scheduler:factory",
       "//components/metrics/demographics",
       "//components/metrics/demographics:test_support",
-      "//components/metrics/private_metrics",
-      "//components/metrics/private_metrics:dwa_recorder",
-      "//components/metrics/private_metrics:private_metrics_features",
       "//components/metrics/structured",
       "//components/policy:generated",
       "//components/policy/core/browser",
@@ -972,8 +962,6 @@ if (is_android) {
       "//extensions/buildflags",
       "//testing/gmock",
       "//testing/gtest",
-      "//third_party/federated_compute:confidential_compute",
-      "//third_party/federated_compute:confidential_compute_crypto_test_util",
     ]
   }
 }
