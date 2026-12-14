@@ -22,6 +22,7 @@ import android.os.Bundle;
 import android.os.Process;
 import android.util.Pair;
 import android.view.View;
+import android.widget.TextView;
 
 import androidx.browser.customtabs.CustomTabsService;
 import androidx.browser.trusted.LaunchHandlerClientMode;
@@ -45,6 +46,7 @@ import org.chromium.base.ApplicationStatus;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.test.util.Batch;
+import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
@@ -54,7 +56,9 @@ import org.chromium.base.test.util.ImportantFormFactors;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
+import org.chromium.chrome.browser.browserservices.ui.controller.CurrentPageVerifier.VerificationState;
 import org.chromium.chrome.browser.browserservices.ui.controller.CurrentPageVerifier.VerificationStatus;
 import org.chromium.chrome.browser.browserservices.verification.ChromeOriginVerifier;
 import org.chromium.chrome.browser.customtabs.CustomTabActivity;
@@ -67,12 +71,19 @@ import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.test.MockCertVerifierRuleAndroid;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.components.embedder_support.util.Origin;
+import org.chromium.components.security_state.ConnectionSecurityLevel;
+import org.chromium.components.security_state.SecurityStateModel;
 import org.chromium.content_public.browser.LoadUrlParams;
+import org.chromium.content_public.browser.NavigationHandle;
+import org.chromium.content_public.browser.RenderFrameHost;
 import org.chromium.content_public.browser.WebContents;
+import org.chromium.content_public.browser.WebContentsObserver;
+import org.chromium.content_public.browser.test.RenderFrameHostTestExt;
 import org.chromium.content_public.browser.test.util.JavaScriptUtils;
 import org.chromium.content_public.common.ContentSwitches;
 import org.chromium.twa.test.TwaTestContracts;
 import org.chromium.ui.base.DeviceFormFactor;
+import org.chromium.url.GURL;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -82,14 +93,17 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 /**
  * Cross-UID security and sandbox boundary integration tests for Trusted Web Activities covering
  * unexported CustomTabActivity launches, spoofed verified-data tokens, internal FileProvider and
- * {@code file://} URI rejection, unverified origins, opaque {@code data:} navigations, CSP {@code
- * sandbox} opaque origins, out-of-scope HTTP redirects, and out-of-scope {@code target="_blank"}
- * navigations across three distinct Android apps/UIDs:
+ * {@code file://} URI rejection, unverified origins, opaque {@code data:} and cross-origin {@code
+ * blob:} navigations, CSP {@code sandbox} opaque origins, out-of-scope HTTP redirects, and
+ * out-of-scope {@code target="_blank"} navigations across three distinct Android apps/UIDs:
  *
  * <ul>
  *   <li>Chrome ({@code org.chromium.chrome.tests}, instrumentation target under test)
@@ -121,6 +135,7 @@ public class TwaCujSecurityIntegrationTest {
     private static final int INTERNAL_FH_SESSION_ID = 46;
     private static final int INTERNAL_SHARE_SESSION_ID = 47;
     private static final int DATA_NAV_SESSION_ID = 48;
+    private static final int BLOB_NAV_SESSION_ID = 49;
 
     private static final String LAUNCH_CONSUMER_HTML =
             TwaCujTestRule.buildLaunchQueueHtml(
@@ -1115,6 +1130,151 @@ public class TwaCujSecurityIntegrationTest {
                 });
     }
 
+    @Test
+    @LargeTest
+    public void testCrossOriginBlobNavigationExitsTwa() throws Exception {
+        ConcurrentHttpsTestServer webServer = mTwaRule.requireWebServer();
+        String targetUrl =
+                webServer.setHtmlResponse(
+                        "/security-blob-host.html",
+                        "<!doctype html><html><body>security-blob-host</body></html>");
+        String subframeBaseUrl =
+                webServer.setHtmlResponse(
+                        "/cross-origin-blob-subframe.html",
+                        "<!doctype html><html><body>cross-origin-subframe</body></html>");
+        String subframeUrl = TwaCujTestRule.urlWithHost(subframeBaseUrl, HOST_UNVERIFIED);
+        String subframeOriginPrefix = "https://" + HOST_UNVERIFIED + ":";
+        String expectedBlobPrefix = "blob:" + subframeOriginPrefix;
+
+        // A blob:https document has ConnectionSecurityLevel.NONE, unlike data: (WARNING), so only
+        // a failed TWA verification can show the toolbar. The blob comes from an unverified
+        // cross-origin frame. This test must keep failing verification even if same-origin blob:
+        // documents keep app mode later (https://crbug.com/544328873).
+        CustomTabActivity blobNavActivity =
+                TwaCujTestRule.launchVerifiedTwa(targetUrl, BLOB_NAV_SESSION_ID);
+        try {
+            assertTrue(
+                    "Verified TWA launch should start in TWA mode",
+                    ThreadUtils.runOnUiThreadBlocking(blobNavActivity::isInTwaMode));
+            WebContents webContents = TwaCujTestRule.requireWebContents(blobNavActivity);
+            JavaScriptUtils.executeJavaScriptAndWaitForResult(
+                    webContents,
+                    "const f = document.createElement('iframe'); f.src = '"
+                            + subframeUrl
+                            + "'; document.body.appendChild(f);");
+            CriteriaHelper.pollUiThread(
+                    () -> findSubframeForOrigin(webContents, subframeOriginPrefix) != null,
+                    "Cross-origin subframe should commit",
+                    TwaCujTestRule.TIMEOUT_MS,
+                    CriteriaHelper.DEFAULT_POLLING_INTERVAL);
+
+            CallbackHelper navigationCommitted = new CallbackHelper();
+            AtomicReference<@Nullable String> committedUrl = new AtomicReference<>();
+            AtomicBoolean committedErrorPage = new AtomicBoolean();
+            WebContentsObserver observer =
+                    ThreadUtils.runOnUiThreadBlocking(
+                            () ->
+                                    new WebContentsObserver(webContents) {
+                                        @Override
+                                        public void didFinishNavigationInPrimaryMainFrame(
+                                                NavigationHandle navigation) {
+                                            if (!navigation.hasCommitted()
+                                                    || navigation.isSameDocument()) {
+                                                return;
+                                            }
+                                            committedUrl.set(navigation.getUrl().getSpec());
+                                            committedErrorPage.set(navigation.isErrorPage());
+                                            navigationCommitted.notifyCalled();
+                                        }
+                                    });
+            try {
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            RenderFrameHost subframe =
+                                    findSubframeForOrigin(webContents, subframeOriginPrefix);
+                            assertNotNull("Cross-origin subframe should still be live", subframe);
+                            new RenderFrameHostTestExt(subframe)
+                                    .executeJavaScriptWithUserGesture(
+                                            "const blob = new Blob("
+                                                    + "['<!doctype html><html><body>"
+                                                    + "cross-origin-blob</body></html>'],"
+                                                    + " {type: 'text/html'});"
+                                                    + "top.location.href ="
+                                                    + " URL.createObjectURL(blob);");
+                        });
+                navigationCommitted.waitForOnly(
+                        "Primary main frame should commit a cross-origin blob: navigation",
+                        TwaCujTestRule.TIMEOUT_MS,
+                        TimeUnit.MILLISECONDS);
+            } finally {
+                ThreadUtils.runOnUiThreadBlocking(() -> observer.observe(null));
+            }
+
+            String actualUrl = committedUrl.get();
+            assertNotNull("Primary main frame navigation should report a committed URL", actualUrl);
+            assertFalse(
+                    "Cross-origin blob: navigation should not commit an error page",
+                    committedErrorPage.get());
+            assertTrue(
+                    "Committed URL " + actualUrl + " should start with " + expectedBlobPrefix,
+                    actualUrl.startsWith(expectedBlobPrefix));
+            assertEquals(
+                    "The blob: document must have ConnectionSecurityLevel.NONE, so the WARNING"
+                            + " rule cannot show the toolbar",
+                    ConnectionSecurityLevel.NONE,
+                    (int)
+                            ThreadUtils.runOnUiThreadBlocking(
+                                    () ->
+                                            SecurityStateModel.getSecurityLevelForWebContents(
+                                                    webContents)));
+            TwaCujTestRule.assertExitedTwaMode(blobNavActivity);
+            CriteriaHelper.pollUiThread(
+                    () -> {
+                        View closeButton = blobNavActivity.findViewById(R.id.close_button);
+                        Criteria.checkThat(
+                                "Close button should be inflated",
+                                closeButton,
+                                Matchers.notNullValue());
+                        if (closeButton == null) return;
+                        Criteria.checkThat(
+                                "Close button should be visible after exiting TWA mode",
+                                closeButton.getVisibility(),
+                                Matchers.is(View.VISIBLE));
+
+                        TextView urlBar = blobNavActivity.findViewById(R.id.url_bar);
+                        Criteria.checkThat("URL bar should exist", urlBar, Matchers.notNullValue());
+                        if (urlBar == null) return;
+                        Criteria.checkThat(
+                                "URL bar should be visible after exiting TWA mode",
+                                urlBar.getVisibility(),
+                                Matchers.is(View.VISIBLE));
+                        Criteria.checkThat(
+                                "URL bar should display the cross-origin blob: origin",
+                                urlBar.getText().toString(),
+                                Matchers.startsWith(expectedBlobPrefix));
+
+                        VerificationState state =
+                                blobNavActivity.getCurrentPageVerifier().getState();
+                        Criteria.checkThat(
+                                "CurrentPageVerifier state should be populated",
+                                state,
+                                Matchers.notNullValue());
+                        if (state == null) return;
+                        Criteria.checkThat(
+                                "CurrentPageVerifier should record the committed blob: URL",
+                                state.url,
+                                Matchers.is(actualUrl));
+                    },
+                    TwaCujTestRule.TIMEOUT_MS,
+                    CriteriaHelper.DEFAULT_POLLING_INTERVAL);
+            assertFalse(
+                    "Cross-origin blob: navigation should exit TWA mode",
+                    ThreadUtils.runOnUiThreadBlocking(blobNavActivity::isInTwaMode));
+        } finally {
+            ApplicationTestUtils.finishActivity(blobNavActivity);
+        }
+    }
+
     private Uri stageThirdPartyFileForChromeOnly(Context context, String fileName, String content) {
         Uri uri = TwaCujTestRule.buildThirdPartyUri(fileName);
         Intent stageIntent =
@@ -1293,5 +1453,20 @@ public class TwaCujSecurityIntegrationTest {
                 },
                 TwaCujTestRule.TIMEOUT_MS,
                 CriteriaHelper.DEFAULT_POLLING_INTERVAL);
+    }
+
+    private static @Nullable RenderFrameHost findSubframeForOrigin(
+            WebContents webContents, String originPrefix) {
+        ThreadUtils.assertOnUiThread();
+        RenderFrameHost mainFrame = webContents.getMainFrame();
+        if (mainFrame == null) return null;
+        for (RenderFrameHost frame : mainFrame.getAllRenderFrameHosts()) {
+            if (frame == mainFrame) continue;
+            GURL url = frame.getLastCommittedURL();
+            if (url != null && url.getSpec().startsWith(originPrefix)) {
+                return frame;
+            }
+        }
+        return null;
     }
 }
