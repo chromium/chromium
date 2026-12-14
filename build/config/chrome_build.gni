@@ -40,20 +40,11 @@ declare_args() {
     # By default, channels are compiled using separate package names. Set this
     # to 'true' to compile channels using the Stable channel's package name.
     # This currently only affects builds with `android_channel = "beta"`.
-    # TODO(crbug.com/576648377): Remove this in favor of use_stable_package_name
-    # below.
-    use_stable_package_name_for_trichrome = false
+    use_stable_package_name = false
 
     # Set to true to enable new logic for setting the package name and version
     # code for standalone WebView targets.
     enable_new_standalone_webview_settings = true
-  }
-}
-
-declare_args() {
-  if (is_android) {
-    # Allow migration from trichrome related config
-    use_stable_package_name = use_stable_package_name_for_trichrome
   }
 }
 
