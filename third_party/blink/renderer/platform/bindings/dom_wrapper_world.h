@@ -187,9 +187,10 @@ class PLATFORM_EXPORT DOMWrapperWorld final
       const base::UnguessableToken& cluster_id) const;
 
   // Marks an isolated world as restricted. Script in a restricted world can't
-  // add inline event handlers, which would run in the main world. Once
-  // restricted, a world stays restricted, except that tests can lift the
-  // restriction to reuse the world. See WebIsolatedWorldInfo::is_restricted.
+  // add inline event handlers (which would run in the main world) or access
+  // cookies. Once restricted, a world stays restricted, except that tests can
+  // lift the restriction to reuse the world. See
+  // WebIsolatedWorldInfo::is_restricted.
   static void RestrictIsolatedWorld(int32_t world_id);
   static void ClearIsolatedWorldRestrictionForTesting(int32_t world_id);
   bool IsRestrictedIsolatedWorld() const;
