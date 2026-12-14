@@ -11,9 +11,11 @@
 #include <string>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 #include "base/command_line.h"
 #include "base/compiler_specific.h"
+#include "base/containers/flat_map.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/location.h"
@@ -30,9 +32,11 @@
 #include "base/test/null_task_runner.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
 #include "base/test/test_timeouts.h"
 #include "base/test/with_feature_override.h"
 #include "base/time/time.h"
+#include "base/token.h"
 #include "build/build_config.h"
 #include "cc/trees/render_frame_metadata.h"
 #include "components/input/event_with_latency_info.h"
@@ -44,11 +48,18 @@
 #include "components/input/render_widget_host_view_input_observer.h"
 #include "components/viz/common/features.h"
 #include "components/viz/common/frame_sinks/begin_frame_args.h"
+#include "components/viz/common/frame_sinks/copy_output_request.h"
+#include "components/viz/common/frame_sinks/copy_output_result.h"
 #include "components/viz/common/surfaces/child_local_surface_id_allocator.h"
+#include "components/viz/common/surfaces/frame_sink_id.h"
 #include "components/viz/common/surfaces/parent_local_surface_id_allocator.h"
+#include "components/viz/common/surfaces/surface_id.h"
+#include "components/viz/common/surfaces/tracked_element_rects.h"
+#include "components/viz/host/host_frame_sink_manager.h"
 #include "components/viz/test/begin_frame_args_test.h"
 #include "components/viz/test/fake_external_begin_frame_source.h"
 #include "components/viz/test/fake_surface_observer.h"
+#include "components/viz/test/test_frame_sink_manager.h"
 #include "components/viz/test/test_latest_local_surface_id_lookup_delegate.h"
 #include "content/browser/browser_main_loop.h"
 #include "content/browser/gpu/compositor_util.h"
@@ -98,6 +109,10 @@
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/input/synthetic_web_input_event_builders.h"
 #include "third_party/blink/public/mojom/input/touch_event.mojom.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+#include "third_party/skia/include/core/SkColor.h"
+#include "third_party/skia/include/core/SkColorSpace.h"
+#include "third_party/skia/include/core/SkImageInfo.h"
 #include "ui/aura/client/aura_constants.h"
 #include "ui/aura/client/drag_drop_client.h"
 #include "ui/aura/client/screen_position_client.h"
@@ -658,9 +673,12 @@ class RenderWidgetHostViewAuraTest : public testing::Test {
     EXPECT_EQ(nullptr, host->GetView());
   }
 
+  virtual std::unique_ptr<ImageTransportFactory> CreateImageTransportFactory() {
+    return std::make_unique<TestImageTransportFactory>();
+  }
+
   void SetUpEnvironment() {
-    ImageTransportFactory::SetFactory(
-        std::make_unique<TestImageTransportFactory>());
+    ImageTransportFactory::SetFactory(CreateImageTransportFactory());
     aura_test_helper_ = std::make_unique<aura::test::AuraTestHelper>(
         ImageTransportFactory::GetInstance()->GetContextFactory());
     aura_test_helper_->SetUp();
@@ -11377,6 +11395,223 @@ TEST_F(RenderWidgetHostViewAuraTest, DestroyDuringLostFocusOnWindowFocused) {
   EXPECT_TRUE(destroyed);
   EXPECT_FALSE(weak_host);
   EXPECT_FALSE(weak_view);
+}
+
+namespace {
+
+class CopyOutputFakeFrameSinkManager : public viz::TestFrameSinkManagerImpl {
+ public:
+  void SetCopyOutputResult(const viz::FrameSinkId& frame_sink_id,
+                           SkBitmap bitmap,
+                           viz::TrackedElementRects tracked_element_rects) {
+    results_[frame_sink_id] = {std::move(bitmap),
+                               std::move(tracked_element_rects)};
+  }
+
+  const std::vector<viz::FrameSinkId>& requested_frame_sinks() const {
+    return requested_frame_sinks_;
+  }
+
+ private:
+  struct FakeResultData {
+    SkBitmap bitmap;
+    viz::TrackedElementRects tracked_element_rects;
+  };
+
+  void RequestCopyOfOutput(const viz::SurfaceId& surface_id,
+                           std::unique_ptr<viz::CopyOutputRequest> request,
+                           bool capture_exact_surface_id,
+                           base::TimeDelta timeout) override {
+    requested_frame_sinks_.push_back(surface_id.frame_sink_id());
+    auto it = results_.find(surface_id.frame_sink_id());
+    if (it == results_.end()) {
+      return;
+    }
+    SkBitmap bitmap = std::move(it->second.bitmap);
+    viz::TrackedElementRects tracked_rects =
+        std::move(it->second.tracked_element_rects);
+    results_.erase(it);
+    const gfx::Rect rect(bitmap.width(), bitmap.height());
+    auto result = std::make_unique<viz::CopyOutputSkBitmapResult>(
+        rect, std::move(bitmap));
+    result->SetTrackedElementRects(std::move(tracked_rects));
+    request->SendResult(std::move(result));
+  }
+
+  base::flat_map<viz::FrameSinkId, FakeResultData> results_;
+  std::vector<viz::FrameSinkId> requested_frame_sinks_;
+};
+
+class CopyOutputImageTransportFactory : public TestImageTransportFactory {
+ public:
+  CopyOutputImageTransportFactory() {
+    host_frame_sink_manager_.SetLocalManager(&frame_sink_manager_);
+  }
+
+  viz::HostFrameSinkManager* GetHostFrameSinkManager() override {
+    return &host_frame_sink_manager_;
+  }
+
+  CopyOutputFakeFrameSinkManager& frame_sink_manager() {
+    return frame_sink_manager_;
+  }
+
+ private:
+  CopyOutputFakeFrameSinkManager frame_sink_manager_;
+  viz::HostFrameSinkManager host_frame_sink_manager_;
+};
+
+}  // namespace
+
+class RenderWidgetHostViewAuraCopyFromSurfaceTest
+    : public RenderWidgetHostViewAuraTest {
+ public:
+  std::unique_ptr<ImageTransportFactory> CreateImageTransportFactory()
+      override {
+    auto factory = std::make_unique<CopyOutputImageTransportFactory>();
+    image_transport_factory_ = factory.get();
+    return factory;
+  }
+
+  void TearDown() override {
+    image_transport_factory_ = nullptr;
+    RenderWidgetHostViewAuraTest::TearDown();
+  }
+
+ protected:
+  CopyOutputFakeFrameSinkManager& fake_frame_sink_manager() {
+    return image_transport_factory_->frame_sink_manager();
+  }
+
+ private:
+  raw_ptr<CopyOutputImageTransportFactory> image_transport_factory_ = nullptr;
+};
+
+// Regression test for crbug.com/593918462: CopyFromSurface with an active popup
+// must merge the popup's tracked_element_rects (translated by the popup's
+// physical offset) into the combined result so password redaction covers
+// elements rendered through the popup surface.
+TEST_F(RenderWidgetHostViewAuraCopyFromSurfaceTest,
+       CopyFromSurfaceWithPopupMergesTrackedElementRects) {
+  aura_test_helper_->GetTestScreen()->SetDeviceScaleFactor(2.0f);
+
+  parent_view_->SetBounds(gfx::Rect(10, 20, 100, 80));
+  ASSERT_TRUE(parent_view_->IsSurfaceAvailableForCopy());
+
+  // Popup at (25, 40) in screen DIPs -> offset_dips = (15, 20),
+  // offset_physical = (30, 40) at DSF 2.0.
+  InitViewForPopup(parent_view_, gfx::Rect(25, 40, 30, 20));
+  ASSERT_TRUE(view_->IsSurfaceAvailableForCopy());
+
+  SkBitmap main_bitmap;
+  main_bitmap.allocPixels(
+      SkImageInfo::MakeN32Premul(200, 160, SkColorSpace::MakeSRGB()));
+  main_bitmap.eraseColor(SK_ColorBLUE);
+  const base::Token shared_password_id(1, 1);
+  const viz::TrackedElementRect main_password_rect(shared_password_id,
+                                                   gfx::Rect(10, 10, 20, 15));
+  viz::TrackedElementRects main_rects;
+  main_rects[viz::TrackedElementFeature::kPasswordTracking].push_back(
+      main_password_rect);
+  fake_frame_sink_manager().SetCopyOutputResult(parent_view_->GetFrameSinkId(),
+                                                std::move(main_bitmap),
+                                                std::move(main_rects));
+
+  SkBitmap popup_bitmap;
+  popup_bitmap.allocPixels(
+      SkImageInfo::MakeN32Premul(60, 40, SkColorSpace::MakeSRGB()));
+  popup_bitmap.eraseColor(SK_ColorGREEN);
+  // Reuse `shared_password_id` to cover the same embedded surface drawn in both
+  // the main tab and the popup, plus a second popup-only rect.
+  const viz::TrackedElementRect popup_shared_rect(shared_password_id,
+                                                  gfx::Rect(4, 6, 20, 12));
+  const viz::TrackedElementRect popup_only_rect(base::Token(2, 2),
+                                                gfx::Rect(0, 20, 15, 10));
+  viz::TrackedElementRects popup_rects;
+  popup_rects[viz::TrackedElementFeature::kPasswordTracking].push_back(
+      popup_shared_rect);
+  popup_rects[viz::TrackedElementFeature::kPasswordTracking].push_back(
+      popup_only_rect);
+  fake_frame_sink_manager().SetCopyOutputResult(
+      view_->GetFrameSinkId(), std::move(popup_bitmap), std::move(popup_rects));
+
+  base::test::TestFuture<const CopyFromSurfaceResult&> future;
+  parent_view_->CopyFromSurface(gfx::Rect(), gfx::Size(), base::TimeDelta(),
+                                future.GetCallback());
+  const CopyFromSurfaceResult& result = future.Get();
+
+  EXPECT_THAT(fake_frame_sink_manager().requested_frame_sinks(),
+              testing::ElementsAre(parent_view_->GetFrameSinkId(),
+                                   view_->GetFrameSinkId()));
+  ASSERT_TRUE(result.has_value());
+  EXPECT_EQ(result->bitmap.getColor(0, 0), SK_ColorBLUE);
+  EXPECT_EQ(result->bitmap.getColor(30, 40), SK_ColorGREEN);
+  EXPECT_EQ(result->bitmap.getColor(89, 79), SK_ColorGREEN);
+  EXPECT_EQ(result->bitmap.getColor(90, 80), SK_ColorBLUE);
+
+  viz::TrackedElementRect expected_popup_shared_rect = popup_shared_rect;
+  expected_popup_shared_rect.visible_bounds = gfx::Rect(34, 46, 20, 12);
+  viz::TrackedElementRect expected_popup_only_rect = popup_only_rect;
+  expected_popup_only_rect.visible_bounds = gfx::Rect(30, 60, 15, 10);
+  ASSERT_TRUE(result->tracked_element_rects.contains(
+      viz::TrackedElementFeature::kPasswordTracking));
+  EXPECT_THAT(
+      result->tracked_element_rects.at(
+          viz::TrackedElementFeature::kPasswordTracking),
+      testing::ElementsAre(main_password_rect, expected_popup_shared_rect,
+                           expected_popup_only_rect));
+}
+
+TEST_F(RenderWidgetHostViewAuraCopyFromSurfaceTest,
+       CopyFromSurfaceWithPopupClipsTrackedElementRects) {
+  parent_view_->SetBounds(gfx::Rect(10, 20, 100, 80));
+  ASSERT_TRUE(parent_view_->IsSurfaceAvailableForCopy());
+
+  // Popup at (95, 85) in screen DIPs -> offset = (85, 65), extending past the
+  // right and bottom edges of the 100x80 main bitmap.
+  InitViewForPopup(parent_view_, gfx::Rect(95, 85, 40, 30));
+  ASSERT_TRUE(view_->IsSurfaceAvailableForCopy());
+
+  SkBitmap main_bitmap;
+  main_bitmap.allocPixels(
+      SkImageInfo::MakeN32Premul(100, 80, SkColorSpace::MakeSRGB()));
+  main_bitmap.eraseColor(SK_ColorBLUE);
+  fake_frame_sink_manager().SetCopyOutputResult(parent_view_->GetFrameSinkId(),
+                                                std::move(main_bitmap), {});
+
+  SkBitmap popup_bitmap;
+  popup_bitmap.allocPixels(
+      SkImageInfo::MakeN32Premul(40, 30, SkColorSpace::MakeSRGB()));
+  popup_bitmap.eraseColor(SK_ColorGREEN);
+  viz::TrackedElementRects popup_rects;
+  // Partially inside main bitmap after (85, 65) offset -> (95, 75, 5, 5).
+  popup_rects[viz::TrackedElementFeature::kPasswordTracking].emplace_back(
+      base::Token(1, 1), gfx::Rect(10, 10, 20, 20));
+  // Completely outside main bitmap after offset -> dropped.
+  popup_rects[viz::TrackedElementFeature::kPasswordTracking].emplace_back(
+      base::Token(1, 2), gfx::Rect(20, 10, 15, 20));
+  // Extends past popup bounds -> clipped to popup bounds before offset, then
+  // clipped to main bounds -> (85, 65, 15, 15).
+  popup_rects[viz::TrackedElementFeature::kPasswordTracking].emplace_back(
+      base::Token(1, 3), gfx::Rect(-5, 0, 50, 40));
+  fake_frame_sink_manager().SetCopyOutputResult(
+      view_->GetFrameSinkId(), std::move(popup_bitmap), std::move(popup_rects));
+
+  base::test::TestFuture<const CopyFromSurfaceResult&> future;
+  parent_view_->CopyFromSurface(gfx::Rect(), gfx::Size(), base::TimeDelta(),
+                                future.GetCallback());
+  const CopyFromSurfaceResult& result = future.Get();
+
+  ASSERT_TRUE(result.has_value());
+  ASSERT_TRUE(result->tracked_element_rects.contains(
+      viz::TrackedElementFeature::kPasswordTracking));
+  EXPECT_THAT(
+      result->tracked_element_rects.at(
+          viz::TrackedElementFeature::kPasswordTracking),
+      testing::ElementsAre(
+          viz::TrackedElementRect(base::Token(1, 1), gfx::Rect(95, 75, 5, 5)),
+          viz::TrackedElementRect(base::Token(1, 3),
+                                  gfx::Rect(85, 65, 15, 15))));
 }
 
 }  // namespace content

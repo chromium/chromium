@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <optional>
+#include <utility>
 
 #include "base/auto_reset.h"
 #include "base/check.h"
@@ -23,7 +24,9 @@
 #include "components/input/render_widget_host_input_event_router.h"
 #include "components/input/render_widget_host_view_input_observer.h"
 #include "components/viz/common/features.h"
+#include "components/viz/common/frame_sinks/copy_output_result.h"
 #include "components/viz/common/surfaces/subtree_capture_id.h"
+#include "components/viz/common/surfaces/tracked_element_rects.h"
 #include "components/viz/host/host_frame_sink_manager.h"
 #include "content/browser/compositor/surface_utils.h"
 #include "content/browser/device_posture/device_posture_provider_impl.h"
@@ -309,12 +312,13 @@ void RenderWidgetHostViewBase::CopyMainAndPopupFromSurface(
           return;
         }
 
-        // Build a new callback that actually combines images.
+        // Build a new callback that actually combines images and tracked
+        // element rects.
         auto popup_done_callback = base::BindOnce(
             [](base::OnceCallback<void(const content::CopyFromSurfaceResult&)>
                    final_callback,
                const gfx::Vector2d offset,
-               const content::CopyFromSurfaceResult& main_result,
+               content::CopyFromSurfaceResult main_result,
                const content::CopyFromSurfaceResult& popup_result) {
               // If main_result is not available, there is nothing to combine
               // into.
@@ -329,6 +333,35 @@ void RenderWidgetHostViewBase::CopyMainAndPopupFromSurface(
                 SkCanvas canvas(main_result->bitmap, SkSurfaceProps{});
                 canvas.drawImage(popup_result->bitmap.asImage(), offset.x(),
                                  offset.y());
+
+                // `popup_result->tracked_element_rects` are already in the
+                // pixel coordinate space of `popup_result->bitmap` (including
+                // any `CopyOutputRequest` scaling). Clip to `popup_bounds`,
+                // translate by the same `offset` used to draw the bitmap, and
+                // clip to `main_bounds` before merging.
+                const gfx::Rect popup_bounds(popup_result->bitmap.width(),
+                                             popup_result->bitmap.height());
+                const gfx::Rect main_bounds(main_result->bitmap.width(),
+                                            main_result->bitmap.height());
+                for (const auto& [feature, rects] :
+                     popup_result->tracked_element_rects) {
+                  for (const viz::TrackedElementRect& rect : rects) {
+                    gfx::Rect visible_bounds =
+                        gfx::IntersectRects(rect.visible_bounds, popup_bounds);
+                    if (visible_bounds.IsEmpty()) {
+                      continue;
+                    }
+                    visible_bounds.Offset(offset);
+                    visible_bounds.Intersect(main_bounds);
+                    if (visible_bounds.IsEmpty()) {
+                      continue;
+                    }
+                    viz::TrackedElementRect combined_rect = rect;
+                    combined_rect.visible_bounds = visible_bounds;
+                    main_result->tracked_element_rects[feature].push_back(
+                        std::move(combined_rect));
+                  }
+                }
               }
 
               std::move(final_callback).Run(main_result);
