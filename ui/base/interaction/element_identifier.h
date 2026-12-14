@@ -96,6 +96,8 @@ namespace pdf {
 class PdfHelpBubbleHandlerFactory;
 }  // namespace pdf
 
+class ElementTrackerAndroidJniProxy;
+
 namespace ui {
 class TrackedElementHandler;
 class TrackedElementHandlerDocumentSingleton;
@@ -141,6 +143,7 @@ class COMPONENT_EXPORT(UI_BASE_INTERACTION) ElementContext {
     requires std::same_as<U, views::ElementTrackerViews> ||
              std::same_as<U, ui::TrackedElementHandler> ||
              std::same_as<U, ui::TrackedElementHandlerDocumentSingleton> ||
+             std::same_as<U, ElementTrackerAndroidJniProxy> ||
              std::same_as<U, pdf::PdfHelpBubbleHandlerFactory>
   explicit ElementContext(T* value, base::PassKey<U>)
       : value_(reinterpret_cast<uintptr_t>(value)) {}

@@ -14,6 +14,7 @@
 #include "base/component_export.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/types/pass_key.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/interaction/element_tracker.h"
 #include "ui/gfx/geometry/rect.h"
@@ -23,10 +24,11 @@ template <typename T>
 class NoDestructor;
 }
 
+class ElementTrackerAndroidJniProxy;
+
 namespace ui {
 
 class TrackedElementAndroid;
-class ElementTrackerAndroidJniProxy;
 
 namespace internal {
 
@@ -139,19 +141,19 @@ class COMPONENT_EXPORT(UI_BASE_INTERACTION) ElementTrackerAndroid
   [[nodiscard]] ScopedDelegateHandle SetProxyForTesting(
       internal::ElementTrackerAndroidProxy& proxy);
 
+  // Called by the JNI proxy when it's instantiated to install itself.
+  // No proxy should be already set.
+  void InstallProxy(base::PassKey<ElementTrackerAndroidJniProxy>,
+                    internal::ElementTrackerAndroidProxy* proxy);
+
  private:
   friend class TrackedElementAndroid;
-  friend class ElementTrackerAndroidJniProxy;
   friend class base::NoDestructor<ElementTrackerAndroid>;
   struct ElementDataAndroid;
 
   // The tracker is a singleton and is not created by other code.
   ElementTrackerAndroid();
   ~ElementTrackerAndroid();
-
-  // Called by the JNI proxy when it's instantiated to install itself.
-  // No proxy should be already set.
-  void InstallProxy(internal::ElementTrackerAndroidProxy* proxy);
 
   // ElementTrackerAndroidProxy::Delegate:
   void OnElementRegistered(ui::ElementIdentifier native_identifier,

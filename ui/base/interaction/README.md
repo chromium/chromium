@@ -425,9 +425,11 @@ before passing that object to the appropriate delegate method.
 
 ## Supported Frameworks
 
-The following UI frameworks support `ElementTracker` and `InteractionSequence`.
+The following UI frameworks support `ElementTracker`.
+
 Please add additional frameworks to this list as they become supported.
 
-* Views:
-  * [`ElementTrackerViews`](/ui/views/interaction/element_tracker_views.h)
-  * [`InteractionSequenceViews`](/ui/views/interaction/interaction_sequence_views.h)
+* Views: [`ElementTrackerViews`](/ui/views/interaction/element_tracker_views.h)
+* Mac Native Menus: [`ElementTrackerMac`](/ui/base/interaction/element_tracker_mac.h)
+* WebUI: [`TrackedElementHandler`](/ui/webui/tracked_element/tracked_element_handler.h)
+* Android: [`ElementTrackerAndroid`](/ui/base/interaction/element_tracker_android.h)
