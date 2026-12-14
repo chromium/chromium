@@ -14384,6 +14384,22 @@
             ]
         }
     ],
+    "NetworkServiceExcludeBigCoreAffinity": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "NetworkServiceExcludeBigCoreAffinity"
+                    ]
+                }
+            ]
+        }
+    ],
     "NetworkServiceIncreasedPriorityWhileLoading": [
         {
             "platforms": [
