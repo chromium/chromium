@@ -153,7 +153,6 @@ source_set("interactive_ui_tests") {
     "//chrome/browser/ui/performance_controls/test_support",
     "//chrome/browser/ui/toolbar",
     "//chrome/browser/ui/views/frame:browser_view_header",
-    "//chrome/browser/ui/views/frame:safe_invoke",
     "//chrome/browser/ui/views/page_action:interactive_test_support",
     "//chrome/browser/ui/views/tabs:tab_strip",
     "//chrome/browser/ui/views/tabs/tab",
