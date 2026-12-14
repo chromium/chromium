@@ -40,6 +40,7 @@
 #include "components/password_manager/core/browser/password_store/password_store_interface.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
+#include "components/sync/model/data_type_controller_delegate.h"
 #include "components/sync/test/mock_sync_service.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -1887,6 +1888,39 @@ TEST_P(PasswordStoreBuiltInBackendTest, NotAbleSavePasswordsWhenDatabaseIsBad) {
   InitializeBackend(bad_backend);
 
   EXPECT_EQ(bad_backend->GetError(), ActionableError::kInactionable);
+}
+
+TEST_P(PasswordStoreBuiltInBackendTest,
+       SyncControllerDelegateInvokedAfterShutdown) {
+  PasswordStoreBackend* backend = CreateBackend();
+  InitializeBackend(backend);
+
+  std::unique_ptr<syncer::DataTypeControllerDelegate> delegate =
+      backend->CreateSyncControllerDelegate();
+  ASSERT_TRUE(delegate);
+
+  // Exercise the delegate while the backend is alive so the `WeakPtr` sequence
+  // checker is bound on `background_task_runner_` and verify replies run before
+  // `Shutdown()`.
+  base::MockOnceCallback<void(size_t)> before_shutdown_callback;
+  EXPECT_CALL(before_shutdown_callback, Run(0u)).Times(1);
+  delegate->GetUnsyncedDataCount(before_shutdown_callback.Get());
+  RunUntilIdle();
+
+  // Shut down and destroy the backend, mirroring
+  // `PasswordStore::ShutdownOnUIThread()`.
+  backend->Shutdown(base::DoNothingWithBoundArgs(std::move(store_)));
+  // Flush `DeleteSoon(helper_)` on `background_task_runner_` so `helper_` is
+  // freed before the delegate invokes `delegate_provider_`.
+  RunUntilIdle();
+
+  // Invoking the delegate after `Shutdown()` must safely return `nullptr` and
+  // drop the callback rather than dereferencing the destroyed
+  // `LoginDatabaseAsyncHelper`.
+  base::MockOnceCallback<void(size_t)> after_shutdown_callback;
+  EXPECT_CALL(after_shutdown_callback, Run).Times(0);
+  delegate->GetUnsyncedDataCount(after_shutdown_callback.Get());
+  RunUntilIdle();
 }
 
 INSTANTIATE_TEST_SUITE_P(, PasswordStoreBuiltInBackendTest, ::testing::Bool());

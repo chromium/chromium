@@ -107,6 +107,13 @@ class LoginDatabaseAsyncHelper : public PasswordStoreSync {
   // Instantiates a proxy controller delegate to react to sync events.
   base::WeakPtr<syncer::DataTypeControllerDelegate> GetSyncControllerDelegate();
 
+  // Returns a `WeakPtr` that may be copied on any sequence and dereferenced or
+  // checked for validity only on the background sequence. `GetWeakPtr()` itself
+  // must only be called on the main sequence before `Shutdown()` posts
+  // `DeleteSoon()` for this object (since `self_weak_ptr_` is destroyed on the
+  // background sequence).
+  base::WeakPtr<LoginDatabaseAsyncHelper> GetWeakPtr();
+
   // `clearing_undecryptable_passwords`is called to signal whether user
   // interacted with the kClearUndecryptablePasswords experiment. It is needed
   // to ensure that experiment groups stay balaced. This method will be deleted
@@ -174,6 +181,11 @@ class LoginDatabaseAsyncHelper : public PasswordStoreSync {
 
   scoped_refptr<base::SequencedTaskRunner> main_task_runner_
       GUARDED_BY_CONTEXT(sequence_checker_);
+
+  // Captured once at construction before any tasks are posted to the background
+  // sequence so `GetWeakPtr()` can copy it from the main sequence without
+  // racing with `weak_ptr_factory_.GetWeakPtr()` on the background sequence.
+  base::WeakPtr<LoginDatabaseAsyncHelper> self_weak_ptr_;
 
   base::WeakPtrFactory<LoginDatabaseAsyncHelper> weak_ptr_factory_
       GUARDED_BY_CONTEXT(sequence_checker_){this};

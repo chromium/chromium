@@ -12,6 +12,7 @@
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/types/expected.h"
 #include "build/build_config.h"
@@ -56,6 +57,7 @@ LoginDatabaseAsyncHelper::LoginDatabaseAsyncHelper(
   DETACH_FROM_SEQUENCE(sequence_checker_);
   DCHECK(login_db_);
   DCHECK(main_task_runner_);
+  self_weak_ptr_ = weak_ptr_factory_.GetWeakPtr();
 }
 
 LoginDatabaseAsyncHelper::~LoginDatabaseAsyncHelper() {
@@ -363,6 +365,10 @@ LoginDatabaseAsyncHelper::GetSyncControllerDelegate() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(password_sync_bridge_);
   return password_sync_bridge_->change_processor()->GetControllerDelegate();
+}
+
+base::WeakPtr<LoginDatabaseAsyncHelper> LoginDatabaseAsyncHelper::GetWeakPtr() {
+  return self_weak_ptr_;
 }
 
 PasswordStoreChangeList LoginDatabaseAsyncHelper::AddCredentialSync(

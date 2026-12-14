@@ -6,6 +6,7 @@
 
 #include "base/functional/bind.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/notreached.h"
 #include "base/task/bind_post_task.h"
 #include "base/task/sequenced_task_runner.h"
@@ -460,8 +461,12 @@ PasswordStoreBuiltInBackend::CreateSyncControllerDelegate() {
   // `Shutdown` was called, it only returns nullptr then to prevent a UAF.
   return std::make_unique<syncer::ProxyDataTypeControllerDelegate>(
       background_task_runner_,
-      base::BindRepeating(&LoginDatabaseAsyncHelper::GetSyncControllerDelegate,
-                          base::Unretained(helper_.get())));
+      base::BindRepeating(
+          [](base::WeakPtr<LoginDatabaseAsyncHelper> helper)
+              -> base::WeakPtr<syncer::DataTypeControllerDelegate> {
+            return helper ? helper->GetSyncControllerDelegate() : nullptr;
+          },
+          helper_->GetWeakPtr()));
 }
 
 void PasswordStoreBuiltInBackend::OnSyncServiceInitialized(
