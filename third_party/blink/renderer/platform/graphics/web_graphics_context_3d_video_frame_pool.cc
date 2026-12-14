@@ -365,7 +365,7 @@ bool WebGraphicsContext3DVideoFramePool::ConvertVideoFrame(
 bool WebGraphicsContext3DVideoFramePool::
     IsGpuMemoryBufferReadbackFromTextureEnabled() {
 #if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS) || \
-    BUILDFLAG(IS_LINUX)
+    BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_ANDROID)
   return !base::CommandLine::ForCurrentProcess()->HasSwitch(
       switches::kGpuMemoryBufferReadbackFromTextureForceDisabledForDebugging);
 #else

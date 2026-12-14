@@ -233,6 +233,11 @@ bool FrameResources::Initialize(VideoPixelFormat format,
 #if BUILDFLAG(IS_MAC)
       gpu::SHARED_IMAGE_USAGE_VIDEO_ENCODE_ACCELERATOR |
 #endif
+#if !BUILDFLAG(IS_ANDROID)
+      // Unused on Android, where these images are multiplanar without an
+      // external sampler and so can't be read via GLES2Interface.
+      gpu::SHARED_IMAGE_USAGE_GLES2_READ |
+#endif
       // These SharedImages, like most/all SharedImages created to back
       // VideoFrames, can be read both via the raster interface for import into
       // canvas and/or 2-copy import into WebGL and via the GLES2 interface for
@@ -240,7 +245,7 @@ bool FrameResources::Initialize(VideoPixelFormat format,
       // Unusually for such SharedImages, they are also *written* via raster for
       // WebGL and WebRTC use cases in which RGBA textures are imported into the
       // VideoFrames (this is what "renderable" means in this context).
-      gpu::SHARED_IMAGE_USAGE_GLES2_READ | gpu::SHARED_IMAGE_USAGE_RASTER_READ |
+      gpu::SHARED_IMAGE_USAGE_RASTER_READ |
       gpu::SHARED_IMAGE_USAGE_RASTER_WRITE |
       gpu::SHARED_IMAGE_USAGE_DISPLAY_READ |
       gpu::SHARED_IMAGE_USAGE_DISPLAY_WRITE;
@@ -252,6 +257,10 @@ bool FrameResources::Initialize(VideoPixelFormat format,
   // particular. This cap details whether that support is present.
   const bool add_scanout_usage =
       si_caps.supports_scanout_shared_images_for_software_video_frames;
+#elif BUILDFLAG(IS_ANDROID)
+  // On Android, SCANOUT_CPU_READ_WRITE SharedImages are backed by shared
+  // memory, which can't be scanned out.
+  const bool add_scanout_usage = false;
 #else
   // On all other platforms, whether scanout for SharedImages is supported
   // for this particular use case is no different than the general case.
