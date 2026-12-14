@@ -16,6 +16,8 @@ import android.os.HandlerThread;
 import android.os.SystemClock;
 import android.util.ArraySet;
 
+import androidx.annotation.VisibleForTesting;
+
 import org.jni_zero.JniZero;
 
 import org.chromium.base.ActivityLifecycleCallbacksAdapter;
@@ -36,6 +38,7 @@ import org.chromium.chrome.modules.on_demand.OnDemandModule;
 import org.chromium.components.variations.VariationsSwitches;
 import org.chromium.components.variations.firstrun.VariationsSeedFetcher;
 
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 
 /**
@@ -94,23 +97,8 @@ public class SplitChromeApplication extends SplitCompatApplication {
                         if (savedInstanceState == null) {
                             return;
                         }
-                        ClassLoader splitClassLoader = BundleUtils.getSplitCompatClassLoader();
-                        savedInstanceState.setClassLoader(splitClassLoader);
-                        BundleUtils.restoreLoadedSplits(savedInstanceState);
-                        // https://cs.android.com/search?q=Activity.java%20symbol:onRestoreInstanceState
-                        Bundle windowState =
-                                savedInstanceState.getBundle("android:viewHierarchyState");
-                        if (windowState != null) {
-                            windowState.setClassLoader(splitClassLoader);
-                        }
-                        // Eager unmarshalling is required for classes using AndroidX's
-                        // SavedState, since it overrides the ClassLoader that we set here.
-                        // https://crbug.com/527604007#comment17
-                        Bundle fragmentsState =
-                                savedInstanceState.getBundle("android:support:fragments");
-                        if (fragmentsState != null) {
-                            forceInflateBundleValues(fragmentsState, splitClassLoader);
-                        }
+                        prepareSavedInstanceState(
+                                savedInstanceState, BundleUtils.getSplitCompatClassLoader());
                     }
                 });
     }
@@ -366,19 +354,56 @@ public class SplitChromeApplication extends SplitCompatApplication {
         return new Impl();
     }
 
+    @VisibleForTesting
+    static void prepareSavedInstanceState(Bundle savedInstanceState, ClassLoader splitClassLoader) {
+        savedInstanceState.setClassLoader(splitClassLoader);
+        BundleUtils.restoreLoadedSplits(savedInstanceState);
+        // https://cs.android.com/search?q=Activity.java%20symbol:onRestoreInstanceState
+        Bundle windowState = savedInstanceState.getBundle("android:viewHierarchyState");
+        if (windowState != null) {
+            windowState.setClassLoader(splitClassLoader);
+        }
+        // Eager unmarshalling is required for classes using AndroidX's SavedState, since it
+        // overrides the ClassLoader that we set here. AndroidX FragmentManager and SavedStateHandle
+        // store their state under SavedStateRegistry's key rather than at the top level.
+        // https://crbug.com/527604007#comment17, https://crbug.com/588001226
+        Bundle savedStateRegistry =
+                savedInstanceState.getBundle("androidx.lifecycle.BundlableSavedStateRegistry.key");
+        if (savedStateRegistry != null) {
+            forceInflateBundleValues(savedStateRegistry, splitClassLoader);
+        }
+    }
+
     /**
-     * Sets the ClassLoader on the given bundle and all nested bundles.
+     * Sets the ClassLoader on {@code bundle} and all nested bundles, and eagerly unmarshals their
+     * values as a best-effort warm-up.
      *
-     * <p>Iterates all values, and so also triggers unmarshalling of all values.
+     * <p>Ignores unmarshalling errors so one failure does not abort inflation of other entries or
+     * crash on state that is never read.
      */
     private static void forceInflateBundleValues(Bundle bundle, ClassLoader classLoader) {
         bundle.setClassLoader(classLoader);
-        for (String key : bundle.keySet()) {
+        Set<String> keys;
+        try {
+            keys = bundle.keySet();
+        } catch (Exception e) {
+            // Best-effort warm-up: skip this bundle so any sibling bundles still inflate. On
+            // API < 33, BaseBundle.unparcel() recycles mParcelledData in finally, so any unparsed
+            // entries in this failing bundle are dropped rather than crashing startup.
+            return;
+        }
+        for (String key : keys) {
             Object value;
             try {
+                // Caveat: on API 33+, untyped get() unwraps Parcelable[] lazy values as
+                // Parcelable[] rather than T[], which would cause a ClassCastException if a caller
+                // later uses Bundle.getParcelableArray(key, T.class) or
+                // SavedStateReader.getSavedStateArray(). No such caller currently exists in Chrome
+                // or AndroidX for SavedStateRegistry state.
                 value = bundle.get(key);
             } catch (Exception e) {
-                // Ignore unmarshalling errors.
+                // Best-effort warm-up: skip this entry so remaining entries still inflate. On
+                // API 33+, the failing lazy value stays intact and will throw again if accessed.
                 continue;
             }
             // Bundles could also be nested in: Bundle[], List<?>, SparseArray<?>, but that has so

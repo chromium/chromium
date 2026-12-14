@@ -1757,6 +1757,7 @@ if (is_android) {
       "src/org/chromium/chrome/browser/backup/ChromeBackupAgentTest.java",
       "src/org/chromium/chrome/browser/backup/IntPrefBackupSerializerTest.java",
       "src/org/chromium/chrome/browser/base/DexFixerTest.java",
+      "src/org/chromium/chrome/browser/base/SplitChromeApplicationTest.java",
       "src/org/chromium/chrome/browser/base/SplitPreloaderTest.java",
       "src/org/chromium/chrome/browser/content_capture/ContentCaptureHistoryDeletionObserverTest.java",
       "src/org/chromium/chrome/browser/cookies/CanonicalCookieTest.java",
