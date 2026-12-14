@@ -34,6 +34,12 @@ TEST(MediaTimestampClamperTest, DedicatedMediaTimeClamper) {
                   base::TimeTicks(), fixed_ticks, cross_origin_isolated),
               base::TimeDelta());
 
+    // Checks that the media clamper is independent of Performance's. Each
+    // TimeClamper derives a pseudorandom rounding threshold per bucket from
+    // its own secret, so for a value in the middle of a bucket two clampers
+    // round in opposite directions with probability 1/2. With a shared
+    // clamper, all 128 buckets below would match for each sign. With
+    // independent clampers, they all match only with probability 2^-128.
     int pos_diffs = 0;
     int neg_diffs = 0;
     for (int i = 0; i < 128; ++i) {

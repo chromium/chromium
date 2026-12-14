@@ -659,6 +659,12 @@ TEST_F(MediaStreamAudioTrackUnderlyingSourceTest,
       base::TimeDelta());
   constexpr base::TimeDelta kResolution =
       base::Microseconds(TimeClamper::kCoarseResolutionMicroseconds);
+  // Checks that the dedicated media clamper is used instead of Performance's.
+  // Each TimeClamper derives a pseudorandom rounding threshold per 100 us
+  // bucket from its own secret, so for a value in the middle of a bucket two
+  // clampers round in opposite directions with probability 1/2. With
+  // Performance's clamper, all 64 buckets below would match. With the
+  // dedicated clamper, they all match only with probability 2^-64.
   int diffs_from_performance = 0;
   for (int i = 0; i < 64; ++i) {
     const base::TimeTicks t = base::TimeTicks() + base::Seconds(10) +
