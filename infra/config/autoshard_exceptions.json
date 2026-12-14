@@ -12,12 +12,6 @@
                 "try_builder": "android-x64-rel"
             }
         },
-        "android-16-x64-rel": {
-            "chrome_public_test_apk": {
-                "shards": 56,
-                "try_builder": "android-x64-rel"
-            }
-        },
         "android-oreo-x86-rel": {
             "content_browsertests": {
                 "shards": 80,
