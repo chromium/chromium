@@ -1,0 +1,20 @@
+Tests console message and network failure when script is loaded with 404 text/html mime type and the URL contains the '^' character.
+
+Request method: GET
+Request URL: http://127.0.0.1:8000/inspector-protocol/network/resources/this-is-a-weird?querystring=with^carats^like^these^because^who^doesnt^love^strange^characters^in^urls
+Initiator type: script
+loadScript @ script-as-text-loading-with-caret.js:5
+Response type: Script
+Response URL: http://127.0.0.1:8000/inspector-protocol/network/resources/this-is-a-weird?querystring=with^carats^like^these^because^who^doesnt^love^strange^characters^in^urls
+Response status: 404 (Not Found)
+Response mimeType: text/html
+Loading failed type: Script
+Loading failed errorText: net::ERR_ABORTED
+Loading failed canceled: true
+Matching requestId: true
+Log entry count: 1
+Log entry source: network
+Log entry level: error
+Log entry text: Failed to load resource: the server responded with a status of 404 (Not Found)
+Log entry URL: http://127.0.0.1:8000/inspector-protocol/network/resources/this-is-a-weird?querystring=with^carats^like^these^because^who^doesnt^love^strange^characters^in^urls
+
