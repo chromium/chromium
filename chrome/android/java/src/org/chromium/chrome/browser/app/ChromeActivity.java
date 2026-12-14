@@ -2121,6 +2121,17 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
             mTabModelSelectorTabObserver = null;
         }
 
+        // TODO(crbug.com/40743190): Remove this once LayoutManager destruction is moved to
+        // RootUiCoordinator so TopControlsStacker can be destroyed before it there.
+        // Destroy TopControlsStacker before shutting down CompositorViewHolder and LayoutManager so
+        // late browser controls visibility updates during teardown cannot dispatch to layers whose
+        // scene layer holders (e.g. StripLayoutHelperManager) have already been destroyed.
+        var topControlsStacker =
+                mRootUiCoordinator != null ? mRootUiCoordinator.getTopControlsStacker() : null;
+        if (topControlsStacker != null) {
+            topControlsStacker.destroy();
+        }
+
         // TODO(crbug.com/40743190): Destruction and detaching of the LayoutManager should be moved
         // to the
         //                RootUiCoordinator.

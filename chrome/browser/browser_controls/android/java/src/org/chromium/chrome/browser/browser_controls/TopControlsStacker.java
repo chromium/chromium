@@ -180,6 +180,7 @@ public class TopControlsStacker implements BrowserControlsStateProvider.Observer
 
     private @Nullable PendingRequest mPendingRequest;
     private boolean mIsUpdatingLayers;
+    private boolean mIsDestroyed;
 
     /**
      * Constructs the top controls stacker, which is used to calculate heights and offsets for any
@@ -291,6 +292,7 @@ public class TopControlsStacker implements BrowserControlsStateProvider.Observer
      * @param requireAnimate Whether animate the browser controls size change.
      */
     public void requestLayerUpdatePost(boolean requireAnimate) {
+        if (mIsDestroyed) return;
         if (mPendingRequest != null) {
             mPendingRequest.requireAnimate |= requireAnimate;
         } else {
@@ -314,6 +316,7 @@ public class TopControlsStacker implements BrowserControlsStateProvider.Observer
 
     @VisibleForTesting
     void updateLayersInternally(boolean animate, boolean shouldUpdateOffsets) {
+        if (mIsDestroyed) return;
         if (mIsUpdatingLayers) {
             requestLayerUpdatePost(animate);
             return;
@@ -837,10 +840,15 @@ public class TopControlsStacker implements BrowserControlsStateProvider.Observer
                 BrowserControlsUtils.calculatePercentageOfWindowUsed(mMinHeight, windowHeight));
     }
 
-    /** Tear down |this| and clear all existing controls from the Map. */
+    /**
+     * Tear down |this| and clear all existing controls from the Map. Safe to call multiple times.
+     */
     public void destroy() {
+        if (mIsDestroyed) return;
+        mIsDestroyed = true;
         if (mPendingRequest != null) {
             mHandler.removeCallbacks(mPendingRequest);
+            mPendingRequest = null;
         }
         mControls.clear();
         mBrowserControlsVisibilityDelegate.removeObserver(mBrowserControlsStateCallback);

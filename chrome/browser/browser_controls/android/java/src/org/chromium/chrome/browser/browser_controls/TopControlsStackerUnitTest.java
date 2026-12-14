@@ -1936,4 +1936,34 @@ public class TopControlsStackerUnitTest {
         topScalp.assertOffset(0);
         toolbar.assertOffset(-100);
     }
+
+    @Test
+    public void testDestroy_IsIdempotentAndSuppressesUpdates() {
+        mTopControlsStacker.addControl(TestLayer.tabStripLayer());
+        mTopControlsStacker.addControl(TestLayer.toolbarLayer());
+        assertTrue(mVisibilityDelegate.hasObservers());
+
+        // Queue a posted update before destroy() to verify destroy() cancels pending work.
+        mTopControlsStacker.requestLayerUpdatePost(false);
+        reset(mBrowserControlsSizer);
+
+        // Destroy twice to verify idempotency, since ChromeActivity.onDestroy() destroys
+        // TopControlsStacker before RootUiCoordinator.onDestroy() also calls destroy().
+        mTopControlsStacker.destroy();
+        mTopControlsStacker.destroy();
+        assertFalse(mVisibilityDelegate.hasObservers());
+        verify(mBrowserControlsSizer, times(1)).removeObserver(mTopControlsStacker);
+
+        // Flush any pre-destroy callbacks to confirm destroy() cancelled the pending post above.
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        // Later teardown in RootUiCoordinator.onDestroy() (e.g. TopControlsLockCoordinator) can
+        // still request updates after ChromeActivity.onDestroy() destroys TopControlsStacker.
+        // Exercise both sync and posted entry points to verify post-destroy requests are ignored.
+        mTopControlsStacker.requestLayerUpdateSync(false);
+        mTopControlsStacker.requestLayerUpdatePost(false);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mBrowserControlsSizer, never()).setTopControlsHeight(anyInt(), anyInt());
+    }
 }
