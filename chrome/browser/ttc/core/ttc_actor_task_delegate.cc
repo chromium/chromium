@@ -15,7 +15,6 @@
 #include "base/task/sequenced_task_runner.h"
 #include "build/build_config.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
-#include "chrome/browser/actor/actor_tab_data.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/tool_request_variant.h"
 #include "chrome/browser/actor/tools/click_tool_request.h"
@@ -71,7 +70,9 @@ actor::mojom::ActionResultPtr ToActionResult(HotlValidator::Result result) {
   }
 }
 
-std::optional<gfx::Rect> GetTargetBounds(const actor::ToolRequest& request) {
+std::optional<gfx::Rect> GetTargetBounds(
+    const SessionControllerImpl& session_controller,
+    const actor::ToolRequest& request) {
   const actor::PageToolRequest* page_request = request.AsPageToolRequest();
   if (!page_request) {
     return std::nullopt;
@@ -83,16 +84,23 @@ std::optional<gfx::Rect> GetTargetBounds(const actor::ToolRequest& request) {
   }
   const actor::ActorSurfaceHandle surface_handle =
       page_request->GetActorSurfaceHandle();
-  // TODO(b/586617729): Read TTC's cached APC directly once TTC caches
-  // actionable APC outside ActorTabData.
-  actor::ActorTabData* tab_data = actor::ActorTabData::From(surface_handle);
-  const optimization_guide::proto::AnnotatedPageContent* apc =
-      tab_data ? tab_data->GetLastObservedPageContent() : nullptr;
-  if (!apc) {
+  actor::ActorSurface* actor_surface = surface_handle.Get();
+  content::WebContents* web_contents =
+      actor_surface ? actor_surface->GetWebContents() : nullptr;
+  content::RenderWidgetHostView* view =
+      web_contents ? web_contents->GetRenderWidgetHostView() : nullptr;
+  if (!view) {
+    return std::nullopt;
+  }
+  const SessionControllerImpl::CachedPageContext* cached_page_context =
+      session_controller.cached_page_context();
+  if (!cached_page_context ||
+      cached_page_context->page.get() != &web_contents->GetPrimaryPage()) {
     return std::nullopt;
   }
   std::optional<optimization_guide::TargetNodeInfo> node_info =
-      optimization_guide::FindNodeWithID(*apc, dom_node->document_identifier,
+      optimization_guide::FindNodeWithID(cached_page_context->apc,
+                                         dom_node->document_identifier,
                                          dom_node->node_id);
   if (!node_info ||
       node_info->document_identifier.serialized_token() !=
@@ -102,14 +110,6 @@ std::optional<gfx::Rect> GetTargetBounds(const actor::ToolRequest& request) {
   }
   const auto& geometry = node_info->node->content_attributes().geometry();
   if (!geometry.has_visible_bounding_box()) {
-    return std::nullopt;
-  }
-  actor::ActorSurface* actor_surface = surface_handle.Get();
-  content::WebContents* web_contents =
-      actor_surface ? actor_surface->GetWebContents() : nullptr;
-  content::RenderWidgetHostView* view =
-      web_contents ? web_contents->GetRenderWidgetHostView() : nullptr;
-  if (!view) {
     return std::nullopt;
   }
   // APC geometry is in device pixels relative to the visual viewport. Convert
@@ -231,7 +231,8 @@ void TtcActorTaskDelegate::DidToolValidation(actor::TaskId task_id,
                           "Stale actor task."));
     return;
   }
-  std::optional<gfx::Rect> target_bounds = GetTargetBounds(request);
+  std::optional<gfx::Rect> target_bounds =
+      GetTargetBounds(*session_controller_, request);
   if (!target_bounds) {
     session_controller_->GetJournal().Log("TtcHotlMissingTargetBounds", {});
     PostValidationResult(

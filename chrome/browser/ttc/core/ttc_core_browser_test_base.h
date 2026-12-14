@@ -6,11 +6,19 @@
 #define CHROME_BROWSER_TTC_CORE_TTC_CORE_BROWSER_TEST_BASE_H_
 
 #include <memory>
+#include <utility>
+#include <variant>
 
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
 #include "chrome/browser/ttc/core/test_utils.h"
 #include "chrome/test/base/platform_browser_test.h"
+#include "components/optimization_guide/proto/features/common_quality_data.pb.h"
+#include "components/ttc/app/public/page_context_types.h"
+#include "components/ttc/app/public/test_utils.h"
 #include "components/ttc/app/public/tool_types.h"
+#include "testing/gmock/include/gmock/gmock.h"
+#include "testing/gtest/include/gtest/gtest.h"
 
 class GURL;
 class Profile;
@@ -61,6 +69,79 @@ class TtcCoreBrowserTestBase : public PlatformBrowserTest {
   // Opens `url` in a new tab in the current window, waits for it to load, and
   // makes it the active tab. Fails the test on error.
   void OpenForegroundTab(const GURL& url);
+
+  // Expects the conversation to receive a `SharedPageContext` matching
+  // `tab_matcher` and `apc_matcher`.
+  template <typename TabMatcher, typename ApcMatcher>
+  base::test::TestFuture<PageContextUpdate> ExpectSharedContext(
+      TabMatcher tab_matcher,
+      ApcMatcher apc_matcher) {
+    base::test::TestFuture<PageContextUpdate> future;
+    EXPECT_CALL(*conversation(),
+                SendContextUpdate(SharedContextIs(std::move(tab_matcher),
+                                                  std::move(apc_matcher))))
+        .WillOnce(base::test::InvokeFuture(future));
+    return future;
+  }
+
+  template <typename TabMatcher>
+  base::test::TestFuture<PageContextUpdate> ExpectSharedContext(
+      TabMatcher tab_matcher) {
+    return ExpectSharedContext(std::move(tab_matcher), testing::_);
+  }
+
+  // Triggers a user speech turn on the session controller.
+  void TriggerUserSpeech();
+
+  // Ends the user speech turn on the session controller (`Speaker::kIdle`).
+  void EndUserSpeech();
+
+  // Triggers a user speech turn, waits for a `SharedPageContext` matching
+  // `tab_matcher` and `apc_matcher`, clears mock expectations while keeping
+  // `Speaker::kUser` active, and returns the extracted `AnnotatedPageContent`.
+  template <typename TabMatcher, typename ApcMatcher>
+  optimization_guide::proto::AnnotatedPageContent StartSpeakingExpectingContext(
+      TabMatcher tab_matcher,
+      ApcMatcher apc_matcher) {
+    auto sent =
+        ExpectSharedContext(std::move(tab_matcher), std::move(apc_matcher));
+    TriggerUserSpeech();
+    const bool received = sent.Wait();
+    EXPECT_TRUE(received);
+    EXPECT_TRUE(testing::Mock::VerifyAndClearExpectations(conversation()));
+    return received ? std::move(std::get<SharedPageContext>(sent.Take()).apc)
+                    : optimization_guide::proto::AnnotatedPageContent{};
+  }
+
+  template <typename TabMatcher>
+  optimization_guide::proto::AnnotatedPageContent StartSpeakingExpectingContext(
+      TabMatcher tab_matcher) {
+    return StartSpeakingExpectingContext(std::move(tab_matcher), testing::_);
+  }
+
+  // Triggers a user speech turn, waits for a `SharedPageContext` matching
+  // `tab_matcher` and `apc_matcher`, ends the user turn (`kIdle`), clears mock
+  // expectations, and returns the extracted `AnnotatedPageContent`.
+  template <typename TabMatcher, typename ApcMatcher>
+  optimization_guide::proto::AnnotatedPageContent SpeakExpectingContext(
+      TabMatcher tab_matcher,
+      ApcMatcher apc_matcher) {
+    optimization_guide::proto::AnnotatedPageContent apc =
+        StartSpeakingExpectingContext(std::move(tab_matcher),
+                                      std::move(apc_matcher));
+    EndUserSpeech();
+    return apc;
+  }
+
+  template <typename TabMatcher>
+  optimization_guide::proto::AnnotatedPageContent SpeakExpectingContext(
+      TabMatcher tab_matcher) {
+    return SpeakExpectingContext(std::move(tab_matcher), testing::_);
+  }
+
+  // Triggers an actionable page context refresh for the active `web_contents()`
+  // and waits for it to be sent to the conversation.
+  void RefreshPageContext();
 
   // The conversation belonging to the service's current session, or null if
   // there's no session or it has no conversation.

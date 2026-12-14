@@ -19,7 +19,6 @@
 #include "build/build_config.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_metrics.h"
-#include "chrome/browser/actor/actor_tab_data.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/actor/tools/click_tool_request.h"
@@ -234,6 +233,35 @@ TEST_F(TtcActorTaskDelegateTest, DeniesMissingBounds) {
               testing::SizeIs(1));
 }
 
+TEST_F(TtcActorTaskDelegateTest, DeniesCachedApcFromDifferentPage) {
+  base::test::ScopedFeatureList enabled;
+  enabled.InitAndEnableFeature(kTtcHotlClickConfirmation);
+  actor::ActorJournalRecorder recorder(actor_service().GetJournal());
+
+  std::unique_ptr<content::WebContents> target_web_contents =
+      content::WebContentsTester::CreateTestWebContents(&profile_, nullptr);
+  std::unique_ptr<content::WebContents> other_web_contents =
+      content::WebContentsTester::CreateTestWebContents(&profile_, nullptr);
+  actor::TestTabState tab_state(target_web_contents.get());
+  const tabs::TabHandle tab_handle = tab_state.tab.GetHandle();
+  ASSERT_NE(tab_handle, tabs::TabHandle::Null());
+  const actor::ActorSurfaceHandle handle =
+      actor::ActorSurfaceHandle::From(tab_handle);
+  controller_->SetCachedPageContextForTesting(
+      other_web_contents->GetPrimaryPage(),
+      MakeApcWithTargetBounds(gfx::Rect(12, 34, 56, 78)));
+
+  base::test::TestFuture<actor::mojom::ActionResultPtr> mismatched_page;
+  delegate().DidToolValidation(controller_->GetActorTaskId(), MakeClick(handle),
+                               mismatched_page.GetCallback());
+  EXPECT_EQ(mismatched_page.Take()->code,
+            actor::mojom::ActionResultCode::kActionsCancelled);
+  EXPECT_THAT(recorder.GetEntries("TtcHotlMissingTargetBounds"),
+              testing::SizeIs(1));
+  EXPECT_THAT(recorder.GetEntries("TtcHotlClickIntercepted"),
+              testing::IsEmpty());
+}
+
 TEST_F(TtcActorTaskDelegateTest, DeniesStaleTaskId) {
   base::test::ScopedFeatureList enabled;
   enabled.InitAndEnableFeature(kTtcHotlClickConfirmation);
@@ -246,11 +274,9 @@ TEST_F(TtcActorTaskDelegateTest, DeniesStaleTaskId) {
   ASSERT_NE(tab_handle, tabs::TabHandle::Null());
   const actor::ActorSurfaceHandle handle =
       actor::ActorSurfaceHandle::From(tab_handle);
-  actor::ActorTabData* tab_data = actor::ActorTabData::From(handle);
-  ASSERT_NE(tab_data, nullptr);
-  tab_data->DidObserveContent(
-      MakeApcWithTargetBounds(gfx::Rect(12, 34, 56, 78)),
-      actor::ApcSource::kActor);
+  controller_->SetCachedPageContextForTesting(
+      web_contents->GetPrimaryPage(),
+      MakeApcWithTargetBounds(gfx::Rect(12, 34, 56, 78)));
 
   const actor::TaskId old_task_id = controller_->GetActorTaskId();
   actor_service().StopTask(old_task_id,
@@ -288,10 +314,8 @@ TEST_F(TtcActorTaskDelegateTest,
   const actor::ActorSurfaceHandle handle =
       actor::ActorSurfaceHandle::From(expected_tab);
   const gfx::Rect bounds(12, 34, 56, 78);
-  actor::ActorTabData* tab_data = actor::ActorTabData::From(handle);
-  ASSERT_NE(tab_data, nullptr);
-  tab_data->DidObserveContent(MakeApcWithTargetBounds(bounds),
-                              actor::ApcSource::kActor);
+  controller_->SetCachedPageContextForTesting(web_contents->GetPrimaryPage(),
+                                              MakeApcWithTargetBounds(bounds));
 
   const actor::ClickToolRequest click = MakeClick(handle);
   actor::ActorTask* task =

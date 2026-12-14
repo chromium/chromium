@@ -16,12 +16,15 @@
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ttc/core/features.h"
 #include "chrome/browser/ttc/core/session_controller_impl.h"
+#include "chrome/browser/ttc/core/states.h"
 #include "chrome/browser/ttc/core/test_utils.h"
 #include "chrome/browser/ttc/core/ttc_keyed_service.h"
 #include "chrome/browser/ttc/core/ttc_keyed_service_factory.h"
 #include "chrome/test/base/chrome_test_utils.h"
 #include "components/keyed_service/core/keyed_service.h"
+#include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "components/tabs/public/tab_interface.h"
+#include "components/ttc/app/public/page_context_types.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/test/browser_test_utils.h"
@@ -107,6 +110,33 @@ void TtcCoreBrowserTestBase::OpenForegroundTab(const GURL& url) {
 #endif
   ASSERT_TRUE(content::WaitForLoadStop(tab->GetContents()));
   ASSERT_TRUE(base::test::RunUntil([tab]() { return tab->IsActivated(); }));
+}
+
+void TtcCoreBrowserTestBase::TriggerUserSpeech() {
+  SessionController* controller = ttc_service().session_controller();
+  ASSERT_TRUE(controller);
+  controller->OnSpeakerChanged(Speaker::kUser);
+}
+
+void TtcCoreBrowserTestBase::EndUserSpeech() {
+  SessionController* controller = ttc_service().session_controller();
+  ASSERT_TRUE(controller);
+  controller->OnSpeakerChanged(Speaker::kIdle);
+}
+
+void TtcCoreBrowserTestBase::RefreshPageContext() {
+  auto* session_controller =
+      static_cast<SessionControllerImpl*>(ttc_service().session_controller());
+  ASSERT_TRUE(session_controller);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return session_controller->page_context_monitor_for_testing() != nullptr &&
+           session_controller->GetVoiceFocusedWebContents() == web_contents();
+  }));
+  SpeakExpectingContext(
+      testing::_,
+      testing::Property(&optimization_guide::proto::AnnotatedPageContent::mode,
+                        optimization_guide::proto::
+                            ANNOTATED_PAGE_CONTENT_MODE_ACTIONABLE_ELEMENTS));
 }
 
 MockConversation* TtcCoreBrowserTestBase::conversation() {

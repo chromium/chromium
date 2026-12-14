@@ -232,6 +232,7 @@ IN_PROC_BROWSER_TEST_F(HotlClickConfirmationBrowserTest,
   EXPECT_EQ(chime_count_, 0);
   ASSERT_TRUE(content::WaitForLoadStop(web_contents()));
   InstallClickCounter();
+  RefreshPageContext();
 
   // Clicking Yes executes the DOM click. Before approval, the page stays
   // untouched and the actor task waits on the user.
@@ -283,6 +284,7 @@ IN_PROC_BROWSER_TEST_F(HotlClickConfirmationBrowserTest,
                        SpeechAnswersApproveAndDenyAfterAmbiguousSpeech) {
   LoadButtonPage();
   SessionControllerImpl& controller = StartSession();
+  RefreshPageContext();
   controller.hotl_manager().SetValidatorFactoryForTesting(
       base::BindLambdaForTesting(
           [this](Conversation& conversation, SessionJournal& journal,
@@ -336,6 +338,7 @@ IN_PROC_BROWSER_TEST_F(HotlClickConfirmationBrowserTest,
                       "const b = document.getElementById('search-button');"
                       "b.style.position = 'absolute'; b.style.top = '1800px';"
                       "window.scrollTo(0, 0);"));
+  RefreshPageContext();
   base::test::TestFuture<ToolResponse> offscreen;
   ProcessToolCall(&controller, MakeClickRequest(), offscreen.GetCallback());
   ExpectToolError(offscreen, actor::mojom::ActionResultCode::kActionsCancelled);
@@ -347,6 +350,7 @@ IN_PROC_BROWSER_TEST_F(HotlClickConfirmationBrowserTest,
   // new model turn.
   controller.OnModelTurnStarted();
   ASSERT_TRUE(content::ExecJs(web_contents(), "window.scrollTo(0, 1750);"));
+  RefreshPageContext();
   base::test::TestFuture<ToolResponse> scrolled;
   ProcessToolCall(&controller, MakeClickRequest(), scrolled.GetCallback());
   ClickConfirmationButton(TtcConfirmationView::kYesButtonElementId);
@@ -354,12 +358,13 @@ IN_PROC_BROWSER_TEST_F(HotlClickConfirmationBrowserTest,
   EXPECT_EQ(GetClickCount(), 1);
   EXPECT_FALSE(IsConfirmationVisible());
 
-  // Hiding the button rejects validation with kElementOffscreen without
-  // showing a prompt or clicking.
+  // Hiding the button causes actor validation to fail before HOTL runs,
+  // without showing a prompt or clicking.
   const int chimes_before = chime_count_;
   ASSERT_TRUE(content::ExecJs(
       web_contents(),
       "document.getElementById('search-button').style.display = 'none';"));
+  RefreshPageContext();
   base::test::TestFuture<ToolResponse> hidden;
   ProcessToolCall(&controller, MakeClickRequest(), hidden.GetCallback());
   ExpectToolError(hidden, actor::mojom::ActionResultCode::kElementOffscreen);
@@ -374,6 +379,7 @@ IN_PROC_BROWSER_TEST_F(HotlClickConfirmationBrowserTest,
                        TabSwitchAndExternalStopTaskCancelCleanly) {
   const GURL url = LoadButtonPage();
   SessionControllerImpl& controller = StartSession();
+  RefreshPageContext();
   tabs::TabInterface* first_tab =
       tabs::TabInterface::GetFromContents(web_contents());
   TabListInterface* tab_list =
@@ -394,6 +400,7 @@ IN_PROC_BROWSER_TEST_F(HotlClickConfirmationBrowserTest,
   tab_list->ActivateTab(first_tab->GetHandle());
   ASSERT_TRUE(
       base::test::RunUntil([first_tab]() { return first_tab->IsActivated(); }));
+  RefreshPageContext();
   EXPECT_EQ(GetClickCount(), 0);
 
   // Switching back starts a new turn; stopping the actor task externally clears
@@ -436,6 +443,7 @@ IN_PROC_BROWSER_TEST_F(HotlClickConfirmationShortTimeoutBrowserTest,
                        UnansweredPromptTimesOutWithoutClicking) {
   LoadButtonPage();
   SessionControllerImpl& controller = StartSession();
+  RefreshPageContext();
 
   base::test::TestFuture<ToolResponse> timed_out;
   ProcessToolCall(&controller, MakeClickRequest(), timed_out.GetCallback());

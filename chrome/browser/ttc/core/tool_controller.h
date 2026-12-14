@@ -17,13 +17,11 @@
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/values.h"
-#include "build/build_config.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/tools/get_pointer/pointer_snapshot.h"
 #include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/shared_types.h"
 #include "components/actor/public/mojom/actor_types.mojom-forward.h"
-#include "components/optimization_guide/content/browser/page_content_proto_provider.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/ttc/app/public/tool_types.h"
 #include "url/gurl.h"
@@ -93,13 +91,6 @@ class ToolController {
   // Tool implementations. Please keep sorted, with a tool's completion
   // callbacks directly after it.
   void Click(const base::DictValue& arguments, ToolResponseCallback callback);
-#if !BUILDFLAG(IS_ANDROID)
-  void OnClickPageContentFetched(
-      actor::ActorSurfaceHandle surface_handle,
-      actor::PageTarget page_target,
-      ToolResponseCallback callback,
-      optimization_guide::AIPageContentResultOrError result);
-#endif
   void CloseCurrentTab(ToolResponseCallback callback);
   void CloseCurrentWindow(ToolResponseCallback callback);
   void CloseGeminiPanel(ToolResponseCallback callback);

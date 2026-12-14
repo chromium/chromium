@@ -126,6 +126,20 @@ std::string_view SessionEndReasonToString(
 
 }  // namespace
 
+SessionControllerImpl::CachedPageContext::CachedPageContext(
+    base::WeakPtr<content::Page> page,
+    optimization_guide::proto::AnnotatedPageContent apc)
+    : page(std::move(page)), apc(std::move(apc)) {}
+
+SessionControllerImpl::CachedPageContext::~CachedPageContext() = default;
+
+SessionControllerImpl::CachedPageContext::CachedPageContext(
+    CachedPageContext&&) noexcept = default;
+
+SessionControllerImpl::CachedPageContext&
+SessionControllerImpl::CachedPageContext::operator=(
+    CachedPageContext&&) noexcept = default;
+
 SessionControllerImpl::SessionControllerImpl(
     TtcKeyedService& service,
     std::unique_ptr<AudioController> audio_controller)
@@ -559,12 +573,12 @@ void SessionControllerImpl::UpdateVoiceFocusedContents(
   if (pointer_snapshot_cache_) {
     pointer_snapshot_cache_->SetWebContents(web_contents);
   }
-  conversation_->OnPageContextInvalidated();
+  OnPageContextInvalidated();
   if (web_contents) {
     page_context_monitor_ = std::make_unique<TtcPageContextMonitor>(
         *web_contents, *this, service_->enterprise_policy_checker(),
-        base::BindRepeating(&Conversation::OnPageContextInvalidated,
-                            base::Unretained(conversation_.get())),
+        base::BindRepeating(&SessionControllerImpl::OnPageContextInvalidated,
+                            base::Unretained(this)),
         base::BindRepeating(&SessionControllerImpl::OnPageContextFetched,
                             base::Unretained(this)),
         /*refresh_immediately=*/had_pending_refresh);
@@ -621,6 +635,12 @@ content::WebContents* SessionControllerImpl::GetVoiceFocusedWebContents() {
   return voice_focused_contents_tracker_->GetActiveWebContents();
 }
 
+void SessionControllerImpl::SetCachedPageContextForTesting(
+    content::Page& page,
+    optimization_guide::proto::AnnotatedPageContent apc) {
+  cached_page_context_.emplace(page.GetWeakPtr(), std::move(apc));
+}
+
 actor::TaskId SessionControllerImpl::GetActorTaskId() const {
   return actor_task_holder_.task_id();
 }
@@ -630,6 +650,11 @@ void SessionControllerImpl::EnsureActorTaskCreated() {
   // ends but there are currently a few ways for tasks to be stopped
   // externally.
   actor_task_holder_.EnsureTaskCreated();
+}
+
+void SessionControllerImpl::OnPageContextInvalidated() {
+  cached_page_context_.reset();
+  conversation_->OnPageContextInvalidated();
 }
 
 void SessionControllerImpl::OnPageContextFetched(content::Page& page,
@@ -646,6 +671,7 @@ void SessionControllerImpl::OnPageContextFetched(content::Page& page,
   CHECK_EQ(&contents->GetPrimaryPage(), &page);
 
   if (!result.has_value()) {
+    cached_page_context_.reset();
 #if BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
     if (debug_session_) {
       debug_session_->OnPageContextFetchFailed(
@@ -674,6 +700,7 @@ void SessionControllerImpl::OnPageContextFetched(content::Page& page,
         base::UTF16ToUTF8(contents->GetTitle()), page.GetContentsMimeType())));
     return;
   }
+  cached_page_context_.emplace(page.GetWeakPtr(), *result);
   TabContextInfo tab_info(GURL(result->main_frame_data().url()),
                           result->main_frame_data().title(),
                           page.GetContentsMimeType());
