@@ -16,7 +16,7 @@ class Observer {
   virtual void OnContentSettingChanged(
       const ContentSettingsPattern& primary_pattern,
       const ContentSettingsPattern& secondary_pattern,
-      ContentSettingsTypeSet content_type_set) {}
+      ContentSettingsTypeSet content_type_set);
 
   // Deprecated. Use the method above instead.
   // TODO(crbug.com/40196354): Migrate remaining clients and remove this method.
