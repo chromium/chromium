@@ -191,28 +191,17 @@ enum class SuggestionType {
   // Throbber suggestion to indicate loading state.
   kLoadingThrobber = 77,
 
-  // Memory search result for AtMemory feature.
-  kAtMemorySearchResult = 78,
+  // kAtMemorySearchResult = 78, // DEPRECATED
 
   // Buy-Now-Pay-Later footnote suggestion to display the privacy notice with
   // bold and link text.
   kBnplFootnote = 79,
 
-  // Shows a suggestion after a period of inactivity to encourage the user to
-  // use AtMemory (opens AtMemory UI when clicked).
-  kAtMemoryInactivityNudge = 80,
-
-  // Static button in Autocomplete menu prompting use of AtMemory.
-  kAutocompleteAtMemoryButton = 81,
-
-  // Suggestion to open Gemini in the sidebar.
-  kAtMemoryOpenGemini = 82,
-
-  // Suggestion to display when AtMemory search fails to connect to the server.
-  kAtMemoryNoConnection = 83,
-
-  // Suggestion that triggers AtMemory search when accepted.
-  kAtMemorySearchAffordance = 84,
+  // kAtMemoryInactivityNudge = 80, // DEPRECATED
+  // kAutocompleteAtMemoryButton = 81, // DEPRECATED
+  // kAtMemoryOpenGemini = 82, // DEPRECATED
+  // kAtMemoryNoConnection = 83, // DEPRECATED
+  // kAtMemorySearchAffordance = 84, // DEPRECATED
 
   // Personal context notice. This is a footer note rather than a real
   // selectable suggestion.
@@ -221,9 +210,7 @@ enum class SuggestionType {
   // Suggestion shown when fetching Ambient Autofill suggestions is in progress.
   kFetchingAmbientData = 87,
 
-  // Suggestion to display when AtMemory search fails due to an unexpected or
-  // generic error.
-  kAtMemoryGenericError = 88,
+  // kAtMemoryGenericError = 88, // DEPRECATED
 
   // Maximize Credit Card Benefits suggestion that, when clicked, prompts Gemini
   // to recommend credit cards for autofill
@@ -239,17 +226,13 @@ enum class SuggestionType {
   // Suggestion to open the enhanced autofill settings page.
   kManageEnhancedAutofill = 93,
 
-  // Suggestion to display the AI disclosure for AtMemory.
-  kAtMemoryAiDisclosure = 94,
+  // kAtMemoryAiDisclosure = 94, // DEPRECATED
 
   // Fallback suggestion to open a subpopup displaying other shipments.
   kAutofillAiOtherShipments = 95,
 
-  // Suggestion displaying source attribution for AtMemory search results.
-  kAtMemorySourceAttribution = 96,
-
-  // Suggestion shown in the fetching state of AtMemory.
-  kAtMemoryFetching = 97,
+  // kAtMemorySourceAttribution = 96, // DEPRECATED
+  // kAtMemoryFetching = 97, // DEPRECATED
 
   // Option in the child submenu of an Autofill AI suggestion to remove this
   // info.
@@ -262,8 +245,7 @@ enum class SuggestionType {
   // Suggestion to manage Wallet Direct Offers.
   kManageOffers = 102,
 
-  // Suggestion to display the keyboard shortcut settings promo for AtMemory.
-  kAtMemoryShortcutSettingsPromo = 103,
+  // kAtMemoryShortcutSettingsPromo = 103, // DEPRECATED
 
   // Next ID: 105
 

@@ -115,30 +115,14 @@ NSArray<FormSuggestion*>* FilterValidSuggestions(
   return valid_suggestions;
 }
 
-// Returns true if based on the `suggestions` content the expand button should
-// be used instead of the manual fill buttons.
-bool HasActionableSuggestions(NSArray<FormSuggestion*>* suggestions) {
-  if (suggestions.count == 0) {
-    return false;
-  }
-  if (suggestions.count == 1 &&
-      suggestions.firstObject.type ==
-          autofill::SuggestionType::kAutocompleteAtMemoryButton) {
-    return false;
-  }
-  return true;
-}
-
-// Returns true if the suggestion is a special trailing suggestion (AtMemory or
-// Ambient Autofill).
+// Returns true if the suggestion is a special trailing suggestion (Ambient
+// Autofill).
 bool IsSpecialSuggestion(FormSuggestion* suggestion) {
-  return suggestion.type ==
-             autofill::SuggestionType::kAutocompleteAtMemoryButton ||
-         suggestion.type == autofill::SuggestionType::kFetchingAmbientData;
+  return suggestion.type == autofill::SuggestionType::kFetchingAmbientData;
 }
 
 // Truncates standard suggestions to `kKeyboardAccessorySuggestionsLimit` while
-// preserving trailing special suggestions (Ambient Autofill and AtMemory).
+// preserving trailing special suggestions (Ambient Autofill).
 NSArray<FormSuggestion*>* TruncateSuggestionsIfNeeded(
     NSArray<FormSuggestion*>* suggestions) {
   if (suggestions.count <= kKeyboardAccessorySuggestionsLimit) {
@@ -373,7 +357,7 @@ CGFloat OmniboxTypingShieldHeight(bool is_bottom_omnibox,
   NSArray<FormSuggestion*>* truncatedSuggestions =
       TruncateSuggestionsIfNeeded(validSuggestions);
 
-  BOOL hasSuggestions = HasActionableSuggestions(truncatedSuggestions);
+  BOOL hasSuggestions = truncatedSuggestions.count > 0;
 
   FormInputAccessoryViewSubitemGroup group;
   if (self.isContentEditable) {

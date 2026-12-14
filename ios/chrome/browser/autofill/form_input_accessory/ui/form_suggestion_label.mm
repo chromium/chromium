@@ -309,18 +309,7 @@ bool IsPasswordSuggestion(FormSuggestion* suggestion) {
     case SuggestionType::kOneTimePasswordEntry:
     case SuggestionType::kOpenGmailForOtps:
     case SuggestionType::kLoadingThrobber:
-    case SuggestionType::kAtMemoryAiDisclosure:
-    case SuggestionType::kAtMemorySearchResult:
-    case SuggestionType::kAtMemoryInactivityNudge:
     case SuggestionType::kBnplFootnote:
-    case SuggestionType::kAutocompleteAtMemoryButton:
-    case SuggestionType::kAtMemoryOpenGemini:
-    case SuggestionType::kAtMemoryNoConnection:
-    case SuggestionType::kAtMemoryFetching:
-    case SuggestionType::kAtMemoryGenericError:
-    case SuggestionType::kAtMemorySearchAffordance:
-    case SuggestionType::kAtMemoryShortcutSettingsPromo:
-    case SuggestionType::kAtMemorySourceAttribution:
     case SuggestionType::kPersonalContextNotice:
     case SuggestionType::kAutofillAiOtherOrders:
     case SuggestionType::kAutofillAiOtherShipments:
@@ -707,11 +696,9 @@ void ConfigureFetchingAmbientDataSuggestion(UIStackView* stackView,
 
   NSString* minorValue = isPasskey ? nil : _suggestion.minorValue;
 
-  BOOL hasText =
-      _suggestion.type != SuggestionType::kAutocompleteAtMemoryButton &&
-      _suggestion.type != SuggestionType::kFetchingAmbientData &&
-      (suggestionText.length > 0 || minorValue.length > 0 ||
-       displayDescription.length > 0);
+  BOOL hasText = _suggestion.type != SuggestionType::kFetchingAmbientData &&
+                 (suggestionText.length > 0 || minorValue.length > 0 ||
+                  displayDescription.length > 0);
 
   if (hasText) {
     if (!_isCompact) {

@@ -119,10 +119,6 @@ std::string_view SuggestionTypeToStringView(SuggestionType type) {
       return "kPendingStateSignin";
     case SuggestionType::kPendingStateTrustedVaultError:
       return "kPendingStateTrustedVaultError";
-    case SuggestionType::kAtMemorySearchResult:
-      return "kAtMemorySearchResult";
-    case SuggestionType::kAtMemoryInactivityNudge:
-      return "kAtMemoryInactivityNudge";
     case SuggestionType::kLoyaltyCardEntry:
       return "kLoyaltyCardEntry";
     case SuggestionType::kAllLoyaltyCardsEntry:
@@ -133,20 +129,10 @@ std::string_view SuggestionTypeToStringView(SuggestionType type) {
       return "kLoadingThrobber";
     case SuggestionType::kBnplFootnote:
       return "kBnplFootnote";
-    case SuggestionType::kAutocompleteAtMemoryButton:
-      return "kAutocompleteAtMemoryButton";
-    case SuggestionType::kAtMemoryNoConnection:
-      return "kAtMemoryNoConnection";
-    case SuggestionType::kAtMemoryOpenGemini:
-      return "kAtMemoryOpenGemini";
-    case SuggestionType::kAtMemorySearchAffordance:
-      return "kAtMemorySearchAffordance";
     case SuggestionType::kPersonalContextNotice:
       return "kPersonalContextNotice";
     case SuggestionType::kFetchingAmbientData:
       return "kFetchingAmbientData";
-    case SuggestionType::kAtMemoryGenericError:
-      return "kAtMemoryGenericError";
     case SuggestionType::kMaximizeCreditCardBenefitsEntry:
       return "kMaximizeCreditCardBenefitsEntry";
     case SuggestionType::kAutofillAiOtherOrders:
@@ -155,12 +141,6 @@ std::string_view SuggestionTypeToStringView(SuggestionType type) {
       return "kAutofillAiOtherShipments";
     case SuggestionType::kAutofillAiPrivateInferenceNotice:
       return "kAutofillAiPrivateInferenceNotice";
-    case SuggestionType::kAtMemoryAiDisclosure:
-      return "kAtMemoryAiDisclosure";
-    case SuggestionType::kAtMemorySourceAttribution:
-      return "kAtMemorySourceAttribution";
-    case SuggestionType::kAtMemoryFetching:
-      return "kAtMemoryFetching";
     case SuggestionType::kRemoveAutofillAi:
       return "kRemoveAutofillAi";
     case SuggestionType::kAutofillAiSourceAttribution:
@@ -169,8 +149,6 @@ std::string_view SuggestionTypeToStringView(SuggestionType type) {
       return "kGmailOneTimePasswordEntry";
     case SuggestionType::kOpenGmailForOtps:
       return "kOpenGmailForOtps";
-    case SuggestionType::kAtMemoryShortcutSettingsPromo:
-      return "kAtMemoryShortcutSettingsPromo";
   }
   NOTREACHED();
 }

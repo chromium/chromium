@@ -457,7 +457,6 @@ bool HasGuid(const Suggestion::Payload& payload) {
       suggestion.type == SuggestionType::kVirtualCreditCardEntry ||
       suggestion.type == SuggestionType::kAddressFieldByFieldFilling ||
       suggestion.type == SuggestionType::kFillAutofillAi ||
-      suggestion.type == SuggestionType::kAtMemorySearchAffordance ||
       suggestion.type == SuggestionType::kUndo ||
       (base::FeatureList::IsEnabled(
            autofill::features::kAutofillEnableBottomSheetScanCardAndFill) &&

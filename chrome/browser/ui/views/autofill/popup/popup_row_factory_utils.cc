@@ -999,18 +999,6 @@ std::unique_ptr<PopupRowView> CreatePopupRowView(
     // These `type` should never be displayed in a `PopupRowView`.
     case SuggestionType::kInsecureContextPaymentDisabledMessage:
     case SuggestionType::kSeparator:
-    // TODO(crbug.com/584211585): Remove AtMemory enum cases.
-    case SuggestionType::kAtMemoryAiDisclosure:
-    case SuggestionType::kAtMemoryFetching:
-    case SuggestionType::kAtMemoryGenericError:
-    case SuggestionType::kAtMemoryInactivityNudge:
-    case SuggestionType::kAtMemoryNoConnection:
-    case SuggestionType::kAtMemoryOpenGemini:
-    case SuggestionType::kAtMemorySearchAffordance:
-    case SuggestionType::kAtMemorySearchResult:
-    case SuggestionType::kAtMemoryShortcutSettingsPromo:
-    case SuggestionType::kAtMemorySourceAttribution:
-    case SuggestionType::kAutocompleteAtMemoryButton:
       NOTREACHED();
     case SuggestionType::kAutofillAiSourceAttribution:
       return std::make_unique<PopupRowView>(

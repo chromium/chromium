@@ -615,9 +615,6 @@ bool IsExpandableSuggestionType(SuggestionType type) {
     // This opens a submenu, only during password manual fallback, so that the
     // user can decide whether to fill the username or password into the field.
     case SuggestionType::kPasswordEntry:
-    // This opens the submenu where different suggestions related to the same
-    // query response are present.
-    case SuggestionType::kAtMemorySearchResult:
     // This opens the submenu with all other Autofill AI orders/shipments
     // suggestions that are not displayed in the first level.
     case SuggestionType::kAutofillAiOtherOrders:
@@ -629,16 +626,6 @@ bool IsExpandableSuggestionType(SuggestionType type) {
     case SuggestionType::kAddressEntryOnTyping:
     case SuggestionType::kAddressFieldByFieldFilling:
     case SuggestionType::kAllSavedPasswordsEntry:
-    case SuggestionType::kAtMemoryAiDisclosure:
-    case SuggestionType::kAtMemoryFetching:
-    case SuggestionType::kAtMemoryGenericError:
-    case SuggestionType::kAtMemoryInactivityNudge:
-    case SuggestionType::kAtMemoryNoConnection:
-    case SuggestionType::kAtMemoryOpenGemini:
-    case SuggestionType::kAtMemorySearchAffordance:
-    case SuggestionType::kAtMemoryShortcutSettingsPromo:
-    case SuggestionType::kAtMemorySourceAttribution:
-    case SuggestionType::kAutocompleteAtMemoryButton:
     case SuggestionType::kAutocompleteEntry:
     case SuggestionType::kAutofillAiPrivateInferenceNotice:
     case SuggestionType::kAutofillAiSourceAttribution:

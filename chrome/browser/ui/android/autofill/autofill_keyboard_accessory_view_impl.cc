@@ -72,17 +72,6 @@ bool IsSuggestionTypeEligibleForKeyboardAccessory(SuggestionType type) {
     case SuggestionType::kLoadingThrobber:
     case SuggestionType::kBnplFootnote:
     case SuggestionType::kPersonalContextNotice:
-    case SuggestionType::kAutocompleteAtMemoryButton:
-    case SuggestionType::kAtMemoryOpenGemini:
-    case SuggestionType::kAtMemorySearchResult:
-    case SuggestionType::kAtMemoryInactivityNudge:
-    case SuggestionType::kAtMemoryNoConnection:
-    case SuggestionType::kAtMemorySearchAffordance:
-    case SuggestionType::kAtMemoryGenericError:
-    case SuggestionType::kAtMemoryAiDisclosure:
-    case SuggestionType::kAtMemorySourceAttribution:
-    case SuggestionType::kAtMemoryFetching:
-    case SuggestionType::kAtMemoryShortcutSettingsPromo:
     case SuggestionType::kAutofillAiSourceAttribution:
     case SuggestionType::kRemoveAutofillAi:
       return false;

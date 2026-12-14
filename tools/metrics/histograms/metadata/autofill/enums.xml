@@ -6431,32 +6431,32 @@ Called by update_autofill_enums.py.-->
   <int value="75" label="Manage identity docs information"/>
   <int value="76" label="Manage travel information"/>
   <int value="77" label="Loading throbber"/>
-  <int value="78" label="AtMemory search result"/>
+  <int value="78" label="(Obsolete) AtMemory search result"/>
   <int value="79" label="BNPL footnote"/>
-  <int value="80" label="AtMemory inactivity nudge"/>
-  <int value="81" label="Autocomplete AtMemory button"/>
-  <int value="82" label="AtMemory Open Gemini"/>
-  <int value="83" label="AtMemory no connection"/>
-  <int value="84" label="AtMemory search trigger affordance"/>
+  <int value="80" label="(Obsolete) AtMemory inactivity nudge"/>
+  <int value="81" label="(Obsolete) Autocomplete AtMemory button"/>
+  <int value="82" label="(Obsolete) AtMemory Open Gemini"/>
+  <int value="83" label="(Obsolete) AtMemory no connection"/>
+  <int value="84" label="(Obsolete) AtMemory search trigger affordance"/>
   <int value="85" label="Personal context notice"/>
   <int value="86" label="Webauthn passkey QR code"/>
   <int value="87" label="Fetching Ambient Data"/>
-  <int value="88" label="AtMemory generic error"/>
+  <int value="88" label="(Obsolete) AtMemory generic error"/>
   <int value="89" label="Maximize credit card benefits entry"/>
   <int value="90" label="Autofill AI other orders"/>
   <int value="91" label="Manage shopping information"/>
   <int value="92" label="Autofill AI private inference notice"/>
   <int value="93" label="Manage enhanced autofill"/>
-  <int value="94" label="AtMemory AI disclosure"/>
+  <int value="94" label="(Obsolete) AtMemory AI disclosure"/>
   <int value="95" label="Autofill AI other shipments"/>
-  <int value="96" label="AtMemory source attribution"/>
-  <int value="97" label="AtMemory fetching"/>
+  <int value="96" label="(Obsolete) AtMemory source attribution"/>
+  <int value="97" label="(Obsolete) AtMemory fetching"/>
   <int value="98" label="Remove Autofill AI info"/>
   <int value="99" label="Autofill AI source attribution"/>
   <int value="100" label="Gmail one time password entry"/>
   <int value="101" label="Open Gmail for OTPs"/>
   <int value="102" label="Manage offers"/>
-  <int value="103" label="AtMemory shortcut settings promo"/>
+  <int value="103" label="(Obsolete) AtMemory shortcut settings promo"/>
   <int value="104" label="Pending state trusted vault error"/>
 </enum>
 

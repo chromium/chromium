@@ -93,7 +93,6 @@ bool HasAnyCreditCardSuggestion(NSArray<FormSuggestion*>* suggestions) {
 
 // Returns true if the first suggestion is the save-and-fill suggestion.
 bool HasScanCardSaveAndFillSuggestion(NSArray<FormSuggestion*>* suggestions) {
-  // AtMemory appends an additional suggestion whenever other suggestions exist.
   return [suggestions count] >= 1 &&
          suggestions[0].type ==
              autofill::SuggestionType::kSaveAndFillCreditCardEntry;

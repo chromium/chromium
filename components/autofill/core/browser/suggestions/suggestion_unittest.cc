@@ -25,8 +25,6 @@ TEST(SuggestionTest, IsAcceptable) {
       Suggestion(SuggestionType::kInsecureContextPaymentDisabledMessage)
           .IsAcceptable());
   EXPECT_FALSE(
-      Suggestion(SuggestionType::kAtMemorySourceAttribution).IsAcceptable());
-  EXPECT_FALSE(
       Suggestion(SuggestionType::kAutofillAiSourceAttribution).IsAcceptable());
 
   // Non-kSelectableAndAcceptable acceptability states return false for
