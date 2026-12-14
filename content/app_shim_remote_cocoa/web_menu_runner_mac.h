@@ -55,6 +55,12 @@ using MenuWasRunCallback = base::RepeatingCallback<void(NSView*, NSRect, int)>;
 + (void)registerForTestingMenuRunCallback:(MenuWasRunCallback)callback
                                   forView:(NSView*)view;
 + (void)unregisterForTestingMenuRunCallbackForView:(NSView*)view;
+
+// Register an optional callback to be called if -cancelSynchronously is invoked
+// while a testing menu run callback is active for `view`.
++ (void)registerForTestingMenuCancelCallback:(base::RepeatingClosure)callback
+                                     forView:(NSView*)view;
++ (void)unregisterForTestingMenuCancelCallbackForView:(NSView*)view;
 @end
 
 #endif  // CONTENT_APP_SHIM_REMOTE_COCOA_WEB_MENU_RUNNER_MAC_H_

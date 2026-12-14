@@ -10,15 +10,22 @@
 #include <stddef.h>
 
 #include <optional>
+#include <utility>
 
 #include "base/base64.h"
+#include "base/check_is_test.h"
+#include "base/functional/callback.h"
 #include "base/mac/mac_util.h"
 #include "base/strings/sys_string_conversions.h"
 
 namespace {
 
 // A key to attach a MenuWasRunCallbackHolder to the NSView*.
-static const char kMenuWasRunCallbackKey = 0;
+constexpr char kMenuWasRunCallbackKey[] = "WebMenuRunnerMenuWasRunCallbackKey";
+
+// A key to attach a MenuWasCancelledCallbackHolder to the NSView*.
+constexpr char kMenuWasCancelledCallbackKey[] =
+    "WebMenuRunnerMenuWasCancelledCallbackKey";
 
 }  // namespace
 
@@ -27,6 +34,14 @@ static const char kMenuWasRunCallbackKey = 0;
 @end
 
 @implementation MenuWasRunCallbackHolder
+@synthesize callback = _callback;
+@end
+
+@interface MenuWasCancelledCallbackHolder : NSObject
+@property base::RepeatingClosure callback;
+@end
+
+@implementation MenuWasCancelledCallbackHolder
 @synthesize callback = _callback;
 @end
 
@@ -42,6 +57,9 @@ static const char kMenuWasRunCallbackKey = 0;
 
   // Whether the menu should be displayed right-aligned.
   BOOL _rightAligned;
+
+  // Non-nil while a testing MenuWasRunCallback is executing for this runner.
+  NSView* __weak _testingView;
 }
 
 - (id)initWithItems:(const std::vector<blink::mojom::MenuItemPtr>&)items
@@ -150,9 +168,12 @@ static const char kMenuWasRunCallbackKey = 0;
          initialIndex:(int)index {
   // In a testing situation, make the callback and early-exit.
   MenuWasRunCallbackHolder* holder =
-      objc_getAssociatedObject(view, &kMenuWasRunCallbackKey);
+      objc_getAssociatedObject(view, kMenuWasRunCallbackKey);
   if (holder) {
+    CHECK_IS_TEST();
+    _testingView = view;
     holder.callback.Run(view, bounds, index);
+    _testingView = nil;
     return;
   }
 
@@ -227,6 +248,18 @@ static const char kMenuWasRunCallbackKey = 0;
 }
 
 - (void)cancelSynchronously {
+  if (NSView* testingView = _testingView) {
+    CHECK_IS_TEST();
+    MenuWasCancelledCallbackHolder* holder =
+        objc_getAssociatedObject(testingView, kMenuWasCancelledCallbackKey);
+    if (holder) {
+      if (base::RepeatingClosure callback = holder.callback) {
+        callback.Run();
+      }
+    }
+    return;
+  }
+
   [_menu cancelTrackingWithoutAnimation];
 
   // Starting with macOS 14, menus were reimplemented with Cocoa (rather than
@@ -273,14 +306,32 @@ static const char kMenuWasRunCallbackKey = 0;
 
 + (void)registerForTestingMenuRunCallback:(MenuWasRunCallback)callback
                                   forView:(NSView*)view {
+  CHECK_IS_TEST();
   MenuWasRunCallbackHolder* holder = [[MenuWasRunCallbackHolder alloc] init];
   holder.callback = callback;
-  objc_setAssociatedObject(view, &kMenuWasRunCallbackKey, holder,
+  objc_setAssociatedObject(view, kMenuWasRunCallbackKey, holder,
                            OBJC_ASSOCIATION_RETAIN);
 }
 
 + (void)unregisterForTestingMenuRunCallbackForView:(NSView*)view {
-  objc_setAssociatedObject(view, &kMenuWasRunCallbackKey, nil,
+  CHECK_IS_TEST();
+  objc_setAssociatedObject(view, kMenuWasRunCallbackKey, nil,
+                           OBJC_ASSOCIATION_RETAIN);
+}
+
++ (void)registerForTestingMenuCancelCallback:(base::RepeatingClosure)callback
+                                     forView:(NSView*)view {
+  CHECK_IS_TEST();
+  MenuWasCancelledCallbackHolder* holder =
+      [[MenuWasCancelledCallbackHolder alloc] init];
+  holder.callback = std::move(callback);
+  objc_setAssociatedObject(view, kMenuWasCancelledCallbackKey, holder,
+                           OBJC_ASSOCIATION_RETAIN);
+}
+
++ (void)unregisterForTestingMenuCancelCallbackForView:(NSView*)view {
+  CHECK_IS_TEST();
+  objc_setAssociatedObject(view, kMenuWasCancelledCallbackKey, nil,
                            OBJC_ASSOCIATION_RETAIN);
 }
 

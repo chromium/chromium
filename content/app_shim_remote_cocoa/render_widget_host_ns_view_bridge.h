@@ -7,7 +7,7 @@
 
 #import <Cocoa/Cocoa.h>
 
-#include <utility>
+#include <memory>
 #include <vector>
 
 #include "base/memory/sanitized_object.h"
@@ -109,8 +109,14 @@ class RenderWidgetHostNSViewBridge : public mojom::RenderWidgetHostNSView,
   void OnDisplaysRemoved(const display::Displays&) override;
   void OnDisplayMetricsChanged(const display::Display&, uint32_t) override;
 
+  class PendingPopupMenu;
+
   void OnSharingServiceInvoked(ShowSharingServicePickerCallback callback,
                                blink::mojom::ShareError error);
+
+  void CancelPendingPopupMenu();
+  void DisplayPendingPopupMenu(
+      base::WeakPtr<PendingPopupMenu> expected_pending);
 
   // The NSView used for input and display.
   RenderWidgetHostViewCocoa* __strong cocoa_view_;
@@ -145,11 +151,10 @@ class RenderWidgetHostNSViewBridge : public mojom::RenderWidgetHostNSView,
 
   // A DisplayPopupMenu call might come in while we're still displaying a popup
   // menu. As at that point we're in a nested run loop, we'll need to delay
-  // displaying the menu until the nested look has finished. To accomplish this
-  // we keep track of pending DisplayPopupMenu calls.
-  using PendingPopupMenu =
-      std::pair<mojom::PopupMenuPtr, DisplayPopupMenuCallback>;
-  std::vector<PendingPopupMenu> pending_menus_;
+  // displaying the menu until the nested loop has finished. Only the most
+  // recent pending call is kept; earlier ones (and any cancelled via Hide() or
+  // Mojo disconnect) are cancelled before they can be displayed.
+  std::unique_ptr<PendingPopupMenu> pending_menu_;
   bool showing_popup_menu_ = false;
 
   base::WeakPtrFactory<RenderWidgetHostNSViewBridge> weak_factory_{this};

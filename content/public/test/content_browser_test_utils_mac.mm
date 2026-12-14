@@ -126,18 +126,22 @@ RenderWidgetHostViewCocoaObserver::RenderWidgetHostViewCocoaObserver(
         observer->DidAttemptToShowPopup(rect, index);
       },
       this);
-  [WebMenuRunner registerForTestingMenuRunCallback:callback
-                                           forView:GetRenderWidgetHostViewCocoa(
-                                                       web_contents)];
+  NSView* view = GetRenderWidgetHostViewCocoa(web_contents);
+  [WebMenuRunner registerForTestingMenuRunCallback:callback forView:view];
+  [WebMenuRunner registerForTestingMenuCancelCallback:
+                     base::BindRepeating(
+                         &RenderWidgetHostViewCocoaObserver::DidCancelPopup,
+                         base::Unretained(this))
+                                              forView:view];
 
   DCHECK(!Observers().count(web_contents));
   Observers()[web_contents] = this;
 }
 
 RenderWidgetHostViewCocoaObserver::~RenderWidgetHostViewCocoaObserver() {
-  [WebMenuRunner
-      unregisterForTestingMenuRunCallbackForView:GetRenderWidgetHostViewCocoa(
-                                                     web_contents_)];
+  NSView* view = GetRenderWidgetHostViewCocoa(web_contents_);
+  [WebMenuRunner unregisterForTestingMenuRunCallbackForView:view];
+  [WebMenuRunner unregisterForTestingMenuCancelCallbackForView:view];
 
   Observers().erase(web_contents_);
 
@@ -145,6 +149,8 @@ RenderWidgetHostViewCocoaObserver::~RenderWidgetHostViewCocoaObserver() {
     RwhvcocoaSwizzlers().clear();
   }
 }
+
+void RenderWidgetHostViewCocoaObserver::DidCancelPopup() {}
 
 void RenderWidgetHostViewCocoaObserver::SetUpSwizzlers() {
   if (!RwhvcocoaSwizzlers().empty()) {

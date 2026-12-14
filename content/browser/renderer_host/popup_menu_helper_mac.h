@@ -67,12 +67,13 @@ class PopupMenuHelper : public RenderWidgetHostObserver {
 
   RenderWidgetHostViewMac* GetRootRenderWidgetHostView() const;
 
-  // Returns true if the menu, as positioned at |bounds_in_screen|, would
-  // overlap a permission prompt that is currently showing.
-  bool IntersectsPermissionPrompt(const gfx::Rect& bounds_in_screen) const;
+  // Returns true if a permission prompt is currently showing for the
+  // associated WebContents, or if the frame/view/WebContents can no longer be
+  // resolved.
+  bool IsPermissionPromptShowing(RenderWidgetHostViewMac* rwhvm) const;
 
-  // Periodically called while the menu is open to ensure it does not occlude a
-  // permission prompt that appeared after the menu was opened.
+  // Periodically called while the menu is open to dismiss it if a permission
+  // prompt appeared after the menu was opened.
   void CheckPermissionPromptOcclusion();
 
   raw_ptr<Delegate> delegate_;  // Weak. Owns |this|.
@@ -84,8 +85,6 @@ class PopupMenuHelper : public RenderWidgetHostObserver {
 
   bool popup_was_hidden_ = false;
 
-  // Screen bounds of the anchor element while the menu is open.
-  gfx::Rect anchor_bounds_in_screen;
   base::RepeatingTimer occlusion_check_timer_;
 
   mojo::Remote<remote_cocoa::mojom::PopupMenuRunner> remote_runner_;

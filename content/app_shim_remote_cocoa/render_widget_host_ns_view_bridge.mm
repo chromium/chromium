@@ -6,14 +6,20 @@
 
 #include <Foundation/Foundation.h>
 
+#include <optional>
+#include <utility>
+
 #include "base/apple/bridging.h"
 #include "base/apple/foundation_util.h"
 #include "base/apple/scoped_cftyperef.h"
+#include "base/check.h"
 #include "base/functional/bind.h"
+#include "base/location.h"
 #import "base/mac/scoped_sending_event.h"
 #import "base/message_loop/message_pump_apple.h"
 #include "base/strings/sys_string_conversions.h"
 #include "base/task/current_thread.h"
+#include "base/task/single_thread_task_runner.h"
 #import "components/remote_cocoa/app_shim/native_widget_mac_nswindow.h"
 #include "components/remote_cocoa/app_shim/ns_view_ids.h"
 #include "content/app_shim_remote_cocoa/render_widget_host_ns_view_host_helper.h"
@@ -38,6 +44,69 @@ using blink::WebGestureEvent;
 
 namespace remote_cocoa {
 
+// Holds a DisplayPopupMenu() request that arrived while another popup menu's
+// nested run loop is already active on the stack. AppKit cannot start a second
+// native menu tracking session until the active one unwinds (see
+// https://crbug.com/41370640), so the bridge queues only the latest pending
+// request and displays it asynchronously once the active menu finishes.
+//
+// Binding the queued menu's mojom::PopupMenuRunner receiver immediately ensures
+// that a Hide() call or Mojo disconnect (for example, if a permission prompt
+// appears or the frame goes away before the active menu unwinds) cancels the
+// pending menu and invokes its callback with std::nullopt instead of letting it
+// open later.
+class RenderWidgetHostNSViewBridge::PendingPopupMenu
+    : public mojom::PopupMenuRunner {
+ public:
+  PendingPopupMenu(mojom::PopupMenuPtr menu, DisplayPopupMenuCallback callback)
+      : menu_(std::move(menu)),
+        callback_(std::move(callback)),
+        receiver_(this, std::move(menu_->receiver)) {
+    receiver_.set_disconnect_handler(
+        base::BindOnce(&PendingPopupMenu::Cancel, base::Unretained(this)));
+  }
+
+  PendingPopupMenu(const PendingPopupMenu&) = delete;
+  PendingPopupMenu& operator=(const PendingPopupMenu&) = delete;
+  ~PendingPopupMenu() override = default;
+
+  // mojom::PopupMenuRunner:
+  void Hide() override { Cancel(); }
+
+  bool is_cancelled() const { return is_cancelled_; }
+
+  void Cancel() {
+    if (is_cancelled_) {
+      return;
+    }
+    is_cancelled_ = true;
+    receiver_.reset();
+    menu_.reset();
+    if (DisplayPopupMenuCallback callback = std::move(callback_)) {
+      std::move(callback).Run(std::nullopt);
+    }
+  }
+
+  mojom::PopupMenuPtr TakeMenu() {
+    CHECK(!is_cancelled_);
+    menu_->receiver = receiver_.Unbind();
+    return std::move(menu_);
+  }
+
+  DisplayPopupMenuCallback TakeCallback() { return std::move(callback_); }
+
+  base::WeakPtr<PendingPopupMenu> GetWeakPtr() {
+    return weak_factory_.GetWeakPtr();
+  }
+
+ private:
+  mojom::PopupMenuPtr menu_;
+  DisplayPopupMenuCallback callback_;
+  mojo::Receiver<mojom::PopupMenuRunner> receiver_;
+  bool is_cancelled_ = false;
+  base::WeakPtrFactory<PendingPopupMenu> weak_factory_{this};
+};
+
 RenderWidgetHostNSViewBridge::RenderWidgetHostNSViewBridge(
     mojom::RenderWidgetHostNSViewHost* host,
     RenderWidgetHostNSViewHostHelper* host_helper,
@@ -61,6 +130,9 @@ RenderWidgetHostNSViewBridge::RenderWidgetHostNSViewBridge(
 }
 
 RenderWidgetHostNSViewBridge::~RenderWidgetHostNSViewBridge() {
+  // Close the Mojo receiver before dropping any pending popup menu callback.
+  receiver_.reset();
+  pending_menu_.reset();
   [cocoa_view_ setHostDisconnected];
   // Do not immediately remove |cocoa_view_| from the NSView hierarchy, because
   // the call to -[NSView removeFromSuperview] may cause us to call into the
@@ -406,7 +478,10 @@ class PopupMenuRunner : public mojom::PopupMenuRunner {
  public:
   PopupMenuRunner(mojo::PendingReceiver<mojom::PopupMenuRunner> receiver,
                   WebMenuRunner* runner)
-      : receiver_(this, std::move(receiver)), menu_runner_(runner) {}
+      : receiver_(this, std::move(receiver)), menu_runner_(runner) {
+    receiver_.set_disconnect_handler(
+        base::BindOnce(&PopupMenuRunner::Hide, base::Unretained(this)));
+  }
 
   void Hide() override {
     if (menu_runner_) {
@@ -420,16 +495,56 @@ class PopupMenuRunner : public mojom::PopupMenuRunner {
 };
 }  // namespace
 
+void RenderWidgetHostNSViewBridge::CancelPendingPopupMenu() {
+  if (std::unique_ptr<PendingPopupMenu> pending = std::move(pending_menu_)) {
+    pending->Cancel();
+  }
+}
+
+void RenderWidgetHostNSViewBridge::DisplayPendingPopupMenu(
+    base::WeakPtr<PendingPopupMenu> expected_pending) {
+  if (showing_popup_menu_ || !expected_pending ||
+      pending_menu_.get() != expected_pending.get()) {
+    return;
+  }
+  std::unique_ptr<PendingPopupMenu> pending = std::move(pending_menu_);
+  if (!pending->is_cancelled()) {
+    DisplayPopupMenu(pending->TakeMenu(), pending->TakeCallback());
+  }
+}
+
 void RenderWidgetHostNSViewBridge::DisplayPopupMenu(
     mojom::PopupMenuPtr menu,
     DisplayPopupMenuCallback callback) {
+  // Get a weak pointer to `this`, so we can detect if we get destroyed while
+  // cancelling a pending menu or while in the nested event loop below.
+  auto weak_self = weak_factory_.GetWeakPtr();
+
   if (showing_popup_menu_) {
     // If we're currently showing a popup menu, we'll need to wait for that
-    // menu to finish showing to get the nested run loop of the stack.
+    // menu to finish showing to get the nested run loop off the stack.
     // Attempting to show a new menu while the old menu is still visible or
     // fading out confuses AppKit, since we're still in the nested event loop of
     // DisplayPopupMenu(). See https://crbug.com/41370640.
-    pending_menus_.emplace_back(std::move(menu), std::move(callback));
+    //
+    // Cancel any previously queued menu so only the most recent remains
+    // pending, and bind its receiver immediately so Hide() or disconnect
+    // cancels it before it can be shown.
+    CancelPendingPopupMenu();
+    if (!weak_self) {
+      std::move(callback).Run(std::nullopt);
+      return;
+    }
+    pending_menu_ = std::make_unique<PendingPopupMenu>(std::move(menu),
+                                                       std::move(callback));
+    return;
+  }
+
+  // A new DisplayPopupMenu call supersedes any menu waiting to be shown via a
+  // posted DisplayPendingPopupMenu task.
+  CancelPendingPopupMenu();
+  if (!weak_self) {
+    std::move(callback).Run(std::nullopt);
     return;
   }
 
@@ -448,10 +563,6 @@ void RenderWidgetHostNSViewBridge::DisplayPopupMenu(
   // turn delete me, causing a crash once the -runMenuInView call returns.
   // That's what was happening in <https://crbug.com/40346793>).
   RenderWidgetHostViewCocoa* cocoa_view = cocoa_view_;
-
-  // Get a weak pointer to `this`, so we can detect if we get destroyed while
-  // in the nested event loop below.
-  auto weak_self = weak_factory_.GetWeakPtr();
 
   WebMenuRunner* runner =
       [[WebMenuRunner alloc] initWithItems:menu->items
@@ -496,15 +607,25 @@ void RenderWidgetHostNSViewBridge::DisplayPopupMenu(
 
   std::move(callback).Run(runner.selectedMenuItemIndex);
 
-  std::vector<PendingPopupMenu> next_menus = std::exchange(pending_menus_, {});
-  if (!next_menus.empty()) {
-    // If any DisplayPopupMenu calls came in while this one was showing, cancel
-    // all but the last call and display the menu for the most recent call.
-    for (int i = 0; i < static_cast<int>(next_menus.size()) - 1; ++i) {
-      std::move(next_menus[i].second).Run(std::nullopt);
+  if (!weak_self) {
+    return;
+  }
+
+  if (pending_menu_) {
+    if (pending_menu_->is_cancelled()) {
+      pending_menu_.reset();
+    } else {
+      // Post rather than recursing synchronously so any Hide() or disconnect
+      // already queued on `pending_menu_`'s PopupMenuRunner pipe is processed
+      // before displaying the next menu. Bind the task to this specific
+      // `PendingPopupMenu` instance so a stale task from an earlier superseded
+      // menu cannot prematurely run a later pending menu ahead of its Hide().
+      base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE,
+          base::BindOnce(&RenderWidgetHostNSViewBridge::DisplayPendingPopupMenu,
+                         weak_factory_.GetWeakPtr(),
+                         pending_menu_->GetWeakPtr()));
     }
-    DisplayPopupMenu(std::move(next_menus.back().first),
-                     std::move(next_menus.back().second));
   }
 }
 

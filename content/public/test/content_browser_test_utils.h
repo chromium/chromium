@@ -205,6 +205,9 @@ class RenderWidgetHostViewCocoaObserver {
   // and the initially-selected item. The popup will not actually be triggered.
   virtual void DidAttemptToShowPopup(const gfx::Rect& bounds,
                                      int selected_item) {}
+  // Called when a popup intercepted by DidAttemptToShowPopup() is cancelled
+  // via -[WebMenuRunner cancelSynchronously].
+  virtual void DidCancelPopup();
   // Called when RenderWidgetHostViewCocoa is asked to show definition of
   // |for_word| using Mac's dictionary popup.
   virtual void OnShowDefinitionForAttributedString(

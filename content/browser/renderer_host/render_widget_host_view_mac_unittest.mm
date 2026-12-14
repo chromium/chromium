@@ -39,6 +39,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -53,6 +54,7 @@
 #include "components/viz/common/surfaces/surface_id.h"
 #include "components/viz/common/surfaces/surface_range.h"
 #import "content/app_shim_remote_cocoa/render_widget_host_view_cocoa.h"
+#import "content/app_shim_remote_cocoa/web_menu_runner_mac.h"
 #include "content/browser/compositor/image_transport_factory.h"
 #include "content/browser/gpu/compositor_util.h"
 #include "content/browser/renderer_host/browser_compositor_view_mac.h"
@@ -65,6 +67,7 @@
 #include "content/browser/renderer_host/text_input_manager.h"
 #include "content/browser/site_instance_group.h"
 #include "content/common/features.h"
+#include "content/common/render_widget_host_ns_view.mojom.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/render_widget_host_observer.h"
@@ -83,6 +86,7 @@
 #include "content/test/test_web_contents.h"
 #include "gpu/ipc/service/image_transport_surface.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/bindings/remote.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "testing/gtest_mac.h"
@@ -3588,6 +3592,229 @@ TEST_F(RenderWidgetHostViewMacTest, GetFirstRectForRangeClamped) {
 
   // Restore default delegate.
   TextInputClientMac::GetInstance()->SetAsyncRequestDelegateForTesting(nullptr);
+}
+
+TEST_F(RenderWidgetHostViewMacTest, DisplayPopupMenuCancelsPendingMenuOnHide) {
+  int menu_run_count = 0;
+  mojo::Remote<remote_cocoa::mojom::PopupMenuRunner> runner1;
+  mojo::Remote<remote_cocoa::mojom::PopupMenuRunner> runner2;
+  base::test::TestFuture<std::optional<uint32_t>> menu1_future;
+  base::test::TestFuture<std::optional<uint32_t>> menu2_future;
+
+  base::ScopedClosureRunner unregister_callback(base::BindOnce(
+      [](NSView* view) {
+        [WebMenuRunner unregisterForTestingMenuRunCallbackForView:view];
+      },
+      rwhv_cocoa_));
+  [WebMenuRunner
+      registerForTestingMenuRunCallback:
+          base::BindLambdaForTesting([&](NSView* view, NSRect bounds,
+                                         int index) {
+            ++menu_run_count;
+            if (menu_run_count == 1) {
+              // Queue a second popup menu while the first is running, then hide
+              // it before the first menu finishes.
+              rwhv_mac_->GetNSView()->DisplayPopupMenu(
+                  remote_cocoa::mojom::PopupMenu::New(
+                      std::vector<blink::mojom::MenuItemPtr>(),
+                      gfx::Rect(0, 0, 10, 10), 12.0, /*right_aligned=*/false,
+                      /*selected_item=*/0,
+                      runner2.BindNewPipeAndPassReceiver()),
+                  menu2_future.GetCallback());
+              runner2->Hide();
+            }
+          })
+                                forView:rwhv_cocoa_];
+
+  rwhv_mac_->GetNSView()->DisplayPopupMenu(
+      remote_cocoa::mojom::PopupMenu::New(
+          std::vector<blink::mojom::MenuItemPtr>(), gfx::Rect(0, 0, 10, 10),
+          12.0, /*right_aligned=*/false, /*selected_item=*/0,
+          runner1.BindNewPipeAndPassReceiver()),
+      menu1_future.GetCallback());
+
+  EXPECT_EQ(menu1_future.Get(), std::nullopt);
+  EXPECT_EQ(menu2_future.Get(), std::nullopt);
+
+  // Flush the posted DisplayPendingPopupMenu task to ensure menu 2 never runs.
+  base::RunLoop barrier;
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, barrier.QuitClosure());
+  barrier.Run();
+
+  EXPECT_EQ(menu_run_count, 1);
+}
+
+TEST_F(RenderWidgetHostViewMacTest,
+       DisplayPopupMenuCancelsPendingMenuOnDisconnect) {
+  int menu_run_count = 0;
+  mojo::Remote<remote_cocoa::mojom::PopupMenuRunner> runner1;
+  mojo::Remote<remote_cocoa::mojom::PopupMenuRunner> runner2;
+  base::test::TestFuture<std::optional<uint32_t>> menu1_future;
+  base::test::TestFuture<std::optional<uint32_t>> menu2_future;
+
+  base::ScopedClosureRunner unregister_callback(base::BindOnce(
+      [](NSView* view) {
+        [WebMenuRunner unregisterForTestingMenuRunCallbackForView:view];
+      },
+      rwhv_cocoa_));
+  [WebMenuRunner
+      registerForTestingMenuRunCallback:
+          base::BindLambdaForTesting([&](NSView* view, NSRect bounds,
+                                         int index) {
+            ++menu_run_count;
+            if (menu_run_count == 1) {
+              // Queue a second popup menu while the first is running, then
+              // disconnect its PopupMenuRunner remote before the first ends.
+              rwhv_mac_->GetNSView()->DisplayPopupMenu(
+                  remote_cocoa::mojom::PopupMenu::New(
+                      std::vector<blink::mojom::MenuItemPtr>(),
+                      gfx::Rect(0, 0, 10, 10), 12.0, /*right_aligned=*/false,
+                      /*selected_item=*/0,
+                      runner2.BindNewPipeAndPassReceiver()),
+                  menu2_future.GetCallback());
+              runner2.reset();
+            }
+          })
+                                forView:rwhv_cocoa_];
+
+  rwhv_mac_->GetNSView()->DisplayPopupMenu(
+      remote_cocoa::mojom::PopupMenu::New(
+          std::vector<blink::mojom::MenuItemPtr>(), gfx::Rect(0, 0, 10, 10),
+          12.0, /*right_aligned=*/false, /*selected_item=*/0,
+          runner1.BindNewPipeAndPassReceiver()),
+      menu1_future.GetCallback());
+
+  EXPECT_EQ(menu1_future.Get(), std::nullopt);
+  EXPECT_EQ(menu2_future.Get(), std::nullopt);
+
+  base::RunLoop barrier;
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, barrier.QuitClosure());
+  barrier.Run();
+
+  EXPECT_EQ(menu_run_count, 1);
+}
+
+TEST_F(RenderWidgetHostViewMacTest,
+       DisplayPopupMenuDisplaysUncancelledPendingMenu) {
+  int menu_run_count = 0;
+  mojo::Remote<remote_cocoa::mojom::PopupMenuRunner> runner1;
+  mojo::Remote<remote_cocoa::mojom::PopupMenuRunner> runner2;
+  base::test::TestFuture<std::optional<uint32_t>> menu1_future;
+  base::test::TestFuture<std::optional<uint32_t>> menu2_future;
+
+  base::ScopedClosureRunner unregister_callback(base::BindOnce(
+      [](NSView* view) {
+        [WebMenuRunner unregisterForTestingMenuRunCallbackForView:view];
+      },
+      rwhv_cocoa_));
+  [WebMenuRunner
+      registerForTestingMenuRunCallback:
+          base::BindLambdaForTesting([&](NSView* view, NSRect bounds,
+                                         int index) {
+            ++menu_run_count;
+            if (menu_run_count == 1) {
+              rwhv_mac_->GetNSView()->DisplayPopupMenu(
+                  remote_cocoa::mojom::PopupMenu::New(
+                      std::vector<blink::mojom::MenuItemPtr>(),
+                      gfx::Rect(0, 0, 10, 10), 12.0, /*right_aligned=*/false,
+                      /*selected_item=*/0,
+                      runner2.BindNewPipeAndPassReceiver()),
+                  menu2_future.GetCallback());
+            }
+          })
+                                forView:rwhv_cocoa_];
+
+  rwhv_mac_->GetNSView()->DisplayPopupMenu(
+      remote_cocoa::mojom::PopupMenu::New(
+          std::vector<blink::mojom::MenuItemPtr>(), gfx::Rect(0, 0, 10, 10),
+          12.0, /*right_aligned=*/false, /*selected_item=*/0,
+          runner1.BindNewPipeAndPassReceiver()),
+      menu1_future.GetCallback());
+
+  EXPECT_EQ(menu1_future.Get(), std::nullopt);
+  EXPECT_EQ(menu2_future.Get(), std::nullopt);
+  EXPECT_EQ(menu_run_count, 2);
+}
+
+TEST_F(RenderWidgetHostViewMacTest,
+       DisplayPopupMenuStalePendingTaskDoesNotDisplayHiddenLaterMenu) {
+  int menu_run_count = 0;
+  mojo::Remote<remote_cocoa::mojom::PopupMenuRunner> runner1;
+  mojo::Remote<remote_cocoa::mojom::PopupMenuRunner> runner2;
+  mojo::Remote<remote_cocoa::mojom::PopupMenuRunner> runner3;
+  mojo::Remote<remote_cocoa::mojom::PopupMenuRunner> runner4;
+  base::test::TestFuture<std::optional<uint32_t>> menu1_future;
+  base::test::TestFuture<std::optional<uint32_t>> menu2_future;
+  base::test::TestFuture<std::optional<uint32_t>> menu3_future;
+  base::test::TestFuture<std::optional<uint32_t>> menu4_future;
+
+  base::ScopedClosureRunner unregister_callback(base::BindOnce(
+      [](NSView* view) {
+        [WebMenuRunner unregisterForTestingMenuRunCallbackForView:view];
+      },
+      rwhv_cocoa_));
+  [WebMenuRunner
+      registerForTestingMenuRunCallback:
+          base::BindLambdaForTesting([&](NSView* view, NSRect bounds,
+                                         int index) {
+            ++menu_run_count;
+            if (menu_run_count == 1) {
+              // Queue menu 2 so exiting menu 1 posts DisplayPendingPopupMenu
+              // for menu 2 (task A).
+              rwhv_mac_->GetNSView()->DisplayPopupMenu(
+                  remote_cocoa::mojom::PopupMenu::New(
+                      std::vector<blink::mojom::MenuItemPtr>(),
+                      gfx::Rect(0, 0, 10, 10), 12.0, /*right_aligned=*/false,
+                      /*selected_item=*/0,
+                      runner2.BindNewPipeAndPassReceiver()),
+                  menu2_future.GetCallback());
+            } else if (menu_run_count == 2) {
+              // While menu 3 is running (ahead of task A), queue menu 4 and
+              // hide it so its Hide() sits behind task A in the task queue.
+              rwhv_mac_->GetNSView()->DisplayPopupMenu(
+                  remote_cocoa::mojom::PopupMenu::New(
+                      std::vector<blink::mojom::MenuItemPtr>(),
+                      gfx::Rect(0, 0, 10, 10), 12.0, /*right_aligned=*/false,
+                      /*selected_item=*/0,
+                      runner4.BindNewPipeAndPassReceiver()),
+                  menu4_future.GetCallback());
+              runner4->Hide();
+            }
+          })
+                                forView:rwhv_cocoa_];
+
+  // Step 1: Run menu 1, which queues menu 2 and posts task A on exit.
+  rwhv_mac_->GetNSView()->DisplayPopupMenu(
+      remote_cocoa::mojom::PopupMenu::New(
+          std::vector<blink::mojom::MenuItemPtr>(), gfx::Rect(0, 0, 10, 10),
+          12.0, /*right_aligned=*/false, /*selected_item=*/0,
+          runner1.BindNewPipeAndPassReceiver()),
+      menu1_future.GetCallback());
+
+  // Step 2: Before task A runs, synchronously start menu 3 (superseding menu 2)
+  // which queues menu 4 and hides it.
+  rwhv_mac_->GetNSView()->DisplayPopupMenu(
+      remote_cocoa::mojom::PopupMenu::New(
+          std::vector<blink::mojom::MenuItemPtr>(), gfx::Rect(0, 0, 10, 10),
+          12.0, /*right_aligned=*/false, /*selected_item=*/0,
+          runner3.BindNewPipeAndPassReceiver()),
+      menu3_future.GetCallback());
+
+  EXPECT_EQ(menu1_future.Get(), std::nullopt);
+  EXPECT_EQ(menu2_future.Get(), std::nullopt);
+  EXPECT_EQ(menu3_future.Get(), std::nullopt);
+  EXPECT_EQ(menu4_future.Get(), std::nullopt);
+
+  // Flush task A, menu 4's Hide(), and menu 4's posted DisplayPendingPopupMenu.
+  base::RunLoop barrier;
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, barrier.QuitClosure());
+  barrier.Run();
+
+  // Only menu 1 and menu 3 should have run; stale task A must not run menu 4.
+  EXPECT_EQ(menu_run_count, 2);
 }
 
 class RenderWidgetHostViewMacFrameEvictionTest

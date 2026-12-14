@@ -22,8 +22,8 @@ namespace {
 
 bool g_allow_showing_popup_menus = true;
 
-// Interval at which to re-evaluate whether the open menu overlaps a
-// permission prompt that may have appeared after the menu was opened.
+// Interval at which to check whether a permission prompt has appeared after
+// the menu was opened.
 constexpr base::TimeDelta kOcclusionCheckInterval = base::Milliseconds(100);
 
 }  // namespace
@@ -57,20 +57,17 @@ void PopupMenuHelper::ShowPopupMenu(
     bool allow_multiple_selection) {
   // Only single selection list boxes show a popup on Mac.
   CHECK(!allow_multiple_selection, base::NotFatalUntil::M152);
-  if (!g_allow_showing_popup_menus)
+  if (!g_allow_showing_popup_menus) {
     return;
+  }
 
+  // AppKit sizes and repositions native NSMenu windows opaquely based on item
+  // count, font size, selected item, and screen/Dock edges, so the menu can
+  // overlap a permission prompt even when its anchor rect does not. Suppress
+  // the popup whenever a permission prompt is active (or the view cannot be
+  // resolved).
   RenderWidgetHostViewMac* rwhvm = GetRootRenderWidgetHostView();
-  auto* web_contents = rwhvm->GetWebContents();
-
-  // Convert element_bounds to be in screen.
-  gfx::Rect client_area = web_contents->GetContainerBounds();
-  anchor_bounds_in_screen = bounds + client_area.OffsetFromOrigin();
-
-  // The new popup menu would overlap the permission prompt, which could lead to
-  // users making decisions based on incorrect information. We should close the
-  // popup if it intersects with the permission prompt.
-  if (IntersectsPermissionPrompt(anchor_bounds_in_screen)) {
+  if (!rwhvm || IsPermissionPromptShowing(rwhvm)) {
     popup_client_->DidCancel();
     delegate_->OnMenuClosed();  // May delete |this|.
     return;
@@ -78,9 +75,9 @@ void PopupMenuHelper::ShowPopupMenu(
 
   // The native menu runs a nested run loop in which application tasks are
   // pumped, so a permission prompt may appear after the menu has opened.
-  // Re-evaluate periodically and dismiss the menu if it would overlap. The
-  // timer must be started before DisplayPopupMenu(), which may run the nested
-  // loop synchronously. See https://crbug.com/514069975
+  // Re-evaluate periodically and dismiss the menu if one appears. The timer
+  // must be started before DisplayPopupMenu(), which may run the nested loop
+  // synchronously. See https://crbug.com/514069975
   occlusion_check_timer_.Start(
       FROM_HERE, kOcclusionCheckInterval, this,
       &PopupMenuHelper::CheckPermissionPromptOcclusion);
@@ -103,27 +100,56 @@ void PopupMenuHelper::Hide() {
   popup_client_.reset();
 }
 
-bool PopupMenuHelper::IntersectsPermissionPrompt(
-    const gfx::Rect& bounds_in_screen) const {
-  if (!render_frame_host_) {
-    return false;
+bool PopupMenuHelper::IsPermissionPromptShowing(
+    RenderWidgetHostViewMac* rwhvm) const {
+  // This function is used for a security feature, and therefore, if there is
+  // any early-exit, it must fail-safe. Therefore, if the frame or web contents
+  // cannot be accessed, then no verification can be done as to whether the
+  // permission prompt is showing and it must be assumed that it is and that the
+  // popup menu cannot be shown. On the positive side of things, if these early
+  // exits are taken, it's likely because things are actively being torn down
+  // and the user won't mind that their popup menu isn't shown.
+  if (!render_frame_host_ || !rwhvm) {
+    return true;
   }
-  RenderWidgetHostViewMac* rwhvm = GetRootRenderWidgetHostView();
-  if (!rwhvm) {
-    return false;
+  WebContents* root_web_contents = rwhvm->GetWebContents();
+  if (!root_web_contents) {
+    return true;
   }
-  auto* web_contents = rwhvm->GetWebContents();
-  auto permission_exclusion_area_bounds =
-      PermissionControllerImpl::FromBrowserContext(
-          web_contents->GetBrowserContext())
-          ->GetExclusionAreaBoundsInScreen(web_contents);
-  return permission_exclusion_area_bounds &&
-         permission_exclusion_area_bounds->Intersects(bounds_in_screen);
+
+  auto has_permission_prompt = [](WebContents* target) {
+    if (!target) {
+      return false;
+    }
+    auto* permission_controller = PermissionControllerImpl::FromBrowserContext(
+        target->GetBrowserContext());
+    return permission_controller &&
+           permission_controller->GetExclusionAreaBoundsInScreen(target)
+               .has_value();
+  };
+
+  if (has_permission_prompt(root_web_contents)) {
+    return true;
+  }
+
+  WebContents* outermost_web_contents =
+      root_web_contents->GetOutermostWebContents();
+  const bool outermost_is_distinct =
+      outermost_web_contents != root_web_contents;
+  if (outermost_is_distinct && has_permission_prompt(outermost_web_contents)) {
+    return true;
+  }
+
+  WebContents* frame_web_contents =
+      WebContents::FromRenderFrameHost(render_frame_host_.get());
+  const bool frame_is_distinct = frame_web_contents != root_web_contents &&
+                                 frame_web_contents != outermost_web_contents;
+  return frame_is_distinct && has_permission_prompt(frame_web_contents);
 }
 
 void PopupMenuHelper::CheckPermissionPromptOcclusion() {
   if (popup_was_hidden_ ||
-      !IntersectsPermissionPrompt(anchor_bounds_in_screen)) {
+      !IsPermissionPromptShowing(GetRootRenderWidgetHostView())) {
     return;
   }
   if (popup_client_) {
@@ -133,8 +159,17 @@ void PopupMenuHelper::CheckPermissionPromptOcclusion() {
 }
 
 RenderWidgetHostViewMac* PopupMenuHelper::GetRootRenderWidgetHostView() const {
-  RenderWidgetHostViewBase* root_view =
-      render_frame_host_->GetView()->GetRootView();
+  if (!render_frame_host_) {
+    return nullptr;
+  }
+  RenderWidgetHostViewBase* view = render_frame_host_->GetView();
+  if (!view) {
+    return nullptr;
+  }
+  RenderWidgetHostViewBase* root_view = view->GetRootView();
+  if (!root_view) {
+    return nullptr;
+  }
   CHECK(!root_view->IsRenderWidgetHostViewChildFrame());
   return static_cast<RenderWidgetHostViewMac*>(root_view);
 }
