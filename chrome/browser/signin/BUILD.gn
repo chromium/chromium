@@ -875,7 +875,6 @@ if (!is_android) {
 
     if (enable_dice_support) {
       sources += [
-        "account_metrics_id_allocator_browsertest.cc",
         "account_preview_data_service_browsertest.cc",
         "account_switching_manager_browsertest.cc",
         "account_switching_profile_creator_browsertest.cc",
