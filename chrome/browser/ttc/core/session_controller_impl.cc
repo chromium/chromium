@@ -64,6 +64,10 @@
 #include "chrome/browser/ttc/android/android_speech_source.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
+#if BUILDFLAG(IS_CHROMEOS)
+#include "ash/constants/ash_features.h"
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
 #if BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
 #include "chrome/browser/ttc/debug/ttc_debug_session.h"
 #include "chrome/browser/ttc/debug/ttc_debug_tools_service.h"
@@ -347,12 +351,17 @@ void SessionControllerImpl::OnSystemMicMuteChanged(bool muted,
                        .Add("muted", muted)
                        .Add("at_stream_start", at_stream_start)
                        .Build());
-  if (session_lifecycle_ == SessionLifecycle::kFinished) {
+  if (!muted) {
     return;
   }
-  for (SessionController::Observer& observer : observers_) {
-    observer.OnSystemMicMuteChanged(muted, at_stream_start);
+#if BUILDFLAG(IS_CHROMEOS)
+  // Without the video conference tray, ChromeOS notifies the user itself when
+  // a stream opens muted. The tray's own nudge never sees TTC's stream.
+  if (at_stream_start && !ash::features::IsVideoConferenceEnabled()) {
+    return;
   }
+#endif  // BUILDFLAG(IS_CHROMEOS)
+  NotifyWarning(WarningCode::kSystemMicrophoneMuted);
 }
 
 BrowserWindowInterface* SessionControllerImpl::GetBrowserWindowInterface() {

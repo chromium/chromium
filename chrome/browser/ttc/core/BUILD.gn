@@ -530,6 +530,7 @@ source_set("unit_tests") {
     if (is_chromeos) {
       sources += [ "output_volume_monitor_chromeos_unittest.cc" ]
       deps += [
+        "//ash/constants",
         "//chromeos/ash/components/audio",
         "//chromeos/ash/components/dbus/audio",
         "//components/session_manager:base",

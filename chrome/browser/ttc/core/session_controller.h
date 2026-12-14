@@ -63,10 +63,6 @@ class SessionController {
     virtual void OnVoiceFocusChanged() {}
     // Microphone capture started or stopped.
     virtual void OnMicCaptureChanged(bool capturing) {}
-    // The OS or hardware muted or unmuted the microphone. Capture keeps
-    // running, so audio levels continue at zero while muted. See
-    // `SessionController::OnSystemMicMuteChanged()`.
-    virtual void OnSystemMicMuteChanged(bool muted, bool at_stream_start) {}
     // The user is taken to be pointing at `points`, in DIPs relative to the
     // top left of the voice-focused contents. Reported when the get_pointer
     // tool tells the model so. With speech capture, a point that comes from a

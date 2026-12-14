@@ -14,10 +14,7 @@
 #include "base/check_deref.h"
 #include "base/command_line.h"
 #include "base/containers/span.h"
-#include "base/functional/bind.h"
 #include "base/functional/callback.h"
-#include "base/memory/raw_ptr.h"
-#include "base/memory/raw_ref.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -31,7 +28,6 @@
 #include "chrome/browser/ttc/core/hotl/hotl_manager.h"
 #include "chrome/browser/ttc/core/hotl/hotl_sound_player.h"
 #include "chrome/browser/ttc/core/hotl/hotl_validator.h"
-#include "chrome/browser/ttc/core/output_volume_monitor.h"
 #include "chrome/browser/ttc/core/overlay_controller.h"
 #include "chrome/browser/ttc/core/session_controller.h"
 #include "chrome/browser/ttc/core/session_controller_impl.h"
@@ -39,6 +35,7 @@
 #include "chrome/browser/ttc/core/test_utils.h"
 #include "chrome/browser/ttc/core/ttc_interactive_browser_test_base.h"
 #include "chrome/browser/ttc/core/ttc_keyed_service.h"
+#include "chrome/browser/ttc/core/warning_codes.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
@@ -489,20 +486,34 @@ IN_PROC_BROWSER_TEST_F(SessionViewImplBrowserTest, ToastShowsOnError) {
   // clang-format on
 }
 
-IN_PROC_BROWSER_TEST_F(SessionViewImplBrowserTest, ToastShowsOnSystemMicMuted) {
+class SessionViewImplWarningBrowserTest
+    : public SessionViewImplBrowserTest,
+      public testing::WithParamInterface<WarningCode> {};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         SessionViewImplWarningBrowserTest,
+                         testing::Values(WarningCode::kSpeakerMuted,
+                                         WarningCode::kSpeakerVolumeLow,
+                                         WarningCode::kPageRestricted,
+                                         WarningCode::kSystemMicrophoneMuted),
+                         testing::PrintToStringParamName());
+
+IN_PROC_BROWSER_TEST_P(SessionViewImplWarningBrowserTest, ToastShowsOnWarning) {
   // clang-format off
   RunTestSequence(
       StartSession(),
-      Do([this]() {
-        session_controller().OnSystemMicMuteChanged(
-            /*muted=*/false, /*at_stream_start=*/false);
-      }),
       EnsureNotPresent(toasts::ToastView::kToastViewId),
       Do([this]() {
-        session_controller().OnSystemMicMuteChanged(
-            /*muted=*/true, /*at_stream_start=*/false);
+        static_cast<SessionControllerImpl&>(session_controller())
+            .session_view()
+            .OnWarning(GetParam());
       }),
-      WaitForShow(toasts::ToastView::kToastViewId)
+      WaitForShow(toasts::ToastView::kToastViewId),
+      CheckResult(
+          [this]() {
+            return ToastController::From(browser())->GetCurrentToastId();
+          },
+          std::optional<ToastId>(GetToastIdForWarning(GetParam())))
   );
   // clang-format on
 }
@@ -526,107 +537,6 @@ IN_PROC_BROWSER_TEST_F(SessionViewImplBrowserTest, ToastShowsOnRestrictedPage) {
                       ToastController::From(browser())->GetCurrentToastId(),
                       ToastId::kTtcPageRestricted);
                 })
-  );
-  // clang-format on
-}
-
-// Stands in for the platform's output volume monitor, so the test can mute the
-// speaker.
-class SessionViewImplSpeakerVolumeBrowserTest
-    : public SessionViewImplBrowserTest {
- public:
-  class FakeOutputVolumeMonitor : public OutputVolumeMonitor {
-   public:
-    FakeOutputVolumeMonitor(SessionViewImplSpeakerVolumeBrowserTest& test,
-                            StateChangedCallback callback)
-        : test_(test), callback_(std::move(callback)) {
-      test_->monitor_ = this;
-    }
-    ~FakeOutputVolumeMonitor() override { test_->monitor_ = nullptr; }
-
-    std::optional<OutputVolumeState> GetState() const override {
-      return state_;
-    }
-
-    void SetMuted(bool muted) {
-      state_.muted = muted;
-      callback_.Run(state_);
-    }
-
-    void SetLevel(float level) {
-      state_.level = level;
-      callback_.Run(state_);
-    }
-
-   private:
-    const raw_ref<SessionViewImplSpeakerVolumeBrowserTest> test_;
-    OutputVolumeState state_{.muted = false, .level = 0.5f};
-    const StateChangedCallback callback_;
-  };
-
-  SessionViewImplSpeakerVolumeBrowserTest() = default;
-
- protected:
-  StepBuilder SetSpeakerMuted(bool muted) {
-    return Do([this, muted]() {
-      ASSERT_TRUE(monitor_);
-      monitor_->SetMuted(muted);
-    });
-  }
-
-  StepBuilder SetSpeakerLevel(float level) {
-    return Do([this, level]() {
-      ASSERT_TRUE(monitor_);
-      monitor_->SetLevel(level);
-    });
-  }
-
-  std::unique_ptr<OutputVolumeMonitor> CreateMonitor(
-      OutputVolumeMonitor::StateChangedCallback callback) {
-    return std::make_unique<FakeOutputVolumeMonitor>(*this,
-                                                     std::move(callback));
-  }
-
-  // The session's monitor, while there is a session.
-  raw_ptr<FakeOutputVolumeMonitor> monitor_ = nullptr;
-  OutputVolumeMonitor::ScopedFactoryForTesting factory_{base::BindRepeating(
-      &SessionViewImplSpeakerVolumeBrowserTest::CreateMonitor,
-      base::Unretained(this))};
-};
-
-IN_PROC_BROWSER_TEST_F(SessionViewImplSpeakerVolumeBrowserTest,
-                       ToastShowsOnSpeakerMuted) {
-  // clang-format off
-  RunTestSequence(
-      StartSession(),
-      SetSessionLifecycle(SessionLifecycle::kLive),
-      SetSpeakerMuted(false),
-      EnsureNotPresent(toasts::ToastView::kToastViewId),
-      SetSpeakerMuted(true),
-      WaitForShow(toasts::ToastView::kToastViewId),
-      CheckResult(
-          [this]() {
-            return ToastController::From(browser())->GetCurrentToastId();
-          },
-          std::optional<ToastId>(ToastId::kTtcSpeakerMuted))
-  );
-  // clang-format on
-}
-
-IN_PROC_BROWSER_TEST_F(SessionViewImplSpeakerVolumeBrowserTest,
-                       ToastShowsOnSpeakerVolumeLow) {
-  // clang-format off
-  RunTestSequence(
-      StartSession(),
-      SetSessionLifecycle(SessionLifecycle::kLive),
-      EnsureNotPresent(toasts::ToastView::kToastViewId),
-      SetSpeakerLevel(0.2f),
-      WaitForShow(toasts::ToastView::kToastViewId),
-      CheckResult(
-          [this]() {
-            return ToastController::From(browser())->GetCurrentToastId();
-          },
-          std::optional<ToastId>(ToastId::kTtcSpeakerVolumeLow))
   );
   // clang-format on
 }
@@ -679,45 +589,6 @@ IN_PROC_BROWSER_TEST_P(SessionViewImplMicIndicatorBrowserTest,
       CheckResult(is_ttc_using_mic, true),
       Do([this]() { ttc_service().EndSession(); }),
       CheckResult(is_ttc_using_mic, false)
-  );
-  // clang-format on
-}
-
-// Sets the video conference tray explicitly: the testing field trial config
-// enables it on bots.
-class SessionViewImplMutedAtStartBrowserTest
-    : public SessionViewImplBrowserTest,
-      public testing::WithParamInterface<bool> {
- public:
-  SessionViewImplMutedAtStartBrowserTest() {
-    feature_list_.InitWithFeatureState(
-        ash::features::kFeatureManagementVideoConference, GetParam());
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-INSTANTIATE_TEST_SUITE_P(All,
-                         SessionViewImplMutedAtStartBrowserTest,
-                         /*video_conference_tray=*/testing::Bool());
-
-// Without the video conference tray, ChromeOS notifies the user itself when a
-// stream opens muted, so there is no toast. With the tray, nothing else tells
-// the user, so the toast shows.
-IN_PROC_BROWSER_TEST_P(SessionViewImplMutedAtStartBrowserTest,
-                       ToastOnlyWithVideoConferenceTray) {
-  const bool video_conference_tray = GetParam();
-  // clang-format off
-  RunTestSequence(
-      StartSession(),
-      Do([this]() {
-        session_controller().OnSystemMicMuteChanged(
-            /*muted=*/true, /*at_stream_start=*/true);
-      }),
-      video_conference_tray
-          ? WaitForShow(toasts::ToastView::kToastViewId)
-          : EnsureNotPresent(toasts::ToastView::kToastViewId)
   );
   // clang-format on
 }

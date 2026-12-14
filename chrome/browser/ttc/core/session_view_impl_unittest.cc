@@ -47,6 +47,7 @@ TEST(SessionViewImplTest, WarningsMapToToasts) {
       {WarningCode::kSpeakerMuted, ToastId::kTtcSpeakerMuted},
       {WarningCode::kSpeakerVolumeLow, ToastId::kTtcSpeakerVolumeLow},
       {WarningCode::kPageRestricted, ToastId::kTtcPageRestricted},
+      {WarningCode::kSystemMicrophoneMuted, ToastId::kTtcMicrophoneMuted},
   };
 
   for (const auto& test_case : kTestCases) {

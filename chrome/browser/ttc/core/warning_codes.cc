@@ -18,6 +18,8 @@ std::ostream& operator<<(std::ostream& os, WarningCode warning) {
       return os << "SpeakerVolumeLow";
     case WarningCode::kPageRestricted:
       return os << "PageRestricted";
+    case WarningCode::kSystemMicrophoneMuted:
+      return os << "SystemMicrophoneMuted";
   }
   NOTREACHED();
 }

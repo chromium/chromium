@@ -22,6 +22,9 @@ enum class WarningCode {
   // The tab that the session acts on now shows a page that TTC can't read or
   // act on. Not reported for crashed renderers or about:blank.
   kPageRestricted,
+
+  // The system muted the microphone.
+  kSystemMicrophoneMuted,
 };
 
 std::ostream& operator<<(std::ostream& os, WarningCode warning);

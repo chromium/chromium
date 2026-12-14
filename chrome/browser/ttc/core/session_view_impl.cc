@@ -27,7 +27,6 @@
 #include "content/public/browser/web_contents.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
-#include "ash/constants/ash_features.h"
 #include "chrome/browser/ttc/core/mic_privacy_indicator_chromeos.h"
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
@@ -70,6 +69,8 @@ ToastId GetToastIdForWarning(WarningCode warning) {
       return ToastId::kTtcSpeakerVolumeLow;
     case WarningCode::kPageRestricted:
       return ToastId::kTtcPageRestricted;
+    case WarningCode::kSystemMicrophoneMuted:
+      return ToastId::kTtcMicrophoneMuted;
   }
   NOTREACHED();
 }
@@ -108,20 +109,6 @@ void SessionViewImpl::OnMicCaptureChanged(bool capturing) {
 #if BUILDFLAG(IS_CHROMEOS)
   mic_privacy_indicator_->SetCapturing(capturing);
 #endif  // BUILDFLAG(IS_CHROMEOS)
-}
-
-void SessionViewImpl::OnSystemMicMuteChanged(bool muted, bool at_stream_start) {
-  if (!muted) {
-    return;
-  }
-#if BUILDFLAG(IS_CHROMEOS)
-  // Without the video conference tray, ChromeOS notifies the user itself when
-  // a stream opens muted. The tray's own nudge never sees TTC's stream.
-  if (at_stream_start && !ash::features::IsVideoConferenceEnabled()) {
-    return;
-  }
-#endif  // BUILDFLAG(IS_CHROMEOS)
-  ShowToast(ToastId::kTtcMicrophoneMuted);
 }
 
 void SessionViewImpl::OnPointerLocationsReported(

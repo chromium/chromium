@@ -80,6 +80,7 @@
 #endif
 
 #if BUILDFLAG(IS_CHROMEOS)
+#include "ash/constants/ash_features.h"
 #include "base/test/run_until.h"
 #include "components/account_id/account_id_literal.h"
 #include "components/session_manager/core/session_manager.h"
@@ -115,7 +116,6 @@ class MockSessionControllerObserver : public SessionController::Observer {
   MOCK_METHOD(void, OnSpeakerChanged, (Speaker), (override));
   MOCK_METHOD(void, OnVoiceFocusChanged, (), (override));
   MOCK_METHOD(void, OnMicCaptureChanged, (bool), (override));
-  MOCK_METHOD(void, OnSystemMicMuteChanged, (bool, bool), (override));
   MOCK_METHOD(void,
               OnPointerLocationsReported,
               (base::span<const gfx::Point>),
@@ -842,8 +842,7 @@ TEST_F(TtcSessionControllerImplTest, MicSignalsReachObserversUntilFinished) {
 
   EXPECT_CALL(observer, OnMicCaptureChanged(true));
   controller.OnMicCaptureChanged(true);
-  EXPECT_CALL(observer,
-              OnSystemMicMuteChanged(true, /*at_stream_start=*/false));
+  EXPECT_CALL(observer, OnWarning(WarningCode::kSystemMicrophoneMuted));
   controller.OnSystemMicMuteChanged(true, /*at_stream_start=*/false);
   testing::Mock::VerifyAndClearExpectations(&observer);
 
@@ -852,12 +851,60 @@ TEST_F(TtcSessionControllerImplTest, MicSignalsReachObserversUntilFinished) {
   ASSERT_EQ(controller.GetSessionLifecycle(), SessionLifecycle::kFinished);
 
   EXPECT_CALL(observer, OnMicCaptureChanged).Times(0);
-  EXPECT_CALL(observer, OnSystemMicMuteChanged).Times(0);
+  EXPECT_CALL(observer, OnWarning).Times(0);
   controller.OnMicCaptureChanged(false);
+  controller.OnSystemMicMuteChanged(true, /*at_stream_start=*/false);
+
+  controller.RemoveObserver(&observer);
+}
+
+TEST_F(TtcSessionControllerImplTest, SystemMicUnmuteDoesNotWarn) {
+  SessionControllerImpl controller(*service_);
+  testing::NiceMock<MockSessionControllerObserver> observer;
+  controller.AddObserver(&observer);
+
+  EXPECT_CALL(observer, OnWarning).Times(0);
+  controller.OnSystemMicMuteChanged(false, /*at_stream_start=*/true);
   controller.OnSystemMicMuteChanged(false, /*at_stream_start=*/false);
 
   controller.RemoveObserver(&observer);
 }
+
+TEST_F(TtcSessionControllerImplTest, SystemMicMutedAtStreamStartWarns) {
+#if BUILDFLAG(IS_CHROMEOS)
+  base::test::ScopedFeatureList video_conference_tray(
+      ash::features::kFeatureManagementVideoConference);
+#endif  // BUILDFLAG(IS_CHROMEOS)
+  SessionControllerImpl controller(*service_);
+  testing::NiceMock<MockSessionControllerObserver> observer;
+  controller.AddObserver(&observer);
+
+  EXPECT_CALL(observer, OnWarning(WarningCode::kSystemMicrophoneMuted));
+  controller.OnSystemMicMuteChanged(true, /*at_stream_start=*/true);
+
+  controller.RemoveObserver(&observer);
+}
+
+#if BUILDFLAG(IS_CHROMEOS)
+TEST_F(TtcSessionControllerImplTest,
+       SystemMicMutedAtStreamStartWithoutVideoConferenceTray) {
+  base::test::ScopedFeatureList video_conference_tray;
+  video_conference_tray.InitAndDisableFeature(
+      ash::features::kFeatureManagementVideoConference);
+  SessionControllerImpl controller(*service_);
+  testing::NiceMock<MockSessionControllerObserver> observer;
+  controller.AddObserver(&observer);
+
+  EXPECT_CALL(observer, OnWarning).Times(0);
+  controller.OnSystemMicMuteChanged(true, /*at_stream_start=*/true);
+  testing::Mock::VerifyAndClearExpectations(&observer);
+
+  EXPECT_CALL(observer, OnWarning(WarningCode::kSystemMicrophoneMuted));
+  controller.OnSystemMicMuteChanged(true, /*at_stream_start=*/false);
+
+  controller.RemoveObserver(&observer);
+}
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 class MockCriticalActionService
     : public critical_actions::CriticalActionService {
