@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/authentication/account_menu/coordinator/account_menu_coordinator.h"
 
+#import "base/check.h"
 #import "base/memory/raw_ptr.h"
 #import "components/sync/test/mock_sync_service.h"
 #import "components/test/ios/test_utils.h"
@@ -112,45 +113,7 @@ class AccountMenuCoordinatorTest : public PlatformTest {
     SigninWithPrimaryIdentity();
     AddSecondaryIdentity();
 
-    AccountMenuViewController* real_view_controller =
-        [[AccountMenuViewController alloc] initWithHideEllipsisMenu:NO];
-    view_controller_ = OCMPartialMock(real_view_controller);
-    OCMStub(OCMClassMethod([(id)view_controller_ alloc]))
-        .andReturn(real_view_controller);
-    OCMStub([view_controller_ initWithHideEllipsisMenu:NO])
-        .andReturn(real_view_controller);
-    UIView* view = [[UIView alloc] init];
-    OCMStub([view_controller_ view]).andReturn(view);
-
-    id mediator_class_mock = OCMStrictClassMock([AccountMenuMediator class]);
-    mediator_ = mediator_class_mock;
-    OCMExpect([mediator_class_mock alloc]).andReturn(mediator_);
-    OCMExpect(
-        [[mediator_class_mock ignoringNonObjectArgs]
-                       initWithSyncService:nullptr
-                     accountManagerService:nullptr
-                               authService:nullptr
-                           identityManager:nullptr
-                                     prefs:nullptr
-            subscriptionEligibilityService:nullptr
-                               accessPoint:AccountMenuAccessPoint::kNewTabPage
-                                       URL:GURL()
-                      prepareChangeProfile:[OCMArg any]
-                            avatarProvider:nullptr])
-        .andReturn(mediator_);
-    OCMExpect([mediator_ setDelegate:AssignValueToVariable(delegate_)]);
-    OCMExpect([mediator_
-        setSyncErrorSettingsCommandHandler:AssignValueToVariable(
-                                               sync_error_handler_)]);
-    OCMExpect([mediator_ setConsumer:real_view_controller]);
-
-    coordinator_ = [[AccountMenuCoordinator alloc]
-        initWithBaseViewController:nil
-                           browser:browser
-                        anchorView:nil
-                       accessPoint:AccountMenuAccessPoint::kNewTabPage
-                               URL:GURL()];
-    [coordinator_ start];
+    StartCoordinator(AccountMenuAccessPoint::kNewTabPage, GURL());
   }
 
   void TearDown() override {
@@ -161,7 +124,9 @@ class AccountMenuCoordinatorTest : public PlatformTest {
       coordinator_ = nil;
       delegate_ = nil;
       sync_error_handler_ = nil;
+      [(id)view_controller_ stopMocking];
       view_controller_ = nil;
+      [(id)mediator_ stopMocking];
       mediator_ = nil;
       scene_state_ = nil;
     }
@@ -192,6 +157,76 @@ class AccountMenuCoordinatorTest : public PlatformTest {
     Stop();
   }
 
+  // Starts `coordinator_` with `access_point` and `url`, mocking the view
+  // controller and mediator beforehand and capturing `delegate_` and
+  // `sync_error_handler_`.
+  void StartCoordinator(AccountMenuAccessPoint access_point, const GURL& url) {
+    CHECK(!coordinator_);
+    CHECK(!view_controller_);
+    CHECK(!mediator_);
+    Browser* browser = scene_state_.browserProviderInterface.currentBrowser;
+    BOOL hide_ellipsis_menu = access_point == AccountMenuAccessPoint::kWeb;
+    AccountMenuViewController* real_view_controller =
+        [[AccountMenuViewController alloc]
+            initWithHideEllipsisMenu:hide_ellipsis_menu];
+    view_controller_ = OCMPartialMock(real_view_controller);
+    OCMStub(OCMClassMethod([(id)view_controller_ alloc]))
+        .andReturn(real_view_controller);
+    OCMStub([view_controller_ initWithHideEllipsisMenu:hide_ellipsis_menu])
+        .andReturn(real_view_controller);
+    UIView* view = [[UIView alloc] init];
+    OCMStub([view_controller_ view]).andReturn(view);
+
+    id mediator_class_mock = OCMStrictClassMock([AccountMenuMediator class]);
+    mediator_ = mediator_class_mock;
+    OCMExpect([mediator_class_mock alloc]).andReturn(mediator_);
+    __block AccountMenuAccessPoint received_access_point = {};
+    OCMExpect([[mediator_class_mock ignoringNonObjectArgs]
+                             initWithSyncService:nullptr
+                           accountManagerService:nullptr
+                                     authService:nullptr
+                                 identityManager:nullptr
+                                           prefs:nullptr
+                  subscriptionEligibilityService:nullptr
+                                     accessPoint:access_point
+                                             URL:url
+                            prepareChangeProfile:[OCMArg any]
+                                  avatarProvider:nullptr])
+        .andAssignStructParameterToVariable(received_access_point, 6)
+        .andCompareObjectAtIndex(url, 7)
+        .andReturn(mediator_);
+    OCMExpect([mediator_ setDelegate:AssignValueToVariable(delegate_)]);
+    OCMExpect([mediator_
+        setSyncErrorSettingsCommandHandler:AssignValueToVariable(
+                                               sync_error_handler_)]);
+    OCMExpect([mediator_ setConsumer:real_view_controller]);
+
+    coordinator_ =
+        [[AccountMenuCoordinator alloc] initWithBaseViewController:nil
+                                                           browser:browser
+                                                        anchorView:nil
+                                                       accessPoint:access_point
+                                                               URL:url];
+    [coordinator_ start];
+    EXPECT_EQ(received_access_point, access_point);
+  }
+
+  // Stops the coordinator.
+  void Stop() {
+    OCMExpect([mediator_ disconnect]);
+    OCMExpect(mediator_.delegate = nil);
+    [coordinator_ stop];
+    coordinator_ = nil;
+    delegate_ = nil;
+    sync_error_handler_ = nil;
+    EXPECT_OCMOCK_VERIFY((id)mediator_);
+    EXPECT_OCMOCK_VERIFY((id)view_controller_);
+    [(id)view_controller_ stopMocking];
+    view_controller_ = nil;
+    [(id)mediator_ stopMocking];
+    mediator_ = nil;
+  }
+
   AccountMenuCoordinator* coordinator_;
   // In practice, `delegate_ == coordinator_`.
   id<AccountMenuMediatorDelegate> delegate_;
@@ -215,16 +250,6 @@ class AccountMenuCoordinatorTest : public PlatformTest {
   }
 
  private:
-  // Stops the coordinator.
-  void Stop() {
-    OCMExpect([mediator_ disconnect]);
-    OCMExpect(mediator_.delegate = nil);
-    [coordinator_ stop];
-    coordinator_ = nil;
-    delegate_ = nil;
-    sync_error_handler_ = nil;
-  }
-
   // Signs in kPrimaryIdentity as primary identity.
   void SigninWithPrimaryIdentity() {
     fake_system_identity_manager_->AddIdentity(kPrimaryIdentity);

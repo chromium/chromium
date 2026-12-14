@@ -378,7 +378,7 @@ typedef NS_ENUM(NSUInteger, AccountMenuReauthAction) {
   _addAccountSigninCoordinator.signinCompletion =
       ^(SigninCoordinator* coordinator,
         SigninCoordinatorResultOrIdentity result) {
-        [weakSelf signinCoordinatorCompletionWithCoordinator:coordinator];
+        [weakSelf addAccountCompletionWithCoordinator:coordinator];
       };
   [_addAccountSigninCoordinator start];
 }
@@ -588,8 +588,7 @@ typedef NS_ENUM(NSUInteger, AccountMenuReauthAction) {
 }
 
 // Clean up the add account coordinator.
-- (void)signinCoordinatorCompletionWithCoordinator:
-    (SigninCoordinator*)coordinator {
+- (void)addAccountCompletionWithCoordinator:(SigninCoordinator*)coordinator {
   CHECK_EQ(_addAccountSigninCoordinator, coordinator);
   [self.mediator accountMenuIsUsable];
   [self stopAddAccountCoordinator];
