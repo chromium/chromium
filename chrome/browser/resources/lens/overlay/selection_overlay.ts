@@ -4,7 +4,6 @@
 
 import './object_layer.js';
 import './simplified_text_layer.js';
-import './text_layer.js';
 import './region_selection.js';
 import './post_selection_renderer.js';
 import './overlay_border_glow.js';

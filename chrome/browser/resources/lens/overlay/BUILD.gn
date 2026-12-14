@@ -49,7 +49,6 @@ build_webui("build_overlay") {
     "post_selection_renderer.ts",
     "selection_overlay.ts",
     "side_panel/side_panel_app.ts",
-    "text_layer.ts",
   ]
 
   ts_files = [
@@ -60,7 +59,6 @@ build_webui("build_overlay") {
     "cursor_tooltip.ts",
     "find_words_in_region.ts",
     "help_bubble_mixin.ts",
-    "hit.ts",
     "i18n_mixin.ts",
     "initial_gradient.html.ts",
     "initial_gradient.ts",
