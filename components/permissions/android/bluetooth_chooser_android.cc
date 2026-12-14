@@ -7,11 +7,13 @@
 #include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
+#include "base/memory/weak_ptr.h"
 #include "base/strings/utf_string_conversions.h"
 #include "components/permissions/android/bluetooth_chooser_android_delegate.h"
 #include "components/permissions/constants.h"
 #include "components/permissions/permission_util.h"
 #include "components/url_formatter/elide_url.h"
+#include "content/public/browser/bluetooth_chooser.h"
 #include "content/public/browser/render_frame_host.h"
 #include "device/base/public/cpp/string_util.h"
 #include "ui/android/window_android.h"
@@ -160,19 +162,15 @@ void BluetoothChooserAndroid::RestartSearch(JNIEnv*) {
 }
 
 void BluetoothChooserAndroid::ShowBluetoothOverviewLink() {
-  OpenURL(kChooserBluetoothOverviewURL);
-  event_handler_.Run(content::BluetoothChooserEvent::SHOW_OVERVIEW_HELP, "");
+  OpenHelpLink(content::BluetoothChooserEvent::SHOW_OVERVIEW_HELP);
 }
 
 void BluetoothChooserAndroid::ShowBluetoothAdapterOffLink() {
-  OpenURL(kChooserBluetoothOverviewURL);
-  event_handler_.Run(content::BluetoothChooserEvent::SHOW_ADAPTER_OFF_HELP, "");
+  OpenHelpLink(content::BluetoothChooserEvent::SHOW_ADAPTER_OFF_HELP);
 }
 
 void BluetoothChooserAndroid::ShowNeedLocationPermissionLink() {
-  OpenURL(kChooserBluetoothOverviewURL);
-  event_handler_.Run(content::BluetoothChooserEvent::SHOW_NEED_LOCATION_HELP,
-                     "");
+  OpenHelpLink(content::BluetoothChooserEvent::SHOW_NEED_LOCATION_HELP);
 }
 
 // static
@@ -188,12 +186,22 @@ BluetoothChooserAndroid::CreateForTesting(
                                   std::move(create_java_dialog_callback)));
 }
 
-void BluetoothChooserAndroid::OpenURL(const char* url) {
+void BluetoothChooserAndroid::OpenHelpLink(
+    content::BluetoothChooserEvent event) {
+  base::WeakPtr<BluetoothChooserAndroid> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
   web_contents_->OpenURL(
       content::OpenURLParams::CreateBrowserInitiated(
-          GURL(url), ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+          GURL(kChooserBluetoothOverviewURL),
+          ui::mojom::WindowOpenDisposition::kNewForegroundTab,
           ui::PAGE_TRANSITION_AUTO_TOPLEVEL),
       /*navigation_handle_callback=*/{});
+  // `OpenURL()` may synchronously navigate or close `web_contents_`,
+  // destroying `this`.
+  if (!weak_this) {
+    return;
+  }
+  event_handler_.Run(event, "");
 }
 
 }  // namespace permissions

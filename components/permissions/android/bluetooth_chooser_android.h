@@ -12,6 +12,7 @@
 #include "base/android/scoped_java_ref.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "components/permissions/android/jni_headers/BluetoothChooserDialog_shared_jni.h"
 #include "content/public/browser/bluetooth_chooser.h"
 #include "content/public/browser/web_contents.h"
@@ -23,7 +24,7 @@ class BluetoothChooserAndroidDelegate;
 
 // Represents a way to ask the user to select a Bluetooth device from a list of
 // options.
-class BluetoothChooserAndroid : public content::BluetoothChooser {
+class BluetoothChooserAndroid final : public content::BluetoothChooser {
  public:
   // The callback type for creating the java dialog object.
   using CreateJavaDialogCallback =
@@ -79,13 +80,15 @@ class BluetoothChooserAndroid : public content::BluetoothChooser {
       std::unique_ptr<BluetoothChooserAndroidDelegate> delegate,
       CreateJavaDialogCallback create_java_dialog_callback);
 
-  void OpenURL(const char* url);
+  void OpenHelpLink(content::BluetoothChooserEvent event);
 
   base::android::ScopedJavaGlobalRef<jobject> java_dialog_;
 
   raw_ptr<content::WebContents> web_contents_;
   BluetoothChooser::EventHandler event_handler_;
   std::unique_ptr<BluetoothChooserAndroidDelegate> delegate_;
+
+  base::WeakPtrFactory<BluetoothChooserAndroid> weak_ptr_factory_{this};
 };
 
 }  // namespace permissions
