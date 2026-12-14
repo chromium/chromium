@@ -485,7 +485,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling crabbyavif
   # and whatever else without interference from each other.
-  'crabbyavif_revision': '438d355fd85aaae79ac905a52dbd95ae295a55a6',
+  'crabbyavif_revision': 'f26e16d10e3ce57064dac67ea0bc9b11db70bcd5',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling openh264rs
   # and whatever else without interference from each other.
