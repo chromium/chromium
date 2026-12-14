@@ -485,7 +485,7 @@ _CONFIG = [
         # reimplementing it, matching the browser-side PreloadingDecider.
         'paths': [
             'third_party/blink/renderer/core/speculation_rules/'
-            'document_speculation_rules.cc',
+            'speculation_candidate_enactor.cc',
         ],
         'allowed': ['net::HttpNoVarySearchData'],
     },

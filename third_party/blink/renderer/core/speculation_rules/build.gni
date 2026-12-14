@@ -11,6 +11,8 @@ blink_core_sources_speculation_rules = [
   "document_speculation_rules.h",
   "speculation_candidate.cc",
   "speculation_candidate.h",
+  "speculation_candidate_enactor.cc",
+  "speculation_candidate_enactor.h",
   "speculation_rule.cc",
   "speculation_rule.h",
   "speculation_rule_set.cc",
