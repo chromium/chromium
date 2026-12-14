@@ -6,6 +6,7 @@
 
 #include <utility>
 
+#include "base/command_line.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "build/build_config.h"
@@ -65,6 +66,7 @@
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
+#include "content/public/common/content_switches.h"
 #include "content/public/common/url_constants.h"
 #include "extensions/buildflags/buildflags.h"
 #include "mojo/public/cpp/bindings/binder_map.h"
@@ -487,6 +489,13 @@ void BindScreen2xMainContentExtractor(
 void BindTextDetection(
     content::RenderFrameHost* frame_host,
     mojo::PendingReceiver<shape_detection::mojom::TextDetection> receiver) {
+  // `TextDetector` is an experimental web platform feature. Drop the receiver
+  // when it is disabled instead of trusting the renderer-side check.
+  if (!base::FeatureList::IsEnabled(blink::features::kTextDetector) &&
+      !base::CommandLine::ForCurrentProcess()->HasSwitch(
+          switches::kEnableExperimentalWebPlatformFeatures)) {
+    return;
+  }
   text_detection::TextDetectionImpl::Create(frame_host, std::move(receiver));
 }
 #endif  // BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)

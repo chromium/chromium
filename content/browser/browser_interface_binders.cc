@@ -312,6 +312,13 @@ void BindFaceDetectionProvider(
 
 void BindTextDetection(
     mojo::PendingReceiver<shape_detection::mojom::TextDetection> receiver) {
+  // `TextDetector` is an experimental web platform feature. Drop the receiver
+  // when it is disabled instead of trusting the renderer-side check.
+  if (!base::FeatureList::IsEnabled(blink::features::kTextDetector) &&
+      !base::CommandLine::ForCurrentProcess()->HasSwitch(
+          switches::kEnableExperimentalWebPlatformFeatures)) {
+    return;
+  }
   GetShapeDetectionService()->BindTextDetection(std::move(receiver));
 }
 
