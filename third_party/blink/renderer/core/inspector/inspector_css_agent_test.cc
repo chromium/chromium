@@ -47,6 +47,7 @@
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
 #include "third_party/blink/renderer/core/html/forms/html_input_element.h"
+#include "third_party/blink/renderer/core/html/html_style_element.h"
 #include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/inspector/devtools_agent.h"
 #include "third_party/blink/renderer/core/inspector/devtools_session.h"
@@ -72,6 +73,7 @@
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/wtf/cross_thread_functional.h"
 #include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
+#include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
 #include "third_party/inspector_protocol/crdtp/json.h"
@@ -393,6 +395,10 @@ class InspectorCSSAgentTest : public PageTestBase {
 
   void TearDown() override {
     channel_.SetCSSAgent(nullptr);
+    if (dom_agent_) {
+      dom_agent_->Dispose();
+      dom_agent_ = nullptr;
+    }
     if (audits_agent_) {
       audits_agent_->Dispose();
       audits_agent_ = nullptr;
@@ -543,12 +549,48 @@ class InspectorCSSAgentTest : public PageTestBase {
     return agent->invalidated_documents_.Contains(document);
   }
 
+  // Enables the DOM agent of an attached CSS agent, pushes the document to the
+  // frontend, marks the CSS agent as enabled and returns the id of `node`.
+  int EnableAndBindNode(InspectorCSSAgent* agent, Node* node) {
+    CHECK(!dom_agent_);
+    dom_agent_ = agent->dom_agent_;
+    dom_agent_->Init(GetDocument().GetFrame()->GetProbeSink(), &dispatcher_,
+                     &session_state_, V8SessionHolder());
+    dom_agent_->enable(std::nullopt);
+    std::unique_ptr<protocol::DOM::Node> root;
+    CHECK(
+        dom_agent_->getDocument(/*depth=*/-1, /*traverse_frames=*/false, &root)
+            .IsSuccess());
+    agent->enable_completed_ = true;
+    return dom_agent_->BoundNodeId(node);
+  }
+
+  static InspectorStyleSheet* BoundInspectorStyleSheet(InspectorCSSAgent* agent,
+                                                       CSSStyleSheet* sheet) {
+    auto it = agent->css_style_sheet_to_inspector_style_sheet_.find(sheet);
+    return it != agent->css_style_sheet_to_inspector_style_sheet_.end()
+               ? it->value.Get()
+               : nullptr;
+  }
+
+  static wtf_size_t BoundStyleSheetCount(const InspectorCSSAgent* agent) {
+    return agent->css_style_sheet_to_inspector_style_sheet_.size();
+  }
+
+  static bool HasPendingNotifications(const InspectorCSSAgent* agent) {
+    return !agent->invalidated_documents_.empty();
+  }
+
   auto CustomPropertiesForNode(InspectorCSSAgent* agent, Element* element) {
     return agent->CustomPropertiesForNode(element);
   }
   AtRules FontAtRulesForNodes(InspectorCSSAgent* agent,
                               HeapVector<Member<Element>>& elements) {
     return agent->FontAtRulesForNodes(elements);
+  }
+  static AtRules CounterAtRulesForElement(InspectorCSSAgent* agent,
+                                          Element* element) {
+    return agent->CounterAtRulesForElement(element);
   }
 
  private:
@@ -558,6 +600,7 @@ class InspectorCSSAgentTest : public PageTestBase {
       mojom::blink::DevToolsSessionState::New()};
   Persistent<InspectorCSSAgent> attached_agent_;
   Persistent<InspectorAuditsAgent> audits_agent_;
+  Persistent<InspectorDOMAgent> dom_agent_;
 };
 
 TEST_F(InspectorCSSAgentTest, NoFunctions) {
@@ -2509,6 +2552,112 @@ TEST_F(InspectorCSSAgentTest,
   ASSERT_EQ(2u, notifications.size());
   EXPECT_TRUE(notifications[0].contains("CSS.styleSheetAdded"));
   EXPECT_TRUE(notifications[1].contains("CSS.mediaQueryResultChanged"));
+}
+
+// Regression test for https://crbug.com/595854434.
+TEST_F(InspectorCSSAgentTest,
+       CounterAtRulesForElementReentrancyDuringBindStyleSheet) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      @property invalid {}
+      @counter-style first { system: cyclic; symbols: A; fallback: second; }
+      @counter-style second { system: cyclic; symbols: B; }
+      #item { display: list-item; list-style-type: first; }
+    </style>
+    <div id=item></div>
+  )HTML");
+  InspectorCSSAgent* agent = SetUpBindStyleSheetReentrancy();
+
+  AtRules rules = CounterAtRulesForElement(agent, GetElementById("item"));
+
+  ExpectFlushedAndShrunk(agent);
+  ASSERT_TRUE(rules);
+  EXPECT_EQ(2u, rules->size());
+}
+
+// Regression test for https://crbug.com/595854434.
+TEST_F(InspectorCSSAgentTest, GetMatchedStylesForNodeReentrancyDuringSyncText) {
+  StringBuilder html;
+  html.Append(
+      "<style id=sync>@property invalid {} #target { color: red; }</style>");
+  for (int i = 0; i < 16; ++i) {
+    html.Append("<style class=extra>#target { width: 10px; }</style>");
+  }
+  html.Append("<div id=target></div>");
+  SetBodyInnerHTML(html.ToString());
+  InspectorCSSAgent* agent = CreateAttachedInspectorCSSAgent();
+  Element* target = GetElementById("target");
+  int node_id = EnableAndBindNode(agent, target);
+  ASSERT_NE(0, node_id);
+  ASSERT_EQ(17u, BoundStyleSheetCount(agent));
+
+  // Mark the first sheet for sync so that its text is re-parsed (reporting an
+  // issue) during getMatchedStylesForNode().
+  auto* sync_style = To<HTMLStyleElement>(GetElementById("sync"));
+  InspectorStyleSheet* sync_sheet =
+      BoundInspectorStyleSheet(agent, sync_style->sheet());
+  ASSERT_TRUE(sync_sheet);
+  sync_sheet->MarkForSync();
+
+  // Remove the other sheets. The agent only records the change; the sheets
+  // stay bound until the next protocol flush.
+  HeapVector<Member<CSSStyleSheet>> removed_sheets;
+  const AtomicString extra_selector(".extra");
+  while (Element* style = GetDocument().QuerySelector(extra_selector)) {
+    removed_sheets.push_back(To<HTMLStyleElement>(style)->sheet());
+    style->remove();
+  }
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_TRUE(HasPendingNotifications(agent));
+  ASSERT_EQ(17u, BoundStyleSheetCount(agent));
+
+  std::unique_ptr<protocol::CSS::CSSStyle> unused_inline_style;
+  std::unique_ptr<protocol::CSS::CSSStyle> unused_attributes_style;
+  std::unique_ptr<protocol::Array<protocol::CSS::RuleMatch>> matched_css_rules;
+  std::unique_ptr<protocol::Array<protocol::CSS::PseudoElementMatches>>
+      unused_pseudo_id_matches;
+  std::unique_ptr<protocol::Array<protocol::CSS::InheritedStyleEntry>>
+      unused_inherited_entries;
+  std::unique_ptr<protocol::Array<protocol::CSS::InheritedPseudoElementMatches>>
+      unused_inherited_pseudo_id_matches;
+  std::unique_ptr<protocol::Array<protocol::CSS::CSSKeyframesRule>>
+      unused_css_keyframes_rules;
+  std::unique_ptr<protocol::Array<protocol::CSS::CSSPositionTryRule>>
+      unused_css_position_try_rules;
+  std::optional<int> unused_active_position_fallback_index;
+  std::unique_ptr<protocol::Array<protocol::CSS::CSSPropertyRule>>
+      unused_css_property_rules;
+  std::unique_ptr<protocol::Array<protocol::CSS::CSSPropertyRegistration>>
+      unused_css_property_registrations;
+  std::unique_ptr<protocol::Array<protocol::CSS::CSSAtRule>>
+      unused_css_at_rules;
+  std::optional<int> unused_parent_layout_node_id;
+  std::unique_ptr<protocol::Array<protocol::CSS::CSSFunctionRule>>
+      unused_css_function_rules;
+  protocol::Response response = agent->getMatchedStylesForNode(
+      node_id, &unused_inline_style, &unused_attributes_style,
+      &matched_css_rules, &unused_pseudo_id_matches, &unused_inherited_entries,
+      &unused_inherited_pseudo_id_matches, &unused_css_keyframes_rules,
+      &unused_css_position_try_rules, &unused_active_position_fallback_index,
+      &unused_css_property_rules, &unused_css_property_registrations,
+      &unused_css_at_rules, &unused_parent_layout_node_id,
+      &unused_css_function_rules);
+
+  ASSERT_TRUE(response.IsSuccess());
+  EXPECT_FALSE(HasPendingNotifications(agent));
+  for (CSSStyleSheet* sheet : removed_sheets) {
+    EXPECT_FALSE(BoundInspectorStyleSheet(agent, sheet));
+  }
+  EXPECT_EQ(sync_sheet, BoundInspectorStyleSheet(agent, sync_style->sheet()));
+  ASSERT_TRUE(matched_css_rules);
+  Vector<String> selectors;
+  for (const auto& match : *matched_css_rules) {
+    if (match->getRule()->getOrigin() ==
+        protocol::CSS::StyleSheetOriginEnum::Regular) {
+      selectors.push_back(match->getRule()->getSelectorList()->getText());
+    }
+  }
+  EXPECT_EQ(Vector<String>({"#target"}), selectors);
 }
 
 }  // namespace blink
