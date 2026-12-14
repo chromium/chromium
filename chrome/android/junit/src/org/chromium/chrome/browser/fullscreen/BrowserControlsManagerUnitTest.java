@@ -2807,6 +2807,114 @@ public class BrowserControlsManagerUnitTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_positionChangeWithoutAnimationSnapsControlsAndRenderer() {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+
+        // Moving the toolbar to the bottom without an animation puts the controls in place right
+        // away, and the renderer with them.
+        mBrowserControlsManager.setControlsPosition(
+                ControlsPosition.BOTTOM, 0, 0, 0, TOOLBAR_HEIGHT, 0, 0);
+
+        assertNull(mBrowserControlsManager.getControlsAnimatorForTesting());
+        assertEquals(0, mBrowserControlsManager.getBottomControlOffset());
+        verify(mConstraintsHelperJni)
+                .startBrowserControlsAnimation(
+                        eq(mWebContents),
+                        eq(/* targetTopControlsVisibleHeight= */ 0.f),
+                        eq((float) TOOLBAR_HEIGHT),
+                        eq(/* durationMs= */ 0L),
+                        eq(/* curveX1= */ 0.f),
+                        eq(/* curveY1= */ 0.f),
+                        eq(/* curveX2= */ 1.f),
+                        eq(/* curveY2= */ 1.f));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_animatedPositionChangeAnimatesControlsAndRenderer() {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        mBrowserControlsManager.setAnimateBrowserControlsHeightChanges(true);
+
+        // The bottom controls start at their old visible height, none, and animate into place
+        // with the renderer.
+        mBrowserControlsManager.setControlsPosition(
+                ControlsPosition.BOTTOM, 0, 0, 0, TOOLBAR_HEIGHT, 0, 0);
+
+        ValueAnimator animator = mBrowserControlsManager.getControlsAnimatorForTesting();
+        assertNotNull(animator);
+        assertEquals(TOOLBAR_HEIGHT, mBrowserControlsManager.getBottomControlOffset());
+        verify(mConstraintsHelperJni)
+                .startBrowserControlsAnimation(
+                        eq(mWebContents),
+                        eq(/* targetTopControlsVisibleHeight= */ 0.f),
+                        eq((float) TOOLBAR_HEIGHT),
+                        eq(animator.getDuration()),
+                        eq(/* curveX1= */ 0.f),
+                        eq(/* curveY1= */ 0.f),
+                        eq(/* curveX2= */ 1.f),
+                        eq(/* curveY2= */ 1.f));
+
+        animator.end();
+        assertEquals(0, mBrowserControlsManager.getBottomControlOffset());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_animatedPositionChangeEndsHeightAnimationsWhenItEnds() {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        mBrowserControlsManager.setTopControlsHeight(TOOLBAR_HEIGHT, 0);
+        mBrowserControlsManager.setAnimateBrowserControlsHeightChanges(true);
+
+        // Moving the fully shown toolbar to the bottom starts the top controls at their initial
+        // offset, which mustn't be taken for the last frame of the height change animations.
+        mBrowserControlsManager.setControlsPosition(
+                ControlsPosition.BOTTOM, 0, 0, 0, TOOLBAR_HEIGHT, 0, 0);
+
+        ValueAnimator animator = mBrowserControlsManager.getControlsAnimatorForTesting();
+        assertNotNull(animator);
+        assertTrue(mBrowserControlsManager.hasTopControlsHeightAnimationForTesting());
+        assertTrue(mBrowserControlsManager.hasBottomControlsHeightAnimation());
+        verify(mBrowserControlsStateProviderObserver, never())
+                .onBottomControlsHeightAnimationEnded();
+
+        // The height change animations end with the animation that moves the controls into place.
+        animator.end();
+        assertFalse(mBrowserControlsManager.hasTopControlsHeightAnimationForTesting());
+        assertFalse(mBrowserControlsManager.hasBottomControlsHeightAnimation());
+        verify(mBrowserControlsStateProviderObserver).onBottomControlsHeightAnimationEnded();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_cancelledPositionChangeEndsHeightAnimations() {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        mBrowserControlsManager.setTopControlsHeight(TOOLBAR_HEIGHT, 0);
+        mBrowserControlsManager.setAnimateBrowserControlsHeightChanges(true);
+        mBrowserControlsManager.setControlsPosition(
+                ControlsPosition.BOTTOM, 0, 0, 0, TOOLBAR_HEIGHT, 0, 0);
+        ValueAnimator firstAnimator = mBrowserControlsManager.getControlsAnimatorForTesting();
+        assertNotNull(firstAnimator);
+
+        // Moving the toolbar back cancels the first animation, which ends its height change
+        // animations, before starting new ones. The top controls start hidden.
+        mBrowserControlsManager.setControlsPosition(
+                ControlsPosition.TOP, TOOLBAR_HEIGHT, 0, -TOOLBAR_HEIGHT, 0, 0, 0);
+        verify(mBrowserControlsStateProviderObserver).onBottomControlsHeightAnimationEnded();
+        assertTrue(mBrowserControlsManager.hasTopControlsHeightAnimationForTesting());
+        assertTrue(mBrowserControlsManager.hasBottomControlsHeightAnimation());
+
+        ValueAnimator secondAnimator = mBrowserControlsManager.getControlsAnimatorForTesting();
+        assertNotNull(secondAnimator);
+        assertNotEquals(firstAnimator, secondAnimator);
+        secondAnimator.end();
+        assertFalse(mBrowserControlsManager.hasTopControlsHeightAnimationForTesting());
+        assertFalse(mBrowserControlsManager.hasBottomControlsHeightAnimation());
+        verify(mBrowserControlsStateProviderObserver, times(2))
+                .onBottomControlsHeightAnimationEnded();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
     public void testControlsInBrowser_doesNotRecordOffsetsForDestroyedTab() {
         // A destroyed tab's UserDataHost is destroyed too, so its offsets can't be recorded.
         when(mTab.isDestroyed()).thenReturn(true);
