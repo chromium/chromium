@@ -33,6 +33,7 @@
 #import "components/autofill/ios/browser/autofill_java_script_feature.h"
 #import "components/autofill/ios/browser/autofill_util.h"
 #import "components/autofill/ios/common/autofill_optimization_features.h"
+#import "components/autofill/ios/common/constants.h"
 #import "components/autofill/ios/common/features.h"
 #import "components/autofill/ios/common/field_data_manager_factory_ios.h"
 #import "components/autofill/ios/common/javascript_feature_util.h"
@@ -970,6 +971,109 @@ TEST_F(FormActivityTabHelperFrameDestroyedTest, FormRemoval) {
 
   EXPECT_FALSE(frames_manager_->GetFrameWithId(frame_id_));
   EXPECT_FALSE(test_observer_->form_removal_info());
+}
+
+using FormActivityTabHelperSubmissionCountTest = PlatformTest;
+
+// Tests that malformed `form.submit.count` messages record `kCantParse` and do
+// not crash or hang, while valid messages record the expected histograms.
+TEST_F(FormActivityTabHelperSubmissionCountTest, Validation) {
+  web::FakeWebState web_state;
+  FormActivityTabHelper* tab_helper =
+      FormActivityTabHelper::GetOrCreateForWebState(&web_state);
+  auto send_message = [&](base::DictValue body) {
+    web::ScriptMessage message(std::make_unique<base::Value>(std::move(body)),
+                               /*is_user_interacting=*/true,
+                               /*is_main_frame=*/true,
+                               /*request_url=*/std::nullopt, url::Origin());
+    tab_helper->OnFormMessageReceived(&web_state, message);
+  };
+
+  base::HistogramTester histogram_tester;
+
+  // Missing all fields.
+  send_message(base::DictValue().Set("command", "form.submit.count"));
+  // Invalid source.
+  send_message(base::DictValue()
+                   .Set("command", "form.submit.count")
+                   .Set("source", 99)
+                   .Set("htmlEvent", 1)
+                   .Set("programmatic", 0));
+  // Fractional source.
+  send_message(base::DictValue()
+                   .Set("command", "form.submit.count")
+                   .Set("source", 0.5)
+                   .Set("htmlEvent", 1)
+                   .Set("programmatic", 0));
+  // Out-of-int-range source.
+  send_message(base::DictValue()
+                   .Set("command", "form.submit.count")
+                   .Set("source", 1.0e20)
+                   .Set("htmlEvent", 1)
+                   .Set("programmatic", 0));
+  // Missing htmlEvent.
+  send_message(base::DictValue()
+                   .Set("command", "form.submit.count")
+                   .Set("source", 0)
+                   .Set("programmatic", 1));
+  // Missing programmatic.
+  send_message(base::DictValue()
+                   .Set("command", "form.submit.count")
+                   .Set("source", 0)
+                   .Set("htmlEvent", 1));
+  // Negative count.
+  send_message(base::DictValue()
+                   .Set("command", "form.submit.count")
+                   .Set("source", 0)
+                   .Set("htmlEvent", -1)
+                   .Set("programmatic", 0));
+  // Excessive count.
+  send_message(base::DictValue()
+                   .Set("command", "form.submit.count")
+                   .Set("source", 0)
+                   .Set("htmlEvent", 1.0e9)
+                   .Set("programmatic", 0));
+  // Fractional count.
+  send_message(base::DictValue()
+                   .Set("command", "form.submit.count")
+                   .Set("source", 0)
+                   .Set("htmlEvent", 1.5)
+                   .Set("programmatic", 0));
+
+  histogram_tester.ExpectBucketCount(
+      "Autofill.iOS.FormActivity.SubmissionDetectedBeforeProcessing.PerType."
+      "FromAll",
+      CountedSubmissionType::kCantParse, 9);
+  histogram_tester.ExpectTotalCount(
+      "Autofill.iOS.FormActivity.SubmissionDetectedBeforeProcessing.BatchSize",
+      0);
+
+  // Valid message.
+  send_message(base::DictValue()
+                   .Set("command", "form.submit.count")
+                   .Set("source", 0)
+                   .Set("htmlEvent", 2)
+                   .Set("programmatic", 1));
+
+  histogram_tester.ExpectBucketCount(
+      "Autofill.iOS.FormActivity.SubmissionDetectedBeforeProcessing.PerType."
+      "FromInstant",
+      CountedSubmissionType::kHtmlEvent, 2);
+  histogram_tester.ExpectBucketCount(
+      "Autofill.iOS.FormActivity.SubmissionDetectedBeforeProcessing.PerType."
+      "FromInstant",
+      CountedSubmissionType::kProgrammatic, 1);
+  histogram_tester.ExpectBucketCount(
+      "Autofill.iOS.FormActivity.SubmissionDetectedBeforeProcessing.PerType."
+      "FromAll",
+      CountedSubmissionType::kHtmlEvent, 2);
+  histogram_tester.ExpectBucketCount(
+      "Autofill.iOS.FormActivity.SubmissionDetectedBeforeProcessing.PerType."
+      "FromAll",
+      CountedSubmissionType::kProgrammatic, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Autofill.iOS.FormActivity.SubmissionDetectedBeforeProcessing.BatchSize",
+      3, 1);
 }
 
 // Tests that focus event from same-origin iframe correctly delivered to

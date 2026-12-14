@@ -6,6 +6,7 @@
 
 #import <Foundation/Foundation.h>
 
+#import <cmath>
 #import <optional>
 
 #import "base/debug/crash_logging.h"
@@ -17,7 +18,6 @@
 #import "base/metrics/histogram_functions.h"
 #import "base/metrics/histogram_macros.h"
 #import "base/not_fatal_until.h"
-#import "base/notreached.h"
 #import "base/strings/strcat.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversions.h"
@@ -162,22 +162,35 @@ void RecordFormSubmissionCountMetrics(const base::DictValue& message_body) {
     return;
   }
 
-  std::optional<double> html_event_count = message_body.FindDouble("htmlEvent");
-  std::optional<double> programmatic_count =
-      message_body.FindDouble("programmatic");
+  // Cap per-message counts to prevent unbounded loops or integer overflow from
+  // untrusted page-world JS.
+  constexpr int kMaxSubmissionCountPerBatch = 1000;
+  auto ParseCount = [](std::optional<double> raw) -> std::optional<int> {
+    if (!raw || !std::isfinite(*raw) || std::trunc(*raw) != *raw || *raw < 0 ||
+        *raw > kMaxSubmissionCountPerBatch) {
+      return std::nullopt;
+    }
+    return static_cast<int>(*raw);
+  };
+
+  std::optional<int> html_event_count =
+      ParseCount(message_body.FindDouble("htmlEvent"));
+  std::optional<int> programmatic_count =
+      ParseCount(message_body.FindDouble("programmatic"));
 
   auto SourceEnumFromNumber =
       [](std::optional<double> s) -> std::optional<FormSubmissionReportSource> {
     if (!s) {
       return std::nullopt;
     }
-    switch (static_cast<int>(*s)) {
-      case 0:
-        return FormSubmissionReportSource::kInstant;
-      case 1:
-        return FormSubmissionReportSource::kScheduledTask;
-      case 2:
-        return FormSubmissionReportSource::kUnloadPage;
+    if (*s == 0.0) {
+      return FormSubmissionReportSource::kInstant;
+    }
+    if (*s == 1.0) {
+      return FormSubmissionReportSource::kScheduledTask;
+    }
+    if (*s == 2.0) {
+      return FormSubmissionReportSource::kUnloadPage;
     }
     return std::nullopt;
   };
@@ -188,12 +201,7 @@ void RecordFormSubmissionCountMetrics(const base::DictValue& message_body) {
     base::UmaHistogramEnumeration(
         GetFormSubmissionDetectionMetricName("FromAll"),
         /*sample=*/CountedSubmissionType::kCantParse);
-  }
-
-  if (!source) {
-    SCOPED_CRASH_KEY_NUMBER("FormSubmissionReport", "invalid-source",
-                            static_cast<int>(*source));
-    NOTREACHED();
+    return;
   }
 
   // Record one histogram for each count and type as we want to see
@@ -213,14 +221,12 @@ void RecordFormSubmissionCountMetrics(const base::DictValue& message_body) {
           /*sample=*/type);
     }
   };
-  RecordForEachType(static_cast<int>(*html_event_count),
-                    CountedSubmissionType::kHtmlEvent);
-  RecordForEachType(static_cast<int>(*programmatic_count),
-                    CountedSubmissionType::kProgrammatic);
+  RecordForEachType(*html_event_count, CountedSubmissionType::kHtmlEvent);
+  RecordForEachType(*programmatic_count, CountedSubmissionType::kProgrammatic);
 
   base::UmaHistogramCounts100(
       "Autofill.iOS.FormActivity.SubmissionDetectedBeforeProcessing.BatchSize",
-      static_cast<int>(*html_event_count + *programmatic_count));
+      *html_event_count + *programmatic_count);
 }
 
 // Logs the outcome of form submissions to metrics.
