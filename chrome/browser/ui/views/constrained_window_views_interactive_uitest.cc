@@ -33,6 +33,7 @@
 #include "ui/base/accelerators/accelerator.h"
 #include "ui/base/mojom/ui_base_types.mojom-shared.h"
 #include "ui/base/test/ui_controls.h"
+#include "ui/display/screen.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/focus/focus_manager.h"
@@ -269,6 +270,44 @@ IN_PROC_BROWSER_TEST_F(ConstrainedWindowViewTest, MAYBE_TabMoveTest) {
   destroyed_waiter.Wait();
   EXPECT_EQ(nullptr, tracker.view());
 }
+
+#if !BUILDFLAG(IS_MAC)
+// Tests that a dialog forced to be a top-level widget extends beyond a small
+// browser window but stays within the display work area.
+IN_PROC_BROWSER_TEST_F(ConstrainedWindowViewTest,
+                       TopLevelDialogExtendsBeyondBrowser) {
+  views::Widget* browser_widget =
+      BrowserView::GetBrowserViewForBrowser(browser())->GetWidget();
+  browser_widget->SetSize(gfx::Size(600, 400));
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return browser_widget->GetWindowBoundsInScreen().height() == 400;
+  }));
+  const gfx::Rect work_area =
+      display::Screen::Get()
+          ->GetDisplayNearestView(browser_widget->GetNativeView())
+          .work_area();
+
+  // A dialog that can shrink below its preferred size, like ones with
+  // scrolling contents.
+  class ShrinkableTestDialog : public ConstrainedWindowTestDialog {
+   public:
+    gfx::Size GetMinimumSize() const override { return gfx::Size(100, 100); }
+  };
+  auto dialog = std::make_unique<ShrinkableTestDialog>();
+  dialog->set_force_top_level_for_child_modal(true);
+  dialog->SetPreferredSize(gfx::Size(300, work_area.height() + 100));
+  views::Widget* const widget = constrained_window::ShowWebModalDialogViews(
+      dialog.release(), browser()->GetTabStripModel()->GetActiveWebContents());
+  ASSERT_TRUE(widget->IsVisible());
+  EXPECT_TRUE(widget->is_top_level());
+  const gfx::Rect bounds = widget->GetWindowBoundsInScreen();
+  EXPECT_GT(bounds.height(), 400);
+  // In Chromium's screen coordinates; on Wayland, they're only accurate when
+  // the browser window really is at its assumed origin.
+  EXPECT_LE(bounds.bottom(), work_area.bottom());
+  widget->CloseNow();
+}
+#endif  // !BUILDFLAG(IS_MAC)
 
 // Tests that the dialog closes when the escape key is pressed.
 IN_PROC_BROWSER_TEST_F(ConstrainedWindowViewTest, ClosesOnEscape) {
