@@ -8,6 +8,7 @@
 
 #include <memory>
 #include <optional>
+#include <string_view>
 #include <utility>
 
 #include "base/check.h"
@@ -20,6 +21,7 @@
 #include "base/process/kill.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/timer/timer.h"
+#include "base/types/expected.h"
 #include "components/webapps/browser/features.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/navigation_controller.h"
@@ -258,6 +260,27 @@ bool WebContentsShuttingDown(content::WebContents* web_contents) {
          web_contents->GetBrowserContext()->ShutdownStarted();
 }
 
+WebAppUrlLoader::Result ResultForNavigationNotStarted(
+    content::NavigationNotStartedReason reason) {
+  using Reason = content::NavigationNotStartedReason;
+  switch (reason) {
+    case Reason::kContextShutdown:
+      return WebAppUrlLoader::Result::kFailedWebContentsDestroyed;
+    case Reason::kInvalidUrl:
+    case Reason::kOversizedUrl:
+    case Reason::kBlockedRendererDebugUrl:
+    case Reason::kDisallowedScheme:
+    case Reason::kAttachingInnerDelegate:
+    case Reason::kRendererDebugUrlHandled:
+    // `kDuplicateNavigationIgnored` intentionally maps to
+    // `kFailedUnknownReason` because `LoadURLWithParamsForResult()` does not
+    // expose the in-flight navigation's handle.
+    case Reason::kDuplicateNavigationIgnored:
+    case Reason::kCancelledDuringStart:
+      return WebAppUrlLoader::Result::kFailedUnknownReason;
+  }
+}
+
 bool IsOpaqueAboutBlank(content::RenderFrameHost* rfh) {
   return rfh && rfh->GetLastCommittedURL() == GURL(url::kAboutBlankURL) &&
          rfh->GetLastCommittedOrigin().opaque();
@@ -325,10 +348,13 @@ class LoaderTask : public content::WebContentsObserver {
     base::WeakPtr<LoaderTask> weak_this = weak_ptr_factory_.GetWeakPtr();
     CHECK(!in_load_url_with_params_);
     in_load_url_with_params_ = true;
-    base::WeakPtr<content::NavigationHandle> navigation_handle =
-        web_contents->GetController().LoadURLWithParams(std::move(load_params));
+    base::expected<base::WeakPtr<content::NavigationHandle>,
+                   content::NavigationNotStartedReason>
+        navigation_result =
+            web_contents->GetController().LoadURLWithParamsForResult(
+                load_params);
     // `PostResultTask()` transfers `callback_` (which owns `this`), so `this`
-    // can already be destroyed before `LoadURLWithParams()` returns if
+    // can already be destroyed before `LoadURLWithParamsForResult()` returns if
     // `PostTask()` rejects the task during sequence teardown or a nested
     // `RunLoop` runs it.
     if (!weak_this) {
@@ -340,8 +366,22 @@ class LoaderTask : public content::WebContentsObserver {
       return;
     }
 
-    if (navigation_handle && !navigation_id_.has_value()) {
-      navigation_id_ = navigation_handle->GetNavigationId();
+    if (WebContentsShuttingDown(web_contents)) {
+      PostResultTask(WebAppUrlLoader::Result::kFailedWebContentsDestroyed);
+      return;
+    }
+
+    if (!navigation_result.has_value()) {
+      if (HandleNavigationNotStarted(web_contents, navigation_result.error(),
+                                     std::move(weak_this))) {
+        return;
+      }
+    } else {
+      // `LoadURLWithParamsForResult()` guarantees a non-null handle on success.
+      CHECK(navigation_result.value());
+      if (!navigation_id_.has_value()) {
+        navigation_id_ = navigation_result.value()->GetNavigationId();
+      }
     }
 
     timer_.Start(FROM_HERE, WebAppUrlLoader::kSecondsToWaitForWebContentsLoad,
@@ -554,6 +594,34 @@ class LoaderTask : public content::WebContentsObserver {
   }
 
  private:
+  // Handles a pre-start rejection from `LoadURLWithParamsForResult()`.
+  // Returns true if `LoadUrl()` should return without starting `timer_`.
+  bool HandleNavigationNotStarted(content::WebContents* web_contents,
+                                  content::NavigationNotStartedReason reason,
+                                  base::WeakPtr<LoaderTask> weak_this) {
+    // Fail fast unless `kCancelledDuringStart` followed a synchronous commit,
+    // in which case keep waiting for `DidFinishLoad()`.
+    if (reason == content::NavigationNotStartedReason::kCancelledDuringStart &&
+        has_committed_navigation_) {
+      return false;
+    }
+
+    if (reason ==
+        content::NavigationNotStartedReason::kRendererDebugUrlHandled) {
+      // A `javascript:` URL mutates the active page without committing a new
+      // `content::Page`, and a non-`javascript:` debug URL leaves a pending
+      // `NavigationEntry` in place (`NavigateWithoutEntry()`).
+      WebAppUrlLoaderPreparedPage::ClearForPage(web_contents->GetPrimaryPage());
+      web_contents->GetController().DiscardNonCommittedEntries();
+      if (!weak_this || !callback_) {
+        return true;
+      }
+    }
+
+    PostResultTask(ResultForNavigationNotStarted(reason));
+    return true;
+  }
+
   void OnLoadUrlTimeout() {
     content::WebContents* contents = web_contents();
     LOG(ERROR) << "Error loading " << url_ << " page took too long to load.";

@@ -4,11 +4,14 @@
 
 #include "components/webapps/browser/web_contents/web_app_url_loader.h"
 
+#include <algorithm>
 #include <memory>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
+#include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/location.h"
 #include "base/memory/ptr_util.h"
@@ -41,6 +44,7 @@
 #include "net/base/net_errors.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/chrome_debug_urls.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 #include "url/url_constants.h"
@@ -52,6 +56,76 @@ using base::BucketsAre;
 using ::testing::Contains;
 using ::testing::IsEmpty;
 using ::testing::Not;
+
+// Forwards all tasks to the real main-thread runner while recording delays
+// posted synchronously while recording is active, avoiding both unrelated
+// `BrowserTaskEnvironment` queue noise and `TestMockTimeTaskRunner` teardown
+// ordering issues. Relies on `SequencedTaskRunner::PostCancelableDelayedTask`
+// defaulting to `PostDelayedTask()` so `base::OneShotTimer` delays are
+// captured.
+class DelayRecordingTaskRunner : public base::SingleThreadTaskRunner {
+ public:
+  explicit DelayRecordingTaskRunner(
+      scoped_refptr<base::SingleThreadTaskRunner> delegate,
+      bool propagate_override = false)
+      : delegate_(std::move(delegate)),
+        propagate_override_(propagate_override) {}
+
+  // base::SingleThreadTaskRunner:
+  bool PostDelayedTask(const base::Location& from_here,
+                       base::OnceClosure task,
+                       base::TimeDelta delay) override {
+    return delegate_->PostDelayedTask(
+        from_here, RecordAndMaybeWrapTask(std::move(task), delay), delay);
+  }
+
+  bool PostNonNestableDelayedTask(const base::Location& from_here,
+                                  base::OnceClosure task,
+                                  base::TimeDelta delay) override {
+    return delegate_->PostNonNestableDelayedTask(
+        from_here, RecordAndMaybeWrapTask(std::move(task), delay), delay);
+  }
+
+  bool RunsTasksInCurrentSequence() const override {
+    return delegate_->RunsTasksInCurrentSequence();
+  }
+
+  void StopRecording() { recording_ = false; }
+
+  const std::vector<base::TimeDelta>& posted_delays() const {
+    return posted_delays_;
+  }
+
+ private:
+  ~DelayRecordingTaskRunner() override = default;
+
+  base::OnceClosure RecordAndMaybeWrapTask(base::OnceClosure task,
+                                           base::TimeDelta delay) {
+    if (RunsTasksInCurrentSequence() && recording_) {
+      posted_delays_.push_back(delay);
+      if (propagate_override_ && delay.is_zero()) {
+        return base::BindOnce(
+            [](scoped_refptr<DelayRecordingTaskRunner> runner,
+               base::OnceClosure inner_task) {
+              std::optional<
+                  base::SingleThreadTaskRunner::CurrentHandleOverrideForTesting>
+                  override;
+              if (runner->recording_) {
+                override.emplace(std::move(runner));
+              }
+              std::move(inner_task).Run();
+            },
+            base::WrapRefCounted(this), std::move(task));
+      }
+    }
+    return task;
+  }
+
+  scoped_refptr<base::SingleThreadTaskRunner> delegate_;
+  const bool propagate_override_;
+  bool recording_ = true;
+  std::vector<base::TimeDelta> posted_delays_;
+};
 
 class WebAppUrlLoaderTest : public content::RenderViewHostTestHarness {
  public:
@@ -122,6 +196,46 @@ class WebAppUrlLoaderTest : public content::RenderViewHostTestHarness {
     web_contents_tester().CommitPendingNavigation();
     FlushTaskRunner();
     ASSERT_NE(nullptr, web_contents()->GetController().GetPendingEntry());
+  }
+
+  void ExpectLoadUrlFailsImmediatelyWithoutTimeout(
+      content::NavigationController::LoadURLParams params) {
+    {
+      base::test::TestFuture<WebAppUrlLoader::Result> prepare_future;
+      loader().PrepareForLoad(web_contents(), prepare_future.GetCallback());
+      web_contents_tester().CommitPendingNavigation();
+      ASSERT_EQ(WebAppUrlLoader::Result::kUrlLoaded, prepare_future.Get());
+    }
+
+    base::HistogramTester histogram_tester;
+    auto recording_runner = base::MakeRefCounted<DelayRecordingTaskRunner>(
+        base::SingleThreadTaskRunner::GetCurrentDefault(),
+        /*propagate_override=*/true);
+    base::test::TestFuture<WebAppUrlLoader::Result> load_future;
+    {
+      base::SingleThreadTaskRunner::CurrentHandleOverrideForTesting override(
+          recording_runner);
+      loader().LoadUrl(std::move(params), web_contents(),
+                       WebAppUrlLoader::UrlComparison::kExact,
+                       load_future.GetCallback());
+    }
+    EXPECT_EQ(WebAppUrlLoader::Result::kFailedUnknownReason, load_future.Get());
+    recording_runner->StopRecording();
+
+    // Expect at least two zero-delay tasks (`RunPrepareForLoadNoOp()` and
+    // `LoaderTask::PostResultTask()`) so the check proves the override stayed
+    // active through `LoadUrlInternal()`, and no 30-second timeout timer.
+    EXPECT_GE(std::ranges::count(recording_runner->posted_delays(),
+                                 base::TimeDelta()),
+              2);
+    EXPECT_THAT(
+        recording_runner->posted_delays(),
+        Not(Contains(WebAppUrlLoader::kSecondsToWaitForWebContentsLoad)));
+    task_environment()->FastForwardBy(
+        WebAppUrlLoader::kSecondsToWaitForWebContentsLoad);
+    EXPECT_THAT(
+        histogram_tester.GetAllSamples("Webapp.WebAppUrlLoaderResult"),
+        BucketsAre(Bucket(WebAppUrlLoader::Result::kFailedUnknownReason, 1)));
   }
 
  private:
@@ -931,55 +1045,6 @@ class CancelingContentBrowserClient : public content::ContentBrowserClient {
 
 TEST_F(WebAppUrlLoaderTest,
        PrepareForLoad_SynchronousThrottleCancelFailsWithoutTimeout) {
-  // Forwards all tasks to the real main-thread runner while recording delays
-  // posted synchronously during `PrepareForLoad()`, avoiding both unrelated
-  // `BrowserTaskEnvironment` queue noise and `TestMockTimeTaskRunner` teardown
-  // ordering issues. Relies on `SequencedTaskRunner::PostCancelableDelayedTask`
-  // defaulting to `PostDelayedTask()` so `base::OneShotTimer` delays are
-  // captured.
-  class DelayRecordingTaskRunner : public base::SingleThreadTaskRunner {
-   public:
-    explicit DelayRecordingTaskRunner(
-        scoped_refptr<base::SingleThreadTaskRunner> delegate)
-        : delegate_(std::move(delegate)) {}
-
-    bool PostDelayedTask(const base::Location& from_here,
-                         base::OnceClosure task,
-                         base::TimeDelta delay) override {
-      if (RunsTasksInCurrentSequence() && recording_) {
-        posted_delays_.push_back(delay);
-      }
-      return delegate_->PostDelayedTask(from_here, std::move(task), delay);
-    }
-
-    bool PostNonNestableDelayedTask(const base::Location& from_here,
-                                    base::OnceClosure task,
-                                    base::TimeDelta delay) override {
-      if (RunsTasksInCurrentSequence() && recording_) {
-        posted_delays_.push_back(delay);
-      }
-      return delegate_->PostNonNestableDelayedTask(from_here, std::move(task),
-                                                   delay);
-    }
-
-    bool RunsTasksInCurrentSequence() const override {
-      return delegate_->RunsTasksInCurrentSequence();
-    }
-
-    void StopRecording() { recording_ = false; }
-
-    const std::vector<base::TimeDelta>& posted_delays() const {
-      return posted_delays_;
-    }
-
-   private:
-    ~DelayRecordingTaskRunner() override = default;
-
-    scoped_refptr<base::SingleThreadTaskRunner> delegate_;
-    bool recording_ = true;
-    std::vector<base::TimeDelta> posted_delays_;
-  };
-
   CancelingContentBrowserClient browser_client;
   content::ScopedContentBrowserClientSetting scoped_client(&browser_client);
   base::HistogramTester histogram_tester;
@@ -1010,6 +1075,57 @@ TEST_F(WebAppUrlLoaderTest,
       histogram_tester.GetAllSamples(
           "Webapp.WebAppUrlLoaderPrepareForLoadResult"),
       BucketsAre(Bucket(WebAppUrlLoader::Result::kFailedUnknownReason, 1)));
+}
+
+TEST_F(WebAppUrlLoaderTest, LoadUrl_InvalidUrlFailsImmediatelyWithoutTimeout) {
+  ExpectLoadUrlFailsImmediatelyWithoutTimeout(
+      content::NavigationController::LoadURLParams(GURL("http://")));
+}
+
+TEST_F(WebAppUrlLoaderTest,
+       LoadUrl_OversizedUrlFailsImmediatelyWithoutTimeout) {
+  ExpectLoadUrlFailsImmediatelyWithoutTimeout(
+      content::NavigationController::LoadURLParams(
+          GURL("https://example.com/" + std::string(url::kMaxURLChars, 'a'))));
+}
+
+TEST_F(WebAppUrlLoaderTest,
+       LoadUrl_BlockedRendererDebugUrlFailsImmediatelyWithoutTimeout) {
+  content::NavigationController::LoadURLParams load_params(
+      GURL("javascript:void(0)"));
+  load_params.is_renderer_initiated = true;
+  load_params.initiator_origin = url::Origin();
+  ExpectLoadUrlFailsImmediatelyWithoutTimeout(std::move(load_params));
+}
+
+TEST_F(WebAppUrlLoaderTest,
+       LoadUrl_RendererDebugUrlHandledFailsAndClearsPreparedPage) {
+  ExpectLoadUrlFailsImmediatelyWithoutTimeout(
+      content::NavigationController::LoadURLParams(GURL("javascript:void(0)")));
+  EXPECT_EQ(nullptr, web_contents()->GetController().GetPendingEntry());
+
+  // `kRendererDebugUrlHandled` must have cleared `WebAppUrlLoaderPreparedPage`
+  // so the next `PrepareForLoad()` performs a fresh `about:blank` reset
+  // instead of taking the no-op fast path.
+  base::test::TestFuture<WebAppUrlLoader::Result> prepare_future;
+  loader().PrepareForLoad(web_contents(), prepare_future.GetCallback());
+  auto simulator = content::NavigationSimulator::CreateFromPending(
+      web_contents()->GetController());
+  ASSERT_NE(nullptr, simulator);
+  simulator->Commit();
+  EXPECT_EQ(WebAppUrlLoader::Result::kUrlLoaded, prepare_future.Get());
+}
+
+TEST_F(WebAppUrlLoaderTest,
+       LoadUrl_NonJavascriptRendererDebugUrlDiscardsPendingEntry) {
+  ExpectLoadUrlFailsImmediatelyWithoutTimeout(
+      content::NavigationController::LoadURLParams(
+          GURL(blink::kChromeUIDumpURL)));
+  // Confirm the main frame stayed live so `HandleRendererDebugURL()` did not
+  // take its dead-frame early-discard path; clearing the pending entry must
+  // come from `LoaderTask`.
+  ASSERT_TRUE(main_rfh()->IsRenderFrameLive());
+  EXPECT_EQ(nullptr, web_contents()->GetController().GetPendingEntry());
 }
 
 TEST_F(WebAppUrlLoaderTest,

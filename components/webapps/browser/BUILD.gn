@@ -256,6 +256,7 @@ source_set("unit_tests") {
     "//mojo/public/cpp/bindings",
     "//services/service_manager/public/cpp",
     "//testing/gtest",
+    "//third_party/blink/public/common:headers",
     "//third_party/blink/public/mojom:mojom_platform_headers",
   ]
 
