@@ -6,6 +6,8 @@ package org.chromium.base;
 
 import android.util.Pair;
 
+import androidx.annotation.GuardedBy;
+
 import org.chromium.build.BuildConfig;
 import org.chromium.build.annotations.CheckDiscard;
 import org.chromium.build.annotations.NullMarked;
@@ -25,6 +27,7 @@ import javax.annotation.concurrent.NotThreadSafe;
 @NotThreadSafe
 public abstract class FeatureParam<T> {
     @CheckDiscard("Only needed to reset tests. Production code shouldn't use.")
+    @GuardedBy("FeatureParam.class")
     private static Map<Pair<String, String>, FeatureParam<?>> sParamsForTesting = new HashMap<>();
 
     protected final FeatureMap mFeatureMap;
@@ -44,8 +47,10 @@ public abstract class FeatureParam<T> {
         mDefaultValue = defaultValue;
 
         if (BuildConfig.IS_FOR_TEST) {
-            FeatureParam<?> previous =
-                    sParamsForTesting.put(new Pair<>(mFeatureName, mParamName), this);
+            FeatureParam<?> previous;
+            synchronized (FeatureParam.class) {
+                previous = sParamsForTesting.put(new Pair<>(mFeatureName, mParamName), this);
+            }
             assert previous == null
                     : String.format(
                             "Feature '%s' has a duplicate parameter: '%s'", featureName, paramName);
@@ -68,9 +73,10 @@ public abstract class FeatureParam<T> {
      * those that exercise FeatureParam subclasses.
      */
     public static void resetAllInMemoryCachedValuesForTesting() {
-        if (sParamsForTesting == null) return;
-        for (FeatureParam<?> param : sParamsForTesting.values()) {
-            param.mInMemoryCachedValue = null;
+        synchronized (FeatureParam.class) {
+            for (FeatureParam<?> param : sParamsForTesting.values()) {
+                param.mInMemoryCachedValue = null;
+            }
         }
     }
 
@@ -79,8 +85,16 @@ public abstract class FeatureParam<T> {
      * the same process (batched or Robolectric).
      */
     public static void useTemporaryParamsCreatedForTesting() {
-        Map<Pair<String, String>, FeatureParam<?>> oldValues = sParamsForTesting;
-        sParamsForTesting = new HashMap<>();
-        ResettersForTesting.register(() -> sParamsForTesting = oldValues);
+        Map<Pair<String, String>, FeatureParam<?>> oldValues;
+        synchronized (FeatureParam.class) {
+            oldValues = sParamsForTesting;
+            sParamsForTesting = new HashMap<>();
+        }
+        ResettersForTesting.register(
+                () -> {
+                    synchronized (FeatureParam.class) {
+                        sParamsForTesting = oldValues;
+                    }
+                });
     }
 }
