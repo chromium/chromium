@@ -132,6 +132,7 @@
 #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom.h"
 #include "services/network/public/mojom/restricted_cookie_manager.mojom.h"
 #include "services/network/public/mojom/restricted_device_bound_sessions.mojom.h"
+#include "services/screen_ai/buildflags/buildflags.h"
 #include "services/shape_detection/public/mojom/barcodedetection_provider.mojom.h"
 #include "services/shape_detection/public/mojom/facedetection_provider.mojom.h"
 #include "services/shape_detection/public/mojom/shape_detection_service.mojom.h"
@@ -282,6 +283,10 @@
 #include "components/vrp_flags/vrp_flags.h"
 #include "components/vrp_flags/vrp_flags_impl.h"
 #include "content/browser/vrp_flags/vrp_flags_factory_impl.h"
+#endif
+
+#if BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
+#include "services/screen_ai/public/mojom/screen_ai_service.mojom.h"
 #endif
 
 namespace blink {
@@ -1155,6 +1160,10 @@ void PopulateBinderMapWithContext(
 #if BUILDFLAG(ENABLE_UNHANDLED_TAP)
   map->Add<blink::mojom::UnhandledTapNotifier>(
       &EmptyBinderForFrame<blink::mojom::UnhandledTapNotifier>);
+#endif
+#if BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
+  map->Add<screen_ai::mojom::ScreenAIAnnotator>(
+      &EmptyBinderForFrame<screen_ai::mojom::ScreenAIAnnotator>);
 #endif
 
   map->Add<blink::mojom::AudioContextManager>(
