@@ -3,8 +3,10 @@
 // found in the LICENSE file.
 
 #include <memory>
+#include <optional>
 #include <string>
 
+#include "base/barrier_closure.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/metrics/field_trial.h"
@@ -35,6 +37,7 @@
 #include "components/permissions/test/mock_permission_prompt_factory.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/media_request_state.h"
+#include "content/public/browser/media_stream_request.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -201,6 +204,54 @@ class MediaStreamDevicesControllerTest : public WebRtcTestBase {
     example_url_ = url;
     ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), example_url_));
     EXPECT_TRUE(GetContentSettings()->GetMicrophoneCameraState().empty());
+  }
+
+  // Loads /iframe_blank.html with a same-origin page in its iframe, using
+  // `allow` as the iframe's permissions policy. Returns the iframe.
+  content::RenderFrameHost* InitWithSameOriginChildFrame(
+      const std::string& allow) {
+    InitWithUrl(embedded_test_server()->GetURL("/iframe_blank.html"));
+    EXPECT_TRUE(content::ExecJs(
+        GetWebContents(),
+        content::JsReplace("document.getElementById('test').allow = $1;",
+                           allow)));
+    EXPECT_TRUE(content::NavigateIframeToURL(
+        GetWebContents(), "test",
+        embedded_test_server()->GetURL("/simple.html")));
+    content::RenderFrameHost* child_frame =
+        ChildFrameAt(GetWebContents()->GetPrimaryMainFrame(), 0);
+    if (!child_frame) {
+      return nullptr;
+    }
+    EXPECT_EQ(url::Origin::Create(example_url()),
+              child_frame->GetLastCommittedOrigin());
+    return child_frame;
+  }
+
+  // Returns a copy of `request` that is made by `frame`.
+  static content::MediaStreamRequest WithFrame(
+      content::MediaStreamRequest request,
+      content::RenderFrameHost* frame) {
+    request.render_process_id = frame->GetProcess()->GetDeprecatedID();
+    request.render_frame_id = frame->GetRoutingID();
+    return request;
+  }
+
+  // Returns a response callback that stores the result in `result` and then
+  // runs `done`.
+  static content::MediaResponseCallback StoreResult(
+      std::optional<MediaStreamRequestResult>* result,
+      base::RepeatingClosure done) {
+    return base::BindOnce(
+        [](std::optional<MediaStreamRequestResult>* result,
+           base::RepeatingClosure done,
+           const blink::mojom::StreamDevicesSet& stream_devices_set,
+           MediaStreamRequestResult request_result,
+           std::unique_ptr<content::MediaStreamUI> ui) {
+          *result = request_result;
+          done.Run();
+        },
+        result, std::move(done));
   }
 
   virtual media::VideoCaptureControlSupport GetControlSupport() const {
@@ -1134,7 +1185,7 @@ IN_PROC_BROWSER_TEST_F(MediaStreamDevicesControllerTest,
 
   // Expect 3 are processed all at the same since they are in
   // the media request queue at the same time and have the same
-  // origin. Thus, only 1 prompt is shown.
+  // frame and origin. Thus, only 1 prompt is shown.
   EXPECT_EQ(3, callbacks_run);
   EXPECT_EQ(1, prompt_factory()->TotalRequestCount());
 }
@@ -1187,7 +1238,7 @@ IN_PROC_BROWSER_TEST_F(
 
   // Expect 3 are processed all at the same time since they are in
   // the media request queue at the same time and have the same
-  // origin. Thus, only 1 prompt is shown.
+  // frame and origin. Thus, only 1 prompt is shown.
   EXPECT_EQ(3, callbacks_run);
   EXPECT_EQ(1, prompt_factory()->TotalRequestCount());
 }
@@ -1424,6 +1475,106 @@ IN_PROC_BROWSER_TEST_F(
   // disjoint media types. They do not match and do not overlap in
   // OnAccessRequestResponse. Thus 2 prompts are shown.
   EXPECT_EQ(2, callbacks_run);
+  EXPECT_EQ(2, prompt_factory()->TotalRequestCount());
+}
+
+// A pending request from another frame is not resolved together with an
+// accepted request from the same origin. It goes through the permission checks
+// for its own frame, here a permissions policy that blocks the microphone.
+IN_PROC_BROWSER_TEST_F(MediaStreamDevicesControllerTest,
+                       AcceptFirstRequestDoesNotAutoResolveOtherFrameRequest) {
+  content::RenderFrameHost* child_frame =
+      InitWithSameOriginChildFrame("microphone 'none'");
+  ASSERT_TRUE(child_frame);
+
+  content::MediaStreamRequest main_frame_request =
+      CreateRequest(example_audio_id(), std::string(), false);
+  content::MediaStreamRequest child_frame_request =
+      WithFrame(main_frame_request, child_frame);
+
+  prompt_factory()->set_response_type(
+      permissions::PermissionRequestManager::ACCEPT_ALL);
+
+  base::RunLoop run_loop;
+  base::RepeatingClosure done = base::BarrierClosure(2, run_loop.QuitClosure());
+  std::optional<MediaStreamRequestResult> main_frame_result;
+  std::optional<MediaStreamRequestResult> child_frame_result;
+  permission_bubble_media_access_handler_->HandleRequest(
+      GetWebContents(), main_frame_request,
+      StoreResult(&main_frame_result, done), nullptr);
+  permission_bubble_media_access_handler_->HandleRequest(
+      GetWebContents(), child_frame_request,
+      StoreResult(&child_frame_result, done), nullptr);
+  run_loop.Run();
+
+  EXPECT_EQ(MediaStreamRequestResult::OK, main_frame_result);
+  EXPECT_EQ(MediaStreamRequestResult::PERMISSION_DENIED_BY_CONTROLLER,
+            child_frame_result);
+  EXPECT_EQ(1, prompt_factory()->TotalRequestCount());
+}
+
+// A pending request from another frame is not resolved together with an
+// accepted request from the same origin, but its own permission check finds the
+// permission granted, so no second prompt is shown.
+IN_PROC_BROWSER_TEST_F(MediaStreamDevicesControllerTest,
+                       AcceptFirstRequestGrantsOtherFrameRequestWithoutPrompt) {
+  content::RenderFrameHost* child_frame = InitWithSameOriginChildFrame("");
+  ASSERT_TRUE(child_frame);
+
+  content::MediaStreamRequest main_frame_request =
+      CreateRequest(example_audio_id(), std::string(), false);
+  content::MediaStreamRequest child_frame_request =
+      WithFrame(main_frame_request, child_frame);
+
+  prompt_factory()->set_response_type(
+      permissions::PermissionRequestManager::ACCEPT_ALL);
+
+  base::RunLoop run_loop;
+  base::RepeatingClosure done = base::BarrierClosure(2, run_loop.QuitClosure());
+  std::optional<MediaStreamRequestResult> main_frame_result;
+  std::optional<MediaStreamRequestResult> child_frame_result;
+  permission_bubble_media_access_handler_->HandleRequest(
+      GetWebContents(), main_frame_request,
+      StoreResult(&main_frame_result, done), nullptr);
+  permission_bubble_media_access_handler_->HandleRequest(
+      GetWebContents(), child_frame_request,
+      StoreResult(&child_frame_result, done), nullptr);
+  run_loop.Run();
+
+  EXPECT_EQ(MediaStreamRequestResult::OK, main_frame_result);
+  EXPECT_EQ(MediaStreamRequestResult::OK, child_frame_result);
+  EXPECT_EQ(1, prompt_factory()->TotalRequestCount());
+}
+
+// A pending request from another frame is not resolved together with a
+// dismissed request from the same origin, so it gets its own prompt.
+IN_PROC_BROWSER_TEST_F(MediaStreamDevicesControllerTest,
+                       DismissFirstRequestDoesNotAutoResolveOtherFrameRequest) {
+  content::RenderFrameHost* child_frame = InitWithSameOriginChildFrame("");
+  ASSERT_TRUE(child_frame);
+
+  content::MediaStreamRequest main_frame_request =
+      CreateRequest(example_audio_id(), std::string(), false);
+  content::MediaStreamRequest child_frame_request =
+      WithFrame(main_frame_request, child_frame);
+
+  prompt_factory()->set_response_type(
+      permissions::PermissionRequestManager::DISMISS);
+
+  base::RunLoop run_loop;
+  base::RepeatingClosure done = base::BarrierClosure(2, run_loop.QuitClosure());
+  std::optional<MediaStreamRequestResult> main_frame_result;
+  std::optional<MediaStreamRequestResult> child_frame_result;
+  permission_bubble_media_access_handler_->HandleRequest(
+      GetWebContents(), child_frame_request,
+      StoreResult(&child_frame_result, done), nullptr);
+  permission_bubble_media_access_handler_->HandleRequest(
+      GetWebContents(), main_frame_request,
+      StoreResult(&main_frame_result, done), nullptr);
+  run_loop.Run();
+
+  EXPECT_EQ(MediaStreamRequestResult::PERMISSION_DISMISSED, child_frame_result);
+  EXPECT_EQ(MediaStreamRequestResult::PERMISSION_DISMISSED, main_frame_result);
   EXPECT_EQ(2, prompt_factory()->TotalRequestCount());
 }
 

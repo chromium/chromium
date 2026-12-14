@@ -361,13 +361,15 @@ void PermissionBubbleMediaAccessHandler::OnAccessRequestResponse(
     return;
 
   // Automatically resolve any other pending requests in the queue that are from
-  // the same origin and request the same media device types (e.g.
+  // the same frame and request the same media device types (e.g.
   // microphone/camera). This avoids duplicate permission prompts when WebUI
   // pages (like voice search) generate concurrent media access and stream
   // generation requests. One case is when `SpeechRecognitionManagerImpl`
   // requests permission when speech API is used, but the usual mojo microphone
   // is requested when the browser uses the microphone (for the speech API),
   // causing duplicate permission prompts if not handled.
+  // Requests from other frames, even same-origin ones, are not resolved here
+  // since they need to go through the permission checks for their own frame.
   std::vector<MediaResponseCallback> callbacks_to_run;
   const GURL& target_origin = request_it->second.request.security_origin;
   bool target_audio = request_it->second.request.audio_type !=
@@ -379,6 +381,10 @@ void PermissionBubbleMediaAccessHandler::OnAccessRequestResponse(
   // de-duplicate pending requests.
   for (auto it = requests_map.begin(); it != requests_map.end();) {
     if (it->first != request_id &&
+        it->second.request.render_process_id ==
+            request_it->second.request.render_process_id &&
+        it->second.request.render_frame_id ==
+            request_it->second.request.render_frame_id &&
         it->second.request.security_origin == target_origin) {
       bool it_audio = it->second.request.audio_type !=
                       blink::mojom::MediaStreamType::NO_SERVICE;
