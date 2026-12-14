@@ -1922,6 +1922,45 @@ public class CompositorViewHolderUnitTest {
     }
 
     @Test
+    @EnableFeatures(ChromeFeatureList.ENABLE_ANDROID_SIDE_PANEL)
+    public void testUpdateWebContentsSize_defersAlreadySizedTabUntilSideUiAvailable() {
+        reset(mWebContents);
+        mCompositorViewHolder.setWidthForTesting(VIEWPORT_WIDTH);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT);
+
+        int endContainerWidth = 200;
+        when(mWebContents.getWidth()).thenReturn(VIEWPORT_WIDTH - endContainerWidth);
+        when(mSideUiStateProvider.getExpectedSideUiSpecsForTab(mTab))
+                .thenReturn(new SideUiSpecs(/* leftContainerWidth= */ 0, endContainerWidth));
+
+        mCompositorViewHolder.updateWebContentsSize(mTab);
+        verify(mWebContents, never()).setSize(anyInt(), anyInt());
+
+        mSideUiStateProviderSupplier.set(mSideUiStateProvider);
+        runCurrentTasks();
+        verify(mWebContents).setSize(VIEWPORT_WIDTH - endContainerWidth, VIEWPORT_HEIGHT);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ENABLE_ANDROID_SIDE_PANEL)
+    public void testUpdateWebContentsSize_sizesZeroWidthOrCapturedTabBeforeSideUiAvailable() {
+        reset(mWebContents);
+        mCompositorViewHolder.setWidthForTesting(VIEWPORT_WIDTH);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT);
+        when(mWebContents.getWidth()).thenReturn(0);
+
+        mCompositorViewHolder.updateWebContentsSize(mTab);
+        verify(mWebContents).setSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT);
+
+        reset(mWebContents);
+        when(mWebContents.getWidth()).thenReturn(VIEWPORT_WIDTH - 200);
+        when(mWebContents.isBeingCaptured()).thenReturn(true);
+
+        mCompositorViewHolder.updateWebContentsSize(mTab);
+        verify(mWebContents).setSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT);
+    }
+
+    @Test
     @DisableFeatures(ChromeFeatureList.ENABLE_ANDROID_SIDE_PANEL)
     @EnableFeatures(ChromeFeatureList.ANDROID_VERTICAL_TABS)
     @Config(qualifiers = "sw600dp")

@@ -1268,6 +1268,23 @@ public class CompositorViewHolder extends FrameLayout
         ContentView view = tab.getContentView();
         if (webContents == null || view == null) return;
 
+        boolean sideUiEnabled =
+                AndroidSidePanelEnabledFn.isEnabled()
+                        || VerticalTabUtils.isVerticalTabsEligible(mActivity);
+        if (sideUiEnabled
+                && mSideUiStateProvider == null
+                && mSideUiStateProviderSupplier != null
+                && webContents.getWidth() > 0
+                && !webContents.isBeingCaptured()) {
+            // During Activity recreation, reparented tabs are attached in
+            // ChromeTabbedActivity.initializeState() before
+            // TabbedRootUiCoordinator.initializeSideUi() resolves mSideUiStateProviderSupplier
+            // during ChromeTabbedActivity.finishNativeInitialization(). Defer resizing
+            // already-sized WebContents until the provider is available so we don't transiently
+            // expand to full window width and clamp scroll position.
+            return;
+        }
+
         Point viewportSize = getViewportSize();
         int width = viewportSize.x;
         int height = viewportSize.y;
@@ -1284,9 +1301,7 @@ public class CompositorViewHolder extends FrameLayout
         // the view if they are visible, therefore shrinking the Blink-side view size.
         int horizontalViewportInsets = 0;
         int sideUiLeftMargin = 0;
-        if ((AndroidSidePanelEnabledFn.isEnabled()
-                        || VerticalTabUtils.isVerticalTabsEligible(mActivity))
-                && mSideUiStateProvider != null) {
+        if (sideUiEnabled && mSideUiStateProvider != null) {
             SideUiSpecs sideUiSpecs = mSideUiStateProvider.getExpectedSideUiSpecsForTab(tab);
             sideUiLeftMargin = sideUiSpecs.getReservedWidth(AnchorSide.LEFT);
             horizontalViewportInsets =
