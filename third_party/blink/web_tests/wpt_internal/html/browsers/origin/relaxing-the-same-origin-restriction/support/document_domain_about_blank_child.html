@@ -1,0 +1,42 @@
+<!doctype html>
+<html>
+<body>
+<div id="target" style="width: 10px; height: 10px;">target</div>
+<script>
+let rafRunning = false;
+let rafCount = 0;
+
+function onRaf() {
+  if (!rafRunning) {
+    return;
+  }
+  rafCount++;
+  requestAnimationFrame(onRaf);
+}
+
+window.addEventListener('message', (e) => {
+  if (e.data === 'removeTarget') {
+    const target = document.getElementById('target');
+    if (target) {
+      target.remove();
+    }
+    if (e.ports[0]) {
+      e.ports[0].postMessage('removed');
+    }
+  } else if (e.data === 'startRaf') {
+    rafCount = 0;
+    rafRunning = true;
+    requestAnimationFrame(onRaf);
+    if (e.ports[0]) {
+      e.ports[0].postMessage('started');
+    }
+  } else if (e.data === 'getRafCount') {
+    rafRunning = false;
+    if (e.ports[0]) {
+      e.ports[0].postMessage({ rafCount });
+    }
+  }
+});
+</script>
+</body>
+</html>

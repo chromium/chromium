@@ -1,0 +1,93 @@
+<!doctype html>
+<html>
+<body>
+<iframe id="c1"></iframe>
+<iframe id="c2" src="document_domain_about_blank_child.html"></iframe>
+<div id="host"></div>
+<script src="document_domain_about_blank_helpers.js"></script>
+<script>
+const c1 = document.getElementById('c1');
+const c2 = document.getElementById('c2');
+const c2Loaded = new Promise((resolve) => {
+  if (c2.contentDocument && c2.contentDocument.readyState === 'complete' &&
+      c2.contentDocument.URL !== 'about:blank') {
+    resolve();
+  } else {
+    c2.addEventListener('load', resolve, { once: true });
+  }
+});
+
+let rafRunning = false;
+let rafCount = 0;
+let slottedEl = null;
+
+function onRaf() {
+  if (!rafRunning) {
+    return;
+  }
+  rafCount++;
+  requestAnimationFrame(onRaf);
+}
+
+window.addEventListener('message', async (e) => {
+  if (e.data === 'waitReady') {
+    await c2Loaded;
+    e.ports[0].postMessage('ready');
+  } else if (e.data === 'setupCrashScenario') {
+    await c2Loaded;
+    const host = document.getElementById('host');
+    const shadow = host.attachShadow({ mode: 'open' });
+    shadow.innerHTML = `
+      <style>
+        .anchor { anchor-name: --a; width: 20px; height: 20px; }
+      </style>
+      <div class="anchor"></div>
+      <slot name="s1"></slot>
+      <slot name="s2"></slot>
+    `;
+    slottedEl = document.createElement('div');
+    slottedEl.style.position = 'absolute';
+    slottedEl.style.positionAnchor = '--a';
+    slottedEl.style.top = 'anchor(bottom)';
+    slottedEl.style.width = '20px';
+    slottedEl.style.height = '20px';
+    slottedEl.setAttribute('slot', 's1');
+    host.appendChild(slottedEl);
+
+    const c2Target = c2.contentDocument.getElementById('target');
+    const obs1 = new IntersectionObserver(() => {}, {
+      root: document.documentElement,
+    });
+    obs1.observe(c2Target);
+
+    const obs2 = new c2.contentWindow.IntersectionObserver(() => {});
+    obs2.observe(slottedEl);
+
+    e.ports[0].postMessage('setupDone');
+  } else if (e.data === 'setDomainInC1') {
+    c1.contentDocument.domain = document.domain;
+    e.ports[0].postMessage('domainSet');
+  } else if (e.data === 'removeC2Target') {
+    await sendMessage(c2.contentWindow, 'removeTarget');
+    e.ports[0].postMessage('c2TargetRemoved');
+  } else if (e.data === 'mutateSlot') {
+    if (slottedEl) {
+      slottedEl.setAttribute('slot', 's2');
+    }
+    e.ports[0].postMessage('slotMutated');
+  } else if (e.data === 'startRaf') {
+    await c2Loaded;
+    rafCount = 0;
+    rafRunning = true;
+    requestAnimationFrame(onRaf);
+    await sendMessage(c2.contentWindow, 'startRaf');
+    e.ports[0].postMessage('started');
+  } else if (e.data === 'getRafCounts') {
+    rafRunning = false;
+    const c2Res = await sendMessage(c2.contentWindow, 'getRafCount');
+    e.ports[0].postMessage({ pRafCount: rafCount, c2RafCount: c2Res.rafCount });
+  }
+});
+</script>
+</body>
+</html>
