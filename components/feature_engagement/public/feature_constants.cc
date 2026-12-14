@@ -706,6 +706,9 @@ BASE_FEATURE(kIPHTabGroupsSurfaceFeature,
 BASE_FEATURE(kIPHTabGroupsSurfaceOnHideFeature,
              "IPH_TabGroupsSurfaceOnHide",
              base::FEATURE_ENABLED_BY_DEFAULT);
+BASE_FEATURE(kIPHTabGroupSyncAppMenuFeature,
+             "IPH_TabGroupSyncAppMenu",
+             base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kIPHTabGroupSyncOnStripFeature,
              "IPH_TabGroupSyncOnStrip",
              base::FEATURE_ENABLED_BY_DEFAULT);

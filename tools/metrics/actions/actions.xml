@@ -981,6 +981,9 @@ should be able to be added at any place in this file.
   <variant name="_TabGroupsTapToSeeAnotherTab" summary="For tab strip."/>
   <variant name="_TabGroupsUnfocusingFeature"
       summary="For the tab groups unfocusing IPH feature."/>
+  <variant name="_TabGroupSyncAppMenu"
+      summary="For prompting users to find all their tab groups in the Tab
+               groups app menu."/>
   <variant name="_TabGroupSyncOnStrip"
       summary="For tab group sync on tablet tab strip."/>
   <variant name="_TabGroupsYourTabsTogether"

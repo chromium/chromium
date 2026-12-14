@@ -1195,6 +1195,30 @@ std::optional<FeatureConfig> GetClientSideFeatureConfig(
     return config;
   }
 
+  if (kIPHTabGroupSyncAppMenuFeature.name == feature->name) {
+    // Allows an IPH telling the user they can find all their tab groups in
+    // the "Tab groups" app menu entry:
+    // * Only when no other session IPHs have been shown.
+    // * At most once every 14 days, up to 2 times total.
+    // * Only if the user has never opened the "Tab groups" app menu submenu.
+    FeatureConfig config;
+    config.valid = true;
+    config.availability = kAlwaysAvailable;
+    config.session_rate = Comparator(EQUAL, 0);
+    config.trigger =
+        EventConfig("tab_group_sync_app_menu_iph_triggered",
+                    Comparator(LESS_THAN, 2), /*window=*/kMaxWindowPeriod,
+                    /*storage=*/kMaxStoragePeriod);
+    config.event_configs.insert(
+        EventConfig("tab_group_sync_app_menu_iph_triggered",
+                    Comparator(EQUAL, 0), /*window=*/14,
+                    /*storage=*/kMaxStoragePeriod));
+    config.used = EventConfig("tab_group_sync_app_menu_opened",
+                              Comparator(EQUAL, 0), /*window=*/kMaxWindowPeriod,
+                              /*storage=*/kMaxStoragePeriod);
+    return config;
+  }
+
   if (kIPHTabGroupSyncOnStripFeature.name == feature->name) {
     // A config that allows the TabGroupSync IPH to be shown up to 3 times per
     // year.

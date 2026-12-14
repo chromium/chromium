@@ -284,6 +284,9 @@ public final class EventConstants {
     /** Description text for tab group sync functionality in the tab group creation dialog. */
     public static final String TAB_GROUP_CREATION_DIALOG_SHOWN = "tab_group_creation_dialog_shown";
 
+    /** The user opened the 'Tab groups' submenu in the app menu. */
+    public static final String TAB_GROUP_SYNC_APP_MENU_OPENED = "tab_group_sync_app_menu_opened";
+
     public static final String TAB_SWITCHER_BUTTON_CLICKED = "tab_switcher_button_clicked";
 
     public static final String TAB_SWITCHER_BUTTON_LONG_CLICKED =

@@ -132,6 +132,7 @@ const base::Feature* const kAllFeatures[] = {
     &kIPHTabGroupsRemoteGroupFeature,
     &kIPHTabGroupsSurfaceFeature,
     &kIPHTabGroupsSurfaceOnHideFeature,
+    &kIPHTabGroupSyncAppMenuFeature,
     &kIPHTabGroupSyncOnStripFeature,
     &kIPHTabPickerSelectTabsFeature,
     &kIPHTabSwitcherAddToGroup,

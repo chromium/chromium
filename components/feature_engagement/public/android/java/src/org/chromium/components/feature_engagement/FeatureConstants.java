@@ -142,6 +142,7 @@ import java.lang.annotation.RetentionPolicy;
     FeatureConstants.TAB_GROUP_SHARE_NOTIFICATION_BUBBLE_ON_STRIP_FEATURE,
     FeatureConstants.TAB_GROUP_SHARE_UPDATE_FEATURE,
     FeatureConstants.TAB_GROUP_SHARE_VERSION_UPDATE_FEATURE,
+    FeatureConstants.TAB_GROUP_SYNC_APP_MENU_FEATURE,
     FeatureConstants.TAB_GROUP_SYNC_ON_STRIP_FEATURE,
     FeatureConstants.TAB_PICKER_SELECT_TABS_FEATURE,
     FeatureConstants.TAB_SWITCHER_ADD_TO_GROUP,
@@ -531,6 +532,12 @@ public @interface FeatureConstants {
      * the user updates their version of Chrome and regains access to shared tab groups.
      */
     String TAB_GROUP_SHARE_VERSION_UPDATE_FEATURE = "IPH_TabGroupShareVersionUpdate";
+
+    /**
+     * An IPH feature prompting users that all their tab groups can be found in the 'Tab groups' app
+     * menu entry.
+     */
+    String TAB_GROUP_SYNC_APP_MENU_FEATURE = "IPH_TabGroupSyncAppMenu";
 
     /** An IPH feature to show when tab group is synced across devices. */
     String TAB_GROUP_SYNC_ON_STRIP_FEATURE = "IPH_TabGroupSyncOnStrip";

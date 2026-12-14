@@ -834,6 +834,9 @@ chromium-metrics-reviews@google.com.
       summary="(obsolete) tab strip"/>
   <variant name="IPH_TabGroupsUnfocusingFeature"
       summary="pointing out the Unfocus button when focusing on a tab group"/>
+  <variant name="IPH_TabGroupSyncAppMenu"
+      summary="prompting users to find all their tab groups in the Tab groups
+               app menu"/>
   <variant name="IPH_TabGroupSyncOnStrip"
       summary="For tab group sync on tablet tab strip."/>
   <variant name="IPH_TabGroupsYourTabsTogether"
