@@ -20,6 +20,8 @@ source_set("consistency_sheet") {
     "//ios/chrome/browser/authentication/consistency_promo_signin/ui",
     "//ios/chrome/common/ui/util",
   ]
-  public_deps =
-      [ "//ios/chrome/browser/authentication/ui_bundled/signin:signin_headers" ]
+  public_deps = [
+    "//ios/chrome/browser/authentication/ui_bundled/signin:signin_headers",
+    "//ios/chrome/browser/shared/ui/elements",
+  ]
 }

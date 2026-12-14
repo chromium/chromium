@@ -572,4 +572,53 @@ TEST_F(ConsistencyPromoSigninMediatorTest,
       disconnectWithResult:base::unexpected(SigninCoordinatorProfileSwitch)];
 }
 
+// Tests that `disconnectWithSwipeDismissal` records `DISMISSED_SWIPE_DOWN`
+// instead of `DISMISSED_BUTTON`.
+TEST_F(ConsistencyPromoSigninMediatorTest, DisconnectWithSwipeDismissal) {
+  base::HistogramTester histogram_tester;
+
+  mediator_ = BuildConsistencyPromoSigninMediator(
+      signin_metrics::AccessPoint::kWebSignin);
+
+  [mediator_ disconnectWithSwipeDismissal];
+
+  histogram_tester.ExpectTotalCount(
+      "Signin.AccountConsistencyPromoAction.DismissedSwipeDown", 1);
+  histogram_tester.ExpectBucketCount(
+      "Signin.AccountConsistencyPromoAction.DismissedSwipeDown",
+      signin_metrics::AccessPoint::kWebSignin, 1);
+  histogram_tester.ExpectTotalCount(
+      "Signin.AccountConsistencyPromoAction.DismissedButton", 0);
+}
+
+// Tests that `signinInProgress` reflects an active authentication flow.
+TEST_F(ConsistencyPromoSigninMediatorTest, SigninInProgress) {
+  mediator_ = BuildConsistencyPromoSigninMediator(
+      signin_metrics::AccessPoint::kWebSignin);
+  EXPECT_FALSE(mediator_.signinInProgress);
+
+  OCMStub([authentication_flow_mock_ identity]).andReturn(kDefaultIdentity);
+  OCMExpect([authentication_flow_mock_ setDelegate:(id)mediator_]);
+  OCMExpect([authentication_flow_mock_ startSignIn]);
+  OCMExpect([mediator_delegate_mock_
+      consistencyPromoSigninMediatorSigninStarted:mediator_]);
+
+  [mediator_ signinWithAuthenticationFlow:authentication_flow_mock_];
+  EXPECT_TRUE(mediator_.signinInProgress);
+
+  OCMExpect([mediator_delegate_mock_
+      consistencyPromoSigninMediatorSignInCancelled:mediator_]);
+  [(id<AuthenticationFlowDelegate>)mediator_
+      authenticationFlowDidSignInInSameProfileWithIdentity:kDefaultIdentity
+                                         cancelationReason:
+                                             signin_ui::CancelationReason::
+                                                 kUserCanceled
+                                                completion:^{
+                                                }];
+  EXPECT_FALSE(mediator_.signinInProgress);
+
+  [mediator_ disconnectWithResult:base::unexpected(
+                                      SigninCoordinatorResultCanceledByUser)];
+}
+
 }  // namespace

@@ -10,6 +10,7 @@
 #import "ios/chrome/browser/authentication/test/signin_matchers.h"
 #import "ios/chrome/browser/authentication/ui_bundled/signin/signin_constants.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
+#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/signin/model/fake_system_identity.h"
 #import "ios/chrome/browser/signin/model/test_constants.h"
 #import "ios/chrome/grit/ios_strings.h"
@@ -333,6 +334,24 @@
       selectElementWithMatcher:chrome_test_util::AccountChooserButtonMatcher(
                                    fakeIdentity2)]
       assertWithMatcher:grey_sufficientlyVisible()];
+}
+
+@end
+
+// Subclasses `ConsistencyPromoSigninCoordinatorTestCase` so every inherited
+// test runs with `kConsistencySigninFormSheet` enabled.
+// TODO(crbug.com/454848037): Remove this subclass once
+// `kConsistencySigninFormSheet` is enabled by default and cleaned up.
+@interface ConsistencyPromoSigninCoordinatorFormSheetTestCase
+    : ConsistencyPromoSigninCoordinatorTestCase
+@end
+
+@implementation ConsistencyPromoSigninCoordinatorFormSheetTestCase
+
+- (AppLaunchConfiguration)appConfigurationForTestCase {
+  AppLaunchConfiguration config = [super appConfigurationForTestCase];
+  config.features_enabled.push_back(kConsistencySigninFormSheet);
+  return config;
 }
 
 @end

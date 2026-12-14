@@ -107,6 +107,10 @@ typedef NS_ENUM(NSInteger, ConsistencyPromoSigninMediatorError) {
 
 @property(nonatomic, weak) id<ConsistencyPromoSigninMediatorDelegate> delegate;
 
+// YES while sign-in is in progress, including while waiting for web sign-in
+// completion.
+@property(nonatomic, readonly, getter=isSigninInProgress) BOOL signinInProgress;
+
 - (instancetype)init NS_UNAVAILABLE;
 
 // Initializes the mediator.
@@ -132,6 +136,10 @@ typedef NS_ENUM(NSInteger, ConsistencyPromoSigninMediatorError) {
 // by-value `base::expected` Objective-C type encodings.
 - (void)disconnectWithResult:
     (const SigninCoordinatorResultOrIdentity&)signinResult;
+
+// Disconnects the mediator after an interactive swipe-down or outside-tap
+// dismissal, recording `DISMISSED_SWIPE_DOWN`.
+- (void)disconnectWithSwipeDismissal;
 
 // Records when an identity is added by a subscreen of the web sign-in dialogs.
 - (void)systemIdentityAdded:(id<SystemIdentity>)identity;

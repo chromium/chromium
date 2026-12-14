@@ -13,6 +13,7 @@
 #import "ios/chrome/browser/authentication/ui_bundled/views/identity_button_control.h"
 #import "ios/chrome/browser/authentication/ui_bundled/views/identity_view.h"
 #import "ios/chrome/browser/keyboard/ui_bundled/UIKeyCommand+Chrome.h"
+#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
@@ -97,13 +98,18 @@ UIFont* GetNavigationBarTitleFont() {
   [self.activityIndicatorView removeFromSuperview];
   self.activityIndicatorView = nil;
   // Show the IdentityButtonControl, since it may be hidden.
-  self.identityButtonControl.hidden = NO;
+  IdentityButtonControl* identityButtonControl = self.identityButtonControl;
+  BOOL wasHidden = identityButtonControl.hidden;
+  identityButtonControl.hidden = NO;
   // Enable buttons.
-  self.identityButtonControl.enabled = YES;
+  identityButtonControl.enabled = YES;
   self.primaryButton.enabled = YES;
   DCHECK(self.continueAsTitle);
   self.primaryButton.title = self.continueAsTitle;
   self.primaryButton.accessibilityLabel = nil;
+  if (wasHidden) {
+    [self invalidateSheetDetentsIfNeeded];
+  }
 }
 
 #pragma mark - UIViewController
@@ -115,6 +121,10 @@ UIFont* GetNavigationBarTitleFont() {
 
 - (void)viewDidLoad {
   [super viewDidLoad];
+  if (IsConsistencySigninFormSheetEnabled()) {
+    self.view.backgroundColor =
+        [UIColor colorNamed:kGroupedPrimaryBackgroundColor];
+  }
   if (@available(iOS 26, *)) {
     self.navigationItem.title =
         l10n_util::GetNSString(IDS_IOS_CONSISTENCY_PROMO_DEFAULT_ACCOUNT_TITLE);
@@ -295,6 +305,9 @@ UIFont* GetNavigationBarTitleFont() {
         systemLayoutSizeFittingSize:size
       withHorizontalFittingPriority:UILayoutPriorityRequired
             verticalFittingPriority:UILayoutPriorityFittingSizeLevel];
+  if (IsConsistencySigninFormSheetEnabled()) {
+    return kContentMargin + size.height + kContentMargin;
+  }
   CGFloat safeAreaInsetsHeight = 0;
   switch (self.layoutDelegate.displayStyle) {
     case ConsistencySheetDisplayStyleBottom:
@@ -340,6 +353,7 @@ UIFont* GetNavigationBarTitleFont() {
   if (!self.activityIndicatorView) {
     self.primaryButton.title = self.continueAsTitle;
     self.identityButtonControl.hidden = NO;
+    [self invalidateSheetDetentsIfNeeded];
   }
 }
 
@@ -350,9 +364,14 @@ UIFont* GetNavigationBarTitleFont() {
 
   // Hide the IdentityButtonControl, and update the primary button to serve as
   // a "Sign in…" button.
-  self.identityButtonControl.hidden = YES;
+  IdentityButtonControl* identityButtonControl = self.identityButtonControl;
+  BOOL wasHidden = identityButtonControl.hidden;
+  identityButtonControl.hidden = YES;
   self.primaryButton.title =
       l10n_util::GetNSString(IDS_IOS_CONSISTENCY_PROMO_SIGN_IN);
+  if (!wasHidden) {
+    [self invalidateSheetDetentsIfNeeded];
+  }
 }
 
 #pragma mark - UIAccessibilityAction
@@ -377,6 +396,22 @@ UIFont* GetNavigationBarTitleFont() {
 - (void)keyCommand_close {
   base::RecordAction(base::UserMetricsAction(kMobileKeyCommandClose));
   [self.actionDelegate consistencyDefaultAccountViewControllerSkip:self];
+}
+
+#pragma mark - Private
+
+// Invalidates the form sheet's detents when content visibility changes while
+// presented.
+- (void)invalidateSheetDetentsIfNeeded {
+  if (!IsConsistencySigninFormSheetEnabled()) {
+    return;
+  }
+  UINavigationController* navigationController = self.navigationController;
+  if (navigationController.topViewController != self) {
+    return;
+  }
+  [navigationController
+      preferredContentSizeDidChangeForChildContentContainer:self];
 }
 
 @end

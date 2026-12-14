@@ -141,6 +141,14 @@ constexpr base::TimeDelta kSigninTimeout = base::Seconds(10);
       << _identityManagerObserverBridge.get();
 }
 
+#pragma mark - Properties
+
+- (BOOL)isSigninInProgress {
+  return _authenticationFlow != nil || _webSigninTracker != nullptr;
+}
+
+#pragma mark - Public
+
 - (void)disconnectWithResult:
     (const SigninCoordinatorResultOrIdentity&)signinResult {
   if (signinResult.has_value()) {
@@ -194,18 +202,14 @@ constexpr base::TimeDelta kSigninTimeout = base::Seconds(10);
         NOTREACHED();
     }
   }
-  _accountManagerService = nullptr;
-  _authenticationService = nullptr;
-  _identityManager = nullptr;
-  _accountReconcilor = nullptr;
-  _prefService = nullptr;
-  _prepareChangeProfile = nil;
-  _continuationProvider.Reset();
-  _authServiceObserverBridge.reset();
-  _identityManagerObserverBridge.reset();
-  _webSigninTracker.reset();
-  [_authenticationFlow interrupt];
-  _authenticationFlow = nil;
+  [self disconnect];
+}
+
+- (void)disconnectWithSwipeDismissal {
+  RecordConsistencyPromoUserAction(
+      signin_metrics::AccountConsistencyPromoAction::DISMISSED_SWIPE_DOWN,
+      _accessPoint);
+  [self disconnect];
 }
 
 - (void)systemIdentityAdded:(id<SystemIdentity>)identity {
@@ -322,6 +326,24 @@ constexpr base::TimeDelta kSigninTimeout = base::Seconds(10);
 }
 
 #pragma mark - Private
+
+// Releases all services, observers, and in-flight sign-in state.
+- (void)disconnect {
+  _authServiceObserverBridge.reset();
+  _identityManagerObserverBridge.reset();
+  _webSigninTracker.reset();
+  _accountManagerService = nullptr;
+  _authenticationService = nullptr;
+  _identityManager = nullptr;
+  _accountReconcilor = nullptr;
+  _prefService = nullptr;
+  _prepareChangeProfile = nil;
+  _continuationProvider.Reset();
+  // Interrupt `_authenticationFlow` after clearing `_identityManager` so its
+  // synchronous completion callback recognizes the mediator is disconnecting.
+  [_authenticationFlow interrupt];
+  _authenticationFlow = nil;
+}
 
 // Called by _webSigninTracker when the result of the web sign-in flow is known.
 - (void)webSigninFinishedWithResult:(signin::WebSigninTracker::Result)result

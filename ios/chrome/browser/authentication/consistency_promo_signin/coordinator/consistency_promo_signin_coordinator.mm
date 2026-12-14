@@ -8,6 +8,8 @@
 #import <optional>
 #import <utility>
 
+#import "base/apple/foundation_util.h"
+#import "base/check_op.h"
 #import "base/metrics/user_metrics.h"
 #import "base/strings/sys_string_conversions.h"
 #import "components/prefs/pref_service.h"
@@ -34,6 +36,8 @@
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
+#import "ios/chrome/browser/shared/public/features/features.h"
+#import "ios/chrome/browser/shared/ui/elements/self_sizing_form_sheet_navigation_controller.h"
 #import "ios/chrome/browser/signin/model/account_reconcilor_factory.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/browser/signin/model/chrome_account_manager_service.h"
@@ -50,12 +54,12 @@
     ConsistencyLayoutDelegate,
     ConsistencyPromoSigninMediatorDelegate,
     SigninReauthCoordinatorDelegate,
+    UIAdaptivePresentationControllerDelegate,
     UINavigationControllerDelegate,
     UIViewControllerTransitioningDelegate>
 
 // Navigation controller for the consistency promo.
-@property(nonatomic, strong)
-    ConsistencySheetNavigationController* navigationController;
+@property(nonatomic, strong) UINavigationController* navigationController;
 // Coordinator for the first screen.
 @property(nonatomic, strong)
     ConsistencyDefaultAccountCoordinator* defaultAccountCoordinator;
@@ -154,28 +158,50 @@
                prepareChangeProfile:_prepareChangeProfile
                continuationProvider:_continuationProvider];
   self.consistencyPromoSigninMediator.delegate = self;
-  // Create ConsistencySheetNavigationController so it can be giving as the base
-  // view controller for the account coordinator.
-  self.navigationController =
-      [[ConsistencySheetNavigationController alloc] initWithNibName:nil
-                                                             bundle:nil];
-  self.navigationController.delegate = self;
-  self.navigationController.modalPresentationStyle = UIModalPresentationCustom;
-  self.navigationController.transitioningDelegate = self;
+  // Create the navigation controller so it can be given as the base view
+  // controller for the account coordinator.
+  const BOOL isFormSheetEnabled = IsConsistencySigninFormSheetEnabled();
+  UINavigationController* navigationController = nil;
+  if (isFormSheetEnabled) {
+    SelfSizingFormSheetNavigationController* formSheetNavigationController =
+        [[SelfSizingFormSheetNavigationController alloc] initWithNibName:nil
+                                                                  bundle:nil];
+    BOOL allowSwipeToDismiss =
+        IsConsistencySigninFormSheetSwipeToDismissAllowed();
+    formSheetNavigationController.modalInPresentation = !allowSwipeToDismiss;
+    if (allowSwipeToDismiss) {
+      formSheetNavigationController.presentationController.delegate = self;
+    }
+    formSheetNavigationController.view.accessibilityIdentifier =
+        kConsistencySigninAccessibilityIdentifier;
+    navigationController = formSheetNavigationController;
+  } else {
+    ConsistencySheetNavigationController* sheetNavigationController =
+        [[ConsistencySheetNavigationController alloc] initWithNibName:nil
+                                                               bundle:nil];
+    sheetNavigationController.modalPresentationStyle =
+        UIModalPresentationCustom;
+    sheetNavigationController.transitioningDelegate = self;
+    navigationController = sheetNavigationController;
+  }
+  navigationController.delegate = self;
+  self.navigationController = navigationController;
   // Create ConsistencyDefaultAccountCoordinator.
   self.defaultAccountCoordinator = [[ConsistencyDefaultAccountCoordinator alloc]
-      initWithBaseViewController:self.navigationController
+      initWithBaseViewController:navigationController
                          browser:self.browser
                     contextStyle:self.contextStyle
                      accessPoint:self.accessPoint
                   prefilledEmail:_prefilledEmail];
   self.defaultAccountCoordinator.delegate = self;
-  self.defaultAccountCoordinator.layoutDelegate = self;
+  if (!isFormSheetEnabled) {
+    self.defaultAccountCoordinator.layoutDelegate = self;
+  }
   [self.defaultAccountCoordinator start];
-  self.navigationController.viewControllers =
+  navigationController.viewControllers =
       @[ self.defaultAccountCoordinator.viewController ];
   // Present the view.
-  [self.baseViewController presentViewController:self.navigationController
+  [self.baseViewController presentViewController:navigationController
                                         animated:YES
                                       completion:nil];
 }
@@ -255,11 +281,16 @@
 
 - (void)dismissViewControllerAnimated:(BOOL)animated
                            completion:(ProceduralBlock)completion {
-  [self.navigationController.presentingViewController
+  UINavigationController* navigationController = self.navigationController;
+  [navigationController.presentingViewController
       dismissViewControllerAnimated:animated
                          completion:completion];
-  self.navigationController.delegate = nil;
-  self.navigationController.transitioningDelegate = nil;
+  navigationController.delegate = nil;
+  if (IsConsistencySigninFormSheetSwipeToDismissAllowed()) {
+    navigationController.presentationController.delegate = nil;
+  } else if (!IsConsistencySigninFormSheetEnabled()) {
+    navigationController.transitioningDelegate = nil;
+  }
   self.navigationController = nil;
 }
 
@@ -295,14 +326,18 @@
 
 - (void)stopAccountChooserCoordinator {
   self.accountChooserCoordinator.delegate = nil;
-  self.accountChooserCoordinator.layoutDelegate = nil;
+  if (!IsConsistencySigninFormSheetEnabled()) {
+    self.accountChooserCoordinator.layoutDelegate = nil;
+  }
   [self.accountChooserCoordinator stop];
   self.accountChooserCoordinator = nil;
 }
 
 - (void)stopDefaultAccountCoordinator {
   self.defaultAccountCoordinator.delegate = nil;
-  self.defaultAccountCoordinator.layoutDelegate = nil;
+  if (!IsConsistencySigninFormSheetEnabled()) {
+    self.defaultAccountCoordinator.layoutDelegate = nil;
+  }
   [self.defaultAccountCoordinator stop];
   self.defaultAccountCoordinator = nil;
 }
@@ -415,6 +450,18 @@
       signinWithAuthenticationFlow:authenticationFlow];
 }
 
+// Increments the web sign-in dismissal counter pref when opened from web
+// sign-in.
+- (void)incrementWebSigninDismissalCountIfNeeded {
+  if (self.accessPoint == signin_metrics::AccessPoint::kWebSignin) {
+    PrefService* userPrefService = self.profile->GetPrefs();
+    const int skipCounter =
+        userPrefService->GetInteger(prefs::kSigninWebSignDismissalCount) + 1;
+    userPrefService->SetInteger(prefs::kSigninWebSignDismissalCount,
+                                skipCounter);
+  }
+}
+
 #pragma mark - ConsistencyAccountChooserCoordinatorDelegate
 
 - (void)consistencyAccountChooserCoordinatorIdentitySelected:
@@ -442,13 +489,7 @@
 - (void)consistencyDefaultAccountCoordinatorSkip:
     (ConsistencyDefaultAccountCoordinator*)coordinator {
   CHECK(!self.alertCoordinator) << base::SysNSStringToUTF8([self description]);
-  PrefService* userPrefService = self.profile->GetPrefs();
-  if (self.accessPoint == signin_metrics::AccessPoint::kWebSignin) {
-    const int skipCounter =
-        userPrefService->GetInteger(prefs::kSigninWebSignDismissalCount) + 1;
-    userPrefService->SetInteger(prefs::kSigninWebSignDismissalCount,
-                                skipCounter);
-  }
+  [self incrementWebSigninDismissalCountIfNeeded];
   __weak __typeof(self) weakSelf = self;
   [self
       dismissViewControllerAnimated:YES
@@ -472,7 +513,9 @@
                 selectedIdentity:self.defaultAccountCoordinator
                                      .selectedIdentity];
   self.accountChooserCoordinator.delegate = self;
-  self.accountChooserCoordinator.layoutDelegate = self;
+  if (!IsConsistencySigninFormSheetEnabled()) {
+    self.accountChooserCoordinator.layoutDelegate = self;
+  }
   [self.accountChooserCoordinator start];
   [self.navigationController
       pushViewController:self.accountChooserCoordinator.viewController
@@ -496,8 +539,13 @@
 
 #pragma mark - ConsistencyLayoutDelegate
 
+// TODO(crbug.com/454848037): Remove once `kConsistencySigninFormSheet` is
+// enabled by default.
 - (ConsistencySheetDisplayStyle)displayStyle {
-  return self.navigationController.displayStyle;
+  CHECK(!IsConsistencySigninFormSheetEnabled());
+  return base::apple::ObjCCastStrict<ConsistencySheetNavigationController>(
+             self.navigationController)
+      .displayStyle;
 }
 
 #pragma mark - SigninReauthCoordinatorDelegate
@@ -518,36 +566,95 @@
   }
 }
 
+#pragma mark - UIAdaptivePresentationControllerDelegate
+
+- (BOOL)presentationControllerShouldDismiss:
+    (UIPresentationController*)presentationController {
+  CHECK(IsConsistencySigninFormSheetSwipeToDismissAllowed());
+  return !self.consistencyPromoSigninMediator.signinInProgress &&
+         !self.alertCoordinator;
+}
+
+- (void)presentationControllerDidDismiss:
+    (UIPresentationController*)presentationController {
+  CHECK(IsConsistencySigninFormSheetSwipeToDismissAllowed());
+  CHECK(!self.alertCoordinator) << base::SysNSStringToUTF8([self description]);
+  [self incrementWebSigninDismissalCountIfNeeded];
+  // Clear `navigationController` and disconnect
+  // `consistencyPromoSigninMediator` before `runCompletionWithSigninResult:` so
+  // `disconnectMediatorWithResult:` does not record `DISMISSED_BUTTON` and a
+  // synchronous `-stopAnimated:` does not treat the already-dismissed sheet as
+  // still presented.
+  UINavigationController* navigationController = self.navigationController;
+  navigationController.delegate = nil;
+  navigationController.presentationController.delegate = nil;
+  self.navigationController = nil;
+  ConsistencyPromoSigninMediator* mediator =
+      self.consistencyPromoSigninMediator;
+  mediator.delegate = nil;
+  [mediator disconnectWithSwipeDismissal];
+  self.consistencyPromoSigninMediator = nil;
+  [self
+      runCompletionWithSigninResult:base::unexpected(
+                                        SigninCoordinatorResultCanceledByUser)];
+}
+
 #pragma mark - UINavigationControllerDelegate
 
+// TODO(crbug.com/454848037): Remove once `kConsistencySigninFormSheet` is
+// enabled by default.
 - (id<UIViewControllerAnimatedTransitioning>)
                navigationController:
                    (UINavigationController*)navigationController
     animationControllerForOperation:(UINavigationControllerOperation)operation
                  fromViewController:(UIViewController*)fromVC
                    toViewController:(UIViewController*)toVC {
+  if (IsConsistencySigninFormSheetEnabled()) {
+    return nil;
+  }
   DCHECK_EQ(navigationController, self.navigationController);
+  ConsistencySheetNavigationController* sheetNavigationController =
+      base::apple::ObjCCastStrict<ConsistencySheetNavigationController>(
+          self.navigationController);
   switch (operation) {
     case UINavigationControllerOperationNone:
       return nil;
     case UINavigationControllerOperationPush:
       return [[ConsistencySheetSlideTransitionAnimator alloc]
              initWithAnimation:ConsistencySheetSlideAnimationPushing
-          navigationController:self.navigationController];
+          navigationController:sheetNavigationController];
     case UINavigationControllerOperationPop:
       return [[ConsistencySheetSlideTransitionAnimator alloc]
              initWithAnimation:ConsistencySheetSlideAnimationPopping
-          navigationController:self.navigationController];
+          navigationController:sheetNavigationController];
   }
   NOTREACHED();
 }
 
+// TODO(crbug.com/454848037): Remove once `kConsistencySigninFormSheet` is
+// enabled by default.
 - (id<UIViewControllerInteractiveTransitioning>)
                            navigationController:
                                (UINavigationController*)navigationController
     interactionControllerForAnimationController:
         (id<UIViewControllerAnimatedTransitioning>)animationController {
-  return self.navigationController.interactionTransition;
+  if (IsConsistencySigninFormSheetEnabled()) {
+    return nil;
+  }
+  return base::apple::ObjCCastStrict<ConsistencySheetNavigationController>(
+             self.navigationController)
+      .interactionTransition;
+}
+
+- (void)navigationController:(UINavigationController*)navigationController
+      willShowViewController:(UIViewController*)viewController
+                    animated:(BOOL)animated {
+  CHECK_EQ(navigationController, self.navigationController);
+  if (!IsConsistencySigninFormSheetEnabled()) {
+    return;
+  }
+  [base::apple::ObjCCastStrict<SelfSizingFormSheetNavigationController>(
+      navigationController) willShowViewControllerAnimated:animated];
 }
 
 - (void)navigationController:(UINavigationController*)navigationController
@@ -568,15 +675,21 @@
 
 #pragma mark - UIViewControllerTransitioningDelegate
 
+// TODO(crbug.com/454848037): Remove once `kConsistencySigninFormSheet` is
+// enabled by default.
 - (UIPresentationController*)
     presentationControllerForPresentedViewController:
         (UIViewController*)presentedViewController
                             presentingViewController:
                                 (UIViewController*)presentingViewController
                                 sourceViewController:(UIViewController*)source {
+  CHECK(!IsConsistencySigninFormSheetEnabled());
   DCHECK_EQ(self.navigationController, presentedViewController);
+  ConsistencySheetNavigationController* sheetNavigationController =
+      base::apple::ObjCCastStrict<ConsistencySheetNavigationController>(
+          self.navigationController);
   return [[ConsistencySheetPresentationController alloc]
-      initWithConsistencySheetNavigationController:self.navigationController
+      initWithConsistencySheetNavigationController:sheetNavigationController
                           presentingViewController:presentingViewController];
 }
 

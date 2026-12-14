@@ -7,12 +7,17 @@
 
 #import <UIKit/UIKit.h>
 
-// Protocol to implement for view controller pushed to
-// ConsistencySheetNavigationController.
-@protocol ChildConsistencySheetViewController <NSObject>
+#import "ios/chrome/browser/shared/ui/elements/self_sizing_form_sheet_navigation_controller.h"
 
-// Returns the desired height for `viewController` to fit. The height needs to
-// include safe area insets.
+// Protocol to implement for view controller pushed to
+// `ConsistencySheetNavigationController` or
+// `SelfSizingFormSheetNavigationController`.
+@protocol
+    ChildConsistencySheetViewController <SelfSizingFormSheetChildViewController>
+
+// Returns the desired height for the view controller to fit at `width`.
+// Excludes the navigation bar height and bottom safe area insets when
+// `kConsistencySigninFormSheet` is enabled, and includes both when disabled.
 - (CGFloat)layoutFittingHeightForWidth:(CGFloat)width;
 
 @end
