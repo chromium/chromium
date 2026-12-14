@@ -123,6 +123,12 @@ double GetGlassFrameTintOpacity(bool is_dark_mode,
   }};
 
   double opacity = kDefaultOpacities[is_vertical_tabs][is_dark_mode];
+  if (@available(macOS 27, *)) {
+    // Temporarily compensate for macOS 27's slightly clearer default Liquid
+    // Glass until dynamic tint observation lands (https://crrev.com/c/8936625).
+    const double macos_27_opacity_increase = is_dark_mode ? 0.05 : 0.10;
+    opacity += macos_27_opacity_increase;
+  }
   if (are_multiple_profiles_open) {
     const double multiple_open_profiles_opacity_increase = 0.05;
     opacity += multiple_open_profiles_opacity_increase;
