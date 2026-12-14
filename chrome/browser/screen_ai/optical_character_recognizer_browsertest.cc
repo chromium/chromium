@@ -14,6 +14,7 @@
 #include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_run_loop_timeout.h"
 #include "base/test/test_future.h"
 #include "base/threading/thread_restrictions.h"
@@ -91,22 +92,6 @@ SkBitmap LoadImageFromTestFile(
   SkBitmap image = gfx::PNGCodec::Decode(image_data.value());
   EXPECT_FALSE(image.isNull());
   return image;
-}
-
-void WaitForStatus(scoped_refptr<screen_ai::OpticalCharacterRecognizer> ocr,
-                   base::OnceClosure callback,
-                   int remaining_tries) {
-  if (ocr->StatusAvailableForTesting() || !remaining_tries) {
-    std::move(callback).Run();
-    return;
-  }
-
-  // Wait more...
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
-      FROM_HERE,
-      base::BindOnce(&WaitForStatus, ocr, std::move(callback),
-                     remaining_tries - 1),
-      base::Milliseconds(200));
 }
 
 void WaitForDisconnecting(screen_ai::OcrServiceHandler* handler,
@@ -357,12 +342,10 @@ IN_PROC_BROWSER_TEST_P(OpticalCharacterRecognizerTest, Create) {
   scoped_refptr<screen_ai::OpticalCharacterRecognizer> ocr =
       screen_ai::OpticalCharacterRecognizer::Create(
           browser()->GetProfile(), mojom::OcrClientType::kTest);
-  base::test::TestFuture<void> future;
   // This step can be slow.
-  WaitForStatus(ocr, future.GetCallback(), /*remaining_tries=*/25);
-  ASSERT_TRUE(future.Wait());
+  ASSERT_TRUE(
+      base::test::RunUntil([&] { return ocr->StatusAvailableForTesting(); }));
 
-  ASSERT_TRUE(ocr->StatusAvailableForTesting());
   ASSERT_EQ(ocr->is_ready(), IsOcrAvailable());
 
   base::test::TestFuture<uint32_t> max_dimension_future;
