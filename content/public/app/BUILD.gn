@@ -27,34 +27,6 @@ import("//build/config/ui.gni")
 import("//tools/v8_context_snapshot/v8_context_snapshot.gni")
 import("//ui/base/ui_features.gni")
 
-public_app_shared_sources = [
-  "content_jni_onload.h",
-  "content_main.h",
-  "content_main_delegate.cc",
-  "content_main_delegate.h",
-  "content_main_runner.h",
-  "initialize_mojo_core.h",
-]
-
-public_app_shared_public_deps = [
-  "//base",
-  "//content:export",
-  "//third_party/abseil-cpp:absl",
-]
-
-public_app_shared_deps = [
-  "//base:i18n",
-  "//content/public/common:common_sources",
-  "//content/public/gpu:gpu_sources",
-  "//content/public/renderer:renderer_sources",
-  "//content/public/utility:utility_sources",
-]
-
-if (is_win) {
-  public_app_shared_sources += [ "sandbox_helper_win.h" ]
-  public_app_shared_deps += [ "//sandbox/win:common" ]
-}
-
 # The interfaces that //content/app implements, and the default
 # ContentMainDelegate. //content/app depends on this target, so this target must
 # not depend on //content/app.
@@ -64,10 +36,31 @@ source_set("app_interface") {
     "//content/app:*",
   ]
 
-  sources = public_app_shared_sources
+  sources = [
+    "content_jni_onload.h",
+    "content_main.h",
+    "content_main_delegate.cc",
+    "content_main_delegate.h",
+    "content_main_runner.h",
+    "initialize_mojo_core.h",
+  ]
   configs += [ "//content:content_implementation" ]
-  public_deps = public_app_shared_public_deps
-  deps = public_app_shared_deps
+  public_deps = [
+    "//base",
+    "//content:export",
+    "//third_party/abseil-cpp:absl",
+  ]
+  deps = [
+    "//base:i18n",
+    "//content/public/common:common_sources",
+    "//content/public/gpu:gpu_sources",
+    "//content/public/renderer:renderer_sources",
+    "//content/public/utility:utility_sources",
+  ]
+  if (is_win) {
+    sources += [ "sandbox_helper_win.h" ]
+    deps += [ "//sandbox/win:common" ]
+  }
   if (is_component_build) {
     deps += [ "//content/public/browser:browser_sources" ]
   } else {
