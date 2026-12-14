@@ -34,8 +34,6 @@ namespace settings_search {
 // subpages (Account, Sync and Google services, Google services, Customize
 // profile, Import bookmarks and settings, and Device tab visibility). Each item
 // is registered under the same conditions that show its control on the page.
-// Sync data-type toggles and sync-only subpage controls are added in a
-// follow-up CL.
 class PeopleSection : public SettingsSection,
                       public signin::IdentityManager::Observer,
                       public syncer::SyncServiceObserver
@@ -59,6 +57,7 @@ class PeopleSection : public SettingsSection,
   SignInSyncState ComputeSignInSyncState() const;
   void RegisterHomeSignInItems(const SignInSyncState& state);
   void RegisterAccountItems(const SignInSyncState& state);
+  void RegisterSyncControlsItems(const SignInSyncState& state);
   void RegisterGoogleServicesItems(const SignInSyncState& state);
   void AddTrackedItem(Page& page,
                       mojom::SettingId id,

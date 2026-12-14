@@ -450,6 +450,7 @@ export class SettingsSyncControlsElement extends
     // state here. However, the controls should be hidden if there is a generic
     // sync error (e.g. a passphrase is required), or if the user has local sync
     // enabled.
+    // LINT.IfChange(SyncControlsHidden)
     if (this.isAccountSettingsPage_) {
       return (!!this.syncStatus.hasError &&
               this.syncStatus.statusAction !== StatusAction.UPGRADE_CLIENT &&
@@ -465,6 +466,7 @@ export class SettingsSyncControlsElement extends
 
     return !!this.syncStatus.hasError &&
         !shouldShowSyncTogglesForStatusAction(this.syncStatus.statusAction);
+    // LINT.ThenChange(//chrome/browser/ui/webui/settings/search/people_section.cc:SyncControlsVisibility)
   }
 }
 

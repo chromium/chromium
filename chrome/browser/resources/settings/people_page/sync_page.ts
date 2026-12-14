@@ -295,12 +295,14 @@ export class SettingsSyncPageElement extends SettingsSyncPageElementBase {
     return this.syncStatus_.signedInState === SignedInState.SYNCING;
   }
 
+  // LINT.IfChange(ComputeSyncSectionDisabled)
   private computeSyncSectionDisabled_(): boolean {
     return this.syncStatus_.signedInState !== SignedInState.SYNCING ||
         !!this.syncStatus_.disabled ||
         (!!this.syncStatus_.hasError &&
          !shouldShowSyncTogglesForStatusAction(this.syncStatus_.statusAction));
   }
+  // LINT.ThenChange(//chrome/browser/ui/webui/settings/search/people_section.cc:SyncControlsVisibility)
 
   private computeSyncDisabledByAdmin_(): boolean {
     return !!this.syncStatus_.managed;

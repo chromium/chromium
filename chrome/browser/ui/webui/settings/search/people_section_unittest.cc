@@ -634,6 +634,121 @@ TEST_F(SettingsSearchPeopleSectionTest,
 }
 #endif
 
+TEST_F(SettingsSearchPeopleSectionTest, SignedInRegistersAccountSyncControls) {
+  syncer::TestSyncService* sync_service = nullptr;
+  TestingProfile& auth_profile =
+      CreateProfileWithIdentityAndSync(&sync_service);
+  IdentityTestEnvironmentProfileAdaptor identity_adaptor(&auth_profile);
+  RegisterItems(&auth_profile);
+
+  identity_adaptor.identity_test_env()->MakePrimaryAccountAvailable(
+      "user@example.com", signin::ConsentLevel::kSignin);
+  sync_service->FireStateChanged();
+
+  // Account sync controls and shared rows live on /account.
+  for (SettingId id : {
+           SettingId::kSyncHistoryAndTabs,
+           SettingId::kSyncBookmarks,
+           SettingId::kSyncReadingList,
+           SettingId::kSyncAddressesAndMore,
+           SettingId::kSyncPaymentMethods,
+           SettingId::kSyncPasswordsAndPasskeys,
+           SettingId::kSyncSettings,
+           SettingId::kSyncApps,
+           SettingId::kSyncExtensions,
+           SettingId::kSyncThemes,
+           SettingId::kSyncProductComparisons,
+           SettingId::kManageSyncedData,
+           SettingId::kPersonalizeGoogleServices,
+           SettingId::kEncryptionOptions,
+       }) {
+    EXPECT_THAT(GetIds(), Contains(id));
+    EXPECT_EQ("/account", GetItem(id).route_path());
+    EXPECT_THAT(GetItem(id).breadcrumbs(),
+                ElementsAre(l10n_util::GetStringUTF16(IDS_SETTINGS_HOME),
+                            l10n_util::GetStringUTF16(
+                                IDS_SETTINGS_ACCOUNT_PAGE_TITLE)));
+  }
+
+  // Legacy-sync-only items are absent while only signed in.
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kManageWhatYouSync)));
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kSyncHistory)));
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kSyncOpenTabs)));
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kSyncSavedTabGroups)));
+
+  // Child profiles hide "Chrome data in your account".
+  auth_profile.SetIsSupervisedProfile();
+  sync_service->FireStateChanged();
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kManageSyncedData)));
+}
+
+TEST_F(SettingsSearchPeopleSectionTest,
+       SyncingRegistersSyncControlsAndDataTypes) {
+  syncer::TestSyncService* sync_service = nullptr;
+  TestingProfile& auth_profile =
+      CreateProfileWithIdentityAndSync(&sync_service);
+  IdentityTestEnvironmentProfileAdaptor identity_adaptor(&auth_profile);
+  RegisterItems(&auth_profile);
+
+  identity_adaptor.identity_test_env()->MakePrimaryAccountAvailable(
+      "user@example.com", signin::ConsentLevel::kSync);
+  sync_service->SetSignedIn(signin::ConsentLevel::kSync);
+  sync_service->FireStateChanged();
+
+  EXPECT_THAT(GetIds(), Contains(SettingId::kManageWhatYouSync));
+  EXPECT_EQ("/syncSetup/advanced",
+            GetItem(SettingId::kManageWhatYouSync).route_path());
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kSyncHistoryAndTabs)));
+
+  for (SettingId id : {
+           SettingId::kSyncBookmarks,
+           SettingId::kSyncReadingList,
+           SettingId::kSyncAddressesAndMore,
+           SettingId::kSyncPaymentMethods,
+           SettingId::kSyncPasswordsAndPasskeys,
+           SettingId::kSyncSettings,
+           SettingId::kSyncApps,
+           SettingId::kSyncExtensions,
+           SettingId::kSyncThemes,
+           SettingId::kSyncProductComparisons,
+           SettingId::kSyncHistory,
+           SettingId::kSyncOpenTabs,
+           SettingId::kSyncSavedTabGroups,
+       }) {
+    EXPECT_THAT(GetIds(), Contains(id));
+    EXPECT_EQ("/syncSetup/advanced", GetItem(id).route_path());
+    EXPECT_THAT(
+        GetItem(id).breadcrumbs(),
+        ElementsAre(l10n_util::GetStringUTF16(IDS_SETTINGS_HOME),
+                    l10n_util::GetStringUTF16(
+                        IDS_SETTINGS_SYNC_SYNC_AND_NON_PERSONALIZED_SERVICES),
+                    l10n_util::GetStringUTF16(
+                        IDS_SETTINGS_NEW_SYNC_ADVANCED_PAGE_TITLE)));
+  }
+
+  for (SettingId id : {
+           SettingId::kManageSyncedData,
+           SettingId::kPersonalizeGoogleServices,
+           SettingId::kEncryptionOptions,
+       }) {
+    EXPECT_THAT(GetIds(), Contains(id));
+    EXPECT_EQ("/syncSetup", GetItem(id).route_path());
+  }
+
+  // Passphrase required hides Encryption options dynamically.
+  sync_service->GetUserSettings()->SetPassphraseRequired();
+  sync_service->FireStateChanged();
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kEncryptionOptions)));
+
+  // Disabling sync by enterprise policy hides the sync section controls.
+  sync_service->SetAllowedByEnterprisePolicy(false);
+  sync_service->FireStateChanged();
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kManageWhatYouSync)));
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kSyncBookmarks)));
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kManageSyncedData)));
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kPersonalizeGoogleServices)));
+}
+
 TEST_F(SettingsSearchPeopleSectionTest, GuestRegistersNothing) {
 #if BUILDFLAG(IS_CHROMEOS)
   user_manager()->LoginUser(user_manager()->AddGuestUser()->GetAccountId());

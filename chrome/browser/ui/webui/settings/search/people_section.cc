@@ -14,6 +14,7 @@
 #include "build/build_config.h"
 #include "chrome/browser/commerce/shopping_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/regional_capabilities/regional_capabilities_service_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/sync/sync_ui_util.h"
@@ -22,19 +23,25 @@
 #include "chrome/browser/ui/webui/settings/search/settings_section.h"
 #include "chrome/browser/ui/webui/settings/settings_utils.h"
 #include "chrome/common/webui_url_constants.h"
+#include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/commerce/core/shopping_service.h"
 #include "components/prefs/pref_service.h"
+#include "components/regional_capabilities/regional_capabilities_service.h"
 #include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/identity_manager/identity_utils.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/sync/base/features.h"
+#include "components/sync/base/user_selectable_type.h"
+#include "components/sync/service/sync_user_settings.h"
 
-#if !BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_CHROMEOS)
+#include "ash/constants/ash_features.h"
+#include "chromeos/constants/pref_names.h"
+#else
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/enterprise/util/managed_browser_utils.h"
 #include "chrome/browser/profiles/profile_manager.h"
-#include "chrome/grit/branded_strings.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_pref_names.h"
 #endif
@@ -60,6 +67,9 @@ constexpr int kAccountBreadcrumbs[] = {IDS_SETTINGS_HOME,
                                        IDS_SETTINGS_ACCOUNT_PAGE_TITLE};
 constexpr int kSyncSetupBreadcrumbs[] = {
     IDS_SETTINGS_HOME, IDS_SETTINGS_SYNC_SYNC_AND_NON_PERSONALIZED_SERVICES};
+constexpr int kSyncSetupAdvancedBreadcrumbs[] = {
+    IDS_SETTINGS_HOME, IDS_SETTINGS_SYNC_SYNC_AND_NON_PERSONALIZED_SERVICES,
+    IDS_SETTINGS_NEW_SYNC_ADVANCED_PAGE_TITLE};
 #if !BUILDFLAG(IS_CHROMEOS)
 constexpr int kManageProfileBreadcrumbs[] = {IDS_SETTINGS_HOME,
                                              IDS_SETTINGS_CUSTOMIZE_PROFILE};
@@ -74,6 +84,64 @@ constexpr SettingId kSpellCheckId = SettingId::kOpenChromeOsEnhancedSpellCheck;
 constexpr SettingId kSpellCheckId = SettingId::kEnhancedSpellCheck;
 #endif
 #endif
+
+struct SyncDataTypeItem {
+  SettingId id;
+  syncer::UserSelectableType type;
+  int title_id;
+};
+
+constexpr SyncDataTypeItem kSharedSyncDataTypes[] = {
+    {SettingId::kSyncBookmarks, syncer::UserSelectableType::kBookmarks,
+     IDS_SETTINGS_BOOKMARKS_CHECKBOX_LABEL},
+    {SettingId::kSyncReadingList, syncer::UserSelectableType::kReadingList,
+     IDS_SETTINGS_READING_LIST_CHECKBOX_LABEL},
+    {SettingId::kSyncAddressesAndMore, syncer::UserSelectableType::kAutofill,
+     IDS_SETTINGS_AUTOFILL_CHECKBOX_LABEL},
+    {SettingId::kSyncPaymentMethods, syncer::UserSelectableType::kPayments,
+     IDS_SYNC_DATATYPE_PAYMENTS_AND_INFO},
+    {SettingId::kSyncPasswordsAndPasskeys,
+     syncer::UserSelectableType::kPasswords,
+     IDS_SETTINGS_PASSWORDS_AND_PASSKEYS_CHECKBOX_LABEL},
+    {SettingId::kSyncSettings, syncer::UserSelectableType::kPreferences,
+     IDS_SETTINGS_SETTINGS_CHECKBOX_LABEL},
+    {SettingId::kSyncApps, syncer::UserSelectableType::kApps,
+     IDS_SETTINGS_APPS_CHECKBOX_LABEL},
+    {SettingId::kSyncExtensions, syncer::UserSelectableType::kExtensions,
+     IDS_SETTINGS_EXTENSIONS_CHECKBOX_LABEL},
+    {SettingId::kSyncThemes, syncer::UserSelectableType::kThemes,
+     IDS_SETTINGS_THEME_CHECKBOX_LABEL},
+    {SettingId::kSyncProductComparisons,
+     syncer::UserSelectableType::kProductComparison,
+     IDS_SETTINGS_PRODUCT_COMPARISONS_CHECKBOX_LABEL},
+};
+
+constexpr SyncDataTypeItem kSyncOnlyDataTypes[] = {
+    {SettingId::kSyncHistory, syncer::UserSelectableType::kHistory,
+     IDS_SETTINGS_HISTORY_CHECKBOX_LABEL},
+    {SettingId::kSyncOpenTabs, syncer::UserSelectableType::kTabs,
+     IDS_SETTINGS_OPEN_TABS_CHECKBOX_LABEL},
+    {SettingId::kSyncSavedTabGroups,
+     syncer::UserSelectableType::kSavedTabGroups,
+     IDS_SETTINGS_SAVED_TAB_GROUPS_CHECKBOX_LABEL},
+};
+
+// LINT.IfChange(ShouldShowSyncTogglesForStatusAction)
+// Mirrors shouldShowSyncTogglesForStatusAction() in sync_browser_proxy.ts.
+bool ShouldShowSyncTogglesForStatusAction(SyncStatusActionType action) {
+  switch (action) {
+    case SyncStatusActionType::kEnterPassphrase:
+    case SyncStatusActionType::kRetrieveTrustedVaultKeys:
+    case SyncStatusActionType::kConfirmSyncSettings:
+    case SyncStatusActionType::kShowBookmarksLimitHelpArticle:
+      return true;
+    case SyncStatusActionType::kNoAction:
+    case SyncStatusActionType::kReauthenticate:
+    case SyncStatusActionType::kUpgradeClient:
+      return false;
+  }
+}
+// LINT.ThenChange(//chrome/browser/resources/settings_shared/people_page/sync_browser_proxy.ts:ShouldShowSyncTogglesForStatusAction)
 
 }  // namespace
 
@@ -130,7 +198,12 @@ void PeopleSection::RegisterSearchItems() {
     sync_service_observation_.Observe(sync_service);
   }
   pref_change_registrar_.Init(profile_->GetPrefs());
-#if !BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_CHROMEOS)
+  pref_change_registrar_.Add(
+      chromeos::prefs::kFloatingSsoEnabled,
+      base::BindRepeating(&PeopleSection::UpdateSignInAndSyncItems,
+                          base::Unretained(this)));
+#else
   pref_change_registrar_.Add(
       prefs::kSigninAllowed,
       base::BindRepeating(&PeopleSection::UpdateSignInAndSyncItems,
@@ -219,6 +292,7 @@ void PeopleSection::UpdateSignInAndSyncItems() {
   if (state.is_signed_in) {
     RegisterAccountItems(state);
   }
+  RegisterSyncControlsItems(state);
   RegisterGoogleServicesItems(state);
 
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
@@ -307,6 +381,117 @@ void PeopleSection::RegisterAccountItems(const SignInSyncState& state) {
     AddTrackedLink(account, SettingId::kDeviceTabVisibility,
                    chrome::kDeviceTabVisibilitySubPage,
                    IDS_SETTINGS_DEVICE_TAB_VISIBILITY_TITLE);
+  }
+}
+
+void PeopleSection::RegisterSyncControlsItems(const SignInSyncState& state) {
+  syncer::SyncService* sync_service =
+      SyncServiceFactory::GetForProfile(profile_);
+  const bool has_blocking_sync_error =
+      state.has_error &&
+      state.status_action != SyncStatusActionType::kUpgradeClient &&
+      state.status_action !=
+          SyncStatusActionType::kShowBookmarksLimitHelpArticle;
+  const bool disallowed_by_policy =
+      sync_service &&
+      sync_service->HasDisableReason(
+          syncer::SyncService::DISABLE_REASON_ENTERPRISE_POLICY);
+  const bool sync_disabled = !sync_service || disallowed_by_policy;
+  const bool sync_prefs_available =
+      SyncServiceFactory::IsSyncAllowed(profile_) && sync_service &&
+      sync_service->IsEngineInitialized();
+  const syncer::UserSelectableTypeSet registered_types =
+      sync_prefs_available
+          ? sync_service->GetUserSettings()->GetRegisteredSelectableTypes()
+          : syncer::UserSelectableTypeSet();
+
+  // LINT.IfChange(SyncControlsVisibility)
+  // Mirrors sync_page.ts / sync_controls.ts.
+  const bool show_sync_section =
+      state.is_syncing && !sync_disabled &&
+      (!state.has_error ||
+       ShouldShowSyncTogglesForStatusAction(state.status_action));
+  const bool show_account_sync_controls =
+      state.is_signed_in && !has_blocking_sync_error &&
+      !(sync_prefs_available && sync_service->IsLocalSyncEnabled());
+  // LINT.ThenChange(
+  //     //chrome/browser/resources/settings/people_page/sync_page.ts:ComputeSyncSectionDisabled,
+  //     //chrome/browser/resources/settings/people_page/sync_controls.ts:SyncControlsHidden)
+
+  if (show_sync_section) {
+    Page sync_setup(registry(), chrome::kSyncSetupSubPage,
+                    kSyncSetupBreadcrumbs);
+    AddTrackedLink(sync_setup, SettingId::kManageWhatYouSync,
+                   chrome::kSyncSetupAdvancedSubPage,
+                   IDS_SETTINGS_NEW_SYNC_ADVANCED_PAGE_TITLE);
+  }
+
+  if (show_account_sync_controls || show_sync_section) {
+    Page sync_controls =
+        show_account_sync_controls
+            ? Page(registry(), chrome::kAccountSubPage, kAccountBreadcrumbs)
+            : Page(registry(), chrome::kSyncSetupAdvancedSubPage,
+                   kSyncSetupAdvancedBreadcrumbs);
+    if (show_account_sync_controls) {
+      AddTrackedItem(sync_controls, SettingId::kSyncHistoryAndTabs,
+                     IDS_SETTINGS_ACCOUNT_HISTORY_TOGGLE);
+    }
+    for (const SyncDataTypeItem& item : kSharedSyncDataTypes) {
+      if (!sync_prefs_available || registered_types.Has(item.type)) {
+        AddTrackedItem(sync_controls, item.id, item.title_id);
+      }
+    }
+#if BUILDFLAG(IS_CHROMEOS)
+    if (ash::features::IsFloatingSsoAllowed() &&
+        profile_->GetPrefs()->GetBoolean(
+            chromeos::prefs::kFloatingSsoEnabled) &&
+        (!sync_prefs_available ||
+         registered_types.Has(syncer::UserSelectableType::kCookies))) {
+      AddTrackedItem(sync_controls, SettingId::kSyncCookies,
+                     IDS_SETTINGS_COOKIES_CHECKBOX_LABEL);
+    }
+#endif
+    if (show_sync_section) {
+      for (const SyncDataTypeItem& item : kSyncOnlyDataTypes) {
+        if (!sync_prefs_available || registered_types.Has(item.type)) {
+          AddTrackedItem(sync_controls, item.id, item.title_id);
+        }
+      }
+    }
+  }
+
+  if (state.is_signed_in || show_sync_section) {
+    Page account_or_sync =
+        state.is_signed_in
+            ? Page(registry(), chrome::kAccountSubPage, kAccountBreadcrumbs)
+            : Page(registry(), chrome::kSyncSetupSubPage,
+                   kSyncSetupBreadcrumbs);
+    if (!profile_->IsChild()) {
+      AddTrackedItem(account_or_sync, SettingId::kManageSyncedData,
+                     IDS_SETTINGS_ACCOUNT_DATA_DASHBOARD);
+    }
+    AddTrackedItem(account_or_sync, SettingId::kPersonalizeGoogleServices,
+                   IDS_SETTINGS_PERSONALIZE_GOOGLE_SERVICES_TITLE_V2);
+    if (regional_capabilities::
+            RegionalCapabilitiesService* regional_capabilities =
+                regional_capabilities::RegionalCapabilitiesServiceFactory::
+                    GetForProfile(profile_);
+        regional_capabilities &&
+        regional_capabilities->MayShowLinkedGoogleServicesSetting()) {
+      AddTrackedItem(account_or_sync, SettingId::kWebAndAppActivity,
+                     IDS_SETTINGS_PERSONALIZE_GOOGLE_SERVICES_WAA_TITLE);
+      AddTrackedItem(
+          account_or_sync, SettingId::kLinkedGoogleServices,
+          IDS_SETTINGS_PERSONALIZE_GOOGLE_SERVICES_LINKED_SERVICES_TITLE);
+    }
+    const bool passphrase_required =
+        sync_prefs_available &&
+        sync_service->GetUserSettings()->IsPassphraseRequired() &&
+        sync_service->GetUserSettings()->IsInitialSyncFeatureSetupComplete();
+    if (!passphrase_required) {
+      AddTrackedItem(account_or_sync, SettingId::kEncryptionOptions,
+                     IDS_SETTINGS_ENCRYPTION_OPTIONS);
+    }
   }
 }
 

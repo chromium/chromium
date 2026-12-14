@@ -76,6 +76,7 @@ export enum StatusAction {
  * configurable, meaning that the user should still be able to interact with the
  * sync controls.
  */
+// LINT.IfChange(ShouldShowSyncTogglesForStatusAction)
 export function shouldShowSyncTogglesForStatusAction(
     statusAction: StatusAction|undefined): boolean {
   if (statusAction === undefined) {
@@ -96,6 +97,7 @@ export function shouldShowSyncTogglesForStatusAction(
       assertNotReachedCase(statusAction);
   }
 }
+// LINT.ThenChange(//chrome/browser/ui/webui/settings/search/people_section.cc:ShouldShowSyncTogglesForStatusAction)
 
 /**
  * The state of sync. This is the data structure sent back and forth between
