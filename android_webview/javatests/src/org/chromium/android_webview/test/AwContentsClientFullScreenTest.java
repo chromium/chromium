@@ -36,6 +36,9 @@ import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.test.util.DOMUtils;
 import org.chromium.content_public.browser.test.util.TouchCommon;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.TimeoutException;
 
 /**
@@ -373,6 +376,26 @@ public class AwContentsClientFullScreenTest extends AwParameterizedTest {
 
         DOMUtils.exitFullscreen(getWebContentsOnUiThread());
         mContentsClient.waitForCustomViewHidden();
+    }
+
+    // The WebContent library tracks fullscreen through this, e.g. to keep its context around.
+    @Test
+    @MediumTest
+    @Feature({"AndroidWebView"})
+    public void testFullscreenListenerToldOnEnterAndExit() throws Throwable {
+        // Only touched on the UI thread.
+        List<Boolean> calls = new ArrayList<>();
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> mTestContainerView.getAwContents().setFullscreenListener(calls::add));
+
+        doOnShowCustomViewTest(VIDEO_INSIDE_DIV_TEST_URL);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> mContentsClient.getExitCallback().onCustomViewHidden());
+        mContentsClient.waitForCustomViewHidden();
+
+        Assert.assertEquals(
+                Arrays.asList(true, false),
+                ThreadUtils.runOnUiThreadBlocking(() -> new ArrayList<>(calls)));
     }
 
     private boolean shouldPlayOnFullScreenView() throws Exception {

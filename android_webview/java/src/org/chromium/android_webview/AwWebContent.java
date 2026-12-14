@@ -81,6 +81,7 @@ public class AwWebContent {
     private @Nullable SurfaceBindingListener mSurfaceBindingListener;
     private boolean mIsDestroyed;
     private boolean mClearBfCacheOnHardwareAcceleration = true;
+    private @Nullable Callback<Boolean> mFullscreenListener;
 
     public AwWebContent(StartupController startupController) {
         mStartupController = startupController;
@@ -89,6 +90,11 @@ public class AwWebContent {
     /** See {@link AwSettings#setClearBfCacheOnHardwareAcceleration}. */
     public void setClearBfCacheOnHardwareAcceleration(boolean clear) {
         mClearBfCacheOnHardwareAcceleration = clear;
+    }
+
+    /** See {@link AwContents#setFullscreenListener}. */
+    public void setFullscreenListener(Callback<Boolean> listener) {
+        mFullscreenListener = listener;
     }
 
     /**
@@ -256,6 +262,7 @@ public class AwWebContent {
             mAwContents
                     .getSettings()
                     .setClearBfCacheOnHardwareAcceleration(mClearBfCacheOnHardwareAcceleration);
+            mAwContents.setFullscreenListener(mFullscreenListener);
         } else {
             host.initSettings(mAwContents.getSettings());
             mAwContents.adopt(containerView, internalAccessAdapter);

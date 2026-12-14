@@ -11,13 +11,21 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.support_lib_boundary.web.WebContentConfig;
 
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 /** Builder for AwWebContent. */
 @NullMarked
 /* package */ class WebContentBuilder
         implements BiConsumer<@WebContentConfig Integer, @Nullable Object> {
+    private @Nullable Consumer<Boolean> mFullscreenListener;
+
     @Override
+    @SuppressWarnings("unchecked")
     public void accept(@WebContentConfig Integer key, @Nullable Object value) {
+        if (key == WebContentConfig.FULLSCREEN_LISTENER) {
+            mFullscreenListener = (Consumer<Boolean>) value;
+            return;
+        }
         if (key < 0) {
             throw new UnsupportedOperationException(
                     "The current WebView version doesn't support this config: " + key);
@@ -30,6 +38,10 @@ import java.util.function.BiConsumer;
         AwWebContent webContent = new AwWebContent(startupController);
         // Only turned off for WebContents for now, to limit the compatibility risk.
         webContent.setClearBfCacheOnHardwareAcceleration(false);
+        Consumer<Boolean> fullscreenListener = mFullscreenListener;
+        if (fullscreenListener != null) {
+            webContent.setFullscreenListener(fullscreenListener::accept);
+        }
         return webContent;
     }
 }

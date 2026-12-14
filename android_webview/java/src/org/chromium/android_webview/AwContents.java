@@ -550,6 +550,7 @@ public class AwContents implements SmartClipProvider {
     private AwViewMethods mCurrentAwViewMethods;
     private final AwViewMethods mPrimaryAwViewMethods;
     @Nullable private FullScreenState mFullScreenState;
+    @Nullable private Callback<Boolean> mFullscreenListener;
 
     // True when this AwContents has been destroyed.
     // Do not use directly, call isDestroyed() instead.
@@ -1494,6 +1495,7 @@ public class AwContents implements SmartClipProvider {
         mFullScreenState = new FullScreenState();
         mFullScreenState.enterFullScreen();
         mTopInsetsController.setInFullscreen(true);
+        if (mFullscreenListener != null) mFullscreenListener.onResult(true);
 
         return mFullScreenState.getFullScreenView();
     }
@@ -1518,6 +1520,11 @@ public class AwContents implements SmartClipProvider {
         mFullScreenState.exitFullScreen();
         mFullScreenState = null;
         mTopInsetsController.setInFullscreen(false);
+        if (mFullscreenListener != null) mFullscreenListener.onResult(false);
+    }
+
+    public void setFullscreenListener(@Nullable Callback<Boolean> listener) {
+        mFullscreenListener = listener;
     }
 
     /**

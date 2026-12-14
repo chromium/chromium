@@ -23,6 +23,12 @@ import java.lang.annotation.Target;
  */
 @NullMarked
 @Target(ElementType.TYPE_USE)
-@IntDef({})
+@IntDef({WebContentConfig.FULLSCREEN_LISTENER})
 @Retention(RetentionPolicy.SOURCE)
-public @interface WebContentConfig {}
+public @interface WebContentConfig {
+    /**
+     * {@code Consumer<Boolean>}: told when the page enters (true) or exits (false) fullscreen.
+     * Passing one also means the library can handle the page going fullscreen.
+     */
+    int FULLSCREEN_LISTENER = 0;
+}
