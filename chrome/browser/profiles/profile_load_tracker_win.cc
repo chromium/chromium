@@ -10,10 +10,12 @@
 #include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
+#include "base/functional/bind.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/no_destructor.h"
 #include "base/strings/strcat.h"
 #include "base/threading/thread_restrictions.h"
+#include "chrome/browser/lifetime/application_lifetime_desktop.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/profile_metrics/browser_profile_type.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
@@ -100,6 +102,12 @@ ProfileLoadTracker::ProfileLoadTracker(Profile& profile)
       base::StrCat({"Profile.Windows.ProfileLockStatus.", histogram_suffix_}),
       acquired_reason);
 
+  // `base::Unretained(this)` is safe because `session_ending_subscription_`
+  // cancels the callback upon `this` destruction.
+  session_ending_subscription_ = chrome::AddSessionEndingCallback(
+      base::BindOnce(&ProfileLoadTracker::DeleteDirtyAndReleaseLock,
+                     base::Unretained(this)));
+
   // The lock file was successfully created/opened, such that this process
   // exclusively owns write access to it, and thus, ProfilePreviousExitStatus
   // may be recorded, assuming all goes well henceforth. Create/open locked
@@ -170,6 +178,10 @@ ProfileLoadTracker::ProfileLoadTracker(Profile& profile)
 }
 
 ProfileLoadTracker::~ProfileLoadTracker() {
+  DeleteDirtyAndReleaseLock();
+}
+
+void ProfileLoadTracker::DeleteDirtyAndReleaseLock() {
   if (lock_file_.IsValid()) {
     base::ScopedAllowBlocking allow_blocking;
     base::FilePath dirty_path = profile_dir_.Append(kDirtyFileName);

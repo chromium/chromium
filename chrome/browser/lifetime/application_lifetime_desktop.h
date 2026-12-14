@@ -73,6 +73,18 @@ void OnClosingAllBrowsers(bool closing);
 base::CallbackListSubscription AddClosingAllBrowsersCallback(
     base::RepeatingCallback<void(bool)> closing_all_browsers_callback);
 
+// Registers a UI-thread-only callback that will be invoked synchronously right
+// before `SessionEnding()` terminates the process via
+// `TerminateCurrentProcessImmediately()`. Callbacks run with blocking allowed
+// after `BrowserProcessImpl::EndSession()` has flushed state, under an OS
+// shutdown deadline, so work must be fast and bounded.
+base::CallbackListSubscription AddSessionEndingCallback(
+    base::OnceClosure session_ending_callback);
+
+// Invokes all registered session-ending callbacks without terminating the
+// process. For use in tests only.
+void NotifySessionEndingCallbacksForTesting();
+
 // Sets the exit type to `ExitType::kClean` for all browser profiles.
 void MarkAsCleanShutdown();
 

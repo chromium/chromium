@@ -95,6 +95,11 @@ base::RepeatingCallbackList<void(bool)>& GetClosingAllBrowsersCallbackList() {
   return *callback_list;
 }
 
+base::OnceCallbackList<void()>& GetSessionEndingCallbackList() {
+  static base::NoDestructor<base::OnceCallbackList<void()>> callback_list;
+  return *callback_list;
+}
+
 // Saves the number of tabs and windows per profile to prefs before restart.
 void SavePreRestartTabWindowCounts() {
   if (!base::FeatureList::IsEnabled(features::kRecordTabWindowDiffOnRestart)) {
@@ -542,6 +547,11 @@ void SessionEnding() {
   }
 #endif
 
+  // Run any final session-ending cleanup callbacks right before terminating
+  // the process, since `TerminateCurrentProcessImmediately()` skips C++
+  // destructors.
+  GetSessionEndingCallbackList().Notify();
+
 #if BUILDFLAG(IS_WIN)
   base::win::SetShouldCrashOnProcessDetach(false);
 #endif  // BUILDFLAG(IS_WIN)
@@ -578,6 +588,15 @@ base::CallbackListSubscription AddClosingAllBrowsersCallback(
     base::RepeatingCallback<void(bool)> closing_all_browsers_callback) {
   return GetClosingAllBrowsersCallbackList().Add(
       std::move(closing_all_browsers_callback));
+}
+
+base::CallbackListSubscription AddSessionEndingCallback(
+    base::OnceClosure session_ending_callback) {
+  return GetSessionEndingCallbackList().Add(std::move(session_ending_callback));
+}
+
+void NotifySessionEndingCallbacksForTesting() {
+  GetSessionEndingCallbackList().Notify();
 }
 
 void MarkAsCleanShutdown() {

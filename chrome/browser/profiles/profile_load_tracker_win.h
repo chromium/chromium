@@ -7,6 +7,7 @@
 
 #include <string_view>
 
+#include "base/callback_list.h"
 #include "base/feature.h"
 #include "base/files/file.h"
 #include "base/files/file_path.h"
@@ -27,8 +28,9 @@ BASE_DECLARE_FEATURE(kProfileLoadTracker);
 // FLAG_DELETE_ON_CLOSE.
 //
 // Profile.dirty: Only ever created after `Profile.lock` is exclusively
-// acquired. Deleted during tracker destruction during profile teardown (clean
-// exit). Its presence on profile load indicates a previous unclean shutdown.
+// acquired. Deleted during tracker destruction on profile teardown (clean exit)
+// or during `chrome::SessionEnding()`. Its presence on profile load indicates a
+// previous unclean shutdown.
 //
 // Profile.waiting_for_crash_ack: Locked behind Profile.lock. Created on profile
 // load only if Profile.dirty was already present. Deleted when the user
@@ -101,8 +103,9 @@ class ProfileLoadTracker {
   // by the OS on close/crash due to FLAG_DELETE_ON_CLOSE.
   static constexpr base::FilePath::CharType kLockFileName[] =
       FILE_PATH_LITERAL("Profile.lock");
-  // Created on profile load. Deleted during destructor (clean exit). If it
-  // already exists on profile load, it indicates an unclean shutdown.
+  // Created on profile load. Deleted during destructor (clean exit) or
+  // `chrome::SessionEnding()`. If it already exists on profile load, it
+  // indicates an unclean shutdown.
   static constexpr base::FilePath::CharType kDirtyFileName[] =
       FILE_PATH_LITERAL("Profile.dirty");
   // Created on profile load if Profile.dirty was already present. Deleted
@@ -115,6 +118,10 @@ class ProfileLoadTracker {
   void AckCrashForTracking();
 
  private:
+  // Deletes `Profile.dirty` and releases `Profile.lock` if held. Idempotent so
+  // it can be invoked both on `chrome::SessionEnding()` and in the destructor.
+  void DeleteDirtyAndReleaseLock();
+
   const std::string_view histogram_suffix_;
   const base::FilePath profile_dir_;
 
@@ -122,6 +129,11 @@ class ProfileLoadTracker {
   // the handle will automatically delete the `lock_file_` due to
   // FLAG_DELETE_ON_CLOSE.
   base::File lock_file_;
+
+  // Ensures `DeleteDirtyAndReleaseLock()` runs during `chrome::SessionEnding()`
+  // before `TerminateCurrentProcessImmediately()` skips
+  // `~ProfileLoadTracker()`.
+  base::CallbackListSubscription session_ending_subscription_;
 };
 
 #endif  // CHROME_BROWSER_PROFILES_PROFILE_LOAD_TRACKER_WIN_H_
