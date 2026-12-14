@@ -1080,6 +1080,7 @@ if (!is_android) {
       "//skia",
       "//ui/base:features",
       "//ui/base:types",
+      "//ui/base/mojom",
       "//ui/gfx",
       "//ui/gfx:test_support",
       "//url",

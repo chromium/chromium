@@ -167,6 +167,7 @@ source_set("browser_tests") {
     "//extensions/common",
     "//testing/gtest",
     "//ui/base:types",
+    "//ui/base/mojom",
     "//url",
   ]
 }

@@ -176,6 +176,7 @@ source_set("app_launch_params") {
     ":intents",
     "//base",
     "//ui/base:types",
+    "//ui/base/mojom",
     "//ui/display/types",
     "//ui/gfx/geometry",
     "//url",

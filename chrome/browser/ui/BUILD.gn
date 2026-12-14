@@ -667,6 +667,7 @@ if (!is_android) {
       "//components/sessions",
       "//ui/actions",
       "//ui/base:types",
+      "//ui/base/mojom",
       "//ui/base/unowned_user_data",
     ]
   }
@@ -779,6 +780,7 @@ if (!is_android) {
       "//printing/buildflags",
       "//ui/actions",
       "//ui/base:types",
+      "//ui/base/mojom",
     ]
   }
 

@@ -38,6 +38,7 @@ static_library("skyvault") {
     "//components/strings:components_strings",
     "//content/public/browser",
     "//ui/base:types",
+    "//ui/base/mojom",
     "//ui/gfx",
     "//ui/web_dialogs",
     "//ui/webui",

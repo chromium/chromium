@@ -36,6 +36,7 @@ source_set("bookmark_bar") {
     ":mojom",
     "//base",
     "//ui/base:types",
+    "//ui/base/mojom",
     "//ui/base/mojom:ui_base_types",
   ]
 }

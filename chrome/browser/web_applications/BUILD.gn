@@ -889,6 +889,7 @@ source_set("prevent_close_test_support") {
     "//components/policy/core/common:test_support",
     "//components/webapps/common",
     "//ui/base:types",
+    "//ui/base/mojom",
   ]
 }
 

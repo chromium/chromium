@@ -310,6 +310,7 @@ if (!is_android) {
       "//third_party/omnibox_proto",
       "//third_party/zlib/google:compression_utils",
       "//ui/base:types",
+      "//ui/base/mojom",
       "//ui/gfx",
       "//ui/gfx/codec",
       "//ui/gfx/geometry",

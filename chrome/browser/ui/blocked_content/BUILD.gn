@@ -25,6 +25,7 @@ source_set("blocked_content") {
     "//content/public/common",
     "//third_party/blink/public/common",
     "//ui/base:types",
+    "//ui/base/mojom",
     "//ui/base/unowned_user_data",
     "//url",
   ]

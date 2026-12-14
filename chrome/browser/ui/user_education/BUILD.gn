@@ -23,6 +23,7 @@ source_set("user_education") {
     "//components/user_education/common",
     "//ui/base:types",
     "//ui/base/idle",
+    "//ui/base/mojom",
     "//ui/base/unowned_user_data",
     "//url",
   ]

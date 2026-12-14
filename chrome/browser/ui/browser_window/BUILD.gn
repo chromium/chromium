@@ -39,6 +39,7 @@ source_set("browser_window") {
       "//extensions/buildflags",
       "//services/on_device_model/public/cpp:buildflags",
       "//ui/base:types",
+      "//ui/base/mojom",
     ]
   }
 }

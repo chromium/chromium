@@ -44,6 +44,7 @@ source_set("controllers") {
       "//components/browser_apis/ui_controllers/bookmark_bar:impl",
       "//components/profile_metrics",
       "//ui/base:types",
+      "//ui/base/mojom",
       "//ui/gfx/geometry",
       "//ui/views",
     ]

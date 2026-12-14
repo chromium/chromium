@@ -257,6 +257,7 @@ if (!is_android) {
       "//third_party/metrics_proto",
       "//third_party/omnibox_proto",
       "//ui/base:types",
+      "//ui/base/mojom",
       "//ui/base/unowned_user_data",
       "//url",
     ]

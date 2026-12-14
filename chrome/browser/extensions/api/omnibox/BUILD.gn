@@ -21,6 +21,7 @@ source_set("omnibox") {
     "//extensions/browser",
     "//extensions/common",
     "//ui/base:types",
+    "//ui/base/mojom",
   ]
 
   deps = [

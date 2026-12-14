@@ -1232,6 +1232,7 @@ if (enable_dice_support) {
       "//chrome/browser/ui/profiles",
       "//chrome/common:constants",
       "//ui/base:types",
+      "//ui/base/mojom",
     ]
   }
 

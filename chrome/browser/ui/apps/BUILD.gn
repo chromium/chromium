@@ -18,6 +18,7 @@ source_set("apps") {
     "//chrome/browser:shell_integration",
     "//extensions/browser",
     "//ui/base:types",
+    "//ui/base/mojom",
     "//ui/gfx/geometry",
   ]
 }

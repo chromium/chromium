@@ -109,6 +109,7 @@ source_set("browser_tests") {
     "//content/public/browser",
     "//content/test:test_support",
     "//ui/base:types",
+    "//ui/base/mojom",
     "//ui/events:event_constants",
     "//ui/events:test_support",
     "//ui/gfx",

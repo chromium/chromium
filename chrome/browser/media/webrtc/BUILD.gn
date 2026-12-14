@@ -131,6 +131,7 @@ source_set("webrtc") {
     "//services/network/public/mojom",
     "//third_party/blink/public/common",
     "//ui/base:types",
+    "//ui/base/mojom",
     "//ui/gfx",
     "//ui/gfx/geometry",
     "//url",
