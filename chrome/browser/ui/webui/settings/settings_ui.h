@@ -11,6 +11,7 @@
 #include "base/callback_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/webui/settings/agents/mojom/agents.mojom.h"
 #include "chrome/browser/ui/webui/settings/search/mojom/settings_search.mojom.h"
 #include "chrome/common/buildflags.h"
 #include "chrome/common/webui_url_constants.h"
@@ -55,6 +56,7 @@ class SettingsSection;
 
 namespace settings {
 
+class AgentsHandler;
 class SettingsUI;
 
 class SettingsUIConfig : public content::DefaultWebUIConfig<SettingsUI> {
@@ -70,6 +72,7 @@ class SettingsUI
       public help_bubble::mojom::HelpBubbleHandlerFactory,
       public customize_color_scheme_mode::mojom::
           CustomizeColorSchemeModeHandlerFactory,
+      public settings_agents::mojom::AgentsHandlerFactory,
       public settings_search::mojom::SettingsSearchHandlerFactory
 #if !BUILDFLAG(IS_CHROMEOS)
     ,
@@ -125,6 +128,11 @@ class SettingsUI
   void BindInterface(
       mojo::PendingReceiver<customize_color_scheme_mode::mojom::
                                 CustomizeColorSchemeModeHandlerFactory>
+          pending_receiver);
+
+  // Binds the agents handler factory when agents settings are enabled.
+  void BindInterface(
+      mojo::PendingReceiver<settings_agents::mojom::AgentsHandlerFactory>
           pending_receiver);
 
   // Binds the native settings search handler factory when the feature is
@@ -198,6 +206,17 @@ class SettingsUI
   mojo::Receiver<customize_color_scheme_mode::mojom::
                      CustomizeColorSchemeModeHandlerFactory>
       customize_color_scheme_mode_handler_factory_receiver_{this};
+
+  // settings_agents::mojom::AgentsHandlerFactory:
+  void CreateAgentsHandler(
+      mojo::PendingRemote<settings_agents::mojom::AgentsPage> page,
+      mojo::PendingReceiver<settings_agents::mojom::AgentsHandler> handler)
+      override;
+  void OnAgentsHandlerDisconnected();
+
+  std::unique_ptr<AgentsHandler> agents_handler_;
+  mojo::Receiver<settings_agents::mojom::AgentsHandlerFactory>
+      agents_handler_factory_receiver_{this};
 
   // settings_search::mojom::SettingsSearchHandlerFactory:
   void CreateSettingsSearchHandler(

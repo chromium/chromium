@@ -13,11 +13,13 @@
 #include <vector>
 
 #include "base/feature_list.h"
+#include "base/functional/bind.h"
 #include "base/memory/ptr_util.h"
 #include "base/strings/strcat.h"
 #include "base/values.h"
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
+#include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/browser_features.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/commerce/shopping_service_factory.h"
@@ -62,6 +64,7 @@
 #include "chrome/browser/ui/webui/sanitized_image/sanitized_image_source.h"
 #include "chrome/browser/ui/webui/settings/about_handler.h"
 #include "chrome/browser/ui/webui/settings/accessibility_main_handler.h"
+#include "chrome/browser/ui/webui/settings/agents_handler.h"
 #include "chrome/browser/ui/webui/settings/appearance_handler.h"
 #include "chrome/browser/ui/webui/settings/browser_lifetime_handler.h"
 #include "chrome/browser/ui/webui/settings/device_tab_visibility_handler.h"
@@ -227,6 +230,10 @@ std::string_view GetAiSettingsSection(
   return enablement.ShouldShowSettingsPage()
              ? glic::GetGlicProviderSpec(profile).GetSettingsSectionId()
              : "";
+}
+
+bool IsAgentsSettingsEnabled(Profile* profile) {
+  return agents::AgentServiceFactory::GetForProfile(profile) != nullptr;
 }
 
 }  // namespace
@@ -750,9 +757,7 @@ SettingsUI::SettingsUI(content::WebUI* web_ui)
   show_ai_features_section = true;
 #endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
 
-  const bool show_agents_settings =
-      base::FeatureList::IsEnabled(features::kAgents) &&
-      profile->IsRegularProfile();
+  const bool show_agents_settings = IsAgentsSettingsEnabled(profile);
   html_source->AddBoolean("showAgentsSettings", show_agents_settings);
   show_ai_features_section |= show_agents_settings;
 
@@ -989,6 +994,42 @@ void SettingsUI::BindInterface(
   }
   customize_color_scheme_mode_handler_factory_receiver_.Bind(
       std::move(pending_receiver));
+}
+
+void SettingsUI::BindInterface(
+    mojo::PendingReceiver<settings_agents::mojom::AgentsHandlerFactory>
+        pending_receiver) {
+  if (!IsAgentsSettingsEnabled(Profile::FromWebUI(web_ui()))) {
+    return;
+  }
+  agents_handler_.reset();
+  agents_handler_factory_receiver_.reset();
+  agents_handler_factory_receiver_.Bind(std::move(pending_receiver));
+}
+
+void SettingsUI::CreateAgentsHandler(
+    mojo::PendingRemote<settings_agents::mojom::AgentsPage> page,
+    mojo::PendingReceiver<settings_agents::mojom::AgentsHandler> handler) {
+  Profile* profile = Profile::FromWebUI(web_ui());
+  if (!IsAgentsSettingsEnabled(profile)) {
+    return;
+  }
+  if (agents_handler_) {
+    agents_handler_factory_receiver_.ReportBadMessage(
+        "CreateAgentsHandler called more than once.");
+    return;
+  }
+  agents_handler_ = std::make_unique<AgentsHandler>(
+      std::move(handler), std::move(page), profile, web_ui());
+  // `base::Unretained(this)` is safe because `agents_handler_` (and its
+  // `mojo::Receiver`) is owned by `SettingsUI`, so the disconnect callback
+  // cannot run after `this` is destroyed.
+  agents_handler_->SetDisconnectHandler(base::BindOnce(
+      &SettingsUI::OnAgentsHandlerDisconnected, base::Unretained(this)));
+}
+
+void SettingsUI::OnAgentsHandlerDisconnected() {
+  agents_handler_.reset();
 }
 
 void SettingsUI::BindInterface(

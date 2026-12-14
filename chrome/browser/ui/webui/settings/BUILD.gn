@@ -25,6 +25,7 @@ source_set("settings") {
   sources = [
     "about_handler.h",
     "accessibility_main_handler.h",
+    "agents_handler.h",
     "appearance_handler.h",
     "browser_lifetime_handler.h",
     "captions_handler.h",
@@ -70,6 +71,7 @@ source_set("settings") {
     ":element_ids",
     "//base",
     "//chrome/browser:shell_integration",
+    "//chrome/browser/agents",
     "//chrome/browser/engagement",
     "//chrome/browser/importer",
     "//chrome/browser/net",
@@ -84,6 +86,7 @@ source_set("settings") {
     "//chrome/browser/ui/safety_hub",
     "//chrome/browser/ui/search_engines",
     "//chrome/browser/ui/webui/help",
+    "//chrome/browser/ui/webui/settings/agents/mojom",
     "//chrome/browser/ui/webui/settings/search/mojom",
     "//chrome/browser/upgrade_detector",
     "//chrome/browser/web_applications",
@@ -159,6 +162,7 @@ source_set("impl") {
   sources = [
     "about_handler.cc",
     "accessibility_main_handler.cc",
+    "agents_handler.cc",
     "appearance_handler.cc",
     "browser_lifetime_handler.cc",
     "captions_handler.cc",
@@ -215,6 +219,7 @@ source_set("impl") {
     "//chrome/browser/accessibility",
     "//chrome/browser/actor",
     "//chrome/browser/affiliations",
+    "//chrome/browser/agents",
     "//chrome/browser/apps/app_service",
     "//chrome/browser/autocomplete:aim_eligibility_service",
     "//chrome/browser/autofill",
@@ -575,6 +580,7 @@ if (!is_android) {
   source_set("unit_tests") {
     testonly = true
     sources = [
+      "agents_handler_unittest.cc",
       "device_tab_visibility_handler_unittest.cc",
       "dictation_handler_unittest.cc",
       "downloads_handler_unittest.cc",
@@ -605,6 +611,7 @@ if (!is_android) {
       "//chrome/browser:defaults",
       "//chrome/browser:global_features",
       "//chrome/browser/affiliations",
+      "//chrome/browser/agents",
       "//chrome/browser/apps/app_service",
       "//chrome/browser/autofill",
       "//chrome/browser/bluetooth",
@@ -754,6 +761,7 @@ if (!is_android) {
       "//third_party/blink/public/common",
       "//ui/base",
       "//ui/events/devices",
+      "//ui/gfx:test_support",
       "//ui/webui",
       "//url",
     ]
