@@ -1031,28 +1031,14 @@ class StoragePartitionImpl::DataDeletionHelper {
 
   ~DataDeletionHelper() = default;
 
-  void ClearData(
-      base::WeakPtr<StoragePartitionImpl> storage_partition,
-      const blink::StorageKey& storage_key,
-      BrowsingDataFilterBuilder* filter_builder,
-      StorageKeyPolicyMatcherFunction storage_key_policy_matcher,
-      CookieDeletionFilterPtr cookie_deletion_filter,
-      const base::FilePath& path,
-      DOMStorageContextWrapper* dom_storage_context,
-      storage::QuotaManager* quota_manager,
-      storage::SpecialStoragePolicy* special_storage_policy,
-      storage::FileSystemContext* filesystem_context,
-      network::mojom::CookieManager* cookie_manager,
-#if BUILDFLAG(ENABLE_LIBRARY_CDMS)
-      CdmStorageManager* cdm_storage_manager,
-#endif  // BUILDFLAG(ENABLE_LIBRARY_CDMS)
-      network::mojom::DeviceBoundSessionManager* device_bound_session_manager,
-      KeepAliveURLLoaderService* keep_alive_url_loader_service,
-      DeclarativePerformanceObserverStore*
-          declarative_performance_observer_store,
-      bool perform_storage_cleanup,
-      const base::Time begin,
-      const base::Time end);
+  void ClearData(StoragePartitionImpl& storage_partition,
+                 const blink::StorageKey& storage_key,
+                 BrowsingDataFilterBuilder* filter_builder,
+                 StorageKeyPolicyMatcherFunction storage_key_policy_matcher,
+                 CookieDeletionFilterPtr cookie_deletion_filter,
+                 bool perform_storage_cleanup,
+                 const base::Time begin,
+                 const base::Time end);
 
  private:
   // For debugging purposes. Please add new deletion tasks at the end.
@@ -2982,24 +2968,9 @@ void StoragePartitionImpl::ClearDataImpl(
   // `helper` deletes itself when done in
   // DataDeletionHelper::DecrementTaskCount().
   deletion_helpers_running_++;
-  // Only clear the GPU shader disk caches that the renderers of this partition
-  // use (see GetGpuShaderDiskCachePath()).
-  base::FilePath path;
-  if (remove_mask & REMOVE_DATA_MASK_SHADER_CACHE) {
-    path = GetGpuShaderDiskCachePath().value_or(base::FilePath());
-  }
   helper->ClearData(
-      weak_factory_.GetWeakPtr(), storage_key, filter_builder,
-      std::move(storage_key_policy_matcher), std::move(cookie_deletion_filter),
-      path, dom_storage_context_.get(), quota_manager_.get(),
-      special_storage_policy_.get(), filesystem_context_.get(),
-      GetCookieManagerForBrowserProcess(),
-#if BUILDFLAG(ENABLE_LIBRARY_CDMS)
-      cdm_storage_manager_.get(),
-#endif  // BUILDFLAG(ENABLE_LIBRARY_CDMS)
-      GetDeviceBoundSessionManager(), GetKeepAliveURLLoaderService(),
-      declarative_performance_observer_store_.get(), perform_storage_cleanup,
-      begin, end);
+      *this, storage_key, filter_builder, std::move(storage_key_policy_matcher),
+      std::move(cookie_deletion_filter), perform_storage_cleanup, begin, end);
 }
 
 void StoragePartitionImpl::DeletionHelperDone(base::OnceClosure callback) {
@@ -3086,23 +3057,11 @@ void StoragePartitionImpl::DataDeletionHelper::RecordUnfinishedSubTasks() {
 }
 
 void StoragePartitionImpl::DataDeletionHelper::ClearData(
-    base::WeakPtr<StoragePartitionImpl> storage_partition,
+    StoragePartitionImpl& storage_partition,
     const blink::StorageKey& storage_key,
     BrowsingDataFilterBuilder* filter_builder,
     StorageKeyPolicyMatcherFunction storage_key_policy_matcher,
     CookieDeletionFilterPtr cookie_deletion_filter,
-    const base::FilePath& path,
-    DOMStorageContextWrapper* dom_storage_context,
-    storage::QuotaManager* quota_manager,
-    storage::SpecialStoragePolicy* special_storage_policy,
-    storage::FileSystemContext* filesystem_context,
-    network::mojom::CookieManager* cookie_manager,
-#if BUILDFLAG(ENABLE_LIBRARY_CDMS)
-    CdmStorageManager* cdm_storage_manager,
-#endif  // BUILDFLAG(ENABLE_LIBRARY_CDMS)
-    network::mojom::DeviceBoundSessionManager* device_bound_session_manager,
-    KeepAliveURLLoaderService* keep_alive_url_loader_service,
-    DeclarativePerformanceObserverStore* declarative_performance_observer_store,
     bool perform_storage_cleanup,
     const base::Time begin,
     const base::Time end) {
@@ -3126,9 +3085,6 @@ void StoragePartitionImpl::DataDeletionHelper::ClearData(
   base::ScopedClosureRunner synchronous_clear_operations(
       CreateTaskCompletionClosure(TracingDataType::kSynchronous));
 
-  scoped_refptr<storage::SpecialStoragePolicy> storage_policy_ref =
-      base::WrapRefCounted(special_storage_policy);
-
   StorageKeyMatcherFunction storage_key_matcher =
       filter_builder ? filter_builder->BuildStorageKeyFilter()
                      : StorageKeyMatcherFunction();
@@ -3136,21 +3092,21 @@ void StoragePartitionImpl::DataDeletionHelper::ClearData(
   // This is preferred for new storage APIs to reduce the complexity.
   auto generic_filter = CreateGenericStorageKeyMatcher(
       storage_key, storage_key_matcher, storage_key_policy_matcher,
-      storage_policy_ref);
+      storage_partition.special_storage_policy_);
 
   auto combined_storage_key_matcher = CombineStorageKeyMatcherFunctions(
       storage_key_matcher, storage_key_policy_matcher);
 
   if (remove_mask_ & REMOVE_DATA_MASK_DECLARATIVE_PERFORMANCE_OBSERVER) {
-    if (declarative_performance_observer_store) {
+    if (DeclarativePerformanceObserverStore* store =
+            storage_partition.declarative_performance_observer_store_.get()) {
       auto completion_callback = CreateTaskCompletionClosure(
           TracingDataType::kDeclarativePerformanceObserver);
       if (!storage_key_origin_empty) {
-        declarative_performance_observer_store->ClearDataForOrigin(
-            storage_key.origin(), std::move(completion_callback));
+        store->ClearDataForOrigin(storage_key.origin(),
+                                  std::move(completion_callback));
       } else if (generic_filter.is_null()) {
-        declarative_performance_observer_store->ClearAllData(
-            std::move(completion_callback));
+        store->ClearAllData(std::move(completion_callback));
       } else {
         auto origin_matcher = base::BindRepeating(
             [](const StorageKeyMatcherFunction& filter,
@@ -3158,8 +3114,8 @@ void StoragePartitionImpl::DataDeletionHelper::ClearData(
               return filter.Run(blink::StorageKey::CreateFirstParty(origin));
             },
             generic_filter);
-        declarative_performance_observer_store->ClearDataWithFilter(
-            std::move(origin_matcher), std::move(completion_callback));
+        store->ClearDataWithFilter(std::move(origin_matcher),
+                                   std::move(completion_callback));
       }
     }
   }
@@ -3178,12 +3134,14 @@ void StoragePartitionImpl::DataDeletionHelper::ClearData(
   const bool clear_inactive_keepalive_loads =
       (remove_mask_ & REMOVE_DATA_MASK_INACTIVE_KEEPALIVE_LOADS) != 0;
   std::vector<base::UnguessableToken> cancelled_keepalive_tokens;
-  if ((clear_active_keepalive_loads || clear_inactive_keepalive_loads) &&
-      keep_alive_url_loader_service) {
-    cancelled_keepalive_tokens =
-        keep_alive_url_loader_service->ClearKeepAliveURLLoaders(
-            generic_filter, clear_active_keepalive_loads,
-            clear_inactive_keepalive_loads);
+  if (clear_active_keepalive_loads || clear_inactive_keepalive_loads) {
+    if (KeepAliveURLLoaderService* keep_alive_url_loader_service =
+            storage_partition.GetKeepAliveURLLoaderService()) {
+      cancelled_keepalive_tokens =
+          keep_alive_url_loader_service->ClearKeepAliveURLLoaders(
+              generic_filter, clear_active_keepalive_loads,
+              clear_inactive_keepalive_loads);
+    }
   }
 
   base::OnceClosure cookies_done;
@@ -3216,8 +3174,8 @@ void StoragePartitionImpl::DataDeletionHelper::ClearData(
   network::mojom::ClearDataFilterPtr device_bound_sessions_filter;
   base::OnceClosure device_bound_sessions_done;
   if (remove_mask_ & REMOVE_DATA_MASK_DEVICE_BOUND_SESSIONS &&
-      device_bound_session_manager &&
-      (filter_builder || storage_key_policy_matcher.is_null())) {
+      (filter_builder || storage_key_policy_matcher.is_null()) &&
+      storage_partition.GetDeviceBoundSessionManager()) {
     if (filter_builder) {
       device_bound_sessions_filter =
           filter_builder->BuildNetworkServiceFilter();
@@ -3237,13 +3195,11 @@ void StoragePartitionImpl::DataDeletionHelper::ClearData(
   if (!cancelled_keepalive_tokens.empty()) {
     base::OnceClosure keepalive_done =
         CreateTaskCompletionClosure(TracingDataType::kKeepAliveLoads);
-    network::mojom::NetworkContext* network_context =
-        storage_partition->GetNetworkContext();
-    network_context->CancelKeepaliveRequests(
+    storage_partition.GetNetworkContext()->CancelKeepaliveRequests(
         std::move(cancelled_keepalive_tokens),
         mojo::WrapCallbackWithDefaultInvokeIfNotRun(
             base::BindOnce(&DeleteCookiesAndDeviceBoundSessions,
-                           std::move(storage_partition),
+                           storage_partition.weak_factory_.GetWeakPtr(),
                            std::move(cookie_deletion_filter),
                            std::move(cookies_done),
                            std::move(device_bound_sessions_filter), begin, end,
@@ -3251,9 +3207,10 @@ void StoragePartitionImpl::DataDeletionHelper::ClearData(
                 .Then(std::move(keepalive_done))));
   } else {
     DeleteCookiesAndDeviceBoundSessions(
-        std::move(storage_partition), std::move(cookie_deletion_filter),
-        std::move(cookies_done), std::move(device_bound_sessions_filter), begin,
-        end, std::move(device_bound_sessions_done));
+        storage_partition.weak_factory_.GetWeakPtr(),
+        std::move(cookie_deletion_filter), std::move(cookies_done),
+        std::move(device_bound_sessions_filter), begin, end,
+        std::move(device_bound_sessions_done));
   }
 
   // It is not expected to only delete internal interest group data, or to
@@ -3272,8 +3229,9 @@ void StoragePartitionImpl::DataDeletionHelper::ClearData(
         base::IgnoreArgs<bool>(mojo::WrapCallbackWithDefaultInvokeIfNotRun(
             CreateTaskCompletionClosure(TracingDataType::kCdmStorage))));
 
-    cdm_storage_manager->DeleteData(generic_filter, storage_key, begin, end,
-                                    std::move(cdm_deletion_callback));
+    storage_partition.cdm_storage_manager_->DeleteData(
+        generic_filter, storage_key, begin, end,
+        std::move(cdm_deletion_callback));
   }
 #endif  // BUILDFLAG(ENABLE_LIBRARY_CDMS)
 
@@ -3282,25 +3240,25 @@ void StoragePartitionImpl::DataDeletionHelper::ClearData(
       remove_mask_ & REMOVE_DATA_MASK_SERVICE_WORKERS ||
       remove_mask_ & REMOVE_DATA_MASK_CACHE_STORAGE) {
     ClearQuotaManagedData(
-        quota_manager, begin, end,
+        storage_partition.quota_manager_, begin, end,
         StoragePartitionImpl::GenerateQuotaClientTypes(remove_mask_),
-        storage_key, storage_policy_ref, combined_storage_key_matcher,
-        perform_storage_cleanup,
+        storage_key, storage_partition.special_storage_policy_,
+        combined_storage_key_matcher, perform_storage_cleanup,
         CreateTaskCompletionClosure(TracingDataType::kQuota));
   }
 
   if (remove_mask_ & REMOVE_DATA_MASK_LOCAL_STORAGE) {
     ClearLocalStorage(
-        base::WrapRefCounted(dom_storage_context), storage_policy_ref,
-        combined_storage_key_matcher, storage_key, perform_storage_cleanup,
-        begin, end,
+        storage_partition.dom_storage_context_,
+        storage_partition.special_storage_policy_, combined_storage_key_matcher,
+        storage_key, perform_storage_cleanup, begin, end,
         mojo::WrapCallbackWithDefaultInvokeIfNotRun(
             CreateTaskCompletionClosure(TracingDataType::kLocalStorage)));
 
     // TODO(crbug.com/41457196): Sometimes SessionStorage fails to call its
     // callback. Figure out why.
     ClearSessionStorage(
-        base::WrapRefCounted(dom_storage_context), generic_filter,
+        storage_partition.dom_storage_context_, generic_filter,
         perform_storage_cleanup,
         mojo::WrapCallbackWithDefaultInvokeIfNotRun(
             CreateTaskCompletionClosure(TracingDataType::kSessionStorage)));
@@ -3323,15 +3281,18 @@ void StoragePartitionImpl::DataDeletionHelper::ClearData(
     gpu::GpuDiskCacheFactory* gpu_cache_factory =
         GetGpuDiskCacheFactorySingleton();
     // May be null in tests where it is difficult to plumb through a test
-    // storage partition.
-    if (!path.empty() && gpu_cache_factory) {
+    // storage partition. Only clear the GPU shader disk caches that the
+    // renderers of this partition use (see `GetGpuShaderDiskCachePath()`).
+    std::optional<base::FilePath> path =
+        storage_partition.GetGpuShaderDiskCachePath();
+    if (path && !path->empty() && gpu_cache_factory) {
       // Clear the path for all the different GPU cache sub-types.
       base::RepeatingClosure barrier = base::BarrierClosure(
           gpu::kGpuDiskCacheTypes.size(),
           CreateTaskCompletionClosure(TracingDataType::kGpuCache));
       for (gpu::GpuDiskCacheType type : gpu::kGpuDiskCacheTypes) {
         gpu_cache_factory->ClearByPath(
-            path.Append(gpu::GetGpuDiskCacheSubdir(type)), begin, end,
+            path->Append(gpu::GetGpuDiskCacheSubdir(type)), begin, end,
             base::BindOnce(&ClearedGpuCache, barrier));
       }
     }
