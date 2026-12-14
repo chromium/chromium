@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/platform/p2p/socket_dispatcher.h"
 
+#include "base/check.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/types/pass_key.h"
@@ -115,6 +116,10 @@ void P2PSocketDispatcher::RequestInterfaceIfNecessary() {
 }
 
 void P2PSocketDispatcher::RequestNetworkEventsIfNecessary() {
+  CHECK(main_task_runner_->BelongsToCurrentThread());
+  if (GetSupplementable()->IsContextDestroyed()) {
+    return;
+  }
   if (network_notification_client_receiver_.is_bound()) {
     // TODO(crbug.com/787254): Remove this helper when network_list_observer.h
     // gets moved from blink/public to blink/renderer, and operate over

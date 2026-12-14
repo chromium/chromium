@@ -24,14 +24,23 @@ class MockP2PSocketDispatcher
       public NetworkListManager {
  public:
   void AddNetworkListObserver(
-      blink::NetworkListObserver* network_list_observer) override {}
+      blink::NetworkListObserver* network_list_observer) override {
+    ++observer_count_;
+  }
 
   void RemoveNetworkListObserver(
-      blink::NetworkListObserver* network_list_observer) override {}
+      blink::NetworkListObserver* network_list_observer) override {
+    --observer_count_;
+  }
+
+  int ObserverCount() const { return observer_count_; }
 
   void Trace(Visitor* visitor) const override {
     NetworkListManager::Trace(visitor);
   }
+
+ private:
+  int observer_count_ = 0;
 };
 
 class EmptyMdnsResponder : public webrtc::MdnsResponderInterface {
@@ -241,6 +250,17 @@ TEST_F(IpcNetworkManagerTest,
   ASSERT_EQ(2u, networks.size());
   EXPECT_EQ(mdns_responder, networks[0]->GetMdnsResponder());
   EXPECT_EQ(mdns_responder, networks[1]->GetMdnsResponder());
+}
+
+// Regression test for crbug.com/594348782.
+TEST_F(IpcNetworkManagerTest, UnregistersObserverWithoutContextDestroyed) {
+  EXPECT_EQ(1, network_list_manager_->ObserverCount());
+  {
+    auto second_network_manager = std::make_unique<IpcNetworkManager>(
+        network_list_manager_, std::make_unique<EmptyMdnsResponder>());
+    EXPECT_EQ(2, network_list_manager_->ObserverCount());
+  }
+  EXPECT_EQ(1, network_list_manager_->ObserverCount());
 }
 
 }  // namespace blink

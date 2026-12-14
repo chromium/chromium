@@ -57,7 +57,13 @@ IpcNetworkManager::IpcNetworkManager(
 
 IpcNetworkManager::~IpcNetworkManager() {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
-  DCHECK(!network_list_manager_);
+  // Normally the owner calls ContextDestroyed() first. However, the object may
+  // be created asynchronously and destroyed before its owner ever receives it
+  // (e.g., the frame is detached while creation is in flight), so unregister
+  // here as a safety net to avoid leaving a dangling observer.
+  if (network_list_manager_) {
+    network_list_manager_->RemoveNetworkListObserver(this);
+  }
 }
 
 void IpcNetworkManager::ContextDestroyed() {
