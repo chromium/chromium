@@ -188,6 +188,7 @@ nightly_coverage_builder(
             target_platform = builder_config.target_platform.ANDROID,
         ),
         android_config = builder_config.android_config(config = "base_config"),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [
@@ -260,6 +261,7 @@ coverage_webview_builder(
             target_platform = builder_config.target_platform.ANDROID,
         ),
         android_config = builder_config.android_config(config = "base_config"),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [
@@ -327,6 +329,7 @@ nightly_coverage_builder(
         android_config = builder_config.android_config(
             config = "base_config",
         ),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [
@@ -534,6 +537,7 @@ nightly_coverage_builder(
             target_platform = builder_config.target_platform.ANDROID,
         ),
         android_config = builder_config.android_config(config = "base_config"),
+        gn_check_generated = True,
     ),
     # No symbols to prevent linker file too large error on
     # android_webview_unittests target.
@@ -654,6 +658,7 @@ coverage_webview_builder(
             target_platform = builder_config.target_platform.ANDROID,
         ),
         android_config = builder_config.android_config(config = "base_config"),
+        gn_check_generated = True,
     ),
     # No symbols to prevent linker file too large error on
     # android_webview_unittests target.
@@ -736,6 +741,7 @@ nightly_coverage_builder(
             target_platform = builder_config.target_platform.ANDROID,
         ),
         android_config = builder_config.android_config(config = "base_config"),
+        gn_check_generated = True,
     ),
     # No symbols to prevent linker file too large error on
     # android_webview_unittests target.
@@ -803,6 +809,7 @@ nightly_coverage_builder(
             target_platform = builder_config.target_platform.ANDROID,
         ),
         android_config = builder_config.android_config(config = "base_config"),
+        gn_check_generated = True,
     ),
     # No symbols to prevent linker file too large error on
     # android_webview_unittests target.
@@ -866,6 +873,7 @@ nightly_coverage_builder(
             target_bits = 64,
             target_platform = builder_config.target_platform.FUCHSIA,
         ),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [
@@ -1027,6 +1035,7 @@ nightly_coverage_builder(
             target_bits = 64,
             target_platform = builder_config.target_platform.IOS,
         ),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [
@@ -1090,6 +1099,7 @@ nightly_coverage_builder(
             target_bits = 64,
             target_platform = builder_config.target_platform.CHROMEOS,
         ),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [
@@ -1166,6 +1176,7 @@ nightly_coverage_builder(
             target_bits = 64,
             target_platform = builder_config.target_platform.LINUX,
         ),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [
@@ -1219,6 +1230,7 @@ nightly_coverage_builder(
             target_bits = 64,
             target_platform = builder_config.target_platform.CHROMEOS,
         ),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [
@@ -1354,6 +1366,7 @@ nightly_coverage_builder(
             target_bits = 64,
             target_platform = builder_config.target_platform.LINUX,
         ),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         args = {
@@ -1503,6 +1516,7 @@ nightly_coverage_builder(
             target_bits = 64,
             target_platform = builder_config.target_platform.MAC,
         ),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [
@@ -1598,6 +1612,7 @@ nightly_coverage_builder(
             target_bits = 64,
             target_platform = builder_config.target_platform.WIN,
         ),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [

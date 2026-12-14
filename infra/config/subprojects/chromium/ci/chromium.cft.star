@@ -51,6 +51,7 @@ def builder_spec(*, target_platform, build_config, is_arm64 = False, additional_
             target_bits = 64,
             target_platform = target_platform,
         ),
+        gn_check_generated = True,
     )
 
 targets.builder_defaults.set(
