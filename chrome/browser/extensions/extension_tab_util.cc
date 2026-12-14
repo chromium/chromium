@@ -279,6 +279,7 @@ api::tabs::MutedInfo CreateMutedInfo(content::WebContents* contents) {
     case TabMutedReason::kAudioIndicator:
     case TabMutedReason::kContentSetting:
     case TabMutedReason::kContentSettingChrome:
+    case TabMutedReason::kAppleScript:
       info.reason = api::tabs::MutedInfoReason::kUser;
       break;
     case TabMutedReason::kExtension:

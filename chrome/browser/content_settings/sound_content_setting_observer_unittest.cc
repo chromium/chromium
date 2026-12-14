@@ -202,6 +202,37 @@ TEST_F(SoundContentSettingObserverTest, DontUnmuteWhenMutedByAudioIndicator) {
   EXPECT_TRUE(web_contents()->IsAudioMuted());
 }
 
+TEST_F(SoundContentSettingObserverTest, DontUnmuteWhenMutedByAppleScript) {
+  EXPECT_FALSE(web_contents()->IsAudioMuted());
+
+  SetMuteStateForReason(true, TabMutedReason::kAppleScript);
+  EXPECT_TRUE(web_contents()->IsAudioMuted());
+
+  // Navigating to a new URL should not unmute the tab muted by AppleScript.
+  NavigateAndCommit(GURL(kURL2));
+  EXPECT_TRUE(web_contents()->IsAudioMuted());
+}
+
+TEST_F(SoundContentSettingObserverTest,
+       MuteBlockedSiteWhenUnmutedByAppleScript) {
+  EXPECT_FALSE(web_contents()->IsAudioMuted());
+
+  // Mute kURL1 via content setting.
+  ChangeSoundContentSettingTo(CONTENT_SETTING_BLOCK);
+  EXPECT_TRUE(web_contents()->IsAudioMuted());
+
+  // Unmute via AppleScript.
+  SetMuteStateForReason(false, TabMutedReason::kAppleScript);
+  EXPECT_FALSE(web_contents()->IsAudioMuted());
+
+  // Unlike extensions, unmuting via AppleScript does not permanently disable
+  // site-level blocking on subsequent navigations.
+  NavigateAndCommit(GURL(kURL2));
+  EXPECT_FALSE(web_contents()->IsAudioMuted());
+  NavigateAndCommit(GURL(kURL1));
+  EXPECT_TRUE(web_contents()->IsAudioMuted());
+}
+
 TEST_F(SoundContentSettingObserverTest, DontUnmuteChromeTabWhenMuted) {
   NavigateAndCommit(GURL(kChromeURL));
   EXPECT_FALSE(web_contents()->IsAudioMuted());

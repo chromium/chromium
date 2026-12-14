@@ -239,7 +239,7 @@
       <property name="playing audio" code="CrAu" description="Whether the tab is currently playing audio (even if muted)." type="boolean" access="r">
         <cocoa key="playingAudio"/>
       </property>
-      <property name="muted" code="CrMu" description="Whether the tab&apos;s audio is muted." type="boolean" access="r">
+      <property name="muted" code="CrMu" description="Whether the tab&apos;s audio is muted." type="boolean">
         <cocoa key="muted"/>
       </property>
       <responds-to command="undo">

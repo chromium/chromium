@@ -143,8 +143,9 @@ void SoundContentSettingObserver::MuteOrUnmuteIfNecessary() {
     return;
   }
 
-  // Do not unmute if we're muted due to audio indicator.
-  if (!mute && reason == TabMutedReason::kAudioIndicator) {
+  // Do not unmute if we're muted due to audio indicator or AppleScript.
+  if (!mute && (reason == TabMutedReason::kAudioIndicator ||
+                reason == TabMutedReason::kAppleScript)) {
     return;
   }
 

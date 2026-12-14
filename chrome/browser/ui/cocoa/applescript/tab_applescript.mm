@@ -4,6 +4,8 @@
 
 #import "chrome/browser/ui/cocoa/applescript/tab_applescript.h"
 
+#include <string>
+
 #include "base/apple/foundation_util.h"
 #include "base/check.h"
 #include "base/files/file_path.h"
@@ -17,6 +19,8 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/cocoa/applescript/apple_event_util.h"
 #include "chrome/browser/ui/cocoa/applescript/error_applescript.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
+#include "chrome/browser/ui/tabs/tab_muted_utils.h"
 #include "chrome/common/chrome_isolated_world_ids.h"
 #include "chrome/common/url_constants.h"
 #include "components/sessions/content/session_tab_helper.h"
@@ -65,6 +69,12 @@ void ResumeAppleEventAndSendReply(NSAppleEventManagerSuspensionID suspension_id,
 //   make new tab with properties {URL:"http://google.com"}
 @property(nonatomic, copy) NSString* tempURL;
 
+// Contains the temporary mute state when a user creates a new tab with the
+// muted property specified like:
+//
+//   make new tab with properties {muted:true}
+@property(nonatomic, copy) NSNumber* tempMuted;
+
 @property(readonly) Profile* profile;
 
 @property(readonly, getter=isJavaScriptEnabled) BOOL javaScriptEnabled;
@@ -83,6 +93,7 @@ void ResumeAppleEventAndSendReply(NSAppleEventManagerSuspensionID suspension_id,
 }
 
 @synthesize tempURL = _tempURL;
+@synthesize tempMuted = _tempMuted;
 
 - (Profile*)profile {
   return Profile::FromBrowserContext(_webContents->GetBrowserContext());
@@ -129,6 +140,13 @@ void ResumeAppleEventAndSendReply(NSAppleEventManagerSuspensionID suspension_id,
       sessions::SessionTabHelper::FromWebContents(webContents);
   self.uniqueID =
       [NSString stringWithFormat:@"%d", session_tab_helper->session_id().id()];
+
+  // Apply any deferred mute state before navigating to `tempURL` so the tab is
+  // already muted before the page loads and starts playing audio.
+  if (NSNumber* tempMuted = self.tempMuted) {
+    self.tempMuted = nil;
+    self.muted = tempMuted;
+  }
 
   if (self.tempURL) {
     self.URL = self.tempURL;
@@ -222,6 +240,24 @@ void ResumeAppleEventAndSendReply(NSAppleEventManagerSuspensionID suspension_id,
   }
 
   return @(_webContents->IsAudioMuted());
+}
+
+- (void)setMuted:(NSNumber*)muted {
+  NSNumber* mutedNumber = base::apple::ObjCCast<NSNumber>(muted);
+  if (!mutedNumber) {
+    return;
+  }
+
+  // If a scripter sets `muted` before `_webContents` is set (for example, via
+  // `make new tab with properties {muted:true}`), save it temporarily and apply
+  // it once `_webContents` is attached.
+  if (!_webContents) {
+    self.tempMuted = mutedNumber;
+    return;
+  }
+
+  SetTabAudioMuted(_webContents.get(), mutedNumber.boolValue,
+                   TabMutedReason::kAppleScript, std::string());
 }
 
 - (void)handlesUndoScriptCommand:(NSScriptCommand*)command {

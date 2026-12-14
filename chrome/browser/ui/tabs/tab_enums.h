@@ -12,6 +12,7 @@ enum class TabMutedReason {
   kAudioIndicator,        // Mute toggled via tab-strip audio icon.
   kContentSetting,        // The sound content setting was set to BLOCK.
   kContentSettingChrome,  // Mute toggled on chrome:// URL.
+  kAppleScript,           // Mute state changed via AppleScript.
 };
 
 // Source of the call to CloseTab().

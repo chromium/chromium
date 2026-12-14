@@ -27,8 +27,10 @@ tell application "Chromium"
   -- Check if a tab is playing audio.
   get playing audio of tab 1 of window 1
 
-  -- Check if a tab is muted.
+  -- Check if a tab is muted, and mute/unmute it.
   get muted of tab 1 of window 1
+  set muted of tab 1 of window 1 to true
+  set muted of tab 1 of window 1 to false
 
   -- Common edit/manipulation commands.
   tell tab 1 of window 1

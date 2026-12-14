@@ -40,7 +40,7 @@ class WebContents;
 @property(readonly) NSNumber* playingAudio;
 
 // Is the tab's audio muted?
-@property(readonly) NSNumber* muted;
+@property(copy) NSNumber* muted;
 
 // Standard user commands.
 - (void)handlesUndoScriptCommand:(NSScriptCommand*)command;

@@ -27,6 +27,8 @@
 #import "chrome/browser/ui/cocoa/applescript/constants_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/error_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/window_applescript.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
+#include "chrome/browser/ui/tabs/tab_muted_utils.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/in_process_browser_test.h"
@@ -442,15 +444,20 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Muted) {
             [tab_class_desc appleEventCodeForKey:@"muted"]);
   EXPECT_NSEQ(@"boolean", [tab_class_desc typeForKey:@"muted"]);
   EXPECT_TRUE([tab_class_desc hasReadablePropertyForKey:@"muted"]);
-  EXPECT_FALSE([tab_class_desc hasWritablePropertyForKey:@"muted"]);
+  EXPECT_TRUE([tab_class_desc hasWritablePropertyForKey:@"muted"]);
 
-  // An unattached tab has no WebContents and returns nil.
+  // An unattached tab has no WebContents and returns nil; non-boolean writes
+  // are safely ignored.
   TabAppleScript* unattached_tab = [[TabAppleScript alloc] init];
+  EXPECT_FALSE(unattached_tab.muted);
+  unattached_tab.muted = nil;
+  [unattached_tab setValue:NSNull.null forKey:@"muted"];
   EXPECT_FALSE(unattached_tab.muted);
 
   // Add a second tab so `whose` filtering can distinguish muted vs. unmuted
   // tabs.
   const GURL url = embedded_test_server()->GetURL("/title1.html");
+  const GURL url2 = embedded_test_server()->GetURL("/title2.html");
   content::WebContents* second_contents =
       chrome::AddSelectedTabWithURL(browser(), url, ui::PAGE_TRANSITION_TYPED);
   ASSERT_TRUE(content::WaitForLoadStop(second_contents));
@@ -476,8 +483,12 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Muted) {
   EXPECT_NSEQ(@[], EvaluateTabsWhosePropertyEquals(window, tab_class_desc,
                                                    @"muted", @YES));
 
-  // Per-tab muting is reflected by `muted` and `whose` filtering.
-  second_contents->SetAudioMuted(true);
+  // Muting via AppleScript `set` updates WebContents with
+  // `TabMutedReason::kAppleScript` and is reflected by `get` and `whose`.
+  EXPECT_EQ(0, ExecuteSetBooleanPropertyEvent(second_tab, @"muted", true));
+  EXPECT_TRUE(second_contents->IsAudioMuted());
+  EXPECT_EQ(TabMutedReason::kAppleScript,
+            GetTabAudioMutedReason(second_contents));
   ExpectBooleanNumber(first_tab.muted, false);
   ExpectBooleanNumber(second_tab.muted, true);
   get_result = ExecuteGetPropertyEvent(second_tab, @"muted", &error_number);
@@ -491,7 +502,24 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Muted) {
   ASSERT_EQ(1u, muted_tabs.count);
   EXPECT_NSEQ(second_tab, muted_tabs[0]);
 
-  second_contents->SetAudioMuted(false);
+  // Navigating to another URL preserves the AppleScript mute state.
+  ASSERT_TRUE(content::NavigateToURL(second_contents, url2));
+  EXPECT_TRUE(second_contents->IsAudioMuted());
+  EXPECT_NSEQ(@YES, second_tab.muted);
+  EXPECT_EQ(TabMutedReason::kAppleScript,
+            GetTabAudioMutedReason(second_contents));
+
+  // Non-NSNumber / nil writes via KVC are ignored without changing mute state.
+  second_tab.muted = nil;
+  [second_tab setValue:NSNull.null forKey:@"muted"];
+  EXPECT_TRUE(second_contents->IsAudioMuted());
+  EXPECT_NSEQ(@YES, second_tab.muted);
+
+  // Unmuting via AppleScript `set` clears the mute state.
+  EXPECT_EQ(0, ExecuteSetBooleanPropertyEvent(second_tab, @"muted", false));
+  EXPECT_FALSE(second_contents->IsAudioMuted());
+  EXPECT_EQ(TabMutedReason::kAppleScript,
+            GetTabAudioMutedReason(second_contents));
   EXPECT_NSEQ(@NO, second_tab.muted);
   EXPECT_NSEQ(@[], EvaluateTabsWhosePropertyEquals(window, tab_class_desc,
                                                    @"muted", @YES));
@@ -514,14 +542,59 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Muted) {
                                        TabStripModel::CommandToggleSiteMuted);
   EXPECT_NSEQ(@NO, second_tab.muted);
 
-  // `muted` is read-only: attempting to set it fails with `errAENotModifiable`.
-  EXPECT_EQ(errAENotModifiable,
-            ExecuteSetBooleanPropertyEvent(second_tab, @"muted", true));
-  EXPECT_NSEQ(@NO, second_tab.muted);
-  EXPECT_FALSE(second_contents->IsAudioMuted());
+  // `make new tab with properties {URL:..., muted:true}` applies muting before
+  // navigation and persists it across the load.
+  {
+    NSScriptSuiteRegistry* registry =
+        NSScriptSuiteRegistry.sharedScriptSuiteRegistry;
+    NSScriptCommandDescription* command_desc =
+        [registry commandDescriptionWithAppleEventClass:kAECoreSuite
+                                      andAppleEventCode:kAECreateElement];
+    NSScriptCommand* command = [command_desc createCommandInstance];
+    NSPositionalSpecifier* end_of_window =
+        [[NSPositionalSpecifier alloc] initWithPosition:NSPositionEnd
+                                        objectSpecifier:window.objectSpecifier];
+    command.arguments = @{
+      @"Location" : end_of_window,
+      @"ObjectClass" : @(FourCharCode{'CrTb'}),
+      @"KeyDictionary" : @{
+        @"URL" : base::SysUTF8ToNSString(url2.spec()),
+        @"muted" : @YES,
+      },
+    };
+
+    content::TestNavigationObserver nav_observer(url2);
+    nav_observer.StartWatchingNewWebContents();
+
+    id create_result;
+    {
+      ScopedCurrentScriptCommand scoped_current_command(command);
+      create_result = [command executeCommand];
+    }
+    ASSERT_EQ(0, command.scriptErrorNumber);
+    NSScriptObjectSpecifier* new_tab_spec =
+        base::apple::ObjCCast<NSScriptObjectSpecifier>(create_result);
+    ASSERT_TRUE(new_tab_spec);
+    TabAppleScript* new_tab = base::apple::ObjCCast<TabAppleScript>(
+        new_tab_spec.objectsByEvaluatingSpecifier);
+    ASSERT_TRUE(new_tab);
+
+    ASSERT_TRUE(new_tab.webContents);
+    EXPECT_TRUE(new_tab.webContents->IsAudioMuted());
+    EXPECT_EQ(TabMutedReason::kAppleScript,
+              GetTabAudioMutedReason(new_tab.webContents));
+
+    nav_observer.Wait();
+    EXPECT_TRUE(new_tab.webContents->IsAudioMuted());
+    ExpectBooleanNumber(new_tab.muted, true);
+    EXPECT_EQ(TabMutedReason::kAppleScript,
+              GetTabAudioMutedReason(new_tab.webContents));
+  }
 
   // Closing the tab invalidates its WebContents weak pointer.
   [second_tab handlesCloseScriptCommand:nil];
+  EXPECT_FALSE(second_tab.muted);
+  second_tab.muted = @YES;
   EXPECT_FALSE(second_tab.muted);
 }
 
