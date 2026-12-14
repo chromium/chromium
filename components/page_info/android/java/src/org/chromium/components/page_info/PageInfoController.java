@@ -431,14 +431,12 @@ public class PageInfoController
      * Sets the summary and detailed description strings for a suspicious site warning, and
      * configures the suspicious site UI.
      */
-    // TODO(crbug.com/567416762): Rename to show this is only for suspicious sites
-    // (e.g. configureSuspiciousSiteUi).
     @CalledByNative
-    public void setSecurityDescription(String summary, String details) {
+    public void setSuspiciousSiteUi(String summary, String details) {
         mIsSuspiciousSite = true;
-        mConnectionController.setSecurityDescription(summary, details);
+        mConnectionController.setSuspiciousSiteDescription(summary, details);
         // Synchronize suspicious site state to native controller. In production this is set by
-        // SetIdentityInfo, but is required for testing environments where setSecurityDescription
+        // SetIdentityInfo, but is required for testing environments where setSuspiciousSiteUi
         // is invoked directly from Java tests without going through SetIdentityInfo.
         if (mNativePageInfoController != null) {
             PageInfoControllerJni.get()

@@ -64,8 +64,8 @@ public class PageInfoConnectionControllerUnitTest {
     }
 
     @Test
-    public void testSetSecurityDescription_warnableSuspiciousSite() {
-        mController.setSecurityDescription(
+    public void testSetSuspiciousSiteDescription_warnableSuspiciousSite() {
+        mController.setSuspiciousSiteDescription(
                 "Suspicious site", "Chrome detected unusual activity. <link>Learn more</link>");
 
         TextView title = mRowView.findViewById(R.id.page_info_row_title);

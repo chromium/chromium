@@ -121,7 +121,7 @@ void PageInfoControllerAndroid::SetIdentityInfo(
   } else if (is_suspicious_site_) {
     // Have the controller set security description and configure suspicious
     // site UI directly.
-    Java_PageInfoController_setSecurityDescription(
+    Java_PageInfoController_setSuspiciousSiteUi(
         env, controller_jobject_,
         ConvertUTF16ToJavaString(env, security_description->summary),
         ConvertUTF16ToJavaString(env, security_description->details));

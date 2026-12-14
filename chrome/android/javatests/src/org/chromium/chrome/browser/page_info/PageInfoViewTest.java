@@ -588,7 +588,7 @@ public class PageInfoViewTest {
                 () -> {
                     PageInfoController controller = PageInfoController.getLastPageInfoController();
                     assertNotNull(controller);
-                    controller.setSecurityDescription(
+                    controller.setSuspiciousSiteUi(
                             "Be careful on this site",
                             "Chrome has detected details that are common on sites associated"
                                     + " with phishing, malware, or scams. <link>Learn more</link>");
@@ -615,7 +615,7 @@ public class PageInfoViewTest {
                 () -> {
                     PageInfoController controller = PageInfoController.getLastPageInfoController();
                     assertNotNull(controller);
-                    controller.setSecurityDescription(
+                    controller.setSuspiciousSiteUi(
                             "Be careful on this site",
                             "Chrome has detected details that are common on sites associated"
                                     + " with phishing, malware, or scams. <link>Learn more</link>");
@@ -631,7 +631,7 @@ public class PageInfoViewTest {
                     Drawable fakeFavicon = new ColorDrawable(Color.RED);
 
                     // Simulate the internal favicon fetch callback resolving after
-                    // setSecurityDescription has put PageInfo in the suspicious site warning state.
+                    // setSuspiciousSiteUi has put PageInfo in the suspicious site warning state.
                     faviconCallback.onResult(fakeFavicon);
 
                     // The internal callback should return early without replacing the warning icon.
@@ -659,7 +659,7 @@ public class PageInfoViewTest {
                 () -> {
                     PageInfoController controller = PageInfoController.getLastPageInfoController();
                     assertNotNull(controller);
-                    controller.setSecurityDescription(
+                    controller.setSuspiciousSiteUi(
                             "Be careful on this site",
                             "Chrome has detected details that are common on sites associated"
                                     + " with phishing, malware, or scams.");
@@ -697,7 +697,7 @@ public class PageInfoViewTest {
                 () -> {
                     PageInfoController controller = PageInfoController.getLastPageInfoController();
                     assertNotNull(controller);
-                    controller.setSecurityDescription(
+                    controller.setSuspiciousSiteUi(
                             "Be careful on this site",
                             "Chrome has detected details that are common on sites associated"
                                     + " with phishing, malware, or scams.");
@@ -738,7 +738,7 @@ public class PageInfoViewTest {
                 () -> {
                     PageInfoController controller = PageInfoController.getLastPageInfoController();
                     assertNotNull(controller);
-                    controller.setSecurityDescription(
+                    controller.setSuspiciousSiteUi(
                             "Be careful on this site",
                             "Chrome has detected details that are common on sites associated"
                                     + " with phishing, malware, or scams.");

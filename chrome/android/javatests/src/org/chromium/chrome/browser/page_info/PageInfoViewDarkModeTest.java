@@ -137,7 +137,7 @@ public class PageInfoViewDarkModeTest {
                 () -> {
                     PageInfoController controller = PageInfoController.getLastPageInfoController();
                     assertNotNull(controller);
-                    controller.setSecurityDescription(
+                    controller.setSuspiciousSiteUi(
                             "Be careful on this site",
                             "Chrome has detected details that are common on sites associated"
                                     + " with phishing, malware, or scams. <link>Learn more</link>");

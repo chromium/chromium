@@ -93,13 +93,11 @@ public class PageInfoConnectionController
      * @param summary Security summary message.
      * @param details Security details message.
      */
-    // TODO(crbug.com/567416762): Rename to show this is only for suspicious sites
-    public void setSecurityDescription(String summary, String details) {
+    public void setSuspiciousSiteDescription(String summary, String details) {
         // Display the appropriate connection message.
         SpannableStringBuilder messageBuilder = new SpannableStringBuilder();
         CharSequence title = null;
         CharSequence subtitle = null;
-        boolean hasClickCallback;
 
         assert mRowView.getContext() != null;
         if (mContentPublisher != null) {
@@ -141,17 +139,7 @@ public class PageInfoConnectionController
         if (messageBuilder.length() > 0) {
             subtitle = messageBuilder;
         }
-        hasClickCallback = isConnectionDetailsLinkVisible();
 
-        setConnectionInfo(title, subtitle, hasClickCallback);
-    }
-
-    // TODO(crbug.com/567416762): Rename to show this is only for suspicious sites, or inline into
-    // its only caller.
-    private void setConnectionInfo(
-            @Nullable CharSequence title,
-            @Nullable CharSequence subtitle,
-            boolean hasClickCallback) {
         PageInfoRowView.ViewParams rowParams = new PageInfoRowView.ViewParams();
         mTitle = title != null ? title.toString() : null;
         rowParams.title = mTitle;
@@ -160,7 +148,9 @@ public class PageInfoConnectionController
         rowParams.iconResId = R.drawable.page_info_shield_question;
         rowParams.iconTint = R.color.default_text_color_error;
         rowParams.titleTint = R.color.default_text_color_error;
-        if (hasClickCallback) rowParams.clickCallback = this::launchSubpage;
+        if (isConnectionDetailsLinkVisible()) {
+            rowParams.clickCallback = this::launchSubpage;
+        }
         mRowView.setParams(rowParams);
         mMainController.updateConnectionWrapperVisibility();
     }
