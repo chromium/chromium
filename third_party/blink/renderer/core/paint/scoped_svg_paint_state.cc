@@ -143,22 +143,20 @@ void ScopedSVGPaintState::ApplyPaintPropertyState(
   auto& paint_controller = paint_info_.context.GetPaintController();
   auto state = paint_controller.CurrentPaintChunkProperties();
 
-  if (const auto* filter = properties.Filter()) {
-    state.SetEffect(*filter);
+  const bool should_apply_filter =
+      !paint_info_.IsRenderingClipPathAsMaskImage();
+  if (should_apply_filter && properties.Filter()) {
+    state.SetEffect(*properties.Filter());
   } else if (const auto* effect = properties.Effect()) {
     state.SetEffect(*effect);
   }
 
-  if (const auto* filter_clip = properties.PixelMovingFilterClipExpander()) {
-    state.SetClip(*filter_clip);
+  if (should_apply_filter && properties.PixelMovingFilterClipExpander()) {
+    state.SetClip(*properties.PixelMovingFilterClipExpander());
   } else if (const auto* mask_clip = properties.MaskClip()) {
     state.SetClip(*mask_clip);
   } else if (const auto* clip_path_clip = properties.ClipPathClip()) {
     state.SetClip(*clip_path_clip);
-  }
-
-  if (paint_info_.IsReadBackAllowedRendering()) {
-    state.StripTaintedFilters();
   }
 
   scoped_paint_chunk_properties_.emplace(
@@ -168,7 +166,8 @@ void ScopedSVGPaintState::ApplyPaintPropertyState(
   // If SVG element has no content other than a reference filter, we still need
   // to ensure a paint chunk is created so that the reference filter paints.
   CHECK(paint_info_.phase == PaintPhase::kForeground);
-  if ((paint_behavior_.Has(PaintComponent::kReferenceFilter)) &&
+  if (should_apply_filter &&
+      paint_behavior_.Has(PaintComponent::kReferenceFilter) &&
       RuntimeEnabledFeatures::SvgFilterPaintsForHiddenContentEnabled() &&
       properties.Filter() && properties.Filter()->HasReferenceFilter()) {
     paint_info_.context.GetPaintController().EnsureChunk();

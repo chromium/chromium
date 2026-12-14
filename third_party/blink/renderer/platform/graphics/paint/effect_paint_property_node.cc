@@ -72,7 +72,6 @@ PaintPropertyChangeType EffectPaintPropertyNode::State::ComputeChange(
           other.self_or_ancestor_participates_in_view_transition ||
       needs_effect_for_2d_scale_transform !=
           other.needs_effect_for_2d_scale_transform ||
-      is_in_tainted_subtree != other.is_in_tainted_subtree ||
       is_in_drawable_canvas_subtree != other.is_in_drawable_canvas_subtree) {
     return PaintPropertyChangeType::kChangedOnlyValues;
   }

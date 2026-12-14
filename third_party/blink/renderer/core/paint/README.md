@@ -569,7 +569,8 @@ information.
     `<canvas content=drawable>` for `[drawable]` elements. During PrePaint and
     paint, `EffectPaintPropertyNode::IsInDrawableCanvasSubtree()` tracks
     whether an object is actually within a painted `[drawable]` subtree
-    (excluding non-drawable canvas subtrees and top-layer elements).
+    (excluding non-drawable canvas subtrees, top-layer elements, and
+    descendants of SVG hidden containers).
 *   **`display: none` and `ComputedStyle`**: Ordinary `display: none` subtrees
     do not store `ComputedStyle` during style recalc (`Element::GetComputedStyle()`
     is null), though `display: none` elements that store style via

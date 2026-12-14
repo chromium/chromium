@@ -238,6 +238,16 @@
     "expires": "never"
   },
   {
+    "prefix": "canvas-draw-element-no-read-back-mitigation",
+    "owners": ["paint-dev@chromium.org"],
+    "platforms": ["Linux"],
+    "bases": [
+      "external/wpt/html/canvas/element/manual/draw-element-image/privacy"
+    ],
+    "args": ["--disable-blink-features=ReadBackDisallowedMitigation"],
+    "expires": "never"
+  },
+  {
     "prefix": "capability-element-usermedia-legacy",
     "platforms": [
       "Linux",
