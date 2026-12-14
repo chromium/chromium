@@ -121,7 +121,6 @@
 <translation id="1198412233443148072"><ph name="MEMBER_FIRST_NAME" /> օգտատերը հեռացրել է «<ph name="WEBSITE_TITLE" />» ներդիրը</translation>
 <translation id="1201402288615127009">Հաջորդ</translation>
 <translation id="1201895884277373915">Ավելին այս կայքից</translation>
-<translation id="1203942045716040624">Shared Worker՝ <ph name="SCRIPT_URL" /></translation>
 <translation id="1204184165594298176">{0,plural, =1{Ֆայլի պատճենումն արգելափակված է}one{<ph name="FILE_COUNT" /> ֆայլի պատճենումն արգելափակված է}other{<ph name="FILE_COUNT" /> ֆայլի պատճենումն արգելափակված է}}</translation>
 <translation id="1205344127823614428">Google Wallet-ում պահված քարտերի տվյալները կարելի է ավտոմատ լրացնել։</translation>
 <translation id="1206967143813997005">Սկզբնական ստորագրությունը սխալ է</translation>
@@ -408,7 +407,6 @@
 <translation id="1664389769577564606">Ֆլեքսոգրաֆիկ ֆոտոպոլիմեր</translation>
 <translation id="1667730174533834274">նախքան կարգավորումները փոխելը հաստատեք ձեր ինքնությունը</translation>
 <translation id="1668071460721346172">Ստանալ էլփոստով</translation>
-<translation id="1670070366970670971">PDF ենթաշրջանակ՝ <ph name="SUBFRAME_SITE" /></translation>
 <translation id="1670861525135254448">Պահել փոխադրամիջոցը</translation>
 <translation id="1674504678466460478"><ph name="SOURCE_LANGUAGE" />ից <ph name="TARGET_LANGUAGE" /></translation>
 <translation id="1682696192498422849">Կարճ եզրից սկսած</translation>
@@ -689,7 +687,6 @@
 <translation id="2154144347038514978">Ավտոմատ գործարկում ձեր սարքում</translation>
 <translation id="2154484045852737596">Քարտի փոփոխություն</translation>
 <translation id="2155260325161282517">5 x 7 դյույմ</translation>
-<translation id="2156294658807918600">Service Worker՝ <ph name="SCRIPT_URL" /></translation>
 <translation id="2156467141257470387">Դուք կարող եք օգտագործել պահված հասցեները Google-ի պրոդուկտներում։ Ձեր ներկայիս աշխատավայրի հասցեն չի փոխվի։ Այն կպահվի ձեր <ph name="ACCOUNT" /> Google հաշվում։</translation>
 <translation id="2157640075051554492">Գների հետագծման մասին ծանուցումներ</translation>
 <translation id="2161656808144014275">Տեքստ</translation>
@@ -706,7 +703,6 @@
 <translation id="2174875517416416684">Գործարքը չհաջողվեց կատարել։ Ձեր հաշվից գումար չի գանձվել։</translation>
 <translation id="2175630235841878061">100 ՄԲ-ից մեծ ֆայլերը հասանելի չեն ներբեռնման համար</translation>
 <translation id="217631816678106981">Չտեղադրել</translation>
-<translation id="2177950615300672361">Ինկոգնիտո ներդիր` <ph name="TAB_NAME" /></translation>
 <translation id="2178665390943006934">«Թարմացնել Chrome-ը» կոճակ․ ակտիվացրեք՝ Chrome-ը թարմացնելու համար</translation>
 <translation id="2178904466768126352">Կայքում, որը փորձում էիք այցելել, հաքերները կարող են տեղադրել վնասաբեր ծրագիր, որը գողանում կամ ջնջում է ձեր տվյալները, օրինակ՝ գաղտնաբառերը, լուսանկարները, հաղորդագրությունները կամ վարկային քարտերի համարները։</translation>
 <translation id="2179003720612888584"><ph name="SITE_DOMAIN_NAME" />՝ <ph name="SITE_TITLE" /></translation>
@@ -774,7 +770,6 @@
 <translation id="2277949605527755300"><ph name="URL" /> կայքը հայցում է ձեր ձեռքերի շարժումները հետագծելու թույլտվություն</translation>
 <translation id="22792995594807632">Նախքան ներբեռնելը ստուգեք ֆայլերը</translation>
 <translation id="2279607542590042584">Մուտքի բանալի • Apple Passwords</translation>
-<translation id="2282146716419988068">GPU գործընթացը</translation>
 <translation id="2283340219607151381">Պահել և ավտոմատ լրացնել հասցեները</translation>
 <translation id="2283447177162560884">«<ph name="PAGE_TITLE" />» էջը ջնջվեց</translation>
 <translation id="2283599456633275070">Ճամփորդություն</translation>
@@ -1013,7 +1008,6 @@
 <translation id="2656194288057285221">«Փակել Chrome-ի խորհուրդը» կոճակ, սեղմեք Enter՝ փակելու համար</translation>
 <translation id="2657637947725373811">{0,plural, =1{Տեղափոխե՞լ կոնֆիդենցիալ ֆայլը}one{Տեղափոխե՞լ կոնֆիդենցիալ ֆայլը}other{Տեղափոխե՞լ կոնֆիդենցիալ ֆայլերը}}</translation>
 <translation id="2660779039299703961">Իրադարձություն</translation>
-<translation id="2661315027005813059">Հետադարձ քեշի էջ` <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="2664887757054927933">{COUNT,plural, =0{Չկա}=1{1 գաղտնաբառ (հետևյալ տիրույթների համար՝ <ph name="DOMAIN_LIST" />)}=2{2 գաղտնաբառ (հետևյալ տիրույթների համար՝ <ph name="DOMAIN_LIST" />)}one{# գաղտնաբառ (հետևյալ տիրույթների համար՝ <ph name="DOMAIN_LIST" />)}other{# գաղտնաբառ (հետևյալ տիրույթների համար՝ <ph name="DOMAIN_LIST" />)}}</translation>
 <translation id="2666092431469916601">Վերին</translation>
 <translation id="2666117266261740852">Փակեք մյուս ներդիրներն ու հավելվածները</translation>
@@ -1190,7 +1184,6 @@
 <translation id="2985848978986605722">Օգտագործեք ձախ կամ աջ սլաքների ստեղները՝ աղբյուրների հղումներով նավիգացիայի համար։</translation>
 <translation id="2986485254770343131">Տեսախցիկի ֆայլերը պահվում են</translation>
 <translation id="2987034854559945715">Համընկնող գործառույթներ չկան</translation>
-<translation id="2988018669686457659">Պահեստային արտապատկերում</translation>
 <translation id="2989742184762224133">Երկու ամրակ վերևում</translation>
 <translation id="2991174974383378012">Համօգտագործում այլ կայքերի հետ</translation>
 <translation id="299122504639061328">Կառավարել ձեր կանխադրված որոնողական համակարգը և կայքերում որոնումը</translation>
@@ -1335,7 +1328,6 @@
 <translation id="3218181027817787318">Հարաբերական</translation>
 <translation id="3218388919950135939">Այցելեք <ph name="BEGIN_LINK" />այս ոչ անվտանգ կայք<ph name="END_LINK" />, միայն եթե վստահ եք, որ գիտակցում եք վտանգները։</translation>
 <translation id="3219056262712778751">Անհայտ սխալի պատճառով տեսանյութը կորել է</translation>
-<translation id="3222066309010235055">Նախնական մշակում՝ <ph name="PRERENDER_CONTENTS_NAME" /></translation>
 <translation id="3223287115535306850">Հավելվածի գործարկման ընթացքի պատկերակ</translation>
 <translation id="3223425961342298674">Տեղադրության տվյալների օգտագործումն արգելված է</translation>
 <translation id="3225277284238802910">Պահանջվում է <ph name="FIELD_1" /> կամ <ph name="FIELD_2" /></translation>
@@ -1610,7 +1602,6 @@
 <translation id="3676592649209844519">Սարքի ID-ն՝</translation>
 <translation id="3677008721441257057">Գուցե նկատի ունեիք &lt;a href="#" id="dont-proceed-link"&gt;<ph name="DOMAIN" />&lt;/a&gt;:</translation>
 <translation id="3678029195006412963">Չհաջողվեց ստորագրել հարցումը</translation>
-<translation id="3678156199662914018">Ընդլայնում` <ph name="EXTENSION_NAME" /></translation>
 <translation id="3678529606614285348">Բացել էջը նոր ինկոգնիտո պատուհանում (Ctrl+Shift+N)</translation>
 <translation id="3678914302246317895">Մուտքագրեք <ph name="OTP_LENGTH" /> թվանշանից բաղկացած հաստատման կոդը</translation>
 <translation id="3681007416295224113">Վկայագրի տեղեկություններ</translation>
@@ -1647,7 +1638,6 @@
 <translation id="372429172604983730">Սխալի պատճառ կարող է լինել հակավիրուսային ծրագիրը, հրապատը, վեբ բովանդակության զտման կամ պրոքսի սերվերի ծրագրերը:</translation>
 <translation id="3727101516080730231"><ph name="CREATE_GOOGLE_SLIDE_FOCUSED_FRIENDLY_MATCH_TEXT" />։ Սլայդներում արագ Google ներկայացում ստեղծելու համար սեղմեք Tab, ապա՝ Enter։</translation>
 <translation id="3727309136762649052">Անվանատարածք</translation>
-<translation id="3727473233247516571">Հետադարձ քեշի ենթաշրջանակ՝ <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="3727850735097852673">Google գաղտնաբառերի կառավարիչը macOS Keychain-ի միջոցով օգտագործելու համար վերագործարկեք Chrome-ը և թույլատրեք Keychain-ի օգտագործումը։ Ձեր ներդիրները կբացվեն վերագործարկումից հետո։</translation>
 <translation id="3728173127485570463">Chrome դիտարկիչն այլևս չի պահանջի ձեր մատնահետքը գաղտնաբառերի ինքնալրացման համար</translation>
 <translation id="3729811201279509483">Ներդիրների ձեռքով ավելացում</translation>
@@ -2478,7 +2468,6 @@
 <translation id="5089810972385038852">Նահանգ</translation>
 <translation id="5093232627742069661">Երկծալք զիգզագաձև ծալում</translation>
 <translation id="5093417502834168387">Չի՞ հաջողվում մուտք գործել հաշիվ։ Փորձեք մեկ այլ եղանակ</translation>
-<translation id="5093569275467863761">Հետադարձ քեշի ենթաշրջանակ ինկոգնիտո ռեժիմում՝ <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="5094747076828555589">Այս սերվերը չի կարող ապացուցել, որ <ph name="DOMAIN" /> է: Chromium-ը չի վստահում դրա անվտանգության վկայականին: Պատճառը կարող է լինել սխալ կազմաձևումը կամ կապակցման խափանումը հարձակվողի կողմից:</translation>
 <translation id="5096066272198024688">Ձեր տեղեկությունները պահվում են…</translation>
 <translation id="5097099694988056070">Սարքի վիճակագրությունը, օրինակ՝ CPU-ի/RAM-ի օգտագործումը</translation>
@@ -2757,7 +2746,6 @@
 <translation id="5541546772353173584">Ավելացրեք էլեկտրոնային հասցե</translation>
 <translation id="5543452229212526547">Ձեր տեքստը, ինչպես նաև բովանդակությունը և էջի URL-ը, որտեղ դուք գրում եք, կուղարկվեն Google-ին։ Մեր մասնագետները չեն օգտագործի ձեր բովանդակությունը՝ ԱԲ-ն բարելավելու նպատակով։ Ձեր կազմակերպությունը ցանկացած ժամանակ կարող է փոխել այս կարգավորումները։</translation>
 <translation id="5543722831081909240">180 աստիճան</translation>
-<translation id="554517701842997186">Արտապատկերում</translation>
 <translation id="5546252337258681768">Սարքն ապակողպված է</translation>
 <translation id="5548606607480005320">Անվտանգության ստուգում</translation>
 <translation id="554868699913876106">Կազմիր 5 կմ վազքարշավին պատրաստվելու 8-շաբաթյա ժամանակացույց</translation>
@@ -2778,7 +2766,6 @@
 <translation id="5572434905385510939">22 x 28 դյույմ</translation>
 <translation id="5573090972398558474">Ձեր կազմակերպությունն արգելափակել է այս էջը ինկոգնիտո ռեժիմում։</translation>
 <translation id="5573641252776268565">Փոփոխել անձնագիրը</translation>
-<translation id="5575473780076478375">Ինկոգնիտո ընդլայնում` <ph name="EXTENSION_NAME" /></translation>
 <translation id="5580958916614886209">Ստուգեք սպառման ամիսը և նորից փորձեք</translation>
 <translation id="5582453333200265572">Թարմացրեք նույնականացման քարտը</translation>
 <translation id="5583442610070676234">Այլ գործողություններ «<ph name="COMPARE_SET_NAME" />» համեմատման աղյուսակի համար</translation>
@@ -3333,7 +3320,6 @@
 <translation id="6506936645890046535">Թույլատրվում է քուքիների հասանելիություն հայցել</translation>
 <translation id="6506959208958864820">Ծրար</translation>
 <translation id="6507117483253822672">Վստահ գրեք տեքստեր ցանկացած կայքում</translation>
-<translation id="6508261954199872201">Հավելված` <ph name="APP_NAME" /></translation>
 <translation id="6508722015517270189">Վերագործարկեք Chrome-ը</translation>
 <translation id="6513005815064132016">Թույլատրվում է հետագծել տեսախցիկի դիրքը</translation>
 <translation id="6516242269547757923">Վճարեք Chrome-ում՝ չբացելով բանկի հավելվածը</translation>
@@ -3798,7 +3784,6 @@
 <translation id="7319430975418800333">A3</translation>
 <translation id="7320336641823683070">Օգնություն կապի խնդիրների դեպքում</translation>
 <translation id="7328315434053660512">Բացել մեկուսացված պատուհան</translation>
-<translation id="7332053360324989309">Dedicated Worker` <ph name="SCRIPT_URL" /></translation>
 <translation id="733354035281974745">Լոկալ հաշվի փոփոխում սարքում</translation>
 <translation id="7334320624316649418">&amp;Վերարկել վերադասավորումը</translation>
 <translation id="7335157162773372339">Կարող է հայցել տեսախցիկն օգտագործելու թույլտվություն</translation>
@@ -3872,7 +3857,6 @@
 <translation id="742435751935045381">Տեղադրված հավելվածներ և ընդլայնումներ ձեր աշխատանքային պրոֆիլում</translation>
 <translation id="7425037327577270384">Օգնիր ինձ գրել</translation>
 <translation id="7426745633088095666">Ընդհանուր ներդիրներ</translation>
-<translation id="7427348830195639090">Հետնաշերտի էջ՝ <ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7429429656042611765">Executive</translation>
 <translation id="7430649113830485349">Դիտել հիմնական գործողությունները</translation>
 <translation id="7432774160230062882">Հաստատեք ձեր ինքնությունը, որպեսզի Chromium-ը կարողանա լրացնել ձեր վճարային տեղեկությունները։</translation>
@@ -3997,7 +3981,6 @@
 <translation id="7627785503571172573">Ֆոտոթուղթ (թաղանթ)</translation>
 <translation id="762844065391966283">Մեկական օբյեկտ</translation>
 <translation id="7629058630148860366">Աշխատավայրի հասցե</translation>
-<translation id="7629827748548208700">Ներդիր` <ph name="TAB_NAME" /></translation>
 <translation id="7631072086707140121">URL-ը պետք է սկսվի https նախածանցով։</translation>
 <translation id="7633909222644580952">Աշխատանքի և խափանումների մասին հաշվետվություններ</translation>
 <translation id="7634963626477752453">Պահվեց «<ph name="FOLDER_NAME" />» պանակում</translation>
@@ -4165,7 +4148,6 @@
 <translation id="7892865709991296481">վճարման կարգավորումներ</translation>
 <translation id="7894280532028510793">Եթե տառասխալ չկա, <ph name="BEGIN_LINK" />գործարկեք ցանցի դիագնոստիկան<ph name="END_LINK" />։</translation>
 <translation id="7901831439558593470">Envelope 7 x 9 դյմ</translation>
-<translation id="7903925330883316394">Օժանդակ ծրագիր՝ <ph name="UTILITY_TYPE" /></translation>
 <translation id="7905064834449738336">Երբ գաղտնաբառ եք օգտագործում, Chromium-ը զգուշացնում է ձեզ, եթե այն հրապարակվել է համացանցում։ Այդ ժամանակ ձեր գաղտնաբառերը և օգտանունները գաղտնագրվում են, այնպես որ ոչ ոք, այդ թվում՝ Google-ը, չի կարող կարդալ դրանք։</translation>
 <translation id="7906177144646315659">{NUM_HOURS,plural, =1{Ստեղծվել է 1 ժամ առաջ}one{Ստեղծվել է {NUM_HOURS} ժամ առաջ}other{Ստեղծվել է {NUM_HOURS} ժամ առաջ}}</translation>
 <translation id="7908648876066812348">Վիրտուալ քարտը միացվում է</translation>
@@ -4246,7 +4228,6 @@
 <translation id="8028993641010258682">Չափ</translation>
 <translation id="8029829038322015001">Կարմիր 1</translation>
 <translation id="8032546467100845887">Թափանցիկություն</translation>
-<translation id="8035059678007243127">Հետադարձ քեշի էջ ինկոգնիտո ռեժիմում՝ <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="8035152190676905274">Գրիչ</translation>
 <translation id="803703704549420287">Մաքրել զտիչները</translation>
 <translation id="8037117624646282037">Ով է վերջերս օգտագործել սարքը</translation>
@@ -4412,7 +4393,6 @@
 <translation id="8312841338723044391">ՈՒՂԻՂ ԵԹԵՐ</translation>
 <translation id="8314036873065514376">Վաճառողի անվանումը</translation>
 <translation id="8316555157357957253">Այժմ օգտագործվում է</translation>
-<translation id="8318680582681577962">PDF ենթաշրջանակ ինկոգնիտո ռեժիմում՝ <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8319414634934645341">Բանալու ընդարձակված օգտագործում</translation>
 <translation id="831997045666694187">Մինչև երեկո</translation>
 <translation id="8321448084834652864">Դուք ցանկացած ժամանակ կարող եք փոխել ձեր որոնողական համակարգը Chromium-ի կարգավորումներում։</translation>
@@ -4578,7 +4558,6 @@
 <translation id="8601206103050338563">TLS WWW սպասառուի նույնականացում</translation>
 <translation id="8604103095921958091">Ապառիկ գնման պայմանների էկրանն ամբողջությամբ բացված է։</translation>
 <translation id="8605014984308506350">Դուք տեսնում եք այս նախազգուշացումը, քանի որ այս կայքը չի աջակցում HTTPS-ը, իսկ դուք մեկուսացված ռեժիմում եք։ <ph name="LEARN_MORE" /></translation>
-<translation id="8615618338313291042">Ինկոգնիտո հավելված՝ <ph name="APP_NAME" /></translation>
 <translation id="8617269623452051934">սարքի օգտագործում</translation>
 <translation id="8619130384334725124">Օգտագործվում է ըստ կանխադրման</translation>
 <translation id="8620276786115098679">Envelope Kaku 7</translation>
@@ -4719,7 +4698,6 @@
 <translation id="885730110891505394">Համօգտագործում Google-ի հետ</translation>
 <translation id="8858065207712248076">Խորհուրդ ենք տալիս վերակայել <ph name="BEGIN_BOLD" /><ph name="ORG_NAME" /><ph name="END_BOLD" />-ի ձեր գաղտնաբառը, եթե այն օգտագործել եք այլ կայքերում:</translation>
 <translation id="885906927438988819">Եթե տառասխալ չկա, <ph name="BEGIN_LINK" />գործարկեք Windows-ի ցանցի դիագնոստիկան<ph name="END_LINK" />։</translation>
-<translation id="8859174528519900719">Ենթաշրջանակ՝ <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8861482055962701239">Չհաջողվեց պահել այս տեղեկությունները ձեր Google Wallet-ում։ Փոխարենը դրանք պահվեցին Chrome-ում՝ այս սարքում։ Հաջորդ անգամ, երբ օգտագործեք դրանք, Chrome-ը կառաջարկի պահել Wallet-ում։</translation>
 <translation id="8863218129525348270">Հաջորդ անգամ ավելի արագ վճարելու համար պահեք քարտը ձեր սարքում</translation>
 <translation id="8866481888320382733">Կանոնի կարգավորումները վերլուծելիս սխալ առաջացավ</translation>
@@ -4753,7 +4731,6 @@
 <translation id="8910898109640902752">8 x 10 դյմ</translation>
 <translation id="8912362522468806198">Google հաշիվ</translation>
 <translation id="8914504000324227558">Chrome-ի վերագործարկում</translation>
-<translation id="8916476537757519021">Ինկոգնիտո ռեժիմի ենթաշրջանակ՝ <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8918062451146297192">Վիրտուալ քարտի CVC կոդ</translation>
 <translation id="8919895429178014996">Թաքցնել բոլոր տարրերը</translation>
 <translation id="8919989290032064330">Հաստատե՞լ ձեր ինքնությունը՝ վճարման եղանակների տվյալները ավտոմատ լրացնելու համար</translation>

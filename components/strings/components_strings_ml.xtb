@@ -121,7 +121,6 @@
 <translation id="1198412233443148072"><ph name="MEMBER_FIRST_NAME" />, “<ph name="WEBSITE_TITLE" />” ടാബ് നീക്കം ചെയ്തു</translation>
 <translation id="1201402288615127009">അടുത്തത്</translation>
 <translation id="1201895884277373915">ഈ സൈറ്റിൽ നിന്നും കൂടുതൽ</translation>
-<translation id="1203942045716040624">ഷെയേർഡ് വർക്കർ: <ph name="SCRIPT_URL" /></translation>
 <translation id="1204184165594298176">{0,plural, =1{പകർത്തുന്നതിൽ നിന്ന് ഫയൽ ബ്ലോക്ക് ചെയ്‌തു}other{പകർത്തുന്നതിൽ നിന്ന് <ph name="FILE_COUNT" /> ഫയലുകൾ ബ്ലോക്ക് ചെയ്‌തു}}</translation>
 <translation id="1205344127823614428">Google Wallet-ൽ സംരക്ഷിച്ചിരിക്കുന്ന കാർഡുകൾ നിങ്ങൾക്ക് സ്വയമേവ പൂരിപ്പിക്കാം.</translation>
 <translation id="1206967143813997005">പ്രാരംഭ സിഗ്നേച്ചർ ശരിയല്ല</translation>
@@ -408,7 +407,6 @@
 <translation id="1664389769577564606">ഫ്ലെക്‌സോ ഫോട്ടോപോളിമർ</translation>
 <translation id="1667730174533834274">ക്രമീകരണം മാറ്റുന്നതിന് മുമ്പ് ഇത് നിങ്ങൾ തന്നെയാണെന്ന് പരിശോധിച്ചുറപ്പിക്കുക</translation>
 <translation id="1668071460721346172">ഇമെയിൽ നേടുക</translation>
-<translation id="1670070366970670971">PDF സബ്‌ഫ്രെയിം: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="1670861525135254448">വാഹനം സംരക്ഷിക്കുക</translation>
 <translation id="1674504678466460478"><ph name="SOURCE_LANGUAGE" /> എന്നതിൽ നിന്ന് <ph name="TARGET_LANGUAGE" /> എന്നതിലേക്ക്</translation>
 <translation id="1682696192498422849">നീളം കുറഞ്ഞ അരിക് ആദ്യം</translation>
@@ -690,7 +688,6 @@
 <translation id="2154144347038514978">നിങ്ങളുടെ ഉപകരണത്തിൽ സ്വയമേവ ആരംഭിക്കുക</translation>
 <translation id="2154484045852737596">കാർഡ് എഡിറ്റ് ചെയ്യുക</translation>
 <translation id="2155260325161282517">5 x 7 ഇഞ്ച്</translation>
-<translation id="2156294658807918600">സർവീസ് വർക്കർ: <ph name="SCRIPT_URL" /></translation>
 <translation id="2156467141257470387">സംരക്ഷിച്ച വിലാസങ്ങൾ നിങ്ങൾക്ക് Google ഉൽപ്പന്നങ്ങളിലുടനീളം ഉപയോഗിക്കാം. നിങ്ങളുടെ നിലവിലുള്ള ജോലിസ്ഥല വിലാസത്തിന് ഇത് മാറ്റം വരുത്തില്ല. <ph name="ACCOUNT" /> എന്ന നിങ്ങളുടെ Google Account-ൽ ഇത് സംരക്ഷിക്കും.</translation>
 <translation id="2157640075051554492">നിരക്ക് ട്രാക്ക് ചെയ്യലുമായി ബന്ധപ്പെട്ട അറിയിപ്പുകൾ</translation>
 <translation id="2161656808144014275">വാചകം</translation>
@@ -707,7 +704,6 @@
 <translation id="2174875517416416684">നിങ്ങളുടെ ഇടപാട് പൂർത്തിയാക്കാനായില്ല. നിങ്ങളുടെ അക്കൗണ്ടിൽ നിന്ന് ഫണ്ടുകളൊന്നും പിൻവലിച്ചില്ല.</translation>
 <translation id="2175630235841878061">100MB-യിൽ കൂടുതൽ വലുപ്പമുള്ള ഫയലുകൾ ഡൗൺലോഡ് ചെയ്യാൻ ലഭ്യമല്ല</translation>
 <translation id="217631816678106981">ഒട്ടിക്കരുത്</translation>
-<translation id="2177950615300672361">അദൃശ്യ ടാബ്: <ph name="TAB_NAME" /></translation>
 <translation id="2178665390943006934">'Chrome അപ്ഡേറ്റ് ചെയ്യുക' ബട്ടൺ, നിങ്ങളുടെ Chrome ക്രമീകരണത്തിൽ Chrome അപ്ഡേറ്റ് ചെയ്യാൻ സജീവമാക്കുക</translation>
 <translation id="2178904466768126352">നിങ്ങൾ സന്ദർശിക്കാൻ ശ്രമിച്ച സൈറ്റിലെ അറ്റാക്കർമാർ, നിങ്ങളുടെ പാസ്‌വേഡുകളോ ഫോട്ടോകളോ സന്ദേശങ്ങളോ ക്രെഡിറ്റ് കാർഡ് നമ്പറുകളോ പോലുള്ള കാര്യങ്ങൾ മോഷ്ടിക്കുകയോ ഇല്ലാതാക്കുകയോ ചെയ്യുന്ന, ദോഷകരമായ സോഫ്റ്റ്‌വെയർ ഇൻസ്റ്റാൾ ചെയ്തേക്കാം.</translation>
 <translation id="2179003720612888584"><ph name="SITE_DOMAIN_NAME" /> എന്നതിലെ <ph name="SITE_TITLE" /></translation>
@@ -775,7 +771,6 @@
 <translation id="2277949605527755300"><ph name="URL" />, നിങ്ങളുടെ കൈകൾ ട്രാക്ക് ചെയ്യാൻ ആഗ്രഹിക്കുന്നു</translation>
 <translation id="22792995594807632">ഡൗൺലോഡ് ചെയ്യുന്നതിന് മുമ്പ് അവലോകനം ചെയ്യേണ്ടതുണ്ട്</translation>
 <translation id="2279607542590042584">പാസ്കീ • Apple Passwords</translation>
-<translation id="2282146716419988068">GPU പ്രോസസ്</translation>
 <translation id="2283340219607151381">വിലാസങ്ങൾ സംരക്ഷിച്ച് സ്വയമേവ പൂരിപ്പിക്കുക</translation>
 <translation id="2283447177162560884">'<ph name="PAGE_TITLE" />' ഇല്ലാതാക്കി</translation>
 <translation id="2283599456633275070">യാത്ര</translation>
@@ -1015,7 +1010,6 @@
 <translation id="2656194288057285221">Chrome നുറുങ്ങ് ബട്ടൺ ഡിസ്മിസ് ചെയ്യുക, ഡിസ്മിസ് ചെയ്യാൻ Enter അമർത്തുക</translation>
 <translation id="2657637947725373811">{0,plural, =1{രഹസ്യാത്മക ഫയൽ കൈമാറണോ?}other{രഹസ്യാത്മക ഫയലുകൾ കൈമാറണോ?}}</translation>
 <translation id="2660779039299703961">ഇവന്റ്</translation>
-<translation id="2661315027005813059">ബാക്ക്-ഫോർവേഡ് കാഷെ പേജ്: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="2664887757054927933">{COUNT,plural, =0{ഒന്നുമില്ല}=1{<ph name="DOMAIN_LIST" /> എന്നതിനുള്ള ഒരു പാസ്‌വേഡ്}=2{<ph name="DOMAIN_LIST" /> എന്നതിനുള്ള 2 പാസ്‌വേഡുകൾ}other{<ph name="DOMAIN_LIST" /> എന്നതിനുള്ള # പാസ്‌വേഡുകൾ}}</translation>
 <translation id="2666092431469916601">മുകളിലേക്ക്</translation>
 <translation id="2666117266261740852">മറ്റ് ടാബുകളോ ആപ്‌സുകളോ അടയ്‌ക്കുക</translation>
@@ -1192,7 +1186,6 @@
 <translation id="2985848978986605722">ഉറവിട ലിങ്കുകൾ നാവിഗേറ്റ് ചെയ്യാൻ ഇടത്തേക്കോ വലത്തേക്കോ ഉള്ള അമ്പടയാള കീകൾ ഉപയോഗിക്കുക.</translation>
 <translation id="2986485254770343131">ക്യാമറാ ഫയലുകൾ സംരക്ഷിക്കുന്നു</translation>
 <translation id="2987034854559945715">പൊരുത്തപ്പെടുന്ന ഫീച്ചറുകളൊന്നുമില്ല</translation>
-<translation id="2988018669686457659">സ്പെ‌യർ റെൻഡറർ</translation>
 <translation id="2989742184762224133">മുകളിൽ ഇരട്ട സ്‌റ്റേപ്പിൾ ചെയ്യുക</translation>
 <translation id="2991174974383378012">വെബ്‌സൈറ്റുകളുമായി പങ്കിടുന്നു</translation>
 <translation id="299122504639061328">നിങ്ങളുടെ ഡിഫോൾട്ട് തിരയല്‍ യന്ത്രവും സൈറ്റ് തിരയലും മാനേജ് ചെയ്യാൻ 'Enter' അമർത്തുക</translation>
@@ -1336,7 +1329,6 @@
 <translation id="3218181027817787318">റിലേറ്റീവ്</translation>
 <translation id="3218388919950135939">അപകടസാധ്യതകളെക്കുറിച്ച് നിങ്ങൾക്ക് ഉറപ്പുണ്ടെങ്കിൽ മാത്രം <ph name="BEGIN_LINK" />ഈ സുരക്ഷിതമല്ലാത്ത സൈറ്റ്<ph name="END_LINK" /> സന്ദർശിക്കുക.</translation>
 <translation id="3219056262712778751">അജ്ഞാതമായ പിശക് കാരണം വീഡിയോ നഷ്ടപ്പെട്ടു</translation>
-<translation id="3222066309010235055">പ്രീറെന്‍ഡര്‍: <ph name="PRERENDER_CONTENTS_NAME" /></translation>
 <translation id="3223287115535306850">ആപ്പ് ലോഞ്ച് ചെയ്യൽ ത്രോബർ</translation>
 <translation id="3223425961342298674">ലൊക്കേഷൻ ആക്സസ് അനുവദിച്ചില്ല</translation>
 <translation id="3225277284238802910"><ph name="FIELD_1" /> അല്ലെങ്കിൽ <ph name="FIELD_2" /> ആവശ്യമാണ്</translation>
@@ -1611,7 +1603,6 @@
 <translation id="3676592649209844519">ഉപകരണ ഐഡി:</translation>
 <translation id="3677008721441257057">&lt;a href="#" id="dont-proceed-link"&gt;<ph name="DOMAIN" />&lt;/a&gt; എന്നാണോ ഉദ്ദേശിച്ചത്?</translation>
 <translation id="3678029195006412963">അഭ്യർത്ഥന സൈൻ ചെയ്യാനായില്ല</translation>
-<translation id="3678156199662914018">വിപുലീകരണം: <ph name="EXTENSION_NAME" /></translation>
 <translation id="3678529606614285348">പുതിയ അദൃശ്യ വിൻഡോയിൽ പേജ് തുറക്കുക (കൺട്രോൾ-ഷിഫ്റ്റ്-N)</translation>
 <translation id="3678914302246317895"><ph name="OTP_LENGTH" /> അക്ക പരിശോധിച്ചുറപ്പിക്കൽ കോഡ് നൽകുക</translation>
 <translation id="3681007416295224113">സര്‍‌ട്ടിഫിക്കറ്റ് വിവരങ്ങള്‍‌</translation>
@@ -1648,7 +1639,6 @@
 <translation id="372429172604983730">ആന്‍റിവൈറസ്, ഫയർവാൾ, വെബ് ഫിൽട്ടറിംഗ് അല്ലെങ്കിൽ പ്രോക്‌സി സോഫ്റ്റ്‌വെയർ എന്നിവ ഉൾപ്പെടെയുള്ള ആപ്പുകൾ ഈ പിശകിന് കാരണമാകുന്നു.</translation>
 <translation id="3727101516080730231"><ph name="CREATE_GOOGLE_SLIDE_FOCUSED_FRIENDLY_MATCH_TEXT" />, Slides-ൽ പുതിയൊരു Google അവതരണം വേഗത്തിൽ സൃഷ്ടിക്കാൻ Tab അമർത്തുക, തുടർന്ന് Enter അമർത്തുക</translation>
 <translation id="3727309136762649052">നെയിംസ്പെയ്സ്</translation>
-<translation id="3727473233247516571">ബാക്ക്-ഫോർവേഡ് കാഷെ സബ്ഫ്രെയിം: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="3727850735097852673">macOS Keychain-ന് ഒപ്പം Google Password Manager ഉപയോഗിക്കുന്നതിന്, Chrome വീണ്ടും ആരംഭിച്ച് Keychain ആക്‌സസ് അനുവദിക്കുക. വീണ്ടും ആരംഭിച്ചുകഴിഞ്ഞാൽ നിങ്ങളുടെ ടാബുകൾ വീണ്ടും തുറക്കും.</translation>
 <translation id="3728173127485570463">പാസ്‌വേഡുകൾ സ്വയമേവ പൂരിപ്പിക്കാൻ Chrome ബ്രൗസറിന് ഇനി നിങ്ങളുടെ ഫിംഗർപ്രിന്റ് ആവശ്യമില്ല</translation>
 <translation id="3729811201279509483">ടാബുകൾ നേരിട്ട് ചേർക്കുക</translation>
@@ -2480,7 +2470,6 @@
 <translation id="5089810972385038852">സ്റ്റേറ്റ്</translation>
 <translation id="5093232627742069661">Z-മടക്ക്</translation>
 <translation id="5093417502834168387">സൈൻ ഇൻ ചെയ്യുന്നതിൽ പ്രശ്നമുണ്ടോ? മറ്റൊരു രീതി പരീക്ഷിക്കുക</translation>
-<translation id="5093569275467863761">അദൃശ്യ ബാക്ക്-ഫോർവേഡ് കാഷെ സബ്ഫ്രെയിം: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="5094747076828555589">ഈ സെർവറിന് അത് <ph name="DOMAIN" /> ആണെന്ന് തെളിയിക്കാനായില്ല; അതിന്റെ സുരക്ഷ സർട്ടിഫിക്കറ്റിനെ Chromium-ത്തിന്ന് പരിചയമില്ല. തെറ്റായ കോൺഫിഗറേഷൻ കാരണമോ ഒരു അക്രമണകാരി നിങ്ങളുടെ കണക്ഷനെ തടസ്സപ്പെടുത്തുന്നത് കൊണ്ടോ ആയിരിക്കാം ഇത് സംഭവിച്ചത്.</translation>
 <translation id="5096066272198024688">നിങ്ങളുടെ വിവരങ്ങൾ സംരക്ഷിക്കുന്നു...</translation>
 <translation id="5097099694988056070">CPU/RAM ഉപയോഗം പോലുള്ള ഉപകരണ സ്ഥിതിവിവരക്കണക്കുകൾ</translation>
@@ -2759,7 +2748,6 @@
 <translation id="5541546772353173584">ഇമെയില്‍‌ ചേര്‍‌ക്കുക</translation>
 <translation id="5543452229212526547">നിങ്ങളുടെ ടെക്‌സ്‌റ്റും നിങ്ങൾ എഴുതുന്ന പേജിന്റെ ഉള്ളടക്കവും URL-ഉം Google-ലേക്ക് അയയ്ക്കും. AI മെച്ചപ്പെടുത്താൻ, നിങ്ങളുടെ ഉള്ളടക്കം അവലോകകർ ഉപയോഗിക്കുന്നില്ല. നിങ്ങളുടെ സ്ഥാപനത്തിന് ഈ ക്രമീകരണം എപ്പോൾ വേണമെങ്കിലും മാറ്റാം.</translation>
 <translation id="5543722831081909240">180 ഡിഗ്രി</translation>
-<translation id="554517701842997186">റെൻഡറർ</translation>
 <translation id="5546252337258681768">ഉപകരണം അൺലോക്ക് ചെയ്‌തു</translation>
 <translation id="5548606607480005320">സുരക്ഷാ പരിശോധന</translation>
 <translation id="554868699913876106">5K ഓട്ടത്തിനായി 8 ആഴ്ചത്തെ ഒരു പരിശീലന ഷെഡ്യൂൾ തയ്യാറാക്കുക</translation>
@@ -2780,7 +2768,6 @@
 <translation id="5572434905385510939">22 x 28 ഇഞ്ച്</translation>
 <translation id="5573090972398558474">നിങ്ങളുടെ സ്ഥാപനം അദൃശ്യ മോഡിൽ ഈ പേജ് ബ്ലോക്ക് ചെയ്തിരിക്കുന്നു.</translation>
 <translation id="5573641252776268565">പാസ്‌പോർട്ട് എഡിറ്റ് ചെയ്യുക</translation>
-<translation id="5575473780076478375">ആള്‍മാറാട്ട വിപുലീകരണം: <ph name="EXTENSION_NAME" /></translation>
 <translation id="5580958916614886209">കാലാവധി തീരുന്ന മാസം പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക</translation>
 <translation id="5582453333200265572">ഐഡി കാർഡ് അപ്ഡേറ്റ് ചെയ്യുക</translation>
 <translation id="5583442610070676234"><ph name="COMPARE_SET_NAME" /> എന്ന താരതമ്യ ടേബിളിനുള്ള കൂടുതൽ പ്രവർത്തനങ്ങൾ</translation>
@@ -3335,7 +3322,6 @@
 <translation id="6506936645890046535">കുക്കികൾ ആക്സസ് ചെയ്യാനായി ചോദിക്കാം</translation>
 <translation id="6506959208958864820">എൻവലപ്പ്</translation>
 <translation id="6507117483253822672">വെബിൽ എവിടെയും കൂടുതൽ ആത്മവിശ്വാസത്തോടെ എഴുതൂ</translation>
-<translation id="6508261954199872201">ആപ്പ്: <ph name="APP_NAME" /></translation>
 <translation id="6508722015517270189">Chrome റീസ്‌റ്റാർട്ടുചെയ്യുക</translation>
 <translation id="6513005815064132016">നിങ്ങളുടെ ക്യാമറയുടെ സ്ഥാനം ട്രാക്ക് ചെയ്യാൻ ആവശ്യപ്പെടാം</translation>
 <translation id="6516242269547757923">നിങ്ങളുടെ ബാങ്ക് ആപ്പ് ഉപയോഗിക്കാതെ Chrome-ൽ പേ ചെയ്യുക</translation>
@@ -3801,7 +3787,6 @@
 <translation id="7319430975418800333">A3</translation>
 <translation id="7320336641823683070">കണക്ഷൻ സഹായം</translation>
 <translation id="7328315434053660512">ഐസൊലേറ്റഡ് വിൻഡോ തുറക്കുക</translation>
-<translation id="7332053360324989309">ഡെഡിക്കേറ്റഡ് വർക്കർ: <ph name="SCRIPT_URL" /></translation>
 <translation id="733354035281974745">ഉപകരണ ലോക്കൽ അക്കൗണ്ട് അസാധുവാക്കുക</translation>
 <translation id="7334320624316649418">&amp;പുനഃക്രമീകരിക്കുന്നത് വീണ്ടും ചെയ്യുക</translation>
 <translation id="7335157162773372339">നിങ്ങളുടെ ക്യാമറ ഉപയോഗിക്കാൻ ആവശ്യപ്പെടാം</translation>
@@ -3873,7 +3858,6 @@
 <translation id="742435751935045381">നിങ്ങളുടെ ഔദ്യോഗിക പ്രൊഫൈലിലെ ഇൻസ്റ്റാൾ ചെയ്ത ആപ്പുകളും വിപുലീകരണങ്ങളും</translation>
 <translation id="7425037327577270384">എന്നെ എഴുതാൻ സഹായിക്കൂ</translation>
 <translation id="7426745633088095666">പങ്കിട്ട ടാബുകൾ</translation>
-<translation id="7427348830195639090">പശ്ചാത്തല പേജ്: <ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7429429656042611765">എക്‌സിക്യൂട്ടീവ്</translation>
 <translation id="7430649113830485349">പ്രധാന പ്രവർത്തനങ്ങൾ അവലോകനം ചെയ്യുക</translation>
 <translation id="7432774160230062882">ഇത് നിങ്ങൾ തന്നെയാണെന്ന് പരിശോധിച്ചുറപ്പിക്കുക, അതുവഴി Chromium-ന് നിങ്ങളുടെ പേയ്‌മെന്റ് വിവരങ്ങൾ പൂരിപ്പിക്കാനാകും.</translation>
@@ -3998,7 +3982,6 @@
 <translation id="7627785503571172573">ഫോട്ടോ (ഫിലിം)</translation>
 <translation id="762844065391966283">ഒരു സമയം ഒന്ന്</translation>
 <translation id="7629058630148860366">ജോലിസ്ഥല വിലാസം</translation>
-<translation id="7629827748548208700">ടാബ്: <ph name="TAB_NAME" /></translation>
 <translation id="7631072086707140121">URL, https ആയിരിക്കണം.</translation>
 <translation id="7633909222644580952">പ്രകടന ഡാറ്റയും ക്രാഷ് റിപ്പോർട്ടുകളും</translation>
 <translation id="7634963626477752453">നിങ്ങളുടെ <ph name="FOLDER_NAME" /> ഫോൾഡറിലേക്ക് സംരക്ഷിച്ചു</translation>
@@ -4166,7 +4149,6 @@
 <translation id="7892865709991296481">പേയ്‌മെന്റ് ക്രമീകരണം</translation>
 <translation id="7894280532028510793">അക്ഷരങ്ങൾ ശരിയാണെങ്കിൽ <ph name="BEGIN_LINK" /> നെറ്റ്‌വർക്ക് ഡയഗണോസ്‌റ്റിക്‌സ് റൺ ചെയ്‌തുനോക്കൂ<ph name="END_LINK" />.</translation>
 <translation id="7901831439558593470">Envelope 7 x 9 ഇഞ്ച്</translation>
-<translation id="7903925330883316394">ഉപയുക്തത: <ph name="UTILITY_TYPE" /></translation>
 <translation id="7905064834449738336">നിങ്ങൾ ഒരു പാസ്‌വേഡ് ഉപയോഗിക്കുമ്പോൾ, അത് ഓൺലൈനിൽ പ്രസിദ്ധീകരിച്ചിട്ടുണ്ടെങ്കിൽ Chromium മുന്നറിയിപ്പ് നൽകുന്നു. ഇത് ചെയ്യുമ്പോൾ, നിങ്ങളുടെ പാസ്‌വേഡുകളും ഉപയോക്തൃനാമങ്ങളും എൻ‌ക്രിപ്റ്റ് ചെയ്‌ത നിലയിലായിരിക്കും, അതിനാൽ അവ Google ഉൾപ്പെടെ ആർക്കും വായിക്കാൻ കഴിയില്ല.</translation>
 <translation id="7906177144646315659">{NUM_HOURS,plural, =1{ഒരു മണിക്കൂർ മുമ്പ് സൃഷ്‌ടിച്ചത്}other{{NUM_HOURS} മണിക്കൂർ മുമ്പ് സൃഷ്‌ടിച്ചത്}}</translation>
 <translation id="7908648876066812348">വെർച്വൽ കാർഡ് ഓണാക്കുന്നു</translation>
@@ -4247,7 +4229,6 @@
 <translation id="8028993641010258682">വലുപ്പം</translation>
 <translation id="8029829038322015001">ചുവപ്പ് 1</translation>
 <translation id="8032546467100845887">സുതാര്യത</translation>
-<translation id="8035059678007243127">അദൃശ്യ ബാക്ക്-ഫോർവേഡ് കാഷെ പേജ്: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="8035152190676905274">പേന</translation>
 <translation id="803703704549420287">ഫിൽട്ടറുകൾ മായ്‌ക്കുക</translation>
 <translation id="8037117624646282037">അടുത്തിടെ ഉപകരണം ഉപയോഗിച്ചവർ</translation>
@@ -4413,7 +4394,6 @@
 <translation id="8312841338723044391">തത്സമയം</translation>
 <translation id="8314036873065514376">വ്യാപാരിയുടെ പേര്</translation>
 <translation id="8316555157357957253">ഇപ്പോൾ ഉപയോഗിക്കുന്നത്</translation>
-<translation id="8318680582681577962">അദൃശ്യ മോഡ് PDF സബ്‌ഫ്രെയിം: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8319414634934645341">വിപുലീകരിച്ച കീ ഉപയോഗം</translation>
 <translation id="831997045666694187">വൈകുന്നേരം</translation>
 <translation id="8321448084834652864">Chromium ക്രമീകരണത്തിൽ നിങ്ങൾക്ക് ഏതുസമയത്തും തിരയൽ എഞ്ചിൻ മാറ്റാം.</translation>
@@ -4579,7 +4559,6 @@
 <translation id="8601206103050338563">TLS WWW ക്ലയന്‍റ് പരിശോധിച്ചുറപ്പിക്കൽ</translation>
 <translation id="8604103095921958091">'ഇപ്പോൾ വാങ്ങി പിന്നീട് പണമടയ്ക്കുക' സേവന നിബന്ധനകളുടെ സ്ക്രീൻ മുഴുവനായും തുറന്നു.</translation>
 <translation id="8605014984308506350">ഈ സൈറ്റ് HTTPS പിന്തുണയ്‌ക്കാത്തതിനാലും നിങ്ങൾ ഐസൊലേറ്റഡ് മോഡിലായതിനാലുമാണ് ഈ മുന്നറിയിപ്പ് കാണുന്നത്. <ph name="LEARN_MORE" /></translation>
-<translation id="8615618338313291042">അദൃശ്യ മോഡ് ആപ്പ്: <ph name="APP_NAME" /></translation>
 <translation id="8617269623452051934">നിങ്ങളുടെ ഉപകരണത്തിന്റെ ഉപയോഗം</translation>
 <translation id="8619130384334725124">നിലവിലെ ഡിഫോൾട്ട്</translation>
 <translation id="8620276786115098679">Envelope Kaku 7</translation>
@@ -4720,7 +4699,6 @@
 <translation id="885730110891505394">Google-മായി പങ്കിടുന്നു</translation>
 <translation id="8858065207712248076">മറ്റ് സൈറ്റുകളിൽ നിങ്ങൾ <ph name="BEGIN_BOLD" /><ph name="ORG_NAME" /><ph name="END_BOLD" /> പാസ്‌വേഡ് പുനരുപയോഗിച്ചിട്ടുണ്ടെങ്കിൽ, അത് പുനഃസജ്ജീകരിക്കാൻ Chrome ശുപാർ‌ശ ചെയ്യുന്നു.</translation>
 <translation id="885906927438988819">അക്ഷരങ്ങൾ ശരിയാണെങ്കിൽ, <ph name="BEGIN_LINK" />Windows നെറ്റ്‌വർക്ക് ഡയഗണോസ്‌റ്റിക്‌സ് റൺ ചെയ്‌തുനോക്കൂ<ph name="END_LINK" />.</translation>
-<translation id="8859174528519900719">സബ്ഫ്രെയിം: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8861482055962701239">ഈ വിവരങ്ങൾ നിങ്ങളുടെ Google Wallet-ലേക്ക് സംരക്ഷിക്കാനായില്ല. പകരം, ഈ ഉപകരണത്തിലെ Chrome-ൽ സംരക്ഷിച്ചു. അടുത്ത തവണ നിങ്ങൾ ഇത് ഉപയോഗിക്കുമ്പോൾ Wallet-ലേക്ക് സംരക്ഷിക്കാൻ Chrome ഓഫർ ചെയ്യും.</translation>
 <translation id="8863218129525348270">അടുത്ത പ്രാവശ്യം വേഗത്തിൽ പണമടയ്ക്കാൻ, നിങ്ങളുടെ കാർഡ് ഉപകരണത്തിലേക്ക് സംരക്ഷിക്കുക</translation>
 <translation id="8866481888320382733">നയ ക്രമീകരണങ്ങൾ പാഴ്‌സ് ചെയ്യുന്നതിൽ പിശക്</translation>
@@ -4754,7 +4732,6 @@
 <translation id="8910898109640902752">8 x 10 ഇഞ്ച്</translation>
 <translation id="8912362522468806198">Google Account</translation>
 <translation id="8914504000324227558">Chrome വീണ്ടും സമാരംഭിക്കുക</translation>
-<translation id="8916476537757519021">ആൾമാറാട്ട സബ്‌ഫ്രെയിം: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8918062451146297192">വെർച്വൽ കാർഡിനുള്ള CVC</translation>
 <translation id="8919895429178014996">എല്ലാ ഇനങ്ങളും മറയ്ക്കുക</translation>
 <translation id="8919989290032064330">പേയ്മെന്റ് രീതികൾ സ്വയമേവ പൂരിപ്പിക്കാൻ, ഇത് നിങ്ങൾ തന്നെയാണെന്ന് പരിശോധിച്ചുറപ്പിക്കണോ?</translation>

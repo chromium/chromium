@@ -1400,6 +1400,7 @@
 <translation id="5355191726083956201">향상된 보호 모드를 사용 중입니다.</translation>
 <translation id="5359436665022446585">더 나은 링크 열기</translation>
 <translation id="536067926684072644">북마크 보기</translation>
+<translation id="5363863932842622610">민감한 정보가 담겨 있을 수 있는 사이트가 포함됩니다.</translation>
 <translation id="5364647308446127983">{count,plural, =1{패스키 {count}개를 가져올 수 없음}other{패스키 {count}개를 가져올 수 없음}}</translation>
 <translation id="5371112366564891538">텍스트 크기 확대</translation>
 <translation id="5376135254804080693">모두 선택 해제</translation>
@@ -1880,6 +1881,7 @@ Handoff는 설정의 일반 섹션에서도 사용 설정할 수 있으며, 이�
 <translation id="6815692190508268848">모양 환경설정이 적용되었습니다.</translation>
 <translation id="681631578600400068">운전면허증 저장</translation>
 <translation id="6825078212112407882">{count,plural, =1{북마크가 Google 계정({email})에 저장되었습니다.}other{북마크 {count}개가 Google 계정({email})에 저장되었습니다.}}</translation>
+<translation id="6825385364789506352">현재 Gemini가 작업을 완료할 수 없습니다. 나중에 다시 시도해 주세요.</translation>
 <translation id="6830728435402077660">안전하지 않음</translation>
 <translation id="6831043979455480757">번역</translation>
 <translation id="6842136130964845393">저장된 비밀번호에 항상 액세스하려면 본인 확인 절차를 거치세요.</translation>

@@ -121,7 +121,6 @@
 <translation id="1198412233443148072">הכרטיסייה "<ph name="WEBSITE_TITLE" />" הוסרה על ידי <ph name="MEMBER_FIRST_NAME" /></translation>
 <translation id="1201402288615127009">הבא</translation>
 <translation id="1201895884277373915">עוד מאתר זה</translation>
-<translation id="1203942045716040624">עובד משותף: <ph name="SCRIPT_URL" /></translation>
 <translation id="1204184165594298176">{0,plural, =1{אין אפשרות להעתיק את הקובץ}one{אין אפשרות להעתיק <ph name="FILE_COUNT" /> קבצים}two{אין אפשרות להעתיק <ph name="FILE_COUNT" /> קבצים}other{אין אפשרות להעתיק <ph name="FILE_COUNT" /> קבצים}}</translation>
 <translation id="1205344127823614428">‏אפשר למלא אוטומטית פרטי כרטיסים ששמורים ב-Google Wallet.</translation>
 <translation id="1206967143813997005">חתימה ראשונית לא חוקית</translation>
@@ -408,7 +407,6 @@
 <translation id="1664389769577564606">Flexo Photopolymer</translation>
 <translation id="1667730174533834274">אימות הזהות שלך לפני שינוי ההגדרות</translation>
 <translation id="1668071460721346172">קבלת אימייל</translation>
-<translation id="1670070366970670971">‏תת-מסגרת של PDF: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="1670861525135254448">לשמור את פרטי הרכב?</translation>
 <translation id="1674504678466460478"><ph name="SOURCE_LANGUAGE" /> ל<ph name="TARGET_LANGUAGE" /></translation>
 <translation id="1682696192498422849">הקצה הקצר ראשון</translation>
@@ -689,7 +687,6 @@
 <translation id="2154144347038514978">הפעלה אוטומטית במכשיר שלך</translation>
 <translation id="2154484045852737596">עריכת כרטיס</translation>
 <translation id="2155260325161282517">‏5x7 אינץ'</translation>
-<translation id="2156294658807918600">‏קובץ שירות (service worker): <ph name="SCRIPT_URL" /></translation>
 <translation id="2156467141257470387">‏אפשר להשתמש בכתובות שמורות במוצרי Google. הפעולה הזו לא תשנה את כתובת העבודה הקיימת שלך. הכתובת תישמר בחשבון Google, <ph name="ACCOUNT" />.</translation>
 <translation id="2157640075051554492">התראות על מעקב אחר מחירים</translation>
 <translation id="2161656808144014275">טקסט</translation>
@@ -706,7 +703,6 @@
 <translation id="2174875517416416684">העסקה לא הושלמה. לא נמשכו כספים מהחשבון שלך.</translation>
 <translation id="2175630235841878061">‏אי אפשר להוריד קבצים שגדולים מ-100MB</translation>
 <translation id="217631816678106981">לא להדביק</translation>
-<translation id="2177950615300672361">כרטיסייה אנונימית: <ph name="TAB_NAME" /></translation>
 <translation id="2178665390943006934">‏הכפתור לעדכון Chrome, מפעילים אותו כדי לעדכן את Chrome דרך הגדרות Chrome</translation>
 <translation id="2178904466768126352">תוקפים באתר שבו ניסית לבקר עשויים להתקין תוכנות מזיקות שגונבות או מוחקות פריטים כמו הסיסמאות, התמונות, ההודעות או מספרי כרטיסי האשראי שלך.</translation>
 <translation id="2179003720612888584">‫<ph name="SITE_TITLE" /> ב-<ph name="SITE_DOMAIN_NAME" /></translation>
@@ -774,7 +770,6 @@
 <translation id="2277949605527755300">‫<ph name="URL" /> רוצה לעקוב אחר תנועות הידיים שלך</translation>
 <translation id="22792995594807632">נדרשת בדיקה לפני ההורדה</translation>
 <translation id="2279607542590042584">מפתח גישה • סיסמאות אפל</translation>
-<translation id="2282146716419988068">‏תהליך GPU</translation>
 <translation id="2283340219607151381">שמירה ומילוי של כתובות</translation>
 <translation id="2283447177162560884">בוצעה מחיקה של '<ph name="PAGE_TITLE" />'</translation>
 <translation id="2283599456633275070">נסיעות</translation>
@@ -1012,7 +1007,6 @@
 <translation id="2656194288057285221">‏לסגירת הכפתור של הטיפ ל-Chrome, לוחצים על Enter</translation>
 <translation id="2657637947725373811">{0,plural, =1{להעביר את הקובץ הסודי?}one{להעביר את הקבצים הסודיים?}two{להעביר את הקבצים הסודיים?}other{להעביר את הקבצים הסודיים?}}</translation>
 <translation id="2660779039299703961">אירוע</translation>
-<translation id="2661315027005813059">הדף השמור במטמון לדף הקודם/הבא: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="2664887757054927933">{COUNT,plural, =0{אין}=1{סיסמה אחת (עבור <ph name="DOMAIN_LIST" />)}=2{שתי סיסמאות (עבור <ph name="DOMAIN_LIST" />)}one{סיסמה אחת (עבור <ph name="DOMAIN_LIST" />)}other{# סיסמאות (עבור <ph name="DOMAIN_LIST" />)}}</translation>
 <translation id="2666092431469916601">למעלה</translation>
 <translation id="2666117266261740852">סגירת כרטיסיות או אפליקציות אחרות</translation>
@@ -1187,7 +1181,6 @@
 <translation id="2985848978986605722">כדי לנווט בין קישורי המקורות, צריך להשתמש במקשי החצים שמאלה או ימינה.</translation>
 <translation id="2986485254770343131">מתבצעת שמירה של קבצי המצלמה</translation>
 <translation id="2987034854559945715">אין תכונות תואמות</translation>
-<translation id="2988018669686457659">כלי לעיבוד שהופעל אוטומטית</translation>
 <translation id="2989742184762224133">שתי סיכות הידוק בחלק העליון</translation>
 <translation id="2991174974383378012">שיתוף עם אתרים</translation>
 <translation id="299122504639061328">ניהול מנוע החיפוש שמוגדר כברירת מחדל והחיפוש באתרים</translation>
@@ -1332,7 +1325,6 @@
 <translation id="3218181027817787318">יחסי</translation>
 <translation id="3218388919950135939">אפשר לשקול את הכניסה <ph name="BEGIN_LINK" />לאתר הזה שאינו בטוח<ph name="END_LINK" /> רק אם הסיכונים ברורים לך.</translation>
 <translation id="3219056262712778751">הסרטון אבד בגלל שגיאה לא ידועה</translation>
-<translation id="3222066309010235055">קדם-עיבוד: <ph name="PRERENDER_CONTENTS_NAME" /></translation>
 <translation id="3223287115535306850">סמל הפעלת האפליקציה</translation>
 <translation id="3223425961342298674">אין הרשאת גישה למיקום</translation>
 <translation id="3225277284238802910">צריך לציין <ph name="FIELD_1" /> או <ph name="FIELD_2" /></translation>
@@ -1607,7 +1599,6 @@
 <translation id="3676592649209844519">מזהה מכשיר:</translation>
 <translation id="3677008721441257057">‏התכוונת לכתובת &lt;a href="#" id="dont-proceed-link"&gt;<ph name="DOMAIN" />&lt;/a&gt;?</translation>
 <translation id="3678029195006412963">לא ניתן היה לחתום על הבקשה</translation>
-<translation id="3678156199662914018">תוסף: <ph name="EXTENSION_NAME" /></translation>
 <translation id="3678529606614285348">‏פתיחת הדף בחלון אנונימי חדש (Ctrl-Shift-N)</translation>
 <translation id="3678914302246317895">כאן מזינים את קוד האימות (<ph name="OTP_LENGTH" /> ספרות)</translation>
 <translation id="3681007416295224113">פרטי אישור</translation>
@@ -1644,7 +1635,6 @@
 <translation id="372429172604983730">‏אפליקציות שיכולות לגרום לשגיאה הזו כוללות תוכנות אנטי-וירוס, חומות אש ותוכנות proxy או סינון אתרים.</translation>
 <translation id="3727101516080730231">‏<ph name="CREATE_GOOGLE_SLIDE_FOCUSED_FRIENDLY_MATCH_TEXT" />, מקישים על Tab ואז על Enter כדי ליצור במהירות מצגת חדשה ב-Google Slides</translation>
 <translation id="3727309136762649052">מרחב שמות</translation>
-<translation id="3727473233247516571">תת-המסגרת השמורה במטמון לדף הקודם/הבא: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="3727850735097852673">‏כדי להשתמש במנהל הסיסמאות של Google עם מערכת 'צרור מפתחות של macOS', צריך להפעיל מחדש את Chrome ולהתיר גישה אל 'צרור מפתחות'. הכרטיסיות ייפתחו מחדש אחרי ההפעלה.</translation>
 <translation id="3728173127485570463">‏דפדפן Chrome לא ידרוש יותר את טביעת האצבע שלך כדי למלא אוטומטית סיסמאות</translation>
 <translation id="3729811201279509483">הוספה ידנית של כרטיסיות</translation>
@@ -2480,7 +2470,6 @@ Del</translation>
 <translation id="5089810972385038852">מדינה</translation>
 <translation id="5093232627742069661">‏קיפול Z</translation>
 <translation id="5093417502834168387">בעיות בכניסה? רוצה לנסות דרך אחרת?</translation>
-<translation id="5093569275467863761">תת-המסגרת האנונימית השמורה במטמון לדף הקודם/הבא: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="5094747076828555589">‏השרת הזה לא הצליח להוכיח שהוא <ph name="DOMAIN" />. אישור האבטחה שלו לא נחשב כמהימן על ידי Chromium. ייתכן שהסיבה לכך היא תצורה שגויה או תוקף המיירט את החיבור שלך.</translation>
 <translation id="5096066272198024688">הפרטים נשמרים…</translation>
 <translation id="5097099694988056070">‏נתונים סטטיסטיים של המכשיר, כמו ניצול יחידת העיבוד המרכזית (CPU)/זיכרון RAM</translation>
@@ -2760,7 +2749,6 @@ Del</translation>
 <translation id="5541546772353173584">הוספת כתובת אימייל</translation>
 <translation id="5543452229212526547">‏הטקסט, התוכן וכתובת ה-URL של הדף שבו מתבצעת הכתיבה יישלחו אל Google. בודקים אנושיים לא ישתמשו בתוכן שלך כדי לשפר את ה-AI. הארגון שלך יכול לשנות את ההגדרות האלה בכל שלב.</translation>
 <translation id="5543722831081909240">180 מעלות</translation>
-<translation id="554517701842997186">תהליך עיבוד</translation>
 <translation id="5546252337258681768">נעילת המכשיר בוטלה</translation>
 <translation id="5548606607480005320">בדיקת אבטחה</translation>
 <translation id="554868699913876106">תנסח תוכנית אימונים של 8 שבועות לריצת 5 ק"מ</translation>
@@ -2781,7 +2769,6 @@ Del</translation>
 <translation id="5572434905385510939">‏22x28 אינץ'</translation>
 <translation id="5573090972398558474">הארגון שלך חסם את הדף הזה במצב פרטי.</translation>
 <translation id="5573641252776268565">עריכת פרטי הדרכון</translation>
-<translation id="5575473780076478375">תוסף של גלישה פרטית: <ph name="EXTENSION_NAME" /></translation>
 <translation id="5580958916614886209">יש לבדוק את חודש התפוגה ולנסות שוב</translation>
 <translation id="5582453333200265572">לעדכן את התעודה המזהה?</translation>
 <translation id="5583442610070676234">פעולות נוספות לגבי טבלת ההשוואה <ph name="COMPARE_SET_NAME" /></translation>
@@ -3336,7 +3323,6 @@ Del</translation>
 <translation id="6506936645890046535">‏האתר יכול לבקש הרשאת גישה לקובצי Cookie</translation>
 <translation id="6506959208958864820">מעטפה</translation>
 <translation id="6507117483253822672">כתיבה בראש שקט בכל מקום באינטרנט</translation>
-<translation id="6508261954199872201">יישום: <ph name="APP_NAME" /></translation>
 <translation id="6508722015517270189">‏הפעלה מחדש של Chrome</translation>
 <translation id="6513005815064132016">האתר יכול לבקש הרשאה לעקוב אחר מיקום המצלמה</translation>
 <translation id="6516242269547757923">‏אפשר לשלם ב-Chrome בלי להשתמש באפליקציה של הבנק</translation>
@@ -3802,7 +3788,6 @@ Del</translation>
 <translation id="7319430975418800333">A3</translation>
 <translation id="7320336641823683070">עזרה בחיבור</translation>
 <translation id="7328315434053660512">פתיחת חלון מבודד</translation>
-<translation id="7332053360324989309">עובד ייעודי: <ph name="SCRIPT_URL" /></translation>
 <translation id="733354035281974745">ביטול עקב סשן חשבון מקומי במכשיר</translation>
 <translation id="7334320624316649418">&amp;ביצוע מחדש של שינוי סדר</translation>
 <translation id="7335157162773372339">האתר יכול לבקש הרשאה להשתמש במצלמה</translation>
@@ -3876,7 +3861,6 @@ Del</translation>
 <translation id="742435751935045381">אפליקציות ותוספים שהותקנו בפרופיל העבודה</translation>
 <translation id="7425037327577270384">עזרה בכתיבה</translation>
 <translation id="7426745633088095666">כרטיסיות משותפות</translation>
-<translation id="7427348830195639090">דף רקע: <ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7429429656042611765">‏7.25x10.5 אינץ' (Executive)</translation>
 <translation id="7430649113830485349">בדיקת הפעולות העיקריות</translation>
 <translation id="7432774160230062882">‏כדי ש-Chromium יוכל למלא את פרטי התשלום, עליך לאמת את הזהות שלך.</translation>
@@ -4001,7 +3985,6 @@ Del</translation>
 <translation id="7627785503571172573">Photo (Film)</translation>
 <translation id="762844065391966283">פריט מידע אחד בכל פעם</translation>
 <translation id="7629058630148860366">הכתובת בעבודה</translation>
-<translation id="7629827748548208700">כרטיסייה: <ph name="TAB_NAME" /></translation>
 <translation id="7631072086707140121">‏כתובת ה-URL חייבת להיות HTTPS.</translation>
 <translation id="7633909222644580952">נתוני ביצועים ודוחות קריסה</translation>
 <translation id="7634963626477752453">הקובץ נשמר בתיקייה <ph name="FOLDER_NAME" /></translation>
@@ -4169,7 +4152,6 @@ Del</translation>
 <translation id="7892865709991296481">הגדרות תשלומים</translation>
 <translation id="7894280532028510793">אם האיות תקין, <ph name="BEGIN_LINK" />יש לנסות להפעיל את אבחון הרשת<ph name="END_LINK" />.</translation>
 <translation id="7901831439558593470">‏מעטפה – 7x9 אינץ'</translation>
-<translation id="7903925330883316394">תוכנית שירות: <ph name="UTILITY_TYPE" /></translation>
 <translation id="7905064834449738336">‏אם משתמשים בסיסמה והיא פורסמה באינטרנט, מוצגת אזהרה ב-Chromium. כשהבדיקה הזו מתבצעת, הסיסמאות ושמות המשתמשים מוצפנים, כך שאיש לא יכול לקרוא אותם, כולל Google.</translation>
 <translation id="7906177144646315659">{NUM_HOURS,plural, =1{נוצרה לפני שעה}one{נוצרה לפני {NUM_HOURS} שעות}two{נוצרה לפני שעתיים ({NUM_HOURS})}other{נוצרה לפני {NUM_HOURS} שעות}}</translation>
 <translation id="7908648876066812348">הפעלת הכרטיס הווירטואלי מתבצעת</translation>
@@ -4250,7 +4232,6 @@ Del</translation>
 <translation id="8028993641010258682">גודל</translation>
 <translation id="8029829038322015001">אדום 1</translation>
 <translation id="8032546467100845887">Transparency</translation>
-<translation id="8035059678007243127">הדף האנונימי השמור במטמון לדף הקודם/הבא: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="8035152190676905274">עט</translation>
 <translation id="803703704549420287">ביטול המסננים</translation>
 <translation id="8037117624646282037">מי השתמש במכשיר לאחרונה</translation>
@@ -4416,7 +4397,6 @@ Del</translation>
 <translation id="8312841338723044391">בשידור חי</translation>
 <translation id="8314036873065514376">שם המוֹכר</translation>
 <translation id="8316555157357957253">בשימוש עכשיו</translation>
-<translation id="8318680582681577962">‏תת-מסגרת PDF במצב פרטי: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8319414634934645341">שימוש מורחב במפתח</translation>
 <translation id="831997045666694187">ערב</translation>
 <translation id="8321448084834652864">‏תמיד אפשר לבחור מנוע חיפוש אחר בהגדרות של Chromium.</translation>
@@ -4582,7 +4562,6 @@ Del</translation>
 <translation id="8601206103050338563">‏אימות לקוח TLS WWW</translation>
 <translation id="8604103095921958091">‏מסך התנאים וההגבלות של "קונים עכשיו, משלמים אחר כך (BNPL)" נפתח במסך מלא.</translation>
 <translation id="8605014984308506350">‏האזהרה הזו מופיעה כי האתר לא תומך ב-HTTPS והחיבור אליו נעשה במצב מבודד. <ph name="LEARN_MORE" /></translation>
-<translation id="8615618338313291042">יישום גלישה אנונימית: <ph name="APP_NAME" /></translation>
 <translation id="8617269623452051934">השימוש שלך במכשיר</translation>
 <translation id="8619130384334725124">ברירת המחדל הנוכחית</translation>
 <translation id="8620276786115098679">‏מעטפה – Kaku 7</translation>
@@ -4723,7 +4702,6 @@ Del</translation>
 <translation id="885730110891505394">‏שיתוף עם Google</translation>
 <translation id="8858065207712248076">‏אם הזנת את הסיסמה של <ph name="BEGIN_BOLD" /><ph name="ORG_NAME" /><ph name="END_BOLD" /> באתרים אחרים, ההמלצה של Chrome היא לאפס אותה.</translation>
 <translation id="885906927438988819">‏אם האיות תקין, <ph name="BEGIN_LINK" />יש לנסות להפעיל את אבחון הרשת של Windows<ph name="END_LINK" />.</translation>
-<translation id="8859174528519900719">תת-מסגרת: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8861482055962701239">‏המידע הזה לא נשמר ב-Google Wallet. במקום זאת, הוא נשמר ב-Chrome במכשיר הזה. בפעם הבאה שייעשה שימוש במידע, Chrome יציע לשמור אותו ב-Google Wallet.</translation>
 <translation id="8863218129525348270">רוצה לשלם מהר יותר בפעם הבאה? כדאי לשמור את פרטי הכרטיס במכשיר</translation>
 <translation id="8866481888320382733">שגיאה בניתוח הגדרות המדיניות</translation>
@@ -4757,7 +4735,6 @@ Del</translation>
 <translation id="8910898109640902752">‏8x10 אינץ'</translation>
 <translation id="8912362522468806198">‏חשבון Google</translation>
 <translation id="8914504000324227558">‏הפעלה מחדש של Chrome</translation>
-<translation id="8916476537757519021">תת-מסגרת למצב אנונימי: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8918062451146297192">‏קוד אימות (CVC) לכרטיס הווירטואלי</translation>
 <translation id="8919895429178014996">הסתרת כל הפריטים</translation>
 <translation id="8919989290032064330">למלא אוטומטית את פרטי התשלום רק אחרי שאימתת את הזהות שלך?</translation>

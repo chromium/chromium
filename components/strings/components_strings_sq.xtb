@@ -121,7 +121,6 @@ Ndryshe kjo do të bllokohet nga cilësimet e tua të privatësisë. Kjo do ta l
 <translation id="1198412233443148072"><ph name="MEMBER_FIRST_NAME" /> hoqi skedën “<ph name="WEBSITE_TITLE" />”</translation>
 <translation id="1201402288615127009">Para</translation>
 <translation id="1201895884277373915">Më shumë nga ky sajt</translation>
-<translation id="1203942045716040624">Procesi i ndarë i punës: <ph name="SCRIPT_URL" /></translation>
 <translation id="1204184165594298176">{0,plural, =1{Kopjimi i skedarit është bllokuar}other{Kopjimi i <ph name="FILE_COUNT" /> skedarëve është bllokuar}}</translation>
 <translation id="1205344127823614428">Mund të plotësosh automatikisht kartat që janë ruajtur te "Portofoli i Google".</translation>
 <translation id="1206967143813997005">Nënshkrimi fillestar i gabuar</translation>
@@ -408,7 +407,6 @@ Ndryshe kjo do të bllokohet nga cilësimet e tua të privatësisë. Kjo do ta l
 <translation id="1664389769577564606">Fotopolimer fleksografik</translation>
 <translation id="1667730174533834274">verifiko që je ti para se të ndryshosh cilësimet</translation>
 <translation id="1668071460721346172">Merr një email</translation>
-<translation id="1670070366970670971">Nënkuadri i PDF-së: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="1670861525135254448">Ruaj automjetin</translation>
 <translation id="1674504678466460478">Nga <ph name="SOURCE_LANGUAGE" /> në <ph name="TARGET_LANGUAGE" /></translation>
 <translation id="1682696192498422849">Ana e shkurtër në fillim</translation>
@@ -689,7 +687,6 @@ Ndryshe kjo do të bllokohet nga cilësimet e tua të privatësisë. Kjo do ta l
 <translation id="2154144347038514978">Nis automatikisht në pajisjen tënde</translation>
 <translation id="2154484045852737596">Redakto kartën</translation>
 <translation id="2155260325161282517">5 x 7 inç</translation>
-<translation id="2156294658807918600">Punonjësi i shërbimit: <ph name="SCRIPT_URL" /></translation>
 <translation id="2156467141257470387">Adresat e ruajtura mund t'i përdorësh nëpër produktet e Google. Kjo nuk do të ndryshojë adresën tënde ekzistuese të punës. Ajo do të ruhet në "Llogarinë tënde të Google", <ph name="ACCOUNT" />.</translation>
 <translation id="2157640075051554492">Njoftimet e monitorimit të çmimeve</translation>
 <translation id="2161656808144014275">Teksti</translation>
@@ -706,7 +703,6 @@ Ndryshe kjo do të bllokohet nga cilësimet e tua të privatësisë. Kjo do ta l
 <translation id="2174875517416416684">Transaksioni yt nuk u krye. Nuk u tërhoqën fonde nga llogaria jote.</translation>
 <translation id="2175630235841878061">Skedarët mbi 100 MB nuk ofrohen për shkarkim</translation>
 <translation id="217631816678106981">Mos e ngjit</translation>
-<translation id="2177950615300672361">Skedë "e fshehtë": <ph name="TAB_NAME" /></translation>
 <translation id="2178665390943006934">Butoni "Përditëso Chrome". Aktivizoje për të përditësuar Chrome nga cilësimet e Chrome</translation>
 <translation id="2178904466768126352">Sulmuesit në sajtin që u përpoqe të vizitoje mund të instalojnë një softuer të dëmshëm që vjedh ose fshin gjëra të tilla si fjalëkalimet, fotografitë, mesazhet ose numrat e kartave të kreditit.</translation>
 <translation id="2179003720612888584">"<ph name="SITE_TITLE" />" në <ph name="SITE_DOMAIN_NAME" /></translation>
@@ -774,7 +770,6 @@ Ndryshe kjo do të bllokohet nga cilësimet e tua të privatësisë. Kjo do ta l
 <translation id="2277949605527755300"><ph name="URL" /> kërkon të të gjurmojë duart</translation>
 <translation id="22792995594807632">Kërkohet rishikimi përpara shkarkimit</translation>
 <translation id="2279607542590042584">Çelësi i kalimit • Fjalëkalimet e Apple</translation>
-<translation id="2282146716419988068">Procesi GPU</translation>
 <translation id="2283340219607151381">Ruaj dhe plotëso adresat</translation>
 <translation id="2283447177162560884">"<ph name="PAGE_TITLE" />" u fshi</translation>
 <translation id="2283599456633275070">Udhëtimi</translation>
@@ -1013,7 +1008,6 @@ Ndryshe kjo do të bllokohet nga cilësimet e tua të privatësisë. Kjo do ta l
 <translation id="2656194288057285221">Butoni "Hiq këshillën për Chrome". Shtyp "Enter" për ta hequr</translation>
 <translation id="2657637947725373811">{0,plural, =1{Të transferohet skedari konfidencial?}other{Të transferohen skedarët konfidencialë?}}</translation>
 <translation id="2660779039299703961">Ngjarje</translation>
-<translation id="2661315027005813059">Faqja e memories specifike të faqes së plotë: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="2664887757054927933">{COUNT,plural, =0{Asnjë}=1{1 fjalëkalim (për <ph name="DOMAIN_LIST" />)}=2{2 fjalëkalime (për <ph name="DOMAIN_LIST" />)}other{# fjalëkalime (për <ph name="DOMAIN_LIST" />)}}</translation>
 <translation id="2666092431469916601">I sipërm</translation>
 <translation id="2666117266261740852">Mbyll skedat ose aplikacionet e tjera</translation>
@@ -1190,7 +1184,6 @@ Ndryshe kjo do të bllokohet nga cilësimet e tua të privatësisë. Kjo do ta l
 <translation id="2985848978986605722">Përdor tastet e shigjetave majtas ose djathtas për të naviguar te lidhjet e burimeve.</translation>
 <translation id="2986485254770343131">Skedarët e kamerës po ruhen</translation>
 <translation id="2987034854559945715">Nuk ka asnjë veçori që përputhet</translation>
-<translation id="2988018669686457659">Interpretuesi rezervë</translation>
 <translation id="2989742184762224133">Dy kapje me tel lart</translation>
 <translation id="2991174974383378012">Ndarja me uebsajtet</translation>
 <translation id="299122504639061328">Menaxho motorin e parazgjedhur të kërkimit dhe kërkimin në sajte</translation>
@@ -1335,7 +1328,6 @@ Për të fshehur opsionet e "Paguaj më vonë", shko te <ph name="BEGIN_LINK" />
 <translation id="3218181027817787318">Relativ</translation>
 <translation id="3218388919950135939">Vizito <ph name="BEGIN_LINK" />këtë sajt të pasigurt<ph name="END_LINK" /> vetëm nëse je i sigurt që i kupton rreziqet.</translation>
 <translation id="3219056262712778751">Videoja humbi për shkak të një gabimi të panjohur</translation>
-<translation id="3222066309010235055">Interpretuesi paraprak: <ph name="PRERENDER_CONTENTS_NAME" /></translation>
 <translation id="3223287115535306850">Ikona e ngarkimit për hapjen e aplikacionit</translation>
 <translation id="3223425961342298674">Vendndodhja nuk lejohet</translation>
 <translation id="3225277284238802910">Kërkohet <ph name="FIELD_1" /> ose <ph name="FIELD_2" /></translation>
@@ -1610,7 +1602,6 @@ Për të fshehur opsionet e "Paguaj më vonë", shko te <ph name="BEGIN_LINK" />
 <translation id="3676592649209844519">ID-ja e pajisjes:</translation>
 <translation id="3677008721441257057">Mos dëshiron të thuash &lt;a href="#" id="dont-proceed-link"&gt;<ph name="DOMAIN" />&lt;/a&gt;?</translation>
 <translation id="3678029195006412963">Kërkesa nuk mund të nënshkruhej</translation>
-<translation id="3678156199662914018">Shtesa: <ph name="EXTENSION_NAME" /></translation>
 <translation id="3678529606614285348">Hape faqen në një dritare të re "të fshehtë" (Ctrl-Shift-N)</translation>
 <translation id="3678914302246317895">Fut kodin e verifikimit <ph name="OTP_LENGTH" />-shifror</translation>
 <translation id="3681007416295224113">Informacioni i certifikatës</translation>
@@ -1647,7 +1638,6 @@ Për të fshehur opsionet e "Paguaj më vonë", shko te <ph name="BEGIN_LINK" />
 <translation id="372429172604983730">Aplikacionet që mund ta shkaktojnë këtë gabim përfshijnë softuerë antivirusi, murin mbrojtës, si dhe softuerë filtrimi uebi ose ndërmjetësues.</translation>
 <translation id="3727101516080730231"><ph name="CREATE_GOOGLE_SLIDE_FOCUSED_FRIENDLY_MATCH_TEXT" />, shtyp Tab pastaj Enter për të krijuar shpejt një prezantim të ri të Google në "Diapozitivat e Google"</translation>
 <translation id="3727309136762649052">Hapësira e emrit</translation>
-<translation id="3727473233247516571">Nënkorniza e memories specifike të faqes së plotë: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="3727850735097852673">Për të përdorur "Menaxherin e fjalëkalimeve të Google" me macOS Keychain, rihap Chrome dhe lejo qasjen për Keychain. Skedat e tua do të hapen përsëri pas rihapjes.</translation>
 <translation id="3728173127485570463">Shfletuesi Chrome nuk do të kërkojë më gjurmën tënde të gishtit për të plotësuar fjalëkalimet</translation>
 <translation id="3729811201279509483">Shto skedat manualisht</translation>
@@ -2479,7 +2469,6 @@ Për të fshehur opsionet e "Paguaj më vonë", shko te <ph name="BEGIN_LINK" />
 <translation id="5089810972385038852">Shteti</translation>
 <translation id="5093232627742069661">Palosje Z</translation>
 <translation id="5093417502834168387">Ke probleme me identifikimin? Provo një mënyrë tjetër</translation>
-<translation id="5093569275467863761">Nënkorniza e memories specifike të faqes së plotë "të fshehtë": <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="5094747076828555589">Ky server nuk mundi të dëshmonte se kjo është <ph name="DOMAIN" />; certifikata e tij e sigurisë nuk është e besueshme nga Chromium. Kjo mund të shkaktohet nga keqkonfigurimi ose një sulmues që po kap lidhjen tënde.</translation>
 <translation id="5096066272198024688">Informacionet e tua po ruhen</translation>
 <translation id="5097099694988056070">Statistikat e pajisjes si p.sh. përdorimin e njësisë CPU/RAM</translation>
@@ -2758,7 +2747,6 @@ Për të fshehur opsionet e "Paguaj më vonë", shko te <ph name="BEGIN_LINK" />
 <translation id="5541546772353173584">Shto email</translation>
 <translation id="5543452229212526547">Teksti yt, përmbajtja dhe URL-ja e faqes ku po shkruan do të dërgohen te Google. Përmbajtja jote nuk do të përdoret nga shqyrtuesit njerëzorë për përmirësimin e IA-së. Organizata jote mund t'i ndryshojë këtë cilësime në çdo kohë.</translation>
 <translation id="5543722831081909240">180 gradë</translation>
-<translation id="554517701842997186">Interpretuesi</translation>
 <translation id="5546252337258681768">Pajisja u shkyç</translation>
 <translation id="5548606607480005320">Kontrolli i sigurisë</translation>
 <translation id="554868699913876106">Harto një program stërvitor 8-javor për një vrapim 5 km</translation>
@@ -2779,7 +2767,6 @@ Për të fshehur opsionet e "Paguaj më vonë", shko te <ph name="BEGIN_LINK" />
 <translation id="5572434905385510939">22 x 28 inç</translation>
 <translation id="5573090972398558474">Organizata jote e ka bllokuar këtë faqe në modalitetin "i fshehtë".</translation>
 <translation id="5573641252776268565">Modifiko pasaportën</translation>
-<translation id="5575473780076478375">Shtesë e fshehtë: <ph name="EXTENSION_NAME" /></translation>
 <translation id="5580958916614886209">Kontrollo muajin e skadimit dhe provo përsëri</translation>
 <translation id="5582453333200265572">Përditëso kartën e identitetit</translation>
 <translation id="5583442610070676234">Më shumë veprime për tabelën e krahasimit "<ph name="COMPARE_SET_NAME" />"</translation>
@@ -3333,7 +3320,6 @@ Për të fshehur opsionet e "Paguaj më vonë", shko te <ph name="BEGIN_LINK" />
 <translation id="6506936645890046535">Mund të kërkojë të ketë qasje te kukit</translation>
 <translation id="6506959208958864820">Zarf</translation>
 <translation id="6507117483253822672">Shkruaj me më shumë vetëbesim kudo në ueb</translation>
-<translation id="6508261954199872201">Aplikacioni: <ph name="APP_NAME" /></translation>
 <translation id="6508722015517270189">Rinis Chrome</translation>
 <translation id="6513005815064132016">Mund të kërkojë të monitorojë pozicionin e kamerës</translation>
 <translation id="6516242269547757923">Paguaj në Chrome pa përdorur aplikacionin tënd të bankës</translation>
@@ -3798,7 +3784,6 @@ Detaje shtesë:
 <translation id="7319430975418800333">A3</translation>
 <translation id="7320336641823683070">Ndihma e lidhjes</translation>
 <translation id="7328315434053660512">Hap "Dritaren e izoluar"</translation>
-<translation id="7332053360324989309">Procesi i posaçëm i punës: <ph name="SCRIPT_URL" /></translation>
 <translation id="733354035281974745">Anulimi i llogarisë lokale të pajisjes</translation>
 <translation id="7334320624316649418">&amp;Ribëj renditjen</translation>
 <translation id="7335157162773372339">Mund të kërkojë të përdorë kamerën tënde</translation>
@@ -3872,7 +3857,6 @@ Detaje shtesë:
 <translation id="742435751935045381">Aplikacionet dhe shtesat e instaluara në profilin tënd të punës</translation>
 <translation id="7425037327577270384">Më ndihmo të shkruaj</translation>
 <translation id="7426745633088095666">Skedat e ndara</translation>
-<translation id="7427348830195639090">Faqja në sfond: <ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7429429656042611765">Ekzekutive</translation>
 <translation id="7430649113830485349">Rishiko veprimet kryesore</translation>
 <translation id="7432774160230062882">Verifiko që je ti që Chromium të mund të plotësojë informacionet e tua të pagesës.</translation>
@@ -3997,7 +3981,6 @@ Detaje shtesë:
 <translation id="7627785503571172573">Fotografi (film)</translation>
 <translation id="762844065391966283">Një nga një</translation>
 <translation id="7629058630148860366">Adresa e punës</translation>
-<translation id="7629827748548208700">Skeda: <ph name="TAB_NAME" /></translation>
 <translation id="7631072086707140121">URL-ja duhet të jetë https.</translation>
 <translation id="7633909222644580952">Raportet e të dhënave të cilësisë së funksionimit dhe të ndërprerjeve aksidentale</translation>
 <translation id="7634963626477752453">U ruajt te dosja "<ph name="FOLDER_NAME" />"</translation>
@@ -4165,7 +4148,6 @@ Detaje shtesë:
 <translation id="7892865709991296481">cilësimet e pagesës</translation>
 <translation id="7894280532028510793">Nëse nuk ka ndonjë gabim drejtshkrimor, <ph name="BEGIN_LINK" />provo të ekzekutosh "Diagnostikimin e rrjetit"<ph name="END_LINK" />.</translation>
 <translation id="7901831439558593470">Zarf 7 x 9 inç</translation>
-<translation id="7903925330883316394">Softueri ndihmës: <ph name="UTILITY_TYPE" /></translation>
 <translation id="7905064834449738336">Kur përdor një fjalëkalim, Chromium të paralajmëron nëse ai është publikuar online. Kur vepron kështu, fjalëkalimet dhe emrat e tu të përdoruesit enkriptohen, në mënyrë që të mos lexohen nga askush, duke përfshirë Google.</translation>
 <translation id="7906177144646315659">{NUM_HOURS,plural, =1{Krijuar 1 orë më parë}other{Krijuar {NUM_HOURS} orë më parë}}</translation>
 <translation id="7908648876066812348">Karta virtuale po aktivizohet</translation>
@@ -4246,7 +4228,6 @@ Detaje shtesë:
 <translation id="8028993641010258682">Madhësia</translation>
 <translation id="8029829038322015001">E kuqe 1</translation>
 <translation id="8032546467100845887">Fletë transparente</translation>
-<translation id="8035059678007243127">Faqja e memories specifike të faqes së plotë "të fshehtë": <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="8035152190676905274">Pena</translation>
 <translation id="803703704549420287">Pastro filtrat</translation>
 <translation id="8037117624646282037">Kush e ka përdorur pajisjen së fundi</translation>
@@ -4412,7 +4393,6 @@ Detaje shtesë:
 <translation id="8312841338723044391">DREJTPËRDREJT</translation>
 <translation id="8314036873065514376">Emri i tregtarit</translation>
 <translation id="8316555157357957253">Po përdoret tani</translation>
-<translation id="8318680582681577962">Nënkuadri i PDF-së në modalitetin "I fshehtë": <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8319414634934645341">Përdorimi i zgjeruar i çelësit</translation>
 <translation id="831997045666694187">Mbrëmje</translation>
 <translation id="8321448084834652864">Mund ta ndryshosh motorin e kërkimit në çdo kohë te cilësimet e Chromium.</translation>
@@ -4578,7 +4558,6 @@ Detaje shtesë:
 <translation id="8601206103050338563">Vërtetimi i klientit TLS WWW</translation>
 <translation id="8604103095921958091">Ekrani i kushteve të shërbimit për metodën "Bli tani, paguaj më vonë" u hap në lartësi të plotë.</translation>
 <translation id="8605014984308506350">Po e shikon këtë paralajmërim sepse ky sajt nuk e mbështet protokollin HTTPS dhe je në "Modalitetin e izoluar". <ph name="LEARN_MORE" /></translation>
-<translation id="8615618338313291042">Aplikacioni "i fshehur": <ph name="APP_NAME" /></translation>
 <translation id="8617269623452051934">përdorimi i pajisjes sate</translation>
 <translation id="8619130384334725124">Parazgjedhja aktuale</translation>
 <translation id="8620276786115098679">Zarf Kaku 7</translation>
@@ -4719,7 +4698,6 @@ Detaje shtesë:
 <translation id="885730110891505394">Ndarja me Google</translation>
 <translation id="8858065207712248076">Chrome rekomandon rivendosjen e fjalëkalimit tënd të <ph name="BEGIN_BOLD" /><ph name="ORG_NAME" /><ph name="END_BOLD" /> nëse e ke ripërdorur në sajte të tjera.</translation>
 <translation id="885906927438988819">Nëse nuk ka ndonjë gabim drejtshkrimor, <ph name="BEGIN_LINK" />provo të ekzekutosh "Diagnostikimin e rrjetit të Windows"<ph name="END_LINK" />.</translation>
-<translation id="8859174528519900719">Nënkuadri: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8861482055962701239">Ky informacion nuk mund të ruhej te "Portofoli i Google". Në vend të tij, ai është ruajtur në Chrome në këtë pajisje. Chrome do të ofrojë që ta ruajë atë te "Portofoli" herën tjetër kur ta përdorësh.</translation>
 <translation id="8863218129525348270">Për të paguar më shpejt herën tjetër, ruaje kartën në pajisjen tënde</translation>
 <translation id="8866481888320382733">Gabim gjatë analizimit të cilësimeve të politikës</translation>
@@ -4753,7 +4731,6 @@ Detaje shtesë:
 <translation id="8910898109640902752">8 x 10 inç</translation>
 <translation id="8912362522468806198">Llogaria e Google</translation>
 <translation id="8914504000324227558">Rinis Chrome</translation>
-<translation id="8916476537757519021">Nënkorniza "e fshehtë": <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8918062451146297192">Kodi CVC për kartën virtuale</translation>
 <translation id="8919895429178014996">Fshih të gjithë artikujt</translation>
 <translation id="8919989290032064330">Dëshiron të verifikosh që je ti për të plotësuar mënyrat e pagesës?</translation>

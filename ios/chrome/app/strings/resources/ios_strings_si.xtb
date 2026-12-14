@@ -1400,6 +1400,7 @@
 <translation id="5355191726083956201">වැඩිදියුණු කළ ආරක්ෂාව සක්‍රීයයි</translation>
 <translation id="5359436665022446585">වඩා හොඳ සබැඳි විවෘත කිරීම</translation>
 <translation id="536067926684072644">පිටුසන් පෙන්වන්න</translation>
+<translation id="5363863932842622610">සංවේදී තතු තිබිය හැකි වෙබ් අඩවියක් ඇතුළත් වේ</translation>
 <translation id="5364647308446127983">{count,plural, =1{{count} මුරයතුරක් ආයාත කිරීමට නොහැකි විය}one{මුරයතුරු {count}ක් ආයාත කිරීමට නොහැකි විය}other{මුරයතුරු {count}ක් ආයාත කිරීමට නොහැකි විය}}</translation>
 <translation id="5371112366564891538">පෙළ ප්‍රමාණය වැඩි කරන්න</translation>
 <translation id="5376135254804080693">සියල්ල තේරීම ඉවත් කරන්න</translation>
@@ -1880,6 +1881,7 @@
 <translation id="6815692190508268848">ඔබේ පෙනුම් මනාප යොදන ලදි</translation>
 <translation id="681631578600400068">රියදුරු බලපත්‍රය සුරකින්න</translation>
 <translation id="6825078212112407882">{count,plural, =1{ඔබේ Google ගිණුමේ, {email} පිටුසන සුරැකී ඇත}one{ඔබේ Google ගිණුමේ, {email} පිටුසන් {count}ක් සුරැකී ඇත}other{ඔබේ Google ගිණුමේ, {email} පිටුසන් {count}ක් සුරැකී ඇත}}</translation>
+<translation id="6825385364789506352">Gemini හට මේ මොහොතේ ඔබේ කාර්යය සම්පූර්ණ කළ නොහැක. පසුව නැවත උත්සාහ කරන්න.</translation>
 <translation id="6830728435402077660">සුරක්ෂිත නැත</translation>
 <translation id="6831043979455480757">පරිවර්තනය කරන්න</translation>
 <translation id="6842136130964845393">ඔබට ඔබගේ සුරකින ලද මුරපදවලට සැම විට ප්‍රවේශ විය හැකි බවට සහතික කර ගැනීමට, ඒ ඔබ බව සත්‍යාපනය කරන්න</translation>

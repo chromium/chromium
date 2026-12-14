@@ -891,6 +891,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="1947136734041527201">Omogoča prijavo na spletnih mestih z računom, ki ga imate pri storitvi za identiteto.</translation>
 <translation id="1949054568937504107">Priljubljeno v vaši regiji</translation>
 <translation id="1949332606889020901">ID-ji zrušitev</translation>
+<translation id="1949393936404125385"><ph name="MEMORY" /> (aktivno: <ph name="MEMORY_LIVE" />)</translation>
 <translation id="1949980990364952348">Ime aplikacije</translation>
 <translation id="1951823516285577843">Poišči nadomestno možnost</translation>
 <translation id="1953626242273481999">Ali dovolite iskanje in odpravljanje napak pri daljinskih upravljalnikih?</translation>
@@ -2119,6 +2120,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="3275464924531706548">Strni <ph name="HEADER" /></translation>
 <translation id="3275778913554317645">Odpri kot okno</translation>
 <translation id="3277325180914877290">Povečanje besedila</translation>
+<translation id="3278775704893809168">Naslovi strani naj bodo vidni, skupine zavihkov pa preprosto upravljajte tako, da preklopite na navpične zavihke</translation>
 <translation id="3280237271814976245">Shrani &amp;kot ...</translation>
 <translation id="3280243678470289153">Ostani v Chromu</translation>
 <translation id="3282210178675490297">Deljenje zavihka z aplikacijo <ph name="APP_NAME" /></translation>
@@ -2864,6 +2866,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="4029556917477724407">Nazaj s strani <ph name="PAGE_TITLE" /></translation>
 <translation id="4031179711345676612">Mikrofon je dovoljen</translation>
 <translation id="4031527940632463547">Tipala so blokirana</translation>
+<translation id="4032175885665689035">Gneča z zavihki?</translation>
 <translation id="4033471457476425443">Dodaj novo mapo</translation>
 <translation id="4033963223187371752">Varna spletna mesta morda vdelajo vsebino, kot so slike ali spletni okvirji, ki niso varni.</translation>
 <translation id="4034824040120875894">Tiskalnik</translation>
@@ -6471,6 +6474,7 @@ Datoteko s ključem shranite na varnem. Potrebovali jo boste za izdelavo novih r
 <translation id="8018298733481692628">Želite izbrisati ta profil?</translation>
 <translation id="8018313076035239964">Nadzirajte, katere podatke lahko uporabijo spletna mesta in katero vsebino vam lahko pokažejo</translation>
 <translation id="801927266093816478">Upravljanje načina, kako spletna mesta uporabljajo piškotke in vaše podatke</translation>
+<translation id="8019287756929464919">Nekatere od teh funkcij pošiljajo podatke Googlu. Če vas zanimajo podrobnosti, preglejte ustrezne nastavitve.</translation>
 <translation id="802154636333426148">Prenos ni uspel</translation>
 <translation id="8023133589013344428">Upravljanje jezikov v nastavitvah sistema ChromeOS Flex</translation>
 <translation id="8023801379949507775">Posodobi razširitve</translation>
@@ -6611,6 +6615,7 @@ Datoteko s ključem shranite na varnem. Potrebovali jo boste za izdelavo novih r
 <translation id="8163152278172770963">Spletnim mestom ni dovoljeno samodejno preklapljanje v način slike v sliki</translation>
 <translation id="8163708146810922598">najstarejši</translation>
 <translation id="8164842729077473463">Temu spletnemu mestu še naprej blokiraj uporabo identifikatorjev za predvajanje zaščitene vsebine</translation>
+<translation id="8165789580595874008">Preizkusite</translation>
 <translation id="8168423969194642240">Zdaj lahko brskate z Geminijem, ki je ustvarjen za delo. Išče lahko informacije ali zagotavlja odgovore, ki temeljijo na datotekah in storitvah organizacije.</translation>
 <translation id="8168435359814927499">Vsebina</translation>
 <translation id="8169165065843881617">{NUM_TABS,plural, =1{Dodaj zavihek na bralni seznam}one{Dodaj zavihke na bralni seznam}two{Dodaj zavihke na bralni seznam}few{Dodaj zavihke na bralni seznam}other{Dodaj zavihke na bralni seznam}}</translation>
@@ -6702,6 +6707,7 @@ Datoteko s ključem shranite na varnem. Potrebovali jo boste za izdelavo novih r
 <translation id="8260177673299865994">Izboljšanje zaščite prenosov</translation>
 <translation id="8261378640211443080">Ta razširitev ni navedena v storitvi <ph name="IDS_EXTENSION_WEB_STORE_TITLE" /> in je bila morda dodana brez vaše vednosti.</translation>
 <translation id="8261506727792406068">Izbriši</translation>
+<translation id="8262511836401011407">Oglejte si več naslovov strani</translation>
 <translation id="8263149565724023141">Sorodne aplikacije</translation>
 <translation id="8263228331881858381">Ključ za dostop je shranjen</translation>
 <translation id="8264024885325823677">To nastavitev upravlja skrbnik.</translation>
@@ -6825,6 +6831,7 @@ Datoteko s ključem shranite na varnem. Potrebovali jo boste za izdelavo novih r
 <translation id="8398877366907290961">Vseeno nadaljuj</translation>
 <translation id="8399282673057829204">Prikaži geslo</translation>
 <translation id="8399889560226245071">{SELECTED_ITEMS,plural, =0{Zaznamki}=1{Zaznamki ({SELECTED_ITEMS})}one{Zaznamki ({SELECTED_ITEMS})}two{Zaznamki ({SELECTED_ITEMS})}few{Zaznamki ({SELECTED_ITEMS})}other{Zaznamki ({SELECTED_ITEMS})}}</translation>
+<translation id="8401381774125364040">Poskusite premakniti zavihke na stran</translation>
 <translation id="8403807918453631441"><ph name="BRAND" /> lahko preveri gesla, če jih shranite.</translation>
 <translation id="8405118833120731611">{0,plural, =1{Zapri ta profil}one{Zapri ta profil (# okno)}two{Zapri ta profil (# okni)}few{Zapri ta profil (# okna)}other{Zapri ta profil (# oken)}}</translation>
 <translation id="8407199357649073301">Raven beleženja:</translation>

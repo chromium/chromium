@@ -121,7 +121,6 @@ In caso contrario l'uso sarà bloccato dalle impostazioni sulla privacy. I conte
 <translation id="1198412233443148072"><ph name="MEMBER_FIRST_NAME" /> ha rimosso la scheda "<ph name="WEBSITE_TITLE" />"</translation>
 <translation id="1201402288615127009">Avanti</translation>
 <translation id="1201895884277373915">Altri dal sito</translation>
-<translation id="1203942045716040624">Worker condiviso: <ph name="SCRIPT_URL" /></translation>
 <translation id="1204184165594298176">{0,plural, =1{Copia del file bloccata}other{Copia di <ph name="FILE_COUNT" /> file bloccata}}</translation>
 <translation id="1205344127823614428">Puoi compilare automaticamente le carte salvate in Google Wallet.</translation>
 <translation id="1206967143813997005">Firma iniziale non valida</translation>
@@ -408,7 +407,6 @@ In caso contrario l'uso sarà bloccato dalle impostazioni sulla privacy. I conte
 <translation id="1664389769577564606">Fotopolimero flexo</translation>
 <translation id="1667730174533834274">verifica la tua identità prima di modificare le impostazioni</translation>
 <translation id="1668071460721346172">Ricevi un'email</translation>
-<translation id="1670070366970670971">Frame secondario PDF: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="1670861525135254448">Salva il veicolo</translation>
 <translation id="1674504678466460478">Da <ph name="SOURCE_LANGUAGE" /> a <ph name="TARGET_LANGUAGE" /></translation>
 <translation id="1682696192498422849">Prima il lato corto</translation>
@@ -689,7 +687,6 @@ In caso contrario l'uso sarà bloccato dalle impostazioni sulla privacy. I conte
 <translation id="2154144347038514978">Avvio automatico sul dispositivo</translation>
 <translation id="2154484045852737596">Modifica la carta</translation>
 <translation id="2155260325161282517">5 x 7 in</translation>
-<translation id="2156294658807918600">Service worker: <ph name="SCRIPT_URL" /></translation>
 <translation id="2156467141257470387">Puoi usare gli indirizzi salvati in tutti i prodotti Google. L'indirizzo di lavoro esistente non verrà modificato. Il nuovo indirizzo verrà salvato nel tuo Account Google, <ph name="ACCOUNT" />.</translation>
 <translation id="2157640075051554492">Notifiche per il monitoraggio dei prezzi</translation>
 <translation id="2161656808144014275">Testo</translation>
@@ -706,7 +703,6 @@ In caso contrario l'uso sarà bloccato dalle impostazioni sulla privacy. I conte
 <translation id="2174875517416416684">La transazione non è andata a buon fine. Nessun fondo è stato prelevato dal tuo conto.</translation>
 <translation id="2175630235841878061">I file di dimensioni superiori a 100 MB non sono disponibili per il download</translation>
 <translation id="217631816678106981">Non incollare</translation>
-<translation id="2177950615300672361">Scheda Incognito: <ph name="TAB_NAME" /></translation>
 <translation id="2178665390943006934">Pulsante Aggiorna Chrome, attiva per aggiornare Chrome dalle relative impostazioni</translation>
 <translation id="2178904466768126352">Gli attaccanti sul sito che hai cercato di visitare potrebbero installare un software dannoso che ruba o elimina dati come password, foto, messaggi o numeri delle carte di credito.</translation>
 <translation id="2179003720612888584"><ph name="SITE_TITLE" /> su <ph name="SITE_DOMAIN_NAME" /></translation>
@@ -774,7 +770,6 @@ In caso contrario l'uso sarà bloccato dalle impostazioni sulla privacy. I conte
 <translation id="2277949605527755300"><ph name="URL" /> vuole monitorare le tue mani</translation>
 <translation id="22792995594807632">La revisione è obbligatoria prima del download</translation>
 <translation id="2279607542590042584">Passkey • Password Apple</translation>
-<translation id="2282146716419988068">Processo GPU</translation>
 <translation id="2283340219607151381">Salva e compila gli indirizzi</translation>
 <translation id="2283447177162560884">Pagina "<ph name="PAGE_TITLE" />" eliminata</translation>
 <translation id="2283599456633275070">Viaggi</translation>
@@ -1013,7 +1008,6 @@ In caso contrario l'uso sarà bloccato dalle impostazioni sulla privacy. I conte
 <translation id="2656194288057285221">Pulsante chiusura suggerimento di Chrome, premi Invio per chiudere</translation>
 <translation id="2657637947725373811">{0,plural, =1{Vuoi trasferire il file riservato?}other{Vuoi trasferire i file riservati?}}</translation>
 <translation id="2660779039299703961">Evento</translation>
-<translation id="2661315027005813059">Pagina memorizzata nella cache back-forward: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="2664887757054927933">{COUNT,plural, =0{Nessuna}=1{1 password per <ph name="DOMAIN_LIST" />}=2{2 password per <ph name="DOMAIN_LIST" />}other{# password per <ph name="DOMAIN_LIST" />}}</translation>
 <translation id="2666092431469916601">In alto</translation>
 <translation id="2666117266261740852">Chiudi altre schede o app</translation>
@@ -1190,7 +1184,6 @@ In caso contrario l'uso sarà bloccato dalle impostazioni sulla privacy. I conte
 <translation id="2985848978986605722">Usa i tasti Freccia sinistra o destra per navigare tra i link alle fonti.</translation>
 <translation id="2986485254770343131">Salvataggio dei file della fotocamera in corso…</translation>
 <translation id="2987034854559945715">Nessuna funzionalità corrispondente</translation>
-<translation id="2988018669686457659">Renderer di riserva</translation>
 <translation id="2989742184762224133">Doppia pinzatura in alto</translation>
 <translation id="2991174974383378012">Condivisione con i siti web</translation>
 <translation id="299122504639061328">Gestisci il motore di ricerca predefinito e la ricerca su siti</translation>
@@ -1332,7 +1325,6 @@ Per nascondere le opzioni di pagamento posticipato, vai alle <ph name="BEGIN_LIN
 <translation id="3218181027817787318">Relativo</translation>
 <translation id="3218388919950135939">Visita <ph name="BEGIN_LINK" />questo sito non sicuro<ph name="END_LINK" /> soltanto se hai davvero compreso i rischi.</translation>
 <translation id="3219056262712778751">Video perso a causa di un errore sconosciuto</translation>
-<translation id="3222066309010235055">Prerender: <ph name="PRERENDER_CONTENTS_NAME" /></translation>
 <translation id="3223287115535306850">Icona di caricamento dell'app</translation>
 <translation id="3223425961342298674">Posizione non consentita</translation>
 <translation id="3225277284238802910">Il campo <ph name="FIELD_1" /> o <ph name="FIELD_2" /> è obbligatorio</translation>
@@ -1607,7 +1599,6 @@ Per nascondere le opzioni di pagamento posticipato, vai alle <ph name="BEGIN_LIN
 <translation id="3676592649209844519">ID dispositivo:</translation>
 <translation id="3677008721441257057">Forse intendevi &lt;a href="#" id="dont-proceed-link"&gt;<ph name="DOMAIN" />&lt;/a&gt;?</translation>
 <translation id="3678029195006412963">Impossibile firmare la richiesta</translation>
-<translation id="3678156199662914018">Estensione: <ph name="EXTENSION_NAME" /></translation>
 <translation id="3678529606614285348">Apri la pagina in un'altra finestra Incognito (CTRL-MAIUSC-N)</translation>
 <translation id="3678914302246317895">Inserisci il codice di verifica di <ph name="OTP_LENGTH" /> cifre</translation>
 <translation id="3681007416295224113">Informazioni certificato</translation>
@@ -1644,7 +1635,6 @@ Per nascondere le opzioni di pagamento posticipato, vai alle <ph name="BEGIN_LIN
 <translation id="372429172604983730">Le applicazioni che possono causare questo errore includono software antivirus, firewall e proxy o di filtraggio web.</translation>
 <translation id="3727101516080730231"><ph name="CREATE_GOOGLE_SLIDE_FOCUSED_FRIENDLY_MATCH_TEXT" />, premi Tab e poi Invio per creare rapidamente una nuova presentazione Google in Presentazioni</translation>
 <translation id="3727309136762649052">Spazio dei nomi</translation>
-<translation id="3727473233247516571">Frame secondario memorizzato nella cache back-forward: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="3727850735097852673">Per usare Gestore delle password di Google con il Portachiavi di macOS, riavvia Chrome e consenti l'accesso al Portachiavi. Le schede verranno riaperte dopo il riavvio.</translation>
 <translation id="3728173127485570463">Il browser Chrome non richiederà più la tua impronta per compilare automaticamente le password</translation>
 <translation id="3729811201279509483">Aggiungi schede manualmente</translation>
@@ -2476,7 +2466,6 @@ Per nascondere le opzioni di pagamento posticipato, vai alle <ph name="BEGIN_LIN
 <translation id="5089810972385038852">Stato</translation>
 <translation id="5093232627742069661">Piegatura a Z standard</translation>
 <translation id="5093417502834168387">Problemi di accesso? Prova un altro metodo</translation>
-<translation id="5093569275467863761">Frame secondario in incognito memorizzato nella cache back-forward: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="5094747076828555589">Questo server non è riuscito a dimostrare che si tratta di <ph name="DOMAIN" />; il relativo certificato di sicurezza non è considerato attendibile da Chromium. Il problema potrebbe essere dovuto a un'errata configurazione o a un attaccante che intercetta la connessione.</translation>
 <translation id="5096066272198024688">Salvataggio delle informazioni in corso…</translation>
 <translation id="5097099694988056070">Statistiche del dispositivo quali l'utilizzo di CPU/RAM</translation>
@@ -2755,7 +2744,6 @@ Per nascondere le opzioni di pagamento posticipato, vai alle <ph name="BEGIN_LIN
 <translation id="5541546772353173584">Aggiungi email</translation>
 <translation id="5543452229212526547">Il testo, i contenuti e l'URL della pagina su cui stai scrivendo verranno inviati a Google. I tuoi contenuti non verranno utilizzati da revisori umani per migliorare l'AI. La tua organizzazione può modificare queste impostazioni in qualsiasi momento.</translation>
 <translation id="5543722831081909240">180 gradi</translation>
-<translation id="554517701842997186">Renderer</translation>
 <translation id="5546252337258681768">Dispositivo sbloccato</translation>
 <translation id="5548606607480005320">Controllo di sicurezza</translation>
 <translation id="554868699913876106">Crea un programma di allenamento di 8 settimane per una 5 km</translation>
@@ -2776,7 +2764,6 @@ Per nascondere le opzioni di pagamento posticipato, vai alle <ph name="BEGIN_LIN
 <translation id="5572434905385510939">22 x 28 in</translation>
 <translation id="5573090972398558474">La tua organizzazione ha bloccato questa pagina in modalità Incognito.</translation>
 <translation id="5573641252776268565">Modifica passaporto</translation>
-<translation id="5575473780076478375">Estensione in incognito: <ph name="EXTENSION_NAME" /></translation>
 <translation id="5580958916614886209">Controlla il mese di scadenza e riprova</translation>
 <translation id="5582453333200265572">Aggiorna il documento d'identità</translation>
 <translation id="5583442610070676234">Altre azioni per la tabella di confronto <ph name="COMPARE_SET_NAME" /></translation>
@@ -3330,7 +3317,6 @@ Per nascondere le opzioni di pagamento posticipato, vai alle <ph name="BEGIN_LIN
 <translation id="6506936645890046535">Può chiedere di accedere ai cookie</translation>
 <translation id="6506959208958864820">Busta</translation>
 <translation id="6507117483253822672">Scrivi in tutta sicurezza ovunque sul web</translation>
-<translation id="6508261954199872201">Applicazione: <ph name="APP_NAME" /></translation>
 <translation id="6508722015517270189">Riavvia Chrome</translation>
 <translation id="6513005815064132016">Può chiedere di monitorare la posizione della videocamera</translation>
 <translation id="6516242269547757923">Paga in Chrome senza utilizzare l'app della tua banca</translation>
@@ -3796,7 +3782,6 @@ Ulteriori dettagli:
 <translation id="7319430975418800333">A3</translation>
 <translation id="7320336641823683070">Guida alla connessione</translation>
 <translation id="7328315434053660512">Apri finestra isolata</translation>
-<translation id="7332053360324989309">Worker dedicato: <ph name="SCRIPT_URL" /></translation>
 <translation id="733354035281974745">Override account locale del dispositivo</translation>
 <translation id="7334320624316649418">&amp;Ripeti ridisposizione</translation>
 <translation id="7335157162773372339">Può richiedere l'autorizzazione per utilizzare la videocamera</translation>
@@ -3870,7 +3855,6 @@ Ulteriori dettagli:
 <translation id="742435751935045381">App ed estensioni installate nel tuo profilo di lavoro</translation>
 <translation id="7425037327577270384">Aiutami a scrivere</translation>
 <translation id="7426745633088095666">Schede condivise</translation>
-<translation id="7427348830195639090">Pagina di sfondo: <ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7429429656042611765">Executive</translation>
 <translation id="7430649113830485349">Esamina le azioni chiave</translation>
 <translation id="7432774160230062882">Verifica la tua identità per consentire a Chromium di inserire i tuoi dati di pagamento.</translation>
@@ -3995,7 +3979,6 @@ Ulteriori dettagli:
 <translation id="7627785503571172573">Foto (pellicola)</translation>
 <translation id="762844065391966283">Un oggetto alla volta</translation>
 <translation id="7629058630148860366">Indirizzo di lavoro</translation>
-<translation id="7629827748548208700">Scheda: <ph name="TAB_NAME" /></translation>
 <translation id="7631072086707140121">L'URL deve essere HTTPS.</translation>
 <translation id="7633909222644580952">Dati sulle prestazioni e report sugli arresti anomali</translation>
 <translation id="7634963626477752453">Salvato nella cartella <ph name="FOLDER_NAME" /></translation>
@@ -4163,7 +4146,6 @@ Ulteriori dettagli:
 <translation id="7892865709991296481">impostazioni di pagamento</translation>
 <translation id="7894280532028510793">Se l'ortografia è corretta, <ph name="BEGIN_LINK" />prova a eseguire lo strumento Diagnostica di rete<ph name="END_LINK" />.</translation>
 <translation id="7901831439558593470">Busta 7 x 9 pollici</translation>
-<translation id="7903925330883316394">Utility: <ph name="UTILITY_TYPE" /></translation>
 <translation id="7905064834449738336">Quando utilizzi una password, Chromium ti avvisa se è stata pubblicata online. Durante questa operazione, le tue password e i tuoi nomi utente vengono criptati, quindi non possono essere letti da nessuno, Google compresa.</translation>
 <translation id="7906177144646315659">{NUM_HOURS,plural, =1{Creato 1 ora fa}other{Creato {NUM_HOURS} ore fa}}</translation>
 <translation id="7908648876066812348">Attivazione carta virtuale in corso…</translation>
@@ -4244,7 +4226,6 @@ Ulteriori dettagli:
 <translation id="8028993641010258682">Dimensioni</translation>
 <translation id="8029829038322015001">Rosso 1</translation>
 <translation id="8032546467100845887">Trasparenza</translation>
-<translation id="8035059678007243127">Pagina in incognito memorizzata nella cache back-forward: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="8035152190676905274">Penna</translation>
 <translation id="803703704549420287">Cancella filtri</translation>
 <translation id="8037117624646282037">Utenti che hanno usato il dispositivo di recente</translation>
@@ -4410,7 +4391,6 @@ Ulteriori dettagli:
 <translation id="8312841338723044391">IN DIRETTA</translation>
 <translation id="8314036873065514376">Nome del commerciante</translation>
 <translation id="8316555157357957253">In uso</translation>
-<translation id="8318680582681577962">Frame secondario PDF in incognito: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8319414634934645341">Utilizzo chiave esteso</translation>
 <translation id="831997045666694187">Sera</translation>
 <translation id="8321448084834652864">Puoi modificare il motore di ricerca in qualsiasi momento nelle impostazioni di Chromium.</translation>
@@ -4576,7 +4556,6 @@ Ulteriori dettagli:
 <translation id="8601206103050338563">Autenticazione TLS client WWW</translation>
 <translation id="8604103095921958091">Schermata dei Termini di servizio di Buy now, pay later aperta a schermo intero.</translation>
 <translation id="8605014984308506350">Questo avviso è stato visualizzato perché il sito non supporta HTTPS e sei in modalità Isolata. <ph name="LEARN_MORE" /></translation>
-<translation id="8615618338313291042">Applicazione in incognito: <ph name="APP_NAME" /></translation>
 <translation id="8617269623452051934">utilizzo del tuo dispositivo</translation>
 <translation id="8619130384334725124">Valore predefinito attuale</translation>
 <translation id="8620276786115098679">Busta Kaku 7</translation>
@@ -4717,7 +4696,6 @@ Ulteriori dettagli:
 <translation id="885730110891505394">Condivisione con Google</translation>
 <translation id="8858065207712248076">Chrome ti consiglia di reimpostare la password di <ph name="BEGIN_BOLD" /><ph name="ORG_NAME" /><ph name="END_BOLD" />, se l'hai utilizzata su altri siti.</translation>
 <translation id="885906927438988819">Se l'ortografia è corretta, <ph name="BEGIN_LINK" />prova a eseguire lo strumento Diagnostica di rete Windows<ph name="END_LINK" />.</translation>
-<translation id="8859174528519900719">Frame secondario: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8861482055962701239">Non è stato possibile salvare queste informazioni in Google Wallet. Sono state invece salvate in Chrome su questo dispositivo. Chrome ti proporrà di salvarle in Wallet la prossima volta che le utilizzerai.</translation>
 <translation id="8863218129525348270">Per pagare più velocemente la prossima volta, salva la carta sul tuo dispositivo</translation>
 <translation id="8866481888320382733">Errore durante l'analisi delle impostazioni policy</translation>
@@ -4751,7 +4729,6 @@ Ulteriori dettagli:
 <translation id="8910898109640902752">8 x 10 in</translation>
 <translation id="8912362522468806198">Google Account</translation>
 <translation id="8914504000324227558">Riavvia Chrome</translation>
-<translation id="8916476537757519021">Frame secondario modalità Incognito: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8918062451146297192">CVC della carta virtuale</translation>
 <translation id="8919895429178014996">Nascondi tutti gli elementi</translation>
 <translation id="8919989290032064330">Verificare la tua identità per la compilazione automatica dei metodi di pagamento?</translation>

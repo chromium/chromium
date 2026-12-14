@@ -1400,6 +1400,7 @@
 <translation id="5355191726083956201">Perlindungan yang Ditingkatkan aktif</translation>
 <translation id="5359436665022446585">Cara lebih baik membuka link</translation>
 <translation id="536067926684072644">Tampilkan Bookmark</translation>
+<translation id="5363863932842622610">Menyertakan situs yang mungkin memiliki info sensitif</translation>
 <translation id="5364647308446127983">{count,plural, =1{Tidak dapat mengimpor {count} kunci sandi}other{Tidak dapat mengimpor {count} kunci sandi}}</translation>
 <translation id="5371112366564891538">Perbesar ukuran teks</translation>
 <translation id="5376135254804080693">Batalkan Semua Pilihan</translation>
@@ -1880,6 +1881,7 @@ Handoff juga harus diaktifkan pada bagian General di Settings, dan perangkat And
 <translation id="6815692190508268848">Preferensi tampilan Anda diterapkan</translation>
 <translation id="681631578600400068">Simpan surat izin mengemudi</translation>
 <translation id="6825078212112407882">{count,plural, =1{Bookmark disimpan di Akun Google Anda, {email}}other{{count} bookmark disimpan di Akun Google Anda, {email}}}</translation>
+<translation id="6825385364789506352">Gemini tidak dapat menyelesaikan tugas Anda saat ini. Coba lagi nanti.</translation>
 <translation id="6830728435402077660">Tidak aman</translation>
 <translation id="6831043979455480757">Terjemahkan</translation>
 <translation id="6842136130964845393">Untuk memastikan Anda selalu dapat mengakses sandi tersimpan, verifikasi diri Anda</translation>

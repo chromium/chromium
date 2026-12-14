@@ -121,7 +121,6 @@
 <translation id="1198412233443148072">‫<ph name="MEMBER_FIRST_NAME" /> نے ٹیب "<ph name="WEBSITE_TITLE" />" کو ہٹا دیا ہے</translation>
 <translation id="1201402288615127009">اگلا</translation>
 <translation id="1201895884277373915">اس سائٹ سے مزید</translation>
-<translation id="1203942045716040624">اشتراک کردہ ورکر: <ph name="SCRIPT_URL" /></translation>
 <translation id="1204184165594298176">{0,plural, =1{فائل کو کاپی ہونے سے مسدود کر دیا گیا}other{<ph name="FILE_COUNT" /> فائلز کو کاپی ہونے سے مسدود کر دیا گیا}}</translation>
 <translation id="1205344127823614428">‏آپ Google والٹ میں محفوظ کردہ کارڈز کو آٹو فل کر سکتے ہیں۔</translation>
 <translation id="1206967143813997005">غلط ابتدائی دستخط</translation>
@@ -408,7 +407,6 @@
 <translation id="1664389769577564606">فلیکسو فوٹو پولیمر</translation>
 <translation id="1667730174533834274">ترتیبات تبدیل کرنے سے پہلے توثیق کریں کہ یہ آپ ہی ہیں</translation>
 <translation id="1668071460721346172">ایک ای میل موصول کریں</translation>
-<translation id="1670070366970670971">‏‫PDF سب فریم: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="1670861525135254448">گاڑی کی معلومات محفوظ کریں</translation>
 <translation id="1674504678466460478"><ph name="SOURCE_LANGUAGE" /> سے <ph name="TARGET_LANGUAGE" /> میں</translation>
 <translation id="1682696192498422849">چھوٹا کنارہ پہلے</translation>
@@ -690,7 +688,6 @@
 <translation id="2154144347038514978">آپ کے آلے پر خودکار شروعات کی سہولت دستیاب ہے</translation>
 <translation id="2154484045852737596">کارڈ میں ترمیم کریں</translation>
 <translation id="2155260325161282517">‏‎5 x 7 انچ</translation>
-<translation id="2156294658807918600">سروس ورکر: <ph name="SCRIPT_URL" /></translation>
 <translation id="2156467141257470387">‏آپ پورے Google پروڈکٹس میں محفوظ کردہ پتے استعمال کر سکتے ہیں۔ اس سے آپ کے موجودہ دفتر کا پتہ تبدیل نہیں ہوگا۔ یہ آپ کے Google اکاؤنٹ <ph name="ACCOUNT" /> میں محفوظ ہو جائے گا۔</translation>
 <translation id="2157640075051554492">قیمت کو ٹریک کرنے کی اطلاعات</translation>
 <translation id="2161656808144014275">متن</translation>
@@ -707,7 +704,6 @@
 <translation id="2174875517416416684">آپ کی ٹرانزیکشن مکمل نہیں ہوئی۔ آپ کے اکاؤنٹ سے کوئی رقم نہیں نکالی گئی۔</translation>
 <translation id="2175630235841878061">‏100MB سے زیادہ کی فائلز ڈاؤن لوڈ کے لیے دستیاب نہیں ہیں</translation>
 <translation id="217631816678106981">پیسٹ نہ کریں</translation>
-<translation id="2177950615300672361">پوشیدگی ٹیب: <ph name="TAB_NAME" /></translation>
 <translation id="2178665390943006934">‏Chrome اپ ڈیٹ کریں بٹن، اپنی Chrome کی ترتیبات سے Chrome کو اپ ڈیٹ کرنے کے لیے فعال کریں</translation>
 <translation id="2178904466768126352">آپ نے جو سائٹ ملاحظہ کرنے کی کوشش کی ہے، اس پر حملہ آور ایسا نقصان دہ سافٹ ویئر انسٹال کر سکتے ہیں جو آپ کے پاس ورڈز، تصاویر، پیغامات یا کریڈٹ کارڈ نمبرز جیسی چیزیں چُراتا یا حذف کرتا ہے۔</translation>
 <translation id="2179003720612888584"><ph name="SITE_DOMAIN_NAME" /> پر <ph name="SITE_TITLE" /></translation>
@@ -775,7 +771,6 @@
 <translation id="2277949605527755300"><ph name="URL" /> آپ کے ہاتھوں کو ٹریک کرنا چاہتا ہے</translation>
 <translation id="22792995594807632">ڈاؤن لوڈ کرنے سے پہلے جائزہ لینا ضروری ہے</translation>
 <translation id="2279607542590042584">‏پاس کی • Apple پاس ورڈز</translation>
-<translation id="2282146716419988068">‏GPU کارروائی</translation>
 <translation id="2283340219607151381">پتوں کو محفوظ کریں اور بھریں</translation>
 <translation id="2283447177162560884">'<ph name="PAGE_TITLE" />' حذف کیا گيا</translation>
 <translation id="2283599456633275070">سفر</translation>
@@ -1015,7 +1010,6 @@
 <translation id="2656194288057285221">‏‫Chrome کی تجویز کے بٹن کو برخاست کریں، برخاست کرنے کیلئے Enter دبائیں</translation>
 <translation id="2657637947725373811">{0,plural, =1{رازدارانہ فائل منتقل کریں؟}other{رازدارانہ فائلز منتقل کریں؟}}</translation>
 <translation id="2660779039299703961">ایونٹ</translation>
-<translation id="2661315027005813059">بیک/فارورڈ کیش کردہ صفحہ: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="2664887757054927933">{COUNT,plural, =0{کوئی نہیں}=1{(<ph name="DOMAIN_LIST" /> کے لیے) 1 پاس ورڈ}=2{(<ph name="DOMAIN_LIST" /> کے لیے) 2 پاس ورڈز}other{(<ph name="DOMAIN_LIST" /> کے لیے) # پاس ورڈز}}</translation>
 <translation id="2666092431469916601">سرفہرست</translation>
 <translation id="2666117266261740852">دیگر ٹیبز یا ایپس کو بند کریں</translation>
@@ -1192,7 +1186,6 @@
 <translation id="2985848978986605722">ماخذ کے لنکس کو نیویگیٹ کرنے کیلئے بائیں یا دائیں تیر کے نشان والی کلیدوں کا استعمال کریں۔</translation>
 <translation id="2986485254770343131">کیمرا فائلز محفوظ ہو رہی ہیں</translation>
 <translation id="2987034854559945715">کوئی مماثل خصوصیات نہیں ہیں</translation>
-<translation id="2988018669686457659">اسپیئر رینڈرر</translation>
 <translation id="2989742184762224133">اوپر دُہری سٹیپل</translation>
 <translation id="2991174974383378012">ویب سائٹس کے ساتھ اشتراک کرنا</translation>
 <translation id="299122504639061328">اپنے ڈیفالٹ سرچ انجن اور سائٹ کی تلاش کا نظم کریں</translation>
@@ -1338,7 +1331,6 @@
 <translation id="3218181027817787318">متعلقہ</translation>
 <translation id="3218388919950135939">اگر آپ پُریقین ہیں کہ آپ خطرات کو سمجھتے ہیں تو <ph name="BEGIN_LINK" />صرف یہ غیر محفوظ سائٹ<ph name="END_LINK" /> ملاحظہ کریں۔</translation>
 <translation id="3219056262712778751">نامعلوم خرابی کی وجہ سے ویڈیو ضائع ہو گئی</translation>
-<translation id="3222066309010235055">پری رینڈر: <ph name="PRERENDER_CONTENTS_NAME" /></translation>
 <translation id="3223287115535306850">ایپ لانچنگ تھروبر</translation>
 <translation id="3223425961342298674">مقام کی اجازت نہیں ہے</translation>
 <translation id="3225277284238802910">‫<ph name="FIELD_1" /> یا <ph name="FIELD_2" /> درکار ہے</translation>
@@ -1613,7 +1605,6 @@
 <translation id="3676592649209844519">‏آلہ کی ID:</translation>
 <translation id="3677008721441257057">‏کیا آپ کا مطلب &lt;a href="#" id="dont-proceed-link"&gt;<ph name="DOMAIN" />&lt;/a&gt; تھا؟</translation>
 <translation id="3678029195006412963">درخواست پر دستخط نہیں کیا جا سکا</translation>
-<translation id="3678156199662914018">ایکسٹینشن: <ph name="EXTENSION_NAME" /></translation>
 <translation id="3678529606614285348">‏صفحہ کو ایک نئی پوشیدگی ونڈو میں کھولیں (Ctrl-Shift-N)</translation>
 <translation id="3678914302246317895"><ph name="OTP_LENGTH" /> ہندسی توثیقی کوڈ درج کریں</translation>
 <translation id="3681007416295224113">سرٹیفکیٹ کی معلومات</translation>
@@ -1650,7 +1641,6 @@
 <translation id="372429172604983730">وہ ایپلیکیشنز جو اس خرابی کا سبب بن سکتی ہیں، ان میں اینٹی وائرس، فائروال اور ویب فلٹرنگ یا پراکسی سافٹ وئير شامل ہيں۔</translation>
 <translation id="3727101516080730231">‏<ph name="CREATE_GOOGLE_SLIDE_FOCUSED_FRIENDLY_MATCH_TEXT" />، Slides میں تیزی سے ایک نئی Google پیشکش تخلیق کرنے کیلئے Tab، پھر Enter دبائیں</translation>
 <translation id="3727309136762649052">namespace</translation>
-<translation id="3727473233247516571">بیک/فارورڈ کیش کردہ کا سب فریم: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="3727850735097852673">‏macOS Keychain کے ساتھ Google پاس ورڈ مینیجر کا استعمال کرنے کے لیے، Chrome کو بند کر کے دوبارہ چلائیں اور Keychain تک رسائی کی اجازت دیں۔ بند کر کے دوبارہ چلانے کے بعد، آپ کے ٹیبز دوبارہ کھل جائیں گے۔</translation>
 <translation id="3728173127485570463">‏‫Chrome براؤزر پاس ورڈز کو آٹو فل کرنے کے لیے اب آپ کے فنگر پرنٹ کی ضرورت نہیں ہوگی</translation>
 <translation id="3729811201279509483">دستی طور پر ٹیبز شامل کریں</translation>
@@ -2482,7 +2472,6 @@
 <translation id="5089810972385038852">ریاست</translation>
 <translation id="5093232627742069661">‏Z-فولڈ</translation>
 <translation id="5093417502834168387">سائن ان کرنے میں پریشانی؟ دوسرا طریقہ آزمائیں</translation>
-<translation id="5093569275467863761">بیک/فارورڈ کیش کردہ پوشیدگی کا سب فریم: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="5094747076828555589">‏یہ سرور یہ ثابت نہیں کر سکا کہ یہ <ph name="DOMAIN" /> ہے؛ اس کے سیکیورٹی سرٹیفکیٹ پر Chromium کو بھروسہ نہیں ہے۔ یہ غلط کنفیگرییشن یا آپ کے کنکشن کو قطع کرنے والے کسی حملہ آور کی وجہ سے ہو سکتا ہے۔</translation>
 <translation id="5096066272198024688">آپ کی معلومات محفوظ کی جا رہی ہے...</translation>
 <translation id="5097099694988056070">‏CPU/RAM کے استعمال جیسے آلے کے اعداد و شمار</translation>
@@ -2761,7 +2750,6 @@
 <translation id="5541546772353173584">ای میل شامل کریں</translation>
 <translation id="5543452229212526547">‏آپ کے ٹیکسٹ اور آپ جس صفحے پر لکھ رہے ہیں اس کے مواد اور URL کو Google کو بھیجا جائے گا۔ ‫AI کو بہتر بنانے کے لیے، انسانی جائزہ کاران آپ کے مواد کا استعمال نہیں کریں گے۔ آپ کی تنظیم کسی بھی وقت ان ترتیبات کو تبدیل کر سکتی ہے۔</translation>
 <translation id="5543722831081909240">180 ڈگریز</translation>
-<translation id="554517701842997186">رینڈرر</translation>
 <translation id="5546252337258681768">آلہ غیر مقفل کر دیا گیا</translation>
 <translation id="5548606607480005320">سیفٹی چیک</translation>
 <translation id="554868699913876106">‏‫5k کے لیے 8 ہفتے کا تربیتی شیڈول تیار کریں</translation>
@@ -2782,7 +2770,6 @@
 <translation id="5572434905385510939">‏‎22 x 28 انچ</translation>
 <translation id="5573090972398558474">آپ کی تنظیم نے اس صفحہ کو پوشیدگی وضع میں مسدود کر دیا ہے۔</translation>
 <translation id="5573641252776268565">پاسپورٹ کی معلومات میں ترمیم کریں</translation>
-<translation id="5575473780076478375">پوشیدگی ایکسٹینشن: <ph name="EXTENSION_NAME" /></translation>
 <translation id="5580958916614886209">اپنا اختتامی مہینہ چیک کریں اور دوبارہ کوشش کریں</translation>
 <translation id="5582453333200265572">‏‫ID کارڈ اپ ڈیٹ کریں</translation>
 <translation id="5583442610070676234">موازنہ ٹیبل <ph name="COMPARE_SET_NAME" /> کیلئے مزید کارروائیاں</translation>
@@ -3338,7 +3325,6 @@
 <translation id="6506936645890046535">کوکیز تک رسائی حاصل کرنے کے لیے کہہ سکتے ہیں</translation>
 <translation id="6506959208958864820">لفافہ</translation>
 <translation id="6507117483253822672">ویب پر کہیں بھی زیادہ اعتماد کے ساتھ لکھیں</translation>
-<translation id="6508261954199872201">ایپ: <ph name="APP_NAME" /></translation>
 <translation id="6508722015517270189">‏Chrome کو دوبارہ شروع کریں</translation>
 <translation id="6513005815064132016">سائٹ آپ کے کیمرا کی پوزیشن ٹریک کرنے کیلئے پوچھ سکتی ہے</translation>
 <translation id="6516242269547757923">‏اپنی بینک ایپ استعمال کیے بغیر Chrome میں ادائیگی کریں</translation>
@@ -3803,7 +3789,6 @@
 <translation id="7319430975418800333">A3</translation>
 <translation id="7320336641823683070">کنکشن سے متعلق مدد</translation>
 <translation id="7328315434053660512">الگ تھلگ ونڈو کھولیں</translation>
-<translation id="7332053360324989309">سرشار کارکن: <ph name="SCRIPT_URL" /></translation>
 <translation id="733354035281974745">آلہ کے مقامی اکاؤنٹ کا اوور رائیڈ</translation>
 <translation id="7334320624316649418">دوبارہ ترتیب کو &amp;واپس لائیں</translation>
 <translation id="7335157162773372339">سائٹ آپ کا کیمرا استعمال کرنے کیلئے پوچھ سکتی ہے</translation>
@@ -3877,7 +3862,6 @@
 <translation id="742435751935045381">آپ کی دفتری پروفائل میں انسٹال کردہ ایپس اور ایکسٹینشنز</translation>
 <translation id="7425037327577270384">لکھنے میں میری مدد کریں</translation>
 <translation id="7426745633088095666">اشتراک کردہ ٹیبز</translation>
-<translation id="7427348830195639090">پس منظر کا صفحہ: <ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7429429656042611765">Executive</translation>
 <translation id="7430649113830485349">اہم کارروائیوں کا جائزہ لیں</translation>
 <translation id="7432774160230062882">‏تصدیق کریں کہ یہ آپ ہی ہیں تاکہ Chromium آپ کی ادائیگی کی معلومات کو پُر کر سکے۔</translation>
@@ -4002,7 +3986,6 @@
 <translation id="7627785503571172573">تصویر (فلم)</translation>
 <translation id="762844065391966283">ایک وقت میں ایک</translation>
 <translation id="7629058630148860366">دفتر کا پتہ</translation>
-<translation id="7629827748548208700">ٹیب: <ph name="TAB_NAME" /></translation>
 <translation id="7631072086707140121">‏URL کا HTTPS ہونا لازمی ہے۔</translation>
 <translation id="7633909222644580952">کارکردگی کا ڈیٹا اور کریش رپورٹس</translation>
 <translation id="7634963626477752453">آپ کے <ph name="FOLDER_NAME" /> فولڈر میں محفوظ کیا گیا</translation>
@@ -4170,7 +4153,6 @@
 <translation id="7892865709991296481">ادائیگی کی ترتیبات</translation>
 <translation id="7894280532028510793">اگر ہجے درست ہیں تو <ph name="BEGIN_LINK" />نیٹ ورک کی تشخیصات چلانے کی کوشش کریں<ph name="END_LINK" />۔</translation>
 <translation id="7901831439558593470">‏‎7 x 9 انچ لفافہ</translation>
-<translation id="7903925330883316394">یوٹیلٹی: <ph name="UTILITY_TYPE" /></translation>
 <translation id="7905064834449738336">‏آپ کے پاس ورڈ کا استعمال کرنے پر، Chromium اس کے آن لائن شائع ہونے پر آپ کو متنبہ کرتا ہے۔ ایسا کرتے وقت، آپ کے پاس ورڈز اور صارف نام مرموز ہو جاتے ہیں، تاکہ وہ Google سمیت کسی بھی شخص کے ذریعے نہ پڑھے جا سکیں۔</translation>
 <translation id="7906177144646315659">{NUM_HOURS,plural, =1{‫1 گھنٹہ پہلے تخلیق کیا گیا}other{‫{NUM_HOURS} گھنٹے پہلے تخلیق کیا گیا}}</translation>
 <translation id="7908648876066812348">ورچوئل کارڈ آن کیا جا رہا ہے</translation>
@@ -4251,7 +4233,6 @@
 <translation id="8028993641010258682">سائز</translation>
 <translation id="8029829038322015001">سرخ 1</translation>
 <translation id="8032546467100845887">شفافیت</translation>
-<translation id="8035059678007243127">بیک/فارورڈکیش کردہ پوشیدگی صفحہ: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="8035152190676905274">قلم</translation>
 <translation id="803703704549420287">فلٹرز کو صاف کریں</translation>
 <translation id="8037117624646282037">حال ہی میں آلہ کس نے استعمال کیا ہے</translation>
@@ -4417,7 +4398,6 @@
 <translation id="8312841338723044391">لائیو</translation>
 <translation id="8314036873065514376">مرچنٹ کا نام</translation>
 <translation id="8316555157357957253">ابھی استعمال ہو رہی ہے</translation>
-<translation id="8318680582681577962">‏پوشیدگی کا PDF سب فریم: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8319414634934645341">توسیعی کلید کا استعمال</translation>
 <translation id="831997045666694187">شام</translation>
 <translation id="8321448084834652864">‏آپ Chromium کی ترتیبات میں کسی بھی وقت اپنا سرچ انجن تبدیل کر سکتے ہیں۔</translation>
@@ -4583,7 +4563,6 @@
 <translation id="8601206103050338563">‏TLS WWW کلائنٹ کی توثیق</translation>
 <translation id="8604103095921958091">ابھی خریدیں، ادائیگی بعد میں کریں کی سروس کی شرائط کی اسکرین پوری کھلی ہے۔</translation>
 <translation id="8605014984308506350">‏آپ یہ وارننگ اس لیے دیکھ رہے ہیں کیونکہ یہ سائٹ HTTPS کو سپورٹ نہیں کرتی ہے اور آپ علیحدہ وضع میں ہیں۔ <ph name="LEARN_MORE" /></translation>
-<translation id="8615618338313291042">پوشیدگی ایپ: <ph name="APP_NAME" /></translation>
 <translation id="8617269623452051934">آپ کے آلے کا استعمال</translation>
 <translation id="8619130384334725124">موجودہ ڈیفالٹ</translation>
 <translation id="8620276786115098679">‏Kaku 7 لفافہ</translation>
@@ -4724,7 +4703,6 @@
 <translation id="885730110891505394">‏Google کے ساتھ اشتراک کرنا</translation>
 <translation id="8858065207712248076">‏اگر آپ نے اپنا پاس ورڈ دیگر سائٹس پر دوبارہ استعمال کیا ہے تو Chrome آپ کو اپنا <ph name="BEGIN_BOLD" /><ph name="ORG_NAME" /><ph name="END_BOLD" /> پاس ورڈ ری سیٹ کرنے کی تجویز کرتا ہے۔</translation>
 <translation id="885906927438988819">‏اگر ہجے درست ہیں تو <ph name="BEGIN_LINK" />Windows نیٹ ورک کی تشخیصات چلانے کی کوشش کریں<ph name="END_LINK" />۔</translation>
-<translation id="8859174528519900719">سب فریم: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8861482055962701239">‏اس معلومات کو آپ کے Google والٹ میں محفوظ نہیں کیا جا سکا۔ اس کی بجائے اسے اس آلہ پر Chrome میں محفوظ کر دیا گیا ہے۔ اگلی بار جب آپ اسے استعمال کریں گے تو Chrome اسے والٹ میں محفوظ کرنے کی پیشکش کرے گا۔</translation>
 <translation id="8863218129525348270">اگلی بار زیادہ تیزی سے ادائیگی کرنے کے لیے، اپنا کارڈ اپنے آلے میں محفوظ کریں</translation>
 <translation id="8866481888320382733">پالیسی کی ترتیبات کو پارس کرنے میں خرابی</translation>
@@ -4758,7 +4736,6 @@
 <translation id="8910898109640902752">‏x 10 ‏8 انچ</translation>
 <translation id="8912362522468806198">‏Google اکاؤنٹ</translation>
 <translation id="8914504000324227558">‏Chrome کو دوبارہ شروع کریں</translation>
-<translation id="8916476537757519021">پوشیدگی کا ذیلی فریم: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8918062451146297192">‏CVC برائے ورچوئل کارڈ</translation>
 <translation id="8919895429178014996">تمام آئٹمز چھپائیں</translation>
 <translation id="8919989290032064330">ادائیگی کے طریقوں کو آٹو فل کرنے کیلئے توثیق کریں کہ یہ آپ ہی ہیں؟</translation>

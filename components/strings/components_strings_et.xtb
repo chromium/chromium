@@ -121,7 +121,6 @@ Vastasel korral blokeeritakse see teie privaatsusseadetes. See võimaldab teie k
 <translation id="1198412233443148072"><ph name="MEMBER_FIRST_NAME" /> eemaldas vahelehe „<ph name="WEBSITE_TITLE" />”</translation>
 <translation id="1201402288615127009">Järgmine</translation>
 <translation id="1201895884277373915">Veel sellelt saidilt</translation>
-<translation id="1203942045716040624">Jagatud töötaja: <ph name="SCRIPT_URL" /></translation>
 <translation id="1204184165594298176">{0,plural, =1{Faili kopeerimine on blokeeritud}other{<ph name="FILE_COUNT" /> faili kopeerimine on blokeeritud}}</translation>
 <translation id="1205344127823614428">Saate Google Walletisse salvestatud kaartide teabe automaatselt täita.</translation>
 <translation id="1206967143813997005">Sobimatu algne allkiri</translation>
@@ -408,13 +407,13 @@ Vastasel korral blokeeritakse see teie privaatsusseadetes. See võimaldab teie k
 <translation id="1664389769577564606">Fleksotrükk (fotopolümeer)</translation>
 <translation id="1667730174533834274">enne seadete muutmist teie isiku kinnitada</translation>
 <translation id="1668071460721346172">Laske endale e-kiri saata</translation>
-<translation id="1670070366970670971">PDF-i alamraam: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="1670861525135254448">Salvesta sõiduk</translation>
 <translation id="1674504678466460478"><ph name="SOURCE_LANGUAGE" /> &gt; <ph name="TARGET_LANGUAGE" /></translation>
 <translation id="1682696192498422849">Lühem serv enne</translation>
 <translation id="1683083957814090281">Sõiduki turvaliselt värskendamine</translation>
 <translation id="168693727862418163">Seda reegli väärtust ei õnnestunud skeemiga võrdluses kinnitada ja seda eiratakse.</translation>
 <translation id="168841957122794586">Serveri sertifikaat sisaldab nõrka krüptograafilist võtit.</translation>
+<translation id="1688473540025662423">Eemalda <ph name="ATTACHMENT_TITLE" /></translation>
 <translation id="1688718429648938412">Kliendikaardi salvestamine Walletisse</translation>
 <translation id="1689333818294560261">Hüüdnimi</translation>
 <translation id="1699651774646344471">Nüüd saate kasutada aadresse oma Google’i kontolt</translation>
@@ -689,7 +688,6 @@ Vastasel korral blokeeritakse see teie privaatsusseadetes. See võimaldab teie k
 <translation id="2154144347038514978">Käivita seadmes automaatselt</translation>
 <translation id="2154484045852737596">Kaardi muutmine</translation>
 <translation id="2155260325161282517">5 × 7 tolli</translation>
-<translation id="2156294658807918600">Teenuse töötleja: <ph name="SCRIPT_URL" /></translation>
 <translation id="2156467141257470387">Salvestatud aadresse saate kasutada kõigis Google'i teenustes. See ei muuda teie olemasolevat töökoha aadressi. See salvestatakse teie Google'i kontole <ph name="ACCOUNT" />.</translation>
 <translation id="2157640075051554492">Hinna jälgimise märguanded</translation>
 <translation id="2161656808144014275">Tekst</translation>
@@ -706,7 +704,6 @@ Vastasel korral blokeeritakse see teie privaatsusseadetes. See võimaldab teie k
 <translation id="2174875517416416684">Tehing ei õnnestunud. Teie kontolt ei võetud raha.</translation>
 <translation id="2175630235841878061">Suuremad kui 100 MB failid ei ole allalaadimiseks saadaval</translation>
 <translation id="217631816678106981">Ära kleebi</translation>
-<translation id="2177950615300672361">Inkognito vaheleht: <ph name="TAB_NAME" /></translation>
 <translation id="2178665390943006934">Nupp Värskenda Chrome'i, aktiveerige nupp Chrome'i seadetes Chrome'i värskendamiseks</translation>
 <translation id="2178904466768126352">Saidil, mida proovisite külastada, võivad ründajad installida kahjuliku tarkvara, mis varastab või kustutab näiteks teie paroolid, fotod, sõnumid või krediitkaardinumbrid.</translation>
 <translation id="2179003720612888584"><ph name="SITE_TITLE" /> saidil <ph name="SITE_DOMAIN_NAME" /></translation>
@@ -774,7 +771,6 @@ Vastasel korral blokeeritakse see teie privaatsusseadetes. See võimaldab teie k
 <translation id="2277949605527755300"><ph name="URL" /> soovib jälgida teie käeliigutusi</translation>
 <translation id="22792995594807632">Enne allalaadimist on ülevaatus nõutav</translation>
 <translation id="2279607542590042584">Pääsuvõti • Apple Passwords</translation>
-<translation id="2282146716419988068">GPU-protsess</translation>
 <translation id="2283340219607151381">Salvesta ja sisesta aadressid</translation>
 <translation id="2283447177162560884">„<ph name="PAGE_TITLE" />“ kustutati</translation>
 <translation id="2283599456633275070">Reisimine</translation>
@@ -905,6 +901,7 @@ Vastasel korral blokeeritakse see teie privaatsusseadetes. See võimaldab teie k
 <translation id="2482878487686419369">Märguanded</translation>
 <translation id="248348093745724435">Seadme reeglid</translation>
 <translation id="248395913932153421">päev</translation>
+<translation id="2484466472376869486">Teie ajalugu kuvatakse siin.</translation>
 <translation id="2491120439723279231">Serveri sertifikaat sisaldab vigu.</translation>
 <translation id="2491414235131909199">Laiendus blokeeris selle lehe</translation>
 <translation id="2493122313108999546">Suurust on muudetud</translation>
@@ -1012,7 +1009,6 @@ Vastasel korral blokeeritakse see teie privaatsusseadetes. See võimaldab teie k
 <translation id="2656194288057285221">Chrome'i nõuandest loobumise nupp, loobumiseks vajutage sisestusklahvi</translation>
 <translation id="2657637947725373811">{0,plural, =1{Kas kanda üle konfidentsiaalne fail?}other{Kas kanda üle konfidentsiaalsed failid?}}</translation>
 <translation id="2660779039299703961">Sündmus</translation>
-<translation id="2661315027005813059">Vahemälu tagasi-edasiliikumiseks lehel: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="2664887757054927933">{COUNT,plural, =0{Puudub}=1{1 parool (loendile <ph name="DOMAIN_LIST" />)}=2{2 parooli (loendile <ph name="DOMAIN_LIST" />)}other{# parooli (loendile <ph name="DOMAIN_LIST" />)}}</translation>
 <translation id="2666092431469916601">Üles</translation>
 <translation id="2666117266261740852">Sulgege muud vahelehed või rakendused</translation>
@@ -1187,7 +1183,6 @@ Vastasel korral blokeeritakse see teie privaatsusseadetes. See võimaldab teie k
 <translation id="2985848978986605722">Kasutage allikalinkidel navigeerimiseks vasak- või paremnooleklahvi.</translation>
 <translation id="2986485254770343131">Kaamera failide salvestamine</translation>
 <translation id="2987034854559945715">Sobivaid funktsioone ei leitud</translation>
-<translation id="2988018669686457659">Varurenderdaja</translation>
 <translation id="2989742184762224133">Kaks kirjaklambrit ülal</translation>
 <translation id="2991174974383378012">Veebisaitidega jagamine</translation>
 <translation id="299122504639061328">Vaikeotsingumootori ja -saidiotsingu haldamine</translation>
@@ -1332,7 +1327,6 @@ Hiljem maksmise valikute peitmiseks avage <ph name="BEGIN_LINK" />makseseaded<ph
 <translation id="3218181027817787318">Suhteline</translation>
 <translation id="3218388919950135939">Külastage <ph name="BEGIN_LINK" />seda ebaturvalist saiti<ph name="END_LINK" /> ainult siis, kui olete kindel, et mõistate ohte.</translation>
 <translation id="3219056262712778751">Video on teadmata vea tõttu kaotsi läinud.</translation>
-<translation id="3222066309010235055">Eelrenderdus: <ph name="PRERENDER_CONTENTS_NAME" /></translation>
 <translation id="3223287115535306850">Rakenduse käivitamise laadimisikoon</translation>
 <translation id="3223425961342298674">Asukoht ei ole lubatud</translation>
 <translation id="3225277284238802910">Nõutav on <ph name="FIELD_1" /> või <ph name="FIELD_2" />.</translation>
@@ -1607,7 +1601,6 @@ Hiljem maksmise valikute peitmiseks avage <ph name="BEGIN_LINK" />makseseaded<ph
 <translation id="3676592649209844519">Seadme ID:</translation>
 <translation id="3677008721441257057">Kas mõtlesite domeeni &lt;a href="#" id="dont-proceed-link"&gt;<ph name="DOMAIN" />&lt;/a&gt;?</translation>
 <translation id="3678029195006412963">Taotlust ei saanud allkirjastada</translation>
-<translation id="3678156199662914018">Laiend: <ph name="EXTENSION_NAME" /></translation>
 <translation id="3678529606614285348">Avage leht uues inkognito aknas (Ctrl + tõstuklahv + N)</translation>
 <translation id="3678914302246317895">Sisestage <ph name="OTP_LENGTH" />-kohaline kinnituskood</translation>
 <translation id="3681007416295224113">Sertifikaadi andmed</translation>
@@ -1644,7 +1637,6 @@ Hiljem maksmise valikute peitmiseks avage <ph name="BEGIN_LINK" />makseseaded<ph
 <translation id="372429172604983730">Selle vea võib põhjustada näiteks viirusetõrjetarkvara, tulemüür või veebi filtreerimise või puhverserveritarkvara.</translation>
 <translation id="3727101516080730231"><ph name="CREATE_GOOGLE_SLIDE_FOCUSED_FRIENDLY_MATCH_TEXT" />, rakenduses Esitlused kiirelt uue Google'i esitluse loomiseks vajutage tabulaatorit ja seejärel sisestusklahvi</translation>
 <translation id="3727309136762649052">Nimeruum</translation>
-<translation id="3727473233247516571">Vahemälu tagasi-edasiliikumiseks alamraamis: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="3727850735097852673">Google'i paroolihalduri kasutamiseks koos macOS Keychainiga taaskäivitage Chrome ja lubage Keychainile juurdepääs. Teie vahelehed avanevad pärast taaskäivitamist uuesti.</translation>
 <translation id="3728173127485570463">Chrome'i brauser ei nõua enam paroolide automaatseks täitmiseks teie sõrmejälge</translation>
 <translation id="3729811201279509483">Vahelehtede käsitsi lisamine</translation>
@@ -2476,7 +2468,6 @@ Hiljem maksmise valikute peitmiseks avage <ph name="BEGIN_LINK" />makseseaded<ph
 <translation id="5089810972385038852">Osariik/Maakond</translation>
 <translation id="5093232627742069661">Z-kujuliselt volditud</translation>
 <translation id="5093417502834168387">Kas sisselogimisega on probleeme? Proovige mõnda muud võimalust</translation>
-<translation id="5093569275467863761">Vahemälu tagasi-edasiliikumiseks inkognito alamraamis: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="5094747076828555589">Server ei suutnud tõestada, et see on domeen <ph name="DOMAIN" />, Chromium ei usalda selle turvasertifikaati. Selle põhjuseks võib olla vale seadistus või ründaja, kes on sekkunud teie ühendusse.</translation>
 <translation id="5096066272198024688">Teie teabe salvestamine…</translation>
 <translation id="5097099694988056070">Seadme statistika, näiteks protsessori/muutmälu kasutus</translation>
@@ -2755,7 +2746,6 @@ Hiljem maksmise valikute peitmiseks avage <ph name="BEGIN_LINK" />makseseaded<ph
 <translation id="5541546772353173584">E-posti aadressi lisamine</translation>
 <translation id="5543452229212526547">Teie tekst ning lehe sisu ja URL, millele kirjutate, saadetakse Google'ile. Ülevaatajad ei kasuta AI täiustamiseks teie sisu. Teie organisatsioon saab neid seadeid igal ajal muuta.</translation>
 <translation id="5543722831081909240">180 kraadi</translation>
-<translation id="554517701842997186">Renderdaja</translation>
 <translation id="5546252337258681768">Seadme lukustus avati</translation>
 <translation id="5548606607480005320">Ohutuskontroll</translation>
 <translation id="554868699913876106">Koosta 5 km jooksu jaoks 8-nädalane treeningkava</translation>
@@ -2776,7 +2766,6 @@ Hiljem maksmise valikute peitmiseks avage <ph name="BEGIN_LINK" />makseseaded<ph
 <translation id="5572434905385510939">22 × 28 tolli</translation>
 <translation id="5573090972398558474">Teie organisatsioon on selle lehe inkognito režiimis blokeerinud.</translation>
 <translation id="5573641252776268565">Passi muutmine</translation>
-<translation id="5575473780076478375">Inkognito laiendus: <ph name="EXTENSION_NAME" /></translation>
 <translation id="5580958916614886209">Kontrollige aegumiskuud ja proovige uuesti</translation>
 <translation id="5582453333200265572">Värskendage isikutunnistust</translation>
 <translation id="5583442610070676234">Rohkem toiminguid võrdlustabeli <ph name="COMPARE_SET_NAME" /> jaoks</translation>
@@ -3331,7 +3320,6 @@ Hiljem maksmise valikute peitmiseks avage <ph name="BEGIN_LINK" />makseseaded<ph
 <translation id="6506936645890046535">Võib küsida juurdepääsu küpsisefailidele</translation>
 <translation id="6506959208958864820">Ümbrik</translation>
 <translation id="6507117483253822672">Suurema kindlustundega kirjutamine kõikjal veebis</translation>
-<translation id="6508261954199872201">Rakendus: <ph name="APP_NAME" /></translation>
 <translation id="6508722015517270189">Taaskäivitage Chrome</translation>
 <translation id="6513005815064132016">Saab küsida luba teie kaamera asendi jälgimiseks</translation>
 <translation id="6516242269547757923">Makske Chrome'is oma pangarakendust kasutamata</translation>
@@ -3797,7 +3785,6 @@ Lisateave:
 <translation id="7319430975418800333">A3</translation>
 <translation id="7320336641823683070">Ühendamise abi</translation>
 <translation id="7328315434053660512">Ava isoleeritud aken</translation>
-<translation id="7332053360324989309">Spetsiaalne töötaja: <ph name="SCRIPT_URL" /></translation>
 <translation id="733354035281974745">Seadme kohaliku konto alistamine</translation>
 <translation id="7334320624316649418">&amp;Korrasta uuesti</translation>
 <translation id="7335157162773372339">Saab küsida luba teie kaamera kasutamiseks</translation>
@@ -3871,7 +3858,6 @@ Lisateave:
 <translation id="742435751935045381">teie tööprofiilile installitud rakendused ja laiendused;</translation>
 <translation id="7425037327577270384">Aita mul kirjutada</translation>
 <translation id="7426745633088095666">Jagatud vahelehed</translation>
-<translation id="7427348830195639090">Taustleht: <ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7429429656042611765">Executive</translation>
 <translation id="7430649113830485349">Vaadake olulised toimingud üle</translation>
 <translation id="7432774160230062882">Kinnitage oma isik, et Chromium saaks teie makseteabe sisestada.</translation>
@@ -3996,7 +3982,6 @@ Lisateave:
 <translation id="7627785503571172573">Foto (kile)</translation>
 <translation id="762844065391966283">Ükshaaval</translation>
 <translation id="7629058630148860366">Töökoha aadress</translation>
-<translation id="7629827748548208700">Vaheleht: <ph name="TAB_NAME" /></translation>
 <translation id="7631072086707140121">URL peab olema HTTPS.</translation>
 <translation id="7633909222644580952">Toimivusandmed ja krahhiaruanded</translation>
 <translation id="7634963626477752453">Salvestati teie kausta <ph name="FOLDER_NAME" /></translation>
@@ -4164,7 +4149,6 @@ Lisateave:
 <translation id="7892865709991296481">makseseaded</translation>
 <translation id="7894280532028510793">Kui õigekirjavigu pole, <ph name="BEGIN_LINK" />käitage võrgudiagnostika<ph name="END_LINK" />.</translation>
 <translation id="7901831439558593470">7 × 9-tolline ümbrik</translation>
-<translation id="7903925330883316394">Utiliit: <ph name="UTILITY_TYPE" /></translation>
 <translation id="7905064834449738336">Kui kasutate parooli, hoiatab Chromium teid, kui see on veebis avalikustatud. Selle käigus on teie paroolid ja kasutajanimed krüpteeritud, et mitte keegi (sh Google) ei saaks neid lugeda.</translation>
 <translation id="7906177144646315659">{NUM_HOURS,plural, =1{Loodud 1 tund tagasi}other{Loodud {NUM_HOURS} tundi tagasi}}</translation>
 <translation id="7908648876066812348">Virtuaalkaardi sisselülitamine</translation>
@@ -4245,7 +4229,6 @@ Lisateave:
 <translation id="8028993641010258682">Suurus</translation>
 <translation id="8029829038322015001">Punane 1</translation>
 <translation id="8032546467100845887">Läbipaistev</translation>
-<translation id="8035059678007243127">Vahemälu tagasi-edasiliikumiseks inkognito lehel: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="8035152190676905274">Sulepea</translation>
 <translation id="803703704549420287">Eemalda filtrid</translation>
 <translation id="8037117624646282037">Näitab, kes on seadet hiljuti kasutanud</translation>
@@ -4411,7 +4394,6 @@ Lisateave:
 <translation id="8312841338723044391">OTSE</translation>
 <translation id="8314036873065514376">Kaupmehe nimi</translation>
 <translation id="8316555157357957253">Kasutatakse praegu</translation>
-<translation id="8318680582681577962">Inkognito PDF-i alamraam: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8319414634934645341">Laiendatud võtmekasutus</translation>
 <translation id="831997045666694187">Õhtu</translation>
 <translation id="8321448084834652864">Saate oma otsingumootorit Chromiumi seadetes alati muuta.</translation>
@@ -4577,7 +4559,6 @@ Lisateave:
 <translation id="8601206103050338563">TLS WWW kliendi autentimine</translation>
 <translation id="8604103095921958091">Järelmaksu teenusetingimuste kuva on avatud täiskõrgusel.</translation>
 <translation id="8605014984308506350">Näete seda hoiatust, kuna see sait ei toeta HTTPS-i ja olete isoleeritud režiimis. <ph name="LEARN_MORE" /></translation>
-<translation id="8615618338313291042">Inkognito rakendus: <ph name="APP_NAME" /></translation>
 <translation id="8617269623452051934">teie seadmekasutus</translation>
 <translation id="8619130384334725124">Praegune vaikeseade</translation>
 <translation id="8620276786115098679">Ümbrik Kaku 7</translation>
@@ -4718,7 +4699,6 @@ Lisateave:
 <translation id="885730110891505394">Jagamine Google'iga</translation>
 <translation id="8858065207712248076">Chromium soovitab teil organisatsiooni <ph name="BEGIN_BOLD" /><ph name="ORG_NAME" /><ph name="END_BOLD" /> parooli lähtestada, kui kasutasite seda ka muudel saitidel.</translation>
 <translation id="885906927438988819">Kui õigekirjavigu pole, <ph name="BEGIN_LINK" />käitage Windowsi võrgudiagnostika<ph name="END_LINK" />.</translation>
-<translation id="8859174528519900719">Alamraam: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8861482055962701239">Seda teavet ei saanud teie Google Walletisse salvestada. See salvestati selles seadmes hoopis Chrome'i. Chrome pakub järgmisel korral, kui seda kasutate, selle Walletisse salvestamist.</translation>
 <translation id="8863218129525348270">Järgmine kord kiiremini maksmiseks salvestage oma kaart seadmesse</translation>
 <translation id="8866481888320382733">Reegli seadete sõelumisel ilmnes viga</translation>
@@ -4752,7 +4732,6 @@ Lisateave:
 <translation id="8910898109640902752">8 × 10 tolli</translation>
 <translation id="8912362522468806198">Google'i konto</translation>
 <translation id="8914504000324227558">Käivita Chrome uuesti</translation>
-<translation id="8916476537757519021">Inkognito alamraam: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8918062451146297192">CVC virtuaalkaardi jaoks</translation>
 <translation id="8919895429178014996">Kõigi üksuste peitmine</translation>
 <translation id="8919989290032064330">Oma isiku kinnitamine, et makseviise automaatselt täita</translation>

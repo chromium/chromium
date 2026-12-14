@@ -892,6 +892,7 @@
 <translation id="1947136734041527201">가지고 있는 ID 서비스 계정으로 웹사이트에 로그인할 수 있습니다.</translation>
 <translation id="1949054568937504107">거주 지역에서 인기 있는 검색엔진</translation>
 <translation id="1949332606889020901">비정상 종료 ID</translation>
+<translation id="1949393936404125385"><ph name="MEMORY" />(<ph name="MEMORY_LIVE" /> 사용 중)</translation>
 <translation id="1949980990364952348">앱 이름</translation>
 <translation id="1951823516285577843">대안 찾기</translation>
 <translation id="1953626242273481999">원격 디버깅을 허용하시겠습니까?</translation>
@@ -2120,6 +2121,7 @@
 <translation id="3275464924531706548"><ph name="HEADER" /> 접기</translation>
 <translation id="3275778913554317645">창으로 열기</translation>
 <translation id="3277325180914877290">텍스트 확대</translation>
+<translation id="3278775704893809168">세로 탭으로 전환하여 페이지 제목을 계속 표시하고 탭 그룹을 간편하게 관리하세요.</translation>
 <translation id="3280237271814976245">다른 이름으로 저장(&amp;A)...</translation>
 <translation id="3280243678470289153">Chrome 사용 계속하기</translation>
 <translation id="3282210178675490297"><ph name="APP_NAME" /> 앱과 탭을 공유하는 중</translation>
@@ -2865,6 +2867,7 @@
 <translation id="4029556917477724407"><ph name="PAGE_TITLE" /> 페이지에서 돌아오기</translation>
 <translation id="4031179711345676612">마이크 허용됨</translation>
 <translation id="4031527940632463547">센서 차단됨</translation>
+<translation id="4032175885665689035">탭이 너무 많나요?</translation>
 <translation id="4033471457476425443">새 폴더 추가</translation>
 <translation id="4033963223187371752">안전한 사이트에서 안전하지 않은 이미지 또는 웹 프레임 등의 콘텐츠를 삽입할 수 있음</translation>
 <translation id="4034824040120875894">프린터</translation>
@@ -6469,6 +6472,7 @@
 <translation id="8018298733481692628">프로필을 삭제하시겠습니까?</translation>
 <translation id="8018313076035239964">웹사이트에서 사용할 수 있는 정보와 나에게 표시할 수 있는 콘텐츠를 컨트롤합니다.</translation>
 <translation id="801927266093816478">사이트에서 쿠키 및 내 데이터를 사용하는 방식 관리</translation>
+<translation id="8019287756929464919">이러한 기능 중 일부는 Google로 데이터를 전송합니다. 자세한 내용은 관련 설정을 검토하세요.</translation>
 <translation id="802154636333426148">다운로드 실패</translation>
 <translation id="8023133589013344428">ChromeOS Flex 설정에서 언어 관리</translation>
 <translation id="8023801379949507775">지금 확장 프로그램 업데이트</translation>
@@ -6610,6 +6614,7 @@
 <translation id="8163152278172770963">사이트에서 PIP 모드를 자동으로 입력하도록 허용하지 않음</translation>
 <translation id="8163708146810922598">가장 오래된 날짜</translation>
 <translation id="8164842729077473463">이 사이트에서 보호된 콘텐츠를 재생하기 위해 식별자를 사용하지 못하도록 계속 차단</translation>
+<translation id="8165789580595874008">지금 사용해 보기</translation>
 <translation id="8168423969194642240">이제 업무용으로 구축된 Gemini로 탐색할 수 있습니다. 조직의 파일 및 서비스를 바탕으로 정보를 찾거나 답변을 제공할 수 있습니다.</translation>
 <translation id="8168435359814927499">콘텐츠</translation>
 <translation id="8169165065843881617">{NUM_TABS,plural, =1{읽기 목록에 탭 추가}other{읽기 목록에 탭 추가}}</translation>
@@ -6701,6 +6706,7 @@
 <translation id="8260177673299865994">다운로드 보호 개선</translation>
 <translation id="8261378640211443080">이 확장 프로그램은 <ph name="IDS_EXTENSION_WEB_STORE_TITLE" />에 표시되지 않으며 사용자 모르게 추가되었을 수 있습니다.</translation>
 <translation id="8261506727792406068">삭제</translation>
+<translation id="8262511836401011407">페이지 제목을 더 길게 표시</translation>
 <translation id="8263149565724023141">관련 애플리케이션</translation>
 <translation id="8263228331881858381">패스키 저장됨</translation>
 <translation id="8264024885325823677">관리자가 관리하는 설정입니다.</translation>
@@ -6824,6 +6830,7 @@
 <translation id="8398877366907290961">무시하고 계속하기</translation>
 <translation id="8399282673057829204">비밀번호 보기</translation>
 <translation id="8399889560226245071">{SELECTED_ITEMS,plural, =0{북마크}=1{북마크({SELECTED_ITEMS})}other{북마크({SELECTED_ITEMS})}}</translation>
+<translation id="8401381774125364040">탭을 옆으로 이동해 보세요</translation>
 <translation id="8403807918453631441">비밀번호를 저장하면 <ph name="BRAND" />에서 확인할 수 있습니다.</translation>
 <translation id="8405118833120731611">{0,plural, =1{이 프로필 닫기}other{이 프로필 닫기(창 #개)}}</translation>
 <translation id="8407199357649073301">로그 수준:</translation>

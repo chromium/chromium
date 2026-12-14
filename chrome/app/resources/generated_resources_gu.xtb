@@ -2959,6 +2959,7 @@
 <translation id="4172051516777682613">હંમેશા બતાવો</translation>
 <translation id="4172944993779635350">"<ph name="URL" />" માટેનો તમારો પાસવર્ડ માત્ર આ ડિવાઇસ પર સાચવવામાં આવ્યો છે. તમારા અન્ય ડિવાઇસમાં તેનો ઉપયોગ કરવા માટે, તેને તમારા એકાઉન્ટમાં સાચવો.</translation>
 <translation id="4173129130568053653">Gemini તમને અપૉઇન્ટમેન્ટ બુક કરવામાં, શૉપિંગ કાર્ટ બનાવવામાં અથવા તમે તેને આપો તેવા અન્ય કાર્યો કરવામાં મદદ કરી શકે છે.</translation>
+<translation id="4174920474171386888">Gemini in Chromeનો ફરીથી ઉપયોગ કરવા માગો છો? વિન્ડોની સૌથી ઉપર આવેલું Gemini બટન હંમેશાં માત્ર એક ક્લિક દૂર હોય છે.</translation>
 <translation id="4175137578744761569">આછો જાંબલી અને સફેદ</translation>
 <translation id="4176463684765177261">અક્ષમ કરેલું</translation>
 <translation id="4176864026061939326">આ ડિવાઇસ મેનેજ કરવામાં આવે છે. તમારા ડિવાઇસના ઍડમિનિસ્ટ્રેટરને <ph name="USER_EMAIL_ADDRESS" /> એકાઉન્ટ માટે કોઈ નવી પ્રોફાઇલની જરૂર છે</translation>
@@ -3939,6 +3940,7 @@
 <translation id="5235050375939235066">ઍપ્લિકેશનને અનઇન્સ્ટૉલ કરીએ?</translation>
 <translation id="5235750401727657667">નવું ટૅબ ખોલતી વખતે તમને દેખાય છે તે પેજને બદલો</translation>
 <translation id="5235961530490811036">તમે ટાઇપ કરો ત્યારે જોડણી, વ્યાકરણ અને વિરામચિહ્નો માટે સુધારા સૂચવે છે</translation>
+<translation id="5237529163603674330">આગલી વખતે જ્યારે તમે કોઈ પેજ વિશે પૂછવા માગો, ત્યારે અહીં ક્લિક કરો</translation>
 <translation id="5238301240406177137">એકાઉન્ટમાં સાચવો</translation>
 <translation id="523862956770478816">સાઇટની પરવાનગીઓ</translation>
 <translation id="5240247138804326767">વિભાજિત વ્યૂની ગોઠવણ કરો</translation>
@@ -3964,6 +3966,7 @@
 <translation id="526622169288322445"><ph name="ADDRESS_SUMMARY" /> માટે વધુ ક્રિયાઓ</translation>
 <translation id="5267544731219369573">કૌશલ્યોનો ઉપયોગ કરવા માટે, Gemini in Chrome ચાલુ કરેલું હોય તેવા Google એકાઉન્ટ વડે Chromeમાં સાઇન ઇન કરો</translation>
 <translation id="5267572070504076962">જોખમી સાઇટ સામે સંરક્ષણ મેળવવા માટે Safe Browsingની સુવિધા ચાલુ કરો</translation>
+<translation id="5269594127152097328">તાજેતરમાં કંઈ બંધ કર્યું નથી</translation>
 <translation id="5269659747698455324">તમારી પાસકીને અનલૉક કરો</translation>
 <translation id="5269977353971873915">પ્રિન્ટ કાઢવામાં નિષ્ફળ</translation>
 <translation id="5271124474068841290">તમે ટૅબ સ્વિચ કરો તેમ છતાં વર્તમાન ટૅબને Gemini સાથે શેર કરે છે. જનરેટિવ AI મૉડલને બહેતર બનાવવા માટે તમારા ડેટાનો ઉપયોગ કરવામાં આવતો નથી.</translation>
@@ -4355,6 +4358,7 @@
 <translation id="5723508132121499792">કોઈપણ બૅકગ્રાઉન્ડ ઍપ ચાલી રહી નથી</translation>
 <translation id="5724723163580775373">મોટું ફોકસ</translation>
 <translation id="5725112283692663422">AI વડે થીમ બનાવવા માટે પ્રતિસાદ મોકલો</translation>
+<translation id="5726517098373055214">આગલી વખતે જ્યારે તમે કોઈ પેજ વિશે પૂછવા માગો, ત્યારે અહીં ક્લિક કરો અથવા <ph name="HOTKEY" /> દબાવો</translation>
 <translation id="5727728807527375859">એક્સટેન્શન્સ, ઍપ્લિકેશન અને થીમ્સ તમારા કમ્પ્યુટરને નુકસાન પહોંચાડી શકે છે. શું તમે ખરેખર આગળ વધવા માંગો છો?</translation>
 <translation id="5728072125198221967">લિંક કરેલી Google સેવાઓ</translation>
 <translation id="5729712731028706266">&amp;જુઓ</translation>
@@ -4844,6 +4848,7 @@
 <translation id="6273677812470008672">ગુણવત્તા</translation>
 <translation id="6276246115230302286">તમારા બધા ડિવાઇસ પરથી બુકમાર્કનો ઉપયોગ કરીને તમારી મનપસંદ સાઇટ પર ઝડપથી જવા માટે, <ph name="EMAIL" /> તરીકે સાઇન ઇન કરો</translation>
 <translation id="6277105963844135994">નેટવર્ક ટાઇમઆઉટ</translation>
+<translation id="6278129681073705328">આગલી વખતે જ્યારે તમે કોઈ પેજ વિશે પૂછવા માગો, ત્યારે વિન્ડોની સૌથી ઉપર Gemini બટન પસંદ કરો</translation>
 <translation id="6278428485366576908">થીમ</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">તમારું &amp;Google એકાઉન્ટ મેનેજ કરો</translation>
@@ -5656,6 +5661,7 @@
 <translation id="7137771508221868414">આમ કરવાથી સાઇટ અને ઇન્સ્ટૉલ કરવામાં આવેલી ઍપ દ્વારા સ્ટોર કરવામાં આવેલો <ph name="TOTAL_USAGE" /> ડેટા ડિલીટ કરવામાં આવશે</translation>
 <translation id="7138678301420049075">અન્ય</translation>
 <translation id="7141844554192012199">તપાસ</translation>
+<translation id="7142647359534494366">Gemini in Chromeનો ફરીથી ઉપયોગ કરવા માગો છો? તે હંમેશાં માત્ર એક ક્લિક દૂર હોય છે.</translation>
 <translation id="714301620504747562">બ્રાઉઝ કરવું અને શોધવું પહેલેથી લોડ કરવાની સ્ટૅન્ડર્ડ પ્રક્રિયા કરતાં વધુ ઝડપી બને છે</translation>
 <translation id="7144856456372460176"><ph name="APP" /> &amp;ઇન્સ્ટૉલ કરો...</translation>
 <translation id="7144878232160441200">ફરી પ્રયત્ન કરો</translation>
@@ -6476,6 +6482,7 @@
 <translation id="803771048473350947">ફાઇલ</translation>
 <translation id="8037801708772278989">હમણાં જ ચેક કર્યું</translation>
 <translation id="8038111231936746805">(ડિફૉલ્ટ)</translation>
+<translation id="8040059848165158050">તમે બંધ કરો છો તે ટૅબ અને વિન્ડો એક કલાક માટે અહીં દેખાય છે.</translation>
 <translation id="804060420274176929">iOS પર મને યાદ કરાવો</translation>
 <translation id="8041089156583427627">પ્રતિસાદ મોકલો</translation>
 <translation id="8041093619605951337">ખુશ</translation>
@@ -7406,6 +7413,7 @@
 <translation id="9042893549633094279">પ્રાઇવસી અને સુરક્ષા</translation>
 <translation id="9043264199499366189">ChromeOS Flex ની સિસ્ટમ ઇવેન્ટ સબ્સ્ક્રાઇબ કરો</translation>
 <translation id="9046240419485318563">મેમરી બ્રાઉઝ કરો</translation>
+<translation id="9047064072195978514">આગલી વખતે જ્યારે તમે કોઈ પેજ વિશે પૂછવા માગો, ત્યારે વિન્ડોની સૌથી ઉપર Gemini બટન પસંદ કરો અથવા <ph name="HOTKEY" /> દબાવો</translation>
 <translation id="9050666287014529139">પાસફ્રેઝ</translation>
 <translation id="905137631551495997">એક્સ્ટેન્શન</translation>
 <translation id="905145695813415387">"<ph name="LOCAL_FOLDER" />" માત્ર આ ડિવાઇસ પર સાચવવામાં આવ્યું છે. જો તમે આ ફોલ્ડરને "<ph name="LOCAL_FOLDER" />"માં ખસેડશો, તો હવેથી આ તમને તમારા અન્ય ડિવાઇસ પર મળશે નહીં.</translation>

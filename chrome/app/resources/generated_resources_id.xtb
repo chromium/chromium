@@ -891,6 +891,7 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="1947136734041527201">Memungkinkan Anda login ke situs menggunakan akun yang Anda miliki dengan layanan identitas</translation>
 <translation id="1949054568937504107">Populer di wilayah Anda</translation>
 <translation id="1949332606889020901">ID Error</translation>
+<translation id="1949393936404125385"><ph name="MEMORY" /> (<ph name="MEMORY_LIVE" /> aktif)</translation>
 <translation id="1949980990364952348">Nama aplikasi</translation>
 <translation id="1951823516285577843">Cari alternatif</translation>
 <translation id="1953626242273481999">Izinkan proses debug jarak jauh?</translation>
@@ -2119,6 +2120,7 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="3275464924531706548">Ciutkan <ph name="HEADER" /></translation>
 <translation id="3275778913554317645">Buka sebagai jendela</translation>
 <translation id="3277325180914877290">Perbesar teks</translation>
+<translation id="3278775704893809168">Buat judul halaman tetap terlihat dan kelola grup tab dengan mudah menggunakan tab vertikal</translation>
 <translation id="3280237271814976245">Simp&amp;an sebagai...</translation>
 <translation id="3280243678470289153">Tetap di Chrome</translation>
 <translation id="3282210178675490297">Membagikan tab ke <ph name="APP_NAME" /></translation>
@@ -2864,6 +2866,7 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="4029556917477724407">Kembali dari halaman <ph name="PAGE_TITLE" /></translation>
 <translation id="4031179711345676612">Mikrofon diizinkan</translation>
 <translation id="4031527940632463547">Sensor diblokir</translation>
+<translation id="4032175885665689035">Tab terlalu penuh?</translation>
 <translation id="4033471457476425443">Tambahkan folder baru</translation>
 <translation id="4033963223187371752">Situs aman mungkin menyematkan konten seperti gambar atau bingkai web yang tidak aman</translation>
 <translation id="4034824040120875894">Printer</translation>
@@ -6464,6 +6467,7 @@ Simpan file kunci Anda di tempat yang aman. Anda akan membutuhkannya untuk membu
 <translation id="8018298733481692628">Hapus profil ini?</translation>
 <translation id="8018313076035239964">Kontrol informasi yang dapat digunakan situs dan konten yang dapat ditampilkan kepada Anda</translation>
 <translation id="801927266093816478">Kelola cara situs menggunakan cookie dan data Anda</translation>
+<translation id="8019287756929464919">Beberapa fitur ini mengirimkan data ke Google. Tinjau setelan yang relevan untuk mengetahui detailnya</translation>
 <translation id="802154636333426148">Download gagal</translation>
 <translation id="8023133589013344428">Kelola bahasa di setelan ChromeOS Flex</translation>
 <translation id="8023801379949507775">Perbarui ekstensi sekarang</translation>
@@ -6604,6 +6608,7 @@ Simpan file kunci Anda di tempat yang aman. Anda akan membutuhkannya untuk membu
 <translation id="8163152278172770963">Jangan izinkan situs masuk ke mode picture-in-picture secara otomatis</translation>
 <translation id="8163708146810922598">terlama</translation>
 <translation id="8164842729077473463">Terus blokir situs ini agar tidak menggunakan ID untuk memutar konten yang dilindungi</translation>
+<translation id="8165789580595874008">Coba Sekarang</translation>
 <translation id="8168423969194642240">Anda kini dapat menjelajah dengan Gemini yang dibuat untuk kantor. Gemini dapat menemukan info atau memberikan jawaban yang didasarkan pada file dan layanan organisasi Anda.</translation>
 <translation id="8168435359814927499">Konten</translation>
 <translation id="8169165065843881617">{NUM_TABS,plural, =1{Tambahkan Tab ke Daftar Bacaan}other{Tambahkan Tab ke Daftar Bacaan}}</translation>
@@ -6695,6 +6700,7 @@ Simpan file kunci Anda di tempat yang aman. Anda akan membutuhkannya untuk membu
 <translation id="8260177673299865994">Tingkatkan perlindungan download</translation>
 <translation id="8261378640211443080">Ekstensi ini tidak tercantum dalam <ph name="IDS_EXTENSION_WEB_STORE_TITLE" /> dan mungkin telah ditambahkan tanpa sepengetahuan Anda.</translation>
 <translation id="8261506727792406068">Hapus</translation>
+<translation id="8262511836401011407">Lihat lebih banyak judul halaman Anda</translation>
 <translation id="8263149565724023141">Aplikasi terkait</translation>
 <translation id="8263228331881858381">Kunci sandi disimpan</translation>
 <translation id="8264024885325823677">Setelan ini dikelola oleh administrator Anda.</translation>
@@ -6818,6 +6824,7 @@ Simpan file kunci Anda di tempat yang aman. Anda akan membutuhkannya untuk membu
 <translation id="8398877366907290961">Tetap lanjutkan</translation>
 <translation id="8399282673057829204">Lihat sandi</translation>
 <translation id="8399889560226245071">{SELECTED_ITEMS,plural, =0{Bookmark}=1{Bookmark ({SELECTED_ITEMS})}other{Bookmark ({SELECTED_ITEMS})}}</translation>
+<translation id="8401381774125364040">Coba pindahkan tab ke samping</translation>
 <translation id="8403807918453631441"><ph name="BRAND" /> dapat memeriksa sandi saat Anda menyimpannya</translation>
 <translation id="8405118833120731611">{0,plural, =1{Tutup profil ini}other{Tutup profil ini (# jendela)}}</translation>
 <translation id="8407199357649073301">Tingkat Log:</translation>

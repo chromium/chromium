@@ -248,6 +248,7 @@
 <translation id="1689333818294560261">ਉਪਨਾਮ</translation>
 <translation id="169048873465870056">ਕੀ ਟੈਬ ਹਟਾ ਕੇ ਗਰੁੱਪ ਨੂੰ ਮਿਟਾਉਣਾ ਹੈ?</translation>
 <translation id="1692115862433274081">ਕੋਈ ਹੋਰ ਖਾਤਾ ਵਰਤੋ</translation>
+<translation id="1692775886887472370">ਆਟੋ ਬ੍ਰਾਊਜ਼ ਪਲਾਨ ਦੀ ਸਮੀਖਿਆ ਕਰੋ</translation>
 <translation id="1698090540708020240">ਪਾਸਵਰਡਾਂ ਨੂੰ ਆਯਾਤ ਕਰੋ…</translation>
 <translation id="1700629756560807968"><ph name="NUMBER_OF_SELECTED_BOOKMARKS" /> ਚੁਣੇ ਗਏ</translation>
 <translation id="1702583479431863204">ਸਾਈਟ ਨੂੰ ਅਣਪਿੰਨ ਕੀਤਾ ਗਿਆ</translation>
@@ -398,6 +399,7 @@
 <translation id="2155663190508912427">1 ਮਹੀਨੇ ਅੰਦਰ ਮਿਟਾਓ</translation>
 <translation id="2161446265348023004">ਖੁੱਲ੍ਹੀ ਵਿੰਡੋ 'ਤੇ ਜਾਓ</translation>
 <translation id="2164946989711475905">ਸਾਈਨ-ਇਨ ਕਰੋ…</translation>
+<translation id="2169879829959363619">Gemini ਚੁਣਦਾ ਹੈ ਕਿ ਕਾਰਜ ਨੂੰ ਪੂਰਾ ਕਰਨ ਲਈ ਕਿਹੜੀਆਂ ਸਾਈਟਾਂ ਦੀ ਵਰਤੋਂ ਕਰਨੀ ਹੈ ਅਤੇ ਇਹ ਤੁਹਾਡੀ ਨਿੱਜੀ ਜਾਣਕਾਰੀ ਨੂੰ ਸਾਂਝਾ ਕਰ ਸਕਦਾ ਹੈ। ਕਾਰਜਾਂ ਦੌਰਾਨ Gemini ਦੀਆਂ ਕਾਰਵਾਈਆਂ ਲਈ ਤੁਸੀਂ ਜ਼ਿੰਮੇਵਾਰ ਹੁੰਦੇ ਹੋ।</translation>
 <translation id="2175927920773552910">QR ਕੋਡ</translation>
 <translation id="2180338296831857171">ਪਤੇ ਮਿਟਾਓ</translation>
 <translation id="218350106843433823">ਪਾਸਵਰਡ ਅਤੇ ਪਾਸਕੀਆਂ ਨੂੰ ਆਟੋਫਿਲ ਕਰਨ ਦੀ ਸੁਵਿਧਾ</translation>
@@ -737,6 +739,7 @@
 <translation id="3254806613790954367">ਤੁਹਾਡੇ ਸਾਰੇ ਡੀਵਾਈਸਾਂ 'ਤੇ ਤੁਹਾਡੀ ਆਖਰੀ ਖੁੱਲ੍ਹੀ ਟੈਬ</translation>
 <translation id="325717987950204592">"ਪਰਦੇਦਾਰੀ ਅਤੇ ਸੁਰੱਖਿਆ" 'ਤੇ ਟੈਪ ਕਰੋ</translation>
 <translation id="3259451381796379533">ਇਹ ਖਾਤਾ Gemini ਨਾਲ ਕੰਮ ਨਹੀਂ ਕਰੇਗਾ। ਕਿਸੇ ਵੱਖਰੇ Google ਖਾਤੇ ਨਾਲ ਸਾਈਨ-ਇਨ ਕਰੋ।</translation>
+<translation id="3265340268770723962">ਪਲਾਨ ਨੂੰ ਮਨਜ਼ੂਰੀ ਦਿਓ</translation>
 <translation id="3265736395246760288">ਆਪਣੇ ਕਿਸੇ ਵੀ ਸਿੰਕ ਕੀਤੇ ਡੀਵਾਈਸ ਤੋਂ ਤੇਜ਼ੀ ਨਾਲ ਸਾਈਨ-ਇਨ ਕਰੋ।</translation>
 <translation id="3268166994745151153">ਇਸਦਾ ਮਤਲਬ ਹੈ ਕਿ ਤੁਸੀਂ ਆਪਣੀ ਮੌਜੂਦਾ ਪ੍ਰਗਤੀ ਗੁਆ ਬੈਠੋਗੇ</translation>
 <translation id="3272527697863656322">ਰੱਦ ਕਰੋ</translation>
@@ -1497,6 +1500,7 @@ Handoff ਨੂੰ ਵੀ ਸੈਟਿੰਗਾਂ ਦੇ 'ਆਮ' ਸੈਕਸ਼�
 <translation id="5669528293118408608">www</translation>
 <translation id="5676124785522323481">ਕਨੈਕਟ ਕੀਤੀਆਂ ਐਪਾਂ ਦਾ ਪ੍ਰਬੰਧਨ ਕਰੋ</translation>
 <translation id="567881659373499783">ਵਰਜਨ <ph name="PRODUCT_VERSION" /></translation>
+<translation id="5681317534997853121">Gemini ਦੀ ਵਰਤੋਂ ਧਿਆਨ ਨਾਲ ਅਤੇ <ph name="BEGIN_LINK" />ਸੁਰੱਖਿਅਤ ਢੰਗ ਨਾਲ<ph name="END_LINK" /> ਕਰੋ। ਤੁਸੀਂ ਕਿਸੇ ਕਾਰਜ ਦੌਰਾਨ Gemini ਦੀਆਂ ਕਾਰਵਾਈਆਂ ਲਈ ਜ਼ਿੰਮੇਵਾਰ ਹੁੰਦੇ ਹੋ, ਜਿਸ ਵਿੱਚ ਗਲਤੀਆਂ ਅਤੇ ਖਰੀਦਦਾਰੀਆਂ ਵਰਗੇ <ph name="BEGIN_LINK" />ਅਣਕਿਆਸੇ ਨਤੀਜੇ<ph name="END_LINK" /> ਸ਼ਾਮਲ ਹਨ।</translation>
 <translation id="5683499062697987550">ਆਪਣੇ Google ਖਾਤੇ ਵਿੱਚ ਪਾਸਵਰਡਾਂ ਨੂੰ ਵਰਤਣ ਅਤੇ ਰੱਖਿਅਤ ਕਰਨ ਲਈ, ਆਪਣੀ ਪਛਾਣ ਦੀ ਪੁਸ਼ਟੀ ਕਰੋ।</translation>
 <translation id="5684761169742812828">ਇਸ ਪਾਸਵਰਡ ਦਾ ਇੰਟਰਨੈੱਟ 'ਤੇ ਕਿਸੇ ਡਾਟਾ ਉਲੰਘਣਾ ਵਿੱਚ ਖੁਲਾਸਾ ਹੋਇਆ ਸੀ। ਜੇ ਤੁਹਾਡੇ ਕੋਲ ਇਸ ਸਮੇਂ ਇਸਨੂੰ ਬਦਲਣ ਦਾ ਸਮਾਂ ਨਹੀਂ ਹੈ, ਤਾਂ Google ਬਾਅਦ ਵਿੱਚ ਤੁਹਾਨੂੰ ਇਸ ਬਾਰੇ ਯਾਦ ਕਰਾਉਣ ਲਈ ਇਸ ਚਿਤਾਨਵੀ ਨੂੰ ਰੱਖਣ ਦੀ ਸਿਫ਼ਾਰਸ਼ ਕਰਦਾ ਹੈ।</translation>
 <translation id="5691020463738411542">ਸਾਰੇ ਡੀਵਾਈਸਾਂ 'ਤੇ ਸੁਰੱਖਿਅਤ ਬ੍ਰਾਊਜ਼ਿੰਗ ਤਰਜੀਹਾਂ ਨੂੰ ਸਿੰਕ ਕਰੋ</translation>
@@ -2570,6 +2574,7 @@ Handoff ਨੂੰ ਵੀ ਸੈਟਿੰਗਾਂ ਦੇ 'ਆਮ' ਸੈਕਸ਼�
 <translation id="8900845556227858314">ਬ੍ਰਾਊਜ਼ਰ ਐਪ</translation>
 <translation id="8903042868629070803">ਜੇ ਤੁਹਾਡੀ ਉਮਰ 18 ਸਾਲ ਜਾਂ ਇਸ ਤੋਂ ਵੱਧ ਹੈ, ਤਾਂ Google ਤੁਹਾਡੇ ਇਤਿਹਾਸ ਦੀ ਵਰਤੋਂ <ph name="BEGIN_LINK" />ਜਨਰੇਟਿਵ AI ਮਾਡਲਾਂ ਨੂੰ ਸਿਖਲਾਈ ਦੇਣ<ph name="END_LINK" /> ਲਈ ਵੀ ਕਰਦਾ ਹੈ। ਤੁਸੀਂ ਭਵਿੱਖੀ ਚੈਟਾਂ ਲਈ ਕਿਸੇ ਵੀ ਵੇਲੇ <ph name="BEGIN_LINK" />ਇਸਨੂੰ ਬੰਦ<ph name="END_LINK" /> ਕਰ ਸਕਦੇ ਹੋ।</translation>
 <translation id="890565330728586731">ਪਿੱਛੇ</translation>
+<translation id="8907218563710492903">ਹਮੇਸ਼ਾਂ</translation>
 <translation id="8907722425137681851">ਪੰਨੇ ਵਿੱਚ ਲੱਭੋ…</translation>
 <translation id="8909135823018751308">ਸ਼ੇਅਰ ਕਰੋ…</translation>
 <translation id="8909459547399237818">Password Manager ਚੁਣੋ, ਫਿਰ 'ਵਿਜੇਟ ਸ਼ਾਮਲ ਕਰੋ' 'ਤੇ ਟੈਪ ਕਰੋ</translation>

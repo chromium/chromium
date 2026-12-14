@@ -121,7 +121,6 @@ Jinak to vaše nastavení ochrany soukromí bude blokovat. Povolením umožníte
 <translation id="1198412233443148072">Uživatel <ph name="MEMBER_FIRST_NAME" /> odstranil kartu „<ph name="WEBSITE_TITLE" />“</translation>
 <translation id="1201402288615127009">Další</translation>
 <translation id="1201895884277373915">Více z tohoto webu</translation>
-<translation id="1203942045716040624">Spolupracovník: <ph name="SCRIPT_URL" /></translation>
 <translation id="1204184165594298176">{0,plural, =1{Kopírování souboru je blokováno}few{Kopírování <ph name="FILE_COUNT" /> souborů je blokováno}many{Kopírování <ph name="FILE_COUNT" /> souboru je blokováno}other{Kopírování <ph name="FILE_COUNT" /> souborů je blokováno}}</translation>
 <translation id="1205344127823614428">Můžete automaticky vyplňovat karty uložené v Peněžence Google.</translation>
 <translation id="1206967143813997005">Chybný počáteční podpis</translation>
@@ -408,7 +407,6 @@ Jinak to vaše nastavení ochrany soukromí bude blokovat. Povolením umožníte
 <translation id="1664389769577564606">Flexotiskový fotopolymer</translation>
 <translation id="1667730174533834274">ověřit před změnou nastavení vaši totožnost</translation>
 <translation id="1668071460721346172">Poslat e‑mail</translation>
-<translation id="1670070366970670971">Podrámec PDF: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="1670861525135254448">Uložení vozidla</translation>
 <translation id="1674504678466460478">Z: <ph name="SOURCE_LANGUAGE" /> do: <ph name="TARGET_LANGUAGE" /></translation>
 <translation id="1682696192498422849">Krátkou hranou napřed</translation>
@@ -689,7 +687,6 @@ Jinak to vaše nastavení ochrany soukromí bude blokovat. Povolením umožníte
 <translation id="2154144347038514978">Automatické spuštění na zařízení</translation>
 <translation id="2154484045852737596">Úprava karty</translation>
 <translation id="2155260325161282517">5 × 7″</translation>
-<translation id="2156294658807918600">Pracovní proces služby: <ph name="SCRIPT_URL" /></translation>
 <translation id="2156467141257470387">Uložené adresy můžete používat ve službách Google. Vaše stávající adresa do práce se nezmění. Uloží se do vašeho účtu Google, <ph name="ACCOUNT" />.</translation>
 <translation id="2157640075051554492">Oznámení ohledně sledování cen</translation>
 <translation id="2161656808144014275">Text</translation>
@@ -706,7 +703,6 @@ Jinak to vaše nastavení ochrany soukromí bude blokovat. Povolením umožníte
 <translation id="2174875517416416684">Transakce neproběhla. Z vašeho účtu nebyly vybrány žádné prostředky.</translation>
 <translation id="2175630235841878061">Soubory větší než 100 MB nejsou k dispozici ke stažení</translation>
 <translation id="217631816678106981">Nevkládat</translation>
-<translation id="2177950615300672361">Anonymní karta: <ph name="TAB_NAME" /></translation>
 <translation id="2178665390943006934">Tlačítko Aktualizovat Chrome, aktivací aktualizujete Chrome z nastavení Chromu</translation>
 <translation id="2178904466768126352">Útočníci na webu, který jste se pokusili navštívit, by mohli nainstalovat škodlivý software k odcizení nebo vymazání věcí, jako jsou vaše hesla, fotky, zprávy nebo čísla kreditních karet.</translation>
 <translation id="2179003720612888584"><ph name="SITE_DOMAIN_NAME" />, <ph name="SITE_TITLE" /></translation>
@@ -774,7 +770,6 @@ Jinak to vaše nastavení ochrany soukromí bude blokovat. Povolením umožníte
 <translation id="2277949605527755300"><ph name="URL" /> chce sledovat vaše ruce</translation>
 <translation id="22792995594807632">Před stažením je vyžadována kontrola</translation>
 <translation id="2279607542590042584">Přístupový klíč • Apple hesla</translation>
-<translation id="2282146716419988068">Proces GPU</translation>
 <translation id="2283340219607151381">Ukládat a vyplňovat adresy</translation>
 <translation id="2283447177162560884"><ph name="PAGE_TITLE" /> – smazáno</translation>
 <translation id="2283599456633275070">Cestování</translation>
@@ -1013,7 +1008,6 @@ Jinak to vaše nastavení ochrany soukromí bude blokovat. Povolením umožníte
 <translation id="2656194288057285221">Tlačítko k zavření tipu pro Chrome, zavřete ho stisknutím klávesy Enter</translation>
 <translation id="2657637947725373811">{0,plural, =1{Přenést důvěrný soubor?}few{Převést důvěrné soubory?}many{Převést důvěrné soubory?}other{Převést důvěrné soubory?}}</translation>
 <translation id="2660779039299703961">Událost</translation>
-<translation id="2661315027005813059">Mezipaměť pro přechod zpět nebo vpřed na stránce: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="2664887757054927933">{COUNT,plural, =0{Žádné}=1{1 heslo (pro <ph name="DOMAIN_LIST" />)}=2{2 hesla (pro <ph name="DOMAIN_LIST" />)}few{# hesla (pro <ph name="DOMAIN_LIST" />)}many{# hesla (pro <ph name="DOMAIN_LIST" />)}other{# hesel (pro <ph name="DOMAIN_LIST" />)}}</translation>
 <translation id="2666092431469916601">Nahoru</translation>
 <translation id="2666117266261740852">Zavřete ostatní karty nebo aplikace</translation>
@@ -1190,7 +1184,6 @@ Jinak to vaše nastavení ochrany soukromí bude blokovat. Povolením umožníte
 <translation id="2985848978986605722">Pomocí kláves se šipkami vlevo a vpravo můžete procházet odkazy na zdroje.</translation>
 <translation id="2986485254770343131">Ukládání souborů z fotoaparátu</translation>
 <translation id="2987034854559945715">Žádné funkce neodpovídají</translation>
-<translation id="2988018669686457659">Rezervní vykreslovací proces</translation>
 <translation id="2989742184762224133">Dvě sponky nahoře</translation>
 <translation id="2991174974383378012">Sdílení s weby</translation>
 <translation id="299122504639061328">Spravovat výchozí vyhledávač a vyhledávání na webu</translation>
@@ -1332,7 +1325,6 @@ Pokud chcete možnosti uhrazení na splátky skrýt, přejděte na <ph name="BEG
 <translation id="3218181027817787318">Relativní</translation>
 <translation id="3218388919950135939"><ph name="BEGIN_LINK" />Tento nebezpečný web<ph name="END_LINK" /> navštivte pouze v případě, že si uvědomujete rizika.</translation>
 <translation id="3219056262712778751">Video se kvůli neznámé chybě ztratilo</translation>
-<translation id="3222066309010235055">Předběžně vykreslit: <ph name="PRERENDER_CONTENTS_NAME" /></translation>
 <translation id="3223287115535306850">Animovaný indikátor spouštění aplikace</translation>
 <translation id="3223425961342298674">Poloha není povolena</translation>
 <translation id="3225277284238802910">Pole <ph name="FIELD_1" /> nebo <ph name="FIELD_2" /> je povinné</translation>
@@ -1606,7 +1598,6 @@ Pokud chcete možnosti uhrazení na splátky skrýt, přejděte na <ph name="BEG
 <translation id="3676592649209844519">ID zařízení:</translation>
 <translation id="3677008721441257057">Měli jste na mysli &lt;a href="#" id="dont-proceed-link"&gt;<ph name="DOMAIN" />&lt;/a&gt;?</translation>
 <translation id="3678029195006412963">Požadavek nebylo možné podepsat</translation>
-<translation id="3678156199662914018">Rozšíření: <ph name="EXTENSION_NAME" /></translation>
 <translation id="3678529606614285348">Otevřete stránku v novém anonymním okně (Ctrl-Shift-N)</translation>
 <translation id="3678914302246317895">Zadejte <ph name="OTP_LENGTH" />místný ověřovací kód</translation>
 <translation id="3681007416295224113">Informace o certifikátu</translation>
@@ -1643,7 +1634,6 @@ Pokud chcete možnosti uhrazení na splátky skrýt, přejděte na <ph name="BEG
 <translation id="372429172604983730">Tuto chybu mohou způsobovat aplikace, jako jsou antivirové programy, firewally a software na filtrování nebo zprostředkování webového provozu.</translation>
 <translation id="3727101516080730231"><ph name="CREATE_GOOGLE_SLIDE_FOCUSED_FRIENDLY_MATCH_TEXT" />, stisknutím klávesy Tab a poté Enter rychle vytvoříte novou prezentaci Google v Prezentacích</translation>
 <translation id="3727309136762649052">Jmenný prostor</translation>
-<translation id="3727473233247516571">Mezipaměť pro přechod zpět nebo vpřed na dílčím rámci: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="3727850735097852673">Pokud Správce hesel Google chcete používat s Klíčenkou systému macOS, restartujte Chrome a povolte přístup ke Klíčence. Karty se po opětovném spuštění znovu otevřou.</translation>
 <translation id="3728173127485570463">Prohlížeč Chrome už nebude k automatickému vyplňování hesel vyžadovat váš otisk prstu</translation>
 <translation id="3729811201279509483">Ruční přidání karet</translation>
@@ -2475,7 +2465,6 @@ Pokud chcete možnosti uhrazení na splátky skrýt, přejděte na <ph name="BEG
 <translation id="5089810972385038852">Stát/kraj</translation>
 <translation id="5093232627742069661">Přeložení do Z</translation>
 <translation id="5093417502834168387">Máte s přihlášením problémy? Zkuste to jinak</translation>
-<translation id="5093569275467863761">Mezipaměť pro přechod zpět nebo vpřed na anonymním dílčím rámci: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="5094747076828555589">Server nedokázal prokázat, že patří doméně <ph name="DOMAIN" />. Chromium jeho bezpečnostnímu certifikátu nedůvěřuje. Může to být způsobeno nesprávnou konfigurací nebo tím, že vaše připojení zachytává útočník.</translation>
 <translation id="5096066272198024688">Ukládání vašich údajů…</translation>
 <translation id="5097099694988056070">Statistiky zařízení, například využití CPU/RAM</translation>
@@ -2754,7 +2743,6 @@ Kontaktujte administrátora systému.</translation>
 <translation id="5541546772353173584">Přidání e-mailu</translation>
 <translation id="5543452229212526547">Váš text a obsah a adresa URL stránky, na které píšete, se odešlou do Googlu. Váš obsah nebudou používat kontroloři k vylepšování umělé inteligence. Vaše organizace může tato nastavení kdykoli změnit.</translation>
 <translation id="5543722831081909240">180°</translation>
-<translation id="554517701842997186">Vykreslovací proces</translation>
 <translation id="5546252337258681768">Zařízení bylo odemknuto</translation>
 <translation id="5548606607480005320">Bezpečnostní kontrola</translation>
 <translation id="554868699913876106">Vytvoř osmitýdenní tréninkový plán na 5km běh</translation>
@@ -2775,7 +2763,6 @@ Kontaktujte administrátora systému.</translation>
 <translation id="5572434905385510939">22 × 28″</translation>
 <translation id="5573090972398558474">Vaše organizace tuto stránku v anonymním režimu zablokovala.</translation>
 <translation id="5573641252776268565">Úprava pasu</translation>
-<translation id="5575473780076478375">Anonymní rozšíření: <ph name="EXTENSION_NAME" /></translation>
 <translation id="5580958916614886209">Zkontrolujte měsíc vypršení platnosti a zkuste to znovu.</translation>
 <translation id="5582453333200265572">Aktualizace průkazu totožnosti</translation>
 <translation id="5583442610070676234">Další akce pro srovnávací tabulku <ph name="COMPARE_SET_NAME" /></translation>
@@ -3329,7 +3316,6 @@ Kontaktujte administrátora systému.</translation>
 <translation id="6506936645890046535">Může žádat o přístup k souborům cookie</translation>
 <translation id="6506959208958864820">Obálka</translation>
 <translation id="6507117483253822672">Pište kdekoli na webu s větší jistotou</translation>
-<translation id="6508261954199872201">Aplikace: <ph name="APP_NAME" /></translation>
 <translation id="6508722015517270189">Restartujte Chrome</translation>
 <translation id="6513005815064132016">Může žádat o sledování pozice kamery</translation>
 <translation id="6516242269547757923">Plaťte v Chromu bez použití bankovní aplikace</translation>
@@ -3794,7 +3780,6 @@ Kontaktujte administrátora systému.</translation>
 <translation id="7319430975418800333">A3</translation>
 <translation id="7320336641823683070">Pomoc s připojením</translation>
 <translation id="7328315434053660512">Otevřít izolované okno</translation>
-<translation id="7332053360324989309">Vyhrazený pracovník: <ph name="SCRIPT_URL" /></translation>
 <translation id="733354035281974745">Místní přepsání účtu na zařízení</translation>
 <translation id="7334320624316649418">&amp;Opakovat změnu uspořádání</translation>
 <translation id="7335157162773372339">Může žádat o použití kamery</translation>
@@ -3868,7 +3853,6 @@ Kontaktujte administrátora systému.</translation>
 <translation id="742435751935045381">Nainstalované aplikace a rozšíření ve vašem pracovním profilu</translation>
 <translation id="7425037327577270384">Pomozte mi s psaním</translation>
 <translation id="7426745633088095666">Sdílené karty</translation>
-<translation id="7427348830195639090">Stránka na pozadí: <ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7429429656042611765">Executive</translation>
 <translation id="7430649113830485349">Zkontrolovat klíčové akce</translation>
 <translation id="7432774160230062882">Ověřte svou totožnost, aby prohlížeč Chromium mohl vyplnit vaše platební údaje.</translation>
@@ -3993,7 +3977,6 @@ Kontaktujte administrátora systému.</translation>
 <translation id="7627785503571172573">Fotografie (film)</translation>
 <translation id="762844065391966283">Jednotlivě</translation>
 <translation id="7629058630148860366">Adresa do práce</translation>
-<translation id="7629827748548208700">Karta: <ph name="TAB_NAME" /></translation>
 <translation id="7631072086707140121">Adresa URL musí být https.</translation>
 <translation id="7633909222644580952">Údaje o výkonu a přehledy selhání</translation>
 <translation id="7634963626477752453">Uloženo do složky <ph name="FOLDER_NAME" /></translation>
@@ -4161,7 +4144,6 @@ Kontaktujte administrátora systému.</translation>
 <translation id="7892865709991296481">nastavení plateb</translation>
 <translation id="7894280532028510793">Pokud je adresa zadána správně, <ph name="BEGIN_LINK" />zkuste spustit Diagnostiku sítě<ph name="END_LINK" />.</translation>
 <translation id="7901831439558593470">Obálka 7 × 9 palců</translation>
-<translation id="7903925330883316394">Nástroj: <ph name="UTILITY_TYPE" /></translation>
 <translation id="7905064834449738336">Když použijete heslo, Chromium vás upozorní, pokud bylo zveřejněno online. Vaše hesla a uživatelská jména jsou při tom šifrována, takže je nemůže nikdo zobrazit (ani Google).</translation>
 <translation id="7906177144646315659">{NUM_HOURS,plural, =1{Vytvořeno před 1 hodinou}few{Vytvořeno před {NUM_HOURS} hodinami}many{Vytvořeno před {NUM_HOURS} hodiny}other{Vytvořeno před {NUM_HOURS} hodinami}}</translation>
 <translation id="7908648876066812348">Zapínání virtuální karty</translation>
@@ -4242,7 +4224,6 @@ Kontaktujte administrátora systému.</translation>
 <translation id="8028993641010258682">Velikost</translation>
 <translation id="8029829038322015001">Červená 1</translation>
 <translation id="8032546467100845887">Transparentní</translation>
-<translation id="8035059678007243127">Mezipaměť pro přechod zpět nebo vpřed na anonymní stránce: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="8035152190676905274">Pero</translation>
 <translation id="803703704549420287">Zrušit filtry</translation>
 <translation id="8037117624646282037">Kdo toto zařízení v poslední době používal</translation>
@@ -4408,7 +4389,6 @@ Kontaktujte administrátora systému.</translation>
 <translation id="8312841338723044391">ŽIVĚ</translation>
 <translation id="8314036873065514376">Název obchodníka</translation>
 <translation id="8316555157357957253">Právě používáno</translation>
-<translation id="8318680582681577962">Anonymní podrámec PDF: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8319414634934645341">Rozšířené použití klíče</translation>
 <translation id="831997045666694187">Večer</translation>
 <translation id="8321448084834652864">Svůj vyhledávač můžete v nastavení prohlížeče Chromium kdykoliv změnit.</translation>
@@ -4575,7 +4555,6 @@ Další podrobnosti:
 <translation id="8601206103050338563">Ověření TLS webového klienta</translation>
 <translation id="8604103095921958091">Obrazovka se smluvními podmínkami platební metody Koupit teď, zaplatit později je otevřená na polovinu výšky.</translation>
 <translation id="8605014984308506350">Toto upozornění se vám zobrazuje, protože tento web nepodporuje protokol HTTPS a jste v izolovaném režimu. <ph name="LEARN_MORE" /></translation>
-<translation id="8615618338313291042">Anonymní aplikace: <ph name="APP_NAME" /></translation>
 <translation id="8617269623452051934">využití vašeho zařízení</translation>
 <translation id="8619130384334725124">Aktuálně výchozí</translation>
 <translation id="8620276786115098679">Obálka Kaku 7</translation>
@@ -4716,7 +4695,6 @@ Další podrobnosti:
 <translation id="885730110891505394">Sdílení s Googlem</translation>
 <translation id="8858065207712248076">Pokud jste heslo organizace <ph name="BEGIN_BOLD" /><ph name="ORG_NAME" /><ph name="END_BOLD" /> použili na jiném webu, doporučujeme vám ho resetovat.</translation>
 <translation id="885906927438988819">Pokud je adresa zadána správně, <ph name="BEGIN_LINK" />zkuste spustit Diagnostiku sítě systému Windows<ph name="END_LINK" />.</translation>
-<translation id="8859174528519900719">Podrámec: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8861482055962701239">Tyto informace se nepodařilo uložit do Peněženky Google. Jsou uložené v Chromu na tomto zařízení. Při příštím použití vám Chrome nabídne uložení do Peněženky.</translation>
 <translation id="8863218129525348270">Pokud příště chcete zaplatit rychleji, uložte si kartu do zařízení</translation>
 <translation id="8866481888320382733">Při analýze nastavení zásady došlo k chybě</translation>
@@ -4750,7 +4728,6 @@ Další podrobnosti:
 <translation id="8910898109640902752">2 × 10 palců</translation>
 <translation id="8912362522468806198">Účet Google</translation>
 <translation id="8914504000324227558">Znovu spustit Chrome</translation>
-<translation id="8916476537757519021">Anonymní podrámec: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8918062451146297192">Kód CVC virtuální karty</translation>
 <translation id="8919895429178014996">Skrýt všechny položky</translation>
 <translation id="8919989290032064330">Požadovat před automatickým vyplněním platebních metod ověření?</translation>

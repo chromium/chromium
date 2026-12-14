@@ -2974,6 +2974,7 @@ Suriin ang iyong mga password anumang oras sa <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="4172051516777682613">Palaging ipakita</translation>
 <translation id="4172944993779635350">Mase-save ang iyong password para sa "<ph name="URL" />" sa device lang na ito. Para magamit ito sa iba mo pang device, i-save ito sa iyong account.</translation>
 <translation id="4173129130568053653">Matutulungan ka ng Gemini na mag-book ng mga appointment, gumawa ng mga shopping cart, o gumawa ng iba pang gawaing ibibigay mo rito.</translation>
+<translation id="4174920474171386888">Gusto mo bang gamitin ulit ang Gemini sa Chrome? Isang click lang palagi ang button ng Gemini sa itaas ng window.</translation>
 <translation id="4175137578744761569">Light purple at puti</translation>
 <translation id="4176463684765177261">Hindi pinapagana</translation>
 <translation id="4176864026061939326">Pinapamahalaan ang device na ito. Humihiling ang administrator ng iyong device ng bagong profile para sa account na <ph name="USER_EMAIL_ADDRESS" /></translation>
@@ -3954,6 +3955,7 @@ Suriin ang iyong mga password anumang oras sa <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="5235050375939235066">I-uninstall ang app?</translation>
 <translation id="5235750401727657667">Palitan ang page na nakikita mo kapag nagbubukas ng bagong tab</translation>
 <translation id="5235961530490811036">Nagmumungkahi ng mga pag-aayos para sa spelling, grammar, at bantas habang nagta-type ka</translation>
+<translation id="5237529163603674330">Sa susunod na gusto mong magtanong tungkol sa isang page, mag-click dito</translation>
 <translation id="5238301240406177137">I-save sa Account</translation>
 <translation id="523862956770478816">Mga pahintulot sa site</translation>
 <translation id="5240247138804326767">Isaayos ang Split View</translation>
@@ -3979,6 +3981,7 @@ Suriin ang iyong mga password anumang oras sa <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="526622169288322445">Higit pang aksyon para sa <ph name="ADDRESS_SUMMARY" /></translation>
 <translation id="5267544731219369573">Para magamit ang Mga Skill, mag-sign in sa Chrome gamit ang isang Google account na naka-enable ang Gemini sa Chrome</translation>
 <translation id="5267572070504076962">I-on ang Ligtas na Pag-browse para magkaroon ng proteksyon laban sa mga mapanganib na site</translation>
+<translation id="5269594127152097328">Walang isinara kamakailan</translation>
 <translation id="5269659747698455324">I-unlock ang iyong mga passkey</translation>
 <translation id="5269977353971873915">Nabigo ang Pag-print</translation>
 <translation id="5271124474068841290">Shine-share ang kasalukuyang tab sa Gemini, kahit lumipat ka ng mga tab. Hindi ginagamit ang iyong data para pahusayin ang mga generative AI model.</translation>
@@ -4369,6 +4372,7 @@ Suriin ang iyong mga password anumang oras sa <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="5723508132121499792">Walang tumatakbong apps sa background</translation>
 <translation id="5724723163580775373">Malaking pag-focus</translation>
 <translation id="5725112283692663422">Magpadala ng feedback para sa Gumawa ng tema gamit ang AI</translation>
+<translation id="5726517098373055214">Sa susunod na gusto mong magtanong tungkol sa isang page, mag-click dito o pindutin ang <ph name="HOTKEY" /></translation>
 <translation id="5727728807527375859">Maaaring mapinsala ng mga extension, apps, at mga tema ang iyong computer. Sigurado ka bang gusto mong magpatuloy?</translation>
 <translation id="5728072125198221967">Mga naka-link na serbisyo ng Google</translation>
 <translation id="5729712731028706266">&amp;Tingnan</translation>
@@ -4858,6 +4862,7 @@ Suriin ang iyong mga password anumang oras sa <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="6273677812470008672">Kalidad</translation>
 <translation id="6276246115230302286">Para mabilis na makapunta sa iyong mga paboritong site gamit ang mga bookmark mula sa lahat ng device mo, mag-sign in bilang <ph name="EMAIL" /></translation>
 <translation id="6277105963844135994">Nag-timeout ang network</translation>
+<translation id="6278129681073705328">Sa susunod na gusto mong magtanong tungkol sa isang page, piliin ang button ng Gemini sa itaas ng window</translation>
 <translation id="6278428485366576908">Tema</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">Pamahalaan ang iyong &amp;Google Account</translation>
@@ -5670,6 +5675,7 @@ May # ka pang nakompromisong password. Inirerekomenda ng Google Password Manager
 <translation id="7137771508221868414">Ide-delete nito ang <ph name="TOTAL_USAGE" /> na data na na-store ng mga site at naka-install na app</translation>
 <translation id="7138678301420049075">Iba pa</translation>
 <translation id="7141844554192012199">Checkup</translation>
+<translation id="7142647359534494366">Gusto mo bang gamitin ulit ang Gemini sa Chrome? Isang click lang ito palagi.</translation>
 <translation id="714301620504747562">Mas mabilis na ang pag-browse at paghahanap kumpara sa karaniwang pag-preload</translation>
 <translation id="7144856456372460176">&amp;I-install ang <ph name="APP" />...</translation>
 <translation id="7144878232160441200">Subukang muli</translation>
@@ -6496,6 +6502,7 @@ Ilagay ang iyong key file sa ligtas na lugar. Kailangan mo ito upang lumikha ng 
 <translation id="803771048473350947">File</translation>
 <translation id="8037801708772278989">Kakasuri lang</translation>
 <translation id="8038111231936746805">(default)</translation>
+<translation id="8040059848165158050">Lalabas dito sa loob ng isang oras ang mga tab at window na isasara mo.</translation>
 <translation id="804060420274176929">Ipaalala sa Akin sa iOS</translation>
 <translation id="8041089156583427627">Magpadala ng Feedback</translation>
 <translation id="8041093619605951337">Masaya</translation>
@@ -7430,6 +7437,7 @@ Puwedeng kasama rito ang impormasyon tungkol sa naka-install na software, mga fi
 <translation id="9042893549633094279">Privacy at seguridad</translation>
 <translation id="9043264199499366189">Mag-subscribe sa mga ChromeOS Flex system event</translation>
 <translation id="9046240419485318563">I-browse ang Memory</translation>
+<translation id="9047064072195978514">Sa susunod na gusto mong magtanong tungkol sa isang page, piliin ang button ng Gemini sa itaas ng window o pindutin ang <ph name="HOTKEY" /></translation>
 <translation id="9050666287014529139">Passphrase</translation>
 <translation id="905137631551495997">(Mga) Extension</translation>
 <translation id="905145695813415387">Naka-save lang ang “<ph name="LOCAL_FOLDER" />” sa device na ito. Kung ililipat mo ang folder na ito sa “<ph name="LOCAL_FOLDER" />,” hindi mo na ito makukuha sa iyong iba pang device.</translation>

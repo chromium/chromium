@@ -121,7 +121,6 @@
 <translation id="1198412233443148072"><ph name="MEMBER_FIRST_NAME" /> यांनी “<ph name="WEBSITE_TITLE" />” हा टॅब काढून टाकला आहे</translation>
 <translation id="1201402288615127009">पुढील</translation>
 <translation id="1201895884277373915">या साइटकडून अधिक</translation>
-<translation id="1203942045716040624">शेअर केलेला कर्मचारी: <ph name="SCRIPT_URL" /></translation>
 <translation id="1204184165594298176">{0,plural, =1{फाइल कॉपी करण्यापासून ब्लॉक केली आहे}other{<ph name="FILE_COUNT" /> फाइल कॉपी करण्यापासून ब्लॉक केल्या आहेत}}</translation>
 <translation id="1205344127823614428">तुम्ही Google Wallet मध्ये सेव्ह केलेली कार्ड ऑटोफिल करू शकता.</translation>
 <translation id="1206967143813997005">खराब प्रारंभिक स्वाक्षरी</translation>
@@ -408,7 +407,6 @@
 <translation id="1664389769577564606">फ्लेक्सो फोटोपॉलिमर</translation>
 <translation id="1667730174533834274">तुम्ही सेटिंग्ज बदलण्यापूर्वी हे तुम्हीच असल्याची पडताळणी करा</translation>
 <translation id="1668071460721346172">ईमेल मिळवा</translation>
-<translation id="1670070366970670971">PDF सबफ्रेम: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="1670861525135254448">वाहनासंबंधित माहिती सेव्ह करा</translation>
 <translation id="1674504678466460478"><ph name="SOURCE_LANGUAGE" /> ते <ph name="TARGET_LANGUAGE" /></translation>
 <translation id="1682696192498422849">शॉर्ट एज प्रथम</translation>
@@ -690,7 +688,6 @@
 <translation id="2154144347038514978">तुमच्या डिव्हाइसवर ऑटो-स्टार्ट</translation>
 <translation id="2154484045852737596">कार्ड संपादित करा</translation>
 <translation id="2155260325161282517">५ x ७ इं</translation>
-<translation id="2156294658807918600">सेवा कर्मचारी: <ph name="SCRIPT_URL" /></translation>
 <translation id="2156467141257470387">तुम्ही संपूर्ण Google उत्पादनांवर सेव्ह केलेले पत्ते वापरू शकता. यामुळे तुमचा ऑफिसचा सद्य पत्ता बदलणार नाही. तो तुमच्या <ph name="ACCOUNT" /> Google खाते मध्ये सेव्ह केला जाईल</translation>
 <translation id="2157640075051554492">किमतीचा माग ठेवण्यासंबंधी सूचना</translation>
 <translation id="2161656808144014275">मजकूर</translation>
@@ -707,7 +704,6 @@
 <translation id="2174875517416416684">तुमचा व्यवहार पूर्ण झाला नाही. तुमच्या खात्यामधून कोणतेही निधी काढले नाहीत.</translation>
 <translation id="2175630235841878061">१००MB पेक्षा मोठ्या फाइल डाउनलोड करण्यासाठी उपलब्ध नाहीत</translation>
 <translation id="217631816678106981">पेस्ट करू नका</translation>
-<translation id="2177950615300672361">गुप्त टॅब: <ph name="TAB_NAME" /></translation>
 <translation id="2178665390943006934">Chrome अपडेट करा बटण, तुमच्या Chrome सेटिंग्जमधून Chrome अपडेट करण्यासाठी ॲक्टिव्हेट करा</translation>
 <translation id="2178904466768126352">तुम्ही भेट देण्याचा प्रयत्न केलेल्या साइटवरील हल्लेखोर हानिकारक सॉफ्टवेअर इंस्टॉल करू शकतात, जी तुमचे पासवर्ड, फोटो, मेसेज किंवा क्रेडिट कार्ड क्रमांक यांसारख्या गोष्टी चोरतात अथवा हटवतात.</translation>
 <translation id="2179003720612888584"><ph name="SITE_DOMAIN_NAME" /> वरील <ph name="SITE_TITLE" /></translation>
@@ -775,7 +771,6 @@
 <translation id="2277949605527755300"><ph name="URL" /> ला तुमचे हात ट्रॅक करायचे आहेत</translation>
 <translation id="22792995594807632">डाउनलोड करण्यापूर्वी पुनरावलोकन करणे आवश्यक आहे</translation>
 <translation id="2279607542590042584">पासकी • Apple Passwords</translation>
-<translation id="2282146716419988068">GPU प्रक्रिया</translation>
 <translation id="2283340219607151381">पत्ते भरा आणि सेव्ह करा</translation>
 <translation id="2283447177162560884">'<ph name="PAGE_TITLE" />' हटवले</translation>
 <translation id="2283599456633275070">प्रवास</translation>
@@ -1015,7 +1010,6 @@
 <translation id="2656194288057285221">Chrome संबंधित टीप डिसमिस करण्यासाठीचे बटण, डिसमिस करण्यासाठी एंटर प्रेस करा</translation>
 <translation id="2657637947725373811">{0,plural, =1{गोपनीय फाइल ट्रान्सफर करायची आहे का?}other{गोपनीय फाइल ट्रान्सफर करायच्या आहेत का?}}</translation>
 <translation id="2660779039299703961">इव्‍हेंट</translation>
-<translation id="2661315027005813059">बॅक/फॉरवर्ड कॅशे केलेले पेज: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="2664887757054927933">{COUNT,plural, =0{काहीही नाही}=1{(<ph name="DOMAIN_LIST" /> साठी) एक पासवर्ड}=2{(<ph name="DOMAIN_LIST" /> साठी) दोन पासवर्ड}other{(<ph name="DOMAIN_LIST" /> साठी) # पासवर्ड}}</translation>
 <translation id="2666092431469916601">शीर्ष</translation>
 <translation id="2666117266261740852">इतर टॅब किंवा ॲप्स बंद करा</translation>
@@ -1192,7 +1186,6 @@
 <translation id="2985848978986605722">स्रोत लिंक नेव्हिगेट करण्यासाठी लेफ्ट किंवा राइट अ‍ॅरो की वापरा.</translation>
 <translation id="2986485254770343131">कॅमेरा फाइल सेव्ह करत आहे</translation>
 <translation id="2987034854559945715">कोणतीही जुळणारी वैशिष्‍ट्ये नाहीत</translation>
-<translation id="2988018669686457659">स्पेअर रेंडरर</translation>
 <translation id="2989742184762224133">ड्युअल स्टेपल टॉप</translation>
 <translation id="2991174974383378012">वेबसाइटसह शेअर करीत आहे</translation>
 <translation id="299122504639061328">तुमचे डीफॉल्ट शोध इंजीन आणि साइट शोध व्यवस्थापित करा</translation>
@@ -1337,7 +1330,6 @@
 <translation id="3218181027817787318">संबंधित</translation>
 <translation id="3218388919950135939">तुम्हाला धोके माहीत असल्याची खात्री असेल, तरच <ph name="BEGIN_LINK" />या असुरक्षित साइट<ph name="END_LINK" /> ला भेट द्या.</translation>
 <translation id="3219056262712778751">अज्ञात एररमुळे व्हिडिओ गमवला आहे</translation>
-<translation id="3222066309010235055">पूर्वप्रस्तुती: <ph name="PRERENDER_CONTENTS_NAME" /></translation>
 <translation id="3223287115535306850">ॲप लाँचिंग थ्रॉबर</translation>
 <translation id="3223425961342298674">स्थानाला अनुमती नाही</translation>
 <translation id="3225277284238802910"><ph name="FIELD_1" /> किंवा <ph name="FIELD_2" /> आवश्यक आहे</translation>
@@ -1611,7 +1603,6 @@
 <translation id="3676592649209844519">डिव्हाइस आयडी:</translation>
 <translation id="3677008721441257057">तुम्हाला &lt;a href="#" id="dont-proceed-link"&gt;<ph name="DOMAIN" />&lt;/a&gt; म्हणायचे आहे का?</translation>
 <translation id="3678029195006412963">विनंती स्वाक्षरीकृत करणे शक्य झाले नाही</translation>
-<translation id="3678156199662914018">एक्स्टेंशनः <ph name="EXTENSION_NAME" /></translation>
 <translation id="3678529606614285348">पेज एका नवीन गुप्त विंडोमध्ये उघडा (Ctrl-Shift-N)</translation>
 <translation id="3678914302246317895"><ph name="OTP_LENGTH" /> अंकी पडताळणी कोड एंटर करा</translation>
 <translation id="3681007416295224113">सर्टिफिकेट माहिती</translation>
@@ -1648,7 +1639,6 @@
 <translation id="372429172604983730">या एररला कारणीभूत असू शकणार्‍या ॲप्लिकेशनमध्ये अँटिव्हायरस, फायरवॉल आणि वेब फिल्टरिंग किंवा प्रॉक्सी सॉफ्टवेअरचा समावेश होतो.</translation>
 <translation id="3727101516080730231"><ph name="CREATE_GOOGLE_SLIDE_FOCUSED_FRIENDLY_MATCH_TEXT" />, Slides मध्ये नवीन Google प्रेझेंटेशन झटपट तयार करण्यासाठी टॅब आणि त्यानंतर एंटर प्रेस करा</translation>
 <translation id="3727309136762649052">नेमस्पेस</translation>
-<translation id="3727473233247516571">बॅक/फॉरवर्ड कॅशे केलेली सबफ्रेम: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="3727850735097852673">macOS Keychain सह Google Password Manager वापरण्यासाठी, Chrome पुन्हा लाँच करा आणि Keychain च्या अ‍ॅक्सेसची अनुमती द्या. पुन्हा लाँच केल्यानंतर तुमचे टॅब पुन्हा उघडतील.</translation>
 <translation id="3728173127485570463">पासवर्ड ऑटोफिल करण्यासाठी Chrome ब्राउझरला यापुढे तुमच्या फिंगरप्रिंटची आवश्यकता असणार नाही</translation>
 <translation id="3729811201279509483">मॅन्युअली टॅब जोडा</translation>
@@ -2480,7 +2470,6 @@
 <translation id="5089810972385038852">राज्य</translation>
 <translation id="5093232627742069661">Z-फोल्ड</translation>
 <translation id="5093417502834168387">साइन इन करण्यात समस्या आहे का? दुसरी पद्धत वापरून पहा</translation>
-<translation id="5093569275467863761">बॅक/फॉरवर्ड कॅशे केलेली गुप्त सबफ्रेम: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="5094747076828555589">हा सर्व्हर हे <ph name="DOMAIN" /> असल्याचे सिद्ध करू शकला नाही; त्याचे सुरक्षितता सर्टिफिकेट Chromium द्वारे विश्वसनीय नाही. हे कदाचित एका चुकीच्या कॉंफिगरेशनमुळे किंवा हल्लेखोराने तुमचे कनेक्शन इंटरसेप्ट केल्यामुळे झाले असू शकते.</translation>
 <translation id="5096066272198024688">तुमची माहिती सेव्ह करत आहे...</translation>
 <translation id="5097099694988056070">CPU/RAM वापर यासारखी डिव्हाइस आकडेवारी</translation>
@@ -2759,7 +2748,6 @@
 <translation id="5541546772353173584">ईमेल जोडा</translation>
 <translation id="5543452229212526547">तुमचा मजकूर आणि आशय व तुम्ही ज्या पेजवर लिहीत आहात त्याची URL या गोष्टी Google ला पाठवल्या जातील. तुमचा आशय मानवी परीक्षणकर्ते AI मध्ये सुधारणा करण्यासाठी वापरणार नाहीत. तुमची संस्था ही सेटिंग्ज कधीही बदलू शकते.</translation>
 <translation id="5543722831081909240">१८० अंश</translation>
-<translation id="554517701842997186">रेंडरर</translation>
 <translation id="5546252337258681768">डिव्हाइस अनलॉक केले आहे</translation>
 <translation id="5548606607480005320">सुरक्षा तपासणी</translation>
 <translation id="554868699913876106">५k साठी ८ आठवड्यांच्या प्रशिक्षण शेड्यूलचा मसुदा तयार कर</translation>
@@ -2780,7 +2768,6 @@
 <translation id="5572434905385510939">२२ x २८ इं</translation>
 <translation id="5573090972398558474">तुमच्या संस्थेने हे पेज गुप्त मोडमध्ये ब्लॉक केले आहे.</translation>
 <translation id="5573641252776268565">पासपोर्टसंबंधित माहिती संपादित करा</translation>
-<translation id="5575473780076478375">गुप्त एक्स्टेंशन: <ph name="EXTENSION_NAME" /></translation>
 <translation id="5580958916614886209">तुमचा कालबाह्यता महिना तपासा आणि पुन्हा प्रयत्न करा</translation>
 <translation id="5582453333200265572">ओळखपत्र अपडेट करा</translation>
 <translation id="5583442610070676234"><ph name="COMPARE_SET_NAME" /> या तुलना सारणीसाठी आणखी कृती</translation>
@@ -3336,7 +3323,6 @@
 <translation id="6506936645890046535">कुकी अ‍ॅक्सेस करण्याची विनंती करू शकते</translation>
 <translation id="6506959208958864820">लिफाफा</translation>
 <translation id="6507117483253822672">वेबवर कुठेही अधिक आत्मविश्वासाने लिहा</translation>
-<translation id="6508261954199872201">ॲप्लिकेशन: <ph name="APP_NAME" /></translation>
 <translation id="6508722015517270189">Chrome रीस्टार्ट करा</translation>
 <translation id="6513005815064132016">तुमच्या कॅमेराचे स्थान ट्रॅक करण्याची विनंती करू शकते</translation>
 <translation id="6516242269547757923">तुमचे बँक अ‍ॅप न वापरता Chrome मध्ये पेमेंट करा</translation>
@@ -3802,7 +3788,6 @@
 <translation id="7319430975418800333">A3</translation>
 <translation id="7320336641823683070">कनेक्शन मदत</translation>
 <translation id="7328315434053660512">अलिप्त विंडो उघडा</translation>
-<translation id="7332053360324989309">समर्पित कर्मचारी: <ph name="SCRIPT_URL" /></translation>
 <translation id="733354035281974745">डिव्हाइसचे स्थानिक खाते ओव्हरराइड करा</translation>
 <translation id="7334320624316649418">&amp;पुनर्क्रमित करा पुन्हा करा</translation>
 <translation id="7335157162773372339">तुमचा कॅमेरा वापरण्याची विनंती करू शकते</translation>
@@ -3876,7 +3861,6 @@
 <translation id="742435751935045381">तुमच्या कार्य प्रोफाइलमध्ये इंस्टॉल केलेली ॲप्स आणि एक्स्टेंशन</translation>
 <translation id="7425037327577270384">मला लिहिण्यात मदत करा</translation>
 <translation id="7426745633088095666">शेअर केलेले टॅब</translation>
-<translation id="7427348830195639090">बॅकग्राउंड पेज: <ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7429429656042611765">Executive</translation>
 <translation id="7430649113830485349">मुख्य कृतींचे पुनरावलोकन करा</translation>
 <translation id="7432774160230062882">हे तुम्हीच आहात याची पडताळणी करा, जेणेकरून Chromium ला तुमची पेमेंट माहिती भरता येईल.</translation>
@@ -4001,7 +3985,6 @@
 <translation id="7627785503571172573">फोटो (फिल्म)</translation>
 <translation id="762844065391966283">एका वेळी एक</translation>
 <translation id="7629058630148860366">ऑफिसचा पत्ता</translation>
-<translation id="7629827748548208700">टॅब: <ph name="TAB_NAME" /></translation>
 <translation id="7631072086707140121">URL ही https असणे आवश्यक आहे.</translation>
 <translation id="7633909222644580952">परफॉर्मंस डेटा आणि क्रॅश अहवाल</translation>
 <translation id="7634963626477752453">तुमच्या <ph name="FOLDER_NAME" /> फोल्डरमध्ये सेव्ह केले आहे</translation>
@@ -4169,7 +4152,6 @@
 <translation id="7892865709991296481">पेमेंट सेटिंग्ज</translation>
 <translation id="7894280532028510793">शब्दलेखन योग्य असल्यास, <ph name="BEGIN_LINK" />नेटवर्क निदान रन करून पहा<ph name="END_LINK" />.</translation>
 <translation id="7901831439558593470">एन्व्हलप ७ x ९ इंच</translation>
-<translation id="7903925330883316394">उयुक्तता: <ph name="UTILITY_TYPE" /></translation>
 <translation id="7905064834449738336">तुम्ही पासवर्ड वापरता, तेव्हा तो ऑनलाइन प्रकाशित झाला असल्यास Chromium तुम्हाला चेतावणी देते. हे करत असताना, तुमचे पासवर्ड आणि वापरकर्ता नावे या गोष्टी एंक्रिप्ट केल्या जातात, जेणेकरून Google च्या समावेशासह इतर कोणीही त्या वाचू शकणार नाही.</translation>
 <translation id="7906177144646315659">{NUM_HOURS,plural, =1{१ तासापूर्वी तयार केला आहे}other{{NUM_HOURS} तासांपूर्वी तयार केला आहे}}</translation>
 <translation id="7908648876066812348">व्हर्च्युअल कार्ड सुरू करत आहे</translation>
@@ -4250,7 +4232,6 @@
 <translation id="8028993641010258682">आकार</translation>
 <translation id="8029829038322015001">लाल १</translation>
 <translation id="8032546467100845887">ट्रान्स्परसी</translation>
-<translation id="8035059678007243127">बॅक/फॉरवर्ड कॅशे केलेले गुप्त पेज: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="8035152190676905274">पेन</translation>
 <translation id="803703704549420287">फिल्टर साफ करा</translation>
 <translation id="8037117624646282037">डिव्हाइस अलीकडे कोणी वापरले</translation>
@@ -4416,7 +4397,6 @@
 <translation id="8312841338723044391">लाइव्ह</translation>
 <translation id="8314036873065514376">व्यापाऱ्याचे नाव</translation>
 <translation id="8316555157357957253">आता वापरत आहे</translation>
-<translation id="8318680582681577962">गुप्त PDF सबफ्रेम: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8319414634934645341">विस्तारित की वापर</translation>
 <translation id="831997045666694187">संध्याकाळी</translation>
 <translation id="8321448084834652864">तुम्ही तुमचे शोध इंजीन Chromium च्या सेटिंग्जमध्ये कधीही बदलू शकता.</translation>
@@ -4582,7 +4562,6 @@
 <translation id="8601206103050338563">TLS WWW क्लायंट ऑथेंटिकेशन</translation>
 <translation id="8604103095921958091">आता विकत घ्या, नंतर पैसे द्या यासंबंधित सेवा अटींची स्क्रीन पूर्ण उंचीवर उघडली आहे.</translation>
 <translation id="8605014984308506350">तुम्हाला ही चेतावणी दिसत आहे, कारण ही साइट HTTPS ला सपोर्ट करत नाही आणि तुम्ही आयसोलेटेड मोडमध्ये आहात. <ph name="LEARN_MORE" /></translation>
-<translation id="8615618338313291042">गुप्त ॲप्लिकेशन: <ph name="APP_NAME" /></translation>
 <translation id="8617269623452051934">तुमच्या डिव्हाइसचा वापर</translation>
 <translation id="8619130384334725124">सद्य डीफॉल्ट</translation>
 <translation id="8620276786115098679">एन्व्हलप काकू ७</translation>
@@ -4723,7 +4702,6 @@
 <translation id="885730110891505394">Google सह सामायिकरण</translation>
 <translation id="8858065207712248076">जर तुम्ही तुमच्या <ph name="BEGIN_BOLD" /><ph name="ORG_NAME" /><ph name="END_BOLD" /> पासवर्डचा इतर साइटवर पुन्हा वापर केला असेल तर Chrome तुम्हाला तो रीसेट करण्याची शिफारस करतो.</translation>
 <translation id="885906927438988819">शब्दलेखन योग्य असल्यास, <ph name="BEGIN_LINK" />Windows नेटवर्क निदान रन करून पहा<ph name="END_LINK" />.</translation>
-<translation id="8859174528519900719">सबफ्रेम: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8861482055962701239">ही माहिती तुमच्या Google Wallet मध्ये सेव्ह करता आली नाही. त्याऐवजी ती या डिव्हाइसवरील Chrome मध्ये सेव्ह केली आहे. तुम्ही पुढील वेळी ती वापराल, तेव्हा Chrome ती Wallet मध्ये सेव्ह करण्याची ऑफर देईल.</translation>
 <translation id="8863218129525348270">पुढील वेळेस जलद पेमेंट करण्यासाठी, तुमचे कार्ड तुमच्या डिव्हाइसमध्ये सेव्ह करा</translation>
 <translation id="8866481888320382733">धोरण सेटिंग्ज पार्स करताना एरर</translation>
@@ -4757,7 +4735,6 @@
 <translation id="8910898109640902752">८ x १० इंच</translation>
 <translation id="8912362522468806198">Google खाते</translation>
 <translation id="8914504000324227558">Chrome रीलाँच करा</translation>
-<translation id="8916476537757519021">गुप्त सबफ्रेम: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8918062451146297192">व्हर्च्युअल कार्डसाठी CVC</translation>
 <translation id="8919895429178014996">सर्व आयटम लपवा</translation>
 <translation id="8919989290032064330">पेमेंट पद्धती ऑटोफिल करण्यासाठी हे तुम्हीच आहात याची पडताळणी करायची आहे का?</translation>

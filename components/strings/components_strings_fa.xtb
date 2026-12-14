@@ -121,7 +121,6 @@
 <translation id="1198412233443148072">‫<ph name="MEMBER_FIRST_NAME" /> زبانه «<ph name="WEBSITE_TITLE" />» را برداشت</translation>
 <translation id="1201402288615127009">بعدی</translation>
 <translation id="1201895884277373915">موارد بیشتر از این سایت</translation>
-<translation id="1203942045716040624">Shared Worker: <ph name="SCRIPT_URL" /></translation>
 <translation id="1204184165594298176">{0,plural, =1{کپی کردن فایل مسدود شده است}one{کپی کردن <ph name="FILE_COUNT" /> فایل مسدود شده است}other{کپی کردن <ph name="FILE_COUNT" /> فایل مسدود شده است}}</translation>
 <translation id="1205344127823614428">‏می‌توانید کارت‌های ذخیره‌شده در «کیف پول Google» را به‌طور خودکار تکمیل کنید.</translation>
 <translation id="1206967143813997005">امضای اولیه نادرست</translation>
@@ -408,7 +407,6 @@
 <translation id="1664389769577564606">فتوپلیمر فلکسو</translation>
 <translation id="1667730174533834274">قبل‌از تغییر تنظیمات، هویتتان را درستی‌سنجی کنید</translation>
 <translation id="1668071460721346172">دریافت ایمیل</translation>
-<translation id="1670070366970670971">‏قاب فرعی PDF‏: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="1670861525135254448">ذخیره کردن وسیله نقلیه</translation>
 <translation id="1674504678466460478"><ph name="SOURCE_LANGUAGE" /> به<ph name="TARGET_LANGUAGE" /></translation>
 <translation id="1682696192498422849">ابتدا لبه کوتاه</translation>
@@ -689,7 +687,6 @@
 <translation id="2154144347038514978">اجرای خودکار در دستگاه</translation>
 <translation id="2154484045852737596">ویرایش کارت</translation>
 <translation id="2155260325161282517">۷ × ۵ اینچ</translation>
-<translation id="2156294658807918600">عامل خدماتی: <ph name="SCRIPT_URL" /></translation>
 <translation id="2156467141257470387">‏می‌توانید از نشانی‌های ذخیره‌شده در محصولات مختلف Google استفاده کنید. این کار نشانی محل کار فعلی‌تان را تغییر نخواهد داد. این نشانی در «حساب Google» شما، <ph name="ACCOUNT" />، ذخیره خواهد شد.</translation>
 <translation id="2157640075051554492">اعلان‌های ردیابی قیمت</translation>
 <translation id="2161656808144014275">نوشتار</translation>
@@ -706,7 +703,6 @@
 <translation id="2174875517416416684">تراکنش انجام نشد. مبلغی از حسابتان برداشت نشد.</translation>
 <translation id="2175630235841878061">فایل‌های بیش‌از ۱۰۰ مگابایت برای بارگیری دردسترس نیست</translation>
 <translation id="217631816678106981">جای‌گذاری نشود</translation>
-<translation id="2177950615300672361">برگه ناشناس: <ph name="TAB_NAME" /></translation>
 <translation id="2178665390943006934">‏دکمه «به‌روزرسانی Chrome»؛ برای به‌روزرسانی Chrome ازطریق تنظیمات Chrome، آن را فعال کنید</translation>
 <translation id="2178904466768126352">مهاجمان ممکن است در سایتی که می‌خواستید بازدید کنید نرم‌افزار مخربی نصب کنند که مواردی مثل گذرواژه، عکس‌ها، پیام‌ها، یا شماره کارت اعتباری شما را به‌سرقت می‌برد یا حذف می‌کند.</translation>
 <translation id="2179003720612888584">‫<ph name="SITE_TITLE" /> در <ph name="SITE_DOMAIN_NAME" /></translation>
@@ -775,7 +771,6 @@
 <translation id="2277949605527755300">‫<ph name="URL" /> می‌خواهد دست‌هایتان را ردیابی کند</translation>
 <translation id="22792995594807632">قبل‌از بارگیری باید بررسی شود</translation>
 <translation id="2279607542590042584">‏گذرکلید • گذرواژه‌های Apple</translation>
-<translation id="2282146716419988068">‏پردازش GPU</translation>
 <translation id="2283340219607151381">ذخیره و پر کردن نشانی‌ها</translation>
 <translation id="2283447177162560884">«<ph name="PAGE_TITLE" />» حذف شد</translation>
 <translation id="2283599456633275070">سفر</translation>
@@ -1014,7 +1009,6 @@
 <translation id="2656194288057285221">‏دکمه «بستن نکته Chrome»، کلید «ورود» را برای بستن فشار دهید</translation>
 <translation id="2657637947725373811">{0,plural, =1{فایلِ محرمانه منتقل شود؟}one{فایلِ محرمانه منتقل شود؟}other{فایل‌هایِ محرمانه منتقل شود؟}}</translation>
 <translation id="2660779039299703961">رویداد</translation>
-<translation id="2661315027005813059">صفحه حافظه پنهان عقب-جلو: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="2664887757054927933">{COUNT,plural, =0{هیچ‌کدام}=1{۱ گذرواژه (برای <ph name="DOMAIN_LIST" />)}=2{۲ گذرواژه (برای <ph name="DOMAIN_LIST" />)}one{# گذرواژه (برای <ph name="DOMAIN_LIST" />)}other{# گذرواژه (برای <ph name="DOMAIN_LIST" />)}}</translation>
 <translation id="2666092431469916601">بالا</translation>
 <translation id="2666117266261740852">زبانه‌ها یا برنامه‌های دیگر را ببندید</translation>
@@ -1191,7 +1185,6 @@
 <translation id="2985848978986605722">برای پیمایش در پیوندهای منبع، از کلیدهای راست‌بر یا چپ‌بر استفاده کنید.</translation>
 <translation id="2986485254770343131">درحال ذخیره کردن فایل‌های دوربین</translation>
 <translation id="2987034854559945715">ویژگی مطابقی وجود ندارد</translation>
-<translation id="2988018669686457659">ارائه‌دهنده ذخیره</translation>
 <translation id="2989742184762224133">دو منگنه در بالا</translation>
 <translation id="2991174974383378012">اشتراک‌گذاری با وب‌سایت‌ها</translation>
 <translation id="299122504639061328">مدیریت موتور جستجوی پیش‌فرض و جستجوی سایت</translation>
@@ -1336,7 +1329,6 @@
 <translation id="3218181027817787318">خویشاوند</translation>
 <translation id="3218388919950135939">فقط درصورتی از <ph name="BEGIN_LINK" />این سایت غیرایمن<ph name="END_LINK" /> بازدید کنید که مطمئن باشید خطرات آن را درک می‌کنید.</translation>
 <translation id="3219056262712778751">ویدیو به‌دلیل خطایی نامشخص ازدست رفت.</translation>
-<translation id="3222066309010235055">پیش رندر: <ph name="PRERENDER_CONTENTS_NAME" /></translation>
 <translation id="3223287115535306850">نماد متحرک راه‌اندازی برنامه</translation>
 <translation id="3223425961342298674">مکان مجاز نیست</translation>
 <translation id="3225277284238802910">‫<ph name="FIELD_1" /> یا <ph name="FIELD_2" /> لازم است</translation>
@@ -1611,7 +1603,6 @@
 <translation id="3676592649209844519">شناسه دستگاه:</translation>
 <translation id="3677008721441257057">‏منظورتان &lt;a href="#" id="dont-proceed-link"&gt;<ph name="DOMAIN" />&lt;/a&gt; است؟</translation>
 <translation id="3678029195006412963">درخواست امضا نشد</translation>
-<translation id="3678156199662914018">برنامهٔ افزودنی: <ph name="EXTENSION_NAME" /></translation>
 <translation id="3678529606614285348">‏صفحه را در پنجره‌ «ناشناس» جدیدی باز کنید (Ctrl-Shift-N)</translation>
 <translation id="3678914302246317895">کد درستی‌سنجی <ph name="OTP_LENGTH" /> رقمی را وارد کنید</translation>
 <translation id="3681007416295224113">اطلاعات گواهی</translation>
@@ -1648,7 +1639,6 @@
 <translation id="372429172604983730">برنامه‌هایی که می‌توانند موجب این خطا شوند شامل ضدویروس‌ها، دیوار آتش و نرم‌افزار فیلتر کردن وب یا پراکسی هستند.</translation>
 <translation id="3727101516080730231">‏<ph name="CREATE_GOOGLE_SLIDE_FOCUSED_FRIENDLY_MATCH_TEXT" />؛ برای ایجاد سریع ارائه جدید در «اسلایدنگار Google»، کلید «جهش» و سپس «ورود» را فشار دهید</translation>
 <translation id="3727309136762649052">فضای نام</translation>
-<translation id="3727473233247516571">قاب فرعی حافظه پنهان عقب-جلو: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="3727850735097852673">‏برای استفاده از «مدیر گذرواژه Google» با macOS Keychain، برنامه Chrome را مجدداً راه‌اندازی کنید و دسترسی به Keychain را مجاز کنید. پس‌از راه‌اندازی مجدد، برگه‌هایتان دوباره باز می‌شوند.</translation>
 <translation id="3728173127485570463">‏مرورگر Chrome ازاین‌پس برای تکمیل خودکار گذرواژه‌ها نیازی به اثر انگشت شما نخواهد داشت</translation>
 <translation id="3729811201279509483">افزودن دستی زبانه‌ها</translation>
@@ -2480,7 +2470,6 @@
 <translation id="5089810972385038852">ایالت</translation>
 <translation id="5093232627742069661">‏تاخوردگی Z شکل</translation>
 <translation id="5093417502834168387">برای وارد شدن به سیستم مشکل دارید؟ روش دیگری را امتحان کنید</translation>
-<translation id="5093569275467863761">قاب فرعی ناشناس ذخیره‌شده در حافظه پنهان عقب-جلو: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="5094747076828555589">‏این سرور نتوانست اثبات کند که این <ph name="DOMAIN" /> است؛ گواهی امنیت آن مورداعتماد Chromium نیست. علت این موضوع می‌توان پیکربندی اشتباه باشد یا مهاجمی اتصال شما را قطع کرده است.</translation>
 <translation id="5096066272198024688">درحال ذخیره کردن اطلاعات شما…</translation>
 <translation id="5097099694988056070">‏آمار دستگاه مانند استفاده از CPU یا RAM</translation>
@@ -2759,7 +2748,6 @@
 <translation id="5541546772353173584">افزودن ایمیل</translation>
 <translation id="5543452229212526547">‏نوشتار، محتوا، و نشانی وب صفحه‌ای که در آن درحال نوشتن هستید به Google ارسال می‌شوند. افراد بازبین از محتوای شما برای بهبود هوش مصنوعی استفاده نخواهند کرد. سازمان شما هرزمان بخواهد می‌تواند این تنظیمات را تغییر دهد.</translation>
 <translation id="5543722831081909240">۱۸۰ درجه</translation>
-<translation id="554517701842997186">پردازش‌کننده</translation>
 <translation id="5546252337258681768">دستگاه آزاد است</translation>
 <translation id="5548606607480005320">بررسی ایمنی</translation>
 <translation id="554868699913876106">برنامه تمرینی ۸ هفته‌ای برای دوِ ۵ کیلومتری پیش‌نویس کنید</translation>
@@ -2780,7 +2768,6 @@
 <translation id="5572434905385510939">۲۸ × ۲۲ اینچ</translation>
 <translation id="5573090972398558474">سازمان شما این صفحه را در «حالت ناشناس» مسدود کرده است.</translation>
 <translation id="5573641252776268565">ویرایش گذرنامه</translation>
-<translation id="5575473780076478375">افزونه ناشناس: <ph name="EXTENSION_NAME" /></translation>
 <translation id="5580958916614886209">ماه انقضا را بررسی و دوباره امتحان کنید</translation>
 <translation id="5582453333200265572">به‌روز کردن کارت شناسایی</translation>
 <translation id="5583442610070676234">کنش‌های بیشتر برای جدول مقایسه <ph name="COMPARE_SET_NAME" /></translation>
@@ -3335,7 +3322,6 @@
 <translation id="6506936645890046535">می‌تواند درخواست کند به کوکی‌ها دسترسی داشته باشد</translation>
 <translation id="6506959208958864820">پاکت</translation>
 <translation id="6507117483253822672">در هر جای وب با اطمینان بیشتری بنویسید</translation>
-<translation id="6508261954199872201">برنامه: <ph name="APP_NAME" /></translation>
 <translation id="6508722015517270189">‏بازراه‌اندازی Chrome</translation>
 <translation id="6513005815064132016">می‌تواند ردیابی موقعیت دوربین را درخواست دهد</translation>
 <translation id="6516242269547757923">‏بدون استفاده از برنامه بانک، در Chrome پرداخت کنید</translation>
@@ -3801,7 +3787,6 @@
 <translation id="7319430975418800333">A3</translation>
 <translation id="7320336641823683070">راهنمای اتصال</translation>
 <translation id="7328315434053660512">باز کردن «پنجره مجزا»</translation>
-<translation id="7332053360324989309">Dedicated Worker: <ph name="SCRIPT_URL" /></translation>
 <translation id="733354035281974745">لغو حساب محلی دستگاه</translation>
 <translation id="7334320624316649418">&amp;بازانجام تغییر ترتیب</translation>
 <translation id="7335157162773372339">می‌تواند برای استفاده از دوربین درخواست دهد</translation>
@@ -3875,7 +3860,6 @@
 <translation id="742435751935045381">برنامه‌ها و افزونه‌های نصب‌شده در نمایه کاری شما</translation>
 <translation id="7425037327577270384">کمک به نوشتن</translation>
 <translation id="7426745633088095666">برگه‌های هم‌رسانی‌شده</translation>
-<translation id="7427348830195639090">صفحه پس‌زمینه: <ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7429429656042611765">اجرایی</translation>
 <translation id="7430649113830485349">مرور کنش‌های کلیدی</translation>
 <translation id="7432774160230062882">‏هویتتان را درستی‌سنجی کنید تا Chromium بتواند اطلاعات پرداخت شما را تکمیل کند.</translation>
@@ -4000,7 +3984,6 @@
 <translation id="7627785503571172573">عکس (فیلم)</translation>
 <translation id="762844065391966283">حذف تک تک</translation>
 <translation id="7629058630148860366">نشانی محل کار</translation>
-<translation id="7629827748548208700">برگه: <ph name="TAB_NAME" /></translation>
 <translation id="7631072086707140121">‏نشانی وب باید https باشد.</translation>
 <translation id="7633909222644580952">داده‌های عملکرد و گزارش‌های خرابی</translation>
 <translation id="7634963626477752453">در پوشه <ph name="FOLDER_NAME" /> شما ذخیره شد</translation>
@@ -4168,7 +4151,6 @@
 <translation id="7892865709991296481">تنظیمات پرداخت</translation>
 <translation id="7894280532028510793">اگر املا صحیح است، <ph name="BEGIN_LINK" />«عیب‌یابی شبکه» را اجرا کنید<ph name="END_LINK" />.</translation>
 <translation id="7901831439558593470">پاکت ۹×۷ اینچی</translation>
-<translation id="7903925330883316394">ابزار کمکی: <ph name="UTILITY_TYPE" /></translation>
 <translation id="7905064834449738336">‏وقتی از گذرواژه‌ای استفاده کنید، Chromium به شما هشدار می‌دهد آیا این گذرواژه در فضای آنلاین منتشر شده است یا نه. هنگام انجام این کار، نام‌های کاربری و گذرواژه‌های شما رمزگذاری می‌شود تا اشخاص دیگر، ازجمله Google نتوانند آن‌ها را بخوانند.</translation>
 <translation id="7906177144646315659">{NUM_HOURS,plural, =1{‫۱ ساعت پیش ایجاد شده است}one{‫{NUM_HOURS} ساعت پیش ایجاد شده است}other{‫{NUM_HOURS} ساعت پیش ایجاد شده است}}</translation>
 <translation id="7908648876066812348">درحال روشن کردن کارت مجازی</translation>
@@ -4249,7 +4231,6 @@
 <translation id="8028993641010258682">اندازه</translation>
 <translation id="8029829038322015001">قرمز ۱</translation>
 <translation id="8032546467100845887">شفاف</translation>
-<translation id="8035059678007243127">صفحه ناشناس ذخیره‌شده در حافظه پنهان عقب-جلو: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="8035152190676905274">قلم</translation>
 <translation id="803703704549420287">پاک کردن فیلترها</translation>
 <translation id="8037117624646282037">افرادی که اخیراً از دستگاه استفاده کرده‌اند</translation>
@@ -4415,7 +4396,6 @@
 <translation id="8312841338723044391">زنده</translation>
 <translation id="8314036873065514376">نام فروشنده</translation>
 <translation id="8316555157357957253">هم‌اکنون درحال استفاده است</translation>
-<translation id="8318680582681577962">‏قاب فرعی PDF ناشناس: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8319414634934645341">کاربرد کلید توسعه یافته</translation>
 <translation id="831997045666694187">شب</translation>
 <translation id="8321448084834652864">‏هر زمان که بخواهید می‌توانید موتور جستجوی پیش‌فرض را در تنظیمات Chromium تغییر دهید.</translation>
@@ -4581,7 +4561,6 @@
 <translation id="8601206103050338563">‏راستی‌آزمایی سرویس گیرنده TLS WWW</translation>
 <translation id="8604103095921958091">صفحه شرایط خدمات «الآن خریدن، پراخت بعداً» به‌صورت کامل باز شده است.</translation>
 <translation id="8605014984308506350">‏این هشدار را به این دلیل می‌بینید که این سایت از HTTPS پشتیبانی نمی‌کند و در «حالت مجزا» هستید. <ph name="LEARN_MORE" /></translation>
-<translation id="8615618338313291042">برنامه ناشناس: <ph name="APP_NAME" /></translation>
 <translation id="8617269623452051934">استفاده از دستگاه</translation>
 <translation id="8619130384334725124">برنامه پیش‌فرض فعلی</translation>
 <translation id="8620276786115098679">پاکت کاکو ۷</translation>
@@ -4722,7 +4701,6 @@
 <translation id="885730110891505394">‏اشتراک‌گذاری با Google</translation>
 <translation id="8858065207712248076">‏Chrome توصیه می‌کند اگر از گذرواژه <ph name="BEGIN_BOLD" /><ph name="ORG_NAME" /><ph name="END_BOLD" /> خود در سایت دیگری استفاده کردید آن را بازنشانی کنید.</translation>
 <translation id="885906927438988819">‏اگر املا صحیح است، <ph name="BEGIN_LINK" />«عیب‌یابی شبکه Windows» را اجرا کنید<ph name="END_LINK" />.</translation>
-<translation id="8859174528519900719">قاب فرعی: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8861482055962701239">‏این اطلاعات در «کیف پول Google» شما ذخیره نشد. درعوض، در Chrome این دستگاه ذخیره شد. دفعه بعدی که از آن استفاده کنید، Chrome پیشنهاد می‌دهد آن را در «کیف پول» ذخیره کنید.</translation>
 <translation id="8863218129525348270">برای اینکه دفعه بعد پرداخت سریع‌تری داشته باشید، کارتتان را در دستگاهتان ذخیره کنید</translation>
 <translation id="8866481888320382733">خطا در تجزیه تنظیمات خط‌مشی</translation>
@@ -4756,7 +4734,6 @@
 <translation id="8910898109640902752">۱۰ × ۸ اینچ</translation>
 <translation id="8912362522468806198">‏‫حساب Google</translation>
 <translation id="8914504000324227558">‏راه‌اندازی مجدد Chrome</translation>
-<translation id="8916476537757519021">قاب فرعی ناشناس: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8918062451146297192">‏کد تأیید کارت مجازی (CVC)</translation>
 <translation id="8919895429178014996">پنهان کردن همه موارد</translation>
 <translation id="8919989290032064330">هویتتان را برای تکمیل خودکار روش‌های پرداخت درستی‌سنجی می‌کنید؟</translation>

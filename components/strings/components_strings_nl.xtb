@@ -121,7 +121,6 @@ Anders wordt dit geblokkeerd door je privacyinstellingen. Hierdoor werkt de cont
 <translation id="1198412233443148072"><ph name="MEMBER_FIRST_NAME" /> heeft het tabblad <ph name="WEBSITE_TITLE" /> verwijderd</translation>
 <translation id="1201402288615127009">Volgende</translation>
 <translation id="1201895884277373915">Meer van deze site</translation>
-<translation id="1203942045716040624">Gedeelde worker: <ph name="SCRIPT_URL" /></translation>
 <translation id="1204184165594298176">{0,plural, =1{Bestand kan niet worden gekopieerd}other{<ph name="FILE_COUNT" /> bestanden kunnen niet worden gekopieerd}}</translation>
 <translation id="1205344127823614428">Je kunt automatisch gegevens voor kaarten invullen die zijn opgeslagen in Google Wallet.</translation>
 <translation id="1206967143813997005">Onjuiste eerste handtekening</translation>
@@ -408,13 +407,13 @@ Anders wordt dit geblokkeerd door je privacyinstellingen. Hierdoor werkt de cont
 <translation id="1664389769577564606">Flexo-fotopolymeer</translation>
 <translation id="1667730174533834274">te verifiëren dat jij het bent voordat je instellingen wijzigt</translation>
 <translation id="1668071460721346172">E-mail krijgen</translation>
-<translation id="1670070366970670971">Pdf-subframe: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="1670861525135254448">Voertuig opslaan</translation>
 <translation id="1674504678466460478"><ph name="SOURCE_LANGUAGE" /> naar <ph name="TARGET_LANGUAGE" /></translation>
 <translation id="1682696192498422849">Korte zijde eerst</translation>
 <translation id="1683083957814090281">Voertuig beveiligd updaten</translation>
 <translation id="168693727862418163">Deze beleidswaarde kan niet worden gevalideerd op basis van het bijbehorende schema en wordt genegeerd.</translation>
 <translation id="168841957122794586">Het servercertificaat bevat een zwakke cryptografische sleutel.</translation>
+<translation id="1688473540025662423"><ph name="ATTACHMENT_TITLE" /> verwijderen</translation>
 <translation id="1688718429648938412">Klantenkaart opslaan in Wallet</translation>
 <translation id="1689333818294560261">Bijnaam</translation>
 <translation id="1699651774646344471">Je kunt nu adressen uit je Google-account gebruiken</translation>
@@ -689,7 +688,6 @@ Anders wordt dit geblokkeerd door je privacyinstellingen. Hierdoor werkt de cont
 <translation id="2154144347038514978">Automatisch starten op je apparaat</translation>
 <translation id="2154484045852737596">Pas bewerken</translation>
 <translation id="2155260325161282517">5 x 7 inch</translation>
-<translation id="2156294658807918600">Service worker: <ph name="SCRIPT_URL" /></translation>
 <translation id="2156467141257470387">Je kunt opgeslagen adressen gebruiken in meerdere Google-producten. Dit heeft geen invloed op je bestaande werkadres. Het wordt opgeslagen in je Google-account, <ph name="ACCOUNT" />.</translation>
 <translation id="2157640075051554492">Meldingen voor prijstracking</translation>
 <translation id="2161656808144014275">Tekst</translation>
@@ -706,7 +704,6 @@ Anders wordt dit geblokkeerd door je privacyinstellingen. Hierdoor werkt de cont
 <translation id="2174875517416416684">Je transactie is mislukt. Er is geen geld van je rekening afgeschreven.</translation>
 <translation id="2175630235841878061">Je kunt bestanden groter dan 100 MB niet downloaden</translation>
 <translation id="217631816678106981">Niet plakken</translation>
-<translation id="2177950615300672361">Incognitotabblad: <ph name="TAB_NAME" /></translation>
 <translation id="2178665390943006934">Knop Chrome updaten. Activeer deze om Chrome te updaten vanuit de Chrome-instellingen.</translation>
 <translation id="2178904466768126352">Aanvallers op de site die je probeerde te bezoeken, kunnen schadelijke software installeren waarmee items zoals je wachtwoorden, foto's, berichten of creditcardnummers kunnen worden gestolen of verwijderd.</translation>
 <translation id="2179003720612888584"><ph name="SITE_TITLE" /> op <ph name="SITE_DOMAIN_NAME" /></translation>
@@ -774,7 +771,6 @@ Anders wordt dit geblokkeerd door je privacyinstellingen. Hierdoor werkt de cont
 <translation id="2277949605527755300"><ph name="URL" /> wil je handen volgen</translation>
 <translation id="22792995594807632">Check bestanden voordat je ze downloadt</translation>
 <translation id="2279607542590042584">Toegangssleutel • Apple Wachtwoorden</translation>
-<translation id="2282146716419988068">GPU-proces</translation>
 <translation id="2283340219607151381">Adressen opslaan en invullen</translation>
 <translation id="2283447177162560884"><ph name="PAGE_TITLE" /> verwijderd</translation>
 <translation id="2283599456633275070">Reizen</translation>
@@ -906,6 +902,7 @@ Anders wordt dit geblokkeerd door je privacyinstellingen. Hierdoor werkt de cont
 <translation id="2482878487686419369">Meldingen</translation>
 <translation id="248348093745724435">Apparaatbeleid</translation>
 <translation id="248395913932153421">Dag</translation>
+<translation id="2484466472376869486">Hier wordt je geschiedenis getoond</translation>
 <translation id="2491120439723279231">Het servercertificaat bevat fouten.</translation>
 <translation id="2491414235131909199">Deze pagina is geblokkeerd door een extensie</translation>
 <translation id="2493122313108999546">Formaat aangepast</translation>
@@ -1013,7 +1010,6 @@ Anders wordt dit geblokkeerd door je privacyinstellingen. Hierdoor werkt de cont
 <translation id="2656194288057285221">Knop Chrome-tip sluiten, druk op Enter om te sluiten</translation>
 <translation id="2657637947725373811">{0,plural, =1{Vertrouwelijk bestand overzetten?}other{Vertrouwelijke bestanden overzetten?}}</translation>
 <translation id="2660779039299703961">Gebeurtenis</translation>
-<translation id="2661315027005813059">Pagina in Back-Forward Cache: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="2664887757054927933">{COUNT,plural, =0{Geen}=1{1 wachtwoord (voor <ph name="DOMAIN_LIST" />)}=2{2 wachtwoorden (voor <ph name="DOMAIN_LIST" />)}other{# wachtwoorden (voor <ph name="DOMAIN_LIST" />)}}</translation>
 <translation id="2666092431469916601">Boven</translation>
 <translation id="2666117266261740852">Andere tabbladen of apps sluiten</translation>
@@ -1190,7 +1186,6 @@ Anders wordt dit geblokkeerd door je privacyinstellingen. Hierdoor werkt de cont
 <translation id="2985848978986605722">Gebruik de pijl-links of pijl-rechts om door de bronlinks te navigeren.</translation>
 <translation id="2986485254770343131">Camerabestanden opslaan</translation>
 <translation id="2987034854559945715">Geen overeenkomende functies</translation>
-<translation id="2988018669686457659">Extra weergaveprogramma</translation>
 <translation id="2989742184762224133">Twee nietjes boven</translation>
 <translation id="2991174974383378012">Delen met websites</translation>
 <translation id="299122504639061328">Beheer je standaard zoekmachine en Site Search</translation>
@@ -1332,7 +1327,6 @@ Het kan langer dan normaal duren voordat je app wordt gestart.</translation>
 <translation id="3218181027817787318">Relatief</translation>
 <translation id="3218388919950135939">Ga alleen naar <ph name="BEGIN_LINK" />deze onveilige site<ph name="END_LINK" /> als je zeker weet dat je de risico's begrijpt.</translation>
 <translation id="3219056262712778751">Video is verloren gegaan door een onbekende fout</translation>
-<translation id="3222066309010235055">PreRender: <ph name="PRERENDER_CONTENTS_NAME" /></translation>
 <translation id="3223287115535306850">Trilling bij app-lancering</translation>
 <translation id="3223425961342298674">Locatie niet toegestaan</translation>
 <translation id="3225277284238802910"><ph name="FIELD_1" /> of <ph name="FIELD_2" /> is vereist</translation>
@@ -1605,7 +1599,6 @@ Het kan langer dan normaal duren voordat je app wordt gestart.</translation>
 <translation id="3676592649209844519">Apparaat-ID:</translation>
 <translation id="3677008721441257057">Bedoelde je &lt;a href="#" id="dont-proceed-link"&gt;<ph name="DOMAIN" />&lt;/a&gt;?</translation>
 <translation id="3678029195006412963">Verzoek kan niet worden ondertekend</translation>
-<translation id="3678156199662914018">Extensie: <ph name="EXTENSION_NAME" /></translation>
 <translation id="3678529606614285348">Pagina openen in een nieuw incognitovenster (Ctrl-Shift-N)</translation>
 <translation id="3678914302246317895">Voer de <ph name="OTP_LENGTH" />-cijferige verificatiecode in</translation>
 <translation id="3681007416295224113">Certificaatgegevens</translation>
@@ -1642,7 +1635,6 @@ Het kan langer dan normaal duren voordat je app wordt gestart.</translation>
 <translation id="372429172604983730">Apps die deze fout kunnen veroorzaken, omvatten antivirussoftware, firewalls en webfilter- of proxysoftware.</translation>
 <translation id="3727101516080730231"><ph name="CREATE_GOOGLE_SLIDE_FOCUSED_FRIENDLY_MATCH_TEXT" />, druk op Tab en daarna op Enter om snel een nieuwe Google-presentatie in Presentaties te maken</translation>
 <translation id="3727309136762649052">Naamruimte</translation>
-<translation id="3727473233247516571">Subframe in Back-Forward Cache: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="3727850735097852673">Als je Google Wachtwoordmanager wilt gebruiken met macOS-sleutelhanger, herstart je Chrome en sta je sleutelhangertoegang toe. Je tabbladen worden opnieuw geopend na de herstart.</translation>
 <translation id="3728173127485570463">De Chrome-browser heeft je vingerafdruk niet meer nodig om wachtwoorden automatisch in te vullen</translation>
 <translation id="3729811201279509483">Tabbladen handmatig toevoegen</translation>
@@ -2473,7 +2465,6 @@ Je kunt ook contact opnemen met de site-eigenaar en voorstellen dat die upgradet
 <translation id="5089810972385038852">Staat</translation>
 <translation id="5093232627742069661">Zigzagvouw</translation>
 <translation id="5093417502834168387">Je kunt niet inloggen? Probeer iets anders</translation>
-<translation id="5093569275467863761">Incognitosubframe in Back-Forward Cache: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="5094747076828555589">De server kan niet bewijzen dat dit <ph name="DOMAIN" /> is. Het beveiligingscertificaat van de server wordt niet vertrouwd door Chromium. Dit kan worden veroorzaakt door een verkeerde configuratie of een aanvaller die je verbinding onderschept.</translation>
 <translation id="5096066272198024688">Je informatie opslaan...</translation>
 <translation id="5097099694988056070">Apparaatstatistieken zoals CPU-/RAM-gebruik rapporteren</translation>
@@ -2752,7 +2743,6 @@ Je kunt ook contact opnemen met de site-eigenaar en voorstellen dat die upgradet
 <translation id="5541546772353173584">E-mailadres toevoegen</translation>
 <translation id="5543452229212526547">Je tekst en de content en URL van de pagina waarop je schrijft, worden naar Google gestuurd. Je content wordt niet door menselijke reviewers gebruikt om AI te verbeteren. Je organisatie kan deze instellingen op elk moment wijzigen.</translation>
 <translation id="5543722831081909240">180 graden</translation>
-<translation id="554517701842997186">Weergaveprogramma</translation>
 <translation id="5546252337258681768">Apparaat ontgrendeld</translation>
 <translation id="5548606607480005320">Veiligheidscheck</translation>
 <translation id="554868699913876106">Stel een trainingsschema van 8 weken op voor 5 km hardlopen</translation>
@@ -2773,7 +2763,6 @@ Je kunt ook contact opnemen met de site-eigenaar en voorstellen dat die upgradet
 <translation id="5572434905385510939">22 x 28 inch</translation>
 <translation id="5573090972398558474">Je organisatie heeft deze pagina geblokkeerd in de incognitomodus.</translation>
 <translation id="5573641252776268565">Paspoort bewerken</translation>
-<translation id="5575473780076478375">Incognito-extensie: <ph name="EXTENSION_NAME" /></translation>
 <translation id="5580958916614886209">Controleer de vervalmaand en probeer het opnieuw</translation>
 <translation id="5582453333200265572">Identiteitskaart updaten</translation>
 <translation id="5583442610070676234">Meer acties voor vergelijkingstabel <ph name="COMPARE_SET_NAME" /></translation>
@@ -3327,7 +3316,6 @@ Je kunt ook contact opnemen met de site-eigenaar en voorstellen dat die upgradet
 <translation id="6506936645890046535">Kan vragen om toegang tot cookies</translation>
 <translation id="6506959208958864820">Envelop</translation>
 <translation id="6507117483253822672">Overal op internet met meer vertrouwen schrijven</translation>
-<translation id="6508261954199872201">Applicatie: <ph name="APP_NAME" /></translation>
 <translation id="6508722015517270189">Chrome opnieuw starten</translation>
 <translation id="6513005815064132016">Kan vragen of deze site je camerapositie mag bijhouden</translation>
 <translation id="6516242269547757923">Betaal in Chrome zonder je bank-app te gebruiken</translation>
@@ -3793,7 +3781,6 @@ Aanvullende informatie:
 <translation id="7319430975418800333">A3</translation>
 <translation id="7320336641823683070">Hulp bij verbinding maken</translation>
 <translation id="7328315434053660512">Geïsoleerd venster openen</translation>
-<translation id="7332053360324989309">Specifieke worker: <ph name="SCRIPT_URL" /></translation>
 <translation id="733354035281974745">Lokaal account op apparaat overschrijven</translation>
 <translation id="7334320624316649418">&amp;Opnieuw volgorde wijzigen</translation>
 <translation id="7335157162773372339">Kan vragen of deze site je camera mag gebruiken</translation>
@@ -3867,7 +3854,6 @@ Aanvullende informatie:
 <translation id="742435751935045381">Geïnstalleerde apps en extensies in je werkprofiel</translation>
 <translation id="7425037327577270384">Help me met schrijven</translation>
 <translation id="7426745633088095666">Gedeelde tabbladen</translation>
-<translation id="7427348830195639090">Achtergrondpagina: <ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7429429656042611765">Executive</translation>
 <translation id="7430649113830485349">Belangrijke acties beoordelen</translation>
 <translation id="7432774160230062882">Laat verifiëren dat jij het bent zodat Chromium je betalingsgegevens kan invullen.</translation>
@@ -3992,7 +3978,6 @@ Aanvullende informatie:
 <translation id="7627785503571172573">Foto (film)</translation>
 <translation id="762844065391966283">Eén tegelijk</translation>
 <translation id="7629058630148860366">Werkadres</translation>
-<translation id="7629827748548208700">Tabblad: <ph name="TAB_NAME" /></translation>
 <translation id="7631072086707140121">URL moet https zijn.</translation>
 <translation id="7633909222644580952">Prestatiegegevens en crashrapporten</translation>
 <translation id="7634963626477752453">Opgeslagen in je map <ph name="FOLDER_NAME" /></translation>
@@ -4160,7 +4145,6 @@ Aanvullende informatie:
 <translation id="7892865709991296481">betaalinstellingen</translation>
 <translation id="7894280532028510793">Als de spelling klopt, <ph name="BEGIN_LINK" />voer je een netwerkcontrole uit<ph name="END_LINK" />.</translation>
 <translation id="7901831439558593470">Envelop 7 x 9 inch</translation>
-<translation id="7903925330883316394">Hulpprogramma: <ph name="UTILITY_TYPE" /></translation>
 <translation id="7905064834449738336">Als je een wachtwoord gebruikt, waarschuwt Chromium je als het online is gepubliceerd. Als dit wordt gedaan, zijn je wachtwoorden en gebruikersnamen versleuteld, zodat ze door niemand (ook niet Google) kunnen worden gelezen.</translation>
 <translation id="7906177144646315659">{NUM_HOURS,plural, =1{1 uur geleden gemaakt}other{{NUM_HOURS} uur geleden gemaakt}}</translation>
 <translation id="7908648876066812348">Virtuele kaart aanzetten</translation>
@@ -4241,7 +4225,6 @@ Aanvullende informatie:
 <translation id="8028993641010258682">Grootte</translation>
 <translation id="8029829038322015001">Rood 1</translation>
 <translation id="8032546467100845887">Transparantie</translation>
-<translation id="8035059678007243127">Incognitopagina in Back-Forward Cache: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="8035152190676905274">Pen</translation>
 <translation id="803703704549420287">Filters wissen</translation>
 <translation id="8037117624646282037">Wie het apparaat recent heeft gebruikt</translation>
@@ -4407,7 +4390,6 @@ Aanvullende informatie:
 <translation id="8312841338723044391">LIVE</translation>
 <translation id="8314036873065514376">Naam van de verkoper</translation>
 <translation id="8316555157357957253">Nu in gebruik</translation>
-<translation id="8318680582681577962">Incognito-pdf-subframe: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8319414634934645341">Uitgebreid sleutelgebruik</translation>
 <translation id="831997045666694187">Avond</translation>
 <translation id="8321448084834652864">Je kunt je zoekmachine op elk moment wijzigen via de instellingen van Chromium.</translation>
@@ -4573,7 +4555,6 @@ Aanvullende informatie:
 <translation id="8601206103050338563">TLS WWW-clientverificatie</translation>
 <translation id="8604103095921958091">Scherm met servicevoorwaarden voor Koop nu, betaal later is op volledige hoogte geopend.</translation>
 <translation id="8605014984308506350">Je ziet deze waarschuwing omdat deze site geen HTTPS ondersteunt en je in de geïsoleerde modus zit. <ph name="LEARN_MORE" /></translation>
-<translation id="8615618338313291042">Incognitotoepassing: <ph name="APP_NAME" /></translation>
 <translation id="8617269623452051934">je apparaatgebruik</translation>
 <translation id="8619130384334725124">Huidige standaard</translation>
 <translation id="8620276786115098679">Envelop Kaku 7</translation>
@@ -4714,7 +4695,6 @@ Aanvullende informatie:
 <translation id="885730110891505394">Delen met Google</translation>
 <translation id="8858065207712248076">Chrome raadt je aan het wachtwoord voor <ph name="BEGIN_BOLD" /><ph name="ORG_NAME" /><ph name="END_BOLD" /> opnieuw in te stellen als je het voor andere sites hebt hergebruikt.</translation>
 <translation id="885906927438988819">Als de spelling klopt, <ph name="BEGIN_LINK" />voer je een Windows-netwerkcontrole uit<ph name="END_LINK" />.</translation>
-<translation id="8859174528519900719">Subframe: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8861482055962701239">Kan deze informatie niet opslaan in je Google Wallet. De informatie is opgeslagen in Chrome op dit apparaat. Chrome biedt je aan de informatie op te slaan in Wallet als je het de volgende keer gebruikt.</translation>
 <translation id="8863218129525348270">Sla je kaart op je apparaat op, zodat je de volgende keer sneller kunt betalen</translation>
 <translation id="8866481888320382733">Fout bij het parseren van beleidsinstellingen</translation>
@@ -4748,7 +4728,6 @@ Aanvullende informatie:
 <translation id="8910898109640902752">8 x 10 inch</translation>
 <translation id="8912362522468806198">Google-account</translation>
 <translation id="8914504000324227558">Chrome opnieuw starten</translation>
-<translation id="8916476537757519021">Incognito-subframe: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8918062451146297192">CVC voor virtuele kaart</translation>
 <translation id="8919895429178014996">Alle items verbergen</translation>
 <translation id="8919989290032064330">Wil je laten verifiëren dat jij het bent zodat betaalmethoden automatisch worden ingevuld?</translation>

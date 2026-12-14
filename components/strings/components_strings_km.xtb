@@ -122,7 +122,6 @@
 <translation id="1198412233443148072"><ph name="MEMBER_FIRST_NAME" /> បានដក​ផ្ទាំង “<ph name="WEBSITE_TITLE" />” ចេញ</translation>
 <translation id="1201402288615127009">បន្ទាប់</translation>
 <translation id="1201895884277373915">របស់ជាច្រើនទៀតពីគេហទំព័រនេះ</translation>
-<translation id="1203942045716040624">Shared Worker: <ph name="SCRIPT_URL" /></translation>
 <translation id="1204184165594298176">{0,plural, =1{បានទប់ស្កាត់​មិនឱ្យចម្លង​ឯកសារ}other{បានទប់ស្កាត់​មិនឱ្យចម្លង​ឯកសារ <ph name="FILE_COUNT" />}}</translation>
 <translation id="1205344127823614428">អ្នកអាច​បំពេញស្វ័យប្រវត្តិ​នូវ​កាត​ដែល​ត្រូវបាន​រក្សាទុក​នៅក្នុង Google Wallet។</translation>
 <translation id="1206967143813997005">ហត្ថលេខាខ្លីមិនល្អ</translation>
@@ -409,7 +408,6 @@
 <translation id="1664389769577564606">ប៉ូលីមែរសំយោគ Flexo</translation>
 <translation id="1667730174533834274">ផ្ទៀងផ្ទាត់​ថាជាអ្នក មុនពេល​អ្នក​ប្ដូរការកំណត់​បាន</translation>
 <translation id="1668071460721346172">ទទួល​អ៊ីមែល</translation>
-<translation id="1670070366970670971">ស៊ុមរង PDF៖ <ph name="SUBFRAME_SITE" /></translation>
 <translation id="1670861525135254448">រក្សាទុក​ព័ត៌មានយានជំនិះ</translation>
 <translation id="1674504678466460478"><ph name="SOURCE_LANGUAGE" /> ទៅ <ph name="TARGET_LANGUAGE" /></translation>
 <translation id="1682696192498422849">គែមខ្លី​មុនគេ</translation>
@@ -692,7 +690,6 @@
 <translation id="2154144347038514978">ចាប់ផ្ដើមដោយស្វ័យប្រវត្តិលើឧបករណ៍របស់អ្នក</translation>
 <translation id="2154484045852737596">កែសម្រួលកាត</translation>
 <translation id="2155260325161282517">5 x 7 in</translation>
-<translation id="2156294658807918600">បុគ្គលិក​បម្រើសេវាកម្ម៖ <ph name="SCRIPT_URL" /></translation>
 <translation id="2156467141257470387">អ្នកអាចប្រើអាសយដ្ឋានដែលបានរក្សាទុកនៅលើផលិតផល Google។ ការធ្វើបែបនេះ​នឹងមិន​ផ្លាស់ប្ដូរ​អាសយដ្ឋាន​កន្លែង​ធ្វើការ​ដែលអ្នក​មានស្រាប់​នោះទេ។ វានឹង​ត្រូវបាន​រក្សាទុក​នៅក្នុង​គណនី Google របស់អ្នក <ph name="ACCOUNT" />។</translation>
 <translation id="2157640075051554492">ការជូនដំណឹង​អំពី​ការតាមដាន​តម្លៃ</translation>
 <translation id="2161656808144014275">អត្ថបទ</translation>
@@ -709,7 +706,6 @@
 <translation id="2174875517416416684">ប្រតិបត្តិការ​របស់អ្នក​មិនបាន​សម្រេចទេ។ មិនបាន​ដកប្រាក់​ពីគណនី​របស់អ្នក​ឡើយ។</translation>
 <translation id="2175630235841878061">មិនអាចទាញយកឯកសារលើសពី 100MB បានទេ</translation>
 <translation id="217631816678106981">កុំ​ដាក់ចូល</translation>
-<translation id="2177950615300672361">ផ្ទាំងអនាមិក៖ <ph name="TAB_NAME" /></translation>
 <translation id="2178665390943006934">ប៊ូតុង "ដំឡើងកំណែ Chrome", បើកដំណើរការ ដើម្បីដំឡើងកំណែ Chrome ពីការកំណត់ Chrome របស់អ្នក</translation>
 <translation id="2178904466768126352">អ្នកវាយប្រហារ​នៅលើ​គេហទំព័រ​ដែលអ្នកបានសាកល្បងចូលមើល អាចដំឡើង​កម្មវិធី​គ្រោះថ្នាក់​ដែលលួច ឬលុបអ្វីៗ ដូចជា​ពាក្យសម្ងាត់ រូបថត សារ ឬ​លេខកាតឥណទាន​របស់អ្នក​ជាដើម។</translation>
 <translation id="2179003720612888584"><ph name="SITE_TITLE" /> នៅលើ <ph name="SITE_DOMAIN_NAME" /></translation>
@@ -777,7 +773,6 @@
 <translation id="2277949605527755300"><ph name="URL" /> ចង់តាមដានដៃរបស់អ្នក</translation>
 <translation id="22792995594807632">តម្រូវឱ្យ​ពិនិត្យមើល មុនពេល​ទាញយក</translation>
 <translation id="2279607542590042584">កូដសម្ងាត់ • Apple Passwords</translation>
-<translation id="2282146716419988068">ដំណើរការ GPU</translation>
 <translation id="2283340219607151381">រក្សាទុក និង​បំពេញ​អាសយដ្ឋាន</translation>
 <translation id="2283447177162560884">បានលុប '<ph name="PAGE_TITLE" />'</translation>
 <translation id="2283599456633275070">ការ​ធ្វើដំណើរ</translation>
@@ -1018,7 +1013,6 @@
 <translation id="2656194288057285221">ប៊ូតុង​ច្រានចោល​គន្លឹះ Chrome, ចុច Enter ដើម្បី​ច្រានចោល</translation>
 <translation id="2657637947725373811">{0,plural, =1{ផ្ទេរ​ឯកសារ​សម្ងាត់​ឬ?}other{ផ្ទេរ​ឯកសារ​សម្ងាត់​ឬ?}}</translation>
 <translation id="2660779039299703961">ព្រឹត្តិការណ៍</translation>
-<translation id="2661315027005813059">ទំព័រនៃ​ឃ្លាំងបម្រុងទុក​ទំព័រក្នុងសភាពដើម​ទាំងស្រុង៖ <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="2664887757054927933">{COUNT,plural, =0{គ្មាន}=1{ពាក្យ​សម្ងាត់ 1 (សម្រាប់ <ph name="DOMAIN_LIST" />)}=2{ពាក្យ​សម្ងាត់ 2 (សម្រាប់ <ph name="DOMAIN_LIST" />)}other{ពាក្យ​សម្ងាត់ # (សម្រាប់ <ph name="DOMAIN_LIST" />)}}</translation>
 <translation id="2666092431469916601">ខាងលើ</translation>
 <translation id="2666117266261740852">បិទផ្ទាំង ឬកម្មវិធីផ្សេងទៀត</translation>
@@ -1195,7 +1189,6 @@
 <translation id="2985848978986605722">ប្រើ​គ្រាប់ចុច​ព្រួញទៅ​ឆ្វេង ឬស្ដាំ ដើម្បី​រុករក​តំណ​ប្រភព។</translation>
 <translation id="2986485254770343131">កំពុង​រក្សាទុក​ឯកសារ​កាមេរ៉ា</translation>
 <translation id="2987034854559945715">គ្មាន​មុខងារ​ដែលត្រូវគ្នា​ទេ</translation>
-<translation id="2988018669686457659">កម្មវិធីបំប្លែងបម្រុង</translation>
 <translation id="2989742184762224133">កិប​ពីរគ្រាប់​ខាងលើ</translation>
 <translation id="2991174974383378012">ការចែករំលែកជាមួយគេហទំព័រ</translation>
 <translation id="299122504639061328">គ្រប់គ្រងការស្វែងរកនៅលើគេហទំព័រ និងម៉ាស៊ីនស្វែងរកលំនាំដើមរបស់អ្នក</translation>
@@ -1340,7 +1333,6 @@
 <translation id="3218181027817787318">ពាក់ព័ន្ធ</translation>
 <translation id="3218388919950135939">ចូលមើល<ph name="BEGIN_LINK" />គេហទំព័រ​ដែលគ្មាន​សុវត្ថិភាពនេះ<ph name="END_LINK" /> លុះត្រាតែអ្នក​ប្រាកដថា អ្នកយល់ដឹងអំពី​ហានិភ័យ។</translation>
 <translation id="3219056262712778751">បាត់​វីដេអូ ដោយសារតែ​បញ្ហាដែល​មិនស្គាល់</translation>
-<translation id="3222066309010235055">មុនបម្លែង៖ <ph name="PRERENDER_CONTENTS_NAME" /></translation>
 <translation id="3223287115535306850">រូបកំពុងដំណើរការនៃការចាប់ផ្ដើមកម្មវិធី</translation>
 <translation id="3223425961342298674">មិនបានអនុញ្ញាតឱ្យប្រើទីតាំងទេ</translation>
 <translation id="3225277284238802910">តម្រូវឱ្យ​បំពេញ<ph name="FIELD_1" /> ឬ<ph name="FIELD_2" /></translation>
@@ -1615,7 +1607,6 @@
 <translation id="3676592649209844519">លេខ​សម្គាល់​ឧបករណ៍៖</translation>
 <translation id="3677008721441257057">តើអ្នកចង់មានន័យថា &lt;a href="#" id="dont-proceed-link"&gt;<ph name="DOMAIN" />&lt;/a&gt; មែនទេ?</translation>
 <translation id="3678029195006412963">សំណើមិនអាចចុះហត្ថលេខាបានទេ</translation>
-<translation id="3678156199662914018">កម្មវិធីបន្ថែម៖ <ph name="EXTENSION_NAME" /></translation>
 <translation id="3678529606614285348">បើក​ទំព័រ​នៅក្នុង​ផ្ទាំង​ឯកជនថ្មី (Ctrl-Shift-N)</translation>
 <translation id="3678914302246317895">បញ្ចូល​លេខកូដ​ផ្ទៀងផ្ទាត់ <ph name="OTP_LENGTH" /> ខ្ទង់</translation>
 <translation id="3681007416295224113">ព័ត៌មានវិញ្ញាបនប័ត្រ</translation>
@@ -1652,7 +1643,6 @@
 <translation id="372429172604983730">កម្មវិធីដែលអាចបណ្តាលឱ្យមានបញ្ហានេះ រួមមានកម្មវិធីកម្ចាត់មេរោគ ជញ្ជាំងភ្លើង និងកម្មវិធីត្រងបណ្តាញ ឬប្រូកស៊ី។</translation>
 <translation id="3727101516080730231"><ph name="CREATE_GOOGLE_SLIDE_FOCUSED_FRIENDLY_MATCH_TEXT" />, ចុច Tab រួចចុច Enter ដើម្បីបង្កើត​បទបង្ហាញ Google ថ្មី​នៅក្នុង​កម្មវិធីបទបង្ហាញ​បានរហ័ស</translation>
 <translation id="3727309136762649052">លំហឈ្មោះ</translation>
-<translation id="3727473233247516571">ស៊ុមរងនៃ​ឃ្លាំងបម្រុងទុក​ទំព័រក្នុងសភាពដើម​ទាំងស្រុង៖ <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="3727850735097852673">ដើម្បីប្រើ​កម្មវិធី​គ្រប់គ្រង​ពាក្យសម្ងាត់​ជាមួយ macOS Keychain សូម​ចាប់ផ្តើម Chrome ឡើងវិញ និង​អនុញ្ញាត​សិទ្ធិចូលប្រើ Keychain។ ផ្ទាំង​របស់អ្នក​នឹងបើក​ឡើងវិញ បន្ទាប់ពី​ចាប់ផ្តើម​ឡើងវិញ។</translation>
 <translation id="3728173127485570463">កម្មវិធីរុករកតាមអ៊ីនធឺណិត Chrome នឹងលែងត្រូវការស្នាម​ម្រាមដៃរបស់អ្នក ដើម្បីបំពេញពាក្យ​សម្ងាត់ដោយស្វ័យប្រវត្តិទៀតហើយ</translation>
 <translation id="3729811201279509483">បញ្ចូលផ្ទាំងដោយផ្ទាល់ដៃ</translation>
@@ -2485,7 +2475,6 @@
 <translation id="5089810972385038852">រដ្ឋ</translation>
 <translation id="5093232627742069661">បត់​ជាអក្សរ Z</translation>
 <translation id="5093417502834168387">មានបញ្ហា​ក្នុងការ​ចូលគណនីឬ? សូម​សាកល្បង​វិធី​ផ្សេងទៀត</translation>
-<translation id="5093569275467863761">ស៊ុមរងឯកជនដែលបានរក្សាទុកក្នុង​ឃ្លាំងបម្រុងទុក​ទំព័រក្នុងសភាពដើម​ទាំងស្រុង​៖ <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="5094747076828555589">ម៉ាស៊ីនមេនេះមិនអាចបង្ហាញថាវាជា <ph name="DOMAIN" /> ទេ វិញ្ញាបនប័ត្រសុវត្ថិភាពរបស់វាមិនអាចត្រូវបានជឿជាក់ដោយ Chromium ទេ។ នេះអាចបណ្តាលមកពីការកំណត់មិនត្រឹមត្រូវ ឬមានការស្ទាក់ការភ្ជាប់របស់អ្នកពីអ្នកវាយប្រហារ។</translation>
 <translation id="5096066272198024688">កំពុងរក្សាទុកព័ត៌មានរបស់អ្នក...</translation>
 <translation id="5097099694988056070">ស្ថិតិឧបករណ៍​ដូចជាការប្រើប្រាស់ CPU/RAM ជាដើម</translation>
@@ -2764,7 +2753,6 @@
 <translation id="5541546772353173584">បញ្ចូល​អ៊ីមែល</translation>
 <translation id="5543452229212526547">អក្សរ​របស់អ្នក ព្រមទាំង​ខ្លឹមសារ និង URL នៃទំព័រ​ដែលអ្នក​កំពុងសរសេរ​នឹងត្រូវបាន​ផ្ញើទៅ Google។ ខ្លឹមសារ​របស់អ្នក​នឹងមិន​ត្រូវបាន​ប្រើប្រាស់​ដោយ​អ្នកត្រួត​ពិនិត្យជា​មនុស្ស ដើម្បី​កែលម្អ AI នោះទេ។ ស្ថាប័ន​របស់អ្នក​អាចប្ដូរ​ការកំណត់​ទាំងនេះ​នៅពេល​ណាក៏បាន។</translation>
 <translation id="5543722831081909240">180 ដឺក្រេ</translation>
-<translation id="554517701842997186">កម្មវិធី​បំប្លែង</translation>
 <translation id="5546252337258681768">បាន​ដោះ​សោ​ឧបករណ៍</translation>
 <translation id="5548606607480005320">ការពិនិត្យ​សុវត្ថិភាព</translation>
 <translation id="554868699913876106">ព្រាងកាលវិភាគហ្វឹកហាត់រយៈពេល 8 សប្ដាហ៍សម្រាប់ការរត់ 5 គីឡូម៉ែត្រ</translation>
@@ -2785,7 +2773,6 @@
 <translation id="5572434905385510939">22 x 28 in</translation>
 <translation id="5573090972398558474">ស្ថាប័ន​របស់អ្នក​បាន​ទប់ស្កាត់​ទំព័រនេះ​នៅក្នុង​មុខងារ​ឯកជន។</translation>
 <translation id="5573641252776268565">កែ​លិខិត​ឆ្លងដែន</translation>
-<translation id="5575473780076478375">កម្មវិធីបន្ថែមអនាមិក៖ <ph name="EXTENSION_NAME" /></translation>
 <translation id="5580958916614886209">ពិនិត្យមើល​ខែ​ផុត​កំណត់​របស់អ្នក​ រួច​ព្យាយាម​ម្តង​ទៀត​</translation>
 <translation id="5582453333200265572">ធ្វើបច្ចុប្បន្នភាព​កាតសម្គាល់ខ្លួន</translation>
 <translation id="5583442610070676234">សកម្មភាពច្រើនទៀតសម្រាប់តារាងប្រៀបធៀប <ph name="COMPARE_SET_NAME" /></translation>
@@ -3340,7 +3327,6 @@
 <translation id="6506936645890046535">អាច​ស្នើសុំ​ចូលប្រើ​ខូគី</translation>
 <translation id="6506959208958864820">ស្រោម​សំបុត្រ</translation>
 <translation id="6507117483253822672">សរសេរដោយមានទំនុកចិត្តកាន់តែខ្លាំងនៅគ្រប់ទីកន្លែងលើបណ្ដាញ</translation>
-<translation id="6508261954199872201">កម្មវិធី៖ <ph name="APP_NAME" /></translation>
 <translation id="6508722015517270189">ចាប់ផ្តើម Chrome ឡើងវិញ</translation>
 <translation id="6513005815064132016">អាចស្នើសុំ​តាមដាន​ទីតាំង​កាមេរ៉ា​របស់អ្នក</translation>
 <translation id="6516242269547757923">ទូទាត់​នៅក្នុង Chrome ដោយ​មិនប្រើ​កម្មវិធី​ធនាគារ​របស់អ្នក</translation>
@@ -3805,7 +3791,6 @@
 <translation id="7319430975418800333">A3</translation>
 <translation id="7320336641823683070">ជំនួយ​ការតភ្ជាប់</translation>
 <translation id="7328315434053660512">បើកផ្ទាំងដាច់ដោយឡែក</translation>
-<translation id="7332053360324989309">Dedicated Worker: <ph name="SCRIPT_URL" /></translation>
 <translation id="733354035281974745">ការលុបពីលើ​គណនី​មូលដ្ឋាន​ក្នុង​ឧបករណ៍</translation>
 <translation id="7334320624316649418">ធ្វើការតម្រៀបឡើងវិញ</translation>
 <translation id="7335157162773372339">អាច​ស្នើសុំប្រើ​កាមេរ៉ា​របស់អ្នក</translation>
@@ -3879,7 +3864,6 @@
 <translation id="742435751935045381">កម្មវិធី និងកម្មវិធីបន្ថែម​ដែលបានដំឡើងនៅក្នុងកម្រងព័ត៌មានការងាររបស់អ្នក</translation>
 <translation id="7425037327577270384">ជួយខ្ញុំក្នុងការសរសេរ</translation>
 <translation id="7426745633088095666">ផ្ទាំង​ដែលបាន​ចែករំលែក</translation>
-<translation id="7427348830195639090">ទំព័រផ្ទៃខាងក្រោយ៖ <ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7429429656042611765">Executive</translation>
 <translation id="7430649113830485349">ពិនិត្យមើល​សកម្មភាព​សំខាន់ៗ</translation>
 <translation id="7432774160230062882">ផ្ទៀងផ្ទាត់ថា​ជាអ្នក ដើម្បីឱ្យ Chromium អាចបំពេញ​ព័ត៌មាននៃ​ការទូទាត់ប្រាក់​របស់អ្នកបាន។</translation>
@@ -4005,7 +3989,6 @@
 <translation id="7627785503571172573">រូបថត (ហ្វ៊ីល)</translation>
 <translation id="762844065391966283">ម្ដងមួយៗ</translation>
 <translation id="7629058630148860366">អាសយដ្ឋាន​កន្លែង​ធ្វើការ</translation>
-<translation id="7629827748548208700">ផ្ទាំង៖ <ph name="TAB_NAME" /></translation>
 <translation id="7631072086707140121">URL ត្រូវតែមាន https។</translation>
 <translation id="7633909222644580952">ទិន្នន័យ​ប្រតិបត្តិការ និងរបាយការណ៍​អំពីការគាំង</translation>
 <translation id="7634963626477752453">បាន​រក្សាទុក​ទៅថត <ph name="FOLDER_NAME" /> របស់អ្នក</translation>
@@ -4173,7 +4156,6 @@
 <translation id="7892865709991296481">ការកំណត់​ការបង់ប្រាក់</translation>
 <translation id="7894280532028510793">ប្រសិនបើ​អក្ខរាវិរុទ្ធគឺត្រឹមត្រូវ <ph name="BEGIN_LINK" />សូមសាកល្បង​ដំណើរការ​ការវិភាគបណ្ដាញ<ph name="END_LINK" />។</translation>
 <translation id="7901831439558593470">ស្រោមសំបុត្រ 7 x 9 អ៊ីង</translation>
-<translation id="7903925330883316394">ឧបករណ៍ប្រើប្រាស់៖ <ph name="UTILITY_TYPE" /></translation>
 <translation id="7905064834449738336">នៅ​ពេល​អ្នក​ប្រើពាក្យ​សម្ងាត់ Chromium ប្រាប់​អ្នក​ឱ្យ​ប្រុងប្រយ័ត្ន ប្រសិន​បើ​ពាក្យសម្ងាត់នោះ​ត្រូវបានបោះផ្សាយ​លើ​អ៊ីនធឺណិត។ នៅពេល​ធ្វើដូច្នេះ ឈ្មោះអ្នកប្រើប្រាស់ និងពាក្យសម្ងាត់​របស់អ្នក​ត្រូវបាន​អ៊ីនគ្រីប ដើម្បី​កុំឱ្យអ្នកដទៃ រួមទាំង Google អាច​អានបាន។</translation>
 <translation id="7906177144646315659">{NUM_HOURS,plural, =1{បាន​បង្កើត 1 ម៉ោងមុន}other{បានបង្កើត {NUM_HOURS} ម៉ោងមុន}}</translation>
 <translation id="7908648876066812348">កំពុងបើក​កាត​និម្មិត</translation>
@@ -4255,7 +4237,6 @@
 <translation id="8028993641010258682">ទំហំ</translation>
 <translation id="8029829038322015001">ក្រហមទី 1</translation>
 <translation id="8032546467100845887">ភាពថ្លា</translation>
-<translation id="8035059678007243127">ទំព័រឯកជនដែលបានរក្សាទុកក្នុង​ឃ្លាំងបម្រុងទុក​ទំព័រក្នុងសភាពដើម​ទាំងស្រុង៖ <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="8035152190676905274">ប៊ិក</translation>
 <translation id="803703704549420287">សម្អាត​តម្រង</translation>
 <translation id="8037117624646282037">អ្នកដែលបានប្រើ​ឧបករណ៍​នាពេលថ្មីៗនេះ</translation>
@@ -4421,7 +4402,6 @@
 <translation id="8312841338723044391">ផ្សាយ​បន្តផ្ទាល់</translation>
 <translation id="8314036873065514376">ឈ្មោះ​ឈ្មួញ</translation>
 <translation id="8316555157357957253">កំពុងប្រើ​ឥឡូវនេះ</translation>
-<translation id="8318680582681577962">ស៊ុមរង PDF ឯកជន៖ <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8319414634934645341">ការប្រើប្រាស់សោបន្ថែម</translation>
 <translation id="831997045666694187">ល្ងាច</translation>
 <translation id="8321448084834652864">អ្នកអាច​ប្ដូរ​ម៉ាស៊ីន​ស្វែងរក​របស់អ្នក​នៅពេលណាក៏បាន​នៅក្នុង​ការកំណត់​របស់ Chromium។</translation>
@@ -4587,7 +4567,6 @@
 <translation id="8601206103050338563">ការសម្គាល់អត្តសញ្ញាណ TLS WWW</translation>
 <translation id="8604103095921958091">បានបើក​អេក្រង់​លក្ខខណ្ឌ​ប្រើប្រាស់ "ទិញឥឡូវនេះ ទូទាត់ពេលក្រោយ" ពេញអេក្រង់។</translation>
 <translation id="8605014984308506350">អ្នក​កំពុងមើលឃើញ​សារ​ប្រុងប្រយ័ត្ន​នេះ ដោយសារ​គេហទំព័រ​នេះ​មិនស្គាល់ HTTPS ហើយអ្នក​កំពុងប្រើ​មុខងារ​ដាច់ដោយឡែក។ <ph name="LEARN_MORE" /></translation>
-<translation id="8615618338313291042">កម្មវិធីអនាមិក៖ <ph name="APP_NAME" /></translation>
 <translation id="8617269623452051934">ការប្រើប្រាស់​ឧបករណ៍របស់អ្នក</translation>
 <translation id="8619130384334725124">លំនាំដើម​បច្ចុប្បន្ន</translation>
 <translation id="8620276786115098679">ស្រោមសំបុត្រ Kaku 7</translation>
@@ -4728,7 +4707,6 @@
 <translation id="885730110891505394">ការចែករំលែកជាមួយ Google</translation>
 <translation id="8858065207712248076">Chrome ណែនាំឱ្យ​កំណត់​ពាក្យសម្ងាត់ <ph name="BEGIN_BOLD" /><ph name="ORG_NAME" /><ph name="END_BOLD" /> របស់អ្នក​ឡើងវិញ ប្រសិនបើ​អ្នកបាន​ប្រើ​វា​ម្តងទៀត​នៅលើ​ទំព័រផ្សេង។</translation>
 <translation id="885906927438988819">ប្រសិនបើ​អក្ខរាវិរុទ្ធគឺត្រឹមត្រូវ <ph name="BEGIN_LINK" />សូមសាកល្បង​ដំណើរការ​ការវិភាគបណ្ដាញ Windows<ph name="END_LINK" />។</translation>
-<translation id="8859174528519900719">ហ្វ្រេមរង៖ <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8861482055962701239">មិនអាចរក្សាទុកព័ត៌មាននេះទៅ Google Wallet របស់អ្នកបានទេ។ វា​ត្រូវបាន​រក្សាទុក​ទៅក្នុង Chrome នៅលើ​ឧបករណ៍នេះ​ជំនួសវិញ។ Chrome នឹងផ្ដល់ការរក្សាទុកវាទៅក្នុង Wallet នៅពេលអ្នកប្រើវាលើកក្រោយ។</translation>
 <translation id="8863218129525348270">ដើម្បី​បង់ប្រាក់​បានកាន់តែលឿន​នៅលើក​ក្រោយ សូមរក្សាទុក​កាតរបស់អ្នក​ទៅក្នុង​ឧបករណ៍​របស់អ្នក</translation>
 <translation id="8866481888320382733">កំហុសឆ្គងការកំណត់គោលការណ៍ការវិភាគ</translation>
@@ -4762,7 +4740,6 @@
 <translation id="8910898109640902752">8 x 10 អ៊ីង</translation>
 <translation id="8912362522468806198">គណនី Google</translation>
 <translation id="8914504000324227558">ដំណើរការ Chrome ឡើងវិញ</translation>
-<translation id="8916476537757519021">ហ្វ្រេមរងអនាមិក៖ <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8918062451146297192">CVC សម្រាប់កាតនិម្មិត</translation>
 <translation id="8919895429178014996">លាក់ធាតុទាំងអស់</translation>
 <translation id="8919989290032064330">ផ្ទៀងផ្ទាត់​ថាជា​អ្នក ដើម្បី​បំពេញ​វិធីបង់ប្រាក់​ដោយ​ស្វ័យប្រវត្តិ​ឬ?</translation>

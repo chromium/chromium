@@ -891,6 +891,7 @@
 <translation id="1947136734041527201">讓您使用具有身分服務的帳戶來登入網站</translation>
 <translation id="1949054568937504107">你所在地區的熱門搜尋引擎</translation>
 <translation id="1949332606889020901">當機 ID</translation>
+<translation id="1949393936404125385"><ph name="MEMORY" /> (<ph name="MEMORY_LIVE" /> 使用中)</translation>
 <translation id="1949980990364952348">應用程式名稱</translation>
 <translation id="1951823516285577843">尋找替代擴充程式</translation>
 <translation id="1953626242273481999">允許遠端偵錯嗎？</translation>
@@ -2117,6 +2118,7 @@
 <translation id="3275464924531706548">收合<ph name="HEADER" /></translation>
 <translation id="3275778913554317645">在視窗中開啟</translation>
 <translation id="3277325180914877290">放大文字</translation>
+<translation id="3278775704893809168">切換至直向分頁，即可保持網頁標題可見，並輕鬆管理分頁群組</translation>
 <translation id="3280237271814976245">另存為(&amp;A)…</translation>
 <translation id="3280243678470289153">繼續使用 Chrome</translation>
 <translation id="3282210178675490297">正在與 <ph name="APP_NAME" /> 共用此標籤</translation>
@@ -2862,6 +2864,7 @@
 <translation id="4029556917477724407">從「<ph name="PAGE_TITLE" />」頁面返回</translation>
 <translation id="4031179711345676612">已允許使用麥克風</translation>
 <translation id="4031527940632463547">已封鎖感應器</translation>
+<translation id="4032175885665689035">分頁太擠擁？</translation>
 <translation id="4033471457476425443">新增資料夾</translation>
 <translation id="4033963223187371752">即使是安全的網站，仍有可能嵌入不安全的圖片或網站頁框等內容</translation>
 <translation id="4034824040120875894">打印機</translation>
@@ -2968,6 +2971,7 @@
 <translation id="4172051516777682613">永遠顯示</translation>
 <translation id="4172944993779635350">「<ph name="URL" />」的密碼只會儲存至此裝置。如要在其他裝置上使用，請將項目儲存至帳戶。</translation>
 <translation id="4173129130568053653">Gemini 可助你預約、建立購物車，或執行你指派的其他任務。</translation>
+<translation id="4174920474171386888">想再用 Chrome 版 Gemini？㩒一下視窗頂部嘅 Gemini 掣就得。</translation>
 <translation id="4175137578744761569">淺紫色和白色</translation>
 <translation id="4176463684765177261">已停用</translation>
 <translation id="4176864026061939326">此裝置已受管理。裝置管理員要求為 <ph name="USER_EMAIL_ADDRESS" /> 帳戶建立新的個人檔案</translation>
@@ -3947,6 +3951,7 @@
 <translation id="5235050375939235066">要解除安裝應用程式嗎？</translation>
 <translation id="5235750401727657667">取代新分頁開啟時顯示的網頁</translation>
 <translation id="5235961530490811036">在你輸入時提供拼字、文法和標點符號修正建議</translation>
+<translation id="5237529163603674330">下次想詢問網頁相關問題時，請按一下這裡</translation>
 <translation id="5238301240406177137">儲存在帳戶中</translation>
 <translation id="523862956770478816">網站權限</translation>
 <translation id="5240247138804326767">調整分割檢視畫面</translation>
@@ -3972,6 +3977,7 @@
 <translation id="526622169288322445">可以對「<ph name="ADDRESS_SUMMARY" />」執行嘅其他動作</translation>
 <translation id="5267544731219369573">如要使用技能，請使用已啟用「Chrome 版 Gemini」的 Google 帳戶登入 Chrome</translation>
 <translation id="5267572070504076962">開啟「安全瀏覽」功能可避免受危險網站的攻擊</translation>
+<translation id="5269594127152097328">最近沒有關閉任何分頁</translation>
 <translation id="5269659747698455324">解鎖密鑰</translation>
 <translation id="5269977353971873915">列印失敗</translation>
 <translation id="5271124474068841290">與 Gemini 分享當前分頁，即使切換分頁亦然。你的資料不會用於改善生成式 AI 模型。</translation>
@@ -4359,6 +4365,7 @@
 <translation id="5723508132121499792">沒有執行中的背景應用程式</translation>
 <translation id="5724723163580775373">大焦點</translation>
 <translation id="5725112283692663422">提供你對「以 AI 製作主題」的意見</translation>
+<translation id="5726517098373055214">下次想詢問網頁內容時，只需點擊這裡或按 <ph name="HOTKEY" /> 即可</translation>
 <translation id="5727728807527375859">擴充功能、應用程式及主題可能損害您的電腦，確定要繼續嗎？</translation>
 <translation id="5728072125198221967">連結的 Google 服務</translation>
 <translation id="5729712731028706266">檢視(&amp;V)</translation>
@@ -4847,6 +4854,7 @@
 <translation id="6273677812470008672">品質</translation>
 <translation id="6276246115230302286">如要跨裝置使用書籤迅速前往你喜愛的網站，請以 <ph name="EMAIL" /> 登入</translation>
 <translation id="6277105963844135994">網絡逾時</translation>
+<translation id="6278129681073705328">下次想問有關網頁問題嘅時候，只要揀視窗頂部嘅 Gemini 掣就得</translation>
 <translation id="6278428485366576908">主題背景</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">管理 Google 帳戶(&amp;G)</translation>
@@ -5657,6 +5665,7 @@
 <translation id="7137771508221868414">此操作會刪除網站儲存的資料 (共 <ph name="TOTAL_USAGE" />)，以及所安裝的應用程式</translation>
 <translation id="7138678301420049075">其他</translation>
 <translation id="7141844554192012199">檢查</translation>
+<translation id="7142647359534494366">想再用 Chrome 版 Gemini？點擊一下即可。</translation>
 <translation id="714301620504747562">瀏覽和搜尋比標準預先載入更快捷</translation>
 <translation id="7144856456372460176">安裝(&amp;I) <ph name="APP" />…</translation>
 <translation id="7144878232160441200">重試</translation>
@@ -6455,6 +6464,7 @@
 <translation id="8018298733481692628">要刪除此設定檔嗎？</translation>
 <translation id="8018313076035239964">控制網站可使用的資料，以及可向您顯示的內容</translation>
 <translation id="801927266093816478">管理網站使用 Cookie 和你資料的方式</translation>
+<translation id="8019287756929464919">部分功能會將資料傳送至 Google，詳情請查看相關設定</translation>
 <translation id="802154636333426148">下載失敗</translation>
 <translation id="8023133589013344428">在 ChromeOS Flex 設定中管理語言</translation>
 <translation id="8023801379949507775">立即更新擴充功能</translation>
@@ -6480,6 +6490,7 @@
 <translation id="803771048473350947">檔案</translation>
 <translation id="8037801708772278989">剛檢查過</translation>
 <translation id="8038111231936746805">(預設)</translation>
+<translation id="8040059848165158050">你關閉的分頁和視窗會在這裡顯示一小時。</translation>
 <translation id="804060420274176929">在 iOS 上提醒我</translation>
 <translation id="8041089156583427627">提供意見</translation>
 <translation id="8041093619605951337">高興</translation>
@@ -6595,6 +6606,7 @@
 <translation id="8163152278172770963">不允許網站自動進入畫中畫</translation>
 <translation id="8163708146810922598">由舊到新</translation>
 <translation id="8164842729077473463">繼續禁止此網站使用識別碼來播放受保護的內容</translation>
+<translation id="8165789580595874008">立即試用</translation>
 <translation id="8168423969194642240">你現可使用工作專用 Gemini 瀏覽。系統會根據機構檔案和服務尋找資料或提供答案。</translation>
 <translation id="8168435359814927499">內容</translation>
 <translation id="8169165065843881617">{NUM_TABS,plural, =1{將分頁新增至閱讀清單}other{將分頁新增至閱讀清單}}</translation>
@@ -6686,6 +6698,7 @@
 <translation id="8260177673299865994">改善下載保護功能</translation>
 <translation id="8261378640211443080">這個擴充功能未列在 <ph name="IDS_EXTENSION_WEB_STORE_TITLE" /> 中，可能是在您不知情的情況下加入瀏覽器。</translation>
 <translation id="8261506727792406068">刪除</translation>
+<translation id="8262511836401011407">查看更多網頁標題</translation>
 <translation id="8263149565724023141">相關網絡軟件</translation>
 <translation id="8263228331881858381">已儲存密鑰</translation>
 <translation id="8264024885325823677">此設定由管理員管理。</translation>
@@ -6809,6 +6822,7 @@
 <translation id="8398877366907290961">仍要繼續</translation>
 <translation id="8399282673057829204">查看密碼</translation>
 <translation id="8399889560226245071">{SELECTED_ITEMS,plural, =0{書籤}=1{書籤 ({SELECTED_ITEMS})}other{書籤 ({SELECTED_ITEMS})}}</translation>
+<translation id="8401381774125364040">嘗試將分頁移至側邊</translation>
 <translation id="8403807918453631441">「<ph name="BRAND" />」可檢查您儲存的密碼。</translation>
 <translation id="8405118833120731611">{0,plural, =1{關閉此個人檔案}other{關閉此個人檔案 (# 個視窗)}}</translation>
 <translation id="8407199357649073301">記錄等級：</translation>
@@ -7408,6 +7422,7 @@
 <translation id="9042893549633094279">私隱權和安全性</translation>
 <translation id="9043264199499366189">訂閱 ChromeOS Flex 系統事件</translation>
 <translation id="9046240419485318563">瀏覽回憶</translation>
+<translation id="9047064072195978514">下次想問有關網頁問題嘅時候，請揀視窗頂部嘅 Gemini 掣，或者㩒 <ph name="HOTKEY" /> 鍵</translation>
 <translation id="9050666287014529139">複雜密碼</translation>
 <translation id="905137631551495997">擴充程式</translation>
 <translation id="905145695813415387">「<ph name="LOCAL_FOLDER" />」只會儲存至此裝置。如果將此資料夾移至「<ph name="LOCAL_FOLDER" />」，就無法在其他裝置上存取。</translation>

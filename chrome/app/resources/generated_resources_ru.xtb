@@ -882,6 +882,7 @@
 <translation id="1947136734041527201">Позволяет выполнять вход на сайтах через сервисы подтверждения личности.</translation>
 <translation id="1949054568937504107">Популярно в вашем регионе</translation>
 <translation id="1949332606889020901">Идентификаторы сбоев</translation>
+<translation id="1949393936404125385"><ph name="MEMORY" /> (<ph name="MEMORY_LIVE" /> активно)</translation>
 <translation id="1949980990364952348">Название приложения</translation>
 <translation id="1951823516285577843">Найти аналог</translation>
 <translation id="1953626242273481999">Разрешить удаленную отладку?</translation>
@@ -2107,6 +2108,7 @@
 <translation id="3275464924531706548">Свернуть <ph name="HEADER" /></translation>
 <translation id="3275778913554317645">Открыть в отдельном окне</translation>
 <translation id="3277325180914877290">Увеличить размер шрифта</translation>
+<translation id="3278775704893809168">Попробуйте использовать вертикальные вкладки, чтобы видеть заголовки страниц и легко управлять группами вкладок.</translation>
 <translation id="3280237271814976245">Сохранить &amp;как...</translation>
 <translation id="3280243678470289153">Продолжить в Chrome</translation>
 <translation id="3282210178675490297">Демонстрация вкладки здесь: <ph name="APP_NAME" /></translation>
@@ -2852,6 +2854,7 @@
 <translation id="4029556917477724407"><ph name="PAGE_TITLE" />: перейти на предыдущую страницу</translation>
 <translation id="4031179711345676612">Доступ к микрофону разрешен</translation>
 <translation id="4031527940632463547">Использование датчиков запрещено</translation>
+<translation id="4032175885665689035">Вкладки не вмещаются?</translation>
 <translation id="4033471457476425443">Новая папка</translation>
 <translation id="4033963223187371752">Безопасные сайты могут содержать небезопасный встроенный контент, например изображения или фреймы.</translation>
 <translation id="4034824040120875894">Принтер</translation>
@@ -2958,6 +2961,7 @@
 <translation id="4172051516777682613">Показывать всегда</translation>
 <translation id="4172944993779635350">Пароль для сайта "<ph name="URL" />" сохранен только на этом устройстве. Добавьте его в аккаунт Google, чтобы использовать на других устройствах.</translation>
 <translation id="4173129130568053653">Gemini помогает записываться на прием, добавлять товары в корзину и выполнять другие задачи.</translation>
+<translation id="4174920474171386888">Хотите снова использовать Gemini в Chrome? Просто нажмите кнопку Gemini в верхней части окна.</translation>
 <translation id="4175137578744761569">Сиреневый с белым</translation>
 <translation id="4176463684765177261">Отключено</translation>
 <translation id="4176864026061939326">Это управляемое устройство. Его администратор требует создать новый профиль для аккаунта <ph name="USER_EMAIL_ADDRESS" />.</translation>
@@ -3937,6 +3941,7 @@
 <translation id="5235050375939235066">Удалить приложение?</translation>
 <translation id="5235750401727657667">Замена страницы, которая появляется на новой вкладке</translation>
 <translation id="5235961530490811036">Предлагает исправления орфографических, грамматических и пунктуационных ошибок во время ввода текста.</translation>
+<translation id="5237529163603674330">Нажмите здесь, если захотите задать вопрос о странице.</translation>
 <translation id="5238301240406177137">Сохранить в аккаунте</translation>
 <translation id="523862956770478816">Разрешения на доступ к сайтам</translation>
 <translation id="5240247138804326767">Упорядочить параллельный просмотр</translation>
@@ -3962,6 +3967,7 @@
 <translation id="526622169288322445">Другие действия с адресом <ph name="ADDRESS_SUMMARY" /></translation>
 <translation id="5267544731219369573">Чтобы использовать их, войдите в аккаунт Google, в котором включен Gemini в Chrome.</translation>
 <translation id="5267572070504076962">Чтобы обеспечить защиту от опасных сайтов, включите Безопасный просмотр.</translation>
+<translation id="5269594127152097328">Нет недавно закрытых вкладок или окон</translation>
 <translation id="5269659747698455324">Разблокировать ключи доступа</translation>
 <translation id="5269977353971873915">Печать не выполнена</translation>
 <translation id="5271124474068841290">Предоставлять Gemini доступ к текущей вкладке, даже если вы перешли на другую. Эти данные не используются для улучшения моделей генеративного ИИ.</translation>
@@ -4352,6 +4358,7 @@
 <translation id="5723508132121499792">Нет приложений, работающих в фоновом режиме</translation>
 <translation id="5724723163580775373">Большой фокус</translation>
 <translation id="5725112283692663422">Оставить отзыв о создании тем с помощью ИИ</translation>
+<translation id="5726517098373055214">Нажмите здесь или используйте <ph name="HOTKEY" />, если захотите задать вопрос о странице.</translation>
 <translation id="5727728807527375859">Расширения и темы могут причинить вред вашему компьютеру. Продолжить?</translation>
 <translation id="5728072125198221967">Связанные сервисы Google</translation>
 <translation id="5729712731028706266">&amp;Вид</translation>
@@ -4841,6 +4848,7 @@
 <translation id="6273677812470008672">Качество</translation>
 <translation id="6276246115230302286">Чтобы быстро переходить на любимые сайты, используя закладки со всех своих устройств, войдите в аккаунт <ph name="EMAIL" />.</translation>
 <translation id="6277105963844135994">Время ожидания сети истекло</translation>
+<translation id="6278129681073705328">Когда захотите задать вопрос о странице, нажмите кнопку Gemini в верхней части окна.</translation>
 <translation id="6278428485366576908">Тема</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">Управление аккаунтом &amp;Google</translation>
@@ -5657,6 +5665,7 @@
 <translation id="7137771508221868414">Будут удалены сохраненные данные сайтов и установленных приложений (<ph name="TOTAL_USAGE" />).</translation>
 <translation id="7138678301420049075">Другое</translation>
 <translation id="7141844554192012199">Проверка паролей</translation>
+<translation id="7142647359534494366">Хотите снова использовать Gemini в Chrome? Он всегда под рукой.</translation>
 <translation id="714301620504747562">Скорость работы браузера и поиска выше, чем со стандартной предзагрузкой.</translation>
 <translation id="7144856456372460176">&amp;Установить приложение "<ph name="APP" />"</translation>
 <translation id="7144878232160441200">Повторить</translation>
@@ -6457,6 +6466,7 @@
 <translation id="8018298733481692628">Удалить профиль?</translation>
 <translation id="8018313076035239964">Выбрать, какие данные отправлять сайтам и какой контент показывать на веб-страницах</translation>
 <translation id="801927266093816478">Настроить то, как сайты используют файлы cookie и ваши данные</translation>
+<translation id="8019287756929464919">Некоторые из этих функций отправляют данные в Google. Подробную информацию можно найти в настройках.</translation>
 <translation id="802154636333426148">Ошибка скачивания</translation>
 <translation id="8023133589013344428">Управление языковыми параметрами в настройках Chrome OS Flex</translation>
 <translation id="8023801379949507775">Обновить расширения</translation>
@@ -6482,6 +6492,7 @@
 <translation id="803771048473350947">Файл</translation>
 <translation id="8037801708772278989">Проверено только что.</translation>
 <translation id="8038111231936746805">(по умолчанию)</translation>
+<translation id="8040059848165158050">Здесь отображаются вкладки и окна, закрытые не более часа назад.</translation>
 <translation id="804060420274176929">Напомнить на устройстве iOS</translation>
 <translation id="8041089156583427627">Отправить отзыв</translation>
 <translation id="8041093619605951337">Радостное</translation>
@@ -6597,6 +6608,7 @@
 <translation id="8163152278172770963">Запретить сайтам автоматически открывать окна "Картинка в картинке"</translation>
 <translation id="8163708146810922598">сначала старые</translation>
 <translation id="8164842729077473463">По-прежнему запрещать этому сайту использовать идентификаторы для воспроизведения защищенного контента</translation>
+<translation id="8165789580595874008">Попробовать</translation>
 <translation id="8168423969194642240">Теперь вы можете использовать Gemini для работы. Gemini может находить информацию и давать ответы на основе данных из файлов и сервисов вашей организации.</translation>
 <translation id="8168435359814927499">Контент</translation>
 <translation id="8169165065843881617">{NUM_TABS,plural, =1{Добавить вкладку в список для чтения}one{Добавить вкладки в список для чтения}few{Добавить вкладки в список для чтения}many{Добавить вкладки в список для чтения}other{Добавить вкладки в список для чтения}}</translation>
@@ -6688,6 +6700,7 @@
 <translation id="8260177673299865994">Улучшите защиту от опасных файлов</translation>
 <translation id="8261378640211443080"><ph name="IDS_EXTENSION_WEB_STORE_TITLE" /> не содержит сведений об этом расширении, то есть оно могло быть установлено без вашего ведома.</translation>
 <translation id="8261506727792406068">Удалить</translation>
+<translation id="8262511836401011407">Больше заголовков страниц</translation>
 <translation id="8263149565724023141">Связанные приложения</translation>
 <translation id="8263228331881858381">Ключ доступа сохранен</translation>
 <translation id="8264024885325823677">Этим параметром управляет администратор</translation>
@@ -6811,6 +6824,7 @@
 <translation id="8398877366907290961">Продолжить все равно</translation>
 <translation id="8399282673057829204">Показать пароль</translation>
 <translation id="8399889560226245071">{SELECTED_ITEMS,plural, =0{Закладки}=1{{SELECTED_ITEMS} закладка}one{{SELECTED_ITEMS} закладка}few{{SELECTED_ITEMS} закладки}many{{SELECTED_ITEMS} закладок}other{{SELECTED_ITEMS} закладки}}</translation>
+<translation id="8401381774125364040">Переместите вкладки вбок</translation>
 <translation id="8403807918453631441"><ph name="BRAND" /> сможет проверить ваши пароли, когда вы сохраните их</translation>
 <translation id="8405118833120731611">{0,plural, =1{Закрыть все окна этого профиля (1)}one{Закрыть все окна этого профиля (#)}few{Закрыть все окна этого профиля (#)}many{Закрыть все окна этого профиля (#)}other{Закрыть все окна этого профиля (#)}}</translation>
 <translation id="8407199357649073301">Уровень:</translation>
@@ -7412,6 +7426,7 @@
 <translation id="9042893549633094279">Конфиденциальность и безопасность</translation>
 <translation id="9043264199499366189">Подписка на системные события ChromeOS Flex</translation>
 <translation id="9046240419485318563">Просмотреть память</translation>
+<translation id="9047064072195978514">Когда захотите задать вопрос о странице, нажмите кнопку Gemini в верхней части окна или используйте <ph name="HOTKEY" />.</translation>
 <translation id="9050666287014529139">Кодовая фраза</translation>
 <translation id="905137631551495997">Расширения</translation>
 <translation id="905145695813415387">Папка "<ph name="LOCAL_FOLDER" />" сохранена только на этом устройстве. Она станет недоступна на других устройствах, если вы переместите ее в папку "<ph name="LOCAL_FOLDER" />".</translation>

@@ -882,6 +882,7 @@
 <translation id="1947136734041527201">ඔබට අනන්‍යතා සේවාවක් සමඟ ඇති ගිණුම භාවිතයෙන් වෙබ් අඩවි වෙත පිරීමට ඉඩ දෙයි</translation>
 <translation id="1949054568937504107">ඔබේ කලාපයේ ජනප්‍රියයි</translation>
 <translation id="1949332606889020901">බිඳ වැටීම් IDs</translation>
+<translation id="1949393936404125385"><ph name="MEMORY" /> (<ph name="MEMORY_LIVE" /> සජීවී)</translation>
 <translation id="1949980990364952348">යෙදුමේ නම</translation>
 <translation id="1951823516285577843">විකල්පය සොයා ගන්න</translation>
 <translation id="1953626242273481999">දුරස්ථ නිදොස් කිරීමට ඉඩ දෙන්න ද?</translation>
@@ -2108,6 +2109,7 @@
 <translation id="3275464924531706548"><ph name="HEADER" /> හකුළන්න</translation>
 <translation id="3275778913554317645">කවුළුවක් විවෘත කරන්න</translation>
 <translation id="3277325180914877290">පෙළ විශාල කරන්න</translation>
+<translation id="3278775704893809168">සිරස් ටැබ වෙත මාරු වීමෙන් පිටු මාතෘකා දෘශ්‍යමානව තබා ගෙන ටැබ සමූහ පහසුවෙන් කළමනාකරණය කරන්න</translation>
 <translation id="3280237271814976245">&amp;ලෙස සුරකින්න...</translation>
 <translation id="3280243678470289153">Chrome තුළ සිටින්න</translation>
 <translation id="3282210178675490297"><ph name="APP_NAME" /> වෙත පටිත්තක් බෙදා ගැනීම</translation>
@@ -2853,6 +2855,7 @@
 <translation id="4029556917477724407"><ph name="PAGE_TITLE" /> පිටුව සිට ආපසු</translation>
 <translation id="4031179711345676612">මයික්‍රෆෝනයට ඉඩ දෙන ලදී</translation>
 <translation id="4031527940632463547">සංවේදක අවහිරයි</translation>
+<translation id="4032175885665689035">ටැබ පිරී තිබේ ද?</translation>
 <translation id="4033471457476425443">නව ෆෝල්ඩරය එක් කරන්න</translation>
 <translation id="4033963223187371752">ආරක්ෂිත අඩවි ආරක්ෂිත නොවන රූප හෝ වෙබ් රාමු වැනි අන්තර්ගතය කාවැද්දිය හැකිය</translation>
 <translation id="4034824040120875894">මුද්‍රකය</translation>
@@ -6452,6 +6455,7 @@
 <translation id="8018298733481692628">මෙම පැතිකඩ මකන්නද?</translation>
 <translation id="8018313076035239964">වෙබ් අඩවි භාවිත කළ හැකි තොරතුරු සහ ඔවුන් ඔබට පෙන්විය හැකි අන්තර්ගතය පාලනය කරන්න</translation>
 <translation id="801927266093816478">වෙබ් අඩවි කුකීස් සහ ඔබේ දත්ත භාවිත කරන ආකාරය කළමනාකරණය කරන්න</translation>
+<translation id="8019287756929464919">මෙම විශේෂාංගවලින් සමහරක් Google වෙත දත්ත යවයි. විස්තර සඳහා අදාළ සැකසීම් සමාලෝචනය කරන්න</translation>
 <translation id="802154636333426148">බාගැනීම අසමත් විය</translation>
 <translation id="8023133589013344428">ChromeOS Flex සැකසීම් තුළ භාෂා කළමනාකරණය කරන්න</translation>
 <translation id="8023801379949507775">දිගු දැන්ම යාවත්කාලීන කරන්න</translation>
@@ -6592,6 +6596,7 @@
 <translation id="8163152278172770963">පින්තූරය තුළ පින්තූරයට ස්වයංක්‍රීයව ඇතුළු වීමට අඩවිවලට ඉඩ නොදෙන්න</translation>
 <translation id="8163708146810922598">පරණම</translation>
 <translation id="8164842729077473463">ආරක්ෂිත අන්තර්ගතය වාදනය කිරීම සඳහා හඳුනාගැනීම් භාවිතා කිරීමෙන් මෙම අඩවිය අවහිර කිරීම දිගටම කරගෙන යන්න</translation>
+<translation id="8165789580595874008">දැන් එය භාවිත කර බලන්න</translation>
 <translation id="8168423969194642240">ඔබට දැන් වැඩ සඳහා ගොඩනගා ඇති Gemini සමග බ්‍රවුස් කළ හැක. එයට තොරතුරු සොයා ගැනීමට හෝ ඔබේ සංවිධානයේ ගොනු සහ සේවාවන් තුළ පදනම් වූ පිළිතුරු සැපයීමට හැක.</translation>
 <translation id="8168435359814927499">අන්තර්ගතය</translation>
 <translation id="8169165065843881617">{NUM_TABS,plural, =1{කියවීම් ලැයිස්තුවට ටැබය එක් කරන්න}one{කියවීම් ලැයිස්තුවට ටැබ එක් කරන්න}other{කියවීම් ලැයිස්තුවට ටැබ එක් කරන්න}}</translation>
@@ -6683,6 +6688,7 @@
 <translation id="8260177673299865994">බාගැනීමේ ආරක්ෂාව වැඩි දියුණු කරන්න</translation>
 <translation id="8261378640211443080">දිගුව <ph name="IDS_EXTENSION_WEB_STORE_TITLE" /> තුළ ලියාපදිංචි කර නැති අතර එය ඔබට නොදැනී එක් කර තිබේ.</translation>
 <translation id="8261506727792406068">මකන්න</translation>
+<translation id="8262511836401011407">ඔබේ පිටු මාතෘකා තවත් බලන්න</translation>
 <translation id="8263149565724023141">අදාළ යෙදුම්</translation>
 <translation id="8263228331881858381">මුරයතුර සුරකින ලදි</translation>
 <translation id="8264024885325823677">මෙම සැකසුම ඔබේ පරිපාලකයා විසින් කළමනා කෙරේ.</translation>
@@ -6806,6 +6812,7 @@
 <translation id="8398877366907290961">කෙසේ හෝ කරගෙන යන්න</translation>
 <translation id="8399282673057829204">මුරපදය බලන්න</translation>
 <translation id="8399889560226245071">{SELECTED_ITEMS,plural, =0{පිටුසන්}=1{පිටුසන් ({SELECTED_ITEMS})}one{පිටුසන් ({SELECTED_ITEMS})}other{පිටුසන් ({SELECTED_ITEMS})}}</translation>
+<translation id="8401381774125364040">ඔබේ පටිති පැත්තට ගෙන යාමට උත්සාහ කරන්න</translation>
 <translation id="8403807918453631441"><ph name="BRAND" /> හට ඔබ ඔබේ මුරපද සුරකින විට ඒවා පරීක්ෂා කළ හැක</translation>
 <translation id="8405118833120731611">{0,plural, =1{මෙම පැතිකඩ වසන්න}one{මෙම පැතිකඩ වසන්න (කවුළු #ක්)}other{මෙම පැතිකඩ වසන්න (කවුළු #ක්)}}</translation>
 <translation id="8407199357649073301">ලොග මට්ටම:</translation>

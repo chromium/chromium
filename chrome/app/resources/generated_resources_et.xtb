@@ -881,6 +881,7 @@ Paroole saate alati kontrollida menüüs <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="1947136734041527201">Logime teid veebisaitidele sisse, kasutades teie isikut tuvastavas teenuses olevat kontot</translation>
 <translation id="1949054568937504107">Populaarne teie piirkonnas</translation>
 <translation id="1949332606889020901">Kokkujooksmiste ID-d</translation>
+<translation id="1949393936404125385"><ph name="MEMORY" /> (<ph name="MEMORY_LIVE" /> aktiivne)</translation>
 <translation id="1949980990364952348">Rakenduse nimi</translation>
 <translation id="1951823516285577843">Alternatiivi otsimine</translation>
 <translation id="1953626242273481999">Kas lubada kaugsilumine?</translation>
@@ -2107,6 +2108,7 @@ Paroole saate alati kontrollida menüüs <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="3275464924531706548">Ahenda jaotist <ph name="HEADER" /></translation>
 <translation id="3275778913554317645">Ava aknana</translation>
 <translation id="3277325180914877290">Teksti kirja suurendamine</translation>
+<translation id="3278775704893809168">Hoidke lehtede pealkirjad nähtavad ja hallake hõlpsalt vahelehegruppe, lülitudes vertikaalsetele vahelehtedele.</translation>
 <translation id="3280237271814976245">Salvesta &amp;nimega...</translation>
 <translation id="3280243678470289153">Jää Chrome'i</translation>
 <translation id="3282210178675490297">Vahelehte jagatakse rakendusega <ph name="APP_NAME" /></translation>
@@ -2851,6 +2853,7 @@ kasutades juhtpaneeli funktsiooni <ph name="CONTROL_PANEL_APPLET_NAME" />.
 <translation id="4029556917477724407">Tagasi lehelt <ph name="PAGE_TITLE" /></translation>
 <translation id="4031179711345676612">Mikrofon on lubatud</translation>
 <translation id="4031527940632463547">Andurid on blokeeritud</translation>
+<translation id="4032175885665689035">Kas vahelehti on liiga palju?</translation>
 <translation id="4033471457476425443">Uue kausta lisamine</translation>
 <translation id="4033963223187371752">Turvalised saidid võivad manustada sisu, näiteks pilte või veebiraame, mis pole turvalised</translation>
 <translation id="4034824040120875894">Printer</translation>
@@ -2956,6 +2959,7 @@ kasutades juhtpaneeli funktsiooni <ph name="CONTROL_PANEL_APPLET_NAME" />.
 <translation id="4172051516777682613">Kuva alati</translation>
 <translation id="4172944993779635350">Teie domeeni „<ph name="URL" />“ parool on salvestatud ainult sellesse seadmesse. Selle kasutamiseks muudes seadmetes salvestage see oma kontole.</translation>
 <translation id="4173129130568053653">Gemini saab aidata teil kokkusaamisi broneerida, ostukorve luua või täita muid ülesandeid, mida sellele annate.</translation>
+<translation id="4174920474171386888">Kas soovite Geminit Chrome’is uuesti kasutada? Akna ülaosas olev Gemini nupp on alati vaid ühe kliki kaugusel.</translation>
 <translation id="4175137578744761569">Helelilla ja valge</translation>
 <translation id="4176463684765177261">Keelatud</translation>
 <translation id="4176864026061939326">Seda seadet hallatakse. Teie seadme administraator nõuab konto <ph name="USER_EMAIL_ADDRESS" /> jaoks uut profiili</translation>
@@ -3936,6 +3940,7 @@ kasutades juhtpaneeli funktsiooni <ph name="CONTROL_PANEL_APPLET_NAME" />.
 <translation id="5235050375939235066">Kas desinstallida rakendus?</translation>
 <translation id="5235750401727657667">Asendatakse leht, mida uue vahelehe avamisel näete</translation>
 <translation id="5235961530490811036">Soovitab sisestamise ajal parandusi õigekirja, grammatika ja kirjavahemärkide kohta.</translation>
+<translation id="5237529163603674330">Järgmine kord, kui soovite lehe kohta küsida, klikkige siin.</translation>
 <translation id="5238301240406177137">Salvesta kontole</translation>
 <translation id="523862956770478816">Saitide load</translation>
 <translation id="5240247138804326767">Poolitatud vaate kohandamine</translation>
@@ -3961,6 +3966,7 @@ kasutades juhtpaneeli funktsiooni <ph name="CONTROL_PANEL_APPLET_NAME" />.
 <translation id="526622169288322445">Rohkem toiminguid: <ph name="ADDRESS_SUMMARY" /></translation>
 <translation id="5267544731219369573">Oskuste kasutamiseks logige Chrome'i sisse Google'i kontoga, millel on Gemini Chrome'is lubatud.</translation>
 <translation id="5267572070504076962">Ohtlike saitide eest kaitsmiseks lülitage Google'i ohutu sirvimine sisse</translation>
+<translation id="5269594127152097328">Viimasel ajal pole midagi suletud</translation>
 <translation id="5269659747698455324">Hangi pääsuvõtmed</translation>
 <translation id="5269977353971873915">Printimine nurjus</translation>
 <translation id="5271124474068841290">Teie praegust vahelehte jagatakse Geminiga, isegi kui vahelehte vahetate. Teie andmeid ei kasutata generatiivse AI mudelite täiustamiseks.</translation>
@@ -4350,6 +4356,7 @@ kasutades juhtpaneeli funktsiooni <ph name="CONTROL_PANEL_APPLET_NAME" />.
 <translation id="5723508132121499792">Taustal rakendusi ei tööta</translation>
 <translation id="5724723163580775373">Suur esiletõst</translation>
 <translation id="5725112283692663422">Saatke tagasisidet teema loomise kohta AI-ga</translation>
+<translation id="5726517098373055214">Järgmine kord, kui soovite lehe kohta küsida, klikkige siin või vajutage klahvikombinatsiooni <ph name="HOTKEY" />.</translation>
 <translation id="5727728807527375859">Laiendid, rakendused ja teemad võivad teie arvutit kahjustada. Kas soovite kindlasti jätkata?</translation>
 <translation id="5728072125198221967">Lingitud Google’i teenused</translation>
 <translation id="5729712731028706266">&amp;Kuva</translation>
@@ -4839,6 +4846,7 @@ kasutades juhtpaneeli funktsiooni <ph name="CONTROL_PANEL_APPLET_NAME" />.
 <translation id="6273677812470008672">Kvaliteet</translation>
 <translation id="6276246115230302286">Selleks et pääseda oma lemmiksaitidele kiiresti juurde, kasutades järjehoidjaid kõigist oma seadmetest, logige sisse kontoga <ph name="EMAIL" />.</translation>
 <translation id="6277105963844135994">Võrgu ajalõpp</translation>
+<translation id="6278129681073705328">Järgmine kord, kui soovite lehe kohta küsida, valige akna ülaosas Gemini nupp.</translation>
 <translation id="6278428485366576908">Teema</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">Hallake oma &amp;Google'i kontot</translation>
@@ -5647,6 +5655,7 @@ Teil on veel # ohustatud parooli. Google'i paroolihaldur soovitab kohe neid paro
 <translation id="7137771508221868414">See kustutab <ph name="TOTAL_USAGE" /> ulatuses saitide ja installitud rakenduste salvestatud andmeid</translation>
 <translation id="7138678301420049075">Muu</translation>
 <translation id="7141844554192012199">Kontroll</translation>
+<translation id="7142647359534494366">Kas soovite Geminit Chrome’is uuesti kasutada? See on alati vaid ühe kliki kaugusel.</translation>
 <translation id="714301620504747562">Sirvimine ja otsimine on tavalise eelladimisega võrreldes kiirem</translation>
 <translation id="7144856456372460176">&amp;Installige rakendus <ph name="APP" /> ...</translation>
 <translation id="7144878232160441200">Proovi uuesti</translation>
@@ -6446,6 +6455,7 @@ Hoidke oma võtmefail kindlas kohas. Teil läheb seda oma laiendi uute versiooni
 <translation id="8018298733481692628">Kas kustutada see profiil?</translation>
 <translation id="8018313076035239964">Juhtige, millist teavet saavad veebisaidid kasutada ja millist sisu teile näidata</translation>
 <translation id="801927266093816478">Hallake, kuidas saidid küpsisefaile ja teie andmeid kasutavad.</translation>
+<translation id="8019287756929464919">Mõned neist funktsioonidest saadavad andmeid Google'ile. Üksikasjade nägemiseks vaadake üle asjakohased seaded.</translation>
 <translation id="802154636333426148">Allalaadimine ebaõnnestus</translation>
 <translation id="8023133589013344428">Keelte haldamine Chrome OS Flexi seadetes</translation>
 <translation id="8023801379949507775">Värskenda laiendusi kohe</translation>
@@ -6471,6 +6481,7 @@ Hoidke oma võtmefail kindlas kohas. Teil läheb seda oma laiendi uute versiooni
 <translation id="803771048473350947">Fail</translation>
 <translation id="8037801708772278989">Kontrolliti just praegu</translation>
 <translation id="8038111231936746805">(vaikimisi)</translation>
+<translation id="8040059848165158050">Suletud vahelehed ja aknad kuvatakse siin ühe tunni jooksul.</translation>
 <translation id="804060420274176929">Tuleta mulle meelde iOS-is</translation>
 <translation id="8041089156583427627">Saada tagasiside</translation>
 <translation id="8041093619605951337">Rõõmus</translation>
@@ -6586,6 +6597,7 @@ Hoidke oma võtmefail kindlas kohas. Teil läheb seda oma laiendi uute versiooni
 <translation id="8163152278172770963">Ära luba saitidel automaatselt pilt pildis režiimi siseneda</translation>
 <translation id="8163708146810922598">vanimad</translation>
 <translation id="8164842729077473463">Blokeeri sellel saidil jätkuvalt kaitstud sisu esitamiseks identifikaatorite kasutamine</translation>
+<translation id="8165789580595874008">Proovi kohe</translation>
 <translation id="8168423969194642240">Nüüd saate sirvida Geminiga, mis on loodud töö jaoks. See saab otsida teavet ning anda teie organisatsiooni failide ja teenuste põhjal vastuseid.</translation>
 <translation id="8168435359814927499">Sisu</translation>
 <translation id="8169165065843881617">{NUM_TABS,plural, =1{Vahelehe lisamine lugemisloendisse}other{Vahelehtede lisamine lugemisloendisse}}</translation>
@@ -6677,6 +6689,7 @@ Hoidke oma võtmefail kindlas kohas. Teil läheb seda oma laiendi uute versiooni
 <translation id="8260177673299865994">Allalaadimiskaitse täiustamine</translation>
 <translation id="8261378640211443080">Seda laiendust ei leidu veebipoes <ph name="IDS_EXTENSION_WEB_STORE_TITLE" /> ja te ei pruugi selle lisamisest teadlik olla.</translation>
 <translation id="8261506727792406068">Kustuta</translation>
+<translation id="8262511836401011407">Nähke rohkem oma lehtede pealkirju</translation>
 <translation id="8263149565724023141">Seotud rakendused</translation>
 <translation id="8263228331881858381">Pääsuvõti salvestati</translation>
 <translation id="8264024885325823677">Seda seadet haldab administraator.</translation>
@@ -6800,6 +6813,7 @@ Hoidke oma võtmefail kindlas kohas. Teil läheb seda oma laiendi uute versiooni
 <translation id="8398877366907290961">Jätka ikkagi</translation>
 <translation id="8399282673057829204">Kuva parool</translation>
 <translation id="8399889560226245071">{SELECTED_ITEMS,plural, =0{Järjehoidjad}=1{Järjehoidja ({SELECTED_ITEMS})}other{Järjehoidjad ({SELECTED_ITEMS})}}</translation>
+<translation id="8401381774125364040">Proovige vahelehed küljele teisaldada</translation>
 <translation id="8403807918453631441"><ph name="BRAND" /> saab teie paroole kontrollida, kui olete need salvestanud</translation>
 <translation id="8405118833120731611">{0,plural, =1{Sule see profiil}other{Sule see profiil (# akent)}}</translation>
 <translation id="8407199357649073301">Logimistase:</translation>
@@ -7400,6 +7414,7 @@ See võib hõlmata teavet installitud tarkvara, failide, teie brauseri, seadme o
 <translation id="9042893549633094279">Privaatsus ja turvalisus</translation>
 <translation id="9043264199499366189">Tellige ChromeOS Flexi süsteemisündmused</translation>
 <translation id="9046240419485318563">Sirvi mälu</translation>
+<translation id="9047064072195978514">Järgmine kord, kui soovite lehe kohta küsida, valige akna ülaosas Gemini nupp või vajutage klahvikombinatsiooni <ph name="HOTKEY" />.</translation>
 <translation id="9050666287014529139">Parool</translation>
 <translation id="905137631551495997">Laiendus(ed)</translation>
 <translation id="905145695813415387">„<ph name="LOCAL_FOLDER" />“ on salvestatud ainult sellesse seadmesse. Kui teisaldate selle kausta kausta „<ph name="LOCAL_FOLDER" />“, ei saa te seda enam teistesse seadmetesse.</translation>

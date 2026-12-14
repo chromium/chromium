@@ -891,6 +891,7 @@ Kagua manenosiri yako wakati wowote katika <ph name="GOOGLE_PASSWORD_MANAGER" />
 <translation id="1947136734041527201">Inakuwezesha kuingia katika akaunti za tovuti kwa kutumia akaunti uliyonayo kwenye huduma za utambulisho</translation>
 <translation id="1949054568937504107">Maarufu katika eneo uliko</translation>
 <translation id="1949332606889020901">Vitambulisho vya Matukio ya Kuacha Kufanya Kazi</translation>
+<translation id="1949393936404125385"><ph name="MEMORY" /> (<ph name="MEMORY_LIVE" /> inatumika)</translation>
 <translation id="1949980990364952348">Jina la programu</translation>
 <translation id="1951823516285577843">Tafuta mbadala</translation>
 <translation id="1953626242273481999">Ungependa kuruhusu utatuzi wa mbali?</translation>
@@ -2119,6 +2120,7 @@ Kagua manenosiri yako wakati wowote katika <ph name="GOOGLE_PASSWORD_MANAGER" />
 <translation id="3275464924531706548">Kunja <ph name="HEADER" /></translation>
 <translation id="3275778913554317645">Fungua kama dirisha</translation>
 <translation id="3277325180914877290">Ongeza ukubwa wa maandishi</translation>
+<translation id="3278775704893809168">Fanya majina ya kurasa yaonekane na udhibiti kwa urahisi vikundi vya vichupo kwa kubadilisha utumie vichupo vya mkao wima</translation>
 <translation id="3280237271814976245">Hifadhi k&amp;ama...</translation>
 <translation id="3280243678470289153">Endelea kutumia Chrome</translation>
 <translation id="3282210178675490297">Inashiriki kichupo kwenye <ph name="APP_NAME" /></translation>
@@ -2864,6 +2866,7 @@ Ungependa kuanza <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="4029556917477724407">Rudi nyuma kutoka kwenye ukurasa unaoitwa <ph name="PAGE_TITLE" /></translation>
 <translation id="4031179711345676612">Maikrofoni imeruhusiwa</translation>
 <translation id="4031527940632463547">Imezuia vitambuzi</translation>
+<translation id="4032175885665689035">Je, vichupo vimesongamana?</translation>
 <translation id="4033471457476425443">Ongeza folda mpya</translation>
 <translation id="4033963223187371752">Huenda tovuti salama zikapachika maudhui kama vile picha au fremu za wavuti zisizo salama</translation>
 <translation id="4034824040120875894">Printa</translation>
@@ -6462,6 +6465,7 @@ Weka faili yako ya funguo mahali salama. Utaihitaji kuunda matoleo mapya ya kien
 <translation id="8018298733481692628">Ungependa kufuta wasifu huu?</translation>
 <translation id="8018313076035239964">Dhibiti maelezo ambayo tovuti zinaweza kutumia na maudhui ambayo zinaweza kukuonyesha</translation>
 <translation id="801927266093816478">Dhibiti jinsi tovuti zinavyotumia vidakuzi na data yako</translation>
+<translation id="8019287756929464919">Baadhi ya vipengele hivi hutuma data kwa Google. Kagua mipangilio husika ili upate maelezo</translation>
 <translation id="802154636333426148">Haikuweza kupakua</translation>
 <translation id="8023133589013344428">Dhibiti lugha katika mipangilio ya ChromeOS Flex</translation>
 <translation id="8023801379949507775">Sasisha viendelezi sasa</translation>
@@ -6602,6 +6606,7 @@ Weka faili yako ya funguo mahali salama. Utaihitaji kuunda matoleo mapya ya kien
 <translation id="8163152278172770963">Usiruhusu tovuti kutumia kipengele cha kupachika picha ndani ya picha nyingine kiotomatiki</translation>
 <translation id="8163708146810922598">za zamani zaidi</translation>
 <translation id="8164842729077473463">Endelea kuzuia tovuti hii isitumie vitambulishi ili kucheza maudhui yanayolindwa</translation>
+<translation id="8165789580595874008">Jaribu Sasa</translation>
 <translation id="8168423969194642240">Sasa unaweza kuvinjari ukitumia Gemini iliyobuniwa kwa matumizi ya kazini. Inaweza kupata maelezo au kutoa majibu yanayoyakinishwa na faili na huduma za shirika lako.</translation>
 <translation id="8168435359814927499">Maudhui</translation>
 <translation id="8169165065843881617">{NUM_TABS,plural, =1{Ongeza Kichupo kwenye Orodha ya Kusoma}other{Ongeza Vichupo kwenye Orodha ya Kusoma}}</translation>
@@ -6693,6 +6698,7 @@ Weka faili yako ya funguo mahali salama. Utaihitaji kuunda matoleo mapya ya kien
 <translation id="8260177673299865994">Kuboresha ulinzi wa upakuaji</translation>
 <translation id="8261378640211443080">Kiendelezi hiki hakijaorodheshwa katika <ph name="IDS_EXTENSION_WEB_STORE_TITLE" /> na huenda kiliongezwa pasipo ridhaa yako.</translation>
 <translation id="8261506727792406068">Futa</translation>
+<translation id="8262511836401011407">Angalia majina zaidi ya kurasa zako</translation>
 <translation id="8263149565724023141">Programu zinazohusiana</translation>
 <translation id="8263228331881858381">Ufunguo wa siri umehifadhiwa</translation>
 <translation id="8264024885325823677">Mipangilio hii inadhibitiwa na msimamizi wako.</translation>
@@ -6816,6 +6822,7 @@ Weka faili yako ya funguo mahali salama. Utaihitaji kuunda matoleo mapya ya kien
 <translation id="8398877366907290961">Endelea licha ya hayo</translation>
 <translation id="8399282673057829204">Angalia nenosiri</translation>
 <translation id="8399889560226245071">{SELECTED_ITEMS,plural, =0{Alamisho}=1{Alamisho ({SELECTED_ITEMS})}other{Alamisho ({SELECTED_ITEMS})}}</translation>
+<translation id="8401381774125364040">Jaribu kusogeza vichupo vyako pembeni</translation>
 <translation id="8403807918453631441"><ph name="BRAND" /> kinaweza kukagua manenosiri yako ukiyahifadhi</translation>
 <translation id="8405118833120731611">{0,plural, =1{Funga wasifu huu}other{Funga wasifu huu (madirisha #)}}</translation>
 <translation id="8407199357649073301">Kiwango cha Kumbukumbu:</translation>
