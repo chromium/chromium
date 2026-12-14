@@ -31,6 +31,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.IntentUtils;
@@ -56,7 +57,8 @@ import java.util.List;
 /** Unit tests for {@link BookmarkOpenerImpl}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class BookmarkOpenerImplUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private BookmarkBridge.Natives mBookmarkBridgeNatives;
     @Mock private BookmarkModel mBookmarkModel;
@@ -162,17 +164,6 @@ public class BookmarkOpenerImplUnitTest {
                         /* dateLastOpened= */ 0,
                         /* isAccountBookmark= */ false);
 
-        when(mBookmarkModel.getBookmarkById(mBookmarkId1)).thenReturn(mBookmarkItem1);
-        when(mBookmarkModel.getBookmarkById(mBookmarkId2)).thenReturn(mBookmarkItem2);
-        when(mBookmarkModel.getBookmarkById(mBookmarkId3)).thenReturn(mBookmarkItem3);
-        when(mBookmarkModel.getBookmarkById(mJavascriptBookmarkId))
-                .thenReturn(mJavascriptBookmarkItem);
-        when(mBookmarkModel.getBookmarkById(mNestedFolderId)).thenReturn(mNestedFolderItem);
-        when(mBookmarkModel.getChildIds(mFolderId))
-                .thenReturn(
-                        Arrays.asList(mBookmarkId1, mBookmarkId2, mNestedFolderId, mBookmarkId3));
-
-        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
         BookmarkModel.setInstanceForTesting(mBookmarkModel);
         mCurrentTab = mTab;
         mOpener = createOpener();
@@ -187,8 +178,23 @@ public class BookmarkOpenerImplUnitTest {
                 () -> mCurrentTab);
     }
 
+    private void stubBookmarks(BookmarkItem... items) {
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        for (BookmarkItem item : items) {
+            when(mBookmarkModel.getBookmarkById(item.getId())).thenReturn(item);
+        }
+    }
+
+    private void stubFolderWithChildren() {
+        stubBookmarks(mBookmarkItem1, mBookmarkItem2, mBookmarkItem3, mNestedFolderItem);
+        when(mBookmarkModel.getChildIds(mFolderId))
+                .thenReturn(
+                        Arrays.asList(mBookmarkId1, mBookmarkId2, mNestedFolderId, mBookmarkId3));
+    }
+
     @Test
     public void testOpenBookmarkInCurrentTab() {
+        stubBookmarks(mBookmarkItem1);
         assertTrue(mOpener.openBookmarkInCurrentTab(mBookmarkId1, false));
 
         Intent startedIntent = shadowOf(mActivity).getNextStartedActivity();
@@ -197,6 +203,7 @@ public class BookmarkOpenerImplUnitTest {
 
     @Test
     public void testOpenBookmarksInNewTabs() {
+        stubBookmarks(mBookmarkItem1);
         assertTrue(
                 mOpener.openBookmarksInNewTabs(
                         Collections.singletonList(mBookmarkId1), /* incognito= */ false));
@@ -207,6 +214,7 @@ public class BookmarkOpenerImplUnitTest {
 
     @Test
     public void testOpenBookmarksInNewTabGroupWithTitle() {
+        stubBookmarks(mBookmarkItem1);
         String testTitle = "Custom Folder Title";
         assertTrue(
                 mOpener.openBookmarksInNewTabGroup(
@@ -229,6 +237,7 @@ public class BookmarkOpenerImplUnitTest {
 
     @Test
     public void testOpenBookmarksInNewTabGroupWithoutTitle() {
+        stubBookmarks(mBookmarkItem1);
         assertTrue(
                 mOpener.openBookmarksInNewTabGroup(
                         Collections.singletonList(mBookmarkId1),
@@ -249,6 +258,7 @@ public class BookmarkOpenerImplUnitTest {
 
     @Test
     public void testOpenBookmarksInNewTabs_WithTitleButNonGroupLaunchType() {
+        stubBookmarks(mBookmarkItem1);
         String testTitle = "Custom Folder Title";
         Bundle extras = new Bundle();
         extras.putString(BrowserIntentUtils.EXTRA_TAB_GROUP_TITLE, testTitle);
@@ -274,6 +284,7 @@ public class BookmarkOpenerImplUnitTest {
 
     @Test
     public void testOpenBookmarksInNewWindow() {
+        stubBookmarks(mBookmarkItem1);
         assertTrue(
                 mOpener.openBookmarksInNewWindow(
                         Collections.singletonList(mBookmarkId1), /* incognito= */ false));
@@ -305,6 +316,7 @@ public class BookmarkOpenerImplUnitTest {
 
     @Test
     public void testOpenFolderBookmarksInNewTabs() {
+        stubFolderWithChildren();
         assertTrue(
                 mOpener.openFolderBookmarksInNewTabs(
                         mFolderId,
@@ -329,6 +341,7 @@ public class BookmarkOpenerImplUnitTest {
 
     @Test
     public void testOpenBookmarksInNewTabs_MultipleBookmarksOrdering() {
+        stubBookmarks(mBookmarkItem1, mBookmarkItem2, mBookmarkItem3);
         assertTrue(
                 mOpener.openBookmarksInNewTabs(
                         Arrays.asList(mBookmarkId1, mBookmarkId2, mBookmarkId3),
@@ -347,6 +360,7 @@ public class BookmarkOpenerImplUnitTest {
 
     @Test
     public void testOpenFolderBookmarksInNewTabGroup_Ordering() {
+        stubFolderWithChildren();
         assertTrue(
                 mOpener.openFolderBookmarksInNewTabGroup(
                         mFolderId, /* incognito= */ false, "Test Group"));
@@ -370,6 +384,7 @@ public class BookmarkOpenerImplUnitTest {
 
     @Test
     public void testOpenBookmarksInNewWindow_MultipleBookmarksOrdering() {
+        stubBookmarks(mBookmarkItem1, mBookmarkItem2, mBookmarkItem3);
         assertTrue(
                 mOpener.openBookmarksInNewWindow(
                         Arrays.asList(mBookmarkId1, mBookmarkId2, mBookmarkId3),
@@ -388,6 +403,7 @@ public class BookmarkOpenerImplUnitTest {
 
     @Test
     public void testOpenFolderBookmarksInNewWindow() {
+        stubFolderWithChildren();
         assertTrue(mOpener.openFolderBookmarksInNewWindow(mFolderId, /* incognito= */ false));
 
         Intent startedIntent = shadowOf(mActivity).getNextStartedActivity();
@@ -403,6 +419,7 @@ public class BookmarkOpenerImplUnitTest {
 
     @Test
     public void testExtractBookmarkChildrenFromFolder() {
+        stubFolderWithChildren();
         List<BookmarkId> children = mOpener.extractBookmarkChildrenFromFolder(mFolderId);
         // Original order: mBookmarkId1, mBookmarkId2, mNestedFolderId, mBookmarkId3
         // Non-folders: mBookmarkId1, mBookmarkId2, mBookmarkId3
@@ -415,6 +432,7 @@ public class BookmarkOpenerImplUnitTest {
 
     @Test
     public void testOpenBookmarkInCurrentTab_JavascriptBookmarklet() {
+        stubBookmarks(mJavascriptBookmarkItem);
         mCurrentTab = null;
         assertFalse(
                 mOpener.openBookmarkInCurrentTab(mJavascriptBookmarkId, /* incognito= */ false));
@@ -445,6 +463,7 @@ public class BookmarkOpenerImplUnitTest {
 
     @Test
     public void testBatchOpenSkipsJavascriptBookmarks() {
+        stubBookmarks(mJavascriptBookmarkItem, mBookmarkItem1, mBookmarkItem2);
         assertFalse(
                 mOpener.openBookmarksInNewTabs(
                         Collections.singletonList(mJavascriptBookmarkId), /* incognito= */ false));
@@ -473,6 +492,7 @@ public class BookmarkOpenerImplUnitTest {
         BookmarkBridgeJni.setInstanceForTesting(mBookmarkBridgeNatives);
         when(mOtrProfile.getOriginalProfile()).thenReturn(mProfile);
         when(mBookmarkBridgeNatives.nativeGetForProfile(mProfile)).thenReturn(mBookmarkModel);
+        when(mBookmarkModel.getBookmarkById(mBookmarkId1)).thenReturn(mBookmarkItem1);
 
         BookmarkOpenerImpl opener =
                 new BookmarkOpenerImpl(
@@ -490,6 +510,7 @@ public class BookmarkOpenerImplUnitTest {
 
     @Test
     public void testOpenBookmarkInCurrentTab_nullComponentName_targetsLauncherAlias() {
+        stubBookmarks(mBookmarkItem1);
         BookmarkOpenerImpl opener =
                 new BookmarkOpenerImpl(
                         () -> mProfile,
@@ -510,6 +531,7 @@ public class BookmarkOpenerImplUnitTest {
 
     @Test
     public void testOpenBookmarkInCurrentTab_delegatesToMultiWindowIntentDelegate() {
+        stubBookmarks(mBookmarkItem1);
         ServiceLoaderUtil.setInstanceForTesting(
                 MultiWindowIntentDelegate.class, mMultiWindowIntentDelegate);
         when(mMultiInstanceManager.getCurrentInstanceId()).thenReturn(2);
@@ -535,6 +557,7 @@ public class BookmarkOpenerImplUnitTest {
 
     @Test
     public void testOpenBookmarksInNewWindow_delegatesPrepareNewWindowIntent() {
+        stubBookmarks(mBookmarkItem1);
         ServiceLoaderUtil.setInstanceForTesting(
                 MultiWindowIntentDelegate.class, mMultiWindowIntentDelegate);
 
