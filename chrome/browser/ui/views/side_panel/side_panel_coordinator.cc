@@ -11,6 +11,7 @@
 #include "base/check_deref.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
@@ -388,9 +389,15 @@ void SidePanelCoordinator::MaybeShowEntryOnTabStripModelChanged(
           (*active_entry)->key() == current_key()->key) {
         auto* content_wrapper = side_panel->GetContentParentView();
         DCHECK(content_wrapper->children().size() == 1);
+        base::WeakPtr<SidePanelEntry> weak_active_entry =
+            (*active_entry)->GetWeakPtr();
         auto current_entry_view = content_wrapper->RemoveChildViewT(
             content_wrapper->children().front());
-        (*active_entry)->CacheView(std::move(current_entry_view));
+        // Removing the child view can synchronously deregister and destroy the
+        // entry before its view is cached.
+        if (weak_active_entry) {
+          weak_active_entry->CacheView(std::move(current_entry_view));
+        }
       }
       Close(SidePanelEntryHideReason::kBackgrounded,
             /*suppress_animations=*/true);
