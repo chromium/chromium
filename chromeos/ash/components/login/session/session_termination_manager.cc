@@ -4,8 +4,12 @@
 
 #include "chromeos/ash/components/login/session/session_termination_manager.h"
 
+#include <utility>
+
 #include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/logging.h"
+#include "base/time/time.h"
 #include "chromeos/ash/components/dbus/cryptohome/UserDataAuth.pb.h"
 #include "chromeos/ash/components/dbus/session_manager/session_manager_client.h"
 #include "chromeos/ash/components/dbus/userdataauth/cryptohome_misc_client.h"
@@ -52,6 +56,17 @@ void SessionTerminationManager::RemoveObserver(
 
 void SessionTerminationManager::StopSession(
     login_manager::SessionStopReason reason) {
+  if (remote_powerwash_deferral_timer_.IsRunning()) {
+    LOG(WARNING) << "Deferring StopSession (reason=" << static_cast<int>(reason)
+                 << ") while remote powerwash is pending.";
+    if (!deferred_stop_session_reason_.has_value()) {
+      deferred_stop_session_reason_ = reason;
+    }
+    return;
+  }
+
+  is_session_stopping_ = true;
+
   for (auto& observer : observers_) {
     observer.OnSessionWillBeTerminated();
   }
@@ -80,6 +95,16 @@ void SessionTerminationManager::RebootIfNecessary() {
 void SessionTerminationManager::Reboot(
     power_manager::RequestRestartReason reason,
     const std::string& description) {
+  if (remote_powerwash_deferral_timer_.IsRunning()) {
+    LOG(WARNING) << "Deferring Reboot (reason=" << static_cast<int>(reason)
+                 << ") while remote powerwash is pending.";
+    if (!deferred_reboot_.has_value()) {
+      deferred_reboot_ = DeferredReboot{reason, description};
+    }
+    return;
+  }
+
+  is_session_stopping_ = true;
   chromeos::PowerManagerClient::Get()->RequestRestart(reason, description);
 }
 
@@ -91,6 +116,17 @@ void SessionTerminationManager::SetDeviceRebootOnSignoutForRemoteCommand(
     base::OnceClosure before_reboot_callback) {
   should_reboot_on_signout_ = true;
   before_reboot_callback_ = std::move(before_reboot_callback);
+}
+
+void SessionTerminationManager::SetDevicePowerwashPendingForRemoteCommand(
+    base::TimeDelta timeout) {
+  remote_powerwash_deferral_timer_.Start(
+      FROM_HERE, timeout, this,
+      &SessionTerminationManager::OnRemotePowerwashDeferralTimeout);
+}
+
+bool SessionTerminationManager::IsSessionStopping() const {
+  return is_session_stopping_;
 }
 
 bool SessionTerminationManager::IsLockedToSingleUser() {
@@ -156,6 +192,27 @@ void SessionTerminationManager::RebootIfNecessaryProcessReply(
 void SessionTerminationManager::OnAppTerminating() {
   is_app_terminating_ = true;
   observers_.Notify(&Observer::OnAppTerminating);
+}
+
+void SessionTerminationManager::OnRemotePowerwashDeferralTimeout() {
+  if (deferred_reboot_.has_value()) {
+    LOG(WARNING) << "Remote powerwash did not reboot within deferral timeout; "
+                    "resuming deferred Reboot.";
+    DeferredReboot reboot = std::move(*deferred_reboot_);
+    deferred_reboot_.reset();
+    deferred_stop_session_reason_.reset();
+    Reboot(reboot.reason, reboot.description);
+    return;
+  }
+  if (!deferred_stop_session_reason_.has_value()) {
+    return;
+  }
+  LOG(WARNING) << "Remote powerwash did not reboot within deferral timeout; "
+                  "resuming deferred StopSession.";
+  const login_manager::SessionStopReason reason =
+      *deferred_stop_session_reason_;
+  deferred_stop_session_reason_.reset();
+  StopSession(reason);
 }
 
 }  // namespace ash

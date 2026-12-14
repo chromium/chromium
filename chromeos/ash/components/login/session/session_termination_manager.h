@@ -6,11 +6,14 @@
 #define CHROMEOS_ASH_COMPONENTS_LOGIN_SESSION_SESSION_TERMINATION_MANAGER_H_
 
 #include <optional>
+#include <string>
 
 #include "base/component_export.h"
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
+#include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "chromeos/dbus/power/power_manager_client.h"
 #include "third_party/cros_system_api/dbus/login_manager/dbus-constants.h"
 
@@ -64,6 +67,16 @@ class COMPONENT_EXPORT(CHROMEOS_ASH_COMPONENTS_LOGIN_SESSION)
   void SetDeviceRebootOnSignoutForRemoteCommand(
       base::OnceClosure before_reboot_callback);
 
+  // Defers StopSession() and Reboot() calls for up to `timeout` while a
+  // DEVICE_REMOTE_POWERWASH command is waiting for its server ACK and reboot.
+  // If `timeout` elapses without the device rebooting, the deferred Reboot() or
+  // StopSession() call (if any) is resumed.
+  void SetDevicePowerwashPendingForRemoteCommand(base::TimeDelta timeout);
+
+  // Returns whether StopSession() or Reboot() has already dispatched a session
+  // stop or reboot request.
+  bool IsSessionStopping() const;
+
   // Returns whether the device is locked to single user.
   bool IsLockedToSingleUser();
 
@@ -90,17 +103,27 @@ class COMPONENT_EXPORT(CHROMEOS_ASH_COMPONENTS_LOGIN_SESSION)
       bool should_send_request = true);
 
  private:
+  struct DeferredReboot {
+    power_manager::RequestRestartReason reason;
+    std::string description;
+  };
+
   void DidWaitForServiceToBeAvailable(bool service_is_available);
   void ProcessCryptohomeLoginStatusReply(
       const std::optional<user_data_auth::GetLoginStatusReply>& reply);
   void RebootIfNecessaryProcessReply(
       std::optional<user_data_auth::GetLoginStatusReply> reply);
   void OnAppTerminating();
+  void OnRemotePowerwashDeferralTimeout();
 
   base::ObserverList<Observer> observers_;
   bool is_locked_to_single_user_ = false;
   bool should_reboot_on_signout_ = false;
   bool is_app_terminating_ = false;
+  bool is_session_stopping_ = false;
+  base::OneShotTimer remote_powerwash_deferral_timer_;
+  std::optional<login_manager::SessionStopReason> deferred_stop_session_reason_;
+  std::optional<DeferredReboot> deferred_reboot_;
   base::OnceClosure before_reboot_callback_;
   base::WeakPtrFactory<SessionTerminationManager> weak_factory_{this};
 };

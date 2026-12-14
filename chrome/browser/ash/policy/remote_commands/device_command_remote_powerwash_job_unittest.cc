@@ -10,11 +10,13 @@
 #include "base/functional/callback.h"
 #include "base/location.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/test/bind.h"
 #include "base/test/test_future.h"
 #include "base/test/test_mock_time_task_runner.h"
 #include "base/time/time.h"
 #include "chromeos/ash/components/dbus/session_manager/fake_session_manager_client.h"
 #include "chromeos/ash/components/dbus/session_manager/session_manager_client.h"
+#include "chromeos/ash/components/login/session/session_termination_manager.h"
 #include "components/policy/core/common/cloud/mock_cloud_policy_client.h"
 #include "components/policy/core/common/cloud/policy_invalidation_scope.h"
 #include "components/policy/core/common/remote_commands/remote_command_job.h"
@@ -22,6 +24,7 @@
 #include "components/policy/core/common/remote_commands/remote_commands_service.h"
 #include "components/policy/proto/device_management_backend.pb.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/cros_system_api/dbus/login_manager/dbus-constants.h"
 
 namespace policy {
 
@@ -93,6 +96,7 @@ class DeviceCommandRemotePowerwashJobTest : public testing::Test {
   const std::unique_ptr<TestingRemoteCommandsService> service_;
   ash::ScopedFakeSessionManagerClient scoped_session_manager_{
       ash::FakeSessionManagerClient::PolicyStorageType::kInMemory};
+  ash::SessionTerminationManager session_termination_manager_;
 };
 
 DeviceCommandRemotePowerwashJobTest::DeviceCommandRemotePowerwashJobTest()
@@ -173,6 +177,102 @@ TEST_F(DeviceCommandRemotePowerwashJobTest, TestFailsafeTimerStartsPowerwash) {
   task_runner_->FastForwardBy(base::Seconds(5));
   EXPECT_EQ(
       1, ash::FakeSessionManagerClient::Get()->start_device_wipe_call_count());
+}
+
+// Make sure concurrent sign-out does not terminate the session while the remote
+// powerwash ACK is in flight.
+TEST_F(DeviceCommandRemotePowerwashJobTest,
+       TestStopSessionDeferredWhilePowerwashAckPending) {
+  std::unique_ptr<RemoteCommandJob> job =
+      CreateRemotePowerwashJob(kCommandAge, service_.get());
+
+  base::test::TestFuture<void> job_finished_future;
+  EXPECT_TRUE(job->Run(base::Time::Now(), base::TimeTicks::Now(),
+                       job_finished_future.GetCallback()));
+  ASSERT_TRUE(job_finished_future.Wait()) << "Job did not finish.";
+
+  bool stop_session_called = false;
+  ash::FakeSessionManagerClient::Get()->set_stop_session_callback(
+      base::BindLambdaForTesting(
+          [&stop_session_called]() { stop_session_called = true; }));
+
+  // Simulate policy-driven sign-out (e.g. KioskCryptohomeRemover) arriving
+  // before the server responds to the ACK.
+  session_termination_manager_.StopSession(
+      login_manager::SessionStopReason::REQUEST_FROM_SESSION_MANAGER);
+  EXPECT_FALSE(stop_session_called);
+  EXPECT_FALSE(session_termination_manager_.IsSessionStopping());
+
+  // Once the ACK response arrives, powerwash still runs.
+  service_->OnCommandAckedCallback().Run();
+  EXPECT_EQ(
+      1, ash::FakeSessionManagerClient::Get()->start_device_wipe_call_count());
+}
+
+// Make sure a deferred StopSession() resumes if the device has not rebooted
+// within the safeguard deferral timeout.
+TEST_F(DeviceCommandRemotePowerwashJobTest,
+       TestResumesDeferredStopSessionAfterDeferralTimeout) {
+  std::unique_ptr<RemoteCommandJob> job =
+      CreateRemotePowerwashJob(kCommandAge, service_.get());
+
+  base::test::TestFuture<void> job_finished_future;
+  EXPECT_TRUE(job->Run(base::Time::Now(), base::TimeTicks::Now(),
+                       job_finished_future.GetCallback()));
+  ASSERT_TRUE(job_finished_future.Wait()) << "Job did not finish.";
+
+  bool stop_session_called = false;
+  ash::FakeSessionManagerClient::Get()->set_stop_session_callback(
+      base::BindLambdaForTesting(
+          [&stop_session_called]() { stop_session_called = true; }));
+
+  session_termination_manager_.StopSession(
+      login_manager::SessionStopReason::REQUEST_FROM_SESSION_MANAGER);
+  EXPECT_FALSE(stop_session_called);
+  EXPECT_FALSE(session_termination_manager_.IsSessionStopping());
+
+  // The failsafe timer triggers StartRemoteDeviceWipe() at 10s, while
+  // StopSession() remains deferred until the 15s safeguard timeout elapses.
+  task_runner_->FastForwardBy(base::Seconds(14));
+  EXPECT_EQ(
+      1, ash::FakeSessionManagerClient::Get()->start_device_wipe_call_count());
+  EXPECT_FALSE(stop_session_called);
+  EXPECT_FALSE(session_termination_manager_.IsSessionStopping());
+
+  task_runner_->FastForwardBy(base::Seconds(1));
+  EXPECT_TRUE(stop_session_called);
+  EXPECT_TRUE(session_termination_manager_.IsSessionStopping());
+}
+
+// Make sure the command does not ACK if StopSession() was already dispatched.
+TEST_F(DeviceCommandRemotePowerwashJobTest,
+       TestSkipsAckWhenSessionAlreadyStopping) {
+  bool stop_session_called = false;
+  ash::FakeSessionManagerClient::Get()->set_stop_session_callback(
+      base::BindLambdaForTesting(
+          [&stop_session_called]() { stop_session_called = true; }));
+
+  session_termination_manager_.StopSession(
+      login_manager::SessionStopReason::REQUEST_FROM_SESSION_MANAGER);
+  ASSERT_TRUE(stop_session_called);
+  ASSERT_TRUE(session_termination_manager_.IsSessionStopping());
+
+  // Declare `job_finished` before `job` because ~RemoteCommandJob() invokes the
+  // finished callback via Terminate() while the job is still RUNNING.
+  bool job_finished = false;
+  std::unique_ptr<RemoteCommandJob> job =
+      CreateRemotePowerwashJob(kCommandAge, service_.get());
+
+  EXPECT_TRUE(job->Run(
+      base::Time::Now(), base::TimeTicks::Now(),
+      base::BindLambdaForTesting([&job_finished]() { job_finished = true; })));
+
+  task_runner_->FastForwardBy(base::Seconds(15));
+  EXPECT_FALSE(job_finished);
+  EXPECT_EQ(RemoteCommandJob::RUNNING, job->status());
+  EXPECT_TRUE(service_->OnCommandAckedCallback().is_null());
+  EXPECT_EQ(
+      0, ash::FakeSessionManagerClient::Get()->start_device_wipe_call_count());
 }
 
 }  // namespace policy
