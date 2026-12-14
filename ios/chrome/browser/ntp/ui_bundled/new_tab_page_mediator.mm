@@ -102,7 +102,6 @@
 #import "ios/chrome/browser/signin/model/signin_util.h"
 #import "ios/chrome/browser/sync/model/sync_observer_bridge.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_browser_agent.h"
-#import "ios/chrome/browser/url_loading/model/url_loading_params.h"
 #import "ios/chrome/common/NSString+Chromium.h"
 #import "ios/chrome/common/ui/favicon/favicon_attributes.h"
 #import "ios/chrome/common/ui/util/image_util.h"
@@ -852,12 +851,6 @@ const net::NetworkTrafficAnnotationTag kTrafficAnnotation =
   }
 }
 
-// Opens web page for a menu item in the NTP.
-- (void)openMenuItemWebPage:(GURL)URL {
-  _URLLoader->Load(UrlLoadParams::InCurrentTab(URL));
-  // TODO(crbug.com/40693626): Add metrics.
-}
-
 // Updates the consumer with the current visibility of the NTP modules.
 - (void)updateModuleVisibilityForConsumer {
   self.consumer.mostVisitedVisible =
@@ -902,29 +895,6 @@ const net::NetworkTrafficAnnotationTag kTrafficAnnotation =
       updateADPBadgeWithErrorFound:primaryIdentityHasError
                               name:_signedInIdentity.userFullName
                              email:_signedInIdentity.userEmail];
-}
-
-// Helper method to handle the image response after fetching the background
-// image for the new tab page.
-- (void)handleBackgroundImageFetch:(const gfx::Image&)image {
-  [self.consumer setBackgroundImage:image.ToUIImage() framingCoordinates:nil];
-}
-
-// Helper method to handle displaying a user-uploaded background image
-// with the specified framing coordinates.
-- (void)handleUserUploadedImage:(UIImage*)image
-             framingCoordinates:
-                 (HomeCustomizationFramingCoordinates*)framingCoordinates {
-  if (!image) {
-    // Clear the corrupted data.
-    _backgroundCustomizationService->ClearCurrentUserUploadedBackground();
-    _backgroundCustomizationService->StoreCurrentTheme();
-    [self.consumer setBackgroundImage:nil framingCoordinates:nil];
-    return;
-  }
-
-  [self.consumer setBackgroundImage:image
-                 framingCoordinates:framingCoordinates];
 }
 
 // Updates the background based on the current customization settings.
