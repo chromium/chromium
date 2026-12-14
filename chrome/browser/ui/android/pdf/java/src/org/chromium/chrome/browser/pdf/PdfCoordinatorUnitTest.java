@@ -2769,6 +2769,583 @@ public class PdfCoordinatorUnitTest {
     }
 
     @Test
+    @EnableFeatures({ChromeFeatureList.INLINE_PDF_V2, ChromeFeatureList.PDF_REUSE_FRAGMENT})
+    public void testOnUrlChanged_DifferentUrl_DropsPreviousDocumentStateAndPreventsReattachLoad() {
+        PdfCoordinator.skipLoadPdfForTesting(false);
+        createPdfCoordinator();
+        mPdfCoordinator.onDocumentLoaded(/* pageCount= */ 3);
+        assertTrue(mPdfCoordinator.isPdfLoaded());
+        assertEquals(mFilePath, mPdfCoordinator.getFilepath());
+        assertNotNull(mPdfCoordinator.getUri());
+        assertEquals(PDF_URL, mPdfCoordinator.getLoadedUrlForTesting());
+        assertEquals(PDF_URL, mPdfCoordinator.mChromePdfViewerFragment.getLoadedUrl());
+
+        TextView toolbarTitle = mPdfCoordinator.getView().findViewById(R.id.pdf_title);
+        TextView pageCount = mPdfCoordinator.getView().findViewById(R.id.page_count);
+        assertEquals(PDF_TITLE, toolbarTitle.getText().toString());
+        assertEquals("3", pageCount.getText().toString());
+
+        String victimUrl = "chrome-native://pdf/link?url=https%3A%2F%2Fvictim.example%2Fdoc.pdf";
+        mPdfCoordinator.onUrlChanged(victimUrl);
+        mPdfCoordinator.resetLoadState();
+
+        assertEquals(victimUrl, mPdfCoordinator.getUrlForTesting());
+        assertFalse(
+                "Transient file of the previous document should be deleted",
+                new File(mFilePath).exists());
+        assertNull(mPdfCoordinator.getFilepath());
+        assertNull(mPdfCoordinator.getUri());
+        assertNull(mPdfCoordinator.getLoadedUrlForTesting());
+        assertFalse(mPdfCoordinator.hasPendingLoad());
+        assertNull(mPdfCoordinator.mChromePdfViewerFragment.getFilePath());
+        assertNull(mPdfCoordinator.mChromePdfViewerFragment.getFileName());
+        assertNull(mPdfCoordinator.mChromePdfViewerFragment.getLoadedUrl());
+        assertNull(mPdfCoordinator.mChromePdfViewerFragment.getDocumentUri());
+        assertEquals("", toolbarTitle.getText().toString());
+        assertEquals("3", pageCount.getText().toString());
+        // Late document-loaded callbacks from the superseded document must be ignored.
+        mPdfCoordinator.onDocumentLoaded(/* pageCount= */ 7);
+        assertEquals("", toolbarTitle.getText().toString());
+        assertEquals("3", pageCount.getText().toString());
+        assertEquals(
+                View.INVISIBLE,
+                mPdfCoordinator
+                        .getView()
+                        .findViewById(mPdfCoordinator.mFragmentContainerViewId)
+                        .getVisibility());
+        assertEquals(
+                View.VISIBLE,
+                mPdfCoordinator.getView().findViewById(R.id.progress_bar).getVisibility());
+
+        // Detach and re-attach the view (e.g. tab switch): stale document A must not reload.
+        ViewGroup contentView = mActivity.findViewById(android.R.id.content);
+        View view = mPdfCoordinator.getView();
+        contentView.removeView(view);
+        contentView.addView(view);
+        ShadowLooper.idleMainLooper();
+
+        assertFalse(mPdfCoordinator.isPdfLoaded());
+        assertNull(mPdfCoordinator.getUri());
+        assertNull(mPdfCoordinator.mChromePdfViewerFragment.getDocumentUri());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.PDF_REUSE_FRAGMENT)
+    @DisableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    public void testOnUrlChanged_DifferentUrl_V2Disabled_RestoresContainerVisibilityOnNextLoad()
+            throws Exception {
+        PdfCoordinator.skipLoadPdfForTesting(false);
+        createPdfCoordinator();
+        View fragmentContainer =
+                mPdfCoordinator.getView().findViewById(mPdfCoordinator.mFragmentContainerViewId);
+        View progressBar = mPdfCoordinator.getView().findViewById(R.id.progress_bar);
+        assertEquals(View.VISIBLE, fragmentContainer.getVisibility());
+
+        String victimUrl = "chrome-native://pdf/link?url=https%3A%2F%2Fvictim.example%2Fdoc.pdf";
+        mPdfCoordinator.onUrlChanged(victimUrl);
+        mPdfCoordinator.resetLoadState();
+
+        assertEquals(View.INVISIBLE, fragmentContainer.getVisibility());
+        assertEquals(View.VISIBLE, progressBar.getVisibility());
+
+        File nextFile = File.createTempFile("victim_pdf", ".pdf");
+        nextFile.deleteOnExit();
+        mPdfCoordinator.onDownloadComplete(nextFile.getAbsolutePath(), "victim.pdf");
+        ShadowLooper.idleMainLooper();
+
+        assertTrue(mPdfCoordinator.isPdfLoaded());
+        assertEquals(nextFile.getAbsolutePath(), mPdfCoordinator.getFilepath());
+        assertEquals(View.VISIBLE, fragmentContainer.getVisibility());
+        assertEquals(View.GONE, progressBar.getVisibility());
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.INLINE_PDF_V2, ChromeFeatureList.PDF_REUSE_FRAGMENT})
+    public void testOnUrlChanged_SamePdfRawToEncodedUrl_PreservesDocumentStateAndFile() {
+        PdfCoordinator.skipLoadPdfForTesting(false);
+        createPdfCoordinator(mFilePath, PDF_DOWNLOAD_URL);
+        mPdfCoordinator.onDocumentLoaded(/* pageCount= */ 3);
+        assertTrue(new File(mFilePath).exists());
+
+        Uri initialUri = mPdfCoordinator.getUri();
+        assertNotNull(initialUri);
+        TextView toolbarTitle = mPdfCoordinator.getView().findViewById(R.id.pdf_title);
+        assertEquals(PDF_TITLE, toolbarTitle.getText().toString());
+
+        // Reparented pages hold the raw HTTP(S) URL while re-navigations arrive encoded;
+        // onUrlChanged() should treat them as the same PDF and avoid clearing or deleting the file.
+        mPdfCoordinator.onUrlChanged(PDF_URL);
+
+        assertEquals(PDF_URL, mPdfCoordinator.getUrlForTesting());
+        assertEquals(mFilePath, mPdfCoordinator.getFilepath());
+        assertEquals(initialUri, mPdfCoordinator.getUri());
+        assertEquals(PDF_DOWNLOAD_URL, mPdfCoordinator.getLoadedUrlForTesting());
+        assertTrue(
+                "Transient file should not be deleted when switching raw to encoded URL for same"
+                        + " PDF",
+                new File(mFilePath).exists());
+        assertEquals(PDF_TITLE, toolbarTitle.getText().toString());
+        assertEquals(
+                View.GONE,
+                mPdfCoordinator.getView().findViewById(R.id.progress_bar).getVisibility());
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.INLINE_PDF_V2, ChromeFeatureList.PDF_REUSE_FRAGMENT})
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class, ShadowPdfView.class})
+    public void testFragmentRestored_DifferentLoadedUrl_DoesNotAdoptStaleFilePath() {
+        TestChromePdfViewerFragment existingFragment = new TestChromePdfViewerFragment();
+        existingFragment.setFilePath(mFilePath);
+        existingFragment.setFileName(PDF_TITLE);
+        existingFragment.setLoadedUrl(PDF_URL);
+        existingFragment.setDocumentUri(Uri.parse(TEST_CONTENT_URI));
+        existingFragment.setIsEditModeFromToolbar(true);
+        existingFragment.setEditModeEnabled(true);
+        mActivity
+                .getSupportFragmentManager()
+                .beginTransaction()
+                .add(existingFragment, String.valueOf(TAB_ID))
+                .commitNow();
+
+        String victimUrl = "chrome-native://pdf/link?url=https%3A%2F%2Fvictim.example%2Fdoc.pdf";
+        createPdfCoordinator(/* filePath= */ null, victimUrl);
+
+        ShadowEditablePdfViewerFragment shadowFragment = Shadow.extract(existingFragment);
+        assertNull(mPdfCoordinator.getFilepath());
+        assertNull(mPdfCoordinator.getUri());
+        assertNull(mPdfCoordinator.getLoadedUrlForTesting());
+        assertFalse(mPdfCoordinator.hasPendingLoad());
+        assertNull(existingFragment.getFilePath());
+        assertNull(existingFragment.getFileName());
+        assertNull(existingFragment.getLoadedUrl());
+        assertNull(existingFragment.getDocumentUri());
+        assertFalse(existingFragment.isEditModeFromToolbar());
+        assertFalse(shadowFragment.getEditModeEnabled());
+        assertEquals(
+                View.GONE,
+                mPdfCoordinator.getView().findViewById(R.id.done_button).getVisibility());
+        assertEquals(
+                View.VISIBLE,
+                mPdfCoordinator.getView().findViewById(R.id.progress_bar).getVisibility());
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.INLINE_PDF_V2, ChromeFeatureList.PDF_REUSE_FRAGMENT})
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class, ShadowPdfView.class})
+    public void testFragmentRestored_NullLoadedUrl_DownloadInProgress_FailsClosed() {
+        TestChromePdfViewerFragment existingFragment = new TestChromePdfViewerFragment();
+        existingFragment.setFilePath(mFilePath);
+        existingFragment.setFileName(PDF_TITLE);
+        existingFragment.setDocumentUri(Uri.parse(TEST_CONTENT_URI));
+        existingFragment.setIsEditModeFromToolbar(true);
+        mActivity
+                .getSupportFragmentManager()
+                .beginTransaction()
+                .add(existingFragment, String.valueOf(TAB_ID))
+                .commitNow();
+
+        String victimUrl = "chrome-native://pdf/link?url=https%3A%2F%2Fvictim.example%2Fdoc.pdf";
+        createPdfCoordinator(/* filePath= */ null, victimUrl);
+
+        assertNull(mPdfCoordinator.getFilepath());
+        assertNull(mPdfCoordinator.getUri());
+        assertNull(mPdfCoordinator.getLoadedUrlForTesting());
+        assertFalse(mPdfCoordinator.hasPendingLoad());
+        assertNull(existingFragment.getFilePath());
+        assertNull(existingFragment.getFileName());
+        assertNull(existingFragment.getDocumentUri());
+        assertFalse(existingFragment.isEditModeFromToolbar());
+        assertEquals(
+                View.VISIBLE,
+                mPdfCoordinator.getView().findViewById(R.id.progress_bar).getVisibility());
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.INLINE_PDF_V2, ChromeFeatureList.PDF_REUSE_FRAGMENT})
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class, ShadowPdfView.class})
+    public void
+            testFragmentRestored_DifferentLoadedUrl_IgnoresRestoredDocumentCallbacksUntilNextLoad()
+                    throws Exception {
+        PdfCoordinator.skipLoadPdfForTesting(false);
+        TestChromePdfViewerFragment existingFragment = new TestChromePdfViewerFragment();
+        existingFragment.setFilePath(mFilePath);
+        existingFragment.setFileName(PDF_TITLE);
+        existingFragment.setLoadedUrl(PDF_URL);
+        existingFragment.setDocumentUri(Uri.parse(TEST_CONTENT_URI));
+        mActivity
+                .getSupportFragmentManager()
+                .beginTransaction()
+                .add(existingFragment, String.valueOf(TAB_ID))
+                .commitNow();
+        PdfView pdfView = new PdfView(mActivity);
+        pdfView.layout(0, 0, /* width= */ 500, /* height= */ PDF_CONTENT_HEIGHT);
+        ShadowPdfView shadowPdfView = Shadow.extract(pdfView);
+        setupMockPdfDocumentForPageInfo(shadowPdfView, 400, 200);
+        existingFragment.onPdfViewCreated(pdfView);
+
+        // Creating the coordinator calls setDelegate(this) -> maybeSetupPdfView(), which
+        // synchronously reports the restored document's page count and viewport. Both must be
+        // ignored so the stale document stays hidden under the new URL.
+        String victimUrl = "chrome-native://pdf/link?url=https%3A%2F%2Fvictim.example%2Fdoc.pdf";
+        mPdfCoordinator =
+                new PdfCoordinator(
+                        mNativePageHost,
+                        mProfile,
+                        mActivity,
+                        /* filepath= */ null,
+                        PDF_TITLE,
+                        mTab,
+                        victimUrl,
+                        mPdfFragmentViewTracker);
+        ViewGroup contentView = mActivity.findViewById(android.R.id.content);
+        contentView.addView(mPdfCoordinator.getView());
+        ShadowLooper.idleMainLooper();
+
+        View fragmentContainer =
+                mPdfCoordinator.getView().findViewById(mPdfCoordinator.mFragmentContainerViewId);
+        TextView toolbarTitle = mPdfCoordinator.getView().findViewById(R.id.pdf_title);
+        TextView pageCount = mPdfCoordinator.getView().findViewById(R.id.page_count);
+        assertEquals(
+                "Restored document callbacks must not reveal the hidden container",
+                View.INVISIBLE,
+                fragmentContainer.getVisibility());
+        assertEquals(1.0f, shadowPdfView.mZoom, 0.001f);
+        assertEquals(
+                -1f,
+                mPdfCoordinator.getToolbarCoordinatorForTesting().getDefaultZoomLevel(),
+                0.001f);
+        assertEquals("", toolbarTitle.getText().toString());
+        assertEquals("", pageCount.getText().toString());
+
+        // Once the new document downloads and loads, its title and viewport callbacks apply.
+        File nextFile = File.createTempFile("victim_pdf", ".pdf");
+        nextFile.deleteOnExit();
+        mPdfCoordinator.onDownloadComplete(nextFile.getAbsolutePath(), "victim.pdf");
+        mPdfCoordinator.onViewportChanged(0, 3.76f);
+        ShadowLooper.idleMainLooper();
+
+        assertEquals(2.5f, shadowPdfView.mZoom, 0.001f);
+        assertEquals(View.VISIBLE, fragmentContainer.getVisibility());
+        assertEquals("victim.pdf", toolbarTitle.getText().toString());
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.INLINE_PDF_V2, ChromeFeatureList.PDF_REUSE_FRAGMENT})
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class, ShadowPdfView.class})
+    public void testFragmentRestored_MatchingLoadedUrl_PreservesRestoredFilePath() {
+        TestChromePdfViewerFragment existingFragment = new TestChromePdfViewerFragment();
+        existingFragment.setFilePath(mFilePath);
+        existingFragment.setFileName(PDF_TITLE);
+        existingFragment.setLoadedUrl(PDF_URL);
+        mActivity
+                .getSupportFragmentManager()
+                .beginTransaction()
+                .add(existingFragment, String.valueOf(TAB_ID))
+                .commitNow();
+
+        createPdfCoordinator(/* filePath= */ null, PDF_URL);
+
+        assertEquals(mFilePath, mPdfCoordinator.getFilepath());
+        assertEquals(PDF_URL, mPdfCoordinator.getLoadedUrlForTesting());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.PDF_REUSE_FRAGMENT)
+    @DisableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class, ShadowPdfView.class})
+    public void testFragmentRestored_DifferentLoadedUrl_V2Disabled_HidesContainerUntilNextLoad()
+            throws Exception {
+        PdfCoordinator.skipLoadPdfForTesting(false);
+        TestChromePdfViewerFragment existingFragment = new TestChromePdfViewerFragment();
+        existingFragment.setFilePath(mFilePath);
+        existingFragment.setFileName(PDF_TITLE);
+        existingFragment.setLoadedUrl(PDF_URL);
+        existingFragment.setDocumentUri(Uri.parse(TEST_CONTENT_URI));
+        mActivity
+                .getSupportFragmentManager()
+                .beginTransaction()
+                .add(existingFragment, String.valueOf(TAB_ID))
+                .commitNow();
+
+        String victimUrl = "chrome-native://pdf/link?url=https%3A%2F%2Fvictim.example%2Fdoc.pdf";
+        createPdfCoordinator(/* filePath= */ null, victimUrl);
+
+        View fragmentContainer =
+                mPdfCoordinator.getView().findViewById(mPdfCoordinator.mFragmentContainerViewId);
+        View progressBar = mPdfCoordinator.getView().findViewById(R.id.progress_bar);
+        assertNull(mPdfCoordinator.getUri());
+        assertNull(existingFragment.getDocumentUri());
+        assertEquals(View.INVISIBLE, fragmentContainer.getVisibility());
+        assertEquals(View.VISIBLE, progressBar.getVisibility());
+
+        File nextFile = File.createTempFile("victim_pdf", ".pdf");
+        nextFile.deleteOnExit();
+        mPdfCoordinator.onDownloadComplete(nextFile.getAbsolutePath(), "victim.pdf");
+        ShadowLooper.idleMainLooper();
+
+        assertTrue(mPdfCoordinator.isPdfLoaded());
+        assertEquals(nextFile.getAbsolutePath(), mPdfCoordinator.getFilepath());
+        assertEquals(victimUrl, existingFragment.getLoadedUrl());
+        assertEquals(View.VISIBLE, fragmentContainer.getVisibility());
+        assertEquals(View.GONE, progressBar.getVisibility());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testFragmentLoadedUrl_SavedAndRestoredWithInstanceState() {
+        createPdfCoordinator();
+        PdfCoordinator.ChromePdfViewerFragment fragment = mPdfCoordinator.mChromePdfViewerFragment;
+        fragment.setFilePath(mFilePath);
+        fragment.setFileName(PDF_TITLE);
+        fragment.setLoadedUrl(PDF_URL);
+
+        Bundle bundle = new Bundle();
+        fragment.onSaveInstanceState(bundle);
+
+        PdfCoordinator.ChromePdfViewerFragment restoredFragment =
+                new PdfCoordinator.ChromePdfViewerFragment();
+        assertNull(restoredFragment.getLoadedUrl());
+        restoredFragment.onViewCreated(mPdfCoordinator.getView(), bundle);
+
+        assertEquals(mFilePath, restoredFragment.getFilePath());
+        assertEquals(PDF_TITLE, restoredFragment.getFileName());
+        assertEquals(PDF_URL, restoredFragment.getLoadedUrl());
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.INLINE_PDF_V2, ChromeFeatureList.PDF_REUSE_FRAGMENT})
+    @Config(shadows = {ShadowPdfView.class})
+    public void testOnUrlChanged_DifferentUrl_IgnoresPendingDefaultZoomOfPreviousDocument()
+            throws Exception {
+        createPdfCoordinator();
+        ShadowPdfView shadowPdfView = Shadow.extract(mPdfView);
+        setupMockPdfDocumentForPageInfo(shadowPdfView, 400, 200);
+        View fragmentContainer =
+                mPdfCoordinator.getView().findViewById(mPdfCoordinator.mFragmentContainerViewId);
+        assertEquals(View.INVISIBLE, fragmentContainer.getVisibility());
+
+        // Start the initial default zoom pass for the current document. Its completion is posted
+        // to the UI thread.
+        mPdfCoordinator.mIsInitialZoomPass = true;
+        mPdfCoordinator.onViewportChanged(0, 3.76f);
+
+        // The page is retargeted to a different PDF before the completion runs.
+        mPdfCoordinator.onUrlChanged(
+                "chrome-native://pdf/link?url=https%3A%2F%2Fvictim.example%2Fdoc.pdf");
+        mPdfCoordinator.resetLoadState();
+        ShadowLooper.idleMainLooper();
+
+        // The default zoom computed for the previous document was applied to its PdfView
+        // (viewportWidth = 500, contentWidth = 200 -> 2.5f), so the completion did run...
+        assertEquals(2.5f, shadowPdfView.mZoom, 0.001f);
+        // ...but it must not affect the page that now belongs to a different document.
+        assertEquals(
+                "Stale default zoom completion must not reveal the hidden container",
+                View.INVISIBLE,
+                fragmentContainer.getVisibility());
+        assertEquals(
+                -1f,
+                mPdfCoordinator.getToolbarCoordinatorForTesting().getDefaultZoomLevel(),
+                0.001f);
+
+        // Loading the next document must still run default zoom and reveal the container (the
+        // pending flag cleared by onUrlChanged() must not stay stuck).
+        File nextFile = File.createTempFile("victim_pdf", ".pdf");
+        nextFile.deleteOnExit();
+        mPdfCoordinator.onDownloadComplete(nextFile.getAbsolutePath(), "victim.pdf");
+        mPdfCoordinator.onViewportChanged(0, 3.76f);
+        ShadowLooper.idleMainLooper();
+
+        assertEquals(View.VISIBLE, fragmentContainer.getVisibility());
+        assertEquals(
+                2.5f,
+                mPdfCoordinator.getToolbarCoordinatorForTesting().getDefaultZoomLevel(),
+                0.001f);
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.INLINE_PDF_V2, ChromeFeatureList.PDF_REUSE_FRAGMENT})
+    @Config(shadows = {ShadowPdfView.class})
+    public void testOnUrlChanged_DifferentUrl_IgnoresViewportChangesOfPreviousDocument()
+            throws Exception {
+        createPdfCoordinator();
+        ShadowPdfView shadowPdfView = Shadow.extract(mPdfView);
+        setupMockPdfDocumentForPageInfo(shadowPdfView, 400, 200);
+        View fragmentContainer =
+                mPdfCoordinator.getView().findViewById(mPdfCoordinator.mFragmentContainerViewId);
+
+        // The page is retargeted to a different PDF before the previous document has run its
+        // initial default zoom pass. The real PdfViewerFragment ignores setDocumentUri(null), so
+        // the previous document stays in the PdfView and keeps reporting viewport changes.
+        mPdfCoordinator.mIsInitialZoomPass = true;
+        mPdfCoordinator.onUrlChanged(
+                "chrome-native://pdf/link?url=https%3A%2F%2Fvictim.example%2Fdoc.pdf");
+        mPdfCoordinator.resetLoadState();
+        mPdfCoordinator.onViewportChanged(0, 3.76f);
+        ShadowLooper.idleMainLooper();
+
+        assertEquals(
+                "Viewport changes of the previous document must not reveal the container",
+                View.INVISIBLE,
+                fragmentContainer.getVisibility());
+        assertEquals(1.0f, shadowPdfView.mZoom, 0.001f);
+
+        // Once the new document is loaded, its viewport changes are handled again
+        // (viewportWidth = 500, contentWidth = 200 -> default zoom 2.5f).
+        File nextFile = File.createTempFile("victim_pdf", ".pdf");
+        nextFile.deleteOnExit();
+        mPdfCoordinator.onDownloadComplete(nextFile.getAbsolutePath(), "victim.pdf");
+        mPdfCoordinator.onViewportChanged(0, 3.76f);
+        ShadowLooper.idleMainLooper();
+
+        assertEquals(2.5f, shadowPdfView.mZoom, 0.001f);
+        assertEquals(View.VISIBLE, fragmentContainer.getVisibility());
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.INLINE_PDF_V2, ChromeFeatureList.PDF_REUSE_FRAGMENT})
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testOnUrlChanged_BackToLocalPdfStillHeldByFragment_RevealsContainer() {
+        PdfCoordinator.skipLoadPdfForTesting(false);
+        createPdfCoordinator(TEST_CONTENT_URI, TEST_CONTENT_URI);
+        mPdfCoordinator.onDocumentLoaded(/* pageCount= */ 3);
+        Uri localUri = Uri.parse(TEST_CONTENT_URI);
+        assertEquals(localUri, mPdfCoordinator.mChromePdfViewerFragment.getDocumentUri());
+        View fragmentContainer =
+                mPdfCoordinator.getView().findViewById(mPdfCoordinator.mFragmentContainerViewId);
+        TextView toolbarTitle = mPdfCoordinator.getView().findViewById(R.id.pdf_title);
+        TextView pageCount = mPdfCoordinator.getView().findViewById(R.id.page_count);
+        assertEquals(PDF_TITLE, toolbarTitle.getText().toString());
+        assertEquals("3", pageCount.getText().toString());
+
+        // Navigate to another PDF that never finishes loading, then back to the local PDF.
+        mPdfCoordinator.onUrlChanged(
+                "chrome-native://pdf/link?url=https%3A%2F%2Fvictim.example%2Fdoc.pdf");
+        mPdfCoordinator.resetLoadState();
+        assertEquals("", toolbarTitle.getText().toString());
+        assertEquals("3", pageCount.getText().toString());
+        mPdfCoordinator.onUrlChanged(TEST_CONTENT_URI);
+        mPdfCoordinator.resetLoadState();
+        assertEquals(View.INVISIBLE, fragmentContainer.getVisibility());
+        assertNull(mPdfCoordinator.mChromePdfViewerFragment.getLoadedUrl());
+
+        // The real PdfViewerFragment ignores setDocumentUri(null) and keeps the previous
+        // document, whereas the test shadow clears it. Mimic the real behavior.
+        mPdfCoordinator.mChromePdfViewerFragment.setDocumentUri(localUri);
+        ShadowEditablePdfViewerFragment shadowFragment =
+                Shadow.extract(mPdfCoordinator.mChromePdfViewerFragment);
+        shadowFragment.resetSetDocumentUriCallCount();
+
+        mPdfCoordinator.onDownloadComplete(TEST_CONTENT_URI, PDF_TITLE);
+        ShadowLooper.idleMainLooper();
+
+        assertTrue(mPdfCoordinator.isPdfLoaded());
+        assertEquals(
+                "The document URI is unchanged, so it should not be set again",
+                0,
+                shadowFragment.getSetDocumentUriCallCount());
+        assertEquals(
+                "No viewport change will follow, so the container must be revealed directly",
+                View.VISIBLE,
+                fragmentContainer.getVisibility());
+        // The metadata cleared by onUrlChanged() is recorded again for fragment restoration.
+        assertEquals(TEST_CONTENT_URI, mPdfCoordinator.mChromePdfViewerFragment.getFilePath());
+        assertEquals(PDF_TITLE, mPdfCoordinator.mChromePdfViewerFragment.getFileName());
+        assertEquals(TEST_CONTENT_URI, mPdfCoordinator.mChromePdfViewerFragment.getLoadedUrl());
+        assertEquals(PDF_TITLE, toolbarTitle.getText().toString());
+        assertEquals("3", pageCount.getText().toString());
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.INLINE_PDF_V2, ChromeFeatureList.PDF_REUSE_FRAGMENT})
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testOnUrlChanged_DifferentUrl_UpdatesToolbarTitleOnNextLoad() throws Exception {
+        PdfCoordinator.skipLoadPdfForTesting(false);
+        createPdfCoordinator();
+        mPdfCoordinator.onDocumentLoaded(/* pageCount= */ 3);
+        TextView toolbarTitle = mPdfCoordinator.getView().findViewById(R.id.pdf_title);
+        TextView pageCount = mPdfCoordinator.getView().findViewById(R.id.page_count);
+        assertEquals(PDF_TITLE, toolbarTitle.getText().toString());
+        assertEquals("3", pageCount.getText().toString());
+
+        mPdfCoordinator.onUrlChanged(
+                "chrome-native://pdf/link?url=https%3A%2F%2Fvictim.example%2Fdoc.pdf");
+        mPdfCoordinator.resetLoadState();
+        assertEquals("", toolbarTitle.getText().toString());
+
+        File nextFile = File.createTempFile("victim_pdf", ".pdf");
+        nextFile.deleteOnExit();
+        ChromeFileProvider.setGeneratedUriForTesting(Uri.parse("content://test/victim.pdf"));
+        mPdfCoordinator.onDownloadComplete(nextFile.getAbsolutePath(), "victim.pdf");
+        ShadowLooper.idleMainLooper();
+
+        assertEquals("victim.pdf", toolbarTitle.getText().toString());
+        assertEquals("3", pageCount.getText().toString());
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.INLINE_PDF_V2, ChromeFeatureList.PDF_REUSE_FRAGMENT})
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testOnUrlChanged_DifferentUrl_CollidingUriDoesNotRevealPreviousDocument()
+            throws Exception {
+        PdfCoordinator.skipLoadPdfForTesting(false);
+        createPdfCoordinator();
+        Uri initialUri = mPdfCoordinator.mChromePdfViewerFragment.getDocumentUri();
+        assertNotNull(initialUri);
+        View fragmentContainer =
+                mPdfCoordinator.getView().findViewById(mPdfCoordinator.mFragmentContainerViewId);
+
+        // Navigate to a different PDF whose generated URI matches the still-retained URI of PDF A.
+        mPdfCoordinator.onUrlChanged(
+                "chrome-native://pdf/link?url=https%3A%2F%2Fvictim.example%2Fdoc.pdf");
+        mPdfCoordinator.resetLoadState();
+        // Mimic real PdfViewerFragment retaining the previous documentUri across
+        // setDocumentUri(null) and force the exact same URI string so
+        // mUri.equals(getDocumentUri()).
+        mPdfCoordinator.mChromePdfViewerFragment.setDocumentUri(initialUri);
+        mPdfCoordinator.onDownloadComplete(initialUri.toString(), "victim.pdf");
+        ShadowLooper.idleMainLooper();
+
+        assertEquals(
+                "Equal URI for a different PDF URL must not reveal the previously rendered"
+                        + " document",
+                View.INVISIBLE,
+                fragmentContainer.getVisibility());
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.INLINE_PDF_V2, ChromeFeatureList.PDF_REUSE_FRAGMENT})
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testOnDocumentLoadFailed_IgnoresStaleGenerationAndRevealsCurrentDocument()
+            throws Exception {
+        PdfCoordinator.skipLoadPdfForTesting(false);
+        createPdfCoordinator();
+        View fragmentContainer =
+                mPdfCoordinator.getView().findViewById(mPdfCoordinator.mFragmentContainerViewId);
+
+        mPdfCoordinator.onUrlChanged(
+                "chrome-native://pdf/link?url=https%3A%2F%2Fvictim.example%2Fdoc.pdf");
+        mPdfCoordinator.resetLoadState();
+        assertEquals(View.INVISIBLE, fragmentContainer.getVisibility());
+
+        // A load failure for the superseded document must not reveal the hidden container.
+        mPdfCoordinator.onDocumentLoadFailed();
+        assertEquals(View.INVISIBLE, fragmentContainer.getVisibility());
+
+        // Once the new document is loaded into the fragment, a failure for it reveals the error UI.
+        File nextFile = File.createTempFile("victim_pdf", ".pdf");
+        nextFile.deleteOnExit();
+        ChromeFileProvider.setGeneratedUriForTesting(Uri.parse("content://test/victim.pdf"));
+        mPdfCoordinator.onDownloadComplete(nextFile.getAbsolutePath(), "victim.pdf");
+        ShadowLooper.idleMainLooper();
+        assertEquals(View.INVISIBLE, fragmentContainer.getVisibility());
+
+        mPdfCoordinator.onDocumentLoadFailed();
+        assertEquals(View.VISIBLE, fragmentContainer.getVisibility());
+    }
+
+    @Test
     @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
     public void testLoadedUrl_SetOnlyAfterLoaded() {
         createPdfCoordinator(null);

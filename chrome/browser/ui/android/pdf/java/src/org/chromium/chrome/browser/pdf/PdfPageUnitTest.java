@@ -52,6 +52,7 @@ import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.ui.native_page.FrozenNativePage;
 import org.chromium.chrome.browser.ui.native_page.NativePageHost;
 import org.chromium.chrome.browser.util.ChromeFileProvider;
 import org.chromium.components.embedder_support.util.UrlConstants;
@@ -1562,6 +1563,173 @@ public class PdfPageUnitTest {
 
         pdfPage.updateForUrl(encodedUrl);
         Assert.assertEquals(CONTENT_URL, pdfPage.mPdfCoordinator.getFilepath());
+
+        pdfPage.destroy();
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.INLINE_PDF_V2, ChromeFeatureList.PDF_REUSE_FRAGMENT})
+    public void testUpdateForUrl_DifferentTransientPdf_ClearsCanonicalFilepathForFreezeAndReparent()
+            throws Exception {
+        PdfPage pdfPage =
+                new PdfPage(
+                        mMockNativePageHost,
+                        mMockTab,
+                        mActivity,
+                        mPdfPageUrl,
+                        mPdfInfo,
+                        DEFAULT_TAB_TITLE,
+                        mPdfFragmentViewTracker);
+
+        pdfPage.onDownloadComplete(FILE_NAME, FILE_PATH, true);
+        View view = pdfPage.mPdfCoordinator.getView();
+        ViewGroup contentView = mActivity.findViewById(android.R.id.content);
+        contentView.addView(view);
+        ShadowLooper.idleMainLooper();
+
+        Assert.assertEquals(FILE_PATH, pdfPage.getCanonicalFilepath());
+
+        String victimEncodedUrl = PdfUtils.encodePdfPageUrl("https://victim.example/statement.pdf");
+        pdfPage.updateForUrl(victimEncodedUrl);
+
+        Assert.assertNull(
+                "Stale filepath must be cleared on URL change", pdfPage.getCanonicalFilepath());
+        Assert.assertNull(
+                "PdfInfo for reparenting must not carry stale filepath",
+                PdfUtils.getPdfInfo(pdfPage).filepath);
+
+        contentView.removeView(view);
+        FrozenNativePage frozenPage = FrozenNativePage.freeze(pdfPage);
+        Assert.assertEquals(victimEncodedUrl, frozenPage.getUrl());
+        Assert.assertNull(
+                "FrozenNativePage must not snapshot stale filepath under new URL",
+                frozenPage.getCanonicalFilepath());
+        Assert.assertNull(PdfUtils.getPdfInfo(frozenPage).filepath);
+
+        pdfPage.destroy();
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.INLINE_PDF_V2, ChromeFeatureList.PDF_REUSE_FRAGMENT})
+    public void testUpdateForUrl_IncognitoDifferentPdf_RebindsPdfTabHelperAndRemovesOldStream()
+            throws Exception {
+        doReturn(true).when(mMockProfile).isOffTheRecord();
+        PdfPage pdfPage =
+                new PdfPage(
+                        mMockNativePageHost,
+                        mMockTab,
+                        mActivity,
+                        mPdfPageUrl,
+                        mPdfInfo,
+                        DEFAULT_TAB_TITLE,
+                        mPdfFragmentViewTracker);
+
+        File tempFile = File.createTempFile("incognito_a", ".pdf");
+        tempFile.deleteOnExit();
+        pdfPage.onDownloadComplete(FILE_NAME, tempFile.getAbsolutePath(), true);
+        View view = pdfPage.mPdfCoordinator.getView();
+        ViewGroup contentView = mActivity.findViewById(android.R.id.content);
+        contentView.addView(view);
+        ShadowLooper.idleMainLooper();
+
+        Uri oldUri = pdfPage.getUri();
+        assertNotNull(oldUri);
+        assertTrue(PdfContentProvider.hasStreamForTesting(oldUri.toString()));
+
+        // Simulate TabObserver#onPageLoadStarted cleanup triggered when navigating to PDF B.
+        String victimEncodedUrl = PdfUtils.encodePdfPageUrl("https://victim.example/statement.pdf");
+        PdfTabHelper.from(mMockTab).onPageLoadStarted(mMockTab, new GURL(victimEncodedUrl));
+        assertFalse(PdfContentProvider.hasStreamForTesting(oldUri.toString()));
+
+        pdfPage.updateForUrl(victimEncodedUrl);
+
+        Assert.assertNull(pdfPage.getUri());
+        Assert.assertNull(pdfPage.getCanonicalFilepath());
+        // PdfTabHelper must be rebound to the new URL so future navigation/close cleans up B.
+        assertTrue(PdfTabHelper.from(mMockTab).isSamePdf(victimEncodedUrl));
+
+        contentView.removeView(view);
+        pdfPage.destroy();
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.INLINE_PDF_V2, ChromeFeatureList.PDF_REUSE_FRAGMENT})
+    public void testUpdateForUrl_IncognitoDifferentPdf_RemovesOldStreamAndCleansUpNewStream()
+            throws Exception {
+        doReturn(true).when(mMockProfile).isOffTheRecord();
+        PdfPage pdfPage =
+                new PdfPage(
+                        mMockNativePageHost,
+                        mMockTab,
+                        mActivity,
+                        mPdfPageUrl,
+                        mPdfInfo,
+                        DEFAULT_TAB_TITLE,
+                        mPdfFragmentViewTracker);
+
+        File fileA = File.createTempFile("incognito_a", ".pdf");
+        fileA.deleteOnExit();
+        pdfPage.onDownloadComplete(FILE_NAME, fileA.getAbsolutePath(), true);
+        View view = pdfPage.mPdfCoordinator.getView();
+        ViewGroup contentView = mActivity.findViewById(android.R.id.content);
+        contentView.addView(view);
+        ShadowLooper.idleMainLooper();
+
+        Uri oldUri = pdfPage.getUri();
+        assertNotNull(oldUri);
+        assertTrue(PdfContentProvider.hasStreamForTesting(oldUri.toString()));
+
+        // updateForUrl() itself must remove PDF A's stream, without relying on PdfTabHelper
+        // having observed the navigation first.
+        String victimEncodedUrl = PdfUtils.encodePdfPageUrl("https://victim.example/statement.pdf");
+        pdfPage.updateForUrl(victimEncodedUrl);
+
+        assertFalse(PdfContentProvider.hasStreamForTesting(oldUri.toString()));
+        Assert.assertNull(pdfPage.getUri());
+        Assert.assertNull(pdfPage.getCanonicalFilepath());
+
+        // PDF B finishes downloading and registers its own stream.
+        File fileB = File.createTempFile("incognito_b", ".pdf");
+        fileB.deleteOnExit();
+        pdfPage.onDownloadComplete("statement.pdf", fileB.getAbsolutePath(), true);
+        ShadowLooper.idleMainLooper();
+
+        Uri newUri = pdfPage.getUri();
+        assertNotNull(newUri);
+        Assert.assertNotEquals(oldUri, newUri);
+        assertTrue(PdfContentProvider.hasStreamForTesting(newUri.toString()));
+
+        // Navigating away from PDF B cleans up its stream through the rebound PdfTabHelper.
+        PdfTabHelper.from(mMockTab)
+                .onPageLoadStarted(mMockTab, new GURL("https://www.example.com/"));
+        assertFalse(PdfContentProvider.hasStreamForTesting(newUri.toString()));
+
+        contentView.removeView(view);
+        pdfPage.destroy();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.PDF_REUSE_FRAGMENT)
+    public void testUpdateForUrl_ResetsIsDownloadSafeOnlyForDifferentPdf() {
+        PdfPage pdfPage =
+                new PdfPage(
+                        mMockNativePageHost,
+                        mMockTab,
+                        mActivity,
+                        PDF_LINK,
+                        mPdfInfo,
+                        DEFAULT_TAB_TITLE,
+                        mPdfFragmentViewTracker);
+        pdfPage.onDownloadComplete(FILE_NAME, FILE_PATH, /* isDownloadSafe= */ false);
+        assertFalse(pdfPage.isDownloadSafe());
+
+        // Same PDF in encoded URL form preserves the insecure download state.
+        pdfPage.updateForUrl(mPdfPageUrl);
+        assertFalse(pdfPage.isDownloadSafe());
+
+        // Navigating to a different PDF resets download safety to the fresh-page default.
+        pdfPage.updateForUrl(PdfUtils.encodePdfPageUrl("https://victim.example/statement.pdf"));
+        assertTrue(pdfPage.isDownloadSafe());
 
         pdfPage.destroy();
     }

@@ -415,6 +415,11 @@ public class PdfToolbarCoordinator implements View.OnClickListener {
         return mDefaultZoomLevel;
     }
 
+    /** Updates the document title shown on the toolbar. */
+    void setTitle(String title) {
+        mModel.set(PdfToolbarProperties.TITLE, title);
+    }
+
     /**
      * Called when the PDF document is successfully loaded.
      *

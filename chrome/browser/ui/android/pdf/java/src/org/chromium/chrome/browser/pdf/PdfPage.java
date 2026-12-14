@@ -125,7 +125,15 @@ public class PdfPage extends BasicNativePage {
         }
 
         boolean localPdf = PdfUtils.isDownloadedPdf(url);
+        if (!PdfUtils.isPdfUrlMatch(mUrl, url)) {
+            mIsDownloadSafe = true;
+        }
         mUrl = url;
+        if (mIsIncognito && !sameUrl) {
+            // Re-bind stream lifetime to the new URL because PdfTabHelper cleans itself up on
+            // cross-PDF navigation.
+            PdfTabHelper.from(mTab).setPdfUrl(url);
+        }
         mPdfCoordinator.onUrlChanged(url);
 
         Runnable doUpdate =

@@ -202,6 +202,24 @@ public class PdfCoordinator
 
     private boolean mHasPendingLoad;
 
+    /**
+     * Incremented whenever the fragment's currently rendered document is superseded (when {@link
+     * #onUrlChanged} retargets the page or a restored fragment belonged to a different URL).
+     * PdfViewerFragment ignores a null document URI, so the fragment keeps rendering the previous
+     * document until the next one is loaded. Callbacks from that superseded document are ignored
+     * while this differs from {@link #mLoadedDocumentGeneration}.
+     */
+    private int mDocumentGeneration;
+
+    /** The {@link #mDocumentGeneration} of the document last loaded into the fragment. */
+    private int mLoadedDocumentGeneration;
+
+    /**
+     * The URL of the document currently rendered by {@link #mChromePdfViewerFragment}, retained
+     * across {@link #onUrlChanged} since PdfViewerFragment ignores {@code setDocumentUri(null)}.
+     */
+    private @Nullable String mRenderedDocumentUrl;
+
     private boolean mHasMadeAnyChanges;
 
     private boolean mIsFragmentRestored;
@@ -291,24 +309,58 @@ public class PdfCoordinator
             }
         }
         mFragmentManager = ((FragmentActivity) activity).getSupportFragmentManager();
+        boolean restoredPathMatchesUrl = false;
         Fragment fragment = mFragmentManager.findFragmentByTag(mTabId);
         if (fragment != null) {
             if (reuseFragment) {
                 mChromePdfViewerFragment = (ChromePdfViewerFragment) fragment;
                 mIsFragmentRestored = true;
                 mChromePdfViewerFragment.setPagesPerRow(false);
-                if (mPdfFilePath == null) {
-                    String restoredFilePath = mChromePdfViewerFragment.getFilePath();
-                    mPdfFilePath =
-                            isUsableRestoredFilePath(restoredFilePath)
-                                    ? restoredFilePath
-                                    : filepath;
+                String restoredLoadedUrl = mChromePdfViewerFragment.getLoadedUrl();
+                boolean shouldDiscardRestoredFragment =
+                        restoredLoadedUrl != null
+                                ? !PdfUtils.isPdfUrlMatch(restoredLoadedUrl, url)
+                                : filepath == null;
+                if (shouldDiscardRestoredFragment) {
+                    // The restored fragment belongs to a different PDF URL (or cannot be
+                    // attributed to this URL while a download is pending); discard its stale
+                    // document state rather than binding the old file under the new URL.
+                    mDocumentGeneration++;
+                    mChromePdfViewerFragment.setFilePath(null);
+                    mChromePdfViewerFragment.setFileName(null);
+                    mChromePdfViewerFragment.setLoadedUrl(null);
+                    if (mChromePdfViewerFragment.isAdded()) {
+                        mChromePdfViewerFragment.enableFormFillingEditModeForResetIfNeeded();
+                        mChromePdfViewerFragment.setEditModeEnabled(false);
+                        mChromePdfViewerFragment.setDocumentUri(null);
+                    }
+                    mChromePdfViewerFragment.setIsEditModeFromToolbar(false);
+                    mChromePdfViewerFragment.clearInitialFormFillingStateInViewModel();
+                    mPdfFilePath = filepath;
+                    View fragmentContainerView = mView.findViewById(mFragmentContainerViewId);
+                    if (fragmentContainerView != null) {
+                        fragmentContainerView.setVisibility(View.INVISIBLE);
+                    }
+                } else {
+                    if (mPdfFilePath == null) {
+                        String restoredFilePath = mChromePdfViewerFragment.getFilePath();
+                        mPdfFilePath =
+                                isUsableRestoredFilePath(restoredFilePath)
+                                        ? restoredFilePath
+                                        : filepath;
+                    }
+                    restoredPathMatchesUrl = restoredLoadedUrl != null && mPdfFilePath != null;
+                    if (restoredPathMatchesUrl) {
+                        mRenderedDocumentUrl = restoredLoadedUrl;
+                    }
+                    String restoredFileName = mChromePdfViewerFragment.getFileName();
+                    if (mTitle == null && restoredFileName != null) mTitle = restoredFileName;
                 }
                 if (mPdfFilePath != null) {
                     mHasPendingLoad = true;
+                } else {
+                    mProgressBar.setVisibility(View.VISIBLE);
                 }
-                String restoredFileName = mChromePdfViewerFragment.getFileName();
-                if (mTitle == null && restoredFileName != null) mTitle = restoredFileName;
                 if (mUri == null && mPdfFilePath != null) {
                     mUri = PdfUtils.getContentUri(mPdfFilePath, mTitle, mTabId, mIsIncognito);
                 }
@@ -342,7 +394,7 @@ public class PdfCoordinator
             mChromePdfViewerFragment.setDelegate(this);
         }
         mTab.getUserDataHost().setUserData(BeforeUnloadCallback.class, mBeforeUnloadCallback);
-        if (filepath != null) {
+        if (filepath != null || restoredPathMatchesUrl) {
             mLoadedUrl = url;
         }
     }
@@ -375,6 +427,7 @@ public class PdfCoordinator
         static final String KEY_IS_EDIT_MODE_FROM_TOOLBAR = "is_edit_mode_from_toolbar";
         private static final String KEY_FILE_PATH = "file_path";
         private static final String KEY_FILE_NAME = "file_name";
+        private static final String KEY_LOADED_URL = "loaded_url";
         static final String KEY_INITIAL_PAGE_NUMBER = "initial_page_number";
         static final String KEY_HAS_SCROLLED_TO_INITIAL_PAGE = "has_scrolled_to_initial_page";
         private static @Nullable Field sPdfViewMinZoomField;
@@ -404,6 +457,7 @@ public class PdfCoordinator
         private boolean mHasRecordedEditFabAction;
         @Nullable private String mFilePath;
         @Nullable private String mFileName;
+        @Nullable private String mLoadedUrl;
 
         /** The 1-based page number to open initially, or 0 if none. */
         private int mInitialPageNumber;
@@ -883,6 +937,14 @@ public class PdfCoordinator
             return mFileName;
         }
 
+        public void setLoadedUrl(@Nullable String loadedUrl) {
+            mLoadedUrl = loadedUrl;
+        }
+
+        public @Nullable String getLoadedUrl() {
+            return mLoadedUrl;
+        }
+
         @Override
         public void onAttach(Context context) {
             ClassLoader classLoader = ChromePdfViewerFragment.class.getClassLoader();
@@ -938,6 +1000,7 @@ public class PdfCoordinator
             if (savedInstanceState != null) {
                 mFilePath = savedInstanceState.getString(KEY_FILE_PATH, null);
                 mFileName = savedInstanceState.getString(KEY_FILE_NAME, null);
+                mLoadedUrl = savedInstanceState.getString(KEY_LOADED_URL, null);
             }
             setUpToolBoxView(view);
         }
@@ -1352,6 +1415,7 @@ public class PdfCoordinator
             outState.putBoolean(KEY_IS_EDIT_MODE_FROM_TOOLBAR, mIsEditModeFromToolbar);
             outState.putString(KEY_FILE_PATH, mFilePath);
             outState.putString(KEY_FILE_NAME, mFileName);
+            outState.putString(KEY_LOADED_URL, mLoadedUrl);
             outState.putInt(KEY_INITIAL_PAGE_NUMBER, mInitialPageNumber);
             outState.putBoolean(KEY_HAS_SCROLLED_TO_INITIAL_PAGE, mHasScrolledToInitialPage);
         }
@@ -1917,6 +1981,9 @@ public class PdfCoordinator
     @Nullable
     @Override
     public String getFilepath() {
+        if (mLoadedUrl == null || !PdfUtils.isPdfUrlMatch(mLoadedUrl, mUrl)) {
+            return null;
+        }
         return mPdfFilePath;
     }
 
@@ -2047,6 +2114,7 @@ public class PdfCoordinator
         if (shouldUpdate && mChromePdfViewerFragment != null) {
             mChromePdfViewerFragment.setFilePath(mPdfFilePath);
             mChromePdfViewerFragment.setFileName(mTitle);
+            mChromePdfViewerFragment.setLoadedUrl(mLoadedUrl);
         }
         // finishExitingEditMode() must be called via onDone before updating the
         // fragment's document URI. Otherwise:
@@ -2319,7 +2387,12 @@ public class PdfCoordinator
     private void loadPdfInternal() {
         mHasMadeAnyChanges = false;
         if (mUri != null) {
+            boolean isFirstLoadAfterUrlChange = mLoadedDocumentGeneration != mDocumentGeneration;
             if (sSkipLoadPdfForTesting) {
+                mLoadedDocumentGeneration = mDocumentGeneration;
+                if (!PdfUtils.isInlinePdfV2Enabled()) {
+                    showFragmentContainerView();
+                }
                 mIsPdfLoaded = true;
                 mHasPendingLoad = false;
             } else {
@@ -2337,6 +2410,7 @@ public class PdfCoordinator
                 }
                 sLastPdfLoadTimestamp = currentTime;
                 mProgressBar.setVisibility(View.GONE);
+                int previousLoadedGeneration = mLoadedDocumentGeneration;
                 try {
                     mIsInitialZoomPass = true;
                     mIsDefaultZoomPending = false;
@@ -2345,12 +2419,45 @@ public class PdfCoordinator
                         PdfUtils.recordRecoveredFragmentUriMatches(
                                 mUri.equals(mChromePdfViewerFragment.getDocumentUri()));
                     }
+                    boolean loadedCurrentDocument = false;
                     if (!mUri.equals(mChromePdfViewerFragment.getDocumentUri())) {
+                        mLoadedDocumentGeneration = mDocumentGeneration;
                         mChromePdfViewerFragment.setDocumentUri(mUri);
+                        mRenderedDocumentUrl = mUrl;
                         mChromePdfViewerFragment.setFilePath(mPdfFilePath);
                         mChromePdfViewerFragment.setFileName(mTitle);
+                        mChromePdfViewerFragment.setLoadedUrl(mLoadedUrl);
+                        loadedCurrentDocument = true;
+                    } else if (isFirstLoadAfterUrlChange
+                            && mRenderedDocumentUrl != null
+                            && PdfUtils.isPdfUrlMatch(mRenderedDocumentUrl, mUrl)) {
+                        // The fragment still holds this document from before the URL change, so
+                        // no load or viewport change will follow to reveal the container that
+                        // onUrlChanged() hid. Also restore the metadata that onUrlChanged()
+                        // cleared.
+                        mLoadedDocumentGeneration = mDocumentGeneration;
+                        mChromePdfViewerFragment.setFilePath(mPdfFilePath);
+                        mChromePdfViewerFragment.setFileName(mTitle);
+                        mChromePdfViewerFragment.setLoadedUrl(mLoadedUrl);
+                        showFragmentContainerView();
+                        loadedCurrentDocument = true;
+                    } else if (!isFirstLoadAfterUrlChange) {
+                        loadedCurrentDocument = true;
+                    }
+                    if (loadedCurrentDocument) {
+                        if (!PdfUtils.isInlinePdfV2Enabled()) {
+                            // Restore visibility in case onUrlChanged() hid the container while
+                            // switching documents. When InlinePdfV2 is enabled,
+                            // onViewportChanged() (or onDocumentLoadFailed()) reveals the
+                            // container after default zoom stabilizes.
+                            showFragmentContainerView();
+                        }
+                        if (mToolbarCoordinator != null && mTitle != null) {
+                            mToolbarCoordinator.setTitle(mTitle);
+                        }
                     }
                 } catch (IllegalArgumentException e) {
+                    mLoadedDocumentGeneration = previousLoadedGeneration;
                     Log.e(TAG, "Load pdf fails due to invalid uri.", e);
                 } finally {
                     mIsPdfLoaded = true;
@@ -2358,10 +2465,19 @@ public class PdfCoordinator
                 }
             }
         } else {
+            mHasPendingLoad = false;
             mProgressBar.setVisibility(View.GONE);
             onDocumentLoadFailed();
             // TODO(crbug.com/348712628): show some error UI when content URI is null.
             Log.e(TAG, "Uri is null.");
+        }
+    }
+
+    private void showFragmentContainerView() {
+        View fragmentContainerView = mView.findViewById(mFragmentContainerViewId);
+        if (fragmentContainerView != null
+                && fragmentContainerView.getVisibility() != View.VISIBLE) {
+            fragmentContainerView.setVisibility(View.VISIBLE);
         }
     }
 
@@ -2449,6 +2565,37 @@ public class PdfCoordinator
 
     @Override
     public void onUrlChanged(String url) {
+        if (!PdfUtils.isPdfUrlMatch(mUrl, url)) {
+            // The reused page is being retargeted to a different document. Drop all references
+            // to the previous document so loadPdfFile() (run on each view attach),
+            // FrozenNativePage.freeze() (via getCanonicalFilepath()), and PdfUtils.getPdfInfo()
+            // (reparenting) cannot re-display or snapshot the old file under the new URL.
+            mDocumentGeneration++;
+            mIsDefaultZoomPending = false;
+            if (mIsIncognito && mUri != null) {
+                PdfContentProvider.removeContentUri(mUri.toString());
+            }
+            PdfUtils.maybeDeleteTransientFile(mPdfFilePath, mLoadedUrl);
+            mPdfFilePath = null;
+            mUri = null;
+            mLoadedUrl = null;
+            mHasPendingLoad = false;
+            mTitle = "";
+            if (mChromePdfViewerFragment != null) {
+                mChromePdfViewerFragment.setFilePath(null);
+                mChromePdfViewerFragment.setFileName(null);
+                mChromePdfViewerFragment.setLoadedUrl(null);
+            }
+            if (mToolbarCoordinator != null) {
+                mToolbarCoordinator.setTitle("");
+            }
+            // Hide the stale document and show the progress bar until the new document loads.
+            View fragmentContainerView = mView.findViewById(mFragmentContainerViewId);
+            if (fragmentContainerView != null) {
+                fragmentContainerView.setVisibility(View.INVISIBLE);
+            }
+            mProgressBar.setVisibility(View.VISIBLE);
+        }
         mUrl = url;
     }
 
@@ -2762,6 +2909,7 @@ public class PdfCoordinator
 
     @Override
     public void onDocumentLoaded(int pageCount) {
+        if (mLoadedDocumentGeneration != mDocumentGeneration) return;
         if (mToolbarCoordinator != null && mTitle != null) {
             mToolbarCoordinator.onDocumentLoaded(pageCount, mTitle);
         }
@@ -2769,14 +2917,9 @@ public class PdfCoordinator
 
     @Override
     public void onDocumentLoadFailed() {
+        if (mLoadedDocumentGeneration != mDocumentGeneration) return;
         mHasPendingLoad = false;
-        if (PdfUtils.isInlinePdfV2Enabled()) {
-            View fragmentContainerView = mView.findViewById(mFragmentContainerViewId);
-            if (fragmentContainerView != null
-                    && fragmentContainerView.getVisibility() != View.VISIBLE) {
-                fragmentContainerView.setVisibility(View.VISIBLE);
-            }
-        }
+        showFragmentContainerView();
     }
 
     @Override
@@ -2838,6 +2981,9 @@ public class PdfCoordinator
     @Override
     public void onViewportChanged(int pageIndex, float zoomLevel) {
         assert mToolbarCoordinator != null;
+        // Ignore viewport changes of a document that has been superseded. The fragment keeps
+        // rendering it until the next document is loaded, and it must stay hidden.
+        if (mLoadedDocumentGeneration != mDocumentGeneration) return;
         // AndroidX PDF Viewport is not initialized to 100% zoom on the initial pass. For PDF V2, we
         // hide the view until the first viewport change is detected and set to 100% zoom.
         if (PdfUtils.isInlinePdfV2Enabled() && mIsInitialZoomPass) {
@@ -2849,9 +2995,13 @@ public class PdfCoordinator
                 PdfView pdfView = fragment.mPdfView;
                 if (pdfView != null && pdfView.getPdfDocument() != null && pdfView.getWidth() > 0) {
                     mIsDefaultZoomPending = true;
+                    final int generation = mDocumentGeneration;
                     fragment.setDefaultZoom(
                             pageIndex,
                             defaultZoom -> {
+                                // The document was superseded by onUrlChanged() while its default
+                                // zoom was being computed; it must stay hidden.
+                                if (generation != mDocumentGeneration) return;
                                 mIsInitialZoomPass = false;
                                 mIsDefaultZoomPending = false;
                                 if (mToolbarCoordinator != null) {
