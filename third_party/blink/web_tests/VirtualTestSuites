@@ -1139,7 +1139,7 @@
       "wpt_internal/event-timing/navigation"
     ],
     "args": ["--enable-blink-features=NavigationEventTiming"],
-    "expires": "Dec 1, 2026"
+    "expires": "Jul 1, 2027"
   },
   {
     "prefix": "exotic-color-space",
