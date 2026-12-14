@@ -46,7 +46,6 @@ import org.chromium.chrome.browser.ShortcutHelper;
 import org.chromium.chrome.browser.browserservices.TwaValidator;
 import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider;
 import org.chromium.chrome.browser.browserservices.permissiondelegation.InstalledWebappPermissionStore;
-import org.chromium.chrome.browser.browsing_data.UrlFilters;
 import org.chromium.chrome.test.util.browser.webapps.WebApkIntentDataProviderBuilder;
 import org.chromium.components.embedder_support.util.Origin;
 import org.chromium.url.GURL;
@@ -225,7 +224,7 @@ public class WebappRegistryTest {
         // Partial deletion.
         WebappRegistry.getInstance()
                 .unregisterWebappsForUrlsImpl(
-                        new UrlFilters.OneUrl("http://example.com/index.html"));
+                        url -> TextUtils.equals(url, "http://example.com/index.html"));
 
         Set<String> registeredWebapps = getRegisteredWebapps();
         assertEquals(2, registeredWebapps.size());
@@ -235,7 +234,7 @@ public class WebappRegistryTest {
         }
 
         // Full deletion.
-        WebappRegistry.getInstance().unregisterWebappsForUrlsImpl(new UrlFilters.AllUrls());
+        WebappRegistry.getInstance().unregisterWebappsForUrlsImpl(url -> true);
         assertTrue(getRegisteredWebapps().isEmpty());
     }
 
@@ -263,7 +262,7 @@ public class WebappRegistryTest {
         // Partial deletion.
         WebappRegistry.getInstance()
                 .unregisterWebappsForUrlsImpl(
-                        new UrlFilters.OneUrl("http://example.com/index.html"));
+                        url -> TextUtils.equals(url, "http://example.com/index.html"));
 
         for (String appName : apps.keySet()) {
             SharedPreferences webAppPrefs =
@@ -275,7 +274,7 @@ public class WebappRegistryTest {
         }
 
         // Full deletion.
-        WebappRegistry.getInstance().unregisterWebappsForUrlsImpl(new UrlFilters.AllUrls());
+        WebappRegistry.getInstance().unregisterWebappsForUrlsImpl(url -> true);
         for (String appName : apps.keySet()) {
             SharedPreferences webAppPrefs =
                     ContextUtils.getApplicationContext()
@@ -529,7 +528,7 @@ public class WebappRegistryTest {
 
         // Clear data for |webapp1Url|.
         WebappRegistry.getInstance()
-                .clearWebappHistoryForUrlsImpl(new UrlFilters.OneUrl(webapp1Url));
+                .clearWebappHistoryForUrlsImpl(url -> TextUtils.equals(url, webapp1Url));
 
         Set<String> actual = getRegisteredWebapps();
         assertEquals(2, actual.size());
@@ -563,7 +562,7 @@ public class WebappRegistryTest {
         assertEquals(webapp2Url, actualUrl);
 
         // Clear data for all urls.
-        WebappRegistry.getInstance().clearWebappHistoryForUrlsImpl(new UrlFilters.AllUrls());
+        WebappRegistry.getInstance().clearWebappHistoryForUrlsImpl(url -> true);
 
         // Verify that the last used time for both web apps is WebappDataStorage.TIMESTAMP_INVALID.
         actualLastUsed =
@@ -600,7 +599,7 @@ public class WebappRegistryTest {
                         .getSharedPreferences(
                                 WebappDataStorage.SHARED_PREFS_FILE_PREFIX + "webapp",
                                 Context.MODE_PRIVATE);
-        WebappRegistry.getInstance().clearWebappHistoryForUrlsImpl(new UrlFilters.AllUrls());
+        WebappRegistry.getInstance().clearWebappHistoryForUrlsImpl(url -> true);
 
         // Open the webapp up and set the last used time.
         WebappRegistry.getInstance().getWebappDataStorage("webapp").updateLastUsedTime();
@@ -635,7 +634,7 @@ public class WebappRegistryTest {
                 webappPrefs.getString(WebappDataStorage.KEY_SCOPE, WebappDataStorage.URL_INVALID);
         assertEquals(webappScope, actualScope);
 
-        WebappRegistry.getInstance().clearWebappHistoryForUrlsImpl(new UrlFilters.AllUrls());
+        WebappRegistry.getInstance().clearWebappHistoryForUrlsImpl(url -> true);
 
         // Update the webapp from the intent again.
         WebappDataStorage storage = WebappRegistry.getInstance().getWebappDataStorage("webapp");

@@ -325,7 +325,6 @@ chrome_java_sources = [
   "java/src/org/chromium/chrome/browser/browsing_data/OtherFormsOfHistoryDialogFragment.java",
   "java/src/org/chromium/chrome/browser/browsing_data/UrlFilter.java",
   "java/src/org/chromium/chrome/browser/browsing_data/UrlFilterBridge.java",
-  "java/src/org/chromium/chrome/browser/browsing_data/UrlFilters.java",
   "java/src/org/chromium/chrome/browser/chrome_item_picker/ChromeItemPickerActivity.java",
   "java/src/org/chromium/chrome/browser/chrome_item_picker/TabItemPickerCoordinator.java",
   "java/src/org/chromium/chrome/browser/chrome_item_picker/TabItemPickerOffscreenRenderer.java",
