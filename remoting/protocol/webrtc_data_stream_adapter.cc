@@ -65,6 +65,15 @@ void WebrtcDataStreamAdapter::Start(EventHandler* event_handler) {
 
   event_handler_ = event_handler;
 
+  if (state_ == State::CLOSED) {
+    // If the channel closed before Start(), notify the handler so it can clean
+    // up, and skip delivering open or incoming-message events on a closed pipe.
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(&WebrtcDataStreamAdapter::InvokeClosedEvent,
+                                  weak_ptr_factory_.GetWeakPtr()));
+    return;
+  }
+
   if (pending_open_callback_) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, std::move(pending_open_callback_));
@@ -133,18 +142,20 @@ void WebrtcDataStreamAdapter::OnStateChange() {
       break;
 
     case webrtc::DataChannelInterface::kClosing:
+    case webrtc::DataChannelInterface::kClosed:
       if (state_ != State::CLOSED) {
         state_ = State::CLOSED;
         pending_open_callback_.Reset();
-        base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-            FROM_HERE,
-            base::BindOnce(&WebrtcDataStreamAdapter::InvokeClosedEvent,
-                           weak_ptr_factory_.GetWeakPtr()));
+        if (event_handler_) {
+          base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+              FROM_HERE,
+              base::BindOnce(&WebrtcDataStreamAdapter::InvokeClosedEvent,
+                             weak_ptr_factory_.GetWeakPtr()));
+        }
       }
       break;
 
     case webrtc::DataChannelInterface::kConnecting:
-    case webrtc::DataChannelInterface::kClosed:
       break;
   }
 }
