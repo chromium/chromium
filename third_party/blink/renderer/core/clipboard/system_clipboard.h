@@ -11,6 +11,7 @@
 #include "build/build_config.h"
 #include "third_party/blink/public/mojom/clipboard/clipboard.mojom-blink.h"
 #include "third_party/blink/renderer/core/core_export.h"
+#include "third_party/blink/renderer/core/execution_context/execution_context_lifecycle_observer.h"
 #include "third_party/blink/renderer/core/frame/platform_event_dispatcher.h"
 #include "third_party/blink/renderer/platform/bindings/bigint.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
@@ -36,6 +37,7 @@ class ScopedSystemClipboardSnapshot;
 // All calls to write functions must be followed by a call to CommitWrite().
 class CORE_EXPORT SystemClipboard final
     : public GarbageCollected<SystemClipboard>,
+      public ExecutionContextClient,
       public PlatformEventDispatcher,
       public mojom::blink::ClipboardListener {
  public:
@@ -44,6 +46,9 @@ class CORE_EXPORT SystemClipboard final
   explicit SystemClipboard(ExecutionContext* execution_context);
   SystemClipboard(const SystemClipboard&) = delete;
   SystemClipboard& operator=(const SystemClipboard&) = delete;
+
+  // Called when the owning LocalDOMWindow is reused for a new document.
+  void OnWindowReused();
 
   // Inherited from PlatformEventDispatcher.
   void StartListening(LocalDOMWindow*) override;
@@ -234,6 +239,8 @@ class CORE_EXPORT SystemClipboard final
   };
 
   bool IsValidBufferType(mojom::blink::ClipboardBuffer);
+  void BindClipboardHost();
+  void OnClipboardHostDisconnected();
 
   // Methods to enter and leave snapshot mode.  Only the
   // ScopedSystemClipboardSnapshot calls these methods.
@@ -244,6 +251,7 @@ class CORE_EXPORT SystemClipboard final
   // while the snapshot is active.
   void ResetSnapshot();
 
+  bool rebind_on_disconnect_ = false;
   HeapMojoRemote<mojom::blink::ClipboardHost> clipboard_;
   HeapMojoReceiver<mojom::blink::ClipboardListener, SystemClipboard>
       clipboard_listener_receiver_;

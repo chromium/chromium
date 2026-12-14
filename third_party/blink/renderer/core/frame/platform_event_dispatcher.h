@@ -41,6 +41,7 @@ class CORE_EXPORT PlatformEventDispatcher : public GarbageCollectedMixin {
   PlatformEventDispatcher();
 
   void NotifyControllers();
+  bool is_listening() const { return is_listening_; }
 
   virtual void StartListening(LocalDOMWindow*) = 0;
   virtual void StopListening() = 0;

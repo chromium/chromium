@@ -97,6 +97,7 @@ class SerializedScriptValue;
 class SoftNavigationHeuristics;
 class SourceLocation;
 class StyleMedia;
+class SystemClipboard;
 class TrustedTypePolicyFactory;
 class V8FrameRequestCallback;
 class V8UnionEventOrUndefined;
@@ -630,6 +631,8 @@ class CORE_EXPORT LocalDOMWindow final : public DOMWindow,
 
   void requestResize(ExceptionState&);
 
+  SystemClipboard* GetSystemClipboard();
+
  protected:
   // EventTarget overrides.
   void AddedEventListener(const AtomicString& event_type,
@@ -759,6 +762,8 @@ class CORE_EXPORT LocalDOMWindow final : public DOMWindow,
   Member<CloseWatcher::WatcherStack> closewatcher_stack_;
 
   Member<SoftNavigationHeuristics> soft_navigation_heuristics_;
+
+  Member<SystemClipboard> system_clipboard_;
 
   // If set, this window is a Document Picture in Picture window.
   // https://wicg.github.io/document-picture-in-picture/

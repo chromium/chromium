@@ -19,12 +19,15 @@
 #include "third_party/blink/public/platform/web_drag_data.h"
 #include "third_party/blink/renderer/core/clipboard/clipboard_utilities.h"
 #include "third_party/blink/renderer/core/clipboard/data_object.h"
+#include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
 #include "third_party/blink/renderer/platform/graphics/image.h"
+#include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/web_test_support.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
+#include "third_party/blink/renderer/platform/wtf/functional.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/base/clipboard/clipboard_constants.h"
 #include "ui/base/ui_base_features.h"
@@ -61,11 +64,10 @@ CloneFsaToken(
 }  // namespace
 
 SystemClipboard::SystemClipboard(ExecutionContext* execution_context)
-    : clipboard_(execution_context),
+    : ExecutionContextClient(execution_context),
+      clipboard_(execution_context),
       clipboard_listener_receiver_(this, execution_context) {
-  execution_context->GetBrowserInterfaceBroker().GetInterface(
-      clipboard_.BindNewPipeAndPassReceiver(
-          execution_context->GetTaskRunner(TaskType::kUserInteraction)));
+  BindClipboardHost();
 #if BUILDFLAG(IS_OZONE) && !BUILDFLAG(IS_CHROMEOS)
   // Left false for a worker. Nothing can put a worker into selection mode
   // today: SetSelectionMode() is only reached through
@@ -77,6 +79,49 @@ SystemClipboard::SystemClipboard(ExecutionContext* execution_context)
     }
   }
 #endif  // BUILDFLAG(IS_OZONE) && !BUILDFLAG(IS_CHROMEOS)
+}
+
+void SystemClipboard::OnWindowReused() {
+  // The browser-side ClipboardHost is a DocumentService, so it is destroyed
+  // when a new document commits, even when the initial empty document's
+  // LocalDOMWindow is reused. Rebinding now could race with the commit IPC and
+  // bind to the old document, so rebind once the old pipe disconnects, which
+  // happens after the browser has committed the new document.
+  // TODO(crbug.com/596675600): Remove this once DocumentServices are handled
+  // generally on window reuse.
+  if (clipboard_.is_bound()) {
+    rebind_on_disconnect_ = true;
+  }
+}
+
+void SystemClipboard::BindClipboardHost() {
+  ExecutionContext* execution_context = GetExecutionContext();
+  if (!execution_context) {
+    return;
+  }
+  execution_context->GetBrowserInterfaceBroker().GetInterface(
+      clipboard_.BindNewPipeAndPassReceiver(
+          execution_context->GetTaskRunner(TaskType::kUserInteraction)));
+  // The browser destroys ClipboardHost when a new document commits in this
+  // frame. If the LocalDOMWindow is reused for that document (see
+  // OnWindowReused()), this handler binds a new ClipboardHost for it.
+  clipboard_.set_disconnect_handler(BindOnce(
+      &SystemClipboard::OnClipboardHostDisconnected, WrapWeakPersistent(this)));
+}
+
+void SystemClipboard::OnClipboardHostDisconnected() {
+  clipboard_.reset();
+  clipboard_listener_receiver_.reset();
+  if (!rebind_on_disconnect_) {
+    return;
+  }
+  rebind_on_disconnect_ = false;
+  BindClipboardHost();
+  if (is_listening()) {
+    if (LocalDOMWindow* window = DomWindow()) {
+      StartListening(window);
+    }
+  }
 }
 
 bool SystemClipboard::IsSelectionMode() const {
@@ -503,6 +548,7 @@ void SystemClipboard::WriteUnsanitizedCustomFormat(const String& type,
 
 void SystemClipboard::Trace(Visitor* visitor) const {
   PlatformEventDispatcher::Trace(visitor);
+  ExecutionContextClient::Trace(visitor);
   visitor->Trace(clipboard_);
   visitor->Trace(clipboard_listener_receiver_);
 }

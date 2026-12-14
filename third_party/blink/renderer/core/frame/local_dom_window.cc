@@ -65,6 +65,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/window_proxy.h"
 #include "third_party/blink/renderer/bindings/core/v8/window_proxy_manager.h"
 #include "third_party/blink/renderer/core/accessibility/ax_context.h"
+#include "third_party/blink/renderer/core/clipboard/system_clipboard.h"
 #include "third_party/blink/renderer/core/css/css_computed_style_declaration.h"
 #include "third_party/blink/renderer/core/css/css_rule_list.h"
 #include "third_party/blink/renderer/core/css/dom_window_css.h"
@@ -287,9 +288,20 @@ void LocalDOMWindow::ClearForReuse() {
   }
   document_ = nullptr;
 
+  if (system_clipboard_) {
+    system_clipboard_->OnWindowReused();
+  }
+
   // TODO(crbug.com/580495627): Avoid force-allocating WindowPerformance if it
   // hasn't been created yet.
   DOMWindowPerformance::performance(*this)->ClearForWindowReuse();
+}
+
+SystemClipboard* LocalDOMWindow::GetSystemClipboard() {
+  if (!system_clipboard_) {
+    system_clipboard_ = MakeGarbageCollected<SystemClipboard>(this);
+  }
+  return system_clipboard_.Get();
 }
 
 void LocalDOMWindow::ResetWindowAgent(WindowAgent* agent) {
@@ -2642,6 +2654,7 @@ void LocalDOMWindow::Trace(Visitor* visitor) const {
   visitor->Trace(crash_report_storage_);
   visitor->Trace(closewatcher_stack_);
   visitor->Trace(soft_navigation_heuristics_);
+  visitor->Trace(system_clipboard_);
   UniversalGlobalScope::Trace(visitor);
   DOMWindow::Trace(visitor);
   ExecutionContext::Trace(visitor);

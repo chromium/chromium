@@ -11,6 +11,7 @@
 #include "base/path_service.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/threading/thread_restrictions.h"
@@ -516,6 +517,54 @@ IN_PROC_BROWSER_TEST_F(ClipboardBrowserTest,
     EXPECT_EQ(u"", waiter.Wait());
   }
   EXPECT_FALSE(subframe_rfh->HasSelection());
+}
+
+// Regression test for https://crbug.com/40897779: a frame that used the
+// clipboard while showing its initial empty document must still be able to
+// copy after a navigation that reuses the initial empty document's window.
+IN_PROC_BROWSER_TEST_F(ClipboardBrowserTest,
+                       CopyAfterNavigationFromInitialEmptyDocument) {
+  NavigateAndSetFocusToPage();
+  WebContents* web_contents = shell()->web_contents();
+  auto copy_from_child = [&](const std::string& text) {
+    SCOPED_TRACE(text);
+    ASSERT_TRUE(ExecJs(ChildFrameAt(web_contents->GetPrimaryMainFrame(), 0),
+                       JsReplace("window.focus();"
+                                 "document.body.textContent = $1;"
+                                 "getSelection().selectAllChildren("
+                                 "    document.body);",
+                                 text)));
+    web_contents->Copy();
+    const std::u16string expected = base::UTF8ToUTF16(text);
+    EXPECT_TRUE(base::test::RunUntil([&] {
+      return ui::clipboard_test_util::ReadText(
+                 ui::Clipboard::GetForCurrentThread(),
+                 ui::ClipboardBuffer::kCopyPaste,
+                 /*data_dst=*/nullptr) == expected;
+    }));
+  };
+
+  // Hold the iframe's navigation so it keeps showing its initial empty
+  // document.
+  const GURL url = embedded_https_test_server().GetURL("/title2.html");
+  TestNavigationManager navigation(web_contents, url);
+  ASSERT_TRUE(ExecJs(shell(), JsReplace("const iframe = "
+                                        "    document.createElement('iframe');"
+                                        "iframe.src = $1;"
+                                        "document.body.appendChild(iframe);",
+                                        url)));
+  ASSERT_TRUE(navigation.WaitForResponse());
+
+  // Copying from the initial empty document binds the frame's ClipboardHost.
+  copy_from_child("initial");
+
+  // The same-origin navigation reuses the initial empty document's window but
+  // commits a new document in the browser.
+  ASSERT_TRUE(navigation.WaitForNavigationFinished());
+  // The commit can finish before the new document's body is parsed.
+  ASSERT_TRUE(WaitForLoadStop(web_contents));
+
+  copy_from_child("navigated");
 }
 
 }  // namespace content

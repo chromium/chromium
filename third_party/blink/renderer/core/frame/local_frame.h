@@ -1243,9 +1243,6 @@ class CORE_EXPORT LocalFrame final
   int num_burst_download_requests_ = 0;
   base::TimeTicks burst_download_start_time_;
 
-  // Access to the global sanitized system clipboard.
-  Member<SystemClipboard> system_clipboard_;
-
   // Access to background-color paint image generator. Initialized per local
   // root and reused among sub frames.
   Member<BackgroundColorPaintImageGenerator>

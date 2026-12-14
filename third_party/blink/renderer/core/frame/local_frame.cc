@@ -689,7 +689,6 @@ void LocalFrame::Trace(Visitor* visitor) const {
   visitor->Trace(event_handler_);
   visitor->Trace(console_);
   visitor->Trace(content_capture_manager_);
-  visitor->Trace(system_clipboard_);
   visitor->Trace(virtual_keyboard_overlay_changed_observers_);
   visitor->Trace(widget_creation_observers_);
   visitor->Trace(pause_handle_receivers_);
@@ -1294,11 +1293,6 @@ void LocalFrame::SetDOMWindow(LocalDOMWindow* dom_window) {
   DCHECK(dom_window);
   if (DomWindow()) {
     DomWindow()->Reset();
-    // SystemClipboard uses HeapMojo wrappers. HeapMojo
-    // wrappers uses LocalDOMWindow (ExecutionContext) to reset the mojo
-    // objects when the ExecutionContext was destroyed. So when new
-    // LocalDOMWindow was set, we need to create new SystemClipboard.
-    system_clipboard_ = nullptr;
   }
   GetWindowProxyManager()->ClearForNavigation();
   dom_window_ = dom_window;
@@ -3788,11 +3782,7 @@ SystemClipboard* LocalFrame::GetSystemClipboard() {
     }
   }
 
-  if (!system_clipboard_) {
-    system_clipboard_ = MakeGarbageCollected<SystemClipboard>(DomWindow());
-  }
-
-  return system_clipboard_.Get();
+  return DomWindow()->GetSystemClipboard();
 }
 
 void LocalFrame::WasAttachedAsLocalMainFrame() {
