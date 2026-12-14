@@ -1021,6 +1021,47 @@ TEST_F(AppBarMediatorTest, TestSetButtonsDisabledOnAuthenticationRequired) {
   EXPECT_OCMOCK_VERIFY(consumer_);
 }
 
+// Tests that buttons are not disabled for Incognito lock while viewing the Tab
+// Groups page, even when the Tab Grid was opened from locked Incognito.
+TEST_F(AppBarMediatorTest,
+       TestSetButtonsEnabledOnTabGroupsPageWhenIncognitoLocked) {
+  incognito_state_.incognitoContentVisible = YES;
+  incognito_state_.lockState = IncognitoLockState::kReauth;
+
+  // Enter the Tab Grid on the locked Incognito page.
+  tab_grid_state_.originPage = TabGridPageIncognitoTabs;
+  tab_grid_state_.currentPage = TabGridPageIncognitoTabs;
+  OCMExpect([consumer_ setButtonsEnabled:NO]);
+  OCMExpect([consumer_ setIncognito:YES]);
+  tab_grid_state_.tabGridVisible = YES;
+  EXPECT_OCMOCK_VERIFY(consumer_);
+
+  // Scrolling to the Tab Groups page should enable the buttons while still
+  // reflecting the active Incognito origin state.
+  OCMExpect([consumer_ setButtonsEnabled:YES]);
+  OCMExpect([consumer_ setIncognito:YES]);
+  OCMExpect([consumer_ setTabGroupsPageVisible:YES]);
+  tab_grid_state_.currentPage = TabGridPageTabGroups;
+  EXPECT_OCMOCK_VERIFY(consumer_);
+
+  // Lock state changes while viewing Tab Groups should keep buttons enabled.
+  OCMExpect([consumer_ setButtonsEnabled:YES]);
+  OCMExpect([consumer_ setIncognito:YES]);
+  incognito_state_.lockState = IncognitoLockState::kNone;
+  EXPECT_OCMOCK_VERIFY(consumer_);
+
+  OCMExpect([consumer_ setButtonsEnabled:YES]);
+  OCMExpect([consumer_ setIncognito:YES]);
+  incognito_state_.lockState = IncognitoLockState::kReauth;
+  EXPECT_OCMOCK_VERIFY(consumer_);
+
+  // Returning to the locked Incognito page should disable the buttons again.
+  OCMExpect([consumer_ setButtonsEnabled:NO]);
+  OCMExpect([consumer_ setIncognito:YES]);
+  tab_grid_state_.currentPage = TabGridPageIncognitoTabs;
+  EXPECT_OCMOCK_VERIFY(consumer_);
+}
+
 // Tests that the consumer is updated when the active web state is in a group.
 TEST_F(AppBarMediatorTest, TestInTabGroup) {
   auto web_state = CreateFakeWebState();

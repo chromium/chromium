@@ -1146,7 +1146,11 @@ AppBarAssistantButtonPreferredState PreferredStateFromPrefValue(
       (!_tabGridState.tabGridVisible &&
        _incognitoState.incognitoContentVisible) ||
       (_tabGridState.tabGridVisible && isIncognitoPage);
-  if (isIncognitoContentVisible) {
+  // Only disable buttons for Incognito lock while viewing Incognito directly,
+  // not when viewing the Tab Groups page with an Incognito origin page.
+  if (isIncognitoContentVisible &&
+      (!_tabGridState.tabGridVisible ||
+       _tabGridState.currentPage == TabGridPageIncognitoTabs)) {
     enableButtons = enableButtons && !_incognitoState.authenticationRequired;
   }
   [self.consumer setButtonsEnabled:enableButtons];
