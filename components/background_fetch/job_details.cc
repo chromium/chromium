@@ -4,6 +4,7 @@
 
 #include "components/background_fetch/job_details.h"
 
+#include "base/check.h"
 #include "content/public/browser/background_fetch_description.h"
 
 namespace background_fetch {
@@ -77,8 +78,9 @@ bool JobDetails::IsComplete() const {
 void JobDetails::UpdateInProgressBytes(const std::string& download_guid,
                                        uint64_t bytes_uploaded,
                                        uint64_t bytes_downloaded) {
-  DCHECK(current_fetch_guids.count(download_guid));
-  auto& request_data = current_fetch_guids.find(download_guid)->second;
+  auto it = current_fetch_guids.find(download_guid);
+  CHECK(it != current_fetch_guids.end());
+  RequestData& request_data = it->second;
 
   // If we started receiving download bytes then the upload was complete and is
   // accounted for in |uploaded_bytes|.
