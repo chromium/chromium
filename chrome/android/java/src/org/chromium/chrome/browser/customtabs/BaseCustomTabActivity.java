@@ -732,6 +732,11 @@ public abstract class BaseCustomTabActivity extends ChromeActivity {
         }
         mIntentDataProvider = intentDataProvider;
 
+        // Restore encryption keys pre-native so ActiveTabCache preloads and
+        // TabStateStore.onNativeLibraryReady() see restored keys before
+        // CustomTabActivityTabController#finishNativeInitialization() runs.
+        mSessionStateCryptor.restoreFromBundle(savedInstanceState);
+
         InstalledWebappDataRegister.prefetchPreferences();
 
         if (isShortEdgesCutoutModeEnabledForApp(mIntentDataProvider)) {

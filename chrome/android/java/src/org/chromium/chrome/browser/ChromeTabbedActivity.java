@@ -64,6 +64,7 @@ import org.chromium.base.DeviceInfo;
 import org.chromium.base.IntentUtils;
 import org.chromium.base.Log;
 import org.chromium.base.MemoryPressureListener;
+import org.chromium.base.ResettersForTesting;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.TimeUtils;
 import org.chromium.base.Token;
@@ -536,6 +537,8 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
         private static final SessionStateCryptor sSessionStateCryptor = new SessionStateCryptor();
     }
 
+    private static @Nullable SessionStateCryptor sSessionStateCryptorForTesting;
+
     // These values are persisted to logs. Entries should not be renumbered and
     // numeric values should never be reused.
     @IntDef({
@@ -703,6 +706,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
 
     private MultiInstanceManager mMultiInstanceManager;
     private @Nullable TabUndoBarController mUndoBarPopupController;
+    private boolean mHadCipherData;
     private @MonotonicNonNull LayoutManagerChrome mLayoutManager;
     private @MonotonicNonNull ViewGroup mContentContainer;
     private @Nullable ToolbarControlContainer mControlContainer;
@@ -829,7 +833,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                                 this::getSavedInstanceState,
                                 this::getPersistentInstanceState,
                                 getTabModelSelectorSupplier(),
-                                SessionStateCryptorLazyHolder.sSessionStateCryptor),
+                                getSessionStateCryptor()),
                         this::shouldBlockDrawForTabLayout);
     }
 
@@ -1855,8 +1859,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                             if (mIncognitoCookiesFetcher == null) {
                                 mIncognitoCookiesFetcher =
                                         new CookiesFetcher(
-                                                profileProvider,
-                                                SessionStateCryptorLazyHolder.sSessionStateCryptor);
+                                                profileProvider, getSessionStateCryptor());
                             }
                             IncognitoStartup.onResumeWithNative(
                                     profileProvider,
@@ -2637,40 +2640,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
             Log.i(TAG, "#initializeState");
             Intent intent = getIntent();
 
-            boolean hadCipherData = false;
             PersistableBundle persistentState = getPersistentInstanceState();
-            if (shouldPersistAcrossReboots() && persistentState != null) {
-                // Only restore incognito state if the data was persisted for an app update.
-                // It is possible for an app update to follow a device reboot, before the app is
-                // restored by the OS. In this case, the OS drops and clears the PersistableBundle
-                // from the device reboot when applying the app update. This ensures that state
-                // should not be restored incorrectly if an app update immediately after a reboot
-                // "hides" the occurrence of the reboot, as incognito state should not be restored
-                // after a reboot.
-                if (isFromUpdate(persistentState)) {
-                    hadCipherData =
-                            SessionStateCryptorLazyHolder.sSessionStateCryptor
-                                    .restoreFromPersistableBundle(persistentState);
-                    if (ChromeFeatureList.sPersistAcrossRebootsDebugLogs.isEnabled()) {
-                        Log.i(TAG_PERSIST_ACROSS_REBOOTS, "Restored persistent incognito cipher.");
-                    }
-                } else {
-                    // TODO(crbug.com/474346053): Refactor where the keys are declared and which
-                    //  classes handle cleaning up incognito state.
-                    SessionStateCryptorLazyHolder.sSessionStateCryptor
-                            .clearPersistentIncognitoState(persistentState);
-                    persistentState.remove(KEY_IS_INCOGNITO_REAUTH_PENDING);
-                    persistentState.remove(IS_INCOGNITO_SELECTED);
-                    if (ChromeFeatureList.sPersistAcrossRebootsDebugLogs.isEnabled()) {
-                        Log.i(TAG_PERSIST_ACROSS_REBOOTS, "Cleared persistent incognito cipher.");
-                    }
-                }
-            }
-            if (!hadCipherData) {
-                hadCipherData =
-                        SessionStateCryptorLazyHolder.sSessionStateCryptor.restoreFromBundle(
-                                getSavedInstanceState());
-            }
 
             boolean hasSavedOrPersistentInstanceState =
                     getSavedInstanceState() != null || persistentState != null;
@@ -2678,7 +2648,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
             int restoreState = ActivityRestoreState.NO_SAVED_OR_PERSISTENT_STATE;
             if (hasSavedOrPersistentInstanceState) {
                 restoreState =
-                        hadCipherData
+                        mHadCipherData
                                 ? ActivityRestoreState.SAVED_OR_PERSISTENT_STATE_WITH_CIPHER
                                 : ActivityRestoreState.SAVED_OR_PERSISTENT_STATE_NO_CIPHER;
             }
@@ -2706,7 +2676,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                 // based on the model.
                 // Never attempt to restore incognito tabs when this activity was previously swiped
                 // away in Recents. http://crbug.com/40475851
-                boolean ignoreIncognitoFiles = shouldIgnoreIncognitoFiles(hadCipherData);
+                boolean ignoreIncognitoFiles = shouldIgnoreIncognitoFiles(mHadCipherData);
                 boolean ignoreRegularFiles = shouldIgnoreRegularFiles();
 
                 // If the home surface should be shown on startup, check if the active tab restored
@@ -3585,9 +3555,56 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
         return savedInstanceState;
     }
 
+    boolean getHadCipherDataForTesting() {
+        return mHadCipherData;
+    }
+
+    @VisibleForTesting
+    void restoreSessionStateCryptor() {
+        SessionStateCryptor sessionStateCryptor = getSessionStateCryptor();
+        boolean hadCipherData = false;
+        if (shouldPersistAcrossReboots()) {
+            PersistableBundle persistentState = getPersistentInstanceState();
+            if (persistentState != null) {
+                // Only restore incognito state if the data was persisted for an app update.
+                // It is possible for an app update to follow a device reboot, before the app is
+                // restored by the OS. In this case, the OS drops and clears the PersistableBundle
+                // from the device reboot when applying the app update. This ensures that state
+                // should not be restored incorrectly if an app update immediately after a reboot
+                // "hides" the occurrence of the reboot, as incognito state should not be restored
+                // after a reboot.
+                if (isFromUpdate(persistentState)) {
+                    hadCipherData =
+                            sessionStateCryptor.restoreFromPersistableBundle(persistentState);
+                    if (ChromeFeatureList.sPersistAcrossRebootsDebugLogs.isEnabled()) {
+                        Log.i(TAG_PERSIST_ACROSS_REBOOTS, "Restored persistent incognito cipher.");
+                    }
+                } else {
+                    // TODO(crbug.com/474346053): Refactor where the keys are declared and which
+                    //  classes handle cleaning up incognito state.
+                    sessionStateCryptor.clearPersistentIncognitoState(persistentState);
+                    persistentState.remove(KEY_IS_INCOGNITO_REAUTH_PENDING);
+                    persistentState.remove(IS_INCOGNITO_SELECTED);
+                    if (ChromeFeatureList.sPersistAcrossRebootsDebugLogs.isEnabled()) {
+                        Log.i(TAG_PERSIST_ACROSS_REBOOTS, "Cleared persistent incognito cipher.");
+                    }
+                }
+            }
+        }
+        if (!hadCipherData) {
+            hadCipherData = sessionStateCryptor.restoreFromBundle(getSavedInstanceState());
+        }
+        mHadCipherData = hadCipherData;
+    }
+
     @Initializer
     @Override
     public void performPreInflationStartup() {
+        // Restore encryption keys before super.performPreInflationStartup() so RootUiCoordinator
+        // sees cleaned persistent incognito state after non-update launches. Restoring here also
+        // ensures ActiveTabCache and TabStateStore see restored keys before initializeState()
+        // runs, rather than relying on IncognitoRestoreAppLaunchDrawBlocker on Android R+.
+        restoreSessionStateCryptor();
         super.performPreInflationStartup();
 
         if (isMainIntentLaunchPreOnResume()) {
@@ -4095,7 +4112,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                 new TabbedModeTabModelOrchestrator(
                         tabMergingEnabled,
                         getLifecycleDispatcher(),
-                        SessionStateCryptorLazyHolder.sSessionStateCryptor,
+                        getSessionStateCryptor(),
                         () -> mIsRecreating,
                         isFromRecreating(),
                         getDeferredStartupPostedSupplier());
@@ -5724,7 +5741,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
     public void onSaveInstanceState(Bundle outState) {
         try (TraceEvent e = TraceEvent.scoped("ChromeTabbedActivity.onSaveInstanceState")) {
             super.onSaveInstanceState(outState);
-            SessionStateCryptorLazyHolder.sSessionStateCryptor.saveToBundle(outState);
+            getSessionStateCryptor().saveToBundle(outState);
             saveToBaseBundle(outState);
         }
     }
@@ -5737,8 +5754,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
         super.onSaveInstanceState(outState, outPersistentState);
         if (shouldPersistAcrossReboots()) {
             saveToBaseBundle(outPersistentState);
-            SessionStateCryptorLazyHolder.sSessionStateCryptor.saveToPersistableBundle(
-                    outPersistentState);
+            getSessionStateCryptor().saveToPersistableBundle(outPersistentState);
             outPersistentState.putLong(
                     PREVIOUS_VERSION_CODE, ApkInfo.getPackageVersionCodeAsLong());
 
@@ -6564,6 +6580,11 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
         enforceIncognitoForcedPolicy(/* isStartup= */ false);
     }
 
+    static void setSessionStateCryptorForTesting(SessionStateCryptor cryptor) {
+        sSessionStateCryptorForTesting = cryptor;
+        ResettersForTesting.register(() -> sSessionStateCryptorForTesting = null);
+    }
+
     @Override
     public void onTopResumedActivityChanged(boolean isTopResumedActivity) {
         super.onTopResumedActivityChanged(isTopResumedActivity);
@@ -6609,6 +6630,12 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
         // Block draw when vertical tabs is active. Can be extended to horizontal tabs in the
         // future.
         return VerticalTabUtils.isVerticalTabsEnabled(this);
+    }
+
+    private static SessionStateCryptor getSessionStateCryptor() {
+        return sSessionStateCryptorForTesting != null
+                ? sSessionStateCryptorForTesting
+                : SessionStateCryptorLazyHolder.sSessionStateCryptor;
     }
 
     /** Stateless {@link DownloadActivityTabHelper} delegating to {@link ChromeTabbedActivity}. */
