@@ -2814,27 +2814,7 @@ IN_PROC_BROWSER_TEST_P(PKIMetadataComponentChromeRootStoreMtcMetadataTest,
   }
 }
 
-class PKIMetadataComponentChromeRootStoreUpdateQwacTest
-    : public PKIMetadataComponentChromeRootStoreUpdateTest,
-      public testing::WithParamInterface<bool> {
- public:
-  PKIMetadataComponentChromeRootStoreUpdateQwacTest() {
-    if (GetParam()) {
-      feature_list_.InitAndEnableFeature(net::features::kVerifyQWACs);
-    } else {
-      feature_list_.InitAndDisableFeature(net::features::kVerifyQWACs);
-    }
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-INSTANTIATE_TEST_SUITE_P(,
-                         PKIMetadataComponentChromeRootStoreUpdateQwacTest,
-                         testing::Bool());
-
-IN_PROC_BROWSER_TEST_P(PKIMetadataComponentChromeRootStoreUpdateQwacTest,
+IN_PROC_BROWSER_TEST_F(PKIMetadataComponentChromeRootStoreUpdateTest,
                        CheckCrsEutlUpdate) {
   net::EmbeddedTestServer https_server_ok(net::EmbeddedTestServer::TYPE_HTTPS);
   net::EmbeddedTestServer::ServerCertificateConfig server_config;
@@ -2904,14 +2884,13 @@ IN_PROC_BROWSER_TEST_P(PKIMetadataComponentChromeRootStoreUpdateQwacTest,
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), https_server_ok.GetURL("b.example.com", "/simple.html")));
 
-  // Check the page's cert status is a QWAC (if net::features::kVerifyQWACs is
-  // enabled).
+  // Check the page's cert status is a QWAC.
   tab = chrome_test_utils::GetActiveWebContents(this);
   ASSERT_TRUE(WaitForRenderFrameReady(tab->GetPrimaryMainFrame()));
   EXPECT_EQ(chrome_test_utils::GetActiveWebContents(this)->GetTitle(), u"OK");
   ssl_test_util::CheckAuthenticatedState(tab, ssl_test_util::AuthState::NONE);
   cert_status = tab->GetController().GetVisibleEntry()->GetSSL().cert_status;
-  EXPECT_EQ(GetParam(), !!(cert_status & net::CERT_STATUS_IS_QWAC));
+  EXPECT_TRUE(cert_status & net::CERT_STATUS_IS_QWAC);
 
   // Install a CRS update that has the root as both a trust anchor in CRS and
   // a QWAC issuer
@@ -2931,14 +2910,13 @@ IN_PROC_BROWSER_TEST_P(PKIMetadataComponentChromeRootStoreUpdateQwacTest,
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), https_server_ok.GetURL("c.example.com", "/simple.html")));
 
-  // Check the page's cert status is a QWAC (if net::features::kVerifyQWACs is
-  // enabled).
+  // Check the page's cert status is a QWAC.
   tab = chrome_test_utils::GetActiveWebContents(this);
   ASSERT_TRUE(WaitForRenderFrameReady(tab->GetPrimaryMainFrame()));
   EXPECT_EQ(chrome_test_utils::GetActiveWebContents(this)->GetTitle(), u"OK");
   ssl_test_util::CheckAuthenticatedState(tab, ssl_test_util::AuthState::NONE);
   cert_status = tab->GetController().GetVisibleEntry()->GetSSL().cert_status;
-  EXPECT_EQ(GetParam(), !!(cert_status & net::CERT_STATUS_IS_QWAC));
+  EXPECT_TRUE(cert_status & net::CERT_STATUS_IS_QWAC);
 }
 
 // Base test suite for tests that depend on both Certificate Transparency and

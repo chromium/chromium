@@ -843,12 +843,6 @@ NET_EXPORT BASE_DECLARE_FEATURE(kUseCertTransparencyAwareApiForOsCertVerify);
 // URLs.
 NET_EXPORT BASE_DECLARE_FEATURE(kSelfSignedLocalNetworkInterstitial);
 
-#if BUILDFLAG(CHROME_ROOT_STORE_SUPPORTED)
-// If enabled, server certificates that successfully verify and that identify
-// as QWACs will be verified against the 1-QWAC specification as well.
-NET_EXPORT BASE_DECLARE_FEATURE(kVerifyQWACs);
-#endif
-
 // Finch-controlled list of ports that should be blocked due to ongoing abuse.
 NET_EXPORT BASE_DECLARE_FEATURE(kRestrictAbusePorts);
 NET_EXPORT extern const base::FeatureParam<std::string>

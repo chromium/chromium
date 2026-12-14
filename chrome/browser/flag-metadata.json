@@ -9896,13 +9896,6 @@
     "expiry_milestone": 170
   },
   {
-    "name": "verify-qwacs",
-    "owners": [
-      "mattm@chromium.org"
-    ],
-    "expiry_milestone": 157
-  },
-  {
     "name": "viewport-segments",
     "owners": [ "alexis.menard@intel.com" ],
     "expiry_milestone": 140

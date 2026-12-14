@@ -428,51 +428,45 @@ public class PageInfoController
     }
 
     /**
-     * Sets the connection security summary and detailed description strings, and configures UI for
-     * suspicious site warnings.
+     * Sets the summary and detailed description strings for a suspicious site warning, and
+     * configures the suspicious site UI.
      */
-    // TODO(crbug.com/532598590): Refactor suspicious site UI configuration out of
-    // setSecurityDescription into a dedicated method (e.g. configureSuspiciousSiteUi).
+    // TODO(crbug.com/567416762): Rename to show this is only for suspicious sites
+    // (e.g. configureSuspiciousSiteUi).
     @CalledByNative
-    public void setSecurityDescription(String summary, String details, boolean isSuspiciousSite) {
-        mIsSuspiciousSite = isSuspiciousSite;
-        mConnectionController.setSecurityDescription(summary, details, isSuspiciousSite);
+    public void setSecurityDescription(String summary, String details) {
+        mIsSuspiciousSite = true;
+        mConnectionController.setSecurityDescription(summary, details);
         // Synchronize suspicious site state to native controller. In production this is set by
         // SetIdentityInfo, but is required for testing environments where setSecurityDescription
         // is invoked directly from Java tests without going through SetIdentityInfo.
         if (mNativePageInfoController != null) {
             PageInfoControllerJni.get()
-                    .setIsSuspiciousSite(mNativePageInfoController, isSuspiciousSite);
+                    .setIsSuspiciousSite(mNativePageInfoController, /* isSuspiciousSite= */ true);
         }
-        if (isSuspiciousSite) {
-            mContainer.setFavicon(
-                    SettingsUtils.getTintedIcon(
-                            mContext,
-                            org.chromium.components.browser_ui.styles.R.drawable
-                                    .ic_public_off_24dp));
-            mView.getBackToSafetyButton()
-                    .setOnClickListener(
-                            v -> {
-                                if (mNativePageInfoController != null) {
-                                    PageInfoControllerJni.get()
-                                            .onSuspiciousSiteBackToSafety(
-                                                    mNativePageInfoController);
-                                }
-                                dismiss();
-                            });
-            mView.getMarkAsSafeButton()
-                    .setOnClickListener(
-                            v -> {
-                                if (mNativePageInfoController != null) {
-                                    PageInfoControllerJni.get()
-                                            .onSuspiciousSiteMarkAsSafe(mNativePageInfoController);
-                                }
-                                dismiss();
-                            });
-            mView.setSuspiciousSiteButtonsVisible(true);
-        } else {
-            mView.setSuspiciousSiteButtonsVisible(false);
-        }
+        mContainer.setFavicon(
+                SettingsUtils.getTintedIcon(
+                        mContext,
+                        org.chromium.components.browser_ui.styles.R.drawable.ic_public_off_24dp));
+        mView.getBackToSafetyButton()
+                .setOnClickListener(
+                        v -> {
+                            if (mNativePageInfoController != null) {
+                                PageInfoControllerJni.get()
+                                        .onSuspiciousSiteBackToSafety(mNativePageInfoController);
+                            }
+                            dismiss();
+                        });
+        mView.getMarkAsSafeButton()
+                .setOnClickListener(
+                        v -> {
+                            if (mNativePageInfoController != null) {
+                                PageInfoControllerJni.get()
+                                        .onSuspiciousSiteMarkAsSafe(mNativePageInfoController);
+                            }
+                            dismiss();
+                        });
+        mView.setSuspiciousSiteButtonsVisible(true);
     }
 
     /**

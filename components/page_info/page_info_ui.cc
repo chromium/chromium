@@ -32,7 +32,6 @@
 #include "components/url_formatter/elide_url.h"
 #include "content/public/browser/permission_result.h"
 #include "content/public/common/content_features.h"
-#include "net/base/features.h"
 #include "services/device/public/cpp/device_features.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/l10n/time_format.h"
@@ -493,16 +492,10 @@ PageInfoUI::GetSecurityDescription(const IdentityInfo& identity_info) const {
               IDS_PAGE_INFO_MIXED_CONTENT_DETAILS,
               SecurityDescriptionType::CONNECTION);
         default:
-          // Do not show details for secure connections.
-          int details = 0;
-          if (base::FeatureList::IsEnabled(net::features::kVerifyQWACs)) {
-            // When the QWAC feature is enabled, a UI that more closely matches
-            // desktop is used.
-            details = IDS_PAGE_INFO_SECURE_DETAILS;
-          }
-          return CreateSecurityDescription(
-              SecuritySummaryColor::GREEN, IDS_PAGE_INFO_SECURE_SUMMARY,
-              details, SecurityDescriptionType::CONNECTION);
+          return CreateSecurityDescription(SecuritySummaryColor::GREEN,
+                                           IDS_PAGE_INFO_SECURE_SUMMARY,
+                                           IDS_PAGE_INFO_SECURE_DETAILS,
+                                           SecurityDescriptionType::CONNECTION);
       }
     case PageInfo::SITE_IDENTITY_STATUS_DEPRECATED_SIGNATURE_ALGORITHM:
     case PageInfo::SITE_IDENTITY_STATUS_UNKNOWN:
@@ -895,21 +888,13 @@ int PageInfoUI::GetIdentityIconID(PageInfo::SiteIdentityStatus status) {
   switch (status) {
     case PageInfo::SITE_IDENTITY_STATUS_INTERNAL_PAGE:
     case PageInfo::SITE_IDENTITY_STATUS_DEVTOOLS_PAGE:
-      if (base::FeatureList::IsEnabled(net::features::kVerifyQWACs)) {
-        return IDR_PAGEINFO_INTERNAL;
-      } else {
-        return IDR_PAGEINFO_GOOD;
-      }
+      return IDR_PAGEINFO_INTERNAL;
     case PageInfo::SITE_IDENTITY_STATUS_UNKNOWN:
     case PageInfo::SITE_IDENTITY_STATUS_CERT:
     case PageInfo::SITE_IDENTITY_STATUS_EV_CERT:
     case PageInfo::SITE_IDENTITY_STATUS_1QWAC_CERT:
     case PageInfo::SITE_IDENTITY_STATUS_ISOLATED_WEB_APP:
-      if (base::FeatureList::IsEnabled(net::features::kVerifyQWACs)) {
-        return IDR_PAGEINFO_GOOD_NEW;
-      } else {
-        return IDR_PAGEINFO_GOOD;
-      }
+      return IDR_PAGEINFO_GOOD_NEW;
     case PageInfo::SITE_IDENTITY_STATUS_NO_CERT:
     case PageInfo::SITE_IDENTITY_STATUS_ERROR:
     case PageInfo::SITE_IDENTITY_STATUS_DEPRECATED_SIGNATURE_ALGORITHM:

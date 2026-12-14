@@ -184,7 +184,6 @@
 #include "content/public/browser/web_contents_observer.h"
 #include "extensions/buildflags/buildflags.h"
 #include "media/base/media_switches.h"
-#include "net/base/features.h"
 #include "ui/base/device_form_factor.h"
 #include "ui/base/unowned_user_data/user_data_factory.h"
 #include "ui/webui/buildflags.h"
@@ -297,10 +296,8 @@ TabFeatures::TabFeatures(content::WebContents* web_contents, Profile* profile) {
       GetUserDataFactory().CreateInstance<ConnectionHelpTabHelper>(
           *tab, *tab, web_contents);
 
-  if (base::FeatureList::IsEnabled(net::features::kVerifyQWACs)) {
-    qwac_web_contents_observer_ =
-        std::make_unique<QwacWebContentsObserver>(web_contents);
-  }
+  qwac_web_contents_observer_ =
+      std::make_unique<QwacWebContentsObserver>(web_contents);
 
   new_tab_page_preload_pipeline_manager_ =
       GetUserDataFactory().CreateInstance<NewTabPagePreloadPipelineManager>(

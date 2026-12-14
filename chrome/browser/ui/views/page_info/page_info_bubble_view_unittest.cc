@@ -71,7 +71,6 @@
 #include "content/public/test/test_web_contents_factory.h"
 #include "media/base/media_switches.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
-#include "net/base/features.h"
 #include "net/cert/cert_status_flags.h"
 #include "net/ssl/ssl_connection_status_flags.h"
 #include "net/ssl/ssl_info.h"
@@ -1855,7 +1854,6 @@ TEST_F(PageInfoBubbleViewTest,
 
 TEST_F(PageInfoBubbleViewTest,
        SecurityContentViewSetIdentityInfoMultipleTimes) {
-  base::test::ScopedFeatureList feature_list(net::features::kVerifyQWACs);
   api_->navigation_handler()->OpenSecurityPage();
   ASSERT_GE(api_->current_view()->children().size(), 2u);
   auto* security_content_view = static_cast<PageInfoSecurityContentView*>(

@@ -15,6 +15,7 @@ include_rules = [
   "+components/url_formatter",
   "+net/base",
   "+net/cert",
+  "+net/net_buildflags.h",
   "+net/ssl",
   "+services/network/public/cpp/is_potentially_trustworthy.h",
   "+services/network/public/mojom",

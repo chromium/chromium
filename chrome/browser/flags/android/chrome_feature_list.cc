@@ -95,7 +95,6 @@
 #include "extensions/common/extension_features.h"
 #include "gpu/config/gpu_finch_features.h"
 #include "media/base/media_switches.h"
-#include "net/base/features.h"
 #include "services/device/public/cpp/device_features.h"
 #include "services/network/public/cpp/features.h"
 #include "third_party/blink/public/common/features.h"
@@ -602,7 +601,6 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &media::kContextMenuPictureInPictureAndroid,
     &media::kContextMenuSaveVideoFrameAs,
     &media::kFullscreenVideoPictureInPicture,
-    &net::features::kVerifyQWACs,
     &network::features::kLocalNetworkAccessChecks,
     &notifications::features::kUseChimeAndroidSdk,
     &ntp_features::kNtpCustomizeWebUiAndroid,

@@ -1809,9 +1809,8 @@ chromium-metrics-reviews@google.com.
     Result of attempting to verify if a certificate is a valid 1-QWAC (EU
     qualified website authentication certificate).
 
-    This will be emitted only when the VerifyQWACs feature flag is enabled,
-    Chrome Root Store is being used and CertVerifyProcBuiltin::VerifyInternal
-    returns OK.
+    This will be emitted only when Chrome Root Store is being used and
+    CertVerifyProcBuiltin::VerifyInternal returns OK.
   </summary>
 </histogram>
 
@@ -1824,10 +1823,9 @@ chromium-metrics-reviews@google.com.
     authentication certificate) binding is valid and binds the specified TLS
     certificate.
 
-    This will be emitted only when the VerifyQWACs feature flag is enabled,
-    Chrome Root Store is being used, the site's TLS certificate validates
-    successfully, the request includes a 2-QWAC link header, and fetching and
-    processing the 2-QWAC binding is successful.
+    This will be emitted only when Chrome Root Store is being used, the site's
+    TLS certificate validates successfully, the request includes a 2-QWAC link
+    header, and fetching and processing the 2-QWAC binding is successful.
   </summary>
 </histogram>
 
@@ -1838,10 +1836,10 @@ chromium-metrics-reviews@google.com.
   <summary>
     Result of processing 2-QWAC link headers.
 
-    This will be emitted only for committed TLS main frame navigations when the
-    VerifyQWACs feature flag is enabled and Chrome Root Store is being used.
-    (Notably, it is not recorded for same-page navigations, nor are Link headers
-    on main-frame redirects processed or histogrammed.)
+    This will be emitted only for committed TLS main frame navigations when
+    Chrome Root Store is being used. (Notably, it is not recorded for same-page
+    navigations, nor are Link headers on main-frame redirects processed or
+    histogrammed.)
   </summary>
 </histogram>
 

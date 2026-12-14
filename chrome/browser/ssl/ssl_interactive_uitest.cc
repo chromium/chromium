@@ -18,14 +18,12 @@
 #include "chrome/test/interaction/interactive_browser_test.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
-#include "net/base/features.h"
 
 class SSLUITestWithWebApps : public InteractiveBrowserTestMixin<SSLUITestBase> {
  public:
   SSLUITestWithWebApps() {
     scoped_feature_list_.InitWithFeatures(
-        /*enabled_features=*/{net::features::kVerifyQWACs},
-        SSLUITestBase::GetDisabledFeatures());
+        /*enabled_features=*/{}, SSLUITestBase::GetDisabledFeatures());
   }
 
   BrowserWindowInterface* InstallAndOpenTestWebApp(const GURL& start_url) {

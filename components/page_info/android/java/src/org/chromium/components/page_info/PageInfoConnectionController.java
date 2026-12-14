@@ -4,23 +4,13 @@
 
 package org.chromium.components.page_info;
 
-import android.text.Spannable;
-import android.text.SpannableString;
 import android.text.SpannableStringBuilder;
-import android.text.style.ForegroundColorSpan;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
-import androidx.annotation.ColorRes;
-
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.components.browser_ui.styles.SemanticColorUtils;
-import org.chromium.components.omnibox.SecurityStatusIcon;
-import org.chromium.components.security_state.ConnectionMaliciousContentStatus;
-import org.chromium.components.security_state.ConnectionSecurityLevel;
-import org.chromium.components.security_state.SecurityStateModel;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.text.ChromeClickableSpan;
 import org.chromium.ui.text.SpanApplier;
@@ -86,22 +76,7 @@ public class PageInfoConnectionController
         }
     }
 
-    private static @ColorRes int getSecurityIconColor(@ConnectionSecurityLevel int securityLevel) {
-        switch (securityLevel) {
-            case ConnectionSecurityLevel.DANGEROUS:
-                return R.color.default_text_color_error;
-            case ConnectionSecurityLevel.WARNING:
-                return R.color.default_text_color_error;
-            case ConnectionSecurityLevel.NONE:
-            case ConnectionSecurityLevel.SECURE:
-                return 0;
-            default:
-                assert false;
-                return 0;
-        }
-    }
-
-    /** Whether to show a 'Details' link to the connection info popup. */
+    /** Whether clicking the row opens the connection info subpage. */
     private boolean isConnectionDetailsLinkVisible() {
         // If Paint Preview is being shown, it completely obstructs the WebContents and users
         // cannot interact with it. Hence, showing connection details is not relevant.
@@ -113,19 +88,18 @@ public class PageInfoConnectionController
     }
 
     /**
-     * Sets the connection security summary and detailed description strings.
+     * Sets the summary and detailed description strings for a suspicious site warning.
      *
      * @param summary Security summary message.
      * @param details Security details message.
-     * @param isSuspiciousSite Whether this security description is for a suspicious site warning.
      */
-    public void setSecurityDescription(String summary, String details, boolean isSuspiciousSite) {
+    // TODO(crbug.com/567416762): Rename to show this is only for suspicious sites
+    public void setSecurityDescription(String summary, String details) {
         // Display the appropriate connection message.
         SpannableStringBuilder messageBuilder = new SpannableStringBuilder();
         CharSequence title = null;
         CharSequence subtitle = null;
         boolean hasClickCallback;
-        boolean hasLinkTags = details.contains("<link>") && details.contains("</link>");
 
         assert mRowView.getContext() != null;
         if (mContentPublisher != null) {
@@ -142,44 +116,24 @@ public class PageInfoConnectionController
             if (!summary.isEmpty()) {
                 title = summary;
             }
-            if (hasLinkTags) {
-                CharSequence textWithSpans = null;
-                if (isSuspiciousSite) {
-                    SpanInfo spanInfo =
-                            new SpanInfo(
-                                    "<link>",
-                                    "</link>",
-                                    new ChromeClickableSpan(
-                                            mRowView.getContext(),
-                                            (view) ->
-                                                    mMainController.openSafeBrowsingHelpCenter()));
-                    try {
-                        textWithSpans = SpanApplier.applySpans(details, spanInfo);
-                    } catch (IllegalArgumentException e) {
-                        textWithSpans = null;
-                    }
-                }
-                if (textWithSpans != null) {
-                    messageBuilder.append(textWithSpans);
-                } else {
-                    messageBuilder.append(details.replace("<link>", "").replace("</link>", ""));
-                }
-            } else {
-                messageBuilder.append(details);
+            CharSequence textWithSpans = null;
+            SpanInfo spanInfo =
+                    new SpanInfo(
+                            "<link>",
+                            "</link>",
+                            new ChromeClickableSpan(
+                                    mRowView.getContext(),
+                                    (view) -> mMainController.openSafeBrowsingHelpCenter()));
+            try {
+                textWithSpans = SpanApplier.applySpans(details, spanInfo);
+            } catch (IllegalArgumentException e) {
+                textWithSpans = null;
             }
-        }
-
-        boolean hasDetailsLink = hasLinkTags && isSuspiciousSite;
-        if (!hasDetailsLink && isConnectionDetailsLinkVisible() && messageBuilder.length() > 0) {
-            messageBuilder.append(" ");
-            SpannableString detailsText =
-                    new SpannableString(mRowView.getContext().getString(R.string.details_link));
-            final ForegroundColorSpan blueSpan =
-                    new ForegroundColorSpan(
-                            SemanticColorUtils.getDefaultTextColorLink(mRowView.getContext()));
-            detailsText.setSpan(
-                    blueSpan, 0, detailsText.length(), Spannable.SPAN_INCLUSIVE_EXCLUSIVE);
-            messageBuilder.append(detailsText);
+            if (textWithSpans != null) {
+                messageBuilder.append(textWithSpans);
+            } else {
+                messageBuilder.append(details.replace("<link>", "").replace("</link>", ""));
+            }
         }
 
         // When a preview is being shown for a secure page, the security message is not shown. Thus,
@@ -192,6 +146,8 @@ public class PageInfoConnectionController
         setConnectionInfo(title, subtitle, hasClickCallback);
     }
 
+    // TODO(crbug.com/567416762): Rename to show this is only for suspicious sites, or inline into
+    // its only caller.
     private void setConnectionInfo(
             @Nullable CharSequence title,
             @Nullable CharSequence subtitle,
@@ -201,29 +157,9 @@ public class PageInfoConnectionController
         rowParams.title = mTitle;
         rowParams.subtitle = subtitle;
         rowParams.visible = rowParams.title != null || rowParams.subtitle != null;
-        int securityLevel = SecurityStateModel.getSecurityLevelForWebContents(mWebContents);
-        boolean isShowingHttpsFirstWarning =
-                mDelegate.isHttpsFirstDialogUiEnabled()
-                        && SecurityStateModel.isHttpsOnlyModeUpgradedForWebContents(mWebContents);
-
-        int maliciousContentStatus =
-                SecurityStateModel.getMaliciousContentStatusForWebContents(mWebContents);
-        if (maliciousContentStatus == ConnectionMaliciousContentStatus.WARNABLE_SUSPICIOUS_SITE) {
-            rowParams.iconResId = R.drawable.page_info_shield_question;
-            rowParams.iconTint = R.color.default_text_color_error;
-            rowParams.titleTint = R.color.default_text_color_error;
-        } else {
-            rowParams.iconResId =
-                    SecurityStatusIcon.getSecurityIconResource(
-                            securityLevel,
-                            () -> maliciousContentStatus,
-                            /* isSmallDevice= */ false,
-                            /* skipIconForNeutralState= */ false,
-                            /* useLockIconForSecureState= */ true,
-                            isShowingHttpsFirstWarning);
-            rowParams.iconTint = getSecurityIconColor(securityLevel);
-            rowParams.titleTint = 0;
-        }
+        rowParams.iconResId = R.drawable.page_info_shield_question;
+        rowParams.iconTint = R.color.default_text_color_error;
+        rowParams.titleTint = R.color.default_text_color_error;
         if (hasClickCallback) rowParams.clickCallback = this::launchSubpage;
         mRowView.setParams(rowParams);
         mMainController.updateConnectionWrapperVisibility();

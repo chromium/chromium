@@ -14,7 +14,7 @@
 #include "components/ssl_errors/error_classification.h"
 #include "components/ssl_errors/error_info.h"
 #include "components/strings/grit/components_strings.h"
-#include "net/base/features.h"
+#include "net/net_buildflags.h"
 #include "ui/base/l10n/l10n_util.h"
 
 namespace security_interstitials {
@@ -82,13 +82,11 @@ void SSLErrorUI::PopulateStringsForHTML(base::DictValue& load_time_data) {
           IDS_SSL_V2_PRIMARY_PARAGRAPH,
           common_string_util::GetFormattedHostName(request_url_)));
 
-  load_time_data.Set("is_qwac_enabled",
 #if BUILDFLAG(CHROME_ROOT_STORE_SUPPORTED)
-                     base::FeatureList::IsEnabled(net::features::kVerifyQWACs)
+  load_time_data.Set("is_qwac_enabled", true);
 #else
-                     false
+  load_time_data.Set("is_qwac_enabled", false);
 #endif
-  );
 
   if (soft_override_enabled_) {
     PopulateOverridableStrings(load_time_data);

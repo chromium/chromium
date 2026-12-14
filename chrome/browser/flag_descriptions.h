@@ -4870,11 +4870,6 @@ inline constexpr char kVerifyMTCsDescription[] =
     "Enables verification of Merkle Tree Certificates as described in "
     "https://datatracker.ietf.org/doc/draft-davidben-tls-merkle-tree-certs/.";
 
-inline constexpr char kVerifyQWACsName[] = "Verify QWACs";
-inline constexpr char kVerifyQWACsDescription[] =
-    "Enables verification of qualified certificates for website authentication "
-    "as described in ETSI TS 119 411-5 V2.1.1 (2025-02).";
-
 inline constexpr char kV8VmFutureName[] = "Future V8 VM features";
 inline constexpr char kV8VmFutureDescription[] =
     "This enables upcoming and experimental V8 VM features. "

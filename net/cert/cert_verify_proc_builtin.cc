@@ -1636,10 +1636,8 @@ bssl::CertPathBuilder::Result TryBuildPath(
   // |input_cert|.
   path_builder.AddCertIssuerSource(intermediates);
 #if BUILDFLAG(CHROME_ROOT_STORE_SUPPORTED)
-  if (base::FeatureList::IsEnabled(features::kVerifyQWACs)) {
-    // Certs on the EUTL are also provided as hints for path building.
-    path_builder.AddCertIssuerSource(trust_store->eutl_trust_store());
-  }
+  // Certs on the EUTL are also provided as hints for path building.
+  path_builder.AddCertIssuerSource(trust_store->eutl_trust_store());
 #endif
 
   // Allow the path builder to discover intermediates through AIA fetching.
@@ -1950,13 +1948,10 @@ int CertVerifyProcBuiltin::VerifyInternal(X509Certificate* input_cert,
       base::UmaHistogramSparse("Net.Certificate.TrustAnchor2.Verify",
                                verify_result->crs_root_id.value());
     }
-    if (base::FeatureList::IsEnabled(features::kVerifyQWACs)) {
-      MaybeVerify1QWAC(best_path_possibly_invalid,
-                       cur_attempt.use_system_time
-                           ? der_verification_system_time
-                           : der_verification_custom_time,
-                       verify_result, net_log);
-    }
+    MaybeVerify1QWAC(best_path_possibly_invalid,
+                     cur_attempt.use_system_time ? der_verification_system_time
+                                                 : der_verification_custom_time,
+                     verify_result, net_log);
 #endif
   }
   return error;

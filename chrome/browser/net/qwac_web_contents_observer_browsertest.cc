@@ -22,7 +22,6 @@
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "mojo/public/cpp/base/proto_wrapper.h"
-#include "net/base/features.h"
 #include "net/cert/internal/trust_store_chrome.h"
 #include "net/cert/root_store_proto_lite/root_store.pb.h"
 #include "net/cert/x509_certificate.h"
@@ -199,35 +198,6 @@ class QwacWebContentsObserverTestBase : public PlatformBrowserTest {
   }
 };
 
-class QwacWebContentsObserverDisabledBrowserTest
-    : public QwacWebContentsObserverTestBase {
- public:
-  QwacWebContentsObserverDisabledBrowserTest() {
-    scoped_feature_list_.InitAndDisableFeature(net::features::kVerifyQWACs);
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(QwacWebContentsObserverDisabledBrowserTest,
-                       TestFeatureDisabled) {
-  ServePageWithQwacHeaderHandler main_page_handler(embedded_https_test_server(),
-                                                   "/main", "/qwac");
-  embedded_https_test_server().RegisterRequestHandler(
-      base::BindRepeating(&FailTestIfPathRequested, "/qwac"));
-  auto test_server_handle = embedded_https_test_server().StartAndReturnHandle();
-  ASSERT_TRUE(test_server_handle.is_valid());
-
-  base::HistogramTester histograms;
-  EXPECT_TRUE(content::NavigateToURL(
-      web_contents(), embedded_https_test_server().GetURL("/main")));
-
-  EXPECT_FALSE(GetCurrentPageQwacStatus());
-  EXPECT_FALSE(VisibleSecurityStateTwoQwac());
-  ExpectNoHistogramSample(histograms);
-}
-
 class QwacWebContentsObserverBrowserTest
     : public QwacWebContentsObserverTestBase {
  public:
@@ -274,9 +244,6 @@ class QwacWebContentsObserverBrowserTest
   }
 
  private:
-  base::test::ScopedFeatureList scoped_feature_list_{
-      net::features::kVerifyQWACs};
-
   int64_t crs_version_ = net::CompiledChromeRootStoreVersion();
 };
 

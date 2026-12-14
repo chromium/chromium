@@ -11585,10 +11585,6 @@ const FeatureEntry kFeatureEntries[] = {
      FEATURE_VALUE_TYPE(media::kMediaCodecBlockModelOutput)},
 #endif
 
-    {"verify-qwacs", flag_descriptions::kVerifyQWACsName,
-     flag_descriptions::kVerifyQWACsDescription, kOsAll,
-     FEATURE_VALUE_TYPE(net::features::kVerifyQWACs)},
-
     {"autofill-prefer-buy-now-pay-later-blocklists",
      flag_descriptions::kAutofillPreferBuyNowPayLaterBlocklistsName,
      flag_descriptions::kAutofillPreferBuyNowPayLaterBlocklistsDescription,

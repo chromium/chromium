@@ -9,13 +9,11 @@
 
 #include "base/memory/scoped_refptr.h"
 #include "base/strings/utf_string_conversions.h"
-#include "base/test/scoped_feature_list.h"
 #include "chrome/browser/ui/views/page_info/page_info_view_factory.h"
 #include "chrome/test/views/chrome_views_test_base.h"
 #include "components/page_info/page_info.h"
 #include "components/page_info/page_info_ui.h"
 #include "components/strings/grit/components_strings.h"
-#include "net/base/features.h"
 #include "net/cert/x509_certificate.h"
 #include "net/test/cert_test_util.h"
 #include "net/test/test_certificate_data.h"
@@ -62,7 +60,7 @@ std::u16string QwacTitle() {
 
 }  // namespace
 
-class PageInfoSecurityContentViewTestBase : public ChromeViewsTestBase {
+class PageInfoSecurityContentViewTest : public ChromeViewsTestBase {
  public:
   void SetUp() override {
     ChromeViewsTestBase::SetUp();
@@ -87,33 +85,11 @@ class PageInfoSecurityContentViewTestBase : public ChromeViewsTestBase {
   std::unique_ptr<PageInfoSecurityContentView> view_;
 };
 
-class PageInfoSecurityContentViewTest
-    : public PageInfoSecurityContentViewTestBase {
- public:
-  PageInfoSecurityContentViewTest() {
-    feature_list_.InitAndDisableFeature(net::features::kVerifyQWACs);
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-class PageInfoSecurityContentViewQwacTest
-    : public PageInfoSecurityContentViewTestBase {
- public:
-  PageInfoSecurityContentViewQwacTest() {
-    feature_list_.InitAndEnableFeature(net::features::kVerifyQWACs);
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
 // The 1-QWAC row is not a button and contains no focusable controls, so it must
 // be exposed as an accessibility-only focus target naming its whole contents.
 // Otherwise a screen reader following focus skips the row and the user never
 // learns that the site has EU qualified status.
-TEST_F(PageInfoSecurityContentViewQwacTest, OneQwacRowIsAccessible) {
+TEST_F(PageInfoSecurityContentViewTest, OneQwacRowIsAccessible) {
   scoped_refptr<net::X509Certificate> cert = CertWithOrganizationAndCountry();
   ASSERT_TRUE(cert);
 
@@ -138,7 +114,7 @@ TEST_F(PageInfoSecurityContentViewQwacTest, OneQwacRowIsAccessible) {
 
 // Certificates without both an organization and a country have no subtitle, and
 // the accessible name must not contain a dangling separator.
-TEST_F(PageInfoSecurityContentViewQwacTest, OneQwacRowWithoutSubtitle) {
+TEST_F(PageInfoSecurityContentViewTest, OneQwacRowWithoutSubtitle) {
   scoped_refptr<net::X509Certificate> cert = CertWithoutCountry();
   ASSERT_TRUE(cert);
   ASSERT_TRUE(cert->subject().country_name.empty());
@@ -158,7 +134,7 @@ TEST_F(PageInfoSecurityContentViewQwacTest, OneQwacRowWithoutSubtitle) {
 }
 
 // Sites without a 1-QWAC must not get the row at all.
-TEST_F(PageInfoSecurityContentViewQwacTest, NoOneQwacRowForRegularCert) {
+TEST_F(PageInfoSecurityContentViewTest, NoOneQwacRowForRegularCert) {
   PageInfoUI::IdentityInfo identity;
   identity.identity_status = PageInfo::SITE_IDENTITY_STATUS_CERT;
   identity.connection_status = PageInfo::SITE_CONNECTION_STATUS_ENCRYPTED;
@@ -172,7 +148,7 @@ TEST_F(PageInfoSecurityContentViewQwacTest, NoOneQwacRowForRegularCert) {
 
 // The 2-QWAC row is a button, whose icons are not reachable on their own, so
 // their descriptions must be part of the button's accessible name.
-TEST_F(PageInfoSecurityContentViewQwacTest, TwoQwacButtonIsAccessible) {
+TEST_F(PageInfoSecurityContentViewTest, TwoQwacButtonIsAccessible) {
   scoped_refptr<net::X509Certificate> two_qwac =
       CertWithOrganizationAndCountry();
   ASSERT_TRUE(two_qwac);
@@ -196,29 +172,9 @@ TEST_F(PageInfoSecurityContentViewQwacTest, TwoQwacButtonIsAccessible) {
                 l10n_util::GetStringUTF16(IDS_PAGE_INFO_OPEN_QWAC_A11Y_LABEL));
 }
 
-// The certificate row's launch icon is labelled regardless of whether QWAC
-// verification is enabled, since the icon is shown to every user.
+// The certificate row's launch icon is labelled, since the icon is shown to
+// every user.
 TEST_F(PageInfoSecurityContentViewTest, CertificateButtonActionIconIsLabelled) {
-  PageInfoUI::IdentityInfo identity;
-  identity.identity_status = PageInfo::SITE_IDENTITY_STATUS_CERT;
-  identity.connection_status = PageInfo::SITE_CONNECTION_STATUS_ENCRYPTED;
-  identity.certificate = SimpleCert();
-  ASSERT_TRUE(identity.certificate);
-  view_->SetIdentityInfo(identity);
-
-  views::View* button = GetViewById(
-      PageInfoViewFactory::VIEW_ID_PAGE_INFO_LINK_OR_BUTTON_CERTIFICATE_VIEWER);
-  ASSERT_TRUE(button);
-
-  EXPECT_EQ(button->GetViewAccessibility().GetCachedName(),
-            l10n_util::GetStringUTF16(IDS_PAGE_INFO_CERTIFICATE_IS_VALID) +
-                u"\n" +
-                l10n_util::GetStringUTF16(
-                    IDS_PAGE_INFO_OPEN_CERTIFICATE_DETAILS_A11Y_LABEL));
-}
-
-TEST_F(PageInfoSecurityContentViewQwacTest,
-       CertificateButtonActionIconIsLabelledWithQwacsEnabled) {
   PageInfoUI::IdentityInfo identity;
   identity.identity_status = PageInfo::SITE_IDENTITY_STATUS_CERT;
   identity.connection_status = PageInfo::SITE_CONNECTION_STATUS_ENCRYPTED;

@@ -4094,32 +4094,15 @@ TEST_F(CertVerifyProcBuiltinTest,
   EXPECT_THAT(error, IsOk());
 }
 
-class CertVerifyProcBuiltin1QwacTest
-    : public CertVerifyProcBuiltinTest,
-      public testing::WithParamInterface<bool> {
+class CertVerifyProcBuiltin1QwacTest : public CertVerifyProcBuiltinTest {
  public:
-  CertVerifyProcBuiltin1QwacTest() {
-    if (GetParam()) {
-      feature_list_.InitAndEnableFeature(features::kVerifyQWACs);
-    } else {
-      feature_list_.InitAndDisableFeature(features::kVerifyQWACs);
-    }
-  }
-
   void ExpectHistogramSample(const base::HistogramTester& histograms,
                              Verify1QwacResult result) {
-    if (GetParam()) {
-      histograms.ExpectUniqueSample("Net.CertVerifier.Qwac.1Qwac", result, 1u);
-    } else {
-      histograms.ExpectTotalCount("Net.CertVerifier.Qwac.1Qwac", 0u);
-    }
+    histograms.ExpectUniqueSample("Net.CertVerifier.Qwac.1Qwac", result, 1u);
   }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
 };
 
-TEST_P(CertVerifyProcBuiltin1QwacTest, NotQwac) {
+TEST_F(CertVerifyProcBuiltin1QwacTest, NotQwac) {
   auto [leaf, intermediate, root] = CertBuilder::CreateSimpleChain3();
   InitializeVerifyProc(CreateParams(
       /*additional_trust_anchors=*/{}));
@@ -4159,7 +4142,7 @@ TEST_P(CertVerifyProcBuiltin1QwacTest, NotQwac) {
   }
 }
 
-TEST_P(CertVerifyProcBuiltin1QwacTest,
+TEST_F(CertVerifyProcBuiltin1QwacTest,
        CanUseEutlCertsAsHintsInNormalPathbuilding) {
   auto [leaf, intermediate, root] = CertBuilder::CreateSimpleChain3();
 
@@ -4200,22 +4183,17 @@ TEST_P(CertVerifyProcBuiltin1QwacTest,
            callback.callback());
 
     int error = callback.WaitForResult();
-    if (GetParam()) {
-      // If the intermediate is on the EUTL, regular path building is able to
-      // use it as a hint, so the chain now verifies successfully.
-      EXPECT_THAT(error, IsOk());
-      EXPECT_TRUE(verify_result.cert_status & CERT_STATUS_IS_QWAC);
-      ASSERT_EQ(2u, verify_result.verified_cert->intermediate_buffers().size());
-      // The verified chain has the cert chain from the normal TLS verification,
-      // not the QWAC verification.
-      EXPECT_EQ(intermediate->GetCertBuffer(),
-                verify_result.verified_cert->intermediate_buffers()[0].get());
-      EXPECT_EQ(root->GetCertBuffer(),
-                verify_result.verified_cert->intermediate_buffers()[1].get());
-    } else {
-      EXPECT_THAT(error, IsError(ERR_CERT_AUTHORITY_INVALID));
-      EXPECT_FALSE(verify_result.cert_status & CERT_STATUS_IS_QWAC);
-    }
+    // If the intermediate is on the EUTL, regular path building is able to
+    // use it as a hint, so the chain now verifies successfully.
+    EXPECT_THAT(error, IsOk());
+    EXPECT_TRUE(verify_result.cert_status & CERT_STATUS_IS_QWAC);
+    ASSERT_EQ(2u, verify_result.verified_cert->intermediate_buffers().size());
+    // The verified chain has the cert chain from the normal TLS verification,
+    // not the QWAC verification.
+    EXPECT_EQ(intermediate->GetCertBuffer(),
+              verify_result.verified_cert->intermediate_buffers()[0].get());
+    EXPECT_EQ(root->GetCertBuffer(),
+              verify_result.verified_cert->intermediate_buffers()[1].get());
     ExpectHistogramSample(histograms, Verify1QwacResult::kValid1Qwac);
   }
 
@@ -4238,20 +4216,16 @@ TEST_P(CertVerifyProcBuiltin1QwacTest,
     // the regular path building attempt, but are not trust anchors.
     EXPECT_THAT(error, IsError(ERR_CERT_AUTHORITY_INVALID));
     EXPECT_FALSE(verify_result.cert_status & CERT_STATUS_IS_QWAC);
-    if (GetParam()) {
-      // The path builder should have been able to build the partial path to the
-      // hint certificate, but there is no root to build a path to from there.
-      ASSERT_EQ(1u, verify_result.verified_cert->intermediate_buffers().size());
-      EXPECT_EQ(intermediate->GetCertBuffer(),
-                verify_result.verified_cert->intermediate_buffers()[0].get());
-    } else {
-      ASSERT_EQ(0u, verify_result.verified_cert->intermediate_buffers().size());
-    }
+    // The path builder should have been able to build the partial path to the
+    // hint certificate, but there is no root to build a path to from there.
+    ASSERT_EQ(1u, verify_result.verified_cert->intermediate_buffers().size());
+    EXPECT_EQ(intermediate->GetCertBuffer(),
+              verify_result.verified_cert->intermediate_buffers()[0].get());
     histograms.ExpectTotalCount("Net.CertVerifier.Qwac.1Qwac", 0u);
   }
 }
 
-TEST_P(CertVerifyProcBuiltin1QwacTest, OneQwacRequiresEutl) {
+TEST_F(CertVerifyProcBuiltin1QwacTest, OneQwacRequiresEutl) {
   auto [leaf, intermediate, root] = CertBuilder::CreateSimpleChain3();
   // intermediate->SetCertificatePolicies({"2.5.29.32.0"}); // anyPolicy
 
@@ -4295,12 +4269,12 @@ TEST_P(CertVerifyProcBuiltin1QwacTest, OneQwacRequiresEutl) {
     // If the intermediate is on the EUTL, the same certificate verifies
     // successfully with the QWAC status set.
     EXPECT_THAT(error, IsOk());
-    EXPECT_EQ(GetParam(), !!(verify_result.cert_status & CERT_STATUS_IS_QWAC));
+    EXPECT_TRUE(verify_result.cert_status & CERT_STATUS_IS_QWAC);
     ExpectHistogramSample(histograms, Verify1QwacResult::kValid1Qwac);
   }
 }
 
-TEST_P(CertVerifyProcBuiltin1QwacTest, OneQwacRequiresPolicies) {
+TEST_F(CertVerifyProcBuiltin1QwacTest, OneQwacRequiresPolicies) {
   auto [leaf, intermediate, root] = CertBuilder::CreateSimpleChain3();
 
   // CABF OV
@@ -4346,12 +4320,12 @@ TEST_P(CertVerifyProcBuiltin1QwacTest, OneQwacRequiresPolicies) {
     // If the leaf has the qwac policies, verifies successfully with the QWAC
     // status set.
     EXPECT_THAT(error, IsOk());
-    EXPECT_EQ(GetParam(), !!(verify_result.cert_status & CERT_STATUS_IS_QWAC));
+    EXPECT_TRUE(verify_result.cert_status & CERT_STATUS_IS_QWAC);
     ExpectHistogramSample(histograms, Verify1QwacResult::kValid1Qwac);
   }
 }
 
-TEST_P(CertVerifyProcBuiltin1QwacTest, OneQwacRequiresQcStatements) {
+TEST_F(CertVerifyProcBuiltin1QwacTest, OneQwacRequiresQcStatements) {
   auto [leaf, intermediate, root] = CertBuilder::CreateSimpleChain3();
 
   // CABF OV, ETSI QNCP-w
@@ -4401,12 +4375,12 @@ TEST_P(CertVerifyProcBuiltin1QwacTest, OneQwacRequiresQcStatements) {
     // If the leaf has the qwac QcStatements, verifies successfully with the
     // QWAC status set.
     EXPECT_THAT(error, IsOk());
-    EXPECT_EQ(GetParam(), !!(verify_result.cert_status & CERT_STATUS_IS_QWAC));
+    EXPECT_TRUE(verify_result.cert_status & CERT_STATUS_IS_QWAC);
     ExpectHistogramSample(histograms, Verify1QwacResult::kValid1Qwac);
   }
 }
 
-TEST_P(CertVerifyProcBuiltin1QwacTest, OneQwacCanBuildAlternatePath) {
+TEST_F(CertVerifyProcBuiltin1QwacTest, OneQwacCanBuildAlternatePath) {
   auto [leaf, intermediate, root] = CertBuilder::CreateSimpleChain3();
 
   // CABF OV, ETSI QNCP-w
@@ -4440,7 +4414,7 @@ TEST_P(CertVerifyProcBuiltin1QwacTest, OneQwacCanBuildAlternatePath) {
 
   int error = callback.WaitForResult();
   EXPECT_THAT(error, IsOk());
-  EXPECT_EQ(GetParam(), !!(verify_result.cert_status & CERT_STATUS_IS_QWAC));
+  EXPECT_TRUE(verify_result.cert_status & CERT_STATUS_IS_QWAC);
 
   ASSERT_EQ(2u, verify_result.verified_cert->intermediate_buffers().size());
   // The verified chain has the cert chain from the normal TLS verification,
@@ -4489,12 +4463,6 @@ TEST_P(CertVerifyProcBuiltin1QwacTest, OneQwacCanBuildAlternatePath) {
   event = std::ranges::find(
       ++event, events.end(),
       NetLogEventType::CERT_VERIFY_PROC_PATH_BUILD_ATTEMPT, &NetLogEntry::type);
-  if (!GetParam()) {
-    // If the feature flag wasn't enabled, there should only be one
-    // CERT_VERIFY_PROC_PATH_BUILD_ATTEMPT.
-    ASSERT_EQ(event, events.end());
-    return;
-  }
   ASSERT_NE(event, events.end());
   EXPECT_EQ(net::NetLogEventPhase::BEGIN, event->phase);
   EXPECT_EQ(true, event->params.FindBool("is_qwac_attempt"));
@@ -4530,8 +4498,6 @@ TEST_P(CertVerifyProcBuiltin1QwacTest, OneQwacCanBuildAlternatePath) {
       NetLogEventType::CERT_VERIFY_PROC_PATH_BUILD_ATTEMPT, &NetLogEntry::type);
   ASSERT_EQ(event, events.end());
 }
-
-INSTANTIATE_TEST_SUITE_P(, CertVerifyProcBuiltin1QwacTest, testing::Bool());
 
 class CertVerifyProcBuiltin2QwacTest : public CertVerifyProcBuiltinTest {
  public:

@@ -294,7 +294,6 @@
 #include "components/web_modal/web_contents_modal_dialog_manager.h"
 #include "components/webapps/browser/installable/installable_manager.h"
 #include "components/webapps/browser/installable/ml_installability_promoter.h"
-#include "net/base/features.h"
 #include "ui/accessibility/accessibility_features.h"
 #include "ui/base/unowned_user_data/user_data_factory.h"
 
@@ -982,10 +981,7 @@ void TabFeatures::Init(TabInterface& tab, Profile* profile) {
       std::make_unique<FontPrewarmerTabHelper>(tab.GetContents());
 #endif
 
-  if (base::FeatureList::IsEnabled(net::features::kVerifyQWACs)) {
-    qwac_web_contents_observer_ =
-        std::make_unique<QwacWebContentsObserver>(tab);
-  }
+  qwac_web_contents_observer_ = std::make_unique<QwacWebContentsObserver>(tab);
 
   if (base::FeatureList::IsEnabled(contextual_cueing::kContextualCueingV2)) {
     contextual_cueing_controller_ =

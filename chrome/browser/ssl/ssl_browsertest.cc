@@ -421,9 +421,8 @@ void ExpectInterstitialElementHidden(WebContents* tab,
 class SSLUITest : public SSLUITestBase {
  public:
   SSLUITest() : SSLUITestBase() {
-    scoped_feature_list_.InitWithFeatures(
-        /*enabled_features=*/{net::features::kVerifyQWACs},
-        GetDisabledFeatures());
+    scoped_feature_list_.InitWithFeatures(/*enabled_features=*/{},
+                                          GetDisabledFeatures());
   }
 
   SSLUITest(const SSLUITest&) = delete;
