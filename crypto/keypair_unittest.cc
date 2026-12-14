@@ -13,8 +13,10 @@
 #include <vector>
 
 #include "base/compiler_specific.h"
+#include "crypto/subtle_passkey.h"
 #include "crypto/test_support.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/boringssl/src/include/openssl/evp.h"
 
 namespace {
 
@@ -239,6 +241,25 @@ TEST(Keypair, ImportUncompressed) {
     ASSERT_TRUE(p384_import);
     EXPECT_EQ(p384_pub.ToSubjectPublicKeyInfo(),
               p384_import->ToSubjectPublicKeyInfo());
+  }
+
+  {
+    bssl::UniquePtr<EVP_PKEY> raw_p521(
+        EVP_PKEY_generate_from_alg(EVP_pkey_ec_p521()));
+    ASSERT_TRUE(raw_p521);
+    PrivateKey p521_priv(std::move(raw_p521),
+                         crypto::SubtlePassKey::ForTesting());
+    EXPECT_TRUE(p521_priv.IsEc() && p521_priv.IsEcP521());
+    auto p521_pub = PublicKey::FromPrivateKey(p521_priv);
+    auto uncompressed = p521_priv.ToUncompressedX962Point();
+    EXPECT_EQ(uncompressed.size(), 66u * 2 + 1);
+    auto p521_import = PublicKey::FromEcP521Point(uncompressed);
+    ASSERT_TRUE(p521_import);
+    EXPECT_TRUE(p521_import->IsEc() && p521_import->IsEcP521());
+    EXPECT_EQ(p521_pub.ToSubjectPublicKeyInfo(),
+              p521_import->ToSubjectPublicKeyInfo());
+    EXPECT_FALSE(PublicKey::FromEcP521Point(
+        PrivateKey::GenerateEcP256().ToUncompressedX962Point()));
   }
 }
 

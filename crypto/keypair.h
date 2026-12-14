@@ -209,6 +209,7 @@ class CRYPTO_EXPORT PrivateKey {
 
   bool IsEcP256() const;
   bool IsEcP384() const;
+  bool IsEcP521() const;
 
   // Returns whether this key is an RSA key with a modulus of at least 2048
   // bits.
@@ -266,6 +267,8 @@ class CRYPTO_EXPORT PublicKey {
   static std::optional<PublicKey> FromEcP256Point(
       base::span<const uint8_t> point);
   static std::optional<PublicKey> FromEcP384Point(
+      base::span<const uint8_t> point);
+  static std::optional<PublicKey> FromEcP521Point(
       base::span<const uint8_t> point);
 
   // Imports an Ed25519 public key in RFC 8032 format.
@@ -349,6 +352,7 @@ class CRYPTO_EXPORT PublicKey {
 
   bool IsEcP256() const;
   bool IsEcP384() const;
+  bool IsEcP521() const;
 
   // Returns whether this key is an RSA key with a modulus of at least 2048
   // bits.

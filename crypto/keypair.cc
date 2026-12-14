@@ -455,6 +455,10 @@ bool PrivateKey::IsEcP384() const {
   return EVP_PKEY_get_ec_curve_nid(key_.get()) == NID_secp384r1;
 }
 
+bool PrivateKey::IsEcP521() const {
+  return EVP_PKEY_get_ec_curve_nid(key_.get()) == NID_secp521r1;
+}
+
 bool PrivateKey::IsRsa2048OrGreater() const {
   return EvpIsRsa2048OrGreater(key_.get());
 }
@@ -533,6 +537,16 @@ std::optional<PublicKey> PublicKey::FromEcP256Point(
 std::optional<PublicKey> PublicKey::FromEcP384Point(
     base::span<const uint8_t> p) {
   auto key = EVP_PKEYFromEcPoint(EVP_pkey_ec_p384(), p);
+  if (!key) {
+    return std::nullopt;
+  }
+  return PublicKey(std::move(key));
+}
+
+// static
+std::optional<PublicKey> PublicKey::FromEcP521Point(
+    base::span<const uint8_t> p) {
+  auto key = EVP_PKEYFromEcPoint(EVP_pkey_ec_p521(), p);
   if (!key) {
     return std::nullopt;
   }
@@ -712,6 +726,10 @@ bool PublicKey::IsEcP256() const {
 
 bool PublicKey::IsEcP384() const {
   return EVP_PKEY_get_ec_curve_nid(key_.get()) == NID_secp384r1;
+}
+
+bool PublicKey::IsEcP521() const {
+  return EVP_PKEY_get_ec_curve_nid(key_.get()) == NID_secp521r1;
 }
 
 bool PublicKey::IsRsa2048OrGreater() const {
