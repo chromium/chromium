@@ -716,8 +716,7 @@ TEST_F(NewTabPageCoordinatorTest, TestSaveNTPState) {
               1);
 
   // Set some scroll position.
-  [coordinator_.NTPViewController
-      setContentOffsetToTopOfFeedOrLess:scrollPosition + 100];
+  [coordinator_.NTPViewController restoreScrollPosition:scrollPosition + 100];
 
   scrollPosition = coordinator_.NTPViewController.scrollPosition;
 

@@ -725,14 +725,6 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
   return heightAboveFeed;
 }
 
-- (void)setContentOffsetToTopOfFeedOrLess:(CGFloat)contentOffset {
-  if (contentOffset < [self offsetWhenScrolledIntoFeed]) {
-    [self setContentOffset:contentOffset];
-  } else {
-    [self scrollIntoFeed];
-  }
-}
-
 - (void)updateFeedInsetsForMinimumHeight {
   DCHECK(self.feedVisible);
   CGFloat minimumNTPHeight = self.collectionView.bounds.size.height;
@@ -1972,11 +1964,6 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
       std::max<CGFloat>(0, [self minimumNTPHeight] - [self heightAboveFeed]);
   self.collectionView.contentSize =
       CGSizeMake(self.collectionView.frame.size.width, minimumNTPHeight);
-}
-
-// Sets the content offset to the top of the feed.
-- (void)scrollIntoFeed {
-  [self setContentOffset:[self offsetWhenScrolledIntoFeed]];
 }
 
 // Returns y-offset compensated for any content insets that might be set for the

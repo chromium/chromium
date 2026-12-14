@@ -137,11 +137,6 @@ typedef NS_ENUM(NSInteger, FeedLayoutUpdateType);
 // omnibox back to initial state.
 - (void)setContentOffsetToTop;
 
-// Sets the NTP collection view's scroll position to `contentOffset`, unless it
-// is beyond the top of the feed. In that case, sets the scroll position to the
-// top of the feed.
-- (void)setContentOffsetToTopOfFeedOrLess:(CGFloat)contentOffset;
-
 // Updates the scroll position to account for the feed promo being removed.
 - (void)updateScrollPositionForFeedTopSectionClosed;
 
