@@ -2206,16 +2206,18 @@ id<GREYAction> grey_longPressWithDuration(base::TimeDelta duration) {
 
 // Dismisses the Activity View by tapping outside of its bounds.
 - (void)dismissActivityViewByTappingOutside:(XCUIApplication*)application {
-  if (@available(iOS 27, *)) {
+  if (@available(iOS 26, *)) {
     XCUIElement* dismissRegion =
         application.otherElements[kPopoverDismissRegionIdentifier].firstMatch;
     XCUIElement* shareSheet =
         application.otherElements[kShareSheetContainerIdentifier].firstMatch;
     if (dismissRegion.exists && shareSheet.exists) {
-      // On iOS 27, the Activity View is an anchored popover whose position
-      // depends on the device, so the window center may be covered by it. The
-      // EarlGrey tap on the window also intermittently failed to dismiss the
-      // popover, so tap through XCUITest outside of the popover instead.
+      // Since iOS 26, the Activity View can be an anchored popover whose
+      // position depends on the device, so the window center may be covered by
+      // it (e.g. on iPad Pro 13-inch, the popover anchored to an entry of a
+      // form sheet ends just below the window center). The EarlGrey tap on the
+      // window also intermittently failed to dismiss the popover on iOS 27, so
+      // tap through XCUITest outside of the popover instead.
       // `-closeActivitySheet` is not used, because it taps the center of the
       // dismiss region, which may also be covered by the popover. The first
       // matching dismiss region may belong to another presentation and extend
@@ -2233,7 +2235,7 @@ id<GREYAction> grey_longPressWithDuration(base::TimeDelta duration) {
     }
   }
 
-  // Before iOS 27, tapping the window center dismisses the Activity View. A
+  // Before iOS 26, tapping the window center dismisses the Activity View. A
   // point computed from the container frame does not work there, because on
   // iOS 18 iPhones the container spans the whole screen.
   [[EarlGrey selectElementWithMatcher:grey_keyWindow()]
