@@ -2953,6 +2953,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="4172051516777682613">Always show</translation>
 <translation id="4172944993779635350">Your password for "<ph name="URL" />" is saved only to this device. To use it on your other devices, save it in your account.</translation>
 <translation id="4173129130568053653">Gemini can help you book appointments, create shopping baskets or do other tasks that you give it.</translation>
+<translation id="4174920474171386888">Want to use Gemini in Chrome again? The Gemini button at the top of the window is always just one click away.</translation>
 <translation id="4175137578744761569">Light purple and white</translation>
 <translation id="4176463684765177261">Disabled</translation>
 <translation id="4176864026061939326">This device is managed. A new profile is required for account <ph name="USER_EMAIL_ADDRESS" /> by your device administrator</translation>
@@ -3929,6 +3930,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="5235050375939235066">Uninstall app?</translation>
 <translation id="5235750401727657667">Replace the page that you see when opening a new tab</translation>
 <translation id="5235961530490811036">Suggests fixes for spelling, grammar and punctuation as you type</translation>
+<translation id="5237529163603674330">Next time you want to ask about a page, click here</translation>
 <translation id="5238301240406177137">Save in account</translation>
 <translation id="523862956770478816">Site permissions</translation>
 <translation id="5240247138804326767">Arrange Split View</translation>
@@ -3954,6 +3956,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="526622169288322445">More actions for <ph name="ADDRESS_SUMMARY" /></translation>
 <translation id="5267544731219369573">To use Skills, sign in to Chrome with a Google Account that has Gemini in Chrome enabled</translation>
 <translation id="5267572070504076962">Turn on Safe Browsing to get protection against dangerous sites</translation>
+<translation id="5269594127152097328">Nothing closed lately</translation>
 <translation id="5269659747698455324">Unlock your passkeys</translation>
 <translation id="5269977353971873915">Print Failed</translation>
 <translation id="5271124474068841290">Shares the current tab with Gemini, even as you switch tabs. Your data is not used to improve generative AI models.</translation>
@@ -4341,6 +4344,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="5723508132121499792">No background apps running</translation>
 <translation id="5724723163580775373">Large focus</translation>
 <translation id="5725112283692663422">Send feedback for Create theme with AI</translation>
+<translation id="5726517098373055214">Next time you want to ask about a page, click here or press <ph name="HOTKEY" /></translation>
 <translation id="5727728807527375859">Extensions, apps and themes can harm your computer. Are you sure that you want to continue?</translation>
 <translation id="5728072125198221967">Linked Google services</translation>
 <translation id="5729712731028706266">&amp;View</translation>
@@ -4830,6 +4834,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="6273677812470008672">Quality</translation>
 <translation id="6276246115230302286">To quickly get to your favourite sites using bookmarks from across your devices, sign in as <ph name="EMAIL" /></translation>
 <translation id="6277105963844135994">Network timeout</translation>
+<translation id="6278129681073705328">Next time you want to ask about a page, select the Gemini button at the top of the window</translation>
 <translation id="6278428485366576908">Theme</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">Manage your &amp;Google Account</translation>
@@ -5637,6 +5642,7 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="7137771508221868414">This will delete <ph name="TOTAL_USAGE" /> of data stored by sites and installed apps</translation>
 <translation id="7138678301420049075">Other</translation>
 <translation id="7141844554192012199">Checkup</translation>
+<translation id="7142647359534494366">Want to use Gemini in Chrome again? It's always just one click away.</translation>
 <translation id="714301620504747562">Browsing and searching is faster than standard preloading.</translation>
 <translation id="7144856456372460176">&amp;Install <ph name="APP" />...</translation>
 <translation id="7144878232160441200">Retry</translation>
@@ -6357,7 +6363,6 @@ This can include information about installed software, files, your browser, the 
 <translation id="7946243258100028201"><ph name="ORIGIN" /> will be able to view and make its own copies of files in <ph name="FOLDERNAME" /> until you close all tabs for this site</translation>
 <translation id="7946586320617670168">Origin must be secure</translation>
 <translation id="794676567536738329">Confirm Permission</translation>
-<translation id="7947179918742716848">Profile created for <ph name="USER_EMAIL" />. You can get back to your other profile in this menu.</translation>
 <translation id="7947962633355574091">C&amp;opy Video Address</translation>
 <translation id="7947964080535614577">Sites usually show ads so that they can provide content or services free of charge. But, some sites are known to show intrusive or misleading ads.</translation>
 <translation id="7949038991703929816">Failed to load history. Ensure that files contain valid updater logs.</translation>
@@ -6455,6 +6460,7 @@ Keep your key file in a safe place. You will need it to create new versions of y
 <translation id="803771048473350947">File</translation>
 <translation id="8037801708772278989">Checked just now</translation>
 <translation id="8038111231936746805">(default)</translation>
+<translation id="8040059848165158050">Tabs and windows that you close show up here for an hour.</translation>
 <translation id="804060420274176929">Remind Me on iOS</translation>
 <translation id="8041089156583427627">Send feedback</translation>
 <translation id="8041093619605951337">Happy</translation>
@@ -7379,6 +7385,7 @@ This can include information about installed software, files, your browser, the 
 <translation id="9042893549633094279">Privacy and security</translation>
 <translation id="9043264199499366189">Subscribe to ChromeOS Flex system events</translation>
 <translation id="9046240419485318563">Browse memory</translation>
+<translation id="9047064072195978514">Next time you want to ask about a page, select the Gemini button at the top of the window or press <ph name="HOTKEY" /></translation>
 <translation id="9050666287014529139">Passphrase</translation>
 <translation id="905137631551495997">Extension(s)</translation>
 <translation id="905145695813415387">'<ph name="LOCAL_FOLDER" />' is saved only to this device. If you move this folder to '<ph name="LOCAL_FOLDER" />', you'll no longer get it on your other devices.</translation>

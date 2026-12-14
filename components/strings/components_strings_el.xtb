@@ -415,6 +415,7 @@
 <translation id="1683083957814090281">Ασφαλής ενημέρωση οχήματος</translation>
 <translation id="168693727862418163">Αυτή η τιμή πολιτικής δεν επικυρώθηκε με επιτυχία έναντι του σχήματός της και θα παραβλεφθεί.</translation>
 <translation id="168841957122794586">Το πιστοποιητικό διακομιστή περιέχει ένα αδύναμο κρυπτογραφικό κλειδί.</translation>
+<translation id="1688473540025662423">Κατάργηση <ph name="ATTACHMENT_TITLE" /></translation>
 <translation id="1688718429648938412">Αποθήκευση κάρτας επιβράβευσης αφοσιωμένων πελατών στο Πορτοφόλι</translation>
 <translation id="1689333818294560261">Ψευδώνυμο</translation>
 <translation id="1699651774646344471">Μπορείτε πλέον να χρησιμοποιείτε διευθύνσεις από τον Λογαριασμό σας Google</translation>
@@ -906,6 +907,7 @@
 <translation id="2482878487686419369">Ειδοποιήσεις</translation>
 <translation id="248348093745724435">Πολιτικές συσκευής</translation>
 <translation id="248395913932153421">Ημέρα</translation>
+<translation id="2484466472376869486">Το ιστορικό σας θα εμφανίζεται εδώ</translation>
 <translation id="2491120439723279231">Το πιστοποιητικό του διακομιστή περιέχει σφάλματα.</translation>
 <translation id="2491414235131909199">Αυτή η σελίδα έχει αποκλειστεί από μια επέκταση.</translation>
 <translation id="2493122313108999546">Το μέγεθος άλλαξε</translation>
@@ -2228,7 +2230,6 @@
 <translation id="4704745399240123930">Οι κάρτες που δεν γίνονται αποδεκτές από αυτόν τον έμπορο, όπως οι εικονικές κάρτες, είναι απενεργοποιημένες.</translation>
 <translation id="4705573018059932476">Επιλέξατε να επαληθεύσετε το προφίλ σας με <ph name="AUTHENTICATOR" /> σε ιστοτόπους που χρησιμοποιούν το <ph name="PROVIDER_ORIGIN" />. Αυτός ο πάροχος μπορεί να έχει αποθηκεύσει πληροφορίες σχετικά με τον τρόπο πληρωμής σας, τις οποίες μπορείτε να <ph name="LINK_TEXT" />.</translation>
 <translation id="4708268264240856090">Η σύνδεσή σας διακόπηκε</translation>
-<translation id="4710249055485272920">Δεν ήταν δυνατή η εύρεση αυτών των πληροφοριών</translation>
 <translation id="4711628883879888561">Συνεργασία σε ομάδα καρτελών</translation>
 <translation id="4712404868219726379">Windows Hello</translation>
 <translation id="4714279348049646935">Υπολόγισε το GPA σταθμίζοντας τις ώρες πίστωσης, τα επίπεδα μαθημάτων και τις τιμές για τους πόντους βαθμολογίας</translation>
@@ -2852,7 +2853,6 @@
 <translation id="5701381305118179107">Κέντρο</translation>
 <translation id="57094364128775171">Πρόταση για ισχυρό κωδικό πρόσβασης…</translation>
 <translation id="570953204696852961">Κόκκινο 3</translation>
-<translation id="5710907191777451677">Ρωτήστε το Gemini στο Chrome</translation>
 <translation id="571403275720188526">(arm64)</translation>
 <translation id="5715150588940290235">Διαγραφή αποθηκευμένων κωδικών ασφαλείας;</translation>
 <translation id="5715918316982363436"><ph name="TAB_COUNT" /> από <ph name="WINDOW_COUNT" /> σε αυτή τη συσκευή</translation>
@@ -3742,7 +3742,6 @@
 <translation id="721197778055552897"><ph name="BEGIN_LINK" />Μάθετε περισσότερα<ph name="END_LINK" /> σχετικά με αυτό το πρόβλημα.</translation>
 <translation id="7213191991901907140">Μιλήστε μας για την εμπειρία σας</translation>
 <translation id="7219179957768738017">Στη σύνδεση χρησιμοποιείται <ph name="SSL_VERSION" />.</translation>
-<translation id="7219197639442810756">Προτείνεται από το Gemini</translation>
 <translation id="7220786058474068424">Επεξεργασία</translation>
 <translation id="7221855153210829124">Εμφάνιση ειδοποιήσεων</translation>
 <translation id="7222232353993864120">Διεύθυνση ηλεκτρονικού ταχυδρομείου</translation>

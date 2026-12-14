@@ -203,7 +203,7 @@
 <translation id="156345786953026804">Содржините и URL-адресите на страниците што ги користи Gemini при конкретна задача ќе се споделуваат со Google.</translation>
 <translation id="1565371473877914088">Нова инкогнито картичка</translation>
 <translation id="1567960978791353852">Прикажи Reading Mode</translation>
-<translation id="1571780780926010134">Картички „Инкогнито“</translation>
+<translation id="1571780780926010134">Инкогнито картички</translation>
 <translation id="1580715474678097352">Заштитете се од опасни веб-сајтови</translation>
 <translation id="1580783302095112590">Поштата е испратена.</translation>
 <translation id="1582732959743469162">Ова ќе го запре целиот напредок на моменталното преземање.</translation>
@@ -1573,7 +1573,7 @@ Handoff мора да биде овозможен и во Општиот дел 
 <translation id="5948605885471592910">Гледајте и управувате со сѐ што сте отвориле</translation>
 <translation id="5952641243319721872">Дали сигурно сакате да го отфрлите изборот?</translation>
 <translation id="5956112131836209882">Картичка од група картички. <ph name="TAB_INDEX_IN_GROUP" /> од <ph name="NUMBER_OF_TABS_IN_GROUP" />.</translation>
-<translation id="595662449352471176">Започни ја задачата</translation>
+<translation id="595662449352471176">Започнете ја задачата</translation>
 <translation id="595769230373966252">Пребарување со <ph name="SEARCH_PROVIDER" /></translation>
 <translation id="5963694076845073027">Отворајте ги линковите овде следниот пат</translation>
 <translation id="5963939892571022323">Не може да се создаде линк до нагласената ставка.</translation>
@@ -2693,7 +2693,7 @@ Handoff мора да биде овозможен и во Општиот дел 
 <translation id="981498610235328462">Вашата организација ви дозволува да се најавите само со одредени сметки. Сметките што не се дозволени се скриени.</translation>
 <translation id="984275831282074731">Начини на плаќање</translation>
 <translation id="98469283110283864">Да се затвори картичката и да се заврши задачата?</translation>
-<translation id="985379595344853742">Затворете ги сите картички „Инкогнито“</translation>
+<translation id="985379595344853742">Затвори ги сите картички „Инкогнито“</translation>
 <translation id="988141524645182168">Други уреди</translation>
 <translation id="994184244350700431">Во Google Wallet за <ph name="USER_EMAIL" /></translation>
 <translation id="995174784802614337">{count,plural, =1{Увезен е {count} криптографски клуч}one{Увезени се {count} криптографски клуч}other{Увезени се {count} криптографски клуча}}</translation>

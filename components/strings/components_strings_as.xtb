@@ -2225,7 +2225,6 @@
 <translation id="4704745399240123930">এইগৰাকী বণিকে গ্ৰহণ নকৰা কাৰ্ডসমূহ অক্ষম কৰা হয়, যেনে ভাৰ্ছুৱেল কাৰ্ড।</translation>
 <translation id="4705573018059932476">আপুনি <ph name="PROVIDER_ORIGIN" /> ব্যৱহাৰ কৰা ছাইটসমূহত <ph name="AUTHENTICATOR" />ৰ জৰিয়তে সত্যাপন কৰিবলৈ বাছনি কৰিছে। এই প্ৰদানকাৰীটোৱে আপুনি কেনেকৈ পৰিশোধ কৰে সেই বিষয়ক তথ্য হয়তো ষ্ট’ৰ কৰি ৰাখিব পাৰে, যিটো আপুনি <ph name="LINK_TEXT" /> পাৰে।</translation>
 <translation id="4708268264240856090">আপোনাৰ সংযোগটো বাধাপ্ৰাপ্ত হৈছিল</translation>
-<translation id="4710249055485272920">এই তথ্যখিনি বিচাৰি পোৱা নগ’ল</translation>
 <translation id="4711628883879888561">টেবৰ গোটত সহযোগিতা কৰক</translation>
 <translation id="4712404868219726379">Windows Hello</translation>
 <translation id="4714279348049646935">ক্ৰেডিট আৱাৰ, পাঠ্যক্ৰমৰ স্তৰ আৰু গ্ৰে’ড-পইণ্টৰ মানসমূহৰ গুৰুত্ব প্ৰদান কৰি মোৰ GPA গণনা কৰক</translation>
@@ -2849,7 +2848,6 @@
 <translation id="5701381305118179107">কেন্দ্ৰ</translation>
 <translation id="57094364128775171">জটিল পাছৱৰ্ডৰ পৰামৰ্শ দিয়ক…</translation>
 <translation id="570953204696852961">ৰঙা ৩</translation>
-<translation id="5710907191777451677">ইয়াৰ পৰিৱৰ্তে Chromeত Geminiক সোধক</translation>
 <translation id="571403275720188526">(arm64)</translation>
 <translation id="5715150588940290235">ছেভ কৰি ৰখা সুৰক্ষা ক'ড মচিবনে?</translation>
 <translation id="5715918316982363436">এই ডিভাইচটোত থকা <ph name="WINDOW_COUNT" /> খন ৱিণ্ড’ৰ <ph name="TAB_COUNT" /> টা টেব</translation>
@@ -3736,7 +3734,6 @@
 <translation id="721197778055552897">এই সমস্যাটোৰ বিষয়ে <ph name="BEGIN_LINK" />অধিক জানক<ph name="END_LINK" />।</translation>
 <translation id="7213191991901907140">আমাক আপোনাৰ অভিজ্ঞতাৰ বিষয়ে কওক</translation>
 <translation id="7219179957768738017">সংযোগটোৱে <ph name="SSL_VERSION" /> ব্যৱহাৰ কৰে।</translation>
-<translation id="7219197639442810756">Geminiএ দিয়া পৰামৰ্শ</translation>
 <translation id="7220786058474068424">প্ৰক্ৰিয়া চলি আছে</translation>
 <translation id="7221855153210829124">জাননী দেখুৱাওক</translation>
 <translation id="7222232353993864120">ইমেইল ঠিকনা</translation>

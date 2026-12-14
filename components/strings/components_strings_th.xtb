@@ -2228,7 +2228,6 @@
 <translation id="4704745399240123930">ระบบปิดใช้บัตรที่ผู้ขายรายนี้ไม่ยอมรับ เช่น บัตรเสมือน (Virtual Card)</translation>
 <translation id="4705573018059932476">คุณเลือกยืนยันด้วย <ph name="AUTHENTICATOR" /> ในเว็บไซต์ที่ใช้ <ph name="PROVIDER_ORIGIN" /> ผู้ให้บริการรายนี้อาจจัดเก็บข้อมูลเกี่ยวกับวิธีที่คุณชำระเงินไว้แล้ว โดยคุณ<ph name="LINK_TEXT" />ได้</translation>
 <translation id="4708268264240856090">การเชื่อมต่อของคุณขัดข้อง</translation>
-<translation id="4710249055485272920">ไม่พบข้อมูลนี้</translation>
 <translation id="4711628883879888561">ทำงานร่วมกันในกลุ่มแท็บ</translation>
 <translation id="4712404868219726379">Windows Hello</translation>
 <translation id="4714279348049646935">คำนวณเกรดเฉลี่ยของฉันโดยถ่วงน้ำหนักจำนวนหน่วยกิต ระดับหลักสูตร และค่าคะแนนของเกรด</translation>
@@ -2852,7 +2851,6 @@
 <translation id="5701381305118179107">กึ่งกลาง</translation>
 <translation id="57094364128775171">แนะนำรหัสผ่านที่รัดกุม…</translation>
 <translation id="570953204696852961">แดง 3</translation>
-<translation id="5710907191777451677">ขอความช่วยเหลือจาก Gemini ใน Chrome แทน</translation>
 <translation id="571403275720188526">(arm64)</translation>
 <translation id="5715150588940290235">ลบรหัสความปลอดภัยที่บันทึกไว้ใช่ไหม</translation>
 <translation id="5715918316982363436"><ph name="TAB_COUNT" /> จาก <ph name="WINDOW_COUNT" /> ในอุปกรณ์นี้</translation>
@@ -3741,7 +3739,6 @@
 <translation id="721197778055552897"><ph name="BEGIN_LINK" />ดูข้อมูลเพิ่มเติม<ph name="END_LINK" /> เกี่ยวกับปัญหานี้</translation>
 <translation id="7213191991901907140">โปรดแชร์ประสบการณ์การใช้งานของคุณให้เราทราบ</translation>
 <translation id="7219179957768738017">การเชื่อมต่อใช้ <ph name="SSL_VERSION" /></translation>
-<translation id="7219197639442810756">แนะนำโดย Gemini</translation>
 <translation id="7220786058474068424">กำลังดำเนินการ</translation>
 <translation id="7221855153210829124">แสดงการแจ้งเตือน</translation>
 <translation id="7222232353993864120">ที่อยู่อีเมล</translation>

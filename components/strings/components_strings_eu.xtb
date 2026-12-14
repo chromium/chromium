@@ -2220,7 +2220,6 @@ Geroago ordaintzeko aukerak ezkutatzeko, joan <ph name="BEGIN_LINK" />Ordainketa
 <translation id="4704745399240123930">Saltzaileak onartzen ez dituen txartelak desgaituta daude; adibidez, txartel birtualak.</translation>
 <translation id="4705573018059932476"><ph name="PROVIDER_ORIGIN" /> darabilten webguneetan <ph name="AUTHENTICATOR" /> erabilita egiaztatzea aukeratu duzu. Baliteke hornitzaile horrek ordaintzeko moduari buruzko informazioa gorde izatea. Informazio hori <ph name="LINK_TEXT" /> dezakezu.</translation>
 <translation id="4708268264240856090">Eten egin da konexioa</translation>
-<translation id="4710249055485272920">Ezin izan da aurkitu informazio hori</translation>
 <translation id="4711628883879888561">Jardun elkarlanean fitxa taldean</translation>
 <translation id="4712404868219726379">Windows Hello</translation>
 <translation id="4714279348049646935">Kalkulatu nire batez besteko kalifikazioa kreditu-orduak, ikasgaien mailak eta kalifikazioen balioak haztatuta</translation>
@@ -2844,7 +2843,6 @@ Geroago ordaintzeko aukerak ezkutatzeko, joan <ph name="BEGIN_LINK" />Ordainketa
 <translation id="5701381305118179107">Erdiratu</translation>
 <translation id="57094364128775171">Iradoki pasahitz konplexu bat…</translation>
 <translation id="570953204696852961">Gorri iluna</translation>
-<translation id="5710907191777451677">Horren ordez, galdetu Chrome-ko Gemini-ri</translation>
 <translation id="571403275720188526">(arm64)</translation>
 <translation id="5715150588940290235">Gordetako segurtasun-kodeak ezabatu nahi dituzu?</translation>
 <translation id="5715918316982363436"><ph name="TAB_COUNT" /> gailu honetako <ph name="WINDOW_COUNT" /></translation>
@@ -3731,7 +3729,6 @@ Geroago ordaintzeko aukerak ezkutatzeko, joan <ph name="BEGIN_LINK" />Ordainketa
 <translation id="721197778055552897"><ph name="BEGIN_LINK" />Lortu informazio gehiago<ph name="END_LINK" /> arazoari buruz.</translation>
 <translation id="7213191991901907140">Esan iezaguzu zer iruditu zaizun</translation>
 <translation id="7219179957768738017">Konexioak <ph name="SSL_VERSION" /> erabiltzen du.</translation>
-<translation id="7219197639442810756">Gemini-k iradokita</translation>
 <translation id="7220786058474068424">Prozesatzen</translation>
 <translation id="7221855153210829124">Erakutsi jakinarazpenak</translation>
 <translation id="7222232353993864120">Helbide elektronikoa</translation>

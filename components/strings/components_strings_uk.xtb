@@ -2227,7 +2227,6 @@
 <translation id="4704745399240123930">Картки, які не приймає цей продавець, вимкнено (наприклад, віртуальні картки).</translation>
 <translation id="4705573018059932476">Ви вибрали підтвердження за допомогою <ph name="AUTHENTICATOR" /> на сайтах, які використовують <ph name="PROVIDER_ORIGIN" />. У цього постачальника могла зберегтись інформація про ваш спосіб оплати, але ви можете надіслати <ph name="LINK_TEXT" />.</translation>
 <translation id="4708268264240856090">З’єднання розірвано</translation>
-<translation id="4710249055485272920">Не вдалося знайти цю інформацію</translation>
 <translation id="4711628883879888561">Спільна робота з групою вкладок</translation>
 <translation id="4712404868219726379">Windows Hello</translation>
 <translation id="4714279348049646935">Обчисли середній бал успішності, оцінивши кількість навчальних годин, рівні курсів і значення балів</translation>
@@ -2851,7 +2850,6 @@
 <translation id="5701381305118179107">По центру</translation>
 <translation id="57094364128775171">Запропонувати надійний пароль…</translation>
 <translation id="570953204696852961">Червоний 3</translation>
-<translation id="5710907191777451677">Запитайте Gemini у Chrome</translation>
 <translation id="571403275720188526">(arm64)</translation>
 <translation id="5715150588940290235">Видалити збережені коди безпеки?</translation>
 <translation id="5715918316982363436"><ph name="TAB_COUNT" /> в <ph name="WINDOW_COUNT" /> на цьому пристрої</translation>
@@ -3740,7 +3738,6 @@
 <translation id="721197778055552897"><ph name="BEGIN_LINK" />Докладніше<ph name="END_LINK" /> про цю проблему.</translation>
 <translation id="7213191991901907140">Поділіться своїми враженнями</translation>
 <translation id="7219179957768738017">З'єднання використовує версію <ph name="SSL_VERSION" />.</translation>
-<translation id="7219197639442810756">Запропоновано Gemini</translation>
 <translation id="7220786058474068424">Обробка</translation>
 <translation id="7221855153210829124">показувати сповіщення</translation>
 <translation id="7222232353993864120">Електронна адреса</translation>

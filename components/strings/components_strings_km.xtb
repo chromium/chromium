@@ -2233,7 +2233,6 @@
 <translation id="4704745399240123930">កាតដែល​ឈ្មួញនេះ​មិន​ទទួលយក​ត្រូវបានបិទ ដូចជា​កាតនិម្មិត​ជាដើម។</translation>
 <translation id="4705573018059932476">អ្នកបាន​ជ្រើសរើស​ផ្ទៀងផ្ទាត់​ដោយប្រើ<ph name="AUTHENTICATOR" />នៅលើ​គេហទំព័រ​ដែលប្រើ <ph name="PROVIDER_ORIGIN" />។ ក្រុមហ៊ុន​ផ្ដល់​សេវានេះ​ប្រហែលជា​បានរក្សាទុក​ព័ត៌មាន​អំពី​របៀបដែលអ្នក​បង់ប្រាក់​ដែលអ្នក​អាច<ph name="LINK_TEXT" />។</translation>
 <translation id="4708268264240856090">ការតភ្ជាប់របស់អ្នកមានការរំខាន</translation>
-<translation id="4710249055485272920">រកមិនឃើញព័ត៌មាននេះទេ</translation>
 <translation id="4711628883879888561">សហការលើក្រុមផ្ទាំង</translation>
 <translation id="4712404868219726379">Windows Hello</translation>
 <translation id="4714279348049646935">គណនា GPA របស់ខ្ញុំដោយថ្លឹងថ្លែងចំនួនក្រេឌីត កម្រិតវគ្គសិក្សា និងពិន្ទុ</translation>
@@ -2857,7 +2856,6 @@
 <translation id="5701381305118179107">កណ្តាល</translation>
 <translation id="57094364128775171">ណែនាំ​ពាក្យសម្ងាត់​ខ្លាំង…</translation>
 <translation id="570953204696852961">ក្រហមទី 3</translation>
-<translation id="5710907191777451677">សួរ Gemini ក្នុង Chrome ជំនួសវិញ</translation>
 <translation id="571403275720188526">(arm64)</translation>
 <translation id="5715150588940290235">លុប​លេខកូដ​សុវត្ថិភាព​ដែលបានរក្សាទុកឬ?</translation>
 <translation id="5715918316982363436"><ph name="TAB_COUNT" />ពី<ph name="WINDOW_COUNT" /> នៅលើ​ឧបករណ៍នេះ</translation>
@@ -3745,7 +3743,6 @@
 <translation id="721197778055552897"><ph name="BEGIN_LINK" />ស្វែងយល់បន្ថែម<ph name="END_LINK" /> អំពីបញ្ហានេះ។</translation>
 <translation id="7213191991901907140">ប្រាប់យើងអំពីបទពិសោធន៍របស់អ្នក</translation>
 <translation id="7219179957768738017">ការភ្ជាប់នេះប្រើ <ph name="SSL_VERSION" />។</translation>
-<translation id="7219197639442810756">បានណែនាំដោយ Gemini។</translation>
 <translation id="7220786058474068424">កំពុងដំណើរការ</translation>
 <translation id="7221855153210829124">បង្ហាញការជូនដំណឹង</translation>
 <translation id="7222232353993864120">អាសយដ្ឋានអ៊ីម៉ែល</translation>

@@ -2224,7 +2224,6 @@ Keyinroq toʻlash usullarini berkitish uchun <ph name="BEGIN_LINK" />toʻlov soz
 <translation id="4704745399240123930">Virtual karta kabi bu sotuvchi qabul qilmaydigan kartalar faolsizlantirilgan</translation>
 <translation id="4705573018059932476"><ph name="PROVIDER_ORIGIN" /> saytlarida xaridlarni tasdiqlash uchun <ph name="AUTHENTICATOR" /> ishlatishni tanlagansiz. Bu provayder toʻlov usulingiz axborotini saqlashi mumkin, ammo <ph name="LINK_TEXT" /> imkoningiz mavjud.</translation>
 <translation id="4708268264240856090">Aloqa uzilib qoldi</translation>
-<translation id="4710249055485272920">Bu axborot topilmadi</translation>
 <translation id="4711628883879888561">Varaqlar guruhida birga ishlash</translation>
 <translation id="4712404868219726379">Windows Hello</translation>
 <translation id="4714279348049646935">Kredit soatlari, kurs darajalari va baho ballarini inobatga olgan holda GPA koʻrsatkichimni hisoblab ber</translation>
@@ -2848,7 +2847,6 @@ Keyinroq toʻlash usullarini berkitish uchun <ph name="BEGIN_LINK" />toʻlov soz
 <translation id="5701381305118179107">Markaz bo‘yicha tartiblash</translation>
 <translation id="57094364128775171">Ishonchli parol yaratish…</translation>
 <translation id="570953204696852961">Qizil 3</translation>
-<translation id="5710907191777451677">Oʻrniga Chrome ichida Geminidan soʻrang</translation>
 <translation id="571403275720188526">(arm64)</translation>
 <translation id="5715150588940290235">Saqlangan xavfsizlik kodlari oʻchirilsinmi?</translation>
 <translation id="5715918316982363436">Bu qurilmada <ph name="TAB_COUNT" />/<ph name="WINDOW_COUNT" /> ta varaq</translation>
@@ -3735,7 +3733,6 @@ Keyinroq toʻlash usullarini berkitish uchun <ph name="BEGIN_LINK" />toʻlov soz
 <translation id="721197778055552897">Bu muammo haqidagi <ph name="BEGIN_LINK" />tafsilotlar<ph name="END_LINK" />.</translation>
 <translation id="7213191991901907140">Taassurotlaringizni biz bilan baham koʻring.</translation>
 <translation id="7219179957768738017">Bu ulanishda <ph name="SSL_VERSION" /> protokoli ishlatilmoqda.</translation>
-<translation id="7219197639442810756">Gemini taklif qilgan</translation>
 <translation id="7220786058474068424">Amalga oshirilmoqda</translation>
 <translation id="7221855153210829124">Bildirishnomalarni ko‘rsatish</translation>
 <translation id="7222232353993864120">Email manzili:</translation>

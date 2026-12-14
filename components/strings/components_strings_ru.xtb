@@ -2228,7 +2228,6 @@
 <translation id="4704745399240123930">Виртуальные и другие карты, которые не принимает этот продавец, отключены.</translation>
 <translation id="4705573018059932476">Вы выбрали <ph name="AUTHENTICATOR" /> для подтверждения покупок на сайтах, пользующихся услугами поставщика <ph name="PROVIDER_ORIGIN" />. Поставщик мог сохранить информацию о вашем способе оплаты. У вас есть право <ph name="LINK_TEXT" />.</translation>
 <translation id="4708268264240856090">Соединение прервано</translation>
-<translation id="4710249055485272920">Не удалось найти эту информацию</translation>
 <translation id="4711628883879888561">Общий доступ к группе вкладок</translation>
 <translation id="4712404868219726379">Windows Hello</translation>
 <translation id="4714279348049646935">Рассчитай мой средний балл (GPA) с учетом зачетных единиц, уровней курсов и оценок.</translation>
@@ -2852,7 +2851,6 @@
 <translation id="5701381305118179107">Выровнять по центру</translation>
 <translation id="57094364128775171">Сгенерировать надежный пароль</translation>
 <translation id="570953204696852961">Красный 3</translation>
-<translation id="5710907191777451677">Спросить Gemini в Chrome</translation>
 <translation id="571403275720188526">(arm64)</translation>
 <translation id="5715150588940290235">Удалить сохраненные защитные коды?</translation>
 <translation id="5715918316982363436"><ph name="TAB_COUNT" /> в <ph name="WINDOW_COUNT" /> на этом устройстве</translation>
@@ -3741,7 +3739,6 @@
 <translation id="721197778055552897"><ph name="BEGIN_LINK" />Подробнее <ph name="END_LINK" /> об этой неполадке.</translation>
 <translation id="7213191991901907140">Поделитесь впечатлениями</translation>
 <translation id="7219179957768738017">В этом подключении используется протокол <ph name="SSL_VERSION" />.</translation>
-<translation id="7219197639442810756">Предложено Gemini</translation>
 <translation id="7220786058474068424">Подождите…</translation>
 <translation id="7221855153210829124">Показ уведомлений</translation>
 <translation id="7222232353993864120">Адрес электронной почты</translation>

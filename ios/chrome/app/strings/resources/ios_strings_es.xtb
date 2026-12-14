@@ -1398,6 +1398,7 @@
 <translation id="5355191726083956201">La protección mejorada está activada</translation>
 <translation id="5359436665022446585">Abre enlaces más fácilmente</translation>
 <translation id="536067926684072644">Mostrar marcadores</translation>
+<translation id="5363863932842622610">Incluye un sitio que puede tener información sensible</translation>
 <translation id="5364647308446127983">{count,plural, =1{No se ha podido importar {count} llave de acceso}other{No se han podido importar {count} llaves de acceso}}</translation>
 <translation id="5371112366564891538">Aumentar el tamaño del texto</translation>
 <translation id="5376135254804080693">Desmarcar todo</translation>
@@ -1877,6 +1878,7 @@ Handoff también debe estar habilitado en la sección General de Ajustes del sis
 <translation id="6815692190508268848">Se han aplicado tus preferencias de aspecto</translation>
 <translation id="681631578600400068">Guardar carné de conducir</translation>
 <translation id="6825078212112407882">{count,plural, =1{Marcador guardado en tu cuenta de Google ({email})}other{{count} marcadores guardados en tu cuenta de Google ({email})}}</translation>
+<translation id="6825385364789506352">Gemini no puede completar tu tarea en este momento. Inténtalo de nuevo más tarde.</translation>
 <translation id="6830728435402077660">No es seguro</translation>
 <translation id="6831043979455480757">Traducir</translation>
 <translation id="6842136130964845393">Verifica tu identidad para asegurarte de que siempre tengas acceso a tus contraseñas guardadas</translation>

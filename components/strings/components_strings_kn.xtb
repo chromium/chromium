@@ -414,6 +414,7 @@
 <translation id="1683083957814090281">ವಾಹನವನ್ನು ಸುರಕ್ಷಿತವಾಗಿ ಅಪ್‌ಡೇಟ್ ಮಾಡಿ</translation>
 <translation id="168693727862418163">ಈ ನೀತಿ ಮೌಲ್ಯವನ್ನು ಅದರ ರೂಪುರೇಷೆ ವಿರುದ್ಧ ಮೌಲ್ಯೀಕರಿಸಲು ವಿಫಲವಾಗಿದೆ ಮತ್ತು ಅದನ್ನು ನಿರ್ಲಕ್ಷಿಸಲಾಗುತ್ತದೆ.</translation>
 <translation id="168841957122794586">ಸರ್ವರ್ ಪ್ರಮಾಣಪತ್ರವು ದುರ್ಬಲ ಕ್ರಿಪ್ಟೋಗ್ರಾಫಿಕ್ ಕೀಯನ್ನು ಹೊಂದಿದೆ.</translation>
+<translation id="1688473540025662423"><ph name="ATTACHMENT_TITLE" /> ಅನ್ನು ತೆಗೆದುಹಾಕಿ</translation>
 <translation id="1688718429648938412">ಲಾಯಲ್ಟಿ ಕಾರ್ಡ್ ಅನ್ನು Wallet ನಲ್ಲಿ ಸೇವ್ ಮಾಡಿ</translation>
 <translation id="1689333818294560261">ಅಡ್ಡಹೆಸರು</translation>
 <translation id="1699651774646344471">ಈಗ ನೀವು ನಿಮ್ಮ Google ಖಾತೆಯಲ್ಲಿರುವ ವಿಳಾಸಗಳನ್ನು ಬಳಸಬಹುದು</translation>
@@ -905,6 +906,7 @@
 <translation id="2482878487686419369">ಸೂಚನೆಗಳು</translation>
 <translation id="248348093745724435">ಯಂತ್ರದ ಕಾರ್ಯನೀತಿಗಳು</translation>
 <translation id="248395913932153421">ದಿನ</translation>
+<translation id="2484466472376869486">ನಿಮ್ಮ ಇತಿಹಾಸವು ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತದೆ</translation>
 <translation id="2491120439723279231">ಸರ್ವರ್‌ನ ಪ್ರಮಾಣಪತ್ರವು ದೋಷಗಳನ್ನು ಹೊಂದಿದೆ.</translation>
 <translation id="2491414235131909199">ವಿಸ್ತರಣೆಯಿಂದ ಈ ಪುಟವನ್ನು ನಿರ್ಬಂಧಿಸಲಾಗಿದೆ</translation>
 <translation id="2493122313108999546">ಮರುಗಾತ್ರಗೊಳಿಸಲಾಗಿದೆ</translation>
@@ -2223,7 +2225,6 @@
 <translation id="4704745399240123930">ವರ್ಚುವಲ್ ಕಾರ್ಡ್‌ಗಳಂತಹ ಈ ವ್ಯಾಪಾರಿ ಸ್ವೀಕರಿಸದ ಕಾರ್ಡ್‌ಗಳನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲಾಗಿದೆ.</translation>
 <translation id="4705573018059932476"><ph name="PROVIDER_ORIGIN" /> ಅನ್ನು ಬಳಸುವ ಸೈಟ್‌ಗಳಲ್ಲಿ <ph name="AUTHENTICATOR" /> ಮೂಲಕ ಪರಿಶೀಲಿಸಲು ನೀವು ಆಯ್ಕೆಮಾಡಿದ್ದೀರಿ. ನೀವು ಹೇಗೆ ಪಾವತಿಸುತ್ತೀರಿ ಎಂಬುದರ ಕುರಿತು ಈ ಪೂರೈಕೆದಾರರು ಮಾಹಿತಿಯನ್ನು ಸಂಗ್ರಹಿಸಿರಬಹುದು, ಅದನ್ನು ನೀವು <ph name="LINK_TEXT" /> ಗೆ ವಿನಂತಿಸಬಹುದು.</translation>
 <translation id="4708268264240856090">ನಿಮ್ಮ ಸಂಪರ್ಕಕ್ಕೆ ಅಡ್ಡಿಯಾಗಿದೆ</translation>
-<translation id="4710249055485272920">ಈ ಮಾಹಿತಿಯನ್ನು ಹುಡುಕಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ</translation>
 <translation id="4711628883879888561">ಟ್ಯಾಬ್ ಗುಂಪಿನಲ್ಲಿ ಕೊಲಾಬೊರೇಟ್ ಮಾಡಿ</translation>
 <translation id="4712404868219726379">Windows Hello</translation>
 <translation id="4714279348049646935">ಕ್ರೆಡಿಟ್ ಅವಧಿಗಳು, ಕೋರ್ಸ್ ಹಂತಗಳು ಮತ್ತು ಗ್ರೇಡ್-ಪಾಯಿಂಟ್ ಮೌಲ್ಯಗಳನ್ನು ಆಧರಿಸಿ ನನ್ನ GPA ಅನ್ನು ಲೆಕ್ಕ ಹಾಕು</translation>
@@ -2847,7 +2848,6 @@
 <translation id="5701381305118179107">ಮಧ್ಯಕ್ಕೆ</translation>
 <translation id="57094364128775171">ಸದೃಢವಾದ ಪಾಸ್‌ವರ್ಡ್ ಸೂಚಿಸಿ…</translation>
 <translation id="570953204696852961">ಕೆಂಪು 3</translation>
-<translation id="5710907191777451677">ಬದಲಿಗೆ, Chrome ನಲ್ಲಿ Gemini ಅನ್ನು ಕೇಳಿ</translation>
 <translation id="571403275720188526">(arm64)</translation>
 <translation id="5715150588940290235">ಸೇವ್ ಮಾಡಲಾದ ಸೆಕ್ಯೂರಿಟಿ ಕೋಡ್‌ಗಳನ್ನು ಅಳಿಸಬೇಕೆ?</translation>
 <translation id="5715918316982363436">ಈ ಸಾಧನದಲ್ಲಿ <ph name="WINDOW_COUNT" /> ರಿಂದ <ph name="TAB_COUNT" /></translation>
@@ -3736,7 +3736,6 @@
 <translation id="721197778055552897">ಈ ತೊಂದರೆಯ ಬಗ್ಗೆ <ph name="BEGIN_LINK" />ಇನ್ನಷ್ಟು ತಿಳಿಯಿರಿ<ph name="END_LINK" />.</translation>
 <translation id="7213191991901907140">ನಿಮ್ಮ ಅನುಭವದ ಕುರಿತು ನಮಗೆ ತಿಳಿಸಿ</translation>
 <translation id="7219179957768738017">ಸಂಪರ್ಕವು <ph name="SSL_VERSION" /> ಅನ್ನು ಬಳಸುತ್ತದೆ.</translation>
-<translation id="7219197639442810756">Gemini ಮೂಲಕ ಸೂಚಿಸಲಾಗಿದೆ</translation>
 <translation id="7220786058474068424">ಪ್ರಕ್ರಿಯೆಗೊಳಿಸಲಾಗುತ್ತಿದೆ</translation>
 <translation id="7221855153210829124">ಅಧಿಸೂಚನೆಗಳನ್ನು ತೋರಿಸಿ</translation>
 <translation id="7222232353993864120">ಇಮೇಲ್ ವಿಳಾಸ</translation>

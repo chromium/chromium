@@ -2229,7 +2229,6 @@
 <translation id="4704745399240123930">Картице које овај продавац не прихвата су онемогућене, попут виртуелних картица.</translation>
 <translation id="4705573018059932476">Изабрали сте да верификујете помоћу <ph name="AUTHENTICATOR" /> на сајтовима који користе <ph name="PROVIDER_ORIGIN" />. Овај добављач је можда сачувао информације о начину плаћања, за које можете да <ph name="LINK_TEXT" />.</translation>
 <translation id="4708268264240856090">Веза је прекинута</translation>
-<translation id="4710249055485272920">Нисмо пронашли те информације</translation>
 <translation id="4711628883879888561">Сарађујте на групи картица</translation>
 <translation id="4712404868219726379">Windows Hello</translation>
 <translation id="4714279348049646935">Израчунај ми просек (GPA) пондерисањем броја ЕСПБ бодова, нивоа предмета и вредности оцене у поенима</translation>
@@ -2853,7 +2852,6 @@
 <translation id="5701381305118179107">Центрирај</translation>
 <translation id="57094364128775171">Предложи јаку лозинку…</translation>
 <translation id="570953204696852961">Црвена 3</translation>
-<translation id="5710907191777451677">Уместо тога питајте Gemini у Chrome-у</translation>
 <translation id="571403275720188526">(arm64)</translation>
 <translation id="5715150588940290235">Желите да избришете сачуване безбедносне кодове?</translation>
 <translation id="5715918316982363436"><ph name="TAB_COUNT" /> из <ph name="WINDOW_COUNT" /> на овом уређају</translation>
@@ -3067,6 +3065,7 @@
 <translation id="6060009363608157444">Режим DnsOverHttps је неважећи.</translation>
 <translation id="6062405040252994646">Алатка</translation>
 <translation id="6062937464449575061">Опозови праћење цене</translation>
+<translation id="6067868180164676527"><ph name="DOCUMENT_TITLE" />, <ph name="DOCUMENT_DETAILS" />, <ph name="SHORT_URL" /></translation>
 <translation id="6069343053547121389">Постављајте питања о овој картици помоћу AI режима</translation>
 <translation id="6070432475334343308">Неки фајлови нису отпремљени у <ph name="FOLDER_NAME" /> у услузи <ph name="CLOUD_PROVIDER" /></translation>
 <translation id="6071503852498277813">Услуга рашчлањивача обележивача садржаја</translation>
@@ -3741,7 +3740,6 @@
 <translation id="721197778055552897"><ph name="BEGIN_LINK" />Сазнајте више<ph name="END_LINK" /> о овом проблему.</translation>
 <translation id="7213191991901907140">Реците нам нешто о свом доживљају</translation>
 <translation id="7219179957768738017">Веза користи <ph name="SSL_VERSION" />.</translation>
-<translation id="7219197639442810756">Предлаже Gemini</translation>
 <translation id="7220786058474068424">Обрада</translation>
 <translation id="7221855153210829124">приказује обавештења</translation>
 <translation id="7222232353993864120">Имејл адреса</translation>

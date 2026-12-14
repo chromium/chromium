@@ -2224,7 +2224,6 @@ A későbbi fizetési lehetőségek elrejtéséhez lépjen a <ph name="BEGIN_LIN
 <translation id="4704745399240123930">A kereskedő által el nem fogadott kártyák, például a virtuális kártyák le vannak tiltva.</translation>
 <translation id="4705573018059932476">Úgy döntött, hogy <ph name="AUTHENTICATOR" /> használatával igazolja magát a következőt használó webhelyeken: <ph name="PROVIDER_ORIGIN" />. Ez a szolgáltató eltárolhatott információkat az Ön fizetési jellemzőiről, amelynek <ph name="LINK_TEXT" />.</translation>
 <translation id="4708268264240856090">Kapcsolata megszakadt</translation>
-<translation id="4710249055485272920">Nem található ez az információ</translation>
 <translation id="4711628883879888561">Együttműködés lapcsoporton</translation>
 <translation id="4712404868219726379">Windows Hello</translation>
 <translation id="4714279348049646935">Számítsd ki a tanulmányi átlagomat a kreditórák, a kurzusszintek és az érdemjegyek súlyozásával</translation>
@@ -2848,7 +2847,6 @@ A későbbi fizetési lehetőségek elrejtéséhez lépjen a <ph name="BEGIN_LIN
 <translation id="5701381305118179107">Középre</translation>
 <translation id="57094364128775171">Erős jelszó ajánlása…</translation>
 <translation id="570953204696852961">Piros 3</translation>
-<translation id="5710907191777451677">Kérdezés a Geminitől a Chrome-ban</translation>
 <translation id="571403275720188526">(arm64)</translation>
 <translation id="5715150588940290235">Törli a mentett biztonsági kódokat?</translation>
 <translation id="5715918316982363436"><ph name="WINDOW_COUNT" />/<ph name="TAB_COUNT" /> ezen az eszközön</translation>
@@ -3737,7 +3735,6 @@ A későbbi fizetési lehetőségek elrejtéséhez lépjen a <ph name="BEGIN_LIN
 <translation id="721197778055552897"><ph name="BEGIN_LINK" />További információ<ph name="END_LINK" /> erről a hibáról.</translation>
 <translation id="7213191991901907140">Ossza meg velünk élményét</translation>
 <translation id="7219179957768738017">A kapcsolat a következőt használja: <ph name="SSL_VERSION" />.</translation>
-<translation id="7219197639442810756">A Gemini javaslata</translation>
 <translation id="7220786058474068424">Feldolgozás alatt</translation>
 <translation id="7221855153210829124">Értesítéseket megjeleníteni</translation>
 <translation id="7222232353993864120">E-mail-cím</translation>

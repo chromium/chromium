@@ -2225,7 +2225,6 @@
 <translation id="4704745399240123930">Վաճառողի կողմից չընդունվող քարտերի, օրինակ՝ վիրտուալ քարտերի առաջարկներն անջատված են</translation>
 <translation id="4705573018059932476">Դուք ընտրել եք, որ կայքերում, որոնք օգտվում են <ph name="PROVIDER_ORIGIN" /> մատակարարից, հաստատումը կատարվի <ph name="AUTHENTICATOR" />ի միջոցով։ Հնարավոր է՝ այս մատակարարը տեղեկություններ է պահել ձեր վճարման եղանակի մասին։ Դուք կարող եք այդ տեղեկությունների <ph name="LINK_TEXT" />։</translation>
 <translation id="4708268264240856090">Ձեր կապն ընդհատվել է</translation>
-<translation id="4710249055485272920">Չհաջողվեց գտնել այս տեղեկությունները</translation>
 <translation id="4711628883879888561">Համատեղ աշխատեք ներդիրների խմբի վրա</translation>
 <translation id="4712404868219726379">Windows Hello</translation>
 <translation id="4714279348049646935">Հաշվարկիր իմ GPA գնահատականը՝ հաշվի առնելով կրեդիտային ժամերը, դասընթացների մակարդակները և ստացած առավելագույն միավորները</translation>
@@ -2850,7 +2849,6 @@
 <translation id="5701381305118179107">Կենտրոնաբերել</translation>
 <translation id="57094364128775171">Ստեղծել հուսալի գաղտնաբառ…</translation>
 <translation id="570953204696852961">Կարմիր 3</translation>
-<translation id="5710907191777451677">Փոխարենը հարցրեք Gemini-ին Chrome-ում</translation>
 <translation id="571403275720188526">(arm64)</translation>
 <translation id="5715150588940290235">Ջնջե՞լ անվտանգության պահված կոդերը</translation>
 <translation id="5715918316982363436"><ph name="WINDOW_COUNT" />ի <ph name="TAB_COUNT" /> այս սարքում</translation>
@@ -3738,7 +3736,6 @@
 <translation id="721197778055552897"><ph name="BEGIN_LINK" />Իմանալ ավելին<ph name="END_LINK" /> այս խնդրի մասին:</translation>
 <translation id="7213191991901907140">Կիսվեք մեզ հետ ձեր կարծիքով</translation>
 <translation id="7219179957768738017">Կապակցումն օգտագործում է <ph name="SSL_VERSION" />:</translation>
-<translation id="7219197639442810756">Առաջարկվում է Gemini-ի կողմից</translation>
 <translation id="7220786058474068424">Մշակվում է</translation>
 <translation id="7221855153210829124">Ցույց տալ ծանուցումները</translation>
 <translation id="7222232353993864120">Էլ․ հասցե</translation>

@@ -2606,6 +2606,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="3786224729726357296">Eliminar os dados e as autorizações do site <ph name="SITE" /></translation>
 <translation id="3786890785076278600">Linha estática</translation>
 <translation id="3787434344076711519">A aguardar tradução</translation>
+<translation id="378881628763859478">A sua próxima reunião é amanhã à(s) <ph name="START_TIME" /></translation>
 <translation id="3789432704615470433">Ficheiros do SharePoint e OneDrive</translation>
 <translation id="3789493399245366422">ecrã inteiro, maximizar, envolvente, ocultar barra de ferramentas, apresentação, F11</translation>
 <translation id="3789841737615482174">Instalar</translation>
@@ -2886,6 +2887,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">Definições guardadas. A sincronização foi iniciada.</translation>
+<translation id="4090539374356483788">Não tem reuniões hoje</translation>
 <translation id="4091346685368677743">Partilhar com áudio do sistema. O som deste dispositivo vai ser desativado para evitar o feedback.</translation>
 <translation id="4092709865241032354">Para ajudar o Gestor de Palavras-passe da Google a guardar as suas informações de início de sessão, adicione o seu nome de utilizador para este site</translation>
 <translation id="4093955363990068916">Ficheiro local:</translation>
@@ -4019,6 +4021,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="5357010010552553606">Sem autorização para mudar automaticamente para ecrã inteiro</translation>
 <translation id="5359910752122114278">1 resultado</translation>
 <translation id="5359944933953785675"><ph name="NUM" /> separador</translation>
+<translation id="5361178654165527562">As reuniões dos próximos 7 dias são apresentadas aqui</translation>
 <translation id="5362741141255528695">Selecionar ficheiro de chave privada.</translation>
 <translation id="536278396489099088">Relatórios e estado do sistema do ChromeOS</translation>
 <translation id="5362916924854054326">Não mostrar ficheiros do SharePoint e OneDrive</translation>
@@ -5624,6 +5627,7 @@ Tem mais # palavras-passe comprometidas. O Gestor de Palavras-passe da Google re
 <translation id="71200494435060621">Aderir como <ph name="OWNER_FULL_NAME" /></translation>
 <translation id="7121728544325372695">Traços inteligentes</translation>
 <translation id="7123030151043029868">Com autorização para transferir vários ficheiros automaticamente</translation>
+<translation id="7123552243137865079">As reuniões de hoje e amanhã são apresentadas aqui</translation>
 <translation id="7124712201233930202">As políticas da sua organização não foram cumpridas</translation>
 <translation id="7125576351373654452">Inicie sessão para aceder às suas extensões e muito mais em todos os seus dispositivos</translation>
 <translation id="7127980134843952133">Histórico de transferências</translation>
@@ -6361,7 +6365,6 @@ Pode incluir informações sobre o software instalado, os ficheiros, o navegador
 <translation id="7946243258100028201"><ph name="ORIGIN" /> vai poder ver e fazer as suas próprias cópias dos ficheiros na pasta <ph name="FOLDERNAME" /> até fechar todos os separadores deste site</translation>
 <translation id="7946586320617670168">A origem tem de ser segura.</translation>
 <translation id="794676567536738329">Confirmar Permissões</translation>
-<translation id="7947179918742716848">Perfil criado para <ph name="USER_EMAIL" />. Pode voltar ao seu outro perfil neste menu.</translation>
 <translation id="7947962633355574091">C&amp;opiar Endereço do vídeo</translation>
 <translation id="7947964080535614577">Normalmente, os sites mostram anúncios para poderem fornecer conteúdos ou serviços sem custo financeiro. No entanto, alguns sites são conhecidos por mostrarem anúncios intrusivos ou enganadores.</translation>
 <translation id="7949038991703929816">Falha ao carregar o histórico. Certifique-se de que os ficheiros contêm registos do atualizador válidos.</translation>
@@ -6571,6 +6574,7 @@ Mantenha o seu ficheiro de chave num local seguro, pois irá precisar dele para 
 <translation id="8160775796528709999">Obtenha legendas para o áudio e o vídeo ao ativar as Legendas instantâneas nas definições.</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> - <ph name="RECEIVED_AMOUNT" />, <ph name="TIME_REMAINING" /></translation>
 <translation id="8161095570253161196">Retomar navegação</translation>
+<translation id="8162119658466024976">A sua próxima reunião é <ph name="DAY" /> à(s) <ph name="START_TIME" /></translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{Mover separador para nova janela}other{Mover separadores para nova janela}}</translation>
 <translation id="8163152278172770963">Não permitir que os sites entrem automaticamente no modo ecrã no ecrã</translation>
 <translation id="8163708146810922598">mais antigos</translation>

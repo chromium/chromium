@@ -2226,7 +2226,6 @@
 <translation id="4704745399240123930">Бұл сатушы қабылдамайтын виртуалдық карта сияқты карталар өшірілген.</translation>
 <translation id="4705573018059932476"><ph name="PROVIDER_ORIGIN" /> пайдаланатын сайттарда <ph name="AUTHENTICATOR" /> арқылы растау нұсқасын таңдадыңыз. Бұл провайдерде төлеу әдісіңіз туралы сақталған ақпарат болуы мүмкін, оны <ph name="LINK_TEXT" />.</translation>
 <translation id="4708268264240856090">Байланыс үзілді</translation>
-<translation id="4710249055485272920">Бұл ақпарат табылмады.</translation>
 <translation id="4711628883879888561">Қойындылар тобында бірлесіп жұмыс істеу</translation>
 <translation id="4712404868219726379">Windows Hello</translation>
 <translation id="4714279348049646935">Кредит сағаттарын, курс деңгейлерін және бағаның балдық мәндерін өлшеу арқылы GPA ұпайымды есепте</translation>
@@ -2850,7 +2849,6 @@
 <translation id="5701381305118179107">Ортаға</translation>
 <translation id="57094364128775171">Күрделі құпия сөз жасау…</translation>
 <translation id="570953204696852961">Қызыл 3</translation>
-<translation id="5710907191777451677">Оның орнына Chrome-дағы Gemini-дан сұраңыз.</translation>
 <translation id="571403275720188526">(arm64)</translation>
 <translation id="5715150588940290235">Сақталған қауіпсіздік кодтарын жою керек пе?</translation>
 <translation id="5715918316982363436">Осы құрылғыдағы <ph name="WINDOW_COUNT" /> ішіндегі <ph name="TAB_COUNT" /></translation>
@@ -3738,7 +3736,6 @@
 <translation id="721197778055552897">Бұл ақау туралы <ph name="BEGIN_LINK" />толығырақ<ph name="END_LINK" />.</translation>
 <translation id="7213191991901907140">Пайдалану кезіндегі әсеріңіз туралы айтып беріңіз</translation>
 <translation id="7219179957768738017">Байланыс <ph name="SSL_VERSION" /> пайдаланады.</translation>
-<translation id="7219197639442810756">Gemini ұсынған</translation>
 <translation id="7220786058474068424">Өңделіп жатыр</translation>
 <translation id="7221855153210829124">Хабарландыруларды көрсету</translation>
 <translation id="7222232353993864120">Электрондық пошта мекенжайы</translation>

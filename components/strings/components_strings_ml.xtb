@@ -2228,7 +2228,6 @@
 <translation id="4704745399240123930">വെർച്വൽ കാർഡുകൾ പോലുള്ള, ഈ വ്യാപാരി അംഗീകരിക്കാത്ത കാർഡുകൾ പ്രവർത്തനരഹിതമാക്കും.</translation>
 <translation id="4705573018059932476"><ph name="PROVIDER_ORIGIN" /> ഉപയോഗിക്കുന്ന സൈറ്റുകളിൽ <ph name="AUTHENTICATOR" /> ഉപയോഗിച്ച് പരിശോധിച്ചുറപ്പിക്കാൻ നിങ്ങൾ തിരഞ്ഞെടുത്തു. നിങ്ങൾ എങ്ങനെ പേ ചെയ്യുന്നു എന്നതിനെ കുറിച്ചുള്ള വിവരങ്ങൾ ഈ ദാതാവ് സംഭരിച്ചിട്ടുണ്ടാകാം, നിങ്ങൾക്ക് ഇത് <ph name="LINK_TEXT" />.</translation>
 <translation id="4708268264240856090">നിങ്ങളുടെ കണക്ഷൻ തടസ്സപ്പെട്ടു</translation>
-<translation id="4710249055485272920">ഈ വിവരങ്ങൾ കണ്ടെത്താനായില്ല</translation>
 <translation id="4711628883879888561">ടാബ് ഗ്രൂപ്പിൽ കൊളാബറേറ്റ് ചെയ്യുക</translation>
 <translation id="4712404868219726379">Windows Hello</translation>
 <translation id="4714279348049646935">ക്രെഡിറ്റ് മണിക്കൂറുകൾ, കോഴ്‌സ് ലെവലുകൾ, ഗ്രേഡ് പോയിന്റ് മൂല്യങ്ങൾ എന്നിവ കണക്കിലെടുത്ത് എന്റെ GPA എത്രയാണെന്ന് കണക്കാക്കാമോ?</translation>
@@ -2852,7 +2851,6 @@
 <translation id="5701381305118179107">മധ്യഭാഗം</translation>
 <translation id="57094364128775171">ശക്തമായ പാസ്‌വേഡ് നിർദ്ദേശിക്കുക…</translation>
 <translation id="570953204696852961">ചുവപ്പ് 3</translation>
-<translation id="5710907191777451677">പകരം Chrome-ലെ Gemini-യോട് ചോദിക്കുക</translation>
 <translation id="571403275720188526">(arm64)</translation>
 <translation id="5715150588940290235">സംരക്ഷിച്ച സുരക്ഷാ കോഡുകൾ ഇല്ലാതാക്കണോ?</translation>
 <translation id="5715918316982363436">ഈ ഉപകരണത്തിലെ <ph name="WINDOW_COUNT" /> വിൻഡോകളിൽ നിന്നുള്ള <ph name="TAB_COUNT" /> ടാബുകൾ</translation>
@@ -3741,7 +3739,6 @@
 <translation id="721197778055552897">ഈ പ്രശ്‌നത്തെക്കുറിച്ച് <ph name="BEGIN_LINK" />കൂടുതൽ‍ മനസിലാക്കുക<ph name="END_LINK" />.</translation>
 <translation id="7213191991901907140">നിങ്ങളുടെ അനുഭവം ഞങ്ങളോട് പറയൂ</translation>
 <translation id="7219179957768738017">കണക്ഷന്‍ <ph name="SSL_VERSION" /> ഉപയോഗിക്കുന്നു.</translation>
-<translation id="7219197639442810756">Gemini നിർദ്ദേശിച്ചത്</translation>
 <translation id="7220786058474068424">പ്രോസസ്സുചെയ്യുന്നു</translation>
 <translation id="7221855153210829124">അറിയിപ്പുകൾ കാണിക്കുക</translation>
 <translation id="7222232353993864120">ഇമെയില്‍ വിലാസം</translation>

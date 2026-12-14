@@ -2230,7 +2230,6 @@
 <translation id="4704745399240123930">اس مرچنٹ کے ذریعے قبول نہ کئے جانے والے ورچوئل کارڈز جیسے کارڈز کو غیر فعال کر دیا جاتا ہے۔</translation>
 <translation id="4705573018059932476">آپ نے <ph name="PROVIDER_ORIGIN" /> استعمال کرنے والی سائٹس پر <ph name="AUTHENTICATOR" /> سے تصدیق کرنے کا انتخاب کیا۔ ممکن ہے کہ اس فراہم کنندہ کے پاس آپ کی ادائیگی کے طریقے کے بارے میں معلومات اسٹور کردہ ہوں جن کو آپ <ph name="LINK_TEXT" /> سکتے ہیں۔</translation>
 <translation id="4708268264240856090">آپ کے کنکشن میں مداخلت ہوگئی</translation>
-<translation id="4710249055485272920">یہ معلومات نہیں مل سکی</translation>
 <translation id="4711628883879888561">ٹیب گروپ پر اکٹھے کام کریں</translation>
 <translation id="4712404868219726379">Windows Hello</translation>
 <translation id="4714279348049646935">‏کریڈٹ آورز، کورس لیولز اور گریڈ پوائنٹ ویلیوز کے تناسب سے میرے GPA کا حساب لگائیں</translation>
@@ -2854,7 +2853,6 @@
 <translation id="5701381305118179107">مرکز</translation>
 <translation id="57094364128775171">مضبوط پاس ورڈ تجویز کریں…</translation>
 <translation id="570953204696852961">سرخ 3</translation>
-<translation id="5710907191777451677">‏اس کے بجائے Chrome میں Gemini سے پوچھیں</translation>
 <translation id="571403275720188526">(arm64)</translation>
 <translation id="5715150588940290235">محفوظ کردہ سیکیورٹی کوڈز حذف کریں؟</translation>
 <translation id="5715918316982363436">اس آلہ پر <ph name="WINDOW_COUNT" /> سے <ph name="TAB_COUNT" /></translation>
@@ -3743,7 +3741,6 @@
 <translation id="721197778055552897">اس مسئلہ کے بارے میں <ph name="BEGIN_LINK" />مزید جانیں<ph name="END_LINK" />۔</translation>
 <translation id="7213191991901907140">ہمیں اپنے تجربے کے بارے میں بتائیں</translation>
 <translation id="7219179957768738017">کنکشن <ph name="SSL_VERSION" /> کا استعمال کرتا ہے۔</translation>
-<translation id="7219197639442810756">‏‫Gemini کی طرف سے تجویز کردہ</translation>
 <translation id="7220786058474068424">کارروائی ہورہی ہے</translation>
 <translation id="7221855153210829124">اطلاعات دکھائیں</translation>
 <translation id="7222232353993864120">ای میل پتہ</translation>

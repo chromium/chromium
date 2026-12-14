@@ -2947,6 +2947,7 @@ Vai vēlaties palaist rīku <ph name="CONTROL_PANEL_APPLET_NAME" />?</translatio
 <translation id="4172051516777682613">Vienmēr rādīt</translation>
 <translation id="4172944993779635350">Jūsu parole vietnei <ph name="URL" /> ir saglabāta tikai šajā ierīcē. Lai šo paroli varētu izmantot citās ierīcēs, saglabājiet to savā kontā.</translation>
 <translation id="4173129130568053653">Gemini var palīdzēt jums rezervēt tikšanās, izveidot pirkumu grozus vai veikt citus uzdevumus, ko tam piešķirat.</translation>
+<translation id="4174920474171386888">Vai vēlaties atkal izmantot Gemini pārlūkā Chrome? Gemini poga loga augšdaļā vienmēr ir viena klikšķa attālumā.</translation>
 <translation id="4175137578744761569">Gaiši violeta un balta</translation>
 <translation id="4176463684765177261">Atspējota</translation>
 <translation id="4176864026061939326">Šī ierīce tiek pārvaldīta. Ierīces administrators pieprasa, lai kontam <ph name="USER_EMAIL_ADDRESS" /> tiktu izveidots jauns profils.</translation>
@@ -3923,6 +3924,7 @@ Vai vēlaties palaist rīku <ph name="CONTROL_PANEL_APPLET_NAME" />?</translatio
 <translation id="5235050375939235066">Vai atinstalēt lietotni?</translation>
 <translation id="5235750401727657667">Aizstāt lapu, kas tiek parādīta jaunā cilnē</translation>
 <translation id="5235961530490811036">Rakstīšanas laikā iesaka pareizrakstības, gramatikas un pieturzīmju labojumus.</translation>
+<translation id="5237529163603674330">Nākamreiz, kad vēlēsieties uzdot jautājumu par lapu, noklikšķiniet šeit.</translation>
 <translation id="5238301240406177137">Saglabāt kontā</translation>
 <translation id="523862956770478816">Vietnes atļaujas</translation>
 <translation id="5240247138804326767">Kārtot dalīto skatu</translation>
@@ -3948,6 +3950,7 @@ Vai vēlaties palaist rīku <ph name="CONTROL_PANEL_APPLET_NAME" />?</translatio
 <translation id="526622169288322445"><ph name="ADDRESS_SUMMARY" />: citas darbības</translation>
 <translation id="5267544731219369573">Lai izmantotu prasmes, pierakstieties pārlūkā Chrome, izmantojot Google kontu, kurā ir iespējots Gemini pārlūkā Chrome.</translation>
 <translation id="5267572070504076962">Ieslēdziet funkciju Droša pārlūkošana, lai iegūtu aizsardzību pret bīstamām vietnēm.</translation>
+<translation id="5269594127152097328">Pēdējā laikā nekas nav aizvērts</translation>
 <translation id="5269659747698455324">Atbloķēt piekļuves atslēgas</translation>
 <translation id="5269977353971873915">Drukāšana neizdevās</translation>
 <translation id="5271124474068841290">Pašreizējā cilne tiek kopīgota ar Gemini, pat ja pārslēdzat cilnes. Jūsu dati netiek izmantoti ģeneratīvo MI modeļu uzlabošanai.</translation>
@@ -4333,6 +4336,7 @@ Vai vēlaties palaist rīku <ph name="CONTROL_PANEL_APPLET_NAME" />?</translatio
 <translation id="5723508132121499792">Nedarbojas neviena fona lietotne</translation>
 <translation id="5724723163580775373">Liels fokuss</translation>
 <translation id="5725112283692663422">Sūtiet atsauksmes par funkciju “Motīva izveide, izmantojot MI”</translation>
+<translation id="5726517098373055214">Nākamreiz, kad vēlēsieties uzdot jautājumu par kādu lapu, noklikšķiniet šeit vai nospiediet taustiņu kombināciju <ph name="HOTKEY" />.</translation>
 <translation id="5727728807527375859">Paplašinājumi, lietojumprogrammas un motīvi var kaitēt datoram. Vai tiešām vēlaties turpināt?</translation>
 <translation id="5728072125198221967">Saistītie Google pakalpojumi</translation>
 <translation id="5729712731028706266">&amp;Skatīt</translation>
@@ -4821,6 +4825,7 @@ Vai vēlaties palaist rīku <ph name="CONTROL_PANEL_APPLET_NAME" />?</translatio
 <translation id="6273677812470008672">Kvalitāte</translation>
 <translation id="6276246115230302286">Lai ātri piekļūtu savām iecienītākajām vietnēm, izmantojot grāmatzīmes no visām savām ierīcēm, pierakstieties ar kontu <ph name="EMAIL" />.</translation>
 <translation id="6277105963844135994">Radās tīkla noildze.</translation>
+<translation id="6278129681073705328">Nākamreiz, kad vēlēsieties uzdot jautājumu par kādu lapu, loga augšdaļā atlasiet pogu Gemini.</translation>
 <translation id="6278428485366576908">Motīvs</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">&amp;Google konta pārvaldība</translation>
@@ -5634,6 +5639,7 @@ Jums ir vēl # uzlauztas paroles. Google paroļu pārvaldnieks iesaka nekavējot
 <translation id="7137771508221868414">Tādējādi tiks dzēsti <ph name="TOTAL_USAGE" /> datu, kas tiek glabāti vietnēs un instalētajās lietotnēs.</translation>
 <translation id="7138678301420049075">Cits</translation>
 <translation id="7141844554192012199">Pārbaude</translation>
+<translation id="7142647359534494366">Vai vēlaties atkal izmantot Gemini pārlūkā Chrome? Tas vienmēr ir tikai viena klikšķa attālumā.</translation>
 <translation id="714301620504747562">Pārlūkošana un meklēšana ir ātrāka nekā ar standarta iepriekšēju ielādi.</translation>
 <translation id="7144856456372460176">&amp;Instalēt <ph name="APP" />…</translation>
 <translation id="7144878232160441200">Mēģināt vēlreiz</translation>
@@ -6355,7 +6361,6 @@ Tā var ietvert informāciju par ierīcē instalēto programmatūru, failiem, p�
 <translation id="7946243258100028201">Vietne <ph name="ORIGIN" /> varēs skatīt un izveidot savas failu kopijas mapē “<ph name="FOLDERNAME" />”, kamēr neaizvērsiet visas šīs vietnes cilnes.</translation>
 <translation id="7946586320617670168">Sākotnējam saturam ir jābūt drošam</translation>
 <translation id="794676567536738329">Apstiprināt atļaujas</translation>
-<translation id="7947179918742716848">Izveidots profils kontam <ph name="USER_EMAIL" />. Šajā izvēlnē varat atgriezties otrā profilā.</translation>
 <translation id="7947962633355574091">Kopēt videoklipa adresi</translation>
 <translation id="7947964080535614577">Parasti vietnēs tiek rādītas reklāmas, lai vietnes saturs vai pakalpojumi jums būtu pieejami bez maksas. Taču dažās vietnēs tiek rādītas traucējošas vai maldinošas reklāmas.</translation>
 <translation id="7949038991703929816">Neizdevās ielādēt vēsturi. Nodrošiniet failos derīgus atjaunināšanas rīka žurnālus.</translation>
@@ -6454,6 +6459,7 @@ Glabājiet atslēgas failu drošā vietā. Tas būs vajadzīgs, lai izveidotu ja
 <translation id="803771048473350947">Fails</translation>
 <translation id="8037801708772278989">Pārbaudīts: tikko</translation>
 <translation id="8038111231936746805">(noklusējums)</translation>
+<translation id="8040059848165158050">Aizvērtās cilnes un logi šeit tiek rādīti vienu stundu pēc aizvēršanas.</translation>
 <translation id="804060420274176929">Atgādināt man iOS ierīcē</translation>
 <translation id="8041089156583427627">Sūtīt atsauksmes</translation>
 <translation id="8041093619605951337">Laimīgs</translation>
@@ -7382,6 +7388,7 @@ Tā var ietvert informāciju par ierīcē instalēto programmatūru, failiem, p�
 <translation id="9042893549633094279">Konfidencialitāte un drošība</translation>
 <translation id="9043264199499366189">Abonēt ChromeOS Flex sistēmas notikumus</translation>
 <translation id="9046240419485318563">Pārlūkot atmiņu</translation>
+<translation id="9047064072195978514">Nākamreiz, kad vēlēsieties uzdot jautājumu par kādu lapu, loga augšdaļā atlasiet pogu Gemini vai nospiediet taustiņu kombināciju <ph name="HOTKEY" />.</translation>
 <translation id="9050666287014529139">Ieejas frāze</translation>
 <translation id="905137631551495997">Paplašinājumi</translation>
 <translation id="905145695813415387">Mape “<ph name="LOCAL_FOLDER" />” ir saglabāta tikai šajā ierīcē. Ja šo mapi pārvietosiet uz mapi “<ph name="LOCAL_FOLDER" />”, tā vairs nebūs pieejama citās jūsu ierīcēs.</translation>

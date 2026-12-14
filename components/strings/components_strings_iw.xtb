@@ -2224,7 +2224,6 @@
 <translation id="4704745399240123930">הכרטיסים שהמוכר הזה לא מקבל, כמו כרטיסים וירטואליים, מושבתים.</translation>
 <translation id="4705573018059932476">בחרת לאמת את זהותך באמצעות <ph name="AUTHENTICATOR" /> באתרים שמשתמשים ב-<ph name="PROVIDER_ORIGIN" />. יכול להיות שהספק הזה שמר מידע על אופן התשלום שלך, וניתן <ph name="LINK_TEXT" /> אותו.</translation>
 <translation id="4708268264240856090">החיבור נקטע</translation>
-<translation id="4710249055485272920">לא מצאנו את המידע הזה</translation>
 <translation id="4711628883879888561">גישה משותפת לקבוצת הכרטיסיות</translation>
 <translation id="4712404868219726379">Windows Hello</translation>
 <translation id="4714279348049646935">תחשב את ממוצע הציונים שלי לפי שקלול של שעות הלימוד, רמות הקורסים והציונים</translation>
@@ -2853,7 +2852,6 @@ Del</translation>
 <translation id="5701381305118179107">מרכז</translation>
 <translation id="57094364128775171">הצעת סיסמה חזקה…</translation>
 <translation id="570953204696852961">אדום 3</translation>
-<translation id="5710907191777451677">‏גם Gemini ב-Chrome יכול לעזור</translation>
 <translation id="571403275720188526">(arm64)</translation>
 <translation id="5715150588940290235">למחוק את קודי האבטחה שנשמרו?</translation>
 <translation id="5715918316982363436">‫<ph name="TAB_COUNT" /> מתוך <ph name="WINDOW_COUNT" /> במכשיר הזה</translation>
@@ -3742,7 +3740,6 @@ Del</translation>
 <translation id="721197778055552897"><ph name="BEGIN_LINK" />מידע נוסף<ph name="END_LINK" /> בנושא זה.</translation>
 <translation id="7213191991901907140">נשמח לשמוע על החוויה שלך</translation>
 <translation id="7219179957768738017">החיבור משתמש ב-<ph name="SSL_VERSION" />.</translation>
-<translation id="7219197639442810756">‏הצעה של Gemini</translation>
 <translation id="7220786058474068424">המערכת מעבדת את התשלום</translation>
 <translation id="7221855153210829124">להציג הודעות</translation>
 <translation id="7222232353993864120">כתובת אימייל</translation>

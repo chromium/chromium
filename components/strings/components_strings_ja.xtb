@@ -2229,7 +2229,6 @@
 <translation id="4704745399240123930">この販売者が対応していないカード（仮想カードなど）は無効になっています。</translation>
 <translation id="4705573018059932476"><ph name="PROVIDER_ORIGIN" /> を使用するサイトで<ph name="AUTHENTICATOR" />による認証を行うよう選択しています。このプロバイダにお支払い方法に関する情報が保存されている可能性があります。この情報は、<ph name="LINK_TEXT" />できます。</translation>
 <translation id="4708268264240856090">接続が中断されました</translation>
-<translation id="4710249055485272920">この情報は見つかりませんでした</translation>
 <translation id="4711628883879888561">タブグループで共同編集</translation>
 <translation id="4712404868219726379">Windows Hello</translation>
 <translation id="4714279348049646935">単位数、コースレベル、成績評価値を重み付けして GPA を計算して</translation>
@@ -2853,7 +2852,6 @@
 <translation id="5701381305118179107">中央揃え</translation>
 <translation id="57094364128775171">安全なパスワードを自動生成…</translation>
 <translation id="570953204696852961">赤 3</translation>
-<translation id="5710907191777451677">代わりに Gemini in Chrome に質問してみてください</translation>
 <translation id="571403275720188526">（arm64）</translation>
 <translation id="5715150588940290235">保存済みのセキュリティ コードを削除しますか？</translation>
 <translation id="5715918316982363436">このデバイスの <ph name="WINDOW_COUNT" /> 個のウィンドウの <ph name="TAB_COUNT" /> 個のタブ</translation>
@@ -3067,6 +3065,7 @@
 <translation id="6060009363608157444">無効な DnsOverHttps モードです。</translation>
 <translation id="6062405040252994646">ツール</translation>
 <translation id="6062937464449575061">価格トラッキングを停止</translation>
+<translation id="6067868180164676527"><ph name="DOCUMENT_TITLE" />、<ph name="DOCUMENT_DETAILS" />、<ph name="SHORT_URL" /></translation>
 <translation id="6069343053547121389">AI モードでこのタブについて質問する</translation>
 <translation id="6070432475334343308">1 つ以上のファイルが <ph name="CLOUD_PROVIDER" /> の <ph name="FOLDER_NAME" /> にアップロードされませんでした</translation>
 <translation id="6071503852498277813">コンテンツ ブックマーク パーサー サービス</translation>
@@ -3304,6 +3303,7 @@
 <translation id="6446608382365791566">他の情報を追加</translation>
 <translation id="6447842834002726250">Cookie</translation>
 <translation id="6448371595882710519">データ管理の詳細</translation>
+<translation id="6449111415641327648">自分で質問を入力</translation>
 <translation id="6450077999570164268">四折り判</translation>
 <translation id="6450212216969386944">長形 40 号封筒</translation>
 <translation id="6451458296329894277">フォーム再送信の確認</translation>
@@ -3742,7 +3742,6 @@
 <translation id="721197778055552897">この問題の詳細については、<ph name="BEGIN_LINK" />こちら<ph name="END_LINK" />をご覧ください。</translation>
 <translation id="7213191991901907140">ご意見をお寄せください</translation>
 <translation id="7219179957768738017">この接続には <ph name="SSL_VERSION" /> を使用しています。</translation>
-<translation id="7219197639442810756">Gemini による提案</translation>
 <translation id="7220786058474068424">処理しています</translation>
 <translation id="7221855153210829124">通知を表示</translation>
 <translation id="7222232353993864120">メール アドレス</translation>

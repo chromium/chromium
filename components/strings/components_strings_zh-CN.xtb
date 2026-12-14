@@ -2223,7 +2223,6 @@
 <translation id="4704745399240123930">此商家不接受的卡（例如虚拟卡）已停用。</translation>
 <translation id="4705573018059932476">您已选择在使用 <ph name="PROVIDER_ORIGIN" /> 的网站上通过<ph name="AUTHENTICATOR" />来验证身份。此身份验证提供方可能已存储您的付款方式信息，不过您可以<ph name="LINK_TEXT" />相应信息。</translation>
 <translation id="4708268264240856090">您的连接已中断</translation>
-<translation id="4710249055485272920">找不到此信息</translation>
 <translation id="4711628883879888561">协作处理标签页分组</translation>
 <translation id="4712404868219726379">Windows Hello</translation>
 <translation id="4714279348049646935">综合学分、课程等级和绩点分值来计算我的 GPA</translation>
@@ -2847,7 +2846,6 @@
 <translation id="5701381305118179107">居中</translation>
 <translation id="57094364128775171">建议安全系数高的密码…</translation>
 <translation id="570953204696852961">红色 3</translation>
-<translation id="5710907191777451677">去问问 Chrome 中的 Gemini</translation>
 <translation id="571403275720188526">(arm64)</translation>
 <translation id="5715150588940290235">要删除已保存的安全码吗？</translation>
 <translation id="5715918316982363436">此设备上来自 <ph name="WINDOW_COUNT" />的 <ph name="TAB_COUNT" /></translation>
@@ -3735,7 +3733,6 @@
 <translation id="721197778055552897"><ph name="BEGIN_LINK" />详细了解<ph name="END_LINK" />此问题。</translation>
 <translation id="7213191991901907140">与我们分享您的体验</translation>
 <translation id="7219179957768738017">该连接使用 <ph name="SSL_VERSION" />。</translation>
-<translation id="7219197639442810756">来自 Gemini 的建议</translation>
 <translation id="7220786058474068424">正在处理</translation>
 <translation id="7221855153210829124">显示通知</translation>
 <translation id="7222232353993864120">邮箱</translation>

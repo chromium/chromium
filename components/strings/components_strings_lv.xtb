@@ -2227,7 +2227,6 @@ Varat arī sazināties ar vietnes īpašnieku un ieteikt jaunināt vietni uz pro
 <translation id="4704745399240123930">Kartes, ko šis tirgotājs nepieņem, piemēram, virtuālās kartes, ir atspējotas.</translation>
 <translation id="4705573018059932476">Jūs izvēlējāties veikt verifikāciju ar <ph name="AUTHENTICATOR" /> vietnēs, kas izmanto <ph name="PROVIDER_ORIGIN" /> pakalpojumus. Šis pakalpojumu sniedzējs, iespējams, ir saglabājis informāciju par jūsu maksājuma veidu, un jūs varat <ph name="LINK_TEXT" />.</translation>
 <translation id="4708268264240856090">Savienojums tika pārtraukts</translation>
-<translation id="4710249055485272920">Nevarēja atrast šo informāciju</translation>
 <translation id="4711628883879888561">Sadarbība ciļņu grupā</translation>
 <translation id="4712404868219726379">Windows Hello</translation>
 <translation id="4714279348049646935">Aprēķini manu vidējo sekmju rādītāju, ņemot vērā kredītstundu skaitu, kursa līmeni un vērtējuma punktu vērtības.</translation>
@@ -2851,7 +2850,6 @@ Varat arī sazināties ar vietnes īpašnieku un ieteikt jaunināt vietni uz pro
 <translation id="5701381305118179107">Centrēt</translation>
 <translation id="57094364128775171">Ieteikt drošu paroli…</translation>
 <translation id="570953204696852961">Sarkana 3</translation>
-<translation id="5710907191777451677">Tā vietā jautājiet Gemini pārlūkā Chrome</translation>
 <translation id="571403275720188526">(arm64)</translation>
 <translation id="5715150588940290235">Vai dzēst saglabātos drošības kodus?</translation>
 <translation id="5715918316982363436"><ph name="TAB_COUNT" /> <ph name="WINDOW_COUNT" /> šajā ierīcē</translation>
@@ -3740,7 +3738,6 @@ Varat arī sazināties ar vietnes īpašnieku un ieteikt jaunināt vietni uz pro
 <translation id="721197778055552897"><ph name="BEGIN_LINK" />Uzziniet vairāk<ph name="END_LINK" /> par šo problēmu.</translation>
 <translation id="7213191991901907140">Pastāstiet mums par savu pieredzi!</translation>
 <translation id="7219179957768738017">Savienojums izmanto <ph name="SSL_VERSION" />.</translation>
-<translation id="7219197639442810756">Gemini ieteikums</translation>
 <translation id="7220786058474068424">Notiek apstrāde</translation>
 <translation id="7221855153210829124">Rādīt paziņojumus</translation>
 <translation id="7222232353993864120">E-pasta adrese</translation>

@@ -879,6 +879,7 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="1947136734041527201">Îți dă posibilitatea să te conectezi pe site-uri folosind contul creat într-un serviciu de identitate</translation>
 <translation id="1949054568937504107">Populare în regiunea ta</translation>
 <translation id="1949332606889020901">Codurile blocărilor</translation>
+<translation id="1949393936404125385"><ph name="MEMORY" /> (<ph name="MEMORY_LIVE" /> live)</translation>
 <translation id="1949980990364952348">Numele aplicației</translation>
 <translation id="1951823516285577843">Găsește o alternativă</translation>
 <translation id="1953626242273481999">Permiți remedierea erorilor de la distanță?</translation>
@@ -2096,6 +2097,7 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="3275464924531706548">Restrânge <ph name="HEADER" /></translation>
 <translation id="3275778913554317645">Deschide ca fereastră</translation>
 <translation id="3277325180914877290">Mărește textul</translation>
+<translation id="3278775704893809168">Menține titlurile paginilor vizibile și gestionează cu ușurință grupurile de file trecând la filele verticale</translation>
 <translation id="3280237271814976245">Salvează c&amp;a...</translation>
 <translation id="3280243678470289153">Rămâi în Chrome</translation>
 <translation id="3282210178675490297">Se distribuie o filă către <ph name="APP_NAME" /></translation>
@@ -2839,6 +2841,7 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="4029556917477724407">Înapoi de la pagina <ph name="PAGE_TITLE" /></translation>
 <translation id="4031179711345676612">Microfonul este permis</translation>
 <translation id="4031527940632463547">Senzorii sunt blocați</translation>
+<translation id="4032175885665689035">File aglomerate?</translation>
 <translation id="4033471457476425443">Adaugă un dosar nou</translation>
 <translation id="4033963223187371752">Site-urile securizate pot încorpora conținut precum imagini sau cadre web nesigure</translation>
 <translation id="4034824040120875894">Imprimantă</translation>
@@ -6353,7 +6356,6 @@ Aici pot fi incluse informații despre software-ul instalat, fișiere, browser, 
 <translation id="7946243258100028201"><ph name="ORIGIN" /> va putea să vadă și să creeze propriile copii ale fișierelor din <ph name="FOLDERNAME" /> până când închizi toate filele pentru acest site</translation>
 <translation id="7946586320617670168">Originea trebuie să fie securizată</translation>
 <translation id="794676567536738329">Confirmați permisiunile</translation>
-<translation id="7947179918742716848">Profilul a fost creat pentru <ph name="USER_EMAIL" />. Poți reveni la celălalt profil din acest meniu.</translation>
 <translation id="7947962633355574091">C&amp;opiază adresa videoclipului</translation>
 <translation id="7947964080535614577">În general, site-urile afișează anunțuri pentru a putea oferi conținut sau servicii fără costuri. Însă, unele site-uri afișează anunțuri deranjante sau înșelătoare.</translation>
 <translation id="7949038991703929816">Istoricul nu s-a încărcat. Asigură-te că fișierele conțin jurnale valide ale instrumentului de actualizări.</translation>
@@ -6427,6 +6429,7 @@ Păstrează fișierul cu cheia într-un loc sigur. Acesta va fi necesar la crear
 <translation id="8018298733481692628">Ștergi profilul?</translation>
 <translation id="8018313076035239964">Stabilește ce informații pot să folosească site-urile și ce conținut pot afișa</translation>
 <translation id="801927266093816478">Gestionează modul în care site-urile folosesc cookie-urile și datele tale</translation>
+<translation id="8019287756929464919">Unele dintre aceste funcții trimit date la Google. Examinează setările relevante pentru detalii</translation>
 <translation id="802154636333426148">Descărcarea nu a reușit</translation>
 <translation id="8023133589013344428">Gestionează limbile în setările sistemului de operare Chrome Flex</translation>
 <translation id="8023801379949507775">Actualizează extensiile acum</translation>
@@ -6566,6 +6569,7 @@ Păstrează fișierul cu cheia într-un loc sigur. Acesta va fi necesar la crear
 <translation id="8163152278172770963">Nu permite site-urilor să intre automat în modul picture-in-picture</translation>
 <translation id="8163708146810922598">cel mai vechi</translation>
 <translation id="8164842729077473463">Continuă să blochezi accesul acestui site la identificatori pentru a reda conținut protejat</translation>
+<translation id="8165789580595874008">Încearcă acum</translation>
 <translation id="8168423969194642240">Acum poți să navighezi cu Gemini, care este creat pentru lucru. Poate să găsească informații sau să ofere răspunsuri bazate pe fișierele și serviciile organizației.</translation>
 <translation id="8168435359814927499">Conținut</translation>
 <translation id="8169165065843881617">{NUM_TABS,plural, =1{Adaugă fila în lista de lectură}few{Adaugă filele în lista de lectură}other{Adaugă filele în lista de lectură}}</translation>
@@ -6657,6 +6661,7 @@ Păstrează fișierul cu cheia într-un loc sigur. Acesta va fi necesar la crear
 <translation id="8260177673299865994">Îmbunătățește protecția descărcării</translation>
 <translation id="8261378640211443080">Această extensie nu este inclusă în <ph name="IDS_EXTENSION_WEB_STORE_TITLE" /> și este posibil să fi fost adăugată fără știrea dvs.</translation>
 <translation id="8261506727792406068">Șterge</translation>
+<translation id="8262511836401011407">Vezi mai multe titluri de pagini</translation>
 <translation id="8263149565724023141">Aplicații conexe</translation>
 <translation id="8263228331881858381">Cheia de acces a fost salvată</translation>
 <translation id="8264024885325823677">Această setare este gestionată de administrator.</translation>
@@ -6779,6 +6784,7 @@ Păstrează fișierul cu cheia într-un loc sigur. Acesta va fi necesar la crear
 <translation id="8398877366907290961">Continuă oricum</translation>
 <translation id="8399282673057829204">Vezi parola</translation>
 <translation id="8399889560226245071">{SELECTED_ITEMS,plural, =0{Marcaje}=1{Marcaje ({SELECTED_ITEMS})}few{Marcaje ({SELECTED_ITEMS})}other{Marcaje ({SELECTED_ITEMS})}}</translation>
+<translation id="8401381774125364040">Încearcă să muți filele în lateral</translation>
 <translation id="8403807918453631441"><ph name="BRAND" /> îți poate verifica parolele când le salvezi</translation>
 <translation id="8405118833120731611">{0,plural, =1{Închide acest profil}few{Închide acest profil (# ferestre)}other{Închide acest profil (# de ferestre)}}</translation>
 <translation id="8407199357649073301">Nivelul înregistrării:</translation>

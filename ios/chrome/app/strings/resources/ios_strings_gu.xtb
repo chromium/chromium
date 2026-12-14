@@ -248,6 +248,7 @@
 <translation id="1689333818294560261">ઉપનામ</translation>
 <translation id="169048873465870056">શું ટૅબ કાઢી નાખીને ગ્રૂપ ડિલીટ કરીએ?</translation>
 <translation id="1692115862433274081">બીજા એકાઉન્ટનો ઉપયોગ કરો</translation>
+<translation id="1692775886887472370">ઑટો બ્રાઉઝ પ્લાનનો રિવ્યૂ કરો</translation>
 <translation id="1698090540708020240">પાસવર્ડ આયાત કરો…</translation>
 <translation id="1700629756560807968"><ph name="NUMBER_OF_SELECTED_BOOKMARKS" /> પસંદ કર્યાં</translation>
 <translation id="1702583479431863204">સાઇટ અનપિન કરી</translation>
@@ -397,6 +398,7 @@
 <translation id="2155663190508912427">1 મહિનામાં ડિલીટ કરો</translation>
 <translation id="2161446265348023004">ખુલ્લી વિન્ડો પર સ્વિચ કરો</translation>
 <translation id="2164946989711475905">સાઇન ઇન કરો…</translation>
+<translation id="2169879829959363619">કાર્ય પૂર્ણ કરવા માટે Gemini કઈ સાઇટનો ઉપયોગ કરવો તે પસંદ કરે છે અને તમારી વ્યક્તિગત માહિતી શેર કરી શકે છે. કાર્ય દરમિયાન Geminiની ઍક્શન માટે તમે જવાબદાર છો.</translation>
 <translation id="2175927920773552910">QR કોડ</translation>
 <translation id="2180338296831857171">સરનામું ડિલીટ કરો</translation>
 <translation id="218350106843433823">પાસવર્ડ અને પાસકી ઑટોમૅટિક રીતે ભરો</translation>
@@ -735,6 +737,7 @@
 <translation id="3254806613790954367">તમારા સમગ્ર ડિવાઇસ પર તમારું છેલ્લે ખોલવામાં આવેલું ટૅબ</translation>
 <translation id="325717987950204592">"પ્રાઇવસી અને સુરક્ષા" પર ટૅપ કરો</translation>
 <translation id="3259451381796379533">આ એકાઉન્ટ Gemini સાથે કામ કરશે નહીં. કોઈ અલગ Google એકાઉન્ટ વડે સાઇન ઇન કરો.</translation>
+<translation id="3265340268770723962">પ્લાન મંજૂર કરો</translation>
 <translation id="3265736395246760288">તમારા સિંક કરેલા કોઈપણ ડિવાઇસમાંથી વધુ ઝડપથી સાઇન ઇન કરો.</translation>
 <translation id="3268166994745151153">આનો અર્થ એ છે કે તમે તમારી વર્તમાન પ્રગતિ ગુમાવશો</translation>
 <translation id="3272527697863656322">રદ કરો</translation>
@@ -1496,6 +1499,7 @@
 <translation id="5669528293118408608">www</translation>
 <translation id="5676124785522323481">કનેક્ટ થયેલી ઍપ મેનેજ કરો</translation>
 <translation id="567881659373499783">વર્ઝન <ph name="PRODUCT_VERSION" /></translation>
+<translation id="5681317534997853121">Geminiનો કાળજીપૂર્વક અને <ph name="BEGIN_LINK" />સલામત રીતે<ph name="END_LINK" /> ઉપયોગ કરો. કોઈ ટાસ્ક દરમિયાન Geminiની ઍક્શન માટે તમે જવાબદાર છો, જેમાં ભૂલો અને ખરીદીઓ જેવા <ph name="BEGIN_LINK" />અણધાર્યા પરિણામો<ph name="END_LINK" /> શામેલ છે.</translation>
 <translation id="5683499062697987550">તમારા Google એકાઉન્ટમાં પાસવર્ડનો ઉપયોગ કરવા અને તેને સાચવવા માટે, આ તમે જ છો તેની ચકાસણી કરો.</translation>
 <translation id="5684761169742812828">આ પાસવર્ડ ઇન્ટરનેટ પર ડેટા ઉલ્લંઘનમાં જાહેર થઈ ગયો હતો. જો તમારી પાસે તેને અત્યારે જ બદલવાનો સમય નથી, તો Google તમારી જાતને ફરીથી યાદ અપાવવા માટે આ ચેતવણીને રાખી મૂકવાનો સુઝાવ આપે છે.</translation>
 <translation id="5691020463738411542">સમગ્ર ડિવાઇસ પર Safe Browsingની પસંદગીઓ સિંક કરો</translation>
@@ -2567,6 +2571,7 @@
 <translation id="8900845556227858314">બ્રાઉઝર ઍપ</translation>
 <translation id="8903042868629070803">જો તમારી ઉંમર 18 વર્ષ કે તેથી વધુ હોય, તો Google તમારા ઇતિહાસનો ઉપયોગ <ph name="BEGIN_LINK" />જનરેટિવ AI મૉડલને ટ્રેન કરવા<ph name="END_LINK" /> માટે પણ કરે છે. તમે ભવિષ્યની ચૅટ માટે કોઈપણ સમયે <ph name="BEGIN_LINK" />આને બંધ કરી<ph name="END_LINK" /> શકો છો.</translation>
 <translation id="890565330728586731">પાછળ</translation>
+<translation id="8907218563710492903">હંમેશાં</translation>
 <translation id="8907722425137681851">પેજમાં શોધો…</translation>
 <translation id="8909135823018751308">શેર કરો…</translation>
 <translation id="8909459547399237818">Password Manager પસંદ કરો, પછી વિજેટ ઉમેરો પર ટૅપ કરો</translation>

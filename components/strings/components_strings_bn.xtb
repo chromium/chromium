@@ -2230,7 +2230,6 @@
 <translation id="4704745399240123930">এই ব্যবসায়ী যে কার্ড গ্রহণ করেন না তা বন্ধ করা আছে, যেমন ভার্চুয়াল কার্ড।</translation>
 <translation id="4705573018059932476">আপনি <ph name="PROVIDER_ORIGIN" /> ব্যবহার করে এমন ওয়েবসাইটে <ph name="AUTHENTICATOR" />-এর মাধ্যমে যাচাই করার বিকল্প বেছে নিয়েছেন। এই পরিষেবা প্রদানকারী আপনার পেমেন্ট পদ্ধতি সংক্রান্ত তথ্য সেভ করে রাখতে পারে, যা আপনি <ph name="LINK_TEXT" />।</translation>
 <translation id="4708268264240856090">আপনার সংযোগ বাধাপ্রাপ্ত হয়েছে</translation>
-<translation id="4710249055485272920">এই তথ্য খুঁজে পাওয়া যায়নি</translation>
 <translation id="4711628883879888561">ট্যাব গ্রুপে কোলাবরেট করুন</translation>
 <translation id="4712404868219726379">Windows Hello</translation>
 <translation id="4714279348049646935">ক্রেডিট আওয়ার, কোর্সের লেভেল এবং গ্রেড পয়েন্টের মান অনুযায়ী ওয়েটেড গড় হিসাব করে আমার GPA গণনা করো</translation>
@@ -2854,7 +2853,6 @@
 <translation id="5701381305118179107">কেন্দ্র</translation>
 <translation id="57094364128775171">শক্তিশালী পাসওয়ার্ড সাজেস্ট করুন…</translation>
 <translation id="570953204696852961">লাল ৩</translation>
-<translation id="5710907191777451677">Chrome-এ Gemini-কে জিজ্ঞাসা করুন</translation>
 <translation id="571403275720188526">(arm64)</translation>
 <translation id="5715150588940290235">সেভ করা নিরাপত্তা কোড মুছবেন?</translation>
 <translation id="5715918316982363436">এই ডিভাইসে <ph name="WINDOW_COUNT" /> থেকে <ph name="TAB_COUNT" /></translation>
@@ -3742,7 +3740,6 @@
 <translation id="721197778055552897">এই সমস্যাটি সম্পর্কে <ph name="BEGIN_LINK" />আরও জানুন<ph name="END_LINK" />৷</translation>
 <translation id="7213191991901907140">আপনার অভিজ্ঞতা সম্পর্কে আমাদের বলুন</translation>
 <translation id="7219179957768738017">এই সংযোগটি <ph name="SSL_VERSION" />টি ব্যবহার করে</translation>
-<translation id="7219197639442810756">Gemini-র সাজেশন</translation>
 <translation id="7220786058474068424">প্রক্রিয়ায় রয়েছে</translation>
 <translation id="7221855153210829124">বিজ্ঞপ্তিগুলি দেখান</translation>
 <translation id="7222232353993864120">ইমেল আইডি</translation>

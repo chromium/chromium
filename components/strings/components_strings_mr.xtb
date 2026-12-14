@@ -2228,7 +2228,6 @@
 <translation id="4704745399240123930">या व्यापाऱ्याने न स्वीकारलेली व्हर्च्युअल कार्डसारखी कार्ड बंद केली जातात.</translation>
 <translation id="4705573018059932476">तुम्ही <ph name="PROVIDER_ORIGIN" /> वापरणाऱ्या साइटवर <ph name="AUTHENTICATOR" /> वापरून पडताळणी करण्याचे निवडले आहे. तुम्ही पेमेंट कसे करता याबद्दल या पुरवठादाराने माहिती स्टोअर केलेली असू शकते, जी तुम्ही <ph name="LINK_TEXT" /> करू शकता.</translation>
 <translation id="4708268264240856090">आपल्या कनेक्शनमध्ये व्यत्यय आला</translation>
-<translation id="4710249055485272920">ही माहिती शोधता आली नाही</translation>
 <translation id="4711628883879888561">टॅब गटावर सहयोग करा</translation>
 <translation id="4712404868219726379">Windows Hello</translation>
 <translation id="4714279348049646935">क्रेडिट तास, अभ्यासक्रमाच्या पातळ्या आणि ग्रेड-पॉइंट मूल्यांच्या आधारे माझ्या GPA ची गणना करा</translation>
@@ -2852,7 +2851,6 @@
 <translation id="5701381305118179107">मध्यभागी</translation>
 <translation id="57094364128775171">क्लिष्ट पासवर्ड सुचवा…</translation>
 <translation id="570953204696852961">लाल ३</translation>
-<translation id="5710907191777451677">त्याऐवजी Chrome मधील Gemini ला विचारा</translation>
 <translation id="571403275720188526">(arm64)</translation>
 <translation id="5715150588940290235">सेव्ह केलेले सुरक्षा कोड हटवायचे आहेत का?</translation>
 <translation id="5715918316982363436">या डिव्हाइसवर <ph name="WINDOW_COUNT" /> मध्ये <ph name="TAB_COUNT" /></translation>
@@ -3742,7 +3740,6 @@
 <translation id="721197778055552897">या समस्येबद्दल <ph name="BEGIN_LINK" />अधिक जाणून घ्या<ph name="END_LINK" />.</translation>
 <translation id="7213191991901907140">तुमच्या अनुभवाबद्दल आम्हाला सांगा</translation>
 <translation id="7219179957768738017">कनेक्शन <ph name="SSL_VERSION" /> वापरते.</translation>
-<translation id="7219197639442810756">Gemini द्वारे सुचवलेले</translation>
 <translation id="7220786058474068424">प्रक्रिया करत आहे</translation>
 <translation id="7221855153210829124">सूचना दर्शवा</translation>
 <translation id="7222232353993864120">ईमेल ॲड्रेस</translation>

@@ -2230,7 +2230,6 @@
 <translation id="4704745399240123930">Энэ худалдаачны зөвшөөрдөггүй виртуал карт зэрэг картуудыг идэвхгүй болгосон.</translation>
 <translation id="4705573018059932476">Та <ph name="PROVIDER_ORIGIN" />-г ашигладаг сайтууд дээр <ph name="AUTHENTICATOR" />-р баталгаажуулахаар сонгосон. Энэ үйлчилгээ үзүүлэгч таны хэрхэн төлбөр төлдөг талаарх мэдээллийг хадгалсан байж магадгүй бөгөөд та <ph name="LINK_TEXT" /> боломжтой.</translation>
 <translation id="4708268264240856090">Таны холболт тасарлаа</translation>
-<translation id="4710249055485272920">Энэ мэдээллийг олж чадсангүй</translation>
 <translation id="4711628883879888561">Табын бүлэг дээр хамтран ажиллах</translation>
 <translation id="4712404868219726379">Windows Hello</translation>
 <translation id="4714279348049646935">Кредит цаг, хичээлийн түвшин, дүнгийн онооны утгаар жинлэсэн голч дүнг маань тооцоолж өгнө үү</translation>
@@ -2854,7 +2853,6 @@
 <translation id="5701381305118179107">Төв</translation>
 <translation id="57094364128775171">Хүчтэй нууц үг санал болгох...</translation>
 <translation id="570953204696852961">Улаан 3</translation>
-<translation id="5710907191777451677">Оронд нь Chrome дахь Gemini-с асуугаарай</translation>
 <translation id="571403275720188526">(arm64)</translation>
 <translation id="5715150588940290235">Хадгалсан аюулгүй байдлын кодуудыг устгах уу?</translation>
 <translation id="5715918316982363436">Энэ төхөөрөмж дээрх <ph name="WINDOW_COUNT" />-ны <ph name="TAB_COUNT" /></translation>
@@ -3741,7 +3739,6 @@
 <translation id="721197778055552897">Үүссэн асуудлын талаарх <ph name="BEGIN_LINK" />дэлгэрэнгүй<ph name="END_LINK" /> мэдээллийг эндээс авна уу.</translation>
 <translation id="7213191991901907140">Бидэнд хэрэглээнийхээ талаар хэлнэ үү</translation>
 <translation id="7219179957768738017">Холболт нь <ph name="SSL_VERSION" />-ыг ашигладаг.</translation>
-<translation id="7219197639442810756">Gemini-с санал болгосон</translation>
 <translation id="7220786058474068424">Боловсруулж байна</translation>
 <translation id="7221855153210829124">Мэдэгдэл харуулах</translation>
 <translation id="7222232353993864120">И-мэйл хаяг</translation>

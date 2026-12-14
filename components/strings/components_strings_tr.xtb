@@ -2227,7 +2227,6 @@ Sonra ödeme seçeneklerini gizlemek için <ph name="BEGIN_LINK" />ödeme ayarla
 <translation id="4704745399240123930">Bu satıcı tarafından kabul edilmeyen kartlar (ör. sanal kartlar) devre dışı bırakıldı.</translation>
 <translation id="4705573018059932476"><ph name="PROVIDER_ORIGIN" /> kullanan sitelerde <ph name="AUTHENTICATOR" /> ile doğrulama yapmayı seçtiniz. Bu sağlayıcı, ödeme yönteminizle ilgili bilgileri saklamış olabilir. Bu bilgilerin <ph name="LINK_TEXT" />.</translation>
 <translation id="4708268264240856090">Bağlantınız kesildi</translation>
-<translation id="4710249055485272920">Bu bilgi bulunamadı</translation>
 <translation id="4711628883879888561">Sekme grubu üzerinde ortak çalışma</translation>
 <translation id="4712404868219726379">Windows Hello</translation>
 <translation id="4714279348049646935">Kredi saatlerini, ders düzeylerini ve not katsayılarını ağırlıklandırarak genel not ortalamamı hesapla</translation>
@@ -2851,7 +2850,6 @@ Sonra ödeme seçeneklerini gizlemek için <ph name="BEGIN_LINK" />ödeme ayarla
 <translation id="5701381305118179107">Ortala</translation>
 <translation id="57094364128775171">Güçlü şifre öner…</translation>
 <translation id="570953204696852961">Kırmızı 3</translation>
-<translation id="5710907191777451677">Bunun yerine Chrome'da Gemini'a sorun</translation>
 <translation id="571403275720188526">(arm64)</translation>
 <translation id="5715150588940290235">Kayıtlı güvenlik kodları silinsin mi?</translation>
 <translation id="5715918316982363436">Bu cihazda <ph name="WINDOW_COUNT" /> içinde <ph name="TAB_COUNT" /></translation>
@@ -3740,7 +3738,6 @@ Sonra ödeme seçeneklerini gizlemek için <ph name="BEGIN_LINK" />ödeme ayarla
 <translation id="721197778055552897">Bu sorun hakkında <ph name="BEGIN_LINK" />daha fazla<ph name="END_LINK" /> bilgi edinin.</translation>
 <translation id="7213191991901907140">Bize deneyiminizden bahsedin</translation>
 <translation id="7219179957768738017">Bağlantı <ph name="SSL_VERSION" /> kullanıyor.</translation>
-<translation id="7219197639442810756">Gemini tarafından önerildi</translation>
 <translation id="7220786058474068424">İşleme koyuluyor</translation>
 <translation id="7221855153210829124">Bildirimleri göstermek</translation>
 <translation id="7222232353993864120">E-posta Adresi</translation>

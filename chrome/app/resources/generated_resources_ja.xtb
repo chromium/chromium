@@ -2605,6 +2605,7 @@
 <translation id="3786224729726357296"><ph name="SITE" /> のサイトデータと権限を削除</translation>
 <translation id="3786890785076278600">静的な行</translation>
 <translation id="3787434344076711519">翻訳中</translation>
+<translation id="378881628763859478">次の会議は明日の <ph name="START_TIME" /> からです</translation>
 <translation id="3789432704615470433">SharePoint ファイルと OneDrive ファイル</translation>
 <translation id="3789493399245366422">全画面表示, フルスクリーン, 最大化, 没入型, ツールバーを非表示, プレゼンテーション, F11</translation>
 <translation id="3789841737615482174">インストール</translation>
@@ -2886,6 +2887,7 @@
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">設定が保存され、同期が始まりました。</translation>
+<translation id="4090539374356483788">今日は会議がありません</translation>
 <translation id="4091346685368677743">システムの音声を含めて共有します。ハウリングが発生しないように、このデバイスはミュートされます。</translation>
 <translation id="4092709865241032354">Google パスワード マネージャーでログイン情報を保存するには、このサイトのユーザー名を追加してください</translation>
 <translation id="4093955363990068916">ローカル ファイル:</translation>
@@ -4016,6 +4018,7 @@
 <translation id="5357010010552553606">全画面表示への自動切り替えを許可しないサイト</translation>
 <translation id="5359910752122114278">検索結果 1 件</translation>
 <translation id="5359944933953785675"><ph name="NUM" /> 個のタブ</translation>
+<translation id="5361178654165527562">今後 7 日間の会議がここに表示されます</translation>
 <translation id="5362741141255528695">秘密鍵ファイルを選択します。</translation>
 <translation id="536278396489099088">ChromeOS のシステム状態とレポート</translation>
 <translation id="5362916924854054326">SharePoint ファイルと OneDrive ファイルを表示しない</translation>
@@ -5620,6 +5623,7 @@
 <translation id="71200494435060621"><ph name="OWNER_FULL_NAME" /> として参加</translation>
 <translation id="7121728544325372695">スマート ダッシュ</translation>
 <translation id="7123030151043029868">複数のファイルの自動ダウンロードを許可するサイト</translation>
+<translation id="7123552243137865079">今日と明日の会議がここに表示されます</translation>
 <translation id="7124712201233930202">組織のポリシーに違反しています</translation>
 <translation id="7125576351373654452">ログインすると、すべてのデバイスで同じ拡張機能などを使用できます</translation>
 <translation id="7127980134843952133">ダウンロード履歴</translation>
@@ -6357,7 +6361,6 @@
 <translation id="7946243258100028201">このサイトのタブをすべて閉じるまでの間、<ph name="ORIGIN" /> は「<ph name="FOLDERNAME" />」内のファイルを表示し、独自のコピーを作成できます</translation>
 <translation id="7946586320617670168">保護されている発行元でなければなりません</translation>
 <translation id="794676567536738329">許可の確認</translation>
-<translation id="7947179918742716848"><ph name="USER_EMAIL" /> のプロフィールを作成しました。このメニューから元のプロフィールに戻ることができます。</translation>
 <translation id="7947962633355574091">動画アドレスをコピー(&amp;C)</translation>
 <translation id="7947964080535614577">多くのサイトは、コンテンツやサービスを料金なしで提供する目的で広告を表示します。ただし、一部のサイトについては、煩わしい広告や誤解を招く広告が表示されることがわかっています。</translation>
 <translation id="7949038991703929816">履歴を読み込めませんでした。ファイルに有効なアップデータ ログが含まれていることを確認してください。</translation>
@@ -6568,6 +6571,7 @@
 <translation id="8160775796528709999">音声と動画の字幕を生成するには、設定で自動字幕起こしを有効にします</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> - <ph name="RECEIVED_AMOUNT" />（<ph name="TIME_REMAINING" />）</translation>
 <translation id="8161095570253161196">ブラウジングを再開</translation>
+<translation id="8162119658466024976">次の会議は<ph name="DAY" />の <ph name="START_TIME" /> からです</translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{タブを新しいウィンドウに移動}other{タブを新しいウィンドウに移動}}</translation>
 <translation id="8163152278172770963">サイトにピクチャー イン ピクチャーの自動開始を許可しない</translation>
 <translation id="8163708146810922598">古い順</translation>
