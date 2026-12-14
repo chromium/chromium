@@ -211,29 +211,25 @@ TranslateLanguageList::TranslateLanguageList(
 
 TranslateLanguageList::~TranslateLanguageList() = default;
 
-void TranslateLanguageList::GetSupportedLanguages(
-    bool translate_allowed,
-    std::vector<std::string>* languages) {
-  DCHECK(languages && languages->empty());
-  for (const LanguageTag& tag : supported_languages_) {
-    languages->emplace_back(tag.tag_string());
-  }
+std::vector<LanguageTag> TranslateLanguageList::GetSupportedLanguages(
+    bool translate_allowed) {
+  std::vector<LanguageTag> languages(supported_languages_.begin(),
+                                     supported_languages_.end());
 
   // Update language lists if they are not updated after Chrome was launched
   // for later requests.
   if (translate_allowed && language_list_fetcher_.get()) {
     RequestLanguageList();
   }
+  return languages;
 }
 
 // static
-void TranslateLanguageList::GetSupportedPartialTranslateLanguages(
-    std::vector<std::string>* languages) {
-  DCHECK(languages && languages->empty());
-
-  for (const LanguageTag& tag : kDefaultSupportedPartialTranslateLanguages) {
-    languages->emplace_back(tag.tag_string());
-  }
+std::vector<LanguageTag>
+TranslateLanguageList::GetSupportedPartialTranslateLanguages() {
+  return std::vector<LanguageTag>(
+      kDefaultSupportedPartialTranslateLanguages.begin(),
+      kDefaultSupportedPartialTranslateLanguages.end());
 }
 
 std::string TranslateLanguageList::GetLanguageCode(std::string_view language) {

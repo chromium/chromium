@@ -7,15 +7,13 @@
 
 #include <stddef.h>
 
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "base/i18n/language_tag.h"
 #include "third_party/icu/source/i18n/unicode/coll.h"
-
-namespace base::i18n {
-class LanguageTag;
-}
 
 namespace translate {
 
@@ -30,12 +28,15 @@ namespace translate {
 // avoid bugs like crbug.com/555124
 class TranslateUILanguagesManager {
  public:
-  static const size_t kNoIndex = static_cast<size_t>(-1);
+  static constexpr size_t kNoIndex = static_cast<size_t>(-1);
 
+  // If `source_language` or `target_language` is std::nullopt, it falls back
+  // to the default language ("en"), whereas "und" selects the unknown language
+  // option at index 0.
   TranslateUILanguagesManager(
-      const std::vector<std::string>& language_codes,
-      const std::string& source_language,
-      const std::string& target_language);
+      const std::vector<base::i18n::LanguageTag>& language_tags,
+      const std::optional<base::i18n::LanguageTag>& source_language,
+      const std::optional<base::i18n::LanguageTag>& target_language);
 
   TranslateUILanguagesManager(const TranslateUILanguagesManager&) = delete;
   TranslateUILanguagesManager& operator=(const TranslateUILanguagesManager&) =
@@ -63,8 +64,11 @@ class TranslateUILanguagesManager {
   // Returns the target language code.
   std::string GetTargetLanguageCode() const;
 
-  // Returns the ISO code for the language at |index|.
-  std::string GetLanguageCodeAt(size_t index) const;
+  // Returns the target language tag, or "und" if none is selected.
+  base::i18n::LanguageTag GetTargetLanguageTag() const;
+
+  // Returns the LanguageTag for the language at |index|.
+  const base::i18n::LanguageTag& GetLanguageTagAt(size_t index) const;
 
   // Returns the displayable name for the language at |index|.
   std::u16string GetLanguageNameAt(size_t index) const;
@@ -83,10 +87,14 @@ class TranslateUILanguagesManager {
   // Updates the target language and returns true if |language_code| exists in
   // the supported languages list. Returns false if it is not supported.
   bool UpdateTargetLanguage(const std::string& language_code);
+  bool UpdateTargetLanguage(const base::i18n::LanguageTag& language_tag);
 
   static std::u16string GetUnknownLanguageDisplayName();
 
  private:
+  bool UpdateTargetLanguageInternal(
+      const base::i18n::LanguageTag& language_tag);
+
   // Returns a Collator object which helps to sort strings in a given locale or
   // null if unable to find the right collator.
   //

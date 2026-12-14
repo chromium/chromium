@@ -679,7 +679,7 @@ TranslateMessage::ConstructLanguagePickerMenu(
 
   // Add the full list of languages to the menu.
   for (size_t i = 0U; i < ui_languages_manager_->GetNumberOfLanguages(); ++i) {
-    std::string code = ui_languages_manager_->GetLanguageCodeAt(i);
+    std::string code(ui_languages_manager_->GetLanguageTagAt(i).tag_string());
     if (std::ranges::contains(skip_language_codes, code)) {
       continue;
     }

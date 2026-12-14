@@ -48,6 +48,7 @@ source_set("impl") {
   ]
   deps = [
     ":translate",
+    "//base/i18n:language_tag",
     "//chrome/app:generated_resources",
     "//chrome/app/theme:theme_resources",
     "//chrome/app/vector_icons",

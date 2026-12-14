@@ -12,6 +12,7 @@
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/i18n/language_tag.h"
 #include "base/values.h"
 #include "components/language/core/browser/pref_names.h"
 #include "components/prefs/pref_service.h"
@@ -261,15 +262,16 @@ void TranslateInternalsHandler::SendSupportedLanguagesToJs() {
       GetTranslateClient()->GetTranslatePrefs();
 
   // Fetch supported language information.
-  std::vector<std::string> languages;
-  translate::TranslateDownloadManager::GetSupportedLanguages(
-      translate_prefs->IsTranslateAllowedByPolicy(), &languages);
+  std::vector<base::i18n::LanguageTag> languages =
+      translate::TranslateDownloadManager::GetSupportedLanguages(
+          translate_prefs->IsTranslateAllowedByPolicy());
   base::Time last_updated =
       translate::TranslateDownloadManager::GetSupportedLanguagesLastUpdated();
 
   base::ListValue languages_list;
-  for (std::string& lang : languages)
-    languages_list.Append(std::move(lang));
+  for (const base::i18n::LanguageTag& lang : languages) {
+    languages_list.Append(lang.tag_string());
+  }
 
   base::DictValue dict;
   dict.Set("languages", std::move(languages_list));

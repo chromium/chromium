@@ -32,13 +32,12 @@ void TranslateDownloadManager::Shutdown() {
 }
 
 // static
-void TranslateDownloadManager::GetSupportedLanguages(
-    bool translate_allowed,
-    std::vector<std::string>* languages) {
+std::vector<base::i18n::LanguageTag>
+TranslateDownloadManager::GetSupportedLanguages(bool translate_allowed) {
   TranslateLanguageList* language_list = GetInstance()->language_list();
   DCHECK(language_list);
 
-  language_list->GetSupportedLanguages(translate_allowed, languages);
+  return language_list->GetSupportedLanguages(translate_allowed);
 }
 
 // static

@@ -56,6 +56,7 @@ if (!is_android && !is_ios) {
       public_deps = [ "//ui/base/mojom:ui_base_types" ]
 
       deps += [
+        "//base/i18n:language_tag",
         "//components/language/core/common",
         "//components/on_device_translation/buildflags",
         "//components/strings",

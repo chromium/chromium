@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "base/command_line.h"
+#include "base/i18n/language_tag.h"
 #include "base/i18n/tag_converters.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
@@ -73,11 +74,13 @@ TEST_F(TranslateLanguageListTest, SetSupportedLanguages) {
       std::make_unique<DummyTranslateUrlFetcher>()));
   EXPECT_TRUE(manager->language_list()->SetSupportedLanguages(language_list));
 
-  std::vector<std::string> results;
-  manager->language_list()->GetSupportedLanguages(true /* translate_allowed */,
-                                                  &results);
+  std::vector<base::i18n::LanguageTag> results =
+      manager->language_list()->GetSupportedLanguages(
+          /*translate_allowed=*/true);
   ASSERT_EQ(3u, results.size());
-  EXPECT_THAT(results, ElementsAre("en", "fil", "ja"));
+  EXPECT_THAT(results, ElementsAre(base::i18n::GetKnownLanguageTag("en"),
+                                   base::i18n::GetKnownLanguageTag("fil"),
+                                   base::i18n::GetKnownLanguageTag("ja")));
   manager->ResetForTesting();
 }
 
@@ -277,12 +280,13 @@ TEST_F(TranslateLanguageListTest, SanityCheckAllLanguages) {
       "zu",        // Zulu
   };
 
-  std::vector<std::string> languages;
-  language_list.GetSupportedLanguages(true, &languages);
+  std::vector<base::i18n::LanguageTag> languages =
+      language_list.GetSupportedLanguages(/*translate_allowed=*/true);
   for (std::string_view lang : kAllLanguages) {
     EXPECT_TRUE(language_list.IsSupportedLanguage(lang))
         << "Language " << lang << " should be supported";
-    EXPECT_THAT(languages, ::testing::Contains(lang));
+    EXPECT_THAT(languages, ::testing::Contains(
+                               base::i18n::GetLanguageTagFromString(lang)));
   }
 }
 
@@ -293,17 +297,23 @@ TEST_F(TranslateLanguageListTest, SanityCheckAllLanguages) {
 TEST_F(TranslateLanguageListTest, GetSupportedLanguages) {
   TranslateLanguageList language_list(
       std::make_unique<DummyTranslateUrlFetcher>());
-  std::vector<std::string> languages;
-  language_list.GetSupportedLanguages(true /* translate_allowed */, &languages);
+  std::vector<base::i18n::LanguageTag> languages =
+      language_list.GetSupportedLanguages(/*translate_allowed=*/true);
   // Check there are a lot of default languages.
   EXPECT_GE(languages.size(), 100ul);
   // Check that some very common languages are there.
-  EXPECT_TRUE(std::ranges::contains(languages, "en"));
-  EXPECT_TRUE(std::ranges::contains(languages, "es"));
-  EXPECT_TRUE(std::ranges::contains(languages, "fr"));
-  EXPECT_TRUE(std::ranges::contains(languages, "ru"));
-  EXPECT_TRUE(std::ranges::contains(languages, "zh-CN"));
-  EXPECT_TRUE(std::ranges::contains(languages, "zh-TW"));
+  EXPECT_TRUE(
+      std::ranges::contains(languages, base::i18n::GetKnownLanguageTag("en")));
+  EXPECT_TRUE(
+      std::ranges::contains(languages, base::i18n::GetKnownLanguageTag("es")));
+  EXPECT_TRUE(
+      std::ranges::contains(languages, base::i18n::GetKnownLanguageTag("fr")));
+  EXPECT_TRUE(
+      std::ranges::contains(languages, base::i18n::GetKnownLanguageTag("ru")));
+  EXPECT_TRUE(std::ranges::contains(languages,
+                                    base::i18n::GetKnownLanguageTag("zh-CN")));
+  EXPECT_TRUE(std::ranges::contains(languages,
+                                    base::i18n::GetKnownLanguageTag("zh-TW")));
 }
 
 // Sanity test for the default set of partial translate supported languages. The
@@ -313,26 +323,39 @@ TEST_F(TranslateLanguageListTest, GetSupportedLanguages) {
 TEST_F(TranslateLanguageListTest, GetSupportedPartialTranslateLanguages) {
   TranslateLanguageList language_list(
       std::make_unique<DummyTranslateUrlFetcher>());
-  std::vector<std::string> languages;
-  language_list.GetSupportedPartialTranslateLanguages(&languages);
+  std::vector<base::i18n::LanguageTag> languages =
+      language_list.GetSupportedPartialTranslateLanguages();
   // Check there are a lot of default languages.
   EXPECT_GE(languages.size(), 100ul);
   // Check that some very common languages are there.
-  EXPECT_TRUE(std::ranges::contains(languages, "en"));
-  EXPECT_TRUE(std::ranges::contains(languages, "es"));
-  EXPECT_TRUE(std::ranges::contains(languages, "fr"));
-  EXPECT_TRUE(std::ranges::contains(languages, "ru"));
-  EXPECT_TRUE(std::ranges::contains(languages, "zh-CN"));
-  EXPECT_TRUE(std::ranges::contains(languages, "zh-TW"));
+  EXPECT_TRUE(
+      std::ranges::contains(languages, base::i18n::GetKnownLanguageTag("en")));
+  EXPECT_TRUE(
+      std::ranges::contains(languages, base::i18n::GetKnownLanguageTag("es")));
+  EXPECT_TRUE(
+      std::ranges::contains(languages, base::i18n::GetKnownLanguageTag("fr")));
+  EXPECT_TRUE(
+      std::ranges::contains(languages, base::i18n::GetKnownLanguageTag("ru")));
+  EXPECT_TRUE(std::ranges::contains(languages,
+                                    base::i18n::GetKnownLanguageTag("zh-CN")));
+  EXPECT_TRUE(std::ranges::contains(languages,
+                                    base::i18n::GetKnownLanguageTag("zh-TW")));
 
   // Check that unsupported languages are not there
-  EXPECT_FALSE(std::ranges::contains(languages, "ilo"));
-  EXPECT_FALSE(std::ranges::contains(languages, "lus"));
-  EXPECT_FALSE(std::ranges::contains(languages, "mni-Mtei"));
-  EXPECT_FALSE(std::ranges::contains(languages, "gom"));
-  EXPECT_FALSE(std::ranges::contains(languages, "doi"));
-  EXPECT_FALSE(std::ranges::contains(languages, "bm"));
-  EXPECT_FALSE(std::ranges::contains(languages, "ckb"));
+  EXPECT_FALSE(std::ranges::contains(
+      languages, base::i18n::GetLanguageTagFromString("ilo").value()));
+  EXPECT_FALSE(std::ranges::contains(
+      languages, base::i18n::GetLanguageTagFromString("lus").value()));
+  EXPECT_FALSE(std::ranges::contains(
+      languages, base::i18n::GetLanguageTagFromString("mni-Mtei").value()));
+  EXPECT_FALSE(std::ranges::contains(
+      languages, base::i18n::GetLanguageTagFromString("gom").value()));
+  EXPECT_FALSE(std::ranges::contains(
+      languages, base::i18n::GetLanguageTagFromString("doi").value()));
+  EXPECT_FALSE(std::ranges::contains(
+      languages, base::i18n::GetLanguageTagFromString("bm").value()));
+  EXPECT_FALSE(std::ranges::contains(
+      languages, base::i18n::GetLanguageTagFromString("ckb").value()));
 }
 
 // Check that we contact the translate server to update the supported language
@@ -359,10 +382,10 @@ TEST_F(TranslateLanguageListTest, GetSupportedLanguagesFetch) {
       }));
 
   // Populate supported languages.
-  std::vector<std::string> languages;
   TranslateLanguageList language_list;
   language_list.SetResourceRequestsAllowed(true);
-  language_list.GetSupportedLanguages(true /* translate_allowed */, &languages);
+  std::vector<base::i18n::LanguageTag> languages =
+      language_list.GetSupportedLanguages(/*translate_allowed=*/true);
 
   // Check that the correct URL is requested.
   const GURL expected_url =
@@ -381,9 +404,10 @@ TEST_F(TranslateLanguageListTest, GetSupportedLanguagesFetch) {
   EXPECT_EQ(expected_url.spec(), actual_url.spec());
 
   // Check that the language list has been updated correctly.
-  languages.clear();
-  language_list.GetSupportedLanguages(true /* translate_allowed */, &languages);
-  EXPECT_EQ(std::vector<std::string>(1, "it"), languages);
+  languages = language_list.GetSupportedLanguages(/*translate_allowed=*/true);
+  EXPECT_EQ(std::vector<base::i18n::LanguageTag>(
+                1, base::i18n::GetKnownLanguageTag("it")),
+            languages);
 
   TranslateDownloadManager::GetInstance()->ResetForTesting();
 }
@@ -402,11 +426,9 @@ TEST_F(TranslateLanguageListTest, GetSupportedLanguagesNoFetch) {
       test_shared_loader_factory);
 
   // Populate supported languages.
-  std::vector<std::string> languages;
   TranslateLanguageList language_list;
   language_list.SetResourceRequestsAllowed(true);
-  language_list.GetSupportedLanguages(false /* translate_allowed */,
-                                      &languages);
+  language_list.GetSupportedLanguages(/*translate_allowed=*/false);
 
   // Since translate is disabled by policy, we should *not* have scheduled a
   // language list load.

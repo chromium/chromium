@@ -142,7 +142,8 @@ std::optional<size_t>
 PartialTranslateBubbleModelImpl::GetTargetLanguageIndexForCode(
     const std::string& language_code) const {
   for (size_t i = 0; i < ui_languages_manager_->GetNumberOfLanguages(); ++i) {
-    if (ui_languages_manager_->GetLanguageCodeAt(i) == language_code) {
+    if (ui_languages_manager_->GetLanguageTagAt(i).tag_string() ==
+        language_code) {
       return i == 0 ? std::nullopt : std::make_optional<size_t>(i - 1);
     }
   }

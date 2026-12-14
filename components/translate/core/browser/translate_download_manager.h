@@ -8,7 +8,9 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 
+#include "base/i18n/language_tag.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/sequence_checker.h"
 #include "components/translate/core/browser/translate_language_list.h"
@@ -65,11 +67,11 @@ class TranslateDownloadManager {
     return script_.get();
   }
 
-  // Fills |languages| with the alphabetically sorted list of languages that the
+  // Returns the alphabetically sorted list of languages that the
   // translate server can translate to and from. May cause a language list
   // request unless |translate_allowed| is false.
-  static void GetSupportedLanguages(bool translate_allowed,
-                                    std::vector<std::string>* languages);
+  static std::vector<base::i18n::LanguageTag> GetSupportedLanguages(
+      bool translate_allowed);
 
   // Refresh the language list if needed.
   static void RequestLanguageList();

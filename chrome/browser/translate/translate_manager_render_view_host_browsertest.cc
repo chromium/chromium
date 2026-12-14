@@ -14,6 +14,8 @@
 
 #include "base/command_line.h"
 #include "base/functional/bind.h"
+#include "base/i18n/language_tag.h"
+#include "base/i18n/tag_converters.h"
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
 #include "build/build_config.h"
@@ -322,30 +324,30 @@ IN_PROC_BROWSER_TEST_F(TranslateManagerRenderViewHostNoOverrideTest,
 
   // First, get the default languages list. Note that calling
   // GetSupportedLanguages() invokes RequestLanguageList() internally.
-  std::vector<std::string> default_supported_languages;
-  translate::TranslateDownloadManager::GetSupportedLanguages(
-      true /* translate_allowed */, &default_supported_languages);
+  std::vector<base::i18n::LanguageTag> default_supported_languages =
+      translate::TranslateDownloadManager::GetSupportedLanguages(
+          /*translate_allowed=*/true);
   // To make sure we got the defaults and don't confuse them with the mocks.
   ASSERT_NE(default_supported_languages.size(), server_languages.size());
 
   // Check that we still get the defaults until the URLFetch has completed.
-  std::vector<std::string> current_supported_languages;
-  translate::TranslateDownloadManager::GetSupportedLanguages(
-      true /* translate_allowed */, &current_supported_languages);
+  std::vector<base::i18n::LanguageTag> current_supported_languages =
+      translate::TranslateDownloadManager::GetSupportedLanguages(
+          /*translate_allowed=*/true);
   EXPECT_EQ(default_supported_languages, current_supported_languages);
 
   // Also check that it didn't change if we failed the URL fetch.
   SimulateSupportedLanguagesURLFetch(false, std::vector<std::string>());
-  current_supported_languages.clear();
-  translate::TranslateDownloadManager::GetSupportedLanguages(
-      true /* translate_allowed */, &current_supported_languages);
+  current_supported_languages =
+      translate::TranslateDownloadManager::GetSupportedLanguages(
+          /*translate_allowed=*/true);
   EXPECT_EQ(default_supported_languages, current_supported_languages);
 
   // Now check that we got the appropriate set of languages from the server.
   SimulateSupportedLanguagesURLFetch(true, server_languages);
-  current_supported_languages.clear();
-  translate::TranslateDownloadManager::GetSupportedLanguages(
-      true /* translate_allowed */, &current_supported_languages);
+  current_supported_languages =
+      translate::TranslateDownloadManager::GetSupportedLanguages(
+          /*translate_allowed=*/true);
   // "in" is not in the kAcceptList and "xx" can't be displayed, so both are
   // removed from the downloaded list.
   EXPECT_EQ(server_languages.size() - 2, current_supported_languages.size());
@@ -355,7 +357,9 @@ IN_PROC_BROWSER_TEST_F(TranslateManagerRenderViewHostNoOverrideTest,
     if (lang == "xx" || lang == "hz") {
       continue;
     }
-    EXPECT_TRUE(std::ranges::contains(current_supported_languages, lang))
+    EXPECT_TRUE(std::ranges::contains(
+        current_supported_languages,
+        base::i18n::GetLanguageTagFromString(lang).value()))
         << "lang=" << lang;
   }
 }

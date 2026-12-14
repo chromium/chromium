@@ -38,13 +38,14 @@ TranslateUIDelegate::TranslateUIDelegate(
       prefs_(translate_manager_->translate_client()->GetTranslatePrefs()) {
   DCHECK(translate_manager_);
 
-  std::vector<std::string> language_codes;
-  TranslateDownloadManager::GetSupportedLanguages(
-      prefs_->IsTranslateAllowedByPolicy(), &language_codes);
+  std::vector<base::i18n::LanguageTag> language_tags =
+      TranslateDownloadManager::GetSupportedLanguages(
+          prefs_->IsTranslateAllowedByPolicy());
 
   translate_ui_languages_manager_ =
       std::make_unique<TranslateUILanguagesManager>(
-          language_codes, source_language, target_language);
+          language_tags, base::i18n::GetLanguageTagFromString(source_language),
+          base::i18n::GetLanguageTagFromString(target_language));
 
   MaybeSetContentLanguages();
 
@@ -74,7 +75,9 @@ void TranslateUIDelegate::UpdateAndRecordSourceLanguageIndex(
 
   if (translate_manager_) {
     translate_manager_->GetActiveTranslateMetricsLogger()->LogSourceLanguage(
-        translate_ui_languages_manager_->GetLanguageCodeAt(language_index));
+        std::string(
+            translate_ui_languages_manager_->GetLanguageTagAt(language_index)
+                .tag_string()));
   }
 }
 
@@ -99,7 +102,9 @@ void TranslateUIDelegate::UpdateAndRecordTargetLanguageIndex(
 
   if (translate_manager_) {
     translate_manager_->GetActiveTranslateMetricsLogger()->LogTargetLanguage(
-        translate_ui_languages_manager_->GetLanguageCodeAt(language_index),
+        std::string(
+            translate_ui_languages_manager_->GetLanguageTagAt(language_index)
+                .tag_string()),
         TranslateBrowserMetrics::TargetLanguageOrigin::kChangedByUser);
   }
 }

@@ -116,7 +116,8 @@ size_t TranslateInfoBarDelegate::num_languages() const {
 }
 
 std::string TranslateInfoBarDelegate::language_code_at(size_t index) const {
-  return ui_languages_manager_->GetLanguageCodeAt(index);
+  return std::string(
+      ui_languages_manager_->GetLanguageTagAt(index).tag_string());
 }
 
 std::u16string TranslateInfoBarDelegate::language_name_at(size_t index) const {

@@ -5,6 +5,7 @@
 #include "components/translate/core/browser/translate_ui_languages_manager.h"
 
 #include <algorithm>
+#include <optional>
 
 #include "base/i18n/language_tag.h"
 #include "base/i18n/string_compare.h"
@@ -33,20 +34,27 @@ using ::base::i18n::GetKnownLanguageTag;
 using ::base::i18n::GetLanguageTagFromString;
 using ::base::i18n::LanguageTag;
 
-LanguageTag GetTranslateLanguageTag(std::string_view tag) {
-  if (tag == "und") {
-    return GetKnownLanguageTag("und");
+LanguageTag GetTranslateLanguageTag(const std::optional<LanguageTag>& tag) {
+  if (!tag) {
+    return GetTranslateLanguageMatcher().MatchOrDefault(
+        GetKnownLanguageTag("und"));
   }
-  return GetTranslateLanguageMatcher().MatchOrDefault(
-      GetLanguageTagFromString(tag).value_or(GetKnownLanguageTag("und")));
+  if (*tag == GetKnownLanguageTag("und")) {
+    return *tag;
+  }
+  return GetTranslateLanguageMatcher().MatchOrDefault(*tag);
+}
+
+LanguageTag GetTranslateLanguageTag(std::string_view tag) {
+  return GetTranslateLanguageTag(GetLanguageTagFromString(tag));
 }
 
 }  // namespace
 
 TranslateUILanguagesManager::TranslateUILanguagesManager(
-    const std::vector<std::string>& language_codes,
-    const std::string& source_language,
-    const std::string& target_language)
+    const std::vector<LanguageTag>& language_tags,
+    const std::optional<LanguageTag>& source_language,
+    const std::optional<LanguageTag>& target_language)
     : source_language_index_(kNoIndex),
       initial_source_language_index_(kNoIndex),
       target_language_index_(kNoIndex) {
@@ -54,21 +62,18 @@ TranslateUILanguagesManager::TranslateUILanguagesManager(
       TranslateDownloadManager::GetInstance()->application_locale();
 
   // Reserve additional space for unknown language option.
-  size_t languages_size = language_codes.size();
+  size_t languages_size = language_tags.size();
   languages_size += 1;
   languages_.reserve(languages_size);
 
   // Preparing for the alphabetical order in the locale.
   std::unique_ptr<icu::Collator> collator = CreateCollator(locale);
-  for (const std::string& language_code : language_codes) {
-    std::optional<LanguageTag> tag = GetLanguageTagFromString(language_code);
-    if (!tag) {
-      continue;
-    }
-
+  std::optional<LanguageTag> locale_tag = GetLanguageTagFromString(locale);
+  for (const LanguageTag& tag : language_tags) {
     std::u16string language_name =
-        l10n_util::GetDisplayNameForLocale(language_code, locale, true);
-    languages_.emplace_back(*std::move(tag), std::move(language_name));
+        locale_tag ? l10n_util::GetDisplayNameForLocale(tag, *locale_tag, true)
+                   : std::u16string();
+    languages_.emplace_back(tag, std::move(language_name));
   }
 
   // Sort |languages_| in alphabetical order according to the display name.
@@ -139,18 +144,27 @@ size_t TranslateUILanguagesManager::GetNumberOfLanguages() const {
 std::string TranslateUILanguagesManager::GetSourceLanguageCode() const {
   return (GetSourceLanguageIndex() == kNoIndex)
              ? language_detection::kUnknownLanguageCode
-             : GetLanguageCodeAt(GetSourceLanguageIndex());
+             : std::string(
+                   GetLanguageTagAt(GetSourceLanguageIndex()).tag_string());
 }
 
 std::string TranslateUILanguagesManager::GetTargetLanguageCode() const {
   return (GetTargetLanguageIndex() == kNoIndex)
              ? language_detection::kUnknownLanguageCode
-             : GetLanguageCodeAt(GetTargetLanguageIndex());
+             : std::string(
+                   GetLanguageTagAt(GetTargetLanguageIndex()).tag_string());
 }
 
-std::string TranslateUILanguagesManager::GetLanguageCodeAt(size_t index) const {
+LanguageTag TranslateUILanguagesManager::GetTargetLanguageTag() const {
+  return (GetTargetLanguageIndex() == kNoIndex)
+             ? GetKnownLanguageTag("und")
+             : GetLanguageTagAt(GetTargetLanguageIndex());
+}
+
+const LanguageTag& TranslateUILanguagesManager::GetLanguageTagAt(
+    size_t index) const {
   DCHECK_LT(index, GetNumberOfLanguages());
-  return std::string(languages_[index].first.tag_string());
+  return languages_[index].first;
 }
 
 std::u16string TranslateUILanguagesManager::GetLanguageNameAt(
@@ -205,7 +219,22 @@ bool TranslateUILanguagesManager::UpdateTargetLanguage(
   if (GetTargetLanguageCode() == language_code) {
     return false;
   }
-  LanguageTag language_tag = GetTranslateLanguageTag(language_code);
+  return UpdateTargetLanguageInternal(GetTranslateLanguageTag(language_code));
+}
+
+bool TranslateUILanguagesManager::UpdateTargetLanguage(
+    const LanguageTag& language) {
+  if (GetTargetLanguageTag() == language) {
+    return false;
+  }
+  return UpdateTargetLanguageInternal(GetTranslateLanguageTag(language));
+}
+
+bool TranslateUILanguagesManager::UpdateTargetLanguageInternal(
+    const LanguageTag& language_tag) {
+  if (GetTargetLanguageTag() == language_tag) {
+    return false;
+  }
   for (size_t i = 0; i < languages_.size(); ++i) {
     if (languages_[i].first == language_tag) {
       UpdateTargetLanguageIndex(i);

@@ -819,10 +819,12 @@ TEST_F(TranslateMessageTest, OverflowMenuChangeSourceLanguage) {
   for (size_t i = 0U;
        i < ui_delegate.translate_ui_languages_manager()->GetNumberOfLanguages();
        ++i) {
-    std::string language_code =
-        ui_delegate.translate_ui_languages_manager()->GetLanguageCodeAt(i);
-    if (language_code == "fr")
+    std::string language_code(ui_delegate.translate_ui_languages_manager()
+                                  ->GetLanguageTagAt(i)
+                                  .tag_string());
+    if (language_code == "fr") {
       continue;
+    }
     menu_items.emplace_back(SecondaryMenuItem{
         TranslateMessage::OverflowMenuItemId::kChangeSourceLanguage, false,
         std::move(language_code)});
@@ -905,8 +907,9 @@ TEST_F(TranslateMessageTest,
   for (size_t i = 0U;
        i < ui_delegate.translate_ui_languages_manager()->GetNumberOfLanguages();
        ++i) {
-    std::string language_code =
-        ui_delegate.translate_ui_languages_manager()->GetLanguageCodeAt(i);
+    std::string language_code(ui_delegate.translate_ui_languages_manager()
+                                  ->GetLanguageTagAt(i)
+                                  .tag_string());
     if (language_code == "en" ||
         language_code == language_detection::kUnknownLanguageCode) {
       continue;

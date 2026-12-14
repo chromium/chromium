@@ -4,6 +4,9 @@
 
 #include "components/translate/core/browser/translate_ui_languages_manager.h"
 
+#include <optional>
+
+#include "base/i18n/language_tag.h"
 #include "components/language/core/browser/language_model.h"
 #include "components/language/core/browser/language_prefs.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
@@ -50,10 +53,15 @@ class TranslateUILanguagesManagerTest : public ::testing::Test {
     ranker_ = std::make_unique<MockTranslateRanker>();
     language_model_ = std::make_unique<MockLanguageModel>();
 
-    std::vector<std::string> languages = {"ar", "de", "es", "fr"};
+    std::vector<base::i18n::LanguageTag> languages = {
+        base::i18n::GetKnownLanguageTag("ar"),
+        base::i18n::GetKnownLanguageTag("de"),
+        base::i18n::GetKnownLanguageTag("es"),
+        base::i18n::GetKnownLanguageTag("fr")};
 
-    languages_manager_ =
-        std::make_unique<TranslateUILanguagesManager>(languages, "ar", "fr");
+    languages_manager_ = std::make_unique<TranslateUILanguagesManager>(
+        languages, base::i18n::GetKnownLanguageTag("ar"),
+        base::i18n::GetKnownLanguageTag("fr"));
   }
 
   // Do not reorder. These are ordered for dependency on creation/destruction.
@@ -72,9 +80,11 @@ TEST_F(TranslateUILanguagesManagerTest, LanguageCodes) {
 
   // Test language indices.
   const size_t ar_index = languages_manager_->GetSourceLanguageIndex();
-  EXPECT_EQ("ar", languages_manager_->GetLanguageCodeAt(ar_index));
+  EXPECT_EQ(base::i18n::GetKnownLanguageTag("ar"),
+            languages_manager_->GetLanguageTagAt(ar_index));
   const size_t fr_index = languages_manager_->GetTargetLanguageIndex();
-  EXPECT_EQ("fr", languages_manager_->GetLanguageCodeAt(fr_index));
+  EXPECT_EQ(base::i18n::GetKnownLanguageTag("fr"),
+            languages_manager_->GetLanguageTagAt(fr_index));
 
   // In a test environment without a set locale, language names are identical to
   // their language codes. Just test the error case.
@@ -96,10 +106,68 @@ TEST_F(TranslateUILanguagesManagerTest, LanguageCodes) {
 }
 
 TEST_F(TranslateUILanguagesManagerTest, UnknownSourceLanguage) {
-  std::vector<std::string> languages = {"ar", "de", "en", "es", "fr"};
-  auto unknown_manager =
-      std::make_unique<TranslateUILanguagesManager>(languages, "und", "fr");
+  std::vector<base::i18n::LanguageTag> languages = {
+      base::i18n::GetKnownLanguageTag("ar"),
+      base::i18n::GetKnownLanguageTag("de"),
+      base::i18n::GetKnownLanguageTag("en"),
+      base::i18n::GetKnownLanguageTag("es"),
+      base::i18n::GetKnownLanguageTag("fr")};
+  auto unknown_manager = std::make_unique<TranslateUILanguagesManager>(
+      languages, base::i18n::GetKnownLanguageTag("und"),
+      base::i18n::GetKnownLanguageTag("fr"));
   EXPECT_EQ("und", unknown_manager->GetSourceLanguageCode());
+}
+
+TEST_F(TranslateUILanguagesManagerTest, LanguageTags) {
+  std::vector<base::i18n::LanguageTag> languages = {
+      base::i18n::GetKnownLanguageTag("ar"),
+      base::i18n::GetKnownLanguageTag("de"),
+      base::i18n::GetKnownLanguageTag("es"),
+      base::i18n::GetKnownLanguageTag("fr")};
+  auto manager = std::make_unique<TranslateUILanguagesManager>(
+      languages, base::i18n::GetKnownLanguageTag("ar"),
+      base::i18n::GetKnownLanguageTag("fr"));
+  EXPECT_EQ(base::i18n::GetKnownLanguageTag("fr"),
+            manager->GetTargetLanguageTag());
+
+  const size_t fr_index = manager->GetTargetLanguageIndex();
+  EXPECT_EQ(base::i18n::GetKnownLanguageTag("fr"),
+            manager->GetLanguageTagAt(fr_index));
+
+  EXPECT_TRUE(
+      manager->UpdateTargetLanguage(base::i18n::GetKnownLanguageTag("de")));
+  EXPECT_EQ(base::i18n::GetKnownLanguageTag("de"),
+            manager->GetTargetLanguageTag());
+  EXPECT_FALSE(
+      manager->UpdateTargetLanguage(base::i18n::GetKnownLanguageTag("de")));
+  EXPECT_FALSE(
+      manager->UpdateTargetLanguage(base::i18n::GetKnownLanguageTag("ja")));
+}
+
+TEST_F(TranslateUILanguagesManagerTest, ParseFailureDefaultsToEnglish) {
+  std::vector<base::i18n::LanguageTag> languages = {
+      base::i18n::GetKnownLanguageTag("ar"),
+      base::i18n::GetKnownLanguageTag("en"),
+      base::i18n::GetKnownLanguageTag("fr")};
+  auto manager = std::make_unique<TranslateUILanguagesManager>(
+      languages, std::nullopt, std::nullopt);
+  EXPECT_EQ("en", manager->GetSourceLanguageCode());
+  EXPECT_EQ("en", manager->GetTargetLanguageCode());
+
+  // When target_language_index_ is kNoIndex, updating target to "und" returns
+  // false for both the string and LanguageTag overloads.
+  auto unset_target_manager = std::make_unique<TranslateUILanguagesManager>(
+      languages, base::i18n::GetKnownLanguageTag("ar"),
+      base::i18n::GetKnownLanguageTag("ja"));
+  EXPECT_EQ(TranslateUILanguagesManager::kNoIndex,
+            unset_target_manager->GetTargetLanguageIndex());
+  EXPECT_FALSE(unset_target_manager->UpdateTargetLanguage("und"));
+  EXPECT_FALSE(unset_target_manager->UpdateTargetLanguage(
+      base::i18n::GetKnownLanguageTag("und")));
+  EXPECT_EQ(TranslateUILanguagesManager::kNoIndex,
+            unset_target_manager->GetTargetLanguageIndex());
+  EXPECT_TRUE(unset_target_manager->UpdateTargetLanguage(""));
+  EXPECT_EQ("en", unset_target_manager->GetTargetLanguageCode());
 }
 
 }  // namespace

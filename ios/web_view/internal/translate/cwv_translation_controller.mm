@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #import <memory>
+#import <optional>
 #import <string>
 
 #import "base/check_op.h"
@@ -321,16 +322,21 @@ CWVTranslationError CWVConvertTranslateError(translate::TranslateErrors type) {
       _languagesLastUpdatedTime < languagesLastUpdatedTime) {
     NSMutableDictionary<NSString*, CWVTranslationLanguage*>*
         supportedLanguagesByCode = [NSMutableDictionary dictionary];
-    std::vector<std::string> languageCodes;
-    translate::TranslateDownloadManager::GetSupportedLanguages(
-        _translatePrefs->IsTranslateAllowedByPolicy(), &languageCodes);
+    std::vector<base::i18n::LanguageTag> languageTags =
+        translate::TranslateDownloadManager::GetSupportedLanguages(
+            _translatePrefs->IsTranslateAllowedByPolicy());
     std::string locale = translate::TranslateDownloadManager::GetInstance()
                              ->application_locale();
-    for (const std::string& languageCode : languageCodes) {
-      std::u16string localizedName =
-          l10n_util::GetDisplayNameForLocale(languageCode, locale, true);
+    std::optional<base::i18n::LanguageTag> localeTag =
+        base::i18n::GetLanguageTagFromString(locale);
+    for (const base::i18n::LanguageTag& languageTag : languageTags) {
+      std::string languageCode(languageTag.tag_string());
+      std::u16string localizedName = localeTag
+                                         ? l10n_util::GetDisplayNameForLocale(
+                                               languageTag, *localeTag, true)
+                                         : std::u16string();
       std::u16string nativeName =
-          l10n_util::GetDisplayNameForLocale(languageCode, languageCode, true);
+          l10n_util::GetDisplayNameForLocale(languageTag, languageTag, true);
       CWVTranslationLanguage* language =
           [[CWVTranslationLanguage alloc] initWithLanguageCode:languageCode
                                                  localizedName:localizedName

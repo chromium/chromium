@@ -5,8 +5,11 @@
 #include "chrome/browser/ui/views/translate/translate_bubble_controller.h"
 
 #include <memory>
+#include <optional>
 
 #include "base/functional/bind.h"
+#include "base/i18n/language_tag.h"
+#include "base/i18n/tag_converters.h"
 #include "base/metrics/histogram_functions.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
@@ -314,12 +317,13 @@ void TranslateBubbleController::CreatePartialTranslateBubble(
   if (partial_model_factory_callback_) {
     model = partial_model_factory_callback_.Run();
   } else {
-    std::vector<std::string> language_codes;
-    translate::TranslateLanguageList::GetSupportedPartialTranslateLanguages(
-        &language_codes);
+    std::vector<base::i18n::LanguageTag> language_tags = translate::
+        TranslateLanguageList::GetSupportedPartialTranslateLanguages();
     auto translate_ui_languages_manager =
         std::make_unique<translate::TranslateUILanguagesManager>(
-            language_codes, source_language, target_language);
+            language_tags,
+            base::i18n::GetLanguageTagFromString(source_language),
+            base::i18n::GetLanguageTagFromString(target_language));
 
     Profile* profile =
         Profile::FromBrowserContext(web_contents->GetBrowserContext());
