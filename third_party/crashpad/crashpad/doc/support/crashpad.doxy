@@ -1045,7 +1045,6 @@ RECURSIVE              = YES
 EXCLUDE                = compat/android \
                          compat/ios \
                          compat/linux \
-                         compat/mac \
                          compat/win \
                          third_party
 

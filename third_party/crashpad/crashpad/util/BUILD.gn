@@ -144,7 +144,6 @@ if (crashpad_is_apple && !crashpad_is_tvos) {
     args += [
       "--",
       "-I" + rebase_path("..", root_build_dir),
-      "-I" + rebase_path("../compat/mac", root_build_dir),
     ]
     if (crashpad_is_ios) {
       args += [ "-I" + rebase_path("../compat/ios", root_build_dir) ]

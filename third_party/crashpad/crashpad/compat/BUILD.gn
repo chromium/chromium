@@ -17,10 +17,6 @@ import("../build/crashpad_buildconfig.gni")
 config("compat_config") {
   include_dirs = []
 
-  if (crashpad_is_apple) {
-    include_dirs += [ "mac" ]
-  }
-
   if (crashpad_is_ios) {
     include_dirs += [ "ios" ]
   }
@@ -64,17 +60,7 @@ template("compat_target") {
 compat_target("compat") {
   sources = []
 
-  if (crashpad_is_apple) {
-    sources += [
-      "mac/Availability.h",
-      "mac/AvailabilityVersions.h",
-      "mac/kern/exc_resource.h",
-      "mac/mach-o/loader.h",
-      "mac/mach/i386/thread_state.h",
-      "mac/mach/mach.h",
-      "mac/sys/resource.h",
-    ]
-  } else {
+  if (!crashpad_is_apple) {
     sources += [ "non_mac/mach/mach.h" ]
   }
 
