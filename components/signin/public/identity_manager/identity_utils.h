@@ -65,6 +65,7 @@ bool IsUsernameAllowedByPatternFromPrefs(const PrefService* prefs,
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 // Result of checking whether an account can become Chrome's primary account.
+// GENERATED_JAVA_ENUM_PACKAGE: org.chromium.components.signin.identitymanager
 enum class PrimaryAccountEligibility {
   // The account can become the primary account.
   kEligible = 0,

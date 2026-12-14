@@ -5,6 +5,7 @@
 #include "chrome/browser/signin/signin_manager_android_factory.h"
 
 #include "base/no_destructor.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/android/signin_manager_android.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
@@ -42,5 +43,6 @@ SigninManagerAndroidFactory::BuildServiceInstanceForBrowserContext(
   Profile* profile = Profile::FromBrowserContext(context);
   auto* identity_manager = IdentityManagerFactory::GetForProfile(profile);
 
-  return std::make_unique<SigninManagerAndroid>(profile, identity_manager);
+  return std::make_unique<SigninManagerAndroid>(
+      profile, identity_manager, g_browser_process->local_state());
 }

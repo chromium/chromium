@@ -11,8 +11,10 @@ import org.chromium.base.CallbackUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.components.signin.base.CoreAccountInfo;
 import org.chromium.components.signin.identitymanager.IdentityManager;
+import org.chromium.components.signin.identitymanager.PrimaryAccountEligibility;
 import org.chromium.components.signin.metrics.SigninAccessPoint;
 import org.chromium.components.signin.metrics.SignoutReason;
+import org.chromium.google_apis.gaia.CoreAccountId;
 
 /**
  * Android wrapper of the SigninManager which provides access from the Java layer.
@@ -98,6 +100,28 @@ public interface SigninManager {
      */
     @MainThread
     boolean isSwitchAccountAllowed();
+
+    /**
+     * Returns whether the account with {@code accountId} can become Chrome's primary account.
+     *
+     * <p>This checks only the {@code RestrictSigninToPattern} policy, which restricts individual
+     * accounts. It doesn't check whether sign-in is allowed at all, see {@link #isSigninAllowed()}.
+     *
+     * <p>If the account isn't known to {@link IdentityManager} (or has an empty email) and a policy
+     * restricts primary accounts, returns {@link PrimaryAccountEligibility#NOT_ALLOWED_BY_POLICY}.
+     */
+    @MainThread
+    @PrimaryAccountEligibility
+    int getPrimaryAccountEligibility(CoreAccountId accountId);
+
+    /**
+     * Returns whether the {@code RestrictSigninToPattern} policy restricts which accounts can
+     * become Chrome's primary account. When this returns false, {@link
+     * #getPrimaryAccountEligibility(CoreAccountId)} doesn't return {@link
+     * PrimaryAccountEligibility#NOT_ALLOWED_BY_POLICY} for any account.
+     */
+    @MainThread
+    boolean isPrimaryAccountEligibilityRestrictedByPolicy();
 
     /**
      * Adds a {@link SignInStateObserver} to be notified when the user signs in or out of Chrome.

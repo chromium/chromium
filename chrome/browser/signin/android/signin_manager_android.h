@@ -13,6 +13,7 @@
 #include "base/functional/callback_forward.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/threading/thread_checker.h"
 #include "base/time/time.h"
@@ -26,9 +27,12 @@ class UserPolicySigninService;
 
 namespace signin {
 class IdentityManager;
+enum class PrimaryAccountEligibility;
 }
 
+struct CoreAccountId;
 struct CoreAccountInfo;
+class PrefService;
 class Profile;
 
 // TODO(crbug.com/469293318): Merge this enum with DataWipeOption in
@@ -51,7 +55,8 @@ enum class ClearedTypes {
 class SigninManagerAndroid : public KeyedService {
  public:
   SigninManagerAndroid(Profile* profile,
-                       signin::IdentityManager* identity_manager);
+                       signin::IdentityManager* identity_manager,
+                       PrefService* local_state);
 
   SigninManagerAndroid(const SigninManagerAndroid&) = delete;
   SigninManagerAndroid& operator=(const SigninManagerAndroid&) = delete;
@@ -88,6 +93,20 @@ class SigninManagerAndroid : public KeyedService {
                                         bool accepted_account_management);
 
   bool GetUserAcceptedAccountManagement(JNIEnv* env);
+
+  // Returns whether the account with `account_id` can become Chrome's primary
+  // account. This checks only the `RestrictSigninToPattern` policy, which
+  // restricts individual accounts. It doesn't check whether sign-in is allowed
+  // at all (see `SigninManager.isSigninAllowed()` in Java). If the account
+  // isn't known to `IdentityManager` (or has an empty email) and a policy
+  // restricts primary accounts, returns
+  // `signin::PrimaryAccountEligibility::kNotAllowedByPolicy`.
+  signin::PrimaryAccountEligibility GetPrimaryAccountEligibility(
+      const CoreAccountId& account_id) const;
+
+  // Returns true if the `RestrictSigninToPattern` policy restricts which
+  // accounts can become Chrome's primary account.
+  bool IsPrimaryAccountEligibilityRestrictedByPolicy() const;
 
  private:
   friend class SigninManagerAndroidTest;
@@ -139,6 +158,7 @@ class SigninManagerAndroid : public KeyedService {
   const raw_ptr<Profile> profile_ = nullptr;
 
   const raw_ptr<signin::IdentityManager> identity_manager_ = nullptr;
+  const raw_ref<PrefService> local_state_;
   const raw_ptr<policy::UserCloudPolicyManager> user_cloud_policy_manager_ =
       nullptr;
   const raw_ptr<policy::UserPolicySigninService> user_policy_signin_service_ =

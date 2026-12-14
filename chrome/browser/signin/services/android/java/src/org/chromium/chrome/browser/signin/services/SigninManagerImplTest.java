@@ -64,6 +64,7 @@ import org.chromium.components.prefs.PrefService;
 import org.chromium.components.signin.SigninFeatures;
 import org.chromium.components.signin.identitymanager.IdentityManager;
 import org.chromium.components.signin.identitymanager.IdentityManagerImpl;
+import org.chromium.components.signin.identitymanager.PrimaryAccountEligibility;
 import org.chromium.components.signin.metrics.SigninAccessPoint;
 import org.chromium.components.signin.metrics.SignoutReason;
 import org.chromium.components.signin.test.util.TestAccounts;
@@ -130,6 +131,7 @@ public class SigninManagerImplTest {
                 () -> {
                     mSigninManager.removeSignInStateObserver(mSignInStateObserver);
                     LocalStatePrefs.get().clearPref(Pref.FORCE_BROWSER_SIGNIN);
+                    LocalStatePrefs.get().clearPref(Pref.GOOGLE_SERVICES_USERNAME_PATTERN);
                     UserPrefs.get(mActivityTestRule.getProfile(false))
                             .setBoolean(Pref.SIGNIN_ALLOWED, true);
                 });
@@ -732,6 +734,113 @@ public class SigninManagerImplTest {
                             mSigninManager.isSigninSupported(
                                     /* requireUpdatedPlayServices= */ false));
                     assertFalse(mSigninManager.isSigninAllowed());
+                });
+    }
+
+    @Test
+    @MediumTest
+    @EnableFeatures(SigninFeatures.SUPPORT_RESTRICT_SIGNIN_TO_PATTERN_POLICY)
+    public void testPrimaryAccountEligibility() {
+        mSigninTestRule.addAccount(TestAccounts.ACCOUNT1);
+        mSigninTestRule.addAccount(TestAccounts.MANAGED_ACCOUNT);
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    // Without a pattern, every account is eligible, even if unknown.
+                    assertFalse(mSigninManager.isPrimaryAccountEligibilityRestrictedByPolicy());
+                    assertEquals(
+                            PrimaryAccountEligibility.ELIGIBLE,
+                            mSigninManager.getPrimaryAccountEligibility(
+                                    TestAccounts.ACCOUNT1.getId()));
+                    assertNull(
+                            mIdentityManager.findExtendedAccountInfoByAccountId(
+                                    TestAccounts.ACCOUNT2.getId()));
+                    assertEquals(
+                            PrimaryAccountEligibility.ELIGIBLE,
+                            mSigninManager.getPrimaryAccountEligibility(
+                                    TestAccounts.ACCOUNT2.getId()));
+
+                    // With a pattern, only matching known accounts are eligible.
+                    LocalStatePrefs.get()
+                            .setString(Pref.GOOGLE_SERVICES_USERNAME_PATTERN, ".*@example\\.com");
+                    assertTrue(mSigninManager.isPrimaryAccountEligibilityRestrictedByPolicy());
+                    assertEquals(
+                            PrimaryAccountEligibility.ELIGIBLE,
+                            mSigninManager.getPrimaryAccountEligibility(
+                                    TestAccounts.MANAGED_ACCOUNT.getId()));
+                    assertEquals(
+                            PrimaryAccountEligibility.NOT_ALLOWED_BY_POLICY,
+                            mSigninManager.getPrimaryAccountEligibility(
+                                    TestAccounts.ACCOUNT1.getId()));
+                    assertEquals(
+                            PrimaryAccountEligibility.NOT_ALLOWED_BY_POLICY,
+                            mSigninManager.getPrimaryAccountEligibility(
+                                    TestAccounts.ACCOUNT2.getId()));
+
+                    // Unknown accounts aren't eligible even under a catch-all pattern.
+                    LocalStatePrefs.get().setString(Pref.GOOGLE_SERVICES_USERNAME_PATTERN, ".*");
+                    assertEquals(
+                            PrimaryAccountEligibility.NOT_ALLOWED_BY_POLICY,
+                            mSigninManager.getPrimaryAccountEligibility(
+                                    TestAccounts.ACCOUNT2.getId()));
+
+                    // An invalid pattern blocks even known accounts.
+                    LocalStatePrefs.get().setString(Pref.GOOGLE_SERVICES_USERNAME_PATTERN, "[");
+                    assertEquals(
+                            PrimaryAccountEligibility.NOT_ALLOWED_BY_POLICY,
+                            mSigninManager.getPrimaryAccountEligibility(
+                                    TestAccounts.MANAGED_ACCOUNT.getId()));
+                });
+
+        // A previously eligible account stops being eligible once removed from IdentityManager.
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        LocalStatePrefs.get()
+                                .setString(
+                                        Pref.GOOGLE_SERVICES_USERNAME_PATTERN, ".*@example\\.com"));
+        mSigninTestRule.removeAccount(TestAccounts.MANAGED_ACCOUNT.getId());
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    assertNull(
+                            mIdentityManager.findExtendedAccountInfoByAccountId(
+                                    TestAccounts.MANAGED_ACCOUNT.getId()));
+                    assertEquals(
+                            PrimaryAccountEligibility.NOT_ALLOWED_BY_POLICY,
+                            mSigninManager.getPrimaryAccountEligibility(
+                                    TestAccounts.MANAGED_ACCOUNT.getId()));
+
+                    LocalStatePrefs.get().clearPref(Pref.GOOGLE_SERVICES_USERNAME_PATTERN);
+                    assertFalse(mSigninManager.isPrimaryAccountEligibilityRestrictedByPolicy());
+                    assertEquals(
+                            PrimaryAccountEligibility.ELIGIBLE,
+                            mSigninManager.getPrimaryAccountEligibility(
+                                    TestAccounts.MANAGED_ACCOUNT.getId()));
+                });
+    }
+
+    @Test
+    @MediumTest
+    @DisableFeatures(SigninFeatures.SUPPORT_RESTRICT_SIGNIN_TO_PATTERN_POLICY)
+    public void testPrimaryAccountEligibility_featureDisabled() {
+        mSigninTestRule.addAccount(TestAccounts.ACCOUNT1);
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    LocalStatePrefs.get()
+                            .setString(Pref.GOOGLE_SERVICES_USERNAME_PATTERN, ".*@example\\.com");
+                    assertFalse(mSigninManager.isPrimaryAccountEligibilityRestrictedByPolicy());
+                    assertEquals(
+                            PrimaryAccountEligibility.ELIGIBLE,
+                            mSigninManager.getPrimaryAccountEligibility(
+                                    TestAccounts.ACCOUNT1.getId()));
+                    assertNull(
+                            mIdentityManager.findExtendedAccountInfoByAccountId(
+                                    TestAccounts.ACCOUNT2.getId()));
+                    assertEquals(
+                            PrimaryAccountEligibility.ELIGIBLE,
+                            mSigninManager.getPrimaryAccountEligibility(
+                                    TestAccounts.ACCOUNT2.getId()));
                 });
     }
 

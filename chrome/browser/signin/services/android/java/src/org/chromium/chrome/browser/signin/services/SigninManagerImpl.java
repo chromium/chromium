@@ -46,6 +46,7 @@ import org.chromium.components.signin.identitymanager.AccountManagedStatusFinder
 import org.chromium.components.signin.identitymanager.IdentityManager;
 import org.chromium.components.signin.identitymanager.IdentityManager.RefreshTokensLoadingState;
 import org.chromium.components.signin.identitymanager.IdentityMutator;
+import org.chromium.components.signin.identitymanager.PrimaryAccountEligibility;
 import org.chromium.components.signin.identitymanager.PrimaryAccountError;
 import org.chromium.components.signin.metrics.SigninAccessPoint;
 import org.chromium.components.signin.metrics.SignoutReason;
@@ -285,6 +286,22 @@ class SigninManagerImpl implements SigninManager, AccountsChangeObserver {
                 && mPrefService.getBoolean(Pref.SIGNIN_ALLOWED)
                 && isSigninSupported(/* requireUpdatedPlayServices= */ false)
                 && isSignOutAllowed();
+    }
+
+    @Override
+    public @PrimaryAccountEligibility int getPrimaryAccountEligibility(CoreAccountId accountId) {
+        ThreadUtils.assertOnUiThread();
+        assert mNativeSigninManagerAndroid != 0;
+        return SigninManagerImplJni.get()
+                .getPrimaryAccountEligibility(mNativeSigninManagerAndroid, accountId);
+    }
+
+    @Override
+    public boolean isPrimaryAccountEligibilityRestrictedByPolicy() {
+        ThreadUtils.assertOnUiThread();
+        assert mNativeSigninManagerAndroid != 0;
+        return SigninManagerImplJni.get()
+                .isPrimaryAccountEligibilityRestrictedByPolicy(mNativeSigninManagerAndroid);
     }
 
     @Override
@@ -710,5 +727,12 @@ class SigninManagerImpl implements SigninManager, AccountsChangeObserver {
                 long nativeSigninManagerAndroid, boolean acceptedAccountManagement);
 
         boolean getUserAcceptedAccountManagement(long nativeSigninManagerAndroid);
+
+        @JniType("signin::PrimaryAccountEligibility")
+        @PrimaryAccountEligibility
+        int getPrimaryAccountEligibility(
+                long nativeSigninManagerAndroid, @JniType("CoreAccountId") CoreAccountId accountId);
+
+        boolean isPrimaryAccountEligibilityRestrictedByPolicy(long nativeSigninManagerAndroid);
     }
 }
