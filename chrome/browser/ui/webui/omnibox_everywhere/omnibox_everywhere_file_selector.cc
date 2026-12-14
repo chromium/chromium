@@ -28,7 +28,7 @@ namespace {
 // `DidPresentFrameAfterDismissal()` finishes tearing down any unbounded menu
 // popup window on macOS and Windows.
 base::TimeDelta GetPostResizeSettleDelay() {
-  return omnibox::IsOmniboxEverywhereUnboundedEnabled()
+  return omnibox::kOmniboxEverywhereUnboundedParam.Get()
              ? base::Milliseconds(100)
              : base::TimeDelta();
 }

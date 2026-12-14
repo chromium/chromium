@@ -1998,30 +1998,14 @@ TEST_F(OmniboxEverywhereHandlerTest, OpenFileUploadDialogGatingAndReuse) {
   // reuses it across image/file calls, cancelling cleanly on teardown.
   profile()->GetPrefs()->SetBoolean(
       omnibox_everywhere::prefs::kOmniboxEverywhereShowAiMode, true);
-  base::RunLoop first_open_loop;
-  dialog_factory.SetOpenCallback(base::BindRepeating(
-      [](int* count, base::RunLoop* loop) {
-        ++(*count);
-        loop->Quit();
-      },
-      &dialog_opened_count, &first_open_loop));
   page_handler_remote->OpenFileUploadDialog(/*is_image=*/true);
   page_handler_remote.FlushForTesting();
-  first_open_loop.Run();
   EXPECT_NE(nullptr, ui.file_selector_for_testing());
   EXPECT_EQ(1, dialog_opened_count);
   auto* first_selector = ui.file_selector_for_testing();
 
-  base::RunLoop second_open_loop;
-  dialog_factory.SetOpenCallback(base::BindRepeating(
-      [](int* count, base::RunLoop* loop) {
-        ++(*count);
-        loop->Quit();
-      },
-      &dialog_opened_count, &second_open_loop));
   page_handler_remote->OpenFileUploadDialog(/*is_image=*/false);
   page_handler_remote.FlushForTesting();
-  second_open_loop.Run();
   EXPECT_EQ(first_selector, ui.file_selector_for_testing());
   EXPECT_EQ(2, dialog_opened_count);
 
