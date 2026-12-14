@@ -265,10 +265,7 @@ public class WebViewResizingHelper implements ImeResizePredictor.Delegate {
         if (mPlaceholderCoordinator != null) {
             mPlaceholderCoordinator.setIsResizing(false);
         }
-        if (mPendingTimeoutRunnable != null) {
-            mPendingTimeoutRunnable.cancel();
-            mPendingTimeoutRunnable = null;
-        }
+        cancelPendingTimeoutRunnable();
         mAnimationHandler.forceFinishAnimation();
         mResizingContainer.removeAllViews();
         if (mResizingPlaceholder != null) {
@@ -287,6 +284,13 @@ public class WebViewResizingHelper implements ImeResizePredictor.Delegate {
         mNeedsThinWebViewResize = false;
         mIsViewportSizeFixed = false;
         mPauseInsetUpdates = false;
+    }
+
+    private void cancelPendingTimeoutRunnable() {
+        if (mPendingTimeoutRunnable != null) {
+            mPendingTimeoutRunnable.cancel();
+            mPendingTimeoutRunnable = null;
+        }
     }
 
     /** Sets the ThinWebView and WebContents which will be resized. */
@@ -484,6 +488,7 @@ public class WebViewResizingHelper implements ImeResizePredictor.Delegate {
     private void enableResizingMode() {
         if (mThinWebView == null) return;
 
+        cancelPendingTimeoutRunnable();
         ensurePlaceholderCoordinator();
 
         View webView = mThinWebView.getView();
@@ -530,6 +535,7 @@ public class WebViewResizingHelper implements ImeResizePredictor.Delegate {
         if (mPlaceholderCoordinator != null) {
             mPlaceholderCoordinator.setIsResizing(false);
         }
+        cancelPendingTimeoutRunnable();
         mAnimationHandler.forceFinishAnimation();
 
         if (mImePredictor != null) {
@@ -544,6 +550,8 @@ public class WebViewResizingHelper implements ImeResizePredictor.Delegate {
 
     private void armPostResizeFadeIn(boolean sizeChanged) {
         if (mThinWebView == null) return;
+
+        cancelPendingTimeoutRunnable();
 
         View webView = mThinWebView.getView();
         webView.setAlpha(0f);
@@ -563,6 +571,7 @@ public class WebViewResizingHelper implements ImeResizePredictor.Delegate {
     }
 
     private void onNextFrameAfterResize(boolean delayFadeIn) {
+        mPendingTimeoutRunnable = null;
         if (mThinWebView == null || mIsViewportSizeFixed) return;
 
         View webView = mThinWebView.getView();

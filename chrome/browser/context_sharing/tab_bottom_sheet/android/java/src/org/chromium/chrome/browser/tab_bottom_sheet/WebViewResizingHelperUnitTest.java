@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.tab_bottom_sheet;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -81,6 +82,7 @@ import org.chromium.ui.display.DisplayAndroid;
 import org.chromium.ui.insets.InsetObserver;
 import org.chromium.ui.insets.InsetObserver.WindowInsetObserver;
 import org.chromium.ui.insets.InsetObserver.WindowInsetsAnimationListener;
+import org.chromium.ui.util.TimeoutRunnable;
 
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -1241,30 +1243,96 @@ public class WebViewResizingHelperUnitTest {
 
     @Test
     public void testReset_CancelsPendingTimeoutRunnable() {
-        mHelper.setThinWebView(mMockThinWebView, mMockWebContents);
-        mView.layout(0, 0, 100, 200);
-        FrameLayout container = (FrameLayout) mHelper.getResizingContainer();
-
-        doAnswer(invocation -> null).when(mMockThinWebView).runOnNextFrame(any());
-
-        when(mMockWebContents.getWidth()).thenReturn(ViewUtils.pxToDp(mContext, 100));
-        when(mMockWebContents.getHeight()).thenReturn(ViewUtils.pxToDp(mContext, 200));
-
-        ResizeLock lock = mHelper.requestResize();
-        assertNotNull(lock);
-
-        container.measure(
-                View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY));
-        container.layout(0, 0, 300, 400);
-
-        lock.unlock();
+        armPendingTimeoutAfterResize(mHelper, 300, 400);
 
         assertNotNull(mHelper.getPendingTimeoutRunnableForTesting());
 
         mHelper.reset();
 
         assertNull(mHelper.getPendingTimeoutRunnableForTesting());
+
+        // Re-attach with alpha 1f and advance past timeout (150ms) + fade delay (250ms) to verify
+        // the cancelled TimeoutRunnable's delayed expiration never starts a fade-in animation.
+        mHelper.setThinWebView(mMockThinWebView, mMockWebContents);
+        mView.setAlpha(1.0f);
+        advancePastTimeoutAndFadeDelay();
+    }
+
+    @Test
+    public void testRearmResizing_CancelsPreviousTimeoutRunnable() {
+        Runnable firstRunnable = armPendingTimeoutAfterResize(mHelper, 300, 400);
+
+        TimeoutRunnable firstTimeout = mHelper.getPendingTimeoutRunnableForTesting();
+        assertNotNull(firstTimeout);
+
+        // Advance 100ms (< 150ms timeout) before re-arming a second resize cycle.
+        ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+
+        Runnable secondRunnable = resizeAndUnlockForPendingTimeout(mHelper, 500, 600);
+
+        TimeoutRunnable secondTimeout = mHelper.getPendingTimeoutRunnableForTesting();
+        assertNotNull(secondTimeout);
+        assertNotSame(firstTimeout, secondTimeout);
+
+        // Advance another 100ms (200ms since lock1.unlock(), 100ms since lock2.unlock()):
+        // firstTimeout's 150ms delayed expiration must have been cancelled, while secondTimeout
+        // remains pending.
+        ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+        assertSame(secondTimeout, mHelper.getPendingTimeoutRunnableForTesting());
+
+        firstRunnable.run();
+        assertSame(secondTimeout, mHelper.getPendingTimeoutRunnableForTesting());
+
+        secondRunnable.run();
+        assertNull(mHelper.getPendingTimeoutRunnableForTesting());
+    }
+
+    @Test
+    public void testDestroy_CancelsPendingTimeoutRunnable() {
+        Runnable frameRunnable = armPendingTimeoutAfterResize(mHelper, 300, 400);
+        assertNotNull(mHelper.getPendingTimeoutRunnableForTesting());
+
+        mHelper.destroy();
+
+        assertNull(mHelper.getPendingTimeoutRunnableForTesting());
+
+        ShadowLooper.idleMainLooper(200, TimeUnit.MILLISECONDS);
+        frameRunnable.run();
+        assertNull(mHelper.getPendingTimeoutRunnableForTesting());
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.TAB_BOTTOM_SHEET,
+        ChromeFeatureList.TAB_BOTTOM_SHEET_RESIZE_WEBVIEW,
+        ChromeFeatureList.TAB_BOTTOM_SHEET_SMOOTH_KEYBOARD_RESIZE
+    })
+    public void testDisableResizingMode_SmoothResize_CancelsPendingTimeoutRunnableOnReentry() {
+        attachResizingContainerToParent(1080, 2000);
+        setupSmoothImeEnv(SheetState.FULL, 2000, 0, 80, 0);
+        doAnswer(invocation -> null).when(mMockThinWebView).runOnNextFrame(any());
+
+        ResizeLock lock = mHelper.requestResize();
+        assertNotNull(lock);
+        layoutViewAndAncestors(mHelper.getResizingContainer(), 1080, 1500);
+        clearInvocations(mMockThinWebView);
+        lock.unlock();
+
+        assertNotNull(mHelper.getPendingTimeoutRunnableForTesting());
+        ArgumentCaptor<Runnable> frameCallbackCaptor = ArgumentCaptor.forClass(Runnable.class);
+        verify(mMockThinWebView).runOnNextFrame(frameCallbackCaptor.capture());
+        Runnable firstRunnable = frameCallbackCaptor.getValue();
+
+        // Hide the sheet so re-entering disableResizingMode() takes the ImeResizePredictor early
+        // return via clearPendingImeTransition() -> restoreVisibilityIfAwaitingFadeIn().
+        mCurrentSheetState = SheetState.HIDDEN;
+        lock.unlock();
+
+        assertNull(mHelper.getPendingTimeoutRunnableForTesting());
+        assertEquals(1.0f, mView.getAlpha(), 0.01f);
+
+        firstRunnable.run();
+        advancePastTimeoutAndFadeDelay();
     }
 
     @Test
@@ -3526,5 +3594,44 @@ public class WebViewResizingHelperUnitTest {
 
         verify(newThinWebView).resizeWebContents(1080, 789);
         verify(mMockWebContents, never()).setSize(anyInt(), anyInt());
+    }
+
+    private Runnable armPendingTimeoutAfterResize(
+            WebViewResizingHelper helper, int widthPx, int heightPx) {
+        helper.setThinWebView(mMockThinWebView, mMockWebContents);
+        mView.layout(0, 0, 100, 200);
+        doAnswer(invocation -> null).when(mMockThinWebView).runOnNextFrame(any());
+        when(mMockWebContents.getWidth()).thenReturn(ViewUtils.pxToDp(mContext, 100));
+        when(mMockWebContents.getHeight()).thenReturn(ViewUtils.pxToDp(mContext, 200));
+        return resizeAndUnlockForPendingTimeout(helper, widthPx, heightPx);
+    }
+
+    private Runnable resizeAndUnlockForPendingTimeout(
+            WebViewResizingHelper helper, int widthPx, int heightPx) {
+        ResizeLock lock = helper.requestResize();
+        assertNotNull(lock);
+        clearInvocations(mMockThinWebView);
+        FrameLayout container = (FrameLayout) helper.getResizingContainer();
+        container.measure(
+                View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(heightPx, View.MeasureSpec.EXACTLY));
+        container.layout(0, 0, widthPx, heightPx);
+        lock.unlock();
+        ArgumentCaptor<Runnable> frameCallbackCaptor = ArgumentCaptor.forClass(Runnable.class);
+        verify(mMockThinWebView).runOnNextFrame(frameCallbackCaptor.capture());
+        return frameCallbackCaptor.getValue();
+    }
+
+    private void advancePastTimeoutAndFadeDelay() {
+        ShadowChoreographer.setPaused(true);
+        try {
+            ShadowLooper.idleMainLooper(150, TimeUnit.MILLISECONDS);
+            ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS);
+            ShadowLooper.idleMainLooper(250, TimeUnit.MILLISECONDS);
+            ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS);
+            assertEquals(1.0f, mView.getAlpha(), 0.01f);
+        } finally {
+            ShadowChoreographer.setPaused(false);
+        }
     }
 }
