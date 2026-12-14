@@ -1217,12 +1217,12 @@ void WizardController::OnSignInFatalErrorScreenExit() {
 
   if (previous_screens_.contains(current_screen_) &&
       IsContextNeededForScreen(
-          previous_screens_[current_screen_]->screen_id())) {
+          previous_screens_[current_screen_.get()]->screen_id())) {
     // If the last screen user have visited before reaching SignInFatalError
     // screen was a screen that needs user context, we should not go back there
     // because the context is lost at this point. We should go to the Gaia
     // screen instead.
-    previous_screens_[current_screen_] = GetScreen(GaiaView::kScreenId);
+    previous_screens_[current_screen_.get()] = GetScreen(GaiaView::kScreenId);
   }
 
   // It's possible to get on the SignInFatalError screen both from the user pods
@@ -3148,7 +3148,7 @@ void WizardController::OnResetScreenExit() {
 void WizardController::OnDeviceModificationCanceled() {
   BaseScreen* previous_screen = nullptr;
   if (previous_screens_.contains(current_screen_)) {
-    previous_screen = previous_screens_[current_screen_];
+    previous_screen = previous_screens_[current_screen_.get()];
   }
 
   ResetCurrentScreen();
@@ -3514,7 +3514,7 @@ void WizardController::SetCurrentScreen(BaseScreen* new_current) {
   // Check if we didn't come here via the previous screen logic.
   if (current_screen_ && new_current &&
       (!previous_screens_.contains(current_screen_) ||
-       previous_screens_[current_screen_] != new_current)) {
+       previous_screens_[current_screen_.get()] != new_current)) {
     previous_screens_[new_current] = current_screen_;
   }
 
@@ -4059,7 +4059,7 @@ bool WizardController::MaybeSetToPreviousScreen() {
     return false;
   }
   auto* old_current_screen = current_screen_.get();
-  auto* previous_screen = previous_screens_[current_screen_].get();
+  auto* previous_screen = previous_screens_[current_screen_.get()].get();
 
   if (previous_screen->screen_id() == GaiaView::kScreenId) {
     wizard_context_->gaia_config.gaia_path =
