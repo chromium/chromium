@@ -3468,7 +3468,7 @@ deps = {
     'packages': [
       {
         'package': 'chromeos_internal/apps/media_app/app',
-        'version': '_qy2gz45e3h5biHg1GbPi_UuBEsWcnrsHoz85DpODA0C',
+        'version': 'sQJDNVJhc2-xcRsBbKCRzOVn1nV3vgSoiEWRTP_NOiUC',
       },
     ],
     'condition': 'checkout_chromeos and checkout_src_internal',
