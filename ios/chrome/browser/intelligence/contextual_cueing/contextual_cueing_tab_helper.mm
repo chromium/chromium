@@ -231,6 +231,7 @@ bool ContextualCueingTabHelper::RecordCueShown() {
   // later click is never attributed to an earlier one.
   shown_cue_snapshot_.reset();
   shown_cue_metrics_state_.reset();
+  settings_sheet_metrics_state_.reset();
   feature_engagement::Tracker* tracker = GetFeatureEngagementTracker();
   if (tracker && !IsIgnoreContextualCueingThresholdsEnabled()) {
     if (!tracker->ShouldTriggerHelpUI(
@@ -280,6 +281,14 @@ void ContextualCueingTabHelper::RecordCueTimedOut() {
   EndCuePresentationAsDismissed(/*record_interaction=*/false);
 }
 
+void ContextualCueingTabHelper::RecordCueSettingsSheetOpened() {
+  // Overwritten even without an active presentation, so that the sheet never
+  // records an interaction for a presentation it was not opened from.
+  settings_sheet_metrics_state_ =
+      cue_.has_value() ? shown_cue_metrics_state_ : std::nullopt;
+  EndCuePresentationAsDismissed(/*record_interaction=*/false);
+}
+
 void ContextualCueingTabHelper::RecordCueClicked() {
   std::optional<page_content_annotations::CategoryType> category =
       shown_cue_metrics_state_.has_value() ? shown_cue_metrics_state_->category
@@ -299,6 +308,27 @@ void ContextualCueingTabHelper::RecordCueClicked() {
 
   LogCueClickedToPrivateInsights();
   DismissFeatureEngagementPromo();
+}
+
+void ContextualCueingTabHelper::RecordCueEditPrompt() {
+  RecordSettingsSheetInteraction(ContextualCueingInteraction::kCueEditPrompt);
+}
+
+void ContextualCueingTabHelper::RecordCueSuggestionsSettings() {
+  RecordSettingsSheetInteraction(
+      ContextualCueingInteraction::kCueSuggestionsSettings);
+}
+
+void ContextualCueingTabHelper::RecordCueSettingsSheetDismissed() {
+  RecordSettingsSheetInteraction(ContextualCueingInteraction::kCueDismissed);
+}
+
+void ContextualCueingTabHelper::ResetCueSettingsSheetState() {
+  settings_sheet_metrics_state_.reset();
+}
+
+bool ContextualCueingTabHelper::HasActiveCuePresentationForTesting() const {
+  return shown_cue_metrics_state_.has_value();
 }
 
 void ContextualCueingTabHelper::SetContextualCueForTesting(
@@ -439,6 +469,7 @@ void ContextualCueingTabHelper::DidFinishNavigation(
   // to it.
   shown_cue_snapshot_.reset();
   shown_cue_metrics_state_.reset();
+  settings_sheet_metrics_state_.reset();
 
   if (!IsGeminiSuggestionsSettingEnabled()) {
     CancelClassification();
@@ -1137,6 +1168,7 @@ void ContextualCueingTabHelper::OnSuggestionsPreferenceChanged() {
     // keeps a later click from being logged after the user opted out.
     shown_cue_snapshot_.reset();
     shown_cue_metrics_state_.reset();
+    settings_sheet_metrics_state_.reset();
     CancelClassification();
     categories_.reset();
     page_classification_result_.reset();
@@ -1237,6 +1269,17 @@ void ContextualCueingTabHelper::RecordTerminalCueInteraction(
   }
   ShownCueMetricsState state =
       *std::exchange(shown_cue_metrics_state_, std::nullopt);
+  RecordContextualCueInteraction(interaction, state.form_factor,
+                                 state.category);
+}
+
+void ContextualCueingTabHelper::RecordSettingsSheetInteraction(
+    ContextualCueingInteraction interaction) {
+  if (!settings_sheet_metrics_state_.has_value()) {
+    return;
+  }
+  ShownCueMetricsState state =
+      *std::exchange(settings_sheet_metrics_state_, std::nullopt);
   RecordContextualCueInteraction(interaction, state.form_factor,
                                  state.category);
 }

@@ -98,19 +98,25 @@
   }];
 }
 
+- (void)geminiContextualCueSettingsMediatorDidDismiss:
+    (GeminiContextualCueSettingsMediator*)mediator {
+  CHECK_EQ(_mediator, mediator);
+  [_geminiHandler hideGeminiContextualCueSettingsModal];
+}
+
 #pragma mark - GeminiContextualCueSettingsViewControllerPresentationDelegate
 
 - (void)geminiContextualCueSettingsViewControllerDidTapDone:
     (GeminiContextualCueSettingsViewController*)controller {
   CHECK_EQ(_viewController, controller);
-  [_geminiHandler hideGeminiContextualCueSettingsModal];
+  [_mediator didDismissSheet];
 }
 
 #pragma mark - UIAdaptivePresentationControllerDelegate
 
 - (void)presentationControllerDidDismiss:
     (UIPresentationController*)presentationController {
-  [_geminiHandler hideGeminiContextualCueSettingsModal];
+  [_mediator didDismissSheet];
 }
 
 #pragma mark - Private

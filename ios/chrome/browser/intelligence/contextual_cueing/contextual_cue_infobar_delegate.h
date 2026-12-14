@@ -59,6 +59,11 @@ class ContextualCueInfobarDelegate : public ConfirmInfoBarDelegate {
   // ignored.
   void OnBannerDismissedByUser();
 
+  // Called when the user opens the contextual cue settings sheet from the
+  // banner, right before the banner is dismissed. Ends the cue presentation;
+  // the later `InfoBarDismissed()` is ignored.
+  void OnSettingsSheetOpened();
+
   // ConfirmInfoBarDelegate:
   InfoBarIdentifier GetIdentifier() const override;
   std::u16string GetTitleText() const override;

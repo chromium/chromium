@@ -1183,12 +1183,16 @@ chromium-metrics-reviews@google.com.
   <summary>
     Records how a shown Gemini contextual cue presentation ended for
     {CueInteractionSlice}. Logged at most once per cue presentation. For infobar
-    banners, a dismissal is recorded only when the user swipes the banner away;
-    a banner that times out records nothing here (timeouts are in
-    Mobile.Messages.Banner.Dismiss.InfobarTypeContextualCue). For omnibox chips,
-    no dismissal is recorded: a chip that collapses without being tapped records
-    nothing here. Nothing is recorded either when the cue is removed because of
-    a navigation, a tab switch, or Gemini being opened from another entry point.
+    banners, a dismissal is recorded only when the user swipes the banner away
+    or dismisses its settings sheet; a banner that times out records nothing
+    here (timeouts are in
+    Mobile.Messages.Banner.Dismiss.InfobarTypeContextualCue). When the user
+    opens the settings sheet from a banner, the first action taken in the sheet
+    (edit prompt, suggestions settings, or dismissal) is recorded. For omnibox
+    chips, no dismissal is recorded: a chip that collapses without being tapped
+    records nothing here. Nothing is recorded either when the cue is removed
+    because of a navigation, a tab switch, or Gemini being opened from another
+    entry point.
   </summary>
   <token key="CueInteractionSlice">
     <variant name="" summary="all contextual cue presentations"/>

@@ -176,11 +176,20 @@ TEST_F(ContextualCueInfobarBannerOverlayMediatorTest,
 }
 
 // Tests that presenting modal from banner triggers Gemini contextual cue
-// settings modal.
+// settings modal and ends the cue presentation.
 TEST_F(ContextualCueInfobarBannerOverlayMediatorTest, PresentsSettings) {
+  contextual_cueing::ContextualCueingTabHelper::CreateForWebState(
+      web_state_.get());
+  auto* tab_helper = contextual_cueing::ContextualCueingTabHelper::FromWebState(
+      web_state_.get());
+  tab_helper->SetContextualCueForTesting({});
+  ASSERT_TRUE(tab_helper->RecordCueShown());
+  ASSERT_TRUE(tab_helper->HasActiveCuePresentationForTesting());
+
   OCMExpect([mock_gemini_handler_ showGeminiContextualCueSettingsModal]);
 
   [mediator_ presentInfobarModalFromBanner];
 
+  EXPECT_FALSE(tab_helper->HasActiveCuePresentationForTesting());
   EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
 }

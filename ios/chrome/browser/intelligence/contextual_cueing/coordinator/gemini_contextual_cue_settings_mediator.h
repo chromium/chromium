@@ -28,6 +28,11 @@ class WebState;
             (GeminiContextualCueSettingsMediator*)mediator
               dismissSettingsWithCompletion:(ProceduralBlock)completion;
 
+// Notifies the coordinator that the settings sheet was dismissed without a
+// follow-up action and should now be hidden.
+- (void)geminiContextualCueSettingsMediatorDidDismiss:
+    (GeminiContextualCueSettingsMediator*)mediator;
+
 @end
 
 // Mediator for the Gemini contextual cue settings bottom sheet.
@@ -54,6 +59,11 @@ class WebState;
 
 // Disconnects the mediator from its dependencies.
 - (void)disconnect;
+
+// Handles the sheet being dismissed via the Done button or swipe down: records
+// the dismissal for the contextual cue the sheet was opened from and notifies
+// the delegate. No-op if an action or dismissal has already been handled.
+- (void)didDismissSheet;
 
 @end
 
