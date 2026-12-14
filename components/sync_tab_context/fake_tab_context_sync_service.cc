@@ -9,6 +9,7 @@
 #include "base/functional/callback.h"
 #include "base/notreached.h"
 #include "base/uuid.h"
+#include "google_apis/gaia/gaia_id.h"
 
 namespace sync_tab_context {
 
@@ -19,6 +20,10 @@ constexpr char kFakeTokenPrefix[] = "fake_decryption_token_";
 FakeTabContextSyncService::FakeTabContextSyncService() = default;
 
 FakeTabContextSyncService::~FakeTabContextSyncService() = default;
+
+GaiaId FakeTabContextSyncService::GetTrackedGaiaId() const {
+  return GaiaId("fake_gaia_id");
+}
 
 bool FakeTabContextSyncService::IsValidToken(const ContainerId& container_id,
                                              std::string_view token) const {
@@ -66,10 +71,6 @@ FakeTabContextSyncService::GetSyncControllerDelegateForContainer() {
 base::WeakPtr<syncer::DataTypeControllerDelegate>
 FakeTabContextSyncService::GetSyncControllerDelegateForItem() {
   return item_delegate_.GetWeakPtr();
-}
-
-bool FakeTabContextSyncService::IsActiveForTesting() const {
-  NOTREACHED();
 }
 
 }  // namespace sync_tab_context

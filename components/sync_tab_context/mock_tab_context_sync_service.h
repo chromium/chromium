@@ -14,6 +14,7 @@
 #include "components/sync_tab_context/container_id.h"
 #include "components/sync_tab_context/tab_context_sync_service.h"
 #include "components/sync_tab_context/upload_outcome.h"
+#include "google_apis/gaia/gaia_id.h"
 #include "testing/gmock/include/gmock/gmock.h"
 
 namespace sync_tab_context {
@@ -23,6 +24,7 @@ class MockTabContextSyncService : public TabContextSyncService {
   MockTabContextSyncService();
   ~MockTabContextSyncService() override;
 
+  MOCK_METHOD(GaiaId, GetTrackedGaiaId, (), (const, override));
   MOCK_METHOD(std::optional<ContainerId>, CreateContainer, (), (override));
   MOCK_METHOD(std::optional<ContainerId>,
               CreateContainerPossiblyUnencryptedEphemeral,
@@ -48,7 +50,6 @@ class MockTabContextSyncService : public TabContextSyncService {
               GetSyncControllerDelegateForItem,
               (),
               (override));
-  MOCK_METHOD(bool, IsActiveForTesting, (), (const, override));
 };
 
 }  // namespace sync_tab_context

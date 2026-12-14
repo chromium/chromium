@@ -11,10 +11,13 @@
 #include "base/test/mock_callback.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/sync/model/crypto/agile_symmetric_key.h"
 #include "components/sync/protocol/agile_encryption_keys.pb.h"
 #include "components/sync_tab_context/proto/ephemeral_key_service.pb.h"
+#include "google_apis/gaia/gaia_id.h"
+#include "net/http/http_request_headers.h"
 #include "net/http/http_status_code.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
 #include "services/network/test/test_url_loader_factory.h"
@@ -37,7 +40,7 @@ class HttpRpcBasedEphemeralKeyFetcherTest : public ::testing::Test {
         fetcher_(identity_test_env_.identity_manager(),
                  GetUrlLoaderFactoryGetter(),
                  GURL(kTestServerUrl)) {
-    identity_test_env_.MakePrimaryAccountAvailable(
+    primary_account_ = identity_test_env_.MakePrimaryAccountAvailable(
         "test@example.com", signin::ConsentLevel::kSignin);
     identity_test_env_.SetAutomaticIssueOfAccessTokens(true);
   }
@@ -59,7 +62,8 @@ class HttpRpcBasedEphemeralKeyFetcherTest : public ::testing::Test {
       net::HttpStatusCode status_code,
       const std::string& response_body) {
     base::test::TestFuture<std::optional<EphemeralKeyFetcher::Result>> future;
-    fetcher_.FetchEphemeralKey(future.GetCallback());
+    fetcher_.FetchEphemeralKey(primary_account_.GetGaiaId(),
+                               future.GetCallback());
     if (test_url_loader_factory_.IsPending(kTestServerUrl)) {
       test_url_loader_factory_.SimulateResponseForPendingRequest(
           kTestServerUrl, response_body, status_code);
@@ -69,6 +73,7 @@ class HttpRpcBasedEphemeralKeyFetcherTest : public ::testing::Test {
 
   base::test::TaskEnvironment task_environment_;
   signin::IdentityTestEnvironment identity_test_env_;
+  AccountInfo primary_account_;
   network::TestURLLoaderFactory test_url_loader_factory_;
   scoped_refptr<network::SharedURLLoaderFactory> test_shared_loader_factory_;
   HttpRpcBasedEphemeralKeyFetcher fetcher_;
@@ -80,7 +85,7 @@ TEST_F(HttpRpcBasedEphemeralKeyFetcherTest,
                                           GetUrlLoaderFactoryGetter(),
                                           GURL("invalid-url"));
   base::test::TestFuture<std::optional<EphemeralKeyFetcher::Result>> future;
-  fetcher.FetchEphemeralKey(future.GetCallback());
+  fetcher.FetchEphemeralKey(primary_account_.GetGaiaId(), future.GetCallback());
   EXPECT_EQ(future.Take(), std::nullopt);
 }
 
@@ -88,10 +93,59 @@ TEST_F(HttpRpcBasedEphemeralKeyFetcherTest,
        ShouldReturnNulloptWhenAccessTokenFetchFails) {
   identity_test_env_.SetAutomaticIssueOfAccessTokens(false);
   base::test::TestFuture<std::optional<EphemeralKeyFetcher::Result>> future;
-  fetcher_.FetchEphemeralKey(future.GetCallback());
+  fetcher_.FetchEphemeralKey(primary_account_.GetGaiaId(),
+                             future.GetCallback());
   identity_test_env_.WaitForAccessTokenRequestIfNecessaryAndRespondWithError(
+      primary_account_.GetAccountId(),
       GoogleServiceAuthError::FromServiceError(""));
   EXPECT_EQ(future.Take(), std::nullopt);
+}
+
+TEST_F(HttpRpcBasedEphemeralKeyFetcherTest,
+       ShouldReturnNulloptWhenAccountIsUnknown) {
+  base::test::TestFuture<std::optional<EphemeralKeyFetcher::Result>> future;
+  fetcher_.FetchEphemeralKey(GaiaId("unknown_gaia_id"), future.GetCallback());
+  EXPECT_EQ(future.Take(), std::nullopt);
+  EXPECT_FALSE(test_url_loader_factory_.IsPending(kTestServerUrl));
+}
+
+TEST_F(HttpRpcBasedEphemeralKeyFetcherTest,
+       ShouldFetchAccessTokenForRequestedAccount) {
+  const AccountInfo other_account =
+      identity_test_env_.MakeAccountAvailable("other@example.com");
+  ASSERT_NE(other_account.GetGaiaId(), primary_account_.GetGaiaId());
+  identity_test_env_.SetAutomaticIssueOfAccessTokens(false);
+
+  base::test::TestFuture<std::optional<EphemeralKeyFetcher::Result>> future;
+  fetcher_.FetchEphemeralKey(other_account.GetGaiaId(), future.GetCallback());
+  identity_test_env_.WaitForAccessTokenRequestIfNecessaryAndRespondWithToken(
+      other_account.GetAccountId(), "other_account_token", base::Time::Max());
+
+  ASSERT_TRUE(test_url_loader_factory_.IsPending(kTestServerUrl));
+  const network::TestURLLoaderFactory::PendingRequest* pending_request =
+      test_url_loader_factory_.GetPendingRequest(0);
+  ASSERT_THAT(pending_request, NotNull());
+  EXPECT_EQ(pending_request->request.headers.GetHeader(
+                net::HttpRequestHeaders::kAuthorization),
+            "Bearer other_account_token");
+
+  GenerateEphemeralKeyResponse response_proto;
+  response_proto.set_name("other_account_key");
+  response_proto.mutable_expire_time()->set_seconds(1234567890);
+  const std::unique_ptr<syncer::AgileSymmetricKey> key =
+      syncer::AgileSymmetricKey::CreateRandom();
+  response_proto.mutable_agile_symmetric_key_set()->set_primary_key_id(1);
+  sync_pb::AgileSymmetricKeySet::Key* key_entry =
+      response_proto.mutable_agile_symmetric_key_set()->add_key();
+  key_entry->set_key_id(1);
+  *key_entry->mutable_key_data() = key->ToProto();
+
+  test_url_loader_factory_.SimulateResponseForPendingRequest(
+      kTestServerUrl, response_proto.SerializeAsString(), net::HTTP_OK);
+
+  const std::optional<EphemeralKeyFetcher::Result> result = future.Take();
+  ASSERT_TRUE(result.has_value());
+  EXPECT_EQ(result->name, "other_account_key");
 }
 
 TEST_F(HttpRpcBasedEphemeralKeyFetcherTest,
@@ -132,8 +186,10 @@ TEST_F(HttpRpcBasedEphemeralKeyFetcherTest, ShouldSupportConcurrentRequests) {
   base::test::TestFuture<std::optional<EphemeralKeyFetcher::Result>> future1;
   base::test::TestFuture<std::optional<EphemeralKeyFetcher::Result>> future2;
 
-  fetcher_.FetchEphemeralKey(future1.GetCallback());
-  fetcher_.FetchEphemeralKey(future2.GetCallback());
+  fetcher_.FetchEphemeralKey(primary_account_.GetGaiaId(),
+                             future1.GetCallback());
+  fetcher_.FetchEphemeralKey(primary_account_.GetGaiaId(),
+                             future2.GetCallback());
 
   EXPECT_EQ(fetcher_.ongoing_operations_count_for_testing(), 2u);
 
@@ -190,7 +246,7 @@ TEST_F(HttpRpcBasedEphemeralKeyFetcherTest,
       .WillOnce(testing::Return(test_shared_loader_factory_));
 
   base::test::TestFuture<std::optional<EphemeralKeyFetcher::Result>> future;
-  fetcher.FetchEphemeralKey(future.GetCallback());
+  fetcher.FetchEphemeralKey(primary_account_.GetGaiaId(), future.GetCallback());
 }
 
 TEST_F(HttpRpcBasedEphemeralKeyFetcherTest,
@@ -204,7 +260,7 @@ TEST_F(HttpRpcBasedEphemeralKeyFetcherTest,
       GURL(kTestServerUrl));
 
   base::test::TestFuture<std::optional<EphemeralKeyFetcher::Result>> future;
-  fetcher.FetchEphemeralKey(future.GetCallback());
+  fetcher.FetchEphemeralKey(primary_account_.GetGaiaId(), future.GetCallback());
   EXPECT_EQ(future.Take(), std::nullopt);
 }
 

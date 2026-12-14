@@ -18,6 +18,8 @@
 #include "components/sync_tab_context/tab_context_sync_service.h"
 #include "components/sync_tab_context/upload_outcome.h"
 
+class GaiaId;
+
 namespace sync_tab_context {
 
 // Fake `TabContextSyncService` implementation for tests. Supports creating
@@ -38,6 +40,7 @@ class FakeTabContextSyncService : public TabContextSyncService {
       const ContainerId& container_id) const;
 
   // TabContextSyncService implementation.
+  GaiaId GetTrackedGaiaId() const override;
   std::optional<ContainerId> CreateContainer() override;
   std::optional<ContainerId> CreateContainerPossiblyUnencryptedEphemeral()
       override;
@@ -53,7 +56,6 @@ class FakeTabContextSyncService : public TabContextSyncService {
   GetSyncControllerDelegateForContainer() override;
   base::WeakPtr<syncer::DataTypeControllerDelegate>
   GetSyncControllerDelegateForItem() override;
-  bool IsActiveForTesting() const override;
 
  private:
   syncer::FakeDataTypeControllerDelegate container_delegate_{

@@ -14,6 +14,8 @@
 #include "components/sync_tab_context/ephemeral_key_fetcher.h"
 #include "url/gurl.h"
 
+class GaiaId;
+
 namespace network {
 class SharedURLLoaderFactory;
 }  // namespace network
@@ -43,7 +45,8 @@ class HttpRpcBasedEphemeralKeyFetcher : public EphemeralKeyFetcher {
   ~HttpRpcBasedEphemeralKeyFetcher() override;
 
   // EphemeralKeyFetcher implementation.
-  void FetchEphemeralKey(FetchCallback callback) override;
+  void FetchEphemeralKey(const GaiaId& gaia_id,
+                         FetchCallback callback) override;
 
   // Returns the number of currently ongoing fetch operations.
   size_t ongoing_operations_count_for_testing() const {

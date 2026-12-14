@@ -21,6 +21,8 @@
 #include "components/sync_tab_context/upload_outcome.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 
+class GaiaId;
+
 namespace syncer {
 class AgileSymmetricKeySet;
 class DataTypeControllerDelegate;
@@ -46,6 +48,7 @@ class TabContextSyncServiceImpl : public TabContextSyncService {
   ~TabContextSyncServiceImpl() override;
 
   // TabContextSyncService implementation.
+  GaiaId GetTrackedGaiaId() const override;
   std::optional<ContainerId> CreateContainer() override;
   std::optional<ContainerId> CreateContainerPossiblyUnencryptedEphemeral()
       override;
@@ -61,7 +64,6 @@ class TabContextSyncServiceImpl : public TabContextSyncService {
   GetSyncControllerDelegateForContainer() override;
   base::WeakPtr<syncer::DataTypeControllerDelegate>
   GetSyncControllerDelegateForItem() override;
-  bool IsActiveForTesting() const override;
 
  private:
   // Returns the encryption key set for `container_id` from either
@@ -76,12 +78,14 @@ class TabContextSyncServiceImpl : public TabContextSyncService {
   // ephemeral key (or permanently fails).
   void OnPendingEphemeralContainerCompleted(
       const ContainerId& container_id,
+      const GaiaId& expected_gaia_id,
       std::optional<std::string> pre_minted_access_token);
 
   // Called asynchronously when `backend_task_runner_` finishes compressing and
   // encrypting the page context.
   void OnPageContextCompressedAndEncrypted(
       const ContainerId& container_id,
+      const GaiaId& expected_gaia_id,
       const std::string& entry_id,
       base::OnceCallback<void(UploadOutcome)> callback,
       std::optional<sync_pb::EncryptedData> encrypted_content);
@@ -91,6 +95,7 @@ class TabContextSyncServiceImpl : public TabContextSyncService {
   // container's key set and runs `cb`.
   void OnEphemeralKeyFetchedForAccessToken(
       const ContainerId& container_id,
+      const GaiaId& expected_gaia_id,
       base::OnceCallback<void(std::optional<std::string>)> cb,
       std::optional<EphemeralKeyFetcher::Result> result);
 
@@ -105,6 +110,8 @@ class TabContextSyncServiceImpl : public TabContextSyncService {
   const std::unique_ptr<EphemeralKeyFetcher> ephemeral_key_fetcher_;
   const scoped_refptr<base::SequencedTaskRunner> backend_task_runner_;
 
+  // TODO(crbug.com/596846737): Clear pending containers when sync stops or
+  // switches accounts (or verify `expected_gaia_id` on lookup).
   absl::flat_hash_map<ContainerId,
                       std::unique_ptr<PendingEphemeralContainer>,
                       ContainerIdHash>

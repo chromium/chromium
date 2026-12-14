@@ -15,6 +15,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/uuid.h"
+#include "build/build_config.h"
 #include "chrome/browser/sync/tab_context_sync_service_factory.h"
 #include "chrome/browser/sync/test/integration/sync_service_impl_harness.h"
 #include "chrome/browser/sync/test/integration/sync_test.h"
@@ -190,6 +191,22 @@ INSTANTIATE_TEST_SUITE_P(,
                          SingleClientTabContextSyncTest,
                          GetSyncTestModes(),
                          testing::PrintToStringParamName());
+
+IN_PROC_BROWSER_TEST_P(SingleClientTabContextSyncTest,
+                       ShouldExposeTrackedGaiaId) {
+  ASSERT_TRUE(SetupClients());
+  EXPECT_TRUE(GetTabContextSyncService().GetTrackedGaiaId().empty());
+
+  ASSERT_TRUE(SetupSync());
+  EXPECT_EQ(
+      GetTabContextSyncService().GetTrackedGaiaId(),
+      GetClient(0)->GetGaiaIdForAccount(SyncTestAccount::kDefaultAccount));
+
+#if !BUILDFLAG(IS_CHROMEOS)
+  GetClient(0)->SignOutPrimaryAccount();
+  EXPECT_TRUE(GetTabContextSyncService().GetTrackedGaiaId().empty());
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+}
 
 IN_PROC_BROWSER_TEST_P(SingleClientTabContextSyncTest,
                        ShouldNotCreateContainerWithoutTrustedVaultPassphrase) {

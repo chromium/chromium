@@ -11,16 +11,18 @@
 #include "base/strings/strcat.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
-#include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/oauth_consumer_id.h"
+#include "components/signin/public/identity_manager/access_token_fetcher.h"
 #include "components/signin/public/identity_manager/access_token_info.h"
+#include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
-#include "components/signin/public/identity_manager/primary_account_access_token_fetcher.h"
 #include "components/sync/model/crypto/agile_symmetric_key_set.h"
 #include "components/sync/protocol/agile_encryption_keys.pb.h"
 #include "components/sync_tab_context/proto/ephemeral_key_service.pb.h"
 #include "google_apis/credentials_mode.h"
+#include "google_apis/gaia/core_account_id.h"
 #include "google_apis/gaia/gaia_constants.h"
+#include "google_apis/gaia/gaia_id.h"
 #include "net/base/load_flags.h"
 #include "net/http/http_request_headers.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
@@ -48,9 +50,11 @@ class HttpRpcBasedEphemeralKeyFetcher::Operation {
   using CompletionCallback = base::OnceCallback<void(std::optional<Result>)>;
 
   Operation(signin::IdentityManager* identity_manager,
+            const CoreAccountId& account_id,
             scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
             const GURL& server_url)
       : identity_manager_(identity_manager),
+        account_id_(account_id),
         url_loader_factory_(std::move(url_loader_factory)),
         server_url_(server_url) {}
 
@@ -63,13 +67,11 @@ class HttpRpcBasedEphemeralKeyFetcher::Operation {
     // by `this`, so destroying `Operation` destroys `access_token_fetcher_`
     // and cancels its callback.
     access_token_fetcher_ =
-        std::make_unique<signin::PrimaryAccountAccessTokenFetcher>(
-            signin::OAuthConsumerId::kTabContextContainersService,
-            identity_manager_,
+        identity_manager_->CreateAccessTokenFetcherForAccount(
+            account_id_, signin::OAuthConsumerId::kTabContextContainersService,
             base::BindOnce(&Operation::OnAccessTokenFetched,
                            base::Unretained(this)),
-            signin::PrimaryAccountAccessTokenFetcher::Mode::kImmediate,
-            signin::ConsentLevel::kSignin);
+            signin::AccessTokenFetcher::Mode::kImmediate);
   }
 
  private:
@@ -179,13 +181,13 @@ class HttpRpcBasedEphemeralKeyFetcher::Operation {
   }
 
   const raw_ptr<signin::IdentityManager> identity_manager_;
+  const CoreAccountId account_id_;
   const scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory_;
   const GURL server_url_;
 
   CompletionCallback completion_callback_;
 
-  std::unique_ptr<signin::PrimaryAccountAccessTokenFetcher>
-      access_token_fetcher_;
+  std::unique_ptr<signin::AccessTokenFetcher> access_token_fetcher_;
   std::unique_ptr<network::SimpleURLLoader> url_loader_;
 };
 
@@ -203,17 +205,24 @@ HttpRpcBasedEphemeralKeyFetcher::HttpRpcBasedEphemeralKeyFetcher(
 HttpRpcBasedEphemeralKeyFetcher::~HttpRpcBasedEphemeralKeyFetcher() = default;
 
 void HttpRpcBasedEphemeralKeyFetcher::FetchEphemeralKey(
+    const GaiaId& gaia_id,
     FetchCallback callback) {
+  CHECK(!gaia_id.empty());
+
   scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory =
       url_loader_factory_getter_.Run();
-  if (!server_url_.is_valid() || !url_loader_factory) {
+  const AccountInfo account_info =
+      identity_manager_->FindExtendedAccountInfoByGaiaId(gaia_id);
+  if (!server_url_.is_valid() || !url_loader_factory ||
+      account_info.GetAccountId().empty()) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(std::move(callback), std::nullopt));
     return;
   }
 
   auto op = std::make_unique<Operation>(
-      identity_manager_, std::move(url_loader_factory), server_url_);
+      identity_manager_, account_info.GetAccountId(),
+      std::move(url_loader_factory), server_url_);
   Operation* op_ptr = op.get();
   ongoing_operations_.push_back(std::move(op));
 

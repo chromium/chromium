@@ -102,15 +102,17 @@ PendingEphemeralContainer::DestroyAndTakeKey(
 
 PendingEphemeralContainer::PendingEphemeralContainer(
     const ContainerId& container_id,
+    GaiaId gaia_id,
     EphemeralKeyFetcher* ephemeral_key_fetcher,
     TabContextItemSyncBridge* item_bridge)
     : container_id_(container_id),
+      gaia_id_(std::move(gaia_id)),
       ephemeral_key_fetcher_(CHECK_DEREF(ephemeral_key_fetcher)),
       item_bridge_(CHECK_DEREF(item_bridge)),
       key_set_(CreateRandomKeySet()),
       backoff_entry_(&kBackoffPolicy) {
   CHECK(container_id_.value().is_valid());
-  CHECK(!item_bridge_->change_processor()->TrackedGaiaId().empty());
+  CHECK(!gaia_id_.empty());
   CHECK(key_set_);
   CHECK_GT(key_set_->size(), 0u);
 }
@@ -159,6 +161,7 @@ void PendingEphemeralContainer::QueueGetContainerAccessToken(
 void PendingEphemeralContainer::StartFetchAttempt() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   ephemeral_key_fetcher_->FetchEphemeralKey(
+      gaia_id_,
       base::BindOnce(&PendingEphemeralContainer::OnEphemeralKeyFetched,
                      weak_ptr_factory_.GetWeakPtr()));
 }
@@ -166,15 +169,14 @@ void PendingEphemeralContainer::StartFetchAttempt() {
 void PendingEphemeralContainer::OnEphemeralKeyFetched(
     std::optional<EphemeralKeyFetcher::Result> result) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  const GaiaId gaia_id = item_bridge_->change_processor()->TrackedGaiaId();
-  if (gaia_id.empty()) {
+  if (item_bridge_->change_processor()->TrackedGaiaId() != gaia_id_) {
     FailAndNotifyAll();
     return;
   }
 
   std::optional<std::string> access_token;
   if (result.has_value() && result->ephemeral_key) {
-    access_token = BuildContainerAccessToken(*key_set_, gaia_id, container_id_,
+    access_token = BuildContainerAccessToken(*key_set_, gaia_id_, container_id_,
                                              std::move(*result));
   }
 

@@ -20,6 +20,7 @@
 #include "components/sync_tab_context/container_id.h"
 #include "components/sync_tab_context/ephemeral_key_fetcher.h"
 #include "components/sync_tab_context/upload_outcome.h"
+#include "google_apis/gaia/gaia_id.h"
 #include "net/base/backoff_entry.h"
 
 namespace syncer {
@@ -78,11 +79,17 @@ class PendingEphemeralContainer {
 
   // Generates a random container encryption key immediately. `Start()` must be
   // called after construction to begin fetching the ephemeral key.
+  // `gaia_id` must be non-empty and identifies the account for which the
+  // ephemeral key is fetched and the `TabContextContainerAccessToken` is built;
+  // if `item_bridge`'s tracked Gaia ID does not match `gaia_id` when a fetch
+  // attempt completes, the pending container fails immediately without building
+  // an access token or uploading queued items.
   // `ephemeral_key_fetcher` and `item_bridge` must not be null and must outlive
   // `this`; `item_bridge` must also outlive any `CompletionCallback` invocation
   // (since queued item uploads are flushed immediately after
   // `CompletionCallback` returns).
   PendingEphemeralContainer(const ContainerId& container_id,
+                            GaiaId gaia_id,
                             EphemeralKeyFetcher* ephemeral_key_fetcher,
                             TabContextItemSyncBridge* item_bridge);
   PendingEphemeralContainer(const PendingEphemeralContainer&) = delete;
@@ -125,6 +132,7 @@ class PendingEphemeralContainer {
   SEQUENCE_CHECKER(sequence_checker_);
 
   const ContainerId container_id_;
+  const GaiaId gaia_id_;
   const raw_ref<EphemeralKeyFetcher> ephemeral_key_fetcher_;
   const raw_ref<TabContextItemSyncBridge> item_bridge_;
 

@@ -13,6 +13,8 @@
 #include "base/time/time.h"
 #include "components/sync/model/crypto/agile_symmetric_key_set.h"
 
+class GaiaId;
+
 namespace sync_tab_context {
 
 // Interface for fetching ephemeral keys from a server.
@@ -35,9 +37,10 @@ class EphemeralKeyFetcher {
 
   virtual ~EphemeralKeyFetcher() = default;
 
-  // Asynchronously fetches an ephemeral key and invokes `callback` upon
-  // completion.
-  virtual void FetchEphemeralKey(FetchCallback callback) = 0;
+  // Asynchronously fetches an ephemeral key for `gaia_id` (which must be
+  // non-empty) and invokes `callback` upon completion.
+  virtual void FetchEphemeralKey(const GaiaId& gaia_id,
+                                 FetchCallback callback) = 0;
 };
 
 }  // namespace sync_tab_context
