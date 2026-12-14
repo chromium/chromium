@@ -79,7 +79,7 @@ class ExtensionViewViews : public views::WebView,
 
   void OnWebContentsAttached(views::WebView*);
 
-  raw_ptr<extensions::ExtensionViewHost, DanglingUntriaged> host_;
+  raw_ptr<extensions::ExtensionViewHost> host_;
 
   // What we should set the preferred width to once the ExtensionViewViews has
   // loaded.

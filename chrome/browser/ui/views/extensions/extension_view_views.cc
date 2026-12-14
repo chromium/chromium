@@ -35,6 +35,10 @@ ExtensionViewViews::~ExtensionViewViews() {
   if (parent()) {
     parent()->RemoveChildView(this);
   }
+  if (host_) {
+    host_->set_view(nullptr);
+    host_ = nullptr;
+  }
 
   observers_.Notify(&Observer::OnViewDestroying);
 }

@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/views/extensions/extension_popup.h"
 
+#include <utility>
+
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
@@ -94,6 +96,11 @@ void ExtensionPopup::ShowPopup(
 }
 
 ExtensionPopup::~ExtensionPopup() {
+  // Ensure `extension_view_` is destroyed before `host_`.
+  if (extension_view_) {
+    RemoveChildViewT(std::exchange(extension_view_, nullptr));
+  }
+
   // The ExtensionPopup may close before it was ever shown. If so, indicate such
   // through the callback.
   if (shown_callback_) {
@@ -145,7 +152,9 @@ void ExtensionPopup::OnWidgetDestroying(views::Widget* widget) {
   anchor_widget_observation_.Reset();
   extension_registry_observation_.Reset();
   security_dialog_tracker_observation_.Reset();
-  extension_view_ = nullptr;
+  if (extension_view_) {
+    RemoveChildViewT(std::exchange(extension_view_, nullptr));
+  }
   host_.reset();
   browser_ = nullptr;
 }
@@ -237,7 +246,9 @@ void ExtensionPopup::OnExtensionUnloaded(
   if (extension->id() == host_->extension_id()) {
     // To ensure |extension_view_| cannot receive any messages that cause it to
     // try to access the host during Widget closure, destroy it immediately.
-    RemoveChildViewT(extension_view_.ExtractAsDangling());
+    if (extension_view_) {
+      RemoveChildViewT(std::exchange(extension_view_, nullptr));
+    }
 
     host_.reset();
     // Stop observing the registry immediately to prevent any subsequent
