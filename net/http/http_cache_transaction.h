@@ -566,7 +566,8 @@ class NET_EXPORT_PRIVATE HttpCache::Transaction : public HttpTransaction {
 
   // Restarts this transaction after deleting the cached data. It is meant to
   // be used when the current request cannot be fulfilled due to conflicts
-  // between the byte range request and the cached entry.
+  // between the byte range request and the cached entry. Must only be called
+  // before response headers have been returned (`!reading_`).
   int DoRestartPartialRequest();
 
   // Resets the relevant internal state to remove traces of internal processing
