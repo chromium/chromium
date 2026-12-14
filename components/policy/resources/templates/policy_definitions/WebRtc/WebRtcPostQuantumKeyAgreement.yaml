@@ -44,4 +44,5 @@ items:
 supported_on:
 - chrome.*:140-
 - chrome_os:140-
+- android:161-
 tags: []
