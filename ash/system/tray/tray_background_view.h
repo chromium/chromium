@@ -19,6 +19,7 @@
 #include "ui/base/mojom/menu_source_type.mojom-forward.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/views/context_menu_controller.h"
+#include "ui/views/controls/button/button.h"
 
 namespace base {
 class ScopedClosureRunner;
@@ -28,6 +29,7 @@ namespace ui {
 class Event;
 class Layer;
 class LayerSolidColor;
+class SimpleMenuModel;
 }  // namespace ui
 
 namespace views {

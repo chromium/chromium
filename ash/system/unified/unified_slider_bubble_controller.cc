@@ -29,6 +29,7 @@
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/views/border.h"
+#include "ui/views/layout/box_layout.h"
 
 namespace ash {
 

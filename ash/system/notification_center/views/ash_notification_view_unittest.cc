@@ -69,6 +69,7 @@
 #include "ui/views/controls/button/image_button.h"
 #include "ui/views/controls/button/label_button.h"
 #include "ui/views/controls/label.h"
+#include "ui/views/controls/progress_bar.h"
 #include "ui/views/controls/textfield/textfield.h"
 #include "ui/views/layout/layout_types.h"
 #include "ui/views/test/button_test_api.h"

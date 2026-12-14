@@ -12,6 +12,7 @@
 #include "ui/views/view.h"
 
 namespace views {
+class ImageView;
 class Label;
 }  // namespace views
 
@@ -28,8 +29,6 @@ class LoginTooltipView : public LoginBaseBubbleView {
   LoginTooltipView& operator=(const LoginTooltipView&) = delete;
 
   ~LoginTooltipView() override;
-
-  void set_text(const std::u16string& message) { label_->SetText(message); }
 
   void UpdateIcon();
 

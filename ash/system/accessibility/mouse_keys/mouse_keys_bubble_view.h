@@ -17,6 +17,11 @@
 #include "ui/views/view.h"
 #include "ui/views/widget/widget.h"
 
+namespace views {
+class ImageView;
+class Label;
+}  // namespace views
+
 namespace ash {
 
 enum class MouseKeysBubbleIconType;

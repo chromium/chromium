@@ -15,7 +15,9 @@
 #include "ui/base/metadata/metadata_header_macros.h"
 
 namespace views {
+class BoxLayoutView;
 class ImageButton;
+class Label;
 }
 
 namespace ash {

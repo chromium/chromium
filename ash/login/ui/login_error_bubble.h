@@ -12,6 +12,10 @@
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/views/view.h"
 
+namespace views {
+class ImageView;
+}  // namespace views
+
 namespace ash {
 
 // An error bubble shown on the login/lock screen, for example the bubble
