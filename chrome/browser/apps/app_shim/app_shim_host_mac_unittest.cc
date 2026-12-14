@@ -11,16 +11,20 @@
 #include <utility>
 #include <vector>
 
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_simple_task_runner.h"
 #include "chrome/browser/apps/app_shim/app_shim_host_bootstrap_mac.h"
 #include "chrome/common/mac/app_shim.mojom.h"
+#include "components/variations/net/variations_command_line.h"
 #include "content/public/test/browser_task_environment.h"
 #include "mojo/public/cpp/bindings/pending_associated_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
@@ -52,6 +56,20 @@ class TestingAppShim : public chrome::mojom::AppShim {
     return launch_done_result_;
   }
 
+  const variations::VariationsCommandLine& GetFeatureState() const {
+    EXPECT_TRUE(received_launch_done_result_);
+    return received_feature_state_;
+  }
+
+  void WaitForLaunchResult() {
+    if (received_launch_done_result_) {
+      return;
+    }
+    base::RunLoop run_loop;
+    on_launch_done_closure_ = run_loop.QuitClosure();
+    run_loop.Run();
+  }
+
  private:
   void OnShimConnectedDone(
       chrome::mojom::AppShimLaunchResult result,
@@ -59,6 +77,10 @@ class TestingAppShim : public chrome::mojom::AppShim {
       mojo::PendingReceiver<chrome::mojom::AppShim> app_shim_receiver) {
     received_launch_done_result_ = true;
     launch_done_result_ = result;
+    received_feature_state_ = std::move(feature_state);
+    if (on_launch_done_closure_) {
+      std::move(on_launch_done_closure_).Run();
+    }
   }
 
   // chrome::mojom::AppShim implementation.
@@ -90,6 +112,8 @@ class TestingAppShim : public chrome::mojom::AppShim {
   bool received_launch_done_result_ = false;
   chrome::mojom::AppShimLaunchResult launch_done_result_ =
       chrome::mojom::AppShimLaunchResult::kSuccess;
+  variations::VariationsCommandLine received_feature_state_;
+  base::OnceClosure on_launch_done_closure_;
 
   mojo::Remote<chrome::mojom::AppShimHostBootstrap> host_bootstrap_remote_;
 };
@@ -207,7 +231,26 @@ class AppShimHostTest : public testing::Test,
     return shim_->GetLaunchResult();
   }
 
+  chrome::mojom::AppShimLaunchResult WaitForLaunchResult() {
+    shim_->WaitForLaunchResult();
+    return shim_->GetLaunchResult();
+  }
+
+  const variations::VariationsCommandLine& GetFeatureState() {
+    shim_->WaitForLaunchResult();
+    return shim_->GetFeatureState();
+  }
+
   void SimulateDisconnect() { host_remote_.reset(); }
+
+  void WaitForDisconnect() {
+    if (!host_) {
+      return;
+    }
+    base::RunLoop run_loop;
+    on_process_disconnected_closure_ = run_loop.QuitClosure();
+    run_loop.Run();
+  }
 
  protected:
   // AppShimHostBootstrap::Client:
@@ -240,6 +283,9 @@ class AppShimHostTest : public testing::Test,
     DCHECK_EQ(host, host_.get());
     host_ = nullptr;
     ++close_count_;
+    if (on_process_disconnected_closure_) {
+      std::move(on_process_disconnected_closure_).Run();
+    }
   }
   void OnShimFocus(AppShimHost* host) override { ++focus_count_; }
   void OnShimReopen(AppShimHost* host) override {}
@@ -266,6 +312,7 @@ class AppShimHostTest : public testing::Test,
   int focus_count_ = 0;
   apps::ShimLaunchedCallback launched_callback_;
   apps::ShimTerminatedCallback terminated_callback_;
+  base::OnceClosure on_process_disconnected_closure_;
   std::unique_ptr<TestingAppShimHost> host_;
 
  private:
@@ -464,5 +511,25 @@ TEST_F(AppShimHostTest, TestLifecycleMetricsDisconnectedBeforeHandshake) {
   histogram_tester.ExpectUniqueSample(
       "Apps.AppShim.LaunchResult.Normal",
       AppShimHost::LaunchResult::kSuccessAfterRecreate, 1);
+  AppShimHostBootstrap::SetClient(nullptr);
+}
+
+TEST_F(AppShimHostTest, PropagatesVariationCountryOverMojo) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  {
+    auto feature_list = std::make_unique<base::FeatureList>();
+    feature_list->SetVariationCountry("us");
+    scoped_feature_list.InitWithFeatureList(std::move(feature_list));
+  }
+
+  AppShimHostBootstrap::SetClient(this);
+  DoOnShimConnectedOverMojo(chrome::mojom::AppShimLaunchType::kNormal);
+  EXPECT_EQ(chrome::mojom::AppShimLaunchResult::kSuccess,
+            WaitForLaunchResult());
+  EXPECT_EQ("us", GetFeatureState().variation_country);
+
+  SimulateDisconnect();
+  WaitForDisconnect();
+  EXPECT_EQ(nullptr, host());
   AppShimHostBootstrap::SetClient(nullptr);
 }

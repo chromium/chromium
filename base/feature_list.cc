@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "base/base_switches.h"
+#include "base/check.h"
 #include "base/check_is_test.h"
 #include "base/command_line.h"
 #include "base/compiler_specific.h"
@@ -39,6 +40,7 @@
 #include "base/metrics/persistent_memory_allocator.h"
 #include "base/metrics/runtime_field_trial_overrides.h"
 #include "base/no_destructor.h"
+#include "base/not_fatal_until.h"
 #include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/pickle.h"
@@ -548,12 +550,15 @@ void FeatureList::InitFromSharedMemory(PersistentMemoryAllocator* allocator) {
 }
 
 void FeatureList::SetVariationCountry(std::string_view variation_country) {
-  DCHECK(!initialized_);
+  CHECK(!initialized_, base::NotFatalUntil::M163);
+  if (initialized_) {
+    return;
+  }
   variation_country_ = ToLowerASCII(variation_country);
 }
 
 std::string_view FeatureList::GetVariationCountry(
-    PassKey<test::ScopedFeatureList>) const {
+    PassKey<test::ScopedFeatureList, variations::VariationsCommandLine>) const {
   return variation_country_;
 }
 

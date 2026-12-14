@@ -474,8 +474,8 @@ bool AppShimController::FindOrLaunchChrome() {
   // testing and development with custom feature or field trial configurations.
   static constexpr const char* switches_to_forward[] = {
       switches::kEnableFeatures, switches::kDisableFeatures,
-      switches::kForceFieldTrials,
-      variations::switches::kForceFieldTrialParams};
+      switches::kForceFieldTrials, variations::switches::kForceFieldTrialParams,
+      variations::switches::kVariationsOverrideCountry};
   for (const char* switch_name : switches_to_forward) {
     if (app_command_line->HasSwitch(switch_name)) {
       browser_command_line.AppendSwitchASCII(

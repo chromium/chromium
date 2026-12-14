@@ -26,6 +26,7 @@
 #include "base/strings/string_view_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/types/pass_key.h"
 #include "base/values.h"
 #include "components/variations/field_trial_config/field_trial_util.h"
 #include "components/variations/net/variations_command_line.h"
@@ -70,14 +71,17 @@ void MaybeUnpackVariationsStateFile() {
   if (command_line->HasSwitch(::switches::kForceFieldTrials) ||
       command_line->HasSwitch(variations::switches::kForceFieldTrialParams) ||
       command_line->HasSwitch(::switches::kEnableFeatures) ||
-      command_line->HasSwitch(::switches::kDisableFeatures)) {
+      command_line->HasSwitch(::switches::kDisableFeatures) ||
+      command_line->HasSwitch(
+          variations::switches::kVariationsOverrideCountry)) {
     std::string msg = base::StringPrintf(
         "--%s can not work with other field-trial related flags:"
-        " --%s, --%s, --%s, --%s",
+        " --%s, --%s, --%s, --%s, --%s",
         variations::switches::kVariationsStateFile,
         ::switches::kForceFieldTrials,
         variations::switches::kForceFieldTrialParams,
-        ::switches::kEnableFeatures, ::switches::kDisableFeatures);
+        ::switches::kEnableFeatures, ::switches::kDisableFeatures,
+        variations::switches::kVariationsOverrideCountry);
     ExitWithMessage(msg);
   }
 
@@ -169,8 +173,11 @@ VariationsCommandLine VariationsCommandLine::GetForCurrentProcess() {
   base::FieldTrialList::AllStatesToString(&result.field_trial_states);
   result.field_trial_params =
       base::FieldTrialList::AllParamsToString(&EscapeValue);
-  base::FeatureList::GetInstance()->GetFeatureOverrides(
-      &result.enable_features, &result.disable_features);
+  const base::FeatureList* feature_list = base::FeatureList::GetInstance();
+  feature_list->GetFeatureOverrides(&result.enable_features,
+                                    &result.disable_features);
+  result.variation_country = std::string(feature_list->GetVariationCountry(
+      base::PassKey<VariationsCommandLine>()));
   return result;
 }
 
@@ -185,6 +192,8 @@ VariationsCommandLine VariationsCommandLine::GetForCommandLine(
       command_line.GetSwitchValueASCII(::switches::kEnableFeatures);
   result.disable_features =
       command_line.GetSwitchValueASCII(::switches::kDisableFeatures);
+  result.variation_country =
+      command_line.GetSwitchValueASCII(switches::kVariationsOverrideCountry);
   return result;
 }
 
@@ -196,6 +205,8 @@ std::string VariationsCommandLine::ToString() const {
       GenerateParam(switches::kForceFieldTrialParams, field_trial_params));
   output.append(GenerateParam(::switches::kEnableFeatures, enable_features));
   output.append(GenerateParam(::switches::kDisableFeatures, disable_features));
+  output.append(
+      GenerateParam(switches::kVariationsOverrideCountry, variation_country));
   output.append(" --");
   output.append(switches::kDisableFieldTrialTestingConfig);
   return output;
@@ -219,6 +230,10 @@ void VariationsCommandLine::ApplyToCommandLine(
     command_line.AppendSwitchASCII(::switches::kDisableFeatures,
                                    disable_features);
   }
+  if (!variation_country.empty()) {
+    command_line.AppendSwitchASCII(switches::kVariationsOverrideCountry,
+                                   variation_country);
+  }
   command_line.AppendSwitch(switches::kDisableFieldTrialTestingConfig);
 }
 
@@ -231,6 +246,14 @@ void VariationsCommandLine::ApplyToFeatureAndFieldTrialList(
     base::FieldTrialList::CreateTrialsFromString(field_trial_states);
   }
   feature_list->InitFromCommandLine(enable_features, disable_features);
+  // Preserve any variation country already set on `feature_list` (for example,
+  // from an explicit `--variations-override-country` command-line switch),
+  // matching first-caller-wins feature override semantics.
+  if (!variation_country.empty() &&
+      feature_list->GetVariationCountry(base::PassKey<VariationsCommandLine>())
+          .empty()) {
+    feature_list->SetVariationCountry(variation_country);
+  }
 }
 
 std::optional<VariationsCommandLine> VariationsCommandLine::ReadFromFile(
@@ -264,6 +287,8 @@ std::optional<VariationsCommandLine> VariationsCommandLine::ReadFromString(
       GetStringFromDict(*dict, ::switches::kEnableFeatures);
   result.disable_features =
       GetStringFromDict(*dict, ::switches::kDisableFeatures);
+  result.variation_country =
+      GetStringFromDict(*dict, switches::kVariationsOverrideCountry);
   return result;
 }
 
@@ -282,7 +307,8 @@ bool VariationsCommandLine::WriteToString(std::string* serialized_json) const {
           .Set(::switches::kForceFieldTrials, field_trial_states)
           .Set(switches::kForceFieldTrialParams, field_trial_params)
           .Set(::switches::kEnableFeatures, enable_features)
-          .Set(::switches::kDisableFeatures, disable_features);
+          .Set(::switches::kDisableFeatures, disable_features)
+          .Set(switches::kVariationsOverrideCountry, variation_country);
   JSONStringValueSerializer serializer(serialized_json);
   return serializer.Serialize(dict);
 }

@@ -15,7 +15,8 @@ bool StructTraits<chrome::mojom::FeatureStateDataView,
   return data.ReadFieldTrialStates(&out->field_trial_states) &&
          data.ReadFieldTrialParams(&out->field_trial_params) &&
          data.ReadEnableFeatures(&out->enable_features) &&
-         data.ReadDisableFeatures(&out->disable_features);
+         data.ReadDisableFeatures(&out->disable_features) &&
+         data.ReadVariationCountry(&out->variation_country);
 }
 
 }  // namespace mojo

@@ -32,6 +32,10 @@ struct StructTraits<chrome::mojom::FeatureStateDataView,
       const variations::VariationsCommandLine& v) {
     return v.disable_features;
   }
+  static const std::string& variation_country(
+      const variations::VariationsCommandLine& v) {
+    return v.variation_country;
+  }
   static bool Read(chrome::mojom::FeatureStateDataView data,
                    variations::VariationsCommandLine* out);
 };

@@ -244,6 +244,7 @@ struct FeatureState {
   string field_trial_params;
   string enable_features;
   string disable_features;
+  string variation_country;
 };
 
 // The initial interface provided by the browser process. Used to bootstrap to

@@ -64,6 +64,13 @@ BASE_FEATURE(kFeatureOffByDefault,
              kFeatureOffByDefaultName,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+BASE_FEATURE_WITH_COUNTRY_RESTRICTIONS(kFeatureDisabledInUs,
+                                       base::FEATURE_DISABLED_FOR_COUNTRIES,
+                                       "us");
+BASE_FEATURE_WITH_COUNTRY_RESTRICTIONS(kFeatureEnabledInDe,
+                                       base::FEATURE_ENABLED_FOR_COUNTRIES,
+                                       "de");
+
 void PersistFeatureState(
     const variations::VariationsCommandLine& feature_state) {
   feature_state.WriteToFile(base::PathService::CheckedGet(chrome::DIR_USER_DATA)
@@ -105,14 +112,19 @@ TEST_F(AppShimControllerTest, FeatureStateFromCommandLine) {
                                  kFeatureOffByDefaultName);
   command_line.AppendSwitchASCII(switches::kDisableFeatures,
                                  kFeatureOnByDefaultName);
+  command_line.AppendSwitchASCII(
+      variations::switches::kVariationsOverrideCountry, "us");
   AppShimController::PreInitFeatureState(command_line);
 
   base::FeatureList::GetInstance()->AddEarlyAllowedFeatureForTesting(
       kFeatureOnByDefaultName);
   base::FeatureList::GetInstance()->AddEarlyAllowedFeatureForTesting(
       kFeatureOffByDefaultName);
+  base::FeatureList::GetInstance()->AddEarlyAllowedFeatureForTesting(
+      kFeatureDisabledInUs.name);
   EXPECT_FALSE(base::FeatureList::IsEnabled(kFeatureOnByDefault));
   EXPECT_TRUE(base::FeatureList::IsEnabled(kFeatureOffByDefault));
+  EXPECT_FALSE(base::FeatureList::IsEnabled(kFeatureDisabledInUs));
   EXPECT_FALSE(base::FeatureList::GetEarlyAccessedFeatureForTesting());
 }
 
@@ -123,6 +135,7 @@ TEST_F(AppShimControllerTest, FeatureStateFromFeatureFile) {
   variations::VariationsCommandLine feature_state;
   feature_state.enable_features = kFeatureOffByDefaultName;
   feature_state.disable_features = kFeatureOnByDefaultName;
+  feature_state.variation_country = "us";
   PersistFeatureState(feature_state);
 
   base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
@@ -132,8 +145,11 @@ TEST_F(AppShimControllerTest, FeatureStateFromFeatureFile) {
       kFeatureOnByDefaultName);
   base::FeatureList::GetInstance()->AddEarlyAllowedFeatureForTesting(
       kFeatureOffByDefaultName);
+  base::FeatureList::GetInstance()->AddEarlyAllowedFeatureForTesting(
+      kFeatureDisabledInUs.name);
   EXPECT_FALSE(base::FeatureList::IsEnabled(kFeatureOnByDefault));
   EXPECT_TRUE(base::FeatureList::IsEnabled(kFeatureOffByDefault));
+  EXPECT_FALSE(base::FeatureList::IsEnabled(kFeatureDisabledInUs));
   EXPECT_FALSE(base::FeatureList::GetEarlyAccessedFeatureForTesting());
 }
 
@@ -144,19 +160,28 @@ TEST_F(AppShimControllerTest, FeatureStateFromFeatureFileAndCommandLine) {
   variations::VariationsCommandLine feature_state;
   feature_state.enable_features = kFeatureOffByDefaultName;
   feature_state.disable_features = kFeatureOnByDefaultName;
+  feature_state.variation_country = "us";
   PersistFeatureState(feature_state);
 
   base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
   command_line.AppendSwitchASCII(switches::kDisableFeatures,
                                  kFeatureOffByDefaultName);
+  command_line.AppendSwitchASCII(
+      variations::switches::kVariationsOverrideCountry, "de");
   AppShimController::PreInitFeatureState(command_line);
 
   base::FeatureList::GetInstance()->AddEarlyAllowedFeatureForTesting(
       kFeatureOnByDefaultName);
   base::FeatureList::GetInstance()->AddEarlyAllowedFeatureForTesting(
       kFeatureOffByDefaultName);
+  base::FeatureList::GetInstance()->AddEarlyAllowedFeatureForTesting(
+      kFeatureDisabledInUs.name);
+  base::FeatureList::GetInstance()->AddEarlyAllowedFeatureForTesting(
+      kFeatureEnabledInDe.name);
   EXPECT_FALSE(base::FeatureList::IsEnabled(kFeatureOnByDefault));
   EXPECT_FALSE(base::FeatureList::IsEnabled(kFeatureOffByDefault));
+  EXPECT_TRUE(base::FeatureList::IsEnabled(kFeatureDisabledInUs));
+  EXPECT_TRUE(base::FeatureList::IsEnabled(kFeatureEnabledInDe));
   EXPECT_FALSE(base::FeatureList::GetEarlyAccessedFeatureForTesting());
 }
 
@@ -197,17 +222,22 @@ TEST_F(AppShimControllerTest, FinalizeFeatureState) {
 
   base::FeatureList::GetInstance()->AddEarlyAllowedFeatureForTesting(
       kFeatureOffByDefaultName);
+  base::FeatureList::GetInstance()->AddEarlyAllowedFeatureForTesting(
+      kFeatureDisabledInUs.name);
   EXPECT_TRUE(base::FeatureList::IsEnabled(kFeatureOffByDefault));
+  EXPECT_TRUE(base::FeatureList::IsEnabled(kFeatureDisabledInUs));
   EXPECT_FALSE(base::FeatureList::GetEarlyAccessedFeatureForTesting());
 
   variations::VariationsCommandLine feature_state;
   feature_state.enable_features = "";
   feature_state.disable_features = base::JoinString(
       {kFeatureOnByDefaultName, kFeatureOffByDefaultName}, ",");
+  feature_state.variation_country = "us";
   AppShimController::FinalizeFeatureState(std::move(feature_state),
                                           io_thread_runner);
   EXPECT_FALSE(base::FeatureList::IsEnabled(kFeatureOnByDefault));
   EXPECT_FALSE(base::FeatureList::IsEnabled(kFeatureOffByDefault));
+  EXPECT_FALSE(base::FeatureList::IsEnabled(kFeatureDisabledInUs));
   EXPECT_FALSE(base::FeatureList::GetEarlyAccessedFeatureForTesting());
 
   // Verify that AppShimController did not leave the io thread blocked.

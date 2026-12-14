@@ -6,9 +6,14 @@
 
 #include <stddef.h>
 
+#include <memory>
+#include <optional>
+#include <utility>
+
 #include "base/base64.h"
 #include "base/base_switches.h"
 #include "base/command_line.h"
+#include "base/feature_list.h"
 #include "base/files/file_util.h"
 #include "base/metrics/field_trial.h"
 #include "base/metrics/field_trial_params.h"
@@ -29,11 +34,23 @@
 namespace variations {
 namespace {
 
+BASE_FEATURE_WITH_COUNTRY_RESTRICTIONS(kTestCountryEnabledInUs,
+                                       base::FEATURE_ENABLED_FOR_COUNTRIES,
+                                       "us");
+BASE_FEATURE_WITH_COUNTRY_RESTRICTIONS(kTestCountryDisabledInUs,
+                                       base::FEATURE_DISABLED_FOR_COUNTRIES,
+                                       "us");
+
 TEST(VariationsCommandLineTest, TestGetVariationsCommandLine) {
   std::string trial_list = "trial1/group1/*trial2/group2";
   std::string param_list = "trial1.group1:p1/v1/p2/2";
   std::string enable_feature_list = "feature1<trial1";
   std::string disable_feature_list = "feature2<trial2";
+
+  auto base_feature_list = std::make_unique<base::FeatureList>();
+  base_feature_list->SetVariationCountry("us");
+  base::test::ScopedFeatureList country_feature_list;
+  country_feature_list.InitWithFeatureList(std::move(base_feature_list));
 
   AssociateParamsFromString(param_list);
   base::FieldTrialList::CreateTrialsFromString(trial_list);
@@ -46,6 +63,8 @@ TEST(VariationsCommandLineTest, TestGetVariationsCommandLine) {
   EXPECT_NE(output.find(param_list), std::string::npos);
   EXPECT_NE(output.find(enable_feature_list), std::string::npos);
   EXPECT_NE(output.find(disable_feature_list), std::string::npos);
+  EXPECT_NE(output.find("--variations-override-country=\"us\""),
+            std::string::npos);
 }
 
 TEST(VariationsCommandLineTest, WriteReadToString_Normal) {
@@ -54,6 +73,7 @@ TEST(VariationsCommandLineTest, WriteReadToString_Normal) {
   vc1.field_trial_params = "trial1.group1:p1/v1/p2/2";
   vc1.enable_features = "feature1<trial1";
   vc1.disable_features = "feature2<trial2";
+  vc1.variation_country = "us";
   std::string content;
   ASSERT_TRUE(vc1.WriteToString(&content));
   auto optional_vc = VariationsCommandLine::ReadFromString(content);
@@ -62,6 +82,20 @@ TEST(VariationsCommandLineTest, WriteReadToString_Normal) {
   ASSERT_EQ(vc1.field_trial_params, optional_vc->field_trial_params);
   ASSERT_EQ(vc1.enable_features, optional_vc->enable_features);
   ASSERT_EQ(vc1.disable_features, optional_vc->disable_features);
+  ASSERT_EQ(vc1.variation_country, optional_vc->variation_country);
+
+  // Legacy JSON without "variations-override-country" deserializes cleanly and
+  // omits the switch when serialized back to command-line form.
+  std::optional<VariationsCommandLine> legacy_vc =
+      VariationsCommandLine::ReadFromString(
+          R"({"enable-features":"F1","disable-features":"F2"})");
+  ASSERT_TRUE(legacy_vc.has_value());
+  EXPECT_TRUE(legacy_vc->variation_country.empty());
+  EXPECT_EQ(legacy_vc->ToString().find(switches::kVariationsOverrideCountry),
+            std::string::npos);
+  base::CommandLine cmdline(base::CommandLine::NO_PROGRAM);
+  legacy_vc->ApplyToCommandLine(cmdline);
+  EXPECT_FALSE(cmdline.HasSwitch(switches::kVariationsOverrideCountry));
 }
 
 const char* TEST_VARIATIONS =
@@ -69,7 +103,8 @@ const char* TEST_VARIATIONS =
 "force-fieldtrials":"*A/B/*C/D",
 "force-fieldtrial-params":"P1:P2",
 "enable-features":"F1<F1,F2<F2",
-"disable-features":"F3<F3,F4<F4"
+"disable-features":"F3<F3,F4<F4",
+"variations-override-country":"us"
 })";
 
 TEST(VariationsCommandLineTest, MaybeUnpackVariationsStateFile_Encoded) {
@@ -102,6 +137,12 @@ TEST(VariationsCommandLineTest, MaybeUnpackVariationsStateFile_Encoded) {
   value = cmdline->GetSwitchValueASCII(::switches::kDisableFeatures);
   ASSERT_EQ(value, "F3<F3,F4<F4");
 
+  ASSERT_TRUE(
+      cmdline->HasSwitch(variations::switches::kVariationsOverrideCountry));
+  value = cmdline->GetSwitchValueASCII(
+      variations::switches::kVariationsOverrideCountry);
+  ASSERT_EQ(value, "us");
+
   ASSERT_FALSE(cmdline->HasSwitch(variations::switches::kVariationsStateFile));
 }
 
@@ -112,6 +153,59 @@ TEST(VariationsCommandLineTest, MaybeUnpackVariationsStateFile_MixFieldTrial) {
                              "file.txt");
   cmdline->AppendSwitchASCII(::switches::kForceFieldTrials, "fieldtrail");
   BASE_EXPECT_DEATH(MaybeUnpackVariationsStateFile(), "");
+}
+
+TEST(VariationsCommandLineTest,
+     MaybeUnpackVariationsStateFile_MixVariationCountry) {
+  base::test::ScopedCommandLine scoped_cmdline;
+  base::CommandLine* cmdline = scoped_cmdline.GetProcessCommandLine();
+  cmdline->AppendSwitchASCII(variations::switches::kVariationsStateFile,
+                             "file.txt");
+  cmdline->AppendSwitchASCII(variations::switches::kVariationsOverrideCountry,
+                             "us");
+  BASE_EXPECT_DEATH(MaybeUnpackVariationsStateFile(), "");
+}
+
+TEST(VariationsCommandLineTest,
+     ApplyToFeatureAndFieldTrialList_VariationCountry) {
+  {
+    VariationsCommandLine vc;
+    vc.variation_country = "us";
+    auto feature_list = std::make_unique<base::FeatureList>();
+    vc.ApplyToFeatureAndFieldTrialList(feature_list.get());
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitWithFeatureList(std::move(feature_list));
+
+    EXPECT_TRUE(base::FeatureList::IsEnabled(kTestCountryEnabledInUs));
+    EXPECT_FALSE(base::FeatureList::IsEnabled(kTestCountryDisabledInUs));
+  }
+
+  // `GetForCommandLine()` round-trips --variations-override-country.
+  {
+    base::CommandLine cmdline(base::CommandLine::NO_PROGRAM);
+    cmdline.AppendSwitchASCII(switches::kVariationsOverrideCountry, "us");
+    VariationsCommandLine vc =
+        VariationsCommandLine::GetForCommandLine(cmdline);
+    EXPECT_EQ(vc.variation_country, "us");
+  }
+
+  // First caller wins when `ApplyToFeatureAndFieldTrialList()` is called twice
+  // (e.g. command-line overrides applied before a persisted state file).
+  {
+    VariationsCommandLine cmdline_vc;
+    cmdline_vc.variation_country = "us";
+    VariationsCommandLine file_vc;
+    file_vc.variation_country = "de";
+
+    auto feature_list = std::make_unique<base::FeatureList>();
+    cmdline_vc.ApplyToFeatureAndFieldTrialList(feature_list.get());
+    file_vc.ApplyToFeatureAndFieldTrialList(feature_list.get());
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitWithFeatureList(std::move(feature_list));
+
+    EXPECT_TRUE(base::FeatureList::IsEnabled(kTestCountryEnabledInUs));
+    EXPECT_FALSE(base::FeatureList::IsEnabled(kTestCountryDisabledInUs));
+  }
 }
 
 TEST(VariationsCommandLineTest, MaybeUnpackVariationsStateFile_FileNonExist) {

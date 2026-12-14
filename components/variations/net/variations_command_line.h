@@ -57,6 +57,7 @@ struct VariationsCommandLine {
   std::string field_trial_params;
   std::string enable_features;
   std::string disable_features;
+  std::string variation_country;
 
   VariationsCommandLine();
   ~VariationsCommandLine();
