@@ -158,10 +158,15 @@
                      return;
                    }
                    [strongSelf scopeVoiceOverToFirstRunSheet];
-                   if (strongSelf->_firstRunType ==
-                       GeminiFirstRunType::kNewUser) {
-                     // Record the First Run was shown.
-                     RecordFirstRunShown();
+                   switch (strongSelf->_firstRunType) {
+                     case GeminiFirstRunType::kNewUser:
+                       RecordFirstRunShown();
+                       break;
+                     case GeminiFirstRunType::kActor:
+                       RecordActorFirstRunShown();
+                       break;
+                     case GeminiFirstRunType::kLive:
+                       break;
                    }
                  }];
   [super start];

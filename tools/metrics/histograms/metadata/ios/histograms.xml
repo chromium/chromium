@@ -3415,6 +3415,17 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="IOS.Gemini.Actor.FRE.ConsentAction"
+    enum="IOSGeminiFirstRunAction" expires_after="2027-06-11">
+  <owner>ginnyhuang@chromium.org</owner>
+  <owner>bling-alchemy-eng@google.com</owner>
+  <summary>
+    Records the user's action on the Gemini Actor First Run Experience consent
+    screen, including accept/dismiss decisions and link clicks. Recorded when
+    the user taps a button or link on the Actor FRE consent screen.
+  </summary>
+</histogram>
+
 <histogram name="IOS.Gemini.AISummarization.AccountStatus"
     enum="GeminiAppSwitcherAccountStatus" expires_after="2027-04-01">
   <owner>joemerramos@google.com</owner>

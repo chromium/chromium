@@ -332,6 +332,10 @@ void RecordFirstRunConsentAction(IOSGeminiFirstRunAction action,
   base::UmaHistogramEnumeration(kFirstRunConsentActionHistogram, action);
 }
 
+void RecordActorFirstRunConsentAction(IOSGeminiFirstRunAction action) {
+  base::UmaHistogramEnumeration(kActorFirstRunConsentActionHistogram, action);
+}
+
 void RecordLiveFREOutcome(IOSGeminiLiveFREOutcome outcome) {
   base::UmaHistogramEnumeration(kGeminiLiveFREOutcomeHistogram, outcome);
 }
@@ -511,6 +515,10 @@ void RecordGeminiQuotaReached() {
 
 void RecordFirstRunShown() {
   base::RecordAction(base::UserMetricsAction("MobileGeminiFREShown"));
+}
+
+void RecordActorFirstRunShown() {
+  base::RecordAction(base::UserMetricsAction("MobileGeminiActorFREShown"));
 }
 
 void RecordFirstResponseReceived() {

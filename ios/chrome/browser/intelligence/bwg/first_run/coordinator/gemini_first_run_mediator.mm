@@ -190,11 +190,8 @@
       break;
     }
     case GeminiFirstRunType::kActor: {
+      RecordActorFirstRunConsentAction(IOSGeminiFirstRunAction::kAccept);
       gemini::UpdateUserConsentToActorPrefs(YES, _prefService);
-      // TODO(crbug.com/532195928): Prompt for OS notification permission
-      // if not yet enabled, without blocking task creation on denial. Also,
-      // show the one-time "You can keep browsing other tabs" message notice
-      // when the first task starts.
       __weak __typeof(self) weakSelf = self;
       [_delegate dismissGeminiConsentUIWithCompletion:^{
         [weakSelf handleFRECompletion:YES];
@@ -212,8 +209,10 @@
       gemini::UpdateUserConsentPrefs(NO, _prefService);
       [self handleFRECompletion:NO];
       break;
-    case GeminiFirstRunType::kLive:
-    case GeminiFirstRunType::kActor: {
+    case GeminiFirstRunType::kActor:
+      RecordActorFirstRunConsentAction(IOSGeminiFirstRunAction::kDismiss);
+      [[fallthrough]];
+    case GeminiFirstRunType::kLive: {
       __weak __typeof(self) weakSelf = self;
       [_delegate dismissGeminiConsentUIWithCompletion:^{
         [weakSelf handleFRECompletion:NO];
@@ -238,7 +237,7 @@
       RecordLiveFREConsentLinkClick();
       break;
     case GeminiFirstRunType::kActor:
-      // TODO(crbug.com/532195928): Record.
+      RecordActorFirstRunConsentAction(IOSGeminiFirstRunAction::kLinkClick);
       break;
     case GeminiFirstRunType::kNewUser:
       RecordFirstRunConsentAction(IOSGeminiFirstRunAction::kLinkClick,

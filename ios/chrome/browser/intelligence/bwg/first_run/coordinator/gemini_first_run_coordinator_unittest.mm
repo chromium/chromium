@@ -10,9 +10,15 @@
 #import <memory>
 
 #import "base/apple/foundation_util.h"
+#import "base/functional/callback_helpers.h"
 #import "base/memory/raw_ptr.h"
+#import "base/metrics/user_metrics.h"
+#import "base/test/bind.h"
 #import "base/test/metrics/histogram_tester.h"
+#import "base/test/metrics/user_action_tester.h"
 #import "base/test/scoped_feature_list.h"
+#import "base/test/test_future.h"
+#import "base/time/time.h"
 #import "components/feature_engagement/public/event_constants.h"
 #import "components/feature_engagement/test/mock_tracker.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
@@ -109,7 +115,10 @@ class GeminiFirstRunCoordinatorTest : public PlatformTest {
                              forProtocol:@protocol(SceneCommands)];
   }
 
-  void StartCoordinatorWithEntryPoint(gemini::EntryPoint entryPoint) {
+  void StartCoordinator(
+      gemini::EntryPoint entry_point,
+      GeminiFirstRunType first_run_type = GeminiFirstRunType::kNewUser,
+      void (^completion_handler)(BOOL success) = nil) {
     base_view_controller_ = [[UIViewController alloc] init];
     scoped_window_ = std::make_unique<ScopedKeyWindow>();
     [scoped_window_->Get() setRootViewController:base_view_controller_];
@@ -118,11 +127,15 @@ class GeminiFirstRunCoordinatorTest : public PlatformTest {
     coordinator_ = [[GeminiFirstRunCoordinator alloc]
         initWithBaseViewController:base_view_controller_
                            browser:browser_.get()
-                    fromEntryPoint:entryPoint
-                      firstRunType:GeminiFirstRunType::kNewUser
-                 completionHandler:nil];
+                    fromEntryPoint:entry_point
+                      firstRunType:first_run_type
+                 completionHandler:completion_handler];
     coordinator_.animatedPresentation = NO;
     [coordinator_ start];
+  }
+
+  void StartCoordinatorWithEntryPoint(gemini::EntryPoint entryPoint) {
+    StartCoordinator(entryPoint);
     EXPECT_NE(base_view_controller_.presentedViewController, nil);
     [base_view_controller_.presentedViewController viewDidAppear:NO];
   }
@@ -209,19 +222,7 @@ TEST_F(GeminiFirstRunCoordinatorTest, ExternalAppStoreEventIPHWasTriggered) {
 // Tests that starting the coordinator with kLive starts the Live FRE, showing
 // only the consent step.
 TEST_F(GeminiFirstRunCoordinatorTest, TestLiveFirstRunStarts) {
-  base_view_controller_ = [[UIViewController alloc] init];
-  scoped_window_ = std::make_unique<ScopedKeyWindow>();
-  [scoped_window_->Get() setRootViewController:base_view_controller_];
-  [scoped_window_->Get() makeKeyAndVisible];
-
-  coordinator_ = [[GeminiFirstRunCoordinator alloc]
-      initWithBaseViewController:base_view_controller_
-                         browser:browser_.get()
-                  fromEntryPoint:gemini::EntryPoint::AIHub
-                    firstRunType:GeminiFirstRunType::kLive
-               completionHandler:nil];
-  coordinator_.animatedPresentation = NO;
-  [coordinator_ start];
+  StartCoordinator(gemini::EntryPoint::AIHub, GeminiFirstRunType::kLive);
 
   EXPECT_NE(base_view_controller_.presentedViewController, nil);
 
@@ -306,19 +307,7 @@ TEST_F(GeminiFirstRunCoordinatorTest,
   OCMStub([mock_device authorizationStatusForMediaType:AVMediaTypeAudio])
       .andReturn(AVAuthorizationStatusAuthorized);
 
-  base_view_controller_ = [[UIViewController alloc] init];
-  scoped_window_ = std::make_unique<ScopedKeyWindow>();
-  [scoped_window_->Get() setRootViewController:base_view_controller_];
-  [scoped_window_->Get() makeKeyAndVisible];
-
-  coordinator_ = [[GeminiFirstRunCoordinator alloc]
-      initWithBaseViewController:base_view_controller_
-                         browser:browser_.get()
-                  fromEntryPoint:gemini::EntryPoint::AIHub
-                    firstRunType:GeminiFirstRunType::kLive
-               completionHandler:nil];
-  coordinator_.animatedPresentation = NO;
-  [coordinator_ start];
+  StartCoordinator(gemini::EntryPoint::AIHub, GeminiFirstRunType::kLive);
 
   [(id<GeminiFirstRunMediatorDelegate>)coordinator_
       dismissGeminiConsentUIWithCompletion:^{
@@ -333,24 +322,13 @@ TEST_F(GeminiFirstRunCoordinatorTest,
 // Tests presentationControllerDidDismiss: for kLive flow.
 TEST_F(GeminiFirstRunCoordinatorTest, TestPresentationControllerDidDismiss) {
   base::HistogramTester histogram_tester;
-  base_view_controller_ = [[UIViewController alloc] init];
-  scoped_window_ = std::make_unique<ScopedKeyWindow>();
-  [scoped_window_->Get() setRootViewController:base_view_controller_];
-  [scoped_window_->Get() makeKeyAndVisible];
-
   __block BOOL completion_called = NO;
   __block BOOL completion_success = YES;
-  coordinator_ = [[GeminiFirstRunCoordinator alloc]
-      initWithBaseViewController:base_view_controller_
-                         browser:browser_.get()
-                  fromEntryPoint:gemini::EntryPoint::AIHub
-                    firstRunType:GeminiFirstRunType::kLive
-               completionHandler:^(BOOL success) {
-                 completion_called = YES;
-                 completion_success = success;
-               }];
-  coordinator_.animatedPresentation = NO;
-  [coordinator_ start];
+  StartCoordinator(gemini::EntryPoint::AIHub, GeminiFirstRunType::kLive,
+                   ^(BOOL success) {
+                     completion_called = YES;
+                     completion_success = success;
+                   });
 
   UIPresentationController* presentationController =
       base_view_controller_.presentedViewController.presentationController;
@@ -369,19 +347,7 @@ TEST_F(GeminiFirstRunCoordinatorTest, TestPresentationControllerDidDismiss) {
 TEST_F(GeminiFirstRunCoordinatorTest,
        TestDismissGeminiFlowForLinkClickLogsLinkClickOutcomeForLive) {
   base::HistogramTester histogram_tester;
-  base_view_controller_ = [[UIViewController alloc] init];
-  scoped_window_ = std::make_unique<ScopedKeyWindow>();
-  [scoped_window_->Get() setRootViewController:base_view_controller_];
-  [scoped_window_->Get() makeKeyAndVisible];
-
-  coordinator_ = [[GeminiFirstRunCoordinator alloc]
-      initWithBaseViewController:base_view_controller_
-                         browser:browser_.get()
-                  fromEntryPoint:gemini::EntryPoint::AIHub
-                    firstRunType:GeminiFirstRunType::kLive
-               completionHandler:nil];
-  coordinator_.animatedPresentation = NO;
-  [coordinator_ start];
+  StartCoordinator(gemini::EntryPoint::AIHub, GeminiFirstRunType::kLive);
 
   OCMExpect(
       [mock_gemini_handler_ dismissGeminiFlowWithCompletion:[OCMArg any]]);
@@ -391,5 +357,29 @@ TEST_F(GeminiFirstRunCoordinatorTest,
   histogram_tester.ExpectUniqueSample(kGeminiLiveFREOutcomeHistogram,
                                       IOSGeminiLiveFREOutcome::kLinkClick, 1);
   EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
+  [coordinator_ stop];
+}
+
+// Tests that starting the coordinator with kActor records the Actor FRE shown
+// user action and does not record the standard FRE shown user action.
+TEST_F(GeminiFirstRunCoordinatorTest, TestActorFirstRunStartsRecordsShown) {
+  base::UserActionTester user_action_tester;
+  base::test::TestFuture<void> shown_action_future;
+  base::ActionCallback action_callback = base::BindLambdaForTesting(
+      [&](const std::string& action, base::TimeTicks) {
+        if (action == "MobileGeminiActorFREShown" &&
+            !shown_action_future.IsReady()) {
+          shown_action_future.SetValue();
+        }
+      });
+  base::AddActionCallback(action_callback);
+  base::ScopedClosureRunner remove_callback(
+      base::BindOnce(&base::RemoveActionCallback, action_callback));
+
+  StartCoordinator(gemini::EntryPoint::AIHub, GeminiFirstRunType::kActor);
+
+  EXPECT_TRUE(shown_action_future.Wait());
+  EXPECT_EQ(1, user_action_tester.GetActionCount("MobileGeminiActorFREShown"));
+  EXPECT_EQ(0, user_action_tester.GetActionCount("MobileGeminiFREShown"));
   [coordinator_ stop];
 }

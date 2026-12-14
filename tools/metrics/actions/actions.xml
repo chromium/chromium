@@ -20998,6 +20998,14 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
+<action name="MobileGeminiActorFREShown">
+  <owner>ginnyhuang@chromium.org</owner>
+  <owner>bling-alchemy-eng@google.com</owner>
+  <description>
+    Reported when the Gemini Actor FRE consent screen is shown. iOS only.
+  </description>
+</action>
+
 <action name="MobileGeminiCameraFlowBegan">
   <owner>joepeplowski@google.com</owner>
   <owner>bling-alchemy-eng@google.com</owner>

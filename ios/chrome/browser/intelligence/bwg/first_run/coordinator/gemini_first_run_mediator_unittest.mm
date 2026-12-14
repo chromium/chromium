@@ -238,6 +238,8 @@ TEST_F(GeminiFirstRunMediatorTest, TestDidAcceptConsent_Actor) {
   EXPECT_TRUE(prefs->GetBoolean(prefs::kIOSGeminiActorConsent));
   EXPECT_TRUE(completion_called_);
   EXPECT_TRUE(completion_success_);
+  histogram_tester.ExpectUniqueSample(kActorFirstRunConsentActionHistogram,
+                                      IOSGeminiFirstRunAction::kAccept, 1);
   histogram_tester.ExpectTotalCount(kFirstRunConsentActionHistogram, 0);
   EXPECT_OCMOCK_VERIFY(mock_delegate_);
 }
@@ -258,6 +260,8 @@ TEST_F(GeminiFirstRunMediatorTest, TestDidDeclineConsent_Actor) {
   EXPECT_FALSE(prefs->GetBoolean(prefs::kIOSGeminiActorConsent));
   EXPECT_TRUE(completion_called_);
   EXPECT_FALSE(completion_success_);
+  histogram_tester.ExpectUniqueSample(kActorFirstRunConsentActionHistogram,
+                                      IOSGeminiFirstRunAction::kDismiss, 1);
   histogram_tester.ExpectTotalCount(kFirstRunConsentActionHistogram, 0);
   EXPECT_OCMOCK_VERIFY(mock_delegate_);
 }
@@ -274,6 +278,7 @@ TEST_F(GeminiFirstRunMediatorTest, TestDidDeclineConsent_Live) {
   EXPECT_TRUE(completion_called_);
   EXPECT_FALSE(completion_success_);
   histogram_tester.ExpectTotalCount(kFirstRunConsentActionHistogram, 0);
+  histogram_tester.ExpectTotalCount(kActorFirstRunConsentActionHistogram, 0);
   EXPECT_OCMOCK_VERIFY(mock_delegate_);
 }
 
@@ -353,6 +358,8 @@ TEST_F(GeminiFirstRunMediatorTest, TestDidTapActorConsentLinkWithAction) {
   EXPECT_OCMOCK_VERIFY(mock_delegate_);
   EXPECT_OCMOCK_VERIFY(mock_scene_handler_);
 
+  histogram_tester.ExpectUniqueSample(kActorFirstRunConsentActionHistogram,
+                                      IOSGeminiFirstRunAction::kLinkClick, 2);
   histogram_tester.ExpectTotalCount(kFirstRunConsentActionHistogram, 0);
   EXPECT_EQ(
       0, user_action_tester.GetActionCount("MobileGeminiFREConsentLinkClick"));
