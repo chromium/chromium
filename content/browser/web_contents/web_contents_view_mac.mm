@@ -9,11 +9,13 @@
 #include <sys/stat.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
+#include "base/functional/callback_helpers.h"
 #import "base/mac/mac_util.h"
 #import "base/mac/scoped_sending_event.h"
 #import "base/message_loop/message_pump_apple.h"
@@ -31,6 +33,7 @@
 #include "content/browser/renderer_host/popup_menu_helper_mac.h"
 #include "content/browser/renderer_host/render_view_host_factory.h"
 #include "content/browser/renderer_host/render_view_host_impl.h"
+#include "content/browser/renderer_host/render_widget_host_impl.h"
 #include "content/browser/renderer_host/render_widget_host_view_mac.h"
 #include "content/browser/web_contents/web_contents_impl.h"
 #import "content/browser/web_contents/web_drag_dest_mac.h"
@@ -44,6 +47,7 @@
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "ui/base/dragdrop/mojom/drag_drop_types.mojom.h"
 #include "ui/display/display_util.h"
+#include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/mac/coordinate_conversion.h"
 #include "ui/gfx/native_ui_types.h"
 
@@ -240,14 +244,14 @@ void WebContentsViewMac::StartDragging(
   // A window move loop already owns the held mouse button; refuse to start a
   // dragging session that would interfere with it.
   if (remote_cocoa::CocoaWindowMoveLoop::IsActive()) {
-    web_contents_->SystemDragEnded(source_rwh);
+    NotifyDragAborted(source_rwh);
     return;
   }
   // Likewise, a widget holding mouse capture (e.g. a tab strip during a tab
   // drag, or an open menu) owns the held mouse button; refuse to start a
   // dragging session that would interfere with its gesture.
   if (remote_cocoa::CocoaMouseCapture::GetGlobalCaptureWindow()) {
-    web_contents_->SystemDragEnded(source_rwh);
+    NotifyDragAborted(source_rwh);
     return;
   }
   url::Origin source_origin = source_rfh.GetLastCommittedOrigin();
@@ -704,10 +708,26 @@ bool WebContentsViewMac::DragPromisedFileTo(
 void WebContentsViewMac::EndDrag(uint32_t drag_operation,
                                  const gfx::PointF& local_point,
                                  const gfx::PointF& screen_point) {
+  if (![drag_dest_ didInitiateDrag]) {
+    return;
+  }
   [drag_dest_
       endDrag:base::BindOnce(&WebContentsViewMac::PerformEndDrag,
                              deferred_close_weak_ptr_factory_.GetWeakPtr(),
                              drag_operation, local_point, screen_point)];
+}
+
+void WebContentsViewMac::NotifyDragAborted(RenderWidgetHostImpl* source_rwh) {
+  // Notify `source_rwh` directly rather than calling
+  // `WebContentsImpl::SystemDragEnded()`, so an aborted initiation that never
+  // started a dragging session does not invoke `delegate_->HandleDragEnded()`
+  // and dismiss an active sibling drag's window-level drop target.
+  if (source_rwh) {
+    source_rwh->DragSourceEndedAt(
+        /*client_pt=*/std::nullopt, /*screen_pt=*/std::nullopt,
+        ui::mojom::DragOperation::kNone, base::DoNothing());
+    source_rwh->DragSourceSystemDragEnded();
+  }
 }
 
 void WebContentsViewMac::PerformEndDrag(uint32_t drag_operation,
@@ -732,7 +752,7 @@ void WebContentsViewMac::PerformEndDrag(uint32_t drag_operation,
     content::RenderWidgetHostViewBase* dragStartViewBase =
         static_cast<content::RenderWidgetHostViewBase*>(
             drag_source_start_rwh_->GetView());
-    if (dragStartViewBase) {
+    if (dragStartViewBase && contentsViewBase != dragStartViewBase) {
       contentsViewBase->TransformPointToCoordSpaceForView(
           local_point, dragStartViewBase, &transformed_point);
       contentsViewBase->TransformPointToCoordSpaceForView(

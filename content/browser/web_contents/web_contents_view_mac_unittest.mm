@@ -6,12 +6,14 @@
 
 #include <memory>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
 #include "base/test/run_until.h"
@@ -20,9 +22,12 @@
 #include "content/browser/renderer_host/render_widget_host_impl.h"
 #include "content/browser/web_contents/web_contents_impl.h"
 #import "content/browser/web_contents/web_drag_dest_mac.h"
+#include "content/common/web_contents_ns_view_bridge.mojom.h"
+#include "content/public/browser/web_contents_delegate.h"
 #include "content/public/browser/web_contents_view_delegate.h"
 #include "content/public/common/drop_data.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/fake_frame_widget.h"
 #include "content/public/test/test_content_browser_client.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/test/test_render_view_host.h"
@@ -30,12 +35,52 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/base/clipboard/clipboard_util_mac.h"
+#include "ui/base/dragdrop/mojom/drag_drop_types.mojom.h"
 #include "ui/base/test/cocoa_helper.h"
+#include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/image/image_skia.h"
 
 namespace content {
 
 namespace {
+
+// Records drag-end IPCs delivered to the renderer frame widget.
+class RecordingFrameWidget : public FakeFrameWidget {
+ public:
+  using FakeFrameWidget::FakeFrameWidget;
+
+  // FakeFrameWidget:
+  void DragSourceEndedAt(const std::optional<gfx::PointF>& client_point,
+                         const std::optional<gfx::PointF>& screen_point,
+                         ui::mojom::DragOperation operation,
+                         base::OnceClosure callback) override {
+    ended_points_.emplace_back(client_point, screen_point);
+    operation_ = operation;
+    std::move(callback).Run();
+  }
+
+  void DragSourceSystemDragEnded() override { ++system_drag_ended_count_; }
+
+  // Blocks until `DragSourceSystemDragEnded()` increments.
+  [[nodiscard]] bool WaitForSystemDragEnded() {
+    const int target = system_drag_ended_count_ + 1;
+    return base::test::RunUntil(
+        [&] { return system_drag_ended_count_ >= target; });
+  }
+
+  int system_drag_ended_count() const { return system_drag_ended_count_; }
+  const auto& ended_points() const { return ended_points_; }
+  ui::mojom::DragOperation operation() const { return operation_; }
+
+ private:
+  // `(client_point, screen_point)` pairs passed to `DragSourceEndedAt()`.
+  std::vector<std::pair<std::optional<gfx::PointF>, std::optional<gfx::PointF>>>
+      ended_points_;
+  // Last operation passed to `DragSourceEndedAt()`.
+  ui::mojom::DragOperation operation_ = ui::mojom::DragOperation::kCopy;
+  // Total `DragSourceSystemDragEnded()` calls observed.
+  int system_drag_ended_count_ = 0;
+};
 
 class FakeContentBrowserClient : public TestContentBrowserClient {
  public:
@@ -70,6 +115,19 @@ class TestMouseCaptureDelegate
   NSWindow* __strong window_;
 };
 
+// Counts `HandleDragEnded()` notifications forwarded through `WebContentsImpl`.
+class RecordingWebContentsDelegate : public WebContentsDelegate {
+ public:
+  // WebContentsDelegate:
+  void HandleDragEnded() override { ++drag_ended_count_; }
+
+  int drag_ended_count() const { return drag_ended_count_; }
+
+ private:
+  // Total `HandleDragEnded()` calls observed.
+  int drag_ended_count_ = 0;
+};
+
 class WebContentsViewMacTest : public RenderViewHostImplTestHarness {
  public:
   void SetUp() override {
@@ -83,9 +141,13 @@ class WebContentsViewMacTest : public RenderViewHostImplTestHarness {
         static_cast<WebContentsImpl*>(contents()), nullptr);
 
     view_->CreateView(gfx::NativeView());
+    frame_widget_ = std::make_unique<RecordingFrameWidget>(
+        BindFakeFrameWidgetInterfaces(main_rfh()));
   }
 
   void TearDown() override {
+    [view_->drag_dest() cleanupDragState];
+    frame_widget_.reset();
     view_.reset();
     SetBrowserClientForTesting(original_client_);
     RenderViewHostImplTestHarness::TearDown();
@@ -102,13 +164,41 @@ class WebContentsViewMacTest : public RenderViewHostImplTestHarness {
         main_test_rfh()->GetRenderWidgetHost());
   }
 
+  // Waits for drag-end IPCs with omitted cursor coordinates and `kNone`.
+  [[nodiscard]] testing::AssertionResult WaitAndExpectAbortedDragEnded() {
+    if (!frame_widget_->WaitForSystemDragEnded()) {
+      return testing::AssertionFailure()
+             << "Timed out waiting for DragSourceSystemDragEnded()";
+    }
+    if (frame_widget_->ended_points().size() != 1u) {
+      return testing::AssertionFailure()
+             << "Expected 1 DragSourceEndedAt() IPC, got "
+             << frame_widget_->ended_points().size();
+    }
+    if (frame_widget_->ended_points()[0].first.has_value() ||
+        frame_widget_->ended_points()[0].second.has_value()) {
+      return testing::AssertionFailure()
+             << "Expected omitted coordinates on aborted drag";
+    }
+    if (frame_widget_->operation() != ui::mojom::DragOperation::kNone) {
+      return testing::AssertionFailure()
+             << "Expected DragOperation::kNone on aborted drag";
+    }
+    return testing::AssertionSuccess();
+  }
+
   WebContentsViewMac* view() { return view_.get(); }
+  // Returns `view()` typed as `WebContentsNSViewHost&` for Mojo tests.
+  remote_cocoa::mojom::WebContentsNSViewHost& view_host() { return *view_; }
+  RecordingFrameWidget& frame_widget() { return *frame_widget_; }
   FakeContentBrowserClient& fake_client() { return fake_client_; }
 
  private:
   FakeContentBrowserClient fake_client_;
   raw_ptr<ContentBrowserClient> original_client_ = nullptr;
   std::unique_ptr<WebContentsViewMac> view_;
+  // Records outgoing drag-end IPCs bound to `main_rfh()`'s frame widget.
+  std::unique_ptr<RecordingFrameWidget> frame_widget_;
 };
 
 TEST_F(WebContentsViewMacTest, StartDragging_DisallowedByPolicy) {
@@ -150,6 +240,8 @@ TEST_F(WebContentsViewMacTest, StartDragging_RejectedWhileDragInProgress) {
 // A drag must not start while a widget holds mouse capture: the held mouse
 // button is driving that widget's gesture (e.g. a tab drag or an open menu).
 TEST_F(WebContentsViewMacTest, StartDragging_RefusedWhileMouseCaptureHeld) {
+  RecordingWebContentsDelegate delegate;
+  contents()->SetDelegate(&delegate);
   CocoaTestHelperWindow* window = [[CocoaTestHelperWindow alloc] init];
   TestMouseCaptureDelegate capture_delegate(window);
   remote_cocoa::CocoaMouseCapture capture(&capture_delegate);
@@ -162,8 +254,12 @@ TEST_F(WebContentsViewMacTest, StartDragging_RefusedWhileMouseCaptureHeld) {
                         CreateValidDragImage(), gfx::Vector2d(), gfx::Rect(),
                         blink::mojom::DragEventSourceInfo());
 
-  // The drag request must be rejected before it reaches the policy check.
+  // The drag request must be rejected before it reaches the policy check and
+  // without dismissing any active sibling drag's delegate drop target.
   EXPECT_FALSE(fake_client().was_called());
+  EXPECT_TRUE(WaitAndExpectAbortedDragEnded());
+  EXPECT_EQ(delegate.drag_ended_count(), 0);
+  contents()->SetDelegate(nullptr);
   [window close];
 }
 
@@ -338,6 +434,22 @@ TEST_F(WebContentsViewMacTest, VideoCaptureLockLifecycleAndReparenting) {
   // 8. Detaching while captured releases Window B's lock.
   mac_view->ViewsHostableDetach();
   EXPECT_EQ(window_b.active_locks(), 0);
+}
+
+TEST_F(WebContentsViewMacTest, EndDragIgnoredWhenNoDragInitiated) {
+  RecordingWebContentsDelegate delegate;
+  contents()->SetDelegate(&delegate);
+  view_host().EndDrag(NSDragOperationCopy, gfx::PointF(), gfx::PointF());
+  EXPECT_EQ(delegate.drag_ended_count(), 0);
+
+  [view()->drag_dest() setDropInProgressForTesting];
+  view_host().EndDrag(NSDragOperationCopy, gfx::PointF(), gfx::PointF());
+  frame_widget().FlushForTesting();
+  EXPECT_EQ(delegate.drag_ended_count(), 0);
+  EXPECT_TRUE(frame_widget().ended_points().empty());
+  EXPECT_EQ(frame_widget().system_drag_ended_count(), 0);
+  EXPECT_TRUE([view()->drag_dest() dropInProgressForTesting]);
+  contents()->SetDelegate(nullptr);
 }
 
 }  // namespace

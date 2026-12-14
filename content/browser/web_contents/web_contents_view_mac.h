@@ -14,6 +14,7 @@
 
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "content/browser/renderer_host/popup_menu_helper_mac.h"
 #include "content/browser/renderer_host/render_view_host_delegate_view.h"
 #include "content/browser/web_contents/web_contents_view.h"
@@ -31,6 +32,7 @@
 @class WebDragDest;
 
 namespace content {
+class RenderWidgetHostImpl;
 class RenderWidgetHostViewMac;
 class WebContentsImpl;
 class WebContentsViewDelegate;
@@ -38,6 +40,7 @@ class WebContentsViewMac;
 }
 
 namespace gfx {
+class PointF;
 class Vector2d;
 }
 
@@ -207,6 +210,12 @@ class CONTENT_EXPORT WebContentsViewMac
                           const base::FilePath& file_path,
                           const DropData& drop_data,
                           DragPromisedFileToCallback callback) override;
+
+  // Notifies `source_rwh` directly that drag initiation aborted with omitted
+  // coordinates, without invoking `WebContentsDelegate::HandleDragEnded()`.
+  // `source_rwh` may be `nullptr` (for example if the source host was
+  // destroyed), in which case this is a no-op.
+  void NotifyDragAborted(RenderWidgetHostImpl* source_rwh);
 
   // Return the list of child RenderWidgetHostViewMacs. This will remove any
   // destroyed instances before returning.
