@@ -4,48 +4,30 @@
 
 #include "media/base/android/media_codec_loop.h"
 
-#include "base/functional/bind.h"
-#include "base/functional/callback_helpers.h"
 #include "base/logging.h"
-#include "base/task/single_thread_task_runner.h"
 #include "media/base/media_serializers.h"
 #include "media/base/timestamp_constants.h"
 
 namespace media {
 namespace {
 
-constexpr base::TimeDelta kDecodePollDelay = base::Milliseconds(10);
 constexpr base::TimeDelta kNoWaitTimeout = base::Microseconds(0);
-constexpr base::TimeDelta kIdleTimerTimeout = base::Seconds(1);
 
 }  // namespace
 
-MediaCodecLoop::MediaCodecLoop(
-    int sdk_int,
-    Client* client,
-    std::unique_ptr<MediaCodecBridge> media_codec,
-    scoped_refptr<base::SingleThreadTaskRunner> timer_task_runner,
-    bool disable_timer)
+MediaCodecLoop::MediaCodecLoop(Client* client,
+                               std::unique_ptr<MediaCodecBridge> media_codec)
     : state_(STATE_READY),
       client_(client),
       media_codec_(std::move(media_codec)),
-      pending_input_buf_index_(kInvalidBufferIndex),
-      sdk_int_(sdk_int),
-      disable_timer_(disable_timer) {
-  if (timer_task_runner)
-    io_timer_.SetTaskRunner(timer_task_runner);
+      pending_input_buf_index_(kInvalidBufferIndex) {
   // TODO(liberato): should this DCHECK?
-  if (media_codec_ == nullptr)
+  if (media_codec_ == nullptr) {
     SetState(STATE_ERROR);
+  }
 }
 
-MediaCodecLoop::~MediaCodecLoop() {
-  io_timer_.Stop();
-}
-
-void MediaCodecLoop::SetTestTickClock(const base::TickClock* test_tick_clock) {
-  test_tick_clock_ = test_tick_clock;
-}
+MediaCodecLoop::~MediaCodecLoop() = default;
 
 void MediaCodecLoop::OnKeyAdded() {
   if (state_ == STATE_WAITING_FOR_KEY)
@@ -64,9 +46,6 @@ bool MediaCodecLoop::TryFlush() {
   if (state_ == STATE_ERROR || state_ == STATE_DRAINED)
     return false;
 
-  // Actually try to flush!
-  io_timer_.Stop();
-
   if (!media_codec_->Flush().is_ok()) {
     // TODO(liberato): we might not want to notify the client about this.
     SetState(STATE_ERROR);
@@ -78,26 +57,16 @@ bool MediaCodecLoop::TryFlush() {
 }
 
 void MediaCodecLoop::ExpectWork() {
-  // Start / reset the timer, since we believe that progress can be made soon,
-  // even if not immediately.
-  ManageTimer(true);
-  DoPendingWork();
-}
-
-void MediaCodecLoop::DoPendingWork() {
-  if (state_ == STATE_ERROR)
+  if (state_ == STATE_ERROR) {
     return;
+  }
 
-  bool did_work = false, did_input = false, did_output = false;
+  bool did_input = false;
+  bool did_output = false;
   do {
     did_input = ProcessOneInputBuffer();
     did_output = ProcessOneOutputBuffer();
-    if (did_input || did_output)
-      did_work = true;
   } while (did_input || did_output);
-
-  // TODO(liberato): add "start_timer" for AVDA.
-  ManageTimer(did_work);
 }
 
 bool MediaCodecLoop::ProcessOneInputBuffer() {
@@ -292,31 +261,6 @@ bool MediaCodecLoop::ProcessOneOutputBuffer() {
   }
 
   return did_work;
-}
-
-void MediaCodecLoop::ManageTimer(bool did_work) {
-  if (disable_timer_)
-    return;
-
-  bool should_be_running = true;
-
-  // One might also use DefaultTickClock, but then ownership becomes harder.
-  base::TimeTicks now = (test_tick_clock_ ? test_tick_clock_->NowTicks()
-                                          : base::TimeTicks::Now());
-  if (did_work || idle_time_begin_ == base::TimeTicks()) {
-    idle_time_begin_ = now;
-  } else {
-    // Make sure that we have done work recently enough, else stop the timer.
-    if (now - idle_time_begin_ > kIdleTimerTimeout)
-      should_be_running = false;
-  }
-
-  if (should_be_running && !io_timer_.IsRunning()) {
-    io_timer_.Start(FROM_HERE, kDecodePollDelay, this,
-                    &MediaCodecLoop::DoPendingWork);
-  } else if (!should_be_running && io_timer_.IsRunning()) {
-    io_timer_.Stop();
-  }
 }
 
 void MediaCodecLoop::SetState(State new_state) {

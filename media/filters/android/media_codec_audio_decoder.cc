@@ -7,7 +7,6 @@
 #include <cmath>
 #include <memory>
 
-#include "base/android/android_info.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -15,7 +14,6 @@
 #include "base/logging.h"
 #include "base/task/bind_post_task.h"
 #include "base/task/sequenced_task_runner.h"
-#include "base/task/single_thread_task_runner.h"
 #include "media/base/android/media_codec_bridge_impl.h"
 #include "media/base/android/media_codec_util.h"
 #include "media/base/audio_timestamp_helper.h"
@@ -212,10 +210,8 @@ bool MediaCodecAudioDecoder::CreateMediaCodecLoop() {
     return false;
   }
 
-  codec_loop_ = std::make_unique<MediaCodecLoop>(
-      base::android::android_info::sdk_int(), this,
-      std::move(audio_codec_bridge),
-      scoped_refptr<base::SingleThreadTaskRunner>());
+  codec_loop_ =
+      std::make_unique<MediaCodecLoop>(this, std::move(audio_codec_bridge));
 
   return true;
 }

@@ -11,13 +11,8 @@
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
-#include "base/memory/raw_ptr_exclusion.h"
 #include "base/memory/scoped_refptr.h"
-#include "base/memory/weak_ptr.h"
-#include "base/task/single_thread_task_runner.h"
-#include "base/time/tick_clock.h"
 #include "base/time/time.h"
-#include "base/timer/timer.h"
 #include "media/base/android/media_codec_bridge.h"
 #include "media/base/decoder_status.h"
 #include "media/base/encryption_scheme.h"
@@ -57,16 +52,8 @@
 // MediaCodecLoop does not construct a MediaCodec, but instead takes ownership
 // of one that it provided during construction.
 //
-// Although one can specify a delay in the MediaCodec's dequeue operations,
-// this implementation uses polling.  We can't tell in advance if a call into
-// MediaCodec will block indefinitely, and we don't want to block the thread
-// waiting for it.
-//
-// This implementation detects that the MediaCodec is idle (no input or output
-// buffer processing) and after being idle for a predefined time the timer
-// stops.  The client is responsible for signalling us to wake up via a call
-// to DoPendingWork.  It is okay for the client to call this even when the timer
-// is already running.
+// MediaCodecLoop is event-driven: the client calls ExpectWork() when new input
+// arrives or when MediaCodec signals that input/output buffers are available.
 //
 // The current implementation is single threaded. Every method is supposed to
 // run on the same thread.
@@ -160,7 +147,7 @@ class MEDIA_EXPORT MediaCodecLoop {
     // Processes the output buffer after it comes from MediaCodec.  The client
     // has the responsibility to release the codec buffer, though it doesn't
     // need to do so before this call returns.  If it does not do so before
-    // returning, then the client must call DoPendingWork when it releases it.
+    // returning, then the client must call ExpectWork() when it releases it.
     // If this returns false, then we transition to STATE_ERROR.
     virtual bool OnDecodedFrame(const OutputBuffer& out) = 0;
 
@@ -179,33 +166,19 @@ class MEDIA_EXPORT MediaCodecLoop {
   };
 
   // We will take ownership of |media_codec|.  We will not destroy it until we
-  // are destructed.  |media_codec| may not be null. |sdk_level| is temporary.
-  // It is used only to decouple MediaCodecLoop from BuildInfo, until we get
-  // BuildInfo into a mockable state. If |timer_task_runner| is non-null,
-  // timers are redirected to it.
-  //
-  // If |disable_timer| is true, the loop must be manually pumped by calling
-  // ExpectWork() when input or output buffers are expected.
-  MediaCodecLoop(int sdk_level,
-                 Client* client,
-                 std::unique_ptr<MediaCodecBridge> media_codec,
-                 scoped_refptr<base::SingleThreadTaskRunner> timer_task_runner,
-                 bool disable_timer = false);
+  // are destructed.  |media_codec| may not be null.
+  MediaCodecLoop(Client* client, std::unique_ptr<MediaCodecBridge> media_codec);
 
   MediaCodecLoop(const MediaCodecLoop&) = delete;
   MediaCodecLoop& operator=(const MediaCodecLoop&) = delete;
 
   ~MediaCodecLoop();
 
-  // Optionally set the tick clock used for testing.  It is our caller's
-  // responsibility to maintain ownership of this, since
-  // FakeSingleThreadTaskRunner maintains a raw ptr to it also.
-  void SetTestTickClock(const base::TickClock* test_tick_clock);
-
   // Notify us that work can be done immediately, or in the near future.  This
   // should be called by the client when more work becomes available, such as
-  // when new input data arrives.  If codec output buffers are freed after
-  // OnDecodedFrame returns, then this should also be called.
+  // when new input data arrives or MediaCodec signals buffer availability.  If
+  // codec output buffers are freed after OnDecodedFrame returns, then this
+  // should also be called.
   void ExpectWork();
 
   // Try to flush this media codec.  Returns true on success, false on failure.
@@ -244,11 +217,6 @@ class MEDIA_EXPORT MediaCodecLoop {
     bool is_pending = false;
   };
 
-  // Does the MediaCodec processing cycle: enqueues an input buffer, then
-  // dequeues output buffers.  Will restart / reset the timer if any progress is
-  // made on this call.
-  void DoPendingWork();
-
   // Enqueues one pending input buffer into MediaCodec if MediaCodec has room,
   // and if the client has any input to give us.
   // Returns true if any input was processed.
@@ -270,10 +238,6 @@ class MEDIA_EXPORT MediaCodecLoop {
   // Returns true if an output buffer was received from MediaCodec.
   bool ProcessOneOutputBuffer();
 
-  // Start the timer immediately if |start| is true or stop it based on elapsed
-  // idle time if |start| is false.
-  void ManageTimer(bool start);
-
   // Helper method to change the state.
   void SetState(State new_state);
 
@@ -288,12 +252,6 @@ class MEDIA_EXPORT MediaCodecLoop {
   // The MediaCodec instance that we're using.
   std::unique_ptr<MediaCodecBridge> media_codec_;
 
-  // Repeating timer that kicks MediaCodec operation.
-  base::RepeatingTimer io_timer_;
-
-  // Time at which we last did useful work on |io_timer_|.
-  base::TimeTicks idle_time_begin_;
-
   // Index of the dequeued and filled buffer that we keep trying to enqueue.
   // Such buffer appears in MediaCodecResult::Codes::kNoKey processing. The -1
   // value means there is no such buffer.
@@ -302,22 +260,6 @@ class MEDIA_EXPORT MediaCodecLoop {
   // When processing a pending input buffer, this is the data that was returned
   // to us by the client.  |memory| has been cleared, since the codec has it.
   scoped_refptr<DecoderBuffer> pending_input_buf_data_;
-
-  // Optional clock for use during testing.  It may be null.  We do not maintain
-  // ownership of it.
-  raw_ptr<const base::TickClock> test_tick_clock_ = nullptr;
-
-  // Has the value of BuildInfo::sdk_int(), except in tests where it
-  // might be set to other values. Will not be needed when there is a
-  // mockable BuildInfo.
-  const int sdk_int_;
-
-  // When true, the loop requires ExpectWork() to be called to trigger
-  // processing. Otherwise MCL will use an internal timer to pump work.
-  const bool disable_timer_;
-
-  // NOTE: Weak pointers must be invalidated before all other member variables.
-  base::WeakPtrFactory<MediaCodecLoop> weak_factory_{this};
 };
 
 }  // namespace media

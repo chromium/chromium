@@ -6,9 +6,6 @@
 
 #include <memory>
 
-#include "base/android/android_info.h"
-#include "base/task/single_thread_task_runner.h"
-#include "base/test/test_mock_time_task_runner.h"
 #include "media/base/android/media_codec_bridge.h"
 #include "media/base/android/mock_media_codec_bridge.h"
 #include "media/base/waiting.h"
@@ -16,7 +13,6 @@
 #include "testing/gtest/include/gtest/gtest.h"
 
 using ::testing::_;
-using ::testing::AtLeast;
 using ::testing::DoAll;
 using ::testing::Eq;
 using ::testing::Field;
@@ -45,8 +41,7 @@ class MockMediaCodecLoopClient : public StrictMock<MediaCodecLoop::Client> {
 class MediaCodecLoopTest : public testing::Test {
  public:
   MediaCodecLoopTest()
-      : task_runner_current_default_handle_(mock_task_runner_),
-        client_(std::make_unique<MockMediaCodecLoopClient>()) {}
+      : client_(std::make_unique<MockMediaCodecLoopClient>()) {}
 
   MediaCodecLoopTest(const MediaCodecLoopTest&) = delete;
   MediaCodecLoopTest& operator=(const MediaCodecLoopTest&) = delete;
@@ -54,49 +49,12 @@ class MediaCodecLoopTest : public testing::Test {
   ~MediaCodecLoopTest() override {}
 
  protected:
-  enum IdleExpectation {
-    ShouldBeIdle,
-    ShouldNotBeIdle,
-  };
-
-  // Wait until |codec_loop_| is idle.
-  // Do not call this in a sequence.
-  void WaitUntilIdle(IdleExpectation idleExpectation = ShouldBeIdle) {
-    switch (idleExpectation) {
-      case ShouldBeIdle:
-        EXPECT_CALL(*client_, IsAnyInputPending()).Times(0);
-        EXPECT_CALL(Codec(), DequeueOutputBuffer(_, _, _, _, _, _, _)).Times(0);
-        break;
-      case ShouldNotBeIdle:
-        // Expect at least one call to see if more work is ready.  We will
-        // return 'no'.
-        EXPECT_CALL(*client_, IsAnyInputPending())
-            .Times(AtLeast(1))
-            .WillRepeatedly(Return(false));
-        EXPECT_CALL(Codec(), DequeueOutputBuffer(_, _, _, _, _, _, _))
-            .Times(AtLeast(1))
-            .WillRepeatedly(Return(MediaCodecResult::Codes::kTryAgainLater));
-        break;
-    }
-
-    // Either way, we expect that MCL should not attempt to dequeue input
-    // buffers, either because it's idle or because we said that no input
-    // is pending.
-    EXPECT_CALL(Codec(), DequeueInputBuffer(_, _)).Times(0);
-
-    // TODO(liberato): assume that MCL doesn't retry for 30 seconds.  Note
-    // that this doesn't actually wall-clock wait.
-    mock_task_runner_->FastForwardBy(base::Seconds(30));
-  }
-
   void ConstructCodecLoop() {
-    int sdk_int = base::android::android_info::SDK_VERSION_NOUGAT;
     auto codec = std::make_unique<MockMediaCodecBridge>();
     // Since we're providing a codec, we do not expect an error.
     EXPECT_CALL(*client_, OnCodecLoopError()).Times(0);
-    codec_loop_ = std::make_unique<MediaCodecLoop>(
-        sdk_int, client_.get(), std::move(codec), mock_task_runner_);
-    codec_loop_->SetTestTickClock(mock_task_runner_->GetMockTickClock());
+    codec_loop_ =
+        std::make_unique<MediaCodecLoop>(client_.get(), std::move(codec));
     Mock::VerifyAndClearExpectations(client_.get());
   }
 
@@ -183,13 +141,6 @@ class MediaCodecLoopTest : public testing::Test {
   }
 
  public:
-  // Mocks the current thread's task runner which will also be used as the
-  // MediaCodecLoop's task runner.
-  scoped_refptr<base::TestMockTimeTaskRunner> mock_task_runner_ =
-      new base::TestMockTimeTaskRunner;
-  base::SingleThreadTaskRunner::CurrentDefaultHandle
-      task_runner_current_default_handle_;
-
   std::unique_ptr<MediaCodecLoop> codec_loop_;
   std::unique_ptr<MockMediaCodecLoopClient> client_;
 };
@@ -197,11 +148,8 @@ class MediaCodecLoopTest : public testing::Test {
 TEST_F(MediaCodecLoopTest, TestConstructionWithNullCodec) {
   std::unique_ptr<MediaCodecBridge> codec;
   EXPECT_CALL(*client_, OnCodecLoopError()).Times(1);
-  const int sdk_int = base::android::android_info::SDK_VERSION_NOUGAT;
-  codec_loop_ = std::make_unique<MediaCodecLoop>(
-      sdk_int, client_.get(), std::move(codec),
-      scoped_refptr<base::SingleThreadTaskRunner>());
-  // Do not WaitUntilIdle() here, since that assumes that we have a codec.
+  codec_loop_ =
+      std::make_unique<MediaCodecLoop>(client_.get(), std::move(codec));
 
   ASSERT_FALSE(codec_loop_->GetCodec());
 }
@@ -209,7 +157,6 @@ TEST_F(MediaCodecLoopTest, TestConstructionWithNullCodec) {
 TEST_F(MediaCodecLoopTest, TestConstructionWithCodec) {
   ConstructCodecLoop();
   ASSERT_EQ(codec_loop_->GetCodec(), &Codec());
-  WaitUntilIdle(ShouldBeIdle);
 }
 
 TEST_F(MediaCodecLoopTest, TestPendingWorkWithoutInput) {
@@ -220,7 +167,6 @@ TEST_F(MediaCodecLoopTest, TestPendingWorkWithoutInput) {
       .Times(1)
       .WillOnce(Return(MediaCodecResult::Codes::kTryAgainLater));
   codec_loop_->ExpectWork();
-  WaitUntilIdle(ShouldNotBeIdle);
 }
 
 TEST_F(MediaCodecLoopTest, TestPendingWorkWithInput) {
@@ -231,7 +177,6 @@ TEST_F(MediaCodecLoopTest, TestPendingWorkWithInput) {
   EXPECT_CALL(Codec(), DequeueOutputBuffer(_, _, _, _, _, _, _)).Times(1);
   EXPECT_CALL(Codec(), DequeueInputBuffer(_, _)).Times(1);
   codec_loop_->ExpectWork();
-  WaitUntilIdle(ShouldNotBeIdle);
 }
 
 TEST_F(MediaCodecLoopTest, TestPendingWorkWithOutputBuffer) {
@@ -246,11 +191,10 @@ TEST_F(MediaCodecLoopTest, TestPendingWorkWithOutputBuffer) {
     ExpectOnDecodedFrame(buf);
 
     // MCL will try again for another set of buffers before ExpectWork()
-    // returns.  This is why we don't just leave them for WaitUntilIdle().
+    // returns.
     ExpectEmptyIOLoop();
   }
   codec_loop_->ExpectWork();
-  WaitUntilIdle(ShouldNotBeIdle);
 }
 
 TEST_F(MediaCodecLoopTest, TestQueueEos) {
@@ -280,7 +224,6 @@ TEST_F(MediaCodecLoopTest, TestQueueEos) {
         .WillOnce(Return(MediaCodecResult::Codes::kTryAgainLater));
   }
   codec_loop_->ExpectWork();
-  // Don't WaitUntilIdle() here.  See TestUnqueuedEos.
 }
 
 TEST_F(MediaCodecLoopTest, TestQueueEosFailure) {
@@ -306,7 +249,6 @@ TEST_F(MediaCodecLoopTest, TestQueueEosFailure) {
     EXPECT_CALL(*client_, OnCodecLoopError()).Times(1);
   }
   codec_loop_->ExpectWork();
-  // Don't WaitUntilIdle() here.
 }
 
 TEST_F(MediaCodecLoopTest, TestQueueInputData) {
@@ -336,7 +278,6 @@ TEST_F(MediaCodecLoopTest, TestQueueInputData) {
     ExpectEmptyIOLoop();
   }
   codec_loop_->ExpectWork();
-  WaitUntilIdle(ShouldNotBeIdle);
 }
 
 TEST_F(MediaCodecLoopTest, TestQueueInputDataFails) {
@@ -375,10 +316,6 @@ TEST_F(MediaCodecLoopTest, TestQueueInputDataTryAgain) {
     ExpectDequeueOutputBuffer(MediaCodecResult::Codes::kTryAgainLater);
   }
   codec_loop_->ExpectWork();
-  // Note that the client might not be allowed to change from "input pending"
-  // to "no input pending" without actually being asked for input.  For now,
-  // MCL doesn't assume this.
-  WaitUntilIdle(ShouldNotBeIdle);
 }
 
 TEST_F(MediaCodecLoopTest, TestSeveralPendingIOBuffers) {
@@ -468,7 +405,6 @@ TEST_F(MediaCodecLoopTest, TestOnKeyAdded) {
   }
 
   codec_loop_->OnKeyAdded();
-  WaitUntilIdle(ShouldNotBeIdle);
 }
 
 }  // namespace media
