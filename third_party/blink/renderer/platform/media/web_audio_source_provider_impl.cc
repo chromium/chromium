@@ -322,6 +322,11 @@ bool WebAudioSourceProviderImpl::IsOptimizedForHardwareParameters() {
   return client_ ? false : true;
 }
 
+bool WebAudioSourceProviderImpl::PrefersStreamChannelLayout() {
+  base::AutoLock auto_lock(sink_lock_);
+  return client_ != nullptr;
+}
+
 bool WebAudioSourceProviderImpl::CurrentThreadIsRenderingThread() {
   NOTIMPLEMENTED();
   return false;

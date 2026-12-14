@@ -729,6 +729,11 @@ BASE_FEATURE(kHeadlessCaptionEarlyStart, base::FEATURE_DISABLED_BY_DEFAULT);
 // Controls headless Live Caption experiment, which is likely unstable.
 BASE_FEATURE(kHeadlessLiveCaption, base::FEATURE_DISABLED_BY_DEFAULT);
 
+// Killswitch for rendering IAMF to the stream's channel layout when the sink
+// prefers the stream layout (e.g. WebAudio MediaElementAudioSourceNode).
+// Owner: lowkey@chromium.org. Expiry: M164.
+BASE_FEATURE(kIamfWebAudioStreamLayout, base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Enables the internal Media Session logic without enabling the Media Session
 // service.
 BASE_FEATURE(kInternalMediaSession,

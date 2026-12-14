@@ -37,6 +37,7 @@ class MEDIA_EXPORT ClocklessAudioSink : public AudioRendererSink {
   OutputDeviceInfo GetOutputDeviceInfo() override;
   void GetOutputDeviceInfoAsync(OutputDeviceInfoCB info_cb) override;
   bool IsOptimizedForHardwareParameters() override;
+  bool PrefersStreamChannelLayout() override;
   bool CurrentThreadIsRenderingThread() override;
 
   // Returns the time taken to consume all the audio.
@@ -49,6 +50,7 @@ class MEDIA_EXPORT ClocklessAudioSink : public AudioRendererSink {
   const AudioHash& GetAudioHashForTesting() const;
 
   void SetIsOptimizedForHardwareParametersForTesting(bool value);
+  void SetPrefersStreamChannelLayoutForTesting(bool value);
 
  private:
   ~ClocklessAudioSink() override;
@@ -59,6 +61,7 @@ class MEDIA_EXPORT ClocklessAudioSink : public AudioRendererSink {
   bool playing_;
   bool hashing_;
   bool is_optimized_for_hw_params_;
+  bool prefers_stream_channel_layout_ = false;
 
   // Time taken in last set of Render() calls.
   base::TimeDelta playback_time_;

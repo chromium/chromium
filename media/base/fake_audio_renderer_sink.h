@@ -43,6 +43,7 @@ class FakeAudioRendererSink : public AudioRendererSink {
   OutputDeviceInfo GetOutputDeviceInfo() override;
   void GetOutputDeviceInfoAsync(OutputDeviceInfoCB info_cb) override;
   bool IsOptimizedForHardwareParameters() override;
+  bool PrefersStreamChannelLayout() override;
   bool CurrentThreadIsRenderingThread() override;
 
   // Attempts to call Render() on the callback provided to
@@ -57,6 +58,7 @@ class FakeAudioRendererSink : public AudioRendererSink {
 
   // Enables different tests to have different settings.
   void SetIsOptimizedForHardwareParameters(bool value);
+  void SetPrefersStreamChannelLayout(bool value);
 
   State state() const { return state_; }
   std::optional<PauseReason> last_pause_reason() const {
@@ -72,6 +74,7 @@ class FakeAudioRendererSink : public AudioRendererSink {
   raw_ptr<RenderCallback> callback_;
   OutputDeviceInfo output_device_info_;
   bool is_optimized_for_hw_params_;
+  bool prefers_stream_channel_layout_ = false;
   std::optional<PauseReason> last_pause_reason_;
 };
 

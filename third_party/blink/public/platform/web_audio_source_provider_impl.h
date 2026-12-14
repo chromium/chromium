@@ -81,6 +81,7 @@ class BLINK_PLATFORM_EXPORT WebAudioSourceProviderImpl
   media::OutputDeviceInfo GetOutputDeviceInfo() override;
   void GetOutputDeviceInfoAsync(OutputDeviceInfoCB info_cb) override;
   bool IsOptimizedForHardwareParameters() override;
+  bool PrefersStreamChannelLayout() override;
   bool CurrentThreadIsRenderingThread() override;
   void SwitchOutputDevice(const std::string& device_id,
                           media::OutputDeviceStatusCB callback) override;

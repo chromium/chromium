@@ -163,6 +163,10 @@ bool ClocklessAudioSink::IsOptimizedForHardwareParameters() {
   return is_optimized_for_hw_params_;
 }
 
+bool ClocklessAudioSink::PrefersStreamChannelLayout() {
+  return prefers_stream_channel_layout_;
+}
+
 bool ClocklessAudioSink::CurrentThreadIsRenderingThread() {
   NOTIMPLEMENTED();
   return false;
@@ -180,6 +184,10 @@ const AudioHash& ClocklessAudioSink::GetAudioHashForTesting() const {
 void ClocklessAudioSink::SetIsOptimizedForHardwareParametersForTesting(
     bool value) {
   is_optimized_for_hw_params_ = value;
+}
+
+void ClocklessAudioSink::SetPrefersStreamChannelLayoutForTesting(bool value) {
+  prefers_stream_channel_layout_ = value;
 }
 
 }  // namespace media

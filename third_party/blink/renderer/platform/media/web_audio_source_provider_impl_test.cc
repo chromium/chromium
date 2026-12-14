@@ -407,6 +407,7 @@ TEST_F(WebAudioSourceProviderImplTest, MultipleInitializeWithSetClient) {
   // When Initialize() is called after setClient(), the params should propagate
   // to the client via setFormat() during the call.
   EXPECT_TRUE(wasp_impl_->IsOptimizedForHardwareParameters());
+  EXPECT_FALSE(wasp_impl_->PrefersStreamChannelLayout());
   EXPECT_CALL(*this, SetFormat(params_.channels(), params_.sample_rate()));
   wasp_impl_->Initialize(params_, &fake_callback_);
   base::RunLoop().RunUntilIdle();
@@ -424,6 +425,7 @@ TEST_F(WebAudioSourceProviderImplTest, MultipleInitializeWithSetClient) {
   // value for IsOptimizedForHardwareParameters() that different params are
   // given. Ensure this doesn't crash.
   EXPECT_FALSE(wasp_impl_->IsOptimizedForHardwareParameters());
+  EXPECT_TRUE(wasp_impl_->PrefersStreamChannelLayout());
   auto stream_params = media::AudioParameters(
       media::AudioParameters::AUDIO_PCM_LINEAR,
       media::ChannelLayoutConfig::Mono(), kTestSampleRate * 2, 64);

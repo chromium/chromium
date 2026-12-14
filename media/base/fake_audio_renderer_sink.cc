@@ -88,6 +88,10 @@ bool FakeAudioRendererSink::IsOptimizedForHardwareParameters() {
   return is_optimized_for_hw_params_;
 }
 
+bool FakeAudioRendererSink::PrefersStreamChannelLayout() {
+  return prefers_stream_channel_layout_;
+}
+
 bool FakeAudioRendererSink::CurrentThreadIsRenderingThread() {
   NOTIMPLEMENTED();
   return false;
@@ -112,6 +116,10 @@ void FakeAudioRendererSink::OnRenderError() {
 
 void FakeAudioRendererSink::SetIsOptimizedForHardwareParameters(bool value) {
   is_optimized_for_hw_params_ = value;
+}
+
+void FakeAudioRendererSink::SetPrefersStreamChannelLayout(bool value) {
+  prefers_stream_channel_layout_ = value;
 }
 
 void FakeAudioRendererSink::ChangeState(State new_state) {

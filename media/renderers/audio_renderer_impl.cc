@@ -137,16 +137,28 @@ OutputConfig ComputeBitstreamOutputConfig(
 
 OutputConfig ComputeStreamOutputConfig(const AudioDecoderConfig& stream_config,
                                        const AudioParameters& hw_params,
-                                       int preferred_buffer_size) {
+                                       int preferred_buffer_size,
+                                       bool sink_prefers_stream_layout) {
   OutputConfig result;
-  result.target_output_layout = DefaultDecoderTargetLayout(hw_params);
-  const bool use_target_layout =
-      DecoderHandlesMixing(stream_config) &&
-      result.target_output_layout.channel_layout() != CHANNEL_LAYOUT_NONE;
+  ChannelLayoutConfig output_layout = stream_config.channel_layout_config();
+
+  if (!DecoderHandlesMixing(stream_config)) {
+    result.target_output_layout = DefaultDecoderTargetLayout(hw_params);
+  } else if (sink_prefers_stream_layout &&
+             base::FeatureList::IsEnabled(kIamfWebAudioStreamLayout)) {
+    // Sinks that prefer the stream's channel layout (e.g. Web Audio) consume
+    // the stream's own layout rather than a device's. The initial stream's
+    // layout choice is fixed for the lifetime of the renderer.
+    result.target_output_layout = output_layout;
+  } else {
+    result.target_output_layout = DefaultDecoderTargetLayout(hw_params);
+    if (result.target_output_layout.channel_layout() != CHANNEL_LAYOUT_NONE) {
+      output_layout = result.target_output_layout;
+    }
+  }
+
   result.params = AudioParameters(
-      AudioParameters::AUDIO_PCM_LOW_LATENCY,
-      use_target_layout ? result.target_output_layout
-                        : stream_config.channel_layout_config(),
+      AudioParameters::AUDIO_PCM_LOW_LATENCY, output_layout,
       stream_config.samples_per_second(), preferred_buffer_size);
   return result;
 }
@@ -706,15 +718,17 @@ void AudioRendererImpl::OnDeviceInfoReceived(
   }
 #endif  // BUILDFLAG(ENABLE_PLATFORM_AC3_EAC3_AUDIO) && BUILDFLAG(IS_WIN)
 
+  const bool sink_optimized_for_hw_params =
+      sink_->IsOptimizedForHardwareParameters();
   bool use_stream_params =
       !expecting_config_changes_ || !hw_params.IsValid() ||
       hw_params.format() == AudioParameters::AUDIO_FAKE ||
-      !sink_->IsOptimizedForHardwareParameters() ||
+      !sink_optimized_for_hw_params ||
       base::FeatureList::IsEnabled(kMatchSourceAudioChannelLayout);
 
   if (stream->audio_decoder_config().channel_layout() ==
           CHANNEL_LAYOUT_DISCRETE &&
-      sink_->IsOptimizedForHardwareParameters()) {
+      sink_optimized_for_hw_params) {
     use_stream_params = false;
   }
 
@@ -736,8 +750,9 @@ void AudioRendererImpl::OnDeviceInfoReceived(
         ComputeBitstreamOutputConfig(stream->audio_decoder_config(), hw_params);
     buffer_converter_.reset();
   } else if (use_stream_params) {
-    output_config = ComputeStreamOutputConfig(stream->audio_decoder_config(),
-                                              hw_params, preferred_buffer_size);
+    output_config = ComputeStreamOutputConfig(
+        stream->audio_decoder_config(), hw_params, preferred_buffer_size,
+        sink_->PrefersStreamChannelLayout());
     buffer_converter_.reset();
   } else {
     output_config = ComputeHardwareOutputConfig(

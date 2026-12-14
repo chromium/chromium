@@ -3615,6 +3615,20 @@ TEST_F(PipelineIntegrationTest, MSE_BasicPlayback_Iamf_714) {
   Stop();
 }
 
+TEST_F(PipelineIntegrationTest, MSE_BasicPlayback_Iamf_714_WebAudio) {
+  base::test::ScopedFeatureList scoped_feature_list(kIamfAudioDecoding);
+  TestMediaSource source("iamf_alternating_sine_waves_714.mp4",
+                         kAppendWholeFile);
+  EXPECT_EQ(PIPELINE_OK, StartPipelineWithMediaSource(
+                             &source, kHashed | kWebAudio, nullptr));
+  source.EndOfStream();
+  Play();
+  ASSERT_TRUE(WaitUntilOnEnded());
+  EXPECT_AUDIO_HASH("-25.14,0.07,-11.65,-0.39,-12.95,-1.56,");
+  source.Shutdown();
+  Stop();
+}
+
 TEST_F(PipelineIntegrationTest, MSE_BasicPlayback_Iamf_Stereo) {
   base::test::ScopedFeatureList scoped_feature_list(kIamfAudioDecoding);
   TestMediaSource source("iamf_alternating_sine_waves_stereo.mp4",

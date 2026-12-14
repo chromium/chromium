@@ -778,6 +778,9 @@ std::unique_ptr<Renderer> PipelineIntegrationTestBase::CreateRendererImpl(
       clockless_audio_sink_->SetIsOptimizedForHardwareParametersForTesting(
           false);
     }
+    if (webaudio_attached_) {
+      clockless_audio_sink_->SetPrefersStreamChannelLayoutForTesting(true);
+    }
   }
 
   auto audio_renderer = std::make_unique<AudioRendererImpl>(

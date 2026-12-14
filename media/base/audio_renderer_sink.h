@@ -12,6 +12,7 @@
 #include "base/functional/callback.h"
 #include "base/memory/ref_counted.h"
 #include "media/base/audio_parameters.h"
+#include "media/base/media_export.h"
 #include "media/base/output_device_info.h"
 
 namespace media {
@@ -23,7 +24,7 @@ struct AudioGlitchInfo;
 // rendered audio.  An implementation is expected to
 // periodically call Render() on a callback object.
 
-class AudioRendererSink
+class MEDIA_EXPORT AudioRendererSink
     : public base::RefCountedThreadSafe<media::AudioRendererSink> {
  public:
   REQUIRE_ADOPTION_FOR_REFCOUNTED_TYPE();
@@ -109,6 +110,11 @@ class AudioRendererSink
 
   // Returns |true| if a source with hardware parameters is preferable.
   virtual bool IsOptimizedForHardwareParameters() = 0;
+
+  // Returns true if the sink prefers the stream's own channel layout over the
+  // hardware output device's layout (e.g. WebAudio MediaElementAudioSourceNode,
+  // which accepts arbitrary channel counts).
+  virtual bool PrefersStreamChannelLayout();
 
   // If DCHECKs are enabled, this function returns true if called on rendering
   // thread, otherwise false. With DCHECKs disabled, it returns true. Thus, it
