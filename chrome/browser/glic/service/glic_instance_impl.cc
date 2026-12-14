@@ -1742,7 +1742,7 @@ void GlicInstanceImpl::OnBoundTabDestroyed(tabs::TabInterface* tab) {
   if (active_embedder_key_ == key) {
     // Closing the tab Glic was showing in counts as leaving it.
     if (BrowserWindowInterface* window = tab->GetBrowserWindowInterface()) {
-      OnUserLeftPanel(*window);
+      OnUserLeftPanel(*window, /*closed_by_user=*/true);
     }
     host_.SetDelegate(&empty_embedder_delegate_);
     ClearActiveEmbedderAndNotifyVisibilityChange();
@@ -2062,9 +2062,10 @@ void GlicInstanceImpl::MaybeInitializeHiddenClient(
   NotifyPanelWillOpen(invocation_source, std::nullopt, fre_override);
 }
 
-void GlicInstanceImpl::OnUserLeftPanel(BrowserWindowInterface& window) {
+void GlicInstanceImpl::OnUserLeftPanel(BrowserWindowInterface& window,
+                                       bool closed_by_user) {
   if (coordinator_delegate_) {
-    coordinator_delegate_->OnUserLeftPanel(window);
+    coordinator_delegate_->OnUserLeftPanel(window, closed_by_user);
   }
 }
 

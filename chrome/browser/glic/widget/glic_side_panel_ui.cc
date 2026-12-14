@@ -192,7 +192,9 @@ void GlicSidePanelUi::SidePanelStateChanged(
     if (state == GlicSidePanelCoordinator::State::kBackgrounded ||
         pending_user_close_) {
       if (BrowserWindowInterface* window = tab_->GetBrowserWindowInterface()) {
-        delegate_->OnUserLeftPanel(*window);
+        delegate_->OnUserLeftPanel(
+            *window, /*closed_by_user=*/state !=
+                         GlicSidePanelCoordinator::State::kBackgrounded);
       }
     }
     pending_user_close_ = false;

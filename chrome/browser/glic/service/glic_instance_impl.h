@@ -144,7 +144,8 @@ class GlicInstanceImpl : public GlicInstance,
     virtual void OnInvoked(mojom::InvocationSource source) = 0;
     // Called when the user left one of this instance's panels. See
     // `GlicUiEmbedder::Delegate::OnUserLeftPanel()`.
-    virtual void OnUserLeftPanel(BrowserWindowInterface& window) = 0;
+    virtual void OnUserLeftPanel(BrowserWindowInterface& window,
+                                 bool closed_by_user) = 0;
 
     // Called to create a new web contents for the glic instance.
     virtual std::unique_ptr<GlicWebContentsManager>
@@ -399,7 +400,8 @@ class GlicInstanceImpl : public GlicInstance,
   // Notifies that the embedder has closed. Guaranteed to be called for all
   // close sources.
   void DidCloseFor(EmbedderKey key, EmbedderCloseReason reason) override;
-  void OnUserLeftPanel(BrowserWindowInterface& window) override;
+  void OnUserLeftPanel(BrowserWindowInterface& window,
+                       bool closed_by_user) override;
   void UpdatePanelState() override;
   // Opens the floating UI for this instance
   void Detach(tabs::TabInterface& tab) override;
