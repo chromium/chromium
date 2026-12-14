@@ -1,7 +1,116 @@
 This is a testharness.js-based test.
-[FAIL] Test stopping one MediaStream's tracks silences only its detector (cloned tracks)
+Found 56 FAIL, 0 TIMEOUT, 0 NOTRUN.
+[FAIL] Test stopping one MediaStream's tracks silences only its detector (cloned tracks, MediaStreamAudioSourceNode@32000, MediaStreamAudioSourceNode@44100, MediaStreamAudioSourceNode@96000)
   assert_true: Detector in context with rate 32000 should have no input after operation. expected true got false
-[FAIL] Test stopping one MediaStream's tracks silences all detectors (shared tracks)
+[FAIL] Test closing one AudioContext stops only it (cloned tracks, MediaStreamTrackAudioSourceNode@32000, MediaStreamTrackAudioSourceNode@44100, MediaStreamTrackAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test suspending one AudioContext silences only it (cloned tracks, MediaStreamTrackAudioSourceNode@32000, MediaStreamTrackAudioSourceNode@44100, MediaStreamTrackAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test disconnecting one source node silences only it (cloned tracks, MediaStreamTrackAudioSourceNode@32000, MediaStreamTrackAudioSourceNode@44100, MediaStreamTrackAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test stopping one MediaStream's tracks silences only its detector (cloned tracks, MediaStreamTrackAudioSourceNode@32000, MediaStreamTrackAudioSourceNode@44100, MediaStreamTrackAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test disabling one MediaStream's tracks silences only its detector (cloned tracks, MediaStreamTrackAudioSourceNode@32000, MediaStreamTrackAudioSourceNode@44100, MediaStreamTrackAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test removing tracks from one MediaStream does not silence any detector (cloned tracks, MediaStreamTrackAudioSourceNode@32000, MediaStreamTrackAudioSourceNode@44100, MediaStreamTrackAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test stopping the input MediaStream's tracks silences nothing (cloned tracks, MediaStreamTrackAudioSourceNode@32000, MediaStreamTrackAudioSourceNode@44100, MediaStreamTrackAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test suspending the input AudioContext silences all detectors (cloned tracks, MediaStreamTrackAudioSourceNode@32000, MediaStreamTrackAudioSourceNode@44100, MediaStreamTrackAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test closing the input AudioContext silences all detectors (cloned tracks, MediaStreamTrackAudioSourceNode@32000, MediaStreamTrackAudioSourceNode@44100, MediaStreamTrackAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test closing one AudioContext stops only it (cloned tracks, MediaStreamAudioSourceNode@32000, MediaStreamTrackAudioSourceNode@44100, MediaStreamTrackAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test suspending one AudioContext silences only it (cloned tracks, MediaStreamAudioSourceNode@32000, MediaStreamTrackAudioSourceNode@44100, MediaStreamTrackAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test disconnecting one source node silences only it (cloned tracks, MediaStreamAudioSourceNode@32000, MediaStreamTrackAudioSourceNode@44100, MediaStreamTrackAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test stopping one MediaStream's tracks silences only its detector (cloned tracks, MediaStreamAudioSourceNode@32000, MediaStreamTrackAudioSourceNode@44100, MediaStreamTrackAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test disabling one MediaStream's tracks silences only its detector (cloned tracks, MediaStreamAudioSourceNode@32000, MediaStreamTrackAudioSourceNode@44100, MediaStreamTrackAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test removing tracks from one MediaStream does not silence any detector (cloned tracks, MediaStreamAudioSourceNode@32000, MediaStreamTrackAudioSourceNode@44100, MediaStreamTrackAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test stopping the input MediaStream's tracks silences nothing (cloned tracks, MediaStreamAudioSourceNode@32000, MediaStreamTrackAudioSourceNode@44100, MediaStreamTrackAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test suspending the input AudioContext silences all detectors (cloned tracks, MediaStreamAudioSourceNode@32000, MediaStreamTrackAudioSourceNode@44100, MediaStreamTrackAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test closing the input AudioContext silences all detectors (cloned tracks, MediaStreamAudioSourceNode@32000, MediaStreamTrackAudioSourceNode@44100, MediaStreamTrackAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test closing one AudioContext stops only it (cloned tracks, MediaStreamTrackAudioSourceNode@32000, MediaStreamAudioSourceNode@44100, MediaStreamAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test suspending one AudioContext silences only it (cloned tracks, MediaStreamTrackAudioSourceNode@32000, MediaStreamAudioSourceNode@44100, MediaStreamAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test disconnecting one source node silences only it (cloned tracks, MediaStreamTrackAudioSourceNode@32000, MediaStreamAudioSourceNode@44100, MediaStreamAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test stopping one MediaStream's tracks silences only its detector (cloned tracks, MediaStreamTrackAudioSourceNode@32000, MediaStreamAudioSourceNode@44100, MediaStreamAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test disabling one MediaStream's tracks silences only its detector (cloned tracks, MediaStreamTrackAudioSourceNode@32000, MediaStreamAudioSourceNode@44100, MediaStreamAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test removing tracks from one MediaStream does not silence any detector (cloned tracks, MediaStreamTrackAudioSourceNode@32000, MediaStreamAudioSourceNode@44100, MediaStreamAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test stopping the input MediaStream's tracks silences nothing (cloned tracks, MediaStreamTrackAudioSourceNode@32000, MediaStreamAudioSourceNode@44100, MediaStreamAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test suspending the input AudioContext silences all detectors (cloned tracks, MediaStreamTrackAudioSourceNode@32000, MediaStreamAudioSourceNode@44100, MediaStreamAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test closing the input AudioContext silences all detectors (cloned tracks, MediaStreamTrackAudioSourceNode@32000, MediaStreamAudioSourceNode@44100, MediaStreamAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test stopping one MediaStream's tracks silences all detectors (shared tracks, MediaStreamAudioSourceNode@32000, MediaStreamAudioSourceNode@44100, MediaStreamAudioSourceNode@96000)
   assert_true: Detector in context with rate 32000 should have no input after operation. expected true got false
+[FAIL] Test closing one AudioContext stops only it (shared tracks, MediaStreamTrackAudioSourceNode@32000, MediaStreamTrackAudioSourceNode@44100, MediaStreamTrackAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test suspending one AudioContext silences only it (shared tracks, MediaStreamTrackAudioSourceNode@32000, MediaStreamTrackAudioSourceNode@44100, MediaStreamTrackAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test disconnecting one source node silences only it (shared tracks, MediaStreamTrackAudioSourceNode@32000, MediaStreamTrackAudioSourceNode@44100, MediaStreamTrackAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test stopping one MediaStream's tracks silences all detectors (shared tracks, MediaStreamTrackAudioSourceNode@32000, MediaStreamTrackAudioSourceNode@44100, MediaStreamTrackAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test disabling one MediaStream's tracks silences all detectors (shared tracks, MediaStreamTrackAudioSourceNode@32000, MediaStreamTrackAudioSourceNode@44100, MediaStreamTrackAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test removing tracks from one MediaStream does not silence any detector (shared tracks, MediaStreamTrackAudioSourceNode@32000, MediaStreamTrackAudioSourceNode@44100, MediaStreamTrackAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test stopping the input MediaStream's tracks silences all detectors (shared tracks, MediaStreamTrackAudioSourceNode@32000, MediaStreamTrackAudioSourceNode@44100, MediaStreamTrackAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test suspending the input AudioContext silences all detectors (shared tracks, MediaStreamTrackAudioSourceNode@32000, MediaStreamTrackAudioSourceNode@44100, MediaStreamTrackAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test closing the input AudioContext silences all detectors (shared tracks, MediaStreamTrackAudioSourceNode@32000, MediaStreamTrackAudioSourceNode@44100, MediaStreamTrackAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test closing one AudioContext stops only it (shared tracks, MediaStreamAudioSourceNode@32000, MediaStreamTrackAudioSourceNode@44100, MediaStreamTrackAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test suspending one AudioContext silences only it (shared tracks, MediaStreamAudioSourceNode@32000, MediaStreamTrackAudioSourceNode@44100, MediaStreamTrackAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test disconnecting one source node silences only it (shared tracks, MediaStreamAudioSourceNode@32000, MediaStreamTrackAudioSourceNode@44100, MediaStreamTrackAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test stopping one MediaStream's tracks silences all detectors (shared tracks, MediaStreamAudioSourceNode@32000, MediaStreamTrackAudioSourceNode@44100, MediaStreamTrackAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test disabling one MediaStream's tracks silences all detectors (shared tracks, MediaStreamAudioSourceNode@32000, MediaStreamTrackAudioSourceNode@44100, MediaStreamTrackAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test removing tracks from one MediaStream does not silence any detector (shared tracks, MediaStreamAudioSourceNode@32000, MediaStreamTrackAudioSourceNode@44100, MediaStreamTrackAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test stopping the input MediaStream's tracks silences all detectors (shared tracks, MediaStreamAudioSourceNode@32000, MediaStreamTrackAudioSourceNode@44100, MediaStreamTrackAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test suspending the input AudioContext silences all detectors (shared tracks, MediaStreamAudioSourceNode@32000, MediaStreamTrackAudioSourceNode@44100, MediaStreamTrackAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test closing the input AudioContext silences all detectors (shared tracks, MediaStreamAudioSourceNode@32000, MediaStreamTrackAudioSourceNode@44100, MediaStreamTrackAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test closing one AudioContext stops only it (shared tracks, MediaStreamTrackAudioSourceNode@32000, MediaStreamAudioSourceNode@44100, MediaStreamAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test suspending one AudioContext silences only it (shared tracks, MediaStreamTrackAudioSourceNode@32000, MediaStreamAudioSourceNode@44100, MediaStreamAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test disconnecting one source node silences only it (shared tracks, MediaStreamTrackAudioSourceNode@32000, MediaStreamAudioSourceNode@44100, MediaStreamAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test stopping one MediaStream's tracks silences all detectors (shared tracks, MediaStreamTrackAudioSourceNode@32000, MediaStreamAudioSourceNode@44100, MediaStreamAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test disabling one MediaStream's tracks silences all detectors (shared tracks, MediaStreamTrackAudioSourceNode@32000, MediaStreamAudioSourceNode@44100, MediaStreamAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test removing tracks from one MediaStream does not silence any detector (shared tracks, MediaStreamTrackAudioSourceNode@32000, MediaStreamAudioSourceNode@44100, MediaStreamAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test stopping the input MediaStream's tracks silences all detectors (shared tracks, MediaStreamTrackAudioSourceNode@32000, MediaStreamAudioSourceNode@44100, MediaStreamAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test suspending the input AudioContext silences all detectors (shared tracks, MediaStreamTrackAudioSourceNode@32000, MediaStreamAudioSourceNode@44100, MediaStreamAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
+[FAIL] Test closing the input AudioContext silences all detectors (shared tracks, MediaStreamTrackAudioSourceNode@32000, MediaStreamAudioSourceNode@44100, MediaStreamAudioSourceNode@96000)
+  assert_implements: AudioContext.createMediaStreamTrackSource is not supported undefined
 Harness: the test ran to completion.
 

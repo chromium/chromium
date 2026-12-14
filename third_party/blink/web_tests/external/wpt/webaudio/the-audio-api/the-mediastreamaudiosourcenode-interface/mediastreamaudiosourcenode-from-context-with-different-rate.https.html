@@ -50,21 +50,28 @@ const AUDIO_SOURCE_NODETYPE = {
 };
 async function createAudioSource(type, rate, stream, usage) {
   const ctx = new AudioContext({ sampleRate: rate });
-  const stm =
-    usage === TRACK_USAGES.CLONED
-      ? new MediaStream(stream.getTracks().map((track) => track.clone()))
-      : stream;
+  try {
+    const stm =
+      usage === TRACK_USAGES.CLONED
+        ? new MediaStream(stream.getTracks().map((track) => track.clone()))
+        : stream;
 
-  let sourceNode;
-  if (type === AUDIO_SOURCE_NODETYPE.MEDIA_STREAM) {
-    sourceNode = ctx.createMediaStreamSource(stm);
-  } else {
-    sourceNode = ctx.createMediaStreamTrackSource(stm.getTracks()[0]);
-    sourceNode.mediaStream = stm;
+    let sourceNode;
+    if (type === AUDIO_SOURCE_NODETYPE.MEDIA_STREAM) {
+      sourceNode = ctx.createMediaStreamSource(stm);
+    } else {
+      sourceNode = ctx.createMediaStreamTrackSource(stm.getTracks()[0]);
+      sourceNode.mediaStream = stm;
+    }
+    sourceNode.type = type;
+    sourceNode.connect(ctx.destination);
+    return sourceNode;
+  } catch (e) {
+    if (ctx.state !== "closed") {
+      await ctx.close();
+    }
+    throw e;
   }
-  sourceNode.type = type;
-  sourceNode.connect(ctx.destination);
-  return sourceNode;
 }
 
 async function createDetectorNode(ctx) {
@@ -88,9 +95,8 @@ async function waitForMessagesAfterAction(
 }
 
 // Helper function to create test pairs and wait for them to become non-silent.
-async function createAndStartTestPairs(input, dsts, usage) {
+async function createAndStartTestPairs(input, dsts, usage, pairs) {
   // Create multiple MediaStreamAudioSourceNodes with different AudioContext sample rates.
-  const pairs = [];
   for (const {type, rate} of dsts) {
     const sourceNode = await createAudioSource(
       type,
@@ -98,10 +104,10 @@ async function createAndStartTestPairs(input, dsts, usage) {
       input.dest.stream,
       usage
     );
-    const detectorNode = await createDetectorNode(sourceNode.context);
-    sourceNode.connect(detectorNode);
-
-    pairs.push({ sourceNode, detectorNode });
+    const pair = { sourceNode, detectorNode: null };
+    pairs.push(pair);
+    pair.detectorNode = await createDetectorNode(sourceNode.context);
+    sourceNode.connect(pair.detectorNode);
   }
 
   // Make sure all detectors are not silent after starting the oscillator.
@@ -116,8 +122,6 @@ async function createAndStartTestPairs(input, dsts, usage) {
       `Detector in context with rate ${pairs[i].detectorNode.context.sampleRate} should not be silent after oscillator starts.`
     );
   });
-
-  return pairs;
 }
 
 async function ensureAudioSourceIsNotSilent(sourceNode) {
@@ -142,6 +146,13 @@ async function ensureAudioSourceIsNotSilent(sourceNode) {
 
 // Test template that handles setup, execution, and cleanup
 async function setupAndRunTest(tone, srcRate, dsts, usage, testFn) {
+  if (dsts.some((d) => d.type === AUDIO_SOURCE_NODETYPE.MEDIA_STREAM_TRACK)) {
+    assert_implements(
+      "createMediaStreamTrackSource" in AudioContext.prototype,
+      "AudioContext.createMediaStreamTrackSource is not supported"
+    );
+  }
+
   const rates = dsts.map(d => d.rate);
   assert_false(
     rates.includes(srcRate),
@@ -149,8 +160,9 @@ async function setupAndRunTest(tone, srcRate, dsts, usage, testFn) {
   );
 
   const input = createSineWaveInput(srcRate, tone);
-  const pairs = await createAndStartTestPairs(input, dsts, usage);
+  const pairs = [];
   try {
+    await createAndStartTestPairs(input, dsts, usage, pairs);
     await testFn(input, pairs);
   } finally {
     // Clean up AudioContexts
@@ -266,7 +278,8 @@ async function testSilencingOneMediaStream(
         pairsToBecomeSilent.map((p) => p.detectorNode),
         async () => {
           await stmOp(pairToOperate.sourceNode.mediaStream);
-        }
+        },
+        (data) => data.isSilent || !data.hasInput
       );
 
       // Verify detectors lost their input
@@ -321,7 +334,7 @@ async function testDisablingOneMediaStream(tone, srcRate, dsts, usage) {
     },
     // Disabling tracks should make detectors lose input:
     // https://bugzilla.mozilla.org/show_bug.cgi?id=2005070
-    async (msg, detectorNode) => {
+    (msg, detectorNode) => {
       assert_true(
         msg.data.isSilent,
         `Detector in context with rate ${detectorNode.context.sampleRate} should be silent after disabling tracks.`
@@ -379,7 +392,8 @@ async function testStoppingInputStream(tone, srcRate, dsts, usage) {
       } else {
         const msgs = await waitForMessagesAfterAction(
           pairs.map((p) => p.detectorNode),
-          stopInputStream
+          stopInputStream,
+          (data) => data.isSilent || !data.hasInput
         );
         msgs.forEach((msg, i) => {
           assert_true(
@@ -409,7 +423,8 @@ async function testSuspendingInputContextSilencesAll(
         pairs.map((p) => p.detectorNode),
         async () => {
           await input.ctx.suspend();
-        }
+        },
+        (data) => data.isSilent
       );
       msgs.forEach((msg, i) => {
         assert_true(
@@ -438,7 +453,8 @@ async function testClosingInputContextSilencesAll(
         pairs.map((p) => p.detectorNode),
         async () => {
           await input.ctx.close();
-        }
+        },
+        (data) => data.isSilent
       );
       msgs.forEach((msg, i) => {
         assert_true(
