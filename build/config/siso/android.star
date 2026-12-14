@@ -351,6 +351,13 @@ def __step_config(ctx, step_config):
             # only an empty .stamp output.
             "restat_content": False,
         },
+        {
+            "name": "android/flagcapture",
+            "action": "(.*_)?flagcapture_(cxx|solink)",
+            # TODO: crbug.com/596748762 - Avoid matching clang/solink which sets
+            # restat_content = True without Ninja restat = 1.
+            "restat_content": False,
+        },
     ])
     return step_config
 
