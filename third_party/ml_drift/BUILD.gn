@@ -296,6 +296,8 @@ if (build_litert_with_ml_drift) {
       "src/ml_drift/common/selectors/simple_selectors.h",
       "src/ml_drift/common/selectors/special_selector.cc",
       "src/ml_drift/common/selectors/special_selector.h",
+      "src/ml_drift/common/subgraph_matcher.cc",
+      "src/ml_drift/common/subgraph_matcher.h",
       "src/ml_drift/common/task/arguments.cc",
       "src/ml_drift/common/task/arguments.h",
       "src/ml_drift/common/task/buffer_desc.cc",
