@@ -31,7 +31,6 @@ if (is_android && dfmify_dev_ui) {
       "//chrome/browser/ttc/core:buildflags",
       "//chrome/common",
       "//components/commerce/core:commerce_constants",
-      "//components/history_clusters/history_clusters_internals/webui:constants",
       "//components/on_device_translation/buildflags",
       "//components/optimization_guide/optimization_guide_internals/webui:url_constants",
       "//components/private_ai/private_ai_internals/webui:url_constants",

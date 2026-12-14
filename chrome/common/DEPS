@@ -16,7 +16,6 @@ include_rules = [
   "+components/commerce/core",
   "+components/content_settings/core/common",
   "+components/crash/core/app",
-  "+components/history_clusters",
   "+components/optimization_guide/optimization_guide_internals/webui",
   "+components/crash/core/common",
   "+components/crx_file",

@@ -1337,7 +1337,6 @@ source_set("core") {
     "//components/heavy_ad_intervention",
     "//components/history/content/browser",
     "//components/history_clusters/core",
-    "//components/history_clusters/history_clusters_internals/webui",
     "//components/input",
     "//components/javascript_dialogs",
     "//components/language/content/browser",

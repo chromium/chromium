@@ -154,10 +154,6 @@ class HistoryClustersService : public base::SupportsUserData,
   std::optional<history::ClusterKeywordData> DoesQueryMatchAnyCluster(
       const std::string& query);
 
-  // Prints the keyword bag state to the log messages. For example, a button on
-  // chrome://history-clusters-internals triggers this.
-  void PrintKeywordBagStateToLogMessage() const;
-
   void set_keyword_cache_refresh_callback_for_testing(
       base::OnceClosure&& closure) {
     keyword_cache_refresh_callback_for_testing_ = std::move(closure);

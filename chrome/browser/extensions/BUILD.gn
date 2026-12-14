@@ -3293,8 +3293,6 @@ source_set("browser_tests") {
       "//components/drive:test_support",
       "//components/embedder_support:user_agent",
       "//components/enterprise:test_support",
-      "//components/history_clusters/history_clusters_internals/webui",
-      "//components/history_clusters/history_clusters_internals/webui:constants",
       "//components/keep_alive_registry",
       "//components/media_router/browser:test_support",
       "//components/media_router/common:test_support",

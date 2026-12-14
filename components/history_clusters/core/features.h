@@ -36,9 +36,6 @@ BASE_DECLARE_FEATURE(kNonUserVisibleDebug);
 // Does nothing if Journeys is disabled.
 BASE_DECLARE_FEATURE(kUserVisibleDebug);
 
-// Enables the history clusters internals page.
-BASE_DECLARE_FEATURE(kHistoryClustersInternalsPage);
-
 // Order consistently with config.h.
 
 }  // namespace internal

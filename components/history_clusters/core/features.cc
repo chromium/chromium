@@ -6,8 +6,6 @@
 
 #include "base/feature_list.h"
 #include "base/metrics/field_trial_params.h"
-#include "base/strings/string_split.h"
-#include "ui/base/l10n/l10n_util.h"
 
 namespace history_clusters {
 
@@ -29,8 +27,6 @@ BASE_FEATURE(kNonUserVisibleDebug,
 BASE_FEATURE(kUserVisibleDebug,
              "JourneysUserVisibleDebug",
              base::FEATURE_DISABLED_BY_DEFAULT);
-
-BASE_FEATURE(kHistoryClustersInternalsPage, base::FEATURE_DISABLED_BY_DEFAULT);
 
 }  // namespace internal
 

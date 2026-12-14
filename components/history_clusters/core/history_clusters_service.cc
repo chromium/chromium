@@ -9,7 +9,6 @@
 #include <string>
 #include <utility>
 
-#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/i18n/case_conversion.h"
 #include "base/json/values_util.h"
@@ -18,14 +17,9 @@
 #include "base/system/sys_info.h"
 #include "base/time/time.h"
 #include "base/timer/elapsed_timer.h"
-#include "base/timer/timer.h"
 #include "base/values.h"
-#include "components/history/core/browser/history_backend.h"
-#include "components/history/core/browser/history_database.h"
-#include "components/history/core/browser/history_db_task.h"
 #include "components/history/core/browser/history_types.h"
 #include "components/history_clusters/core/config.h"
-#include "components/history_clusters/core/features.h"
 #include "components/history_clusters/core/file_clustering_backend.h"
 #include "components/history_clusters/core/history_clusters_debug_jsons.h"
 #include "components/history_clusters/core/history_clusters_prefs.h"
@@ -316,20 +310,6 @@ void HistoryClustersService::ClearKeywordCache() {
   cache_keyword_query_task_.reset();
   WriteShortCacheToPrefs();
   WriteAllCacheToPrefs();
-}
-
-void HistoryClustersService::PrintKeywordBagStateToLogMessage() const {
-  NotifyDebugMessage("-- Printing Short-Time Keyword Bag --");
-  NotifyDebugMessage("Timestamp: " +
-                     GetDebugTime(short_keyword_cache_timestamp_));
-  NotifyDebugMessage(GetDebugJSONForKeywordMap(short_keyword_cache_));
-
-  NotifyDebugMessage("-- Printing All-Time Keyword Bag --");
-  NotifyDebugMessage("Timestamp: " +
-                     GetDebugTime(all_keywords_cache_timestamp_));
-  NotifyDebugMessage(GetDebugJSONForKeywordMap(all_keywords_cache_));
-
-  NotifyDebugMessage("-- Printing Keyword Bags Done --");
 }
 
 void HistoryClustersService::OnURLVisited(

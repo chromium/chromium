@@ -174,7 +174,6 @@ include_rules = [
   "+components/history/core/test",
   "+components/history/metrics",
   "+components/history_clusters",
-  "+components/history_clusters/history_clusters_internals",
   "+components/image_fetcher/core",
   "+components/infobars/android",
   "+components/infobars/content",

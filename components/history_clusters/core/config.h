@@ -5,7 +5,6 @@
 #ifndef COMPONENTS_HISTORY_CLUSTERS_CORE_CONFIG_H_
 #define COMPONENTS_HISTORY_CLUSTERS_CORE_CONFIG_H_
 
-#include "base/containers/flat_set.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
 
@@ -182,9 +181,6 @@ struct Config {
   // Enables debug info in user-visible surfaces, like the actual WebUI page.
   // Does nothing if Journeys is disabled.
   bool user_visible_debug = false;
-
-  // Enables the history clusters internals page.
-  bool history_clusters_internals_page = false;
 
   // Whether to show all clusters on prominent UI surfaces unconditionally. This
   // should only be set to true via command line.

@@ -104,7 +104,6 @@ base::span<const std::string_view> GetChromeUrlsForTest() {
       "chrome://gpu",
       "chrome://histograms",
       "chrome://history",
-      "chrome://history-clusters-internals",
       "chrome://history-clusters-side-panel.top-chrome",
       "chrome://indexeddb-internals",
       "chrome://infobar-internals",

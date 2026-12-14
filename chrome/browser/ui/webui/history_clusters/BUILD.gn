@@ -2,24 +2,17 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-source_set("history_clusters") {
-  sources = [ "history_clusters_internals_ui_config.cc" ]
-  public = [ "history_clusters_internals_ui_config.h" ]
-  public_deps = [ "//content/public/browser" ]
-  deps = [
-    "//chrome/browser/history",
-    "//chrome/browser/history_clusters",
-    "//chrome/browser/profiles:profile",
-    "//components/history_clusters/history_clusters_internals/webui",
-    "//components/history_clusters/history_clusters_internals/webui:constants",
-  ]
-  if (!is_android) {
-    sources += [ "history_clusters_handler.cc" ]
-    public += [ "history_clusters_handler.h" ]
-    deps += [
+if (!is_android) {
+  source_set("history_clusters") {
+    sources = [ "history_clusters_handler.cc" ]
+    public = [ "history_clusters_handler.h" ]
+    deps = [
       "//base",
       "//chrome/app:command_ids",
       "//chrome/browser:primitives",
+      "//chrome/browser/history",
+      "//chrome/browser/history_clusters",
+      "//chrome/browser/profiles:profile",
       "//chrome/browser/search_engines",
       "//chrome/browser/sync",
       "//chrome/browser/ui:browser_actions",
@@ -33,13 +26,12 @@ source_set("history_clusters") {
       "//components/history_clusters/core",
       "//components/page_image_service",
       "//components/sync_device_info",
+      "//content/public/browser",
       "//mojo/public/cpp/bindings",
       "//ui/webui/resources/cr_components/history_clusters:mojo_bindings",
     ]
   }
-}
 
-if (!is_android) {
   source_set("browser_tests") {
     testonly = true
     defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]

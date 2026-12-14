@@ -263,7 +263,6 @@ no_check_generated_targets_untriaged = [
   "//components/guest_view/browser/slim_web_view:strings",
   "//components/gwp_asan:gwp_asan_unittests__library__jni_registration_source_set",
   "//components/headless/command_handler:headless_command_resources",
-  "//components/history_clusters/history_clusters_internals/resources:resources",
   "//components/metrics/debug:resources",
   "//components/metrics/structured:structured_metrics_unittests__library__jni_registration_source_set",
   "//components/metrics:metrics_unittests__library__jni_registration_source_set",

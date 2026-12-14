@@ -1344,10 +1344,6 @@
     "META": {"sizes": {"includes": [5]}},
     "includes": [7350],
   },
-  "<(SHARED_INTERMEDIATE_DIR)/components/history_clusters/history_clusters_internals/resources/resources.grd": {
-    "META": {"sizes": {"includes": [10]}},
-    "includes": [7360],
-  },
   "<(SHARED_INTERMEDIATE_DIR)/components/management/resources/resources.grd": {
     "META": {"sizes": {"includes": [5]}},
     "includes": [7370],
