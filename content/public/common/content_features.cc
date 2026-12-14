@@ -536,6 +536,16 @@ BASE_FEATURE(kWebIdentityDigitalCredentialsCreation,
 BASE_FEATURE(kNetworkQualityEstimatorWebHoldback,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+// Enables a site permission that gates web APIs that run code on the GPU
+// (WebGL, WebGPU and WebNN). The params control which APIs are covered.
+// This lives here rather than in gpu/config/ because the browser decides when
+// the permission applies and tells the GPU process, and
+// components/permissions needs to read it.
+BASE_FEATURE(kGpuApiPermission, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE_PARAM(bool, kGpuApiPermissionWebGPU, &kGpuApiPermission, true);
+BASE_FEATURE_PARAM(bool, kGpuApiPermissionWebGL, &kGpuApiPermission, true);
+BASE_FEATURE_PARAM(bool, kGpuApiPermissionWebNN, &kGpuApiPermission, true);
+
 // Whether GuestViews (see components/guest_view/README.md) are implemented
 // using MPArch inner pages. See https://crbug.com/40202416
 BASE_FEATURE(kGuestViewMPArch, base::FEATURE_DISABLED_BY_DEFAULT);
