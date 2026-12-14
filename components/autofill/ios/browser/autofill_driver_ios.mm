@@ -345,11 +345,13 @@ void AutofillDriverIOS::ApplyFieldAction(
     // For now, only support filling.
     switch (action_persistence) {
       case mojom::ActionPersistence::kFill: {
-        [cast(&driver)->bridge_
-            fillSpecificFormField:field
-                        withValue:value
-                       actionType:action_type
-                          inFrame:cast(&driver)->web_frame()];
+        web::WebFrame* frame = cast(&driver)->web_frame();
+        if (frame) {
+          [cast(&driver)->bridge_ fillSpecificFormField:field
+                                              withValue:value
+                                             actionType:action_type
+                                                inFrame:frame];
+        }
         break;
       }
       case mojom::ActionPersistence::kPreview:

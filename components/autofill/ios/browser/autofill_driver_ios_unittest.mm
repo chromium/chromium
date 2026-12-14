@@ -570,6 +570,53 @@ TEST_F(AutofillDriverIOSTest, FetchFormsFilteredByName_NoWebFrame) {
   EXPECT_EQ(future.Get(), std::nullopt);
 }
 
+// Tests that `ApplyFieldAction` routes to the target frame driver and invokes
+// the bridge with the expected field, value, action type, and frame.
+TEST_F(AutofillDriverIOSTest, ApplyFieldActionFillsFieldInFrame) {
+  FormData iframe_form = MakeForm(/*main_frame=*/false);
+  FormData main_frame_form = MakeForm(/*main_frame=*/true);
+  main_frame_driver()->FormsSeen({main_frame_form}, /*removed_forms=*/{});
+  iframe_driver()->FormsSeen({iframe_form}, /*removed_forms=*/{});
+  ASSERT_FALSE(iframe_form.fields().empty());
+
+  const FormFieldData& target_field = iframe_form.fields()[0];
+  main_frame_driver()->ApplyFieldAction(mojom::FieldActionType::kReplaceAll,
+                                        mojom::ActionPersistence::kFill,
+                                        target_field.global_id(), u"filled");
+
+  EXPECT_EQ(bridge().fillSpecificFormFieldRunCount, 1);
+  EXPECT_EQ(bridge().lastFilledField, target_field.renderer_id());
+  EXPECT_EQ(bridge().lastFilledValue, u"filled");
+  EXPECT_EQ(bridge().lastFilledActionType, mojom::FieldActionType::kReplaceAll);
+  ASSERT_TRUE(iframe_driver()->web_frame());
+  EXPECT_EQ(bridge().lastFilledFrameId,
+            iframe_driver()->web_frame()->GetFrameId());
+}
+
+// Tests that `ApplyFieldAction` skips invoking the bridge when the target
+// driver's `web_frame()` is null.
+TEST_F(AutofillDriverIOSTest, ApplyFieldActionSkipsBridgeWhenNoWebFrame) {
+  std::unique_ptr<web::FakeWebFrame> unregistered_frame =
+      web::FakeWebFrame::Create(kUnregisteredFrameId, /*is_main_frame=*/false,
+                                GURL(kTestFrameOrigin));
+  AutofillDriverIOS* driver =
+      DriverForUnregisteredFrame(unregistered_frame.get());
+  ASSERT_TRUE(driver);
+  ASSERT_FALSE(driver->web_frame());
+
+  // Register a form on `driver` so `AutofillDriverRouter::ApplyFieldAction`
+  // resolves the field's frame token to `driver` and executes the callback.
+  FormData form = MakeFormInFrame(*driver);
+  ASSERT_FALSE(form.fields().empty());
+  driver->FormsSeen({form}, /*removed_forms=*/{});
+
+  main_frame_driver()->ApplyFieldAction(
+      mojom::FieldActionType::kReplaceAll, mojom::ActionPersistence::kFill,
+      form.fields()[0].global_id(), u"filled");
+
+  EXPECT_EQ(bridge().fillSpecificFormFieldRunCount, 0);
+}
+
 // Tests that `AskForValuesToFill` forwards `trigger_source` through the router
 // to the root driver's `AutofillManager::OnAskForValuesToFill`.
 TEST_F(AutofillDriverIOSTest, AskForValuesToFill_ForwardsTriggerSource) {
