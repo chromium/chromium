@@ -60,6 +60,7 @@ using ::testing::Pointee;
 using ::testing::Property;
 using ::testing::Ref;
 using ::testing::Return;
+using ::testing::SizeIs;
 using ::testing::StrictMock;
 using ::testing::UnorderedElementsAre;
 using ::testing::UnorderedElementsAreArray;
@@ -145,12 +146,10 @@ auto HaveSameFormIdsAs(const std::vector<FormData>& forms) {
 }
 
 // Expects the calls triggered by OnFormsSeen().
-void OnFormsSeenWithExpectations(
-    MockAutofillManager& autofill_manager,
-    const std::vector<FormData>& updated_forms,
-    const std::vector<FormGlobalId>& removed_forms,
-    const std::vector<FormData>& expectation,
-    std::optional<size_t> expected_form_processed_calls = std::nullopt) {
+void OnFormsSeenWithExpectations(MockAutofillManager& autofill_manager,
+                                 const std::vector<FormData>& updated_forms,
+                                 const std::vector<FormGlobalId>& removed_forms,
+                                 const std::vector<FormData>& expectation) {
   const size_t num =
       std::min(updated_forms.size(),
                kAutofillManagerMaxFormCacheSize -
@@ -158,11 +157,11 @@ void OnFormsSeenWithExpectations(
   EXPECT_CALL(autofill_manager, ShouldParseForms)
       .Times(1)
       .WillOnce(Return(true));
-  // By default, `num` assumes each form is processed exactly once via local
-  // parsing. However, tests that simulate server parsing will override this
-  // expectation to expect additional calls.
-  EXPECT_CALL(autofill_manager, OnFormProcessed)
-      .Times(expected_form_processed_calls.value_or(num));
+  EXPECT_CALL(autofill_manager,
+              OnFieldTypesDeterminedImpl(
+                  SizeIs(num), FieldTypeSource::kHeuristicsOrAutocomplete,
+                  /*triggered_by_forms_seen=*/true))
+      .Times(num > 0);
   TestAutofillManagerWaiter waiter(autofill_manager,
                                    {AutofillManagerEvent::kFormsSeen});
   autofill_manager.OnFormsSeen(updated_forms, removed_forms,
@@ -1209,11 +1208,11 @@ TEST_F(
               OnAfterLoadedServerPredictions(Ref(autofill_manager()),
                                              ElementsAre(forms[0].global_id())))
       .WillOnce(RunClosure(run_loop.QuitClosure()));
-  // We expect 2 calls to OnFormProcessed() here: the first is triggered by the
-  // local heuristics parsing during OnFormsSeen(), and the second is triggered
-  // immediately after when the mocked server predictions arrive.
-  OnFormsSeenWithExpectations(autofill_manager(), forms, {}, forms,
-                              /*expected_form_processed_calls=*/2);
+  EXPECT_CALL(autofill_manager(),
+              OnFieldTypesDeterminedImpl(ElementsAre(forms[0].global_id()),
+                                         FieldTypeSource::kAutofillServer,
+                                         /*triggered_by_forms_seen=*/true));
+  OnFormsSeenWithExpectations(autofill_manager(), forms, {}, forms);
   std::move(run_loop).Run();
 }
 
@@ -1265,7 +1264,10 @@ TEST_F(AutofillManagerTest,
             return true;
           });
 
-  EXPECT_CALL(autofill_manager(), OnFormProcessed);
+  EXPECT_CALL(autofill_manager(),
+              OnFieldTypesDeterminedImpl(ElementsAre(forms[0].global_id()),
+                                         FieldTypeSource::kAutofillServer,
+                                         /*triggered_by_forms_seen=*/true));
 
   test_api(autofill_manager()).QueryServerPredictions(forms);
   EXPECT_EQ(test_api(autofill_manager()).form_structures().size(), 1u);
@@ -1419,7 +1421,10 @@ TEST_F(
           });
 
   // Expect server predictions to still be processed for the previous form.
-  EXPECT_CALL(autofill_manager(), OnFormProcessed);
+  EXPECT_CALL(autofill_manager(),
+              OnFieldTypesDeterminedImpl(ElementsAre(previous_form.global_id()),
+                                         FieldTypeSource::kAutofillServer,
+                                         /*triggered_by_forms_seen=*/true));
   test_api(autofill_manager()).QueryServerPredictions({previous_form});
   ASSERT_EQ(test_api(autofill_manager()).form_structures().size(), 1u);
   EXPECT_EQ(test_api(autofill_manager()).form_structures()[0]->form_signature(),
@@ -1448,7 +1453,10 @@ TEST_F(AutofillManagerTest,
             return true;
           });
 
-  EXPECT_CALL(autofill_manager(), OnFormProcessed);
+  EXPECT_CALL(autofill_manager(),
+              OnFieldTypesDeterminedImpl(ElementsAre(forms[0].global_id()),
+                                         FieldTypeSource::kAutofillServer,
+                                         /*triggered_by_forms_seen=*/true));
 
   test_api(autofill_manager()).QueryServerPredictions(forms);
   EXPECT_EQ(test_api(autofill_manager()).form_structures().size(), 1u);
@@ -1479,8 +1487,10 @@ TEST_F(
             return true;
           });
 
-  EXPECT_CALL(autofill_manager(), OnFormProcessed)
-      .Times(kAutofillManagerMaxFormCacheSize);
+  EXPECT_CALL(autofill_manager(), OnFieldTypesDeterminedImpl(
+                                      SizeIs(kAutofillManagerMaxFormCacheSize),
+                                      FieldTypeSource::kAutofillServer,
+                                      /*triggered_by_forms_seen=*/true));
 
   test_api(autofill_manager()).QueryServerPredictions(forms);
   EXPECT_EQ(test_api(autofill_manager()).form_structures().size(),
@@ -1498,7 +1508,10 @@ TEST_F(AutofillManagerTest,
   form_v2.set_version(FormVersion::FromUnsafeValue(2));
 
   // Populate the cache with `form_v2` via server predictions first.
-  EXPECT_CALL(autofill_manager(), OnFormProcessed);
+  EXPECT_CALL(autofill_manager(),
+              OnFieldTypesDeterminedImpl(ElementsAre(form_v2.global_id()),
+                                         FieldTypeSource::kAutofillServer,
+                                         /*triggered_by_forms_seen=*/true));
   test_api(autofill_manager())
       .OnLoadedServerPredictions("", {CalculateFormSignature(form_v2)},
                                  {form_v2});
@@ -1569,7 +1582,7 @@ TEST_F(AutofillManagerTest,
             return true;
           });
 
-  EXPECT_CALL(autofill_manager(), OnFormProcessed).Times(0);
+  EXPECT_CALL(autofill_manager(), OnFieldTypesDeterminedImpl).Times(0);
 
   test_api(autofill_manager()).QueryServerPredictions(forms);
   EXPECT_THAT(test_api(autofill_manager()).form_structures(), IsEmpty());
@@ -1607,7 +1620,10 @@ TEST_F(AutofillManagerTest,
             return true;
           });
 
-  EXPECT_CALL(autofill_manager(), OnFormProcessed);
+  EXPECT_CALL(autofill_manager(),
+              OnFieldTypesDeterminedImpl(ElementsAre(updated_form.global_id()),
+                                         FieldTypeSource::kAutofillServer,
+                                         /*triggered_by_forms_seen=*/true));
   test_api(autofill_manager()).QueryServerPredictions({updated_form});
 
   const FormStructure& cached_form = CHECK_DEREF(

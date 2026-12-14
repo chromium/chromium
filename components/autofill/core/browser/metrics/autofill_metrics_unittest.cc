@@ -1360,6 +1360,42 @@ TEST_F(AutofillMetricsTest, AddressParsedFormEvents) {
               Each(form.main_frame_origin().GetURL()));
 }
 
+// Tests that server predictions identify a server-only form for funnel metrics
+// without emitting `FORM_EVENT_DID_PARSE_FORM` or `Autofill_ParsedProfileForm`.
+TEST_F(AutofillMetricsTest, ServerPredictionsDoNotLogDidParseForm) {
+  FormData form = CreateForm(
+      {CreateTestFormField("f1", "f1", "", FormControlType::kInputText),
+       CreateTestFormField("f2", "f2", "", FormControlType::kInputText),
+       CreateTestFormField("f3", "f3", "", FormControlType::kInputText)});
+  SeeForm(form);
+  FormStructure* form_structure =
+      test_api(autofill_manager()).FindCachedFormById(form.global_id());
+  ASSERT_TRUE(form_structure);
+
+  AutofillQueryResponse response;
+  auto* form_suggestion = response.add_form_suggestions();
+  AddFieldPredictionToForm(form.fields()[0], ADDRESS_HOME_STATE,
+                           form_suggestion);
+  AddFieldPredictionToForm(form.fields()[1], ADDRESS_HOME_CITY,
+                           form_suggestion);
+  AddFieldPredictionToForm(form.fields()[2], ADDRESS_HOME_LINE1,
+                           form_suggestion);
+
+  base::HistogramTester histogram_tester;
+  base::UserActionTester user_action_tester;
+  test_api(autofill_manager())
+      .OnLoadedServerPredictions(SerializeAndEncode(response),
+                                 test::GetEncodedSignatures(*form_structure),
+                                 {form});
+  DeleteDriverToCommitMetrics();
+
+  histogram_tester.ExpectBucketCount("Autofill.FormEvents.Address",
+                                     FORM_EVENT_DID_PARSE_FORM, 0);
+  EXPECT_EQ(user_action_tester.GetActionCount("Autofill_ParsedProfileForm"), 0);
+  histogram_tester.ExpectBucketCount("Autofill.Funnel.ParsedAsType.Address", 1,
+                                     1);
+}
+
 // Test that we log interacted form events for address.
 TEST_F(AutofillMetricsTest, AddressInteractedFormEvents) {
   FormData form = CreateForm(

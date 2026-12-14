@@ -376,17 +376,6 @@ void AutofillManager::QueryServerPredictions(
 
 void AutofillManager::OnFormsParsed(const std::vector<FormData>& forms) {
   DCHECK(!forms.empty());
-  for (const FormData& form : forms) {
-    // The FormStructure might not exist if the form cache hit its capacity of
-    // `kAutofillManagerMaxFormCacheSize` and due to race conditions the initial
-    // check in ParseFormsAsync() was passed.
-    const FormStructure* form_structure = FindCachedFormById(form.global_id());
-    if (!form_structure) {
-      continue;
-    }
-    OnFormProcessed(*form_structure);
-  }
-
   if (base::FeatureList::IsEnabled(features::debug::kShowDomNodeIDs)) {
     driver().ExposeDomNodeIdsInAllFrames();
   }
@@ -708,7 +697,7 @@ void AutofillManager::ParseFormsAsync(
   QueryServerPredictions(forms, base::TimeTicks::Now());
 
   ParseFormsAsyncCommon(
-      /*preserve_signatures=*/false, std::move(forms), std::move(callback));
+      /*triggered_by_forms_seen=*/true, std::move(forms), std::move(callback));
 }
 
 void AutofillManager::ParseFormAsync(
@@ -750,7 +739,7 @@ void AutofillManager::ParseFormAsync(
   std::vector<FormData> forms;
   forms.push_back(std::move(form));
   ParseFormsAsyncCommon(
-      /*preserve_signatures=*/true, std::move(forms),
+      /*triggered_by_forms_seen=*/false, std::move(forms),
       base::BindOnce(
           [](base::OnceCallback<void(AutofillManager&, const FormData&)>
                  callback,
@@ -762,7 +751,7 @@ void AutofillManager::ParseFormAsync(
 }
 
 void AutofillManager::ParseFormsAsyncCommon(
-    bool preserve_signatures,
+    bool triggered_by_forms_seen,
     std::vector<FormData> forms,
     base::OnceCallback<void(AutofillManager&, const std::vector<FormData>&)>
         callback) {
@@ -781,7 +770,7 @@ void AutofillManager::ParseFormsAsyncCommon(
 
   // To be run on the main thread (accesses member variables).
   auto update_cache = base::BindOnce(
-      [](base::WeakPtr<AutofillManager> self, bool preserve_signatures,
+      [](base::WeakPtr<AutofillManager> self, bool triggered_by_forms_seen,
          base::OnceCallback<void(AutofillManager&,
                                  const std::vector<FormData>&)> callback,
          bool small_forms_were_parsed, PredictionContext context) {
@@ -790,10 +779,10 @@ void AutofillManager::ParseFormsAsyncCommon(
         }
         self->OnFieldTypesDetermined(
             context, Observer::FieldTypeSource::kHeuristicsOrAutocomplete,
-            preserve_signatures, small_forms_were_parsed);
+            triggered_by_forms_seen, small_forms_were_parsed);
         std::move(callback).Run(*self, context.forms);
       },
-      parsing_weak_ptr_factory_.GetWeakPtr(), preserve_signatures,
+      parsing_weak_ptr_factory_.GetWeakPtr(), triggered_by_forms_seen,
       std::move(callback),
       /*small_forms_were_parsed=*/client().IsTabInActorMode());
 
@@ -954,14 +943,13 @@ void AutofillManager::OnLoadedServerPredictions(
     context.server_predictions = std::move(form_server_predictions);
     OnFieldTypesDetermined(
         context, Observer::FieldTypeSource::kAutofillServer,
-        /*preserve_signatures=*/false,
+        /*triggered_by_forms_seen=*/true,
         /*small_forms_were_parsed=*/client().IsTabInActorMode());
     queried_forms.reserve(context.forms.size());
     for (const FormData& form : context.forms) {
       if (FormStructure* form_structure =
               FindCachedFormById(form.global_id(), /*pass_key=*/{})) {
         queried_forms.emplace_back(*form_structure);
-        OnFormProcessed(*form_structure);
       }
     }
     LogServerQueryResponseMetrics(queried_forms);
@@ -1013,13 +1001,13 @@ void AutofillManager::AddCachedAutofillAiPredictions(
       AutofillAiModelPredictions(std::move(predictions))};
   OnFieldTypesDetermined(
       context, Observer::FieldTypeSource::kAutofillAiModel,
-      /*preserve_signatures=*/false,
+      /*triggered_by_forms_seen=*/true,
       /*small_forms_were_parsed=*/client().IsTabInActorMode());
 }
 
 void AutofillManager::OnFieldTypesDetermined(PredictionContext& context,
                                              Observer::FieldTypeSource source,
-                                             bool preserve_signatures,
+                                             bool triggered_by_forms_seen,
                                              bool small_forms_were_parsed) {
   switch (source) {
     case Observer::FieldTypeSource::kHeuristicsOrAutocomplete:
@@ -1032,7 +1020,11 @@ void AutofillManager::OnFieldTypesDetermined(PredictionContext& context,
       CHECK_EQ(context.autofill_ai_predictions.size(), context.forms.size());
       break;
   }
-  UpdateFormCache(context.forms, context, source, preserve_signatures);
+  // Non-`OnFormsSeen()` events (`ParseFormAsync()`) preserve existing
+  // `FormSignature`s so mid-interaction reparses do not change upload
+  // signatures.
+  UpdateFormCache(context.forms, context, source,
+                  /*preserve_signatures=*/!triggered_by_forms_seen);
   if (context.log_manager && log_manager()) {
     context.log_manager->Flush(*log_manager());
   }
@@ -1048,7 +1040,7 @@ void AutofillManager::OnFieldTypesDetermined(PredictionContext& context,
     }
   }
   if (!updated_forms.empty()) {
-    OnFieldTypesDeterminedImpl(updated_forms, source);
+    OnFieldTypesDeterminedImpl(updated_forms, source, triggered_by_forms_seen);
     for (FormGlobalId form_id : updated_forms) {
       if (const FormStructure* form_structure = FindCachedFormById(form_id)) {
         LogCurrentFieldTypes(form_structure);

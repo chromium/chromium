@@ -179,7 +179,8 @@ class TestAndroidAutofillManager
 
   void SimulatePropagateAutofillPredictions(FormGlobalId form_id) {
     OnFieldTypesDeterminedImpl(base::span_from_ref(form_id),
-                               FieldTypeSource::kAutofillServer);
+                               FieldTypeSource::kAutofillServer,
+                               /*triggered_by_forms_seen=*/true);
   }
 };
 

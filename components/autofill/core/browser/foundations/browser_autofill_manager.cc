@@ -2717,26 +2717,53 @@ void BrowserAutofillManager::OnDidDetectJavaScriptAutofillImpl(
 
 void BrowserAutofillManager::OnFieldTypesDeterminedImpl(
     base::span<const FormGlobalId> forms,
-    FieldTypeSource source) {
+    FieldTypeSource source,
+    bool triggered_by_forms_seen) {
   // Record the current sync state to be used for metrics on this page.
   metrics_->signin_state_for_metrics = client()
                                            .GetPersonalDataManager()
                                            .payments_data_manager()
                                            .GetPaymentsSigninStateForMetrics();
-  if (source != FieldTypeSource::kAutofillServer) {
+  // TODO(crbug.com/40232021): Remove this early return so post-parsing hooks
+  // run uniformly for all prediction sources and on-demand reparses.
+  if (!triggered_by_forms_seen || source == FieldTypeSource::kAutofillAiModel) {
     return;
   }
-  // TODO(crbug.com/40232021): This is currently a no-op because
-  // `OnLoadedServerPredictions()` also calls `OnFormProcessed()`, which invokes
-  // `OnDidIdentifyFormForMetrics()` with `kAfterLocalHeuristics` (a strict
-  // superset of `kAfterServerPredictions`). Deduplicate once
-  // `OnFormProcessed()` is folded into `OnFieldTypesDeterminedImpl()`.
+  bool contains_standalone_cvc_field = false;
   for (FormGlobalId form_id : forms) {
-    if (const FormStructure* form = FindCachedFormById(form_id)) {
-      OnDidIdentifyFormForMetrics(
-          *form, autofill_metrics::FormEventLoggerBase::FormIdentificationTime::
-                     kAfterServerPredictions);
+    const FormStructure* form = FindCachedFormById(form_id);
+    if (!form) {
+      continue;
     }
+    contains_standalone_cvc_field |= std::ranges::any_of(
+        form->fields(), [](const std::unique_ptr<AutofillField>& field) {
+          return field->Type().GetCreditCardType() ==
+                 CREDIT_CARD_STANDALONE_VERIFICATION_CODE;
+        });
+    OnDidIdentifyFormForMetrics(*form, source);
+    // `autofill_optimization_guide_decider` is not present on unsupported
+    // platforms.
+    if (auto* autofill_optimization_guide_decider =
+            client().GetAutofillOptimizationGuideDecider()) {
+      // Initiate necessary pre-processing based on the forms and fields that
+      // are parsed, as well as the information that the user has saved in the
+      // web database.
+      autofill_optimization_guide_decider->OnDidParseForm(
+          *form, client().GetPersonalDataManager().payments_data_manager());
+    }
+    // If a form with the same FormGlobalId was previously filled, the
+    // structure of the form changed, and we might be able to refill the form
+    // with other information.
+    form_filler_->MaybeScheduleAutomaticRefill(
+        *form, RefillTriggerReason::kFormChanged,
+        AutofillTriggerSource::kFormsSeen);
+  }
+
+  // If a standalone cvc field is found in any of the forms, query the DOM for
+  // last four combinations. Used to search for the virtual card last four for a
+  // virtual card saved on file of a merchant webpage.
+  if (contains_standalone_cvc_field) {
+    FetchPotentialCardLastFourDigitsCombinationFromDOM();
   }
 }
 
@@ -3226,44 +3253,20 @@ std::vector<Suggestion> BrowserAutofillManager::GetLoyaltyCardSuggestions(
       client());
 }
 
-void BrowserAutofillManager::OnFormProcessed(const FormStructure& form) {
-  // If a standalone cvc field is found in the form, query the DOM for last four
-  // combinations. Used to search for the virtual card last four for a virtual
-  // card saved on file of a merchant webpage.
-  const bool contains_standalone_cvc_field = std::ranges::any_of(
-      form.fields(), [](const std::unique_ptr<AutofillField>& field) {
-        return field->Type().GetCreditCardType() ==
-               CREDIT_CARD_STANDALONE_VERIFICATION_CODE;
-      });
-  if (contains_standalone_cvc_field) {
-    FetchPotentialCardLastFourDigitsCombinationFromDOM();
-  }
-  OnDidIdentifyFormForMetrics(
-      form, autofill_metrics::FormEventLoggerBase::FormIdentificationTime::
-                kAfterLocalHeuristics);
-  // `autofill_optimization_guide_decider` is not present on unsupported
-  // platforms.
-  if (auto* autofill_optimization_guide_decider =
-          client().GetAutofillOptimizationGuideDecider()) {
-    // Initiate necessary pre-processing based on the forms and fields that are
-    // parsed, as well as the information that the user has saved in the web
-    // database.
-    autofill_optimization_guide_decider->OnDidParseForm(
-        form, client().GetPersonalDataManager().payments_data_manager());
-  }
-
-  // If a form with the same FormGlobalId was previously filled, the structure
-  // of the form changed, and we might be able to refill the form with other
-  // information.
-  form_filler_->MaybeScheduleAutomaticRefill(form,
-                                             RefillTriggerReason::kFormChanged,
-                                             AutofillTriggerSource::kFormsSeen);
-}
-
 void BrowserAutofillManager::OnDidIdentifyFormForMetrics(
     const FormStructure& form_structure,
-    autofill_metrics::FormEventLoggerBase::FormIdentificationTime
-        identification_time) {
+    FieldTypeSource source) {
+  using FormIdentificationTime =
+      autofill_metrics::FormEventLoggerBase::FormIdentificationTime;
+  const FormIdentificationTime identification_time = [&] {
+    switch (source) {
+      case FieldTypeSource::kHeuristicsOrAutocomplete:
+        return FormIdentificationTime::kAfterLocalHeuristics;
+      case FieldTypeSource::kAutofillServer:
+      case FieldTypeSource::kAutofillAiModel:
+        return FormIdentificationTime::kAfterServerPredictions;
+    }
+  }();
   DenseSet<FormType> form_types =
       form_structure.GetFormTypes(GetAcUnrecognizedBehavior(client()));
   const bool card_form = form_types.contains(FormType::kCreditCardForm) ||

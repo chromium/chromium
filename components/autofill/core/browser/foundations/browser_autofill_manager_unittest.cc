@@ -4895,25 +4895,16 @@ TEST_F(BrowserAutofillManagerTest,
 }
 TEST_F(BrowserAutofillManagerTest,
        IbanFormProcessed_AutofillOptimizationGuideDeciderPresent) {
-  FormData form_data = CreateTestIbanFormData();
-  FormStructure form_structure{form_data};
-  test_api(form_structure).SetFieldTypes({IBAN_VALUE}, {IBAN_VALUE});
-
   EXPECT_CALL(*autofill_client().GetAutofillOptimizationGuideDecider(),
               OnDidParseForm);
-
-  test_api(autofill_manager()).OnFormProcessed(form_structure);
+  autofill_manager().AddSeenForm(CreateTestIbanFormData(), {IBAN_VALUE});
 }
 
 TEST_F(BrowserAutofillManagerTest,
        IbanFormProcessed_AutofillOptimizationGuideDeciderNotPresent) {
-  FormData form_data = CreateTestIbanFormData();
-  FormStructure form_structure{form_data};
-  test_api(form_structure).SetFieldTypes({IBAN_VALUE}, {IBAN_VALUE});
-
   // Test that form processing doesn't crash when we have an IBAN form but no
   // AutofillOptimizationGuideDecider present.
-  test_api(autofill_manager()).OnFormProcessed(form_structure);
+  autofill_manager().AddSeenForm(CreateTestIbanFormData(), {IBAN_VALUE});
 }
 
 TEST_F(BrowserAutofillManagerTest,

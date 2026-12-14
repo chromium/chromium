@@ -530,9 +530,6 @@ class AutofillManager
   // form_structures.
   virtual bool ShouldParseForms() = 0;
 
-  // Invoked when `form` has been processed into a `FormStructure`.
-  virtual void OnFormProcessed(const FormStructure& form) {}
-
   // Returns true only if the previewed form should be cleared.
   virtual bool ShouldClearPreviewedForm() = 0;
 
@@ -597,8 +594,16 @@ class AutofillManager
       base::TimeTicks detection_start_timestamp) = 0;
   // Invoked by `OnFieldTypesDetermined()` after updating `form_structures_`,
   // before logging field types and notifying `Observer`s.
+  // `triggered_by_forms_seen` is true when the predictions originate from the
+  // `OnFormsSeen()` pipeline (`ParseFormsAsync()`,
+  // `OnLoadedServerPredictions()`, or `AddCachedAutofillAiPredictions()`) and
+  // false for on-demand reparses (`ParseFormAsync()`).
+  // TODO(crbug.com/40232021): Remove `triggered_by_forms_seen` so that the side
+  // effects of recomputing field types become the same across any kind of
+  // reparse.
   virtual void OnFieldTypesDeterminedImpl(base::span<const FormGlobalId> forms,
-                                          FieldTypeSource source) {}
+                                          FieldTypeSource source,
+                                          bool triggered_by_forms_seen) = 0;
 
   // Updates Autofill AI's model cache after server predictions were loaded.
   // Empty by default so WebView does not link Autofill AI dependencies.
@@ -639,7 +644,7 @@ class AutofillManager
   // Steps 2-4 described above ParseFormsAsync(), which are shared with
   // ParseFormAsync().
   void ParseFormsAsyncCommon(
-      bool preserve_signatures,
+      bool triggered_by_forms_seen,
       std::vector<FormData> forms,
       base::OnceCallback<void(AutofillManager&, const std::vector<FormData>&)>
           callback);
@@ -673,7 +678,7 @@ class AutofillManager
   // types, and notifies `Observer::OnFieldTypesDetermined` with `source`.
   void OnFieldTypesDetermined(PredictionContext& context,
                               Observer::FieldTypeSource source,
-                              bool preserve_signatures,
+                              bool triggered_by_forms_seen,
                               bool small_forms_were_parsed);
 
   // Updates `form_structures_` with the information in `forms` and `context`

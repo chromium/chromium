@@ -412,7 +412,6 @@ TEST_F(OtpFormEventLoggerIntegrationTest, OtpAccepted) {
         autofill_metrics::UkmEventsAre(
             {event_metrics(autofill_metrics::FORM_EVENT_DID_PARSE_FORM),
              event_metrics(autofill_metrics::FORM_EVENT_DID_PARSE_FORM),
-             event_metrics(autofill_metrics::FORM_EVENT_DID_PARSE_FORM),
              event_metrics(autofill_metrics::FORM_EVENT_INTERACTED_ONCE),
              event_metrics(autofill_metrics::FORM_EVENT_SUGGESTIONS_SHOWN),
              event_metrics(autofill_metrics::FORM_EVENT_SUGGESTIONS_SHOWN_ONCE),
@@ -584,7 +583,6 @@ TEST_F(OtpFormEventLoggerIntegrationTest, OtpAcceptedAndCorrected) {
         autofill_metrics::GetUkmEvents(test_ukm_recorder(), Ukm::kEntryName),
         autofill_metrics::UkmEventsAre(
             {event_metrics(autofill_metrics::FORM_EVENT_DID_PARSE_FORM),
-             event_metrics(autofill_metrics::FORM_EVENT_DID_PARSE_FORM),
              event_metrics(autofill_metrics::FORM_EVENT_DID_PARSE_FORM),
              event_metrics(autofill_metrics::FORM_EVENT_INTERACTED_ONCE),
              event_metrics(autofill_metrics::FORM_EVENT_SUGGESTIONS_SHOWN),

@@ -62,7 +62,8 @@ class AutofillManagerTestApi {
   void OnFormsParsed(const std::vector<FormData>& forms) {
     manager_->OnFieldTypesDeterminedImpl(
         base::ToVector(forms, &FormData::global_id),
-        FieldTypeSource::kHeuristicsOrAutocomplete);
+        FieldTypeSource::kHeuristicsOrAutocomplete,
+        /*triggered_by_forms_seen=*/true);
     manager_->OnFormsParsed(forms);
   }
 

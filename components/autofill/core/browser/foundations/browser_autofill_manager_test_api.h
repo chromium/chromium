@@ -67,10 +67,6 @@ class BrowserAutofillManagerTestApi : public AutofillManagerTestApi {
     manager_->autofill_ai_access_manager_ = std::move(manager);
   }
 
-  void OnFormProcessed(const FormStructure& form) {
-    manager_->OnFormProcessed(form);
-  }
-
   void OnIndividualSuggestionsGenerated(
       const FormData& form,
       const FormFieldData& field,

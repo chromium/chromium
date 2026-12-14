@@ -269,7 +269,8 @@ void AndroidAutofillManager::Reset() {
 
 void AndroidAutofillManager::OnFieldTypesDeterminedImpl(
     base::span<const FormGlobalId> forms,
-    FieldTypeSource source) {
+    FieldTypeSource source,
+    bool triggered_by_forms_seen) {
   for (FormGlobalId form : forms) {
     // The cached `PasswordForm` may be outdated now. `FindCachedPasswordForm()`
     // parses it again when it's needed.
