@@ -382,6 +382,28 @@ public class AwWebSurfaceTest extends AwParameterizedTest {
                         mAwContents, mContentsClient, "document.fullscreenEnabled"));
     }
 
+    // A WebContent library that listens for fullscreen has the app show the custom view instead.
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    public void testFullscreenEnabledWhileBoundWhenListening() throws Throwable {
+        mAwContents.getSettings().setJavaScriptEnabled(true);
+        mAwContents.getSettings().setFullscreenSupported(true);
+        mActivityTestRule.loadHtmlSync(
+                mAwContents, mContentsClient.getOnPageFinishedHelper(), "<html></html>");
+
+        AwWebSurface surface = new AwWebSurface(new TestEventListener());
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    mAwContents.setFullscreenListener(unused -> {});
+                    surface.setAwContents(mAwContents);
+                });
+        assertEquals(
+                "true",
+                mActivityTestRule.executeJavaScriptAndWaitForResult(
+                        mAwContents, mContentsClient, "document.fullscreenEnabled"));
+    }
+
     // The FullScreenView draws a fullscreen page, so its redraws mustn't go to an AwWebSurface the
     // page is still bound to underneath.
     @Test

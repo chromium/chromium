@@ -1529,6 +1529,10 @@ public class AwContents implements SmartClipProvider {
         mFullscreenListener = listener;
     }
 
+    public boolean hasFullscreenListener() {
+        return mFullscreenListener != null;
+    }
+
     /**
      * Sets how much of the bar that the app draws over the top of the WebView is visible right now,
      * and the bar height that the page is laid out for. See {@link AwTopInsetsController}.

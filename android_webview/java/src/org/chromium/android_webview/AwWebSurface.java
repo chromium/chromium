@@ -96,7 +96,9 @@ public class AwWebSurface {
         if (mAwContents != null) {
             mAwContents.setWebSurface(this);
             mAwContents.setInvalidateListener(mEventListener::onInvalidate);
-            mAwContents.getSettings().setForceFullscreenUnsupported(true);
+            mAwContents
+                    .getSettings()
+                    .setForceFullscreenUnsupported(!mAwContents.hasFullscreenListener());
             // Don't shrink the page's viewport when the surface extends off the bottom of the
             // screen (e.g. inside a LazyColumn), so the page hits its bottom edge and overscrolls
             // to let the parent scroll the surface into view.
