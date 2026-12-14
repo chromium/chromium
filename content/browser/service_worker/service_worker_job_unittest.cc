@@ -33,23 +33,36 @@
 #include "content/browser/service_worker/service_worker_context_wrapper.h"
 #include "content/browser/service_worker/service_worker_context_wrapper_test_api.h"
 #include "content/browser/service_worker/service_worker_job_coordinator.h"
+#include "content/browser/service_worker/service_worker_loader_helpers.h"
 #include "content/browser/service_worker/service_worker_object_host.h"
 #include "content/browser/service_worker/service_worker_registration.h"
 #include "content/browser/service_worker/service_worker_registration_object_host.h"
 #include "content/browser/service_worker/service_worker_registration_status.h"
 #include "content/browser/service_worker/service_worker_test_utils.h"
+#include "content/browser/service_worker/service_worker_update_checker.h"
 #include "content/browser/service_worker/test_service_worker_observer.h"
 #include "content/browser/storage_partition_impl.h"
+#include "content/public/browser/content_browser_client.h"
+#include "content/public/common/content_client.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_browser_context.h"
 #include "content/public/test/url_loader_interceptor.h"
 #include "content/test/fake_network.h"
 #include "content/test/storage_partition_test_helpers.h"
+#include "mojo/public/cpp/bindings/receiver_set.h"
+#include "mojo/public/cpp/bindings/unique_receiver_set.h"
 #include "net/base/io_buffer.h"
 #include "net/base/net_errors.h"
 #include "net/base/test_completion_callback.h"
 #include "net/http/http_response_headers.h"
+#include "net/traffic_annotation/network_traffic_annotation_test_helper.h"
 #include "services/network/public/cpp/features.h"
+#include "services/network/public/cpp/resource_request.h"
+#include "services/network/public/mojom/early_hints.mojom.h"
+#include "services/network/public/mojom/network_context.mojom.h"
+#include "services/network/public/mojom/url_loader.mojom.h"
+#include "services/network/public/mojom/url_response_head.mojom.h"
+#include "services/network/test/test_network_context.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
@@ -76,6 +89,184 @@ using net::WrappedIOBuffer;
 
 using ::testing::Eq;
 using ::testing::Pointee;
+
+class ActiveVersionWaiter : public ServiceWorkerRegistration::Listener {
+ public:
+  explicit ActiveVersionWaiter(ServiceWorkerRegistration* registration)
+      : registration_(registration) {
+    registration_->AddListener(this);
+  }
+  ~ActiveVersionWaiter() { registration_->RemoveListener(this); }
+
+  void Wait() {
+    if (registration_->active_version()) {
+      return;
+    }
+    run_loop_.Run();
+  }
+
+  // ServiceWorkerRegistration::Listener:
+  void OnVersionAttributesChanged(
+      ServiceWorkerRegistration* registration,
+      blink::mojom::ChangedServiceWorkerObjectsMaskPtr changed_mask) override {
+    if (registration_->active_version()) {
+      run_loop_.Quit();
+    }
+  }
+
+ private:
+  const raw_ptr<ServiceWorkerRegistration> registration_;
+  base::RunLoop run_loop_;
+};
+
+class RecordingUpdateCheckNetworkContext : public network::TestNetworkContext {
+ public:
+  void CreateURLLoaderFactory(
+      mojo::PendingReceiver<network::mojom::URLLoaderFactory> receiver,
+      network::mojom::URLLoaderFactoryParamsPtr params) override {
+    factory_params_.push_back(std::move(params));
+  }
+
+  void RestrictNetworkForIds(
+      std::vector<network::mojom::IdAndAllowlistedPatternsPtr> ids_to_patterns,
+      RestrictNetworkForIdsCallback callback) override {
+    for (auto& entry : ids_to_patterns) {
+      restricted_ids_.push_back(entry->network_restrictions_id);
+    }
+    std::move(callback).Run();
+  }
+
+  std::vector<network::mojom::URLLoaderFactoryParamsPtr>& factory_params() {
+    return factory_params_;
+  }
+
+  const std::vector<base::UnguessableToken>& restricted_ids() const {
+    return restricted_ids_;
+  }
+
+  mojo::PendingRemote<network::mojom::NetworkContext>
+  BindNewPipeAndPassRemote() {
+    mojo::PendingRemote<network::mojom::NetworkContext> remote;
+    receivers_.Add(this, remote.InitWithNewPipeAndPassReceiver());
+    return remote;
+  }
+
+  void ClearRecordedCalls() {
+    factory_params_.clear();
+    restricted_ids_.clear();
+  }
+
+ private:
+  mojo::ReceiverSet<network::mojom::NetworkContext> receivers_;
+  std::vector<network::mojom::URLLoaderFactoryParamsPtr> factory_params_;
+  std::vector<base::UnguessableToken> restricted_ids_;
+};
+
+class NoopHeaderClient : public network::mojom::TrustedURLLoaderHeaderClient {
+ public:
+  void OnLoaderCreated(
+      int32_t request_id,
+      mojo::PendingReceiver<network::mojom::TrustedHeaderClient> header_client)
+      override {}
+  void OnLoaderForCorsPreflightCreated(
+      const network::ResourceRequest& request,
+      mojo::PendingReceiver<network::mojom::TrustedHeaderClient> header_client)
+      override {}
+  void OnLoaderFailedWithRemoteEndpoint(
+      int32_t request_id,
+      const net::IPEndPoint& remote_endpoint) override {}
+};
+
+class HeaderClientContentBrowserClient : public ContentBrowserClient {
+ public:
+  void WillCreateURLLoaderFactory(
+      BrowserContext* browser_context,
+      RenderFrameHost* frame,
+      int render_process_id,
+      URLLoaderFactoryType type,
+      const url::Origin& request_initiator,
+      const net::IsolationInfo& isolation_info,
+      std::optional<int64_t> navigation_id,
+      ukm::SourceIdObj ukm_source_id,
+      network::URLLoaderFactoryBuilder& factory_builder,
+      mojo::PendingRemote<network::mojom::TrustedURLLoaderHeaderClient>*
+          header_client,
+      bool* bypass_redirect_checks,
+      bool* disable_secure_dns,
+      network::mojom::URLLoaderFactoryOverridePtr* factory_override,
+      scoped_refptr<base::SequencedTaskRunner> navigation_response_task_runner,
+      bool is_for_network_service) override {
+    if (type == URLLoaderFactoryType::kServiceWorkerScript && header_client) {
+      auto client = std::make_unique<NoopHeaderClient>();
+      header_client_receivers_.Add(
+          std::move(client), header_client->InitWithNewPipeAndPassReceiver());
+    }
+  }
+
+ private:
+  mojo::UniqueReceiverSet<network::mojom::TrustedURLLoaderHeaderClient>
+      header_client_receivers_;
+};
+
+class ImportingFakeEmbeddedWorkerInstanceClient
+    : public FakeEmbeddedWorkerInstanceClient,
+      public network::mojom::URLLoaderClient {
+ public:
+  ImportingFakeEmbeddedWorkerInstanceClient(EmbeddedWorkerTestHelper* helper,
+                                            const GURL& imported_script_url)
+      : FakeEmbeddedWorkerInstanceClient(helper),
+        imported_script_url_(imported_script_url) {}
+
+  // network::mojom::URLLoaderClient:
+  void OnReceiveEarlyHints(network::mojom::EarlyHintsPtr early_hints) override {
+  }
+  void OnReceiveResponse(
+      network::mojom::URLResponseHeadPtr response_head,
+      mojo::ScopedDataPipeConsumerHandle body,
+      std::optional<mojo_base::BigBuffer> cached_metadata) override {
+    response_body_ = std::move(body);
+  }
+  void OnReceiveRedirect(
+      const net::RedirectInfo& redirect_info,
+      network::mojom::URLResponseHeadPtr response_head) override {}
+  void OnUploadProgress(int64_t current_position,
+                        int64_t total_size,
+                        OnUploadProgressCallback ack_callback) override {}
+  void OnTransferSizeUpdated(int32_t transfer_size_diff) override {}
+  void OnComplete(const network::URLLoaderCompletionStatus& status) override {
+    EXPECT_EQ(net::OK, status.error_code);
+    response_body_.reset();
+    FakeEmbeddedWorkerInstanceClient::EvaluateScript();
+  }
+
+ protected:
+  void EvaluateScript() override {
+    if (start_params()->is_installed || imported_) {
+      FakeEmbeddedWorkerInstanceClient::EvaluateScript();
+      return;
+    }
+    imported_ = true;
+    script_loader_factory_.Bind(
+        std::move(start_params()->provider_info->script_loader_factory_remote));
+    network::ResourceRequest request;
+    request.url = imported_script_url_;
+    request.method = "GET";
+    request.destination = network::mojom::RequestDestination::kScript;
+    script_loader_factory_->CreateLoaderAndStart(
+        import_loader_.BindNewPipeAndPassReceiver(), /*request_id=*/1,
+        network::mojom::kURLLoadOptionNone, request,
+        client_receiver_.BindNewPipeAndPassRemote(),
+        net::MutableNetworkTrafficAnnotationTag(TRAFFIC_ANNOTATION_FOR_TESTS));
+  }
+
+ private:
+  const GURL imported_script_url_;
+  bool imported_ = false;
+  mojo::ScopedDataPipeConsumerHandle response_body_;
+  mojo::Remote<network::mojom::URLLoaderFactory> script_loader_factory_;
+  mojo::Remote<network::mojom::URLLoader> import_loader_;
+  mojo::Receiver<network::mojom::URLLoaderClient> client_receiver_{this};
+};
 
 void SaveRegistrationCallback(
     blink::ServiceWorkerStatusCode expected_status,
@@ -2592,6 +2783,158 @@ Cross-Origin-Embedder-Policy: none
     EXPECT_THAT(registration->waiting_version()->cross_origin_embedder_policy(),
                 Pointee(Eq(CrossOriginEmbedderPolicyNone())));
   }
+}
+
+TEST_P(ServiceWorkerUpdateJobTest,
+       Update_ImportedScriptUsesMainScriptClientSecurityState) {
+  base::test::ScopedFeatureList scoped_features;
+  scoped_features.InitWithFeatures(
+      {kServiceWorkerUpdateCheckClientSecurityState,
+       network::features::kDocumentIsolationPolicy,
+       network::features::kConnectionAllowlists},
+      {});
+
+  const GURL kNewVersionOrigin("https://newversion/");
+  const GURL kMainScriptUrl = kNewVersionOrigin.Resolve(kScript);
+  const GURL kImportedScriptUrl = kNewVersionOrigin.Resolve("imported.js");
+
+  const char kMainHeadersWithPolicies[] = R"(HTTP/1.1 200 OK
+Content-Type: application/javascript
+Cross-Origin-Embedder-Policy: require-corp
+Document-Isolation-Policy: isolate-and-require-corp
+Connection-Allowlist: (response-origin)
+
+)";
+  const char kImportedHeadersWithAllowlist[] = R"(HTTP/1.1 200 OK
+Content-Type: application/javascript
+Connection-Allowlist: ()
+
+)";
+
+  blink::mojom::ServiceWorkerRegistrationOptions options;
+  options.scope = kNewVersionOrigin.Resolve(kScope);
+  const blink::StorageKey key = GetTestStorageKey(kNewVersionOrigin);
+  helper_->AddPendingInstanceClient(
+      std::make_unique<ImportingFakeEmbeddedWorkerInstanceClient>(
+          helper_.get(), kImportedScriptUrl));
+  scoped_refptr<ServiceWorkerRegistration> registration =
+      RunRegisterJob(kMainScriptUrl, key, options);
+  ASSERT_TRUE(registration);
+  ActiveVersionWaiter active_waiter(registration.get());
+  active_waiter.Wait();
+  ServiceWorkerVersion* active_version = registration->active_version();
+  ASSERT_TRUE(active_version);
+  ASSERT_NE(
+      blink::mojom::kInvalidServiceWorkerResourceId,
+      active_version->script_cache_map()->LookupResourceId(kImportedScriptUrl));
+
+  RecordingUpdateCheckNetworkContext recording_network_context;
+  storage_partition_impl_->SetNetworkContextForTesting(
+      recording_network_context.BindNewPipeAndPassRemote());
+  static_cast<StoragePartitionImpl*>(
+      helper_->browser_context()->GetDefaultStoragePartition())
+      ->SetNetworkContextForTesting(
+          recording_network_context.BindNewPipeAndPassRemote());
+
+  // Main script and imported script bodies remain identical to stored `kBody`
+  // so ServiceWorkerUpdateChecker checks the main script and then
+  // `imported.js`.
+  update_helper_->fake_network_.SetResponse(kMainScriptUrl,
+                                            kMainHeadersWithPolicies, kBody,
+                                            /*network_accessed=*/true, net::OK);
+  update_helper_->fake_network_.SetResponse(
+      kImportedScriptUrl, kImportedHeadersWithAllowlist, kBody,
+      /*network_accessed=*/true, net::OK);
+
+  const base::Time kYesterday = base::Time::Now() - base::Days(2);
+  auto run_update = [&]() {
+    registration->set_last_update_check(kYesterday);
+    base::RunLoop run_loop;
+    scoped_refptr<ServiceWorkerRegistration> updated_registration;
+    auto outside_fetch_client_settings_object =
+        CreateFetchClientSettingsObject();
+    outside_fetch_client_settings_object->outgoing_referrer = kMainScriptUrl;
+    job_coordinator()->Update(
+        registration.get(), /*force_bypass_cache=*/false,
+        /*skip_script_comparison=*/false,
+        std::move(outside_fetch_client_settings_object),
+        SaveRegistration(blink::ServiceWorkerStatusCode::kOk,
+                         &updated_registration, run_loop.QuitClosure()));
+    run_loop.Run();
+  };
+
+  // Standard path (no TrustedURLLoaderHeaderClient):
+  // Factory #0 (main script check) uses incumbent creator policies (COEP: none,
+  // DIP: none). Factory #1 (imported script check) must use the main script's
+  // newly parsed policies and the new worker's `network_restrictions_id`.
+  run_update();
+
+  ASSERT_EQ(2u, recording_network_context.factory_params().size());
+  const auto& main_params = recording_network_context.factory_params()[0];
+  const auto& import_params = recording_network_context.factory_params()[1];
+  ASSERT_TRUE(main_params->client_security_state);
+  EXPECT_EQ(
+      network::mojom::CrossOriginEmbedderPolicyValue::kNone,
+      main_params->client_security_state->cross_origin_embedder_policy.value);
+  EXPECT_EQ(
+      network::mojom::DocumentIsolationPolicyValue::kNone,
+      main_params->client_security_state->document_isolation_policy.value);
+  EXPECT_TRUE(main_params->url_loader_network_observer.is_valid());
+
+  ASSERT_TRUE(import_params->client_security_state);
+  EXPECT_EQ(
+      network::mojom::CrossOriginEmbedderPolicyValue::kRequireCorp,
+      import_params->client_security_state->cross_origin_embedder_policy.value);
+  EXPECT_EQ(
+      network::mojom::DocumentIsolationPolicyValue::kIsolateAndRequireCorp,
+      import_params->client_security_state->document_isolation_policy.value);
+  EXPECT_TRUE(import_params->client_security_state->is_web_secure_context);
+  EXPECT_TRUE(import_params->url_loader_network_observer.is_valid());
+
+  // Only the main script check should register worker network restrictions in
+  // NetworkContext, and the rebuilt factory must use that restrictions token.
+  ASSERT_EQ(1u, recording_network_context.restricted_ids().size());
+  EXPECT_EQ(recording_network_context.restricted_ids()[0],
+            import_params->network_restrictions_id);
+  EXPECT_NE(main_params->network_restrictions_id,
+            import_params->network_restrictions_id);
+
+  // TrustedURLLoaderHeaderClient path:
+  // When WillCreateURLLoaderFactory supplies a `header_client`,
+  // GetLoaderFactoryForBrowserInitiatedRequest must preserve `header_client`,
+  // `client_security_state`, and `url_loader_network_observer` for both main
+  // and imported script factories.
+  recording_network_context.ClearRecordedCalls();
+  HeaderClientContentBrowserClient header_browser_client;
+  ContentBrowserClient* old_browser_client =
+      SetBrowserClientForTesting(&header_browser_client);
+  base::ScopedClosureRunner restore_browser_client(base::BindLambdaForTesting(
+      [&]() { SetBrowserClientForTesting(old_browser_client); }));
+
+  run_update();
+
+  ASSERT_EQ(2u, recording_network_context.factory_params().size());
+  const auto& header_main_params =
+      recording_network_context.factory_params()[0];
+  const auto& header_import_params =
+      recording_network_context.factory_params()[1];
+  EXPECT_TRUE(header_main_params->header_client.is_valid());
+  EXPECT_TRUE(header_main_params->url_loader_network_observer.is_valid());
+  ASSERT_TRUE(header_main_params->client_security_state);
+  EXPECT_EQ(network::mojom::CrossOriginEmbedderPolicyValue::kNone,
+            header_main_params->client_security_state
+                ->cross_origin_embedder_policy.value);
+
+  EXPECT_TRUE(header_import_params->header_client.is_valid());
+  EXPECT_TRUE(header_import_params->url_loader_network_observer.is_valid());
+  ASSERT_TRUE(header_import_params->client_security_state);
+  EXPECT_EQ(network::mojom::CrossOriginEmbedderPolicyValue::kRequireCorp,
+            header_import_params->client_security_state
+                ->cross_origin_embedder_policy.value);
+  EXPECT_EQ(
+      network::mojom::DocumentIsolationPolicyValue::kIsolateAndRequireCorp,
+      header_import_params->client_security_state->document_isolation_policy
+          .value);
 }
 
 class WaitForeverInstallWorker : public FakeServiceWorker {

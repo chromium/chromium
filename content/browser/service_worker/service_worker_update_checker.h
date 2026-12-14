@@ -7,11 +7,15 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <vector>
 
+#include "base/feature_list.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
+#include "base/unguessable_token.h"
 #include "content/browser/renderer_host/policy_container_host.h"
 #include "content/browser/service_worker/service_worker_single_script_update_checker.h"
 #include "content/browser/service_worker/service_worker_updated_script_loader.h"
@@ -25,6 +29,10 @@ namespace content {
 
 class ServiceWorkerContextCore;
 class ServiceWorkerVersion;
+class StoragePartitionImpl;
+
+CONTENT_EXPORT BASE_DECLARE_FEATURE(
+    kServiceWorkerUpdateCheckClientSecurityState);
 
 // This is responsible for byte-for-byte update checking. Mostly corresponding
 // to step 1-9 in [[Update]] in the spec, but this stops to fetch scripts after
@@ -169,6 +177,9 @@ class CONTENT_EXPORT ServiceWorkerUpdateChecker {
 
   UpdateStatusCallback callback_;
 
+  // Initialized from the creator's security state to fetch the main script,
+  // then rebuilt from the worker's effective PolicyContainerPolicies and
+  // network restrictions before checking imported scripts.
   scoped_refptr<network::SharedURLLoaderFactory> loader_factory_;
 
   const bool force_bypass_cache_;
@@ -191,6 +202,11 @@ class CONTENT_EXPORT ServiceWorkerUpdateChecker {
   const raw_ptr<ServiceWorkerContextCore> context_;
 
   blink::mojom::FetchClientSettingsObjectPtr fetch_client_settings_object_;
+
+  // Registered in `NetworkContext` if the main script response specifies
+  // `Connection-Allowlist` headers, and cleared on destruction.
+  base::WeakPtr<StoragePartitionImpl> storage_partition_;
+  std::optional<base::UnguessableToken> network_restrictions_id_;
 
   base::WeakPtrFactory<ServiceWorkerUpdateChecker> weak_factory_{this};
 };

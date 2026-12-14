@@ -19,6 +19,8 @@
 #include "components/network_session_configurator/common/network_switches.h"
 #include "content/browser/devtools/devtools_instrumentation.h"
 #include "content/browser/loader/browser_initiated_resource_request.h"
+#include "content/browser/renderer_host/local_network_access_util.h"
+#include "content/browser/renderer_host/policy_container_host.h"
 #include "content/browser/renderer_preferences_util.h"
 #include "content/browser/service_worker/service_worker_consts.h"
 #include "content/browser/service_worker/service_worker_metrics.h"
@@ -35,6 +37,7 @@
 #include "net/base/url_util.h"
 #include "services/network/public/cpp/constants.h"
 #include "services/network/public/cpp/permissions_policy/permissions_policy.h"
+#include "services/network/public/mojom/client_security_state.mojom.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/mime_util/mime_util.h"
 #include "third_party/blink/public/common/renderer_preferences/renderer_preferences.h"
@@ -171,6 +174,30 @@ const base::flat_set<std::string>& GetSyntheticResponseDeniedUrlParams() {
 }
 
 }  // namespace
+
+network::mojom::ClientSecurityStatePtr BuildClientSecurityStateForWorker(
+    const PolicyContainerPolicies& policies,
+    BrowserContext* browser_context,
+    const url::Origin& origin) {
+  network::mojom::ClientSecurityStatePtr client_security_state =
+      DeriveClientSecurityState(policies,
+                                LocalNetworkAccessRequestContext::kWorker);
+  // For service workers, apply embedder Local Network Access policy overrides
+  // based on the storage key's origin. `browser_context` is null when the
+  // service worker process manager is shutting down.
+  if (browser_context) {
+    ContentBrowserClient::LocalNetworkAccessRequestPolicyOverride
+        policy_override = GetContentClient()
+                              ->browser()
+                              ->ShouldOverrideLocalNetworkAccessRequestPolicy(
+                                  browser_context, origin);
+    client_security_state->local_network_access_request_policy =
+        OverrideLocalNetworkAccessPolicy(
+            client_security_state->local_network_access_request_policy,
+            policy_override);
+  }
+  return client_security_state;
+}
 
 bool CheckResponseHead(
     const network::mojom::URLResponseHead& response_head,

@@ -52,6 +52,7 @@
 #include "content/browser/service_worker/service_worker_hid_delegate_observer.h"
 #include "content/browser/service_worker/service_worker_host.h"
 #include "content/browser/service_worker/service_worker_installed_scripts_sender.h"
+#include "content/browser/service_worker/service_worker_loader_helpers.h"
 #include "content/browser/service_worker/service_worker_metrics.h"
 #include "content/browser/service_worker/service_worker_security_utils.h"
 #include "content/browser/service_worker/service_worker_usb_delegate_observer.h"
@@ -2683,42 +2684,13 @@ ServiceWorkerVersion::BuildClientSecurityState() const {
     return nullptr;
   }
 
-  const PolicyContainerPolicies& policies = policy_container_host_->policies();
-
-  network::mojom::LocalNetworkAccessRequestPolicy
-      local_network_access_request_policy =
-          DeriveLocalNetworkAccessRequestPolicy(
-              policies.ip_address_space, policies.is_web_secure_context,
-              LocalNetworkAccessRequestContext::kWorker);
-
-  // Check for policy overrides on LNA. For service workers, we apply
-  // policy overrides based on the storage key's origin (which should be the
-  // same as the scope's origin).
-  //
   // A worker that is shutting down may not get the overrides, but the worker is
   // shutting down so that shouldn't matter too much.
-  if (context_) {
-    BrowserContext* browser_context = context_->wrapper()->browser_context();
-    // Check that the browser context is not nullptr.  It becomes nullptr
-    // when the service worker process manager is being shutdown.
-    if (browser_context) {
-      ContentBrowserClient* client = GetContentClient()->browser();
-      url::Origin origin = key_.origin();
-      ContentBrowserClient::LocalNetworkAccessRequestPolicyOverride
-          policy_override =
-              client->ShouldOverrideLocalNetworkAccessRequestPolicy(
-                  browser_context, origin);
-      local_network_access_request_policy = OverrideLocalNetworkAccessPolicy(
-          local_network_access_request_policy, policy_override);
-    }
-  }
-
-  // TODO(crbug.com/395895368): try replacing the below with
-  // DeriveClientSecurityState
-  return network::mojom::ClientSecurityState::New(
-      policies.cross_origin_embedder_policy, policies.is_web_secure_context,
-      policies.ip_address_space, local_network_access_request_policy,
-      policies.document_isolation_policy);
+  BrowserContext* browser_context = (context_ && context_->wrapper())
+                                        ? context_->wrapper()->browser_context()
+                                        : nullptr;
+  return service_worker_loader_helpers::BuildClientSecurityStateForWorker(
+      policy_container_host_->policies(), browser_context, key_.origin());
 }
 
 // static

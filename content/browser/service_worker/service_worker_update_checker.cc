@@ -7,15 +7,19 @@
 #include <algorithm>
 #include <utility>
 
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/trace_event/trace_event.h"
 #include "content/browser/loader/browser_initiated_resource_request.h"
 #include "content/browser/service_worker/service_worker_consts.h"
 #include "content/browser/service_worker/service_worker_context_core.h"
 #include "content/browser/service_worker/service_worker_context_wrapper.h"
+#include "content/browser/service_worker/service_worker_loader_helpers.h"
 #include "content/browser/service_worker/service_worker_single_script_update_checker.h"
 #include "content/browser/service_worker/service_worker_version.h"
+#include "content/browser/storage_partition_impl.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/content_browser_client.h"
@@ -30,6 +34,11 @@
 #include "third_party/perfetto/include/perfetto/tracing/track_event_args.h"
 
 namespace content {
+
+// Rebuilds the update check URLLoaderFactory from the main script's resolved
+// PolicyContainerPolicies before checking imported scripts.
+BASE_FEATURE(kServiceWorkerUpdateCheckClientSecurityState,
+             base::FEATURE_ENABLED_BY_DEFAULT);
 
 ServiceWorkerUpdateChecker::ServiceWorkerUpdateChecker(
     std::vector<storage::mojom::ServiceWorkerResourceRecordPtr>
@@ -64,7 +73,12 @@ ServiceWorkerUpdateChecker::ServiceWorkerUpdateChecker(
   DCHECK(fetch_client_settings_object_->outgoing_referrer.is_valid());
 }
 
-ServiceWorkerUpdateChecker::~ServiceWorkerUpdateChecker() = default;
+ServiceWorkerUpdateChecker::~ServiceWorkerUpdateChecker() {
+  if (network_restrictions_id_ && storage_partition_) {
+    storage_partition_->ClearNetworkRestrictionsAfterDelay(
+        {*network_restrictions_id_});
+  }
+}
 
 void ServiceWorkerUpdateChecker::Start(UpdateStatusCallback callback) {
   TRACE_EVENT("ServiceWorker", "ServiceWorkerUpdateChecker::Start",
@@ -188,6 +202,54 @@ void ServiceWorkerUpdateChecker::OnOneUpdateCheckFinished(
       std::move(callback_).Run(
           ServiceWorkerSingleScriptUpdateChecker::Result::kIdentical,
           nullptr /* failure_info */, updated_sha256_script_checksums_);
+      return;
+    }
+  }
+
+  if (is_main_script && policy_container_host_ &&
+      base::FeatureList::IsEnabled(
+          kServiceWorkerUpdateCheckClientSecurityState)) {
+    if (!context_->wrapper() || context_->process_manager()->IsShutdown()) {
+      // If it's being shut down, ServiceWorkerUpdateChecker is going to be
+      // destroyed after this task. We do nothing here.
+      return;
+    }
+
+    // Rebuild `loader_factory_` using the main script's newly parsed policies
+    // (and any `Connection-Allowlist` restrictions) so imported scripts are
+    // checked under the new worker's security state.
+    const PolicyContainerPolicies& effective_policies =
+        policy_container_host_->policies();
+    base::UnguessableToken network_restrictions_id =
+        network::GetNoOpNetworkRestrictionsId();
+    if (effective_policies.connection_allowlists.enforced.has_value() ||
+        effective_policies.connection_allowlists.report_only.has_value()) {
+      if (auto* storage_partition = context_->wrapper()->storage_partition()) {
+        storage_partition_ = storage_partition->GetWeakPtr();
+        network_restrictions_id_ = base::UnguessableToken::Create();
+        network_restrictions_id = *network_restrictions_id_;
+        storage_partition->RestrictNetworkForIdsInNetworkContext(
+            {{network_restrictions_id,
+              effective_policies.connection_allowlists}},
+            base::DoNothing());
+      }
+    }
+    loader_factory_ = context_->wrapper()->GetLoaderFactoryForUpdateCheck(
+        version_to_update_->scope(),
+        service_worker_loader_helpers::BuildClientSecurityStateForWorker(
+            effective_policies, context_->wrapper()->browser_context(),
+            version_to_update_->key().origin()),
+        network_restrictions_id);
+    if (!loader_factory_) {
+      // Null `loader_factory_` indicates the storage partition is unavailable
+      // during shutdown. Running `callback_` deletes `this`.
+      std::move(callback_).Run(
+          ServiceWorkerSingleScriptUpdateChecker::Result::kFailed,
+          std::make_unique<ServiceWorkerSingleScriptUpdateChecker::FailureInfo>(
+              blink::ServiceWorkerStatusCode::kErrorAbort,
+              ServiceWorkerConsts::kShutdownErrorMessage,
+              network::URLLoaderCompletionStatus(net::ERR_ABORTED)),
+          std::map<GURL, std::string>());
       return;
     }
   }

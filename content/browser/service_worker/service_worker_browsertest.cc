@@ -44,6 +44,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/test/with_feature_override.h"
+#include "base/thread_annotations.h"
 #include "base/time/time.h"
 #include "base/uuid.h"
 #include "base/values.h"
@@ -69,6 +70,7 @@
 #include "content/browser/service_worker/service_worker_metrics.h"
 #include "content/browser/service_worker/service_worker_registration.h"
 #include "content/browser/service_worker/service_worker_test_utils.h"
+#include "content/browser/service_worker/service_worker_update_checker.h"
 #include "content/browser/service_worker/service_worker_version.h"
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/common/features.h"
@@ -118,6 +120,7 @@
 #include "content/test/content_browser_test_utils_internal.h"
 #include "content/test/mock_commit_deferring_condition.h"
 #include "media/media_buildflags.h"
+#include "mojo/public/cpp/bindings/receiver_set.h"
 #include "net/base/features.h"
 #include "net/base/host_port_pair.h"
 #include "net/base/test_completion_callback.h"
@@ -138,6 +141,7 @@
 #include "services/network/public/cpp/network_switches.h"
 #include "services/network/public/cpp/parsed_headers.h"
 #include "services/network/public/mojom/fetch_api.mojom.h"
+#include "services/network/public/mojom/network_context.mojom.h"
 #include "services/network/public/mojom/service_worker_router_info.mojom-shared.h"
 #include "services/network/public/mojom/url_loader.mojom.h"
 #include "storage/browser/test/blob_test_utils.h"
@@ -167,6 +171,67 @@ using net::test_server::EmbeddedTestServer;
 // timestamp).
 const int kV8CacheTimeStampDataSize =
     sizeof(uint32_t) + sizeof(uint32_t) + sizeof(double);
+
+// Binds a TrustedURLLoaderHeaderClient on kServiceWorkerScript factories,
+// exercising the WillCreateURLLoaderFactory header_client code path used when
+// extensions or header-modifying proxies are active.
+class HeaderClientServiceWorkerBrowserClient
+    : public ContentBrowserTestContentBrowserClient,
+      public network::mojom::TrustedURLLoaderHeaderClient {
+ public:
+  HeaderClientServiceWorkerBrowserClient() = default;
+  ~HeaderClientServiceWorkerBrowserClient() override = default;
+
+  size_t bound_count() const { return bound_count_; }
+
+  // ContentBrowserClient:
+  void WillCreateURLLoaderFactory(
+      BrowserContext* browser_context,
+      RenderFrameHost* frame,
+      int render_process_id,
+      URLLoaderFactoryType type,
+      const url::Origin& request_initiator,
+      const net::IsolationInfo& isolation_info,
+      std::optional<int64_t> navigation_id,
+      ukm::SourceIdObj ukm_source_id,
+      network::URLLoaderFactoryBuilder& factory_builder,
+      mojo::PendingRemote<network::mojom::TrustedURLLoaderHeaderClient>*
+          header_client,
+      bool* bypass_redirect_checks,
+      bool* disable_secure_dns,
+      network::mojom::URLLoaderFactoryOverridePtr* factory_override,
+      scoped_refptr<base::SequencedTaskRunner> navigation_response_task_runner,
+      bool is_for_network_service) override {
+    ContentBrowserTestContentBrowserClient::WillCreateURLLoaderFactory(
+        browser_context, frame, render_process_id, type, request_initiator,
+        isolation_info, std::move(navigation_id), ukm_source_id,
+        factory_builder, header_client, bypass_redirect_checks,
+        disable_secure_dns, factory_override,
+        std::move(navigation_response_task_runner), is_for_network_service);
+    if (type == URLLoaderFactoryType::kServiceWorkerScript && header_client &&
+        !header_client->is_valid()) {
+      receivers_.Add(this, header_client->InitWithNewPipeAndPassReceiver());
+      ++bound_count_;
+    }
+  }
+
+  // network::mojom::TrustedURLLoaderHeaderClient:
+  void OnLoaderCreated(
+      int32_t request_id,
+      mojo::PendingReceiver<network::mojom::TrustedHeaderClient> receiver)
+      override {}
+  void OnLoaderForCorsPreflightCreated(
+      const network::ResourceRequest& request,
+      mojo::PendingReceiver<network::mojom::TrustedHeaderClient> receiver)
+      override {}
+  void OnLoaderFailedWithRemoteEndpoint(
+      int32_t request_id,
+      const net::IPEndPoint& remote_endpoint) override {}
+
+ private:
+  mojo::ReceiverSet<network::mojom::TrustedURLLoaderHeaderClient> receivers_;
+  size_t bound_count_ = 0;
+};
 
 void ExpectRegisterResultAndRun(blink::ServiceWorkerStatusCode expected,
                                 base::RepeatingClosure continuation,
@@ -11278,6 +11343,568 @@ IN_PROC_BROWSER_TEST_F(ServiceWorkerBrowserTest,
             })
     )";
   EXPECT_EQ("success", EvalJs(shell(), validation_script));
+}
+
+class ServiceWorkerUpdateCheckIsolationBrowserTest
+    : public ServiceWorkerBrowserTest {
+ public:
+  ServiceWorkerUpdateCheckIsolationBrowserTest() {
+    scoped_feature_list_.InitWithFeatures(
+        {kServiceWorkerUpdateCheckClientSecurityState,
+         network::features::kDocumentIsolationPolicy,
+         features::kDocumentIsolationPolicyWithoutSiteIsolation,
+         network::features::kConnectionAllowlists},
+        {});
+  }
+
+  void SetUpOnMainThread() override {
+    host_resolver()->AddRule("*", "127.0.0.1");
+    https_server_ = std::make_unique<net::EmbeddedTestServer>(
+        net::EmbeddedTestServer::TYPE_HTTPS);
+    https_server_->SetSSLConfig(net::EmbeddedTestServer::CERT_TEST_NAMES);
+    https_server_->RegisterRequestHandler(base::BindRepeating(
+        &ServiceWorkerUpdateCheckIsolationBrowserTest::HandleRequest,
+        base::Unretained(this)));
+    https_server_->ServeFilesFromSourceDirectory(GetTestDataFilePath());
+    ASSERT_TRUE(https_server_->Start());
+    ServiceWorkerBrowserTest::SetUpOnMainThread();
+  }
+
+  void TearDownOnMainThread() override {
+    if (https_server_ && https_server_->Started()) {
+      EXPECT_TRUE(https_server_->ShutdownAndWaitUntilComplete());
+    }
+    ServiceWorkerBrowserTest::TearDownOnMainThread();
+  }
+
+  net::EmbeddedTestServer* https_server() { return https_server_.get(); }
+
+  void SetWorkerConfig(std::string coep_header,
+                       std::string dip_header,
+                       std::string allowlist_header,
+                       std::string body) {
+    base::AutoLock auto_lock(lock_);
+    sw_coep_header_ = std::move(coep_header);
+    sw_dip_header_ = std::move(dip_header);
+    sw_allowlist_header_ = std::move(allowlist_header);
+    sw_body_ = std::move(body);
+  }
+
+  void SetWorkerHeaders(std::string coep_header,
+                        std::string dip_header,
+                        std::string allowlist_header = "") {
+    base::AutoLock auto_lock(lock_);
+    sw_coep_header_ = std::move(coep_header);
+    sw_dip_header_ = std::move(dip_header);
+    sw_allowlist_header_ = std::move(allowlist_header);
+  }
+
+  void SetStaticCrossImportCorp(std::string corp_header) {
+    base::AutoLock auto_lock(lock_);
+    static_cross_corp_header_ = std::move(corp_header);
+  }
+
+  void SetChangingCrossImportState(std::string corp_header, int version) {
+    base::AutoLock auto_lock(lock_);
+    changing_cross_corp_header_ = std::move(corp_header);
+    changing_cross_version_ = version;
+  }
+
+  void SetSameOriginImportState(std::string value,
+                                std::string allowlist_header = "") {
+    base::AutoLock auto_lock(lock_);
+    same_origin_value_ = std::move(value);
+    same_origin_allowlist_header_ = std::move(allowlist_header);
+  }
+
+  std::vector<std::string> TakeObservedCrossOriginCookies() {
+    base::AutoLock auto_lock(lock_);
+    return std::exchange(observed_cross_origin_cookies_, {});
+  }
+
+ private:
+  std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
+      const net::test_server::HttpRequest& request) {
+    const std::string path = request.GetURL().GetPath();
+    base::AutoLock auto_lock(lock_);
+
+    if (path == "/sw_test/sw.js") {
+      auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+      response->set_code(net::HTTP_OK);
+      response->set_content_type("text/javascript");
+      response->AddCustomHeader("Cache-Control", "no-store");
+      if (!sw_coep_header_.empty()) {
+        response->AddCustomHeader("Cross-Origin-Embedder-Policy",
+                                  sw_coep_header_);
+      }
+      if (!sw_dip_header_.empty()) {
+        response->AddCustomHeader("Document-Isolation-Policy", sw_dip_header_);
+      }
+      if (!sw_allowlist_header_.empty()) {
+        response->AddCustomHeader("Connection-Allowlist", sw_allowlist_header_);
+      }
+      response->set_content(sw_body_);
+      return response;
+    }
+
+    if (path == "/sw_test/a_static_import.js") {
+      auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+      response->set_code(net::HTTP_OK);
+      response->set_content_type("text/javascript");
+      response->AddCustomHeader("Cache-Control", "no-store");
+      if (!static_cross_corp_header_.empty()) {
+        response->AddCustomHeader("Cross-Origin-Resource-Policy",
+                                  static_cross_corp_header_);
+      }
+      response->set_content("self.staticMarker = 's1';\n");
+      return response;
+    }
+
+    if (path == "/sw_test/same_import.js") {
+      auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+      response->set_code(net::HTTP_OK);
+      response->set_content_type("text/javascript");
+      response->AddCustomHeader("Cache-Control", "no-store");
+      if (!same_origin_allowlist_header_.empty()) {
+        response->AddCustomHeader("Connection-Allowlist",
+                                  same_origin_allowlist_header_);
+      }
+      auto cookie_it = request.headers.find("Cookie");
+      const bool has_same_cookie =
+          cookie_it != request.headers.end() &&
+          cookie_it->second.find("same_cookie=1") != std::string::npos;
+      response->set_content(base::StringPrintf(
+          "self.sameValue = '%s'; self.sameCookie = %s;\n",
+          same_origin_value_.c_str(), has_same_cookie ? "true" : "false"));
+      return response;
+    }
+
+    if (path == "/sw_test/z_changing_import.js") {
+      auto cookie_it = request.headers.find("Cookie");
+      const std::string cookie =
+          cookie_it != request.headers.end() ? cookie_it->second : "";
+      observed_cross_origin_cookies_.push_back(cookie);
+      const bool has_cross_cookie =
+          cookie.find("cross_cookie=1") != std::string::npos;
+
+      auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+      response->set_code(net::HTTP_OK);
+      response->set_content_type("text/javascript");
+      response->AddCustomHeader("Cache-Control", "no-store");
+      if (!changing_cross_corp_header_.empty()) {
+        response->AddCustomHeader("Cross-Origin-Resource-Policy",
+                                  changing_cross_corp_header_);
+      }
+      response->set_content(base::StringPrintf(
+          "self.changingState = '%s:v%d';\n",
+          has_cross_cookie ? "with-cookie" : "without-cookie",
+          changing_cross_version_));
+      return response;
+    }
+
+    return nullptr;
+  }
+
+  base::test::ScopedFeatureList scoped_feature_list_;
+  std::unique_ptr<net::EmbeddedTestServer> https_server_;
+
+  base::Lock lock_;
+  std::string sw_coep_header_ GUARDED_BY(lock_);
+  std::string sw_dip_header_ GUARDED_BY(lock_);
+  std::string sw_allowlist_header_ GUARDED_BY(lock_);
+  std::string sw_body_ GUARDED_BY(lock_);
+  std::string static_cross_corp_header_ GUARDED_BY(lock_);
+  std::string changing_cross_corp_header_ GUARDED_BY(lock_);
+  int changing_cross_version_ GUARDED_BY(lock_) = 1;
+  std::string same_origin_value_ GUARDED_BY(lock_) = "v1";
+  std::string same_origin_allowlist_header_ GUARDED_BY(lock_);
+  std::vector<std::string> observed_cross_origin_cookies_ GUARDED_BY(lock_);
+};
+
+IN_PROC_BROWSER_TEST_F(ServiceWorkerUpdateCheckIsolationBrowserTest,
+                       UpdateEnforcesCoepRequireCorpOnImportedScripts) {
+  const GURL static_cross_url =
+      https_server()->GetURL("b.test", "/sw_test/a_static_import.js");
+  const GURL changing_cross_url =
+      https_server()->GetURL("b.test", "/sw_test/z_changing_import.js");
+
+  const std::string sw_body = base::StringPrintf(
+      R"(
+        importScripts('%s', '%s');
+        self.addEventListener('install', e => e.waitUntil(self.skipWaiting()));
+        self.addEventListener('message', e => {
+          let sabAvailable = false;
+          try {
+            sabAvailable = new SharedArrayBuffer(16).byteLength === 16;
+          } catch (err) {}
+          e.ports[0].postMessage({
+            crossOriginIsolated: self.crossOriginIsolated,
+            sabAvailable: sabAvailable,
+            staticMarker: self.staticMarker,
+            changingState: self.changingState,
+          });
+        });
+      )",
+      static_cross_url.spec().c_str(), changing_cross_url.spec().c_str());
+
+  SetWorkerConfig(/*coep_header=*/"", /*dip_header=*/"",
+                  /*allowlist_header=*/"", sw_body);
+  SetStaticCrossImportCorp("");
+  SetChangingCrossImportState(/*corp_header=*/"", /*version=*/1);
+
+  ASSERT_TRUE(NavigateToURL(
+      shell(), https_server()->GetURL("a.test", "/service_worker/empty.html")));
+  ASSERT_EQ(false, EvalJs(shell(), "window.crossOriginIsolated"));
+
+  constexpr std::string_view kSetupAndRegister = R"(
+    (async () => {
+      window.waitForActive = sw => new Promise((resolve, reject) => {
+        const check = () => {
+          if (sw.state === 'activated') resolve();
+          if (sw.state === 'redundant') reject(new Error('redundant'));
+        };
+        sw.addEventListener('statechange', check);
+        check();
+      });
+      window.askWorker = sw => new Promise(resolve => {
+        const mc = new MessageChannel();
+        mc.port1.onmessage = e => resolve(e.data);
+        sw.postMessage('ping', [mc.port2]);
+      });
+      window.reg = await navigator.serviceWorker.register('/sw_test/sw.js', {
+        scope: '/sw_test/scope_rc/',
+        updateViaCache: 'none',
+      });
+      const sw =
+          window.reg.installing || window.reg.waiting || window.reg.active;
+      await window.waitForActive(sw);
+      window.initialSw = sw;
+      return await window.askWorker(window.reg.active);
+    })()
+  )";
+
+  EvalJsResult init_res = EvalJs(shell(), kSetupAndRegister);
+  ASSERT_TRUE(init_res.is_ok()) << init_res.ExtractError();
+  const base::DictValue& init_dict = init_res.ExtractDict();
+  EXPECT_EQ(false, init_dict.FindBool("crossOriginIsolated"));
+  EXPECT_EQ(false, init_dict.FindBool("sabAvailable"));
+  EXPECT_THAT(init_dict.FindStr("staticMarker"),
+              testing::Optional(testing::Eq("s1")));
+  EXPECT_THAT(init_dict.FindStr("changingState"),
+              testing::Optional(testing::Eq("without-cookie:v1")));
+
+  constexpr std::string_view kRunUpdate = R"(
+    (async () => {
+      try {
+        await window.reg.update();
+      } catch (e) {
+        return {error: e.name};
+      }
+      const candidate = window.reg.installing || window.reg.waiting;
+      if (candidate) {
+        await window.waitForActive(candidate);
+      }
+      return await window.askWorker(window.reg.active);
+    })()
+  )";
+
+  // Add COEP: require-corp to the byte-identical main script while changing
+  // `z_changing_import.js` without CORP. Both cross-origin imports fail CORP
+  // during the update check, so no isolated worker version is installed.
+  SetWorkerHeaders(/*coep_header=*/"require-corp", /*dip_header=*/"");
+  SetChangingCrossImportState(/*corp_header=*/"", /*version=*/2);
+
+  EvalJsResult blocked_res = EvalJs(shell(), kRunUpdate);
+  ASSERT_TRUE(blocked_res.is_ok()) << blocked_res.ExtractError();
+  const base::DictValue& blocked_dict = blocked_res.ExtractDict();
+  EXPECT_EQ(false, blocked_dict.FindBool("crossOriginIsolated"));
+  EXPECT_THAT(blocked_dict.FindStr("changingState"),
+              testing::Optional(testing::Eq("without-cookie:v1")));
+
+  // `z_changing_import.js` opts in via `CORP: cross-origin` and updates to
+  // v3, while the earlier unchanged `a_static_import.js` still lacks CORP.
+  // Installation must reject (`TypeError`) rather than copying the CORP-less
+  // `a_static_import.js` from storage into a cross-origin-isolated worker.
+  SetChangingCrossImportState(/*corp_header=*/"cross-origin", /*version=*/3);
+  EvalJsResult partial_res = EvalJs(shell(), kRunUpdate);
+  ASSERT_TRUE(partial_res.is_ok()) << partial_res.ExtractError();
+  const base::DictValue& partial_dict = partial_res.ExtractDict();
+  EXPECT_THAT(partial_dict.FindStr("error"),
+              testing::Optional(testing::Eq("TypeError")));
+
+  // Positive path: once both cross-origin imports serve
+  // `Cross-Origin-Resource-Policy: cross-origin`, the update succeeds and runs
+  // in a cross-origin-isolated worker process with SharedArrayBuffer enabled.
+  SetStaticCrossImportCorp("cross-origin");
+  SetChangingCrossImportState(/*corp_header=*/"cross-origin", /*version=*/4);
+  WorkerRunningStatusObserver observer(public_context());
+  EvalJsResult allowed_res = EvalJs(shell(), kRunUpdate);
+  ASSERT_TRUE(allowed_res.is_ok()) << allowed_res.ExtractError();
+  const base::DictValue& allowed_dict = allowed_res.ExtractDict();
+  EXPECT_EQ(true, allowed_dict.FindBool("crossOriginIsolated"));
+  EXPECT_EQ(true, allowed_dict.FindBool("sabAvailable"));
+  EXPECT_THAT(allowed_dict.FindStr("staticMarker"),
+              testing::Optional(testing::Eq("s1")));
+  EXPECT_THAT(allowed_dict.FindStr("changingState"),
+              testing::Optional(testing::Eq("without-cookie:v4")));
+
+  observer.WaitUntilRunning();
+  scoped_refptr<ServiceWorkerVersion> updated_version =
+      wrapper()->GetLiveVersion(observer.version_id());
+  ASSERT_TRUE(updated_version);
+  ProcessLock process_lock =
+      ChildProcessSecurityPolicyImpl::GetInstance()->GetProcessLock(
+          updated_version->embedded_worker()->process_id());
+  EXPECT_TRUE(process_lock.GetWebExposedIsolationInfo().is_isolated());
+
+  // Reverse transition: removing `COEP: require-corp` on the byte-identical
+  // main script allows updating to CORP-less cross-origin imports and runs in a
+  // non-isolated context rather than applying stale incumbent COEP.
+  SetWorkerHeaders(/*coep_header=*/"", /*dip_header=*/"");
+  SetStaticCrossImportCorp("");
+  SetChangingCrossImportState(/*corp_header=*/"", /*version=*/5);
+  EvalJsResult relaxed_res = EvalJs(shell(), kRunUpdate);
+  ASSERT_TRUE(relaxed_res.is_ok()) << relaxed_res.ExtractError();
+  const base::DictValue& relaxed_dict = relaxed_res.ExtractDict();
+  EXPECT_EQ(false, relaxed_dict.FindBool("crossOriginIsolated"));
+  EXPECT_EQ(false, relaxed_dict.FindBool("sabAvailable"));
+  EXPECT_THAT(relaxed_dict.FindStr("changingState"),
+              testing::Optional(testing::Eq("without-cookie:v5")));
+}
+
+IN_PROC_BROWSER_TEST_F(ServiceWorkerUpdateCheckIsolationBrowserTest,
+                       UpdateEnforcesCoepCredentiallessOnImportedScripts) {
+  BrowserContext* browser_context =
+      shell()->web_contents()->GetBrowserContext();
+  ASSERT_TRUE(SetCookie(browser_context, https_server()->GetURL("a.test", "/"),
+                        "same_cookie=1; SameSite=Lax; Secure"));
+  ASSERT_TRUE(SetCookie(browser_context, https_server()->GetURL("b.test", "/"),
+                        "cross_cookie=1; SameSite=None; Secure"));
+
+  const GURL same_import_url =
+      https_server()->GetURL("a.test", "/sw_test/same_import.js");
+  const GURL cross_import_url =
+      https_server()->GetURL("b.test", "/sw_test/z_changing_import.js");
+
+  const std::string sw_body = base::StringPrintf(
+      R"(
+        importScripts('%s', '%s');
+        self.addEventListener('install', e => e.waitUntil(self.skipWaiting()));
+        self.addEventListener('message', e => {
+          let sabAvailable = false;
+          try {
+            sabAvailable = new SharedArrayBuffer(16).byteLength === 16;
+          } catch (err) {}
+          e.ports[0].postMessage({
+            crossOriginIsolated: self.crossOriginIsolated,
+            sabAvailable: sabAvailable,
+            sameCookie: self.sameCookie,
+            changingState: self.changingState,
+          });
+        });
+      )",
+      same_import_url.spec().c_str(), cross_import_url.spec().c_str());
+
+  SetWorkerConfig(/*coep_header=*/"credentialless", /*dip_header=*/"",
+                  /*allowlist_header=*/"", sw_body);
+  SetChangingCrossImportState(/*corp_header=*/"", /*version=*/1);
+  SetSameOriginImportState("v1");
+
+  ASSERT_TRUE(NavigateToURL(
+      shell(), https_server()->GetURL("a.test", "/service_worker/empty.html")));
+  ASSERT_EQ(false, EvalJs(shell(), "window.crossOriginIsolated"));
+
+  constexpr std::string_view kRegisterCredentialless = R"(
+    (async () => {
+      window.waitForActive = sw => new Promise((resolve, reject) => {
+        const check = () => {
+          if (sw.state === 'activated') resolve();
+          if (sw.state === 'redundant') reject(new Error('redundant'));
+        };
+        sw.addEventListener('statechange', check);
+        check();
+      });
+      window.askWorker = sw => new Promise(resolve => {
+        const mc = new MessageChannel();
+        mc.port1.onmessage = e => resolve(e.data);
+        sw.postMessage('ping', [mc.port2]);
+      });
+      window.reg = await navigator.serviceWorker.register('/sw_test/sw.js', {
+        scope: '/sw_test/scope_cl/',
+        updateViaCache: 'imports',
+      });
+      const sw =
+          window.reg.installing || window.reg.waiting || window.reg.active;
+      await window.waitForActive(sw);
+      window.initialSw = sw;
+      return await window.askWorker(window.reg.active);
+    })()
+  )";
+
+  EvalJsResult init_res = EvalJs(shell(), kRegisterCredentialless);
+  ASSERT_TRUE(init_res.is_ok()) << init_res.ExtractError();
+  const base::DictValue& init_dict = init_res.ExtractDict();
+  EXPECT_EQ(true, init_dict.FindBool("crossOriginIsolated"));
+  EXPECT_EQ(true, init_dict.FindBool("sabAvailable"));
+  EXPECT_EQ(true, init_dict.FindBool("sameCookie"));
+  EXPECT_THAT(init_dict.FindStr("changingState"),
+              testing::Optional(testing::Eq("without-cookie:v1")));
+  EXPECT_THAT(TakeObservedCrossOriginCookies(), testing::ElementsAre(""));
+
+  // Re-register from the non-isolated (`COEP: none`) page with a changed
+  // `updateViaCache` option. The byte-for-byte update check must strip
+  // cross-origin cookies under the worker's `COEP: credentialless` rather than
+  // inheriting the page's `COEP: none`, finding no byte difference.
+  constexpr std::string_view kReRegisterChangedUpdateViaCache = R"(
+    (async () => {
+      window.reg = await navigator.serviceWorker.register('/sw_test/sw.js', {
+        scope: '/sw_test/scope_cl/',
+        updateViaCache: 'none',
+      });
+      const candidate =
+          [window.reg.installing, window.reg.waiting, window.reg.active]
+              .find(w => w && w !== window.initialSw);
+      if (candidate) {
+        await window.waitForActive(candidate);
+        return {installedNewVersion: true};
+      }
+      return await window.askWorker(window.reg.active);
+    })()
+  )";
+
+  EvalJsResult rereg_res = EvalJs(shell(), kReRegisterChangedUpdateViaCache);
+  ASSERT_TRUE(rereg_res.is_ok()) << rereg_res.ExtractError();
+  const base::DictValue& rereg_dict = rereg_res.ExtractDict();
+  EXPECT_EQ(std::nullopt, rereg_dict.FindBool("installedNewVersion"));
+  EXPECT_EQ(true, rereg_dict.FindBool("crossOriginIsolated"));
+  EXPECT_EQ(true, rereg_dict.FindBool("sameCookie"));
+  EXPECT_THAT(rereg_dict.FindStr("changingState"),
+              testing::Optional(testing::Eq("without-cookie:v1")));
+  EXPECT_THAT(TakeObservedCrossOriginCookies(), testing::ElementsAre(""));
+
+  // Positive path: when the cross-origin imported script genuinely updates,
+  // `update()` installs the new version while omitting cross-origin cookies and
+  // preserving same-origin cookies.
+  SetChangingCrossImportState(/*corp_header=*/"", /*version=*/2);
+  constexpr std::string_view kUpdateCredentialless = R"(
+    (async () => {
+      await window.reg.update();
+      const candidate = window.reg.installing || window.reg.waiting;
+      if (candidate) {
+        await window.waitForActive(candidate);
+      }
+      return await window.askWorker(window.reg.active);
+    })()
+  )";
+
+  EvalJsResult update_res = EvalJs(shell(), kUpdateCredentialless);
+  ASSERT_TRUE(update_res.is_ok()) << update_res.ExtractError();
+  const base::DictValue& update_dict = update_res.ExtractDict();
+  EXPECT_EQ(true, update_dict.FindBool("crossOriginIsolated"));
+  EXPECT_EQ(true, update_dict.FindBool("sabAvailable"));
+  EXPECT_EQ(true, update_dict.FindBool("sameCookie"));
+  EXPECT_THAT(update_dict.FindStr("changingState"),
+              testing::Optional(testing::Eq("without-cookie:v2")));
+  EXPECT_THAT(TakeObservedCrossOriginCookies(), testing::ElementsAre(""));
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ServiceWorkerUpdateCheckIsolationBrowserTest,
+    UpdateEnforcesDipAndConnectionAllowlistWithHeaderClient) {
+  HeaderClientServiceWorkerBrowserClient browser_client;
+
+  const GURL same_import_url =
+      https_server()->GetURL("a.test", "/sw_test/same_import.js");
+  const GURL cross_import_url =
+      https_server()->GetURL("b.test", "/sw_test/z_changing_import.js");
+
+  const std::string sw_body = base::StringPrintf(
+      R"(
+        importScripts('%s', '%s');
+        self.addEventListener('install', e => e.waitUntil(self.skipWaiting()));
+        self.addEventListener('message', e => {
+          e.ports[0].postMessage({
+            changingState: self.changingState,
+          });
+        });
+      )",
+      same_import_url.spec().c_str(), cross_import_url.spec().c_str());
+
+  SetWorkerConfig(/*coep_header=*/"", /*dip_header=*/"",
+                  /*allowlist_header=*/"", sw_body);
+  SetSameOriginImportState("v1", /*allowlist_header=*/"(*)");
+  SetChangingCrossImportState(/*corp_header=*/"", /*version=*/1);
+
+  ASSERT_TRUE(NavigateToURL(
+      shell(), https_server()->GetURL("a.test", "/service_worker/empty.html")));
+
+  constexpr std::string_view kRegisterInitial = R"(
+    (async () => {
+      window.waitForActive = sw => new Promise((resolve, reject) => {
+        const check = () => {
+          if (sw.state === 'activated') resolve();
+          if (sw.state === 'redundant') reject(new Error('redundant'));
+        };
+        sw.addEventListener('statechange', check);
+        check();
+      });
+      window.askWorker = sw => new Promise(resolve => {
+        const mc = new MessageChannel();
+        mc.port1.onmessage = e => resolve(e.data);
+        sw.postMessage('ping', [mc.port2]);
+      });
+      window.reg = await navigator.serviceWorker.register('/sw_test/sw.js', {
+        scope: '/sw_test/scope_dip/',
+        updateViaCache: 'none',
+      });
+      const sw =
+          window.reg.installing || window.reg.waiting || window.reg.active;
+      await window.waitForActive(sw);
+      return (await window.askWorker(window.reg.active)).changingState;
+    })()
+  )";
+  EXPECT_EQ("without-cookie:v1", EvalJs(shell(), kRegisterInitial));
+  EXPECT_GT(browser_client.bound_count(), 0u);
+
+  constexpr std::string_view kAttemptUpdate = R"(
+    (async () => {
+      await window.reg.update();
+      const candidate = window.reg.installing || window.reg.waiting;
+      if (candidate) {
+        await window.waitForActive(candidate);
+      }
+      return (await window.askWorker(window.reg.active)).changingState;
+    })()
+  )";
+
+  // Add `Document-Isolation-Policy: isolate-and-require-corp` to the
+  // byte-identical main script while modifying the CORP-less cross-origin
+  // import. Even with `header_client` bound, CORP must block the update.
+  SetWorkerHeaders(/*coep_header=*/"",
+                   /*dip_header=*/"isolate-and-require-corp");
+  SetChangingCrossImportState(/*corp_header=*/"", /*version=*/2);
+  EXPECT_EQ("without-cookie:v1", EvalJs(shell(), kAttemptUpdate));
+
+  // Adding `Cross-Origin-Resource-Policy: cross-origin` allows the update.
+  SetChangingCrossImportState(/*corp_header=*/"cross-origin", /*version=*/3);
+  EXPECT_EQ("without-cookie:v3", EvalJs(shell(), kAttemptUpdate));
+
+  // Add `Connection-Allowlist: (response-origin)` to the byte-identical main
+  // script. Even though the earlier `a.test/same_import.js` serves
+  // `Connection-Allowlist: (*)`, imported script checks must not overwrite the
+  // worker's allowlist and must block the `b.test` import update.
+  SetWorkerHeaders(/*coep_header=*/"",
+                   /*dip_header=*/"isolate-and-require-corp",
+                   /*allowlist_header=*/"(response-origin)");
+  SetChangingCrossImportState(/*corp_header=*/"cross-origin", /*version=*/4);
+  EXPECT_EQ("without-cookie:v3", EvalJs(shell(), kAttemptUpdate));
+
+  // Removing `Connection-Allowlist` allows the `b.test` import update again.
+  SetWorkerHeaders(/*coep_header=*/"",
+                   /*dip_header=*/"isolate-and-require-corp",
+                   /*allowlist_header=*/"");
+  SetChangingCrossImportState(/*corp_header=*/"cross-origin", /*version=*/5);
+  EXPECT_EQ("without-cookie:v5", EvalJs(shell(), kAttemptUpdate));
 }
 
 }  // namespace content
