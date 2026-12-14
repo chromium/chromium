@@ -5,9 +5,7 @@
 #ifndef CHROME_BROWSER_ASH_TPM_TPM_FIRMWARE_UPDATE_H_
 #define CHROME_BROWSER_ASH_TPM_TPM_FIRMWARE_UPDATE_H_
 
-#include <memory>
-#include <set>
-
+#include "base/containers/enum_set.h"
 #include "base/functional/callback_forward.h"
 #include "base/time/time.h"
 
@@ -28,6 +26,7 @@ enum class Mode : int {
   // No update should take place. Used as a default in contexts where there is
   // no proper value.
   kNone = 0,
+  kMinValue = kNone,
   // Update TPM firmware via powerwash.
   kPowerwash = 1,
   // Device-state preserving update flow. Destroys all user data.
@@ -35,7 +34,10 @@ enum class Mode : int {
   // Force clear TPM after successful update, useful to flush out vulnerable
   // SRK that might be left behind.
   kCleanup = 3,
+  kMaxValue = kCleanup,
 };
+
+using ModeSet = base::EnumSet<Mode>;
 
 // Settings dictionary key constants.
 extern const char kSettingsKeyAllowPowerwash[];
@@ -49,9 +51,8 @@ base::Value DecodeSettingsProto(
 // Check what update modes are allowed. The |timeout| parameter determines how
 // long to wait in case the decision whether an update is available is still
 // pending.
-void GetAvailableUpdateModes(
-    base::OnceCallback<void(const std::set<Mode>&)> completion,
-    base::TimeDelta timeout);
+void GetAvailableUpdateModes(base::OnceCallback<void(ModeSet)> completion,
+                             base::TimeDelta timeout);
 
 // Checks if there's a TPM firmware update available. Calls the callback
 // |completion| with the result. Result is true if there's an update available

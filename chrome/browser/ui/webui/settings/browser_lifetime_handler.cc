@@ -36,13 +36,13 @@ namespace {
 // Triggers a TPM firmware update using the least destructive mode from
 // |available_modes|.
 void TriggerTPMFirmwareUpdate(
-    const std::set<ash::tpm_firmware_update::Mode>& available_modes) {
+    ash::tpm_firmware_update::ModeSet available_modes) {
   using ::ash::tpm_firmware_update::Mode;
 
   // Decide which update mode to use.
   for (Mode mode :
        {Mode::kPreserveDeviceState, Mode::kPowerwash, Mode::kCleanup}) {
-    if (available_modes.count(mode) == 0) {
+    if (!available_modes.Has(mode)) {
       continue;
     }
 

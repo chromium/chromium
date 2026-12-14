@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ash/tpm/tpm_firmware_update.h"
 
+#include <memory>
 #include <utility>
 
 #include "ash/constants/ash_features.h"
@@ -140,7 +141,7 @@ class TPMFirmwareUpdateModesTest : public TPMFirmwareUpdateTest {
     cros_settings_test_helper_.InstallAttributes()->set_device_locked(false);
   }
 
-  void RecordResponse(const std::set<Mode>& modes) {
+  void RecordResponse(ModeSet modes) {
     callback_received_ = true;
     callback_modes_ = modes;
   }
@@ -150,11 +151,12 @@ class TPMFirmwareUpdateModesTest : public TPMFirmwareUpdateTest {
     cros_settings_test_helper_.InstallAttributes()->set_device_locked(true);
   }
 
-  const std::set<Mode> kAllModes{Mode::kPowerwash, Mode::kPreserveDeviceState};
+  static constexpr ModeSet kAllModes = {Mode::kPowerwash,
+                                        Mode::kPreserveDeviceState};
 
   bool callback_received_ = false;
-  std::set<Mode> callback_modes_;
-  base::OnceCallback<void(const std::set<Mode>&)> callback_;
+  ModeSet callback_modes_;
+  base::OnceCallback<void(ModeSet)> callback_;
   base::test::ScopedCommandLine command_line_;
 };
 
@@ -247,7 +249,7 @@ TEST_F(TPMFirmwareUpdateModesTest, NoUpdateVulnerableSRK) {
   GetAvailableUpdateModes(std::move(callback_), base::TimeDelta());
   task_environment_.RunUntilIdle();
   EXPECT_TRUE(callback_received_);
-  EXPECT_EQ(std::set<Mode>{Mode::kCleanup}, callback_modes_);
+  EXPECT_EQ(ModeSet{Mode::kCleanup}, callback_modes_);
 }
 
 TEST_F(TPMFirmwareUpdateModesTest, NoUpdateNonVulnerableSRK) {
@@ -255,7 +257,7 @@ TEST_F(TPMFirmwareUpdateModesTest, NoUpdateNonVulnerableSRK) {
   GetAvailableUpdateModes(std::move(callback_), base::TimeDelta());
   task_environment_.RunUntilIdle();
   EXPECT_TRUE(callback_received_);
-  EXPECT_EQ(std::set<Mode>(), callback_modes_);
+  EXPECT_EQ(ModeSet(), callback_modes_);
 }
 
 TEST_F(TPMFirmwareUpdateModesTest, Timeout) {
@@ -282,11 +284,11 @@ class TPMFirmwareUpdateModesEnterpriseTest : public TPMFirmwareUpdateModesTest {
     cros_settings_test_helper_.InstallAttributes()->set_device_locked(true);
   }
 
-  void SetPolicy(const std::set<Mode>& modes) {
+  void SetPolicy(ModeSet modes) {
     base::DictValue dict;
-    dict.Set(kSettingsKeyAllowPowerwash, modes.count(Mode::kPowerwash) > 0);
+    dict.Set(kSettingsKeyAllowPowerwash, modes.Has(Mode::kPowerwash));
     dict.Set(kSettingsKeyAllowPreserveDeviceState,
-             modes.count(Mode::kPreserveDeviceState) > 0);
+             modes.Has(Mode::kPreserveDeviceState));
     cros_settings_test_helper_.Set(kTPMFirmwareUpdateSettings,
                                    base::Value(std::move(dict)));
   }
@@ -336,7 +338,7 @@ TEST_F(TPMFirmwareUpdateModesEnterpriseTest, DeviceSettingPowerwashAllowed) {
   GetAvailableUpdateModes(std::move(callback_), base::TimeDelta());
   task_environment_.RunUntilIdle();
   EXPECT_TRUE(callback_received_);
-  EXPECT_EQ(std::set<Mode>({Mode::kPowerwash}), callback_modes_);
+  EXPECT_EQ(ModeSet{Mode::kPowerwash}, callback_modes_);
 }
 
 TEST_F(TPMFirmwareUpdateModesEnterpriseTest,
@@ -345,7 +347,7 @@ TEST_F(TPMFirmwareUpdateModesEnterpriseTest,
   GetAvailableUpdateModes(std::move(callback_), base::TimeDelta());
   task_environment_.RunUntilIdle();
   EXPECT_TRUE(callback_received_);
-  EXPECT_EQ(std::set<Mode>({Mode::kPreserveDeviceState}), callback_modes_);
+  EXPECT_EQ(ModeSet{Mode::kPreserveDeviceState}, callback_modes_);
 }
 
 TEST_F(TPMFirmwareUpdateModesEnterpriseTest, VulnerableSRK) {
@@ -354,7 +356,7 @@ TEST_F(TPMFirmwareUpdateModesEnterpriseTest, VulnerableSRK) {
   GetAvailableUpdateModes(std::move(callback_), base::TimeDelta());
   task_environment_.RunUntilIdle();
   EXPECT_TRUE(callback_received_);
-  EXPECT_EQ(std::set<Mode>({Mode::kCleanup}), callback_modes_);
+  EXPECT_EQ(ModeSet{Mode::kCleanup}, callback_modes_);
 }
 
 class TPMFirmwareAutoUpdateTest : public TPMFirmwareUpdateTest {

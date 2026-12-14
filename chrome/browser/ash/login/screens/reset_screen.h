@@ -7,7 +7,6 @@
 
 #include <memory>
 #include <optional>
-#include <set>
 #include <string>
 
 #include "ash/public/cpp/login_accelerators.h"
@@ -52,8 +51,8 @@ class ResetScreen : public BaseScreen, public UpdateEngineClient::Observer {
   // Registers Local State preferences.
   static void RegisterPrefs(PrefRegistrySimple* registry);
 
-  using TpmFirmwareUpdateAvailabilityCallback = base::OnceCallback<void(
-      const std::set<tpm_firmware_update::Mode>& modes)>;
+  using TpmFirmwareUpdateAvailabilityCallback =
+      base::OnceCallback<void(tpm_firmware_update::ModeSet modes)>;
   using TpmFirmwareUpdateAvailabilityChecker = base::RepeatingCallback<void(
       TpmFirmwareUpdateAvailabilityCallback callback,
       base::TimeDelta delay)>;
@@ -90,8 +89,7 @@ class ResetScreen : public BaseScreen, public UpdateEngineClient::Observer {
   void SetScreenState(State value);
 
   void OnRollbackCheck(bool can_rollback);
-  void OnTPMFirmwareUpdateAvailableCheck(
-      const std::set<tpm_firmware_update::Mode>& modes);
+  void OnTPMFirmwareUpdateAvailableCheck(tpm_firmware_update::ModeSet modes);
 
   void OnCancel();
   void OnPowerwash();

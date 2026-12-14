@@ -233,8 +233,7 @@ class ResetTestWithTpmFirmwareUpdate : public ResetTest {
     return !pending_tpm_firmware_update_check_.is_null();
   }
 
-  void FinishPendingTpmFirmwareUpdateCheck(
-      const std::set<tpm_firmware_update::Mode>& modes) {
+  void FinishPendingTpmFirmwareUpdateCheck(tpm_firmware_update::ModeSet modes) {
     std::move(pending_tpm_firmware_update_check_).Run(modes);
   }
 

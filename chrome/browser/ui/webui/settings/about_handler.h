@@ -137,8 +137,7 @@ class AboutHandler : public settings::SettingsPageUIHandler,
   // Called once when the page has loaded to retrieve the TPM firmware update
   // status.
   void HandleRefreshTPMFirmwareUpdateStatus(const base::ListValue& args);
-  void RefreshTPMFirmwareUpdateStatus(
-      const std::set<ash::tpm_firmware_update::Mode>& modes);
+  void RefreshTPMFirmwareUpdateStatus(ash::tpm_firmware_update::ModeSet modes);
 #endif
 
   // Checks for and applies update.

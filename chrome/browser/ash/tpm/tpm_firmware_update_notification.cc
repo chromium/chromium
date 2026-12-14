@@ -81,8 +81,8 @@ class TPMFirmwareUpdateNotificationDelegate
 };
 
 void OnAvailableUpdateModes(content::BrowserContext* browser_context,
-                            const std::set<tpm_firmware_update::Mode>& modes) {
-  if (modes.count(tpm_firmware_update::Mode::kCleanup) == 0) {
+                            tpm_firmware_update::ModeSet modes) {
+  if (!modes.Has(tpm_firmware_update::Mode::kCleanup)) {
     return;
   }
 

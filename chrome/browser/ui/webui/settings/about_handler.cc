@@ -723,7 +723,7 @@ void AboutHandler::HandleRefreshTPMFirmwareUpdateStatus(
 }
 
 void AboutHandler::RefreshTPMFirmwareUpdateStatus(
-    const std::set<ash::tpm_firmware_update::Mode>& modes) {
+    ash::tpm_firmware_update::ModeSet modes) {
   base::DictValue event;
   event.Set("updateAvailable", !modes.empty());
   FireWebUIListener("tpm-firmware-update-status-changed", event);

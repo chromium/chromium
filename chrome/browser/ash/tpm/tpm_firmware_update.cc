@@ -9,6 +9,7 @@
 
 #include "ash/constants/ash_features.h"
 #include "ash/constants/ash_paths.h"
+#include "base/check.h"
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/files/file_path_watcher.h"
@@ -33,8 +34,8 @@ namespace tpm_firmware_update {
 namespace {
 
 // Decodes a |settings| dictionary into a set of allowed update modes.
-std::set<Mode> GetModesFromSetting(const base::Value* settings) {
-  std::set<Mode> modes;
+ModeSet GetModesFromSetting(const base::Value* settings) {
+  ModeSet modes;
   if (!settings) {
     return modes;
   }
@@ -43,12 +44,12 @@ std::set<Mode> GetModesFromSetting(const base::Value* settings) {
   std::optional<bool> allow_powerwash =
       settings_dict.FindBool(kSettingsKeyAllowPowerwash);
   if (allow_powerwash && *allow_powerwash) {
-    modes.insert(Mode::kPowerwash);
+    modes.Put(Mode::kPowerwash);
   }
   std::optional<bool> allow_preserve_device_state =
       settings_dict.FindBool(kSettingsKeyAllowPreserveDeviceState);
   if (allow_preserve_device_state && *allow_preserve_device_state) {
-    modes.insert(Mode::kPreserveDeviceState);
+    modes.Put(Mode::kPreserveDeviceState);
   }
 
   return modes;
@@ -211,15 +212,14 @@ class AvailabilityChecker {
   base::WeakPtrFactory<AvailabilityChecker> weak_ptr_factory_{this};
 };
 
-void GetAvailableUpdateModes(
-    base::OnceCallback<void(const std::set<Mode>&)> completion,
-    base::TimeDelta timeout) {
+void GetAvailableUpdateModes(base::OnceCallback<void(ModeSet)> completion,
+                             base::TimeDelta timeout) {
   if (!base::FeatureList::IsEnabled(ash::features::kTPMFirmwareUpdate)) {
-    std::move(completion).Run(std::set<Mode>());
+    std::move(completion).Run(ModeSet());
     return;
   }
 
-  std::set<Mode> modes;
+  ModeSet modes;
   if (InstallAttributes::Get()->IsEnterpriseManaged()) {
     // Split |completion| in two. This is necessary because of the
     // PrepareTrustedValues API, which for some return values invokes the
@@ -236,7 +236,7 @@ void GetAvailableUpdateModes(
         return;
       case CrosSettingsProvider::PERMANENTLY_UNTRUSTED:
         // No device settings? Default to disallow.
-        std::move(split_completion.second).Run(std::set<Mode>());
+        std::move(split_completion.second).Run(ModeSet());
         return;
       case CrosSettingsProvider::TRUSTED:
         // Setting is present and trusted so respect its value.
@@ -256,19 +256,19 @@ void GetAvailableUpdateModes(
       // device is not remotely managed or it does get enrolled and the admin
       // allows TPM firmware updates.
       if (policy::AutoEnrollmentTypeChecker::IsEnabled()) {
-        std::move(completion).Run(std::set<Mode>());
+        std::move(completion).Run(ModeSet());
         return;
       }
     }
 
     // All modes are available for consumer devices.
-    modes.insert(Mode::kPowerwash);
-    modes.insert(Mode::kPreserveDeviceState);
+    modes.Put(Mode::kPowerwash);
+    modes.Put(Mode::kPreserveDeviceState);
   }
 
   // No need to check for availability if no update modes are allowed.
   if (modes.empty()) {
-    std::move(completion).Run(std::set<Mode>());
+    std::move(completion).Run(ModeSet());
     return;
   }
 
@@ -276,12 +276,10 @@ void GetAvailableUpdateModes(
   // there actually is a pending update.
   AvailabilityChecker::Start(
       base::BindOnce(
-          [](std::set<Mode> modes,
-             base::OnceCallback<void(const std::set<Mode>&)> callback,
+          [](ModeSet modes, base::OnceCallback<void(ModeSet)> callback,
              const AvailabilityChecker::Status& status) {
-            CHECK_LT(0U, modes.size(), base::NotFatalUntil::M160);
-            CHECK_EQ(0U, modes.count(Mode::kCleanup),
-                     base::NotFatalUntil::M160);
+            CHECK(!modes.empty(), base::NotFatalUntil::M160);
+            CHECK(!modes.Has(Mode::kCleanup), base::NotFatalUntil::M160);
             if (status.update_available) {
               std::move(callback).Run(modes);
               return;
@@ -291,13 +289,13 @@ void GetAvailableUpdateModes(
             // to take place. Note that at least one allowed actual mode is
             // allowed, which is taken to imply cleanup is also allowed.
             if (status.srk_vulnerable_roca) {
-              std::move(callback).Run(std::set<Mode>({Mode::kCleanup}));
+              std::move(callback).Run({Mode::kCleanup});
               return;
             }
 
-            std::move(callback).Run(std::set<Mode>());
+            std::move(callback).Run(ModeSet());
           },
-          std::move(modes), std::move(completion)),
+          modes, std::move(completion)),
       timeout);
 }
 
