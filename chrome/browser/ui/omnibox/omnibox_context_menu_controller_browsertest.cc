@@ -13,6 +13,7 @@
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/app/vector_icons/vector_icons.h"
+#include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/autocomplete/chrome_autocomplete_scheme_classifier.h"
 #include "chrome/browser/contextual_tasks/active_task_context_provider.h"
 #include "chrome/browser/profiles/profile.h"
@@ -43,8 +44,11 @@
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/contextual_tasks/public/features.h"
+#include "components/keyed_service/core/keyed_service.h"
+#include "components/omnibox/browser/aim_eligibility_service.h"
 #include "components/omnibox/browser/aim_eligibility_service_features.h"
 #include "components/omnibox/browser/autocomplete_input.h"
+#include "components/omnibox/browser/mock_aim_eligibility_service.h"
 #include "components/omnibox/common/composebox_features.h"
 #include "components/omnibox/common/omnibox_metrics_utils.h"
 #include "components/strings/grit/components_strings.h"
@@ -56,6 +60,7 @@
 #include "content/public/test/browser_test_utils.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "third_party/omnibox_proto/model_mode.pb.h"
 #include "third_party/omnibox_proto/searchbox_config.pb.h"
 #include "third_party/omnibox_proto/tool_mode.pb.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -638,6 +643,83 @@ IN_PROC_BROWSER_TEST_F(OmniboxContextMenuControllerPecBrowserTest,
             input_state_model->GetInputState().active_tool);
   histogram_tester.ExpectBucketCount("ContextualSearch.Tools.Omnibox",
                                      omnibox::TOOL_MODE_CANVAS, 1);
+}
+
+class OmniboxContextMenuControllerPecMockEligibilityBrowserTest
+    : public OmniboxContextMenuControllerPecBrowserTest {
+ public:
+  void SetUpBrowserContextKeyedServices(
+      content::BrowserContext* context) override {
+    OmniboxContextMenuControllerPecBrowserTest::
+        SetUpBrowserContextKeyedServices(context);
+    AimEligibilityServiceFactory::GetInstance()->SetTestingFactory(
+        context, base::BindRepeating([](content::BrowserContext* context)
+                                         -> std::unique_ptr<KeyedService> {
+          auto service =
+              std::make_unique<testing::NiceMock<MockAimEligibilityService>>(
+                  *Profile::FromBrowserContext(context)->GetPrefs(),
+                  /*template_url_service=*/nullptr,
+                  /*url_loader_factory=*/nullptr, /*identity_manager=*/nullptr,
+                  AimEligibilityService::Configuration{});
+          ON_CALL(*service, IsAimEligible())
+              .WillByDefault(testing::Return(true));
+          return service;
+        }));
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(
+    OmniboxContextMenuControllerPecMockEligibilityBrowserTest,
+    LazilyInitializesAndSubscribesToInputStateModel) {
+  auto has_menu_label = [](const ui::SimpleMenuModel* menu_model,
+                           std::u16string_view target_label) {
+    for (size_t i = 0; i < menu_model->GetItemCount(); ++i) {
+      if (menu_model->GetLabelAt(i) == target_label) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  omnibox::SearchboxConfig& service_config =
+      static_cast<MockAimEligibilityService*>(
+          AimEligibilityServiceFactory::GetForProfile(browser()->GetProfile()))
+          ->config();
+  auto* initial_model_config = service_config.add_model_configs();
+  initial_model_config->set_model(
+      omnibox::ModelMode::MODEL_MODE_GEMINI_REGULAR);
+  initial_model_config->set_menu_label("Initial Test Model");
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), GURL(chrome::kChromeUIOmniboxPopupAimURL)));
+
+  auto* popup_ui =
+      GetWebContents()->GetWebUI()->GetController()->GetAs<OmniboxPopupUI>();
+  ASSERT_TRUE(popup_ui);
+  auto* composebox_handler = popup_ui->composebox_handler();
+  ASSERT_TRUE(composebox_handler);
+
+  // Reset the model so construction must lazily initialize it, synchronously
+  // populate the initial menu from it, and subscribe to subsequent updates.
+  composebox_handler->ResetInputStateModel();
+  ASSERT_FALSE(composebox_handler->input_state_model());
+
+  auto owning_window = gfx::NativeWindow();
+  TestOmniboxPopupFileSelector file_selector(owning_window);
+  OmniboxContextMenuController controller(&file_selector, GetWebContents());
+
+  auto* input_state_model = composebox_handler->input_state_model();
+  ASSERT_TRUE(input_state_model);
+  EXPECT_TRUE(has_menu_label(controller.menu_model(), u"Initial Test Model"));
+  EXPECT_FALSE(has_menu_label(controller.menu_model(), u"Thinking Test Model"));
+
+  omnibox::SearchboxConfig updated_config;
+  auto* model_config = updated_config.add_model_configs();
+  model_config->set_model(omnibox::ModelMode::MODEL_MODE_GEMINI_PRO);
+  model_config->set_menu_label("Thinking Test Model");
+  ASSERT_TRUE(input_state_model->UpdateConfig(updated_config));
+
+  EXPECT_TRUE(has_menu_label(controller.menu_model(), u"Thinking Test Model"));
 }
 
 IN_PROC_BROWSER_TEST_F(OmniboxContextMenuControllerPecBrowserTest,

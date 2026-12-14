@@ -118,7 +118,6 @@ class TestOmniboxContextMenuController : public OmniboxContextMenuController {
   using OmniboxContextMenuController::IsInputTypeEnabled;
   using OmniboxContextMenuController::OmniboxContextMenuController;
   using OmniboxContextMenuController::OnFaviconDataAvailable;
-  using OmniboxContextMenuController::OnGetInputState;
   using OmniboxContextMenuController::OnInputStateChanged;
 
   void SetContextualSearchboxHandler(ContextualSearchboxHandler* handler) {
@@ -248,13 +247,13 @@ TEST_F(OmniboxContextMenuControllerTest, GetMaxTabSuggestions_UsesServerLimit) {
   // Set server-provided limit.
   omnibox::InputState state;
   state.max_inputs_by_type[omnibox::InputType::INPUT_TYPE_BROWSER_TAB] = 1;
-  controller()->OnGetInputState(state);
+  controller()->OnInputStateChanged(state);
 
   EXPECT_EQ(controller()->GetMaxTabSuggestions(), std::optional<size_t>(1u));
 
   // Fallback to feature param limit if not in map.
   state.max_inputs_by_type.erase(omnibox::InputType::INPUT_TYPE_BROWSER_TAB);
-  controller()->OnGetInputState(state);
+  controller()->OnInputStateChanged(state);
 
   EXPECT_EQ(controller()->GetMaxTabSuggestions(), std::optional<size_t>(2u));
 }
@@ -283,7 +282,7 @@ TEST_F(OmniboxContextMenuControllerTest,
   regular_config.mutable_icon()->set_icon_id(omnibox::IconResourceIds::BOLT);
   state.model_configs.push_back(regular_config);
 
-  controller()->OnGetInputState(state);
+  controller()->OnInputStateChanged(state);
 
   ui::ImageModel expected_icon = ui::ImageModel::FromVectorIcon(
       features::IsRoundedIconsEnabled() ? kBoltIcon : kBoltOldIcon,
@@ -304,7 +303,7 @@ TEST_F(OmniboxContextMenuControllerTest,
       omnibox::IconResourceIds::PHOTO_PRINTS);
   state.model_configs.push_back(photo_prints_config);
 
-  controller()->OnGetInputState(state);
+  controller()->OnInputStateChanged(state);
 
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
   ui::ImageModel expected_drive_icon = ui::ImageModel::FromVectorIcon(
@@ -331,7 +330,7 @@ TEST_F(OmniboxContextMenuControllerTest, GetIconForModel_LegacyFallback) {
   regular_config.mutable_icon()->set_icon_id(omnibox::IconResourceIds::BOLT);
   state.model_configs.push_back(regular_config);
 
-  controller()->OnGetInputState(state);
+  controller()->OnInputStateChanged(state);
 
   ui::ImageModel expected_legacy_icon = ui::ImageModel::FromVectorIcon(
       kAcuteIcon, ui::kColorMenuIcon, ui::SimpleMenuModel::kDefaultIconSize);
@@ -358,7 +357,7 @@ TEST_F(OmniboxContextMenuControllerTest,
       omnibox::IconResourceIds::DRAFT_SPARK);
   state.tool_configs.push_back(canvas_config);
 
-  controller()->OnGetInputState(state);
+  controller()->OnInputStateChanged(state);
 
   ui::ImageModel expected_deep_search_icon = ui::ImageModel::FromVectorIcon(
       features::IsRoundedIconsEnabled() ? kTravelExploreIcon
@@ -385,7 +384,7 @@ TEST_F(OmniboxContextMenuControllerTest,
   image_gen_config.mutable_icon()->set_icon_id(
       omnibox::IconResourceIds::IMAGE_CREATE);
   state.tool_configs.push_back(image_gen_config);
-  controller()->OnGetInputState(state);
+  controller()->OnInputStateChanged(state);
 
   ui::ImageModel expected_image_gen_icon =
       ui::ImageModel::FromVectorIcon(kImageCreateIcon, ui::kColorMenuIcon,
@@ -410,7 +409,7 @@ TEST_F(OmniboxContextMenuControllerTest, GetIconForTool_PtmTool) {
   gemini_pro_config.mutable_icon()->set_icon_id(
       omnibox::IconResourceIds::PTM_TOOL);
   state.tool_configs.push_back(gemini_pro_config);
-  controller()->OnGetInputState(state);
+  controller()->OnInputStateChanged(state);
 
   ui::ImageModel ptm_tool_icon =
       controller()->GetIconForTool(omnibox::ToolMode::TOOL_MODE_GEMINI_PRO);
@@ -452,7 +451,7 @@ TEST_F(OmniboxContextMenuControllerTest, GetIconForTool_LegacyFallback) {
       omnibox::IconResourceIds::BOLT);
   state.tool_configs.push_back(deep_search_config);
 
-  controller()->OnGetInputState(state);
+  controller()->OnInputStateChanged(state);
 
   ui::ImageModel expected_legacy_icon = ui::ImageModel::FromVectorIcon(
       features::IsRoundedIconsEnabled() ? kTravelExploreIcon
@@ -469,7 +468,7 @@ TEST_F(OmniboxContextMenuControllerTest, ExecuteCommand_DriveInputType) {
 
   omnibox::InputState state;
   state.allowed_input_types.push_back(omnibox::InputType::INPUT_TYPE_DRIVE);
-  controller()->OnGetInputState(state);
+  controller()->OnInputStateChanged(state);
   controller()->AddContextualInputItems();
 
   // Find the command ID for DRIVE.
@@ -518,7 +517,7 @@ TEST_F(OmniboxContextMenuControllerTest,
       omnibox::InputType::INPUT_TYPE_LENS_IMAGE);
 
   controller()->SetIsLoomnibox(true);
-  controller()->OnGetInputState(state);
+  controller()->OnInputStateChanged(state);
   controller()->AddContextualInputItems();
 
   // DRIVE should not be added to input_type_for_command_id_ when in Loomnibox.
@@ -592,7 +591,7 @@ TEST_F(OmniboxContextMenuControllerTest, IsTabCommandId_HandlesInfinity) {
   {
     omnibox::InputState state;
     state.max_inputs_by_type[omnibox::InputType::INPUT_TYPE_BROWSER_TAB] = -1;
-    controller()->OnGetInputState(state);
+    controller()->OnInputStateChanged(state);
 
     EXPECT_EQ(controller()->GetMaxTabSuggestions(), std::nullopt);
     EXPECT_TRUE(controller()->IsTabCommandId(33000));
@@ -694,7 +693,7 @@ TEST_F(OmniboxContextMenuControllerTest,
   omnibox::InputState state;
   state.allowed_input_types.push_back(
       omnibox::InputType::INPUT_TYPE_BROWSER_TAB);
-  controller()->OnGetInputState(state);
+  controller()->OnInputStateChanged(state);
 
   // 2. Verify: Toggle is in main menu
   EXPECT_TRUE(controller()
@@ -756,7 +755,7 @@ TEST_F(OmniboxContextMenuControllerTest,
   omnibox::InputState state;
   state.allowed_input_types.push_back(
       omnibox::InputType::INPUT_TYPE_BROWSER_TAB);
-  controller()->OnGetInputState(state);
+  controller()->OnInputStateChanged(state);
 
   // 2. Verify: Toggle is NOT in main menu
   EXPECT_FALSE(controller()
@@ -824,7 +823,7 @@ TEST_F(OmniboxContextMenuControllerTest,
   omnibox::InputState state;
   state.allowed_input_types.push_back(
       omnibox::InputType::INPUT_TYPE_BROWSER_TAB);
-  controller()->OnGetInputState(state);
+  controller()->OnInputStateChanged(state);
 
   ui::SimpleMenuModel* submenu = controller()->shared_tabs_menu_model();
   ASSERT_TRUE(submenu);
@@ -876,7 +875,7 @@ TEST_F(OmniboxContextMenuControllerTest,
   omnibox::InputState state;
   state.allowed_input_types.push_back(
       omnibox::InputType::INPUT_TYPE_BROWSER_TAB);
-  controller()->OnGetInputState(state);
+  controller()->OnInputStateChanged(state);
 
   ui::SimpleMenuModel* submenu = controller()->shared_tabs_menu_model();
   ASSERT_TRUE(submenu);
@@ -913,7 +912,7 @@ TEST_F(OmniboxContextMenuControllerTest,
   omnibox::InputState state;
   state.allowed_input_types.push_back(
       omnibox::InputType::INPUT_TYPE_BROWSER_TAB);
-  controller()->OnGetInputState(state);
+  controller()->OnInputStateChanged(state);
 
   // 1. Verify: Toggle is NOT in main menu
   EXPECT_FALSE(controller()
@@ -959,7 +958,7 @@ TEST_F(OmniboxContextMenuControllerTest,
   omnibox::InputState state;
   state.allowed_input_types.push_back(
       omnibox::InputType::INPUT_TYPE_BROWSER_TAB);
-  controller()->OnGetInputState(state);
+  controller()->OnInputStateChanged(state);
 
   // Verify submenu is present.
   EXPECT_NE(std::nullopt, controller()->menu_model()->GetIndexOfCommandId(
@@ -1186,7 +1185,7 @@ TEST_F(OmniboxContextMenuControllerTest,
   model_config.set_menu_tooltip("Best for complex reasoning");
   state.model_configs.push_back(model_config);
 
-  controller()->OnGetInputState(state);
+  controller()->OnInputStateChanged(state);
 
   EXPECT_EQ(
       controller()->GetTooltipForTool(omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH),
@@ -1234,7 +1233,7 @@ TEST_F(OmniboxContextMenuControllerTest,
   model_config.set_menu_tooltip("Best for complex reasoning");
   state.model_configs.push_back(model_config);
 
-  controller()->OnGetInputState(state);
+  controller()->OnInputStateChanged(state);
 
   EXPECT_EQ(
       controller()->GetTooltipForTool(omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH),

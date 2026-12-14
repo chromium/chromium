@@ -409,6 +409,12 @@ class ContextualSearchboxHandler
       content::WebContents* web_contents,
       contextual_search::ContextualSearchSessionHandle& session_handle);
 
+  // Returns the current input state, lazily initializing the underlying
+  // `InputStateModel` if missing (e.g. if its weak pointer was invalidated
+  // after window startup) or refreshing its identity state if present. Returns
+  // a default `omnibox::InputState` when no model is available.
+  omnibox::InputState GetValidInputState();
+
   // Map of context tokens (frontend) to tab IDs (backend);
   // used for determining which tabs to underline based on frontend changes, and
   // for sending `tabID`s to cobrowsing when going from an AIM entrypoint to
@@ -418,10 +424,6 @@ class ContextualSearchboxHandler
  protected:
   // SearchboxHandler:
   omnibox::InputState GetInputState() const override;
-  // Returns the current input state, re-initializing the underlying model if
-  // its weak pointer was invalidated after window startup. Use this instead of
-  // `GetInputState() const` when calling from non-const C++ operations.
-  omnibox::InputState GetValidInputState();
   std::string GetPreviousQuery() override;
 
   virtual void ProcessContextAndOpenUrl(

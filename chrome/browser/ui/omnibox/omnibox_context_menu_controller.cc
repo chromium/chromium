@@ -363,27 +363,22 @@ OmniboxContextMenuController::OmniboxContextMenuController(
   // handler will use, so the menu has its tabs, inputs and tools now.
   contextual_search::InputStateModel* input_state_model = nullptr;
   if (contextual_searchbox_handler_ptr) {
+    // Call `GetValidInputState()` before `input_state_model()` so the model
+    // is lazily initialized before subscribing below.
+    input_state_ = contextual_searchbox_handler_ptr->GetValidInputState();
     input_state_model = contextual_searchbox_handler_ptr->input_state_model();
   } else if (OmniboxPopupUI* omnibox_popup_ui =
                  GetOmniboxPopupUI(web_contents_.get())) {
     input_state_model = omnibox_popup_ui->GetComposeboxInputStateModel();
+    if (input_state_model) {
+      input_state_ = input_state_model->GetInputState();
+    }
   }
   if (input_state_model) {
-    // Pre-populate `input_state_` synchronously from the cached model state
-    // so dynamic items like recent tabs are available during initial menu
-    // build. Otherwise, menu will not have tabs.
-    input_state_ = input_state_model->GetInputState();
     input_state_subscription_ = input_state_model->Subscribe(
         base::BindRepeating(&OmniboxContextMenuController::OnInputStateChanged,
                             weak_ptr_factory_.GetWeakPtr()));
   }
-  if (contextual_searchbox_handler_ptr) {
-    contextual_searchbox_handler_ptr->GetInputState(
-        base::BindOnce(&OmniboxContextMenuController::OnGetInputState,
-                       weak_ptr_factory_.GetWeakPtr()));
-  }
-  // TODO(crbug.com/558703434): Avoid redundant BuildMenu() call if
-  // GetInputState() already executed synchronously during construction.
   BuildMenu();
 }
 
@@ -946,24 +941,6 @@ void OmniboxContextMenuController::OnFaviconDataAvailable(
   // Update the screen after updating the icon.
   if (target_menu_model->menu_model_delegate()) {
     target_menu_model->menu_model_delegate()->OnIconChanged(command_id);
-  }
-}
-
-void OmniboxContextMenuController::OnGetInputState(
-    const std::optional<omnibox::InputState>& input_state) {
-  if (!input_state_subscription_) {
-    auto* contextual_searchbox_handler = GetContextualSearchboxHandler();
-    if (contextual_searchbox_handler &&
-        contextual_searchbox_handler->input_state_model()) {
-      input_state_subscription_ =
-          contextual_searchbox_handler->input_state_model()->Subscribe(
-              base::BindRepeating(
-                  &OmniboxContextMenuController::OnInputStateChanged,
-                  weak_ptr_factory_.GetWeakPtr()));
-    }
-  }
-  if (input_state) {
-    OnInputStateChanged(*input_state);
   }
 }
 

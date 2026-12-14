@@ -247,7 +247,6 @@ class OmniboxContextMenuController : public ui::SimpleMenuModel::Delegate {
   void OnFaviconDataAvailable(
       int command_id,
       const favicon_base::FaviconImageResult& image_result);
-  void OnGetInputState(const std::optional<omnibox::InputState>& input_state);
   void OnInputStateChanged(const omnibox::InputState& new_state);
 
   void UpdateSearchboxContextToolMode(omnibox::ToolMode tool_mode);

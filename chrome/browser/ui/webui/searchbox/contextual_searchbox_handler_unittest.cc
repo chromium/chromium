@@ -369,10 +369,6 @@ class FakeContextualSearchboxHandler : public ContextualSearchboxHandler {
     ContextualSearchboxHandler::OnDrivePickerDisconnected();
   }
 
-  omnibox::InputState GetValidInputStateForTesting() {
-    return GetValidInputState();
-  }
-
   contextual_tasks::ContextualTasksUIInterface* GetContextualTasksUiInterface()
       override {
     return &fake_ui_interface_;
@@ -6011,7 +6007,7 @@ TEST_F(ContextualSearchboxHandlerTest,
   handler().NotifySessionStarted();
 
   // Trigger model recreation.
-  handler().GetValidInputStateForTesting();
+  handler().GetValidInputState();
 
   // ResetInputStateModel() should have cleared the active state back to default (false).
   ASSERT_TRUE(handler().input_state_model());
