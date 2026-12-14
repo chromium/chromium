@@ -8,6 +8,7 @@
 #import "components/signin/public/identity_manager/identity_manager.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_feature_availability.h"
 #import "ios/chrome/browser/intelligence/contextual_cueing/features.h"
+#import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/settings/ui_bundled/bwg/model/gemini_dynamic_settings_item.h"
 #import "ios/chrome/browser/settings/ui_bundled/bwg/model/gemini_settings_metadata.h"
 #import "ios/chrome/browser/settings/ui_bundled/bwg/ui/gemini_settings_consumer.h"
@@ -38,6 +39,8 @@ const NSInteger kDynamicSettingsItemTypeOffset = 10000;
   PrefBackedBoolean* _cameraPref;
   // Accessor for the suggestions preference.
   PrefBackedBoolean* _suggestionsPref;
+  // Accessor for the Auto Browse preference.
+  PrefBackedBoolean* _autoBrowsePref;
   // Accessor for the closed captioning preference.
   PrefBackedBoolean* _closedCaptioningPref;
   // Accessor for the microphone permission preference.
@@ -76,6 +79,11 @@ const NSInteger kDynamicSettingsItemTypeOffset = 10000;
                    prefName:prefs::kIOSGeminiSuggestionsSetting];
     _suggestionsPref.observer = self;
 
+    _autoBrowsePref = [[PrefBackedBoolean alloc]
+        initWithPrefService:prefService
+                   prefName:prefs::kIOSGeminiAutoBrowseSetting];
+    _autoBrowsePref.observer = self;
+
     _closedCaptioningPref = [[PrefBackedBoolean alloc]
         initWithPrefService:prefService
                    prefName:prefs::kIOSGeminiLiveClosedCaptioningSetting];
@@ -108,6 +116,10 @@ const NSInteger kDynamicSettingsItemTypeOffset = 10000;
   _suggestionsPref.observer = nil;
   _suggestionsPref = nil;
 
+  [_autoBrowsePref stop];
+  _autoBrowsePref.observer = nil;
+  _autoBrowsePref = nil;
+
   [_closedCaptioningPref stop];
   _closedCaptioningPref.observer = nil;
   _closedCaptioningPref = nil;
@@ -131,6 +143,10 @@ const NSInteger kDynamicSettingsItemTypeOffset = 10000;
   [_consumer setCameraPermissionEnabled:_cameraPref.value];
   if (contextual_cueing::IsGeminiContextualSuggestionsCuesEnabled()) {
     [_consumer setGeminiSuggestionsEnabled:_suggestionsPref.value];
+  }
+  // Enterprise policy gating (`CanActOnWeb`) will be added in a follow-up.
+  if (IsGeminiActorEnabled()) {
+    [_consumer setAutoBrowseEnabled:_autoBrowsePref.value];
   }
   [_consumer setClosedCaptioningEnabled:_closedCaptioningPref.value];
   [_consumer setMicrophoneEnabled:_microphonePref.value];
@@ -223,6 +239,8 @@ const NSInteger kDynamicSettingsItemTypeOffset = 10000;
   } else if (observableBoolean == _suggestionsPref) {
     [self.consumer setGeminiSuggestionsEnabled:_suggestionsPref.value];
     [self.suggestionsConsumer setSuggestionsEnabled:_suggestionsPref.value];
+  } else if (observableBoolean == _autoBrowsePref) {
+    [self.consumer setAutoBrowseEnabled:_autoBrowsePref.value];
   } else if (observableBoolean == _closedCaptioningPref) {
     [self.consumer setClosedCaptioningEnabled:_closedCaptioningPref.value];
   } else if (observableBoolean == _microphonePref) {

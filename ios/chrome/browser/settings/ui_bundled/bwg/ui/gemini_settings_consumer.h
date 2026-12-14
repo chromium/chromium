@@ -21,6 +21,9 @@
 // Sets the Gemini Suggestions boolean.
 - (void)setGeminiSuggestionsEnabled:(BOOL)enabled;
 
+// Sets the Auto Browse boolean.
+- (void)setAutoBrowseEnabled:(BOOL)enabled;
+
 // Sets the Closed Captioning boolean.
 - (void)setClosedCaptioningEnabled:(BOOL)enabled;
 

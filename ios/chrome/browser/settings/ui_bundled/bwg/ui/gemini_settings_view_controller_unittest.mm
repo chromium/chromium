@@ -6,21 +6,28 @@
 
 #import "base/apple/foundation_util.h"
 #import "base/test/metrics/user_action_tester.h"
+#import "base/test/scoped_feature_list.h"
+#import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/settings/ui_bundled/bwg/coordinator/gemini_settings_mutator.h"
+#import "ios/chrome/browser/shared/ui/table_view/cells/table_view_multi_detail_text_item.h"
 #import "ios/chrome/browser/shared/ui/table_view/cells/table_view_switch_item.h"
 #import "ios/chrome/browser/shared/ui/table_view/legacy_chrome_table_view_controller_test.h"
 #import "ios/chrome/browser/shared/ui/table_view/table_view_model.h"
 #import "ios/chrome/browser/shared/ui/table_view/table_view_utils.h"
+#import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/app/uikit_test_util.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
+#import "ui/base/l10n/l10n_util_mac.h"
 
 namespace {
 
 // Accessibility identifier for the Camera permission switch row.
 NSString* const kCameraCellId = @"CameraCellId";
+// Accessibility identifier for the Auto Browse row.
+NSString* const kAutoBrowseCellId = @"AutoBrowseCellId";
 
 class GeminiSettingsViewControllerTest
     : public LegacyChromeTableViewControllerTest {
@@ -134,6 +141,51 @@ TEST_F(GeminiSettingsViewControllerTest,
 
   [GeminiController() setCameraPermissionEnabled:YES];
   EXPECT_FALSE(IndexPathForAccessibilityId(kCameraCellId));
+}
+
+// Tests that the Auto Browse row is shown when `IsGeminiActorEnabled()` is
+// true and updates its On/Off trailing detail text via `setAutoBrowseEnabled:`.
+TEST_F(GeminiSettingsViewControllerTest, AutoBrowseRowUpdatesTrailingDetail) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {kPageActionMenu, kActorTools, kGeminiActor}, {});
+  if (!IsGeminiActorEnabled()) {
+    GTEST_SKIP() << "Gemini Actor is unsupported on this form factor.";
+  }
+
+  CreateController();
+  [GeminiController() setAutoBrowseEnabled:YES];
+  CheckController();
+
+  NSIndexPath* autoBrowseIndexPath =
+      IndexPathForAccessibilityId(kAutoBrowseCellId);
+  ASSERT_TRUE(autoBrowseIndexPath);
+  TableViewMultiDetailTextItem* autoBrowseItem =
+      base::apple::ObjCCast<TableViewMultiDetailTextItem>(
+          [controller().tableViewModel itemAtIndexPath:autoBrowseIndexPath]);
+  ASSERT_TRUE(autoBrowseItem);
+  EXPECT_NSEQ(l10n_util::GetNSString(IDS_IOS_SETTING_ON),
+              autoBrowseItem.trailingDetailText);
+
+  [GeminiController() setAutoBrowseEnabled:NO];
+  EXPECT_NSEQ(l10n_util::GetNSString(IDS_IOS_SETTING_OFF),
+              autoBrowseItem.trailingDetailText);
+}
+
+// Tests that the Auto Browse row is omitted when `kGeminiActor` is disabled and
+// `setAutoBrowseEnabled:` is a safe no-op.
+TEST_F(GeminiSettingsViewControllerTest,
+       AutoBrowseRowOmittedWhenGeminiActorDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures({}, {kGeminiActor});
+
+  CreateController();
+  CheckController();
+
+  EXPECT_FALSE(IndexPathForAccessibilityId(kAutoBrowseCellId));
+
+  [GeminiController() setAutoBrowseEnabled:YES];
+  EXPECT_FALSE(IndexPathForAccessibilityId(kAutoBrowseCellId));
 }
 
 }  // namespace

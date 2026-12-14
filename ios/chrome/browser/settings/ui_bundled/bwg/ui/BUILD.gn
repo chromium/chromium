@@ -49,6 +49,8 @@ source_set("unit_tests") {
     ":ui",
     "//base",
     "//base/test:test_support",
+    "//ios/chrome/app/strings",
+    "//ios/chrome/browser/intelligence/features",
     "//ios/chrome/browser/net/model:crurl",
     "//ios/chrome/browser/settings/ui_bundled/bwg/coordinator:protocols",
     "//ios/chrome/browser/shared/ui/table_view",
@@ -58,6 +60,7 @@ source_set("unit_tests") {
     "//ios/chrome/test/app:test_support",
     "//testing/gtest",
     "//third_party/ocmock",
+    "//ui/base",
     "//url",
   ]
 }
