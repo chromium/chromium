@@ -197,6 +197,7 @@ bool CrashAnalyzer::GetState(const crashpad::ProcessSnapshot& process_snapshot,
   }
 
 #if BUILDFLAG(IS_IOS)
+  bool found = false;
   for (auto memory :
        reinterpret_cast<
            const crashpad::internal::ProcessSnapshotIOSIntermediateDump&>(
@@ -204,9 +205,15 @@ bool CrashAnalyzer::GetState(const crashpad::ProcessSnapshot& process_snapshot,
            .IntermediateDumpExtraMemory()) {
     if (memory->Address() == state_addr && memory->Size() == sizeof(*state)) {
       ReadToPointer delegate(state);
-      memory->Read(&delegate);
+      found = memory->Read(&delegate);
       break;
     }
+  }
+  if (!found) {
+    DLOG(ERROR) << "Failed to read AllocatorState from process.";
+    ReportHistogram(allocator,
+                    GwpAsanCrashAnalysisResult::kErrorFailedToReadAllocator);
+    return false;
   }
 #else   // BUILDFLAG(IS_IOS)
   const crashpad::ProcessMemory* memory = process_snapshot.Memory();
@@ -274,7 +281,9 @@ bool CrashAnalyzer::AnalyzeLightweightDetectorCrash(
       metadata_arr = std::make_unique<LightweightDetectorState::SlotMetadata[]>(
           slot_count);
       ReadToPointer delegate(metadata_arr.get());
-      memory->Read(&delegate);
+      if (!memory->Read(&delegate)) {
+        metadata_arr.reset();
+      }
     }
     if (metadata_arr != nullptr) {
       break;
@@ -444,14 +453,18 @@ bool CrashAnalyzer::AnalyzeCrashedAllocator(
       metadata_arr = std::make_unique<AllocatorState::SlotMetadata[]>(
           valid_state.num_metadata);
       ReadToPointer delegate(metadata_arr.get());
-      memory->Read(&delegate);
+      if (!memory->Read(&delegate)) {
+        metadata_arr.reset();
+      }
     } else if (memory->Address() == valid_state.slot_to_metadata_addr &&
                memory->Size() == sizeof(AllocatorState::MetadataIdx) *
                                      valid_state.total_reserved_pages) {
       slot_to_metadata = std::make_unique<AllocatorState::MetadataIdx[]>(
           valid_state.total_reserved_pages);
       ReadToPointer delegate(slot_to_metadata.get());
-      memory->Read(&delegate);
+      if (!memory->Read(&delegate)) {
+        slot_to_metadata.reset();
+      }
     }
 
     if (metadata_arr != nullptr && slot_to_metadata != nullptr) {
