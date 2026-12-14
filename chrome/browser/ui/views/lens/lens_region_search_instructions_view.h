@@ -12,6 +12,7 @@
 
 namespace views {
 class ImageButton;
+class Label;
 }  // namespace views
 
 namespace lens {

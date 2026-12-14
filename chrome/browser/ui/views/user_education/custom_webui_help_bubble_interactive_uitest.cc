@@ -55,6 +55,7 @@
 #include "ui/views/animation/ink_drop_host.h"
 #include "ui/views/bubble/bubble_anchor.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
+#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/view_utils.h"
 #include "ui/webui/resources/cr_components/help_bubble/custom_help_bubble.mojom.h"

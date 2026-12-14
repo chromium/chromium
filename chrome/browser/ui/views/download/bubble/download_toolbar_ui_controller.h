@@ -33,6 +33,7 @@ struct ContentId;
 
 namespace views {
 class EventMonitor;
+class ImageView;
 class Widget;
 }  // namespace views
 

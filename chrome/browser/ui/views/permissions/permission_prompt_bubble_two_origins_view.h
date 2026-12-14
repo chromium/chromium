@@ -18,6 +18,10 @@ namespace content {
 class WebContents;
 }
 
+namespace views {
+class ImageView;
+}  // namespace views
+
 // Bubble that prompts the user to grant or deny a permission request from from
 // a pair of origins.
 //
