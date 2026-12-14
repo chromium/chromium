@@ -17,6 +17,8 @@
 
 #button {
   --toolbar-chip-bg-color: var(--color-toolbar-glic-button-background-default);
+  /* Matches kToolbarGlicIconSize in toolbar_glic_button.h. */
+  --toolbar-chip-icon-size: 16px;
   --toolbar-chip-padding-start: 8px;
   --toolbar-chip-padding-end: 5px;
   --toolbar-chip-font-family:
@@ -56,7 +58,6 @@
 }
 
 #icon {
-  --icon-size: var(--toolbar-button-icon-size);
   display: inline-block;
   height: var(--icon-size);
   width: var(--icon-size);
