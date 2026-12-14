@@ -9488,6 +9488,8 @@ Called by update_use_counter_feature_enum.py.-->
   <int value="476" label="ProgressFunction"/>
   <int value="477" label="SiblingCount"/>
   <int value="478" label="SwitchControl"/>
+  <int value="479" label="IteratorConcat"/>
+  <int value="480" label="MathSumPrecise"/>
 </enum>
 
 <!-- LINT.ThenChange(//third_party/blink/public/mojom/use_counter/metrics/webdx_feature.mojom:WebDXFeature) -->

@@ -532,6 +532,12 @@ void UseCounterCallback(v8::Isolate* isolate,
     case v8::Isolate::kWasmWideArithmetic:
       blink_feature = WebFeature::kV8WasmWideArithmetic;
       break;
+    case v8::Isolate::kIteratorConcat:
+      webdx_feature = WebDXFeature::kIteratorConcat;
+      break;
+    case v8::Isolate::kMathSumPrecise:
+      webdx_feature = WebDXFeature::kMathSumPrecise;
+      break;
     default:
       // This can happen if V8 has added counters that this version of Blink
       // does not know about. It's harmless.
