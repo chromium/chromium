@@ -1,3 +1,9 @@
+# Unless you want a specific reviewer's expertise, please send CLs to
+# chrome-payments-reviews@google.com rather than to specific individuals.
+# CLs are automatically reassigned to a reviewer within a few minutes, which
+# helps the team load-balance reviews. Googlers can read more about this at
+# go/gwsq-gerrit.
+
 smcgruer@chromium.org
 slobodan@chromium.org
 darwinyang@chromium.org
