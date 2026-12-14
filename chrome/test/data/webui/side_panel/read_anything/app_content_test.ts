@@ -10,6 +10,7 @@ import {microtasksFinished, whenCheck} from 'chrome-untrusted://webui-test/test_
 
 import {emitEvent, setContent, setupAppTestEnvironment, setupBasicSpeech} from './common.js';
 import type {TestContentBrowserProxy} from './test_content_browser_proxy.js';
+import type {TestMetricsBrowserProxy} from './test_metrics_browser_proxy.js';
 import type {TestReadAloudModel} from './test_read_aloud_model.js';
 import type {TestVisualBrowserProxy} from './test_visual_browser_proxy.js';
 
@@ -19,6 +20,7 @@ suite('AppContent', () => {
   let contentBrowserProxy: TestContentBrowserProxy;
   let contentController: ContentController;
   let lineFocusController: LineFocusController;
+  let metrics: TestMetricsBrowserProxy;
   let emptyState: SpEmptyStateElement;
   let speechController: SpeechController;
   let nodeStore: NodeStore;
@@ -32,6 +34,7 @@ suite('AppContent', () => {
     contentBrowserProxy = result.contentBrowserProxy;
     contentController = result.contentController;
     lineFocusController = result.lineFocusController;
+    metrics = result.metrics;
     speechController = result.speechController;
     nodeStore = result.nodeStore;
     readAloudModel = result.readAloudModel;
@@ -1142,5 +1145,34 @@ suite('AppContent', () => {
       assertTrue(!!scrollOptions);
       assertEquals('smooth', scrollOptions.behavior);
     });
+  });
+
+  suite('visibility and logging', () => {
+    test(
+        'setIsShown controls logger hidden state independently of webUiOwner',
+        () => {
+          metrics.reset();
+
+          // Changing webUiOwner to kController alone does not hide the logger.
+          visualBrowserProxy.onWebUiOwnerReceived.callListeners(
+              ReadAnythingWebUiOwner.kController);
+          contentBrowserProxy.textContentMap = {2: 'Hello world'};
+          app.updateContent();
+          assertGT(metrics.getCallCount('recordCount'), 0);
+
+          // Hiding Reading Mode defers page structure logging even while
+          // kSidePanel still owns the WebUI.
+          metrics.reset();
+          visualBrowserProxy.onWebUiOwnerReceived.callListeners(
+              ReadAnythingWebUiOwner.kSidePanel);
+          visualBrowserProxy.setIsShown.callListeners(false);
+          contentBrowserProxy.textContentMap = {2: 'Updated while hidden'};
+          app.updateContent();
+          assertEquals(0, metrics.getCallCount('recordCount'));
+
+          // Showing Reading Mode flushes the deferred page structure logging.
+          visualBrowserProxy.setIsShown.callListeners(true);
+          assertGT(metrics.getCallCount('recordCount'), 0);
+        });
   });
 });

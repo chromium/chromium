@@ -468,6 +468,9 @@ class ReadAnythingAppController
   void ApplyWebUiOwner(
       read_anything::mojom::ReadAnythingWebUiOwner web_ui_owner);
 
+  // Updates whether Reading Mode is shown and notifies the WebUI.
+  void SetAndSendIsShown(bool is_shown);
+
   // Applies what the entry point that opened Reading Mode asks for, both when
   // it's shown and when it moves to the other presentation.
   void ApplyOpenTrigger(

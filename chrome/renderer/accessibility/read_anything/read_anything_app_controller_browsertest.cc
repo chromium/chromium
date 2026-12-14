@@ -655,6 +655,72 @@ TEST_F(ReadAnythingAppControllerTest,
 }
 
 TEST_F(ReadAnythingAppControllerTest,
+       OnReadingModeShownAndHidden_NotifiesSetIsShown) {
+  ExecuteJavaScriptForTests(
+      "var isShownCalls = [];"
+      "chrome.readingMode.setIsShown = (shown) => { isShownCalls.push(shown); "
+      "};");
+
+  // Backgrounding a side-panel tab hides Reading Mode while keeping kSidePanel.
+  EXPECT_CALL(page_handler_, AckReadingModeHidden());
+  controller().OnReadingModeHidden(
+      /*tab_active=*/false,
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
+  controller().OnReadingModeShown(
+      read_anything::mojom::ReadAnythingOpenTrigger::kAppMenu,
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
+
+  int call_count = 0;
+  EXPECT_TRUE(
+      ExecuteJavaScriptAndReturnIntValue(u"isShownCalls.length", &call_count));
+  EXPECT_EQ(2, call_count);
+  int first_call = 1;
+  EXPECT_TRUE(ExecuteJavaScriptAndReturnIntValue(u"isShownCalls[0] ? 1 : 0",
+                                                 &first_call));
+  EXPECT_EQ(0, first_call);
+  int second_call = 0;
+  EXPECT_TRUE(ExecuteJavaScriptAndReturnIntValue(u"isShownCalls[1] ? 1 : 0",
+                                                 &second_call));
+  EXPECT_EQ(1, second_call);
+}
+
+TEST_F(ReadAnythingAppControllerTest, OnTabWillDetach_NotifiesSetIsShownFalse) {
+  ExecuteJavaScriptForTests(
+      "var isShownCalls = [];"
+      "chrome.readingMode.setIsShown = (shown) => { isShownCalls.push(shown); "
+      "};");
+
+  controller().OnTabWillDetach();
+
+  int call_count = 0;
+  EXPECT_TRUE(
+      ExecuteJavaScriptAndReturnIntValue(u"isShownCalls.length", &call_count));
+  EXPECT_EQ(1, call_count);
+  int first_call = 1;
+  EXPECT_TRUE(ExecuteJavaScriptAndReturnIntValue(u"isShownCalls[0] ? 1 : 0",
+                                                 &first_call));
+  EXPECT_EQ(0, first_call);
+}
+
+TEST_F(ReadAnythingAppControllerTest,
+       OnPresentationTransitioned_DoesNotNotifySetIsShown) {
+  ExecuteJavaScriptForTests(
+      "var isShownCalls = [];"
+      "chrome.readingMode.setIsShown = (shown) => { isShownCalls.push(shown); "
+      "};");
+
+  controller().OnPresentationTransitioned(
+      read_anything::mojom::ReadAnythingOpenTrigger::
+          kReadAnythingTogglePresentationButton,
+      read_anything::mojom::ReadAnythingWebUiOwner::kImmersiveOverlay);
+
+  int call_count = 0;
+  EXPECT_TRUE(
+      ExecuteJavaScriptAndReturnIntValue(u"isShownCalls.length", &call_count));
+  EXPECT_EQ(0, call_count);
+}
+
+TEST_F(ReadAnythingAppControllerTest,
        OnReadingModeShown_ListenTrigger_ExecutesSetPlayOnOpen) {
   ExecuteJavaScriptForTests(
       "var setPlayOnOpenCalledCount = 0;"

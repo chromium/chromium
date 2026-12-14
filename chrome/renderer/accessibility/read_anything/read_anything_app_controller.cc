@@ -1857,6 +1857,12 @@ void ReadAnythingAppController::ApplyWebUiOwner(
                     base::ToString(static_cast<int>(web_ui_owner)) + ");");
 }
 
+void ReadAnythingAppController::SetAndSendIsShown(bool is_shown) {
+  model_.set_is_shown(is_shown);
+  ExecuteJavaScript("chrome.readingMode.setIsShown?.(" +
+                    base::ToString(is_shown) + ");");
+}
+
 void ReadAnythingAppController::SendPinStateRequest() {
   page_handler_->SendPinStateRequest();
 }
@@ -2577,7 +2583,7 @@ void ReadAnythingAppController::OnReadingModeHidden(
   // ReadingModeWillClose() stops speech, so that the speech-stop callback
   // doesn't distill or process queued updates while Reading Mode closes.
   RecordSessionMetricsIfShown();
-  model_.set_is_shown(false);
+  SetAndSendIsShown(false);
 
   // If the tab is not active but RM is hidden, then the tab was switched and
   // speech was not stopped. If the tab is still active and RM is hidden, then
@@ -2603,7 +2609,7 @@ void ReadAnythingAppController::OnReadingModeShown(
     read_anything::mojom::ReadAnythingOpenTrigger open_trigger,
     read_anything::mojom::ReadAnythingWebUiOwner web_ui_owner) {
   ApplyWebUiOwner(web_ui_owner);
-  model_.set_is_shown(true);
+  SetAndSendIsShown(true);
 
   // Readability's content can be drawn while Reading Mode is hidden (see
   // UpdateContent()), so record its status now.
@@ -2711,7 +2717,7 @@ void ReadAnythingAppController::OnTabWillDetach() {
   // detaches, so this only records metrics for an immersive overlay that's
   // still shown (e.g. a tab dragged to a new window).
   RecordSessionMetricsIfShown();
-  model_.set_is_shown(false);
+  SetAndSendIsShown(false);
   if (read_aloud_model_.speech_playing()) {
     read_aloud_model_.LogSpeechStop(
         ReadAloudAppModel::ReadAloudStopSource::kCloseTabOrWindow);

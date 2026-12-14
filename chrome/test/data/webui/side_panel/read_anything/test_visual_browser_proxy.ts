@@ -11,6 +11,7 @@ export class TestVisualBrowserProxy extends TestBrowserProxy implements
     VisualBrowserProxy {
   onPinStateReceived = new FakeChromeEvent();
   onWebUiOwnerReceived = new FakeChromeEvent();
+  setIsShown = new FakeChromeEvent();
   restoreSettingsFromPrefs = new FakeChromeEvent();
 
   fontName: string = 'Poppins';

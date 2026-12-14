@@ -59,7 +59,13 @@ export class ReadAnythingLogger {
   private savedWordCountContainer_: Element|null = null;
   private keyPointsRegex_: RegExp|null = null;
 
-  setHidden(hidden: boolean) {
+  constructor() {
+    this.visualBrowserProxy_.setIsShown.addListener((isShown: boolean) => {
+      this.setHidden_(!isShown);
+    });
+  }
+
+  private setHidden_(hidden: boolean) {
     const wasHidden = this.isHidden_;
     this.isHidden_ = hidden;
 

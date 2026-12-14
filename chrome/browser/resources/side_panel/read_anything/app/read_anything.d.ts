@@ -410,6 +410,9 @@ declare namespace chrome {
     // Updates the WebUI with the current ReadAnythingWebUiOwner enum value.
     function onWebUiOwnerReceived(webUiOwner: number): void;
 
+    // Updates the WebUI on whether Reading Mode is currently shown.
+    function setIsShown(isShown: boolean): void;
+
     function onPinStateReceived(pinState: boolean): void;
 
     // Display the empty state page to tell the user we can't distill the page.

@@ -169,14 +169,14 @@ suite('Logger', () => {
   });
 
   test('when hidden does not log new page', () => {
-    logger.setHidden(true);
+    visualBrowserProxy.setIsShown.callListeners(false);
     logger.logNewPage(false);
     logger.logNewPage(true);
 
     assertEquals(0, metrics.getCallCount('recordNewPage'));
     assertEquals(0, metrics.getCallCount('recordNewPageWithSpeech'));
 
-    logger.setHidden(false);
+    visualBrowserProxy.setIsShown.callListeners(true);
     logger.logNewPage(false);
     logger.logNewPage(true);
 
@@ -185,12 +185,12 @@ suite('Logger', () => {
   });
 
   test('when hidden does not log empty state', () => {
-    logger.setHidden(true);
+    visualBrowserProxy.setIsShown.callListeners(false);
     logger.logEmptyState();
 
     assertEquals(0, metrics.getCallCount('recordEmptyState'));
 
-    logger.setHidden(false);
+    visualBrowserProxy.setIsShown.callListeners(true);
     logger.logEmptyState();
 
     assertEquals(1, metrics.getCallCount('recordEmptyState'));
@@ -414,7 +414,7 @@ suite('Logger', () => {
     });
 
     test('when hidden does not log', () => {
-      logger.setHidden(true);
+      visualBrowserProxy.setIsShown.callListeners(false);
       container.appendChild(document.createElement('h1'));
       container.appendChild(document.createElement('p'));
       logger.logDistilledPageStructure(container);

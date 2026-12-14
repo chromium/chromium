@@ -552,12 +552,7 @@ export class AppElement extends AppElementBase implements SpeechListener,
 
   private onWebUiOwnerReceived_(webUiOwner: ReadAnythingWebUiOwner) {
     this.webUiOwner_ = webUiOwner;
-    const isOwnedByController =
-        webUiOwner === ReadAnythingWebUiOwner.kController;
-    // TODO(crbug.com/594791556): Drive logger_.setHidden() from is_shown_
-    // instead of webUiOwner.
-    this.logger_.setHidden(isOwnedByController);
-    if (isOwnedByController) {
+    if (webUiOwner === ReadAnythingWebUiOwner.kController) {
       this.aiPlaybackController_.closeFeedbackDialog(
           /*isUserInitiated=*/ false);
     }
