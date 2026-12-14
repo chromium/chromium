@@ -455,6 +455,31 @@ TEST_P(WaylandClipboardTest, ReadFromClipboardUppercaseUtf8Charset) {
   EXPECT_EQ("utf8_text", text);
 }
 
+// Regression test for crbug.com/595851851. When a source offers the UTF-8
+// text type in both spellings, the canonical lower-case one is read, even if
+// it is offered last.
+TEST_P(WaylandClipboardTest, ReadFromClipboardPrefersExactUtf8Charset) {
+  PostToServerAndWait([buffer = WhichBufferToUse()](
+                          wl::TestWaylandServerThread* server) {
+    auto* data_offer = GetSelectionDevice(server, buffer)->OnDataOffer();
+    data_offer->OnOffer("text/plain;charset=UTF-8", ToClipboardData(""));
+    data_offer->OnOffer(kMimeTypeUtf8PlainText, ToClipboardData("utf8_text"));
+    GetSelectionDevice(server, buffer)->OnSelection(data_offer);
+  });
+
+  std::string text;
+  base::MockCallback<PlatformClipboard::RequestDataClosure> callback;
+  EXPECT_CALL(callback, Run(_)).WillOnce([&text](PlatformClipboard::Data data) {
+    ASSERT_TRUE(data);
+    text = std::string(base::as_string_view(*data));
+  });
+
+  clipboard_->RequestClipboardData(WhichBufferToUse(), kMimeTypePlainText,
+                                   callback.Get());
+  WaitForClipboardTasks();
+  EXPECT_EQ("utf8_text", text);
+}
+
 TEST_P(WaylandClipboardTest, ReadFromClipboardWithoutOffer) {
   // When no data offer is advertised and client requests clipboard data from
   // the server, the response callback should be gracefully called with null

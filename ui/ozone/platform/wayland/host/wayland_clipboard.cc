@@ -4,6 +4,7 @@
 
 #include "ui/ozone/platform/wayland/host/wayland_clipboard.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -208,11 +209,15 @@ class ClipboardImpl final : public Clipboard, public DataSource::Delegate {
     // order in which the source offered them. UTF-8 types come first, since
     // the legacy STRING (ISO-8859-1) and TEXT types may lose characters. MIME
     // type parameters are case-insensitive (RFC 2045), so e.g.
-    // "text/plain;charset=UTF-8" is matched too.
+    // "text/plain;charset=UTF-8" is matched too. An exact match still wins:
+    // some sources offer both spellings but only fill the lower-case one.
     const auto available_types = GetDevice()->GetAvailableMimeTypes();
     for (const char* preferred :
          {ui::kMimeTypeUtf8PlainText, ui::kMimeTypeLinuxUtf8String,
           ui::kMimeTypeLinuxText, ui::kMimeTypeLinuxString}) {
+      if (std::ranges::contains(available_types, preferred)) {
+        return preferred;
+      }
       for (const auto& t : available_types) {
         if (base::EqualsCaseInsensitiveASCII(t, preferred)) {
           return t;
