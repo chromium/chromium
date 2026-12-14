@@ -472,6 +472,47 @@ suite('<history-synced-device-manager>', function() {
     assertTrue(element.$.noSyncedTabs.hidden);
   });
 
+  test('card heading and buttons expose accessibility attributes', async () => {
+    setForeignSessions(
+        [createSession('Chromebook', [createWindow(['https://example.com'])])]);
+    await microtasksFinished();
+
+    const cards = getCards(element);
+    assertEquals(1, cards.length);
+    const card = cards[0]!;
+    assertTrue(card.opened);
+
+    // aria-expanded and aria-controls belong on the interactive collapse
+    // button, not on the generic card heading container.
+    assertFalse(card.$.cardHeading.hasAttribute('aria-expanded'));
+    assertFalse(card.$.cardHeading.hasAttribute('aria-controls'));
+
+    const deviceName = card.shadowRoot.querySelector('#device-name');
+    assertTrue(deviceName !== null);
+    assertEquals('heading', deviceName.getAttribute('role'));
+    assertEquals('2', deviceName.getAttribute('aria-level'));
+
+    assertEquals('menu', card.$.menuButton.getAttribute('aria-haspopup'));
+    assertEquals(
+        'device-name', card.$.menuButton.getAttribute('aria-describedby'));
+
+    assertEquals('true', card.$.collapseButton.getAttribute('aria-expanded'));
+    assertEquals('collapse', card.$.collapseButton.getAttribute('aria-controls'));
+    assertEquals(
+        'device-name', card.$.collapseButton.getAttribute('aria-describedby'));
+
+    // Collapsing and expanding updates aria-expanded on the collapse button.
+    card.$.collapseButton.click();
+    await microtasksFinished();
+    assertFalse(card.opened);
+    assertEquals('false', card.$.collapseButton.getAttribute('aria-expanded'));
+
+    card.$.collapseButton.click();
+    await microtasksFinished();
+    assertTrue(card.opened);
+    assertEquals('true', card.$.collapseButton.getAttribute('aria-expanded'));
+  });
+
   // <if expr="not is_chromeos">
   test('hide sign in promo in guest mode', async () => {
     testProxy.pageRemote.onIdentityStateChanged({

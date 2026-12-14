@@ -10,19 +10,20 @@ export function getHtml(this: HistorySyncedDeviceCardElement) {
   // clang-format off
   return html`<!--_html_template_start_-->
 <div id="history-item-container">
-  <div class="card-title" id="cardHeading" aria-expanded="${this.opened}"
-      aria-controls="collapse" @click="${this.onCardHeadingClick_}">
+  <div class="card-title" id="cardHeading" @click="${this.onCardHeadingClick_}">
     <div id="title-left-content">
-      <div id="device-name">${this.device}</div>
+      <div id="device-name" role="heading" aria-level="2">${this.device}</div>
       <span id="last-update-time">${this.lastUpdateTime}</span>
     </div>
     <div id="right-buttons">
       <cr-icon-button id="menuButton" iron-icon="cr:more-vert"
           @click="${this.onMenuButtonClick_}"
-          title="$i18n{actionMenuDescription}">
+          title="$i18n{actionMenuDescription}" aria-haspopup="menu"
+          aria-describedby="device-name">
       </cr-icon-button>
       <cr-icon-button id="collapseButton" iron-icon="${this.getCollapseIcon_()}"
-          title="${this.getCollapseTitle_()}">
+          title="${this.getCollapseTitle_()}" aria-expanded="${this.opened}"
+          aria-controls="collapse" aria-describedby="device-name">
       </cr-icon-button>
     </div>
   </div>
