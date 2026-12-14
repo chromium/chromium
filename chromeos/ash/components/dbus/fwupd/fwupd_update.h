@@ -6,6 +6,8 @@
 #define CHROMEOS_ASH_COMPONENTS_DBUS_FWUPD_FWUPD_UPDATE_H_
 
 #include <string>
+#include <string_view>
+#include <vector>
 
 #include "base/component_export.h"
 #include "base/files/file_path.h"
@@ -15,11 +17,11 @@ namespace ash {
 // Structure to hold update details received from fwupd.
 struct COMPONENT_EXPORT(ASH_DBUS_FWUPD) FwupdUpdate {
   FwupdUpdate();
-  FwupdUpdate(const std::string& version,
-              const std::string& description,
+  FwupdUpdate(std::string_view version,
+              std::string_view description,
               int priority,
-              const base::FilePath& filename,
-              const std::string& checksum);
+              const base::FilePath& filepath,
+              std::string_view checksum);
   FwupdUpdate(FwupdUpdate&& other);
   FwupdUpdate& operator=(FwupdUpdate&& other);
   ~FwupdUpdate();

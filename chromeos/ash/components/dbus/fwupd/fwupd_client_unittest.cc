@@ -93,7 +93,7 @@ class MockObserver : public ash::FwupdClient::Observer {
 
 struct RequestUpdatesResponse {
  public:
-  std::string checksum = kFakeSha256ForTesting;
+  std::optional<std::string> checksum = kFakeSha256ForTesting;
   std::optional<std::string> description = kFakeUpdateDescriptionForTesting;
   std::optional<uint32_t> priority = kFakeUpdatePriorityForTesting;
   bool trusted = true;
@@ -114,10 +114,12 @@ struct RequestUpdatesResponse {
     response_writer.OpenArray("a{sv}", &response_array_writer);
     response_array_writer.OpenArray("{sv}", &update_array_writer);
 
-    update_array_writer.OpenDictEntry(&dict_writer);
-    dict_writer.AppendString(kChecksumKey);
-    dict_writer.AppendVariantOfString(checksum);
-    update_array_writer.CloseContainer(&dict_writer);
+    if (checksum.has_value()) {
+      update_array_writer.OpenDictEntry(&dict_writer);
+      dict_writer.AppendString(kChecksumKey);
+      dict_writer.AppendVariantOfString(*checksum);
+      update_array_writer.CloseContainer(&dict_writer);
+    }
 
     if (description.has_value()) {
       update_array_writer.OpenDictEntry(&dict_writer);
@@ -731,6 +733,50 @@ TEST_F(FwupdClientTest, BadFormatChecksumOnlyComma) {
   run_loop_.Run();
 }
 
+TEST_F(FwupdClientTest, TwoNonSha256Checksums) {
+  MockObserver observer;
+  EXPECT_CALL(observer, OnUpdateListResponse(_, _))
+      .Times(1)
+      .WillRepeatedly(Invoke(this, &FwupdClientTest::CheckUpdates));
+  fwupd_client_->AddObserver(&observer);
+
+  EXPECT_CALL(*proxy_, CallMethodWithErrorResponse(_, _, _))
+      .WillRepeatedly(Invoke(this, &FwupdClientTest::OnMethodCalled));
+
+  RequestUpdatesResponse response;
+  response.checksum =
+      "badbbadbad1ef97238fb24c5e40a979bc544bb2b,"
+      "badbbadbad1ef97238fb24c5e40a979bc544bb2c";
+
+  AddDbusMethodCallResultSimulation(response.Create(), nullptr);
+  SetExpectNoUpdates(/*expect_no_updates=*/true);
+
+  fwupd_client_->RequestUpdates(kFakeDeviceIdForTesting);
+
+  run_loop_.Run();
+}
+
+TEST_F(FwupdClientTest, OmittedChecksum) {
+  MockObserver observer;
+  EXPECT_CALL(observer, OnUpdateListResponse(_, _))
+      .Times(1)
+      .WillRepeatedly(Invoke(this, &FwupdClientTest::CheckUpdates));
+  fwupd_client_->AddObserver(&observer);
+
+  EXPECT_CALL(*proxy_, CallMethodWithErrorResponse(_, _, _))
+      .WillRepeatedly(Invoke(this, &FwupdClientTest::OnMethodCalled));
+
+  RequestUpdatesResponse response;
+  response.checksum = std::nullopt;
+
+  AddDbusMethodCallResultSimulation(response.Create(), nullptr);
+  SetExpectNoUpdates(/*expect_no_updates=*/true);
+
+  fwupd_client_->RequestUpdates(kFakeDeviceIdForTesting);
+
+  run_loop_.Run();
+}
+
 // Test that updates lacking the trusted report flag are excluded.
 TEST_F(FwupdClientTest, NoTrustedReports) {
   // The observer will check that the update description is parsed and passed
@@ -1034,6 +1080,34 @@ TEST_P(FwupdClientTest_DeviceRequest, OnDeviceRequestReceived) {
   EmitSignal(kFwupdDeviceRequestReceivedSignalName, signal);
 
   run_loop_.Run();
+}
+
+TEST_F(FwupdClientTest, OnDeviceRequestReceivedUnknownId) {
+  dbus::Signal signal(kFwupdServiceName, kFwupdDeviceRequestReceivedSignalName);
+
+  dbus::MessageWriter writer(&signal);
+  dbus::MessageWriter sub_writer(nullptr);
+  writer.OpenArray("{sv}", &sub_writer);
+  dbus::MessageWriter entry_writer(nullptr);
+
+  sub_writer.OpenDictEntry(&entry_writer);
+  entry_writer.AppendString(kFwupdDeviceRequestKey_AppstreamId);
+  entry_writer.AppendVariantOfString("org.freedesktop.fwupd.request.unknown");
+  sub_writer.CloseContainer(&entry_writer);
+
+  sub_writer.OpenDictEntry(&entry_writer);
+  entry_writer.AppendString(kFwupdDeviceRequestKey_RequestKind);
+  entry_writer.AppendVariantOfUint32(2);
+  sub_writer.CloseContainer(&entry_writer);
+
+  writer.CloseContainer(&sub_writer);
+
+  MockObserver observer;
+  EXPECT_CALL(observer, OnDeviceRequestResponse(_)).Times(0);
+
+  fwupd_client_->AddObserver(&observer);
+
+  EmitSignal(kFwupdDeviceRequestReceivedSignalName, signal);
 }
 
 TEST_F(FwupdClientTest, UpdateMetadata) {

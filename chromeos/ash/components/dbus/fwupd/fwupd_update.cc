@@ -4,17 +4,19 @@
 
 #include "chromeos/ash/components/dbus/fwupd/fwupd_update.h"
 
+#include <string_view>
+
 #include "base/files/file_path.h"
 
 namespace ash {
 
 FwupdUpdate::FwupdUpdate() = default;
 
-FwupdUpdate::FwupdUpdate(const std::string& version,
-                         const std::string& description,
+FwupdUpdate::FwupdUpdate(std::string_view version,
+                         std::string_view description,
                          int priority,
                          const base::FilePath& filepath,
-                         const std::string& checksum)
+                         std::string_view checksum)
     : version(version),
       description(description),
       priority(priority),

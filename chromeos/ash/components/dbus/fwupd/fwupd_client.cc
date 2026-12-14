@@ -7,14 +7,16 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string_view>
 #include <utility>
 
 #include "ash/constants/ash_features.h"
 #include "ash/constants/ash_switches.h"
+#include "base/compiler_specific.h"
+#include "base/containers/fixed_flat_map.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
-#include "base/no_destructor.h"
 #include "base/values.h"
 #include "chromeos/ash/components/dbus/fwupd/dbus_constants.h"
 #include "chromeos/ash/components/dbus/fwupd/fake_fwupd_client.h"
@@ -63,98 +65,88 @@ const char kLVFSMirrorBaseURL[] =
 // String to FwupdDbusResult conversion
 // Consistent with
 // https://github.com/fwupd/fwupd/blob/988f27fd96c5334089ec5daf9c4b2a34f5c6943a/libfwupd/fwupd-error.c#L26
-FwupdDbusResult GetFwupdDbusResult(const std::string& error_name) {
-  if (error_name == std::string(kFwupdErrorName_Internal)) {
-    return FwupdDbusResult::kInternalError;
-  } else if (error_name == std::string(kFwupdErrorName_VersionNewer)) {
-    return FwupdDbusResult::kVersionNewerError;
-  } else if (error_name == std::string(kFwupdErrorName_VersionSame)) {
-    return FwupdDbusResult::kVersionSameError;
-  } else if (error_name == std::string(kFwupdErrorName_AlreadyPending)) {
-    return FwupdDbusResult::kAlreadyPendingError;
-  } else if (error_name == std::string(kFwupdErrorName_AuthFailed)) {
-    return FwupdDbusResult::kAuthFailedError;
-  } else if (error_name == std::string(kFwupdErrorName_Read)) {
-    return FwupdDbusResult::kReadError;
-  } else if (error_name == std::string(kFwupdErrorName_Write)) {
-    return FwupdDbusResult::kWriteError;
-  } else if (error_name == std::string(kFwupdErrorName_InvalidFile)) {
-    return FwupdDbusResult::kInvalidFileError;
-  } else if (error_name == std::string(kFwupdErrorName_NotFound)) {
-    return FwupdDbusResult::kNotFoundError;
-  } else if (error_name == std::string(kFwupdErrorName_NothingToDo)) {
-    return FwupdDbusResult::kNothingToDoError;
-  } else if (error_name == std::string(kFwupdErrorName_NotSupported)) {
-    return FwupdDbusResult::kNotSupportedError;
-  } else if (error_name == std::string(kFwupdErrorName_SignatureInvalid)) {
-    return FwupdDbusResult::kSignatureInvalidError;
-  } else if (error_name == std::string(kFwupdErrorName_AcPowerRequired)) {
-    return FwupdDbusResult::kAcPowerRequiredError;
-  } else if (error_name == std::string(kFwupdErrorName_PermissionDenied)) {
-    return FwupdDbusResult::kPermissionDeniedError;
-  } else if (error_name == std::string(kFwupdErrorName_BrokenSystem)) {
-    return FwupdDbusResult::kBrokenSystemError;
-  } else if (error_name == std::string(kFwupdErrorName_BatteryLevelTooLow)) {
-    return FwupdDbusResult::kBatteryLevelTooLowError;
-  } else if (error_name == std::string(kFwupdErrorName_NeedsUserAction)) {
-    return FwupdDbusResult::kNeedsUserActionError;
-  } else if (error_name == std::string(kFwupdErrorName_AuthExpired)) {
-    return FwupdDbusResult::kAuthExpiredError;
+FwupdDbusResult GetFwupdDbusResult(std::string_view error_name) {
+  static constexpr auto kFwupdErrorNameToResult =
+      base::MakeFixedFlatMap<std::string_view, FwupdDbusResult>(
+          {{kFwupdErrorName_Internal, FwupdDbusResult::kInternalError},
+           {kFwupdErrorName_VersionNewer, FwupdDbusResult::kVersionNewerError},
+           {kFwupdErrorName_VersionSame, FwupdDbusResult::kVersionSameError},
+           {kFwupdErrorName_AlreadyPending,
+            FwupdDbusResult::kAlreadyPendingError},
+           {kFwupdErrorName_AuthFailed, FwupdDbusResult::kAuthFailedError},
+           {kFwupdErrorName_Read, FwupdDbusResult::kReadError},
+           {kFwupdErrorName_Write, FwupdDbusResult::kWriteError},
+           {kFwupdErrorName_InvalidFile, FwupdDbusResult::kInvalidFileError},
+           {kFwupdErrorName_NotFound, FwupdDbusResult::kNotFoundError},
+           {kFwupdErrorName_NothingToDo, FwupdDbusResult::kNothingToDoError},
+           {kFwupdErrorName_NotSupported, FwupdDbusResult::kNotSupportedError},
+           {kFwupdErrorName_SignatureInvalid,
+            FwupdDbusResult::kSignatureInvalidError},
+           {kFwupdErrorName_AcPowerRequired,
+            FwupdDbusResult::kAcPowerRequiredError},
+           {kFwupdErrorName_PermissionDenied,
+            FwupdDbusResult::kPermissionDeniedError},
+           {kFwupdErrorName_BrokenSystem, FwupdDbusResult::kBrokenSystemError},
+           {kFwupdErrorName_BatteryLevelTooLow,
+            FwupdDbusResult::kBatteryLevelTooLowError},
+           {kFwupdErrorName_NeedsUserAction,
+            FwupdDbusResult::kNeedsUserActionError},
+           {kFwupdErrorName_AuthExpired, FwupdDbusResult::kAuthExpiredError}});
+
+  if (auto it = kFwupdErrorNameToResult.find(error_name);
+      it != kFwupdErrorNameToResult.end()) {
+    return it->second;
   }
   FIRMWARE_LOG(ERROR) << "No matching error found for: " << error_name;
   return FwupdDbusResult::kUnknownError;
 }
 
-std::string ParseCheckSum(const std::string& raw_sum) {
+std::string_view ParseCheckSum(std::string_view raw_sum LIFETIME_BOUND) {
   // The raw checksum string from fwupd can be formatted as:
   // "SHA{Option},SHA{Option}" or "SHA{Option}". Grab the SHA256 when possible.
-  const std::size_t delim_pos = raw_sum.find_first_of(",");
-  if (delim_pos != std::string::npos) {
+  const std::size_t delim_pos = raw_sum.find(',');
+  if (delim_pos != std::string_view::npos) {
     DCHECK(raw_sum.size() > 0);
     if (delim_pos >= raw_sum.size() - 1) {
-      return "";
+      return {};
     }
 
-    const std::string first = raw_sum.substr(0, delim_pos);
-    const std::string second = raw_sum.substr(delim_pos + 1);
+    std::string_view first = raw_sum.substr(0, delim_pos);
+    std::string_view second = raw_sum.substr(delim_pos + 1);
     if (first.length() == kSha256Length) {
       return first;
     }
     if (second.length() == kSha256Length) {
       return second;
     }
-    return "";
+    return {};
   }
 
   // Only one checksum available, use it if it's a sha256 checksum.
   if (raw_sum.length() != kSha256Length) {
-    return "";
+    return {};
   }
 
   return raw_sum;
 }
 
 std::optional<DeviceRequestId> GetDeviceRequestIdFromFwupdString(
-    std::string fwupd_device_id_string) {
-  static base::NoDestructor<FwupdStringToRequestIdMap>
-      fwupdStringToRequestIdMap(
-          {{kFwupdDeviceRequestId_DoNotPowerOff,
-            DeviceRequestId::kDoNotPowerOff},
-           {kFwupdDeviceRequestId_ReplugInstall,
-            DeviceRequestId::kReplugInstall},
-           {kFwupdDeviceRequestId_InsertUSBCable,
-            DeviceRequestId::kInsertUSBCable},
-           {kFwupdDeviceRequestId_RemoveUSBCable,
-            DeviceRequestId::kRemoveUSBCable},
-           {kFwupdDeviceRequestId_PressUnlock, DeviceRequestId::kPressUnlock},
-           {kFwupdDeviceRequestId_RemoveReplug, DeviceRequestId::kRemoveReplug},
-           {kFwupdDeviceRequestId_ReplugPower, DeviceRequestId::kReplugPower}});
+    std::string_view fwupd_device_id_string) {
+  static constexpr auto kFwupdStringToRequestIdMap = base::MakeFixedFlatMap<
+      std::string_view, DeviceRequestId>(
+      {{kFwupdDeviceRequestId_DoNotPowerOff, DeviceRequestId::kDoNotPowerOff},
+       {kFwupdDeviceRequestId_ReplugInstall, DeviceRequestId::kReplugInstall},
+       {kFwupdDeviceRequestId_InsertUSBCable, DeviceRequestId::kInsertUSBCable},
+       {kFwupdDeviceRequestId_RemoveUSBCable, DeviceRequestId::kRemoveUSBCable},
+       {kFwupdDeviceRequestId_PressUnlock, DeviceRequestId::kPressUnlock},
+       {kFwupdDeviceRequestId_RemoveReplug, DeviceRequestId::kRemoveReplug},
+       {kFwupdDeviceRequestId_ReplugPower, DeviceRequestId::kReplugPower}});
 
-  if (fwupdStringToRequestIdMap->contains(fwupd_device_id_string)) {
-    return fwupdStringToRequestIdMap->at(fwupd_device_id_string);
-  } else {
-    return std::nullopt;
+  if (auto it = kFwupdStringToRequestIdMap.find(fwupd_device_id_string);
+      it != kFwupdStringToRequestIdMap.end()) {
+    return it->second;
   }
+  return std::nullopt;
 }
 
 class FwupdClientImpl : public FwupdClient {
@@ -413,12 +405,12 @@ class FwupdClientImpl : public FwupdClient {
       const bool missing_trusted_report =
           needs_trusted_report && !has_trusted_report;
 
-      std::string sha_checksum;
+      std::string_view sha_checksum;
       if (checksum) {
         sha_checksum = ParseCheckSum(*checksum);
       }
 
-      std::string description_value = "";
+      std::string_view description_value;
 
       if (description) {
         description_value = *description;

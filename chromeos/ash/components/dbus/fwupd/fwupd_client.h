@@ -66,7 +66,6 @@ enum class FwupdDbusResult {
 };
 
 using FirmwareInstallOptions = std::map<std::string, bool>;
-using FwupdStringToRequestIdMap = std::map<std::string, DeviceRequestId>;
 
 // Gets an update path from an update response dict.
 //
