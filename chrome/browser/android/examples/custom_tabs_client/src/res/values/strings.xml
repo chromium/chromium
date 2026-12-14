@@ -22,6 +22,10 @@
     <string name="background_interact_text">Interact with Background App</string>
     <string name="bgalpha_defvalue">#80000000</string>
     <string name="bgalpha_label">Background Color</string>
+    <string name="bottom_toolbar_compact">Compact</string>
+    <string name="bottom_toolbar_items">Items</string>
+    <string name="bottom_toolbar_media">Media</string>
+    <string name="bottom_toolbar_none">None</string>
     <string name="bottom_toolbar_toggle">Bottom Toolbar (PCCT ignores)</string>
     <string name="cct_type">CCT Type:</string>
     <string name="close_button_X">X</string>
@@ -33,6 +37,7 @@
     <string name="close_button_start_text">Default/Start</string>
     <string name="color">Toolbar Color:</string>
     <string name="color_section_title">Color</string>
+    <string name="compact_bottom_bar_label">Compact Bottom Bar</string>
     <string name="connect_button_text">Connect to service</string>
     <string name="content_scroll_text">Content-scroll may resize Tab(BottomSheet)</string>
     <string name="custom_scheme">Custom scheme:</string>

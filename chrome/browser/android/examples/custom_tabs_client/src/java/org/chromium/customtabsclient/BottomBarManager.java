@@ -25,6 +25,11 @@ import java.lang.ref.WeakReference;
 /** A {@link BroadcastReceiver} that manages the interaction with the active Custom Tab. */
 @NullMarked
 public class BottomBarManager extends BroadcastReceiver {
+    public static final int BOTTOM_BAR_NONE = 0;
+    public static final int BOTTOM_BAR_MEDIA = 1;
+    public static final int BOTTOM_BAR_COMPACT = 2;
+    public static final int BOTTOM_BAR_ITEMS = 3;
+
     /**
      * A {@link BroadcastReceiver} that receives the swipe-up gesture on the Custom Tab bottom bar.
      */
@@ -70,7 +75,33 @@ public class BottomBarManager extends BroadcastReceiver {
     }
 
     /**
+     * Creates a RemoteViews for the requested bottom bar type.
+     *
+     * @param context The application context.
+     * @param bottomBarType One of {@link #BOTTOM_BAR_MEDIA} or {@link #BOTTOM_BAR_COMPACT}.
+     * @return The created RemoteViews instance.
+     */
+    public static RemoteViews createRemoteViewsForType(Context context, int bottomBarType) {
+        if (bottomBarType == BOTTOM_BAR_COMPACT) {
+            return new RemoteViews(context.getPackageName(), R.layout.remote_view_compact);
+        }
+        return createRemoteViews(context, true);
+    }
+
+    /**
+     * @param bottomBarType One of {@link #BOTTOM_BAR_MEDIA} or {@link #BOTTOM_BAR_COMPACT}.
+     * @return A list of View ids, the onClick event of which is handled by Custom Tab.
+     */
+    public static int[] getClickableIDsForType(int bottomBarType) {
+        if (bottomBarType == BOTTOM_BAR_COMPACT) {
+            return new int[] {R.id.compact_action};
+        }
+        return getClickableIDs();
+    }
+
+    /**
      * Creates a RemoteViews that will be shown as the bottom bar of the custom tab.
+     *
      * @param showPlayIcon If true, a play icon will be shown, otherwise show a pause icon.
      * @return The created RemoteViews instance.
      */

@@ -225,9 +225,9 @@ public class MainActivity extends AppCompatActivity
     private MaterialButtonToggleGroup mShareStateButton;
     private MaterialButtonToggleGroup mOpenInBrowserToggle;
 
+    private MaterialButtonToggleGroup mBottomToolbarToggle;
     private TextView mToolbarCornerRadiusLabel;
     private SeekBar mToolbarCornerRadiusSlider;
-    private CheckBox mBottomToolbarCheckbox;
     private CheckBox mPcctHeightResizableCheckbox;
     private CheckBox mShowTitleCheckbox;
     private CheckBox mUrlHidingCheckbox;
@@ -822,6 +822,8 @@ public class MainActivity extends AppCompatActivity
             mThemeButton.check(R.id.dark_button);
         }
 
+        initializeBottomToolbarToggle();
+
         mShareStateButton = findViewById(R.id.share_state_button);
         int desiredShareStateValue =
                 mSharedPref.getInt(SHARED_PREF_SHARE_STATE, SHARE_STATE_DEFAULT);
@@ -922,9 +924,6 @@ public class MainActivity extends AppCompatActivity
         mPcctHeightResizableCheckbox = findViewById(R.id.pcct_height_resizable_checkbox);
         mPcctHeightResizableCheckbox.setChecked(
                 mSharedPref.getInt(SHARED_PREF_HEIGHT_RESIZABLE, CHECKED) == CHECKED);
-        mBottomToolbarCheckbox = findViewById(R.id.bottom_toolbar_checkbox);
-        mBottomToolbarCheckbox.setChecked(
-                mSharedPref.getInt(SHARED_PREF_BOTTOM_TOOLBAR, UNCHECKED) == CHECKED);
         mShowTitleCheckbox = findViewById(R.id.show_title_checkbox);
         mShowTitleCheckbox.setChecked(
                 mSharedPref.getInt(SHARED_PREF_SHOW_TITLE, CHECKED) == CHECKED);
@@ -1399,8 +1398,11 @@ public class MainActivity extends AppCompatActivity
             customTabsIntent.intent.putExtra(
                     EXTRA_ACTIVITY_SIDE_SHEET_DECORATION_TYPE, decorationType);
         } else {
-            if (session != null && mBottomToolbarCheckbox.isChecked()) {
-                prepareBottombar(builder);
+            int bottomBarType = getBottomBarTypeFromToggle();
+            if (bottomBarType == BottomBarManager.BOTTOM_BAR_ITEMS) {
+                addBottomToolbarItems(builder);
+            } else if (bottomBarType != BottomBarManager.BOTTOM_BAR_NONE) {
+                prepareBottombar(builder, bottomBarType);
                 Intent broadcastIntent = new Intent(this, BottomBarManager.SwipeUpReceiver.class);
                 PendingIntent pi =
                         PendingIntent.getBroadcast(
@@ -1408,6 +1410,9 @@ public class MainActivity extends AppCompatActivity
                 builder.setSecondaryToolbarSwipeUpGesture(pi);
             }
             customTabsIntent = builder.build();
+            if (bottomBarType == BottomBarManager.BOTTOM_BAR_ITEMS) {
+                customTabsIntent.intent.putExtra(CustomTabsIntent.EXTRA_TINT_ACTION_BUTTON, true);
+            }
             if (!forceNewSession && mUseSeparateTaskCheckbox.isChecked()) {
                 customTabsIntent.intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             }
@@ -1445,9 +1450,7 @@ public class MainActivity extends AppCompatActivity
         editor.putInt(SHARED_PREF_WIDTH, mPcctInitialWidthSlider.getProgress());
         editor.putInt(SHARED_PREF_BREAKPOINT, mPcctBreakpointSlider.getProgress());
         editor.putInt(SHARED_PREF_PROGRESS, mToolbarCornerRadiusSlider.getProgress());
-        int toolbarCheck =
-                session != null && mBottomToolbarCheckbox.isChecked() ? CHECKED : UNCHECKED;
-        editor.putInt(SHARED_PREF_BOTTOM_TOOLBAR, toolbarCheck);
+        editor.putInt(SHARED_PREF_BOTTOM_TOOLBAR, getBottomBarTypeFromToggle());
         editor.putInt(SHARED_PREF_CLOSE_POSITION, closeButtonPosition);
         editor.putInt(SHARED_PREF_SIDE_SHEET_POSITION, sideSheetPosition);
         editor.putInt(
@@ -1751,14 +1754,58 @@ public class MainActivity extends AppCompatActivity
         builder.addToolbarItem(id, firstIcon, "View Item 1", pi);
     }
 
-    private void prepareBottombar(CustomTabsIntent.Builder builder) {
+    private void addBottomToolbarItems(CustomTabsIntent.Builder builder) {
+        int[] icons = {
+            R.drawable.baseline_check_white, R.drawable.ic_share, R.drawable.baseline_send_white,
+        };
+        String[] descriptions = {"Item 1", "Item 2", "Item 3"};
+        for (int i = 0; i < icons.length; i++) {
+            Intent intent =
+                    new Intent(
+                            Intent.ACTION_VIEW,
+                            Uri.parse("https://www.example.com/item" + (i + 1)));
+            PendingIntent pi =
+                    PendingIntent.getActivity(
+                            this, sNextRequestCode++, intent, PendingIntent.FLAG_IMMUTABLE);
+            Bitmap icon = BitmapFactory.decodeResource(getResources(), icons[i]);
+            builder.addToolbarItem(i + 1, icon, descriptions[i], pi);
+        }
+    }
+
+    private void initializeBottomToolbarToggle() {
+        mBottomToolbarToggle = findViewById(R.id.bottom_toolbar_toggle);
+        int bottomBarType =
+                mSharedPref.getInt(SHARED_PREF_BOTTOM_TOOLBAR, BottomBarManager.BOTTOM_BAR_NONE);
+        int buttonId =
+                switch (bottomBarType) {
+                    case BottomBarManager.BOTTOM_BAR_MEDIA -> R.id.bottom_toolbar_media_button;
+                    case BottomBarManager.BOTTOM_BAR_COMPACT -> R.id.bottom_toolbar_compact_button;
+                    case BottomBarManager.BOTTOM_BAR_ITEMS -> R.id.bottom_toolbar_items_button;
+                    default -> R.id.bottom_toolbar_none_button;
+                };
+        mBottomToolbarToggle.check(buttonId);
+    }
+
+    private int getBottomBarTypeFromToggle() {
+        int checkedId = mBottomToolbarToggle.getCheckedButtonId();
+        if (checkedId == R.id.bottom_toolbar_media_button) {
+            return BottomBarManager.BOTTOM_BAR_MEDIA;
+        } else if (checkedId == R.id.bottom_toolbar_compact_button) {
+            return BottomBarManager.BOTTOM_BAR_COMPACT;
+        } else if (checkedId == R.id.bottom_toolbar_items_button) {
+            return BottomBarManager.BOTTOM_BAR_ITEMS;
+        }
+        return BottomBarManager.BOTTOM_BAR_NONE;
+    }
+
+    private void prepareBottombar(CustomTabsIntent.Builder builder, int bottomBarType) {
         BottomBarManager.setMediaPlayer(mMediaPlayer);
         Intent broadcastIntent = new Intent(this, BottomBarManager.class);
         PendingIntent pi =
                 PendingIntent.getBroadcast(this, 0, broadcastIntent, PendingIntent.FLAG_MUTABLE);
         builder.setSecondaryToolbarViews(
-                BottomBarManager.createRemoteViews(this, true),
-                BottomBarManager.getClickableIDs(),
+                BottomBarManager.createRemoteViewsForType(this, bottomBarType),
+                BottomBarManager.getClickableIDsForType(bottomBarType),
                 pi);
     }
 
