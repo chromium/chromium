@@ -1,2 +1,5 @@
 # Activity result tracker
 per-file ActivityResultTrackerImplTest.java=myuu@google.com
+
+# Clipboard
+per-file Clipboard*.java=charlesyc@google.com
