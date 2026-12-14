@@ -2380,6 +2380,8 @@ void AddBrowserSyncPageStrings(content::WebUIDataSource* html_source) {
        IDS_SETTINGS_PERSONALIZE_GOOGLE_SERVICES_DESC_WITH_LINKED_SERVICES},
       {"personalizeGoogleServicesWaaTitle",
        IDS_SETTINGS_PERSONALIZE_GOOGLE_SERVICES_WAA_TITLE},
+      {"personalizeGoogleServicesWaaDesc",
+       IDS_SETTINGS_PERSONALIZE_GOOGLE_SERVICES_WAA_DESC},
       {"personalizeGoogleServicesLinkedServicesTitle",
        IDS_SETTINGS_PERSONALIZE_GOOGLE_SERVICES_LINKED_SERVICES_TITLE},
       {"personalizeGoogleServicesLinkedServicesDesc",
@@ -2501,8 +2503,11 @@ void AddPeopleStrings(content::WebUIDataSource* html_source, Profile* profile) {
       {"accountDataTypesHeading", IDS_SETTINGS_ACCOUNT_DATATYPES_HEADING},
 #if BUILDFLAG(IS_CHROMEOS)
       {"accountDataTypesBody", IDS_SETTINGS_ACCOUNT_BODY_CHROMEOS},
+      {"accountDataTypesBodyWithEmail",
+       IDS_SETTINGS_ACCOUNT_BODY_CHROMEOS_WITH_EMAIL},
 #else
       {"accountDataTypesBody", IDS_SETTINGS_ACCOUNT_BODY},
+      {"accountDataTypesBodyWithEmail", IDS_SETTINGS_ACCOUNT_BODY_WITH_EMAIL},
 #endif
       {"googleServicesPageTitle", IDS_SETTINGS_GOOGLE_SERVICES_PAGE_TITLE},
       {"syncDisabledUserInformation", IDS_SETTINGS_ACCOUNT_SYNC_DISABLED},

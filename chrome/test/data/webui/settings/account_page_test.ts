@@ -25,12 +25,14 @@ suite('AccountPage', function() {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
 
     loadTimeData.overrideValues({
+      enableDeviceTabVisibilitySettings: false,
       mayShowLinkedGoogleServicesSetting: false,
       settingsRefresh2026: '',
       // <if expr="is_chromeos">
       osSettingsAccountsPageUrl: 'chrome://os-settings/osPeople',
       // </if>
     });
+    document.documentElement.toggleAttribute('settings-refresh-2026', false);
     resetRouterForTesting();
 
     testSyncBrowserProxy = new TestSyncBrowserProxy();
@@ -56,6 +58,7 @@ suite('AccountPage', function() {
   teardown(function() {
     accountSettingsPage.remove();
     loadTimeData.overrideValues({settingsRefresh2026: ''});
+    document.documentElement.toggleAttribute('settings-refresh-2026', false);
     resetRouterForTesting();
   });
 
@@ -344,5 +347,107 @@ suite('AccountPage', function() {
       statusAction: StatusAction.NO_ACTION,
     });
     assertFalse(isChildVisible(accountSettingsPage, linkRowSelector));
+  });
+});
+
+suite('AccountPageSettingsRefresh2026', function() {
+  let accountSettingsPage: SettingsAccountPageElement;
+  let testSyncBrowserProxy: TestSyncBrowserProxy;
+
+  function createPage(): SettingsAccountPageElement {
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    const element = document.createElement('settings-account-page');
+    document.body.appendChild(element);
+    return element;
+  }
+
+  setup(async function() {
+    loadTimeData.overrideValues({
+      enableDeviceTabVisibilitySettings: false,
+      mayShowLinkedGoogleServicesSetting: false,
+      settingsRefresh2026: 'settings-refresh-2026',
+    });
+    document.documentElement.toggleAttribute('settings-refresh-2026', true);
+    resetRouterForTesting();
+
+    testSyncBrowserProxy = new TestSyncBrowserProxy();
+    testSyncBrowserProxy.testSyncStatus = {
+      signedInState: SignedInState.SIGNED_IN,
+      statusAction: StatusAction.NO_ACTION,
+    };
+    SyncBrowserProxyImpl.setInstance(testSyncBrowserProxy);
+
+    accountSettingsPage = createPage();
+    webUIListenerCallback('sync-prefs-changed', getSyncAllPrefs());
+    Router.getInstance().navigateTo(routes.ACCOUNT);
+    await microtasksFinished();
+  });
+
+  teardown(function() {
+    accountSettingsPage.remove();
+    loadTimeData.overrideValues({
+      settingsRefresh2026: '',
+    });
+    document.documentElement.toggleAttribute('settings-refresh-2026', false);
+    resetRouterForTesting();
+  });
+
+  test('ShowsAccountControlsWithoutAccountCard', function() {
+    assertFalse(!!accountSettingsPage.shadowRoot.querySelector(
+        'settings-sync-account-control'));
+    assertTrue(isChildVisible(accountSettingsPage, 'settings-sync-controls'));
+    assertTrue(isChildVisible(accountSettingsPage, '#syncDashboardLink'));
+    assertTrue(
+        isChildVisible(accountSettingsPage, '#activityControlsLinkRowV2'));
+    assertTrue(isChildVisible(accountSettingsPage, '#manage-google-account'));
+    assertTrue(isChildVisible(accountSettingsPage, '#encryptionDescription'));
+  });
+
+  // <if expr="not is_chromeos">
+  test('SignOutButton', async function() {
+    const signoutButton =
+        accountSettingsPage.shadowRoot.querySelector<HTMLElement>(
+            '#signout-button');
+    assertTrue(!!signoutButton);
+    assertTrue(isChildVisible(accountSettingsPage, '#signout-button'));
+
+    signoutButton.click();
+    const deleteProfile = await testSyncBrowserProxy.whenCalled('signOut');
+    assertFalse(deleteProfile);
+
+    await simulateSyncStatus({
+      domain: 'example.com',
+      signedInState: SignedInState.SIGNED_IN,
+      statusAction: StatusAction.NO_ACTION,
+    });
+    assertFalse(isChildVisible(accountSettingsPage, '#signout-button'));
+
+    await simulateSyncStatus({
+      signedInState: SignedInState.SIGNED_IN,
+      statusAction: StatusAction.UPGRADE_CLIENT,
+    });
+    assertTrue(isChildVisible(accountSettingsPage, '#signout-button'));
+
+    await simulateSyncStatus({
+      signedInState: SignedInState.SIGNED_IN,
+      statusAction: StatusAction.ENTER_PASSPHRASE,
+    });
+    assertTrue(isChildVisible(accountSettingsPage, '#signout-button'));
+  });
+  // </if>
+
+  test('PassphraseRequiredHidesAdvancedSection', async function() {
+    const syncSection =
+        accountSettingsPage.shadowRoot.querySelector<HTMLElement>(
+            '#sync-section')!;
+    assertFalse(syncSection.hidden);
+
+    const prefs = getSyncAllPrefs();
+    prefs.encryptAllData = true;
+    prefs.passphraseRequired = true;
+    webUIListenerCallback('sync-prefs-changed', prefs);
+    await microtasksFinished();
+
+    assertTrue(syncSection.hidden);
   });
 });

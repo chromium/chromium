@@ -9,8 +9,12 @@ import '//resources/cr_elements/cr_radio_group/cr_radio_group.js';
 import '//resources/cr_elements/cr_toggle/cr_toggle.js';
 import '//resources/cr_elements/policy/cr_policy_indicator.js';
 
+import {I18nMixinLit} from '//resources/cr_elements/i18n_mixin_lit.js';
 import {WebUiListenerMixinLit} from '//resources/cr_elements/web_ui_listener_mixin_lit.js';
 import {assert} from '//resources/js/assert.js';
+// <if expr="is_chromeos">
+import {htmlEscape} from '//resources/js/util.js';
+// </if>
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 import type {SyncBrowserProxy, SyncPrefs, SyncStatus} from '/shared/settings/people_page/sync_browser_proxy.js';
@@ -51,7 +55,7 @@ type SyncPrefsBooleanKey = keyof Omit<SyncPrefs, 'explicitPassphraseTime'>;
  */
 
 const SettingsSyncControlsElementBase =
-    RouteObserverMixinLit(WebUiListenerMixinLit(CrLitElement));
+    I18nMixinLit(RouteObserverMixinLit(WebUiListenerMixinLit(CrLitElement)));
 
 export class SettingsSyncControlsElement extends
     SettingsSyncControlsElementBase {
@@ -117,6 +121,8 @@ export class SettingsSyncControlsElement extends
   protected accessor isAccountSettingsPage_: boolean = false;
   private readonly showBatchUploadPromo_: boolean =
       loadTimeData.getBoolean('showBatchUploadPromo');
+  protected readonly settingsRefresh2026Enabled_: boolean =
+      loadTimeData.getString('settingsRefresh2026') !== '';
   private batchUploadPromoProxy_: BatchUploadPromoBrowserProxy|null = null;
   private batchUploadPromoListenerId_: number|null = null;
   protected accessor batchUploadPromoHTML_: TrustedHTML =
@@ -214,6 +220,19 @@ export class SettingsSyncControlsElement extends
         batchUploadPromoString.replace(
             '<a ', '<a aria-labelledby="batchUploadPromo" '),
         {tags: ['a'], attrs: ['id', 'aria-labelledby']});
+  }
+
+  protected getAccountDataTypesBody_(): string {
+    const username = this.syncStatus?.signedInUsername;
+    if (!this.settingsRefresh2026Enabled_ || !username) {
+      return this.i18n('accountDataTypesBody');
+    }
+    // <if expr="is_chromeos">
+    return this.i18n('accountDataTypesBodyWithEmail', htmlEscape(username));
+    // </if>
+    // <if expr="not is_chromeos">
+    return this.i18n('accountDataTypesBodyWithEmail', username);
+    // </if>
   }
 
   protected shouldShowBatchUploadPromo_(): boolean {

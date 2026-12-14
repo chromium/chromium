@@ -925,6 +925,68 @@ suite('SyncControlsAccountSettingsTest', function() {
             'getBatchUploadPromoLocalDataCount'));
     assertFalse(isChildVisible(syncControls, '#batchUploadPromo'));
   });
+
+  test('SubheaderIncludesEmailWhenSettingsRefresh2026Enabled', async () => {
+    function getSubheaderText(): string {
+      // <if expr="is_chromeos">
+      return syncControls.shadowRoot
+          .querySelector<HTMLElement&{localizedString: string}>(
+              '#toggles-subheader localized-link')!.localizedString;
+      // </if>
+      // <if expr="not is_chromeos">
+      return syncControls.shadowRoot.querySelector('#toggles-subheader')!
+          .textContent.trim();
+      // </if>
+    }
+
+    const initialRefresh = loadTimeData.getString('settingsRefresh2026');
+    try {
+      loadTimeData.overrideValues({settingsRefresh2026: ''});
+      document.body.innerHTML = window.trustedTypes!.emptyHTML;
+      syncControls = document.createElement('settings-sync-controls');
+      syncControls.syncStatus = {
+        disabled: false,
+        hasError: false,
+        signedInState: SignedInState.SIGNED_IN,
+        signedInUsername: 'elisa@gmail.com',
+        statusAction: StatusAction.NO_ACTION,
+      };
+      document.body.appendChild(syncControls);
+      await microtasksFinished();
+      assertEquals(
+          loadTimeData.getString('accountDataTypesBody'), getSubheaderText());
+
+      loadTimeData.overrideValues(
+          {settingsRefresh2026: 'settings-refresh-2026'});
+      document.body.innerHTML = window.trustedTypes!.emptyHTML;
+      syncControls = document.createElement('settings-sync-controls');
+      syncControls.syncStatus = {
+        disabled: false,
+        hasError: false,
+        signedInState: SignedInState.SIGNED_IN,
+        statusAction: StatusAction.NO_ACTION,
+      };
+      document.body.appendChild(syncControls);
+      await microtasksFinished();
+      assertEquals(
+          loadTimeData.getString('accountDataTypesBody'), getSubheaderText());
+
+      syncControls.syncStatus = {
+        disabled: false,
+        hasError: false,
+        signedInState: SignedInState.SIGNED_IN,
+        signedInUsername: 'elisa@gmail.com',
+        statusAction: StatusAction.NO_ACTION,
+      };
+      await microtasksFinished();
+      assertEquals(
+          loadTimeData.getStringF(
+              'accountDataTypesBodyWithEmail', 'elisa@gmail.com'),
+          getSubheaderText());
+    } finally {
+      loadTimeData.overrideValues({settingsRefresh2026: initialRefresh});
+    }
+  });
 });
 
 // Test to check that toggles are disabled when sync types are managed by

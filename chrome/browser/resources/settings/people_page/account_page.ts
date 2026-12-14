@@ -8,6 +8,10 @@
  * manage features related to the user's primary account, such as sync
  * controls and advanced sync settings.
  */
+// clang-format off
+// <if expr="not is_chromeos">
+import 'chrome://resources/cr_elements/cr_button/cr_button.js';
+// </if>
 import 'chrome://resources/cr_elements/cr_collapse/cr_collapse.js';
 import 'chrome://resources/cr_elements/cr_expand_button/cr_expand_button.js';
 import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
@@ -15,12 +19,16 @@ import 'chrome://resources/cr_elements/cr_link_row/cr_link_row.js';
 import './sync_account_control.js';
 import './sync_controls.js';
 import './sync_encryption_options.js';
+// <if expr="not is_chromeos">
+import '../icons.html.js';
+// </if>
 import '../settings_page/settings_subpage.js';
 
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 import type {SyncBrowserProxy, SyncPrefs, SyncStatus} from '/shared/settings/people_page/sync_browser_proxy.js';
 import {SignedInState, SyncBrowserProxyImpl} from '/shared/settings/people_page/sync_browser_proxy.js';
+// clang-format on
 import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
 import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
 import {assert} from 'chrome://resources/js/assert.js';
@@ -82,6 +90,8 @@ export class SettingsAccountPageElement extends SettingsAccountPageElementBase {
   protected accessor existingPassphraseLabel_: string = '';
   protected readonly enableDeviceTabVisibilitySettings_: boolean =
       loadTimeData.getBoolean('enableDeviceTabVisibilitySettings');
+  protected readonly settingsRefresh2026Enabled_: boolean =
+      loadTimeData.getString('settingsRefresh2026') !== '';
 
   override connectedCallback() {
     super.connectedCallback();
@@ -174,6 +184,20 @@ export class SettingsAccountPageElement extends SettingsAccountPageElementBase {
     assert(this.enableDeviceTabVisibilitySettings_);
     Router.getInstance().navigateTo(routes.DEVICE_TAB_VISIBILITY);
   }
+
+  // <if expr="not is_chromeos">
+  protected shouldHideSignoutButton_(): boolean {
+    if (!this.syncStatus_ || this.syncStatus_.domain) {
+      return true;
+    }
+
+    return this.syncStatus_.signedInState !== SignedInState.SIGNED_IN;
+  }
+
+  protected onSignoutClick_() {
+    this.syncBrowserProxy_.signOut(false /* deleteProfile */);
+  }
+  // </if>
 
   // <if expr="is_chromeos">
   protected onManageDeviceAccountsClick_() {

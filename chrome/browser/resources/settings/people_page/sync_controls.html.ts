@@ -34,7 +34,9 @@ ${!this.isAccountSettingsPage_ ? html`
   </div>
 ` : ''}
 
-<div ?hidden="${!this.showSyncDisabledInformation}">
+<div id="syncDisabledBanner"
+    class="${this.settingsRefresh2026Enabled_ ? 'card' : ''}"
+    ?hidden="${!this.showSyncDisabledInformation}">
   <div class="cr-row first">
     <cr-policy-indicator id="syncDisabledIndicator" indicator-type="userPolicy">
     </cr-policy-indicator>
@@ -48,21 +50,29 @@ ${!this.isAccountSettingsPage_ ? html`
   <h2 class="cr-title-text flex">$i18n{syncData}</h2>
 </div>
 <div id="toggles-header" ?hidden="${!this.isAccountSettingsPage_}">
-  <div class="cr-row first">
-    <h2 class="cr-title-text flex">$i18n{accountDataTypesHeading}</h2>
+  <div class="${this.settingsRefresh2026Enabled_ ? '' : 'cr-row first'}">
+    <h2
+        class="${this.settingsRefresh2026Enabled_ ? 'section-header' :
+                                                    'cr-title-text flex'}">
+      $i18n{accountDataTypesHeading}
+    </h2>
   </div>
-  <div class="cr-row continuation">
+  <div id="toggles-subheader"
+      class="${this.settingsRefresh2026Enabled_ ? 'cr-secondary-text' :
+                                                  'cr-row continuation'}">
 <if expr="is_chromeos">
-    <localized-link class="cr-secondary-text flex"
-        localized-string="$i18n{accountDataTypesBody}"
+    <localized-link
+        class="${this.settingsRefresh2026Enabled_ ? 'flex' :
+                                                    'cr-secondary-text flex'}"
+        .localizedString="${this.getAccountDataTypesBody_()}"
         link-url="$i18n{osSyncSettingsUrl}">
     </localized-link>
 </if>
 <if expr="not is_chromeos">
-    <div class="cr-secondary-text flex">$i18n{accountDataTypesBody}</div>
+    <div class="cr-secondary-text flex">${this.getAccountDataTypesBody_()}</div>
 </if>
   </div>
-  <div class="cr-row continuation"
+  <div class="${this.settingsRefresh2026Enabled_ ? '' : 'cr-row continuation'}"
       ?hidden="${!this.shouldShowBatchUploadPromo_()}">
     <div class="cr-secondary-text flex" id="batchUploadPromo"
         .innerHTML="${this.batchUploadPromoHTML_}"
@@ -71,7 +81,12 @@ ${!this.isAccountSettingsPage_ ? html`
   </div>
 </div>
 
-<div class="list-frame" id="sync-data-types">
+<div
+    class="${
+        this.settingsRefresh2026Enabled_ && this.isAccountSettingsPage_ ?
+        'card' :
+        'list-frame'}"
+    id="sync-data-types">
 
   ${this.isAccountSettingsPage_ ? html`
     <div class="list-item">
