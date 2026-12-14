@@ -40,6 +40,7 @@ constexpr char kBlockedByKey[] = "blocked_by";
 constexpr char kAvailabilityKey[] = "availability";
 constexpr char kTrackingOnlyKey[] = "tracking_only";
 constexpr char kGroupsKey[] = "groups";
+constexpr char kStorageTypeKey[] = "storage_type";
 constexpr char kIgnoredKeyPrefix[] = "x_";
 
 constexpr char kEventConfigDataNameKey[] = "name";
@@ -56,6 +57,9 @@ constexpr char kSnoozeParamsInterval[] = "snooze_interval";
 
 constexpr char kTrackingOnlyTrue[] = "true";
 constexpr char kTrackingOnlyFalse[] = "false";
+
+constexpr char kStorageTypeProfile[] = "profile";
+constexpr char kStorageTypeDevice[] = "device";
 
 bool ParseComparatorSubstring(std::string_view definition,
                               Comparator* comparator,
@@ -115,6 +119,23 @@ bool ParseComparator(std::string_view definition, Comparator* comparator) {
   return false;
 }
 
+bool ParseStorageType(std::string_view definition, StorageType* storage_type) {
+  std::string_view trimmed_def =
+      base::TrimWhitespaceASCII(definition, base::TRIM_ALL);
+
+  if (base::EqualsCaseInsensitiveASCII(trimmed_def, kStorageTypeProfile)) {
+    *storage_type = StorageType::PROFILE;
+    return true;
+  }
+
+  if (base::EqualsCaseInsensitiveASCII(trimmed_def, kStorageTypeDevice)) {
+    *storage_type = StorageType::DEVICE;
+    return true;
+  }
+
+  return false;
+}
+
 bool ParseEventConfig(std::string_view definition, EventConfig* event_config) {
   // Support definitions with at least 4 tokens.
   auto tokens = base::SplitStringPiece(definition, ";", base::TRIM_WHITESPACE,
@@ -129,6 +150,7 @@ bool ParseEventConfig(std::string_view definition, EventConfig* event_config) {
   bool has_comparator = false;
   bool has_window = false;
   bool has_storage = false;
+  bool has_storage_type = false;
   for (const auto& token : tokens) {
     auto pair = base::SplitStringPiece(token, ":", base::TRIM_WHITESPACE,
                                        base::SPLIT_WANT_ALL);
@@ -194,10 +216,29 @@ bool ParseEventConfig(std::string_view definition, EventConfig* event_config) {
       }
 
       event_config->storage = parsed_value;
+    } else if (base::EqualsCaseInsensitiveASCII(key, kStorageTypeKey)) {
+      if (has_storage_type) {
+        *event_config = EventConfig();
+        return false;
+      }
+      has_storage_type = true;
+
+      StorageType parsed_value;
+      if (!ParseStorageType(value, &parsed_value)) {
+        *event_config = EventConfig();
+        return false;
+      }
+
+      event_config->storage_type = parsed_value;
     }
   }
 
-  return has_name && has_comparator && has_window && has_storage;
+  if (!has_name || !has_comparator || !has_window || !has_storage) {
+    *event_config = EventConfig();
+    return false;
+  }
+
+  return true;
 }
 
 bool ParseSessionRateImpact(std::string_view definition,
@@ -561,6 +602,15 @@ void ParseConfigFields(const base::Feature* feature,
         continue;
       }
       *output.groups = groups;
+    } else if (key == kStorageTypeKey && output.storage_type) {
+      StorageType parsed_storage_type;
+      if (!ParseStorageType(param_value, &parsed_storage_type)) {
+        stats::RecordConfigParsingEvent(
+            stats::ConfigParsingEvent::FAILURE_STORAGE_TYPE_PARSE);
+        ++*output.parse_errors;
+        continue;
+      }
+      *output.storage_type = parsed_storage_type;
     } else if (base::StartsWith(key, kEventConfigKeyPrefix,
                                 base::CompareCase::INSENSITIVE_ASCII) &&
                output.event_configs) {

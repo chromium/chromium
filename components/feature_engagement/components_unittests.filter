@@ -10,6 +10,7 @@ FailingAvailabilityModelInitTrackerImplTest.*
 FailingStoreInitTrackerImplTest.*
 FeatureConfigConditionValidatorTest.*
 FeatureConfigEventStorageValidatorTest.*
+FeatureConfigTest.*
 FeatureConfigurationsTest.*
 FeatureListTest.*
 InitAwareEventModelTest.*

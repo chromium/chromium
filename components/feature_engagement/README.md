@@ -650,6 +650,7 @@ Preferred format:
   "IPH_GoatTeleportation_snooze_params": "{SnoozeParams}",
   "IPH_GoatTeleportation_tracking_only": "{Boolean}",
   "IPH_GoatTeleportation_groups": {GroupList},
+  "IPH_GoatTeleportation_storage_type": "{StorageType}",
   "IPH_GoatTeleportation_x_???": "..."
  }
 ```
@@ -672,6 +673,7 @@ Special-case format (use with caution, see below):
   "snooze_params": "{SnoozeParams}",
   "tracking_only": "{Boolean}",
   "groups": {GroupList},
+  "storage_type": "{StorageType}",
   "x_???": "..."
  }
 ```
@@ -765,6 +767,15 @@ similarly named parameters for each feature.
         non-tracking configuration.
     *   Defaults to `false`.
     *   See [Boolean](#Boolean) below for details.
+*   `storage_type`
+    *   Whether events for this feature are read from profile storage or
+        on-device storage.
+    *   Defaults to `profile`.
+    *   `device` storage only takes effect when on-device storage is enabled
+        (currently iOS-only); otherwise profile storage is used.
+    *   Can be overridden per event via `EventConfig`'s optional `storage_type`
+        field.
+    *   See [StorageType](#StorageType) below for details.
 *   `x_???`
     *   Any parameter starting with `x_` is ignored by the feature engagement
         tracker.
@@ -817,8 +828,13 @@ to trigger as long as no other IPH has been shown.
 Format:
 `name:{std::string};comparator:{COMPARATOR};window:{uint32_t};storage:{uint32_t}`
 
-The EventConfig is a semi-colon separate data structure with 4 key-value pairs,
-all described below:
+With optional `storage_type` override:
+`name:{std::string};comparator:{COMPARATOR};window:{uint32_t};storage:{uint32_t};storage_type:{StorageType}`
+
+The EventConfig is a semi-colon separated data structure with 4 required
+key-value pairs and 1 optional key-value pair, all described below:
+
+#### Required Fields
 
 *   `name`
     *   The name (unique identifier) of the event.
@@ -849,6 +865,17 @@ all described below:
     *   Whenever a particular event is used by multiple features, the maximum
         value of all `storage` is used as the storage window.
 
+#### Optional Fields
+
+*   `storage_type`
+    *   Overrides whether this event rule is read from profile storage or
+        on-device storage.
+    *   When omitted, falls back to the evaluating feature's
+        `FeatureConfig::storage_type` (including for `GroupConfig` event rules).
+    *   `device` storage only takes effect when on-device storage is enabled
+        (currently iOS-only); otherwise profile storage is used.
+    *   See [StorageType](#StorageType) below for details.
+
 **Examples**
 
 The user_opened_app_menu event hasn't triggered in the last two weeks. Keep
@@ -867,6 +894,13 @@ The user_has_seen_wifi event has occurred at least once in the last 30 days.
 Keep existing events for 6 months.
 ```
 name:user_has_seen_wifi;comparator:>=1;window:30;storage:180
+```
+
+The promo_shown event hasn't triggered in the last 30 days across all profiles
+on the device (on platforms with on-device storage enabled). Keep existing events
+for 90 days.
+```
+name:promo_shown;comparator:==0;window:30;storage:90;storage_type:device
 ```
 
 ### Comparator
@@ -922,6 +956,25 @@ TRUE
 FALSE
 True
 False
+```
+
+### StorageType
+
+Format: `[profile|device]`
+
+The following values are allowed (case-insensitive):
+
+*   `profile` reads events from per-profile storage. This is the default for
+    `FeatureConfig`.
+*   `device` reads events from on-device storage shared across profiles on the
+    same device. Only takes effect when on-device storage is enabled (currently
+    iOS-only); otherwise profile storage is used.
+
+**Examples**
+
+```
+profile
+device
 ```
 
 ### SessionRateImpact

@@ -278,4 +278,18 @@ TEST(EventConfigTest, StreamOperatorPrintsStorageType) {
             std::string::npos);
 }
 
+// Tests that `FeatureConfig` equality distinguishes `storage_type`.
+TEST(FeatureConfigTest, EqualityDistinguishesStorageType) {
+  FeatureConfig profile_config;
+  profile_config.storage_type = StorageType::PROFILE;
+
+  FeatureConfig device_config;
+  device_config.storage_type = StorageType::DEVICE;
+
+  EXPECT_NE(profile_config, device_config);
+
+  device_config.storage_type = StorageType::PROFILE;
+  EXPECT_EQ(profile_config, device_config);
+}
+
 }  // namespace feature_engagement

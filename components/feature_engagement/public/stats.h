@@ -78,8 +78,11 @@ enum class ConfigParsingEvent {
   // Fails to parse the groups parameter groups list.
   FAILURE_GROUPS_UNKNOWN_GROUP = 20,
 
+  // Fails to parse the `storage_type` parameter.
+  FAILURE_STORAGE_TYPE_PARSE = 21,
+
   // Last entry for the enum.
-  COUNT = 21,
+  COUNT = 22,
 };
 // LINT.ThenChange(//tools/metrics/histograms/enums.xml:ConfigParsingEvent)
 

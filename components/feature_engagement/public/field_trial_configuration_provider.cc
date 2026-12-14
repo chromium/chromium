@@ -46,6 +46,7 @@ bool FieldTrialConfigurationProvider::MaybeProvideFeatureConfiguration(
   output.availability = &config.availability;
   output.snooze_params = &config.snooze_params;
   output.groups = &config.groups;
+  output.storage_type = &config.storage_type;
 
   ParseConfigFields(&feature, params, output, known_features, known_groups);
 

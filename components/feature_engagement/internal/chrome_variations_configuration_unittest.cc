@@ -2240,6 +2240,217 @@ TEST_F(ChromeVariationsConfigurationTest,
       static_cast<int>(stats::ConfigParsingEvent::SUCCESS), 1);
 }
 
+// Tests that top-level `storage_type` defaults to `StorageType::PROFILE` and
+// parses `profile` and `device` values case-insensitively with whitespace and
+// optional feature-name prefixes.
+TEST_F(ChromeVariationsConfigurationTest, ParseFeatureStorageType) {
+  std::map<std::string, std::string> foo_params;
+  foo_params["event_used"] = "name:eu;comparator:any;window:0;storage:360";
+  foo_params["event_trigger"] = "name:et;comparator:any;window:0;storage:360";
+  foo_params["storage_type"] = "PROFILE";
+  SetFeatureParams(kChromeTestFeatureFoo, foo_params);
+
+  std::map<std::string, std::string> bar_params;
+  bar_params["test_bar_event_used"] =
+      "name:eu;comparator:any;window:0;storage:360";
+  bar_params["test_bar_event_trigger"] =
+      "name:et;comparator:any;window:0;storage:360";
+  bar_params["test_bar_storage_type"] = " DeViCe ";
+  SetFeatureParams(kChromeTestFeatureBar, bar_params);
+
+  std::map<std::string, std::string> qux_params;
+  qux_params["event_used"] = "name:eu;comparator:any;window:0;storage:360";
+  qux_params["event_trigger"] = "name:et;comparator:any;window:0;storage:360";
+  SetFeatureParams(kChromeTestFeatureQux, qux_params);
+
+  base::HistogramTester histogram_tester;
+  FeatureVector features = {&kChromeTestFeatureFoo, &kChromeTestFeatureBar,
+                            &kChromeTestFeatureQux};
+  LoadConfigs(features, {});
+
+  FeatureConfig expected_foo;
+  expected_foo.valid = true;
+  expected_foo.used =
+      EventConfig("eu", Comparator(ANY, 0), /*window=*/0, /*storage=*/360);
+  expected_foo.trigger =
+      EventConfig("et", Comparator(ANY, 0), /*window=*/0, /*storage=*/360);
+  expected_foo.storage_type = StorageType::PROFILE;
+
+  FeatureConfig foo = configuration_.GetFeatureConfig(kChromeTestFeatureFoo);
+  EXPECT_TRUE(foo.valid);
+  EXPECT_EQ(expected_foo, foo);
+
+  FeatureConfig expected_bar = expected_foo;
+  expected_bar.storage_type = StorageType::DEVICE;
+
+  FeatureConfig bar = configuration_.GetFeatureConfig(kChromeTestFeatureBar);
+  EXPECT_TRUE(bar.valid);
+  EXPECT_EQ(expected_bar, bar);
+
+  FeatureConfig qux = configuration_.GetFeatureConfig(kChromeTestFeatureQux);
+  EXPECT_TRUE(qux.valid);
+  EXPECT_EQ(StorageType::PROFILE, qux.storage_type);
+
+  histogram_tester.ExpectBucketCount(
+      kConfigParseEventName,
+      static_cast<int>(stats::ConfigParsingEvent::SUCCESS), 3);
+  histogram_tester.ExpectTotalCount(kConfigParseEventName, 3);
+}
+
+// Tests that an invalid top-level `storage_type` value marks the config invalid
+// and records `FAILURE_STORAGE_TYPE_PARSE`.
+TEST_F(ChromeVariationsConfigurationTest,
+       InvalidFeatureStorageTypeCausesInvalidConfig) {
+  std::map<std::string, std::string> foo_params;
+  foo_params["event_used"] = "name:eu;comparator:any;window:0;storage:360";
+  foo_params["event_trigger"] = "name:et;comparator:any;window:0;storage:360";
+  foo_params["storage_type"] = "bogus";
+  SetFeatureParams(kChromeTestFeatureFoo, foo_params);
+
+  std::map<std::string, std::string> bar_params;
+  bar_params["event_used"] = "name:eu;comparator:any;window:0;storage:360";
+  bar_params["event_trigger"] = "name:et;comparator:any;window:0;storage:360";
+  bar_params["storage_type"] = "   ";
+  SetFeatureParams(kChromeTestFeatureBar, bar_params);
+
+  base::HistogramTester histogram_tester;
+  LoadConfigs({&kChromeTestFeatureFoo, &kChromeTestFeatureBar}, {});
+
+  FeatureConfig foo = configuration_.GetFeatureConfig(kChromeTestFeatureFoo);
+  EXPECT_FALSE(foo.valid);
+  EXPECT_EQ(StorageType::PROFILE, foo.storage_type);
+
+  FeatureConfig bar = configuration_.GetFeatureConfig(kChromeTestFeatureBar);
+  EXPECT_FALSE(bar.valid);
+  EXPECT_EQ(StorageType::PROFILE, bar.storage_type);
+
+  histogram_tester.ExpectBucketCount(
+      kConfigParseEventName,
+      static_cast<int>(stats::ConfigParsingEvent::FAILURE_STORAGE_TYPE_PARSE),
+      2);
+  histogram_tester.ExpectBucketCount(
+      kConfigParseEventName,
+      static_cast<int>(stats::ConfigParsingEvent::FAILURE), 2);
+  histogram_tester.ExpectTotalCount(kConfigParseEventName, 4);
+}
+
+// Tests that optional per-`EventConfig` `storage_type` tokens parse on
+// `event_used`, `event_trigger`, and `event_*` rules in any token order, with
+// case-insensitive keys/values and whitespace, and combine with top-level
+// `FeatureConfig::storage_type`.
+TEST_F(ChromeVariationsConfigurationTest, ParseEventConfigStorageType) {
+  std::map<std::string, std::string> foo_params;
+  foo_params["storage_type"] = "device";
+  foo_params["event_used"] =
+      "name:eu;comparator:any;window:0;storage:360;storage_type:profile";
+  foo_params["event_trigger"] =
+      "STORAGE_TYPE : DEVICE ; name:et;comparator:==0;window:7;storage:30";
+  foo_params["event_0"] =
+      "name:e0;storage_type:DeViCe;comparator:>=1;window:10;storage:90";
+  // Same event parameters as `event_0` except for `storage_type`, verifying
+  // both rules survive `std::set<EventConfig>` insertion.
+  foo_params["event_1"] =
+      "name:e0;storage_type:profile;comparator:>=1;window:10;storage:90";
+  foo_params["event_2"] = "name:e1;comparator:<2;window:14;storage:60";
+  SetFeatureParams(kChromeTestFeatureFoo, foo_params);
+
+  base::HistogramTester histogram_tester;
+  LoadConfigs({&kChromeTestFeatureFoo}, {});
+
+  FeatureConfig foo = configuration_.GetFeatureConfig(kChromeTestFeatureFoo);
+  EXPECT_TRUE(foo.valid);
+
+  FeatureConfig expected_foo;
+  expected_foo.valid = true;
+  expected_foo.storage_type = StorageType::DEVICE;
+  expected_foo.used = EventConfig("eu", Comparator(ANY, 0), /*window=*/0,
+                                  /*storage=*/360, StorageType::PROFILE);
+  expected_foo.trigger = EventConfig("et", Comparator(EQUAL, 0), /*window=*/7,
+                                     /*storage=*/30, StorageType::DEVICE);
+  expected_foo.event_configs.insert(
+      EventConfig("e0", Comparator(GREATER_THAN_OR_EQUAL, 1), /*window=*/10,
+                  /*storage=*/90, StorageType::DEVICE));
+  expected_foo.event_configs.insert(
+      EventConfig("e0", Comparator(GREATER_THAN_OR_EQUAL, 1), /*window=*/10,
+                  /*storage=*/90, StorageType::PROFILE));
+  expected_foo.event_configs.insert(EventConfig("e1", Comparator(LESS_THAN, 2),
+                                                /*window=*/14,
+                                                /*storage=*/60));
+  EXPECT_EQ(expected_foo, foo);
+
+  histogram_tester.ExpectBucketCount(
+      kConfigParseEventName,
+      static_cast<int>(stats::ConfigParsingEvent::SUCCESS), 1);
+  histogram_tester.ExpectTotalCount(kConfigParseEventName, 1);
+}
+
+// Tests that an invalid `storage_type` value in an `EventConfig` marks the
+// config invalid.
+TEST_F(ChromeVariationsConfigurationTest,
+       InvalidEventConfigStorageTypeIsInvalid) {
+  VerifyInvalid(
+      "name:eu;comparator:any;window:1;storage:360;storage_type:bogus");
+}
+
+// Tests that specifying `storage_type` multiple times in an `EventConfig` marks
+// the config invalid.
+TEST_F(ChromeVariationsConfigurationTest,
+       StorageTypeSpecifiedMultipleTimesIsInvalid) {
+  VerifyInvalid(
+      "name:eu;comparator:any;window:1;storage:360;"
+      "storage_type:profile;storage_type:device");
+}
+
+// Tests that an `EventConfig` with 4 tokens where `storage_type` replaces a
+// required token (`storage`) marks the config invalid.
+TEST_F(ChromeVariationsConfigurationTest,
+       MissingStorageWithStorageTypeEventConfigIsInvalid) {
+  VerifyInvalid("name:eu;comparator:any;window:1;storage_type:device");
+}
+
+// Tests that `GroupConfig` parses per-event `storage_type` on trigger and
+// precondition events and treats top-level `storage_type` as an unknown key.
+TEST_F(ChromeVariationsConfigurationTest, GroupConfigEventStorageType) {
+  std::map<std::string, std::string> group_one_params;
+  group_one_params["event_trigger"] =
+      "name:g1_trigger;comparator:==0;window:7;storage:30;storage_type:device";
+  group_one_params["event_0"] =
+      "name:g1_event;comparator:<2;window:14;storage:60;storage_type:profile";
+  group_one_params["session_rate"] = "<1";
+  SetFeatureParams(kChromeTestGroupOne, group_one_params);
+
+  std::map<std::string, std::string> group_two_params;
+  group_two_params["event_trigger"] =
+      "name:g2_trigger;comparator:==0;window:7;storage:30";
+  group_two_params["storage_type"] = "device";
+  SetFeatureParams(kChromeTestGroupTwo, group_two_params);
+
+  base::HistogramTester histogram_tester;
+  LoadConfigs({}, {&kChromeTestGroupOne, &kChromeTestGroupTwo});
+
+  GroupConfig expected_group_one;
+  expected_group_one.valid = true;
+  expected_group_one.session_rate = Comparator(LESS_THAN, 1);
+  expected_group_one.trigger =
+      EventConfig("g1_trigger", Comparator(EQUAL, 0), /*window=*/7,
+                  /*storage=*/30, StorageType::DEVICE);
+  expected_group_one.event_configs.insert(
+      EventConfig("g1_event", Comparator(LESS_THAN, 2), /*window=*/14,
+                  /*storage=*/60, StorageType::PROFILE));
+  EXPECT_EQ(expected_group_one,
+            configuration_.GetGroupConfig(kChromeTestGroupOne));
+
+  EXPECT_TRUE(configuration_.GetGroupConfig(kChromeTestGroupTwo).valid);
+
+  histogram_tester.ExpectBucketCount(
+      kConfigParseEventName,
+      static_cast<int>(stats::ConfigParsingEvent::FAILURE_UNKNOWN_KEY), 1);
+  histogram_tester.ExpectBucketCount(
+      kConfigParseEventName,
+      static_cast<int>(stats::ConfigParsingEvent::SUCCESS), 2);
+  histogram_tester.ExpectTotalCount(kConfigParseEventName, 3);
+}
+
 #if BUILDFLAG(IS_CHROMEOS)
 TEST_F(ChromeVariationsConfigurationTest, UpdateConfigs) {
   FeatureConfig expected_foo;

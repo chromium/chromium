@@ -58,8 +58,10 @@ std::ostream& operator<<(std::ostream& os, StorageType storage_type) {
       return os << "PROFILE";
     case StorageType::DEVICE:
       return os << "DEVICE";
+    default:
+      // All cases should be covered.
+      NOTREACHED();
   }
-  NOTREACHED();
 }
 
 bool Comparator::MeetsCriteria(uint32_t v) const {
@@ -222,9 +224,9 @@ FeatureConfig::~FeatureConfig() = default;
 
 bool operator==(const FeatureConfig& lhs, const FeatureConfig& rhs) {
   return std::tie(lhs.valid, lhs.used, lhs.trigger, lhs.event_configs,
-                  lhs.session_rate, lhs.availability) ==
+                  lhs.session_rate, lhs.availability, lhs.storage_type) ==
          std::tie(rhs.valid, rhs.used, rhs.trigger, rhs.event_configs,
-                  rhs.session_rate, rhs.availability);
+                  rhs.session_rate, rhs.availability, rhs.storage_type);
 }
 
 std::ostream& operator<<(std::ostream& os,

@@ -2193,6 +2193,7 @@ Called by update_net_error_codes.py.-->
   <int value="18" label="FAILURE_BLOCKING_PARSE"/>
   <int value="19" label="FAILURE_GROUPS_PARSE"/>
   <int value="20" label="FAILURE_GROUPS_UNKNOWN_GROUP"/>
+  <int value="21" label="FAILURE_STORAGE_TYPE_PARSE"/>
 </enum>
 
 <!-- LINT.ThenChange(//components/feature_engagement/public/stats.h:ConfigParsingEvent) -->
