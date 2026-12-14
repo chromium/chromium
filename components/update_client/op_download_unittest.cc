@@ -220,6 +220,8 @@ TEST_F(OpDownloadTest, DownloadSuccess) {
   histograms.ExpectUniqueTimeSample(
       "UpdateClient.CrxDownloader.UrlFetcher.DownloadTime",
       base::Milliseconds(90), 1);
+  histograms.ExpectTotalCount(
+      "UpdateClient.CrxDownloader.UrlFetcher.FailureTime", 0);
   histograms.ExpectUniqueSample(
       "UpdateClient.CrxDownloader.FinalDownloader",
       CrxDownloader::DownloadMetrics::Downloader::kUrlFetcher, 1);
@@ -256,6 +258,9 @@ TEST_F(OpDownloadTest, DownloadFailure) {
                                 false, 1);
   histograms.ExpectTotalCount(
       "UpdateClient.CrxDownloader.UrlFetcher.DownloadTime", 0);
+  histograms.ExpectUniqueTimeSample(
+      "UpdateClient.CrxDownloader.UrlFetcher.FailureTime",
+      base::Milliseconds(90), 1);
   histograms.ExpectUniqueSample(
       "UpdateClient.CrxDownloader.FinalDownloader",
       CrxDownloader::DownloadMetrics::Downloader::kNone, 1);
@@ -302,12 +307,16 @@ TEST_F(OpDownloadTest, DownloadFallsThroughChain) {
       kClassNotRegistered, 1);
   histograms.ExpectTotalCount(
       "UpdateClient.CrxDownloader.DeliveryOptimization.DownloadTime", 0);
+  histograms.ExpectUniqueTimeSample(
+      "UpdateClient.CrxDownloader.DeliveryOptimization.FailureTime",
+      base::Milliseconds(10), 1);
   histograms.ExpectUniqueSample("UpdateClient.CrxDownloader.Bits.Result", true,
                                 1);
   histograms.ExpectTotalCount("UpdateClient.CrxDownloader.Bits.Error", 0);
   histograms.ExpectUniqueTimeSample(
       "UpdateClient.CrxDownloader.Bits.DownloadTime", base::Milliseconds(20),
       1);
+  histograms.ExpectTotalCount("UpdateClient.CrxDownloader.Bits.FailureTime", 0);
   histograms.ExpectUniqueSample(
       "UpdateClient.CrxDownloader.FinalDownloader",
       CrxDownloader::DownloadMetrics::Downloader::kBits, 1);
@@ -346,6 +355,8 @@ TEST_F(OpDownloadTest, DownloadCancelled) {
 
   histograms.ExpectTotalCount("UpdateClient.CrxDownloader.UrlFetcher.Result",
                               0);
+  histograms.ExpectTotalCount(
+      "UpdateClient.CrxDownloader.UrlFetcher.FailureTime", 0);
   histograms.ExpectTotalCount("UpdateClient.CrxDownloader.FinalDownloader", 0);
   histograms.ExpectTotalCount("UpdateClient.DownloadTime2", 0);
 }
