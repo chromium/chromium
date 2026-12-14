@@ -11,7 +11,8 @@ export function getHtml(this: ContextualActionMenuElement) {
   return html`<!--_html_template_start_-->
 <cr-action-menu id="menu" role-description="${this.i18n('menu')}"
     @close="${this.onMenuClose_}"
-    ?auto-reposition="${!this.disableAutoReposition}">
+    ?auto-reposition="${!this.disableAutoReposition}"
+    .keepOpenOnResize="${this.keepOpenOnResize}">
   <div class="menu-outer-wrapper" role="presentation">
     <div class="main-menu-card" role="presentation">
       ${(this.tabSuggestions?.length > 0 || this.smartTabSharingActive) &&

@@ -83,6 +83,9 @@ export class ContextualEntrypointAndMenuElement extends
       // this element the same way they style a bare entrypoint button.
       applyContextButtonBackground: {type: Boolean, reflect: true},
       isOblongShape: {type: Boolean, reflect: true},
+      // Keeps the menu open when the window resizes, for hosts that resize
+      // their window to make room for the menu.
+      keepOpenOnResize: {type: Boolean},
       sharedTabs: {type: Array},
       // Forwarded to the entrypoint button, for hosts that move focus
       // virtually, e.g. with the arrow keys in the omnibox popup. Reflected so
@@ -118,6 +121,7 @@ export class ContextualEntrypointAndMenuElement extends
   accessor applyContextButtonBackground: boolean = false;
   accessor isOblongShape: boolean = false;
   accessor hasVirtualFocus: boolean = false;
+  accessor keepOpenOnResize: boolean = false;
   protected accessor menuOpen_: boolean = false;
   accessor tabSuggestionsState: TabSuggestionsState =
       TabSuggestionsState.NOT_STARTED;

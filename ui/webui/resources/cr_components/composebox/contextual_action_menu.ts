@@ -119,6 +119,7 @@ export class ContextualActionMenuElement extends
       smartTabSharingVisible: {type: Boolean},
       tabPreviewUrl_: {type: String},
       disableAutoReposition: {type: Boolean},
+      keepOpenOnResize: {type: Boolean},
       contextManagementInComposeboxEnabled: {
         reflect: true,
         type: Boolean,
@@ -158,6 +159,9 @@ export class ContextualActionMenuElement extends
   accessor contextMenuTooltipsEnabled: boolean =
       getLoadTimeBoolean('composeboxContextMenuTooltipsEnabled', false);
   accessor disableAutoReposition: boolean = false;
+  // Keeps the menu open when the window resizes. See
+  // `CrActionMenuElement.keepOpenOnResize`.
+  accessor keepOpenOnResize: boolean = false;
   accessor isSidePanel: boolean = false;
   accessor shareTabsFlyoutOpen: boolean = false;
   accessor unboundedMenuEnabled: boolean = false;

@@ -40,7 +40,7 @@ ${hasAllowedInputs(this.inputState) ? html`
     .disableAutoReposition="${this.disableAutoReposition}"
     .shareTabsFlyoutOpen="${this.shareTabsFlyoutOpen}"
     .unboundedMenuEnabled="${this.unboundedMenuEnabled}"
-    @close="${this.onMenuClose_}">
+    .keepOpenOnResize="${this.keepOpenOnResize}" @close="${this.onMenuClose_}">
 </cr-composebox-contextual-action-menu>
 <!--_html_template_end_-->`;
 }

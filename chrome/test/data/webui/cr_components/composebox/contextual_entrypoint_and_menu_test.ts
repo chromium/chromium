@@ -599,6 +599,22 @@ suite('ContextualEntrypointAndMenuHostApi', () => {
     await microtasksFinished();
     assertForwarded(false);
   });
+
+  test('KeepOpenOnResizeKeepsMenuOpen', async () => {
+    entrypointAndMenu.keepOpenOnResize = true;
+    await microtasksFinished();
+    const opened = eventToPromise('context-menu-opened', entrypointAndMenu);
+    entrypointAndMenu.openMenu();
+    await opened;
+
+    window.dispatchEvent(new Event('resize'));
+    assertTrue(entrypointAndMenu.$.menu.open);
+
+    entrypointAndMenu.keepOpenOnResize = false;
+    await microtasksFinished();
+    window.dispatchEvent(new Event('resize'));
+    assertFalse(entrypointAndMenu.$.menu.open);
+  });
 });
 
 suite('ContextualEntrypointAndMenuFocusTest', () => {
