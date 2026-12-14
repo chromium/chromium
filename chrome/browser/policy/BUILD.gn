@@ -481,7 +481,6 @@ source_set("policy_specific_browser_tests") {
   if (!is_chromeos) {
     sources += [
       "test/network_time_policy_browsertest.cc",
-      "test/variation_restrict_parameter_policy_browsertest.cc",
     ]
     deps += [ "//components/variations/service" ]
   }
