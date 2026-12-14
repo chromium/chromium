@@ -3167,13 +3167,6 @@
       name: "EventPseudoTargetViewTransitionName",
       status: "stable",
     },
-    {
-
-      // Kill-switch for https://chromestatus.com/feature/5153386492198912
-      // Added in M144, can be removed in M146.
-      name: "EventTimingInteractionCount",
-      status: "stable",
-    },
     // Interoperable dispatch timing for transitionrun and media query events.
     // https://chromestatus.com/feature/6312504658624512
     {

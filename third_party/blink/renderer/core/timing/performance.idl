@@ -75,7 +75,7 @@ interface Performance : EventTarget {
 
     // Event Timing
     [Exposed=Window, SameObject, SaveSameObject] readonly attribute EventCounts eventCounts;
-    [Exposed=Window, RuntimeEnabled=EventTimingInteractionCount] readonly attribute unsigned long long interactionCount;
+    [Exposed=Window] readonly attribute unsigned long long interactionCount;
 
     [Exposed=Window, RuntimeEnabled=UserDefinedEntryPointTiming] Function bind(Function innerFunction, optional any thisArg, any... args);
 
