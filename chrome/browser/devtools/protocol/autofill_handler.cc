@@ -34,6 +34,7 @@
 #include "components/autofill/core/common/unique_ids.h"
 #include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/web_contents.h"
 #include "third_party/blink/public/common/features.h"
 
 namespace {
@@ -71,14 +72,10 @@ std::optional<autofill::FormGlobalId> FindFormIdForField(
   return form_structure->global_id();
 }
 
-std::optional<std::string> GetRenderFrameDevtoolsToken(
-    const std::string& target_id,
-    const std::string& frame_token) {
-  auto host = content::DevToolsAgentHost::GetForId(target_id);
-  CHECK(host);
-
+std::string GetRenderFrameDevtoolsToken(content::WebContents& web_contents,
+                                        const std::string& frame_token) {
   std::string result;
-  host->GetWebContents()->GetOutermostWebContents()->ForEachRenderFrameHost(
+  web_contents.GetOutermostWebContents()->ForEachRenderFrameHost(
       [&result, &frame_token](content::RenderFrameHost* rfh) {
         if (rfh->GetFrameToken().ToString() == frame_token) {
           result = rfh->GetDevToolsFrameToken().ToString();
@@ -113,8 +110,15 @@ void AutofillHandler::Trigger(
     return;
   }
 
+  content::WebContents* web_contents = host->GetWebContents();
+  if (!web_contents) {
+    callback->sendFailure(
+        Response::ServerError("No web contents in the target"));
+    return;
+  }
+
   content::RenderFrameHost* outermost_primary_rfh =
-      host->GetWebContents()->GetOutermostWebContents()->GetPrimaryMainFrame();
+      web_contents->GetOutermostWebContents()->GetPrimaryMainFrame();
   content::RenderFrameHost* frame_rfh = nullptr;
 
   if (frame_id.has_value()) {
@@ -349,6 +353,15 @@ void AutofillHandler::OnFillOrPreviewForm(
     return;
   }
 
+  // `WebContents` can be null if prerender activation disconnected this target
+  // from its page while the session remained attached.
+  scoped_refptr<content::DevToolsAgentHost> host =
+      content::DevToolsAgentHost::GetForId(target_id_);
+  content::WebContents* web_contents = host ? host->GetWebContents() : nullptr;
+  if (!web_contents) {
+    return;
+  }
+
   const autofill::FormStructure& form =
       CHECK_DEREF(manager.FindCachedFormById(form_id));
   const autofill::AutofillProfile* profile_used_to_fill_form =
@@ -419,10 +432,8 @@ void AutofillHandler::OnFillOrPreviewForm(
                     ? protocol::Autofill::FillingStrategyEnum::AutofillInferred
                     : protocol::Autofill::FillingStrategyEnum::
                           AutocompleteAttribute)
-            .SetFrameId(
-                GetRenderFrameDevtoolsToken(
-                    target_id_, field->global_id().frame_token->ToString())
-                    .value_or(""))
+            .SetFrameId(GetRenderFrameDevtoolsToken(
+                *web_contents, field->global_id().frame_token->ToString()))
             .SetFieldId(field->renderer_id().value())
             .Build());
   }

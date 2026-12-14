@@ -448,6 +448,10 @@ HEADLESS_MODE_PROTOCOL_TEST(WindowScreenSizeOrientation,
 HEADLESS_MODE_PROTOCOL_TEST(AutofillTriggerCreditCard,
                             "autofill/autofill-trigger-credit-card.js")
 
+HEADLESS_MODE_PROTOCOL_TEST(
+    AutofillTriggerAfterPrerenderActivation,
+    "autofill/autofill-trigger-after-prerender-activation.js")
+
 HEADLESS_MODE_PROTOCOL_TEST(DispatchMouseEventScreenCoordinates,
                             "shared/dispatch-mouse-event-screen-coordinates.js")
 

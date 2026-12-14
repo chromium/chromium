@@ -1,0 +1,9 @@
+Tests that Autofill.trigger fails cleanly on an orphaned page session after prerender activation.
+Autofill.trigger result: {
+    error : {
+        code : -32000
+        message : No web contents in the target
+    }
+    id : <number>
+    sessionId : <string>
+}
