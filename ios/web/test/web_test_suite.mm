@@ -52,9 +52,4 @@ void WebTestSuite::Initialize() {
   }
 }
 
-void WebTestSuite::Shutdown() {
-  ui::ResourceBundle::CleanupSharedInstance();
-  base::TestSuite::Shutdown();
-}
-
 }  // namespace web
