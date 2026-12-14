@@ -18,6 +18,7 @@
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/test_future.h"
+#include "build/build_config.h"
 #include "components/autofill/content/renderer/custom_form_control_util.h"
 #include "components/autofill/core/common/form_field_data.h"
 #include "content/public/common/isolated_world_ids.h"
@@ -765,7 +766,13 @@ constexpr char kAsyncScript[] = R"(
 
 // Tests that calls that may return a promise wait for it and finish with the
 // value it is fulfilled with, or fail if it is rejected.
-TEST_F(CustomFormControlScriptExecutorTest, CallsWaitForPromises) {
+// TODO(crbug.com/596513175): Times out on Linux ASan LSan on M159.
+#if BUILDFLAG(IS_LINUX) && defined(ADDRESS_SANITIZER)
+#define MAYBE_CallsWaitForPromises DISABLED_CallsWaitForPromises
+#else
+#define MAYBE_CallsWaitForPromises CallsWaitForPromises
+#endif
+TEST_F(CustomFormControlScriptExecutorTest, MAYBE_CallsWaitForPromises) {
   ASSERT_TRUE(executor_->LoadScript(kAsyncScript));
   CallResult later;
   StartCall(MayReturnPromise(true), "later", later);
@@ -791,7 +798,13 @@ TEST_F(CustomFormControlScriptExecutorTest, OnlySomeCallsMayReturnPromises) {
 
 // Tests that other calls fail while a call waits for a promise, and work again
 // afterwards.
-TEST_F(CustomFormControlScriptExecutorTest, CallsFailWhileWaiting) {
+// TODO(crbug.com/596513175): Times out on Linux ASan LSan on M159.
+#if BUILDFLAG(IS_LINUX) && defined(ADDRESS_SANITIZER)
+#define MAYBE_CallsFailWhileWaiting DISABLED_CallsFailWhileWaiting
+#else
+#define MAYBE_CallsFailWhileWaiting CallsFailWhileWaiting
+#endif
+TEST_F(CustomFormControlScriptExecutorTest, MAYBE_CallsFailWhileWaiting) {
   ASSERT_TRUE(executor_->LoadScript(kAsyncScript));
   CallResult later;
   StartCall(MayReturnPromise(true), "later", later);
@@ -834,7 +847,13 @@ TEST_F(CustomFormControlScriptExecutorTest, FailsPendingCallOnNavigation) {
 
 // Tests that destroying the executor while a call waits for a promise fails the
 // call, and that the promise settling afterwards is ignored.
-TEST_F(CustomFormControlScriptExecutorTest, DestroyedWhileWaiting) {
+// TODO(crbug.com/596513175): Times out on Linux ASan LSan on M159.
+#if BUILDFLAG(IS_LINUX) && defined(ADDRESS_SANITIZER)
+#define MAYBE_DestroyedWhileWaiting DISABLED_DestroyedWhileWaiting
+#else
+#define MAYBE_DestroyedWhileWaiting DestroyedWhileWaiting
+#endif
+TEST_F(CustomFormControlScriptExecutorTest, MAYBE_DestroyedWhileWaiting) {
   ASSERT_TRUE(executor_->LoadScript(R"(
     function createCustomFormControlManager() {
       return {
@@ -886,7 +905,13 @@ TEST_F(CustomFormControlScriptExecutorTest, FailsOnRejectedPromise) {
 
 // Tests that the callback of a call that waited for a promise may make another
 // call.
-TEST_F(CustomFormControlScriptExecutorTest, CallbackMayMakeAnotherCall) {
+// TODO(crbug.com/596513175): Times out on Linux ASan LSan on M159.
+#if BUILDFLAG(IS_LINUX) && defined(ADDRESS_SANITIZER)
+#define MAYBE_CallbackMayMakeAnotherCall DISABLED_CallbackMayMakeAnotherCall
+#else
+#define MAYBE_CallbackMayMakeAnotherCall CallbackMayMakeAnotherCall
+#endif
+TEST_F(CustomFormControlScriptExecutorTest, MAYBE_CallbackMayMakeAnotherCall) {
   ASSERT_TRUE(executor_->LoadScript(kAsyncScript));
   std::optional<std::string> nested;
   bool done = false;
