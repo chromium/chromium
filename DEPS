@@ -2836,7 +2836,7 @@ deps = {
     Var('chromium_git') + '/chromium/third_party/openh264rs.git' + '@' + Var('openh264rs_revision'),
 
   'src/third_party/openscreen/src':
-    Var('chromium_git') + '/openscreen' + '@' + '9e196f99a5d99f0266986efaa4323ba529604fc3',
+    Var('chromium_git') + '/openscreen' + '@' + '578a644ef817a38124a1423177ee934ec03d9e4a',
 
   'src/third_party/openxr/src': {
     'url': Var('chromium_git') + '/external/github.com/KhronosGroup/OpenXR-SDK' + '@' + '57af7fc61f9f2d492580cb28aab6d0ea59d8d417',
