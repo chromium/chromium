@@ -266,6 +266,23 @@ class FakeLegacyMsiDelegate : public LegacyMsiDelegate {
 
 constexpr wchar_t kLegacyProductCode[] =
     L"{11111111-1111-1111-1111-111111111111}";
+constexpr wchar_t kLegacySawbuckProviderKeyPath[] =
+    L"SOFTWARE\\Google\\Sawbuck\\Providers\\"
+    L"{2db51ca1-4fd8-4b88-b5a2-fb8606b66b02}";
+
+void SeedLegacySawbuckProviderKey() {
+  base::win::RegKey key;
+  ASSERT_EQ(key.Create(HKEY_LOCAL_MACHINE, kLegacySawbuckProviderKeyPath,
+                       KEY_SET_VALUE | KEY_WOW64_32KEY),
+            ERROR_SUCCESS);
+  ASSERT_EQ(key.WriteValue(L"", L"Chrome Remote Desktop Host"), ERROR_SUCCESS);
+}
+
+bool LegacySawbuckProviderKeyExists() {
+  base::win::RegKey key;
+  return key.Open(HKEY_LOCAL_MACHINE, kLegacySawbuckProviderKeyPath,
+                  KEY_QUERY_VALUE | KEY_WOW64_32KEY) == ERROR_SUCCESS;
+}
 
 }  // namespace
 
@@ -287,6 +304,7 @@ class SetupRunnerTest : public testing::Test {
     config_.install_dir = temp_dir_.GetPath().Append(L"install");
     config_.host_config_path =
         temp_dir_.GetPath().Append(L"config").Append(kHostConfigFileName);
+    config_.legacy_install_dir = temp_dir_.GetPath().Append(L"legacy");
     config_.session_active_event_name =
         CreateUniqueEventName(L"Local\\TestSetupRunnerSessionActive");
     config_.update_pending_event_name =
@@ -344,6 +362,15 @@ class SetupRunnerTest : public testing::Test {
 TEST_F(SetupRunnerTest, LegacyMsiIsMigratedBeforeInstall) {
   fake_legacy_msi_delegate_.set_related_products(
       std::vector<std::wstring>{kLegacyProductCode});
+  // Note: RegistryOverrideManager maps both registry views to the same key, so
+  // the 32-bit cleanup also removes the values migrated to the native view.
+  // Migrated values are covered by legacy_registry_migration_unittest.cc.
+  // Simulate files and legacy-only registry keys the MSI uninstall failed to
+  // remove.
+  ASSERT_TRUE(base::CreateDirectory(config_.legacy_install_dir));
+  ASSERT_TRUE(base::WriteFile(
+      config_.legacy_install_dir.Append(kHostBinaryName), "legacy"));
+  ASSERT_NO_FATAL_FAILURE(SeedLegacySawbuckProviderKey());
 
   EXPECT_EQ(RunInstall(), SetupExitCode::kSuccess);
   EXPECT_TRUE(registry_migration_state_.do_called);
@@ -352,6 +379,8 @@ TEST_F(SetupRunnerTest, LegacyMsiIsMigratedBeforeInstall) {
             std::vector<std::wstring>{kLegacyProductCode});
   EXPECT_TRUE(fake_legacy_msi_delegate_.registry_migrated_before_uninstall());
   EXPECT_FALSE(fake_legacy_msi_delegate_.service_installed_before_uninstall());
+  EXPECT_FALSE(base::PathExists(config_.legacy_install_dir));
+  EXPECT_FALSE(LegacySawbuckProviderKeyExists());
   EXPECT_TRUE(fake_service_manager_.install_called());
   EXPECT_TRUE(fake_service_manager_.start_called());
   EXPECT_FALSE(fake_service_manager_.set_auto_start_called());
@@ -458,11 +487,16 @@ TEST_F(SetupRunnerTest, LegacyMsiMigrationRunsFullInstallEvenIfSessionActive) {
 
 TEST_F(SetupRunnerTest, LegacyMsiEnumerationFailureAbortsInstall) {
   fake_legacy_msi_delegate_.set_related_products(std::nullopt);
+  const base::FilePath legacy_file =
+      config_.legacy_install_dir.Append(kHostBinaryName);
+  ASSERT_TRUE(base::CreateDirectory(config_.legacy_install_dir));
+  ASSERT_TRUE(base::WriteFile(legacy_file, "legacy"));
 
   EXPECT_EQ(RunInstall(), SetupExitCode::kLegacyMigrationFailed);
   EXPECT_FALSE(registry_migration_state_.do_called);
   EXPECT_FALSE(fake_service_manager_.install_called());
   EXPECT_FALSE(base::DirectoryExists(config_.install_dir));
+  EXPECT_TRUE(base::PathExists(legacy_file));
 }
 
 TEST_F(SetupRunnerTest, LegacyMsiRegistryMigrationFailureAbortsInstall) {
@@ -497,6 +531,11 @@ TEST_F(SetupRunnerTest, LegacyMsiUninstallFailureAbortsInstall) {
   fake_legacy_msi_delegate_.set_related_products(
       std::vector<std::wstring>{kLegacyProductCode});
   fake_legacy_msi_delegate_.set_uninstall_result(ERROR_INSTALL_FAILURE);
+  const base::FilePath legacy_file =
+      config_.legacy_install_dir.Append(kHostBinaryName);
+  ASSERT_TRUE(base::CreateDirectory(config_.legacy_install_dir));
+  ASSERT_TRUE(base::WriteFile(legacy_file, "legacy"));
+  ASSERT_NO_FATAL_FAILURE(SeedLegacySawbuckProviderKey());
 
   EXPECT_EQ(RunInstall(), SetupExitCode::kLegacyMigrationFailed);
   EXPECT_TRUE(registry_migration_state_.do_called);
@@ -505,6 +544,8 @@ TEST_F(SetupRunnerTest, LegacyMsiUninstallFailureAbortsInstall) {
       registry_migration_state_.pending_auto_start_present_on_rollback);
   EXPECT_FALSE(fake_service_manager_.install_called());
   EXPECT_FALSE(base::DirectoryExists(config_.install_dir));
+  EXPECT_TRUE(base::PathExists(legacy_file));
+  EXPECT_TRUE(LegacySawbuckProviderKeyExists());
 
   // Because the legacy service still exists, the pending auto-start marker
   // was cleared and will not affect an unrelated subsequent install.
@@ -513,6 +554,7 @@ TEST_F(SetupRunnerTest, LegacyMsiUninstallFailureAbortsInstall) {
       ServiceAutoStartQueryResult::kNotAutoStart);
   EXPECT_EQ(RunInstall(), SetupExitCode::kSuccess);
   EXPECT_FALSE(fake_service_manager_.set_auto_start_called());
+  EXPECT_TRUE(base::PathExists(legacy_file));
 }
 
 TEST_F(SetupRunnerTest,
@@ -677,6 +719,12 @@ TEST_F(SetupRunnerTest, ConflictingSwitchesReturnsInvalidArguments) {
 }
 
 TEST_F(SetupRunnerTest, InstallWhenHostIdleRunsFullInstallPipeline) {
+  const base::FilePath legacy_file =
+      config_.legacy_install_dir.Append(kHostBinaryName);
+  ASSERT_TRUE(base::CreateDirectory(config_.legacy_install_dir));
+  ASSERT_TRUE(base::WriteFile(legacy_file, "legacy"));
+  ASSERT_NO_FATAL_FAILURE(SeedLegacySawbuckProviderKey());
+
   EXPECT_EQ(RunInstall(), SetupExitCode::kSuccess);
   EXPECT_TRUE(fake_legacy_msi_delegate_.uninstalled().empty());
   EXPECT_FALSE(registry_migration_state_.do_called);
@@ -684,6 +732,8 @@ TEST_F(SetupRunnerTest, InstallWhenHostIdleRunsFullInstallPipeline) {
   EXPECT_TRUE(fake_service_manager_.start_called());
   EXPECT_TRUE(base::PathExists(config_.install_dir.Append(kHostBinaryName)));
   EXPECT_TRUE(base::DirectoryExists(config_.host_config_path.DirName()));
+  EXPECT_TRUE(base::PathExists(legacy_file));
+  EXPECT_TRUE(LegacySawbuckProviderKeyExists());
 }
 
 TEST_F(SetupRunnerTest, DefaultNoSwitchRunsInstallPipeline) {

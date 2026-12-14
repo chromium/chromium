@@ -35,7 +35,9 @@ enum class SetupExitCode : int {
 };
 
 // Optional path and event overrides for executing setup pipelines in tests.
-// Any empty `base::FilePath` falls back to its production default.
+// Empty `source_dir`, `install_dir`, and `host_config_path` fall back to their
+// production defaults; an empty `legacy_install_dir` skips legacy directory
+// cleanup.
 struct SetupConfig {
   SetupConfig();
   SetupConfig(const SetupConfig&);
@@ -45,6 +47,11 @@ struct SetupConfig {
   base::FilePath source_dir;
   base::FilePath install_dir;
   base::FilePath host_config_path;
+  // Directory the legacy WiX MSI installed into; cleaned up after the MSI is
+  // removed. If empty, legacy directory cleanup is skipped (so tests never
+  // touch real `Program Files (x86)`). `RunSetup()` sets this to
+  // `GetLegacyMsiInstallDir()`.
+  base::FilePath legacy_install_dir;
   std::wstring session_active_event_name = kHostSessionActiveEventName;
   std::wstring update_pending_event_name = kHostUpdatePendingEventName;
 

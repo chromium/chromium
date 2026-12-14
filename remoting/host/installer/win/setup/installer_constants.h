@@ -35,18 +35,12 @@ inline constexpr wchar_t kServiceDescription[] =
     L"This service enables incoming Chrome Remote Desktop connections.";
 inline constexpr wchar_t kProductName[] = L"Chrome Remote Desktop Host";
 inline constexpr wchar_t kManufacturer[] = L"Google LLC";
-inline constexpr wchar_t kUrlForwarderName[] =
-    L"Chrome Remote Desktop URL Forwarder";
-inline constexpr wchar_t kUrlForwarderProgId[] =
-    L"ChromeRemoteDesktopUrlForwarder";
 #else
 inline constexpr wchar_t kServiceDisplayName[] = L"Chromoting Service";
 inline constexpr wchar_t kServiceDescription[] =
     L"This service enables incoming Chromoting connections.";
 inline constexpr wchar_t kProductName[] = L"Chromoting Host";
 inline constexpr wchar_t kManufacturer[] = L"The Chromium Authors";
-inline constexpr wchar_t kUrlForwarderName[] = L"Chromoting URL Forwarder";
-inline constexpr wchar_t kUrlForwarderProgId[] = L"ChromotingUrlForwarder";
 #endif
 
 // Registry key path under `HKLM\SOFTWARE\`, shared with
@@ -54,6 +48,18 @@ inline constexpr wchar_t kUrlForwarderProgId[] = L"ChromotingUrlForwarder";
 // match the host runtime readers and `chromoting.wxs`) so installer
 // registration/uninstall and `SecureConfigDirectory()` never drift.
 inline constexpr const wchar_t* kChromotingKeyPath = kChromotingRegistryKeyPath;
+
+// URL forwarder identifiers, switching on `OFFICIAL_BUILD` to match
+// `remote_open_url_constants.cc` and `chromoting.wxs`.
+#if defined(OFFICIAL_BUILD)
+inline constexpr wchar_t kUrlForwarderName[] =
+    L"Chrome Remote Desktop URL Forwarder";
+inline constexpr wchar_t kUrlForwarderProgId[] =
+    L"ChromeRemoteDesktopUrlForwarder";
+#else
+inline constexpr wchar_t kUrlForwarderName[] = L"Chromoting URL Forwarder";
+inline constexpr wchar_t kUrlForwarderProgId[] = L"ChromotingUrlForwarder";
+#endif
 
 // Executable, library, and configuration file names.
 inline constexpr wchar_t kHostBinaryName[] = L"remoting_host.exe";

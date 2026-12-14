@@ -25,6 +25,7 @@
 #include "chrome/installer/util/work_item_list.h"
 #include "remoting/base/registry_util_win.h"
 #include "remoting/host/installer/win/setup/installer_constants.h"
+#include "remoting/host/installer/win/setup/legacy_msi_cleanup.h"
 #include "remoting/host/installer/win/setup/legacy_msi_util.h"
 #include "remoting/host/installer/win/setup/legacy_registry_migration.h"
 #include "remoting/host/installer/win/setup/service_util.h"
@@ -164,19 +165,21 @@ bool WaitForLegacyServiceDeletion(base::TimeDelta timeout,
 }
 
 // Migrates an existing legacy WiX MSI installation, if any: copies the host's
-// 32-bit registry values to the native view and then silently uninstalls the
-// MSI (which stops and deletes the `chromoting` service and removes its files
-// and MSI-authored 32-bit registry keys, including the Omaha `Clients` key).
-// This runs before the install pipeline so that `HostRegistryWorkItem`
-// re-registers the host (including with Omaha in both registry views) after
-// the MSI is gone.
+// 32-bit registry values to the native view, silently uninstalls the MSI
+// (which stops and deletes the `chromoting` service and should remove its
+// files and MSI-authored 32-bit registry keys, including the Omaha `Clients`
+// key), and then removes any MSI artifacts the uninstall left behind. This
+// runs before the install pipeline so that `HostRegistryWorkItem` re-registers
+// the host (including with Omaha in both registry views) after the MSI is gone.
 //
 // When migrated, `service_auto_start` records whether the legacy service was
 // configured to start automatically (`SERVICE_AUTO_START`), since the install
 // pipeline recreates the service as demand-start. Preserving `SERVICE_DISABLED`
 // is out of scope.
-LegacyMigrationOutcome MigrateFromLegacyMsi(LegacyMsiDelegate& delegate,
-                                            const SetupConfig& config) {
+LegacyMigrationOutcome MigrateFromLegacyMsi(
+    LegacyMsiDelegate& delegate,
+    const SetupConfig& config,
+    const base::FilePath& new_install_dir) {
   std::optional<std::vector<std::wstring>> products =
       FindLegacyMsiProducts(delegate);
   if (!products.has_value()) {
@@ -239,6 +242,12 @@ LegacyMigrationOutcome MigrateFromLegacyMsi(LegacyMsiDelegate& delegate,
           config.legacy_service_deletion_poll_interval)) {
     return {.result = LegacyMigrationResult::kFailed};
   }
+
+  // Don't rely on the MSI uninstall to have removed everything it installed.
+  // Leftovers are not fatal: they no longer affect the new installation.
+  if (!CleanUpLegacyMsiArtifacts(config.legacy_install_dir, new_install_dir)) {
+    LOG(WARNING) << "Some legacy MSI artifacts could not be removed.";
+  }
   return {.result = LegacyMigrationResult::kMigrated,
           .service_auto_start = service_auto_start};
 }
@@ -254,6 +263,7 @@ SetupExitCode RunSetup(const base::CommandLine& command_line) {
   std::unique_ptr<LegacyMsiDelegate> legacy_msi_delegate =
       CreateLegacyMsiDelegate();
   SetupConfig config;
+  config.legacy_install_dir = GetLegacyMsiInstallDir();
   config.legacy_msi_delegate = legacy_msi_delegate.get();
   return RunSetupWithConfig(command_line, config);
 }
@@ -307,7 +317,7 @@ SetupExitCode RunSetupWithConfig(const base::CommandLine& command_line,
   // session is intentionally stopped to complete the one-time migration.
   CHECK(config.legacy_msi_delegate);
   LegacyMigrationOutcome migration =
-      MigrateFromLegacyMsi(*config.legacy_msi_delegate, config);
+      MigrateFromLegacyMsi(*config.legacy_msi_delegate, config, install_dir);
   switch (migration.result) {
     case LegacyMigrationResult::kNotNeeded:
     case LegacyMigrationResult::kMigrated:
