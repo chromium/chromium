@@ -25,6 +25,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.annotation.Config;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -48,7 +49,9 @@ import java.lang.ref.WeakReference;
 /** Unit tests for {@link PdfPageIphController}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class PdfPageIphControllerUnitTest {
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     @Mock private WindowAndroid mWindowAndroid;
     @Mock private AppMenuHandler mAppMenuHandler;
     @Mock private UserEducationHelper mUserEducationHelper;
@@ -61,23 +64,17 @@ public class PdfPageIphControllerUnitTest {
     @Captor private ArgumentCaptor<IphCommand> mIphCommandCaptor;
 
     private final ActivityTabProvider mActivityTabProvider = new ActivityTabProvider();
+    private Context mContext;
     private View mToolbarMenuButton;
     private PdfPageIphController mController;
 
     @Before
     public void setUp() {
         PdfUtils.setShouldOpenPdfInlineForTesting(true);
-        Context context = ApplicationProvider.getApplicationContext();
-        doReturn(mWeakReferenceContext).when(mWindowAndroid).getContext();
-        doReturn(context).when(mWeakReferenceContext).get();
-        mToolbarMenuButton = new View(context);
+        mContext = ApplicationProvider.getApplicationContext();
+        mToolbarMenuButton = new View(mContext);
 
         TrackerFactory.setTrackerForTests(mTracker);
-        when(mTracker.wouldTriggerHelpUi(FeatureConstants.IPH_PDF_PAGE_DOWNLOAD)).thenReturn(true);
-
-        when(mTab.isNativePage()).thenReturn(true);
-        when(mTab.getNativePage()).thenReturn(mNativePage);
-        when(mNativePage.isPdf()).thenReturn(true);
     }
 
     @After
@@ -88,6 +85,7 @@ public class PdfPageIphControllerUnitTest {
     @Test
     @Config(qualifiers = "sw320dp")
     public void testDownloadIph() {
+        setupShowDownloadIph(/* wouldTriggerHelpUi= */ true);
         initializeController(true);
         ActivityTabTabObserver activityTabTabObserver =
                 mController.getActiveTabObserverForTesting();
@@ -100,6 +98,7 @@ public class PdfPageIphControllerUnitTest {
     @Test
     @Config(qualifiers = "sw320dp")
     public void testDownloadIph_CCT() {
+        setupShowDownloadIph(/* wouldTriggerHelpUi= */ true);
         initializeController(false);
         ActivityTabTabObserver activityTabTabObserver =
                 mController.getActiveTabObserverForTesting();
@@ -123,8 +122,8 @@ public class PdfPageIphControllerUnitTest {
     @Test
     @Config(qualifiers = "sw320dp")
     public void testDownloadIph_NotPdf() {
+        setupNativePage(/* isPdf= */ false);
         initializeController(true);
-        when(mNativePage.isPdf()).thenReturn(false);
         ActivityTabTabObserver activityTabTabObserver =
                 mController.getActiveTabObserverForTesting();
         activityTabTabObserver.onPageLoadFinished(mTab, JUnitTestGURLs.EXAMPLE_URL);
@@ -134,6 +133,7 @@ public class PdfPageIphControllerUnitTest {
     @Test
     @Config(qualifiers = "sw600dp")
     public void testDownloadIph_Tablet() {
+        setupShowDownloadIph(/* wouldTriggerHelpUi= */ true);
         initializeController(true);
         ActivityTabTabObserver activityTabTabObserver =
                 mController.getActiveTabObserverForTesting();
@@ -146,6 +146,7 @@ public class PdfPageIphControllerUnitTest {
     @Test
     @Config(qualifiers = "sw600dp")
     public void testDownloadIph_Tablet_CCT() {
+        setupShowDownloadIph(/* wouldTriggerHelpUi= */ true);
         initializeController(false);
         ActivityTabTabObserver activityTabTabObserver =
                 mController.getActiveTabObserverForTesting();
@@ -159,12 +160,26 @@ public class PdfPageIphControllerUnitTest {
     @Test
     @Config(qualifiers = "sw320dp")
     public void testDownloadIph_TrackerWouldNotTrigger() {
+        setupShowDownloadIph(/* wouldTriggerHelpUi= */ false);
         initializeController(true);
-        when(mTracker.wouldTriggerHelpUi(FeatureConstants.IPH_PDF_PAGE_DOWNLOAD)).thenReturn(false);
         ActivityTabTabObserver activityTabTabObserver =
                 mController.getActiveTabObserverForTesting();
         activityTabTabObserver.onPageLoadFinished(mTab, JUnitTestGURLs.EXAMPLE_URL);
         verify(mUserEducationHelper, never()).requestShowIph(mIphCommandCaptor.capture());
+    }
+
+    private void setupNativePage(boolean isPdf) {
+        when(mTab.isNativePage()).thenReturn(true);
+        when(mTab.getNativePage()).thenReturn(mNativePage);
+        when(mNativePage.isPdf()).thenReturn(isPdf);
+    }
+
+    private void setupShowDownloadIph(boolean wouldTriggerHelpUi) {
+        setupNativePage(/* isPdf= */ true);
+        doReturn(mWeakReferenceContext).when(mWindowAndroid).getContext();
+        doReturn(mContext).when(mWeakReferenceContext).get();
+        when(mTracker.wouldTriggerHelpUi(FeatureConstants.IPH_PDF_PAGE_DOWNLOAD))
+                .thenReturn(wouldTriggerHelpUi);
     }
 
     private void initializeController(boolean isBrowserApp) {
