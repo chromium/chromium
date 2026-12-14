@@ -182,6 +182,7 @@ component("accessibility_internal") {
     "ax_offscreen_result.h",
     "ax_position.cc",
     "ax_position.h",
+    "ax_range.cc",
     "ax_range.h",
     "ax_selection.cc",
     "ax_selection.h",
