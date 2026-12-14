@@ -24,10 +24,10 @@ ios/agents/knowledge_base/
                        # lifetimes, GN/DEPS, testing, comments)
 ```
 
-`COMMON_METADATA` excludes inherited server-side C++ and IPC rules that conflict
-with Objective-C++ (`exclude_rules`) and groups the `//ios` rules by the files
-they apply to (`path_expression`, matched against the repository-relative paths
-modified by a CL).
+`COMMON_METADATA` excludes inherited server-side C++, IPC, and security rules
+that conflict with Objective-C++ or iOS APIs (`exclude_rules`) and groups the
+`//ios` rules by the files they apply to (`path_expression`, matched against the
+repository-relative paths modified by a CL).
 
 ## How it is enabled
 

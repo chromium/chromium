@@ -3,9 +3,13 @@
 # found in the LICENSE file.
 
 agentic_review {
-  # Core exclusions: server-side C++ and IPC rules that conflict with
-  # Objective-C++ syntax, iOS presubmit checks, EarlGrey 2, or iOS KB rules.
+  # Core exclusions: server-side C++, IPC, and security rules that conflict with
+  # Objective-C++ syntax, iOS APIs, iOS presubmit checks, EarlGrey 2, or iOS KB
+  # rules.
   exclude_rules: "ipc/knowledge_base/webui/bind-webui-interfaces-via-mojo-webui-controller-and-standard.md"
+  exclude_rules: "security/knowledge_base/lifetime/no-raw-frame-pointers-across-async-yields.md"
+  exclude_rules: "security/knowledge_base/lifetime/no-unretained-in-async-task-callbacks.md"
+  exclude_rules: "security/knowledge_base/site_isolation/gate-security-state-on-has-committed.md"
   exclude_rules: "styleguide/c++/knowledge_base/checks/do-not-handle-dcheck-failures.md"
   exclude_rules: "styleguide/c++/knowledge_base/checks/enforce-impossible-states-with-check-or-notreached.md"
   exclude_rules: "styleguide/c++/knowledge_base/checks/tests-use-gtest-assertions-not-check.md"
@@ -679,8 +683,7 @@ agentic_review {
     path_expression: "ios/(?:.*/)?[^/]*\\.h"
     path_expression_exclusion: "ios/third_party/.*"
     content_patterns: "\\bextern\\s+const\\b"
-    content_patterns: "(?m)^constexpr\\s+[^({\\n=]*\\bk[A-Z][A-Za-z0-9_]*(?:\\[\\])?\\s*="
-    content_patterns: "\\b(?:inline\\s+constexpr|constexpr\\s+inline)\\b"
+    content_patterns: "\\bconstexpr\\s+[^({\\n=]*\\bk[A-Z][A-Za-z0-9_]*(?:\\[\\])?\\s*="
     rules: "ios/agents/knowledge_base/rules/general/prefer-inline-constexpr-for-header-constants.md"
   }
   capability_groups {
@@ -733,7 +736,6 @@ agentic_review {
     path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
     path_expression_exclusion: "ios/third_party/.*"
     content_patterns: "\\}\\s*else\\b"
-    content_patterns: "(?m)^[ \\t]*else\\b"
     rules: "ios/agents/knowledge_base/rules/general/prefer-early-return-over-else.md"
   }
   capability_groups {
