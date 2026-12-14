@@ -1917,9 +1917,8 @@ TEST_F(TabStripActionContainerWayfindingTest,
   widget_->SetContentsView(std::move(detached_container));
   widget_->Show();
 
-  // Releasing the hold applies the pending close so the button returns to its
-  // closed highlight, tooltip, and normal icon.
-  container_->SetHoldingGlicWayfindingOpenLook(false);
+  // Reparenting alone must release the hold and apply the pending close so the
+  // button returns to its closed highlight, tooltip, and normal icon.
   task_environment()->RunUntilIdle();
   EXPECT_FALSE(IsHighlighted(button));
   EXPECT_EQ(button->GetTooltipText(), closed_tooltip);
