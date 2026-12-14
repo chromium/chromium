@@ -6,6 +6,7 @@ package org.chromium.android_webview.test;
 
 import static org.chromium.android_webview.test.AwActivityTestRule.WAIT_TIMEOUT_MS;
 
+import android.content.Context;
 import android.os.Build;
 import android.view.KeyEvent;
 import android.view.View;
@@ -23,8 +24,10 @@ import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
 import org.junit.runners.Parameterized.UseParametersRunnerFactory;
 
+import org.chromium.android_webview.AwContents;
 import org.chromium.android_webview.test.util.JSUtils;
 import org.chromium.android_webview.test.util.JavascriptEventObserver;
+import org.chromium.base.ContextUtils;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
@@ -40,14 +43,14 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Test the fullscreen API (WebChromeClient::onShow/HideCustomView).
  *
- * <p>Fullscreen support follows a different code path depending on whether
- * the element is a video or not, so we test we both. For non-video elements
- * we pick a div containing a video and custom html controls since this is a
- * very common use case.
+ * <p>Fullscreen support follows a different code path depending on whether the element is a video
+ * or not, so we test we both. For non-video elements we pick a div containing a video and custom
+ * html controls since this is a very common use case.
  */
 @RunWith(Parameterized.class)
 @UseParametersRunnerFactory(AwJUnit4ClassRunnerWithParameters.Factory.class)
@@ -139,6 +142,96 @@ public class AwContentsClientFullScreenTest extends AwParameterizedTest {
                     Assert.assertFalse(mTestContainerView.getAwContents().isFullScreen());
                 });
         mContentsClient.waitForCustomViewHidden();
+    }
+
+    // With a library listening for fullscreen, the page stays fullscreen while the app keeps
+    // showing the custom view and only moves once the app is done.
+    @MediumTest
+    @Feature({"AndroidWebView"})
+    @Test
+    public void testAdoptWaitsForFullscreenToEndWhenListening() throws Throwable {
+        AwContents awContents = mTestContainerView.getAwContents();
+        ThreadUtils.runOnUiThreadBlocking(() -> awContents.setFullscreenListener(unused -> {}));
+        doOnShowCustomViewTest(VIDEO_INSIDE_DIV_TEST_URL);
+
+        AwTestContainerView newContainer =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> adoptIntoNewContainer(ContextUtils.getApplicationContext()));
+        Assert.assertTrue(ThreadUtils.runOnUiThreadBlocking(awContents::isFullScreen));
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> mContentsClient.getExitCallback().onCustomViewHidden());
+        mContentsClient.waitForCustomViewHidden();
+        Assert.assertFalse(ThreadUtils.runOnUiThreadBlocking(awContents::isFullScreen));
+        Assert.assertEquals(
+                newContainer,
+                ThreadUtils.runOnUiThreadBlocking(awContents::getPrimaryContainerView));
+    }
+
+    // Once the page has moved, nothing else shows it, so the custom view leaving its window without
+    // the app calling back has to end fullscreen.
+    @MediumTest
+    @Feature({"AndroidWebView"})
+    @Test
+    public void testAdoptedPageExitsFullscreenWhenViewLeavesWindow() throws Throwable {
+        AwContents awContents = mTestContainerView.getAwContents();
+        // The library cleans up the old container's context once fullscreen ends, so the page has
+        // to have moved by then.
+        AtomicReference<View> containerOnExit = new AtomicReference<>();
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        awContents.setFullscreenListener(
+                                fullscreen -> {
+                                    if (!fullscreen) {
+                                        containerOnExit.set(awContents.getPrimaryContainerView());
+                                    }
+                                }));
+        doOnShowCustomViewTest(VIDEO_INSIDE_DIV_TEST_URL);
+        AwTestContainerView newContainer =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> adoptIntoNewContainer(ContextUtils.getApplicationContext()));
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    View customView = mContentsClient.getCustomView();
+                    ((ViewGroup) customView.getParent()).removeView(customView);
+                });
+        mContentsClient.waitForCustomViewHidden();
+        Assert.assertFalse(ThreadUtils.runOnUiThreadBlocking(awContents::isFullScreen));
+        Assert.assertEquals(newContainer, containerOnExit.get());
+    }
+
+    // Holding off would otherwise only hit the attached old container once fullscreen ends.
+    @MediumTest
+    @Feature({"AndroidWebView"})
+    @Test
+    public void testAdoptWithOldContainerAttachedThrowsWhileFullscreen() throws Throwable {
+        AwContents awContents = mTestContainerView.getAwContents();
+        ThreadUtils.runOnUiThreadBlocking(() -> awContents.setFullscreenListener(unused -> {}));
+        doOnShowCustomViewTest(VIDEO_INSIDE_DIV_TEST_URL);
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    AwTestContainerView newContainer =
+                            new AwTestContainerView(mActivityTestRule.getActivity(), false);
+                    AwContents.InternalAccessDelegate accessDelegate =
+                            newContainer.getInternalAccessDelegate();
+                    Assert.assertThrows(
+                            IllegalStateException.class,
+                            () -> awContents.adopt(newContainer, accessDelegate));
+                });
+    }
+
+    /** Moves the page out of its container to a new one made with {@code context}. */
+    private AwTestContainerView adoptIntoNewContainer(Context context) {
+        AwContents awContents = mTestContainerView.getAwContents();
+        View oldContainer = awContents.getPrimaryContainerView();
+        ((ViewGroup) oldContainer.getParent()).removeView(oldContainer);
+        AwTestContainerView newContainer =
+                new AwTestContainerView(context, mActivityTestRule.isHardwareAcceleratedTest());
+        newContainer.initialize(awContents);
+        awContents.adopt(newContainer, newContainer.getInternalAccessDelegate());
+        return newContainer;
     }
 
     public void doTestOnShowAndHideCustomViewWithCallback(String videoTestUrl) throws Throwable {
@@ -451,8 +544,8 @@ public class AwContentsClientFullScreenTest extends AwParameterizedTest {
     }
 
     /**
-     * Asserts that the keep screen on property in the given {@code view} is active as
-     * {@code expected}. It also verifies that it is only active when the video is playing.
+     * Asserts that the keep screen on property in the given {@code view} is active as {@code
+     * expected}. It also verifies that it is only active when the video is playing.
      */
     private void assertWaitForKeepScreenOnActive(final View view, final boolean expected) {
         // We need to poll because it takes time to synchronize the state between the android

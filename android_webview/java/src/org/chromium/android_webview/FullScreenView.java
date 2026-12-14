@@ -24,6 +24,8 @@ import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
 import org.chromium.base.ContextUtils;
+import org.chromium.base.task.PostTask;
+import org.chromium.base.task.TaskTraits;
 
 /**
  * A view that is used to render the web contents in fullscreen mode, ie. html controls and
@@ -35,6 +37,8 @@ public class FullScreenView extends FrameLayout {
     private final AwContents mAwContents;
     private final InternalAccessAdapter mInternalAccessAdapter;
     private final OnBackInvokedCallback mOnBackInvokedCallback;
+    private Activity mBackCallbackActivity;
+    private Runnable mPendingAdopt;
 
     public FullScreenView(Context context, AwViewMethods awViewMethods, AwContents awContents) {
         super(context);
@@ -57,6 +61,17 @@ public class FullScreenView extends FrameLayout {
 
     public void setAwViewMethods(AwViewMethods awViewMethods) {
         mAwViewMethods = awViewMethods;
+    }
+
+    void setPendingAdopt(Runnable pendingAdopt) {
+        mPendingAdopt = pendingAdopt;
+    }
+
+    void runPendingAdopt() {
+        if (mPendingAdopt == null) return;
+        Runnable pendingAdopt = mPendingAdopt;
+        mPendingAdopt = null;
+        pendingAdopt.run();
     }
 
     @Override
@@ -134,6 +149,7 @@ public class FullScreenView extends FrameLayout {
                     .getOnBackInvokedDispatcher()
                     .registerOnBackInvokedCallback(
                             OnBackInvokedDispatcher.PRIORITY_DEFAULT, mOnBackInvokedCallback);
+            mBackCallbackActivity = hostActivity;
         }
         mAwViewMethods.onAttachedToWindow();
     }
@@ -141,13 +157,26 @@ public class FullScreenView extends FrameLayout {
     @Override
     public void onDetachedFromWindow() {
         super.onDetachedFromWindow();
-        Activity hostActivity = ContextUtils.activityFromContext(getContext());
-        if (hostActivity != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            hostActivity
+        if (mBackCallbackActivity != null
+                && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            mBackCallbackActivity
                     .getOnBackInvokedDispatcher()
                     .unregisterOnBackInvokedCallback(mOnBackInvokedCallback);
+            mBackCallbackActivity = null;
         }
         mAwViewMethods.onDetachedFromWindow();
+        if (mPendingAdopt != null) {
+            // Leaving the window means the app is done showing this, so exit fullscreen, which
+            // runs the pending adopt. Posted so that moving it between parents in the same frame
+            // doesn't count.
+            PostTask.postTask(
+                    TaskTraits.UI_DEFAULT,
+                    () -> {
+                        if (!isAttachedToWindow() && mPendingAdopt != null) {
+                            mAwContents.requestExitFullscreen();
+                        }
+                    });
+        }
     }
 
     @Override

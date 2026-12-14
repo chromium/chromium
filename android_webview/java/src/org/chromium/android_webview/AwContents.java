@@ -1517,9 +1517,11 @@ public class AwContents implements SmartClipProvider {
             return;
         }
 
+        FullScreenView fullScreenView = mFullScreenState.mFullScreenView;
         mFullScreenState.exitFullScreen();
         mFullScreenState = null;
         mTopInsetsController.setInFullscreen(false);
+        fullScreenView.runPendingAdopt();
         if (mFullscreenListener != null) mFullscreenListener.onResult(false);
     }
 
@@ -1551,12 +1553,30 @@ public class AwContents implements SmartClipProvider {
             recordAdoptResult(AdoptResult.DESTROYED);
             throw new IllegalStateException("AwContents is destroyed.");
         }
-        // The FullScreenView replaces the container view being swapped out, so exit it first.
-        if (isFullScreen()) requestExitFullscreen();
-        if (mContainerView != null && mContainerView.isAttachedToWindow()) {
+        if (mPrimaryContainerView.isAttachedToWindow()) {
             recordAdoptResult(AdoptResult.OLD_CONTAINER_ATTACHED);
             throw new IllegalStateException(
                     "AwContents must be detached from the window before adopting.");
+        }
+        if (isFullScreen()) {
+            FullScreenView fullScreenView = mFullScreenState.mFullScreenView;
+            // If we are already showing the full screen view, we rather wait for the
+            // app developer to finish up before moving away.
+            // We can only do this when the listener is also attached because WebContent
+            // needs to delay some state changes in the API layer as well.
+            if (fullScreenView.isAttachedToWindow() && mFullscreenListener != null) {
+                fullScreenView.setPendingAdopt(
+                        () -> {
+                            if (!isDestroyed(NO_WARN)) {
+                                adopt(newContainerView, internalAccessAdapter);
+                            }
+                        });
+                return;
+            }
+
+            // Otherwise we can't handle this gracefully and should just exit.
+            fullScreenView.setPendingAdopt(null);
+            requestExitFullscreen();
         }
         recordAdoptResult(AdoptResult.SUCCESS);
         // Clear mOnscreenContentProvider so the old provider's ContentCaptureSession doesn't keep
