@@ -6,6 +6,7 @@
 
 #import <Foundation/Foundation.h>
 
+#import <array>
 #import <optional>
 
 #import "base/check.h"
@@ -124,6 +125,7 @@ std::optional<base::TimeDelta> GetTimerDelay(const base::DictValue& debug) {
 struct OmahaPersistentStateDelta {
   std::optional<base::TimeDelta> offset;
   std::optional<base::Version> version;
+  std::optional<int> number_of_failures;
 };
 
 // Returns an OmahaPersistentState with `delta` (valid if all fields are
@@ -136,7 +138,7 @@ OmahaPersistentState InitialState(OmahaPersistentStateDelta delta) {
       .last_ping_time = time,
       .last_response_time = time,
       .last_sent_version = delta.version.value_or(version_info::GetVersion()),
-      .number_of_failures = 1,
+      .number_of_failures = delta.number_of_failures.value_or(1),
       .last_server_date = 123,
   };
 }
@@ -379,6 +381,50 @@ TEST_F(OmahaBackendTest, Ping_PersistState) {
     EXPECT_EQ(state.last_response_time, base::Time::Now());
     EXPECT_EQ(state.last_ping_time, state.next_ping_time);
     EXPECT_EQ(state.last_server_date, 4088);
+  }
+}
+
+// Tests that consecutive failed pings back off exponentially up to a
+// maximum delay of 6 hours.
+TEST_F(OmahaBackendTest, Ping_BackoffCappedAtSixHours) {
+  auto backend = CreateBackend(/*auto_schedule=*/false);
+
+  base::test::TestFuture<OmahaPersistentState> future;
+  backend->Start(InitialState({.number_of_failures = 0}),
+                 GetPendingSharedURLLoaderFactoryCallback(),
+                 /*upgrade_recommended_callback=*/base::DoNothing(),
+                 future.GetRepeatingCallback<const OmahaPersistentState&>());
+  ASSERT_FALSE(future.IsReady());
+
+  // Expected maximum backoff delay for each consecutive failure (initial delay
+  // 1h, factor 2, capped at 6h). `net::BackoffEntry` applies up to 10%
+  // downward jitter, so each delay falls within [90%, 100%] of the maximum.
+  constexpr auto kExpectedMaxDelays = std::to_array<base::TimeDelta>({
+      base::Hours(1),
+      base::Hours(2),
+      base::Hours(4),
+      base::Hours(6),
+      base::Hours(6),
+      base::Hours(6),
+  });
+
+  int expected_failures = 0;
+  for (const base::TimeDelta expected_max_delay : kExpectedMaxDelays) {
+    ++expected_failures;
+    SCOPED_TRACE(expected_failures);
+
+    backend->CheckNow();
+    ASSERT_TRUE(future.IsReady());
+
+    const OmahaPersistentState state = future.Take();
+    const base::TimeDelta delay = state.next_ping_time - base::Time::Now();
+    EXPECT_EQ(state.number_of_failures, expected_failures);
+    EXPECT_GE(delay, expected_max_delay * 9 / 10);
+    EXPECT_LE(delay, expected_max_delay);
+
+    ASSERT_TRUE(HasPendingRequest());
+    SimulateResponseForPendingRequest("Not a valid xml document!");
+    ASSERT_FALSE(future.IsReady());
   }
 }
 

@@ -55,7 +55,7 @@ inline constexpr net::BackoffEntry::Policy kBackoffPolicy = {
     .initial_delay_ms = base::Hours(1).InMilliseconds(),
     .multiply_factor = 2.0,
     .jitter_factor = 0.1,
-    .maximum_backoff_ms = base::Hours(6).InMicroseconds(),
+    .maximum_backoff_ms = base::Hours(6).InMilliseconds(),
     .entry_lifetime_ms = -1,
     .always_use_initial_delay = false,
 };
