@@ -81,14 +81,14 @@ class DesktopWindowService {
   DesktopWindowService();
   DesktopWindowService(const DesktopWindowService&) = delete;
   DesktopWindowService& operator=(const DesktopWindowService&) = delete;
-  ~DesktopWindowService();
+  virtual ~DesktopWindowService();
 
-  void GetSnapshot(SnapshotCallback callback);
+  virtual void GetSnapshot(SnapshotCallback callback);
 
   // Re-checks `id` right before acting on it, and returns its current
   // geometry. The window can still close right after this returns, so callers
   // must handle capture failing.
-  void GetCurrentWindow(WindowId id, CurrentWindowCallback callback);
+  virtual void GetCurrentWindow(WindowId id, CurrentWindowCallback callback);
 
  private:
   scoped_refptr<base::SequencedTaskRunner> task_runner_;

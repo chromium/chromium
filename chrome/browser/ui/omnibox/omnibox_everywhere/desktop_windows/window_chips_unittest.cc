@@ -1,0 +1,167 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#include "chrome/browser/ui/omnibox/omnibox_everywhere/desktop_windows/window_chips.h"
+
+#include <stdint.h>
+
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "base/test/gmock_callback_support.h"
+#include "base/test/mock_callback.h"
+#include "base/test/task_environment.h"
+#include "base/test/test_future.h"
+#include "base/types/expected.h"
+#include "base/unguessable_token.h"
+#include "chrome/browser/ui/omnibox/omnibox_everywhere/desktop_windows/desktop_window_service.h"
+#include "content/public/browser/desktop_media_id.h"
+#include "testing/gmock/include/gmock/gmock.h"
+#include "testing/gtest/include/gtest/gtest.h"
+
+namespace omnibox_everywhere {
+
+namespace {
+
+using ::base::test::RunOnceCallback;
+using ::testing::_;
+using ::testing::ElementsAre;
+using ::testing::Eq;
+using ::testing::Field;
+using ::testing::Optional;
+using ::testing::StrictMock;
+using Chip = WindowChips::Chip;
+
+WindowInfo MakeWindow(uint64_t id,
+                      std::optional<std::u16string> title,
+                      bool is_chrome = false) {
+  WindowInfo window;
+  window.id = WindowId(id);
+  window.title = std::move(title);
+  window.is_chrome = is_chrome;
+  return window;
+}
+
+content::DesktopMediaID MediaIdFor(uint64_t id) {
+  return content::DesktopMediaID(content::DesktopMediaID::TYPE_WINDOW, id);
+}
+
+class MockDesktopWindowService : public DesktopWindowService {
+ public:
+  MOCK_METHOD(void, GetSnapshot, (SnapshotCallback callback), (override));
+  MOCK_METHOD(void,
+              GetCurrentWindow,
+              (WindowId id, CurrentWindowCallback callback),
+              (override));
+};
+
+class WindowChipsTest : public testing::Test {
+ protected:
+  // Feeds `windows` as the next snapshot from `service_` and returns the
+  // resulting chips.
+  std::vector<Chip> GetChips(std::vector<WindowInfo> windows) {
+    EXPECT_CALL(service_, GetSnapshot(_))
+        .WillOnce([windows = std::move(windows)](
+                      DesktopWindowService::SnapshotCallback callback) mutable {
+          DesktopWindowSnapshot snapshot;
+          snapshot.windows = std::move(windows);
+          std::move(callback).Run(std::move(snapshot));
+        });
+
+    base::test::TestFuture<std::vector<Chip>> future;
+    chips_.GetChips(future.GetCallback());
+    return future.Take();
+  }
+
+  base::test::TaskEnvironment task_environment_;
+  StrictMock<MockDesktopWindowService> service_;
+  WindowChips chips_{service_};
+};
+
+// Only non-Chrome windows with a non-empty title become chips.
+TEST_F(WindowChipsTest, SkipsChromeAndUntitledWindows) {
+  std::vector<Chip> chips = GetChips({
+      MakeWindow(1, u"Notes"),
+      MakeWindow(2, u"Chrome", /*is_chrome=*/true),
+      MakeWindow(3, std::nullopt),
+      MakeWindow(4, u""),
+      MakeWindow(5, u"Mail"),
+  });
+
+  ASSERT_THAT(chips, ElementsAre(Field(&Chip::title, u"Notes"),
+                                 Field(&Chip::title, u"Mail")));
+  EXPECT_EQ(chips_.GetWindowId(chips[0].id), WindowId(1));
+  EXPECT_EQ(chips_.GetWindowId(chips[1].id), WindowId(5));
+}
+
+// Each refresh advances chip ids so a stale click can't map to a different
+// window after the list changes.
+TEST_F(WindowChipsTest, StaleChipIdsStopWorking) {
+  std::vector<Chip> old_chips = GetChips({
+      MakeWindow(1, u"Notes"),
+      MakeWindow(2, u"Mail"),
+  });
+  std::vector<Chip> new_chips = GetChips({
+      MakeWindow(2, u"Mail"),
+      MakeWindow(1, u"Notes"),
+  });
+  ASSERT_EQ(old_chips.size(), 2u);
+  ASSERT_EQ(new_chips.size(), 2u);
+
+  for (const Chip& old_chip : old_chips) {
+    EXPECT_FALSE(chips_.GetWindowId(old_chip.id));
+    for (const Chip& new_chip : new_chips) {
+      EXPECT_NE(old_chip.id, new_chip.id);
+    }
+  }
+  EXPECT_EQ(chips_.GetWindowId(new_chips[0].id), WindowId(2));
+  EXPECT_EQ(chips_.GetWindowId(new_chips[1].id), WindowId(1));
+}
+
+TEST_F(WindowChipsTest, UnknownChipId) {
+  EXPECT_FALSE(chips_.GetWindowId(0));
+
+  std::vector<Chip> chips = GetChips({MakeWindow(1, u"Notes")});
+  ASSERT_EQ(chips.size(), 1u);
+  EXPECT_FALSE(chips_.GetWindowId(chips[0].id + 1));
+}
+
+// Re-checks the window before capturing and forwards its media id and result.
+TEST_F(WindowChipsTest, CapturesWindow) {
+  const base::UnguessableToken token = base::UnguessableToken::Create();
+  EXPECT_CALL(service_, GetCurrentWindow(WindowId(42), _))
+      .WillOnce(RunOnceCallback<1>(CurrentWindow{.media_id = MediaIdFor(42)}));
+
+  StrictMock<base::MockCallback<WindowChips::CaptureCallback>> capture;
+  EXPECT_CALL(capture, Run(MediaIdFor(42), _))
+      .WillOnce(RunOnceCallback<1>(token));
+
+  StrictMock<base::MockCallback<WindowChips::CaptureDoneCallback>> done;
+  EXPECT_CALL(done, Run(Optional(token)));
+
+  chips_.AddChipContext(WindowId(42), capture.Get(), done.Get());
+}
+
+// Closed or hidden windows fail without invoking the capture callback.
+TEST_F(WindowChipsTest, UnavailableWindowAttachesNothing) {
+  for (WindowUnavailable reason :
+       {WindowUnavailable::kClosed, WindowUnavailable::kNotVisible}) {
+    EXPECT_CALL(service_, GetCurrentWindow(WindowId(42), _))
+        .WillOnce(RunOnceCallback<1>(base::unexpected(reason)));
+
+    StrictMock<base::MockCallback<WindowChips::CaptureCallback>> capture;
+    EXPECT_CALL(capture, Run).Times(0);
+
+    StrictMock<base::MockCallback<WindowChips::CaptureDoneCallback>> done;
+    EXPECT_CALL(done, Run(Eq(std::nullopt)));
+
+    chips_.AddChipContext(WindowId(42), capture.Get(), done.Get());
+  }
+}
+
+}  // namespace
+
+}  // namespace omnibox_everywhere
