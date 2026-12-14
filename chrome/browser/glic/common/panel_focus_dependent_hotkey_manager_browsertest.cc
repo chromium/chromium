@@ -50,8 +50,7 @@ IN_PROC_BROWSER_TEST_F(PanelFocusDependentHotkeyManagerBrowserTest,
   SKIP_NEEDS_ANDROID_IMPL(
       "b/538579840: Escape key intercepted by Android system back button");
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  // Wait for the webview client to load to verify that hotkeys work with the
-  // webview.
+  // Wait for the client to load to verify that hotkeys work.
   ASSERT_OK(WaitForGlicClient(instance));
   ASSERT_OK(FocusGlic(instance));
 
@@ -64,8 +63,7 @@ IN_PROC_BROWSER_TEST_F(PanelFocusDependentHotkeyManagerBrowserTest,
 IN_PROC_BROWSER_TEST_F(PanelFocusDependentHotkeyManagerBrowserTest,
                        ZoomHotkeys) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  // Wait for the webview client to load to verify that hotkeys work with the
-  // webview.
+  // Wait for the client to load to verify that hotkeys work.
   ASSERT_OK(WaitForGlicClient(instance));
   ASSERT_OK(FocusGlic(instance));
 

@@ -128,7 +128,7 @@ constexpr net::NetworkTrafficAnnotationTag kTrafficAnnotation =
 }  // namespace
 
 // Lightweight network warmer for Gemini in Chrome (Glic) under
-// PrivilegedWebContents (GlicNoWebview).
+// PrivilegedWebContents.
 //
 // In PrivilegedWebContents, Service Workers are disabled
 // (disallow_service_worker_control = true), and spinning up a full background

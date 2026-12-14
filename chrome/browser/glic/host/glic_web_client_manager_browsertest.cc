@@ -480,8 +480,7 @@ IN_PROC_BROWSER_TEST_F(GlicWebClientManagerBrowserTest,
   EXPECT_EQ(instance->host().web_client_contents(), guest_contents);
 
   // Also verify LoadPostCommitErrorPage (used by real-time enterprise URL
-  // checks in NoWebview / PrivilegedWebContents mode where
-  // BrowserPluginGuest does not suppress ERR_BLOCKED_BY_CLIENT).
+  // checks).
   auto blocking_page = std::make_unique<TestSecurityInterstitialPage>(
       guest_contents, guest_url, base::DoNothing());
   std::string html = blocking_page->GetHTMLContents();

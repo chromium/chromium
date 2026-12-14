@@ -285,7 +285,7 @@ IN_PROC_BROWSER_TEST_F(GlicActivityManagerBrowserTest,
   // Reloading the guest disconnects the prior WebClientHandler Mojo pipe and
   // triggers GlicInstanceObserver::OnInstanceWebClientCleared, resetting the
   // live conversation back to kIdle. Wait for the reloaded client to finish
-  // reconnecting so GuestView teardown is clean.
+  // reconnecting so teardown is clean.
   ASSERT_TRUE(content::ExecJs(instance->host().web_client_contents(),
                               "window.location.reload();"));
   ASSERT_OK(RunUntilEqual(

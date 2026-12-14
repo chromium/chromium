@@ -1234,7 +1234,7 @@ TEST_F(GlicViewTest,
   widget->Show();
   widget->Activate();
 
-  // Even when a WebContents is attached (<webview> mode), GlicView itself is
+  // Even when a WebContents is attached, GlicView itself is
   // unfocusable while covered by the native loading placeholder so keyboard Tab
   // traversal does not visit the hidden WebContents.
   EXPECT_EQ(view->GetFocusBehavior(), views::View::FocusBehavior::NEVER);

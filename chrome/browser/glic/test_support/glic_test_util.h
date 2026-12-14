@@ -239,10 +239,11 @@ bool IsSidePanelEnabled();
 
 BrowserWindowInterface* CreateBrowserWindow(Profile* profile);
 
-// The glic WebUI web contents.
+// The active WebContents inside GlicView (guest or overlay).
 DECLARE_ELEMENT_IDENTIFIER_VALUE(kGlicHostElementId);
 
-// The glic webview contents.
+// The glic guest contents (same WebContents as kGlicHostElementId when the
+// guest is shown).
 DECLARE_ELEMENT_IDENTIFIER_VALUE(kGlicContentsElementId);
 
 }  // namespace glic

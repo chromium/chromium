@@ -590,7 +590,7 @@ TEST_F(GlicWebClientManagerNavigationTest,
 // except for the sorry server's CAPTCHA challenge: a /sorry/ document served
 // with exactly 429 stays `kGuestError` so the guest is shown and the user can
 // solve it. (A bodiless 429 commits as an error page instead, which the
-// no-webview browser tests cover.)
+// browser tests cover.)
 TEST_F(GlicWebClientManagerNavigationTest,
        SorryPageKeepsGuestErrorOnlyForHttp429) {
   GlicWebClientManager manager;

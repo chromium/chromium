@@ -65,8 +65,8 @@ std::optional<GURL> RewriteGlicCicTargetUrl(
     std::string_view method,
     const std::optional<url::Origin>& request_initiator);
 
-// Proxying URLLoaderFactory for frames in the Glic guest primary page in
-// `GlicNoWebview` mode when `features::kGlicCic` is enabled:
+// Proxying URLLoaderFactory for frames in the Glic guest primary page when
+// `features::kGlicCic` is enabled:
 // - On `kNavigation`: intercepts `GET`/`HEAD` requests on the Glic guest origin
 //   whose path matches `guest_path_` or ends in `/glic` or `/glic/` (primary
 //   main frame only, unless `glic_passthrough=1`), as well as `/cic/`

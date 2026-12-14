@@ -22,9 +22,9 @@ namespace glic {
 // modal dialog managers and ensures it is safely cleared when WebContents
 // are removed or upon destruction of the delegate/embedder.
 //
-// In NoWebview mode, Glic hosts both the guest WebContents and the
-// loading/error WebUI overlay. This helper supports managing delegates for
-// both contents simultaneously, preventing modal dialog crashes and deadlocks.
+// Glic hosts both the guest WebContents and the loading/error WebUI overlay.
+// This helper supports managing delegates for both contents simultaneously,
+// preventing modal dialog crashes and deadlocks.
 class ScopedModalDialogManagerDelegate {
  public:
   explicit ScopedModalDialogManagerDelegate(

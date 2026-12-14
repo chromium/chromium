@@ -20,10 +20,10 @@ class RenderFrameHost;
 
 namespace glic {
 
-// PwcPermissionDelegate implementation for Glic in GlicNoWebview mode.
-// Handles permissions requested by the Glic guest web contents (e.g.
-// microphone for Gemini Live, geolocation, clipboard) by checking Glic-specific
-// user preferences and enterprise policies.
+// PwcPermissionDelegate implementation for Glic. Handles permissions requested
+// by the Glic guest web contents (e.g. microphone for Gemini Live, geolocation,
+// clipboard) by checking Glic-specific user preferences and enterprise
+// policies.
 class GlicPwcPermissionDelegate : public pwc::PwcPermissionDelegate {
  public:
   explicit GlicPwcPermissionDelegate(Profile* profile);

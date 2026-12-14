@@ -397,8 +397,8 @@ class GeicClipboardPolicyBrowserTest : public GlicBrowserTest {
   ScopedPageContextEligibilityForTesting scoped_eligibility_;
 };
 
-// Verifies that under `GlicProvider::kGeminiEnterprise` (which runs in
-// `NoWebview` mode), an Enterprise `DataControlsRules` CLIPBOARD BLOCK rule
+// Verifies that under `GlicProvider::kGeminiEnterprise`, an Enterprise
+// `DataControlsRules` CLIPBOARD BLOCK rule
 // with `"gemini_in_chrome": true`:
 // 1. Intercepts a real renderer `Paste()` into the GEiC guest DOM, shows
 //    `kClipboardPasteBlock`, uploads an `EVENT_RESULT_BLOCKED` audit report,
@@ -491,7 +491,7 @@ IN_PROC_BROWSER_TEST_F(
 }
 
 // Verifies that a CLIPBOARD WARN rule targeting `"gemini_in_chrome": true`
-// shows `kClipboardPasteWarn` over the GEiC `NoWebview` guest:
+// shows `kClipboardPasteWarn` over the GEiC guest:
 // 1. Cancelling the warning leaves the GEiC guest `<textarea>` empty and
 //    reports `EVENT_RESULT_WARNED`.
 // 2. Bypassing the warning populates the GEiC guest `<textarea>` with the

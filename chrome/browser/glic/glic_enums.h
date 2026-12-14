@@ -148,12 +148,11 @@ enum class EmbedderType {
 //
 // This is derived by `Host` rather than reported to it. The client is ready
 // exactly when `mojom::WebClientState` says it has come up, so `kReady` and
-// the web client state machine cannot disagree in either direction. Whoever
-// hosts the client -- chrome://glic, or the GlicNoWebview overlay -- supplies
-// only the one bit the browser cannot see for itself: whether a client that is
-// not up yet is still loading or has failed. This lets browser-side code wait
-// on the client without knowing which host is in use, or anything about its
-// internal state machine.
+// the web client state machine cannot disagree in either direction.
+// `GlicWebContentsManagerImpl` supplies only the one bit the browser cannot see
+// for itself: whether a client that is not up yet is still loading or has
+// failed. This lets browser-side code wait on the client without knowing
+// anything about its internal state machine.
 //
 // Responsiveness is a separate axis: a client that is up but unresponsive
 // (`WebClientState::kUnresponsive`) is still `kReady` here, because it can
@@ -196,14 +195,7 @@ enum class GuestState {
 // failures that prevent the client from reaching a usable state; errors raised
 // by a client that is already running are a separate concept.
 //
-// This describes the *cause* of a failure, not the panel that was shown. The
-// same causes exist whether the client is hosted in a <webview> by
-// chrome://glic or rendered directly by the GlicNoWebview overlay, so the
-// browser can be the single source of truth for recording them in both worlds.
-// The host page reports its cause over mojo as mojom::ClientLoadErrorReason
-// and GlicPageHandler translates it into this enum; the overlay reports this
-// enum directly. A cause with no webview analogue therefore needs no mojom
-// change.
+// This describes the *cause* of a failure, not the panel that was shown.
 //
 // These values are persisted to logs. Entries should not be renumbered and
 // numeric values should never be reused.
@@ -258,14 +250,12 @@ enum class ClientLoadErrorReason {
   // The web client loaded but reported a fatal error.
   kClientError = 10,
 
-  // Timeouts when waiting for the web client to connect or become ready.
-  // In the webview world, these are owned by the chrome://glic host page.
-  // In the no-webview world, GlicWebContentsManagerImpl owns the load
-  // timeout.
+  // Timeouts when waiting for the web client to connect or become ready, owned
+  // by `GlicWebContentsManagerImpl`.
 
-  // The host page or manager gave up waiting for the web client to connect
-  // before a guest navigation started (or when no more specific timeout stage
-  // applies). Before M160, also covered all guest load timeouts.
+  // Timed out while waiting for the web client to connect before a guest
+  // navigation started (or when no more specific timeout stage applies). Before
+  // M160, also covered all guest load timeouts.
   kClientLoadTimeout = 11,
 
   // A warmed client never became ready after the panel was shown.
@@ -314,9 +304,8 @@ enum class ClientLoadErrorReason {
   // The guest renderer process was terminated due to a code integrity failure.
   kGuestProcessIntegrityFailure = 22,
 
-  // More specific client load timeout stages in NoWebview mode (see
-  // kClientLoadTimeout), reported as kClientLoadTimeout before M160 (and in
-  // legacy webview mode).
+  // More specific client load timeout stages (see kClientLoadTimeout), reported
+  // as kClientLoadTimeout before M160.
 
   // Timed out while a guest primary-main-frame navigation was still in
   // progress (started, not yet committed or finished).
@@ -339,10 +328,9 @@ enum class ClientLoadErrorReason {
   // notice telling them about it is shown instead of the client.
   kProviderSwitchNotice = 27,
 
-  // More specific blocked guest navigation targets in NoWebview mode (see
-  // kGuestOriginBlocked), reported as kGuestOriginBlocked before M160 (and in
-  // legacy webview mode). kGuestOriginBlocked itself now only covers blocked
-  // HTTP(S) navigations to third-party origins.
+  // More specific blocked guest navigation targets (see kGuestOriginBlocked),
+  // reported as kGuestOriginBlocked before M160. kGuestOriginBlocked itself now
+  // only covers blocked HTTP(S) navigations to third-party origins.
 
   // The blocked navigation targeted the configured guest origin itself, which
   // the PrivilegedWebContents policy rejected (for example a non-HTTPS guest

@@ -1275,9 +1275,9 @@ enum TooltipImpressionType {
 
 // LINT.ThenChange(//tools/metrics/histograms/metadata/glic/enums.xml:GlicTooltipMultiTabImpression)
 
-// Access to the browser from the web client by proxy through the WebUI.
+// Access to the browser from the web client.
 // A single WebClientHandler will provide access to the browser for only
-// a single web client. If the webview navigates or refreshes, a new
+// a single web client. If the guest navigates or refreshes, a new
 // WebClientHandler is created.
 interface WebClientHandler {
   // Reports API request count metrics from the web client.
@@ -1514,9 +1514,11 @@ interface WebClientHandler {
   // possibly happen during teardown.
   GetUserProfileInfo() => (UserProfileInfo? profile_info);
 
-  // Sync signin cookies to webview. This is the same as
-  // `PageHandler.SyncWebviewCookies()`, except this call originates from the
-  // webview.
+  // Deprecated no-op kept for web client compatibility
+  // (`refreshSignInCookies`). The guest shares the profile's default storage
+  // partition so cookies do not need to be synced; logs the API request and
+  // immediately returns true.
+  // TODO(b/534807813): Remove once refreshSignInCookies() no longer calls this.
   SyncCookies() => (bool success);
 
   // Notifies the browser that the client error dialog state has changed.
@@ -1611,9 +1613,9 @@ interface WebClientHandler {
   // disabled.
   MaybeRefreshUserStatus();
 
-  // Returns whether the debugger is attached to the webview.
-  // This is useful for debugging the webview without having the responsiveness
-  // check get in the way.
+  // Returns whether a debugger is attached to the guest.
+  // This is useful for debugging without having the responsiveness check get in
+  // the way.
   IsDebuggerAttached() => (bool is_attached_to_webview);
 
   // Subscribe to be notified when meta tags change. Sends the current state on

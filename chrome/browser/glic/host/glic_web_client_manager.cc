@@ -929,11 +929,11 @@ void GlicWebClientManager::OnPrimaryNavigationFinished(
     content::NavigationHandle* navigation_handle) {
   const int64_t navigation_id = navigation_handle->GetNavigationId();
   if (!navigation_handle->HasCommitted()) {
-    // In NoWebview mode, PwcNavigationThrottle cancels navigations to
-    // disallowed origins (e.g. when a user clicks "Go back" on a security
-    // interstitial and it navigates to a default safe page like about:blank
-    // or chrome://newtab, or when a Workforce Auth Portal redirect continues
-    // to a 3P IdP). Transition directly to the appropriate error state.
+    // PwcNavigationThrottle cancels navigations to disallowed origins (e.g.
+    // when a user clicks "Go back" on a security interstitial and it navigates
+    // to a default safe page like about:blank or chrome://newtab, or when a
+    // Workforce Auth Portal redirect continues to a 3P IdP). Transition
+    // directly to the appropriate error state.
     if (auto* privileged =
             pwc::PrivilegedWebContents::FromWebContents(web_contents())) {
       const GURL& url = navigation_handle->GetURL();

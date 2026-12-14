@@ -108,9 +108,8 @@ std::optional<mojom::ErrorPanelType> ErrorForProfileReadyState(
   }
 }
 
-// Mirrors the webview client's mapping of ProfileReadyState to
-// ClientLoadErrorReason. Only called when ErrorForProfileReadyState() returns
-// an error.
+// Maps ProfileReadyState to ClientLoadErrorReason. Only called when
+// ErrorForProfileReadyState() returns an error.
 ClientLoadErrorReason ReasonForProfileReadyState(
     mojom::ProfileReadyState ready_state) {
   switch (ready_state) {
@@ -624,9 +623,8 @@ void GlicWebContentsManagerImpl::TransitionTo(DisplayState next_state) {
     native_loading_changed_callbacks_.Notify(false);
   }
 
-  // The guest is mounted only while it's the WebContents shown in the panel.
-  // Unlike <webview> mode, a visible panel can be showing the loading/error
-  // overlay WebContents instead, so visibility alone isn't enough here.
+  // The guest is mounted only while it's the WebContents shown in the panel (as
+  // opposed to the loading/error overlay WebContents).
   web_client_manager_.SetGuestMounted(state_ == DisplayState::kShowingGuest);
 }
 

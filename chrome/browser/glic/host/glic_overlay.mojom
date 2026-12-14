@@ -44,9 +44,8 @@ interface GlicOverlayPage {
   SetOverlayState(OverlayState state);
 };
 
-// Interface implemented by C++ (GlicOverlayUI / GlicNoWebviewContentsManager)
-// and
-// called by WebUI.
+// Interface implemented by C++ (GlicOverlayContentsManager, bound via
+// GlicOverlayUI) and called by WebUI.
 interface GlicOverlayPageHandler {
   // Called when the user clicks the retry or reload button on an error panel.
   OnRetryClicked();

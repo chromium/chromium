@@ -5887,7 +5887,7 @@ TEST_F(GlicExperimentalTriggeringCoordinatorTest,
                                            registration_future.GetCallback());
 
   // Wait until the Mojo request arrives at fake_client, then drop the pipe
-  // without replying (simulating a mid-handshake <webview> reload).
+  // without replying (simulating a mid-handshake guest reload).
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return fake_client.has_held_updates_reply(); }));
   fake_client.DisconnectWithoutReplying();
@@ -6336,7 +6336,7 @@ TEST_F(GlicExperimentalTriggeringCoordinatorWithTabTest,
             TaskUpdate::State::kRunning);
 
   // Simulate GlicInstanceImpl::CloseInstanceAndShutdown notifying synchronously
-  // right before <webview> teardown drops the Mojo updates pipe.
+  // right before guest teardown drops the Mojo updates pipe.
   test_triggering_manager_.NotifyInstanceWillBeDestroyed(
       GlicExperimentalTriggeringManager::InstanceTeardownReason::kTabClosed);
   test_triggering_manager_.ResetHandler();

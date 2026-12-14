@@ -240,9 +240,8 @@ class GlicInvokeBrowserTest : public GlicBrowserTestMixin<PlatformBrowserTest> {
   // `Host` derives readiness from the web client connection, and hosts can
   // only report failure, so a test cannot fake a non-ready client while a
   // healthy one is connected; it has to actually become unusable. Navigating
-  // the guest away does not work under `GlicNoWebview`, where the load is
-  // dropped and the client stays up, so the renderer is killed instead: that
-  // reaches the host the same way whichever way the client is hosted.
+  // the guest away drops the load and keeps the client up, so the renderer is
+  // killed instead to reach the host.
   [[nodiscard]] TestResult<> DisconnectWebClient(GlicInstanceImpl* instance) {
     content::RenderProcessHost* client_process =
         instance->host().GetWebClientRenderProcessHost();
@@ -1801,7 +1800,7 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeNeverReadyClientBrowserTest,
   EXPECT_EQ(error_future.Get(), GlicInvokeError::kInstanceHibernated);
 }
 
-// Firing the NoWebview unconnected hibernation timer while a show-only
+// Firing the unconnected hibernation timer while a show-only
 // invocation is waiting must hibernate via GlicInstanceImpl and cancel the
 // invocation rather than stranding WaitForClientReadyTask.
 IN_PROC_BROWSER_TEST_F(GlicInvokeNeverReadyClientBrowserTest,

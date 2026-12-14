@@ -43,10 +43,8 @@ GlicPwcPermissionDelegate::GetPermissionStatus(
 
   switch (type) {
     case ContentSettingsType::MEDIASTREAM_MIC:
-      // Matches the webview (webview.ts), which always allows mic requests on
-      // all platforms.
-      // TODO(b/568819844): Gate on prefs::kGlicMicrophoneEnabled in both
-      // modes.
+      // Always allows mic requests on all platforms.
+      // TODO(b/568819844): Gate on prefs::kGlicMicrophoneEnabled.
       return PermissionResult(PermissionStatus::GRANTED);
 
     case ContentSettingsType::GEOLOCATION:

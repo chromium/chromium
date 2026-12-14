@@ -379,8 +379,8 @@ extern const base::FeatureParam<base::TimeDelta>
     kGlicExperimentalTriggeringBackgroundOptInTimeout;
 #endif  // BUILDFLAG(IS_ANDROID)
 // Serves the Glic API bundle at `chrome__glic_api.js` (relative to the guest
-// document) to allowed consumer Gemini NoWebview guest frames instead of
-// sending it via `glic-bootstrap` postMessage.
+// document) to allowed consumer Gemini guest frames instead of sending it via
+// `glic-bootstrap` postMessage.
 BASE_DECLARE_FEATURE(kGlicApiBundleResource);
 
 // Enables loading the Google-internal CiC client inside the Glic guest via a

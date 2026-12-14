@@ -43,8 +43,8 @@ enum class GlicNetworkWarmupResult {
 // LINT.ThenChange(//tools/metrics/histograms/metadata/glic/enums.xml:GlicNetworkWarmupResult)
 
 // Coordinates startup, periodic, and signal-driven network-only resource
-// warming for a profile under PrivilegedWebContents (GlicNoWebview), without
-// creating a renderer process.
+// warming for a profile under PrivilegedWebContents, without creating a
+// renderer process.
 class GlicNetworkWarmupController {
  public:
   // Upper bound on the number of subresources warmed from a single entry

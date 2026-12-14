@@ -189,9 +189,8 @@ void GlicMediaPermissionHelper::OnMicPermissionDialogResult(
   }
 
   // Request the OS permission directly rather than through
-  // MediaCaptureDevicesDispatcher: with GlicNoWebview,
-  // GlicPwcPermissionDelegate grants the mic, which skips Chrome's usual prompt
-  // for missing Android permissions.
+  // MediaCaptureDevicesDispatcher: GlicPwcPermissionDelegate grants the mic,
+  // which skips Chrome's usual prompt for missing Android permissions.
   mic_permission_ui->RequestMicOsPermission(
       contents->GetTopLevelNativeWindow(),
       mojo::WrapCallbackWithDefaultInvokeIfNotRun(

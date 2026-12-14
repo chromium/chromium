@@ -40,7 +40,7 @@ namespace glic {
 
 // Throttle that injects Glic custom HTTP request headers (X-Glic,
 // X-Glic-Chrome-Version, X-Glic-Chrome-Channel) on requests originating from
-// the Glic guest WebContents when running in NoWebview mode.
+// the Glic guest WebContents.
 class GlicURLLoaderThrottle : public blink::URLLoaderThrottle {
  public:
   static std::unique_ptr<GlicURLLoaderThrottle> MaybeCreate(
@@ -73,7 +73,7 @@ class GlicURLLoaderThrottle : public blink::URLLoaderThrottle {
 };
 
 // Proxying URLLoaderFactory for subresource requests issued by the Glic guest
-// primary main frame in NoWebview mode:
+// primary main frame:
 // - Serves `chrome__glic_api.js` (relative to the guest document) directly from
 //   browser memory with hash-based V8 bytecode caching enabled when
 //   `GlicProviderSpec::SupportsApiBundleResource()` is true and the origin is

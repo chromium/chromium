@@ -190,8 +190,8 @@ class Host : public GlicSharingManagerProvider {
     // TODO(b/409332639): These signals are dubious, is this what window
     // controller really wants to know?
 
-    // Called when the active WebContents in the host changes (e.g. in
-    // NoWebview mode when swapping between the overlay WebUI and guest).
+    // Called when the active WebContents in the host changes (e.g. when
+    // swapping between the overlay WebUI and guest).
     virtual void ActiveWebContentsChanged(content::WebContents* new_contents) {}
     // Called after the host creates new contents in `Awaken()` (when waking
     // from hibernation or reloading). Note that active UI embedders
@@ -200,6 +200,8 @@ class Host : public GlicSharingManagerProvider {
     // constructors and only observe `ContentsCreated()` during `Reload()`.
     virtual void ContentsCreated() {}
 
+    // TODO(b/534807813): Remove dead WebUiStateChanged / primary_webui_state_
+    // plumbing (no longer notified by Host).
     // Called when the WebUI state changes in the glic WebUI.
     // If the glic WebUI is destroyed, the webUI state is returned to
     // kUninitialized.
@@ -391,6 +393,8 @@ class Host : public GlicSharingManagerProvider {
   void AddObserver(Observer* observer);
   void RemoveObserver(Observer* observer);
 
+  // TODO(b/534807813): Remove dead primary_webui_state_ plumbing (always
+  // kUninitialized).
   // Returns the current WebUI state, or kUninitialized if there is no active
   // glic WebUI.
   const mojom::WebUiState& GetPrimaryWebUiState() const {

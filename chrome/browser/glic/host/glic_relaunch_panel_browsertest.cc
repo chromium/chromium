@@ -22,7 +22,7 @@ struct RelaunchPanelVariant {
   const char* name;
 };
 
-// Opens Glic and shows the relaunch-required panel of its NoWebview overlay
+// Opens Glic and shows the relaunch-required panel of its overlay
 // for each pending provider change.
 class GlicRelaunchPanelBrowserTest
     : public GlicBrowserTest,

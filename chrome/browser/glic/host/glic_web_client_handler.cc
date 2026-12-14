@@ -393,11 +393,7 @@ class DebouncerDeduper {
 
 }  // namespace
 
-// WARNING: One instance of this class is created per WebUI navigated to
-// chrome://glic. The design and implementation of this class, which plumbs
-// events through GlicKeyedService to other components, relies on the assumption
-// that there is exactly 1 WebUI instance. If this assumption is ever violated
-// then many classes will break.
+// One instance of this class is created per guest WebClient connection.
 class GlicWebClientHandler
     : public mojom::WebClientHandler,
       public GlicWebClientAccess,

@@ -176,10 +176,8 @@ inline constexpr char kGlicRolloutEligibility[] =
 // Dict pref that records user status.
 inline constexpr char kGlicUserStatus[] = "glic.user_status";
 
-// Integer pref that records the zoom level for the Glic webview as a
-// percentage (e.g. 100 indicates 100%). Note that zoom level is already
-// persisted in the glic webview partition - this pref is only used for
-// recording usage metrics.
+// Integer pref that stores the zoom level for the Glic guest as a percentage
+// (e.g. 100 indicates 100%).
 inline constexpr char kGlicZoomLevel[] = "glic.zoom_level";
 
 // Time pref that records the last time GlicNetworkWarmer successfully warmed

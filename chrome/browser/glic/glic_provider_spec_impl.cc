@@ -571,7 +571,7 @@ class GeminiEnterpriseGlicProviderSpec final : public GlicProviderSpec,
     return GlicProviderKey::GeminiEnterprise(GetGuestUrlKey());
   }
 
-  // GEiC only loads in NoWebview mode, so it never used the webview partition.
+  // GEiC never ran in the webview, so it never used the webview partition.
   bool MigratesWebviewLocalStorage() const override { return false; }
 
   bool RequiresGeminiAccountEligibility() const override { return false; }

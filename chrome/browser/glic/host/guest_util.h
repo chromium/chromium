@@ -100,7 +100,8 @@ bool IsGeminiOrigin(const url::Origin& origin);
 // timing out.
 base::TimeDelta GetMaxLoadingTime();
 
-// Returns the StoragePartitionConfig for the Glic webview storage partition.
+// Returns the StoragePartitionConfig for the legacy Glic webview storage
+// partition (used for localStorage migration).
 content::StoragePartitionConfig GetGlicStoragePartitionConfig(
     content::BrowserContext* browser_context);
 
