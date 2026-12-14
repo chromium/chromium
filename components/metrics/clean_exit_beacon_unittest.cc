@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 
+#include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
@@ -383,7 +384,114 @@ TEST_F(CleanExitBeaconTest, WriteBeaconValueDoesNotFollowSymlink) {
                    user_data_dir_path, kCleanExitBeaconFilename)
                    .has_value());
 }
+
+// Tests that writing the beacon file replaces a dangling symlink instead of
+// creating its target.
+TEST_F(CleanExitBeaconTest, WriteBeaconValueReplacesDanglingSymlink) {
+  base::ScopedTempDir other_dir;
+  ASSERT_TRUE(other_dir.CreateUniqueTempDir());
+  const base::FilePath target_path =
+      other_dir.GetPath().AppendASCII("missing_target");
+  ASSERT_FALSE(base::PathExists(target_path));
+
+  const base::FilePath user_data_dir_path = user_data_dir_.GetPath();
+  const base::FilePath beacon_file_path =
+      user_data_dir_path.Append(kCleanExitBeaconFilename);
+  ASSERT_TRUE(base::CreateSymbolicLink(target_path, beacon_file_path));
+
+  TestCleanExitBeacon clean_exit_beacon(&prefs_, user_data_dir_path);
+  clean_exit_beacon.WriteBeaconValue(/*exited_cleanly=*/false,
+                                     /*is_extended_safe_mode=*/true);
+  histogram_tester_.ExpectUniqueSample(
+      "Variations.ExtendedSafeMode.BeaconFileWrite",
+      BeaconFileWriteResult::kSuccess, 1);
+
+  EXPECT_FALSE(base::PathExists(target_path));
+  base::FilePath link_target;
+  EXPECT_FALSE(base::ReadSymbolicLink(beacon_file_path, &link_target));
+  std::string beacon_file_contents;
+  ASSERT_TRUE(base::ReadFileToString(beacon_file_path, &beacon_file_contents));
+  EXPECT_EQ(beacon_file_contents,
+            "{\"user_experience_metrics.stability.exited_cleanly\":false,"
+            "\"variations_crash_streak\":0}");
+  EXPECT_FALSE(base::GetLatestTemporaryFileWithNamePrefix(
+                   user_data_dir_path, kCleanExitBeaconFilename)
+                   .has_value());
+}
 #endif  // BUILDFLAG(IS_POSIX)
+
+#if BUILDFLAG(IS_IOS)
+// Tests that updating an existing regular beacon file on iOS writes in place
+// (preserving the inode and avoiding temp-file + rename()) and truncates
+// trailing bytes when the serialized content shrinks.
+TEST_F(CleanExitBeaconTest, WriteBeaconValuePreservesInodeAndTruncatesInPlace) {
+  const base::FilePath user_data_dir_path = user_data_dir_.GetPath();
+  const base::FilePath beacon_file_path =
+      user_data_dir_path.Append(kCleanExitBeaconFilename);
+
+  TestCleanExitBeacon clean_exit_beacon(&prefs_, user_data_dir_path);
+  // First write ("false", 86 bytes) creates the beacon file.
+  clean_exit_beacon.WriteBeaconValue(/*exited_cleanly=*/false,
+                                     /*is_extended_safe_mode=*/false);
+  base::stat_wrapper_t initial_stat;
+  ASSERT_EQ(base::File::Stat(beacon_file_path, &initial_stat), 0);
+
+  // Second write ("true", 85 bytes) must update the same inode and truncate
+  // the extra trailing byte so the JSON remains valid.
+  clean_exit_beacon.WriteBeaconValue(/*exited_cleanly=*/true,
+                                     /*is_extended_safe_mode=*/false);
+  base::stat_wrapper_t after_shrink_stat;
+  ASSERT_EQ(base::File::Stat(beacon_file_path, &after_shrink_stat), 0);
+  EXPECT_EQ(after_shrink_stat.st_ino, initial_stat.st_ino);
+
+  std::string beacon_file_contents;
+  ASSERT_TRUE(base::ReadFileToString(beacon_file_path, &beacon_file_contents));
+  EXPECT_EQ(beacon_file_contents,
+            "{\"user_experience_metrics.stability.exited_cleanly\":true,"
+            "\"variations_crash_streak\":0}");
+
+  // Third write ("false", 86 bytes) grows the file back in place.
+  clean_exit_beacon.WriteBeaconValue(/*exited_cleanly=*/false,
+                                     /*is_extended_safe_mode=*/false);
+  base::stat_wrapper_t after_grow_stat;
+  ASSERT_EQ(base::File::Stat(beacon_file_path, &after_grow_stat), 0);
+  EXPECT_EQ(after_grow_stat.st_ino, initial_stat.st_ino);
+
+  ASSERT_TRUE(base::ReadFileToString(beacon_file_path, &beacon_file_contents));
+  EXPECT_EQ(beacon_file_contents,
+            "{\"user_experience_metrics.stability.exited_cleanly\":false,"
+            "\"variations_crash_streak\":0}");
+
+  histogram_tester_.ExpectUniqueSample(
+      "Variations.ExtendedSafeMode.BeaconFileWrite",
+      BeaconFileWriteResult::kSuccess, 3);
+  EXPECT_FALSE(base::GetLatestTemporaryFileWithNamePrefix(
+                   user_data_dir_path, kCleanExitBeaconFilename)
+                   .has_value());
+}
+
+// Tests that a non-symlink open failure on iOS (such as a directory at the
+// beacon file path) logs kFailure directly instead of falling back to the
+// temp-file + rename() path.
+TEST_F(CleanExitBeaconTest, WriteBeaconValueLogsFailureOnDirectory) {
+  const base::FilePath user_data_dir_path = user_data_dir_.GetPath();
+  const base::FilePath beacon_file_path =
+      user_data_dir_path.Append(kCleanExitBeaconFilename);
+  ASSERT_TRUE(base::CreateDirectory(beacon_file_path));
+
+  TestCleanExitBeacon clean_exit_beacon(&prefs_, user_data_dir_path);
+  clean_exit_beacon.WriteBeaconValue(/*exited_cleanly=*/false,
+                                     /*is_extended_safe_mode=*/true);
+
+  histogram_tester_.ExpectUniqueSample(
+      "Variations.ExtendedSafeMode.BeaconFileWrite",
+      BeaconFileWriteResult::kFailure, 1);
+  EXPECT_TRUE(base::DirectoryExists(beacon_file_path));
+  EXPECT_FALSE(base::GetLatestTemporaryFileWithNamePrefix(
+                   user_data_dir_path, kCleanExitBeaconFilename)
+                   .has_value());
+}
+#endif  // BUILDFLAG(IS_IOS)
 
 TEST_F(CleanExitBeaconTest, WriteBeaconValueWhenExitingCleanly) {
   const base::FilePath user_data_dir_path = user_data_dir_.GetPath();

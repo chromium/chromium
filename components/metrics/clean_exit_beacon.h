@@ -56,14 +56,15 @@ enum class BeaconFileState {
 
 // Denotes the result of writing the beacon file. Exposed for testing.
 //
-// Values 0 and 1 match the BooleanSuccess values that were logged before M158.
+// Values 0 and 1 match the BooleanSuccess values that were logged before M159.
 //
 // These values are persisted to logs. Entries should not be renumbered and
 // numeric values should never be reused.
 // LINT.IfChange(BeaconFileWriteResult)
 enum class BeaconFileWriteResult {
-  // Generic failure. As of M158, only logged on Windows; other platforms log
-  // the more specific failure values below.
+  // Generic failure. As of M159, logged on Windows and for iOS in-place write
+  // failures; other platforms (and the iOS temp-file fallback) log the more
+  // specific failure values below.
   kFailure = 0,
   kSuccess = 1,
   kCreateTempFileFailed = 2,

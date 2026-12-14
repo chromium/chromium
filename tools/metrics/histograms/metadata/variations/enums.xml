@@ -38,9 +38,10 @@ chromium-metrics-reviews@google.com.
 
 <enum name="BeaconFileWriteResult">
   <int value="0" label="Failure">
-    Generic failure. Before M158, logged for all failures on all platforms, when
-    this histogram was a BooleanSuccess histogram. As of M158, only logged on
-    Windows; other platforms log the more specific failure values.
+    Generic failure. Before M159, logged for all failures on all platforms, when
+    this histogram was a BooleanSuccess histogram. As of M159, logged on Windows
+    and for iOS in-place write failures; other platforms (and the iOS temp-file
+    fallback) log the more specific failure values.
   </int>
   <int value="1" label="Success"/>
   <int value="2" label="Failed to create temporary file"/>

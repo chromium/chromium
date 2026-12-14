@@ -212,19 +212,17 @@ std::unique_ptr<base::Value> MaybeGetFileContents(
   return beacon_file_contents;
 }
 
-// Writes `data` to the beacon file at `path`.
-//
-// On POSIX, writes to a new temp file and rename()s it over `path`, so that a
+#if BUILDFLAG(IS_POSIX)
+// Writes `data` to a new temp file and rename()s it over `path`, so that a
 // symlink planted at `path` by a compromised sandboxed process with write
 // access to the user data dir (e.g. the network service on macOS) is replaced,
-// not followed. Not done on Windows, where ReplaceFile() can fail transiently
-// (crbug.com/1099284).
+// not followed.
 //
 // ImportantFileWriter is not used here because it calls fsync(), which is too
 // slow for the startup and shutdown paths.
-BeaconFileWriteResult WriteBeaconFileContent(const base::FilePath& path,
-                                             std::string_view data) {
-#if BUILDFLAG(IS_POSIX)
+BeaconFileWriteResult WriteBeaconFileContentViaTempFile(
+    const base::FilePath& path,
+    std::string_view data) {
   base::FilePath temp_path;
   base::File temp_file = base::CreateAndOpenTemporaryFileInDir(
       path.DirName(), &temp_path, /*additional_flags=*/0,
@@ -243,10 +241,55 @@ BeaconFileWriteResult WriteBeaconFileContent(const base::FilePath& path,
     return BeaconFileWriteResult::kReplaceFailed;
   }
   return BeaconFileWriteResult::kSuccess;
+}
+#endif  // BUILDFLAG(IS_POSIX)
+
+#if BUILDFLAG(IS_IOS)
+// Writes `data` in place to `path` with FLAG_NO_FOLLOW, falling back to
+// WriteBeaconFileContentViaTempFile() if opening fails with FILE_ERROR_FAILED
+// (which ELOOP maps to for symlinks).
+//
+// On iOS, the beacon file is written synchronously on the main thread during
+// every foreground/background transition. Creating a temporary file and calling
+// rename() on every transition contends with concurrent APFS metadata/rename
+// operations on background threads and causes 0x8BADF00D watchdog kills
+// (crbug.com/596277890, crbug.com/468984722).
+BeaconFileWriteResult WriteBeaconFileContentInPlace(const base::FilePath& path,
+                                                    std::string_view data) {
+  base::File file(path, base::File::FLAG_CREATE_ALWAYS |
+                            base::File::FLAG_WRITE |
+                            base::File::FLAG_NO_FOLLOW);
+  if (!file.IsValid()) {
+    // ELOOP (symlink) maps to FILE_ERROR_FAILED; fall back to temp file +
+    // rename() so symlinks are replaced rather than followed.
+    if (file.error_details() == base::File::FILE_ERROR_FAILED) {
+      return WriteBeaconFileContentViaTempFile(path, data);
+    }
+    return BeaconFileWriteResult::kFailure;
+  }
+  if (!file.WriteAtCurrentPosAndCheck(base::as_byte_span(data))) {
+    return BeaconFileWriteResult::kFailure;
+  }
+  return BeaconFileWriteResult::kSuccess;
+}
+#endif  // BUILDFLAG(IS_IOS)
+
+// Writes `data` to the beacon file at `path`.
+//
+// Uses an in-place write with symlink fallback on iOS to avoid APFS rename()
+// contention on the main thread, temp-file + rename() on other POSIX platforms,
+// and base::WriteFile() on Windows (where ReplaceFile() can fail transiently;
+// see crbug.com/1099284).
+BeaconFileWriteResult WriteBeaconFileContent(const base::FilePath& path,
+                                             std::string_view data) {
+#if BUILDFLAG(IS_IOS)
+  return WriteBeaconFileContentInPlace(path, data);
+#elif BUILDFLAG(IS_POSIX)
+  return WriteBeaconFileContentViaTempFile(path, data);
 #else
   return base::WriteFile(path, data) ? BeaconFileWriteResult::kSuccess
                                      : BeaconFileWriteResult::kFailure;
-#endif  // BUILDFLAG(IS_POSIX)
+#endif  // BUILDFLAG(IS_IOS)
 }
 
 }  // namespace

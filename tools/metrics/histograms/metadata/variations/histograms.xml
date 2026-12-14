@@ -166,10 +166,10 @@ chromium-metrics-reviews@google.com.
     Denotes the result of writing the beacon file. Recorded immediately after
     Chrome tries to write the file.
 
-    Before M158, this was a BooleanSuccess histogram. Buckets 0 (failure) and 1
-    (success) are compatible with it; as of M158, bucket 0 is only logged on
-    Windows, and other platforms instead record the more specific failure
-    buckets.
+    Before M159, this was a BooleanSuccess histogram. Buckets 0 (failure) and 1
+    (success) are compatible with it; as of M159, bucket 0 is logged on Windows
+    and for iOS in-place write failures, while other platforms (and the iOS
+    temp-file fallback) record the more specific failure buckets.
 
     As of M102 for desktop and iOS and M103 for Android Chrome, any client may
     emit this metric. Prior to this, the metric was emitted by only clients in
