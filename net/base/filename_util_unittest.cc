@@ -322,10 +322,14 @@ TEST(FilenameUtilTest, FileURLConversion) {
     const base::FilePath::CharType expected_output[] =
         FILE_PATH_LITERAL("D:\\Blah\\\u2026\u2122.doc");
     EXPECT_EQ(expected_output, output.value());
+    EXPECT_EQ("file:///D:/Blah/%E2%80%A6%E2%84%A2.doc",
+              FilePathToFileURL(output).spec());
 #elif BUILDFLAG(IS_POSIX)
-    // No conversion should happen, and the invalid UTF-8 should be preserved.
+    // No conversion should happen, and the invalid UTF-8 should be preserved,
+    // including when converting back to a URL.
     const char expected_output[] = "/d:/Blah/\x85\x99.doc";
     EXPECT_EQ(expected_output, output.value());
+    EXPECT_EQ("file:///d:/Blah/%85%99.doc", FilePathToFileURL(output).spec());
 #endif
   }
 
@@ -339,10 +343,14 @@ TEST(FilenameUtilTest, FileURLConversion) {
     const base::FilePath::CharType expected_output[] =
         FILE_PATH_LITERAL("D:\\Blah\\\u2026\u2122.doc");
     EXPECT_EQ(expected_output, output.value());
+    EXPECT_EQ("file:///D:/Blah/%E2%80%A6%E2%84%A2.doc",
+              FilePathToFileURL(output).spec());
 #elif BUILDFLAG(IS_POSIX)
-    // No conversion should happen, and the invalid UTF-8 should be preserved.
+    // No conversion should happen, and the invalid UTF-8 should be preserved,
+    // including when converting back to a URL.
     const char expected_output[] = "/d:/Blah/\x85\x99.doc";
     EXPECT_EQ(expected_output, output.value());
+    EXPECT_EQ("file:///d:/Blah/%85%99.doc", FilePathToFileURL(output).spec());
 #endif
   }
 

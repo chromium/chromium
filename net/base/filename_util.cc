@@ -33,20 +33,30 @@ GURL FilePathToFileURL(const base::FilePath& path) {
 
   // GURL() strips some whitespace and trailing control chars which are valid
   // in file paths. It also interprets chars such as `%;#?` and maybe `\`, so we
-  // must percent encode these first. Reserve max possible length up front.
-  std::string utf8_path = path.AsUTF8Unsafe();
-  url_string.reserve(url_string.size() + (3 * utf8_path.size()));
+  // must percent encode these first. Non-ASCII bytes, which GURL() would
+  // escape anyway, are also percent encoded. Reserve max possible length up
+  // front.
+#if BUILDFLAG(IS_WIN)
+  std::string path_bytes = path.AsUTF8Unsafe();
+#else
+  // On POSIX, a FilePath is just bytes, which may not be valid UTF-8 or valid
+  // in the current locale. Use them as-is, since FileURLToFilePath() unescapes
+  // the URL back to the same bytes. Converting them from the locale's encoding
+  // can fail, or produce a URL that doesn't map back to the same path.
+  const std::string& path_bytes = path.value();
+#endif
+  url_string.reserve(url_string.size() + (3 * path_bytes.size()));
 
-  for (auto c : utf8_path) {
+  for (uint8_t c : path_bytes) {
     if (c == '%' || c == ';' || c == '#' || c == '?' ||
 #if BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
         c == '\\' ||
 #endif
-        c <= ' ') {
+        c <= ' ' || c >= 0x80) {
       url_string += '%';
-      base::AppendHexEncodedByte(static_cast<uint8_t>(c), url_string);
+      base::AppendHexEncodedByte(c, url_string);
     } else {
-      url_string += c;
+      url_string += static_cast<char>(c);
     }
   }
 
