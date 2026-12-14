@@ -266,7 +266,8 @@ emulator failures tracked in crbug.com/544212552.
   backend.
 - Obtains OAuth2 credentials and browser-validated upload endpoints
   (`IsValidContextUploadUrl()`) via `chrome.glicPrivate.getContextUploadConfig()`,
-  with a single token-refresh retry on HTTP 401 or gRPC `UNAUTHENTICATED` (16).
+  with a single token-refresh retry on HTTP 401 or OnePlatform ESF
+  `UNAUTHENTICATED` (16) (`google.rpc.Status` / `StreamBody.status`).
 - Caches uploaded descriptors in `chrome.storage.session` keyed per
   `(documentId, tabId)` and validated by APC content SHA-256 with a 5-minute
   TTL (with in-flight deduplication per `(documentId, tabId, sha256Hex)`).

@@ -11,6 +11,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/strings/strcat.h"
+#include "base/strings/string_view_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/sequenced_task_runner.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
@@ -130,16 +131,32 @@ void AppendStringField(std::vector<uint8_t>* out,
   AppendBytesField(out, field_number, base::as_byte_span(str));
 }
 
-std::string BuildGrpcWebProcessFileSuccessStream(std::string_view reference_id,
-                                                 std::string_view cache_key,
-                                                 std::string_view blob_id) {
-  // Frame 1: intermediate IN_PROGRESS (status = 2) DataMessage to verify
-  // multi-chunk streaming gRPC-Web frame assembly.
+std::vector<uint8_t> BuildGoogleRpcStatus(uint64_t code,
+                                          std::string_view message) {
+  std::vector<uint8_t> status;
+  if (code != 0) {
+    AppendVarintField(&status, 1, code);
+  }
+  if (!message.empty()) {
+    AppendStringField(&status, 2, message);
+  }
+  return status;
+}
+
+std::vector<uint8_t> BuildEsfProcessFileSuccessStream(
+    std::string_view reference_id,
+    std::string_view cache_key,
+    std::string_view blob_id) {
+  // Message 1: intermediate IN_PROGRESS (status = 2) WebProcessFileResponse
+  // carrying `reference_id`, matching OnePlatform ESF streaming responses.
+  std::vector<uint8_t> initial_attachment;
+  AppendStringField(&initial_attachment, 6, reference_id);
   std::vector<uint8_t> progress_proto;
+  AppendBytesField(&progress_proto, 1, initial_attachment);
   AppendVarintField(&progress_proto, 3, 2);
 
-  // Frame 2: terminal SUCCESS (status = 1) DataMessage with FileAttachment
-  // (file_id = 1 -> FileID.blob_id = 11 -> BlobID.blob_id = 1,
+  // Message 2: terminal SUCCESS (status = 1) WebProcessFileResponse with
+  // FileAttachment (file_id = 1 -> FileID.blob_id = 11 -> BlobID.blob_id = 1,
   // reference_id = 6) & ProcessedFileData (cache_key = 1).
   std::vector<uint8_t> attachment;
   if (!blob_id.empty()) {
@@ -159,25 +176,19 @@ std::string BuildGrpcWebProcessFileSuccessStream(std::string_view reference_id,
   AppendVarintField(&response_proto, 3, 1);
   AppendBytesField(&response_proto, 4, processed_data);
 
-  const std::string trailer = "grpc-status: 0\r\n";
-  std::string body;
-  auto append_frame = [&](uint8_t flag, base::span<const uint8_t> frame) {
-    const uint32_t len = static_cast<uint32_t>(frame.size());
-    body.push_back(static_cast<char>(flag));
-    body.push_back(static_cast<char>((len >> 24) & 0xff));
-    body.push_back(static_cast<char>((len >> 16) & 0xff));
-    body.push_back(static_cast<char>((len >> 8) & 0xff));
-    body.push_back(static_cast<char>(len & 0xff));
-    body.append(reinterpret_cast<const char*>(frame.data()), frame.size());
-  };
-
-  append_frame(0x00, progress_proto);
-  append_frame(0x00, response_proto);
-  append_frame(0x80, base::as_byte_span(trailer));
-  return body;
+  // Encode as `google.rpc.StreamBody`:
+  //   field 1 = repeated bytes messages
+  //   field 15 = repeated bytes noop (both zero-length ESF alignment padding
+  //     `\x7a\x00` and non-empty keepalive payload; must be ignored cleanly)
+  std::vector<uint8_t> stream_body;
+  AppendBytesField(&stream_body, 1, progress_proto);
+  AppendStringField(&stream_body, 15, "");
+  AppendStringField(&stream_body, 15, "esf-keepalive-noop");
+  AppendBytesField(&stream_body, 1, response_proto);
+  return stream_body;
 }
 
-std::string BuildGrpcWebProcessFileAttachmentErrorStream() {
+std::vector<uint8_t> BuildEsfProcessFileAttachmentErrorStream() {
   std::vector<uint8_t> status_proto;
   AppendVarintField(&status_proto, 1, 13);  // INTERNAL
 
@@ -189,21 +200,58 @@ std::string BuildGrpcWebProcessFileAttachmentErrorStream() {
   AppendBytesField(&response_proto, 1, attachment);
   AppendVarintField(&response_proto, 3, 1);  // SUCCESS
 
-  const std::string trailer = "grpc-status: 0\r\n";
-  std::string body;
-  auto append_frame = [&](uint8_t flag, base::span<const uint8_t> frame) {
-    const uint32_t len = static_cast<uint32_t>(frame.size());
-    body.push_back(static_cast<char>(flag));
-    body.push_back(static_cast<char>((len >> 24) & 0xff));
-    body.push_back(static_cast<char>((len >> 16) & 0xff));
-    body.push_back(static_cast<char>((len >> 8) & 0xff));
-    body.push_back(static_cast<char>(len & 0xff));
-    body.append(reinterpret_cast<const char*>(frame.data()), frame.size());
-  };
+  std::vector<uint8_t> stream_body;
+  AppendBytesField(&stream_body, 1, response_proto);
+  return stream_body;
+}
 
-  append_frame(0x00, response_proto);
-  append_frame(0x80, base::as_byte_span(trailer));
+std::vector<uint8_t> BuildEsfStreamBodyStatusOnly(uint64_t code,
+                                                  std::string_view message) {
+  std::vector<uint8_t> stream_body;
+  AppendBytesField(&stream_body, 2, BuildGoogleRpcStatus(code, message));
+  return stream_body;
+}
+
+std::vector<uint8_t> BuildEsfProcessFileMidStreamStatusError() {
+  // Include a full SUCCESS message followed by a trailing non-zero
+  // `StreamBody.status` (field 2) to verify mid-stream ESF errors on HTTP 200
+  // are never treated as successful uploads.
+  std::vector<uint8_t> body = BuildEsfProcessFileSuccessStream(
+      "ref_ignored_midstream", "cache_ignored_midstream",
+      "blob_ignored_midstream");
+  std::vector<uint8_t> trailing_status =
+      BuildEsfStreamBodyStatusOnly(13, "Internal mid-stream error");
+  body.insert(body.end(), trailing_status.begin(), trailing_status.end());
   return body;
+}
+
+std::vector<uint8_t> BuildMalformedStatusField2() {
+  // Field 1 varint = 16 (`UNAUTHENTICATED`), paired with a non-bytes varint on
+  // field 2 (invalid for both `google.rpc.Status.message` and
+  // `google.rpc.StreamBody.status`).
+  std::vector<uint8_t> body;
+  AppendVarintField(&body, 1, 16);
+  AppendVarintField(&body, 2, 1);
+  return body;
+}
+
+std::vector<uint8_t> BuildVarintOverflowTagStream() {
+  // Valid terminal SUCCESS `WebProcessFileResponse` wrapped in a `StreamBody`
+  // tag whose varint sets bit 32 (`(1ULL << 32) | ((1 << 3) | 2)`). Without
+  // uint32 overflow validation, the tag would wrap modulo 2^32 to field 1
+  // wireType 2 and parse as a valid upload.
+  std::vector<uint8_t> attachment;
+  AppendStringField(&attachment, 6, "ref_overflow_ignored");
+  std::vector<uint8_t> response_proto;
+  AppendBytesField(&response_proto, 1, attachment);
+  AppendVarintField(&response_proto, 3, 1);  // SUCCESS
+
+  std::vector<uint8_t> stream_body;
+  AppendVarint(&stream_body, (uint64_t{1} << 32) | ((1u << 3) | 2u));
+  AppendVarint(&stream_body, response_proto.size());
+  stream_body.insert(stream_body.end(), response_proto.begin(),
+                     response_proto.end());
+  return stream_body;
 }
 
 std::string GetRequestHeader(const net::test_server::HttpRequest& request,
@@ -235,7 +283,7 @@ class PausedProcessFileResponse : public net::test_server::HttpResponse {
             return;
           }
           base::StringPairs headers = {
-              {"Content-Type", "application/grpc-web+proto"}};
+              {"Content-Type", "application/x-protobuf"}};
           delegate->SendHeadersContentAndFinish(net::HTTP_OK, "OK", headers,
                                                 body);
         },
@@ -254,27 +302,27 @@ class PausedProcessFileResponse : public net::test_server::HttpResponse {
   base::OnceCallback<void(base::OnceClosure)> on_received_;
 };
 
-bool ParseGrpcWebProcessFileRequest(
-    const net::test_server::HttpRequest& request,
-    ParsedUploadRequest* out) {
+bool ParseEsfProcessFileRequest(const net::test_server::HttpRequest& request,
+                                ParsedUploadRequest* out) {
   out->auth_header = GetRequestHeader(request, "Authorization");
   out->content_type = GetRequestHeader(request, "Content-Type");
+  out->accept_header = GetRequestHeader(request, "Accept");
   out->grpc_web_header = GetRequestHeader(request, "X-Grpc-Web");
+  out->user_agent_header = GetRequestHeader(request, "X-User-Agent");
 
-  base::span<const uint8_t> raw = base::as_byte_span(request.content);
-  if (raw.size() < 5u || raw[0] != 0x00) {
+  if (out->content_type != "application/x-protobuf" ||
+      out->accept_header != "application/x-protobuf" ||
+      !out->grpc_web_header.empty() || !out->user_agent_header.empty()) {
     return false;
   }
-  const uint32_t frame_len = (static_cast<uint32_t>(raw[1]) << 24) |
-                             (static_cast<uint32_t>(raw[2]) << 16) |
-                             (static_cast<uint32_t>(raw[3]) << 8) |
-                             static_cast<uint32_t>(raw[4]);
-  if (5u + frame_len != raw.size()) {
+
+  base::span<const uint8_t> raw = base::as_byte_span(request.content);
+  if (raw.empty()) {
     return false;
   }
 
   std::vector<RawProtoField> top_fields;
-  if (!ParseProtoFields(raw.subspan(5u), &top_fields)) {
+  if (!ParseProtoFields(raw, &top_fields)) {
     return false;
   }
   for (const auto& f : top_fields) {
@@ -470,35 +518,102 @@ FakeGlicContextUploadServer::HandleRequest(
       return response;
     }
     base::AutoLock lock(lock_);
-    if (fail_next_process_file_with_401_) {
-      fail_next_process_file_with_401_ = false;
-      unauthorized_attempts_++;
-      response->set_code(net::HTTP_UNAUTHORIZED);
-      response->set_content_type("text/plain");
-      response->set_content("Expired token");
-      return response;
-    }
-    if (fail_next_process_file_with_grpc_16_header_) {
-      fail_next_process_file_with_grpc_16_header_ = false;
-      unauthorized_attempts_++;
-      // Trailers-Only HTTP 200 OK with grpc-status: 16 in HTTP headers and
-      // an empty body (standard GFE/ESF immediate UNAUTHENTICATED wire form).
-      response->set_code(net::HTTP_OK);
-      response->set_content_type("application/grpc-web+proto");
-      response->AddCustomHeader("grpc-status", "16");
-      response->set_content("");
-      return response;
-    }
-    if (fail_next_process_file_with_attachment_status_error_) {
-      fail_next_process_file_with_attachment_status_error_ = false;
-      response->set_code(net::HTTP_OK);
-      response->set_content_type("application/grpc-web+proto");
-      response->set_content(BuildGrpcWebProcessFileAttachmentErrorStream());
-      return response;
+    process_file_attempts_++;
+    switch (std::exchange(next_process_file_failure_,
+                          NextProcessFileFailure::kNone)) {
+      case NextProcessFileFailure::kNone:
+        break;
+      case NextProcessFileFailure::kHttp401:
+        unauthorized_attempts_++;
+        response->set_code(net::HTTP_UNAUTHORIZED);
+        response->set_content_type("text/plain");
+        response->set_content("Expired token");
+        return response;
+      case NextProcessFileFailure::kHttp200StreamBodyStatus16:
+        unauthorized_attempts_++;
+        // HTTP 200 OK with `StreamBody.status` code 16 (`UNAUTHENTICATED`),
+        // matching OnePlatform ESF streaming auth failure wire form.
+        response->set_code(net::HTTP_OK);
+        response->set_content_type(
+            "application/x-protobuf; type=google.rpc.streambody");
+        response->set_content(base::as_string_view(
+            BuildEsfStreamBodyStatusOnly(16, "Unauthenticated")));
+        return response;
+      case NextProcessFileFailure::kHttp403StreamBodyStatus16:
+        unauthorized_attempts_++;
+        response->set_code(net::HTTP_FORBIDDEN);
+        response->set_content_type("application/x-protobuf; charset=utf-8");
+        response->set_content(base::as_string_view(
+            BuildEsfStreamBodyStatusOnly(16, "Token expired")));
+        return response;
+      case NextProcessFileFailure::kHttp403BareStatus16:
+        unauthorized_attempts_++;
+        // Early ESF error carrying a bare `google.rpc.Status` (field 1 varint).
+        response->set_code(net::HTTP_FORBIDDEN);
+        response->set_content_type("application/x-protobuf");
+        response->set_content(
+            base::as_string_view(BuildGoogleRpcStatus(16, "Unauthenticated")));
+        return response;
+      case NextProcessFileFailure::kHttp403PermissionDenied:
+        response->set_code(net::HTTP_FORBIDDEN);
+        response->set_content_type("application/x-protobuf");
+        response->set_content(
+            base::as_string_view(BuildGoogleRpcStatus(7, "Permission denied")));
+        return response;
+      case NextProcessFileFailure::kHttp403TextPlainWithStatus16Bytes:
+        response->set_code(net::HTTP_FORBIDDEN);
+        response->set_content_type("text/plain");
+        response->set_content(base::as_string_view(
+            BuildGoogleRpcStatus(16, "Not a protobuf header")));
+        return response;
+      case NextProcessFileFailure::kHttp403MalformedStatusField2:
+        response->set_code(net::HTTP_FORBIDDEN);
+        response->set_content_type("application/x-protobuf");
+        response->set_content(
+            base::as_string_view(BuildMalformedStatusField2()));
+        return response;
+      case NextProcessFileFailure::kHttp200MidStreamStatusError:
+        response->set_code(net::HTTP_OK);
+        response->set_content_type("application/x-protobuf");
+        response->set_content(
+            base::as_string_view(BuildEsfProcessFileMidStreamStatusError()));
+        return response;
+      case NextProcessFileFailure::kHttp200AttachmentStatusError:
+        response->set_code(net::HTTP_OK);
+        response->set_content_type("application/x-protobuf");
+        response->set_content(
+            base::as_string_view(BuildEsfProcessFileAttachmentErrorStream()));
+        return response;
+      case NextProcessFileFailure::kHttp200NonProtobufContentType:
+        response->set_code(net::HTTP_OK);
+        response->set_content_type("text/html");
+        response->set_content(
+            base::as_string_view(BuildEsfProcessFileSuccessStream(
+                "ref_ignored_html", "cache_ignored_html",
+                "blob_ignored_html")));
+        return response;
+      case NextProcessFileFailure::kHttp200OversizedResponse: {
+        // Start from a valid SUCCESS stream and append 1 MiB of field 15
+        // padding so only the 1 MiB response-size cap rejects it.
+        response->set_code(net::HTTP_OK);
+        response->set_content_type("application/x-protobuf");
+        std::vector<uint8_t> oversized = BuildEsfProcessFileSuccessStream(
+            "ref_ignored_oversized", "cache_ignored_oversized",
+            "blob_ignored_oversized");
+        AppendStringField(&oversized, 15, std::string(1024 * 1024, 'x'));
+        response->set_content(base::as_string_view(oversized));
+        return response;
+      }
+      case NextProcessFileFailure::kHttp200VarintOverflowTag:
+        response->set_code(net::HTTP_OK);
+        response->set_content_type("application/x-protobuf");
+        response->set_content(
+            base::as_string_view(BuildVarintOverflowTagStream()));
+        return response;
     }
 
     ParsedUploadRequest parsed;
-    if (!ParseGrpcWebProcessFileRequest(request, &parsed)) {
+    if (!ParseEsfProcessFileRequest(request, &parsed)) {
       response->set_code(net::HTTP_BAD_REQUEST);
       response->set_content_type("text/plain");
       response->set_content("Malformed WebProcessFileRequest");
@@ -512,12 +627,12 @@ FakeGlicContextUploadServer::HandleRequest(
                                     ? base::StringPrintf("inline_blob_%d", idx)
                                     : parsed.scotty_blob_id;
 
-    const std::string response_body =
-        BuildGrpcWebProcessFileSuccessStream(ref_id, cache_key, blob_id);
+    const std::vector<uint8_t> response_body =
+        BuildEsfProcessFileSuccessStream(ref_id, cache_key, blob_id);
     if (hold_next_process_file_) {
       hold_next_process_file_ = false;
       return std::make_unique<PausedProcessFileResponse>(
-          response_body,
+          std::string(base::as_string_view(response_body)),
           base::BindOnce(
               [](FakeGlicContextUploadServer* self, base::OnceClosure release) {
                 base::AutoLock lock(self->lock_);
@@ -527,8 +642,8 @@ FakeGlicContextUploadServer::HandleRequest(
     }
 
     response->set_code(net::HTTP_OK);
-    response->set_content_type("application/grpc-web+proto");
-    response->set_content(response_body);
+    response->set_content_type("application/x-protobuf");
+    response->set_content(base::as_string_view(response_body));
     return response;
   }
 
@@ -559,21 +674,10 @@ FakeGlicContextUploadServer::HandleRequest(
   return nullptr;
 }
 
-void FakeGlicContextUploadServer::SetFailNextProcessFileWith401(bool fail) {
+void FakeGlicContextUploadServer::SetNextProcessFileFailure(
+    NextProcessFileFailure failure) {
   base::AutoLock lock(lock_);
-  fail_next_process_file_with_401_ = fail;
-}
-
-void FakeGlicContextUploadServer::SetFailNextProcessFileWithGrpcStatus16Header(
-    bool fail) {
-  base::AutoLock lock(lock_);
-  fail_next_process_file_with_grpc_16_header_ = fail;
-}
-
-void FakeGlicContextUploadServer::
-    SetFailNextProcessFileWithAttachmentStatusError(bool fail) {
-  base::AutoLock lock(lock_);
-  fail_next_process_file_with_attachment_status_error_ = fail;
+  next_process_file_failure_ = failure;
 }
 
 void FakeGlicContextUploadServer::SetHoldNextProcessFile(bool hold) {
@@ -597,6 +701,11 @@ void FakeGlicContextUploadServer::ReleasePausedProcessFileRequest() {
   if (release) {
     std::move(release).Run();
   }
+}
+
+int FakeGlicContextUploadServer::GetProcessFileAttempts() {
+  base::AutoLock lock(lock_);
+  return process_file_attempts_;
 }
 
 int FakeGlicContextUploadServer::GetUnauthorizedAttempts() {

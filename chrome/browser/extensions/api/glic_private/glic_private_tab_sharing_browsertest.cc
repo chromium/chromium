@@ -259,16 +259,9 @@ class GlicPrivateTabSharingBaseFixture : public GlicPrivateApiTestBase {
     return service ? &service->instance_coordinator() : nullptr;
   }
 
-  void SetFailNextProcessFileWith401(bool fail) {
-    upload_server_.SetFailNextProcessFileWith401(fail);
-  }
-
-  void SetFailNextProcessFileWithGrpcStatus16Header(bool fail) {
-    upload_server_.SetFailNextProcessFileWithGrpcStatus16Header(fail);
-  }
-
-  void SetFailNextProcessFileWithAttachmentStatusError(bool fail) {
-    upload_server_.SetFailNextProcessFileWithAttachmentStatusError(fail);
+  void SetNextProcessFileFailure(
+      FakeGlicContextUploadServer::NextProcessFileFailure failure) {
+    upload_server_.SetNextProcessFileFailure(failure);
   }
 
   void SetHoldNextProcessFile(bool hold) {
@@ -281,6 +274,10 @@ class GlicPrivateTabSharingBaseFixture : public GlicPrivateApiTestBase {
 
   void ReleasePausedProcessFileRequest() {
     upload_server_.ReleasePausedProcessFileRequest();
+  }
+
+  int GetProcessFileAttempts() {
+    return upload_server_.GetProcessFileAttempts();
   }
 
   int GetUnauthorizedAttempts() {
@@ -1364,13 +1361,16 @@ IN_PROC_BROWSER_TEST_F(
       session->sharing_manager()->IsTabPinned(shared_tab->GetHandle()));
 }
 
-// 6. Full E2E Service-Worker gRPC-Web `GeminiWebService.ProcessFile` inline
-// upload:
-// - Multi-chunk `DataMessage` gRPC-Web stream + inline `<= 1 MiB` Tink
-//   `AES-256-GCM` encryption + decryption back to `AnnotatedPageContent` proto.
+// 6. Full E2E Service-Worker OnePlatform ESF `$rpc`
+// `GeminiWebService.ProcessFile` inline upload:
+// - Multi-message `google.rpc.StreamBody` (IN_PROGRESS -> noop keepalive field
+//   15 -> SUCCESS) + inline `<= 1 MiB` Tink `AES-256-GCM` encryption +
+//   decryption back to `AnnotatedPageContent` proto.
 // - `SHA-256` session deduplication across MV3 `StopServiceWorker` restarts.
-// - HTTP `401` token invalidation & retry.
-// - In-band `FileAttachment.status` error handling.
+// - HTTP `401` and non-200 `StreamBody.status` code 16 token invalidation &
+//   retry.
+// - In-band `FileAttachment.status` and mid-stream `StreamBody.status` error
+//   handling.
 IN_PROC_BROWSER_TEST_F(
     GlicPrivateTabSharingBrowserTest,
     EndToEndUpload_InlineTinkEncryptionSessionDedupAcrossSwRestartAnd401Retry) {
@@ -1399,7 +1399,8 @@ IN_PROC_BROWSER_TEST_F(
 
   // Force the very first ProcessFile call to return HTTP 401 so we verify
   // `getContextUploadConfig(documentId, invalidatedToken)` retry!
-  SetFailNextProcessFileWith401(true);
+  SetNextProcessFileFailure(
+      FakeGlicContextUploadServer::NextProcessFileFailure::kHttp401);
 
   const std::string preupload_1 =
       SendExternalMessage(GetActiveWebContents(),
@@ -1407,6 +1408,7 @@ IN_PROC_BROWSER_TEST_F(
                           R"({"forceUpload":false})")
           .ExtractString();
   EXPECT_THAT(preupload_1, testing::HasSubstr("\"status\":\"uploaded\""));
+  EXPECT_EQ(GetProcessFileAttempts(), 2);
   EXPECT_EQ(GetUnauthorizedAttempts(), 1);
   ASSERT_EQ(GetRecordedProcessFileRequests().size(), 1u);
 
@@ -1475,8 +1477,10 @@ IN_PROC_BROWSER_TEST_F(
 
   const ParsedUploadRequest req_1 = GetRecordedProcessFileRequests()[0];
   EXPECT_THAT(req_1.auth_header, testing::StartsWith("Bearer "));
-  EXPECT_EQ(req_1.content_type, "application/grpc-web+proto");
-  EXPECT_EQ(req_1.grpc_web_header, "1");
+  EXPECT_EQ(req_1.content_type, "application/x-protobuf");
+  EXPECT_EQ(req_1.accept_header, "application/x-protobuf");
+  EXPECT_TRUE(req_1.grpc_web_header.empty());
+  EXPECT_TRUE(req_1.user_agent_header.empty());
   EXPECT_EQ(req_1.attachment_name, "annotated_page_content.dat");
   EXPECT_TRUE(req_1.is_encrypted);
   EXPECT_TRUE(req_1.used_inline_raw_contents);
@@ -1497,20 +1501,155 @@ IN_PROC_BROWSER_TEST_F(
               testing::HasSubstr("UniqueMarkerAlphaBodyContent42"));
 
   // Verify in-band `FileAttachment.status` error fails the upload cleanly even
-  // when `grpc-status: 0` and `ProcessingStatus.SUCCESS` are returned.
-  SetFailNextProcessFileWithAttachmentStatusError(true);
+  // when HTTP 200 and `ProcessingStatus.SUCCESS` are returned, hitting the
+  // server once without retrying.
+  SetNextProcessFileFailure(
+      FakeGlicContextUploadServer::NextProcessFileFailure::
+          kHttp200AttachmentStatusError);
   const std::string failed_preupload =
       SendExternalMessage(GetActiveWebContents(),
                           "glicPrivate.tabSharing.preuploadBrowserContext",
                           R"({"forceUpload":true})")
           .ExtractString();
   EXPECT_THAT(failed_preupload, testing::HasSubstr("\"status\":\"empty\""));
+  EXPECT_EQ(GetProcessFileAttempts(), 3);
+  EXPECT_EQ(GetRecordedProcessFileRequests().size(), 1u);
+
+  // Verify mid-stream `StreamBody.status` non-zero error on HTTP 200 fails the
+  // upload cleanly even when an earlier message carried `SUCCESS`.
+  SetNextProcessFileFailure(
+      FakeGlicContextUploadServer::NextProcessFileFailure::
+          kHttp200MidStreamStatusError);
+  const std::string failed_midstream =
+      SendExternalMessage(GetActiveWebContents(),
+                          "glicPrivate.tabSharing.preuploadBrowserContext",
+                          R"({"forceUpload":true})")
+          .ExtractString();
+  EXPECT_THAT(failed_midstream, testing::HasSubstr("\"status\":\"empty\""));
+  EXPECT_EQ(GetProcessFileAttempts(), 4);
+  EXPECT_EQ(GetRecordedProcessFileRequests().size(), 1u);
+
+  // Verify non-200 HTTP 403 carrying `StreamBody.status` code 16
+  // (`UNAUTHENTICATED`) triggers token refresh & retry cleanly.
+  SetNextProcessFileFailure(
+      FakeGlicContextUploadServer::NextProcessFileFailure::
+          kHttp403StreamBodyStatus16);
+  const std::string retried_403_stream =
+      SendExternalMessage(GetActiveWebContents(),
+                          "glicPrivate.tabSharing.preuploadBrowserContext",
+                          R"({"forceUpload":true})")
+          .ExtractString();
+  EXPECT_THAT(retried_403_stream,
+              testing::HasSubstr("\"status\":\"uploaded\""));
+  EXPECT_EQ(GetProcessFileAttempts(), 6);
+  EXPECT_EQ(GetUnauthorizedAttempts(), 2);
+  EXPECT_EQ(GetRecordedProcessFileRequests().size(), 2u);
+
+  // Verify non-200 HTTP 403 carrying a bare `google.rpc.Status` code 16
+  // (`UNAUTHENTICATED`) also triggers token refresh & retry cleanly.
+  SetNextProcessFileFailure(FakeGlicContextUploadServer::
+                                NextProcessFileFailure::kHttp403BareStatus16);
+  const std::string retried_403_bare =
+      SendExternalMessage(GetActiveWebContents(),
+                          "glicPrivate.tabSharing.preuploadBrowserContext",
+                          R"({"forceUpload":true})")
+          .ExtractString();
+  EXPECT_THAT(retried_403_bare, testing::HasSubstr("\"status\":\"uploaded\""));
+  EXPECT_EQ(GetProcessFileAttempts(), 8);
+  EXPECT_EQ(GetUnauthorizedAttempts(), 3);
+  EXPECT_EQ(GetRecordedProcessFileRequests().size(), 3u);
+
+  // Verify non-200 HTTP 403 with `PERMISSION_DENIED` (code 7) hits the server
+  // once and fails cleanly WITHOUT triggering an auth retry.
+  SetNextProcessFileFailure(
+      FakeGlicContextUploadServer::NextProcessFileFailure::
+          kHttp403PermissionDenied);
+  const std::string failed_perm_denied =
+      SendExternalMessage(GetActiveWebContents(),
+                          "glicPrivate.tabSharing.preuploadBrowserContext",
+                          R"({"forceUpload":true})")
+          .ExtractString();
+  EXPECT_THAT(failed_perm_denied, testing::HasSubstr("\"status\":\"empty\""));
+  EXPECT_EQ(GetProcessFileAttempts(), 9);
+  EXPECT_EQ(GetRecordedProcessFileRequests().size(), 3u);
+
+  // Verify non-200 HTTP 403 with non-protobuf `text/plain` Content-Type hits
+  // the server once and does not parse protobuf status bytes or retry.
+  SetNextProcessFileFailure(
+      FakeGlicContextUploadServer::NextProcessFileFailure::
+          kHttp403TextPlainWithStatus16Bytes);
+  const std::string failed_text_plain =
+      SendExternalMessage(GetActiveWebContents(),
+                          "glicPrivate.tabSharing.preuploadBrowserContext",
+                          R"({"forceUpload":true})")
+          .ExtractString();
+  EXPECT_THAT(failed_text_plain, testing::HasSubstr("\"status\":\"empty\""));
+  EXPECT_EQ(GetProcessFileAttempts(), 10);
+  EXPECT_EQ(GetRecordedProcessFileRequests().size(), 3u);
+
+  // Verify non-200 HTTP 403 with a non-bytes field 2 paired with field 1 = 16
+  // is rejected as a non-Status protobuf and does NOT trigger an auth retry.
+  SetNextProcessFileFailure(
+      FakeGlicContextUploadServer::NextProcessFileFailure::
+          kHttp403MalformedStatusField2);
+  const std::string failed_malformed_status =
+      SendExternalMessage(GetActiveWebContents(),
+                          "glicPrivate.tabSharing.preuploadBrowserContext",
+                          R"({"forceUpload":true})")
+          .ExtractString();
+  EXPECT_THAT(failed_malformed_status,
+              testing::HasSubstr("\"status\":\"empty\""));
+  EXPECT_EQ(GetProcessFileAttempts(), 11);
+  EXPECT_EQ(GetRecordedProcessFileRequests().size(), 3u);
+
+  // Verify HTTP 200 with a non-protobuf `text/html` Content-Type is rejected
+  // cleanly without retrying.
+  SetNextProcessFileFailure(
+      FakeGlicContextUploadServer::NextProcessFileFailure::
+          kHttp200NonProtobufContentType);
+  const std::string failed_html_200 =
+      SendExternalMessage(GetActiveWebContents(),
+                          "glicPrivate.tabSharing.preuploadBrowserContext",
+                          R"({"forceUpload":true})")
+          .ExtractString();
+  EXPECT_THAT(failed_html_200, testing::HasSubstr("\"status\":\"empty\""));
+  EXPECT_EQ(GetProcessFileAttempts(), 12);
+  EXPECT_EQ(GetRecordedProcessFileRequests().size(), 3u);
+
+  // Verify HTTP 200 exceeding the 1 MiB response-size cap is cancelled and
+  // rejected cleanly without retrying.
+  SetNextProcessFileFailure(
+      FakeGlicContextUploadServer::NextProcessFileFailure::
+          kHttp200OversizedResponse);
+  const std::string failed_oversized =
+      SendExternalMessage(GetActiveWebContents(),
+                          "glicPrivate.tabSharing.preuploadBrowserContext",
+                          R"({"forceUpload":true})")
+          .ExtractString();
+  EXPECT_THAT(failed_oversized, testing::HasSubstr("\"status\":\"empty\""));
+  EXPECT_EQ(GetProcessFileAttempts(), 13);
+  EXPECT_EQ(GetRecordedProcessFileRequests().size(), 3u);
+
+  // Verify HTTP 200 with a >32-bit varint field tag is rejected rather than
+  // wrapping modulo 2^32 to field 1 wireType 2.
+  SetNextProcessFileFailure(
+      FakeGlicContextUploadServer::NextProcessFileFailure::
+          kHttp200VarintOverflowTag);
+  const std::string failed_varint_overflow =
+      SendExternalMessage(GetActiveWebContents(),
+                          "glicPrivate.tabSharing.preuploadBrowserContext",
+                          R"({"forceUpload":true})")
+          .ExtractString();
+  EXPECT_THAT(failed_varint_overflow,
+              testing::HasSubstr("\"status\":\"empty\""));
+  EXPECT_EQ(GetProcessFileAttempts(), 14);
+  EXPECT_EQ(GetRecordedProcessFileRequests().size(), 3u);
 }
 
-// 7. `> 1 MiB` Scotty raw upload (reused without re-upload on Trailers-Only
-// `grpc-status: 16` ProcessFile auth retry) + `WebProcessFileRequest` `blob`
-// path, split from the inline upload test to keep per-test runtime bounded on
-// slower ASan/dbg bots.
+// 7. `> 1 MiB` Scotty raw upload (reused without re-upload on HTTP 200
+// `StreamBody.status` code 16 ProcessFile auth retry) +
+// `WebProcessFileRequest` `blob` path, split from the inline upload test to
+// keep per-test runtime bounded on slower ASan/dbg bots.
 IN_PROC_BROWSER_TEST_F(GlicPrivateTabSharingBrowserTest,
                        EndToEndUpload_ScottyLargePayloadAndGrpcStatus16Retry) {
   tabs::TabInterface* gemini_tab = GetActiveTab();
@@ -1545,10 +1684,12 @@ IN_PROC_BROWSER_TEST_F(GlicPrivateTabSharingBrowserTest,
   ASSERT_TRUE(instance->GetSharingManager()->PinTabs(
       {large_tab->GetHandle()}, glic::GlicPinTrigger::kTabPicker));
 
-  // Force a Trailers-Only HTTP 200 `grpc-status: 16` response on the first
-  // ProcessFile attempt, and verify Scotty raw upload runs ONLY ONCE while
-  // ProcessFile retries cleanly with a fresh token.
-  SetFailNextProcessFileWithGrpcStatus16Header(true);
+  // Force an HTTP 200 `StreamBody.status` code 16 (`UNAUTHENTICATED`) response
+  // on the first ProcessFile attempt, and verify Scotty raw upload runs ONLY
+  // ONCE while ProcessFile retries cleanly with a fresh token.
+  SetNextProcessFileFailure(
+      FakeGlicContextUploadServer::NextProcessFileFailure::
+          kHttp200StreamBodyStatus16);
 
   const std::string large_ctx_raw =
       SendExternalMessage(GetActiveWebContents(),

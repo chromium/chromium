@@ -42,7 +42,9 @@ struct ParsedUploadRequest {
 
   std::string auth_header;
   std::string content_type;
+  std::string accept_header;
   std::string grpc_web_header;
+  std::string user_agent_header;
   std::string attachment_name;
   bool is_encrypted = false;
   std::vector<uint8_t> serialized_keyset;
@@ -67,41 +69,57 @@ std::optional<std::vector<uint8_t>> DecryptTinkAes256GcmPayload(
 void CollectApcTextNodes(const optimization_guide::proto::ContentNode& node,
                          std::string* out);
 
-// Fake gRPC-Web `ProcessFile` and Scotty raw-upload server handler for
+// Fake OnePlatform ESF `$rpc` `ProcessFile` (`application/x-protobuf` +
+// `google.rpc.StreamBody`) and Scotty raw-upload server handler for
 // `GlicPrivateTabSharingBrowserTest`. Thread-safe for concurrent access from
 // `net::EmbeddedTestServer`'s IO thread and the test main thread.
 class FakeGlicContextUploadServer {
  public:
+  // One-shot failure modes injected into the next `ProcessFile` request.
+  enum class NextProcessFileFailure {
+    kNone,
+    kHttp401,
+    kHttp200StreamBodyStatus16,
+    kHttp403StreamBodyStatus16,
+    kHttp403BareStatus16,
+    kHttp403PermissionDenied,
+    kHttp403TextPlainWithStatus16Bytes,
+    kHttp403MalformedStatusField2,
+    kHttp200MidStreamStatusError,
+    kHttp200AttachmentStatusError,
+    kHttp200NonProtobufContentType,
+    kHttp200OversizedResponse,
+    kHttp200VarintOverflowTag,
+  };
+
   FakeGlicContextUploadServer();
   FakeGlicContextUploadServer(const FakeGlicContextUploadServer&) = delete;
   FakeGlicContextUploadServer& operator=(const FakeGlicContextUploadServer&) =
       delete;
   ~FakeGlicContextUploadServer();
 
-  // Handles configured gRPC-Web `ProcessFile` and Scotty upload requests;
-  // returns nullptr for any other request so the fixture can serve HTML pages.
+  // Handles configured ESF `ProcessFile` and Scotty upload requests; returns
+  // nullptr for any other request so the fixture can serve HTML pages.
   std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
       const net::test_server::HttpRequest& request);
 
-  void SetFailNextProcessFileWith401(bool fail);
-  void SetFailNextProcessFileWithGrpcStatus16Header(bool fail);
-  void SetFailNextProcessFileWithAttachmentStatusError(bool fail);
+  void SetNextProcessFileFailure(NextProcessFileFailure failure);
   void SetHoldNextProcessFile(bool hold);
   bool HasPausedProcessFileRequest();
   void ReleasePausedProcessFileRequest();
 
+  int GetProcessFileAttempts();
   int GetUnauthorizedAttempts();
   std::vector<ParsedUploadRequest> GetRecordedProcessFileRequests();
   std::map<std::string, std::vector<uint8_t>> GetScottyBlobs();
 
  private:
   base::Lock lock_;
-  bool fail_next_process_file_with_401_ GUARDED_BY(lock_) = false;
-  bool fail_next_process_file_with_grpc_16_header_ GUARDED_BY(lock_) = false;
-  bool fail_next_process_file_with_attachment_status_error_ GUARDED_BY(lock_) =
-      false;
+  NextProcessFileFailure next_process_file_failure_ GUARDED_BY(lock_) =
+      NextProcessFileFailure::kNone;
   bool hold_next_process_file_ GUARDED_BY(lock_) = false;
   base::OnceClosure paused_process_file_release_ GUARDED_BY(lock_);
+  int process_file_attempts_ GUARDED_BY(lock_) = 0;
   int unauthorized_attempts_ GUARDED_BY(lock_) = 0;
   std::vector<ParsedUploadRequest> process_file_requests_ GUARDED_BY(lock_);
   std::map<std::string, std::vector<uint8_t>> scotty_blobs_ GUARDED_BY(lock_);
