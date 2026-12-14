@@ -339,10 +339,22 @@ void HTMLSlotElement::ClearAssignedNodes() {
 }
 
 void HTMLSlotElement::ClearAssignedNodesAndFlatTreeChildren() {
+  const bool should_mark_for_subtree_recalc = IsInAtomicMoveSubtree();
   for (Node* node : assigned_nodes_) {
     if (FlatTreeNodeData* data = node->GetFlatTreeNodeData();
         data && data->AssignedSlot() == this) {
       data->Clear();
+      // Atomic moves retain ComputedStyle on assigned nodes while clearing
+      // their slot here. Mark them for subtree recalc so reassignment to
+      // another slot applies any changes blocked by an ancestor display lock.
+      if (should_mark_for_subtree_recalc) {
+        if (auto* element = DynamicTo<Element>(node);
+            element && element->GetComputedStyle()) {
+          element->SetNeedsStyleRecalc(
+              kSubtreeStyleChange, StyleChangeReasonForTracing::Create(
+                                       style_change_reason::kFlatTreeChange));
+        }
+      }
     }
   }
   ClearAssignedNodes();

@@ -178,8 +178,10 @@ class SlotAssignment final : public GarbageCollected<SlotAssignment> {
 
   // Pass 1: computes this shadow root's assignment data, without side
   // effects, recording/merging pending side effects into
-  // `pending_side_effects_`.
-  void ComputeAssignment();
+  // `pending_side_effects_`. `slots_in_display_lock` contains slots that were
+  // inside a locked or style-blocked display-lock subtree before pass 1.
+  void ComputeAssignment(
+      const HeapHashSet<Member<HTMLSlotElement>>& slots_in_display_lock);
   // Takes and clears `pending_side_effects_`, removing the root from the
   // engine's pending side-effects set.
   RecalcSideEffects* TakePendingSideEffects();

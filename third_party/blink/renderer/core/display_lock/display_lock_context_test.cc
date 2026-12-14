@@ -7060,4 +7060,138 @@ TEST_F(DisplayLockContextTest,
   EXPECT_FALSE(dlg->GetPseudoElement(kPseudoIdBackdrop));
 }
 
+// Regression test for crbug.com/593217270.
+TEST_F(DisplayLockContextTest,
+       SlotReassignmentLeavingDisplayLockAppliesBlockedStyleRecalc) {
+  ResizeAndFocus();
+  GetDocument().body()->SetHTMLUnsafeWithoutTrustedTypes(R"HTML(
+    <style>
+      body { font-size: 16px; }
+      #dest #sel_child { width: 80px; }
+      #sel_child { width: 10px; height: 10px; }
+      #rem_child { width: 2rem; height: 10px; }
+      #dest #inner_child { width: 60px; }
+      #inner_child { width: 10px; height: 10px; }
+    </style>
+    <div id="dest"></div>
+    <div id="host">
+      <template shadowrootmode="open">
+        <div id="outer"><slot name="a"></slot></div>
+        <div><slot name="b"></slot></div>
+      </template>
+      <div id="slotted" slot="a">
+        <div id="sel_child"></div>
+        <div id="rem_child"></div>
+        <div id="inner"><div id="inner_child"></div></div>
+      </div>
+    </div>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  auto* dest = GetDocument().getElementById(AtomicString("dest"));
+  auto* host = GetDocument().getElementById(AtomicString("host"));
+  auto* slotted = GetDocument().getElementById(AtomicString("slotted"));
+  auto* sel_child = GetDocument().getElementById(AtomicString("sel_child"));
+  auto* rem_child = GetDocument().getElementById(AtomicString("rem_child"));
+  auto* inner = GetDocument().getElementById(AtomicString("inner"));
+  auto* inner_child = GetDocument().getElementById(AtomicString("inner_child"));
+  auto* outer = host->GetShadowRoot()->getElementById(AtomicString("outer"));
+  ASSERT_TRUE(dest && host && slotted && sel_child && rem_child && inner &&
+              inner_child && outer);
+
+  inner->SetInlineStyleProperty(CSSPropertyID::kContentVisibility, "hidden");
+  UpdateAllLifecyclePhasesForTest();
+  outer->SetInlineStyleProperty(CSSPropertyID::kContentVisibility, "hidden");
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_TRUE(outer->GetDisplayLockContext()->IsLocked());
+  ASSERT_TRUE(inner->GetDisplayLockContext()->IsLocked());
+
+  // Moving the host and changing root font-size propagate kRecalcDescendants,
+  // which #outer blocks and stores in blocked_child_recalc_change_.
+  GetDocument().documentElement()->SetInlineStyleProperty(
+      CSSPropertyID::kFontSize, "25px");
+  dest->moveBefore(host, nullptr, ASSERT_NO_EXCEPTION);
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(outer->GetDisplayLockContext()->StyleTraversalWasBlocked());
+  EXPECT_TRUE(inner->GetDisplayLockContext()->IsLocked());
+
+  // Reassigning #slotted out of #outer must mark #slotted for a subtree style
+  // recalc so descendants pick up the blocked changes and nested locks absorb
+  // them.
+  slotted->setAttribute(html_names::kSlotAttr, AtomicString("b"));
+  GetDocument().GetSlotAssignmentEngine().RecalcSlotAssignments();
+  EXPECT_EQ(slotted->GetStyleChangeType(), kSubtreeStyleChange);
+
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(sel_child->GetComputedStyle()->Width(), Length::Fixed(80));
+  EXPECT_EQ(rem_child->GetComputedStyle()->Width(), Length::Fixed(50));
+  EXPECT_TRUE(inner->GetDisplayLockContext()->IsLocked());
+  EXPECT_TRUE(inner->GetDisplayLockContext()->StyleTraversalWasBlocked());
+
+  inner->SetInlineStyleProperty(CSSPropertyID::kContentVisibility, "visible");
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(inner_child->GetComputedStyle()->Width(), Length::Fixed(60));
+}
+
+// Regression test for crbug.com/593217270 when a lock unlocks (dropping
+// LockedDisplayLockCount to 0) before style recalc consumes its blocked
+// StyleRecalcChange, and a slotted descendant is reassigned out in the same
+// frame.
+TEST_F(DisplayLockContextTest,
+       SlotReassignmentLeavingUnlockedBlockedDisplayLockAppliesStyleRecalc) {
+  ResizeAndFocus();
+  GetDocument().body()->SetHTMLUnsafeWithoutTrustedTypes(R"HTML(
+    <style>
+      body { font-size: 16px; }
+      #rem_child { width: 2rem; height: 10px; }
+    </style>
+    <div id="host">
+      <template shadowrootmode="open">
+        <div id="spacer" style="height: 10000px;"></div>
+        <div id="outer">
+          <slot name="a"></slot>
+        </div>
+        <div><slot name="b"></slot></div>
+      </template>
+      <div id="slotted" slot="a">
+        <div id="rem_child"></div>
+      </div>
+    </div>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  auto* host = GetDocument().getElementById(AtomicString("host"));
+  auto* slotted = GetDocument().getElementById(AtomicString("slotted"));
+  auto* rem_child = GetDocument().getElementById(AtomicString("rem_child"));
+  auto* outer = host->GetShadowRoot()->getElementById(AtomicString("outer"));
+  ASSERT_TRUE(host && slotted && rem_child && outer);
+  ASSERT_TRUE(slotted->GetComputedStyle());
+  ASSERT_TRUE(rem_child->GetComputedStyle());
+
+  // Lock #outer after #slotted and #rem_child have already been styled.
+  outer->SetInlineStyleProperty(CSSPropertyID::kContentVisibility, "auto");
+  UpdateAllLifecyclePhasesForTest();
+  UpdateAllLifecyclePhasesForTest();
+  auto* outer_context = outer->GetDisplayLockContext();
+  ASSERT_TRUE(outer_context);
+  ASSERT_TRUE(outer_context->IsLocked());
+
+  GetDocument().documentElement()->SetInlineStyleProperty(
+      CSSPropertyID::kFontSize, "25px");
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_TRUE(outer_context->StyleTraversalWasBlocked());
+
+  // Unlock #outer before style recalc runs so LockedDisplayLockCount() is 0
+  // while #outer still holds the blocked StyleRecalcChange.
+  outer_context->NotifyIsIntersectingViewport();
+  ASSERT_FALSE(outer_context->IsLocked());
+  ASSERT_EQ(
+      GetDocument().GetDisplayLockDocumentState().LockedDisplayLockCount(), 0);
+  ASSERT_TRUE(outer_context->StyleTraversalWasBlocked());
+
+  slotted->setAttribute(html_names::kSlotAttr, AtomicString("b"));
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(rem_child->GetComputedStyle()->Width(), Length::Fixed(50));
+}
+
 }  // namespace blink

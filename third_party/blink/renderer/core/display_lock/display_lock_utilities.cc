@@ -1197,4 +1197,22 @@ void DisplayLockUtilities::NotifyStyleWasSkippedForContainer(const Node& node) {
   }
 }
 
+// static
+bool DisplayLockUtilities::HasLockedOrBlockedStyleInclusiveAncestorNoRecalc(
+    const Element& element) {
+  if (element.GetDocument().GetDisplayLockDocumentState().DisplayLockCount() ==
+      0) {
+    return false;
+  }
+  for (const Element* ancestor = &element; ancestor;
+       ancestor = ancestor->FlatTreeParentForChildDirty()) {
+    if (const DisplayLockContext* context = ancestor->GetDisplayLockContext()) {
+      if (context->IsLocked() || context->StyleTraversalWasBlocked()) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 }  // namespace blink

@@ -7,6 +7,7 @@
 #include <ranges>
 
 #include "third_party/blink/renderer/core/accessibility/ax_object_cache.h"
+#include "third_party/blink/renderer/core/css/style_change_reason.h"
 #include "third_party/blink/renderer/core/display_lock/display_lock_document_state.h"
 #include "third_party/blink/renderer/core/display_lock/display_lock_utilities.h"
 #include "third_party/blink/renderer/core/dom/element_traversal.h"
@@ -251,6 +252,7 @@ class SlotAssignment::RecalcSideEffects final
     visitor->Trace(root);
     visitor->Trace(slots);
     visitor->Trace(slot_side_effects);
+    visitor->Trace(nodes_leaving_display_lock);
   }
 
   SlotRecalcSideEffects& EnsureSlotSideEffects(HTMLSlotElement& slot) {
@@ -274,6 +276,9 @@ class SlotAssignment::RecalcSideEffects final
   HeapLinkedHashSet<Member<HTMLSlotElement>> slots;
   HeapHashMap<Member<HTMLSlotElement>, Member<SlotRecalcSideEffects>>
       slot_side_effects;
+  // Host children that left a locked or style-blocked slot during pass 1 and
+  // need a subtree style recalc if still assigned to a slot in pass 2.
+  HeapHashSet<Member<Node>> nodes_leaving_display_lock;
 };
 
 namespace {
@@ -347,13 +352,33 @@ void SlotAssignment::ComputeShadowRoots(
     }
   }
 
+  // Before pass 1 mutates any AssignedSlot pointers, record connected slots
+  // with assigned nodes that are inside a locked or style-blocked display-lock
+  // subtree so pass 1 can detect children leaving those slots.
+  HeapHashSet<Member<HTMLSlotElement>> slots_in_display_lock;
+  if (document.GetDisplayLockDocumentState().DisplayLockCount() > 0) {
+    for (const Member<ShadowRoot>& root : roots) {
+      if (!root->isConnected()) {
+        continue;
+      }
+      for (const Member<HTMLSlotElement>& slot :
+           root->GetSlotAssignment().Slots()) {
+        if (slot->HasAssignedNodesNoRecalc() &&
+            DisplayLockUtilities::
+                HasLockedOrBlockedStyleInclusiveAncestorNoRecalc(*slot)) {
+          slots_in_display_lock.insert(slot);
+        }
+      }
+    }
+  }
+
   // Pass 1: compute the assignment of every dirty root in the list, without
   // side effects.
   SlotAssignmentRecalcInProgressScope::ForbidFlatTreeTraversal
       forbid_flat_tree_traversal;
   for (const Member<ShadowRoot>& root : roots) {
     DCHECK_EQ(&root->GetDocument(), &document);
-    root->GetSlotAssignment().ComputeAssignment();
+    root->GetSlotAssignment().ComputeAssignment(slots_in_display_lock);
   }
 }
 
@@ -400,7 +425,8 @@ void SlotAssignment::RecalcShadowRoots(
   }
 }
 
-void SlotAssignment::ComputeAssignment() {
+void SlotAssignment::ComputeAssignment(
+    const HeapHashSet<Member<HTMLSlotElement>>& slots_in_display_lock) {
   // Every root in the recalc list is dirty. Only ComputeAssignment() cleans a
   // root, and only its own, and nested recalc bails out.
   CHECK(needs_assignment_recalc_);
@@ -420,6 +446,18 @@ void SlotAssignment::ComputeAssignment() {
   for (Member<HTMLSlotElement>& slot : slots) {
     slot->WillRecalcAssignedNodes();
   }
+
+  auto RecordIfLeavingDisplayLock = [&](Node& child,
+                                        HTMLSlotElement* new_slot) {
+    if (slots_in_display_lock.empty()) {
+      return;
+    }
+    if (HTMLSlotElement* old_slot = child.AssignedSlotWithoutRecalc();
+        old_slot && old_slot != new_slot &&
+        slots_in_display_lock.Contains(old_slot)) {
+      side_effects.nodes_leaving_display_lock.insert(&child);
+    }
+  };
 
   if (owner_->IsManualSlotting()) {
     // |children_to_clear| starts with the list of all slottable light-dom
@@ -442,6 +480,7 @@ void SlotAssignment::ComputeAssignment() {
         // assigned nodes list, in case they come back later.
         if (slottable && slottable->IsChildOfShadowHost() &&
             slottable->parentElement() == owner_->host()) {
+          RecordIfLeavingDisplayLock(*slottable, slot);
           slot->AppendAssignedNode(*slottable);
           children_to_clear.erase(slottable);
         }
@@ -449,6 +488,7 @@ void SlotAssignment::ComputeAssignment() {
     }
 
     for (auto& child : children_to_clear) {
+      RecordIfLeavingDisplayLock(*child, nullptr);
       child->ClearFlatTreeNodeData();
     }
   } else {
@@ -458,8 +498,10 @@ void SlotAssignment::ComputeAssignment() {
       }
 
       if (HTMLSlotElement* slot = FindSlotByName(child.SlotName())) {
+        RecordIfLeavingDisplayLock(child, slot);
         slot->AppendAssignedNode(child);
       } else {
+        RecordIfLeavingDisplayLock(child, nullptr);
         child.ClearFlatTreeNodeData();
       }
     }
@@ -523,6 +565,16 @@ void SlotAssignment::ApplySideEffects(RecalcSideEffects& side_effects,
         side_effects.FindSlotSideEffects(*slot);
     DCHECK(slot_side_effects);
     slot->ApplyRecalcSideEffects(*slot_side_effects, has_display_locks);
+  }
+
+  for (Node* node : side_effects.nodes_leaving_display_lock) {
+    auto* element = DynamicTo<Element>(node);
+    if (element && element->parentNode() == &host &&
+        element->GetComputedStyle() && element->AssignedSlotWithoutRecalc()) {
+      element->SetNeedsStyleRecalc(kSubtreeStyleChange,
+                                   StyleChangeReasonForTracing::Create(
+                                       style_change_reason::kFlatTreeChange));
+    }
   }
 
   // We need to update any slots with dir=auto for two reasons:

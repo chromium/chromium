@@ -358,6 +358,13 @@ class CORE_EXPORT DisplayLockUtilities {
   // style.
   static void NotifyStyleWasSkippedForContainer(const Node& node);
 
+  // Returns true if `element` or any flat-tree inclusive ancestor (using cached
+  // *NoRecalc flat-tree pointers) has a DisplayLockContext that is currently
+  // locked or has blocked a child style recalc. Safe to call while slot
+  // assignment recalc is forbidden or in progress.
+  static bool HasLockedOrBlockedStyleInclusiveAncestorNoRecalc(
+      const Element& element);
+
  private:
   static bool IsDisplayLockedPreventingPaintUnmemoized(const Node& node,
                                                        bool inclusive_check);
