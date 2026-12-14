@@ -918,6 +918,9 @@ source_set("unit_tests") {
     sources += [ "pdf_util_unittest.cc" ]
     deps += [ "//pdf:content_restriction" ]
   }
+  if (!is_android) {
+    sources += [ "read_anything/read_anything_util_unittest.cc" ]
+  }
   if (!is_android && !is_chromeos) {
     sources += [ "channel_info_unittest.cc" ]
     deps += [

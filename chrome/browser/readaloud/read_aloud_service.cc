@@ -16,6 +16,7 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/unguessable_token.h"
@@ -173,7 +174,10 @@ bool IsFeedbackAllowed(const Profile* profile) {
 std::string RedactFeedbackText(std::string raw_text) {
   redaction::RedactionTool redactor;
   redactor.EnableCreditCardRedaction(true);
-  return redactor.Redact(raw_text);
+  // Pad with delimiters so boundary-anchored credit card and IBAN regexes
+  // still match at the start or end of a trimmed comment.
+  std::string redacted = redactor.Redact(base::StrCat({"  ", raw_text, "\n"}));
+  return std::string(base::TrimWhitespaceASCII(redacted, base::TRIM_ALL));
 }
 #endif
 

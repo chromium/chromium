@@ -130,6 +130,11 @@ struct AiPlaybackNegativeFeedbackReasons {
   bool not_engaging;
   bool offensive_content;
   bool technical_issue;
+  // Free-text comment for the "Other" reason. Null when omitted or when
+  // `kReadAnythingAiPlaybackFeedbackOther` is disabled. When non-null, selects
+  // the "Other" reason and must be non-empty, ASCII-trimmed, NUL-free valid
+  // UTF-8 within `kMaxAiPlaybackFeedbackOtherTextBytes`.
+  string? other_text;
 };
 // LINT.ThenChange(
 //     //chrome/renderer/accessibility/read_anything/read_anything_app_controller.cc:AiPlaybackNegativeFeedbackReason,

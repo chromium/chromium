@@ -346,6 +346,10 @@ AX_BASE_EXPORT bool IsReadAnythingMenuShuffleExperimentEnabled();
 using ax::mojom::features::kReadAnythingReadAloudExperimentalPlaybackUi;
 AX_BASE_EXPORT bool IsReadAnythingReadAloudExperimentalPlaybackUiEnabled();
 
+// Enable the "Other" free-text feedback view for AI Playback in Reading Mode.
+AX_BASE_EXPORT BASE_DECLARE_FEATURE(kReadAnythingAiPlaybackFeedbackOther);
+AX_BASE_EXPORT bool IsReadAnythingAiPlaybackFeedbackOtherEnabled();
+
 // Enable phrase highlighting in Read Anything Read Aloud.
 AX_BASE_EXPORT BASE_DECLARE_FEATURE(kReadAnythingReadAloudPhraseHighlighting);
 AX_BASE_EXPORT bool IsReadAnythingReadAloudPhraseHighlightingEnabled();

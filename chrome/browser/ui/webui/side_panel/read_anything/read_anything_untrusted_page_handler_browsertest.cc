@@ -62,6 +62,7 @@
 #include "chrome/common/pref_names.h"
 #include "chrome/common/read_anything/read_anything.mojom-shared.h"
 #include "chrome/common/read_anything/read_anything.mojom.h"
+#include "chrome/common/read_anything/read_anything_util.h"
 #include "chrome/test/base/chrome_test_path_utils.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -5225,9 +5226,13 @@ class MockReadAloudService : public readaloud::ReadAloudService {
 class ReadAnythingUntrustedPageHandlerAiPlaybackFeedbackTest
     : public ReadAnythingUntrustedPageHandlerTest {
  public:
-  ReadAnythingUntrustedPageHandlerAiPlaybackFeedbackTest()
-      : ReadAnythingUntrustedPageHandlerTest(
-            {features::kReadAnythingReadAloudExperimentalPlaybackUi}) {}
+  explicit ReadAnythingUntrustedPageHandlerAiPlaybackFeedbackTest(
+      std::vector<base::test::FeatureRef> enabled_features =
+          {features::kReadAnythingReadAloudExperimentalPlaybackUi},
+      std::vector<base::test::FeatureRef> disabled_features =
+          {features::kReadAnythingAiPlaybackFeedbackOther})
+      : ReadAnythingUntrustedPageHandlerTest(std::move(enabled_features),
+                                             std::move(disabled_features)) {}
 
   void SetUpBrowserContextKeyedServices(
       content::BrowserContext* context) override {
@@ -5270,6 +5275,18 @@ class ReadAnythingUntrustedPageHandlerAiPlaybackFeedbackTest
         read_anything::mojom::AiPlaybackFeedback::NewNegative(
             std::move(reasons)));
     handler_remote_.FlushForTesting();
+  }
+
+  void ExpectNegativeFeedbackBadMessage(
+      read_anything::mojom::AiPlaybackNegativeFeedbackReasonsPtr reasons,
+      std::string_view expected_error) {
+    SetUpService();
+    GrantUserActivation(web_contents_->GetPrimaryMainFrame());
+    mojo::test::BadMessageObserver bad_message_observer;
+    handler_remote_->OnAiPlaybackFeedback(
+        read_anything::mojom::AiPlaybackFeedback::NewNegative(
+            std::move(reasons)));
+    EXPECT_EQ(expected_error, bad_message_observer.WaitForBadMessage());
   }
 };
 
@@ -5341,22 +5358,16 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerAiPlaybackFeedbackTest,
       read_anything::mojom::AiPlaybackNegativeFeedbackReasons::New(
           /*not_factually_correct=*/true, /*bad_voice=*/true,
           /*not_engaging=*/true, /*offensive_content=*/true,
-          /*technical_issue=*/true));
+          /*technical_issue=*/true, /*other_text=*/std::nullopt));
   testing::Mock::VerifyAndClearExpectations(service);
 }
 
 IN_PROC_BROWSER_TEST_F(
     ReadAnythingUntrustedPageHandlerAiPlaybackFeedbackTest,
     OnAiPlaybackFeedback_ReportsBadMessageWhenNoReasons) {
-  SetUpService();
-  GrantUserActivation(web_contents_->GetPrimaryMainFrame());
-
-  mojo::test::BadMessageObserver bad_message_observer;
-  handler_remote_->OnAiPlaybackFeedback(
-      read_anything::mojom::AiPlaybackFeedback::NewNegative(
-          read_anything::mojom::AiPlaybackNegativeFeedbackReasons::New()));
-  EXPECT_EQ("AI Playback feedback has no reasons",
-            bad_message_observer.WaitForBadMessage());
+  ExpectNegativeFeedbackBadMessage(
+      read_anything::mojom::AiPlaybackNegativeFeedbackReasons::New(),
+      "AI Playback feedback has no reasons");
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerAiPlaybackFeedbackTest,
@@ -5415,6 +5426,89 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerAiPlaybackFeedbackTest,
   SendPositiveFeedback();
   EXPECT_FALSE(toast_controller->IsShowingToast());
   testing::Mock::VerifyAndClearExpectations(service);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ReadAnythingUntrustedPageHandlerAiPlaybackFeedbackTest,
+    OnAiPlaybackFeedback_ReportsBadMessageOnOtherTextWhenFlagDisabled) {
+  auto reasons = read_anything::mojom::AiPlaybackNegativeFeedbackReasons::New();
+  reasons->other_text = "Audio cut out near the end";
+  ExpectNegativeFeedbackBadMessage(
+      std::move(reasons),
+      "AI Playback feedback other_text received while feature disabled");
+}
+
+class ReadAnythingUntrustedPageHandlerAiPlaybackFeedbackOtherEnabledTest
+    : public ReadAnythingUntrustedPageHandlerAiPlaybackFeedbackTest {
+ public:
+  ReadAnythingUntrustedPageHandlerAiPlaybackFeedbackOtherEnabledTest()
+      : ReadAnythingUntrustedPageHandlerAiPlaybackFeedbackTest(
+            {features::kReadAnythingReadAloudExperimentalPlaybackUi,
+             features::kReadAnythingAiPlaybackFeedbackOther},
+            /*disabled_features=*/{}) {}
+};
+
+IN_PROC_BROWSER_TEST_F(
+    ReadAnythingUntrustedPageHandlerAiPlaybackFeedbackOtherEnabledTest,
+    OnAiPlaybackFeedback_ForwardsOtherText) {
+  using Service = readaloud::ReadAloudService;
+  MockReadAloudService* service = SetUpService();
+  content::RenderFrameHost* rfh = web_contents_->GetPrimaryMainFrame();
+
+  EXPECT_CALL(*service,
+              SendAiPlaybackFeedback(
+                  GetReadAnythingWebContents(),
+                  Service::AiPlaybackFeedbackSurface::kDesktopReadingMode,
+                  Service::FeedbackType::kNegative,
+                  Service::NegativeFeedbackReasons(
+                      {Service::NegativeFeedbackReason::kOther}),
+                  "Audio \xEF\xBF\xBE cut out near the end"))
+      .Times(1);
+  GrantUserActivation(rfh);
+  SendNegativeFeedback(
+      read_anything::mojom::AiPlaybackNegativeFeedbackReasons::New(
+          /*not_factually_correct=*/false, /*bad_voice=*/false,
+          /*not_engaging=*/false, /*offensive_content=*/false,
+          /*technical_issue=*/false,
+          "Audio \xEF\xBF\xBE cut out near the end"));
+  testing::Mock::VerifyAndClearExpectations(service);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ReadAnythingUntrustedPageHandlerAiPlaybackFeedbackOtherEnabledTest,
+    OnAiPlaybackFeedback_ReportsBadMessageOnInvalidOtherText) {
+  struct InvalidCase {
+    std::string_view label;
+    std::string_view text;
+    bool also_bad_voice;
+  };
+  constexpr auto kInvalidCases = std::to_array<InvalidCase>({
+      {"empty", "", false},
+      {"whitespace_only", "   \t\n", false},
+      {"leading_whitespace", " text", false},
+      {"trailing_whitespace", "text ", false},
+      {"embedded_nul", std::string_view("bad\0text", 8), false},
+      {"invalid_utf8", "\xff\xfe", false},
+      {"empty_with_valid_reason", "", true},
+  });
+  for (const InvalidCase& test_case : kInvalidCases) {
+    SCOPED_TRACE(test_case.label);
+    auto reasons =
+        read_anything::mojom::AiPlaybackNegativeFeedbackReasons::New();
+    reasons->bad_voice = test_case.also_bad_voice;
+    reasons->other_text = std::string(test_case.text);
+    ExpectNegativeFeedbackBadMessage(
+        std::move(reasons), "AI Playback feedback has invalid other_text");
+  }
+
+  SCOPED_TRACE("exceeds_max_bytes");
+  auto oversized_reasons =
+      read_anything::mojom::AiPlaybackNegativeFeedbackReasons::New();
+  oversized_reasons->other_text =
+      std::string(kMaxAiPlaybackFeedbackOtherTextBytes + 1, 'a');
+  ExpectNegativeFeedbackBadMessage(
+      std::move(oversized_reasons),
+      "AI Playback feedback has invalid other_text");
 }
 
 }  // namespace

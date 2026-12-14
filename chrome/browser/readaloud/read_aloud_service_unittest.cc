@@ -3829,6 +3829,40 @@ TEST_F(ReadAloudServiceTest,
             "audio");
 }
 
+TEST_F(ReadAloudServiceTest, SendFeedbackRedactsBoundaryCreditCardAndIban) {
+  RunOverviewSession();
+
+  EXPECT_TRUE(service()->SendAiPlaybackFeedback(
+      web_contents(),
+      ReadAloudService::AiPlaybackFeedbackSurface::kDesktopReadingMode,
+      ReadAloudService::FeedbackType::kNegative,
+      {ReadAloudService::NegativeFeedbackReason::kOther},
+      /*other_text=*/"card 4111-1111-1111-1111\n"));
+  FlushPendingRedactionTasks();
+  ASSERT_EQ(report_count(), 1u);
+  EXPECT_EQ(last_report()->common_data().description(), "card (CREDITCARD: 1)");
+
+  EXPECT_TRUE(service()->SendAiPlaybackFeedback(
+      web_contents(),
+      ReadAloudService::AiPlaybackFeedbackSurface::kDesktopReadingMode,
+      ReadAloudService::FeedbackType::kNegative,
+      {ReadAloudService::NegativeFeedbackReason::kOther},
+      /*other_text=*/"4111-1111-1111-1111"));
+  FlushPendingRedactionTasks();
+  ASSERT_EQ(report_count(), 2u);
+  EXPECT_EQ(last_report()->common_data().description(), "(CREDITCARD: 1)");
+
+  EXPECT_TRUE(service()->SendAiPlaybackFeedback(
+      web_contents(),
+      ReadAloudService::AiPlaybackFeedbackSurface::kDesktopReadingMode,
+      ReadAloudService::FeedbackType::kNegative,
+      {ReadAloudService::NegativeFeedbackReason::kOther},
+      /*other_text=*/"DE89 3704 0044 0532 0130 00"));
+  FlushPendingRedactionTasks();
+  ASSERT_EQ(report_count(), 3u);
+  EXPECT_EQ(last_report()->common_data().description(), "(IBAN: 1)");
+}
+
 TEST_F(ReadAloudServiceTest, SendFeedbackDropsPendingRedactionOnShutdown) {
   RunOverviewSession();
 

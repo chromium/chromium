@@ -10,6 +10,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -2850,7 +2851,8 @@ void ReadAnythingAppController::OnAiPlaybackStateChanged(bool enabled) {
 
 void ReadAnythingAppController::SendAiPlaybackFeedback(
     bool is_positive,
-    const std::vector<std::string>& reasons) {
+    const std::vector<std::string>& reasons,
+    const std::u16string& other_text) {
   if (!IsReadAnythingReadAloudExperimentalPlaybackUiEnabled()) {
     return;
   }
@@ -2859,14 +2861,23 @@ void ReadAnythingAppController::SendAiPlaybackFeedback(
         read_anything::mojom::AiPlaybackFeedback::NewPositive({}));
     return;
   }
-  using MojoReasons = read_anything::mojom::AiPlaybackNegativeFeedbackReasons;
+  std::optional<std::string> sanitized_other_text;
+  if (features::IsReadAnythingAiPlaybackFeedbackOtherEnabled()) {
+    std::string utf8_other_text = base::UTF16ToUTF8(other_text);
+    std::ignore = CanonicalizeAiPlaybackFeedbackOtherText(utf8_other_text);
+    if (!utf8_other_text.empty()) {
+      sanitized_other_text = std::move(utf8_other_text);
+    }
+  }
   // LINT.IfChange(AiPlaybackNegativeFeedbackReason)
+  using MojoReasons = read_anything::mojom::AiPlaybackNegativeFeedbackReasons;
   auto mojo_reasons =
       MojoReasons::New(std::ranges::contains(reasons, "not-factually-correct"),
                        std::ranges::contains(reasons, "bad-voice"),
                        std::ranges::contains(reasons, "not-engaging"),
                        std::ranges::contains(reasons, "offensive-content"),
-                       std::ranges::contains(reasons, "technical-issue"));
+                       std::ranges::contains(reasons, "technical-issue"),
+                       std::move(sanitized_other_text));
   // LINT.ThenChange(
   //     //chrome/browser/resources/side_panel/read_anything/read_aloud/ai_playback_types.ts:AiNegativeFeedbackReason,
   //     //chrome/common/read_anything/read_anything.mojom:AiPlaybackNegativeFeedbackReasons

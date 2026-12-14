@@ -13,6 +13,7 @@
 #include "base/containers/fixed_flat_set.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/numerics/safe_conversions.h"
+#include "base/strings/string_util.h"
 
 namespace {
 
@@ -156,4 +157,39 @@ double AdjustFontScale(double font_scale, int increment) {
 void LogFontScale(double font_scale) {
   base::UmaHistogramExactLinear("Accessibility.ReadAnything.FontScale",
                                 AsSteps(font_scale), AsSteps(kMaxScale) + 1);
+}
+
+bool CanonicalizeAiPlaybackFeedbackOtherText(std::string& text) {
+  if (!base::IsStringUTF8AllowingNoncharacters(text)) {
+    text.clear();
+    return false;
+  }
+  bool is_canonical = true;
+  if (std::erase(text, '\0') > 0) {
+    is_canonical = false;
+  }
+  std::string_view view = base::TrimWhitespaceASCII(text, base::TRIM_ALL);
+  if (view.size() != text.size()) {
+    is_canonical = false;
+  }
+  if (view.size() > kMaxAiPlaybackFeedbackOtherTextBytes) {
+    is_canonical = false;
+    size_t limit = kMaxAiPlaybackFeedbackOtherTextBytes;
+    // Step back past any UTF-8 continuation bytes (10xxxxxx) so multi-byte
+    // code points (including Unicode noncharacters) are never split.
+    while (limit > 0 &&
+           (static_cast<unsigned char>(view[limit]) & 0xC0) == 0x80) {
+      --limit;
+    }
+    view =
+        base::TrimWhitespaceASCII(view.substr(0, limit), base::TRIM_TRAILING);
+  }
+  if (view.empty()) {
+    text.clear();
+    return false;
+  }
+  if (!is_canonical) {
+    text = std::string(view);
+  }
+  return is_canonical;
 }

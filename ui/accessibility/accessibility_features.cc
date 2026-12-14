@@ -398,6 +398,14 @@ bool IsReadAnythingReadAloudExperimentalPlaybackUiEnabled() {
       ax::mojom::features::kReadAnythingReadAloudExperimentalPlaybackUi);
 }
 
+BASE_FEATURE(kReadAnythingAiPlaybackFeedbackOther,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+bool IsReadAnythingAiPlaybackFeedbackOtherEnabled() {
+  return IsReadAnythingReadAloudExperimentalPlaybackUiEnabled() &&
+         base::FeatureList::IsEnabled(
+             ::features::kReadAnythingAiPlaybackFeedbackOther);
+}
+
 BASE_FEATURE(kReadAnythingReadAloudPhraseHighlighting,
              base::FEATURE_DISABLED_BY_DEFAULT);
 bool IsReadAnythingReadAloudPhraseHighlightingEnabled() {

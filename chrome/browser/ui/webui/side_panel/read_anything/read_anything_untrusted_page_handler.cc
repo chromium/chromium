@@ -888,6 +888,7 @@ void ReadAnythingUntrustedPageHandler::OnAiPlaybackFeedback(
   using Service = readaloud::ReadAloudService;
   Service::FeedbackType feedback_type = Service::FeedbackType::kPositive;
   Service::NegativeFeedbackReasons service_reasons;
+  std::string_view other_text;
   switch (feedback->which()) {
     case read_anything::mojom::AiPlaybackFeedback::Tag::kPositive:
       feedback_type = Service::FeedbackType::kPositive;
@@ -905,6 +906,22 @@ void ReadAnythingUntrustedPageHandler::OnAiPlaybackFeedback(
                                   reasons->offensive_content);
       service_reasons.PutOrRemove(Reason::kTechnicalIssue,
                                   reasons->technical_issue);
+      if (reasons->other_text.has_value()) {
+        if (!features::IsReadAnythingAiPlaybackFeedbackOtherEnabled()) {
+          receiver_.ReportBadMessage(
+              "AI Playback feedback other_text received while feature "
+              "disabled");
+          return;
+        }
+        std::string& text = *reasons->other_text;
+        if (!CanonicalizeAiPlaybackFeedbackOtherText(text)) {
+          receiver_.ReportBadMessage(
+              "AI Playback feedback has invalid other_text");
+          return;
+        }
+        service_reasons.Put(Reason::kOther);
+        other_text = text;
+      }
       // LINT.ThenChange(//chrome/common/read_anything/read_anything.mojom:AiPlaybackNegativeFeedbackReasons)
       if (service_reasons.empty()) {
         receiver_.ReportBadMessage("AI Playback feedback has no reasons");
@@ -932,7 +949,7 @@ void ReadAnythingUntrustedPageHandler::OnAiPlaybackFeedback(
   }
   if (!service->SendAiPlaybackFeedback(
           contents, Service::AiPlaybackFeedbackSurface::kDesktopReadingMode,
-          feedback_type, service_reasons, /*other_text=*/{})) {
+          feedback_type, service_reasons, other_text)) {
     return;
   }
   // Resolve via `read_anything_controller_` (cleared on tab destruction) and

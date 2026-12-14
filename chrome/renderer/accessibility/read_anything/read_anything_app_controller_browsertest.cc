@@ -5,6 +5,7 @@
 #include "chrome/renderer/accessibility/read_anything/read_anything_app_controller.h"
 
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -1139,22 +1140,24 @@ TEST_F(ReadAnythingAppControllerTest, OnSendFeedback_ExposedToJavaScript) {
 class ReadAnythingAppControllerAiPlaybackFeedbackEnabledTest
     : public ReadAnythingAppControllerTest {
  public:
-  ReadAnythingAppControllerAiPlaybackFeedbackEnabledTest() {
-    scoped_feature_list_.InitAndEnableFeature(
-        features::kReadAnythingReadAloudExperimentalPlaybackUi);
+  explicit ReadAnythingAppControllerAiPlaybackFeedbackEnabledTest(
+      std::vector<base::test::FeatureRef> enabled_features =
+          {features::kReadAnythingReadAloudExperimentalPlaybackUi},
+      std::vector<base::test::FeatureRef> disabled_features = {
+          features::kReadAnythingAiPlaybackFeedbackOther}) {
+    scoped_feature_list_.InitWithFeatures(enabled_features, disabled_features);
   }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
 TEST_F(ReadAnythingAppControllerAiPlaybackFeedbackEnabledTest,
        SendAiPlaybackFeedback_ForwardsMappedNegativeReasons) {
+  // Other free-text is stripped while kReadAnythingAiPlaybackFeedbackOther is
+  // disabled by default.
   auto expected = read_anything::mojom::AiPlaybackFeedback::NewNegative(
       read_anything::mojom::AiPlaybackNegativeFeedbackReasons::New(
           /*not_factually_correct=*/true, /*bad_voice=*/true,
           /*not_engaging=*/true, /*offensive_content=*/true,
-          /*technical_issue=*/true));
+          /*technical_issue=*/true, /*other_text=*/std::nullopt));
   EXPECT_CALL(page_handler_,
               OnAiPlaybackFeedback(testing::Eq(std::ref(expected))))
       .Times(1);
@@ -1163,7 +1166,8 @@ TEST_F(ReadAnythingAppControllerAiPlaybackFeedbackEnabledTest,
       "chrome.readingMode.sendAiPlaybackFeedback("
       "  false,"
       "  ['not-factually-correct', 'bad-voice', 'bad-voice', 'not-engaging',"
-      "   'offensive-content', 'technical-issue', 'unknown-key']);");
+      "   'offensive-content', 'technical-issue', 'unknown-key'],"
+      "  '  Needs clearer\\0 pacing  ');");
   page_handler_.FlushForTesting();
 }
 
@@ -1171,9 +1175,71 @@ TEST_F(ReadAnythingAppControllerAiPlaybackFeedbackEnabledTest,
        SendAiPlaybackFeedback_IgnoresEmptyOrUnknownNegativeReasons) {
   EXPECT_CALL(page_handler_, OnAiPlaybackFeedback).Times(0);
   ExecuteJavaScriptForTests(
-      "chrome.readingMode.sendAiPlaybackFeedback(false, []);");
+      "chrome.readingMode.sendAiPlaybackFeedback(false, [], '');");
   ExecuteJavaScriptForTests(
-      "chrome.readingMode.sendAiPlaybackFeedback(false, ['unknown-key']);");
+      "chrome.readingMode.sendAiPlaybackFeedback(false, ['unknown-key'], '');");
+  ExecuteJavaScriptForTests(
+      "chrome.readingMode.sendAiPlaybackFeedback(false, [], 'text');");
+  page_handler_.FlushForTesting();
+}
+
+class ReadAnythingAppControllerAiPlaybackFeedbackOtherEnabledTest
+    : public ReadAnythingAppControllerAiPlaybackFeedbackEnabledTest {
+ public:
+  ReadAnythingAppControllerAiPlaybackFeedbackOtherEnabledTest()
+      : ReadAnythingAppControllerAiPlaybackFeedbackEnabledTest(
+            {features::kReadAnythingReadAloudExperimentalPlaybackUi,
+             features::kReadAnythingAiPlaybackFeedbackOther},
+            /*disabled_features=*/{}) {}
+};
+
+TEST_F(ReadAnythingAppControllerAiPlaybackFeedbackOtherEnabledTest,
+       SendAiPlaybackFeedback_ForwardsSanitizedOtherText) {
+  auto expected_sanitized =
+      read_anything::mojom::AiPlaybackFeedback::NewNegative(
+          read_anything::mojom::AiPlaybackNegativeFeedbackReasons::New(
+              /*not_factually_correct=*/false, /*bad_voice=*/false,
+              /*not_engaging=*/false, /*offensive_content=*/false,
+              /*technical_issue=*/false,
+              /*other_text=*/"Needs \xEF\xBF\xBE clearer pacing"));
+  auto expected_surrogate =
+      read_anything::mojom::AiPlaybackFeedback::NewNegative(
+          read_anything::mojom::AiPlaybackNegativeFeedbackReasons::New(
+              /*not_factually_correct=*/false, /*bad_voice=*/false,
+              /*not_engaging=*/false, /*offensive_content=*/false,
+              /*technical_issue=*/false,
+              /*other_text=*/"\xEF\xBF\xBD"));
+  auto expected_truncated =
+      read_anything::mojom::AiPlaybackFeedback::NewNegative(
+          read_anything::mojom::AiPlaybackNegativeFeedbackReasons::New(
+              /*not_factually_correct=*/false, /*bad_voice=*/false,
+              /*not_engaging=*/false, /*offensive_content=*/false,
+              /*technical_issue=*/false,
+              /*other_text=*/
+              std::string(kMaxAiPlaybackFeedbackOtherTextBytes, 'a')));
+  EXPECT_CALL(page_handler_,
+              OnAiPlaybackFeedback(testing::Eq(std::ref(expected_sanitized))))
+      .Times(1);
+  EXPECT_CALL(page_handler_,
+              OnAiPlaybackFeedback(testing::Eq(std::ref(expected_surrogate))))
+      .Times(1);
+  EXPECT_CALL(page_handler_,
+              OnAiPlaybackFeedback(testing::Eq(std::ref(expected_truncated))))
+      .Times(1);
+
+  ExecuteJavaScriptForTests(
+      "chrome.readingMode.sendAiPlaybackFeedback("
+      "  false, [], '  Needs \\uFFFE clearer\\0 pacing  ');");
+  ExecuteJavaScriptForTests(
+      "chrome.readingMode.sendAiPlaybackFeedback(false, [], '   ');");
+  ExecuteJavaScriptForTests(
+      "chrome.readingMode.sendAiPlaybackFeedback(false, [], '  \\0  ');");
+  ExecuteJavaScriptForTests(
+      "chrome.readingMode.sendAiPlaybackFeedback(false, [], '\\uD800');");
+  ExecuteJavaScriptForTests(
+      "chrome.readingMode.sendAiPlaybackFeedback("
+      "  false, [], 'a'.repeat(" +
+      base::NumberToString(kMaxAiPlaybackFeedbackOtherTextBytes + 100) + "));");
   page_handler_.FlushForTesting();
 }
 
@@ -1184,7 +1250,8 @@ TEST_F(ReadAnythingAppControllerAiPlaybackFeedbackEnabledTest,
               OnAiPlaybackFeedback(testing::Eq(std::ref(expected))))
       .Times(1);
   ExecuteJavaScriptForTests(
-      "chrome.readingMode.sendAiPlaybackFeedback(true, ['bad-voice']);");
+      "chrome.readingMode.sendAiPlaybackFeedback(true, ['bad-voice'], "
+      "'text');");
   page_handler_.FlushForTesting();
 }
 
@@ -1205,8 +1272,8 @@ TEST_F(ReadAnythingAppControllerAiPlaybackFeedbackDisabledTest,
   EXPECT_CALL(page_handler_, OnAiPlaybackFeedback).Times(0);
 
   ExecuteJavaScriptForTests(
-      "chrome.readingMode.sendAiPlaybackFeedback(true, []);");
+      "chrome.readingMode.sendAiPlaybackFeedback(true, [], '');");
   ExecuteJavaScriptForTests(
-      "chrome.readingMode.sendAiPlaybackFeedback(false, ['bad-voice']);");
+      "chrome.readingMode.sendAiPlaybackFeedback(false, ['bad-voice'], '');");
   page_handler_.FlushForTesting();
 }

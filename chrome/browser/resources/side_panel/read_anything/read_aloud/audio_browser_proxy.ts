@@ -192,10 +192,8 @@ export class AudioBrowserProxyImpl implements AudioBrowserProxy {
   }
 
   sendAiPlaybackFeedback(
-      isPositive: boolean, reasons: string[], _otherText: string): void {
-    // TODO(crbug.com/519192248): Wire free-text comments to the renderer
-    // bridge.
-    chrome.readingMode.sendAiPlaybackFeedback(isPositive, reasons);
+      isPositive: boolean, reasons: string[], otherText: string): void {
+    chrome.readingMode.sendAiPlaybackFeedback(isPositive, reasons, otherText);
   }
 
   onSpeechEngineFirstStall(): void {
