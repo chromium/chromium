@@ -16,6 +16,7 @@
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/shared_memory_mapping.h"
+#include "base/memory/weak_ptr.h"
 #include "base/memory/writable_shared_memory_region.h"
 #include "base/threading/thread_restrictions.h"
 #include "base/trace_event/traced_value.h"
@@ -23,6 +24,7 @@
 #include "content/browser/bad_message.h"
 #include "content/browser/browser_main_loop.h"
 #include "content/browser/renderer_host/compositor_dependencies_android.h"
+#include "content/browser/renderer_host/render_widget_host_impl.h"
 #include "content/browser/renderer_host/render_widget_host_view_android.h"
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/common/android/sync_compositor_statics.h"
@@ -712,6 +714,7 @@ void SynchronousCompositorHost::OnBeginFrame(const viz::BeginFrameArgs& args) {
   last_begin_frame_args_ = args;
 
   ClearBeginFrameRequest(BEGIN_FRAME);
+  ClearBeginFrameRequest(CHILD_FLING_BEGIN_FRAME);
 
   if (on_compute_scroll_called_ ||
       !rwhva_->GetViewRenderInputRouter()->is_currently_scrolling_viewport()) {
@@ -727,6 +730,14 @@ void SynchronousCompositorHost::OnBeginFrame(const viz::BeginFrameArgs& args) {
       // If we are not ticking flings ourselves, also reset the tracking state
       // for fling so the first tap during / after fling is not suppressed.
       rwhva_->host()->StopFling();
+    }
+  }
+
+  auto child_fling_hosts = std::move(child_fling_hosts_);
+  child_fling_hosts_.clear();
+  for (const auto& host : child_fling_hosts) {
+    if (host) {
+      host->ProgressFlingIfNeeded(args.frame_time);
     }
   }
 
@@ -844,6 +855,19 @@ void SynchronousCompositorHost::ClearBeginFrameRequest(
 
 void SynchronousCompositorHost::RequestOneBeginFrame() {
   AddBeginFrameRequest(BEGIN_FRAME);
+}
+
+void SynchronousCompositorHost::RequestBeginFrameForFlingProgress(
+    base::WeakPtr<RenderWidgetHostImpl> fling_host) {
+  if (!fling_host || fling_host.get() == rwhva_->host()) {
+    RequestOneBeginFrame();
+    return;
+  }
+  if (!std::ranges::contains(child_fling_hosts_, fling_host.get(),
+                             &base::WeakPtr<RenderWidgetHostImpl>::get)) {
+    child_fling_hosts_.push_back(std::move(fling_host));
+  }
+  AddBeginFrameRequest(CHILD_FLING_BEGIN_FRAME);
 }
 
 void SynchronousCompositorHost::AddBeginFrameCompletionCallback(
