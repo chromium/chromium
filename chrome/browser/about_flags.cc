@@ -10748,12 +10748,6 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kGlicNativeFreAndroidDescription, kOsAndroid,
      FEATURE_VALUE_TYPE(features::kGlicNativeFreAndroid)},
 #endif  // BUILDFLAG(IS_ANDROID)
-    {"glic-no-webview", flag_descriptions::kGlicNoWebviewName,
-     flag_descriptions::kGlicNoWebviewDescription, kOsDesktop,
-     ENABLE_DISABLE_VALUE_TYPE_AND_VALUE(switches::kEnableFeatures,
-                                         "GlicNoWebview,PrivilegedWebContents",
-                                         switches::kDisableFeatures,
-                                         "GlicNoWebview")},
     {"glic-cic", flag_descriptions::kGlicCicName,
      flag_descriptions::kGlicCicDescription, kOsDesktop | kOsAndroid,
      FEATURE_VALUE_TYPE(features::kGlicCic)},

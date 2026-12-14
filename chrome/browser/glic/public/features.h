@@ -246,12 +246,11 @@ BASE_DECLARE_FEATURE(kGlicTabGroups);
 
 BASE_DECLARE_FEATURE(kGlicStructuredYieldMetadata);
 
-BASE_DECLARE_FEATURE(kGlicNoWebview);
-// When enabled alongside GlicNoWebview, disables the High Frequency Cookie
-// Rotation (HFCR) frame in Glic. See b/565392099.
+// When enabled, disables the High Frequency Cookie Rotation (HFCR) frame in
+// Glic. See b/565392099.
 BASE_DECLARE_FEATURE(kGlicDisableHfcr);
 // When enabled, appends the primary account email as the authuser query
-// parameter to the guest URL when NoWebview is enabled.
+// parameter to the guest URL.
 BASE_DECLARE_FEATURE(kGlicSetAuthUser);
 BASE_DECLARE_FEATURE(kGlicGuestInitialSize);
 

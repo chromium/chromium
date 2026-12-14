@@ -330,16 +330,10 @@ BASE_FEATURE(kGlicTabGroups, base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kGlicStructuredYieldMetadata, base::FEATURE_ENABLED_BY_DEFAULT);
 
-// Runs the glic client in a PrivilegedWebContents instead of a webview.
-// See b/534807813.
-BASE_FEATURE(kGlicNoWebview,
-             // Enabled on all platforms including BUILDFLAG(IS_ANDROID);
-             // cpp_feature_parser requires a literal FeatureState constant.
-             base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kGlicDisableHfcr, base::FEATURE_DISABLED_BY_DEFAULT);
-// Default-enabled platforms: all (appends authuser to the NoWebview guest URL).
+// Default-enabled platforms: all (appends authuser to the guest URL).
 BASE_FEATURE(kGlicSetAuthUser, base::FEATURE_ENABLED_BY_DEFAULT);
-// Default-enabled platforms: all (sets initial guest size in NoWebview mode).
+// Default-enabled platforms: all (sets initial guest size).
 BASE_FEATURE(kGlicGuestInitialSize, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kGlicShakeTrigger, base::FEATURE_DISABLED_BY_DEFAULT);
 const base::FeatureParam<bool> kGlicShakeTriggerOnlyOnSidePanel{

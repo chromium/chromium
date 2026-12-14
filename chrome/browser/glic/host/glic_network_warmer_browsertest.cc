@@ -70,7 +70,7 @@ class GlicNetworkWarmerBrowserTest : public PlatformBrowserTest {
     // known-root-cert check so cross-site HTTPS (`a.test` -> `b.test`) can
     // exercise end-to-end Available-Dictionary emission.
     scoped_feature_list_.InitWithFeatures(
-        {features::kGlicNoWebview, features::kGlicNetworkWarmup},
+        {features::kGlicNetworkWarmup},
         {net::features::kCompressionDictionaryTransportRequireKnownRootCert});
   }
 

@@ -139,7 +139,6 @@ class GlicNetworkWarmerTest : public testing::Test {
   GlicNetworkWarmerTest()
       : GlicNetworkWarmerTest({{features::kGlic, {}},
                                {features::kGlicRollout, {}},
-                               {features::kGlicNoWebview, {}},
                                {features::kGlicNetworkWarmup, {}}},
                               {}) {}
 
@@ -187,10 +186,9 @@ class GlicNetworkWarmerTest : public testing::Test {
 class GlicNetworkWarmerFeatureDisabledTest : public GlicNetworkWarmerTest {
  protected:
   GlicNetworkWarmerFeatureDisabledTest()
-      : GlicNetworkWarmerTest({{features::kGlic, {}},
-                               {features::kGlicRollout, {}},
-                               {features::kGlicNoWebview, {}}},
-                              {features::kGlicNetworkWarmup}) {}
+      : GlicNetworkWarmerTest(
+            {{features::kGlic, {}}, {features::kGlicRollout, {}}},
+            {features::kGlicNetworkWarmup}) {}
 };
 
 class GlicNetworkWarmerAllowCellularTest : public GlicNetworkWarmerTest {
@@ -199,7 +197,6 @@ class GlicNetworkWarmerAllowCellularTest : public GlicNetworkWarmerTest {
       : GlicNetworkWarmerTest(
             {{features::kGlic, {}},
              {features::kGlicRollout, {}},
-             {features::kGlicNoWebview, {}},
              {features::kGlicNetworkWarmup,
               {{features::kGlicNetworkWarmupAllowCellularParam, "true"}}}},
             {}) {}
@@ -211,7 +208,6 @@ class GlicNetworkWarmerNonPositiveIntervalTest : public GlicNetworkWarmerTest {
       : GlicNetworkWarmerTest(
             {{features::kGlic, {}},
              {features::kGlicRollout, {}},
-             {features::kGlicNoWebview, {}},
              {features::kGlicNetworkWarmup,
               {{features::kGlicNetworkWarmupIntervalParam, "0s"}}}},
             {}) {}

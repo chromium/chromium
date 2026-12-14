@@ -2069,10 +2069,6 @@ inline constexpr char kGlicNativeFreAndroidDescription[] =
     "Enables the native first-run experience (FRE) for Gemini in Chrome on "
     "Android.";
 
-inline constexpr char kGlicNoWebviewName[] = "Glic No Webview";
-inline constexpr char kGlicNoWebviewDescription[] =
-    "Runs the Glic client in a PrivilegedWebContents instead of a webview.";
-
 inline constexpr char kGlicReportScriptToolRejectionsName[] =
     "Glic report WebMCP script tool rejections";
 inline constexpr char kGlicReportScriptToolRejectionsDescription[] =
