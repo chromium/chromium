@@ -46,6 +46,7 @@ TEST_F(InfoBarFeaturesDefaultsTest, LaunchedInfoBarsAreMigratedByDefault) {
       InfoBarDelegate::AUTOMATION_INFOBAR_DELEGATE,
       InfoBarDelegate::BAD_FLAGS_INFOBAR_DELEGATE,
       InfoBarDelegate::DEFAULT_BROWSER_INFOBAR_DELEGATE,
+      InfoBarDelegate::DEV_TOOLS_INFOBAR_DELEGATE,
   };
   for (InfoBarDelegate::InfoBarIdentifier id : kLaunched) {
     EXPECT_TRUE(IsInfoBarMigrated(id)) << "InfoBarIdentifier " << id;
@@ -55,7 +56,6 @@ TEST_F(InfoBarFeaturesDefaultsTest, LaunchedInfoBarsAreMigratedByDefault) {
 // Unlaunched infobars stay on the legacy path, controlled only by Finch.
 TEST_F(InfoBarFeaturesDefaultsTest, UnlaunchedInfoBarsAreNotMigratedByDefault) {
   constexpr InfoBarDelegate::InfoBarIdentifier kUnlaunched[] = {
-      InfoBarDelegate::DEV_TOOLS_INFOBAR_DELEGATE,
       InfoBarDelegate::DEV_TOOLS_REMOTE_DEBUGGING_INFOBAR_DELEGATE,
       InfoBarDelegate::DEV_TOOLS_SHARED_PROCESS_DELEGATE,
       InfoBarDelegate::FILE_ACCESS_DISABLED_INFOBAR_DELEGATE,
