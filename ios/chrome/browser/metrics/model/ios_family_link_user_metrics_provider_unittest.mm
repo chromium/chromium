@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/metrics/model/ios_family_link_user_metrics_provider.h"
 
+#import <utility>
+
 #import "base/check.h"
 #import "base/functional/bind.h"
 #import "base/memory/raw_ptr.h"
@@ -46,68 +48,52 @@ namespace {
 class IOSFamilyLinkUserMetricsProviderTest : public PlatformTest {
  protected:
   IOSFamilyLinkUserMetricsProviderTest() {
+    TestProfileIOS::Builder builder;
+    builder.AddTestingFactory(
+        AuthenticationServiceFactory::GetInstance(),
+        AuthenticationServiceFactory::GetDefaultFactory());
+    builder.AddTestingFactory(ChildAccountServiceFactory::GetInstance(),
+                              ChildAccountServiceFactory::GetDefaultFactory());
+    builder.AddTestingFactory(SyncServiceFactory::GetInstance(),
+                              base::BindOnce(&CreateTestSyncService));
     personal_profile_ =
-        profile_manager_.AddProfileWithBuilder(CreateProfileBuilder());
+        profile_manager_.AddProfileWithBuilder(std::move(builder));
   }
 
   IOSFamilyLinkUserMetricsProvider* metrics_provider() {
     return &metrics_provider_;
   }
 
-  void SignIn(ProfileIOS* profile,
-              id<SystemIdentity> identity,
-              bool is_subject_to_parental_controls,
-              bool is_opted_in_to_parental_supervision) {
-    // Ensure that the Child stack is properly initialized.
-    CHECK(ChildAccountServiceFactory::GetForProfile(profile));
-    CHECK(
-        supervised_user::SupervisedUserServiceFactory::GetForProfile(profile));
-
-    FakeSystemIdentityManager* system_identity_manager =
-        FakeSystemIdentityManager::FromSystemIdentityManager(
-            GetApplicationContext()->GetSystemIdentityManager());
-    if (!system_identity_manager->ContainsIdentity(identity)) {
-      system_identity_manager->AddIdentity(identity);
-    }
-    AccountCapabilitiesTestMutator* pending_mutator =
-        system_identity_manager->GetPendingCapabilitiesMutator(identity);
-    pending_mutator->set_is_subject_to_parental_controls(
-        is_subject_to_parental_controls);
-    pending_mutator->set_is_opted_in_to_parental_supervision(
-        is_opted_in_to_parental_supervision);
-
-    AuthenticationServiceFactory::GetForProfile(profile)->SignIn(
-        identity, signin_metrics::AccessPoint::kStartPage);
-
-    signin::IdentityManager* identity_manager =
-        IdentityManagerFactory::GetForProfile(profile);
-    AccountInfo account = identity_manager->FindExtendedAccountInfo(
-        identity_manager->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin));
-    AccountCapabilitiesTestMutator mutator(&account);
-    mutator.set_is_subject_to_parental_controls(
-        is_subject_to_parental_controls);
-    mutator.set_is_opted_in_to_parental_supervision(
-        is_opted_in_to_parental_supervision);
-    account = AccountInfo::Builder(account)
-                  .SetIsChildAccount(
-                      signin::TriboolFromBool(is_subject_to_parental_controls))
-                  .Build();
-    signin::UpdateAccountInfoForAccount(identity_manager, account);
-  }
-
   // Signs a fake identity in as the primary Chrome account on the personal
   // profile and sets the given parental control capabilities on this account.
   void SignInPersonalProfile(bool is_subject_to_parental_controls,
                              bool is_opted_in_to_parental_supervision) {
-    SignIn(personal_profile(), [FakeSystemIdentity fakeIdentity1],
-           is_subject_to_parental_controls,
-           is_opted_in_to_parental_supervision);
+    FakeSystemIdentity* identity = [FakeSystemIdentity fakeIdentity1];
+    FakeSystemIdentityManager::FromSystemIdentityManager(
+        GetApplicationContext()->GetSystemIdentityManager())
+        ->AddIdentity(identity);
+    AuthenticationServiceFactory::GetForProfile(personal_profile())
+        ->SignIn(identity, signin_metrics::AccessPoint::kStartPage);
+    SetParentalControlsForPrimaryAccount(personal_profile(),
+                                         is_subject_to_parental_controls,
+                                         is_opted_in_to_parental_supervision);
   }
 
-  // Adds a pre-configured managed test profile to the manager.
-  TestProfileIOS* AddManagedTestProfile(id<SystemIdentity> managed_identity) {
-    return AddManagedProfileWithBuilder(profile_manager_, managed_identity,
-                                        CreateProfileBuilder());
+  // Adds a pre-configured managed test profile to the manager and sets the
+  // given parental control capabilities on its primary account.
+  TestProfileIOS* AddManagedTestProfile(
+      id<SystemIdentity> managed_identity,
+      bool is_subject_to_parental_controls,
+      bool is_opted_in_to_parental_supervision) {
+    TestProfileIOS::Builder builder;
+    builder.AddTestingFactory(ChildAccountServiceFactory::GetInstance(),
+                              ChildAccountServiceFactory::GetDefaultFactory());
+    TestProfileIOS* profile = AddManagedProfileWithBuilder(
+        profile_manager_, managed_identity, std::move(builder));
+    SetParentalControlsForPrimaryAccount(profile,
+                                         is_subject_to_parental_controls,
+                                         is_opted_in_to_parental_supervision);
+    return profile;
   }
 
   void RestrictAllSitesForSupervisedUser(ProfileIOS* profile) {
@@ -127,16 +113,29 @@ class IOSFamilyLinkUserMetricsProviderTest : public PlatformTest {
   ProfileIOS* personal_profile() { return personal_profile_.get(); }
 
  private:
-  TestProfileIOS::Builder CreateProfileBuilder() {
-    TestProfileIOS::Builder builder;
-    builder.AddTestingFactory(
-        AuthenticationServiceFactory::GetInstance(),
-        AuthenticationServiceFactory::GetDefaultFactory());
-    builder.AddTestingFactory(ChildAccountServiceFactory::GetInstance(),
-                              ChildAccountServiceFactory::GetDefaultFactory());
-    builder.AddTestingFactory(SyncServiceFactory::GetInstance(),
-                              base::BindOnce(&CreateTestSyncService));
-    return builder;
+  void SetParentalControlsForPrimaryAccount(
+      ProfileIOS* profile,
+      bool is_subject_to_parental_controls,
+      bool is_opted_in_to_parental_supervision) {
+    // Ensure that the Child stack is properly initialized.
+    CHECK(ChildAccountServiceFactory::GetForProfile(profile));
+    CHECK(
+        supervised_user::SupervisedUserServiceFactory::GetForProfile(profile));
+
+    signin::IdentityManager* identity_manager =
+        IdentityManagerFactory::GetForProfile(profile);
+    AccountInfo account = identity_manager->FindExtendedAccountInfo(
+        identity_manager->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin));
+    AccountCapabilitiesTestMutator mutator(&account);
+    mutator.set_is_subject_to_parental_controls(
+        is_subject_to_parental_controls);
+    mutator.set_is_opted_in_to_parental_supervision(
+        is_opted_in_to_parental_supervision);
+    account = AccountInfo::Builder(account)
+                  .SetIsChildAccount(
+                      signin::TriboolFromBool(is_subject_to_parental_controls))
+                  .Build();
+    signin::UpdateAccountInfoForAccount(identity_manager, account);
   }
 
   web::WebTaskEnvironment task_environment_;
@@ -236,12 +235,9 @@ TEST_F(
       /*is_subject_to_parental_controls=*/true,
       /*is_opted_in_to_parental_supervision=*/false);
   // Managed profile with supervision set by policy
-  FakeSystemIdentity* managed_identity =
-      [FakeSystemIdentity fakeManagedIdentity];
-  ProfileIOS* managed_profile = AddManagedTestProfile(managed_identity);
-  SignIn(managed_profile, managed_identity,
-         /*is_subject_to_parental_controls=*/true,
-         /*is_opted_in_to_parental_supervision=*/true);
+  AddManagedTestProfile([FakeSystemIdentity fakeManagedIdentity],
+                        /*is_subject_to_parental_controls=*/true,
+                        /*is_opted_in_to_parental_supervision=*/true);
 
   base::HistogramTester histogram_tester;
   metrics_provider()->OnDidCreateMetricsLog();
@@ -264,20 +260,14 @@ TEST_F(
       /*is_opted_in_to_parental_supervision=*/false);
 
   // Managed profile with supervision set by user
-  FakeSystemIdentity* managed_identity1 =
-      [FakeSystemIdentity fakeManagedIdentity];
-  ProfileIOS* managed_profile1 = AddManagedTestProfile(managed_identity1);
-  SignIn(managed_profile1, managed_identity1,
-         /*is_subject_to_parental_controls=*/true,
-         /*is_opted_in_to_parental_supervision=*/false);
+  AddManagedTestProfile([FakeSystemIdentity fakeManagedIdentity],
+                        /*is_subject_to_parental_controls=*/true,
+                        /*is_opted_in_to_parental_supervision=*/false);
 
   // Managed profile with supervision set by policy
-  FakeSystemIdentity* managed_identity2 =
-      [FakeSystemIdentity identityWithEmail:@"bar@foo.com"];
-  ProfileIOS* managed_profile2 = AddManagedTestProfile(managed_identity2);
-  SignIn(managed_profile2, managed_identity2,
-         /*is_subject_to_parental_controls=*/true,
-         /*is_opted_in_to_parental_supervision=*/true);
+  AddManagedTestProfile([FakeSystemIdentity identityWithEmail:@"bar@foo.com"],
+                        /*is_subject_to_parental_controls=*/true,
+                        /*is_opted_in_to_parental_supervision=*/true);
 
   base::HistogramTester histogram_tester;
   metrics_provider()->OnDidCreateMetricsLog();
@@ -357,12 +347,10 @@ TEST_F(IOSFamilyLinkUserMetricsProviderTest,
   AllowUnsafeSitesForSupervisedUser(personal_profile());
 
   // Managed profile with supervision set by policy
-  FakeSystemIdentity* managed_identity =
-      [FakeSystemIdentity fakeManagedIdentity];
-  ProfileIOS* managed_profile = AddManagedTestProfile(managed_identity);
-  SignIn(managed_profile, managed_identity,
-         /*is_subject_to_parental_controls=*/true,
-         /*is_opted_in_to_parental_supervision=*/true);
+  ProfileIOS* managed_profile =
+      AddManagedTestProfile([FakeSystemIdentity fakeManagedIdentity],
+                            /*is_subject_to_parental_controls=*/true,
+                            /*is_opted_in_to_parental_supervision=*/true);
   RestrictAllSitesForSupervisedUser(managed_profile);
 
   base::HistogramTester histogram_tester;
