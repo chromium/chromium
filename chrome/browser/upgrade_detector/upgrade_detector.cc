@@ -497,7 +497,7 @@ void UpgradeDetector::CheckIdle() {
     case ui::IDLE_STATE_LOCKED:
       // Computer is locked, auto-restart.
       idle_check_timer_.Stop();
-      chrome::AttemptRestart();
+      chrome::AttemptRestart(chrome::RestartReason::kCriticalUpdate);
       break;
     case ui::IDLE_STATE_IDLE:
       // Computer has been idle for long enough, show warning.

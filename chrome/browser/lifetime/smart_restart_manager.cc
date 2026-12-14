@@ -10,6 +10,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/lifetime/application_lifetime.h"
 #include "chrome/browser/lifetime/application_lifetime_desktop.h"
 #include "chrome/browser/lifetime/restartability_monitor.h"
 #include "chrome/browser/lifetime/smart_restart_policy.h"
@@ -212,7 +213,8 @@ void SmartRestartManager::MaybeExecuteLockScreenRestart() {
       if (beforeunload_threshold <=
               site_engagement::SiteEngagementScore::kMaxPoints &&
           max_score <= beforeunload_threshold) {
-        chrome::RelaunchIgnoreUnloadHandlers();
+        chrome::RelaunchIgnoreUnloadHandlers(
+            chrome::RestartReason::kLockScreen);
       } else {
         // If we're not bypassing beforeunload handlers, we should reset the
         // restart state to allow for a potential subsequent attempt.
@@ -225,7 +227,8 @@ void SmartRestartManager::MaybeExecuteLockScreenRestart() {
     // unexpectedly opening a visible window when they return.
     chrome::AttemptRestartWithMode(state.total_tab_count == 0
                                        ? chrome::RelaunchMode::kBackground
-                                       : chrome::RelaunchMode::kNormal);
+                                       : chrome::RelaunchMode::kNormal,
+                                   chrome::RestartReason::kLockScreen);
   }
 }
 
@@ -285,7 +288,8 @@ void SmartRestartManager::MaybeExecuteZeroWindowRestart() {
     base::UmaHistogramEnumeration(
         "Session.SmartRestart.ZeroWindow.ExecutionOutcome",
         ExecutionOutcome::kExecuted);
-    chrome::AttemptRestartWithMode(chrome::RelaunchMode::kBackground);
+    chrome::AttemptRestartWithMode(chrome::RelaunchMode::kBackground,
+                                   chrome::RestartReason::kZeroWindow);
   } else {
     base::UmaHistogramEnumeration(
         "Session.SmartRestart.ZeroWindow.ExecutionOutcome",

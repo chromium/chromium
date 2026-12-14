@@ -2090,7 +2090,8 @@ bool BrowserProcessImpl::IsRunningInBackground() const {
 
 void BrowserProcessImpl::RestartBackgroundInstance() {
   DLOG(WARNING) << "Detected update. Restarting background browser instance.";
-  chrome::AttemptRestartWithMode(chrome::RelaunchMode::kBackground);
+  chrome::AttemptRestartWithMode(chrome::RelaunchMode::kBackground,
+                                 chrome::RestartReason::kBackgroundAutoUpdate);
 }
 
 void BrowserProcessImpl::OnAutoupdateTimer() {

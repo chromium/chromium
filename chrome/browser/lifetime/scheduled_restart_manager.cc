@@ -24,6 +24,7 @@
 #include "base/time/time.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/enterprise/browser_management/management_service_factory.h"
+#include "chrome/browser/lifetime/application_lifetime.h"
 #include "chrome/browser/lifetime/application_lifetime_desktop.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
 #include "chrome/browser/lifetime/restartability_monitor.h"
@@ -298,7 +299,8 @@ ScheduledRestartManager::ScheduledRestartManager(
       lull_windows_(
           ParseLullWindows(features::kScheduledRestartLullWindows.Get())),
       relaunch_callback_(
-          base::BindRepeating(&chrome::RelaunchIgnoreUnloadHandlers)) {
+          base::BindRepeating(&chrome::RelaunchIgnoreUnloadHandlers,
+                              chrome::RestartReason::kScheduledIdle)) {
   upgrade_detector_observation_.Observe(&upgrade_detector_.get());
   UpdateMonitoringState();
 }

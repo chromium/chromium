@@ -244,11 +244,11 @@ void SessionControllerClientImpl::RequestSignOut() {
 }
 
 void SessionControllerClientImpl::RequestRestartForUpdate() {
-  chrome::AttemptRelaunch();
+  chrome::AttemptRelaunch(chrome::RestartReason::kChromeOsUpdateNotification);
 }
 
 void SessionControllerClientImpl::AttemptRestartChrome() {
-  chrome::AttemptRestart();
+  chrome::AttemptRestart(chrome::RestartReason::kConfigurationChanged);
 }
 
 void SessionControllerClientImpl::SwitchActiveUser(

@@ -57,7 +57,9 @@ void RelaunchNotificationControllerPlatformImpl::NotifyRelaunchRecommended(
   }
 
   widget_ = RelaunchRecommendedBubbleView::ShowBubble(
-      browser, detection_time, base::BindRepeating(&chrome::AttemptRelaunch));
+      browser, detection_time,
+      base::BindRepeating(&chrome::AttemptRelaunch,
+                          chrome::RestartReason::kAdminPrompt));
 
   // Monitor the widget so that |widget_| can be cleared on close.
   widget_->AddObserver(this);
@@ -168,7 +170,11 @@ void RelaunchNotificationControllerPlatformImpl::ShowRequiredNotification(
     bool is_notification_style_ap_required) {
   widget_ = RelaunchRequiredDialogView::Show(
       browser, deadline, is_notification_style_ap_required,
-      base::BindRepeating(&chrome::AttemptRelaunch));
+      base::BindRepeating(
+          &chrome::AttemptRelaunch,
+          is_notification_style_ap_required
+              ? chrome::RestartReason::kAdvancedProtectionRequired
+              : chrome::RestartReason::kAdminPrompt));
   has_shown_ = true;
 
   // Monitor the widget so that |widget_| can be cleared on close/destruction.

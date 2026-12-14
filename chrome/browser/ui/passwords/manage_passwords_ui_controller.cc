@@ -1334,7 +1334,7 @@ void ManagePasswordsUIController::MaybeShowIOSPasswordPromo() {
 }
 
 void ManagePasswordsUIController::RelaunchChrome() {
-  chrome::AttemptRestart();
+  chrome::AttemptRestart(chrome::RestartReason::kErrorRecovery);
 }
 
 void ManagePasswordsUIController::NavigateToPasswordChangeSettings() {

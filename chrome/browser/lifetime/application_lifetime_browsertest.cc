@@ -96,7 +96,7 @@ IN_PROC_BROWSER_TEST_P(AttemptRestartTest, AttemptRestartWithOTRProfiles) {
   // We will now attempt restart, prior to (crbug.com/41478995)
   // the new session after restart defaulted to the browser type
   // of the last session. Now, we will restart always to regular mode.
-  chrome::AttemptRestart();
+  chrome::AttemptRestart(chrome::RestartReason::kAboutRestartUrl);
 }
 
 // Ensures that a relaunch actually happens without interaction when a
@@ -130,7 +130,8 @@ IN_PROC_BROWSER_TEST_F(RelaunchIgnoreUnloadHandlersTest, Do) {
   content::PrepContentsForBeforeUnloadTest(tab);
   ui_test_utils::BrowserDestroyedObserver observer(browser());
   content::GetUIThreadTaskRunner({})->PostTask(
-      FROM_HERE, base::BindOnce(&chrome::RelaunchIgnoreUnloadHandlers));
+      FROM_HERE, base::BindOnce(&chrome::RelaunchIgnoreUnloadHandlers,
+                                chrome::RestartReason::kAboutRestartUrl));
   observer.Wait();
 }
 
@@ -141,7 +142,7 @@ IN_PROC_BROWSER_TEST_F(ApplicationLifetimeTest, AttemptRestart) {
 
   PrefService* testing_pref_service = g_browser_process->local_state();
   EXPECT_FALSE(testing_pref_service->GetBoolean(prefs::kWasRestarted));
-  chrome::AttemptRestart();
+  chrome::AttemptRestart(chrome::RestartReason::kAboutRestartUrl);
   EXPECT_TRUE(testing_pref_service->GetBoolean(prefs::kWasRestarted));
 
   // Cancel the effects of us calling chrome::AttemptRestart. Otherwise
@@ -176,5 +177,6 @@ class AttemptRestartInBackgroundTest : public InProcessBrowserTest {
 
 IN_PROC_BROWSER_TEST_F(AttemptRestartInBackgroundTest,
                        AttemptRestartInBackground) {
-  chrome::AttemptRestartWithMode(chrome::RelaunchMode::kBackground);
+  chrome::AttemptRestartWithMode(chrome::RelaunchMode::kBackground,
+                                 chrome::RestartReason::kAboutRestartUrl);
 }

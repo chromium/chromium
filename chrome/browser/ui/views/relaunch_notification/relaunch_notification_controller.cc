@@ -13,6 +13,7 @@
 #include "base/time/default_tick_clock.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/global_features.h"
+#include "chrome/browser/lifetime/application_lifetime.h"
 #include "chrome/browser/lifetime/application_lifetime_desktop.h"
 #include "chrome/browser/safe_browsing/advanced_protection/application_advanced_protection_status_detector.h"
 #include "chrome/common/pref_names.h"
@@ -406,5 +407,8 @@ void RelaunchNotificationController::Close() {
 }
 
 void RelaunchNotificationController::OnRelaunchDeadlineExpired() {
-  chrome::RelaunchIgnoreUnloadHandlers();
+  chrome::RelaunchIgnoreUnloadHandlers(
+      notification_style_overridden_for_advanced_protection_
+          ? chrome::RestartReason::kAdvancedProtectionRequired
+          : chrome::RestartReason::kAdminDeadline);
 }

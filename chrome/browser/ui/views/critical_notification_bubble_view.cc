@@ -85,7 +85,7 @@ void CriticalNotificationBubbleView::OnCountdown() {
 
     base::RecordAction(UserMetricsAction("CriticalNotification_AutoRestart"));
     refresh_timer_.Stop();
-    chrome::AttemptRestart();
+    chrome::AttemptRestart(chrome::RestartReason::kCriticalUpdate);
   }
 
   // Update the counter. It may seem counter-intuitive to update the message
@@ -126,7 +126,7 @@ void CriticalNotificationBubbleView::OnDialogCancelled() {
 void CriticalNotificationBubbleView::OnDialogAccepted() {
   UpgradeDetector::GetInstance()->acknowledge_critical_update();
   base::RecordAction(UserMetricsAction("CriticalNotification_Restart"));
-  chrome::AttemptRestart();
+  chrome::AttemptRestart(chrome::RestartReason::kCriticalUpdate);
 }
 
 void CriticalNotificationBubbleView::Init() {

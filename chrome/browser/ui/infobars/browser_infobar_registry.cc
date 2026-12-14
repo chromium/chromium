@@ -560,7 +560,8 @@ void RegisterInfoBars() {
             .AddOkButton(l10n_util::GetStringUTF16(
                              IDS_OSCRYPTASYNC_AVAILABILITY_INFOBAR_BUTTON),
                          base::BindRepeating([](content::WebContents*) {
-                           chrome::AttemptRelaunch();
+                           chrome::AttemptRelaunch(
+                               chrome::RestartReason::kErrorRecovery);
                          }))
             .Build();
     browser_infobar_manager->Register(std::move(spec));

@@ -2908,7 +2908,7 @@ void MaybeUpdateChrome(BrowserWindowInterface* browser) {
                               /*auto_update_enabled=*/false);
   } else {
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-    chrome::AttemptRelaunch();
+    chrome::AttemptRelaunch(chrome::RestartReason::kMenuRelaunch);
 #else
     base::RecordAction(UserMetricsAction("UpdateChrome"));
     BrowserWindow::FromBrowser(browser)->ShowUpdateChromeDialog();

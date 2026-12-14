@@ -421,7 +421,7 @@ void PolicyUIHandler::RestartBrowser(const std::string& policies) {
                    policies);
 
   // Restart browser
-  chrome::AttemptRestart();
+  chrome::AttemptRestart(chrome::RestartReason::kConfigurationChanged);
 }
 
 void PolicyUIHandler::HandleSetUserAffiliated(const base::ListValue& args) {

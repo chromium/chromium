@@ -8,6 +8,7 @@
 #include "base/callback_list.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "chrome/browser/lifetime/application_lifetime.h"
 
 namespace base {
 class FilePath;
@@ -35,7 +36,7 @@ enum class RelaunchMode {
 // Chrome OS, this restarts the entire OS. This differs from AttemptRelaunch in
 // that all user prompts (e.g., beforeunload handlers and confirmation to abort
 // in-progress downloads) are bypassed.
-void RelaunchIgnoreUnloadHandlers();
+void RelaunchIgnoreUnloadHandlers(RestartReason reason);
 
 // Closes all browsers and if successful, quits.
 void CloseAllBrowsersAndQuit();
@@ -81,7 +82,7 @@ void MarkAsCleanShutdown();
 bool AreAllBrowsersCloseable();
 
 // Starts a user-initiated restart process with the given mode.
-void AttemptRestartWithMode(RelaunchMode mode);
+void AttemptRestartWithMode(RelaunchMode mode, RestartReason reason);
 
 // Closes all browsers whose original profile matches `profile`. Uses
 // BrowserCollection::Order::kCreation to mirror the prior BrowserList

@@ -188,7 +188,7 @@ bool ChromeBrowserCloudManagementControllerDesktop::
         return true;
       case ChromeBrowserCloudManagementController::RegisterResult::
           kRestartDueToFailure:
-        chrome::AttemptRestart();
+        chrome::AttemptRestart(chrome::RestartReason::kErrorRecovery);
         return false;
       case ChromeBrowserCloudManagementController::RegisterResult::
           kQuitDueToFailure:

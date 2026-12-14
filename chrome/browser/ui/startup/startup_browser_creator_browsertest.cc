@@ -2648,7 +2648,7 @@ IN_PROC_BROWSER_TEST_F(StartupBrowserCreatorRestartTest,
   ASSERT_EQ(app_browser->GetType(), BrowserWindowInterface::Type::TYPE_APP);
   ASSERT_TRUE(web_app::AppBrowserController::IsForWebApp(app_browser, app_id));
 
-  chrome::AttemptRestart();
+  chrome::AttemptRestart(chrome::RestartReason::kAboutRestartUrl);
 
   PrefService* pref_service = g_browser_process->local_state();
   EXPECT_TRUE(pref_service->GetBoolean(prefs::kWasRestarted));
@@ -4634,7 +4634,7 @@ IN_PROC_BROWSER_TEST_P(StartupBrowserCreatorPickerTest, PRE_TestSetup) {
       chrome::AttemptExit();
       break;
     case ProfilePickerSetup::ShutdownType::kRestart:
-      chrome::AttemptRestart();
+      chrome::AttemptRestart(chrome::RestartReason::kAboutRestartUrl);
       break;
   }
 

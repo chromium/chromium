@@ -606,7 +606,7 @@ IN_PROC_BROWSER_TEST_P(PolicyTestHandlerTest,
   EXPECT_EQ(entry->value(base::Value::Type::INTEGER)->GetInt(), 100);
 
   // Restart the browser.
-  chrome::AttemptRestart();
+  chrome::AttemptRestart(chrome::RestartReason::kConfigurationChanged);
 }
 
 IN_PROC_BROWSER_TEST_P(PolicyTestHandlerTest, ApplyTestPoliciesAfterRestart) {
@@ -695,7 +695,7 @@ IN_PROC_BROWSER_TEST_P(PolicyTestHandlerTestDisabledByPolicy,
   handler.reset();
 
   // Restart the browser.
-  chrome::AttemptRestart();
+  chrome::AttemptRestart(chrome::RestartReason::kConfigurationChanged);
 }
 
 IN_PROC_BROWSER_TEST_P(PolicyTestHandlerTestDisabledByPolicy,
@@ -720,7 +720,7 @@ IN_PROC_BROWSER_TEST_P(PolicyTestHandlerTestDisabledByPolicy,
   EXPECT_FALSE(entry);
 
   // Restart the browser.
-  chrome::AttemptRestart();
+  chrome::AttemptRestart(chrome::RestartReason::kConfigurationChanged);
 }
 
 IN_PROC_BROWSER_TEST_P(PolicyTestHandlerTestDisabledByPolicy,

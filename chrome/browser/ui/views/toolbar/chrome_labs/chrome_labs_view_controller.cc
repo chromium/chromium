@@ -188,7 +188,8 @@ void ChromeLabsViewController::RestartToApplyFlags() {
   // deactivation of bubbles is caused by the modal for downloads in progress
   // being shown.
   content::GetUIThreadTaskRunner({})->PostTask(
-      FROM_HERE, base::BindOnce(&chrome::AttemptRestart));
+      FROM_HERE, base::BindOnce(&chrome::AttemptRestart,
+                                chrome::RestartReason::kConfigurationChanged));
 }
 
 void ChromeLabsViewController::SetRestartCallback(

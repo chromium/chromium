@@ -58,7 +58,7 @@ std::u16string OSCryptAsyncAvailabilityInfoBarDelegate::GetButtonLabel(
 }
 
 bool OSCryptAsyncAvailabilityInfoBarDelegate::Accept() {
-  chrome::AttemptRelaunch();
+  chrome::AttemptRelaunch(chrome::RestartReason::kErrorRecovery);
   return false;
 }
 

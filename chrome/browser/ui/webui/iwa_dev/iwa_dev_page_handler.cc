@@ -398,11 +398,12 @@ void IwaDevPageHandler::RestartBrowser() {
             VLOG(1) << "Restarting to apply per-session flags...";
             ash::about_flags::FeatureFlagsUpdate(*flags_storage, prefs)
                 .UpdateSessionManager();
-            chrome::AttemptRestart();
+            chrome::AttemptRestart(
+                chrome::RestartReason::kConfigurationChanged);
           },
           profile_->GetPrefs()));
 #else
-  chrome::AttemptRestart();
+  chrome::AttemptRestart(chrome::RestartReason::kConfigurationChanged);
 #endif
 }
 

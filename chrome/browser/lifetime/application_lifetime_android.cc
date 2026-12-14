@@ -19,7 +19,7 @@
 
 namespace chrome {
 
-void AttemptRestart() {
+void AttemptRestart(RestartReason /*reason*/) {
   // Set the flag to restart Chrome after it is shutdown.
   PrefService* pref_service = g_browser_process->local_state();
   pref_service->SetBoolean(prefs::kRestartLastSessionOnShutdown, true);

@@ -5447,7 +5447,7 @@ IN_PROC_BROWSER_TEST_F(SessionRestoreRestartMetricTest,
       web_app::LaunchWebAppBrowserAndWait(profile, app_id);
   ASSERT_NE(app_browser, nullptr);
 
-  chrome::AttemptRestart();
+  chrome::AttemptRestart(chrome::RestartReason::kAboutRestartUrl);
 
   // Verify that the browser thinks it was restarted!
   PrefService* pref_service = g_browser_process->local_state();
@@ -5495,7 +5495,7 @@ IN_PROC_BROWSER_TEST_F(SessionRestoreRestartMetricTest,
       ui_test_utils::NavigateToURL(second_browser, GURL("about:blank")));
 
   browser()->GetWindow()->Activate();
-  chrome::AttemptRestart();
+  chrome::AttemptRestart(chrome::RestartReason::kAboutRestartUrl);
 
   EXPECT_EQ(PreRestartProfileCounts().FindInt(
                 ProfileDiffAfterRestartRecorder::kNormalProfilesKey),
@@ -5533,7 +5533,7 @@ IN_PROC_BROWSER_TEST_F(SessionRestoreRestartMetricTest,
   // Activate primary browser so that primary profile is last_used.
   browser()->GetWindow()->Activate();
 
-  chrome::AttemptRestart();
+  chrome::AttemptRestart(chrome::RestartReason::kAboutRestartUrl);
 
   PrefService* pref_service = g_browser_process->local_state();
   EXPECT_TRUE(pref_service->GetBoolean(prefs::kWasRestarted));
@@ -5684,7 +5684,7 @@ class SessionRestoreRestartMetricFeatureDisabledTest
 IN_PROC_BROWSER_TEST_F(SessionRestoreRestartMetricFeatureDisabledTest,
                        PRE_RecordProfileDiffDisabledFeature) {
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL("about:blank")));
-  chrome::AttemptRestart();
+  chrome::AttemptRestart(chrome::RestartReason::kAboutRestartUrl);
 }
 
 IN_PROC_BROWSER_TEST_F(SessionRestoreRestartMetricFeatureDisabledTest,

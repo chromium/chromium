@@ -2635,7 +2635,7 @@ void DevToolsUIBindings::SetChromeFlag(const std::string& flag_name,
 }
 
 void DevToolsUIBindings::RequestRestart() {
-  chrome::AttemptRestart();
+  chrome::AttemptRestart(chrome::RestartReason::kConfigurationChanged);
 }
 
 void DevToolsUIBindings::MaybeStartLogging() {

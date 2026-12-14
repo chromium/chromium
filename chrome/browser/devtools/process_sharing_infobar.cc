@@ -50,7 +50,8 @@ void OptOutAndRestart(base::WeakPtr<content::WebContents> web_contents) {
   flags_storage->CommitPendingWrites();
 
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, base::BindOnce(&chrome::AttemptRestart));
+      FROM_HERE, base::BindOnce(&chrome::AttemptRestart,
+                                chrome::RestartReason::kConfigurationChanged));
 }
 
 }  // namespace

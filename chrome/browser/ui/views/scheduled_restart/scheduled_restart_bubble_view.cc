@@ -95,7 +95,7 @@ class ScheduledRestartDialogDelegate : public ui::DialogModelDelegate {
       GetRelaunchCallbackForTesting().Run();  // IN-TEST
       return;
     }
-    chrome::AttemptRelaunch();
+    chrome::AttemptRelaunch(chrome::RestartReason::kScheduledNow);
   }
 
   void OnRestartWhenIdleClicked(base::WeakPtr<BrowserWindowInterface> browser,

@@ -77,7 +77,7 @@ UpdateRecommendedMessageBox::UpdateRecommendedMessageBox() {
 UpdateRecommendedMessageBox::~UpdateRecommendedMessageBox() = default;
 
 bool UpdateRecommendedMessageBox::Accept() {
-  chrome::AttemptRelaunch();
+  chrome::AttemptRelaunch(chrome::RestartReason::kUpdateRecommendedDialog);
   return true;
 }
 

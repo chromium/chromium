@@ -228,7 +228,7 @@ void FlagsUIHandler::HandleRestartBrowser(const base::ListValue& args) {
                                        Profile::FromWebUI(web_ui())->GetPrefs())
       .UpdateSessionManager();
 #endif
-  chrome::AttemptRestart();
+  chrome::AttemptRestart(chrome::RestartReason::kConfigurationChanged);
 }
 
 void FlagsUIHandler::HandleResetAllFlags(const base::ListValue& args) {

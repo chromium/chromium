@@ -96,7 +96,8 @@ bool HandleNonNavigationAboutURL(const GURL& url,
     // Call AttemptRestart after chrome::Navigate() completes to avoid access of
     // gtk objects after they are destroyed by BrowserWindowGtk::Close().
     base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, base::BindOnce(&chrome::AttemptRestart));
+        FROM_HERE, base::BindOnce(&chrome::AttemptRestart,
+                                  chrome::RestartReason::kAboutRestartUrl));
     return true;
   }
   if (base::EqualsCaseInsensitiveASCII(spec, chrome::kChromeUIQuitURL)) {

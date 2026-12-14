@@ -29,7 +29,7 @@ void RestartBrowserNow() {
   }
   // TODO(crbug.com/578040846): Warn about open incognito/isolated windows
   // before relaunching (see BrowserLifetimeHandler).
-  chrome::AttemptRestart();
+  chrome::AttemptRestart(chrome::RestartReason::kConfigurationChanged);
 }
 
 base::AutoReset<base::RepeatingClosure> SetRestartCallbackForTesting(

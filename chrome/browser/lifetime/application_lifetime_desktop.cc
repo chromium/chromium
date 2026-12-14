@@ -284,7 +284,9 @@ using IgnoreUnloadHandlers =
     base::StrongAlias<class IgnoreUnloadHandlersTag, bool>;
 
 void AttemptRestartInternal(IgnoreUnloadHandlers ignore_unload_handlers,
-                            RelaunchMode mode) {
+                            RelaunchMode mode,
+                            RestartReason /*reason*/) {
+  // `reason` will be persisted by a follow-up CL for startup classification.
   // TODO(beng): Can this use ProfileManager::GetLoadedProfiles instead?
   // TODO(crbug.com/40180622): Unset SaveSessionState if the restart fails.
   ForEachCurrentBrowserWindowInterfaceOrderedByActivation(
@@ -405,17 +407,19 @@ void CloseAllBrowsers() {
   browser_close_manager->StartClosingBrowsers();
 }
 
-void AttemptRestart() {
-  AttemptRestartInternal(IgnoreUnloadHandlers(false), RelaunchMode::kNormal);
+void AttemptRestart(RestartReason reason) {
+  AttemptRestartInternal(IgnoreUnloadHandlers(false), RelaunchMode::kNormal,
+                         reason);
 }
 
-void AttemptRestartWithMode(RelaunchMode mode) {
-  AttemptRestartInternal(IgnoreUnloadHandlers(false), mode);
+void AttemptRestartWithMode(RelaunchMode mode, RestartReason reason) {
+  AttemptRestartInternal(IgnoreUnloadHandlers(false), mode, reason);
 }
 
 #if !BUILDFLAG(IS_CHROMEOS)
-void RelaunchIgnoreUnloadHandlers() {
-  AttemptRestartInternal(IgnoreUnloadHandlers(true), RelaunchMode::kNormal);
+void RelaunchIgnoreUnloadHandlers(RestartReason reason) {
+  AttemptRestartInternal(IgnoreUnloadHandlers(true), RelaunchMode::kNormal,
+                         reason);
 }
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 

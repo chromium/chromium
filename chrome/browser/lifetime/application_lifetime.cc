@@ -64,8 +64,8 @@ void AttemptUserExit() {
   AttemptExitInternal(false);
 }
 
-void AttemptRelaunch() {
-  AttemptRestart();
+void AttemptRelaunch(RestartReason reason) {
+  AttemptRestart(reason);
 }
 
 void AttemptExit() {

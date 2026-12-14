@@ -86,7 +86,7 @@ class ApplicationLifetimeTest : public InProcessBrowserTest {
 
 IN_PROC_BROWSER_TEST_F(ApplicationLifetimeTest,
                        AttemptRestartRestartsBrowserInPlace) {
-  AttemptRestart();
+  AttemptRestart(RestartReason::kConfigurationChanged);
 
   // Session Manager is not going to stop session.
   EXPECT_FALSE(
@@ -108,7 +108,7 @@ IN_PROC_BROWSER_TEST_F(ApplicationLifetimeTest,
                        AttemptRestartWithPendingUpdateReboots) {
   FakePendingUpdate();
 
-  AttemptRestart();
+  AttemptRestart(RestartReason::kConfigurationChanged);
 
   // Session Manager is not going to stop session.
   EXPECT_FALSE(
@@ -130,7 +130,7 @@ IN_PROC_BROWSER_TEST_F(ApplicationLifetimeTest,
 }
 
 IN_PROC_BROWSER_TEST_F(ApplicationLifetimeTest, AttemptRelaunchRelaunchesOs) {
-  AttemptRelaunch();
+  AttemptRelaunch(RestartReason::kChromeOsUpdateNotification);
 
   // Session Manager is not going to stop session.
   EXPECT_FALSE(

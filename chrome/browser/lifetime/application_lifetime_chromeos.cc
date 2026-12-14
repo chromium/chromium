@@ -116,7 +116,7 @@ void AttemptUserExit() {
   StopSession();
 }
 
-void AttemptRelaunch() {
+void AttemptRelaunch(RestartReason /*reason*/) {
   ash::SessionTerminationManager::Get()->Reboot(
       power_manager::REQUEST_RESTART_OTHER, "Chrome relaunch");
 }
@@ -125,8 +125,8 @@ void AttemptExit() {
   AttemptUserExit();
 }
 
-void RelaunchIgnoreUnloadHandlers() {
-  AttemptRelaunch();
+void RelaunchIgnoreUnloadHandlers(RestartReason reason) {
+  AttemptRelaunch(reason);
 }
 
 void RelaunchForUpdate() {

@@ -259,7 +259,7 @@ void NotificationCardsHandler::RegisterMessages() {
 }
 
 void NotificationCardsHandler::RestartChrome(const base::ListValue& args) {
-  chrome::AttemptRestart();
+  chrome::AttemptRestart(chrome::RestartReason::kErrorRecovery);
 }
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)

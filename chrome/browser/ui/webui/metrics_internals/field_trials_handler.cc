@@ -69,7 +69,7 @@ void FieldTrialsHandler::HandleRestart(const base::ListValue& args) {
   if (!can_modify_) {
     return;
   }
-  chrome::AttemptRestart();
+  chrome::AttemptRestart(chrome::RestartReason::kConfigurationChanged);
 }
 
 void FieldTrialsHandler::HandleLookupTrialOrGroupName(

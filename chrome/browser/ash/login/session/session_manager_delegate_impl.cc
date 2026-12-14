@@ -19,7 +19,7 @@ void SessionManagerDelegateImpl::RequestSignOut() {
 }
 
 void SessionManagerDelegateImpl::RequestRestart() {
-  chrome::AttemptRestart();
+  chrome::AttemptRestart(chrome::RestartReason::kConfigurationChanged);
 }
 
 }  // namespace ash
