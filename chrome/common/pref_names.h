@@ -1468,6 +1468,11 @@ inline constexpr char kScheduledRestartLastNudgeTime[] =
 // Cleared as soon as it is read after session restore.
 inline constexpr char kScheduledRestartHatsPendingSurvey[] =
     "restart.scheduled_restart_hats_pending_survey";
+
+// Integer `chrome::RestartReason` value persisted when Chrome commits to
+// restarting during shutdown. Cleared on non-restart exits and OS session end;
+// consumed on next startup.
+inline constexpr char kPendingRestartReason[] = "restart.pending_reason";
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 // Pref name for controlling presentation of promotions, including full-tab

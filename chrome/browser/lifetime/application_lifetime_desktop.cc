@@ -285,8 +285,7 @@ using IgnoreUnloadHandlers =
 
 void AttemptRestartInternal(IgnoreUnloadHandlers ignore_unload_handlers,
                             RelaunchMode mode,
-                            RestartReason /*reason*/) {
-  // `reason` will be persisted by a follow-up CL for startup classification.
+                            RestartReason reason) {
   // TODO(beng): Can this use ProfileManager::GetLoadedProfiles instead?
   // TODO(crbug.com/40180622): Unset SaveSessionState if the restart fails.
   ForEachCurrentBrowserWindowInterfaceOrderedByActivation(
@@ -306,10 +305,13 @@ void AttemptRestartInternal(IgnoreUnloadHandlers ignore_unload_handlers,
   SavePreRestartTabWindowCounts();
 #endif
 
+  browser_shutdown::SetPendingRestartReason(reason);
   PrefService* pref_service = g_browser_process->local_state();
   pref_service->SetBoolean(prefs::kWasRestarted, true);
   if (mode == RelaunchMode::kBackground) {
     pref_service->SetBoolean(prefs::kRestartInBackgroundOnShutdown, true);
+  } else {
+    pref_service->ClearPref(prefs::kRestartInBackgroundOnShutdown);
   }
   KeepAliveRegistry::GetInstance()->SetRestarting();
 
@@ -511,6 +513,7 @@ void SessionEnding() {
 
   browser_shutdown::OnShutdownStarting(
       browser_shutdown::ShutdownType::kEndSession);
+  browser_shutdown::ClearPendingRestartReason();
 
   // In a clean shutdown, browser_shutdown::OnShutdownStarting sets
   // g_shutdown_type, and browser_shutdown::ShutdownPreThreadsStop calls

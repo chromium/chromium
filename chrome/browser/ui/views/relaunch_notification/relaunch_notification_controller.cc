@@ -407,8 +407,13 @@ void RelaunchNotificationController::Close() {
 }
 
 void RelaunchNotificationController::OnRelaunchDeadlineExpired() {
-  chrome::RelaunchIgnoreUnloadHandlers(
+  DoRelaunchIgnoreUnloadHandlers(
       notification_style_overridden_for_advanced_protection_
           ? chrome::RestartReason::kAdvancedProtectionRequired
           : chrome::RestartReason::kAdminDeadline);
+}
+
+void RelaunchNotificationController::DoRelaunchIgnoreUnloadHandlers(
+    chrome::RestartReason reason) {
+  chrome::RelaunchIgnoreUnloadHandlers(reason);
 }

@@ -8,6 +8,7 @@
 
 #include "base/command_line.h"
 #include "base/test/mock_callback.h"
+#include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/chrome_browser_main.h"
 #include "chrome/browser/first_run/scoped_relaunch_chrome_browser_override.h"
@@ -28,6 +29,22 @@
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
+
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#include <optional>
+#include <string>
+
+#include "base/files/file_path.h"
+#include "base/files/file_util.h"
+#include "base/json/json_reader.h"
+#include "base/path_service.h"
+#include "base/test/scoped_feature_list.h"
+#include "base/threading/thread_restrictions.h"
+#include "base/values.h"
+#include "chrome/common/chrome_constants.h"
+#include "chrome/common/chrome_paths.h"
+#include "components/prefs/pref_service.h"
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 #if BUILDFLAG(IS_WIN)
 #include "components/app_launch_prefetch/app_launch_prefetch.h"
@@ -149,6 +166,112 @@ IN_PROC_BROWSER_TEST_F(ApplicationLifetimeTest, AttemptRestart) {
   // this test and tests ran after this one will fail.
   browser_shutdown::SetTryingToQuit(false);
 }
+
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+class ApplicationLifetimePendingRestartReasonTest
+    : public ApplicationLifetimeTest {
+ public:
+  ApplicationLifetimePendingRestartReasonTest() {
+    feature_list_.InitAndEnableFeature(features::kRecordStartupRestartReason);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(ApplicationLifetimePendingRestartReasonTest,
+                       AttemptRestartOverwritesPendingReasonAndUserExitClears) {
+  ASSERT_TRUE(g_browser_process);
+  PrefService* local_state = g_browser_process->local_state();
+
+  chrome::AttemptRestart(chrome::RestartReason::kMenuRelaunch);
+  EXPECT_EQ(browser_shutdown::GetPendingRestartReasonForTesting(),
+            chrome::RestartReason::kMenuRelaunch);
+  EXPECT_FALSE(local_state->HasPrefPath(prefs::kPendingRestartReason));
+
+  // A subsequent restart overwrites the in-memory pending reason and commits
+  // the overwritten reason during shutdown.
+  chrome::AttemptRestart(chrome::RestartReason::kConfigurationChanged);
+  EXPECT_EQ(browser_shutdown::GetPendingRestartReasonForTesting(),
+            chrome::RestartReason::kConfigurationChanged);
+  EXPECT_FALSE(local_state->HasPrefPath(prefs::kPendingRestartReason));
+  EXPECT_EQ(browser_shutdown::RecordShutdownInfoPrefs(),
+            browser_shutdown::RestartMode::kRestartLastSession);
+  EXPECT_TRUE(local_state->HasPrefPath(prefs::kPendingRestartReason));
+  EXPECT_EQ(local_state->GetInteger(prefs::kPendingRestartReason),
+            static_cast<int>(chrome::RestartReason::kConfigurationChanged));
+
+  // Clear the committed pref from the first scenario before exercising user
+  // exit, then re-arm a background restart and trigger a user exit.
+  // `AttemptUserExit()` must clear restart preferences and the in-memory
+  // pending reason before `RecordShutdownInfoPrefs()` runs.
+  local_state->ClearPref(prefs::kPendingRestartReason);
+  chrome::AttemptRestartWithMode(chrome::RelaunchMode::kBackground,
+                                 chrome::RestartReason::kMenuRelaunch);
+  chrome::AttemptUserExit();
+  EXPECT_FALSE(local_state->GetBoolean(prefs::kWasRestarted));
+  EXPECT_FALSE(local_state->GetBoolean(prefs::kRestartLastSessionOnShutdown));
+  EXPECT_FALSE(local_state->GetBoolean(prefs::kRestartInBackgroundOnShutdown));
+  EXPECT_EQ(browser_shutdown::GetPendingRestartReasonForTesting(),
+            std::nullopt);
+  EXPECT_EQ(browser_shutdown::RecordShutdownInfoPrefs(),
+            browser_shutdown::RestartMode::kNoRestart);
+  EXPECT_FALSE(local_state->HasPrefPath(prefs::kPendingRestartReason));
+
+  browser_shutdown::SetTryingToQuit(false);
+}
+
+// Verifies end-to-end that `chrome::AttemptRestart()` persists
+// `prefs::kPendingRestartReason` to Local State on disk during real browser
+// shutdown (`ShutdownPreThreadsStop()`) before relaunching.
+class AttemptRestartPendingReasonShutdownTest : public InProcessBrowserTest {
+ protected:
+  AttemptRestartPendingReasonShutdownTest() {
+    feature_list_.InitAndEnableFeature(features::kRecordStartupRestartReason);
+  }
+
+  void SetUpInProcessBrowserTestFixture() override {
+    EXPECT_CALL(mock_relaunch_callback_, Run(testing::_))
+        .WillOnce([this](const base::CommandLine&) -> bool {
+          base::ScopedAllowBlockingForTesting allow_blocking;
+          std::string json;
+          if (!base::ReadFileToString(
+                  user_data_dir_.Append(chrome::kLocalStateFilename), &json)) {
+            ADD_FAILURE() << "Failed to read Local State file";
+            return false;
+          }
+          std::optional<base::DictValue> local_state_dict =
+              base::JSONReader::ReadDict(json, base::JSON_PARSE_RFC);
+          if (!local_state_dict.has_value()) {
+            ADD_FAILURE() << "Failed to parse Local State JSON";
+            return false;
+          }
+          EXPECT_EQ(local_state_dict->FindIntByDottedPath(
+                        prefs::kPendingRestartReason),
+                    static_cast<int>(chrome::RestartReason::kMenuRelaunch));
+          return true;
+        });
+  }
+
+  void SetUpOnMainThread() override {
+    InProcessBrowserTest::SetUpOnMainThread();
+    ASSERT_TRUE(base::PathService::Get(chrome::DIR_USER_DATA, &user_data_dir_));
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+  base::FilePath user_data_dir_;
+  base::MockCallback<upgrade_util::RelaunchChromeBrowserCallback>
+      mock_relaunch_callback_;
+  upgrade_util::ScopedRelaunchChromeBrowserOverride relaunch_chrome_override_{
+      mock_relaunch_callback_.Get()};
+};
+
+IN_PROC_BROWSER_TEST_F(AttemptRestartPendingReasonShutdownTest,
+                       PersistsPendingRestartReasonToLocalStateOnShutdown) {
+  chrome::AttemptRestart(chrome::RestartReason::kMenuRelaunch);
+}
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 // Ensures that a background restart launches with the background switch and
 // the background prefetch argument.

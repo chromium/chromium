@@ -937,6 +937,11 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
 
 - (void)tryToTerminateApplication {
   if ([self confirmQuitIfNeeded] == ConfirmQuitResultAborted) {
+    // Clear any pending restart state if a relaunch was aborted at the
+    // confirm-quit panel, without disrupting an already-in-flight quit.
+    if (!browser_shutdown::IsTryingToQuit()) {
+      browser_shutdown::SetTryingToQuit(false);
+    }
     return;
   }
 
@@ -962,6 +967,8 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
   // Check for in-process downloads, and prompt the user if they really want
   // to quit (and thus cancel downloads).
   if (![self shouldQuitWithInProgressDownloads]) {
+    // Clear restart state if a relaunch was aborted at the downloads prompt.
+    browser_shutdown::SetTryingToQuit(false);
     return;
   }
 
@@ -969,6 +976,8 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
   // sessions.
   if (!isPoweringOff && _quitWithAppsController.get() &&
       !_quitWithAppsController->ShouldQuit()) {
+    // Clear restart state because Chrome is staying open for active apps.
+    browser_shutdown::SetTryingToQuit(false);
     chrome::OnClosingAllBrowsers(true);
     // This will close all browser sessions.
     chrome::CloseAllBrowsers();

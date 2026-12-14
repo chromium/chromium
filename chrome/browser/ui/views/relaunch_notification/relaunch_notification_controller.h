@@ -26,6 +26,10 @@ class Clock;
 class TickClock;
 }  // namespace base
 
+namespace chrome {
+enum class RestartReason;
+}  // namespace chrome
+
 // A class that observes changes to the browser.relaunch_notification
 // preference (which is backed by the RelaunchNotification policy
 // setting) and upgrade notifications from the UpgradeDetector. The two
@@ -172,7 +176,12 @@ class RelaunchNotificationController
 
   // Run to restart the browser/device once the relaunch deadline is reached
   // when relaunches are required by policy.
-  virtual void OnRelaunchDeadlineExpired();
+  void OnRelaunchDeadlineExpired();
+
+  // Triggers the browser relaunch when the deadline expires. Virtual for
+  // testing so unit tests can exercise `OnRelaunchDeadlineExpired()` without
+  // invoking platform termination APIs.
+  virtual void DoRelaunchIgnoreUnloadHandlers(chrome::RestartReason reason);
 
   // The process-wide upgrade detector.
   const raw_ptr<UpgradeDetector> upgrade_detector_;

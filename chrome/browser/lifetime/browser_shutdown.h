@@ -7,7 +7,10 @@
 
 #include <stdint.h>
 
+#include <optional>
+
 #include "base/auto_reset.h"
+#include "base/feature_list.h"
 #include "build/build_config.h"
 
 class PrefRegistrySimple;
@@ -15,6 +18,21 @@ class PrefRegistrySimple;
 namespace base {
 class CommandLine;
 }  // namespace base
+
+namespace chrome {
+enum class RestartReason;
+}  // namespace chrome
+
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+namespace features {
+
+// Controls recording pending restart reasons, shutdown snapshots, and
+// Startup.RestartReason telemetry on Desktop. Enabled by default once startup
+// classification is wired; serves as a server-side kill switch.
+BASE_DECLARE_FEATURE(kRecordStartupRestartReason);
+
+}  // namespace features
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 namespace browser_shutdown {
 
@@ -187,6 +205,20 @@ void SetTryingToQuit(bool quitting);
 
 // General accessor.
 bool IsTryingToQuit();
+
+// Stages the reason for an in-flight restart in memory; it is only committed
+// to Local State in `RecordShutdownInfoPrefs()` so aborted restarts never
+// dirty Local State on disk. No-op outside Windows, macOS, and Linux.
+void SetPendingRestartReason(chrome::RestartReason reason);
+
+// Clears any pending restart reason stored in memory. Persisted Local State
+// cleanup is handled in `RecordShutdownInfoPrefs()`. No-op outside Windows,
+// macOS, and Linux.
+void ClearPendingRestartReason();
+
+// Returns the currently pending restart reason stored in memory for testing.
+// Always returns `std::nullopt` outside Windows, macOS, and Linux.
+std::optional<chrome::RestartReason> GetPendingRestartReasonForTesting();
 
 // Allows setting a fake shutdown type for testing purposes.
 base::AutoReset<ShutdownType> SetShutdownTypeForTesting(

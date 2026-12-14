@@ -4,6 +4,8 @@
 
 #include "chrome/browser/lifetime/smart_restart_manager.h"
 
+#include <optional>
+
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
@@ -17,6 +19,7 @@
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/enterprise/browser_management/management_service_factory.h"
+#include "chrome/browser/lifetime/application_lifetime.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
 #include "chrome/browser/lifetime/restartability_monitor.h"
 #include "chrome/browser/policy/policy_test_utils.h"
@@ -219,6 +222,9 @@ IN_PROC_BROWSER_TEST_F(SmartRestartManagerBrowserTest,
 
   EXPECT_TRUE(local_state->GetBoolean(prefs::kRestartInBackgroundOnShutdown));
   EXPECT_TRUE(local_state->GetBoolean(prefs::kRestartLastSessionOnShutdown));
+  EXPECT_EQ(browser_shutdown::GetPendingRestartReasonForTesting(),
+            chrome::RestartReason::kZeroWindow);
+  EXPECT_FALSE(local_state->HasPrefPath(prefs::kPendingRestartReason));
 
   histogram_tester.ExpectUniqueSample(
       "Session.SmartRestart.ZeroWindow.ExecutionOutcome",
@@ -229,8 +235,10 @@ IN_PROC_BROWSER_TEST_F(SmartRestartManagerBrowserTest,
 
   // Cleanup to prevent actual restart during teardown.
   browser_shutdown::SetTryingToQuit(false);
-  local_state->SetBoolean(prefs::kRestartLastSessionOnShutdown, false);
-  local_state->SetBoolean(prefs::kRestartInBackgroundOnShutdown, false);
+  EXPECT_EQ(browser_shutdown::GetPendingRestartReasonForTesting(),
+            std::nullopt);
+  EXPECT_FALSE(local_state->GetBoolean(prefs::kRestartLastSessionOnShutdown));
+  EXPECT_FALSE(local_state->GetBoolean(prefs::kRestartInBackgroundOnShutdown));
 }
 
 IN_PROC_BROWSER_TEST_F(SmartRestartManagerBrowserTest,
@@ -255,6 +263,9 @@ IN_PROC_BROWSER_TEST_F(SmartRestartManagerBrowserTest,
 
   EXPECT_TRUE(local_state->GetBoolean(prefs::kRestartInBackgroundOnShutdown));
   EXPECT_TRUE(local_state->GetBoolean(prefs::kRestartLastSessionOnShutdown));
+  EXPECT_EQ(browser_shutdown::GetPendingRestartReasonForTesting(),
+            chrome::RestartReason::kZeroWindow);
+  EXPECT_FALSE(local_state->HasPrefPath(prefs::kPendingRestartReason));
 
   histogram_tester.ExpectUniqueSample(
       "Session.SmartRestart.ZeroWindow.ExecutionOutcome",
@@ -265,8 +276,10 @@ IN_PROC_BROWSER_TEST_F(SmartRestartManagerBrowserTest,
 
   // Cleanup to prevent actual restart during teardown.
   browser_shutdown::SetTryingToQuit(false);
-  local_state->SetBoolean(prefs::kRestartLastSessionOnShutdown, false);
-  local_state->SetBoolean(prefs::kRestartInBackgroundOnShutdown, false);
+  EXPECT_EQ(browser_shutdown::GetPendingRestartReasonForTesting(),
+            std::nullopt);
+  EXPECT_FALSE(local_state->GetBoolean(prefs::kRestartLastSessionOnShutdown));
+  EXPECT_FALSE(local_state->GetBoolean(prefs::kRestartInBackgroundOnShutdown));
 }
 
 IN_PROC_BROWSER_TEST_F(SmartRestartManagerBrowserTest,
@@ -459,6 +472,11 @@ IN_PROC_BROWSER_TEST_F(SmartRestartManagerBrowserTest,
   FireTimer(manager_->lock_screen_timer_for_testing());
 
   EXPECT_TRUE(local_state->GetBoolean(prefs::kRestartLastSessionOnShutdown));
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+  EXPECT_EQ(browser_shutdown::GetPendingRestartReasonForTesting(),
+            chrome::RestartReason::kLockScreen);
+  EXPECT_FALSE(local_state->HasPrefPath(prefs::kPendingRestartReason));
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
   ASSERT_TRUE(profile);
   const auto& dict =
@@ -481,8 +499,10 @@ IN_PROC_BROWSER_TEST_F(SmartRestartManagerBrowserTest,
 
   // Cleanup.
   browser_shutdown::SetTryingToQuit(false);
-  local_state->SetBoolean(prefs::kRestartLastSessionOnShutdown, false);
-  local_state->SetBoolean(prefs::kRestartInBackgroundOnShutdown, false);
+  EXPECT_EQ(browser_shutdown::GetPendingRestartReasonForTesting(),
+            std::nullopt);
+  EXPECT_FALSE(local_state->GetBoolean(prefs::kRestartLastSessionOnShutdown));
+  EXPECT_FALSE(local_state->GetBoolean(prefs::kRestartInBackgroundOnShutdown));
 }
 
 IN_PROC_BROWSER_TEST_F(SmartRestartManagerBrowserTest,
@@ -511,8 +531,10 @@ IN_PROC_BROWSER_TEST_F(SmartRestartManagerBrowserTest,
 
   // Cleanup.
   browser_shutdown::SetTryingToQuit(false);
-  local_state->SetBoolean(prefs::kRestartLastSessionOnShutdown, false);
-  local_state->SetBoolean(prefs::kRestartInBackgroundOnShutdown, false);
+  EXPECT_EQ(browser_shutdown::GetPendingRestartReasonForTesting(),
+            std::nullopt);
+  EXPECT_FALSE(local_state->GetBoolean(prefs::kRestartLastSessionOnShutdown));
+  EXPECT_FALSE(local_state->GetBoolean(prefs::kRestartInBackgroundOnShutdown));
 }
 
 IN_PROC_BROWSER_TEST_F(SmartRestartManagerPolicyBrowserTest,
@@ -572,8 +594,10 @@ IN_PROC_BROWSER_TEST_F(SmartRestartManagerPolicyBrowserTest,
 
   // Cleanup.
   browser_shutdown::SetTryingToQuit(false);
-  local_state->SetBoolean(prefs::kRestartLastSessionOnShutdown, false);
-  local_state->SetBoolean(prefs::kRestartInBackgroundOnShutdown, false);
+  EXPECT_EQ(browser_shutdown::GetPendingRestartReasonForTesting(),
+            std::nullopt);
+  EXPECT_FALSE(local_state->GetBoolean(prefs::kRestartLastSessionOnShutdown));
+  EXPECT_FALSE(local_state->GetBoolean(prefs::kRestartInBackgroundOnShutdown));
 }
 
 IN_PROC_BROWSER_TEST_F(SmartRestartManagerBrowserTest,
@@ -591,6 +615,8 @@ IN_PROC_BROWSER_TEST_F(SmartRestartManagerBrowserTest,
 
   // The restart should NOT have been triggered.
   EXPECT_FALSE(local_state->GetBoolean(prefs::kRestartLastSessionOnShutdown));
+  EXPECT_EQ(browser_shutdown::GetPendingRestartReasonForTesting(),
+            std::nullopt);
 
   histogram_tester.ExpectUniqueSample(
       "Session.SmartRestart.Lock.ExecutionOutcome",
@@ -810,6 +836,8 @@ IN_PROC_BROWSER_TEST_P(SmartRestartManagerBypassBeforeUnloadParameterizedTest,
     // Range 1 (Disabled): The restart is blocked, and beforeunload keeps High
     // Disruption.
     EXPECT_FALSE(local_state->GetBoolean(prefs::kRestartLastSessionOnShutdown));
+    EXPECT_EQ(browser_shutdown::GetPendingRestartReasonForTesting(),
+              std::nullopt);
 
     histogram_tester.ExpectUniqueSample(
         "Session.SmartRestart.Lock.ExecutionOutcome",
@@ -829,6 +857,11 @@ IN_PROC_BROWSER_TEST_P(SmartRestartManagerBypassBeforeUnloadParameterizedTest,
     // RelaunchIgnoreUnloadHandlers. In our test case the tab's score is 0.0
     // which is <= threshold (15.0).
     EXPECT_TRUE(local_state->GetBoolean(prefs::kRestartLastSessionOnShutdown));
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+    EXPECT_EQ(browser_shutdown::GetPendingRestartReasonForTesting(),
+              chrome::RestartReason::kLockScreen);
+    EXPECT_FALSE(local_state->HasPrefPath(prefs::kPendingRestartReason));
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
     histogram_tester.ExpectUniqueSample(
         "Session.SmartRestart.Lock.ExecutionOutcome",
@@ -846,11 +879,15 @@ IN_PROC_BROWSER_TEST_P(SmartRestartManagerBypassBeforeUnloadParameterizedTest,
 
     // Cleanup to prevent actual restart during teardown.
     browser_shutdown::SetTryingToQuit(false);
-    local_state->SetBoolean(prefs::kRestartLastSessionOnShutdown, false);
+    EXPECT_EQ(browser_shutdown::GetPendingRestartReasonForTesting(),
+              std::nullopt);
+    EXPECT_FALSE(local_state->GetBoolean(prefs::kRestartLastSessionOnShutdown));
   } else {
     // Range 3 (Dry-Run): The relaunch is intercepted, metrics are logged, and
     // returns without relaunching.
     EXPECT_FALSE(local_state->GetBoolean(prefs::kRestartLastSessionOnShutdown));
+    EXPECT_EQ(browser_shutdown::GetPendingRestartReasonForTesting(),
+              std::nullopt);
 
     histogram_tester.ExpectUniqueSample(
         "Session.SmartRestart.Lock.ExecutionOutcome",

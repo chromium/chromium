@@ -61,6 +61,11 @@ void AttemptUserExit() {
 #endif  // !BUILDFLAG(IS_ANDROID)
   PrefService* pref_service = g_browser_process->local_state();
   pref_service->SetBoolean(prefs::kRestartLastSessionOnShutdown, false);
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+  pref_service->ClearPref(prefs::kWasRestarted);
+  pref_service->ClearPref(prefs::kRestartInBackgroundOnShutdown);
+  browser_shutdown::ClearPendingRestartReason();
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   AttemptExitInternal(false);
 }
 

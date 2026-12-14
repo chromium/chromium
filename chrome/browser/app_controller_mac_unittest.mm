@@ -7,6 +7,7 @@
 #import <Cocoa/Cocoa.h>
 
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "base/apple/scoped_objc_class_swizzler.h"
@@ -22,6 +23,7 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/download/download_core_service_factory.h"
 #include "chrome/browser/download/mock_download_core_service.h"
+#include "chrome/browser/lifetime/application_lifetime.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
 #include "chrome/browser/prefs/incognito_mode_prefs.h"
 #include "chrome/browser/profiles/delete_profile_helper.h"
@@ -49,6 +51,7 @@
 #include "content/public/test/mock_download_manager.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/platform_test.h"
+#include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 #include "ui/base/l10n/l10n_util_mac.h"
 
 namespace {
@@ -738,6 +741,40 @@ TEST_F(AppControllerTest, QuitWhenProcessShutsDownDuringDownloadPrompt) {
   EXPECT_FALSE(browser_shutdown::HasShutdownStarted());
   EXPECT_TRUE(g_browser_process->IsShuttingDown());
   TestingBrowserProcess::GetGlobal()->SetShuttingDown(false);
+}
+
+TEST_F(AppControllerTest, TryToTerminateAbortedByDownloadsClearsRestartState) {
+  browser_shutdown::ResetShutdownGlobalsForTesting();
+  absl::Cleanup cleanup = [] {
+    g_profile_to_force_incognito_during_prompt = nullptr;
+    browser_shutdown::ResetShutdownGlobalsForTesting();
+  };
+
+  PrefService* local_state = TestingBrowserProcess::GetGlobal()->local_state();
+  ASSERT_NE(nullptr, local_state);
+  local_state->SetBoolean(prefs::kWasRestarted, true);
+  local_state->SetBoolean(prefs::kRestartLastSessionOnShutdown, true);
+  local_state->SetBoolean(prefs::kRestartInBackgroundOnShutdown, true);
+  browser_shutdown::SetPendingRestartReason(
+      chrome::RestartReason::kMenuRelaunch);
+
+  ASSERT_NO_FATAL_FAILURE(SetUpBlockingDownload(profile_));
+
+  g_in_progress_download_prompt_count = 0;
+  g_profile_to_force_incognito_during_prompt = profile_.get();
+  base::apple::ScopedObjCClassSwizzler swizzler(
+      [AppController class], [AppControllerDownloadPromptTestHelper class],
+      @selector(userWillWaitForInProgressDownloads:));
+
+  [AppController.sharedController tryToTerminateApplication];
+
+  EXPECT_EQ(1, g_in_progress_download_prompt_count);
+  EXPECT_FALSE(browser_shutdown::IsTryingToQuit());
+  EXPECT_FALSE(local_state->GetBoolean(prefs::kWasRestarted));
+  EXPECT_FALSE(local_state->GetBoolean(prefs::kRestartLastSessionOnShutdown));
+  EXPECT_FALSE(local_state->GetBoolean(prefs::kRestartInBackgroundOnShutdown));
+  EXPECT_EQ(browser_shutdown::GetPendingRestartReasonForTesting(),
+            std::nullopt);
 }
 
 TEST_F(AppControllerTest, TabRestorerSkipsUnsuitableProfile) {
