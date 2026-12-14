@@ -372,6 +372,16 @@ void CameraDeviceDelegate::StopAndDeAllocate(
   CameraAppDeviceBridgeImpl::GetInstance()->SetDeviceInUse(
       device_descriptor_.device_id, false);
 
+  // Clear the CameraAppDevice's pointer to `device_context_` on every stop
+  // path, including the early returns below. The context may be destroyed by
+  // its owner once this returns.
+  auto camera_app_device =
+      CameraAppDeviceBridgeImpl::GetInstance()->GetWeakCameraAppDevice(
+          device_descriptor_.device_id);
+  if (camera_app_device) {
+    camera_app_device->SetCameraDeviceContext(nullptr);
+  }
+
   if (!device_context_ ||
       device_context_->GetState() == CameraDeviceContext::State::kStopped ||
       (device_context_->GetState() == CameraDeviceContext::State::kError &&
@@ -386,13 +396,6 @@ void CameraDeviceDelegate::StopAndDeAllocate(
   // StopAndDeAllocate may be called at any state except
   // CameraDeviceContext::State::kStopping.
   DCHECK_NE(device_context_->GetState(), CameraDeviceContext::State::kStopping);
-
-  auto camera_app_device =
-      CameraAppDeviceBridgeImpl::GetInstance()->GetWeakCameraAppDevice(
-          device_descriptor_.device_id);
-  if (camera_app_device) {
-    camera_app_device->SetCameraDeviceContext(nullptr);
-  }
 
   device_close_callback_ = std::move(device_close_callback);
   device_context_->SetState(CameraDeviceContext::State::kStopping);
