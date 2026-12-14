@@ -301,6 +301,27 @@ class ApiTests extends ApiTestFixtureBase {
         'test_client_data_from_cc', openData.conversationInfo?.clientData);
   }
 
+  async testConversationRestoredAfterHibernation() {
+    if (this.testParams === 'register') {
+      assertDefined(this.host.registerConversation);
+      await this.host.registerConversation({
+        conversationId: 'hibernation_conversation',
+        conversationTitle: 'Hibernation Title',
+      });
+    } else if (this.testParams === 'verify') {
+      // This is a new client, loaded when the instance was awakened.
+      const openData = await observeSequence(this.client.panelOpenData).next();
+      assertEquals('hibernation_conversation', openData.conversationId);
+      assertEquals(
+          'hibernation_conversation',
+          openData.conversationInfo?.conversationId);
+      assertEquals(
+          'Hibernation Title', openData.conversationInfo?.conversationTitle);
+    } else {
+      throw new Error(`Unexpected step: ${this.testParams}`);
+    }
+  }
+
   async testMaybeRefreshUserStatus() {
     assertDefined(this.host.maybeRefreshUserStatus);
     await this.host.maybeRefreshUserStatus();

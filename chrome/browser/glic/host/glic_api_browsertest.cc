@@ -67,6 +67,7 @@
 #include "chrome/browser/glic/service/glic_actuation_locality_tracker.h"
 #include "chrome/browser/glic/service/glic_instance_coordinator_impl.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
+#include "chrome/browser/glic/service/glic_instance_limit_calculator.h"
 #include "chrome/browser/glic/service/metrics/glic_instance_helper_metrics.h"
 #include "chrome/browser/glic/test_support/glic_api_test.h"
 #include "chrome/browser/glic/test_support/glic_api_test_passkeys.h"
@@ -3294,6 +3295,56 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testPanelWillOpenBeforeClientReady) {
   ExecuteJsTest();
 }
 
+#if !BUILDFLAG(IS_ANDROID)
+// Allows only one awake instance, so opening Glic in a second tab hibernates
+// the first tab's instance.
+class GlicApiHibernationTest : public GlicApiTest {
+ public:
+  GlicApiHibernationTest() {
+    hibernation_features_.InitAndEnableFeatureWithParameters(
+        kGlicMaxAwakeInstances, {{kGlicMaxAwakeInstancesLimit.name, "1"}});
+  }
+
+ private:
+  base::test::ScopedFeatureList hibernation_features_;
+};
+
+// Regression test for b/584773030: a panel whose instance is hibernated and
+// awakened by a tab switch must restore its conversation. When the instance is
+// hibernated and re-awakened, the reloaded client must be told which
+// conversation to restore. Unlike `testPanelWillOpenBeforeClientReady`, the
+// client registers the conversation, and the awake limit and a tab switch
+// drive hibernation and awakening.
+IN_PROC_BROWSER_TEST_P(GlicApiHibernationTest,
+                       testConversationRestoredAfterHibernation) {
+  tabs::TabInterface* tab_a = GetTabListInterface()->GetActiveTab();
+  ASSERT_TRUE(tab_a);
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance_a, OpenGlicForActiveTab());
+  ExecuteJsTest({.params = base::Value("register"), .instance = instance_a});
+  ASSERT_EQ(instance_a->conversation_id(), "hibernation_conversation");
+
+  // Opening Glic in tab B hibernates tab A's instance.
+  CreateAndActivateTab(GetTestUrl("page.html"));
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance_b, OpenGlicForActiveTab());
+  ASSERT_NE(instance_a, instance_b);
+  ASSERT_OK(WaitForGlicHibernated(instance_a));
+  EXPECT_FALSE(instance_b->IsHibernated());
+
+  // Switching back to tab A shows its panel again, which awakens the instance
+  // with a new client.
+  ActivateTab(tab_a);
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * reopened, WaitForGlicOpen(tab_a));
+  ASSERT_EQ(reopened, instance_a);
+  ASSERT_OK(WaitForInstanceAwakened(instance_a));
+  ASSERT_OK(WaitForGlicClient(instance_a));
+  ASSERT_OK(WaitForGlicHibernated(instance_b));
+  EXPECT_EQ(instance_a->conversation_id(), "hibernation_conversation");
+
+  // The new client receives the conversation in `notifyPanelWillOpen()`.
+  ExecuteJsTest({.params = base::Value("verify"), .instance = instance_a});
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
+
 class GlicGetHostCapabilityApiTest : public GlicApiBrowserTest,
                                      public WithTestParams,
                                      public GlicApiTestPasskeys {
@@ -6310,7 +6361,12 @@ INSTANTIATE_TEST_SUITE_P(,
                          GlicApiFloatyWithNewTabDaisyChainTest,
                          ConsumerOnlyTestParamSet(),
                          &WithTestParams::PrintTestVariant);
-#endif
+
+INSTANTIATE_TEST_SUITE_P(,
+                         GlicApiHibernationTest,
+                         DefaultTestParamSet(),
+                         &WithTestParams::PrintTestVariant);
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 INSTANTIATE_TEST_SUITE_P(,
                          GlicApiTestWithSendTabToSelf,
