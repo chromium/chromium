@@ -25,6 +25,10 @@ class UI_ANDROID_EXPORT ViewAndroidObserver {
   // Notifies that the delegate has been set.
   virtual void OnDelegateSet() {}
 
+  // Notifies that the horizontal content offset of this view or an ancestor
+  // changed.
+  virtual void OnContentOffsetXChanged() {}
+
  protected:
   virtual ~ViewAndroidObserver() {}
 };

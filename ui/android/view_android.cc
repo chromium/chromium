@@ -219,6 +219,10 @@ void ViewAndroid::AddChild(ViewAndroid* child) {
     child->DispatchOnSizeChanged();
   }
 
+  if (GetTotalContentOffsetX() != 0.f) {
+    child->NotifyContentOffsetXChanged();
+  }
+
   if (GetWindowAndroid()) {
     child->OnAttachedToWindow();
   }
@@ -300,7 +304,8 @@ void ViewAndroid::SetAnchorRect(const JavaRef<jobject>& anchor,
   }
 
   float dip_scale = GetDipScale();
-  int left_margin = std::round(content_offset_x() + bounds_dip.x() * dip_scale);
+  int left_margin =
+      std::round(GetTotalContentOffsetX() + bounds_dip.x() * dip_scale);
   // Note that content_offset() is in CSS scale and bounds_dip is in DIP scale
   // (i.e., CSS pixels * page scale factor), but the height of browser control
   // is not affected by page scale factor. Thus, content_offset() in CSS scale
@@ -372,9 +377,13 @@ void ViewAndroid::RemoveAllChildren(bool attached_to_window) {
     auto it = std::ranges::find(children_, child);
     if (it != children_.end()) {
       CHECK_EQ(child->parent_, this);
+      const bool had_parent_offset_x = GetTotalContentOffsetX() != 0.f;
       child->parent_ = nullptr;
       StepIteratorsOver(it);
       children_.erase(it);
+      if (had_parent_offset_x) {
+        child->NotifyContentOffsetXChanged();
+      }
     }
   }
 }
@@ -390,9 +399,13 @@ void ViewAndroid::RemoveChild(ViewAndroid* child) {
       std::ranges::find(children_, child);
   CHECK(it != children_.end());
 
+  const bool had_parent_offset_x = GetTotalContentOffsetX() != 0.f;
   StepIteratorsOver(it);
   children_.erase(it);
   child->parent_ = nullptr;
+  if (had_parent_offset_x) {
+    child->NotifyContentOffsetXChanged();
+  }
 }
 
 void ViewAndroid::AddObserver(ViewAndroidObserver* observer) {
@@ -479,6 +492,29 @@ void ViewAndroid::OnDetachedFromWindow() {
   observer_list_.Notify(&ViewAndroidObserver::OnDetachedFromWindow);
   for (ScopedChildrenIter it(this); ViewAndroid* child = it.GetNext();) {
     child->OnDetachedFromWindow();
+  }
+}
+
+float ViewAndroid::GetTotalContentOffsetX() const {
+  float offset_x = 0.f;
+  for (const ViewAndroid* view = this; view; view = view->parent_) {
+    offset_x += view->content_offset_x_;
+  }
+  return offset_x;
+}
+
+void ViewAndroid::set_content_offset_x(float content_offset_x) {
+  if (content_offset_x_ == content_offset_x) {
+    return;
+  }
+  content_offset_x_ = content_offset_x;
+  NotifyContentOffsetXChanged();
+}
+
+void ViewAndroid::NotifyContentOffsetXChanged() {
+  observer_list_.Notify(&ViewAndroidObserver::OnContentOffsetXChanged);
+  for (ScopedChildrenIter it(this); ViewAndroid* child = it.GetNext();) {
+    child->NotifyContentOffsetXChanged();
   }
 }
 

@@ -118,9 +118,10 @@ class UI_ANDROID_EXPORT ViewAndroid {
   // content_offset is in dip.
   float content_offset() const { return frame_info_.content_offset; }
   float content_offset_x() const { return content_offset_x_; }
-  void set_content_offset_x(float content_offset_x) {
-    content_offset_x_ = content_offset_x;
-  }
+  // Returns the accumulated horizontal content offset in device pixels from
+  // this view and all of its ancestors.
+  float GetTotalContentOffsetX() const;
+  void set_content_offset_x(float content_offset_x);
   gfx::SizeF viewport_size() const { return frame_info_.viewport_size; }
 
   // Returns the window at the root of this hierarchy, or |null|
@@ -309,6 +310,7 @@ class UI_ANDROID_EXPORT ViewAndroid {
 
   void OnAttachedToWindow();
   void OnDetachedFromWindow();
+  void NotifyContentOffsetXChanged();
 
   template <typename E>
   using EventHandlerCallback =
