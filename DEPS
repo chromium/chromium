@@ -363,7 +363,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling lss
   # and whatever else without interference from each other.
-  'lss_revision': 'b4205548fe543c342787e15901f3bc7fad83bbb2',
+  'lss_revision': '0a698fc8d8e1d0000600e6bf06dbc13b9517d769',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling breakpad
   # and whatever else without interference from each other.
