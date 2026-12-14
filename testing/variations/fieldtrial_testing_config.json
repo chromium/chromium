@@ -8583,28 +8583,6 @@
             ]
         }
     ],
-    "EnableAccountPreviewPreferredAccount": [
-        {
-            "platforms": [
-                "chromeos",
-                "linux",
-                "mac",
-                "windows"
-            ],
-            "experiments": [
-                {
-                    "//0": "AccountPreviewPreferredAccountSingleAccountPromoFetchTimeout is deprecated in M157+ (moved to EnableAccountPreviewPreferredAccountIntercept), but kept here to match the Finch config targeting M155-M156.",
-                    "name": "Enabled",
-                    "params": {
-                        "AccountPreviewPreferredAccountSingleAccountPromoFetchTimeout": "0s"
-                    },
-                    "enable_features": [
-                        "EnableAccountPreviewPreferredAccount"
-                    ]
-                }
-            ]
-        }
-    ],
     "EnableAccountPreviewPreferredAccountFREIOS": [
         {
             "platforms": [
