@@ -12,6 +12,7 @@
 #include "mojo/public/cpp/bindings/pending_associated_remote.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
+#include "mojo/public/cpp/bindings/unverified.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/feature_observer/feature_observer.mojom-blink.h"
 #include "third_party/blink/public/mojom/locks/lock_manager.mojom-blink.h"
@@ -38,9 +39,9 @@ class FakeLockManagerService : public mojom::blink::LockManager {
     return receiver_.BindNewPipeAndPassRemote();
   }
 
-  void RequestLock(const String& name,
+  void RequestLock(mojo::Unverified<String> name,
                    mojom::blink::LockMode mode,
-                   WaitMode wait,
+                   mojo::Unverified<WaitMode> wait,
                    mojo::PendingAssociatedRemote<mojom::blink::LockRequest>
                        request) override {
     pending_request_.Bind(std::move(request));

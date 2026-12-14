@@ -63,9 +63,13 @@ interface LockManager {
   // is removed from the manager's queues, which can unblock later
   // requests. Associated to maintain to match task queue behavior
   // defined by spec.
-  RequestLock(string name,
+  //
+  // Preconditions: |name| must not start with '-' (reserved by spec), and
+  // WaitMode.PREEMPT is only valid when |mode| is LockMode.EXCLUSIVE.
+  // Violating either precondition reports a bad message.
+  RequestLock([Unverified] string name,
               LockMode mode,
-              WaitMode wait,
+              [Unverified] WaitMode wait,
               pending_associated_remote<LockRequest> request);
 
   // Produces a snapshot of the lock manager's state. Web applications

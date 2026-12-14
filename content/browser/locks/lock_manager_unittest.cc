@@ -9,10 +9,13 @@
 #include "base/memory/raw_ptr.h"
 #include "base/test/bind.h"
 #include "base/test/task_environment.h"
+#include "components/services/storage/public/cpp/buckets/bucket_id.h"
 #include "mojo/public/cpp/bindings/associated_receiver.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
+#include "mojo/public/cpp/bindings/remote.h"
+#include "mojo/public/cpp/test_support/test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace content {
@@ -95,6 +98,50 @@ TEST_F(LockManagerInvalidBucketTest, QueryState) {
       }).Then(run_loop.QuitClosure()));
 
   run_loop.Run();
+}
+
+class LockManagerTest : public testing::Test {
+ public:
+  void SetUp() override {
+    lock_manager_.BindReceiver(storage::BucketId::FromUnsafeValue(1),
+                               remote_.BindNewPipeAndPassReceiver());
+  }
+
+  mojo::Remote<blink::mojom::LockManager>& GetRemote() { return remote_; }
+
+ private:
+  base::test::SingleThreadTaskEnvironment task_environment_;
+  LockManager<storage::BucketId> lock_manager_;
+  mojo::Remote<blink::mojom::LockManager> remote_;
+};
+
+TEST_F(LockManagerTest, RequestLockInvalidOptionCombination) {
+  mojo::test::BadMessageObserver bad_message_observer;
+  mojo::PendingAssociatedRemote<blink::mojom::LockRequest> pending_remote;
+  mojo::PendingAssociatedReceiver<blink::mojom::LockRequest> pending_receiver =
+      pending_remote.InitWithNewEndpointAndPassReceiver();
+  TestLockRequest request(std::move(pending_receiver));
+
+  GetRemote()->RequestLock("lock", blink::mojom::LockMode::SHARED,
+                           blink::mojom::LockManager::WaitMode::PREEMPT,
+                           std::move(pending_remote));
+
+  EXPECT_EQ("Invalid option combination",
+            bad_message_observer.WaitForBadMessage());
+}
+
+TEST_F(LockManagerTest, RequestLockReservedName) {
+  mojo::test::BadMessageObserver bad_message_observer;
+  mojo::PendingAssociatedRemote<blink::mojom::LockRequest> pending_remote;
+  mojo::PendingAssociatedReceiver<blink::mojom::LockRequest> pending_receiver =
+      pending_remote.InitWithNewEndpointAndPassReceiver();
+  TestLockRequest request(std::move(pending_receiver));
+
+  GetRemote()->RequestLock("-reserved", blink::mojom::LockMode::EXCLUSIVE,
+                           blink::mojom::LockManager::WaitMode::WAIT,
+                           std::move(pending_remote));
+
+  EXPECT_EQ("Reserved name", bad_message_observer.WaitForBadMessage());
 }
 
 }  // namespace content

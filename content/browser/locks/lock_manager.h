@@ -21,14 +21,17 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
+#include "base/types/expected.h"
 #include "base/uuid.h"
 #include "content/common/content_export.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/content_browser_client.h"
 #include "content/public/common/content_client.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
+#include "mojo/public/cpp/bindings/message.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
 #include "mojo/public/cpp/bindings/self_owned_associated_receiver.h"
+#include "mojo/public/cpp/bindings/unverified.h"
 #include "third_party/blink/public/mojom/locks/lock_manager.mojom.h"
 #include "url/origin.h"
 
@@ -68,9 +71,9 @@ class CONTENT_EXPORT LockManager : public blink::mojom::LockManager {
 
   // Request a lock. When the lock is acquired, |callback| will be invoked with
   // a LockHandle.
-  void RequestLock(const std::string& name,
+  void RequestLock(mojo::Unverified<std::string> unverified_name,
                    blink::mojom::LockMode mode,
-                   WaitMode wait,
+                   mojo::Unverified<WaitMode> unverified_wait,
                    mojo::PendingAssociatedRemote<blink::mojom::LockRequest>
                        request) override;
 
@@ -488,21 +491,42 @@ void LockManager<LockGroupIdType>::BindReceiver(
 
 template <typename LockGroupIdType>
 void LockManager<LockGroupIdType>::RequestLock(
-    const std::string& name,
+    mojo::Unverified<std::string> unverified_name,
     LockMode mode,
-    WaitMode wait,
+    mojo::Unverified<WaitMode> unverified_wait,
     mojo::PendingAssociatedRemote<blink::mojom::LockRequest> request_remote) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  if (wait == WaitMode::PREEMPT && mode != LockMode::EXCLUSIVE) {
-    mojo::ReportBadMessage("Invalid option combination");
+  base::expected<WaitMode, std::string> wait_result =
+      std::move(unverified_wait)
+          .Extract([mode](const WaitMode& wait)
+                       -> base::expected<void, std::string> {
+            if (wait == WaitMode::PREEMPT && mode != LockMode::EXCLUSIVE) {
+              return base::unexpected("Invalid option combination");
+            }
+            return base::ok();
+          });
+  if (!wait_result.has_value()) {
+    mojo::ReportBadMessage(wait_result.error());
     return;
   }
 
-  if (name.length() > 0 && name[0] == '-') {
-    mojo::ReportBadMessage("Reserved name");
+  base::expected<std::string, std::string> name_result =
+      std::move(unverified_name)
+          .Extract(
+              [](const std::string& name) -> base::expected<void, std::string> {
+                if (name.starts_with('-')) {
+                  return base::unexpected("Reserved name");
+                }
+                return base::ok();
+              });
+  if (!name_result.has_value()) {
+    mojo::ReportBadMessage(name_result.error());
     return;
   }
+
+  const WaitMode wait = wait_result.value();
+  const std::string& name = name_result.value();
 
   mojo::AssociatedRemote<blink::mojom::LockRequest> request(
       std::move(request_remote));
