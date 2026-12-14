@@ -32,6 +32,7 @@
 #include "ui/views/controls/image_view.h"
 #include "ui/views/layout/box_layout.h"
 #include "ui/views/view_class_properties.h"
+#include "ui/views/view_tracker.h"
 #include "ui/views/view_utils.h"
 
 namespace page_actions {
@@ -52,7 +53,9 @@ class ClippingImageView : public views::ImageView {
   ClippingImageView() = default;
 
   // Sets the view that should be clipped out from this view's canvas.
-  void SetClipperView(ClippingImageView* view) { clipper_view_ = view; }
+  void SetClipperView(ClippingImageView* view) {
+    clipper_view_tracker_.SetView(view);
+  }
 
   // views::ImageView:
   void OnPaint(gfx::Canvas* canvas) override {
@@ -72,8 +75,8 @@ class ClippingImageView : public views::ImageView {
     // Clip out any other regions that should occlude this image. In its initial
     // use-case, that means the border around the icon stacked directly on top
     // of this one. Ensure that it supports RTL layout.
-    if (clipper_view_) {
-      gfx::Rect clipper_bounds = clipper_view_->GetMirroredBounds();
+    if (views::View* clipper_view = clipper_view_tracker_.view()) {
+      gfx::Rect clipper_bounds = clipper_view->GetMirroredBounds();
       gfx::Rect self_bounds = GetMirroredBounds();
       gfx::Vector2d offset = clipper_bounds.origin() - self_bounds.origin();
       clipper_bounds.set_origin(gfx::Point() + offset);
@@ -95,10 +98,7 @@ class ClippingImageView : public views::ImageView {
 
  private:
   // View that is "above" this view in Z-order and should be clipped out.
-  // Dangling pointer detection disabled because the Views are destroyed
-  // in order, and the clip is irrelevant at that time.
-  raw_ptr<ClippingImageView, DisableDanglingPtrDetection> clipper_view_ =
-      nullptr;
+  views::ViewTracker clipper_view_tracker_;
 };
 
 BEGIN_METADATA(ClippingImageView)
