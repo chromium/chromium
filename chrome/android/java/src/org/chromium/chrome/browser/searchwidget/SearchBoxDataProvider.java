@@ -38,12 +38,10 @@ public class SearchBoxDataProvider implements LocationBarDataProvider {
     private boolean mIsIncognito;
 
     /**
-     * Initialize this instance of the SearchBoxDataProvider.
-     *
-     * <p>Note: this is called only once during the lifetime of the SearchActivity, and is not
-     * invoked when SearchActivity receives a new Intent.
+     * Initializes this instance of the SearchBoxDataProvider.
      *
      * @param context current context
+     * @param isIncognito whether the current session is incognito
      */
     public void initialize(Context context, boolean isIncognito) {
         mPrimaryColor = ChromeColors.getPrimaryBackgroundColor(context, isIncognito);
@@ -170,10 +168,6 @@ public class SearchBoxDataProvider implements LocationBarDataProvider {
 
     void setCurrentUrl(@Nullable GURL url) {
         mGurl = url;
-    }
-
-    void setIsIncognitoForTesting(boolean isIncognito) {
-        mIsIncognito = isIncognito;
     }
 
     @Override

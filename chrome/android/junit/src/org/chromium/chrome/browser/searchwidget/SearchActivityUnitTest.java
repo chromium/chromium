@@ -56,7 +56,6 @@ import org.robolectric.shadows.ShadowActivity;
 import org.chromium.base.Callback;
 import org.chromium.base.lifetime.Destroyable;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
-import org.chromium.base.supplier.OneshotSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.Features.DisableFeatures;
@@ -83,7 +82,9 @@ import org.chromium.chrome.browser.omnibox.suggestions.AutocompleteCoordinator;
 import org.chromium.chrome.browser.omnibox.suggestions.OmniboxLoadUrlParams;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
-import org.chromium.chrome.browser.profiles.ProfileProvider;
+import org.chromium.chrome.browser.profiles.ProfileResolver;
+import org.chromium.chrome.browser.profiles.ProfileResolverJni;
+import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactoryJni;
 import org.chromium.chrome.browser.searchwidget.SearchActivity.TerminationReason;
@@ -91,6 +92,7 @@ import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabBuilder;
 import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityClient.IntentBuilder;
+import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityExtras;
 import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityExtras.IntentOrigin;
 import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityExtras.ResolutionType;
 import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityExtras.SearchType;
@@ -115,11 +117,18 @@ import java.util.Set;
 public class SearchActivityUnitTest {
     private static class TestSearchActivity extends SearchActivity {
         private boolean mFinishedDeferredInitialization;
+        private boolean mRecreated;
         private @Nullable EdgeToEdgeManager mEdgeToEdgeManagerForTesting;
 
         @Override
         void finishDeferredInitialization() {
             mFinishedDeferredInitialization = true;
+        }
+
+        @Override
+        @SuppressWarnings("MissingSuperCall")
+        public void recreate() {
+            mRecreated = true;
         }
 
         @Override
@@ -146,6 +155,9 @@ public class SearchActivityUnitTest {
     @Mock private SearchActivityUtils.TestDelegate mUtils;
     @Mock private TemplateUrlService mTemplateUrlSvc;
     @Mock private Profile mProfile;
+    @Mock private Profile mSecondaryProfile;
+    @Mock private Profile mSecondaryOtrProfile;
+    @Mock private ProfileResolver.Natives mProfileResolverJni;
     @Mock private TemplateUrlServiceFactoryJni mTemplateUrlFactoryJni;
     @Mock private WebContents mWebContents;
     @Mock private Tab mTab;
@@ -168,7 +180,6 @@ public class SearchActivityUnitTest {
     @Captor private ArgumentCaptor<Runnable> mInitRunnableCaptor;
 
     private MonotonicObservableSupplier<Profile> mProfileSupplier;
-    private OneshotSupplier<ProfileProvider> mProfileProviderSupplier;
 
     private ActivityController<TestSearchActivity> mController;
     private TestSearchActivity mActivity;
@@ -199,6 +210,7 @@ public class SearchActivityUnitTest {
                 .getTemplateUrlService(any());
 
         mProfileSupplier = mActivity.getProfileSupplierForTesting();
+        mActivity.createProfileProvider();
 
         SearchActivity.setDelegateForTests(mDelegate);
         mLocationBar = new SearchActivityLocationBarLayout(mActivity, /* attrs= */ null);
@@ -217,7 +229,6 @@ public class SearchActivityUnitTest {
         mUrlBar.setFocusableInTouchMode(true);
         mActivity.setLocationBarLayoutForTesting(mLocationBar);
         mActivity.getLifecycleDispatcher().register(mTopResumedObserver);
-        mProfileProviderSupplier = mActivity.createProfileProvider();
 
         mAnchorView = new View(mActivity);
         GradientDrawable anchorViewBackground = new GradientDrawable();
@@ -245,6 +256,7 @@ public class SearchActivityUnitTest {
     @After
     public void tearDown() {
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+        ProfileManager.resetForTesting();
         FirstRunStatus.setFirstRunFlowComplete(false);
         IdentityServicesProvider.setInstanceForTests(null);
         TemplateUrlServiceFactory.setInstanceForTesting(null);
@@ -753,7 +765,8 @@ public class SearchActivityUnitTest {
     }
 
     @Test
-    public void createProfileProvider_tracksProfileManager() {
+    public void handleNewIntent_tracksProfileManager() {
+        mActivity.handleNewIntent(buildTestWidgetIntent(IntentOrigin.SEARCH_WIDGET), false);
         assertNull(mProfileSupplier.get());
         setProfile(mProfile);
         assertEquals(mProfile, mProfileSupplier.get());
@@ -768,8 +781,8 @@ public class SearchActivityUnitTest {
         mUrlBar.setHint(null);
         mActivity.onNewIntent(intent);
         assertEquals("Search or type URL", mUrlBar.getHint());
-        // atLeastOnce: with OneStepAimAccess, endSession() also calls setUrlBarFocus(null)
-        // before the new query; the captor keeps the last (new) input.
+        // atLeastOnce: endSession() also calls setUrlBarFocus(null) before the new query;
+        // the captor keeps the last (new) input.
         verify(mLocationBarCoordinator, atLeastOnce()).setUrlBarFocus(captor.capture());
         assertEquals("query1", captor.getValue().getUserText());
         clearInvocations(mLocationBarCoordinator);
@@ -1060,7 +1073,7 @@ public class SearchActivityUnitTest {
         assertEquals(expectedRegularColor, mActivity.getWindow().getStatusBarColor());
 
         // Toggle the incognito state and check that the search box has the correct color scheme.
-        mDataProvider.setIsIncognitoForTesting(true);
+        mDataProvider.initialize(mActivity, /* isIncognito= */ true);
         mActivity.handleNewIntent(buildTestServiceIntent(IntentOrigin.HUB), false);
 
         int expectedIncognitoColor = mActivity.getColor(R.color.omnibox_dropdown_bg_incognito);
@@ -1077,7 +1090,7 @@ public class SearchActivityUnitTest {
         assertEquals(expectedIncognitoColor, mActivity.getWindow().getStatusBarColor());
 
         // Toggle to non-incognito and check that the search box has the correct color scheme.
-        mDataProvider.setIsIncognitoForTesting(false);
+        mDataProvider.initialize(mActivity, /* isIncognito= */ false);
         mActivity.handleNewIntent(buildTestServiceIntent(IntentOrigin.HUB), false);
 
         assertEquals(
@@ -1107,7 +1120,7 @@ public class SearchActivityUnitTest {
                 .setStatusBarColor(expectedRegularColor, /* forceLightIconColor= */ false);
         verify(mEdgeToEdgeSystemBarColorHelper).setNavigationBarColor(expectedRegularColor);
 
-        mDataProvider.setIsIncognitoForTesting(true);
+        mDataProvider.initialize(mActivity, /* isIncognito= */ true);
         mActivity.handleNewIntent(buildTestServiceIntent(IntentOrigin.HUB), false);
 
         int expectedIncognitoColor = mActivity.getColor(R.color.omnibox_dropdown_bg_incognito);
@@ -1219,13 +1232,20 @@ public class SearchActivityUnitTest {
     @Test
     public void hubSearch_skipsNonHubOrIncognitoAndReleasesOnEndSessionOrFinish() {
         setUpArchivedTabsOrchestrator(/* setProfile= */ true);
+        doReturn(true).when(mSecondaryOtrProfile).isOffTheRecord();
+        doReturn(mSecondaryOtrProfile).when(mProfile).getPrimaryOtrProfile(true);
+        Intent incognitoHubIntent = buildTestServiceIntent(IntentOrigin.HUB);
+        incognitoHubIntent.putExtra(SearchActivityExtras.EXTRA_IS_INCOGNITO, true);
+        mActivity.setIntent(incognitoHubIntent);
+        mActivity.createProfileProvider();
+        mActivity.handleNewIntent(incognitoHubIntent, false);
         mActivity.handleNewIntent(buildTestServiceIntent(IntentOrigin.SEARCH_WIDGET), false);
-        doReturn(true).when(mProfile).isOffTheRecord();
-        mActivity.handleNewIntent(buildTestServiceIntent(IntentOrigin.HUB), false);
         verify(mArchivedTabModelOrchestrator, never()).acquireLease(anyInt());
 
-        doReturn(false).when(mProfile).isOffTheRecord();
-        mActivity.handleNewIntent(buildTestServiceIntent(IntentOrigin.HUB), false);
+        Intent regularHubIntent = buildTestServiceIntent(IntentOrigin.HUB);
+        mActivity.setIntent(regularHubIntent);
+        mActivity.createProfileProvider();
+        mActivity.handleNewIntent(regularHubIntent, false);
         mActivity.handleNewIntent(buildTestServiceIntent(IntentOrigin.SEARCH_WIDGET), true);
         verify(mInitObserver).destroy();
         verify(mArchivedTabsLease).destroy();
@@ -1253,5 +1273,77 @@ public class SearchActivityUnitTest {
         if (setProfile) {
             setProfile(mProfile);
         }
+    }
+
+    @Test
+    public void onNewIntent_recreatesWhenProfileOrIncognitoChanges() {
+        ProfileResolverJni.setInstanceForTesting(mProfileResolverJni);
+        doReturn(new byte[] {1}).when(mProfileResolverJni).tokenizeProfileToBytes(mProfile);
+        doReturn(new byte[] {2})
+                .when(mProfileResolverJni)
+                .tokenizeProfileToBytes(mSecondaryProfile);
+        setProfile(mProfile);
+
+        // Same profile token and incognito state: reuse activity without recreating.
+        Intent firstIntent = buildTestServiceIntent(IntentOrigin.HUB);
+        ProfileTokenUtils.addProfileToIntent(mProfile, firstIntent);
+        Intent sameProfileIntent = buildTestServiceIntent(IntentOrigin.HUB);
+        ProfileTokenUtils.addProfileToIntent(mProfile, sameProfileIntent);
+
+        mActivity.onNewIntent(sameProfileIntent, firstIntent);
+        assertFalse(mActivity.mRecreated);
+        assertEquals(sameProfileIntent, mActivity.getIntent());
+
+        // Same profile token, different incognito state: recreate without running handleNewIntent.
+        clearInvocations(mLocationBarCoordinator);
+        Intent incognitoIntent = buildTestServiceIntent(IntentOrigin.HUB);
+        incognitoIntent.putExtra(SearchActivityExtras.EXTRA_IS_INCOGNITO, true);
+        ProfileTokenUtils.addProfileToIntent(mProfile, incognitoIntent);
+        mActivity.onNewIntent(incognitoIntent, sameProfileIntent);
+        assertTrue(mActivity.mRecreated);
+        assertEquals(incognitoIntent, mActivity.getIntent());
+        verify(mLocationBarCoordinator, never()).setUrlBarFocus(any());
+
+        // Different profile token: recreate without running handleNewIntent.
+        mActivity.mRecreated = false;
+        Intent secondaryIntent = buildTestServiceIntent(IntentOrigin.HUB);
+        ProfileTokenUtils.addProfileToIntent(mSecondaryProfile, secondaryIntent);
+        mActivity.onNewIntent(secondaryIntent, sameProfileIntent);
+        assertTrue(mActivity.mRecreated);
+        assertEquals(secondaryIntent, mActivity.getIntent());
+        verify(mLocationBarCoordinator, never()).setUrlBarFocus(any());
+
+        // Tokenized -> untokenized: recreate so fallback profile is re-resolved.
+        mActivity.mRecreated = false;
+        Intent widgetIntent = buildTestWidgetIntent(IntentOrigin.SEARCH_WIDGET);
+        mActivity.onNewIntent(widgetIntent, secondaryIntent);
+        assertTrue(mActivity.mRecreated);
+        assertEquals(widgetIntent, mActivity.getIntent());
+        verify(mLocationBarCoordinator, never()).setUrlBarFocus(any());
+    }
+
+    @Test
+    public void createProfileProvider_resolvesIncognitoProfileFromIntent() {
+        doReturn(true).when(mSecondaryOtrProfile).isOffTheRecord();
+        doReturn(mSecondaryOtrProfile).when(mProfile).getPrimaryOtrProfile(true);
+        setProfile(mProfile);
+
+        Intent incognitoIntent = buildTestServiceIntent(IntentOrigin.HUB);
+        incognitoIntent.putExtra(SearchActivityExtras.EXTRA_IS_INCOGNITO, true);
+        mActivity.setIntent(incognitoIntent);
+        mActivity.createProfileProvider();
+        assertEquals(mSecondaryOtrProfile, mProfileSupplier.get());
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ONE_STEP_AIM_ACCESS)
+    public void handleNewIntent_endsPreviousOmniboxInput() {
+        setProfile(mProfile);
+        mActivity.handleNewIntent(buildTestServiceIntent(IntentOrigin.HUB), false);
+        clearInvocations(mLocationBarCoordinator);
+
+        mActivity.handleNewIntent(
+                buildTestServiceIntent(IntentOrigin.HUB), /* activityPresent= */ true);
+        verify(mLocationBarCoordinator).setUrlBarFocus(null);
     }
 }

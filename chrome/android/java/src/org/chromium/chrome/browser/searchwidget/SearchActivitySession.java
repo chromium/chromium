@@ -9,6 +9,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityExtras.IntentOrigin;
 import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityExtras.SearchType;
 import org.chromium.components.omnibox.AutocompleteRequestType;
+import org.chromium.url.GURL;
 
 /**
  * Models a single search served by {@link SearchActivity}.
@@ -32,15 +33,20 @@ public class SearchActivitySession {
     /** Initial query text, or null when the Omnibox should start empty. */
     public final @Nullable String query;
 
+    /** The URL of the page associated with this session, or null if none. */
+    public final @Nullable GURL currentUrl;
+
     public SearchActivitySession(
             @IntentOrigin int intentOrigin,
             @SearchType int searchType,
             @AutocompleteRequestType int requestType,
-            @Nullable String query) {
+            @Nullable String query,
+            @Nullable GURL currentUrl) {
         this.intentOrigin = intentOrigin;
         this.searchType = searchType;
         this.requestType = requestType;
         this.query = query;
+        this.currentUrl = currentUrl;
     }
 
     /**
@@ -50,6 +56,10 @@ public class SearchActivitySession {
      */
     public static SearchActivitySession forHub(@Nullable String query) {
         return new SearchActivitySession(
-                IntentOrigin.HUB, SearchType.TEXT, AutocompleteRequestType.SEARCH, query);
+                IntentOrigin.HUB,
+                SearchType.TEXT,
+                AutocompleteRequestType.SEARCH,
+                query,
+                /* currentUrl= */ null);
     }
 }

@@ -167,7 +167,8 @@ public class SearchActivityUtils {
                 getIntentOrigin(intent),
                 getIntentSearchType(intent),
                 getIntentRequestType(intent),
-                getIntentQuery(intent));
+                getIntentQuery(intent),
+                getIntentUrl(intent));
     }
 
     /**
