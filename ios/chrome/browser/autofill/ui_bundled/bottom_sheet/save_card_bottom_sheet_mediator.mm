@@ -101,6 +101,11 @@ std::pair<NSString*, NSString*> ParseExpirationDate(NSString* expirationDate) {
   NSString* _cvc;
   NSString* _nickname;
 
+  // Scanned card details as displayed, kept for restoring the editable flow.
+  NSString* _scannedCardNumber;
+  NSString* _scannedExpirationMonth;
+  NSString* _scannedExpirationYear;
+
   // Validity flags for the editable flow.
   BOOL _cardNumberValid;
   BOOL _expirationDateValid;
@@ -165,6 +170,11 @@ std::pair<NSString*, NSString*> ParseExpirationDate(NSString* expirationDate) {
       linkClicked) {
     // User tapped legal terms link; suppress cancellation and prompt result
     // logging so the prompt can be restored when returning to this tab.
+    if ([self actionType] == SaveCardActionType::kSaveScanAndFill &&
+        base::FeatureList::IsEnabled(
+            kAutofillReshowScanCardPromptOnTabReturn)) {
+      [self saveScanSaveAndFillEditStateToModel];
+    }
     _dismissedForLinkClick = YES;
     _dismissing = YES;
     return;
@@ -401,6 +411,14 @@ std::pair<NSString*, NSString*> ParseExpirationDate(NSString* expirationDate) {
   model->OnUpdatedAndAcceptedForSaveAndFill(std::move(details));
 }
 
+- (void)didScanCardNumber:(NSString*)cardNumber
+          expirationMonth:(NSString*)expirationMonth
+           expirationYear:(NSString*)expirationYear {
+  _scannedCardNumber = [cardNumber copy];
+  _scannedExpirationMonth = [expirationMonth copy];
+  _scannedExpirationYear = [expirationYear copy];
+}
+
 - (BOOL)isValidValue:(NSString*)value forField:(AutofillCreditCardUIType)type {
   switch (type) {
     case AutofillCreditCardUIType::kNumber:
@@ -455,6 +473,25 @@ std::pair<NSString*, NSString*> ParseExpirationDate(NSString* expirationDate) {
 }
 
 #pragma mark - Private
+
+// Saves the current Scan and Save form values and scan baselines to the model
+// so they can be restored on tab return.
+- (void)saveScanSaveAndFillEditStateToModel {
+  autofill::SaveCardBottomSheetModel* model = [self model];
+  CHECK(model);
+  autofill::SaveCardBottomSheetModel::ScanSaveAndFillEditState state;
+  state.card_number = base::SysNSStringToUTF16(_cardNumber);
+  state.expiration_date = base::SysNSStringToUTF16(_expirationDate);
+  state.cardholder_name = base::SysNSStringToUTF16(_cardholderName);
+  state.cvc = base::SysNSStringToUTF16(_cvc);
+  state.nickname = base::SysNSStringToUTF16(_nickname);
+  state.scanned_card_number = base::SysNSStringToUTF16(_scannedCardNumber);
+  state.scanned_expiration_month =
+      base::SysNSStringToUTF16(_scannedExpirationMonth);
+  state.scanned_expiration_year =
+      base::SysNSStringToUTF16(_scannedExpirationYear);
+  model->set_scan_save_and_fill_edit_state(std::move(state));
+}
 
 - (void)showConfirmationForUploadSave:(BOOL)forUpload {
   [_consumer showConfirmationState];

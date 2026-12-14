@@ -9,7 +9,9 @@
 #import <base/observer_list_types.h>
 
 #import <memory>
+#import <optional>
 #import <string>
+#import <utility>
 
 #import "base/memory/weak_ptr.h"
 #import "components/autofill/core/browser/payments/autofill_save_card_delegate.h"
@@ -36,6 +38,23 @@ class SaveCardBottomSheetModel {
     // Save card has failed.
     kFailed,
     kMaxValue = kFailed,
+  };
+
+  // Holds in-progress Scan and Save edit form state across link-click dismissal
+  // and tab-return reshow. Contains the card number and CVC, so it must never
+  // be logged or persisted.
+  struct ScanSaveAndFillEditState {
+    // Current field values in the edit form.
+    std::u16string card_number;
+    std::u16string expiration_date;
+    std::u16string cardholder_name;
+    std::u16string cvc;
+    std::u16string nickname;
+
+    // Initial scanned values as shown, for `IOS.ScannedCard.*Edited` metrics.
+    std::u16string scanned_card_number;
+    std::u16string scanned_expiration_month;
+    std::u16string scanned_expiration_year;
   };
 
   // Interface for observer of this model.
@@ -166,6 +185,16 @@ class SaveCardBottomSheetModel {
     has_been_shown_ = has_been_shown;
   }
 
+  // Returns the saved Scan and Save edit form state if the edit sheet was
+  // dismissed for a legal link click.
+  const std::optional<ScanSaveAndFillEditState>& scan_save_and_fill_edit_state()
+      const {
+    return scan_save_and_fill_edit_state_;
+  }
+  void set_scan_save_and_fill_edit_state(ScanSaveAndFillEditState state) {
+    scan_save_and_fill_edit_state_ = std::move(state);
+  }
+
   void SetSaveCardStateForTesting(SaveCardState state) {
     save_card_state_ = state;
   }
@@ -188,6 +217,9 @@ class SaveCardBottomSheetModel {
   // duplicate kShown impression logging when re-showing the prompt on tab
   // return.
   bool has_been_shown_ = false;
+
+  // Saved Scan and Save edit form state across link-click dismissal.
+  std::optional<ScanSaveAndFillEditState> scan_save_and_fill_edit_state_;
 
   base::ObserverList<Observer> observer_list_;
 

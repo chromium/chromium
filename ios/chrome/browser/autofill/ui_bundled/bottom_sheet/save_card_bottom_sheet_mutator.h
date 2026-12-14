@@ -26,6 +26,12 @@
 // Handles user tapping the save button in the editable flow.
 - (void)didTapSave;
 
+// Notifies the mutator of the card details returned by the scanner, as
+// displayed, so they can be restored with the form on tab return.
+- (void)didScanCardNumber:(NSString*)cardNumber
+          expirationMonth:(NSString*)expirationMonth
+           expirationYear:(NSString*)expirationYear;
+
 @end
 
 #endif  // IOS_CHROME_BROWSER_AUTOFILL_UI_BUNDLED_BOTTOM_SHEET_SAVE_CARD_BOTTOM_SHEET_MUTATOR_H_

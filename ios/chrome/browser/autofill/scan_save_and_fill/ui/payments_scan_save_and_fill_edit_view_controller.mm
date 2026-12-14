@@ -406,6 +406,9 @@ NSString* ScannedExpirationMonthForDisplay(NSString* month) {
   _scannedCardNumber = cardNumber;
   _scannedExpirationMonth = displayMonth;
   _scannedExpirationYear = expirationYear;
+  [self.mutator didScanCardNumber:_scannedCardNumber
+                  expirationMonth:_scannedExpirationMonth
+                   expirationYear:_scannedExpirationYear];
 
   _cardNumber = cardNumber;
   if (expirationMonth.length > 0 && expirationYear.length > 0) {
