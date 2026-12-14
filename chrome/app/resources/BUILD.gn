@@ -44,8 +44,10 @@ source_set("unit_tests") {
   sources = [ "resources_unittest.cc" ]
   deps = [
     "//base",
+    "//base/i18n:language_tag",
     "//chrome/app:branded_strings",
     "//testing/gtest",
     "//ui/base",
+    "//ui/base/l10n/test:test_support",
   ]
 }

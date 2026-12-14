@@ -574,14 +574,8 @@ bool ResourceBundle::LoadLocaleResources(
   // The locale to load, or an empty string if none could be resolved.
   const std::string_view app_locale =
       locale ? locale->tag_string() : std::string_view();
-  base::FilePath locale_file_path = GetOverriddenPakPath();
+  const base::FilePath locale_file_path = GetLocaleFilePath(app_locale);
   if (locale_file_path.empty()) {
-    locale_file_path = GetLocaleFilePath(app_locale);
-  }
-
-  if (locale_file_path.empty()) {
-    // locale.pak was provided by neither GetOverriddenPakPath() nor
-    // GetLocaleFilePath().
     if (crash_on_failure) {
       // Store the locale string in a crash key in case the caller subsequently
       // crashes the process; see https://crbug.com/40688225.
@@ -669,18 +663,10 @@ void ResourceBundle::UnloadLocaleResources() {
 #endif  // BUILDFLAG(IS_ANDROID)
 }
 
-void ResourceBundle::OverrideLocalePakForTest(const base::FilePath& pak_path) {
-  overridden_pak_path_ = pak_path;
-}
-
 void ResourceBundle::OverrideLocaleStringResource(
     int resource_id,
     const std::u16string& string) {
   overridden_locale_strings_[resource_id] = string;
-}
-
-const base::FilePath& ResourceBundle::GetOverriddenPakPath() const {
-  return overridden_pak_path_;
 }
 
 std::u16string ResourceBundle::MaybeMangleLocalizedString(

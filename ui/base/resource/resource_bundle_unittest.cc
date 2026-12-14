@@ -592,7 +592,6 @@ TEST_F(ResourceBundleImageTest, LoadLocalizedResourceString) {
   // Load pak file.
   ResourceBundle* resource_bundle = CreateResourceBundleWithEmptyLocalePak();
   resource_bundle->AddDataPackFromPath(data_path, kScaleFactorNone);
-  resource_bundle->OverrideLocalePakForTest(data_path);
 
   EXPECT_EQ("this is id 6", resource_bundle->LoadLocalizedResourceString(6));
   EXPECT_EQ("this is id 8", resource_bundle->LoadLocalizedResourceString(8));

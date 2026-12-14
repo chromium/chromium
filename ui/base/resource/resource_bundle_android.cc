@@ -118,8 +118,8 @@ bool LoadLocaleResourcesForLocaleAndGender(
   // into language splits.
   //
   // When `g_locale_paks_in_apk` is true (set by SetLocalePaksStoredInApk() in
-  // WebView and Cast), only APK assets are checked. Otherwise, overridden and
-  // side-loaded disk .pak files are also checked for tests.
+  // WebView and Cast), only APK assets are checked. Otherwise, side-loaded disk
+  // .pak files are also checked for tests.
   if (g_locale_paks_in_apk) {
     out_locale_pack->fd =
         LoadLocalePakFromApk(app_locale, gender, &out_locale_pack->region);
@@ -129,29 +129,14 @@ bool LoadLocaleResourcesForLocaleAndGender(
       return false;
     }
   } else {
-    out_locale_pack->fd = -1;
-
-    CHECK(ResourceBundle::HasSharedInstance());
-
-    // Support overridden pak path for testing.
-    base::FilePath locale_file_path =
-        ResourceBundle::GetSharedInstance().GetOverriddenPakPath();
-    if (locale_file_path.empty()) {
-      // Try to find the uncompressed asset file.
-      out_locale_pack->fd =
-          LoadLocalePakFromApk(app_locale, gender, &out_locale_pack->region);
-    }
+    // Try to find the uncompressed asset file.
+    out_locale_pack->fd =
+        LoadLocalePakFromApk(app_locale, gender, &out_locale_pack->region);
     if (out_locale_pack->fd < 0) {
       // Otherwise, try to locate the side-loaded locale .pak file (for tests).
-      if (locale_file_path.empty()) {
-        auto path =
-            ResourceBundle::GetSharedInstance().GetLocaleFilePath(app_locale);
-        if (base::PathExists(path)) {
-          locale_file_path = std::move(path);
-        }
-      }
-
-      if (locale_file_path.empty()) {
+      const base::FilePath locale_file_path =
+          ResourceBundle::GetLocaleFilePath(app_locale);
+      if (locale_file_path.empty() || !base::PathExists(locale_file_path)) {
         // It's possible that there is no locale.pak.
         LOG(WARNING) << "locale_file_path.empty() for locale " << app_locale;
         return false;
@@ -219,8 +204,7 @@ bool ResourceBundle::LoadLocaleResources(
     const std::optional<base::i18n::LanguageTag>& locale,
     bool crash_on_failure) {
   DCHECK_EQ(locale_resources_data_.size(), 0u) << "locale.pak already loaded";
-  // The locale to load, or an empty string if none could be resolved (in which
-  // case only a pak overridden with OverrideLocalePakForTest() can be loaded).
+  // The locale to load, or an empty string if none could be resolved.
   const std::string app_locale =
       locale ? std::string(locale->tag_string()) : std::string();
 

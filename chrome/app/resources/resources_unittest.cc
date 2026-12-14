@@ -2,15 +2,19 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <optional>
 #include <string>
 
 #include "base/files/file_enumerator.h"
+#include "base/i18n/language_tag.h"
+#include "base/i18n/tag_converters.h"
 #include "base/path_service.h"
 #include "base/strings/string_util.h"
 #include "build/build_config.h"
 #include "chrome/grit/branded_strings.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/base/l10n/test/scoped_resource_bundle_locale.h"
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/base/ui_base_paths.h"
 
@@ -58,9 +62,16 @@ TEST_F(ResourcesTest, CriticalMessagesContainNoExtraWhitespaces) {
     }
 
     // Load the current locale file.
-    ui::ResourceBundle::GetSharedInstance().OverrideLocalePakForTest(
-        locale_file_path);
-    ui::ResourceBundle::GetSharedInstance().ReloadLocaleResources("");
+    const std::optional<base::i18n::LanguageTag> locale =
+        base::i18n::GetLanguageTagFromString(
+            locale_file_path.BaseName().RemoveExtension().MaybeAsASCII());
+    ASSERT_TRUE(locale.has_value()) << locale_file_path;
+    ui::test::ScopedResourceBundleLocale scoped_locale(*locale);
+#if !BUILDFLAG(IS_ANDROID)
+    // On Android, the loaded locale is not recorded.
+    ASSERT_EQ(ui::ResourceBundle::GetSharedInstance().GetLoadedLocale(), locale)
+        << locale_file_path;
+#endif
 
     for (int message : messages_to_check) {
       std::u16string message_str = l10n_util::GetStringUTF16(message);

@@ -43,6 +43,10 @@ namespace ui {
 class DataPack;
 class ResourceHandle;
 
+namespace test {
+class ScopedResourceBundleLocale;
+}  // namespace test
+
 // ResourceBundle is a central facility to load images and other resources,
 // such as theme graphics. Every resource is loaded only once.
 class COMPONENT_EXPORT(UI_BASE) ResourceBundle {
@@ -427,10 +431,6 @@ class COMPONENT_EXPORT(UI_BASE) ResourceBundle {
   // system have changed, for example, when the locale has changed.
   void ReloadFonts();
 
-  // Overrides the path to the pak file from which the locale resources will be
-  // loaded. Pass an empty path to undo.
-  void OverrideLocalePakForTest(const base::FilePath& pak_path);
-
   // Overrides a localized string resource with the given string. If no delegate
   // is present, the |string| will be returned when getting the localized string
   // |resource_id|. If |ReloadLocaleResources| is called, all overrides are
@@ -478,8 +478,6 @@ class COMPONENT_EXPORT(UI_BASE) ResourceBundle {
     return can_override_locale_string_resources_;
   }
 
-  const base::FilePath& GetOverriddenPakPath() const;
-
  private:
   FRIEND_TEST_ALL_PREFIXES(ResourceBundleTest, DelegateGetImageNamed);
   FRIEND_TEST_ALL_PREFIXES(ResourceBundleTest, DelegateGetNativeImageNamed);
@@ -488,6 +486,7 @@ class COMPONENT_EXPORT(UI_BASE) ResourceBundle {
   friend class ResourceBundleImageTest;
   friend class ResourceBundleTest;
   friend class ChromeBrowserMainMacBrowserTest;
+  friend class test::ScopedResourceBundleLocale;
 
   class BitmapImageSource;
 
@@ -517,10 +516,9 @@ class COMPONENT_EXPORT(UI_BASE) ResourceBundle {
 
   // Try to load the locale specific strings for `locale` from an external data
   // module. `locale` is std::nullopt when no locale could be resolved; in that
-  // case, only a locale pak overridden with OverrideLocalePakForTest() can be
-  // loaded. Returns whether resources were loaded. If |crash_on_failure| is
-  // true on non-Android platforms, the process is terminated if the locale
-  // file could not be loaded.
+  // case, no locale resources are loaded. Returns whether resources were
+  // loaded. If |crash_on_failure| is true on non-Android platforms, the process
+  // is terminated if the locale file could not be loaded.
   bool LoadLocaleResources(const std::optional<base::i18n::LanguageTag>& locale,
                            bool crash_on_failure);
 
@@ -631,8 +629,6 @@ class COMPONENT_EXPORT(UI_BASE) ResourceBundle {
   // repeated GDI creation/destruction and font derivation.
   // Must be accessed only from UI thread.
   std::map<FontDetails, gfx::FontList> font_cache_;
-
-  base::FilePath overridden_pak_path_;
 
   IdToStringMap overridden_locale_strings_;
 
