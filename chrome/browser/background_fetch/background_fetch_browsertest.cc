@@ -28,6 +28,7 @@
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/content_settings/core/common/content_settings_types.h"
 #include "components/download/public/background_service/background_download_service.h"
+#include "components/download/public/background_service/features.h"
 #include "components/download/public/background_service/logger.h"
 #include "components/offline_items_collection/core/offline_content_aggregator.h"
 #include "components/offline_items_collection/core/offline_content_provider.h"
@@ -1061,4 +1062,62 @@ IN_PROC_BROWSER_TEST_P(BackgroundFetchKillswitchBrowserTest,
     ASSERT_NO_FATAL_FAILURE(RunScriptAndCheckResultingMessage(
         "StartFetchFromServiceWorker()", "permissionerror"));
   }
+}
+class BackgroundFetchCorsBrowserTest : public BackgroundFetchBrowserTest {
+ public:
+  BackgroundFetchCorsBrowserTest() {
+    base::FieldTrialParams download_params;
+    // Set the DownloadService retry delay to 0 to prevent a 20-second timeout
+    // delay when a background fetch correctly fails due to CORS
+    // restrictions.
+    download_params["retry_delay_ms"] = "0";
+
+    feature_list_.InitWithFeaturesAndParameters(
+        {{download::kDownloadServiceFeature, download_params}}, {});
+  }
+
+  void SetUpOnMainThread() override {
+    BackgroundFetchBrowserTest::SetUpOnMainThread();
+
+    cross_origin_server_ = std::make_unique<net::EmbeddedTestServer>(
+        net::EmbeddedTestServer::TYPE_HTTPS);
+    cross_origin_server_->AddDefaultHandlers(GetChromeTestDataDir());
+    ASSERT_TRUE(cross_origin_server_->Start());
+  }
+
+ protected:
+  std::unique_ptr<net::EmbeddedTestServer> cross_origin_server_;
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(BackgroundFetchCorsBrowserTest,
+                       FailsWithoutCorsHeaders) {
+  SetPermission(ContentSettingsType::AUTOMATIC_DOWNLOADS,
+                CONTENT_SETTING_ALLOW);
+
+  GURL cross_origin_url =
+      cross_origin_server_->GetURL("/background_fetch/types_of_cheese.txt");
+  std::string script =
+      "StartFetchFromWindowWithUrl('" + cross_origin_url.spec() + "')";
+
+  // The fetch should fail because of CORS restrictions.
+  offline_content_provider_observer_->ResumeOnNextUpdate();
+  ASSERT_NO_FATAL_FAILURE(
+      RunScriptAndCheckResultingMessage(script, "backgroundfetchfail"));
+}
+
+IN_PROC_BROWSER_TEST_F(BackgroundFetchCorsBrowserTest,
+                       SucceedsWithCorsHeaders) {
+  SetPermission(ContentSettingsType::AUTOMATIC_DOWNLOADS,
+                CONTENT_SETTING_ALLOW);
+
+  GURL cross_origin_url = cross_origin_server_->GetURL(
+      "/background_fetch/types_of_cheese_cors.txt");
+  std::string script =
+      "StartFetchFromWindowWithUrl('" + cross_origin_url.spec() + "')";
+
+  // The fetch should succeed because the response has CORS headers.
+  offline_content_provider_observer_->ResumeOnNextUpdate();
+  ASSERT_NO_FATAL_FAILURE(
+      RunScriptAndCheckResultingMessage(script, "backgroundfetchsuccess"));
 }
