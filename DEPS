@@ -391,7 +391,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling CrossBench
   # and whatever else without interference from each other.
-  'crossbench_revision': '54b94e89146a8c3b03aa555673a85da2ac567e7d',
+  'crossbench_revision': '6cc0dd27f2278911edd4ff4af0807a1289a69476',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling CrossBench
   # and whatever else without interference from each other.
