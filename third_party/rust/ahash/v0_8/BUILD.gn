@@ -16,6 +16,7 @@ cargo_crate("lib") {
       "//third_party/rust/chromium_crates_io/vendor/ahash-v0_8/src/lib.rs"
   sources = [
     "//third_party/rust/chromium_crates_io/vendor/ahash-v0_8/src/aes_hash.rs",
+    "//third_party/rust/chromium_crates_io/vendor/ahash-v0_8/src/aes_hash_test.rs",
     "//third_party/rust/chromium_crates_io/vendor/ahash-v0_8/src/convert.rs",
     "//third_party/rust/chromium_crates_io/vendor/ahash-v0_8/src/fallback_hash.rs",
     "//third_party/rust/chromium_crates_io/vendor/ahash-v0_8/src/hash_map.rs",
@@ -35,7 +36,7 @@ cargo_crate("lib") {
   cargo_pkg_description =
       "A non-cryptographic hash function using AES-NI for high performance"
   cargo_pkg_repository = "https://github.com/tkaitchuck/ahash"
-  cargo_pkg_version = "0.8.12"
+  cargo_pkg_version = "0.8.15"
 
   allow_unsafe = true
 

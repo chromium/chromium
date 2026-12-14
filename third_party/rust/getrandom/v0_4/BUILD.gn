@@ -67,6 +67,7 @@ cargo_crate("lib") {
   if (!is_fuchsia && !is_win) {
     deps += [ "//third_party/rust/libc/v0_2:lib" ]
   }
+  features = [ "wasm_js" ]
   build_root =
       "//third_party/rust/chromium_crates_io/vendor/getrandom-v0_4/build.rs"
   build_sources =
