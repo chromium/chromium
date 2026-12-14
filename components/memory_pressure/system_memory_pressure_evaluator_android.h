@@ -8,10 +8,12 @@
 #include <memory>
 #include <optional>
 
+#include "base/android/application_status_listener.h"
 #include "base/byte_size.h"
 #include "base/feature_list.h"
 #include "base/memory/available_memory_monitor.h"
 #include "base/memory/memory_pressure_level.h"
+#include "base/sequence_checker.h"
 #include "components/memory_pressure/available_memory_monitor_evaluator.h"
 
 namespace memory_pressure {
@@ -88,13 +90,23 @@ class SystemMemoryPressureEvaluatorAndroid
   SystemMemoryPressureEvaluatorAndroid& operator=(
       const SystemMemoryPressureEvaluatorAndroid&) = delete;
 
+  bool is_observing_for_testing() const { return is_observing_; }
+
  protected:
   // AvailableMemoryMonitorEvaluator:
   base::MemoryPressureLevel CalculateCurrentPressureLevel(
       const base::AvailableMemoryMonitor::MemorySample& sample) override;
 
+  // Pauses AvailableMemoryMonitor observation when all activities stop so
+  // backgrounded Android apps do not wake every 2s to read /proc/meminfo.
+  void OnApplicationStateChange(base::android::ApplicationState state);
+
  private:
   const Thresholds thresholds_;
+  bool is_observing_ = true;
+  std::unique_ptr<base::android::ApplicationStatusListener>
+      app_status_listener_;
+  SEQUENCE_CHECKER(sequence_checker_);
 };
 
 }  // namespace memory_pressure

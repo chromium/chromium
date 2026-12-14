@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "base/check_op.h"
+#include "base/functional/bind.h"
 #include "base/numerics/clamped_math.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/cstring_view.h"
@@ -192,14 +193,55 @@ SystemMemoryPressureEvaluatorAndroid::SystemMemoryPressureEvaluatorAndroid(
     CHECK_LT(*critical_recovery.swap_free_pct,
              *thresholds_.moderate.swap_free_pct);
   }
+  app_status_listener_ =
+      base::android::ApplicationStatusListener::New(base::BindRepeating(
+          &SystemMemoryPressureEvaluatorAndroid::OnApplicationStateChange,
+          base::Unretained(this)));
+  // ApplicationStatusListener only notifies on future transitions; pause
+  // immediately if constructed while backgrounded.
+  OnApplicationStateChange(
+      base::android::ApplicationStatusListener::GetState());
 }
 
-SystemMemoryPressureEvaluatorAndroid::~SystemMemoryPressureEvaluatorAndroid() =
-    default;
+SystemMemoryPressureEvaluatorAndroid::~SystemMemoryPressureEvaluatorAndroid() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  app_status_listener_.reset();
+}
+
+void SystemMemoryPressureEvaluatorAndroid::OnApplicationStateChange(
+    base::android::ApplicationState state) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  switch (state) {
+    case base::android::APPLICATION_STATE_HAS_STOPPED_ACTIVITIES:
+    case base::android::APPLICATION_STATE_HAS_DESTROYED_ACTIVITIES:
+      if (is_observing_) {
+        StopObserving();
+        is_observing_ = false;
+        // Withdraw any active vote so the aggregator stops its periodic
+        // re-notification timer while backgrounded and keeps
+        // MemoryPressureSource synced when returning to foreground.
+        if (current_vote() != base::MEMORY_PRESSURE_LEVEL_NONE) {
+          SetCurrentVote(base::MEMORY_PRESSURE_LEVEL_NONE);
+          SendCurrentVote();
+        }
+      }
+      break;
+    case base::android::APPLICATION_STATE_HAS_RUNNING_ACTIVITIES:
+    case base::android::APPLICATION_STATE_HAS_PAUSED_ACTIVITIES:
+      if (!is_observing_) {
+        StartObserving();
+        is_observing_ = true;
+      }
+      break;
+    case base::android::APPLICATION_STATE_UNKNOWN:
+      break;
+  }
+}
 
 base::MemoryPressureLevel
 SystemMemoryPressureEvaluatorAndroid::CalculateCurrentPressureLevel(
     const base::AvailableMemoryMonitor::MemorySample& sample) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   const MemoryLevels current = MemoryLevels::FromMemorySample(sample);
 
   const base::MemoryPressureLevel prev = current_vote();

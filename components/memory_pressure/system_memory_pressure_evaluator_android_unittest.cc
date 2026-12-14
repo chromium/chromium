@@ -8,6 +8,7 @@
 #include <limits>
 #include <optional>
 
+#include "base/android/application_status_listener.h"
 #include "base/byte_size.h"
 #include "base/memory/available_memory_monitor.h"
 #include "base/memory/memory_pressure_level.h"
@@ -34,6 +35,8 @@ class TestEvaluator : public SystemMemoryPressureEvaluatorAndroid {
       : SystemMemoryPressureEvaluatorAndroid(thresholds, /*voter=*/nullptr) {
     StopObserving();
   }
+
+  using SystemMemoryPressureEvaluatorAndroid::OnApplicationStateChange;
 
   base::MemoryPressureLevel Evaluate(uint64_t avail_phys_mb,
                                      uint64_t avail_swap_mb,
@@ -189,6 +192,22 @@ TEST_F(SystemMemoryPressureEvaluatorAndroidTest,
     thresholds(base::GiB(4), extreme_swap, base::ByteSize(0));
     thresholds(base::GiB(4), extreme_swap, base::ByteSize::Max());
   }
+}
+
+TEST_F(SystemMemoryPressureEvaluatorAndroidTest,
+       PausesObservationAndResetsVoteWhenBackgrounded) {
+  TestEvaluator eval;
+  EXPECT_EQ(kCritical, eval.Evaluate(100, 500, 1000));
+  EXPECT_TRUE(eval.is_observing_for_testing());
+
+  eval.OnApplicationStateChange(
+      base::android::APPLICATION_STATE_HAS_STOPPED_ACTIVITIES);
+  EXPECT_FALSE(eval.is_observing_for_testing());
+  EXPECT_EQ(kNone, eval.current_vote());
+
+  eval.OnApplicationStateChange(
+      base::android::APPLICATION_STATE_HAS_RUNNING_ACTIVITIES);
+  EXPECT_TRUE(eval.is_observing_for_testing());
 }
 
 }  // namespace
