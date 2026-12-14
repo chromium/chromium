@@ -4,6 +4,8 @@
 
 #include "components/omnibox/browser/autocomplete_provider_client.h"
 
+#include <string>
+
 #include "base/notreached.h"
 #include "components/omnibox/browser/omnibox_field_trial.h"
 
@@ -20,6 +22,11 @@ AutocompleteProviderClient::GetGeolocationHeaderService() const {
 DocumentSuggestionsService*
 AutocompleteProviderClient::GetDocumentSuggestionsService() const {
   return nullptr;
+}
+
+bool AutocompleteProviderClient::IsAgentExtensionEnabled(
+    const std::string& extension_id) const {
+  return false;
 }
 
 sessions::TabRestoreService* AutocompleteProviderClient::GetTabRestoreService()

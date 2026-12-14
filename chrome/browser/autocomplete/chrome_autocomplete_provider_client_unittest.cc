@@ -4,17 +4,22 @@
 
 #include "chrome/browser/autocomplete/chrome_autocomplete_provider_client.h"
 
+#include "base/test/scoped_feature_list.h"
+#include "build/build_config.h"
+#include "chrome/browser/profiles/profile.h"
+#include "extensions/buildflags/buildflags.h"
+#include "testing/gtest/include/gtest/gtest.h"
+
+#if BUILDFLAG(IS_ANDROID)
 #include <memory>
 
 #include "base/android/device_info.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
-#include "base/test/scoped_feature_list.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
-#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
-#include "components/contextual_search/pref_names.h"
+#include "components/contextual_search/pref_names.h"  // nogncheck
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/omnibox/browser/mock_aim_eligibility_service.h"
 #include "components/omnibox/common/omnibox_feature_configs.h"
@@ -26,11 +31,25 @@
 #include "content/public/test/web_contents_tester.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
-#include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
+#endif  // BUILDFLAG(IS_ANDROID)
+
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+#include "base/memory/scoped_refptr.h"
+#include "base/values.h"
+#include "chrome/common/chrome_features.h"
+#include "chrome/test/base/testing_profile.h"
+#include "content/public/test/browser_task_environment.h"
+#include "extensions/browser/extension_prefs.h"  // nogncheck
+#include "extensions/browser/extension_registry.h"  // nogncheck
+#include "extensions/common/extension.h"  // nogncheck
+#include "extensions/common/extension_builder.h"  // nogncheck
+#include "extensions/common/extension_features.h"  // nogncheck
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 namespace {
 
+#if BUILDFLAG(IS_ANDROID)
 std::unique_ptr<KeyedService> BuildMockAimEligibilityService(
     content::BrowserContext* context) {
   auto* profile = Profile::FromBrowserContext(context);
@@ -38,8 +57,6 @@ std::unique_ptr<KeyedService> BuildMockAimEligibilityService(
       *profile->GetPrefs(), TemplateURLServiceFactory::GetForProfile(profile),
       /*url_loader_factory=*/nullptr, /*identity_manager=*/nullptr);
 }
-
-}  // namespace
 
 class ChromeAutocompleteProviderClientAndroidTest
     : public ChromeRenderViewHostTestHarness {
@@ -279,3 +296,94 @@ TEST_F(ChromeAutocompleteProviderClientAndroidTest,
   EXPECT_FALSE(null_wc_client.CanOpenCoBrowsePanelWithoutLens());
   EXPECT_FALSE(null_wc_client.CanFulfillContextualSuggestionsWithoutLens());
 }
+#endif  // BUILDFLAG(IS_ANDROID)
+
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+class ChromeAutocompleteProviderClientTest : public testing::Test {
+ protected:
+  ChromeAutocompleteProviderClientTest() {
+    feature_list_.InitWithFeatures(
+        {features::kAgents, extensions_features::kApiAgent}, {});
+  }
+
+  scoped_refptr<const extensions::Extension> BuildAgentExtension(
+      const char* name) {
+    return extensions::ExtensionBuilder(name)
+        .SetManifestKey("agent", base::DictValue())
+        .Build();
+  }
+
+  base::test::ScopedFeatureList feature_list_;
+  content::BrowserTaskEnvironment task_environment_;
+  TestingProfile profile_;
+};
+
+TEST_F(ChromeAutocompleteProviderClientTest,
+       IsAgentExtensionEnabled_RegularProfile) {
+  auto* registry = extensions::ExtensionRegistry::Get(&profile_);
+  scoped_refptr<const extensions::Extension> enabled_agent =
+      BuildAgentExtension("Enabled Agent");
+  scoped_refptr<const extensions::Extension> disabled_agent =
+      BuildAgentExtension("Disabled Agent");
+  scoped_refptr<const extensions::Extension> regular_extension =
+      extensions::ExtensionBuilder("Regular Extension").Build();
+
+  registry->AddEnabled(enabled_agent);
+  registry->AddDisabled(disabled_agent);
+  registry->AddEnabled(regular_extension);
+
+  ChromeAutocompleteProviderClient client(&profile_);
+#if BUILDFLAG(IS_ANDROID)
+  EXPECT_FALSE(client.IsAgentExtensionEnabled(enabled_agent->id()));
+#else
+  EXPECT_TRUE(client.IsAgentExtensionEnabled(enabled_agent->id()));
+#endif
+  EXPECT_FALSE(client.IsAgentExtensionEnabled(disabled_agent->id()));
+  EXPECT_FALSE(client.IsAgentExtensionEnabled(regular_extension->id()));
+  EXPECT_FALSE(client.IsAgentExtensionEnabled("unknown_extension_id"));
+}
+
+TEST_F(ChromeAutocompleteProviderClientTest,
+       IsAgentExtensionEnabled_OffTheRecordProfile) {
+  auto* registry = extensions::ExtensionRegistry::Get(&profile_);
+  scoped_refptr<const extensions::Extension> agent_extension =
+      BuildAgentExtension("Incognito Agent");
+  registry->AddEnabled(agent_extension);
+  extensions::ExtensionPrefs::Get(&profile_)->SetIsIncognitoEnabled(
+      agent_extension->id(), true);
+
+  Profile* otr_profile =
+      profile_.GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  ChromeAutocompleteProviderClient otr_client(otr_profile);
+
+  // AgentService is unavailable in Incognito, so agent extensions are always
+  // disabled in off-the-record profiles even when Incognito-enabled.
+  EXPECT_FALSE(otr_client.IsAgentExtensionEnabled(agent_extension->id()));
+}
+
+TEST_F(ChromeAutocompleteProviderClientTest,
+       IsAgentExtensionEnabled_FeaturesDisabled) {
+  auto* registry = extensions::ExtensionRegistry::Get(&profile_);
+  scoped_refptr<const extensions::Extension> agent_extension =
+      BuildAgentExtension("Gated Agent");
+  registry->AddEnabled(agent_extension);
+  ChromeAutocompleteProviderClient client(&profile_);
+
+  {
+    base::test::ScopedFeatureList agents_disabled;
+    agents_disabled.InitAndDisableFeature(features::kAgents);
+    EXPECT_FALSE(client.IsAgentExtensionEnabled(agent_extension->id()));
+  }
+
+  {
+    base::test::ScopedFeatureList api_agent_disabled;
+    api_agent_disabled.InitAndDisableFeature(extensions_features::kApiAgent);
+    scoped_refptr<const extensions::Extension> unparsed_agent =
+        BuildAgentExtension("Unparsed Agent");
+    registry->AddEnabled(unparsed_agent);
+    EXPECT_FALSE(client.IsAgentExtensionEnabled(unparsed_agent->id()));
+  }
+}
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+
+}  // namespace

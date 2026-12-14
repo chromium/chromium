@@ -152,6 +152,7 @@ source_set("impl") {
       "//chrome/browser/extensions",
       "//chrome/browser/extensions/api/omnibox",
       "//chrome/browser/omnibox",
+      "//chrome/common/extensions",
       "//extensions/browser",
     ]
   }
@@ -279,6 +280,7 @@ source_set("unit_tests") {
     ":aim_eligibility_service",
     ":autocomplete",
     "//base",
+    "//base/test:test_support",
     "//chrome/browser/content_settings:content_settings_factory",
     "//chrome/browser/external_protocol",
     "//chrome/browser/history",
@@ -327,6 +329,10 @@ source_set("unit_tests") {
     "//url",
   ]
 
+  if (enable_extensions_core || is_android) {
+    sources += [ "chrome_autocomplete_provider_client_unittest.cc" ]
+  }
+
   if (enable_extensions_core) {
     sources += [ "keyword_extensions_delegate_impl_unittest.cc" ]
     deps += [
@@ -337,10 +343,7 @@ source_set("unit_tests") {
   }
 
   if (is_android) {
-    sources += [
-      "../android/autocomplete/tab_matcher_android_unittest.cc",
-      "chrome_autocomplete_provider_client_unittest.cc",
-    ]
+    sources += [ "../android/autocomplete/tab_matcher_android_unittest.cc" ]
     deps += [
       "//chrome/browser/android:tabs_public",
       "//chrome/browser/ui/android/tab_model:test_support",

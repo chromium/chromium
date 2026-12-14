@@ -114,6 +114,11 @@
 #include "chrome/browser/autocomplete/keyword_extensions_delegate_impl.h"
 #include "chrome/browser/autocomplete/unscoped_extension_provider_delegate_impl.h"
 #include "extensions/common/extension_features.h"
+#if !BUILDFLAG(IS_ANDROID)
+#include "chrome/common/extensions/api/agent/agent_info.h"
+#include "extensions/browser/extension_registry.h"
+#include "extensions/common/extension.h"
+#endif
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
@@ -406,6 +411,29 @@ ChromeAutocompleteProviderClient::GetKeywordExtensionsDelegate(
                                                          keyword_provider);
 #else
   return nullptr;
+#endif
+}
+
+bool ChromeAutocompleteProviderClient::IsAgentExtensionEnabled(
+    const std::string& extension_id) const {
+  // Android Omnibox UI does not yet support keyword mode for featured agent
+  // extensions, and AgentService is only available for regular profiles when
+  // features::kAgents is enabled.
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE) && !BUILDFLAG(IS_ANDROID)
+  if (profile_->IsOffTheRecord() ||
+      !base::FeatureList::IsEnabled(features::kAgents)) {
+    return false;
+  }
+  const extensions::ExtensionRegistry* registry =
+      extensions::ExtensionRegistry::Get(profile_);
+  if (!registry) {
+    return false;
+  }
+  const extensions::Extension* extension =
+      registry->enabled_extensions().GetByID(extension_id);
+  return extension && extensions::AgentInfo::IsAgent(*extension);
+#else
+  return false;
 #endif
 }
 

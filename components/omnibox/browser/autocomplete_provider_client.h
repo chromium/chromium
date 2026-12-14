@@ -112,6 +112,11 @@ class AutocompleteProviderClient : public OmniboxAction::Client {
   virtual scoped_refptr<ShortcutsBackend> GetShortcutsBackendIfExists() = 0;
   virtual std::unique_ptr<KeywordExtensionsDelegate>
   GetKeywordExtensionsDelegate(KeywordProvider* keyword_provider) = 0;
+  // Returns whether `extension_id` refers to an enabled extension declaring
+  // the "agent" manifest key that is allowed in the current profile (including
+  // incognito access when off-the-record). Returns false on platforms where
+  // omnibox agent extension keywords are unsupported (e.g., iOS and Android).
+  virtual bool IsAgentExtensionEnabled(const std::string& extension_id) const;
   virtual std::unique_ptr<UnscopedExtensionProviderDelegate>
   GetUnscopedExtensionProviderDelegate(UnscopedExtensionProvider* provider) = 0;
   virtual OmniboxTriggeredFeatureService* GetOmniboxTriggeredFeatureService()
