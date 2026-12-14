@@ -401,10 +401,19 @@ class PdfAccessibilityTreeBuilderHeuristic {
   );
 
   // Builds a `kTable` node for `table`, with a `kRow` for each row and a
-  // `kCell` for each cell, including empty ones. Each cell holds the text
-  // nodes for its text runs. Returns the table node; the caller adds it to the
-  // page. Must be called before any block node is created.
-  ui::AXNodeData* BuildTableNode(const HeuristicTable& table);
+  // `kCell` for each cell, including empty ones. Returns the table node; the
+  // caller adds it to the page. Must be called before any block node is
+  // created.
+  ui::AXNodeData* BuildTableNode(
+      const HeuristicTable& table,
+      const HeuristicPageProperties& page_properties);
+
+  // Populates `cell_node` with the text runs of `cell`, wrapping paragraphs in
+  // `kParagraph` when the cell has multiple paragraphs and leaving plain
+  // single-paragraph cells unwrapped.
+  void BuildTableCellContents(const HeuristicTableCell& cell,
+                              const HeuristicPageProperties& page_properties,
+                              ui::AXNodeData* cell_node);
 
   raw_ref<PdfAccessibilityTreeBuilder> builder_;
 

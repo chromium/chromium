@@ -571,6 +571,19 @@ std::vector<chrome_pdf::AccessibilityLineSegment> CreateGridLineSegments(
   return segments;
 }
 
+// Checks that `cell` holds a single unwrapped `kStaticText` child with
+// `expected_text`.
+void CheckPlainCell(const ui::AXNode* cell, std::string_view expected_text) {
+  ASSERT_NE(nullptr, cell);
+  EXPECT_EQ(ax::mojom::Role::kCell, cell->GetRole());
+  ASSERT_EQ(1u, cell->GetChildCount());
+  const ui::AXNode* static_text = cell->GetChildAtIndex(0u);
+  ASSERT_NE(nullptr, static_text);
+  EXPECT_EQ(ax::mojom::Role::kStaticText, static_text->GetRole());
+  EXPECT_EQ(expected_text,
+            static_text->GetStringAttribute(ax::mojom::StringAttribute::kName));
+}
+
 // Checks that `table` is a grid table whose cells hold `expected_cells`, row by
 // row, starting at child `first_row_child_index`. Each non-empty cell holds one
 // static text node with that text. An empty string means the cell has no
@@ -620,13 +633,7 @@ void CheckGridTableRows(
         EXPECT_EQ(0u, cell->GetChildCount());
         continue;
       }
-      ASSERT_EQ(1u, cell->GetChildCount());
-      const ui::AXNode* static_text = cell->GetChildAtIndex(0u);
-      ASSERT_NE(nullptr, static_text);
-      EXPECT_EQ(ax::mojom::Role::kStaticText, static_text->GetRole());
-      EXPECT_EQ(
-          expected_row[column_index],
-          static_text->GetStringAttribute(ax::mojom::StringAttribute::kName));
+      CheckPlainCell(cell, expected_row[column_index]);
     }
   }
 }
@@ -788,6 +795,24 @@ constexpr char kHiddenWrapPluginHtml[] =
     "<div id='plugin'>p</div></div>";
 constexpr char kHiddenEmbedHtml[] =
     "<embed id='hidden_embed' type='application/pdf' style='display:none'>";
+
+// Returns the cell at (`row_index`, `column_index`) of a captionless `table`,
+// or nullptr on a bounds failure.
+const ui::AXNode* GetGridTableCell(const ui::AXNode* table,
+                                   size_t row_index,
+                                   size_t column_index) {
+  if (!table || row_index >= table->GetChildCount()) {
+    ADD_FAILURE() << "Missing table row " << row_index;
+    return nullptr;
+  }
+  const ui::AXNode* row = table->GetChildAtIndex(row_index);
+  if (!row || column_index >= row->GetChildCount()) {
+    ADD_FAILURE() << "Missing table cell (" << row_index << ", " << column_index
+                  << ")";
+    return nullptr;
+  }
+  return row->GetChildAtIndex(column_index);
+}
 
 }  // namespace
 
@@ -12977,6 +13002,113 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableSuperscriptScopedToCell) {
                         {{"4", ax::mojom::TextPosition::kNone}});
   CheckSameLineCellRuns(second_row->GetChildAtIndex(2u),
                         {{"C2", ax::mojom::TextPosition::kNone}});
+}
+
+TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableCellMultipleParagraphs) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  // 2 rows x 3 cols so swapped row and column logic fails.
+  constexpr auto kCols = std::to_array<float>({50.0f, 180.0f, 310.0f, 440.0f});
+  constexpr auto kRows = std::to_array<float>({50.0f, 180.0f, 220.0f});
+  page_objects_.line_segments = CreateGridLineSegments(kCols, kRows);
+
+  // Cell (0, 0) has two paragraphs separated by a large vertical gap, emitted
+  // interleaved with (0, 1) and (0, 2). Cell (0, 1) has a wrapped two-line
+  // paragraph followed by a gap and a second paragraph. Cell (0, 2) wraps
+  // across two normal-spaced lines and stays a plain `kStaticText`.
+  const ui::AXNode* page = SetUpUniformHeuristicPage(
+      {"First para", "Para one ", "Wrapped ", "wrapped", "line", "Second para",
+       "Para two", "A2", "B2", "C2"},
+      {
+          gfx::RectF(55.0f, 55.0f, 80.0f, 12.0f),    // "First para" in (0, 0)
+          gfx::RectF(185.0f, 55.0f, 80.0f, 12.0f),   // "Para one " in (0, 1)
+          gfx::RectF(315.0f, 55.0f, 60.0f, 12.0f),   // "Wrapped " in (0, 2)
+          gfx::RectF(185.0f, 69.0f, 60.0f, 12.0f),   // "wrapped" in (0, 1)
+          gfx::RectF(315.0f, 69.0f, 40.0f, 12.0f),   // "line" in (0, 2)
+          gfx::RectF(55.0f, 95.0f, 80.0f, 12.0f),    // "Second para" in (0, 0)
+          gfx::RectF(185.0f, 109.0f, 70.0f, 12.0f),  // "Para two" in (0, 1)
+          gfx::RectF(55.0f, 190.0f, 30.0f, 12.0f),   // "A2" in (1, 0)
+          gfx::RectF(185.0f, 190.0f, 30.0f, 12.0f),  // "B2" in (1, 1)
+          gfx::RectF(315.0f, 190.0f, 30.0f, 12.0f),  // "C2" in (1, 2)
+      });
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(1u, page->GetChildCount());
+
+  const ui::AXNode* table = page->GetChildAtIndex(0u);
+  EXPECT_EQ(2, table->GetTableDomRowCount());
+  EXPECT_EQ(3, table->GetTableDomColCount());
+
+  const ui::AXNode* cell_0_0 = GetGridTableCell(table, 0u, 0u);
+  ASSERT_NE(nullptr, cell_0_0);
+  ASSERT_EQ(2u, cell_0_0->GetChildCount());
+  CheckParagraph(cell_0_0->GetChildAtIndex(0u), "First para");
+  CheckParagraph(cell_0_0->GetChildAtIndex(1u), "Second para");
+
+  const ui::AXNode* cell_0_1 = GetGridTableCell(table, 0u, 1u);
+  ASSERT_NE(nullptr, cell_0_1);
+  ASSERT_EQ(2u, cell_0_1->GetChildCount());
+  CheckParagraph(cell_0_1->GetChildAtIndex(0u), "Para one wrapped");
+  CheckParagraph(cell_0_1->GetChildAtIndex(1u), "Para two");
+
+  CheckPlainCell(GetGridTableCell(table, 0u, 2u), "Wrapped line");
+  CheckPlainCell(GetGridTableCell(table, 1u, 0u), "A2");
+  CheckPlainCell(GetGridTableCell(table, 1u, 1u), "B2");
+  CheckPlainCell(GetGridTableCell(table, 1u, 2u), "C2");
+}
+
+TEST_F(PdfAccessibilityTreeTest,
+       HeuristicGridTableCellParagraphsUsePageLineSpacing) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  constexpr auto kCols = std::to_array<float>({50.0f, 200.0f, 350.0f});
+  constexpr auto kRows = std::to_array<float>({110.0f, 200.0f, 240.0f});
+  page_objects_.line_segments = CreateGridLineSegments(kCols, kRows);
+
+  // The body paragraph's 15pt line spacing sets the page's paragraph spacing
+  // threshold to 18pt. In cell (0, 0), the 16pt line spacing stays in one
+  // paragraph, though it is above the 14.4pt fallback for 12pt runs, and the
+  // 30pt gap starts a second paragraph.
+  const ui::AXNode* page = SetUpUniformHeuristicPage(
+      {"Body line one ", "Body line two ", "Body line three ",
+       "Body line four ", "Body line five ", "Body line six", "Cell line one ",
+       "B1", "cell line two", "Cell para two", "A2", "B2"},
+      {
+          gfx::RectF(50.0f, 10.0f, 300.0f, 12.0f),
+          gfx::RectF(50.0f, 25.0f, 300.0f, 12.0f),
+          gfx::RectF(50.0f, 40.0f, 300.0f, 12.0f),
+          gfx::RectF(50.0f, 55.0f, 300.0f, 12.0f),
+          gfx::RectF(50.0f, 70.0f, 300.0f, 12.0f),
+          gfx::RectF(50.0f, 85.0f, 300.0f, 12.0f),
+          gfx::RectF(55.0f, 115.0f, 120.0f, 12.0f),  // "Cell line one " (0, 0)
+          gfx::RectF(205.0f, 115.0f, 30.0f, 12.0f),  // "B1" in (0, 1)
+          gfx::RectF(55.0f, 131.0f, 120.0f, 12.0f),  // "cell line two" (0, 0)
+          gfx::RectF(55.0f, 161.0f, 120.0f, 12.0f),  // "Cell para two" (0, 0)
+          gfx::RectF(55.0f, 205.0f, 30.0f, 12.0f),   // "A2" in (1, 0)
+          gfx::RectF(205.0f, 205.0f, 30.0f, 12.0f),  // "B2" in (1, 1)
+      });
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(2u, page->GetChildCount());
+
+  CheckParagraph(page->GetChildAtIndex(0u),
+                 "Body line one Body line two Body line three Body line four "
+                 "Body line five Body line six");
+
+  const ui::AXNode* table = page->GetChildAtIndex(1u);
+  const ui::AXNode* cell_0_0 = GetGridTableCell(table, 0u, 0u);
+  ASSERT_NE(nullptr, cell_0_0);
+  ASSERT_EQ(2u, cell_0_0->GetChildCount());
+  CheckParagraph(cell_0_0->GetChildAtIndex(0u), "Cell line one cell line two");
+  CheckParagraph(cell_0_0->GetChildAtIndex(1u), "Cell para two");
+
+  CheckPlainCell(GetGridTableCell(table, 0u, 1u), "B1");
+  CheckPlainCell(GetGridTableCell(table, 1u, 0u), "A2");
+  CheckPlainCell(GetGridTableCell(table, 1u, 1u), "B2");
 }
 
 class PdfAccessibilityTreeSplitTextRunsTest

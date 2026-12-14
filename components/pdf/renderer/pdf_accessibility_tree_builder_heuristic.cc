@@ -2599,6 +2599,33 @@ bool BreakParagraph(uint32_t text_run_index,
   return heading_classifier != next_classifier;
 }
 
+// Returns whether the active table cell in `layout` has a vertical gap large
+// enough to split its text into multiple paragraphs. Single-paragraph cells
+// stay unwrapped (`kCell -> kStaticText`), while multi-paragraph cells wrap
+// each paragraph in `kParagraph`.
+bool CellHasParagraphBreak(const PageLayoutData& layout,
+                           float paragraph_spacing_threshold) {
+  const base::span<const size_t> cell_runs =
+      layout.active_cell_text_run_indices;
+  CHECK(!cell_runs.empty());
+  for (size_t i = 0; i + 1 < cell_runs.size(); ++i) {
+    const size_t run_index = cell_runs[i];
+    const size_t next_run_index = cell_runs[i + 1];
+    // Only line transitions can start a new paragraph.
+    if (AreRunsOnSameLine(layout.text_runs[run_index],
+                          layout.text_runs[next_run_index])) {
+      continue;
+    }
+    // `GetTextRunContext()` uses `layout.active_cell_text_run_indices` to look
+    // up the next run in the cell.
+    if (BreakParagraphByLineSpacing(GetTextRunContext(layout, run_index),
+                                    paragraph_spacing_threshold)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 // Returns whether `text_run` differs in style, language, or position from the
 // in-progress static text node, which requires starting a new one so that text
 // runs of different styles (e.g. bold vs regular, or superscript vs normal) or
@@ -3390,7 +3417,7 @@ void PdfAccessibilityTreeBuilderHeuristic::BuildPageTree() {
   std::vector<ui::AXNodeData*> table_nodes;
   table_nodes.reserve(page_tables_.tables.size());
   for (const HeuristicTable& table : page_tables_.tables) {
-    table_nodes.push_back(BuildTableNode(table));
+    table_nodes.push_back(BuildTableNode(table, page_properties));
   }
 
   for (size_t text_run_index = 0; text_run_index < builder_->text_runs().size();
@@ -4364,7 +4391,9 @@ void PdfAccessibilityTreeBuilderHeuristic::AddRemainingAnnotations(
 }
 
 ui::AXNodeData* PdfAccessibilityTreeBuilderHeuristic::BuildTableNode(
-    const HeuristicTable& table) {
+    const HeuristicTable& table,
+    const HeuristicPageProperties& page_properties) {
+  CHECK(features::IsPdfAccessibilityHeuristicEnhancementsEnabled());
   CHECK(!current_block_node_);
   ui::AXNodeData* table_node = CreateTableStructureNode(
       *builder_, ax::mojom::Role::kTable, "table", table.bounds);
@@ -4382,36 +4411,80 @@ ui::AXNodeData* PdfAccessibilityTreeBuilderHeuristic::BuildTableNode(
       ui::AXNodeData* cell_node = CreateTableStructureNode(
           *builder_, ax::mojom::Role::kCell, "td", cell.bounds);
       row_node->child_ids.push_back(cell_node->id);
-
       base::AutoReset<base::raw_span<const size_t>> scoped_cell(
           &page_layout_.active_cell_text_run_indices, cell.text_run_indices);
-
-      // Add the cell's text runs in order. Like in a paragraph, runs on the
-      // same line are linked as previous and next on line.
-      StaticTextState state;
-      const chrome_pdf::AccessibilityTextRunInfo* previous_run = nullptr;
-      ui::AXNodeData* previous_inline_text_box = nullptr;
-      for (size_t run_index : cell.text_run_indices) {
-        const chrome_pdf::AccessibilityTextRunInfo& run =
-            builder_->text_runs()[run_index];
-        ui::AXNodeData* inline_text_box =
-            AddTextRunToNode(run_index, cell_node, &state);
-        state.node->relative_bounds.bounds.Union(
-            inline_text_box->relative_bounds.bounds);
-
-        if (previous_run && AreRunsOnSameLine(*previous_run, run)) {
-          ConnectPreviousAndNextOnLine(previous_inline_text_box,
-                                       inline_text_box);
-        }
-        previous_run = &run;
-        previous_inline_text_box = inline_text_box;
-      }
-      // Finish the cell's last static text node.
-      BuildStaticNode(&state);
+      BuildTableCellContents(cell, page_properties, cell_node);
     }
   }
 
   return table_node;
+}
+
+void PdfAccessibilityTreeBuilderHeuristic::BuildTableCellContents(
+    const HeuristicTableCell& cell,
+    const HeuristicPageProperties& page_properties,
+    ui::AXNodeData* cell_node) {
+  CHECK(features::IsPdfAccessibilityHeuristicEnhancementsEnabled());
+  if (cell.text_run_indices.empty()) {
+    return;
+  }
+
+  const base::span<const size_t> cell_runs = cell.text_run_indices;
+  const bool wrap_paragraphs = CellHasParagraphBreak(
+      page_layout_, page_properties.paragraph_spacing_threshold);
+
+  StaticTextState static_text_state;
+  ui::AXNodeData* block_node = nullptr;
+  ui::AXNodeData* previous_on_line_node = nullptr;
+
+  for (size_t i = 0; i < cell_runs.size(); ++i) {
+    const size_t run_index = cell_runs[i];
+    const chrome_pdf::AccessibilityTextRunInfo& text_run =
+        page_layout_.text_runs[run_index];
+    if (!block_node) {
+      if (wrap_paragraphs) {
+        block_node = CreateLineBreakingNode(ax::mojom::Role::kParagraph,
+                                            text_run.language);
+        cell_node->child_ids.push_back(block_node->id);
+      } else {
+        block_node = cell_node;
+      }
+    }
+
+    ui::AXNodeData* inline_text_box =
+        AddTextRunToNode(run_index, block_node, &static_text_state);
+    if (previous_on_line_node) {
+      ConnectPreviousAndNextOnLine(previous_on_line_node, inline_text_box);
+    }
+    if (block_node != cell_node) {
+      block_node->relative_bounds.bounds.Union(
+          inline_text_box->relative_bounds.bounds);
+    }
+    static_text_state.node->relative_bounds.bounds.Union(
+        inline_text_box->relative_bounds.bounds);
+
+    if (i + 1 < cell_runs.size()) {
+      const size_t next_run_index = cell_runs[i + 1];
+      if (AreRunsOnSameLine(text_run, page_layout_.text_runs[next_run_index])) {
+        previous_on_line_node = inline_text_box;
+      } else {
+        previous_on_line_node = nullptr;
+        if (wrap_paragraphs &&
+            BreakParagraphByLineSpacing(
+                GetTextRunContext(page_layout_, run_index),
+                page_properties.paragraph_spacing_threshold)) {
+          BuildStaticNode(&static_text_state);
+          block_node = nullptr;
+        }
+      }
+    }
+  }
+
+  BuildStaticNode(&static_text_state);
+  // `CreateLineBreakingNode()` sets these for cell paragraphs. Clear them so
+  // the next `BuildTableNode()` call starts with no open block.
+  current_block_node_ = nullptr;
+  current_block_static_text_nodes_.clear();
 }
 
 }  // namespace pdf
