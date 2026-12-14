@@ -1511,8 +1511,6 @@ void ResolveCrossSiteFrameContent(
   grafter.ResolveUnregisteredContent(mapping_lookup,
                                      /*placer=*/base::DoNothing(),
                                      unresolved_handler);
-
-  grafter.PopulateScreenshotInfo(apc);
 }
 
 void ResolveFocusedFrame(

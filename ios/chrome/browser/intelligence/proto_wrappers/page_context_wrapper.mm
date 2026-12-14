@@ -1008,24 +1008,28 @@ int LastCommittedNavigationItemID(const web::WebState& web_state) {
                           _pageContext->mutable_annotated_page_content());
     }
 
-    if (_config->graft_cross_origin_frame_content() && registrar) {
+    const bool shouldGraft =
+        _config->graft_cross_origin_frame_content() && registrar;
+    if (shouldGraft) {
       ResolveCrossSiteFrameContent(
           _grafter, registrar, _config->include_same_site_only(),
           _pageContext->mutable_annotated_page_content(),
           [self webFramesManager]);
     }
-    if (_rawScreenshotImage) {
-      [self applyRedactionsAndEncodeScreenshot:_rawScreenshotImage];
-    }
-    // TODO(crbug.com/573337154): Translate the tree before screenshot redaction
-    // and screenshot info so `FrameGrafter` can reuse the translated geometry
-    // once password screenshot redaction is fully launched. `FrameGrafter`
-    // currently offsets redaction boxes by the iframe's `visible_bounding_box`
-    // rather than its `outer_bounding_box`, so this will also fix redaction
-    // offsets for partially scrolled iframes.
+    // `FrameGrafter` reads the translated geometry for `iframe_info` and
+    // screenshot redaction boxes, so translate exactly once, after grafting.
     if (_pageContext->has_annotated_page_content()) {
       TranslateIframeNodeGeometries(
           _pageContext->mutable_annotated_page_content());
+    }
+    // Always runs after `ResolveCrossSiteFrameContent()`: it releases the
+    // grafter's raw pointers into `_pageContext` before `_pageContext` moves.
+    if (shouldGraft) {
+      _grafter.PopulateScreenshotInfo(
+          _pageContext->mutable_annotated_page_content());
+    }
+    if (_rawScreenshotImage) {
+      [self applyRedactionsAndEncodeScreenshot:_rawScreenshotImage];
     }
     if (_shouldGetSnapshot && !_pageContext->has_tab_screenshot()) {
       response = base::unexpected(PageContextWrapperError::kScreenshotError);

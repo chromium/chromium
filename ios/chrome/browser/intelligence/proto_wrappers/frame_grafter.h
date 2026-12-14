@@ -74,14 +74,20 @@ class FrameGrafter {
       const optimization_guide::proto::ContentNode& placeholder);
 
   // Populates `gemini_in_chrome_page_metadata.screenshot_info` on `apc` with
-  // the screenshot size and recorded cross-site iframe information.
+  // the screenshot size and recorded cross-site iframe information. Writes
+  // `screenshot_info` only if at least one recorded iframe is still visible.
+  // Expects `apc` to already be in main frame coordinates (see
+  // `TranslateIframeNodeGeometries()`) and copies iframe boxes verbatim. Always
+  // clears the records, so it must run before the nodes they point to are
+  // destroyed.
   void PopulateScreenshotInfo(
       optimization_guide::proto::AnnotatedPageContent* apc);
 
   // Traverses the fully assembled ContentNode tree and populates
-  // `universal_bounding_boxes_for_redaction_` with top-level absolute
-  // coordinates for form controls, recursively accumulating ancestor iframe
-  // offsets.
+  // `universal_bounding_boxes_for_redaction_` with the visible boxes of form
+  // controls that need redaction. Expects a tree already in main frame
+  // coordinates (see `TranslateIframeNodeGeometries()`) and copies the boxes
+  // verbatim.
   void CollectFormControlRedactionBoxesFromTree(
       const optimization_guide::proto::ContentNode& root_node);
 
@@ -134,12 +140,11 @@ class FrameGrafter {
     bool has_security_origin = false;
   };
 
-  // Recursively traverses the grafted tree starting from `node`, accumulating
-  // ancestor iframe bounding box offsets, and records resolved iframe info
-  // for any encountered cross-site iframe placeholders.
+  // Recursively traverses the grafted tree starting from `node`, which is
+  // already in main frame coordinates, and records iframe info for any
+  // encountered cross-site iframe placeholders.
   static void TraverseAndCollectCrossSiteIframes(
       const optimization_guide::proto::ContentNode& node,
-      CGPoint accumulated_offset,
       const std::map<const optimization_guide::proto::ContentNode*,
                      const CrossSiteIframeRecord*>& records_by_node,
       optimization_guide::proto::ScreenshotInfo* screenshot_info);

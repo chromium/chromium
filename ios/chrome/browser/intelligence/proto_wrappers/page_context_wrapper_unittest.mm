@@ -753,6 +753,84 @@ class PageContextWrapperTest : public PlatformTest,
         }));
   }
 
+  // Loads a same-origin iframe at `iframe_top` that holds a password field at
+  // `input_top`, then runs a rich extraction with a screenshot. Expects the
+  // field's translated visible box in the tree and its screenshot redaction box
+  // to both be (25, `expected_y`, 40, 20): the iframe's outer box origin
+  // (20, `iframe_top`) offsets the field at local (5, `input_top`) once.
+  void ExpectIframePasswordRedactionBoxAt(int iframe_top,
+                                          int input_top,
+                                          int expected_y) {
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitAndEnableFeature(
+        kPageContextScreenshotPasswordRedaction);
+
+    auto child_page = HtmlPage(
+        "Password Child",
+        RawHtml(base::StringPrintf(
+            "<style>html, body { margin: 0; padding: 0; }</style>"
+            "<input type='password' value='secret' style='position: "
+            "absolute; left: 5px; top: %dpx; width: 40px; height: 20px; "
+            "margin: 0; padding: 0; border: none;'>",
+            input_top)));
+    auto page_structure = HtmlPage(
+        "Main Frame",
+        RawHtml(base::StringPrintf(
+            "<style>"
+            "html, body { margin: 0; padding: 0; }"
+            "iframe { position: absolute; left: 20px; top: %dpx; width: "
+            "70px; height: 60px; border: none; margin: 0; padding: 0; }"
+            "</style>",
+            iframe_top)),
+        Iframe(TestOrigin::kMain, std::move(child_page), "iframe_same"));
+
+    std::string main_html = page_helper_->Build(page_structure);
+    web::test::LoadHtml(base::SysUTF8ToNSString(main_html),
+                        test_server_.GetURL(kMainPagePath), web_state());
+
+    auto* frames_manager = web_state()->GetWebFramesManager(
+        extractor_feature()->GetSupportedContentWorld());
+    ASSERT_TRUE(
+        base::test::ios::WaitUntilConditionOrTimeout(base::Seconds(5), ^{
+          return frames_manager->GetAllWebFrames().size() == 2;
+        }));
+
+    PageContextWrapperConfig config =
+        PageContextWrapperConfigBuilder().SetUseRichExtraction(true).Build();
+
+    __block PageContextWrapper* captured_wrapper = nil;
+    PageContextWrapperCallbackResponse response =
+        RunPageContextWrapperWithConfig(
+            web_state(), config, ^(PageContextWrapper* wrapper) {
+              captured_wrapper = wrapper;
+              wrapper.shouldGetAnnotatedPageContent = YES;
+              wrapper.shouldGetSnapshot = YES;
+            });
+
+    ASSERT_TRUE(response.has_value());
+    const optimization_guide::proto::ContentNode* password_node =
+        FindFirstFormControlNode(
+            response.value()->annotated_page_content().root_node());
+    ASSERT_TRUE(password_node);
+
+    const optimization_guide::proto::BoundingRect& visible =
+        password_node->content_attributes().geometry().visible_bounding_box();
+    EXPECT_EQ(visible.x(), 25);
+    EXPECT_EQ(visible.y(), expected_y);
+    EXPECT_EQ(visible.width(), 40);
+    EXPECT_EQ(visible.height(), 20);
+
+    const std::vector<RedactionBoxEntry>& redaction_boxes =
+        [captured_wrapper grafterForTesting]
+            .universal_bounding_boxes_for_redaction();
+    ASSERT_EQ(redaction_boxes.size(), 1u);
+    const CGRect& redaction_box = redaction_boxes[0].visible_box;
+    EXPECT_EQ(redaction_box.origin.x, 25);
+    EXPECT_EQ(redaction_box.origin.y, expected_y);
+    EXPECT_EQ(redaction_box.size.width, 40);
+    EXPECT_EQ(redaction_box.size.height, 20);
+  }
+
   web::FakeWebClient* GetWebClient() {
     return static_cast<web::FakeWebClient*>(web_client_.Get());
   }
@@ -12118,29 +12196,58 @@ TEST_P(
 // Test that a password field inside a same-origin iframe gets a screenshot
 // redaction box at its main frame position, with the iframe offset applied
 // exactly once, and that the field's translated geometry in the tree matches
-// that box. This guards against translating the tree before the redaction
-// boxes are collected from it.
+// that box. Redaction boxes are collected from the translated tree, so this
+// guards against applying the iframe offset twice.
 TEST_P(PageContextWrapperTest,
        PopulatePageContext_IframePasswordRedactionBoxMatchesTreeGeometry) {
   if (!IsRefactored()) {
     GTEST_SKIP() << "ApcV2 not supported for the non-refactored APC wrapper";
   }
 
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(
-      kPageContextScreenshotPasswordRedaction);
+  ExpectIframePasswordRedactionBoxAt(/*iframe_top=*/30, /*input_top=*/10,
+                                     /*expected_y=*/40);
+}
 
+// Tests that a password field inside a same-origin iframe partially scrolled
+// above the viewport gets a screenshot redaction box positioned by the iframe's
+// outer box origin, not by its viewport-clipped visible box, matching the
+// field's translated geometry in the tree.
+TEST_P(
+    PageContextWrapperTest,
+    PopulatePageContext_PartiallyScrolledIframePasswordRedactionBoxUsesOuterOrigin) {
+  if (!IsRefactored()) {
+    GTEST_SKIP() << "ApcV2 not supported for the non-refactored APC wrapper";
+  }
+
+  ExpectIframePasswordRedactionBoxAt(/*iframe_top=*/-20, /*input_top=*/30,
+                                     /*expected_y=*/10);
+}
+
+// Tests that the `iframe_info` of a cross-site iframe nested in a same-origin
+// iframe partially scrolled above the viewport is in main frame coordinates.
+// This fails if the wrapper builds `screenshot_info` before it calls
+// `TranslateIframeNodeGeometries`.
+TEST_P(
+    PageContextWrapperTest,
+    PopulatePageContext_PartiallyScrolledIframeNestedCrossSiteIframeInfoUsesOuterOrigin) {
+  if (!IsRefactored()) {
+    GTEST_SKIP()
+        << "Frame grafter not supported for the non-refactored APC wrapper";
+  }
+
+  // The sandboxed frame has an opaque origin, so it is never same-site and its
+  // placeholder is recorded for `screenshot_info`.
   auto child_page = HtmlPage(
-      "Password Child",
+      "Sandboxed Child",
       RawHtml("<style>html, body { margin: 0; padding: 0; }</style>"
-              "<input type='password' value='secret' style='position: "
-              "absolute; left: 5px; top: 10px; width: 40px; height: 20px; "
-              "margin: 0; padding: 0; border: none;'>"));
+              "<iframe sandbox srcdoc='Cross-site text' style='position: "
+              "absolute; left: 5px; top: 30px; width: 40px; height: 20px; "
+              "margin: 0; padding: 0; border: none;'></iframe>"));
   auto page_structure = HtmlPage(
       "Main Frame",
       RawHtml("<style>"
               "html, body { margin: 0; padding: 0; }"
-              "iframe { position: absolute; left: 20px; top: 30px; width: "
+              "iframe { position: absolute; left: 20px; top: -20px; width: "
               "70px; height: 60px; border: none; margin: 0; padding: 0; }"
               "</style>"),
       Iframe(TestOrigin::kMain, std::move(child_page), "iframe_same"));
@@ -12152,45 +12259,40 @@ TEST_P(PageContextWrapperTest,
   auto* frames_manager = web_state()->GetWebFramesManager(
       extractor_feature()->GetSupportedContentWorld());
   ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(base::Seconds(5), ^{
-    return frames_manager->GetAllWebFrames().size() == 2;
+    return frames_manager->GetAllWebFrames().size() >= 2;
   }));
 
-  PageContextWrapperConfig config =
-      PageContextWrapperConfigBuilder().SetUseRichExtraction(true).Build();
+  PageContextWrapperConfigBuilder config_builder;
+  config_builder.SetGraftCrossOriginFrameContent(true);
+  config_builder.SetIncludeSameSiteOnly(true);
+  // Actionable mode implies rich extraction and extracts IFRAME geometry
+  // regardless of the screenshot redaction flags, so the nested placeholder is
+  // always recorded.
+  config_builder.SetUseRichExtractionWithActionable(true);
+  PageContextWrapperConfig config = config_builder.Build();
 
-  __block PageContextWrapper* captured_wrapper = nil;
   PageContextWrapperCallbackResponse response = RunPageContextWrapperWithConfig(
       web_state(), config, ^(PageContextWrapper* wrapper) {
-        captured_wrapper = wrapper;
         wrapper.shouldGetAnnotatedPageContent = YES;
-        wrapper.shouldGetSnapshot = YES;
       });
 
   ASSERT_TRUE(response.has_value());
-  const optimization_guide::proto::ContentNode* password_node =
-      FindFirstFormControlNode(
-          response.value()->annotated_page_content().root_node());
-  ASSERT_TRUE(password_node);
+  const optimization_guide::proto::ScreenshotInfo& screenshot_info =
+      response.value()
+          ->annotated_page_content()
+          .gemini_in_chrome_page_metadata()
+          .screenshot_info();
+  ASSERT_EQ(screenshot_info.iframe_info_size(), 1);
 
-  // The iframe at (20, 30) offsets the field at local (5, 10) exactly once.
-  const optimization_guide::proto::BoundingRect& visible =
-      password_node->content_attributes().geometry().visible_bounding_box();
-  EXPECT_EQ(visible.x(), 25);
-  EXPECT_EQ(visible.y(), 40);
-  EXPECT_EQ(visible.width(), 40);
-  EXPECT_EQ(visible.height(), 20);
-
-  const std::vector<RedactionBoxEntry>& redaction_boxes =
-      [captured_wrapper grafterForTesting]
-          .universal_bounding_boxes_for_redaction();
-  ASSERT_EQ(redaction_boxes.size(), 1u);
-  const CGRect& redaction_box = redaction_boxes[0].visible_box;
-  EXPECT_EQ(redaction_box.origin.x, 25);
-  EXPECT_EQ(redaction_box.origin.y, 40);
-  EXPECT_EQ(redaction_box.size.width, 40);
-  EXPECT_EQ(redaction_box.size.height, 20);
+  // The same-origin iframe's outer box origin (20, -20) offsets the nested
+  // frame at local (5, 30).
+  const optimization_guide::proto::BoundingRect& box =
+      screenshot_info.iframe_info(0).bounding_box();
+  EXPECT_EQ(box.x(), 25);
+  EXPECT_EQ(box.y(), 10);
+  EXPECT_EQ(box.width(), 40);
+  EXPECT_EQ(box.height(), 20);
 }
-
 // Tests that the main frame `DocumentIdentifier` stays the same across
 // extractions of the same document, like on desktop, and changes when a new
 // document loads. Consumers key element IDs on this token across turns.

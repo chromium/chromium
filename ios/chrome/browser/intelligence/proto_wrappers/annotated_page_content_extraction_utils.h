@@ -93,16 +93,18 @@ void PopulateAutofillInformation(
 // placeholders to their content in `grafter`, fulfilling matching placeholder
 // nodes in `apc`'s content tree. Unregistered/orphan frame content that does
 // not match any placeholder in the tree is dropped to prevent node ID
-// collisions. Also populates `apc`'s `screenshot_info` (`screenshot_size` and
-// `iframe_info`) for server-side screenshot redaction. Unresolved placeholders
-// get `url` and `security_origin` only from their committed child `WebFrame`
-// in `web_frames_manager`, never from the DOM, and get neither when no such
-// `WebFrame` exists. If `include_same_site_only` is true, cross-site frame
-// content (including unresolved placeholders without an authoritative committed
-// same-site `WebFrame`) is recorded in `screenshot_info` and redacted with
-// `REASON_CROSS_SITE` rather than grafted into the `AnnotatedPageContent` tree.
-// `web_frames_manager` must correspond to the content world used by the
-// `registrar`'s frame tokens (e.g., `kPageContentWorld`).
+// collisions. Unresolved placeholders get `url` and `security_origin` only from
+// their committed child `WebFrame` in `web_frames_manager`, never from the DOM,
+// and get neither when no such `WebFrame` exists. If `include_same_site_only`
+// is true, cross-site frame content (including unresolved placeholders without
+// an authoritative committed same-site `WebFrame`) is recorded in `grafter` and
+// redacted with `REASON_CROSS_SITE` rather than grafted into the
+// `AnnotatedPageContent` tree. The caller must then call
+// `TranslateIframeNodeGeometries()` and
+// `FrameGrafter::PopulateScreenshotInfo()` to write the recorded frames into
+// `apc`'s `screenshot_info` and release the records. `web_frames_manager` must
+// correspond to the content world used by the `registrar`'s frame tokens (e.g.,
+// `kPageContentWorld`).
 void ResolveCrossSiteFrameContent(
     FrameGrafter& grafter,
     autofill::ChildFrameRegistrar* registrar,
@@ -121,10 +123,8 @@ void ResolveFocusedFrame(
 // Converts node geometry inside iframes in `apc` to main frame coordinates,
 // clipped to the visible area of the ancestor iframes. Mutates `apc` in place
 // and must be called at most once on the assembled tree, since calling it again
-// would apply the iframe offsets twice. Must run after screenshot redaction and
-// screenshot info.
-// TODO(crbug.com/573337154): Unify iframe offset calculation with
-// `FrameGrafter` once password screenshot redaction is fully launched.
+// would apply the iframe offsets twice. Must run after grafting and before
+// screenshot info and screenshot redaction, which read the translated geometry.
 void TranslateIframeNodeGeometries(
     optimization_guide::proto::AnnotatedPageContent* apc);
 

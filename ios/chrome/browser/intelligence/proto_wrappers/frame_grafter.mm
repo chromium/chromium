@@ -5,13 +5,12 @@
 #import "ios/chrome/browser/intelligence/proto_wrappers/frame_grafter.h"
 
 #import <algorithm>
-#import <cstdint>
+#import <utility>
 #import <vector>
 
 #import "base/check.h"
 #import "base/functional/callback.h"
 #import "base/not_fatal_until.h"
-#import "base/numerics/safe_conversions.h"
 #import "components/autofill/core/common/unique_ids.h"
 #import "components/optimization_guide/proto/features/common_quality_data.pb.h"
 
@@ -195,12 +194,10 @@ namespace {
 
 void TraverseAndCollectFormControlRedactionBoxes(
     const optimization_guide::proto::ContentNode& node,
-    CGPoint accumulated_offset,
     std::vector<RedactionBoxEntry>& redaction_boxes) {
   const auto& attributes = node.content_attributes();
   const auto& geometry = attributes.geometry();
 
-  CGPoint next_offset = accumulated_offset;
   if (attributes.has_form_control_data()) {
     const auto& form_control = attributes.form_control_data();
     if (form_control.redaction_decision() !=
@@ -209,25 +206,15 @@ void TraverseAndCollectFormControlRedactionBoxes(
         geometry.has_visible_bounding_box()) {
       const auto& box = geometry.visible_bounding_box();
       redaction_boxes.push_back({
-          .visible_box = CGRectMake(box.x() + accumulated_offset.x,
-                                    box.y() + accumulated_offset.y, box.width(),
-                                    box.height()),
+          .visible_box =
+              CGRectMake(box.x(), box.y(), box.width(), box.height()),
           .decision = form_control.redaction_decision(),
       });
     }
-  } else if (attributes.attribute_type() ==
-             optimization_guide::proto::CONTENT_ATTRIBUTE_IFRAME) {
-    if (!geometry.has_visible_bounding_box()) {
-      return;
-    }
-    const auto& iframe_box = geometry.visible_bounding_box();
-    next_offset.x += iframe_box.x();
-    next_offset.y += iframe_box.y();
   }
 
   for (const auto& child_node : node.children_nodes()) {
-    TraverseAndCollectFormControlRedactionBoxes(child_node, next_offset,
-                                                redaction_boxes);
+    TraverseAndCollectFormControlRedactionBoxes(child_node, redaction_boxes);
   }
 }
 
@@ -235,22 +222,17 @@ void TraverseAndCollectFormControlRedactionBoxes(
 
 void FrameGrafter::TraverseAndCollectCrossSiteIframes(
     const optimization_guide::proto::ContentNode& node,
-    CGPoint accumulated_offset,
     const std::map<const optimization_guide::proto::ContentNode*,
                    const CrossSiteIframeRecord*>& records_by_node,
     optimization_guide::proto::ScreenshotInfo* screenshot_info) {
   const auto& attributes = node.content_attributes();
   const auto& geometry = attributes.geometry();
 
-  CGPoint next_offset = accumulated_offset;
   if (attributes.attribute_type() ==
       optimization_guide::proto::CONTENT_ATTRIBUTE_IFRAME) {
     if (!geometry.has_visible_bounding_box()) {
       return;
     }
-
-    const optimization_guide::proto::BoundingRect& iframe_box =
-        geometry.visible_bounding_box();
 
     auto it = records_by_node.find(&node);
     if (it != records_by_node.end()) {
@@ -258,12 +240,12 @@ void FrameGrafter::TraverseAndCollectCrossSiteIframes(
 
       optimization_guide::proto::IframeInfo* iframe_info =
           screenshot_info->add_iframe_info();
+      const optimization_guide::proto::BoundingRect& iframe_box =
+          geometry.visible_bounding_box();
       optimization_guide::proto::BoundingRect* box =
           iframe_info->mutable_bounding_box();
-      box->set_x(
-          base::saturated_cast<int32_t>(iframe_box.x() + accumulated_offset.x));
-      box->set_y(
-          base::saturated_cast<int32_t>(iframe_box.y() + accumulated_offset.y));
+      box->set_x(iframe_box.x());
+      box->set_y(iframe_box.y());
       box->set_width(iframe_box.width());
       box->set_height(iframe_box.height());
       box->set_is_screenshot_relative(true);
@@ -274,13 +256,10 @@ void FrameGrafter::TraverseAndCollectCrossSiteIframes(
         *iframe_info->mutable_security_origin() = record->security_origin;
       }
     }
-
-    next_offset.x += iframe_box.x();
-    next_offset.y += iframe_box.y();
   }
 
   for (const auto& child_node : node.children_nodes()) {
-    TraverseAndCollectCrossSiteIframes(child_node, next_offset, records_by_node,
+    TraverseAndCollectCrossSiteIframes(child_node, records_by_node,
                                        screenshot_info);
   }
 }
@@ -312,6 +291,7 @@ void FrameGrafter::RecordCrossSiteIframePlaceholder(
 void FrameGrafter::PopulateScreenshotInfo(
     optimization_guide::proto::AnnotatedPageContent* apc) {
   if (!apc || cross_site_iframe_records_.empty()) {
+    cross_site_iframe_records_.clear();
     return;
   }
 
@@ -324,13 +304,23 @@ void FrameGrafter::PopulateScreenshotInfo(
     }
   }
 
+  optimization_guide::proto::ScreenshotInfo collected;
+  if (apc->has_root_node()) {
+    TraverseAndCollectCrossSiteIframes(apc->root_node(), records_by_node,
+                                       &collected);
+  }
+  // Clear records to release raw pointers to placeholder nodes.
+  cross_site_iframe_records_.clear();
+
+  // Translation can clip away the visible box of every recorded iframe. Like
+  // desktop, omit `screenshot_info` when no iframe is listed.
+  if (collected.iframe_info().empty()) {
+    return;
+  }
   auto* screenshot_info =
       apc->mutable_gemini_in_chrome_page_metadata()->mutable_screenshot_info();
-  screenshot_info->clear_iframe_info();
-  if (apc->has_root_node()) {
-    TraverseAndCollectCrossSiteIframes(apc->root_node(), CGPointZero,
-                                       records_by_node, screenshot_info);
-  }
+  *screenshot_info->mutable_iframe_info() =
+      std::move(*collected.mutable_iframe_info());
   if (apc->has_viewport_geometry() && apc->viewport_geometry().width() > 0 &&
       apc->viewport_geometry().height() > 0) {
     screenshot_info->mutable_screenshot_size()->set_width(
@@ -338,9 +328,6 @@ void FrameGrafter::PopulateScreenshotInfo(
     screenshot_info->mutable_screenshot_size()->set_height(
         apc->viewport_geometry().height());
   }
-
-  // Clear records to release raw pointers to placeholder nodes.
-  cross_site_iframe_records_.clear();
 }
 
 void FrameGrafter::CollectFormControlRedactionBoxesFromTree(
@@ -350,5 +337,5 @@ void FrameGrafter::CollectFormControlRedactionBoxesFromTree(
     return;
   }
   TraverseAndCollectFormControlRedactionBoxes(
-      root_node, CGPointZero, universal_bounding_boxes_for_redaction_);
+      root_node, universal_bounding_boxes_for_redaction_);
 }

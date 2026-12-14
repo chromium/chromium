@@ -13,6 +13,7 @@
 #import "base/unguessable_token.h"
 #import "components/autofill/core/common/unique_ids.h"
 #import "components/optimization_guide/proto/features/common_quality_data.pb.h"
+#import "ios/chrome/browser/intelligence/proto_wrappers/annotated_page_content_extraction_utils.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 
@@ -35,36 +36,16 @@ optimization_guide::proto::ContentNode* AddIframePlaceholder(
   auto* placeholder = parent->add_children_nodes();
   placeholder->mutable_content_attributes()->set_attribute_type(
       optimization_guide::proto::CONTENT_ATTRIBUTE_IFRAME);
-  auto* box = placeholder->mutable_content_attributes()
-                  ->mutable_geometry()
-                  ->mutable_visible_bounding_box();
+  auto* geometry =
+      placeholder->mutable_content_attributes()->mutable_geometry();
+  auto* box = geometry->mutable_visible_bounding_box();
   box->set_x(x);
   box->set_y(y);
   box->set_width(width);
   box->set_height(height);
+  // A fully visible iframe has equal outer and visible boxes.
+  *geometry->mutable_outer_bounding_box() = *box;
   return placeholder;
-}
-
-// Returns `local_token` when `requested_remote` matches `remote_token`, or
-// `std::nullopt` otherwise.
-std::optional<autofill::LocalFrameToken> LookupSingleFrameMapping(
-    autofill::RemoteFrameToken remote_token,
-    autofill::LocalFrameToken local_token,
-    autofill::RemoteFrameToken requested_remote) {
-  if (requested_remote == remote_token) {
-    return local_token;
-  }
-
-  return std::nullopt;
-}
-
-// Records `unresolved` as a cross-site iframe placeholder in `grafter`.
-// Assumes `grafter` and `unresolved` are non-null.
-void RecordUnresolvedCrossSiteIframe(
-    FrameGrafter* grafter,
-    const autofill::RemoteFrameToken& remote_token,
-    optimization_guide::proto::ContentNode* unresolved) {
-  grafter->RecordCrossSiteIframePlaceholder(*unresolved);
 }
 
 }  // namespace
@@ -605,6 +586,7 @@ TEST_F(FrameGrafterTest, NestedCrossSitePlaceholdersInUnresolvedContent) {
   grafter.ResolveUnregisteredContent(mapping_lookup, placer,
                                      unresolved_handler);
 
+  TranslateIframeNodeGeometries(&apc);
   grafter.PopulateScreenshotInfo(&apc);
 
   EXPECT_EQ(placed_count, 1);
@@ -813,14 +795,16 @@ TEST_F(FrameGrafterTest, UnresolvedPlaceholdersHandled) {
   EXPECT_EQ(unresolved[0].second, &placeholder);
 }
 
-// Test that redaction bounding boxes from root and child frames are translated
-// by the placeholder origin and collected via post-assembly tree traversal.
-TEST_F(FrameGrafterTest, TranslatesFormControlBoundingBoxesForRedaction) {
-  FrameGrafter grafter;
+// Tests that redaction bounding boxes from root and child frames, translated
+// by `TranslateIframeNodeGeometries` using the placeholder origin, are
+// collected via post-assembly tree traversal.
+TEST_F(FrameGrafterTest, CollectsTranslatedFormControlRedactionBoxes) {
   autofill::LocalFrameToken local_token = CreateLocalToken();
   autofill::RemoteFrameToken remote_token = CreateRemoteToken();
 
-  optimization_guide::proto::ContentNode root_node;
+  optimization_guide::proto::AnnotatedPageContent apc;
+  optimization_guide::proto::ContentNode& root_node = *apc.mutable_root_node();
+  FrameGrafter grafter;
 
   // Root frame child node with a redaction box at (10, 20, 100, 30).
   auto* root_control = root_node.add_children_nodes();
@@ -848,6 +832,9 @@ TEST_F(FrameGrafterTest, TranslatesFormControlBoundingBoxesForRedaction) {
   iframe_box->set_y(100);
   iframe_box->set_width(400);
   iframe_box->set_height(300);
+  *placeholder->mutable_content_attributes()
+       ->mutable_geometry()
+       ->mutable_outer_bounding_box() = *iframe_box;
   grafter.RegisterPlaceholder(remote_token, placeholder);
 
   // Subframe has a child node with redaction decision at local coordinates (15,
@@ -882,6 +869,7 @@ TEST_F(FrameGrafterTest, TranslatesFormControlBoundingBoxesForRedaction) {
       [](FrameGrafter::FrameContent unregistered) { FAIL(); });
 
   grafter.ResolveUnregisteredContent(mapping_lookup, placer, base::DoNothing());
+  TranslateIframeNodeGeometries(&apc);
   grafter.set_has_sensitive_fields_to_redact(true);
   grafter.CollectFormControlRedactionBoxesFromTree(root_node);
 
@@ -903,16 +891,17 @@ TEST_F(FrameGrafterTest, TranslatesFormControlBoundingBoxesForRedaction) {
                 REDACTION_DECISION_REDACTED_IS_SENSITIVE_PAYMENT_FIELD);
 }
 
-// Test that redaction bounding boxes inside multi-level nested iframes (Main ->
-// Iframe A -> Iframe B) accumulate ancestor offsets correctly.
+// Tests that redaction bounding boxes inside multi-level nested iframes (Main
+// -> Iframe A -> Iframe B) are collected with all ancestor offsets applied.
 TEST_F(FrameGrafterTest, MultiLevelNestedIframeRedactionBoxes) {
-  FrameGrafter grafter;
   autofill::LocalFrameToken local_token_a = CreateLocalToken();
   autofill::RemoteFrameToken remote_token_a = CreateRemoteToken();
   autofill::LocalFrameToken local_token_b = CreateLocalToken();
   autofill::RemoteFrameToken remote_token_b = CreateRemoteToken();
 
-  optimization_guide::proto::ContentNode root_node;
+  optimization_guide::proto::AnnotatedPageContent apc;
+  optimization_guide::proto::ContentNode& root_node = *apc.mutable_root_node();
+  FrameGrafter grafter;
 
   // Iframe A placeholder at (100, 200, 500, 400).
   auto* placeholder_a = root_node.add_children_nodes();
@@ -925,6 +914,9 @@ TEST_F(FrameGrafterTest, MultiLevelNestedIframeRedactionBoxes) {
   box_a->set_y(200);
   box_a->set_width(500);
   box_a->set_height(400);
+  *placeholder_a->mutable_content_attributes()
+       ->mutable_geometry()
+       ->mutable_outer_bounding_box() = *box_a;
   grafter.RegisterPlaceholder(remote_token_a, placeholder_a);
 
   // Content A contains Iframe B placeholder at local coordinates (30, 40, 200,
@@ -940,6 +932,9 @@ TEST_F(FrameGrafterTest, MultiLevelNestedIframeRedactionBoxes) {
   box_b->set_y(40);
   box_b->set_width(200);
   box_b->set_height(150);
+  *placeholder_b->mutable_content_attributes()
+       ->mutable_geometry()
+       ->mutable_outer_bounding_box() = *box_b;
   grafter.RegisterPlaceholder(remote_token_b, placeholder_b);
 
   // Content B contains a sensitive payment form control at local coordinates
@@ -978,6 +973,7 @@ TEST_F(FrameGrafterTest, MultiLevelNestedIframeRedactionBoxes) {
       [](FrameGrafter::FrameContent unregistered) { FAIL(); });
 
   grafter.ResolveUnregisteredContent(mapping_lookup, placer, base::DoNothing());
+  TranslateIframeNodeGeometries(&apc);
   grafter.set_has_sensitive_fields_to_redact(true);
   grafter.CollectFormControlRedactionBoxesFromTree(root_node);
 
@@ -995,11 +991,12 @@ TEST_F(FrameGrafterTest, MultiLevelNestedIframeRedactionBoxes) {
 // Test that if an intermediate parent iframe has no visible bounding box (e.g.
 // display: none), its child redaction boxes are skipped.
 TEST_F(FrameGrafterTest, HiddenParentIframeSkipsChildRedactions) {
-  FrameGrafter grafter;
   autofill::LocalFrameToken local_token = CreateLocalToken();
   autofill::RemoteFrameToken remote_token = CreateRemoteToken();
 
-  optimization_guide::proto::ContentNode root_node;
+  optimization_guide::proto::AnnotatedPageContent apc;
+  optimization_guide::proto::ContentNode& root_node = *apc.mutable_root_node();
+  FrameGrafter grafter;
 
   // Iframe placeholder with NO visible bounding box.
   auto* placeholder = root_node.add_children_nodes();
@@ -1038,6 +1035,7 @@ TEST_F(FrameGrafterTest, HiddenParentIframeSkipsChildRedactions) {
       [](FrameGrafter::FrameContent unregistered) { FAIL(); });
 
   grafter.ResolveUnregisteredContent(mapping_lookup, placer, base::DoNothing());
+  TranslateIframeNodeGeometries(&apc);
   grafter.set_has_sensitive_fields_to_redact(true);
   grafter.CollectFormControlRedactionBoxesFromTree(root_node);
 
@@ -1121,9 +1119,42 @@ TEST_F(FrameGrafterTest,
   EXPECT_TRUE(info.bounding_box().is_screenshot_relative());
 }
 
-// Test that a cross-site iframe nested inside an ancestor iframe accumulates
-// the ancestor's offset in its screenshot bounding box.
-TEST_F(FrameGrafterTest, NestedCrossSiteIframeAccumulatesAncestorOffsets) {
+// Tests that `PopulateScreenshotInfo` omits `screenshot_info` when
+// `TranslateIframeNodeGeometries` clips away the visible box of every recorded
+// cross-site iframe.
+TEST_F(FrameGrafterTest,
+       PopulateScreenshotInfo_OmitsScreenshotInfoWhenAllRecordsAreClipped) {
+  optimization_guide::proto::AnnotatedPageContent apc;
+  apc.mutable_viewport_geometry()->set_width(390);
+  apc.mutable_viewport_geometry()->set_height(844);
+  // A same-site iframe scrolled 100px above the top of the viewport.
+  optimization_guide::proto::ContentNode* parent_iframe =
+      AddIframePlaceholder(apc.mutable_root_node(), 20, 0, 300, 200);
+  optimization_guide::proto::BoundingRect* parent_outer_box =
+      parent_iframe->mutable_content_attributes()
+          ->mutable_geometry()
+          ->mutable_outer_bounding_box();
+  parent_outer_box->set_y(-100);
+  parent_outer_box->set_height(300);
+  // A nested cross-site placeholder in the scrolled-out part of the parent.
+  optimization_guide::proto::ContentNode* nested_placeholder =
+      AddIframePlaceholder(parent_iframe, 10, 20, 100, 50);
+  FrameGrafter grafter;
+  grafter.RecordCrossSiteIframePlaceholder(*nested_placeholder);
+
+  TranslateIframeNodeGeometries(&apc);
+  ASSERT_FALSE(nested_placeholder->content_attributes()
+                   .geometry()
+                   .has_visible_bounding_box());
+  grafter.PopulateScreenshotInfo(&apc);
+
+  EXPECT_FALSE(apc.gemini_in_chrome_page_metadata().has_screenshot_info());
+}
+
+// Tests that a cross-site iframe nested inside an ancestor iframe includes the
+// ancestor's offset, applied by `TranslateIframeNodeGeometries`, in its
+// screenshot bounding box.
+TEST_F(FrameGrafterTest, NestedCrossSiteIframeUsesTranslatedBox) {
   optimization_guide::proto::AnnotatedPageContent apc;
   FrameGrafter grafter;
   autofill::LocalFrameToken parent_local_token = CreateLocalToken();
@@ -1143,6 +1174,9 @@ TEST_F(FrameGrafterTest, NestedCrossSiteIframeAccumulatesAncestorOffsets) {
   parent_box->set_y(100);
   parent_box->set_width(300);
   parent_box->set_height(200);
+  *parent_placeholder->mutable_content_attributes()
+       ->mutable_geometry()
+       ->mutable_outer_bounding_box() = *parent_box;
   grafter.RegisterPlaceholder(parent_remote_token, parent_placeholder);
 
   // Content for parent iframe contains a nested cross-site iframe placeholder
@@ -1198,6 +1232,7 @@ TEST_F(FrameGrafterTest, NestedCrossSiteIframeAccumulatesAncestorOffsets) {
   apc.mutable_viewport_geometry()->set_width(390);
   apc.mutable_viewport_geometry()->set_height(844);
 
+  TranslateIframeNodeGeometries(&apc);
   grafter.PopulateScreenshotInfo(&apc);
 
   ASSERT_TRUE(apc.has_gemini_in_chrome_page_metadata());
@@ -1216,39 +1251,4 @@ TEST_F(FrameGrafterTest, NestedCrossSiteIframeAccumulatesAncestorOffsets) {
   EXPECT_EQ(info.bounding_box().width(), 100);
   EXPECT_EQ(info.bounding_box().height(), 80);
   EXPECT_TRUE(info.bounding_box().is_screenshot_relative());
-}
-
-// Tests that `PopulateScreenshotInfo` saturates nested cross-site iframe
-// coordinates to `int32` bounds when accumulated offsets overflow.
-TEST_F(FrameGrafterTest, NestedCrossSiteIframeSaturatesOverflowingOffsets) {
-  optimization_guide::proto::AnnotatedPageContent apc;
-  FrameGrafter grafter;
-  autofill::LocalFrameToken parent_local_token = CreateLocalToken();
-  autofill::RemoteFrameToken parent_remote_token = CreateRemoteToken();
-  autofill::RemoteFrameToken nested_remote_token = CreateRemoteToken();
-
-  optimization_guide::proto::ContentNode* parent_placeholder =
-      AddIframePlaceholder(apc.mutable_root_node(), 1500000000, -1500000000,
-                           300, 200);
-  grafter.RegisterPlaceholder(parent_remote_token, parent_placeholder);
-
-  FrameGrafter::FrameContent* parent_content =
-      grafter.DeclareContent(parent_local_token);
-  optimization_guide::proto::ContentNode* nested_placeholder =
-      AddIframePlaceholder(&parent_content->content, 1500000000, -1500000000,
-                           100, 80);
-  grafter.RegisterPlaceholder(nested_remote_token, nested_placeholder);
-
-  grafter.ResolveUnregisteredContent(
-      base::BindRepeating(&LookupSingleFrameMapping, parent_remote_token,
-                          parent_local_token),
-      base::DoNothing(),
-      base::BindRepeating(&RecordUnresolvedCrossSiteIframe, &grafter));
-  grafter.PopulateScreenshotInfo(&apc);
-
-  const optimization_guide::proto::ScreenshotInfo& screenshot_info =
-      apc.gemini_in_chrome_page_metadata().screenshot_info();
-  ASSERT_EQ(screenshot_info.iframe_info_size(), 1);
-  EXPECT_EQ(screenshot_info.iframe_info(0).bounding_box().x(), 2147483647);
-  EXPECT_EQ(screenshot_info.iframe_info(0).bounding_box().y(), -2147483648);
 }
