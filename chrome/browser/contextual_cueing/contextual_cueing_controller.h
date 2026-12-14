@@ -53,6 +53,10 @@ class PageActionObserver;
 enum class PageActionPriorityCategory;
 }  // namespace page_actions
 
+namespace page_content_annotations {
+class PageContentExtractionService;
+}  // namespace page_content_annotations
+
 namespace signin {
 class IdentityManager;
 }  // namespace signin
@@ -147,7 +151,8 @@ class ContextualCueingController : public TabListInterfaceObserver {
   // requesting only surfaces for the winning target.
   void InitiateModelExecutionRequest(CueTargetType winning_target_type,
                                      UcbTargetKey winning_ucb_key,
-                                     bool matched_multiple_ucb_keys);
+                                     bool matched_multiple_ucb_keys,
+                                     bool include_active_tab_script_tools);
 
   // Callback for when the history query completes. Populates `historical_tabs`
   // on `request` and initiates model execution.
@@ -312,6 +317,8 @@ class ContextualCueingController : public TabListInterfaceObserver {
   raw_ptr<signin::IdentityManager> identity_manager_;
   raw_ptr<favicon::FaviconService> favicon_service_;
   raw_ptr<history::HistoryService> history_service_;
+  raw_ptr<page_content_annotations::PageContentExtractionService>
+      page_content_extraction_service_;
   absl::flat_hash_map<CueTargetType, std::unique_ptr<CueTarget>> cue_targets_;
   base::CallbackListSubscription side_panel_shown_subscription_;
   base::TimeTicks cue_shown_time_;

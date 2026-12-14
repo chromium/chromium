@@ -153,6 +153,10 @@ class CueTarget {
     // are equal. When empty for an eligible target, the controller falls back
     // to {GetDefaultUcbTargetKey(GetType())}.
     std::vector<UcbTargetKey> ucb_keys;
+
+    // Whether to opportunistically attach cached active-tab WebMCP script
+    // tools (name and description only) to the MES request if this target wins.
+    bool include_active_tab_script_tools = false;
   };
   using EligibilityCallback = base::OnceCallback<void(EligibilityCheckResult)>;
 

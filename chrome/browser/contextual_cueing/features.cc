@@ -186,6 +186,21 @@ const base::FeatureParam<base::TimeDelta> kAnchoredMessageTimeout(
     "ContextualCueingV2AnchoredMessageTimeout",
     base::Seconds(15));
 
+const base::FeatureParam<int> kMaxNumScriptTools(
+    &kContextualCueingV2,
+    "ContextualCueingV2MaxNumScriptTools",
+    20);
+
+const base::FeatureParam<int> kMaxScriptToolNameLength(
+    &kContextualCueingV2,
+    "ContextualCueingV2MaxScriptToolNameLength",
+    64);
+
+const base::FeatureParam<int> kMaxScriptToolDescriptionLength(
+    &kContextualCueingV2,
+    "ContextualCueingV2MaxScriptToolDescriptionLength",
+    512);
+
 BASE_FEATURE(kHappinessTrackingSurveysForContextualCueingDismissed,
              base::FEATURE_DISABLED_BY_DEFAULT);
 

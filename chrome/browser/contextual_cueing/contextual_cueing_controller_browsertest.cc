@@ -39,6 +39,7 @@
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
 #include "chrome/browser/page_content_annotations/page_content_annotations_service_factory.h"
+#include "chrome/browser/page_content_annotations/page_content_extraction_service_factory.h"
 #include "chrome/browser/private_insights/private_insights_service_factory.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/signin/signin_browser_test_base.h"
@@ -80,7 +81,9 @@
 #include "components/optimization_guide/core/feature_registry/feature_keys.h"
 #include "components/optimization_guide/core/feature_registry/feature_registration.h"
 #include "components/optimization_guide/proto/features/contextual_cueing.pb.h"
+#include "components/page_content_annotations/content/mock_page_content_services.h"
 #include "components/page_content_annotations/core/page_category_classifier_bridge.h"
+#include "components/page_content_annotations/core/page_content_extraction_types.h"
 #include "components/prefs/pref_service.h"
 #include "components/private_insights/events/contextual_cue_log_event.pb.h"
 #include "components/private_insights/private_insights_features.h"
@@ -5050,6 +5053,169 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerUcbControlArmBrowserTest,
                                     0);
   EXPECT_EQ(contextual_cueing_controller()->GetShowingCueTargetType(),
             std::nullopt);
+}
+
+class ContextualCueingControllerScriptToolsBrowserTest
+    : public ContextualCueingControllerMockOptGuideBrowserTest {
+ public:
+  void InitializeFeatureList() override {
+    scoped_feature_list_.InitWithFeaturesAndParameters(
+        {{kContextualCueingV2,
+          {{"ContextualCueingV2MaxNumScriptTools", "2"},
+           {"ContextualCueingV2MaxScriptToolNameLength", "10"},
+           {"ContextualCueingV2MaxScriptToolDescriptionLength", "15"}}}},
+        /*disabled_features=*/{kContextualCueingV2EnforceAgeRestriction});
+  }
+
+  void OnWillCreateBrowserContextServices(
+      content::BrowserContext* context) override {
+    ContextualCueingControllerMockOptGuideBrowserTest::
+        OnWillCreateBrowserContextServices(context);
+    page_content_annotations::PageContentExtractionServiceFactory::
+        GetInstance()
+            ->SetTestingFactory(
+                context,
+                base::BindRepeating([](content::BrowserContext* context)
+                                        -> std::unique_ptr<KeyedService> {
+                  return std::make_unique<testing::NiceMock<
+                      page_content_annotations::
+                          MockPageContentExtractionService>>();
+                }));
+  }
+
+  page_content_annotations::MockPageContentExtractionService*
+  mock_extraction_service() {
+    return static_cast<
+        page_content_annotations::MockPageContentExtractionService*>(
+        page_content_annotations::PageContentExtractionServiceFactory::
+            GetForProfile(browser()->GetProfile()));
+  }
+
+  optimization_guide::proto::ContextualCueingRequest
+  EvaluateCuesAndCaptureRequest(bool include_active_tab_script_tools) {
+    EXPECT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+        browser(), GURL("https://www.activetab.com/travel"),
+        ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+        ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+
+    std::optional<optimization_guide::proto::ContextualCueingRequest>
+        captured_request;
+    EXPECT_CALL(
+        *mock_opt_guide(),
+        ExecuteModel(
+            optimization_guide::ModelBasedCapabilityKey::kContextualCueing,
+            testing::_, testing::_, testing::_))
+        .WillOnce(
+            [&](optimization_guide::ModelBasedCapabilityKey feature,
+                const google::protobuf::MessageLite& request_metadata,
+                const optimization_guide::ModelExecutionOptions& options,
+                optimization_guide::OptimizationGuideModelExecutionResultCallback
+                    callback) {
+              captured_request = static_cast<
+                  const optimization_guide::proto::ContextualCueingRequest&>(
+                  request_metadata);
+            });
+
+    cue_target()->eligible = true;
+    cue_target()->include_active_tab_script_tools =
+        include_active_tab_script_tools;
+    contextual_cueing_controller()->EvaluateCues();
+    EXPECT_TRUE(base::test::RunUntil(
+        [&]() { return captured_request.has_value(); }));
+    return std::move(*captured_request);
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(ContextualCueingControllerScriptToolsBrowserTest,
+                       ActiveTabScriptToolsPopulatedFromCachedResult) {
+  auto apc = base::MakeRefCounted<
+      page_content_annotations::RefCountedAnnotatedPageContent>();
+  auto* main_frame = apc->data.mutable_main_frame_data();
+  // Empty-name tool should be skipped.
+  main_frame->add_script_tools()->set_description("ignored");
+  auto* tool1 = main_frame->add_script_tools();
+  tool1->set_name("search_hotels_long");
+  tool1->set_description("Search lodging options");
+  tool1->set_input_schema("{\"type\":\"object\"}");
+  tool1->set_output_schema("{\"type\":\"string\"}");
+  tool1->mutable_annotations()->set_read_only(true);
+  auto* tool2 = main_frame->add_script_tools();
+  tool2->set_name("filter");
+  // Third valid tool should be dropped by ContextualCueingV2MaxNumScriptTools=2.
+  auto* tool3 = main_frame->add_script_tools();
+  tool3->set_name("checkout");
+  tool3->set_description("Checkout");
+
+  page_content_annotations::ExtractedPageContentResult cached_result(
+      apc, base::Time::Now(), /*is_eligible_for_server_upload=*/true, {});
+  EXPECT_CALL(*mock_extraction_service(),
+              GetExtractedPageContentAndEligibilityForPage(testing::_))
+      .WillOnce(testing::Return(cached_result));
+
+  auto captured_request =
+      EvaluateCuesAndCaptureRequest(/*include_active_tab_script_tools=*/true);
+
+  ASSERT_EQ(2, captured_request.active_tab_script_tools_size());
+  EXPECT_EQ("search_hot", captured_request.active_tab_script_tools(0).name());
+  EXPECT_EQ("Search lodging ",
+            captured_request.active_tab_script_tools(0).description());
+  EXPECT_FALSE(captured_request.active_tab_script_tools(0).has_input_schema());
+  EXPECT_FALSE(
+      captured_request.active_tab_script_tools(0).has_output_schema());
+  EXPECT_FALSE(captured_request.active_tab_script_tools(0).has_annotations());
+  EXPECT_EQ("filter", captured_request.active_tab_script_tools(1).name());
+  EXPECT_FALSE(captured_request.active_tab_script_tools(1).has_description());
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualCueingControllerScriptToolsBrowserTest,
+                       ActiveTabScriptToolsOmittedWhenNotIncluded) {
+  EXPECT_CALL(*mock_extraction_service(),
+              GetExtractedPageContentAndEligibilityForPage(testing::_))
+      .Times(0);
+
+  auto captured_request =
+      EvaluateCuesAndCaptureRequest(/*include_active_tab_script_tools=*/false);
+  EXPECT_EQ(0, captured_request.active_tab_script_tools_size());
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualCueingControllerScriptToolsBrowserTest,
+                       ActiveTabScriptToolsOmittedWhenCacheMisses) {
+  EXPECT_CALL(*mock_extraction_service(),
+              GetExtractedPageContentAndEligibilityForPage(testing::_))
+      .WillOnce(testing::Return(std::nullopt));
+
+  auto captured_request =
+      EvaluateCuesAndCaptureRequest(/*include_active_tab_script_tools=*/true);
+  EXPECT_EQ(0, captured_request.active_tab_script_tools_size());
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualCueingControllerScriptToolsBrowserTest,
+                       ActiveTabScriptToolsOmittedWhenPageContentIsNull) {
+  EXPECT_CALL(*mock_extraction_service(),
+              GetExtractedPageContentAndEligibilityForPage(testing::_))
+      .WillOnce(testing::Return(
+          page_content_annotations::ExtractedPageContentResult()));
+
+  auto captured_request =
+      EvaluateCuesAndCaptureRequest(/*include_active_tab_script_tools=*/true);
+  EXPECT_EQ(0, captured_request.active_tab_script_tools_size());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ContextualCueingControllerScriptToolsBrowserTest,
+    ActiveTabScriptToolsOmittedWhenIneligibleForServerUpload) {
+  auto apc = base::MakeRefCounted<
+      page_content_annotations::RefCountedAnnotatedPageContent>();
+  apc->data.mutable_main_frame_data()->add_script_tools()->set_name("search");
+  page_content_annotations::ExtractedPageContentResult cached_result(
+      apc, base::Time::Now(), /*is_eligible_for_server_upload=*/false, {});
+  EXPECT_CALL(*mock_extraction_service(),
+              GetExtractedPageContentAndEligibilityForPage(testing::_))
+      .WillOnce(testing::Return(cached_result));
+
+  auto captured_request =
+      EvaluateCuesAndCaptureRequest(/*include_active_tab_script_tools=*/true);
+  EXPECT_EQ(0, captured_request.active_tab_script_tools_size());
 }
 
 }  // namespace

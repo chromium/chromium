@@ -111,6 +111,11 @@ extern const base::FeatureParam<bool> kEnablePrivateInsightsLogging;
 // The timeout before an anchored message cue downgrades to a suggestion chip.
 extern const base::FeatureParam<base::TimeDelta> kAnchoredMessageTimeout;
 
+// Caps for active-tab WebMCP script tools attached to ContextualCueingRequest.
+extern const base::FeatureParam<int> kMaxNumScriptTools;
+extern const base::FeatureParam<int> kMaxScriptToolNameLength;
+extern const base::FeatureParam<int> kMaxScriptToolDescriptionLength;
+
 // Happiness Tracking Survey (HaTS) feature for contextual cueing dismissals.
 BASE_DECLARE_FEATURE(kHappinessTrackingSurveysForContextualCueingDismissed);
 
