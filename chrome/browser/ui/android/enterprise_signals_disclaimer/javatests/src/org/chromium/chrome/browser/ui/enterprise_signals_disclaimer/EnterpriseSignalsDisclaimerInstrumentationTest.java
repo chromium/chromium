@@ -33,6 +33,7 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.AdditionalAnswers;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 
@@ -118,7 +119,12 @@ public class EnterpriseSignalsDisclaimerInstrumentationTest {
 
     @Before
     public void setUp() {
-        mManagedBrowserUtilsMock = Mockito.mock(ManagedBrowserUtils.Natives.class);
+        // Only `isProfileManaged()` is faked; every other call, including the management
+        // acceptance accessors, is forwarded to the real natives.
+        mManagedBrowserUtilsMock =
+                Mockito.mock(
+                        ManagedBrowserUtils.Natives.class,
+                        AdditionalAnswers.delegatesTo(ManagedBrowserUtilsJni.get()));
         ManagedBrowserUtilsJni.setInstanceForTesting(mManagedBrowserUtilsMock);
         doReturn(true).when(mManagedBrowserUtilsMock).isProfileManaged(any());
 
@@ -351,7 +357,7 @@ public class EnterpriseSignalsDisclaimerInstrumentationTest {
     private boolean hasAccountAcknowledgedSignalsDisclaimer(CoreAccountInfo account) {
         return ThreadUtils.runOnUiThreadBlocking(
                 () ->
-                        EnterpriseSignalsDisclaimerBridge.hasAccountAcknowledgedSignalsDisclaimer(
+                        ManagedBrowserUtils.hasUserAcceptedAccountManagement(
                                 ProfileManager.getLastUsedRegularProfile(), account.getGaiaId()));
     }
 

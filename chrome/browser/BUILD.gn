@@ -2952,7 +2952,6 @@ source_set("browser") {
       # bridge itself no-ops when not Desktop Android.
       "//chrome/browser/ui/android/ai_overlay_dialog",
       "//chrome/browser/ui/android/ai_overlay_dialog:jni_headers",
-      "//chrome/browser/ui/android/enterprise_signals_disclaimer",
       "//chrome/browser/ui/android/hats",
       "//chrome/browser/ui/android/hats:impl",
       "//chrome/browser/ui/android/tab_model",

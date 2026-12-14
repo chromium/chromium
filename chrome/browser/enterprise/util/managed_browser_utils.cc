@@ -583,6 +583,23 @@ static bool JNI_ManagedBrowserUtils_IsOnBulkDataEntryEnterpriseConnectorEnabled(
       profile, enterprise_connectors::AnalysisConnector::BULK_DATA_ENTRY);
 }
 
+// static
+static void JNI_ManagedBrowserUtils_SetUserAcceptedAccountManagement(
+    JNIEnv* env,
+    Profile* profile,
+    const GaiaId& gaia_id,
+    bool accepted) {
+  SetUserAcceptedAccountManagementAndroid(profile, gaia_id, accepted);
+}
+
+// static
+static bool JNI_ManagedBrowserUtils_HasUserAcceptedAccountManagement(
+    JNIEnv* env,
+    Profile* profile,
+    const GaiaId& gaia_id) {
+  return UserAcceptedAccountManagementAndroid(profile, gaia_id);
+}
+
 #endif  // BUILDFLAG(IS_ANDROID)
 
 void GetManagementIcon(const GURL& url,

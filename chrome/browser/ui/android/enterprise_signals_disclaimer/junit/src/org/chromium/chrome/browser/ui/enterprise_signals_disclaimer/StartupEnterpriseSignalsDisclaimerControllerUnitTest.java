@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.ui.enterprise_signals_disclaimer;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
@@ -41,6 +42,7 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.enterprise.util.ManagedBrowserUtils;
 import org.chromium.chrome.browser.enterprise.util.ManagedBrowserUtilsJni;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
@@ -71,7 +73,6 @@ public class StartupEnterpriseSignalsDisclaimerControllerUnitTest {
     @Mock private HostFactory mHostFactory;
     @Mock private Callback<String> mShowInfoPageCallback;
     @Mock private ManagedBrowserUtils.Natives mManagedBrowserUtilsJniMock;
-    @Mock private EnterpriseSignalsDisclaimerBridge.Natives mBridgeNativesMock;
 
     @Captor private ArgumentCaptor<Consumer<Integer>> mDismissalCallbackCaptor;
 
@@ -81,7 +82,6 @@ public class StartupEnterpriseSignalsDisclaimerControllerUnitTest {
     @Before
     public void setUp() {
         ManagedBrowserUtilsJni.setInstanceForTesting(mManagedBrowserUtilsJniMock);
-        EnterpriseSignalsDisclaimerBridgeJni.setInstanceForTesting(mBridgeNativesMock);
         IdentityServicesProvider.setSigninManagerForTesting(mSigninManager);
 
         mActivity = Robolectric.buildActivity(AppCompatActivity.class).get();
@@ -99,7 +99,6 @@ public class StartupEnterpriseSignalsDisclaimerControllerUnitTest {
     @After
     public void tearDown() {
         ManagedBrowserUtilsJni.setInstanceForTesting(null);
-        EnterpriseSignalsDisclaimerBridgeJni.setInstanceForTesting(null);
     }
 
     private StartupEnterpriseSignalsDisclaimerController createController() {
@@ -231,9 +230,8 @@ public class StartupEnterpriseSignalsDisclaimerControllerUnitTest {
     public void maybeShow_accountIsManaged_showsHostAndReturnsTrue() {
         createManagedControllerAndShow();
 
-        verify(mBridgeNativesMock)
-                .hasAccountAcknowledgedSignalsDisclaimer(
-                        eq(mProfile), eq(TestAccounts.ACCOUNT1.getGaiaId()));
+        verify(mManagedBrowserUtilsJniMock)
+                .hasUserAcceptedAccountManagement(mProfile, TestAccounts.ACCOUNT1.getGaiaId());
         verify(mCoordinatorFactory)
                 .create(
                         eq(mActivity),
@@ -268,8 +266,8 @@ public class StartupEnterpriseSignalsDisclaimerControllerUnitTest {
     @Test
     public void maybeShow_accountAlreadyAcknowledged_returnsFalse() {
         when(mManagedBrowserUtilsJniMock.isProfileManaged(mProfile)).thenReturn(true);
-        when(mBridgeNativesMock.hasAccountAcknowledgedSignalsDisclaimer(
-                        eq(mProfile), eq(TestAccounts.ACCOUNT1.getGaiaId())))
+        when(mManagedBrowserUtilsJniMock.hasUserAcceptedAccountManagement(
+                        mProfile, TestAccounts.ACCOUNT1.getGaiaId()))
                 .thenReturn(true);
 
         StartupEnterpriseSignalsDisclaimerController controller = createController();
@@ -375,8 +373,8 @@ public class StartupEnterpriseSignalsDisclaimerControllerUnitTest {
     @Test
     public void onSignedIn_accountAlreadyAcknowledged_doesNotShowDisclaimer() {
         when(mManagedBrowserUtilsJniMock.isProfileManaged(mProfile)).thenReturn(true);
-        when(mBridgeNativesMock.hasAccountAcknowledgedSignalsDisclaimer(
-                        eq(mProfile), eq(TestAccounts.ACCOUNT1.getGaiaId())))
+        when(mManagedBrowserUtilsJniMock.hasUserAcceptedAccountManagement(
+                        mProfile, TestAccounts.ACCOUNT1.getGaiaId()))
                 .thenReturn(true);
 
         StartupEnterpriseSignalsDisclaimerController controller = createController();
@@ -545,7 +543,8 @@ public class StartupEnterpriseSignalsDisclaimerControllerUnitTest {
         delegate.onAccept();
 
         verify(mHost, never()).dismiss(anyInt());
-        verify(mBridgeNativesMock, never()).setAccountAcknowledgedSignalsDisclaimer(any(), any());
+        verify(mManagedBrowserUtilsJniMock, never())
+                .setUserAcceptedAccountManagement(any(), any(), anyBoolean());
     }
 
     @Test
@@ -581,14 +580,33 @@ public class StartupEnterpriseSignalsDisclaimerControllerUnitTest {
     }
 
     @Test
+    @EnableFeatures(
+            ChromeFeatureList.ANDROID_DEVICE_SIGNALS_DISCLAIMER
+                    + ":"
+                    + ChromeFeatureList.ANDROID_DEVICE_SIGNALS_DISCLAIMER_CLEAR_CONSENT
+                    + "/true")
+    public void maybeShowOnStartup_clearConsentParam_clearsAcceptanceForPrimaryAccount() {
+        when(mManagedBrowserUtilsJniMock.isProfileManaged(mProfile)).thenReturn(true);
+
+        StartupEnterpriseSignalsDisclaimerController controller = createController();
+        Assert.assertNotNull(controller);
+
+        Assert.assertTrue(controller.maybeShowOnStartup());
+
+        verify(mManagedBrowserUtilsJniMock)
+                .setUserAcceptedAccountManagement(
+                        mProfile, TestAccounts.ACCOUNT1.getGaiaId(), false);
+    }
+
+    @Test
     public void onDismissed_tappedAccept_acknowledgesDisclaimer() {
         createManagedControllerAndShow();
 
         simulateHostDismissed(DismissalCause.TAPPED_ACCEPT);
 
-        verify(mBridgeNativesMock)
-                .setAccountAcknowledgedSignalsDisclaimer(
-                        eq(mProfile), eq(TestAccounts.ACCOUNT1.getGaiaId()));
+        verify(mManagedBrowserUtilsJniMock)
+                .setUserAcceptedAccountManagement(
+                        mProfile, TestAccounts.ACCOUNT1.getGaiaId(), true);
         verify(mSigninManager, never()).signOut(anyInt());
     }
 
@@ -602,7 +620,8 @@ public class StartupEnterpriseSignalsDisclaimerControllerUnitTest {
 
         verify(mSigninManager)
                 .signOut(eq(SignoutReason.USER_DECLINED_ENTERPRISE_SIGNALS_DISCLAIMER));
-        verify(mBridgeNativesMock, never()).setAccountAcknowledgedSignalsDisclaimer(any(), any());
+        verify(mManagedBrowserUtilsJniMock, never())
+                .setUserAcceptedAccountManagement(any(), any(), anyBoolean());
     }
 
     @Test
@@ -615,7 +634,8 @@ public class StartupEnterpriseSignalsDisclaimerControllerUnitTest {
 
         verify(mSigninManager)
                 .signOut(eq(SignoutReason.USER_DECLINED_ENTERPRISE_SIGNALS_DISCLAIMER));
-        verify(mBridgeNativesMock, never()).setAccountAcknowledgedSignalsDisclaimer(any(), any());
+        verify(mManagedBrowserUtilsJniMock, never())
+                .setUserAcceptedAccountManagement(any(), any(), anyBoolean());
     }
 
     @Test
@@ -627,7 +647,8 @@ public class StartupEnterpriseSignalsDisclaimerControllerUnitTest {
         simulateHostDismissed(DismissalCause.TAPPED_SIGN_OUT);
 
         verify(mSigninManager, never()).signOut(anyInt());
-        verify(mBridgeNativesMock, never()).setAccountAcknowledgedSignalsDisclaimer(any(), any());
+        verify(mManagedBrowserUtilsJniMock, never())
+                .setUserAcceptedAccountManagement(any(), any(), anyBoolean());
     }
 
     @Test
@@ -637,6 +658,7 @@ public class StartupEnterpriseSignalsDisclaimerControllerUnitTest {
         simulateHostDismissed(DismissalCause.DISMISSED_WITHOUT_EXPLICIT_USER_ACTION);
 
         verify(mSigninManager, never()).signOut(anyInt());
-        verify(mBridgeNativesMock, never()).setAccountAcknowledgedSignalsDisclaimer(any(), any());
+        verify(mManagedBrowserUtilsJniMock, never())
+                .setUserAcceptedAccountManagement(any(), any(), anyBoolean());
     }
 }

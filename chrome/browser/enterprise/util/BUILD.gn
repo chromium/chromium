@@ -25,6 +25,7 @@ android_library("java") {
     "//components/policy/android:policy_java",
     "//components/prefs/android:java",
     "//content/public/android:content_java",
+    "//google_apis/gaia/android:java",
     "//third_party/androidx:androidx_annotation_annotation_java",
     "//third_party/jni_zero:jni_zero_java",
   ]

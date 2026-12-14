@@ -4,7 +4,6 @@
 
 package org.chromium.chrome.browser.ui.enterprise_signals_disclaimer;
 
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -16,9 +15,7 @@ import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.text.Spanned;
 
-import org.junit.After;
 import org.junit.Assert;
-import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -47,18 +44,7 @@ public class EnterpriseSignalsDisclaimerMediatorUnitTest {
     @Rule
     public final AccountManagerTestRule mAccountManagerTestRule = new AccountManagerTestRule();
 
-    @Mock private EnterpriseSignalsDisclaimerBridge.Natives mBridgeNativesMock;
     @Mock private EnterpriseSignalsDisclaimerMediator.Delegate mDelegate;
-
-    @Before
-    public void setUp() {
-        EnterpriseSignalsDisclaimerBridgeJni.setInstanceForTesting(mBridgeNativesMock);
-    }
-
-    @After
-    public void tearDown() {
-        EnterpriseSignalsDisclaimerBridgeJni.setInstanceForTesting(null);
-    }
 
     private EnterpriseSignalsDisclaimerMediator createMediatorForAccount(AccountInfo accountInfo) {
         return createMediatorForAccount(accountInfo, PresentationMode.BOTTOM_SHEET);
@@ -189,8 +175,6 @@ public class EnterpriseSignalsDisclaimerMediatorUnitTest {
         model.get(EnterpriseSignalsDisclaimerProperties.ON_ACCEPT_CLICKED).onClick(null);
 
         verify(mDelegate).onAccept();
-        // Acknowledging the disclaimer is the embedder's responsibility, not the mediator's.
-        verify(mBridgeNativesMock, never()).setAccountAcknowledgedSignalsDisclaimer(any(), any());
     }
 
     @Test
@@ -202,7 +186,6 @@ public class EnterpriseSignalsDisclaimerMediatorUnitTest {
         model.get(EnterpriseSignalsDisclaimerProperties.ON_CANCEL_CLICKED).onClick(null);
 
         verify(mDelegate).onDecline();
-        verify(mBridgeNativesMock, never()).setAccountAcknowledgedSignalsDisclaimer(any(), any());
     }
 
     @Test
