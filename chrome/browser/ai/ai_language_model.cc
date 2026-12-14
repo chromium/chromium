@@ -495,9 +495,11 @@ class AILanguageModel::PromptState
       max_output_tokens_ =
           std::min(max_output_tokens_, configured_max_output_tokens);
     }
+    // Observe disconnects via `context_receiver_` and `response_receiver_`
+    // rather than `session_`, to avoid racing with `StreamingResponder`'s
+    // `GenerateError` reason and misinterpreting `ModelDisconnectReason` (used
+    // on `Session`) as a `GenerateError`.
     session_.Bind(std::move(session));
-    session_.set_disconnect_with_reason_handler(
-        base::BindOnce(&PromptState::OnDisconnect, base::Unretained(this)));
 
     if (!constraint_.is_null()) {
       auto hint_options = on_device_model::mojom::HintOptions::New();
@@ -587,8 +589,6 @@ class AILanguageModel::PromptState
   bool IsValid() const { return !!responder_; }
 
   mojo::Remote<on_device_model::mojom::Session> TakeSession() {
-    // Clear disconnect handler to avoid referencing `this`.
-    session_.set_disconnect_handler(base::DoNothing());
     return std::move(session_);
   }
 
