@@ -285,8 +285,12 @@ void CSSStyleSheet::DidMutate(Mutation mutation) {
     invalidate_matched_properties_cache = true;
   } else {
     for (const auto& tree_scope : referenced_tree_scopes_.Keys()) {
-      // Constructed sheets cannot be moved between documents.
-      DCHECK(tree_scope->GetDocument() == document);
+      if (tree_scope->GetDocument() != document) {
+        // Constructed sheets cannot be moved between documents, except when
+        // moving a shadow root into its document's inert template document.
+        CHECK_EQ(tree_scope->GetDocument().TemplateDocumentHost(), document);
+        continue;
+      }
       if (!tree_scope->RootNode().isConnected()) {
         continue;
       }
