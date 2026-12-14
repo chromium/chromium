@@ -61,6 +61,11 @@ message ContextualCueingRequest {
 
   // The client capabilities for the request.
   ContextualCueingClientCapabilities client_capabilities = 7 [features = { field_presence: EXPLICIT }];
+
+  // The WebMCP script tools registered on the active tab.
+  //
+  // Only `name` and `description` will be populated.
+  repeated ScriptTool active_tab_script_tools = 8;
 }
 
 message ContextualCueingHistory {
