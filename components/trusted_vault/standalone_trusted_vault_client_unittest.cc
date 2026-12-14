@@ -251,7 +251,8 @@ class StandaloneTrustedVaultClientTest : public testing::Test {
   crypto::apple::ScopedFakeKeychainV2 fake_keychain_{kKeychainAccessGroup};
 #endif
   base::test::ScopedFeatureList scoped_feature_list_{
-      kTrustedVaultSharedRecoveryFactorsAndEncryption};
+      {kTrustedVaultSharedRecoveryFactorsAndEncryption,
+       kTrustedVaultClearLocalStateOnReset}};
   base::test::TaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   base::ScopedTempDir temp_dir_;
@@ -699,6 +700,89 @@ TEST_F(StandaloneTrustedVaultClientTest,
       ElementsAre(TrustedVaultKeyAndVersion(rotated_key, rotated_key_version)));
   WaitForIdle(second_client.get());
   EXPECT_FALSE(CanEnroll(second_client.get(), account_info));
+}
+
+TEST_F(StandaloneTrustedVaultClientTest,
+       ShouldReRegisterLocalRecoveryFactorsOnDisjointStoreKeysAfterReset) {
+  const TrustedVaultKeyAndVersion kPasskeysKey({5, 6, 7, 8}, /*version=*/2);
+
+  scoped_refptr<StandaloneTrustedVaultFrontend> frontend = CreateFrontend();
+  std::unique_ptr<StandaloneTrustedVaultClient> sync_client =
+      CreateClient(SecurityDomainId::kChromeSync, frontend);
+  std::unique_ptr<StandaloneTrustedVaultClient> passkeys_client =
+      CreateClient(SecurityDomainId::kPasskeys, frontend);
+  CoreAccountInfo account_info = MakeAccountAvailable(kTestEmail);
+  WaitForIdle(sync_client.get());
+
+  const std::vector<FakeSecurityDomainsServer::Member> initial_members =
+      fake_security_domains_server_->GetMembers();
+  ASSERT_THAT(initial_members,
+              ElementsAre(MemberType(trusted_vault_pb::SecurityDomainMember::
+                                         MEMBER_TYPE_PHYSICAL_DEVICE)));
+  const FakeSecurityDomainsServer::Member initial_physical_device_member =
+      initial_members.front();
+
+  // Complete initial enrollment so `kChromeSync` holds a non-constant key and
+  // local recovery factors are registered on the server.
+  const std::vector<uint8_t> initial_sync_key =
+      fake_security_domains_server_->RotateTrustedVaultKey(
+          GetConstantTrustedVaultKey());
+  const int initial_sync_epoch =
+      fake_security_domains_server_->GetCurrentEpoch();
+  StoreKeys(sync_client.get(), account_info.gaia,
+            {TrustedVaultKeyAndVersion(GetConstantTrustedVaultKey(),
+                                       initial_sync_epoch - 1),
+             TrustedVaultKeyAndVersion(initial_sync_key, initial_sync_epoch)});
+  StoreKeys(passkeys_client.get(), account_info.gaia, {kPasskeysKey});
+  WaitForIdle(sync_client.get());
+  ASSERT_THAT(fake_security_domains_server_->GetMembers(),
+              UnorderedElementsAreArray(DefaultLocalRecoveryFactorMatchers()));
+
+  // Mimic a server-side security domain reset and recreation that dropped local
+  // recovery factor members and moved `kChromeSync` to disjoint
+  // `reset_sync_key`.
+  const TrustedVaultKeyAndVersion reset_sync_key({9, 8, 7, 6},
+                                                 initial_sync_epoch + 1);
+  fake_security_domains_server_->ResetDataToState({reset_sync_key.key},
+                                                  reset_sync_key.version);
+  ASSERT_THAT(fake_security_domains_server_->GetMembers(), IsEmpty());
+
+  // Delivering disjoint `reset_sync_key` clears stale `kChromeSync` recovery
+  // factor registrations and immediately re-enrolls local recovery factors
+  // (reusing the preserved physical device key pair) at
+  // `reset_sync_key.version` without disturbing `kPasskeys`.
+  StoreKeys(sync_client.get(), account_info.gaia, {reset_sync_key});
+  WaitForIdle(sync_client.get());
+
+  std::vector<testing::Matcher<FakeSecurityDomainsServer::Member>>
+      expected_post_reset_members = {Eq(initial_physical_device_member)};
+#if BUILDFLAG(IS_MAC)
+  expected_post_reset_members.push_back(MemberType(
+      trusted_vault_pb::SecurityDomainMember::MEMBER_TYPE_ICLOUD_KEYCHAIN));
+#endif
+  EXPECT_THAT(fake_security_domains_server_->GetMembers(),
+              UnorderedElementsAreArray(expected_post_reset_members));
+  EXPECT_TRUE(
+      fake_security_domains_server_->AllMembersHaveKey(reset_sync_key.key));
+  // Verifies all post-reset `kChromeSync` requests (since `ResetDataToState()`
+  // cleared pre-reset server state).
+  EXPECT_FALSE(fake_security_domains_server_->ReceivedInvalidRequest());
+  EXPECT_THAT(FetchKeys(sync_client.get(), account_info),
+              ElementsAre(reset_sync_key));
+  EXPECT_THAT(FetchKeys(passkeys_client.get(), account_info),
+              ElementsAre(kPasskeysKey));
+
+  // Subsequent server-side key rotations can be silently unwrapped via the
+  // re-enrolled physical device key pair.
+  const std::vector<uint8_t> post_reset_rotated_key =
+      fake_security_domains_server_->RotateTrustedVaultKey(reset_sync_key.key);
+  const int post_reset_rotated_epoch =
+      fake_security_domains_server_->GetCurrentEpoch();
+  EXPECT_TRUE(MarkLocalKeysAsStale(sync_client.get(), account_info));
+  EXPECT_THAT(FetchKeys(sync_client.get(), account_info),
+              ElementsAre(reset_sync_key,
+                          TrustedVaultKeyAndVersion(post_reset_rotated_key,
+                                                    post_reset_rotated_epoch)));
 }
 
 }  // namespace
