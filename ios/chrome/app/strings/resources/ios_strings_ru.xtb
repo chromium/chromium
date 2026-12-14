@@ -391,7 +391,6 @@
 <translation id="2122754583996902531">Этот браузер управляется администратором. <ph name="BEGIN_LINK" />Подробнее…<ph name="END_LINK" /></translation>
 <translation id="2139867232736819575">Поиск скопированного текста</translation>
 <translation id="2140913838150159519">Закрепить вкладку</translation>
-<translation id="2147127444698817042">Доступно только на iPhone</translation>
 <translation id="2148799636999124959">Легко входите в аккаунты на сайтах и в приложениях.</translation>
 <translation id="2149968176347646218">Подключение не защищено</translation>
 <translation id="2149973817440762519">Закладка</translation>
@@ -465,7 +464,6 @@
 <translation id="2362083820973145409">Вы вошли как <ph name="USER_NAME" />. <ph name="USER_EMAIL" />. Открывает настройки.</translation>
 <translation id="2367025302166767427">Не удалось заполнить информацию</translation>
 <translation id="2371084566192454134">Вкладки и группы вкладок</translation>
-<translation id="2371303771137626249">Новая</translation>
 <translation id="2375947780110007467">Google использует содержимое и URL вкладок, которыми вы поделились. В новых чатах разрешен доступ к открытой вкладке. Этот параметр можно изменить в любой момент.</translation>
 <translation id="2381405137052800939">Основные</translation>
 <translation id="2384692388811649784">Скрывать вкладки инкогнито</translation>
@@ -1726,7 +1724,6 @@
 <translation id="6368102751067608420">Удаление всех данных менеджера паролей</translation>
 <translation id="6372558618707314581">Откройте любую страницу.</translation>
 <translation id="6374469231428023295">Повторить</translation>
-<translation id="6374514103145916800">Спросить</translation>
 <translation id="6381241974485088375">Здесь можно настроить страницу быстрого доступа</translation>
 <translation id="6383719166112032471">Открыть адрес</translation>
 <translation id="6387994324662817823">Пароли сохраняются в Google Менеджере паролей только на этом устройстве.</translation>
@@ -2098,7 +2095,6 @@
 <translation id="7506817096924591340"><ph name="FILENAME" /> (<ph name="FILESIZE" />).</translation>
 <translation id="7508728395076009983">Чтобы закреплять вкладки инкогнито, настройте Touch ID, Face ID или код доступа.</translation>
 <translation id="750886945254958667">Вы сможете пользоваться ей в дальнейшем и добавлять вкладки. Если группа больше не нужна, выйдите из нее.</translation>
-<translation id="7511099437872594216">Вкладки</translation>
 <translation id="7511727374778217603">{COUNT,plural, =1{Добавить можно не более 1 вкладки.}one{Добавить можно не более {COUNT} вкладки.}few{Добавить можно не более {COUNT} вкладок.}many{Добавить можно не более {COUNT} вкладок.}other{Добавить можно не более {COUNT} вкладки.}}</translation>
 <translation id="7512909159512473473">Ввести кодовую фразу</translation>
 <translation id="7514365320538308">Скачать</translation>
@@ -2479,7 +2475,6 @@
 <translation id="8639963783467694461">Настройки автозаполнения</translation>
 <translation id="8642417828095157370">Чтобы давать более подходящие ответы, Gemini получит доступ к вкладкам</translation>
 <translation id="8643403533759285912">Удалить группу</translation>
-<translation id="8646357898207744479">Объектив</translation>
 <translation id="8654802032646794042">Отмена</translation>
 <translation id="8655861111558401309">Выберите "Удалить данные о работе в браузере"</translation>
 <translation id="8659875081143553823">Подождите…</translation>

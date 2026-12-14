@@ -214,9 +214,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="1202116106683864634">Vuoi eliminare questa passkey?</translation>
 <translation id="1202892408424955784">Prodotti monitorati</translation>
 <translation id="1203247227716551969">Verifica il tuo account</translation>
-<translation id="1203942045716040624">Worker condiviso: <ph name="SCRIPT_URL" /></translation>
 <translation id="1206832039833782423">Il codice di sicurezza si trova sul retro della carta</translation>
-<translation id="1207569719181453240">Usa consigliato</translation>
 <translation id="1208339823324516598">{GROUP_COUNT,plural, =1{Elimina gruppo}other{Elimina gruppi}}</translation>
 <translation id="1210376751550516429">Scegli un dispositivo di uscita audio</translation>
 <translation id="1211769675100312947">Le scorciatoie vengono selezionate da te</translation>
@@ -616,7 +614,6 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="1666704368140506043">Contenuti offensivi</translation>
 <translation id="1668231044084098661"><ph name="TASK_TITLE" />: Gemini ha completato l'attività. Puoi visualizzarla in Chrome</translation>
 <translation id="1668804837842452164">Salva su <ph name="BRAND" /> per <ph name="EMAIL" /></translation>
-<translation id="1670070366970670971">Frame secondario PDF: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="1670399744444387456">Base</translation>
 <translation id="1671525612731130246">Scegli account Drive</translation>
 <translation id="1671749176392751693">Identificatori di contenuti protetti consentiti</translation>
@@ -881,6 +878,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="1947136734041527201">Ti consente di accedere ai siti web utilizzando l'account che hai creato con un servizio di identità</translation>
 <translation id="1949054568937504107">I più popolari nella tua regione</translation>
 <translation id="1949332606889020901">ID arresti anomali</translation>
+<translation id="1949393936404125385"><ph name="MEMORY" /> (<ph name="MEMORY_LIVE" /> in tempo reale)</translation>
 <translation id="1949980990364952348">Nome dell'app</translation>
 <translation id="1951823516285577843">Trova alternativa</translation>
 <translation id="1953626242273481999">Vuoi consentire il debug remoto?</translation>
@@ -1057,7 +1055,6 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="2151576029659734873">È stato inserito un indice di tabulazione non valido.</translation>
 <translation id="2153809900849531051">Nebulosa</translation>
 <translation id="2154484045852737596">Modifica la carta</translation>
-<translation id="2156294658807918600">Service worker: <ph name="SCRIPT_URL" /></translation>
 <translation id="2156707722163479690">Scorrimento e zoom delle schede condivise consentito</translation>
 <translation id="215753907730220065">Esci da schermo intero</translation>
 <translation id="2157632422749995237">In seguito, Wallet può inviarti notifiche sui tuoi eventi</translation>
@@ -1074,7 +1071,6 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="2175384018164129879">Gestisci motori di ricerca e ricerca nei siti</translation>
 <translation id="2175773164573457310">Seleziona un testo o un'immagine per chiedere a Gemini</translation>
 <translation id="2175927920773552910">Codice QR</translation>
-<translation id="2177950615300672361">Scheda Incognito: <ph name="TAB_NAME" /></translation>
 <translation id="2178614541317717477">Compromesso CA</translation>
 <translation id="2180082148774168439">Accedi a questo sito in una finestra dedicata sul computer</translation>
 <translation id="2180620921879609685">Bloccare i contenuti in qualsiasi pagina</translation>
@@ -1178,7 +1174,6 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="2278562042389100163">Apri finestra browser</translation>
 <translation id="2280486287150724112">Margine destro</translation>
 <translation id="2281511031159517364">Per inviare link tra dispositivi, accedi con lo stesso account.</translation>
-<translation id="2282146716419988068">Processo GPU</translation>
 <translation id="228293613124499805">La maggior parte dei siti che visiti probabilmente salva dati sul dispositivo, spesso per migliorare la tua esperienza salvando le tue preferenze o le informazioni che condividi con i siti stessi. Ti consigliamo di mantenere questa impostazione attiva.</translation>
 <translation id="2283599456633275070">Viaggi</translation>
 <translation id="2285109769884538519">{COUNT,plural, =0{Apri tutti in un &amp;nuovo gruppo di schede}=1{Apri in un &amp;nuovo gruppo di schede}other{Apri tutti ({COUNT}) in un &amp;nuovo gruppo di schede}}</translation>
@@ -1233,7 +1228,6 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="2343160676229467122">Le estensioni non sono consentite su <ph name="SITE_NAME" /></translation>
 <translation id="2343390523044483367">Parco nazionale delle Montagne Rocciose</translation>
 <translation id="234559068082989648">Le versioni precedenti delle app di Chrome non si apriranno più dopo dicembre 2022. Contatta l'amministratore per eseguire l'aggiornamento a una nuova versione o per rimuovere questa app.</translation>
-<translation id="2346930159146218161">Su questo computer</translation>
 <translation id="2348729153658512593"><ph name="WINDOW_TITLE" /> - Autorizzazione richiesta, premi Ctrl + Avanti per rispondere</translation>
 <translation id="2349610121459545414">Continua a consentire a questo sito di accedere alla tua posizione</translation>
 <translation id="2350133097354918058">Ricaricata</translation>
@@ -1519,7 +1513,6 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="2658510146844889864">Passkey e token di sicurezza</translation>
 <translation id="2658941648214598230">Mostrare il contenuto originale?</translation>
 <translation id="2660779039299703961">Evento</translation>
-<translation id="2661315027005813059">Pagina memorizzata nella cache back-forward: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="2662876636500006917">Chrome Web Store</translation>
 <translation id="2665056444046933274">I siti possono usare questa funzionalità per accedere ad altri servizi e app su questo dispositivo</translation>
 <translation id="2665394472441560184">Aggiungi una nuova parola</translation>
@@ -1813,7 +1806,6 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="2983818520079887040">Impostazioni...</translation>
 <translation id="2984923316661218534">Usa le passkey su questo dispositivo con il Gestore delle password di Google</translation>
 <translation id="2985476671756533899">{NUM_SUB_APPS,plural, =1{<ph name="APP_NAME" /> ha disinstallato un'app}other{<ph name="APP_NAME" /> ha disinstallato # app}}</translation>
-<translation id="2988018669686457659">Renderer di riserva</translation>
 <translation id="2988328607561082373">Non stai riutilizzando alcuna password</translation>
 <translation id="298928587890404307">Ti fornisce i punti chiave, un breve riepilogo o un titolo</translation>
 <translation id="2989523299700148168">Visitati di recente</translation>
@@ -1890,7 +1882,6 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="3048742847101793553">La tua organizzazione ha bloccato questo file perché l'analisi non è riuscita.</translation>
 <translation id="3048917188684939573">Log del dispositivo e della trasmissione</translation>
 <translation id="3049356453907822148">Aggiungi una nuova competenza</translation>
-<translation id="3049518648433463756">Esistente</translation>
 <translation id="3053273573829329829">Attiva PIN utente</translation>
 <translation id="3057938290530993634">Tocca e tieni premuto per fissare i siti web più visitati e accedervi facilmente la prossima volta</translation>
 <translation id="3058498974290601450">Puoi attivare la sincronizzazione in qualsiasi momento nelle impostazioni</translation>
@@ -2106,6 +2097,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="3275464924531706548">Comprimi <ph name="HEADER" /></translation>
 <translation id="3275778913554317645">Apri come finestra</translation>
 <translation id="3277325180914877290">Ingrandisci le dimensioni del testo</translation>
+<translation id="3278775704893809168">Passa alle schede verticali per mantenere visibili i titoli della pagina e gestire facilmente i gruppi di schede</translation>
 <translation id="3280237271814976245">Salva con &amp;nome...</translation>
 <translation id="3280243678470289153">Rimani in Chrome</translation>
 <translation id="3282210178675490297">Condivisione di una scheda con <ph name="APP_NAME" /></translation>
@@ -2487,7 +2479,6 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="3676777756440746804">I siti non possono chiederti di usare le informazioni su di te che hanno salvato</translation>
 <translation id="3677897809642449131">I siti possono chiedere di usare i sensori di movimento</translation>
 <translation id="3677911431265050325">Richiedi sito per dispositivi mobili</translation>
-<translation id="3678156199662914018">Estensione: <ph name="EXTENSION_NAME" /></translation>
 <translation id="3678188444105291936">Le pagine visualizzate in questa finestra non verranno memorizzate nella cronologia del browser e non lasceranno altre tracce, ad esempio cookie, sul computer dopo l'uscita dall'account. I file scaricati e i preferiti creati non verranno conservati.</translation>
 <translation id="3681191721636073359">Chrome ritiene che tu non voglia usare la tua posizione su questo sito. Pertanto, le richieste vengono nascoste per ridurre le interruzioni.</translation>
 <translation id="3681311097828166361">Grazie per il tuo feedback. Adesso sei offline; il tuo rapporto verrà inviato in un secondo momento.</translation>
@@ -2547,7 +2538,6 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="3727187387656390258">Ispeziona popup</translation>
 <translation id="372722114124766626">Solo una volta</translation>
 <translation id="3727332897090187514">Nessuna nota aggiunta</translation>
-<translation id="3727473233247516571">Frame secondario memorizzato nella cache back-forward: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="3727558469988088200">Usa le passkey</translation>
 <translation id="3727850735097852673">Per usare Gestore delle password di Google con il Portachiavi di macOS, riavvia Chrome e consenti l'accesso al Portachiavi. Le schede verranno riaperte dopo il riavvio.</translation>
 <translation id="3728572446941976198">I tuoi contenuti non verranno utilizzati da revisori per migliorare l'AI. La tua organizzazione può modificare queste impostazioni in qualsiasi momento</translation>
@@ -2851,6 +2841,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="4029556917477724407">Indietro dalla pagina <ph name="PAGE_TITLE" /></translation>
 <translation id="4031179711345676612">Microfono consentito</translation>
 <translation id="4031527940632463547">Sensori bloccati</translation>
+<translation id="4032175885665689035">Troppe schede?</translation>
 <translation id="4033471457476425443">Aggiungi nuova cartella</translation>
 <translation id="4033963223187371752">I siti sicuri potrebbero incorporare contenuti come immagini o frame Web non sicuri</translation>
 <translation id="4034824040120875894">Stampante</translation>
@@ -3107,7 +3098,6 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="4330963457501417204">Espandi le schede compresse passando il mouse sopra</translation>
 <translation id="4334768748331667190">Non vedrai più <ph name="MODULE_NAME" /></translation>
 <translation id="4335835283689002019">Navigazione sicura non attiva</translation>
-<translation id="4336342431188283719">Usa consigliato</translation>
 <translation id="4336967529148557673">Devi accedere per consentire a Chromium di completare questa attività</translation>
 <translation id="433776600277609450">Aggiungi filtro</translation>
 <translation id="4339203724549370495">Disinstalla app</translation>
@@ -3143,7 +3133,6 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="4370759810292068807">Queste funzionalità utilizzano l'AI, si trovano in una fase di sviluppo iniziale e non sempre danno risposte corrette</translation>
 <translation id="4373973310429385827">Faro</translation>
 <translation id="4375035964737468845">Apertura dei file scaricati</translation>
-<translation id="4375713324844644827">Sul dispositivo: <ph name="DEVICE" /></translation>
 <translation id="4376226992615520204">Geolocalizzazione disattivata</translation>
 <translation id="4377363674125277448">Si è verificato un problema con il certificato del server.</translation>
 <translation id="4378154925671717803">Telefono</translation>
@@ -3445,7 +3434,6 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="4700248816060146237">Ti diamo il benvenuto in Gemini Enterprise in Chrome</translation>
 <translation id="4700734033170984447">Riassumi questa pagina con Gemini</translation>
 <translation id="4705082603944362042">{MIN_PIN_LENGTH,plural, =1{Inserisci il nuovo PIN. Il PIN deve contenere almeno un carattere e può includere lettere, numeri e altri caratteri.}other{Inserisci il nuovo PIN. Il PIN deve contenere almeno # caratteri e può includere lettere, numeri e altri caratteri.}}</translation>
-<translation id="4705416609012354006">Utilizza <ph name="USER_EMAIL_ADDRESS" /> in una nuova finestra del profilo. Le schede correnti rimangono aperte.</translation>
 <translation id="4707337002099455863">Sempre su tutti i siti</translation>
 <translation id="4708849949179781599">Esci da <ph name="PRODUCT_NAME" /></translation>
 <translation id="4708892882822652439">Consenti anche audio scheda</translation>
@@ -3806,7 +3794,6 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="5091636240353511739">Mostra il PIN</translation>
 <translation id="5092567114307895466">Verifica di essere idoneo e di soddisfare i requisiti</translation>
 <translation id="5093447877601682598">Invia feedback sulla tabstrip</translation>
-<translation id="5093569275467863761">Frame secondario in incognito memorizzato nella cache back-forward: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="5094176498302660097">Puoi aprire e modificare i file supportati con questa app dall'app File o con altre app. Per stabilire quali file aprire per impostazione predefinita in questa app, <ph name="BEGIN_LINK" />scopri come impostare app predefinite sul dispositivo<ph name="END_LINK" />.</translation>
 <translation id="5094721898978802975">Comunicazione con applicazioni native interoperative</translation>
 <translation id="5095252080770652994">Avanzamento</translation>
@@ -4195,7 +4182,6 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="5542132724887566711">Profilo</translation>
 <translation id="5543983818738093899">Verifica dello stato in corso...</translation>
 <translation id="5544910982070988770">La tua giornata in schede</translation>
-<translation id="554517701842997186">Renderer</translation>
 <translation id="5545335608717746497">{NUM_TABS,plural, =1{Aggiungi scheda a gruppo}other{Aggiungi schede a gruppo}}</translation>
 <translation id="554535686826424776">Trova coupon</translation>
 <translation id="5546865291508181392">Trova</translation>
@@ -4231,7 +4217,6 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="5572166921642484567">Scegli modalità combinazione di colori</translation>
 <translation id="5572252023412311448">Mostra i dettagli del sito per <ph name="SITE_GROUP" /></translation>
 <translation id="557506220935336383">Visualizza autorizzazioni per le estensioni per altri siti</translation>
-<translation id="5575473780076478375">Estensione in incognito: <ph name="EXTENSION_NAME" /></translation>
 <translation id="557893471177655572">Prova la selezione riga</translation>
 <translation id="5579039729633239699">{ITEM_COUNT,plural, =1{1 elemento è salvato solo su questo dispositivo. Per averlo su altri dispositivi, salvalo nel tuo <ph name="BEGIN_LINK" />Account Google<ph name="END_LINK" />.}other{{ITEM_COUNT} elementi sono salvati solo su questo dispositivo. Per averli su altri dispositivi, salvali nel tuo <ph name="BEGIN_LINK" />Account Google<ph name="END_LINK" />.}}</translation>
 <translation id="5579225964082017560">Rimuovi <ph name="SITE" /> dall'elenco <ph name="SECTION_HEADER" /></translation>
@@ -5033,7 +5018,6 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="6505525633061207363">credenziali, accesso, passkey, blocco, vault, chiavi, login, accedi</translation>
 <translation id="6507194767856842483">{NUM_SUB_APP_INSTALLS,plural, =1{"<ph name="APP_NAME" />" vuole installare la seguente app su questo dispositivo:}other{"<ph name="APP_NAME" />" vuole installare le seguenti app su questo dispositivo:}}</translation>
 <translation id="6508248480704296122">Correlata a <ph name="NAME_PH" /></translation>
-<translation id="6508261954199872201">Applicazione: <ph name="APP_NAME" /></translation>
 <translation id="6512759338201777379">Immagine generata <ph name="INDEX" /> di <ph name="SUBJECT" />, con stato d'animo <ph name="MOOD" />.</translation>
 <translation id="6516990372629061585">Visualizza i certificati importati da Linux</translation>
 <translation id="6517382055541687102">Il dispositivo selezionato è cambiato in <ph name="DEVICE_NAME" /></translation>
@@ -5736,7 +5720,6 @@ Hai altre # password compromesse. Gestore delle password di Google consiglia di 
 <translation id="7227458944009118910">Le app elencate di seguito possono gestire anche link protocollo. Le altre app richiederanno l'autorizzazione.</translation>
 <translation id="7232962679391151113">{BOOKMARK_COUNT,plural, =1{1 preferito e altri elementi sono salvati solo su questo dispositivo. Per usarli sugli altri dispositivi, salvali nel tuo Account Google.}other{{BOOKMARK_COUNT} preferiti e altri elementi sono salvati solo su questo dispositivo. Per usarli sugli altri dispositivi, salvali nel tuo Account Google.}}</translation>
 <translation id="723343421145275488">Cerca immagini con <ph name="VISUAL_SEARCH_PROVIDER" /></translation>
-<translation id="7234562059184754703">Passa a <ph name="USER_EMAIL_ADDRESS" /> in questa finestra. Le schede correnti rimangono aperte.</translation>
 <translation id="7235716375204803342">Recupero delle attività in corso...</translation>
 <translation id="7235737137505019098">Sul token di sicurezza non c'è spazio a sufficienza per altri account.</translation>
 <translation id="7235873936132740888">I siti possono gestire attività speciali quando fai clic su determinati tipi di link, ad esempio la creazione di un nuovo messaggio nel tuo client di posta o l'aggiunta di nuovi eventi al tuo calendario online</translation>
@@ -5827,7 +5810,6 @@ Hai altre # password compromesse. Gestore delle password di Google consiglia di 
 <translation id="732845903678043302">{BOOKMARK_COUNT,plural, =1{1 preferito è salvato solo su questo dispositivo. Per usarlo sugli altri dispositivi, salvalo nel tuo Account Google.}other{{BOOKMARK_COUNT} preferiti sono salvati solo su questo dispositivo. Per usarli sugli altri dispositivi, salvali nel tuo Account Google.}}</translation>
 <translation id="7328867076235380839">Combinazione non valida</translation>
 <translation id="733058866272972585">A questo sito è stato impedito l'uso di identificatori per riprodurre contenuti protetti.</translation>
-<translation id="7332053360324989309">Worker dedicato: <ph name="SCRIPT_URL" /></translation>
 <translation id="7332618715997319332">Avviata</translation>
 <translation id="7335974957018254119">Utilizza il controllo ortografico per</translation>
 <translation id="7337258336304389677">Usa lo smartphone o il tablet</translation>
@@ -5930,7 +5912,6 @@ Hai altre # password compromesse. Gestore delle password di Google consiglia di 
 <translation id="7421925624202799674">&amp;Visualizza sorgente pagina</translation>
 <translation id="7422192691352527311">Preferenze...</translation>
 <translation id="7425037327577270384">Aiutami a scrivere</translation>
-<translation id="7427348830195639090">Pagina di sfondo: <ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7427729970025360383">Questo profilo è gestito</translation>
 <translation id="7428628421298269695">Usa input vocale</translation>
 <translation id="7429568074268678162">Il file <ph name="FILENAME" /> potrebbe essere pericoloso. Aggiungi una password se vuoi che Chrome lo controlli oppure puoi scaricarlo direttamente.</translation>
@@ -6022,6 +6003,7 @@ Hai altre # password compromesse. Gestore delle password di Google consiglia di 
 <translation id="7521805955117875767">La barra dei preferiti è stata nascosta perché non è stata utilizzata di recente</translation>
 <translation id="7525067979554623046">Crea</translation>
 <translation id="7526083414913154899">Scopri di più sulle attività di Gemini</translation>
+<translation id="7526139040829362392">Cambia account</translation>
 <translation id="7528224636098571080">Non aprire</translation>
 <translation id="7528440855533975803">{GROUP_COUNT,plural, =1{Vuoi separare il gruppo di schede?}other{Vuoi separare i gruppi di schede?}}</translation>
 <translation id="75362970626182391">Nuovo gruppo di schede</translation>
@@ -6095,7 +6077,6 @@ Hai altre # password compromesse. Gestore delle password di Google consiglia di 
 <translation id="762730429396410864">Imposta manualmente il livello di prestazioni della CPU segnalato ai siti web</translation>
 <translation id="7627749368210392160">I siti possono usare questa funzionalità per accedere ad altri dispositivi connessi alla rete locale</translation>
 <translation id="7629206210984165492">Tenue</translation>
-<translation id="7629827748548208700">Scheda: <ph name="TAB_NAME" /></translation>
 <translation id="7631887513477658702">&amp;Apri sempre file di questo tipo</translation>
 <translation id="7635048370253485243">Fissata dall'amministratore</translation>
 <translation id="7635733478696751470">Fai clic con il tasto destro del mouse per raggruppare le schede correlate</translation>
@@ -6326,7 +6307,6 @@ Potrebbero essere incluse informazioni su software installati, file, browser, si
 <translation id="7900950034255258543">Per garantire che questo dispositivo possa essere usato in sicurezza, la tua organizzazione può accedere alle informazioni relative al sistema operativo, al browser, alle impostazioni e al software installato sul dispositivo</translation>
 <translation id="7901728443188947649">Crea immagini</translation>
 <translation id="7903481341948453971">Usa il blocco schermo durante l'inserimento delle password</translation>
-<translation id="7903925330883316394">Utility: <ph name="UTILITY_TYPE" /></translation>
 <translation id="790436879532554973">Chiudi barra laterale</translation>
 <translation id="7904492297081735975">&amp;Apri Gestione preferiti</translation>
 <translation id="7907312522152480478">Per recuperare le schede dagli altri tuoi dispositivi, esegui la verifica della tua identità e sincronizza la cronologia e le schede. Puoi interrompere la sincronizzazione in qualsiasi momento nelle impostazioni. Google potrebbe personalizzare la Ricerca e altri servizi in base alla tua cronologia.</translation>
@@ -6430,7 +6410,6 @@ Conserva il file di chiave in un luogo sicuro. Ti servirà per creare nuove vers
 <translation id="8001985815636144092">Scegli la modalità di accesso ai tuoi dati</translation>
 <translation id="8002597610026749658">Chrome può creare sottotitoli codificati per le lingue mostrate qui</translation>
 <translation id="8004092996156083991">Ti informeremo se le tue password vengono compromesse</translation>
-<translation id="8004582292198964060">Browser</translation>
 <translation id="8005600846065423578">Consenti sempre a <ph name="HOST" /> di leggere gli appunti</translation>
 <translation id="8006630792898017994">Spazio o Tab</translation>
 <translation id="8006906484704059308">Continua a impedire a questo sito di controllare e riprogrammare i tuoi dispositivi MIDI</translation>
@@ -6447,6 +6426,7 @@ Conserva il file di chiave in un luogo sicuro. Ti servirà per creare nuove vers
 <translation id="8018298733481692628">Vuoi eliminare questo profilo?</translation>
 <translation id="8018313076035239964">Consentono di stabilire quali contenuti possono mostrarti i siti web e quali informazioni possono utilizzare</translation>
 <translation id="801927266093816478">Gestisci il modo in cui i siti utilizzano i cookie e i tuoi dati</translation>
+<translation id="8019287756929464919">Alcune di queste funzionalità inviano dati a Google. Consulta le impostazioni pertinenti per maggiori dettagli</translation>
 <translation id="802154636333426148">Download non riuscito</translation>
 <translation id="8023133589013344428">Gestisci le lingue nelle impostazioni di ChromeOS Flex</translation>
 <translation id="8023801379949507775">Aggiorna estensioni adesso</translation>
@@ -6461,7 +6441,6 @@ Conserva il file di chiave in un luogo sicuro. Ti servirà per creare nuove vers
 <translation id="8029492516535178472"><ph name="WINDOW_TITLE" /> - Autorizzazione richiesta, premi ⌘ + Opzione + Freccia su per rispondere</translation>
 <translation id="8030814978699290230">Tentativo di accesso in corso…</translation>
 <translation id="8034697324150621782">Passa alla visualizzazione dall'alto</translation>
-<translation id="8035059678007243127">Pagina in incognito memorizzata nella cache back-forward: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="8035129145306910594">Sì</translation>
 <translation id="8036143516314698610">Mostra pulsante gruppi di schede salvati</translation>
 <translation id="8036193484521570992">Contribuisci a migliorare la compilazione automatica</translation>
@@ -6587,6 +6566,7 @@ Conserva il file di chiave in un luogo sicuro. Ti servirà per creare nuove vers
 <translation id="8163152278172770963">Non consentire ai siti di attivare automaticamente la modalità Picture in picture</translation>
 <translation id="8163708146810922598">meno recenti</translation>
 <translation id="8164842729077473463">Continua a impedire a questo sito di usare identificatori per riprodurre contenuti protetti</translation>
+<translation id="8165789580595874008">Prova ora</translation>
 <translation id="8168423969194642240">Ora puoi navigare con Gemini creato per il lavoro. Può trovare informazioni o fornire risposte fondate su file e servizi della tua organizzazione.</translation>
 <translation id="8168435359814927499">Contenuti</translation>
 <translation id="8169165065843881617">{NUM_TABS,plural, =1{Aggiungi scheda all'elenco di lettura}other{Aggiungi schede all'elenco di lettura}}</translation>
@@ -6678,6 +6658,7 @@ Conserva il file di chiave in un luogo sicuro. Ti servirà per creare nuove vers
 <translation id="8260177673299865994">Migliora la protezione dei download</translation>
 <translation id="8261378640211443080">Questa estensione non è elencata nel <ph name="IDS_EXTENSION_WEB_STORE_TITLE" /> e potrebbe essere stata aggiunta a tua insaputa.</translation>
 <translation id="8261506727792406068">Elimina</translation>
+<translation id="8262511836401011407">Visualizza una porzione più ampia dei titoli della pagina</translation>
 <translation id="8263149565724023141">Applicazioni correlate</translation>
 <translation id="8263228331881858381">Passkey salvata</translation>
 <translation id="8264024885325823677">Questa impostazione è gestita dall'amministratore.</translation>
@@ -6724,7 +6705,6 @@ Conserva il file di chiave in un luogo sicuro. Ti servirà per creare nuove vers
 <translation id="8315018673856831477">Opzioni per il Risparmio memoria</translation>
 <translation id="8317291727028594010">Non autorizzati ad accedere ad altri servizi e app su questo dispositivo</translation>
 <translation id="8317965619823678157">copiare le password</translation>
-<translation id="8318680582681577962">Frame secondario PDF in incognito: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8320212361750431956">Attività recente</translation>
 <translation id="8322000044173139239">Verifica la tua identità per usare le tue passkey su questo dispositivo</translation>
 <translation id="8322814362483282060">A questa pagina è stato impedito l'accesso al microfono.</translation>
@@ -6801,6 +6781,7 @@ Conserva il file di chiave in un luogo sicuro. Ti servirà per creare nuove vers
 <translation id="8398877366907290961">Procedi comunque</translation>
 <translation id="8399282673057829204">Visualizza password</translation>
 <translation id="8399889560226245071">{SELECTED_ITEMS,plural, =0{Preferiti}=1{Preferito ({SELECTED_ITEMS})}other{Preferiti ({SELECTED_ITEMS})}}</translation>
+<translation id="8401381774125364040">Prova a spostare le schede a lato della finestra</translation>
 <translation id="8403807918453631441"><ph name="BRAND" /> può controllare le tue password se le salvi</translation>
 <translation id="8405118833120731611">{0,plural, =1{Chiudi questo profilo}other{Chiudi questo profilo (# finestre)}}</translation>
 <translation id="8407199357649073301">Livello di log:</translation>
@@ -6827,7 +6808,6 @@ Conserva il file di chiave in un luogo sicuro. Ti servirà per creare nuove vers
 <translation id="8434837876193928924">Dettagli gruppo di schede</translation>
 <translation id="8435951291982398331">{NUM_TABS,plural, =1{Risolvi il problema di questa scheda}other{Risolvi il problema di queste schede}}</translation>
 <translation id="8436800506934625875">Crea un PIN di recupero alfanumerico per il Gestore delle password di Google</translation>
-<translation id="8437114898564982762">Hai eseguito l'accesso ad altre app Google su questo computer come <ph name="USER_EMAIL" /></translation>
 <translation id="8438518537545182071">Ora le scelte di un genitore ti garantiranno maggiore sicurezza online</translation>
 <translation id="8438566539970814960">Migliora le ricerche e le attività di navigazione</translation>
 <translation id="8439351243086395033">Invia e ricevi messaggi da dispositivi Bluetooth utilizzando Low Energy.</translation>
@@ -6993,7 +6973,6 @@ Conserva il file di chiave in un luogo sicuro. Ti servirà per creare nuove vers
 <translation id="8613504115484579584">Metodi di accesso</translation>
 <translation id="8613645710357126807">Uso delle estensioni non consentito</translation>
 <translation id="8613786722548417558"><ph name="FILE_NAME" /> è troppo grande per essere sottoposto a un controllo di sicurezza. La dimensione massima dei file che puoi aprire è di 50 MB.</translation>
-<translation id="8615618338313291042">Applicazione in incognito: <ph name="APP_NAME" /></translation>
 <translation id="8617601976406256334">Vuoi eliminare le autorizzazioni e i dati del sito <ph name="SITE_NAME" />?</translation>
 <translation id="8618586951885164886">&amp;Dati di contatto</translation>
 <translation id="8619369551122276044">Non possono installare le app web sul tuo dispositivo</translation>
@@ -7231,7 +7210,6 @@ Potrebbero essere incluse informazioni su software installati, file, browser, si
 <translation id="8855242995793521265">Non rallenta in modo significativo il browser o il dispositivo.</translation>
 <translation id="8858010757866773958">{NUM_SUB_APP_INSTALLS,plural, =1{Installare l'app?}other{Installare le app?}}</translation>
 <translation id="8858449624332155432">Policy configurata con valori in conflitto provenienti da più sorgenti.</translation>
-<translation id="8859174528519900719">Frame secondario: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8859662783913000679">Account genitore</translation>
 <translation id="8860973272057162405">{COUNT,plural, =1{{COUNT} account}other{{COUNT} account}}</translation>
 <translation id="8862171793076850931">Autorizzazione a trasmettere rifiutata. Apri un articolo del Centro assistenza in una nuova scheda per saperne di più.</translation>
@@ -7281,7 +7259,6 @@ Potrebbero essere incluse informazioni su software installati, file, browser, si
 <translation id="8914504000324227558">Riavvia Chrome</translation>
 <translation id="8915307125957890427">Fai clic con il tasto destro del mouse su una scheda e seleziona "Aggiungi scheda a gruppo", quindi seleziona "Nuovo gruppo"</translation>
 <translation id="8915370057835397490">Caricamento suggerimento</translation>
-<translation id="8916476537757519021">Frame secondario modalità Incognito: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8919468987486771003">Caricamento non riuscito. Il caricamento del file non ha superato i controlli di convalida.</translation>
 <translation id="8920133120839850939">Seleziona la scheda Altri gesti, quindi attiva l'opzione Scorri tra le pagine per andare avanti e indietro.</translation>
 <translation id="8923880975836399332">Verde petrolio</translation>

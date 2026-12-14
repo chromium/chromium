@@ -117,7 +117,6 @@
 <translation id="2174917724755363426">Instaliranje nije dovršeno. Jeste li sigurni da ga želite otkazati?</translation>
 <translation id="2185166961232948079">Chromium – Prijava na mrežu – <ph name="PAGE_TITLE" /></translation>
 <translation id="2190166659037789668">Pogreška provjere ažuriranja: <ph name="UPDATE_CHECK_ERROR" />.</translation>
-<translation id="2197044454642338662">Kada upotrebljavate isti račun u Chromiumu na svim svojim uređajima, možete pristupiti većem broju svojih podataka i nastaviti tamo gdje ste stali.</translation>
 <translation id="2199210295479376551">Uklanjanje računa iz Chromiuma</translation>
 <translation id="2199625713624030299">Zatvorite Pretraživanje u Chromeu</translation>
 <translation id="2209877494277346829">Izoliraj Chromium od drugih aplikacija</translation>
@@ -355,7 +354,6 @@
 <translation id="4746050847053251315">Želite li ipak zatvoriti Chromium?</translation>
 <translation id="4748217263233248895">Upravo je primijenjeno posebno sigurnosno ažuriranje za Chromium. Ponovo pokrenite sustav i vratit ćemo vaše kartice.</translation>
 <translation id="4771701986670315895">U posljednje vrijeme niste posjećivali web-lokaciju. Chromium je uklonio dopuštenja <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> i još <ph name="COUNT" /></translation>
-<translation id="4780594963498128279">Pristupite većem broju svojih spremljenih podataka u Chromiumu</translation>
 <translation id="4786083865378785874">Ako je Gemini u Chromiumu otvoren, bočna ploča ostaje otvorena prilikom izrade novih kartica</translation>
 <translation id="479167709087336770">Upotrebljava istu provjeru pravopisa koja se upotrebljava na Google pretraživanju. Tekst koji unesete u preglednik šalje se Googleu. To ponašanje možete promijeniti u postavkama kad god želite.</translation>
 <translation id="4814736265800133385">Koristi Chromium bez računa</translation>

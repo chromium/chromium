@@ -121,6 +121,7 @@ V nasprotnem primeru bodo to blokirale nastavitve zasebnosti. S tem bo vsebina, 
 <translation id="1198412233443148072">Oseba <ph name="MEMBER_FIRST_NAME" /> je odstranila zavihek »<ph name="WEBSITE_TITLE" />«</translation>
 <translation id="1201402288615127009">Naprej</translation>
 <translation id="1201895884277373915">Več s tega mesta</translation>
+<translation id="1203942045716040624">Proces v skupni rabi: <ph name="SCRIPT_URL" /></translation>
 <translation id="1204184165594298176">{0,plural, =1{Kopiranje datoteke je blokirano}one{Kopiranje <ph name="FILE_COUNT" /> datoteke je blokirano}two{Kopiranje <ph name="FILE_COUNT" /> datotek je blokirano}few{Kopiranje <ph name="FILE_COUNT" /> datotek je blokirano}other{Kopiranje <ph name="FILE_COUNT" /> datotek je blokirano}}</translation>
 <translation id="1205344127823614428">Kartice, shranjene v Google Denarnici, lahko samodejno izpolnite.</translation>
 <translation id="1206967143813997005">Neveljaven prvotni podpis</translation>
@@ -407,6 +408,7 @@ V nasprotnem primeru bodo to blokirale nastavitve zasebnosti. S tem bo vsebina, 
 <translation id="1664389769577564606">Flexo Photopolymer</translation>
 <translation id="1667730174533834274">želi preveriti, ali ste to vi, preden spremenite nastavitve</translation>
 <translation id="1668071460721346172">Prejem e-poštnega sporočila</translation>
+<translation id="1670070366970670971">Podokvir PDF-ja: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="1670861525135254448">Shranite vozilo</translation>
 <translation id="1674504678466460478">Iz jezika <ph name="SOURCE_LANGUAGE" /> v jezik <ph name="TARGET_LANGUAGE" /></translation>
 <translation id="1682696192498422849">Najprej kratki rob</translation>
@@ -688,6 +690,7 @@ V nasprotnem primeru bodo to blokirale nastavitve zasebnosti. S tem bo vsebina, 
 <translation id="2154144347038514978">Samodejni zagon v napravi</translation>
 <translation id="2154484045852737596">Urejanje kartice</translation>
 <translation id="2155260325161282517">5 x 7 palcev</translation>
+<translation id="2156294658807918600">Proces storitve: <ph name="SCRIPT_URL" /></translation>
 <translation id="2156467141257470387">Shranjene naslove lahko uporabite v Googlovih izdelkih. S tem ne boste spremenili obstoječega službenega naslova. Shranjen bo v računu Google, <ph name="ACCOUNT" />.</translation>
 <translation id="2157640075051554492">Obvestila o spremljanju cen</translation>
 <translation id="2161656808144014275">Besedilo</translation>
@@ -704,6 +707,7 @@ V nasprotnem primeru bodo to blokirale nastavitve zasebnosti. S tem bo vsebina, 
 <translation id="2174875517416416684">Transakcija ni bila izvedena. Z vašega računa sredstva niso bila dvignjena.</translation>
 <translation id="2175630235841878061">Datoteke, večje od 100 MB, niso na voljo za prenos</translation>
 <translation id="217631816678106981">Ne prilepi</translation>
+<translation id="2177950615300672361">Zavihek za anonimni način: <ph name="TAB_NAME" /></translation>
 <translation id="2178665390943006934">Gumb za posodobitev Chroma, aktivirajte, če želite posodobiti Chrome v Chromovih nastavitvah</translation>
 <translation id="2178904466768126352">Napadalci lahko na spletnem mestu, ki ste ga poskušali obiskati, namestijo škodljivo programsko opremo, ki ukrade ali izbriše stvari, kot so gesla, fotografije, sporočila ali številke kreditnih kartic.</translation>
 <translation id="2179003720612888584"><ph name="SITE_TITLE" /> na <ph name="SITE_DOMAIN_NAME" /></translation>
@@ -771,6 +775,7 @@ V nasprotnem primeru bodo to blokirale nastavitve zasebnosti. S tem bo vsebina, 
 <translation id="2277949605527755300"><ph name="URL" /> želi slediti potezam vaših dlani</translation>
 <translation id="22792995594807632">Pred prenosom je zahtevan pregled</translation>
 <translation id="2279607542590042584">Ključ za dostop • Apple Passwords</translation>
+<translation id="2282146716419988068">Proces GPU</translation>
 <translation id="2283340219607151381">Shranjevanje in izpolnjevanje naslovov</translation>
 <translation id="2283447177162560884">Stran »<ph name="PAGE_TITLE" />« je izbrisana</translation>
 <translation id="2283599456633275070">Potovanja</translation>
@@ -1010,6 +1015,7 @@ V nasprotnem primeru bodo to blokirale nastavitve zasebnosti. S tem bo vsebina, 
 <translation id="2656194288057285221">Gumb za opustitev nasveta za Chrome, pritisnite Enter, če želite opustiti</translation>
 <translation id="2657637947725373811">{0,plural, =1{Želite prenesti zaupno datoteko?}one{Želite prenesti zaupne datoteke?}two{Želite prenesti zaupne datoteke?}few{Želite prenesti zaupne datoteke?}other{Želite prenesti zaupne datoteke?}}</translation>
 <translation id="2660779039299703961">Dogodek</translation>
+<translation id="2661315027005813059">Stran v predpomnilniku za hitro obnovitev strani: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="2664887757054927933">{COUNT,plural, =0{Nič}=1{Eno geslo (za <ph name="DOMAIN_LIST" />)}=2{Dve gesli (za <ph name="DOMAIN_LIST" />)}one{# geslo (za <ph name="DOMAIN_LIST" />)}two{# gesli (za <ph name="DOMAIN_LIST" />)}few{# gesla (za <ph name="DOMAIN_LIST" />)}other{# gesel (za <ph name="DOMAIN_LIST" />)}}</translation>
 <translation id="2666092431469916601">Na vrh</translation>
 <translation id="2666117266261740852">Zaprite druge zavihke ali aplikacije</translation>
@@ -1186,6 +1192,7 @@ V nasprotnem primeru bodo to blokirale nastavitve zasebnosti. S tem bo vsebina, 
 <translation id="2985848978986605722">Za premikanje po povezavah do virov uporabite puščično tipko levo ali desno.</translation>
 <translation id="2986485254770343131">Shranjevanje datotek fotoaparata</translation>
 <translation id="2987034854559945715">Ni ustreznih funkcij</translation>
+<translation id="2988018669686457659">Rezervni upodabljalnik</translation>
 <translation id="2989742184762224133">Dvojno spenjanje zgoraj</translation>
 <translation id="2991174974383378012">Deljenje s spletnimi mesti</translation>
 <translation id="299122504639061328">Upravljanje privzetega iskalnika in iskanja po spletnih mestih</translation>
@@ -1330,6 +1337,7 @@ V nasprotnem primeru bodo to blokirale nastavitve zasebnosti. S tem bo vsebina, 
 <translation id="3218181027817787318">Relativno</translation>
 <translation id="3218388919950135939"><ph name="BEGIN_LINK" />To spletno mesto, ki ni varno<ph name="END_LINK" />, obiščite samo, če res razumete tveganja.</translation>
 <translation id="3219056262712778751">Videoposnetek je izgubljen zaradi neznane napake</translation>
+<translation id="3222066309010235055">Vnaprejšnje upodabljanje: <ph name="PRERENDER_CONTENTS_NAME" /></translation>
 <translation id="3223287115535306850">Animirana ikona ob zagonu aplikacije</translation>
 <translation id="3223425961342298674">Lokacija ni dovoljena</translation>
 <translation id="3225277284238802910">Polje <ph name="FIELD_1" /> ali <ph name="FIELD_2" /> je obvezno</translation>
@@ -1604,6 +1612,7 @@ V nasprotnem primeru bodo to blokirale nastavitve zasebnosti. S tem bo vsebina, 
 <translation id="3676592649209844519">ID naprave:</translation>
 <translation id="3677008721441257057">Ali ste mislili &lt;a href="#" id="dont-proceed-link"&gt;<ph name="DOMAIN" />&lt;/a&gt;?</translation>
 <translation id="3678029195006412963">Zahteve ni bilo mogoče podpisati</translation>
+<translation id="3678156199662914018">Razširitev: <ph name="EXTENSION_NAME" /></translation>
 <translation id="3678529606614285348">Odpiranje strani v novem anonimnem oknu (Ctrl + Shift + N)</translation>
 <translation id="3678914302246317895">Vnesite <ph name="OTP_LENGTH" />-mestno kodo za preverjanje</translation>
 <translation id="3681007416295224113">Informacije o potrdilu</translation>
@@ -1640,6 +1649,7 @@ V nasprotnem primeru bodo to blokirale nastavitve zasebnosti. S tem bo vsebina, 
 <translation id="372429172604983730">Aplikacije, ki lahko povzročijo to napako, so med drugim protivirusni program, požarni zid, programska oprema za spletno filtriranje ali strežnik proxy.</translation>
 <translation id="3727101516080730231"><ph name="CREATE_GOOGLE_SLIDE_FOCUSED_FRIENDLY_MATCH_TEXT" />, pritisnite tabulatorko, nato Enter, če želite hitro ustvariti novo Googlovo predstavitev v Predstavitvah</translation>
 <translation id="3727309136762649052">Imenski prostor</translation>
+<translation id="3727473233247516571">Podokvir v predpomnilniku za hitro obnovitev strani: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="3727850735097852673">Če želite Googlovega upravitelja gesel uporabljati s shrambo poverilnic sistema macOS, Keychain, znova zaženite Chrome in omogočite dostop do shrambe poverilnic Keychain. Zavihki se bodo po vnovičnem zagonu znova odprli.</translation>
 <translation id="3728173127485570463">Brskalnik Chrome ne bo več zahteval vašega prstnega odtisa za samodejno izpolnjevanje gesel</translation>
 <translation id="3729811201279509483">Ročno dodajanje zavihkov</translation>
@@ -2471,6 +2481,7 @@ V nasprotnem primeru bodo to blokirale nastavitve zasebnosti. S tem bo vsebina, 
 <translation id="5089810972385038852">Država:</translation>
 <translation id="5093232627742069661">Cikcakasto prepogibanje</translation>
 <translation id="5093417502834168387">Imate težave pri prijavi? Poskusite drugače.</translation>
+<translation id="5093569275467863761">Anonimni podokvir v predpomnilniku za hitro obnovitev strani: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="5094747076828555589">Strežniku ni uspelo dokazati, da je <ph name="DOMAIN" />; Chromium ne zaupa njegovemu varnostnemu potrdilu. Razlog za to je lahko napačna konfiguracija ali napadalčevo prestrezanje povezave.</translation>
 <translation id="5096066272198024688">Shranjevanje podatkov …</translation>
 <translation id="5097099694988056070">Statistični podatki naprave, kot je uporaba CPE-ja/RAM-a</translation>
@@ -2749,6 +2760,7 @@ V nasprotnem primeru bodo to blokirale nastavitve zasebnosti. S tem bo vsebina, 
 <translation id="5541546772353173584">Dodajanje e-poštnega naslova</translation>
 <translation id="5543452229212526547">Vaše besedilo ter vsebina in URL strani, na kateri pišete, bodo poslani Googlu. Vaše vsebine ne bodo uporabljali pregledovalci zaradi izboljšanja umetne inteligence. Organizacija lahko te nastavitve kadar koli spremeni.</translation>
 <translation id="5543722831081909240">180-stopinjsko</translation>
+<translation id="554517701842997186">Upodabljalnik</translation>
 <translation id="5546252337258681768">Naprava je odklenjena</translation>
 <translation id="5548606607480005320">Varnostno preverjanje</translation>
 <translation id="554868699913876106">Pripravi 8-tedenski urnik treningov za tek na 5 km</translation>
@@ -2769,6 +2781,7 @@ V nasprotnem primeru bodo to blokirale nastavitve zasebnosti. S tem bo vsebina, 
 <translation id="5572434905385510939">22 x 28 palcev</translation>
 <translation id="5573090972398558474">Vaša organizacija je blokirala to stran v anonimnem načinu.</translation>
 <translation id="5573641252776268565">Urejanje potnega lista</translation>
+<translation id="5575473780076478375">Anonimna razširitev: <ph name="EXTENSION_NAME" /></translation>
 <translation id="5580958916614886209">Preverite mesec poteka veljavnosti in poskusite znova</translation>
 <translation id="5582453333200265572">Posodobite osebno izkaznico</translation>
 <translation id="5583442610070676234">Več dejanj za primerjalno tabelo »<ph name="COMPARE_SET_NAME" />«</translation>
@@ -3323,6 +3336,7 @@ V nasprotnem primeru bodo to blokirale nastavitve zasebnosti. S tem bo vsebina, 
 <translation id="6506936645890046535">Lahko zahteva dostop do piškotkov</translation>
 <translation id="6506959208958864820">Kuverta</translation>
 <translation id="6507117483253822672">Pišite samozavestneje kjer koli v spletu</translation>
+<translation id="6508261954199872201">Program: <ph name="APP_NAME" /></translation>
 <translation id="6508722015517270189">Znova zaženite Chrome</translation>
 <translation id="6513005815064132016">Lahko zahteva spremljanje položaja kamere.</translation>
 <translation id="6516242269547757923">Plačujte v Chromu brez uporabe aplikacije banke</translation>
@@ -3788,6 +3802,7 @@ Dodatne podrobnosti:
 <translation id="7319430975418800333">A3</translation>
 <translation id="7320336641823683070">Pomoč pri povezavi</translation>
 <translation id="7328315434053660512">Odpiranje izoliranega okna</translation>
+<translation id="7332053360324989309">Namenski proces: <ph name="SCRIPT_URL" /></translation>
 <translation id="733354035281974745">Preglasitev lokalnega računa v napravi</translation>
 <translation id="7334320624316649418">&amp;Uveljavi razvrstitev</translation>
 <translation id="7335157162773372339">Lahko zahteva uporabo fotoaparata.</translation>
@@ -3861,6 +3876,7 @@ Dodatne podrobnosti:
 <translation id="742435751935045381">Nameščene aplikacije in razširitve v delovnem profilu</translation>
 <translation id="7425037327577270384">Pomoč pri pisanju</translation>
 <translation id="7426745633088095666">Deljeni zavihki</translation>
+<translation id="7427348830195639090">Stran v ozadju: <ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7429429656042611765">Executive</translation>
 <translation id="7430649113830485349">Pregled ključnih dejanj</translation>
 <translation id="7432774160230062882">Potrdite, da ste to res vi, da bo Chromium lahko vnesel podatke za plačilo.</translation>
@@ -3985,6 +4001,7 @@ Dodatne podrobnosti:
 <translation id="7627785503571172573">Photo (Film)</translation>
 <translation id="762844065391966283">Posamezno</translation>
 <translation id="7629058630148860366">Službeni naslov</translation>
+<translation id="7629827748548208700">Zavihek: <ph name="TAB_NAME" /></translation>
 <translation id="7631072086707140121">URL mora biti https.</translation>
 <translation id="7633909222644580952">Podatki o delovanju in poročila o zrušitvah</translation>
 <translation id="7634963626477752453">Shranjeno v mapo <ph name="FOLDER_NAME" /></translation>
@@ -4152,6 +4169,7 @@ Dodatne podrobnosti:
 <translation id="7892865709991296481">nastavitve plačil</translation>
 <translation id="7894280532028510793">Če je črkovanje pravilno, <ph name="BEGIN_LINK" />poskušajte zagnati orodje za omrežno diagnostiko<ph name="END_LINK" />.</translation>
 <translation id="7901831439558593470">Kuverta 7 x 9 palcev</translation>
+<translation id="7903925330883316394">Pripomoček: <ph name="UTILITY_TYPE" /></translation>
 <translation id="7905064834449738336">Ko uporabite geslo, vas Chromium opozori, če je bilo objavljeno v spletu. Pri tem so vaša gesla in uporabniška imena šifrirana, da jih ne more prebrati nihče, vključno z Googlom.</translation>
 <translation id="7906177144646315659">{NUM_HOURS,plural, =1{Ustvarjeno pred 1 uro}one{Ustvarjeno pred {NUM_HOURS} uro}two{Ustvarjeno pred {NUM_HOURS} urama}few{Ustvarjeno pred {NUM_HOURS} urami}other{Ustvarjeno pred {NUM_HOURS} urami}}</translation>
 <translation id="7908648876066812348">Vklapljanje navidezne kartice</translation>
@@ -4232,6 +4250,7 @@ Dodatne podrobnosti:
 <translation id="8028993641010258682">Velikost</translation>
 <translation id="8029829038322015001">Rdeča 1</translation>
 <translation id="8032546467100845887">Transparency</translation>
+<translation id="8035059678007243127">Anonimna stran v predpomnilniku za hitro obnovitev strani: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="8035152190676905274">Pisalo</translation>
 <translation id="803703704549420287">Počisti filtre</translation>
 <translation id="8037117624646282037">Kdo je nedavno uporabljal napravo</translation>
@@ -4397,6 +4416,7 @@ Dodatne podrobnosti:
 <translation id="8312841338723044391">V ŽIVO</translation>
 <translation id="8314036873065514376">Ime trgovca</translation>
 <translation id="8316555157357957253">Pravkar se uporablja</translation>
+<translation id="8318680582681577962">Podokvir PDF-ja za anonimni način: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8319414634934645341">Razširjena raba ključa</translation>
 <translation id="831997045666694187">Večer</translation>
 <translation id="8321448084834652864">Iskalnik lahko kadar koli spremenite v Chromiumovih nastavitvah.</translation>
@@ -4562,6 +4582,7 @@ Dodatne podrobnosti:
 <translation id="8601206103050338563">Preverjanje pristnosti odjemalca TLS WWW</translation>
 <translation id="8604103095921958091">Zaslon s pogoji storitve za »Kupi zdaj, plačaj pozneje« je odprt pri polni višini.</translation>
 <translation id="8605014984308506350">To opozorilo je prikazano, ker spletno mesto ne podpira protokola HTTPS in uporabljate izolirani način. <ph name="LEARN_MORE" /></translation>
+<translation id="8615618338313291042">Anonimna aplikacija: <ph name="APP_NAME" /></translation>
 <translation id="8617269623452051934">podatke o napravi uporabe</translation>
 <translation id="8619130384334725124">Trenutno privzeti iskalnik</translation>
 <translation id="8620276786115098679">Kuverta Kaku 7</translation>
@@ -4702,6 +4723,7 @@ Dodatne podrobnosti:
 <translation id="885730110891505394">Deljenje z Googlom</translation>
 <translation id="8858065207712248076">Chrome priporoča, da ponastavite geslo za <ph name="BEGIN_BOLD" /><ph name="ORG_NAME" /><ph name="END_BOLD" />, če ste ga uporabljali na drugih spletnih mestih.</translation>
 <translation id="885906927438988819">Če je črkovanje pravilno, <ph name="BEGIN_LINK" />poskušajte zagnati orodje za omrežno diagnostiko sistema Windows<ph name="END_LINK" />.</translation>
+<translation id="8859174528519900719">Podokvir: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8861482055962701239">Teh podatkov ni bilo mogoče shraniti v Google Denarnici. Namesto tega so se shranili v Chromu v tej napravi. Chrome bo ob naslednji uporabi ponudil, da jih shranite v Denarnici.</translation>
 <translation id="8863218129525348270">Če želite naslednjič hitreje plačati, shranite kartico v napravo</translation>
 <translation id="8866481888320382733">Napaka pri razčlenjevanju nastavitev pravilnika</translation>
@@ -4735,6 +4757,7 @@ Dodatne podrobnosti:
 <translation id="8910898109640902752">8 x 10 palcev</translation>
 <translation id="8912362522468806198">Račun Google</translation>
 <translation id="8914504000324227558">Znova zaženi Chrome</translation>
+<translation id="8916476537757519021">Podokvir za anonimni način: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8918062451146297192">CVC za navidezno kartico</translation>
 <translation id="8919895429178014996">Skrij vse elemente</translation>
 <translation id="8919989290032064330">Želite potrditi, da ste to vi, za samodejno izpolnjevanje plačilnih sredstev?</translation>

@@ -117,7 +117,6 @@
 <translation id="2174917724755363426">No se completó la instalación. ¿Confirmas que quieres cancelarla?</translation>
 <translation id="2185166961232948079">Chromium: Acceso a la red - <ph name="PAGE_TITLE" /></translation>
 <translation id="2190166659037789668">Error de comprobación de actualizaciones: <ph name="UPDATE_CHECK_ERROR" />.</translation>
-<translation id="2197044454642338662">Cuando usas la misma cuenta en Chromium en todos tus dispositivos, puedes acceder a más de tus datos y continuar desde donde dejaste.</translation>
 <translation id="2199210295479376551">Quitar cuenta de Chromium</translation>
 <translation id="2199625713624030299">Cerrar la Búsqueda en Chrome</translation>
 <translation id="2209877494277346829">Aislar Chromium de otras apps</translation>
@@ -353,7 +352,6 @@
 <translation id="4746050847053251315">¿Deseas salir de Chromium de todos modos?</translation>
 <translation id="4748217263233248895">Se acaba de instalar una actualización de seguridad especial para Chromium. Reinícialo ahora (se restablecerán tus pestañas).</translation>
 <translation id="4771701986670315895">No lo visitaste recientemente. Chromium quitó los permisos de <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> y <ph name="COUNT" /> más.</translation>
-<translation id="4780594963498128279">Accede a más de tu información guardada en Chromium</translation>
 <translation id="4786083865378785874">Si Gemini en Chromium está abierto, el panel lateral permanecerá abierto cuando se crean pestañas nuevas</translation>
 <translation id="479167709087336770">Se usará el mismo corrector ortográfico que se emplea en la Búsqueda de Google. El texto que escribes en el navegador se envía a Google. Puedes modificar este comportamiento en la configuración en cualquier momento.</translation>
 <translation id="4814736265800133385">Usar Chromium sin una cuenta</translation>

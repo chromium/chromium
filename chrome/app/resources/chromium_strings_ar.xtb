@@ -117,7 +117,6 @@
 <translation id="2174917724755363426">لم يكتمل التثبيت. هل تريد فعلاً الإلغاء؟</translation>
 <translation id="2185166961232948079">‏Chromium - تسجيل الدخول إلى الشبكة - <ph name="PAGE_TITLE" /></translation>
 <translation id="2190166659037789668">خطأ في عملية التحقق من التحديث: <ph name="UPDATE_CHECK_ERROR" />.</translation>
-<translation id="2197044454642338662">‏عند استخدام حساب Chromium نفسه على جميع أجهزتك، يمكنك الوصول إلى المزيد من بياناتك والمتابعة من حيث توقفت.</translation>
 <translation id="2199210295479376551">‏إزالة الحساب من Chromium</translation>
 <translation id="2199625713624030299">‏إغلاق "بحث Google في Chrome"</translation>
 <translation id="2209877494277346829">‏عزل Chromium عن التطبيقات الأخرى</translation>
@@ -355,7 +354,6 @@
 <translation id="4746050847053251315">‏هل تريد الخروج من Chromium على أي حال؟</translation>
 <translation id="4748217263233248895">‏تم للتو تطبيق تحديث أمان خاص لمتصفِّح Chromium. يمكنك إعادة التشغيل الآن وستتم استعادة علامات التبويب.</translation>
 <translation id="4771701986670315895">‏لم تتم زيارة هذا الموقع الإلكتروني مؤخرًا، لذلك أزال Chromium إذنَي <ph name="PERMISSION_1" /> و<ph name="PERMISSION_2" /> وأذونات أخرى (<ph name="COUNT" />).</translation>
-<translation id="4780594963498128279">‏الوصول إلى المزيد من معلوماتك المحفوظة في Chromium</translation>
 <translation id="4786083865378785874">‏إذا كان "Gemini في Chromium" مفتوحًا، ستبقى اللوحة الجانبية مفتوحة عند إنشاء علامات تبويب جديدة</translation>
 <translation id="479167709087336770">‏يستخدم ذلك المدقق الإملائي نفسه الذي يتم استخدامه في "بحث Google". ويتم إرسال النص الذي تكتبه في المتصفّح إلى Google. يمكنك دائمًا تغيير هذا السلوك في الإعدادات.</translation>
 <translation id="4814736265800133385">‏استخدام Chromium بدون حساب</translation>

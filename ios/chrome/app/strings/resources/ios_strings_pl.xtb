@@ -391,7 +391,6 @@
 <translation id="2122754583996902531">Twoja przeglądarka jest zarządzana. <ph name="BEGIN_LINK" />Więcej informacji<ph name="END_LINK" /></translation>
 <translation id="2139867232736819575">Wyszukaj skopiowany tekst</translation>
 <translation id="2140913838150159519">Przypnij kartę</translation>
-<translation id="2147127444698817042">Dostępna tylko na iPhonie</translation>
 <translation id="2148799636999124959">Łatwo loguj się na stronach i w aplikacjach przy użyciu zapisanych haseł.</translation>
 <translation id="2149968176347646218">Połączenie nie jest bezpieczne</translation>
 <translation id="2149973817440762519">Edytuj zakładkę</translation>
@@ -465,7 +464,6 @@
 <translation id="2362083820973145409">Zalogowano jako <ph name="USER_NAME" />. <ph name="USER_EMAIL" />. Otwiera ustawienia.</translation>
 <translation id="2367025302166767427">Nie udało się uzupełnić informacji</translation>
 <translation id="2371084566192454134">Karty i grupy kart</translation>
-<translation id="2371303771137626249">Nowa</translation>
 <translation id="2375947780110007467">Google używa treści i adresów URL udostępnionych kart. Bieżąca karta jest udostępniana na nowych czatach. W każdej chwili możesz zmienić to ustawienie.</translation>
 <translation id="2381405137052800939">Podstawowe</translation>
 <translation id="2384692388811649784">Ukrywaj karty incognito</translation>
@@ -1725,7 +1723,6 @@ Funkcja Handoff musi być też włączona w sekcji Ogólne w Ustawieniach, a urz
 <translation id="6368102751067608420">Aby usunąć wszystkie dane menedżera haseł</translation>
 <translation id="6372558618707314581">Otwórz dowolną stronę</translation>
 <translation id="6374469231428023295">Spróbuj jeszcze raz</translation>
-<translation id="6374514103145916800">Zapytaj</translation>
 <translation id="6381241974485088375">Tutaj możesz w każdej chwili dostosować stronę nowej karty</translation>
 <translation id="6383719166112032471">Otwórz lokalizację…</translation>
 <translation id="6387994324662817823">Hasła są zapisywane w Menedżerze haseł Google tylko na tym urządzeniu.</translation>
@@ -2096,7 +2093,6 @@ Możesz to wznowić w dowolnym momencie.</translation>
 <translation id="7506817096924591340"><ph name="FILENAME" /> (<ph name="FILESIZE" />).</translation>
 <translation id="7508728395076009983">Aby zablokować karty incognito, skonfiguruj Touch ID, Face ID lub hasło.</translation>
 <translation id="750886945254958667">Zachowaj tę grupę, aby później dodać karty, lub opuść ją, jeśli nie chcesz już mieć do niej dostępu</translation>
-<translation id="7511099437872594216">Karty</translation>
 <translation id="7511727374778217603">{COUNT,plural, =1{Dodaj maksymalnie 1 kartę}few{Dodaj maksymalnie {COUNT} karty}many{Dodaj maksymalnie {COUNT} kart}other{Dodaj maksymalnie {COUNT} karty}}</translation>
 <translation id="7512909159512473473">Wpisz hasło wielowyrazowe…</translation>
 <translation id="7514365320538308">Pobierz</translation>
@@ -2477,7 +2473,6 @@ Możesz to wznowić w dowolnym momencie.</translation>
 <translation id="8639963783467694461">Ustawienia autouzupełniania</translation>
 <translation id="8642417828095157370">Udostępniasz karty, aby otrzymywać lepsze odpowiedzi</translation>
 <translation id="8643403533759285912">Usuń grupę</translation>
-<translation id="8646357898207744479">Obiektyw</translation>
 <translation id="8654802032646794042">Anuluj</translation>
 <translation id="8655861111558401309">Wybierz opcję Usuń dane przeglądania.</translation>
 <translation id="8659875081143553823">Chwileczkę</translation>

@@ -391,7 +391,6 @@
 <translation id="2122754583996902531">आपका ब्राउज़र मैनेज किया गया है. <ph name="BEGIN_LINK" />ज़्यादा जानें<ph name="END_LINK" /></translation>
 <translation id="2139867232736819575">आपका कॉपी किया गया टेक्स्ट</translation>
 <translation id="2140913838150159519">टैब पिन करना</translation>
-<translation id="2147127444698817042">यह सुविधा सिर्फ़ iPhone पर उपलब्ध है</translation>
 <translation id="2148799636999124959">सेव किए गए पासवर्ड की मदद से, साइटों और ऐप्लिकेशन में तेज़ी से साइन इन करें.</translation>
 <translation id="2149968176347646218">कनेक्शन सुरक्षित नहीं है</translation>
 <translation id="2149973817440762519">बुकमार्क में बदलाव करें</translation>
@@ -465,7 +464,6 @@
 <translation id="2362083820973145409"><ph name="USER_NAME" /> के तौर पर साइन इन किया गया. <ph name="USER_EMAIL" />. इस बटन से सेटिंग खुलती है.</translation>
 <translation id="2367025302166767427">जानकारी भरने में समस्या आ रही है</translation>
 <translation id="2371084566192454134">टैब और टैब ग्रुप</translation>
-<translation id="2371303771137626249">नया</translation>
 <translation id="2375947780110007467">Google, शेयर किए गए टैब का कॉन्टेंट और यूआरएल इस्तेमाल करता है. नई चैट शुरू करने पर, आपका मौजूदा टैब शेयर हो जाता है. इस सेटिंग को कभी भी बदला जा सकता है.</translation>
 <translation id="2381405137052800939">मूलभूत बातें</translation>
 <translation id="2384692388811649784">गुप्त टैब छिपाएं</translation>
@@ -1726,7 +1724,6 @@ Handoff को Settings के General अनुभाग में भी स�
 <translation id="6368102751067608420">पासवर्ड मैनेजर का पूरा डेटा मिटाने के लिए पेज</translation>
 <translation id="6372558618707314581">किसी भी पेज पर जाएं</translation>
 <translation id="6374469231428023295">फिर से कोशिश करें</translation>
-<translation id="6374514103145916800">पूछें</translation>
 <translation id="6381241974485088375">यहां से 'नया टैब' पेज को कभी भी अपनी पसंद के मुताबिक बनाएं</translation>
 <translation id="6383719166112032471">जगह की जानकारी की सेटिंग खोलें…</translation>
 <translation id="6387994324662817823">पासवर्ड, सिर्फ़ इस डिवाइस में Google पासवर्ड मैनेजर में सेव हैं.</translation>
@@ -2098,7 +2095,6 @@ Handoff को Settings के General अनुभाग में भी स�
 <translation id="7506817096924591340"><ph name="FILENAME" /> (<ph name="FILESIZE" />).</translation>
 <translation id="7508728395076009983">अपने गुप्त टैब लॉक करने के लिए, Touch ID, Face ID या Passcode सेट अप करें.</translation>
 <translation id="750886945254958667">बाद में टैब जोड़ने के लिए, इस ग्रुप को बनाए रखें या छोड़ दें</translation>
-<translation id="7511099437872594216">टैब</translation>
 <translation id="7511727374778217603">{COUNT,plural, =1{ज़्यादा से ज़्यादा 1 टैब जोड़ें}one{ज़्यादा से ज़्यादा {COUNT} टैब जोड़ें}other{ज़्यादा से ज़्यादा {COUNT} जोड़ें}}</translation>
 <translation id="7512909159512473473">लंबा पासवर्ड डालें…</translation>
 <translation id="7514365320538308">डाउनलोड करें</translation>
@@ -2479,7 +2475,6 @@ Handoff को Settings के General अनुभाग में भी स�
 <translation id="8639963783467694461">ऑटोमैटिक भरना की सेटिंग...</translation>
 <translation id="8642417828095157370">आपको ज़्यादा काम के जवाब देने के लिए, टैब शेयर किए जाते हैं</translation>
 <translation id="8643403533759285912">ग्रुप मिटाएं</translation>
-<translation id="8646357898207744479">Lens</translation>
 <translation id="8654802032646794042">रद्द करें</translation>
 <translation id="8655861111558401309">'ब्राउज़िंग डेटा मिटाएं' को चुनें</translation>
 <translation id="8659875081143553823">बस एक सेकंड</translation>

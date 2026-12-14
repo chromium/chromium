@@ -391,7 +391,6 @@
 <translation id="2122754583996902531">Jūsų naršyklė tvarkoma. <ph name="BEGIN_LINK" />Sužinokite daugiau<ph name="END_LINK" /></translation>
 <translation id="2139867232736819575">Ieškoti nukopijuoto teksto</translation>
 <translation id="2140913838150159519">Skirtuko prisegimas</translation>
-<translation id="2147127444698817042">Pasiekiama tik „iPhone“</translation>
 <translation id="2148799636999124959">Sparčiai prisijunkite prie svetainių ir programų naudodami išsaugotus slaptažodžius.</translation>
 <translation id="2149968176347646218">Ryšys nėra saugus</translation>
 <translation id="2149973817440762519">Redaguoti žymes</translation>
@@ -465,7 +464,6 @@
 <translation id="2362083820973145409">Prisijungta kaip <ph name="USER_NAME" />. <ph name="USER_EMAIL" />. Atidaromi nustatymai.</translation>
 <translation id="2367025302166767427">Kilo problemų pildant informaciją</translation>
 <translation id="2371084566192454134">Skirtukai ir skirtukų grupės</translation>
-<translation id="2371303771137626249">Naujas</translation>
 <translation id="2375947780110007467">„Google“ naudoja bendrinamų skirtukų turinį ir URL. Dabartinis skirtukas bendrinamas naujuose pokalbiuose. Galite bet kada pakeisti šį nustatymą.</translation>
 <translation id="2381405137052800939">Pagrindiniai</translation>
 <translation id="2384692388811649784">Slėpti inkognito skirtukus</translation>
@@ -1725,7 +1723,6 @@ Be to, reikia įgalinti „Handoff“ nustatymų skiltyje „Bendrieji“, o įr
 <translation id="6368102751067608420">Jei norite ištrinti visus slaptažodžių tvarkyklės duomenis</translation>
 <translation id="6372558618707314581">Eikite į bet kurį puslapį, kuris jums patinka</translation>
 <translation id="6374469231428023295">Bandyti dar kartą</translation>
-<translation id="6374514103145916800">Klausti</translation>
 <translation id="6381241974485088375">Tinkinkite naujo skirtuko puslapį bet kada iš čia</translation>
 <translation id="6383719166112032471">Atidaryti vietą…</translation>
 <translation id="6387994324662817823">Slaptažodžiai saugomi „Google“ slaptažodžių tvarkytuvėje tik šiame įrenginyje.</translation>
@@ -2096,7 +2093,6 @@ Galite bet kada paleisti iš naujo.</translation>
 <translation id="7506817096924591340"><ph name="FILENAME" /> (<ph name="FILESIZE" />).</translation>
 <translation id="7508728395076009983">Norėdami užrakinti inkognito skirtukus, nustatykite „Touch ID“, „Face ID“ arba slaptažodį.</translation>
 <translation id="750886945254958667">Išsaugokite šią grupę, kad galėtumėte vėliau pridėti skirtukų, arba išeikite, jei nebenorite jos pasiekti</translation>
-<translation id="7511099437872594216">Skirtukai</translation>
 <translation id="7511727374778217603">{COUNT,plural, =1{Pridėkite ne daugiau kaip vieną skirtuką}one{Pridėkite daugiausia {COUNT} skirtuką}few{Pridėkite daugiausia {COUNT} skirtukus}many{Pridėkite daugiausia {COUNT} skirtuko}other{Pridėkite daugiausia {COUNT} skirtukų}}</translation>
 <translation id="7512909159512473473">Įvesti slaptafrazę…</translation>
 <translation id="7514365320538308">Atsisiųsti</translation>
@@ -2477,7 +2473,6 @@ Galite bet kada paleisti iš naujo.</translation>
 <translation id="8639963783467694461">Automatinio pildymo nustatymai</translation>
 <translation id="8642417828095157370">Skirtukai bendrinami, kad gautumėte aktualesnius atsakymus</translation>
 <translation id="8643403533759285912">Ištrinti grupę</translation>
-<translation id="8646357898207744479">Lens</translation>
 <translation id="8654802032646794042">Atšaukti</translation>
 <translation id="8655861111558401309">Pasirinkite „Ištrinti naršymo duomenis“</translation>
 <translation id="8659875081143553823">Šiek tiek palaukite</translation>

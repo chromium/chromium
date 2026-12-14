@@ -117,7 +117,6 @@
 <translation id="2174917724755363426">A telepítés még nem fejeződött be. Biztosan megszakítja a műveletet?</translation>
 <translation id="2185166961232948079">Chromium – Hálózati bejelentkezés – <ph name="PAGE_TITLE" /></translation>
 <translation id="2190166659037789668">Frissítés-ellenőrzési hiba: <ph name="UPDATE_CHECK_ERROR" />.</translation>
-<translation id="2197044454642338662">Ha az összes eszközén ugyanazt a fiókot használja a Chromiumban, több adathoz férhet hozzá, és ott folytathatja, ahol abbahagyta.</translation>
 <translation id="2199210295479376551">Fiók eltávolítása a Chromiumból</translation>
 <translation id="2199625713624030299">A Keresés a Chrome-ban bezárása</translation>
 <translation id="2209877494277346829">A Chromium elkülönítése más alkalmazásoktól</translation>
@@ -355,7 +354,6 @@
 <translation id="4746050847053251315">Biztosan kilép a Chromiumból?</translation>
 <translation id="4748217263233248895">A rendszer egy speciális biztonsági frissítést alkalmazott a Chromiumon. Indítsa újra a számítógépet, a lapokat majd mi visszaállítjuk.</translation>
 <translation id="4771701986670315895">Nem látogatta meg mostanában. A Chromium eltávolította a következőket: <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> és további <ph name="COUNT" />.</translation>
-<translation id="4780594963498128279">Hozzáférés több mentett Chromium-adathoz</translation>
 <translation id="4786083865378785874">Ha a Gemini a Chromiumban szolgáltatás meg van nyitva, az oldalsó panel megnyitva marad új lapok létrehozásakor</translation>
 <translation id="479167709087336770">A szolgáltatás ugyanazt a helyesírás-ellenőrzést használja, mint a Google Kereső. A begépelt szöveget a böngésző elküldi a Google-nak. A beállítások között ezt bármikor módosíthatja.</translation>
 <translation id="4814736265800133385">Chromium használata fiók nélkül</translation>

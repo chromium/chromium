@@ -391,7 +391,6 @@
 <translation id="2122754583996902531">మీ బ్రౌజర్ మేనేజ్ చేయబడుతుంది. <ph name="BEGIN_LINK" />మరింత తెలుసుకోండి<ph name="END_LINK" /></translation>
 <translation id="2139867232736819575">మీరు కాపీ చేసిన వచనం కోసం వెతకండి</translation>
 <translation id="2140913838150159519">ట్యాబ్‌ను పిన్ చేయండి</translation>
-<translation id="2147127444698817042">iPhoneలో మాత్రమే అందుబాటులో ఉంది</translation>
 <translation id="2148799636999124959">సేవ్ చేసిన మీ పాస్‌వర్డ్‌లతో సైట్‌లు, యాప్‌లకు త్వరగా సైన్ ఇన్ చేయండి.</translation>
 <translation id="2149968176347646218">కనెక్షన్ సురక్షితంగా లేదు</translation>
 <translation id="2149973817440762519">బుక్‌మార్క్‌ను ఎడిట్ చేయండి</translation>
@@ -465,7 +464,6 @@
 <translation id="2362083820973145409"><ph name="USER_NAME" />గా సైన్ ఇన్ చేశారు. <ph name="USER_EMAIL" />. సెట్టింగ్‌లను తెరుస్తుంది.</translation>
 <translation id="2367025302166767427">మీ సమాచారాన్ని ఫిల్ చేయడంలో సమస్య ఏర్పడింది</translation>
 <translation id="2371084566192454134">ట్యాబ్‌లు, ట్యాబ్ గ్రూప్‌లు</translation>
-<translation id="2371303771137626249">కొత్తది</translation>
 <translation id="2375947780110007467">షేర్ అవుతున్న ట్యాబ్‌ల కంటెంట్‌ను, URLను Google ఉపయోగిస్తుంది. మీ ప్రస్తుత ట్యాబ్, కొత్త చాట్‌లలో షేర్ అవుతుంది. మీరు ఈ సెట్టింగ్‌ను ఎప్పుడు కావాలంటే అప్పుడు మార్చవచ్చు.</translation>
 <translation id="2381405137052800939">ప్రాథమికాలు</translation>
 <translation id="2384692388811649784">అజ్ఞాత ట్యాబ్‌లను దాచండి</translation>
@@ -1726,7 +1724,6 @@
 <translation id="6368102751067608420">పాస్‌వర్డ్ మేనేజర్ డేటాను అంతటినీ తొలగించడానికి</translation>
 <translation id="6372558618707314581">మీకు నచ్చిన ఏ పేజీకైనా వెళ్లండి</translation>
 <translation id="6374469231428023295">మళ్లీ ట్రై చేయండి</translation>
-<translation id="6374514103145916800">అడగండి</translation>
 <translation id="6381241974485088375">మీ కొత్త ట్యాబ్ పేజీని ఇక్కడి నుండి ఎప్పుడైనా అనుకూలంగా మార్చండి</translation>
 <translation id="6383719166112032471">లొకేషన్‌ను తెరవండి…</translation>
 <translation id="6387994324662817823">పాస్‌వర్డ్‌లు ఈ పరికరంలోని Google Password Managerలో మాత్రమే సేవ్ చేయబడతాయి.</translation>
@@ -2098,7 +2095,6 @@
 <translation id="7506817096924591340"><ph name="FILENAME" /> (<ph name="FILESIZE" />).</translation>
 <translation id="7508728395076009983">మీ అజ్ఞాత ట్యాబ్‌లను లాక్ చేయడానికి, టచ్ ID, ఫేస్ ID లేదా పాస్‌కోడ్‌ను సెటప్ చేయండి.</translation>
 <translation id="750886945254958667">తర్వాత ట్యాబ్‌లను జోడించడానికి ఈ గ్రూప్‌ను అలాగే ఉంచుకోండి లేదా మీరు ఇకపై దీనికి యాక్సెస్ చేయకూడదనుకుంటే వదిలివేయండి</translation>
-<translation id="7511099437872594216">ట్యాబ్‌లు</translation>
 <translation id="7511727374778217603">{COUNT,plural, =1{గరిష్ఠంగా 1 ట్యాబ్‌ను జోడించండి}other{గరిష్ఠంగా {COUNT} ట్యాబ్‌లను జోడించండి}}</translation>
 <translation id="7512909159512473473">రహస్య పదబంధాన్ని ఎంటర్ చేయండి…</translation>
 <translation id="7514365320538308">డౌన్‌లోడ్ చేయండి</translation>
@@ -2479,7 +2475,6 @@
 <translation id="8639963783467694461">స్వీయపూర్తి సెట్టింగ్‌లు</translation>
 <translation id="8642417828095157370">మరిన్ని సందర్భోచితమైన సమాధానాల కోసం, ట్యాబ్‌లు షేర్ అయ్యాయి</translation>
 <translation id="8643403533759285912">గ్రూప్‌ను తొలగించడం</translation>
-<translation id="8646357898207744479">Lens</translation>
 <translation id="8654802032646794042">రద్దు చేయండి</translation>
 <translation id="8655861111558401309">'బ్రౌజింగ్ డేటాను తొలగించండి' ఆప్షన్‌ను ఎంచుకోండి</translation>
 <translation id="8659875081143553823">ఒక క్షణం వేచి ఉండండి</translation>

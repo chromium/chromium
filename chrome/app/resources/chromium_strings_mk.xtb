@@ -119,7 +119,6 @@
 <translation id="2174917724755363426">Инсталирањето не е завршено. Дали сигурно сакате да го откажете?</translation>
 <translation id="2185166961232948079">Chromium - Мрежно најавување - <ph name="PAGE_TITLE" /></translation>
 <translation id="2190166659037789668">Грешка при проверка за ажурирање: <ph name="UPDATE_CHECK_ERROR" />.</translation>
-<translation id="2197044454642338662">Кога ја користите истата сметка во Chromium на сите ваши уреди, може да добиете повеќе од вашите податоци и да продолжите од каде што сте застанале.</translation>
 <translation id="2199210295479376551">Отстранете ја сметката од Chromium</translation>
 <translation id="2199625713624030299">Затвори ја „’Пребарување‘ во Chrome“</translation>
 <translation id="2209877494277346829">Изолирај го Chromium од другите апликации</translation>
@@ -357,7 +356,6 @@
 <translation id="4746050847053251315">Сепак да се напушти Chromium?</translation>
 <translation id="4748217263233248895">Тукушто применивме посебно безбедносно ажурирање за Chromium. Рестартирајте сега и ќе ви ги вратиме картичките.</translation>
 <translation id="4771701986670315895">Не сте дошле одамна. Chromium ги отстрани следниве дозволи: <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> и уште <ph name="COUNT" />.</translation>
-<translation id="4780594963498128279">Добијте повеќе од зачуваните податоци во Chromium</translation>
 <translation id="4786083865378785874">Ако е отворен Gemini во Chromium, страничната табла ќе остане отворена при создавањето нови картички</translation>
 <translation id="479167709087336770">Услугава ја користи истата проверка на правопис што се користи и во „Пребарување на Google“. Текстот што ќе го напишете во прелистувачот се испраќа до Google. Ваквото однесување може да го смените во поставки во секое време.</translation>
 <translation id="4814736265800133385">Користи Chromium без сметка</translation>

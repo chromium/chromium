@@ -391,7 +391,6 @@
 <translation id="2122754583996902531">Ваш браўзер знаходзіцца пад кіраваннем. <ph name="BEGIN_LINK" />Даведацца больш<ph name="END_LINK" /></translation>
 <translation id="2139867232736819575">Пошук скапіраванага тэксту</translation>
 <translation id="2140913838150159519">Замацаванне ўкладкі</translation>
-<translation id="2147127444698817042">Даступна толькі на iPhone</translation>
 <translation id="2148799636999124959">Выкарыстоўвайце захаваныя паролі, каб хутка ўваходзіць на сайты і ў праграмы.</translation>
 <translation id="2149968176347646218">Падключэнне не з’яўляецца бяспечным</translation>
 <translation id="2149973817440762519">Рэдагаваць закладку</translation>
@@ -465,7 +464,6 @@
 <translation id="2362083820973145409">Вы ўвайшлі як <ph name="USER_NAME" />. <ph name="USER_EMAIL" />. Кнопка адкрывае налады.</translation>
 <translation id="2367025302166767427">Не ўдаецца запоўніць інфармацыю</translation>
 <translation id="2371084566192454134">Укладкі і групы ўкладак</translation>
-<translation id="2371303771137626249">Новая</translation>
 <translation id="2375947780110007467">Google выкарыстоўвае змесціва і URL-адрасы абагуленых укладак. Бягучая ўкладка абагульваецца ў новых чатах. Гэту наладу можна змяніць у любы час.</translation>
 <translation id="2381405137052800939">Асновы</translation>
 <translation id="2384692388811649784">Хаваць укладкі ў рэжыме інкогніта</translation>
@@ -1726,7 +1724,6 @@
 <translation id="6368102751067608420">Выдаленне ўсіх даных менеджара пароляў</translation>
 <translation id="6372558618707314581">Выберыце любую старонку і перайдзіце на яе.</translation>
 <translation id="6374469231428023295">Паўтарыць спробу</translation>
-<translation id="6374514103145916800">Задаць пытанне</translation>
 <translation id="6381241974485088375">Тут можна ў любы час наладзіць старонку новай укладкі</translation>
 <translation id="6383719166112032471">Адкрыць адрас…</translation>
 <translation id="6387994324662817823">Паролі захоўваюцца ў Менеджары пароляў Google толькі на гэтай прыладзе.</translation>
@@ -2098,7 +2095,6 @@
 <translation id="7506817096924591340"><ph name="FILENAME" /> (<ph name="FILESIZE" />).</translation>
 <translation id="7508728395076009983">Каб блакіраваць свае ўкладкі ў рэжыме інкогніта, наладзьце Touch ID, Face ID або код доступу.</translation>
 <translation id="750886945254958667">Вы можаце захаваць гэту групу, каб дадаць укладкі пазней, ці выйсці з яе, калі доступ да гэтай групы вам больш не патрэбны</translation>
-<translation id="7511099437872594216">Укладкі</translation>
 <translation id="7511727374778217603">{COUNT,plural, =1{Можна дадаць не больш за 1 укладку}one{Можна дадаць да {COUNT} укладкі}few{Можна дадаць да {COUNT} укладак}many{Можна дадаць да {COUNT} укладак}other{Можна дадаць да {COUNT} укладкі}}</translation>
 <translation id="7512909159512473473">Увесці фразу-пароль…</translation>
 <translation id="7514365320538308">Спампаваць</translation>
@@ -2479,7 +2475,6 @@
 <translation id="8639963783467694461">Налады аўтазапаўнення</translation>
 <translation id="8642417828095157370">Укладкі абагульваюцца, каб адказы былі больш рэлевантнымі</translation>
 <translation id="8643403533759285912">Выдаліць групу</translation>
-<translation id="8646357898207744479">Аб’ектыў</translation>
 <translation id="8654802032646794042">Скасаваць</translation>
 <translation id="8655861111558401309">Націсніце "Выдаліць даныя пра работу ў браўзеры".</translation>
 <translation id="8659875081143553823">Секунду</translation>

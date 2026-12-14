@@ -391,7 +391,6 @@
 <translation id="2122754583996902531">သင်၏ဘရောင်ဇာကို စီမံခန့်ခွဲထားသည်။ <ph name="BEGIN_LINK" />ပိုမိုလေ့လာရန်<ph name="END_LINK" /></translation>
 <translation id="2139867232736819575">သင်မိတ္တူကူးထားသည့် စာသားကို ရှာဖွေပါ</translation>
 <translation id="2140913838150159519">တဘ် ပင်ထိုးခြင်း</translation>
-<translation id="2147127444698817042">iPhone တွင်သာ ရနိုင်သည်</translation>
 <translation id="2148799636999124959">သိမ်းထားသည့် စကားဝှက်များဖြင့် ဝဘ်ဆိုက်နှင့် အက်ပ်များသို့ လွယ်ကူစွာ လက်မှတ်ထိုးဝင်နိုင်သည်။</translation>
 <translation id="2149968176347646218">ချိတ်ဆက်မှုသည် မလုံခြုံပါ</translation>
 <translation id="2149973817440762519">စာညှပ် တည်းဖြတ်ရန်</translation>
@@ -465,7 +464,6 @@
 <translation id="2362083820973145409"><ph name="USER_NAME" /> အဖြစ် လက်မှတ်ထိုးဝင်ထားသည်။ <ph name="USER_EMAIL" />။ ဆက်တင်များ ဖွင့်ပေးသည်။</translation>
 <translation id="2367025302166767427">အချက်အလက်ဖြည့်ရာတွင် ပြဿနာရှိနေသည်</translation>
 <translation id="2371084566192454134">တဘ်နှင့် တဘ်အုပ်စုများ</translation>
-<translation id="2371303771137626249">အသစ်</translation>
 <translation id="2375947780110007467">Google သည် မျှဝေထားသော တဘ်များ၏ အကြောင်းအရာနှင့် URL တို့ကို အသုံးပြုသည်။ ချတ်အသစ်များတွင် သင့်လက်ရှိတဘ်ကို မျှဝေသည်။ ဤဆက်တင်ကို အချိန်မရွေးပြောင်းနိုင်သည်။</translation>
 <translation id="2381405137052800939">အခြေခံများ</translation>
 <translation id="2384692388811649784">ရုပ်ဖျက်တဘ်များ ဖျောက်ရန်</translation>
@@ -1721,7 +1719,6 @@ Handoff ကို ဆက်တင်များ၏ ယေဘူယျအပိ�
 <translation id="6368102751067608420">Password Manager ဒေတာအားလုံး ဖျက်ရန်</translation>
 <translation id="6372558618707314581">သင်နှစ်သက်သော မည်သည့်စာမျက်နှာသို့မဆို သွားပါ</translation>
 <translation id="6374469231428023295">ထပ်စမ်းကြည့်ပါ</translation>
-<translation id="6374514103145916800">မေးရန်</translation>
 <translation id="6381241974485088375">တဘ်စာမျက်နှာအသစ်ကို ဤနေရာတွင် အချိန်မရွေး စိတ်ကြိုက်ပြင်နိုင်သည်</translation>
 <translation id="6383719166112032471">တည်နေရာ ဖွင့်ရန်…</translation>
 <translation id="6387994324662817823">စကားဝှက်များကို ဤစက်တွင်သာရှိသော ‘Google စကားဝှက်မန်နေဂျာ’ သို့ သိမ်းထားသည်။</translation>
@@ -2091,7 +2088,6 @@ Handoff ကို ဆက်တင်များ၏ ယေဘူယျအပိ�
 <translation id="7506817096924591340"><ph name="FILENAME" /> (<ph name="FILESIZE" />)။</translation>
 <translation id="7508728395076009983">သင့် ‘ရုပ်ဖျက်တဘ်များ' လော့ခ်လုပ်ရန် ‘တို့ထိ ID’၊ ’မျက်နှာ ID’ (သို့) ‘လျှို့ဝှက်ကုဒ်’ သတ်မှတ်ပါ။</translation>
 <translation id="750886945254958667">တဘ်များကို နောက်မှထည့်ရန် ဤအုပ်စုကို ဆက်ထားနိုင်သည်။ သို့မဟုတ် ၎င်းကို မသုံးလိုတော့ပါက ထွက်နိုင်သည်</translation>
-<translation id="7511099437872594216">တဘ်များ</translation>
 <translation id="7511727374778217603">{COUNT,plural, =1{တဘ် ၁ ခုအထိ ထည့်ပါ}other{တဘ် {COUNT} ခုအထိ ထည့်ပါ}}</translation>
 <translation id="7512909159512473473">စကားဝှက်စာ ထည့်ရန်…</translation>
 <translation id="7514365320538308">ဒေါင်းလုဒ်</translation>
@@ -2471,7 +2467,6 @@ Handoff ကို ဆက်တင်များ၏ ယေဘူယျအပိ�
 <translation id="8639963783467694461">အလိုလျောက်ဖြည့်စွက်ခြင်း ဆက်တင်များ</translation>
 <translation id="8642417828095157370">ပိုမိုသက်ဆိုင်မှုရှိသော အဖြေများရယူရန်အတွက် တဘ်များကို မျှဝေပါသည်</translation>
 <translation id="8643403533759285912">အုပ်စုဖျက်ရန်</translation>
-<translation id="8646357898207744479">Lens</translation>
 <translation id="8654802032646794042">မလုပ်တော့</translation>
 <translation id="8655861111558401309">‘ဖွင့်ကြည့်ထားသည့်မှတ်တမ်းဒေတာ ဖျက်ရန်’ ကို ရွေးပါ</translation>
 <translation id="8659875081143553823">ခေတ္တစောင့်ပါ</translation>

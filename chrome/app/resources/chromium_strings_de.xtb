@@ -116,7 +116,6 @@
 <translation id="2174917724755363426">Die Installation wurde nicht abgeschlossen. Möchtest du den Vorgang wirklich abbrechen?</translation>
 <translation id="2185166961232948079">Chromium – Netzwerkanmeldung – <ph name="PAGE_TITLE" /></translation>
 <translation id="2190166659037789668">Fehler bei der Prüfung auf Updates: <ph name="UPDATE_CHECK_ERROR" />.</translation>
-<translation id="2197044454642338662">Wenn du auf allen deinen Geräten dasselbe Konto in Chromium verwendest, kannst du auf mehr deiner Daten zugreifen und dort weitermachen, wo du aufgehört hast.</translation>
 <translation id="2199210295479376551">Konto aus Chromium entfernen</translation>
 <translation id="2199625713624030299">Google Suche in Chrome schließen</translation>
 <translation id="2209877494277346829">Chromium von anderen Apps isolieren</translation>
@@ -354,7 +353,6 @@
 <translation id="4746050847053251315">Chromium trotzdem beenden?</translation>
 <translation id="4748217263233248895">Da soeben ein kritisches Sicherheitsupdate für Chromium installiert wurde, solltest du jetzt einen Neustart durchführen. Deine Tabs werden dann automatisch wiederhergestellt.</translation>
 <translation id="4771701986670315895">Du hast diese Website in letzter Zeit nicht besucht. Chromium hat „<ph name="PERMISSION_1" />“, „<ph name="PERMISSION_2" />“ und <ph name="COUNT" /> weitere Berechtigungen entfernt.</translation>
-<translation id="4780594963498128279">Mehr von deinen gespeicherten Chromium-Informationen abrufen</translation>
 <translation id="4786083865378785874">Wenn Gemini in Chromium geöffnet ist, bleibt die Seitenleiste beim Erstellen neuer Tabs geöffnet</translation>
 <translation id="479167709087336770">Es wird dieselbe Rechtschreibprüfung wie in der Google Suche verwendet. Der in den Browser eingegebene Text wird an Google gesendet. Du kannst dies jederzeit in den Einstellungen ändern.</translation>
 <translation id="4814736265800133385">Chromium ohne Konto verwenden</translation>

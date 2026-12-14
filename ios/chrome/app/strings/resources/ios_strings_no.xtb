@@ -391,7 +391,6 @@
 <translation id="2122754583996902531">Nettleseren din administreres. <ph name="BEGIN_LINK" />Finn ut mer<ph name="END_LINK" /></translation>
 <translation id="2139867232736819575">Søk etter teksten du kopierte</translation>
 <translation id="2140913838150159519">Fest en fane</translation>
-<translation id="2147127444698817042">Bare tilgjengelig på iPhone</translation>
 <translation id="2148799636999124959">Du kan enkelt logge på nettsteder og apper med de lagrede passordene dine.</translation>
 <translation id="2149968176347646218">Tilkoblingen er ikke sikker</translation>
 <translation id="2149973817440762519">Rediger bokmerke</translation>
@@ -465,7 +464,6 @@
 <translation id="2362083820973145409">Logget på som <ph name="USER_NAME" />. <ph name="USER_EMAIL" />. Åpner innstillinger.</translation>
 <translation id="2367025302166767427">Kunne ikke fylle ut informasjonen din</translation>
 <translation id="2371084566192454134">Faner og fanegrupper</translation>
-<translation id="2371303771137626249">Ny</translation>
 <translation id="2375947780110007467">Google bruker innholdet i og nettadressen til delte faner. Den aktive fanen deles i nye chatter. Du kan endre denne innstillingen når som helst.</translation>
 <translation id="2381405137052800939">Grunninnstillinger</translation>
 <translation id="2384692388811649784">Skjul inkognitofaner</translation>
@@ -1725,7 +1723,6 @@ Handoff må også være aktivert i Generelt-delen av Innstillinger, og enhetene 
 <translation id="6368102751067608420">For å slette alle dataene i passordlagringen</translation>
 <translation id="6372558618707314581">Gå til en hvilken som helst side</translation>
 <translation id="6374469231428023295">Prøv på nytt</translation>
-<translation id="6374514103145916800">Spør</translation>
 <translation id="6381241974485088375">Du kan tilpasse Ny fane-siden her når som helst</translation>
 <translation id="6383719166112032471">Åpne plassering</translation>
 <translation id="6387994324662817823">Passord lagres i Google Passordlagring kun på denne enheten.</translation>
@@ -2096,7 +2093,6 @@ Du kan starte på nytt når som helst.</translation>
 <translation id="7506817096924591340"><ph name="FILENAME" /> (<ph name="FILESIZE" />).</translation>
 <translation id="7508728395076009983">For å låse inkognitofanene dine, konfigurer Touch ID, Face ID eller en sikkerhetskode.</translation>
 <translation id="750886945254958667">Behold denne gruppen for å legge til faner senere, eller forlat den hvis du ikke vil ha tilgang til den lenger</translation>
-<translation id="7511099437872594216">Faner</translation>
 <translation id="7511727374778217603">{COUNT,plural, =1{Legg til opptil 1 fane}other{Legg til opptil {COUNT} faner}}</translation>
 <translation id="7512909159512473473">Angi en passordfrase…</translation>
 <translation id="7514365320538308">Last ned</translation>
@@ -2477,7 +2473,6 @@ Du kan starte på nytt når som helst.</translation>
 <translation id="8639963783467694461">Innstillinger for autofyll</translation>
 <translation id="8642417828095157370">Faner deles for å gi deg mer relevante svar</translation>
 <translation id="8643403533759285912">Slett gruppen</translation>
-<translation id="8646357898207744479">Lens</translation>
 <translation id="8654802032646794042">Avbryt</translation>
 <translation id="8655861111558401309">Velg Slett nettlesingsdata</translation>
 <translation id="8659875081143553823">Vent litt</translation>

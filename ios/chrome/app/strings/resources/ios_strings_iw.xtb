@@ -391,7 +391,6 @@
 <translation id="2122754583996902531">הדפדפן שלך מנוהל. <ph name="BEGIN_LINK" />מידע נוסף<ph name="END_LINK" /></translation>
 <translation id="2139867232736819575">חיפוש טקסט שהעתקת</translation>
 <translation id="2140913838150159519">הצמדת כרטיסייה</translation>
-<translation id="2147127444698817042">‏התכונה זמינה רק ב-iPhone</translation>
 <translation id="2148799636999124959">תתבצע כניסה אוטומטית לאתרים ולאפליקציות באמצעות הסיסמאות השמורות.</translation>
 <translation id="2149968176347646218">החיבור אינו מאובטח</translation>
 <translation id="2149973817440762519">עריכת סימניות</translation>
@@ -465,7 +464,6 @@
 <translation id="2362083820973145409">נכנסת לחשבון בתור <ph name="USER_NAME" />. <ph name="USER_EMAIL" />. ההגדרות ייפתחו.</translation>
 <translation id="2367025302166767427">הייתה בעיה במילוי הפרטים</translation>
 <translation id="2371084566192454134">כרטיסיות וקבוצות של כרטיסיות</translation>
-<translation id="2371303771137626249">חדש</translation>
 <translation id="2375947780110007467">‏‫Google משתמשת בתוכן ובכתובת ה-URL של הכרטיסיות המשותפות. הכרטיסייה הנוכחית משותפת בשיחות חדשות. אפשר לשנות את ההגדרה הזו בכל שלב.</translation>
 <translation id="2381405137052800939">הגדרות בסיסיות</translation>
 <translation id="2384692388811649784">הסתרת הכרטיסיות הפרטיות</translation>
@@ -1722,7 +1720,6 @@
 <translation id="6368102751067608420">כדי למחוק את כל הנתונים של מנהל הסיסמאות</translation>
 <translation id="6372558618707314581">עוברים לכל דף שרוצים</translation>
 <translation id="6374469231428023295">ניסיון נוסף</translation>
-<translation id="6374514103145916800">יש לי שאלה</translation>
 <translation id="6381241974485088375">אפשר להתאים אישית את דף הכרטיסייה החדשה בכל שלב מכאן</translation>
 <translation id="6383719166112032471">פתיחת המיקום…</translation>
 <translation id="6387994324662817823">‏סיסמאות נשמרות במנהל הסיסמאות של Google במכשיר הזה בלבד.</translation>
@@ -2092,7 +2089,6 @@
 <translation id="7506817096924591340"><ph name="FILENAME" /> ‏(<ph name="FILESIZE" />).</translation>
 <translation id="7508728395076009983">‏כדי לנעול את כרטיסיות המצב האנונימי, יש להגדיר Touch ID,‏ Face ID או קוד גישה.</translation>
 <translation id="750886945254958667">אפשר לשמור את הקבוצה הזו כדי להוסיף כרטיסיות מאוחר יותר, או לעזוב אותה אם אין לך יותר צורך בה</translation>
-<translation id="7511099437872594216">כרטיסיות</translation>
 <translation id="7511727374778217603">{COUNT,plural, =1{אפשר להוסיף רק כרטיסייה אחת}one{אפשר להוסיף עד {COUNT} כרטיסיות}two{אפשר להוסיף עד {COUNT} כרטיסיות}other{אפשר להוסיף עד {COUNT} כרטיסיות}}</translation>
 <translation id="7512909159512473473">הזנת ביטוי סיסמה…</translation>
 <translation id="7514365320538308">הורדה</translation>
@@ -2472,7 +2468,6 @@
 <translation id="8639963783467694461">הגדרות מילוי אוטומטי</translation>
 <translation id="8642417828095157370">הכרטיסיות משותפות כדי ליצור תשובות רלוונטיות יותר</translation>
 <translation id="8643403533759285912">מחיקת הקבוצה</translation>
-<translation id="8646357898207744479">Lens</translation>
 <translation id="8654802032646794042">ביטול</translation>
 <translation id="8655861111558401309">צריך ללחוץ על "מחיקת נתוני הגלישה"</translation>
 <translation id="8659875081143553823">רק רגע</translation>

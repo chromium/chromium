@@ -116,7 +116,6 @@
 <translation id="2174917724755363426">การติดตั้งไม่สมบูรณ์ คุณแน่ใจไหมว่าต้องการยกเลิก</translation>
 <translation id="2185166961232948079">Chromium - หน้าลงชื่อเข้าใช้ของเครือข่าย - <ph name="PAGE_TITLE" /></translation>
 <translation id="2190166659037789668">ข้อผิดพลาดในการตรวจสอบการอัปเดต: <ph name="UPDATE_CHECK_ERROR" /></translation>
-<translation id="2197044454642338662">เมื่อใช้บัญชีเดียวกันใน Chromium บนอุปกรณ์ทุกเครื่อง คุณจะเข้าถึงข้อมูลได้มากขึ้นและดำเนินการต่อจากที่ค้างไว้ได้</translation>
 <translation id="2199210295479376551">นำบัญชีออกจาก Chromium</translation>
 <translation id="2199625713624030299">ปิด Search ใน Chrome</translation>
 <translation id="2209877494277346829">แยก Chromium ออกจากแอปอื่นๆ</translation>
@@ -354,7 +353,6 @@
 <translation id="4746050847053251315">ปิด Chromium ใช่ไหม</translation>
 <translation id="4748217263233248895">ระบบเพิ่งนำการอัปเดตความปลอดภัยพิเศษไปใช้กับ Chromium รีสตาร์ทเลย แล้วเราจะคืนค่าแท็บให้คุณ</translation>
 <translation id="4771701986670315895">คุณไม่ได้เข้าชมเมื่อเร็วๆ นี้ Chromium นำสิทธิ์เข้าถึง<ph name="PERMISSION_1" /> <ph name="PERMISSION_2" /> และอีก <ph name="COUNT" /> รายการออกแล้ว</translation>
-<translation id="4780594963498128279">รับข้อมูล Chromium ที่บันทึกไว้เพิ่มเติม</translation>
 <translation id="4786083865378785874">หาก Gemini ใน Chromium เปิดอยู่ แผงด้านข้างจะเปิดอยู่เมื่อสร้างแท็บใหม่</translation>
 <translation id="479167709087336770">การดำเนินการนี้จะใช้โปรแกรมตรวจตัวสะกดแบบเดียวกับใน Google Search ข้อความที่คุณพิมพ์ในเบราว์เซอร์จะส่งไปยัง Google คุณปรับเปลี่ยนลักษณะการทำงานนี้ได้ทุกเมื่อในการตั้งค่า</translation>
 <translation id="4814736265800133385">ใช้ Chromium โดยไม่มีบัญชี</translation>

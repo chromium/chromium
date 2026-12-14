@@ -641,7 +641,6 @@ Chrome에서 설정을 복구할 수 없습니다.</translation>
 <translation id="7140653346177713799">{COUNT,plural, =0{새 Chrome 업데이트가 있습니다. Chrome을 다시 실행하면 업데이트가 바로 적용됩니다.}=1{새 Chrome 업데이트가 있습니다. Chrome을 다시 실행하면 업데이트가 바로 적용됩니다. 시크릿 창이 다시 열리지 않습니다.}other{새 Chrome 업데이트가 있습니다. Chrome을 다시 실행하면 업데이트가 바로 적용됩니다. 시크릿 창 #개가 다시 열리지 않습니다.}}</translation>
 <translation id="7161904924553537242">신개념 브라우저 - Chrome</translation>
 <translation id="7193885263065350793"><ph name="TIMEOUT_DURATION" /> 동안 사용하지 않으면 조직에서 Chrome을 종료합니다.</translation>
-<translation id="7194833607346290233">저장된 Chrome 정보 더 많이 사용하기</translation>
 <translation id="7274402351400635015">메시지, 문서, 기타 앱에서 링크를 클릭하여 언제든지 Chrome을 사용할 수 있습니다. 작업 표시줄에도 고정됩니다.</translation>
 <translation id="7285616922384953075"><ph name="MANAGER" />에서 Chrome을 관리합니다.</translation>
 <translation id="7285990705317078173">휴대전화에 Chrome을 다운로드하여 가격을 추적하고, 사이트에서 가격이 인하되면 알림을 받으세요.</translation>
@@ -792,7 +791,6 @@ Chrome에서 설정을 복구할 수 없습니다.</translation>
 <translation id="8533056045953418157">Google Chrome을 기본 PDF 뷰어로 설정</translation>
 <translation id="854593887324189900">Google 렌즈로 이 이미지 검색</translation>
 <translation id="8555465886620020932">서비스 오류(<ph name="SERVICE_ERROR" />)가 발생했습니다.</translation>
-<translation id="8563392812123748563">모든 기기의 Chrome에서 동일한 계정을 사용하면 더 많은 데이터를 가져올 수 있고 중단한 부분부터 다시 시작할 수 있습니다.</translation>
 <translation id="8564408666201523086">완료되었습니다. 이제 측면 패널에서 Google 검색을 사용해 탐색 중에도 쉽게 질문할 수 있습니다.</translation>
 <translation id="856656450041460113">언어 목록 검색</translation>
 <translation id="8568499811906962479">Google 검색 패널을 고정하여 탐색 중에 질문할 수 있습니다.</translation>

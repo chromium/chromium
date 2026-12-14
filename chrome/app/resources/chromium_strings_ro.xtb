@@ -117,7 +117,6 @@
 <translation id="2174917724755363426">Instalarea nu este finalizată. Sigur anulezi?</translation>
 <translation id="2185166961232948079">Chromium – conectare la rețea – <ph name="PAGE_TITLE" /></translation>
 <translation id="2190166659037789668">Eroare de verificare a actualizării: <ph name="UPDATE_CHECK_ERROR" />.</translation>
-<translation id="2197044454642338662">Când folosești același cont în Chromium pe toate dispozitivele, poți să accesezi mai multe date și să reiei activitatea de unde ai rămas.</translation>
 <translation id="2199210295479376551">Elimină contul din Chromium</translation>
 <translation id="2199625713624030299">Închide Căutarea în Chrome</translation>
 <translation id="2209877494277346829">Izolează Chromium de alte aplicații</translation>
@@ -355,7 +354,6 @@
 <translation id="4746050847053251315">Ieși din Chromium oricum?</translation>
 <translation id="4748217263233248895">Tocmai a fost aplicată o actualizare de securitate specială pentru Chromium. Repornește acum, iar filele vor fi restabilite.</translation>
 <translation id="4771701986670315895">Nu ai accesat recent site-ul. Chromium a eliminat <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> și încă <ph name="COUNT" />.</translation>
-<translation id="4780594963498128279">Accesează mai multe informații Chromium salvate</translation>
 <translation id="4786083865378785874">Dacă Gemini în Chromium este deschis, panoul lateral rămâne deschis când creezi file noi</translation>
 <translation id="479167709087336770">Folosește același verificator ortografic folosit în Căutarea Google. Textul pe care îl introduci în browser este trimis la Google. Poți schimba acest comportament în setări.</translation>
 <translation id="4814736265800133385">Folosește Chromium fără un cont</translation>

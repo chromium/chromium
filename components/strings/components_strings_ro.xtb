@@ -121,6 +121,7 @@
 <translation id="1198412233443148072"><ph name="MEMBER_FIRST_NAME" /> a eliminat fila <ph name="WEBSITE_TITLE" /></translation>
 <translation id="1201402288615127009">Înainte</translation>
 <translation id="1201895884277373915">Mai multe de la acest site</translation>
+<translation id="1203942045716040624">Worker folosit în comun: <ph name="SCRIPT_URL" /></translation>
 <translation id="1204184165594298176">{0,plural, =1{Fișierul nu poate fi copiat}few{<ph name="FILE_COUNT" /> fișiere nu pot fi copiate}other{<ph name="FILE_COUNT" /> de fișiere nu pot fi copiate}}</translation>
 <translation id="1205344127823614428">Poți completa automat cardurile salvate în Portofelul Google.</translation>
 <translation id="1206967143813997005">Semnătură inițială nevalidă</translation>
@@ -407,6 +408,7 @@
 <translation id="1664389769577564606">Fotopolimer Flexo</translation>
 <translation id="1667730174533834274">să-ți confirme identitatea înainte să modifici setările.</translation>
 <translation id="1668071460721346172">Primește un e-mail</translation>
+<translation id="1670070366970670971">Subcadru PDF: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="1670861525135254448">Salvează vehiculul</translation>
 <translation id="1674504678466460478">Din <ph name="SOURCE_LANGUAGE" /> în <ph name="TARGET_LANGUAGE" /></translation>
 <translation id="1682696192498422849">Cu latura scurtă înainte</translation>
@@ -687,6 +689,7 @@
 <translation id="2154144347038514978">Pornire automată pe dispozitiv</translation>
 <translation id="2154484045852737596">Editează cardul</translation>
 <translation id="2155260325161282517">5 x 7 in</translation>
+<translation id="2156294658807918600">Service worker: <ph name="SCRIPT_URL" /></translation>
 <translation id="2156467141257470387">Poți folosi adresele salvate în toate produsele Google. Această acțiune nu va modifica adresa de serviciu existentă. Adresa se va salva în Contul tău Google, <ph name="ACCOUNT" />.</translation>
 <translation id="2157640075051554492">Notificări privind urmărirea prețurilor</translation>
 <translation id="2161656808144014275">Text</translation>
@@ -703,6 +706,7 @@
 <translation id="2174875517416416684">Tranzacția nu s-a procesat. Nu s-au retras fonduri din contul tău.</translation>
 <translation id="2175630235841878061">Fișierele de peste 100 MB nu sunt disponibile pentru descărcare</translation>
 <translation id="217631816678106981">Nu insera</translation>
+<translation id="2177950615300672361">Fila Incognito: <ph name="TAB_NAME" /></translation>
 <translation id="2178665390943006934">Butonul Actualizează Chrome, activează pentru a actualiza Chrome din setările Chrome</translation>
 <translation id="2178904466768126352">Atacatorii de pe site-ul pe care ai încercat să-l accesezi pot să instaleze software dăunător care fură sau șterge informații cum ar fi parolele, fotografiile, mesajele sau numerele de carduri de credit.</translation>
 <translation id="2179003720612888584"><ph name="SITE_TITLE" />, <ph name="SITE_DOMAIN_NAME" /></translation>
@@ -770,6 +774,7 @@
 <translation id="2277949605527755300"><ph name="URL" /> dorește să-ți urmărească mâinile</translation>
 <translation id="22792995594807632">Este necesară o examinare înainte de descărcare</translation>
 <translation id="2279607542590042584">Cheie de acces • Parole Apple</translation>
+<translation id="2282146716419988068">Proces GPU</translation>
 <translation id="2283340219607151381">Salvează și completează adresele</translation>
 <translation id="2283447177162560884">S-a șters <ph name="PAGE_TITLE" /></translation>
 <translation id="2283599456633275070">Călătorii</translation>
@@ -1008,6 +1013,7 @@
 <translation id="2656194288057285221">Butonul Închide sfatul Chrome, apasă pe Enter pentru a închide</translation>
 <translation id="2657637947725373811">{0,plural, =1{Transferi fișierul confidențial?}few{Transferi fișierele confidențiale?}other{Transferi fișierele confidențiale?}}</translation>
 <translation id="2660779039299703961">Eveniment</translation>
+<translation id="2661315027005813059">Pagină din memoria cache înainte-înapoi: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="2664887757054927933">{COUNT,plural, =0{Niciuna}=1{O parolă (pentru <ph name="DOMAIN_LIST" />)}=2{2 parole (pentru <ph name="DOMAIN_LIST" />)}few{# parole (pentru <ph name="DOMAIN_LIST" />)}other{# de parole (pentru <ph name="DOMAIN_LIST" />)}}</translation>
 <translation id="2666092431469916601">Sus</translation>
 <translation id="2666117266261740852">închide celelalte file sau aplicații;</translation>
@@ -1184,6 +1190,7 @@
 <translation id="2985848978986605722">Folosește tastele săgeată spre stânga sau spre dreapta pentru a naviga prin linkurile sursă.</translation>
 <translation id="2986485254770343131">Se salvează capturile camerei foto</translation>
 <translation id="2987034854559945715">Nu există funcții care corespund</translation>
+<translation id="2988018669686457659">Program de redare de rezervă</translation>
 <translation id="2989742184762224133">Capsare dublă în partea de sus</translation>
 <translation id="2991174974383378012">Permiterea accesului pentru site-uri</translation>
 <translation id="299122504639061328">Gestionează opțiunile prestabilite pentru motoarele de căutare și căutarea pe site</translation>
@@ -1328,6 +1335,7 @@ Pentru a ascunde opțiunile de plată mai târziu, accesează <ph name="BEGIN_LI
 <translation id="3218181027817787318">Relativă</translation>
 <translation id="3218388919950135939">Accesează <ph name="BEGIN_LINK" />acest site nesigur<ph name="END_LINK" /> doar dacă îți asumi riscurile.</translation>
 <translation id="3219056262712778751">Videoclipul s-a pierdut din cauza unei erori necunoscute</translation>
+<translation id="3222066309010235055">Program de redare în avans: <ph name="PRERENDER_CONTENTS_NAME" /></translation>
 <translation id="3223287115535306850">Pictograma de încărcare pentru lansarea aplicației</translation>
 <translation id="3223425961342298674">Folosirea locației nu este permisă</translation>
 <translation id="3225277284238802910">Este necesar <ph name="FIELD_1" /> sau <ph name="FIELD_2" /></translation>
@@ -1602,6 +1610,7 @@ Pentru a ascunde opțiunile de plată mai târziu, accesează <ph name="BEGIN_LI
 <translation id="3676592649209844519">ID dispozitiv:</translation>
 <translation id="3677008721441257057">Ai vrut să accesezi &lt;a href="#" id="dont-proceed-link"&gt;<ph name="DOMAIN" />&lt;/a&gt;?</translation>
 <translation id="3678029195006412963">Solicitarea nu a putut fi semnată</translation>
+<translation id="3678156199662914018">Extensie: <ph name="EXTENSION_NAME" /></translation>
 <translation id="3678529606614285348">Deschide pagina într-o fereastră incognito nouă (Ctrl-Shift-N)</translation>
 <translation id="3678914302246317895">Introdu codul de verificare din <ph name="OTP_LENGTH" /> cifre</translation>
 <translation id="3681007416295224113">Informații despre certificat</translation>
@@ -1638,6 +1647,7 @@ Pentru a ascunde opțiunile de plată mai târziu, accesează <ph name="BEGIN_LI
 <translation id="372429172604983730">Aplicațiile care pot genera această eroare includ software-ul antivirus, firewall, de filtrare web sau proxy.</translation>
 <translation id="3727101516080730231"><ph name="CREATE_GOOGLE_SLIDE_FOCUSED_FRIENDLY_MATCH_TEXT" />, apasă pe Tab, apoi pe Enter pentru a crea rapid o prezentare Google în Prezentări</translation>
 <translation id="3727309136762649052">Spațiu de nume</translation>
+<translation id="3727473233247516571">Subcadru din memoria cache înainte-înapoi: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="3727850735097852673">Pentru a folosi Managerul de parole Google cu macOS Keychain, relansează Chrome și permite accesul Keychain. Filele se vor redeschide după relansare.</translation>
 <translation id="3728173127485570463">Browserul Chrome nu va mai avea nevoie de amprente pentru a completa automat parolele</translation>
 <translation id="3729811201279509483">Adaugă manual file</translation>
@@ -2469,6 +2479,7 @@ Pentru a ascunde opțiunile de plată mai târziu, accesează <ph name="BEGIN_LI
 <translation id="5089810972385038852">Stat</translation>
 <translation id="5093232627742069661">Îndoire în Z</translation>
 <translation id="5093417502834168387">Probleme la conectare? Încearcă altă metodă</translation>
+<translation id="5093569275467863761">Subcadru incognito din memoria cache înainte-înapoi: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="5094747076828555589">Acest server nu a putut dovedi că este <ph name="DOMAIN" />; Chromium nu consideră că certificatul său de securitate este de încredere. Cauza poate fi o configurare greșită sau interceptarea conexiunii de către un atacator.</translation>
 <translation id="5096066272198024688">Ți se salvează informațiile...</translation>
 <translation id="5097099694988056070">Statistici privind dispozitivul, cum ar fi utilizarea CPU/RAM</translation>
@@ -2747,6 +2758,7 @@ Pentru a ascunde opțiunile de plată mai târziu, accesează <ph name="BEGIN_LI
 <translation id="5541546772353173584">Adaugă o adresă de e-mail</translation>
 <translation id="5543452229212526547">Textul, conținutul și adresa URL a paginii pe care scrii vor fi trimise la Google. Conținutul tău nu va fi folosit de evaluatori umani pentru a îmbunătăți AI-ul. Organizația poate să modifice oricând aceste setări.</translation>
 <translation id="5543722831081909240">180 de grade</translation>
+<translation id="554517701842997186">Program de redare</translation>
 <translation id="5546252337258681768">Dispozitiv deblocat</translation>
 <translation id="5548606607480005320">Verificare de siguranță</translation>
 <translation id="554868699913876106">Creează un program de antrenament de 8 săptămâni pentru un maraton de 5 km</translation>
@@ -2767,6 +2779,7 @@ Pentru a ascunde opțiunile de plată mai târziu, accesează <ph name="BEGIN_LI
 <translation id="5572434905385510939">22 x 28 in</translation>
 <translation id="5573090972398558474">Organizația ta a blocat această pagină în modul incognito.</translation>
 <translation id="5573641252776268565">Editează pașaportul</translation>
+<translation id="5575473780076478375">Extensie incognito: <ph name="EXTENSION_NAME" /></translation>
 <translation id="5580958916614886209">Verifică luna în care expiră și încearcă din nou</translation>
 <translation id="5582453333200265572">Actualizează cartea de identitate</translation>
 <translation id="5583442610070676234">Mai multe acțiuni pentru tabelul de comparație <ph name="COMPARE_SET_NAME" /></translation>
@@ -3321,6 +3334,7 @@ Pentru a ascunde opțiunile de plată mai târziu, accesează <ph name="BEGIN_LI
 <translation id="6506936645890046535">Poate solicita accesul la cookie-uri</translation>
 <translation id="6506959208958864820">Plic</translation>
 <translation id="6507117483253822672">Scrie cu mai multă încredere oriunde pe web</translation>
+<translation id="6508261954199872201">Aplicație: <ph name="APP_NAME" /></translation>
 <translation id="6508722015517270189">repornește Chrome;</translation>
 <translation id="6513005815064132016">Poate solicita permisiunea de a urmări poziția camerei</translation>
 <translation id="6516242269547757923">Plătește în Chrome fără să folosești aplicația bancară</translation>
@@ -3786,6 +3800,7 @@ Detalii suplimentare:
 <translation id="7319430975418800333">A3</translation>
 <translation id="7320336641823683070">Ajutor pentru conectare</translation>
 <translation id="7328315434053660512">Deschide o fereastră izolată</translation>
+<translation id="7332053360324989309">Worker dedicat: <ph name="SCRIPT_URL" /></translation>
 <translation id="733354035281974745">Modificarea contului local al dispozitivului</translation>
 <translation id="7334320624316649418">&amp;Repetați reordonarea</translation>
 <translation id="7335157162773372339">Poate solicita permisiunea de a folosi camera</translation>
@@ -3859,6 +3874,7 @@ Detalii suplimentare:
 <translation id="742435751935045381">Extensii și aplicații instalate în profilul de serviciu</translation>
 <translation id="7425037327577270384">Ajută-mă să scriu</translation>
 <translation id="7426745633088095666">File în comun</translation>
+<translation id="7427348830195639090">Pagină de fundal: <ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7429429656042611765">Executive</translation>
 <translation id="7430649113830485349">Examinează acțiunile cheie</translation>
 <translation id="7432774160230062882">Confirmă-ți identitatea pentru ca Chromium să-ți completeze informațiile de plată.</translation>
@@ -3983,6 +3999,7 @@ Detalii suplimentare:
 <translation id="7627785503571172573">Foto (peliculă)</translation>
 <translation id="762844065391966283">Câte unul</translation>
 <translation id="7629058630148860366">Adresa de serviciu</translation>
+<translation id="7629827748548208700">Fila: <ph name="TAB_NAME" /></translation>
 <translation id="7631072086707140121">Adresa URL trebuie să fie https.</translation>
 <translation id="7633909222644580952">Date privind performanța și rapoarte de blocare</translation>
 <translation id="7634963626477752453">S-a salvat în dosarul <ph name="FOLDER_NAME" /></translation>
@@ -4150,6 +4167,7 @@ Detalii suplimentare:
 <translation id="7892865709991296481">setările pentru plăți</translation>
 <translation id="7894280532028510793">Dacă scrierea este corectă, <ph name="BEGIN_LINK" />încearcă să rulezi Diagnosticarea rețelei<ph name="END_LINK" />.</translation>
 <translation id="7901831439558593470">Plic de 7 x 9 inchi</translation>
+<translation id="7903925330883316394">Utilitar: <ph name="UTILITY_TYPE" /></translation>
 <translation id="7905064834449738336">Când folosești o parolă, Chromium te avertizează dacă a fost publicată online. Când face acest lucru, parolele și numele tale de utilizator sunt criptate, astfel încât să nu fie descifrate de nimeni, nici măcar de Google.</translation>
 <translation id="7906177144646315659">{NUM_HOURS,plural, =1{Creat acum o oră}few{Creat acum {NUM_HOURS} ore}other{Creat acum {NUM_HOURS} de ore}}</translation>
 <translation id="7908648876066812348">Se activează cardul virtual</translation>
@@ -4230,6 +4248,7 @@ Detalii suplimentare:
 <translation id="8028993641010258682">Dimensiune</translation>
 <translation id="8029829038322015001">Roșu 1</translation>
 <translation id="8032546467100845887">Transparență</translation>
+<translation id="8035059678007243127">Pagină incognito din memoria cache înainte-înapoi: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="8035152190676905274">Stilou</translation>
 <translation id="803703704549420287">Șterge filtrele</translation>
 <translation id="8037117624646282037">Cine a folosit recent dispozitivul</translation>
@@ -4395,6 +4414,7 @@ Detalii suplimentare:
 <translation id="8312841338723044391">LIVE</translation>
 <translation id="8314036873065514376">Numele comerciantului</translation>
 <translation id="8316555157357957253">Se folosește acum</translation>
+<translation id="8318680582681577962">Subcadru PDF incognito: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8319414634934645341">Utilizare de cheie extinsă</translation>
 <translation id="831997045666694187">Seara</translation>
 <translation id="8321448084834652864">Poți să schimbi oricând motorul de căutare din setările Chromium.</translation>
@@ -4561,6 +4581,7 @@ Detalii suplimentare:
 <translation id="8601206103050338563">Autentificare client TLS WWW</translation>
 <translation id="8604103095921958091">Ecranul cu termenii și condițiile opțiunii Cumpără acum, plătește mai târziu deschis la înălțimea completă.</translation>
 <translation id="8605014984308506350">Avertismentul se afișează deoarece acest site nu acceptă HTTPS, iar tu ești în modul izolat. <ph name="LEARN_MORE" /></translation>
+<translation id="8615618338313291042">Aplicație incognito: <ph name="APP_NAME" /></translation>
 <translation id="8617269623452051934">folosirea dispozitivului</translation>
 <translation id="8619130384334725124">Aplicația prestabilită actuală</translation>
 <translation id="8620276786115098679">Plic Kaku 7</translation>
@@ -4701,6 +4722,7 @@ Detalii suplimentare:
 <translation id="885730110891505394">Permiterea accesului pentru Google</translation>
 <translation id="8858065207712248076">Chrome îți recomandă să resetezi parola pentru <ph name="BEGIN_BOLD" /><ph name="ORG_NAME" /><ph name="END_BOLD" /> dacă ai folosit-o și pe alte site-uri.</translation>
 <translation id="885906927438988819">Dacă scrierea este corectă, <ph name="BEGIN_LINK" />încearcă să rulezi Diagnosticarea rețelei Windows<ph name="END_LINK" />.</translation>
+<translation id="8859174528519900719">Subcadru: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8861482055962701239">Informațiile nu au putut fi salvate în Portofelul Google. Au fost salvate în Chrome pe acest dispozitiv. Chrome îți va oferi opțiunea de a le salva în Portofel data viitoare când le folosești.</translation>
 <translation id="8863218129525348270">Pentru a plăti mai rapid data viitoare, salvează cardul pe dispozitiv</translation>
 <translation id="8866481888320382733">Eroare la analizarea setărilor pentru politică</translation>
@@ -4734,6 +4756,7 @@ Detalii suplimentare:
 <translation id="8910898109640902752">8 x 10 in</translation>
 <translation id="8912362522468806198">Contul Google</translation>
 <translation id="8914504000324227558">Relansați Chrome</translation>
+<translation id="8916476537757519021">Subcadru incognito: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8918062451146297192">CVC pentru cardul virtual</translation>
 <translation id="8919895429178014996">Ascunde toate elementele</translation>
 <translation id="8919989290032064330">Confirmi că ești tu pentru a completa automat metodele de plată?</translation>

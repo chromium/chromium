@@ -119,7 +119,6 @@
 <translation id="2174917724755363426">Տեղադրումը չի ավարտվել։ Իսկապե՞ս ուզում եք չեղարկել։</translation>
 <translation id="2185166961232948079">Chromium – Ցանցի մուտք – <ph name="PAGE_TITLE" /></translation>
 <translation id="2190166659037789668">Թարմացումների ստուգման սխալ՝ <ph name="UPDATE_CHECK_ERROR" />։</translation>
-<translation id="2197044454642338662">Օգտագործելով նույն հաշիվը Chromium-ում ձեր բոլոր սարքերում՝ դուք կարող եք ավելի շատ տվյալներ ստանալ և շարունակել այնտեղից, որտեղ կանգ էիք առել։</translation>
 <translation id="2199210295479376551">Հեռացնել հաշիվը Chromium-ից</translation>
 <translation id="2199625713624030299">Փակել որոնումը Chrome-ում</translation>
 <translation id="2209877494277346829">Մեկուսացնել Chromium-ը այլ հավելվածներից</translation>
@@ -357,7 +356,6 @@
 <translation id="4746050847053251315">Փակե՞լ Chromium-ը։</translation>
 <translation id="4748217263233248895">Chromium-ի անվտանգության կարգավորումները հենց նոր թարմացվել են: Վերագործարկեք Chrome-ը, և ձեր ներդիրները կվերականգնվեն:</translation>
 <translation id="4771701986670315895">Դուք վաղուց չեք այցելել կայք։ Chromium-ը հեռացրել է «<ph name="PERMISSION_1" />», «<ph name="PERMISSION_2" />» ու ևս <ph name="COUNT" /> թույլտվություն։</translation>
-<translation id="4780594963498128279">Օգտագործեք Chromium-ում պահված ձեր ավելի շատ տվյալներ</translation>
 <translation id="4786083865378785874">Եթե «Gemini-ը Chromium-ում» հավելվածը բացված է, նոր ներդիրներ ստեղծելիս կողային վահանակը բացված կմնա</translation>
 <translation id="479167709087336770">Օգտագործվում է միևնույն ուղղագրիչը, ինչ Google Որոնման մեջ: Դիտարկիչում մուտքագրված տեքստերն ուղարկվում են Google-ին: Սա կարող եք փոխել կարգավորումներում։</translation>
 <translation id="4814736265800133385">Օգտագործել Chromium-ն առանց հաշվի</translation>

@@ -391,7 +391,6 @@
 <translation id="2122754583996902531">Tu navegador está administrado. <ph name="BEGIN_LINK" />Más información<ph name="END_LINK" /></translation>
 <translation id="2139867232736819575">Buscar el texto que has copiado</translation>
 <translation id="2140913838150159519">Fijar una pestaña</translation>
-<translation id="2147127444698817042">Solo disponible en iPhone</translation>
 <translation id="2148799636999124959">Inicia sesión rápidamente en sitios y apps con tus contraseñas guardadas.</translation>
 <translation id="2149968176347646218">La conexión no es segura</translation>
 <translation id="2149973817440762519">Editar marcador</translation>
@@ -465,7 +464,6 @@
 <translation id="2362083820973145409">Has iniciado sesión como <ph name="USER_NAME" />. <ph name="USER_EMAIL" />. Abre la configuración.</translation>
 <translation id="2367025302166767427">No se ha podido rellenar tu información</translation>
 <translation id="2371084566192454134">Pestañas y grupos de pestañas</translation>
-<translation id="2371303771137626249">Nuevo</translation>
 <translation id="2375947780110007467">Google usa el contenido y la URL de las pestañas compartidas. Tu pestaña actual se comparte en las conversaciones nuevas. Puedes cambiar este ajuste en cualquier momento.</translation>
 <translation id="2381405137052800939">Configuración básica</translation>
 <translation id="2384692388811649784">Ocultar pestañas de Incógnito</translation>
@@ -1725,7 +1723,6 @@ Handoff también debe estar habilitado en la sección General de Ajustes del sis
 <translation id="6368102751067608420">Para eliminar todos los datos del Gestor de contraseñas</translation>
 <translation id="6372558618707314581">Ve a la página que quieras.</translation>
 <translation id="6374469231428023295">Reintentar</translation>
-<translation id="6374514103145916800">Preguntar</translation>
 <translation id="6381241974485088375">Personaliza la página Nueva pestaña cuando quieras desde aquí</translation>
 <translation id="6383719166112032471">Abrir ubicación…</translation>
 <translation id="6387994324662817823">Las contraseñas se guardan en el Gestor de contraseñas de Google solo en este dispositivo.</translation>
@@ -2096,7 +2093,6 @@ Puedes reiniciar Level Up en cualquier momento.</translation>
 <translation id="7506817096924591340"><ph name="FILENAME" /> (<ph name="FILESIZE" />).</translation>
 <translation id="7508728395076009983">Para bloquear tus pestañas de incógnito, configura Touch ID, Face ID o un código de acceso.</translation>
 <translation id="750886945254958667">Mantén este grupo para añadir pestañas más tarde o abandónalo si ya no quieres tener acceso</translation>
-<translation id="7511099437872594216">Pestañas</translation>
 <translation id="7511727374778217603">{COUNT,plural, =1{Añade 1 pestaña como máximo}other{Añade {COUNT} pestañas como máximo}}</translation>
 <translation id="7512909159512473473">Introducir frase de contraseña…</translation>
 <translation id="7514365320538308">Descargar</translation>
@@ -2477,7 +2473,6 @@ Puedes reiniciar Level Up en cualquier momento.</translation>
 <translation id="8639963783467694461">Configuración de Autocompletar</translation>
 <translation id="8642417828095157370">Las pestañas se comparten para obtener respuestas más pertinentes</translation>
 <translation id="8643403533759285912">Eliminar grupo</translation>
-<translation id="8646357898207744479">Lens</translation>
 <translation id="8654802032646794042">Cancelar</translation>
 <translation id="8655861111558401309">Selecciona Eliminar datos de navegación</translation>
 <translation id="8659875081143553823">Un segundo</translation>

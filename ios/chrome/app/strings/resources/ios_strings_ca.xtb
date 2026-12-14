@@ -391,7 +391,6 @@
 <translation id="2122754583996902531">El navegador està gestionat. <ph name="BEGIN_LINK" />Més informació<ph name="END_LINK" /></translation>
 <translation id="2139867232736819575">Cerca el text que has copiat</translation>
 <translation id="2140913838150159519">Fixar una pestanya</translation>
-<translation id="2147127444698817042">Només disponible a iPhone</translation>
 <translation id="2148799636999124959">Inicia fàcilment la sessió en aplicacions i llocs web amb les contrasenyes desades.</translation>
 <translation id="2149968176347646218">La connexió no és segura</translation>
 <translation id="2149973817440762519">Edita l'adreça d'interès</translation>
@@ -465,7 +464,6 @@
 <translation id="2362083820973145409">Has iniciat la sessió com a <ph name="USER_NAME" />. <ph name="USER_EMAIL" />. Obre la configuració.</translation>
 <translation id="2367025302166767427">Hi ha hagut un problema en emplenar la teva informació</translation>
 <translation id="2371084566192454134">Pestanyes i grups de pestanyes</translation>
-<translation id="2371303771137626249">Nou</translation>
 <translation id="2375947780110007467">Google utilitza el contingut i l'URL de les pestanyes compartides. La pestanya actual es comparteix als xats nous. Pots canviar aquesta opció de configuració en qualsevol moment.</translation>
 <translation id="2381405137052800939">Configuració bàsica</translation>
 <translation id="2384692388811649784">Amaga les pestanyes d'incògnit</translation>
@@ -1726,7 +1724,6 @@ Handoff també ha d'estar activat a la secció General de Configuració, i els v
 <translation id="6368102751067608420">Per suprimir totes les dades del gestor de contrasenyes</translation>
 <translation id="6372558618707314581">Ves a la pàgina que vulguis</translation>
 <translation id="6374469231428023295">Torna-ho a provar</translation>
-<translation id="6374514103145916800">Demana</translation>
 <translation id="6381241974485088375">Personalitza la pàgina Pestanya nova en qualsevol moment des d'aquí</translation>
 <translation id="6383719166112032471">Obre la ubicació…</translation>
 <translation id="6387994324662817823">Les contrasenyes es desen al gestor de contrasenyes de Google només en aquest dispositiu.</translation>
@@ -2098,7 +2095,6 @@ Pots reiniciar Level Up en qualsevol moment.</translation>
 <translation id="7506817096924591340"><ph name="FILENAME" /> (<ph name="FILESIZE" />).</translation>
 <translation id="7508728395076009983">Per bloquejar les pestanyes d'incògnit, configura Touch ID, Face ID o un codi d'accés.</translation>
 <translation id="750886945254958667">Conserva aquest grup per afegir-hi pestanyes més endavant o surt-ne si ja no vols accedir-hi més</translation>
-<translation id="7511099437872594216">Pestanyes</translation>
 <translation id="7511727374778217603">{COUNT,plural, =1{Afegeix fins a 1 pestanya}other{Afegeix fins a {COUNT} pestanyes}}</translation>
 <translation id="7512909159512473473">Introdueix la frase de contrasenya…</translation>
 <translation id="7514365320538308">Baixa</translation>
@@ -2479,7 +2475,6 @@ Pots reiniciar Level Up en qualsevol moment.</translation>
 <translation id="8639963783467694461">Configuració d'emplenament automàtic</translation>
 <translation id="8642417828095157370">Les pestanyes es comparteixen per oferir-te respostes més rellevants</translation>
 <translation id="8643403533759285912">Suprimeix el grup</translation>
-<translation id="8646357898207744479">Lens</translation>
 <translation id="8654802032646794042">Cancel·la</translation>
 <translation id="8655861111558401309">Selecciona Suprimeix les dades de navegació</translation>
 <translation id="8659875081143553823">Un moment</translation>

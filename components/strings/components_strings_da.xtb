@@ -121,6 +121,7 @@ Ellers vil det blive blokeret af dine privatlivsindstillinger. Det giver det ind
 <translation id="1198412233443148072"><ph name="MEMBER_FIRST_NAME" /> har fjernet fanen "<ph name="WEBSITE_TITLE" />"</translation>
 <translation id="1201402288615127009">Næste</translation>
 <translation id="1201895884277373915">Mere fra dette website</translation>
+<translation id="1203942045716040624">Shared Worker: <ph name="SCRIPT_URL" /></translation>
 <translation id="1204184165594298176">{0,plural, =1{FIlen er blokeret, så den ikke kan kopieres}one{<ph name="FILE_COUNT" /> fil er blokeret, så den ikke kan kopieres}other{<ph name="FILE_COUNT" /> filer er blokeret, så de ikke kan kopieres}}</translation>
 <translation id="1205344127823614428">Du kan bruge kort, der er gemt i Wallet, til automatisk udfyldning.</translation>
 <translation id="1206967143813997005">Ugyldig første signatur</translation>
@@ -407,6 +408,7 @@ Ellers vil det blive blokeret af dine privatlivsindstillinger. Det giver det ind
 <translation id="1664389769577564606">Flexografisk fotopolymer</translation>
 <translation id="1667730174533834274">verificere din identitet, før du ændrer indstillinger</translation>
 <translation id="1668071460721346172">Få en mail</translation>
+<translation id="1670070366970670971">PDF-underramme: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="1670861525135254448">Gem køretøj</translation>
 <translation id="1674504678466460478"><ph name="SOURCE_LANGUAGE" /> til <ph name="TARGET_LANGUAGE" /></translation>
 <translation id="1682696192498422849">Kort kant først</translation>
@@ -687,6 +689,7 @@ Ellers vil det blive blokeret af dine privatlivsindstillinger. Det giver det ind
 <translation id="2154144347038514978">Start automatisk på din enhed</translation>
 <translation id="2154484045852737596">Rediger kort</translation>
 <translation id="2155260325161282517">5 x 7 tommer</translation>
+<translation id="2156294658807918600">Scripttjeneste: <ph name="SCRIPT_URL" /></translation>
 <translation id="2156467141257470387">Du kan bruge gemte adresser på tværs af Google-produkter. Dette ændrer ikke din eksisterende arbejdsadresse. Den gemmes på din Google-konto <ph name="ACCOUNT" />.</translation>
 <translation id="2157640075051554492">Notifikationer om prissporing</translation>
 <translation id="2161656808144014275">Tekst</translation>
@@ -703,6 +706,7 @@ Ellers vil det blive blokeret af dine privatlivsindstillinger. Det giver det ind
 <translation id="2174875517416416684">Transaktionen blev ikke gennemført. Der blev ikke trukket penge på din konto.</translation>
 <translation id="2175630235841878061">Filer på over 100 MB kan ikke downloades</translation>
 <translation id="217631816678106981">Undlad at indsætte</translation>
+<translation id="2177950615300672361">Inkognitofane: <ph name="TAB_NAME" /></translation>
 <translation id="2178665390943006934">Knappen Opdater Chrome, aktivér for at opdatere Chrome i dine Chrome-indstillinger</translation>
 <translation id="2178904466768126352">Hackere på det website, du har forsøgt at besøge, kan installere skadelig software, der stjæler eller sletter data som f.eks. dine adgangskoder, billeder, beskeder eller kreditkortnumre.</translation>
 <translation id="2179003720612888584"><ph name="SITE_TITLE" /> på <ph name="SITE_DOMAIN_NAME" /></translation>
@@ -770,6 +774,7 @@ Ellers vil det blive blokeret af dine privatlivsindstillinger. Det giver det ind
 <translation id="2277949605527755300"><ph name="URL" /> vil gerne registrere dine hænder</translation>
 <translation id="22792995594807632">Gennemgang er påkrævet før download</translation>
 <translation id="2279607542590042584">Adgangsnøgle • Apple Adgangskoder</translation>
+<translation id="2282146716419988068">GPU-proces</translation>
 <translation id="2283340219607151381">Gem og udfyld adresser</translation>
 <translation id="2283447177162560884">"<ph name="PAGE_TITLE" />" er slettet</translation>
 <translation id="2283599456633275070">Rejser</translation>
@@ -1008,6 +1013,7 @@ Ellers vil det blive blokeret af dine privatlivsindstillinger. Det giver det ind
 <translation id="2656194288057285221">Knappen Luk Chrome-tip – tryk på Enter for at lukke</translation>
 <translation id="2657637947725373811">{0,plural, =1{Vil du overføre den fortrolige fil?}one{Vil du overføre den fortrolige fil?}other{Vil du overføre fortrolige filer?}}</translation>
 <translation id="2660779039299703961">Hændelse</translation>
+<translation id="2661315027005813059">Side i back/forward-cache: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="2664887757054927933">{COUNT,plural, =0{Ingen}=1{1 adgangskode (til <ph name="DOMAIN_LIST" />)}=2{2 adgangskoder (til <ph name="DOMAIN_LIST" />)}one{# adgangskode (til <ph name="DOMAIN_LIST" />)}other{# adgangskoder (til <ph name="DOMAIN_LIST" />)}}</translation>
 <translation id="2666092431469916601">Top</translation>
 <translation id="2666117266261740852">Luk andre faner eller apps</translation>
@@ -1184,6 +1190,7 @@ Ellers vil det blive blokeret af dine privatlivsindstillinger. Det giver det ind
 <translation id="2985848978986605722">Brug venstre- eller højrepil til at navigere i kildelinks.</translation>
 <translation id="2986485254770343131">Gemmer kamerafiler</translation>
 <translation id="2987034854559945715">Der er ingen matchende funktioner</translation>
+<translation id="2988018669686457659">Spare Renderer</translation>
 <translation id="2989742184762224133">Dobbelthæftning øverst</translation>
 <translation id="2991174974383378012">Deling med websites</translation>
 <translation id="299122504639061328">Administrer din standardsøgemaskine og websitesøgning</translation>
@@ -1328,6 +1335,7 @@ Gå til <ph name="BEGIN_LINK" />betalingsindstillingerne<ph name="END_LINK" /> f
 <translation id="3218181027817787318">Relativ</translation>
 <translation id="3218388919950135939">Gå kun til <ph name="BEGIN_LINK" />dette usikre website<ph name="END_LINK" />, hvis du er sikker på, at du er indforstået med risiciene.</translation>
 <translation id="3219056262712778751">Videoen er gået tabt på grund af en ukendt fejl</translation>
+<translation id="3222066309010235055">Forhåndsgengivelse: <ph name="PRERENDER_CONTENTS_NAME" /></translation>
 <translation id="3223287115535306850">Spinner for app, der startes</translation>
 <translation id="3223425961342298674">Adgang til lokation er ikke tilladt</translation>
 <translation id="3225277284238802910"><ph name="FIELD_1" /> eller <ph name="FIELD_2" /> skal udfyldes</translation>
@@ -1602,6 +1610,7 @@ Gå til <ph name="BEGIN_LINK" />betalingsindstillingerne<ph name="END_LINK" /> f
 <translation id="3676592649209844519">Enheds-id:</translation>
 <translation id="3677008721441257057">Mente du &lt;a href="#" id="dont-proceed-link"&gt;<ph name="DOMAIN" />&lt;/a&gt;?</translation>
 <translation id="3678029195006412963">Anmodningen kunne ikke signeres</translation>
+<translation id="3678156199662914018">Udvidelse: <ph name="EXTENSION_NAME" /></translation>
 <translation id="3678529606614285348">Åbn siden i et nyt inkognitovindue (Ctrl-Shift-N)</translation>
 <translation id="3678914302246317895">Angiv den <ph name="OTP_LENGTH" />-cifrede verificeringskode</translation>
 <translation id="3681007416295224113">Certifikatoplysninger</translation>
@@ -1638,6 +1647,7 @@ Gå til <ph name="BEGIN_LINK" />betalingsindstillingerne<ph name="END_LINK" /> f
 <translation id="372429172604983730">Apps, der kan forårsage denne fejl, er blandt andet antivirus-, firewall- og webfiltrerings- eller proxysoftware.</translation>
 <translation id="3727101516080730231"><ph name="CREATE_GOOGLE_SLIDE_FOCUSED_FRIENDLY_MATCH_TEXT" />, tryk på Tab-tasten efterfulgt af Enter for hurtigt at oprette en ny Google-præsentation i Slides</translation>
 <translation id="3727309136762649052">Navneområde</translation>
+<translation id="3727473233247516571">Underramme i back/forward-cache: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="3727850735097852673">Hvis du vil bruge Google Adgangs­kode­admin­istrator med macOS-nøgleringen, skal du genstarte Chrome og give adgang til nøgleringen. Dine faner åbnes igen, når du har genstartet.</translation>
 <translation id="3728173127485570463">Chrome-browseren kræver ikke længere dit fingeraftryk for at udfylde adgangskoder automatisk</translation>
 <translation id="3729811201279509483">Tilføj faner manuelt</translation>
@@ -2469,6 +2479,7 @@ Gå til <ph name="BEGIN_LINK" />betalingsindstillingerne<ph name="END_LINK" /> f
 <translation id="5089810972385038852">Stat</translation>
 <translation id="5093232627742069661">Z-fals</translation>
 <translation id="5093417502834168387">Har du problemer med at logge ind? Prøv en anden metode</translation>
+<translation id="5093569275467863761">Inkognito-underramme i back/forward-cache: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="5094747076828555589">Denne server kunne ikke bevise, at den er <ph name="DOMAIN" />, da Chromium ikke har tillid til sikkerhedscertifikatet. Dette kan skyldes en fejlkonfiguration, eller at en hacker har opfanget din forbindelse.</translation>
 <translation id="5096066272198024688">Dine oplysninger gemmes…</translation>
 <translation id="5097099694988056070">Enhedsstatistik som f.eks. CPU/RAM-forbrug</translation>
@@ -2747,6 +2758,7 @@ Gå til <ph name="BEGIN_LINK" />betalingsindstillingerne<ph name="END_LINK" /> f
 <translation id="5541546772353173584">Tilføj mailadresse</translation>
 <translation id="5543452229212526547">Din tekst, indholdet og webadressen på den side, du skriver på, sendes til Google. Dit indhold bruges ikke af menneskelige kontrollanter til at forbedre AI. Din organisation kan til enhver tid ændre disse indstillinger.</translation>
 <translation id="5543722831081909240">180 grader</translation>
+<translation id="554517701842997186">Gengivelse</translation>
 <translation id="5546252337258681768">Enheden er låst op</translation>
 <translation id="5548606607480005320">Sikkerhedstjek</translation>
 <translation id="554868699913876106">Lav et udkast til et 8-ugers træningsprogram til et løb på 5 km</translation>
@@ -2767,6 +2779,7 @@ Gå til <ph name="BEGIN_LINK" />betalingsindstillingerne<ph name="END_LINK" /> f
 <translation id="5572434905385510939">22 x 28 tommer</translation>
 <translation id="5573090972398558474">Din organisation har blokeret denne side i inkognitotilstand.</translation>
 <translation id="5573641252776268565">Rediger pas</translation>
+<translation id="5575473780076478375">Inkognitoudvidelse: <ph name="EXTENSION_NAME" /></translation>
 <translation id="5580958916614886209">Kontrollér, om udløbsmåneden er korrekt, og prøv igen.</translation>
 <translation id="5582453333200265572">Opdater id-kort</translation>
 <translation id="5583442610070676234">Flere handlinger for sammenligningstabellen <ph name="COMPARE_SET_NAME" /></translation>
@@ -3321,6 +3334,7 @@ Gå til <ph name="BEGIN_LINK" />betalingsindstillingerne<ph name="END_LINK" /> f
 <translation id="6506936645890046535">Kan anmode om adgang til cookies</translation>
 <translation id="6506959208958864820">Kuvert</translation>
 <translation id="6507117483253822672">Skriv mere selvsikkert overalt på nettet</translation>
+<translation id="6508261954199872201">Program: <ph name="APP_NAME" /></translation>
 <translation id="6508722015517270189">Genstart Chrome</translation>
 <translation id="6513005815064132016">Websitet kan anmode om tilladelse til at registrere din kameraposition</translation>
 <translation id="6516242269547757923">Betal i Chrome uden at bruge din bankapp</translation>
@@ -3786,6 +3800,7 @@ Yderligere oplysninger:
 <translation id="7319430975418800333">A3</translation>
 <translation id="7320336641823683070">Hjælp til at oprette forbindelse</translation>
 <translation id="7328315434053660512">Åbn isoleret vindue</translation>
+<translation id="7332053360324989309">Dedicated Worker: <ph name="SCRIPT_URL" /></translation>
 <translation id="733354035281974745">Tilsidesættelse af enhedslokal konto</translation>
 <translation id="7334320624316649418">&amp;Annuller fortryd omarrangering</translation>
 <translation id="7335157162773372339">Websitet kan anmode om tilladelse til at bruge dit kamera</translation>
@@ -3859,6 +3874,7 @@ Yderligere oplysninger:
 <translation id="742435751935045381">Installerede apps og udvidelser på din arbejdsprofil</translation>
 <translation id="7425037327577270384">Hjælp mig med at skrive</translation>
 <translation id="7426745633088095666">Delte faner</translation>
+<translation id="7427348830195639090">Baggrundsside: <ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7429429656042611765">Executive</translation>
 <translation id="7430649113830485349">Gennemgå vigtige handlinger</translation>
 <translation id="7432774160230062882">Verificer din identitet, så Chromium kan udfylde dine betalingsoplysninger.</translation>
@@ -3983,6 +3999,7 @@ Yderligere oplysninger:
 <translation id="7627785503571172573">Billede (film)</translation>
 <translation id="762844065391966283">Ét ad gangen</translation>
 <translation id="7629058630148860366">Arbejdsadresse</translation>
+<translation id="7629827748548208700">Fane: <ph name="TAB_NAME" /></translation>
 <translation id="7631072086707140121">Webadressen skal være HTTPS.</translation>
 <translation id="7633909222644580952">Effektivitetsdata og nedbrudsrapporter</translation>
 <translation id="7634963626477752453">Gemt i mappen <ph name="FOLDER_NAME" /></translation>
@@ -4150,6 +4167,7 @@ Yderligere oplysninger:
 <translation id="7892865709991296481">betalingsindstillinger</translation>
 <translation id="7894280532028510793">Hvis stavningen er korrekt, kan du <ph name="BEGIN_LINK" />prøve at køre Netværksdiagnosticering<ph name="END_LINK" />.</translation>
 <translation id="7901831439558593470">Konvolut 7 x 9 tommer</translation>
+<translation id="7903925330883316394">Værktøj: <ph name="UTILITY_TYPE" /></translation>
 <translation id="7905064834449738336">Når du bruger en adgangskode, advarer Chromium dig, hvis den er blevet afsløret online. Dine adgangskoder og brugernavne krypteres under disse tjek, så de kan ikke læses af nogen, heller ikke Google.</translation>
 <translation id="7906177144646315659">{NUM_HOURS,plural, =1{Oprettet for 1 time siden}one{Oprettet for {NUM_HOURS} time siden}other{Oprettet for {NUM_HOURS} timer siden}}</translation>
 <translation id="7908648876066812348">Aktiverer virtuelt kort</translation>
@@ -4230,6 +4248,7 @@ Yderligere oplysninger:
 <translation id="8028993641010258682">Størrelse</translation>
 <translation id="8029829038322015001">Rød 1</translation>
 <translation id="8032546467100845887">Gennemsigtighed</translation>
+<translation id="8035059678007243127">Inkognitoside i back/forward-cache: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="8035152190676905274">Pen</translation>
 <translation id="803703704549420287">Ryd filtre</translation>
 <translation id="8037117624646282037">Hvem der senest har brugt enheden</translation>
@@ -4395,6 +4414,7 @@ Yderligere oplysninger:
 <translation id="8312841338723044391">LIVE</translation>
 <translation id="8314036873065514376">Sælgernavn</translation>
 <translation id="8316555157357957253">Bruges nu</translation>
+<translation id="8318680582681577962">PDF-underramme i inkognito: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8319414634934645341">Udvidet brug af nøgle</translation>
 <translation id="831997045666694187">Aften</translation>
 <translation id="8321448084834652864">Du kan til enhver tid ændre din søgemaskine i Chromium-indstillingerne.</translation>
@@ -4561,6 +4581,7 @@ Yderligere oplysninger:
 <translation id="8601206103050338563">TLS WWW-klientgodkendelse</translation>
 <translation id="8604103095921958091">Skærmen med servicevilkår for Køb nu, betal senere er åbnet i fuld højde.</translation>
 <translation id="8605014984308506350">Du ser denne advarsel, fordi dette website ikke understøtter HTTPS, og du er i isoleret tilstand. <ph name="LEARN_MORE" /></translation>
+<translation id="8615618338313291042">Inkognitoprogram: <ph name="APP_NAME" /></translation>
 <translation id="8617269623452051934">din enhedsbrug</translation>
 <translation id="8619130384334725124">Aktuel standardsøgemaskine</translation>
 <translation id="8620276786115098679">Konvolut Kaku 7</translation>
@@ -4701,6 +4722,7 @@ Yderligere oplysninger:
 <translation id="885730110891505394">Deling med Google</translation>
 <translation id="8858065207712248076">Chrome anbefaler, at du nulstiller din adgangskode til <ph name="BEGIN_BOLD" /><ph name="ORG_NAME" /><ph name="END_BOLD" />, hvis du har brugt den på andre websites.</translation>
 <translation id="885906927438988819">Hvis stavningen er korrekt, kan du <ph name="BEGIN_LINK" />prøve at køre Windows Netværksdiagnosticering<ph name="END_LINK" />.</translation>
+<translation id="8859174528519900719">Underramme: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8861482055962701239">Disse oplysninger kunne ikke gemmes i Google Wallet. De er gemt i Chrome på denne enhed i stedet. Chrome tilbyder at gemme oplysningerne i Wallet, næste gang du bruger den.</translation>
 <translation id="8863218129525348270">Gem dit kort på din enhed for at betale hurtigere næste gang</translation>
 <translation id="8866481888320382733">Der opstod en fejl ved parsing af indstillinger for politik</translation>
@@ -4734,6 +4756,7 @@ Yderligere oplysninger:
 <translation id="8910898109640902752">8 x 10 tommer</translation>
 <translation id="8912362522468806198">Google-konto</translation>
 <translation id="8914504000324227558">Genstart Chrome</translation>
+<translation id="8916476537757519021">Underramme for inkognitotilstand: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8918062451146297192">CVC til virtuelt kort</translation>
 <translation id="8919895429178014996">Skjul alle elementer</translation>
 <translation id="8919989290032064330">Vil du verificere din identitet for at bruge autofyld til betalingsmetoder?</translation>

@@ -391,7 +391,6 @@
 <translation id="2122754583996902531">Браузеріңіз басқарылады. <ph name="BEGIN_LINK" />Толығырақ<ph name="END_LINK" /></translation>
 <translation id="2139867232736819575">Көшірілген мәтінді іздеу</translation>
 <translation id="2140913838150159519">Қойындыны бекіту</translation>
-<translation id="2147127444698817042">Тек iPhone-да бар</translation>
 <translation id="2148799636999124959">Сайттар мен қолданбаларға сақталған құпия сөздермен жылдам кіріңіз.</translation>
 <translation id="2149968176347646218">Байланыс қауіпсіз емес</translation>
 <translation id="2149973817440762519">Бетбелгіні өзгерту</translation>
@@ -465,7 +464,6 @@
 <translation id="2362083820973145409"><ph name="USER_NAME" /> аккаунтымен кірдіңіз. <ph name="USER_EMAIL" />. Параметрлерді ашады.</translation>
 <translation id="2367025302166767427">Ақпаратыңызды толтыру кезінде қате шықты</translation>
 <translation id="2371084566192454134">Қойындылар мен қойындылар топтары</translation>
-<translation id="2371303771137626249">Жаңа</translation>
 <translation id="2375947780110007467">Google ортақ қойындылардың контенті мен URL мекенжайын пайдаланады. Қазіргі қойындыңыз жаңа чаттарда ортақ қолданылады. Бұл параметрді кез келген уақытта өзгертуге болады.</translation>
 <translation id="2381405137052800939">Негізгілер</translation>
 <translation id="2384692388811649784">Инкогнито қойындыларын жасыру</translation>
@@ -1725,7 +1723,6 @@ Handoff функциясы параметрлердің жалпы бөлімі�
 <translation id="6368102751067608420">Password Manager-дегі барлық деректі жою үшін</translation>
 <translation id="6372558618707314581">Өзіңізге ұнайтын кез келген бетке өтіңіз.</translation>
 <translation id="6374469231428023295">Әрекетті қайталау</translation>
-<translation id="6374514103145916800">Сұрау</translation>
 <translation id="6381241974485088375">Жаңа қойынды бетін осы жерден кез келген уақытта бейімдеңіз</translation>
 <translation id="6383719166112032471">Орын ашу…</translation>
 <translation id="6387994324662817823">Құпия сөздер осы құрылғыда ғана Google Құпия сөздер реттегішіне сақталады.</translation>
@@ -2096,7 +2093,6 @@ Handoff функциясы параметрлердің жалпы бөлімі�
 <translation id="7506817096924591340"><ph name="FILENAME" /> (<ph name="FILESIZE" />).</translation>
 <translation id="7508728395076009983">Инкогнито қойындыларын құлыптау үшін Touch ID, Face ID мүмкіндіктерін реттеңіз немесе рұқсат кодын енгізіңіз.</translation>
 <translation id="750886945254958667">Бұл топты кейінірек қойындылар қосу үшін сақтаңыз. Қажет болмаса, шығыңыз.</translation>
-<translation id="7511099437872594216">Қойындылар</translation>
 <translation id="7511727374778217603">{COUNT,plural, =1{1 қойындыға дейін қосуға болады.}other{{COUNT} қойындыға дейін қосуға болады.}}</translation>
 <translation id="7512909159512473473">Құпия фразаны енгізу…</translation>
 <translation id="7514365320538308">Жүктеу</translation>
@@ -2477,7 +2473,6 @@ Handoff функциясы параметрлердің жалпы бөлімі�
 <translation id="8639963783467694461">Автотолтыру параметрлері</translation>
 <translation id="8642417828095157370">Қойындылар сәйкестігі жоғары жауаптар алу үшін ортақ қолданылады.</translation>
 <translation id="8643403533759285912">Топты жою</translation>
-<translation id="8646357898207744479">Lens</translation>
 <translation id="8654802032646794042">Бас тарту</translation>
 <translation id="8655861111558401309">Браузерді пайдалану деректерін жою опциясын таңдаңыз.</translation>
 <translation id="8659875081143553823">Сәл күте тұрыңыз</translation>

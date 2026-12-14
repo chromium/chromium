@@ -642,7 +642,6 @@ Google Chrome non pode recuperar a túa configuración.</translation>
 <translation id="7140653346177713799">{COUNT,plural, =0{Hai dispoñible unha actualización nova para Chrome e aplicarase en canto o reinicies.}=1{Hai dispoñible unha actualización nova para Chrome e aplicarase en canto o reinicies. A ventá do modo de incógnito non se volverá abrir.}other{Hai dispoñible unha actualización nova para Chrome e aplicarase en canto o reinicies. As # ventás do modo de incógnito non se volverán abrir.}}</translation>
 <translation id="7161904924553537242">Dámosche a benvida a Google Chrome</translation>
 <translation id="7193885263065350793">A túa organización pecha Chrome cando non se usa durante <ph name="TIMEOUT_DURATION" />.</translation>
-<translation id="7194833607346290233">Aproveita ao máximo a información que tes gardada en Chrome</translation>
 <translation id="7274402351400635015">Podes usar Chrome cada vez que fagas clic nas ligazóns de mensaxes, documentos e outras aplicacións. Tamén se fixará na barra de tarefas.</translation>
 <translation id="7285616922384953075"><ph name="MANAGER" /> xestiona Chrome</translation>
 <translation id="7285990705317078173">Descarga Chrome no teléfono para facer un seguimento dos prezos e recibir alertas cando baixen en calquera sitio</translation>
@@ -793,7 +792,6 @@ Non poderás gardar máis ata que elimines uns cantos. Se pechas a sesión agora
 <translation id="8533056045953418157">Define Google Chrome como o visor de PDF predeterminado</translation>
 <translation id="854593887324189900">Buscar nesta imaxe con Google Lens</translation>
 <translation id="8555465886620020932">Produciuse un erro no servizo: <ph name="SERVICE_ERROR" />.</translation>
-<translation id="8563392812123748563">Se usas a mesma conta con Chrome en todos os teus dispositivos, podes aproveitar ao máximo os teus datos e retomar a actividade onde a deixases.</translation>
 <translation id="8564408666201523086">Feito! Agora podes facer preguntas facilmente mentres navegas coa Busca de Google no panel lateral</translation>
 <translation id="856656450041460113">Buscar na lista de idiomas</translation>
 <translation id="8568499811906962479">Podes fixar o panel da Busca de Google para facer preguntas mentres navegas</translation>

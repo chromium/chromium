@@ -392,7 +392,6 @@
 <translation id="2122754583996902531">თქვენი ბრაუზერი მართულია. <ph name="BEGIN_LINK" />შეიტყვეთ მეტი<ph name="END_LINK" /></translation>
 <translation id="2139867232736819575">თქვენ მიერ კოპირებული ტექსტის მოძიება</translation>
 <translation id="2140913838150159519">ჩანართის ჩამაგრება</translation>
-<translation id="2147127444698817042">ხელმისაწვდომია მხოლოდ iPhone-ზე</translation>
 <translation id="2148799636999124959">სწრაფად შედით საიტებსა და აპებში შენახული პაროლების მეშვეობით.</translation>
 <translation id="2149968176347646218">კავშირი დაუცველია</translation>
 <translation id="2149973817440762519">სანიშნის რედაქტირება</translation>
@@ -467,7 +466,6 @@
 <translation id="2362083820973145409">შესული ხართ, როგორც <ph name="USER_NAME" />. <ph name="USER_EMAIL" />. გახსნის პარამეტრებს.</translation>
 <translation id="2367025302166767427">თქვენი ინფორმაციის შევსებისას წარმოიქმნა პრობლემა</translation>
 <translation id="2371084566192454134">ჩანართები და ჩანართების ჯგუფები</translation>
-<translation id="2371303771137626249">ახალი</translation>
 <translation id="2375947780110007467">Google იყენებს გაზიარებული ჩანართების კონტენტსა და URL-ს. თქვენი მიმდინარე ჩანართი გაზიარებულია ახალ ჩეთებში. ამ პარამეტრის შეცვლა ნებისმიერ დროს შეგიძლიათ.</translation>
 <translation id="2381405137052800939">ძირითადი</translation>
 <translation id="2384692388811649784">ინკოგნიტო ჩანართების დამალვა</translation>
@@ -1730,7 +1728,6 @@ Handoff ასევე უნდა იყოს ჩართული პა�
 <translation id="6368102751067608420">პაროლების მმართველის ყველა მონაცემის წაშლა</translation>
 <translation id="6372558618707314581">გადადით სასურველ გვერდზე</translation>
 <translation id="6374469231428023295">ხელახლა ცდა</translation>
-<translation id="6374514103145916800">შეკითხვა</translation>
 <translation id="6381241974485088375">მოირგეთ თქვენი ახალი ჩანართის გვერდი ნებისმიერ დროს აქედან</translation>
 <translation id="6383719166112032471">მდებარეობის გახსნა…</translation>
 <translation id="6387994324662817823">პაროლები ინახება Google პაროლების მმართველში მხოლოდ ამ მოწყობილობაზე.</translation>
@@ -2102,7 +2099,6 @@ Handoff ასევე უნდა იყოს ჩართული პა�
 <translation id="7506817096924591340"><ph name="FILENAME" /> (<ph name="FILESIZE" />).</translation>
 <translation id="7508728395076009983">ინკოგნიტო ჩანართების ჩასაკეტად დაყენეთ Touch ID, Face ID ან საიდუმლო კოდი.</translation>
 <translation id="750886945254958667">შეინარჩუნეთ ეს ჯგუფი, რომ მოგვიანებით მასში დაამატოთ ჩანართები, ან დატოვეთ ის, თუ აღარ გსურთ მასზე წვდომა</translation>
-<translation id="7511099437872594216">ჩანართები</translation>
 <translation id="7511727374778217603">{COUNT,plural, =1{დაამატეთ მაქსიმუმ 1 ჩანართი}other{დაამატეთ მაქსიმუმ {COUNT} ჩანართი}}</translation>
 <translation id="7512909159512473473">შეიყვანეთ საიდუმლო ფრაზა…</translation>
 <translation id="7514365320538308">ჩამოტვირთვა</translation>
@@ -2483,7 +2479,6 @@ Handoff ასევე უნდა იყოს ჩართული პა�
 <translation id="8639963783467694461">პარამეტრების ავტომატური შევსება</translation>
 <translation id="8642417828095157370">ჩანართები ზიარდება უფრო შესაბამისი პასუხების მისაღებად</translation>
 <translation id="8643403533759285912">ჯგუფის წაშლა</translation>
-<translation id="8646357898207744479">Lens</translation>
 <translation id="8654802032646794042">გაუქმება</translation>
 <translation id="8655861111558401309">აირჩიეთ დათვალიერების მონაცემების წაშლა.</translation>
 <translation id="8659875081143553823">მოითმინეთ</translation>

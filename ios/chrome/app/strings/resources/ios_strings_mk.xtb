@@ -391,7 +391,6 @@
 <translation id="2122754583996902531">Прелистувачот е управуван. <ph name="BEGIN_LINK" />Дознајте повеќе<ph name="END_LINK" /></translation>
 <translation id="2139867232736819575">Пребарувајте го текстот што го копиравте</translation>
 <translation id="2140913838150159519">Закачете картичка</translation>
-<translation id="2147127444698817042">Достапно само на iPhone</translation>
 <translation id="2148799636999124959">Брзо најавувајте се на сајтови и апликации со зачуваните лозинки.</translation>
 <translation id="2149968176347646218">Врската не е безбедна</translation>
 <translation id="2149973817440762519">Измени Обележувач</translation>
@@ -465,7 +464,6 @@
 <translation id="2362083820973145409">Најавени сте како: <ph name="USER_NAME" />. <ph name="USER_EMAIL" />. Ги отвора поставките.</translation>
 <translation id="2367025302166767427">Проблем при пополнувањето на вашите податоци</translation>
 <translation id="2371084566192454134">Картички и групи картички</translation>
-<translation id="2371303771137626249">Ново</translation>
 <translation id="2375947780110007467">Google ги користи содржините и URL-адресите на споделените картички. Тековната картичка се споделува во новите разговори. Може да ја промените поставкава кога сакате.</translation>
 <translation id="2381405137052800939">Основи</translation>
 <translation id="2384692388811649784">Криење на картичките „Инкогнито“</translation>
@@ -1725,7 +1723,6 @@ Handoff мора да биде овозможен и во Општиот дел 
 <translation id="6368102751067608420">За да ги избришете сите податоци во Password Manager</translation>
 <translation id="6372558618707314581">Одете на која било страница што ви се допаѓа</translation>
 <translation id="6374469231428023295">Обидете се повторно</translation>
-<translation id="6374514103145916800">Прашајте</translation>
 <translation id="6381241974485088375">Приспособете ја вашата страница во нова картичка кога сакате оттука</translation>
 <translation id="6383719166112032471">Отвори ја локацијата…</translation>
 <translation id="6387994324662817823">Лозинките се зачувани во „Управникот со лозинки на Google“ само на уредов.</translation>
@@ -2096,7 +2093,6 @@ Handoff мора да биде овозможен и во Општиот дел 
 <translation id="7506817096924591340"><ph name="FILENAME" /> (<ph name="FILESIZE" />).</translation>
 <translation id="7508728395076009983">За да ги заклучите картичките „Инкогнито“, поставете „ID на допир“, „ID на лик“ или лозинка.</translation>
 <translation id="750886945254958667">Задржете ја групава за да додавате картички подоцна или напуштете ја ако веќе не сакате да пристапувате до неа</translation>
-<translation id="7511099437872594216">Картички</translation>
 <translation id="7511727374778217603">{COUNT,plural, =1{Додајте најмногу 1 картичка}one{Додајте најмногу {COUNT} картичка}other{Додајте најмногу {COUNT} картички}}</translation>
 <translation id="7512909159512473473">Внесете лозинка…</translation>
 <translation id="7514365320538308">Преземи</translation>
@@ -2477,7 +2473,6 @@ Handoff мора да биде овозможен и во Општиот дел 
 <translation id="8639963783467694461">Поставки за автоматско пополнување</translation>
 <translation id="8642417828095157370">Картичките се споделуваат за порелевантни одговори</translation>
 <translation id="8643403533759285912">Избриши група</translation>
-<translation id="8646357898207744479">Lens</translation>
 <translation id="8654802032646794042">Откажи</translation>
 <translation id="8655861111558401309">Изберете „Избришете ги податоците од прелистување“</translation>
 <translation id="8659875081143553823">Само момент</translation>

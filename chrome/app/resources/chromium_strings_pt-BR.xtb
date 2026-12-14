@@ -117,7 +117,6 @@
 <translation id="2174917724755363426">A instalação não foi concluída. Tem certeza de que quer cancelar?</translation>
 <translation id="2185166961232948079">Chromium - Login na rede - <ph name="PAGE_TITLE" /></translation>
 <translation id="2190166659037789668">Erro na verificação de atualização: <ph name="UPDATE_CHECK_ERROR" />.</translation>
-<translation id="2197044454642338662">Quando você usa a mesma conta do Chromium em todos os seus dispositivos, pode aproveitar mais seus dados e continuar de onde parou.</translation>
 <translation id="2199210295479376551">Remover conta do Chromium</translation>
 <translation id="2199625713624030299">Fechar a Pesquisa no Chrome</translation>
 <translation id="2209877494277346829">Isolar o Chromium de outros apps</translation>
@@ -353,7 +352,6 @@
 <translation id="4746050847053251315">Sair do Chromium mesmo assim?</translation>
 <translation id="4748217263233248895">Uma atualização de segurança especial para o Chromium acabou de ser aplicada. Reinicie agora, e suas guias serão restauradas.</translation>
 <translation id="4771701986670315895">Você não visitou os sites recentemente. O Chromium removeu <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> e outras <ph name="COUNT" />.</translation>
-<translation id="4780594963498128279">Aproveite melhor as informações salvas no Chromium</translation>
 <translation id="4786083865378785874">Se o Gemini no Chromium estiver aberto, o painel lateral ficará aberto ao criar novas guias</translation>
 <translation id="479167709087336770">Esta opção usa o mesmo corretor ortográfico usado na Pesquisa Google. O texto digitado no navegador é enviado para o Google. É possível alterar esse comportamento nas configurações a qualquer momento.</translation>
 <translation id="4814736265800133385">Usar o Chromium sem uma conta</translation>

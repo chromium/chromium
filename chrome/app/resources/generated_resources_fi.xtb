@@ -214,9 +214,7 @@
 <translation id="1202116106683864634">Haluatko varmasti poistaa tämän avainkoodin?</translation>
 <translation id="1202892408424955784">Seuratut tuotteet</translation>
 <translation id="1203247227716551969">Tilin todentaminen</translation>
-<translation id="1203942045716040624">Shared Worker: <ph name="SCRIPT_URL" /></translation>
 <translation id="1206832039833782423">Turvakoodi on kortin kääntöpuolella.</translation>
-<translation id="1207569719181453240">Käytä suositusta</translation>
 <translation id="1208339823324516598">{GROUP_COUNT,plural, =1{Poista ryhmä}other{Poista ryhmät}}</translation>
 <translation id="1210376751550516429">Valitse äänentoistolaite</translation>
 <translation id="1211769675100312947">Sinä valitset pikakuvakkeet</translation>
@@ -617,7 +615,6 @@
 <translation id="1666704368140506043">Loukkaava sisältö</translation>
 <translation id="1668231044084098661"><ph name="TASK_TITLE" />: Gemini suoritti tehtävän, voit nähdä sen Chromessa</translation>
 <translation id="1668804837842452164">Tallenna: <ph name="BRAND" /> / <ph name="EMAIL" /></translation>
-<translation id="1670070366970670971">PDF-alakehys: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="1670399744444387456">Perusasetukset</translation>
 <translation id="1671525612731130246">Valitse Drive-tili</translation>
 <translation id="1671749176392751693">Suojatun sisällön tunnisteet sallittu</translation>
@@ -891,6 +888,7 @@
 <translation id="1947136734041527201">Sallii sinun kirjautua verkkosivustoille tilillä, jolla käytät tunnistuspalvelua</translation>
 <translation id="1949054568937504107">Suosittuja alueellasi</translation>
 <translation id="1949332606889020901">Kaatumistunnukset</translation>
+<translation id="1949393936404125385"><ph name="MEMORY" /> (<ph name="MEMORY_LIVE" /> aktiivisessa käytössä)</translation>
 <translation id="1949980990364952348">Sovelluksen nimi</translation>
 <translation id="1951823516285577843">Etsi toinen vaihtoehto</translation>
 <translation id="1953626242273481999">Sallitaanko vianetsintä etänä?</translation>
@@ -1067,7 +1065,6 @@
 <translation id="2151576029659734873">Annoit virheellisen välilehden numeron.</translation>
 <translation id="2153809900849531051">Tähtisumu</translation>
 <translation id="2154484045852737596">Muokkaa korttia</translation>
-<translation id="2156294658807918600">Service Worker: <ph name="SCRIPT_URL" /></translation>
 <translation id="2156707722163479690">Jaettujen välilehtien vierittäminen ja zoomaaminen sallittu</translation>
 <translation id="215753907730220065">Poistu koko näytön tilasta</translation>
 <translation id="2157632422749995237">Myöhemmin Wallet voi lähettää sinulle ilmoituksia tapahtumista</translation>
@@ -1084,7 +1081,6 @@
 <translation id="2175384018164129879">&amp;Hallitse hakukoneita ja sivustojen hakua</translation>
 <translation id="2175773164573457310">Valitse teksti tai kuva, josta haluat kysyä Geminiltä</translation>
 <translation id="2175927920773552910">QR-koodi</translation>
-<translation id="2177950615300672361">Incognito-välilehti: <ph name="TAB_NAME" /></translation>
 <translation id="2178614541317717477">Myöntäjäkompromissi</translation>
 <translation id="2180082148774168439">Avaa sivusto tietokoneella erillisessä ikkunassa</translation>
 <translation id="2180620921879609685">Estää sisällön millä tahansa sivulla</translation>
@@ -1191,7 +1187,6 @@
 <translation id="2278562042389100163">Avaa selainikkuna</translation>
 <translation id="2280486287150724112">Oikea reuna</translation>
 <translation id="2281511031159517364">Jos haluat lähettää linkkejä laitteelta toiselle, kirjaudu sisään samalla tilillä.</translation>
-<translation id="2282146716419988068">GPU-prosessi</translation>
 <translation id="228293613124499805">Useimmat avaamasi sivustot tallentavat todennäköisesti dataa laitteellesi. Tarkoituksena on yleensä parantaa kokemustasi tallentamalla sivustolle jakamiasi asetuksia tai tietoja. Suosittelemme pitämään asetuksen päällä.</translation>
 <translation id="2283599456633275070">Matkailu</translation>
 <translation id="2285109769884538519">{COUNT,plural, =0{Avaa kaikki &amp;uudella välilehtiryhmällä}=1{Avaa &amp;uudella välilehtiryhmällä}other{Avaa kaikki ({COUNT}) &amp;uudella välilehtiryhmällä}}</translation>
@@ -1246,7 +1241,6 @@
 <translation id="2343160676229467122">Laajennuksia ei sallita sivustolla <ph name="SITE_NAME" /></translation>
 <translation id="2343390523044483367">Kalliovuorten kansallispuisto</translation>
 <translation id="234559068082989648">Chrome-sovellusten vanhoja versioita ei voi avata joulukuun 2022 jälkeen. Ota yhteyttä järjestelmänvalvojaan ja pyydä häntä päivittämään tai poistamaan sovellus.</translation>
-<translation id="2346930159146218161">Tällä tietokoneella</translation>
 <translation id="2348729153658512593"><ph name="WINDOW_TITLE" /> – Lupaa pyydetty, vastaa painamalla Ctrl + seuraava</translation>
 <translation id="2349610121459545414">Salli sijaintitietojen käyttö tälle sivustolle myös jatkossa</translation>
 <translation id="2350133097354918058">Päivitetty</translation>
@@ -1532,7 +1526,6 @@
 <translation id="2658510146844889864">Avainkoodit ja suojausavaimet</translation>
 <translation id="2658941648214598230">Näytetäänkö alkuperäinen sisältö?</translation>
 <translation id="2660779039299703961">Tapahtuma</translation>
-<translation id="2661315027005813059">Siirtymisvälimuistissa oleva sivu: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="2662876636500006917">Chrome Web Store</translation>
 <translation id="2665056444046933274">Sivustot voivat käyttää tätä ominaisuutta päästäkseen muihin sovelluksiin ja palveluihin tällä laitteella</translation>
 <translation id="2665394472441560184">Lisää uusi sana</translation>
@@ -1826,7 +1819,6 @@
 <translation id="2983818520079887040">Asetukset...</translation>
 <translation id="2984923316661218534">Käytä avainkoodeja tällä laitteella Google Salasanojen kautta</translation>
 <translation id="2985476671756533899">{NUM_SUB_APPS,plural, =1{<ph name="APP_NAME" /> poisti sovelluksen}other{<ph name="APP_NAME" /> poisti # sovellusta}}</translation>
-<translation id="2988018669686457659">Varahahmontaja</translation>
 <translation id="2988328607561082373">Et uudelleenkäytä salasanoja</translation>
 <translation id="298928587890404307">Tarjoaa tärkeimmät kohdat, lyhyen yhteenvedon tai otsikon</translation>
 <translation id="2989523299700148168">Viimeksi käytetyt</translation>
@@ -1903,7 +1895,6 @@
 <translation id="3048742847101793553">Organisaatiosi esti tiedoston, koska skannaus epäonnistui.</translation>
 <translation id="3048917188684939573">Striimaus- ja laitelokit</translation>
 <translation id="3049356453907822148">Lisää uusi taito</translation>
-<translation id="3049518648433463756">Olemassa oleva</translation>
 <translation id="3053273573829329829">Ota käyttöön käyttäjän PIN-koodi</translation>
 <translation id="3057938290530993634">Kiinnitä useimmin avaamasi verkkosivustot koskettamalla pitkään, niin löydät ne helposti seuraavalla kerralla</translation>
 <translation id="3058498974290601450">Voit ottaa synkronoinnin käyttöön milloin tahansa asetuksista.</translation>
@@ -2119,6 +2110,7 @@
 <translation id="3275464924531706548">Tiivistä <ph name="HEADER" /></translation>
 <translation id="3275778913554317645">Avaa ikkunana</translation>
 <translation id="3277325180914877290">Suurenna tekstiä</translation>
+<translation id="3278775704893809168">Pidä sivujen otsikot näkyvissä ja ylläpidä välilehtiryhmiä helposti vaihtamalla pystysuuntaisiin välilehtiin</translation>
 <translation id="3280237271814976245">Tallenna &amp;nimellä...</translation>
 <translation id="3280243678470289153">Pysy Chromessa</translation>
 <translation id="3282210178675490297">Välilehti jaetaan: <ph name="APP_NAME" /></translation>
@@ -2500,7 +2492,6 @@
 <translation id="3676777756440746804">Sivustoja estetään pyytämästä lupaa sinusta tallennettujen tietojen käytölle</translation>
 <translation id="3677897809642449131">Sivustot voivat pyytää lupaa käyttää liiketunnistimia</translation>
 <translation id="3677911431265050325">Pyydä mobiilisivustoa</translation>
-<translation id="3678156199662914018">Laajennus: <ph name="EXTENSION_NAME" /></translation>
 <translation id="3678188444105291936">Tässä ikkunassa katsomiasi sivuja ei lisätä selaushistoriaan, eikä niistä jää tietokoneelle muita jälkiä (esim. evästeitä) kirjauduttuasi ulos. Lataamiasi tiedostoja ja luomiasi kirjanmerkkejä ei tallenneta.</translation>
 <translation id="3681191721636073359">Chrome arvelee, ettet halua käyttää sijaintiasi tällä sivustolla. Pyynnöt on piilotettu häiriöiden vähentämiseksi.</translation>
 <translation id="3681311097828166361">Kiitos palautteestasi. Olet nyt offline-tilassa, joten ilmoituksesi lähetetään myöhemmin.</translation>
@@ -2560,7 +2551,6 @@
 <translation id="3727187387656390258">Näytä ponnahdusikkuna</translation>
 <translation id="372722114124766626">Vain kerran</translation>
 <translation id="3727332897090187514">Ei lisättyä muistiinpanoa</translation>
-<translation id="3727473233247516571">Siirtymisvälimuistissa oleva alakehys: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="3727558469988088200">Käytä avainkoodeja</translation>
 <translation id="3727850735097852673">Jos haluat käyttää Google Salasanoja macOS-avainnipun kanssa, käynnistä Chrome uudelleen ja salli pääsy avainnippuun. Välilehdet avataan uudelleen uudelleenkäynnistyksen jälkeen.</translation>
 <translation id="3728572446941976198">Tarkastajat eivät käytä sisältöäsi tekoälyn parantamiseen. Organisaatio voi muuttaa näitä asetuksia milloin tahansa.</translation>
@@ -2861,6 +2851,7 @@
 <translation id="4029556917477724407">Edellinen sivu: <ph name="PAGE_TITLE" /></translation>
 <translation id="4031179711345676612">Mikrofoni sallittu</translation>
 <translation id="4031527940632463547">Tunnistimet estetty</translation>
+<translation id="4032175885665689035">Onko välilehtiä liikaa?</translation>
 <translation id="4033471457476425443">Kansion lisääminen</translation>
 <translation id="4033963223187371752">Turvalliset sivustot voivat upottaa sisältöä, kuten kuvia ja verkkokehyksiä, jotka eivät ole turvallisia</translation>
 <translation id="4034824040120875894">Tulostin</translation>
@@ -2967,6 +2958,7 @@
 <translation id="4172051516777682613">Näytä aina</translation>
 <translation id="4172944993779635350">Salasana (<ph name="URL" />) on tallennettu vain tälle laitteelle. Jos haluat käyttää sitä muilla laitteilla, tallenna se tilillesi.</translation>
 <translation id="4173129130568053653">Gemini voi auttaa sinua varaamaan aikoja, luomaan ostoskoreja tai tekemään muita tehtäviä, joita annat sille.</translation>
+<translation id="4174920474171386888">Haluatko käyttää Gemini in Chromea uudelleen? Ikkunan yläreunassa oleva Gemini-painike on aina vain yhden klikkauksen päässä.</translation>
 <translation id="4175137578744761569">Vaalea violetti ja valkoinen</translation>
 <translation id="4176463684765177261">Pois käytöstä</translation>
 <translation id="4176864026061939326">Tämä on hallinnoitu laite. Laitteen järjestelmänvalvoja edellyttää uutta profiilia tilille <ph name="USER_EMAIL_ADDRESS" /></translation>
@@ -3117,7 +3109,6 @@
 <translation id="4330963457501417204">Laajenna tiivistetyt välilehdet viemällä hiiri niiden päälle</translation>
 <translation id="4334768748331667190"><ph name="MODULE_NAME" /> ei jatkossa enää näy</translation>
 <translation id="4335835283689002019">Selaussuoja on pois päältä</translation>
-<translation id="4336342431188283719">Käytä suositusta</translation>
 <translation id="4336967529148557673">Sinun on kirjauduttava sisään, jotta Chromium voi suorittaa tämän tehtävän</translation>
 <translation id="433776600277609450">Lisää suodatin</translation>
 <translation id="4339203724549370495">Poista sovellus</translation>
@@ -3153,7 +3144,6 @@
 <translation id="4370759810292068807">Nämä ominaisuudet hyödyntävät tekoälyä ja ovat vielä kehitysvaiheessa, joten ne eivät aina osu oikeaan</translation>
 <translation id="4373973310429385827">Majakka</translation>
 <translation id="4375035964737468845">avata ladatut tiedostot</translation>
-<translation id="4375713324844644827"><ph name="DEVICE" /></translation>
 <translation id="4376226992615520204">Sijainti poissa päältä</translation>
 <translation id="4377363674125277448">Palvelimen varmenne on virheellinen.</translation>
 <translation id="4378154925671717803">Puhelin</translation>
@@ -3455,7 +3445,6 @@
 <translation id="4700248816060146237">Tervetuloa Gemini Enterpriseen Chromessa</translation>
 <translation id="4700734033170984447">Tee yhteenveto tästä sivusta Geminillä</translation>
 <translation id="4705082603944362042">{MIN_PIN_LENGTH,plural, =1{Lisää uusi PIN-koodisi. PIN-koodin on oltava vähintään yhden merkin pituinen, ja se voi sisältää kirjaimia, numeroita ja muita merkkejä.}other{Lisää uusi PIN-koodisi. PIN-koodin on oltava vähintään # merkin pituinen, ja se voi sisältää kirjaimia, numeroita ja muita merkkejä.}}</translation>
-<translation id="4705416609012354006">Käytä tiliä <ph name="USER_EMAIL_ADDRESS" /> uudessa profiili-ikkunassa. Nykyiset välilehdet pysyvät auki.</translation>
 <translation id="4707337002099455863">Aina kaikilla sivustoilla</translation>
 <translation id="4708849949179781599">Sulje <ph name="PRODUCT_NAME" /></translation>
 <translation id="4708892882822652439">Salli myös välilehden ääni</translation>
@@ -3817,7 +3806,6 @@
 <translation id="5091636240353511739">Näytä PIN-koodi</translation>
 <translation id="5092567114307895466">Varmista, että täytät kelpoisuusvaatimukset</translation>
 <translation id="5093447877601682598">Lähetä palautetta välilehtirivistä</translation>
-<translation id="5093569275467863761">Siirtymisvälimuistissa oleva incognito-alakehys: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="5094176498302660097">Tällä sovelluksella voit avata ja muokata tuettuja tiedostoja Tiedostot-sovelluksesta tai muista sovelluksista. Jos haluat valita, mitkä tiedostot avautuvat oletuksena tässä sovelluksessa, <ph name="BEGIN_LINK" />lue lisää oletussovelluksen valitsemisesta laitteella<ph name="END_LINK" />.</translation>
 <translation id="5094721898978802975">Kommunikoida yhteistyötä tekevien natiivisovellusten kanssa</translation>
 <translation id="5095252080770652994">Edistyminen</translation>
@@ -3947,6 +3935,7 @@
 <translation id="5235050375939235066">Poistetaanko sovellus?</translation>
 <translation id="5235750401727657667">Korvaa sivu, joka näkyy uuden välilehden avaamisen yhteydessä</translation>
 <translation id="5235961530490811036">Ehdottaa korjauksia oikeinkirjoitukseen, kielioppiin ja välimerkkeihin kirjoittaessasi</translation>
+<translation id="5237529163603674330">Kun haluat kysyä sivusta seuraavan kerran, klikkaa tästä</translation>
 <translation id="5238301240406177137">Tallenna tilille</translation>
 <translation id="523862956770478816">Sivustoluvat</translation>
 <translation id="5240247138804326767">Järjestä jaettu näkymä</translation>
@@ -3972,6 +3961,7 @@
 <translation id="526622169288322445"><ph name="ADDRESS_SUMMARY" />: lisää toimintoja</translation>
 <translation id="5267544731219369573">Jos haluat käyttää taitoja, kirjaudu Chromeen Google-tilillä, jolla Gemini in Chrome on käytössä</translation>
 <translation id="5267572070504076962">Suojaudu haitallisilta sivustoilta laittamalla Selaussuoja päälle</translation>
+<translation id="5269594127152097328">Mitään ei ole suljettu viime aikoina</translation>
 <translation id="5269659747698455324">Ota avainkoodit käyttöön</translation>
 <translation id="5269977353971873915">Tulostus epäonnistui</translation>
 <translation id="5271124474068841290">Jakaa nykyisen välilehden Geminille, vaikka vaihtaisit välilehtiä. Dataasi ei käytetä generatiivisten tekoälymallien kehittämiseen.</translation>
@@ -4206,7 +4196,6 @@
 <translation id="5542132724887566711">Profiili</translation>
 <translation id="5543983818738093899">Tarkistetaan tilaa…</translation>
 <translation id="5544910982070988770">Päiväsi korteissa</translation>
-<translation id="554517701842997186">Hahmontaja</translation>
 <translation id="5545335608717746497">{NUM_TABS,plural, =1{Lisää välilehti ryhmään}other{Lisää välilehtiä ryhmään}}</translation>
 <translation id="554535686826424776">Etsi kuponkeja</translation>
 <translation id="5546865291508181392">Haku</translation>
@@ -4242,7 +4231,6 @@
 <translation id="5572166921642484567">Valitse väriteema ‑tila</translation>
 <translation id="5572252023412311448">Näytä sivuston tiedot: <ph name="SITE_GROUP" /></translation>
 <translation id="557506220935336383">Katso muiden sivustojen laajennusluvat</translation>
-<translation id="5575473780076478375">Incognito-laajennus: <ph name="EXTENSION_NAME" /></translation>
 <translation id="557893471177655572">Kokeile rivin kohdistusta</translation>
 <translation id="5579039729633239699">{ITEM_COUNT,plural, =1{1 kohde tallennetaan vain tälle laitteelle. Jos haluat käyttää sitä muilla laitteilla, <ph name="BEGIN_LINK" />tallenna se Google-tilillesi<ph name="END_LINK" />.}other{{ITEM_COUNT} kohdetta tallennetaan vain tälle laitteelle. Jos haluat käyttää niitä muilla laitteilla, <ph name="BEGIN_LINK" />tallenna ne Google-tilillesi<ph name="END_LINK" />.}}</translation>
 <translation id="5579225964082017560">Poista <ph name="SITE" /> täältä: <ph name="SECTION_HEADER" /></translation>
@@ -4362,6 +4350,7 @@
 <translation id="5723508132121499792">Ei käynnissä olevia taustasovelluksia</translation>
 <translation id="5724723163580775373">Suuri kohdistus</translation>
 <translation id="5725112283692663422">Lähetä palautetta teeman luomisesta tekoälyn avulla</translation>
+<translation id="5726517098373055214">Kun haluat kysyä sivusta seuraavan kerran, klikkaa tästä tai paina <ph name="HOTKEY" /></translation>
 <translation id="5727728807527375859">Laajennukset, sovellukset ja teemat saattavat vahingoittaa tietokonettasi. Haluatko varmasti jatkaa?</translation>
 <translation id="5728072125198221967">Linkitetyt Googlen palvelut</translation>
 <translation id="5729712731028706266">&amp;Näytä</translation>
@@ -4851,6 +4840,7 @@ Julkinen eksponentti (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> bittiä):
 <translation id="6273677812470008672">Laatu</translation>
 <translation id="6276246115230302286">Kirjaudu sisään tilillä <ph name="EMAIL" />, niin voit siirtyä nopeasti suosikkisivustoillesi käyttämällä kirjanmerkkejä kaikilta laitteiltasi</translation>
 <translation id="6277105963844135994">Verkon aikakatkaisu</translation>
+<translation id="6278129681073705328">Kun haluat seuraavan kerran kysyä sivusta, valitse Gemini-painike ikkunan yläreunasta</translation>
 <translation id="6278428485366576908">Teema</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">Hallinnoi &amp;Google-tiliäsi</translation>
@@ -5047,7 +5037,6 @@ Julkinen eksponentti (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> bittiä):
 <translation id="6505525633061207363">kirjautumistiedot, sisäänkirjautuminen, avainkoodi, lukko, holvi, avaimet, kirjautuminen, kirjaudu sisään</translation>
 <translation id="6507194767856842483">{NUM_SUB_APP_INSTALLS,plural, =1{<ph name="APP_NAME" /> haluaa asentaa tälle laitteelle seuraavan sovelluksen:}other{<ph name="APP_NAME" /> haluaa asentaa tälle laitteelle seuraavat sovellukset:}}</translation>
 <translation id="6508248480704296122">Liittyy kohteeseen <ph name="NAME_PH" /></translation>
-<translation id="6508261954199872201">Sovellus: <ph name="APP_NAME" /></translation>
 <translation id="6512759338201777379">Luotu kuva <ph name="INDEX" /> / <ph name="SUBJECT" />, tunnelma: <ph name="MOOD" /></translation>
 <translation id="6516990372629061585">Katso Linuxista tuodut varmenteet</translation>
 <translation id="6517382055541687102">Valituksi laitteeksi vaihdettu <ph name="DEVICE_NAME" /></translation>
@@ -5661,6 +5650,7 @@ Sinulla on vielä # vaarantunutta salasanaa. Google Salasanat suosittelee, että
 <translation id="7137771508221868414">Tämä poistaa <ph name="TOTAL_USAGE" /> dataa, jonka sivustot ja asennetut sovellukset ovat tallentaneet</translation>
 <translation id="7138678301420049075">Muu</translation>
 <translation id="7141844554192012199">Tarkistus</translation>
+<translation id="7142647359534494366">Haluatko käyttää Gemini in Chromea uudelleen? Se on aina vain yhden klikkauksen päässä.</translation>
 <translation id="714301620504747562">Selaaminen ja hakeminen on tavallista esilatausta nopeampaa</translation>
 <translation id="7144856456372460176">&amp;Asenna <ph name="APP" />…</translation>
 <translation id="7144878232160441200">Yritä uudelleen</translation>
@@ -5750,7 +5740,6 @@ Sinulla on vielä # vaarantunutta salasanaa. Google Salasanat suosittelee, että
 <translation id="7227458944009118910">Alla mainitut sovellukset voivat käsitellä myös protokollalinkkejä. Muut sovellukset pyytävät siihen lupaa.</translation>
 <translation id="7232962679391151113">{BOOKMARK_COUNT,plural, =1{1 kirjanmerkki ja muita kohteita tallennetaan vain tälle laitteelle. Jos haluat käyttää niitä muilla laitteilla, tallenna ne Google-tilillesi.}other{{BOOKMARK_COUNT} kirjanmerkkiä ja muita kohteita tallennetaan vain tälle laitteelle. Jos haluat käyttää niitä muilla laitteilla, tallenna ne Google-tilillesi.}}</translation>
 <translation id="723343421145275488">Hae kuvia: <ph name="VISUAL_SEARCH_PROVIDER" /></translation>
-<translation id="7234562059184754703">Vaihda tähän ikkunaan: <ph name="USER_EMAIL_ADDRESS" />. Nykyiset välilehdet pysyvät auki.</translation>
 <translation id="7235716375204803342">Haetaan tapahtumia…</translation>
 <translation id="7235737137505019098">Suojausavaimessasi ei ole tarpeeksi vapaata tilaa uusille tileille.</translation>
 <translation id="7235873936132740888">Sivut voivat suorittaa erikoistehtäviä, kun klikkaat tietyntyyppisiä linkkejä, esim. luoda uuden viestin sähköpostiohjelmassa tai lisätä uusia tapahtumia verkkokalenteriisi</translation>
@@ -5841,7 +5830,6 @@ Sinulla on vielä # vaarantunutta salasanaa. Google Salasanat suosittelee, että
 <translation id="732845903678043302">{BOOKMARK_COUNT,plural, =1{1 kirjanmerkki tallennetaan vain tälle laitteelle. Jos haluat käyttää sitä muilla laitteilla, tallenna se Google-tilillesi.}other{{BOOKMARK_COUNT} kirjanmerkkiä tallennetaan vain tälle laitteelle. Jos haluat käyttää niitä muilla laitteilla, tallenna ne Google-tilillesi.}}</translation>
 <translation id="7328867076235380839">Virheellinen yhdistelmä</translation>
 <translation id="733058866272972585">Tältä sivustolta on estetty tunnisteiden käyttö suojatun sisällön toistamiseen.</translation>
-<translation id="7332053360324989309">Dedicated Worker: <ph name="SCRIPT_URL" /></translation>
 <translation id="7332618715997319332">Aloitettu</translation>
 <translation id="7335974957018254119">Tarkista oikeinkirjoitus:</translation>
 <translation id="7337258336304389677">Käytä puhelinta tai tablettia</translation>
@@ -5944,7 +5932,6 @@ Sinulla on vielä # vaarantunutta salasanaa. Google Salasanat suosittelee, että
 <translation id="7421925624202799674">&amp;Näytä sivun lähdekoodi</translation>
 <translation id="7422192691352527311">Asetukset...</translation>
 <translation id="7425037327577270384">Auta minua kirjoittamaan</translation>
-<translation id="7427348830195639090">Taustasivu: <ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7427729970025360383">Profiilia hallinnoidaan</translation>
 <translation id="7428628421298269695">Käytä äänisyötettä</translation>
 <translation id="7429568074268678162"><ph name="FILENAME" /> voi olla vaarallinen. Lisää salasana, jos haluat, että Chrome vahvistaa sen. Voit myös ladata sen suoraan.</translation>
@@ -6036,6 +6023,7 @@ Sinulla on vielä # vaarantunutta salasanaa. Google Salasanat suosittelee, että
 <translation id="7521805955117875767">Kirjanmerkkipalkki on piilotettu, koska et ole käyttänyt sitä viime aikoina</translation>
 <translation id="7525067979554623046">Luo</translation>
 <translation id="7526083414913154899">Lue lisää Gemini-tehtävistä</translation>
+<translation id="7526139040829362392">Vaihda tiliä</translation>
 <translation id="7528224636098571080">Älä avaa</translation>
 <translation id="7528440855533975803">{GROUP_COUNT,plural, =1{Poistetaanko välilehtiryhmän ryhmittely?}other{Poistetaanko välilehtiryhmien ryhmittely?}}</translation>
 <translation id="75362970626182391">Uusi välilehtiryhmä</translation>
@@ -6109,7 +6097,6 @@ Sinulla on vielä # vaarantunutta salasanaa. Google Salasanat suosittelee, että
 <translation id="762730429396410864">Aseta verkkosivustoille ilmoitettava CPU:n suorituskykytaso manuaalisesti</translation>
 <translation id="7627749368210392160">Sivustot voivat käyttää tätä ominaisuutta päästäkseen muille paikallisessa verkossa oleville laitteille</translation>
 <translation id="7629206210984165492">Hillitty</translation>
-<translation id="7629827748548208700">Välilehti: <ph name="TAB_NAME" /></translation>
 <translation id="7631887513477658702">&amp;Avaa aina tämäntyyppiset tiedostot</translation>
 <translation id="7635048370253485243">Järjestelmänvalvojan kiinnittämä</translation>
 <translation id="7635733478696751470">Ryhmittele toisiinsa liittyvät välilehdet klikkaamalla kakkospainikkeella</translation>
@@ -6340,7 +6327,6 @@ Tällaisia tietoja voivat olla esimerkiksi asennetut ohjelmistot, tiedostot, sel
 <translation id="7900950034255258543">Organisaatiosi voi nähdä tietoa laitteen käyttöjärjestelmästä, selaimesta ja asetuksista sekä laitteelle asennetuista ohjelmistoista. Näin varmistetaan, että laitetta voi käyttää turvallisesti.</translation>
 <translation id="7901728443188947649">Luo kuvia</translation>
 <translation id="7903481341948453971">Käytä näytön lukituksen avaustapaa salasanojen täyttämiseen</translation>
-<translation id="7903925330883316394">Apuohjelma: <ph name="UTILITY_TYPE" /></translation>
 <translation id="790436879532554973">Sulje sivupalkki</translation>
 <translation id="7904492297081735975">&amp;Avaa kirjanmerkkien hallinta</translation>
 <translation id="7907312522152480478">Vahvista henkilöllisyytesi ja synkronoi historia ja välilehdet, jotta voit käyttää välilehtiä muilta laitteilta. Voit lopettaa synkronoinnin milloin tahansa asetuksista. Google voi personoida Hakua ja muita palveluita historiasi perusteella.</translation>
@@ -6444,7 +6430,6 @@ Tallenna avaintiedosto suojattuun sijaintiin. Tarvitset sitä, jos haluat luoda 
 <translation id="8001985815636144092">Valitse, miten laajennus pääsee dataan</translation>
 <translation id="8002597610026749658">Chrome voi luoda tekstityksiä täällä näkyville kielille</translation>
 <translation id="8004092996156083991">Kerromme, jos salasanojasi vaarantuu</translation>
-<translation id="8004582292198964060">Selain</translation>
 <translation id="8005600846065423578"><ph name="HOST" /> saa aina nähdä leikepöydän sisällön</translation>
 <translation id="8006630792898017994">Välilyönti tai sarkain</translation>
 <translation id="8006906484704059308">Estä tätä sivustoa ohjaamasta ja uudelleenohjelmoimasta MIDI-laitteitasi myös jatkossa</translation>
@@ -6461,6 +6446,7 @@ Tallenna avaintiedosto suojattuun sijaintiin. Tarvitset sitä, jos haluat luoda 
 <translation id="8018298733481692628">Poistetaanko tämä profiili?</translation>
 <translation id="8018313076035239964">Hallitse sitä, mitä tietoja verkkosivustot voivat käyttää ja mitä sisältöä ne voivat näyttää sinulle.</translation>
 <translation id="801927266093816478">Valitse, miten sivustot käyttävät evästeitä ja dataasi</translation>
+<translation id="8019287756929464919">Osa näistä ominaisuuksista lähettää dataa Googlelle. Tarkista lisätiedot relevanteista asetuksista</translation>
 <translation id="802154636333426148">Lataus epäonnistui.</translation>
 <translation id="8023133589013344428">Muuta kielivalintoja ChromeOS Flexin asetuksista</translation>
 <translation id="8023801379949507775">Päivitä laajennukset nyt</translation>
@@ -6475,7 +6461,6 @@ Tallenna avaintiedosto suojattuun sijaintiin. Tarvitset sitä, jos haluat luoda 
 <translation id="8029492516535178472"><ph name="WINDOW_TITLE" /> – Lupaa pyydetty, vastaa painamalla ⌘ + Option + ylänuoli</translation>
 <translation id="8030814978699290230">Yritetään kirjautua sisään…</translation>
 <translation id="8034697324150621782">Vaihda ylänäkymään</translation>
-<translation id="8035059678007243127">Siirtymisvälimuistissa oleva incognito-sivu: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="8035129145306910594">Kyllä</translation>
 <translation id="8036143516314698610">Näytä tallennetut välilehtiryhmät ‑painike</translation>
 <translation id="8036193484521570992">Auta parantamaan automaattista täyttöä</translation>
@@ -6486,6 +6471,7 @@ Tallenna avaintiedosto suojattuun sijaintiin. Tarvitset sitä, jos haluat luoda 
 <translation id="803771048473350947">Tiedosto</translation>
 <translation id="8037801708772278989">Tarkistettu juuri äsken</translation>
 <translation id="8038111231936746805">(oletus)</translation>
+<translation id="8040059848165158050">Sulkemasi välilehdet ja ikkunat näkyvät täällä tunnin ajan.</translation>
 <translation id="804060420274176929">Muistuta minua iOS:llä</translation>
 <translation id="8041089156583427627">Lähetä palautetta</translation>
 <translation id="8041093619605951337">Iloinen</translation>
@@ -6601,6 +6587,7 @@ Tallenna avaintiedosto suojattuun sijaintiin. Tarvitset sitä, jos haluat luoda 
 <translation id="8163152278172770963">Älä salli sivustojen siirtyä pikkuruututilaan automaattisesti</translation>
 <translation id="8163708146810922598">vanhin</translation>
 <translation id="8164842729077473463">Estä tätä sivustoa käyttämästä tunnisteita suojatun sisällön toistamiseen jatkossa</translation>
+<translation id="8165789580595874008">Kokeile nyt</translation>
 <translation id="8168423969194642240">Voit nyt selata työkäyttöön tarkoitetulla Geminillä. Se voi löytää tietoja tai tarjota vastauksia organisaation tiedostojen ja palveluiden perusteella.</translation>
 <translation id="8168435359814927499">Sisältö</translation>
 <translation id="8169165065843881617">{NUM_TABS,plural, =1{Lisää välilehti lukulistalle}other{Lisää välilehdet lukulistalle}}</translation>
@@ -6692,6 +6679,7 @@ Tallenna avaintiedosto suojattuun sijaintiin. Tarvitset sitä, jos haluat luoda 
 <translation id="8260177673299865994">Paranna lataussuojausta</translation>
 <translation id="8261378640211443080">Tätä laajennusta ei löydy kohteesta <ph name="IDS_EXTENSION_WEB_STORE_TITLE" />, ja se on voitu lisätä ilman lupaasi.</translation>
 <translation id="8261506727792406068">Poista</translation>
+<translation id="8262511836401011407">Näe enemmän sivujen otsikoita</translation>
 <translation id="8263149565724023141">Aiheeseen liittyvät sovellukset</translation>
 <translation id="8263228331881858381">Avainkoodi tallennettu</translation>
 <translation id="8264024885325823677">Järjestelmänvalvojasi ylläpitää tätä asetusta.</translation>
@@ -6738,7 +6726,6 @@ Tallenna avaintiedosto suojattuun sijaintiin. Tarvitset sitä, jos haluat luoda 
 <translation id="8315018673856831477">Muistinsäästömahdollisuudet</translation>
 <translation id="8317291727028594010">Ei saa pääsyä muihin sovelluksiin ja palveluihin tällä laitteella</translation>
 <translation id="8317965619823678157">kopioi salasanat</translation>
-<translation id="8318680582681577962">PDF-alakehys (incognito): <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8320212361750431956">Uusimmat tapahtumat</translation>
 <translation id="8322000044173139239">Todenna henkilöllisyys, niin voit käyttää avainkoodeja tällä laitteella</translation>
 <translation id="8322814362483282060">Tältä sivulta on estetty mikrofonin käyttö.</translation>
@@ -6815,6 +6802,7 @@ Tallenna avaintiedosto suojattuun sijaintiin. Tarvitset sitä, jos haluat luoda 
 <translation id="8398877366907290961">Jatka silti</translation>
 <translation id="8399282673057829204">Katso salasana</translation>
 <translation id="8399889560226245071">{SELECTED_ITEMS,plural, =0{Kirjanmerkit}=1{Kirjanmerkit ({SELECTED_ITEMS})}other{Kirjanmerkit ({SELECTED_ITEMS})}}</translation>
+<translation id="8401381774125364040">Kokeile siirtää välilehdet sivuun</translation>
 <translation id="8403807918453631441"><ph name="BRAND" /> voi tarkistaa salasanasi, kun tallennat niitä</translation>
 <translation id="8405118833120731611">{0,plural, =1{Sulje tämä profiili}other{Sulje tämä profiili (# ikkunaa)}}</translation>
 <translation id="8407199357649073301">Lokitaso:</translation>
@@ -6841,7 +6829,6 @@ Tallenna avaintiedosto suojattuun sijaintiin. Tarvitset sitä, jos haluat luoda 
 <translation id="8434837876193928924">Välilehtiryhmän tiedot</translation>
 <translation id="8435951291982398331">{NUM_TABS,plural, =1{Korjaa välilehti}other{Korjaa välilehdet}}</translation>
 <translation id="8436800506934625875">Luo Google Salasanoille aakkosnumeerinen palautuksen PIN-koodi</translation>
-<translation id="8437114898564982762">Olet kirjautuneena muihin Googlen sovelluksiin tällä tietokoneella tilillä <ph name="USER_EMAIL" /></translation>
 <translation id="8438518537545182071">Vanhempasi valinnat parantavat nyt turvallisuuttasi verkossa</translation>
 <translation id="8438566539970814960">Paranna hakuja ja selausta</translation>
 <translation id="8439351243086395033">Lähetä viestejä Bluetooth-laitteille ja vastaanota viestejä niiltä Low Energy ‑yhteydellä.</translation>
@@ -7007,7 +6994,6 @@ Tallenna avaintiedosto suojattuun sijaintiin. Tarvitset sitä, jos haluat luoda 
 <translation id="8613504115484579584">Kirjautumistavat</translation>
 <translation id="8613645710357126807">Laajennusten käyttö kielletty</translation>
 <translation id="8613786722548417558"><ph name="FILE_NAME" /> on liian iso turvatarkistukseen. Voit avata korkeintaan 50 Mt:n kokoisia tiedostoja.</translation>
-<translation id="8615618338313291042">Incognito-sovellus: <ph name="APP_NAME" /></translation>
 <translation id="8617601976406256334">Poistetaanko sivuston <ph name="SITE_NAME" /> sivustodata ja luvat?</translation>
 <translation id="8618586951885164886">&amp;Yhteystiedot</translation>
 <translation id="8619369551122276044">Verkkosovellusten asentaminen laitteelle on kielletty</translation>
@@ -7245,7 +7231,6 @@ Tällaisia tietoja voivat olla esimerkiksi asennetut ohjelmistot, tiedostot, sel
 <translation id="8855242995793521265">Se ei hidasta selainta tai laitetta merkittävästi.</translation>
 <translation id="8858010757866773958">{NUM_SUB_APP_INSTALLS,plural, =1{Asennetaanko sovellus?}other{Asennetaanko sovellukset?}}</translation>
 <translation id="8858449624332155432">Käytäntö on määritetty useista lähteistä peräisin olevilla ristiriitaisilla arvoilla.</translation>
-<translation id="8859174528519900719">Alakehys: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8859662783913000679">Vanhemman tili</translation>
 <translation id="8860973272057162405">{COUNT,plural, =1{{COUNT} tili}other{{COUNT} tiliä}}</translation>
 <translation id="8862171793076850931">Striimauslupa on hylätty. Lue lisää avaamalla ohjekeskuksen artikkeli uudella välilehdellä.</translation>
@@ -7295,7 +7280,6 @@ Tällaisia tietoja voivat olla esimerkiksi asennetut ohjelmistot, tiedostot, sel
 <translation id="8914504000324227558">Käynnistä Chrome uudelleen</translation>
 <translation id="8915307125957890427">Klikkaa välilehteä kakkospainikkeella, valitse Lisää välilehti ryhmään ja valitse sitten Uusi ryhmä</translation>
 <translation id="8915370057835397490">Ladataan ehdotusta</translation>
-<translation id="8916476537757519021">Incognito-alakehys: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8919468987486771003">Ei voi ladata. Tiedoston lataus ei läpäissyt tarkistuksia.</translation>
 <translation id="8920133120839850939">Valitse Lisää eleitä ‐välilehti ja laita "Pyyhkäise sivulta toiselle" päälle, niin voit siirtyä eteen ja taakse</translation>
 <translation id="8923880975836399332">Tumma turkoosi</translation>
@@ -7416,6 +7400,7 @@ Tällaisia tietoja voivat olla esimerkiksi asennetut ohjelmistot, tiedostot, sel
 <translation id="9042893549633094279">Yksityisyys ja turvallisuus</translation>
 <translation id="9043264199499366189">Tilaa ChromeOS Flexin järjestelmätapahtumat</translation>
 <translation id="9046240419485318563">Selaa muistoja</translation>
+<translation id="9047064072195978514">Kun haluat seuraavan kerran kysyä sivusta, valitse Gemini-painike ikkunan yläreunasta tai paina <ph name="HOTKEY" /></translation>
 <translation id="9050666287014529139">Tunnuslause</translation>
 <translation id="905137631551495997">Laajennukset</translation>
 <translation id="905145695813415387">"<ph name="LOCAL_FOLDER" />" tallennetaan vain tälle laitteelle. Jos siirrät kansion kohtaan "<ph name="LOCAL_FOLDER" />", et enää saa pääsyä siihen muilla laitteillasi.</translation>

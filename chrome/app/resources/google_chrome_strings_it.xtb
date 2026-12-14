@@ -633,7 +633,6 @@ Se questa pagina non funziona come previsto, prova a consentire l'ottimizzazione
 <translation id="7140653346177713799">{COUNT,plural, =0{È disponibile un nuovo aggiornamento di Chrome che verrà installato appena eseguirai il riavvio.}=1{È disponibile un nuovo aggiornamento di Chrome che verrà installato appena eseguirai il riavvio. La finestra Incognito non verrà riaperta.}other{È disponibile un nuovo aggiornamento di Chrome che verrà installato appena eseguirai il riavvio. Le # finestre Incognito non verranno riaperte.}}</translation>
 <translation id="7161904924553537242">Ti diamo il benvenuto in Google Chrome</translation>
 <translation id="7193885263065350793">La tua organizzazione chiude Chrome quando non viene utilizzato per <ph name="TIMEOUT_DURATION" />.</translation>
-<translation id="7194833607346290233">Recupera più informazioni salvate in Chrome</translation>
 <translation id="7274402351400635015">Puoi usare Chrome ogni volta che fai clic sui link in messaggi, documenti e altre app. Verrà anche fissato sulla barra delle app.</translation>
 <translation id="7285616922384953075"><ph name="MANAGER" /> gestisce Chrome</translation>
 <translation id="7285990705317078173">Scarica Chrome sullo smartphone per monitorare i prezzi e ricevere avvisi quando il prezzo cala su qualsiasi sito</translation>
@@ -783,7 +782,6 @@ Non è possibile salvare nuovi preferiti nel tuo account finché non ne elimini 
 <translation id="8533056045953418157">Imposta Google Chrome come visualizzatore PDF predefinito</translation>
 <translation id="854593887324189900">Cerca in questa immagine con Google Lens</translation>
 <translation id="8555465886620020932">Errore del servizio: <ph name="SERVICE_ERROR" /></translation>
-<translation id="8563392812123748563">Se usi lo stesso account in Chrome su tutti i tuoi dispositivi, puoi recuperare più dati e riprendere da dove avevi interrotto.</translation>
 <translation id="8564408666201523086">Fatto! Ora puoi porre domande in tutta semplicità mentre navighi con la Ricerca Google nel riquadro laterale</translation>
 <translation id="856656450041460113">Elenco di ricerca delle lingue</translation>
 <translation id="8568499811906962479">Puoi fissare il riquadro della Ricerca Google per fare domande mentre navighi</translation>

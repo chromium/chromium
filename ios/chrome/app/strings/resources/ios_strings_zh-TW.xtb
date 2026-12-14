@@ -391,7 +391,6 @@
 <translation id="2122754583996902531">你的瀏覽器受到管理。<ph name="BEGIN_LINK" />瞭解詳情<ph name="END_LINK" /></translation>
 <translation id="2139867232736819575">搜尋你複製的文字</translation>
 <translation id="2140913838150159519">固定分頁</translation>
-<translation id="2147127444698817042">僅適用於 iPhone</translation>
 <translation id="2148799636999124959">使用已儲存的密碼快速登入網站和應用程式。</translation>
 <translation id="2149968176347646218">連線不安全</translation>
 <translation id="2149973817440762519">編輯書籤</translation>
@@ -465,7 +464,6 @@
 <translation id="2362083820973145409">目前登入的帳戶是<ph name="USER_NAME" />。<ph name="USER_EMAIL" />。開啟設定。</translation>
 <translation id="2367025302166767427">無法填入資訊</translation>
 <translation id="2371084566192454134">分頁和分頁群組</translation>
-<translation id="2371303771137626249">新增</translation>
 <translation id="2375947780110007467">Google 會使用已分享分頁的內容和網址。系統會在開啟新對話時分享目前的分頁。你隨時可以變更這項設定。</translation>
 <translation id="2381405137052800939">基本</translation>
 <translation id="2384692388811649784">隱藏無痕分頁</translation>
@@ -1400,6 +1398,7 @@
 <translation id="5355191726083956201">已啟用強化防護功能</translation>
 <translation id="5359436665022446585">更順暢的連結開啟體驗</translation>
 <translation id="536067926684072644">顯示書籤</translation>
+<translation id="5363863932842622610">包含可能涉及私密資訊的網站</translation>
 <translation id="5364647308446127983">{count,plural, =1{無法匯入 {count} 組密碼金鑰}other{無法匯入 {count} 組密碼金鑰}}</translation>
 <translation id="5371112366564891538">放大文字</translation>
 <translation id="5376135254804080693">取消全選</translation>
@@ -1725,7 +1724,6 @@
 <translation id="6368102751067608420">刪除所有密碼管理工具資料</translation>
 <translation id="6372558618707314581">前往要瀏覽的頁面</translation>
 <translation id="6374469231428023295">再試一次</translation>
-<translation id="6374514103145916800">問問</translation>
 <translation id="6381241974485088375">你隨時可以從這裡自訂新分頁</translation>
 <translation id="6383719166112032471">開啟位置…</translation>
 <translation id="6387994324662817823">密碼只會儲存至這部裝置上的 Google 密碼管理工具。</translation>
@@ -1880,6 +1878,7 @@
 <translation id="6815692190508268848">已套用外觀偏好設定</translation>
 <translation id="681631578600400068">儲存駕照</translation>
 <translation id="6825078212112407882">{count,plural, =1{書籤已儲存至 Google 帳戶 ({email})}other{{count} 個書籤已儲存至 Google 帳戶 ({email})}}</translation>
+<translation id="6825385364789506352">Gemini 目前無法完成任務，請稍後再試。</translation>
 <translation id="6830728435402077660">不安全</translation>
 <translation id="6831043979455480757">翻譯</translation>
 <translation id="6842136130964845393">為確保你可以隨時存取已儲存的密碼，請驗證你的身分</translation>
@@ -2096,7 +2095,6 @@
 <translation id="7506817096924591340"><ph name="FILENAME" /> (<ph name="FILESIZE" />)。</translation>
 <translation id="7508728395076009983">如要鎖定無痕分頁，請設定 Touch ID、Face ID 或密碼。</translation>
 <translation id="750886945254958667">如果保留，之後可以新增分頁；如果不會再使用，可以退出群組</translation>
-<translation id="7511099437872594216">分頁</translation>
 <translation id="7511727374778217603">{COUNT,plural, =1{最多可加入 1 個分頁}other{最多可加入 {COUNT} 個分頁}}</translation>
 <translation id="7512909159512473473">輸入通關密語…</translation>
 <translation id="7514365320538308">下載</translation>
@@ -2477,7 +2475,6 @@
 <translation id="8639963783467694461">自動填入設定</translation>
 <translation id="8642417828095157370">系統會分享分頁內容，以提供更符合需求的答案</translation>
 <translation id="8643403533759285912">刪除群組</translation>
-<translation id="8646357898207744479">智慧鏡頭</translation>
 <translation id="8654802032646794042">取消</translation>
 <translation id="8655861111558401309">選取「刪除瀏覽資料」</translation>
 <translation id="8659875081143553823">請稍候</translation>

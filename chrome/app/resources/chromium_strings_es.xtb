@@ -119,7 +119,6 @@ Es posible que algunas funciones no estén disponibles y que no se guarden los c
 <translation id="2174917724755363426">No se ha completado la instalación. ¿Seguro que quieres cancelarla?</translation>
 <translation id="2185166961232948079">Chromium, inicio de sesión en la red, <ph name="PAGE_TITLE" /></translation>
 <translation id="2190166659037789668">Error de comprobación de actualizaciones: <ph name="UPDATE_CHECK_ERROR" />.</translation>
-<translation id="2197044454642338662">Si usas la misma cuenta en Chromium en todos tus dispositivos, podrás acceder a más datos y continuar por donde lo dejaste.</translation>
 <translation id="2199210295479376551">Eliminar cuenta de Chromium</translation>
 <translation id="2199625713624030299">Cerrar Buscar en Chrome</translation>
 <translation id="2209877494277346829">Aislar Chromium de otras aplicaciones</translation>
@@ -357,7 +356,6 @@ Es posible que algunas funciones no estén disponibles y que no se guarden los c
 <translation id="4746050847053251315">¿Quieres cerrar Chromium de todas formas?</translation>
 <translation id="4748217263233248895">Se acaba de instalar una actualización de seguridad especial para Chromium. Reinicia ahora y restauraremos las pestañas.</translation>
 <translation id="4771701986670315895">No has visitado el sitio recientemente. Chromium ha eliminado <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> y <ph name="COUNT" /> más.</translation>
-<translation id="4780594963498128279">Accede a una mayor cantidad de tu información guardada de Chromium</translation>
 <translation id="4786083865378785874">Si Gemini en Chromium está abierto, el panel lateral permanece abierto al crear nuevas pestañas</translation>
 <translation id="479167709087336770">Utiliza el mismo corrector ortográfico que se usa en la Búsqueda de Google. El texto que escribas en el navegador se enviará a Google. Puedes cambiar esta opción en cualquier momento desde los ajustes.</translation>
 <translation id="4814736265800133385">Usar Chromium sin una cuenta</translation>

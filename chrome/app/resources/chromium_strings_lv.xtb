@@ -116,7 +116,6 @@
 <translation id="2174917724755363426">Instalēšana nav pabeigta. Vai tiešām vēlaties atcelt?</translation>
 <translation id="2185166961232948079">Chromium — pierakstīšanās tīklā — <ph name="PAGE_TITLE" /></translation>
 <translation id="2190166659037789668">Atjauninājumu pārbaudes kļūda: <ph name="UPDATE_CHECK_ERROR" />.</translation>
-<translation id="2197044454642338662">Ja visās savās ierīcēs pārlūkā Chromium izmantojat vienu un to pašu kontu, varat piekļūt lielākam datu apjomam un turpināt darbu no vietas, kur to pārtraucāt.</translation>
 <translation id="2199210295479376551">Noņemt kontu no pārlūka Chromium</translation>
 <translation id="2199625713624030299">Aizvērt meklēšanu pārlūkā Chrome</translation>
 <translation id="2209877494277346829">Izolēt pārlūku Chromium no citām lietotnēm</translation>
@@ -354,7 +353,6 @@
 <translation id="4746050847053251315">Vai tik un tā aizvērt pārlūku Chromium?</translation>
 <translation id="4748217263233248895">Tikko tika piemērots īpašs Chromium drošības atjauninājums. Restartējiet tūlīt, un mēs atjaunosim jūsu cilnes.</translation>
 <translation id="4771701986670315895">Pēdējā laikā šī vietne nav apmeklēta. Pārlūkā Chromium tika noņemtas šādas atļaujas: <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> un vēl <ph name="COUNT" />.</translation>
-<translation id="4780594963498128279">Plašāka piekļuve jūsu pārlūkā Chromium saglabātajai informācijai</translation>
 <translation id="4786083865378785874">Ja pakalpojums Gemini pārlūkā Chromium ir atvērts, jaunu ciļņu izveidošanas laikā sānu panelis paliek atvērts.</translation>
 <translation id="479167709087336770">Šeit tiek izmantota tāds pats pareizrakstības pārbaudītājs, kāds tiek izmantots Google meklēšanā. Pārlūkprogrammā ievadītais teksts tiek nosūtīts Google serveriem. Jebkurā brīdī varat mainīt šo darbību iestatījumos.</translation>
 <translation id="4814736265800133385">Izmantot Chromium, nepierakstoties kontā</translation>

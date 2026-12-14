@@ -634,7 +634,6 @@ Dacă această pagină nu funcționează conform așteptărilor, încearcă să 
 <translation id="7140653346177713799">{COUNT,plural, =0{Este disponibilă o nouă actualizare pentru Chrome, iar aceasta va fi aplicată după ce îl relansezi.}=1{Este disponibilă o nouă actualizare pentru Chrome, iar aceasta va fi aplicată după ce îl relansezi. Fereastra incognito nu se va mai deschide.}few{Este disponibilă o nouă actualizare pentru Chrome, iar aceasta va fi aplicată după ce îl relansezi. Cele # ferestre incognito nu se vor mai deschide.}other{Este disponibilă o nouă actualizare pentru Chrome, iar aceasta va fi aplicată după ce îl relansezi. Cele # de ferestre incognito nu se vor mai deschide.}}</translation>
 <translation id="7161904924553537242">Bun venit la Google Chrome</translation>
 <translation id="7193885263065350793">Organizația ta închide Chrome dacă nu este folosit timp de <ph name="TIMEOUT_DURATION" />.</translation>
-<translation id="7194833607346290233">Accesează mai multe informații salvate în Chrome</translation>
 <translation id="7274402351400635015">Poți folosi Chrome oricând dai clic pe linkuri în mesaje, documente și alte aplicații. Va fi fixat și în bara de activități.</translation>
 <translation id="7285616922384953075"><ph name="MANAGER" /> gestionează Chrome</translation>
 <translation id="7285990705317078173">Descarcă Chrome pe telefon pentru a urmări prețurile și a primi alerte atunci când scade prețul pe orice site</translation>
@@ -785,7 +784,6 @@ Nu poți salva marcaje noi în cont până când nu ștergi câteva. Dacă te de
 <translation id="8533056045953418157">Setează Google Chrome ca vizualizator PDF prestabilit</translation>
 <translation id="854593887324189900">Caută în această imagine cu Google Lens</translation>
 <translation id="8555465886620020932">Eroare de serviciu: <ph name="SERVICE_ERROR" />.</translation>
-<translation id="8563392812123748563">Când folosești același cont în Chrome pe toate dispozitivele, poți să accesezi mai multe date și să reiei de unde ai rămas.</translation>
 <translation id="8564408666201523086">Succes! Acum poți să pui cu ușurință întrebări în timp ce navighezi cu Căutarea Google în panoul lateral</translation>
 <translation id="856656450041460113">Caută lista de limbi</translation>
 <translation id="8568499811906962479">Poți să fixezi panoul Căutare Google pentru a pune întrebări în timp ce navighezi</translation>

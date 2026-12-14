@@ -391,7 +391,6 @@
 <translation id="2122754583996902531">Rheolir eich porwr. <ph name="BEGIN_LINK" />Dysgu Rhagor<ph name="END_LINK" /></translation>
 <translation id="2139867232736819575">Chwilio am Destun y Gwnaethoch ei Gopïo</translation>
 <translation id="2140913838150159519">Pinio tab</translation>
-<translation id="2147127444698817042">Dim ond ar gael ar iPhone</translation>
 <translation id="2148799636999124959">Mewngofnodi i wefannau ac apiau yn gyflym gyda'ch cyfrineiriau sydd wedi'u cadw.</translation>
 <translation id="2149968176347646218">Nid yw'r cysylltiad yn ddiogel</translation>
 <translation id="2149973817440762519">Golygu Nod Tudalen</translation>
@@ -465,7 +464,6 @@
 <translation id="2362083820973145409">Wedi mewngofnodi fel <ph name="USER_NAME" />. <ph name="USER_EMAIL" />. Yn agor gosodiadau.</translation>
 <translation id="2367025302166767427">Trafferth wrth lenwi'ch gwybodaeth</translation>
 <translation id="2371084566192454134">Tabiau a grwpiau tabiau</translation>
-<translation id="2371303771137626249">Newydd</translation>
 <translation id="2375947780110007467">Mae Google yn defnyddio cynnwys ac URL tabiau a rennir. Mae eich tab presennol yn cael ei rannu mewn sgyrsiau newydd. Gallwch newid y gosodiad hwn unrhyw bryd.</translation>
 <translation id="2381405137052800939">Hanfodion</translation>
 <translation id="2384692388811649784">Cuddio tabiau Anhysbys</translation>
@@ -1726,7 +1724,6 @@ Rhaid galluogi Handoff hefyd yn adran Cyffredinol y Gosodiadau, a rhaid i'ch dyf
 <translation id="6368102751067608420">I ddileu holl ddata rheolwr cyfrineiriau</translation>
 <translation id="6372558618707314581">Ewch i unrhyw dudalen rydych yn ei hoffi</translation>
 <translation id="6374469231428023295">Rhoi cynnig arall arni</translation>
-<translation id="6374514103145916800">Gofyn</translation>
 <translation id="6381241974485088375">Addaswch eich tudalen tab newydd unrhyw bryd o'r fan hon</translation>
 <translation id="6383719166112032471">Agor Lleoliad…</translation>
 <translation id="6387994324662817823">Mae cyfrineiriau'n cael eu cadw i Rheolwr Cyfrineiriau Google ar y ddyfais hon yn unig.</translation>
@@ -2098,7 +2095,6 @@ Gallwch ailgychwyn unrhyw bryd.</translation>
 <translation id="7506817096924591340"><ph name="FILENAME" /> (<ph name="FILESIZE" />).</translation>
 <translation id="7508728395076009983">I gloi eich tabiau anhysbys, gosodwch Touch ID, Face ID, neu God Pas.</translation>
 <translation id="750886945254958667">Cadwch y grŵp hwn i ychwanegu tabiau yn ddiweddarach, neu gadewch ef os nad ydych am gael mynediad ato mwyach</translation>
-<translation id="7511099437872594216">Tabiau</translation>
 <translation id="7511727374778217603">{COUNT,plural, =1{Ychwanegu hyd at 1 tab}zero{Ychwanegu hyd at {COUNT} tab}two{Ychwanegu hyd at {COUNT} dab}few{Ychwanegu hyd at {COUNT} tab}many{Ychwanegu hyd at {COUNT} tab}other{Ychwanegu hyd at {COUNT} tab}}</translation>
 <translation id="7512909159512473473">Rhowch gyfrinymadrodd…</translation>
 <translation id="7514365320538308">Lawrlwytho</translation>
@@ -2479,7 +2475,6 @@ Gallwch ailgychwyn unrhyw bryd.</translation>
 <translation id="8639963783467694461">Gosodiadau awtolenwi</translation>
 <translation id="8642417828095157370">Mae tabiau'n cael eu rhannu i gael atebion mwy perthnasol</translation>
 <translation id="8643403533759285912">Dileu Grŵp</translation>
-<translation id="8646357898207744479">Lens</translation>
 <translation id="8654802032646794042">Canslo</translation>
 <translation id="8655861111558401309">Dewiswch Dileu Data Pori</translation>
 <translation id="8659875081143553823">Arhoswch eiliad</translation>

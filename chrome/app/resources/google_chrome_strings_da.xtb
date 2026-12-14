@@ -634,7 +634,6 @@ Hvis denne side ikke fungerer som forventet, kan du prøve at tillade optimering
 <translation id="7140653346177713799">{COUNT,plural, =0{Der er en ny Chrome-opdatering, som anvendes, så snart du genstarter.}=1{Der er en ny Chrome-opdatering, som anvendes, så snart du genstarter. Dit inkognitovindue åbnes ikke igen.}one{Der er en ny Chrome-opdatering, som anvendes, så snart du genstarter. # inkognitovindue åbnes ikke igen.}other{Der er en ny Chrome-opdatering, som anvendes, så snart du genstarter. Dine # inkognitovinduer åbnes ikke igen.}}</translation>
 <translation id="7161904924553537242">Velkommen til Google Chrome</translation>
 <translation id="7193885263065350793">Din organisation lukker Chrome, når browseren ikke har været i brug i <ph name="TIMEOUT_DURATION" />.</translation>
-<translation id="7194833607346290233">Få adgang til flere af dine gemte Chrome-oplysninger</translation>
 <translation id="7274402351400635015">Du kan bruge Chrome, hver gang du klikker på links i beskeder, dokumenter og andre apps. Den fastgøres også til proceslinjen.</translation>
 <translation id="7285616922384953075"><ph name="MANAGER" /> administrerer Chrome</translation>
 <translation id="7285990705317078173">Download Chrome på din telefon for at overvåge priser og få underretninger, når prisen falder på et website</translation>
@@ -785,7 +784,6 @@ Nye bogmærker kan ikke gemmes på din konto, før du sletter nogle. Hvis du log
 <translation id="8533056045953418157">Angiv Google Chrome som din standard PDF-fremviser</translation>
 <translation id="854593887324189900">Søg i dette billede med Google Lens</translation>
 <translation id="8555465886620020932">Tjenestefejl: <ph name="SERVICE_ERROR" />.</translation>
-<translation id="8563392812123748563">Når du bruger den samme konto i Chrome på alle dine enheder, kan du få adgang til flere af dine data og fortsætte, hvor du slap.</translation>
 <translation id="8564408666201523086">Sådan! Nu kan du nemt stille spørgsmål, mens du browser, med Google Søgning i sidepanelet</translation>
 <translation id="856656450041460113">Søg i sproglisten</translation>
 <translation id="8568499811906962479">Du kan fastgøre panelet Google Søgning for at stille spørgsmål, mens du browser</translation>

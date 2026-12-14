@@ -391,7 +391,6 @@
 <translation id="2122754583996902531">관리 대상 브라우저입니다 <ph name="BEGIN_LINK" />자세히 알아보기<ph name="END_LINK" /></translation>
 <translation id="2139867232736819575">복사한 텍스트 검색</translation>
 <translation id="2140913838150159519">탭 고정</translation>
-<translation id="2147127444698817042">iPhone에서만 사용 가능</translation>
 <translation id="2148799636999124959">저장된 비밀번호로 사이트 및 앱에 빠르게 로그인하세요.</translation>
 <translation id="2149968176347646218">연결이 안전하지 않음</translation>
 <translation id="2149973817440762519">북마크 수정</translation>
@@ -465,7 +464,6 @@
 <translation id="2362083820973145409"><ph name="USER_NAME" /> 계정으로 로그인되었습니다. <ph name="USER_EMAIL" />입니다. 설정을 엽니다.</translation>
 <translation id="2367025302166767427">정보를 입력하는 중에 문제 발생</translation>
 <translation id="2371084566192454134">탭 및 탭 그룹</translation>
-<translation id="2371303771137626249">신규</translation>
 <translation id="2375947780110007467">Google은 공유된 탭의 콘텐츠와 URL을 사용합니다. 새 채팅에서 현재 탭이 공유됩니다. 언제든지 이 설정을 변경할 수 있습니다.</translation>
 <translation id="2381405137052800939">기본설정</translation>
 <translation id="2384692388811649784">시크릿 탭 숨기기</translation>
@@ -1726,7 +1724,6 @@ Handoff는 설정의 일반 섹션에서도 사용 설정할 수 있으며, 이�
 <translation id="6368102751067608420">모든 비밀번호 관리자 데이터 삭제하기</translation>
 <translation id="6372558618707314581">원하는 페이지로 이동합니다.</translation>
 <translation id="6374469231428023295">다시 시도</translation>
-<translation id="6374514103145916800">물어보기</translation>
 <translation id="6381241974485088375">여기에서 언제든지 새 탭 페이지를 맞춤설정하세요.</translation>
 <translation id="6383719166112032471">위치 열기…</translation>
 <translation id="6387994324662817823">비밀번호가 이 기기의 Google 비밀번호 관리자에만 저장됩니다</translation>
@@ -2098,7 +2095,6 @@ Handoff는 설정의 일반 섹션에서도 사용 설정할 수 있으며, 이�
 <translation id="7506817096924591340"><ph name="FILENAME" />(<ph name="FILESIZE" />).</translation>
 <translation id="7508728395076009983">시크릿 탭을 잠그려면 Touch ID, Face ID 또는 비밀번호를 설정하세요.</translation>
 <translation id="750886945254958667">나중에 탭을 추가하려면 이 그룹을 유지하고, 더 이상 액세스할 필요가 없으면 그룹에서 나가세요.</translation>
-<translation id="7511099437872594216">탭</translation>
 <translation id="7511727374778217603">{COUNT,plural, =1{최대 1개 탭 추가}other{최대 {COUNT}개 탭 추가}}</translation>
 <translation id="7512909159512473473">암호 입력…</translation>
 <translation id="7514365320538308">다운로드</translation>
@@ -2479,7 +2475,6 @@ Handoff는 설정의 일반 섹션에서도 사용 설정할 수 있으며, 이�
 <translation id="8639963783467694461">자동 완성 설정</translation>
 <translation id="8642417828095157370">더 관련성 높은 대답을 제공하기 위해 탭이 공유됩니다</translation>
 <translation id="8643403533759285912">그룹 삭제</translation>
-<translation id="8646357898207744479">렌즈</translation>
 <translation id="8654802032646794042">취소</translation>
 <translation id="8655861111558401309">인터넷 사용 기록 삭제를 선택합니다.</translation>
 <translation id="8659875081143553823">잠시 기다려 주세요.</translation>

@@ -121,6 +121,7 @@
 <translation id="1198412233443148072"><ph name="MEMBER_FIRST_NAME" /> вилучає вкладку "<ph name="WEBSITE_TITLE" />"</translation>
 <translation id="1201402288615127009">Далі</translation>
 <translation id="1201895884277373915">Більше з цього сайту</translation>
+<translation id="1203942045716040624">Shared Worker: <ph name="SCRIPT_URL" /></translation>
 <translation id="1204184165594298176">{0,plural, =1{Файл заборонено копіювати}one{<ph name="FILE_COUNT" /> файл заборонено копіювати}few{<ph name="FILE_COUNT" /> файли заборонено копіювати}many{<ph name="FILE_COUNT" /> файлів заборонено копіювати}other{<ph name="FILE_COUNT" /> файлу заборонено копіювати}}</translation>
 <translation id="1205344127823614428">Ви можете автоматично заповнювати дані карток, збережених у Google Гаманці.</translation>
 <translation id="1206967143813997005">Недійсний підпис</translation>
@@ -407,6 +408,7 @@
 <translation id="1664389769577564606">Флексографічна фотополімерна форма</translation>
 <translation id="1667730174533834274">підтвердити вашу особу, перш ніж змінити налаштування</translation>
 <translation id="1668071460721346172">Отримати електронний лист</translation>
+<translation id="1670070366970670971">Додатковий фрейм PDF: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="1670861525135254448">Збережіть відомості про транспортний засіб</translation>
 <translation id="1674504678466460478"><ph name="SOURCE_LANGUAGE" /> – <ph name="TARGET_LANGUAGE" /></translation>
 <translation id="1682696192498422849">Спочатку по ширині</translation>
@@ -687,6 +689,7 @@
 <translation id="2154144347038514978">Автоматично запускати на вашому пристрої</translation>
 <translation id="2154484045852737596">Редагувати картку</translation>
 <translation id="2155260325161282517">5 x 7 дюйм.</translation>
+<translation id="2156294658807918600">Синтаксис Service Worker: <ph name="SCRIPT_URL" /></translation>
 <translation id="2156467141257470387">Ви можете використовувати збережені адреси в усіх продуктах Google. Ваша наявна робоча адреса не зміниться. Її буде збережено у вашому обліковому записі Google (<ph name="ACCOUNT" />).</translation>
 <translation id="2157640075051554492">Сповіщення про відстеження цін</translation>
 <translation id="2161656808144014275">Текст</translation>
@@ -703,6 +706,7 @@
 <translation id="2174875517416416684">Не вдалося здійснити трансакцію. З вашого рахунку не стягнено кошти.</translation>
 <translation id="2175630235841878061">Файли розміром понад 100 МБ не можна завантажувати</translation>
 <translation id="217631816678106981">Не вставляти</translation>
+<translation id="2177950615300672361">Анонімна вкладка: <ph name="TAB_NAME" /></translation>
 <translation id="2178665390943006934">Кнопка "Оновити Chrome"; активуйте, щоб оновити веб-переглядач Chrome у його налаштуваннях</translation>
 <translation id="2178904466768126352">На сайті, який ви намагалися відвідати, зловмисники можуть установити програмне забезпечення, яке викрадає або видаляє вашу інформацію, зокрема паролі, фотографії, повідомлення або номери кредитних карток.</translation>
 <translation id="2179003720612888584"><ph name="SITE_TITLE" /> (<ph name="SITE_DOMAIN_NAME" />)</translation>
@@ -770,6 +774,7 @@
 <translation id="2277949605527755300"><ph name="URL" /> хоче відстежувати ваші руки</translation>
 <translation id="22792995594807632">Перевірте файли, перш ніж завантажувати їх на пристрій</translation>
 <translation id="2279607542590042584">Ключ доступу • Паролі Apple</translation>
+<translation id="2282146716419988068">Процес GPU</translation>
 <translation id="2283340219607151381">Зберігати й заповнювати адреси</translation>
 <translation id="2283447177162560884">Сторінку "<ph name="PAGE_TITLE" />" видалено</translation>
 <translation id="2283599456633275070">Подорожі</translation>
@@ -1008,6 +1013,7 @@
 <translation id="2656194288057285221">Кнопка "Закрити пораду щодо Chrome"; натисніть Enter, щоб закрити</translation>
 <translation id="2657637947725373811">{0,plural, =1{Перенести конфіденційний файл?}one{Перенести конфіденційні файли?}few{Перенести конфіденційні файли?}many{Перенести конфіденційні файли?}other{Перенести конфіденційні файли?}}</translation>
 <translation id="2660779039299703961">Подія</translation>
+<translation id="2661315027005813059">Сторінка зворотного кешу: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="2664887757054927933">{COUNT,plural, =0{Немає}=1{1 пароль (для <ph name="DOMAIN_LIST" />)}=2{2 паролі (для <ph name="DOMAIN_LIST" />)}one{# пароль (для <ph name="DOMAIN_LIST" />)}few{# паролі (для <ph name="DOMAIN_LIST" />)}many{# паролів (для <ph name="DOMAIN_LIST" />)}other{# пароля (для <ph name="DOMAIN_LIST" />)}}</translation>
 <translation id="2666092431469916601">Верх</translation>
 <translation id="2666117266261740852">Закрийте інші вкладки та додатки</translation>
@@ -1184,6 +1190,7 @@
 <translation id="2985848978986605722">Щоб переходити між посиланнями на джерела, натискайте стрілки вліво або вправо.</translation>
 <translation id="2986485254770343131">Зберігання файлів із камери</translation>
 <translation id="2987034854559945715">Немає відповідних функцій</translation>
+<translation id="2988018669686457659">Вільний засіб обробки відео</translation>
 <translation id="2989742184762224133">Двічі скріпити вгорі</translation>
 <translation id="2991174974383378012">Надання інформації веб-сайтам</translation>
 <translation id="299122504639061328">Керуйте пошуковою системою за умовчанням і пошуком на сайті</translation>
@@ -1328,6 +1335,7 @@
 <translation id="3218181027817787318">Відносна</translation>
 <translation id="3218388919950135939">Відвідуйте <ph name="BEGIN_LINK" />цей небезпечний сайт<ph name="END_LINK" />, лише якщо ви впевнені, що розумієте ризики.</translation>
 <translation id="3219056262712778751">Відео не завантажено через невідому помилку</translation>
+<translation id="3222066309010235055">Візуалізатор: <ph name="PRERENDER_CONTENTS_NAME" /></translation>
 <translation id="3223287115535306850">Тробер запуску додатка</translation>
 <translation id="3223425961342298674">Доступ до геоданих заборонено</translation>
 <translation id="3225277284238802910">Потрібно заповнити поле "<ph name="FIELD_1" />" або "<ph name="FIELD_2" />"</translation>
@@ -1602,6 +1610,7 @@
 <translation id="3676592649209844519">Ідентифікатор пристрою:</translation>
 <translation id="3677008721441257057">Ви мали на увазі &lt;a href="#" id="dont-proceed-link"&gt;<ph name="DOMAIN" />&lt;/a&gt;?</translation>
 <translation id="3678029195006412963">Не вдалося підписати запит</translation>
+<translation id="3678156199662914018">Розширення: <ph name="EXTENSION_NAME" /></translation>
 <translation id="3678529606614285348">Відкрийте сторінку в анонімному вікні (Ctrl+Shift+N)</translation>
 <translation id="3678914302246317895">Введіть <ph name="OTP_LENGTH" />-значний код підтвердження</translation>
 <translation id="3681007416295224113">Інформація про сертифікат</translation>
@@ -1638,6 +1647,7 @@
 <translation id="372429172604983730">До додатків, що можуть спричиняти цю помилку, належать антивіруси, брандмауери та програми для веб-фільтрування доступу через проксі.</translation>
 <translation id="3727101516080730231"><ph name="CREATE_GOOGLE_SLIDE_FOCUSED_FRIENDLY_MATCH_TEXT" />; натисніть Tab, а потім – Enter, щоб швидко створити нову презентацію в Google Презентаціях</translation>
 <translation id="3727309136762649052">Простір імен</translation>
+<translation id="3727473233247516571">Додатковий фрейм зворотного кешу: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="3727850735097852673">Щоб використовувати Google Менеджер паролів із додатком Ключар у macOS, перезапустіть Chrome і надайте доступ до цього додатка. Після перезапуску поточні вкладки відкриються знову.</translation>
 <translation id="3728173127485570463">Вебпереглядач Chrome більше не запитуватиме відбиток пальця для автозаповнення паролів</translation>
 <translation id="3729811201279509483">Додавання вкладок вручну</translation>
@@ -2469,6 +2479,7 @@
 <translation id="5089810972385038852">Штат/провінція</translation>
 <translation id="5093232627742069661">Зігнути гармошкою</translation>
 <translation id="5093417502834168387">Не можете ввійти в обліковий запис? Спробуйте інший спосіб.</translation>
+<translation id="5093569275467863761">Додатковий фрейм зворотного кешу в анонімному режимі: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="5094747076828555589">Цей сервер не зміг довести, що він – домен <ph name="DOMAIN" />. Chromium не вважає його сертифікат безпеки надійним. Імовірні причини: неправильна конфігурація або хтось намагається перехопити ваше з’єднання.</translation>
 <translation id="5096066272198024688">Зберігання інформації…</translation>
 <translation id="5097099694988056070">Статистика пристрою, як-от використання ЦП чи оперативної пам’яті</translation>
@@ -2747,6 +2758,7 @@
 <translation id="5541546772353173584">Додайте електронну адресу</translation>
 <translation id="5543452229212526547">Текст, контент і URL-адреса сторінки, на якій ви пишете, надсилаються в Google. Спеціалісти Google не використовуватимуть ваш контент для покращення ШІ. Адміністратор вашої організації може будь-коли змінити ці налаштування.</translation>
 <translation id="5543722831081909240">180 градусів</translation>
+<translation id="554517701842997186">Засіб обробки відео</translation>
 <translation id="5546252337258681768">Пристрій розблоковано</translation>
 <translation id="5548606607480005320">Перевірка безпеки</translation>
 <translation id="554868699913876106">Склади 8-тижневий графік тренувань для забігу на 5 км</translation>
@@ -2767,6 +2779,7 @@
 <translation id="5572434905385510939">22 x 28 дюйм.</translation>
 <translation id="5573090972398558474">Ваша організація заблокувала доступ до цієї сторінки в анонімному режимі.</translation>
 <translation id="5573641252776268565">Змінити паспортні дані</translation>
+<translation id="5575473780076478375">Розширення в режимі анонімного перегляду: <ph name="EXTENSION_NAME" /></translation>
 <translation id="5580958916614886209">Перевірте місяць закінчення терміну дії та повторіть спробу</translation>
 <translation id="5582453333200265572">Оновити дані посвідчення особи</translation>
 <translation id="5583442610070676234">Інші дії для порівняльної таблиці "<ph name="COMPARE_SET_NAME" />"</translation>
@@ -3321,6 +3334,7 @@
 <translation id="6506936645890046535">Може просити доступ до файлів cookie</translation>
 <translation id="6506959208958864820">Конверт</translation>
 <translation id="6507117483253822672">Пишіть впевнено в Інтернеті</translation>
+<translation id="6508261954199872201">Додаток: <ph name="APP_NAME" /></translation>
 <translation id="6508722015517270189">Перезапустіть Chrome</translation>
 <translation id="6513005815064132016">Може просити дозвіл відстежувати положення камери</translation>
 <translation id="6516242269547757923">Платіть у Chrome, не використовуючи додаток банку</translation>
@@ -3786,6 +3800,7 @@
 <translation id="7319430975418800333">A3</translation>
 <translation id="7320336641823683070">Довідка щодо з’єднання</translation>
 <translation id="7328315434053660512">Відкрити ізольоване вікно</translation>
+<translation id="7332053360324989309">Dedicated Worker: <ph name="SCRIPT_URL" /></translation>
 <translation id="733354035281974745">Заміна локального облікового запису на пристрої</translation>
 <translation id="7334320624316649418">&amp;Повторити перевпорядкування</translation>
 <translation id="7335157162773372339">Може просити доступ до камери</translation>
@@ -3859,6 +3874,7 @@
 <translation id="742435751935045381">установлені додатки й розширення у вашому робочому профілі;</translation>
 <translation id="7425037327577270384">Допомога з текстом</translation>
 <translation id="7426745633088095666">Спільні вкладки</translation>
+<translation id="7427348830195639090">Фонова сторінка: <ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7429429656042611765">Executive</translation>
 <translation id="7430649113830485349">Переглянути ключові дії</translation>
 <translation id="7432774160230062882">Підтвердьте свою особу в Chromium, щоб автоматично заповнити платіжну інформацію.</translation>
@@ -3983,6 +3999,7 @@
 <translation id="7627785503571172573">Фотопапір (для друку з плівки)</translation>
 <translation id="762844065391966283">По одному</translation>
 <translation id="7629058630148860366">Робоча адреса</translation>
+<translation id="7629827748548208700">Вкладка: <ph name="TAB_NAME" /></translation>
 <translation id="7631072086707140121">У URL-адресі має використовуватися схема https.</translation>
 <translation id="7633909222644580952">Дані про ефективність і звіти про збої</translation>
 <translation id="7634963626477752453">Збережено в папці "<ph name="FOLDER_NAME" />"</translation>
@@ -4150,6 +4167,7 @@
 <translation id="7892865709991296481">налаштування платежів</translation>
 <translation id="7894280532028510793">Якщо помилок немає, <ph name="BEGIN_LINK" />проведіть діагностику мережі<ph name="END_LINK" />.</translation>
 <translation id="7901831439558593470">Конверт 7 x 9 дюймів</translation>
+<translation id="7903925330883316394">Службовий додаток: <ph name="UTILITY_TYPE" /></translation>
 <translation id="7905064834449738336">Коли ви використовуєте пароль, Chromium попереджає вас, якщо його опубліковано в Інтернеті. Під час цього ваші паролі й імена користувачів шифруються, тож їх ніхто не може прочитати, навіть Google.</translation>
 <translation id="7906177144646315659">{NUM_HOURS,plural, =1{Створено 1 годину тому}one{Створено {NUM_HOURS} годину тому}few{Створено {NUM_HOURS} години тому}many{Створено {NUM_HOURS} годин тому}other{Створено {NUM_HOURS} години тому}}</translation>
 <translation id="7908648876066812348">Увімкнення віртуальної картки</translation>
@@ -4230,6 +4248,7 @@
 <translation id="8028993641010258682">Розмір</translation>
 <translation id="8029829038322015001">Червоний 1</translation>
 <translation id="8032546467100845887">Прозорість</translation>
+<translation id="8035059678007243127">Сторінка зворотного кешу в анонімному режимі: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="8035152190676905274">Перо</translation>
 <translation id="803703704549420287">Очистити фільтри</translation>
 <translation id="8037117624646282037">Хто нещодавно користувався пристроєм</translation>
@@ -4395,6 +4414,7 @@
 <translation id="8312841338723044391">ВІДТВОРЮЄТЬСЯ</translation>
 <translation id="8314036873065514376">Ім’я або назва продавця</translation>
 <translation id="8316555157357957253">Використовується зараз</translation>
+<translation id="8318680582681577962">Додатковий фрейм PDF в анонімному режимі: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8319414634934645341">Використання розширеного ключа</translation>
 <translation id="831997045666694187">Увечері</translation>
 <translation id="8321448084834652864">Ви можете будь-коли змінити пошукову систему в налаштуваннях Chromium.</translation>
@@ -4561,6 +4581,7 @@
 <translation id="8601206103050338563">Автентифікація клієнта TLS WWW</translation>
 <translation id="8604103095921958091">Екран умов використання способу оплати "Купуйте зараз, платіть пізніше" відкрито на всю висоту.</translation>
 <translation id="8605014984308506350">Ви бачите це попередження, оскільки сайт не підтримує HTTPS і ви ввійшли в ізольованому режимі. <ph name="LEARN_MORE" /></translation>
+<translation id="8615618338313291042">Програма в режимі анонімного перегляду: <ph name="APP_NAME" /></translation>
 <translation id="8617269623452051934">дані про активний стан пристрою</translation>
 <translation id="8619130384334725124">Використовується за умовчанням</translation>
 <translation id="8620276786115098679">Конверт Kaku 7</translation>
@@ -4701,6 +4722,7 @@
 <translation id="885730110891505394">Надання інформації службам Google</translation>
 <translation id="8858065207712248076">Chrome радить скинути пароль <ph name="BEGIN_BOLD" /><ph name="ORG_NAME" /><ph name="END_BOLD" />, якщо ви застосовували його на інших сайтах.</translation>
 <translation id="885906927438988819">Якщо помилок немає, <ph name="BEGIN_LINK" />проведіть діагностику мережі Windows<ph name="END_LINK" />.</translation>
+<translation id="8859174528519900719">Додатковий фрейм: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8861482055962701239">Не вдалося зберегти цю інформацію в Google Гаманці. Натомість її збережено в Chrome на цьому пристрої. Chrome запропонує зберегти цю інформацію в Гаманці наступного разу, коли ви скористаєтеся ним.</translation>
 <translation id="8863218129525348270">Щоб наступного разу платити швидше, збережіть цю картку на своєму пристрої</translation>
 <translation id="8866481888320382733">Помилка аналізу налаштувань правила</translation>
@@ -4734,6 +4756,7 @@
 <translation id="8910898109640902752">8 x 10 дюйм.</translation>
 <translation id="8912362522468806198">Обліковий запис Google</translation>
 <translation id="8914504000324227558">Перезапустити Chrome</translation>
+<translation id="8916476537757519021">Додатковий анонімний фрейм: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8918062451146297192">Код CVC для віртуальної картки</translation>
 <translation id="8919895429178014996">Сховати всі об’єкти</translation>
 <translation id="8919989290032064330">Хочете підтвердити свою особу, щоб автоматично заповнювати способи оплати?</translation>

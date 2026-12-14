@@ -116,7 +116,6 @@
 <translation id="2174917724755363426">Yükleme işlemi tamamlanmadı. İptal etmek istediğinizden emin misiniz?</translation>
 <translation id="2185166961232948079">Chromium - Ağda Oturum Açın - <ph name="PAGE_TITLE" /></translation>
 <translation id="2190166659037789668">Güncelleme denetimi hatası: <ph name="UPDATE_CHECK_ERROR" />.</translation>
-<translation id="2197044454642338662">Tüm cihazlarınızda Chromium'da aynı hesabı kullandığınızda daha fazla verinize erişebilir ve kaldığınız yerden devam edebilirsiniz.</translation>
 <translation id="2199210295479376551">Hesabı Chromium'dan kaldır</translation>
 <translation id="2199625713624030299">Chrome'da Arama'yı kapat</translation>
 <translation id="2209877494277346829">Chromium'u diğer uygulamalardan ayır</translation>
@@ -352,7 +351,6 @@
 <translation id="4746050847053251315">Yine de Chromium'dan çıkılsın mı?</translation>
 <translation id="4748217263233248895">Chromium için özel bir güvenlik güncellemesi uygulandı. Uygulamayı hemen yeniden başlatın; açık sekmeleriniz geri yüklenir.</translation>
 <translation id="4771701986670315895">Son zamanlarda ziyaret etmediniz. Chromium; <ph name="PERMISSION_1" /> ve <ph name="PERMISSION_2" /> izni ile birlikte <ph name="COUNT" /> izni daha kaldırdı.</translation>
-<translation id="4780594963498128279">Kayıtlı Chromium bilgilerinizin daha fazlasına erişin</translation>
 <translation id="4786083865378785874">Chromium'da Gemini açıksa yeni sekme oluştururken yan panel açık kalır.</translation>
 <translation id="479167709087336770">Bu işlev, Google Arama'da kullanılan yazım denetiminin aynısını kullanır. Tarayıcıda yazdığınız metin Google'a gönderilir. Bu davranışı istediğiniz zaman ayarlardan değiştirebilirsiniz.</translation>
 <translation id="4814736265800133385">Chromium'u hesap olmadan kullan</translation>

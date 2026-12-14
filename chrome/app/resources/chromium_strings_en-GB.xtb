@@ -119,7 +119,6 @@ Some features may be unavailable and changes to preferences won't be saved.</tra
 <translation id="2174917724755363426">Installation is not complete. Are you sure that you want to cancel?</translation>
 <translation id="2185166961232948079">Chromium – Network sign-in – <ph name="PAGE_TITLE" /></translation>
 <translation id="2190166659037789668">Update check error: <ph name="UPDATE_CHECK_ERROR" />.</translation>
-<translation id="2197044454642338662">When you use the same account in Chromium on all your devices, you can get more of your data and pick up where you left off.</translation>
 <translation id="2199210295479376551">Remove account from Chromium</translation>
 <translation id="2199625713624030299">Close Search in Chrome</translation>
 <translation id="2209877494277346829">Isolate Chromium from other apps</translation>
@@ -357,7 +356,6 @@ Some features may be unavailable and changes to preferences won't be saved.</tra
 <translation id="4746050847053251315">Quit Chromium anyway?</translation>
 <translation id="4748217263233248895">A special security update for Chromium was just applied. Restart now and we'll restore your tabs.</translation>
 <translation id="4771701986670315895">You haven't visited recently. Chromium removed <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> and <ph name="COUNT" /> more.</translation>
-<translation id="4780594963498128279">Get more of your saved Chromium info</translation>
 <translation id="4786083865378785874">If Gemini in Chromium is open, the side panel stays open when creating new tabs</translation>
 <translation id="479167709087336770">This uses the same spell checker that's used in Google search. Text that you type in the browser is sent to Google. You can always change this behaviour in settings.</translation>
 <translation id="4814736265800133385">Use Chromium without an account</translation>

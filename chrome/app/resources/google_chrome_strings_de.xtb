@@ -633,7 +633,6 @@ Wenn diese Seite nicht wie erwartet funktioniert, kannst du versuchen, die Optim
 <translation id="7140653346177713799">{COUNT,plural, =0{Ein neues Update für Chrome ist verfügbar und wird installiert, sobald du den Browser neu startest.}=1{Ein neues Update für Chrome ist verfügbar und wird installiert, sobald du den Browser neu startest. Dein Inkognitofenster wird nicht wieder geöffnet.}other{Ein neues Update für Chrome ist verfügbar und wird installiert, sobald du den Browser neu startest. Deine # Inkognitofenster werden nicht wieder geöffnet.}}</translation>
 <translation id="7161904924553537242">Willkommen bei Chrome</translation>
 <translation id="7193885263065350793">In deiner Organisation wird Chrome nach <ph name="TIMEOUT_DURATION" /> Inaktivität geschlossen.</translation>
-<translation id="7194833607346290233">Mehr von deinen Chrome-Informationen abrufen</translation>
 <translation id="7274402351400635015">Du kannst Chrome immer verwenden, wenn du in Nachrichten, Dokumenten und Apps auf Links klickst. Chrome wird auch an die Taskleiste angepinnt.</translation>
 <translation id="7285616922384953075">Chrome wird von <ph name="MANAGER" /> verwaltet</translation>
 <translation id="7285990705317078173">Lade Chrome auf dein Smartphone herunter, um Preise zu beobachten und bei Preissenkungen auf Websites benachrichtigt zu werden</translation>
@@ -784,7 +783,6 @@ Du kannst erst neue Lesezeichen in deinem Konto speichern, wenn du einige gelös
 <translation id="8533056045953418157">Chrome als standardmäßigen PDF-Viewer festlegen</translation>
 <translation id="854593887324189900">Dieses Bild mit Google Lens durchsuchen</translation>
 <translation id="8555465886620020932">Dienstfehler: <ph name="SERVICE_ERROR" />.</translation>
-<translation id="8563392812123748563">Wenn du auf allen deinen Geräten dasselbe Konto in Chrome verwendest, kannst du auf mehr deiner Daten zugreifen und dort weitermachen, wo du aufgehört hast.</translation>
 <translation id="8564408666201523086">Fertig! Mit der Google Suche in der Seitenleiste kannst du jetzt ganz einfach Fragen stellen, während du surfst</translation>
 <translation id="856656450041460113">In Liste mit Sprachen suchen</translation>
 <translation id="8568499811906962479">Du kannst das Google-Suchfeld anpinnen, um beim Surfen Fragen zu stellen</translation>

@@ -634,7 +634,6 @@ Si esta página no funciona como debería, intenta permitir la optimización.</t
 <translation id="7140653346177713799">{COUNT,plural, =0{Hay una nueva actualización disponible para Chrome que se aplicará cuando lo reinicies.}=1{Hay una nueva actualización disponible para Chrome que se aplicará cuando lo reinicies. No se volverá a abrir la ventana de incógnito.}other{Hay una nueva actualización disponible para Chrome que se aplicará cuando lo reinicies. No se volverán a abrir las # ventanas de incógnito.}}</translation>
 <translation id="7161904924553537242">Te damos la bienvenida a Google Chrome</translation>
 <translation id="7193885263065350793">Tu organización cierra Chrome cuando no se usa durante <ph name="TIMEOUT_DURATION" />.</translation>
-<translation id="7194833607346290233">Accede a más de tu información guardada en Chrome</translation>
 <translation id="7274402351400635015">Puedes usar Chrome cada vez que haces clic en vínculos que aparecen en mensajes, documentos y otras apps. También se fijará a la barra de tareas.</translation>
 <translation id="7285616922384953075"><ph name="MANAGER" /> administra Chrome</translation>
 <translation id="7285990705317078173">Descarga Chrome en tu teléfono para hacer un seguimiento de los precios y recibir alertas cuando bajen en cualquier sitio</translation>
@@ -785,7 +784,6 @@ No se pueden guardar nuevos favoritos en tu cuenta hasta que borres algunos. Si 
 <translation id="8533056045953418157">Establece Google Chrome como tu lector de PDF predeterminado</translation>
 <translation id="854593887324189900">Buscar esta imagen con Google Lens</translation>
 <translation id="8555465886620020932">Error del servicio: <ph name="SERVICE_ERROR" />.</translation>
-<translation id="8563392812123748563">Cuando usas la misma cuenta en Chrome en todos tus dispositivos, puedes acceder a más de tus datos y continuar desde donde dejaste.</translation>
 <translation id="8564408666201523086">Listo; ahora puedes hacer preguntas fácilmente mientras navegas con la Búsqueda de Google en el panel lateral</translation>
 <translation id="856656450041460113">Buscar en la lista de idiomas</translation>
 <translation id="8568499811906962479">Puedes fijar el panel de la Búsqueda de Google para hacer preguntas mientras navegas</translation>

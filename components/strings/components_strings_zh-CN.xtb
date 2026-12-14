@@ -121,6 +121,7 @@
 <translation id="1198412233443148072"><ph name="MEMBER_FIRST_NAME" />移除了标签页“<ph name="WEBSITE_TITLE" />”</translation>
 <translation id="1201402288615127009">下一步</translation>
 <translation id="1201895884277373915">来自该网站的更多内容</translation>
+<translation id="1203942045716040624">Shared Worker：<ph name="SCRIPT_URL" /></translation>
 <translation id="1204184165594298176">{0,plural, =1{此文件已被禁止复制}other{<ph name="FILE_COUNT" /> 个文件已被禁止复制}}</translation>
 <translation id="1205344127823614428">可自动填充保存在 Google 钱包内的卡片信息。</translation>
 <translation id="1206967143813997005">初始签名不正确</translation>
@@ -407,6 +408,7 @@
 <translation id="1664389769577564606">柔印光敏聚合物</translation>
 <translation id="1667730174533834274">先验证您的身份，然后再更改设置</translation>
 <translation id="1668071460721346172">接收电子邮件</translation>
+<translation id="1670070366970670971">PDF 子框架：<ph name="SUBFRAME_SITE" /></translation>
 <translation id="1670861525135254448">保存车辆信息</translation>
 <translation id="1674504678466460478">从<ph name="SOURCE_LANGUAGE" />到<ph name="TARGET_LANGUAGE" /></translation>
 <translation id="1682696192498422849">短边先入</translation>
@@ -687,6 +689,7 @@
 <translation id="2154144347038514978">在设备上自动启动</translation>
 <translation id="2154484045852737596">修改支付卡</translation>
 <translation id="2155260325161282517">5 x 7 英寸</translation>
+<translation id="2156294658807918600">Service Worker：<ph name="SCRIPT_URL" /></translation>
 <translation id="2156467141257470387">已保存的地址可在各 Google 产品中通用。这不会更改现有工作地址。此地址将保存至您的 Google 账号：<ph name="ACCOUNT" />。</translation>
 <translation id="2157640075051554492">价格跟踪通知</translation>
 <translation id="2161656808144014275">文字</translation>
@@ -703,6 +706,7 @@
 <translation id="2174875517416416684">您的交易未处理成功。系统未从您的账号中扣款。</translation>
 <translation id="2175630235841878061">无法下载超过 100MB 的文件</translation>
 <translation id="217631816678106981">请勿粘贴</translation>
+<translation id="2177950615300672361">无痕模式标签页：<ph name="TAB_NAME" /></translation>
 <translation id="2178665390943006934">“更新 Chrome”按钮，激活它即可从 Chrome 设置中更新 Chrome</translation>
 <translation id="2178904466768126352">您尝试访问的网站上的攻击者可能会安装有害软件，以窃取或删除某些信息，例如您的密码、照片、消息或信用卡号码。</translation>
 <translation id="2179003720612888584">来自 <ph name="SITE_DOMAIN_NAME" /> 的“<ph name="SITE_TITLE" />”</translation>
@@ -770,6 +774,7 @@
 <translation id="2277949605527755300"><ph name="URL" /> 希望跟踪您的手部动作</translation>
 <translation id="22792995594807632">下载前需要检查</translation>
 <translation id="2279607542590042584">通行密钥 • Apple 密码</translation>
+<translation id="2282146716419988068">GPU 进程</translation>
 <translation id="2283340219607151381">保存并自动填充地址</translation>
 <translation id="2283447177162560884">已删除“<ph name="PAGE_TITLE" />”页面</translation>
 <translation id="2283599456633275070">旅行</translation>
@@ -1008,6 +1013,7 @@
 <translation id="2656194288057285221">关闭 Chrome 提示按钮，按 Enter 键即可关闭提示</translation>
 <translation id="2657637947725373811">{0,plural, =1{转移机密文件？}other{转移机密文件？}}</translation>
 <translation id="2660779039299703961">事件</translation>
+<translation id="2661315027005813059">往返缓存版页面：<ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="2664887757054927933">{COUNT,plural, =0{无}=1{1 个密码（用于 <ph name="DOMAIN_LIST" />）}=2{2 个密码（用于 <ph name="DOMAIN_LIST" />）}other{# 个密码（用于 <ph name="DOMAIN_LIST" />）}}</translation>
 <translation id="2666092431469916601">顶部</translation>
 <translation id="2666117266261740852">关闭其他标签页或应用</translation>
@@ -1184,6 +1190,7 @@
 <translation id="2985848978986605722">使用向左键或向右键可浏览来源链接。</translation>
 <translation id="2986485254770343131">正在保存相机文件</translation>
 <translation id="2987034854559945715">找不到任何相符的功能</translation>
+<translation id="2988018669686457659">备用渲染程序</translation>
 <translation id="2989742184762224133">双钉（顶部）</translation>
 <translation id="2991174974383378012">与网站分享</translation>
 <translation id="299122504639061328">管理您的默认搜索引擎和网站搜索</translation>
@@ -1326,6 +1333,7 @@
 <translation id="3218181027817787318">相对</translation>
 <translation id="3218388919950135939">请仅在您确信自己已充分了解风险的情况下访问<ph name="BEGIN_LINK" />这个不安全的网站<ph name="END_LINK" />。</translation>
 <translation id="3219056262712778751">由于未知错误，视频已丢失</translation>
+<translation id="3222066309010235055">预渲染：<ph name="PRERENDER_CONTENTS_NAME" /></translation>
 <translation id="3223287115535306850">“应用正在启动”图标</translation>
 <translation id="3223425961342298674">已拒绝授予位置信息使用权限</translation>
 <translation id="3225277284238802910">“<ph name="FIELD_1" />”或“<ph name="FIELD_2" />”是必填项</translation>
@@ -1598,6 +1606,7 @@
 <translation id="3676592649209844519">设备 ID：</translation>
 <translation id="3677008721441257057">您是想访问 &lt;a href="#" id="dont-proceed-link"&gt;<ph name="DOMAIN" />&lt;/a&gt; 吧？</translation>
 <translation id="3678029195006412963">无法签署该请求</translation>
+<translation id="3678156199662914018">扩展程序：<ph name="EXTENSION_NAME" /></translation>
 <translation id="3678529606614285348">在新的无痕式窗口中打开网页 (Ctrl-Shift-N)</translation>
 <translation id="3678914302246317895">输入 <ph name="OTP_LENGTH" /> 位数的验证码</translation>
 <translation id="3681007416295224113">证书信息</translation>
@@ -1634,6 +1643,7 @@
 <translation id="372429172604983730">可能导致此错误的应用包括防病毒软件、防火墙软件和网络过滤/代理软件。</translation>
 <translation id="3727101516080730231"><ph name="CREATE_GOOGLE_SLIDE_FOCUSED_FRIENDLY_MATCH_TEXT" />，依次按 Tab 键和 Enter 键即可在 Google 幻灯片中快速创建新的 Google 演示文稿</translation>
 <translation id="3727309136762649052">命名空间</translation>
+<translation id="3727473233247516571">往返缓存版子框架：<ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="3727850735097852673">若要将 Google 密码管理工具与 macOS 钥匙串搭配使用，请重新启动 Chrome 并允许访问钥匙串。您的标签页会在重新启动后重新打开。</translation>
 <translation id="3728173127485570463">Chrome 浏览器将不再需要您的指纹来自动填充密码</translation>
 <translation id="3729811201279509483">手动添加标签页</translation>
@@ -2465,6 +2475,7 @@
 <translation id="5089810972385038852">州/省/直辖市/自治区</translation>
 <translation id="5093232627742069661">Z 型折</translation>
 <translation id="5093417502834168387">登录时遇到问题？请试试其他方式</translation>
+<translation id="5093569275467863761">无痕式往返缓存版子框架：<ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="5094747076828555589">此服务器无法证明它是<ph name="DOMAIN" />；Chromium不信任其安全证书。出现此问题的原因可能是配置有误或您的连接被拦截了。</translation>
 <translation id="5096066272198024688">正在保存您的信息…</translation>
 <translation id="5097099694988056070">设备统计信息（例如 CPU/RAM 使用情况）</translation>
@@ -2743,6 +2754,7 @@
 <translation id="5541546772353173584">添加电子邮件地址</translation>
 <translation id="5543452229212526547">您的文本以及您撰写时所在网页的内容和网址会发送给 Google。人工审核员不会使用您的内容来改进 AI 技术。您的组织可能会随时更改这些设置。</translation>
 <translation id="5543722831081909240">180 度</translation>
+<translation id="554517701842997186">渲染程序</translation>
 <translation id="5546252337258681768">设备已解锁</translation>
 <translation id="5548606607480005320">安全检查</translation>
 <translation id="554868699913876106">制定一份为期 8 周的 5 公里训练计划</translation>
@@ -2763,6 +2775,7 @@
 <translation id="5572434905385510939">22 x 28 英寸</translation>
 <translation id="5573090972398558474">您的组织已禁止在无痕模式下访问此页面。</translation>
 <translation id="5573641252776268565">修改护照信息</translation>
+<translation id="5575473780076478375">隐身模式下使用的应用...<ph name="EXTENSION_NAME" /></translation>
 <translation id="5580958916614886209">请检查您的信用卡到期月份，然后重试</translation>
 <translation id="5582453333200265572">更新身份证件</translation>
 <translation id="5583442610070676234">可对比较表格“<ph name="COMPARE_SET_NAME" />”执行的更多操作</translation>
@@ -3316,6 +3329,7 @@
 <translation id="6506936645890046535">可以请求访问 Cookie</translation>
 <translation id="6506959208958864820">信封</translation>
 <translation id="6507117483253822672">随时随地在网上更自信地书写内容</translation>
+<translation id="6508261954199872201">应用：<ph name="APP_NAME" /></translation>
 <translation id="6508722015517270189">重新启动 Chrome</translation>
 <translation id="6513005815064132016">可以询问能否跟踪您的摄像头位置</translation>
 <translation id="6516242269547757923">在 Chrome 中付款，无需使用银行应用</translation>
@@ -3781,6 +3795,7 @@
 <translation id="7319430975418800333">A3</translation>
 <translation id="7320336641823683070">与连接相关的帮助</translation>
 <translation id="7328315434053660512">打开隔离窗口</translation>
+<translation id="7332053360324989309">Dedicated Worker：<ph name="SCRIPT_URL" /></translation>
 <translation id="733354035281974745">设备本地账号替换</translation>
 <translation id="7334320624316649418">恢复顺序调整(&amp;R)</translation>
 <translation id="7335157162773372339">可以询问能否使用您的摄像头</translation>
@@ -3854,6 +3869,7 @@
 <translation id="742435751935045381">您的工作资料中已安装的应用和扩展程序</translation>
 <translation id="7425037327577270384">帮我写</translation>
 <translation id="7426745633088095666">分享的标签页</translation>
+<translation id="7427348830195639090">后台网页：<ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7429429656042611765">Executive</translation>
 <translation id="7430649113830485349">查看关键操作</translation>
 <translation id="7432774160230062882">验证您的身份，以便 Chromium 能填写您的付款信息。</translation>
@@ -3978,6 +3994,7 @@
 <translation id="7627785503571172573">相纸（胶片）</translation>
 <translation id="762844065391966283">一次一个</translation>
 <translation id="7629058630148860366">工作地址</translation>
+<translation id="7629827748548208700">标签页：<ph name="TAB_NAME" /></translation>
 <translation id="7631072086707140121">网址必须采用 HTTPS。</translation>
 <translation id="7633909222644580952">性能数据和崩溃报告</translation>
 <translation id="7634963626477752453">已保存到“<ph name="FOLDER_NAME" />”文件夹中</translation>
@@ -4145,6 +4162,7 @@
 <translation id="7892865709991296481">支付设置</translation>
 <translation id="7894280532028510793">如果拼写无误，请<ph name="BEGIN_LINK" />尝试运行网络诊断<ph name="END_LINK" />。</translation>
 <translation id="7901831439558593470">7 x 9 英寸信封</translation>
+<translation id="7903925330883316394">实用程序：<ph name="UTILITY_TYPE" /></translation>
 <translation id="7905064834449738336">当您使用某个密码时，如果 Chromium 发现它已被在线发布，就会向您发出警告。当 Chromium 进行这项检查时，您的密码和用户名都会被加密，所以绝不会被任何人员/任何一方（包括 Google）读取。</translation>
 <translation id="7906177144646315659">{NUM_HOURS,plural, =1{创建时间：1 小时前}other{创建时间：{NUM_HOURS} 小时前}}</translation>
 <translation id="7908648876066812348">正在开启虚拟卡</translation>
@@ -4225,6 +4243,7 @@
 <translation id="8028993641010258682">大小</translation>
 <translation id="8029829038322015001">红色 1</translation>
 <translation id="8032546467100845887">透明</translation>
+<translation id="8035059678007243127">无痕式往返缓存版页面：<ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="8035152190676905274">钢笔</translation>
 <translation id="803703704549420287">清除过滤条件</translation>
 <translation id="8037117624646282037">最近使用过这部设备的用户</translation>
@@ -4390,6 +4409,7 @@
 <translation id="8312841338723044391">实时</translation>
 <translation id="8314036873065514376">商家名称</translation>
 <translation id="8316555157357957253">正在使用中</translation>
+<translation id="8318680582681577962">无痕模式 PDF 子框架：<ph name="SUBFRAME_SITE" /></translation>
 <translation id="8319414634934645341">扩展密钥用法</translation>
 <translation id="831997045666694187">晚上</translation>
 <translation id="8321448084834652864">您可以随时在 Chromium 的设置中更改搜索引擎。</translation>
@@ -4556,6 +4576,7 @@
 <translation id="8601206103050338563">TLS WWW 客户端身份验证</translation>
 <translation id="8604103095921958091">“先买后付”服务条款界面已以最大高度显示。</translation>
 <translation id="8605014984308506350">您之所以会看到此警告，是因为此网站不支持 HTTPS 且您处于隔离模式。<ph name="LEARN_MORE" /></translation>
+<translation id="8615618338313291042">隐身模式下使用的应用...<ph name="APP_NAME" /></translation>
 <translation id="8617269623452051934">您的设备使用情况</translation>
 <translation id="8619130384334725124">当前默认搜索引擎</translation>
 <translation id="8620276786115098679">Kaku 7 信封</translation>
@@ -4696,6 +4717,7 @@
 <translation id="885730110891505394">与 Google 分享</translation>
 <translation id="8858065207712248076">如果您在其他网站上重复使用了您的 <ph name="BEGIN_BOLD" /><ph name="ORG_NAME" /><ph name="END_BOLD" /> 密码，Chrome 建议您重置该密码。</translation>
 <translation id="885906927438988819">如果拼写无误，请<ph name="BEGIN_LINK" />尝试运行 Windows 网络诊断<ph name="END_LINK" />。</translation>
+<translation id="8859174528519900719">子框架：<ph name="SUBFRAME_SITE" /></translation>
 <translation id="8861482055962701239">无法将此信息保存到您的 Google 钱包中。已改为保存到此设备上的 Chrome 中。Chrome 会在您下次使用时询问您是否将其保存到 Google 钱包。</translation>
 <translation id="8863218129525348270">将银行卡保存到设备上，下次就能更快捷地付款</translation>
 <translation id="8866481888320382733">解析策略设置时出错</translation>
@@ -4729,6 +4751,7 @@
 <translation id="8910898109640902752">8 x 10 英寸</translation>
 <translation id="8912362522468806198">Google 账号</translation>
 <translation id="8914504000324227558">重启 Chrome</translation>
+<translation id="8916476537757519021">无痕模式子框架：<ph name="SUBFRAME_SITE" /></translation>
 <translation id="8918062451146297192">虚拟卡的银行卡验证码 (CVC)</translation>
 <translation id="8919895429178014996">隐藏所有项</translation>
 <translation id="8919989290032064330">要先验证身份，再自动填充支付方式吗？</translation>

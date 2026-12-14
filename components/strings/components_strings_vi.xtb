@@ -121,6 +121,7 @@ Nếu bạn từ chối, chế độ cài đặt quyền riêng tư của bạn 
 <translation id="1198412233443148072"><ph name="MEMBER_FIRST_NAME" /> đã xoá thẻ "<ph name="WEBSITE_TITLE" />"</translation>
 <translation id="1201402288615127009">Tiếp theo</translation>
 <translation id="1201895884277373915">Thêm từ trang web này</translation>
+<translation id="1203942045716040624">Shared Worker: <ph name="SCRIPT_URL" /></translation>
 <translation id="1204184165594298176">{0,plural, =1{Tệp đã bị chặn không cho sao chép}other{<ph name="FILE_COUNT" /> tệp đã bị chặn không cho sao chép}}</translation>
 <translation id="1205344127823614428">Bạn có thể tự động điền bằng những thẻ đã lưu trong Google Wallet.</translation>
 <translation id="1206967143813997005">Chữ ký ban đầu không hợp lệ</translation>
@@ -407,6 +408,7 @@ Nếu bạn từ chối, chế độ cài đặt quyền riêng tư của bạn 
 <translation id="1664389769577564606">Khuôn in Flexo bằng Photopolymer</translation>
 <translation id="1667730174533834274">xác minh danh tính của bạn trước khi thay đổi chế độ cài đặt</translation>
 <translation id="1668071460721346172">Nhận email</translation>
+<translation id="1670070366970670971">Khung phụ PDF: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="1670861525135254448">Lưu thông tin xe</translation>
 <translation id="1674504678466460478"><ph name="SOURCE_LANGUAGE" /> sang <ph name="TARGET_LANGUAGE" /></translation>
 <translation id="1682696192498422849">Cạnh ngắn trước</translation>
@@ -687,6 +689,7 @@ Nếu bạn từ chối, chế độ cài đặt quyền riêng tư của bạn 
 <translation id="2154144347038514978">Tự khởi động trên thiết bị</translation>
 <translation id="2154484045852737596">Chỉnh sửa thẻ</translation>
 <translation id="2155260325161282517">5 x 7 inch</translation>
+<translation id="2156294658807918600">Trình chạy dịch vụ: <ph name="SCRIPT_URL" /></translation>
 <translation id="2156467141257470387">Bạn có thể sử dụng địa chỉ đã lưu trên các sản phẩm của Google. Thao tác này sẽ không thay đổi địa chỉ nơi làm việc hiện tại của bạn. Địa chỉ sẽ được lưu trong Tài khoản Google <ph name="ACCOUNT" /> của bạn.</translation>
 <translation id="2157640075051554492">Thông báo theo dõi giá</translation>
 <translation id="2161656808144014275">Văn bản</translation>
@@ -703,6 +706,7 @@ Nếu bạn từ chối, chế độ cài đặt quyền riêng tư của bạn 
 <translation id="2174875517416416684">Giao dịch không thực hiện được. Bạn chưa rút bất kỳ khoản tiền nào từ tài khoản của mình.</translation>
 <translation id="2175630235841878061">Không thể tải xuống nếu kích thước tệp lớn hơn 100 MB</translation>
 <translation id="217631816678106981">Không dán</translation>
+<translation id="2177950615300672361">Thẻ ẩn danh: <ph name="TAB_NAME" /></translation>
 <translation id="2178665390943006934">Nút Cập nhật Chrome, hãy nhấn nút này để cập nhật Chrome trong phần cài đặt của Chrome</translation>
 <translation id="2178904466768126352">Những kẻ tấn công trên trang web bạn đã cố truy cập có thể cài đặt phần mềm độc hại để đánh cắp hoặc xoá các thông tin như mật khẩu, ảnh, tin nhắn hoặc số thẻ tín dụng của bạn.</translation>
 <translation id="2179003720612888584"><ph name="SITE_TITLE" /> trên <ph name="SITE_DOMAIN_NAME" /></translation>
@@ -770,6 +774,7 @@ Nếu bạn từ chối, chế độ cài đặt quyền riêng tư của bạn 
 <translation id="2277949605527755300"><ph name="URL" /> muốn theo dõi cử chỉ tay của bạn</translation>
 <translation id="22792995594807632">Bạn cần xem xét trước khi tải xuống</translation>
 <translation id="2279607542590042584">Khoá truy cập • Mật khẩu Apple</translation>
+<translation id="2282146716419988068">Quá trình GPU</translation>
 <translation id="2283340219607151381">Lưu và điền địa chỉ</translation>
 <translation id="2283447177162560884">Đã xóa "<ph name="PAGE_TITLE" />"</translation>
 <translation id="2283599456633275070">Thông tin đi lại</translation>
@@ -1007,6 +1012,7 @@ Nếu bạn từ chối, chế độ cài đặt quyền riêng tư của bạn 
 <translation id="2656194288057285221">Nút Đóng Mẹo dùng Chrome, nhấn Enter để đóng</translation>
 <translation id="2657637947725373811">{0,plural, =1{Bạn muốn chuyển tệp bảo mật?}other{Bạn muốn chuyển các tệp bảo mật?}}</translation>
 <translation id="2660779039299703961">Sự kiện</translation>
+<translation id="2661315027005813059">Trang lưu trong bộ nhớ đệm cho thao tác tiến/lùi: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="2664887757054927933">{COUNT,plural, =0{Không có}=1{1 mật khẩu (cho <ph name="DOMAIN_LIST" />)}=2{2 mật khẩu (cho <ph name="DOMAIN_LIST" />)}other{# mật khẩu (cho <ph name="DOMAIN_LIST" />)}}</translation>
 <translation id="2666092431469916601">Trên cùng</translation>
 <translation id="2666117266261740852">Đóng các thẻ hoặc ứng dụng khác</translation>
@@ -1181,6 +1187,7 @@ Nếu bạn từ chối, chế độ cài đặt quyền riêng tư của bạn 
 <translation id="2985848978986605722">Dùng phím mũi tên trái hoặc phải để di chuyển giữa các đường liên kết đến nguồn.</translation>
 <translation id="2986485254770343131">Đang lưu tệp camera</translation>
 <translation id="2987034854559945715">Không có tính năng nào phù hợp</translation>
+<translation id="2988018669686457659">Trình kết xuất dự phòng</translation>
 <translation id="2989742184762224133">Dập 2 ghim trên cùng</translation>
 <translation id="2991174974383378012">Chia sẻ với trang web</translation>
 <translation id="299122504639061328">Quản lý công cụ tìm kiếm mặc định và công cụ tìm kiếm trang web</translation>
@@ -1325,6 +1332,7 @@ Nếu bạn từ chối, chế độ cài đặt quyền riêng tư của bạn 
 <translation id="3218181027817787318">Tương đối</translation>
 <translation id="3218388919950135939">Bạn chỉ nên truy cập <ph name="BEGIN_LINK" />trang web không an toàn này<ph name="END_LINK" /> khi đã chắc chắn bạn hiểu rõ các rủi ro.</translation>
 <translation id="3219056262712778751">Video bị mất do lỗi không xác định</translation>
+<translation id="3222066309010235055">Trình kết xuất trước: <ph name="PRERENDER_CONTENTS_NAME" /></translation>
 <translation id="3223287115535306850">Biểu tượng đang tải ứng dụng</translation>
 <translation id="3223425961342298674">Không cho phép truy cập thông tin vị trí</translation>
 <translation id="3225277284238802910">Bạn phải điền vào <ph name="FIELD_1" /> hoặc <ph name="FIELD_2" /></translation>
@@ -1599,6 +1607,7 @@ Nếu bạn từ chối, chế độ cài đặt quyền riêng tư của bạn 
 <translation id="3676592649209844519">ID thiết bị:</translation>
 <translation id="3677008721441257057">Ý bạn là &lt;a href="#" id="dont-proceed-link"&gt;<ph name="DOMAIN" />&lt;/a&gt;?</translation>
 <translation id="3678029195006412963">Không thể ký yêu cầu</translation>
+<translation id="3678156199662914018">Tiện ích: <ph name="EXTENSION_NAME" /></translation>
 <translation id="3678529606614285348">Mở trang trong cửa sổ Ẩn danh mới (Ctrl-Shift-N)</translation>
 <translation id="3678914302246317895">Nhập mã xác minh gồm <ph name="OTP_LENGTH" /> chữ số</translation>
 <translation id="3681007416295224113">Thông tin chứng chỉ</translation>
@@ -1635,6 +1644,7 @@ Nếu bạn từ chối, chế độ cài đặt quyền riêng tư của bạn 
 <translation id="372429172604983730">Các ứng dụng có thể gây ra lỗi này gồm có phần mềm diệt vi-rút, tường lửa và lọc web hoặc phần mềm proxy.</translation>
 <translation id="3727101516080730231"><ph name="CREATE_GOOGLE_SLIDE_FOCUSED_FRIENDLY_MATCH_TEXT" />, nhấn phím Tab rồi nhấn phím Enter để tạo nhanh một bản trình bày mới trong Google Trang trình bày</translation>
 <translation id="3727309136762649052">Không gian tên</translation>
+<translation id="3727473233247516571">Khung phụ lưu trong bộ nhớ đệm cho thao tác tiến/lùi: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="3727850735097852673">Để sử dụng Trình quản lý mật khẩu của Google cùng với macOS Keychain, hãy chạy lại Chrome và cho phép truy cập Keychain. Các thẻ sẽ mở lại sau khi bạn chạy lại Chrome.</translation>
 <translation id="3728173127485570463">Trình duyệt Chrome sẽ không còn yêu cầu vân tay của bạn để tự động điền mật khẩu nữa</translation>
 <translation id="3729811201279509483">Thêm thẻ theo cách thủ công</translation>
@@ -2466,6 +2476,7 @@ Nếu bạn từ chối, chế độ cài đặt quyền riêng tư của bạn 
 <translation id="5089810972385038852">Tỉnh/Bang</translation>
 <translation id="5093232627742069661">Gấp kiểu chữ Z</translation>
 <translation id="5093417502834168387">Bạn gặp sự cố khi đăng nhập? Thử cách khác</translation>
+<translation id="5093569275467863761">Khung phụ ẩn danh lưu trong bộ nhớ đệm cho thao tác tiến/lùi: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="5094747076828555589">Máy chủ này không chứng minh được rằng đó là <ph name="DOMAIN" />; chứng chỉ bảo mật của máy chủ này không được Chromium tin cậy. Điều này có thể do định cấu hình sai hoặc có kẻ tấn công chặn kết nối của bạn.</translation>
 <translation id="5096066272198024688">Đang lưu thông tin của bạn...</translation>
 <translation id="5097099694988056070">Số liệu thống kê về thiết bị, chẳng hạn như mức sử dụng CPU/RAM</translation>
@@ -2744,6 +2755,7 @@ Nếu bạn từ chối, chế độ cài đặt quyền riêng tư của bạn 
 <translation id="5541546772353173584">Thêm email</translation>
 <translation id="5543452229212526547">Văn bản bạn nhập cũng như nội dung và URL của trang mà bạn đang viết sẽ được gửi cho Google. Nhân viên đánh giá sẽ không sử dụng nội dung của bạn để cải thiện AI. Tổ chức của bạn có thể thay đổi các chế độ cài đặt này bất cứ lúc nào.</translation>
 <translation id="5543722831081909240">180 độ</translation>
+<translation id="554517701842997186">Trình kết xuất</translation>
 <translation id="5546252337258681768">Đã mở khoá thiết bị</translation>
 <translation id="5548606607480005320">Kiểm tra an toàn</translation>
 <translation id="554868699913876106">Lập lịch trình tập chạy 5 km trong 8 tuần</translation>
@@ -2764,6 +2776,7 @@ Nếu bạn từ chối, chế độ cài đặt quyền riêng tư của bạn 
 <translation id="5572434905385510939">22 x 28 inch</translation>
 <translation id="5573090972398558474">Tổ chức của bạn đã chặn trang này ở Chế độ ẩn danh.</translation>
 <translation id="5573641252776268565">Chỉnh sửa thông tin hộ chiếu</translation>
+<translation id="5575473780076478375">Tiện ích Ẩn danh: <ph name="EXTENSION_NAME" /></translation>
 <translation id="5580958916614886209">Kiểm tra tháng hết hạn của bạn và thử lại</translation>
 <translation id="5582453333200265572">Cập nhật thẻ căn cước</translation>
 <translation id="5583442610070676234">Các thao tác khác trong bảng so sánh <ph name="COMPARE_SET_NAME" /></translation>
@@ -3318,6 +3331,7 @@ Nếu bạn từ chối, chế độ cài đặt quyền riêng tư của bạn 
 <translation id="6506936645890046535">Có thể yêu cầu truy cập vào cookie</translation>
 <translation id="6506959208958864820">Phong bì</translation>
 <translation id="6507117483253822672">Viết lách tự tin hơn ở bất cứ đâu trên web</translation>
+<translation id="6508261954199872201">Ứng dụng: <ph name="APP_NAME" /></translation>
 <translation id="6508722015517270189">Khởi động lại Chrome</translation>
 <translation id="6513005815064132016">Trang web có thể yêu cầu theo dõi vị trí của máy ảnh</translation>
 <translation id="6516242269547757923">Thanh toán trong Chrome mà không cần sử dụng ứng dụng ngân hàng</translation>
@@ -3783,6 +3797,7 @@ Thông tin chi tiết bổ sung:
 <translation id="7319430975418800333">A3</translation>
 <translation id="7320336641823683070">Trợ giúp kết nối</translation>
 <translation id="7328315434053660512">Mở cửa sổ biệt lập</translation>
+<translation id="7332053360324989309">Dedicated Worker: <ph name="SCRIPT_URL" /></translation>
 <translation id="733354035281974745">Ghi đè tài khoản trên thiết bị</translation>
 <translation id="7334320624316649418">&amp;Làm lại sắp xếp lại</translation>
 <translation id="7335157162773372339">Trang web có thể yêu cầu dùng máy ảnh của bạn</translation>
@@ -3856,6 +3871,7 @@ Thông tin chi tiết bổ sung:
 <translation id="742435751935045381">Các ứng dụng và tiện ích đã cài đặt trong hồ sơ công việc</translation>
 <translation id="7425037327577270384">Giúp tôi viết</translation>
 <translation id="7426745633088095666">Các thẻ được chia sẻ</translation>
+<translation id="7427348830195639090">Trang nền: <ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7429429656042611765">Executive</translation>
 <translation id="7430649113830485349">Xem lại các hành động quan trọng</translation>
 <translation id="7432774160230062882">Xác minh danh tính của bạn để Chromium có thể giúp bạn điền thông tin thanh toán.</translation>
@@ -3980,6 +3996,7 @@ Thông tin chi tiết bổ sung:
 <translation id="7627785503571172573">Ảnh (Phim)</translation>
 <translation id="762844065391966283">Từng đối tượng</translation>
 <translation id="7629058630148860366">Địa chỉ nơi làm việc</translation>
+<translation id="7629827748548208700">Thẻ: <ph name="TAB_NAME" /></translation>
 <translation id="7631072086707140121">URL phải sử dụng giao thức https.</translation>
 <translation id="7633909222644580952">Báo cáo sự cố và dữ liệu hiệu suất</translation>
 <translation id="7634963626477752453">Đã lưu vào thư mục <ph name="FOLDER_NAME" /></translation>
@@ -4147,6 +4164,7 @@ Thông tin chi tiết bổ sung:
 <translation id="7892865709991296481">cài đặt thông tin thanh toán</translation>
 <translation id="7894280532028510793">Nếu đúng chính tả, hãy <ph name="BEGIN_LINK" />thử chạy Chẩn đoán mạng<ph name="END_LINK" />.</translation>
 <translation id="7901831439558593470">Phong bì 7 x 9 inch</translation>
+<translation id="7903925330883316394">Tiện ích: <ph name="UTILITY_TYPE" /></translation>
 <translation id="7905064834449738336">Khi bạn dùng một mật khẩu đã bị công khai trên mạng, Chromium sẽ cảnh báo cho bạn. Trong quá trình này, mật khẩu và tên người dùng của bạn được mã hoá nên không ai đọc được, kể cả Google.</translation>
 <translation id="7906177144646315659">{NUM_HOURS,plural, =1{Tạo 1 giờ trước}other{Tạo {NUM_HOURS} giờ trước}}</translation>
 <translation id="7908648876066812348">Đang bật thẻ ảo</translation>
@@ -4227,6 +4245,7 @@ Thông tin chi tiết bổ sung:
 <translation id="8028993641010258682">Kích thước</translation>
 <translation id="8029829038322015001">Đỏ 1</translation>
 <translation id="8032546467100845887">Trong suốt</translation>
+<translation id="8035059678007243127">Trang ẩn danh lưu trong bộ nhớ đệm cho thao tác tiến/lùi: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="8035152190676905274">Bút</translation>
 <translation id="803703704549420287">Xoá bộ lọc</translation>
 <translation id="8037117624646282037">Người đã sử dụng thiết bị này gần đây</translation>
@@ -4392,6 +4411,7 @@ Thông tin chi tiết bổ sung:
 <translation id="8312841338723044391">TRỰC TIẾP</translation>
 <translation id="8314036873065514376">Tên người bán</translation>
 <translation id="8316555157357957253">Đang sử dụng</translation>
+<translation id="8318680582681577962">Khung phụ PDF ẩn danh: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8319414634934645341">Sử dụng Khoá Mở rộng</translation>
 <translation id="831997045666694187">Buổi tối</translation>
 <translation id="8321448084834652864">Bạn có thể thay đổi công cụ tìm kiếm bất kỳ lúc nào trong phần cài đặt của Chromium.</translation>
@@ -4558,6 +4578,7 @@ Thông tin chi tiết bổ sung:
 <translation id="8601206103050338563">Xác thực Ứng dụng khách TLS WWW</translation>
 <translation id="8604103095921958091">Màn hình điều khoản dịch vụ Mua trước trả sau đã mở toàn bộ.</translation>
 <translation id="8605014984308506350">Cảnh báo này xuất hiện vì đây là trang web không hỗ trợ HTTPS và bạn đang ở Chế độ tách biệt. <ph name="LEARN_MORE" /></translation>
+<translation id="8615618338313291042">Ứng dụng Ẩn danh: <ph name="APP_NAME" /></translation>
 <translation id="8617269623452051934">hoạt động dùng thiết bị</translation>
 <translation id="8619130384334725124">Ứng dụng mặc định hiện tại</translation>
 <translation id="8620276786115098679">Phong bì Kaku 7</translation>
@@ -4698,6 +4719,7 @@ Thông tin chi tiết bổ sung:
 <translation id="885730110891505394">Chia sẻ với Google</translation>
 <translation id="8858065207712248076">Chrome khuyên bạn nên đặt lại mật khẩu <ph name="BEGIN_BOLD" /><ph name="ORG_NAME" /><ph name="END_BOLD" /> của mình nếu đã sử dụng lại mật khẩu này trên các trang web khác.</translation>
 <translation id="885906927438988819">Nếu đúng chính tả, hãy <ph name="BEGIN_LINK" />thử chạy Chẩn đoán mạng của Windows<ph name="END_LINK" />.</translation>
+<translation id="8859174528519900719">Khung phụ: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8861482055962701239">Không thể lưu thông tin này vào Google Wallet. Thay vào đó, thông tin đã được lưu vào Chrome trên thiết bị này. Lần tới khi bạn dùng thông tin này, Chrome sẽ hỏi bạn có muốn lưu vào Wallet hay không.</translation>
 <translation id="8863218129525348270">Để thanh toán nhanh hơn vào lần tới, hãy lưu thông tin thẻ vào thiết bị của bạn</translation>
 <translation id="8866481888320382733">Lỗi phân tích cú pháp cài đặt chính sách</translation>
@@ -4731,6 +4753,7 @@ Thông tin chi tiết bổ sung:
 <translation id="8910898109640902752">8 x 10 inch</translation>
 <translation id="8912362522468806198">Tài khoản Google</translation>
 <translation id="8914504000324227558">Chạy lại Chrome</translation>
+<translation id="8916476537757519021">Khung ẩn danh phụ: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8918062451146297192">CVC của thẻ ảo</translation>
 <translation id="8919895429178014996">Ẩn tất cả các mục</translation>
 <translation id="8919989290032064330">Xác minh danh tính của bạn để tự động điền thông tin phương thức thanh toán?</translation>

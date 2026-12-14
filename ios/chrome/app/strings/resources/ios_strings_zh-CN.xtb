@@ -391,7 +391,6 @@
 <translation id="2122754583996902531">您的浏览器处于受管理状态。<ph name="BEGIN_LINK" />了解详情<ph name="END_LINK" /></translation>
 <translation id="2139867232736819575">搜索您复制的文字</translation>
 <translation id="2140913838150159519">固定标签页</translation>
-<translation id="2147127444698817042">仅适用于 iPhone</translation>
 <translation id="2148799636999124959">使用已保存的密码快速登录网站和应用。</translation>
 <translation id="2149968176347646218">连接不安全</translation>
 <translation id="2149973817440762519">修改书签</translation>
@@ -465,7 +464,6 @@
 <translation id="2362083820973145409">您已使用<ph name="USER_NAME" />的身份登录。<ph name="USER_EMAIL" />。打开设置。</translation>
 <translation id="2367025302166767427">填写信息时遇到问题</translation>
 <translation id="2371084566192454134">标签页和标签页分组</translation>
-<translation id="2371303771137626249">新建</translation>
 <translation id="2375947780110007467">Google 会使用共享标签页的内容和网址。开启新对话将共享当前标签页。你可以随时更改此设置。</translation>
 <translation id="2381405137052800939">基本</translation>
 <translation id="2384692388811649784">隐藏无痕式标签页</translation>
@@ -1725,7 +1723,6 @@
 <translation id="6368102751067608420">删除所有密码管理工具数据</translation>
 <translation id="6372558618707314581">前往您喜欢的任何页面</translation>
 <translation id="6374469231428023295">重试</translation>
-<translation id="6374514103145916800">提问</translation>
 <translation id="6381241974485088375">随时从此处自定义新标签页</translation>
 <translation id="6383719166112032471">打开位置信息…</translation>
 <translation id="6387994324662817823">系统会将密码仅保存到此设备上的 Google 密码管理工具中。</translation>
@@ -2096,7 +2093,6 @@
 <translation id="7506817096924591340"><ph name="FILENAME" /> (<ph name="FILESIZE" />)。</translation>
 <translation id="7508728395076009983">如需锁定您的无痕式标签页，请设置触控 ID、面容 ID 或密码。</translation>
 <translation id="750886945254958667">您可以保留此分组，以便日后添加标签页；如果不再想访问它，也可以退出分组</translation>
-<translation id="7511099437872594216">标签页</translation>
 <translation id="7511727374778217603">{COUNT,plural, =1{最多只能添加 1 个标签页}other{最多只能添加 {COUNT} 个标签页}}</translation>
 <translation id="7512909159512473473">输入口令…</translation>
 <translation id="7514365320538308">下载</translation>
@@ -2477,7 +2473,6 @@
 <translation id="8639963783467694461">自动填充设置</translation>
 <translation id="8642417828095157370">系统会共享标签页以提供更相关的回答</translation>
 <translation id="8643403533759285912">删除标签页组</translation>
-<translation id="8646357898207744479">智能镜头</translation>
 <translation id="8654802032646794042">取消</translation>
 <translation id="8655861111558401309">选择“删除浏览数据”</translation>
 <translation id="8659875081143553823">请稍候</translation>

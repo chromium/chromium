@@ -391,7 +391,6 @@
 <translation id="2122754583996902531">Votre navigateur est géré. <ph name="BEGIN_LINK" />En savoir plus<ph name="END_LINK" /></translation>
 <translation id="2139867232736819575">Rechercher le texte copié</translation>
 <translation id="2140913838150159519">Épingler un onglet</translation>
-<translation id="2147127444698817042">Uniquement disponible sur iPhone</translation>
 <translation id="2148799636999124959">Connectez-vous rapidement à des sites et des applis avec vos mots de passe enregistrés.</translation>
 <translation id="2149968176347646218">La connexion n'est pas sécurisée</translation>
 <translation id="2149973817440762519">Modifier le favori</translation>
@@ -465,7 +464,6 @@
 <translation id="2362083820973145409">Connecté en tant que <ph name="USER_NAME" />. <ph name="USER_EMAIL" />. Ouvre les paramètres.</translation>
 <translation id="2367025302166767427">Erreur lors de la saisie de vos informations</translation>
 <translation id="2371084566192454134">Onglets et groupes d'onglets</translation>
-<translation id="2371303771137626249">Nouveau</translation>
 <translation id="2375947780110007467">Google utilise le contenu et l'URL des onglets partagés. L'onglet actuel est partagé dans les nouvelles discussions. Vous pouvez modifier ce paramètre à tout moment.</translation>
 <translation id="2381405137052800939">Paramètres de base</translation>
 <translation id="2384692388811649784">Masquer les onglets de navigation privée</translation>
@@ -1725,7 +1723,6 @@ Handoff doit également être activé dans la section "Général" des paramètre
 <translation id="6368102751067608420">Pour supprimer toutes les données du Gestionnaire de mots de passe</translation>
 <translation id="6372558618707314581">Accédez à la page de votre choix</translation>
 <translation id="6374469231428023295">Réessayer</translation>
-<translation id="6374514103145916800">Demander</translation>
 <translation id="6381241974485088375">Personnaliser la page "Nouvel onglet" à tout moment ici</translation>
 <translation id="6383719166112032471">Ouvrir l'emplacement…</translation>
 <translation id="6387994324662817823">Les mots de passe sont enregistrés dans le Gestionnaire de mots de passe de Google uniquement sur cet appareil.</translation>
@@ -2096,7 +2093,6 @@ Vous pouvez recommencer à tout moment.</translation>
 <translation id="7506817096924591340"><ph name="FILENAME" /> (<ph name="FILESIZE" />).</translation>
 <translation id="7508728395076009983">Pour verrouiller vos onglets de navigation privée, configurez Touch ID, Face ID ou un code secret.</translation>
 <translation id="750886945254958667">Conservez ce groupe pour y ajouter des onglets plus tard, ou quittez-le si ne souhaitez plus y avoir accès</translation>
-<translation id="7511099437872594216">Onglets</translation>
 <translation id="7511727374778217603">{COUNT,plural, =1{Ajoutez 1 onglet au maximum}one{Ajoutez {COUNT} onglet au maximum}other{Ajoutez jusqu'à {COUNT} onglets}}</translation>
 <translation id="7512909159512473473">Saisir la phrase secrète…</translation>
 <translation id="7514365320538308">Télécharger</translation>
@@ -2477,7 +2473,6 @@ Vous pouvez recommencer à tout moment.</translation>
 <translation id="8639963783467694461">Paramètres de saisie automatique</translation>
 <translation id="8642417828095157370">Les onglets sont partagés pour fournir des réponses plus adaptées</translation>
 <translation id="8643403533759285912">Supprimer le groupe</translation>
-<translation id="8646357898207744479">Lens</translation>
 <translation id="8654802032646794042">Annuler</translation>
 <translation id="8655861111558401309">Sélectionnez "Supprimer les données de navigation"</translation>
 <translation id="8659875081143553823">Une petite seconde…</translation>

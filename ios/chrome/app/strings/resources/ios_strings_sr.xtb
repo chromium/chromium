@@ -391,7 +391,6 @@
 <translation id="2122754583996902531">Прегледачем се управља. <ph name="BEGIN_LINK" />Сазнајте више<ph name="END_LINK" /></translation>
 <translation id="2139867232736819575">Потражите текст који сте копирали</translation>
 <translation id="2140913838150159519">Закачи картицу</translation>
-<translation id="2147127444698817042">Доступно само на iPhone-у</translation>
 <translation id="2148799636999124959">Лако се пријављујте на сајтове и у апликације помоћу сачуваних лозинки.</translation>
 <translation id="2149968176347646218">Веза није безбедна</translation>
 <translation id="2149973817440762519">Измените обележивач</translation>
@@ -465,7 +464,6 @@
 <translation id="2362083820973145409">Пријављени сте као <ph name="USER_NAME" />. <ph name="USER_EMAIL" />. Отвара подешавања.</translation>
 <translation id="2367025302166767427">Проблем при попуњавању информација</translation>
 <translation id="2371084566192454134">Картице и групе картица</translation>
-<translation id="2371303771137626249">Ново</translation>
 <translation id="2375947780110007467">Google користи садржај и URL дељених картица. Актуелна картица се дели у новим четовима. То подешавање можете да промените у било ком тренутку.</translation>
 <translation id="2381405137052800939">Основе</translation>
 <translation id="2384692388811649784">Сакриј картице без архивирања</translation>
@@ -1726,7 +1724,6 @@ Handoff треба да се омогући у одељку General (Опште)
 <translation id="6368102751067608420">Да бисте избрисали све податке менаџера лозинки</translation>
 <translation id="6372558618707314581">Идите на било коју страницу која вам се свиђа</translation>
 <translation id="6374469231428023295">Пробај поново</translation>
-<translation id="6374514103145916800">Упитај</translation>
 <translation id="6381241974485088375">Одавде прилагодите страницу нове картице у било ком тренутку</translation>
 <translation id="6383719166112032471">Отвори локацију…</translation>
 <translation id="6387994324662817823">Лозинке се чувају у Google менаџеру лозинки само на овом уређају.</translation>
@@ -2098,7 +2095,6 @@ Handoff треба да се омогући у одељку General (Опште)
 <translation id="7506817096924591340"><ph name="FILENAME" /> (<ph name="FILESIZE" />).</translation>
 <translation id="7508728395076009983">Да бисте закључали картице без архивирања, подесите Touch ID, Face ID или шифру.</translation>
 <translation id="750886945254958667">Задржите ову групу да бисте додали картице касније или је напустите ако више не желите да јој приступате</translation>
-<translation id="7511099437872594216">Картице</translation>
 <translation id="7511727374778217603">{COUNT,plural, =1{Додајте највише 1 картицу}one{Додајте до {COUNT} картицу}few{Додајте до {COUNT} картице}other{Додајте до {COUNT} картица}}</translation>
 <translation id="7512909159512473473">Унеси приступну фразу…</translation>
 <translation id="7514365320538308">Преузми</translation>
@@ -2479,7 +2475,6 @@ Handoff треба да се омогући у одељку General (Опште)
 <translation id="8639963783467694461">Подешавања Аутоматског попуњавања</translation>
 <translation id="8642417828095157370">Картице се деле ради релевантнијих одговора</translation>
 <translation id="8643403533759285912">Избриши групу</translation>
-<translation id="8646357898207744479">Објектив</translation>
 <translation id="8654802032646794042">Откажи</translation>
 <translation id="8655861111558401309">Изаберите Избриши податке прегледања</translation>
 <translation id="8659875081143553823">Само тренутак</translation>

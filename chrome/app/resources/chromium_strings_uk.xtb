@@ -117,7 +117,6 @@ Chromium потрібен доступ до Bluetooth. <ph name="IDS_SERIAL_DEVI
 <translation id="2174917724755363426">Встановлення не завершено. Скасувати його?</translation>
 <translation id="2185166961232948079">Chromium – Вхід у мережу– <ph name="PAGE_TITLE" /></translation>
 <translation id="2190166659037789668">Помилка перевірки наявності оновлень: <ph name="UPDATE_CHECK_ERROR" />.</translation>
-<translation id="2197044454642338662">Якщо ви використовуєте той самий обліковий запис у Chromium на всіх своїх пристроях, то можете отримувати доступ до більшої кількості даних і продовжувати роботу з того місця, де зупинилися.</translation>
 <translation id="2199210295479376551">Вилучити обліковий запис із Chromium</translation>
 <translation id="2199625713624030299">Закрити Пошук у Chrome</translation>
 <translation id="2209877494277346829">Ізолювати Chromium від інших додатків</translation>
@@ -355,7 +354,6 @@ Chromium потрібен доступ до Bluetooth. <ph name="IDS_SERIAL_DEVI
 <translation id="4746050847053251315">Усе одно вийти з Chromium?</translation>
 <translation id="4748217263233248895">Щойно було застосовано спеціальне оновлення для захисту Chromium. Перезапустіть веб-переглядач, і ваші вкладки буде відновлено.</translation>
 <translation id="4771701986670315895">Останнім часом ви не відвідували цей сайт. Вебпереглядач Chromium скасував такі дозволи: "<ph name="PERMISSION_1" />", "<ph name="PERMISSION_2" />" і ще <ph name="COUNT" />.</translation>
-<translation id="4780594963498128279">Отримайте доступ до більшої кількості збереженої інформації Chromium</translation>
 <translation id="4786083865378785874">Якщо Gemini у Chromium відкрито, бічна панель не закривається, коли ви відкриваєте нові вкладки</translation>
 <translation id="479167709087336770">Використовується та сама технологія перевірки правопису, що й у Пошуку Google. Текст, який ви вводите у веб-переглядачі, надсилається в Google. Це завжди можна змінити в налаштуваннях.</translation>
 <translation id="4814736265800133385">Використовувати Chromium, не входячи в обліковий запис</translation>

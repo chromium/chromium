@@ -391,7 +391,6 @@
 <translation id="2122754583996902531">تتم إدارة متصفّحك. <ph name="BEGIN_LINK" />مزيد من المعلومات<ph name="END_LINK" /></translation>
 <translation id="2139867232736819575">البحث عن النص الذي نسخته</translation>
 <translation id="2140913838150159519">تثبيت علامة تبويب</translation>
-<translation id="2147127444698817042">‏متوفّرة فقط على iPhone</translation>
 <translation id="2148799636999124959">يمكنك تسجيل الدخول بسرعة إلى المواقع والتطبيقات باستخدام كلمات المرور المحفوظة.</translation>
 <translation id="2149968176347646218">الاتصال بهذا الموقع الإلكتروني غير آمن</translation>
 <translation id="2149973817440762519">تعديل الإشارة</translation>
@@ -465,7 +464,6 @@
 <translation id="2362083820973145409">تم تسجيل الدخول باسم "<ph name="USER_NAME" />". عنوان البريد الإلكتروني للمستخدم هو <ph name="USER_EMAIL" />. يفتح هذا الزر صفحة الإعدادات.</translation>
 <translation id="2367025302166767427">حدثت مشكلة أثناء ملء معلوماتك</translation>
 <translation id="2371084566192454134">علامات التبويب ومجموعات علامات التبويب</translation>
-<translation id="2371303771137626249">جديد</translation>
 <translation id="2375947780110007467">‏تستخدم Google محتوى علامات التبويب التي تتم مشاركتها وعناوين URL الخاصة بها. وتتم مشاركة علامة التبويب الحالية في المحادثات الجديدة. ويمكنك تغيير هذه الإعدادات متى شئت.</translation>
 <translation id="2381405137052800939">الإعدادات الأساسية</translation>
 <translation id="2384692388811649784">إخفاء علامات التبويب في وضع التصفّح المتخفي</translation>
@@ -1723,7 +1721,6 @@
 <translation id="6368102751067608420">لحذف جميع بيانات "مدير كلمات المرور"</translation>
 <translation id="6372558618707314581">عليك الانتقال إلى أي صفحة مطلوبة</translation>
 <translation id="6374469231428023295">إعادة المحاولة</translation>
-<translation id="6374514103145916800">طرح سؤال</translation>
 <translation id="6381241974485088375">يمكنك متى شئت تخصيص صفحة "علامة تبويب جديدة" من هنا</translation>
 <translation id="6383719166112032471">فتح موقع…</translation>
 <translation id="6387994324662817823">‏يتم حفظ كلمات المرور ضمن "مدير كلمات المرور في Google" على هذا الجهاز فقط.</translation>
@@ -2094,7 +2091,6 @@
 <translation id="7506817096924591340">‎<ph name="FILENAME" /> (<ph name="FILESIZE" />).</translation>
 <translation id="7508728395076009983">‏لقفل علامات التبويب في وضع التصفّح المتخفي، ما عليك سوى إعداد رمز مرور أو ميزة Touch ID أو Face ID.</translation>
 <translation id="750886945254958667">يمكنك الاحتفاظ بهذه المجموعة لإضافة علامات تبويب إليها لاحقًا، أو مغادرتها إذا لم تعُد بحاجة إليها</translation>
-<translation id="7511099437872594216">علامات التبويب</translation>
 <translation id="7511727374778217603">{COUNT,plural, =1{لا يمكن إضافة أكثر من علامة تبويب واحدة}zero{لا يمكن إضافة أكثر من {COUNT} علامة تبويب}two{لا يمكن إضافة أكثر من علامتَي تبويب ({COUNT})}few{لا يمكن إضافة أكثر من {COUNT} علامات تبويب}many{لا يمكن إضافة أكثر من {COUNT} علامة تبويب}other{لا يمكن إضافة أكثر من {COUNT} علامة تبويب}}</translation>
 <translation id="7512909159512473473">إدخال عبارة المرور…</translation>
 <translation id="7514365320538308">تنزيل</translation>
@@ -2476,7 +2472,6 @@
 <translation id="8639963783467694461">إعدادات الملء التلقائي</translation>
 <translation id="8642417828095157370">تتم مشاركة علامات التبويب لتقديم ردود أكثر صلةً</translation>
 <translation id="8643403533759285912">حذف المجموعة</translation>
-<translation id="8646357898207744479">‏عدسة Google</translation>
 <translation id="8654802032646794042">إلغاء</translation>
 <translation id="8655861111558401309">يُرجى اختيار "حذف بيانات التصفّح"</translation>
 <translation id="8659875081143553823">لحظة من فضلك</translation>

@@ -121,6 +121,7 @@ Ezt egyéb esetben letiltják az Ön adatvédelmi beállításai. Az engedélyez
 <translation id="1198412233443148072"><ph name="MEMBER_FIRST_NAME" /> eltávolította a(z) „<ph name="WEBSITE_TITLE" />” lapot</translation>
 <translation id="1201402288615127009">Tovább</translation>
 <translation id="1201895884277373915">Továbbiak erről a webhelyről</translation>
+<translation id="1203942045716040624">Shared worker: <ph name="SCRIPT_URL" /></translation>
 <translation id="1204184165594298176">{0,plural, =1{A fájl másolása le van tiltva}other{<ph name="FILE_COUNT" /> fájl másolása le van tiltva}}</translation>
 <translation id="1205344127823614428">Automatikusan kitöltheti a Google Walletbe mentett kártyák adatait.</translation>
 <translation id="1206967143813997005">Hibás alapértelmezett aláírás</translation>
@@ -407,6 +408,7 @@ Ezt egyéb esetben letiltják az Ön adatvédelmi beállításai. Az engedélyez
 <translation id="1664389769577564606">Flexo fotopolimer</translation>
 <translation id="1667730174533834274">ellenőrizni az Ön személyazonosságát a beállítások módosítása előtt</translation>
 <translation id="1668071460721346172">E-mail kérése</translation>
+<translation id="1670070366970670971">PDF-alkeret: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="1670861525135254448">Jármű mentése</translation>
 <translation id="1674504678466460478"><ph name="SOURCE_LANGUAGE" /> nyelvről <ph name="TARGET_LANGUAGE" /> nyelvre</translation>
 <translation id="1682696192498422849">Rövid él először</translation>
@@ -687,6 +689,7 @@ Ezt egyéb esetben letiltják az Ön adatvédelmi beállításai. Az engedélyez
 <translation id="2154144347038514978">Automatikus indítás az eszközön</translation>
 <translation id="2154484045852737596">Kártya szerkesztése</translation>
 <translation id="2155260325161282517">5 × 7 hüvelyk</translation>
+<translation id="2156294658807918600">Szolgáltatás-munkavégző: <ph name="SCRIPT_URL" /></translation>
 <translation id="2156467141257470387">A mentett címeket használhatja a Google-termékekben. Ez nem módosítja a meglévő munkahelyi címét. A rendszer a címet a Google-fiókjába (<ph name="ACCOUNT" />) menti.</translation>
 <translation id="2157640075051554492">Árkövetési értesítések</translation>
 <translation id="2161656808144014275">Szöveg</translation>
@@ -703,6 +706,7 @@ Ezt egyéb esetben letiltják az Ön adatvédelmi beállításai. Az engedélyez
 <translation id="2174875517416416684">A tranzakció sikertelen volt. A számlán nem történt levonás.</translation>
 <translation id="2175630235841878061">100 MB-nál nagyobb fájlokat nem lehet letölteni</translation>
 <translation id="217631816678106981">Beillesztés megszakítása</translation>
+<translation id="2177950615300672361">Inkognitó lap: <ph name="TAB_NAME" /></translation>
 <translation id="2178665390943006934">A Chrome frissítése gomb. A gombot megnyomva frissítheti a Chrome-ot a Chrome beállításai között.</translation>
 <translation id="2178904466768126352">Előfordulhat, hogy az Ön által felkeresni próbált webhelyen a támadók olyan kártékony szoftvereket telepítenek, amelyek ellopják vagy törlik például az Ön jelszavait, fotóit, üzeneteit és bankkártyaszámait.</translation>
 <translation id="2179003720612888584"><ph name="SITE_TITLE" />, <ph name="SITE_DOMAIN_NAME" /></translation>
@@ -770,6 +774,7 @@ Ezt egyéb esetben letiltják az Ön adatvédelmi beállításai. Az engedélyez
 <translation id="2277949605527755300">A(z) <ph name="URL" /> szeretné követni az Ön kézmozgását</translation>
 <translation id="22792995594807632">A letöltés előtt ellenőrzés szükséges</translation>
 <translation id="2279607542590042584">Azonosítókulcs • Apple Jelszavak</translation>
+<translation id="2282146716419988068">GPU-folyamat</translation>
 <translation id="2283340219607151381">Címek mentése és kitöltése</translation>
 <translation id="2283447177162560884">„<ph name="PAGE_TITLE" />” törölve</translation>
 <translation id="2283599456633275070">Utazás</translation>
@@ -1008,6 +1013,7 @@ Ezt egyéb esetben letiltják az Ön adatvédelmi beállításai. Az engedélyez
 <translation id="2656194288057285221">Chrome-tipp elvetése gomb, az elvetéshez nyomja le az Enter billentyűt</translation>
 <translation id="2657637947725373811">{0,plural, =1{Átviszi a bizalmas fájlt?}other{Átviszi a bizalmas fájlokat?}}</translation>
 <translation id="2660779039299703961">Esemény</translation>
+<translation id="2661315027005813059">Előre-vissza gyorsítótárazott oldal: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="2664887757054927933">{COUNT,plural, =0{Nincs}=1{1 jelszó (a következő domainekhez: <ph name="DOMAIN_LIST" />)}=2{2 jelszó (a következő domainekhez: <ph name="DOMAIN_LIST" />)}other{# jelszó (a következő domainekhez: <ph name="DOMAIN_LIST" />)}}</translation>
 <translation id="2666092431469916601">Felülre</translation>
 <translation id="2666117266261740852">Zárja be a többi lapot vagy alkalmazást</translation>
@@ -1184,6 +1190,7 @@ Ezt egyéb esetben letiltják az Ön adatvédelmi beállításai. Az engedélyez
 <translation id="2985848978986605722">A balra vagy jobbra nyílbillentyűvel navigálhat a forráslinkek között.</translation>
 <translation id="2986485254770343131">Kamerafájlok mentése</translation>
 <translation id="2987034854559945715">Nem található ilyen funkció</translation>
+<translation id="2988018669686457659">Tartalék megjelenítő</translation>
 <translation id="2989742184762224133">Két kapocs felül</translation>
 <translation id="2991174974383378012">Megosztás webhelyekkel</translation>
 <translation id="299122504639061328">Kezelheti az alapértelmezett keresőmotort és a webhelyen való keresést</translation>
@@ -1326,6 +1333,7 @@ A későbbi fizetési lehetőségek elrejtéséhez lépjen a <ph name="BEGIN_LIN
 <translation id="3218181027817787318">Relatív</translation>
 <translation id="3218388919950135939">Csak akkor keresse fel <ph name="BEGIN_LINK" />ezt a nem biztonságos webhelyet<ph name="END_LINK" />, ha biztosan tisztában van a kockázatokkal.</translation>
 <translation id="3219056262712778751">A videó ismeretlen hiba miatt elveszett</translation>
+<translation id="3222066309010235055">Előmegjelenítés: <ph name="PRERENDER_CONTENTS_NAME" /></translation>
 <translation id="3223287115535306850">Alkalmazásindító ikon</translation>
 <translation id="3223425961342298674">Helyadatok nem engedélyezettek</translation>
 <translation id="3225277284238802910">A következők közül valamelyik megadása kötelező: <ph name="FIELD_1" /> vagy <ph name="FIELD_2" /></translation>
@@ -1600,6 +1608,7 @@ A későbbi fizetési lehetőségek elrejtéséhez lépjen a <ph name="BEGIN_LIN
 <translation id="3676592649209844519">Eszközazonosító:</translation>
 <translation id="3677008721441257057">Erre gondolt: &lt;a href="#" id="dont-proceed-link"&gt;<ph name="DOMAIN" />&lt;/a&gt;?</translation>
 <translation id="3678029195006412963">A kérést nem lehetett aláírni</translation>
+<translation id="3678156199662914018">Bővítmény: <ph name="EXTENSION_NAME" /></translation>
 <translation id="3678529606614285348">Oldal megnyitása új inkognitó ablakban (Ctrl+Shift+N)</translation>
 <translation id="3678914302246317895">Adja meg a kapott <ph name="OTP_LENGTH" /> számjegyű ellenőrző kódot</translation>
 <translation id="3681007416295224113">Tanúsítvány adatai</translation>
@@ -1636,6 +1645,7 @@ A későbbi fizetési lehetőségek elrejtéséhez lépjen a <ph name="BEGIN_LIN
 <translation id="372429172604983730">A hibát okozó alkalmazás lehet tűzfal, illetve víruskereső, webszűrő vagy proxyszoftver.</translation>
 <translation id="3727101516080730231"><ph name="CREATE_GOOGLE_SLIDE_FOCUSED_FRIENDLY_MATCH_TEXT" />, tartsa lenyomva a Tab billentyűt, majd nyomja meg az Enter billentyűt új Google-prezentáció gyors létrehozásához a Diák szolgáltatással</translation>
 <translation id="3727309136762649052">Névtér</translation>
+<translation id="3727473233247516571">Előre-vissza gyorsítótárazott alkeret: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="3727850735097852673">Ha a Google Jelszókezelőt a macOS Keychain szolgáltatásával szeretné használni, indítsa újra a Chrome-ot, és engedélyezze a Keychain-hozzáférést. Megnyitott lapjai az újraindítás után újra meg fognak nyílni.</translation>
 <translation id="3728173127485570463">A Chrome böngésző a továbbiakban nem fogja előírni az ujjlenyomat használatát a jelszavak automatikus kitöltéséhez</translation>
 <translation id="3729811201279509483">Lapok manuális hozzáadása</translation>
@@ -2466,6 +2476,7 @@ A későbbi fizetési lehetőségek elrejtéséhez lépjen a <ph name="BEGIN_LIN
 <translation id="5089810972385038852">Állam</translation>
 <translation id="5093232627742069661">Z-hajtás</translation>
 <translation id="5093417502834168387">Gond van a bejelentkezéssel? Próbálkozás máshogy</translation>
+<translation id="5093569275467863761">Előre-vissza gyorsítótárazott inkognitó-alkeret: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="5094747076828555589">A szerver nem tudta bizonyítani, hogy valóban a(z) <ph name="DOMAIN" /> domainbe tartozik; biztonsági tanúsítványa a Chromium szerint nem megbízható. Ennek oka lehet konfigurációs hiba, vagy hogy egy támadó eltérítette az Ön kapcsolódását.</translation>
 <translation id="5096066272198024688">Adatok mentése…</translation>
 <translation id="5097099694988056070">Eszközstatisztikák, például processzor- és memóriahasználat</translation>
@@ -2744,6 +2755,7 @@ A későbbi fizetési lehetőségek elrejtéséhez lépjen a <ph name="BEGIN_LIN
 <translation id="5541546772353173584">E-mail-cím hozzáadása</translation>
 <translation id="5543452229212526547">Az Ön által beírt szöveget, valamint annak az oldalnak a tartalmát és URL-jét, amelyen ír, elküldjük a Google-nak. Az Ön tartalmait nem használják fel felülvizsgálatot végző emberi ellenőrök az AI fejlesztésére. Szervezete bármikor módosíthatja ezeket a beállításokat.</translation>
 <translation id="5543722831081909240">180 fok</translation>
+<translation id="554517701842997186">Megjelenítő</translation>
 <translation id="5546252337258681768">Eszköz feloldva</translation>
 <translation id="5548606607480005320">Biztonsági ellenőrzés</translation>
 <translation id="554868699913876106">Készíts nyolchetes edzéstervet egy öt kilométeres futáshoz</translation>
@@ -2764,6 +2776,7 @@ A későbbi fizetési lehetőségek elrejtéséhez lépjen a <ph name="BEGIN_LIN
 <translation id="5572434905385510939">22 × 28 hüvelyk</translation>
 <translation id="5573090972398558474">Szervezete letiltotta ezt az oldalt inkognitó módban.</translation>
 <translation id="5573641252776268565">Útlevél szerkesztése</translation>
+<translation id="5575473780076478375">Inkognitó mód bővítmény: <ph name="EXTENSION_NAME" /></translation>
 <translation id="5580958916614886209">Ellenőrizze a lejárati hónapot, majd próbálja újra</translation>
 <translation id="5582453333200265572">Igazolvány frissítése</translation>
 <translation id="5583442610070676234">További műveletek a(z) <ph name="COMPARE_SET_NAME" /> összehasonlító táblázathoz</translation>
@@ -3318,6 +3331,7 @@ A későbbi fizetési lehetőségek elrejtéséhez lépjen a <ph name="BEGIN_LIN
 <translation id="6506936645890046535">Engedélyt kérhet a cookie-khoz való hozzáférésre</translation>
 <translation id="6506959208958864820">Boríték</translation>
 <translation id="6507117483253822672">Megbízhatóbb írás bárhol az interneten</translation>
+<translation id="6508261954199872201">Alkalmazás: <ph name="APP_NAME" /></translation>
 <translation id="6508722015517270189">Indítsa újra a Chrome-ot</translation>
 <translation id="6513005815064132016">Engedélyt kérhet a kamera pozíciójának nyomon követésére</translation>
 <translation id="6516242269547757923">Fizethet a Chrome-ban a banki alkalmazása használata nélkül</translation>
@@ -3783,6 +3797,7 @@ További részletek:
 <translation id="7319430975418800333">A3</translation>
 <translation id="7320336641823683070">Segítség a kapcsolódáshoz</translation>
 <translation id="7328315434053660512">Izolált ablak megnyitása</translation>
+<translation id="7332053360324989309">Dedicated worker: <ph name="SCRIPT_URL" /></translation>
 <translation id="733354035281974745">Eszköz helyi fiókja általi felülbírálás</translation>
 <translation id="7334320624316649418">&amp;Átrendezés újra</translation>
 <translation id="7335157162773372339">Hozzáférést kérhet a kamerához</translation>
@@ -3856,6 +3871,7 @@ További részletek:
 <translation id="742435751935045381">Telepített alkalmazások és bővítmények a munkaprofilban</translation>
 <translation id="7425037327577270384">Segítség az íráshoz</translation>
 <translation id="7426745633088095666">Megosztott lapok</translation>
+<translation id="7427348830195639090">Háttéroldal: <ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7429429656042611765">„Executive” méret</translation>
 <translation id="7430649113830485349">A fontos műveletek áttekintése</translation>
 <translation id="7432774160230062882">Igazolja személyazonosságát, hogy a Chromium kitölthesse a fizetési adatait.</translation>
@@ -3980,6 +3996,7 @@ További részletek:
 <translation id="7627785503571172573">Fotó (film)</translation>
 <translation id="762844065391966283">Egyesével</translation>
 <translation id="7629058630148860366">Munkahelyi cím</translation>
+<translation id="7629827748548208700">Lap: <ph name="TAB_NAME" /></translation>
 <translation id="7631072086707140121">Az URL-nek https-nek kell lennie.</translation>
 <translation id="7633909222644580952">Teljesítményre vonatkozó adatok és hibajelentések</translation>
 <translation id="7634963626477752453">Mentve a következő mappába: <ph name="FOLDER_NAME" /></translation>
@@ -4147,6 +4164,7 @@ További részletek:
 <translation id="7892865709991296481">fizetési beállítások</translation>
 <translation id="7894280532028510793">Ha helyesen írta, <ph name="BEGIN_LINK" />próbálkozzon a hálózati diagnosztika futtatásával<ph name="END_LINK" />.</translation>
 <translation id="7901831439558593470">7 × 9 hüvelykes boríték</translation>
+<translation id="7903925330883316394">Segédprogram: <ph name="UTILITY_TYPE" /></translation>
 <translation id="7905064834449738336">Amikor Ön jelszavakat használ, a Chromium figyelmezteti, ha közzé lettek téve az interneten. Az eljárás során jelszavai és felhasználónevei titkosítva vannak, így senki nem láthatja őket, még a Google sem.</translation>
 <translation id="7906177144646315659">{NUM_HOURS,plural, =1{1 órája létrehozva}other{{NUM_HOURS} órája létrehozva}}</translation>
 <translation id="7908648876066812348">A virtuális kártya bekapcsolása folyamatban van</translation>
@@ -4227,6 +4245,7 @@ További részletek:
 <translation id="8028993641010258682">Méret</translation>
 <translation id="8029829038322015001">Piros 1</translation>
 <translation id="8032546467100845887">Átláthatóság</translation>
+<translation id="8035059678007243127">Előre-vissza gyorsítótárazott inkognitóoldal: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="8035152190676905274">Toll</translation>
 <translation id="803703704549420287">Szűrők törlése</translation>
 <translation id="8037117624646282037">Ki használta az eszközt a közelmúltban?</translation>
@@ -4392,6 +4411,7 @@ További részletek:
 <translation id="8312841338723044391">ÉLŐ</translation>
 <translation id="8314036873065514376">Kereskedő neve</translation>
 <translation id="8316555157357957253">Jelenleg használatban</translation>
+<translation id="8318680582681577962">Inkognitó PDF-alkeret: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8319414634934645341">Bővített kulcshasználat</translation>
 <translation id="831997045666694187">Este</translation>
 <translation id="8321448084834652864">Keresőmotorját bármikor módosíthatja a Chromium beállításai között</translation>
@@ -4558,6 +4578,7 @@ További részletek:
 <translation id="8601206103050338563">TLS WWW ügyfél hitelesítése</translation>
 <translation id="8604103095921958091">A Késleltetett fizetés Általános Szerződési Feltételek képernyője teljes magasságban van megnyitva.</translation>
 <translation id="8605014984308506350">Azért látja ezt a figyelmeztetést, mert ez a webhely nem támogatja a HTTPS-t, és Ön izolált módban van. <ph name="LEARN_MORE" /></translation>
+<translation id="8615618338313291042">Inkognitó módú alkalmazás: <ph name="APP_NAME" /></translation>
 <translation id="8617269623452051934">aktív eszközhasználat</translation>
 <translation id="8619130384334725124">Aktuális alapbeállítás</translation>
 <translation id="8620276786115098679">Kaku 7 boríték</translation>
@@ -4698,6 +4719,7 @@ További részletek:
 <translation id="885730110891505394">Megosztás a Google-lal</translation>
 <translation id="8858065207712248076">A Chrome azt javasolja, hogy adjon meg új <ph name="BEGIN_BOLD" /><ph name="ORG_NAME" /><ph name="END_BOLD" />-jelszót a régi helyett, ha azt más webhelyeken is használta.</translation>
 <translation id="885906927438988819">Ha helyesen írta, <ph name="BEGIN_LINK" />próbálkozzon a Windows hálózati diagnosztikájának futtatásával<ph name="END_LINK" />.</translation>
+<translation id="8859174528519900719">Subframe: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8861482055962701239">Nem sikerült elmenteni ezt az információt a Google Walletbe. Csak az eszköz Chrome alkalmazásába mentette a rendszer. A következő használatakor a Chrome felkínálja a Walletbe való mentését.</translation>
 <translation id="8863218129525348270">A következő alkalommal gyorsabban fizethet, ha kártyáját az eszközre menti</translation>
 <translation id="8866481888320382733">Irányelv-beállítások előfeldolgozási hibája</translation>
@@ -4731,6 +4753,7 @@ További részletek:
 <translation id="8910898109640902752">8 × 10 hüvelyk</translation>
 <translation id="8912362522468806198">Google Fiókjába</translation>
 <translation id="8914504000324227558">A Chrome újraindítása</translation>
+<translation id="8916476537757519021">Inkognitó subframe: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8918062451146297192">CVC virtuális kártyához</translation>
 <translation id="8919895429178014996">Összes elem elrejtése</translation>
 <translation id="8919989290032064330">Igazolja a személyazonosságát, hogy a fizetési módok kitöltése automatikus legyen?</translation>

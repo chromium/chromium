@@ -116,7 +116,6 @@
 <translation id="2174917724755363426">Installazione non completata. Vuoi annullarla?</translation>
 <translation id="2185166961232948079">Chromium - Accesso rete - <ph name="PAGE_TITLE" /></translation>
 <translation id="2190166659037789668">Errore controllo aggiornamenti: <ph name="UPDATE_CHECK_ERROR" />.</translation>
-<translation id="2197044454642338662">Se usi lo stesso account in Chromium su tutti i tuoi dispositivi, puoi recuperare più dati e riprendere da dove avevi interrotto.</translation>
 <translation id="2199210295479376551">Rimuovi account da Chromium</translation>
 <translation id="2199625713624030299">Chiudi Ricerca in Chrome</translation>
 <translation id="2209877494277346829">Isola Chromium da altre app</translation>
@@ -354,7 +353,6 @@
 <translation id="4746050847053251315">Vuoi chiudere comunque Chromium?</translation>
 <translation id="4748217263233248895">È stato appena applicato un aggiornamento di sicurezza speciale per Chromium. Riavvia ora e le schede verranno ripristinate.</translation>
 <translation id="4771701986670315895">Non hai visitato il sito di recente. Chromium ha rimosso <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> e altre <ph name="COUNT" /> autorizzazioni.</translation>
-<translation id="4780594963498128279">Recupera più informazioni salvate in Chromium</translation>
 <translation id="4786083865378785874">Se Gemini in Chromium è aperto, il riquadro laterale rimane aperto quando crei nuove schede</translation>
 <translation id="479167709087336770">Viene usato lo stesso controllo ortografico utilizzato nella Ricerca Google. Il testo che digiti nel browser viene inviato a Google. Puoi modificare questo comportamento in qualsiasi momento nelle impostazioni.</translation>
 <translation id="4814736265800133385">Utilizza Chromium senza un account</translation>

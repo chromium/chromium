@@ -391,7 +391,6 @@
 <translation id="2122754583996902531">Tämä on ylläpidetty selain. <ph name="BEGIN_LINK" />Lue lisää<ph name="END_LINK" /></translation>
 <translation id="2139867232736819575">Hae kopioitua tekstiä</translation>
 <translation id="2140913838150159519">Kiinnitä välilehti</translation>
-<translation id="2147127444698817042">Käytettävissä vain iPhonella</translation>
 <translation id="2148799636999124959">Kirjaudu nopeasti sivustoille ja sovelluksiin tallennetuilla salasanoilla.</translation>
 <translation id="2149968176347646218">Yhteys ei ole turvallinen</translation>
 <translation id="2149973817440762519">Muokkaa kirjanmerkkiä</translation>
@@ -465,7 +464,6 @@
 <translation id="2362083820973145409">Kirjautuneena käyttäjänä <ph name="USER_NAME" />. <ph name="USER_EMAIL" />. Avaa asetukset.</translation>
 <translation id="2367025302166767427">Ongelmia tietojen täyttämisessä</translation>
 <translation id="2371084566192454134">Välilehdet ja välilehtiryhmät</translation>
-<translation id="2371303771137626249">Uusi</translation>
 <translation id="2375947780110007467">Google käyttää jaettujen välilehtien sisältöä ja URL-osoitteita. Nykyinen välilehti jaetaan uusissa keskusteluissa. Voit muuttaa asetusta milloin tahansa.</translation>
 <translation id="2381405137052800939">Perusasetukset</translation>
 <translation id="2384692388811649784">Piilota incognito-välilehdet</translation>
@@ -1400,6 +1398,7 @@
 <translation id="5355191726083956201">Parannettu suojaus on päällä</translation>
 <translation id="5359436665022446585">Parempi linkkien avaaminen</translation>
 <translation id="536067926684072644">Näytä kirjanmerkit</translation>
+<translation id="5363863932842622610">Sisältää sivuston, jolla voi olla arkaluontoisia tietoja</translation>
 <translation id="5364647308446127983">{count,plural, =1{{count} avainkoodin tuonti epäonnistui}other{{count} avainkoodin tuonti epäonnistui}}</translation>
 <translation id="5371112366564891538">Suurenna tekstin kokoa</translation>
 <translation id="5376135254804080693">Poista kaikki valinnat</translation>
@@ -1725,7 +1724,6 @@ Handoff täytyy ottaa käyttöön myös Asetusten Yleiset-osiossa. Lisäksi mole
 <translation id="6368102751067608420">Poista kaikki salasanojen hallintaohjelman data</translation>
 <translation id="6372558618707314581">Siirry mille tahansa sivulle</translation>
 <translation id="6374469231428023295">Yritä uudelleen</translation>
-<translation id="6374514103145916800">Kysy</translation>
 <translation id="6381241974485088375">Muokkaa Uusi välilehti ‑sivua milloin tahansa täältä</translation>
 <translation id="6383719166112032471">Avaa sijainti…</translation>
 <translation id="6387994324662817823">Salasanat tallennetaan Googlen Salasanojen ylläpitoon vain tällä laitteella.</translation>
@@ -1880,6 +1878,7 @@ Handoff täytyy ottaa käyttöön myös Asetusten Yleiset-osiossa. Lisäksi mole
 <translation id="6815692190508268848">Asetteluvalinnat otettu käyttöön</translation>
 <translation id="681631578600400068">Tallenna ajokortti</translation>
 <translation id="6825078212112407882">{count,plural, =1{Kirjanmerkki tallennettu Google-tilillesi ({email})}other{{count} kirjanmerkkiä tallennettu Google-tilillesi ({email})}}</translation>
+<translation id="6825385364789506352">Gemini ei voi tällä hetkellä suorittaa tehtävää. Yritä myöhemmin uudelleen.</translation>
 <translation id="6830728435402077660">Ei turvallinen</translation>
 <translation id="6831043979455480757">Käännä</translation>
 <translation id="6842136130964845393">Todenna henkilöllisyytesi varmistaaksesi, että sinulla on aina pääsy tallennettuihin salasanoihisi</translation>
@@ -2096,7 +2095,6 @@ Voit aloittaa uudelleen milloin tahansa.</translation>
 <translation id="7506817096924591340"><ph name="FILENAME" /> (<ph name="FILESIZE" />).</translation>
 <translation id="7508728395076009983">Jos haluat lukita incognito-välilehdet, ota käyttöön Touch ID, Face ID tai tunnuskoodi.</translation>
 <translation id="750886945254958667">Säilytä ryhmä, niin voit lisätä siihen välilehtiä myöhemmin, tai poistu ryhmästä, jos et enää halua käyttää sitä</translation>
-<translation id="7511099437872594216">Välilehdet</translation>
 <translation id="7511727374778217603">{COUNT,plural, =1{Lisää enintään 1 välilehti}other{Lisää enintään {COUNT} välilehteä}}</translation>
 <translation id="7512909159512473473">Lisää tunnuslause…</translation>
 <translation id="7514365320538308">Lataa</translation>
@@ -2477,7 +2475,6 @@ Voit aloittaa uudelleen milloin tahansa.</translation>
 <translation id="8639963783467694461">Automaattisen täytön asetukset</translation>
 <translation id="8642417828095157370">Välilehdet jaetaan, jotta saat relevantimpia vastauksia</translation>
 <translation id="8643403533759285912">Poista ryhmä</translation>
-<translation id="8646357898207744479">Lens</translation>
 <translation id="8654802032646794042">Peru</translation>
 <translation id="8655861111558401309">Valitse Poista selausdata</translation>
 <translation id="8659875081143553823">Odota hetki</translation>

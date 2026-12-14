@@ -119,7 +119,6 @@
 <translation id="2174917724755363426">इन्स्टल गर्ने प्रक्रिया पूरा भएन। तपाईंले यो प्रक्रिया रद्द गर्न खोज्नुभएकै हो?</translation>
 <translation id="2185166961232948079">Chromium - नेटवर्क साइन इन - <ph name="PAGE_TITLE" /></translation>
 <translation id="2190166659037789668">अपडेट उपलब्ध छ कि छैन भन्ने कुरा जाँच्ने क्रममा निम्न त्रुटि भयो: <ph name="UPDATE_CHECK_ERROR" />।</translation>
-<translation id="2197044454642338662">तपाईंले आफ्ना सबै डिभाइसमा Chromium मा एउटै खाता प्रयोग गर्नुभयो भने तपाईं आफ्ना थप डेटा प्राप्त गर्न र आफूले छाडेकै ठाउँबाट काम सुचारु गर्न सक्नुहुन्छ।</translation>
 <translation id="2199210295479376551">Chromium बाट खाता हटाउनुहोस्</translation>
 <translation id="2199625713624030299">"Chrome मा उपलब्ध Search" बन्द गर्नुहोस्</translation>
 <translation id="2209877494277346829">अन्य एपहरूबाट Chromium आइसोलेट गर्नुहोस्</translation>
@@ -355,7 +354,6 @@
 <translation id="4746050847053251315">जे भए पनि Chromium छाडेर बाहिरिने हो?</translation>
 <translation id="4748217263233248895">Chromium को एक विशेष सुरक्षा अद्यावधिक भर्खरै लागू गरियो। पुनः सुरु गर्नुहोस् र हामी तपाईंका ट्याबहरू रिस्टोर गर्ने छाैँ।</translation>
 <translation id="4771701986670315895">तपाईंले हालसालै कुनै पनि साइट खोल्नुभएको छैन। Chromium ले <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> र थप <ph name="COUNT" /> वटा अनुमति रद्द गरेको छ।</translation>
-<translation id="4780594963498128279">Chromium मा सेभ गरिएका आफ्ना थप जानकारी प्राप्त गर्नुहोस्</translation>
 <translation id="4786083865378785874">Chromium मा उपलब्ध Gemini खुला छ भने नयाँ ट्याबहरू बनाउँदा साइड प्यानल खुला रहन्छ</translation>
 <translation id="479167709087336770">यसले Google खोजमा प्रयोग गरिएकै स्पेल चेकर प्रयोग गर्दछ। तपाईंले ब्राउजरमा टाइप गर्ने पाठ Google मा पठाइन्छ। तपाईं सेटिङमा गई जुनसुकै बेला उक्त व्यवहार परिवर्तन गर्न सक्नुहुन्छ।</translation>
 <translation id="4814736265800133385">कुनै खातामा साइन इन नगरिकनै Chromium चलाउनुहोस्</translation>

@@ -117,7 +117,6 @@
 <translation id="2174917724755363426">Installimine ei ole lõpetatud. Kas soovite kindlasti tühistada?</translation>
 <translation id="2185166961232948079">Chromium – võrku sisselogimine – <ph name="PAGE_TITLE" /></translation>
 <translation id="2190166659037789668">Värskenduse kontrolli viga: <ph name="UPDATE_CHECK_ERROR" />.</translation>
-<translation id="2197044454642338662">Kui kasutate kõigis oma seadmetes Chromiumis sama kontot, saate kasutada rohkem oma andmeid ja jätkata sealt, kus pooleli jäite.</translation>
 <translation id="2199210295479376551">Eemalda konto Chromiumist</translation>
 <translation id="2199625713624030299">Sule otsing Chrome'is</translation>
 <translation id="2209877494277346829">Chromiumi isoleerimine muudest rakendustest</translation>
@@ -355,7 +354,6 @@
 <translation id="4746050847053251315">Kas väljuda Chromiumist ikkagi?</translation>
 <translation id="4748217263233248895">Äsja rakendati Chromiumi spetsiaalne turvavärskendus. Taaskäivitage brauser, misjärel teie vahelehed taastatakse.</translation>
 <translation id="4771701986670315895">Te pole hiljuti külastanud. Chromium eemaldas load <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> ja veel <ph name="COUNT" />.</translation>
-<translation id="4780594963498128279">Kasutage rohkem oma salvestatud Chromiumi teavet</translation>
 <translation id="4786083865378785874">Kui Gemini on Chromiumis avatud, jääb külgpaneel uute vahelehtede loomisel avatuks</translation>
 <translation id="479167709087336770">See kasutab sama õigekirjakontrolli, mida kasutatakse Google'i otsingus. Brauseris sisestatav tekst saadetakse Google'ile. Seda käitumist saab seadetes alati muuta.</translation>
 <translation id="4814736265800133385">Kasuta Chromiumit ilma kontota</translation>

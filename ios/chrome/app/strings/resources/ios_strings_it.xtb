@@ -391,7 +391,6 @@
 <translation id="2122754583996902531">Il tuo browser è gestito. <ph name="BEGIN_LINK" />Scopri di più<ph name="END_LINK" /></translation>
 <translation id="2139867232736819575">Cerca il testo copiato</translation>
 <translation id="2140913838150159519">Fissa una scheda</translation>
-<translation id="2147127444698817042">Disponibile solo su iPhone</translation>
 <translation id="2148799636999124959">Accedi rapidamente ai siti e alle app con le password salvate.</translation>
 <translation id="2149968176347646218">La connessione non è sicura</translation>
 <translation id="2149973817440762519">Modifica Preferito</translation>
@@ -465,7 +464,6 @@
 <translation id="2362083820973145409">Accesso eseguito come <ph name="USER_NAME" />. <ph name="USER_EMAIL" />. Consente di aprire le impostazioni.</translation>
 <translation id="2367025302166767427">Si è verificato un problema durante l'inserimento delle informazioni</translation>
 <translation id="2371084566192454134">Schede e gruppi di schede</translation>
-<translation id="2371303771137626249">Nuovo</translation>
 <translation id="2375947780110007467">Google utilizza i contenuti e l'URL delle schede condivise. La scheda corrente viene condivisa nelle nuove chat. Puoi modificare questa impostazione in qualsiasi momento.</translation>
 <translation id="2381405137052800939">Opzioni di base</translation>
 <translation id="2384692388811649784">Nascondi le schede Incognito</translation>
@@ -1400,6 +1398,7 @@
 <translation id="5355191726083956201">Protezione avanzata è attiva</translation>
 <translation id="5359436665022446585">Apertura dei link migliorata</translation>
 <translation id="536067926684072644">Mostra i preferiti</translation>
+<translation id="5363863932842622610">Include un sito che potrebbe contenere informazioni sensibili</translation>
 <translation id="5364647308446127983">{count,plural, =1{Impossibile importare {count} passkey}other{Impossibile importare {count} passkey}}</translation>
 <translation id="5371112366564891538">Aumenta dimensioni testo</translation>
 <translation id="5376135254804080693">Deseleziona tutto</translation>
@@ -1725,7 +1724,6 @@ La funzione Handoff deve anche essere attivata nella sezione Generali di Imposta
 <translation id="6368102751067608420">Per eliminare tutti i dati del Gestore delle password</translation>
 <translation id="6372558618707314581">Vai a una pagina a tua scelta</translation>
 <translation id="6374469231428023295">Riprova</translation>
-<translation id="6374514103145916800">Chiedi</translation>
 <translation id="6381241974485088375">Personalizza la pagina nuova scheda in qualsiasi momento da qui</translation>
 <translation id="6383719166112032471">Apri il percorso</translation>
 <translation id="6387994324662817823">Le password vengono salvate in Gestore delle password di Google solo su questo dispositivo.</translation>
@@ -1880,6 +1878,7 @@ La funzione Handoff deve anche essere attivata nella sezione Generali di Imposta
 <translation id="6815692190508268848">Preferenze dell'aspetto applicate</translation>
 <translation id="681631578600400068">Salva la patente di guida</translation>
 <translation id="6825078212112407882">{count,plural, =1{Preferito salvato nel tuo Account Google, {email}}other{{count} preferiti salvati nel tuo Account Google, {email}}}</translation>
+<translation id="6825385364789506352">Al momento Gemini non può completare la tua attività. Riprova più tardi.</translation>
 <translation id="6830728435402077660">Non sicuro</translation>
 <translation id="6831043979455480757">Traduci</translation>
 <translation id="6842136130964845393">Per assicurarti di poter accedere alle tue password salvate in qualsiasi momento, verifica la tua identità</translation>
@@ -2096,7 +2095,6 @@ Puoi ricominciare in qualsiasi momento.</translation>
 <translation id="7506817096924591340"><ph name="FILENAME" /> (<ph name="FILESIZE" />).</translation>
 <translation id="7508728395076009983">Per bloccare le schede Incognito, configura Touch ID, Face ID o un passcode.</translation>
 <translation id="750886945254958667">Mantieni questo gruppo per aggiungere schede in un secondo momento o esci se non vuoi più accedervi</translation>
-<translation id="7511099437872594216">Schede</translation>
 <translation id="7511727374778217603">{COUNT,plural, =1{Aggiungi fino a 1 scheda}other{Aggiungi fino a {COUNT} schede}}</translation>
 <translation id="7512909159512473473">Inserisci passphrase…</translation>
 <translation id="7514365320538308">Scarica</translation>
@@ -2477,7 +2475,6 @@ Puoi ricominciare in qualsiasi momento.</translation>
 <translation id="8639963783467694461">Impostazioni di Compilazione automatica</translation>
 <translation id="8642417828095157370">Le schede vengono condivise per ricevere risposte più pertinenti</translation>
 <translation id="8643403533759285912">Elimina gruppo</translation>
-<translation id="8646357898207744479">Lens</translation>
 <translation id="8654802032646794042">Annulla</translation>
 <translation id="8655861111558401309">Seleziona Elimina dati di navigazione</translation>
 <translation id="8659875081143553823">Attendi un secondo</translation>

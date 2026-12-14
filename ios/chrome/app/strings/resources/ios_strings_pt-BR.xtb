@@ -391,7 +391,6 @@
 <translation id="2122754583996902531">Seu navegador é gerenciado. <ph name="BEGIN_LINK" />Saiba mais<ph name="END_LINK" /></translation>
 <translation id="2139867232736819575">Pesquisar o texto que você copiou</translation>
 <translation id="2140913838150159519">Fixar uma guia</translation>
-<translation id="2147127444698817042">Disponível apenas no iPhone</translation>
 <translation id="2148799636999124959">Faça login em sites e apps rapidamente com as senhas salvas.</translation>
 <translation id="2149968176347646218">A conexão não é segura</translation>
 <translation id="2149973817440762519">Editar favoritos</translation>
@@ -465,7 +464,6 @@
 <translation id="2362083820973145409">Login feito como <ph name="USER_NAME" />. <ph name="USER_EMAIL" />. Abre as configurações.</translation>
 <translation id="2367025302166767427">Erro ao preencher suas informações</translation>
 <translation id="2371084566192454134">Guias e grupos de guias</translation>
-<translation id="2371303771137626249">Novo</translation>
 <translation id="2375947780110007467">O Google usa o conteúdo e o URL das guias compartilhadas. A guia atual é compartilhada em novas conversas. É possível mudar essa configuração a qualquer momento.</translation>
 <translation id="2381405137052800939">Conceitos básicos</translation>
 <translation id="2384692388811649784">Ocultar guias anônimas</translation>
@@ -1725,7 +1723,6 @@ A "Transição" também deve ser ativada na seção "Geral" das configurações.
 <translation id="6368102751067608420">Para excluir todos os dados do Gerenciador de senhas</translation>
 <translation id="6372558618707314581">Acesse a página que quiser</translation>
 <translation id="6374469231428023295">Repetir</translation>
-<translation id="6374514103145916800">Perguntar</translation>
 <translation id="6381241974485088375">Personalize a página Nova Guia quando quiser por aqui</translation>
 <translation id="6383719166112032471">Abrir local…</translation>
 <translation id="6387994324662817823">As senhas são salvas no Gerenciador de senhas do Google somente neste dispositivo.</translation>
@@ -2096,7 +2093,6 @@ Você pode reiniciar a qualquer momento.</translation>
 <translation id="7506817096924591340"><ph name="FILENAME" /> (<ph name="FILESIZE" />).</translation>
 <translation id="7508728395076009983">Para bloquear suas guias anônimas, configure o Touch ID, o Face ID ou uma senha.</translation>
 <translation id="750886945254958667">Mantenha este grupo para adicionar guias mais tarde ou saia dele se não quiser mais ter acesso</translation>
-<translation id="7511099437872594216">Guias</translation>
 <translation id="7511727374778217603">{COUNT,plural, =1{Adicione até 1 guia}one{Adicione até {COUNT} guia}other{Adicione até {COUNT} guias}}</translation>
 <translation id="7512909159512473473">Digite a senha longa…</translation>
 <translation id="7514365320538308">Baixar</translation>
@@ -2477,7 +2473,6 @@ Você pode reiniciar a qualquer momento.</translation>
 <translation id="8639963783467694461">Definições de preenchimento automático</translation>
 <translation id="8642417828095157370">As guias são compartilhadas para deixar as respostas mais relevantes</translation>
 <translation id="8643403533759285912">Excluir grupo</translation>
-<translation id="8646357898207744479">Lens</translation>
 <translation id="8654802032646794042">Cancelar</translation>
 <translation id="8655861111558401309">Selecione Excluir Dados de Navegação</translation>
 <translation id="8659875081143553823">Aguarde um instante</translation>

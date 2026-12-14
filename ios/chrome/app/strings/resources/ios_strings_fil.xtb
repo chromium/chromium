@@ -391,7 +391,6 @@
 <translation id="2122754583996902531">Pinapamahalaan ang iyong browser. <ph name="BEGIN_LINK" />Matuto Pa<ph name="END_LINK" /></translation>
 <translation id="2139867232736819575">Maghanap para sa Text na Kinopya Mo</translation>
 <translation id="2140913838150159519">Mag-pin ng tab</translation>
-<translation id="2147127444698817042">Available lang sa iPhone</translation>
 <translation id="2148799636999124959">Mabilis na mag-sign in sa mga site at app gamit ang iyong mga naka-save na password.</translation>
 <translation id="2149968176347646218">Hindi secure ang koneksyon</translation>
 <translation id="2149973817440762519">I-edit ang Bookmark</translation>
@@ -465,7 +464,6 @@
 <translation id="2362083820973145409">Naka-sign in bilang <ph name="USER_NAME" />. <ph name="USER_EMAIL" />. Binubuksan ang mga setting.</translation>
 <translation id="2367025302166767427">Nagkaproblema sa paglalagay ng iyong impormasyon</translation>
 <translation id="2371084566192454134">Mga tab at grupo ng tab</translation>
-<translation id="2371303771137626249">Bago</translation>
 <translation id="2375947780110007467">Ginagamit ng Google ang content at URL ng mga naka-share na tab. Naka-share ang iyong kasalukuyang tab sa mga bagong chat. Puwede mong baguhin ang setting na ito anumang oras.</translation>
 <translation id="2381405137052800939">Mga Pangunahing Kaalaman</translation>
 <translation id="2384692388811649784">I-hide ang mga tab na Incognito</translation>
@@ -1726,7 +1724,6 @@ Dapat ding naka-enable ang handoff sa Pangkalahatang seksyon ng Mga Setting, at 
 <translation id="6368102751067608420">Para ma-delete ang lahat ng data ng passwords manager</translation>
 <translation id="6372558618707314581">Pumunta sa anumang page na gusto mo</translation>
 <translation id="6374469231428023295">Subukan Ulit</translation>
-<translation id="6374514103145916800">Magtanong</translation>
 <translation id="6381241974485088375">I-customize ang iyong page ng bagong tab anumang oras mula rito</translation>
 <translation id="6383719166112032471">Buksan ang Lokasyon…</translation>
 <translation id="6387994324662817823">Sine-save ang mga password sa Google Password Manager sa device lang na ito.</translation>
@@ -2098,7 +2095,6 @@ Puwede kang mag-restart anumang oras.</translation>
 <translation id="7506817096924591340"><ph name="FILENAME" /> (<ph name="FILESIZE" />).</translation>
 <translation id="7508728395076009983">Para ma-lock ang iyong mga tab na Incognito, ma-set up ang Touch ID, Face ID, o Passcode.</translation>
 <translation id="750886945254958667">Panatilihin ang grupong ito para magdagdag ng mga tab dito sa ibang pagkakataon, o umalis sa grupo kung ayaw mo na itong ma-access</translation>
-<translation id="7511099437872594216">Mga Tab</translation>
 <translation id="7511727374778217603">{COUNT,plural, =1{Magdagdag ng hanggang 1 tab}one{Magdagdag ng hanggang {COUNT} tab}other{Magdagdag ng hanggang {COUNT} na tab}}</translation>
 <translation id="7512909159512473473">Ilagay ang passphrase…</translation>
 <translation id="7514365320538308">I-download</translation>
@@ -2479,7 +2475,6 @@ Puwede kang mag-restart anumang oras.</translation>
 <translation id="8639963783467694461">Mga setting ng autofill</translation>
 <translation id="8642417828095157370">Sine-share ang mga tab para sa mga mas nauugnay na sagot</translation>
 <translation id="8643403533759285912">I-delete ang Grupo</translation>
-<translation id="8646357898207744479">Lens</translation>
 <translation id="8654802032646794042">Kanselahin</translation>
 <translation id="8655861111558401309">Piliin ang I-delete ang Data ng Pagba-browse</translation>
 <translation id="8659875081143553823">Sandali lang</translation>

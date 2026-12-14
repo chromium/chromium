@@ -121,6 +121,7 @@
 <translation id="1198412233443148072">Ο χρήστης <ph name="MEMBER_FIRST_NAME" /> κατάργησε την καρτέλα <ph name="WEBSITE_TITLE" /></translation>
 <translation id="1201402288615127009">Επόμενο</translation>
 <translation id="1201895884277373915">Περισσότερα από αυτόν τον ιστότοπο</translation>
+<translation id="1203942045716040624">Shared Worker: <ph name="SCRIPT_URL" /></translation>
 <translation id="1204184165594298176">{0,plural, =1{Η αντιγραφή του αρχείου αποκλείστηκε}other{Αποκλείστηκε η αντιγραφή <ph name="FILE_COUNT" /> αρχείων}}</translation>
 <translation id="1205344127823614428">Μπορείτε να συμπληρώνετε αυτόματα στοιχεία καρτών που έχουν αποθηκευτεί στο Πορτοφόλι Google.</translation>
 <translation id="1206967143813997005">Εσφαλμένη αρχική υπογραφή</translation>
@@ -407,6 +408,7 @@
 <translation id="1664389769577564606">Φωτοπολυμερές Flexo</translation>
 <translation id="1667730174533834274">να επαληθεύσει την ταυτότητά σας πριν αλλάξετε τις ρυθμίσεις</translation>
 <translation id="1668071460721346172">Λήψη μηνύματος ηλεκτρονικού ταχυδρομείου</translation>
+<translation id="1670070366970670971">Υποπλαίσιο PDF: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="1670861525135254448">Αποθήκευση πληροφοριών οχήματος</translation>
 <translation id="1674504678466460478"><ph name="SOURCE_LANGUAGE" /> προς <ph name="TARGET_LANGUAGE" /></translation>
 <translation id="1682696192498422849">Πρώτα η μικρή πλευρά</translation>
@@ -687,6 +689,7 @@
 <translation id="2154144347038514978">Αυτόματη έναρξη στη συσκευή σας</translation>
 <translation id="2154484045852737596">Επεξεργασία κάρτας</translation>
 <translation id="2155260325161282517">5 x 7 ίντσες</translation>
+<translation id="2156294658807918600">Service Worker: <ph name="SCRIPT_URL" /></translation>
 <translation id="2156467141257470387">Μπορείτε να χρησιμοποιήσετε τις αποθηκευμένες διευθύνσεις σε όλα τα προϊόντα Google. Αυτή η ενέργεια δεν θα αλλάξει την υπάρχουσα διεύθυνση εργασίας. Θα αποθηκευτεί στον Λογαριασμό σας Google <ph name="ACCOUNT" />.</translation>
 <translation id="2157640075051554492">Ειδοποιήσεις παρακολούθησης τιμών</translation>
 <translation id="2161656808144014275">Κείμενο</translation>
@@ -703,6 +706,7 @@
 <translation id="2174875517416416684">Η συναλλαγή σας δεν ολοκληρώθηκε. Δεν πραγματοποιήθηκε καμία ανάληψη χρημάτων από τον λογαριασμό σας.</translation>
 <translation id="2175630235841878061">Τα αρχεία άνω των 100 MB δεν είναι διαθέσιμα για λήψη</translation>
 <translation id="217631816678106981">Να μην γίνει επικόλληση</translation>
+<translation id="2177950615300672361">Καρτέλα ανώνυμης περιήγησης: <ph name="TAB_NAME" /></translation>
 <translation id="2178665390943006934">Κουμπί Ενημέρωση Chrome, ενεργοποιήστε το για να ενημερώσετε το Chrome από τις ρυθμίσεις του Chrome</translation>
 <translation id="2178904466768126352">Οι υπεύθυνοι επίθεσης στον ιστότοπο που προσπαθήσατε να επισκεφτείτε ενδέχεται να εγκαταστήσουν επιβλαβές λογισμικό που κλέβει ή διαγράφει στοιχεία, όπως τους κωδικούς πρόσβασης, τις φωτογραφίες, τα μηνύματα ή τους αριθμούς των πιστωτικών καρτών σας.</translation>
 <translation id="2179003720612888584"><ph name="SITE_TITLE" /> στο <ph name="SITE_DOMAIN_NAME" /></translation>
@@ -770,6 +774,7 @@
 <translation id="2277949605527755300">Ο ιστότοπος <ph name="URL" /> θέλει να παρακολουθεί τις κινήσεις των χεριών σας</translation>
 <translation id="22792995594807632">Απαιτείται έλεγχος πριν τη λήψη</translation>
 <translation id="2279607542590042584">Κλειδί πρόσβασης • Κωδικοί πρόσβασης Apple</translation>
+<translation id="2282146716419988068">Διαδικασία GPU</translation>
 <translation id="2283340219607151381">Αποθήκευση και συμπλήρωση διευθύνσεων</translation>
 <translation id="2283447177162560884">Το "<ph name="PAGE_TITLE" />" διαγράφηκε</translation>
 <translation id="2283599456633275070">Ταξίδια</translation>
@@ -1008,6 +1013,7 @@
 <translation id="2656194288057285221">Κουμπί παράβλεψης συμβουλών για το Chrome, πατήστε το πλήκτρο Enter για παράβλεψη</translation>
 <translation id="2657637947725373811">{0,plural, =1{Μεταφορά εμπιστευτικού αρχείου;}other{Μεταφορά εμπιστευτικών αρχείων;}}</translation>
 <translation id="2660779039299703961">Συμβάν</translation>
+<translation id="2661315027005813059">Σελίδα αποθηκευμένη στην κρυφή μνήμη πίσω-εμπρός: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="2664887757054927933">{COUNT,plural, =0{Κανένας}=1{1 κωδικός πρόσβασης (για <ph name="DOMAIN_LIST" />)}=2{2 κωδικοί πρόσβασης (για <ph name="DOMAIN_LIST" />)}other{# κωδικοί πρόσβασης (για <ph name="DOMAIN_LIST" />)}}</translation>
 <translation id="2666092431469916601">Κορυφή</translation>
 <translation id="2666117266261740852">Κλείστε τις άλλες καρτέλες ή εφαρμογές</translation>
@@ -1184,6 +1190,7 @@
 <translation id="2985848978986605722">Χρησιμοποιήστε τα πλήκτρα αριστερού ή δεξιού βέλους, για να πλοηγηθείτε στους συνδέσμους πηγών.</translation>
 <translation id="2986485254770343131">Γίνεται αποθήκευση αρχείων κάμερας</translation>
 <translation id="2987034854559945715">Δεν υπάρχουν λειτουργίες που να ταιριάζουν στο ερώτημα</translation>
+<translation id="2988018669686457659">Βοηθητικό πρόγραμμα απόδοσης</translation>
 <translation id="2989742184762224133">Διπλή συρραφή στο επάνω μέρος</translation>
 <translation id="2991174974383378012">Κοινοποίηση σε ιστότοπους</translation>
 <translation id="299122504639061328">Διαχείριση προεπιλεγμένης μηχανής αναζήτησης και αναζήτησης ιστοτόπων</translation>
@@ -1328,6 +1335,7 @@
 <translation id="3218181027817787318">Σχετική</translation>
 <translation id="3218388919950135939">Επισκεφτείτε <ph name="BEGIN_LINK" />αυτόν τον μη ασφαλή ιστότοπο<ph name="END_LINK" /> μόνο αν είστε βέβαιοι ότι έχετε κατανοήσει τους κινδύνους.</translation>
 <translation id="3219056262712778751">Το βίντεο χάθηκε λόγω άγνωστου σφάλματος</translation>
+<translation id="3222066309010235055">Απόδοση λειτουργίας εκ των προτέρων: <ph name="PRERENDER_CONTENTS_NAME" /></translation>
 <translation id="3223287115535306850">Ένδειξη εκκίνησης εφαρμογής</translation>
 <translation id="3223425961342298674">Η πρόσβαση στην τοποθεσία δεν επιτράπηκε</translation>
 <translation id="3225277284238802910">Το πεδίο <ph name="FIELD_1" /> ή το πεδίο <ph name="FIELD_2" /> είναι υποχρεωτικό</translation>
@@ -1602,6 +1610,7 @@
 <translation id="3676592649209844519">Αναγνωριστικό συσκευής:</translation>
 <translation id="3677008721441257057">Μήπως εννοούσατε &lt;a href="#" id="dont-proceed-link"&gt;<ph name="DOMAIN" />&lt;/a&gt;;</translation>
 <translation id="3678029195006412963">Δεν ήταν δυνατή η έγκριση του αιτήματος</translation>
+<translation id="3678156199662914018">Επέκταση: <ph name="EXTENSION_NAME" /></translation>
 <translation id="3678529606614285348">Ανοίξτε τη σελίδα σε ένα νέο παράθυρο ανώνυμης περιήγησης (Ctrl-Shift-N)</translation>
 <translation id="3678914302246317895">Εισαγάγετε τον <ph name="OTP_LENGTH" />-ψήφιο κωδικό επαλήθευσης</translation>
 <translation id="3681007416295224113">Πληροφορίες πιστοποιητικού</translation>
@@ -1638,6 +1647,7 @@
 <translation id="372429172604983730">Οι εφαρμογές που μπορούν να προκαλέσουν αυτό το σφάλμα περιλαμβάνουν λογισμικό προστασίας από ιούς, τείχος προστασίας και λογισμικό φιλτραρίσματος ιστού ή λογισμικό διακομιστή μεσολάβησης.</translation>
 <translation id="3727101516080730231"><ph name="CREATE_GOOGLE_SLIDE_FOCUSED_FRIENDLY_MATCH_TEXT" />, πατήστε το πλήκτρο Tab και έπειτα το πλήκτρο Enter για να δημιουργήσετε γρήγορα μια νέα παρουσίαση Google στις Παρουσιάσεις</translation>
 <translation id="3727309136762649052">Χώρος ονομάτων</translation>
+<translation id="3727473233247516571">Υποπλαίσιο αποθηκευμένο στην κρυφή μνήμη πίσω-εμπρός: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
 <translation id="3727850735097852673">Για να χρησιμοποιήσετε τη Διαχείριση κωδικών πρόσβασης με την Κλειδοθήκη macOS, επανεκκινήστε το Chrome και επιτρέψτε την πρόσβαση στην Κλειδοθήκη. Οι καρτέλες σας θα ανοίξουν ξανά μετά την επανεκκίνηση.</translation>
 <translation id="3728173127485570463">Το πρόγραμμα περιήγησης Chrome δεν θα απαιτεί πλέον το δακτυλικό σας αποτύπωμα για την αυτόματη συμπλήρωση κωδικών πρόσβασης</translation>
 <translation id="3729811201279509483">Μη αυτόματη προσθήκη καρτελών</translation>
@@ -2470,6 +2480,7 @@
 <translation id="5089810972385038852">Πολιτεία</translation>
 <translation id="5093232627742069661">Δίπλωση Z</translation>
 <translation id="5093417502834168387">Αντιμετωπίζετε πρόβλημα με τη σύνδεση; Δοκιμάστε άλλον τρόπο</translation>
+<translation id="5093569275467863761">Υποπλαίσιο ανώνυμης περιήγησης αποθηκευμένο στην κρυφή μνήμη πίσω-εμπρός: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="5094747076828555589">Ο διακομιστής δεν μπορεί να αποδείξει ότι είναι το <ph name="DOMAIN" />. Το πιστοποιητικό ασφαλείας του δεν θεωρείται έμπιστο από το Chromium. Αυτό μπορεί να οφείλεται σε λανθασμένη ρύθμιση ή σε κάποιον τρίτο που επιτίθεται στη σύνδεσή σας.</translation>
 <translation id="5096066272198024688">Αποθήκευση των πληροφοριών σας…</translation>
 <translation id="5097099694988056070">Στατιστικά στοιχεία συσκευής, όπως χρήση CPU/RAM</translation>
@@ -2748,6 +2759,7 @@
 <translation id="5541546772353173584">Προσθήκη διεύθυνσης ηλεκτρονικού ταχυδρομείου</translation>
 <translation id="5543452229212526547">Το κείμενό σας, καθώς και το περιεχόμενο και το URL της σελίδας στην οποία γράφετε θα σταλούν στην Google. Το περιεχόμενό σας δεν θα χρησιμοποιηθεί από αναθεωρητές για τη βελτίωση του AI. Ο οργανισμός σας μπορεί να αλλάξει αυτές τις ρυθμίσεις ανά πάσα στιγμή.</translation>
 <translation id="5543722831081909240">180 μοίρες</translation>
+<translation id="554517701842997186">Λειτουργία απόδοσης</translation>
 <translation id="5546252337258681768">Η συσκευή ξεκλειδώθηκε</translation>
 <translation id="5548606607480005320">Έλεγχος ασφαλείας</translation>
 <translation id="554868699913876106">Δημιούργησε ένα πρόγραμμα προπόνησης 8 εβδομάδων για 5 χιλιόμετρα.</translation>
@@ -2768,6 +2780,7 @@
 <translation id="5572434905385510939">22 x 28 ίντσες</translation>
 <translation id="5573090972398558474">Ο οργανισμός σας έχει αποκλείσει αυτή τη σελίδα σε Κατάσταση ανώνυμης περιήγησης.</translation>
 <translation id="5573641252776268565">Επεξεργασία πληροφοριών διαβατηρίου</translation>
+<translation id="5575473780076478375">Επέκταση ανώνυμης περιήγησης: <ph name="EXTENSION_NAME" /></translation>
 <translation id="5580958916614886209">Ελέγξτε τον μήνα λήξης σας και δοκιμάστε ξανά</translation>
 <translation id="5582453333200265572">Ενημέρωση πληροφοριών ταυτότητας</translation>
 <translation id="5583442610070676234">Περισσότερες ενέργειες για τον πίνακα σύγκρισης <ph name="COMPARE_SET_NAME" /></translation>
@@ -3323,6 +3336,7 @@
 <translation id="6506936645890046535">Μπορεί να ζητήσει πρόσβαση σε cookie</translation>
 <translation id="6506959208958864820">Φάκελος</translation>
 <translation id="6507117483253822672">Γράψτε με μεγαλύτερη σιγουριά οπουδήποτε στον ιστό</translation>
+<translation id="6508261954199872201">Εφαρμογή: <ph name="APP_NAME" /></translation>
 <translation id="6508722015517270189">Επανεκκινήστε το Chrome</translation>
 <translation id="6513005815064132016">Μπορεί να ζητά να παρακολουθεί τη θέση της κάμεράς σας.</translation>
 <translation id="6516242269547757923">Πληρώστε στο Chrome χωρίς να χρησιμοποιήσετε την εφαρμογή της τράπεζάς σας</translation>
@@ -3788,6 +3802,7 @@
 <translation id="7319430975418800333">A3</translation>
 <translation id="7320336641823683070">Βοήθεια σύνδεσης</translation>
 <translation id="7328315434053660512">Άνοιγμα απομονωμένου παραθύρου</translation>
+<translation id="7332053360324989309">Dedicated Worker: <ph name="SCRIPT_URL" /></translation>
 <translation id="733354035281974745">Παράκαμψη τοπικού λογαριασμού συσκευής</translation>
 <translation id="7334320624316649418">&amp;Επανάληψη αναδιάταξης</translation>
 <translation id="7335157162773372339">Μπορεί να ζητά να χρησιμοποιεί την κάμερά σας.</translation>
@@ -3861,6 +3876,7 @@
 <translation id="742435751935045381">Εγκατεστημένες εφαρμογές και επεκτάσεις στο προφίλ εργασίας σας</translation>
 <translation id="7425037327577270384">Βοήθησέ με να γράψω</translation>
 <translation id="7426745633088095666">Κοινόχρηστες καρτέλες</translation>
+<translation id="7427348830195639090"> σελίδα: <ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7429429656042611765">Executive</translation>
 <translation id="7430649113830485349">Έλεγχος βασικών ενεργειών</translation>
 <translation id="7432774160230062882">Επαληθεύστε την ταυτότητά σας για να μπορέσει το Chromium να συμπληρώσει τα στοιχεία πληρωμής.</translation>
@@ -3985,6 +4001,7 @@
 <translation id="7627785503571172573">Φωτογραφία (Φιλμ)</translation>
 <translation id="762844065391966283">Ένα τη φορά</translation>
 <translation id="7629058630148860366">Διεύθυνση εργασίας</translation>
+<translation id="7629827748548208700">Καρτέλα: <ph name="TAB_NAME" /></translation>
 <translation id="7631072086707140121">Το URL πρέπει να είναι https.</translation>
 <translation id="7633909222644580952">Δεδομένα απόδοσης και αναφορές σφαλμάτων</translation>
 <translation id="7634963626477752453">Αποθηκεύτηκε στον φάκελο <ph name="FOLDER_NAME" /></translation>
@@ -4152,6 +4169,7 @@
 <translation id="7892865709991296481">ρυθμίσεις πληρωμής</translation>
 <translation id="7894280532028510793">Εάν δεν υπάρχει ορθογραφικό λάθος, <ph name="BEGIN_LINK" />δοκιμάστε να εκτελέσετε έναν έλεγχο Διαγνωστικών δικτύου<ph name="END_LINK" />.</translation>
 <translation id="7901831439558593470">Φάκελος 7 x 9 ίντσες</translation>
+<translation id="7903925330883316394">Βοηθητικό πρόγραμμα: <ph name="UTILITY_TYPE" /></translation>
 <translation id="7905064834449738336">Όταν χρησιμοποιείτε έναν κωδικό πρόσβασης, το Chromium σας προειδοποιεί εάν έχει δημοσιευτεί στο διαδίκτυο. Κατά τη διάρκεια αυτής της διαδικασίας, οι κωδικοί πρόσβασης και τα ονόματα χρήστη σας κρυπτογραφούνται, έτσι ώστε να μην μπορεί να τα διαβάσει κανείς, συμπεριλαμβανομένης της Google.</translation>
 <translation id="7906177144646315659">{NUM_HOURS,plural, =1{Δημιουργήθηκε πριν από 1 ώρα}other{Δημιουργήθηκε πριν από {NUM_HOURS} ώρες}}</translation>
 <translation id="7908648876066812348">Ενεργοποίηση εικονικής κάρτας</translation>
@@ -4232,6 +4250,7 @@
 <translation id="8028993641010258682">Μέγεθος</translation>
 <translation id="8029829038322015001">Κόκκινο 1</translation>
 <translation id="8032546467100845887">Διαφάνεια</translation>
+<translation id="8035059678007243127">Σελίδα ανώνυμης περιήγησης αποθηκευμένη στην κρυφή μνήμη πίσω-εμπρός: <ph name="BACK_FORWARD_CACHE_INCOGNITO_PAGE_URL" /></translation>
 <translation id="8035152190676905274">Πένα</translation>
 <translation id="803703704549420287">Διαγραφή φίλτρων</translation>
 <translation id="8037117624646282037">Ποιοι χρησιμοποίησαν πρόσφατα τη συσκευή</translation>
@@ -4397,6 +4416,7 @@
 <translation id="8312841338723044391">ΖΩΝΤΑΝΑ</translation>
 <translation id="8314036873065514376">Όνομα εμπόρου</translation>
 <translation id="8316555157357957253">Χρησιμοποιείται τώρα</translation>
+<translation id="8318680582681577962">Υποπλαίσιο PDF ανώνυμης περιήγησης: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8319414634934645341">Εκτεταμένη χρήση κλειδιού</translation>
 <translation id="831997045666694187">Βράδυ</translation>
 <translation id="8321448084834652864">Μπορείτε να αλλάξετε τη μηχανή αναζήτησης ανά πάσα στιγμή στις ρυθμίσεις του Chromium.</translation>
@@ -4563,6 +4583,7 @@
 <translation id="8601206103050338563">Έλεγχος ταυτότητας πελάτη TLS WWW</translation>
 <translation id="8604103095921958091">Η οθόνη όρων παροχής υπηρεσιών της δυνατότητας Αγοράστε τώρα, πληρώστε αργότερα άνοιξε σε πλήρες ύψος.</translation>
 <translation id="8605014984308506350">Η συγκεκριμένη ειδοποίηση εμφανίζεται επειδή αυτός ο ιστότοπος δεν υποστηρίζει HTTPS και βρίσκεστε σε απομονωμένη λειτουργία. <ph name="LEARN_MORE" /></translation>
+<translation id="8615618338313291042">Εφαρμογή ανώνυμης περιήγησης: <ph name="APP_NAME" /></translation>
 <translation id="8617269623452051934">χρήση της συσκευής σας</translation>
 <translation id="8619130384334725124">Τρέχουσα προεπιλογή</translation>
 <translation id="8620276786115098679">Φάκελος Kaku 7</translation>
@@ -4703,6 +4724,7 @@
 <translation id="885730110891505394">Κοινοποίηση στις υπηρεσίες της Google</translation>
 <translation id="8858065207712248076">Το Chrome συνιστά την επαναφορά του κωδικού πρόσβασης <ph name="BEGIN_BOLD" /><ph name="ORG_NAME" /><ph name="END_BOLD" /> εάν τον έχετε χρησιμοποιήσει και σε άλλους ιστοτόπους.</translation>
 <translation id="885906927438988819">Εάν δεν υπάρχει ορθογραφικό λάθος, <ph name="BEGIN_LINK" />δοκιμάστε να εκτελέσετε έναν έλεγχο Διαγνωστικών δικτύου των Windows<ph name="END_LINK" />.</translation>
+<translation id="8859174528519900719">Υποπλαίσιο: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8861482055962701239">Δεν ήταν δυνατή η αποθήκευση αυτών των πληροφοριών στο Πορτοφόλι Google. Αποθηκεύτηκαν στο Chrome σε αυτή τη συσκευή. Το Chrome θα προτείνει να τις αποθηκεύσει στο Πορτοφόλι την επόμενη φορά που θα το χρησιμοποιήσετε.</translation>
 <translation id="8863218129525348270">Για να πληρώσετε πιο γρήγορα την επόμενη φορά, αποθηκεύστε την κάρτα στη συσκευή σας</translation>
 <translation id="8866481888320382733">Σφάλμα ανάλυσης ρυθμίσεων πολιτικής</translation>
@@ -4736,6 +4758,7 @@
 <translation id="8910898109640902752">8 x 10 ίντσες</translation>
 <translation id="8912362522468806198">Λογαριασμός Google</translation>
 <translation id="8914504000324227558">Επανεκκίνηση του Chrome</translation>
+<translation id="8916476537757519021">Υποπλαίσιο ανώνυμης περιήγησης: <ph name="SUBFRAME_SITE" /></translation>
 <translation id="8918062451146297192">CVC για εικονική κάρτα</translation>
 <translation id="8919895429178014996">Απόκρυψη όλων των στοιχείων</translation>
 <translation id="8919989290032064330">Θέλετε να επαληθεύσετε την ταυτότητά σας για αυτόματη συμπλήρωση τρόπων πληρωμής;</translation>

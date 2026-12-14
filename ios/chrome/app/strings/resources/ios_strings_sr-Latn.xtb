@@ -391,7 +391,6 @@
 <translation id="2122754583996902531">Pregledačem se upravlja. <ph name="BEGIN_LINK" />Saznajte više<ph name="END_LINK" /></translation>
 <translation id="2139867232736819575">Potražite tekst koji ste kopirali</translation>
 <translation id="2140913838150159519">Zakači karticu</translation>
-<translation id="2147127444698817042">Dostupno samo na iPhone-u</translation>
 <translation id="2148799636999124959">Lako se prijavljujte na sajtove i u aplikacije pomoću sačuvanih lozinki.</translation>
 <translation id="2149968176347646218">Veza nije bezbedna</translation>
 <translation id="2149973817440762519">Izmenite obeleživač</translation>
@@ -465,7 +464,6 @@
 <translation id="2362083820973145409">Prijavljeni ste kao <ph name="USER_NAME" />. <ph name="USER_EMAIL" />. Otvara podešavanja.</translation>
 <translation id="2367025302166767427">Problem pri popunjavanju informacija</translation>
 <translation id="2371084566192454134">Kartice i grupe kartica</translation>
-<translation id="2371303771137626249">Novo</translation>
 <translation id="2375947780110007467">Google koristi sadržaj i URL deljenih kartica. Aktuelna kartica se deli u novim četovima. To podešavanje možete da promenite u bilo kom trenutku.</translation>
 <translation id="2381405137052800939">Osnove</translation>
 <translation id="2384692388811649784">Sakrij kartice bez arhiviranja</translation>
@@ -1726,7 +1724,6 @@ Handoff treba da se omogući u odeljku General (Opšte) u meniju Settings (Pode
 <translation id="6368102751067608420">Da biste izbrisali sve podatke menadžera lozinki</translation>
 <translation id="6372558618707314581">Idite na bilo koju stranicu koja vam se sviđa</translation>
 <translation id="6374469231428023295">Probaj ponovo</translation>
-<translation id="6374514103145916800">Upitaj</translation>
 <translation id="6381241974485088375">Odavde prilagodite stranicu nove kartice u bilo kom trenutku</translation>
 <translation id="6383719166112032471">Otvori lokaciju…</translation>
 <translation id="6387994324662817823">Lozinke se čuvaju u Google menadžeru lozinki samo na ovom uređaju.</translation>
@@ -2098,7 +2095,6 @@ Možete ponovo da ga pokrenete u bilo kom trenutku.</translation>
 <translation id="7506817096924591340"><ph name="FILENAME" /> (<ph name="FILESIZE" />).</translation>
 <translation id="7508728395076009983">Da biste zaključali kartice bez arhiviranja, podesite Touch ID, Face ID ili šifru.</translation>
 <translation id="750886945254958667">Zadržite ovu grupu da biste dodali kartice kasnije ili je napustite ako više ne želite da joj pristupate</translation>
-<translation id="7511099437872594216">Kartice</translation>
 <translation id="7511727374778217603">{COUNT,plural, =1{Dodajte najviše 1 karticu}one{Dodajte do {COUNT} karticu}few{Dodajte do {COUNT} kartice}other{Dodajte do {COUNT} kartica}}</translation>
 <translation id="7512909159512473473">Unesi pristupnu frazu…</translation>
 <translation id="7514365320538308">Preuzmi</translation>
@@ -2479,7 +2475,6 @@ Možete ponovo da ga pokrenete u bilo kom trenutku.</translation>
 <translation id="8639963783467694461">Podešavanja Automatskog popunjavanja</translation>
 <translation id="8642417828095157370">Kartice se dele radi relevantnijih odgovora</translation>
 <translation id="8643403533759285912">Izbriši grupu</translation>
-<translation id="8646357898207744479">Objektiv</translation>
 <translation id="8654802032646794042">Otkaži</translation>
 <translation id="8655861111558401309">Izaberite Izbriši podatke pregledanja</translation>
 <translation id="8659875081143553823">Samo trenutak</translation>

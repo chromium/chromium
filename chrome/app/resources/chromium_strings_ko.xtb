@@ -118,7 +118,6 @@
 <translation id="2174917724755363426">설치가 완료되지 않았습니다. 취소하시겠습니까?</translation>
 <translation id="2185166961232948079">Chromium - 네트워크 로그인 - <ph name="PAGE_TITLE" /></translation>
 <translation id="2190166659037789668">업데이트 확인 오류: <ph name="UPDATE_CHECK_ERROR" /></translation>
-<translation id="2197044454642338662">모든 기기의 Chromium에서 동일한 계정을 사용하면 더 많은 데이터를 가져오고 중단한 부분부터 다시 시작할 수 있습니다.</translation>
 <translation id="2199210295479376551">Chromium에서 계정 삭제</translation>
 <translation id="2199625713624030299">Chrome에서 검색 닫기</translation>
 <translation id="2209877494277346829">다른 앱에서 Chromium 분리</translation>
@@ -356,7 +355,6 @@
 <translation id="4746050847053251315">Chromium을 종료하시겠습니까?</translation>
 <translation id="4748217263233248895">Chromium 특별 보안 업데이트를 방금 적용했습니다. 다시 시작하면 탭이 복원됩니다.</translation>
 <translation id="4771701986670315895">최근에 사이트를 방문하지 않았습니다. Chromium에서 <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> 외 권한 <ph name="COUNT" />개를 삭제했습니다.</translation>
-<translation id="4780594963498128279">저장된 Chromium 정보 더 많이 사용하기</translation>
 <translation id="4786083865378785874">Chromium의 Gemini가 열려 있는 경우 새 탭을 만들 때 측면 패널이 열린 상태로 유지됩니다</translation>
 <translation id="479167709087336770">Google 검색과 동일한 맞춤법 검사기가 사용됩니다. 브라우저에 입력되는 텍스트는 Google로 전송됩니다. 설정에서 언제든지 이 동작을 변경할 수 있습니다.</translation>
 <translation id="4814736265800133385">계정 없이 Chromium 사용</translation>

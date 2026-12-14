@@ -391,7 +391,6 @@
 <translation id="2122754583996902531">مرورگرتان تحت‌مدیریت است. <ph name="BEGIN_LINK" />بیشتر بدانید<ph name="END_LINK" /></translation>
 <translation id="2139867232736819575">جستجوی نوشتاری که کپی کرده‌اید</translation>
 <translation id="2140913838150159519">سنجاق کردن زبانه</translation>
-<translation id="2147127444698817042">‏فقط در iPhone دردسترس است</translation>
 <translation id="2148799636999124959">با گذرواژه‌های ذخیره‌شده‌تان، سریعاً به سیستم سایت‌ها و برنامه‌ها وارد شوید.</translation>
 <translation id="2149968176347646218">اتصال ایمن نیست</translation>
 <translation id="2149973817440762519">ویرایش نشانک</translation>
@@ -465,7 +464,6 @@
 <translation id="2362083820973145409">با <ph name="USER_NAME" /> به سیستم وارد شده‌اید. <ph name="USER_EMAIL" />. تنظیمات را باز می‌کند.</translation>
 <translation id="2367025302166767427">مشکلی در تکمیل اطلاعات پیش آمد</translation>
 <translation id="2371084566192454134">زبانه‌ها و گروه زبانه‌ها</translation>
-<translation id="2371303771137626249">جدید</translation>
 <translation id="2375947780110007467">‏‫Google از محتوا و نشانی وب زبانه‌های هم‌رسانی‌شده استفاده می‌کند. زبانه فعلی‌تان در گپ‌های جدید هم‌رسانی می‌شود. همیشه می‌توانید این تنظیم را تغییر دهید.</translation>
 <translation id="2381405137052800939">ساده</translation>
 <translation id="2384692388811649784">پنهان کردن برگه‌های ناشناس</translation>
@@ -1725,7 +1723,6 @@ Handoff باید در بخش عمومی تنظیمات نیز فعال شود و
 <translation id="6368102751067608420">برای حذف کردن همه داده‌های مدیر گذرواژه</translation>
 <translation id="6372558618707314581">به صفحه موردنظرتان بروید</translation>
 <translation id="6374469231428023295">دوباره امتحان کنید</translation>
-<translation id="6374514103145916800">پرسیدن</translation>
 <translation id="6381241974485088375">هر زمان خواستید می‌توانید صفحه زبانه جدید را از اینجا سفارشی‌سازی کنید</translation>
 <translation id="6383719166112032471">باز کردن مکان…</translation>
 <translation id="6387994324662817823">‏گذرواژه‌ها فقط در «مدیر گذرواژه Google» در این دستگاه ذخیره می‌شوند.</translation>
@@ -2096,7 +2093,6 @@ Handoff باید در بخش عمومی تنظیمات نیز فعال شود و
 <translation id="7506817096924591340"><ph name="FILENAME" /> (<ph name="FILESIZE" />).</translation>
 <translation id="7508728395076009983">برای قفل کردن برگه‌های ناشناس، راه‌اندازی شناسه لمسی، شناسه چهره، یا گذرنویسه.</translation>
 <translation id="750886945254958667">این گروه را نگه دارید تا بعداً به آن برگه اضافه کنید یا اگر دیگر نمی‌خواهید به آن دسترسی داشته باشید، آن را ترک کنید</translation>
-<translation id="7511099437872594216">زبانه‌ها</translation>
 <translation id="7511727374778217603">{COUNT,plural, =1{حداکثر تا یک زبانه اضافه کنید}one{حداکثر تا {COUNT} زبانه اضافه کنید}other{حداکثر تا {COUNT} زبانه اضافه کنید}}</translation>
 <translation id="7512909159512473473">وارد کردن گذرعبارت…</translation>
 <translation id="7514365320538308">بارگیری</translation>
@@ -2477,7 +2473,6 @@ Handoff باید در بخش عمومی تنظیمات نیز فعال شود و
 <translation id="8639963783467694461">تنظیمات تکمیل خودکار</translation>
 <translation id="8642417828095157370">زبانه‌ها برای ارائه پاسخ‌های مربوط‌تر هم‌رسانی می‌شوند</translation>
 <translation id="8643403533759285912">حذف گروه</translation>
-<translation id="8646357898207744479">لنز</translation>
 <translation id="8654802032646794042">لغو</translation>
 <translation id="8655861111558401309">حذف داده‌های مرور را انتخاب کنید.</translation>
 <translation id="8659875081143553823">لحظه‌ای صبر کنید</translation>

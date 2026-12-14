@@ -642,7 +642,6 @@ Google Chrome is unable to recover your settings.</translation>
 <translation id="7140653346177713799">{COUNT,plural, =0{A new update for Chrome is available and will be applied as soon as you relaunch.}=1{A new update for Chrome is available and will be applied as soon as you relaunch. Your Incognito window won't reopen.}other{A new update for Chrome is available and will be applied as soon as you relaunch. Your # Incognito windows won't reopen.}}</translation>
 <translation id="7161904924553537242">Welcome to Google Chrome</translation>
 <translation id="7193885263065350793">Your organisation closes Chrome when it isn't used for <ph name="TIMEOUT_DURATION" />.</translation>
-<translation id="7194833607346290233">Get more of your saved Chrome info</translation>
 <translation id="7274402351400635015">You can use Chrome any time that you click links in messages, documents and other apps It will also be pinned to your taskbar.</translation>
 <translation id="7285616922384953075"><ph name="MANAGER" /> manages Chrome</translation>
 <translation id="7285990705317078173">Download Chrome on your phone to track prices and get alerts when the price drops on any site</translation>
@@ -793,7 +792,6 @@ New bookmarks can't be saved in your account until you delete some. If you sign 
 <translation id="8533056045953418157">Set Google Chrome as your default PDF viewer</translation>
 <translation id="854593887324189900">Search this image with Google Lens</translation>
 <translation id="8555465886620020932">Service error: <ph name="SERVICE_ERROR" />.</translation>
-<translation id="8563392812123748563">When you use the same account in Chrome on all your devices, you can get more of your data and pick up where you left off.</translation>
 <translation id="8564408666201523086">Success! You can now easily ask questions as you browse with Google Search in side panel</translation>
 <translation id="856656450041460113">Search language list</translation>
 <translation id="8568499811906962479">You can pin Google Search panel to ask questions as you browse</translation>

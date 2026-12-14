@@ -391,7 +391,6 @@
 <translation id="2122754583996902531">Цим вебпереглядачем керує адміністратор. <ph name="BEGIN_LINK" />Докладніше<ph name="END_LINK" /></translation>
 <translation id="2139867232736819575">Шукати скопійований текст</translation>
 <translation id="2140913838150159519">Закріпіть вкладку</translation>
-<translation id="2147127444698817042">Доступно лише на iPhone</translation>
 <translation id="2148799636999124959">Швидко входьте в облікові записи на сайтах і в додатках за допомогою збережених паролів.</translation>
 <translation id="2149968176347646218">З'єднання ненадійне</translation>
 <translation id="2149973817440762519">Редагувати закладку</translation>
@@ -465,7 +464,6 @@
 <translation id="2362083820973145409">Ви ввійшли як <ph name="USER_NAME" />. <ph name="USER_EMAIL" />. Ця опція відкриває налаштування.</translation>
 <translation id="2367025302166767427">Не вдалося заповнити інформацію</translation>
 <translation id="2371084566192454134">Вкладки й групи вкладок</translation>
-<translation id="2371303771137626249">Додати</translation>
 <translation id="2375947780110007467">Google використовує контент і URL-адреси вкладок, до яких надано доступ. У нових чатах Gemini отримує доступ до поточної вкладки. Це налаштування можна будь-коли змінити.</translation>
 <translation id="2381405137052800939">Основні</translation>
 <translation id="2384692388811649784">Приховувати анонімні вкладки</translation>
@@ -1725,7 +1723,6 @@
 <translation id="6368102751067608420">Щоб видалити всі дані Менеджера паролів</translation>
 <translation id="6372558618707314581">Перейдіть на будь-яку сторінку</translation>
 <translation id="6374469231428023295">Повторити спробу</translation>
-<translation id="6374514103145916800">Запитати</translation>
 <translation id="6381241974485088375">Тут можна налаштувати сторінку нової вкладки</translation>
 <translation id="6383719166112032471">Відкрити URL-адресу</translation>
 <translation id="6387994324662817823">Паролі збережено в Менеджері паролів Google лише на цьому пристрої.</translation>
@@ -2096,7 +2093,6 @@
 <translation id="7506817096924591340"><ph name="FILENAME" /> (<ph name="FILESIZE" />).</translation>
 <translation id="7508728395076009983">Щоб закріпляти анонімні вкладки, налаштуйте Touch ID, Face ID або код доступу.</translation>
 <translation id="750886945254958667">Збережіть цю групу, щоб додавати вкладки пізніше, або вийдіть із неї, якщо вона вам більше не потрібна</translation>
-<translation id="7511099437872594216">Вкладки</translation>
 <translation id="7511727374778217603">{COUNT,plural, =1{Можна додати щонайбільше 1 вкладку}one{Можна додати щонайбільше {COUNT} вкладку}few{Можна додати щонайбільше {COUNT} вкладки}many{Можна додати щонайбільше {COUNT} вкладок}other{Можна додати щонайбільше {COUNT} вкладки}}</translation>
 <translation id="7512909159512473473">Ввести парольну фразу…</translation>
 <translation id="7514365320538308">Завантажити</translation>
@@ -2477,7 +2473,6 @@
 <translation id="8639963783467694461">Налаштування автозаповнення</translation>
 <translation id="8642417828095157370">Gemini отримує доступ до ваших вкладок, щоб надавати доречніші відповіді</translation>
 <translation id="8643403533759285912">Видалити групу</translation>
-<translation id="8646357898207744479">Об’єктив</translation>
 <translation id="8654802032646794042">Скасувати</translation>
 <translation id="8655861111558401309">Виберіть "Видалити дані вебперегляду"</translation>
 <translation id="8659875081143553823">Зачекайте</translation>

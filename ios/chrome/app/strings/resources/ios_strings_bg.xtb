@@ -391,7 +391,6 @@
 <translation id="2122754583996902531">Браузърът ви е управляван. <ph name="BEGIN_LINK" />Научете повече<ph name="END_LINK" /></translation>
 <translation id="2139867232736819575">Търсене на копирания текст</translation>
 <translation id="2140913838150159519">Фиксиране на раздел</translation>
-<translation id="2147127444698817042">Налице само за iPhone</translation>
 <translation id="2148799636999124959">Бързо влизайте в сайтовете и приложенията посредством запазените от вас пароли.</translation>
 <translation id="2149968176347646218">Връзката не е защитена</translation>
 <translation id="2149973817440762519">Редактиране на отметката</translation>
@@ -465,7 +464,6 @@
 <translation id="2362083820973145409">Влезли сте като <ph name="USER_NAME" />. <ph name="USER_EMAIL" />. Отваря настройките.</translation>
 <translation id="2367025302166767427">При попълването на информацията ви възникна проблем</translation>
 <translation id="2371084566192454134">Раздели и групи раздели</translation>
-<translation id="2371303771137626249">Ново</translation>
 <translation id="2375947780110007467">Google използва съдържанието и URL адреса на споделените раздели. Текущият ви раздел се споделя в новите разговори. По всяко време можете да промените тази настройка.</translation>
 <translation id="2381405137052800939">Основни положения</translation>
 <translation id="2384692388811649784">Скриване на разделите в режим „инкогнито“</translation>
@@ -1725,7 +1723,6 @@
 <translation id="6368102751067608420">За да изтриете всички данни в Мениджър на пароли</translation>
 <translation id="6372558618707314581">Отворете желана от вас страница.</translation>
 <translation id="6374469231428023295">Нов опит</translation>
-<translation id="6374514103145916800">Попитайте</translation>
 <translation id="6381241974485088375">Персонализирайте новия раздел по всяко време оттук</translation>
 <translation id="6383719166112032471">Отваряне на местоположението…</translation>
 <translation id="6387994324662817823">Паролите се запазват в мениджъра на паролите в Google само на това устройство.</translation>
@@ -2096,7 +2093,6 @@
 <translation id="7506817096924591340"><ph name="FILENAME" /> (<ph name="FILESIZE" />).</translation>
 <translation id="7508728395076009983">За да заключите разделите си в режим „инкогнито“, настройте Touch ID, Face ID или код за достъп.</translation>
 <translation id="750886945254958667">Запазете тази група, за да добавяте раздели по-късно, или я напуснете, ако вече не искате достъп до нея</translation>
-<translation id="7511099437872594216">Раздели</translation>
 <translation id="7511727374778217603">{COUNT,plural, =1{Добавете до 1 раздел}other{Добавете до {COUNT} раздела}}</translation>
 <translation id="7512909159512473473">Въвеждане на пропуск…</translation>
 <translation id="7514365320538308">Изтегляне</translation>
@@ -2477,7 +2473,6 @@
 <translation id="8639963783467694461">Настройки за автоматично попълване</translation>
 <translation id="8642417828095157370">Разделите се споделят с цел по-уместни отговори</translation>
 <translation id="8643403533759285912">Изтриване на групата</translation>
-<translation id="8646357898207744479">Обектив</translation>
 <translation id="8654802032646794042">Отказ</translation>
 <translation id="8655861111558401309">Изберете „Изтриване на данните за сърфирането“</translation>
 <translation id="8659875081143553823">Една секунда</translation>

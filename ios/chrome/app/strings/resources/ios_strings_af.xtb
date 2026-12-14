@@ -391,7 +391,6 @@
 <translation id="2122754583996902531">Jou blaaier word bestuur. <ph name="BEGIN_LINK" />Kom meer te wete<ph name="END_LINK" /></translation>
 <translation id="2139867232736819575">Soek vir teks wat jy gekopieer het</translation>
 <translation id="2140913838150159519">Speld ’n oortjie vas</translation>
-<translation id="2147127444698817042">Net op iPhone beskikbaar</translation>
 <translation id="2148799636999124959">Meld vinnig by werwe en apps aan met jou gestoorde wagwoorde.</translation>
 <translation id="2149968176347646218">Verbinding is nie veilig nie</translation>
 <translation id="2149973817440762519">Wysig boekmerk</translation>
@@ -465,7 +464,6 @@
 <translation id="2362083820973145409">Aangemeld as <ph name="USER_NAME" />. <ph name="USER_EMAIL" />. Maak instellings oop.</translation>
 <translation id="2367025302166767427">Kan nie jou inligting invul nie</translation>
 <translation id="2371084566192454134">Oortjies en oortjiegroepe</translation>
-<translation id="2371303771137626249">Nuut</translation>
 <translation id="2375947780110007467">Google gebruik die inhoud en URL van gedeelde oortjies. Jou huidige oortjie word in nuwe kletse gedeel. Jy kan hierdie instelling enige tyd verander.</translation>
 <translation id="2381405137052800939">Basiese beginsels</translation>
 <translation id="2384692388811649784">Versteek Incognito-oortjies</translation>
@@ -1725,7 +1723,6 @@ Oorgee moet ook in die Algemene afdeling van Instellings geaktiveer word, en jou
 <translation id="6368102751067608420">Om alle Wagwoordbestuurder-data uit te vee</translation>
 <translation id="6372558618707314581">Gaan na enige bladsy wat jy wil</translation>
 <translation id="6374469231428023295">Probeer weer</translation>
-<translation id="6374514103145916800">Vra</translation>
 <translation id="6381241974485088375">Pasmaak jou Nuwe Oortjie-bladsy enige tyd van hier af</translation>
 <translation id="6383719166112032471">Maak ligging oop …</translation>
 <translation id="6387994324662817823">Wagwoorde word slegs op hierdie toestel in Google Wagwoordbestuurder gestoor.</translation>
@@ -2096,7 +2093,6 @@ Jy kan enige tyd herbegin.</translation>
 <translation id="7506817096924591340"><ph name="FILENAME" /> (<ph name="FILESIZE" />).</translation>
 <translation id="7508728395076009983">Stel Raak-ID, Gesig-ID of 'n wagkode op om jou Incognito-oortjies te sluit.</translation>
 <translation id="750886945254958667">Hou hierdie groep om later oortjies by te voeg, of verlaat dit as jy nie meer toegang daartoe wil hê nie</translation>
-<translation id="7511099437872594216">Oortjies</translation>
 <translation id="7511727374778217603">{COUNT,plural, =1{Voeg tot 1 oortjie by}other{Voeg tot {COUNT} oortjies by}}</translation>
 <translation id="7512909159512473473">Voer wagfrase in …</translation>
 <translation id="7514365320538308">Laai af</translation>
@@ -2477,7 +2473,6 @@ Jy kan enige tyd herbegin.</translation>
 <translation id="8639963783467694461">Outovul-instellings</translation>
 <translation id="8642417828095157370">Oortjies word gedeel vir meer relevante antwoorde</translation>
 <translation id="8643403533759285912">Vee groep uit</translation>
-<translation id="8646357898207744479">Lens</translation>
 <translation id="8654802032646794042">Kanselleer</translation>
 <translation id="8655861111558401309">Kies Vee Blaaierdata Uit</translation>
 <translation id="8659875081143553823">Net 'n oomblik</translation>
