@@ -477,16 +477,6 @@ class AutofillMetrics {
 
   // These values are persisted to logs. Entries should not be renumbered and
   // numeric values should never be reused.
-  enum class AtMemoryTriggerSource {
-    // Deprecated: kTypedTrigger = 0,
-    kContextMenu = 1,
-    kKeyboardShortcut = 2,
-    kDoubleCtrl = 3,
-    kMaxValue = kDoubleCtrl
-  };
-
-  // These values are persisted to logs. Entries should not be renumbered and
-  // numeric values should never be reused.
   //
   // Represents the status of Autofill prompts when at least one prompt can be
   // displayed.

@@ -151,18 +151,6 @@ const AutofillComposeDelegate* AutofillClient::GetComposeDelegate() const {
   return const_cast<AutofillClient*>(this)->GetComposeDelegate();
 }
 
-AtMemoryQueryService* AutofillClient::GetAtMemoryQueryService() {
-  return nullptr;
-}
-
-AtMemoryManager* AutofillClient::GetAtMemoryManager() {
-  return nullptr;
-}
-
-const AtMemoryManager* AutofillClient::GetAtMemoryManager() const {
-  return const_cast<AutofillClient*>(this)->GetAtMemoryManager();
-}
-
 personal_context::PersonalContextEligibilityState
 AutofillClient::GetPersonalContextEligibilityState() const {
   return personal_context::PersonalContextEligibilityState::
@@ -336,12 +324,6 @@ void AutofillClient::TriggerDeclinedSaveAddressReasonSurvey() {
 void AutofillClient::TriggerPersonalizationAndTrustSurveys(
     FillingProduct filling_product,
     const HatsSurveyStringData& field_filling_stats_data) {
-  NOTIMPLEMENTED();
-}
-
-void AutofillClient::TriggerAtMemoryPersonalizationAndTrustSurvey(
-    bool is_dismissed,
-    const HatsSurveyStringData& product_specific_data) {
   NOTIMPLEMENTED();
 }
 

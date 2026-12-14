@@ -130,8 +130,6 @@ namespace autofill {
 class ActorAutofillManager;
 class AutofillManager;
 class AddressNormalizer;
-class AtMemoryManager;
-class AtMemoryQueryService;
 class AutocompleteHistoryManager;
 class AutofillAblationStudy;
 class AutofillAiManager;
@@ -562,14 +560,6 @@ class AutofillClient {
 
   virtual IdentityCredentialDelegate* GetIdentityCredentialDelegate();
 
-  // Returns the `AtMemoryQueryService` associated with the profile of
-  // the window of this tab.
-  virtual AtMemoryQueryService* GetAtMemoryQueryService();
-
-  // Returns the `AtMemoryManager`.
-  virtual AtMemoryManager* GetAtMemoryManager();
-  const AtMemoryManager* GetAtMemoryManager() const;
-
   // Returns the enablement state of the Accessibility Annotator.
   // TODO(crbug.com/524193567) Delete this method once all the invocations are
   // replaced by the calls to the central enablement util.
@@ -751,13 +741,6 @@ class AutofillClient {
   virtual void TriggerPersonalizationAndTrustSurveys(
       FillingProduct filling_product,
       const HatsSurveyStringData& field_filling_stats_data);
-
-  // Triggers a survey to ask the user about their experience regarding
-  // AtMemory. `is_dismissed` specifies whether the survey is for dismissing
-  // AtMemory without accepting any suggestion.
-  virtual void TriggerAtMemoryPersonalizationAndTrustSurvey(
-      bool is_dismissed,
-      const HatsSurveyStringData& product_specific_data);
 
   // Triggers a survey to ask the user about their experience regarding
   // dismissed OTP suggestions.
