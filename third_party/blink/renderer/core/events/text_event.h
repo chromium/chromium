@@ -67,7 +67,8 @@ class TextEvent final : public UIEvent {
             DataTransfer* data_transfer = nullptr);
   ~TextEvent() override;
 
-  void initTextEvent(const AtomicString& type,
+  void initTextEvent(ScriptState* script_state,
+                     const AtomicString& type,
                      bool bubbles,
                      bool cancelable,
                      AbstractView*,

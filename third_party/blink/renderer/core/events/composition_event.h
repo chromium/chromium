@@ -51,7 +51,8 @@ class CORE_EXPORT CompositionEvent final : public UIEvent {
   CompositionEvent(const AtomicString& type, const CompositionEventInit*);
   ~CompositionEvent() override;
 
-  void initCompositionEvent(const AtomicString& type,
+  void initCompositionEvent(ScriptState* script_state,
+                            const AtomicString& type,
                             bool bubbles,
                             bool cancelable,
                             AbstractView*,

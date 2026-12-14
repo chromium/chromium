@@ -34,6 +34,7 @@ namespace blink {
 
 class InputDeviceCapabilities;
 class Node;
+class ScriptState;
 
 // FIXME: Get rid of this type alias.
 using AbstractView = DOMWindow;
@@ -64,7 +65,8 @@ class CORE_EXPORT UIEvent : public Event {
       : UIEvent(type, init, base::TimeTicks::Now()) {}
   ~UIEvent() override;
 
-  void initUIEvent(const AtomicString& type,
+  void initUIEvent(ScriptState* script_state,
+                   const AtomicString& type,
                    bool bubbles,
                    bool cancelable,
                    AbstractView*,
@@ -75,12 +77,20 @@ class CORE_EXPORT UIEvent : public Event {
                            EventTarget* related_target,
                            AbstractView*,
                            int detail,
-                           InputDeviceCapabilities* source_capabilities);
+                           InputDeviceCapabilities* source_capabilities,
+                           const ScriptState* script_state);
 
   AbstractView* view() const { return view_.Get(); }
   int detail() const { return detail_; }
   InputDeviceCapabilities* sourceCapabilities() const {
     return source_capabilities_.Get();
+  }
+
+  // Returns the ScriptState of the caller if this event was initialized via
+  // initUIEvent() or initMouseEvent(), or nullptr otherwise. For security
+  // checks only; never enter or expose this ScriptState to script.
+  const ScriptState* ScriptStateFromInit() const {
+    return script_state_from_init_;
   }
 
   CSSPseudoElement* pseudoTarget() const { return Event::pseudoTarget(); }
@@ -102,6 +112,10 @@ class CORE_EXPORT UIEvent : public Event {
   Member<AbstractView> view_;
   int detail_;
   Member<InputDeviceCapabilities> source_capabilities_;
+  // Records the ScriptState of the caller when initialized via initUIEvent()
+  // or initMouseEvent(), so derived events can check cross-origin `view` access
+  // when computing coordinates. Never entered or exposed to script.
+  Member<const ScriptState> script_state_from_init_;
 };
 
 template <>

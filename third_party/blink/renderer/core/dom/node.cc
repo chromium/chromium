@@ -3735,8 +3735,8 @@ DispatchEventResult Node::DispatchDOMActivateEvent(int detail,
   // DOMActivate inherits bubbles from the underlying event to prevent
   // activation behavior of parent elements from running when it doesn't bubble.
   const bool bubbles = underlying_event.bubbles();
-  event.initUIEvent(event_type_names::kDOMActivate, bubbles, true,
-                    GetDocument().domWindow(), detail);
+  event.initUIEvent(/*script_state=*/nullptr, event_type_names::kDOMActivate,
+                    bubbles, true, GetDocument().domWindow(), detail);
   event.SetUnderlyingEvent(&underlying_event);
   event.SetComposed(underlying_event.composed());
   if (!isConnected()) {

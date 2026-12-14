@@ -176,7 +176,7 @@ void KeyboardEvent::initKeyboardEvent(ScriptState* script_state,
     UIEventWithKeyState::DidCreateEventInIsolatedWorld(ctrl_key, alt_key,
                                                        shift_key, meta_key);
 
-  initUIEvent(type, bubbles, cancelable, view, 0);
+  initUIEvent(script_state, type, bubbles, cancelable, view, 0);
 
   location_ = location;
   InitModifiers(ctrl_key, alt_key, shift_key, meta_key);

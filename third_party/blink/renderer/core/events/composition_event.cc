@@ -57,7 +57,8 @@ CompositionEvent::CompositionEvent(const AtomicString& type,
 
 CompositionEvent::~CompositionEvent() = default;
 
-void CompositionEvent::initCompositionEvent(const AtomicString& type,
+void CompositionEvent::initCompositionEvent(ScriptState* script_state,
+                                            const AtomicString& type,
                                             bool bubbles,
                                             bool cancelable,
                                             AbstractView* view,
@@ -65,7 +66,7 @@ void CompositionEvent::initCompositionEvent(const AtomicString& type,
   if (IsBeingDispatched())
     return;
 
-  initUIEvent(type, bubbles, cancelable, view, 0);
+  initUIEvent(script_state, type, bubbles, cancelable, view, 0);
 
   data_ = data;
 }

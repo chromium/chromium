@@ -108,7 +108,8 @@ TextEvent::TextEvent(AbstractView* view,
 
 TextEvent::~TextEvent() = default;
 
-void TextEvent::initTextEvent(const AtomicString& type,
+void TextEvent::initTextEvent(ScriptState* script_state,
+                              const AtomicString& type,
                               bool bubbles,
                               bool cancelable,
                               AbstractView* view,
@@ -117,7 +118,7 @@ void TextEvent::initTextEvent(const AtomicString& type,
     return;
   }
 
-  initUIEvent(type, bubbles, cancelable, view, 0);
+  initUIEvent(script_state, type, bubbles, cancelable, view, 0);
 
   data_ = data;
 }

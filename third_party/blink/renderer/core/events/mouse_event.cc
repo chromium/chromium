@@ -121,6 +121,7 @@ bool CanScriptAccessView(const ScriptState* script_state,
   // an entered LocalDOMWindow; allowing a null `entered_window` only handles
   // direct C++/test calls without an entered V8 context, where `current_window`
   // above has already been authorized.
+  v8::HandleScope handle_scope(script_state->GetIsolate());
   if (const LocalDOMWindow* entered_window = ToLocalDOMWindow(
           script_state->GetIsolate()->GetEnteredOrMicrotaskContext());
       entered_window && entered_window != current_window &&
@@ -338,7 +339,7 @@ void MouseEvent::InitMouseEventInternal(
     uint16_t buttons,
     const ScriptState* script_state) {
   InitUIEventInternal(type, bubbles, cancelable, related_target, view, detail,
-                      source_capabilities);
+                      source_capabilities, script_state);
 
   screen_x_ = screen_x;
   screen_y_ = screen_y;
@@ -486,8 +487,7 @@ DispatchEventResult MouseEvent::DispatchEvent(EventDispatcher& dispatcher) {
   double_click_event.InitMouseEventInternal(
       event_type_names::kDblclick, bubbles(), cancelable(), view(), detail(),
       screenX(), screenY(), clientX(), clientY(), GetModifiers(), button(),
-      related_target, sourceCapabilities(), buttons(),
-      /*script_state=*/nullptr);
+      related_target, sourceCapabilities(), buttons(), ScriptStateFromInit());
   double_click_event.SetComposed(composed());
 
   // Inherit the trusted status from the original event.

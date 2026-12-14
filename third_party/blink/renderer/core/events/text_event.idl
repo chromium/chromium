@@ -37,10 +37,10 @@
 
     [Measure] readonly attribute DOMString data;
 
-    [Measure] void initTextEvent(DOMString type,
-                                 optional boolean bubbles = false,
-                                 optional boolean cancelable = false,
-                                 optional Window? view = null,
-                                 optional DOMString data = "undefined");
+    [CallWith=ScriptState, Measure] void initTextEvent(DOMString type,
+                                                       optional boolean bubbles = false,
+                                                       optional boolean cancelable = false,
+                                                       optional Window? view = null,
+                                                       optional DOMString data = "undefined");
 
 };

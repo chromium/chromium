@@ -28,11 +28,11 @@
     readonly attribute InputDeviceCapabilities? sourceCapabilities;
 
     // https://w3c.github.io/uievents/#idl-interface-UIEvent-initializers
-    [Measure] void initUIEvent(DOMString type,
-                               optional boolean bubbles = false,
-                               optional boolean cancelable = false,
-                               optional Window? view = null,
-                               optional long detail = 0);
+    [CallWith=ScriptState, Measure] void initUIEvent(DOMString type,
+                                                     optional boolean bubbles = false,
+                                                     optional boolean cancelable = false,
+                                                     optional Window? view = null,
+                                                     optional long detail = 0);
 
     readonly attribute unsigned long which;
 

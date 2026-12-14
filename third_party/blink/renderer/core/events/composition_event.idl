@@ -32,9 +32,9 @@
     readonly attribute DOMString data;
 
     // https://w3c.github.io/uievents/#idl-interface-CompositionEvent-initializers
-    [Measure] void initCompositionEvent(DOMString type,
-                                        optional boolean bubbles = false,
-                                        optional boolean cancelable = false,
-                                        optional Window? view = null,
-                                        optional DOMString data = "undefined");
+    [CallWith=ScriptState, Measure] void initCompositionEvent(DOMString type,
+                                                              optional boolean bubbles = false,
+                                                              optional boolean cancelable = false,
+                                                              optional Window? view = null,
+                                                              optional DOMString data = "undefined");
 };

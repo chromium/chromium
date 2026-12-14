@@ -196,8 +196,8 @@ PointerEvent* PointerEvent::CloneCoalescedOrPredictedEvent() const {
   initializer->setIsPrimary(is_primary_);
   initializer->setPersistentDeviceId(persistent_device_id_);
 
-  PointerEvent* clone =
-      PointerEvent::Create(type(), initializer, PlatformTimeStamp());
+  auto* clone = MakeGarbageCollected<PointerEvent>(
+      ScriptStateFromInit(), type(), initializer, PlatformTimeStamp());
   clone->SetTrusted(isTrusted());
 
   return clone;

@@ -23,10 +23,14 @@
 #include "third_party/blink/renderer/core/events/ui_event.h"
 
 #include "base/check.h"
+#include "third_party/blink/renderer/bindings/core/v8/binding_security.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/core/dom/node.h"
 #include "third_party/blink/renderer/core/event_interface_names.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
+#include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/input/input_device_capabilities.h"
+#include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 
@@ -61,13 +65,14 @@ UIEvent::UIEvent(const AtomicString& event_type,
 
 UIEvent::~UIEvent() = default;
 
-void UIEvent::initUIEvent(const AtomicString& type_arg,
+void UIEvent::initUIEvent(ScriptState* script_state,
+                          const AtomicString& type_arg,
                           bool bubbles_arg,
                           bool cancelable_arg,
                           AbstractView* view_arg,
                           int detail_arg) {
   InitUIEventInternal(type_arg, bubbles_arg, cancelable_arg, nullptr, view_arg,
-                      detail_arg, nullptr);
+                      detail_arg, nullptr, script_state);
 }
 
 void UIEvent::InitUIEventInternal(
@@ -77,7 +82,8 @@ void UIEvent::InitUIEventInternal(
     EventTarget* related_target,
     AbstractView* view_arg,
     int detail_arg,
-    InputDeviceCapabilities* source_capabilities_arg) {
+    InputDeviceCapabilities* source_capabilities_arg,
+    const ScriptState* script_state) {
   if (IsBeingDispatched())
     return;
 
@@ -86,6 +92,39 @@ void UIEvent::InitUIEventInternal(
   view_ = view_arg;
   detail_ = detail_arg;
   source_capabilities_ = source_capabilities_arg;
+
+  if (!RuntimeEnabledFeatures::IgnoreCrossOriginViewInMouseEventEnabled()) {
+    script_state_from_init_ = nullptr;
+    return;
+  }
+
+  script_state_from_init_ = script_state;
+  if (script_state) {
+    // Defense in depth for cross-realm calls (e.g., a retained initUIEvent or
+    // initMouseEvent method called after a document.domain change): the
+    // entered realm will no longer be on the V8 stack if Blink later derives
+    // another event from this one, so record the entered ScriptState if it
+    // cannot access `view_arg`.
+    v8::Isolate* isolate = script_state->GetIsolate();
+    v8::HandleScope handle_scope(isolate);
+    if (v8::Local<v8::Context> entered_context =
+            isolate->GetEnteredOrMicrotaskContext();
+        !entered_context.IsEmpty()) {
+      if (const auto* entered_script_state =
+              ScriptState::MaybeFrom(isolate, entered_context);
+          entered_script_state && entered_script_state != script_state) {
+        const LocalDOMWindow* entered_window =
+            ToLocalDOMWindow(entered_script_state);
+        const auto* target_window = DynamicTo<LocalDOMWindow>(view_arg);
+        if (entered_window && target_window &&
+            entered_window != target_window &&
+            !BindingSecurity::ShouldAllowAccessTo(entered_window,
+                                                  target_window)) {
+          script_state_from_init_ = entered_script_state;
+        }
+      }
+    }
+  }
 }
 
 bool UIEvent::IsUIEvent() const {
@@ -103,6 +142,7 @@ unsigned UIEvent::which() const {
 void UIEvent::Trace(Visitor* visitor) const {
   visitor->Trace(view_);
   visitor->Trace(source_capabilities_);
+  visitor->Trace(script_state_from_init_);
   Event::Trace(visitor);
 }
 

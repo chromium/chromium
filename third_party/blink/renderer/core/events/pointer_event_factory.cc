@@ -490,8 +490,9 @@ PointerEvent* PointerEventFactory::CreatePointerEventFrom(
     pointer_event_init->setRelatedTarget(related_target);
   }
 
-  return PointerEvent::Create(type, pointer_event_init,
-                              pointer_event->PlatformTimeStamp());
+  return MakeGarbageCollected<PointerEvent>(
+      pointer_event->ScriptStateFromInit(), type, pointer_event_init,
+      pointer_event->PlatformTimeStamp());
 }
 
 PointerEvent* PointerEventFactory::CreatePointerRawUpdateEvent(
