@@ -95,6 +95,7 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="1086486568852410168">Google Lens orqali qidirish</translation>
 <translation id="1090126737595388931">Orqa fonda ishlayotgan ilovalar yo‘q</translation>
 <translation id="109038914521989341">Bu axborot nusxalanishi sababini yozing:</translation>
+<translation id="1092336815781089546">Fokus rejimiga oʻtish uchun buni oʻchiring</translation>
 <translation id="1094158807129647987">“<ph name="SELECTION" />” haqida soʻrash</translation>
 <translation id="1095879482467973146">Vebda Google Parollar menejeri</translation>
 <translation id="1097016918605049747">Bu sahifa tarjima qilinmaydi</translation>
@@ -1919,6 +1920,7 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="3088052000289932193">Saytda MIDI ishlatilmoqda</translation>
 <translation id="3088325635286126843">&amp;Qayta nomlash...</translation>
 <translation id="3089137131053189723">Qidiruv tozalandi</translation>
+<translation id="3089311951553368322">Promo yopildi</translation>
 <translation id="3093714882666365141">Saytlarga toʻlov vositalarini oʻrnatishni taqiqlash</translation>
 <translation id="3094521107841754472">Narx oʻzgardi: <ph name="PREVIOUS_PRICE" /> – <ph name="CURRENT_PRICE" />.</translation>
 <translation id="3099754485438181407">Sozlamalarda yangi uslubni sinang. Istalgan vaqtda klassik qiyofaga qaytishingiz mumkin.</translation>
@@ -2931,6 +2933,7 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="4135370802895537423">Havolani oʻng panelda ochish</translation>
 <translation id="4137923333452716643">Oʻqish rejimida koʻrsatish kerak boʻlgan matnni belgilang</translation>
 <translation id="413915106327509564"><ph name="WINDOW_TITLE" /> – HID qurilmasi ulandi</translation>
+<translation id="4142827529465076053">Saqlandi: <ph name="PRESET_NAME" /></translation>
 <translation id="4146026355784316281">Doim tizimdagi birlamchi ko‘rish dasturida ochish</translation>
 <translation id="4148957013307229264">O‘rnatilmoqda..</translation>
 <translation id="4150201353443180367">Ekran</translation>
@@ -4503,6 +4506,7 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 Ochiq eksponenta (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> bit):
 <ph name="EXPONENT_HEX_DUMP" /></translation>
 <translation id="5915207966717429886">Maʼlumotlarni saqlashga ruxsat berish</translation>
+<translation id="5915683862610989323">Keyinroqqa rejalashtirish</translation>
 <translation id="5916664084637901428">Yoniq</translation>
 <translation id="59174027418879706">Yoqilgan</translation>
 <translation id="5922493635960054020">Yangi ochilgan saytlarda JavaScript optimallash vositasiga ruxsatni bloklash. Saytlarni xavfsiz kezish rejimi talab etiladi.</translation>
@@ -6010,6 +6014,7 @@ Yana # ta oshkor qilingan parollaringiz bor. Google Parollar menejeri ularni hoz
 <translation id="7517292544534877198">Google hisobidagi parollarni Google shifrlash tizimi yordamida himoyalash</translation>
 <translation id="7517959947270534934">Oila aʼzolaringiz hozir parollarni qabul qila olmaydi. Ulardan Chrome brauzerini yangilash va parollarini sinxronlashni soʻrang.</translation>
 <translation id="7518079994230200553">Hozir bu usul ishlamayapti.</translation>
+<translation id="7518369641379048523">Vertikal varaqlarga almashtirildi</translation>
 <translation id="752021853309481824">Barcha qurilmalaringizda saqlangan maʼlumotlar va boshqalardan foydalanish uchun <ph name="EMAIL" /> hisobidan kiring</translation>
 <translation id="752098910262610337">Yorliqlarni ochish</translation>
 <translation id="7521805955117875767">Yaqinda ishlatilmagani uchun bukmarklar paneli berkitildi</translation>
@@ -6458,6 +6463,7 @@ Kalit faylini ishonchli joyda saqlang. U kengaytmaning yangi versiyalarini yarat
 <translation id="803639495237134713">Tezkor tugmani sozlash</translation>
 <translation id="8036504271468642248">Avvalgi gap</translation>
 <translation id="8037117027592400564">Nutq sintezatori orqali barcha matnni ovozli o‘qish</translation>
+<translation id="8037262207035689217">Bunga almashdi: <ph name="PRESET_NAME" /></translation>
 <translation id="8037357227543935929">So‘ralsin (standart sozlama)</translation>
 <translation id="803771048473350947">Fayl</translation>
 <translation id="8037801708772278989">Hozirgina tekshirildi</translation>

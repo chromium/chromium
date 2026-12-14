@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">Ketepikan kad.</translation>
 <translation id="4861953997778766866">Semua orang boleh membuat perubahan pada kumpulan tab dikongsi anda</translation>
 <translation id="4871719318659334896">Tutup kumpulan</translation>
+<translation id="4873349390401707819">Tambahkan tab pada carian anda</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{Pulihkan dan buka kumpulan tab <ph name="TITLE_OF_GROUP" /> dengan <ph name="TABS_COUNT_ONE" /> tab, warna <ph name="COLOR_NAME" />.}other{Pulihkan dan buka kumpulan tab <ph name="TITLE_OF_GROUP" /> dengan <ph name="TABS_COUNT_MANY" /> tab, warna <ph name="COLOR_NAME" />.}}</translation>
 <translation id="4881695831933465202">Buka</translation>
 <translation id="4894777338623123366">Berkongsi skrin tab</translation>

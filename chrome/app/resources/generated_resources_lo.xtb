@@ -888,6 +888,7 @@
 <translation id="1947136734041527201">ເຮັດໃຫ້ທ່ານສາມາດເຂົ້າສູ່ລະບົບຫາເວັບໄຊຕ່າງໆໂດຍໃຊ້ບັນຊີທີ່ທ່ານມີກັບບໍລິການຕົວຕົນໄດ້</translation>
 <translation id="1949054568937504107">ໄດ້ຮັບຄວາມນິຍົມໃນພາກພື້ນຂອງທ່ານ</translation>
 <translation id="1949332606889020901">ID ຫລົ້ມ</translation>
+<translation id="1949393936404125385"><ph name="MEMORY" /> (<ph name="MEMORY_LIVE" /> ສົດ)</translation>
 <translation id="1949980990364952348">ຊື່ແອັບ</translation>
 <translation id="1951823516285577843">ຊອກຫາທາງເລືອກອື່ນ</translation>
 <translation id="1953626242273481999">ອະນຸຍາດໃຫ້ໃຊ້ການດີບັກຈາກໄລຍະໄກບໍ?</translation>
@@ -2109,6 +2110,7 @@
 <translation id="3275464924531706548">ຫຍໍ້ <ph name="HEADER" /> ລົງ</translation>
 <translation id="3275778913554317645">ເປີດເປັນໜ້າຕ່າງ</translation>
 <translation id="3277325180914877290">ເຮັດໃຫ້ຂໍ້ຄວາມໃຫຍ່ຂຶ້ນ</translation>
+<translation id="3278775704893809168">ສະແດງຊື່ໜ້າ ແລະ ຈັດການກຸ່ມແຖບໄດ້ຢ່າງງ່າຍດາຍໂດຍການປ່ຽນໄປໃຊ້ແຖບແນວຕັ້ງ</translation>
 <translation id="3280237271814976245">ບັນທຶກເປັນ...</translation>
 <translation id="3280243678470289153">ສືບຕໍ່ຢູ່ໃນ Chrome</translation>
 <translation id="3282210178675490297">ກຳລັງແບ່ງປັນແຖບກັບo <ph name="APP_NAME" /></translation>
@@ -2852,6 +2854,7 @@
 <translation id="4029556917477724407">ກັບມາຈາກໜ້າ <ph name="PAGE_TITLE" /></translation>
 <translation id="4031179711345676612">ອະນຸຍາດໄມໂຄຣໂຟນແລ້ວ</translation>
 <translation id="4031527940632463547">ບລັອກເຊັນເຊີແລ້ວ</translation>
+<translation id="4032175885665689035">ແຖບແອອັດບໍ?</translation>
 <translation id="4033471457476425443">ເພີ່ມໂຟນເດີໃໝ່</translation>
 <translation id="4033963223187371752">ເວັບໄຊທີ່ເຂົ້າລະຫັດອາດຝັງເນື້ອຫາ ເຊັ່ນ: ກອບຮູບ ຫຼື ເວັບທີ່ບໍ່ປອດໄພ</translation>
 <translation id="4034824040120875894">ເຄື່ອງພິມ</translation>
@@ -6444,6 +6447,7 @@
 <translation id="8018298733481692628">ລຶບໂປຣໄຟລ໌ນີ້ບໍ?</translation>
 <translation id="8018313076035239964">ຄວບຄຸມວ່າເວັບໄຊສາມາດໃຊ້ຂໍ້ມູນໃດແດ່ ແລະ ພວກເຂົາສາມາດສະແດງເນື້ອຫາໃດແດ່ໃຫ້ທ່ານເຫັນໄດ້</translation>
 <translation id="801927266093816478">ຈັດການວິທີທີ່ເວັບໄຊໃຊ້ຄຸກກີ້ ແລະ ຂໍ້ມູນຂອງທ່ານ</translation>
+<translation id="8019287756929464919">ຄຸນສົມບັດບາງຢ່າງເຫຼົ່ານີ້ຈະສົ່ງຂໍ້ມູນໄປຫາ Google. ກວດສອບການຕັ້ງຄ່າທີ່ກ່ຽວຂ້ອງສຳລັບລາຍລະອຽດ</translation>
 <translation id="802154636333426148">ການດາວໂຫຼດບໍ່ສຳເລັດ</translation>
 <translation id="8023133589013344428">ຈັດການພາສາໃນການຕັ້ງຄ່າ ChromeOS Flex</translation>
 <translation id="8023801379949507775">ອັບເດດສ່ວນຂະຫຍາຍດຽວນີ້</translation>
@@ -6584,6 +6588,7 @@
 <translation id="8163152278172770963">ບໍ່ອະນຸຍາດໃຫ້ເວັບໄຊເຂົ້າໄປການສະແດງຜົນຊ້ອນກັນໂດຍອັດຕະໂນມັດ</translation>
 <translation id="8163708146810922598">ເກົ່າສຸດ</translation>
 <translation id="8164842729077473463">ສືບຕໍ່ບລັອກເວັບໄຊນີ້ບໍ່ໃຫ້ໃຊ້ຕົວລະບຸເພື່ອຫຼິ້ນເນື້ອຫາທີ່ມີການປົກປ້ອງ</translation>
+<translation id="8165789580595874008">ລອງໃຊ້ເລີຍ</translation>
 <translation id="8168423969194642240">ຕອນນີ້ທ່ານສາມາດທ່ອງເວັບດ້ວຍ Gemini ທີ່ສ້າງຂຶ້ນມາສຳລັບການເຮັດວຽກໄດ້ແລ້ວ. ໂດຍສາມາດຊອກຫາຂໍ້ມູນ ຫຼື ໃຫ້ຄຳຕອບທີ່ມີແຫຼ່ງຂໍ້ມູນຮອງຮັບຈາກໄຟລ໌ ແລະ ບໍລິການຂອງອົງກອນຂອງທ່ານ.</translation>
 <translation id="8168435359814927499">ເນື້ອ​ໃນ</translation>
 <translation id="8169165065843881617">{NUM_TABS,plural, =1{ເພີ່ມແຖບໃສ່ລາຍການທີ່ຈະອ່ານ}other{ເພີ່ມແຖບໃສ່ລາຍການທີ່ຈະອ່ານ}}</translation>
@@ -6675,6 +6680,7 @@
 <translation id="8260177673299865994">ປັບປຸງການປ້ອງກັນການດາວໂຫຼດ</translation>
 <translation id="8261378640211443080">ສ່ວນຂະຫຍາຍນີ້ບໍ່ມີລາຍຊື່ຢູ່ໃນ <ph name="IDS_EXTENSION_WEB_STORE_TITLE" /> ແລະອາດຈະຖືກເພີ່ມເຂົ້າໂດຍທີ່ທ່ານບໍ່ຮູ້ຈັກ.</translation>
 <translation id="8261506727792406068">ລຶບ</translation>
+<translation id="8262511836401011407">ເບິ່ງຊື່ໜ້າຂອງທ່ານເພີ່ມເຕີມ</translation>
 <translation id="8263149565724023141">ແອັບພລິເຄຊັນທີ່ກ່ຽວຂ້ອງ</translation>
 <translation id="8263228331881858381">ບັນທຶກກະແຈຜ່ານແລ້ວ</translation>
 <translation id="8264024885325823677">ການຕັ້ງຄ່ານີ້ຈັດການໂດຍຜູ້ເບິ່ງແຍງລະບົບຂອງທ່ານ.</translation>
@@ -6797,6 +6803,7 @@
 <translation id="8398877366907290961">ແນວໃດກໍ່ດໍາເນີນການຕໍ່</translation>
 <translation id="8399282673057829204">ເບິ່ງລະຫັດຜ່ານ</translation>
 <translation id="8399889560226245071">{SELECTED_ITEMS,plural, =0{Bookmarks}=1{Bookmarks ({SELECTED_ITEMS})}other{Bookmarks ({SELECTED_ITEMS})}}</translation>
+<translation id="8401381774125364040">ລອງຍ້າຍແຖບຂອງທ່ານໄປທາງຂ້າງ</translation>
 <translation id="8403807918453631441"><ph name="BRAND" /> ສາມາດກວດເບິ່ງລະຫັດຜ່ານຂອງທ່ານເມື່ອທ່ານບັນທຶກພວກມັນໄວ້</translation>
 <translation id="8405118833120731611">{0,plural, =1{ປິດໂປຣໄຟລ໌ນີ້}other{ປິດໂປຣໄຟລ໌ນີ້ (# ໜ້າຈໍ)}}</translation>
 <translation id="8407199357649073301">ລະດັບຂອງບັນທຶກ:</translation>

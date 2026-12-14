@@ -644,6 +644,7 @@
 <translation id="2965594942405840553">This action can't be undone</translation>
 <translation id="2969979262385602596">Failed to sign in. Please try again later.</translation>
 <translation id="2975761176769946178">A URL is required</translation>
+<translation id="2976021065742004496">Shop, plan and ask about anything on your page</translation>
 <translation id="297667759942911166">Collaborate in tab groups</translation>
 <translation id="2986080119218811913">Back to <ph name="ACTOR_NAME" /></translation>
 <translation id="298696743524648170">To use Gemini in Chrome, sign in to Chrome with your Google Account</translation>
@@ -1021,6 +1022,7 @@
 <translation id="422477017457571619">Real-time, AI-powered protection against dangerous sites, downloads and extensions that's based on your browsing data getting sent to Google</translation>
 <translation id="4231395118547300571">Safety Check notifications turned on</translation>
 <translation id="4232817129213135694">Set up passkeys for this device</translation>
+<translation id="4235373062340853035">Ask about anything on your page</translation>
 <translation id="4237377247299956313">Tap <ph name="BEGIN_BOLD" />Default browser app<ph name="END_BOLD" /></translation>
 <translation id="424063167283213501">Save known traveller number</translation>
 <translation id="4241893428331130998">No saved passwords or passkeys</translation>
@@ -1467,6 +1469,7 @@ Handoff must also be enabled in the General section of Settings, and your device
 <translation id="5613297089029360427">Sort by latest</translation>
 <translation id="561349411957324076">Completed</translation>
 <translation id="5614553682702429503">Save password?</translation>
+<translation id="5614666236296939157">Auto search</translation>
 <translation id="5617769621178348890">Open in Files app</translation>
 <translation id="5619871095170816857">This card shows your last used open tab across all your synced devices within the last 24 hours.</translation>
 <translation id="5624120631404540903">Manage passwords</translation>
@@ -1977,6 +1980,7 @@ To continue from your computer, switch to <ph name="OTHER_EMAIL" />. You'll get 
 <translation id="7154417656353909837">Remove addresses</translation>
 <translation id="715826717368497238">Better together</translation>
 <translation id="7161230316646448869">Sync your bookmarks, history and more on all devices</translation>
+<translation id="7164359352230417740">Compare and summarise across multiple tabs</translation>
 <translation id="7165323152084385463">VIN</translation>
 <translation id="7171738306460065883"><ph name="SITE_DOMAIN" /> is allowed to use your camera whenever you visit this site</translation>
 <translation id="7173114856073700355">Open settings</translation>
@@ -2333,6 +2337,7 @@ You can restart at any time.</translation>
 <translation id="8233237502828137700">Close banner promo</translation>
 <translation id="823339794112333264">Turn on microphone</translation>
 <translation id="8244387390464017490">Customise new tab page</translation>
+<translation id="824542549449245880">Close Gemini</translation>
 <translation id="8250920743982581267">Documents</translation>
 <translation id="8258734532103758067">I've exported my data</translation>
 <translation id="8258999165172757081">Added</translation>

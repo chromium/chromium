@@ -886,6 +886,7 @@
 <translation id="1947136734041527201">በማንነት አገልግሎት ያለዎትን መለያ ተጠቅመው ወደ ድር ጣቢያዎች እንዲገቡ ያስችልዎታል</translation>
 <translation id="1949054568937504107">በክልልዎ ውስጥ ታዋቂ</translation>
 <translation id="1949332606889020901">የብልሽት መታወቂያዎች</translation>
+<translation id="1949393936404125385"><ph name="MEMORY" /> (<ph name="MEMORY_LIVE" /> Live)</translation>
 <translation id="1949980990364952348">የመተግበሪያ ስም</translation>
 <translation id="1951823516285577843">አማራጭ ፈልግ</translation>
 <translation id="1953626242273481999">በርቀት ስህተትን ማረም ይፈቀድ?</translation>
@@ -2105,6 +2106,7 @@
 <translation id="3275464924531706548"><ph name="HEADER" />ን ሰብስብ</translation>
 <translation id="3275778913554317645">እንደ መስኮት ክፈት</translation>
 <translation id="3277325180914877290">ጽሑፍን አተልቅ</translation>
+<translation id="3278775704893809168">ወደ አቀባዊ ትሮች በመቀየር የገጽ ርዕሶችን የሚታዩ አድርገው ያቆዩ እና የትር ቡድኖችን በቀላሉ ያስተዳድሩ</translation>
 <translation id="3280237271814976245">አስቀምጥ &amp;እንደ…</translation>
 <translation id="3280243678470289153">በChrome ውስጥ ይቆዩ</translation>
 <translation id="3282210178675490297">አንድ ትር ለ<ph name="APP_NAME" /> በማጋራት ላይ</translation>
@@ -2848,6 +2850,7 @@
 <translation id="4029556917477724407">ከ <ph name="PAGE_TITLE" /> ገፅ ይመለሱ</translation>
 <translation id="4031179711345676612">ማይክሮፎን ተፈቅዷል</translation>
 <translation id="4031527940632463547">ዳሳሾች ታግደዋል</translation>
+<translation id="4032175885665689035">የተጨናነቁ ትሮች?</translation>
 <translation id="4033471457476425443">አዲስ አቃፊ ያክሉ</translation>
 <translation id="4033963223187371752">ደህንነታቸው የተጠበቀ ጣቢያዎች እንደ ምስሎች ወይም የድር ክፈፎች ያለ ደህንነታቸው ያልተጠበቀ ይዘትን ሊያካትቱ ይችሉ ይሆናል</translation>
 <translation id="4034824040120875894">አታሚ</translation>
@@ -6446,6 +6449,7 @@ nil</translation>
 <translation id="8018298733481692628">ይህ መገለጫ ይሰረዝ?</translation>
 <translation id="8018313076035239964">ድር ጣቢያዎች ምን መረጃ መጠቀም እና ምን ይዘት ለእርስዎ ማሳየት እንደሚችሉ ይቆጣጠሩ</translation>
 <translation id="801927266093816478">ጣቢያዎች ኩኪዎችን እና ውሂብዎን እንዴት እንደሚጠቀሙ ያስተዳድሩ</translation>
+<translation id="8019287756929464919">ከእነዚህ ባህሪያት ውስጥ አንዳንዶቹ ውሂብን ወደ Google ይልካሉ። ለዝርዝሮች አግባብነት ያላቸውን ቅንብሮች ይገምግሙ</translation>
 <translation id="802154636333426148">ማውረድ አልተሳካም</translation>
 <translation id="8023133589013344428">በChromeOS Flex ቅንብሮች ውስጥ ቋንቋዎችን ያቀናብሩ</translation>
 <translation id="8023801379949507775">ቅጥያዎችን አሁን አዘምን</translation>
@@ -6586,6 +6590,7 @@ nil</translation>
 <translation id="8163152278172770963">ጣቢያዎች በራስ-ሰር ስዕል-ላይ-ስዕል ውስጥ እንዲገቡ አይፍቀዱ</translation>
 <translation id="8163708146810922598">በጣም የድሮ</translation>
 <translation id="8164842729077473463">ይህ ጣቢያ ጥበቃ የሚደረግለት ይዘትን ለማጫወት ለዪዎችን እንዳይጠቀም ማገድ ቀጥል</translation>
+<translation id="8165789580595874008">አሁን ሞክረው</translation>
 <translation id="8168423969194642240">አሁን ለሥራ በተገነባው Gemini ማሰስ ይችላሉ። መረጃ ማግኘት ወይም በድርጅትዎ ፋይሎች እና አገልግሎቶች ላይ በመረጃ የተደገፉ መልሶችን መስጠት ይችላል።</translation>
 <translation id="8168435359814927499">ይዘት</translation>
 <translation id="8169165065843881617">{NUM_TABS,plural, =1{ትርን ወደ ንባብ ዝርዝር ያክሉ}one{ትሮችን ወደ ንባብ ዝርዝር ያክሉ}other{ትሮችን ወደ ንባብ ዝርዝር ያክሉ}}</translation>
@@ -6677,6 +6682,7 @@ nil</translation>
 <translation id="8260177673299865994">የማውረድ ጥበቃን ያሻሽሉ</translation>
 <translation id="8261378640211443080">ይህ ቅጥያ በ<ph name="IDS_EXTENSION_WEB_STORE_TITLE" /> ውስጥ ያልተጠቀሰ ሲሆን እርስዎ ሳያውቁት የታከለ ሊሆን ይችላል።</translation>
 <translation id="8261506727792406068">ሰርዝ</translation>
+<translation id="8262511836401011407">የገጽ ርዕሶችዎን በበለጠ ይመልከቱ</translation>
 <translation id="8263149565724023141">የተያያዙ መተግበሪያዎች</translation>
 <translation id="8263228331881858381">የይለፍ ቁልፍ ተቀምጧል</translation>
 <translation id="8264024885325823677">ይህ ቅንብር በአስተዳዳሪዎ የሚቀናበር ነው።</translation>
@@ -6799,6 +6805,7 @@ nil</translation>
 <translation id="8398877366907290961">ለማንኛውም ቀጥል</translation>
 <translation id="8399282673057829204">የይለፍ ቃልን አሳይ</translation>
 <translation id="8399889560226245071">{SELECTED_ITEMS,plural, =0{ዕልባቶች}=1{ዕልባት ({SELECTED_ITEMS})}one{ዕልባት ({SELECTED_ITEMS})}other{ዕልባቶች ({SELECTED_ITEMS})}}</translation>
+<translation id="8401381774125364040">ትሮችዎን ወደ ጎን ለማንቀሳቀስ ይሞክሩ</translation>
 <translation id="8403807918453631441"><ph name="BRAND" /> እርስዎ የይለፍ ቃላትዎን ሲያስቀምጧቸው ሊፈትሻቸው ይችላል</translation>
 <translation id="8405118833120731611">{0,plural, =1{ይህን መገለጫ ዝጋ}one{ይህን መገለጫ ዝጋ (# መስኮት)}other{ይህን መገለጫ ዝጋ (# መስኮቶች)}}</translation>
 <translation id="8407199357649073301">የምዝግብ ማስታወሻ ደረጃ፦</translation>

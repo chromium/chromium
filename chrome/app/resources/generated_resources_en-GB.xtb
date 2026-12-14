@@ -182,12 +182,14 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="1176471985365269981">Not allowed to edit files or folders on your device</translation>
 <translation id="1177548198167638471">Don't ask again</translation>
 <translation id="1177863135347784049">Customised</translation>
+<translation id="1177936198506050342">Connection failed (<ph name="ERROR_CODE" />).</translation>
 <translation id="1178093605842850860">Allowed to read and change this site</translation>
 <translation id="1178581264944972037">Pause</translation>
 <translation id="117916940443676133">Your security key is not protected with a PIN. To manage sign-in data, first create a PIN.</translation>
 <translation id="1179400851034021914">IBAN is invalid</translation>
 <translation id="118057123461613219">Huge savings</translation>
 <translation id="1181037720776840403">Remove</translation>
+<translation id="1182836053331840193">Hidden. Find widgets in Customise Chrome</translation>
 <translation id="1184037892196730210">Unable to cast screen</translation>
 <translation id="1187214683155615962">Performance issue alert</translation>
 <translation id="1187722533808055681">Idle wake ups</translation>
@@ -975,6 +977,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="2051669996101374349">Use HTTPS whenever possible and receive a warning before loading sites that don’t support it. You can't change this setting because you have Advanced Protection enabled.</translation>
 <translation id="2052353138844549871">Using Gemini Enterprise with an unmanaged profile may not be recommended</translation>
 <translation id="2052723746739622752">Unpin Gemini</translation>
+<translation id="2054657007637467767">Service unavailable; try again later.</translation>
 <translation id="2061366302742593739">Nothing to show</translation>
 <translation id="2061589908388230480">If Chromium finds one of your passwords in a public data breach, Google Password Manager can offer to change your password for you if you're signed in. <ph name="BEGIN_LINK" />More about automated password change<ph name="END_LINK" /></translation>
 <translation id="206308717637808771">Delete data when you close all windows. Data is treated the same as the site that you’re viewing</translation>
@@ -1937,6 +1940,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="3109161228145689140">private, anonymous, stealth, secret, safety, tracking protection, cookies, clear, cache, open incognito window</translation>
 <translation id="3109206895301430738">Saved tab groups</translation>
 <translation id="3109724472072898302">Collapsed</translation>
+<translation id="3111160012329776038">Make this page yours</translation>
 <translation id="3112378005171663295">Collapse</translation>
 <translation id="3112532142993641404">To get your tabs from your other devices, sign in and sync history. You'll also get your bookmarks and more on all of your devices. You can stop syncing at any time in Settings. Google may personalise Search and other services based on your history.</translation>
 <translation id="311347022006935575">Added this tab</translation>
@@ -2477,6 +2481,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="3666196264870170605">Intel WiFi NICs Debug Dump</translation>
 <translation id="3666971425390608309">Download paused: <ph name="FILE_NAME" />.</translation>
 <translation id="3667189852455120515">Use your tab groups on your <ph name="DEVICE_TYPE" /></translation>
+<translation id="3668645023570871543">Keep your research, plans and notes a glance away.</translation>
 <translation id="3668703890943804691">Task stopped</translation>
 <translation id="3670113805793654926">Devices from any vendor</translation>
 <translation id="3670159164851218963">AI Mode history</translation>
@@ -2894,6 +2899,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">Settings saved. Sync started.</translation>
+<translation id="4091346685368677743">Share with system audio. This device will be muted to prevent feedback.</translation>
 <translation id="4092709865241032354">To help Google Password Manager save your sign-in info, add your username for this site</translation>
 <translation id="4093955363990068916">Local file:</translation>
 <translation id="4095425503313512126">Browsing and searching is faster</translation>
@@ -4190,6 +4196,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="5541091577812545428">Password wasn't changed</translation>
 <translation id="5542132724887566711">Profile</translation>
 <translation id="5543983818738093899">Checking for status...</translation>
+<translation id="5544910982070988770">Your day in cards</translation>
 <translation id="5545335608717746497">{NUM_TABS,plural, =1{Add tab to group}other{Add tabs to group}}</translation>
 <translation id="554535686826424776">Find coupons</translation>
 <translation id="5546865291508181392">Find</translation>
@@ -5131,6 +5138,7 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="6602937173026466876">Access your printers</translation>
 <translation id="6603185457265641428">Choose whether to sync history</translation>
 <translation id="6605847144724004692">Not yet rated by any users.</translation>
+<translation id="6607616419565585433">Invalid credentials (credentials rejected by server).</translation>
 <translation id="6607831829715835317">More too&amp;ls</translation>
 <translation id="6608725880745776452">Get your passwords and more from <ph name="DEVICE" /></translation>
 <translation id="6609478180749378879">Sign-in data will be stored on this device after you exit Incognito mode. You'll be able to sign in to this website with your device again later.</translation>
@@ -5487,6 +5495,7 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="697312151395002334">Allowed to send pop-ups and use redirects</translation>
 <translation id="69739764870135975">If Google is also your default search engine, you'll see better, contextually relevant suggestions</translation>
 <translation id="6975703659587052829">important security update</translation>
+<translation id="6977072448896632778">Request cancelled.</translation>
 <translation id="6978121630131642226">Search Engines</translation>
 <translation id="6979041727349121225">Energy saver</translation>
 <translation id="6979044105893951891">Launch and exit managed guest sessions</translation>
@@ -5985,6 +5994,7 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="749028671485790643">Person <ph name="VALUE" /></translation>
 <translation id="7490683549040131791">Check Remaining Passwords</translation>
 <translation id="7493355200491857618">Protected content identifiers denied</translation>
+<translation id="7496914811650928195">Search and shortcuts</translation>
 <translation id="7497981768003291373">You have no recently captured WebRTC text logs.</translation>
 <translation id="7502220299952823578">Add to the ‘always keep these sites active’ list</translation>
 <translation id="7502528909759062987">Pause casting tab to <ph name="DEVICE_NAME" /></translation>
@@ -6941,6 +6951,7 @@ Keep your key file in a safe place. You will need it to create new versions of y
 <translation id="8564894539416715395">New tab page</translation>
 <translation id="8565021320663436446">Remove <ph name="MEMBER_FULL_NAME" />?</translation>
 <translation id="8566916288687510520">New password received</translation>
+<translation id="8567071953506976243">Browse widgets</translation>
 <translation id="8569682776816196752">No destinations found</translation>
 <translation id="857026972772582291"><ph name="APP_NAME" /> policies</translation>
 <translation id="8571213806525832805">Last 4 weeks</translation>

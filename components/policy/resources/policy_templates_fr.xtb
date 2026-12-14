@@ -8678,11 +8678,6 @@ Remarque : Cette règle ne s'applique qu'aux plates-formes compatibles avec les
       Pour en savoir plus sur les formats d‘<ph name="URL_LABEL" /> valides, veuillez consulter https://chromeenterprise.google/policies/url-patterns. La valeur <ph name="WILDCARD_VALUE" /> n'est pas acceptée pour cette règle.</translation>
 <translation id="6362589180545896213">Désactiver le décodage vidéo matériel GPU</translation>
 <translation id="6362805033373293870">Autoriser l'organisateur d'onglets sans améliorer les modèles d'IA.</translation>
-<translation id="6362856770865555544">Si cette règle est activée ou qu'elle n'est pas configurée, l'optimisation WPAD (Web Proxy Auto-Discovery, découverte automatique du proxy) est activée dans <ph name="PRODUCT_NAME" />.
-
-      Si cette règle est désactivée, l'optimisation WPAD l'est également, et le temps de réponse des serveurs WPAD basés sur le DNS est alors plus long dans <ph name="PRODUCT_NAME" />.
-
-      Que cette règle soit configurée ou non, les utilisateurs ne peuvent pas modifier le paramètre d'optimisation WPAD.</translation>
 <translation id="6363485842496031347">Le paramètre de raccourci "Supprimer" utilise le raccourci qui contient la touche de modification Alt</translation>
 <translation id="6364336078281746235">Forcer la priorité au premier plan pour des URL spécifiques</translation>
 <translation id="6366574325767783825">Si cette règle est définie sur "True" ou si elle n'est pas configurée, <ph name="PRODUCT_NAME" /> accepte la diffusion de contenus Web en tant que Signed HTTP Exchanges.

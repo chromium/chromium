@@ -8606,11 +8606,6 @@ Origin-Agent-Cluster HTTP 标头可控制是将某个文档隔离在以源为键
       如需详细了解有效的 <ph name="URL_LABEL" /> 格式，请访问 https://chromeenterprise.google/policies/url-patterns。<ph name="WILDCARD_VALUE" /> 不是此政策可接受的值。</translation>
 <translation id="6362589180545896213">停用 GPU 硬件视频解码</translation>
 <translation id="6362805033373293870">允许使用标签页整理工具，但不改进 AI 模型。</translation>
-<translation id="6362856770865555544">如果此政策已启用或未设置，系统会在 <ph name="PRODUCT_NAME" /> 中开启 WPAD（网络代理自动发现）优化设置。
-
-      如果此政策已停用，系统会关闭 WPAD 优化设置，这会导致 <ph name="PRODUCT_NAME" /> 必须等待更长时间，才能收到基于 DNS 的 WPAD 服务器的响应。
-
-      无论您是否设置了此政策，用户都无法更改 WPAD 优化设置。</translation>
 <translation id="6363485842496031347">Delete 快捷键设置使用包含 Alt 辅助键的快捷键</translation>
 <translation id="6364336078281746235">对特定网址强制执行前台优先级</translation>
 <translation id="6366574325767783825">如果此政策设为 True 或未设置，<ph name="PRODUCT_NAME" /> 将会接受通过 Signed HTTP Exchange (SXG) 提供的网络内容。

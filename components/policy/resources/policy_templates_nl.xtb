@@ -8649,11 +8649,6 @@ Opmerking: Dit beleid geldt alleen voor platforms die extensies ondersteunen.</t
       Ga naar https://chromeenterprise.google/policies/url-patterns voor gedetailleerde informatie over geldige <ph name="URL_LABEL" />-patronen. <ph name="WILDCARD_VALUE" /> is geen geaccepteerde waarde voor dit beleid.</translation>
 <translation id="6362589180545896213">Videodecodering voor GPU-hardware uitzetten</translation>
 <translation id="6362805033373293870">Sta Tabbladorganisator toe zonder AI-modellen te verbeteren.</translation>
-<translation id="6362856770865555544">Als je het beleid toepast of niet instelt, staat WPAD-optimalisatie (Web Proxy Auto-Discovery) aan in <ph name="PRODUCT_NAME" />.
-
-      Als je het beleid niet toepast, staat WPAD-optimalisatie uit, waardoor <ph name="PRODUCT_NAME" /> langer moet wachten op DNS-gebaseerde WPAD-servers.
-
-      Ongeacht of dit beleid is ingesteld, kan de gebruiker de instelling voor WPAD-optimalisatie niet wijzigen.</translation>
 <translation id="6363485842496031347">De instelling voor de sneltoets Verwijderen gebruikt de sneltoets met de functietoets Alt</translation>
 <translation id="6364336078281746235">Voorgrondprioriteit afdwingen voor specifieke URL's</translation>
 <translation id="6366574325767783825">Als je het beleid instelt op True of niet instelt, accepteert <ph name="PRODUCT_NAME" /> webcontent die wordt getoond als Signed HTTP Exchange.

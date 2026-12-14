@@ -2948,6 +2948,7 @@ Souhaitez-vous lancer <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="4172051516777682613">Toujours afficher</translation>
 <translation id="4172944993779635350">Votre mot de passe pour « <ph name="URL" /> » est enregistré uniquement sur cet appareil. Pour l'utiliser sur vos autres appareils, enregistrez-le dans votre compte.</translation>
 <translation id="4173129130568053653">Gemini peut vous aider à prendre des rendez-vous, à créer des paniers pour vos achats ou à effectuer d'autres tâches que vous lui confiez.</translation>
+<translation id="4174920474171386888">Vous voulez utiliser de nouveau Gemini dans Chrome? Vous n'avez qu'à cliquer sur le bouton Gemini situé dans le haut de la fenêtre.</translation>
 <translation id="4175137578744761569">Violet clair et blanc</translation>
 <translation id="4176463684765177261">Désactivé</translation>
 <translation id="4176864026061939326">Cet appareil est géré. Un nouveau profil est requis pour le compte <ph name="USER_EMAIL_ADDRESS" /> par l'administrateur de votre appareil</translation>
@@ -3923,6 +3924,7 @@ Vous pouvez gérer les paramètres à partir du menu de la carte ou voir plus d'
 <translation id="5235050375939235066">Désinstaller l'application?</translation>
 <translation id="5235750401727657667">Remplacer la page qui s'affiche lors de l'ouverture d'un nouvel onglet</translation>
 <translation id="5235961530490811036">Suggère des corrections pour l'orthographe, la grammaire et la ponctuation pendant que vous tapez</translation>
+<translation id="5237529163603674330">La prochaine fois que vous voudrez poser une question sur une page, cliquez ici</translation>
 <translation id="5238301240406177137">Enregistrer dans le compte</translation>
 <translation id="523862956770478816">Autorisations du site</translation>
 <translation id="5240247138804326767">Organiser le mode Écran divisé</translation>
@@ -3948,6 +3950,7 @@ Vous pouvez gérer les paramètres à partir du menu de la carte ou voir plus d'
 <translation id="526622169288322445">Autres actions pour <ph name="ADDRESS_SUMMARY" /></translation>
 <translation id="5267544731219369573">Pour utiliser Skills, connectez-vous à Chrome avec un compte Google pour lequel Gemini dans Chrome est activé</translation>
 <translation id="5267572070504076962">Activez la Navigation sécurisée pour profiter d'une protection contre les sites dangereux</translation>
+<translation id="5269594127152097328">Rien n'a été fermé récemment</translation>
 <translation id="5269659747698455324">Déverrouiller vos clés d'accès</translation>
 <translation id="5269977353971873915">Échec de l'impression</translation>
 <translation id="5271124474068841290">Partage l'onglet actuel avec Gemini, même lorsque vous changez d'onglet. Vos données ne sont pas utilisées pour améliorer les modèles d'IA générative.</translation>
@@ -4335,6 +4338,7 @@ Vous pouvez gérer les paramètres à partir du menu de la carte ou voir plus d'
 <translation id="5723508132121499792">Aucune application ne fonctionne en arrière-plan</translation>
 <translation id="5724723163580775373">Grande mise en évidence</translation>
 <translation id="5725112283692663422">Envoyez des commentaires sur Créer un thème avec l'IA</translation>
+<translation id="5726517098373055214">La prochaine fois que vous voudrez poser une question sur une page, cliquez ici ou appuyez sur <ph name="HOTKEY" /></translation>
 <translation id="5727728807527375859">Les extensions, les applications et les thèmes peuvent endommager votre ordinateur. Voulez-vous vraiment continuer?</translation>
 <translation id="5728072125198221967">Services Google associés</translation>
 <translation id="5729712731028706266">&amp;Affichage</translation>
@@ -4824,6 +4828,7 @@ Vous pouvez gérer les paramètres à partir du menu de la carte ou voir plus d'
 <translation id="6273677812470008672">Qualité</translation>
 <translation id="6276246115230302286">Pour accéder rapidement à vos sites préférés à l'aide de favoris sur l'ensemble de vos appareils, connectez-vous en tant que <ph name="EMAIL" /></translation>
 <translation id="6277105963844135994">Délai d'attente réseau dépassé</translation>
+<translation id="6278129681073705328">La prochaine fois que vous voudrez poser une question sur une page, sélectionnez le bouton Gemini situé dans le haut de la fenêtre</translation>
 <translation id="6278428485366576908">Thème</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">&amp;Gérer votre compte Google</translation>
@@ -5634,6 +5639,7 @@ Vous pouvez gérer les paramètres à partir du menu de la carte ou afficher plu
 <translation id="7137771508221868414">Cette action supprimera <ph name="TOTAL_USAGE" /> des données stockées par les sites et les applications installées</translation>
 <translation id="7138678301420049075">Autre</translation>
 <translation id="7141844554192012199">Vérification</translation>
+<translation id="7142647359534494366">Vous voulez utiliser de nouveau Gemini dans Chrome? Vous n'avez qu'à cliquer sur ce bouton.</translation>
 <translation id="714301620504747562">La navigation et la recherche sont plus rapides que le préchargement standard</translation>
 <translation id="7144856456372460176">&amp;Installer <ph name="APP" />…</translation>
 <translation id="7144878232160441200">Réessayer</translation>
@@ -6452,6 +6458,7 @@ Conservez votre fichier de clé en lieu sûr. Vous en aurez besoin lors de la cr
 <translation id="803771048473350947">Fichier</translation>
 <translation id="8037801708772278989">Dernière vérification : à l'instant</translation>
 <translation id="8038111231936746805">(par défaut)</translation>
+<translation id="8040059848165158050">Les onglets et les fenêtres que vous fermez s'affichent ici pendant une heure.</translation>
 <translation id="804060420274176929">M'envoyer un rappel sur iOS</translation>
 <translation id="8041089156583427627">Envoyer des commentaires</translation>
 <translation id="8041093619605951337">Heureux</translation>
@@ -7376,6 +7383,7 @@ Cela peut inclure des renseignements sur les fichiers, les logiciels installés,
 <translation id="9042893549633094279">Confidentialité et sécurité</translation>
 <translation id="9043264199499366189">S'abonner aux événements du système ChromeOS Flex</translation>
 <translation id="9046240419485318563">Parcourir la Mémoire</translation>
+<translation id="9047064072195978514">La prochaine fois que vous voudrez poser une question sur une page, sélectionnez le bouton Gemini situé dans le haut de la fenêtre ou appuyez sur <ph name="HOTKEY" /></translation>
 <translation id="9050666287014529139">Phrase de passe</translation>
 <translation id="905137631551495997">Extension(s)</translation>
 <translation id="905145695813415387">« <ph name="LOCAL_FOLDER" /> » est enregistré uniquement sur cet appareil. Si vous déplacez ce dossier vers « <ph name="LOCAL_FOLDER" /> », il ne se trouvera plus sur vos autres appareils.</translation>

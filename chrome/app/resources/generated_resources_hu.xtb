@@ -2956,6 +2956,7 @@ Elindítja a következőt: <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation
 <translation id="4172051516777682613">Mindig mutassa</translation>
 <translation id="4172944993779635350">A(z) „<ph name="URL" />” webhelyhez tartozó jelszava csak ezen az eszközön kerül mentésre. Ha szeretné más eszközökön is használni, mentse a fiókjába.</translation>
 <translation id="4173129130568053653">A Gemini segíthet időpontok foglalásában, bevásárlókosarak létrehozásában, vagy más, Ön által megadott feladatok elvégzésében.</translation>
+<translation id="4174920474171386888">Szeretné újra használni a Gemini a Chrome-ban funkciót? Az ablak tetején található Gemini gomb mindig egyetlen kattintásra van.</translation>
 <translation id="4175137578744761569">Világoslila-fehér</translation>
 <translation id="4176463684765177261">Letiltva</translation>
 <translation id="4176864026061939326">Ez az eszköz felügyelt. Az eszköz rendszergazdája új profilt követel meg a következő fiókhoz: <ph name="USER_EMAIL_ADDRESS" /></translation>
@@ -3932,6 +3933,7 @@ Elindítja a következőt: <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation
 <translation id="5235050375939235066">Eltávolítja az alkalmazást?</translation>
 <translation id="5235750401727657667">Új lap megnyitásakor látható oldal cseréje</translation>
 <translation id="5235961530490811036">Gépelés közben javításokat javasol a helyesírásra, a nyelvhelyességre és a központozásra vonatkozóan</translation>
+<translation id="5237529163603674330">Amikor legközelebb kérdezni szeretne egy oldalról, kattintson ide</translation>
 <translation id="5238301240406177137">Mentés a fiókba</translation>
 <translation id="523862956770478816">Webhelyengedélyek</translation>
 <translation id="5240247138804326767">Osztott nézet elrendezése</translation>
@@ -3957,6 +3959,7 @@ Elindítja a következőt: <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation
 <translation id="526622169288322445">További műveletek a következőhöz: <ph name="ADDRESS_SUMMARY" /></translation>
 <translation id="5267544731219369573">A készségek használatához jelentkezzen be a Chrome-ba olyan Google-fiókkal, amelynél engedélyezve van a Gemini a Chrome-ban funkció</translation>
 <translation id="5267572070504076962">Kapcsolja be a Biztonságos Böngészést a veszélyes webhelyekkel szembeni védelem érdekében</translation>
+<translation id="5269594127152097328">Mostanában semmit sem zárt be</translation>
 <translation id="5269659747698455324">Azonosítókulcsok zárolásának feloldása</translation>
 <translation id="5269977353971873915">A nyomtatás nem sikerült</translation>
 <translation id="5271124474068841290">Megosztja a jelenlegi lapot a Geminivel, még akkor is, ha Ön lapot vált. Az Ön adatait nem használjuk fel generatív AI-modellek továbbfejlesztéséhez.</translation>
@@ -4346,6 +4349,7 @@ Győződjön meg arról, hogy nem ad ki bizalmas adatokat.</translation>
 <translation id="5723508132121499792">Nincs háttérben futó alkalmazás</translation>
 <translation id="5724723163580775373">Nagy fókusz</translation>
 <translation id="5725112283692663422">Visszajelzés küldése a Téma létrehozása AI-jal funkcióval kapcsolatban</translation>
+<translation id="5726517098373055214">Amikor legközelebb kérdezni szeretne egy oldalról, kattintson ide, vagy nyomja le a(z) <ph name="HOTKEY" /> billentyűparancsot.</translation>
 <translation id="5727728807527375859">A bővítmények, alkalmazások és témák esetleg károsíthatják számítógépét. Biztosan folytatja?</translation>
 <translation id="5728072125198221967">Összekapcsolt Google-szolgáltatások</translation>
 <translation id="5729712731028706266">&amp;Megtekintés</translation>
@@ -4835,6 +4839,7 @@ Győződjön meg arról, hogy nem ad ki bizalmas adatokat.</translation>
 <translation id="6273677812470008672">Minőség</translation>
 <translation id="6276246115230302286">Ha gyorsan szeretne hozzáférni kedvenc webhelyeihez az összes eszközén lévő könyvjelzők segítségével, jelentkezzen be a következő fiókkal: <ph name="EMAIL" /></translation>
 <translation id="6277105963844135994">Hálózati időtúllépés</translation>
+<translation id="6278129681073705328">Amikor legközelebb kérdezni szeretne egy oldalról, válassza az ablak tetején található Gemini gombot.</translation>
 <translation id="6278428485366576908">Téma</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">&amp;Google-fiók kezelése</translation>
@@ -5644,6 +5649,7 @@ Győződjön meg arról, hogy nem ad ki bizalmas adatokat.</translation>
 <translation id="7137771508221868414">Ezzel törli a webhelyek és telepített alkalmazások által tárolt összesen <ph name="TOTAL_USAGE" />-nyi adatot</translation>
 <translation id="7138678301420049075">Egyéb</translation>
 <translation id="7141844554192012199">Ellenőrzés</translation>
+<translation id="7142647359534494366">Szeretné újra használni a Gemini a Chrome-ban funkciót? Mindig csak egy kattintásnyira van.</translation>
 <translation id="714301620504747562">A böngészés és a keresés gyorsabb, mint a normál előtöltés esetében.</translation>
 <translation id="7144856456372460176"><ph name="APP" /> telep&amp;ítése…</translation>
 <translation id="7144878232160441200">Újra</translation>
@@ -6462,6 +6468,7 @@ A kulcsfájlt tartsa biztonságos helyen. Szüksége lesz rá ahhoz, hogy új ve
 <translation id="803771048473350947">Fájl</translation>
 <translation id="8037801708772278989">Most volt ellenőrizve</translation>
 <translation id="8038111231936746805">(alapértelmezett)</translation>
+<translation id="8040059848165158050">A bezárt lapok és ablakok itt jelennek meg egy órán át.</translation>
 <translation id="804060420274176929">Emlékeztetés iOS rendszeren</translation>
 <translation id="8041089156583427627">Visszajelzés küldése</translation>
 <translation id="8041093619605951337">Boldog</translation>
@@ -7387,6 +7394,7 @@ Ide tartozhatnak a telepített szoftverekkel, valamint a fájlokkal, a böngész
 <translation id="9042893549633094279">Adatvédelem és biztonság</translation>
 <translation id="9043264199499366189">Feliratkozás a ChromeOS Flex rendszereseményeire</translation>
 <translation id="9046240419485318563">Memória böngészése</translation>
+<translation id="9047064072195978514">Amikor legközelebb kérdezni szeretne egy oldalról, válassza a Gemini gombot az ablak tetején, vagy nyomja meg a következő billentyűparancsot: <ph name="HOTKEY" />.</translation>
 <translation id="9050666287014529139">Összetett jelszó</translation>
 <translation id="905137631551495997">Bővítmények</translation>
 <translation id="905145695813415387">A(z) „<ph name="LOCAL_FOLDER" />” csak ezen az eszközön kerül mentésre. Ha áthelyezi ezt a mappát a(z) „<ph name="LOCAL_FOLDER" />” mappába, akkor a többi eszközén már nem fog tudni hozzáférni.</translation>

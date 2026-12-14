@@ -2947,6 +2947,7 @@
 <translation id="4172051516777682613">ہمیشہ دکھائیں</translation>
 <translation id="4172944993779635350">"<ph name="URL" />" کے لیے آپ کا پاس ورڈ صرف اس آلہ پر محفوظ ہے۔ اپنے دیگر آلات پر اس کا استعمال کرنے کے لیے، اسے اپنے اکاؤنٹ میں محفوظ کریں۔</translation>
 <translation id="4173129130568053653">‏‫Gemini اپوائنٹمنٹس بُک کرنے، شاپنگ کارٹس بنانے یا آپ کے دیے گئے دیگر ٹاسکس کو انجام دینے میں آپ کی مدد کر سکتا ہے۔</translation>
+<translation id="4174920474171386888">‏‫Chrome میں Gemini دوبارہ استعمال کرنا چاہتے ہیں؟ ونڈو کے اوپری حصے میں موجود Gemini بٹن ہمیشہ صرف ایک کلک کی دوری پر ہوتا ہے۔</translation>
 <translation id="4175137578744761569">ہلکا جامنی اور سفید</translation>
 <translation id="4176463684765177261">غیر فعال</translation>
 <translation id="4176864026061939326">یہ آلہ زیر انتظام ہے۔ آپ کے آلہ کے منتظم کو اکاؤنٹ <ph name="USER_EMAIL_ADDRESS" /> کے لیے ایک نئی پروفائل درکار ہے</translation>
@@ -3922,6 +3923,7 @@
 <translation id="5235050375939235066">ایپ کو اَن انسٹال کریں؟</translation>
 <translation id="5235750401727657667">نیا ٹیب کھولنے کے دوران دکھائي دینے والا صفحہ تبدیل کریں</translation>
 <translation id="5235961530490811036">آپ کے ٹائپ کرتے وقت ہجے، گرامر اور رموز اوقاف کے لیے اصلاحات تجویز کرتا ہے</translation>
+<translation id="5237529163603674330">اگلی بار جب آپ کسی صفحہ کے بارے میں پوچھنا چاہیں تو یہاں کلک کریں</translation>
 <translation id="5238301240406177137">اکاؤنٹ میں محفوظ کریں</translation>
 <translation id="523862956770478816">سائٹ کی اجازتیں</translation>
 <translation id="5240247138804326767">اسپلٹ ویو کو ترتیب دیں</translation>
@@ -3947,6 +3949,7 @@
 <translation id="526622169288322445"><ph name="ADDRESS_SUMMARY" /> کے لیے مزید کارروائیاں</translation>
 <translation id="5267544731219369573">‏مہارتیں استعمال کرنے کے لیے، ایک ایسے Google اکاؤنٹ سے Chrome میں سائن ان کریں جس میں Chrome میں Gemini فعال ہو</translation>
 <translation id="5267572070504076962">خطرناک سائٹس سے تحفظ حاصل کرنے کے لیے محفوظ براؤزنگ کو آن کریں</translation>
+<translation id="5269594127152097328">حال ہی میں کچھ بھی بند نہیں ہوا</translation>
 <translation id="5269659747698455324">اپنی پاس کیز کو غیر مقفل کریں</translation>
 <translation id="5269977353971873915">پرنٹ ناکام ہوگیا</translation>
 <translation id="5271124474068841290">‏‫آپ کے دوسرے ٹیبز پر چلے جانے کے باوجود ⁢Gemini کے ساتھ موجودہ ٹیب کا اشتراک کرتا ہے۔ تخلیق کر سکنے والے AI ماڈلز کو بہتر بنانے کیلئے، آپ کے ڈیٹا کا استعمال نہیں کیا جاتا ہے۔</translation>
@@ -4334,6 +4337,7 @@
 <translation id="5723508132121499792">کوئی پس منظر ایپس نہیں چل رہی ہیں</translation>
 <translation id="5724723163580775373">زیادہ فوکس</translation>
 <translation id="5725112283692663422">‏AI کے ذریعے تھیم تخلیق کریں کے لیے تاثرات بھیجیں</translation>
+<translation id="5726517098373055214">اگلی بار جب آپ کسی صفحہ کے بارے میں پوچھنا چاہیں تو یہاں کلک کریں یا <ph name="HOTKEY" /> دبائیں</translation>
 <translation id="5727728807527375859">ایکسٹینشز، ایپس اور تھیمز آپ کے کمپیوٹر کو نقصان پہنچا سکتی ہیں۔ کیا آپ واقعی جاری رکھنا چاہتے ہیں؟</translation>
 <translation id="5728072125198221967">‏لنک کردہ Google سروسز</translation>
 <translation id="5729712731028706266">&amp;منظر</translation>
@@ -4823,6 +4827,7 @@
 <translation id="6273677812470008672">معیار</translation>
 <translation id="6276246115230302286">اپنے تمام آلات سے بُک مارکس کا استعمال کرتے ہوئے اپنی پسندیدہ سائٹس تک تیزی سے رسائی حاصل کرنے کے لیے، <ph name="EMAIL" /> کے بطور سائن ان کریں</translation>
 <translation id="6277105963844135994">نیٹ ورک ٹائم آؤٹ</translation>
+<translation id="6278129681073705328">‏اگلی بار جب آپ کسی صفحہ کے بارے میں پوچھنا چاہیں تو ونڈو کے اوپری حصے میں Gemini بٹن کو منتخب کریں</translation>
 <translation id="6278428485366576908">تھیم</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">‏اپنے Google اکاؤنٹ کا نظم کریں</translation>
@@ -5631,6 +5636,7 @@
 <translation id="7137771508221868414">اس سے سائٹس اور انسٹال کردہ ایپس کا <ph name="TOTAL_USAGE" /> اسٹور کردہ ڈیٹا حذف ہوگا</translation>
 <translation id="7138678301420049075">دوسرا</translation>
 <translation id="7141844554192012199">چیک اپ</translation>
+<translation id="7142647359534494366">‏‫Chrome میں Gemini دوبارہ استعمال کرنا چاہتے ہیں؟ یہ ہمیشہ صرف ایک کلک کی دوری پر ہوتا ہے۔</translation>
 <translation id="714301620504747562">براؤز کرنا اور تلاش کرنا معیاری پیشگی لوڈنگ سے زیادہ تیز ہے</translation>
 <translation id="7144856456372460176"><ph name="APP" /> انسٹال کریں...</translation>
 <translation id="7144878232160441200">دوبارہ کوشش کریں</translation>
@@ -6450,6 +6456,7 @@
 <translation id="803771048473350947">فائل</translation>
 <translation id="8037801708772278989">ابھی چیک کیا گيا</translation>
 <translation id="8038111231936746805">(ڈیفالٹ)</translation>
+<translation id="8040059848165158050">آپ جو ٹیبز اور ونڈوز بند کرتے ہیں وہ یہاں ایک گھنٹے کے لیے دکھائی دیتے ہیں۔</translation>
 <translation id="804060420274176929">‏‫iOS پر مجھے یاد دلائیں</translation>
 <translation id="8041089156583427627">تاثرات بھیجیں</translation>
 <translation id="8041093619605951337">خوش</translation>
@@ -7378,6 +7385,7 @@
 <translation id="9042893549633094279">رازداری اور سیکیورٹی</translation>
 <translation id="9043264199499366189">‏ChromeOS Flex کے سسٹم ایونٹس کو سبسکرائب کریں</translation>
 <translation id="9046240419485318563">میموری براؤز کریں</translation>
+<translation id="9047064072195978514">‏اگلی بار جب آپ کسی صفحہ کے بارے میں پوچھنا چاہیں تو ونڈو کے اوپری حصے میں Gemini بٹن کو منتخب کریں یا <ph name="HOTKEY" /> دبائیں</translation>
 <translation id="9050666287014529139">پاس فریز</translation>
 <translation id="905137631551495997">‫ایکسٹینشنز (ایکسٹینشنز)</translation>
 <translation id="905145695813415387">‫<ph name="LOCAL_FOLDER" /> صرف اس آلے پر محفوظ ہے۔ اگر آپ اس فولڈر کو "<ph name="LOCAL_FOLDER" />" میں منتقل کرتے ہیں تو آپ اسے مزید اپنے دیگر آلات پر نہیں حاصل کر سکیں گے۔</translation>

@@ -2946,6 +2946,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="4172051516777682613">Mostra sempre</translation>
 <translation id="4172944993779635350">La contrasenya per a "<ph name="URL" />" està desada només en aquest dispositiu. Per utilitzar-la en altres dispositius, desa-la al teu compte.</translation>
 <translation id="4173129130568053653">Gemini et pot ajudar a reservar cites, crear carretons electrònics o fer altres tasques que li encomanis.</translation>
+<translation id="4174920474171386888">Vols tornar a utilitzar Gemini a Chrome? El botó de Gemini que hi ha a la part superior de la finestra sempre és a només un clic de distància.</translation>
 <translation id="4175137578744761569">Porpra clar i blanc</translation>
 <translation id="4176463684765177261">Desactivat</translation>
 <translation id="4176864026061939326">Aquest és un dispositiu gestionat. L'administrador del dispositiu requereix un perfil nou per al compte <ph name="USER_EMAIL_ADDRESS" />.</translation>
@@ -3922,6 +3923,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="5235050375939235066">Vols desinstal·lar l'aplicació?</translation>
 <translation id="5235750401727657667">Substituir la pàgina que veus en obrir una pestanya nova</translation>
 <translation id="5235961530490811036">Suggereix correccions d'ortografia, gramàtica i puntuació mentre escrius</translation>
+<translation id="5237529163603674330">La propera vegada que vulguis fer preguntes sobre una pàgina, fes clic aquí</translation>
 <translation id="5238301240406177137">Desa al compte</translation>
 <translation id="523862956770478816">Permisos del lloc web</translation>
 <translation id="5240247138804326767">Organitza la vista dividida</translation>
@@ -3947,6 +3949,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="526622169288322445">Més accions per a <ph name="ADDRESS_SUMMARY" /></translation>
 <translation id="5267544731219369573">Per utilitzar les habilitats, inicia la sessió a Chrome amb un Compte de Google que tingui activat Gemini a Chrome</translation>
 <translation id="5267572070504076962">Activa Navegació segura per obtenir protecció contra llocs web perillosos</translation>
+<translation id="5269594127152097328">No s'ha tancat res darrerament</translation>
 <translation id="5269659747698455324">Desbloqueja les teves claus d'accés</translation>
 <translation id="5269977353971873915">Error d'impressió</translation>
 <translation id="5271124474068841290">Comparteix la pestanya actual amb Gemini, fins i tot quan canviïs de pestanya. Les teves dades no s'utilitzen per millorar els models d'IA generativa.</translation>
@@ -4333,6 +4336,7 @@ Assegureu-vos que no es pugui accedir a informació sensible.</translation>
 <translation id="5723508132121499792">No hi cap aplicació en execució en segon pla</translation>
 <translation id="5724723163580775373">Enfocament gran</translation>
 <translation id="5725112283692663422">Envia comentaris sobre Crea un tema amb IA</translation>
+<translation id="5726517098373055214">La propera vegada que vulguis fer preguntes sobre una pàgina, fes clic aquí o prem <ph name="HOTKEY" /></translation>
 <translation id="5727728807527375859">Les extensions, les aplicacions i els temes poden malmetre el vostre equip. Segur que voleu continuar?</translation>
 <translation id="5728072125198221967">Serveis de Google enllaçats</translation>
 <translation id="5729712731028706266">&amp;Lector</translation>
@@ -4821,6 +4825,7 @@ Assegureu-vos que no es pugui accedir a informació sensible.</translation>
 <translation id="6273677812470008672">Qualitat</translation>
 <translation id="6276246115230302286">Per accedir ràpidament als teus llocs web preferits mitjançant les adreces d'interès de tots els teus dispositius, inicia la sessió com a <ph name="EMAIL" /></translation>
 <translation id="6277105963844135994">Temps d'espera de la xarxa</translation>
+<translation id="6278129681073705328">La propera vegada que vulguis fer preguntes sobre una pàgina, selecciona el botó de Gemini que hi ha a la part superior de la finestra</translation>
 <translation id="6278428485366576908">Tema</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">Gestiona el teu &amp;Compte de Google</translation>
@@ -5630,6 +5635,7 @@ Tens # contrasenyes més en perill. El gestor de contrasenyes de Google recomana
 <translation id="7137771508221868414">Amb aquesta acció se suprimiran dades emmagatzemades pels llocs web i per les aplicacions instal·lades (<ph name="TOTAL_USAGE" />)</translation>
 <translation id="7138678301420049075">Altres</translation>
 <translation id="7141844554192012199">Comprova</translation>
+<translation id="7142647359534494366">Vols tornar a utilitzar Gemini a Chrome? Sempre és a només un clic de distància.</translation>
 <translation id="714301620504747562">Navegar i fer cerques és més ràpid que amb la precàrrega estàndard</translation>
 <translation id="7144856456372460176">&amp;Instal·la <ph name="APP" />...</translation>
 <translation id="7144878232160441200">Torna-ho a provar</translation>
@@ -6449,6 +6455,7 @@ Deseu el fitxer de clau en una ubicació segura. El necessitareu per crear versi
 <translation id="803771048473350947">Fitxer</translation>
 <translation id="8037801708772278989">Comprovat ara mateix</translation>
 <translation id="8038111231936746805">(predeterminada)</translation>
+<translation id="8040059848165158050">Les pestanyes i les finestres que tanquis es mostraran aquí durant una hora.</translation>
 <translation id="804060420274176929">Recorda-m'ho a iOS</translation>
 <translation id="8041089156583427627">Envia comentaris</translation>
 <translation id="8041093619605951337">Feliç</translation>
@@ -7377,6 +7384,7 @@ que pot incloure dades del programari instal·lat, de fitxers, del navegador, de
 <translation id="9042893549633094279">Privadesa i seguretat</translation>
 <translation id="9043264199499366189">Subscriure's a esdeveniments del sistema ChromeOS Flex</translation>
 <translation id="9046240419485318563">Navega per Memòria</translation>
+<translation id="9047064072195978514">La propera vegada que vulguis fer preguntes sobre una pàgina, selecciona el botó de Gemini que hi ha a la part superior de la finestra o prem <ph name="HOTKEY" /></translation>
 <translation id="9050666287014529139">Frase de contrasenya</translation>
 <translation id="905137631551495997">Extensions</translation>
 <translation id="905145695813415387">La carpeta <ph name="LOCAL_FOLDER" /> només es desa en aquest dispositiu. Si la mous a <ph name="LOCAL_FOLDER" />, ja no hi podràs accedir des dels teus altres dispositius.</translation>

@@ -2948,6 +2948,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="4172051516777682613">Mostra sempre</translation>
 <translation id="4172944993779635350">La password per "<ph name="URL" />" è salvata solo su questo dispositivo. Per usarla sugli altri dispositivi, salvala nel tuo account.</translation>
 <translation id="4173129130568053653">Gemini può aiutarti a prenotare appuntamenti, creare carrelli degli acquisti o svolgere altre attività che gli assegni.</translation>
+<translation id="4174920474171386888">Vuoi usare di nuovo Gemini in Chrome? Il pulsante Gemini nella parte superiore della finestra è sempre a portata di clic.</translation>
 <translation id="4175137578744761569">Lilla e bianco</translation>
 <translation id="4176463684765177261">Disattivato</translation>
 <translation id="4176864026061939326">Questo dispositivo è gestito. L'amministratore richiede un nuovo profilo per l'account <ph name="USER_EMAIL_ADDRESS" /></translation>
@@ -3923,6 +3924,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="5235050375939235066">Disinstallare l'app?</translation>
 <translation id="5235750401727657667">Sostituzione della pagina visualizzata quando viene aperta una nuova scheda</translation>
 <translation id="5235961530490811036">Suggerisce correzioni per ortografia, grammatica e punteggiatura mentre digiti</translation>
+<translation id="5237529163603674330">La prossima volta che vuoi chiedere informazioni su una pagina, fai clic qui</translation>
 <translation id="5238301240406177137">Salva nell'account</translation>
 <translation id="523862956770478816">Autorizzazioni siti</translation>
 <translation id="5240247138804326767">Organizza visualizzazione divisa</translation>
@@ -3948,6 +3950,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="526622169288322445">Altre azioni per <ph name="ADDRESS_SUMMARY" /></translation>
 <translation id="5267544731219369573">Per usare Skills, accedi a Chrome con un Account Google su cui è attivato Gemini in Chrome</translation>
 <translation id="5267572070504076962">Attiva Navigazione sicura per proteggerti da siti pericolosi</translation>
+<translation id="5269594127152097328">Nessuna scheda chiusa di recente</translation>
 <translation id="5269659747698455324">Sblocca le passkey</translation>
 <translation id="5269977353971873915">Stampa non riuscita</translation>
 <translation id="5271124474068841290">Condivide la scheda attuale con Gemini, anche quando cambi scheda. I tuoi dati non vengono usati per migliorare i modelli di AI generativa.</translation>
@@ -4334,6 +4337,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="5723508132121499792">Nessuna applicazione in esecuzione in background</translation>
 <translation id="5724723163580775373">Selezione ampia</translation>
 <translation id="5725112283692663422">Invia feedback per Crea tema con l'IA</translation>
+<translation id="5726517098373055214">La prossima volta che vuoi fare una domanda su una pagina, fai clic qui o premi <ph name="HOTKEY" /></translation>
 <translation id="5727728807527375859">Estensioni, applicazioni e temi possono danneggiare il tuo computer. Continuare?</translation>
 <translation id="5728072125198221967">Servizi Google collegati</translation>
 <translation id="5729712731028706266">&amp;Visualizza</translation>
@@ -4822,6 +4826,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="6273677812470008672">Qualità</translation>
 <translation id="6276246115230302286">Accedi come <ph name="EMAIL" /> per ritrovare rapidamente i tuoi siti preferiti utilizzando i preferiti di tutti i tuoi dispositivi</translation>
 <translation id="6277105963844135994">Timeout di rete</translation>
+<translation id="6278129681073705328">La prossima volta che vuoi chiedere informazioni su una pagina, seleziona il pulsante Gemini nella parte superiore della finestra</translation>
 <translation id="6278428485366576908">Tema</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">Gestisci il tuo Account &amp;Google</translation>
@@ -5631,6 +5636,7 @@ Hai altre # password compromesse. Gestore delle password di Google consiglia di 
 <translation id="7137771508221868414">Questa operazione comporterà l'eliminazione di <ph name="TOTAL_USAGE" /> di dati memorizzati da siti e app installate</translation>
 <translation id="7138678301420049075">Altro</translation>
 <translation id="7141844554192012199">Controllo</translation>
+<translation id="7142647359534494366">Vuoi usare di nuovo Gemini in Chrome? È sempre a portata di clic.</translation>
 <translation id="714301620504747562">La navigazione e la ricerca sono più veloci rispetto a quando viene usato il precaricamento standard</translation>
 <translation id="7144856456372460176">&amp;Installa <ph name="APP" />…</translation>
 <translation id="7144878232160441200">Riprova</translation>
@@ -6450,6 +6456,7 @@ Conserva il file di chiave in un luogo sicuro. Ti servirà per creare nuove vers
 <translation id="803771048473350947">Archivio</translation>
 <translation id="8037801708772278989">Controllo appena eseguito</translation>
 <translation id="8038111231936746805">(predefinita)</translation>
+<translation id="8040059848165158050">Le schede e le finestre che chiudi vengono visualizzate qui per un'ora.</translation>
 <translation id="804060420274176929">Ricordamelo su iOS</translation>
 <translation id="8041089156583427627">Invia feedback</translation>
 <translation id="8041093619605951337">Felice</translation>
@@ -7378,6 +7385,7 @@ Potrebbero essere incluse informazioni su software installati, file, browser, si
 <translation id="9042893549633094279">Privacy e sicurezza</translation>
 <translation id="9043264199499366189">Abbonati agli eventi di sistema ChromeOS Flex</translation>
 <translation id="9046240419485318563">Sfoglia memoria</translation>
+<translation id="9047064072195978514">La prossima volta che vuoi fare una domanda su una pagina, seleziona il pulsante Gemini nella parte superiore della finestra o premi <ph name="HOTKEY" /></translation>
 <translation id="9050666287014529139">Passphrase</translation>
 <translation id="905137631551495997">Estensioni</translation>
 <translation id="905145695813415387">La cartella "<ph name="LOCAL_FOLDER" />" è salvata solo su questo dispositivo. Se sposti questa cartella in "<ph name="LOCAL_FOLDER" />", non la vedrai più sugli altri dispositivi.</translation>

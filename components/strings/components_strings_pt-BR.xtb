@@ -415,6 +415,7 @@ Se não fizer isso, a permissão será bloqueada pelas configurações de privac
 <translation id="1683083957814090281">Atualizar veículo com segurança</translation>
 <translation id="168693727862418163">Houve uma falha na validação do valor da política em relação ao esquema, e ele será ignorado.</translation>
 <translation id="168841957122794586">O certificado do servidor contém uma chave de criptografia fraca.</translation>
+<translation id="1688473540025662423">Remover <ph name="ATTACHMENT_TITLE" /></translation>
 <translation id="1688718429648938412">Salvar o cartão fidelidade na Carteira</translation>
 <translation id="1689333818294560261">Apelido</translation>
 <translation id="1699651774646344471">Agora você pode usar endereços da sua Conta do Google</translation>
@@ -906,6 +907,7 @@ Se não fizer isso, a permissão será bloqueada pelas configurações de privac
 <translation id="2482878487686419369">Notificações</translation>
 <translation id="248348093745724435">Políticas do computador</translation>
 <translation id="248395913932153421">Dia</translation>
+<translation id="2484466472376869486">Seu histórico vai aparecer aqui</translation>
 <translation id="2491120439723279231">O certificado do servidor contém erros.</translation>
 <translation id="2491414235131909199">Esta página foi bloqueada por uma extensão</translation>
 <translation id="2493122313108999546">Redimensionada</translation>

@@ -1106,6 +1106,11 @@ Kể từ <ph name="PRODUCT_NAME" /> 147, chính sách này sẽ không được
 
 Nếu bạn đặt thành False hoặc không đặt chính sách này, thì sẽ không có sự kiện nào được ghi lại.</translation>
 <translation id="1692990221685273468">Xác định xem trình xác minh chứng chỉ tích hợp sẵn có thực thi các quy tắc ràng buộc được mã hoá thành các neo tin cậy tải từ kho lưu trữ uy tín trên nền tảng hay không.</translation>
+<translation id="1693129170415062132">Nếu bạn đặt chính sách này thành <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_ENABLED" /> (giá trị 1) thì <ph name="PRODUCT_NAME" /> sẽ yêu cầu máy chủ quản lý thiết bị cung cấp chứng chỉ máy khách cho một phiên trình duyệt được quản lý. Chứng chỉ này sẽ dùng được cho các kết nối như mTLS.
+
+Nếu bạn đặt chính sách này thành <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_DISABLED" /> (giá trị 0) hoặc không đặt thì <ph name="PRODUCT_NAME" /> sẽ không thể yêu cầu chứng chỉ máy khách. Nếu chứng chỉ máy khách được quản lý của một trình duyệt đã được cấp (do trước đó bạn đã bật chính sách này) thì chứng chỉ này sẽ không bị xoá nhưng cũng không dùng được cho các kết nối mTLS và không được gia hạn khi hết hạn.
+
+Kể từ <ph name="PRODUCT_NAME" /> 161, chứng chỉ máy khách được quản lý của trình duyệt sẽ không hoạt động ở chế độ ẩn danh hoặc chế độ khách.</translation>
 <translation id="169467210981344373">Tắt bộ nhớ đệm xác thực HTTP có phạm vi toàn cầu</translation>
 <translation id="1696501581280568361">Đề xuất phân tách hồ sơ</translation>
 <translation id="1698810555265314018">Kiểm soát độ phân giải hình ảnh in khi <ph name="PRODUCT_NAME" /> in các tệp PDF với chế độ tạo điểm ảnh.
@@ -8831,11 +8836,6 @@ Lưu ý: Chính sách này chỉ áp dụng cho những nền tảng hỗ trợ 
       Để biết thông tin chi tiết về các mẫu <ph name="URL_LABEL" /> hợp lệ, vui lòng truy cập vào https://chromeenterprise.google/policies/url-patterns. Chúng tôi không chấp nhận giá trị <ph name="WILDCARD_VALUE" /> đối với chính sách này.</translation>
 <translation id="6362589180545896213">Tắt tính năng giải mã video có tăng tốc phần cứng GPU</translation>
 <translation id="6362805033373293870">Cho phép Trình sắp xếp thẻ nhưng không tham gia cải tiến mô hình AI.</translation>
-<translation id="6362856770865555544">Nếu bạn đặt chính sách này thành Bật hoặc không đặt chính sách này, tính năng tối ưu hóa WPAD (Tự động phát hiện proxy web) sẽ bật trong <ph name="PRODUCT_NAME" />.
-
-      Nếu bạn đặt chính sách này thành Tắt, tính năng tối ưu hóa WPAD sẽ tắt. Điều này khiến <ph name="PRODUCT_NAME" /> phải đợi máy chủ WPAD dựa trên DNS trong khoảng thời gian lâu hơn.
-
-      Cho dù bạn có đặt chính sách này hay không thì người dùng cũng không thể thay đổi tùy chọn cài đặt tối ưu hóa WPAD.</translation>
 <translation id="6363485842496031347">Chế độ cài đặt phím tắt Delete sử dụng phím tắt chứa phím bổ trợ alt</translation>
 <translation id="6364336078281746235">Buộc các URL cụ thể chạy ở chế độ ưu tiên nền trước</translation>
 <translation id="6366574325767783825">Nếu bạn không đặt hoặc đặt chính sách này thành True, thì <ph name="PRODUCT_NAME" /> sẽ chấp nhận nội dung web được phân phối dưới dạng Signed HTTP Exchanges.
@@ -13028,6 +13028,15 @@ Nếu bạn không đặt chính sách này, thì hệ thống sẽ ngăn mọi 
 <translation id="8974588819713914715">Chính sách này không còn được dùng nữa và không được hỗ trợ, vui lòng dùng chính sách "<ph name="URL_ALLOWLIST_POLICY_NAME" />".</translation>
 <translation id="8976248126101463034">Cho phép xác thực gnubby cho máy chủ truy cập từ xa</translation>
 <translation id="8976531594979650914">Sử dụng máy in có sẵn trong hệ thống làm máy in mặc định</translation>
+<translation id="8976645462271683473">Chính sách này kiểm soát hành vi đăng nhập của trình duyệt. Chính sách này cho phép bạn chỉ định xem người dùng có thể đăng nhập vào <ph name="PRODUCT_NAME" /> bằng tài khoản của họ và sử dụng các dịch vụ liên quan đến tài khoản (chẳng hạn như tính năng Đồng bộ hoá trên <ph name="PRODUCT_NAME" />) hay không.
+
+      Nếu bạn đặt chính sách này thành "Vô hiệu hoá đăng nhập vào trình duyệt", thì người dùng sẽ không thể đăng nhập vào trình duyệt và sử dụng dịch vụ dựa trên tài khoản. Trong trường hợp này, các tính năng ở cấp trình duyệt (chẳng hạn như tính năng Đồng bộ hoá trên <ph name="PRODUCT_NAME" />) sẽ không sử dụng được và không có sẵn. Trên <ph name="IOS_NAME" /> và <ph name="ANDROID_NAME" />, nếu người dùng đã đăng nhập và bạn đặt chính sách này thành "Tắt", thì người dùng sẽ bị đăng xuất ngay lập tức. Trên các nền tảng khác, người dùng sẽ bị đăng xuất vào lần tới khi họ chạy <ph name="PRODUCT_NAME" />. Trên tất cả nền tảng, dữ liệu hồ sơ trên thiết bị của họ (chẳng hạn như dấu trang, mật khẩu, v.v.) sẽ được giữ nguyên và vẫn có thể sử dụng được. Người dùng vẫn có thể đăng nhập và sử dụng các dịch vụ web của Google như Gmail.
+
+      Nếu bạn đặt chính sách này thành "Cho phép đăng nhập vào trình duyệt", thì người dùng sẽ được phép đăng nhập vào trình duyệt. Trên tất cả nền tảng, ngoại trừ <ph name="IOS_NAME" />, người dùng sẽ tự động được đăng nhập vào trình duyệt sau khi đăng nhập vào các dịch vụ web của Google như Gmail. Được đăng nhập vào trình duyệt nghĩa là trình duyệt sẽ lưu giữ thông tin tài khoản của người dùng. Tuy nhiên, việc này không có nghĩa là tính năng Đồng bộ hoá trên <ph name="PRODUCT_NAME" /> sẽ bật theo mặc định. Người dùng phải chọn sử dụng riêng tính năng này. Nếu bạn bật chính sách này, người dùng sẽ không thể tắt chế độ cài đặt cho phép đăng nhập vào trình duyệt. Để kiểm soát việc có cho phép tính năng Đồng bộ hoá trên <ph name="PRODUCT_NAME" /> hay không, hãy sử dụng chính sách <ph name="SYNC_POLICY_NAME" />.
+
+      Nếu bạn đặt chính sách này thành "Buộc đăng nhập vào trình duyệt", thì người dùng sẽ thấy hộp thoại lựa chọn tài khoản và phải chọn một tài khoản rồi đăng nhập vào tài khoản đó để sử dụng trình duyệt. Điều này đảm bảo rằng đối với tài khoản được quản lý, các chính sách liên kết với tài khoản sẽ được áp dụng và thực thi. Trên <ph name="MS_WIN_NAME" />, <ph name="MAC_OS_NAME" /> và <ph name="LINUX_OS_NAME" />, giá trị mặc định của <ph name="GUEST_MODE_POLICY_NAME" /> sẽ được đặt thành tắt và các hồ sơ hiện tại chưa đăng nhập sẽ bị khoá và không thể truy cập được sau khi bạn bật chính sách này. Để biết thêm thông tin, hãy xem bài viết sau trên trung tâm trợ giúp: https://support.google.com/chrome/?p=force_browser_signin. Trên <ph name="ANDROID_NAME" />, lựa chọn này được hỗ trợ từ phiên bản 153. Ở các phiên bản cũ hơn, lựa chọn này sẽ trở lại là "Cho phép đăng nhập vào trình duyệt".
+
+      Nếu bạn không đặt chính sách này thì người dùng có thể chọn cho phép đăng nhập vào trình duyệt trong phần cài đặt của <ph name="PRODUCT_NAME" /> và dùng lựa chọn đó khi thấy phù hợp.</translation>
 <translation id="8977192934280677167">Cho phép truy cập vào mục tìm kiếm trên trình đơn ngữ cảnh dựa trên nhà cung cấp dịch vụ tìm kiếm mặc định</translation>
 <translation id="8979452496746546475">Không cho phép giáo viên gửi bản chép lời cho học viên.</translation>
 <translation id="8983537551095611459">Định cấu hình danh sách các mã tiện ích được miễn trừ khỏi quy trình xóa phiên khách được quản lý hạn chế</translation>

@@ -5,6 +5,7 @@
 <translation id="1275718070701477396">Dipilih</translation>
 <translation id="1356944128023012143">Senarai peranti tersegerak dan tab pilihan pada peranti yang akan dipulihkan pada aliran kerja pemulihan terbaharu ditutup.</translation>
 <translation id="1816430105422765050">Tukar kepada peranti tersegerak lain dalam bahagian item menu ini.</translation>
+<translation id="2279895109976596821">Pilih kumpulan tab <ph name="GROUP_TITLE" /></translation>
 <translation id="2575169127313449202">Anda boleh mendapatkan tab daripada peranti yang disenaraikan di bawah</translation>
 <translation id="3575801299326994724">Semak tab pilihan daripada peranti semasa yang dipilih untuk dipulihkan.</translation>
 <translation id="3665329097964129553">{TABS_COUNT,plural, =1{<ph name="TABS_COUNT_ONE" /> tab, terakhir dikemaskinikan: <ph name="TIME_SINCE_MODIFIED" />}other{<ph name="TABS_COUNT_MANY" /> tab, terakhir dikemaskinikan: <ph name="TIME_SINCE_MODIFIED" />}}</translation>
@@ -21,4 +22,5 @@
 <translation id="7927711904086083099">Tidak dipilih</translation>
 <translation id="8003146088970081079">Pilih peranti untuk mendapatkan tab anda</translation>
 <translation id="8019269305087157499">Buka daripada</translation>
+<translation id="8534376667493353823">Sudah dibuka</translation>
 </translationbundle>

@@ -95,6 +95,7 @@
 <translation id="1086486568852410168">Пошук праз Google Аб’ектыў</translation>
 <translation id="1090126737595388931">Няма праграм, якія працуюць у фонавым рэжыме</translation>
 <translation id="109038914521989341">Укажыце прычыну друкавання гэтых даных:</translation>
+<translation id="1092336815781089546">Выключыце, каб пераключыць старонку ў рэжым канцэнтрацыі ўвагі</translation>
 <translation id="1094158807129647987">Задаць пытанне па тэме "<ph name="SELECTION" />"</translation>
 <translation id="1095879482467973146">Менеджар пароляў Google (вэб-версія)</translation>
 <translation id="1097016918605049747">Перакласці старонку не ўдалося</translation>
@@ -1913,6 +1914,7 @@
 <translation id="3088052000289932193">Сайт выкарыстоўвае MIDI</translation>
 <translation id="3088325635286126843">&amp;Перайменаваць...</translation>
 <translation id="3089137131053189723">Пошукавы запыт выдалены</translation>
+<translation id="3089311951553368322">Прома-акцыя адхілена</translation>
 <translation id="3093714882666365141">Не дазваляць сайтам усталёўваць апрацоўшчыкі плацяжоў</translation>
 <translation id="3094521107841754472">Цана змянілася з <ph name="PREVIOUS_PRICE" /> на <ph name="CURRENT_PRICE" />.</translation>
 <translation id="3099754485438181407">Паспрабуйце новы стыль у наладах. Вы заўсёды можаце вярнуцца да класічнага выгляду.</translation>
@@ -2927,6 +2929,7 @@
 <translation id="4135370802895537423">Адкрыць спасылку ў правым акне</translation>
 <translation id="4137923333452716643">Вылучыце тэкст, які неабходна адкрыць у рэжыме чытання</translation>
 <translation id="413915106327509564"><ph name="WINDOW_TITLE" /> – падключана прылада HID</translation>
+<translation id="4142827529465076053">Захаваны набор: <ph name="PRESET_NAME" /></translation>
 <translation id="4146026355784316281">Заўсёды адкрываць з дапамогай сістэмнага сродку прагляду</translation>
 <translation id="4148957013307229264">Ідзе ўсталяванне...</translation>
 <translation id="4150201353443180367">Дысплэй</translation>
@@ -4499,6 +4502,7 @@
   Ступень адкрытага ключа (бітаў – <ph name="PUBLIC_EXPONENT_NUM_BITS" />):
   <ph name="EXPONENT_HEX_DUMP" /></translation>
 <translation id="5915207966717429886">Дазволіць захоўваць даныя</translation>
+<translation id="5915683862610989323">Запланаваць на пазнейшы час</translation>
 <translation id="5916664084637901428">Уключана</translation>
 <translation id="59174027418879706">Уключана</translation>
 <translation id="5922493635960054020">Доступ да ўдасканальніка JavaScript на сайтах, якія наведваюцца ўпершыню, будзе блакіравацца. Патрабуецца Бяспечны прагляд</translation>
@@ -6012,6 +6016,7 @@
 <translation id="7517292544534877198">Прымяняць да пароляў, якія захоўваюцца ва Уліковым запісе Google, стандартнае шыфраванне Google</translation>
 <translation id="7517959947270534934">Удзельнік сямейнай групы не можа атрымаць паролі. Папрасіце абнавіць Chrome і сінхранізаваць паролі.</translation>
 <translation id="7518079994230200553">Гэты варыянт зараз недаступны.</translation>
+<translation id="7518369641379048523">Вы пераключыліся на вертыкальныя ўкладкі</translation>
 <translation id="752021853309481824">Каб выкарыстоўваць сваю захаваную інфармацыю і іншыя даныя на ўсіх сваіх прыладах, увайдзіце ў сістэму як <ph name="EMAIL" /></translation>
 <translation id="752098910262610337">Паказаць спалучэнні клавіш</translation>
 <translation id="7521805955117875767">Панэль закладак была схавана, бо вы яе даўно не выкарыстоўвалі</translation>
@@ -6460,6 +6465,7 @@
 <translation id="803639495237134713">Наладзіць спалучэнне клавіш</translation>
 <translation id="8036504271468642248">Папярэдні сказ</translation>
 <translation id="8037117027592400564">Чытаць увесь тэкст, выкарыстоўваючы сінтэзатар маўлення</translation>
+<translation id="8037262207035689217">Пераключана на набор: <ph name="PRESET_NAME" /></translation>
 <translation id="8037357227543935929">Запытаць (стандартна)</translation>
 <translation id="803771048473350947">Файл</translation>
 <translation id="8037801708772278989">Праверка праводзілася толькі што</translation>

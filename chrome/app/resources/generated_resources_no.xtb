@@ -886,6 +886,7 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="1947136734041527201">Lar deg logge på nettsteder med kontoer du har hos identitetstjenester</translation>
 <translation id="1949054568937504107">Populært i regionen din</translation>
 <translation id="1949332606889020901">Programstopp-ID-er</translation>
+<translation id="1949393936404125385"><ph name="MEMORY" /> (<ph name="MEMORY_LIVE" /> aktiv)</translation>
 <translation id="1949980990364952348">Appnavn</translation>
 <translation id="1951823516285577843">Finn et alternativ</translation>
 <translation id="1953626242273481999">Vil du tillate ekstern feilsøking?</translation>
@@ -2107,6 +2108,7 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="3275464924531706548">Skjul <ph name="HEADER" /></translation>
 <translation id="3275778913554317645">Åpne som vindu</translation>
 <translation id="3277325180914877290">Forstørr teksten</translation>
+<translation id="3278775704893809168">Hold sidetitler synlige og administrer fanegrupper enkelt ved å bytte til vertikale faner</translation>
 <translation id="3280237271814976245">L&amp;agre som...</translation>
 <translation id="3280243678470289153">Bli værende i Chrome</translation>
 <translation id="3282210178675490297">Deler en fane med <ph name="APP_NAME" /></translation>
@@ -2848,6 +2850,7 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="4029556917477724407">Tilbake fra siden <ph name="PAGE_TITLE" /></translation>
 <translation id="4031179711345676612">Mikrofonen er tillatt</translation>
 <translation id="4031527940632463547">Sensorene er blokkerte</translation>
+<translation id="4032175885665689035">For mange faner?</translation>
 <translation id="4033471457476425443">Legg til ny mappe</translation>
 <translation id="4033963223187371752">Sikre nettsteder kan bygge inn innhold som bilder eller nettrammer som ikke er sikre</translation>
 <translation id="4034824040120875894">Skriver</translation>
@@ -6439,6 +6442,7 @@ Oppbevar nøkkelfilen på et trygt sted. Du får bruk for den når du skal oppre
 <translation id="8018298733481692628">Vil du slette denne profilen?</translation>
 <translation id="8018313076035239964">Kontroller hva slags informasjon nettsteder kan bruke, og hva slags innhold de kan vise deg</translation>
 <translation id="801927266093816478">Administrer hvordan nettsteder bruker informasjonskapsler og dataene dine</translation>
+<translation id="8019287756929464919">Noen av disse funksjonene sender data til Google. Gjennomgå de relevante innstillingene for å få mer informasjon</translation>
 <translation id="802154636333426148">Nedlastingen mislyktes</translation>
 <translation id="8023133589013344428">Administrer språk i ChromeOS Flex-innstillingene</translation>
 <translation id="8023801379949507775">Oppdater utvidelser nå</translation>
@@ -6579,6 +6583,7 @@ Oppbevar nøkkelfilen på et trygt sted. Du får bruk for den når du skal oppre
 <translation id="8163152278172770963">Ikke la nettsteder bruke bilde-i-bilde automatisk</translation>
 <translation id="8163708146810922598">eldste</translation>
 <translation id="8164842729077473463">Fortsett å blokkere dette nettstedet fra å bruke identifikatorer til å spille av beskyttet innhold</translation>
+<translation id="8165789580595874008">Prøv det nå</translation>
 <translation id="8168423969194642240">Nå kan du surfe med Gemini som er laget for arbeid. Den kan finne informasjon eller gi svar basert på organisasjonens filer og tjenester.</translation>
 <translation id="8168435359814927499">Innhold</translation>
 <translation id="8169165065843881617">{NUM_TABS,plural, =1{Legg fanen til på leselisten}other{Legg fanene til på leselisten}}</translation>
@@ -6670,6 +6675,7 @@ Oppbevar nøkkelfilen på et trygt sted. Du får bruk for den når du skal oppre
 <translation id="8260177673299865994">Forbedre nedlastingsbeskyttelsen</translation>
 <translation id="8261378640211443080">Denne utvidelsen er ikke oppført i <ph name="IDS_EXTENSION_WEB_STORE_TITLE" />, og kan ha blitt lagt uten at du har vært klar over det.</translation>
 <translation id="8261506727792406068">Slett</translation>
+<translation id="8262511836401011407">Se mer av sidetitlene</translation>
 <translation id="8263149565724023141">Relaterte apper</translation>
 <translation id="8263228331881858381">Passnøkkelen er lagret</translation>
 <translation id="8264024885325823677">Denne innstillingen administreres av administratoren.</translation>
@@ -6792,6 +6798,7 @@ Oppbevar nøkkelfilen på et trygt sted. Du får bruk for den når du skal oppre
 <translation id="8398877366907290961">Fortsett likevel</translation>
 <translation id="8399282673057829204">Se passordet</translation>
 <translation id="8399889560226245071">{SELECTED_ITEMS,plural, =0{Bokmerker}=1{Bokmerker ({SELECTED_ITEMS})}other{Bokmerker ({SELECTED_ITEMS})}}</translation>
+<translation id="8401381774125364040">Prøv å flytte fanene til siden</translation>
 <translation id="8403807918453631441"><ph name="BRAND" /> kan sjekke passordene dine når du lagrer dem</translation>
 <translation id="8405118833120731611">{0,plural, =1{Lukk denne profilen}other{Lukk denne profilen (# vinduer)}}</translation>
 <translation id="8407199357649073301">Loggnivå:</translation>

@@ -248,6 +248,7 @@
 <translation id="1689333818294560261">Nik</translation>
 <translation id="169048873465870056">Varaq olib tashlanib, guruh oʻchirilsinmi?</translation>
 <translation id="1692115862433274081">Boshqa hisobdan foydalanish</translation>
+<translation id="1692775886887472370">Avtomatik kezish rejasini koʻrib chiqish</translation>
 <translation id="1698090540708020240">Parollarni import qilish…</translation>
 <translation id="1700629756560807968"><ph name="NUMBER_OF_SELECTED_BOOKMARKS" /> ta xatcho‘p tanlandi</translation>
 <translation id="1702583479431863204">Sayt yechib olindi</translation>
@@ -397,6 +398,7 @@
 <translation id="2155663190508912427">1 oydan keyin oʻchirish</translation>
 <translation id="2161446265348023004">Ochiq oynaga almashish</translation>
 <translation id="2164946989711475905">Kirish…</translation>
+<translation id="2169879829959363619">Gemini vazifani bajarish uchun qaysi saytlardan foydalanishni oʻzi hal qiladi va shaxsiy axborotingizni ulashishi mumkin. Vazifalar bajarilayotgan vaqtda Gemini amallari uchun masʼuliyat sizning zimmangizda boʻladi.</translation>
 <translation id="2175927920773552910">QR kod</translation>
 <translation id="2180338296831857171">Manzillarni oʻchirish</translation>
 <translation id="218350106843433823">Parol va kalitlarni avtomatik kiritish</translation>
@@ -735,6 +737,7 @@
 <translation id="3254806613790954367">Barcha qurilmalarda ochilgan oxirgi sahifa</translation>
 <translation id="325717987950204592">“Maxfiylik va xavfsizlik” bandini tanlang</translation>
 <translation id="3259451381796379533">Bu hisobda Gemini ishlamaydi. Boshqa Google hisobidan kiring.</translation>
+<translation id="3265340268770723962">Rejani tasdiqlash</translation>
 <translation id="3265736395246760288">Istalgan sinxronlangan qurilmangizda hisobga tezroq kiring.</translation>
 <translation id="3268166994745151153">Bunda hozirgi jarayoningiz saqlanib qolmaydi</translation>
 <translation id="3272527697863656322">Bekor qilish</translation>
@@ -1496,6 +1499,7 @@ Handoff funksiyasini faqatgina Chrome sozlamalarida emas, balki qurilma sozlamal
 <translation id="5669528293118408608">www</translation>
 <translation id="5676124785522323481">Ulangan ilovalarni boshqarish</translation>
 <translation id="567881659373499783"><ph name="PRODUCT_VERSION" />-versiya</translation>
+<translation id="5681317534997853121">Gemini xizmatidan ehtiyotkorlik va <ph name="BEGIN_LINK" />xavfsizlik<ph name="END_LINK" /> bilan foydalaning. Siz vazifa davomida Gemini amallari, jumladan, xatolar va xaridlar kabi <ph name="BEGIN_LINK" />kutilmagan natijalar<ph name="END_LINK" /> uchun javobgarsiz.</translation>
 <translation id="5683499062697987550">Parollarni Google hisobiga saqlashda va ulardan foydalanish uchun shaxsingizni tasdiqlang.</translation>
 <translation id="5684761169742812828">Parol internet maʼlumotlari sizib chiqishida oshkor qilingan. Hozir uni almashtira olmasangiz, Google buni keyinroq qilishni unutmaslik uchun ogohlantirish qoldirishni tavsiya qiladi.</translation>
 <translation id="5691020463738411542">Xavfsiz kezish sozlamalarini qurilmalararo sinxronlang</translation>
@@ -2567,6 +2571,7 @@ Istalgan vaqtda qayta ishga tushirishingiz mumkin.</translation>
 <translation id="8900845556227858314">Brauzer ilovasi</translation>
 <translation id="8903042868629070803">Agar 18 yoshdan katta boʻlsangiz, Google tarixingizdan <ph name="BEGIN_LINK" />generativ AI modellarini oʻrgatish<ph name="END_LINK" /> uchun ham foydalanadi. Istalgan vaqtda kelgusi chatlar uchun <ph name="BEGIN_LINK" />buni faolsizlantirishingiz<ph name="END_LINK" /> mumkin.</translation>
 <translation id="890565330728586731">Orqaga</translation>
+<translation id="8907218563710492903">Har doim</translation>
 <translation id="8907722425137681851">Sahifa ichidan qidirish…</translation>
 <translation id="8909135823018751308">Ulashish…</translation>
 <translation id="8909459547399237818">Parollar menejerini tanlang, keyin Vidjet kiritishni bosing</translation>

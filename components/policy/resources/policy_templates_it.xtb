@@ -8837,11 +8837,6 @@ Nota: questa policy si applica solo alle piattaforme che supportano le estension
       Per informazioni dettagliate sui pattern <ph name="URL_LABEL" /> validi, visita la pagina https://chromeenterprise.google/policies/url-patterns. <ph name="WILDCARD_VALUE" /> non è un valore accettato per questa policy.</translation>
 <translation id="6362589180545896213">Disattiva decodifica video hardware GPU</translation>
 <translation id="6362805033373293870">Consenti Organizza schede senza migliorare i modelli di AI.</translation>
-<translation id="6362856770865555544">Se la policy viene impostata su Attivata o se non viene configurata, l'ottimizzazione WPAD (Web Proxy Auto-Discovery) viene attivata in <ph name="PRODUCT_NAME" />.
-
-      Se viene impostata su Disattivata, l'ottimizzazione WPAD viene disattivata, aumentando così i tempi di attesa da parte di <ph name="PRODUCT_NAME" /> dei server WPAD basati su DNS.
-
-      Gli utenti non possono modificare l'impostazione dell'ottimizzazione WPAD, a prescindere dalla configurazione della policy.</translation>
 <translation id="6363485842496031347">L'impostazione della scorciatoia Elimina usa la scorciatoia che contiene il tasto di modifica Alt</translation>
 <translation id="6364336078281746235">Forza la priorità in primo piano per URL specifici</translation>
 <translation id="6366574325767783825">Se la policy viene impostata su True o non viene impostata, <ph name="PRODUCT_NAME" /> accetterà i contenuti web pubblicati con la tecnologia Signed HTTP Exchange.

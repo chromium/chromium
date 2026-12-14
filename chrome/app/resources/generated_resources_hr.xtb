@@ -879,6 +879,7 @@ Zaporke uvijek možete provjeriti u odjeljku <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="1947136734041527201">Omogućuje vam da se prijavite na web-lokacije pomoću računa koji imate na usluzi za identitet</translation>
 <translation id="1949054568937504107">Popularno u vašoj regiji</translation>
 <translation id="1949332606889020901">ID-ovi rušenja</translation>
+<translation id="1949393936404125385"><ph name="MEMORY" /> (<ph name="MEMORY_LIVE" /> aktivno)</translation>
 <translation id="1949980990364952348">Naziv aplikacije</translation>
 <translation id="1951823516285577843">Pronađi alternativu</translation>
 <translation id="1953626242273481999">Želite li omogućiti daljinsko uklanjanje programskih pogrešaka?</translation>
@@ -2097,6 +2098,7 @@ Zaporke uvijek možete provjeriti u odjeljku <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="3275464924531706548">Sažmi <ph name="HEADER" /></translation>
 <translation id="3275778913554317645">Otvori kao prozor</translation>
 <translation id="3277325180914877290">Uvećanje teksta</translation>
+<translation id="3278775704893809168">Neka naslovi stranica ostanu vidljivi i jednostavno upravljajte grupama kartica prebacivanjem na okomite kartice</translation>
 <translation id="3280237271814976245">Spremi &amp;kao...</translation>
 <translation id="3280243678470289153">Ostani u Chromeu</translation>
 <translation id="3282210178675490297">Jedna kartica dijeli se s aplikacijom <ph name="APP_NAME" /></translation>
@@ -2840,6 +2842,7 @@ Zaporke uvijek možete provjeriti u odjeljku <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="4029556917477724407">Povratak sa stranice <ph name="PAGE_TITLE" /></translation>
 <translation id="4031179711345676612">Mikrofon je dopušten</translation>
 <translation id="4031527940632463547">Senzori su blokirani</translation>
+<translation id="4032175885665689035">Previše kartica?</translation>
 <translation id="4033471457476425443">Dodajte novu mapu</translation>
 <translation id="4033963223187371752">Sigurne web-lokacije mogu ugraditi sadržaj poput slika ili web-okvira koji nisu sigurni</translation>
 <translation id="4034824040120875894">Pisač</translation>
@@ -2946,6 +2949,7 @@ Zaporke uvijek možete provjeriti u odjeljku <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="4172051516777682613">Uvijek prikaži</translation>
 <translation id="4172944993779635350">Vaša zaporka za <ph name="URL" /> spremljena je samo na ovaj uređaj. Da biste je upotrebljavali na svojim drugim uređajima, spremite je na svoj račun.</translation>
 <translation id="4173129130568053653">Gemini vam može pomoći s rezervacijom termina, izradom košarica ili obavljanjem drugih zadataka koje mu dodijelite.</translation>
+<translation id="4174920474171386888">Želite li ponovno upotrijebiti Gemini u Chromeu? Gumbu Gemini pri vrhu prozora uvijek možete pristupiti samo jednim klikom.</translation>
 <translation id="4175137578744761569">Svijetloljubičasta i bijela</translation>
 <translation id="4176463684765177261">Onemogućeno</translation>
 <translation id="4176864026061939326">Ovo je upravljani uređaj. Administrator vašeg uređaja zahtijeva novi profil za račun <ph name="USER_EMAIL_ADDRESS" /></translation>
@@ -3921,6 +3925,7 @@ Zaporke uvijek možete provjeriti u odjeljku <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="5235050375939235066">Želite li deinstalirati aplikaciju?</translation>
 <translation id="5235750401727657667">Zamijenite stranicu koja se prikazuje prilikom otvaranja nove kartice</translation>
 <translation id="5235961530490811036">Predlaže ispravke za pravopis, gramatiku i interpunkciju dok tipkate</translation>
+<translation id="5237529163603674330">Sljedeći put kad želite postaviti pitanje o stranici, kliknite ovdje</translation>
 <translation id="5238301240406177137">Spremi na račun</translation>
 <translation id="523862956770478816">Dopuštenja za web-lokacije</translation>
 <translation id="5240247138804326767">Uredi podijeljeni prikaz</translation>
@@ -3946,6 +3951,7 @@ Zaporke uvijek možete provjeriti u odjeljku <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="526622169288322445">Više radnji za: <ph name="ADDRESS_SUMMARY" /></translation>
 <translation id="5267544731219369573">Da biste upotrebljavali vještine, prijavite se u Chrome Google računom na kojem je omogućen Gemini u Chromeu</translation>
 <translation id="5267572070504076962">Uključite sigurno pregledavanje da biste se zaštitili od opasnih web-lokacija</translation>
+<translation id="5269594127152097328">Ništa nije zatvoreno u posljednje vrijeme</translation>
 <translation id="5269659747698455324">Otključajte svoje pristupne ključeve</translation>
 <translation id="5269977353971873915">Ispis nije uspio</translation>
 <translation id="5271124474068841290">Trenutačna kartica dijeli se s Geminijem, čak i ako promijenite karticu. Vaši se podaci ne upotrebljavaju za poboljšanje generativnih AI modela.</translation>
@@ -4331,6 +4337,7 @@ Zaporke uvijek možete provjeriti u odjeljku <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="5723508132121499792">Nema pokrenutih pozadinskih aplikacija</translation>
 <translation id="5724723163580775373">Široki fokus</translation>
 <translation id="5725112283692663422">Pošaljite povratne informacije za izradu teme uz pomoć AI-ja</translation>
+<translation id="5726517098373055214">Sljedeći put kad želite postaviti pitanje o stranici, kliknite ovdje ili pritisnite <ph name="HOTKEY" /></translation>
 <translation id="5727728807527375859">Proširenja, aplikacije i teme mogu naštetiti vašem računalu. Sigurno želite nastaviti?</translation>
 <translation id="5728072125198221967">Povezane Googleove usluge</translation>
 <translation id="5729712731028706266">&amp;Prikaži</translation>
@@ -4819,6 +4826,7 @@ Zaporke uvijek možete provjeriti u odjeljku <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="6273677812470008672">Kvaliteta</translation>
 <translation id="6276246115230302286">Da biste brzo pristupili svojim omiljenim web-lokacijama pomoću oznaka sa svih svojih uređaja, prijavite se kao <ph name="EMAIL" /></translation>
 <translation id="6277105963844135994">Privremeni prekid mreže</translation>
+<translation id="6278129681073705328">Sljedeći put kad želite postaviti pitanje o stranici, odaberite gumb Gemini pri vrhu prozora</translation>
 <translation id="6278428485366576908">Tema</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">Upravljajte svojim &amp;Google računom</translation>
@@ -5632,6 +5640,7 @@ Imate još # ugroženih zaporki. Google upravitelj zaporki preporučuje da odmah
 <translation id="7137771508221868414">Izbrisat će se <ph name="TOTAL_USAGE" /> podataka koje su spremile web-lokacije i instalirane aplikacije</translation>
 <translation id="7138678301420049075">Ostalo</translation>
 <translation id="7141844554192012199">Provjera</translation>
+<translation id="7142647359534494366">Želite li ponovno upotrijebiti Gemini u Chromeu? Uvijek mu možete pristupiti samo jednim klikom.</translation>
 <translation id="714301620504747562">Pregledavanje i pretraživanje brže je od standardnog predučitavanja.</translation>
 <translation id="7144856456372460176">Instaliraj <ph name="APP" />...</translation>
 <translation id="7144878232160441200">Pokušaj ponovno</translation>
@@ -6426,6 +6435,7 @@ Ključnu datoteku čuvajte na sigurnom mjestu. Trebat će vam za stvaranje novih
 <translation id="8018298733481692628">Želite li izbrisati ovaj profil?</translation>
 <translation id="8018313076035239964">Kontrolirajte koje informacije web-lokacije mogu upotrebljavati i koji vam sadržaj mogu prikazivati</translation>
 <translation id="801927266093816478">Upravljajte načinom na koji web-lokacije upotrebljavaju kolačiće i vaše podatke</translation>
+<translation id="8019287756929464919">Neke od tih značajki šalju podatke Googleu. Pojedinosti potražite u relevantnim postavkama</translation>
 <translation id="802154636333426148">Preuzimanje nije uspjelo</translation>
 <translation id="8023133589013344428">Upravljajte jezicima u postavkama ChromeOS Flexa</translation>
 <translation id="8023801379949507775">Ažuriraj proširenja sada</translation>
@@ -6450,6 +6460,7 @@ Ključnu datoteku čuvajte na sigurnom mjestu. Trebat će vam za stvaranje novih
 <translation id="803771048473350947">Datoteka</translation>
 <translation id="8037801708772278989">Provjera je upravo izvršena</translation>
 <translation id="8038111231936746805">(zadano)</translation>
+<translation id="8040059848165158050">Kartice i prozori koje zatvorite prikazuju se ovdje sat vremena.</translation>
 <translation id="804060420274176929">Podsjeti me na iOS-u</translation>
 <translation id="8041089156583427627">Slanje povratnih informacija</translation>
 <translation id="8041093619605951337">Sretno</translation>
@@ -6565,6 +6576,7 @@ Ključnu datoteku čuvajte na sigurnom mjestu. Trebat će vam za stvaranje novih
 <translation id="8163152278172770963">Ne dopuštaj web-lokacijama automatski unos slike u slici</translation>
 <translation id="8163708146810922598">najstarija</translation>
 <translation id="8164842729077473463">Nastavite blokirati upotrebu identifikatora za reprodukciju zaštićenog sadržaja na toj web-lokaciji</translation>
+<translation id="8165789580595874008">Isprobajte odmah</translation>
 <translation id="8168423969194642240">Sada možete pregledavati uz Gemini koji je izrađen za posao. Može pronaći informacije ili pružiti odgovore utemeljene na datotekama i uslugama vaše organizacije.</translation>
 <translation id="8168435359814927499">Sadržaj</translation>
 <translation id="8169165065843881617">{NUM_TABS,plural, =1{Dodaj karticu na popis za čitanje}one{Dodaj kartice na popis za čitanje}few{Dodaj kartice na popis za čitanje}other{Dodaj kartice na popis za čitanje}}</translation>
@@ -6656,6 +6668,7 @@ Ključnu datoteku čuvajte na sigurnom mjestu. Trebat će vam za stvaranje novih
 <translation id="8260177673299865994">Poboljšajte zaštitu preuzimanja</translation>
 <translation id="8261378640211443080">To proširenje nije navedeno u trgovini <ph name="IDS_EXTENSION_WEB_STORE_TITLE" /> i možda je dodano bez vašeg znanja.</translation>
 <translation id="8261506727792406068">Izbriši</translation>
+<translation id="8262511836401011407">Pogledajte veći dio naslova stranica</translation>
 <translation id="8263149565724023141">Povezane aplikacije</translation>
 <translation id="8263228331881858381">Pristupni je ključ spremljen</translation>
 <translation id="8264024885325823677">Tom postavkom upravlja vaš administrator.</translation>
@@ -6778,6 +6791,7 @@ Ključnu datoteku čuvajte na sigurnom mjestu. Trebat će vam za stvaranje novih
 <translation id="8398877366907290961">Svejedno nastavi</translation>
 <translation id="8399282673057829204">Prikaži zaporku</translation>
 <translation id="8399889560226245071">{SELECTED_ITEMS,plural, =0{Oznake}=1{Oznake ({SELECTED_ITEMS})}one{Oznake ({SELECTED_ITEMS})}few{Oznake ({SELECTED_ITEMS})}other{Oznake ({SELECTED_ITEMS})}}</translation>
+<translation id="8401381774125364040">Pokušajte premjestiti kartice na stranu</translation>
 <translation id="8403807918453631441"><ph name="BRAND" /> može provjeriti vaše zaporke kad ih spremite</translation>
 <translation id="8405118833120731611">{0,plural, =1{Zatvori ovaj profil}one{Zatvori ovaj profil (# prozor)}few{Zatvori ovaj profil (# prozora)}other{Zatvori ovaj profil (# prozora)}}</translation>
 <translation id="8407199357649073301">Razina zapisnika:</translation>
@@ -7375,6 +7389,7 @@ To može uključivati informacije o instaliranom softveru, datotekama, vašem pr
 <translation id="9042893549633094279">Privatnost i sigurnost</translation>
 <translation id="9043264199499366189">Pretplata na događaje sustava ChromeOS Flex</translation>
 <translation id="9046240419485318563">Pregledajte memoriju</translation>
+<translation id="9047064072195978514">Sljedeći put kad želite postaviti pitanje o stranici, odaberite gumb Gemini pri vrhu prozora ili pritisnite <ph name="HOTKEY" /></translation>
 <translation id="9050666287014529139">Zaporka</translation>
 <translation id="905137631551495997">Proširenja</translation>
 <translation id="905145695813415387">Mapa <ph name="LOCAL_FOLDER" /> sprema se samo na ovaj uređaj. Ako tu mapu premjestite u mapu <ph name="LOCAL_FOLDER" />, više joj nećete moći pristupiti na drugim uređajima.</translation>

@@ -879,6 +879,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="1947136734041527201">Permite-lhe iniciar sessão em Websites com a conta que tem num serviço de identidade</translation>
 <translation id="1949054568937504107">Popular na sua região</translation>
 <translation id="1949332606889020901">IDs de falhas de sistema</translation>
+<translation id="1949393936404125385"><ph name="MEMORY" /> (<ph name="MEMORY_LIVE" /> em direto)</translation>
 <translation id="1949980990364952348">Nome da app</translation>
 <translation id="1951823516285577843">Encontrar alternativa</translation>
 <translation id="1953626242273481999">Permitir depuração remota?</translation>
@@ -2097,6 +2098,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="3275464924531706548">Reduzir <ph name="HEADER" /></translation>
 <translation id="3275778913554317645">Abrir como janela</translation>
 <translation id="3277325180914877290">Aumentar o tamanho do texto</translation>
+<translation id="3278775704893809168">Mantenha os títulos das páginas visíveis e faça a gestão dos grupos de separadores facilmente ao mudar para separadores verticais</translation>
 <translation id="3280237271814976245">Guard&amp;ar como...</translation>
 <translation id="3280243678470289153">Permanecer no Chrome</translation>
 <translation id="3282210178675490297">A partilhar um separador com <ph name="APP_NAME" />…</translation>
@@ -2841,6 +2843,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="4029556917477724407">Voltar à página <ph name="PAGE_TITLE" /></translation>
 <translation id="4031179711345676612">Microfone permitido</translation>
 <translation id="4031527940632463547">Sensores bloqueados</translation>
+<translation id="4032175885665689035">Separadores sobrecarregados?</translation>
 <translation id="4033471457476425443">Adicionar nova pasta</translation>
 <translation id="4033963223187371752">Os sites seguros podem incorporar conteúdo como imagens ou frames da Web que não são seguros</translation>
 <translation id="4034824040120875894">Impressora</translation>
@@ -6438,6 +6441,7 @@ Mantenha o seu ficheiro de chave num local seguro, pois irá precisar dele para 
 <translation id="8018298733481692628">Eliminar este perfil?</translation>
 <translation id="8018313076035239964">Controle as informações que os Sites podem utilizar e os conteúdos que podem apresentar</translation>
 <translation id="801927266093816478">Faça a gestão da forma como os sites usam os cookies e os seus dados</translation>
+<translation id="8019287756929464919">Algumas destas funcionalidades enviam dados para a Google. Reveja as definições relevantes para ver detalhes</translation>
 <translation id="802154636333426148">Falha ao transferir</translation>
 <translation id="8023133589013344428">Gerir idiomas nas definições do ChromeOS Flex</translation>
 <translation id="8023801379949507775">Atualizar extensões agora</translation>
@@ -6579,6 +6583,7 @@ Mantenha o seu ficheiro de chave num local seguro, pois irá precisar dele para 
 <translation id="8163152278172770963">Não permitir que os sites entrem automaticamente no modo ecrã no ecrã</translation>
 <translation id="8163708146810922598">mais antigos</translation>
 <translation id="8164842729077473463">Continuar a impedir que este site use identificadores para reproduzir conteúdo protegido</translation>
+<translation id="8165789580595874008">Experimentar agora</translation>
 <translation id="8168423969194642240">Já pode navegar com o Gemini que foi criado para o trabalho. Este pode encontrar informações ou dar respostas ancoradas nos ficheiros e serviços da sua organização.</translation>
 <translation id="8168435359814927499">Conteúdo</translation>
 <translation id="8169165065843881617">{NUM_TABS,plural, =1{Adicionar separador à lista de leitura}other{Adicionar separadores à lista de leitura}}</translation>
@@ -6670,6 +6675,7 @@ Mantenha o seu ficheiro de chave num local seguro, pois irá precisar dele para 
 <translation id="8260177673299865994">Melhore a proteção das transferências</translation>
 <translation id="8261378640211443080">Esta extensão não está listada no <ph name="IDS_EXTENSION_WEB_STORE_TITLE" /> e é possível que tenha sido adicionada sem o seu conhecimento.</translation>
 <translation id="8261506727792406068">Eliminar</translation>
+<translation id="8262511836401011407">Veja mais títulos das suas páginas</translation>
 <translation id="8263149565724023141">Aplicações relacionadas</translation>
 <translation id="8263228331881858381">Chave de acesso guardada</translation>
 <translation id="8264024885325823677">Esta definição é gerida pelo seu administrador.</translation>
@@ -6792,6 +6798,7 @@ Mantenha o seu ficheiro de chave num local seguro, pois irá precisar dele para 
 <translation id="8398877366907290961">Prosseguir</translation>
 <translation id="8399282673057829204">Ver palavra-passe</translation>
 <translation id="8399889560226245071">{SELECTED_ITEMS,plural, =0{Marcadores}=1{Marcadores ({SELECTED_ITEMS})}other{Marcadores ({SELECTED_ITEMS})}}</translation>
+<translation id="8401381774125364040">Experimente mover os separadores para o lado</translation>
 <translation id="8403807918453631441">O <ph name="BRAND" /> consegue verificar as suas palavras-passe quando as guarda</translation>
 <translation id="8405118833120731611">{0,plural, =1{Fechar este perfil}other{Fechar este perfil (# janelas)}}</translation>
 <translation id="8407199357649073301">Nível de registo:</translation>
