@@ -172,9 +172,22 @@ class TabDialogManagerBrowserTest : public InteractiveBrowserTest {
     CHECK(host);
     return host->GetNativeView();
   }
+};
 
+class TabDialogManagerNavigationBrowserTest
+    : public TabDialogManagerBrowserTest {
+ public:
+  TabDialogManagerNavigationBrowserTest() = default;
+  ~TabDialogManagerNavigationBrowserTest() override = default;
+
+  TabDialogManagerNavigationBrowserTest(
+      const TabDialogManagerNavigationBrowserTest&) = delete;
+  TabDialogManagerNavigationBrowserTest& operator=(
+      const TabDialogManagerNavigationBrowserTest&) = delete;
+
+ protected:
   void SetUpOnMainThread() override {
-    InteractiveBrowserTest::SetUpOnMainThread();
+    TabDialogManagerBrowserTest::SetUpOnMainThread();
     host_resolver()->AddRule("*", "127.0.0.1");
     ASSERT_TRUE(embedded_test_server()->InitializeAndListen());
     embedded_test_server()->StartAcceptingConnections();
@@ -215,8 +228,8 @@ IN_PROC_BROWSER_TEST_F(TabDialogManagerBrowserTest, ShowDialogModel) {
 
 // Tests that the widget is closed on cross-site navigation if
 // TabDialogManager::Params::close_on_navigate is true.
-IN_PROC_BROWSER_TEST_F(TabDialogManagerBrowserTest,
-                       Parmas_close_on_navigate_true_CrossSiteNavigation) {
+IN_PROC_BROWSER_TEST_F(TabDialogManagerNavigationBrowserTest,
+                       Params_close_on_navigate_true_CrossSiteNavigation) {
   std::unique_ptr<views::Widget> widget_ptr;
   const GURL kInitialUrl =
       embedded_test_server()->GetURL("foo.com", "/title1.html");
@@ -245,8 +258,8 @@ IN_PROC_BROWSER_TEST_F(TabDialogManagerBrowserTest,
 
 // Tests that the widget is not closed on same-site navigation if
 // TabDialogManager::Params::close_on_navigate is true.
-IN_PROC_BROWSER_TEST_F(TabDialogManagerBrowserTest,
-                       Parmas_close_on_navigate_true_SameSiteNavigation) {
+IN_PROC_BROWSER_TEST_F(TabDialogManagerNavigationBrowserTest,
+                       Params_close_on_navigate_true_SameSiteNavigation) {
   std::unique_ptr<views::Widget> widget_ptr;
   const GURL kInitialUrl =
       embedded_test_server()->GetURL("foo.com", "/title1.html");
@@ -275,8 +288,8 @@ IN_PROC_BROWSER_TEST_F(TabDialogManagerBrowserTest,
 
 // Tests that the widget is not closed on cross-site navigation if
 // TabDialogManager::Params::close_on_navigate is false.
-IN_PROC_BROWSER_TEST_F(TabDialogManagerBrowserTest,
-                       Parmas_close_on_navigate_false_CrossSiteNavigation) {
+IN_PROC_BROWSER_TEST_F(TabDialogManagerNavigationBrowserTest,
+                       Params_close_on_navigate_false_CrossSiteNavigation) {
   std::unique_ptr<views::Widget> widget_ptr;
   const GURL kInitialUrl =
       embedded_test_server()->GetURL("foo.com", "/title1.html");
@@ -437,9 +450,8 @@ IN_PROC_BROWSER_TEST_F(TabDialogManagerBrowserTest,
       CheckResult([&]() { return widget && widget->IsVisible(); }, true));
 }
 
-// Verifies that replacing or closing a dialog handles synchronous widget
-// destruction triggered while unblocking the WebContents, and that normal
-// replacement still closes a surviving widget.
+// Verifies that replacing a dialog handles synchronous widget destruction
+// triggered while unblocking the WebContents.
 IN_PROC_BROWSER_TEST_F(TabDialogManagerBrowserTest,
                        ShowDialogReplacesDialogDestroyedDuringUnblock) {
   TabInterface* const tab = browser()->GetActiveTabInterface();
@@ -456,6 +468,10 @@ IN_PROC_BROWSER_TEST_F(TabDialogManagerBrowserTest,
   ASSERT_TRUE(manager->IsDialogManaged(widget1.get()));
   ASSERT_TRUE(tab->IsBlocked());
 
+  // Declare before `subscription` so the observer unregisters before `widget2`
+  // is destroyed and unblocks the tab at scope exit.
+  std::unique_ptr<views::Widget> widget2 =
+      CreateWidgetWithNoNonClientView(GetHostNativeView());
   bool destroyed_on_unblock = false;
   base::CallbackListSubscription subscription =
       tab->RegisterBlockedStateChanged(
@@ -466,10 +482,7 @@ IN_PROC_BROWSER_TEST_F(TabDialogManagerBrowserTest,
             }
           }));
 
-  std::unique_ptr<views::Widget> widget2 =
-      CreateWidgetWithNoNonClientView(GetHostNativeView());
   auto params2 = std::make_unique<TabDialogManager::Params>();
-  params2->block_new_modal = false;
   params2->disable_input = true;
   manager->ShowDialog(widget2.get(), std::move(params2));
 
@@ -478,26 +491,49 @@ IN_PROC_BROWSER_TEST_F(TabDialogManagerBrowserTest,
   EXPECT_TRUE(manager->IsDialogManaged(widget2.get()));
   EXPECT_TRUE(widget2->IsVisible());
   EXPECT_TRUE(tab->IsBlocked());
+}
 
-  // Verify normal dialog replacement still closes a surviving widget.
-  subscription = {};
-  bool widget2_closed = false;
-  widget2->MakeCloseSynchronous(
-      base::BindLambdaForTesting([&](views::Widget::ClosedReason) {
-        widget2_closed = true;
-        widget2.reset();
-      }));
+// Verifies that replacing a surviving dialog closes the previous widget.
+IN_PROC_BROWSER_TEST_F(TabDialogManagerBrowserTest,
+                       ShowDialogReplacesSurvivingDialogClosesPreviousWidget) {
+  TabInterface* const tab = browser()->GetActiveTabInterface();
+  ASSERT_TRUE(tab);
+  TabDialogManager* const manager = GetTabDialogManager();
+  ASSERT_TRUE(manager);
 
-  std::unique_ptr<views::Widget> widget3 =
+  bool widget1_closed = false;
+  bool widget1_unmanaged_before_close = false;
+  bool tab_unblocked_before_close = false;
+  std::unique_ptr<views::Widget> widget1 =
       CreateWidgetWithNoNonClientView(GetHostNativeView());
-  auto params3 = std::make_unique<TabDialogManager::Params>();
-  params3->block_new_modal = false;
-  manager->ShowDialog(widget3.get(), std::move(params3));
+  widget1->MakeCloseSynchronous(
+      base::BindLambdaForTesting([&](views::Widget::ClosedReason) {
+        widget1_unmanaged_before_close =
+            !manager->IsDialogManaged(widget1.get());
+        tab_unblocked_before_close = !tab->IsBlocked();
+        widget1_closed = true;
+        widget1.reset();
+      }));
+  auto params1 = std::make_unique<TabDialogManager::Params>();
+  params1->block_new_modal = false;
+  params1->disable_input = true;
+  manager->ShowDialog(widget1.get(), std::move(params1));
+  ASSERT_TRUE(manager->IsDialogManaged(widget1.get()));
+  ASSERT_TRUE(tab->IsBlocked());
 
-  EXPECT_TRUE(widget2_closed);
-  EXPECT_EQ(widget2, nullptr);
-  EXPECT_TRUE(manager->IsDialogManaged(widget3.get()));
-  EXPECT_TRUE(widget3->IsVisible());
+  std::unique_ptr<views::Widget> widget2 =
+      CreateWidgetWithNoNonClientView(GetHostNativeView());
+  auto params2 = std::make_unique<TabDialogManager::Params>();
+  params2->disable_input = true;
+  manager->ShowDialog(widget2.get(), std::move(params2));
+
+  EXPECT_TRUE(widget1_closed);
+  EXPECT_TRUE(widget1_unmanaged_before_close);
+  EXPECT_TRUE(tab_unblocked_before_close);
+  EXPECT_EQ(widget1, nullptr);
+  EXPECT_TRUE(manager->IsDialogManaged(widget2.get()));
+  EXPECT_TRUE(widget2->IsVisible());
+  EXPECT_TRUE(tab->IsBlocked());
 }
 
 // Verifies that CloseDialog() handles synchronous widget destruction during
@@ -517,11 +553,15 @@ IN_PROC_BROWSER_TEST_F(TabDialogManagerBrowserTest,
   manager->ShowDialog(widget.get(), std::move(params));
   ASSERT_TRUE(manager->IsDialogManaged(widget.get()));
   ASSERT_FALSE(tab->CanShowModalUI());
+  ASSERT_FALSE(tab->IsBlocked());
 
   bool destroyed_on_modal_ui_release = false;
+  bool unmanaged_on_modal_ui_release = false;
   base::CallbackListSubscription subscription = tab->RegisterModalUIChanged(
       base::BindLambdaForTesting([&](TabInterface* updated_tab) {
         if (updated_tab->CanShowModalUI() && widget) {
+          unmanaged_on_modal_ui_release =
+              !manager->IsDialogManaged(widget.get());
           destroyed_on_modal_ui_release = true;
           widget.reset();
         }
@@ -530,7 +570,10 @@ IN_PROC_BROWSER_TEST_F(TabDialogManagerBrowserTest,
   manager->CloseDialog();
 
   EXPECT_TRUE(destroyed_on_modal_ui_release);
+  EXPECT_TRUE(unmanaged_on_modal_ui_release);
   EXPECT_EQ(widget, nullptr);
+  EXPECT_FALSE(manager->MaybeActivateDialog());
+  EXPECT_FALSE(tab->IsBlocked());
   EXPECT_TRUE(tab->CanShowModalUI());
 }
 
