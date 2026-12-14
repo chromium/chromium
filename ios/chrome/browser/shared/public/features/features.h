@@ -1002,4 +1002,20 @@ BASE_DECLARE_FEATURE(kBackToOpener);
 // Returns true if the BackToOpener feature is enabled.
 bool IsBackToOpenerEnabled();
 
+// Enables presenting the consistency sign-in sheet using a native form sheet
+// presentation instead of a custom presentation controller.
+BASE_DECLARE_FEATURE(kConsistencySigninFormSheet);
+
+// Parameter name for `kConsistencySigninFormSheet` controlling whether
+// interactive dismissal (swipe-to-dismiss and outside tap) is allowed.
+inline constexpr char kConsistencySigninFormSheetAllowSwipeToDismissParam[] =
+    "consistency_signin_form_sheet_allow_swipe_to_dismiss";
+
+// Returns true if `kConsistencySigninFormSheet` is enabled.
+bool IsConsistencySigninFormSheetEnabled();
+
+// Returns true only when `kConsistencySigninFormSheet` is enabled and
+// `kConsistencySigninFormSheetAllowSwipeToDismissParam` is true.
+bool IsConsistencySigninFormSheetSwipeToDismissAllowed();
+
 #endif  // IOS_CHROME_BROWSER_SHARED_PUBLIC_FEATURES_FEATURES_H_

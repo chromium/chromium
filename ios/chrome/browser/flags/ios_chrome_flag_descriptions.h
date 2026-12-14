@@ -510,6 +510,12 @@ inline constexpr char kComposeboxVerbatimSuggestionInAIMName[] =
 inline constexpr char kComposeboxVerbatimSuggestionInAIMDescription[] =
     "When enabled, the verbatim suggestion will appear in AIM";
 
+inline constexpr char kConsistencySigninFormSheetName[] =
+    "Consistency sign-in form sheet";
+inline constexpr char kConsistencySigninFormSheetDescription[] =
+    "When enabled, displays the web sign-in promo using the system sheet "
+    "presentation instead of the legacy custom sheet.";
+
 inline constexpr char kConsistentLogoDoodleHeightName[] =
     "Consistent NTP Logo and Doodle Height";
 inline constexpr char kConsistentLogoDoodleHeightDescription[] =

@@ -1565,6 +1565,21 @@ constexpr FeatureEntry::FeatureVariation
         {"(Skip Cooldown)",
          kEnableAccountPreviewSwitchingAccountSkipCooldownParams, nullptr}};
 
+constexpr FeatureEntry::FeatureParam
+    kConsistencySigninFormSheetDisableSwipeToDismissParams[] = {
+        {kConsistencySigninFormSheetAllowSwipeToDismissParam, "false"}};
+
+constexpr FeatureEntry::FeatureParam
+    kConsistencySigninFormSheetAllowSwipeToDismissParams[] = {
+        {kConsistencySigninFormSheetAllowSwipeToDismissParam, "true"}};
+
+constexpr FeatureEntry::FeatureVariation
+    kConsistencySigninFormSheetVariations[] = {
+        {"Swipe to dismiss disabled",
+         kConsistencySigninFormSheetDisableSwipeToDismissParams, nullptr},
+        {"Swipe to dismiss allowed",
+         kConsistencySigninFormSheetAllowSwipeToDismissParams, nullptr}};
+
 // To add a new entry, add to the end of kFeatureEntries. There are four
 // distinct types of entries:
 // . ENABLE_DISABLE_VALUE: entry is either enabled, disabled, or uses the
@@ -3136,6 +3151,13 @@ constexpr auto kFeatureEntries = std::to_array<flags_ui::FeatureEntry>({
      flag_descriptions::kVoiceSearchServerSideEndpointingName,
      flag_descriptions::kVoiceSearchServerSideEndpointingDescription,
      flags_ui::kOsIos, FEATURE_VALUE_TYPE(kVoiceSearchServerSideEndpointing)},
+    {"consistency-signin-form-sheet",
+     flag_descriptions::kConsistencySigninFormSheetName,
+     flag_descriptions::kConsistencySigninFormSheetDescription,
+     flags_ui::kOsIos,
+     FEATURE_WITH_PARAMS_VALUE_TYPE(kConsistencySigninFormSheet,
+                                    kConsistencySigninFormSheetVariations,
+                                    "ConsistencySigninFormSheet")},
 });
 
 bool SkipConditionalFeatureEntry(const flags_ui::FeatureEntry& entry) {

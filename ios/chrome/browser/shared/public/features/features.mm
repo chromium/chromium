@@ -1206,3 +1206,19 @@ BASE_FEATURE(kBackToOpener, base::FEATURE_DISABLED_BY_DEFAULT);
 bool IsBackToOpenerEnabled() {
   return base::FeatureList::IsEnabled(kBackToOpener);
 }
+
+BASE_FEATURE(kConsistencySigninFormSheet, base::FEATURE_DISABLED_BY_DEFAULT);
+
+constexpr base::FeatureParam<bool>
+    kConsistencySigninFormSheetAllowSwipeToDismiss{
+        &kConsistencySigninFormSheet,
+        kConsistencySigninFormSheetAllowSwipeToDismissParam, false};
+
+bool IsConsistencySigninFormSheetEnabled() {
+  return base::FeatureList::IsEnabled(kConsistencySigninFormSheet);
+}
+
+bool IsConsistencySigninFormSheetSwipeToDismissAllowed() {
+  return IsConsistencySigninFormSheetEnabled() &&
+         kConsistencySigninFormSheetAllowSwipeToDismiss.Get();
+}
