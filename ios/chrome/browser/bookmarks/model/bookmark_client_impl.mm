@@ -6,42 +6,42 @@
 
 #import <utility>
 
-#import "base/check_is_test.h"
-#import "base/feature_list.h"
+#import "base/check.h"
 #import "base/task/cancelable_task_tracker.h"
 #import "components/bookmarks/browser/bookmark_node.h"
-#import "components/bookmarks/browser/bookmark_storage.h"
 #import "components/bookmarks/managed/managed_bookmark_service.h"
-#import "components/browser_sync/browser_sync_switches.h"
 #import "components/favicon/core/favicon_util.h"
 #import "components/favicon_base/favicon_types.h"
 #import "components/history/core/browser/history_service.h"
 #import "components/history/core/browser/url_database.h"
-#import "components/keyed_service/core/service_access_type.h"
 #import "components/os_crypt/async/browser/os_crypt_async.h"
-#import "components/sync/base/features.h"
 #import "components/sync_bookmarks/bookmark_model_view.h"
 #import "components/sync_bookmarks/bookmark_sync_service.h"
 #import "components/undo/bookmark_undo_service.h"
 #import "ios/chrome/browser/bookmarks/model/bookmarks_utils.h"
-#import "ios/chrome/browser/favicon/model/favicon_service_factory.h"
-#import "ios/chrome/browser/history/model/history_service_factory.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
-#import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 
 BookmarkClientImpl::BookmarkClientImpl(
-    ProfileIOS* profile,
+    PrefService* prefs,
     bookmarks::ManagedBookmarkService* managed_bookmark_service,
     sync_bookmarks::BookmarkSyncService*
         local_or_syncable_bookmark_sync_service,
     sync_bookmarks::BookmarkSyncService* account_bookmark_sync_service,
-    BookmarkUndoService* bookmark_undo_service)
-    : profile_(profile),
+    BookmarkUndoService* bookmark_undo_service,
+    FaviconServiceGetter favicon_service_getter,
+    HistoryServiceGetter history_service_getter)
+    : prefs_(prefs),
       managed_bookmark_service_(managed_bookmark_service),
       local_or_syncable_bookmark_sync_service_(
           local_or_syncable_bookmark_sync_service),
       account_bookmark_sync_service_(account_bookmark_sync_service),
-      bookmark_undo_service_(bookmark_undo_service) {}
+      bookmark_undo_service_(bookmark_undo_service),
+      favicon_service_getter_(std::move(favicon_service_getter)),
+      history_service_getter_(std::move(history_service_getter)) {
+  CHECK(prefs_);
+  CHECK(favicon_service_getter_);
+  CHECK(history_service_getter_);
+}
 
 BookmarkClientImpl::~BookmarkClientImpl() {}
 
@@ -55,10 +55,8 @@ void BookmarkClientImpl::Init(bookmarks::BookmarkModel* model) {
 void BookmarkClientImpl::RequiredRecoveryToLoad(
     const std::multimap<int64_t, int64_t>&
         local_or_syncable_reassigned_ids_per_old_id) {
-  if (profile_->GetPrefs()) {
-    MigrateLastUsedBookmarkFolderUponLocalIdsReassigned(
-        profile_->GetPrefs(), local_or_syncable_reassigned_ids_per_old_id);
-  }
+  MigrateLastUsedBookmarkFolderUponLocalIdsReassigned(
+      prefs_, local_or_syncable_reassigned_ids_per_old_id);
 }
 
 base::CancelableTaskTracker::TaskId
@@ -67,9 +65,8 @@ BookmarkClientImpl::GetFaviconImageForPageURL(
     favicon_base::FaviconImageCallback callback,
     base::CancelableTaskTracker* tracker) {
   return favicon::GetFaviconImageForPageURL(
-      ios::FaviconServiceFactory::GetForProfile(
-          profile_, ServiceAccessType::EXPLICIT_ACCESS),
-      page_url, favicon_base::IconType::kFavicon, std::move(callback), tracker);
+      favicon_service_getter_.Run(), page_url, favicon_base::IconType::kFavicon,
+      std::move(callback), tracker);
 }
 
 bool BookmarkClientImpl::SupportsTypedCountForUrls() {
@@ -78,8 +75,7 @@ bool BookmarkClientImpl::SupportsTypedCountForUrls() {
 
 void BookmarkClientImpl::GetTypedCountForUrls(
     UrlTypedCountMap* url_typed_count_map) {
-  history::HistoryService* history_service =
-      ios::HistoryServiceFactory::GetForProfile(profile_);
+  history::HistoryService* history_service = history_service_getter_.Run();
   history::URLDatabase* url_db =
       history_service ? history_service->InMemoryDatabase() : nullptr;
   for (auto& url_typed_count_pair : *url_typed_count_map) {

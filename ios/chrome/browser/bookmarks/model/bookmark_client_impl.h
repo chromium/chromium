@@ -5,22 +5,33 @@
 #ifndef IOS_CHROME_BROWSER_BOOKMARKS_MODEL_BOOKMARK_CLIENT_IMPL_H_
 #define IOS_CHROME_BROWSER_BOOKMARKS_MODEL_BOOKMARK_CLIENT_IMPL_H_
 
-#import <set>
-#import <string>
-#import <vector>
+#import <stddef.h>
+#import <stdint.h>
 
+#import <map>
+#import <memory>
+#import <string>
+
+#import "base/functional/callback.h"
 #import "base/memory/raw_ptr.h"
-#import "base/task/deferred_sequenced_task_runner.h"
 #import "components/power_bookmarks/core/bookmark_client_base.h"
 
 class BookmarkUndoService;
 class GURL;
-class ProfileIOS;
+class PrefService;
 
 namespace bookmarks {
 class BookmarkModel;
 class ManagedBookmarkService;
 }  // namespace bookmarks
+
+namespace favicon {
+class FaviconService;
+}  // namespace favicon
+
+namespace history {
+class HistoryService;
+}  // namespace history
 
 namespace sync_bookmarks {
 class BookmarkSyncService;
@@ -28,13 +39,22 @@ class BookmarkSyncService;
 
 class BookmarkClientImpl : public power_bookmarks::BookmarkClientBase {
  public:
+  using FaviconServiceGetter =
+      base::RepeatingCallback<favicon::FaviconService*()>;
+  using HistoryServiceGetter =
+      base::RepeatingCallback<history::HistoryService*()>;
+
+  // `prefs`, `favicon_service_getter`, and `history_service_getter` must be
+  // non-null.
   BookmarkClientImpl(
-      ProfileIOS* profile,
+      PrefService* prefs,
       bookmarks::ManagedBookmarkService* managed_bookmark_service,
       sync_bookmarks::BookmarkSyncService*
           local_or_syncable_bookmark_sync_service,
       sync_bookmarks::BookmarkSyncService* account_bookmark_sync_service,
-      BookmarkUndoService* bookmark_undo_service);
+      BookmarkUndoService* bookmark_undo_service,
+      FaviconServiceGetter favicon_service_getter,
+      HistoryServiceGetter history_service_getter);
 
   BookmarkClientImpl(const BookmarkClientImpl&) = delete;
   BookmarkClientImpl& operator=(const BookmarkClientImpl&) = delete;
@@ -77,9 +97,8 @@ class BookmarkClientImpl : public power_bookmarks::BookmarkClientBase {
                         callback) override;
 
  private:
-  // Pointer to the associated ProfileIOS. Must outlive
-  // BookmarkClientImpl.
-  const raw_ptr<ProfileIOS> profile_;
+  // Pointer to the PrefService. Must outlive `BookmarkClientImpl`.
+  const raw_ptr<PrefService> prefs_;
 
   // Pointer to the ManagedBookmarkService responsible for bookmark policy. May
   // be null during testing.
@@ -94,6 +113,12 @@ class BookmarkClientImpl : public power_bookmarks::BookmarkClientBase {
 
   // Pointer to BookmarkUndoService, responsible for making operations undoable.
   const raw_ptr<BookmarkUndoService> bookmark_undo_service_;
+
+  // Callbacks to lazily retrieve `FaviconService` and `HistoryService`,
+  // avoiding a circular `KeyedService` factory dependency with
+  // `HistoryServiceFactory` (which depends on `BookmarkModelFactory`).
+  FaviconServiceGetter favicon_service_getter_;
+  HistoryServiceGetter history_service_getter_;
 
   raw_ptr<bookmarks::BookmarkModel> model_ = nullptr;
 };

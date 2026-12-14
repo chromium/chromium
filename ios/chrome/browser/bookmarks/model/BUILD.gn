@@ -6,12 +6,31 @@ source_set("bookmark_storage_type") {
   sources = [ "bookmark_storage_type.h" ]
 }
 
+source_set("bookmark_client") {
+  sources = [
+    "bookmark_client_impl.h",
+    "bookmark_client_impl.mm",
+  ]
+  deps = [
+    ":model_utils",
+    "//base",
+    "//components/bookmarks/browser",
+    "//components/bookmarks/managed",
+    "//components/favicon/core",
+    "//components/favicon_base",
+    "//components/history/core/browser",
+    "//components/os_crypt/async/browser",
+    "//components/power_bookmarks/core",
+    "//components/sync_bookmarks",
+    "//components/undo",
+    "//ios/chrome/browser/shared/model/application_context",
+  ]
+}
+
 source_set("model") {
   sources = [
     "account_bookmark_sync_service_factory.cc",
     "account_bookmark_sync_service_factory.h",
-    "bookmark_client_impl.h",
-    "bookmark_client_impl.mm",
     "bookmark_model_bridge_observer.h",
     "bookmark_model_bridge_observer.mm",
     "bookmark_model_factory.cc",
@@ -24,17 +43,14 @@ source_set("model") {
     "managed_bookmark_service_factory.mm",
   ]
   deps = [
+    ":bookmark_client",
     ":bookmark_storage_type",
     "//base",
     "//components/bookmarks/browser",
     "//components/bookmarks/managed",
-    "//components/browser_sync:switches",
-    "//components/favicon/core",
-    "//components/favicon_base",
-    "//components/history/core/browser",
-    "//components/os_crypt/browser",
-    "//components/power_bookmarks/core",
+    "//components/keyed_service/core",
     "//components/prefs",
+    "//components/sync/model",
     "//components/sync_bookmarks",
     "//components/undo",
     "//ios/chrome/browser/favicon/model",
@@ -98,12 +114,14 @@ source_set("test_support") {
 source_set("unit_tests") {
   testonly = true
   sources = [
+    "bookmark_client_impl_unittest.cc",
     "bookmark_model_bridge_observer_unittest.mm",
     "bookmark_model_factory_unittest.cc",
     "bookmark_remover_helper_unittest.cc",
     "bookmarks_utils_unittest.mm",
   ]
   deps = [
+    ":bookmark_client",
     ":model",
     ":model_utils",
     ":test_support",
@@ -112,10 +130,18 @@ source_set("unit_tests") {
     "//components/bookmarks/browser",
     "//components/bookmarks/browser:unit_tests_bundle_data",
     "//components/bookmarks/test",
+    "//components/favicon/core/test:test_support",
+    "//components/history/core/browser",
+    "//components/history/core/test",
+    "//components/prefs",
+    "//components/prefs:test_support",
     "//ios/chrome/browser/shared/model/prefs:pref_names",
     "//ios/chrome/browser/shared/model/profile/test",
     "//ios/chrome/test:test_support",
     "//ios/web/public/test",
+    "//testing/gmock",
     "//testing/gtest",
+    "//ui/base",
+    "//url",
   ]
 }

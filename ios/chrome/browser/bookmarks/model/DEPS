@@ -6,3 +6,9 @@ include_rules = [
   "+ios/chrome/browser/sync/model",
   # keep-sorted end
 ]
+
+specific_include_rules = {
+  "bookmark_client_impl_unittest\\.cc": [
+    "+components/history/core/test/history_service_test_util.h",
+  ],
+}
