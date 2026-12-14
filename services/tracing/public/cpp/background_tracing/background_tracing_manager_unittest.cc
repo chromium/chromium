@@ -12,11 +12,11 @@
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/callback_helpers.h"
 #include "base/path_service.h"
-#include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "base/test/test_proto_loader.h"
 #include "base/test/tracing/trace_test_utils.h"
 #include "base/threading/thread_restrictions.h"
@@ -151,8 +151,7 @@ class BackgroundTracingManagerTest : public testing::Test {
   base::test::TaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   TraceStartupConfig startup_config_;
-  base::test::TracingEnvironment tracing_environment_{
-      base::SingleThreadTaskRunner::GetCurrentDefault()};
+  base::test::TracingEnvironment tracing_environment_;
   std::unique_ptr<TestBackgroundTracingManager> background_tracing_manager_;
 };
 
@@ -448,6 +447,163 @@ TEST(BackgroundTracingManagerPersistentTest,
           run_loop.Quit();
         }));
     run_loop.Run();
+  }
+}
+
+TEST_F(BackgroundTracingManagerTest, AbortAndPurgeTraces) {
+  constexpr const char kScenarioConfig[] = R"pb(
+    scenarios: {
+      scenario_name: "test_scenario"
+      start_rules: {
+        name: "start_trigger"
+        manual_trigger_name: "start_trigger"
+      }
+      trace_config: {
+        data_sources: { config: { name: "org.chromium.trace_metadata2" } }
+      }
+    }
+  )pb";
+
+  EXPECT_TRUE(background_tracing_manager_->InitializeFieldScenarios(
+      ParseFieldTracingConfigFromText(kScenarioConfig),
+      BackgroundTracingManager::ANONYMIZE_DATA, false, 0));
+
+  TestBackgroundTracingHelper background_tracing_helper;
+  background_tracing_helper.ExpectOnScenarioActive("test_scenario");
+  EXPECT_TRUE(base::trace_event::EmitNamedTrigger("start_trigger"));
+  background_tracing_helper.WaitForTraceStarted();
+  EXPECT_TRUE(background_tracing_manager_->HasActiveScenario());
+
+  background_tracing_manager_->SaveTraceForTesting(
+      kDummyTrace, "test_scenario", "test_rule", base::Token::CreateRandom());
+  background_tracing_helper.WaitForTraceSaved();
+  EXPECT_TRUE(background_tracing_manager_->HasTraceToUpload());
+
+  background_tracing_helper.ExpectOnScenarioIdle("test_scenario");
+  background_tracing_manager_->AbortAndPurgeTraces();
+  EXPECT_FALSE(background_tracing_manager_->HasTraceToUpload());
+  background_tracing_helper.WaitForScenarioIdle();
+  EXPECT_FALSE(background_tracing_manager_->HasActiveScenario());
+
+  base::test::TestFuture<std::vector<ClientTraceReport>> reports;
+  background_tracing_manager_->GetAllTraceReports(reports.GetCallback());
+  EXPECT_TRUE(reports.Get().empty());
+  EXPECT_EQ(
+      0U, background_tracing_manager_->GetScenarioSavedCount("test_scenario"));
+}
+
+TEST_F(BackgroundTracingManagerTest, AbortAndPurgeTracesSparesLocalScenario) {
+  constexpr const char kScenarioConfig[] = R"pb(
+    scenarios: {
+      scenario_name: "local_scenario"
+      start_rules: {
+        name: "start_trigger"
+        manual_trigger_name: "start_trigger"
+      }
+      trace_config: {
+        data_sources: { config: { name: "org.chromium.trace_metadata2" } }
+      }
+    }
+  )pb";
+
+  std::vector<std::string> scenarios =
+      background_tracing_manager_->AddPresetScenarios(
+          ParseFieldTracingConfigFromText(kScenarioConfig),
+          BackgroundTracingManager::ANONYMIZE_DATA);
+  ASSERT_EQ(1U, scenarios.size());
+  EXPECT_TRUE(background_tracing_manager_->SetEnabledScenarios(scenarios));
+
+  TestBackgroundTracingHelper background_tracing_helper;
+  background_tracing_helper.ExpectOnScenarioActive("local_scenario");
+  EXPECT_TRUE(base::trace_event::EmitNamedTrigger("start_trigger"));
+  background_tracing_helper.WaitForTraceStarted();
+  EXPECT_TRUE(background_tracing_manager_->HasActiveScenario());
+
+  background_tracing_manager_->AbortAndPurgeTraces();
+  task_environment_.RunUntilIdle();
+  EXPECT_TRUE(background_tracing_manager_->HasActiveScenario());
+}
+
+TEST_F(BackgroundTracingManagerTest, SaveTraceDroppedWhenRecordingDisallowed) {
+  constexpr const char kScenarioConfig[] = R"pb(
+    scenarios: {
+      scenario_name: "test_scenario"
+      start_rules: {
+        name: "start_trigger"
+        manual_trigger_name: "start_trigger"
+      }
+      upload_rules: {
+        name: "upload_trigger"
+        manual_trigger_name: "upload_trigger"
+      }
+      trace_config: {
+        data_sources: { config: { name: "org.chromium.trace_metadata2" } }
+      }
+    }
+  )pb";
+
+  // Allow start and idle checks, then disallow when SaveTrace() runs.
+  EXPECT_CALL(*background_tracing_manager_, IsRecordingAllowed(false, _))
+      .WillOnce(testing::Return(true))
+      .WillOnce(testing::Return(true))
+      .WillOnce(testing::Return(false));
+
+  EXPECT_TRUE(background_tracing_manager_->InitializeFieldScenarios(
+      ParseFieldTracingConfigFromText(kScenarioConfig),
+      BackgroundTracingManager::ANONYMIZE_DATA, false, 0));
+
+  TestBackgroundTracingHelper background_tracing_helper;
+  background_tracing_helper.ExpectOnScenarioActive("test_scenario");
+  EXPECT_TRUE(base::trace_event::EmitNamedTrigger("start_trigger"));
+  background_tracing_helper.WaitForTraceStarted();
+
+  background_tracing_helper.ExpectOnScenarioIdle("test_scenario");
+  EXPECT_TRUE(base::trace_event::EmitNamedTrigger("upload_trigger"));
+  background_tracing_helper.WaitForScenarioIdle();
+  task_environment_.RunUntilIdle();
+
+  EXPECT_FALSE(background_tracing_manager_->HasTraceToUpload());
+  EXPECT_EQ(
+      0U, background_tracing_manager_->GetScenarioSavedCount("test_scenario"));
+}
+
+// Verifies that AbortAndPurgeTraces() deletes traces from an existing on-disk
+// database even when InitializeTraceReportDatabase() has not been called yet,
+// and leaves later same-session database initialization intact.
+TEST(BackgroundTracingManagerPersistentTest,
+     AbortAndPurgeTracesBeforeInitialize) {
+  base::test::TaskEnvironment task_environment{
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
+
+  base::ScopedTempDir traces_dir;
+  ASSERT_TRUE(traces_dir.CreateUniqueTempDir());
+
+  {
+    TestBackgroundTracingManager manager(traces_dir.GetPath());
+    manager.InitializeTraceReportDatabase();
+
+    TestBackgroundTracingHelper background_tracing_helper;
+    manager.SaveTraceForTesting(kDummyTrace, "test_scenario", "test_rule",
+                                base::Token::CreateRandom());
+    background_tracing_helper.WaitForTraceSaved();
+    EXPECT_TRUE(manager.HasTraceToUpload());
+  }
+  task_environment.RunUntilIdle();
+
+  {
+    TestBackgroundTracingManager manager(traces_dir.GetPath());
+    manager.AbortAndPurgeTraces();
+    task_environment.RunUntilIdle();
+
+    // Initializing on the same manager must still open the on-disk DB cleanly.
+    manager.InitializeTraceReportDatabase();
+    task_environment.RunUntilIdle();
+    EXPECT_FALSE(manager.HasTraceToUpload());
+    EXPECT_EQ(0U, manager.GetScenarioSavedCount("test_scenario"));
+
+    base::test::TestFuture<std::vector<ClientTraceReport>> reports;
+    manager.GetAllTraceReports(reports.GetCallback());
+    EXPECT_TRUE(reports.Get().empty());
   }
 }
 

@@ -82,6 +82,10 @@ void BackgroundTracingMetricsProvider::AsyncInit(
   }
 }
 
+void BackgroundTracingMetricsProvider::OnClientStateCleared() {
+  tracing::BackgroundTracingManager::GetInstance().AbortAndPurgeTraces();
+}
+
 bool BackgroundTracingMetricsProvider::HasIndependentMetrics() {
   return tracing::BackgroundTracingManager::GetInstance().HasTraceToUpload();
 }

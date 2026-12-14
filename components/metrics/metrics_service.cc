@@ -485,6 +485,9 @@ int MetricsService::GetLowEntropySource() {
 void MetricsService::Purge() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   reporting_service_.metrics_log_store()->Purge();
+  if (state_ >= INITIALIZED) {
+    delegating_provider_.OnClientStateCleared();
+  }
 }
 
 // static

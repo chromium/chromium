@@ -69,6 +69,7 @@ BackgroundTracingManager* g_background_tracing_manager = nullptr;
 void OpenDatabaseOnDatabaseTaskRunner(
     TraceReportDatabase* database,
     std::optional<base::FilePath> database_dir,
+    bool only_if_exists,
     scoped_refptr<base::SequencedTaskRunner> reply_task_runner,
     base::OnceCallback<void(BackgroundTracingManager::ScenarioCountMap,
                             std::optional<BaseTraceReport>,
@@ -79,6 +80,11 @@ void OpenDatabaseOnDatabaseTaskRunner(
   bool success;
   if (!database_dir) {
     success = database->OpenDatabaseInMemoryForTesting();  // IN-TEST
+  } else if (only_if_exists) {
+    success = database->OpenDatabaseIfExists(*database_dir);
+    if (!success) {
+      return;
+    }
   } else {
     success = database->OpenDatabase(*database_dir);
   }
@@ -242,10 +248,12 @@ void BackgroundTracingManager::OpenDatabaseIfExists() {
   database_task_runner_->PostTask(
       FROM_HERE,
       base::BindOnce(
-          [](TraceReportDatabase* trace_database, base::FilePath path) {
-            trace_database->OpenDatabaseIfExists(path);
-          },
-          base::Unretained(trace_database_.get()), database_dir.value()));
+          OpenDatabaseOnDatabaseTaskRunner,
+          base::Unretained(trace_database_.get()), std::move(database_dir),
+          /*only_if_exists=*/true,
+          base::SequencedTaskRunner::GetCurrentDefault(),
+          base::BindOnce(&BackgroundTracingManager::OnTraceDatabaseCreated,
+                         weak_factory_.GetWeakPtr())));
 }
 
 void BackgroundTracingManager::GetAllTraceReports(GetReportsCallback callback) {
@@ -350,6 +358,12 @@ void BackgroundTracingManager::OnTraceDatabaseUpdated(
     ScenarioCountMap scenario_saved_counts) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   scenario_saved_counts_ = std::move(scenario_saved_counts);
+}
+
+void BackgroundTracingManager::OnTracesPurged() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  trace_report_to_upload_.reset();
+  scenario_saved_counts_.clear();
 }
 
 void BackgroundTracingManager::OnTraceSaved(
@@ -600,22 +614,23 @@ std::vector<std::string> BackgroundTracingManager::GetEnabledScenarios() const {
 void BackgroundTracingManager::InitializeTraceReportDatabase(
     bool open_in_memory) {
   std::optional<base::FilePath> database_dir;
+  if (!open_in_memory) {
+    database_dir = GetLocalTracesDirectory();
+    if (!database_dir.has_value()) {
+      OnTraceDatabaseCreated({}, std::nullopt, false);
+      return;
+    }
+  }
   if (!trace_database_) {
     trace_database_ = {new TraceReportDatabase,
                        base::OnTaskRunnerDeleter(database_task_runner_)};
-    if (!open_in_memory) {
-      database_dir = GetLocalTracesDirectory();
-      if (!database_dir.has_value()) {
-        OnTraceDatabaseCreated({}, std::nullopt, false);
-        return;
-      }
-    }
   }
   database_task_runner_->PostTask(
       FROM_HERE,
       base::BindOnce(
           OpenDatabaseOnDatabaseTaskRunner,
           base::Unretained(trace_database_.get()), std::move(database_dir),
+          /*only_if_exists=*/false,
           base::SequencedTaskRunner::GetCurrentDefault(),
           base::BindOnce(&BackgroundTracingManager::OnTraceDatabaseCreated,
                          weak_factory_.GetWeakPtr())));
@@ -701,6 +716,11 @@ void BackgroundTracingManager::SaveTrace(
     base::Token trace_uuid,
     const BackgroundTracingRule* triggered_rule,
     std::string&& trace_data) {
+  if (scenario->privacy_filter_enabled() &&
+      !IsRecordingAllowed(scenario->is_local_scenario(),
+                          scenario_start_time_)) {
+    return;
+  }
   OnProtoDataComplete(
       std::move(trace_data), scenario->scenario_name(),
       triggered_rule->rule_name(), triggered_rule->triggered_value(),
@@ -831,7 +851,9 @@ void BackgroundTracingManager::OnProtoDataComplete(
     observer->OnTraceReceived(serialized_trace);
   }
   if (!receive_callback_) {
-    DCHECK(trace_database_);
+    if (!trace_database_) {
+      return;
+    }
 
     base::UmaHistogramSparse("Tracing.Background.Scenario.SaveTrace",
                              variations::HashName(scenario_name));
@@ -981,6 +1003,31 @@ void BackgroundTracingManager::DeleteTracesInDateRange(base::Time start,
           base::Unretained(trace_database_.get()), database_dir, start, end,
           base::SequencedTaskRunner::GetCurrentDefault(),
           std::move(on_database_updated)));
+}
+
+void BackgroundTracingManager::AbortAndPurgeTraces() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  OnTracesPurged();
+  if (active_scenario_ && !active_scenario_->is_local_scenario()) {
+    active_scenario_->Abort();
+  }
+
+  OpenDatabaseIfExists();
+  if (!trace_database_) {
+    return;
+  }
+  database_task_runner_->PostTaskAndReply(
+      FROM_HERE,
+      base::BindOnce(
+          [](TraceReportDatabase* trace_database) {
+            if (trace_database->is_initialized() &&
+                !trace_database->DeleteAllTraces()) {
+              RecordMetric(Metrics::DATABASE_CLEANUP_FAILED);
+            }
+          },
+          base::Unretained(trace_database_.get())),
+      base::BindOnce(&BackgroundTracingManager::OnTracesPurged,
+                     weak_factory_.GetWeakPtr()));
 }
 
 }  // namespace tracing

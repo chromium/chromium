@@ -138,6 +138,21 @@ TEST_F(ChromeBackgroundTracingMetricsProviderTest, HandleMissingTrace) {
   EXPECT_FALSE(provider.HasIndependentMetrics());
 }
 
+TEST_F(ChromeBackgroundTracingMetricsProviderTest,
+       OnClientStateClearedPurgesPendingTraces) {
+  TestBackgroundTracingHelper background_tracing_helper;
+  ChromeBackgroundTracingMetricsProvider provider(nullptr);
+  EXPECT_FALSE(provider.HasIndependentMetrics());
+
+  tracing::BackgroundTracingManager::GetInstance().SaveTraceForTesting(
+      kDummyTrace, "test_scenario", "test_rule", base::Token::CreateRandom());
+  background_tracing_helper.WaitForTraceSaved();
+  EXPECT_TRUE(provider.HasIndependentMetrics());
+
+  provider.OnClientStateCleared();
+  EXPECT_FALSE(provider.HasIndependentMetrics());
+}
+
 #if BUILDFLAG(IS_CHROMEOS)
 class ChromeBackgroundTracingMetricsProviderChromeOSTest
     : public ChromeBackgroundTracingMetricsProviderTest {

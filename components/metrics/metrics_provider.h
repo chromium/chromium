@@ -67,7 +67,7 @@ class MetricsProvider {
   // Metrics providers should clean up any persisted state that could be used to
   // associate the previous identifier with the new one.
   //
-  // Currently this method is only invoked in UKM.
+  // Invoked when UMA (`MetricsService::Purge()`) or UKM clears client state.
   virtual void OnClientStateCleared();
 
   // Called when the application is going into background mode, on platforms

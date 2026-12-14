@@ -39,6 +39,7 @@ class TRACING_EXPORT BackgroundTracingMetricsProvider
 
   // metrics::MetricsProvider:
   void AsyncInit(base::OnceClosure done_callback) override;
+  void OnClientStateCleared() override;
   bool HasIndependentMetrics() override;
   void ProvideIndependentMetrics(
       base::OnceClosure serialize_log_callback,
