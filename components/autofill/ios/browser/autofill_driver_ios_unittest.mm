@@ -36,6 +36,7 @@
 #import "components/autofill/ios/common/features.h"
 #import "components/autofill/ios/form_util/child_frame_registrar.h"
 #import "components/translate/core/common/language_detection_details.h"
+#import "ios/web/public/test/fakes/fake_navigation_context.h"
 #import "ios/web/public/test/fakes/fake_web_frame.h"
 #import "ios/web/public/test/fakes/fake_web_frames_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
@@ -969,6 +970,77 @@ TEST_F(AutofillDriverIOSNestedIframesTest,
 
   histogram_tester.ExpectTotalCount(kAutofillSubmissionDetectionSourceHistogram,
                                     /*expected_count=*/0);
+}
+
+// Tests that the unloads of iframes don't submit their last interacted forms
+// during a cross-document navigation of the main frame, which unloads all
+// frames in an arbitrary order, here the parent frames first.
+TEST_F(AutofillDriverIOSNestedIframesTest,
+       IframeUnload_NoSubmissionDuringCrossDocumentNavigation) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{kAutofillSubmissionDetectionIframesIos,
+                            kAutofillFixXhrForXframe},
+      /*disabled_features=*/{});
+  base::HistogramTester histogram_tester;
+  TypeInForm(*nested_iframe_1_driver_, nested_iframe_1_form_);
+  TypeInForm(*nested_iframe_2_driver_, nested_iframe_2_form_);
+
+  web::FakeNavigationContext navigation;
+  web_state().OnNavigationStarted(&navigation);
+  RemoveMainFrame();
+  RemoveIframe();
+  RemoveFrame(nested_iframe_1_driver_);
+  RemoveFrame(nested_iframe_2_driver_);
+
+  histogram_tester.ExpectTotalCount(kAutofillSubmissionDetectionSourceHistogram,
+                                    /*expected_count=*/0);
+}
+
+// Tests that the unload of an iframe submits its last interacted form once a
+// cross-document navigation of the main frame has finished.
+TEST_F(AutofillDriverIOSNestedIframesTest,
+       IframeUnload_SubmitsAfterCrossDocumentNavigationFinished) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{kAutofillSubmissionDetectionIframesIos,
+                            kAutofillFixXhrForXframe},
+      /*disabled_features=*/{});
+  base::HistogramTester histogram_tester;
+  web::FakeNavigationContext navigation;
+  navigation.SetHasCommitted(true);
+  web_state().OnNavigationStarted(&navigation);
+  web_state().OnNavigationFinished(&navigation);
+  TypeInForm(*nested_iframe_1_driver_, nested_iframe_1_form_);
+
+  RemoveFrame(nested_iframe_1_driver_);
+
+  histogram_tester.ExpectUniqueSample(
+      kAutofillSubmissionDetectionSourceHistogram,
+      mojom::SubmissionSource::FRAME_DETACHED, /*expected_count=*/1);
+}
+
+// Tests that the unload of an iframe submits its last interacted form during a
+// same-document navigation, which keeps the frames, like when a single-page
+// checkout removes the card iframe and changes the URL.
+TEST_F(AutofillDriverIOSNestedIframesTest,
+       IframeUnload_SubmitsDuringSameDocumentNavigation) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{kAutofillSubmissionDetectionIframesIos,
+                            kAutofillFixXhrForXframe},
+      /*disabled_features=*/{});
+  base::HistogramTester histogram_tester;
+  TypeInForm(*nested_iframe_1_driver_, nested_iframe_1_form_);
+
+  web::FakeNavigationContext navigation;
+  navigation.SetIsSameDocument(true);
+  web_state().OnNavigationStarted(&navigation);
+  RemoveFrame(nested_iframe_1_driver_);
+
+  histogram_tester.ExpectUniqueSample(
+      kAutofillSubmissionDetectionSourceHistogram,
+      mojom::SubmissionSource::FRAME_DETACHED, /*expected_count=*/1);
 }
 
 // Tests that the unload of an iframe doesn't submit its last interacted form

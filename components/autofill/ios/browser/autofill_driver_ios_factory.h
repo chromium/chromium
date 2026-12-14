@@ -115,7 +115,8 @@ class AutofillDriverIOSFactory final
   // the frames nested in it, up to four levels below it. An iframe that unloads
   // after the user edited it is a sign that the page submitted the edits.
   // Unlike on desktop, this includes iframes that navigate or reload, which
-  // unload too.
+  // unload too. Does nothing while the main frame loads a new document, which
+  // unloads all frames.
   void SubmitLastInteractedFormsOnUnload(AutofillDriverIOS& driver);
 
   raw_ref<AutofillClientIOS> client_;

@@ -231,6 +231,12 @@ void AutofillDriverIOSFactory::SubmitLastInteractedFormsOnUnload(
   if (web_state()->IsBeingDestroyed() || web_state()->IsCrashed()) {
     return;
   }
+  // While the main frame loads a new document, all frames unload in an
+  // arbitrary order, so the form of an unloading iframe may already lack the
+  // fields of its parent frames.
+  if (IsCrossDocumentNavigationInProgress()) {
+    return;
+  }
   // Collect the drivers first, because a submission can create drivers.
   std::vector<base::WeakPtr<AutofillDriverIOS>> drivers_to_submit = {
       driver.GetWeakPtr()};
