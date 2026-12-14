@@ -4,8 +4,6 @@
 
 #include "chrome/browser/ui/views/frame/tab_modal_dialog_host.h"
 
-#include <algorithm>
-
 #include "base/feature_list.h"
 #include "base/scoped_observation.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
@@ -56,16 +54,9 @@ gfx::Point TabModalDialogHost::GetDialogPosition(const gfx::Size& dialog_size) {
 
   const int leading_x = contents_container_view_coordinates_in_browser.x();
   const int middle_x = leading_x + contents_container_view_->width() / 2;
-  int dialog_starting_x = middle_x - dialog_size.width() / 2;
-  // Keep the dialog within the browser horizontally if it fits. Wider dialogs
-  // are only possible if they aren't clipped to the browser, so keep them
-  // centered.
-  if (dialog_size.width() <= browser_view_->width()) {
-    dialog_starting_x = std::clamp(
-        dialog_starting_x, 0, browser_view_->width() - dialog_size.width());
-  }
+  const int dialog_starting_x = std::max(middle_x - dialog_size.width() / 2, 0);
   return gfx::Point(
-      dialog_starting_x,
+      std::min(dialog_starting_x, browser_view_->width() - dialog_size.width()),
       GetDialogYCoordinate(contents_container_view_coordinates_in_browser.y(),
                            dialog_size.height()));
 }
@@ -153,13 +144,11 @@ int TabModalDialogHost::GetDialogYCoordinate(int contents_container_view_y,
          MultiContentsResizeArea::kHandleResizeAxisSize) /
         2;
     // If the contents view is too small, move the dialog up so that it doesn't
-    // extend past the bottom of the browser window, but not above the toolbar.
+    // extend past the bottom of the browser window.
     views::View* contents_container = browser_view_->contents_container();
     gfx::Rect contents_container_area = contents_container->ConvertRectToWidget(
         contents_container->GetLocalBounds());
-    int max_y_coordinate =
-        std::max(contents_container_area.bottom() - dialog_height,
-                 GetToolbarOverlappingYCoordinate());
+    int max_y_coordinate = contents_container_area.bottom() - dialog_height;
     return std::min(contents_container_view_y - resize_area_overlap,
                     max_y_coordinate);
   }
