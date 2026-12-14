@@ -47,6 +47,8 @@ const char kSigninIdAttrName[] = "id";
 const char kSigninEligibleForTokenBindingAttrName[] =
     "eligible_for_token_binding";
 const char kSigninMtlsTokenBindingAttrName[] = "mtls_token_binding";
+constexpr char kSigninTokenBindingProviderKeyAttrName[] =
+    "token_binding_provider_key";
 
 // Signout response parameters.
 const char kSignoutEmailAttrName[] = "email";
@@ -104,6 +106,7 @@ DiceResponseParams::SigninInfo::SigninAccount BuildSigninAccount(
   bool no_authorization_code = false;
   std::string supported_algorithms_for_token_binding;
   bool mtls_token_binding = false;
+  std::string token_binding_provider_key;
 
   for (const auto& [key_name, value] : dict) {
     if (key_name == kSigninIdAttrName) {
@@ -128,6 +131,8 @@ DiceResponseParams::SigninInfo::SigninAccount BuildSigninAccount(
           base::FeatureList::IsEnabled(switches::kEnableMtlsTokenBinding)) {
         mtls_token_binding = true;
       }
+    } else if (key_name == kSigninTokenBindingProviderKeyAttrName) {
+      token_binding_provider_key = value;
     } else if (key_name == kSigninActionAttrName) {
       // Handled separately initially.
     } else {
@@ -135,10 +140,12 @@ DiceResponseParams::SigninInfo::SigninAccount BuildSigninAccount(
     }
   }
 
-  return {std::move(account_info), std::move(authorization_code),
+  return {std::move(account_info),
+          std::move(authorization_code),
           no_authorization_code,
           std::move(supported_algorithms_for_token_binding),
-          mtls_token_binding};
+          mtls_token_binding,
+          std::move(token_binding_provider_key)};
 }
 
 void RecordDiceLinkedAccountsMetaHeaderMetrics(

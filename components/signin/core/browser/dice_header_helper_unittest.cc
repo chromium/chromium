@@ -107,7 +107,8 @@ class DiceHeaderHelperTest : public testing::Test {
       const std::string& expected_auth_code,
       bool expected_no_auth_code = false,
       const std::string& expected_supported_tb_algorithms = "",
-      bool expected_mtls_token_binding = false) {
+      bool expected_mtls_token_binding = false,
+      const std::string& expected_token_binding_provider_key = "") {
     EXPECT_EQ(expected_gaia_id, account.account_info.gaia_id);
     EXPECT_EQ(expected_email, account.account_info.email);
     EXPECT_EQ(expected_session_index, account.account_info.session_index);
@@ -116,6 +117,8 @@ class DiceHeaderHelperTest : public testing::Test {
     EXPECT_EQ(expected_supported_tb_algorithms,
               account.supported_algorithms_for_token_binding);
     EXPECT_EQ(expected_mtls_token_binding, account.mtls_token_binding);
+    EXPECT_EQ(expected_token_binding_provider_key,
+              account.token_binding_provider_key);
   }
 
   base::test::TaskEnvironment task_environment_;
@@ -276,6 +279,32 @@ TEST_F(DiceHeaderHelperTest,
   const auto* account = signin_info->GetInitiator();
   ASSERT_TRUE(account);
   EXPECT_FALSE(account->mtls_token_binding);
+}
+
+TEST_F(DiceHeaderHelperTest,
+       BuildDiceSigninResponseParamsWithTokenBindingProviderKey) {
+  constexpr char kProviderKey[] = "test-thumbprint_key-123";
+  DiceResponseParams params =
+      DiceHeaderHelper::BuildDiceSigninResponseParams(base::StringPrintf(
+          "action=SIGNIN,id=%s,email=%s,authuser=%i,"
+          "authorization_code=%s,"
+          "eligible_for_token_binding=%s,"
+          "token_binding_provider_key=%s",
+          kGaiaID.ToString(), kEmail, kSessionIndex, kAuthorizationCode,
+          kSupportedTokenBindingAlgorithms, kProviderKey));
+  EXPECT_EQ(DiceAction::SIGNIN, params.user_intention());
+  const auto* signin_info = params.signin_info();
+  ASSERT_TRUE(signin_info);
+  const auto* account = signin_info->GetInitiator();
+  ASSERT_TRUE(account);
+
+  {
+    SCOPED_TRACE("Verifying Signin Account with token_binding_provider_key");
+    VerifySigninAccount(
+        *account, kGaiaID, kEmail, kSessionIndex, kAuthorizationCode,
+        /*expected_no_auth_code=*/false, kSupportedTokenBindingAlgorithms,
+        /*expected_mtls_token_binding=*/false, kProviderKey);
+  }
 }
 
 TEST_F(DiceHeaderHelperTest, BuildDiceSignoutResponseParams) {
@@ -578,13 +607,15 @@ TEST_F(DiceHeaderHelperTest, CreateDiceResponseParams_MultiAccountAllFields) {
   const GaiaId kGaiaID1("id1");
   const GaiaId kGaiaID2("id2");
   const std::string kSupportedAlgorithms2 = "ES256";
+  constexpr char kProviderKey2[] = "test-thumbprint_key-123";
 
   std::string header_value = base::StringPrintf(
       "action=SIGNIN;id=%s;email=email1;authuser=1;authorization_code=code1,"
       "action=SIGNIN;id=%s;email=email2;authuser=2;authorization_code=code2;"
-      "eligible_for_token_binding=%s;mtls_token_binding=true",
+      "eligible_for_token_binding=%s;mtls_token_binding=true;"
+      "token_binding_provider_key=%s",
       kGaiaID1.ToString().c_str(), kGaiaID2.ToString().c_str(),
-      kSupportedAlgorithms2.c_str());
+      kSupportedAlgorithms2.c_str(), kProviderKey2);
 
   scoped_refptr<net::HttpResponseHeaders> headers =
       base::MakeRefCounted<net::HttpResponseHeaders>("HTTP/1.1 200 OK\r\n");
@@ -610,7 +641,7 @@ TEST_F(DiceHeaderHelperTest, CreateDiceResponseParams_MultiAccountAllFields) {
     SCOPED_TRACE("Verifying Account 2 (All Fields)");
     VerifySigninAccount(accounts[1], kGaiaID2, "email2", 2, "code2",
                         /*expected_no_auth_code=*/false, kSupportedAlgorithms2,
-                        /*expected_mtls_token_binding=*/true);
+                        /*expected_mtls_token_binding=*/true, kProviderKey2);
   }
 
   const auto* initiator = signin_info->GetInitiator();

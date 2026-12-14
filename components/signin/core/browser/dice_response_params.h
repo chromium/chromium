@@ -55,7 +55,8 @@ struct DiceResponseParams {
                     std::string authorization_code,
                     bool no_authorization_code,
                     std::string supported_algorithms_for_token_binding,
-                    bool mtls_token_binding);
+                    bool mtls_token_binding,
+                    std::string token_binding_provider_key = {});
       SigninAccount(const SigninAccount&);
       ~SigninAccount();
 
@@ -74,6 +75,10 @@ struct DiceResponseParams {
       // If true then mTLS endpoints should be used for getting the LST and
       // exchanging the LST for access tokens.
       bool mtls_token_binding = false;
+      // If non-empty, the thumbprint of a pre-provisioned DBSC key (attested by
+      // an Identity Provider during DBSC-SSO) that the refresh token should be
+      // bound to.
+      std::string token_binding_provider_key;
     };
 
     // Metadata for Linked Accounts.
