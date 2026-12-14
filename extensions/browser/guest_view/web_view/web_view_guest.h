@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+#include "base/memory/raw_ptr.h"
 #include "base/values.h"
 #include "components/guest_view/browser/guest_view.h"
 #include "content/public/browser/javascript_dialog_manager.h"
@@ -464,7 +465,8 @@ class WebViewGuest : public guest_view::GuestView<WebViewGuest> {
 
   class CreateWindowThrottle;
 
-  using PendingWindowMap = std::map<WebViewGuest*, NewWindowInfo>;
+  using PendingWindowMap =
+      std::map<raw_ptr<WebViewGuest, DanglingUntriaged>, NewWindowInfo>;
   PendingWindowMap pending_new_windows_;
 
   // Determines if this guest accepts pinch-zoom gestures.

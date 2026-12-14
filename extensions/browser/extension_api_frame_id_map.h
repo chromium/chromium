@@ -9,6 +9,7 @@
 #include <memory>
 #include <set>
 
+#include "base/memory/raw_ptr.h"
 #include "base/no_destructor.h"
 #include "base/unguessable_token.h"
 #include "base/uuid.h"
@@ -214,7 +215,8 @@ class ExtensionApiFrameIdMap {
   FrameDataMap deleted_frame_data_map_;
 
   // Holds mapping of DocumentIds to ExtensionDocumentUserData objects.
-  using DocumentIdMap = std::map<DocumentId, ExtensionDocumentUserData*>;
+  using DocumentIdMap =
+      std::map<DocumentId, raw_ptr<ExtensionDocumentUserData>>;
   DocumentIdMap document_id_map_;
 };
 

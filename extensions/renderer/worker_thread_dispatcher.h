@@ -10,6 +10,7 @@
 #include <optional>
 #include <string>
 
+#include "base/memory/raw_ptr.h"
 #include "base/synchronization/lock.h"
 #include "base/threading/platform_thread.h"
 #include "base/values.h"
@@ -108,7 +109,7 @@ class WorkerThreadDispatcher : public NativeExtensionBindingsSystem::Delegate,
   // Returns true if the task to each worker thread posts correctly.
   bool UpdateBindingsHelper(const std::optional<ExtensionId>& extension_id);
 
-  using IDToTaskRunnerMap = std::map<int, base::TaskRunner*>;
+  using IDToTaskRunnerMap = std::map<int, raw_ptr<base::TaskRunner>>;
   IDToTaskRunnerMap task_runner_map_;
   base::Lock task_runner_map_lock_;
 };

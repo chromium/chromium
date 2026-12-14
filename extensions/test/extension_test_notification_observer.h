@@ -90,7 +90,7 @@ class ExtensionTestNotificationObserver {
             base::BindRepeating(&NotificationSet::OnWebContentsCreated,
                                 base::Unretained(this)));
 
-    std::map<content::WebContents*,
+    std::map<raw_ptr<content::WebContents>,
              std::unique_ptr<ForwardingWebContentsObserver>>
         web_contents_observers_;
   };

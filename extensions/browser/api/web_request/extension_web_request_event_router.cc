@@ -502,7 +502,7 @@ class CrossContextData {
 
  private:
   using CrossContextMap =
-      std::map<content::BrowserContext*,
+      std::map<raw_ptr<content::BrowserContext, DanglingUntriaged>,
                raw_ptr<content::BrowserContext, DanglingUntriaged>>;
 
   // For each on-the-record context that has an off-the-record context, this

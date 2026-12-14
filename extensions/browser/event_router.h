@@ -733,7 +733,8 @@ class EventRouter : public KeyedService,
   using DispatcherMap =
       std::map<int /*worker_thread_id*/,
                mojo::AssociatedRemote<mojom::EventDispatcher>>;
-  std::map<content::RenderProcessHost*, DispatcherMap> rph_dispatcher_map_;
+  std::map<raw_ptr<content::RenderProcessHost>, DispatcherMap>
+      rph_dispatcher_map_;
 
   // Listener registration phases for service worker instances.
   ListenerRegistrationPhaseMap listener_registration_phases_;

@@ -1015,7 +1015,7 @@ void WebViewGuest::NewGuestWebViewCallback(
 
   NewWindowInfo info(url, frame_name);
   info.open_url_params = std::move(open_url_params);
-  pending_new_windows_.insert(std::make_pair(raw_new_guest, std::move(info)));
+  pending_new_windows_.emplace(raw_new_guest, std::move(info));
 
   // Request permission to show the new window.
   RequestNewWindowPermission(disposition, gfx::Rect(), std::move(new_guest));
@@ -2174,8 +2174,7 @@ void WebViewGuest::WebContentsCreated(WebContents* source_contents,
   CHECK(guest);
   guest->SetOpener(this);
   guest->name_ = frame_name;
-  pending_new_windows_.insert(
-      std::make_pair(guest, NewWindowInfo(target_url, frame_name)));
+  pending_new_windows_.emplace(guest, NewWindowInfo(target_url, frame_name));
 }
 
 void WebViewGuest::DidOpenRequestedURL(

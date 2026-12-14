@@ -321,7 +321,7 @@ class ProcessManager : public KeyedService,
   struct ExtensionRenderFrameData;
   using BackgroundPageDataMap = std::map<ExtensionId, BackgroundPageData>;
   using ExtensionRenderFrames =
-      std::map<content::RenderFrameHost*, ExtensionRenderFrameData>;
+      std::map<raw_ptr<content::RenderFrameHost>, ExtensionRenderFrameData>;
 
   // Load all background pages once the profile data is ready and the pages
   // should be loaded.

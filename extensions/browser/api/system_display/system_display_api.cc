@@ -75,8 +75,8 @@ class OverscanTracker {
                                    bool create);
   bool RemoveObserverImpl(content::WebContents* web_contents);
 
-  using ObserverMap =
-      std::map<content::WebContents*, std::unique_ptr<OverscanWebObserver>>;
+  using ObserverMap = std::map<raw_ptr<content::WebContents>,
+                               std::unique_ptr<OverscanWebObserver>>;
   ObserverMap observers_;
 };
 

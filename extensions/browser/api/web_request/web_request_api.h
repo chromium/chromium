@@ -158,7 +158,7 @@ class WebRequestAPI : public BrowserContextKeyedAPI,
 
     // Bi-directional mapping between request ID and Proxy for faster lookup.
     std::map<content::GlobalRequestID, raw_ptr<Proxy>> request_id_to_proxy_map_;
-    std::map<Proxy*, std::set<content::GlobalRequestID>>
+    std::map<raw_ptr<Proxy>, std::set<content::GlobalRequestID>>
         proxy_to_request_id_map_;
   };
 

@@ -133,7 +133,7 @@ class TestVirtualKeyboardExtensionsAPIClient : public ExtensionsAPIClient {
  private:
   // Points to the last mock delegate created for each browser context. Does not
   // own the delegates.
-  mutable std::map<content::BrowserContext*,
+  mutable std::map<raw_ptr<content::BrowserContext, DanglingUntriaged>,
                    raw_ptr<MockVirtualKeyboardDelegate, DanglingUntriaged>>
       delegates_;
 };

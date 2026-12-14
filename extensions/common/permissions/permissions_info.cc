@@ -36,7 +36,7 @@ const APIPermissionInfo* PermissionsInfo::GetByID(
 const APIPermissionInfo* PermissionsInfo::GetByName(
     std::string_view name) const {
   auto i = name_map_.find(name);
-  return (i == name_map_.end()) ? nullptr : i->second;
+  return (i == name_map_.end()) ? nullptr : i->second.get();
 }
 
 APIPermissionSet PermissionsInfo::GetAllForTest() const {

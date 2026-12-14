@@ -79,7 +79,8 @@ class PermissionsInfo {
                                std::unique_ptr<APIPermissionInfo>>;
 
   // Maps names and aliases to permissions. Doesn't own the permissions.
-  using NameMap = std::map<std::string, APIPermissionInfo*, std::less<>>;
+  using NameMap =
+      std::map<std::string, raw_ptr<APIPermissionInfo>, std::less<>>;
 
   IDMap id_map_;
   NameMap name_map_;

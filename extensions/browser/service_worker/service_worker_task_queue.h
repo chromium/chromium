@@ -590,7 +590,8 @@ class ServiceWorkerTaskQueue
   // that extensions are not activated during shutdown.
   bool browser_context_shutting_down_ = false;
 
-  std::map<content::ServiceWorkerContext*, int> observing_worker_contexts_;
+  std::map<raw_ptr<content::ServiceWorkerContext>, int>
+      observing_worker_contexts_;
 
   // The state of worker of each activated extension.
   base::flat_map<SequencedContextId, std::unique_ptr<ServiceWorkerState>>

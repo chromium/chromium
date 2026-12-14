@@ -184,7 +184,8 @@ class RendererStartupHelper : public KeyedService,
   // The set of ids for extensions that are active in a process that has not
   // been initialized. The activation message will be sent the process is
   // initialized.
-  std::map<content::RenderProcessHost*, std::set<ExtensionId>>
+  std::map<raw_ptr<content::RenderProcessHost, DanglingUntriaged>,
+           std::set<ExtensionId>>
       pending_active_extensions_;
 
   // A map of render processes to mojo remotes. Being in this
@@ -192,7 +193,8 @@ class RendererStartupHelper : public KeyedService,
   // sent, including the set of loaded extensions. Further messages that
   // activate, load, or unload extensions should not be sent until after this
   // happens.
-  std::map<content::RenderProcessHost*, mojo::AssociatedRemote<mojom::Renderer>>
+  std::map<raw_ptr<content::RenderProcessHost, DanglingUntriaged>,
+           mojo::AssociatedRemote<mojom::Renderer>>
       process_mojo_map_;
 
   // Associate each renderer with the RenderProcessHost id.

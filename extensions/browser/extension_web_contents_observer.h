@@ -205,7 +205,8 @@ class ExtensionWebContentsObserver : public content::WebContentsObserver {
   base::CallbackListSubscription window_id_subscription_;
 
   // A map of RenderFrameHost to mojo remotes.
-  std::map<content::RenderFrameHost*, mojo::AssociatedRemote<mojom::LocalFrame>>
+  std::map<raw_ptr<content::RenderFrameHost>,
+           mojo::AssociatedRemote<mojom::LocalFrame>>
       local_frame_map_;
 };
 

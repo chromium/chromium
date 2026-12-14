@@ -21,6 +21,7 @@
 #include "base/json/json_reader.h"
 #include "base/json/values_util.h"
 #include "base/lazy_instance.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/no_destructor.h"
@@ -212,7 +213,7 @@ class PendingApprovals {
   using ApprovalList = std::vector<std::unique_ptr<InstallApproval>>;
 
   ApprovalList approvals_;
-  std::map<content::BrowserContext*, base::CallbackListSubscription>
+  std::map<raw_ptr<content::BrowserContext>, base::CallbackListSubscription>
       shutdown_subscriptions_;
 };
 
