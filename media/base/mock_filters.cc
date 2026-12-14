@@ -8,7 +8,6 @@
 #include "media/base/demuxer.h"
 
 using ::testing::_;
-using ::testing::NiceMock;
 using ::testing::Return;
 using ::testing::SaveArg;
 
@@ -39,8 +38,7 @@ DemuxerType MockDemuxer::GetDemuxerType() const {
 }
 
 MockDemuxerStream::MockDemuxerStream(DemuxerStream::Type type) : type_(type) {
-  ON_CALL(*this, ManagesTrackSwitchesInternally())
-      .WillByDefault(testing::Return(false));
+  ON_CALL(*this, ManagesTrackSwitchesInternally()).WillByDefault(Return(false));
 }
 
 MockDemuxerStream::~MockDemuxerStream() = default;

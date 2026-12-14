@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -28,7 +29,6 @@
 #include "media/base/cdm_factory.h"
 #include "media/base/cdm_key_information.h"
 #include "media/base/cdm_promise.h"
-#include "media/base/cdm_promise_adapter.h"
 #include "media/base/content_decryption_module.h"
 #include "media/base/decoder_buffer.h"
 #include "media/base/decryptor.h"
@@ -49,7 +49,6 @@
 #include "media/base/video_frame.h"
 #include "media/base/video_renderer.h"
 #include "testing/gmock/include/gmock/gmock.h"
-#include "url/origin.h"
 
 namespace media {
 
@@ -58,23 +57,36 @@ class MockPipelineClient : public Pipeline::Client {
   MockPipelineClient();
   ~MockPipelineClient();
 
-  MOCK_METHOD1(OnError, void(PipelineStatus));
-  MOCK_METHOD1(OnFallback, void(PipelineStatus));
-  MOCK_METHOD0(OnEnded, void());
-  MOCK_METHOD1(OnMetadata, void(const PipelineMetadata&));
-  MOCK_METHOD2(OnBufferingStateChange,
-               void(BufferingState, BufferingStateChangeReason));
-  MOCK_METHOD0(OnDurationChange, void());
-  MOCK_METHOD1(OnWaiting, void(WaitingReason));
-  MOCK_METHOD1(OnAudioConfigChange, void(const AudioDecoderConfig&));
-  MOCK_METHOD1(OnVideoConfigChange, void(const VideoDecoderConfig&));
-  MOCK_METHOD1(OnVideoNaturalSizeChange, void(const gfx::Size&));
-  MOCK_METHOD1(OnVideoOpacityChange, void(bool));
-  MOCK_METHOD1(OnVideoFrameRateChange, void(std::optional<int>));
-  MOCK_METHOD0(OnVideoAverageKeyframeDistanceUpdate, void());
-  MOCK_METHOD1(OnAudioPipelineInfoChange, void(const AudioPipelineInfo&));
-  MOCK_METHOD1(OnVideoPipelineInfoChange, void(const VideoPipelineInfo&));
-  MOCK_METHOD1(OnRemotePlayStateChange, void(MediaStatus::State state));
+  MOCK_METHOD(void, OnError, (PipelineStatus), (override));
+  MOCK_METHOD(void, OnFallback, (PipelineStatus), (override));
+  MOCK_METHOD(void, OnEnded, (), (override));
+  MOCK_METHOD(void, OnMetadata, (const PipelineMetadata&), (override));
+  MOCK_METHOD(void,
+              OnBufferingStateChange,
+              (BufferingState, BufferingStateChangeReason),
+              (override));
+  MOCK_METHOD(void, OnDurationChange, (), (override));
+  MOCK_METHOD(void, OnWaiting, (WaitingReason), (override));
+  MOCK_METHOD(void,
+              OnAudioConfigChange,
+              (const AudioDecoderConfig&),
+              (override));
+  MOCK_METHOD(void,
+              OnVideoConfigChange,
+              (const VideoDecoderConfig&),
+              (override));
+  MOCK_METHOD(void, OnVideoNaturalSizeChange, (const gfx::Size&), (override));
+  MOCK_METHOD(void, OnVideoOpacityChange, (bool), (override));
+  MOCK_METHOD(void, OnVideoFrameRateChange, (std::optional<int>), (override));
+  MOCK_METHOD(void, OnVideoAverageKeyframeDistanceUpdate, (), (override));
+  MOCK_METHOD(void,
+              OnAudioPipelineInfoChange,
+              (const AudioPipelineInfo&),
+              (override));
+  MOCK_METHOD(void,
+              OnVideoPipelineInfoChange,
+              (const VideoPipelineInfo&),
+              (override));
 };
 
 class MockPipeline : public Pipeline {
@@ -92,53 +104,67 @@ class MockPipeline : public Pipeline {
              PipelineStatusCallback seek_cb) override {
     OnStart(start_type, demuxer, client, seek_cb);
   }
-  MOCK_METHOD4(OnStart,
-               void(StartType, Demuxer*, Client*, PipelineStatusCallback&));
-  MOCK_METHOD0(Stop, void());
+  MOCK_METHOD(void,
+              OnStart,
+              (StartType, Demuxer*, Client*, PipelineStatusCallback&));
+  MOCK_METHOD(void, Stop, (), (override));
   void Seek(base::TimeDelta time, PipelineStatusCallback seek_cb) override {
     OnSeek(time, seek_cb);
   }
-  MOCK_METHOD2(OnSeek, void(base::TimeDelta, PipelineStatusCallback&));
+  MOCK_METHOD(void, OnSeek, (base::TimeDelta, PipelineStatusCallback&));
   void Suspend(PipelineStatusCallback cb) override { OnSuspend(cb); }
-  MOCK_METHOD1(OnSuspend, void(PipelineStatusCallback&));
+  MOCK_METHOD(void, OnSuspend, (PipelineStatusCallback&));
   void Resume(base::TimeDelta time, PipelineStatusCallback seek_cb) override {
     OnResume(time, seek_cb);
   }
-  MOCK_METHOD2(OnResume, void(base::TimeDelta, PipelineStatusCallback&));
-  MOCK_METHOD2(OnEnabledAudioTracksChanged,
-               void(std::optional<MediaTrack::Id>, base::OnceClosure));
-  MOCK_METHOD2(OnSelectedVideoTrackChanged,
-               void(std::optional<MediaTrack::Id>, base::OnceClosure));
-  MOCK_METHOD0(OnExternalVideoFrameRequest, void());
+  MOCK_METHOD(void, OnResume, (base::TimeDelta, PipelineStatusCallback&));
+  MOCK_METHOD(void,
+              OnEnabledAudioTracksChanged,
+              (std::optional<MediaTrack::Id>, base::OnceClosure),
+              (override));
+  MOCK_METHOD(void,
+              OnSelectedVideoTrackChanged,
+              (std::optional<MediaTrack::Id>, base::OnceClosure),
+              (override));
+  MOCK_METHOD(void, OnExternalVideoFrameRequest, (), (override));
 
   // TODO(sandersd): This should automatically return true between Start() and
   // Stop(). (Or better, remove it from the interface entirely.)
-  MOCK_CONST_METHOD0(IsRunning, bool());
+  MOCK_METHOD(bool, IsRunning, (), (const, override));
 
-  MOCK_CONST_METHOD0(IsSuspended, bool());
+  MOCK_METHOD(bool, IsSuspended, (), (const, override));
 
   // TODO(sandersd): These should be regular getters/setters.
-  MOCK_CONST_METHOD0(GetPlaybackRate, double());
-  MOCK_METHOD1(SetPlaybackRate, void(double));
-  MOCK_CONST_METHOD0(GetVolume, float());
-  MOCK_METHOD1(SetVolume, void(float));
-  MOCK_METHOD1(SetLatencyHint, void(std::optional<base::TimeDelta>));
-  MOCK_METHOD1(SetPreservesPitch, void(bool));
-  MOCK_METHOD1(SetWasPlayedWithUserActivationAndHighMediaEngagement,
-               void(bool));
+  MOCK_METHOD(double, GetPlaybackRate, (), (const, override));
+  MOCK_METHOD(void, SetPlaybackRate, (double), (override));
+  MOCK_METHOD(float, GetVolume, (), (const, override));
+  MOCK_METHOD(void, SetVolume, (float), (override));
+  MOCK_METHOD(void,
+              SetLatencyHint,
+              (std::optional<base::TimeDelta>),
+              (override));
+  MOCK_METHOD(void, SetPreservesPitch, (bool), (override));
+  MOCK_METHOD(void,
+              SetWasPlayedWithUserActivationAndHighMediaEngagement,
+              (bool),
+              (override));
 
   // TODO(sandersd): These should probably have setters too.
-  MOCK_CONST_METHOD0(GetMediaTime, base::TimeDelta());
-  MOCK_CONST_METHOD0(GetBufferedTimeRanges, Ranges<base::TimeDelta>());
-  MOCK_CONST_METHOD0(GetMediaDuration, base::TimeDelta());
-  MOCK_METHOD0(DidLoadingProgress, bool());
-  MOCK_CONST_METHOD0(GetStatistics, PipelineStatistics());
+  MOCK_METHOD(base::TimeDelta, GetMediaTime, (), (const, override));
+  MOCK_METHOD(Ranges<base::TimeDelta>,
+              GetBufferedTimeRanges,
+              (),
+              (const, override));
+  MOCK_METHOD(base::TimeDelta, GetMediaDuration, (), (const, override));
+  MOCK_METHOD(bool, DidLoadingProgress, (), (override));
+  MOCK_METHOD(PipelineStatistics, GetStatistics, (), (const, override));
 
   void SetCdm(CdmContext* cdm_context, CdmAttachedCB cdm_attached_cb) override {
     OnSetCdm(cdm_context, cdm_attached_cb);
   }
-  MOCK_METHOD2(OnSetCdm,
-               void(CdmContext* cdm_context, CdmAttachedCB& cdm_attached_cb));
+  MOCK_METHOD(void,
+              OnSetCdm,
+              (CdmContext * cdm_context, CdmAttachedCB& cdm_attached_cb));
 };
 
 class MockMediaResource : public MediaResource {
@@ -147,8 +173,13 @@ class MockMediaResource : public MediaResource {
   ~MockMediaResource() override;
 
   // MediaResource implementation.
-  MOCK_METHOD0(GetAllStreams, std::vector<raw_ptr<DemuxerStream>>());
-  MOCK_METHOD1(GetFirstStream, DemuxerStream*(DemuxerStream::Type type));
+  MOCK_METHOD(std::vector<raw_ptr<DemuxerStream>>,
+              GetAllStreams,
+              (),
+              (override));
+
+  // Non-virtual in MediaResource; kept for existing ON_CALL() callers.
+  MOCK_METHOD(DemuxerStream*, GetFirstStream, (DemuxerStream::Type type));
 };
 
 class MockDemuxer : public Demuxer {
@@ -219,11 +250,11 @@ class MockDemuxerStream : public DemuxerStream {
   Type type() const override;
   StreamLiveness liveness() const override;
   void Read(uint32_t count, ReadCB read_cb) override { OnRead(read_cb); }
-  MOCK_METHOD1(OnRead, void(ReadCB& read_cb));
+  MOCK_METHOD(void, OnRead, (ReadCB & read_cb));
   AudioDecoderConfig audio_decoder_config() override;
   VideoDecoderConfig video_decoder_config() override;
-  MOCK_METHOD0(EnableBitstreamConverter, void());
-  MOCK_METHOD0(SupportsConfigChanges, bool());
+  MOCK_METHOD(void, EnableBitstreamConverter, (), (override));
+  MOCK_METHOD(bool, SupportsConfigChanges, (), (override));
   MOCK_METHOD(bool, ManagesTrackSwitchesInternally, (), (const, override));
 
   void set_audio_decoder_config(const AudioDecoderConfig& config);
@@ -273,22 +304,23 @@ class MockVideoDecoder : public VideoDecoder {
                   const WaitingCB& waiting_cb) override {
     Initialize_(config, low_delay, cdm_context, init_cb, output_cb, waiting_cb);
   }
-  MOCK_METHOD6(Initialize_,
-               void(const VideoDecoderConfig& config,
-                    bool low_delay,
-                    CdmContext* cdm_context,
-                    InitCB& init_cb,
-                    const OutputCB& output_cb,
-                    const WaitingCB& waiting_cb));
+  MOCK_METHOD(void,
+              Initialize_,
+              (const VideoDecoderConfig& config,
+               bool low_delay,
+               CdmContext* cdm_context,
+               InitCB& init_cb,
+               const OutputCB& output_cb,
+               const WaitingCB& waiting_cb));
   void Decode(scoped_refptr<DecoderBuffer> buffer, DecodeCB cb) override {
     Decode_(std::move(buffer), cb);
   }
-  MOCK_METHOD2(Decode_, void(scoped_refptr<DecoderBuffer> buffer, DecodeCB&));
+  MOCK_METHOD(void, Decode_, (scoped_refptr<DecoderBuffer> buffer, DecodeCB&));
   void Reset(base::OnceClosure cb) override { Reset_(cb); }
-  MOCK_METHOD1(Reset_, void(base::OnceClosure&));
-  MOCK_CONST_METHOD0(GetMaxDecodeRequests, int());
-  MOCK_CONST_METHOD0(CanReadWithoutStalling, bool());
-  MOCK_CONST_METHOD0(NeedsBitstreamConversion, bool());
+  MOCK_METHOD(void, Reset_, (base::OnceClosure&));
+  MOCK_METHOD(int, GetMaxDecodeRequests, (), (const, override));
+  MOCK_METHOD(bool, CanReadWithoutStalling, (), (const, override));
+  MOCK_METHOD(bool, NeedsBitstreamConversion, (), (const, override));
 
  private:
   const bool is_platform_decoder_;
@@ -399,15 +431,19 @@ class MockAudioDecoder : public AudioDecoder {
                   const WaitingCB& waiting_cb) override {
     Initialize_(config, cdm_context, init_cb, output_cb, waiting_cb);
   }
-  MOCK_METHOD5(Initialize_,
-               void(const AudioDecoderConfig& config,
-                    CdmContext* cdm_context,
-                    InitCB& init_cb,
-                    const OutputCB& output_cb,
-                    const WaitingCB& waiting_cb));
-  MOCK_METHOD2(Decode, void(scoped_refptr<DecoderBuffer> buffer, DecodeCB));
+  MOCK_METHOD(void,
+              Initialize_,
+              (const AudioDecoderConfig& config,
+               CdmContext* cdm_context,
+               InitCB& init_cb,
+               const OutputCB& output_cb,
+               const WaitingCB& waiting_cb));
+  MOCK_METHOD(void,
+              Decode,
+              (scoped_refptr<DecoderBuffer> buffer, DecodeCB),
+              (override));
   void Reset(base::OnceClosure cb) override { Reset_(cb); }
-  MOCK_METHOD1(Reset_, void(base::OnceClosure&));
+  MOCK_METHOD(void, Reset_, (base::OnceClosure&));
 
  private:
   const bool is_platform_decoder_;
@@ -421,21 +457,30 @@ class MockRendererClient : public RendererClient {
   ~MockRendererClient();
 
   // RendererClient implementation.
-  MOCK_METHOD1(OnError, void(PipelineStatus));
-  MOCK_METHOD1(OnFallback, void(PipelineStatus));
-  MOCK_METHOD0(OnEnded, void());
-  MOCK_METHOD1(OnStatisticsUpdate, void(const PipelineStatistics&));
-  MOCK_METHOD2(OnBufferingStateChange,
-               void(BufferingState, BufferingStateChangeReason));
-  MOCK_METHOD1(OnWaiting, void(WaitingReason));
-  MOCK_METHOD1(OnAudioConfigChange, void(const AudioDecoderConfig&));
-  MOCK_METHOD1(OnVideoConfigChange, void(const VideoDecoderConfig&));
-  MOCK_METHOD1(OnVideoNaturalSizeChange, void(const gfx::Size&));
-  MOCK_METHOD1(OnVideoOpacityChange, void(bool));
-  MOCK_METHOD1(OnVideoFrameRateChange, void(std::optional<int>));
-  MOCK_METHOD1(OnDurationChange, void(base::TimeDelta));
-  MOCK_METHOD1(OnRemotePlayStateChange, void(MediaStatus::State state));
-  MOCK_METHOD0(IsVideoStreamAvailable, bool());
+  MOCK_METHOD(void, OnError, (PipelineStatus), (override));
+  MOCK_METHOD(void, OnFallback, (PipelineStatus), (override));
+  MOCK_METHOD(void, OnEnded, (), (override));
+  MOCK_METHOD(void,
+              OnStatisticsUpdate,
+              (const PipelineStatistics&),
+              (override));
+  MOCK_METHOD(void,
+              OnBufferingStateChange,
+              (BufferingState, BufferingStateChangeReason),
+              (override));
+  MOCK_METHOD(void, OnWaiting, (WaitingReason), (override));
+  MOCK_METHOD(void,
+              OnAudioConfigChange,
+              (const AudioDecoderConfig&),
+              (override));
+  MOCK_METHOD(void,
+              OnVideoConfigChange,
+              (const VideoDecoderConfig&),
+              (override));
+  MOCK_METHOD(void, OnVideoNaturalSizeChange, (const gfx::Size&), (override));
+  MOCK_METHOD(void, OnVideoOpacityChange, (bool), (override));
+  MOCK_METHOD(void, OnVideoFrameRateChange, (std::optional<int>), (override));
+  MOCK_METHOD(bool, IsVideoStreamAvailable, (), (override));
 };
 
 class MockVideoRenderer : public VideoRenderer {
@@ -455,18 +500,21 @@ class MockVideoRenderer : public VideoRenderer {
                   PipelineStatusCallback init_cb) override {
     OnInitialize(stream, cdm_context, client, wall_clock_time_cb, init_cb);
   }
-  MOCK_METHOD5(OnInitialize,
-               void(DemuxerStream* stream,
-                    CdmContext* cdm_context,
-                    RendererClient* client,
-                    const TimeSource::WallClockTimeCB& wall_clock_time_cb,
-                    PipelineStatusCallback& init_cb));
-  MOCK_METHOD1(Flush, void(base::OnceClosure flush_cb));
-  MOCK_METHOD1(StartPlayingFrom, void(base::TimeDelta));
-  MOCK_METHOD0(OnTimeProgressing, void());
-  MOCK_METHOD0(OnTimeStopped, void());
-  MOCK_METHOD1(SetLatencyHint,
-               void(std::optional<base::TimeDelta> latency_hint));
+  MOCK_METHOD(void,
+              OnInitialize,
+              (DemuxerStream * stream,
+               CdmContext* cdm_context,
+               RendererClient* client,
+               const TimeSource::WallClockTimeCB& wall_clock_time_cb,
+               PipelineStatusCallback& init_cb));
+  MOCK_METHOD(void, Flush, (base::OnceClosure flush_cb), (override));
+  MOCK_METHOD(void, StartPlayingFrom, (base::TimeDelta), (override));
+  MOCK_METHOD(void, OnTimeProgressing, (), (override));
+  MOCK_METHOD(void, OnTimeStopped, (), (override));
+  MOCK_METHOD(void,
+              SetLatencyHint,
+              (std::optional<base::TimeDelta> latency_hint),
+              (override));
 };
 
 class MockAudioRenderer : public AudioRenderer {
@@ -485,20 +533,25 @@ class MockAudioRenderer : public AudioRenderer {
                   PipelineStatusCallback init_cb) override {
     OnInitialize(stream, cdm_context, client, init_cb);
   }
-  MOCK_METHOD4(OnInitialize,
-               void(DemuxerStream* stream,
-                    CdmContext* cdm_context,
-                    RendererClient* client,
-                    PipelineStatusCallback& init_cb));
-  MOCK_METHOD0(GetTimeSource, TimeSource*());
-  MOCK_METHOD1(Flush, void(base::OnceClosure flush_cb));
-  MOCK_METHOD0(StartPlaying, void());
-  MOCK_METHOD1(SetVolume, void(float volume));
-  MOCK_METHOD1(SetLatencyHint,
-               void(std::optional<base::TimeDelta> latency_hint));
-  MOCK_METHOD1(SetPreservesPitch, void(bool));
-  MOCK_METHOD1(SetWasPlayedWithUserActivationAndHighMediaEngagement,
-               void(bool));
+  MOCK_METHOD(void,
+              OnInitialize,
+              (DemuxerStream * stream,
+               CdmContext* cdm_context,
+               RendererClient* client,
+               PipelineStatusCallback& init_cb));
+  MOCK_METHOD(TimeSource*, GetTimeSource, (), (override));
+  MOCK_METHOD(void, Flush, (base::OnceClosure flush_cb), (override));
+  MOCK_METHOD(void, StartPlaying, (), (override));
+  MOCK_METHOD(void, SetVolume, (float volume), (override));
+  MOCK_METHOD(void,
+              SetLatencyHint,
+              (std::optional<base::TimeDelta> latency_hint),
+              (override));
+  MOCK_METHOD(void, SetPreservesPitch, (bool), (override));
+  MOCK_METHOD(void,
+              SetWasPlayedWithUserActivationAndHighMediaEngagement,
+              (bool),
+              (override));
 };
 
 class MockRenderer : public Renderer {
@@ -517,31 +570,32 @@ class MockRenderer : public Renderer {
                   PipelineStatusCallback init_cb) override {
     OnInitialize(media_resource, client, init_cb);
   }
-  MOCK_METHOD3(OnInitialize,
-               void(MediaResource* media_resource,
-                    RendererClient* client,
-                    PipelineStatusCallback& init_cb));
-  MOCK_METHOD1(SetLatencyHint, void(std::optional<base::TimeDelta>));
-  MOCK_METHOD1(SetPreservesPitch, void(bool));
-  MOCK_METHOD1(SetWasPlayedWithUserActivationAndHighMediaEngagement,
-               void(bool));
+  MOCK_METHOD(void,
+              OnInitialize,
+              (MediaResource * media_resource,
+               RendererClient* client,
+               PipelineStatusCallback& init_cb));
+  MOCK_METHOD(void,
+              SetLatencyHint,
+              (std::optional<base::TimeDelta>),
+              (override));
+  MOCK_METHOD(void, SetPreservesPitch, (bool), (override));
+  MOCK_METHOD(void,
+              SetWasPlayedWithUserActivationAndHighMediaEngagement,
+              (bool),
+              (override));
   void Flush(base::OnceClosure flush_cb) override { OnFlush(flush_cb); }
-  MOCK_METHOD1(OnFlush, void(base::OnceClosure& flush_cb));
-  MOCK_METHOD1(StartPlayingFrom, void(base::TimeDelta timestamp));
-  MOCK_METHOD1(SetPlaybackRate, void(double playback_rate));
-  MOCK_METHOD1(SetVolume, void(float volume));
-  MOCK_METHOD0(GetMediaTime, base::TimeDelta());
-  MOCK_METHOD0(HasAudio, bool());
-  MOCK_METHOD0(HasVideo, bool());
+  MOCK_METHOD(void, OnFlush, (base::OnceClosure & flush_cb));
+  MOCK_METHOD(void, StartPlayingFrom, (base::TimeDelta timestamp), (override));
+  MOCK_METHOD(void, SetPlaybackRate, (double playback_rate), (override));
+  MOCK_METHOD(void, SetVolume, (float volume), (override));
+  MOCK_METHOD(base::TimeDelta, GetMediaTime, (), (override));
   void SetCdm(CdmContext* cdm_context, CdmAttachedCB cdm_attached_cb) override {
     OnSetCdm(cdm_context, cdm_attached_cb);
   }
-  MOCK_METHOD2(OnSetCdm,
-               void(CdmContext* cdm_context, CdmAttachedCB& cdm_attached_cb));
-  MOCK_METHOD2(OnSelectedVideoTrackChanged,
-               void(std::vector<raw_ptr<DemuxerStream>>, base::OnceClosure));
-  MOCK_METHOD2(OnSelectedAudioTracksChanged,
-               void(std::vector<raw_ptr<DemuxerStream>>, base::OnceClosure));
+  MOCK_METHOD(void,
+              OnSetCdm,
+              (CdmContext * cdm_context, CdmAttachedCB& cdm_attached_cb));
   RendererType GetRendererType() override { return renderer_type_; }
 
   base::WeakPtr<MockRenderer> AsWeakPtr() {
@@ -562,15 +616,16 @@ class MockRendererFactory : public RendererFactory {
 
   ~MockRendererFactory() override;
 
-  // Renderer implementation.
-  MOCK_METHOD6(
-      CreateRenderer,
-      std::unique_ptr<Renderer>(const scoped_refptr<base::SequencedTaskRunner>&,
-                                const scoped_refptr<base::TaskRunner>&,
-                                AudioRendererSink*,
-                                VideoRendererSink*,
-                                RequestOverlayInfoCB,
-                                const gfx::ColorSpace&));
+  // RendererFactory implementation.
+  MOCK_METHOD(std::unique_ptr<Renderer>,
+              CreateRenderer,
+              (const scoped_refptr<base::SequencedTaskRunner>&,
+               const scoped_refptr<base::TaskRunner>&,
+               AudioRendererSink*,
+               VideoRendererSink*,
+               RequestOverlayInfoCB,
+               const gfx::ColorSpace&),
+              (override));
 };
 
 class MockTimeSource : public TimeSource {
@@ -583,14 +638,16 @@ class MockTimeSource : public TimeSource {
   ~MockTimeSource() override;
 
   // TimeSource implementation.
-  MOCK_METHOD0(StartTicking, void());
-  MOCK_METHOD0(StopTicking, void());
-  MOCK_METHOD1(SetPlaybackRate, void(double));
-  MOCK_METHOD1(SetMediaTime, void(base::TimeDelta));
-  MOCK_METHOD0(CurrentMediaTime, base::TimeDelta());
-  MOCK_METHOD2(GetWallClockTimes,
-               bool(const std::vector<base::TimeDelta>&,
-                    std::vector<base::TimeTicks>*));
+  MOCK_METHOD(void, StartTicking, (), (override));
+  MOCK_METHOD(void, StopTicking, (), (override));
+  MOCK_METHOD(void, SetPlaybackRate, (double), (override));
+  MOCK_METHOD(void, SetMediaTime, (base::TimeDelta), (override));
+  MOCK_METHOD(base::TimeDelta, CurrentMediaTime, (), (override));
+  MOCK_METHOD(bool,
+              GetWallClockTimes,
+              (const std::vector<base::TimeDelta>&,
+               std::vector<base::TimeTicks>*),
+              (override));
 };
 
 // Mock CDM callbacks.
@@ -601,18 +658,19 @@ class MockCdmClient {
   MockCdmClient();
   virtual ~MockCdmClient();
 
-  MOCK_METHOD3(OnSessionMessage,
-               void(const std::string& session_id,
-                    CdmMessageType message_type,
-                    const std::vector<uint8_t>& message));
-  MOCK_METHOD2(OnSessionClosed,
-               void(const std::string& session_id,
-                    CdmSessionClosedReason reason));
+  MOCK_METHOD(void,
+              OnSessionMessage,
+              (const std::string& session_id,
+               CdmMessageType message_type,
+               const std::vector<uint8_t>& message));
+  MOCK_METHOD(void,
+              OnSessionClosed,
+              (const std::string& session_id, CdmSessionClosedReason reason));
 
   // Add OnSessionKeysChangeCalled() function so we can store |keys_info|.
-  MOCK_METHOD2(OnSessionKeysChangeCalled,
-               void(const std::string& session_id,
-                    bool has_additional_usable_key));
+  MOCK_METHOD(void,
+              OnSessionKeysChangeCalled,
+              (const std::string& session_id, bool has_additional_usable_key));
   void OnSessionKeysChange(const std::string& session_id,
                            bool has_additional_usable_key,
                            CdmKeysInfo keys_info) {
@@ -620,8 +678,9 @@ class MockCdmClient {
     OnSessionKeysChangeCalled(session_id, has_additional_usable_key);
   }
 
-  MOCK_METHOD2(OnSessionExpirationUpdate,
-               void(const std::string& session_id, base::Time new_expiry_time));
+  MOCK_METHOD(void,
+              OnSessionExpirationUpdate,
+              (const std::string& session_id, base::Time new_expiry_time));
 
   const CdmKeysInfo& keys_info() const { return keys_info_; }
 
@@ -638,24 +697,34 @@ class MockDecryptor : public Decryptor {
 
   ~MockDecryptor() override;
 
-  MOCK_METHOD3(Decrypt,
-               void(StreamType stream_type,
-                    scoped_refptr<DecoderBuffer> encrypted,
-                    DecryptCB decrypt_cb));
-  MOCK_METHOD1(CancelDecrypt, void(StreamType stream_type));
-  MOCK_METHOD2(InitializeAudioDecoder,
-               void(const AudioDecoderConfig& config, DecoderInitCB init_cb));
-  MOCK_METHOD2(InitializeVideoDecoder,
-               void(const VideoDecoderConfig& config, DecoderInitCB init_cb));
-  MOCK_METHOD2(DecryptAndDecodeAudio,
-               void(scoped_refptr<DecoderBuffer> encrypted,
-                    AudioDecodeCB audio_decode_cb));
-  MOCK_METHOD2(DecryptAndDecodeVideo,
-               void(scoped_refptr<DecoderBuffer> encrypted,
-                    VideoDecodeCB video_decode_cb));
-  MOCK_METHOD1(ResetDecoder, void(StreamType stream_type));
-  MOCK_METHOD1(DeinitializeDecoder, void(StreamType stream_type));
-  MOCK_METHOD0(CanAlwaysDecrypt, bool());
+  MOCK_METHOD(void,
+              Decrypt,
+              (StreamType stream_type,
+               scoped_refptr<DecoderBuffer> encrypted,
+               DecryptCB decrypt_cb),
+              (override));
+  MOCK_METHOD(void, CancelDecrypt, (StreamType stream_type), (override));
+  MOCK_METHOD(void,
+              InitializeAudioDecoder,
+              (const AudioDecoderConfig& config, DecoderInitCB init_cb),
+              (override));
+  MOCK_METHOD(void,
+              InitializeVideoDecoder,
+              (const VideoDecoderConfig& config, DecoderInitCB init_cb),
+              (override));
+  MOCK_METHOD(void,
+              DecryptAndDecodeAudio,
+              (scoped_refptr<DecoderBuffer> encrypted,
+               AudioDecodeCB audio_decode_cb),
+              (override));
+  MOCK_METHOD(void,
+              DecryptAndDecodeVideo,
+              (scoped_refptr<DecoderBuffer> encrypted,
+               VideoDecodeCB video_decode_cb),
+              (override));
+  MOCK_METHOD(void, ResetDecoder, (StreamType stream_type), (override));
+  MOCK_METHOD(void, DeinitializeDecoder, (StreamType stream_type), (override));
+  MOCK_METHOD(bool, CanAlwaysDecrypt, (), (override));
 };
 
 class MockCdmContext : public CdmContext {
@@ -667,17 +736,24 @@ class MockCdmContext : public CdmContext {
 
   ~MockCdmContext() override;
 
-  MOCK_METHOD1(RegisterEventCB,
-               std::unique_ptr<CallbackRegistration>(EventCB event_cb));
-  MOCK_METHOD0(GetDecryptor, Decryptor*());
+  MOCK_METHOD(std::unique_ptr<CallbackRegistration>,
+              RegisterEventCB,
+              (EventCB event_cb),
+              (override));
+  MOCK_METHOD(Decryptor*, GetDecryptor, (), (override));
 
 #if BUILDFLAG(IS_WIN)
-  MOCK_METHOD0(RequiresMediaFoundationRenderer, bool());
-  MOCK_METHOD0(GetMediaFoundationCdmProxy,
-               scoped_refptr<MediaFoundationCdmProxy>());
+  MOCK_METHOD(bool, RequiresMediaFoundationRenderer, (), (override));
+  MOCK_METHOD(scoped_refptr<MediaFoundationCdmProxy>,
+              GetMediaFoundationCdmProxy,
+              (),
+              (override));
 #endif
 #if BUILDFLAG(IS_CHROMEOS)
-  MOCK_METHOD0(GetChromeOsCdmContext, chromeos::ChromeOsCdmContext*());
+  MOCK_METHOD(chromeos::ChromeOsCdmContext*,
+              GetChromeOsCdmContext,
+              (),
+              (override));
 #endif  // BUILDFLAG(IS_CHROMEOS)
   std::optional<base::UnguessableToken> GetCdmId() const override;
 
@@ -698,9 +774,11 @@ class MockCdmPromise : public SimpleCdmPromise {
 
   ~MockCdmPromise() override;
 
-  MOCK_METHOD0(resolve, void());
-  MOCK_METHOD3(reject,
-               void(CdmPromise::Exception, uint32_t, const std::string&));
+  MOCK_METHOD(void, resolve, (), (override));
+  MOCK_METHOD(void,
+              reject,
+              (CdmPromise::Exception, uint32_t, const std::string&),
+              (override));
 };
 
 class MockCdmSessionPromise : public NewSessionCdmPromise {
@@ -715,9 +793,11 @@ class MockCdmSessionPromise : public NewSessionCdmPromise {
 
   ~MockCdmSessionPromise() override;
 
-  MOCK_METHOD1(resolve, void(const std::string&));
-  MOCK_METHOD3(reject,
-               void(CdmPromise::Exception, uint32_t, const std::string&));
+  MOCK_METHOD(void, resolve, (const std::string&), (override));
+  MOCK_METHOD(void,
+              reject,
+              (CdmPromise::Exception, uint32_t, const std::string&),
+              (override));
 };
 
 class MockCdmKeyStatusPromise : public KeyStatusCdmPromise {
@@ -735,9 +815,11 @@ class MockCdmKeyStatusPromise : public KeyStatusCdmPromise {
 
   ~MockCdmKeyStatusPromise() override;
 
-  MOCK_METHOD1(resolve, void(const CdmKeyInformation::KeyStatus&));
-  MOCK_METHOD3(reject,
-               void(CdmPromise::Exception, uint32_t, const std::string&));
+  MOCK_METHOD(void, resolve, (const CdmKeyInformation::KeyStatus&), (override));
+  MOCK_METHOD(void,
+              reject,
+              (CdmPromise::Exception, uint32_t, const std::string&),
+              (override));
 };
 
 class MockCdm : public ContentDecryptionModule {
@@ -760,30 +842,42 @@ class MockCdm : public ContentDecryptionModule {
       const SessionExpirationUpdateCB& session_expiration_update_cb);
 
   // ContentDecryptionModule implementation.
-  MOCK_METHOD2(SetServerCertificate,
-               void(const std::vector<uint8_t>& certificate,
-                    std::unique_ptr<SimpleCdmPromise> promise));
-  MOCK_METHOD4(CreateSessionAndGenerateRequest,
-               void(CdmSessionType session_type,
-                    EmeInitDataType init_data_type,
-                    const std::vector<uint8_t>& init_data,
-                    std::unique_ptr<NewSessionCdmPromise> promise));
-  MOCK_METHOD3(LoadSession,
-               void(CdmSessionType session_type,
-                    const std::string& session_id,
-                    std::unique_ptr<NewSessionCdmPromise> promise));
-  MOCK_METHOD3(UpdateSession,
-               void(const std::string& session_id,
-                    const std::vector<uint8_t>& response,
-                    std::unique_ptr<SimpleCdmPromise> promise));
-  MOCK_METHOD2(CloseSession,
-               void(const std::string& session_id,
-                    std::unique_ptr<SimpleCdmPromise> promise));
-  MOCK_METHOD2(RemoveSession,
-               void(const std::string& session_id,
-                    std::unique_ptr<SimpleCdmPromise> promise));
+  MOCK_METHOD(void,
+              SetServerCertificate,
+              (const std::vector<uint8_t>& certificate,
+               std::unique_ptr<SimpleCdmPromise> promise),
+              (override));
+  MOCK_METHOD(void,
+              CreateSessionAndGenerateRequest,
+              (CdmSessionType session_type,
+               EmeInitDataType init_data_type,
+               const std::vector<uint8_t>& init_data,
+               std::unique_ptr<NewSessionCdmPromise> promise),
+              (override));
+  MOCK_METHOD(void,
+              LoadSession,
+              (CdmSessionType session_type,
+               const std::string& session_id,
+               std::unique_ptr<NewSessionCdmPromise> promise),
+              (override));
+  MOCK_METHOD(void,
+              UpdateSession,
+              (const std::string& session_id,
+               const std::vector<uint8_t>& response,
+               std::unique_ptr<SimpleCdmPromise> promise),
+              (override));
+  MOCK_METHOD(void,
+              CloseSession,
+              (const std::string& session_id,
+               std::unique_ptr<SimpleCdmPromise> promise),
+              (override));
+  MOCK_METHOD(void,
+              RemoveSession,
+              (const std::string& session_id,
+               std::unique_ptr<SimpleCdmPromise> promise),
+              (override));
 
-  MOCK_METHOD0(GetCdmContext, CdmContext*());
+  MOCK_METHOD(CdmContext*, GetCdmContext, (), (override));
 
   void CallSessionMessageCB(const std::string& session_id,
                             CdmMessageType message_type,
@@ -850,19 +944,24 @@ class MockStreamParser : public StreamParser {
   ~MockStreamParser() override;
 
   // StreamParser interface
-  MOCK_METHOD7(Init,
-               void(InitCB init_cb,
-                    NewConfigCB config_cb,
-                    NewBuffersCB new_buffers_cb,
-                    EncryptedMediaInitDataCB encrypted_media_init_data_cb,
-                    NewMediaSegmentCB new_segment_cb,
-                    EndMediaSegmentCB end_of_segment_cb,
-                    MediaLog* media_log));
-  MOCK_METHOD0(Flush, void());
-  MOCK_METHOD0(MarkEndOfStream, bool());
-  MOCK_CONST_METHOD0(GetGenerateTimestampsFlag, bool());
-  MOCK_METHOD1(AppendToParseBuffer, bool(base::span<const uint8_t>));
-  MOCK_METHOD1(Parse, ParseStatus(int));
+  MOCK_METHOD(void,
+              Init,
+              (InitCB init_cb,
+               NewConfigCB config_cb,
+               NewBuffersCB new_buffers_cb,
+               EncryptedMediaInitDataCB encrypted_media_init_data_cb,
+               NewMediaSegmentCB new_segment_cb,
+               EndMediaSegmentCB end_of_segment_cb,
+               MediaLog* media_log),
+              (override));
+  MOCK_METHOD(void, Flush, (), (override));
+  MOCK_METHOD(bool, MarkEndOfStream, (), (override));
+  MOCK_METHOD(bool, GetGenerateTimestampsFlag, (), (const, override));
+  MOCK_METHOD(bool,
+              AppendToParseBuffer,
+              (base::span<const uint8_t>),
+              (override));
+  MOCK_METHOD(ParseStatus, Parse, (int), (override));
 };
 
 class MockMediaClient : public media::MediaClient {
@@ -875,14 +974,27 @@ class MockMediaClient : public media::MediaClient {
   ~MockMediaClient() override;
 
   // MediaClient implementation.
-  MOCK_METHOD1(IsDecoderSupportedAudioType, bool(const media::AudioType& type));
-  MOCK_METHOD1(IsDecoderSupportedVideoType, bool(const media::VideoType& type));
-  MOCK_METHOD1(IsEncoderSupportedVideoType, bool(const media::VideoType& type));
-  MOCK_METHOD1(IsSupportedBitstreamAudioCodec, bool(media::AudioCodec codec));
-  MOCK_METHOD0(ShouldSuppressAudioTracks, bool());
-  MOCK_METHOD1(GetAudioRendererAlgorithmParameters,
-               std::optional<::media::AudioRendererAlgorithmParameters>(
-                   media::AudioParameters audio_parameters));
+  MOCK_METHOD(bool,
+              IsDecoderSupportedAudioType,
+              (const media::AudioType& type),
+              (override));
+  MOCK_METHOD(bool,
+              IsDecoderSupportedVideoType,
+              (const media::VideoType& type),
+              (override));
+  MOCK_METHOD(bool,
+              IsEncoderSupportedVideoType,
+              (const media::VideoType& type),
+              (override));
+  MOCK_METHOD(bool,
+              IsSupportedBitstreamAudioCodec,
+              (media::AudioCodec codec),
+              (override));
+  MOCK_METHOD(bool, ShouldSuppressAudioTracks, (), (override));
+  MOCK_METHOD(std::optional<::media::AudioRendererAlgorithmParameters>,
+              GetAudioRendererAlgorithmParameters,
+              (media::AudioParameters audio_parameters),
+              (override));
   MOCK_METHOD(media::ExternalMemoryAllocator*,
               GetMediaAllocator,
               (),
