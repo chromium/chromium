@@ -62,9 +62,9 @@ struct WlDataDeviceImpl : public TestSelectionDevice::Delegate {
   }
 
   void SendSelection(TestSelectionOffer* selection_offer) override {
-    CHECK(selection_offer);
-    wl_data_device_send_selection(device_->resource(),
-                                  selection_offer->resource());
+    wl_data_device_send_selection(
+        device_->resource(),
+        selection_offer ? selection_offer->resource() : nullptr);
   }
 
  private:
@@ -133,7 +133,7 @@ void TestDataDevice::OnEnter(uint32_t serial,
                              wl_fixed_t y,
                              TestDataOffer* data_offer) {
   wl_data_device_send_enter(resource(), serial, surface, x, y,
-                            data_offer->resource());
+                            data_offer ? data_offer->resource() : nullptr);
 }
 
 void TestDataDevice::OnLeave() {

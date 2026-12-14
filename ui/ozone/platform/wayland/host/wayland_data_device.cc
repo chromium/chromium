@@ -88,9 +88,8 @@ void WaylandDataDevice::OnDataOffer(void* data,
                                     wl_data_offer* offer) {
   auto* self = static_cast<WaylandDataDevice*>(data);
   CHECK(self, base::NotFatalUntil::M163);
-  // TODO(crbug.com/595862305): CHECK-exclusion: Convert to a CHECK once we are
-  // confident it won't be triggered.
-  DCHECK(!self->new_offer_);
+  // A compositor may introduce a new offer before a previous one was consumed
+  // by enter or selection. Replacing `new_offer_` destroys the stale offer.
   self->new_offer_ = std::make_unique<WaylandDataOffer>(offer);
 }
 
@@ -109,9 +108,10 @@ void WaylandDataDevice::OnEnter(void* data,
   // processed for a drag offer. If this happens, |window| will be null here, so
   // destroy |new_offer_| here, as some compositors assume it. Such behavior has
   // been observed in Exosphere compositor, for example.
-  if (!window) {
+  // Also drop any pending offer if enter arrives with a null offer.
+  if (!window || !offer) {
     self->new_offer_.reset();
-    VLOG(1) << "Failed to get window.";
+    VLOG(1) << (!window ? "Failed to get window." : "No data offer.");
     return;
   }
   // drag enter event doesn't have timestamp. Use EventTimeForNow().
@@ -175,6 +175,7 @@ void WaylandDataDevice::OnSelection(void* data,
   // 'offer' will be null to indicate that the selection is no longer valid,
   // i.e. there is no longer selection data available to fetch.
   if (!offer) {
+    self->new_offer_.reset();
     self->ResetDataOffer();
   } else {
     CHECK(self->new_offer_, base::NotFatalUntil::M163);
