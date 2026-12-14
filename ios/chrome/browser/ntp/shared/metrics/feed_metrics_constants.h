@@ -87,36 +87,6 @@ enum class FeedRefreshTrigger {
   kMaxValue = kBackgroundWarmStartAppClose,
 };
 
-// Values for the UMA ContentSuggestions.Feed.LoadStreamStatus.LoadMore
-// histogram. These values are persisted to logs. Entries should not be
-// renumbered and numeric values should never be reused. This must be kept
-// in sync with FeedLoadStreamStatus in enums.xml.
-enum class FeedLoadStreamStatus {
-  kNoStatus = 0,
-  kLoadedFromStore = 1,
-  // Bottom of feed was reached, triggering infinite feed.
-  kLoadedFromNetwork = 2,
-  kFailedWithStoreError = 3,
-  kNoStreamDataInStore = 4,
-  kModelAlreadyLoaded = 5,
-  kNoResponseBody = 6,
-  kProtoTranslationFailed = 7,
-  kDataInStoreIsStale = 8,
-  kDataInStoreIsStaleTimestampInFuture = 9,
-  kCannotLoadFromNetworkSupressedForHistoryDelete_DEPRECATED = 10,
-  kCannotLoadFromNetworkOffline = 11,
-  kCannotLoadFromNetworkThrottled = 12,
-  kLoadNotAllowedEulaNotAccepted = 13,
-  kLoadNotAllowedArticlesListHidden = 14,
-  kCannotParseNetworkResponseBody = 15,
-  kLoadMoreModelIsNotLoaded = 16,
-  kLoadNotAllowedDisabledByEnterprisePolicy = 17,
-  kNetworkFetchFailed = 18,
-  kCannotLoadMoreNoNextPageToken = 19,
-  // Highest enumerator. Recommended by Histogram metrics best practices.
-  kMaxValue = kCannotLoadMoreNoNextPageToken,
-};
-
 // Values for the UMA ContentSuggestions.Feed.UserSettingsOnStart
 // histogram. These values are persisted to logs. Entries should not be
 // renumbered and numeric values should never be reused. This must be kept
