@@ -410,9 +410,6 @@ const char kEnableUserMediaScreenCapturing[] =
 // pinch gestures.
 const char kEnableViewport[]                = "enable-viewport";
 
-// Enable the Vtune profiler support.
-const char kEnableVtune[]                   = "enable-vtune-support";
-
 // Enables WebGL developer extensions which are not generally exposed
 // to the web platform.
 const char kEnableWebGLDeveloperExtensions[] =

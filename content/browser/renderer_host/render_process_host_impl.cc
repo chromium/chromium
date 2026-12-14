@@ -4070,7 +4070,6 @@ void RenderProcessHostImpl::PropagateBrowserCommandLineToRenderer(
       switches::kEnableSkiaBenchmarking,
       switches::kEnableUnsafeWebGPU,
       switches::kEnableViewport,
-      switches::kEnableVtune,
       switches::kEnableWebGLDeveloperExtensions,
       switches::kEnableWebGLDraftExtensions,
       switches::kEnableWebGPUDeveloperFeatures,

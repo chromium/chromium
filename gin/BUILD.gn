@@ -23,7 +23,6 @@ component("gin") {
     "data_object_builder.cc",
     "data_object_builder.h",
     "debug_impl.cc",
-    "debug_impl.h",
     "dictionary.cc",
     "dictionary.h",
     "function_template.cc",

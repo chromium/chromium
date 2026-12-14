@@ -18,7 +18,6 @@
 #include "base/task/current_thread.h"
 #include "base/task/single_thread_task_runner.h"
 #include "build/build_config.h"
-#include "gin/debug_impl.h"
 #include "gin/function_template.h"
 #include "gin/per_isolate_data.h"
 #include "gin/v8_initializer.h"
@@ -188,7 +187,6 @@ IsolateHolder::getDefaultIsolateParams() {
   // supports the move constructor on CreateParams.
   std::unique_ptr<v8::Isolate::CreateParams> params =
       std::make_unique<v8::Isolate::CreateParams>();
-  params->code_event_handler = DebugImpl::GetJitCodeEventHandler();
   params->constraints.ConfigureDefaults(
       base::SysInfo::AmountOfTotalPhysicalMemory().InBytes(),
       base::SysInfo::AmountOfVirtualMemory().InBytes());

@@ -108,7 +108,6 @@
 #include "content/renderer/worker/embedded_shared_worker_stub.h"
 #include "content/renderer/worker/worker_thread_registry.h"
 #include "device/gamepad/public/cpp/gamepads.h"
-#include "gin/public/debug.h"
 #include "gpu/GLES2/gl2extchromium.h"
 #include "gpu/command_buffer/client/context_support.h"
 #include "gpu/command_buffer/client/gles2_interface.h"
@@ -203,10 +202,6 @@
 
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
 #include "content/child/sandboxed_process_thread_type_handler.h"
-#endif
-
-#ifdef ENABLE_VTUNE_JIT_INTERFACE
-#include "v8/third_party/vtune/v8-vtune.h"
 #endif
 
 #if defined(ENABLE_IPC_FUZZER)
@@ -837,11 +832,6 @@ void RenderThreadImpl::InitializeWebKit(
   }
   blink::WebRuntimeFeatures::InitializeRendererProcessSecurityState(
       std::move(renderer_process_security_state));
-
-#ifdef ENABLE_VTUNE_JIT_INTERFACE
-  if (command_line.HasSwitch(switches::kEnableVtune))
-    gin::Debug::SetJitCodeEventHandler(vTune::GetVtuneCodeEventHandler());
-#endif
 
   blink_platform_impl_ = std::make_unique<RendererBlinkPlatformImpl>(
       main_thread_scheduler_.get(), GetIOTaskRunner());
