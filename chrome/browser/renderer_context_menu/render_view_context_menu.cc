@@ -6381,12 +6381,23 @@ void RenderViewContextMenu::OpenLinkInSplitView() {
          tab_strip_model->GetSplitData(split_id)->ListTabs()) {
       if (tab != source_tab) {
         // Navigate the tab that wasn't the source of the context menu to the
-        // URL
-        content::NavigationController::LoadURLParams params(params_.link_url);
-        params.initiator_origin = params_.frame_origin;
-        params.started_from_context_menu = true;
-        params.transition_type = ui::PAGE_TRANSITION_LINK;
-        params.referrer = CreateReferrer(params_.link_url, params_);
+        // URL. Preserve source attribution and mark as renderer-initiated so
+        // pending cross-origin navigations cannot spoof the partner tab's
+        // omnibox while still allowing link-click context-menu attribution.
+        OpenURLParams open_params = GetOpenURLParamsWithExtraHeaders(
+            params_.link_url, params_.frame_url, params_.frame_origin,
+            ui::mojom::WindowOpenDisposition::kCurrentTab,
+            ui::PAGE_TRANSITION_LINK,
+            /*extra_headers=*/std::string(),
+            /*started_from_context_menu=*/true);
+        open_params.is_renderer_initiated = true;
+        open_params.user_gesture = true;
+        if (content::RenderFrameHost* source_rfh =
+                source_document_at_menu_open_.AsRenderFrameHostIfValid()) {
+          open_params.initiator_navigation_state =
+              source_rfh->GetCurrentInitiatorNavigationState();
+        }
+        content::NavigationController::LoadURLParams params(open_params);
         auto navigation_handle =
             tab->GetContents()->GetController().LoadURLWithParams(params);
         if (navigation_handle) {

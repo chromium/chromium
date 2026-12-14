@@ -443,6 +443,7 @@ if (!is_android) {
       "//chrome/test/supervised_user:test_support",
       "//components/enterprise/data_controls/core/browser:test_support",
       "//components/lens:enterprise_policy",
+      "//components/omnibox/browser",
       "//components/send_tab_to_self",
       "//components/send_tab_to_self:features",
       "//components/send_tab_to_self:test_support",
@@ -473,6 +474,13 @@ if (!is_android) {
 
     if (enable_pdf) {
       deps += [ "//chrome/browser/pdf:pdf_extension_test_base" ]
+    }
+
+    if (enable_extensions_core) {
+      deps += [
+        "//extensions:test_support",
+        "//extensions/common",
+      ]
     }
   }
 

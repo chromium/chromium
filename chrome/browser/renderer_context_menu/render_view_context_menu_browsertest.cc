@@ -18,6 +18,7 @@
 #include "base/base64.h"
 #include "base/command_line.h"
 #include "base/files/file_path.h"
+#include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/i18n/rtl.h"
@@ -133,6 +134,7 @@
 #include "components/lens/lens_testing_utils.h"
 #include "components/lens/lens_url_utils.h"
 #include "components/omnibox/browser/aim_eligibility_service_features.h"
+#include "components/omnibox/browser/location_bar_model.h"
 #include "components/pdf/browser/pdf_frame_util.h"
 #include "components/policy/core/browser/url_list/url_list_policy_pref_names.h"
 #include "components/policy/core/common/policy_pref_names.h"
@@ -157,6 +159,7 @@
 #include "content/public/browser/download_manager.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
+#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_view_host.h"
@@ -164,6 +167,7 @@
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -171,11 +175,18 @@
 #include "content/public/test/hit_test_region_observer.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "content/public/test/test_utils.h"
+#include "extensions/buildflags/buildflags.h"
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+#include "extensions/common/extension.h"
+#include "extensions/test/test_extension_dir.h"
+#endif
 #include "media/base/media_switches.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
 #include "net/base/load_flags.h"
+#include "net/base/net_errors.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/http/http_util.h"
+#include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
@@ -4486,6 +4497,89 @@ IN_PROC_BROWSER_TEST_F(PdfPluginContextMenuBrowserTest, RotateInEmbeddedPdf) {
   TestRotate(std::move(menu), target_rfh);
 }
 
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+namespace {
+
+void WriteExtensionWithPdfAndScopedResource(
+    extensions::TestExtensionDir& dir,
+    const base::FilePath& test_resources_dir) {
+  dir.WriteManifest(R"({
+    "name": "PDF Context Menu Isolation Test",
+    "version": "1.0",
+    "manifest_version": 3,
+    "web_accessible_resources": [
+      {
+        "resources": ["test.pdf"],
+        "matches": ["<all_urls>"]
+      },
+      {
+        "resources": ["scoped.txt"],
+        "extension_ids": ["*"]
+      }
+    ]
+  })");
+  dir.WriteFile(FILE_PATH_LITERAL("scoped.txt"), "ext-only");
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  std::string pdf_contents;
+  ASSERT_TRUE(base::ReadFileToString(
+      test_resources_dir.AppendASCII("pdf").AppendASCII("test.pdf"),
+      &pdf_contents));
+  dir.WriteFile(FILE_PATH_LITERAL("test.pdf"), pdf_contents);
+}
+
+}  // namespace
+
+IN_PROC_BROWSER_TEST_F(
+    PdfPluginContextMenuBrowserTest,
+    ExtensionPdfOpenLinkInExistingSplitTabBlocksPrivateResource) {
+  extensions::TestExtensionDir dir;
+  WriteExtensionWithPdfAndScopedResource(dir, GetTestResourcesParentDir());
+
+  const extensions::Extension* extension = LoadExtension(dir.UnpackedPath());
+  ASSERT_TRUE(extension);
+
+  ASSERT_TRUE(LoadPdf(extension->GetResourceURL("test.pdf")));
+  WebContents* pdf_contents = GetActiveWebContents();
+  content::RenderFrameHost* content_frame =
+      pdf_extension_test_util::GetOnlyPdfPluginFrame(pdf_contents);
+  ASSERT_TRUE(content_frame);
+  ASSERT_TRUE(content_frame->GetProcess()->IsPdf());
+
+  const GURL partner_url = embedded_test_server()->GetURL("/empty.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+      browser(), partner_url,
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+  TabStripModel* const tab_strip_model = browser()->GetTabStripModel();
+  ASSERT_EQ(2, tab_strip_model->count());
+  tab_strip_model->ActivateTabAt(0);
+  tab_strip_model->AddToNewSplit(
+      {1}, split_tabs::SplitTabVisualData(),
+      split_tabs::SplitTabCreatedSource::kToolbarButton);
+
+  WebContents* partner_contents = tab_strip_model->GetWebContentsAt(1);
+  ASSERT_EQ(partner_url, partner_contents->GetLastCommittedURL());
+
+  const GURL target_url = extension->GetResourceURL("scoped.txt");
+  content::ContextMenuParams params;
+  params.page_url = pdf_contents->GetLastCommittedURL();
+  params.frame_url = content_frame->GetLastCommittedURL();
+  params.frame_origin = content_frame->GetLastCommittedOrigin();
+  params.link_url = target_url;
+  params.unfiltered_link_url = target_url;
+  params.media_type = blink::mojom::ContextMenuDataMediaType::kPlugin;
+  TestRenderViewContextMenu menu(*content_frame, params);
+  menu.Init();
+
+  content::TestNavigationObserver nav_observer(partner_contents);
+  menu.ExecuteCommand(IDC_CONTENT_CONTEXT_OPENLINKSPLITVIEW, 0);
+  nav_observer.Wait();
+
+  EXPECT_FALSE(nav_observer.last_navigation_succeeded());
+  EXPECT_EQ(net::ERR_BLOCKED_BY_CLIENT, nav_observer.last_net_error_code());
+}
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+
 #endif  // BUILDFLAG(ENABLE_PDF)
 
 class LoadImageRequestObserver : public content::WebContentsObserver {
@@ -5356,7 +5450,8 @@ IN_PROC_BROWSER_TEST_F(ContextMenuBrowserTest, OpenLinkInNewPinnedSplitTab) {
 }
 
 IN_PROC_BROWSER_TEST_F(ContextMenuBrowserTest, OpenLinkInExistingSplitTab) {
-  const GURL test_url("http://www.example.com/");
+  ASSERT_TRUE(embedded_test_server()->Start());
+  const GURL test_url = embedded_test_server()->GetURL("/empty.html");
   TabStripModel* const tab_strip_model = browser()->GetTabStripModel();
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), test_url));
   chrome::NewSplitTab(browser(), split_tabs::SplitTabLayout::kSideBySide,
@@ -5379,7 +5474,109 @@ IN_PROC_BROWSER_TEST_F(ContextMenuBrowserTest, OpenLinkInExistingSplitTab) {
   menu->ExecuteCommand(IDC_CONTENT_CONTEXT_OPENLINKSPLITVIEW, 0);
   ASSERT_EQ(tab_strip_model->count(), 2);
   EXPECT_TRUE(tab_strip_model->GetTabAtIndex(0)->IsSplit());
+  EXPECT_TRUE(content::WaitForLoadStop(tab_strip_model->GetWebContentsAt(1)));
   EXPECT_EQ(tab_strip_model->GetWebContentsAt(1)->GetURL(), test_url);
+}
+
+// Regression test for crbug.com/596489066: opening a link in an already-split
+// partner tab must not expose the pending URL before commit and must preserve
+// source frame attribution.
+IN_PROC_BROWSER_TEST_F(ContextMenuBrowserTest,
+                       OpenLinkInExistingSplitTabDoesNotSpoofPendingURL) {
+  net::test_server::ControllableHttpResponse hung_response(
+      embedded_test_server(), "/hung");
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  const GURL source_url =
+      embedded_test_server()->GetURL("127.0.0.1", "/title1.html");
+  const GURL partner_url =
+      embedded_test_server()->GetURL("127.0.0.1", "/title2.html");
+  const GURL target_url = embedded_test_server()->GetURL("localhost", "/hung");
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), source_url));
+  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+      browser(), partner_url,
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+
+  TabStripModel* const tab_strip_model = browser()->GetTabStripModel();
+  ASSERT_EQ(2, tab_strip_model->count());
+  tab_strip_model->ActivateTabAt(0);
+  tab_strip_model->AddToNewSplit(
+      {1}, split_tabs::SplitTabVisualData(),
+      split_tabs::SplitTabCreatedSource::kToolbarButton);
+
+  WebContents* source_contents = tab_strip_model->GetWebContentsAt(0);
+  WebContents* partner_contents = tab_strip_model->GetWebContentsAt(1);
+  ASSERT_EQ(partner_url, partner_contents->GetLastCommittedURL());
+
+  class SplitNavigationObserver : public content::WebContentsObserver {
+   public:
+    explicit SplitNavigationObserver(content::WebContents* web_contents)
+        : content::WebContentsObserver(web_contents) {}
+
+    void DidStartNavigation(content::NavigationHandle* handle) override {
+      is_renderer_initiated = handle->IsRendererInitiated();
+      has_user_gesture = handle->HasUserGesture();
+      started_from_context_menu = handle->WasStartedFromContextMenu();
+      initiator_origin = handle->GetInitiatorOrigin();
+      source_site_instance = handle->GetSourceSiteInstance();
+      initiator_frame_token = handle->GetInitiatorFrameToken();
+      initiator_process_id = handle->GetInitiatorProcessId();
+    }
+
+    std::optional<bool> is_renderer_initiated;
+    std::optional<bool> has_user_gesture;
+    std::optional<bool> started_from_context_menu;
+    std::optional<url::Origin> initiator_origin;
+    raw_ptr<content::SiteInstance> source_site_instance = nullptr;
+    std::optional<blink::LocalFrameToken> initiator_frame_token;
+    content::ChildProcessId initiator_process_id;
+  };
+  SplitNavigationObserver nav_observer(partner_contents);
+
+  content::RenderFrameHost* source_rfh = source_contents->GetPrimaryMainFrame();
+  content::ContextMenuParams params;
+  params.media_type = blink::mojom::ContextMenuDataMediaType::kNone;
+  params.link_url = target_url;
+  params.unfiltered_link_url = target_url;
+  params.page_url = source_url;
+  params.frame_url = source_url;
+  params.frame_origin = source_rfh->GetLastCommittedOrigin();
+  TestRenderViewContextMenu menu(*source_rfh, params);
+  menu.Init();
+
+  menu.ExecuteCommand(IDC_CONTENT_CONTEXT_OPENLINKSPLITVIEW, 0);
+  hung_response.WaitForRequest();
+
+  content::NavigationEntry* pending_entry =
+      partner_contents->GetController().GetPendingEntry();
+  ASSERT_TRUE(pending_entry);
+  EXPECT_EQ(target_url, pending_entry->GetURL());
+
+  // The existing partner tab is not an unmodified blank tab, so its visible
+  // URL and the omnibox must keep showing `partner_url` until commit.
+  EXPECT_EQ(partner_url, partner_contents->GetVisibleURL());
+  tab_strip_model->ActivateTabAt(1);
+  EXPECT_EQ(partner_url, LocationBarModel::From(browser())->GetURL());
+
+  EXPECT_EQ(true, nav_observer.is_renderer_initiated);
+  EXPECT_EQ(true, nav_observer.has_user_gesture);
+  EXPECT_EQ(true, nav_observer.started_from_context_menu);
+  EXPECT_EQ(source_rfh->GetLastCommittedOrigin(),
+            nav_observer.initiator_origin);
+  EXPECT_EQ(source_rfh->GetSiteInstance(), nav_observer.source_site_instance);
+  EXPECT_EQ(source_rfh->GetFrameToken(), nav_observer.initiator_frame_token);
+  EXPECT_EQ(source_rfh->GetProcess()->GetID(),
+            nav_observer.initiator_process_id);
+
+  hung_response.Send(
+      "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<p>loaded</p>");
+  hung_response.Done();
+  ASSERT_TRUE(content::WaitForLoadStop(partner_contents));
+
+  EXPECT_EQ(target_url, partner_contents->GetVisibleURL());
+  EXPECT_EQ(target_url, LocationBarModel::From(browser())->GetURL());
 }
 
 IN_PROC_BROWSER_TEST_F(ContextMenuBrowserTest, OpenLinkInExistingSplitTabRTL) {
