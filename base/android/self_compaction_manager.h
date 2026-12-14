@@ -115,6 +115,10 @@ class BASE_EXPORT SelfCompactionManager {
     // |compaction_triggered_at_ + kDelayAfterPreFreezeTasks|, but may be longer
     // if the task was delayed.
     const base::TimeTicks compaction_started_at_;
+    // Whether to collect /proc/self/smaps_rollup snapshots (before, after, and
+    // at +1s, +10s, +60s) for this compaction. Decided once at construction so
+    // all five snapshots are either collected together or skipped together.
+    const bool should_record_smaps_metrics_;
     // We use std::optional here because:
     // - We record these incrementally.
     // - We may stop recording at some point.

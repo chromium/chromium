@@ -3982,7 +3982,8 @@ chromium-metrics-reviews@google.com.
     the two specified times. &quot;Increase&quot; metrics are recorded when the
     latter snapshot is higher, &quot;Decrease&quot; metrics when the latter
     snapshot is lower. Either a metric is recorded for all variants, or no
-    metric is recorded.
+    metric is recorded. Subsampled at 1% per compaction (sibling compaction
+    timing and cancellation metrics remain recorded at 100%).
   </summary>
   <token key="Type" variants="CompactionType"/>
   <token key="Metric" variants="SmapsMetric"/>
@@ -3998,6 +3999,8 @@ chromium-metrics-reviews@google.com.
     The amount of memory used, taken from /proc/self/smaps_rollup. Recorded
     directly before self-compaction, directly after, and after the specified
     delays. Either a metric is recorded for all variants, or no metric is.
+    Subsampled at 1% per compaction (sibling compaction timing and cancellation
+    metrics remain recorded at 100%).
   </summary>
   <token key="Type" variants="CompactionType"/>
   <token key="Metric" variants="SmapsMetric"/>
