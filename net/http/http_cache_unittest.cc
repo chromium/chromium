@@ -3133,15 +3133,9 @@ TEST_F(HttpCacheRangeGetTest, ParallelValidationNoMatch) {
   // to restarting of the queued transactions.
   EXPECT_TRUE(cache.IsWriterPresent(request.CacheKey()));
 
-  // TODO(shivanisha): The restarted transactions race for creating the entry
-  // and thus instead of all 4 succeeding, 2 of them succeed. This is very
-  // implementation specific and happens because the queued transactions get
-  // restarted synchronously and get to the queue of creating the entry before
-  // the transaction that is restarting them. Fix the test to make it less
-  // vulnerable to any scheduling changes in the code.
   EXPECT_EQ(5, cache.network_layer()->transaction_count());
   EXPECT_EQ(0, cache.disk_cache()->open_count());
-  EXPECT_EQ(3, cache.disk_cache()->create_count());
+  EXPECT_EQ(5, cache.disk_cache()->create_count());
 
   for (auto& context : context_list) {
     EXPECT_EQ(LOAD_STATE_IDLE, context->trans->GetLoadState());
@@ -3158,7 +3152,68 @@ TEST_F(HttpCacheRangeGetTest, ParallelValidationNoMatch) {
 
   EXPECT_EQ(5, cache.network_layer()->transaction_count());
   EXPECT_EQ(0, cache.disk_cache()->open_count());
+  EXPECT_EQ(5, cache.disk_cache()->create_count());
+}
+
+// Situation where by the time a partial request has to restart it's no longer
+// the active request for the entry.
+// https://crbug.com/591976574
+TEST_F(HttpCacheRangeGetTest, InterveningDoom) {
+  MockHttpCache cache;
+
+  ScopedMockTransaction transaction(kSimpleGET_Transaction);
+  transaction.response_headers =
+      "Cache-Control: max-age=0;\nETag: 'a'\nVary: range";
+
+  // Request 1: regular request, stuck waiting for headers.
+  base::RunLoop run_loop;
+  CompletionOnceCallback concurrent1_callback;
+  transaction.start_handler =
+      base::BindLambdaForTesting([&](const HttpRequestInfo* request,
+                                     CompletionOnceCallback callback) -> Error {
+        concurrent1_callback = std::move(callback);
+        run_loop.Quit();
+        return ERR_IO_PENDING;
+      });
+
+  MockHttpRequest request1(transaction);
+  std::unique_ptr<HttpTransaction> trans_concurrent_1;
+
+  TestCompletionCallback callback1;
+  trans_concurrent_1 = cache.CreateTransaction();
+
+  int rv = trans_concurrent_1->Start(&request1, callback1.callback(),
+                                     NetLogWithSource());
+  ASSERT_EQ(rv, ERR_IO_PENDING);
+  run_loop.Run();
+
+  // Request 2: range request, which gets stuck until first one gets headers.
+  transaction.request_headers = "Range: bytes=4-4";
+  transaction.start_handler = MockTransactionStartHandler();
+  MockHttpRequest request2(transaction);
+  std::unique_ptr<HttpTransaction> trans_concurrent_2;
+
+  TestCompletionCallback callback2;
+  trans_concurrent_2 = cache.CreateTransaction();
+  rv = trans_concurrent_2->Start(&request2, callback2.callback(),
+                                 NetLogWithSource());
+  ASSERT_EQ(rv, ERR_IO_PENDING);
+
+  // Request 3: LOAD_BYPASS_CACHE, which creates a new cache entry.
+  transaction.load_flags |= LOAD_BYPASS_CACHE;
+  transaction.request_headers = kSimpleGET_Transaction.request_headers;
+  RunTransactionTest(cache.http_cache(), transaction);
+
+  // Resume request 1, and therefore 2. If our state management isn't right,
+  // MockDiskCache will CHECK-failed about the failing double-create.
+  std::move(concurrent1_callback).Run(OK);
+  EXPECT_EQ(net::OK, callback1.WaitForResult());
+  EXPECT_EQ(net::OK, callback2.WaitForResult());
+
+  // Make sure the transactions actually work.
   EXPECT_EQ(3, cache.disk_cache()->create_count());
+  ReadAndVerifyTransaction(trans_concurrent_1.get(), transaction);
+  ReadAndVerifyTransaction(trans_concurrent_2.get(), transaction);
 }
 
 // Tests that if a transaction is dooming the entry and the entry was doomed by
@@ -3316,14 +3371,9 @@ TEST_F(HttpCacheRangeGetTest, ParallelValidationNoMatchDoomEntry1) {
   cache.disk_cache()->ResumeCacheOperation();
   base::RunLoop().RunUntilIdle();
 
-  // Note that since 3rd transaction's entry is already created but its
-  // callback is deferred, MockDiskCache's implementation returns
-  // ERR_CACHE_CREATE_FAILURE when 2nd transaction tries to create an entry
-  // during that time, leading to it switching over to pass-through mode.
-  // Thus the number of entries is 2 below.
   EXPECT_EQ(3, cache.network_layer()->transaction_count());
   EXPECT_EQ(0, cache.disk_cache()->open_count());
-  EXPECT_EQ(2, cache.disk_cache()->create_count());
+  EXPECT_EQ(3, cache.disk_cache()->create_count());
 
   for (auto& context : context_list) {
     EXPECT_EQ(LOAD_STATE_IDLE, context->trans->GetLoadState());
@@ -3335,7 +3385,7 @@ TEST_F(HttpCacheRangeGetTest, ParallelValidationNoMatchDoomEntry1) {
 
   EXPECT_EQ(3, cache.network_layer()->transaction_count());
   EXPECT_EQ(0, cache.disk_cache()->open_count());
-  EXPECT_EQ(2, cache.disk_cache()->create_count());
+  EXPECT_EQ(3, cache.disk_cache()->create_count());
 }
 
 // Tests parallel validation on range requests with non-overlapping ranges.
