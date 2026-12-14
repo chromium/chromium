@@ -1023,7 +1023,7 @@ TEST_F(AutofillAgentTest, TextFieldValueChangedIgnoresExecCommand) {
 }
 
 // A test fixture that sets the autofill agent's `focus_requires_scroll` config
-// option to false, which allows `DidChangeScrollOffset` to notify the driver.
+// option to false.
 class AutofillAgentTestWithoutFocusRequiresScroll : public AutofillAgentTest {
  public:
   void SetUp() override {
@@ -1031,72 +1031,6 @@ class AutofillAgentTestWithoutFocusRequiresScroll : public AutofillAgentTest {
     test_api(autofill_agent()).set_focus_requires_scroll(false);
   }
 };
-
-// Tests that scroll handling accepts a focused field even when suggestions were
-// last requested for another field.
-TEST_F(AutofillAgentTestWithoutFocusRequiresScroll,
-       DidChangeScrollOffsetUsesFocusedElement) {
-  LoadHTML("<form><input id=ff><input id=other></form>");
-
-  WebFormControlElement focused_field =
-      GetWebElementById("ff").DynamicTo<WebFormControlElement>();
-  ASSERT_TRUE(focused_field);
-  WebFormControlElement other_field =
-      GetWebElementById("other").DynamicTo<WebFormControlElement>();
-  ASSERT_TRUE(other_field);
-  FieldRendererId focused_field_id =
-      form_util::GetFieldRendererId(focused_field);
-  FieldRendererId other_field_id = form_util::GetFieldRendererId(other_field);
-  Focus("ff");
-
-  EXPECT_CALL(autofill_driver(),
-              AskForValuesToFill(_, focused_field_id, _, _, _));
-  test_api(autofill_agent())
-      .ShowSuggestions(
-          focused_field,
-          AutofillSuggestionTriggerSource::kFormControlElementClicked,
-          /*form_cache=*/{}, /*password_request=*/std::nullopt);
-  ASSERT_TRUE(focused_field.Focused());
-
-  EXPECT_CALL(autofill_driver(),
-              AskForValuesToFill(_, other_field_id, _, _, _));
-  test_api(autofill_agent())
-      .ShowSuggestions(
-          other_field,
-          AutofillSuggestionTriggerSource::kFormControlElementClicked,
-          /*form_cache=*/{}, /*password_request=*/std::nullopt);
-  ASSERT_TRUE(focused_field.Focused());
-
-  base::RunLoop run_loop;
-  EXPECT_CALL(autofill_driver(), TextFieldDidScroll(_, focused_field_id))
-      .WillOnce(RunOnceClosure(run_loop.QuitClosure()));
-  test_api(autofill_agent())
-      .DidChangeScrollOffset(blink::mojom::ScrollType::kUser);
-  run_loop.Run();
-}
-
-// Tests that scrolling with no focused form control does not notify the driver.
-TEST_F(AutofillAgentTestWithoutFocusRequiresScroll,
-       DidChangeScrollOffsetIgnoresNonFormControlFocus) {
-  LoadHTML("<form><input id=ff></form><div id=ce contenteditable></div>");
-
-  WebFormControlElement field =
-      GetWebElementById("ff").DynamicTo<WebFormControlElement>();
-  ASSERT_TRUE(field);
-  WebElement contenteditable = GetWebElementById("ce");
-  ASSERT_TRUE(contenteditable);
-  test_api(autofill_agent())
-      .ShowSuggestions(
-          field, AutofillSuggestionTriggerSource::kFormControlElementClicked,
-          /*form_cache=*/{}, /*password_request=*/std::nullopt);
-
-  Focus("ce");
-  ASSERT_TRUE(contenteditable.Focused());
-
-  EXPECT_CALL(autofill_driver(), TextFieldDidScroll).Times(0);
-  test_api(autofill_agent())
-      .DidChangeScrollOffset(blink::mojom::ScrollType::kUser);
-}
 
 // Tests that DidChangeScrollOffset() does not cancel unrelated AutofillAgent
 // callbacks such as OnTextFieldValueChanged().
@@ -1120,7 +1054,6 @@ TEST_F(AutofillAgentTestWithoutFocusRequiresScroll,
   test_api(autofill_agent()).TextFieldValueChanged(field);
 
   EXPECT_CALL(autofill_driver(), TextFieldValueChanged(_, field_id, _));
-  EXPECT_CALL(autofill_driver(), TextFieldDidScroll(_, field_id));
   test_api(autofill_agent())
       .DidChangeScrollOffset(blink::mojom::ScrollType::kUser);
   task_environment_.RunUntilIdle();

@@ -430,12 +430,6 @@ class AutofillAgent : public content::RenderFrameObserver,
   void HandleFocusChangeComplete(bool focused_node_was_last_clicked,
                                  const SynchronousFormCache& form_cache);
 
-  // Hides any currently visible popup, clears the preview, and (if
-  // `!config_.focus_requires_scroll`) notifies the driver of the scroll.
-  // Called asynchronously to prevent reentrancy issues with Blink
-  // (see crbug.com/40559425 and crbug.com/589800520).
-  void HidePopupOnScroll();
-
   // Returns if a call to `AskForValuesToFill()` should be skipped.
   // Rate limits exist per field and per frame. See the function
   // body for further details.

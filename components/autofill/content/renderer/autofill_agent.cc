@@ -688,8 +688,10 @@ void AutofillAgent::DidDispatchDOMContentLoadedEvent() {
 
 void AutofillAgent::DidChangeScrollOffset(
     blink::mojom::ScrollType scroll_type) {
-  // Beware of reentrancy issues with Blink. See HidePopupOnScroll() for
-  // details.
+  // This function has historically caused Blink reentrancy issues (see
+  // crbug.com/40559425 and crbug.com/589800520). To avoid such issues in the
+  // future, it should not synchronously call into Blink. In particular, it
+  // should not trigger JavaScript.
   if (!popup_state_.is_maybe_visible() ||
       (config_.focus_requires_scroll &&
        !ShouldHidePopupOnScroll(scroll_type))) {
@@ -697,16 +699,14 @@ void AutofillAgent::DidChangeScrollOffset(
   }
   if (hide_popup_on_scroll_timer_.IsRunning()) {
     // To prevent flooding the browser process with HidePopup() messages, ignore
-    // scroll events while HidePopupOnScroll() is already pending.
+    // scroll events while HidePopup() is already pending.
     return;
   }
-  // Defer scroll handling so it cannot synchronously mutate the DOM (e.g. via
-  // ClearPreviewedForm()) and dispatch JS while Blink is mid-scroll or
-  // mid-layout (see crbug.com/589800520).
+  // HidePopup() mutates the DOM (e.g., via ClearPreviewedForm()), so we do not
+  // call it synchronously here.
   hide_popup_on_scroll_timer_.Start(
       FROM_HERE, base::TimeDelta(),
-      base::BindOnce(&AutofillAgent::HidePopupOnScroll,
-                     base::Unretained(this)));
+      base::BindOnce(&AutofillAgent::HidePopup, base::Unretained(this)));
 }
 
 std::optional<FormData> AutofillAgent::ExtractFormData(
@@ -774,41 +774,6 @@ AutofillAgent::FindFormAndFieldForFormControlElement(
         return form_cache ? form_cache->GetOrExtractForm(form_id, extract_form)
                           : extract_form(form_id);
       });
-}
-
-void AutofillAgent::HidePopupOnScroll() {
-  auto notify_text_field_did_scroll = [this]() {
-    WebDocument document = GetDocument();
-    if (!document) {
-      return;
-    }
-    WebFormControlElement element =
-        document.FocusedElement().DynamicTo<WebFormControlElement>();
-    if (!element) {
-      return;
-    }
-    DCHECK(form_util::MaybeWasOwnedByFrame(element, unsafe_render_frame()));
-    if (std::optional<form_util::FormAndField> form_and_field =
-            FindFormAndFieldForFormControlElement(element,
-                                                  kDidChangeScrollOffsetImpl,
-                                                  /*form_cache=*/{})) {
-      auto& [form, field] = *form_and_field;
-      if (auto* autofill_driver = unsafe_autofill_driver()) {
-        autofill_driver->TextFieldDidScroll(form, field.renderer_id());
-      }
-    }
-  };
-
-  if (!popup_state_.is_maybe_visible()) {
-    return;
-  }
-  if (!config_.focus_requires_scroll) {
-    // This was added for WebView: crbug.com/40524622. Whether it's still useful
-    // is unclear.
-    // TODO(crbug.com/596318185): Remove this function (or fix the name).
-    notify_text_field_did_scroll();
-  }
-  HidePopup();
 }
 
 CallTimerState AutofillAgent::GetCallTimerState(
