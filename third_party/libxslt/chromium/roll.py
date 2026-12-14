@@ -80,6 +80,7 @@ PATCHES = [
     '0009-Fix-key-pattern-parsing-and-validate-node-document-i.patch',
     '0010-Check-element-node-type-in-xsltLoadStylesheetPI.patch',
     '0011-Check-allocation-failure-in-xsltAddTextString.patch',
+    '0012-Traverse-xslt-data-structures-better-when-normalizin.patch',
 ]
 
 
