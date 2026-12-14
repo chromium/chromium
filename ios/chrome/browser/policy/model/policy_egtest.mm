@@ -413,6 +413,8 @@ constexpr base::TimeDelta kInitialPageLoadTimeout = base::Seconds(20);
   TapAutofillSettingsButton(chrome_test_util::SettingsMenuPasswordsButton());
 
   // Open password settings.
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:
+                      grey_accessibilityID(kSettingsToolbarSettingsButtonId)];
   [[EarlGrey selectElementWithMatcher:grey_accessibilityID(
                                           kSettingsToolbarSettingsButtonId)]
       performAction:grey_tap()];

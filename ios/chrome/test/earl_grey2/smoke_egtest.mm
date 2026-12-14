@@ -80,11 +80,15 @@
   [ChromeEarlGreyUI
       tapSettingsMenuButton:grey_accessibilityID(
                                 kSettingsAutofillAndPasswordsCellId)];
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:
+                      chrome_test_util::SettingsMenuPasswordsButton()];
   [[EarlGrey
       selectElementWithMatcher:chrome_test_util::SettingsMenuPasswordsButton()]
       performAction:grey_tap()];
 
   // Open password settings.
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:
+                      grey_accessibilityID(kSettingsToolbarSettingsButtonId)];
   [[EarlGrey selectElementWithMatcher:grey_accessibilityID(
                                           kSettingsToolbarSettingsButtonId)]
       performAction:grey_tap()];

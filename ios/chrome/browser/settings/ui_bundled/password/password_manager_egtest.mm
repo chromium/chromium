@@ -467,6 +467,8 @@ void SaveExampleBlockedFormsToProfileStore() {
 
 // Taps on the "Settings" option to show the submenu.
 void OpenSettingsSubmenu() {
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:
+                      ToolbarSettingsSubmenuButton()];
   [[EarlGrey selectElementWithMatcher:ToolbarSettingsSubmenuButton()]
       performAction:grey_tap()];
 }

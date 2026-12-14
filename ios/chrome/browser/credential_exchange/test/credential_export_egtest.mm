@@ -85,6 +85,8 @@ id<GREYMatcher> CellWithText(NSString* text) {
 void OpenExportCredentialsPage() {
   OpenPasswordManager();
 
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:
+                      grey_accessibilityID(kSettingsToolbarSettingsButtonId)];
   [[EarlGrey selectElementWithMatcher:grey_accessibilityID(
                                           kSettingsToolbarSettingsButtonId)]
       performAction:grey_tap()];
