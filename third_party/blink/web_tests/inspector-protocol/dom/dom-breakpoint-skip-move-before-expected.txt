@@ -1,0 +1,8 @@
+Tests that DOM breakpoints do not pause during moveBefore(), where script is forbidden, and still pause for regular insertions.
+moveBefore completed
+Paused on subtree-modified during appendChild
+appendChild completed
+Paused on subtree-modified during insertBefore
+insertBefore completed
+Children: moved,i,existing,b
+

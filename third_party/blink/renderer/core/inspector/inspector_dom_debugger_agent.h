@@ -134,6 +134,10 @@ class CORE_EXPORT InspectorDOMDebuggerAgent final
       InspectorDOMAgent::IncludeWhitespaceEnum include_whitespace,
       V8EventListenerInfoList* listeners);
   void CancelNativeBreakpoint();
+
+  // Pauses synchronously unless script is forbidden at this point.
+  void BreakProgram(const v8_inspector::StringView& reason,
+                    const v8_inspector::StringView& details);
   void PauseOnNativeEventIfNeeded(
       std::unique_ptr<protocol::DictionaryValue> event_data,
       bool synchronous);

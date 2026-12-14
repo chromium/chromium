@@ -7,7 +7,14 @@
   await dp.DOM.enable();
   await dp.DOM.getDocument({depth: -1, pierce: true});
 
-  async function runCase(attrName, attrValue, sprayValue) {
+  // Adoption runs while script is forbidden, so the breakpoint must not pause.
+  let paused = false;
+  dp.Debugger.onPaused(() => {
+    paused = true;
+    dp.Debugger.resume();
+  });
+
+  async function runCase(attrName, attrValue) {
     testRunner.log(`Testing ${attrName}="${attrValue}"`);
     const evalRes = await dp.Runtime.evaluate({
       expression: `(() => {
@@ -31,37 +38,19 @@
     const {result: {nodeId}} = await dp.DOM.requestNode({objectId});
     await dp.DOMDebugger.setDOMBreakpoint({nodeId, type: 'attribute-modified'});
 
-    const pausedPromise = dp.Debugger.oncePaused();
-    const adoptPromise = dp.Runtime.evaluate({
+    paused = false;
+    const adoptRes = await dp.Runtime.evaluate({
       expression: `(() => {
         document.adoptNode(window.el);
         return window.el.getAttribute('${attrName}');
       })()`
     });
-
-    await pausedPromise;
-    await dp.Runtime.evaluate({
-      expression: `(() => {
-        for (let i = 0; i < 64; i++) {
-          window.el.setAttribute('g' + i, 'v');
-        }
-        const spray = '${sprayValue}';
-        for (let i = 0; i < 32; i++) {
-          window.el.setAttribute('s' + i, spray + String(i).padStart(2, '0'));
-        }
-      })()`
-    });
-    await dp.Debugger.resume();
-
-    const adoptRes = await adoptPromise;
+    testRunner.log(`Paused during adoptNode: ${paused}`);
     testRunner.log(`Result: ${adoptRes.result.result.value}`);
   }
 
-  // 114 chars + 2 chars pad = 116 chars (128-byte StringImpl allocation).
-  // Characters 12..19 (offset 24..31 in 128-byte slot) hold 0x41 ('A').
-  const spray = 'A'.repeat(114);
-  await runCase('id', 'Foo', spray);
-  await runCase('class', 'Bar', spray);
+  await runCase('id', 'Foo');
+  await runCase('class', 'Bar');
 
   testRunner.completeTest();
 })
