@@ -5128,6 +5128,7 @@ source_set("core_unit_tests") {
       deps += [ "//chrome/browser/android/guest_view" ]
     }
   } else {
+    sources += [ "l10n_util_unittest.cc" ]
     deps +=
         [ "//chrome/browser/web_applications:web_applications_test_support" ]
   }
@@ -5305,7 +5306,6 @@ if (!is_android) {
       "fast_shutdown_browsertest.cc",
       "file_select_helper_browsertest.cc",
       "iframe_browsertest.cc",
-      "l10n_util_browsertest.cc",
       "locale_tests_browsertest.cc",
       "no_best_effort_tasks_during_startup_browsertest.cc",
       "performance_timeline_browsertest.cc",
