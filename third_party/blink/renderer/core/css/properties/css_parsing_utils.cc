@@ -4072,6 +4072,11 @@ void CountKeywordOnlyPropertyUsage(CSSPropertyID property,
         context.Count(WebFeature::kCssValueWritingModeSidewaysLr);
       }
       break;
+    case CSSPropertyID::kImageRendering:
+      if (value_id == CSSValueID::kCrispEdges) {
+        context.Count(WebDXFeature::kCrispEdges);
+      }
+      break;
     default:
       break;
   }
@@ -9194,6 +9199,11 @@ CSSValue* ConsumeBasicShape(CSSParserTokenStream& stream,
     }
 
     context.Count(WebFeature::kCSSBasicShape);
+    if (id == CSSValueID::kRect || id == CSSValueID::kXywh) {
+      context.Count(WebDXFeature::kRectXywh);
+    } else if (id == CSSValueID::kShape) {
+      context.Count(WebDXFeature::kShapeFunction);
+    }
     guard.Release();
   }
   stream.ConsumeWhitespace();
