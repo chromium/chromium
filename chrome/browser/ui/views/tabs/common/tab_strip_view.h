@@ -79,7 +79,7 @@ class TabStripView final : public views::View,
   }
 
   // Returns `scroll_view`'s local bounds (mirrored for RTL) inset by any
-  // active horizontal overflow indicator overlaps.
+  // active horizontal overflow indicator overlaps or seam padding.
   gfx::Rect GetScrollViewUnmaskedBounds(
       const views::ScrollView* scroll_view) const;
 
@@ -196,7 +196,6 @@ class TabStripView final : public views::View,
       views::ScrollView* scroll_view,
       const gfx::Rect& target_bounds) const;
 
-  int GetSeamContainerOverlap() const;
   bool ShouldDrawPinnedAboveUnpinned() const;
 
   // Updates overflow indicator overlaps, viewport layer clips, and layer
@@ -238,10 +237,6 @@ class TabStripView final : public views::View,
   bool is_collapsed_ = false;
   bool are_separators_hidden_ = false;
   bool is_drawing_pinned_above_unpinned_ = false;
-  // Prevents overflow indicator visibility and scroll callbacks triggered
-  // mid-layout from running UpdateScrollViewLayers() with stale bounds before
-  // TabStripView::Layout() runs its final post-layout update.
-  bool is_in_layout_ = false;
   int leading_overlap_ = 0;
   int trailing_overlap_ = 0;
 
