@@ -187,6 +187,7 @@ class LinuxPortTest(port_testcase.PortTestCase, LoggingTestCase):
             port.host.executive.calls,
             [
                 ['xdpyinfo', '-display', ':99'],
+                ['Xvfb', '-help'],
                 ['Xvfb', ':99'] + port.xvfb_flags(),
                 ['xdpyinfo'],
             ],
@@ -209,12 +210,13 @@ class LinuxPortTest(port_testcase.PortTestCase, LoggingTestCase):
             port.host.executive.calls,
             [
                 ['xdpyinfo', '-display', ':99'],
+                ['Xvfb', '-help'],
                 ['Xvfb', ':99'] + port.xvfb_flags(),
                 ['xdpyinfo'],
             ],
         )
         self.assertEqual(
-            port.host.executive.full_calls[1].kwargs['env'].get('TMPDIR'),
+            port.host.executive.full_calls[2].kwargs['env'].get('TMPDIR'),
             '/tmp',
         )
         env = port.setup_environ_for_server()
@@ -238,6 +240,7 @@ class LinuxPortTest(port_testcase.PortTestCase, LoggingTestCase):
                 ['xdpyinfo', '-display', ':100'],
                 ['xdpyinfo', '-display', ':101'],
                 ['xdpyinfo', '-display', ':102'],
+                ['Xvfb', '-help'],
                 ['Xvfb', ':102'] + port.xvfb_flags(),
                 ['xdpyinfo'],
             ],
@@ -266,6 +269,7 @@ class LinuxPortTest(port_testcase.PortTestCase, LoggingTestCase):
             port.host.executive.calls,
             [
                 ['xdpyinfo', '-display', ':99'],
+                ['Xvfb', '-help'],
                 ['Xvfb', ':99'] + port.xvfb_flags(),
                 ['xdpyinfo'],
                 ['xdpyinfo'],
@@ -292,6 +296,7 @@ class LinuxPortTest(port_testcase.PortTestCase, LoggingTestCase):
             port.host.executive.calls,
             [
                 ['xdpyinfo', '-display', ':99'],
+                ['Xvfb', '-help'],
                 ['Xvfb', ':99'] + port.xvfb_flags(),
             ]
             + [['xdpyinfo']] * 51,
@@ -332,6 +337,7 @@ class LinuxPortTest(port_testcase.PortTestCase, LoggingTestCase):
             port.host.executive.calls,
             [
                 ['xdpyinfo', '-display', ':99'],
+                ['Xvfb', '-help'],
                 ['Xvfb', ':99'] + port.xvfb_flags(),
             ],
         )

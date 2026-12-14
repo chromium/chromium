@@ -88,6 +88,8 @@ class WPTAdapter:
     ):
         options, tests = parse_arguments(args)
         cls._ensure_value(options, 'wpt_only', True)
+        if options.product == 'headless_shell':
+            options.use_xvfb = False
         if options.use_upstream_wpt:
             cls._ensure_value(options, 'no_virtual_tests', True)
             cls._ensure_value(

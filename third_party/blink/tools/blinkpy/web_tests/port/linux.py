@@ -26,6 +26,7 @@
 # (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+import functools
 import logging
 import os
 
@@ -67,17 +68,6 @@ class LinuxPort(base.Port):
         self._xvfb_process = None
         self._xvfb_stdout = None
         self._xvfb_stderr = None
-
-        # See //testing/xvfb.py for an explanation of parsing -help output.
-        try:
-            output = self.host.executive.run_command(
-                ['Xvfb', '-help'], debug_logging=False
-            )
-            self._xvfb_supports_maxclients = (
-                type(output) is str and '-maxclients' in output
-            )
-        except Exception:
-            self._xvfb_supports_maxclients = False
 
     def additional_driver_flags(self):
         flags = super(LinuxPort, self).additional_driver_flags()
@@ -275,6 +265,17 @@ class LinuxPort(base.Port):
             retcode,
         )
         return False
+
+    @functools.cached_property
+    def _xvfb_supports_maxclients(self):
+        # See //testing/xvfb.py for an explanation of parsing -help output.
+        try:
+            output = self.host.executive.run_command(
+                ['Xvfb', '-help'], debug_logging=False
+            )
+            return type(output) is str and '-maxclients' in output
+        except Exception:
+            return False
 
     def xvfb_flags(self):
         flags = ['-screen', '0', '1280x800x24', '-ac', '-dpi', '96']
