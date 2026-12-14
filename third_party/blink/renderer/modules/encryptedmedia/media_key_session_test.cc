@@ -362,11 +362,8 @@ TEST_F(MediaKeySessionTest, CreateSessionUsesMediaKeysExecutionContext) {
     <iframe id="test-iframe" src="about:blank"></iframe>
   )");
 
-  Persistent<LocalDOMWindow> main_window = Window().GetFrame()->DomWindow();
-  ASSERT_TRUE(main_window);
-
   auto state = base::MakeRefCounted<TestSessionState>();
-  Persistent<MediaKeys> media_keys = CreateMediaKeys(main_window.Get(), state);
+  Persistent<MediaKeys> media_keys = CreateMediaKeys(&Window(), state);
 
   ScriptState* main_script_state =
       ToScriptStateForMainWorld(Window().GetFrame());
@@ -396,7 +393,7 @@ TEST_F(MediaKeySessionTest, CreateSessionUsesMediaKeysExecutionContext) {
 
     iframe->remove();
     ASSERT_TRUE(child_window->IsContextDestroyed());
-    ASSERT_FALSE(main_window->IsContextDestroyed());
+    ASSERT_FALSE(Window().IsContextDestroyed());
 
     session = InvokeCreateSessionViaJs(main_script_state, v8_media_keys_global);
   }
@@ -406,7 +403,7 @@ TEST_F(MediaKeySessionTest, CreateSessionUsesMediaKeysExecutionContext) {
 
   // MediaKeySession must observe MediaKeys' alive ExecutionContext rather than
   // the destroyed iframe's ExecutionContext.
-  EXPECT_EQ(session->GetExecutionContext(), main_window.Get());
+  EXPECT_EQ(session->GetExecutionContext(), &Window());
   ASSERT_TRUE(session->GetExecutionContext());
   EXPECT_FALSE(session->GetExecutionContext()->IsContextDestroyed());
 
@@ -425,7 +422,7 @@ TEST_F(MediaKeySessionTest, CreateSessionUsesMediaKeysExecutionContext) {
   auto entries = ukm_recorder_.GetEntriesByName(
       ukm::builders::Media_EME_CdmSystemCode::kEntryName);
   ASSERT_EQ(entries.size(), 1u);
-  EXPECT_EQ(entries[0]->source_id, main_window->UkmSourceID());
+  EXPECT_EQ(entries[0]->source_id, Window().UkmSourceID());
   ukm::TestUkmRecorder::ExpectEntryMetric(
       entries[0], ukm::builders::Media_EME_CdmSystemCode::kCdmSystemCodeName,
       42);
@@ -451,11 +448,8 @@ TEST_F(MediaKeySessionTest, GenerateRequestRejectsWithInvalidScriptState) {
     <iframe id="test-iframe" src="about:blank"></iframe>
   )");
 
-  Persistent<LocalDOMWindow> main_window = Window().GetFrame()->DomWindow();
-  ASSERT_TRUE(main_window);
-
   auto state = base::MakeRefCounted<TestSessionState>();
-  Persistent<MediaKeys> media_keys = CreateMediaKeys(main_window.Get(), state);
+  Persistent<MediaKeys> media_keys = CreateMediaKeys(&Window(), state);
   v8::Global<v8::Value> v8_media_keys_global =
       WrapMediaKeysInDetachedIframe(media_keys.Get());
 
@@ -484,11 +478,8 @@ TEST_F(MediaKeySessionTest, LoadRejectsWithInvalidScriptState) {
     <iframe id="test-iframe" src="about:blank"></iframe>
   )");
 
-  Persistent<LocalDOMWindow> main_window = Window().GetFrame()->DomWindow();
-  ASSERT_TRUE(main_window);
-
   auto state = base::MakeRefCounted<TestSessionState>();
-  Persistent<MediaKeys> media_keys = CreateMediaKeys(main_window.Get(), state);
+  Persistent<MediaKeys> media_keys = CreateMediaKeys(&Window(), state);
   v8::Global<v8::Value> v8_media_keys_global =
       WrapMediaKeysInDetachedIframe(media_keys.Get());
 
@@ -514,11 +505,8 @@ TEST_F(MediaKeySessionTest, UpdateRejectsWithInvalidScriptState) {
     <iframe id="test-iframe" src="about:blank"></iframe>
   )");
 
-  Persistent<LocalDOMWindow> main_window = Window().GetFrame()->DomWindow();
-  ASSERT_TRUE(main_window);
-
   auto state = base::MakeRefCounted<TestSessionState>();
-  Persistent<MediaKeys> media_keys = CreateMediaKeys(main_window.Get(), state);
+  Persistent<MediaKeys> media_keys = CreateMediaKeys(&Window(), state);
   v8::Global<v8::Value> v8_session_global =
       CreateInitializedSessionInDetachedIframe(media_keys.Get(), state.get());
 
@@ -543,11 +531,8 @@ TEST_F(MediaKeySessionTest, CloseRejectsWithInvalidScriptState) {
     <iframe id="test-iframe" src="about:blank"></iframe>
   )");
 
-  Persistent<LocalDOMWindow> main_window = Window().GetFrame()->DomWindow();
-  ASSERT_TRUE(main_window);
-
   auto state = base::MakeRefCounted<TestSessionState>();
-  Persistent<MediaKeys> media_keys = CreateMediaKeys(main_window.Get(), state);
+  Persistent<MediaKeys> media_keys = CreateMediaKeys(&Window(), state);
   v8::Global<v8::Value> v8_session_global =
       CreateInitializedSessionInDetachedIframe(media_keys.Get(), state.get());
 
@@ -571,11 +556,8 @@ TEST_F(MediaKeySessionTest, RemoveRejectsWithInvalidScriptState) {
     <iframe id="test-iframe" src="about:blank"></iframe>
   )");
 
-  Persistent<LocalDOMWindow> main_window = Window().GetFrame()->DomWindow();
-  ASSERT_TRUE(main_window);
-
   auto state = base::MakeRefCounted<TestSessionState>();
-  Persistent<MediaKeys> media_keys = CreateMediaKeys(main_window.Get(), state);
+  Persistent<MediaKeys> media_keys = CreateMediaKeys(&Window(), state);
   v8::Global<v8::Value> v8_session_global =
       CreateInitializedSessionInDetachedIframe(media_keys.Get(), state.get());
 
