@@ -162,7 +162,10 @@ MatchedPropertiesCache::FindResult MatchedPropertiesCache::Find(
       //
       // DarkColorScheme() is marked as custom_compare, and InsideLink()
       // is a special case (see comments in computed_style_extra_fields.json5),
-      // so we need to add those comparisons manually.
+      // so we need to add those comparisons manually. Similarly, when the
+      // highlight style uses `color: currentColor`, it resolves against the
+      // originating element, so the originating elements' Color() /
+      // InternalVisitedColor() must match.
       const ComputedStyle& originating_style =
           *style_resolver_state.OriginatingElementStyle();
       if (!style_resolver_state.ParentStyle()
@@ -173,7 +176,14 @@ MatchedPropertiesCache::FindResult MatchedPropertiesCache::Find(
           originating_style.DarkColorScheme() !=
               entry.originating_element_computed_style->DarkColorScheme() ||
           originating_style.InsideLink() !=
-              entry.originating_element_computed_style->InsideLink()) {
+              entry.originating_element_computed_style->InsideLink() ||
+          (entry.computed_style->ColorIsCurrentColor() &&
+           originating_style.Color() !=
+               entry.originating_element_computed_style->Color()) ||
+          (entry.computed_style->InternalVisitedColorIsCurrentColor() &&
+           originating_style.InternalVisitedColor() !=
+               entry.originating_element_computed_style
+                   ->InternalVisitedColor())) {
         continue;
       }
     } else {

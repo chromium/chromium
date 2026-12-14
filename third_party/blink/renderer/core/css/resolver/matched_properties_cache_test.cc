@@ -309,6 +309,76 @@ TEST_F(MatchedPropertiesCacheTest, HighlightStyleGetsVariablesFromOriginating) {
 }
 
 TEST_F(MatchedPropertiesCacheTest,
+       HighlightStyleCurrentColorDependsOnOriginatingColor) {
+  TestCache cache(GetDocument());
+
+  auto orig_builder_a = CreateStyleBuilder();
+  orig_builder_a.SetColor(StyleColor(Color::FromRGB(1, 2, 3)));
+  orig_builder_a.SetInternalVisitedColor(StyleColor(Color::FromRGB(4, 5, 6)));
+  const auto* orig_a = orig_builder_a.TakeStyle();
+
+  auto orig_builder_b = CreateStyleBuilder();
+  orig_builder_b.SetColor(StyleColor(Color::FromRGB(7, 8, 9)));
+  orig_builder_b.SetInternalVisitedColor(StyleColor(Color::FromRGB(4, 5, 6)));
+  const auto* orig_b = orig_builder_b.TakeStyle();
+
+  auto orig_builder_c = CreateStyleBuilder();
+  orig_builder_c.SetColor(StyleColor(Color::FromRGB(1, 2, 3)));
+  orig_builder_c.SetInternalVisitedColor(
+      StyleColor(Color::FromRGB(10, 11, 12)));
+  const auto* orig_c = orig_builder_c.TakeStyle();
+
+  const auto& parent = InitialStyle();
+
+  // Highlight style with color: currentColor must miss when originating Color()
+  // differs, and hit when it matches.
+  auto current_color_builder = CreateStyleBuilder();
+  current_color_builder.SetColorIsCurrentColor(true);
+  current_color_builder.SetInternalVisitedColorIsCurrentColor(false);
+  const auto* current_color_style = current_color_builder.TakeStyle();
+
+  TestKey current_color_key("color:currentColor", 1, GetDocument());
+  cache.Add(current_color_key, *current_color_style, parent, orig_a);
+  EXPECT_TRUE(cache.Find(current_color_key, *current_color_style, parent,
+                         orig_a, nullptr, kPseudoIdSelection));
+  EXPECT_FALSE(cache.Find(current_color_key, *current_color_style, parent,
+                          orig_b, nullptr, kPseudoIdSelection));
+  EXPECT_TRUE(cache.Find(current_color_key, *current_color_style, parent,
+                         orig_c, nullptr, kPseudoIdSelection));
+
+  // Highlight style with visited currentColor must miss when originating
+  // InternalVisitedColor() differs.
+  auto visited_current_color_builder = CreateStyleBuilder();
+  visited_current_color_builder.SetColorIsCurrentColor(false);
+  visited_current_color_builder.SetInternalVisitedColorIsCurrentColor(true);
+  const auto* visited_current_color_style =
+      visited_current_color_builder.TakeStyle();
+
+  TestKey visited_key("color:currentColor", 2, GetDocument());
+  cache.Add(visited_key, *visited_current_color_style, parent, orig_a);
+  EXPECT_TRUE(cache.Find(visited_key, *visited_current_color_style, parent,
+                         orig_a, nullptr, kPseudoIdSelection));
+  EXPECT_TRUE(cache.Find(visited_key, *visited_current_color_style, parent,
+                         orig_b, nullptr, kPseudoIdSelection));
+  EXPECT_FALSE(cache.Find(visited_key, *visited_current_color_style, parent,
+                          orig_c, nullptr, kPseudoIdSelection));
+
+  // Highlight style with an explicit color can still share entries across
+  // originating elements with different colors.
+  auto explicit_color_builder = CreateStyleBuilder();
+  explicit_color_builder.SetColorIsCurrentColor(false);
+  explicit_color_builder.SetInternalVisitedColorIsCurrentColor(false);
+  const auto* explicit_color_style = explicit_color_builder.TakeStyle();
+
+  TestKey explicit_key("color:blue", 3, GetDocument());
+  cache.Add(explicit_key, *explicit_color_style, parent, orig_a);
+  EXPECT_TRUE(cache.Find(explicit_key, *explicit_color_style, parent, orig_b,
+                         nullptr, kPseudoIdSelection));
+  EXPECT_TRUE(cache.Find(explicit_key, *explicit_color_style, parent, orig_c,
+                         nullptr, kPseudoIdSelection));
+}
+
+TEST_F(MatchedPropertiesCacheTest,
        IndependentInheritedAnimatedSourcesAvoidSingleBucketGrowth) {
   ScopedTrackAnimatedSourcesForTest enable_sources(true);
   ScopedTrackAnimatedSourcesForInheritedPropertiesForTest enable_inherited(
