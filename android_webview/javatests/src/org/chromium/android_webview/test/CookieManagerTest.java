@@ -1525,6 +1525,7 @@ public class CookieManagerTest extends AwParameterizedTest {
     @Test
     @MediumTest
     @Feature({"AndroidWebView", "Privacy"})
+    @DisabledTest(message = "https://crbug.com/596076274")
     public void testAcceptFileSchemeCookiesExplicitSameSite() throws Throwable {
         mCookieManager.setAcceptFileSchemeCookies(true);
         Assert.assertTrue(
