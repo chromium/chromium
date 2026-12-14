@@ -22,6 +22,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
 #include "base/time/time.h"
+#include "build/build_config.h"
 #include "components/feed/core/common/pref_names.h"
 #include "components/feed/core/proto/v2/keyvalue_store.pb.h"
 #include "components/feed/core/proto/v2/store.pb.h"
@@ -50,8 +51,12 @@
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
-namespace feed {
-namespace test {
+#if BUILDFLAG(IS_ANDROID)
+#include "base/android/device_info.h"
+#endif
+
+
+namespace feed::test {
 
 std::unique_ptr<StreamModel> LoadModelFromStore(const StreamType& stream_type,
                                                 FeedStore* store,
@@ -865,6 +870,15 @@ void TestMetricsReporter::OnUploadActions(UploadActionsStatus status) {
 FeedApiTest::FeedApiTest() = default;
 FeedApiTest::~FeedApiTest() = default;
 void FeedApiTest::SetUp() {
+#if BUILDFLAG(IS_ANDROID)
+  // FeedService::IsEnabled() is false on Android desktop, and on cars (Android
+  // Automotive) when kAndroidFeedsVisibilitySyncByFormFactor is enabled, so
+  // don't depend on the form factor of the device running the test.
+  base::android::device_info::set_is_desktop_for_testing(/*is_desktop=*/false);
+  base::android::device_info::set_is_automotive_for_testing(
+      /*is_automotive=*/false);
+#endif
+
   kTestTimeEpoch = base::Time::Now();
 
   // Reset to default config, since tests can change it.
@@ -904,6 +918,11 @@ void FeedApiTest::TearDown() {
   // with default arguments. Need to reset kTestTimeEpoch to avoid the tests'
   // flaky failure.
   kTestTimeEpoch = base::Time::UnixEpoch();
+
+#if BUILDFLAG(IS_ANDROID)
+  base::android::device_info::reset_is_desktop_for_testing();
+  base::android::device_info::reset_is_automotive_for_testing();
+#endif
 }
 bool FeedApiTest::IsEulaAccepted() {
   return is_eula_accepted_;
@@ -1047,5 +1066,5 @@ void FeedStreamTestForAllStreamTypes::SetUp() {
   FeedApiTest::SetUp();
 }
 
-}  // namespace test
-}  // namespace feed
+} // namespace feed::test
+
