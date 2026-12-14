@@ -30,7 +30,9 @@ void MockStorageArea::Clear() {
 
 void MockStorageArea::AddObserver(
     mojo::PendingRemote<mojom::blink::StorageAreaObserver> observer) {
-  ++observer_count_;
+  observers_.push_back(
+      std::make_unique<mojo::Remote<mojom::blink::StorageAreaObserver>>(
+          std::move(observer)));
 }
 
 void MockStorageArea::Put(
@@ -57,7 +59,9 @@ void MockStorageArea::DeleteAll(
     mojo::PendingRemote<mojom::blink::StorageAreaObserver> new_observer,
     DeleteAllCallback callback) {
   observed_delete_alls_.push_back(std::move(source));
-  ++observer_count_;
+  observers_.push_back(
+      std::make_unique<mojo::Remote<mojom::blink::StorageAreaObserver>>(
+          std::move(new_observer)));
   std::move(callback).Run();
 }
 
@@ -65,12 +69,30 @@ void MockStorageArea::GetAll(
     mojo::PendingRemote<mojom::blink::StorageAreaObserver> new_observer,
     GetAllCallback callback) {
   ++observed_get_alls_;
-  ++observer_count_;
+  observers_.push_back(
+      std::make_unique<mojo::Remote<mojom::blink::StorageAreaObserver>>(
+          std::move(new_observer)));
 
   Vector<mojom::blink::KeyValuePtr> entries;
   for (const auto& entry : key_values_)
     entries.push_back(mojom::blink::KeyValue::New(entry.key, entry.value));
   std::move(callback).Run(std::move(entries));
+}
+
+Vector<mojo::Remote<mojom::blink::StorageAreaObserver>*>
+MockStorageArea::GetConnectedObservers() {
+  Vector<mojo::Remote<mojom::blink::StorageAreaObserver>*> connected_observers;
+  for (std::unique_ptr<mojo::Remote<mojom::blink::StorageAreaObserver>>&
+           remote : observers_) {
+    if (remote->is_bound()) {
+      remote->FlushForTesting();
+
+      if (remote->is_connected()) {
+        connected_observers.push_back(remote.get());
+      }
+    }
+  }
+  return connected_observers;
 }
 
 }  // namespace blink

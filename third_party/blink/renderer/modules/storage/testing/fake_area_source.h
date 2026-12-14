@@ -42,6 +42,9 @@ class FakeAreaSource : public GarbageCollected<FakeAreaSource>,
 
   LocalDOMWindow* GetDOMWindow() override { return local_dom_window_.Get(); }
 
+  // Allow tests to simulate a frame navigating away.
+  void DetachDOMWindow() { local_dom_window_ = nullptr; }
+
   struct Event {
     String key, old_value, new_value, url;
 
