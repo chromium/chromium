@@ -1978,11 +1978,6 @@ inline constexpr char kUseFeedEligibilityServiceDescription[] =
     "Use the new eligibility service to handle whether the Discover "
     "feed is displayed on NTP";
 
-inline constexpr char kUseSceneViewControllerName[] =
-    "Use Scene View Controller";
-inline constexpr char kUseSceneViewControllerDescription[] =
-    "Enables the use of SceneViewController.";
-
 inline constexpr char kUseUIGraphicsImageRendererForFallbackIconsName[] =
     "Use UIGraphicsImageRenderer for Fallback Icons";
 inline constexpr char kUseUIGraphicsImageRendererForFallbackIconsDescription[] =

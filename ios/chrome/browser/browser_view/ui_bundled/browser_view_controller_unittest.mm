@@ -746,70 +746,6 @@ TEST_F(BrowserViewControllerTest, ActivityReporting) {
   [mockInstance stopMocking];
 }
 
-// Sets `kChromeNextIa` and `kUseSceneViewController` disabled before
-// `BrowserViewControllerTest::SetUp()` initializes the toolbar and BVC.
-class DisabledSceneViewControllerFeatureState {
- protected:
-  DisabledSceneViewControllerFeatureState() {
-    feature_list_.InitWithFeatures({},
-                                   {kChromeNextIa, kUseSceneViewController});
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-class BrowserViewControllerWithoutSceneViewControllerTest
-    : private DisabledSceneViewControllerFeatureState,
-      public BrowserViewControllerTest {};
-
-// Tests that `BrowserViewController` updates the NTP's additional top safe area
-// inset for corner adaptation (e.g. iPad window controls) when the window is in
-// windowed mode, even when `SceneLayoutState.windowedMode` is false.
-TEST_F(BrowserViewControllerWithoutSceneViewControllerTest,
-       UpdateNTPSafeAreaInsetsInWindowedMode) {
-  if (!@available(iOS 26, *)) {
-    GTEST_SKIP() << "Requires iOS 26.";
-  }
-
-  static constexpr CGFloat kCornerAdaptedTopInset = 120.0;
-  safe_area_provider_.fakeDirectionalEdgeInsets =
-      NSDirectionalEdgeInsetsMake(kCornerAdaptedTopInset, 0.0, 0.0, 0.0);
-
-  bvc_.traitOverrides.horizontalSizeClass = UIUserInterfaceSizeClassCompact;
-  bvc_.traitOverrides.verticalSizeClass = UIUserInterfaceSizeClassRegular;
-  [bvc_.view layoutIfNeeded];
-
-  // Ensure the window starts in full-screen mode (`IsWindowedMode` is false).
-  window_.frame = window_.windowScene.screen.bounds;
-  ASSERT_FALSE(scene_state_.layoutState.windowedMode);
-
-  auto ntp_web_state = CreateWebState();
-  NewTabPageTabHelper::FromWebState(ntp_web_state.get())
-      ->SetDelegate(tab_events_mediator_);
-  LoadNTP(ntp_web_state.get());
-  InsertWebState(std::move(ntp_web_state));
-  [bvc_.view setNeedsLayout];
-  [bvc_.view layoutIfNeeded];
-
-  UIViewController* ntp_view_controller = NTPCoordinator_.viewController;
-  ASSERT_TRUE(ntp_view_controller.viewLoaded);
-  ASSERT_EQ(ntp_view_controller.additionalSafeAreaInsets.top, 0.0);
-
-  // Resize the window so `IsWindowedMode(window_)` is true while
-  // `scene_state_.layoutState.windowedMode` remains false.
-  static constexpr CGRect kCompactWindowFrame = {{0.0, 0.0}, {320.0, 600.0}};
-  window_.frame = kCompactWindowFrame;
-  [bvc_.view setNeedsLayout];
-  [bvc_.view layoutIfNeeded];
-
-  CGFloat expected_additional_top_inset =
-      kCornerAdaptedTopInset - bvc_.view.safeAreaInsets.top;
-  ASSERT_GT(expected_additional_top_inset, 0.0);
-  EXPECT_EQ(ntp_view_controller.additionalSafeAreaInsets.top,
-            expected_additional_top_inset);
-}
-
 namespace {
 
 // Frames of the vertical bar column on the right and on the left edge of a
@@ -865,6 +801,57 @@ class IaFeatureState {
  private:
   base::test::ScopedFeatureList feature_list_;
 };
+
+// Test fixture for the Legacy IA, whose BVC lays out without an App Bar.
+class BrowserViewControllerLegacyIaTest : private IaFeatureState,
+                                          public BrowserViewControllerTest {
+ protected:
+  BrowserViewControllerLegacyIaTest() : IaFeatureState(TestedIa::kLegacy) {}
+};
+
+// Tests that `BrowserViewController` updates the NTP's additional top safe area
+// inset for corner adaptation (e.g. iPad window controls) when the scene is in
+// windowed mode.
+TEST_F(BrowserViewControllerLegacyIaTest,
+       UpdateNTPSafeAreaInsetsInWindowedMode) {
+  if (!@available(iOS 26, *)) {
+    GTEST_SKIP() << "Requires iOS 26.";
+  }
+
+  static constexpr CGFloat kCornerAdaptedTopInset = 120.0;
+  safe_area_provider_.fakeDirectionalEdgeInsets =
+      NSDirectionalEdgeInsetsMake(kCornerAdaptedTopInset, 0.0, 0.0, 0.0);
+
+  bvc_.traitOverrides.horizontalSizeClass = UIUserInterfaceSizeClassCompact;
+  bvc_.traitOverrides.verticalSizeClass = UIUserInterfaceSizeClassRegular;
+  [bvc_.view layoutIfNeeded];
+  ASSERT_FALSE(scene_state_.layoutState.windowedMode);
+
+  auto ntp_web_state = CreateWebState();
+  NewTabPageTabHelper::FromWebState(ntp_web_state.get())
+      ->SetDelegate(tab_events_mediator_);
+  LoadNTP(ntp_web_state.get());
+  InsertWebState(std::move(ntp_web_state));
+  [bvc_.view setNeedsLayout];
+  [bvc_.view layoutIfNeeded];
+
+  UIViewController* ntp_view_controller = NTPCoordinator_.viewController;
+  ASSERT_TRUE(ntp_view_controller.viewLoaded);
+  ASSERT_EQ(ntp_view_controller.additionalSafeAreaInsets.top, 0.0);
+
+  [scene_state_.layoutState
+      setWindowedMode:YES
+              passKey:layout_state::LayoutStateTestPassKeyFactory::
+                          CreateSceneKey()];
+  [bvc_.view setNeedsLayout];
+  [bvc_.view layoutIfNeeded];
+
+  CGFloat expected_additional_top_inset =
+      kCornerAdaptedTopInset - bvc_.view.safeAreaInsets.top;
+  ASSERT_GT(expected_additional_top_inset, 0.0);
+  EXPECT_EQ(ntp_view_controller.additionalSafeAreaInsets.top,
+            expected_additional_top_inset);
+}
 
 // Test fixture for the vertical sidebar, with the iPhone Duo layout supported
 // on any device and the vertical bar column's frame set by the tests. The

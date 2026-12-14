@@ -622,11 +622,6 @@ void SaveEnableNewStartupFlowForNextStart();
 // Resets the cached value for IsEnableNewStartupFlowEnabled, needed for tests.
 void ResetEnableNewStartupFlowEnabledForTesting();
 
-BASE_DECLARE_FEATURE(kUseSceneViewController);
-
-// Returns true if the UseSceneViewController feature is enabled.
-bool IsUseSceneViewControllerEnabled();
-
 BASE_DECLARE_FEATURE(kDisplayTracing);
 
 // Returns true if the DisplayTracing feature is enabled.

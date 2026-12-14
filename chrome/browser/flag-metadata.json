@@ -9784,11 +9784,6 @@
     "expiry_milestone": 170
   },
   {
-    "name": "use-scene-view-controller",
-    "owners": [ "scottyoder@google.com", "bling-pandamonium@google.com" ],
-    "expiry_milestone": 163
-  },
-  {
     "name": "use-stork-smds-server-address",
     "owners": [ "cros-device-enablement@google.com", "hsuregan@chromium.org"],
     // This flag is required for dev testing via Stork profiles which can be quickly

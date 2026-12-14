@@ -38,7 +38,6 @@
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/commands/settings_commands.h"
 #import "ios/chrome/browser/shared/public/commands/tab_groups_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
@@ -166,25 +165,23 @@ class TabGridCoordinatorTest : public BlockCleanupTest {
 
     [coordinator_ start];
 
-    if (IsUseSceneViewControllerEnabled()) {
-      root_view_controller_ = [[UIViewController alloc] init];
-      scene_state_.window.rootViewController = root_view_controller_;
-      UIViewController* tab_grid_vc = coordinator_.viewController;
-      [root_view_controller_ addChildViewController:tab_grid_vc];
-      tab_grid_vc.view.frame = root_view_controller_.view.bounds;
-      tab_grid_vc.view.autoresizingMask =
-          UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-      [root_view_controller_.view addSubview:tab_grid_vc.view];
-      [tab_grid_vc didMoveToParentViewController:root_view_controller_];
+    root_view_controller_ = [[UIViewController alloc] init];
+    scene_state_.window.rootViewController = root_view_controller_;
+    UIViewController* tab_grid_vc = coordinator_.viewController;
+    [root_view_controller_ addChildViewController:tab_grid_vc];
+    tab_grid_vc.view.frame = root_view_controller_.view.bounds;
+    tab_grid_vc.view.autoresizingMask =
+        UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    [root_view_controller_.view addSubview:tab_grid_vc.view];
+    [tab_grid_vc didMoveToParentViewController:root_view_controller_];
 
-      UIView* app_content_view =
-          [[UIView alloc] initWithFrame:root_view_controller_.view.bounds];
-      app_content_view.autoresizingMask =
-          UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-      [root_view_controller_.view addSubview:app_content_view];
-      [LayoutGuideCenterForScene(scene_state_) referenceView:app_content_view
-                                                   underName:kAppContentGuide];
-    }
+    UIView* app_content_view =
+        [[UIView alloc] initWithFrame:root_view_controller_.view.bounds];
+    app_content_view.autoresizingMask =
+        UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    [root_view_controller_.view addSubview:app_content_view];
+    [LayoutGuideCenterForScene(scene_state_) referenceView:app_content_view
+                                                 underName:kAppContentGuide];
 
     normal_tab_view_controller_ = [[FakeBrowserViewController alloc] init];
     incognito_tab_view_controller_ = [[FakeBrowserViewController alloc] init];
@@ -206,10 +203,8 @@ class TabGridCoordinatorTest : public BlockCleanupTest {
 
   void TearDown() override {
     [coordinator_ stop];
-    if (root_view_controller_) {
-      scene_state_.window.rootViewController = nil;
-      root_view_controller_ = nil;
-    }
+    scene_state_.window.rootViewController = nil;
+    root_view_controller_ = nil;
   }
 
   UIViewController* GetViewController() { return coordinator_.viewController; }
@@ -236,15 +231,15 @@ class TabGridCoordinatorTest : public BlockCleanupTest {
   // The scoped Window that will be used for the test.
   ScopedKeyWindow scoped_window_;
 
-  // Parent view controller hosting `coordinator_.viewController` when
-  // `IsUseSceneViewControllerEnabled()` is true.
+  // Parent view controller hosting `coordinator_.viewController`, standing in
+  // for `SceneViewController`.
   UIViewController* root_view_controller_ = nil;
 
   // SceneState used in the test.
   SceneState* scene_state_;
 
-  // The TabGridCoordinator that is under test.  The test fixture sets
-  // this VC as the root VC for the window.
+  // The TabGridCoordinator that is under test. The test fixture hosts its
+  // view controller in `root_view_controller_`.
   TabGridCoordinator* coordinator_;
 
   // Delegate for the coordinator's TabSwitcher interface.

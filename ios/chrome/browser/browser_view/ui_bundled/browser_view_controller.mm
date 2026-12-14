@@ -2147,13 +2147,7 @@ bool IsFullscreenNextIAEnabled() {
 // otherwise returns 0.
 - (CGFloat)topInsetWithCornerAdaptation {
   if (@available(iOS 26, *)) {
-    // `layoutState.windowedMode` is only populated when `SceneViewController`
-    // (`IsUseSceneViewControllerEnabled()`) is active; fall back to
-    // `IsWindowedMode()` otherwise.
-    const BOOL isWindowedMode = IsUseSceneViewControllerEnabled()
-                                    ? self.layoutState.windowedMode
-                                    : IsWindowedMode(self.viewIfLoaded.window);
-    if (isWindowedMode) {
+    if (self.layoutState.windowedMode) {
       UIViewLayoutRegion* safeAreaRegion =
           [UIViewLayoutRegion safeAreaLayoutRegionWithCornerAdaptation:
                                   UIViewLayoutRegionAdaptivityAxisVertical];

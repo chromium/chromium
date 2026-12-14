@@ -10,7 +10,6 @@
 #import "ios/chrome/browser/contextual_panel/ui/trait_collection_change_delegate.h"
 #import "ios/chrome/browser/contextual_panel/utils/contextual_panel_metrics.h"
 #import "ios/chrome/browser/shared/public/commands/contextual_sheet_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/named_guide.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
@@ -135,10 +134,6 @@ constexpr CGFloat kCompactHeightWidthMultiplier = 0.66;
        withTransitionCoordinator:
            (id<UIViewControllerTransitionCoordinator>)coordinator {
   [super viewWillTransitionToSize:size withTransitionCoordinator:coordinator];
-
-  if (!IsUseSceneViewControllerEnabled()) {
-    return;
-  }
 
   __weak __typeof(self) weakSelf = self;
   [coordinator
@@ -342,28 +337,9 @@ constexpr CGFloat kCompactHeightWidthMultiplier = 0.66;
 - (void)updateUIOnTraitChange {
   [self.traitCollectionDelegate traitCollectionDidChangeForViewController:self];
 
-  // Return early if kUseSceneViewController is enabled. SceneViewController
-  // uses constraints rather than auto layout and the superview's frame will not
-  // be updated until a layout pass, which will happen after the trait change.
-  // When enabled, size changes will be handled in `viewWillTransitionToSize`.
-  if (IsUseSceneViewControllerEnabled()) {
-    return;
-  }
-
-  // It's possible that changing the trait collection removes this view from
-  // the view hierarchy, so only do the remaining updates if it's still here.
-  if (!self.view.superview) {
-    return;
-  }
-
-  [self
-      animateHeightConstraintToConstant:[self
-                                            restingHeightWithSheetVelocity:0]];
-
-  _widthConstraint.active =
-      self.traitCollection.verticalSizeClass != UIUserInterfaceSizeClassCompact;
-  _compactHeightWidthConstraint.active =
-      self.traitCollection.verticalSizeClass == UIUserInterfaceSizeClassCompact;
+  // Size changes are handled in `viewWillTransitionToSize:`, since the
+  // superview's frame is only updated by the layout pass that follows the
+  // trait change.
 }
 
 @end

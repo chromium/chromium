@@ -166,8 +166,8 @@ class AssistantContainerCoordinatorTest : public PlatformTest {
     [window_ layoutIfNeeded];
 
     coordinator_ = [[AssistantContainerCoordinator alloc]
-        initWithBaseViewController:base_view_controller_
-                           browser:browser_.get()];
+        initWithPresenter:base_view_controller_
+                  browser:browser_.get()];
     [coordinator_ start];
     [coordinator_
         setAssistantContainerDetents:{
@@ -209,7 +209,7 @@ class AssistantContainerCoordinatorTest : public PlatformTest {
   FakeBottomToolbarFullscreenObserver toolbar_fullscreen_observer_;
   FullscreenMediator* fullscreen_mediator_ = nil;
   UIWindow* window_ = nil;
-  UIViewController* base_view_controller_ = nil;
+  FakeAssistantContainerPresenterViewController* base_view_controller_ = nil;
   AssistantContainerCoordinator* coordinator_ = nil;
   FakeAssistantContainerDelegate* delegate_ = nil;
 };

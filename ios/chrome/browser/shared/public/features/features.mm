@@ -812,15 +812,6 @@ void ResetEnableNewStartupFlowEnabledForTesting() {
   startup_flow_status = NewStartupFlowStatus::kUnspecified;
 }
 
-BASE_FEATURE(kUseSceneViewController, base::FEATURE_ENABLED_BY_DEFAULT);
-
-bool IsUseSceneViewControllerEnabled() {
-  if (IsChromeNextIaEnabled() || IsAssistantSidePanelEnabled()) {
-    return true;
-  }
-  return base::FeatureList::IsEnabled(kUseSceneViewController);
-}
-
 BASE_FEATURE(kDisplayTracing, base::FEATURE_ENABLED_BY_DEFAULT);
 
 bool IsDisplayTracingEnabled() {

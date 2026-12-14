@@ -1174,10 +1174,6 @@ bool FindNavigatorShouldBePresentedInBrowser(Browser* browser) {
 
   self.firstPresentation = YES;
 
-  if (!IsUseSceneViewControllerEnabled()) {
-    sceneState.window.rootViewController = _viewController;
-  }
-
   _mediator.regularPageMutator = _regularGridCoordinator.regularGridMediator;
   _mediator.incognitoPageMutator = self.incognitoTabsMediator;
   _mediator.tabGroupsPageMutator = _tabGroupsPanelCoordinator.mediator;

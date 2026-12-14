@@ -17,8 +17,7 @@
 @class SceneLayoutState;
 @protocol SceneViewControllerDelegate;
 
-// A view controller that can act as the `rootViewController` for a scene's
-// window.
+// A view controller that acts as the `rootViewController` for a scene's window.
 @interface SceneViewController
     : UIViewControllerWithDisplayTracing <AssistantContainerPresenter,
                                           FullscreenUIElement>

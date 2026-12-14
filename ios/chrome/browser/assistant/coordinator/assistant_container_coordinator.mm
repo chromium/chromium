@@ -51,6 +51,8 @@ enum class TransitionState {
 @end
 
 @implementation AssistantContainerCoordinator {
+  // The presenter view controller hosting the assistant container.
+  __weak UIViewController<AssistantContainerPresenter>* _presenter;
   // The view controller for the assistant container.
   AssistantContainerViewController* _containerViewController;
   // Observer for the fullscreen controller.
@@ -87,10 +89,13 @@ enum class TransitionState {
   std::optional<CGFloat> _lastFullscreenProgress;
 }
 
-- (instancetype)initWithBaseViewController:(UIViewController*)viewController
-                                   browser:(Browser*)browser {
-  self = [super initWithBaseViewController:viewController browser:browser];
+- (instancetype)initWithPresenter:
+                    (UIViewController<AssistantContainerPresenter>*)presenter
+                          browser:(Browser*)browser {
+  CHECK(presenter);
+  self = [super initWithBaseViewController:presenter browser:browser];
   if (self) {
+    _presenter = presenter;
     _largestUndimmedDetent = kDefaultLargestUndimmedDetent;
     _minimizedDetentHeight = kAssistantContainerMinimizedDetentHeight;
     _transitionState = TransitionState::kIdle;
@@ -199,57 +204,17 @@ enum class TransitionState {
                   weakContainerViewController];
   };
 
-  if (IsUseSceneViewControllerEnabled()) {
-    [self.presenter
-        addAssistantContainerViewController:_containerViewController];
+  [_presenter addAssistantContainerViewController:_containerViewController];
 
-    if (self.sceneState.layoutState.containedLayoutSupported) {
-      [_animator animateSidePanelPresentation:_containerViewController
-                           baseViewController:self.presenter
-                                     animated:YES
-                                   completion:completion];
-      return;
-    }
-
-    [self.baseViewController.view layoutIfNeeded];
-    [_animator animatePresentation:_containerViewController
-                          animated:YES
-                        animations:animations
-                        completion:completion];
+  if (self.sceneState.layoutState.containedLayoutSupported) {
+    [_animator animateSidePanelPresentation:_containerViewController
+                         baseViewController:_presenter
+                                   animated:YES
+                                 completion:completion];
     return;
   }
 
-  // Add the view controller as a child view controller.
-  [self.baseViewController addChildViewController:_containerViewController];
-
-  // Add the view to the hierarchy and apply parent bounds manually.
-  UIView* containerView = _containerViewController.view;
-  UIView* baseView = self.baseViewController.view;
-
-  [baseView addSubview:containerView];
-  containerView.translatesAutoresizingMaskIntoConstraints = NO;
-
-  NSLayoutConstraint* bottomConstraint = [containerView.bottomAnchor
-      constraintEqualToAnchor:baseView.bottomAnchor];
-  // Lowering priority allows `AssistantContainerViewController` to override
-  // the bottom constraint.
-  bottomConstraint.priority = UILayoutPriorityDefaultHigh;
-
-  [NSLayoutConstraint activateConstraints:@[
-    [containerView.topAnchor constraintEqualToAnchor:baseView.topAnchor],
-    [containerView.leadingAnchor
-        constraintEqualToAnchor:baseView.leadingAnchor],
-    [containerView.trailingAnchor
-        constraintEqualToAnchor:baseView.trailingAnchor],
-    bottomConstraint,
-  ]];
-
-  [_containerViewController
-      didMoveToParentViewController:self.baseViewController];
-
-  // Force layout to determine optimal size before animating.
   [self.baseViewController.view layoutIfNeeded];
-
   [_animator animatePresentation:_containerViewController
                         animated:YES
                       animations:animations
@@ -350,7 +315,7 @@ enum class TransitionState {
   if (self.sceneState.layoutState.containedLayoutSupported) {
     [_animator
         animateSidePanelDismissal:_containerViewController
-               baseViewController:self.presenter
+               baseViewController:_presenter
                          animated:animated
                        completion:^{
                          [weakSelf
@@ -419,14 +384,7 @@ enum class TransitionState {
   _tabGridState = nil;
   _containerViewController.tabGridState = nil;
 
-  if (IsUseSceneViewControllerEnabled()) {
-    [self.presenter removeAssistantContainerViewController];
-  } else {
-    [_containerViewController willMoveToParentViewController:nil];
-    [_containerViewController.view removeFromSuperview];
-    [_containerViewController removeFromParentViewController];
-    [_containerViewController didMoveToParentViewController:nil];
-  }
+  [_presenter removeAssistantContainerViewController];
 
   _containerViewController = nil;
 
@@ -485,24 +443,6 @@ enum class TransitionState {
   } else {
     [self setupFullscreenObservation];
   }
-}
-
-#pragma mark - Accessors
-
-// Returns the presenter by casting the base view controller.
-// When the Assistant Side Panel is disabled, the baseVC might not conform to
-// this protocol.
-- (UIViewController<AssistantContainerPresenter>*)presenter {
-  if (IsUseSceneViewControllerEnabled()) {
-    CHECK([self.baseViewController
-        conformsToProtocol:@protocol(AssistantContainerPresenter)]);
-  }
-  if ([self.baseViewController
-          conformsToProtocol:@protocol(AssistantContainerPresenter)]) {
-    return (UIViewController<AssistantContainerPresenter>*)
-        self.baseViewController;
-  }
-  return nil;
 }
 
 #pragma mark - FullscreenUIElement

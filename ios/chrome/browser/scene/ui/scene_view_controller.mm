@@ -138,10 +138,6 @@ inline LayoutStateScenePassKey PassKey() {
   [self.layoutGuideCenter referenceView:_appContentView
                               underName:kAppContentGuide];
 
-  if (!IsChromeNextIaEnabled() && !IsUseSceneViewControllerEnabled()) {
-    AddSameConstraints(_appContentContainerView, view);
-  }
-
   view.backgroundColor = [UIColor colorNamed:kSecondaryBackgroundColor];
 
   [view
@@ -536,7 +532,7 @@ inline LayoutStateScenePassKey PassKey() {
 
 // Updates the active assistant constraints for the current active layout.
 - (void)updateAssistantLayoutConstraints {
-  if (!IsUseSceneViewControllerEnabled() || !self.view.window) {
+  if (!self.view.window) {
     return;
   }
 
@@ -582,7 +578,7 @@ inline LayoutStateScenePassKey PassKey() {
 // Applies visual aesthetics depending on whether the side panel layout is
 // active.
 - (void)updateAssistantVisualStyling:(BOOL)active {
-  if (!IsUseSceneViewControllerEnabled() || !self.view.window) {
+  if (!self.view.window) {
     return;
   }
 
