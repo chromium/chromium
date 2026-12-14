@@ -150,6 +150,9 @@ UIView* UnselectedIconForImage(UIImage* image) {
         [UIButtonConfiguration plainButtonConfiguration];
     config.image = image;
     config.contentInsets = NSDirectionalEdgeInsetsZero;
+    // Explicitly set `clearColor` so UIKit does not inject a background fill
+    // when the iOS Show Borders accessibility setting is enabled.
+    config.background.backgroundColor = UIColor.clearColor;
     UIButton* button = [UIButton buttonWithConfiguration:config
                                            primaryAction:nil];
     button.userInteractionEnabled = NO;
