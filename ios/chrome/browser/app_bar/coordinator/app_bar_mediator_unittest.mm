@@ -6,12 +6,15 @@
 
 #import <memory>
 #import <string_view>
+#import <utility>
 #import <vector>
 
 #import "base/apple/foundation_util.h"
 #import "base/base64.h"
+#import "base/feature_list.h"
 #import "base/i18n/language_tag.h"
 #import "base/run_loop.h"
+#import "base/strings/strcat.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/metrics/user_action_tester.h"
@@ -230,8 +233,12 @@ class AppBarMediatorTest : public PlatformTest,
                            public testing::WithParamInterface<bool> {
  protected:
   AppBarMediatorTest() {
-    scoped_feature_list_.InitWithFeatures(
-        {kChromeNextIa, kFullscreenRefactoring}, {});
+    auto feature_list = std::make_unique<base::FeatureList>();
+    feature_list->SetVariationCountry("us");
+    feature_list->InitFromCommandLine(
+        base::StrCat({kChromeNextIa.name, ",", kFullscreenRefactoring.name}),
+        "");
+    scoped_feature_list_.InitWithFeatureList(std::move(feature_list));
     TestProfileIOS::Builder builder;
     builder.AddTestingFactory(
         IdentityManagerFactory::GetInstance(),
@@ -646,8 +653,8 @@ class AppBarMediatorTest : public PlatformTest,
         IdentityManagerFactory::GetForProfile(regular_profile_.get()));
   }
 
-  web::WebTaskEnvironment task_environment_;
   base::test::ScopedFeatureList scoped_feature_list_;
+  web::WebTaskEnvironment task_environment_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   TestProfileManagerIOS profile_manager_;
   IOSChromeScopedTestingVariationsService scoped_variations_service_;
@@ -2779,9 +2786,6 @@ TEST_F(AppBarMediatorTest,
 // Tests the priority chain: Gemini (kAsk) has priority over AIM (kAIM) and Lens
 // (kLens).
 TEST_F(AppBarMediatorTest, TestAssistantButtonStatePriority_GeminiOverAll) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures({}, {});
-
   SetLocationEligible(true);
   mediator_.overrideLensAvailabilityForTesting = YES;
 
@@ -2866,7 +2870,8 @@ TEST_F(AppBarMediatorTest, TestAssistantButtonCustomization_PreferredLens) {
 // assistant button shows it again once it becomes eligible.
 TEST_F(AppBarMediatorTest,
        TestAssistantButtonCustomization_UnavailableChoiceIsKept) {
-  base::test::ScopedFeatureList feature_list(kAppBarAssistantCustomization);
+  base::test::ScopedFeatureList feature_list(
+      {kAppBarAssistantCustomization, kPageActionMenu}, {});
   SetLocationEligible(true);
   mediator_.overrideLensAvailabilityForTesting = NO;
   SetPreferredAssistantButtonState(AppBarAssistantButtonPreferredState::kLens);
@@ -3038,7 +3043,8 @@ TEST_F(AppBarMediatorTest, TestAssistantButtonCustomization_LensWithoutTab) {
 // available and the user didn't choose any. When Gemini is available, AI Mode
 // is not present in the menu even if it is eligible.
 TEST_F(AppBarMediatorTest, TestAssistantButtonCustomization_Menu) {
-  base::test::ScopedFeatureList feature_list(kAppBarAssistantCustomization);
+  base::test::ScopedFeatureList feature_list(
+      {kAppBarAssistantCustomization, kPageActionMenu}, {});
   SetLocationEligible(true);
   SetAimEligible(true);
   mediator_.overrideLensAvailabilityForTesting = YES;
@@ -3111,7 +3117,8 @@ TEST_F(AppBarMediatorTest,
 // isn't available.
 TEST_F(AppBarMediatorTest,
        TestAssistantButtonCustomization_MenuChecksDisplayedEntry) {
-  base::test::ScopedFeatureList feature_list(kAppBarAssistantCustomization);
+  base::test::ScopedFeatureList feature_list(
+      {kAppBarAssistantCustomization, kPageActionMenu}, {});
   SetLocationEligible(true);
   mediator_.overrideLensAvailabilityForTesting = NO;
   SetPreferredAssistantButtonState(AppBarAssistantButtonPreferredState::kLens);
@@ -3185,7 +3192,8 @@ TEST_F(
 // Tests that selecting an entry of the assistant button menu stores the user
 // choice and updates the assistant button.
 TEST_F(AppBarMediatorTest, TestAssistantButtonCustomization_SelectMenuEntry) {
-  base::test::ScopedFeatureList feature_list(kAppBarAssistantCustomization);
+  base::test::ScopedFeatureList feature_list(
+      {kAppBarAssistantCustomization, kPageActionMenu}, {});
   SetLocationEligible(true);
   mediator_.overrideLensAvailabilityForTesting = YES;
   UIMenu* menu = UpdateAssistantButtonAndGetMenu();
@@ -3210,7 +3218,8 @@ TEST_F(AppBarMediatorTest, TestAssistantButtonCustomization_SelectMenuEntry) {
 // the user didn't choose any entry, to verify that it is recorded anyway.
 TEST_F(AppBarMediatorTest,
        TestAssistantButtonCustomization_SelectionRecordsUserActions) {
-  base::test::ScopedFeatureList feature_list(kAppBarAssistantCustomization);
+  base::test::ScopedFeatureList feature_list(
+      {kAppBarAssistantCustomization, kPageActionMenu}, {});
   SetLocationEligible(true);
   mediator_.overrideLensAvailabilityForTesting = YES;
   base::UserActionTester user_action_tester;
@@ -3297,7 +3306,8 @@ TEST_F(AppBarMediatorTest,
 // assistant button shows Account.
 TEST_F(AppBarMediatorTest,
        TestAssistantButtonDefaultStateOnLoadMetric_ChosenAccount) {
-  base::test::ScopedFeatureList feature_list(kAppBarAssistantCustomization);
+  base::test::ScopedFeatureList feature_list(
+      {kAppBarAssistantCustomization, kPageActionMenu}, {});
   SetLocationEligible(true);
   SetPreferredAssistantButtonState(
       AppBarAssistantButtonPreferredState::kAccount);

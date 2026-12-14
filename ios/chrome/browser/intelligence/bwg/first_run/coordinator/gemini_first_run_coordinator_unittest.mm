@@ -61,6 +61,7 @@ constexpr char kGeminiLiveFREOutcomeHistogram[] = "IOS.Gemini.Live.FREOutcome";
 class GeminiFirstRunCoordinatorTest : public PlatformTest {
  public:
   GeminiFirstRunCoordinatorTest() {
+    page_action_menu_feature_list_.InitAndEnableFeature(kPageActionMenu);
     TestProfileIOS::Builder builder;
     builder.AddTestingFactory(
         AuthenticationServiceFactory::GetInstance(),
@@ -124,10 +125,11 @@ class GeminiFirstRunCoordinatorTest : public PlatformTest {
   }
 
  protected:
+  base::test::ScopedFeatureList page_action_menu_feature_list_;
+  base::test::ScopedFeatureList feature_list_;
   web::WebTaskEnvironment task_environment_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   IOSChromeScopedTestingVariationsService scoped_variations_service_;
-  base::test::ScopedFeatureList feature_list_;
   TestProfileManagerIOS profile_manager_;
   std::unique_ptr<Browser> browser_;
   raw_ptr<BrowserList> browser_list_;
