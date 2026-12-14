@@ -602,7 +602,7 @@ function parseWebProcessFileResponseFrames(
           sawSuccessStatus = true;
         } else if (field.varintValue !== PROCESSING_STATUS_IN_PROGRESS) {
           throw new Error(
-              `ProcessFile returned unexpected ProcessingStatus: ` +
+              'ProcessFile returned unexpected ProcessingStatus: ' +
               `${field.varintValue}`);
         }
       } else if (field.fieldNumber === 4 && field.bytesValue) {

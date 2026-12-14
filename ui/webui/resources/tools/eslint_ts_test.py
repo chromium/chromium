@@ -859,9 +859,10 @@ class EslintTsTest(unittest.TestCase):
     )
 
     _INVALID_TERNARY_ALTERNATE_ERROR = "Ternary operator in template must return a tagged template literal (html`...`). Nested ternaries should be within the literal, i.e. '${cond1 ? html`<template>` : html`${cond2 ? html`<template>` : ''}`}'"
-    self.assertTrue(
-      _INVALID_TERNARY_ALTERNATE_ERROR in str(context.exception),
-      f"Didn't find expected error: {_INVALID_TERNARY_ALTERNATE_ERROR}",
+    self.assertEqual(
+      2,
+      str(context.exception).count(_INVALID_TERNARY_ALTERNATE_ERROR),
+      f"Didn't find 2 occurrences of: {_INVALID_TERNARY_ALTERNATE_ERROR}",
     )
 
   def testWebUiEslintPlugin_LitElementTemplateStructure_LoopVariables(self):

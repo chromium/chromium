@@ -303,7 +303,7 @@ function parseComments(rawComments: string[]): ParsedComments {
 
     if (line.includes('@glic_ts_field')) {
       throw new Error(
-          `@glic_ts_field must be placed after the last Mojom field inside ` +
+          '@glic_ts_field must be placed after the last Mojom field inside ' +
           `the struct body: '${line}'`);
     }
 

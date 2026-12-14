@@ -109,11 +109,6 @@ function isValidAlternate(node: TSESTree.Node): boolean {
   if (node.type === Node.Literal && node.value === '') {
     return true;
   }
-  // Case of returning ``
-  if (node.type === Node.TemplateLiteral && node.quasis.length === 1 &&
-      node.quasis[0]!.value.raw === '') {
-    return true;
-  }
   // Case of returning Lit's nothing identifier.
   if (node.type === Node.Identifier && node.name === 'nothing') {
     return true;

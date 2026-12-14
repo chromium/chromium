@@ -41,7 +41,7 @@ bindingUtil.registerEventArgumentMassager(
 
           if (audioBuffer.length !== audioStreamOptions.bufferSize) {
             throw new Error(
-                `Invalid audio buffer size ` +
+                'Invalid audio buffer size ' +
                 `${audioBuffer.length}; expected == ${
                     audioStreamOptions.length}`);
           }

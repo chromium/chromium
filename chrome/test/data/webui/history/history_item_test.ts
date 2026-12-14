@@ -975,7 +975,7 @@ suite('<history-item> integration test', function() {
   ];
   latestVisitsWithoutActions.forEach(({name, latestVisitTime}) => {
     test(
-        `expanded critical actions list a latest visit without actions ` +
+        'expanded critical actions list a latest visit without actions ' +
             `(${name})`,
         async function() {
           const actionVisitTime = new Date('2016-03-16T14:05:00');

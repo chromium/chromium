@@ -82,8 +82,8 @@ const DEFAULT_MENU_RADIUS_PX = 28;
 const DEFAULT_FONT_SIZE_PX = 13;
 const DEFAULT_FONT_WEIGHT = 400;
 const DEFAULT_FONT_FAMILY =
-    `'Google Sans Flex', 'Google Sans Text', 'Google Sans', ` +
-    `-apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif`;
+    '\'Google Sans Flex\', \'Google Sans Text\', \'Google Sans\', ' +
+    '-apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif';
 
 const LIGHT_DEFAULT_BG: RgbColor = {
   r: 255,
@@ -107,9 +107,9 @@ const DARK_DEFAULT_FG: RgbColor = {
 };
 
 const ALLOWED_FONT_FAMILIES = new Map<string, string>([
-  ['google sans flex', `'Google Sans Flex'`],
-  ['google sans text', `'Google Sans Text'`],
-  ['google sans', `'Google Sans'`],
+  ['google sans flex', '\'Google Sans Flex\''],
+  ['google sans text', '\'Google Sans Text\''],
+  ['google sans', '\'Google Sans\''],
   ['roboto', 'Roboto'],
   ['inter', 'Inter'],
   ['arial', 'Arial'],

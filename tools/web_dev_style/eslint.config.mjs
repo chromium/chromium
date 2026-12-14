@@ -231,11 +231,7 @@ export default [
       'no-var': 'error',
       'prefer-const': 'error',
 
-      quotes: [
-        'error', 'single', {
-          allowTemplateLiterals: true,
-        }
-      ],
+      '@stylistic/quotes': ['error', 'single'],
 
       semi: ['error', 'always'],
 
@@ -630,6 +626,31 @@ export default [
         'error',
         ...noRestrictedSyntaxCases.filter(
             c => !c.message.includes('Do not use bracket access')),
+      ],
+    },
+  },
+  {
+    // Intentionally tests legacy empty template literal alternate handling
+    // without disabling @stylistic/quotes inline (eslint_ts does not load
+    // @stylistic).
+    files: [
+      'ui/webui/resources/tools/tests/eslint_ts/with_webui_plugin_lit_element_template_structure_ternary_violations.html.ts',
+    ],
+    rules: {
+      '@stylistic/quotes': 'off',
+    },
+  },
+  {
+    // TODO(rbpotter): Remove unnecessary template literals in
+    // `chrome/test/data/extensions` and remove this exception.
+    files: ['chrome/test/data/extensions/**/*.[jt]s'],
+    rules: {
+      '@stylistic/quotes': [
+        'error',
+        'single',
+        {
+          allowTemplateLiterals: 'always',
+        },
       ],
     },
   },

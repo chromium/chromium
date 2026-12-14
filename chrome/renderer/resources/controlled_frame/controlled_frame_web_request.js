@@ -356,7 +356,7 @@ class WebRequestInterceptor extends EventTarget {
     const webEvent = new AuthRequiredEvent(webDetails, result, options);
     const listenerReturnValue = webListener(webEvent);
     if (listenerReturnValue instanceof $Promise.self) {
-      console.error(`authrequired handlers must be synchronous`);
+      console.error('authrequired handlers must be synchronous');
     }
 
     if (result.cancel || (options.signal && options.signal.aborted)) {
