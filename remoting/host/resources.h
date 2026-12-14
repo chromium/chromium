@@ -15,9 +15,6 @@ namespace remoting {
 // bundle has been initialized.
 bool LoadResources(const std::string& pref_locale);
 
-// Unloads Chromoting resources.
-void UnloadResources();
-
 }  // namespace remoting
 
 #endif  // REMOTING_HOST_RESOURCES_H_

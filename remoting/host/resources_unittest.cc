@@ -18,8 +18,6 @@ class ResourcesTest : public testing::Test {
 
   void SetUp() override { resources_available_ = LoadResources("en-US"); }
 
-  void TearDown() override { UnloadResources(); }
-
   bool resources_available_;
 };
 

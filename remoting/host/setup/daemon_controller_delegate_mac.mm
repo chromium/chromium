@@ -239,9 +239,7 @@ DaemonControllerDelegateMac::DaemonControllerDelegateMac()
   io_task_runner_ = io_thread_.StartWithType(base::MessagePumpType::IO);
 }
 
-DaemonControllerDelegateMac::~DaemonControllerDelegateMac() {
-  UnloadResources();
-}
+DaemonControllerDelegateMac::~DaemonControllerDelegateMac() = default;
 
 DaemonController::State DaemonControllerDelegateMac::GetState() {
   pid_t job_pid = base::mac::PIDForJobIfLoaded(kServiceName);

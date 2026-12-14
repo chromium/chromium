@@ -46,9 +46,4 @@ bool LoadResources(const std::string& pref_locale) {
   return true;
 }
 
-void UnloadResources() {
-  ui::ResourceBundle::CleanupSharedInstance();
-  base::apple::SetOverrideFrameworkBundlePath({});
-}
-
 }  // namespace remoting

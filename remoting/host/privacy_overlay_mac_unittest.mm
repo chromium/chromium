@@ -223,10 +223,7 @@ class PrivacyOverlayMacTest : public testing::Test {
         .WillByDefault(ReturnRef(client_jid_));
   }
 
-  void TearDown() override {
-    DestroyOverlay();
-    UnloadResources();
-  }
+  void TearDown() override { DestroyOverlay(); }
 
   void StartOverlay() {
     auto monitor = std::make_unique<FakeLocalInputMonitor>(base::BindOnce(

@@ -9,7 +9,6 @@
 #include "base/check.h"
 #include "base/files/file_path.h"
 #include "base/path_service.h"
-#include "build/build_config.h"
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/base/ui_base_paths.h"
 
@@ -37,14 +36,6 @@ bool LoadResources(const std::string& pref_locale) {
   }
 
   return true;
-}
-
-void UnloadResources() {
-#if !BUILDFLAG(IS_CHROMEOS)
-  // On ChromeOS, the shared ResourceBundle is owned by the browser or
-  // ChromeOSRemotingTestSuite.
-  ui::ResourceBundle::CleanupSharedInstance();
-#endif
 }
 
 }  // namespace remoting
