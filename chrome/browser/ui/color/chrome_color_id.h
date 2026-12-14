@@ -433,6 +433,16 @@
   E_CPONLY(kColorNewTabPageModuleCalendarEventTimeStatusBackground) \
   E_CPONLY(kColorNewTabPageModuleCalendarAttachmentScrollbarThumb) \
   E_CPONLY(kColorNewTabPageModuleCalendarDividerColor) \
+  E_CPONLY(kColorNewTabPageModuleDriveHeroDocBackground) \
+  E_CPONLY(kColorNewTabPageModuleDriveHeroDocForeground) \
+  E_CPONLY(kColorNewTabPageModuleDriveHeroOtherBackground) \
+  E_CPONLY(kColorNewTabPageModuleDriveHeroOtherForeground) \
+  E_CPONLY(kColorNewTabPageModuleDriveHeroPdfBackground) \
+  E_CPONLY(kColorNewTabPageModuleDriveHeroPdfForeground) \
+  E_CPONLY(kColorNewTabPageModuleDriveHeroSheetBackground) \
+  E_CPONLY(kColorNewTabPageModuleDriveHeroSheetForeground) \
+  E_CPONLY(kColorNewTabPageModuleDriveHeroSlideBackground) \
+  E_CPONLY(kColorNewTabPageModuleDriveHeroSlideForeground) \
   E_CPONLY(kColorNewTabPageModuleIconBackground) \
   E_CPONLY(kColorNewTabPageModuleElementDivider) \
   E_CPONLY(kColorNewTabPageModuleIconContainerBackground) \

@@ -213,4 +213,48 @@ TEST_F(MaterialNewTabPageColorMixerTest, LaunchpadErrorColors) {
   }
 }
 
+TEST_F(MaterialNewTabPageColorMixerTest, DriveHeroColors) {
+  for (bool dark_mode : {false, true}) {
+    ui::ColorProvider provider;
+    ui::ColorProviderKey key;
+    if (dark_mode) {
+      key.color_mode = ui::ColorProviderKey::ColorMode::kDark;
+    }
+    AddColorMixers(&provider, key);
+    AddChromeColorMixers(&provider, key);
+
+    EXPECT_EQ(provider.GetColor(kColorNewTabPageModuleDriveHeroSheetBackground),
+              dark_mode ? SkColorSetRGB(0x18, 0x4A, 0x27)
+                        : SkColorSetRGB(0xC4, 0xEE, 0xD0));
+    EXPECT_EQ(provider.GetColor(kColorNewTabPageModuleDriveHeroSheetForeground),
+              dark_mode ? provider.GetColor(ui::kColorSysOnSurface)
+                        : SkColorSetRGB(0x07, 0x27, 0x11));
+    EXPECT_EQ(provider.GetColor(kColorNewTabPageModuleDriveHeroOtherBackground),
+              provider.GetColor(ui::kColorSysTonalContainer));
+    EXPECT_EQ(provider.GetColor(kColorNewTabPageModuleDriveHeroOtherForeground),
+              provider.GetColor(ui::kColorSysOnTonalContainer));
+
+    constexpr struct {
+      ui::ColorId bg;
+      ui::ColorId fg;
+    } kPairs[] = {
+        {kColorNewTabPageModuleDriveHeroSheetBackground,
+         kColorNewTabPageModuleDriveHeroSheetForeground},
+        {kColorNewTabPageModuleDriveHeroDocBackground,
+         kColorNewTabPageModuleDriveHeroDocForeground},
+        {kColorNewTabPageModuleDriveHeroSlideBackground,
+         kColorNewTabPageModuleDriveHeroSlideForeground},
+        {kColorNewTabPageModuleDriveHeroPdfBackground,
+         kColorNewTabPageModuleDriveHeroPdfForeground},
+        {kColorNewTabPageModuleDriveHeroOtherBackground,
+         kColorNewTabPageModuleDriveHeroOtherForeground},
+    };
+    for (const auto& pair : kPairs) {
+      EXPECT_GE(color_utils::GetContrastRatio(provider.GetColor(pair.fg),
+                                              provider.GetColor(pair.bg)),
+                color_utils::kMinimumReadableContrastRatio);
+    }
+  }
+}
+
 }  // namespace

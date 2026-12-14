@@ -700,6 +700,44 @@ void AddWebThemeNewTabPageColors(ui::ColorMixer& mixer, bool dark_mode) {
       {dark_mode ? gfx::kGoogleBlue900 : gfx::kGoogleBlue100}};
   mixer[kColorNewTabPageModuleCalendarDividerColor] = {
       {dark_mode ? gfx::kGoogleBlue900 : gfx::kGoogleBlue100}};
+  // Drive module hero card colors.
+  mixer[kColorNewTabPageModuleDriveHeroSheetBackground] =
+      ui::SelectBasedOnDarkInput(kColorNewTabPageModuleItemBackground,
+                                 SkColorSetRGB(0x18, 0x4A, 0x27),
+                                 gfx::kGoogleGreen100);
+  mixer[kColorNewTabPageModuleDriveHeroSheetForeground] =
+      ui::SelectBasedOnDarkInput(kColorNewTabPageModuleDriveHeroSheetBackground,
+                                 gfx::kGoogleGrey200,
+                                 SkColorSetRGB(0x07, 0x27, 0x11));
+  mixer[kColorNewTabPageModuleDriveHeroDocBackground] =
+      ui::SelectBasedOnDarkInput(kColorNewTabPageModuleItemBackground,
+                                 SkColorSetRGB(0x1B, 0x3A, 0x6B),
+                                 gfx::kGoogleBlue100);
+  mixer[kColorNewTabPageModuleDriveHeroDocForeground] =
+      ui::SelectBasedOnDarkInput(kColorNewTabPageModuleDriveHeroDocBackground,
+                                 gfx::kGoogleGrey200,
+                                 SkColorSetRGB(0x04, 0x1E, 0x49));
+  mixer[kColorNewTabPageModuleDriveHeroSlideBackground] =
+      ui::SelectBasedOnDarkInput(kColorNewTabPageModuleItemBackground,
+                                 SkColorSetRGB(0x4A, 0x38, 0x00),
+                                 gfx::kGoogleYellow100);
+  mixer[kColorNewTabPageModuleDriveHeroSlideForeground] =
+      ui::SelectBasedOnDarkInput(kColorNewTabPageModuleDriveHeroSlideBackground,
+                                 gfx::kGoogleGrey200,
+                                 SkColorSetRGB(0x2D, 0x1F, 0x00));
+  mixer[kColorNewTabPageModuleDriveHeroPdfBackground] =
+      ui::SelectBasedOnDarkInput(kColorNewTabPageModuleItemBackground,
+                                 SkColorSetRGB(0x5C, 0x1B, 0x18),
+                                 gfx::kGoogleRed100);
+  mixer[kColorNewTabPageModuleDriveHeroPdfForeground] =
+      ui::SelectBasedOnDarkInput(kColorNewTabPageModuleDriveHeroPdfBackground,
+                                 gfx::kGoogleGrey200,
+                                 SkColorSetRGB(0x41, 0x0E, 0x0B));
+  mixer[kColorNewTabPageModuleDriveHeroOtherBackground] = {
+      kColorNewTabPageModuleDriveHeroDocBackground};
+  mixer[kColorNewTabPageModuleDriveHeroOtherForeground] = {
+      kColorNewTabPageModuleDriveHeroDocForeground};
+
   mixer[kColorNewTabPageModuleLaunchpadErrorForeground] =
       ui::PickGoogleColor(gfx::kGoogleRed700, kColorNewTabPageModuleBackground,
                           color_utils::kMinimumReadableContrastRatio);

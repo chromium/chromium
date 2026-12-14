@@ -164,6 +164,44 @@ void AddMaterialNewTabPageColorMixer(ui::ColorProvider* provider,
       ui::kColorSysTonalOutline};
   mixer[kColorNewTabPageModuleCalendarDividerColor] = {ui::kColorSysDivider};
 
+  // Drive module hero card colors.
+  mixer[kColorNewTabPageModuleDriveHeroSheetBackground] =
+      ui::SelectBasedOnDarkInput(kColorNewTabPageModuleItemBackground,
+                                 SkColorSetRGB(0x18, 0x4A, 0x27),
+                                 SkColorSetRGB(0xC4, 0xEE, 0xD0));
+  mixer[kColorNewTabPageModuleDriveHeroSheetForeground] =
+      ui::SelectBasedOnDarkInput(kColorNewTabPageModuleDriveHeroSheetBackground,
+                                 ui::kColorSysOnSurface,
+                                 SkColorSetRGB(0x07, 0x27, 0x11));
+  mixer[kColorNewTabPageModuleDriveHeroDocBackground] =
+      ui::SelectBasedOnDarkInput(kColorNewTabPageModuleItemBackground,
+                                 SkColorSetRGB(0x1B, 0x3A, 0x6B),
+                                 SkColorSetRGB(0xD3, 0xE3, 0xFD));
+  mixer[kColorNewTabPageModuleDriveHeroDocForeground] =
+      ui::SelectBasedOnDarkInput(kColorNewTabPageModuleDriveHeroDocBackground,
+                                 ui::kColorSysOnSurface,
+                                 SkColorSetRGB(0x04, 0x1E, 0x49));
+  mixer[kColorNewTabPageModuleDriveHeroSlideBackground] =
+      ui::SelectBasedOnDarkInput(kColorNewTabPageModuleItemBackground,
+                                 SkColorSetRGB(0x4A, 0x38, 0x00),
+                                 gfx::kGoogleYellow100);
+  mixer[kColorNewTabPageModuleDriveHeroSlideForeground] =
+      ui::SelectBasedOnDarkInput(kColorNewTabPageModuleDriveHeroSlideBackground,
+                                 ui::kColorSysOnSurface,
+                                 SkColorSetRGB(0x2D, 0x1F, 0x00));
+  mixer[kColorNewTabPageModuleDriveHeroPdfBackground] =
+      ui::SelectBasedOnDarkInput(kColorNewTabPageModuleItemBackground,
+                                 SkColorSetRGB(0x5C, 0x1B, 0x18),
+                                 SkColorSetRGB(0xF9, 0xDE, 0xDC));
+  mixer[kColorNewTabPageModuleDriveHeroPdfForeground] =
+      ui::SelectBasedOnDarkInput(kColorNewTabPageModuleDriveHeroPdfBackground,
+                                 ui::kColorSysOnSurface,
+                                 SkColorSetRGB(0x41, 0x0E, 0x0B));
+  mixer[kColorNewTabPageModuleDriveHeroOtherBackground] = {
+      ui::kColorSysTonalContainer};
+  mixer[kColorNewTabPageModuleDriveHeroOtherForeground] = {
+      ui::kColorSysOnTonalContainer};
+
   mixer[kColorNewTabPageModuleLaunchpadErrorForeground] = {ui::kColorSysError};
   mixer[kColorNewTabPageModuleLaunchpadSuccessBackground] =
       ui::SelectBasedOnDarkInput(
