@@ -336,7 +336,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling ANGLE
   # and whatever else without interference from each other.
-  'angle_revision': 'a5be525baf04683b5f39b8551bb3998b026e0689',
+  'angle_revision': '05f69c23a93d5c1e582f6b6e6053e7e9fac6da17',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling SwiftShader
   # and whatever else without interference from each other.
@@ -3952,7 +3952,7 @@ deps = {
 
   'src/ios_internal':  {
       'url': Var('chrome_git') + '/chrome/ios_internal.git' + '@' +
-        '7054ff2401e1b02a750a744ee5a42754a1d119f3',
+        '182213e4b5873cc66371961947e7fb3fd4604740',
       'condition': 'checkout_ios and checkout_src_internal',
   },
 
