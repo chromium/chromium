@@ -386,6 +386,33 @@ TEST_F(MemoryCoordinatorPolicyManagerTest, ReclaimMemory_SingleProcess) {
   policy_manager().RemoveMemoryConsumerGroupHost(ChildProcessId());
 }
 
+TEST_F(MemoryCoordinatorPolicyManagerTest, HasProcess) {
+  MockMemoryConsumerGroupHost local_host;
+  MockMemoryConsumerGroupHost child_host;
+  constexpr ChildProcessId kChildId(1);
+
+  EXPECT_FALSE(policy_manager().HasProcess(ChildProcessId()));
+  EXPECT_FALSE(policy_manager().HasProcess(kChildId));
+
+  policy_manager().AddMemoryConsumerGroupHost(PROCESS_TYPE_BROWSER,
+                                              ChildProcessId(), &local_host);
+  EXPECT_TRUE(policy_manager().HasProcess(ChildProcessId()));
+  EXPECT_FALSE(policy_manager().HasProcess(kChildId));
+
+  policy_manager().AddMemoryConsumerGroupHost(PROCESS_TYPE_RENDERER, kChildId,
+                                              &child_host);
+  EXPECT_TRUE(policy_manager().HasProcess(ChildProcessId()));
+  EXPECT_TRUE(policy_manager().HasProcess(kChildId));
+
+  policy_manager().RemoveMemoryConsumerGroupHost(kChildId);
+  EXPECT_TRUE(policy_manager().HasProcess(ChildProcessId()));
+  EXPECT_FALSE(policy_manager().HasProcess(kChildId));
+
+  policy_manager().RemoveMemoryConsumerGroupHost(ChildProcessId());
+  EXPECT_FALSE(policy_manager().HasProcess(ChildProcessId()));
+  EXPECT_FALSE(policy_manager().HasProcess(kChildId));
+}
+
 TEST_F(MemoryCoordinatorPolicyManagerTest,
        PassiveConsumerDoesNotReceiveReleaseMemory) {
   MockMemoryConsumerGroupHost host;

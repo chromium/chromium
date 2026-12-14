@@ -92,6 +92,10 @@ class CONTENT_EXPORT MemoryCoordinatorPolicyManager
   // Returns true if at least one policy is registered with the manager.
   bool HasPolicies() const { return !policies_.empty(); }
 
+  // Returns true if the process with `child_process_id` is currently registered
+  // with the manager. A null `child_process_id` designates the current process.
+  bool HasProcess(ChildProcessId child_process_id) const;
+
   // MemoryConsumerGroupController:
   void AddMemoryConsumerGroupHost(ProcessType process_type,
                                   ChildProcessId child_process_id,
@@ -148,7 +152,8 @@ class CONTENT_EXPORT MemoryCoordinatorPolicyManager
                      base::MemoryLimit memory_limit);
 
   // Same as above, but only in the process with `child_process_id`. A null
-  // `child_process_id` designates the current process.
+  // `child_process_id` designates the current process. The process must be
+  // registered with the manager (see HasProcess()).
   void ReclaimMemory(MemoryCoordinatorPolicy* policy,
                      ChildProcessId child_process_id,
                      base::MemoryConsumerTraits::MemoryType memory_type,

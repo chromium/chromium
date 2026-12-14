@@ -224,6 +224,11 @@ void MemoryCoordinatorPolicyManager::PrepareForShutdown() {
   is_shutting_down_ = true;
 }
 
+bool MemoryCoordinatorPolicyManager::HasProcess(
+    ChildProcessId child_process_id) const {
+  return hosts_.contains(child_process_id);
+}
+
 MemoryCoordinatorPolicyManager::HostState&
 MemoryCoordinatorPolicyManager::GetHostState(ChildProcessId child_process_id) {
   auto it = hosts_.find(child_process_id);
