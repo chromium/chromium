@@ -721,14 +721,11 @@ if (is_ios) {
 
 if (is_win) {
   blink_core_sources_layout += [
-    "layout_theme_font_provider_win.cc",
     "layout_theme_win.cc",
     "web_font_rendering_win.cc",
     "layout_font_accessor_win.h",
     "layout_font_accessor_win.cc",
   ]
-} else {  # Not Windows.
-  blink_core_sources_layout += [ "layout_theme_font_provider_default.cc" ]
 }
 
 if (is_linux || is_chromeos) {

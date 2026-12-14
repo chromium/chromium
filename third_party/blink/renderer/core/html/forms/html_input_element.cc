@@ -444,7 +444,7 @@ void HTMLInputElement::InitializeTypeInParsing() {
   // recalc calls |TextControlInnerEditorElement::CreateInnerEditorStyle| which
   // needs the primary font.
   if (!is_default_font_prewarmed_ && new_type_name == input_type_names::kText) {
-    FontCache::PrewarmFamily(LayoutThemeFontProvider::SystemFontFamily(
+    FontCache::PrewarmFamily(layout_theme_font_provider::SystemFontFamily(
         CSSValueID::kWebkitSmallControl));
     is_default_font_prewarmed_ = true;
   }

@@ -125,7 +125,7 @@ std::unique_ptr<DragImage> DragImage::Create(
 
 static Font* DeriveDragLabelFont(int size, FontSelectionValue font_weight) {
   const AtomicString& family =
-      LayoutThemeFontProvider::SystemFontFamily(CSSValueID::kNone);
+      layout_theme_font_provider::SystemFontFamily(CSSValueID::kNone);
 
   FontDescription description;
   description.SetFamily(

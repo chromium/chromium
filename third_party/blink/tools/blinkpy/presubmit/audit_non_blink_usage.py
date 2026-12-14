@@ -886,6 +886,7 @@ _CONFIG = [
             'layered_api::.+',
             'layout_invalidation_reason::.+',
             'layout_text_control::.+',
+            'layout_theme_font_provider::.+',
             'media_constraints_impl::.+',
             'media_element_parser_helpers::.+',
             'network_utils::.+',

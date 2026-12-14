@@ -28,26 +28,18 @@
 
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/core/css_value_keywords.h"
-#include "third_party/blink/renderer/platform/fonts/font_selection_types.h"
-#include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
-#include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
+#include "third_party/blink/renderer/platform/wtf/forward.h"
 
 namespace blink {
 
 class Document;
 
-class CORE_EXPORT LayoutThemeFontProvider {
-  STATIC_ONLY(LayoutThemeFontProvider);
+namespace layout_theme_font_provider {
 
- public:
-  static const AtomicString& SystemFontFamily(CSSValueID system_font_id);
-  static float SystemFontSize(CSSValueID system_font_id,
-                              const Document* document);
+const AtomicString& SystemFontFamily(CSSValueID system_font_id);
+float SystemFontSize(CSSValueID system_font_id, const Document* document);
 
- protected:
-  static const AtomicString& DefaultGUIFont();
-  static float DefaultFontSize(const Document*);
-};
+}  // namespace layout_theme_font_provider
 
 }  // namespace blink
 

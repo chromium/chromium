@@ -23,12 +23,12 @@ CSSPendingSystemFontValue* CSSPendingSystemFontValue::Create(
 }
 
 const AtomicString& CSSPendingSystemFontValue::ResolveFontFamily() const {
-  return LayoutThemeFontProvider::SystemFontFamily(system_font_id_);
+  return layout_theme_font_provider::SystemFontFamily(system_font_id_);
 }
 
 float CSSPendingSystemFontValue::ResolveFontSize(
     const Document* document) const {
-  return LayoutThemeFontProvider::SystemFontSize(system_font_id_, document);
+  return layout_theme_font_provider::SystemFontSize(system_font_id_, document);
 }
 
 String CSSPendingSystemFontValue::CustomCSSText() const {

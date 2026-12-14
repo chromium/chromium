@@ -32,9 +32,9 @@ constexpr Color kReplacementTextTextColor =
     Color::FromRGBAFloat(0, 0, 0, 0.55f);
 
 Font* ReplacementTextFont(const Document* document) {
-  const AtomicString& family = LayoutThemeFontProvider::SystemFontFamily(
+  const AtomicString& family = layout_theme_font_provider::SystemFontFamily(
       CSSValueID::kWebkitSmallControl);
-  const float size = LayoutThemeFontProvider::SystemFontSize(
+  const float size = layout_theme_font_provider::SystemFontSize(
       CSSValueID::kWebkitSmallControl, document);
 
   FontDescription font_description;
