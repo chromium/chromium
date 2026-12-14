@@ -20,10 +20,12 @@
 #include "chrome/browser/optimization_guide/model_execution/optimization_guide_global_state.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
+#include "chrome/grit/generated_resources.h"
 #include "components/optimization_guide/core/model_execution/on_device_model_names.h"
 #include "components/optimization_guide/core/model_execution/on_device_prefs.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/web_ui.h"
+#include "ui/base/l10n/l10n_util.h"
 #include "ui/base/text/bytes_formatting.h"
 
 using optimization_guide::model_execution::prefs::localstate::
@@ -160,9 +162,12 @@ void OnDeviceAiSettingsHandler::HandleOpenFeedbackDialog(
   BrowserWindowInterface* browser =
       webui::GetBrowserWindowInterface(web_ui()->GetWebContents());
   CHECK(browser, base::NotFatalUntil::M162);
-  std::string unused;
-  chrome::ShowFeedbackPage(browser, feedback::kFeedbackSourceOnDeviceAI, unused,
-                           unused, "on_device_ai", unused);
+  chrome::ShowFeedbackPage(
+      browser, feedback::kFeedbackSourceOnDeviceAI,
+      /*description_template=*/std::string(),
+      l10n_util::GetStringUTF8(IDS_SETTINGS_ON_DEVICE_AI_FEEDBACK_PLACEHOLDER),
+      /*category_tag=*/"on_device_ai",
+      /*extra_diagnostics=*/std::string());
 }
 
 void OnDeviceAiSettingsHandler::HandleGetOnDeviceAiCapabilities(

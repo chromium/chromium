@@ -3718,6 +3718,9 @@
     <message name="IDS_SETTINGS_ON_DEVICE_AI_MODEL_UPDATING" desc="Status text shown under an on-device AI capability row when the model is currently updating.">
       Updating...
     </message>
+    <message name="IDS_SETTINGS_ON_DEVICE_AI_FEEDBACK_PLACEHOLDER" desc="Placeholder text in the Chrome feedback dialog opened from the On-device AI settings subpage, clarifying that the dialog is for On-device AI feedback.">
+      Send feedback for On-device AI
+    </message>
 
     <message name="IDS_PAGE_NOT_AVAILABLE_FOR_GUEST_HEADING" desc="This is the heading for the page not available for guest.">
       <ph name="PAGE_NAME">$1<ex>Bookmarks</ex></ph> is not available to Guest users.
