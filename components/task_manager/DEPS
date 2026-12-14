@@ -9,6 +9,7 @@ include_rules = [
   "+services/network/public",
   "+services/resource_coordinator/public/cpp/memory_instrumentation",
   "+sql",
+  "+third_party/blink/public/common/tokens",
   "+third_party/blink/public/common/web_cache",
   "+ui/base/l10n",
   "+ui/base/resource",

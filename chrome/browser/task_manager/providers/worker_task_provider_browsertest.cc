@@ -2,8 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/task_manager/providers/worker_task_provider.h"
-
 #include <memory>
 #include <vector>
 
@@ -16,6 +14,7 @@
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/profiles/profile_test_util.h"
 #include "chrome/browser/profiles/profile_window.h"
+#include "chrome/browser/task_manager/providers/chrome_worker_task_provider.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -74,7 +73,7 @@ class WorkerTaskProviderBrowserTest : public InProcessBrowserTest,
   }
 
   void StartUpdating() {
-    task_provider_ = std::make_unique<WorkerTaskProvider>();
+    task_provider_ = std::make_unique<ChromeWorkerTaskProvider>();
     task_provider_->SetObserver(this);
   }
 

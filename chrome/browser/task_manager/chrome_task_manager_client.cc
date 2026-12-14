@@ -10,8 +10,8 @@
 
 #include "base/functional/bind.h"
 #include "chrome/browser/glic/host/guest_util.h"
+#include "chrome/browser/task_manager/providers/chrome_worker_task_provider.h"
 #include "chrome/browser/task_manager/providers/web_contents/web_contents_task_provider.h"
-#include "chrome/browser/task_manager/providers/worker_task_provider.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/grit/theme_resources.h"
 #include "components/task_manager/providers/browser_process_task_provider.h"
@@ -82,7 +82,7 @@ ChromeTaskManagerClient::CreateTaskProviders() {
 
   primary_subproviders.push_back(
       std::make_unique<SpareRenderProcessHostTaskProvider>());
-  primary_subproviders.push_back(std::make_unique<WorkerTaskProvider>());
+  primary_subproviders.push_back(std::make_unique<ChromeWorkerTaskProvider>());
 
   primary_subproviders.push_back(std::make_unique<WebContentsTaskProvider>());
 

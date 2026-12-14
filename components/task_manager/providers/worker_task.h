@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_TASK_MANAGER_PROVIDERS_WORKER_TASK_H_
-#define CHROME_BROWSER_TASK_MANAGER_PROVIDERS_WORKER_TASK_H_
+#ifndef COMPONENTS_TASK_MANAGER_PROVIDERS_WORKER_TASK_H_
+#define COMPONENTS_TASK_MANAGER_PROVIDERS_WORKER_TASK_H_
 
 #include "components/task_manager/task.h"
 #include "content/public/common/child_process_id.h"
@@ -45,4 +45,4 @@ class WorkerTask : public Task {
 
 }  // namespace task_manager
 
-#endif  // CHROME_BROWSER_TASK_MANAGER_PROVIDERS_WORKER_TASK_H_
+#endif  // COMPONENTS_TASK_MANAGER_PROVIDERS_WORKER_TASK_H_

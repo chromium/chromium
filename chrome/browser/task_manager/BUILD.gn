@@ -11,7 +11,7 @@ import("//pdf/features.gni")
 source_set("task_manager") {
   sources = [
     "chrome_task_manager_client.h",
-    "providers/per_profile_worker_task_tracker.h",
+    "providers/chrome_worker_task_provider.h",
     "providers/web_contents/back_forward_cache_task.h",
     "providers/web_contents/devtools_tag.h",
     "providers/web_contents/devtools_task.h",
@@ -34,8 +34,6 @@ source_set("task_manager") {
     "providers/web_contents/web_contents_tag.h",
     "providers/web_contents/web_contents_tags_manager.h",
     "providers/web_contents/web_contents_task_provider.h",
-    "providers/worker_task.h",
-    "providers/worker_task_provider.h",
     "task_manager_metrics_recorder.h",
     "web_contents_tags.h",
   ]
@@ -101,7 +99,7 @@ source_set("task_manager") {
 source_set("impl") {
   sources = [
     "chrome_task_manager_client.cc",
-    "providers/per_profile_worker_task_tracker.cc",
+    "providers/chrome_worker_task_provider.cc",
     "providers/web_contents/back_forward_cache_task.cc",
     "providers/web_contents/devtools_tag.cc",
     "providers/web_contents/devtools_task.cc",
@@ -124,8 +122,6 @@ source_set("impl") {
     "providers/web_contents/web_contents_tag.cc",
     "providers/web_contents/web_contents_tags_manager.cc",
     "providers/web_contents/web_contents_task_provider.cc",
-    "providers/worker_task.cc",
-    "providers/worker_task_provider.cc",
     "task_manager_metrics_recorder.cc",
     "web_contents_tags.cc",
   ]

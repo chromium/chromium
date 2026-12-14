@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_TASK_MANAGER_PROVIDERS_PER_PROFILE_WORKER_TASK_TRACKER_H_
-#define CHROME_BROWSER_TASK_MANAGER_PROVIDERS_PER_PROFILE_WORKER_TASK_TRACKER_H_
+#ifndef COMPONENTS_TASK_MANAGER_PROVIDERS_PER_BROWSER_CONTEXT_WORKER_TASK_TRACKER_H_
+#define COMPONENTS_TASK_MANAGER_PROVIDERS_PER_BROWSER_CONTEXT_WORKER_TASK_TRACKER_H_
 
 #include <memory>
 
@@ -18,11 +18,10 @@
 #include "content/public/browser/shared_worker_service.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
 
-class Profile;
-
 namespace content {
+class BrowserContext;
 class RenderProcessHost;
-}
+}  // namespace content
 
 namespace url {
 class Origin;
@@ -34,21 +33,22 @@ class WorkerTask;
 class WorkerTaskProvider;
 
 // This is a helper class owned by WorkerTaskProvider to track all workers
-// associated with a single profile. It manages the WorkerTasks and sends
-// lifetime notifications to the WorkerTaskProvider.
-class PerProfileWorkerTaskTracker
+// associated with a single browser context. It manages the WorkerTasks and
+// sends lifetime notifications to the WorkerTaskProvider.
+class PerBrowserContextWorkerTaskTracker
     : public content::DedicatedWorkerService::Observer,
       public content::SharedWorkerService::Observer,
       public content::ServiceWorkerContextObserver {
  public:
-  PerProfileWorkerTaskTracker(WorkerTaskProvider* worker_task_provider,
-                              Profile* profile);
+  PerBrowserContextWorkerTaskTracker(WorkerTaskProvider* worker_task_provider,
+                                     content::BrowserContext* browser_context);
 
-  ~PerProfileWorkerTaskTracker() override;
+  ~PerBrowserContextWorkerTaskTracker() override;
 
-  PerProfileWorkerTaskTracker(const PerProfileWorkerTaskTracker&) = delete;
-  PerProfileWorkerTaskTracker& operator=(const PerProfileWorkerTaskTracker&) =
-      delete;
+  PerBrowserContextWorkerTaskTracker(
+      const PerBrowserContextWorkerTaskTracker&) = delete;
+  PerBrowserContextWorkerTaskTracker& operator=(
+      const PerBrowserContextWorkerTaskTracker&) = delete;
 
   // content::DedicatedWorkerService::Observer:
   void OnWorkerCreated(const blink::DedicatedWorkerToken& worker_token,
@@ -153,4 +153,4 @@ class PerProfileWorkerTaskTracker
 
 }  // namespace task_manager
 
-#endif  // CHROME_BROWSER_TASK_MANAGER_PROVIDERS_PER_PROFILE_WORKER_TASK_TRACKER_H_
+#endif  // COMPONENTS_TASK_MANAGER_PROVIDERS_PER_BROWSER_CONTEXT_WORKER_TASK_TRACKER_H_

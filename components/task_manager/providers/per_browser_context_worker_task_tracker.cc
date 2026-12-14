@@ -2,25 +2,26 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/task_manager/providers/per_profile_worker_task_tracker.h"
+#include "components/task_manager/providers/per_browser_context_worker_task_tracker.h"
 
 #include "base/check.h"
-#include "chrome/browser/task_manager/providers/worker_task.h"
-#include "chrome/browser/task_manager/providers/worker_task_provider.h"
+#include "components/task_manager/providers/worker_task.h"
+#include "components/task_manager/providers/worker_task_provider.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/storage_partition.h"
 
 namespace task_manager {
 
-PerProfileWorkerTaskTracker::PerProfileWorkerTaskTracker(
+PerBrowserContextWorkerTaskTracker::PerBrowserContextWorkerTaskTracker(
     WorkerTaskProvider* worker_task_provider,
-    Profile* profile)
+    content::BrowserContext* browser_context)
     : worker_task_provider_(worker_task_provider) {
   CHECK(worker_task_provider, base::NotFatalUntil::M162);
-  CHECK(profile, base::NotFatalUntil::M162);
+  CHECK(browser_context, base::NotFatalUntil::M162);
 
   content::StoragePartition* storage_partition =
-      profile->GetDefaultStoragePartition();
+      browser_context->GetDefaultStoragePartition();
 
   // Dedicated workers:
   content::DedicatedWorkerService* dedicated_worker_service =
@@ -48,18 +49,21 @@ PerProfileWorkerTaskTracker::PerProfileWorkerTaskTracker(
   }
 }
 
-PerProfileWorkerTaskTracker::~PerProfileWorkerTaskTracker() {
+PerBrowserContextWorkerTaskTracker::~PerBrowserContextWorkerTaskTracker() {
   // Notify the |worker_task_provider_| for all outstanding tasks that are about
   // to be deleted.
-  for (const auto& kv : dedicated_worker_tasks_)
+  for (const auto& kv : dedicated_worker_tasks_) {
     worker_task_provider_->OnWorkerTaskRemoved(kv.second.get());
-  for (const auto& kv : shared_worker_tasks_)
+  }
+  for (const auto& kv : shared_worker_tasks_) {
     worker_task_provider_->OnWorkerTaskRemoved(kv.second.get());
-  for (const auto& kv : service_worker_tasks_)
+  }
+  for (const auto& kv : service_worker_tasks_) {
     worker_task_provider_->OnWorkerTaskRemoved(kv.second.get());
+  }
 }
 
-void PerProfileWorkerTaskTracker::OnWorkerCreated(
+void PerBrowserContextWorkerTaskTracker::OnWorkerCreated(
     const blink::DedicatedWorkerToken& worker_token,
     content::ChildProcessId worker_process_id,
     const url::Origin& security_origin,
@@ -71,19 +75,19 @@ void PerProfileWorkerTaskTracker::OnWorkerCreated(
                    worker_process_host, &dedicated_worker_tasks_);
 }
 
-void PerProfileWorkerTaskTracker::OnBeforeWorkerDestroyed(
+void PerBrowserContextWorkerTaskTracker::OnBeforeWorkerDestroyed(
     const blink::DedicatedWorkerToken& worker_token,
     content::DedicatedWorkerCreator creator) {
   DeleteWorkerTask(worker_token, &dedicated_worker_tasks_);
 }
 
-void PerProfileWorkerTaskTracker::OnFinalResponseURLDetermined(
+void PerBrowserContextWorkerTaskTracker::OnFinalResponseURLDetermined(
     const blink::DedicatedWorkerToken& worker_token,
     const GURL& url) {
   SetWorkerTaskScriptUrl(worker_token, url, &dedicated_worker_tasks_);
 }
 
-void PerProfileWorkerTaskTracker::OnWorkerCreated(
+void PerBrowserContextWorkerTaskTracker::OnWorkerCreated(
     const blink::SharedWorkerToken& shared_worker_token,
     content::ChildProcessId worker_process_id,
     const url::Origin& security_origin,
@@ -95,18 +99,18 @@ void PerProfileWorkerTaskTracker::OnWorkerCreated(
                    worker_process_host, &shared_worker_tasks_);
 }
 
-void PerProfileWorkerTaskTracker::OnBeforeWorkerDestroyed(
+void PerBrowserContextWorkerTaskTracker::OnBeforeWorkerDestroyed(
     const blink::SharedWorkerToken& shared_worker_token) {
   DeleteWorkerTask(shared_worker_token, &shared_worker_tasks_);
 }
 
-void PerProfileWorkerTaskTracker::OnFinalResponseURLDetermined(
+void PerBrowserContextWorkerTaskTracker::OnFinalResponseURLDetermined(
     const blink::SharedWorkerToken& shared_worker_token,
     const GURL& url) {
   SetWorkerTaskScriptUrl(shared_worker_token, url, &shared_worker_tasks_);
 }
 
-void PerProfileWorkerTaskTracker::OnVersionStartedRunning(
+void PerBrowserContextWorkerTaskTracker::OnVersionStartedRunning(
     int64_t version_id,
     const content::ServiceWorkerRunningInfo& running_info) {
   auto* worker_process_host =
@@ -130,7 +134,8 @@ void PerProfileWorkerTaskTracker::OnVersionStartedRunning(
                          &service_worker_tasks_);
 }
 
-void PerProfileWorkerTaskTracker::OnVersionStoppedRunning(int64_t version_id) {
+void PerBrowserContextWorkerTaskTracker::OnVersionStoppedRunning(
+    int64_t version_id) {
   size_t removed = ignored_service_worker_.erase(version_id);
   if (removed) {
     // A task for this service worker was never created. Ignore the
@@ -142,7 +147,7 @@ void PerProfileWorkerTaskTracker::OnVersionStoppedRunning(int64_t version_id) {
 }
 
 template <typename WorkerId>
-void PerProfileWorkerTaskTracker::CreateWorkerTask(
+void PerBrowserContextWorkerTaskTracker::CreateWorkerTask(
     const WorkerId& worker_id,
     Task::Type task_type,
     content::RenderProcessHost* worker_process_host,
@@ -160,7 +165,7 @@ void PerProfileWorkerTaskTracker::CreateWorkerTask(
 }
 
 template <typename WorkerId>
-void PerProfileWorkerTaskTracker::DeleteWorkerTask(
+void PerBrowserContextWorkerTaskTracker::DeleteWorkerTask(
     const WorkerId& worker_id,
     base::flat_map<WorkerId, std::unique_ptr<WorkerTask>>* out_worker_tasks) {
   auto it = out_worker_tasks->find(worker_id);
@@ -170,7 +175,7 @@ void PerProfileWorkerTaskTracker::DeleteWorkerTask(
 }
 
 template <typename WorkerId>
-void PerProfileWorkerTaskTracker::SetWorkerTaskScriptUrl(
+void PerBrowserContextWorkerTaskTracker::SetWorkerTaskScriptUrl(
     const WorkerId& worker_id,
     const GURL& script_url,
     base::flat_map<WorkerId, std::unique_ptr<WorkerTask>>* out_worker_tasks) {
