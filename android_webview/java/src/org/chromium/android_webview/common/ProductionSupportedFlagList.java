@@ -1014,6 +1014,10 @@ public final class ProductionSupportedFlagList {
                 ContentFeatures.PREFETCH_REQUEST_STATUS_LISTENER_ASYNC,
                 "Make PrefetchRequestStatusListener notifications async."),
         Flag.baseFeature(
+                "PrefetchResponseOnNavigationResponseQueue",
+                "Runs prefetch response handling and PrefetchMatchResolver's async unblock on"
+                        + " the navigation-response UI task queue."),
+        Flag.baseFeature(
                 "PrefetchSchedulerBurstLimitPerPriority",
                 "Calculates active set size limit for burst per PrefetchSchedulerPriority."),
         Flag.baseFeature(

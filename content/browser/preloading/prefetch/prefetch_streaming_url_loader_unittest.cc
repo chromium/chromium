@@ -9,12 +9,13 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
-#include "base/test/task_environment.h"
 #include "content/browser/preloading/prefetch/prefetch_features.h"
 #include "content/browser/preloading/prefetch/prefetch_response_reader.h"
 #include "content/browser/preloading/prefetch/prefetch_test_util_internal.h"
 #include "content/browser/service_worker/service_worker_context_wrapper.h"
 #include "content/browser/service_worker/service_worker_main_resource_handle.h"
+#include "content/public/browser/browser_thread.h"
+#include "content/public/common/content_features.h"
 #include "content/public/test/browser_task_environment.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
 #include "net/cookies/cookie_util.h"
@@ -186,16 +187,14 @@ class PrefetchStreamingURLLoaderTest
 
   void SetUp() override {
     InitRearchFeatures();
-    task_environment_ = std::make_unique<base::test::TaskEnvironment>(
+    task_environment_ = std::make_unique<BrowserTaskEnvironment>(
         base::test::TaskEnvironment::TimeSource::MOCK_TIME);
     test_url_loader_factory_ = std::make_unique<TestURLLoaderFactory>();
   }
 
   void TearDown() override { scoped_feature_list_.Reset(); }
 
-  base::test::TaskEnvironment* task_environment() {
-    return task_environment_.get();
-  }
+  BrowserTaskEnvironment* task_environment() { return task_environment_.get(); }
 
   TestURLLoaderFactory* test_url_loader_factory() {
     return test_url_loader_factory_.get();
@@ -230,7 +229,7 @@ class PrefetchStreamingURLLoaderTest
   }
 
  private:
-  std::unique_ptr<base::test::TaskEnvironment> task_environment_;
+  std::unique_ptr<BrowserTaskEnvironment> task_environment_;
   std::unique_ptr<TestURLLoaderFactory> test_url_loader_factory_;
   base::test::ScopedFeatureList scoped_feature_list_;
 };
@@ -1911,6 +1910,80 @@ TEST_F(PrefetchResponseReaderTest,
     handler_1.Reset();
     producer.reset();
   }
+}
+
+// Returns whether `PrefetchStreamingURLLoader::OnReceiveResponse()` ran ahead
+// of a default-priority UI task posted just before the response head arrived.
+bool RunHeadPreemptsDefaultTaskTest(bool enable_navigation_response_queue) {
+  base::test::ScopedFeatureList feature_list;
+  if (enable_navigation_response_queue) {
+    feature_list.InitWithFeatures(
+        {features::kNavigationNetworkResponseQueue,
+         features::kPrefetchResponseOnNavigationResponseQueue},
+        {});
+  } else {
+    feature_list.InitAndDisableFeature(
+        features::kPrefetchResponseOnNavigationResponseQueue);
+  }
+
+  BrowserTaskEnvironment task_environment;
+  TestURLLoaderFactory test_url_loader_factory;
+  auto shared_factory =
+      base::MakeRefCounted<network::WeakWrapperSharedURLLoaderFactory>(
+          &test_url_loader_factory);
+
+  const std::string kBodyContent = "example body";
+  network::ResourceRequest prefetch_request;
+  prefetch_request.url = GURL("https://example.com");
+  prefetch_request.method = "GET";
+
+  base::RunLoop on_response_received_loop;
+  base::RunLoop on_complete_loop;
+  auto [response_reader, streaming_loader] =
+      CreateStreamingURLLoaderWithoutPrefetchContainerForTests(
+          std::move(shared_factory), prefetch_request,
+          &on_response_received_loop, &on_complete_loop,
+          /*on_receive_redirect=*/NotReachedTagForTests(),
+          /*on_head_received=*/nullptr);
+
+  bool default_ui_task_ran = false;
+  base::RunLoop default_ui_task_loop;
+  GetUIThreadTaskRunner({})->PostTask(
+      FROM_HERE, base::BindOnce(
+                     [](bool* ran, base::OnceClosure quit) {
+                       *ran = true;
+                       std::move(quit).Run();
+                     },
+                     &default_ui_task_ran, default_ui_task_loop.QuitClosure()));
+  test_url_loader_factory.SimulateReceiveHead(net::HTTP_OK,
+                                              kBodyContent.size());
+  on_response_received_loop.Run();
+  bool head_preempted_default_task = !default_ui_task_ran;
+
+  default_ui_task_loop.Run();
+  EXPECT_TRUE(default_ui_task_ran);
+
+  test_url_loader_factory.SimulateReceiveData(kBodyContent);
+  test_url_loader_factory.SimulateResponseComplete(net::OK);
+  on_complete_loop.Run();
+  EXPECT_TRUE(base::test::RunUntil([&]() { return !streaming_loader; }));
+  return head_preempted_default_task;
+}
+
+// Without the feature, prefetch response callbacks run on the default UI queue
+// and follow an earlier default-priority task in FIFO order.
+TEST(PrefetchStreamingURLLoaderQueuePriorityTest,
+     HeadFollowsDefaultQueueTaskWhenDisabled) {
+  EXPECT_FALSE(RunHeadPreemptsDefaultTaskTest(
+      /*enable_navigation_response_queue=*/false));
+}
+
+// With the feature, prefetch response callbacks run on the navigation-response
+// UI queue and preempt an earlier default-priority UI task.
+TEST(PrefetchStreamingURLLoaderQueuePriorityTest,
+     HeadPreemptsDefaultQueueTaskWhenEnabled) {
+  EXPECT_TRUE(RunHeadPreemptsDefaultTaskTest(
+      /*enable_navigation_response_queue=*/true));
 }
 
 }  // namespace

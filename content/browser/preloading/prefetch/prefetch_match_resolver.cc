@@ -25,6 +25,7 @@
 #include "content/browser/renderer_host/frame_tree.h"
 #include "content/browser/renderer_host/navigation_request.h"
 #include "content/browser/renderer_host/render_frame_host_delegate.h"
+#include "content/public/browser/browser_thread.h"
 
 namespace content {
 
@@ -878,7 +879,13 @@ void PrefetchMatchResolver::UnblockInternal(
   }();
 
   if (should_unblock_async) {
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+    scoped_refptr<base::SingleThreadTaskRunner> task_runner =
+        base::FeatureList::IsEnabled(
+            features::kPrefetchResponseOnNavigationResponseQueue)
+            ? GetUIThreadTaskRunner(
+                  {BrowserTaskType::kNavigationNetworkResponse})
+            : base::SingleThreadTaskRunner::GetCurrentDefault();
+    task_runner->PostTask(
         FROM_HERE,
         base::BindOnce(&PrefetchMatchResolver::UnblockInternal2,
                        base::Unretained(this), std::move(serving_handle)));

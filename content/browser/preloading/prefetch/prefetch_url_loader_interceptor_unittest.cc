@@ -13,11 +13,13 @@
 #include "base/memory/weak_ptr.h"
 #include "base/notreached.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/timer/elapsed_timer.h"
 #include "components/ukm/test_ukm_recorder.h"
 #include "content/browser/loader/response_head_update_params.h"
 #include "content/browser/preloading/prefetch/prefetch_container.h"
+#include "content/browser/preloading/prefetch/prefetch_features.h"
 #include "content/browser/preloading/prefetch/prefetch_origin_prober.h"
 #include "content/browser/preloading/prefetch/prefetch_params.h"
 #include "content/browser/preloading/prefetch/prefetch_probe_result.h"
@@ -36,6 +38,7 @@
 #include "content/browser/renderer_host/navigation_request.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/public/browser/browser_context.h"
+#include "content/public/browser/browser_thread.h"
 #include "content/public/browser/preloading.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/storage_partition.h"
@@ -1440,6 +1443,107 @@ TEST_F(PrefetchURLLoaderInterceptorTest,
   EXPECT_EQ(prefetch_container->GetPrefetchStatus(),
             PrefetchStatus::kPrefetchNotUsedProbeFailed);
 }
+
+struct ScopedQueuePriorityFeatures {
+  explicit ScopedQueuePriorityFeatures(bool enable_navigation_response_queue) {
+    if (enable_navigation_response_queue) {
+      feature_list.InitWithFeaturesAndParameters(
+          {{features::kNavigationNetworkResponseQueue, {}},
+           {features::kPrefetchMatchResolverUnblockAsync,
+            {{"unblock_async_policy", "AsyncBlocked"}}},
+           {features::kPrefetchResponseOnNavigationResponseQueue, {}}},
+          {});
+    } else {
+      feature_list.InitWithFeaturesAndParameters(
+          {{features::kPrefetchMatchResolverUnblockAsync,
+            {{"unblock_async_policy", "AsyncBlocked"}}}},
+          {features::kPrefetchResponseOnNavigationResponseQueue});
+    }
+  }
+
+  base::test::ScopedFeatureList feature_list;
+};
+
+class PrefetchURLLoaderInterceptorQueuePriorityTest
+    : public ::testing::WithParamInterface<bool>,
+      private ScopedQueuePriorityFeatures,
+      public PrefetchURLLoaderInterceptorTestBase {
+ public:
+  PrefetchURLLoaderInterceptorQueuePriorityTest()
+      : ScopedQueuePriorityFeatures(GetParam()) {}
+};
+
+// Verifies that for a navigation blocked on an in-flight prefetch, the
+// prefetch response and `PrefetchMatchResolver`'s async unblock run ahead of
+// an earlier default-priority UI task only when
+// `kPrefetchResponseOnNavigationResponseQueue` is enabled.
+TEST_P(PrefetchURLLoaderInterceptorQueuePriorityTest,
+       DISABLE_ASAN(UnblockPreemptsDefaultQueueTask)) {
+  const GURL kTestUrl("https://example.com");
+
+  IgnoreWillCreateURLLoaderFactoryForNavigation();
+
+  auto prefetch_container = CreateSpeculationRulesPrefetchContainer(
+      kTestUrl, PrefetchType(PreloadingTriggerType::kSpeculationRule,
+                             /*use_prefetch_proxy=*/false,
+                             blink::mojom::SpeculationEagerness::kImmediate));
+
+  auto pending_request =
+      MakeManuallyServableStreamingURLLoaderForTest(prefetch_container.get());
+
+  GetPrefetchService()->TakePrefetchOriginProber(
+      std::make_unique<TestPrefetchOriginProber>(
+          browser_context(), /*should_probe_origins_response=*/false, kTestUrl,
+          PrefetchProbeResult::kNoProbing));
+
+  CreateInterceptor(MainDocumentToken());
+  MaybeCreateLoader(kTestUrl);
+  EXPECT_FALSE(was_intercepted(kTestUrl).has_value());
+
+  bool default_ui_task_ran = false;
+  base::RunLoop default_ui_task_loop;
+  GetUIThreadTaskRunner({})->PostTask(
+      FROM_HERE, base::BindOnce(
+                     [](bool* ran, base::OnceClosure quit) {
+                       *ran = true;
+                       std::move(quit).Run();
+                     },
+                     &default_ui_task_ran, default_ui_task_loop.QuitClosure()));
+
+  mojo::ScopedDataPipeProducerHandle producer_handle;
+  {
+    mojo::ScopedDataPipeConsumerHandle consumer_handle;
+    std::string content = "test body";
+    CHECK_EQ(
+        mojo::CreateDataPipe(content.size(), producer_handle, consumer_handle),
+        MOJO_RESULT_OK);
+    CHECK_EQ(MOJO_RESULT_OK,
+             producer_handle->WriteAllData(base::as_byte_span(content)));
+    pending_request.client->OnReceiveResponse(
+        SuccessfulPrefetchResponseHeadForTesting(), std::move(consumer_handle),
+        std::nullopt);
+  }
+
+  WaitForCallback(kTestUrl);
+  EXPECT_TRUE(was_intercepted(kTestUrl).has_value());
+  EXPECT_TRUE(was_intercepted(kTestUrl).value());
+  EXPECT_EQ(!default_ui_task_ran, GetParam());
+
+  default_ui_task_loop.Run();
+  EXPECT_TRUE(default_ui_task_ran);
+
+  producer_handle.reset();
+  pending_request.client->OnComplete(
+      network::URLLoaderCompletionStatus(net::OK));
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return prefetch_container->GetLoadState() ==
+           PrefetchContainer::LoadState::kCompleted;
+  }));
+}
+
+INSTANTIATE_TEST_SUITE_P(,
+                         PrefetchURLLoaderInterceptorQueuePriorityTest,
+                         testing::Bool());
 
 }  // namespace
 }  // namespace content
