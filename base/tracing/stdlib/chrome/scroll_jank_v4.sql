@@ -317,6 +317,12 @@ WITH
     FROM slice
     WHERE
       name = 'ScrollJankV4'
+      -- Filter out argument-less 'ScrollJankV4' slices (emitted by Chrome
+      -- 145.0.7565.0 - 145.0.7573.0 before privacy allowlisting) and slices
+      -- whose `scroll_jank_v4` args were stripped. `is_janky` has been set
+      -- unconditionally on every valid 'ScrollJankV4' slice since day 1, and
+      -- `extract_arg` returns NULL when `arg_set_id` is NULL.
+      AND extract_arg(arg_set_id, 'scroll_jank_v4.is_janky') IS NOT NULL
   ),
   has_result_id AS MATERIALIZED (
     SELECT

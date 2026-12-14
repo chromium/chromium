@@ -1272,3 +1272,157 @@ class ChromeScrollJankStdlib(TestSuite):
       5142157485014685711,1,"long_viz_swap_to_latch,long_wait_for_begin_frame"
       """),
     )
+
+  def test_chrome_scroll_jank_v4_ignores_argless_slices(self):
+    return DiffTestBlueprint(
+      trace=TextProto(r"""
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 0
+          incremental_state_cleared: true
+          track_descriptor {
+            uuid: 10
+            process {
+              pid: 100
+            }
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 0
+          track_descriptor {
+            uuid: 11
+            parent_uuid: 10
+            name: "ScrollJankV4"
+          }
+        }
+        # Valid non-janky first frame.
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 1000
+          track_event {
+            track_uuid: 11
+            categories: "input.scrolling"
+            type: TYPE_SLICE_BEGIN
+            name: "ScrollJankV4"
+            [perfetto.protos.ChromeTrackEvent.scroll_jank_v4] {
+              result_id: 101
+              is_janky: false
+              damage_type: DAMAGING
+              vsync_interval_us: 16667
+              updates {
+                real {
+                  first_event_latency_id: 1001
+                }
+                first_scroll_update_type: REAL
+              }
+            }
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 1500
+          track_event {
+            track_uuid: 11
+            categories: "input.scrolling"
+            type: TYPE_SLICE_END
+          }
+        }
+        # Argument-less ScrollJankV4 slice (Chrome 145.0.7565.0 - 145.0.7573.0).
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 2000
+          track_event {
+            track_uuid: 11
+            categories: "input.scrolling"
+            type: TYPE_SLICE_BEGIN
+            name: "ScrollJankV4"
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 2500
+          track_event {
+            track_uuid: 11
+            categories: "input.scrolling"
+            type: TYPE_SLICE_END
+          }
+        }
+        # ScrollJankV4 slice with unrelated args only (scroll_jank_v4 stripped).
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 3000
+          track_event {
+            track_uuid: 11
+            categories: "input.scrolling"
+            type: TYPE_SLICE_BEGIN
+            name: "ScrollJankV4"
+            debug_annotations {
+              name: "unrelated_arg"
+              int_value: 42
+            }
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 3500
+          track_event {
+            track_uuid: 11
+            categories: "input.scrolling"
+            type: TYPE_SLICE_END
+          }
+        }
+        # Valid janky second frame.
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 4000
+          track_event {
+            track_uuid: 11
+            categories: "input.scrolling"
+            type: TYPE_SLICE_BEGIN
+            name: "ScrollJankV4"
+            [perfetto.protos.ChromeTrackEvent.scroll_jank_v4] {
+              result_id: 102
+              is_janky: true
+              vsyncs_since_previous_frame: 2
+              damage_type: DAMAGING
+              vsync_interval_us: 16667
+              updates {
+                real {
+                  first_event_latency_id: 1002
+                }
+                first_scroll_update_type: REAL
+              }
+            }
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 4500
+          track_event {
+            track_uuid: 11
+            categories: "input.scrolling"
+            type: TYPE_SLICE_END
+          }
+        }
+        """),
+      query="""
+        INCLUDE PERFETTO MODULE chrome.scroll_jank_v4;
+
+        SELECT
+          ts,
+          dur,
+          result_id,
+          is_janky,
+          vsyncs_since_previous_frame,
+          first_event_latency_id,
+          damage_type
+        FROM chrome_scroll_jank_v4_results
+        ORDER BY ts ASC;
+        """,
+      out=Csv("""
+        "ts","dur","result_id","is_janky","vsyncs_since_previous_frame","first_event_latency_id","damage_type"
+        1000,500,101,0,"[NULL]",1001,"DAMAGING"
+        4000,500,102,1,2,1002,"DAMAGING"
+        """),
+    )
