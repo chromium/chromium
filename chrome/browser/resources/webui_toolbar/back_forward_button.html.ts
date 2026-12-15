@@ -13,13 +13,11 @@ export function getHtml(this: BackForwardButtonElement) {
   back_forward_button.css), and its pointer events reach the handlers below.
   The host also gets the tooltip as its title (see updated()), because
   toolbar-chip-button sets the title only on its inner button, and a disabled
-  chip ignores pointer events, so the tooltip would never show while disabled.
-  Disable the pressed highlight when Glow Up is enabled to avoid visual
-  clashing with the interactive SMIL icon animation and glow styling. -->
+  chip ignores pointer events, so the tooltip would never show while
+  disabled. -->
 <toolbar-chip-button id="button"
     class="icon-button ${this.hasHelpBubble ? 'help-anchor-highlight' : ''}"
     .buttonTabIndex="${0}" ?disabled="${!this.state.enabled}"
-    ?disable-pressed-highlight="${this.glowUpEnabled}"
     .ariaLabel="${this.getAriaLabel_()}" .tooltip="${this.getTooltip_()}"
     .ariaDescription="${this.getAriaDescription_()}"
     ?is-menu-open="${this.state.isContextMenuVisible}"

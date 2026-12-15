@@ -123,17 +123,15 @@ suite('ReloadButtonTest', function() {
         'animate[begin="indefinite"]')!;
   }
 
-  // Tests that the pressed highlight is suppressed when Glow Up is enabled,
-  // since Glow Up defines its own interactive hover/click animations.
-  test('GlowUp Disables Pressed Highlight', async function() {
-    reloadButton.glowUpEnabled = false;
-    await reloadButton.updateComplete;
-    assertFalse(
-        reloadButton.$.button.hasAttribute('disable-pressed-highlight'));
-
-    reloadButton.glowUpEnabled = true;
-    await reloadButton.updateComplete;
-    assertTrue(reloadButton.$.button.hasAttribute('disable-pressed-highlight'));
+  // Like native ReloadButton, which plays the Glow Up animation without
+  // touching the ink drop, the pressed highlight is kept with Glow Up.
+  test('GlowUp Keeps Pressed Highlight', async function() {
+    for (const glowUpEnabled of [false, true]) {
+      reloadButton.glowUpEnabled = glowUpEnabled;
+      await reloadButton.updateComplete;
+      assertFalse(
+          reloadButton.$.button.hasAttribute('disable-pressed-highlight'));
+    }
   });
 
   test('GlowUp Reload Animation Flow', async function() {

@@ -283,18 +283,15 @@ suite('BackForwardButtonTest', function() {
         }
       });
 
-  // Tests that the pressed highlight is suppressed when Glow Up is enabled, so
-  // it doesn't clash with the icon animation.
-  test('GlowUp Disables Pressed Highlight', async function() {
-    backForwardButton.glowUpEnabled = false;
-    await backForwardButton.updateComplete;
-    assertFalse(
-        backForwardButton.$.button.hasAttribute('disable-pressed-highlight'));
-
-    backForwardButton.glowUpEnabled = true;
-    await backForwardButton.updateComplete;
-    assertTrue(
-        backForwardButton.$.button.hasAttribute('disable-pressed-highlight'));
+  // Like native BackForwardButton, which plays the Glow Up animation without
+  // touching the ink drop, the pressed highlight is kept with Glow Up.
+  test('GlowUp Keeps Pressed Highlight', async function() {
+    for (const glowUpEnabled of [false, true]) {
+      backForwardButton.glowUpEnabled = glowUpEnabled;
+      await backForwardButton.updateComplete;
+      assertFalse(
+          backForwardButton.$.button.hasAttribute('disable-pressed-highlight'));
+    }
   });
 
   // Tests the Glow Up animation lifecycle for back/forward buttons:

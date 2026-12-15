@@ -15,7 +15,6 @@ export function getHtml(this: ReloadButtonElement) {
     .ariaHasPopup="${String(this.state.canShowMenu)}"
     ?disabled="${this.disabled || this.fakeDisabledForTesting}"
     ?is-menu-open="${this.state.isContextMenuVisible}"
-    ?disable-pressed-highlight="${this.glowUpEnabled}"
     @pointerdown="${this.onPointerdown_}" @pointerup="${this.onPointerup_}"
     @pointercancel="${this.pressHandler_.onPointercancel}"
     @contextmenu="${this.pressHandler_.onContextmenu}"
