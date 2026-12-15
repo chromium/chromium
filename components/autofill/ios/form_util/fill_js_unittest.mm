@@ -595,7 +595,9 @@ TEST_P(FillContentEditableJsTest, FillContentEditableWithChildTags) {
   if (IsParamFeatureEnabled()) {
     EXPECT_NSEQ(is_editable, @YES);
 
-    ExecuteJavaScript(@"document.getElementById('p').focus();");
+    // Focus the editing host: `<p>` is not focusable, so focusing it would
+    // leave `<body>` as the active element.
+    ExecuteJavaScript(@"document.getElementById('ce').focus();");
     // Set selection range to position 6, at the end of the text "Header".
     ExecuteJavaScript(
         @"const sel = window.getSelection();"
@@ -634,7 +636,9 @@ TEST_P(FillContentEditableJsTest, FillNestedContentEditable) {
     EXPECT_NSEQ(is_outer_editable, @YES);
     EXPECT_NSEQ(is_inner_editable, @YES);
 
-    ExecuteJavaScript(@"document.getElementById('inner').focus();");
+    // Focus the outermost editing host: the nested `contenteditable` is not
+    // focusable, so focusing it would leave `<body>` as the active element.
+    ExecuteJavaScript(@"document.getElementById('outer').focus();");
     ExecuteJavaScript(
         @"const sel = window.getSelection();"
         @"const range = document.createRange();"
@@ -819,6 +823,54 @@ TEST_P(FillContentEditableJsTest, GetRootEditableElementDomClobbering) {
     EXPECT_NSEQ(clobbered_parent_root, [NSNull null]);
     EXPECT_NSEQ(inner_child_root, [NSNull null]);
   }
+}
+
+// Tests that `setContentEditableValue(..., /*insertAtCursor=*/true)` refuses to
+// fill when `document.activeElement` is `document.body` (unfocused) or in a
+// separate editing host across a `contenteditable="false"` island.
+TEST_P(FillContentEditableJsTest,
+       FillContentEditableInsertAtCursorRequiresSameRootHost) {
+  LoadHtml(@"<div id='outer' contenteditable='true'>Outer"
+           @"  <div id='island' contenteditable='false'>"
+           @"    <div id='innerHost' contenteditable='true'>Inner</div>"
+           @"  </div>"
+           @"</div>");
+
+  // Unfocused (`document.activeElement === document.body`) must not fill.
+  ASSERT_NSEQ(ExecuteJavaScript(@"document.activeElement === document.body;"),
+              @YES);
+  id unfocused_filled = ExecuteJavaScript(
+      @"__gCrWeb.getRegisteredApi('fill_test_api')"
+      @"    .getFunction('setContentEditableValue')("
+      @"        'Injected', document.getElementById('outer'), true);");
+  EXPECT_NSEQ(unfocused_filled, @NO);
+  EXPECT_NSEQ(
+      ExecuteJavaScript(@"document.getElementById('outer').firstChild.data;"),
+      @"Outer  ");
+
+  // Focusing `outer` with an active selection inside it must not allow filling
+  // `innerHost` across the `contenteditable="false"` island.
+  ExecuteJavaScript(
+      @"{ const outer = document.getElementById('outer');"
+      @"  outer.focus();"
+      @"  const sel = window.getSelection();"
+      @"  const range = document.createRange();"
+      @"  range.setStart(outer.firstChild, outer.firstChild.length);"
+      @"  range.setEnd(outer.firstChild, outer.firstChild.length);"
+      @"  sel.removeAllRanges();"
+      @"  sel.addRange(range); }");
+  ASSERT_NSEQ(ExecuteJavaScript(@"document.activeElement?.id;"), @"outer");
+  id cross_island_filled = ExecuteJavaScript(
+      @"__gCrWeb.getRegisteredApi('fill_test_api')"
+      @"    .getFunction('setContentEditableValue')("
+      @"        'Injected', document.getElementById('innerHost'), true);");
+  EXPECT_NSEQ(cross_island_filled, @NO);
+  EXPECT_NSEQ(
+      ExecuteJavaScript(@"document.getElementById('outer').firstChild.data;"),
+      @"Outer  ");
+  EXPECT_NSEQ(
+      ExecuteJavaScript(@"document.getElementById('innerHost').textContent;"),
+      @"Inner");
 }
 
 INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(FillContentEditableJsTest);

@@ -338,13 +338,12 @@ export function setContentEditableValue(
     // `document.execCommand('insertText')` is used intentionally (despite
     // standards deprecation) to preserve browser undo/redo history and trigger
     // native input events for contenteditable elements in WebKit.
-    // Avoid calling `.focus` for now and simply fail the filling when the
-    // element isn't the active element.
+    // Avoid calling `.focus` for now and simply fail the filling when
+    // `element` and `document.activeElement` don't share the same root editing
+    // host.
     try {
-      if (element === document.activeElement ||
-          element.contains(document.activeElement) ||
-          (document.activeElement &&
-           document.activeElement.contains(element))) {
+      const activeRoot = getRootEditableElement(document.activeElement);
+      if (activeRoot && activeRoot === getRootEditableElement(element)) {
         filled = document.execCommand('insertText', false, value);
       }
     } catch (e) {
