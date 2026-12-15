@@ -6,30 +6,32 @@
 
 #include <memory>
 
-#include "base/strings/utf_string_conversions.h"
-#include "base/values.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/renderer_context_menu/mock_render_view_context_menu.h"
 #include "chrome/common/pref_names.h"
-#include "chrome/test/base/in_process_browser_test.h"
 #include "components/prefs/pref_service.h"
-#include "content/public/browser/browser_accessibility_state.h"
 #include "content/public/browser/context_menu_params.h"
-#include "content/public/test/browser_test.h"
+#include "content/public/test/browser_task_environment.h"
 #include "content/public/test/scoped_accessibility_mode_override.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/accessibility/ax_mode.h"
 
 namespace {
 
-// A test class for accessibility labels. This test should be a browser test
-// because it accesses resources.
-class AccessibilityLabelsMenuObserverTest : public InProcessBrowserTest {
+class AccessibilityLabelsMenuObserverTest : public testing::Test {
  public:
   AccessibilityLabelsMenuObserverTest();
 
-  // InProcessBrowserTest overrides:
-  void SetUpOnMainThread() override { Reset(false); }
-  void TearDownOnMainThread() override {
+  AccessibilityLabelsMenuObserverTest(
+      const AccessibilityLabelsMenuObserverTest&) = delete;
+  AccessibilityLabelsMenuObserverTest& operator=(
+      const AccessibilityLabelsMenuObserverTest&) = delete;
+
+  ~AccessibilityLabelsMenuObserverTest() override;
+
+  // testing::Test:
+  void SetUp() override { Reset(false); }
+  void TearDown() override {
     observer_.reset();
     menu_.reset();
   }
@@ -46,17 +48,12 @@ class AccessibilityLabelsMenuObserverTest : public InProcessBrowserTest {
     observer_->InitMenu(params);
   }
 
-  AccessibilityLabelsMenuObserverTest(
-      const AccessibilityLabelsMenuObserverTest&) = delete;
-  AccessibilityLabelsMenuObserverTest& operator=(
-      const AccessibilityLabelsMenuObserverTest&) = delete;
-
-  ~AccessibilityLabelsMenuObserverTest() override;
   MockRenderViewContextMenu* menu() { return menu_.get(); }
   AccessibilityLabelsMenuObserver* observer() { return observer_.get(); }
 
  private:
   std::unique_ptr<AccessibilityLabelsMenuObserver> observer_;
+  content::BrowserTaskEnvironment task_environment_;
   std::unique_ptr<MockRenderViewContextMenu> menu_;
 };
 
@@ -70,8 +67,8 @@ AccessibilityLabelsMenuObserverTest::~AccessibilityLabelsMenuObserverTest() =
 
 // Tests that opening a context menu does not show the menu option if a
 // screen reader is not enabled, regardless of the image labels setting.
-IN_PROC_BROWSER_TEST_F(AccessibilityLabelsMenuObserverTest,
-                       AccessibilityLabelsNotShownWithoutScreenReader) {
+TEST_F(AccessibilityLabelsMenuObserverTest,
+       AccessibilityLabelsNotShownWithoutScreenReader) {
   menu()->GetPrefs()->SetBoolean(prefs::kAccessibilityImageLabelsEnabled,
                                  false);
   InitMenu();
@@ -81,8 +78,8 @@ IN_PROC_BROWSER_TEST_F(AccessibilityLabelsMenuObserverTest,
   InitMenu();
   EXPECT_EQ(0u, menu()->GetMenuSize());
 }
-IN_PROC_BROWSER_TEST_F(AccessibilityLabelsMenuObserverTest,
-                       AccessibilityLabelsShowWithScreenReaderEnabled) {
+TEST_F(AccessibilityLabelsMenuObserverTest,
+       AccessibilityLabelsShowWithScreenReaderEnabled) {
   // Spoof a screen reader.
   content::ScopedAccessibilityModeOverride screen_reader_mode(
       ui::AXMode::kScreenReader);

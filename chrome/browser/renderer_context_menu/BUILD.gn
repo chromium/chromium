@@ -330,6 +330,7 @@ if (!is_android) {
     testonly = true
 
     sources = [
+      "accessibility_labels_menu_observer_unittest.cc",
       "context_menu_content_type_read_anything_unittest.cc",
       "context_menu_content_type_unittest.cc",
       "render_view_context_menu_unittest.cc",
@@ -396,7 +397,6 @@ if (!is_android) {
 
     sources = [
       "accessibility_labels_bubble_model_browsertest.cc",
-      "accessibility_labels_menu_observer_browsertest.cc",
       "render_view_context_menu_browsertest.cc",
       "spelling_bubble_model_browsertest.cc",
       "spelling_menu_observer_browsertest.cc",
