@@ -866,6 +866,7 @@ source_set("impl") {
     "//ui/events:events_base",
     "//ui/gfx",
     "//ui/snapshot",
+    "//ui/strings:ui_strings",
     "//ui/webui",
     "//url",
   ]
@@ -1259,6 +1260,7 @@ source_set("unit_tests") {
   if (!is_android) {
     sources += [
       "common/local_hotkey_manager_unittest.cc",
+      "glic_hotkey_unittest.cc",
       "glic_metrics_provider_unittest.cc",
       "glic_profile_metrics_unittest.cc",
       "glic_selection_observer_unittest.cc",

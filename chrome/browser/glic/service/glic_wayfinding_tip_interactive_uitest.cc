@@ -3,6 +3,8 @@
 // found in the LICENSE file.
 
 #include <optional>
+#include <string>
+#include <utility>
 
 #include "base/functional/callback_helpers.h"
 #include "base/metrics/field_trial_params.h"
@@ -10,7 +12,9 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
+#include "chrome/browser/background/glic/glic_launcher_configuration.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/glic/glic_hotkey.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/glic_pref_names_internal.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
@@ -28,6 +32,7 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
 #include "chrome/common/pref_names.h"
+#include "chrome/grit/generated_resources.h"
 #include "chrome/test/user_education/interactive_feature_promo_test.h"
 #include "components/feature_engagement/public/feature_constants.h"
 #include "components/prefs/pref_service.h"
@@ -36,8 +41,10 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/accelerators/accelerator.h"
 #include "ui/base/interaction/element_identifier.h"
+#include "ui/base/l10n/l10n_util.h"
 #include "ui/events/event_constants.h"
 #include "ui/events/keycodes/keyboard_codes.h"
+#include "ui/views/controls/label.h"
 #include "ui/views/focus/focus_manager.h"
 #include "ui/views/view.h"
 #include "url/gurl.h"
@@ -118,6 +125,19 @@ class GlicWayfindingTipInteractiveTest
               prefs::kGlicWayfindingCueCount);
         },
         count, "CheckCueCount");
+  }
+
+  auto SetLauncherEnabled(bool enabled) {
+    return Do([enabled]() {
+      g_browser_process->local_state()->SetBoolean(prefs::kGlicLauncherEnabled,
+                                                   enabled);
+    });
+  }
+
+  auto CheckTipText(std::u16string expected_text) {
+    return CheckViewProperty(
+        user_education::HelpBubbleView::kBodyTextIdForTesting,
+        &views::Label::GetText, std::move(expected_text));
   }
 
  private:
@@ -260,6 +280,93 @@ IN_PROC_BROWSER_TEST_F(GlicWayfindingTipInteractiveTest,
       WaitForGlicClose(), CheckNoTip(), CheckCueCount(0));
 }
 
+class GlicWayfindingTipOneClickAwayInteractiveTest
+    : public GlicWayfindingTipInteractiveTest {
+ public:
+  GlicWayfindingTipOneClickAwayInteractiveTest()
+      : GlicWayfindingTipInteractiveTest({{"tip_variant", "one_click_away"}}) {
+    local_hotkey_feature_.InitAndEnableFeature(features::kGlicHotkeyLocalScope);
+  }
+
+  void SetUpOnMainThread() override {
+    GlicWayfindingTipInteractiveTest::SetUpOnMainThread();
+    g_browser_process->local_state()->SetBoolean(
+        prefs::kGlicHotkeyGlobalScopeEnabled, false);
+  }
+
+ private:
+  base::test::ScopedFeatureList local_hotkey_feature_;
+};
+
+IN_PROC_BROWSER_TEST_F(GlicWayfindingTipOneClickAwayInteractiveTest,
+                       ShowsOneClickAwayText) {
+  RunTestSequence(
+      SetLauncherEnabled(true), SetPromptSent(), OpenFromRightClick(),
+      CloseFromPanel(),
+      WaitForPromo(feature_engagement::kIPHGlicAskGeminiWayfindingFeature),
+      CheckTipText(
+          l10n_util::GetStringUTF16(IDS_GLIC_WAYFINDING_TIP_ONE_CLICK_AWAY)));
+}
+
+class GlicWayfindingTipLocalHotkeyInteractiveTest
+    : public GlicWayfindingTipInteractiveTest {
+ public:
+  GlicWayfindingTipLocalHotkeyInteractiveTest() {
+    local_hotkey_feature_.InitAndEnableFeature(features::kGlicHotkeyLocalScope);
+  }
+
+  void SetUpOnMainThread() override {
+    GlicWayfindingTipInteractiveTest::SetUpOnMainThread();
+    g_browser_process->local_state()->SetBoolean(
+        prefs::kGlicHotkeyGlobalScopeEnabled, false);
+  }
+
+ private:
+  base::test::ScopedFeatureList local_hotkey_feature_;
+};
+
+IN_PROC_BROWSER_TEST_F(GlicWayfindingTipLocalHotkeyInteractiveTest,
+                       TipIncludesShortcutWhenHotkeyIsOn) {
+  const std::u16string hotkey =
+      GetLongFormShortcutText(GlicLauncherConfiguration::GetToggleHotkey());
+  ASSERT_FALSE(hotkey.empty());
+  RunTestSequence(
+      SetLauncherEnabled(true), SetPromptSent(), OpenFromRightClick(),
+      CloseFromPanel(),
+      WaitForPromo(feature_engagement::kIPHGlicAskGeminiWayfindingFeature),
+      CheckTipText(l10n_util::GetStringFUTF16(
+          IDS_GLIC_WAYFINDING_TIP_CLICK_OR_SHORTCUT, hotkey)));
+}
+
+// When local-scope hotkeys are enabled, the shortcut still shows even with the
+// OS launcher disabled.
+IN_PROC_BROWSER_TEST_F(GlicWayfindingTipLocalHotkeyInteractiveTest,
+                       TipIncludesShortcutWhenLauncherDisabled) {
+  const std::u16string hotkey =
+      GetLongFormShortcutText(GlicLauncherConfiguration::GetToggleHotkey());
+  ASSERT_FALSE(hotkey.empty());
+  RunTestSequence(
+      SetLauncherEnabled(false), SetPromptSent(), OpenFromRightClick(),
+      CloseFromPanel(),
+      WaitForPromo(feature_engagement::kIPHGlicAskGeminiWayfindingFeature),
+      CheckTipText(l10n_util::GetStringFUTF16(
+          IDS_GLIC_WAYFINDING_TIP_CLICK_OR_SHORTCUT, hotkey)));
+}
+
+IN_PROC_BROWSER_TEST_F(GlicWayfindingTipLocalHotkeyInteractiveTest,
+                       OmitsShortcutWhenHotkeyCleared) {
+  RunTestSequence(
+      SetLauncherEnabled(true),
+      Do([]() {
+        g_browser_process->local_state()->SetString(prefs::kGlicLauncherHotkey,
+                                                    "");
+      }),
+      SetPromptSent(), OpenFromRightClick(), CloseFromPanel(),
+      WaitForPromo(feature_engagement::kIPHGlicAskGeminiWayfindingFeature),
+      CheckTipText(
+          l10n_util::GetStringUTF16(IDS_GLIC_WAYFINDING_TIP_CLICK_HERE)));
+}
+
 class GlicWayfindingTipNoUiInteractiveTest
     : public GlicWayfindingTipInteractiveTest {
  public:
@@ -273,6 +380,30 @@ IN_PROC_BROWSER_TEST_F(GlicWayfindingTipNoUiInteractiveTest,
   RunTestSequence(SetPromptSent(), OpenFromRightClick(), CloseFromPanel(),
                   CheckNoTip(), CheckCueResult(WayfindingCueResult::kWouldCue),
                   CheckCueCount(1));
+}
+
+class GlicWayfindingTipNoLocalHotkeyInteractiveTest
+    : public GlicWayfindingTipInteractiveTest {
+ public:
+  GlicWayfindingTipNoLocalHotkeyInteractiveTest() {
+    local_hotkey_feature_.InitAndDisableFeature(
+        features::kGlicHotkeyLocalScope);
+  }
+
+ private:
+  base::test::ScopedFeatureList local_hotkey_feature_;
+};
+
+// When local-scope hotkeys and the OS launcher are both off, the tip omits the
+// shortcut.
+IN_PROC_BROWSER_TEST_F(GlicWayfindingTipNoLocalHotkeyInteractiveTest,
+                       OmitsShortcutWhenLauncherDisabled) {
+  RunTestSequence(
+      SetLauncherEnabled(false), SetPromptSent(), OpenFromRightClick(),
+      CloseFromPanel(),
+      WaitForPromo(feature_engagement::kIPHGlicAskGeminiWayfindingFeature),
+      CheckTipText(
+          l10n_util::GetStringUTF16(IDS_GLIC_WAYFINDING_TIP_CLICK_HERE)));
 }
 
 }  // namespace

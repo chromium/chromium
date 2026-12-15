@@ -15,6 +15,10 @@
 
 class Profile;
 
+namespace ui {
+class Accelerator;
+}  // namespace ui
+
 namespace glic {
 
 class GlicInstanceCoordinator;
@@ -48,6 +52,11 @@ class InstanceIndependentHotkeyManager
   // commands (the GlobalShortcuts portal on Wayland). The hotkey is then
   // handled locally, while a Chrome window is focused.
   static bool IsGlobalHotkeySupported();
+
+  // Returns the active panel toggle hotkey for `profile`, or an empty
+  // accelerator if Glic isn't enabled and consented, hotkey registration isn't
+  // allowed, or global OS hotkey registration failed.
+  static ui::Accelerator GetActiveToggleHotkey(Profile* profile);
 
  private:
 #if !BUILDFLAG(IS_ANDROID)

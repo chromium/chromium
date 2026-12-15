@@ -11,7 +11,13 @@
 #include "base/strings/utf_string_conversions.h"
 #include "build/build_config.h"
 #include "chrome/browser/background/glic/glic_launcher_configuration.h"
+#include "ui/base/accelerators/accelerator.h"
 #include "ui/base/accelerators/command.h"
+
+#if BUILDFLAG(IS_MAC)
+#include "ui/base/l10n/l10n_util.h"
+#include "ui/strings/grit/ui_strings.h"
+#endif
 
 namespace glic {
 
@@ -68,5 +74,28 @@ std::string GetLongFormMacHotkeyString() {
       }));
 }
 #endif
+
+std::u16string GetLongFormShortcutText(const ui::Accelerator& accelerator) {
+#if BUILDFLAG(IS_MAC)
+  // Use the same localized modifier names as `ui::Accelerator` does for its
+  // long form on Mac, in the order Mac shows the symbols.
+  std::vector<std::u16string> tokens =
+      accelerator.GetShortcutVectorRepresentation();
+  for (std::u16string& token : tokens) {
+    if (token == u"⌃") {
+      token = l10n_util::GetStringUTF16(IDS_APP_CTRL_KEY);
+    } else if (token == u"⌥") {
+      token = l10n_util::GetStringUTF16(IDS_APP_ALT_KEY);
+    } else if (token == u"⇧") {
+      token = l10n_util::GetStringUTF16(IDS_APP_SHIFT_KEY);
+    } else if (token == u"⌘") {
+      token = l10n_util::GetStringUTF16(IDS_APP_COMMAND_KEY);
+    }
+  }
+  return base::JoinString(tokens, u"+");
+#else
+  return accelerator.GetShortcutText();
+#endif
+}
 
 }  // namespace glic

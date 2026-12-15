@@ -21,11 +21,13 @@
 #include "components/prefs/pref_service.h"
 #include "content/public/test/browser_test.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/accelerators/accelerator.h"
 #include "ui/base/accelerators/command.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "base/test/run_until.h"
+#include "chrome/browser/background/glic/glic_background_mode_manager.h"
 #include "chrome/browser/glic/glic_selection_observer.h"
 #include "chrome/browser/glic/public/glic_side_panel_coordinator.h"
 #include "chrome/browser/glic/selection/selection_overlay_controller.h"
@@ -96,6 +98,9 @@ IN_PROC_BROWSER_TEST_F(InstanceIndependentHotkeyManagerBrowserTest,
   // Should return false because FRE is not completed.
   EXPECT_FALSE(
       coordinator().GetHotkeyManagerForTesting()->CanHandleAccelerators());
+  EXPECT_TRUE(
+      InstanceIndependentHotkeyManager::GetActiveToggleHotkey(GetProfile())
+          .IsEmpty());
 }
 
 IN_PROC_BROWSER_TEST_F(InstanceIndependentHotkeyManagerBrowserTest,
@@ -211,6 +216,26 @@ IN_PROC_BROWSER_TEST_F(InstanceIndependentHotkeyManagerBrowserTest,
 #endif
 
 #if !BUILDFLAG(IS_ANDROID)
+// With global scope, the active toggle hotkey is what the OS actually
+// registered: the configured hotkey, or an empty one if registration failed.
+IN_PROC_BROWSER_TEST_F(InstanceIndependentHotkeyManagerBrowserTest,
+                       ActiveToggleHotkeyIsRegisteredGlobalHotkey) {
+  if (!InstanceIndependentHotkeyManager::IsGlobalHotkeySupported()) {
+    GTEST_SKIP() << "OS-global hotkeys aren't supported";
+  }
+  g_browser_process->local_state()->SetBoolean(
+      prefs::kGlicHotkeyGlobalScopeEnabled, true);
+  GlicBackgroundModeManager* manager = GlicBackgroundModeManager::GetInstance();
+  ASSERT_TRUE(manager);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !manager->RegisteredHotkeyForTesting().empty(); }));
+
+  EXPECT_EQ(
+      InstanceIndependentHotkeyManager::GetActiveToggleHotkey(GetProfile()),
+      manager->RegisteredHotkeyForTesting().at(static_cast<size_t>(
+          GlicBackgroundModeManager::HotkeyIndex::kPanelKey)));
+}
+
 IN_PROC_BROWSER_TEST_F(InstanceIndependentHotkeyManagerBrowserTest,
                        AcceleratorPressedReturnsFalseWhenGlobalScopeEnabled) {
   if (!InstanceIndependentHotkeyManager::IsGlobalHotkeySupported()) {

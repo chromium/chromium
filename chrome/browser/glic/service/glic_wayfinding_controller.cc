@@ -13,10 +13,15 @@
 #include "components/prefs/pref_service.h"
 
 #if !BUILDFLAG(IS_ANDROID)
+#include <string>
+
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/glic/browser_ui/glic_button_controller.h"
+#include "chrome/browser/glic/common/instance_independent_hotkey_manager.h"
+#include "chrome/browser/glic/glic_hotkey.h"
 #include "chrome/browser/glic/glic_pref_names_internal.h"
 #include "chrome/browser/glic/public/features.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/interaction/browser_elements.h"
@@ -25,6 +30,7 @@
 #include "chrome/grit/generated_resources.h"
 #include "components/feature_engagement/public/feature_constants.h"
 #include "components/user_education/common/feature_promo/feature_promo_controller.h"
+#include "ui/base/accelerators/accelerator.h"
 #include "ui/base/l10n/l10n_util.h"
 #endif  // !BUILDFLAG(IS_ANDROID)
 
@@ -62,6 +68,37 @@ bool IsSelfStartedOpen(mojom::InvocationSource source) {
 }
 
 #if !BUILDFLAG(IS_ANDROID)
+// Fills `params` with the configured Wayfinding tip copy for `window`.
+void SetWayfindingTipText(BrowserWindowInterface& window,
+                          user_education::FeaturePromoParams& params) {
+  switch (features::kGlicAskGeminiWayfindingTipVariant.Get()) {
+    case features::GlicWayfindingTipVariant::kOneClickAway:
+      params.body_params =
+          l10n_util::GetStringUTF16(IDS_GLIC_WAYFINDING_TIP_ONE_CLICK_AWAY);
+      params.screen_reader_params = l10n_util::GetStringUTF16(
+          IDS_GLIC_WAYFINDING_TIP_ONE_CLICK_AWAY_SCREENREADER);
+      return;
+    case features::GlicWayfindingTipVariant::kClickOrShortcut:
+      // Empty when the hotkey isn't registered or was cleared.
+      if (const std::u16string hotkey_text = GetLongFormShortcutText(
+              InstanceIndependentHotkeyManager::GetActiveToggleHotkey(
+                  window.GetProfile()));
+          !hotkey_text.empty()) {
+        params.body_params = l10n_util::GetStringFUTF16(
+            IDS_GLIC_WAYFINDING_TIP_CLICK_OR_SHORTCUT, hotkey_text);
+        params.screen_reader_params = l10n_util::GetStringFUTF16(
+            IDS_GLIC_WAYFINDING_TIP_CLICK_OR_SHORTCUT_SCREENREADER,
+            hotkey_text);
+        return;
+      }
+      params.body_params =
+          l10n_util::GetStringUTF16(IDS_GLIC_WAYFINDING_TIP_CLICK_HERE);
+      params.screen_reader_params = l10n_util::GetStringUTF16(
+          IDS_GLIC_WAYFINDING_TIP_CLICK_HERE_SCREENREADER);
+      return;
+  }
+}
+
 // Asks User Education to show the Ask Gemini Wayfinding tip in `window`. User
 // Education decides whether the tip shows.
 void MaybeShowWayfindingTip(BrowserWindowInterface& window) {
@@ -71,10 +108,7 @@ void MaybeShowWayfindingTip(BrowserWindowInterface& window) {
   }
   user_education::FeaturePromoParams params(
       feature_engagement::kIPHGlicAskGeminiWayfindingFeature);
-  params.body_params =
-      l10n_util::GetStringUTF16(IDS_GLIC_WAYFINDING_TIP_CLICK_HERE);
-  params.screen_reader_params = l10n_util::GetStringUTF16(
-      IDS_GLIC_WAYFINDING_TIP_CLICK_HERE_SCREENREADER);
+  SetWayfindingTipText(window, params);
   user_education->MaybeShowFeaturePromo(std::move(params));
 }
 #endif  // !BUILDFLAG(IS_ANDROID)

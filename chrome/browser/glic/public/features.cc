@@ -458,6 +458,18 @@ BASE_FEATURE_PARAM(bool,
                    &kGlicAskGeminiWayfinding,
                    "show_ui",
                    true);
+namespace {
+constexpr base::FeatureParam<GlicWayfindingTipVariant>::Option
+    kGlicWayfindingTipVariantOptions[] = {
+        {GlicWayfindingTipVariant::kClickOrShortcut, "click_or_shortcut"},
+        {GlicWayfindingTipVariant::kOneClickAway, "one_click_away"}};
+}  // namespace
+BASE_FEATURE_ENUM_PARAM(GlicWayfindingTipVariant,
+                        kGlicAskGeminiWayfindingTipVariant,
+                        &kGlicAskGeminiWayfinding,
+                        "tip_variant",
+                        GlicWayfindingTipVariant::kClickOrShortcut,
+                        &kGlicWayfindingTipVariantOptions);
 
 BASE_FEATURE(kGlicExperimentalTriggeringKeepInstanceOnUnbind,
              // Enabled on all platforms including BUILDFLAG(IS_ANDROID);

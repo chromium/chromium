@@ -9,6 +9,10 @@
 
 #include "build/build_config.h"
 
+namespace ui {
+class Accelerator;
+}  // namespace ui
+
 namespace glic {
 
 // Util function shared by both the FRE and the Host for communicating the OS
@@ -20,6 +24,11 @@ std::string GetHotkeyString();
 // used instead of the Mac-localized symbols.
 std::string GetLongFormMacHotkeyString();
 #endif
+
+// Returns `accelerator` as user-visible text with localized modifier names
+// joined by '+' (e.g. "Ctrl+G"). Unlike `ui::Accelerator::GetShortcutText()`,
+// this spells out modifiers on Mac instead of using symbols (e.g. "⌃G").
+std::u16string GetLongFormShortcutText(const ui::Accelerator& accelerator);
 
 }  // namespace glic
 

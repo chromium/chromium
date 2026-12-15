@@ -92,6 +92,11 @@ class GlicBackgroundModeManager : public GlicLauncherConfiguration::Observer,
   void EnterBackgroundMode(bool show_status_icon);
   void ExitBackgroundMode();
 
+  // Returns the actually registered OS-global toggle hotkey when global hotkey
+  // registration is active (or an empty accelerator if registration failed),
+  // otherwise the configured toggle hotkey.
+  ui::Accelerator GetHotkeyToShow() const;
+
  private:
   class AcceleratorRegistrar;
 
@@ -103,7 +108,6 @@ class GlicBackgroundModeManager : public GlicLauncherConfiguration::Observer,
   bool ShouldRegisterGlobalHotkey() const;
   bool IsEnabledInAnyLoadedProfile();
   bool UpdateExpectedHotkeys();
-  ui::Accelerator GetHotkeyToShow() const;
 
   // A helper class for observing pref changes.
   std::unique_ptr<GlicLauncherConfiguration> configuration_;
