@@ -9592,7 +9592,7 @@
   {
     "name": "ttc",
     "owners": [ "//chrome/browser/ttc/OWNERS" ],
-    "expiry_milestone": 162
+    "expiry_milestone": 167
   },
   {
     "name": "ttc-enabled",
@@ -9602,7 +9602,7 @@
   {
     "name": "ttc-fre",
     "owners": [ "//chrome/browser/ttc/OWNERS" ],
-    "expiry_milestone": 162
+    "expiry_milestone": 167
   },
   {
     "name": "ttc-get-pointer",
@@ -9627,7 +9627,7 @@
   {
     "name": "ttc-live-recipe",
     "owners": [ "//chrome/browser/ttc/OWNERS" ],
-    "expiry_milestone": 162
+    "expiry_milestone": 167
   },
   {
     "name": "ui-debug-tools",
