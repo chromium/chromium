@@ -15,7 +15,14 @@
 #include "chrome/browser/ui/webui/new_tab_page/composebox/variations/composebox_fieldtrial.h"
 #include "components/application_locale_storage/application_locale_storage.h"
 #include "components/omnibox/browser/aim_eligibility_service.h"
+#include "components/omnibox/browser/autocomplete_input.h"
+#include "components/omnibox/browser/autocomplete_provider_client.h"
+#include "components/omnibox/browser/omnibox_field_trial.h"
+#include "components/omnibox/browser/zero_suggest_provider.h"
+#include "components/omnibox/common/omnibox_features.h"
 #include "components/search/ntp_features.h"
+#include "third_party/metrics_proto/omnibox_event.pb.h"
+#include "third_party/metrics_proto/omnibox_focus_type.pb.h"
 
 namespace action_chips {
 namespace {
@@ -88,6 +95,43 @@ bool AreActionChipsEligible(Profile* profile) {
     num_tools_eligible++;
   }
   return num_tools_eligible >= 2;
+}
+
+bool CanZeroSuggestPrefetchCarryActionChips(
+    Profile* profile,
+    const AutocompleteProviderClient* client) {
+  if (!base::FeatureList::IsEnabled(omnibox::kZeroSuggestPrefetchActionChips)) {
+    return false;
+  }
+
+  // Only opt in when action chips would actually be shown on the NTP.
+  if (!profile || !client || !AreActionChipsEligible(profile)) {
+    return false;
+  }
+
+  // Built-in static chips don't make a network request, so keep the prefetch
+  // plain.
+  if (ntp_features::kNtpNextShowStaticTextParam.Get() ||
+      ntp_features::kNtpScaledActionChipsShowFallback.Get()) {
+    return false;
+  }
+
+  // Verify ZPS prefetch itself can run (suggest enabled, non-OTR, Google DSE,
+  // HTTPS suggest URL). If not, callers fall back to the direct chips request
+  // instead of waiting on a prefetch that won't happen.
+  if (!OmniboxFieldTrial::IsZeroSuggestPrefetchingEnabledInContext(
+          metrics::OmniboxEventProto::NTP_ZPS_PREFETCH)) {
+    return false;
+  }
+
+  AutocompleteInput input(/*text=*/u"",
+                          metrics::OmniboxEventProto::NTP_ZPS_PREFETCH,
+                          client->GetSchemeClassifier());
+  input.set_focus_type(metrics::OmniboxFocusType::INTERACTION_FOCUS);
+
+  const auto [result_type, eligible] =
+      ZeroSuggestProvider::GetResultTypeAndEligibility(client, input);
+  return result_type != ZeroSuggestProvider::ResultType::kNone && eligible;
 }
 
 }  // namespace action_chips
