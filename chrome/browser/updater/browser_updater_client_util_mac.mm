@@ -241,7 +241,8 @@ base::Version CurrentlyInstalledVersion() {
   base::FilePath plist_path =
       outer_bundle.Append("Contents").Append("Info.plist");
   NSDictionary* info_plist = [NSDictionary
-      dictionaryWithContentsOfFile:base::apple::FilePathToNSString(plist_path)];
+      dictionaryWithContentsOfURL:base::apple::FilePathToNSURL(plist_path)
+                            error:nil];
   return base::Version(base::SysNSStringToUTF8(base::apple::ObjCCast<NSString>(
       info_plist[@"CFBundleShortVersionString"])));
 }
