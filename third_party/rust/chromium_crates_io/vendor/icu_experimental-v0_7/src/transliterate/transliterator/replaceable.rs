@@ -228,16 +228,30 @@ impl<'a> Replaceable<'a> {
         self.cursor
     }
 
+    /// Returns the next `char` at the current cursor without validating the entire buffer.
+    pub(crate) fn next_char(&self) -> Option<char> {
+        let bytes = self.content.get(self.cursor..self.allowed_upper_bound())?;
+        let first = *bytes.first()?;
+        // Valid UTF-8 determines a code point's byte length from its leading byte alone.
+        let len = match first {
+            0x00..0x80 => 1,
+            0x80..0xE0 => 2,
+            0xE0..0xF0 => 3,
+            _ => 4,
+        };
+        let ch = bytes
+            .get(..len)
+            .and_then(|s| core::str::from_utf8(s).ok())
+            .and_then(|s| s.chars().next());
+        debug_assert!(ch.is_some());
+        ch
+    }
+
     /// Advances the cursor by one char.
     pub(crate) fn step_cursor(&mut self) {
-        let step_len = self.as_str()[self.cursor..]
-            .chars()
-            .next()
-            .map(char::len_utf8)
-            .unwrap_or(0);
-        // // eprintln!("step_cursor: {}", step_len);
-        // SAFETY: step_len is the UTF-8 length of the char after `self.cursor`
-        self.cursor += step_len;
+        if let Some(ch) = self.next_char() {
+            self.cursor += ch.len_utf8();
+        }
     }
 
     /// Sets the cursor. The cursor must remain in the modifiable window.

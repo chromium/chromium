@@ -6,6 +6,7 @@
 
 mod hardcoded;
 mod replaceable;
+mod rule_index;
 
 use crate::transliterate::provider::{FunctionCall, Rule, RuleULE, SimpleId, VarTable};
 use crate::transliterate::provider::{RuleBasedTransliterator, Segment, TransliteratorRulesV1};
@@ -27,6 +28,7 @@ use icu_normalizer::{ComposingNormalizer, DecomposingNormalizer};
 use icu_provider::prelude::*;
 use litemap::LiteMap;
 use replaceable::*;
+use rule_index::RuleGroupIndex;
 use zerofrom::ZeroFrom;
 use zerovec::VarZeroSlice;
 use zerovec::vecs::Index32;
@@ -48,9 +50,38 @@ pub trait CustomTransliterator: Debug {
     fn transliterate(&self, input: &str, range: Range<usize>) -> String;
 }
 
+/// A [`TransliteratorRulesV1`] payload paired with precomputed runtime [`RuleGroupIndex`]es
+/// for each rule group in `data.get().rule_group_list`.
+///
+/// Built once when a transliterator (or nested dependency) is loaded so transliteration can
+/// dispatch candidate rules by the character at the cursor instead of scanning every rule.
+#[derive(Debug)]
+struct IndexedRuleBasedTransliterator {
+    data: DataPayload<TransliteratorRulesV1>,
+    /// Parallel to `data.get().rule_group_list`.
+    indices: Vec<RuleGroupIndex>,
+}
+
+impl IndexedRuleBasedTransliterator {
+    fn new(data: DataPayload<TransliteratorRulesV1>) -> Self {
+        let indices = {
+            let rbt = data.get();
+            rbt.rule_group_list
+                .iter()
+                .map(|rule_group| RuleGroupIndex::build(rule_group, &rbt.variable_table))
+                .collect()
+        };
+        Self { data, indices }
+    }
+
+    fn transliterate(&self, rep: Replaceable, env: &Env) {
+        self.data.get().transliterate(rep, env, &self.indices);
+    }
+}
+
 #[derive(Debug)]
 enum InternalTransliterator {
-    RuleBased(DataPayload<TransliteratorRulesV1>),
+    RuleBased(IndexedRuleBasedTransliterator),
     Composing(ComposingNormalizer),
     Decomposing(DecomposingNormalizer),
     Hex(hardcoded::HexTransliterator),
@@ -64,7 +95,7 @@ enum InternalTransliterator {
 impl InternalTransliterator {
     fn transliterate(&self, mut rep: Replaceable, env: &Env) {
         match self {
-            Self::RuleBased(rbt) => rbt.get().transliterate(rep, env),
+            Self::RuleBased(rbt) => rbt.transliterate(rep, env),
             // TODO(#3910): internal hardcoded transliterators
             Self::Composing(normalizer) => {
                 if let Cow::Owned(buf) = normalizer.as_borrowed().normalize(rep.as_str_modifiable())
@@ -177,7 +208,7 @@ type Env = LiteMap<String, InternalTransliterator>;
 /// ```
 #[derive(Debug)]
 pub struct Transliterator {
-    transliterator: DataPayload<TransliteratorRulesV1>,
+    transliterator: IndexedRuleBasedTransliterator,
     env: Env,
 }
 
@@ -360,7 +391,9 @@ impl TransliteratorBuilder {
 
         self.env.insert(
             id.clone(),
-            InternalTransliterator::RuleBased(DataPayload::from_static_ref(rules)),
+            InternalTransliterator::RuleBased(IndexedRuleBasedTransliterator::new(
+                DataPayload::from_static_ref(rules),
+            )),
         );
 
         self.chain(filter, Cow::Owned(id));
@@ -393,7 +426,7 @@ impl TransliteratorBuilder {
 
         for (_, dep) in &self.env {
             if let InternalTransliterator::RuleBased(rbt) = dep {
-                for dep in rbt.get().deps() {
+                for dep in rbt.data.get().deps() {
                     if !self.env.contains_key(&*dep) {
                         return Err(
                             DataError::custom("dependency not loaded").with_display_context(&dep)
@@ -403,7 +436,7 @@ impl TransliteratorBuilder {
             }
         }
         Ok(Transliterator {
-            transliterator: self.transliterator,
+            transliterator: IndexedRuleBasedTransliterator::new(self.transliterator),
             env: self.env,
         })
     }
@@ -691,7 +724,7 @@ impl Transliterator {
         casemap_provider: &PC,
         allow_internal: bool,
         env: &mut LiteMap<String, InternalTransliterator>,
-    ) -> Result<DataPayload<TransliteratorRulesV1>, DataError>
+    ) -> Result<IndexedRuleBasedTransliterator, DataError>
     where
         PT: DataProvider<TransliteratorRulesV1> + ?Sized,
         PC: DataProvider<CaseMapV1> + ?Sized,
@@ -737,7 +770,7 @@ impl Transliterator {
                 env.insert(dep.to_string(), internal_t);
             }
         }
-        Ok(transliterator)
+        Ok(IndexedRuleBasedTransliterator::new(transliterator))
     }
 
     fn load_special<PN, PD>(
@@ -810,7 +843,7 @@ impl Transliterator {
         //  Insertable would only actually to_owned if the replaced bytes differ from the ones already there
         let mut buffer = TransliteratorBuffer::from_string(input);
         let rep = Replaceable::new(&mut buffer);
-        self.transliterator.get().transliterate(rep, &self.env);
+        self.transliterator.transliterate(rep, &self.env);
         buffer.into_string()
     }
 }
@@ -820,12 +853,16 @@ impl RuleBasedTransliterator<'_> {
     /// 1. Split the input modifiable range of the Replaceable according into runs according to self.filter
     /// 2. Transliterate each run in sequence
     ///     1. Transliterate the first `id_group`, then the first `rule_group`, then the second `id_group`, etc.
-    fn transliterate(&self, mut rep: Replaceable, env: &Env) {
+    fn transliterate(&self, mut rep: Replaceable, env: &Env, indices: &[RuleGroupIndex]) {
         // assumes the cursor is at the right position.
 
         rep.for_each_run(&self.filter, |run| {
             // eprintln!("got RBT filtered_run: {run:?}");
-            for (id_group, rule_group) in self.id_group_list.iter().zip(self.rule_group_list.iter())
+            for ((id_group, rule_group), index) in self
+                .id_group_list
+                .iter()
+                .zip(self.rule_group_list.iter())
+                .zip(indices.iter())
             {
                 // first handle id_group
                 for single_id in id_group.iter() {
@@ -835,7 +872,7 @@ impl RuleBasedTransliterator<'_> {
 
                 // then handle rule_group
                 let rule_group = RuleGroup::from(rule_group);
-                rule_group.transliterate(run.child(), &self.variable_table, env);
+                rule_group.transliterate(run.child(), &self.variable_table, env, index);
             }
             // eprintln!("finished RBT filtered_run transliteration: {run:?}")
         });
@@ -863,10 +900,16 @@ impl<'a> RuleGroup<'a> {
         Self { rules }
     }
 
-    fn transliterate(&self, mut rep: Replaceable, vt: &VarTable, env: &Env) {
+    fn transliterate(
+        &self,
+        mut rep: Replaceable,
+        vt: &VarTable,
+        env: &Env,
+        index: &RuleGroupIndex,
+    ) {
         // no need to split into runs, because a RuleGroup has no filters.
 
-        if self.rules.is_empty() {
+        if index.is_empty() {
             // empty rule group, nothing to do
             return;
         }
@@ -876,22 +919,17 @@ impl<'a> RuleGroup<'a> {
 
         // note that we're stopping transliteration at the end _even though empty rules might still match_.
         // this behavior is copied from ICU4C/J.
-        'main: while !rep.is_finished() {
-            // eprintln!("ongoing RuleGroup transliteration:\n{rep:?}");
-            for rule in self.rules.iter() {
-                let rule: Rule = Rule::zero_from(rule);
-                // eprintln!("trying rule: {rule:?}");
-                let matcher = rep.start_match();
-                if let Some((data, matcher)) = rule.matches(matcher, vt) {
-                    rule.apply(matcher.finish_match(), data, vt, env);
-                    // eprintln!("finished applying replacement: {rep:?}");
-                    // eprintln!("applied rule!");
-                    // rule application is responsible for updating the cursor
-                    continue 'main;
+        'main: while let Some(ch) = rep.next_char() {
+            for rule_idx in index.candidates(ch) {
+                if let Some(raw_rule) = self.rules.get(rule_idx as usize) {
+                    let rule = Rule::zero_from(raw_rule);
+                    let matcher = rep.start_match();
+                    if let Some((data, matcher)) = rule.matches(matcher, vt) {
+                        rule.apply(matcher.finish_match(), data, vt, env);
+                        continue 'main;
+                    }
                 }
             }
-            // eprintln!("no rule matched, moving cursor forward");
-            // no rule matched, so just move the cursor forward by one code point
             rep.step_cursor();
         }
     }

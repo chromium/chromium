@@ -101,6 +101,7 @@ cargo_crate("lib") {
     "//third_party/rust/chromium_crates_io/vendor/icu_experimental-v0_7/src/transliterate/transliterator/hardcoded.rs",
     "//third_party/rust/chromium_crates_io/vendor/icu_experimental-v0_7/src/transliterate/transliterator/mod.rs",
     "//third_party/rust/chromium_crates_io/vendor/icu_experimental-v0_7/src/transliterate/transliterator/replaceable.rs",
+    "//third_party/rust/chromium_crates_io/vendor/icu_experimental-v0_7/src/transliterate/transliterator/rule_index.rs",
     "//third_party/rust/chromium_crates_io/vendor/icu_experimental-v0_7/src/units/converter.rs",
     "//third_party/rust/chromium_crates_io/vendor/icu_experimental-v0_7/src/units/converter_factory.rs",
     "//third_party/rust/chromium_crates_io/vendor/icu_experimental-v0_7/src/units/convertible.rs",
