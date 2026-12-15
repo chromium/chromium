@@ -296,7 +296,6 @@ InputsSection::InputsSection(Profile* profile,
                              PrefService* pref_service,
                              input_method::EditorMediator* editor_mediator)
     : OsSettingsSection(profile, search_tag_registry),
-      profile_(profile),
       pref_service_(pref_service),
       editor_mediator_(editor_mediator) {
   CHECK(profile);

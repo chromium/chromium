@@ -28,7 +28,6 @@ BabelOrcaSpeechRecognizerImpl::BabelOrcaSpeechRecognizerImpl(
           ash::SystemLiveCaptionService::AudioSource::kUserMicrophone),
       soda_installer_(soda_installer),
       speech_recognition_event_handler_(application_locale),
-      primary_profile_(profile),
       caption_language_(caption_language) {}
 BabelOrcaSpeechRecognizerImpl::~BabelOrcaSpeechRecognizerImpl() = default;
 

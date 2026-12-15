@@ -49,9 +49,8 @@ constexpr auto kSyncStateStaleCheckInterval = base::Seconds(100);
 constexpr auto kSyncStateStaleThreshold = base::Seconds(90);
 
 DriveFsEventRouter::DriveFsEventRouter(
-    Profile* profile,
     SystemNotificationManager* notification_manager)
-    : profile_(profile), notification_manager_(notification_manager) {
+    : notification_manager_(notification_manager) {
   stale_sync_state_cleanup_timer_.Start(
       FROM_HERE, kSyncStateStaleCheckInterval,
       base::BindRepeating(&DriveFsEventRouter::ClearStaleSyncStates,

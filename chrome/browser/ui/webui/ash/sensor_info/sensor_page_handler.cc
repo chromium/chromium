@@ -29,8 +29,7 @@ SensorPageHandler::SensorPageHandler(
     SensorProvider* provider,
     mojo::PendingReceiver<sensor::mojom::PageHandler> receiver,
     base::FilePath out_file_path)
-    : profile_(profile),
-      provider_(provider),
+    : provider_(provider),
       receiver_(this, std::move(receiver)),
       out_file_path_(std::move(out_file_path)) {
   provider_->AddObserver(this);

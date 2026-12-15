@@ -12,7 +12,7 @@
 
 namespace ash {
 
-CupsPrintJobManager::CupsPrintJobManager(Profile* profile) : profile_(profile) {
+CupsPrintJobManager::CupsPrintJobManager(Profile* profile) {
   notification_manager_ =
       std::make_unique<CupsPrintJobNotificationManager>(profile, this);
 }

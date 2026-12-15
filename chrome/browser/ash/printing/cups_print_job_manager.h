@@ -97,8 +97,6 @@ class CupsPrintJobManager : public KeyedService {
   void NotifyJobFailed(base::WeakPtr<CupsPrintJob> job);
   void NotifyJobDone(base::WeakPtr<CupsPrintJob> job);
 
-  raw_ptr<Profile, DanglingUntriaged> profile_;
-
  private:
   void RecordJobDuration(base::WeakPtr<CupsPrintJob> job);
 

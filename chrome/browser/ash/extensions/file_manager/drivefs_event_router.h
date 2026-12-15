@@ -48,8 +48,7 @@ using IndividualFileTransferStatus =
 class DriveFsEventRouter : public drivefs::DriveFsHost::Observer,
                            drive::DriveIntegrationService::Observer {
  public:
-  DriveFsEventRouter(Profile* profile,
-                     SystemNotificationManager* notification_manager);
+  explicit DriveFsEventRouter(SystemNotificationManager* notification_manager);
 
   ~DriveFsEventRouter() override;
 
@@ -126,7 +125,6 @@ class DriveFsEventRouter : public drivefs::DriveFsHost::Observer,
       bool dispatch_to_system_notification = true) = 0;
 
   // This is owned by EventRouter and only shared with this class.
-  const raw_ptr<Profile> profile_;
   const raw_ptr<SystemNotificationManager> notification_manager_;
 
   base::ScopedObservation<drive::DriveIntegrationService,

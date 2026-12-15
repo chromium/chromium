@@ -55,7 +55,6 @@ class InputsSection : public OsSettingsSection,
                           bool show_message) override;
 
   // Not owned by this class
-  raw_ptr<Profile> profile_;
   raw_ptr<PrefService> pref_service_;
   raw_ptr<input_method::EditorMediator> editor_mediator_;
 

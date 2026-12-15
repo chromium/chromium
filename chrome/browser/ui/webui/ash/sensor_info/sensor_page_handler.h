@@ -103,7 +103,6 @@ class SensorPageHandler : public SensorObserver,
   bool CheckOutFileForTesting();
 
   SEQUENCE_CHECKER(sequence_checker_);
-  raw_ptr<Profile> profile_;
   raw_ptr<SensorProvider> provider_;
   std::unique_ptr<base::File> out_file_ GUARDED_BY_CONTEXT(sequence_checker_);
   // Eventual state of whether we save updates to file.

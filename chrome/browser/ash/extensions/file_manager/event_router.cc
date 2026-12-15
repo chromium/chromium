@@ -383,7 +383,7 @@ class DriveFsEventRouterImpl : public DriveFsEventRouter {
       Profile* profile,
       const std::map<base::FilePath, std::unique_ptr<FileWatcher>>*
           file_watchers)
-      : DriveFsEventRouter(profile, notification_manager),
+      : DriveFsEventRouter(notification_manager),
         profile_(profile),
         file_watchers_(file_watchers) {}
 

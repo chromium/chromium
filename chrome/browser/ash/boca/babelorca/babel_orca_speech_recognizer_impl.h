@@ -61,7 +61,6 @@ class BabelOrcaSpeechRecognizerImpl : public BabelOrcaSpeechRecognizer,
   // installer is owned by manager, which owns this class.
   raw_ptr<SodaInstaller> soda_installer_;
   SpeechRecognitionEventHandler speech_recognition_event_handler_;
-  raw_ptr<Profile> primary_profile_;
   std::string caption_language_;
   base::WeakPtrFactory<BabelOrcaSpeechRecognizerImpl> weak_ptr_factory_{this};
 };
