@@ -7584,6 +7584,25 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Android.VerticalTabs.TabCountOnToggle.{Direction}"
+    units="tabs" expires_after="2027-07-22">
+  <owner>jthiesen@chromium.org</owner>
+  <owner>agazal@google.com</owner>
+  <summary>
+    Records the number of regular (non-incognito) tabs in the window where the
+    user toggled Vertical Tabs {Direction}. Recorded once per toggle from any
+    entry point (app menu, tab context menu, tab strip context menu, settings),
+    only in the most recently used Chrome window. Not recorded in incognito-only
+    windows. Used to correlate Vertical Tabs adoption and retention with tab
+    count. Buckets are exact for 0-99 tabs; 100 or more tabs are recorded in the
+    overflow bucket.
+  </summary>
+  <token key="Direction">
+    <variant name="Disable" summary="off (reverting to horizontal tabs)"/>
+    <variant name="Enable" summary="on (switching to vertical tabs)"/>
+  </token>
+</histogram>
+
 <histogram name="Android.VerticalTabs.TabGroupCollapsed" enum="Boolean"
     expires_after="2027-07-22">
   <owner>agazal@google.com</owner>

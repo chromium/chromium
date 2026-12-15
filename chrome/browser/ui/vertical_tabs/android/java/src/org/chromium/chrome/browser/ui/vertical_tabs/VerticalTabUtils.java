@@ -58,6 +58,13 @@ public class VerticalTabUtils {
     /** The ratio of window width that the vertical tabs rail can consume when expanded. */
     public static final float EXPANDED_WINDOW_WIDTH_RATIO = 0.33f;
 
+    /**
+     * The smallest tab count recorded in the overflow bucket of the
+     * Android.VerticalTabs.TabCountOnToggle.{Enable,Disable} histograms. Matches the tab switcher
+     * button, which stops displaying an exact count above 99 tabs.
+     */
+    private static final int MAX_TAB_COUNT_ON_TOGGLE_HISTOGRAM = 100;
+
     @IntDef({
         LayoutSwitchEntryPoint.APP_MENU,
         LayoutSwitchEntryPoint.TAB_CONTEXT_MENU,
@@ -301,6 +308,21 @@ public class VerticalTabUtils {
                         WindowWidthBoundary.COUNT);
             }
         }
+    }
+
+    /**
+     * Records the number of regular (non-incognito) tabs in the window where the user toggled
+     * Vertical Tabs. Counts of 0-99 are recorded exactly, and larger counts are recorded in the
+     * overflow bucket.
+     *
+     * @param tabCount The number of regular tabs in the window.
+     * @param isEnabling Whether the user is enabling Vertical Tabs (true) or disabling (false).
+     */
+    public static void recordTabCountOnToggle(int tabCount, boolean isEnabling) {
+        RecordHistogram.recordExactLinearHistogram(
+                "Android.VerticalTabs.TabCountOnToggle." + (isEnabling ? "Enable" : "Disable"),
+                tabCount,
+                MAX_TAB_COUNT_ON_TOGGLE_HISTOGRAM);
     }
 
     /** Loads a float resource value (e.g. for alpha) from the given dimen resource id. */

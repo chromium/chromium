@@ -35,6 +35,7 @@ import org.chromium.base.ContextUtils;
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.Log;
 import org.chromium.base.ResettersForTesting;
+import org.chromium.base.ThreadUtils;
 import org.chromium.base.TimeUtils;
 import org.chromium.base.TraceEvent;
 import org.chromium.base.lifetime.Destroyable;
@@ -2889,6 +2890,7 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
                     if (TextUtils.equals(key, ChromePreferenceKeys.VERTICAL_TABS_ENABLED)) {
                         boolean shouldShowVerticalTabs =
                                 VerticalTabUtils.isVerticalTabsEnabled(mActivity);
+                        maybeRecordTabCountsOnToggle(shouldShowVerticalTabs);
                         setTabLayoutSwitchingInProgress(true);
                         if (shouldShowVerticalTabs) {
                             if (mPendingUnsuppressTabStripObserver != null) {
@@ -3022,6 +3024,37 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
         if (mVerticalTabsSideUiCoordinator != null) {
             mVerticalTabsSideUiCoordinator.setVisible(show, /* suppressAnimations= */ false);
         }
+    }
+
+    /**
+     * Records tab counts for a Vertical Tabs layout toggle. The Vertical Tabs preference listener
+     * runs in every window, so only the most recently used window, where the user toggled the
+     * layout or opened settings from, records the metrics.
+     *
+     * @param isEnabling Whether Vertical Tabs was enabled (true) or disabled (false).
+     */
+    private void maybeRecordTabCountsOnToggle(boolean isEnabling) {
+        // Android always runs SharedPreferences listeners on the UI thread, but the in-memory
+        // SharedPreferences used by tests runs them on whichever thread wrote the preference.
+        // The tab model must only be read on the UI thread.
+        if (!ThreadUtils.runningOnUiThread()) return;
+        if (!isLastAccessedWindow()) return;
+        TabModelSelector selector = mTabModelSelectorSupplier.get();
+        if (selector == null || !selector.isTabStateInitialized()) return;
+        TabModel regularModel = selector.getModel(/* incognito= */ false);
+        // Incognito-only windows have a stub regular model that always reports zero tabs. Skip
+        // them so they don't inflate the zero bucket.
+        if (regularModel instanceof StubTabModel) return;
+        VerticalTabUtils.recordTabCountOnToggle(regularModel.getCount(), isEnabling);
+    }
+
+    /** Returns whether this window is the most recently accessed Chrome window. */
+    private boolean isLastAccessedWindow() {
+        int lastAccessedWindowId = MultiWindowUtils.getLastAccessedWindowId();
+        // An invalid ID means multi-instance is not supported, so this is the only window.
+        if (lastAccessedWindowId == TabWindowManager.INVALID_WINDOW_ID) return true;
+        return mMultiInstanceManager != null
+                && mMultiInstanceManager.getCurrentInstanceId() == lastAccessedWindowId;
     }
 
     /** Toggle the visibility between horizontal tab strip and vertical tab list. */

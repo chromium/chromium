@@ -74,6 +74,7 @@ import org.chromium.chrome.browser.glic.GlicUtils;
 import org.chromium.chrome.browser.glic.settings.GlicNavigationUtils;
 import org.chromium.chrome.browser.metrics.UmaSessionStats;
 import org.chromium.chrome.browser.metrics.UmaSessionStatsJni;
+import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
@@ -544,6 +545,98 @@ public class TabbedRootUiCoordinatorTest {
 
         // Verify histogram was logged.
         histogramWatcher.assertExpected();
+    }
+
+    @Test
+    @MediumTest
+    @Restriction({DeviceFormFactor.ONLY_TABLET})
+    @EnableFeatures(ChromeFeatureList.ANDROID_VERTICAL_TABS)
+    public void testTabCountOnToggle_ToggleTabStrip() {
+        startWithVerticalTabsDisabledAndTwoTabs();
+        setThisWindowAsLastAccessed();
+        int tabCount = getRegularTabCount();
+
+        // Toggle ON: HT -> VT.
+        var enableWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord("Android.VerticalTabs.TabCountOnToggle.Enable", tabCount)
+                        .expectNoRecords("Android.VerticalTabs.TabCountOnToggle.Disable")
+                        .build();
+        ThreadUtils.runOnUiThreadBlocking(() -> mTabbedRootUiCoordinator.toggleTabStrip());
+        enableWatcher.assertExpected();
+
+        // Toggle OFF: VT -> HT.
+        var disableWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord("Android.VerticalTabs.TabCountOnToggle.Disable", tabCount)
+                        .expectNoRecords("Android.VerticalTabs.TabCountOnToggle.Enable")
+                        .build();
+        ThreadUtils.runOnUiThreadBlocking(() -> mTabbedRootUiCoordinator.toggleTabStrip());
+        disableWatcher.assertExpected();
+    }
+
+    @Test
+    @MediumTest
+    @Restriction({DeviceFormFactor.ONLY_TABLET})
+    @EnableFeatures(ChromeFeatureList.ANDROID_VERTICAL_TABS)
+    public void testTabCountOnToggle_PrefWrite() {
+        startWithVerticalTabsDisabledAndTwoTabs();
+        setThisWindowAsLastAccessed();
+        int tabCount = getRegularTabCount();
+
+        // Writing the preference directly, as the settings page does, also records.
+        var histogramWatcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        "Android.VerticalTabs.TabCountOnToggle.Enable", tabCount);
+        ThreadUtils.runOnUiThreadBlocking(() -> VerticalTabUtils.setVerticalTabsEnabled(true));
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
+    @MediumTest
+    @Restriction({DeviceFormFactor.ONLY_TABLET})
+    @EnableFeatures(ChromeFeatureList.ANDROID_VERTICAL_TABS)
+    public void testTabCountOnToggle_NotLastAccessedWindow() {
+        startWithVerticalTabsDisabledAndTwoTabs();
+        int currentInstanceId =
+                mPage.getActivity().getMultiInstanceMangerForTesting().getCurrentInstanceId();
+        MultiWindowUtils.setLastAccessedWindowIdForTesting(currentInstanceId + 1);
+
+        // Another window was used more recently, so this window should not record.
+        var histogramWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords("Android.VerticalTabs.TabCountOnToggle.Enable")
+                        .expectNoRecords("Android.VerticalTabs.TabCountOnToggle.Disable")
+                        .build();
+        ThreadUtils.runOnUiThreadBlocking(() -> mTabbedRootUiCoordinator.toggleTabStrip());
+        histogramWatcher.assertExpected();
+    }
+
+    /** Starts the activity with Vertical Tabs disabled and two regular tabs open. */
+    private void startWithVerticalTabsDisabledAndTwoTabs() {
+        registerVerticalTabsPrefsResetter();
+        ChromeSharedPreferences.getInstance()
+                .writeBoolean(ChromePreferenceKeys.VERTICAL_TABS_ENABLED, false);
+        mPage = mActivityTestRule.startOnBlankPage();
+        mTabbedRootUiCoordinator =
+                (TabbedRootUiCoordinator) mPage.getActivity().getRootUiCoordinatorForTesting();
+        mActivityTestRule.loadUrlInNewTab(ContentUrlConstants.ABOUT_BLANK_DISPLAY_URL);
+        CriteriaHelper.pollUiThread(() -> getRegularTabCount() == 2);
+    }
+
+    /** Marks the test activity's window as the most recently accessed Chrome window. */
+    private void setThisWindowAsLastAccessed() {
+        MultiWindowUtils.setLastAccessedWindowIdForTesting(
+                mPage.getActivity().getMultiInstanceMangerForTesting().getCurrentInstanceId());
+    }
+
+    private int getRegularTabCount() {
+        return ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        mPage.getActivity()
+                                .getTabModelSelector()
+                                .getModel(/* incognito= */ false)
+                                .getCount());
     }
 
     @Test
