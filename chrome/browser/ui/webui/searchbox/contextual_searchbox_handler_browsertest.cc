@@ -1249,7 +1249,7 @@ IN_PROC_BROWSER_TEST_F(WebuiOmniboxHandlerFullPopupBrowserTest,
     if (!state) {
       return std::nullopt;
     }
-    return state->model_state.user_text;
+    return state->model_state->user_text;
   };
 
   // Attached popup updates a background tab in its own window, while rejecting

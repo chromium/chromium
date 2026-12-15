@@ -88,7 +88,7 @@ WebUIReadOnlyOmnibox::WebUIReadOnlyOmnibox(
 WebUIReadOnlyOmnibox::~WebUIReadOnlyOmnibox() = default;
 
 void WebUIReadOnlyOmnibox::SaveStateToTab(content::WebContents* tab) {
-  const OmniboxEditModel::State state =
+  scoped_refptr<const OmniboxEditModel::State> state =
       controller()->edit_model()->GetStateForTabSwitch();
   // We don't need the `saved_selection_for_focus_change` mechanism because
   // <input> won't actually lose it on blur; though it turns out we have
@@ -97,7 +97,7 @@ void WebUIReadOnlyOmnibox::SaveStateToTab(content::WebContents* tab) {
   tab->SetUserData(
       OmniboxTabHelper::kOmniboxStateKey,
       std::make_unique<OmniboxState>(
-          state, selection_,
+          std::move(state), selection_,
           /*saved_selection_for_focus_change=*/gfx::Range::InvalidRange()));
 }
 
@@ -108,17 +108,23 @@ void WebUIReadOnlyOmnibox::OnTabChanged(content::WebContents* web_contents) {
 
   const OmniboxState* state = static_cast<OmniboxState*>(
       web_contents->GetUserData(OmniboxTabHelper::kOmniboxStateKey));
-  controller()->edit_model()->RestoreState(state ? &state->model_state
+  // Snapshot fields needed after `RestoreState()`, as observer notifications
+  // during `RestoreState()` may re-entrantly replace or destroy `state`.
+  const bool has_state = state != nullptr;
+  const bool should_select_all = has_state &&
+                                 state->model_state->user_input_in_progress &&
+                                 state->model_state->user_text.empty() &&
+                                 state->model_state->keyword.empty();
+  const gfx::Range selection = has_state ? state->selection : gfx::Range();
+  controller()->edit_model()->RestoreState(state ? state->model_state
                                                  : nullptr);
-  if (state) {
-    if (state->model_state.user_input_in_progress &&
-        state->model_state.user_text.empty() &&
-        state->model_state.keyword.empty()) {
+  if (has_state) {
+    if (should_select_all) {
       // See comment in OmniboxEditModel::GetStateForTabSwitch() for details on
       // this.
       SelectAll(true);
     } else {
-      selection_ = state->selection;
+      selection_ = selection;
     }
   }
 

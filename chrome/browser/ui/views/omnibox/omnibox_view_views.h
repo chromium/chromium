@@ -14,6 +14,7 @@
 
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/scoped_observation.h"
 #include "base/supports_user_data.h"
 #include "base/time/time.h"
@@ -60,14 +61,14 @@ class OSExchangeData;
 
 // Stores omnibox state for each tab.
 struct OmniboxState : public base::SupportsUserData::Data {
-  OmniboxState(const OmniboxEditModel::State& model_state,
+  OmniboxState(scoped_refptr<const OmniboxEditModel::State> model_state,
                const gfx::Range& selection,
                const gfx::Range& saved_selection_for_focus_change,
                const bool show_full_url = false);
 
   ~OmniboxState() override;
 
-  const OmniboxEditModel::State model_state;
+  const scoped_refptr<const OmniboxEditModel::State> model_state;
 
   // We store both the actual selection and any saved selection (for when the
   // omnibox is not focused).  This allows us to properly handle cases like

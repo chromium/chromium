@@ -732,15 +732,16 @@ TEST_F(OmniboxEditModelTest, RestoreInvisibleFocusOnlyForVisibleState) {
   // The Omnibox starts out focused. Save that state.
   model()->OnSetFocus(false);
   ASSERT_TRUE(model()->has_focus());
-  OmniboxEditModel::State state = model()->GetStateForTabSwitch();
-  ASSERT_EQ(OMNIBOX_FOCUS_VISIBLE, state.focus_state);
+  scoped_refptr<OmniboxEditModel::State> state =
+      model()->GetStateForTabSwitch();
+  ASSERT_EQ(OMNIBOX_FOCUS_VISIBLE, state->focus_state);
 
   // Remove focus from the Omnibox and confirm it no longer has focus.
   model()->OnKillFocus();
   ASSERT_FALSE(model()->has_focus());
 
   // Restoring the old saved state should not clobber the model's focus state.
-  model()->RestoreState(&state);
+  model()->RestoreState(state);
   EXPECT_FALSE(model()->has_focus());
 }
 
@@ -749,16 +750,99 @@ TEST_F(OmniboxEditModelTest, RestoreInvisibleFocusOnlyForInvisibleState) {
   model()->OnSetFocus(false);
   model()->SetCaretVisibility(false);
   ASSERT_TRUE(model()->has_focus());
-  OmniboxEditModel::State state = model()->GetStateForTabSwitch();
-  ASSERT_EQ(OMNIBOX_FOCUS_INVISIBLE, state.focus_state);
+  scoped_refptr<OmniboxEditModel::State> state =
+      model()->GetStateForTabSwitch();
+  ASSERT_EQ(OMNIBOX_FOCUS_INVISIBLE, state->focus_state);
 
   // Remove focus from the Omnibox and confirm it no longer has focus.
   model()->OnKillFocus();
   ASSERT_FALSE(model()->has_focus());
 
   // Restoring the old saved state should clobber the model's focus state.
-  model()->RestoreState(&state);
+  model()->RestoreState(state);
   EXPECT_TRUE(model()->has_focus());
+}
+
+// Regression test for crbug.com/592737697: observer notifications during
+// `RestoreState()` (e.g. `OnInputInProgress(true)` from `SetUserText()`) may
+// re-entrantly replace or destroy the caller's saved `State`.
+TEST_F(OmniboxEditModelTest, RestoreStateDoesNotUafWhenObserverFreesState) {
+  // Use strings long enough to avoid small-string optimization so freeing
+  // `state` actually frees the backing heap buffers.
+  const std::u16string kUserText =
+      u"https://example.test/long_user_text_exceeding_sso_buffer";
+  const std::u16string kKeyword = u"long_keyword_exceeding_sso_buffer";
+  const std::u16string kPlaceholder = u"long_placeholder_exceeding_sso_buffer";
+
+  auto state = base::MakeRefCounted<OmniboxEditModel::State>(
+      /*user_input_in_progress=*/true, kUserText, kKeyword, kPlaceholder,
+      KeywordState::kKeyword, OmniboxEventProto::TAB, OMNIBOX_FOCUS_VISIBLE,
+      AutocompleteInput());
+
+  bool observer_freed_state = false;
+  EXPECT_CALL(*client(), OnInputInProgress(true)).WillOnce([&]() {
+    state.reset();
+    observer_freed_state = true;
+  });
+
+  model()->RestoreState(state);
+
+  EXPECT_TRUE(observer_freed_state);
+  EXPECT_TRUE(model()->user_input_in_progress());
+  EXPECT_EQ(kUserText, model()->user_text());
+  EXPECT_EQ(kUserText, view()->GetText());
+  EXPECT_EQ(kKeyword, model()->keyword());
+  EXPECT_EQ(kPlaceholder, model()->keyword_placeholder());
+  EXPECT_EQ(KeywordState::kKeyword, model()->keyword_state());
+}
+
+// Verifies that `OmniboxView::SetUserText()` and
+// `OmniboxEditModel::SetUserText()` remain safe if an observer notified by
+// `SetInputInProgress(true)` frees the caller's `text` string.
+TEST_F(OmniboxEditModelTest, SetUserTextDoesNotUafWhenObserverFreesText) {
+  const std::u16string kExpectedText =
+      u"https://example.test/long_user_text_exceeding_sso_buffer";
+  auto text = std::make_unique<std::u16string>(kExpectedText);
+
+  bool observer_freed_text = false;
+  EXPECT_CALL(*client(), OnInputInProgress(true)).WillOnce([&]() {
+    text.reset();
+    observer_freed_text = true;
+  });
+
+  view()->SetUserText(*text, /*update_popup=*/false);
+
+  EXPECT_TRUE(observer_freed_text);
+  EXPECT_TRUE(model()->user_input_in_progress());
+  EXPECT_EQ(kExpectedText, model()->user_text());
+  EXPECT_EQ(kExpectedText, view()->GetText());
+}
+
+// Verifies that `OmniboxView::SetUserText()` does not overwrite the reverted
+// permanent display text with an empty string if an observer notified during
+// `SetUserText()` calls `RevertAll()`.
+TEST_F(OmniboxEditModelTest,
+       SetUserTextPreservesRevertedTextWhenObserverReverts) {
+  const std::u16string kPermanentUrl = u"https://example.test/permanent";
+  location_bar_model()->set_url(GURL(kPermanentUrl));
+  location_bar_model()->set_url_for_display(kPermanentUrl);
+  model()->ResetDisplayTexts();
+  view()->RevertAll();
+  ASSERT_EQ(kPermanentUrl, view()->GetText());
+
+  bool observer_reverted = false;
+  EXPECT_CALL(*client(), OnInputInProgress(false));
+  EXPECT_CALL(*client(), OnInputInProgress(true)).WillOnce([&]() {
+    view()->RevertAll();
+    observer_reverted = true;
+  });
+
+  view()->SetUserText(u"user input", /*update_popup=*/false);
+
+  EXPECT_TRUE(observer_reverted);
+  EXPECT_FALSE(model()->user_input_in_progress());
+  EXPECT_TRUE(model()->user_text().empty());
+  EXPECT_EQ(kPermanentUrl, view()->GetText());
 }
 
 // Tests ConsumeCtrlKey() consumes ctrl key when down, but does not affect ctrl
@@ -850,9 +934,10 @@ TEST_F(OmniboxEditModelTest, CtrlEnterNavigatesToDesiredTLD) {
 
   model()->OnControlKeyChanged(true);
   model()->OpenCurrentSelection();
-  OmniboxEditModel::State state = model()->GetStateForTabSwitch();
+  scoped_refptr<OmniboxEditModel::State> state =
+      model()->GetStateForTabSwitch();
   EXPECT_EQ(GURL("http://www.foo.com/"),
-            state.autocomplete_input.canonicalized_url());
+            state->autocomplete_input.canonicalized_url());
 }
 
 TEST_F(OmniboxEditModelTest, CtrlEnterNavigatesToDesiredTLDTemporaryText) {
@@ -866,9 +951,10 @@ TEST_F(OmniboxEditModelTest, CtrlEnterNavigatesToDesiredTLDTemporaryText) {
 
   model()->OnControlKeyChanged(true);
   model()->OpenCurrentSelection();
-  OmniboxEditModel::State state = model()->GetStateForTabSwitch();
+  scoped_refptr<OmniboxEditModel::State> state =
+      model()->GetStateForTabSwitch();
   EXPECT_EQ(GURL("http://www.foobar.com/"),
-            state.autocomplete_input.canonicalized_url());
+            state->autocomplete_input.canonicalized_url());
 }
 
 TEST_F(OmniboxEditModelTest,
@@ -881,9 +967,10 @@ TEST_F(OmniboxEditModelTest,
 
   model()->OnControlKeyChanged(true);
   model()->OpenCurrentSelection();
-  OmniboxEditModel::State state = model()->GetStateForTabSwitch();
+  scoped_refptr<OmniboxEditModel::State> state =
+      model()->GetStateForTabSwitch();
   EXPECT_EQ(GURL("https://www.example.com/"),
-            state.autocomplete_input.canonicalized_url());
+            state->autocomplete_input.canonicalized_url());
 }
 
 TEST_F(OmniboxEditModelTest, CtrlEnterSelectionNavigatesToDesiredTLDNoMatch) {
