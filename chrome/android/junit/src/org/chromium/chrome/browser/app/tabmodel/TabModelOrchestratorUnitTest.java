@@ -20,6 +20,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.TriState;
 import org.chromium.base.supplier.ObservableSuppliers;
@@ -27,7 +28,6 @@ import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Feature;
 import org.chromium.chrome.browser.compositor.overlays.strip.StripLayoutHelperManager.TabModelStartupInfo;
-import org.chromium.chrome.browser.tab.TabStateStorageServiceFactory;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelectorBase;
 import org.chromium.chrome.browser.tabmodel.TabPersistencePolicy;
@@ -37,7 +37,8 @@ import org.chromium.chrome.browser.tabmodel.TabPersistentStore.TabPersistentStor
 /** Tests for {@link TabModelOrchestrator} */
 @RunWith(BaseRobolectricTestRunner.class)
 public class TabModelOrchestratorUnitTest {
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private TabModel mMockTabModel;
     @Mock private TabModelSelectorBase mMockTabModelSelectorBase;
@@ -52,16 +53,12 @@ public class TabModelOrchestratorUnitTest {
 
     @Before
     public void setUp() {
-
-        when(mMockTabModelSelectorBase.getModel(anyBoolean())).thenReturn(mMockTabModel);
-
         mTabModelOrchestrator = new TabModelOrchestrator();
         mTabModelOrchestrator.initForTesting(
                 mMockTabModelSelectorBase,
                 mMockTabPersistentStore,
                 mTabPersistencePolicy,
                 mMockShadowPersistentStore);
-        when(mTabPersistencePolicy.getMetadataFileName()).thenReturn("metadata");
 
         mObserverCaptor = ArgumentCaptor.forClass(TabPersistentStoreObserver.class);
         mTabModelOrchestrator.wireSelectorAndStore();
@@ -232,9 +229,6 @@ public class TabModelOrchestratorUnitTest {
 
     @Test
     public void testClearState() {
-        when(mMockTabModel.getProfile()).thenReturn(mock());
-        TabStateStorageServiceFactory.setForTesting(mock());
-
         mTabModelOrchestrator.markStoresInitialized();
         assertTrue(mTabModelOrchestrator.areStoresInitialized());
 
@@ -375,6 +369,7 @@ public class TabModelOrchestratorUnitTest {
         }
 
         observer.onInitialized(numIncognitoTabs + numStandardTabs);
+        when(mMockTabModelSelectorBase.getModel(anyBoolean())).thenReturn(mMockTabModel);
         mTabModelOrchestrator.restoreTabs(false);
         verify(mMockShadowPersistentStore).restoreTabs(false);
     }
