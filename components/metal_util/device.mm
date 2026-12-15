@@ -7,12 +7,14 @@
 #import <Metal/Metal.h>
 
 #include "base/logging.h"
+#include "build/build_config.h"
 
 namespace metal {
 
 id<MTLDevice> GetDefaultDevice() {
-  // First attempt to find a low power device to use.
-#if BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC) && defined(ARCH_CPU_X86_64)
+  // First attempt to find a low power device to use. Apple Silicon Macs have a
+  // single unified GPU, and MTLDevice.lowPower is deprecated on Apple Silicon.
   for (id<MTLDevice> device in MTLCopyAllDevices()) {
     if (device.lowPower) {
       return device;

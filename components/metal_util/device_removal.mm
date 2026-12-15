@@ -4,13 +4,20 @@
 
 #include "components/metal_util/device_removal.h"
 
+#include "build/build_config.h"
+
+#if defined(ARCH_CPU_X86_64)
 #import <Metal/Metal.h>
 
 #include "base/process/process.h"
+#endif
 
 namespace metal {
 
 void RegisterGracefulExitOnDeviceRemoval() {
+#if defined(ARCH_CPU_X86_64)
+  // Apple Silicon Macs do not support removable/external GPUs, and
+  // MTLCopyAllDevicesWithObserver is deprecated on Apple Silicon.
   id<NSObject> device_observer = nil;
   // `MTLCopyAllDevicesWithObserver` is the only way to set an observer for the
   // change of the MTLDevice list. Because setting an observer is all that's
@@ -29,6 +36,7 @@ void RegisterGracefulExitOnDeviceRemoval() {
           base::Process::TerminateCurrentProcessImmediately(0);
         }
       });
+#endif  // defined(ARCH_CPU_X86_64)
 }
 
 }  // namespace metal
