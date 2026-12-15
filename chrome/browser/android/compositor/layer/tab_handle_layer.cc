@@ -4,8 +4,8 @@
 
 #include "chrome/browser/android/compositor/layer/tab_handle_layer.h"
 
-#include <math.h>
-
+#include <algorithm>
+#include <cmath>
 #include <numbers>
 #include <vector>
 
@@ -29,10 +29,12 @@ scoped_refptr<TabHandleLayer> TabHandleLayer::Create(
 // static
 void TabHandleLayer::SetConstants(float tab_underline_thickness,
                                   float tab_underline_corner_radius,
-                                  float tab_underline_bottom_margin) {
+                                  float tab_underline_bottom_margin,
+                                  float split_seam_width) {
   tab_underline_thickness_ = tab_underline_thickness;
   tab_underline_corner_radius_ = tab_underline_corner_radius;
   tab_underline_bottom_margin_ = tab_underline_bottom_margin;
+  split_seam_width_ = split_seam_width;
 }
 
 void TabHandleLayer::SetProperties(
@@ -68,7 +70,8 @@ void TabHandleLayer::SetProperties(
     float divider_offset_x,
     float bottom_margin,
     float top_margin,
-    float content_padding_x,
+    float content_padding_start,
+    float content_padding_end,
     float close_button_padding,
     float close_button_extra_offset,
     float close_button_alpha,
@@ -83,6 +86,9 @@ void TabHandleLayer::SetProperties(
     int stroke_width,
     float folio_foot_length,
     float desktop_min_tab_width,
+    tabs::SplitViewPosition split_view_position,
+    int split_seam_inset,
+    SkColor split_seam_color,
     float underline_opacity,
     float underline_shimmer_offset,
     SkColor underline_start_color,
@@ -108,7 +114,8 @@ void TabHandleLayer::SetProperties(
   // margin that is greater than the content size of the layer.  This case can
   // happen at initialization.  The sizes used below are just temp values until
   // the real content sizes arrive.
-  if (margin_width >= width) {
+  if (split_view_position == tabs::SplitViewPosition::kNone &&
+      margin_width >= width) {
     // Shift the left edge over by the adjusted amount for more
     // aesthetic animations.
     x = x - (margin_width - width);
@@ -131,7 +138,7 @@ void TabHandleLayer::SetProperties(
   }
 
   if (title_layer) {
-    unsigned expected_children = 6;
+    unsigned expected_children = 5;
     title_layer_ = title_layer->layer();
     if (tab_->children().size() < expected_children) {
       tab_->AddChild(title_layer_);
@@ -146,24 +153,58 @@ void TabHandleLayer::SetProperties(
     title_layer_ = nullptr;
   }
 
-  decoration_tab_->SetUIResourceId(tab_handle_resource->ui_resource()->id());
-  decoration_tab_->SetAperture(tab_handle_resource->aperture());
-  decoration_tab_->SetFillCenter(true);
-  decoration_tab_->SetBounds(tab_bounds);
-  decoration_tab_->SetBorder(
-      tab_handle_resource->Border(decoration_tab_->bounds()));
+  // For bonded Split View halves, clip the inner edge flush at the seam so the
+  // outer rounded corners and folio foot are preserved while the inner corners
+  // and inner vertical outline stroke are masked out.
+  const bool is_split = split_view_position != tabs::SplitViewPosition::kNone;
+  const bool seam_on_right =
+      is_split &&
+      ((split_view_position == tabs::SplitViewPosition::kStart) != is_rtl);
+  const bool seam_on_left = is_split && !seam_on_right;
+
+  int clip_x = 0;
+  int clip_width = tab_bounds.width();
+  int seam_inset_px = std::max(0, split_seam_inset);
+  if (seam_on_right) {
+    clip_width = std::max(0, tab_bounds.width() - seam_inset_px);
+  } else if (seam_on_left) {
+    clip_x = std::min(tab_bounds.width(), seam_inset_px);
+    clip_width = tab_bounds.width() - clip_x;
+  }
+  decoration_clip_->SetMasksToBounds(is_split);
+  decoration_clip_->SetPosition(gfx::PointF(clip_x, 0));
+  decoration_clip_->SetBounds(gfx::Size(clip_width, tab_bounds.height()));
+
+  auto configure_nine_patch = [&](cc::slim::NinePatchLayer* layer,
+                                  ui::NinePatchResource* resource) {
+    layer->SetUIResourceId(resource->ui_resource()->id());
+    layer->SetAperture(resource->aperture());
+    layer->SetFillCenter(true);
+    int layer_x = 0;
+    int layer_width = tab_bounds.width();
+    if (seam_on_right) {
+      int right_margin =
+          resource->size().width() - resource->aperture().right();
+      layer_width =
+          std::max(resource->size().width(), clip_width + right_margin);
+    } else if (seam_on_left) {
+      int left_margin = resource->aperture().x();
+      layer_width =
+          std::max(resource->size().width(), clip_width + left_margin);
+      layer_x = clip_width - layer_width;
+    }
+    layer->SetPosition(gfx::PointF(layer_x, 0));
+    layer->SetBounds(gfx::Size(layer_width, tab_bounds.height()));
+    layer->SetBorder(resource->Border(layer->bounds()));
+  };
+
+  configure_nine_patch(decoration_tab_.get(), tab_handle_resource);
   decoration_tab_->SetOpacity(opacity_);
 
   // Display the tab outline only for the currently selected tab in group when
   // TabGroupIndicator is enabled.
   if (shouldShowTabOutline && tab_handle_outline_resource) {
-    tab_outline_->SetUIResourceId(
-        tab_handle_outline_resource->ui_resource()->id());
-    tab_outline_->SetAperture(tab_handle_outline_resource->aperture());
-    tab_outline_->SetFillCenter(true);
-    tab_outline_->SetBounds(tab_bounds);
-    tab_outline_->SetBorder(
-        tab_handle_outline_resource->Border(tab_outline_->bounds()));
+    configure_nine_patch(tab_outline_.get(), tab_handle_outline_resource);
     tab_outline_->SetIsDrawable(true);
   } else {
     tab_outline_->SetIsDrawable(false);
@@ -172,8 +213,10 @@ void TabHandleLayer::SetProperties(
   close_button_->SetUIResourceId(close_button_resource->ui_resource()->id());
   close_button_->SetBounds(close_button_resource->size());
 
-  const float padding_right = content_padding_x;
-  const float padding_left = content_padding_x;
+  const float padding_left =
+      is_rtl ? content_padding_end : content_padding_start;
+  const float padding_right =
+      is_rtl ? content_padding_start : content_padding_end;
 
   float close_width = close_button_->bounds().width() - close_button_padding +
                       close_button_extra_offset;
@@ -214,6 +257,28 @@ void TabHandleLayer::SetProperties(
     int divider_x =
         is_rtl ? divider_offset_x : width - divider_width - divider_offset_x;
     end_divider_->SetPosition(gfx::PointF(divider_x, divider_y));
+  }
+
+  // Draw the 1dp inner seam hairline once per Split View pair on the END half
+  // (which renders after START and stays flush within END's side of the seam).
+  int seam_width =
+      split_seam_width_ > 0.0f
+          ? std::max(1, static_cast<int>(std::round(split_seam_width_)))
+          : 0;
+  int seam_height = std::min(divider_resource->size().height(),
+                             tab_bounds.height() - divider_y);
+  if (split_view_position == tabs::SplitViewPosition::kEnd && seam_width > 0 &&
+      clip_width >= seam_width && seam_height > 0) {
+    float seam_x = seam_on_right ? (clip_width - seam_width) : clip_x;
+    split_seam_divider_->SetIsDrawable(true);
+    split_seam_divider_->SetBackgroundColor(
+        SkColor4f::FromColor(split_seam_color));
+    split_seam_divider_->SetBounds(gfx::Size(seam_width, seam_height));
+    split_seam_divider_->SetPosition(gfx::PointF(seam_x, divider_y));
+    split_seam_divider_->SetRoundedCorner(
+        gfx::RoundedCornersF(seam_width / 2.f));
+  } else {
+    split_seam_divider_->SetIsDrawable(false);
   }
 
   float alert_indicator_size = 0.f;
@@ -259,14 +324,15 @@ void TabHandleLayer::SetProperties(
     // 8dp top padding for folio.
     title_y = std::min(content_offset_y, title_y_offset_mid);
 
-    // Hide tab title text when it reached threshold.
+    // Hide tab title text when it reached threshold or when pinned.
     float hide_title_threshold = desktop_min_tab_width;
     if (alert_indicator_size > 0) {
       hide_title_threshold += alert_indicator_size +
                               title_to_alert_indicator_spacing +
                               alert_close_spacing;
     }
-    title_layer->SetShouldHideTitleText(width <= hide_title_threshold);
+    title_layer->SetShouldHideTitleText(is_pinned ||
+                                        width <= hide_title_threshold);
 
     // Hide tab favicon if necessary.
     title_layer->SetShouldHideIcon(should_hide_favicon);
@@ -503,11 +569,13 @@ TabHandleLayer::TabHandleLayer(LayerTitleCache* layer_title_cache)
     : layer_title_cache_(layer_title_cache),
       layer_(cc::slim::Layer::Create()),
       tab_(cc::slim::Layer::Create()),
+      decoration_clip_(cc::slim::Layer::Create()),
       close_button_(cc::slim::UIResourceLayer::Create()),
       close_button_hover_highlight_(cc::slim::UIResourceLayer::Create()),
       close_keyboard_focus_ring_(cc::slim::UIResourceLayer::Create()),
       start_divider_(cc::slim::UIResourceLayer::Create()),
       end_divider_(cc::slim::UIResourceLayer::Create()),
+      split_seam_divider_(cc::slim::SolidColorLayer::Create()),
       alert_indicator_layer_(cc::slim::UIResourceLayer::Create()),
       alert_indicator_overlay_layer_(cc::slim::UIResourceLayer::Create()),
       decoration_tab_(cc::slim::NinePatchLayer::Create()),
@@ -518,8 +586,9 @@ TabHandleLayer::TabHandleLayer(LayerTitleCache* layer_title_cache)
       transform_(new gfx::Transform()) {
   decoration_tab_->SetIsDrawable(true);
 
-  tab_->AddChild(decoration_tab_);
-  tab_->AddChild(tab_outline_);
+  decoration_clip_->AddChild(decoration_tab_);
+  decoration_clip_->AddChild(tab_outline_);
+  tab_->AddChild(decoration_clip_);
   tab_->AddChild(close_button_hover_highlight_);
   tab_->AddChild(alert_indicator_layer_);
   tab_->AddChild(alert_indicator_overlay_layer_);
@@ -533,6 +602,7 @@ TabHandleLayer::TabHandleLayer(LayerTitleCache* layer_title_cache)
   layer_->AddChild(tab_);
   layer_->AddChild(start_divider_);
   layer_->AddChild(end_divider_);
+  layer_->AddChild(split_seam_divider_);
   layer_->AddChild(close_keyboard_focus_ring_);
   layer_->AddChild(underline_end_layer_);
   layer_->AddChild(underline_start_layer_);

@@ -25,6 +25,7 @@
 #include "chrome/browser/android/compositor/tab_strip_ntb_webui_host.h"
 #include "chrome/browser/android/compositor/tab_strip_window_tracker.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/tab/split_view_position.h"
 #include "components/tab_groups/android/tab_group_id_jni_conversion.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "components/viz/common/frame_timing_details.h"
@@ -282,7 +283,8 @@ void TabStripSceneLayer::SetConstants(int32_t reorder_background_top_margin,
 
   TabHandleLayer::SetConstants(tab_underline_thickness,
                                tab_underline_corner_radius,
-                               tab_underline_bottom_margin);
+                               tab_underline_bottom_margin,
+                               /*split_seam_width=*/1.f);
 
   if (activity_creation_uptime_ms > 0) {
     static_cast<TabStripRootLayer*>(layer().get())
@@ -1071,12 +1073,14 @@ void TabStripSceneLayer::PutStripTabLayer(
       alert_indicator_opacity, alert_indicator_overlay_drawable,
       alert_indicator_overlay_rotation, alert_indicator_overlay_width,
       toolbar_width, x, y, width, height, content_offset_y, divider_offset_x,
-      bottom_margin, top_margin, content_padding_x, close_button_padding,
-      close_button_extra_offset, close_button_alpha, is_start_divider_visible,
-      is_end_divider_visible, is_loading, spinner_rotation, opacity,
-      is_keyboard_focused, keyboard_focus_ring_drawable,
-      keyboard_focus_ring_offset, stroke_width, folio_foot_length,
-      desktop_min_tab_width, underline_opacity, underline_shimmer_offset,
+      bottom_margin, top_margin, content_padding_x, content_padding_x,
+      close_button_padding, close_button_extra_offset, close_button_alpha,
+      is_start_divider_visible, is_end_divider_visible, is_loading,
+      spinner_rotation, opacity, is_keyboard_focused,
+      keyboard_focus_ring_drawable, keyboard_focus_ring_offset, stroke_width,
+      folio_foot_length, desktop_min_tab_width, tabs::SplitViewPosition::kNone,
+      /*split_seam_inset=*/0, static_cast<SkColor>(divider_tint),
+      underline_opacity, underline_shimmer_offset,
       static_cast<SkColor>(underline_start_color),
       static_cast<SkColor>(underline_end_color), underline_width_threshold);
 }

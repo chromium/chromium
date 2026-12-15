@@ -1270,6 +1270,7 @@ source_set("unit_tests") {
     "compositor/compositor_view_unittest.cc",
     "compositor/decoration_tab_title_unittest.cc",
     "compositor/layer/content_layer_unittest.cc",
+    "compositor/layer/tab_handle_layer_unittest.cc",
     "compositor/retry_strategy_unittest.cc",
     "compositor/scene_layer/tab_strip_scene_layer_unittest.cc",
     "compositor/tab_content_manager_unittest.cc",

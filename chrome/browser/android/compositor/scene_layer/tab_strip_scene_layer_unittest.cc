@@ -386,24 +386,26 @@ TEST_F(TabStripSceneLayerTest, UnshownTabAndGroupResourcesSkippedSafely) {
     ASSERT_EQ(scene_layer_->group_title_layers_.size(), 1u);
     const auto& handle_children =
         scene_layer_->tab_handle_layers_[0]->layer()->children();
-    ASSERT_EQ(handle_children.size(), 7u);
+    ASSERT_EQ(handle_children.size(), 8u);
     const auto& tab_children = handle_children[0]->children();
-    ASSERT_GE(tab_children.size(), 5u);
+    ASSERT_GE(tab_children.size(), 4u);
+    const auto& decoration_clip_children = tab_children[0]->children();
+    ASSERT_EQ(decoration_clip_children.size(), 2u);
     const auto& group_children =
         scene_layer_->group_title_layers_[0]->layer()->children();
     ASSERT_EQ(group_children.size(), 4u);
 
-    // TabHandleLayer::tab_ children: [1]=tab_outline_,
-    // [2]=close_button_hover_highlight_, [3]=alert_indicator_layer_,
-    // [4]=alert_indicator_overlay_layer_.
+    // TabHandleLayer::decoration_clip_ children: [1]=tab_outline_.
+    // TabHandleLayer::tab_ children: [1]=close_button_hover_highlight_,
+    // [2]=alert_indicator_layer_, [3]=alert_indicator_overlay_layer_.
+    EXPECT_EQ(decoration_clip_children[1]->draws_content(), expected_drawable);
     EXPECT_EQ(tab_children[1]->draws_content(), expected_drawable);
     EXPECT_EQ(tab_children[2]->draws_content(), expected_drawable);
     EXPECT_EQ(tab_children[3]->draws_content(), expected_drawable);
-    EXPECT_EQ(tab_children[4]->draws_content(), expected_drawable);
-    // TabHandleLayer::layer_ children: [3]=close_keyboard_focus_ring_,
-    // [6]=keyboard_focus_ring_.
-    EXPECT_EQ(handle_children[3]->draws_content(), expected_drawable);
-    EXPECT_EQ(handle_children[6]->draws_content(), expected_drawable);
+    // TabHandleLayer::layer_ children: [4]=close_keyboard_focus_ring_,
+    // [7]=keyboard_focus_ring_.
+    EXPECT_EQ(handle_children[4]->draws_content(), expected_drawable);
+    EXPECT_EQ(handle_children[7]->draws_content(), expected_drawable);
     // GroupIndicatorLayer::layer_ children: [3]=keyboard_focus_ring_.
     EXPECT_EQ(group_children[3]->draws_content(), expected_drawable);
   };
@@ -430,15 +432,15 @@ TEST_F(TabStripSceneLayerTest, UnshownTabAndGroupResourcesSkippedSafely) {
   EXPECT_FALSE(fake_resource_manager_.WasRequested(kCloseFocusRingResId));
   const auto& handle_children =
       scene_layer_->tab_handle_layers_[0]->layer()->children();
-  ASSERT_EQ(handle_children.size(), 7u);
+  ASSERT_EQ(handle_children.size(), 8u);
   const auto& tab_children = handle_children[0]->children();
-  ASSERT_GE(tab_children.size(), 5u);
-  EXPECT_FALSE(tab_children[2]->draws_content());
-  ASSERT_EQ(tab_children[2]->children().size(), 1u);
-  EXPECT_TRUE(tab_children[2]->children()[0]->draws_content());
-  EXPECT_EQ(tab_children[2]->children()[0]->position(),
+  ASSERT_GE(tab_children.size(), 4u);
+  EXPECT_FALSE(tab_children[1]->draws_content());
+  ASSERT_EQ(tab_children[1]->children().size(), 1u);
+  EXPECT_TRUE(tab_children[1]->children()[0]->draws_content());
+  EXPECT_EQ(tab_children[1]->children()[0]->position(),
             gfx::PointF(0.0f, 0.0f));
-  EXPECT_FALSE(handle_children[3]->draws_content());
+  EXPECT_FALSE(handle_children[4]->draws_content());
 
   // Hidden/unfocused frame (even with is_close_keyboard_focused=true while
   // close_button_alpha=0.0f): optional lookups are skipped and layers hide.

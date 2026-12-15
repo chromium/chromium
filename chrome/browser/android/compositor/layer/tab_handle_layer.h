@@ -7,6 +7,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/android/compositor/layer/layer.h"
+#include "chrome/browser/tab/split_view_position.h"
 #include "ui/android/resources/resource_manager.h"
 
 namespace cc::slim {
@@ -30,7 +31,8 @@ class TabHandleLayer : public Layer {
       LayerTitleCache* layer_title_cache);
   static void SetConstants(float tab_underline_thickness,
                            float tab_underline_corner_radius,
-                           float tab_underline_bottom_margin);
+                           float tab_underline_bottom_margin,
+                           float split_seam_width);
 
   TabHandleLayer(const TabHandleLayer&) = delete;
   TabHandleLayer& operator=(const TabHandleLayer&) = delete;
@@ -67,7 +69,8 @@ class TabHandleLayer : public Layer {
                      float divider_offset_x,
                      float bottom_margin,
                      float top_margin,
-                     float content_padding_x,
+                     float content_padding_start,
+                     float content_padding_end,
                      float close_button_padding,
                      float close_button_extra_offset,
                      float close_button_alpha,
@@ -82,6 +85,9 @@ class TabHandleLayer : public Layer {
                      int stroke_width,
                      float folio_foot_length,
                      float desktop_min_tab_width,
+                     tabs::SplitViewPosition split_view_position,
+                     int split_seam_inset,
+                     SkColor split_seam_color,
                      float underline_opacity,
                      float underline_shimmer_offset,
                      SkColor underline_start_color,
@@ -96,19 +102,24 @@ class TabHandleLayer : public Layer {
   ~TabHandleLayer() override;
 
  private:
+  friend class TabHandleLayerTest;
+
   UI_ANDROID_EXPORT static inline float tab_underline_thickness_;
   UI_ANDROID_EXPORT static inline float tab_underline_corner_radius_;
   UI_ANDROID_EXPORT static inline float tab_underline_bottom_margin_;
+  UI_ANDROID_EXPORT static inline float split_seam_width_ = 1.f;
 
   raw_ptr<LayerTitleCache> layer_title_cache_;
 
   scoped_refptr<cc::slim::Layer> layer_;
   scoped_refptr<cc::slim::Layer> tab_;
+  scoped_refptr<cc::slim::Layer> decoration_clip_;
   scoped_refptr<cc::slim::UIResourceLayer> close_button_;
   scoped_refptr<cc::slim::UIResourceLayer> close_button_hover_highlight_;
   scoped_refptr<cc::slim::UIResourceLayer> close_keyboard_focus_ring_;
   scoped_refptr<cc::slim::UIResourceLayer> start_divider_;
   scoped_refptr<cc::slim::UIResourceLayer> end_divider_;
+  scoped_refptr<cc::slim::SolidColorLayer> split_seam_divider_;
   scoped_refptr<cc::slim::UIResourceLayer> alert_indicator_layer_;
   scoped_refptr<cc::slim::UIResourceLayer> alert_indicator_overlay_layer_;
   scoped_refptr<cc::slim::NinePatchLayer> decoration_tab_;
