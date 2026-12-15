@@ -76,6 +76,7 @@ void TabStripViewLayout::BeforeApplyLayout(
   TabStripView* tab_strip_view = views::AsViewClass<TabStripView>(host_view());
   CHECK(tab_strip_view);
   if (tab_strip_view->width() <= 0) {
+    tab_strip_view->seam_container_overlap_ = 0;
     return;
   }
 
@@ -85,6 +86,19 @@ void TabStripViewLayout::BeforeApplyLayout(
   const views::ChildLayout* unpinned_layout =
       layout.GetLayoutFor(unpinned_tabs_scroll_view);
   CHECK(unpinned_layout);
+  views::ScrollView* pinned_tabs_scroll_view =
+      tab_strip_view->pinned_tabs_scroll_view();
+  CHECK(pinned_tabs_scroll_view);
+  const views::ChildLayout* pinned_layout =
+      layout.GetLayoutFor(pinned_tabs_scroll_view);
+  CHECK(pinned_layout);
+  tab_strip_view->seam_container_overlap_ =
+      (pinned_layout->bounds.width() > 0 && unpinned_layout->bounds.width() > 0)
+          ? std::clamp(
+                pinned_layout->bounds.right() - unpinned_layout->bounds.x(), 0,
+                TabStyle::Get()->GetTabOverlap())
+          : 0;
+
   const auto* unpinned_container = tab_strip_view->GetUnpinnedTabsContainer();
   const int unpinned_preferred_width =
       unpinned_tabs_scroll_view->GetPreferredSize({}).width();
@@ -97,12 +111,6 @@ void TabStripViewLayout::BeforeApplyLayout(
       unpinned_container &&
       unpinned_layout->bounds.width() < min_unpinned_width);
 
-  views::ScrollView* pinned_tabs_scroll_view =
-      tab_strip_view->pinned_tabs_scroll_view();
-  CHECK(pinned_tabs_scroll_view);
-  const views::ChildLayout* pinned_layout =
-      layout.GetLayoutFor(pinned_tabs_scroll_view);
-  CHECK(pinned_layout);
   const int pinned_preferred_width =
       pinned_tabs_scroll_view->GetPreferredSize({}).width();
   pinned_tabs_scroll_view->SetDrawOverflowIndicator(
@@ -159,11 +167,6 @@ views::ProposedLayout TabStripViewLayout::CalculateHorizontalLayout(
     pinned_width = CalculatePinnedContainerMainAxisSize(
         pinned_preferred_width, unpinned_preferred_width,
         available_width.value(), /*min_pinned_size=*/0);
-    if (has_unpinned && pinned_width < pinned_preferred_width) {
-      pinned_width = CalculatePinnedContainerMainAxisSize(
-          pinned_preferred_width, unpinned_preferred_width + tab_overlap / 2,
-          available_width.value(), /*min_pinned_size=*/0);
-    }
   }
 
   const bool is_pinned_overflowing = pinned_width < pinned_preferred_width;
@@ -182,8 +185,7 @@ views::ProposedLayout TabStripViewLayout::CalculateHorizontalLayout(
       pinned_bounds, views::SizeBounds(pinned_width, container_height));
 
   if (pinned_width > 0) {
-    int container_overlap =
-        is_pinned_overflowing ? tab_overlap / 2 : tab_overlap;
+    int container_overlap = tab_overlap;
     const int single_pinned_width =
         TabStyle::Get()->GetPinnedWidth(/*is_split=*/false);
     if (single_pinned_width > 0 && pinned_width < single_pinned_width) {

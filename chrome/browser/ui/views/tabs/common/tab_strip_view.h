@@ -79,7 +79,7 @@ class TabStripView final : public views::View,
   }
 
   // Returns `scroll_view`'s local bounds (mirrored for RTL) inset by any
-  // active horizontal overflow indicator overlaps or seam padding.
+  // active horizontal overflow indicator overlaps.
   gfx::Rect GetScrollViewUnmaskedBounds(
       const views::ScrollView* scroll_view) const;
 
@@ -237,8 +237,18 @@ class TabStripView final : public views::View,
   bool is_collapsed_ = false;
   bool are_separators_hidden_ = false;
   bool is_drawing_pinned_above_unpinned_ = false;
+  // Prevents overflow indicator visibility and scroll callbacks triggered
+  // mid-layout from running UpdateScrollViewLayers() with stale bounds before
+  // TabStripView::Layout() runs its final post-layout update.
+  bool is_in_layout_ = false;
   int leading_overlap_ = 0;
   int trailing_overlap_ = 0;
+  // Horizontal overlap between `pinned_tabs_scroll_view_` and
+  // `unpinned_tabs_scroll_view_`, updated in
+  // `TabStripViewLayout::BeforeApplyLayout()` so mid-layout scroll-to-fit
+  // callbacks see the proposed seam overlap before both scroll views update
+  // bounds.
+  int seam_container_overlap_ = 0;
 
   // Used for seek time metrics from the time the mouse enters the tabstrip.
   std::optional<base::TimeTicks> mouse_entered_tabstrip_time_;
