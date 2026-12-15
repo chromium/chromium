@@ -47,6 +47,7 @@
 #include "components/autofill/core/browser/network/autofill_ai/autofill_ai_personal_context_access_manager.h"
 #include "components/autofill/core/browser/network/autofill_ai/mock_autofill_ai_personal_context_access_manager.h"
 #include "components/autofill/core/browser/network/autofill_ai/mock_wallet_pass_access_manager.h"
+#include "components/autofill/core/browser/network/autofill_ai/wallet_pass_access_manager.h"
 #include "components/autofill/core/browser/payments/test_payments_autofill_client.h"
 #include "components/autofill/core/browser/payments/wallet_reminder_notice_manager.h"
 #include "components/autofill/core/browser/proto/server.pb.h"
@@ -244,6 +245,12 @@ class AutofillAiManagerTest
     autofill_client().SetUpPrefsAndIdentityForAutofillAi();
     autofill_client().set_personal_context_access_manager(&pcontext_manager_);
     autofill_client().GetEntityDataManager()->SetReauthAvailability(true);
+    ON_CALL(*autofill_client().GetWalletPassAccessManager(),
+            GetDetailsForUpsertPass)
+        .WillByDefault(RunOnceCallbackRepeatedly<1>(
+            WalletPassAccessManager::GetDetailsForUpsertPassResponse{
+                .user_eligibility =
+                    WalletPassAccessManager::UserEligibility::kIneligible}));
     manager_ = std::make_unique<AutofillAiManager>(&autofill_client(),
                                                    &strike_database_);
   }

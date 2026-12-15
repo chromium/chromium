@@ -745,7 +745,7 @@ BASE_FEATURE(kAutofillEnableSingleFieldExtractionOnInadmissibleUrls,
 // When enabled, shows the Wallet Disclosure Notice after submitting a form with
 // a public pass.
 BASE_FEATURE(kAutofillEnableWalletDisclosureNoticePublicPass,
-             base::FEATURE_DISABLED_BY_DEFAULT);
+             base::FEATURE_ENABLED_BY_DEFAULT);
 
 // When enabled, shows the Wallet Reminder Notice after submitting a form with a
 // non-private (public) pass.

@@ -2116,7 +2116,7 @@
             ]
         }
     ],
-    "AutofillAiWalletReminderAndDisclosureNotice": [
+    "AutofillAiWalletReminderNotice": [
         {
             "platforms": [
                 "android",
@@ -2131,7 +2131,6 @@
                 {
                     "name": "Enabled",
                     "enable_features": [
-                        "AutofillEnableWalletDisclosureNoticePublicPass",
                         "AutofillEnableWalletReminderNoticePublicPass"
                     ]
                 }
