@@ -15,6 +15,7 @@ import org.chromium.base.ContextUtils;
 import org.chromium.base.IntentUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 
 import java.util.Base64;
@@ -119,6 +120,46 @@ public final class ProfileTokenUtils {
         assert intent.getIdentifier() == null
                 : "Intent already has an identifier: " + intent.getIdentifier();
         putProfileToken(intent, encodeToken(profile));
+    }
+
+    /**
+     * Adds the owning regular {@link Profile} ({@link Profile#getOriginalProfile()}) of {@code
+     * profile} to {@code intent} via {@link #addProfileToIntent} when {@link
+     * ChromeFeatureList#sAndroidMultiprofile} is enabled.
+     *
+     * <p>No-op if the feature is disabled. Asserts that neither {@code profile} nor its original
+     * profile has started shutting down, and preserves {@link #addProfileToIntent}'s assertion that
+     * {@code intent} does not already have an identifier.
+     *
+     * @param profile The {@link Profile} whose original regular Profile should be attached.
+     * @param intent The fresh intent that will store the original {@link Profile}.
+     */
+    public static void maybeAddOriginalProfileToIntent(Profile profile, Intent intent) {
+        if (!ChromeFeatureList.sAndroidMultiprofile.isEnabled()) return;
+        assert !profile.shutdownStarted();
+        Profile originalProfile = profile.getOriginalProfile();
+        assert !originalProfile.shutdownStarted();
+        addProfileToIntent(originalProfile, intent);
+    }
+
+    /**
+     * Adds the owning regular {@link Profile} of {@code profile} to {@code intent} via {@link
+     * #maybeAddOriginalProfileToIntent} when {@link ChromeFeatureList#sAndroidMultiprofile} is
+     * enabled and {@code intent} does not already carry a trusted Profile token ({@link
+     * #hasProfileToken(Intent)}).
+     *
+     * <p>Preserves any existing trusted current or legacy Profile token on {@code intent}. When
+     * absent, delegates to {@link #maybeAddOriginalProfileToIntent}, asserting that neither {@code
+     * profile} nor its original profile has started shutting down and that {@code intent} does not
+     * already have an {@link Intent#getIdentifier() identifier}.
+     *
+     * @param profile The {@link Profile} whose original regular Profile should be attached.
+     * @param intent The intent that may already carry a Profile token.
+     */
+    public static void maybeAddOriginalProfileToIntentIfAbsent(Profile profile, Intent intent) {
+        if (!ChromeFeatureList.sAndroidMultiprofile.isEnabled()) return;
+        if (hasProfileToken(intent)) return;
+        maybeAddOriginalProfileToIntent(profile, intent);
     }
 
     private static void putProfileToken(Intent intent, String encodedToken) {

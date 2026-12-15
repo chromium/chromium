@@ -9,6 +9,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.AdditionalMatchers.aryEq;
 import static org.mockito.ArgumentMatchers.any;
@@ -35,6 +36,9 @@ import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.IntentUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.Features.DisableFeatures;
+import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 import org.chromium.ui.base.TestActivity;
 
@@ -51,12 +55,14 @@ public class ProfileTokenUtilsTest {
     private static final String ENCODED_TOKEN = "CgdEZWZhdWx0";
     private static final byte[] OTHER_TOKEN_BYTES =
             "\n\tProfile 1".getBytes(StandardCharsets.UTF_8);
+    private static final String OTHER_ENCODED_TOKEN = encodeBytes(OTHER_TOKEN_BYTES);
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Mock private ProfileResolver.Natives mProfileResolverNatives;
     @Mock private Profile mProfile;
     @Mock private Profile mOtherProfile;
+    @Mock private Profile mOtrProfile;
     @Captor private ArgumentCaptor<Callback<Profile>> mCallbackArgumentCaptor;
 
     @Before
@@ -65,6 +71,9 @@ public class ProfileTokenUtilsTest {
         when(mProfileResolverNatives.tokenizeProfileToBytes(mProfile)).thenReturn(TOKEN_BYTES);
         when(mProfileResolverNatives.tokenizeProfileToBytes(mOtherProfile))
                 .thenReturn(OTHER_TOKEN_BYTES);
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        when(mOtherProfile.getOriginalProfile()).thenReturn(mOtherProfile);
+        when(mOtrProfile.getOriginalProfile()).thenReturn(mProfile);
     }
 
     @Test
@@ -483,6 +492,131 @@ public class ProfileTokenUtilsTest {
         assertNull(ProfileTokenUtils.getOriginalProfileBaseName("not base64!"));
         assertNull(ProfileTokenUtils.getOriginalProfileBaseName(""));
         assertNull(ProfileTokenUtils.getOriginalProfileBaseName(emptyRelativePathToken));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testMaybeAddOriginalProfileToIntent_RegularProfile() {
+        Intent intent = createIntent();
+        ProfileTokenUtils.maybeAddOriginalProfileToIntent(mProfile, intent);
+        assertTrue(ProfileTokenUtils.hasProfileToken(intent));
+        assertEquals(ENCODED_TOKEN, ProfileTokenUtils.getProfileToken(intent));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testMaybeAddOriginalProfileToIntent_OtrProfile() {
+        Intent intent = createIntent();
+        ProfileTokenUtils.maybeAddOriginalProfileToIntent(mOtrProfile, intent);
+        assertTrue(ProfileTokenUtils.hasProfileToken(intent));
+        assertEquals(ENCODED_TOKEN, ProfileTokenUtils.getProfileToken(intent));
+        verify(mProfileResolverNatives, never()).tokenizeProfileToBytes(mOtrProfile);
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testMaybeAddOriginalProfileToIntent_FeatureDisabled() {
+        Intent intent = createIntent();
+        ProfileTokenUtils.maybeAddOriginalProfileToIntent(mProfile, intent);
+        assertFalse(ProfileTokenUtils.hasProfileToken(intent));
+        assertNull(ProfileTokenUtils.getProfileToken(intent));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testMaybeAddOriginalProfileToIntent_ShuttingDownProfile() {
+        when(mProfile.shutdownStarted()).thenReturn(true);
+        Intent intent = createIntent();
+        assertThrows(
+                AssertionError.class,
+                () -> ProfileTokenUtils.maybeAddOriginalProfileToIntent(mProfile, intent));
+        assertFalse(ProfileTokenUtils.hasProfileToken(intent));
+        verify(mProfile, never()).getOriginalProfile();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testMaybeAddOriginalProfileToIntent_ShuttingDownOriginalProfile() {
+        when(mProfile.shutdownStarted()).thenReturn(true);
+        Intent intent = createIntent();
+        assertThrows(
+                AssertionError.class,
+                () -> ProfileTokenUtils.maybeAddOriginalProfileToIntent(mOtrProfile, intent));
+        assertFalse(ProfileTokenUtils.hasProfileToken(intent));
+        verify(mProfileResolverNatives, never()).tokenizeProfileToBytes(any());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testMaybeAddOriginalProfileToIntent_ExistingIdentifierAsserts() {
+        Intent intent = createIntent();
+        intent.setIdentifier("custom_identifier");
+        assertThrows(
+                AssertionError.class,
+                () -> ProfileTokenUtils.maybeAddOriginalProfileToIntent(mProfile, intent));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testMaybeAddOriginalProfileToIntentIfAbsent_AttachesWhenAbsent() {
+        Intent intent = createIntent();
+        ProfileTokenUtils.maybeAddOriginalProfileToIntentIfAbsent(mOtrProfile, intent);
+        assertTrue(ProfileTokenUtils.hasProfileToken(intent));
+        assertEquals(ENCODED_TOKEN, ProfileTokenUtils.getProfileToken(intent));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testMaybeAddOriginalProfileToIntentIfAbsent_PreservesExistingToken() {
+        Intent intent = createIntent();
+        ProfileTokenUtils.addProfileToIntent(mOtherProfile, intent);
+
+        ProfileTokenUtils.maybeAddOriginalProfileToIntentIfAbsent(mProfile, intent);
+        assertTrue(ProfileTokenUtils.hasProfileToken(intent));
+        assertEquals(OTHER_ENCODED_TOKEN, ProfileTokenUtils.getProfileToken(intent));
+        verify(mProfileResolverNatives, never()).tokenizeProfileToBytes(mProfile);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testMaybeAddOriginalProfileToIntentIfAbsent_PreservesLegacyToken() {
+        Intent intent = createIntent();
+        IntentUtils.addTrustedIntentExtras(intent);
+        intent.putExtra(ProfileTokenUtils.Constants.LEGACY_PROFILE_TOKEN_EXTRA, LEGACY_TOKEN);
+
+        ProfileTokenUtils.maybeAddOriginalProfileToIntentIfAbsent(mOtherProfile, intent);
+
+        assertTrue(ProfileTokenUtils.hasProfileToken(intent));
+        assertNull(ProfileTokenUtils.getProfileToken(intent));
+        assertTrue(intent.hasExtra(ProfileTokenUtils.Constants.LEGACY_PROFILE_TOKEN_EXTRA));
+        assertEquals(
+                LEGACY_TOKEN,
+                IntentUtils.safeGetStringExtra(
+                        intent, ProfileTokenUtils.Constants.LEGACY_PROFILE_TOKEN_EXTRA));
+        assertFalse(intent.hasExtra(ProfileTokenUtils.Constants.PROFILE_TOKEN_EXTRA));
+        verify(mProfileResolverNatives, never()).tokenizeProfileToBytes(any());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testMaybeAddOriginalProfileToIntentIfAbsent_ExistingIdentifierAsserts() {
+        Intent intent = createIntent();
+        intent.setIdentifier("custom_identifier");
+
+        assertThrows(
+                AssertionError.class,
+                () -> ProfileTokenUtils.maybeAddOriginalProfileToIntentIfAbsent(mProfile, intent));
+        assertEquals("custom_identifier", intent.getIdentifier());
+        assertFalse(ProfileTokenUtils.hasProfileToken(intent));
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testMaybeAddOriginalProfileToIntentIfAbsent_FeatureDisabled() {
+        Intent intent = createIntent();
+        ProfileTokenUtils.maybeAddOriginalProfileToIntentIfAbsent(mProfile, intent);
+        assertFalse(ProfileTokenUtils.hasProfileToken(intent));
+        assertNull(ProfileTokenUtils.getProfileToken(intent));
     }
 
     private static Intent createIntent() {
