@@ -23,11 +23,11 @@ body {
 
 #wrapper {
   width: 100vw;
-  height: 100vh;
+  min-height: 100vh;
   padding: 16px;
   box-sizing: border-box;
   display: grid;
-  place-items: center;
+  place-items: safe center;
 }
 
 #content {
@@ -62,13 +62,21 @@ body {
 #links-container {
   display: flex;
   flex-direction: row;
+  flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
 }
 
 #learn-more-link,
 #back-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 8px;
+  box-sizing: border-box;
   font: 14px/20px Google Sans, Roboto, Arial, sans-serif;
   text-align: center;
   color: var(--link-text-color);

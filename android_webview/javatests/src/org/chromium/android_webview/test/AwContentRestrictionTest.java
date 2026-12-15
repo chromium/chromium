@@ -6,6 +6,8 @@ package org.chromium.android_webview.test;
 
 import static androidx.test.espresso.intent.Intents.intending;
 
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.not;
 
 import android.app.Activity;
@@ -50,6 +52,7 @@ import org.chromium.net.test.util.TestWebServer;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -73,6 +76,7 @@ public class AwContentRestrictionTest extends AwParameterizedTest {
     private static final String REDIRECT_SITE_PATH = "/redirect.html";
     private static final String REQUEST_BYPASSED_THROTTLE_HISTOGRAM =
             "Android.WebView.ContentRestriction.RequestBypassedThrottleReason";
+    private static final double MIN_TOUCH_TARGET_SIZE_PX = 48.0;
 
     private AwContents mAwContents;
     private TestWebServer mWebServer;
@@ -188,6 +192,25 @@ public class AwContentRestrictionTest extends AwParameterizedTest {
     private void clickLinkById(String id) throws Exception {
         final String script = "document.getElementById('" + id + "').click()";
         mActivityTestRule.executeJavaScriptAndWaitForResult(mAwContents, mContentsClient, script);
+    }
+
+    private void assertMinTouchTargetSize(String id) throws Exception {
+        for (String dimension : new String[] {"width", "height"}) {
+            String script =
+                    String.format(
+                            Locale.US,
+                            "document.getElementById('%s').getBoundingClientRect().%s",
+                            id,
+                            dimension);
+            double size =
+                    Double.parseDouble(
+                            mActivityTestRule.executeJavaScriptAndWaitForResult(
+                                    mAwContents, mContentsClient, script));
+            assertThat(
+                    "Element " + id + " " + dimension,
+                    size,
+                    greaterThanOrEqualTo(MIN_TOUCH_TARGET_SIZE_PX));
+        }
     }
 
     private boolean isElementVisible(String id) {
@@ -370,6 +393,24 @@ public class AwContentRestrictionTest extends AwParameterizedTest {
         mActivityTestRule.loadUrlAsync(mAwContents, mWebServer.getResponseUrl(BLOCKED_SITE_PATH));
         waitForInterstitialPageLoad();
         Assert.assertFalse("Go back link should be hidden", isElementVisible(GO_BACK_LINK_ID));
+    }
+
+    @Test
+    @MediumTest
+    @Feature({"AndroidWebView"})
+    @EnableFeatures({AwFeatures.WEBVIEW_CONTENT_RESTRICTION_SUPPORT})
+    public void testInterstitialLinksMeetMinTouchTargetSize() throws Throwable {
+        // Navigate to an allowed site first so both Back and Learn more links are visible.
+        mActivityTestRule.loadUrlSync(
+                mAwContents,
+                mContentsClient.getOnPageFinishedHelper(),
+                mWebServer.getResponseUrl(ALLOWED_SITE_1_PATH));
+        mActivityTestRule.loadUrlAsync(mAwContents, mWebServer.getResponseUrl(BLOCKED_SITE_PATH));
+        waitForInterstitialPageLoad();
+        Assert.assertTrue("Go back link should be visible", isElementVisible(GO_BACK_LINK_ID));
+
+        assertMinTouchTargetSize(GO_BACK_LINK_ID);
+        assertMinTouchTargetSize(LEARN_MORE_LINK_ID);
     }
 
     @Test
