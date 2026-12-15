@@ -34,6 +34,14 @@ class WebState;
 - (void)startRecognitionOnViewController:(UIViewController*)viewController
                                 webState:(web::WebState*)webState;
 
+// Same as `-startRecognitionOnViewController:webState:`, attributing the
+// attempt to `entryPoint` for metrics. `-startRecognitionOnViewController:
+// webState:` remains until legacy Voice Search is removed (crbug.com/549858749)
+// so stopping TTS playback does not count as an attempt.
+- (void)startRecognitionOnViewController:(UIViewController*)viewController
+                                webState:(web::WebState*)webState
+                              entryPoint:(VoiceSearchEntryPoint)entryPoint;
+
 // Dismiss the mic permission help UI if shown.
 - (void)dismissMicPermissionHelp;
 
@@ -57,19 +65,6 @@ class WebState;
 
 // Whether the Text To Speech audio is currently playing.
 @property(nonatomic, readonly) BOOL audioPlaying;
-
-@optional
-
-// Same as `-startRecognitionOnViewController:webState:`, attributing the
-// attempt to `entryPoint` for metrics. Callers should use this method when the
-// controller responds to it.
-// TODO(crbug.com/571185104): Make this required once all providers implement
-// it. `-startRecognitionOnViewController:webState:` remains until legacy Voice
-// Search is removed (crbug.com/549858749) so stopping TTS playback does not
-// count as an attempt.
-- (void)startRecognitionOnViewController:(UIViewController*)viewController
-                                webState:(web::WebState*)webState
-                              entryPoint:(VoiceSearchEntryPoint)entryPoint;
 
 @end
 

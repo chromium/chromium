@@ -812,20 +812,9 @@ bool IsFullscreenNextIAEnabled() {
   [self.viewForCurrentWebState endEditing:NO];
 
   // Present voice search.
-  // TODO(crbug.com/571185104): Drop selector check once all providers implement
-  // the entry point method.
-  if ([_voiceSearchController
-          respondsToSelector:@selector(startRecognitionOnViewController:
-                                       webState:entryPoint:)]) {
-    [_voiceSearchController
-        startRecognitionOnViewController:self
-                                webState:self.currentWebState
-                              entryPoint:entryPoint];
-  } else {
-    [_voiceSearchController
-        startRecognitionOnViewController:self
-                                webState:self.currentWebState];
-  }
+  [_voiceSearchController startRecognitionOnViewController:self
+                                                  webState:self.currentWebState
+                                                entryPoint:entryPoint];
   [_browserCoordinatorHandler hideComposebox];
 }
 
