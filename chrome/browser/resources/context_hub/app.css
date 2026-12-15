@@ -10,32 +10,88 @@
  * #css_wrapper_metadata_end */
 
 :host {
+  background-color: var(
+      --color-sys-surface2, var(--cr-fallback-color-surface2));
   color: var(--cr-primary-text-color);
   display: flex;
+  flex-direction: column;
   height: 100vh;
   overflow: hidden;
 }
 
-aside {
-  border-inline-end: 1px solid var(--cr-separator-color);
+.webui-header {
+  align-items: center;
   box-sizing: border-box;
+  display: flex;
   flex-shrink: 0;
-  width: 240px;
+  height: 56px;
+  justify-content: space-between;
+  padding-inline: 24px;
+  width: 100%;
 }
 
 .logo-section {
   align-items: center;
   display: flex;
-  font-size: 20px;
-  font-weight: 600;
+  font-size: 22px;
+  font-weight: 500;
+  gap: 16px;
+  line-height: 22px;
+}
+
+.logo-section cr-icon {
+  --iron-icon-height: 24px;
+  --iron-icon-width: 24px;
+}
+
+.header-actions {
+  align-items: center;
+  display: flex;
+  gap: 16px;
+}
+
+.give-feedback-button {
+  --cr-button-background-color: transparent;
+  --cr-button-border-color: var(
+      --color-sys-tonal-outline, var(--cr-fallback-color-tonal-outline));
+  --cr-button-text-color: var(--cr-link-color);
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  height: 36px;
+  padding-inline: 12px;
+}
+
+.feedback-toggle-container {
+  align-items: center;
+  display: flex;
   gap: 12px;
-  margin-bottom: 32px;
-  padding-block-start: 24px;
-  padding-inline: 24px;
+}
+
+.feedback-toggle-label {
+  color: var(--cr-primary-text-color);
+  font-size: 13px;
+  font-weight: 500;
+  user-select: none;
+}
+
+.page-split {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  width: 100%;
+}
+
+aside {
+  box-sizing: border-box;
+  flex-shrink: 0;
+  padding-top: 32px;
+  width: 250px;
 }
 
 #selector {
-  padding-inline-end: 12px;
+  padding-inline-end: 24px;
 }
 
 .content-area {
@@ -43,13 +99,7 @@ aside {
   flex: 1;
   min-width: 0;
   overflow-y: auto;
-  padding: 32px;
-  scrollbar-width: none;
-}
-
-.content-area:has(> ai-taskbox) {
-  background-color: var(
-      --color-sys-surface2, var(--cr-fallback-color-surface2));
+  padding: 28px 24px 36px;
 }
 
 .content-area.side-panel {
@@ -58,8 +108,8 @@ aside {
   padding: 0;
 }
 
-.content-area::-webkit-scrollbar {
-  display: none;
+.view-host {
+  display: contents;
 }
 
 .cr-nav-menu-item.disabled {

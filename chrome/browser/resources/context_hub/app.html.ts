@@ -9,16 +9,41 @@ import type {ContextHubAppElement} from './app.js';
 export function getHtml(this: ContextHubAppElement) {
   // clang-format off
   return html`
-<!-- SIDEBAR -->
 ${!this.isSidePanel_ ? html`
-  <aside>
-    <div>
-      <!-- Logo Section -->
-      <div class="logo-section">
-        <cr-icon icon="cr:chrome-product"></cr-icon>
-        <span id="sidebar-logo-text">Context Hub</span>
+  <header class="webui-header">
+    <div class="logo-section">
+      <cr-icon icon="cr:chrome-product"></cr-icon>
+      <span id="header-logo-text">Context Hub</span>
+    </div>
+    ${this.currentView_ === 'launchpad' && this.launchpadEnabled_ ? html`
+      <div class="header-actions">
+        ${this.feedbackModeEnabled_ ? html`
+          <cr-button id="giveFeedbackButton"
+              class="give-feedback-button"
+              @click="${this.onGiveFeedbackClick_}">
+            <cr-icon slot="prefix-icon" icon="context-hub:feedback"></cr-icon>
+            Give feedback
+          </cr-button>
+        ` : ''}
+        <div class="feedback-toggle-container">
+          <span id="feedbackModeLabel" class="feedback-toggle-label">
+            Feedback mode
+          </span>
+          <cr-toggle id="feedbackModeToggle"
+              ?checked="${this.feedbackModeEnabled_}"
+              aria-labelledby="feedbackModeLabel"
+              @change="${this.onFeedbackModeToggleChange_}">
+          </cr-toggle>
+        </div>
       </div>
+    ` : ''}
+  </header>
+` : ''}
 
+<div class="page-split">
+  <!-- SIDEBAR -->
+  ${!this.isSidePanel_ ? html`
+    <aside>
       <!-- Navigation Links -->
       <cr-menu-selector id="selector" selectable="a:not(.disabled)"
           selected-attribute="selected" attr-for-selected="data-route"
@@ -65,13 +90,25 @@ ${!this.isSidePanel_ ? html`
           </a>
         ` : ''}
       </cr-menu-selector>
-    </div>
-  </aside>
-` : ''}
+    </aside>
+  ` : ''}
 
-<!-- CONTENT AREA -->
-<div class="content-area ${this.isSidePanel_ ? 'side-panel' : ''}"
-    .innerHTML="${this.getCurrentViewElement_()}">
+  <!-- CONTENT AREA -->
+  <div class="content-area ${this.isSidePanel_ ? 'side-panel' : ''}">
+    <if expr="not is_android">
+    ${this.currentView_ === 'launchpad' && this.launchpadEnabled_ ? html`
+      <ai-taskbox .feedbackModeEnabled="${this.feedbackModeEnabled_}">
+      </ai-taskbox>
+    ` : html`
+      <div class="view-host" .innerHTML="${this.getCurrentViewElement_()}">
+      </div>
+    `}
+    </if>
+    <if expr="is_android">
+    <div class="view-host" .innerHTML="${this.getCurrentViewElement_()}">
+    </div>
+    </if>
+  </div>
 </div>`;
   // clang-format on
 }

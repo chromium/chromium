@@ -246,6 +246,12 @@
   gap: 2px;
 }
 
+@media (forced-colors: active) {
+  .deadline-chip {
+    border-color: CanvasText;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .references-toggle-icon {
     transition: none;
@@ -254,23 +260,13 @@
 
 @container (max-width: 520px) {
   .todo-content {
-    align-items: stretch;
+    align-items: flex-start;
     flex-direction: column;
     gap: 12px;
   }
 
-  .todo-main {
-    gap: 12px;
-  }
-
   .todo-actions {
+    align-self: flex-end;
     flex-wrap: wrap;
-    justify-content: flex-end;
-  }
-}
-
-@media (forced-colors: active) {
-  .deadline-chip {
-    border-color: CanvasText;
   }
 }

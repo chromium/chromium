@@ -3,11 +3,9 @@
 // found in the LICENSE file.
 
 import './todo_item.js';
-import '//resources/cr_elements/cr_button/cr_button.js';
 import '//resources/cr_elements/cr_collapse/cr_collapse.js';
 import '//resources/cr_elements/cr_expand_button/cr_expand_button.js';
 import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
-import '//resources/cr_elements/cr_toggle/cr_toggle.js';
 import '//resources/cr_elements/icons.html.js';
 
 import {loadTimeData} from '//resources/js/load_time_data.js';
@@ -21,8 +19,6 @@ import type {LaunchpadTask, TaskFeedback, TasksGenerationMetadata} from '../laun
 import {getCss} from './ai_taskbox.css.js';
 import {getHtml} from './ai_taskbox.html.js';
 import type {TodoItemElement} from './todo_item.js';
-
-const GENERAL_FEEDBACK_FORM_URL = 'https://forms.gle/sfEC2J7QBuz6zmbD7';
 
 function convertMojoTimeToDate(mojoTime: Time|null): Date|null {
   if (!mojoTime || mojoTime.internalValue <= 0n) {
@@ -57,7 +53,7 @@ export class AiTaskboxElement extends CrLitElement {
 
   static override get properties() {
     return {
-      feedbackModeEnabled_: {type: Boolean},
+      feedbackModeEnabled: {type: Boolean},
       todos: {type: Array},
       completedTodos: {type: Array},
       dismissedTodos: {type: Array},
@@ -73,8 +69,8 @@ export class AiTaskboxElement extends CrLitElement {
   accessor todos: LaunchpadTask[]|null = null;
   accessor completedTodos: LaunchpadTask[]|null = null;
   accessor dismissedTodos: LaunchpadTask[]|null = null;
+  accessor feedbackModeEnabled: boolean = true;
   protected accessor feedbacks_: Map<string, boolean> = new Map();
-  protected accessor feedbackModeEnabled_: boolean = true;
 
   protected accessor isGeneratingGmailTodos_: boolean = false;
   protected accessor hasGmailGenerationError_: boolean = false;
@@ -287,14 +283,6 @@ export class AiTaskboxElement extends CrLitElement {
       this.listenerIds_.forEach(id => callbackRouter.removeListener(id));
       this.listenerIds_ = [];
     }
-  }
-
-  protected onFeedbackModeToggleChange_(e: CustomEvent<boolean>) {
-    this.feedbackModeEnabled_ = e.detail;
-  }
-
-  protected onGeneralFeedbackClick_() {
-    window.open(GENERAL_FEEDBACK_FORM_URL, '_blank');
   }
 
   protected onCompletedExpandedChanged_(e: CustomEvent<{value: boolean}>) {

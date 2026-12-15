@@ -8,8 +8,9 @@ import type {ContextHubAppElement} from 'chrome://context-hub/app.js';
 import {browserProxyFactory, PageHandlerRemote} from 'chrome://context-hub/context_hub.mojom-webui.js';
 import {browserProxyFactory as launchpadBrowserProxyFactory, PageHandlerRemote as LaunchpadPageHandlerRemote} from 'chrome://context-hub/launchpad.mojom-webui.js';
 import type {CrMenuSelectorElement} from 'chrome://resources/cr_elements/cr_menu_selector/cr_menu_selector.js';
+import type {CrToggleElement} from 'chrome://resources/cr_elements/cr_toggle/cr_toggle.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {assertEquals, assertNull, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertEquals, assertFalse, assertNull, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {TestMock} from 'chrome://webui-test/test_mock.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
@@ -85,6 +86,8 @@ suite('ContextHubApp', () => {
         assertEquals('memory-banks', getSelector().selected);
         assertTrue(!!app.shadowRoot.querySelector('memory-banks'));
         assertNull(app.shadowRoot.querySelector('ai-taskbox'));
+        assertNull(app.shadowRoot.querySelector('#giveFeedbackButton'));
+        assertNull(app.shadowRoot.querySelector('#feedbackModeToggle'));
       });
 
   test('falls back to memory-banks when launchpad is disabled', async () => {
@@ -159,6 +162,7 @@ suite('ContextHubApp', () => {
     try {
       await createApp();
 
+      assertNull(app.shadowRoot.querySelector('.webui-header'));
       assertNull(app.shadowRoot.querySelector('aside'));
       const contentArea = app.shadowRoot.querySelector('.content-area');
       assertTrue(!!contentArea);
@@ -208,4 +212,62 @@ suite('ContextHubApp', () => {
     assertEquals('project-resume', getSelector().selected);
     assertTrue(!!app.shadowRoot.querySelector('project-resume'));
   });
+
+  test(
+      'shows header feedback controls only on launchpad and syncs toggle',
+      async () => {
+        loadTimeData.overrideValues({kLaunchpad: true});
+        await createApp();
+
+        assertTrue(!!app.shadowRoot.querySelector('.webui-header'));
+        assertTrue(!!app.shadowRoot.querySelector('#giveFeedbackButton'));
+        const toggle = app.shadowRoot.querySelector<CrToggleElement>(
+            '#feedbackModeToggle');
+        assertTrue(!!toggle);
+        assertTrue(toggle.checked);
+
+        const taskbox = app.shadowRoot.querySelector('ai-taskbox');
+        assertTrue(!!taskbox);
+        assertTrue(taskbox.feedbackModeEnabled);
+
+        const openedUrls: Array<[string|URL|undefined, string|undefined]> = [];
+        const origOpen = window.open;
+        window.open = ((url?: string|URL, target?: string) => {
+          openedUrls.push([url, target]);
+          return null;
+        }) as typeof window.open;
+        try {
+          app.shadowRoot.querySelector<HTMLElement>(
+              '#giveFeedbackButton')!.click();
+        } finally {
+          window.open = origOpen;
+        }
+        assertEquals(1, openedUrls.length);
+        assertEquals(
+            'https://forms.gle/sfEC2J7QBuz6zmbD7', openedUrls[0]![0]);
+        assertEquals('_blank', openedUrls[0]![1]);
+
+        toggle.click();
+        await microtasksFinished();
+        assertFalse(toggle.checked);
+        assertFalse(taskbox.feedbackModeEnabled);
+        assertNull(app.shadowRoot.querySelector('#giveFeedbackButton'));
+
+        window.location.hash = '#memory-banks';
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
+        await microtasksFinished();
+        assertNull(app.shadowRoot.querySelector('#giveFeedbackButton'));
+        assertNull(app.shadowRoot.querySelector('#feedbackModeToggle'));
+
+        window.location.hash = '#launchpad';
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
+        await microtasksFinished();
+        const remountedToggle = app.shadowRoot.querySelector<CrToggleElement>(
+            '#feedbackModeToggle');
+        assertTrue(!!remountedToggle);
+        assertFalse(remountedToggle.checked);
+        assertNull(app.shadowRoot.querySelector('#giveFeedbackButton'));
+        assertFalse(
+            app.shadowRoot.querySelector('ai-taskbox')!.feedbackModeEnabled);
+      });
 });

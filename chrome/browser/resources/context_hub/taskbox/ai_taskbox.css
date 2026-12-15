@@ -29,26 +29,6 @@
   margin-bottom: 28px;
 }
 
-.header-buttons {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.feedback-toggle-container {
-  align-items: center;
-  display: flex;
-  gap: 8px;
-}
-
-.feedback-toggle-label {
-  color: var(--cr-secondary-text-color);
-  font-size: 13px;
-  font-weight: 500;
-  user-select: none;
-}
-
 h1 {
   color: var(--cr-primary-text-color);
   font-size: 24px;

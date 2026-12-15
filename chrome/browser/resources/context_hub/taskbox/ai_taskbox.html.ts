@@ -21,24 +21,6 @@ export function getHtml(this: AiTaskboxElement) {
         </span>
         to catch up on
       </h1>
-      <div class="header-buttons">
-        <div class="feedback-toggle-container">
-          <span id="feedbackModeLabel" class="feedback-toggle-label">
-            Feedback mode
-          </span>
-          <cr-toggle id="feedbackModeToggle"
-              ?checked="${this.feedbackModeEnabled_}"
-              aria-labelledby="feedbackModeLabel"
-              @change="${this.onFeedbackModeToggleChange_}">
-          </cr-toggle>
-        </div>
-        ${this.feedbackModeEnabled_ ? html`
-          <cr-button id="generalFeedbackButton"
-              @click="${this.onGeneralFeedbackClick_}">
-            General Feedback Form
-          </cr-button>
-        ` : ''}
-      </div>
     </section>
 
     <section class="todo-column">
@@ -65,7 +47,7 @@ export function getHtml(this: AiTaskboxElement) {
           ${repeat(this.todos, item => item.id, item => html`
             <todo-item .model="${item}"
                 .liked="${this.feedbacks_.get(item.id) ?? null}"
-                .feedbackMode="${this.feedbackModeEnabled_}"
+                .feedbackMode="${this.feedbackModeEnabled}"
                 .disable_state_mgmt="${this.isGeneratingGmailTodos_}"
                 .disableRunTask="${this.isGeneratingGmailTodos_}"
                 .disable_feedback="${this.isFeedbackDisabled_()}">
@@ -112,7 +94,7 @@ export function getHtml(this: AiTaskboxElement) {
               ${repeat(this.completedTodos, item => item.id, item => html`
                 <todo-item .model="${item}"
                     .liked="${this.feedbacks_.get(item.id) ?? null}"
-                    .feedbackMode="${this.feedbackModeEnabled_}"
+                    .feedbackMode="${this.feedbackModeEnabled}"
                     .disable_state_mgmt="${this.isGeneratingGmailTodos_}"
                     .disableRunTask="${this.isGeneratingGmailTodos_}"
                     .disable_feedback="${this.isFeedbackDisabled_()}">
@@ -143,7 +125,7 @@ export function getHtml(this: AiTaskboxElement) {
               ${repeat(this.dismissedTodos, item => item.id, item => html`
                 <todo-item .model="${item}"
                     .liked="${this.feedbacks_.get(item.id) ?? null}"
-                    .feedbackMode="${this.feedbackModeEnabled_}"
+                    .feedbackMode="${this.feedbackModeEnabled}"
                     .disable_state_mgmt="${this.isGeneratingGmailTodos_}"
                     .disableRunTask="${this.isGeneratingGmailTodos_}"
                     .disable_feedback="${this.isFeedbackDisabled_()}">

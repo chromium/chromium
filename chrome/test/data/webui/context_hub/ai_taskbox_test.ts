@@ -11,7 +11,6 @@ import type {LaunchpadAction, LaunchpadTask, SourceReference, TaskFeedback, Task
 import type {AiTaskboxElement} from 'chrome://context-hub/taskbox/ai_taskbox.js';
 import type {TodoItemElement} from 'chrome://context-hub/taskbox/todo_item.js';
 import type {CrIconButtonElement} from 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
-import type {CrToggleElement} from 'chrome://resources/cr_elements/cr_toggle/cr_toggle.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertNull, assertTrue} from 'chrome://webui-test/chai_assert.js';
@@ -1201,27 +1200,21 @@ suite('AiTaskboxLaunchpad', () => {
     }));
     await createTaskbox();
 
-    const toggle = $<CrToggleElement>('#feedbackModeToggle')!;
-    assertTrue(toggle.checked);
-    assertTrue(!!$('#generalFeedbackButton'));
+    assertTrue(taskbox.feedbackModeEnabled);
 
     const firstItem = activeItems()[0]!;
     assertTrue(firstItem.feedbackMode);
     assertTrue(!!firstItem.shadowRoot.querySelector('.thumb-group'));
 
-    toggle.click();
+    taskbox.feedbackModeEnabled = false;
     await microtasksFinished();
 
-    assertFalse(toggle.checked);
-    assertNull($('#generalFeedbackButton'));
     assertFalse(firstItem.feedbackMode);
     assertNull(firstItem.shadowRoot.querySelector('.thumb-group'));
 
-    toggle.click();
+    taskbox.feedbackModeEnabled = true;
     await microtasksFinished();
 
-    assertTrue(toggle.checked);
-    assertTrue(!!$('#generalFeedbackButton'));
     assertTrue(firstItem.feedbackMode);
     assertTrue(!!firstItem.shadowRoot.querySelector('.thumb-group'));
   });
