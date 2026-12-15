@@ -46,6 +46,7 @@ constexpr net::NetworkTrafficAnnotationTag kCardArtImageTrafficAnnotation =
         }
         data: "URL of the image to be fetched."
         destination: GOOGLE_OWNED_SERVICE
+        static_content: true
         internal {
           contacts {
             email: "chrome-payments-team@google.com"
