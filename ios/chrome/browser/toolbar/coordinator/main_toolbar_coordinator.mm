@@ -24,7 +24,6 @@
 #import "ios/chrome/browser/menu/ui_bundled/browser_action_factory.h"
 #import "ios/chrome/browser/ntp/model/new_tab_page_util.h"
 #import "ios/chrome/browser/orchestrator/ui_bundled/omnibox_focus_orchestrator.h"
-#import "ios/chrome/browser/overlays/model/public/overlay_presentation_context.h"
 #import "ios/chrome/browser/prerender/model/prerender_browser_agent.h"
 #import "ios/chrome/browser/reader_mode/model/reader_mode_browser_agent.h"
 #import "ios/chrome/browser/search_engines/model/template_url_service_factory.h"
@@ -211,8 +210,6 @@ inline LayoutStateToolbarPassKey PassKey() {
 @property(nonatomic, strong) LegacyToolbarMediator* legacyToolbarMediator;
 /// Orchestrator for the omnibox focus animation.
 @property(nonatomic, strong) OmniboxFocusOrchestrator* orchestrator;
-/// Whether the omnibox is currently focused.
-@property(nonatomic, assign) BOOL locationBarFocused;
 
 @end
 
@@ -221,14 +218,8 @@ inline LayoutStateToolbarPassKey PassKey() {
   MainToolbarMediator* _mainToolbarMediator;
   // The layout state for the browser.
   __weak BrowserLayoutState* _browserLayoutState;
-  /// Type of toolbar containing the omnibox. Unlike
-  /// `_steadyStateOmniboxPosition`, this tracks the omnibox position at all
-  /// time.
+  /// Type of toolbar containing the omnibox.
   ToolbarType _omniboxPosition;
-  /// Type of the toolbar that contains the omnibox when it's not focused. The
-  /// animation of focusing/defocusing the omnibox changes depending on this
-  /// position.
-  ToolbarType _steadyStateOmniboxPosition;
   //// Indicates whether the focus came from a tap on the NTP's fakebox.
   BOOL _focusedFromFakebox;
   /// Indicates whether the fakebox was pinned on last signal to focus from
@@ -433,7 +424,6 @@ inline LayoutStateToolbarPassKey PassKey() {
 
   self.locationBarCoordinator =
       [[LocationBarCoordinator alloc] initWithBrowser:browser];
-  self.locationBarCoordinator.delegate = self.omniboxFocusDelegate;
   self.locationBarCoordinator.popupPresenterDelegate =
       self.popupPresenterDelegate;
   [self.locationBarCoordinator start];
@@ -667,40 +657,6 @@ inline LayoutStateToolbarPassKey PassKey() {
 }
 
 #pragma mark Omnibox and LocationBar
-
-- (void)transitionToLocationBarFocusedState:(BOOL)focused
-                                 completion:(ProceduralBlock)completion {
-  CHECK(!IsChromeNextIaEnabled());
-  // Disable infobarBanner overlays when focusing the omnibox as they overlap
-  // with primary toolbar.
-  OverlayPresentationContext* infobarBannerContext =
-      OverlayPresentationContext::FromBrowser(self.browser,
-                                              OverlayModality::kInfobarBanner);
-  if (infobarBannerContext) {
-    infobarBannerContext->SetUIDisabled(focused);
-  }
-
-  if (self.traitEnvironment.traitCollection.verticalSizeClass ==
-      UIUserInterfaceSizeClassUnspecified) {
-    return;
-  }
-  [self.legacyToolbarMediator locationBarFocusChangedTo:focused];
-
-  BOOL animateTransition =
-      (_steadyStateOmniboxPosition == ToolbarType::kPrimary);
-
-  BOOL toolbarExpanded = focused && !CanShowTabStrip(self.traitEnvironment);
-  [self.orchestrator transitionToStateOmniboxFocused:focused
-                                     toolbarExpanded:toolbarExpanded
-                                             trigger:[self omniboxFocusTrigger]
-                                            animated:animateTransition
-                                          completion:completion];
-
-  [self.primaryToolbarCoordinator.viewController setLocationBarFocused:focused];
-  [self.secondaryToolbarCoordinator.viewController
-      setLocationBarFocused:focused];
-  self.locationBarFocused = focused;
-}
 
 - (BOOL)isOmniboxFirstResponder {
   CHECK(!IsChromeNextIaEnabled());
@@ -947,11 +903,7 @@ inline LayoutStateToolbarPassKey PassKey() {
 
 - (void)close {
   CHECK(!IsChromeNextIaEnabled());
-  if (self.locationBarFocused) {
-    id<SceneCommands> sceneHandler =
-        HandlerForProtocol(self.browser->GetCommandDispatcher(), SceneCommands);
-    [sceneHandler dismissModalDialogsWithCompletion:nil];
-  }
+  // Do nothing.
 }
 
 - (void)locationBarExpandedInViewController:
@@ -1303,10 +1255,6 @@ inline LayoutStateToolbarPassKey PassKey() {
   // dynamically during focus/NTP transitions (managed by
   // LegacyToolbarMediator). Update the BrowserLayoutState to keep it in sync.
   [self updateLayoutStateToolbarPosition:position];
-}
-
-- (void)transitionSteadyStateOmniboxToToolbarType:(ToolbarType)toolbarType {
-  _steadyStateOmniboxPosition = toolbarType;
 }
 
 #pragma mark - ToolbarMediatorDelegate

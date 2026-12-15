@@ -231,14 +231,6 @@ const base::TimeDelta kBannerPromoAnimationDuration = base::Seconds(0.5);
   [self setScrollProgressForTabletOmnibox:(isNTP ? 0 : 1)];
 }
 
-- (void)setLocationBarFocused:(BOOL)locationBarFocused {
-  if (self.locationBarFocused == locationBarFocused) {
-    return;
-  }
-  [super setLocationBarFocused:locationBarFocused];
-
-}
-
 - (BOOL)locationBarIsExpanded {
   return self.view.expanded;
 }

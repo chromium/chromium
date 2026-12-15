@@ -5,7 +5,6 @@
 #ifndef IOS_CHROME_BROWSER_TOOLBAR_COORDINATOR_MAIN_TOOLBAR_COORDINATOR_H_
 #define IOS_CHROME_BROWSER_TOOLBAR_COORDINATOR_MAIN_TOOLBAR_COORDINATOR_H_
 
-#import "base/ios/block_types.h"
 #import "ios/chrome/browser/composebox/public/composebox_animation_base.h"
 #import "ios/chrome/browser/omnibox/model/omnibox_focus/omnibox_state_provider.h"
 #import "ios/chrome/browser/popup_menu/public/popup_menu_ui_updating.h"
@@ -16,7 +15,6 @@
 #import "ios/chrome/browser/toolbar/ui/toolbar_height_delegate.h"
 
 @protocol OmniboxPopupPresenterDelegate;
-@protocol OmniboxFocusDelegate;
 
 /// Coordinator above primary and secondary toolbars. It does not have a
 /// view controller. This object is also an interface between multiple toolbars
@@ -33,8 +31,6 @@
 // Redefined as readwrite to be able to set it after the BVC is created.
 @property(weak, nonatomic, readwrite) UIViewController* baseViewController;
 
-/// Delegate for focusing omnibox in `locationBarCoordinator`.
-@property(nonatomic, weak) id<OmniboxFocusDelegate> omniboxFocusDelegate;
 /// Delegate for presenting the popup in `locationBarCoordinator`.
 @property(nonatomic, weak) id<OmniboxPopupPresenterDelegate>
     popupPresenterDelegate;
@@ -86,10 +82,6 @@
 
 #pragma mark Omnibox and LocationBar
 
-/// Coordinates the location bar focusing/defocusing. For example, initiates
-/// transition to the expanded location bar state of the view controller.
-- (void)transitionToLocationBarFocusedState:(BOOL)focused
-                                 completion:(ProceduralBlock)completion;
 /// Whether the omnibox is currently the first responder.
 - (BOOL)isOmniboxFirstResponder;
 /// Whether the omnibox popup is currently presented.

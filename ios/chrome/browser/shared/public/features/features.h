@@ -561,9 +561,6 @@ BASE_DECLARE_FEATURE(kLocationBarBadgeMigration);
 // Returns true if the LocationBarBadgeMigration feature is enabled.
 bool IsLocationBarBadgeMigrationEnabled();
 
-// Returns true if the Composebox feature is enabled.
-bool IsComposeboxIOSEnabled();
-
 // Feature flag to enable downsampling images in context menu preview to reduce
 // memory. When disabled, images are decoded at full resolution.
 BASE_DECLARE_FEATURE(kContextMenuPreviewDownsampleImage);

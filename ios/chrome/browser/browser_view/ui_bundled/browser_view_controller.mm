@@ -2806,38 +2806,6 @@ bool IsFullscreenNextIAEnabled() {
   return _mainContentUIUpdater.state;
 }
 
-#pragma mark - OmniboxFocusDelegate (Public)
-
-- (void)omniboxDidBecomeFirstResponder {
-  CHECK(!IsComposeboxIOSEnabled());
-  if (self.ntpCoordinator.isNTPActiveForCurrentWebState) {
-    [self.ntpCoordinator locationBarDidBecomeFirstResponder];
-  }
-  [_sideSwipeCoordinator setEnabled:NO];
-
-  [self.toolbarCoordinator transitionToLocationBarFocusedState:YES
-                                                    completion:nil];
-}
-
-- (void)omniboxDidResignFirstResponder {
-  // NO-OP
-}
-
-- (void)omniboxDidEndEditing {
-  CHECK(!IsComposeboxIOSEnabled());
-  [_sideSwipeCoordinator setEnabled:YES];
-
-  [self.ntpCoordinator locationBarWillResignFirstResponder];
-
-  ProceduralBlock completion = ^{
-    // Show the NTP's fake toolbar after the defocus animation completes.
-    [self.ntpCoordinator locationBarDidResignFirstResponder];
-  };
-
-  [self.toolbarCoordinator transitionToLocationBarFocusedState:NO
-                                                    completion:completion];
-}
-
 #pragma mark - TabConsumer (Public)
 
 - (void)resetTab {

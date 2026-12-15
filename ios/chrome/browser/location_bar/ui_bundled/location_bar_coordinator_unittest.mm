@@ -14,7 +14,6 @@
 #import "components/feature_engagement/public/feature_constants.h"
 #import "components/feature_engagement/public/tracker.h"
 #import "components/feature_engagement/test/mock_tracker.h"
-#import "components/omnibox/browser/test_location_bar_model.h"
 #import "components/send_tab_to_self/metrics_util.h"
 #import "ios/chrome/browser/autocomplete/model/autocomplete_browser_agent.h"
 #import "ios/chrome/browser/autocomplete/model/autocomplete_classifier_factory.h"
@@ -30,7 +29,6 @@
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/location_bar/ui_bundled/location_bar_constants.h"
 #import "ios/chrome/browser/location_bar/ui_bundled/location_bar_view_controller.h"
-#import "ios/chrome/browser/omnibox/ui/omnibox_focus_delegate.h"
 #import "ios/chrome/browser/search_engines/model/template_url_service_factory.h"
 #import "ios/chrome/browser/shared/coordinator/layout_guide/layout_guide_scene_agent.h"
 #import "ios/chrome/browser/shared/coordinator/layout_guide/layout_guide_util.h"
@@ -72,31 +70,6 @@
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
-
-@interface TestOmniboxFocusDelegate : NSObject <OmniboxFocusDelegate>
-
-@end
-
-@implementation TestOmniboxFocusDelegate {
-  std::unique_ptr<LocationBarModel> _model;
-}
-
-- (void)omniboxDidBecomeFirstResponder {
-}
-- (void)omniboxDidResignFirstResponder {
-}
-- (void)omniboxDidEndEditing {
-}
-
-- (LocationBarModel*)locationBarModel {
-  if (!_model) {
-    _model = std::make_unique<TestLocationBarModel>();
-  }
-
-  return _model.get();
-}
-
-@end
 
 @interface LocationBarCoordinator (Testing) <URLDragDataSource>
 - (BOOL)shouldShowAIHubNewFeatureBadge;
@@ -230,11 +203,8 @@ class LocationBarCoordinatorTest : public PlatformTest {
     [dispatcher startDispatchingToTarget:mock_send_tab_to_self_handler_
                              forProtocol:@protocol(SendTabToSelfCommands)];
 
-    delegate_ = [[TestOmniboxFocusDelegate alloc] init];
-
     coordinator_ =
         [[LocationBarCoordinator alloc] initWithBrowser:browser_.get()];
-    coordinator_.delegate = delegate_;
   }
 
   void TearDown() override {
@@ -249,7 +219,6 @@ class LocationBarCoordinatorTest : public PlatformTest {
   LocationBarCoordinator* coordinator_;
   std::unique_ptr<TestProfileIOS> profile_;
   std::unique_ptr<Browser> browser_;
-  TestOmniboxFocusDelegate* delegate_;
   SceneState* scene_state_;
   id mock_browser_coordinator_handler_;
   id mock_send_tab_to_self_handler_;
@@ -518,7 +487,6 @@ TEST_F(LocationBarCoordinatorTest,
 
   LocationBarCoordinator* secondary_coordinator =
       [[LocationBarCoordinator alloc] initWithBrowser:browser_.get()];
-  secondary_coordinator.delegate = delegate_;
   [secondary_coordinator setLocationBarActive:NO];
   [secondary_coordinator start];
   UIView* secondary_view = secondary_coordinator.locationBarViewController.view;
@@ -526,7 +494,6 @@ TEST_F(LocationBarCoordinatorTest,
   LocationBarCoordinator* text_only_coordinator =
       [[LocationBarCoordinator alloc] initWithBrowser:browser_.get()
                                              textOnly:YES];
-  text_only_coordinator.delegate = delegate_;
   [text_only_coordinator start];
   [text_only_coordinator setLocationBarActive:YES];
   [text_only_coordinator.locationBarViewController loadViewIfNeeded];

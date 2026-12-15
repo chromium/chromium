@@ -17,7 +17,6 @@
 #import "ios/chrome/browser/lens/ui_bundled/lens_coordinator.h"
 #import "ios/chrome/browser/lens_overlay/coordinator/lens_overlay_presentation_environment.h"
 #import "ios/chrome/browser/main/ui/browser_layout_consumer.h"
-#import "ios/chrome/browser/omnibox/ui/omnibox_focus_delegate.h"
 #import "ios/chrome/browser/omnibox/ui/popup/omnibox_popup_presenter.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/lens_overlay_state_notifier.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
@@ -91,7 +90,6 @@ struct BrowserViewControllerDependencies {
                                           LensPresentationDelegate,
                                           LensOverlayPresentationEnvironment,
                                           LensOverlayStateNotifierObserver,
-                                          OmniboxFocusDelegate,
                                           OmniboxPopupPresenterDelegate,
                                           TabConsumer,
                                           ToolbarHeightDelegate,

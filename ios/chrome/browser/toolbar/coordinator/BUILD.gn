@@ -37,7 +37,6 @@ source_set("coordinator") {
     "//ios/chrome/browser/omnibox/model/omnibox_focus",
     "//ios/chrome/browser/omnibox/ui:omnibox_internal",
     "//ios/chrome/browser/orchestrator/ui_bundled",
-    "//ios/chrome/browser/overlays/model",
     "//ios/chrome/browser/popup_menu/public",
     "//ios/chrome/browser/prerender/model",
     "//ios/chrome/browser/reader_mode/model",

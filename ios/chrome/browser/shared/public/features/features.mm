@@ -706,10 +706,6 @@ bool IsLocationBarBadgeMigrationEnabled() {
   return base::FeatureList::IsEnabled(kLocationBarBadgeMigration);
 }
 
-bool IsComposeboxIOSEnabled() {
-  return true;
-}
-
 BASE_FEATURE(kContextMenuPreviewDownsampleImage,
              base::FEATURE_ENABLED_BY_DEFAULT);
 

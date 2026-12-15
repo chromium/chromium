@@ -26,14 +26,8 @@
                                      CRWWebStateObserver,
                                      WebStateListObserving>
 
-/// Type of toolbar containing the omnibox. Unlike
-/// `steadyStateOmniboxPosition`, this tracks the omnibox position at all
-/// time.
+/// Type of toolbar containing the omnibox.
 @property(nonatomic, assign) ToolbarType omniboxPosition;
-/// Type of the toolbar that contains the omnibox when it's not focused. The
-/// animation of focusing/defocusing the omnibox changes depending on this
-/// position.
-@property(nonatomic, assign) ToolbarType steadyStateOmniboxPosition;
 
 @end
 
@@ -53,8 +47,6 @@
 
   /// Pref tracking if bottom omnibox is enabled.
   PrefBackedBoolean* _bottomOmniboxEnabled;
-  /// Whether the omnibox is currently focused.
-  BOOL _locationBarFocused;
   /// Whether the browser is incognito.
   BOOL _isIncognito;
   /// Whether the last navigated web state is NTP.
@@ -102,13 +94,6 @@
   _bottomOmniboxEnabled = nil;
 }
 
-- (void)locationBarFocusChangedTo:(BOOL)focused {
-  _locationBarFocused = focused;
-  if (IsBottomOmniboxAvailable()) {
-    [self updateOmniboxPosition];
-  }
-}
-
 - (void)toolbarTraitCollectionChangedTo:(UITraitCollection*)traitCollection {
   _toolbarTraitCollection = traitCollection;
   if (IsBottomOmniboxAvailable()) {
@@ -119,16 +104,12 @@
 - (void)setInitialOmniboxPosition {
   [self updateOmniboxPosition];
   [self.delegate transitionOmniboxToToolbarType:self.omniboxPosition];
-  [self.delegate transitionSteadyStateOmniboxToToolbarType:
-                     self.steadyStateOmniboxPosition];
-  [self.omniboxConsumer
-      steadyStateOmniboxMovedToToolbar:self.steadyStateOmniboxPosition];
+  [self.omniboxConsumer steadyStateOmniboxMovedToToolbar:self.omniboxPosition];
 }
 
 - (void)setBottomOmniboxOffsetForPopup:(CGFloat)bottomOffset {
   [self.omniboxConsumer setBottomOmniboxOffsetForPopup:bottomOffset];
 }
-
 
 #pragma mark - Setters
 
@@ -136,16 +117,7 @@
   if (_omniboxPosition != omniboxPosition) {
     _omniboxPosition = omniboxPosition;
     [self.delegate transitionOmniboxToToolbarType:omniboxPosition];
-  }
-}
-
-- (void)setSteadyStateOmniboxPosition:(ToolbarType)steadyStateOmniboxPosition {
-  if (_steadyStateOmniboxPosition != steadyStateOmniboxPosition) {
-    _steadyStateOmniboxPosition = steadyStateOmniboxPosition;
-    [self.delegate
-        transitionSteadyStateOmniboxToToolbarType:steadyStateOmniboxPosition];
-    [self.omniboxConsumer
-        steadyStateOmniboxMovedToToolbar:steadyStateOmniboxPosition];
+    [self.omniboxConsumer steadyStateOmniboxMovedToToolbar:omniboxPosition];
   }
 }
 
@@ -202,9 +174,8 @@
   }
 }
 
-/// Computes the toolbar that should contain the unfocused omnibox in the
-/// current state.
-- (ToolbarType)steadyStateOmniboxPositionInCurrentState {
+/// Computes the toolbar that should contain the omnibox in the current state.
+- (ToolbarType)omniboxPositionInCurrentState {
   if (_preferredOmniboxPosition == ToolbarType::kPrimary ||
       !IsSplitToolbarMode(_toolbarTraitCollection)) {
     return ToolbarType::kPrimary;
@@ -213,17 +184,6 @@
     return ToolbarType::kPrimary;
   }
   return _preferredOmniboxPosition;
-}
-
-/// Computes the toolbar that should contain the omnibox in the current state.
-- (ToolbarType)omniboxPositionInCurrentState {
-  ToolbarType steadyState = [self steadyStateOmniboxPositionInCurrentState];
-
-  if (!_locationBarFocused) {
-    return steadyState;
-  }
-
-  return ToolbarType::kPrimary;
 }
 
 /// Updates the omnibox position to the correct toolbar.
@@ -236,8 +196,6 @@
   [self.omniboxConsumer setPreferredOmniboxPosition:_preferredOmniboxPosition];
 
   self.omniboxPosition = [self omniboxPositionInCurrentState];
-  self.steadyStateOmniboxPosition =
-      [self steadyStateOmniboxPositionInCurrentState];
 }
 
 @end

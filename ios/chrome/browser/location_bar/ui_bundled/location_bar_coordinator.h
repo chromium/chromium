@@ -18,7 +18,6 @@
 @class LocationBarCoordinator;
 @protocol LocationBarContentSizeDelegate;
 @protocol OmniboxPopupPresenterDelegate;
-@protocol OmniboxFocusDelegate;
 @protocol ReaderModeChipCommands;
 
 // Location bar coordinator.
@@ -44,10 +43,6 @@
 // `start`.
 @property(nonatomic, weak) id<LocationBarContentSizeDelegate>
     contentSizeDelegate;
-
-// Delegate for this coordinator.
-// TODO(crbug.com/41363340): Change this.
-@property(nonatomic, weak) id<OmniboxFocusDelegate> delegate;
 
 @property(nonatomic, weak) id<OmniboxPopupPresenterDelegate>
     popupPresenterDelegate;

@@ -222,7 +222,6 @@ source_set("ui_bundled") {
     "//ios/chrome/browser/omnibox/coordinator",
     "//ios/chrome/browser/omnibox/model/omnibox_focus",
     "//ios/chrome/browser/omnibox/public:features",
-    "//ios/chrome/browser/omnibox/ui",
     "//ios/chrome/browser/omnibox/ui:omnibox_internal",
     "//ios/chrome/browser/omnibox/ui/popup",
     "//ios/chrome/browser/overlays/model",

@@ -10,7 +10,6 @@
 
 @protocol LocationBarURLLoader;
 @protocol WebLocationBarDelegate;
-@protocol OmniboxFocusDelegate;
 
 // A minimal implementation of WebLocationBar. Designed to work
 // with LocationBarMediator and LocationBarCoordinator.

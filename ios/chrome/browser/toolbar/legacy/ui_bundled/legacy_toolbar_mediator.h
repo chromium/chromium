@@ -23,10 +23,6 @@ class WebStateList;
 /// Transitions the omnibox position to the toolbar of type `toolbarType`.
 - (void)transitionOmniboxToToolbarType:(ToolbarType)toolbarType;
 
-/// Transitions the steady state omnibox position to the toolbar of type
-/// `toolbarType`. The steady state omnibox is when the omnibox is not focused.
-- (void)transitionSteadyStateOmniboxToToolbarType:(ToolbarType)toolbarType;
-
 @end
 
 @interface LegacyToolbarMediator : NSObject
@@ -50,9 +46,6 @@ class WebStateList;
 /// web state list. After `disconnect` is called, the mediator will not add
 /// observers to further webstates.
 - (void)disconnect;
-
-/// Location bar (omnibox) focus has changed to `focused`.
-- (void)locationBarFocusChangedTo:(BOOL)focused;
 
 /// Toolbar's trait collection changed to `traitCollection`.
 - (void)toolbarTraitCollectionChangedTo:(UITraitCollection*)traitCollection;

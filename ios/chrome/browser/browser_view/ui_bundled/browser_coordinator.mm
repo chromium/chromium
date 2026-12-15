@@ -1090,9 +1090,6 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
   }
 
   _toolbarCoordinator.baseViewController = viewController;
-  if (!IsChromeNextIaEnabled()) {
-    _toolbarCoordinator.omniboxFocusDelegate = viewController;
-  }
   _toolbarCoordinator.popupPresenterDelegate = viewController;
   _toolbarCoordinator.toolbarHeightDelegate = viewController;
   [_toolbarCoordinator start];
