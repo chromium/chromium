@@ -96,6 +96,16 @@ class DataControlsPasteboardManagerTest : public PlatformTest {
     manager_->RestorePlaceholderToGeneralPasteboardIfNeeded();
   }
 
+  // Flushes pending thread-pool tasks and runs the main sequence until
+  // previously posted replies have executed.
+  void FlushThreadPoolAndMainSequence() {
+    base::ThreadPoolInstance::Get()->FlushForTesting();
+    base::RunLoop run_loop;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
+  }
+
   base::test::TaskEnvironment task_environment_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   TestProfileManagerIOS profile_manager_;
@@ -236,6 +246,34 @@ TEST_F(DataControlsPasteboardManagerTest, ReplaceItems) {
 
   EXPECT_TRUE(WaitForStringInPasteboard(l10n_util::GetNSString(
       IDS_ENTERPRISE_DATA_CONTROLS_COPY_PREVENTION_WARNING_MESSAGE)));
+}
+
+// Tests that protected items are still replaced with a placeholder and tracked
+// as a known source when the app resigns active immediately after copying.
+TEST_F(DataControlsPasteboardManagerTest,
+       ReplaceItemsWhenWillResignActiveFollowsCopy) {
+  GURL source_url(kSourceURL);
+  manager_->SetNextPasteboardItemsSource(source_url, profile_,
+                                         /*os_clipboard_allowed=*/false);
+  UIPasteboard.generalPasteboard.string = @(kPasteboardString);
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:UIApplicationWillResignActiveNotification
+                    object:nil
+                  userInfo:nil];
+
+  EXPECT_TRUE(WaitForStringInPasteboard(l10n_util::GetNSString(
+      IDS_ENTERPRISE_DATA_CONTROLS_COPY_PREVENTION_WARNING_MESSAGE)));
+  ASSERT_TRUE(WaitForKnownPasteboardSource());
+
+  // Flush the thread pool and main sequence so any trailing
+  // `UIPasteboardChangedNotification` reply from writing the placeholder runs
+  // and is verified to be deduplicated without invalidating the known source.
+  FlushThreadPoolAndMainSequence();
+
+  PasteboardSource pasteboard_source =
+      manager_->GetCurrentPasteboardItemsSource();
+  EXPECT_EQ(source_url, pasteboard_source.source_url);
+  EXPECT_EQ(profile_, pasteboard_source.source_profile);
 }
 
 // Tests that protected items are restored to the pasteboard.
@@ -644,11 +682,7 @@ TEST_F(DataControlsPasteboardManagerTest, ResetForTestingStopsObserving) {
   UIPasteboard.generalPasteboard.string = @(kNewPasteboardString);
 
   // Flush the thread pool and main sequence to confirm no callback fires.
-  base::ThreadPoolInstance::Get()->FlushForTesting();
-  base::RunLoop run_loop;
-  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, run_loop.QuitClosure());
-  run_loop.Run();
+  FlushThreadPoolAndMainSequence();
   EXPECT_FALSE(observer.Notified());
 
   observation.Reset();

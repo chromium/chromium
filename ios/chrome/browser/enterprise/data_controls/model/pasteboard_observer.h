@@ -13,12 +13,13 @@
 
 // An object that observes pasteboard changes by subscribing to
 // `UIPasteboardChangedNotification` and by checking the pasteboard's change
-// count when the app becomes active.
+// count when the app becomes active or resigns active.
 @interface PasteboardObserver : NSObject
 
 // The designated initializer. `callback` will be invoked when a pasteboard
 // change is detected, either via `UIPasteboardChangedNotification` or when the
-// app becomes active with a different pasteboard change count.
+// app becomes active or resigns active with a different pasteboard change
+// count than the previously recorded baseline.
 - (instancetype)initWithCallback:
     (base::RepeatingCallback<void(UIPasteboard*)>)callback
     NS_DESIGNATED_INITIALIZER;

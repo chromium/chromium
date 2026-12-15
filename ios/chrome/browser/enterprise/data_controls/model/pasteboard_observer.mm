@@ -6,13 +6,23 @@
 
 #import <UIKit/UIKit.h>
 
-#import "base/apple/foundation_util.h"
+#import <optional>
+#import <utility>
+
+#import "base/functional/bind.h"
 #import "base/functional/callback.h"
 #import "components/open_from_clipboard/clipboard_async_wrapper_ios.h"
 
 @implementation PasteboardObserver {
   base::RepeatingCallback<void(UIPasteboard*)> _callback;
-  NSInteger _cachedChangeCount;
+  // Last observed pasteboard `changeCount`, used to detect external changes
+  // while the app is inactive.
+  std::optional<NSInteger> _cachedChangeCount;
+  // Last pasteboard `changeCount` for which `_callback` was invoked, kept
+  // separate from `_cachedChangeCount` so an initial baseline read during an
+  // app lifecycle transition cannot suppress a
+  // `UIPasteboardChangedNotification` callback for the same change count.
+  std::optional<NSInteger> _lastNotifiedChangeCount;
 }
 
 - (instancetype)initWithCallback:
@@ -20,7 +30,6 @@
   self = [super init];
   if (self) {
     _callback = std::move(callback);
-    _cachedChangeCount = -1;
 
     [[NSNotificationCenter defaultCenter]
         addObserver:self
@@ -53,48 +62,70 @@
   _callback.Reset();
 }
 
+#pragma mark - Private (Notification Callbacks)
+
 - (void)pasteboardChanged:(NSNotification*)notification {
-  [self updateFromGeneralPasteboard];
+  __weak __typeof(self) weakSelf = self;
+  GetGeneralPasteboard(base::BindOnce(^(UIPasteboard* pasteboard) {
+    [weakSelf handlePasteboardChanged:pasteboard];
+  }));
 }
 
 - (void)didBecomeActive:(NSNotification*)notification {
   // Check for pasteboard updates outside of the app.
-  [self updateFromGeneralPasteboard];
+  [self checkPasteboardOnAppLifecycleChange];
 }
 
 - (void)willResignActive:(NSNotification*)notification {
-  // Update change count before the app becomes inactive to catch
-  // possible pasteboard updates outside of the app.
+  // Record the pasteboard change count before the app becomes inactive to
+  // detect updates outside of the app.
+  [self checkPasteboardOnAppLifecycleChange];
+}
+
+#pragma mark - Private
+
+// Fetches the general pasteboard asynchronously for an app lifecycle
+// transition (`didBecomeActive:` or `willResignActive:`).
+- (void)checkPasteboardOnAppLifecycleChange {
   __weak __typeof(self) weakSelf = self;
   GetGeneralPasteboard(base::BindOnce(^(UIPasteboard* pasteboard) {
-    [weakSelf updateChangeCountFromPasteboard:pasteboard];
+    [weakSelf handleAppLifecycleChangeWithPasteboard:pasteboard];
   }));
 }
 
-- (void)updateChangeCountFromPasteboard:(UIPasteboard*)pasteboard {
-  if (!_callback) {
-    return;
-  }
-  _cachedChangeCount = pasteboard.changeCount;
-}
-
-- (void)updateFromGeneralPasteboard {
-  __weak __typeof(self) weakSelf = self;
-  GetGeneralPasteboard(base::BindOnce(^(UIPasteboard* pasteboard) {
-    [weakSelf updateIfNeededWithPasteboard:pasteboard];
-  }));
-}
-
-- (void)updateIfNeededWithPasteboard:(UIPasteboard*)pasteboard {
+// Invokes `_callback` for an observed `UIPasteboardChangedNotification` unless
+// `_callback` has already been notified for the current `changeCount`.
+- (void)handlePasteboardChanged:(UIPasteboard*)pasteboard {
   if (!_callback) {
     return;
   }
   NSInteger changeCount = pasteboard.changeCount;
-  if (changeCount == _cachedChangeCount) {
+  if (_lastNotifiedChangeCount == changeCount) {
     return;
   }
+  [self notifyCallbackWithPasteboard:pasteboard changeCount:changeCount];
+}
 
+// Records the initial `changeCount` baseline on an app lifecycle transition, or
+// invokes `_callback` if a baseline was already recorded and the pasteboard
+// changed since then.
+- (void)handleAppLifecycleChangeWithPasteboard:(UIPasteboard*)pasteboard {
+  if (!_callback) {
+    return;
+  }
+  NSInteger changeCount = pasteboard.changeCount;
+  if (_cachedChangeCount.has_value() && _cachedChangeCount != changeCount) {
+    [self notifyCallbackWithPasteboard:pasteboard changeCount:changeCount];
+    return;
+  }
   _cachedChangeCount = changeCount;
+}
+
+// Records `changeCount` as both cached and notified, then invokes `_callback`.
+- (void)notifyCallbackWithPasteboard:(UIPasteboard*)pasteboard
+                         changeCount:(NSInteger)changeCount {
+  _cachedChangeCount = changeCount;
+  _lastNotifiedChangeCount = changeCount;
   // Copy the callback so calling `stopObserving` re-entrantly from inside
   // `Run()` does not destroy the callback state while it is executing.
   base::RepeatingCallback<void(UIPasteboard*)> callback = _callback;
