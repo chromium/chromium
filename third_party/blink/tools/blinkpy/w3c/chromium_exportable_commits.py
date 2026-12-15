@@ -10,8 +10,8 @@ from blinkpy.w3c.wpt_github import PullRequestState
 
 _log = logging.getLogger(__name__)
 
-# This represents ~2 months worth of commits.
-DEFAULT_COMMIT_HISTORY_WINDOW = 20_000
+# This represents ~1 month worth of commits.
+DEFAULT_COMMIT_HISTORY_WINDOW = 30_000
 
 
 def exportable_commits_over_last_n_commits(
