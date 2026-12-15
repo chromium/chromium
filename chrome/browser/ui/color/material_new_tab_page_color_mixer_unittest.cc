@@ -91,12 +91,17 @@ TEST_F(MaterialNewTabPageColorMixerTest, ThreadsRailColors) {
               provider.GetColor(ui::kColorSysNeutralOutline));
     EXPECT_EQ(provider.GetColor(kColorNewTabPageThreadsRailScrim),
               provider.GetColor(ui::kColorSysStateScrim));
-    EXPECT_EQ(provider.GetColor(kColorNewTabPageThreadsRailLoaderBase),
-              provider.GetColor(dark_mode ? ui::kColorSysSurface2
-                                          : ui::kColorSysSurfaceVariant));
+    const SkColor rail_background =
+        provider.GetColor(kColorNewTabPageThreadsRailBackground);
+    EXPECT_EQ(
+        provider.GetColor(kColorNewTabPageThreadsRailLoaderBase),
+        color_utils::GetResultingPaintColor(
+            provider.GetColor(ui::kColorSysStateHoverBrightBlendProtection),
+            rail_background));
     EXPECT_EQ(provider.GetColor(kColorNewTabPageThreadsRailLoaderHighlight),
-              provider.GetColor(dark_mode ? ui::kColorSysSurfaceVariant
-                                          : ui::kColorSysSurface2));
+              color_utils::GetResultingPaintColor(
+                  provider.GetColor(ui::kColorSysStateRippleNeutralOnProminent),
+                  rail_background));
     EXPECT_EQ(provider.GetColor(kColorNewTabPageThreadsRailScrollbarThumb),
               provider.GetColor(ui::kColorOverlayScrollbarFill));
     EXPECT_EQ(provider.GetColor(kColorNewTabPageThreadsRailUpdateDot),

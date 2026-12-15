@@ -110,6 +110,8 @@ TEST(NewTabPageColorMixer, LightAndDarkThemeColors) {
     if (toolbar_color == SK_ColorWHITE) {
       EXPECT_EQ(provider.GetColor(kColorNewTabPageModuleBackground),
                 gfx::kGoogleGrey100);
+      const SkColor state_bg =
+          SkColorSetA(gfx::kGoogleGrey900, static_cast<SkAlpha>(0.1 * 255));
       ExpectThreadsRailColors(
           provider,
           {
@@ -121,17 +123,21 @@ TEST(NewTabPageColorMixer, LightAndDarkThemeColors) {
               .surface_container_high = gfx::kGoogleGrey050,
               .primary = provider.GetColor(ui::kColorButtonBackgroundProminent),
               .tooltip_bg = provider.GetColor(ui::kColorPrimaryBackground),
-              .state_bg = SkColorSetA(gfx::kGoogleGrey900,
-                                      static_cast<SkAlpha>(0.1 * 255)),
+              .state_bg = state_bg,
               .divider = gfx::kGoogleGrey300,
-              .loader_base = gfx::kGoogleGrey200,
-              .loader_highlight = gfx::kGoogleGrey050,
+              .loader_base = color_utils::GetResultingPaintColor(
+                  state_bg, gfx::kGoogleGrey100),
+              .loader_highlight = color_utils::AlphaBlend(
+                  SK_ColorWHITE, gfx::kGoogleGrey100,
+                  static_cast<SkAlpha>(0.16f * SK_AlphaOPAQUE)),
               .scrollbar_thumb =
                   provider.GetColor(ui::kColorOverlayScrollbarFill),
           });
     } else {
       EXPECT_EQ(provider.GetColor(kColorNewTabPageModuleBackground),
                 gfx::kGoogleGrey800);
+      const SkColor state_bg =
+          SkColorSetA(gfx::kGoogleGrey200, static_cast<SkAlpha>(0.1 * 255));
       ExpectThreadsRailColors(
           provider,
           {
@@ -147,11 +153,13 @@ TEST(NewTabPageColorMixer, LightAndDarkThemeColors) {
                   static_cast<SkAlpha>(0.04f * SK_AlphaOPAQUE)),
               .primary = provider.GetColor(ui::kColorButtonBackgroundProminent),
               .tooltip_bg = provider.GetColor(ui::kColorPrimaryBackground),
-              .state_bg = SkColorSetA(gfx::kGoogleGrey200,
-                                      static_cast<SkAlpha>(0.1 * 255)),
+              .state_bg = state_bg,
               .divider = gfx::kGoogleGrey700,
-              .loader_base = gfx::kGoogleGrey700,
-              .loader_highlight = gfx::kGoogleGrey600,
+              .loader_base = color_utils::GetResultingPaintColor(
+                  state_bg, gfx::kGoogleGrey800),
+              .loader_highlight = color_utils::AlphaBlend(
+                  gfx::kGoogleGrey900, gfx::kGoogleGrey800,
+                  static_cast<SkAlpha>(0.12f * SK_AlphaOPAQUE)),
               .scrollbar_thumb =
                   provider.GetColor(ui::kColorOverlayScrollbarFill),
           });
@@ -199,6 +207,8 @@ TEST(NewTabPageColorMixer, CustomColorComprehensiveThemeColors) {
   const SkColor expected_primary = color_utils::PickGoogleColor(
       provider.GetColor(ui::kColorButtonBackgroundProminent), contrasting_color,
       color_utils::kMinimumVisibleContrastRatio);
+  const SkColor expected_state_bg =
+      SkColorSetA(gfx::kGoogleGrey900, static_cast<SkAlpha>(0.1f * 255));
   ExpectThreadsRailColors(
       provider,
       {
@@ -210,11 +220,13 @@ TEST(NewTabPageColorMixer, CustomColorComprehensiveThemeColors) {
           .surface_container_high = gfx::kGoogleGrey050,
           .primary = expected_primary,
           .tooltip_bg = SK_ColorWHITE,
-          .state_bg = SkColorSetA(gfx::kGoogleGrey900,
-                                  static_cast<SkAlpha>(0.1f * 255)),
+          .state_bg = expected_state_bg,
           .divider = gfx::kGoogleGrey300,
-          .loader_base = gfx::kGoogleGrey200,
-          .loader_highlight = gfx::kGoogleGrey050,
+          .loader_base = color_utils::GetResultingPaintColor(expected_state_bg,
+                                                             contrasting_color),
+          .loader_highlight = color_utils::AlphaBlend(
+              SK_ColorWHITE, contrasting_color,
+              static_cast<SkAlpha>(0.16f * SK_AlphaOPAQUE)),
           .scrollbar_thumb = SkColorSetA(expected_primary_font,
                                          static_cast<SkAlpha>(0.6f * 255)),
       });
@@ -247,6 +259,8 @@ TEST(NewTabPageColorMixer, CustomExtensionThemeThreadsRailColors) {
   const SkColor expected_surface_container_high =
       color_utils::AlphaBlend(SK_ColorWHITE, contrasting_color,
                               static_cast<SkAlpha>(0.04f * SK_AlphaOPAQUE));
+  const SkColor expected_state_bg =
+      SkColorSetA(SK_ColorWHITE, static_cast<SkAlpha>(0.1f * 255));
   ExpectThreadsRailColors(
       provider,
       {
@@ -258,11 +272,13 @@ TEST(NewTabPageColorMixer, CustomExtensionThemeThreadsRailColors) {
           .surface_container_high = expected_surface_container_high,
           .primary = expected_primary,
           .tooltip_bg = expected_elevated_surface,
-          .state_bg =
-              SkColorSetA(SK_ColorWHITE, static_cast<SkAlpha>(0.1f * 255)),
+          .state_bg = expected_state_bg,
           .divider = gfx::kGoogleGrey700,
-          .loader_base = gfx::kGoogleGrey700,
-          .loader_highlight = gfx::kGoogleGrey600,
+          .loader_base = color_utils::GetResultingPaintColor(expected_state_bg,
+                                                             contrasting_color),
+          .loader_highlight = color_utils::AlphaBlend(
+              gfx::kGoogleGrey900, contrasting_color,
+              static_cast<SkAlpha>(0.12f * SK_AlphaOPAQUE)),
           .scrollbar_thumb = SkColorSetA(expected_primary_font,
                                          static_cast<SkAlpha>(0.6f * 255)),
       });
