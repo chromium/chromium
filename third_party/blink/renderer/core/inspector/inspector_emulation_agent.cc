@@ -783,7 +783,8 @@ protocol::Response InspectorEmulationAgent::setSafeAreaInsetsOverride(
       const int top = static_cast<int>(insets->getTop(0));
       if (top > 0) {
         DisplayCutoutClientImpl::MaybeReportMissingSafeAreaInsetTopIssue(
-            local_frame, gfx::Insets().set_top(top));
+            local_frame, gfx::Insets().set_top(top),
+            DisplayCutoutClientImpl::SafeAreaSource::kEmulation);
       }
     }
   }

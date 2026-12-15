@@ -35,23 +35,27 @@ class CORE_EXPORT DisplayCutoutClientImpl final
   // Notify the renderer that the safe areas have changed.
   void SetSafeArea(const gfx::Insets& safe_area) override;
 
+  // Source of the safe-area insets passed to
+  // MaybeReportMissingSafeAreaInsetTopIssue. Browser-sourced insets pass
+  // through Page::SetMaxSafeAreaInsets, so applied_safe_area_insets_ is
+  // authoritative and can be used to gate out the dynamic-browser-controls
+  // case. Emulation overrides never update applied_safe_area_insets_, so
+  // that gate would always skip them.
+  enum class SafeAreaSource { kBrowser, kEmulation };
+
   // Fires a DevTools Audits issue if `frame` uses viewport-fit=cover, the
   // applied top safe-area inset is > 0, no CSS consumes
   // env(safe-area-inset-top), and DOM content is likely occluded by the
   // inset. No-op unless a DevTools audits agent is attached to the frame.
   static void MaybeReportMissingSafeAreaInsetTopIssue(
       LocalFrame* frame,
-      const gfx::Insets& safe_area);
+      const gfx::Insets& safe_area,
+      SafeAreaSource source = SafeAreaSource::kBrowser);
 
   void Trace(Visitor*) const;
 
  private:
   Member<LocalFrame> frame_;
-
-  // Whether this frame has already reported the DevTools issue for a page
-  // using viewport-fit=cover that receives a non-zero top safe-area inset
-  // but never consumes env(safe-area-inset-top).
-  bool has_reported_missing_safe_area_inset_top_issue_ = false;
 
   HeapMojoAssociatedReceiver<mojom::blink::DisplayCutoutClient,
                              DisplayCutoutClientImpl>

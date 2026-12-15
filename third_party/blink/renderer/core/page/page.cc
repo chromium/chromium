@@ -981,13 +981,27 @@ void Page::UpdateSafeAreaInsetWithBrowserControls(
         browser_controls.BottomShownRatio()));
   }
 
+  const float previous_applied_top = applied_safe_area_insets_.top();
   if (new_scaled_safe_area != applied_safe_area_insets_ || force_update) {
     applied_safe_area_insets_ = new_scaled_safe_area;
     SetSafeAreaEnvVariables(DeprecatedLocalMainFrame(), new_scaled_safe_area);
   }
+  // When top browser controls hide, the applied top inset transitions from
+  // 0 to > 0; re-run the audit so a cutout occlusion that was gated out
+  // before gets reported now.
+  if (previous_applied_top <= 0 && applied_safe_area_insets_.top() > 0) {
+    DisplayCutoutClientImpl::MaybeReportMissingSafeAreaInsetTopIssue(
+        DeprecatedLocalMainFrame(), max_safe_area_insets_);
+  }
 }
 
 void Page::SetMaxSafeAreaInsets(LocalFrame* setter, gfx::Insets max_safe_area) {
+  // Only the outermost main frame contributes to the page-level cached
+  // max insets; a fullscreen subframe must not overwrite them.
+  if (setter->IsOutermostMainFrame()) {
+    max_safe_area_insets_ = max_safe_area;
+  }
+
   // Update |scaled_max_safe_area_insets_| first.
   float dsf = chrome_client_->GetScreenInfo(*setter).device_scale_factor;
   gfx::InsetsF scaled_max_safe_area_insets =
@@ -1271,6 +1285,8 @@ void Page::DidCommitLoad(LocalFrame* frame) {
   if (main_frame_ == frame) {
     GetConsoleMessageStorage().Clear();
     GetInspectorIssueStorage().Clear();
+    // Insets from the previous document must not leak into the new one.
+    max_safe_area_insets_ = gfx::Insets();
     // TODO(loonybear): Most of this doesn't appear to take into account that
     // each SVGImage gets it's own Page instance.
     GetDeprecation().ClearSuppression();

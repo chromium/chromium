@@ -4,15 +4,19 @@
 
 #include "third_party/blink/renderer/core/frame/display_cutout_client_impl.h"
 
+#include "third_party/blink/public/common/metrics/document_update_reason.h"
 #include "third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom-blink.h"
 #include "third_party/blink/renderer/core/core_probe_sink.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element_traversal.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/frame/settings.h"
 #include "third_party/blink/renderer/core/frame/viewport_data.h"
 #include "third_party/blink/renderer/core/html/html_body_element.h"
 #include "third_party/blink/renderer/core/inspector/inspector_audits_issue.h"
+#include "third_party/blink/renderer/core/inspector/inspector_issue_storage.h"
+#include "third_party/blink/renderer/core/inspector/protocol/audits.h"
 #include "third_party/blink/renderer/core/layout/layout_object.h"
 #include "third_party/blink/renderer/core/layout/layout_view.h"
 #include "third_party/blink/renderer/core/loader/document_loader.h"
@@ -75,8 +79,29 @@ bool HasOccludedTopContent(const LocalFrame& frame, int top_inset_px) {
   return false;
 }
 
-bool ShouldReportMissingSafeAreaInsetTopIssue(LocalFrame& frame,
-                                              const gfx::Insets& safe_area) {
+// Returns true if the ViewportFitCoverMissingSafeAreaInsetTop issue has
+// already been recorded for `frame`'s page, so both the SetSafeArea and
+// audits-agent-enable paths skip emitting a duplicate.
+bool AlreadyReportedMissingSafeAreaInsetTopIssue(const LocalFrame& frame) {
+  Page* page = frame.GetPage();
+  if (!page) {
+    return false;
+  }
+  const InspectorIssueStorage& storage = page->GetInspectorIssueStorage();
+  for (wtf_size_t i = 0; i < storage.size(); ++i) {
+    if (storage.at(i)->getCode() ==
+        protocol::Audits::InspectorIssueCodeEnum::
+            ViewportFitCoverMissingSafeAreaInsetTopIssue) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool ShouldReportMissingSafeAreaInsetTopIssue(
+    LocalFrame& frame,
+    const gfx::Insets& safe_area,
+    DisplayCutoutClientImpl::SafeAreaSource source) {
   if (safe_area.top() <= 0) {
     return false;
   }
@@ -97,11 +122,34 @@ bool ShouldReportMissingSafeAreaInsetTopIssue(LocalFrame& frame,
       viewport_fit != mojom::blink::ViewportFit::kCoverForcedByUserAgent) {
     return false;
   }
+  // When DynamicSafeAreaInsetsEnabled is on, env(safe-area-inset-top)
+  // resolves to 0 while top browser controls are visible even though the
+  // max inset is non-zero; nothing is actually occluded in that case.
+  // Emulation overrides bypass Page::SetMaxSafeAreaInsets, so applied
+  // insets are not authoritative for that source.
+  Page* page = frame.GetPage();
+  if (source == DisplayCutoutClientImpl::SafeAreaSource::kBrowser && page &&
+      page->GetSettings().GetDynamicSafeAreaInsetsEnabled() &&
+      page->AppliedSafeAreaInsets().top() <= 0) {
+    return false;
+  }
   // The use counter excludes env() usage inside UA shadow trees (e.g. media
-  // controls) and covers shadow DOM and pseudo-elements.
+  // controls) and covers shadow DOM and pseudo-elements. It is incremented
+  // during style recalc, so it must be rechecked after UpdateStyleAndLayout.
   DocumentLoader* loader = document->Loader();
-  if (loader && loader->GetUseCounter().IsCounted(
-                    WebFeature::kCSSEnvironmentVariable_SafeAreaInsetTop)) {
+  auto consumes_safe_area_inset_top = [loader]() {
+    return loader && loader->GetUseCounter().IsCounted(
+                         WebFeature::kCSSEnvironmentVariable_SafeAreaInsetTop);
+  };
+  if (consumes_safe_area_inset_top()) {
+    return false;
+  }
+  if (AlreadyReportedMissingSafeAreaInsetTopIssue(frame)) {
+    return false;
+  }
+  // HasOccludedTopContent reads layout geometry; ensure it is current.
+  document->UpdateStyleAndLayout(DocumentUpdateReason::kInspector);
+  if (consumes_safe_area_inset_top()) {
     return false;
   }
   return HasOccludedTopContent(frame, safe_area.top());
@@ -130,23 +178,18 @@ void DisplayCutoutClientImpl::BindMojoReceiver(
 
 void DisplayCutoutClientImpl::SetSafeArea(const gfx::Insets& safe_area) {
   frame_->GetDocument()->GetPage()->SetMaxSafeAreaInsets(frame_, safe_area);
-
-  // Fire at most one DevTools issue per frame lifetime.
-  if (!has_reported_missing_safe_area_inset_top_issue_ &&
-      ShouldReportMissingSafeAreaInsetTopIssue(*frame_, safe_area)) {
-    AuditsIssue::ReportViewportFitCoverMissingSafeAreaInsetTopIssue(frame_);
-    has_reported_missing_safe_area_inset_top_issue_ = true;
-  }
+  MaybeReportMissingSafeAreaInsetTopIssue(frame_, safe_area);
 }
 
 // static
 void DisplayCutoutClientImpl::MaybeReportMissingSafeAreaInsetTopIssue(
     LocalFrame* frame,
-    const gfx::Insets& safe_area) {
+    const gfx::Insets& safe_area,
+    SafeAreaSource source) {
   if (!frame) {
     return;
   }
-  if (ShouldReportMissingSafeAreaInsetTopIssue(*frame, safe_area)) {
+  if (ShouldReportMissingSafeAreaInsetTopIssue(*frame, safe_area, source)) {
     AuditsIssue::ReportViewportFitCoverMissingSafeAreaInsetTopIssue(frame);
   }
 }

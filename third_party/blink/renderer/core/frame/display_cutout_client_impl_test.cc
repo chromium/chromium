@@ -4,11 +4,14 @@
 
 #include "third_party/blink/renderer/core/frame/display_cutout_client_impl.h"
 
+#include "cc/input/browser_controls_state.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/devtools/devtools_agent.mojom-blink.h"
 #include "third_party/blink/renderer/core/core_probe_sink.h"
 #include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/frame/browser_controls.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/frame/settings.h"
 #include "third_party/blink/renderer/core/frame/viewport_data.h"
 #include "third_party/blink/renderer/core/inspector/inspected_frames.h"
 #include "third_party/blink/renderer/core/inspector/inspector_audits_agent.h"
@@ -79,16 +82,20 @@ class DisplayCutoutClientImplTest : public SimTest {
   }
 
   bool HasViewportFitCoverMissingSafeAreaInsetTopIssue() {
+    return CountViewportFitCoverMissingSafeAreaInsetTopIssues() > 0;
+  }
+
+  int CountViewportFitCoverMissingSafeAreaInsetTopIssues() {
     auto& storage = GetDocument().GetPage()->GetInspectorIssueStorage();
+    int count = 0;
     for (wtf_size_t i = 0; i < storage.size(); ++i) {
-      auto* issue = storage.at(i);
-      if (issue->getCode() ==
+      if (storage.at(i)->getCode() ==
           protocol::Audits::InspectorIssueCodeEnum::
               ViewportFitCoverMissingSafeAreaInsetTopIssue) {
-        return true;
+        ++count;
       }
     }
-    return false;
+    return count;
   }
 };
 
@@ -236,6 +243,294 @@ TEST_F(DisplayCutoutClientImplTest, DoesNotFireWhenNoOcclusionCandidate) {
   DisplayCutoutClientImpl::MaybeReportMissingSafeAreaInsetTopIssue(
       GetDocument().GetFrame(), gfx::Insets().set_top(24));
   EXPECT_FALSE(HasViewportFitCoverMissingSafeAreaInsetTopIssue());
+}
+
+TEST_F(DisplayCutoutClientImplTest,
+       RerunsCheckWhenAuditsAgentEnablesAfterSafeAreaReceived) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>
+      header { position: fixed; top: 0; left: 0; right: 0; height: 40px; }
+    </style>
+    <header>app</header>
+    <div style="height: 4000px"></div>
+  )HTML");
+  ForceViewportFitCover();
+  Compositor().BeginFrame();
+
+  audits_agent_->disable();
+  GetDocument().GetPage()->SetMaxSafeAreaInsets(GetDocument().GetFrame(),
+                                                gfx::Insets().set_top(24));
+  EXPECT_FALSE(HasViewportFitCoverMissingSafeAreaInsetTopIssue());
+
+  audits_agent_->enable();
+  EXPECT_TRUE(HasViewportFitCoverMissingSafeAreaInsetTopIssue());
+}
+
+TEST_F(DisplayCutoutClientImplTest,
+       TogglingAuditsAgentAfterIssueReportedDoesNotDuplicate) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>
+      header { position: fixed; top: 0; left: 0; right: 0; height: 40px; }
+    </style>
+    <header>app</header>
+    <div style="height: 4000px"></div>
+  )HTML");
+  ForceViewportFitCover();
+  Compositor().BeginFrame();
+
+  GetDocument().GetPage()->SetMaxSafeAreaInsets(GetDocument().GetFrame(),
+                                                gfx::Insets().set_top(24));
+  DisplayCutoutClientImpl::MaybeReportMissingSafeAreaInsetTopIssue(
+      GetDocument().GetFrame(), gfx::Insets().set_top(24));
+  EXPECT_EQ(1, CountViewportFitCoverMissingSafeAreaInsetTopIssues());
+
+  audits_agent_->disable();
+  audits_agent_->enable();
+  audits_agent_->disable();
+  audits_agent_->enable();
+  EXPECT_EQ(1, CountViewportFitCoverMissingSafeAreaInsetTopIssues());
+}
+
+TEST_F(DisplayCutoutClientImplTest,
+       AuditsAgentEnableWithNullInspectedFramesDoesNotCrash) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Complete(R"HTML(<!DOCTYPE html>)HTML");
+
+  // WorkerInspectorController::AttachSession passes nullptr for
+  // inspected_frames; InnerEnable must tolerate that.
+  LocalFrame* frame = GetDocument().GetFrame();
+  auto* inspected_frames = MakeGarbageCollected<InspectedFrames>(frame);
+  auto* network_agent = MakeGarbageCollected<InspectorNetworkAgent>(
+      inspected_frames, /*worker_or_worklet_global_scope=*/nullptr,
+      /*client_is_trusted=*/true);
+  Persistent<InspectorAuditsAgent> worker_audits_agent =
+      MakeGarbageCollected<InspectorAuditsAgent>(
+          network_agent, &GetDocument().GetPage()->GetInspectorIssueStorage(),
+          /*inspected_frames=*/nullptr,
+          /*web_autofill_client=*/nullptr);
+  DummyFrontendChannel worker_channel;
+  auto worker_dispatcher =
+      std::make_unique<protocol::UberDispatcher>(&worker_channel);
+  auto worker_session_state = std::make_unique<InspectorSessionState>(
+      mojom::blink::DevToolsSessionState::New());
+  worker_audits_agent->Init(frame->GetProbeSink(), worker_dispatcher.get(),
+                            worker_session_state.get(), V8SessionHolder());
+  worker_audits_agent->enable();
+  worker_audits_agent->disable();
+  worker_audits_agent->Dispose();
+}
+
+TEST_F(DisplayCutoutClientImplTest,
+       AuditsAgentEnableWithoutSafeAreaDoesNotReport) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>
+      header { position: fixed; top: 0; left: 0; right: 0; height: 40px; }
+    </style>
+    <header>app</header>
+    <div style="height: 4000px"></div>
+  )HTML");
+  ForceViewportFitCover();
+  Compositor().BeginFrame();
+
+  audits_agent_->disable();
+  audits_agent_->enable();
+  EXPECT_FALSE(HasViewportFitCoverMissingSafeAreaInsetTopIssue());
+}
+
+TEST_F(DisplayCutoutClientImplTest,
+       DoesNotFireWhenEnvConsumerStyleIsStillDirty) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>
+      header {
+        position: fixed; top: 0; left: 0; right: 0; height: 40px;
+        padding-top: env(safe-area-inset-top);
+      }
+    </style>
+    <header>app</header>
+    <div style="height: 4000px"></div>
+  )HTML");
+  ForceViewportFitCover();
+  // No BeginFrame(): style is dirty and the env() use counter has not
+  // been incremented yet.
+  DisplayCutoutClientImpl::MaybeReportMissingSafeAreaInsetTopIssue(
+      GetDocument().GetFrame(), gfx::Insets().set_top(24));
+  EXPECT_FALSE(HasViewportFitCoverMissingSafeAreaInsetTopIssue());
+}
+
+TEST_F(DisplayCutoutClientImplTest,
+       DoesNotCrashWithDisplayLockedSubtreeContainingSvgTspan) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>
+      header { position: fixed; top: 0; left: 0; right: 0; height: 40px; }
+      .locked { content-visibility: hidden; }
+    </style>
+    <header>app</header>
+    <section class="locked">
+      <svg><text><tspan id="t">locked</tspan></text></svg>
+    </section>
+    <div style="height: 4000px"></div>
+  )HTML");
+  ForceViewportFitCover();
+  Compositor().BeginFrame();
+  GetDocument().getElementById(AtomicString("t"))->remove();
+
+  DisplayCutoutClientImpl::MaybeReportMissingSafeAreaInsetTopIssue(
+      GetDocument().GetFrame(), gfx::Insets().set_top(24));
+  EXPECT_TRUE(HasViewportFitCoverMissingSafeAreaInsetTopIssue());
+}
+
+TEST_F(DisplayCutoutClientImplTest, RepeatedMaybeReportDeduplicates) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>
+      header { position: fixed; top: 0; left: 0; right: 0; height: 40px; }
+    </style>
+    <header>app</header>
+    <div style="height: 4000px"></div>
+  )HTML");
+  ForceViewportFitCover();
+  Compositor().BeginFrame();
+
+  for (int i = 0; i < 3; ++i) {
+    DisplayCutoutClientImpl::MaybeReportMissingSafeAreaInsetTopIssue(
+        GetDocument().GetFrame(), gfx::Insets().set_top(24));
+  }
+  EXPECT_EQ(1, CountViewportFitCoverMissingSafeAreaInsetTopIssues());
+}
+
+TEST_F(DisplayCutoutClientImplTest, DoesNotFireForSubframe) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <iframe srcdoc="<header style='position:fixed;top:0;left:0;right:0;height:40px'>c</header>"></iframe>
+  )HTML");
+  ForceViewportFitCover();
+  Compositor().BeginFrame();
+
+  auto* child = To<LocalFrame>(GetDocument().GetFrame()->Tree().FirstChild());
+  ASSERT_TRUE(child);
+  DisplayCutoutClientImpl::MaybeReportMissingSafeAreaInsetTopIssue(
+      child, gfx::Insets().set_top(24));
+  EXPECT_FALSE(HasViewportFitCoverMissingSafeAreaInsetTopIssue());
+}
+
+TEST_F(DisplayCutoutClientImplTest,
+       SubframeSetMaxSafeAreaInsetsDoesNotOverwritePageCachedMax) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <iframe srcdoc="<header style='position:fixed;top:0;left:0;right:0;height:40px'>c</header>"></iframe>
+  )HTML");
+  Compositor().BeginFrame();
+
+  Page* page = GetDocument().GetPage();
+  page->SetMaxSafeAreaInsets(GetDocument().GetFrame(),
+                             gfx::Insets().set_top(24));
+  auto* child = To<LocalFrame>(GetDocument().GetFrame()->Tree().FirstChild());
+  ASSERT_TRUE(child);
+  page->SetMaxSafeAreaInsets(child, gfx::Insets().set_top(99));
+  EXPECT_EQ(24, page->MaxSafeAreaInsets().top());
+}
+
+TEST_F(DisplayCutoutClientImplTest, DidCommitLoadResetsMaxSafeAreaInsets) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Complete(R"HTML(<!DOCTYPE html>)HTML");
+
+  Page* page = GetDocument().GetPage();
+  page->SetMaxSafeAreaInsets(GetDocument().GetFrame(),
+                             gfx::Insets().set_top(24));
+  ASSERT_EQ(24, page->MaxSafeAreaInsets().top());
+
+  page->DidCommitLoad(GetDocument().GetFrame());
+  EXPECT_EQ(0, page->MaxSafeAreaInsets().top());
+}
+
+TEST_F(DisplayCutoutClientImplTest,
+       DynamicSafeAreaInsetsGatesReportUntilTopControlsHide) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>
+      header { position: fixed; top: 0; left: 0; right: 0; height: 40px; }
+    </style>
+    <header>app</header>
+    <div style="height: 4000px"></div>
+  )HTML");
+  ForceViewportFitCover();
+  Compositor().BeginFrame();
+
+  Page* page = GetDocument().GetPage();
+  page->GetSettings().SetDynamicSafeAreaInsetsEnabled(true);
+  // Top controls fully visible with the same height as the max inset leaves
+  // the applied top inset at 0.
+  page->GetBrowserControls().SetParams(
+      {/*top_height=*/24, /*top_min_height=*/0, /*bottom_height=*/0,
+       /*bottom_min_height=*/0, /*animate_browser_controls_height_changes=*/
+       false, /*browser_controls_shrink_blink_size=*/true});
+  page->GetBrowserControls().SetShownRatio(1.f, 1.f);
+
+  page->SetMaxSafeAreaInsets(GetDocument().GetFrame(),
+                             gfx::Insets().set_top(24));
+  // Force the audits-agent enable path through the applied-insets gate.
+  audits_agent_->disable();
+  audits_agent_->enable();
+  EXPECT_FALSE(HasViewportFitCoverMissingSafeAreaInsetTopIssue());
+
+  // Hiding the top controls raises the applied top inset to 24, which must
+  // trigger a fresh check.
+  page->GetBrowserControls().SetShownRatio(0.f, 1.f);
+  page->UpdateSafeAreaInsetWithBrowserControls(page->GetBrowserControls(),
+                                               /*force_update=*/true);
+  EXPECT_TRUE(HasViewportFitCoverMissingSafeAreaInsetTopIssue());
+}
+
+TEST_F(DisplayCutoutClientImplTest,
+       EmulationOverrideReportsEvenWhenAppliedTopIsZero) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>
+      header { position: fixed; top: 0; left: 0; right: 0; height: 40px; }
+    </style>
+    <header>app</header>
+    <div style="height: 4000px"></div>
+  )HTML");
+  ForceViewportFitCover();
+  Compositor().BeginFrame();
+
+  // Simulate the InspectorEmulationAgent path: applied_safe_area_insets_
+  // stays 0, but the emulation override must still fire the issue.
+  Page* page = GetDocument().GetPage();
+  page->GetSettings().SetDynamicSafeAreaInsetsEnabled(true);
+  ASSERT_EQ(0, page->AppliedSafeAreaInsets().top());
+
+  DisplayCutoutClientImpl::MaybeReportMissingSafeAreaInsetTopIssue(
+      GetDocument().GetFrame(), gfx::Insets().set_top(24),
+      DisplayCutoutClientImpl::SafeAreaSource::kEmulation);
+  EXPECT_TRUE(HasViewportFitCoverMissingSafeAreaInsetTopIssue());
 }
 
 TEST_F(DisplayCutoutClientImplTest,

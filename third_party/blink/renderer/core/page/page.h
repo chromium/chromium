@@ -384,6 +384,18 @@ class CORE_EXPORT Page final : public GarbageCollected<Page>,
   // as well. The input |insets| is unscaled and in the size of dips.
   void SetMaxSafeAreaInsets(LocalFrame* setter, gfx::Insets insets);
 
+  // The last unscaled, dip-sized max safe-area insets received from the
+  // browser, used by DevTools to re-check the viewport-fit=cover occlusion
+  // heuristic when an audits agent attaches after the page loaded.
+  const gfx::Insets& MaxSafeAreaInsets() const { return max_safe_area_insets_; }
+
+  // The safe-area insets actually applied to env(safe-area-inset-*), which
+  // may differ from the max insets while browser controls are visible under
+  // DynamicSafeAreaInsetsEnabled.
+  const gfx::InsetsF& AppliedSafeAreaInsets() const {
+    return applied_safe_area_insets_;
+  }
+
   const RendererPreferences& GetRendererPreferences() const {
     return renderer_preferences_;
   }
@@ -714,6 +726,7 @@ class CORE_EXPORT Page final : public GarbageCollected<Page>,
   // |max_safe_area_insets_| is coming from the display cutout client.
   // |scaled_max_safe_area_insets_| has been scaled to the size of physical
   // pixles.
+  gfx::Insets max_safe_area_insets_;
   gfx::InsetsF scaled_max_safe_area_insets_;
   gfx::InsetsF applied_safe_area_insets_;
 
