@@ -149,6 +149,20 @@ SourceLocation* CaptureSourceLocationForReporting(
       CaptureStackTraceForReporting(execution_context), execution_context);
 }
 
+SourceLocation* CaptureIncumbentSourceLocationForReporting(
+    v8::Isolate* isolate,
+    const ExecutionContext* execution_context) {
+  if (isolate) {
+    v8::HandleScope handle_scope(isolate);
+    v8::Local<v8::Context> incumbent_context = isolate->GetIncumbentContext();
+    if (!incumbent_context.IsEmpty()) {
+      v8::Context::Scope context_scope(incumbent_context);
+      return CaptureSourceLocationForReporting(execution_context);
+    }
+  }
+  return CaptureSourceLocationForReporting(execution_context);
+}
+
 SourceLocation* CaptureSourceLocationForReporting(
     const ExecutionContext* execution_context,
     const String& url,

@@ -245,11 +245,15 @@ void CrossOriginOpenerPolicyReporter::QueueAccessReport(
   body.Set(kDisposition, kDispositionReporting);
   body.Set(kEffectivePolicy, ToString(coop_.report_only_value));
   body.Set(kProperty, property);
-  if (network::IsAccessFromCoopPage(report_type) &&
-      source_location->url != "") {
-    body.Set(kSourceFile, source_location->url);
-    body.Set(kLineNumber, static_cast<int>(source_location->line));
-    body.Set(kColumnNumber, static_cast<int>(source_location->column));
+  if (network::IsAccessFromCoopPage(report_type) && source_location &&
+      !source_location->url.empty()) {
+    std::string sanitized_source_file =
+        SanitizedURL(GURL(source_location->url));
+    if (!sanitized_source_file.empty()) {
+      body.Set(kSourceFile, std::move(sanitized_source_file));
+      body.Set(kLineNumber, static_cast<int>(source_location->line));
+      body.Set(kColumnNumber, static_cast<int>(source_location->column));
+    }
   }
 
   switch (report_type) {

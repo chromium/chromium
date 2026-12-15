@@ -14,6 +14,7 @@
 #include "content/public/test/test_storage_partition.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "net/base/network_anonymization_key.h"
+#include "services/network/public/mojom/source_location.mojom.h"
 #include "services/network/test/test_network_context.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -68,6 +69,9 @@ class CrossOriginOpenerPolicyReporterTest : public testing::Test {
     coop_.value =
         network::mojom::CrossOriginOpenerPolicyValue::kSameOriginPlusCoep;
     coop_.reporting_endpoint = "e1";
+    coop_.report_only_value =
+        network::mojom::CrossOriginOpenerPolicyValue::kSameOriginPlusCoep;
+    coop_.report_only_reporting_endpoint = "e1";
     context_url_ = GURL("https://www1.example.com/x");
   }
 
@@ -153,6 +157,60 @@ TEST_F(CrossOriginOpenerPolicyReporterTest, UserAndPassSanitization) {
   EXPECT_EQ(r2.url, GURL("https://www1.example.com/x"));
   EXPECT_EQ(*r2.body.FindString("nextResponseURL"),
             "https://www2.example.com/x");
+}
+
+TEST_F(CrossOriginOpenerPolicyReporterTest, AccessReportSourceLocation) {
+  auto reporter = GetReporter();
+
+  // Credentials and fragments are stripped; query strings are preserved.
+  reporter->QueueAccessReport(
+      network::mojom::CoopAccessReportType::kAccessFromCoopPageToOpenee,
+      "closed",
+      network::mojom::SourceLocation::New(
+          "https://u:p@www2.example.com/x?a=1#frag", 12u, 34u),
+      "https://www1.example.com/popup", "https://www2.example.com/popup");
+
+  // Non-HTTP(S) URLs (such as blob:, chrome-extension:, or javascript:) cannot
+  // be represented as a sanitized referrer URL and must omit all three source
+  // location keys.
+  reporter->QueueAccessReport(
+      network::mojom::CoopAccessReportType::kAccessFromCoopPageToOpener, "blur",
+      network::mojom::SourceLocation::New("blob:https://www1.example.com/1234",
+                                          5u, 6u),
+      "https://www1.example.com/opener", "");
+  reporter->QueueAccessReport(
+      network::mojom::CoopAccessReportType::kAccessFromCoopPageToOpenee,
+      "closed",
+      network::mojom::SourceLocation::New(
+          "chrome-extension://abcdefghijklmnopabcdefghijklmnop/script.js", 10u,
+          5u),
+      "https://www1.example.com/popup", "https://www2.example.com/popup");
+
+  // Empty URLs and access-to-COOP-page reports omit all source location keys.
+  reporter->QueueAccessReport(
+      network::mojom::CoopAccessReportType::kAccessFromCoopPageToOther, "focus",
+      network::mojom::SourceLocation::New("", 0u, 0u),
+      "https://www1.example.com/other", "");
+  reporter->QueueAccessReport(
+      network::mojom::CoopAccessReportType::kAccessToCoopPageFromOpener,
+      "focus",
+      network::mojom::SourceLocation::New("https://www2.example.com/a.js#ref",
+                                          1u, 1u),
+      "https://www2.example.com/opener", "");
+
+  ASSERT_EQ(5u, network_context().reports().size());
+
+  const Report& r0 = network_context().reports()[0];
+  EXPECT_EQ(r0.body.FindStr("sourceFile"), "https://www2.example.com/x?a=1");
+  EXPECT_EQ(r0.body.FindInt("lineNumber"), 12);
+  EXPECT_EQ(r0.body.FindInt("columnNumber"), 34);
+
+  for (size_t i = 1; i < 5; ++i) {
+    const Report& r = network_context().reports()[i];
+    EXPECT_FALSE(r.body.contains("sourceFile"));
+    EXPECT_FALSE(r.body.contains("lineNumber"));
+    EXPECT_FALSE(r.body.contains("columnNumber"));
+  }
 }
 
 }  // namespace content

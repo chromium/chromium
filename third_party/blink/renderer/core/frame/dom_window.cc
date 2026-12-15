@@ -14,6 +14,7 @@
 #include "base/trace_event/trace_event.h"
 #include "services/network/public/mojom/web_sandbox_flags.mojom-blink.h"
 #include "third_party/blink/public/common/features.h"
+#include "third_party/blink/public/common/scheme_registry.h"
 #include "third_party/blink/public/mojom/frame/frame.mojom-blink.h"
 #include "third_party/blink/renderer/bindings/core/v8/binding_security.h"
 #include "third_party/blink/renderer/bindings/core/v8/capture_source_location.h"
@@ -48,6 +49,8 @@
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/probe/core_probes.h"
 #include "third_party/blink/renderer/core/url/dom_origin.h"
+#include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
+#include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/bindings/source_location.h"
 #include "third_party/blink/renderer/platform/bindings/v8_dom_wrapper.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
@@ -223,6 +226,35 @@ String CoopReportOnlyErrorMessage(const String& property_name) {
   }
   return StrCat(
       {"Cross-Origin-Opener-Policy policy would block the ", call, " call."});
+}
+
+bool IsIncumbentWorldExtension(v8::Isolate* isolate,
+                               const LocalDOMWindow* accessing_window) {
+  v8::HandleScope handle_scope(isolate);
+  const DOMWrapperWorld& world =
+      ScriptState::From(isolate, isolate->GetIncumbentContext())->World();
+  scoped_refptr<const SecurityOrigin> isolated_origin;
+  const SecurityOrigin* origin = nullptr;
+  if (world.IsIsolatedWorld()) {
+    isolated_origin = world.IsolatedWorldSecurityOrigin(
+        accessing_window->GetAgentClusterID());
+    origin = isolated_origin.get();
+  }
+  if (!origin) {
+    origin = accessing_window->GetSecurityOrigin();
+  }
+  return origin &&
+         CommonSchemeRegistry::IsExtensionScheme(origin->Protocol().Utf8());
+}
+
+bool IsExtensionSourceLocation(const SourceLocation* location) {
+  if (!location || !location->LineNumber() || location->IsUnknown() ||
+      location->IsOpaque()) {
+    return false;
+  }
+  KURL url(location->Url());
+  return url.IsValid() &&
+         CommonSchemeRegistry::IsExtensionScheme(url.Protocol().Utf8());
 }
 
 }  // namespace
@@ -913,50 +945,79 @@ void DOMWindow::ReportCoopAccess(const char* property_name) {
   const LocalFrameToken accessing_main_frame_token =
       accessing_main_frame.GetLocalFrameToken();
 
+  if (!std::ranges::any_of(
+          coop_access_monitor_, [&](const Member<CoopAccessMonitor>& monitor) {
+            return monitor->accessing_main_frame == accessing_main_frame_token;
+          })) {
+    return;
+  }
+
+  // Suppress reports for extension accesses (including URL-less isolated-world
+  // injections like chrome.scripting.executeScript({func})) before capturing a
+  // console stack trace or consuming any one-shot monitor.
+  if (IsIncumbentWorldExtension(isolate, accessing_window)) {
+    return;
+  }
+  SourceLocation* report_location = CaptureIncumbentSourceLocationForReporting(
+      isolate, accessing_main_frame.DomWindow());
+  if (IsExtensionSourceLocation(report_location)) {
+    return;
+  }
+
+  SourceLocation* console_location = CaptureSourceLocation(accessing_window);
+  const String property_name_as_string(property_name);
+
   EraseIf(
       coop_access_monitor_, [&](const Member<CoopAccessMonitor>& monitor) {
         if (monitor->accessing_main_frame != accessing_main_frame_token) {
           return false;
         }
 
-        String property_name_as_string = property_name;
-
         // TODO(arthursonzogni): Send the blocked-window-url.
 
-        auto* location = CaptureSourceLocation(
-            ExecutionContext::From(isolate->GetCurrentContext()));
-        // TODO(crbug.com/349583610): Update to use SourceLocation typemap.
-        auto source_location = network::mojom::blink::SourceLocation::New(
-            location->Url() ? location->Url() : "", location->LineNumber(),
-            location->ColumnNumber());
+        CoopAccessViolationReportBody* report_body =
+            network::IsAccessFromCoopPage(monitor->report_type)
+                ? MakeGarbageCollected<CoopAccessViolationReportBody>(
+                      report_location, monitor->report_type,
+                      property_name_as_string, monitor->reported_window_url)
+                : nullptr;
 
         accessing_window->GetFrameConsole()->AddMessage(
             MakeGarbageCollected<ConsoleMessage>(
                 mojom::blink::ConsoleMessageSource::kJavaScript,
                 mojom::blink::ConsoleMessageLevel::kError,
-                CoopReportOnlyErrorMessage(property_name), location));
+                CoopReportOnlyErrorMessage(property_name), console_location));
 
         // The browser reporter gates network delivery on its endpoint.
         // This is the only network path for these reports;
         // ReportingContext::SendToReportingAPI() does not handle the type.
         if (monitor->reporter.is_bound()) {
+          // TODO(crbug.com/349583610): Update to use SourceLocation typemap.
+          network::mojom::blink::SourceLocationPtr source_location;
+          if (report_body && !report_body->sourceFile().empty()) {
+            source_location = network::mojom::blink::SourceLocation::New(
+                report_body->sourceFile(),
+                report_body->lineNumber().value_or(0),
+                report_body->columnNumber().value_or(0));
+          } else {
+            source_location =
+                network::mojom::blink::SourceLocation::New("", 0, 0);
+          }
           monitor->reporter->QueueAccessReport(
-              monitor->report_type, property_name, std::move(source_location),
-              monitor->reported_window_url);
+              monitor->report_type, property_name_as_string,
+              std::move(source_location), monitor->reported_window_url);
         }
 
         // Observer delivery is independent of the endpoint above and only for
         // accesses from the COOP-Report-Only document. The endpoint vector is
         // empty since the reporter above owns network delivery.
-        if (network::IsAccessFromCoopPage(monitor->report_type)) {
+        if (report_body) {
           ReportingContext::From(accessing_main_frame.DomWindow())
               ->QueueReport(
                   MakeGarbageCollected<Report>(
                       ReportType::kCoopAccessViolation,
                       accessing_main_frame.GetDocument()->Url().GetString(),
-                      MakeGarbageCollected<CoopAccessViolationReportBody>(
-                          location, monitor->report_type, String(property_name),
-                          monitor->reported_window_url)),
+                      report_body),
                   /*endpoints=*/{});
         }
 

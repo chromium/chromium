@@ -3,6 +3,8 @@
 // found in the LICENSE file.
 
 #include <algorithm>
+#include <array>
+#include <optional>
 #include <vector>
 
 #include "base/logging.h"
@@ -101,13 +103,28 @@ class CrossOriginOpenerPolicyReportingBrowserTest
         base::BindRepeating(&CrossOriginOpenerPolicyReportingBrowserTest::
                                 COOPReportingNavHandler,
                             base::Unretained(this),
-                            "Cross-Origin-Opener-Policy")));
+                            "Cross-Origin-Opener-Policy", "text/plain", "OK",
+                            /*opt_out_oac=*/false)));
     https_server_.RegisterRequestHandler(base::BindRepeating(
         &net::test_server::HandlePrefixedRequest, "/coop-report-only-reporting",
         base::BindRepeating(&CrossOriginOpenerPolicyReportingBrowserTest::
                                 COOPReportingNavHandler,
                             base::Unretained(this),
-                            "Cross-Origin-Opener-Policy-Report-Only")));
+                            "Cross-Origin-Opener-Policy-Report-Only",
+                            "text/plain", "OK", /*opt_out_oac=*/false)));
+    https_server_.RegisterRequestHandler(base::BindRepeating(
+        &net::test_server::HandlePrefixedRequest, "/coop-report-only-html",
+        base::BindRepeating(
+            &CrossOriginOpenerPolicyReportingBrowserTest::
+                COOPReportingNavHandler,
+            base::Unretained(this), "Cross-Origin-Opener-Policy-Report-Only",
+            "text/html", "<!doctype html><html><body>OK</body></html>",
+            /*opt_out_oac=*/true)));
+    https_server_.RegisterRequestHandler(base::BindRepeating(
+        &net::test_server::HandlePrefixedRequest, "/coop-access-script",
+        base::BindRepeating(&CrossOriginOpenerPolicyReportingBrowserTest::
+                                COOPAccessScriptHandler,
+                            base::Unretained(this))));
     ASSERT_TRUE(https_server_.Start());
   }
 
@@ -145,6 +162,9 @@ class CrossOriginOpenerPolicyReportingBrowserTest
   // `Cross-Origin-Opener-Policy-Report-Only`) and Reporting-Endpoints headers.
   std::unique_ptr<net::test_server::HttpResponse> COOPReportingNavHandler(
       const std::string& header_name,
+      const std::string& content_type,
+      const std::string& content,
+      bool opt_out_oac,
       const net::test_server::HttpRequest& request) {
     auto http_response =
         std::make_unique<net::test_server::BasicHttpResponse>();
@@ -153,8 +173,39 @@ class CrossOriginOpenerPolicyReportingBrowserTest
                                    "same-origin; report-to=\"default\"");
     http_response->AddCustomHeader(
         "Reporting-Endpoints", "default=\"" + GetCollectorURL().spec() + "\"");
-    http_response->set_content_type("text/plain");
-    http_response->set_content("OK");
+    if (opt_out_oac) {
+      http_response->AddCustomHeader("Origin-Agent-Cluster", "?0");
+    }
+    http_response->set_content_type(content_type);
+    http_response->set_content(content);
+    return http_response;
+  }
+
+  // Serves a classic script that triggers a COOP-monitored cross-origin window
+  // access, optionally with CORS headers and a response-body //# sourceURL.
+  std::unique_ptr<net::test_server::HttpResponse> COOPAccessScriptHandler(
+      const net::test_server::HttpRequest& request) {
+    net::test_server::RequestQuery query =
+        net::test_server::ParseQuery(request.GetURL());
+    std::string mode;
+    if (auto it = query.find("mode");
+        it != query.end() && !it->second.empty()) {
+      mode = it->second.front();
+    }
+
+    auto http_response =
+        std::make_unique<net::test_server::BasicHttpResponse>();
+    http_response->set_code(net::HttpStatusCode::HTTP_OK);
+    http_response->set_content_type("application/javascript");
+
+    std::string body = "window.targetPopup.blur();";
+    if (mode == "no-cors-cross-origin-source-url") {
+      body += "\n//# sourceURL=https://crossorigin.com/body-only/sample.js";
+    } else if (mode == "cors") {
+      http_response->AddCustomHeader("Access-Control-Allow-Origin", "*");
+      body += "\n//# sourceURL=https://crossorigin.com/body-only/cors.js";
+    }
+    http_response->set_content(body);
     return http_response;
   }
 
@@ -368,7 +419,7 @@ class TestCoopReportingApiObserver
 
   void OnReportAdded(const net::ReportingReport& report) override {
     if (report.type == "coop") {
-      report_bodies_.push_back(report.body.Clone());
+      reports_.push_back({report.url, report.body.Clone()});
     }
   }
   void OnReportUpdated(const net::ReportingReport& report) override {}
@@ -377,10 +428,9 @@ class TestCoopReportingApiObserver
 
   std::string WaitForNextResponseURL() {
     const auto find_report = [&]() -> const base::DictValue* {
-      for (const base::DictValue& body : report_bodies_) {
-        const std::string* type = body.FindString("type");
-        if (type && *type == "navigation-from-response") {
-          return &body;
+      for (const ObservedReport& entry : reports_) {
+        if (entry.body.FindStr("type") == "navigation-from-response") {
+          return &entry.body;
         }
       }
       return nullptr;
@@ -395,12 +445,38 @@ class TestCoopReportingApiObserver
                 ::testing::Pointee(std::string("reporting")));
     const std::string* next_url = report->FindString("nextResponseURL");
     std::string result = next_url ? *next_url : "<missing>";
-    report_bodies_.clear();
+    reports_.clear();
+    return result;
+  }
+
+  base::DictValue WaitForAccessReport(const GURL& expected_url) {
+    const auto find_report = [&]() -> const base::DictValue* {
+      for (const ObservedReport& entry : reports_) {
+        if (entry.url == expected_url &&
+            entry.body.FindStr("type") == "access-from-coop-page-to-openee") {
+          return &entry.body;
+        }
+      }
+      return nullptr;
+    };
+    EXPECT_TRUE(
+        base::test::RunUntil([&]() { return find_report() != nullptr; }));
+    const base::DictValue* report = find_report();
+    if (!report) {
+      return base::DictValue();
+    }
+    base::DictValue result = report->Clone();
+    reports_.clear();
     return result;
   }
 
  private:
-  std::vector<base::DictValue> report_bodies_;
+  struct ObservedReport {
+    GURL url;
+    base::DictValue body;
+  };
+
+  std::vector<ObservedReport> reports_;
   mojo::Receiver<network::mojom::ReportingApiObserver> receiver_{this};
 };
 
@@ -480,6 +556,151 @@ IN_PROC_BROWSER_TEST_F(CrossOriginOpenerPolicyReportingBrowserTest,
   WaitForLoadStop(popup);
   EXPECT_EQ(cross_origin_url, popup->GetLastCommittedURL());
   EXPECT_EQ("", observer.WaitForNextResponseURL());
+}
+
+IN_PROC_BROWSER_TEST_F(CrossOriginOpenerPolicyReportingBrowserTest,
+                       AccessReportOmitsOpaqueScriptSourceLocation) {
+  const GURL cross_site_popup_url =
+      https_server()->GetURL(kCrossOriginHost, "/echo");
+  const GURL same_site_popup_url = https_server()->GetURL(
+      "sub.reporting.com", "/set-header?Origin-Agent-Cluster: ?0");
+
+  TestCoopReportingApiObserver network_observer(web_contents()
+                                                    ->GetPrimaryMainFrame()
+                                                    ->GetStoragePartition()
+                                                    ->GetNetworkContext());
+
+  struct Case {
+    const char* name;
+    GURL popup_url;
+    bool expect_same_process;
+    const char* script_host;
+    const char* script_path;
+    bool with_cors;
+    std::optional<std::string> expected_source_file;
+  };
+  const std::array cases = {
+      Case{
+          .name = "no-cors-cross-origin",
+          .popup_url = cross_site_popup_url,
+          .expect_same_process = false,
+          .script_host = kCrossOriginHost,
+          .script_path =
+              "/coop-access-script?mode=no-cors-cross-origin-source-url",
+          .with_cors = false,
+          .expected_source_file = std::nullopt,
+      },
+      Case{
+          .name = "cors",
+          .popup_url = cross_site_popup_url,
+          .expect_same_process = false,
+          .script_host = kCrossOriginHost,
+          .script_path = "/coop-access-script?mode=cors",
+          .with_cors = true,
+          .expected_source_file = "https://crossorigin.com/body-only/cors.js",
+      },
+      Case{
+          .name = "same-site-local-window",
+          .popup_url = same_site_popup_url,
+          .expect_same_process = true,
+          .script_host = kReportingHost,
+          .script_path = "/coop-access-script?mode=same-origin",
+          .with_cors = false,
+          .expected_source_file =
+              https_server()
+                  ->GetURL(kReportingHost,
+                           "/coop-access-script?mode=same-origin")
+                  .spec(),
+      },
+  };
+
+  for (const Case& test_case : cases) {
+    SCOPED_TRACE(test_case.name);
+    const GURL coop_ro_url = https_server()->GetURL(
+        kReportingHost,
+        std::string("/coop-report-only-html?case=") + test_case.name);
+    ASSERT_TRUE(NavigateToURL(shell(), coop_ro_url));
+
+    WebContentsAddedObserver popup_observer;
+    ASSERT_TRUE(
+        ExecJs(shell(), JsReplace("window.targetPopup = window.open($1);",
+                                  test_case.popup_url)));
+    WebContents* popup = popup_observer.GetWebContents();
+    ASSERT_TRUE(popup);
+    ASSERT_TRUE(WaitForLoadStop(popup));
+    ASSERT_EQ(test_case.popup_url, popup->GetLastCommittedURL());
+    if (test_case.expect_same_process) {
+      ASSERT_EQ(web_contents()->GetPrimaryMainFrame()->GetProcess(),
+                popup->GetPrimaryMainFrame()->GetProcess());
+    }
+
+    ASSERT_TRUE(ExecJs(shell(), R"(
+      window.__coopReportPromise = new Promise(resolve => {
+        new ReportingObserver((reports) => {
+          const r = reports[0];
+          resolve({
+            type: r.type,
+            hasBody: Boolean(r.body),
+            sourceFile: r.body ? r.body.sourceFile : null,
+            lineNumber: r.body ? r.body.lineNumber : null,
+            columnNumber: r.body ? r.body.columnNumber : null,
+          });
+        }).observe();
+      });
+      undefined;
+    )"));
+
+    const GURL script_url =
+        https_server()->GetURL(test_case.script_host, test_case.script_path);
+    ASSERT_TRUE(ExecJs(shell(), JsReplace(R"(
+      new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        if ($2) {
+          script.crossOrigin = 'anonymous';
+        }
+        script.src = $1;
+        script.onload = () => resolve(true);
+        script.onerror = () => reject(new Error('script load failed'));
+        document.body.appendChild(script);
+      });
+    )",
+                                          script_url, test_case.with_cors)));
+
+    base::DictValue net_report =
+        network_observer.WaitForAccessReport(coop_ro_url);
+    EXPECT_EQ("blur", net_report.FindStr("property"));
+
+    EvalJsResult obs_result = EvalJs(shell(), "window.__coopReportPromise;");
+    ASSERT_TRUE(obs_result.is_ok()) << obs_result.ExtractError();
+    ASSERT_TRUE(obs_result.is_dict());
+    const base::DictValue& obs_report = obs_result.ExtractDict();
+    EXPECT_EQ("coop-access-violation", obs_report.FindStr("type"));
+    ASSERT_THAT(obs_report.FindBool("hasBody"), ::testing::Optional(true));
+
+    if (test_case.expected_source_file) {
+      EXPECT_EQ(*test_case.expected_source_file,
+                net_report.FindStr("sourceFile"));
+      EXPECT_EQ(1, net_report.FindInt("lineNumber"));
+      EXPECT_GT(net_report.FindInt("columnNumber").value_or(0), 0);
+
+      EXPECT_EQ(*test_case.expected_source_file,
+                obs_report.FindStr("sourceFile"));
+      EXPECT_EQ(1, obs_report.FindInt("lineNumber"));
+      EXPECT_GT(obs_report.FindInt("columnNumber").value_or(0), 0);
+    } else {
+      EXPECT_FALSE(net_report.contains("sourceFile"));
+      EXPECT_FALSE(net_report.contains("lineNumber"));
+      EXPECT_FALSE(net_report.contains("columnNumber"));
+
+      for (const char* key : {"sourceFile", "lineNumber", "columnNumber"}) {
+        const base::Value* obs_field = obs_report.Find(key);
+        ASSERT_TRUE(obs_field) << key;
+        EXPECT_TRUE(obs_field->is_none()) << key;
+      }
+    }
+
+    popup->Close();
+  }
 }
 
 }  // namespace content

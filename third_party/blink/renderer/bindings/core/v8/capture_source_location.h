@@ -37,6 +37,12 @@ CORE_EXPORT SourceLocation* CaptureSourceLocation(const ExecutionContext*);
 CORE_EXPORT SourceLocation* CaptureSourceLocationForReporting(
     const ExecutionContext* execution_context);
 
+// Same as CaptureSourceLocationForReporting(execution_context), but enters
+// `isolate->GetIncumbentContext()` first when non-empty.
+CORE_EXPORT SourceLocation* CaptureIncumbentSourceLocationForReporting(
+    v8::Isolate* isolate,
+    const ExecutionContext* execution_context);
+
 // Tries to capture the top stack frame if it is same-origin with
 // `execution_context`, or falls back to the given `url`, `line_number`, and
 // `column_number`.
