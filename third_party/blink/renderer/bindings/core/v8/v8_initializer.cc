@@ -481,6 +481,15 @@ V8Initializer::CodeGenerationCheckCallbackInMainThread(
   // See also: Discussion on crrev.com/c/7207201.
   CHECK(ToExecutionContext(context));
 
+  // An inspector sandbox world does not use the Trusted Types or the CSP of
+  // the page. A check against the page policy can send a violation report,
+  // which is a side effect on the main world. V8 calls this callback for this
+  // world only if the source is not a string. Pass the source through.
+  if (DOMWrapperWorld::World(v8::Isolate::GetCurrent(), context)
+          .IsInspectorSandboxWorld()) {
+    return {true, v8::MaybeLocal<v8::String>()};
+  }
+
   // The TC39 "Dynamic Code Brand Check" feature is currently behind a flag.
   if (!RuntimeEnabledFeatures::TrustedTypesUseCodeLikeEnabled())
     is_code_like = false;
@@ -517,9 +526,16 @@ bool V8Initializer::WasmCodeGenerationCheckCallback(
   if (!execution_context) {
     return false;
   }
+  DOMWrapperWorld& world =
+      DOMWrapperWorld::World(execution_context->GetIsolate(), context);
+  // An inspector sandbox world has no WebAssembly. Do not check the page
+  // CSP: the check can fire a securitypolicyviolation event and send a
+  // report.
+  if (world.IsInspectorSandboxWorld()) {
+    return false;
+  }
   ContentSecurityPolicy* policy =
-      execution_context->GetContentSecurityPolicyForWorld(
-          &DOMWrapperWorld::World(execution_context->GetIsolate(), context));
+      execution_context->GetContentSecurityPolicyForWorld(&world);
   if (!policy || !policy->AllowWasmCodeGeneration(
                      ReportingDisposition::kReport,
                      ContentSecurityPolicy::kWillThrowException,
@@ -566,6 +582,13 @@ bool SharedArrayBufferConstructorEnabledCallback(
   ExecutionContext* execution_context = ToExecutionContext(context);
   if (!execution_context)
     return false;
+  // An inspector sandbox world has one fixed list of globals. The list must
+  // not depend on the cross-origin isolation state of the page. Without
+  // SharedArrayBuffer, Atomics.waitAsync() also gives no timer.
+  if (DOMWrapperWorld::World(execution_context->GetIsolate(), context)
+          .IsInspectorSandboxWorld()) {
+    return false;
+  }
   return execution_context->SharedArrayBufferTransferAllowed();
 }
 
@@ -652,7 +675,12 @@ v8::MaybeLocal<v8::Promise> HostImportModuleWithPhaseDynamically(
   v8::Isolate* isolate = v8::Isolate::GetCurrent();
   ScriptState* script_state = ScriptState::From(isolate, context);
 
-  Modulator* modulator = Modulator::From(script_state);
+  // An inspector sandbox world has no module loader. A module loader gives
+  // access to the network and to the module map, which are not ECMAScript
+  // built-ins.
+  const bool is_sandbox_world = script_state->World().IsInspectorSandboxWorld();
+  Modulator* modulator =
+      is_sandbox_world ? nullptr : Modulator::From(script_state);
   if (!modulator) {
     // Inactive browsing context (detached frames) doesn't have a modulator.
     // We chose to return a rejected promise (which may never get to catch(),
@@ -678,7 +706,9 @@ v8::MaybeLocal<v8::Promise> HostImportModuleWithPhaseDynamically(
     v8::Local<v8::Promise> promise = resolver->GetPromise();
     v8::Local<v8::Value> error = V8ThrowException::CreateError(
         script_state->GetIsolate(),
-        "Cannot import module from an inactive browsing context.");
+        is_sandbox_world
+            ? "Cannot import module in an inspector sandbox world."
+            : "Cannot import module from an inactive browsing context.");
     resolver->Reject(script_state->GetContext(), error).ToChecked();
     return promise;
   }

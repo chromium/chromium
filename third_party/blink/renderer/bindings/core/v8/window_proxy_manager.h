@@ -5,18 +5,19 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_BINDINGS_CORE_V8_WINDOW_PROXY_MANAGER_H_
 #define THIRD_PARTY_BLINK_RENDERER_BINDINGS_CORE_V8_WINDOW_PROXY_MANAGER_H_
 
+#include "base/check.h"
 #include "base/memory/stack_allocated.h"
 #include "third_party/blink/renderer/bindings/core/v8/local_window_proxy.h"
 #include "third_party/blink/renderer/bindings/core/v8/remote_window_proxy.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/core/frame/remote_frame.h"
+#include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "v8/include/v8.h"
 
 namespace blink {
 
-class DOMWrapperWorld;
 class LocalFrame;
 class SecurityOrigin;
 
@@ -49,6 +50,8 @@ class CORE_EXPORT WindowProxyManager
   void SetGlobalProxies(const GlobalProxyVector&);
 
   WindowProxy* GetWindowProxy(DOMWrapperWorld& world) {
+    // An inspector sandbox world never has a WindowProxy.
+    CHECK(!world.IsInspectorSandboxWorld());
     WindowProxy* window_proxy = WindowProxyMaybeUninitialized(world);
     window_proxy->InitializeIfNeeded();
     return window_proxy;

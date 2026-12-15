@@ -124,6 +124,12 @@ WindowProxy* WindowProxyManager::CreateWindowProxy(DOMWrapperWorld& world) {
 
 WindowProxy* WindowProxyManager::WindowProxyMaybeUninitialized(
     DOMWrapperWorld& world) {
+  // An inspector sandbox world has a plain v8::Context and never has a
+  // WindowProxy. A WindowProxy would give the world a Window global object.
+  // Callers that iterate all worlds of the isolate get nullptr here.
+  if (world.IsInspectorSandboxWorld()) {
+    return nullptr;
+  }
   WindowProxy* window_proxy = nullptr;
   if (world.IsMainWorld()) {
     window_proxy = window_proxy_.Get();

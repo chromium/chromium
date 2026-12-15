@@ -767,6 +767,12 @@ v8::Local<v8::Context> ToV8ContextEvenIfDetached(LocalFrame* frame,
     return v8::Local<v8::Context>();
   }
 
+  // An inspector sandbox world has no WindowProxy. The inspector owns the
+  // context of the world, and this lookup does not return it.
+  if (world.IsInspectorSandboxWorld()) {
+    return v8::Local<v8::Context>();
+  }
+
   return frame->WindowProxy(world)->ContextIfInitialized();
 }
 
@@ -780,6 +786,11 @@ v8::Local<v8::Context> ToV8ContextMaybeEmpty(LocalFrame* frame,
   if (frame->IsProvisional()) {
     DCHECK(false);
     base::debug::DumpWithoutCrashing();
+    return v8::Local<v8::Context>();
+  }
+  // An inspector sandbox world has no WindowProxy. See
+  // ToV8ContextEvenIfDetached().
+  if (world.IsInspectorSandboxWorld()) {
     return v8::Local<v8::Context>();
   }
   DCHECK(frame->WindowProxyMaybeUninitialized(world));

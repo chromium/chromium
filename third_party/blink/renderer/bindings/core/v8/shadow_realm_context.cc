@@ -7,8 +7,10 @@
 #include "third_party/blink/renderer/bindings/core/v8/script_state_impl.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/shadow_realm/shadow_realm_global_scope.h"
+#include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
 #include "third_party/blink/renderer/platform/bindings/v8_dom_wrapper.h"
 #include "third_party/blink/renderer/platform/bindings/v8_per_context_data.h"
+#include "third_party/blink/renderer/platform/bindings/v8_throw_exception.h"
 #include "third_party/blink/renderer/platform/context_lifecycle_observer.h"
 #include "third_party/blink/renderer/platform/supplementable.h"
 #include "v8/include/v8-context.h"
@@ -71,10 +73,18 @@ const char ShadowRealmLifetimeController::kSupplementName[] =
 
 v8::MaybeLocal<v8::Context> OnCreateShadowRealmV8Context(
     v8::Local<v8::Context> initiator_context) {
+  v8::Isolate* isolate = v8::Isolate::GetCurrent();
+  // A ShadowRealm global scope has Blink interfaces. An inspector sandbox
+  // world must not get them.
+  if (DOMWrapperWorld::World(isolate, initiator_context)
+          .IsInspectorSandboxWorld()) {
+    V8ThrowException::ThrowTypeError(
+        isolate, "ShadowRealm is not available in an inspector sandbox world.");
+    return v8::MaybeLocal<v8::Context>();
+  }
   ExecutionContext* initiator_execution_context =
       ExecutionContext::From(initiator_context);
   DCHECK(initiator_execution_context);
-  v8::Isolate* isolate = v8::Isolate::GetCurrent();
   DOMWrapperWorld* world = DOMWrapperWorld::Create(
       isolate, DOMWrapperWorld::WorldType::kShadowRealm);
   CHECK(world);  // Not yet run out of the world id.

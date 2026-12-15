@@ -466,6 +466,37 @@ TEST_F(WindowProxyTest,
             ToCoreString(isolate, isolated_world_result.As<v8::String>()));
 }
 
+// An inspector sandbox world has no WindowProxy. The lookups return nothing
+// and do not create a Window context for the world.
+TEST_F(WindowProxyTest, InspectorSandboxWorldHasNoWindowProxy) {
+  SimRequest main_resource("https://example.com/index.html", "text/html");
+  LoadURL("https://example.com/index.html");
+  main_resource.Complete(
+      R"HTML(<!DOCTYPE html><html><body></body></html>)HTML");
+
+  LocalFrame* const frame = GetDocument().GetFrame();
+  v8::Isolate* const isolate = ToIsolate(frame);
+  v8::HandleScope scope(isolate);
+  DOMWrapperWorld* sandbox_world = DOMWrapperWorld::Create(
+      isolate, DOMWrapperWorld::WorldType::kInspectorSandbox);
+  ASSERT_TRUE(sandbox_world);
+
+  EXPECT_FALSE(frame->WindowProxyMaybeUninitialized(*sandbox_world));
+  EXPECT_TRUE(ToV8ContextMaybeEmpty(frame, *sandbox_world).IsEmpty());
+  EXPECT_TRUE(ToV8ContextEvenIfDetached(frame, *sandbox_world).IsEmpty());
+  EXPECT_TRUE(ToV8Context(frame, *sandbox_world).IsEmpty());
+  EXPECT_FALSE(ToScriptState(frame, *sandbox_world));
+  // The lookups above did not create a WindowProxy.
+  EXPECT_FALSE(frame->WindowProxyMaybeUninitialized(*sandbox_world));
+
+  // A regular isolated world still gets a WindowProxy.
+  DOMWrapperWorld* isolated_world = DOMWrapperWorld::EnsureIsolatedWorld(
+      isolate, DOMWrapperWorld::kMainWorldId + 1);
+  EXPECT_TRUE(frame->WindowProxyMaybeUninitialized(*isolated_world));
+
+  sandbox_world->Dispose();
+}
+
 }  // namespace
 
 }  // namespace blink
