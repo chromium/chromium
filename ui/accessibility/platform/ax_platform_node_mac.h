@@ -7,8 +7,6 @@
 
 #import <Cocoa/Cocoa.h>
 
-#include <memory>
-
 #include "base/component_export.h"
 #include "ui/accessibility/platform/ax_platform_node_base.h"
 
@@ -48,8 +46,7 @@ class COMPONENT_EXPORT(AX_PLATFORM) AXPlatformNodeMac
   friend AXPlatformNode::Pointer AXPlatformNode::Create(
       AXPlatformNodeDelegate& delegate);
 
-  struct ObjCStorage;
-  std::unique_ptr<ObjCStorage> objc_storage_;
+  AXPlatformNodeCocoa* __strong native_node_;
 };
 
 // Convenience function to determine whether an internal object role should

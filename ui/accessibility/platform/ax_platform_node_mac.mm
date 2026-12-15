@@ -69,19 +69,14 @@ AXPlatformNode* AXPlatformNode::FromNativeViewAccessible(
   return nullptr;
 }
 
-struct AXPlatformNodeMac::ObjCStorage {
-  AXPlatformNodeCocoa* __strong native_node;
-};
-
-AXPlatformNodeMac::AXPlatformNodeMac()
-    : objc_storage_(std::make_unique<ObjCStorage>()) {}
+AXPlatformNodeMac::AXPlatformNodeMac() = default;
 AXPlatformNodeMac::~AXPlatformNodeMac() = default;
 
 void AXPlatformNodeMac::Destroy() {
-  if (objc_storage_->native_node) {
-    [objc_storage_->native_node detachAndNotifyDestroyed:YES];
+  if (native_node_) {
+    [native_node_ detachAndNotifyDestroyed:YES];
     // Also, clear the pointer to make accidental use-after-free impossible.
-    objc_storage_->native_node = nil;
+    native_node_ = nil;
   }
   AXPlatformNodeBase::Destroy();
 }
@@ -98,25 +93,24 @@ bool AXPlatformNodeMac::IsPlatformCheckable() const {
 }
 
 AXPlatformNodeCocoa* AXPlatformNodeMac::GetNativeWrapper() const {
-  return objc_storage_->native_node;
+  return native_node_;
 }
 
 AXPlatformNodeCocoa* AXPlatformNodeMac::ReleaseNativeWrapper() {
-  AXPlatformNodeCocoa* native_node = objc_storage_->native_node;
-  objc_storage_->native_node = nil;
+  AXPlatformNodeCocoa* native_node = native_node_;
+  native_node_ = nil;
   return native_node;
 }
 
 void AXPlatformNodeMac::SetNativeWrapper(AXPlatformNodeCocoa* native_node) {
-  objc_storage_->native_node = native_node;
+  native_node_ = native_node;
 }
 
 gfx::NativeViewAccessible AXPlatformNodeMac::GetNativeViewAccessible() {
-  if (!objc_storage_->native_node) {
-    objc_storage_->native_node =
-        [[AXPlatformNodeCocoa alloc] initWithNode:this];
+  if (!native_node_) {
+    native_node_ = [[AXPlatformNodeCocoa alloc] initWithNode:this];
   }
-  return gfx::NativeViewAccessible(objc_storage_->native_node);
+  return gfx::NativeViewAccessible(native_node_);
 }
 
 void AXPlatformNodeMac::NotifyAccessibilityEvent(ax::mojom::Event event_type) {
@@ -129,8 +123,8 @@ void AXPlatformNodeMac::NotifyAccessibilityEvent(ax::mojom::Event event_type) {
   if (event_type == ax::mojom::Event::kAlert ||
       event_type == ax::mojom::Event::kLiveRegionChanged) {
     if (AXAnnouncementSpec* announcement =
-            [objc_storage_->native_node announcementForEvent:event_type]) {
-      [objc_storage_->native_node scheduleLiveRegionAnnouncement:announcement];
+            [native_node_ announcementForEvent:event_type]) {
+      [native_node_ scheduleLiveRegionAnnouncement:announcement];
     }
     return;
   }
@@ -140,7 +134,7 @@ void AXPlatformNodeMac::NotifyAccessibilityEvent(ax::mojom::Event event_type) {
     ax::mojom::Role role = GetRole();
     if (IsMenuItem(role)) {
       // On Mac, map some selection notifications to focus events.
-      NotifyMacEvent(objc_storage_->native_node, ax::mojom::Event::kFocus);
+      NotifyMacEvent(native_node_, ax::mojom::Event::kFocus);
       return;
     }
 
@@ -150,14 +144,14 @@ void AXPlatformNodeMac::NotifyAccessibilityEvent(ax::mojom::Event event_type) {
           !container->HasState(ax::mojom::State::kMultiselectable) &&
           GetDelegate()->GetFocus() == GetNativeViewAccessible()) {
         // On Mac, map some selection notifications to focus events.
-        NotifyMacEvent(objc_storage_->native_node, ax::mojom::Event::kFocus);
+        NotifyMacEvent(native_node_, ax::mojom::Event::kFocus);
         return;
       }
     }
   }
 
   if (event_type == ax::mojom::Event::kExpandedChanged) {
-    if (![objc_storage_->native_node AXWindow]) {
+    if (![native_node_ AXWindow]) {
       return;
     }
     NSString* notification =
@@ -165,19 +159,19 @@ void AXPlatformNodeMac::NotifyAccessibilityEvent(ax::mojom::Event event_type) {
             nativeNotificationForExpandedChangedWithRole:GetRole()
                                              isExpanded:GetData().HasState(
                                                  ax::mojom::State::kExpanded)];
-    NSAccessibilityPostNotification(objc_storage_->native_node, notification);
+    NSAccessibilityPostNotification(native_node_, notification);
     return;
   }
 
   // Otherwise, use mappings between ax::mojom::Event and NSAccessibility
   // notifications from the EventMap above.
-  NotifyMacEvent(objc_storage_->native_node, event_type);
+  NotifyMacEvent(native_node_, event_type);
 }
 
 void AXPlatformNodeMac::AnnounceTextAs(const std::u16string& text,
                                        AnnouncementType announcement_type) {
   PostAnnouncementNotification(base::SysUTF16ToNSString(text),
-                               [objc_storage_->native_node AXWindow],
+                               [native_node_ AXWindow],
                                announcement_type == AnnouncementType::kPolite);
 }
 
