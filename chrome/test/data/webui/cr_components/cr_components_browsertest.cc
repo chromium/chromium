@@ -23,6 +23,7 @@
 #include "content/public/browser/webui_config.h"
 #include "content/public/common/url_constants.h"
 #include "ui/compositor/compositor_switches.h"
+#include "ui/native_theme/mock_os_settings_provider.h"
 #include "ui/webui/buildflags.h"
 #include "ui/webui/mojo_web_ui_controller.h"
 #if BUILDFLAG(ENABLE_WEBUI_NTP)
@@ -335,7 +336,26 @@ IN_PROC_BROWSER_TEST_F(CrComponentsThemeColorPickerTest, CheckMarkWrapper) {
 IN_PROC_BROWSER_TEST_F(CrComponentsThemeColorPickerTest, ThemeColorPicker) {
   set_test_loader_host(chrome::kChromeUICustomizeChromeSidePanelHost);
   RunTest("cr_components/theme_color_picker/theme_color_picker_test.js",
-          "mocha.run()");
+          "runMochaSuite('CrComponentsThemeColorPickerTest')");
+}
+
+class CrComponentsThemeColorPickerForcedColorsTest
+    : public WebUIMochaBrowserTest {
+ public:
+  void SetUpOnMainThread() override {
+    WebUIMochaBrowserTest::SetUpOnMainThread();
+    os_settings_provider_.SetForcedColorsActive(true);
+  }
+
+ private:
+  ui::MockOsSettingsProvider os_settings_provider_;
+};
+
+IN_PROC_BROWSER_TEST_F(CrComponentsThemeColorPickerForcedColorsTest,
+                       ThemeColorPicker) {
+  set_test_loader_host(chrome::kChromeUICustomizeChromeSidePanelHost);
+  RunTest("cr_components/theme_color_picker/theme_color_picker_test.js",
+          "runMochaSuite('CrComponentsThemeColorPickerForcedColorsTest')");
 }
 
 IN_PROC_BROWSER_TEST_F(CrComponentsThemeColorPickerTest, ThemeHueSliderDialog) {

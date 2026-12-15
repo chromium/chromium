@@ -60,3 +60,15 @@ cr-theme-color {
 :host-context([webui-rounded-icons]) #colorPickerIcon {
   -webkit-mask-image: url(chrome://resources/images/colorize.svg);
 }
+
+@media (forced-colors: active) {
+  /* Blink would force this masked background to Canvas and hide the icon, so
+   * use ButtonText, like cr_icon_button.css. For a picked custom color,
+   * updateCustomColor_() sets an inline color from the color pipeline, which
+   * already provides high contrast colors in Windows high contrast mode (see
+   * cr_button.css), so forced-color-adjust: none keeps it. */
+  #colorPickerIcon {
+    background-color: ButtonText;
+    forced-color-adjust: none;
+  }
+}

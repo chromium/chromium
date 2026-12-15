@@ -14,7 +14,7 @@ import type {ChromeColor, Theme, ThemeColorPickerClientRemote} from 'chrome://re
 import {browserProxyFactory, ThemeColorPickerHandlerRemote} from 'chrome://resources/cr_components/theme_color_picker/theme_color_picker.mojom-webui.js';
 import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 import {BrowserColorVariant} from 'chrome://resources/mojo/ui/base/mojom/themes.mojom-webui.js';
-import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {TestMock} from 'chrome://webui-test/test_mock.js';
 import {$$, hasStyle, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
@@ -521,5 +521,73 @@ suite('CrComponentsThemeColorPickerTest', () => {
         colorsElement.shadowRoot.querySelectorAll('[tabindex="0"]');
     assertEquals(1, indexedColors.length);
     assertEquals(customColorElement, indexedColors[0]);
+  });
+});
+
+// Runs only from CrComponentsThemeColorPickerForcedColorsTest in
+// cr_components_browsertest.cc with forced-colors active.
+suite('CrComponentsThemeColorPickerForcedColorsTest', () => {
+  let colorsElement: ThemeColorPickerElement;
+  let handler: TestMock<ThemeColorPickerHandlerRemote>&
+      ThemeColorPickerHandlerRemote;
+  let callbackRouter: ThemeColorPickerClientRemote;
+  let chromeColorsResolver: PromiseResolver<{colors: ChromeColor[]}>;
+
+  setup(() => {
+    assertTrue(window.matchMedia('(forced-colors: active)').matches);
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    handler = TestMock.fromClass(ThemeColorPickerHandlerRemote);
+    const {instance, remote} = browserProxyFactory.createForTest(handler);
+    browserProxyFactory.setInstance(instance);
+    callbackRouter = remote;
+    chromeColorsResolver = new PromiseResolver();
+    handler.setResultFor('getChromeColors', chromeColorsResolver.promise);
+    colorsElement = document.createElement('cr-theme-color-picker');
+    document.body.appendChild(colorsElement);
+  });
+
+  test('uses ButtonText for unpicked custom color icon', async () => {
+    chromeColorsResolver.resolve({colors: []});
+    // Default theme (foregroundColor: null) leaves custom color unpicked.
+    callbackRouter.setTheme(createTheme());
+    await callbackRouter.$.flushForTesting();
+
+    // System color keywords compute to rgb(); resolve them via a probe to
+    // compare against getComputedStyle() (not hasStyle(), whose
+    // computedStyleMap() does not reflect forced colors).
+    const probe = document.createElement('div');
+    probe.style.color = 'ButtonText';
+    probe.style.backgroundColor = 'Canvas';
+    document.body.appendChild(probe);
+    const probeStyle = getComputedStyle(probe);
+    const buttonTextColor = probeStyle.color;
+    const canvasColor = probeStyle.backgroundColor;
+    probe.remove();
+
+    colorsElement.style.setProperty(
+        '--color-theme-color-picker-option-background', 'rgb(1, 2, 3)');
+    assertNotEquals(canvasColor, buttonTextColor);
+    assertEquals(
+        canvasColor,
+        getComputedStyle(colorsElement.$.customColor).backgroundColor);
+    assertEquals(
+        buttonTextColor,
+        getComputedStyle(colorsElement.$.colorPickerIcon).backgroundColor);
+  });
+
+  test('preserves inline color for picked custom color icon', async () => {
+    chromeColorsResolver.resolve({colors: []});
+
+    const customColorTheme = createTheme();
+    customColorTheme.seedColor = {value: 0xffffff00};
+    customColorTheme.foregroundColor = {value: 0xff00ff00};
+    customColorTheme.colorPickerIconColor = {value: 0xff0000ff};
+    callbackRouter.setTheme(customColorTheme);
+    await callbackRouter.$.flushForTesting();
+
+    // Use getComputedStyle() so forced-colors overrides are reflected.
+    const iconStyle = getComputedStyle(colorsElement.$.colorPickerIcon);
+    assertEquals('none', iconStyle.forcedColorAdjust);
+    assertEquals('rgb(0, 0, 255)', iconStyle.backgroundColor);
   });
 });
