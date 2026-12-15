@@ -46,6 +46,7 @@
 #include "components/strings/grit/components_strings.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tabs/public/tab_interface.h"
+#include "ui/base/interaction/element_tracker.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/mojom/menu_source_type.mojom.h"
@@ -58,6 +59,7 @@
 #include "ui/gfx/image/image_skia_operations.h"
 #include "ui/gfx/paint_vector_icon.h"
 #include "ui/views/accessibility/view_accessibility.h"
+#include "ui/views/bubble/bubble_anchor.h"
 #include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/button/image_button.h"
 #include "ui/views/controls/button/image_button_factory.h"
@@ -75,6 +77,7 @@
 #include "ui/views/view_class_properties.h"
 #include "ui/views/view_tracker.h"
 #include "ui/views/view_utils.h"
+#include "ui/views/widget/widget.h"
 #include "url/gurl.h"
 
 using collaboration::messaging::ActivityLogItem;
@@ -941,10 +944,34 @@ void RecentActivityBubbleCoordinator::Show(
     views::BubbleAnchor anchor,
     content::WebContents* web_contents,
     std::vector<ActivityLogItem> activity_log,
-    Profile* profile) {
+    Profile* profile,
+    std::optional<gfx::Rect> anchor_rect) {
+  views::Widget* anchor_widget = nullptr;
+  if (anchor_rect.has_value()) {
+    if (views::View* anchor_view = anchor.GetIfView()) {
+      anchor_widget = anchor_view->GetProperty(views::kWidgetForAnchoringKey);
+      if (!anchor_widget) {
+        anchor_widget = anchor_view->GetWidget();
+      }
+    } else if (ui::TrackedElement* element = anchor.GetIfElement()) {
+      anchor_widget =
+          views::Widget::GetWidgetForNativeView(element->GetNativeView());
+    }
+  }
+
+  const bool use_explicit_anchor_rect = anchor_rect.has_value() &&
+                                        !anchor_rect->IsEmpty() &&
+                                        anchor_widget != nullptr;
+  if (!use_explicit_anchor_rect && anchor.IsNull()) {
+    return;
+  }
   auto bubble = std::make_unique<RecentActivityBubbleDialogView>(
-      anchor, web_contents, std::vector<ActivityLogItem>(), activity_log,
-      profile);
+      use_explicit_anchor_rect ? views::BubbleAnchor() : anchor, web_contents,
+      std::vector<ActivityLogItem>(), activity_log, profile);
+  if (use_explicit_anchor_rect) {
+    bubble->SetAnchorWidget(anchor_widget);
+    bubble->SetAnchorRect(*anchor_rect);
+  }
   bubble->SetArrow(views::BubbleBorder::Arrow::TOP_LEFT);
 
   RecentActivityBubbleCoordinator::ShowCommon(std::move(bubble));

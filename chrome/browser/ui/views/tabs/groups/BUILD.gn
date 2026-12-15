@@ -173,6 +173,7 @@ source_set("browser_tests") {
     "//ui/display",
     "//ui/events:test_support",
     "//ui/gfx",
+    "//ui/gfx/geometry",
     "//ui/views",
     "//ui/views:test_support",
   ]
@@ -210,6 +211,7 @@ source_set("interactive_ui_tests") {
     "//chrome/test/interaction",
     "//components/collaboration/public",
     "//components/data_sharing/public",
+    "//components/keyed_service/core",
     "//components/saved_tab_groups/public",
     "//components/signin/public/base",
     "//components/tab_groups",
@@ -226,15 +228,44 @@ source_set("interactive_ui_tests") {
 
 source_set("unit_tests") {
   testonly = true
-  sources = [ "color_picker_view_unittest.cc" ]
+  sources = [
+    "color_picker_view_unittest.cc",
+    "tab_group_editor_bubble_view_unittest.cc",
+  ]
   configs += [ "//build/config/compiler:no_exit_time_destructors" ]
   deps = [
     ":groups",
     "//base/test:test_support",
+    "//chrome/browser/collaboration",
+    "//chrome/browser/collaboration/messaging",
+    "//chrome/browser/tab_group_sync:factories",
+    "//chrome/browser/ui:ui_features",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/browser_window/test:test_support",
+    "//chrome/browser/ui/exclusive_access",
+    "//chrome/browser/ui/tabs:tab_group",
+    "//chrome/browser/ui/tabs:tab_strip",
+    "//chrome/browser/ui/tabs:test_support",
+    "//chrome/browser/ui/user_education",
+    "//chrome/browser/ui/views/frame:browser_view_header",
+    "//chrome/test/base:testing_profile",
     "//chrome/test/views",
+    "//components/collaboration:test_support",
+    "//components/collaboration/public",
+    "//components/data_sharing/public",
+    "//components/keyed_service/core",
+    "//components/saved_tab_groups/public",
+    "//components/saved_tab_groups/test_support",
+    "//components/sync/base",
     "//components/tab_groups",
+    "//content/public/browser",
+    "//content/test:test_support",
+    "//testing/gmock",
     "//testing/gtest",
+    "//ui/base",
     "//ui/events:test_support",
+    "//ui/gfx",
+    "//ui/gfx/geometry",
     "//ui/views",
     "//ui/views:test_support",
   ]

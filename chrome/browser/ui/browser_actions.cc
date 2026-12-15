@@ -136,6 +136,7 @@
 #include "chrome/browser/ui/global_error/global_error_service.h"
 #include "chrome/browser/ui/global_error/global_error_service_factory.h"
 #include "chrome/browser/ui/intent_picker_tab_helper.h"
+#include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/lens/lens_overlay_controller.h"
 #include "chrome/browser/ui/lens/lens_overlay_entry_point_controller.h"
 #include "chrome/browser/ui/lens/lens_search_controller.h"
@@ -260,6 +261,7 @@
 #include "ui/accessibility/accessibility_features.h"
 #include "ui/actions/actions.h"
 #include "ui/base/accelerators/menu_label_accelerator_util.h"
+#include "ui/base/interaction/element_tracker.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/base/scoped_time.h"
@@ -269,6 +271,7 @@
 #include "ui/gfx/text_utils.h"
 #include "ui/gfx/vector_icon_types.h"
 #include "ui/menus/simple_menu_model.h"
+#include "ui/views/bubble/bubble_anchor.h"
 #include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
 
@@ -2177,15 +2180,29 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
           base::BindRepeating(
               [](BrowserWindowInterface* bwi, actions::ActionItem* item,
                  actions::ActionInvocationContext context) {
-                ToolbarButtonProvider* toolbar_button_provider =
-                    CHECK_DEREF(BrowserView::GetBrowserViewForBrowser(bwi))
-                        .toolbar_button_provider();
-                CHECK(toolbar_button_provider);
-
-                views::BubbleAnchor page_action_anchor =
-                    toolbar_button_provider->GetPageActionBubbleAnchor(
-                        kActionShowCollaborationRecentActivity);
-                CHECK(page_action_anchor);
+                views::BubbleAnchor page_action_anchor;
+                if (ToolbarButtonProvider* toolbar_button_provider =
+                        ToolbarButtonProvider::From(bwi)) {
+                  page_action_anchor =
+                      toolbar_button_provider->GetPageActionBubbleAnchor(
+                          kActionShowCollaborationRecentActivity);
+                }
+                if (!page_action_anchor) {
+                  if (BrowserElements* elements = BrowserElements::From(bwi)) {
+                    for (const ui::ElementIdentifier id :
+                         {kCollaborationMessagingPageActionIconElementId,
+                          kLocationBarElementId}) {
+                      if (ui::TrackedElement* element =
+                              elements->GetElement(id)) {
+                        page_action_anchor = views::BubbleAnchor(element);
+                        break;
+                      }
+                    }
+                  }
+                }
+                if (!page_action_anchor) {
+                  return;
+                }
 
                 tabs::TabInterface* tab = bwi->GetActiveTabInterface();
                 CHECK(tab);
@@ -2195,7 +2212,9 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
 
                 RecentActivityBubbleCoordinator* bubble_coordinator =
                     RecentActivityBubbleCoordinator::From(bwi);
-                CHECK(bubble_coordinator);
+                if (!bubble_coordinator || bubble_coordinator->IsShowing()) {
+                  return;
+                }
 
                 const std::optional<tab_groups::TabGroupId> group =
                     tab->GetGroup();

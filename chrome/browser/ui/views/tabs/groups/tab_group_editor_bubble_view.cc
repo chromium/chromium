@@ -83,6 +83,7 @@
 #include "components/vector_icons/vector_icons.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/accelerators/accelerator.h"
+#include "ui/base/base_window.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
@@ -96,6 +97,7 @@
 #include "ui/events/event.h"
 #include "ui/events/types/event_type.h"
 #include "ui/gfx/geometry/insets.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/paint_vector_icon.h"
 #include "ui/gfx/range/range.h"
@@ -104,6 +106,7 @@
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/animation/ink_drop.h"
 #include "ui/views/border.h"
+#include "ui/views/bubble/bubble_anchor.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/button/button.h"
@@ -180,15 +183,14 @@ std::unique_ptr<views::LabelButton> CreateMenuItem(
 }
 
 std::u16string GetAcceleratorText(int command_id,
-                                  const BrowserWindowInterface* browser) {
-  if (!browser) {
-    return std::u16string();
-  }
-
+                                  BrowserWindowInterface* browser) {
+  BrowserWindow* const browser_window = BrowserWindow::FromBrowser(browser);
+  ui::AcceleratorProvider* const accelerator_provider =
+      browser_window ? browser_window->GetAcceleratorProvider() : nullptr;
   ui::Accelerator accelerator;
-  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser);
-  if (!browser_view ||
-      !browser_view->GetAccelerator(command_id, &accelerator)) {
+  if (!accelerator_provider ||
+      !accelerator_provider->GetAcceleratorForCommandId(command_id,
+                                                        &accelerator)) {
     return std::u16string();
   }
 
@@ -212,8 +214,9 @@ std::unique_ptr<views::Widget> TabGroupEditorBubbleView::Show(
     views::View* anchor_view,
     std::optional<gfx::Rect> anchor_rect,
     bool stop_context_menu_propagation) {
-  BrowserUserEducationInterface::From(browser)->NotifyAdditionalConditionEvent(
-      "tab_group_editor_shown");
+  if (auto* user_education = BrowserUserEducationInterface::From(browser)) {
+    user_education->NotifyAdditionalConditionEvent("tab_group_editor_shown");
+  }
 
   // Ephemeral (non-group focus) groups cannot be edited; they get a dedicated
   // bubble that offers to promote them into a regular group instead.
@@ -1150,19 +1153,57 @@ void TabGroupEditorBubbleView::UnfocusGroupPressed() {
 void TabGroupEditorBubbleView::RecentActivityPressed() {
   shared_tab_group_metrics::RecordTabGroupEditorBubbleAction(
       shared_tab_group_metrics::TabGroupEditorBubbleAction::kRecentActivity);
-  views::View* tab_group_header =
-      BrowserView::GetBrowserViewForBrowser(browser_)
-          ->tab_strip_view()
-          ->GetTabGroupAnchorView(group_);
+  if (!browser_) {
+    return;
+  }
 
   auto* bubble_coordinator = RecentActivityBubbleCoordinator::From(browser_);
-  CHECK(bubble_coordinator);
+  if (!bubble_coordinator || bubble_coordinator->IsShowing()) {
+    return;
+  }
 
-  bubble_coordinator->Show(views::BubbleAnchor(tab_group_header),
+  views::BubbleAnchor anchor;
+  std::optional<gfx::Rect> anchor_rect;
+  if (BrowserView* const browser_view =
+          BrowserView::GetBrowserViewForBrowser(browser_);
+      browser_view && browser_view->tab_strip_view()) {
+    if (views::View* tab_group_header =
+            browser_view->tab_strip_view()->GetTabGroupAnchorView(group_)) {
+      anchor = views::BubbleAnchor(tab_group_header);
+    }
+  }
+
+  if (!anchor) {
+    if (views::View* fallback_anchor_view = GetAnchorView()) {
+      anchor = views::BubbleAnchor(fallback_anchor_view);
+      if (use_set_anchor_rect_ && !GetAnchorRect().IsEmpty()) {
+        anchor_rect = GetAnchorRect();
+      }
+    } else if (use_set_anchor_rect_ && !GetAnchorRect().IsEmpty()) {
+      views::Widget* parent_widget =
+          GetWidget() ? GetWidget()->parent() : nullptr;
+      if (!parent_widget && browser_->GetWindow()) {
+        parent_widget = views::Widget::GetWidgetForNativeWindow(
+            browser_->GetWindow()->GetNativeWindow());
+      }
+      if (parent_widget) {
+        if (views::View* contents = parent_widget->GetContentsView()) {
+          anchor = views::BubbleAnchor(contents);
+          anchor_rect = GetAnchorRect();
+        }
+      }
+    }
+  }
+
+  if (!anchor) {
+    return;
+  }
+
+  bubble_coordinator->Show(anchor,
                            browser_->GetTabStripModel()->GetActiveWebContents(),
                            tab_groups::SavedTabGroupUtils::GetRecentActivity(
                                browser_->GetProfile(), group_),
-                           browser_->GetProfile());
+                           browser_->GetProfile(), anchor_rect);
 }
 
 bool TabGroupEditorBubbleView::CanMoveGroupToNewWindow() {

@@ -11,6 +11,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
+#include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/navigator/browser_navigator.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -23,9 +24,13 @@
 #include "components/saved_tab_groups/public/types.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "net/base/url_util.h"
+#include "ui/base/base_window.h"
+#include "ui/base/interaction/element_identifier.h"
+#include "ui/base/interaction/element_tracker.h"
 #include "ui/base/mojom/ui_base_types.mojom-shared.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
+#include "ui/gfx/native_ui_types.h"
 #include "ui/views/bubble/bubble_anchor.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/view.h"
@@ -56,9 +61,9 @@ class DataSharingBubbleDialogView : public WebUIBubbleDialogView {
   METADATA_HEADER(DataSharingBubbleDialogView, WebUIBubbleDialogView)
  public:
   DataSharingBubbleDialogView(
-      views::View* anchor_view,
+      views::BubbleAnchor anchor,
       std::unique_ptr<WebUIContentsWrapper> contents_wrapper)
-      : WebUIBubbleDialogView(views::BubbleAnchor(anchor_view),
+      : WebUIBubbleDialogView(anchor,
                               contents_wrapper->GetWeakPtr(),
                               std::nullopt,
                               views::BubbleBorder::Arrow::TOP_LEFT),
@@ -94,16 +99,28 @@ content::WebContents* DataSharingBubbleDialogView::AddNewContents(
 BEGIN_METADATA(DataSharingBubbleDialogView)
 END_METADATA
 
-views::View* GetAnchorViewForShare(const BrowserView* browser_view,
-                                   tab_groups::LocalTabGroupID group_id) {
-  if (!browser_view->tab_strip_view()) {
-    return nullptr;
+views::BubbleAnchor GetAnchorForShare(BrowserWindowInterface* browser,
+                                      const BrowserView* browser_view,
+                                      tab_groups::LocalTabGroupID group_id) {
+  if (browser_view) {
+    if (!browser_view->tab_strip_view()) {
+      return views::BubbleAnchor();
+    }
+    views::View* const group_header =
+        browser_view->tab_strip_view()->GetTabGroupAnchorView(group_id);
+    return group_header ? views::BubbleAnchor(group_header)
+                        : views::BubbleAnchor();
   }
 
-  views::View* const group_header =
-      browser_view->tab_strip_view()->GetTabGroupAnchorView(group_id);
-
-  return group_header;
+  if (BrowserElements* const elements = BrowserElements::From(browser)) {
+    for (const ui::ElementIdentifier id :
+         {kTabGroupHeaderElementId, kLocationBarElementId}) {
+      if (ui::TrackedElement* const element = elements->GetElement(id)) {
+        return views::BubbleAnchor(element);
+      }
+    }
+  }
+  return views::BubbleAnchor();
 }
 
 }  // namespace
@@ -125,6 +142,8 @@ void DataSharingBubbleController::Show(data_sharing::RequestInfo request_info) {
 
   auto url = data_sharing::GenerateWebUIUrl(request_info, GetProfile());
   if (!url) {
+    CancelPendingCallbacks();
+    on_error_callback_.Reset();
     return;
   }
 
@@ -135,12 +154,28 @@ void DataSharingBubbleController::Show(data_sharing::RequestInfo request_info) {
   const BrowserView* const browser_view =
       BrowserView::GetBrowserViewForBrowser(&browser_.get());
 
-  views::View* anchor_view_for_share = nullptr;
+  views::BubbleAnchor anchor_for_share;
+  gfx::NativeWindow parent_window = gfx::NativeWindow();
   if (flow_value == data_sharing::kFlowShare) {
-    anchor_view_for_share = GetAnchorViewForShare(
-        browser_view, std::get<tab_groups::TabGroupId>(request_info.id));
-    if (!anchor_view_for_share) {
-      // The share bubble has nothing to anchor from; return early.
+    anchor_for_share =
+        GetAnchorForShare(&browser_.get(), browser_view,
+                          std::get<tab_groups::TabGroupId>(request_info.id));
+    if (!anchor_for_share) {
+      // The share bubble has nothing to anchor from; cancel pending callbacks
+      // and return early.
+      CancelPendingCallbacks();
+      on_error_callback_.Reset();
+      return;
+    }
+  } else {
+    parent_window =
+        browser_view
+            ? browser_view->GetNativeWindow()
+            : (browser_->GetWindow() ? browser_->GetWindow()->GetNativeWindow()
+                                     : gfx::NativeWindow());
+    if (!parent_window) {
+      CancelPendingCallbacks();
+      on_error_callback_.Reset();
       return;
     }
   }
@@ -160,7 +195,7 @@ void DataSharingBubbleController::Show(data_sharing::RequestInfo request_info) {
   if (flow_value == data_sharing::kFlowShare) {
     // The share flow is anchored to the tab group header, so it stays a bubble.
     auto bubble_view = std::make_unique<DataSharingBubbleDialogView>(
-        anchor_view_for_share, std::move(contents_wrapper));
+        anchor_for_share, std::move(contents_wrapper));
     bubble_view->SetProperty(views::kElementIdentifierKey,
                              kDataSharingBubbleElementId);
     bubble_view->SetOwnershipOfNewWidget(
@@ -177,8 +212,7 @@ void DataSharingBubbleController::Show(data_sharing::RequestInfo request_info) {
     spec.dialog_element_identifier = kDataSharingBubbleElementId;
     spec.add_new_contents_callback = base::BindRepeating(&OpenLinkInNewWindow);
     widget = webui_dialog::ChromeWebUIDialog::Show(
-        browser_view->GetNativeWindow(), std::move(contents_wrapper), spec,
-        std::move(on_close));
+        parent_window, std::move(contents_wrapper), spec, std::move(on_close));
   }
 
   CHECK(widget);
@@ -190,21 +224,7 @@ void DataSharingBubbleController::Close() {
     return;
   }
 
-  if (on_share_link_requested_callback_) {
-    std::move(on_share_link_requested_callback_)
-        .Run(collaboration::CollaborationControllerDelegate::Outcome::kCancel,
-             std::nullopt);
-  }
-
-  MaybeRunJoinCallback(/*on_close=*/true);
-
-  if (on_close_callback_) {
-    std::move(on_close_callback_).Run(group_action_, group_action_progress_);
-  }
-
-  // Reset progress on dialog close.
-  group_action_ = std::nullopt;
-  group_action_progress_ = std::nullopt;
+  CancelPendingCallbacks();
 
   bubble_view_ = nullptr;
 
@@ -305,6 +325,26 @@ void DataSharingBubbleController::MaybeRunJoinCallback(bool on_close) {
               collaboration::CollaborationControllerDelegate::Outcome::kCancel);
     }
   }
+}
+
+void DataSharingBubbleController::CancelPendingCallbacks() {
+  if (on_share_link_requested_callback_) {
+    std::move(on_share_link_requested_callback_)
+        .Run(collaboration::CollaborationControllerDelegate::Outcome::kCancel,
+             std::nullopt);
+  }
+
+  MaybeRunJoinCallback(/*on_close=*/true);
+
+  if (on_close_callback_) {
+    std::move(on_close_callback_).Run(group_action_, group_action_progress_);
+  }
+
+  // Keep on_error_callback_; callers may call ShowErrorDialog() after Close().
+
+  // Reset progress when the dialog closes or fails to open.
+  group_action_ = std::nullopt;
+  group_action_progress_ = std::nullopt;
 }
 
 Profile* DataSharingBubbleController::GetProfile() {

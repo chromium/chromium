@@ -46,9 +46,11 @@ source_set("data_sharing") {
     "//chrome/browser/profiles:profile",
     "//chrome/browser/signin",
     "//chrome/browser/tab_group_sync:factories",
+    "//chrome/browser/ui:browser_element_identifiers",
     "//chrome/browser/ui:chrome_pages",
     "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/dialogs:browser_dialogs",
+    "//chrome/browser/ui/interaction",
     "//chrome/browser/ui/navigator",
     "//chrome/browser/ui/profiles",
     "//chrome/browser/ui/tabs/saved_tab_groups",
@@ -68,6 +70,7 @@ source_set("data_sharing") {
     "//components/url_formatter",
     "//net",
     "//ui/base",
+    "//ui/base/interaction",
     "//ui/gfx",
     "//ui/views",
   ]
@@ -75,12 +78,40 @@ source_set("data_sharing") {
 
 source_set("unit_tests") {
   testonly = true
-  sources = [ "data_sharing_utils_unittest.cc" ]
+  sources = [
+    "data_sharing_bubble_controller_unittest.cc",
+    "data_sharing_utils_unittest.cc",
+  ]
   deps = [
     ":data_sharing",
     "//base/test:test_support",
+    "//chrome/browser/tab_group_sync:factories",
+    "//chrome/browser/ui:browser_element_identifiers",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/browser_window/test:test_support",
+    "//chrome/browser/ui/interaction",
+    "//chrome/browser/ui/tabs:tab_strip",
+    "//chrome/browser/ui/tabs:test_support",
+    "//chrome/browser/ui/views/bubble",
+    "//chrome/browser/ui/views/frame:browser_view_header",
+    "//chrome/browser/ui/webui/data_sharing",
+    "//chrome/browser/ui/webui/top_chrome",
+    "//chrome/test:test_support",
     "//components/data_sharing/public",
+    "//components/keyed_service/core",
+    "//components/saved_tab_groups/public",
+    "//components/saved_tab_groups/test_support",
+    "//components/tab_groups",
+    "//content/public/browser",
+    "//content/test:test_support",
+    "//testing/gmock",
     "//testing/gtest",
+    "//ui/base",
+    "//ui/base:test_support",
+    "//ui/gfx",
+    "//ui/gfx/geometry",
+    "//ui/views",
+    "//ui/views:test_support",
   ]
 }
 
@@ -156,6 +187,7 @@ source_set("interactive_ui_tests") {
     "//ui/base",
     "//ui/base:test_support",
     "//ui/gfx",
+    "//ui/gfx/geometry",
     "//ui/views",
     "//ui/views:test_support",
   ]

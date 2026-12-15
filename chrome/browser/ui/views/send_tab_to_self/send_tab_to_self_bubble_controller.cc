@@ -48,12 +48,20 @@
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
+#include "ui/base/base_window.h"
+#include "ui/base/interaction/element_identifier.h"
+#include "ui/base/interaction/element_tracker.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/window_open_disposition_utils.h"
 #include "ui/events/event.h"
+#include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/size.h"
+#include "ui/gfx/native_ui_types.h"
+#include "ui/gfx/native_ui_util.h"
 #include "ui/views/bubble/bubble_anchor.h"
 #include "ui/views/bubble/bubble_border.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
+#include "ui/views/view.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 
@@ -92,6 +100,15 @@ struct ResolvedBubbleAnchor {
   bool float_in_browser_window = false;
 };
 
+PinnedToolbarActions* GetPinnedToolbarActions(BrowserWindowInterface* browser) {
+  if (!browser ||
+      browser->GetType() != BrowserWindowInterface::Type::TYPE_NORMAL) {
+    return nullptr;
+  }
+  ToolbarButtonProvider* const provider = ToolbarButtonProvider::From(browser);
+  return provider ? provider->GetPinnedToolbarActions() : nullptr;
+}
+
 // Resolves a fallback anchor when the primary anchor lookup failed or the
 // avatar button is unavailable (e.g. in a popup window).
 ResolvedBubbleAnchor ResolveFallbackAnchor(EntryPointDisplayReason reason,
@@ -102,20 +119,26 @@ ResolvedBubbleAnchor ResolveFallbackAnchor(EntryPointDisplayReason reason,
   if (ShouldAnchorBubbleToAvatarPill(reason)) {
     // Float the bubble in the center of the browser window when no avatar
     // anchor is available, matching other sign-in promos.
-    BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser);
-    if (!browser_view) {
-      return {};
+    if (BrowserView* browser_view =
+            BrowserView::GetBrowserViewForBrowser(browser)) {
+      return {views::BubbleAnchor(browser_view),
+              /*float_in_browser_window=*/true};
     }
-    return {views::BubbleAnchor(browser_view),
-            /*float_in_browser_window=*/true};
+  } else if (ToolbarButtonProvider* toolbar_button_provider =
+                 ToolbarButtonProvider::From(browser)) {
+    return {toolbar_button_provider->GetBubbleAnchor(kActionSendTabToSelf),
+            /*float_in_browser_window=*/false};
   }
-  ToolbarButtonProvider* toolbar_button_provider =
-      ToolbarButtonProvider::From(browser);
-  if (!toolbar_button_provider) {
-    return {};
+  if (BrowserElements* elements = BrowserElements::From(browser)) {
+    for (const ui::ElementIdentifier id :
+         {kToolbarAvatarButtonElementId, kLocationBarElementId}) {
+      if (ui::TrackedElement* element = elements->GetElement(id)) {
+        return {views::BubbleAnchor(element),
+                /*float_in_browser_window=*/false};
+      }
+    }
   }
-  return {toolbar_button_provider->GetBubbleAnchor(kActionSendTabToSelf),
-          /*float_in_browser_window=*/false};
+  return {};
 }
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
@@ -227,8 +250,7 @@ void SendTabToSelfBubbleController::ShowBubbleImpl(
         return;
       }
     } else if (PinnedToolbarActions* pinned_toolbar_actions =
-                   BrowserWindow::FromBrowser(browser)
-                       ->GetPinnedToolbarActions()) {
+                   GetPinnedToolbarActions(browser)) {
       // Show the toolbar action button.
       pinned_toolbar_actions->ShowActionEphemerallyInToolbar(
           kActionSendTabToSelf, true);
@@ -238,9 +260,8 @@ void SendTabToSelfBubbleController::ShowBubbleImpl(
                          weak_ptr_factory_.GetWeakPtr(), reason,
                          browser_weak_ptr));
       return;
-    } else if (ToolbarButtonProvider* toolbar_button_provider =
-                   ToolbarButtonProvider::From(browser)) {
-      anchor = toolbar_button_provider->GetBubbleAnchor(kActionSendTabToSelf);
+    } else {
+      anchor = ResolveFallbackAnchor(reason, browser).anchor;
     }
   }
 
@@ -299,13 +320,30 @@ void SendTabToSelfBubbleController::ShowBubbleWithAnchor(
     ResolvedBubbleAnchor fallback =
         ResolveFallbackAnchor(reason, browser.get());
     if (fallback.anchor.IsNull()) {
+      anchor = views::BubbleAnchor();
+      float_in_browser_window = ShouldAnchorBubbleToAvatarPill(reason);
+    } else {
+      anchor = std::move(fallback.anchor);
+      float_in_browser_window = fallback.float_in_browser_window;
+    }
+  }
+
+  // If no anchor with a widget was resolved, require a valid browser native
+  // window to parent the bubble on before recording metrics.
+  const views::View* anchor_view = anchor->GetIfView();
+  const bool anchor_lacks_widget =
+      anchor->IsNull() || (anchor_view && !anchor_view->GetWidget());
+  gfx::NativeWindow fallback_parent_window = gfx::NativeWindow();
+  if (anchor_lacks_widget) {
+    if (browser && browser->GetWindow()) {
+      fallback_parent_window = browser->GetWindow()->GetNativeWindow();
+    }
+    if (!fallback_parent_window) {
       if (!IsBubbleShown()) {
         entry_point_ = std::nullopt;
       }
       return;
     }
-    anchor = std::move(fallback.anchor);
-    float_in_browser_window = fallback.float_in_browser_window;
   }
 
   size_t device_count = 0;
@@ -344,6 +382,27 @@ void SendTabToSelfBubbleController::ShowBubbleWithAnchor(
   if (float_in_browser_window) {
     bubble_view->SetArrow(views::BubbleBorder::FLOAT);
   }
+  if (!bubble_view->anchor_widget()) {
+    gfx::NativeWindow native_window = fallback_parent_window;
+    if (!native_window && browser && browser->GetWindow()) {
+      native_window = browser->GetWindow()->GetNativeWindow();
+    }
+    if (!native_window) {
+      if (!IsBubbleShown()) {
+        entry_point_ = std::nullopt;
+      }
+      return;
+    }
+    bubble_view->set_parent_window(gfx::GetViewForWindow(native_window));
+    if (bubble_view->GetAnchorRect().IsEmpty() && browser &&
+        browser->GetWindow()) {
+      const gfx::Rect window_bounds = browser->GetWindow()->GetBounds();
+      bubble_view->SetAnchorRect(
+          float_in_browser_window
+              ? window_bounds
+              : gfx::Rect(window_bounds.top_right(), gfx::Size()));
+    }
+  }
   send_tab_to_self_bubble_view_ = bubble_view.get();
   views::Widget* widget =
       views::BubbleDialogDelegateView::CreateBubble(std::move(bubble_view));
@@ -356,13 +415,14 @@ void SendTabToSelfBubbleController::ShowBubbleWithAnchor(
       LocationBarBubbleDelegateView::USER_GESTURE);
 
   if (browser) {
-    send_tab_to_self_action_item_ = actions::ActionManager::Get().FindAction(
-        kActionSendTabToSelf,
-        BrowserActions::From(browser.get())->root_action_item());
-    // The toolbar might not have this action button (e.g. non-normal browser
-    // windows).
-    if (send_tab_to_self_action_item_) {
-      send_tab_to_self_action_item_->SetIsShowingBubble(true);
+    if (auto* browser_actions = BrowserActions::From(browser.get())) {
+      send_tab_to_self_action_item_ = actions::ActionManager::Get().FindAction(
+          kActionSendTabToSelf, browser_actions->root_action_item());
+      // The toolbar might not have this action button (e.g. non-normal browser
+      // windows).
+      if (send_tab_to_self_action_item_) {
+        send_tab_to_self_action_item_->SetIsShowingBubble(true);
+      }
     }
   }
 }
@@ -463,10 +523,8 @@ void SendTabToSelfBubbleController::OnWidgetDestroying(views::Widget* widget) {
   if (browser) {
     // Runs while the widget is being destroyed, which happens as the window
     // goes away.
-    BrowserWindow* const browser_window = BrowserWindow::FromBrowser(browser);
     if (PinnedToolbarActions* pinned_toolbar_actions =
-            browser_window ? browser_window->GetPinnedToolbarActions()
-                           : nullptr) {
+            GetPinnedToolbarActions(browser)) {
       // Hide the toolbar action button.
       pinned_toolbar_actions->ShowActionEphemerallyInToolbar(
           kActionSendTabToSelf, false);

@@ -5,6 +5,8 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_TABS_GROUPS_RECENT_ACTIVITY_BUBBLE_DIALOG_VIEW_H_
 #define CHROME_BROWSER_UI_VIEWS_TABS_GROUPS_RECENT_ACTIVITY_BUBBLE_DIALOG_VIEW_H_
 
+#include <optional>
+
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -14,6 +16,7 @@
 #include "components/favicon_base/favicon_types.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/views/view_tracker.h"
 #include "ui/views/widget/widget_observer.h"
 
@@ -212,11 +215,14 @@ class RecentActivityBubbleCoordinator : public views::WidgetObserver {
   // different items. Two public method overloads are supplied here so
   // the correct arrow will be used.
   //
-  // Calls ShowCommon with the default arrow.
+  // Calls ShowCommon with the default arrow. If `anchor_rect` is specified and
+  // `anchor` resolves to a widget, the bubble anchors to `anchor_rect` while
+  // still parenting to that widget.
   void Show(views::BubbleAnchor anchor,
             content::WebContents* web_contents,
             std::vector<ActivityLogItem> activity_log,
-            Profile* profile);
+            Profile* profile,
+            std::optional<gfx::Rect> anchor_rect = std::nullopt);
   // Same as above, but provides a default arrow for anchoring to the
   // page action. The default for location bar bubbles is to have a
   // TOP_RIGHT arrow.

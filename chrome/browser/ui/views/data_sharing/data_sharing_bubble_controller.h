@@ -96,6 +96,7 @@ class DataSharingBubbleController : public DataSharingUI::Delegate {
   void OnWidgetClosing(views::Widget::ClosedReason closed_reason);
 
   void MaybeRunJoinCallback(bool on_close);
+  void CancelPendingCallbacks();
 
   Profile* GetProfile();
 

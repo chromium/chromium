@@ -2,24 +2,33 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <string>
 #include <utility>
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
+#include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #include "chrome/browser/devtools/devtools_toggle_action.h"
 #include "chrome/browser/devtools/devtools_window.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/sync/send_tab_to_self_sync_service_factory.h"
+#include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
+#include "chrome/browser/ui/actions/chrome_action_id.h"
+#include "chrome/browser/ui/browser_actions.h"
 #include "chrome/browser/ui/browser_commands.h"
+#include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -28,6 +37,7 @@
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
 #include "chrome/browser/ui/exclusive_access/fullscreen_controller.h"
+#include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/location_bar/location_bar.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
@@ -42,7 +52,16 @@
 #include "chrome/browser/ui/tabs/tab_group_strings.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/ui_features.h"
+#include "chrome/browser/ui/views/bubble/webui_bubble_dialog_view.h"
+#include "chrome/browser/ui/views/data_sharing/data_sharing_bubble_controller.h"
+#include "chrome/browser/ui/views/data_sharing/data_sharing_utils.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
+#include "chrome/browser/ui/views/location_bar/location_bar_bubble_delegate_view.h"
+#include "chrome/browser/ui/views/send_tab_to_self/send_tab_to_self_bubble_controller.h"
+#include "chrome/browser/ui/views/tabs/groups/ephemeral_tab_group_promotion_bubble_view.h"
+#include "chrome/browser/ui/views/tabs/groups/recent_activity_bubble_dialog_view.h"
+#include "chrome/browser/ui/views/tabs/groups/tab_group_editor_bubble_view.h"
 #include "chrome/browser/ui/webui/cr_components/searchbox/searchbox_handler.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_web_contents_helper.h"
 #include "chrome/browser/ui/webui/searchbox/realbox_handler.h"
@@ -60,7 +79,15 @@
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_node.h"
+#include "components/data_sharing/public/features.h"
+#include "components/data_sharing/public/group_data.h"
 #include "components/enterprise/isolated_mode/scoped_isolated_mode_override_for_testing.h"
+#include "components/keyed_service/content/browser_context_dependency_manager.h"
+#include "components/keyed_service/core/keyed_service.h"
+#include "components/saved_tab_groups/public/tab_group_sync_service.h"
+#include "components/send_tab_to_self/entry_point_display_reason.h"
+#include "components/send_tab_to_self/metrics_util.h"
+#include "components/send_tab_to_self/stub_send_tab_to_self_sync_service.h"
 #include "components/surface_embed/common/features.h"
 #include "components/tab_groups/tab_group_color.h"
 #include "components/tab_groups/tab_group_id.h"
@@ -68,6 +95,7 @@
 #include "components/tabs/public/tab_group.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/viz/common/frame_sinks/copy_output_result.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
@@ -79,7 +107,10 @@
 #include "net/dns/mock_host_resolver.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColor.h"
+#include "ui/actions/actions.h"
+#include "ui/base/accelerators/accelerator.h"
 #include "ui/base/base_window.h"
+#include "ui/base/interaction/element_tracker.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/themes.mojom-shared.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
@@ -87,9 +118,13 @@
 #include "ui/color/color_provider_key.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
+#include "ui/views/accessibility/view_accessibility.h"
+#include "ui/views/bubble/bubble_anchor.h"
+#include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
 #include "ui/views/widget/widget.h"
+#include "ui/views/widget/widget_delegate.h"
 #include "ui/views/widget/widget_observer.h"
 
 // Use an anonymous namespace here to avoid colliding with the other
@@ -1049,4 +1084,229 @@ IN_PROC_BROWSER_TEST_F(WebUIBrowserFreezingVoteTest,
                                      /*is_collapsed=*/false));
   EXPECT_FALSE(has_vote(2, FreezingVoteReason::kCollapsedGroup));
   EXPECT_FALSE(has_vote(3, FreezingVoteReason::kCollapsedGroup));
+}
+
+class WebUIBrowserGroupBubblesTest : public InProcessBrowserTest {
+ public:
+  void SetUp() override {
+    scoped_feature_list_.InitWithFeatures(
+        {features::kWebium, features::kTabGroupsFocusing,
+         features::kNonGroupFocus, data_sharing::features::kDataSharingFeature},
+        {});
+    InProcessBrowserTest::SetUp();
+  }
+
+  void SetUpInProcessBrowserTestFixture() override {
+    InProcessBrowserTest::SetUpInProcessBrowserTestFixture();
+    create_services_subscription_ =
+        BrowserContextDependencyManager::GetInstance()
+            ->RegisterCreateServicesCallbackForTesting(
+                base::BindRepeating(&WebUIBrowserGroupBubblesTest::
+                                        OnWillCreateBrowserContextServices,
+                                    base::Unretained(this)));
+  }
+
+  void SetUpOnMainThread() override {
+    InProcessBrowserTest::SetUpOnMainThread();
+    // Wait for the WebUI browser shell to finish embedding the initial tab so
+    // in-flight GetGuestIdForTabId calls cannot race with test teardown.
+    WaitForTabEmbedded(browser()->GetTabStripModel()->GetActiveWebContents());
+  }
+
+  void WaitForTabEmbedded(content::WebContents* tab_contents) {
+    ASSERT_TRUE(tab_contents);
+    ASSERT_TRUE(content::WaitForLoadStop(tab_contents));
+    ASSERT_TRUE(base::test::RunUntil([tab_contents]() {
+      return tab_contents->GetOuterWebContents() != nullptr ||
+             tab_contents->GetSurfaceEmbedConnector() != nullptr;
+    }));
+  }
+
+  void OnWillCreateBrowserContextServices(content::BrowserContext* context) {
+    SendTabToSelfSyncServiceFactory::GetInstance()->SetTestingFactory(
+        context, base::BindRepeating([](content::BrowserContext* context)
+                                         -> std::unique_ptr<KeyedService> {
+          return std::make_unique<
+              send_tab_to_self::StubSendTabToSelfSyncService>();
+        }));
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+  base::CallbackListSubscription create_services_subscription_;
+};
+
+IN_PROC_BROWSER_TEST_F(WebUIBrowserGroupBubblesTest,
+                       TabGroupEditorAndEphemeralPromotionBubbles) {
+  ASSERT_EQ(nullptr, BrowserView::GetBrowserViewForBrowser(browser()));
+  auto* window = WebUIBrowserWindow::FromBrowser(browser());
+  ASSERT_TRUE(window);
+  ASSERT_TRUE(window->widget());
+
+  TabStripModel* model = browser()->GetTabStripModel();
+  const tab_groups::TabGroupId group = model->AddToNewGroup({0});
+
+  std::unique_ptr<views::Widget> editor_widget = TabGroupEditorBubbleView::Show(
+      browser(), group, window->widget()->GetContentsView(),
+      gfx::Rect(100, 40, 80, 28), /*stop_context_menu_propagation=*/false);
+  ASSERT_TRUE(editor_widget);
+  ASSERT_TRUE(editor_widget->GetContentsView());
+
+  ui::AcceleratorProvider* const accelerator_provider =
+      window->GetAcceleratorProvider();
+  ASSERT_TRUE(accelerator_provider);
+
+  ui::Accelerator new_tab_accelerator;
+  ASSERT_TRUE(accelerator_provider->GetAcceleratorForCommandId(
+      IDC_ADD_NEW_TAB_TO_GROUP, &new_tab_accelerator));
+  views::View* const new_tab_button =
+      editor_widget->GetContentsView()->GetViewByID(
+          TabGroupEditorBubbleView::TAB_GROUP_HEADER_CXMENU_NEW_TAB_IN_GROUP);
+  ASSERT_TRUE(new_tab_button);
+  EXPECT_NE(std::u16string::npos,
+            new_tab_button->GetViewAccessibility().GetCachedName().find(
+                new_tab_accelerator.GetShortcutText()));
+
+  ui::Accelerator close_group_accelerator;
+  ASSERT_TRUE(accelerator_provider->GetAcceleratorForCommandId(
+      IDC_CLOSE_TAB_GROUP, &close_group_accelerator));
+  views::View* const close_group_button =
+      editor_widget->GetContentsView()->GetViewByID(
+          TabGroupEditorBubbleView::TAB_GROUP_HEADER_CXMENU_CLOSE_GROUP);
+  ASSERT_TRUE(close_group_button);
+  EXPECT_NE(std::u16string::npos,
+            close_group_button->GetViewAccessibility().GetCachedName().find(
+                close_group_accelerator.GetShortcutText()));
+
+  editor_widget->CloseNow();
+
+  // Ephemeral group promotion bubble path via TabGroupEditorBubbleView::Show.
+  chrome::AddTabAt(browser(), GURL("about:blank"), -1, /*foreground=*/true);
+  WaitForTabEmbedded(model->GetWebContentsAt(1));
+  const std::optional<tab_groups::TabGroupId> ephemeral_group =
+      model->EnterFocusMode({1});
+  ASSERT_TRUE(ephemeral_group.has_value());
+  ASSERT_TRUE(model->IsEphemeralTabGroup(*ephemeral_group));
+
+  std::unique_ptr<views::Widget> promo_widget = TabGroupEditorBubbleView::Show(
+      browser(), *ephemeral_group, window->widget()->GetContentsView(),
+      gfx::Rect(180, 40, 80, 28), /*stop_context_menu_propagation=*/false);
+  ASSERT_TRUE(promo_widget);
+  ASSERT_TRUE(promo_widget->widget_delegate());
+  ASSERT_TRUE(promo_widget->widget_delegate()->GetContentsView());
+  EXPECT_EQ(EphemeralTabGroupPromotionBubbleView::
+                kEphemeralTabGroupPromotionBubbleViewId,
+            promo_widget->widget_delegate()->GetContentsView()->GetProperty(
+                views::kElementIdentifierKey));
+  promo_widget->CloseNow();
+}
+
+IN_PROC_BROWSER_TEST_F(WebUIBrowserGroupBubblesTest,
+                       RecentActivityActionAndDataSharingFlows) {
+  ASSERT_EQ(nullptr, BrowserView::GetBrowserViewForBrowser(browser()));
+  ASSERT_EQ(nullptr, ToolbarButtonProvider::From(browser()));
+  auto* window = WebUIBrowserWindow::FromBrowser(browser());
+  ASSERT_TRUE(window);
+
+  // Wait for WebShell tracked elements (e.g. location bar) to register.
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return BrowserElements::From(browser())->GetElement(
+               kLocationBarElementId) != nullptr;
+  }));
+
+  TabStripModel* model = browser()->GetTabStripModel();
+  const tab_groups::TabGroupId group = model->AddToNewGroup({0});
+
+  // Exercise kActionShowCollaborationRecentActivity without BrowserView.
+  auto* recent_activity_coordinator =
+      RecentActivityBubbleCoordinator::From(browser());
+  ASSERT_TRUE(recent_activity_coordinator);
+  auto* action_item = actions::ActionManager::Get().FindAction(
+      kActionShowCollaborationRecentActivity,
+      BrowserActions::From(browser())->root_action_item());
+  ASSERT_TRUE(action_item);
+
+  action_item->InvokeAction();
+  ASSERT_TRUE(recent_activity_coordinator->IsShowing());
+  RecentActivityBubbleDialogView* activity_bubble =
+      recent_activity_coordinator->GetBubble();
+  ASSERT_TRUE(activity_bubble);
+
+  // Re-invoking while showing must not crash.
+  action_item->InvokeAction();
+  EXPECT_EQ(activity_bubble, recent_activity_coordinator->GetBubble());
+  activity_bubble->GetWidget()->CloseNow();
+
+  // Exercise DataSharingBubbleController share flow (anchored via
+  // BrowserElements) and join modal flow (parented on native window).
+  auto* sync_service = tab_groups::TabGroupSyncServiceFactory::GetForProfile(
+      browser()->GetProfile());
+  ASSERT_TRUE(sync_service);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return sync_service->GetGroup(group).has_value(); }));
+
+  auto* data_sharing_controller = DataSharingBubbleController::From(browser());
+  ASSERT_TRUE(data_sharing_controller);
+  data_sharing_controller->Show(
+      data_sharing::RequestInfo(group, data_sharing::FlowType::kShare));
+  ASSERT_TRUE(data_sharing_controller->BubbleViewForTesting());
+  base::WeakPtr<views::Widget> share_widget =
+      data_sharing_controller->BubbleViewForTesting()
+          ->GetWidget()
+          ->GetWeakPtr();
+  data_sharing_controller->Close();
+  ASSERT_TRUE(base::test::RunUntil([&]() { return !share_widget; }));
+
+  data_sharing::GroupToken token(data_sharing::GroupId("group_id"),
+                                 "access_token");
+  data_sharing_controller->Show(
+      data_sharing::RequestInfo(token, data_sharing::FlowType::kJoin));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return !views::ElementTrackerViews::GetInstance()
+                ->GetAllMatchingViewsInAnyContext(kDataSharingBubbleElementId)
+                .empty();
+  }));
+  data_sharing_controller->Close();
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return views::ElementTrackerViews::GetInstance()
+        ->GetAllMatchingViewsInAnyContext(kDataSharingBubbleElementId)
+        .empty();
+  }));
+}
+
+IN_PROC_BROWSER_TEST_F(WebUIBrowserGroupBubblesTest,
+                       SendTabToSelfBubbleAnchorsWithoutToolbarButtonProvider) {
+  ASSERT_EQ(nullptr, BrowserView::GetBrowserViewForBrowser(browser()));
+  ASSERT_EQ(nullptr, ToolbarButtonProvider::From(browser()));
+
+  // Wait for the WebShell avatar button tracked element to be registered.
+  ui::TrackedElement* avatar_element = nullptr;
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    avatar_element = BrowserElements::From(browser())->GetElement(
+        kToolbarAvatarButtonElementId);
+    return avatar_element != nullptr;
+  }));
+
+  auto* sync_service =
+      static_cast<send_tab_to_self::StubSendTabToSelfSyncService*>(
+          SendTabToSelfSyncServiceFactory::GetForProfile(
+              browser()->GetProfile()));
+  ASSERT_TRUE(sync_service);
+  sync_service->SetEntryPointDisplayReason(
+      send_tab_to_self::EntryPointDisplayReason::kOfferFeature);
+
+  content::WebContents* web_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(web_contents);
+  auto* controller = send_tab_to_self::SendTabToSelfBubbleController::
+      GetOrCreateForWebContents(web_contents);
+  ASSERT_TRUE(controller);
+
+  controller->ShowBubble(send_tab_to_self::ShareEntryPoint::kTabMenu);
+  ASSERT_TRUE(controller->IsBubbleShown());
+  LocationBarBubbleDelegateView* bubble_view =
+      controller->send_tab_to_self_bubble_view();
+  ASSERT_TRUE(bubble_view);
+  EXPECT_TRUE(bubble_view->IsSameAnchor(views::BubbleAnchor(avatar_element)));
+  bubble_view->GetWidget()->CloseNow();
 }
