@@ -25,6 +25,7 @@
 #include "services/network/public/mojom/ip_address_space.mojom-shared.h"
 #include "services/network/public/mojom/referrer_policy.mojom-shared.h"
 #include "services/network/public/mojom/url_response_head.mojom-forward.h"
+#include "services/network/public/mojom/web_sandbox_flags.mojom-shared.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/frame/policy_container.mojom.h"
 #include "url/gurl.h"
@@ -179,6 +180,14 @@ struct CONTENT_EXPORT PolicyContainerPolicies {
   // booleans to the renderer process and having it do the computation.
   bool cross_origin_isolation_enabled_by_dip = false;
 };
+
+// Returns true if `policies` sandbox the execution context into an opaque
+// origin (e.g., via a `Content-Security-Policy: sandbox` directive without
+// `allow-same-origin`).
+inline bool IsSandboxedToOpaqueOrigin(const PolicyContainerPolicies& policies) {
+  return (policies.sandbox_flags & network::mojom::WebSandboxFlags::kOrigin) ==
+         network::mojom::WebSandboxFlags::kOrigin;
+}
 
 // Streams a human-readable string representation of |policies| to |out|.
 CONTENT_EXPORT std::ostream& operator<<(

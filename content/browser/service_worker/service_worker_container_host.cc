@@ -16,6 +16,7 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/single_thread_task_runner.h"
+#include "content/browser/renderer_host/policy_container_host.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/security/cpsp/child_process_security_policy_impl.h"
 #include "content/browser/service_worker/service_worker_client.h"
@@ -35,7 +36,6 @@
 #include "ipc/constants.mojom.h"
 #include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "service_worker_container_host.h"
-#include "services/network/public/mojom/web_sandbox_flags.mojom-shared.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/service_worker/embedded_worker_status.h"
 #include "third_party/blink/public/common/service_worker/service_worker_status_code.h"
@@ -1184,9 +1184,7 @@ bool ServiceWorkerContainerHostForClient::HasValidSandboxFlags() const {
           features::kServiceWorkerDropHandleForCSPSandboxedWorker)) {
     return true;
   }
-  return (policy_container_policies_.sandbox_flags &
-          network::mojom::WebSandboxFlags::kOrigin) !=
-         network::mojom::WebSandboxFlags::kOrigin;
+  return !IsSandboxedToOpaqueOrigin(policy_container_policies_);
 }
 
 bool ServiceWorkerContainerHostForClient::IsValidGetRegistrationMessage(

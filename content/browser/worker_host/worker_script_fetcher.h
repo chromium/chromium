@@ -39,14 +39,6 @@ class URLLoaderThrottle;
 namespace content {
 
 class DedicatedWorkerHost;
-
-// Returns true if `policies` sandbox a worker into an opaque origin, i.e. its
-// script response carried `Content-Security-Policy: sandbox` without
-// `allow-same-origin`.
-inline bool IsSandboxedToOpaqueOrigin(const PolicyContainerPolicies& policies) {
-  return (policies.sandbox_flags & network::mojom::WebSandboxFlags::kOrigin) ==
-         network::mojom::WebSandboxFlags::kOrigin;
-}
 class RenderFrameHostImpl;
 class ServiceWorkerContextWrapper;
 class ServiceWorkerMainResourceHandle;
