@@ -2,7 +2,7 @@ Name: Open Screen Protocol Library
 Short Name: openscreen
 URL: https://chromium.googlesource.com/openscreen
 Version: N/A
-Revision: 3e1229a22d439edab2e72c226a8f6fe0c601241c
+Revision: f10c15b4f17e4a718d141fe8b595a22ef4aa38bb
 Update Mechanism: Autoroll
 License: BSD-3-Clause
 License File: src/LICENSE
