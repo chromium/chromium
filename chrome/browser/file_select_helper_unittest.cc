@@ -1001,6 +1001,8 @@ TEST_F(FileSelectHelperTest, EnumerateDirectory_VisibilityChanged) {
 
 #if !BUILDFLAG(IS_ANDROID)
 TEST_F(FileSelectHelperTest, RunFileChooser_HeightOnlyViolation) {
+  base::test::ScopedFeatureList feature_list(
+      features::kFileChooserMinWindowSize);
   content::BrowserTaskEnvironment task_environment;
   TestingProfile profile;
   content::TestWebContentsFactory web_contents_factory;
@@ -1036,6 +1038,8 @@ TEST_F(FileSelectHelperTest, RunFileChooser_HeightOnlyViolation) {
 
 TEST_F(FileSelectHelperTest,
        EnumerateDirectory_WindowResizedSmallerLogsCancelledByWindowResize) {
+  base::test::ScopedFeatureList feature_list(
+      features::kFileChooserMinWindowSize);
   content::BrowserTaskEnvironment task_environment;
   TestingProfile profile;
   content::TestWebContentsFactory web_contents_factory;
@@ -1073,6 +1077,8 @@ TEST_F(FileSelectHelperTest,
 }
 
 TEST_F(FileSelectHelperTest, EnumerateDirectory_WebUIExemptFromSizeCheck) {
+  base::test::ScopedFeatureList feature_list(
+      features::kFileChooserMinWindowSize);
   content::BrowserTaskEnvironment task_environment;
   TestingProfile profile;
   content::TestWebContentsFactory web_contents_factory;
@@ -1097,6 +1103,8 @@ TEST_F(FileSelectHelperTest, EnumerateDirectory_WebUIExemptFromSizeCheck) {
 
 TEST_F(FileSelectHelperTest,
        EnumerateDirectory_NarrowedTabBySidePanelOrSplitViewAllowed) {
+  base::test::ScopedFeatureList feature_list(
+      features::kFileChooserMinWindowSize);
   content::BrowserTaskEnvironment task_environment;
   TestingProfile profile;
   content::TestWebContentsFactory web_contents_factory;
