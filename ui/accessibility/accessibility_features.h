@@ -318,6 +318,12 @@ AX_BASE_EXPORT bool IsReadAloudNativeEnabled();
 using ax::mojom::features::kReadAloudServerSynthesizer;
 AX_BASE_EXPORT bool IsReadAloudServerSynthesizerEnabled();
 
+// Controls local OS text-to-speech playback for Read Aloud, used as a fallback
+// when server synthesis is unavailable or when the user opts out of server
+// synthesis.
+using ax::mojom::features::kReadAloudSystemTtsFallback;
+AX_BASE_EXPORT bool IsReadAloudSystemTtsFallbackEnabled();
+
 #if !BUILDFLAG(IS_ANDROID)
 #if !BUILDFLAG(IS_CHROMEOS)
 // Shows the Page Colors control in chrome://settings/accessibility, which lets

@@ -24,6 +24,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &features::kAccessibilityTextFormatting,
     &features::kReadAloudNative,
     &features::kReadAloudServerSynthesizer,
+    &features::kReadAloudSystemTtsFallback,
 };
 
 // static

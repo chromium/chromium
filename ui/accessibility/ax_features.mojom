@@ -31,6 +31,14 @@ feature kReadAloudServerSynthesizer {
   const bool default_state = false;
 };
 
+// Enables local OS text-to-speech playback for Read Aloud, used as a fallback
+// when server synthesis is unavailable or when the user opts out of server
+// synthesis.
+feature kReadAloudSystemTtsFallback {
+  const string name = "ReadAloudSystemTtsFallback";
+  const bool default_state = false;
+};
+
 // Enable the experimental playback UI for Read Anything Read Aloud.
 feature kReadAnythingReadAloudExperimentalPlaybackUi {
   const string name = "ReadAnythingReadAloudExperimentalPlaybackUi";

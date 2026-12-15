@@ -155,6 +155,19 @@ public final class ReadAloudFeatures {
         return sReadAloudServerSynthesizer.isEnabled() || isNativeEnabled();
     }
 
+    public static final String READ_ALOUD_SYSTEM_TTS_FALLBACK = "ReadAloudSystemTtsFallback";
+
+    public static final MutableFlagWithSafeDefault sReadAloudSystemTtsFallback =
+            new MutableFlagWithSafeDefault(
+                    AccessibilityFeaturesMap.getInstance(),
+                    READ_ALOUD_SYSTEM_TTS_FALLBACK,
+                    /* defaultValue= */ false);
+
+    /** Returns true if local OS text-to-speech fallback is enabled for Read Aloud. */
+    public static boolean isSystemTtsFallbackEnabled() {
+        return sReadAloudSystemTtsFallback.isEnabled();
+    }
+
     /** Returns true if the ReadAloud CCT IPH should highlight the menu button. */
     public static boolean isIPHMenuButtonHighlightCctEnabled() {
         return ChromeFeatureList.isEnabled(

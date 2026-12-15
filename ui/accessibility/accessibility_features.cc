@@ -340,6 +340,11 @@ bool IsReadAloudServerSynthesizerEnabled() {
          base::FeatureList::IsEnabled(ax::mojom::features::kReadAloudNative);
 }
 
+bool IsReadAloudSystemTtsFallbackEnabled() {
+  return base::FeatureList::IsEnabled(
+      ax::mojom::features::kReadAloudSystemTtsFallback);
+}
+
 #if !BUILDFLAG(IS_ANDROID)
 #if !BUILDFLAG(IS_CHROMEOS)
 BASE_FEATURE(kPageColorsSettings, base::FEATURE_DISABLED_BY_DEFAULT);
