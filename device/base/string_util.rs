@@ -43,8 +43,10 @@ fn is_lead_surrogate(c: u16) -> bool {
 pub fn has_graphic_character(bytes: &[u8]) -> bool {
     std::str::from_utf8(bytes).is_ok_and(|s| {
         s.chars().any(|c| {
-            let u = c as u32;
-            (u > 0xFFFF || !is_directional_isolate(u as u16)) && GRAPH_DATA.contains(c)
+            // Directional isolates are all BMP code points, so anything that
+            // doesn't fit in a `u16` can't be one.
+            let is_isolate = u16::try_from(u32::from(c)).is_ok_and(is_directional_isolate);
+            !is_isolate && GRAPH_DATA.contains(c)
         })
     })
 }
