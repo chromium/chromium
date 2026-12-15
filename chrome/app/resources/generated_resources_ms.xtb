@@ -2626,6 +2626,7 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="3786224729726357296">Padamkan data laman dan kebenaran untuk <ph name="SITE" /></translation>
 <translation id="3786890785076278600">Baris statik</translation>
 <translation id="3787434344076711519">Menunggu terjemahan</translation>
+<translation id="378881628763859478">Mesyuarat anda yang seterusnya diadakan esok pada pukul <ph name="START_TIME" /></translation>
 <translation id="3789432704615470433">Fail SharePoint dan OneDrive</translation>
 <translation id="3789493399245366422">skrin penuh, skrin-penuh, maksimumkan, mengasyikkan, sembunyikan bar alat, pembentangan, F11</translation>
 <translation id="3789841737615482174">Pasang</translation>
@@ -2907,6 +2908,7 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">Tetapan disimpan. Penyegerakan bermula.</translation>
+<translation id="4090539374356483788">Tiada mesyuarat hari ini</translation>
 <translation id="4091346685368677743">Kongsi dengan audio sistem. Peranti ini akan diredamkan untuk mengelakkan maklum balas.</translation>
 <translation id="4092709865241032354">Untuk membantu Google Password Manager menyimpan maklumat log masuk anda, tambahkan nama pengguna anda untuk laman ini</translation>
 <translation id="4093955363990068916">Fail setempat:</translation>
@@ -4041,6 +4043,7 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="5357010010552553606">Tidak dibenarkan untuk memasuki skrin penuh secara automatik</translation>
 <translation id="5359910752122114278">1 hasil</translation>
 <translation id="5359944933953785675"><ph name="NUM" /> Tab</translation>
+<translation id="5361178654165527562">Mesyuarat untuk 7 hari seterusnya dipaparkan di sini</translation>
 <translation id="5362741141255528695">Pilih fail kunci persendirian.</translation>
 <translation id="536278396489099088">Laporan dan Keadaan Sistem ChromeOS</translation>
 <translation id="5362916924854054326">Jangan tunjukkan fail SharePoint dan OneDrive</translation>
@@ -5650,6 +5653,7 @@ Anda mempunyai # lagi kata laluan yang terjejas. Google Password Manager mengesy
 <translation id="71200494435060621">Sertai sebagai <ph name="OWNER_FULL_NAME" /></translation>
 <translation id="7121728544325372695">Sengkang Pintar</translation>
 <translation id="7123030151043029868">Dibenarkan untuk memuat turun berbilang fail secara automatik</translation>
+<translation id="7123552243137865079">Mesyuarat untuk hari ini dan esok dipaparkan di sini</translation>
 <translation id="7124712201233930202">Dasar organisasi anda tidak dipenuhi</translation>
 <translation id="7125576351373654452">Log masuk untuk mendapatkan sambungan anda dan pelbagai lagi pada semua peranti anda</translation>
 <translation id="7127980134843952133">Sejarah muat turun</translation>
@@ -6602,6 +6606,7 @@ Simpan fail kunci anda di tempat selamat. Anda akan memerlukannya untuk mencipta
 <translation id="8160775796528709999">Dapatkan sari kata untuk audio dan video anda dengan mendayakan Sari Kata Langsung dalam tetapan</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> - <ph name="RECEIVED_AMOUNT" />, <ph name="TIME_REMAINING" /></translation>
 <translation id="8161095570253161196">Teruskan menyemak imbas</translation>
+<translation id="8162119658466024976">Mesyuarat anda yang seterusnya diadakan <ph name="DAY" /> pada pukul <ph name="START_TIME" /></translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{Alihkan Tab ke Tetingkap Baharu}other{Alihkan Tab ke Tetingkap Baharu}}</translation>
 <translation id="8163152278172770963">Jangan membenarkan laman untuk memasukkan gambar dalam gambar secara automatik</translation>
 <translation id="8163708146810922598">paling lama</translation>
