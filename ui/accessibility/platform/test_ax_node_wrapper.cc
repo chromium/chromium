@@ -453,26 +453,6 @@ void TestAXNodeWrapper::ReplaceTreeDataTextSelection(int32_t anchor_node_id,
   tree_->UpdateDataForTesting(new_tree_data);
 }
 
-std::optional<int> TestAXNodeWrapper::GetTableDomRowCount() const {
-  return node_->GetTableDomRowCount();
-}
-
-std::optional<int> TestAXNodeWrapper::GetTableDomColCount() const {
-  return node_->GetTableDomColCount();
-}
-
-std::optional<int> TestAXNodeWrapper::GetTableAriaRowCount() const {
-  return node_->GetTableAriaRowCount();
-}
-
-std::optional<int> TestAXNodeWrapper::GetTableAriaColCount() const {
-  return node_->GetTableAriaColCount();
-}
-
-std::optional<int> TestAXNodeWrapper::GetTableCellCount() const {
-  return node_->GetTableCellCount();
-}
-
 std::vector<AXNodeID> TestAXNodeWrapper::GetColHeaderNodeIds() const {
   return node_->GetTableColHeaderNodeIds();
 }
@@ -482,55 +462,6 @@ std::vector<AXNodeID> TestAXNodeWrapper::GetColHeaderNodeIds(
   return node_->GetTableColHeaderNodeIds(col_index);
 }
 
-std::vector<AXNodeID> TestAXNodeWrapper::GetRowHeaderNodeIds() const {
-  return node_->GetTableCellRowHeaderNodeIds();
-}
-
-std::vector<AXNodeID> TestAXNodeWrapper::GetRowHeaderNodeIds(
-    int row_index) const {
-  return node_->GetTableRowHeaderNodeIds(row_index);
-}
-
-bool TestAXNodeWrapper::IsTableRow() const {
-  return node_->IsTableRow();
-}
-
-std::optional<int> TestAXNodeWrapper::GetTableRowRowIndex() const {
-  return node_->GetTableRowRowIndex();
-}
-
-bool TestAXNodeWrapper::IsTableCellOrHeader() const {
-  return node_->IsTableCellOrHeader();
-}
-
-std::optional<int> TestAXNodeWrapper::GetTableCellIndex() const {
-  return node_->GetTableCellIndex();
-}
-
-std::optional<int> TestAXNodeWrapper::GetTableCellDomColIndex() const {
-  return node_->GetTableCellDomColIndex();
-}
-
-std::optional<int> TestAXNodeWrapper::GetTableCellDomRowIndex() const {
-  return node_->GetTableCellDomRowIndex();
-}
-
-std::optional<int> TestAXNodeWrapper::GetTableCellDomColSpan() const {
-  return node_->GetTableCellDomColSpan();
-}
-
-std::optional<int> TestAXNodeWrapper::GetTableCellDomRowSpan() const {
-  return node_->GetTableCellDomRowSpan();
-}
-
-std::optional<int> TestAXNodeWrapper::GetTableCellAriaColIndex() const {
-  return node_->GetTableCellAriaColIndex();
-}
-
-std::optional<int> TestAXNodeWrapper::GetTableCellAriaRowIndex() const {
-  return node_->GetTableCellAriaRowIndex();
-}
-
 std::optional<int32_t> TestAXNodeWrapper::GetCellId(int row_index,
                                                     int col_index) const {
   AXNode* cell = node_->GetTableCellFromCoords(row_index, col_index);
@@ -538,31 +469,10 @@ std::optional<int32_t> TestAXNodeWrapper::GetCellId(int row_index,
     return std::nullopt;
   return cell->id();
 }
-std::optional<int32_t> TestAXNodeWrapper::GetCellIdAriaCoords(
-    int aria_row_index,
-    int aria_col_index) const {
-  AXNode* cell =
-      node_->GetTableCellFromAriaCoords(aria_row_index, aria_col_index);
-  if (!cell) {
-    return std::nullopt;
-  }
-  return cell->id();
-}
 
 gfx::AcceleratedWidget
 TestAXNodeWrapper::GetTargetForNativeAccessibilityEvent() {
   return native_event_target_;
-}
-
-std::optional<int32_t> TestAXNodeWrapper::CellIndexToId(int cell_index) const {
-  AXNode* cell = node_->GetTableCellFromIndex(cell_index);
-  if (!cell)
-    return std::nullopt;
-  return cell->id();
-}
-
-bool TestAXNodeWrapper::IsCellOrHeaderOfAriaGrid() const {
-  return node_->IsCellOrHeaderOfAriaGrid();
 }
 
 bool TestAXNodeWrapper::AccessibilityPerformAction(const AXActionData& data) {
@@ -879,7 +789,8 @@ AXPlatformNodeId TestAXNodeWrapper::GetUniqueId() const {
 }
 
 TestAXNodeWrapper::TestAXNodeWrapper(AXTree* tree, AXNode* node)
-    : tree_(tree),
+    : AXPlatformNodeDelegate(node),
+      tree_(tree),
       node_(node),
       unique_id_(AXUniqueId::Create()),
       platform_node_(AXPlatformNode::Create(*this)) {
@@ -905,14 +816,6 @@ std::optional<int> TestAXNodeWrapper::GetPosInSet() const {
 
 std::optional<int> TestAXNodeWrapper::GetSetSize() const {
   return node_->GetSetSize();
-}
-
-SkColor TestAXNodeWrapper::GetColor() const {
-  return node_->ComputeColor();
-}
-
-SkColor TestAXNodeWrapper::GetBackgroundColor() const {
-  return node_->ComputeBackgroundColor();
 }
 
 gfx::RectF TestAXNodeWrapper::GetLocation() const {
@@ -1023,6 +926,7 @@ void TestAXNodeWrapper::OnNodeWillBeDeleted(AXTree* tree, AXNode* node) {
   // Set the node to be nullptr, otherwise we would hold a reference to a node
   // that no longer exists.
   if (node_ && node_->id() == node->id()) {
+    reset_node();
     node_ = nullptr;
     platform_node_ = nullptr;
   }

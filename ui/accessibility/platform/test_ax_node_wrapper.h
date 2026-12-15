@@ -116,30 +116,9 @@ class TestAXNodeWrapper : public AXPlatformNodeDelegate, public AXTreeObserver {
   AXPlatformNode* GetFromTreeIDAndNodeID(const AXTreeID& ax_tree_id,
                                          int32_t id) override;
   std::optional<size_t> GetIndexInParent() const override;
-  std::optional<int> GetTableDomRowCount() const override;
-  std::optional<int> GetTableDomColCount() const override;
-  std::optional<int> GetTableAriaColCount() const override;
-  std::optional<int> GetTableAriaRowCount() const override;
-  std::optional<int> GetTableCellCount() const override;
   std::vector<int32_t> GetColHeaderNodeIds() const override;
   std::vector<int32_t> GetColHeaderNodeIds(int col_index) const override;
-  std::vector<int32_t> GetRowHeaderNodeIds() const override;
-  std::vector<int32_t> GetRowHeaderNodeIds(int row_index) const override;
-  bool IsTableRow() const override;
-  std::optional<int> GetTableRowRowIndex() const override;
-  bool IsTableCellOrHeader() const override;
-  std::optional<int> GetTableCellIndex() const override;
-  std::optional<int> GetTableCellDomColIndex() const override;
-  std::optional<int> GetTableCellDomRowIndex() const override;
-  std::optional<int> GetTableCellDomColSpan() const override;
-  std::optional<int> GetTableCellDomRowSpan() const override;
-  std::optional<int> GetTableCellAriaColIndex() const override;
-  std::optional<int> GetTableCellAriaRowIndex() const override;
   std::optional<int32_t> GetCellId(int row_index, int col_index) const override;
-  std::optional<int32_t> GetCellIdAriaCoords(int aria_row_index,
-                                             int aria_col_index) const override;
-  std::optional<int32_t> CellIndexToId(int cell_index) const override;
-  bool IsCellOrHeaderOfAriaGrid() const override;
   gfx::AcceleratedWidget GetTargetForNativeAccessibilityEvent() override;
   bool AccessibilityPerformAction(const AXActionData& data) override;
   std::u16string GetLocalizedRoleDescriptionForUnlabeledImage() const override;
@@ -159,8 +138,6 @@ class TestAXNodeWrapper : public AXPlatformNodeDelegate, public AXTreeObserver {
   bool IsOrderedSet() const override;
   std::optional<int> GetPosInSet() const override;
   std::optional<int> GetSetSize() const override;
-  SkColor GetColor() const override;
-  SkColor GetBackgroundColor() const override;
 
   const std::vector<gfx::NativeViewAccessible> GetUIADirectChildrenInRange(
       AXPlatformNodeDelegate* start,

@@ -564,15 +564,15 @@ class COMPONENT_EXPORT(AX_PLATFORM) AXPlatformNodeDelegate {
   // Please note that aria has 1-based rows and columns.
   //
   bool IsTable() const;
-  virtual std::optional<int> GetTableDomColCount() const;
-  virtual std::optional<int> GetTableDomRowCount() const;
-  virtual std::optional<int> GetTableAriaColCount() const;
-  virtual std::optional<int> GetTableAriaRowCount() const;
-  virtual std::optional<int> GetTableCellCount() const;
+  std::optional<int> GetTableDomColCount() const;
+  std::optional<int> GetTableDomRowCount() const;
+  std::optional<int> GetTableAriaColCount() const;
+  std::optional<int> GetTableAriaRowCount() const;
+  std::optional<int> GetTableCellCount() const;
   virtual std::vector<int32_t> GetColHeaderNodeIds() const;
   virtual std::vector<int32_t> GetColHeaderNodeIds(int col_index) const;
-  virtual std::vector<int32_t> GetRowHeaderNodeIds() const;
-  virtual std::vector<int32_t> GetRowHeaderNodeIds(int row_index) const;
+  std::vector<int32_t> GetRowHeaderNodeIds() const;
+  std::vector<int32_t> GetRowHeaderNodeIds(int row_index) const;
   std::vector<int32_t> GetRowNodeIds() const;
   std::vector<AXNodeID> GetTableUniqueCellIds() const;
   virtual AXPlatformNode* GetTableCaption() const;
@@ -580,28 +580,28 @@ class COMPONENT_EXPORT(AX_PLATFORM) AXPlatformNodeDelegate {
   //
   // Nodes with a table row-like role.
   //
-  virtual bool IsTableRow() const;
-  virtual std::optional<int> GetTableRowRowIndex() const;
+  bool IsTableRow() const;
+  std::optional<int> GetTableRowRowIndex() const;
 
   //
   // Nodes with a table cell-like role.
   //
-  virtual bool IsTableCellOrHeader() const;
-  virtual std::optional<int> GetTableCellIndex() const;
-  virtual std::optional<int> GetTableCellDomColIndex() const;
-  virtual std::optional<int> GetTableCellDomRowIndex() const;
-  virtual std::optional<int> GetTableCellDomColSpan() const;
-  virtual std::optional<int> GetTableCellDomRowSpan() const;
-  virtual std::optional<int> GetTableCellAriaColIndex() const;
-  virtual std::optional<int> GetTableCellAriaRowIndex() const;
+  bool IsTableCellOrHeader() const;
+  std::optional<int> GetTableCellIndex() const;
+  std::optional<int> GetTableCellDomColIndex() const;
+  std::optional<int> GetTableCellDomRowIndex() const;
+  std::optional<int> GetTableCellDomColSpan() const;
+  std::optional<int> GetTableCellDomRowSpan() const;
+  std::optional<int> GetTableCellAriaColIndex() const;
+  std::optional<int> GetTableCellAriaRowIndex() const;
   virtual std::optional<int32_t> GetCellId(int row_index, int col_index) const;
-  virtual std::optional<int32_t> GetCellIdAriaCoords(int aria_row_index,
-                                                     int aria_col_index) const;
-  virtual std::optional<int32_t> CellIndexToId(int cell_index) const;
+  std::optional<int32_t> GetCellIdAriaCoords(int aria_row_index,
+                                             int aria_col_index) const;
+  std::optional<int32_t> CellIndexToId(int cell_index) const;
 
   // Returns true if this node is a cell or a row/column header in an ARIA grid
   // or treegrid.
-  virtual bool IsCellOrHeaderOfAriaGrid() const;
+  bool IsCellOrHeaderOfAriaGrid() const;
 
   // See `AXNode::IsRootWebAreaForPresentationalIframe()`.
   bool IsRootWebAreaForPresentationalIframe() const;
@@ -613,8 +613,8 @@ class COMPONENT_EXPORT(AX_PLATFORM) AXPlatformNodeDelegate {
   virtual std::optional<int> GetSetSize() const;
 
   // Computed colors, taking blending into account.
-  virtual SkColor GetColor() const;
-  virtual SkColor GetBackgroundColor() const;
+  SkColor GetColor() const;
+  SkColor GetBackgroundColor() const;
 
   //
   // Events.
