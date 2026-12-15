@@ -238,15 +238,15 @@ GlicWebContentsManagerImpl::GlicWebContentsManagerImpl(Profile* profile,
     : profile_(profile),
       enabling_(enabling),
       metrics_(std::make_unique<Metrics>(profile)),
-      web_client_manager_(profile, initially_hidden, *this),
+      guest_manager_(profile, initially_hidden, *this),
       overlay_manager_(profile,
                        this,
                        blocking_error_,
-                       web_client_manager_.guest_status()),
+                       guest_manager_.guest_status()),
       blocking_error_subscription_(blocking_error_.AddObserver(
           this,
           &GlicWebContentsManagerImpl::UpdateDisplayState)),
-      guest_status_subscription_(web_client_manager_.guest_status().AddObserver(
+      guest_status_subscription_(guest_manager_.guest_status().AddObserver(
           this,
           &GlicWebContentsManagerImpl::OnGuestStatusChanged)) {
   CHECK(enabling_);
@@ -265,7 +265,7 @@ GlicWebContentsManagerImpl::GlicWebContentsManagerImpl(Profile* profile,
             if (self->error_type() == mojom::ErrorPanelType::kSignIn ||
                 (!self->HasNonTransientError() &&
                  self->guest_state() == GuestState::kLoading)) {
-              self->web_client_manager_.Load();
+              self->guest_manager_.Load();
               self->ClearErrorState();
             }
           },
@@ -277,7 +277,7 @@ GlicWebContentsManagerImpl::GlicWebContentsManagerImpl(Profile* profile,
 GlicWebContentsManagerImpl::~GlicWebContentsManagerImpl() = default;
 
 content::WebContents* GlicWebContentsManagerImpl::guest_contents() const {
-  return web_client_manager_.web_client_contents();
+  return guest_manager_.web_client_contents();
 }
 
 content::WebContents* GlicWebContentsManagerImpl::overlay_contents() const {
@@ -290,7 +290,7 @@ GlicWebContentsManagerImpl::GetOverlayPageHandlerForTesting() {
 }
 
 void GlicWebContentsManagerImpl::OnOverlayResized(const gfx::Size& size) {
-  web_client_manager_.ApplySize(size);
+  guest_manager_.ApplySize(size);
 }
 
 void GlicWebContentsManagerImpl::OnOverlayUserInteraction() {
@@ -316,7 +316,7 @@ void GlicWebContentsManagerImpl::OnOverlaySignInClicked() {
              base::WeakPtr<Host> host) {
             if (self) {
               if (self->error_type() == mojom::ErrorPanelType::kSignIn) {
-                self->web_client_manager_.Load();
+                self->guest_manager_.Load();
                 self->ClearErrorState();
               }
             } else if (host) {
@@ -339,11 +339,11 @@ void GlicWebContentsManagerImpl::OnOverlayClosePanelClicked() {
 }
 
 void GlicWebContentsManagerImpl::OnOverlayShowErrorClicked() {
-  if (!guest_contents() || web_client_manager_.IsCrashed() ||
+  if (!guest_contents() || guest_manager_.IsCrashed() ||
       HasNonTransientError()) {
     return;
   }
-  web_client_manager_.ShowGuestForError();
+  guest_manager_.ShowGuestForError();
 }
 
 void GlicWebContentsManagerImpl::
@@ -417,7 +417,7 @@ void GlicWebContentsManagerImpl::AttachToHost(Host* host) {
     }
   }
 
-  web_client_manager_.AttachToHost(host);
+  guest_manager_.AttachToHost(host);
   overlay_manager_.ObservePanelState(host->instance().GetPanelState());
   // Move from warming pool state to attached-hidden state.
   UpdateDisplayState();
@@ -455,8 +455,8 @@ std::optional<GuestState> GlicWebContentsManagerImpl::GetGuestState() const {
   return guest_state();
 }
 
-GlicWebClientManager& GlicWebContentsManagerImpl::web_client_manager() {
-  return web_client_manager_;
+GlicGuestContentsManager& GlicWebContentsManagerImpl::guest_contents_manager() {
+  return guest_manager_;
 }
 
 bool GlicWebContentsManagerImpl::ShouldReloadOnShow() const {
@@ -470,12 +470,12 @@ bool GlicWebContentsManagerImpl::ShouldReloadOnShow() const {
 }
 
 bool GlicWebContentsManagerImpl::IsCrashed() const {
-  return web_client_manager_.IsCrashed() || overlay_manager_.IsCrashed();
+  return guest_manager_.IsCrashed() || overlay_manager_.IsCrashed();
 }
 
 void GlicWebContentsManagerImpl::Zoom(mojom::ZoomAction zoom_action,
                                       ZoomSource source) {
-  web_client_manager_.Zoom(zoom_action, source);
+  guest_manager_.Zoom(zoom_action, source);
 }
 
 void GlicWebContentsManagerImpl::SetErrorCallback(
@@ -496,9 +496,8 @@ void GlicWebContentsManagerImpl::NotifyWebContentsChanged() {
 
 const std::optional<GuestError>& GlicWebContentsManagerImpl::ActiveError()
     const {
-  return blocking_error_->has_value()
-             ? blocking_error_.get()
-             : web_client_manager_.guest_status()->error;
+  return blocking_error_->has_value() ? blocking_error_.get()
+                                      : guest_manager_.guest_status()->error;
 }
 
 GlicWebContentsManagerImpl::DisplayState
@@ -513,7 +512,7 @@ GlicWebContentsManagerImpl::CalculateDesiredState() const {
   }
   if (guest_state() != GuestState::kLoading ||
       GlicOverlayContentsManager::ShouldDisableLoadingOverlay(
-          profile_, web_client_manager_.guest_status()->main_page_loaded)) {
+          profile_, guest_manager_.guest_status()->main_page_loaded)) {
     return DisplayState::kShowingGuest;
   }
   if (features::IsGlicNativeLoadingPlaceholderEnabled()) {
@@ -529,7 +528,7 @@ GlicWebContentsManagerImpl::CurrentClientLoadErrorReason() const {
   if (const std::optional<GuestError>& error = ActiveError()) {
     return error->error.reason;
   }
-  if (web_client_manager_.web_client_state() == mojom::WebClientState::kError) {
+  if (guest_manager_.web_client_state() == mojom::WebClientState::kError) {
     return ClientLoadErrorReason::kClientError;
   }
   if (guest_state() == GuestState::kGuestError) {
@@ -625,7 +624,7 @@ void GlicWebContentsManagerImpl::TransitionTo(DisplayState next_state) {
 
   // The guest is mounted only while it's the WebContents shown in the panel (as
   // opposed to the loading/error overlay WebContents).
-  web_client_manager_.SetGuestMounted(state_ == DisplayState::kShowingGuest);
+  guest_manager_.SetGuestMounted(state_ == DisplayState::kShowingGuest);
 }
 
 void GlicWebContentsManagerImpl::SetBlockingError(GuestError error) {
@@ -637,7 +636,7 @@ void GlicWebContentsManagerImpl::SetBlockingError(GuestError error) {
     host_->ClientLoadErrorOccurred(error.error);
   }
   blocking_error_.Set(std::move(error));
-  web_client_manager_.SetBlocked(true);
+  guest_manager_.SetBlocked(true);
   if (error_callback_ && ShouldReloadOnShow()) {
     error_callback_.Run();
   }
@@ -650,18 +649,18 @@ void GlicWebContentsManagerImpl::SetErrorState(mojom::ErrorPanelType error_type,
     if (blocking_error_->has_value()) {
       return;
     }
-    web_client_manager_.SetGuestError(error_type, error);
+    guest_manager_.SetGuestError(error_type, error);
     return;
   }
   SetBlockingError(std::move(guest_error));
 }
 
 void GlicWebContentsManagerImpl::ClearErrorState() {
-  web_client_manager_.ClearGuestError();
+  guest_manager_.ClearGuestError();
   const bool had_blocking_error = blocking_error_->has_value();
   blocking_error_.Set(std::nullopt);
   if (had_blocking_error) {
-    web_client_manager_.SetBlocked(false);
+    guest_manager_.SetBlocked(false);
   }
   UpdateDisplayState();
 }
@@ -689,15 +688,15 @@ void GlicWebContentsManagerImpl::UpdateForProfileReadyState(bool is_initial) {
       // transient error so we don't flash loading.
       const bool had_blocking_error = blocking_error_->has_value();
       if (had_blocking_error) {
-        web_client_manager_.ClearGuestError();
+        guest_manager_.ClearGuestError();
       }
-      web_client_manager_.SetGuestError(next.panel_type, next.error);
+      guest_manager_.SetGuestError(next.panel_type, next.error);
       if (had_blocking_error) {
         if (host_) {
           host_->ClientLoadErrorOccurred(next.error);
         }
         blocking_error_.Set(std::nullopt);
-        web_client_manager_.SetBlocked(false);
+        guest_manager_.SetBlocked(false);
         if (error_callback_ && ShouldReloadOnShow()) {
           error_callback_.Run();
         }
@@ -709,7 +708,7 @@ void GlicWebContentsManagerImpl::UpdateForProfileReadyState(bool is_initial) {
     // Transitioned back to ready while showing an error, or initially ready;
     // ensure error state is cleared and load the guest. Reset the guest first,
     // so a guest that finished loading behind the error isn't briefly shown.
-    web_client_manager_.Load();
+    guest_manager_.Load();
     ClearErrorState();
   }
 }
@@ -803,7 +802,7 @@ void GlicWebContentsManagerImpl::SetVisibility(content::Visibility visibility) {
   // that if transitioning to `kShowingGuest` requests a visual state callback
   // (`InsertVisualStateCallback`) on an already-warmed guest, its
   // `RenderWidgetHost` is already visible and ready to produce a frame.
-  web_client_manager_.SetVisibility(visibility);
+  guest_manager_.SetVisibility(visibility);
   // Re-evaluate display state on visibility change (swaps to guest/overlay
   // when visible, or tears down/debounces overlay when hidden).
   UpdateDisplayState();
@@ -814,7 +813,7 @@ void GlicWebContentsManagerImpl::SetVisibility(content::Visibility visibility) {
     gfx::Size size =
         overlay_contents()->GetRenderWidgetHostView()->GetVisibleViewportSize();
     if (!size.IsEmpty()) {
-      web_client_manager_.ApplySize(size);
+      guest_manager_.ApplySize(size);
     }
   }
 }

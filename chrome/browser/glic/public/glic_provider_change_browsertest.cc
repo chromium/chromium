@@ -26,8 +26,8 @@
 #include "chrome/browser/glic/host/client_load_error.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/host/glic_assistant_switcher.h"
+#include "chrome/browser/glic/host/glic_guest_contents_manager.h"
 #include "chrome/browser/glic/host/glic_overlay.mojom.h"
-#include "chrome/browser/glic/host/glic_web_client_manager.h"
 #include "chrome/browser/glic/host/glic_web_contents_manager_impl.h"
 #include "chrome/browser/glic/host/glic_web_contents_warming_pool.h"
 #include "chrome/browser/glic/host/guest_util.h"
@@ -426,7 +426,7 @@ IN_PROC_BROWSER_TEST_F(GlicProviderChangeFromGeminiBrowserTest,
   ClientLoadErrorCounter errors(instance->host());
   GlicWebContentsManagerImpl* manager = GetContentsManager(instance);
 
-  manager->web_client_manager().HandleGuestNavigationOutcomeForTesting({
+  manager->guest_contents_manager().HandleGuestNavigationOutcomeForTesting({
       .url = GURL("https://example.com/"),
       .is_api_allowed = true,
       .page_type = mojom::GuestPageType::kSignInRequired,
@@ -434,7 +434,7 @@ IN_PROC_BROWSER_TEST_F(GlicProviderChangeFromGeminiBrowserTest,
   EXPECT_EQ(mojom::ErrorPanelType::kPendingProviderChangeGeminiToGeicPriorUser,
             manager->error_type());
 
-  manager->web_client_manager().HandleGuestNavigationOutcomeForTesting({
+  manager->guest_contents_manager().HandleGuestNavigationOutcomeForTesting({
       .url = GURL("https://example.com/"),
       .is_api_allowed = true,
       .page_type = mojom::GuestPageType::kDisabledByAdmin,
@@ -635,7 +635,7 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_TRUE(pool.MaybeStartWarming(GlicWarmingTrigger::kStartup));
   ASSERT_TRUE(base::test::RunUntil([&]() {
     GlicWebContentsManager* container = pool.GetWarmedContainerForTesting();
-    return container && container->web_client_manager()
+    return container && container->guest_contents_manager()
                             .has_pending_web_client_receiver_for_testing();
   }));
   GlicWebContentsManager* warmed = pool.GetWarmedContainerForTesting();
@@ -667,7 +667,7 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_TRUE(instance);
   EXPECT_EQ(warmed, instance->host().contents_manager());
   EXPECT_FALSE(instance->host().IsWebClientConnected());
-  EXPECT_FALSE(warmed->web_client_manager().HasActiveOrPendingWebClient());
+  EXPECT_FALSE(warmed->guest_contents_manager().HasActiveOrPendingWebClient());
   EXPECT_EQ(instance->host().client_load_state(), ClientLoadState::kError);
   EXPECT_EQ(instance->host().client_load_error_reason(),
             ClientLoadErrorReason::kPendingProviderChange);

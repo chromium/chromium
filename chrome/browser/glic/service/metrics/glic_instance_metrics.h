@@ -323,7 +323,7 @@ class GlicInstanceMetrics : public GlicInstanceMetricsBackwardsCompatibility {
   void OnWebFreAccepted();
 
   // Guest readiness milestones for `Glic.Instance.TimeToActionable` and
-  // `Glic.Instance.TimeToSubmittable`, reported by `GlicWebClientManager`.
+  // `Glic.Instance.TimeToSubmittable`, reported by `GlicGuestContentsManager`.
   enum class GuestMilestone : size_t {
     kActionable = 0,
     kSubmittable = 1,

@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/glic/host/glic_web_client_manager.h"
+#include "chrome/browser/glic/host/glic_guest_contents_manager.h"
 
 #include <optional>
 #include <string_view>
@@ -199,7 +199,7 @@ bool GuestError::is_transient() const {
   }
 }
 
-class GlicWebClientManager::Metrics {
+class GlicGuestContentsManager::Metrics {
  public:
   Metrics() = default;
   ~Metrics() = default;
@@ -237,6 +237,8 @@ class GlicWebClientManager::Metrics {
 
   void OnProcessGone(base::TerminationStatus status) {
     has_error_or_crash_ = true;
+    // Justification: Glic.Contents.WebClientCrash.ExitReason is an existing
+    // unsplit histogram (not split by provider).
     base::UmaHistogramEnumeration("Glic.Contents.WebClientCrash.ExitReason",
                                   TerminationStatusToExitReason(status));
     if (status != base::TERMINATION_STATUS_NORMAL_TERMINATION) {
@@ -250,6 +252,8 @@ class GlicWebClientManager::Metrics {
     }
     has_recorded_time_to_warmed_ = true;
     base::TimeDelta duration = base::TimeTicks::Now() - creation_time_;
+    // Justification: Glic.Contents.TimeToWarmed is an existing unsplit
+    // histogram (not split by provider).
     base::UmaHistogramCustomTimes("Glic.Contents.TimeToWarmed", duration,
                                   base::Milliseconds(1), base::Seconds(60), 50);
   }
@@ -294,9 +298,10 @@ class GlicWebClientManager::Metrics {
   std::optional<geic::GeicGuestClientType> latched_guest_client_type_;
 };
 
-GlicWebClientManager::GlicWebClientManager(Profile* profile,
-                                           bool initially_hidden,
-                                           GlicWebContentsManager& owner)
+GlicGuestContentsManager::GlicGuestContentsManager(
+    Profile* profile,
+    bool initially_hidden,
+    GlicWebContentsManager& owner)
     : metrics_(std::make_unique<Metrics>()),
       guest_presentation_tracker_(
           std::make_unique<GlicGuestPresentationTracker>()),
@@ -309,7 +314,7 @@ GlicWebClientManager::GlicWebClientManager(Profile* profile,
       zoom_controller_(std::make_unique<GlicZoomController>(
           privileged_guest_contents_.get(),
           profile ? profile->GetPrefs() : nullptr,
-          base::BindRepeating(&GlicWebClientManager::OnZoomLevelChange,
+          base::BindRepeating(&GlicGuestContentsManager::OnZoomLevelChange,
                               base::Unretained(this)))) {
   CHECK(privileged_guest_contents_);
   privileged_guest_contents_->SetPermissionDelegate(
@@ -332,12 +337,12 @@ GlicWebClientManager::GlicWebClientManager(Profile* profile,
   AttachGuestContents(guest);
 }
 
-GlicWebClientManager::GlicWebClientManager()
+GlicGuestContentsManager::GlicGuestContentsManager()
     : metrics_(std::make_unique<Metrics>()),
       guest_presentation_tracker_(
           std::make_unique<GlicGuestPresentationTracker>()) {}
 
-GlicWebClientManager::~GlicWebClientManager() {
+GlicGuestContentsManager::~GlicGuestContentsManager() {
   // Stop timers and stop observing the guest WebContents before tearing down
   // the connection and owned `PrivilegedWebContents`, since destroying
   // `privileged_guest_contents_` aborts any in-flight navigation and
@@ -364,9 +369,9 @@ GlicWebClientManager::~GlicWebClientManager() {
   privileged_guest_contents_.reset();
 }
 
-void GlicWebClientManager::Load() {
+void GlicGuestContentsManager::Load() {
   loading_timer_.Stop();
-  base::WeakPtr<GlicWebClientManager> self = weak_ptr_factory_.GetWeakPtr();
+  base::WeakPtr<GlicGuestContentsManager> self = weak_ptr_factory_.GetWeakPtr();
   SetGuestStatus(GuestStatus::Loading());
   if (!self || !web_contents() || !profile_) {
     return;
@@ -378,7 +383,7 @@ void GlicWebClientManager::Load() {
       content::NavigationController::LoadURLParams(guest_url));
 }
 
-void GlicWebClientManager::ApplySize(const gfx::Size& fallback_size) {
+void GlicGuestContentsManager::ApplySize(const gfx::Size& fallback_size) {
   if (!fallback_size.IsEmpty()) {
     cached_size_ = fallback_size;
   }
@@ -439,7 +444,7 @@ void GlicWebClientManager::ApplySize(const gfx::Size& fallback_size) {
   }
 }
 
-void GlicWebClientManager::SetVisibility(content::Visibility visibility) {
+void GlicGuestContentsManager::SetVisibility(content::Visibility visibility) {
   const bool was_visible = is_visible_;
   is_visible_ = (visibility == content::Visibility::VISIBLE);
   if (web_contents()) {
@@ -452,11 +457,11 @@ void GlicWebClientManager::SetVisibility(content::Visibility visibility) {
   }
 }
 
-bool GlicWebClientManager::IsCrashed() const {
+bool GlicGuestContentsManager::IsCrashed() const {
   return web_contents() && web_contents()->IsCrashed();
 }
 
-void GlicWebClientManager::StartBootstrap() {
+void GlicGuestContentsManager::StartBootstrap() {
   if (!profile_ || GetGlicProviderSpec(profile_).SupportsApiBundleResource()) {
     return;
   }
@@ -468,7 +473,7 @@ void GlicWebClientManager::StartBootstrap() {
       ISOLATED_WORLD_ID_CHROME_INTERNAL);
 }
 
-void GlicWebClientManager::StopBootstrap() {
+void GlicGuestContentsManager::StopBootstrap() {
   if (!profile_ || GetGlicProviderSpec(profile_).SupportsApiBundleResource()) {
     return;
   }
@@ -481,7 +486,7 @@ void GlicWebClientManager::StopBootstrap() {
       kStopScript, base::NullCallback(), ISOLATED_WORLD_ID_CHROME_INTERNAL);
 }
 
-void GlicWebClientManager::SetBlocked(bool blocked) {
+void GlicGuestContentsManager::SetBlocked(bool blocked) {
   is_blocked_ = blocked;
   if (is_blocked_) {
     StopBootstrap();
@@ -492,14 +497,14 @@ void GlicWebClientManager::SetBlocked(bool blocked) {
   }
 }
 
-void GlicWebClientManager::ShowGuestForError() {
+void GlicGuestContentsManager::ShowGuestForError() {
   StopBootstrap();
   loading_timer_.Stop();
   SetGuestStatus(GuestStatus::Direct(GuestState::kGuestError));
 }
 
-void GlicWebClientManager::SetGuestError(mojom::ErrorPanelType panel_type,
-                                         ClientLoadError error) {
+void GlicGuestContentsManager::SetGuestError(mojom::ErrorPanelType panel_type,
+                                             ClientLoadError error) {
   GuestError next{panel_type, std::move(error)};
   if (HasNonTransientGuestError() && next.is_transient()) {
     return;
@@ -509,14 +514,15 @@ void GlicWebClientManager::SetGuestError(mojom::ErrorPanelType panel_type,
   SetGuestStatus(GuestStatus::Failed(next.panel_type, std::move(next.error)));
 }
 
-void GlicWebClientManager::ClearGuestError() {
+void GlicGuestContentsManager::ClearGuestError() {
   if (!guest_status_->error) {
     return;
   }
   SetGuestStatus(GuestStatus::Loading());
 }
 
-void GlicWebClientManager::OnActuationStateChanged(GlicActuationState state) {
+void GlicGuestContentsManager::OnActuationStateChanged(
+    GlicActuationState state) {
   if (state == GlicActuationState::kNone || !web_contents()) {
     guest_capture_runner_.RunAndReset();
   } else if (!guest_capture_runner_) {
@@ -530,7 +536,8 @@ void GlicWebClientManager::OnActuationStateChanged(GlicActuationState state) {
   }
 }
 
-void GlicWebClientManager::OnAwaitingResponseChanged(bool awaiting_response) {
+void GlicGuestContentsManager::OnAwaitingResponseChanged(
+    bool awaiting_response) {
   if (!awaiting_response || !web_contents()) {
     awaiting_response_capture_runner_.RunAndReset();
     return;
@@ -542,25 +549,25 @@ void GlicWebClientManager::OnAwaitingResponseChanged(bool awaiting_response) {
   }
 }
 
-void GlicWebClientManager::Zoom(mojom::ZoomAction zoom_action,
-                                ZoomSource source) {
+void GlicGuestContentsManager::Zoom(mojom::ZoomAction zoom_action,
+                                    ZoomSource source) {
   if (zoom_controller_) {
     zoom_controller_->Zoom(zoom_action, source);
   }
 }
 
-void GlicWebClientManager::OnZoomLevelChange() {
+void GlicGuestContentsManager::OnZoomLevelChange() {
   if (host_) {
     host_->instance_metrics().OnZoomLevelChange();
   }
 }
 
-void GlicWebClientManager::AttachGuestContentsForTesting(
+void GlicGuestContentsManager::AttachGuestContentsForTesting(
     content::WebContents* guest_contents) {
   AttachGuestContents(guest_contents);
 }
 
-void GlicWebClientManager::AttachToHost(Host* host) {
+void GlicGuestContentsManager::AttachToHost(Host* host) {
   CHECK(!host_);
   CHECK(host);
   host_ = host;
@@ -571,20 +578,21 @@ void GlicWebClientManager::AttachToHost(Host* host) {
   guest_presentation_tracker_->OnAttachedToHost(host->instance_metrics());
   if (auto* task_manager = host->instance().GetActorTaskManager()) {
     actuation_state_subscription_ = task_manager->actuation_state().AddObserver(
-        this, &GlicWebClientManager::OnActuationStateChanged);
+        this, &GlicGuestContentsManager::OnActuationStateChanged);
     if (*task_manager->actuation_state() != GlicActuationState::kNone) {
       OnActuationStateChanged(*task_manager->actuation_state());
     }
   }
   awaiting_response_subscription_ =
       host->instance_delegate().awaiting_response().AddObserverAndNotify(
-          this, &GlicWebClientManager::OnAwaitingResponseChanged);
+          this, &GlicGuestContentsManager::OnAwaitingResponseChanged);
 }
 
-void GlicWebClientManager::AttachGuestContents(
+void GlicGuestContentsManager::AttachGuestContents(
     content::WebContents* guest_contents) {
   CHECK(guest_contents);
-  DVLOG(1) << "Glic [WebClientManager] AttachGuestContents " << guest_contents;
+  DVLOG(1) << "Glic [GuestContentsManager] AttachGuestContents "
+           << guest_contents;
   connection_.CancelPendingDisconnect();
   blocked_navigation_ids_.clear();
   consecutive_guest_canonicalizations_ = 0;
@@ -594,7 +602,7 @@ void GlicWebClientManager::AttachGuestContents(
   guest_status_.Set(GuestStatus::Loading());
   if (base::FeatureList::IsEnabled(kGlicShowSecurityInterstitials)) {
     // Ensure SecurityInterstitialTabHelper is registered as a
-    // WebContentsObserver before GlicWebClientManager so its
+    // WebContentsObserver before GlicGuestContentsManager so its
     // DidFinishNavigation runs first to update committed interstitial state.
     security_interstitials::SecurityInterstitialTabHelper::CreateForWebContents(
         guest_contents);
@@ -603,31 +611,31 @@ void GlicWebClientManager::AttachGuestContents(
   guest_presentation_tracker_->ObserveGuestContents(*guest_contents);
 }
 
-bool GlicWebClientManager::HasNonTransientGuestError() const {
+bool GlicGuestContentsManager::HasNonTransientGuestError() const {
   return guest_status_->error.has_value() &&
          !guest_status_->error->is_transient();
 }
 
-void GlicWebClientManager::SetGuestStatus(GuestStatus status) {
-  base::WeakPtr<GlicWebClientManager> self = weak_ptr_factory_.GetWeakPtr();
+void GlicGuestContentsManager::SetGuestStatus(GuestStatus status) {
+  base::WeakPtr<GlicGuestContentsManager> self = weak_ptr_factory_.GetWeakPtr();
   guest_status_.Set(std::move(status));
   if (self) {
     UpdateLoadingTimer();
   }
 }
 
-void GlicWebClientManager::UpdateLoadingTimer() {
+void GlicGuestContentsManager::UpdateLoadingTimer() {
   if (guest_status_->is_loading() && !is_blocked_ && profile_) {
     if (!loading_timer_.IsRunning()) {
       loading_timer_.Start(FROM_HERE, GetMaxLoadingTime(), this,
-                           &GlicWebClientManager::OnLoadingTimeout);
+                           &GlicGuestContentsManager::OnLoadingTimeout);
     }
   } else {
     loading_timer_.Stop();
   }
 }
 
-void GlicWebClientManager::OnLoadingTimeout() {
+void GlicGuestContentsManager::OnLoadingTimeout() {
   const ClientLoadErrorReason reason = ReasonForClientLoadTimeout();
   if (!is_visible_ && web_contents()) {
     web_contents()->Stop();
@@ -636,11 +644,12 @@ void GlicWebClientManager::OnLoadingTimeout() {
 }
 
 ClientLoadErrorReason
-GlicWebClientManager::ReasonForClientLoadTimeoutForTesting() const {
+GlicGuestContentsManager::ReasonForClientLoadTimeoutForTesting() const {
   return ReasonForClientLoadTimeout();
 }
 
-ClientLoadErrorReason GlicWebClientManager::ReasonForClientLoadTimeout() const {
+ClientLoadErrorReason GlicGuestContentsManager::ReasonForClientLoadTimeout()
+    const {
   switch (guest_load_stage_) {
     case GuestLoadStage::kNavigationInProgress:
       return ClientLoadErrorReason::kClientLoadTimeoutNavigationInProgress;
@@ -656,17 +665,17 @@ ClientLoadErrorReason GlicWebClientManager::ReasonForClientLoadTimeout() const {
   }
 }
 
-void GlicWebClientManager::SetGuestMounted(bool mounted) {
+void GlicGuestContentsManager::SetGuestMounted(bool mounted) {
   guest_presentation_tracker_->SetGuestMounted(mounted);
 }
 
-void GlicWebClientManager::OnGuestNavigationBlocked(
+void GlicGuestContentsManager::OnGuestNavigationBlocked(
     int64_t navigation_id,
     mojom::GuestPageType page_type,
     const GURL& blocked_url) {
   if (page_type != mojom::GuestPageType::kSignInRequired &&
       !base::FeatureList::IsEnabled(kGlicShowSecurityInterstitials)) {
-    DVLOG(1) << "Glic [WebClientManager] OnGuestNavigationBlocked "
+    DVLOG(1) << "Glic [GuestContentsManager] OnGuestNavigationBlocked "
              << page_type;
     return;
   }
@@ -679,7 +688,8 @@ void GlicWebClientManager::OnGuestNavigationBlocked(
     return;
   }
   consecutive_guest_canonicalizations_ = 0;
-  DVLOG(1) << "Glic [WebClientManager] OnGuestNavigationBlocked " << page_type;
+  DVLOG(1) << "Glic [GuestContentsManager] OnGuestNavigationBlocked "
+           << page_type;
   // If a web client is already connected (or warmed) on the currently committed
   // page, a cancelled navigation (e.g. a subframe attempting to navigate the
   // top frame to about:blank) leaves the primary main frame on its active
@@ -723,7 +733,7 @@ void GlicWebClientManager::OnGuestNavigationBlocked(
     }
   }
   metrics_->OnGuestNavigation(page_type, /*is_api_allowed=*/false);
-  base::WeakPtr<GlicWebClientManager> self = weak_ptr_factory_.GetWeakPtr();
+  base::WeakPtr<GlicGuestContentsManager> self = weak_ptr_factory_.GetWeakPtr();
   HandleGuestNavigationOutcome({
       .url = blocked_url,
       .is_api_allowed = false,
@@ -735,7 +745,7 @@ void GlicWebClientManager::OnGuestNavigationBlocked(
   }
 }
 
-bool GlicWebClientManager::TryConsumeGuestCanonicalizationBudget() {
+bool GlicGuestContentsManager::TryConsumeGuestCanonicalizationBudget() {
   static constexpr int kMaxConsecutiveGuestCanonicalizations = 3;
   if (consecutive_guest_canonicalizations_ >=
       kMaxConsecutiveGuestCanonicalizations) {
@@ -745,31 +755,31 @@ bool GlicWebClientManager::TryConsumeGuestCanonicalizationBudget() {
   return true;
 }
 
-content::WebContents* GlicWebClientManager::web_client_contents() const {
+content::WebContents* GlicGuestContentsManager::web_client_contents() const {
   return web_contents();
 }
 
-mojom::WebClientState GlicWebClientManager::web_client_state() const {
+mojom::WebClientState GlicGuestContentsManager::web_client_state() const {
   return connection_.web_client_state();
 }
 
-void GlicWebClientManager::BindWebClient(
+void GlicGuestContentsManager::BindWebClient(
     mojo::PendingReceiver<glic::mojom::WebClientHandler> web_client_receiver) {
   consecutive_guest_canonicalizations_ = 0;
   connection_.Bind(std::move(web_client_receiver));
 }
 
-void GlicWebClientManager::WebClientInitialized() {
+void GlicGuestContentsManager::WebClientInitialized() {
   connection_.WebClientInitialized();
 }
 
-void GlicWebClientManager::UnsetWebClient() {
+void GlicGuestContentsManager::UnsetWebClient() {
   connection_.Disconnect();
 }
 
-void GlicWebClientManager::OnWebClientPending() {
+void GlicGuestContentsManager::OnWebClientPending() {
   StopBootstrap();
-  base::WeakPtr<GlicWebClientManager> self = weak_ptr_factory_.GetWeakPtr();
+  base::WeakPtr<GlicGuestContentsManager> self = weak_ptr_factory_.GetWeakPtr();
   if (!HasNonTransientGuestError()) {
     SetGuestStatus(GuestStatus::Ready(guest_status_->main_page_loaded));
   }
@@ -778,7 +788,7 @@ void GlicWebClientManager::OnWebClientPending() {
   }
 }
 
-void GlicWebClientManager::OnWebClientCreated() {
+void GlicGuestContentsManager::OnWebClientCreated() {
   consecutive_guest_canonicalizations_ = 0;
   StopBootstrap();
   if (!HasNonTransientGuestError()) {
@@ -786,11 +796,11 @@ void GlicWebClientManager::OnWebClientCreated() {
   }
 }
 
-void GlicWebClientManager::OnWebClientInitialized() {
+void GlicGuestContentsManager::OnWebClientInitialized() {
   metrics_->OnWebClientInitialized();
 }
 
-void GlicWebClientManager::OnWebClientStateChanged(
+void GlicGuestContentsManager::OnWebClientStateChanged(
     mojom::WebClientState state) {
   switch (state) {
     case mojom::WebClientState::kWarmed:
@@ -816,7 +826,7 @@ void GlicWebClientManager::OnWebClientStateChanged(
   }
 }
 
-void GlicWebClientManager::HandleGuestNavigationOutcome(
+void GlicGuestContentsManager::HandleGuestNavigationOutcome(
     const GuestNavigationInfo& navigation) {
   StopBootstrap();
 
@@ -896,7 +906,7 @@ void GlicWebClientManager::HandleGuestNavigationOutcome(
         SetGuestError(mojom::ErrorPanelType::kError,
                       {.reason = ClientLoadErrorReason::kGuestApiNotAllowed});
       } else if (!HasNonTransientGuestError()) {
-        base::WeakPtr<GlicWebClientManager> self =
+        base::WeakPtr<GlicGuestContentsManager> self =
             weak_ptr_factory_.GetWeakPtr();
         SetGuestStatus(GuestStatus::Loading());
         if (self && !is_blocked_) {
@@ -907,7 +917,7 @@ void GlicWebClientManager::HandleGuestNavigationOutcome(
   }
 }
 
-void GlicWebClientManager::OnPrimaryNavigationStarted(
+void GlicGuestContentsManager::OnPrimaryNavigationStarted(
     content::NavigationHandle* navigation_handle) {
   connection_.ResolvePendingDisconnect(
       GlicWebClientLifecycleEvent::kDisconnectedOnNavigation);
@@ -925,7 +935,7 @@ void GlicWebClientManager::OnPrimaryNavigationStarted(
   }
 }
 
-void GlicWebClientManager::OnPrimaryNavigationFinished(
+void GlicGuestContentsManager::OnPrimaryNavigationFinished(
     content::NavigationHandle* navigation_handle) {
   const int64_t navigation_id = navigation_handle->GetNavigationId();
   if (!navigation_handle->HasCommitted()) {
@@ -940,7 +950,7 @@ void GlicWebClientManager::OnPrimaryNavigationFinished(
       if (!privileged->policy().IsNavigationAllowed(url::Origin::Create(url))) {
         const BlockedGuestNavigation blocked =
             ClassifyBlockedGuestNavigation(*navigation_handle);
-        base::WeakPtr<GlicWebClientManager> self =
+        base::WeakPtr<GlicGuestContentsManager> self =
             weak_ptr_factory_.GetWeakPtr();
         OnGuestNavigationBlocked(navigation_id, blocked.page_type,
                                  blocked.blocked_url);
@@ -974,7 +984,7 @@ void GlicWebClientManager::OnPrimaryNavigationFinished(
   connection_.ResetPendingReceiver();
   content::RenderFrameHost* guest_main_frame =
       navigation_handle->GetRenderFrameHost();
-  DVLOG(1) << "Glic [WebClientManager] OnPrimaryNavigationFinished, url="
+  DVLOG(1) << "Glic [GuestContentsManager] OnPrimaryNavigationFinished, url="
            << guest_main_frame->GetLastCommittedURL();
   bool is_api_allowed =
       IsOriginAllowedGlicApi(guest_main_frame->GetLastCommittedOrigin(),
@@ -1033,7 +1043,7 @@ void GlicWebClientManager::OnPrimaryNavigationFinished(
       guest_main_frame->GetLastCommittedURL());
   // Note, this notifies observers about the navigation, which may hide, show,
   // or evict the guest contents.
-  base::WeakPtr<GlicWebClientManager> self = weak_ptr_factory_.GetWeakPtr();
+  base::WeakPtr<GlicGuestContentsManager> self = weak_ptr_factory_.GetWeakPtr();
   HandleGuestNavigationOutcome({
       .url = guest_main_frame->GetLastCommittedURL(),
       .is_api_allowed = is_api_allowed,
@@ -1047,21 +1057,21 @@ void GlicWebClientManager::OnPrimaryNavigationFinished(
   }
 }
 
-void GlicWebClientManager::DocumentOnLoadCompletedInPrimaryMainFrame() {
+void GlicGuestContentsManager::DocumentOnLoadCompletedInPrimaryMainFrame() {
   if (guest_load_stage_ != GuestLoadStage::kCommittedRegularBeforeOnload) {
     return;
   }
   MaybeMarkGuestMainPageLoaded();
 }
 
-void GlicWebClientManager::DidGetUserInteraction(
+void GlicGuestContentsManager::DidGetUserInteraction(
     const blink::WebInputEvent& event) {
   if (host_ && IsDirectPanelInteractionEvent(event)) {
     host_->OnPanelUserInteraction();
   }
 }
 
-void GlicWebClientManager::MaybeMarkGuestMainPageLoaded() {
+void GlicGuestContentsManager::MaybeMarkGuestMainPageLoaded() {
   guest_load_stage_ = GuestLoadStage::kCommittedRegularAfterOnload;
   if (!web_contents() || is_blocked_ || guest_status_->error.has_value() ||
       (guest_status_->state != GuestState::kLoading &&
@@ -1074,7 +1084,8 @@ void GlicWebClientManager::MaybeMarkGuestMainPageLoaded() {
       features::kGlicShowLoaderUntilMainPageOnload.Get()) {
     GuestStatus next = *guest_status_;
     next.main_page_loaded = true;
-    base::WeakPtr<GlicWebClientManager> self = weak_ptr_factory_.GetWeakPtr();
+    base::WeakPtr<GlicGuestContentsManager> self =
+        weak_ptr_factory_.GetWeakPtr();
     SetGuestStatus(std::move(next));
     if (self && is_visible_) {
       // Grant the full visible loading duration when swapping to SSR guest.
@@ -1084,18 +1095,18 @@ void GlicWebClientManager::MaybeMarkGuestMainPageLoaded() {
   }
 }
 
-void GlicWebClientManager::OnPrimaryRenderProcessGone(
+void GlicGuestContentsManager::OnPrimaryRenderProcessGone(
     base::TerminationStatus status) {
   blocked_navigation_ids_.clear();
   consecutive_guest_canonicalizations_ = 0;
   guest_load_stage_ = GuestLoadStage::kNotStarted;
   last_committed_page_type_.reset();
   metrics_->OnProcessGone(status);
-  DVLOG(1) << "Glic [WebClientManager] OnPrimaryRenderProcessGone, status="
+  DVLOG(1) << "Glic [GuestContentsManager] OnPrimaryRenderProcessGone, status="
            << std::to_underlying(status);
   guest_presentation_tracker_->Reset();
   connection_.ResetPendingReceiver();
-  base::WeakPtr<GlicWebClientManager> self = weak_ptr_factory_.GetWeakPtr();
+  base::WeakPtr<GlicGuestContentsManager> self = weak_ptr_factory_.GetWeakPtr();
   connection_.Disconnect(
       GlicWebClientLifecycleEvent::kDisconnectedOnProcessGone);
   if (!self) {
@@ -1115,13 +1126,14 @@ void GlicWebClientManager::OnPrimaryRenderProcessGone(
 }
 
 // static
-ClientLoadErrorReason GlicWebClientManager::ReasonForGuestProcessGoneForTesting(
+ClientLoadErrorReason
+GlicGuestContentsManager::ReasonForGuestProcessGoneForTesting(
     base::TerminationStatus status) {
   return ReasonForGuestProcessGone(status);
 }
 
 // static
-ClientLoadErrorReason GlicWebClientManager::ReasonForGuestProcessGone(
+ClientLoadErrorReason GlicGuestContentsManager::ReasonForGuestProcessGone(
     base::TerminationStatus status) {
   switch (status) {
     case base::TERMINATION_STATUS_PROCESS_CRASHED:

@@ -161,10 +161,10 @@ class NetworkErrorNavigationThrottle : public content::NavigationThrottle {
   }
 };
 
-class GlicWebClientManagerBrowserTest
+class GlicGuestContentsManagerBrowserTest
     : public GlicBrowserTestMixin<PlatformBrowserTest> {
  public:
-  GlicWebClientManagerBrowserTest() {
+  GlicGuestContentsManagerBrowserTest() {
     feature_list_.InitWithFeaturesAndParameters(
         {
             {features::kGlicWebContentsWarming,
@@ -249,7 +249,7 @@ class GlicWebClientManagerBrowserTest
   base::test::ScopedFeatureList feature_list_;
 };
 
-IN_PROC_BROWSER_TEST_F(GlicWebClientManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicGuestContentsManagerBrowserTest,
                        TimeToWarmedRecordedOnClientLoad) {
   base::HistogramTester histogram_tester;
 
@@ -264,7 +264,7 @@ IN_PROC_BROWSER_TEST_F(GlicWebClientManagerBrowserTest,
 
 // TODO(crbug.com/572980728): Flaky on all platforms, and consistently
 // failing on some builders (e.g. Win10 Tests x64, mac-fieldtrial-tester).
-IN_PROC_BROWSER_TEST_F(GlicWebClientManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicGuestContentsManagerBrowserTest,
                        DISABLED_TimeToWarmedRecordedOnceOnly) {
   base::HistogramTester histogram_tester;
 
@@ -281,8 +281,8 @@ IN_PROC_BROWSER_TEST_F(GlicWebClientManagerBrowserTest,
 
   // Subsequent state event (kWarmed) or receiver creation on the manager does
   // not re-record TimeToWarmed because it has already been recorded.
-  GlicWebClientManager* manager =
-      instance->host().GetWebClientManagerForTesting();
+  GlicGuestContentsManager* manager =
+      instance->host().GetGuestContentsManagerForTesting();
   ASSERT_TRUE(manager);
   manager->OnWebClientStateChangedForTesting(mojom::WebClientState::kWarmed);
 
@@ -292,14 +292,14 @@ IN_PROC_BROWSER_TEST_F(GlicWebClientManagerBrowserTest,
   histogram_tester.ExpectTotalCount("Glic.Contents.TimeToWarmed", 1);
 }
 
-IN_PROC_BROWSER_TEST_F(GlicWebClientManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicGuestContentsManagerBrowserTest,
                        TimeToWarmedNotRecordedOnNonRegularNavigation) {
   base::HistogramTester histogram_tester;
 
   std::unique_ptr<content::WebContents> test_contents =
       content::WebContents::Create(
           content::WebContents::CreateParams(GetProfile()));
-  GlicWebClientManager manager;
+  GlicGuestContentsManager manager;
   manager.AttachGuestContentsForTesting(test_contents.get());
 
   // Navigating to a login URL (e.g. /_up) classifies the page
@@ -314,14 +314,14 @@ IN_PROC_BROWSER_TEST_F(GlicWebClientManagerBrowserTest,
   histogram_tester.ExpectTotalCount("Glic.Contents.TimeToWarmed", 0);
 }
 
-IN_PROC_BROWSER_TEST_F(GlicWebClientManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicGuestContentsManagerBrowserTest,
                        TimeToWarmedNotRecordedOnCrash) {
   base::HistogramTester histogram_tester;
 
   std::unique_ptr<content::WebContents> test_contents =
       content::WebContents::Create(
           content::WebContents::CreateParams(GetProfile()));
-  GlicWebClientManager manager;
+  GlicGuestContentsManager manager;
   manager.AttachGuestContentsForTesting(test_contents.get());
 
   // Navigate to an initial regular page so a render process host exists.
@@ -342,14 +342,14 @@ IN_PROC_BROWSER_TEST_F(GlicWebClientManagerBrowserTest,
   histogram_tester.ExpectTotalCount("Glic.Contents.TimeToWarmed", 0);
 }
 
-IN_PROC_BROWSER_TEST_F(GlicWebClientManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicGuestContentsManagerBrowserTest,
                        RecordsWebClientCrashExitReason) {
   base::HistogramTester histogram_tester;
 
   std::unique_ptr<content::WebContents> test_contents =
       content::WebContents::Create(
           content::WebContents::CreateParams(GetProfile()));
-  GlicWebClientManager manager;
+  GlicGuestContentsManager manager;
   manager.AttachGuestContentsForTesting(test_contents.get());
 
   ASSERT_TRUE(content::NavigateToURL(
@@ -365,7 +365,7 @@ IN_PROC_BROWSER_TEST_F(GlicWebClientManagerBrowserTest,
                                     1);
 }
 
-IN_PROC_BROWSER_TEST_F(GlicWebClientManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicGuestContentsManagerBrowserTest,
                        SecurityInterstitialShownAndProceedLoadsClient) {
   block_with_interstitial_ = true;
 
@@ -406,7 +406,7 @@ IN_PROC_BROWSER_TEST_F(GlicWebClientManagerBrowserTest,
   EXPECT_EQ(instance->host().web_client_contents(), guest_contents);
 }
 
-IN_PROC_BROWSER_TEST_F(GlicWebClientManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicGuestContentsManagerBrowserTest,
                        SecurityInterstitialDontProceedTransitionsToError) {
   creation_subscription_ = content::RegisterWebContentsCreationCallback(
       base::BindLambdaForTesting([this](content::WebContents* contents) {
@@ -442,7 +442,7 @@ IN_PROC_BROWSER_TEST_F(GlicWebClientManagerBrowserTest,
       GlicWebContentsManagerImpl::DisplayState::kShowingOverlay, instance));
 }
 
-IN_PROC_BROWSER_TEST_F(GlicWebClientManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicGuestContentsManagerBrowserTest,
                        PostCommitSecurityInterstitialShownAndProceedRecovers) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   ASSERT_OK(WaitForGlicClient(instance));
@@ -500,7 +500,7 @@ IN_PROC_BROWSER_TEST_F(GlicWebClientManagerBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_F(
-    GlicWebClientManagerBrowserTest,
+    GlicGuestContentsManagerBrowserTest,
     SecurityInterstitialFollowedByNetworkErrorTransitionsToError) {
   block_with_interstitial_ = true;
   fail_with_network_error_ = false;
@@ -549,7 +549,7 @@ IN_PROC_BROWSER_TEST_F(
       GlicWebContentsManagerImpl::DisplayState::kShowingOverlay, instance));
 }
 
-IN_PROC_BROWSER_TEST_F(GlicWebClientManagerBrowserTest, TimeToSubmittable) {
+IN_PROC_BROWSER_TEST_F(GlicGuestContentsManagerBrowserTest, TimeToSubmittable) {
   GlicHistogramTester histogram_tester;
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   PreventBlankDeletionOnClose(instance);

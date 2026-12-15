@@ -48,7 +48,7 @@ class TabInterface;
 namespace glic {
 class Host;
 class GlicWebContentsManager;
-class GlicWebClientManager;
+class GlicGuestContentsManager;
 
 // Prepares a WebContents to host the Glic guest client by configuring
 // preferences, draggable regions, process markers, and attaching
@@ -59,7 +59,7 @@ void PrepareGlicGuestWebContents(content::WebContents& guest_contents,
 void SetHostForGuest(content::WebContents& guest_contents, Host* host);
 GlicWebContentsManager* GetContentsManagerForWebContents(
     content::WebContents* web_contents);
-GlicWebClientManager* GetWebClientManagerForWebContents(
+GlicGuestContentsManager* GetGuestContentsManagerForWebContents(
     content::WebContents* web_contents);
 
 // Returns the URL/origin from where the guest web client will be loaded from.

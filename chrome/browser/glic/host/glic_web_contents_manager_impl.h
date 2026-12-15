@@ -19,8 +19,8 @@
 #include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/host/client_load_error.h"
 #include "chrome/browser/glic/host/glic.mojom-forward.h"
+#include "chrome/browser/glic/host/glic_guest_contents_manager.h"
 #include "chrome/browser/glic/host/glic_overlay_contents_manager.h"
-#include "chrome/browser/glic/host/glic_web_client_manager.h"
 #include "chrome/browser/glic/host/glic_web_contents_manager.h"
 #include "chrome/browser/glic/host/host.h"
 #include "chrome/browser/glic/public/glic_instance.h"
@@ -76,7 +76,7 @@ class GlicWebContentsManagerImpl : public GlicWebContentsManager,
   std::optional<GuestState> GetGuestState() const override;
   base::CallbackListSubscription RegisterWebContentsChangedCallback(
       WebContentsChangedCallback callback) override;
-  GlicWebClientManager& web_client_manager() override;
+  GlicGuestContentsManager& guest_contents_manager() override;
   bool ShouldReloadOnShow() const override;
   bool IsCrashed() const override;
   void Zoom(mojom::ZoomAction zoom_action, ZoomSource source) override;
@@ -135,7 +135,7 @@ class GlicWebContentsManagerImpl : public GlicWebContentsManager,
   }
 
   GuestState guest_state() const {
-    return web_client_manager_.guest_status()->state;
+    return guest_manager_.guest_status()->state;
   }
 
   // Returns the Mojo page handler for the overlay UI, used for testing.
@@ -158,7 +158,7 @@ class GlicWebContentsManagerImpl : public GlicWebContentsManager,
   }
 
   base::OneShotTimer& loading_timer_for_testing() {
-    return web_client_manager_.loading_timer_for_testing();
+    return guest_manager_.loading_timer_for_testing();
   }
 
   base::OneShotTimer& unconnected_hibernation_timer_for_testing() {
@@ -248,7 +248,7 @@ class GlicWebContentsManagerImpl : public GlicWebContentsManager,
   // ready-state error). Takes precedence over guest errors.
   ObservableValue<std::optional<GuestError>> blocking_error_;
 
-  GlicWebClientManager web_client_manager_;
+  GlicGuestContentsManager guest_manager_;
   GlicOverlayContentsManager overlay_manager_;
 
   // Current display lifecycle state.
@@ -266,7 +266,7 @@ class GlicWebContentsManagerImpl : public GlicWebContentsManager,
   base::RepeatingClosure error_callback_;
 
   // Subscriptions declared after timers, callback lists, `overlay_manager_`,
-  // and `web_client_manager_` so callbacks disconnect before any state they
+  // and `guest_manager_` so callbacks disconnect before any state they
   // access is torn down.
   base::CallbackListSubscription blocking_error_subscription_;
   base::CallbackListSubscription guest_status_subscription_;

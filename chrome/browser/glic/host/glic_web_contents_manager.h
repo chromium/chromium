@@ -19,7 +19,7 @@ class WebContents;
 
 namespace glic {
 class Host;
-class GlicWebClientManager;
+class GlicGuestContentsManager;
 class ScopedModalDialogManagerDelegate;
 
 // Abstract interface managing the lifecycle, presentation, and client routing
@@ -82,8 +82,8 @@ class GlicWebContentsManager {
   virtual base::CallbackListSubscription RegisterWebContentsChangedCallback(
       WebContentsChangedCallback callback) = 0;
 
-  // Returns the manager responsible for Mojo routing to the guest web client.
-  virtual GlicWebClientManager& web_client_manager() = 0;
+  // Returns the manager owning the guest WebContents and web client connection.
+  virtual GlicGuestContentsManager& guest_contents_manager() = 0;
 
   // Returns true if the manager encountered an error or crash from which it
   // may be able to recover by reloading (creating a fresh manager instance)

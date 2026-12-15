@@ -467,7 +467,7 @@ TEST_F(GlicInvocationHandleTest, InvokeTerminatedCapturesHostState) {
       ->set_guest_state(GuestState::kLogin);
 
   mojo::Remote<mojom::WebClientHandler> handler_remote;
-  host.GetWebClientManagerForTesting()->BindWebClient(
+  host.GetGuestContentsManagerForTesting()->BindWebClient(
       handler_remote.BindNewPipeAndPassReceiver());
   mojo::PendingReceiver<mojom::WebClient> client_receiver;
   base::test::TestFuture<mojom::WebClientInitialStatePtr> created_future;

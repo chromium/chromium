@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_GLIC_HOST_GLIC_WEB_CLIENT_MANAGER_H_
-#define CHROME_BROWSER_GLIC_HOST_GLIC_WEB_CLIENT_MANAGER_H_
+#ifndef CHROME_BROWSER_GLIC_HOST_GLIC_GUEST_CONTENTS_MANAGER_H_
+#define CHROME_BROWSER_GLIC_HOST_GLIC_GUEST_CONTENTS_MANAGER_H_
 
 #include <cstdint>
 #include <memory>
@@ -87,7 +87,7 @@ struct GuestError {
 };
 
 // Atomic lifecycle status of the guest WebContents owned by
-// `GlicWebClientManager`. When `error` is present, `state` is always
+// `GlicGuestContentsManager`. When `error` is present, `state` is always
 // `GuestState::kLoading` and `main_page_loaded` is always `false`.
 struct GuestStatus {
   GuestState state = GuestState::kLoading;
@@ -118,23 +118,23 @@ struct GuestStatus {
 
 // Manages the Glic web client and owns/observes the guest `WebContents`.
 // Owned by GlicWebContentsManagerImpl.
-class GlicWebClientManager : private PrimaryMainFrameNavigationTracker,
-                             private GlicWebClientConnection::Delegate {
+class GlicGuestContentsManager : private PrimaryMainFrameNavigationTracker,
+                                 private GlicWebClientConnection::Delegate {
  public:
   // Creates and owns the guest `PrivilegedWebContents`, configures its policy
   // and permission delegates, background color, and zoom controller, and starts
   // observing it.
-  GlicWebClientManager(Profile* profile,
-                       bool initially_hidden,
-                       GlicWebContentsManager& owner);
+  GlicGuestContentsManager(Profile* profile,
+                           bool initially_hidden,
+                           GlicWebContentsManager& owner);
   // Default constructor for tests and `FakeWebContentsManager` (no owned
   // `PrivilegedWebContents`; attach a test `WebContents` with
   // `AttachGuestContentsForTesting()`).
-  GlicWebClientManager();
-  ~GlicWebClientManager() override;
+  GlicGuestContentsManager();
+  ~GlicGuestContentsManager() override;
 
-  GlicWebClientManager(const GlicWebClientManager&) = delete;
-  GlicWebClientManager& operator=(const GlicWebClientManager&) = delete;
+  GlicGuestContentsManager(const GlicGuestContentsManager&) = delete;
+  GlicGuestContentsManager& operator=(const GlicGuestContentsManager&) = delete;
 
   // --- Owner (GlicWebContentsManagerImpl) ---
 
@@ -320,9 +320,9 @@ class GlicWebClientManager : private PrimaryMainFrameNavigationTracker,
 
   // Declared after guest/metrics members so it tears down first.
   GlicWebClientConnection connection_{this};
-  base::WeakPtrFactory<GlicWebClientManager> weak_ptr_factory_{this};
+  base::WeakPtrFactory<GlicGuestContentsManager> weak_ptr_factory_{this};
 };
 
 }  // namespace glic
 
-#endif  // CHROME_BROWSER_GLIC_HOST_GLIC_WEB_CLIENT_MANAGER_H_
+#endif  // CHROME_BROWSER_GLIC_HOST_GLIC_GUEST_CONTENTS_MANAGER_H_

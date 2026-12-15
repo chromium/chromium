@@ -27,8 +27,8 @@
 #include "chrome/browser/enterprise/data_controls/desktop_data_controls_dialog_test_helper.h"
 #include "chrome/browser/enterprise/data_protection/data_protection_clipboard_utils.h"
 #include "chrome/browser/enterprise/data_protection/paste_allowed_request.h"
+#include "chrome/browser/glic/host/glic_guest_contents_manager.h"
 #include "chrome/browser/glic/host/glic_web_client_access.h"
-#include "chrome/browser/glic/host/glic_web_client_manager.h"
 #include "chrome/browser/glic/host/glic_web_client_responsiveness_monitor.h"
 #include "chrome/browser/glic/host/glic_webui.mojom.h"
 #include "chrome/browser/glic/host/guest_util.h"
@@ -1913,7 +1913,7 @@ IN_PROC_BROWSER_TEST_F(GlicPastePolicyBrowserTest,
 
   Host& host = GetOnlyGlicInstance()->host();
   GlicWebClientResponsivenessMonitor* monitor =
-      host.GetWebClientManagerForTesting()
+      host.GetGuestContentsManagerForTesting()
           ->web_client_access()
           ->responsiveness_monitor_for_testing();
   ASSERT_TRUE(monitor);

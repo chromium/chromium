@@ -13,7 +13,7 @@ class NavigationThrottleRegistry;
 
 namespace glic {
 
-class GlicWebClientManager;
+class GlicGuestContentsManager;
 
 class GlicGuestNavigationThrottle : public content::NavigationThrottle {
  public:
@@ -42,7 +42,7 @@ class GlicGuestNavigationThrottle : public content::NavigationThrottle {
 
   ThrottleCheckResult CheckUrl(NavigationPhase phase);
   bool MaybeCanonicalizeGuestNavigation(NavigationPhase phase,
-                                        GlicWebClientManager* manager);
+                                        GlicGuestContentsManager* manager);
 };
 
 }  // namespace glic

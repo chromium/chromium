@@ -23,7 +23,7 @@
 #include "build/build_config.h"
 #include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/glic_pref_names.h"
-#include "chrome/browser/glic/host/glic_web_client_manager.h"
+#include "chrome/browser/glic/host/glic_guest_contents_manager.h"
 #include "chrome/browser/glic/host/glic_web_contents_warming_pool.h"
 #include "chrome/browser/glic/host/guest_util.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
@@ -416,12 +416,12 @@ class GlicInitializationBenchmark
     warming_pool.MaybeStartWarming(GlicWarmingTrigger::kStartup);
     ASSERT_TRUE(base::test::RunUntil([&]() {
       auto* container = warming_pool.GetWarmedContainerForTesting();
-      return container && container->web_client_manager()
+      return container && container->guest_contents_manager()
                               .has_pending_web_client_receiver_for_testing();
     }));
     auto* container = warming_pool.GetWarmedContainerForTesting();
     content::WebContents* guest_wc =
-        container ? container->web_client_manager().web_client_contents()
+        container ? container->guest_contents_manager().web_client_contents()
                   : nullptr;
     if (!guest_wc) {
       return;

@@ -10,7 +10,7 @@
 #include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/glic/glic_enums.h"
-#include "chrome/browser/glic/host/glic_web_client_manager.h"
+#include "chrome/browser/glic/host/glic_guest_contents_manager.h"
 #include "chrome/browser/glic/host/glic_web_contents_manager.h"
 #include "content/public/browser/visibility.h"
 
@@ -42,7 +42,7 @@ class FakeWebContentsManager : public GlicWebContentsManager {
   std::optional<GuestState> GetGuestState() const override;
   base::CallbackListSubscription RegisterWebContentsChangedCallback(
       WebContentsChangedCallback callback) override;
-  GlicWebClientManager& web_client_manager() override;
+  GlicGuestContentsManager& guest_contents_manager() override;
   bool ShouldReloadOnShow() const override;
   bool IsCrashed() const override;
   void SetErrorCallback(base::RepeatingClosure callback) override;
@@ -62,7 +62,7 @@ class FakeWebContentsManager : public GlicWebContentsManager {
   content::Visibility visibility() const { return visibility_; }
 
  private:
-  GlicWebClientManager web_client_manager_;
+  GlicGuestContentsManager guest_manager_;
   raw_ptr<content::WebContents> web_contents_ = nullptr;
   raw_ptr<Host> host_ = nullptr;
   content::Visibility visibility_ = content::Visibility::HIDDEN;

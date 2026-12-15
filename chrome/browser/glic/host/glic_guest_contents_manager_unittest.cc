@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/glic/host/glic_web_client_manager.h"
+#include "chrome/browser/glic/host/glic_guest_contents_manager.h"
 
 #include <cstdint>
 #include <memory>
@@ -99,7 +99,7 @@
 namespace glic {
 namespace {
 
-class GlicWebClientManagerNavigationTest
+class GlicGuestContentsManagerNavigationTest
     : public ChromeRenderViewHostTestHarness {
  public:
   void SetUp() override {
@@ -117,12 +117,13 @@ class GlicWebClientManagerNavigationTest
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-class GlicWebClientManagerHostTest : public ChromeRenderViewHostTestHarness {
+class GlicGuestContentsManagerHostTest
+    : public ChromeRenderViewHostTestHarness {
  public:
 #if BUILDFLAG(IS_CHROMEOS)
   // On ChromeOS, `MockGlicKeyedService` needs `profile_manager()`, which
   // `ChromeRenderViewHostTestHarness` creates only when `LogInParams` is set.
-  GlicWebClientManagerHostTest()
+  GlicGuestContentsManagerHostTest()
       : ChromeRenderViewHostTestHarness(
             LogInParams{.account_id = AccountId::FromUserEmailGaiaId(
                             "user@example.com",
@@ -155,7 +156,7 @@ class GlicWebClientManagerHostTest : public ChromeRenderViewHostTestHarness {
     factories.emplace_back(
         GlicKeyedServiceFactory::GetInstance(),
         base::BindRepeating(
-            &GlicWebClientManagerHostTest::CreateMockGlicKeyedService,
+            &GlicGuestContentsManagerHostTest::CreateMockGlicKeyedService,
             base::Unretained(this)));
     return factories;
   }
@@ -180,8 +181,8 @@ class GlicWebClientManagerHostTest : public ChromeRenderViewHostTestHarness {
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 };
 
-class GlicWebClientManagerConsumerNavigationTest
-    : public GlicWebClientManagerHostTest {
+class GlicGuestContentsManagerConsumerNavigationTest
+    : public GlicGuestContentsManagerHostTest {
  public:
   void SetUp() override {
     scoped_feature_list_.InitWithFeaturesAndParameters(
@@ -191,15 +192,15 @@ class GlicWebClientManagerConsumerNavigationTest
           {{features::kGlicAllowedOriginsOverride.name, ""},
            {features::kGlicApiAllowedOrigins.name, ""}}}},
         {});
-    GlicWebClientManagerHostTest::SetUp();
+    GlicGuestContentsManagerHostTest::SetUp();
   }
 
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-class GlicWebClientManagerGeicNavigationTest
-    : public GlicWebClientManagerHostTest {
+class GlicGuestContentsManagerGeicNavigationTest
+    : public GlicGuestContentsManagerHostTest {
  public:
   void SetUp() override {
     // Configure GEiC through `features::kGeic` rather than overriding only the
@@ -213,7 +214,7 @@ class GlicWebClientManagerGeicNavigationTest
           {{features::kGlicAllowedOriginsOverride.name, ""},
            {features::kGlicApiAllowedOrigins.name, ""}}}},
         {});
-    GlicWebClientManagerHostTest::SetUp();
+    GlicGuestContentsManagerHostTest::SetUp();
   }
 
  protected:
@@ -225,8 +226,8 @@ class GlicWebClientManagerGeicNavigationTest
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-class GlicWebClientManagerGeicGeminiAgentNavigationTest
-    : public GlicWebClientManagerGeicNavigationTest {
+class GlicGuestContentsManagerGeicGeminiAgentNavigationTest
+    : public GlicGuestContentsManagerGeicNavigationTest {
  protected:
   std::string_view ConfiguredGuestUrlSpec() const override {
     return "https://business.gemini.google/gemini-enterprise/cid/abc123/"
@@ -234,16 +235,16 @@ class GlicWebClientManagerGeicGeminiAgentNavigationTest
   }
 };
 
-class GlicWebClientManagerGeicUnrecognizedNavigationTest
-    : public GlicWebClientManagerGeicNavigationTest {
+class GlicGuestContentsManagerGeicUnrecognizedNavigationTest
+    : public GlicGuestContentsManagerGeicNavigationTest {
  protected:
   std::string_view ConfiguredGuestUrlSpec() const override {
     return "https://business.gemini.google/not-side-panel";
   }
 };
 
-class GlicWebClientManagerGeicBareRootNavigationTest
-    : public GlicWebClientManagerGeicNavigationTest {
+class GlicGuestContentsManagerGeicBareRootNavigationTest
+    : public GlicGuestContentsManagerGeicNavigationTest {
  protected:
   std::string_view ConfiguredGuestUrlSpec() const override {
     return "https://business.gemini.google";
@@ -430,16 +431,16 @@ class TestGlicHost {
     return receiver;
   }
 
-  void InitializeWebClient(GlicWebClientManager& manager) {
+  void InitializeWebClient(GlicGuestContentsManager& manager) {
     manager.BindWebClient(NewReceiver());
     manager.WebClientInitialized();
   }
 
-  GlicWebClientManager& AwakenWithGuestContents(
+  GlicGuestContentsManager& AwakenWithGuestContents(
       content::WebContents* guest_contents) {
     instance_delegate_.set_guest_contents(guest_contents);
     host_.Awaken();
-    auto* manager = host_.GetWebClientManagerForTesting();
+    auto* manager = host_.GetGuestContentsManagerForTesting();
     CHECK(manager);
     manager->AttachGuestContentsForTesting(guest_contents);
     return *manager;
@@ -455,48 +456,49 @@ class TestGlicHost {
 
 }  // namespace
 
-TEST(GlicWebClientManagerTest, ReasonForGuestProcessGoneMapsTerminationStatus) {
-  EXPECT_EQ(GlicWebClientManager::ReasonForGuestProcessGoneForTesting(
+TEST(GlicGuestContentsManagerTest,
+     ReasonForGuestProcessGoneMapsTerminationStatus) {
+  EXPECT_EQ(GlicGuestContentsManager::ReasonForGuestProcessGoneForTesting(
                 base::TERMINATION_STATUS_PROCESS_CRASHED),
             ClientLoadErrorReason::kGuestProcessCrashed);
-  EXPECT_EQ(GlicWebClientManager::ReasonForGuestProcessGoneForTesting(
+  EXPECT_EQ(GlicGuestContentsManager::ReasonForGuestProcessGoneForTesting(
                 base::TERMINATION_STATUS_PROCESS_WAS_KILLED),
             ClientLoadErrorReason::kGuestProcessKilled);
-  EXPECT_EQ(GlicWebClientManager::ReasonForGuestProcessGoneForTesting(
+  EXPECT_EQ(GlicGuestContentsManager::ReasonForGuestProcessGoneForTesting(
                 base::TERMINATION_STATUS_OOM),
             ClientLoadErrorReason::kGuestProcessOom);
-  EXPECT_EQ(GlicWebClientManager::ReasonForGuestProcessGoneForTesting(
+  EXPECT_EQ(GlicGuestContentsManager::ReasonForGuestProcessGoneForTesting(
                 base::TERMINATION_STATUS_EVICTED_FOR_MEMORY),
             ClientLoadErrorReason::kGuestProcessOom);
 #if BUILDFLAG(IS_CHROMEOS)
-  EXPECT_EQ(GlicWebClientManager::ReasonForGuestProcessGoneForTesting(
+  EXPECT_EQ(GlicGuestContentsManager::ReasonForGuestProcessGoneForTesting(
                 base::TERMINATION_STATUS_PROCESS_WAS_KILLED_BY_OOM),
             ClientLoadErrorReason::kGuestProcessOom);
 #endif
 #if BUILDFLAG(IS_ANDROID)
-  EXPECT_EQ(GlicWebClientManager::ReasonForGuestProcessGoneForTesting(
+  EXPECT_EQ(GlicGuestContentsManager::ReasonForGuestProcessGoneForTesting(
                 base::TERMINATION_STATUS_OOM_PROTECTED),
             ClientLoadErrorReason::kGuestProcessGone);
 #endif
-  EXPECT_EQ(GlicWebClientManager::ReasonForGuestProcessGoneForTesting(
+  EXPECT_EQ(GlicGuestContentsManager::ReasonForGuestProcessGoneForTesting(
                 base::TERMINATION_STATUS_LAUNCH_FAILED),
             ClientLoadErrorReason::kGuestProcessLaunchFailed);
 #if BUILDFLAG(IS_WIN)
-  EXPECT_EQ(GlicWebClientManager::ReasonForGuestProcessGoneForTesting(
+  EXPECT_EQ(GlicGuestContentsManager::ReasonForGuestProcessGoneForTesting(
                 base::TERMINATION_STATUS_INTEGRITY_FAILURE),
             ClientLoadErrorReason::kGuestProcessIntegrityFailure);
 #endif
-  EXPECT_EQ(GlicWebClientManager::ReasonForGuestProcessGoneForTesting(
+  EXPECT_EQ(GlicGuestContentsManager::ReasonForGuestProcessGoneForTesting(
                 base::TERMINATION_STATUS_NORMAL_TERMINATION),
             ClientLoadErrorReason::kGuestProcessGone);
-  EXPECT_EQ(GlicWebClientManager::ReasonForGuestProcessGoneForTesting(
+  EXPECT_EQ(GlicGuestContentsManager::ReasonForGuestProcessGoneForTesting(
                 base::TERMINATION_STATUS_ABNORMAL_TERMINATION),
             ClientLoadErrorReason::kGuestProcessGone);
 }
 
-TEST_F(GlicWebClientManagerNavigationTest,
+TEST_F(GlicGuestContentsManagerNavigationTest,
        ReasonForClientLoadTimeoutTracksStages) {
-  GlicWebClientManager manager;
+  GlicGuestContentsManager manager;
   manager.AttachGuestContentsForTesting(web_contents());
 
   // 1. Before any primary-main-frame navigation starts.
@@ -591,9 +593,9 @@ TEST_F(GlicWebClientManagerNavigationTest,
 // with exactly 429 stays `kGuestError` so the guest is shown and the user can
 // solve it. (A bodiless 429 commits as an error page instead, which the
 // browser tests cover.)
-TEST_F(GlicWebClientManagerNavigationTest,
+TEST_F(GlicGuestContentsManagerNavigationTest,
        SorryPageKeepsGuestErrorOnlyForHttp429) {
-  GlicWebClientManager manager;
+  GlicGuestContentsManager manager;
   manager.AttachGuestContentsForTesting(web_contents());
 
   auto commit_with_status = [&](const GURL& url, std::string_view status) {
@@ -614,9 +616,9 @@ TEST_F(GlicWebClientManagerNavigationTest,
             mojom::GuestPageType::kHttpClientError);
 }
 
-TEST_F(GlicWebClientManagerNavigationTest,
+TEST_F(GlicGuestContentsManagerNavigationTest,
        RecordsNetErrorAndHttpResponseCodeInGuestStatus) {
-  GlicWebClientManager manager;
+  GlicGuestContentsManager manager;
   manager.AttachGuestContentsForTesting(web_contents());
 
   const GURL guest_url("https://gemini.google.com/app");
@@ -662,14 +664,14 @@ TEST_F(GlicWebClientManagerNavigationTest,
                          .http_response_code = 503}}));
 }
 
-TEST_F(GlicWebClientManagerNavigationTest,
+TEST_F(GlicGuestContentsManagerNavigationTest,
        DidStartNavigationResetsLastCommittedPageTypeAndIgnoresLateOnload) {
   base::test::ScopedFeatureList ssr_loader;
   ssr_loader.InitAndEnableFeatureWithParameters(
       features::kGlicSsr,
       {{features::kGlicShowLoaderUntilMainPageOnload.name, "true"}});
 
-  GlicWebClientManager manager;
+  GlicGuestContentsManager manager;
   manager.AttachGuestContentsForTesting(web_contents());
 
   // Navigating away from a login page clears `last_committed_page_type()`
@@ -706,7 +708,7 @@ TEST_F(GlicWebClientManagerNavigationTest,
   next_nav->AbortCommit();
 }
 
-TEST_F(GlicWebClientManagerNavigationTest,
+TEST_F(GlicGuestContentsManagerNavigationTest,
        BlockedNavigationPreservesOverlappingAndPreOnloadStages) {
   base::test::ScopedFeatureList ssr_loader;
   ssr_loader.InitAndEnableFeatureWithParameters(
@@ -715,7 +717,7 @@ TEST_F(GlicWebClientManagerNavigationTest,
 
   int main_page_loaded_count = 0;
   bool was_main_page_loaded = false;
-  GlicWebClientManager manager;
+  GlicGuestContentsManager manager;
   base::CallbackListSubscription main_page_loaded_subscription =
       manager.guest_status().AddObserver(
           base::BindLambdaForTesting([&](const GuestStatus& status) {
@@ -857,13 +859,13 @@ TEST_F(GlicWebClientManagerNavigationTest,
   }
 }
 
-TEST_F(GlicWebClientManagerConsumerNavigationTest,
+TEST_F(GlicGuestContentsManagerConsumerNavigationTest,
        GuestClientHistogramNotEmittedForConsumerProfile) {
   ASSERT_EQ(GetGlicProviderSpec(profile()).GetGeicSpec(), nullptr);
 
   base::HistogramTester histogram_tester;
   TestGlicHost test_host(profile());
-  GlicWebClientManager manager;
+  GlicGuestContentsManager manager;
   manager.AttachGuestContentsForTesting(web_contents());
   manager.AttachToHost(test_host.host());
 
@@ -880,13 +882,13 @@ TEST_F(GlicWebClientManagerConsumerNavigationTest,
   histogram_tester.ExpectTotalCount("Geic.GuestClient", 0);
 }
 
-TEST_F(GlicWebClientManagerGeicNavigationTest,
+TEST_F(GlicGuestContentsManagerGeicNavigationTest,
        GuestClientHistogramEmitsOnceOnlyWhenWebClientInitializes) {
   ASSERT_NE(GetGlicProviderSpec(profile()).GetGeicSpec(), nullptr);
 
   base::HistogramTester histogram_tester;
   TestGlicHost test_host(profile());
-  GlicWebClientManager manager;
+  GlicGuestContentsManager manager;
   manager.AttachGuestContentsForTesting(web_contents());
   manager.AttachToHost(test_host.host());
 
@@ -924,13 +926,13 @@ TEST_F(GlicWebClientManagerGeicNavigationTest,
   histogram_tester.ExpectTotalCount("Geic.GuestClient", 2);
 }
 
-TEST_F(GlicWebClientManagerGeicNavigationTest,
+TEST_F(GlicGuestContentsManagerGeicNavigationTest,
        GuestClientHistogramEmitsForWarmedGuestClassic) {
   ASSERT_NE(GetGlicProviderSpec(profile()).GetGeicSpec(), nullptr);
 
   base::HistogramTester histogram_tester;
   TestGlicHost test_host(profile());
-  GlicWebClientManager manager;
+  GlicGuestContentsManager manager;
   // Start unattached (`host_ == nullptr`) to exercise warmed preloading.
   manager.AttachGuestContentsForTesting(web_contents());
 
@@ -969,13 +971,13 @@ TEST_F(GlicWebClientManagerGeicNavigationTest,
                                       geic::GeicGuestClientType::kClassic, 2);
 }
 
-TEST_F(GlicWebClientManagerGeicGeminiAgentNavigationTest,
+TEST_F(GlicGuestContentsManagerGeicGeminiAgentNavigationTest,
        GuestClientHistogramPreservesGeminiAgentAcrossReloadAndRedirects) {
   ASSERT_NE(GetGlicProviderSpec(profile()).GetGeicSpec(), nullptr);
 
   base::HistogramTester histogram_tester;
   TestGlicHost test_host(profile());
-  GlicWebClientManager manager;
+  GlicGuestContentsManager manager;
   manager.AttachGuestContentsForTesting(web_contents());
   manager.AttachToHost(test_host.host());
 
@@ -1002,13 +1004,13 @@ TEST_F(GlicWebClientManagerGeicGeminiAgentNavigationTest,
       "Geic.GuestClient", geic::GeicGuestClientType::kGeminiAgent, 3);
 }
 
-TEST_F(GlicWebClientManagerGeicUnrecognizedNavigationTest,
+TEST_F(GlicGuestContentsManagerGeicUnrecognizedNavigationTest,
        GuestClientHistogramIgnoresCommittedUrlForNonRootUnrecognizedConfig) {
   ASSERT_NE(GetGlicProviderSpec(profile()).GetGeicSpec(), nullptr);
 
   base::HistogramTester histogram_tester;
   TestGlicHost test_host(profile());
-  GlicWebClientManager manager;
+  GlicGuestContentsManager manager;
   manager.AttachGuestContentsForTesting(web_contents());
   manager.AttachToHost(test_host.host());
 
@@ -1023,14 +1025,14 @@ TEST_F(GlicWebClientManagerGeicUnrecognizedNavigationTest,
       "Geic.GuestClient", geic::GeicGuestClientType::kUnspecified, 0);
 }
 
-TEST_F(GlicWebClientManagerGeicBareRootNavigationTest,
+TEST_F(GlicGuestContentsManagerGeicBareRootNavigationTest,
        GuestClientHistogramClassifiesCommittedUrlForBareRootConfig) {
   ASSERT_NE(GetGlicProviderSpec(profile()).GetGeicSpec(), nullptr);
 
   {
     base::HistogramTester histogram_tester;
     TestGlicHost test_host(profile());
-    GlicWebClientManager manager;
+    GlicGuestContentsManager manager;
     manager.AttachGuestContentsForTesting(web_contents());
     manager.AttachToHost(test_host.host());
     content::NavigationSimulator::NavigateAndCommitFromBrowser(
@@ -1043,7 +1045,7 @@ TEST_F(GlicWebClientManagerGeicBareRootNavigationTest,
   {
     base::HistogramTester histogram_tester;
     TestGlicHost test_host(profile());
-    GlicWebClientManager manager;
+    GlicGuestContentsManager manager;
     manager.AttachGuestContentsForTesting(web_contents());
     manager.AttachToHost(test_host.host());
     content::NavigationSimulator::NavigateAndCommitFromBrowser(
@@ -1071,7 +1073,7 @@ TEST_F(GlicWebClientManagerGeicBareRootNavigationTest,
   {
     base::HistogramTester histogram_tester;
     TestGlicHost test_host(profile());
-    GlicWebClientManager manager;
+    GlicGuestContentsManager manager;
     manager.AttachGuestContentsForTesting(web_contents());
     manager.AttachToHost(test_host.host());
     content::NavigationSimulator::NavigateAndCommitFromBrowser(
@@ -1105,13 +1107,13 @@ TEST_F(GlicWebClientManagerGeicBareRootNavigationTest,
   }
 }
 
-TEST_F(GlicWebClientManagerGeicBareRootNavigationTest,
+TEST_F(GlicGuestContentsManagerGeicBareRootNavigationTest,
        GuestClientHistogramPreservesLatchAcrossRenderProcessGone) {
   ASSERT_NE(GetGlicProviderSpec(profile()).GetGeicSpec(), nullptr);
 
   base::HistogramTester histogram_tester;
   TestGlicHost test_host(profile());
-  GlicWebClientManager manager;
+  GlicGuestContentsManager manager;
   manager.AttachGuestContentsForTesting(web_contents());
   manager.AttachToHost(test_host.host());
 
@@ -1136,13 +1138,13 @@ TEST_F(GlicWebClientManagerGeicBareRootNavigationTest,
       "Geic.GuestClient", geic::GeicGuestClientType::kUnrecognized, 0);
 }
 
-TEST_F(GlicWebClientManagerGeicBareRootNavigationTest,
+TEST_F(GlicGuestContentsManagerGeicBareRootNavigationTest,
        GuestClientHistogramLatchUsesMostRecentRecognizedClient) {
   ASSERT_NE(GetGlicProviderSpec(profile()).GetGeicSpec(), nullptr);
 
   base::HistogramTester histogram_tester;
   TestGlicHost test_host(profile());
-  GlicWebClientManager manager;
+  GlicGuestContentsManager manager;
   manager.AttachGuestContentsForTesting(web_contents());
   manager.AttachToHost(test_host.host());
 
@@ -1168,13 +1170,13 @@ TEST_F(GlicWebClientManagerGeicBareRootNavigationTest,
 }
 
 TEST_F(
-    GlicWebClientManagerGeicNavigationTest,
+    GlicGuestContentsManagerGeicNavigationTest,
     GuestClientHistogramIgnoresNonRegularDisallowedAndUncommittedNavigations) {
   ASSERT_NE(GetGlicProviderSpec(profile()).GetGeicSpec(), nullptr);
 
   base::HistogramTester histogram_tester;
   TestGlicHost test_host(profile());
-  GlicWebClientManager manager;
+  GlicGuestContentsManager manager;
   manager.AttachGuestContentsForTesting(web_contents());
   manager.AttachToHost(test_host.host());
 
@@ -1233,13 +1235,13 @@ TEST_F(
   histogram_tester.ExpectTotalCount("Geic.GuestClient", 0);
 }
 
-TEST_F(GlicWebClientManagerGeicNavigationTest,
+TEST_F(GlicGuestContentsManagerGeicNavigationTest,
        GuestClientHistogramBlockedNavigationHandling) {
   ASSERT_NE(GetGlicProviderSpec(profile()).GetGeicSpec(), nullptr);
 
   base::HistogramTester histogram_tester;
   TestGlicHost test_host(profile());
-  GlicWebClientManager manager;
+  GlicGuestContentsManager manager;
   manager.AttachGuestContentsForTesting(web_contents());
   manager.AttachToHost(test_host.host());
 
@@ -1266,7 +1268,7 @@ TEST_F(GlicWebClientManagerGeicNavigationTest,
   histogram_tester.ExpectTotalCount("Geic.GuestClient", 1);
 }
 
-TEST_F(GlicWebClientManagerHostTest,
+TEST_F(GlicGuestContentsManagerHostTest,
        DidGetUserInteractionNotifiesHostObservers) {
   class GuestInteractionObserver : public Host::Observer {
    public:
@@ -1294,7 +1296,7 @@ TEST_F(GlicWebClientManagerHostTest,
   web_contents()->WasHidden();
   web_contents()->WasShown();
 
-  GlicWebClientManager manager;
+  GlicGuestContentsManager manager;
   manager.AttachGuestContentsForTesting(web_contents());
 
   content::RenderWidgetHost* rwh =
@@ -1464,7 +1466,7 @@ void FlushTwoIoHops() {
   flush_loop.Run();
 }
 
-class RecordingWebClientManagerObserver : public Host::Observer {
+class RecordingGuestContentsManagerObserver : public Host::Observer {
  public:
   // Host::Observer:
   void WebClientStateChanged(mojom::WebClientState state) override {
@@ -1517,10 +1519,11 @@ struct InitializedDisconnectSetup {
                              content::WebContents* web_contents)
       : test_host(profile) {
     host_observation.Observe(test_host.host());
-    GlicWebClientManager& client_manager =
+    GlicGuestContentsManager& client_manager =
         test_host.AwakenWithGuestContents(web_contents);
     guest_status_subscription = client_manager.guest_status().AddObserver(
-        &delegate, &RecordingWebClientManagerObserver::OnGuestStatusChanged);
+        &delegate,
+        &RecordingGuestContentsManagerObserver::OnGuestStatusChanged);
     content::NavigationSimulator::NavigateAndCommitFromBrowser(
         web_contents, GURL("https://gemini.google.com/"));
     client_manager.BindWebClient(handler_remote.BindNewPipeAndPassReceiver());
@@ -1529,8 +1532,8 @@ struct InitializedDisconnectSetup {
   }
 
   Host* host() { return test_host.host(); }
-  GlicWebClientManager& manager() {
-    return CHECK_DEREF(test_host.host()->GetWebClientManagerForTesting());
+  GlicGuestContentsManager& manager() {
+    return CHECK_DEREF(test_host.host()->GetGuestContentsManagerForTesting());
   }
 
   void DisconnectAndWaitForUninitialized() {
@@ -1540,7 +1543,7 @@ struct InitializedDisconnectSetup {
     uninitialized_loop.Run();
   }
 
-  RecordingWebClientManagerObserver delegate;
+  RecordingGuestContentsManagerObserver delegate;
   TestGlicHost test_host;
   base::ScopedObservation<Host, Host::Observer> host_observation{&delegate};
   base::CallbackListSubscription guest_status_subscription;
@@ -1549,7 +1552,7 @@ struct InitializedDisconnectSetup {
 
 }  // namespace
 
-TEST_F(GlicWebClientManagerConsumerNavigationTest,
+TEST_F(GlicGuestContentsManagerConsumerNavigationTest,
        DisconnectBeforeRenderProcessGoneDoesNotReportClientError) {
   base::HistogramTester histogram_tester;
   InitializedDisconnectSetup setup(profile(), web_contents());
@@ -1631,7 +1634,7 @@ TEST_F(GlicWebClientManagerConsumerNavigationTest,
       GlicWebClientLifecycleEvent::kDisconnectedBeforeInitialization, 0);
 }
 
-TEST_F(GlicWebClientManagerConsumerNavigationTest,
+TEST_F(GlicGuestContentsManagerConsumerNavigationTest,
        DisconnectWithoutRenderProcessGoneReportsClientError) {
   base::HistogramTester histogram_tester;
   InitializedDisconnectSetup setup(profile(), web_contents());
@@ -1658,7 +1661,7 @@ TEST_F(GlicWebClientManagerConsumerNavigationTest,
       GlicWebClientLifecycleEvent::kDisconnectedOnProcessGone, 0);
 }
 
-TEST_F(GlicWebClientManagerConsumerNavigationTest,
+TEST_F(GlicGuestContentsManagerConsumerNavigationTest,
        DisconnectBeforeNavigationCancelsDeferredClientError) {
   base::HistogramTester histogram_tester;
   InitializedDisconnectSetup setup(profile(), web_contents());
@@ -1680,7 +1683,7 @@ TEST_F(GlicWebClientManagerConsumerNavigationTest,
       GlicWebClientLifecycleEvent::kDisconnectedAfterInitialization, 0);
 }
 
-TEST_F(GlicWebClientManagerConsumerNavigationTest,
+TEST_F(GlicGuestContentsManagerConsumerNavigationTest,
        DisconnectBeforeNewClientCancelsDeferredClientError) {
   base::HistogramTester histogram_tester;
   InitializedDisconnectSetup setup(profile(), web_contents());
@@ -1704,7 +1707,7 @@ TEST_F(GlicWebClientManagerConsumerNavigationTest,
       GlicWebClientLifecycleEvent::kDisconnectedAfterInitialization, 1);
 }
 
-TEST_F(GlicWebClientManagerConsumerNavigationTest,
+TEST_F(GlicGuestContentsManagerConsumerNavigationTest,
        DisconnectObserverHibernatingHostDoesNotCrash) {
   InitializedDisconnectSetup setup(profile(), web_contents());
 
@@ -1717,13 +1720,13 @@ TEST_F(GlicWebClientManagerConsumerNavigationTest,
   hibernated_loop.Run();
   FlushTwoIoHops();
 
-  EXPECT_EQ(setup.host()->GetWebClientManagerForTesting(), nullptr);
+  EXPECT_EQ(setup.host()->GetGuestContentsManagerForTesting(), nullptr);
   EXPECT_THAT(setup.delegate.states(),
               testing::ElementsAre(mojom::WebClientState::kResponsive,
                                    mojom::WebClientState::kUninitialized));
 }
 
-TEST_F(GlicWebClientManagerConsumerNavigationTest,
+TEST_F(GlicGuestContentsManagerConsumerNavigationTest,
        SynthesizesConversationStatusUntilExplicitUpdate) {
   using Source = Host::InstanceDelegate::ConversationStatusSource;
   using Tag = mojom::ConversationStatus::Tag;
@@ -1777,10 +1780,10 @@ TEST_F(GlicWebClientManagerConsumerNavigationTest,
               testing::ElementsAre(Event{Tag::kResponding, Source::kExplicit}));
 }
 
-TEST_F(GlicWebClientManagerConsumerNavigationTest,
+TEST_F(GlicGuestContentsManagerConsumerNavigationTest,
        GuestStatusTracksNavigationAndWebClientLifecycle) {
   TestGlicHost test_host(profile());
-  GlicWebClientManager& manager =
+  GlicGuestContentsManager& manager =
       test_host.AwakenWithGuestContents(web_contents());
 
   std::vector<GuestStatus> observed;
@@ -1901,14 +1904,14 @@ TEST_F(GlicWebClientManagerConsumerNavigationTest,
           GuestStatus::Loading()));
 }
 
-TEST_F(GlicWebClientManagerConsumerNavigationTest,
+TEST_F(GlicGuestContentsManagerConsumerNavigationTest,
        SsrOnloadToGuestErrorIsAtomicAndLateOnloadIgnoredOnError) {
   base::test::ScopedFeatureList ssr_loader;
   ssr_loader.InitAndEnableFeatureWithParameters(
       features::kGlicSsr,
       {{features::kGlicShowLoaderUntilMainPageOnload.name, "true"}});
 
-  GlicWebClientManager manager;
+  GlicGuestContentsManager manager;
   manager.AttachGuestContentsForTesting(web_contents());
 
   std::vector<GuestStatus> observed;

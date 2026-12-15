@@ -44,8 +44,8 @@
 #include "chrome/browser/glic/host/glic_assistant_switcher.h"
 #include "chrome/browser/glic/host/glic_client_data_storage.h"
 #include "chrome/browser/glic/host/glic_features.mojom.h"
+#include "chrome/browser/glic/host/glic_guest_contents_manager.h"
 #include "chrome/browser/glic/host/glic_guest_observer.h"
-#include "chrome/browser/glic/host/glic_web_client_manager.h"
 #include "chrome/browser/glic/host/glic_web_contents_manager.h"
 #include "chrome/browser/glic/host/guest_util_internal.h"
 #include "chrome/browser/glic/host/host.h"
@@ -362,10 +362,10 @@ GlicWebContentsManager* GetContentsManagerForWebContents(
   return nullptr;
 }
 
-GlicWebClientManager* GetWebClientManagerForWebContents(
+GlicGuestContentsManager* GetGuestContentsManagerForWebContents(
     content::WebContents* web_contents) {
   if (auto* contents_manager = GetContentsManagerForWebContents(web_contents)) {
-    return &contents_manager->web_client_manager();
+    return &contents_manager->guest_contents_manager();
   }
   return nullptr;
 }
@@ -756,7 +756,7 @@ void BindGlicWebClientHandler(
   if (!guest_contents) {
     return;
   }
-  if (auto* manager = GetWebClientManagerForWebContents(guest_contents)) {
+  if (auto* manager = GetGuestContentsManagerForWebContents(guest_contents)) {
     manager->BindWebClient(std::move(receiver));
   }
 }

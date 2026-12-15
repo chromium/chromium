@@ -38,7 +38,7 @@ class RenderProcessHost;
 }  // namespace content
 namespace glic {
 class GlicWebClientConnection;
-class GlicWebClientManager;
+class GlicGuestContentsManager;
 class GlicWebContentsManager;
 class GlicInstanceMetrics;
 class GlicInstanceMetricsBackwardsCompatibility;
@@ -352,7 +352,7 @@ class Host : public GlicSharingManagerProvider {
   // Returns the guest main frame. May be null and may change over time.
   content::RenderFrameHost* GetGuestMainFrame() const;
 
-  GlicWebClientManager* GetWebClientManagerForTesting();
+  GlicGuestContentsManager* GetGuestContentsManagerForTesting();
 
   // TODO(b/409332639): Hide direct access to the web client.
   // TODO(harringtond): Rename to GetWebClient() if we can't remove this.
@@ -532,8 +532,8 @@ class Host : public GlicSharingManagerProvider {
 
   void PanelWillOpenComplete(GlicWebClientAccess* client,
                              mojom::OpenPanelInfoPtr open_info);
-  GlicWebClientManager* web_client_manager();
-  const GlicWebClientManager* web_client_manager() const;
+  GlicGuestContentsManager* guest_contents_manager();
+  const GlicGuestContentsManager* guest_contents_manager() const;
   content::Visibility GetExpectedVisibility() const;
   void UpdateVisibility();
 

@@ -20,10 +20,10 @@
 #include "chrome/browser/glic/host/context/glic_pin_candidate_provider.h"
 #include "chrome/browser/glic/host/context/glic_sharing_manager_provider.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
+#include "chrome/browser/glic/host/glic_guest_contents_manager.h"
 #include "chrome/browser/glic/host/glic_skills_manager.h"
 #include "chrome/browser/glic/host/glic_web_client_access.h"
 #include "chrome/browser/glic/host/glic_web_client_handler.h"
-#include "chrome/browser/glic/host/glic_web_client_manager.h"
 #include "chrome/browser/glic/host/glic_web_contents_manager.h"
 #include "chrome/browser/glic/host/glic_web_contents_warming_pool.h"
 #include "chrome/browser/glic/public/glic_instance_metrics_backwards_compatibility.h"
@@ -371,19 +371,19 @@ bool Host::Print() {
 }
 
 GlicWebClientAccess* Host::GetPrimaryWebClient() const {
-  auto* manager = web_client_manager();
+  auto* manager = guest_contents_manager();
   return manager ? manager->web_client_access() : nullptr;
 }
 
 void Host::UnsetWebClient() {
   client_state_.open_complete = false;
-  if (auto* manager = web_client_manager()) {
+  if (auto* manager = guest_contents_manager()) {
     manager->UnsetWebClient();
   }
 }
 
 void Host::WebClientInitialized() {
-  if (auto* manager = web_client_manager()) {
+  if (auto* manager = guest_contents_manager()) {
     manager->WebClientInitialized();
   }
   auto* client = GetPrimaryWebClient();
@@ -506,7 +506,7 @@ content::Visibility Host::GetExpectedVisibility() const {
 }
 
 content::WebContents* Host::web_client_contents() const {
-  auto* manager = web_client_manager();
+  auto* manager = guest_contents_manager();
   return manager ? manager->web_client_contents() : nullptr;
 }
 
@@ -527,26 +527,26 @@ content::RenderFrameHost* Host::GetGuestMainFrame() const {
   return contents ? contents->GetPrimaryMainFrame() : nullptr;
 }
 
-GlicWebClientManager* Host::web_client_manager() {
+GlicGuestContentsManager* Host::guest_contents_manager() {
   if (contents_) {
-    return &contents_->web_client_manager();
+    return &contents_->guest_contents_manager();
   }
   return nullptr;
 }
 
-const GlicWebClientManager* Host::web_client_manager() const {
+const GlicGuestContentsManager* Host::guest_contents_manager() const {
   if (contents_) {
-    return &contents_->web_client_manager();
+    return &contents_->guest_contents_manager();
   }
   return nullptr;
 }
 
-GlicWebClientManager* Host::GetWebClientManagerForTesting() {
-  return web_client_manager();
+GlicGuestContentsManager* Host::GetGuestContentsManagerForTesting() {
+  return guest_contents_manager();
 }
 
 mojom::WebClientState Host::web_client_state() const {
-  const auto* manager = web_client_manager();
+  const auto* manager = guest_contents_manager();
   return manager ? manager->web_client_state()
                  : mojom::WebClientState::kUninitialized;
 }

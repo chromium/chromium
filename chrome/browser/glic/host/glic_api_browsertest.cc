@@ -50,7 +50,7 @@
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/host/glic_client_data_storage.h"
 #include "chrome/browser/glic/host/glic_features.mojom-features.h"
-#include "chrome/browser/glic/host/glic_web_client_manager.h"
+#include "chrome/browser/glic/host/glic_guest_contents_manager.h"
 #include "chrome/browser/glic/host/glic_web_contents_manager.h"
 #include "chrome/browser/glic/host/glic_web_contents_manager_impl.h"
 #include "chrome/browser/glic/host/glic_web_contents_warming_pool.h"
@@ -2454,7 +2454,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTestWithWebContentsWarming,
       static_cast<GlicWebContentsManagerImpl*>(container.get());
   ASSERT_TRUE(contents_manager->guest_contents());
   ASSERT_TRUE(base::test::RunUntil([&]() {
-    return contents_manager->web_client_manager()
+    return contents_manager->guest_contents_manager()
         .has_pending_web_client_receiver_for_testing();
   }));
   ASSERT_TRUE(content::WaitForLoadStop(contents_manager->guest_contents()));
@@ -3346,7 +3346,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testInitializeFailsAfterReload) {
 }
 
 IN_PROC_BROWSER_TEST_P(GlicApiTest, testNoClientCreated) {
-  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl* instance, OpenGlicForActiveTab());
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   ExecuteJsTest();
   ASSERT_FALSE(instance->host().IsWebClientConnected());
   ASSERT_FALSE(instance->host().client_load_error_reason().has_value());
@@ -4899,7 +4899,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTestWebAuthnInWarmedGuest,
 
   EXPECT_TRUE(dialog_observer.ui_shown());
   EXPECT_FALSE(web_modal::WebContentsModalDialogManager::FromWebContents(
-      container->web_client_manager().web_client_contents()));
+      container->guest_contents_manager().web_client_contents()));
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
@@ -5179,7 +5179,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testAdditionalContextClearedOnAbortedOpen) {
   ContinueJsTest();
 
   ASSERT_TRUE(instance->host().IsPrimaryClientOpen());
-  instance->host().GetWebClientManagerForTesting()->UnsetWebClient();
+  instance->host().GetGuestContentsManagerForTesting()->UnsetWebClient();
   ASSERT_FALSE(instance->host().IsPrimaryClientOpen());
 }
 

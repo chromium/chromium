@@ -11,7 +11,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/glic/gemini_enterprise/geic_url_allowlist.h"
-#include "chrome/browser/glic/host/glic_web_client_manager.h"
+#include "chrome/browser/glic/host/glic_guest_contents_manager.h"
 #include "chrome/browser/glic/host/glic_web_contents_manager.h"
 #include "chrome/browser/glic/host/guest_util.h"
 #include "chrome/browser/glic/host/guest_util_internal.h"
@@ -62,8 +62,9 @@ GlicGuestNavigationThrottle::WillProcessResponse() {
   if (url.SchemeIsHTTPOrHTTPS() &&
       IsPairedWorkforceAuthOrigin(url::Origin::Create(url), browser_context)) {
     if (navigation_handle()->IsInPrimaryMainFrame()) {
-      if (GlicWebClientManager* manager = GetWebClientManagerForWebContents(
-              navigation_handle()->GetWebContents())) {
+      if (GlicGuestContentsManager* manager =
+              GetGuestContentsManagerForWebContents(
+                  navigation_handle()->GetWebContents())) {
         manager->OnGuestNavigationBlocked(
             navigation_handle()->GetNavigationId(),
             mojom::GuestPageType::kSignInRequired, url);
@@ -94,11 +95,11 @@ GlicGuestNavigationThrottle::CheckUrl(NavigationPhase phase) {
   // `MaybeCreateAndAdd` attaches this throttle to both the primary main frame
   // and speculative prerendered main frames (`IsInPrerenderedMainFrame()`). If
   // a background prerender navigation is blocked, cancel the prerender silently
-  // without notifying `GlicWebClientManager` (which would otherwise transition
-  // the active primary page to an error state).
-  GlicWebClientManager* manager =
+  // without notifying `GlicGuestContentsManager` (which would otherwise
+  // transition the active primary page to an error state).
+  GlicGuestContentsManager* manager =
       navigation_handle()->IsInPrimaryMainFrame()
-          ? GetWebClientManagerForWebContents(
+          ? GetGuestContentsManagerForWebContents(
                 navigation_handle()->GetWebContents())
           : nullptr;
 
@@ -149,7 +150,7 @@ GlicGuestNavigationThrottle::CheckUrl(NavigationPhase phase) {
 
 bool GlicGuestNavigationThrottle::MaybeCanonicalizeGuestNavigation(
     NavigationPhase phase,
-    GlicWebClientManager* manager) {
+    GlicGuestContentsManager* manager) {
   if (phase == NavigationPhase::kWithoutUrlLoader || !manager) {
     return false;
   }

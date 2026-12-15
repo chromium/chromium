@@ -16,7 +16,7 @@ FakeWebContentsManager::~FakeWebContentsManager() = default;
 
 void FakeWebContentsManager::AttachToHost(Host* host) {
   host_ = host;
-  web_client_manager_.AttachToHost(host);
+  guest_manager_.AttachToHost(host);
 }
 
 void FakeWebContentsManager::AttachModalDialogManagerDelegate(
@@ -35,7 +35,7 @@ content::WebContents* FakeWebContentsManager::overlay_contents() const {
 }
 
 content::WebContents* FakeWebContentsManager::guest_contents() const {
-  return web_client_manager_.web_client_contents();
+  return guest_manager_.web_client_contents();
 }
 
 base::CallbackListSubscription
@@ -44,8 +44,8 @@ FakeWebContentsManager::RegisterWebContentsChangedCallback(
   return web_contents_changed_callbacks_.Add(std::move(callback));
 }
 
-GlicWebClientManager& FakeWebContentsManager::web_client_manager() {
-  return web_client_manager_;
+GlicGuestContentsManager& FakeWebContentsManager::guest_contents_manager() {
+  return guest_manager_;
 }
 
 bool FakeWebContentsManager::ShouldReloadOnShow() const {

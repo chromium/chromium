@@ -14,7 +14,7 @@
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/glic_profile_manager.h"
 #include "chrome/browser/glic/glic_warming_checks.h"
-#include "chrome/browser/glic/host/glic_web_client_manager.h"
+#include "chrome/browser/glic/host/glic_guest_contents_manager.h"
 #include "chrome/browser/glic/host/glic_web_contents_manager.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
@@ -170,7 +170,7 @@ IN_PROC_BROWSER_TEST_F(GlicManualWarmingPoolBrowserTest,
   ASSERT_TRUE(RunUntil(
       [warmed_container]() -> bool {
         auto* guest_contents =
-            warmed_container->web_client_manager().web_client_contents();
+            warmed_container->guest_contents_manager().web_client_contents();
         return guest_contents != nullptr && !guest_contents->IsLoading();
       },
       "Wait for guest web contents to load"));
@@ -213,7 +213,7 @@ IN_PROC_BROWSER_TEST_F(GlicManualWarmingPoolBrowserTest,
     auto* warmed_container = warming_pool.GetWarmedContainerForTesting();
     ASSERT_TRUE(warmed_container);
     auto* guest_contents =
-        warmed_container->web_client_manager().web_client_contents();
+        warmed_container->guest_contents_manager().web_client_contents();
     ASSERT_TRUE(guest_contents);
     content::WaitForLoadStop(guest_contents);
   }
