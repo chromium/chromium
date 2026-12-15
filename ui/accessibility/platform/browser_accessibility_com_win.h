@@ -64,10 +64,6 @@ BrowserAccessibilityComWin : public AXPlatformNodeWin,
   IFACEMETHODIMP_(ULONG) AddRef() override;
   IFACEMETHODIMP_(ULONG) Release() override;
   IFACEMETHODIMP QueryInterface(REFIID iid, void** ppvObject) override;
-  // Mappings from roles and states to human readable strings. Initialize
-  // with |InitializeStringMaps|.
-  static std::map<int32_t, std::u16string> role_string_map;
-  static std::map<int32_t, std::u16string> state_string_map;
 
   COMPONENT_EXPORT(AX_PLATFORM) BrowserAccessibilityComWin();
 
@@ -79,8 +75,6 @@ BrowserAccessibilityComWin : public AXPlatformNodeWin,
 
   // AXPlatformNodeWin methods.
   COMPONENT_EXPORT(AX_PLATFORM) void Destroy() override;
-  COMPONENT_EXPORT(AX_PLATFORM) void OnReferenced() override;
-  COMPONENT_EXPORT(AX_PLATFORM) void OnDereferenced() override;
   COMPONENT_EXPORT(AX_PLATFORM) void ResetComputedHypertext() override;
 
   struct WinAttributes {
@@ -133,10 +127,8 @@ BrowserAccessibilityComWin : public AXPlatformNodeWin,
   //
   // IAccessible2 methods.
   //
-  COMPONENT_EXPORT(AX_PLATFORM) IFACEMETHODIMP get_attributes(BSTR* attributes) override;
-
-  COMPONENT_EXPORT(AX_PLATFORM) IFACEMETHODIMP
-  scrollTo(enum IA2ScrollType scroll_type) override;
+  using AXPlatformNodeWin::get_attributes;
+  using AXPlatformNodeWin::scrollTo;
 
   //
   // IAccessibleApplication methods.
@@ -174,12 +166,6 @@ BrowserAccessibilityComWin : public AXPlatformNodeWin,
                        LONG* out_y,
                        LONG* out_width,
                        LONG* out_height) override;
-
-  COMPONENT_EXPORT(AX_PLATFORM) IFACEMETHODIMP get_nSelections(LONG* n_selections) override;
-
-  COMPONENT_EXPORT(AX_PLATFORM) IFACEMETHODIMP get_selection(LONG selection_index,
-                                              LONG* start_offset,
-                                              LONG* end_offset) override;
 
   COMPONENT_EXPORT(AX_PLATFORM) IFACEMETHODIMP get_text(LONG start_offset,
                                          LONG end_offset,
@@ -383,20 +369,10 @@ BrowserAccessibilityComWin : public AXPlatformNodeWin,
   BrowserAccessibilityWin* GetOwner() const;
   BrowserAccessibilityManager* Manager() const;
 
-  // Returns the IA2 text attributes for this object.
-  TextAttributeList ComputeTextAttributes() const;
-
   // Add one to the reference count and return the same object. Always
   // use this method when returning a BrowserAccessibilityComWin object as
   // an output parameter to a COM interface, never use it otherwise.
   BrowserAccessibilityComWin* NewReference();
-
-  // Many MSAA methods take a var_id parameter indicating that the operation
-  // should be performed on a particular child ID, rather than this object.
-  // This method tries to figure out the target object from |var_id| and
-  // returns a pointer to the target object if it exists, otherwise NULL.
-  // Does not return a new reference.
-  BrowserAccessibilityComWin* GetTargetFromChildID(const VARIANT& var_id);
 
   // Retrieve the value of an attribute from the string attribute map and
   // if found and nonempty, allocate a new BSTR (with SysAllocString)

@@ -69,35 +69,11 @@ void BrowserAccessibilityComWin::Destroy() {
   AXPlatformNodeWin::Destroy();
 }
 
-void BrowserAccessibilityComWin::OnReferenced() {
-  TRACE_EVENT_INSTANT("accessibility", "OnReferenced",
-                      perfetto::Flow::FromPointer(this));
-}
-
-void BrowserAccessibilityComWin::OnDereferenced() {
-  TRACE_EVENT_INSTANT("accessibility", "OnDereferenced",
-                      perfetto::Flow::FromPointer(this));
-}
-
 void BrowserAccessibilityComWin::ResetComputedHypertext() {
   AXPlatformNodeWin::ResetComputedHypertext();
   if (win_attributes_) {
     win_attributes_->offset_to_text_attributes.clear();
   }
-}
-
-//
-// IAccessible2 overrides:
-//
-
-IFACEMETHODIMP BrowserAccessibilityComWin::get_attributes(BSTR* attributes) {
-  // This can be removed once ISimpleDOMNode is migrated
-  return AXPlatformNodeWin::get_attributes(attributes);
-}
-
-IFACEMETHODIMP BrowserAccessibilityComWin::scrollTo(IA2ScrollType scroll_type) {
-  // This can be removed once ISimpleDOMNode is migrated
-  return AXPlatformNodeWin::scrollTo(scroll_type);
 }
 
 //
@@ -278,17 +254,6 @@ IFACEMETHODIMP BrowserAccessibilityComWin::get_characterExtents(
   *out_height = character_bounds.height();
 
   return S_OK;
-}
-
-IFACEMETHODIMP BrowserAccessibilityComWin::get_nSelections(LONG* n_selections) {
-  return AXPlatformNodeWin::get_nSelections(n_selections);
-}
-
-IFACEMETHODIMP BrowserAccessibilityComWin::get_selection(LONG selection_index,
-                                                         LONG* start_offset,
-                                                         LONG* end_offset) {
-  return AXPlatformNodeWin::get_selection(selection_index, start_offset,
-                                          end_offset);
 }
 
 IFACEMETHODIMP BrowserAccessibilityComWin::get_text(LONG start_offset,
@@ -1905,39 +1870,6 @@ BrowserAccessibilityManager* BrowserAccessibilityComWin::Manager() const {
 BrowserAccessibilityComWin* BrowserAccessibilityComWin::NewReference() {
   AddRef();
   return this;
-}
-
-BrowserAccessibilityComWin* BrowserAccessibilityComWin::GetTargetFromChildID(
-    const VARIANT& var_id) {
-  if (IsDestroyed()) {
-    return nullptr;
-  }
-
-  if (var_id.vt != VT_I4)
-    return nullptr;
-
-  LONG child_id = var_id.lVal;
-  if (child_id == CHILDID_SELF)
-    return this;
-
-  BrowserAccessibilityWin* const owner = GetOwner();
-  if (child_id >= 1 &&
-      child_id <= static_cast<LONG>(owner->PlatformChildCount())) {
-    return ToBrowserAccessibilityComWin(owner->PlatformGetChild(child_id - 1));
-  }
-
-  auto* platform_node = AXPlatformNodeWin::GetFromUniqueId(-child_id);
-  if (!platform_node) {
-    return nullptr;
-  }
-  auto* child = ToBrowserAccessibilityComWin(
-      BrowserAccessibility::FromAXPlatformNodeDelegate(
-          platform_node->GetDelegate()));
-  if (child && child->GetOwner()->IsDescendantOf(owner)) {
-    return child;
-  }
-
-  return nullptr;
 }
 
 HRESULT BrowserAccessibilityComWin::GetStringAttributeAsBstr(
