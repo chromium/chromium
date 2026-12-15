@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/core/script/module_map.h"
 
+#include <utility>
+
 #include "base/task/single_thread_task_runner.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/platform/platform.h"
@@ -26,6 +28,7 @@
 #include "third_party/blink/renderer/platform/loader/fetch/fetch_client_settings_object_snapshot.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
+#include "third_party/blink/renderer/platform/wtf/vector.h"
 
 namespace blink {
 
@@ -56,6 +59,31 @@ class TestSingleModuleClient final : public SingleModuleClient {
   bool was_notify_finished_ = false;
   Member<ModuleScript> module_script_;
   ModuleImportPhase import_phase_;
+};
+
+class RecordingModuleClient final : public SingleModuleClient {
+ public:
+  struct Log final : public GarbageCollected<Log> {
+    void Trace(Visitor*) const {}
+    Vector<std::pair<int, ModuleImportPhase>> notifications;
+  };
+
+  RecordingModuleClient(int id, Log* log) : id_(id), log_(log) {}
+
+  void Trace(Visitor* visitor) const override {
+    visitor->Trace(log_);
+    SingleModuleClient::Trace(visitor);
+  }
+
+  void NotifyModuleLoadFinished(ModuleScript* module_script,
+                                ModuleImportPhase import_phase) override {
+    EXPECT_TRUE(module_script);
+    log_->notifications.emplace_back(id_, import_phase);
+  }
+
+ private:
+  const int id_;
+  Member<Log> log_;
 };
 
 class TestModuleRecordResolver final : public ModuleRecordResolver {
@@ -381,6 +409,85 @@ TEST_F(ModuleMapTest, WasmSourcePhaseConcurrentRequestsShouldJoin) {
   TestConcurrentRequestsShouldJoin(url, ModuleGraphLevel::kDependentModuleFetch,
                                    ModuleImportPhase::kSource,
                                    /*is_wasm_module_record =*/true);
+}
+
+TEST_F(ModuleMapTest, ConcurrentRequestsPreservePerClientImportPhase) {
+  auto verify_order = [&](const char* url_str, ModuleImportPhase first_phase,
+                          ModuleImportPhase second_phase,
+                          int expected_registrations) {
+    KURL url(NullUrl(), url_str);
+    auto* first_client = MakeGarbageCollected<TestSingleModuleClient>();
+    auto* second_client = MakeGarbageCollected<TestSingleModuleClient>();
+    Map()->FetchSingleModuleScript(
+        ModuleScriptFetchRequest::CreateForTest(
+            url, ModuleType::kJavaScriptOrWasm, first_phase),
+        GetDocument().Fetcher(), ModuleGraphLevel::kDependentModuleFetch,
+        ModuleScriptCustomFetchType::kNone, first_client);
+    Map()->FetchSingleModuleScript(
+        ModuleScriptFetchRequest::CreateForTest(
+            url, ModuleType::kJavaScriptOrWasm, second_phase),
+        GetDocument().Fetcher(), ModuleGraphLevel::kDependentModuleFetch,
+        ModuleScriptCustomFetchType::kNone, second_client);
+
+    Modulator()->ResolveFetches();
+    EXPECT_FALSE(first_client->WasNotifyFinished());
+    EXPECT_FALSE(second_client->WasNotifyFinished());
+    test::RunPendingTasks();
+
+    EXPECT_EQ(Modulator()
+                  ->GetTestModuleRecordResolver()
+                  ->RegisterModuleScriptCallCount(),
+              expected_registrations);
+    ASSERT_TRUE(first_client->WasNotifyFinished());
+    ASSERT_TRUE(second_client->WasNotifyFinished());
+    ASSERT_TRUE(first_client->GetModuleScript());
+    EXPECT_EQ(first_client->GetModuleScript(),
+              second_client->GetModuleScript());
+    EXPECT_EQ(first_client->GetModuleImportPhase(), first_phase);
+    EXPECT_EQ(second_client->GetModuleImportPhase(), second_phase);
+  };
+
+  verify_order("https://example.com/source_first.js",
+               ModuleImportPhase::kSource, ModuleImportPhase::kEvaluation, 1);
+  verify_order("https://example.com/eval_first.js",
+               ModuleImportPhase::kEvaluation, ModuleImportPhase::kSource, 2);
+}
+
+TEST_F(ModuleMapTest, ConcurrentRequestsNotifyInFifoOrderIncludingSameClient) {
+  KURL url(NullUrl(), "https://example.com/fifo.js");
+  auto* log = MakeGarbageCollected<RecordingModuleClient::Log>();
+  auto* client1 = MakeGarbageCollected<RecordingModuleClient>(1, log);
+  auto* client2 = MakeGarbageCollected<RecordingModuleClient>(2, log);
+  auto* client3 = MakeGarbageCollected<RecordingModuleClient>(3, log);
+
+  auto fetch = [&](SingleModuleClient* client, ModuleImportPhase phase) {
+    Map()->FetchSingleModuleScript(
+        ModuleScriptFetchRequest::CreateForTest(
+            url, ModuleType::kJavaScriptOrWasm, phase),
+        GetDocument().Fetcher(), ModuleGraphLevel::kDependentModuleFetch,
+        ModuleScriptCustomFetchType::kNone, client);
+  };
+
+  fetch(client1, ModuleImportPhase::kSource);
+  fetch(client2, ModuleImportPhase::kEvaluation);
+  fetch(client1, ModuleImportPhase::kEvaluation);
+  fetch(client3, ModuleImportPhase::kSource);
+
+  Modulator()->ResolveFetches();
+  EXPECT_TRUE(log->notifications.empty());
+  test::RunPendingTasks();
+
+  EXPECT_EQ(Modulator()
+                ->GetTestModuleRecordResolver()
+                ->RegisterModuleScriptCallCount(),
+            1);
+  const Vector<std::pair<int, ModuleImportPhase>> expected = {
+      {1, ModuleImportPhase::kSource},
+      {2, ModuleImportPhase::kEvaluation},
+      {1, ModuleImportPhase::kEvaluation},
+      {3, ModuleImportPhase::kSource},
+  };
+  EXPECT_EQ(log->notifications, expected);
 }
 
 }  // namespace blink

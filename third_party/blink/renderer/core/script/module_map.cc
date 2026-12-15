@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/core/script/module_map.h"
 
+#include <utility>
+
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/frame/csp/content_security_policy.h"
 #include "third_party/blink/renderer/core/frame/web_feature.h"
@@ -15,6 +17,7 @@
 #include "third_party/blink/renderer/core/script/modulator.h"
 #include "third_party/blink/renderer/core/script/module_script.h"
 #include "third_party/blink/renderer/platform/bindings/name_client.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
 #include "third_party/blink/renderer/platform/loader/fetch/integrity_metadata.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
@@ -94,7 +97,10 @@ class ModuleMap::Entry final : public GarbageCollected<Entry>,
   // Correspond to the HTML spec: "fetching" state.
   bool is_fetching_ = true;
 
-  HeapHashSet<Member<SingleModuleClient>> clients_;
+  // Stores each coalesced waiter and its requested phase in registration order
+  // so completion notifies clients FIFO with each client's own phase (including
+  // when the same client waits in multiple phases).
+  HeapVector<std::pair<Member<SingleModuleClient>, ModuleImportPhase>> clients_;
 };
 
 ModuleMap::Entry::Entry(ModuleMap* map,
@@ -119,19 +125,18 @@ void ModuleMap::Entry::DispatchFinishedNotificationAsync(
 
 void ModuleMap::Entry::AddClient(SingleModuleClient* new_client,
                                  ModuleImportPhase import_phase) {
-  DCHECK(!clients_.Contains(new_client));
   if (!is_fetching_) {
     DCHECK(clients_.empty());
     DispatchFinishedNotificationAsync(new_client, import_phase);
     return;
   }
 
-  clients_.insert(new_client);
+  clients_.emplace_back(new_client, import_phase);
 }
 
 void ModuleMap::Entry::NotifyNewSingleModuleFinished(
     ModuleScript* module_script,
-    ModuleImportPhase import_phase) {
+    ModuleImportPhase /*import_phase*/) {
   CHECK(is_fetching_);
   module_script_ = module_script;
   is_fetching_ = false;
@@ -149,8 +154,8 @@ void ModuleMap::Entry::NotifyNewSingleModuleFinished(
     map_->RemoveEntry(key_, this);
   }
 
-  for (const auto& client : clients_) {
-    DispatchFinishedNotificationAsync(client, import_phase);
+  for (const auto& [client, client_import_phase] : clients_) {
+    DispatchFinishedNotificationAsync(client.Get(), client_import_phase);
   }
   clients_.clear();
 }
