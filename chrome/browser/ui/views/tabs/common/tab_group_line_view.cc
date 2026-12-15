@@ -9,12 +9,14 @@
 #include "base/check.h"
 #include "base/i18n/rtl.h"
 #include "base/numerics/safe_conversions.h"
+#include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/tabs/tab_group_data.h"
 #include "chrome/browser/ui/tabs/tab_group_theme.h"
 #include "chrome/browser/ui/tabs/tab_style.h"
 #include "chrome/browser/ui/views/tabs/common/tab_collection_node.h"
 #include "chrome/browser/ui/views/tabs/common/tab_collection_z_order_manager.h"
+#include "chrome/browser/ui/views/tabs/common/tab_group_header_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_style.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_strip_collection_controller.h"
@@ -63,10 +65,17 @@ void TabGroupLineView::OnPaint(gfx::Canvas* canvas) {
     return;
   }
 
+  const bool is_agent_group = !tab_group_view_->is_ephemeral() &&
+                              tab_group_view_->group_header() &&
+                              tab_group_view_->group_header()->HasAgentIcon();
   SkColor color =
-      tab_group_view_->GetColorProvider()->GetColor(GetTabGroupTabStripColorId(
-          tab_group_view_->tab_group_visual_data().color(),
-          tab_group_view_->GetWidget()->ShouldPaintAsActive()));
+      is_agent_group
+          ? tab_group_view_->GetColorProvider()->GetColor(
+                kColorTabGroupAgentHeaderBackgroundGradientStart)
+          : tab_group_view_->GetColorProvider()->GetColor(
+                GetTabGroupTabStripColorId(
+                    tab_group_view_->tab_group_visual_data().color(),
+                    tab_group_view_->GetWidget()->ShouldPaintAsActive()));
   if (opacity_ < 1.0f) {
     color = SkColorSetA(color,
                         base::ClampRound<U8CPU>(SkColorGetA(color) * opacity_));

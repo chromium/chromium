@@ -77,7 +77,9 @@ class TabStripCollectionController
     tab_groups::TabGroupId target_group;
     std::optional<tab_groups::TabGroupId> previous_group;
     std::optional<tab_groups::TabGroupColorId> previous_group_color;
+    bool previous_group_is_agent = false;
     std::optional<tab_groups::TabGroupColorId> target_group_color;
+    bool target_group_is_agent = false;
     bool target_follows_previous = false;
     bool is_starting_focus_motion = false;
   };
@@ -236,6 +238,7 @@ class TabStripCollectionController
   void OnFocusAnimationUpdated(const BrowserAnimationController* controller,
                                BrowserAnimationUpdate status);
   void EndFocusTransition();
+  bool IsAgentGroup(const TabGroup* group) const;
 
   std::string_view GetFocusAnimationHistogramGroupPrefix() const;
 

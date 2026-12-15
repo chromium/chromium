@@ -161,6 +161,7 @@ source_set("impl") {
     "//components/tab_groups",
     "//components/tabs:impl",
     "//content/public/browser",
+    "//extensions/buildflags",
     "//skia",
     "//third_party/abseil-cpp:absl",
     "//ui/accessibility:ax_base",
@@ -179,6 +180,10 @@ source_set("impl") {
     "//ui/gfx/geometry",
     "//ui/views",
   ]
+
+  if (enable_extensions_core) {
+    deps += [ "//chrome/browser/agents" ]
+  }
 
   if (is_chromeos) {
     deps += [

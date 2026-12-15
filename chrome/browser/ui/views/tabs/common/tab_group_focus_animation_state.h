@@ -23,8 +23,10 @@ struct TabGroupFocusAnimationState {
   int content_horizontal_offset = 0;
 
   // While switching between focused groups, the background is blended toward
-  // `blend_color_id` by `color_blend`.
+  // `blend_color_id` (or the agent group color when `blend_is_agent` is true)
+  // by `color_blend`.
   std::optional<tab_groups::TabGroupColorId> blend_color_id;
+  bool blend_is_agent = false;
   float color_blend = 0.0f;
 
   friend bool operator==(const TabGroupFocusAnimationState&,

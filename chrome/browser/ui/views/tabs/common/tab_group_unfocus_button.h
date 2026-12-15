@@ -35,7 +35,8 @@ class TabGroupUnfocusButton : public views::LabelButton {
   ~TabGroupUnfocusButton() override;
 
   void SetGroupColorData(tab_groups::TabGroupColorId color_id,
-                         bool is_ephemeral);
+                         bool is_ephemeral,
+                         bool is_agent);
 
   // `state.progress` drives the corners abutting the header, from 0.0 (fully
   // rounded) to 1.0 (flattened, as when focused).
@@ -67,6 +68,7 @@ class TabGroupUnfocusButton : public views::LabelButton {
   const TabStripOrientation orientation_;
   tab_groups::TabGroupColorId color_id_ = tab_groups::TabGroupColorId::kGrey;
   bool is_ephemeral_ = false;
+  bool is_agent_ = false;
   bool is_collapsed_ = false;
   TabGroupFocusAnimationState focus_animation_state_;
   base::CallbackListSubscription paint_as_active_subscription_;

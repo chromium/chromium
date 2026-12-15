@@ -73,9 +73,11 @@ void TabGroupUnfocusButton::OnBoundsChanged(const gfx::Rect& previous_bounds) {
 
 void TabGroupUnfocusButton::SetGroupColorData(
     tab_groups::TabGroupColorId color_id,
-    bool is_ephemeral) {
+    bool is_ephemeral,
+    bool is_agent) {
   color_id_ = color_id;
   is_ephemeral_ = is_ephemeral;
+  is_agent_ = is_agent;
   UpdateColors();
 }
 
@@ -115,7 +117,8 @@ void TabGroupUnfocusButton::UpdateColors() {
     SetImageModel(views::Button::STATE_NORMAL,
                   ui::ImageModel::FromVectorIcon(
                       kFilterTiltShiftIcon,
-                      focus_animation_state_.blend_color_id.has_value()
+                      (focus_animation_state_.blend_color_id.has_value() ||
+                       focus_animation_state_.blend_is_agent)
                           ? GetForegroundColor()
                           : text_color,
                       kIconSize));
@@ -138,13 +141,20 @@ SkColor TabGroupUnfocusButton::GetBaseBackgroundColor() const {
                 frame_active
                     ? kColorTabGroupEphemeralHeaderBackgroundFrameActive
                     : kColorTabGroupEphemeralHeaderBackgroundFrameInactive)
-          : GetColorProvider()->GetColor(
-                GetTabGroupTabStripColorId(color_id_, frame_active));
-  if (!is_ephemeral_ && focus_animation_state_.blend_color_id.has_value() &&
+      : is_agent_ ? GetColorProvider()->GetColor(
+                        kColorTabGroupAgentHeaderBackgroundGradientStart)
+                  : GetColorProvider()->GetColor(
+                        GetTabGroupTabStripColorId(color_id_, frame_active));
+  if (!is_ephemeral_ &&
+      (focus_animation_state_.blend_color_id.has_value() ||
+       focus_animation_state_.blend_is_agent) &&
       focus_animation_state_.color_blend > 0.0f) {
     const SkColor target_bg_color =
-        GetColorProvider()->GetColor(GetTabGroupTabStripColorId(
-            *focus_animation_state_.blend_color_id, frame_active));
+        focus_animation_state_.blend_is_agent
+            ? GetColorProvider()->GetColor(
+                  kColorTabGroupAgentHeaderBackgroundGradientStart)
+            : GetColorProvider()->GetColor(GetTabGroupTabStripColorId(
+                  *focus_animation_state_.blend_color_id, frame_active));
     bg_color = color_utils::AlphaBlend(target_bg_color, bg_color,
                                        focus_animation_state_.color_blend);
   }
@@ -173,6 +183,13 @@ SkColor TabGroupUnfocusButton::GetForegroundColor() const {
     return GetColorProvider()->GetColor(
         frame_active ? kColorTabGroupEphemeralHeaderForegroundFrameActive
                      : kColorTabGroupEphemeralHeaderForegroundFrameInactive);
+  }
+  const bool is_blending_color =
+      (focus_animation_state_.blend_color_id.has_value() ||
+       focus_animation_state_.blend_is_agent) &&
+      focus_animation_state_.color_blend > 0.0f;
+  if (is_agent_ && !is_blending_color) {
+    return GetColorProvider()->GetColor(kColorTabGroupAgentHeaderForeground);
   }
   return color_utils::GetColorWithMaxContrast(GetBaseBackgroundColor());
 }

@@ -661,6 +661,7 @@ void TabGroupHeaderView::SetFocusAnimationState(
   const bool colors_changed =
       focus_animation_state_.content_opacity != state.content_opacity ||
       focus_animation_state_.blend_color_id != state.blend_color_id ||
+      focus_animation_state_.blend_is_agent != state.blend_is_agent ||
       focus_animation_state_.color_blend != state.color_blend;
   focus_animation_state_ = state;
   SetInteriorMargin(GetHeaderInsets());
@@ -750,13 +751,20 @@ SkColor TabGroupHeaderView::GetBackgroundColor() const {
     }
     return bg_color;
   }
-  SkColor bg_color = GetColorProvider()->GetColor(
-      GetTabGroupTabStripColorId(tab_group_visual_data_.color(), frame_active));
-  if (focus_animation_state_.blend_color_id.has_value() &&
+  SkColor bg_color =
+      HasAgentIcon() ? GetColorProvider()->GetColor(
+                           kColorTabGroupAgentHeaderBackgroundGradientStart)
+                     : GetColorProvider()->GetColor(GetTabGroupTabStripColorId(
+                           tab_group_visual_data_.color(), frame_active));
+  if ((focus_animation_state_.blend_color_id.has_value() ||
+       focus_animation_state_.blend_is_agent) &&
       focus_animation_state_.color_blend > 0.0f) {
     const SkColor target_bg_color =
-        GetColorProvider()->GetColor(GetTabGroupTabStripColorId(
-            *focus_animation_state_.blend_color_id, frame_active));
+        focus_animation_state_.blend_is_agent
+            ? GetColorProvider()->GetColor(
+                  kColorTabGroupAgentHeaderBackgroundGradientStart)
+            : GetColorProvider()->GetColor(GetTabGroupTabStripColorId(
+                  *focus_animation_state_.blend_color_id, frame_active));
     bg_color = color_utils::AlphaBlend(target_bg_color, bg_color,
                                        focus_animation_state_.color_blend);
   }
@@ -773,6 +781,13 @@ SkColor TabGroupHeaderView::GetForegroundColor() const {
         frame_active ? kColorTabGroupEphemeralHeaderForegroundFrameActive
                      : kColorTabGroupEphemeralHeaderForegroundFrameInactive);
   }
+  const bool is_blending_color =
+      (focus_animation_state_.blend_color_id.has_value() ||
+       focus_animation_state_.blend_is_agent) &&
+      focus_animation_state_.color_blend > 0.0f;
+  if (HasAgentIcon() && !is_blending_color) {
+    return GetColorProvider()->GetColor(kColorTabGroupAgentHeaderForeground);
+  }
   return color_utils::GetColorWithMaxContrast(GetBackgroundColor());
 }
 
@@ -781,7 +796,8 @@ SkColor TabGroupHeaderView::GetContentForegroundColor() const {
   const float content_opacity = focus_animation_state_.content_opacity;
   if (content_opacity >= 1.0f ||
       (!IsEphemeralGroup() &&
-       !focus_animation_state_.blend_color_id.has_value())) {
+       !focus_animation_state_.blend_color_id.has_value() &&
+       !focus_animation_state_.blend_is_agent)) {
     return fg_color;
   }
   return SkColorSetA(fg_color, base::ClampRound<U8CPU>(SkColorGetA(fg_color) *
@@ -857,9 +873,20 @@ void TabGroupHeaderView::UpdateBackground() {
   }
   const float focus_progress = focus_animation_state_.progress.value_or(
       delegate_->ShouldUseFocusedHeaderStyle() ? 1.0f : 0.0f);
-  SetBackground(views::CreateRoundedRectBackground(
-      GetBackgroundColor(),
-      TabGroupStyle::GetHeaderCornerRadii(orientation_, focus_progress)));
+  const gfx::RoundedCornersF radii =
+      TabGroupStyle::GetHeaderCornerRadii(orientation_, focus_progress);
+  const bool is_blending_color =
+      (focus_animation_state_.blend_color_id.has_value() ||
+       focus_animation_state_.blend_is_agent) &&
+      focus_animation_state_.color_blend > 0.0f;
+  if (HasAgentIcon() && !is_blending_color) {
+    SetBackground(TabGroupStyle::CreateAgentHeaderBackground(
+        kColorTabGroupAgentHeaderBackgroundGradientStart,
+        kColorTabGroupAgentHeaderBackgroundGradientEnd, radii));
+    return;
+  }
+  SetBackground(
+      views::CreateRoundedRectBackground(GetBackgroundColor(), radii));
 }
 
 void TabGroupHeaderView::UpdateEditorBubbleButtonVisibility(

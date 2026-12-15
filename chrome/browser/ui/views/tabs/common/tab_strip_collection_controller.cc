@@ -25,6 +25,7 @@
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/startup/startup_browser_creator.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
 #include "chrome/browser/ui/tabs/split_tab_util.h"
@@ -58,6 +59,7 @@
 #include "components/tabs/public/tab_group.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/peak_gpu_memory_tracker_factory.h"
+#include "extensions/buildflags/buildflags.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/compositor/compositor.h"
 #include "ui/views/focus/focus_manager.h"
@@ -65,6 +67,11 @@
 #include "ui/views/view.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
+
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+#include "chrome/browser/agents/agent_service.h"
+#include "chrome/browser/agents/agent_service_factory.h"
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/ash/boca/on_task/on_task_locked_controller.h"
@@ -181,6 +188,11 @@ std::optional<SkColor> TabStripCollectionController::GetGroupColor(
   const auto* color_provider = browser_view_->GetColorProvider();
   if (!color_provider) {
     return std::nullopt;
+  }
+
+  if (IsAgentGroup(group)) {
+    return color_provider->GetColor(
+        kColorTabGroupAgentHeaderBackgroundGradientStart);
   }
 
   return color_provider->GetColor(GetTabGroupTabStripColorId(
@@ -656,9 +668,11 @@ void TabStripCollectionController::TabGroupFocusChanged(
     if (!previous_group->is_ephemeral()) {
       focus_transition_->previous_group_color =
           previous_group->visual_data()->color();
+      focus_transition_->previous_group_is_agent = IsAgentGroup(previous_group);
     }
     focus_transition_->target_group_color =
         target_group->visual_data()->color();
+    focus_transition_->target_group_is_agent = IsAgentGroup(target_group);
     focus_transition_->target_follows_previous =
         model_->GetIndexOfTab(target_group->GetFirstTab()) >
         model_->GetIndexOfTab(previous_group->GetFirstTab());
@@ -1074,6 +1088,21 @@ void TabStripCollectionController::EndFocusTransition() {
   ephemeral_group_removal_lock_.RunAndReset();
   focus_transition_.reset();
   InvalidateHoverState();
+}
+
+bool TabStripCollectionController::IsAgentGroup(const TabGroup* group) const {
+  if (!group || group->is_ephemeral()) {
+    return false;
+  }
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  if (Profile* profile = browser_view_->GetProfile()) {
+    agents::AgentService* agent_service =
+        agents::AgentServiceFactory::GetForProfile(profile);
+    return agent_service && agent_service->GetAgentForTabGroup(
+                                group->GetCollectionHandle()) != nullptr;
+  }
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  return false;
 }
 
 std::optional<TabStripCollectionController::FocusTransition>

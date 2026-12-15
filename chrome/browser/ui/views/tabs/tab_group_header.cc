@@ -603,7 +603,8 @@ void TabGroupHeader::VisualsChanged() {
   if (unfocus_chip_) {
     unfocus_chip_->SetVisible(is_focused);
     unfocus_chip_->SetGroupColorData(
-        tab_slot_controller_->GetGroupColorId(tab_group_id), is_ephemeral_);
+        tab_slot_controller_->GetGroupColorId(tab_group_id), is_ephemeral_,
+        /*is_agent=*/false);
     unfocus_chip_->UpdateAccessibleName();
     if (is_focused) {
       const gfx::Point origin = TabGroupStyle::GetHeaderOffset(std::nullopt);

@@ -432,9 +432,11 @@ void TabGroupView::OnDataChanged() {
       tab_group_data.visual_data.is_collapsed();
   tab_group_visual_data_ = tab_group_data.visual_data;
   if (unfocus_header_) {
+    const bool is_agent_group =
+        !is_ephemeral_ && !tab_group_data.agent_icon.IsEmpty();
     unfocus_header_->SetVisible(ShouldShowUnfocusButton());
     unfocus_header_->SetGroupColorData(tab_group_visual_data_.color(),
-                                       is_ephemeral_);
+                                       is_ephemeral_, is_agent_group);
     unfocus_header_->UpdateAccessibleName();
   }
   group_header_->OnDataChanged(tab_group_data);
@@ -464,6 +466,12 @@ void TabGroupView::OnDataChanged() {
   group_line_->SchedulePaint();
   // Collapsed, focused and paint-as-active state affect the header separators.
   SchedulePaintSeparators();
+  // Group color and agent state also affect the active tab's group stroke.
+  for (const auto& child_node : collection_node_->children()) {
+    if (views::View* child_view = child_node->view()) {
+      child_view->SchedulePaint();
+    }
+  }
 
   InvalidateLayout();
 }
@@ -500,6 +508,8 @@ void TabGroupView::OnFocusAnimationUpdated(
         .content_horizontal_offset = GetFocusSwitchSlideOffset(),
         .blend_color_id = is_incoming ? transition->previous_group_color
                                       : transition->target_group_color,
+        .blend_is_agent = is_incoming ? transition->previous_group_is_agent
+                                      : transition->target_group_is_agent,
         .color_blend = is_incoming ? 1.0f - progress : progress};
     group_header_->SetFocusAnimationState(state);
     unfocus_header_->SetFocusAnimationState(state);
