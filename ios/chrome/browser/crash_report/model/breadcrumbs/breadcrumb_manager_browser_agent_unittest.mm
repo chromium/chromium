@@ -52,6 +52,21 @@ const base::circular_deque<std::string>& GetEvents() {
   return breadcrumbs::BreadcrumbManager::GetInstance().GetEvents();
 }
 
+// Inserts a WebState, creates `BreadcrumbManagerBrowserAgent`, and triggers a
+// permissions dialog overlay request.
+void TriggerPermissionsOverlay(Browser* browser) {
+  InsertWebState(browser);
+  BreadcrumbManagerBrowserAgent::CreateForBrowser(browser);
+
+  OverlayRequestQueue* queue = OverlayRequestQueue::FromWebState(
+      browser->GetWebStateList()->GetWebStateAt(0),
+      OverlayModality::kWebContentArea);
+  queue->AddRequest(OverlayRequest::CreateWithConfig<PermissionsDialogRequest>(
+      GURL("https://example.com"),
+      @[ @(std::to_underlying(ContentPermission::kMicrophone)) ]));
+  queue->CancelAllRequests();
+}
+
 }  // namespace
 
 // Test fixture for testing BreadcrumbManagerBrowserAgent class.
@@ -345,6 +360,20 @@ TEST_F(BreadcrumbManagerBrowserAgentTest, SpinningOverlay) {
       << events.back();
 }
 
+// Tests that `kBreadcrumbOverlayPermissions` is logged for a permissions dialog
+// when `kDomainLevelSitePermissions` is disabled.
+TEST_F(BreadcrumbManagerBrowserAgentTest, PermissionsOverlayLegacy) {
+  scoped_feature_list_.InitAndDisableFeature(kDomainLevelSitePermissions);
+  TriggerPermissionsOverlay(browser_.get());
+
+  const auto& events = GetEvents();
+  ASSERT_EQ(1u, events.size());
+
+  EXPECT_TRUE(events.back().contains(kBreadcrumbOverlay)) << events.back();
+  EXPECT_TRUE(events.back().contains(kBreadcrumbOverlayPermissions))
+      << events.back();
+}
+
 // Test fixture with `kDomainLevelSitePermissions` enabled.
 class PermissionsBreadcrumbManagerBrowserAgentTest
     : public BreadcrumbManagerBrowserAgentTest {
@@ -353,24 +382,15 @@ class PermissionsBreadcrumbManagerBrowserAgentTest
       : BreadcrumbManagerBrowserAgentTest(kDomainLevelSitePermissions) {}
 };
 
-// Tests logging `kBreadcrumbOverlayAlert` for a permissions dialog when
-// `kDomainLevelSitePermissions` is enabled.
+// Tests that `kBreadcrumbOverlayPermissions` is logged for a permissions dialog
+// when `kDomainLevelSitePermissions` is enabled.
 TEST_F(PermissionsBreadcrumbManagerBrowserAgentTest, PermissionsOverlay) {
-  InsertWebState(browser_.get());
-
-  BreadcrumbManagerBrowserAgent::CreateForBrowser(browser_.get());
-
-  OverlayRequestQueue* queue = OverlayRequestQueue::FromWebState(
-      browser_->GetWebStateList()->GetWebStateAt(0),
-      OverlayModality::kWebContentArea);
-  queue->AddRequest(OverlayRequest::CreateWithConfig<PermissionsDialogRequest>(
-      GURL("https://example.com"),
-      @[ @(std::to_underlying(ContentPermission::kMicrophone)) ]));
-  queue->CancelAllRequests();
+  TriggerPermissionsOverlay(browser_.get());
 
   const auto& events = GetEvents();
   ASSERT_EQ(1u, events.size());
 
   EXPECT_TRUE(events.back().contains(kBreadcrumbOverlay)) << events.back();
-  EXPECT_TRUE(events.back().contains(kBreadcrumbOverlayAlert)) << events.back();
+  EXPECT_TRUE(events.back().contains(kBreadcrumbOverlayPermissions))
+      << events.back();
 }
