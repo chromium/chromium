@@ -2360,8 +2360,18 @@ IN_PROC_BROWSER_TEST_P(SaveCardBubbleViewsFullFormBrowserTest,
 
 // Tests dynamic input validation of the [Confirm] button in the cardholder name
 // update offer bubble using `IsValidNameOnCard`.
-IN_PROC_BROWSER_TEST_P(SaveCardBubbleViewsFullFormBrowserTest,
-                       CardholderNameUpdate_ConfirmButtonDynamicValidation) {
+// TODO(crbug.com/597109098): Re-enable on Windows once button enabled state is
+// checked without relying on non-hovered visual state (`STATE_NORMAL`).
+#if BUILDFLAG(IS_WIN)
+#define MAYBE_CardholderNameUpdate_ConfirmButtonDynamicValidation \
+  DISABLED_CardholderNameUpdate_ConfirmButtonDynamicValidation
+#else
+#define MAYBE_CardholderNameUpdate_ConfirmButtonDynamicValidation \
+  CardholderNameUpdate_ConfirmButtonDynamicValidation
+#endif
+IN_PROC_BROWSER_TEST_P(
+    SaveCardBubbleViewsFullFormBrowserTest,
+    MAYBE_CardholderNameUpdate_ConfirmButtonDynamicValidation) {
   ASSERT_TRUE(SetupSync());
 
   OfferUploadCardholderNameUpdate(u"Elisa B. Lee");
