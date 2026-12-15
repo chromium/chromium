@@ -5445,7 +5445,7 @@
       "sugandhagoyal@google.com",
       "//chrome/browser/geic/OWNERS"
     ],
-    "expiry_milestone": 162
+    "expiry_milestone": 164
   },
   {
     "name": "geic-guest-url",
@@ -5454,7 +5454,7 @@
       "sugandhagoyal@google.com",
       "//chrome/browser/geic/OWNERS"
     ],
-    "expiry_milestone": 162
+    "expiry_milestone": 164
   },
   {
     "name": "gemini-actor",
