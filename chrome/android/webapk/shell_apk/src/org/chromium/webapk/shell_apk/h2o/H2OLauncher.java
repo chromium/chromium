@@ -70,12 +70,28 @@ public class H2OLauncher {
 
         Bundle extraExtras = new Bundle();
         extraExtras.putBoolean(WebApkConstants.EXTRA_SPLASH_PROVIDED_BY_WEBAPK, true);
+        // Disable the window transition between SplashActivity and the host browser so there is no
+        // visual change during the handoff:
+        // - Pre-S: use FLAG_ACTIVITY_NO_ANIMATION.
+        // - S+: FLAG_ACTIVITY_NO_ANIMATION causes a visible flash during the same-task handoff
+        //   under shell transitions, so use a custom animation with no animation resources.
+        int intentFlags = 0;
+        Bundle activityOptions = null;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            activityOptions =
+                    ActivityOptions.makeCustomAnimation(
+                                    splashActivity, /* enterResId= */ 0, /* exitResId= */ 0)
+                            .toBundle();
+        } else {
+            intentFlags = Intent.FLAG_ACTIVITY_NO_ANIMATION;
+        }
         HostBrowserLauncher.launchBrowserInWebApkModeIfSupported(
                 splashActivity,
                 params,
                 extraExtras,
-                Intent.FLAG_ACTIVITY_NO_ANIMATION,
-                /* expectResult= */ true);
+                intentFlags,
+                /* expectResult= */ true,
+                activityOptions);
     }
 
     /**
@@ -202,6 +218,7 @@ public class H2OLauncher {
                 params,
                 extraExtras,
                 Intent.FLAG_ACTIVITY_NEW_TASK,
-                /* expectResult= */ false);
+                /* expectResult= */ false,
+                /* activityOptions= */ null);
     }
 }

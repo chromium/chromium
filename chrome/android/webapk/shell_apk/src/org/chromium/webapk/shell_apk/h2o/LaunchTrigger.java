@@ -44,6 +44,7 @@ public class LaunchTrigger {
     }
 
     public void reset() {
+        mSplashScreenReady = false;
         mLaunchingOrLaunched = false;
         mHostBrowserSelected = false;
         mWillLaunch = false;

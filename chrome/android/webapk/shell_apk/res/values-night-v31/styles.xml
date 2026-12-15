@@ -10,14 +10,22 @@ found in the LICENSE file.
     <item name="android:windowActionBar">false</item>
     <item name="android:windowNoTitle">true</item>
     <item name="android:windowBackground">@color/dark_background_color_non_empty</item>
-    <!-- This disables the Android S default splash screen. -->
-    <item name="android:windowIsTranslucent">true</item>
-    <!-- Keeps the pre-Android 15 window insets. Chrome pads the splash
-         screenshot by the system bar insets, so an edge-to-edge splash
-         would move at the handoff. Android ignores this attribute for
-         apps that target 36+. -->
-    <item name="android:windowOptOutEdgeToEdgeEnforcement"
-        tools:targetApi="35">true</item>
+    <item name="android:statusBarColor">
+      @color/dark_background_color_non_empty
+    </item>
+    <item name="android:navigationBarColor">
+      @color/dark_background_color_non_empty
+    </item>
+    <item name="android:windowLightStatusBar">false</item>
+    <item name="android:windowSplashScreenBackground">
+      @color/dark_background_color_non_empty
+    </item>
+    <item name="android:windowSplashScreenAnimatedIcon">
+      @drawable/splash_icon
+    </item>
+    <item name="android:windowSplashScreenBehavior" tools:targetApi="33">
+      icon_preferred
+    </item>
   </style>
   <style name="PermissionRequestTheme" parent="@android:style/Theme.Translucent.NoTitleBar">
     <item name="android:windowIsFloating">true</item>

@@ -6,9 +6,13 @@ found in the LICENSE file.
 -->
 
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- The size of the icon that is displayed on the splash screen shown when the browser has
-         been killed because Android is Out Of Memory. This is the only time we create the splash
-         screen ourselves on Android S+, all other times we use the splash screen provided by the
-         OS. -->
-    <dimen name="oom_splash_icon_size">240dp</dimen>
+    <!-- The size of the icon displayed on the splash screen shown when
+         the browser has been killed because Android is Out Of Memory.
+         In addition, this is used on Android S+ by SplashActivity during
+         launch while selecting and launching the host browser. This matches
+         the Android S+ Starting Surface icon diameter for splash icons
+         without an icon background (192dp), ensuring a seamless size
+         transition between the OS starting window, SplashActivity,
+         and Chrome. -->
+    <dimen name="oom_splash_icon_size">192dp</dimen>
 </resources>
