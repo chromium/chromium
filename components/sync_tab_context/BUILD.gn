@@ -50,7 +50,6 @@ static_library("sync_tab_context") {
   deps = [
     "//components/signin/public/identity_manager",
     "//components/sync/model",
-    "//components/sync/model/crypto",
     "//components/sync/protocol",
     "//components/sync/service",
     "//net",
@@ -87,7 +86,6 @@ static_library("test_support") {
   ]
 
   deps = [
-    "//components/sync/model/crypto",
     "//third_party/tink:aead",
     "//third_party/zlib/google:compression_utils",
   ]

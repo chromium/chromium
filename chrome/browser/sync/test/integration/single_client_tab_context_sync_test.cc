@@ -6,6 +6,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -24,9 +25,7 @@
 #include "components/sync/base/features.h"
 #include "components/sync/base/passphrase_enums.h"
 #include "components/sync/engine/loopback_server/persistent_unique_client_entity.h"
-#include "components/sync/model/crypto/agile_symmetric_key_set.h"
 #include "components/sync/nigori/cryptographer_impl.h"
-#include "components/sync/protocol/agile_encryption_keys.pb.h"
 #include "components/sync/protocol/encrypted_tab_context_container_specifics.pb.h"
 #include "components/sync/protocol/encrypted_tab_context_item_specifics.pb.h"
 #include "components/sync/protocol/entity_specifics.pb.h"
@@ -62,14 +61,14 @@ std::vector<uint8_t> GetTestEncryptionKey() {
 
 void InjectEncryptedContainerToFakeServer(
     const sync_tab_context::ContainerId& container_id,
-    const sync_pb::AgileSymmetricKeySet& key_set_proto,
+    std::string_view serialized_tink_keyset,
     fake_server::FakeServer* fake_server) {
   CHECK(fake_server);
   sync_pb::EntitySpecifics unencrypted_specifics;
   sync_pb::EncryptedTabContextContainerSpecifics* const container_specifics =
       unencrypted_specifics.mutable_encrypted_tab_context_container();
   container_specifics->set_uuid(container_id.value().AsLowercaseString());
-  *container_specifics->mutable_deprecated_encryption_key() = key_set_proto;
+  container_specifics->set_encryption_key(std::string(serialized_tink_keyset));
 
   const syncer::KeyParamsForTesting key_params =
       syncer::TrustedVaultKeyParamsForTesting(GetTestEncryptionKey());
@@ -258,16 +257,15 @@ IN_PROC_BROWSER_TEST_P(SingleClientTabContextSyncTest,
   EXPECT_EQ(server_item_specifics.container_id(),
             container_id->value().AsLowercaseString());
   EXPECT_EQ(server_item_specifics.item_id(), kEntryId);
-  ASSERT_TRUE(server_item_specifics.has_deprecated_encrypted_content());
+  ASSERT_TRUE(server_item_specifics.has_encrypted_content());
 
   const std::optional<std::string> access_token =
       GetContainerAccessToken(*container_id);
   ASSERT_TRUE(access_token.has_value());
 
-  EXPECT_EQ(
-      GetEphemeralKeyServer()->DecryptContent(
-          *access_token, server_item_specifics.deprecated_encrypted_content()),
-      kPageContext);
+  EXPECT_EQ(GetEphemeralKeyServer()->DecryptContent(
+                *access_token, server_item_specifics.encrypted_content()),
+            kPageContext);
   const GaiaId expected_gaia_id =
       GetClient(0)->GetGaiaIdForAccount(SyncTestAccount::kDefaultAccount);
   EXPECT_TRUE(GetEphemeralKeyServer()->VerifyAssociatedContainer(
@@ -283,11 +281,11 @@ IN_PROC_BROWSER_TEST_P(SingleClientTabContextSyncTest,
                        ShouldDownloadRemoteContainerAndUploadPageContext) {
   const sync_tab_context::ContainerId remote_container_id(
       base::Uuid::GenerateRandomV4());
-  std::unique_ptr<syncer::AgileSymmetricKeySet> remote_key_set =
-      syncer::AgileSymmetricKeySet::CreateEmpty();
-  remote_key_set->RotatePrimaryToNewlyGeneratedRandomKey();
   InjectEncryptedContainerToFakeServer(
-      remote_container_id, remote_key_set->ToProto(), GetFakeServer());
+      remote_container_id,
+      sync_tab_context::FakeEphemeralKeyServer::
+          GenerateSerializedContainerKeysetForTesting(),
+      GetFakeServer());
 
   ASSERT_TRUE(SetupSyncWithTrustedVault());
 
@@ -311,10 +309,9 @@ IN_PROC_BROWSER_TEST_P(SingleClientTabContextSyncTest,
       GetContainerAccessToken(remote_container_id);
   ASSERT_TRUE(access_token.has_value());
 
-  EXPECT_EQ(
-      GetEphemeralKeyServer()->DecryptContent(
-          *access_token, server_item_specifics.deprecated_encrypted_content()),
-      kPageContext);
+  EXPECT_EQ(GetEphemeralKeyServer()->DecryptContent(
+                *access_token, server_item_specifics.encrypted_content()),
+            kPageContext);
   EXPECT_TRUE(GetEphemeralKeyServer()->VerifyAssociatedContainer(
       *access_token,
       GetClient(0)->GetGaiaIdForAccount(SyncTestAccount::kDefaultAccount),
@@ -367,16 +364,15 @@ IN_PROC_BROWSER_TEST_P(
   EXPECT_EQ(server_item_specifics.container_id(),
             container_id->value().AsLowercaseString());
   EXPECT_EQ(server_item_specifics.item_id(), kEntryId);
-  ASSERT_TRUE(server_item_specifics.has_deprecated_encrypted_content());
+  ASSERT_TRUE(server_item_specifics.has_encrypted_content());
 
   const std::optional<std::string> access_token =
       GetContainerAccessToken(*container_id);
   ASSERT_TRUE(access_token.has_value());
 
-  EXPECT_EQ(
-      GetEphemeralKeyServer()->DecryptContent(
-          *access_token, server_item_specifics.deprecated_encrypted_content()),
-      kPageContext);
+  EXPECT_EQ(GetEphemeralKeyServer()->DecryptContent(
+                *access_token, server_item_specifics.encrypted_content()),
+            kPageContext);
   EXPECT_TRUE(GetEphemeralKeyServer()->VerifyAssociatedContainer(
       *access_token,
       GetClient(0)->GetGaiaIdForAccount(SyncTestAccount::kDefaultAccount),

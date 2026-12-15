@@ -4,6 +4,7 @@
 
 #include "components/sync_tab_context/tab_context_container_sync_bridge.h"
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -13,7 +14,6 @@
 #include "base/run_loop.h"
 #include "base/test/task_environment.h"
 #include "base/uuid.h"
-#include "components/sync/model/crypto/agile_symmetric_key_set.h"
 #include "components/sync/model/data_batch.h"
 #include "components/sync/model/entity_change.h"
 #include "components/sync/model/in_memory_metadata_change_list.h"
@@ -25,6 +25,12 @@
 #include "components/sync/test/mock_data_type_local_change_processor.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/tink/src/tink/aead/aead_key_templates.h"
+#include "third_party/tink/src/tink/aead/key_gen_config_2026.h"
+#include "third_party/tink/src/tink/insecure_secret_key_access.h"
+#include "third_party/tink/src/tink/keyset_handle.h"
+#include "third_party/tink/src/tink/proto_keyset_format.h"
+#include "third_party/tink/src/tink/secret_data.h"
 
 namespace sync_tab_context {
 namespace {
@@ -37,21 +43,25 @@ using ::testing::Pointee;
 using ::testing::Property;
 using ::testing::Return;
 
-std::unique_ptr<syncer::AgileSymmetricKeySet> CreateKeySet() {
-  std::unique_ptr<syncer::AgileSymmetricKeySet> key_set =
-      syncer::AgileSymmetricKeySet::CreateEmpty();
-  key_set->RotatePrimaryToNewlyGeneratedRandomKey();
-  return key_set;
+std::unique_ptr<crypto::tink::KeysetHandle> GenerateRandomAeadKeyset() {
+  return crypto::tink::KeysetHandle::GenerateNew(
+             crypto::tink::AeadKeyTemplates::Aes256Gcm(),
+             crypto::tink::KeyGenConfigAead2026())
+      .value();
 }
 
 syncer::EntityData CreateEntityDataWithEncryptionKey(
     const ContainerId& container_id,
-    const syncer::AgileSymmetricKeySet& key_set) {
+    const crypto::tink::KeysetHandle& key_set) {
   syncer::EntityData entity_data;
   sync_pb::EncryptedTabContextContainerSpecifics* specifics =
       entity_data.specifics.mutable_encrypted_tab_context_container();
   specifics->set_uuid(container_id.value().AsLowercaseString());
-  *specifics->mutable_deprecated_encryption_key() = key_set.ToProto();
+  const crypto::tink::SecretData serialized_keyset =
+      crypto::tink::SerializeKeysetToProtoKeysetFormat(
+          key_set, crypto::tink::InsecureSecretKeyAccess::Get())
+          .value();
+  specifics->set_encryption_key(std::string(serialized_keyset.AsStringView()));
   entity_data.name = container_id.value().AsLowercaseString();
   return entity_data;
 }
@@ -96,8 +106,9 @@ class TabContextContainerSyncBridgeTest : public ::testing::Test {
 TEST_F(TabContextContainerSyncBridgeTest,
        ShouldCreateContainerWithoutAccessToken) {
   const ContainerId container_id(base::Uuid::GenerateRandomV4());
-  std::unique_ptr<syncer::AgileSymmetricKeySet> key_set = CreateKeySet();
-  const uint32_t primary_key_id = key_set->primary_key_id();
+  std::unique_ptr<crypto::tink::KeysetHandle> key_set =
+      GenerateRandomAeadKeyset();
+  const int32_t primary_key_id = key_set->GetPrimary().GetId();
 
   std::unique_ptr<syncer::EntityData> put_entity_data;
   EXPECT_CALL(mock_processor_, Put(container_id.value().AsLowercaseString(),
@@ -112,10 +123,10 @@ TEST_F(TabContextContainerSyncBridgeTest,
   bridge_->CreateContainer(container_id, std::move(key_set),
                            /*pre_minted_access_token=*/std::nullopt);
 
-  const syncer::AgileSymmetricKeySet* stored_key_set =
+  const crypto::tink::KeysetHandle* stored_key_set =
       bridge_->GetStoredEncryptionKeyForContainer(container_id);
   ASSERT_THAT(stored_key_set, NotNull());
-  EXPECT_EQ(stored_key_set->primary_key_id(), primary_key_id);
+  EXPECT_EQ(stored_key_set->GetPrimary().GetId(), primary_key_id);
   EXPECT_EQ(bridge_->GetStoredPreMintedAccessTokenForContainer(container_id),
             std::nullopt);
 
@@ -123,15 +134,16 @@ TEST_F(TabContextContainerSyncBridgeTest,
   const sync_pb::EncryptedTabContextContainerSpecifics& specifics =
       put_entity_data->specifics.encrypted_tab_context_container();
   EXPECT_EQ(specifics.uuid(), container_id.value().AsLowercaseString());
-  EXPECT_TRUE(specifics.has_deprecated_encryption_key());
+  EXPECT_TRUE(specifics.has_encryption_key());
   EXPECT_FALSE(specifics.has_container_access_token());
 }
 
 TEST_F(TabContextContainerSyncBridgeTest,
        ShouldCreateContainerWithAccessTokenAndStripKeyOnCommit) {
   const ContainerId container_id(base::Uuid::GenerateRandomV4());
-  std::unique_ptr<syncer::AgileSymmetricKeySet> key_set = CreateKeySet();
-  const uint32_t primary_key_id = key_set->primary_key_id();
+  std::unique_ptr<crypto::tink::KeysetHandle> key_set =
+      GenerateRandomAeadKeyset();
+  const int32_t primary_key_id = key_set->GetPrimary().GetId();
   const std::string kAccessToken = "test_access_token_bytes";
 
   std::unique_ptr<syncer::EntityData> put_entity_data;
@@ -147,23 +159,22 @@ TEST_F(TabContextContainerSyncBridgeTest,
   bridge_->CreateContainer(container_id, std::move(key_set), kAccessToken);
 
   // Locally, both the encryption key and access token are available.
-  const syncer::AgileSymmetricKeySet* stored_key_set =
+  const crypto::tink::KeysetHandle* stored_key_set =
       bridge_->GetStoredEncryptionKeyForContainer(container_id);
   ASSERT_THAT(stored_key_set, NotNull());
-  EXPECT_EQ(stored_key_set->primary_key_id(), primary_key_id);
+  EXPECT_EQ(stored_key_set->GetPrimary().GetId(), primary_key_id);
   EXPECT_THAT(bridge_->GetStoredPreMintedAccessTokenForContainer(container_id),
               Optional(Eq(kAccessToken)));
 
-  // In the `EntityData` sent to Sync via `Put()`, `deprecated_encryption_key`
-  // is stripped.
+  // In the `EntityData` sent to Sync via `Put()`, `encryption_key` is stripped.
   ASSERT_THAT(put_entity_data, NotNull());
   const sync_pb::EncryptedTabContextContainerSpecifics& put_specifics =
       put_entity_data->specifics.encrypted_tab_context_container();
   EXPECT_EQ(put_specifics.uuid(), container_id.value().AsLowercaseString());
-  EXPECT_FALSE(put_specifics.has_deprecated_encryption_key());
+  EXPECT_FALSE(put_specifics.has_encryption_key());
   EXPECT_EQ(put_specifics.container_access_token(), kAccessToken);
 
-  // `GetDataForCommit()` also strips `deprecated_encryption_key` when
+  // `GetDataForCommit()` also strips `encryption_key` when
   // `access_token` is present.
   std::unique_ptr<syncer::DataBatch> batch =
       bridge_->GetDataForCommit({container_id.value().AsLowercaseString()});
@@ -173,7 +184,7 @@ TEST_F(TabContextContainerSyncBridgeTest,
   const sync_pb::EncryptedTabContextContainerSpecifics& commit_specifics =
       pair.second->specifics.encrypted_tab_context_container();
   EXPECT_EQ(commit_specifics.uuid(), container_id.value().AsLowercaseString());
-  EXPECT_FALSE(commit_specifics.has_deprecated_encryption_key());
+  EXPECT_FALSE(commit_specifics.has_encryption_key());
   EXPECT_EQ(commit_specifics.container_access_token(), kAccessToken);
   EXPECT_FALSE(batch->HasNext());
 }
@@ -181,7 +192,8 @@ TEST_F(TabContextContainerSyncBridgeTest,
 TEST_F(TabContextContainerSyncBridgeTest,
        ShouldStoreKeySetOnRemoteAddAndUpdate) {
   const ContainerId container_id(base::Uuid::GenerateRandomV4());
-  std::unique_ptr<syncer::AgileSymmetricKeySet> key_set = CreateKeySet();
+  std::unique_ptr<crypto::tink::KeysetHandle> key_set =
+      GenerateRandomAeadKeyset();
 
   syncer::EntityChangeList changes;
   changes.push_back(syncer::EntityChange::CreateAdd(
@@ -191,10 +203,11 @@ TEST_F(TabContextContainerSyncBridgeTest,
   bridge_->ApplyIncrementalSyncChanges(bridge_->CreateMetadataChangeList(),
                                        std::move(changes));
 
-  const syncer::AgileSymmetricKeySet* stored_key_set =
+  const crypto::tink::KeysetHandle* stored_key_set =
       bridge_->GetStoredEncryptionKeyForContainer(container_id);
   ASSERT_THAT(stored_key_set, NotNull());
-  EXPECT_EQ(stored_key_set->primary_key_id(), key_set->primary_key_id());
+  EXPECT_EQ(stored_key_set->GetPrimary().GetId(),
+            key_set->GetPrimary().GetId());
   EXPECT_EQ(bridge_->GetStoredPreMintedAccessTokenForContainer(container_id),
             std::nullopt);
 }
@@ -221,8 +234,9 @@ TEST_F(TabContextContainerSyncBridgeTest,
 TEST_F(TabContextContainerSyncBridgeTest,
        ShouldPreserveLocalEncryptionKeyWhenRemoteUpdateLacksEncryptionKey) {
   const ContainerId container_id(base::Uuid::GenerateRandomV4());
-  std::unique_ptr<syncer::AgileSymmetricKeySet> key_set = CreateKeySet();
-  const uint32_t primary_key_id = key_set->primary_key_id();
+  std::unique_ptr<crypto::tink::KeysetHandle> key_set =
+      GenerateRandomAeadKeyset();
+  const int32_t primary_key_id = key_set->GetPrimary().GetId();
   const std::string kInitialAccessToken = "initial_access_token";
   const std::string kUpdatedAccessToken = "updated_access_token";
 
@@ -236,17 +250,18 @@ TEST_F(TabContextContainerSyncBridgeTest,
   bridge_->ApplyIncrementalSyncChanges(bridge_->CreateMetadataChangeList(),
                                        std::move(changes));
 
-  const syncer::AgileSymmetricKeySet* stored_key_set =
+  const crypto::tink::KeysetHandle* stored_key_set =
       bridge_->GetStoredEncryptionKeyForContainer(container_id);
   ASSERT_THAT(stored_key_set, NotNull());
-  EXPECT_EQ(stored_key_set->primary_key_id(), primary_key_id);
+  EXPECT_EQ(stored_key_set->GetPrimary().GetId(), primary_key_id);
   EXPECT_THAT(bridge_->GetStoredPreMintedAccessTokenForContainer(container_id),
               Optional(Eq(kUpdatedAccessToken)));
 }
 
 TEST_F(TabContextContainerSyncBridgeTest, ShouldRemoveKeySetOnRemoteDelete) {
   const ContainerId container_id(base::Uuid::GenerateRandomV4());
-  std::unique_ptr<syncer::AgileSymmetricKeySet> key_set = CreateKeySet();
+  std::unique_ptr<crypto::tink::KeysetHandle> key_set =
+      GenerateRandomAeadKeyset();
 
   syncer::EntityChangeList add_changes;
   add_changes.push_back(syncer::EntityChange::CreateAdd(
@@ -270,7 +285,7 @@ TEST_F(TabContextContainerSyncBridgeTest, ShouldRemoveKeySetOnRemoteDelete) {
 
 TEST_F(TabContextContainerSyncBridgeTest, ShouldReturnDataForCommit) {
   const ContainerId container_id(base::Uuid::GenerateRandomV4());
-  bridge_->CreateContainer(container_id, CreateKeySet(),
+  bridge_->CreateContainer(container_id, GenerateRandomAeadKeyset(),
                            /*pre_minted_access_token=*/std::nullopt);
 
   std::unique_ptr<syncer::DataBatch> batch =
@@ -282,7 +297,7 @@ TEST_F(TabContextContainerSyncBridgeTest, ShouldReturnDataForCommit) {
   const sync_pb::EncryptedTabContextContainerSpecifics& specifics =
       pair.second->specifics.encrypted_tab_context_container();
   EXPECT_EQ(specifics.uuid(), container_id.value().AsLowercaseString());
-  EXPECT_TRUE(specifics.has_deprecated_encryption_key());
+  EXPECT_TRUE(specifics.has_encryption_key());
   EXPECT_FALSE(specifics.has_container_access_token());
   EXPECT_FALSE(batch->HasNext());
 }
@@ -290,9 +305,9 @@ TEST_F(TabContextContainerSyncBridgeTest, ShouldReturnDataForCommit) {
 TEST_F(TabContextContainerSyncBridgeTest, ShouldReturnAllDataForDebugging) {
   const ContainerId container1(base::Uuid::GenerateRandomV4());
   const ContainerId container2(base::Uuid::GenerateRandomV4());
-  bridge_->CreateContainer(container1, CreateKeySet(),
+  bridge_->CreateContainer(container1, GenerateRandomAeadKeyset(),
                            /*pre_minted_access_token=*/std::nullopt);
-  bridge_->CreateContainer(container2, CreateKeySet(), "token_2");
+  bridge_->CreateContainer(container2, GenerateRandomAeadKeyset(), "token_2");
 
   std::unique_ptr<syncer::DataBatch> batch = bridge_->GetAllDataForDebugging();
   ASSERT_THAT(batch, NotNull());
@@ -315,14 +330,16 @@ TEST_F(TabContextContainerSyncBridgeTest, ShouldReloadLocalDataFromStore) {
   WaitUntilModelReadyToSync(processor1);
 
   const ContainerId container1(base::Uuid::GenerateRandomV4());
-  std::unique_ptr<syncer::AgileSymmetricKeySet> key_set1 = CreateKeySet();
-  const uint32_t primary_key_id1 = key_set1->primary_key_id();
+  std::unique_ptr<crypto::tink::KeysetHandle> key_set1 =
+      GenerateRandomAeadKeyset();
+  const int32_t primary_key_id1 = key_set1->GetPrimary().GetId();
   bridge1->CreateContainer(container1, std::move(key_set1),
                            /*pre_minted_access_token=*/std::nullopt);
 
   const ContainerId container2(base::Uuid::GenerateRandomV4());
-  std::unique_ptr<syncer::AgileSymmetricKeySet> key_set2 = CreateKeySet();
-  const uint32_t primary_key_id2 = key_set2->primary_key_id();
+  std::unique_ptr<crypto::tink::KeysetHandle> key_set2 =
+      GenerateRandomAeadKeyset();
+  const int32_t primary_key_id2 = key_set2->GetPrimary().GetId();
   const std::string kAccessToken2 = "persisted_access_token";
   bridge1->CreateContainer(container2, std::move(key_set2), kAccessToken2);
 
@@ -334,26 +351,27 @@ TEST_F(TabContextContainerSyncBridgeTest, ShouldReloadLocalDataFromStore) {
       processor2.CreateForwardingProcessor());
   WaitUntilModelReadyToSync(processor2);
 
-  const syncer::AgileSymmetricKeySet* reloaded_key_set1 =
+  const crypto::tink::KeysetHandle* reloaded_key_set1 =
       bridge2->GetStoredEncryptionKeyForContainer(container1);
   ASSERT_THAT(reloaded_key_set1, NotNull());
-  EXPECT_EQ(reloaded_key_set1->primary_key_id(), primary_key_id1);
+  EXPECT_EQ(reloaded_key_set1->GetPrimary().GetId(), primary_key_id1);
   EXPECT_EQ(bridge2->GetStoredPreMintedAccessTokenForContainer(container1),
             std::nullopt);
 
   // Even for ephemeral containers with an access token, the local store
   // preserves the encryption key across restarts on the originating device.
-  const syncer::AgileSymmetricKeySet* reloaded_key_set2 =
+  const crypto::tink::KeysetHandle* reloaded_key_set2 =
       bridge2->GetStoredEncryptionKeyForContainer(container2);
   ASSERT_THAT(reloaded_key_set2, NotNull());
-  EXPECT_EQ(reloaded_key_set2->primary_key_id(), primary_key_id2);
+  EXPECT_EQ(reloaded_key_set2->GetPrimary().GetId(), primary_key_id2);
   EXPECT_THAT(bridge2->GetStoredPreMintedAccessTokenForContainer(container2),
               Optional(Eq(kAccessToken2)));
 }
 
 TEST_F(TabContextContainerSyncBridgeTest, ShouldValidateEntityData) {
   const ContainerId valid_id(base::Uuid::GenerateRandomV4());
-  std::unique_ptr<syncer::AgileSymmetricKeySet> valid_key = CreateKeySet();
+  std::unique_ptr<crypto::tink::KeysetHandle> valid_key =
+      GenerateRandomAeadKeyset();
 
   EXPECT_TRUE(bridge_->IsEntityDataValid(
       CreateEntityDataWithEncryptionKey(valid_id, *valid_key)));
@@ -361,6 +379,14 @@ TEST_F(TabContextContainerSyncBridgeTest, ShouldValidateEntityData) {
       CreateEntityDataWithAccessToken(valid_id, "valid_token")));
   EXPECT_FALSE(bridge_->IsEntityDataValid(
       CreateEntityDataWithAccessToken(valid_id, /*access_token=*/"")));
+
+  syncer::EntityData malformed_keyset_entity_data;
+  sync_pb::EncryptedTabContextContainerSpecifics* malformed_specifics =
+      malformed_keyset_entity_data.specifics
+          .mutable_encrypted_tab_context_container();
+  malformed_specifics->set_uuid(valid_id.value().AsLowercaseString());
+  malformed_specifics->set_encryption_key("not_a_valid_keyset");
+  EXPECT_FALSE(bridge_->IsEntityDataValid(malformed_keyset_entity_data));
 
   syncer::EntityData empty_entity_data;
   empty_entity_data.specifics.mutable_encrypted_tab_context_container()

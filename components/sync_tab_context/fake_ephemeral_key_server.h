@@ -15,7 +15,6 @@
 #include "base/containers/flat_map.h"
 #include "base/synchronization/lock.h"
 #include "base/thread_annotations.h"
-#include "components/sync/protocol/encryption.pb.h"
 #include "components/sync/protocol/tab_context_container_access_token.pb.h"
 #include "components/sync_tab_context/container_id.h"
 #include "net/http/http_status_code.h"
@@ -37,6 +36,11 @@ namespace sync_tab_context {
 class FakeEphemeralKeyServer {
  public:
   static GURL GetServerURL(const GURL& base_url);
+
+  // Generates a random serialized Tink AEAD container keyset
+  // (`ProtoKeysetFormat`) suitable for injecting test container specifics into
+  // a fake Sync server.
+  static std::string GenerateSerializedContainerKeysetForTesting();
 
   explicit FakeEphemeralKeyServer(const GURL& base_url);
   FakeEphemeralKeyServer(const FakeEphemeralKeyServer&) = delete;
@@ -61,7 +65,7 @@ class FakeEphemeralKeyServer {
   // fails.
   std::optional<std::string> DecryptContent(
       std::string_view serialized_access_token,
-      const sync_pb::EncryptedData& encrypted_content) const;
+      std::string_view encrypted_content) const;
 
   // Decrypts `serialized_access_token` (which must have been encrypted with an
   // ephemeral key previously issued by this server) and returns true iff its

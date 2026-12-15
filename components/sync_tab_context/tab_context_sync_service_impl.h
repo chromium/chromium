@@ -14,7 +14,6 @@
 #include "base/memory/weak_ptr.h"
 #include "base/task/sequenced_task_runner.h"
 #include "components/sync/model/data_type_store.h"
-#include "components/sync/protocol/encryption.pb.h"
 #include "components/sync_tab_context/container_id.h"
 #include "components/sync_tab_context/ephemeral_key_fetcher.h"
 #include "components/sync_tab_context/tab_context_sync_service.h"
@@ -23,8 +22,11 @@
 
 class GaiaId;
 
+namespace crypto::tink {
+class KeysetHandle;
+}  // namespace crypto::tink
+
 namespace syncer {
-class AgileSymmetricKeySet;
 class DataTypeControllerDelegate;
 }  // namespace syncer
 
@@ -81,7 +83,7 @@ class TabContextSyncServiceImpl : public TabContextSyncService {
   // only guaranteed to remain valid while neither `container_bridge_` nor
   // `pending_ephemeral_containers_` is mutated (i.e. it must not be retained
   // across tasks).
-  const syncer::AgileSymmetricKeySet* GetEncryptionKeyForContainer(
+  const crypto::tink::KeysetHandle* GetEncryptionKeyForContainer(
       const ContainerId& container_id,
       const GaiaId& expected_gaia_id) const;
 
@@ -99,7 +101,7 @@ class TabContextSyncServiceImpl : public TabContextSyncService {
       const GaiaId& expected_gaia_id,
       const std::string& entry_id,
       base::OnceCallback<void(UploadOutcome)> callback,
-      std::optional<sync_pb::EncryptedData> encrypted_content);
+      std::optional<std::string> encrypted_content);
 
   // Called asynchronously when `ephemeral_key_fetcher_` finishes fetching an
   // ephemeral key for a `GetContainerAccessToken()` request. Encrypts the

@@ -27,7 +27,6 @@
 #include "base/time/time.h"
 #include "base/uuid.h"
 #include "components/sync/model/client_tag_based_data_type_processor.h"
-#include "components/sync/model/crypto/agile_symmetric_key_set.h"
 #include "components/sync/model/data_type_local_change_processor.h"
 #include "components/sync/protocol/encrypted_tab_context_item_specifics.pb.h"
 #include "components/sync_tab_context/build_container_access_token.h"
@@ -38,6 +37,11 @@
 #include "components/sync_tab_context/tab_context_sync_client.h"
 #include "components/sync_tab_context/upload_outcome.h"
 #include "google_apis/gaia/gaia_id.h"
+#include "third_party/tink/src/tink/aead.h"
+#include "third_party/tink/src/tink/aead/aead_key_templates.h"
+#include "third_party/tink/src/tink/aead/config_2026.h"
+#include "third_party/tink/src/tink/aead/key_gen_config_2026.h"
+#include "third_party/tink/src/tink/keyset_handle.h"
 #include "third_party/zlib/google/compression_utils.h"
 
 namespace sync_tab_context {
@@ -90,16 +94,9 @@ std::optional<std::string> CompressAndSerializePageContextOnBackgroundThread(
 
 // Executed on a background thread pool sequence to avoid blocking the UI
 // thread during compression and encryption.
-std::optional<sync_pb::EncryptedData>
-CompressAndEncryptPageContextOnBackgroundThread(
-    sync_pb::AgileSymmetricKeySet key_set_proto,
+std::optional<std::string> CompressAndEncryptPageContextOnBackgroundThread(
+    crypto::tink::KeysetHandle key_set,
     std::string page_context) {
-  std::unique_ptr<syncer::AgileSymmetricKeySet> key_set =
-      syncer::AgileSymmetricKeySet::FromProto(key_set_proto);
-  if (!key_set) {
-    return std::nullopt;
-  }
-
   const std::optional<std::string> serialized_content =
       CompressAndSerializePageContextOnBackgroundThread(
           std::move(page_context));
@@ -107,7 +104,10 @@ CompressAndEncryptPageContextOnBackgroundThread(
     return std::nullopt;
   }
 
-  return key_set->Encrypt(base::as_byte_span(*serialized_content));
+  std::unique_ptr<crypto::tink::Aead> aead =
+      key_set.GetPrimitive<crypto::tink::Aead>(crypto::tink::ConfigAead2026())
+          .value();
+  return aead->Encrypt(*serialized_content, /*associated_data=*/"").value();
 }
 
 }  // namespace
@@ -159,9 +159,11 @@ std::optional<ContainerId> TabContextSyncServiceImpl::CreateContainer() {
   }
 
   const ContainerId container_id(base::Uuid::GenerateRandomV4());
-  std::unique_ptr<syncer::AgileSymmetricKeySet> key_set =
-      syncer::AgileSymmetricKeySet::CreateEmpty();
-  key_set->RotatePrimaryToNewlyGeneratedRandomKey();
+  std::unique_ptr<crypto::tink::KeysetHandle> key_set =
+      crypto::tink::KeysetHandle::GenerateNew(
+          crypto::tink::AeadKeyTemplates::Aes256Gcm(),
+          crypto::tink::KeyGenConfigAead2026())
+          .value();
 
   container_bridge_->CreateContainer(container_id, std::move(key_set),
                                      /*pre_minted_access_token=*/std::nullopt);
@@ -219,11 +221,11 @@ TabContextSyncServiceImpl::FindPendingEphemeralContainer(
   return pending_container;
 }
 
-const syncer::AgileSymmetricKeySet*
+const crypto::tink::KeysetHandle*
 TabContextSyncServiceImpl::GetEncryptionKeyForContainer(
     const ContainerId& container_id,
     const GaiaId& expected_gaia_id) const {
-  if (const syncer::AgileSymmetricKeySet* key_set =
+  if (const crypto::tink::KeysetHandle* key_set =
           container_bridge_->GetStoredEncryptionKeyForContainer(container_id)) {
     return key_set;
   }
@@ -243,7 +245,7 @@ void TabContextSyncServiceImpl::OnPendingEphemeralContainerCompleted(
   pending_ephemeral_containers_.erase(container_id);
   CHECK(pending_container);
 
-  std::unique_ptr<syncer::AgileSymmetricKeySet> key_set =
+  std::unique_ptr<crypto::tink::KeysetHandle> key_set =
       PendingEphemeralContainer::DestroyAndTakeKey(
           std::move(pending_container));
   if (!pre_minted_access_token.has_value() ||
@@ -274,9 +276,9 @@ void TabContextSyncServiceImpl::UploadPageContext(
   }
 
   const GaiaId expected_gaia_id = GetTrackedGaiaId();
-  const syncer::AgileSymmetricKeySet* key_set =
+  const crypto::tink::KeysetHandle* key_set =
       GetEncryptionKeyForContainer(container_id, expected_gaia_id);
-  if (expected_gaia_id.empty() || !key_set || key_set->size() == 0) {
+  if (expected_gaia_id.empty() || !key_set) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(std::move(callback), UploadOutcome::kFailed));
     return;
@@ -286,8 +288,8 @@ void TabContextSyncServiceImpl::UploadPageContext(
   // UI thread while preserving FIFO ordering across uploads.
   backend_task_runner_->PostTaskAndReplyWithResult(
       FROM_HERE,
-      base::BindOnce(&CompressAndEncryptPageContextOnBackgroundThread,
-                     key_set->ToProto(), std::move(page_context)),
+      base::BindOnce(&CompressAndEncryptPageContextOnBackgroundThread, *key_set,
+                     std::move(page_context)),
       base::BindOnce(
           &TabContextSyncServiceImpl::OnPageContextCompressedAndEncrypted,
           weak_ptr_factory_.GetWeakPtr(), container_id, expected_gaia_id,
@@ -299,7 +301,7 @@ void TabContextSyncServiceImpl::OnPageContextCompressedAndEncrypted(
     const GaiaId& expected_gaia_id,
     const std::string& entry_id,
     base::OnceCallback<void(UploadOutcome)> callback,
-    std::optional<sync_pb::EncryptedData> encrypted_content) {
+    std::optional<std::string> encrypted_content) {
   if (!encrypted_content || GetTrackedGaiaId() != expected_gaia_id) {
     std::move(callback).Run(UploadOutcome::kFailed);
     return;
@@ -374,7 +376,7 @@ void TabContextSyncServiceImpl::OnEphemeralKeyFetchedForAccessToken(
     return;
   }
 
-  const syncer::AgileSymmetricKeySet* container_key_set =
+  const crypto::tink::KeysetHandle* container_key_set =
       container_bridge_->GetStoredEncryptionKeyForContainer(container_id);
   if (!container_key_set || GetTrackedGaiaId() != expected_gaia_id) {
     // The container could have been removed or the syncing account could have

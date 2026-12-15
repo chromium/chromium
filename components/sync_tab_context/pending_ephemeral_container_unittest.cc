@@ -9,21 +9,17 @@
 #include <optional>
 #include <queue>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 
-#include "base/containers/span.h"
 #include "base/test/bind.h"
 #include "base/test/mock_callback.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "base/uuid.h"
-#include "components/sync/model/crypto/agile_symmetric_key_set.h"
 #include "components/sync/model/entity_change.h"
 #include "components/sync/model/metadata_change_list.h"
-#include "components/sync/protocol/encryption.pb.h"
 #include "components/sync/protocol/entity_data.h"
 #include "components/sync/protocol/tab_context_container_access_token.pb.h"
 #include "components/sync/test/mock_data_type_local_change_processor.h"
@@ -136,9 +132,9 @@ TEST_F(PendingEphemeralContainerTest, ShouldCompleteOnFetchSuccess) {
 
   ASSERT_EQ(fetcher_.NumPendingFetches(), 1u);
   EXPECT_THAT(fetcher_.requested_gaia_ids(), ElementsAre(kTestGaiaId));
-  const uint32_t expected_primary_key_id =
-      pending_container->GetEncryptionKey().primary_key_id();
-  ASSERT_NE(expected_primary_key_id, 0u);
+  ASSERT_TRUE(pending_container->GetEncryptionKey().Validate().ok());
+  const int32_t expected_primary_key_id =
+      pending_container->GetEncryptionKey().GetPrimary().GetId();
 
   fetcher_.RespondWithSuccess("ephemeral_key_1");
 
@@ -147,11 +143,12 @@ TEST_F(PendingEphemeralContainerTest, ShouldCompleteOnFetchSuccess) {
       completion_future.Get();
   ASSERT_TRUE(completed_access_token.has_value());
 
-  std::unique_ptr<syncer::AgileSymmetricKeySet> taken_key_set =
+  std::unique_ptr<crypto::tink::KeysetHandle> taken_key_set =
       PendingEphemeralContainer::DestroyAndTakeKey(
           std::move(pending_container));
   ASSERT_THAT(taken_key_set, NotNull());
-  EXPECT_EQ(taken_key_set->primary_key_id(), expected_primary_key_id);
+  ASSERT_TRUE(taken_key_set->Validate().ok());
+  EXPECT_EQ(taken_key_set->GetPrimary().GetId(), expected_primary_key_id);
 
   sync_pb::TabContextContainerAccessToken token_proto;
   ASSERT_TRUE(token_proto.ParseFromString(*completed_access_token));
@@ -190,14 +187,15 @@ TEST_F(PendingEphemeralContainerTest,
       container_id, GaiaId(kTestGaiaId), &fetcher_, item_bridge_.get());
   pending_container->Start(completion_callback.Get());
 
-  const std::optional<sync_pb::EncryptedData> encrypted_content =
-      pending_container->GetEncryptionKey().Encrypt(
-          base::as_byte_span(std::string_view("payload")));
-  ASSERT_TRUE(encrypted_content.has_value());
+  std::unique_ptr<crypto::tink::Aead> aead =
+      pending_container->GetEncryptionKey()
+          .GetPrimitive<crypto::tink::Aead>(crypto::tink::ConfigAead2026())
+          .value();
 
   base::test::TestFuture<UploadOutcome> upload_future;
-  pending_container->QueueUploadItem("entry_1", *encrypted_content,
-                                     upload_future.GetCallback());
+  pending_container->QueueUploadItem(
+      "entry_1", aead->Encrypt("payload", /*associated_data=*/"").value(),
+      upload_future.GetCallback());
 
   std::string committed_storage_key;
   {
@@ -290,7 +288,7 @@ TEST_F(PendingEphemeralContainerTest,
   auto pending_container = std::make_unique<PendingEphemeralContainer>(
       container_id, GaiaId(kTestGaiaId), &fetcher_, item_bridge_.get());
   pending_container->Start(completion_callback.Get());
-  pending_container->QueueUploadItem("entry_1", sync_pb::EncryptedData(),
+  pending_container->QueueUploadItem("entry_1", "encrypted_content",
                                      upload_callback.Get());
   pending_container->QueueGetContainerAccessToken(token_callback.Get());
 
@@ -324,7 +322,7 @@ TEST_F(PendingEphemeralContainerTest,
   auto pending_container = std::make_unique<PendingEphemeralContainer>(
       container_id, GaiaId(kTestGaiaId), &fetcher_, item_bridge_.get());
   pending_container->Start(completion_callback.Get());
-  pending_container->QueueUploadItem("entry_1", sync_pb::EncryptedData(),
+  pending_container->QueueUploadItem("entry_1", "encrypted_content",
                                      upload_callback.Get());
   pending_container->QueueGetContainerAccessToken(token_callback.Get());
 
@@ -354,7 +352,7 @@ TEST_F(PendingEphemeralContainerTest,
   auto pending_container = std::make_unique<PendingEphemeralContainer>(
       container_id, GaiaId(kTestGaiaId), &fetcher_, item_bridge_.get());
   pending_container->Start(completion_callback.Get());
-  pending_container->QueueUploadItem("entry_1", sync_pb::EncryptedData(),
+  pending_container->QueueUploadItem("entry_1", "encrypted_content",
                                      upload_callback.Get());
   pending_container->QueueGetContainerAccessToken(token_callback.Get());
 
@@ -385,7 +383,7 @@ TEST_F(PendingEphemeralContainerTest,
   auto pending_container = std::make_unique<PendingEphemeralContainer>(
       container_id, GaiaId(kTestGaiaId), &fetcher_, item_bridge_.get());
   pending_container->Start(completion_callback.Get());
-  pending_container->QueueUploadItem("entry_1", sync_pb::EncryptedData(),
+  pending_container->QueueUploadItem("entry_1", "encrypted_content",
                                      upload_callback.Get());
   pending_container->QueueGetContainerAccessToken(token_callback.Get());
 
@@ -437,7 +435,7 @@ TEST_F(PendingEphemeralContainerTest,
   pending_container->Start(completion_future.GetCallback());
 
   base::test::TestFuture<UploadOutcome> upload_future;
-  pending_container->QueueUploadItem("entry_1", sync_pb::EncryptedData(),
+  pending_container->QueueUploadItem("entry_1", "encrypted_content",
                                      upload_future.GetCallback());
 
   base::test::TestFuture<std::optional<std::string>> token_future;

@@ -16,7 +16,6 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/uuid.h"
-#include "components/sync/model/crypto/agile_symmetric_key_set.h"
 #include "components/sync/model/data_type_store.h"
 #include "components/sync/model/metadata_batch.h"
 #include "components/sync/model/metadata_change_list.h"
@@ -26,19 +25,48 @@
 #include "components/sync/protocol/entity_specifics.pb.h"
 #include "components/sync_tab_context/container_id.h"
 #include "google_apis/gaia/gaia_id.h"
+#include "third_party/tink/src/tink/aead.h"
+#include "third_party/tink/src/tink/aead/config_2026.h"
+#include "third_party/tink/src/tink/insecure_secret_key_access.h"
+#include "third_party/tink/src/tink/keyset_handle.h"
+#include "third_party/tink/src/tink/proto_keyset_format.h"
+#include "third_party/tink/src/tink/secret_data.h"
 
 namespace sync_tab_context {
 
 namespace {
 
+std::unique_ptr<crypto::tink::KeysetHandle> ParseAeadKeyset(
+    std::string_view serialized_keyset) {
+  if (serialized_keyset.empty()) {
+    return nullptr;
+  }
+  // `auto` avoids naming StatusOr, which is banned by Chromium presubmit.
+  auto keyset_handle = crypto::tink::ParseKeysetFromProtoKeysetFormat(
+      serialized_keyset, crypto::tink::InsecureSecretKeyAccess::Get());
+  if (!keyset_handle.ok() || !keyset_handle->Validate().ok() ||
+      !keyset_handle
+           ->GetPrimitive<crypto::tink::Aead>(crypto::tink::ConfigAead2026())
+           .ok()) {
+    return nullptr;
+  }
+  return std::make_unique<crypto::tink::KeysetHandle>(
+      *std::move(keyset_handle));
+}
+
 sync_pb::EncryptedTabContextContainerSpecifics ToLocalStoreSpecifics(
     const ContainerId& container_id,
-    const syncer::AgileSymmetricKeySet* key_set,
+    const crypto::tink::KeysetHandle* key_set,
     std::optional<std::string_view> pre_minted_access_token) {
   sync_pb::EncryptedTabContextContainerSpecifics specifics;
   specifics.set_uuid(container_id.value().AsLowercaseString());
   if (key_set) {
-    *specifics.mutable_deprecated_encryption_key() = key_set->ToProto();
+    CHECK(key_set->Validate().ok());
+    const crypto::tink::SecretData serialized_keyset =
+        crypto::tink::SerializeKeysetToProtoKeysetFormat(
+            *key_set, crypto::tink::InsecureSecretKeyAccess::Get())
+            .value();
+    specifics.set_encryption_key(std::string(serialized_keyset.AsStringView()));
   }
   if (pre_minted_access_token.has_value()) {
     specifics.set_container_access_token(std::string(*pre_minted_access_token));
@@ -48,15 +76,15 @@ sync_pb::EncryptedTabContextContainerSpecifics ToLocalStoreSpecifics(
 
 std::unique_ptr<syncer::EntityData> ToEntityData(
     const ContainerId& container_id,
-    const syncer::AgileSymmetricKeySet* key_set,
+    const crypto::tink::KeysetHandle* key_set,
     std::optional<std::string_view> pre_minted_access_token) {
   auto entity_data = std::make_unique<syncer::EntityData>();
   sync_pb::EncryptedTabContextContainerSpecifics* specifics =
       entity_data->specifics.mutable_encrypted_tab_context_container();
-  // If `pre_minted_access_token` is present, omit `deprecated_encryption_key`
-  // from the specifics handed to the Sync processor so that the raw key is
-  // never uploaded to the Sync server for ephemeral containers.
-  const syncer::AgileSymmetricKeySet* sync_key_set =
+  // If `pre_minted_access_token` is present, omit `encryption_key` from the
+  // specifics handed to the Sync processor so that the raw key is never
+  // uploaded to the Sync server for ephemeral containers.
+  const crypto::tink::KeysetHandle* sync_key_set =
       pre_minted_access_token.has_value() ? nullptr : key_set;
   *specifics = ToLocalStoreSpecifics(container_id, sync_key_set,
                                      pre_minted_access_token);
@@ -70,18 +98,14 @@ bool AreSpecificsValid(
     return false;
   }
 
-  if (!specifics.has_deprecated_encryption_key() &&
+  if (!specifics.has_encryption_key() &&
       !specifics.has_container_access_token()) {
     return false;
   }
 
-  if (specifics.has_deprecated_encryption_key()) {
-    std::unique_ptr<syncer::AgileSymmetricKeySet> encryption_key =
-        syncer::AgileSymmetricKeySet::FromProto(
-            specifics.deprecated_encryption_key());
-    if (!encryption_key || encryption_key->size() == 0) {
-      return false;
-    }
+  if (specifics.has_encryption_key() &&
+      !ParseAeadKeyset(specifics.encryption_key())) {
+    return false;
   }
 
   if (specifics.has_container_access_token() &&
@@ -95,7 +119,7 @@ bool AreSpecificsValid(
 }  // namespace
 
 TabContextContainerSyncBridge::Entry::Entry(
-    std::unique_ptr<syncer::AgileSymmetricKeySet> key_set,
+    std::unique_ptr<crypto::tink::KeysetHandle> key_set,
     std::optional<std::string> pre_minted_access_token)
     : key_set(std::move(key_set)),
       pre_minted_access_token(std::move(pre_minted_access_token)) {}
@@ -123,14 +147,14 @@ TabContextContainerSyncBridge::~TabContextContainerSyncBridge() {
 
 void TabContextContainerSyncBridge::CreateContainer(
     const ContainerId& container_id,
-    std::unique_ptr<syncer::AgileSymmetricKeySet> key_set,
+    std::unique_ptr<crypto::tink::KeysetHandle> key_set,
     std::optional<std::string> pre_minted_access_token) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(change_processor()->IsTrackingMetadata());
   CHECK(store_);
   CHECK(container_id.value().is_valid());
   CHECK(key_set);
-  CHECK_GT(key_set->size(), 0u);
+  CHECK(key_set->Validate().ok());
   CHECK(!pre_minted_access_token.has_value() ||
         !pre_minted_access_token->empty());
 
@@ -158,7 +182,7 @@ void TabContextContainerSyncBridge::CreateContainer(
       Entry(std::move(key_set), std::move(pre_minted_access_token)));
 }
 
-const syncer::AgileSymmetricKeySet*
+const crypto::tink::KeysetHandle*
 TabContextContainerSyncBridge::GetStoredEncryptionKeyForContainer(
     const ContainerId& container_id) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -219,7 +243,7 @@ TabContextContainerSyncBridge::ApplyIncrementalSyncChanges(
 
         const ContainerId container_id(
             base::Uuid::ParseCaseInsensitive(specifics.uuid()));
-        std::unique_ptr<syncer::AgileSymmetricKeySet> encryption_key =
+        std::unique_ptr<crypto::tink::KeysetHandle> encryption_key =
             ExtractOrPreserveEncryptionKey(container_id, specifics);
         std::optional<std::string> pre_minted_access_token =
             specifics.has_container_access_token()
@@ -313,21 +337,20 @@ bool TabContextContainerSyncBridge::IsEntityDataValid(
       entity_data.specifics.encrypted_tab_context_container());
 }
 
-std::unique_ptr<syncer::AgileSymmetricKeySet>
+std::unique_ptr<crypto::tink::KeysetHandle>
 TabContextContainerSyncBridge::ExtractOrPreserveEncryptionKey(
     const ContainerId& container_id,
     const sync_pb::EncryptedTabContextContainerSpecifics& specifics) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (specifics.has_deprecated_encryption_key()) {
-    return syncer::AgileSymmetricKeySet::FromProto(
-        specifics.deprecated_encryption_key());
+  if (specifics.has_encryption_key()) {
+    return ParseAeadKeyset(specifics.encryption_key());
   }
-  if (const syncer::AgileSymmetricKeySet* existing_key =
+  if (const crypto::tink::KeysetHandle* existing_key =
           GetStoredEncryptionKeyForContainer(container_id)) {
     // Preserve any locally stored encryption key for an ephemeral container
     // that originated on this device, since the Sync server only stores
     // `container_access_token` for ephemeral containers.
-    return syncer::AgileSymmetricKeySet::FromProto(existing_key->ToProto());
+    return std::make_unique<crypto::tink::KeysetHandle>(*existing_key);
   }
   return nullptr;
 }
@@ -368,10 +391,9 @@ void TabContextContainerSyncBridge::OnReadAllDataAndMetadata(
     }
     const ContainerId container_id(
         base::Uuid::ParseCaseInsensitive(specifics.uuid()));
-    std::unique_ptr<syncer::AgileSymmetricKeySet> encryption_key =
-        specifics.has_deprecated_encryption_key()
-            ? syncer::AgileSymmetricKeySet::FromProto(
-                  specifics.deprecated_encryption_key())
+    std::unique_ptr<crypto::tink::KeysetHandle> encryption_key =
+        specifics.has_encryption_key()
+            ? ParseAeadKeyset(specifics.encryption_key())
             : nullptr;
     std::optional<std::string> pre_minted_access_token =
         specifics.has_container_access_token()

@@ -18,7 +18,6 @@
 #include "components/sync/model/entity_change.h"
 #include "components/sync/model/metadata_change_list.h"
 #include "components/sync/protocol/encrypted_tab_context_item_specifics.pb.h"
-#include "components/sync/protocol/encryption.pb.h"
 #include "components/sync/protocol/entity_data.h"
 #include "components/sync/protocol/entity_metadata.pb.h"
 #include "components/sync/test/mock_data_type_local_change_processor.h"
@@ -50,9 +49,6 @@ TEST_F(TabContextItemSyncBridgeTest,
        ShouldUploadItemAndRunCallbackOnCommitSuccess) {
   const ContainerId container_id(base::Uuid::GenerateRandomV4());
   const std::string item_id = "item123";
-  sync_pb::EncryptedData encrypted_data;
-  encrypted_data.set_key_name("key_name");
-  encrypted_data.set_blob("encrypted_blob");
 
   std::string captured_storage_key;
   ON_CALL(mock_processor_, IsTrackingMetadata).WillByDefault(Return(true));
@@ -67,7 +63,7 @@ TEST_F(TabContextItemSyncBridgeTest,
       });
 
   base::test::TestFuture<UploadOutcome> upload_future;
-  bridge_->UploadItem(container_id, item_id, std::move(encrypted_data),
+  bridge_->UploadItem(container_id, item_id, "encrypted_blob",
                       upload_future.GetCallback());
   EXPECT_FALSE(upload_future.IsReady());
 
@@ -83,13 +79,12 @@ TEST_F(TabContextItemSyncBridgeTest,
        ShouldNotUploadItemWhenNotTrackingMetadata) {
   const ContainerId container_id(base::Uuid::GenerateRandomV4());
   const std::string item_id = "item123";
-  sync_pb::EncryptedData encrypted_data;
 
   ON_CALL(mock_processor_, IsTrackingMetadata).WillByDefault(Return(false));
   EXPECT_CALL(mock_processor_, Put).Times(0);
 
   base::test::TestFuture<UploadOutcome> upload_future;
-  bridge_->UploadItem(container_id, item_id, std::move(encrypted_data),
+  bridge_->UploadItem(container_id, item_id, "encrypted_blob",
                       upload_future.GetCallback());
   EXPECT_EQ(upload_future.Get(), UploadOutcome::kFailed);
 }
@@ -107,7 +102,7 @@ TEST_F(TabContextItemSyncBridgeTest,
   ON_CALL(mock_processor_, IsTrackingMetadata).WillByDefault(Return(true));
 
   base::test::TestFuture<UploadOutcome> upload_future;
-  bridge_->UploadItem(container_id, item_id, sync_pb::EncryptedData(),
+  bridge_->UploadItem(container_id, item_id, "encrypted_blob",
                       upload_future.GetCallback());
   EXPECT_FALSE(upload_future.IsReady());
 
@@ -144,7 +139,7 @@ TEST_F(TabContextItemSyncBridgeTest,
   ON_CALL(mock_processor_, IsTrackingMetadata).WillByDefault(Return(true));
 
   base::test::TestFuture<UploadOutcome> upload_future;
-  bridge_->UploadItem(container_id, item_id, sync_pb::EncryptedData(),
+  bridge_->UploadItem(container_id, item_id, "encrypted_blob",
                       upload_future.GetCallback());
   EXPECT_FALSE(upload_future.IsReady());
 
@@ -174,7 +169,7 @@ TEST_F(TabContextItemSyncBridgeTest,
   ON_CALL(mock_processor_, IsTrackingMetadata).WillByDefault(Return(true));
 
   base::test::TestFuture<UploadOutcome> upload_future;
-  bridge_->UploadItem(container_id, item_id, sync_pb::EncryptedData(),
+  bridge_->UploadItem(container_id, item_id, "encrypted_blob",
                       upload_future.GetCallback());
   EXPECT_FALSE(upload_future.IsReady());
 
@@ -187,14 +182,11 @@ TEST_F(TabContextItemSyncBridgeTest, ShouldReturnInFlightDataForCommit) {
   const std::string item_id = "item123";
   const std::string storage_key =
       container_id.value().AsLowercaseString() + ":" + item_id;
-  sync_pb::EncryptedData encrypted_data;
-  encrypted_data.set_key_name("key_name");
-  encrypted_data.set_blob("encrypted_blob");
 
   ON_CALL(mock_processor_, IsTrackingMetadata).WillByDefault(Return(true));
 
   base::test::TestFuture<UploadOutcome> upload_future;
-  bridge_->UploadItem(container_id, item_id, std::move(encrypted_data),
+  bridge_->UploadItem(container_id, item_id, "encrypted_blob",
                       upload_future.GetCallback());
 
   std::unique_ptr<syncer::DataBatch> commit_batch =
@@ -204,8 +196,7 @@ TEST_F(TabContextItemSyncBridgeTest, ShouldReturnInFlightDataForCommit) {
   syncer::KeyAndData key_and_data = commit_batch->Next();
   EXPECT_EQ(key_and_data.first, storage_key);
   EXPECT_EQ(key_and_data.second->specifics.encrypted_tab_context_item()
-                .deprecated_encrypted_content()
-                .blob(),
+                .encrypted_content(),
             "encrypted_blob");
   EXPECT_FALSE(commit_batch->HasNext());
 
@@ -224,14 +215,11 @@ TEST_F(TabContextItemSyncBridgeTest, ShouldReturnInFlightDataForDebugging) {
   const std::string item_id = "item123";
   const std::string storage_key =
       container_id.value().AsLowercaseString() + ":" + item_id;
-  sync_pb::EncryptedData encrypted_data;
-  encrypted_data.set_key_name("key_name");
-  encrypted_data.set_blob("encrypted_blob");
 
   ON_CALL(mock_processor_, IsTrackingMetadata).WillByDefault(Return(true));
 
   base::test::TestFuture<UploadOutcome> upload_future;
-  bridge_->UploadItem(container_id, item_id, std::move(encrypted_data),
+  bridge_->UploadItem(container_id, item_id, "encrypted_blob",
                       upload_future.GetCallback());
 
   std::unique_ptr<syncer::DataBatch> debug_batch =
@@ -241,8 +229,7 @@ TEST_F(TabContextItemSyncBridgeTest, ShouldReturnInFlightDataForDebugging) {
   syncer::KeyAndData key_and_data = debug_batch->Next();
   EXPECT_EQ(key_and_data.first, storage_key);
   EXPECT_EQ(key_and_data.second->specifics.encrypted_tab_context_item()
-                .deprecated_encrypted_content()
-                .blob(),
+                .encrypted_content(),
             "encrypted_blob");
   EXPECT_FALSE(debug_batch->HasNext());
 
@@ -280,7 +267,7 @@ TEST_F(TabContextItemSyncBridgeTest, ShouldValidateEntityData) {
       valid_entity.specifics.mutable_encrypted_tab_context_item();
   specifics->set_container_id(container_id.value().AsLowercaseString());
   specifics->set_item_id("item1");
-  specifics->mutable_deprecated_encrypted_content()->set_blob("blob");
+  specifics->set_encrypted_content("blob");
 
   EXPECT_TRUE(bridge_->IsEntityDataValid(valid_entity));
 
@@ -289,7 +276,7 @@ TEST_F(TabContextItemSyncBridgeTest, ShouldValidateEntityData) {
       invalid_container_entity.specifics.mutable_encrypted_tab_context_item();
   invalid_spec1->set_container_id("not-a-uuid");
   invalid_spec1->set_item_id("item1");
-  invalid_spec1->mutable_deprecated_encrypted_content()->set_blob("blob");
+  invalid_spec1->set_encrypted_content("blob");
 
   EXPECT_FALSE(bridge_->IsEntityDataValid(invalid_container_entity));
 
@@ -297,9 +284,17 @@ TEST_F(TabContextItemSyncBridgeTest, ShouldValidateEntityData) {
   sync_pb::EncryptedTabContextItemSpecifics* invalid_spec2 =
       missing_item_entity.specifics.mutable_encrypted_tab_context_item();
   invalid_spec2->set_container_id(container_id.value().AsLowercaseString());
-  invalid_spec2->mutable_deprecated_encrypted_content()->set_blob("blob");
+  invalid_spec2->set_encrypted_content("blob");
 
   EXPECT_FALSE(bridge_->IsEntityDataValid(missing_item_entity));
+
+  syncer::EntityData missing_content_entity;
+  sync_pb::EncryptedTabContextItemSpecifics* invalid_spec3 =
+      missing_content_entity.specifics.mutable_encrypted_tab_context_item();
+  invalid_spec3->set_container_id(container_id.value().AsLowercaseString());
+  invalid_spec3->set_item_id("item1");
+
+  EXPECT_FALSE(bridge_->IsEntityDataValid(missing_content_entity));
 }
 
 }  // namespace

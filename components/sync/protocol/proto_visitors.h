@@ -723,6 +723,7 @@ VISIT_PROTO_FIELDS(const sync_pb::EncryptedTabContextItemSpecifics& proto) {
   VISIT(container_id);
   VISIT(item_id);
   VISIT(deprecated_encrypted_content);
+  VISIT_BYTES(encrypted_content);
 }
 
 VISIT_PROTO_FIELDS(
@@ -730,6 +731,7 @@ VISIT_PROTO_FIELDS(
   VISIT(uuid);
   VISIT(deprecated_encryption_key);
   VISIT_BYTES(container_access_token);
+  VISIT_SECRET(encryption_key);
 }
 
 VISIT_PROTO_FIELDS(const sync_pb::EntityMetadata& proto) {
@@ -1684,6 +1686,7 @@ VISIT_PROTO_FIELDS(
   VISIT(deprecated_container_key);
   VISIT(obfuscated_gaia_id);
   VISIT(container_id);
+  VISIT_SECRET(container_key);
 }
 
 VISIT_PROTO_FIELDS(const sync_pb::TabContextContainerAccessToken& proto) {

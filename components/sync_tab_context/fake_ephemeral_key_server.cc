@@ -10,7 +10,6 @@
 #include <string>
 #include <string_view>
 #include <utility>
-#include <vector>
 
 #include "base/containers/map_util.h"
 #include "base/strings/strcat.h"
@@ -18,7 +17,6 @@
 #include "base/strings/string_util.h"
 #include "base/time/time.h"
 #include "base/uuid.h"
-#include "components/sync/model/crypto/agile_symmetric_key_set.h"
 #include "components/sync/protocol/encrypted_tab_context_item_specifics.pb.h"
 #include "components/sync/protocol/tab_context_container_access_token.pb.h"
 #include "components/sync_tab_context/container_id.h"
@@ -54,6 +52,21 @@ std::unique_ptr<net::test_server::HttpResponse> CreateErrorResponse(
 // static
 GURL FakeEphemeralKeyServer::GetServerURL(const GURL& base_url) {
   return base_url.Resolve(kServerPath);
+}
+
+// static
+std::string
+FakeEphemeralKeyServer::GenerateSerializedContainerKeysetForTesting() {
+  std::unique_ptr<crypto::tink::KeysetHandle> keyset_handle =
+      crypto::tink::KeysetHandle::GenerateNew(
+          crypto::tink::AeadKeyTemplates::Aes256Gcm(),
+          crypto::tink::KeyGenConfigAead2026())
+          .value();
+  const crypto::tink::SecretData serialized_keyset =
+      crypto::tink::SerializeKeysetToProtoKeysetFormat(
+          *keyset_handle, crypto::tink::InsecureSecretKeyAccess::Get())
+          .value();
+  return std::string(serialized_keyset.AsStringView());
 }
 
 FakeEphemeralKeyServer::FakeEphemeralKeyServer(const GURL& base_url)
@@ -134,29 +147,41 @@ void FakeEphemeralKeyServer::SetHttpErrorToReturn(
 
 std::optional<std::string> FakeEphemeralKeyServer::DecryptContent(
     std::string_view serialized_access_token,
-    const sync_pb::EncryptedData& encrypted_content) const {
+    std::string_view encrypted_content) const {
   const std::optional<sync_pb::TabContextContainerAccessToken::Payload>
       payload = DecryptTokenPayload(serialized_access_token);
   if (!payload.has_value()) {
     return std::nullopt;
   }
 
-  const std::unique_ptr<syncer::AgileSymmetricKeySet> container_key_set =
-      syncer::AgileSymmetricKeySet::FromProto(
-          payload->deprecated_container_key());
-  if (!container_key_set) {
+  if (payload->container_key().empty() || encrypted_content.empty()) {
     return std::nullopt;
   }
 
-  const std::optional<std::vector<uint8_t>> decrypted_content_bytes =
-      container_key_set->Decrypt(encrypted_content);
-  if (!decrypted_content_bytes.has_value()) {
+  // `auto` avoids naming StatusOr, which is banned by Chromium presubmit.
+  auto container_key_set = crypto::tink::ParseKeysetFromProtoKeysetFormat(
+      payload->container_key(), crypto::tink::InsecureSecretKeyAccess::Get());
+  if (!container_key_set.ok()) {
+    return std::nullopt;
+  }
+
+  std::unique_ptr<crypto::tink::Aead> aead =
+      container_key_set
+          ->GetPrimitive<crypto::tink::Aead>(crypto::tink::ConfigAead2026())
+          .value_or(nullptr);
+  if (!aead) {
+    return std::nullopt;
+  }
+
+  // `auto` avoids naming StatusOr, which is banned by Chromium presubmit.
+  auto decrypted_content_bytes =
+      aead->Decrypt(encrypted_content, /*associated_data=*/"");
+  if (!decrypted_content_bytes.ok()) {
     return std::nullopt;
   }
 
   sync_pb::TabContextItemContent item_content;
-  if (!item_content.ParseFromArray(decrypted_content_bytes->data(),
-                                   decrypted_content_bytes->size())) {
+  if (!item_content.ParseFromString(*decrypted_content_bytes)) {
     return std::nullopt;
   }
 

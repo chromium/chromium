@@ -16,16 +16,15 @@
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
 #include "base/timer/timer.h"
-#include "components/sync/protocol/encryption.pb.h"
 #include "components/sync_tab_context/container_id.h"
 #include "components/sync_tab_context/ephemeral_key_fetcher.h"
 #include "components/sync_tab_context/upload_outcome.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "net/base/backoff_entry.h"
 
-namespace syncer {
-class AgileSymmetricKeySet;
-}  // namespace syncer
+namespace crypto::tink {
+class KeysetHandle;
+}  // namespace crypto::tink
 
 namespace sync_tab_context {
 
@@ -36,10 +35,10 @@ class TabContextItemSyncBridge;
 //
 // An instance of `PendingEphemeralContainer` is created when a container is
 // requested without an active Trusted Vault passphrase. It immediately
-// generates a random container `AgileSymmetricKeySet` so that callers can start
-// compressing and encrypting page context right away, while asynchronously
-// fetching an ephemeral key from `EphemeralKeyFetcher` (retrying with
-// exponential backoff on transient failures) to build a
+// generates a random container Tink AEAD `KeysetHandle` so that callers can
+// start compressing and encrypting page context right away, while
+// asynchronously fetching an ephemeral key from `EphemeralKeyFetcher` (retrying
+// with exponential backoff on transient failures) to build a
 // `TabContextContainerAccessToken`.
 //
 // Any encrypted item uploads (`QueueUploadItem()`) or access token requests
@@ -74,7 +73,7 @@ class PendingEphemeralContainer {
 
   // Destroys `pending_container` and returns ownership of its encryption key
   // set. `pending_container` must not be null.
-  static std::unique_ptr<syncer::AgileSymmetricKeySet> DestroyAndTakeKey(
+  static std::unique_ptr<crypto::tink::KeysetHandle> DestroyAndTakeKey(
       std::unique_ptr<PendingEphemeralContainer> pending_container);
 
   // Generates a random container encryption key immediately. `Start()` must be
@@ -110,15 +109,15 @@ class PendingEphemeralContainer {
   const GaiaId& gaia_id() const { return gaia_id_; }
 
   // Returns the generated encryption key set for this pending container.
-  // Guaranteed to be non-empty.
-  const syncer::AgileSymmetricKeySet& GetEncryptionKey() const;
+  // Guaranteed to be valid and non-empty.
+  const crypto::tink::KeysetHandle& GetEncryptionKey() const;
 
   // Queues an encrypted item upload to be forwarded to `item_bridge_` (or
   // failed with `UploadOutcome::kFailed` if the fetch permanently fails)
   // immediately after `Start()`'s `completion_callback` returns, or failed with
   // `UploadOutcome::kFailed` if `this` is destroyed before completion.
   void QueueUploadItem(const std::string& item_id,
-                       sync_pb::EncryptedData encrypted_content,
+                       std::string encrypted_content,
                        UploadCallback callback);
 
   // Queues `callback` to be invoked with the container access token (or
@@ -143,7 +142,7 @@ class PendingEphemeralContainer {
   const raw_ref<EphemeralKeyFetcher> ephemeral_key_fetcher_;
   const raw_ref<TabContextItemSyncBridge> item_bridge_;
 
-  std::unique_ptr<syncer::AgileSymmetricKeySet> key_set_;
+  std::unique_ptr<crypto::tink::KeysetHandle> key_set_;
   CompletionCallback completion_callback_;
   net::BackoffEntry backoff_entry_;
   base::OneShotTimer retry_timer_;

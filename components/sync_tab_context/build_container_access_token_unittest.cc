@@ -10,7 +10,6 @@
 
 #include "base/time/time.h"
 #include "base/uuid.h"
-#include "components/sync/model/crypto/agile_symmetric_key_set.h"
 #include "components/sync/protocol/tab_context_container_access_token.pb.h"
 #include "components/sync_tab_context/container_id.h"
 #include "components/sync_tab_context/ephemeral_key_fetcher.h"
@@ -21,7 +20,10 @@
 #include "third_party/tink/src/tink/aead/aead_key_templates.h"
 #include "third_party/tink/src/tink/aead/config_2026.h"
 #include "third_party/tink/src/tink/aead/key_gen_config_2026.h"
+#include "third_party/tink/src/tink/insecure_secret_key_access.h"
 #include "third_party/tink/src/tink/keyset_handle.h"
+#include "third_party/tink/src/tink/proto_keyset_format.h"
+#include "third_party/tink/src/tink/secret_data.h"
 
 namespace sync_tab_context {
 namespace {
@@ -33,11 +35,11 @@ ContainerId CreateTestContainerId() {
   return ContainerId(base::Uuid::ParseLowercase(kTestContainerUuid));
 }
 
-std::unique_ptr<syncer::AgileSymmetricKeySet> CreateTestKeySet() {
-  std::unique_ptr<syncer::AgileSymmetricKeySet> key_set =
-      syncer::AgileSymmetricKeySet::CreateEmpty();
-  key_set->RotatePrimaryToNewlyGeneratedRandomKey();
-  return key_set;
+std::unique_ptr<crypto::tink::KeysetHandle> CreateTestContainerKeyset() {
+  return crypto::tink::KeysetHandle::GenerateNew(
+             crypto::tink::AeadKeyTemplates::Aes256Gcm(),
+             crypto::tink::KeyGenConfigAead2026())
+      .value();
 }
 
 std::unique_ptr<crypto::tink::KeysetHandle> CreateTestEphemeralKeyset() {
@@ -48,8 +50,14 @@ std::unique_ptr<crypto::tink::KeysetHandle> CreateTestEphemeralKeyset() {
 }
 
 TEST(BuildContainerAccessTokenTest, ShouldBuildAccessTokenAndEncryptPayload) {
-  std::unique_ptr<syncer::AgileSymmetricKeySet> container_key_set =
-      CreateTestKeySet();
+  std::unique_ptr<crypto::tink::KeysetHandle> container_key_set =
+      CreateTestContainerKeyset();
+  const crypto::tink::SecretData serialized_container_keyset =
+      crypto::tink::SerializeKeysetToProtoKeysetFormat(
+          *container_key_set, crypto::tink::InsecureSecretKeyAccess::Get())
+          .value();
+  const std::string expected_serialized_container_keyset(
+      serialized_container_keyset.AsStringView());
   std::unique_ptr<crypto::tink::KeysetHandle> ephemeral_keyset =
       CreateTestEphemeralKeyset();
   std::unique_ptr<crypto::tink::Aead> ephemeral_aead_for_encryption =
@@ -86,15 +94,14 @@ TEST(BuildContainerAccessTokenTest, ShouldBuildAccessTokenAndEncryptPayload) {
           .value();
   sync_pb::TabContextContainerAccessToken::Payload payload;
   ASSERT_TRUE(payload.ParseFromString(decrypted_payload_bytes));
-  EXPECT_EQ(payload.deprecated_container_key().SerializeAsString(),
-            container_key_set->ToProto().SerializeAsString());
+  EXPECT_EQ(payload.container_key(), expected_serialized_container_keyset);
   EXPECT_EQ(payload.obfuscated_gaia_id(), kTestGaiaId.ToString());
   EXPECT_EQ(payload.container_id(), kTestContainerUuid);
 }
 
 TEST(BuildContainerAccessTokenTest, ShouldOmitExpireTimeWhenNull) {
-  std::unique_ptr<syncer::AgileSymmetricKeySet> container_key_set =
-      CreateTestKeySet();
+  std::unique_ptr<crypto::tink::KeysetHandle> container_key_set =
+      CreateTestContainerKeyset();
 
   EphemeralKeyFetcher::Result ephemeral_key_result(
       CreateTestEphemeralKeyset()

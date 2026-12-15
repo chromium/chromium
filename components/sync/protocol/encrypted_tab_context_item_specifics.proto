@@ -14,7 +14,7 @@ package sync_pb;
 import "components/sync/protocol/encryption.proto";
 
 // Plaintext content serialized and encrypted into
-// EncryptedTabContextItemSpecifics.deprecated_encrypted_content.
+// EncryptedTabContextItemSpecifics.encrypted_content.
 message TabContextItemContent {
   oneof content {
     // Uncompressed payload bytes.
@@ -30,7 +30,10 @@ message EncryptedTabContextItemSpecifics {
   optional string container_id = 1;
   // Unique identifier for the item within the container (arbitrary string).
   optional string item_id = 2;
-  // Encrypted serialized TabContextItemContent proto, encrypted with the
-  // container's encryption key.
+  // Deprecated in M161; replaced by `encrypted_content`.
   optional EncryptedData deprecated_encrypted_content = 3;
+  // Tink AEAD ciphertext of the serialized `TabContextItemContent` proto,
+  // encrypted with empty associated data using the container's encryption key.
+  // Replaces `deprecated_encrypted_content` in M161.
+  optional bytes encrypted_content = 4;
 }

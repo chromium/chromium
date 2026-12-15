@@ -20,10 +20,14 @@ message TabContextContainerAccessToken {
   // Plaintext structure serialized and encrypted into `encrypted_payload`
   // using the ephemeral key identified by `name`.
   message Payload {
+    // Deprecated in M161; replaced by `container_key`.
     optional AgileSymmetricKeySet deprecated_container_key = 1;
     optional string obfuscated_gaia_id = 2;
     // Lowercase string representation of a base::Uuid.
     optional string container_id = 3;
+    // Serialized Tink AEAD keyset (`ProtoKeysetFormat`) used to encrypt items
+    // in this container. Replaces `deprecated_container_key` in M161.
+    optional bytes container_key = 4;
   }
 
   optional string name = 1;

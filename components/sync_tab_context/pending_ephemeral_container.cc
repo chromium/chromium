@@ -22,9 +22,7 @@
 #include "base/sequence_checker.h"
 #include "base/time/time.h"
 #include "base/uuid.h"
-#include "components/sync/model/crypto/agile_symmetric_key_set.h"
 #include "components/sync/model/data_type_local_change_processor.h"
-#include "components/sync/protocol/encryption.pb.h"
 #include "components/sync_tab_context/build_container_access_token.h"
 #include "components/sync_tab_context/container_id.h"
 #include "components/sync_tab_context/ephemeral_key_fetcher.h"
@@ -32,6 +30,9 @@
 #include "components/sync_tab_context/upload_outcome.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "net/base/backoff_entry.h"
+#include "third_party/tink/src/tink/aead/aead_key_templates.h"
+#include "third_party/tink/src/tink/aead/key_gen_config_2026.h"
+#include "third_party/tink/src/tink/keyset_handle.h"
 
 namespace sync_tab_context {
 
@@ -66,18 +67,11 @@ constexpr net::BackoffEntry::Policy kBackoffPolicy = {
     false,
 };
 
-std::unique_ptr<syncer::AgileSymmetricKeySet> CreateRandomKeySet() {
-  std::unique_ptr<syncer::AgileSymmetricKeySet> key_set =
-      syncer::AgileSymmetricKeySet::CreateEmpty();
-  key_set->RotatePrimaryToNewlyGeneratedRandomKey();
-  return key_set;
-}
-
 }  // namespace
 
 struct PendingEphemeralContainer::QueuedItemUpload {
   QueuedItemUpload(std::string item_id,
-                   sync_pb::EncryptedData encrypted_content,
+                   std::string encrypted_content,
                    UploadCallback callback)
       : item_id(std::move(item_id)),
         encrypted_content(std::move(encrypted_content)),
@@ -87,12 +81,12 @@ struct PendingEphemeralContainer::QueuedItemUpload {
   ~QueuedItemUpload() = default;
 
   std::string item_id;
-  sync_pb::EncryptedData encrypted_content;
+  std::string encrypted_content;
   UploadCallback callback;
 };
 
 // static
-std::unique_ptr<syncer::AgileSymmetricKeySet>
+std::unique_ptr<crypto::tink::KeysetHandle>
 PendingEphemeralContainer::DestroyAndTakeKey(
     std::unique_ptr<PendingEphemeralContainer> pending_container) {
   CHECK(pending_container);
@@ -109,12 +103,15 @@ PendingEphemeralContainer::PendingEphemeralContainer(
       gaia_id_(std::move(gaia_id)),
       ephemeral_key_fetcher_(CHECK_DEREF(ephemeral_key_fetcher)),
       item_bridge_(CHECK_DEREF(item_bridge)),
-      key_set_(CreateRandomKeySet()),
+      key_set_(crypto::tink::KeysetHandle::GenerateNew(
+                   crypto::tink::AeadKeyTemplates::Aes256Gcm(),
+                   crypto::tink::KeyGenConfigAead2026())
+                   .value()),
       backoff_entry_(&kBackoffPolicy) {
   CHECK(container_id_.value().is_valid());
   CHECK(!gaia_id_.empty());
   CHECK(key_set_);
-  CHECK_GT(key_set_->size(), 0u);
+  CHECK_GT(key_set_->size(), 0);
 }
 
 PendingEphemeralContainer::~PendingEphemeralContainer() {
@@ -132,19 +129,19 @@ void PendingEphemeralContainer::Start(CompletionCallback completion_callback) {
   StartFetchAttempt();
 }
 
-const syncer::AgileSymmetricKeySet&
-PendingEphemeralContainer::GetEncryptionKey() const {
+const crypto::tink::KeysetHandle& PendingEphemeralContainer::GetEncryptionKey()
+    const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   return *key_set_;
 }
 
-void PendingEphemeralContainer::QueueUploadItem(
-    const std::string& item_id,
-    sync_pb::EncryptedData encrypted_content,
-    UploadCallback callback) {
+void PendingEphemeralContainer::QueueUploadItem(const std::string& item_id,
+                                                std::string encrypted_content,
+                                                UploadCallback callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(completion_callback_);
   CHECK(!item_id.empty());
+  CHECK(!encrypted_content.empty());
   CHECK(callback);
   queued_item_uploads_.emplace_back(item_id, std::move(encrypted_content),
                                     std::move(callback));

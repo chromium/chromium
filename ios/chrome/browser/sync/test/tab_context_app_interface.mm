@@ -114,10 +114,9 @@ constexpr base::TimeDelta kUploadTimeout = base::Seconds(30);
         entity.specifics().encrypted_tab_context_item();
     if (specifics.container_id() == expectedContainerID &&
         specifics.item_id() == expectedEntryID &&
-        specifics.has_deprecated_encrypted_content()) {
-      const std::string serialized =
-          specifics.deprecated_encrypted_content().SerializeAsString();
-      return [NSData dataWithBytes:serialized.data() length:serialized.size()];
+        specifics.has_encrypted_content()) {
+      const std::string& encrypted = specifics.encrypted_content();
+      return [NSData dataWithBytes:encrypted.data() length:encrypted.size()];
     }
   }
   return nil;

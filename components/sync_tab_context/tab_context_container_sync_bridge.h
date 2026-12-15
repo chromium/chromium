@@ -12,7 +12,6 @@
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
 #include "base/uuid.h"
-#include "components/sync/model/crypto/agile_symmetric_key_set.h"
 #include "components/sync/model/data_type_local_change_processor.h"
 #include "components/sync/model/data_type_store.h"
 #include "components/sync/model/data_type_sync_bridge.h"
@@ -22,8 +21,11 @@
 
 class GaiaId;
 
+namespace crypto::tink {
+class KeysetHandle;
+}  // namespace crypto::tink
+
 namespace syncer {
-class AgileSymmetricKeySet;
 class DataBatch;
 class MetadataChangeList;
 }  // namespace syncer
@@ -42,18 +44,18 @@ class TabContextContainerSyncBridge : public syncer::DataTypeSyncBridge {
 
   // Creates and persists a new container with `container_id`, `key_set`, and
   // an optional `pre_minted_access_token`. Requires `IsTrackingMetadata()` to
-  // be true and `key_set` to be non-null and non-empty. If
+  // be true and `key_set` to be non-null and valid. If
   // `pre_minted_access_token` is provided, it must be non-empty; both `key_set`
   // and `pre_minted_access_token` are persisted in the local store, whereas
   // `key_set` is omitted from the specifics committed to the Sync server.
   void CreateContainer(const ContainerId& container_id,
-                       std::unique_ptr<syncer::AgileSymmetricKeySet> key_set,
+                       std::unique_ptr<crypto::tink::KeysetHandle> key_set,
                        std::optional<std::string> pre_minted_access_token);
 
   // Returns the stored encryption key for a container or null if no container
   // exists with ID `container_id` (or if it was downloaded remotely without an
   // encryption key).
-  const syncer::AgileSymmetricKeySet* GetStoredEncryptionKeyForContainer(
+  const crypto::tink::KeysetHandle* GetStoredEncryptionKeyForContainer(
       const ContainerId& container_id) const;
 
   // Returns the stored pre-minted access token for a container if one is
@@ -93,17 +95,17 @@ class TabContextContainerSyncBridge : public syncer::DataTypeSyncBridge {
 
  private:
   struct Entry {
-    Entry(std::unique_ptr<syncer::AgileSymmetricKeySet> key_set,
+    Entry(std::unique_ptr<crypto::tink::KeysetHandle> key_set,
           std::optional<std::string> pre_minted_access_token);
     Entry(Entry&&);
     Entry& operator=(Entry&&);
     ~Entry();
 
-    std::unique_ptr<syncer::AgileSymmetricKeySet> key_set;
+    std::unique_ptr<crypto::tink::KeysetHandle> key_set;
     std::optional<std::string> pre_minted_access_token;
   };
 
-  std::unique_ptr<syncer::AgileSymmetricKeySet> ExtractOrPreserveEncryptionKey(
+  std::unique_ptr<crypto::tink::KeysetHandle> ExtractOrPreserveEncryptionKey(
       const ContainerId& container_id,
       const sync_pb::EncryptedTabContextContainerSpecifics& specifics) const;
 

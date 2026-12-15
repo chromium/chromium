@@ -16,7 +16,6 @@
 #include "components/sync/model/data_type_local_change_processor.h"
 #include "components/sync/model/data_type_sync_bridge.h"
 #include "components/sync/protocol/encrypted_tab_context_item_specifics.pb.h"
-#include "components/sync/protocol/encryption.pb.h"
 #include "components/sync_tab_context/container_id.h"
 #include "components/sync_tab_context/upload_outcome.h"
 
@@ -48,7 +47,7 @@ class TabContextItemSyncBridge : public syncer::DataTypeSyncBridge {
   // completion.
   void UploadItem(const ContainerId& container_id,
                   const std::string& item_id,
-                  sync_pb::EncryptedData encrypted_content,
+                  std::string encrypted_content,
                   UploadCompletionCallback callback);
 
   // syncer::DataTypeSyncBridge implementation.

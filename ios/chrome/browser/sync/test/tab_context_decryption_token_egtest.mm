@@ -6,6 +6,7 @@
 
 #import <optional>
 #import <string>
+#import <string_view>
 
 #import "base/check.h"
 #import "base/functional/bind.h"
@@ -18,7 +19,6 @@
 #import "components/sync/base/command_line_switches.h"
 #import "components/sync/base/data_type.h"
 #import "components/sync/base/features.h"
-#import "components/sync/protocol/encryption.pb.h"
 #import "components/sync_tab_context/fake_ephemeral_key_server.h"
 #import "components/sync_tab_context/http_rpc_constants.h"
 #import "google_apis/gaia/gaia_id.h"
@@ -283,10 +283,8 @@ void WaitForEntitiesOnFakeServer(int entity_count,
   GREYAssertTrue(accessToken.has_value(),
                  @"Expected valid access token from JS bridge");
 
-  sync_pb::EncryptedData encryptedContent;
-  GREYAssertTrue(encryptedContent.ParseFromArray(encryptedData.bytes,
-                                                 encryptedData.length),
-                 @"Failed to parse EncryptedData proto");
+  const std::string_view encryptedContent(
+      static_cast<const char*>(encryptedData.bytes), encryptedData.length);
   const std::optional<std::string> decrypted =
       GetSharedServer().ephemeral_key_server->DecryptContent(*accessToken,
                                                              encryptedContent);
