@@ -1086,7 +1086,7 @@ void NavigationApi::FlushRestoreCallbacks() {
         RuntimeEnabledFeatures::NavigateEventDeferCrossDocumentCommitEnabled());
 
   for (auto& callback : restore_callback_list) {
-    (void)callback->Invoke(this);
+    callback->InvokeAndReportException(this);
   }
 }
 
