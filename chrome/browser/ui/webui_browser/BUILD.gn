@@ -201,6 +201,7 @@ source_set("browser_tests") {
     "//chrome/app:generated_resources",
     "//chrome/browser/devtools",
     "//chrome/browser/ui:browser_commands",
+    "//chrome/browser/ui:ui_features",
     "//chrome/browser/ui/location_bar",
     "//chrome/browser/ui/side_panel",
     "//chrome/browser/ui/tabs",

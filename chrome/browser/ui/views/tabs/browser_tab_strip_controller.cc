@@ -8,7 +8,6 @@
 #include <optional>
 #include <utility>
 
-#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
@@ -46,7 +45,6 @@
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 #include "chrome/browser/ui/tabs/tab_strip_user_gesture_details.h"
 #include "chrome/browser/ui/tabs/tab_utils.h"
-#include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/unload_controller.h"
 #include "chrome/browser/ui/views/contextual_tasks/contextual_tasks_close_button_controller.h"
 #include "chrome/browser/ui/views/frame/browser_frame_view.h"
@@ -196,10 +194,6 @@ void BrowserTabStripController::InitFromModel(TabStrip* tabstrip) {
                 base::Unretained(this)));
     OnGlassFrameEligibilityChanged(
         service->IsBrowserWindowEligible(browser_view_->browser()));
-  }
-
-  if (base::FeatureList::IsEnabled(features::kTabGroupsFocusing)) {
-    UpdateAllTabsFocusFreezing();
   }
 }
 
@@ -599,9 +593,6 @@ void BrowserTabStripController::OnTabStripModelChanged(
                                .is_pinned = tab_interface->IsPinned()});
       }
       AddTabs(tabs_to_add);
-      for (const auto& contents : change.GetInsert()->contents) {
-        UpdateTabFocusFreezing(contents.tab->GetHandle());
-      }
       break;
     }
     case TabStripModelChange::kRemoved: {
@@ -689,14 +680,6 @@ void BrowserTabStripController::OnTabGroupChanged(
         gfx::Range tabs_in_group = ListTabsInGroup(change.group);
         for (auto i = tabs_in_group.start(); i < tabs_in_group.end(); ++i) {
           tabstrip_->tab_at(i)->SetVisible(!new_visuals->is_collapsed());
-          if (new_visuals->is_collapsed()) {
-            tabstrip_->tab_at(i)->CreateFreezingVote(
-                FreezingVoteReason::kCollapsedGroup,
-                model_->GetWebContentsAt(i));
-          } else {
-            tabstrip_->tab_at(i)->ReleaseFreezingVote(
-                FreezingVoteReason::kCollapsedGroup);
-          }
         }
       }
 
@@ -724,7 +707,6 @@ void BrowserTabStripController::OnTabPinnedStateChanged(tabs::TabHandle tab) {
   if (tabs::TabInterface* tab_interface = tab.Get()) {
     tabstrip_->OnTabPinnedStateChanged(tab, tab_interface->IsPinned());
   }
-  UpdateTabFocusFreezing(tab);
 }
 
 void BrowserTabStripController::TabGroupedStateChanged(
@@ -741,8 +723,6 @@ void BrowserTabStripController::TabGroupedStateChanged(
   if (new_group.has_value()) {
     tabstrip_->OnGroupContentsChanged(new_group.value());
   }
-
-  UpdateTabFocusFreezing(tab);
 }
 
 void BrowserTabStripController::OnSplitTabChanged(
@@ -786,8 +766,6 @@ void BrowserTabStripController::OnTabGroupFocusChanged(
       frame_view->SchedulePaint();
     }
   }
-
-  UpdateAllTabsFocusFreezing();
 }
 
 void BrowserTabStripController::OnTabGroupPromoted(
@@ -822,40 +800,6 @@ void BrowserTabStripController::UpdateFocusModeTheme(
 
   if (browser_view_ && browser_view_->browser_widget()) {
     browser_view_->browser_widget()->SetUserColorOverride(color);
-  }
-}
-
-void BrowserTabStripController::UpdateTabFocusFreezing(
-    tabs::TabHandle tab_handle) {
-  if (!features::IsTabGroupsFocusFreezingEnabled()) {
-    return;
-  }
-  tabs::TabInterface* tab_interface = tab_handle.Get();
-  if (!tabstrip_ || !tab_interface ||
-      model_->GetIndexOfTab(tab_handle) == TabStripModel::kNoTab) {
-    return;
-  }
-  Tab* tab = tabstrip_->GetTabForHandle(tab_handle);
-  if (!tab) {
-    return;
-  }
-  const std::optional<tab_groups::TabGroupId> focused_group =
-      model_->GetFocusedGroup();
-  if (focused_group.has_value() && !tab->data().pinned &&
-      tab->group() != focused_group.value()) {
-    tab->CreateFreezingVote(FreezingVoteReason::kFocusedGroup,
-                            tab_interface->GetContents());
-  } else {
-    tab->ReleaseFreezingVote(FreezingVoteReason::kFocusedGroup);
-  }
-}
-
-void BrowserTabStripController::UpdateAllTabsFocusFreezing() {
-  if (!features::IsTabGroupsFocusFreezingEnabled() || !tabstrip_) {
-    return;
-  }
-  for (tabs::TabInterface* tab : *model_) {
-    UpdateTabFocusFreezing(tab->GetHandle());
   }
 }
 

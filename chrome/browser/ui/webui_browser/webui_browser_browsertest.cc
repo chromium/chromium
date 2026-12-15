@@ -34,10 +34,12 @@
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/tabs/tab_accessibility.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
+#include "chrome/browser/ui/tabs/tab_freezing_vote_controller.h"
 #include "chrome/browser/ui/tabs/tab_group_data.h"
 #include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_group_strings.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/webui/cr_components/searchbox/searchbox_handler.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_web_contents_helper.h"
@@ -835,4 +837,89 @@ IN_PROC_BROWSER_TEST_F(WebUIBrowserTest, TabAndGroupAccessibility) {
       tab_groups::GetFocusedGroupAccessibilityText(group_data).empty());
   EXPECT_FALSE(
       tab_groups::GetEphemeralGroupAccessibilityText(group_data).empty());
+}
+
+namespace {
+
+class WebUIBrowserFreezingVoteTest : public InProcessBrowserTest {
+ public:
+  void SetUp() override {
+    scoped_feature_list_.InitWithFeatures(
+        {features::kWebium, features::kTabGroupsFocusing}, {});
+    InProcessBrowserTest::SetUp();
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+}  // namespace
+
+IN_PROC_BROWSER_TEST_F(WebUIBrowserFreezingVoteTest,
+                       CollapsedGroupAndFocusModeFreezingVotes) {
+  ASSERT_EQ(BrowserView::GetBrowserViewForBrowser(browser()), nullptr);
+
+  chrome::AddTabAt(browser(), GURL("about:blank"), -1, /*foreground=*/false);
+  chrome::AddTabAt(browser(), GURL("about:blank"), -1, /*foreground=*/false);
+  chrome::AddTabAt(browser(), GURL("about:blank"), -1, /*foreground=*/false);
+
+  TabStripModel* model = browser()->GetTabStripModel();
+  ASSERT_EQ(model->count(), 4);
+
+  // Wait for all tabs to finish embedding so in-flight GetGuestIdForTabId calls
+  // cannot race with test teardown.
+  auto wait_for_tab_embedded = [](content::WebContents* tab_contents) {
+    ASSERT_TRUE(tab_contents);
+    ASSERT_TRUE(content::WaitForLoadStop(tab_contents));
+    ASSERT_TRUE(base::test::RunUntil([tab_contents]() {
+      return tab_contents->GetOuterWebContents() != nullptr ||
+             tab_contents->GetSurfaceEmbedConnector() != nullptr;
+    }));
+  };
+  for (int i = 0; i < model->count(); ++i) {
+    ASSERT_NO_FATAL_FAILURE(wait_for_tab_embedded(model->GetWebContentsAt(i)));
+  }
+
+  const tab_groups::TabGroupId group1 = model->AddToNewGroup({0, 1});
+  const tab_groups::TabGroupId group2 = model->AddToNewGroup({2, 3});
+
+  auto has_vote = [&](int index, FreezingVoteReason reason) {
+    const auto* controller =
+        tabs::TabFreezingVoteController::From(model->GetTabAtIndex(index));
+    return controller && controller->HasFreezingVote(reason);
+  };
+
+  // Collapse group2 and verify kCollapsedGroup votes without a Views TabStrip.
+  model->ChangeTabGroupVisuals(
+      group2,
+      tab_groups::TabGroupVisualData(u"", tab_groups::TabGroupColorId::kBlue,
+                                     /*is_collapsed=*/true));
+  EXPECT_FALSE(has_vote(0, FreezingVoteReason::kCollapsedGroup));
+  EXPECT_FALSE(has_vote(1, FreezingVoteReason::kCollapsedGroup));
+  EXPECT_TRUE(has_vote(2, FreezingVoteReason::kCollapsedGroup));
+  EXPECT_TRUE(has_vote(3, FreezingVoteReason::kCollapsedGroup));
+
+  // Focus group1 while group2 is collapsed: group2 holds both votes.
+  model->EnterFocusMode(group1);
+  EXPECT_FALSE(has_vote(0, FreezingVoteReason::kFocusedGroup));
+  EXPECT_FALSE(has_vote(1, FreezingVoteReason::kFocusedGroup));
+  EXPECT_TRUE(has_vote(2, FreezingVoteReason::kCollapsedGroup));
+  EXPECT_TRUE(has_vote(2, FreezingVoteReason::kFocusedGroup));
+  EXPECT_TRUE(has_vote(3, FreezingVoteReason::kCollapsedGroup));
+  EXPECT_TRUE(has_vote(3, FreezingVoteReason::kFocusedGroup));
+
+  // Exit focus mode: only kFocusedGroup votes are released.
+  model->ExitFocusMode();
+  EXPECT_TRUE(has_vote(2, FreezingVoteReason::kCollapsedGroup));
+  EXPECT_FALSE(has_vote(2, FreezingVoteReason::kFocusedGroup));
+  EXPECT_TRUE(has_vote(3, FreezingVoteReason::kCollapsedGroup));
+  EXPECT_FALSE(has_vote(3, FreezingVoteReason::kFocusedGroup));
+
+  // Expand group2: kCollapsedGroup votes are released.
+  model->ChangeTabGroupVisuals(
+      group2,
+      tab_groups::TabGroupVisualData(u"", tab_groups::TabGroupColorId::kBlue,
+                                     /*is_collapsed=*/false));
+  EXPECT_FALSE(has_vote(2, FreezingVoteReason::kCollapsedGroup));
+  EXPECT_FALSE(has_vote(3, FreezingVoteReason::kCollapsedGroup));
 }

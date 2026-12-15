@@ -24,6 +24,7 @@
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_metrics.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
+#include "chrome/browser/ui/tabs/tab_freezing_vote_controller.h"
 #include "chrome/browser/ui/tabs/tab_group_deletion_dialog_controller.h"
 #include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -36,7 +37,6 @@
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/tab_strip_region_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_view.h"
-#include "chrome/browser/ui/views/tabs/common/tab_view.h"
 #include "chrome/browser/ui/views/tabs/groups/ephemeral_tab_group_promotion_bubble_view.h"
 #include "chrome/browser/ui/views/tabs/shared/tab_strip_types.h"
 #include "chrome/browser/ui/views/tabs/tab_group_header.h"
@@ -535,15 +535,9 @@ IN_PROC_BROWSER_TEST_F(TabGroupEditorBubbleViewDialogBrowserTest,
   std::optional<tab_groups::TabGroupId> group = tsm->AddToNewGroup({0, 1});
 
   auto tab_has_freezing_vote = [&](int tab_index, FreezingVoteReason reason) {
-    views::View* tab_anchor = browser_view->tab_strip_view()->GetTabAnchorView(
-        tsm->GetTabAtIndex(tab_index)->GetHandle());
-    if (auto* tab = views::AsViewClass<Tab>(tab_anchor)) {
-      return tab->HasFreezingVote(reason);
-    }
-    if (auto* tab_view = views::AsViewClass<TabView>(tab_anchor)) {
-      return tab_view->HasFreezingVote(reason);
-    }
-    return false;
+    const auto* controller =
+        tabs::TabFreezingVoteController::From(tsm->GetTabAtIndex(tab_index));
+    return controller && controller->HasFreezingVote(reason);
   };
 
   ASSERT_FALSE(tab_has_freezing_vote(0, FreezingVoteReason::kCollapsedGroup));

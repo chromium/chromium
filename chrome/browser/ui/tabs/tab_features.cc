@@ -171,6 +171,7 @@
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_web_contents_listener.h"
 #include "chrome/browser/ui/tabs/tab_creation_metrics_controller.h"
+#include "chrome/browser/ui/tabs/tab_freezing_vote_controller.h"
 #include "chrome/browser/ui/tabs/tab_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_delegate.h"
@@ -1496,6 +1497,9 @@ void TabFeatures::Init(TabInterface& tab, Profile* profile) {
                                performance_manager::PageType::kTab);
     }
   }
+
+  tab_freezing_vote_controller_ =
+      GetUserDataFactory().CreateInstance<TabFreezingVoteController>(tab, tab);
 
   popup_blocker_tab_helper_ =
       GetUserDataFactory()

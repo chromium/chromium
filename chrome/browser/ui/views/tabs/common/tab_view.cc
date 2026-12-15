@@ -35,7 +35,6 @@
 #include "chrome/browser/ui/tabs/tab_style.h"
 #include "chrome/browser/ui/tabs/vertical_tab_strip_state.h"
 #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
-#include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/event_utils.h"
 #include "chrome/browser/ui/views/frame/browser_frame_view.h"
 #include "chrome/browser/ui/views/frame/themed_background.h"
@@ -425,57 +424,6 @@ void TabView::StepLoadingAnimation(const base::TimeDelta& elapsed_time) {
   icon_->SetCanPaintToLayer(
       collection_node_ &&
       collection_node_->GetController()->CanPaintThrobberToLayer());
-}
-
-void TabView::CreateFreezingVote(FreezingVoteReason reason) {
-  auto& vote = GetFreezingVote(reason);
-  if (!vote.has_value()) {
-    if (const tabs::TabInterface* tab = GetTabInterface()) {
-      vote.emplace(tab->GetContents());
-    }
-  }
-}
-
-void TabView::ReleaseFreezingVote(FreezingVoteReason reason) {
-  GetFreezingVote(reason).reset();
-}
-
-bool TabView::HasFreezingVote(FreezingVoteReason reason) const {
-  switch (reason) {
-    case FreezingVoteReason::kCollapsedGroup:
-      return collapsed_freezing_vote_.has_value();
-    case FreezingVoteReason::kFocusedGroup:
-      return focus_mode_freezing_vote_.has_value();
-  }
-  NOTREACHED();
-}
-
-bool TabView::HasFreezingVote() const {
-  return collapsed_freezing_vote_.has_value() ||
-         focus_mode_freezing_vote_.has_value();
-}
-
-void TabView::UpdateFocusFreezing() {
-  if (!features::IsTabGroupsFocusFreezingEnabled()) {
-    return;
-  }
-  const tabs::TabInterface* tab = GetTabInterface();
-  if (!tab) {
-    return;
-  }
-  const auto* controller =
-      collection_node_ ? collection_node_->GetController() : nullptr;
-  if (!controller) {
-    return;
-  }
-  const std::optional<tab_groups::TabGroupId> focused_group =
-      controller->GetFocusedGroup();
-  if (focused_group.has_value() && !tab->IsPinned() &&
-      tab->GetGroup() != focused_group.value()) {
-    CreateFreezingVote(FreezingVoteReason::kFocusedGroup);
-  } else {
-    ReleaseFreezingVote(FreezingVoteReason::kFocusedGroup);
-  }
 }
 
 void TabView::UpdateHovered(bool hovered) {
@@ -1198,8 +1146,6 @@ void TabView::OnTabStateChanged() {
   SetSelection(tab->IsSelected());
   UpdateTabData(tab_data_observer_->tab_data());
 
-  UpdateFocusFreezing();
-
   UpdateColors();
   alert_indicator_->UpdateEnabledForMuteToggle();
   UpdateZOrder();
@@ -1521,17 +1467,6 @@ SkScalar TabView::GetCornerRadius() const {
       (split_ ? GetInsets().height() : 0));
 }
 
-std::optional<performance_manager::freezing::FreezingVote>&
-TabView::GetFreezingVote(FreezingVoteReason reason) {
-  switch (reason) {
-    case FreezingVoteReason::kCollapsedGroup:
-      return collapsed_freezing_vote_;
-    case FreezingVoteReason::kFocusedGroup:
-      return focus_mode_freezing_vote_;
-  }
-  NOTREACHED();
-}
-
 bool TabView::HasAgentActivityEffect() const {
   return agent_activity_painter_ && agent_activity_painter_->IsShowing();
 }
@@ -1571,7 +1506,6 @@ void TabView::PaintAgentActivityEffect(gfx::Canvas* canvas) const {
       canvas,
       TabAgentActivityPainter::BuildPaintParams(*tab_styling(), orientation_));
 }
-
 TabView::LayoutManager* TabView::layout_manager() {
   return static_cast<TabView::LayoutManager*>(GetLayoutManager());
 }

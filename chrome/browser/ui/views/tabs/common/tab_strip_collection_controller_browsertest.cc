@@ -22,6 +22,7 @@
 #include "chrome/browser/ui/animation/browser_animation_controller.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/tabs/features.h"
+#include "chrome/browser/ui/tabs/tab_freezing_vote_controller.h"
 #include "chrome/browser/ui/tabs/tab_group_data.h"
 #include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_menu_model.h"
@@ -165,34 +166,34 @@ IN_PROC_BROWSER_TEST_P(TabStripCollectionControllerBrowserTest,
   // Create two tabs and add them to a group.
   AppendTab();
   AppendTab();
-  tab_groups::TabGroupId group_id =
-      browser()->GetTabStripModel()->AddToNewGroup({0, 1});
-  TabGroup* group =
-      browser()->GetTabStripModel()->group_model()->GetTabGroup(group_id);
+  TabStripModel* model = browser()->GetTabStripModel();
+  tab_groups::TabGroupId group_id = model->AddToNewGroup({0, 1});
+  TabGroup* group = model->group_model()->GetTabGroup(group_id);
 
-  TabCollectionNode* group_node =
-      unpinned_collection_node()->GetChildNodeOfType(
-          TabCollectionNode::Type::GROUP);
-  TabView* tab_view0 =
-      views::AsViewClass<TabView>(group_node->children()[0].get()->view());
-  TabView* tab_view1 =
-      views::AsViewClass<TabView>(group_node->children()[1].get()->view());
+  const tabs::TabFreezingVoteController* tab0_freezing =
+      tabs::TabFreezingVoteController::From(model->GetTabAtIndex(0));
+  const tabs::TabFreezingVoteController* tab1_freezing =
+      tabs::TabFreezingVoteController::From(model->GetTabAtIndex(1));
 
   // Collapse the group.
   tab_strip_collection_controller()->ToggleTabGroupCollapsedState(
       group, ToggleTabGroupCollapsedStateOrigin::kMouse);
 
   // Verify freezing votes.
-  EXPECT_TRUE(tab_view0->HasFreezingVote(FreezingVoteReason::kCollapsedGroup));
-  EXPECT_TRUE(tab_view1->HasFreezingVote(FreezingVoteReason::kCollapsedGroup));
+  EXPECT_TRUE(
+      tab0_freezing->HasFreezingVote(FreezingVoteReason::kCollapsedGroup));
+  EXPECT_TRUE(
+      tab1_freezing->HasFreezingVote(FreezingVoteReason::kCollapsedGroup));
 
   // Expand the group.
   tab_strip_collection_controller()->ToggleTabGroupCollapsedState(
       group, ToggleTabGroupCollapsedStateOrigin::kMouse);
 
   // Verify freezing votes are released.
-  EXPECT_FALSE(tab_view0->HasFreezingVote(FreezingVoteReason::kCollapsedGroup));
-  EXPECT_FALSE(tab_view1->HasFreezingVote(FreezingVoteReason::kCollapsedGroup));
+  EXPECT_FALSE(
+      tab0_freezing->HasFreezingVote(FreezingVoteReason::kCollapsedGroup));
+  EXPECT_FALSE(
+      tab1_freezing->HasFreezingVote(FreezingVoteReason::kCollapsedGroup));
 }
 
 IN_PROC_BROWSER_TEST_P(TabStripCollectionControllerBrowserTest,
@@ -1426,14 +1427,11 @@ class TabStripControllerFocusFreezingBrowserTest
     return enabled;
   }
 
-  TabView* GetTabViewAt(int model_index) {
-    BrowserView* browser_view =
-        BrowserView::GetBrowserViewForBrowser(browser());
+  const tabs::TabFreezingVoteController* GetFreezingControllerAt(
+      int model_index) {
     tabs::TabInterface* tab =
         browser()->GetTabStripModel()->GetTabAtIndex(model_index);
-    views::View* const view =
-        browser_view->tab_strip_view()->GetTabAnchorView(tab->GetHandle());
-    return views::AsViewClass<TabView>(view);
+    return tabs::TabFreezingVoteController::From(tab);
   }
 
  private:
@@ -1453,36 +1451,36 @@ IN_PROC_BROWSER_TEST_P(TabStripControllerFocusFreezingBrowserTest,
   const tab_groups::TabGroupId group1 = model->AddToNewGroup({0, 1});
   model->AddToNewGroup({2});
 
-  EXPECT_FALSE(
-      GetTabViewAt(0)->HasFreezingVote(FreezingVoteReason::kFocusedGroup));
-  EXPECT_FALSE(
-      GetTabViewAt(1)->HasFreezingVote(FreezingVoteReason::kFocusedGroup));
-  EXPECT_FALSE(
-      GetTabViewAt(2)->HasFreezingVote(FreezingVoteReason::kFocusedGroup));
-  EXPECT_FALSE(
-      GetTabViewAt(3)->HasFreezingVote(FreezingVoteReason::kFocusedGroup));
+  EXPECT_FALSE(GetFreezingControllerAt(0)->HasFreezingVote(
+      FreezingVoteReason::kFocusedGroup));
+  EXPECT_FALSE(GetFreezingControllerAt(1)->HasFreezingVote(
+      FreezingVoteReason::kFocusedGroup));
+  EXPECT_FALSE(GetFreezingControllerAt(2)->HasFreezingVote(
+      FreezingVoteReason::kFocusedGroup));
+  EXPECT_FALSE(GetFreezingControllerAt(3)->HasFreezingVote(
+      FreezingVoteReason::kFocusedGroup));
 
   // Focus on group1. Unpinned tabs outside group1 should be frozen.
   model->EnterFocusMode(group1);
-  EXPECT_FALSE(
-      GetTabViewAt(0)->HasFreezingVote(FreezingVoteReason::kFocusedGroup));
-  EXPECT_FALSE(
-      GetTabViewAt(1)->HasFreezingVote(FreezingVoteReason::kFocusedGroup));
-  EXPECT_TRUE(
-      GetTabViewAt(2)->HasFreezingVote(FreezingVoteReason::kFocusedGroup));
-  EXPECT_TRUE(
-      GetTabViewAt(3)->HasFreezingVote(FreezingVoteReason::kFocusedGroup));
+  EXPECT_FALSE(GetFreezingControllerAt(0)->HasFreezingVote(
+      FreezingVoteReason::kFocusedGroup));
+  EXPECT_FALSE(GetFreezingControllerAt(1)->HasFreezingVote(
+      FreezingVoteReason::kFocusedGroup));
+  EXPECT_TRUE(GetFreezingControllerAt(2)->HasFreezingVote(
+      FreezingVoteReason::kFocusedGroup));
+  EXPECT_TRUE(GetFreezingControllerAt(3)->HasFreezingVote(
+      FreezingVoteReason::kFocusedGroup));
 
   // Unfocus group1. All tabs should be unfrozen.
   model->ExitFocusMode();
-  EXPECT_FALSE(
-      GetTabViewAt(0)->HasFreezingVote(FreezingVoteReason::kFocusedGroup));
-  EXPECT_FALSE(
-      GetTabViewAt(1)->HasFreezingVote(FreezingVoteReason::kFocusedGroup));
-  EXPECT_FALSE(
-      GetTabViewAt(2)->HasFreezingVote(FreezingVoteReason::kFocusedGroup));
-  EXPECT_FALSE(
-      GetTabViewAt(3)->HasFreezingVote(FreezingVoteReason::kFocusedGroup));
+  EXPECT_FALSE(GetFreezingControllerAt(0)->HasFreezingVote(
+      FreezingVoteReason::kFocusedGroup));
+  EXPECT_FALSE(GetFreezingControllerAt(1)->HasFreezingVote(
+      FreezingVoteReason::kFocusedGroup));
+  EXPECT_FALSE(GetFreezingControllerAt(2)->HasFreezingVote(
+      FreezingVoteReason::kFocusedGroup));
+  EXPECT_FALSE(GetFreezingControllerAt(3)->HasFreezingVote(
+      FreezingVoteReason::kFocusedGroup));
 }
 
 IN_PROC_BROWSER_TEST_P(TabStripControllerFocusFreezingBrowserTest,
@@ -1499,27 +1497,27 @@ IN_PROC_BROWSER_TEST_P(TabStripControllerFocusFreezingBrowserTest,
   // Focus on group1.
   model->EnterFocusMode(group1);
   // Pinned tab (0) and focused group tabs (1, 2) should NOT be frozen.
-  EXPECT_FALSE(
-      GetTabViewAt(0)->HasFreezingVote(FreezingVoteReason::kFocusedGroup));
-  EXPECT_FALSE(
-      GetTabViewAt(1)->HasFreezingVote(FreezingVoteReason::kFocusedGroup));
-  EXPECT_FALSE(
-      GetTabViewAt(2)->HasFreezingVote(FreezingVoteReason::kFocusedGroup));
+  EXPECT_FALSE(GetFreezingControllerAt(0)->HasFreezingVote(
+      FreezingVoteReason::kFocusedGroup));
+  EXPECT_FALSE(GetFreezingControllerAt(1)->HasFreezingVote(
+      FreezingVoteReason::kFocusedGroup));
+  EXPECT_FALSE(GetFreezingControllerAt(2)->HasFreezingVote(
+      FreezingVoteReason::kFocusedGroup));
   // Unpinned ungrouped tab (3) should be frozen.
-  EXPECT_TRUE(
-      GetTabViewAt(3)->HasFreezingVote(FreezingVoteReason::kFocusedGroup));
+  EXPECT_TRUE(GetFreezingControllerAt(3)->HasFreezingVote(
+      FreezingVoteReason::kFocusedGroup));
 
   // Pin tab 3. Once pinned, it moves to index 1 and should not be frozen.
   model->SetTabPinned(3, true);
-  EXPECT_FALSE(
-      GetTabViewAt(1)->HasFreezingVote(FreezingVoteReason::kFocusedGroup));
+  EXPECT_FALSE(GetFreezingControllerAt(1)->HasFreezingVote(
+      FreezingVoteReason::kFocusedGroup));
 
   // Unpin the tab (now at index 1). It moves after the pinned tab at 0 (to
   // index 1) and becomes unpinned outside the focused group, so it should be
   // frozen.
   model->SetTabPinned(1, false);
-  EXPECT_TRUE(
-      GetTabViewAt(1)->HasFreezingVote(FreezingVoteReason::kFocusedGroup));
+  EXPECT_TRUE(GetFreezingControllerAt(1)->HasFreezingVote(
+      FreezingVoteReason::kFocusedGroup));
 }
 
 IN_PROC_BROWSER_TEST_P(TabStripControllerFocusFreezingBrowserTest,
@@ -1535,25 +1533,25 @@ IN_PROC_BROWSER_TEST_P(TabStripControllerFocusFreezingBrowserTest,
 
   // Focus group1.
   model->EnterFocusMode(group1);
-  EXPECT_FALSE(
-      GetTabViewAt(0)->HasFreezingVote(FreezingVoteReason::kFocusedGroup));
-  EXPECT_FALSE(
-      GetTabViewAt(1)->HasFreezingVote(FreezingVoteReason::kFocusedGroup));
-  EXPECT_TRUE(
-      GetTabViewAt(2)->HasFreezingVote(FreezingVoteReason::kFocusedGroup));
-  EXPECT_TRUE(
-      GetTabViewAt(3)->HasFreezingVote(FreezingVoteReason::kFocusedGroup));
+  EXPECT_FALSE(GetFreezingControllerAt(0)->HasFreezingVote(
+      FreezingVoteReason::kFocusedGroup));
+  EXPECT_FALSE(GetFreezingControllerAt(1)->HasFreezingVote(
+      FreezingVoteReason::kFocusedGroup));
+  EXPECT_TRUE(GetFreezingControllerAt(2)->HasFreezingVote(
+      FreezingVoteReason::kFocusedGroup));
+  EXPECT_TRUE(GetFreezingControllerAt(3)->HasFreezingVote(
+      FreezingVoteReason::kFocusedGroup));
 
   // Switch focus to group2.
   model->EnterFocusMode(group2);
-  EXPECT_TRUE(
-      GetTabViewAt(0)->HasFreezingVote(FreezingVoteReason::kFocusedGroup));
-  EXPECT_TRUE(
-      GetTabViewAt(1)->HasFreezingVote(FreezingVoteReason::kFocusedGroup));
-  EXPECT_FALSE(
-      GetTabViewAt(2)->HasFreezingVote(FreezingVoteReason::kFocusedGroup));
-  EXPECT_FALSE(
-      GetTabViewAt(3)->HasFreezingVote(FreezingVoteReason::kFocusedGroup));
+  EXPECT_TRUE(GetFreezingControllerAt(0)->HasFreezingVote(
+      FreezingVoteReason::kFocusedGroup));
+  EXPECT_TRUE(GetFreezingControllerAt(1)->HasFreezingVote(
+      FreezingVoteReason::kFocusedGroup));
+  EXPECT_FALSE(GetFreezingControllerAt(2)->HasFreezingVote(
+      FreezingVoteReason::kFocusedGroup));
+  EXPECT_FALSE(GetFreezingControllerAt(3)->HasFreezingVote(
+      FreezingVoteReason::kFocusedGroup));
 }
 
 IN_PROC_BROWSER_TEST_P(TabStripControllerFocusFreezingBrowserTest,
@@ -1571,52 +1569,52 @@ IN_PROC_BROWSER_TEST_P(TabStripControllerFocusFreezingBrowserTest,
   // Collapse group2.
   tab_strip_collection_controller()->ToggleTabGroupCollapsedState(
       tab_group2, ToggleTabGroupCollapsedStateOrigin::kMouse);
-  EXPECT_FALSE(
-      GetTabViewAt(0)->HasFreezingVote(FreezingVoteReason::kCollapsedGroup));
-  EXPECT_FALSE(
-      GetTabViewAt(1)->HasFreezingVote(FreezingVoteReason::kCollapsedGroup));
-  EXPECT_TRUE(
-      GetTabViewAt(2)->HasFreezingVote(FreezingVoteReason::kCollapsedGroup));
-  EXPECT_TRUE(
-      GetTabViewAt(3)->HasFreezingVote(FreezingVoteReason::kCollapsedGroup));
-  EXPECT_FALSE(
-      GetTabViewAt(2)->HasFreezingVote(FreezingVoteReason::kFocusedGroup));
-  EXPECT_FALSE(
-      GetTabViewAt(3)->HasFreezingVote(FreezingVoteReason::kFocusedGroup));
+  EXPECT_FALSE(GetFreezingControllerAt(0)->HasFreezingVote(
+      FreezingVoteReason::kCollapsedGroup));
+  EXPECT_FALSE(GetFreezingControllerAt(1)->HasFreezingVote(
+      FreezingVoteReason::kCollapsedGroup));
+  EXPECT_TRUE(GetFreezingControllerAt(2)->HasFreezingVote(
+      FreezingVoteReason::kCollapsedGroup));
+  EXPECT_TRUE(GetFreezingControllerAt(3)->HasFreezingVote(
+      FreezingVoteReason::kCollapsedGroup));
+  EXPECT_FALSE(GetFreezingControllerAt(2)->HasFreezingVote(
+      FreezingVoteReason::kFocusedGroup));
+  EXPECT_FALSE(GetFreezingControllerAt(3)->HasFreezingVote(
+      FreezingVoteReason::kFocusedGroup));
 
   // Focus group1 while group2 is collapsed.
   model->EnterFocusMode(group1);
-  EXPECT_FALSE(GetTabViewAt(0)->HasFreezingVote());
-  EXPECT_FALSE(GetTabViewAt(1)->HasFreezingVote());
+  EXPECT_FALSE(GetFreezingControllerAt(0)->HasFreezingVote());
+  EXPECT_FALSE(GetFreezingControllerAt(1)->HasFreezingVote());
   // Tabs in group2 now have BOTH collapsed and unfocused freezing votes.
-  EXPECT_TRUE(
-      GetTabViewAt(2)->HasFreezingVote(FreezingVoteReason::kCollapsedGroup));
-  EXPECT_TRUE(
-      GetTabViewAt(2)->HasFreezingVote(FreezingVoteReason::kFocusedGroup));
-  EXPECT_TRUE(GetTabViewAt(2)->HasFreezingVote());
-  EXPECT_TRUE(
-      GetTabViewAt(3)->HasFreezingVote(FreezingVoteReason::kCollapsedGroup));
-  EXPECT_TRUE(
-      GetTabViewAt(3)->HasFreezingVote(FreezingVoteReason::kFocusedGroup));
-  EXPECT_TRUE(GetTabViewAt(3)->HasFreezingVote());
+  EXPECT_TRUE(GetFreezingControllerAt(2)->HasFreezingVote(
+      FreezingVoteReason::kCollapsedGroup));
+  EXPECT_TRUE(GetFreezingControllerAt(2)->HasFreezingVote(
+      FreezingVoteReason::kFocusedGroup));
+  EXPECT_TRUE(GetFreezingControllerAt(2)->HasFreezingVote());
+  EXPECT_TRUE(GetFreezingControllerAt(3)->HasFreezingVote(
+      FreezingVoteReason::kCollapsedGroup));
+  EXPECT_TRUE(GetFreezingControllerAt(3)->HasFreezingVote(
+      FreezingVoteReason::kFocusedGroup));
+  EXPECT_TRUE(GetFreezingControllerAt(3)->HasFreezingVote());
 
   // Unfocus group1. Unfocused votes should be released, but collapsed votes
   // remain.
   model->ExitFocusMode();
-  EXPECT_TRUE(
-      GetTabViewAt(2)->HasFreezingVote(FreezingVoteReason::kCollapsedGroup));
-  EXPECT_FALSE(
-      GetTabViewAt(2)->HasFreezingVote(FreezingVoteReason::kFocusedGroup));
-  EXPECT_TRUE(GetTabViewAt(2)->HasFreezingVote());
+  EXPECT_TRUE(GetFreezingControllerAt(2)->HasFreezingVote(
+      FreezingVoteReason::kCollapsedGroup));
+  EXPECT_FALSE(GetFreezingControllerAt(2)->HasFreezingVote(
+      FreezingVoteReason::kFocusedGroup));
+  EXPECT_TRUE(GetFreezingControllerAt(2)->HasFreezingVote());
 
   // Expand group2. Collapsed votes are released.
   tab_strip_collection_controller()->ToggleTabGroupCollapsedState(
       tab_group2, ToggleTabGroupCollapsedStateOrigin::kMouse);
-  EXPECT_FALSE(
-      GetTabViewAt(2)->HasFreezingVote(FreezingVoteReason::kCollapsedGroup));
-  EXPECT_FALSE(
-      GetTabViewAt(2)->HasFreezingVote(FreezingVoteReason::kFocusedGroup));
-  EXPECT_FALSE(GetTabViewAt(2)->HasFreezingVote());
+  EXPECT_FALSE(GetFreezingControllerAt(2)->HasFreezingVote(
+      FreezingVoteReason::kCollapsedGroup));
+  EXPECT_FALSE(GetFreezingControllerAt(2)->HasFreezingVote(
+      FreezingVoteReason::kFocusedGroup));
+  EXPECT_FALSE(GetFreezingControllerAt(2)->HasFreezingVote());
 }
 
 INSTANTIATE_TEST_SUITE_P(All,

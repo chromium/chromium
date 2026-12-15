@@ -163,9 +163,6 @@ class TabStripCollectionController
       std::optional<tab_groups::TabGroupId> new_focused_group_id,
       std::optional<tab_groups::TabGroupId> old_focused_group_id);
 
-  // Updates freezing votes on all tabs when the focused group changes.
-  void UpdateAllTabsFocusFreezing();
-
   // Updates the browser theme when focus mode is active for a tab group.
   // Only updates themes for permanent tab groups; non-group focus mode does not
   // theme the browser. Triggered when tab group focus changes, when the color

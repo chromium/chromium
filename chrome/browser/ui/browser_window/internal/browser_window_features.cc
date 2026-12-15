@@ -106,6 +106,7 @@
 #include "chrome/browser/ui/tabs/split_view_iph_controller.h"
 #include "chrome/browser/ui/tabs/tab_drag_api/desktop_tab_drag_impl/tab_drag_window_adapter_impl.h"
 #include "chrome/browser/ui/tabs/tab_drag_api/tab_drag_service_feature.h"
+#include "chrome/browser/ui/tabs/tab_freezing_vote_coordinator.h"
 #include "chrome/browser/ui/tabs/tab_group_deletion_dialog_controller.h"
 #include "chrome/browser/ui/tabs/tab_group_focus_iph_controller.h"
 #include "chrome/browser/ui/tabs/tab_list_bridge.h"
@@ -533,6 +534,9 @@ void BrowserWindowFeatures::Init(BrowserWindowInterface* browser) {
         GetUserDataFactory().CreateInstance<TabDragServiceFeature>(
             *browser, std::move(adapter), browser->GetUnownedUserDataHost());
   }
+
+  tab_freezing_vote_coordinator_ =
+      std::make_unique<tabs::TabFreezingVoteCoordinator>(tab_strip_model_);
 
   tab_group_deletion_dialog_controller_ =
       GetUserDataFactory().CreateInstance<tab_groups::DeletionDialogController>(

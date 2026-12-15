@@ -482,22 +482,6 @@ void TabStripCollectionController::ToggleTabGroupCollapsedState(
         group->IsCustomized());
   }
 
-  if (should_toggle_group) {
-    const TabCollectionNode* group_node =
-        root_node_->GetNodeForHandle(group->GetCollectionHandle());
-    if (group_node) {
-      for (const auto& child_node : group_node->children()) {
-        if (auto* tab_view = views::AsViewClass<TabView>(child_node->view())) {
-          if (is_currently_collapsed) {
-            tab_view->ReleaseFreezingVote(FreezingVoteReason::kCollapsedGroup);
-          } else {
-            tab_view->CreateFreezingVote(FreezingVoteReason::kCollapsedGroup);
-          }
-        }
-      }
-    }
-  }
-
   const bool is_implicit_action =
       origin == ToggleTabGroupCollapsedStateOrigin::kMenuAction ||
       origin == ToggleTabGroupCollapsedStateOrigin::kTabsSelected;
@@ -716,24 +700,6 @@ void TabStripCollectionController::TabGroupFocusChanged(
     browser_widget->ThemeChanged();
     if (auto* frame_view = browser_widget->GetFrameView()) {
       frame_view->SchedulePaint();
-    }
-  }
-
-  UpdateAllTabsFocusFreezing();
-}
-
-void TabStripCollectionController::UpdateAllTabsFocusFreezing() {
-  if (!features::IsTabGroupsFocusFreezingEnabled()) {
-    return;
-  }
-  if (!model_ || !browser_view_ || !browser_view_->tab_strip_view()) {
-    return;
-  }
-  for (tabs::TabInterface* tab : *model_) {
-    views::View* const view =
-        browser_view_->tab_strip_view()->GetTabAnchorView(tab->GetHandle());
-    if (auto* tab_view = views::AsViewClass<TabView>(view)) {
-      tab_view->UpdateFocusFreezing();
     }
   }
 }

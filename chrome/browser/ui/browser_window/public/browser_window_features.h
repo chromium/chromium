@@ -252,6 +252,7 @@ class SharedTabGroupFeedbackController;
 }  // namespace tab_groups
 
 namespace tabs {
+class TabFreezingVoteCoordinator;
 class VerticalTabStripStateController;
 }  // namespace tabs
 
@@ -454,6 +455,8 @@ class BrowserWindowFeatures {
   std::unique_ptr<SplitViewIphController> split_view_iph_controller_;
   std::unique_ptr<BrowserSyncedWindowDelegate> synced_window_delegate_;
   std::unique_ptr<TabDragServiceFeature> tab_drag_service_feature_;
+  std::unique_ptr<tabs::TabFreezingVoteCoordinator>
+      tab_freezing_vote_coordinator_;
   std::unique_ptr<tab_groups::DeletionDialogController>
       tab_group_deletion_dialog_controller_;
   std::unique_ptr<TabMenuModelDelegate> tab_menu_model_delegate_;

@@ -144,10 +144,6 @@ class BrowserTabStripController : public TabStripController,
   // group is promoted to a permanent one.
   void UpdateFocusModeTheme(std::optional<tab_groups::TabGroupId> group_id);
 
-  // Updates freezing votes when focus mode or tab membership changes.
-  void UpdateTabFocusFreezing(tabs::TabHandle tab_handle);
-  void UpdateAllTabsFocusFreezing();
-
   BrowserFrameView* GetFrameView();
   const BrowserFrameView* GetFrameView() const;
 

@@ -404,6 +404,7 @@ class TabAlertController;
 class TabAttachmentTracker;
 class TabCreationMetricsController;
 class TabDialogManager;
+class TabFreezingVoteController;
 class TabInterface;
 
 // This class owns the core controllers for features that are scoped to a given
@@ -824,6 +825,8 @@ class TabFeatures {
       filter_navigation_observer_;
 
   std::unique_ptr<TabAttachmentTracker> tab_attachment_tracker_;
+
+  std::unique_ptr<TabFreezingVoteController> tab_freezing_vote_controller_;
 
   // Prefetches zero-prefix suggestions on opening or switching to an NTP.
   std::unique_ptr<ZeroSuggestPrefetchTabHelper>
