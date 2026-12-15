@@ -530,7 +530,8 @@ WebUIToolbarWebView::WebUIToolbarWebView(
       std::make_unique<WebUIToolbarInternalWebView>(&contents_profile, this);
   std::unique_ptr<content::WebContents> toolbar_contents;
 
-  if (auto* manager = InitialWebUIManager::From(browser)) {
+  auto* manager = InitialWebUIManager::From(browser);
+  if (manager) {
     toolbar_contents = manager->TakeToolbarContents();
   }
   if (toolbar_contents) {
@@ -564,6 +565,9 @@ WebUIToolbarWebView::WebUIToolbarWebView(
         waap::PrewarmHelper::CreateWebUIContents(contents_profile, url);
     InitialWebUIManager::ConfigureToolbarWebContents(toolbar_contents.get(),
                                                      browser);
+    if (manager) {
+      manager->ObserveToolbarForRefill(toolbar_contents.get());
+    }
   }
   Observe(toolbar_contents.get());
   web_view->SetOwnedWebContents(std::move(toolbar_contents));

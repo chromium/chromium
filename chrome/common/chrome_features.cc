@@ -2032,8 +2032,8 @@ const base::FeatureParam<base::TimeDelta> kTopChromeWebUIPrerenderingDelay{
     &kTopChromeWebUIPrerendering, "TopChromeWebUIPrerenderingDelay",
     base::Seconds(2)};
 // How long the refill waits for the new window's toolbar to paint before it
-// starts the delay above anyway. A window that built its own toolbar, rather
-// than taking a prewarmed one, always waits this long.
+// starts the delay above anyway. Caps how long a refill waits when a toolbar
+// paints slowly, never paints, or no toolbar `WebContents` is created.
 const base::FeatureParam<base::TimeDelta>
     kTopChromeWebUIPrerenderingPaintDeadline{
         &kTopChromeWebUIPrerendering, "TopChromeWebUIPrerenderingPaintDeadline",

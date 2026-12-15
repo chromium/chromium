@@ -262,6 +262,103 @@ TEST_F(WebUIContentsPrerendererTest, NewerRefillReplacesPendingOne) {
   EXPECT_EQ(1, delegate().create_count);
 }
 
+TEST_F(WebUIContentsPrerendererTest, ObservePendingRefillAdvancesOnPaint) {
+  prerenderer().ScheduleRefill(nullptr);
+  std::unique_ptr<content::WebContents> inline_contents = CreateTestContents();
+  std::unique_ptr<content::WebContents> extra_contents = CreateTestContents();
+  // Null does not consume the pending refill; once attached, a second call
+  // does not replace the watched WebContents.
+  prerenderer().ObservePendingRefill(nullptr);
+  prerenderer().ObservePendingRefill(inline_contents.get());
+  prerenderer().ObservePendingRefill(extra_contents.get());
+
+  content::WebContentsTester::For(extra_contents.get())
+      ->TestDidFirstVisuallyNonEmptyPaint();
+  task_environment()->FastForwardBy(kDelay);
+  EXPECT_FALSE(prerenderer().has_spare());
+
+  content::WebContentsTester::For(inline_contents.get())
+      ->TestDidFirstVisuallyNonEmptyPaint();
+  task_environment()->FastForwardBy(kDelay - base::Milliseconds(1));
+  EXPECT_FALSE(prerenderer().has_spare());
+  task_environment()->FastForwardBy(base::Milliseconds(1));
+  EXPECT_TRUE(prerenderer().has_spare());
+  EXPECT_FALSE(prerenderer().is_refill_pending_for_testing());
+  EXPECT_EQ(1, delegate().create_count);
+}
+
+TEST_F(WebUIContentsPrerendererTest,
+       ObservePendingRefillStartsDelayIfAlreadyPainted) {
+  prerenderer().ScheduleRefill(nullptr);
+  std::unique_ptr<content::WebContents> painted = CreatePaintedTestContents();
+  prerenderer().ObservePendingRefill(painted.get());
+
+  task_environment()->FastForwardBy(kDelay);
+  EXPECT_TRUE(prerenderer().has_spare());
+  EXPECT_EQ(1, delegate().create_count);
+}
+
+TEST_F(WebUIContentsPrerendererTest, ObservePendingRefillNoOpWhenNotAwaiting) {
+  std::unique_ptr<content::WebContents> contents = CreateTestContents();
+
+  // Idle (no refill scheduled).
+  prerenderer().ObservePendingRefill(contents.get());
+  EXPECT_FALSE(prerenderer().is_refill_pending_for_testing());
+  EXPECT_EQ(nullptr, prerenderer().web_contents());
+
+  // Cancelled via Reset().
+  prerenderer().ScheduleRefill(nullptr);
+  prerenderer().Reset();
+  prerenderer().ObservePendingRefill(contents.get());
+  EXPECT_FALSE(prerenderer().is_refill_pending_for_testing());
+  EXPECT_EQ(nullptr, prerenderer().web_contents());
+
+  // Already watching another WebContents.
+  std::unique_ptr<content::WebContents> watched = CreateTestContents();
+  prerenderer().ScheduleRefill(watched.get());
+  prerenderer().ObservePendingRefill(contents.get());
+  EXPECT_EQ(watched.get(), prerenderer().web_contents());
+  content::WebContentsTester::For(contents.get())
+      ->TestDidFirstVisuallyNonEmptyPaint();
+  task_environment()->FastForwardBy(kDelay);
+  EXPECT_FALSE(prerenderer().has_spare());
+
+  // Already in the post-deadline delay phase; must not restart or clobber it.
+  prerenderer().ScheduleRefill(nullptr);
+  task_environment()->FastForwardBy(kDeadline);
+  task_environment()->FastForwardBy(kDelay / 2);
+  std::unique_ptr<content::WebContents> late_contents = CreateTestContents();
+  prerenderer().ObservePendingRefill(late_contents.get());
+  EXPECT_EQ(nullptr, prerenderer().web_contents());
+  content::WebContentsTester::For(late_contents.get())
+      ->TestDidFirstVisuallyNonEmptyPaint();
+  task_environment()->FastForwardBy(kDelay - kDelay / 2);
+  EXPECT_TRUE(prerenderer().has_spare());
+  EXPECT_EQ(1, delegate().create_count);
+}
+
+TEST_F(WebUIContentsPrerendererTest, NewerRefillReplacesObservedInlineRefill) {
+  prerenderer().ScheduleRefill(nullptr);
+  std::unique_ptr<content::WebContents> first = CreateTestContents();
+  prerenderer().ObservePendingRefill(first.get());
+  content::WebContentsTester::For(first.get())
+      ->TestDidFirstVisuallyNonEmptyPaint();
+
+  // A second window opens during the first window's post-paint delay and must
+  // reset the refill to wait for the second window's inline paint.
+  prerenderer().ScheduleRefill(nullptr);
+  std::unique_ptr<content::WebContents> second = CreateTestContents();
+  prerenderer().ObservePendingRefill(second.get());
+  task_environment()->FastForwardBy(kDelay);
+  EXPECT_FALSE(prerenderer().has_spare());
+
+  content::WebContentsTester::For(second.get())
+      ->TestDidFirstVisuallyNonEmptyPaint();
+  task_environment()->FastForwardBy(kDelay);
+  EXPECT_TRUE(prerenderer().has_spare());
+  EXPECT_EQ(1, delegate().create_count);
+}
+
 TEST_F(WebUIContentsPrerendererTest, SkipsRefillWhenDelegateCreatesNothing) {
   delegate().can_create_spare = false;
   prerenderer().ScheduleRefill(nullptr);

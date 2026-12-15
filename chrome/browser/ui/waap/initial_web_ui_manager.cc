@@ -22,6 +22,7 @@ DEFINE_USER_DATA(InitialWebUIManager);
 
 InitialWebUIManager::InitialWebUIManager(BrowserWindowInterface* browser)
     : is_initial_web_ui_pending_(features::IsWebUIToolbarEnabled()),
+      browser_(browser),
       scoped_data_holder_(browser->GetUnownedUserDataHost(), *this) {
   if (features::IsWebUIToolbarEnabled() &&
       features::kWebUIReloadButtonPrewarmWebUI.Get()) {
@@ -66,6 +67,19 @@ InitialWebUIManager::~InitialWebUIManager() = default;
 std::unique_ptr<content::WebContents>
 InitialWebUIManager::TakeToolbarContents() {
   return std::move(toolbar_web_contents_);
+}
+
+void InitialWebUIManager::ObserveToolbarForRefill(
+    content::WebContents* toolbar_contents) {
+  if (!InitialWebUIProfileService::IsPrerenderingEnabled()) {
+    return;
+  }
+  if (Profile* profile = browser_->GetProfile()) {
+    if (InitialWebUIProfileService* profile_service =
+            InitialWebUIProfileService::GetForWindowProfile(*profile)) {
+      profile_service->ObserveToolbarForRefill(toolbar_contents);
+    }
+  }
 }
 
 // static

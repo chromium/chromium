@@ -2382,6 +2382,14 @@ IN_PROC_BROWSER_TEST_F(InitialWebUIProfilePrewarmRefillBrowserTest,
       base::Days(1));
   ASSERT_TRUE(CreateBrowser(browser()->GetProfile()));
   EXPECT_TRUE(WaitForPrewarmedToolbar(service));
+
+  // Also verify inline-built toolbar refill when no spare exists.
+  service->toolbar_prerenderer_for_testing()->Reset();
+  base::HistogramTester histogram_tester;
+  ASSERT_TRUE(CreateBrowser(browser()->GetProfile()));
+  histogram_tester.ExpectUniqueSample(kTakeResultHistogram,
+                                      TakeResult::kNoSpare, 1);
+  EXPECT_TRUE(WaitForPrewarmedToolbar(service));
 }
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 
@@ -3108,7 +3116,7 @@ IN_PROC_BROWSER_TEST_F(InitialWebUIUnboundPrerenderBrowserTest,
 }
 
 // Verifies that closing the last normal window drops the unbound spare, and
-// opening a new window restarts the refill.
+// opening a new window refills once its inline-built toolbar paints.
 IN_PROC_BROWSER_TEST_F(InitialWebUIUnboundPrerenderBrowserTest,
                        DropsUnboundSpareWhenLastWindowCloses) {
   Profile* profile = browser()->GetProfile();
@@ -3121,6 +3129,12 @@ IN_PROC_BROWSER_TEST_F(InitialWebUIUnboundPrerenderBrowserTest,
   CloseBrowserSynchronously(browser());
   EXPECT_FALSE(service()->has_toolbar_contents_for_testing());
 
+#if !BUILDFLAG(IS_CHROMEOS)
+  // Verify the refill advances on inline toolbar paint without waiting for the
+  // paint deadline.
+  service()->toolbar_prerenderer_for_testing()->set_paint_deadline_for_testing(
+      base::Days(1));
+#endif  // !BUILDFLAG(IS_CHROMEOS)
   ASSERT_TRUE(CreateBrowser(profile));
   EXPECT_TRUE(WaitForUnboundSpare());
 }

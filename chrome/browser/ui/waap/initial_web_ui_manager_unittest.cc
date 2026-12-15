@@ -12,6 +12,7 @@
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/waap/initial_webui_profile_service.h"
 #include "chrome/browser/ui/waap/initial_webui_profile_service_factory.h"
+#include "chrome/browser/ui/webui/top_chrome/webui_contents_prerenderer.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "content/public/browser/web_contents.h"
@@ -122,6 +123,24 @@ TEST_F(InitialWebUIManagerRefillOnTest,
   EXPECT_FALSE(manager.TakeToolbarContents());
 }
 
+TEST_F(InitialWebUIManagerRefillOnTest,
+       ObserveToolbarForRefillForwardsToPrerenderer) {
+  auto* profile_service =
+      InitialWebUIProfileServiceFactory::GetForProfile(profile());
+  ASSERT_TRUE(profile_service);
+  auto* prerenderer = profile_service->toolbar_prerenderer_for_testing();
+  ASSERT_TRUE(prerenderer);
+
+  InitialWebUIManager manager(&browser_window_);
+  ASSERT_TRUE(prerenderer->is_refill_pending_for_testing());
+  EXPECT_EQ(nullptr, prerenderer->web_contents());
+
+  std::unique_ptr<content::WebContents> inline_contents =
+      CreateTestWebContents();
+  manager.ObserveToolbarForRefill(inline_contents.get());
+  EXPECT_EQ(inline_contents.get(), prerenderer->web_contents());
+}
+
 TEST_F(InitialWebUIManagerRefillOffTest,
        RefillOffNoSpare_PerWindowPrewarmPrecreates) {
   auto* profile_service =
@@ -136,6 +155,8 @@ TEST_F(InitialWebUIManagerRefillOffTest,
   std::unique_ptr<content::WebContents> contents =
       manager.TakeToolbarContents();
   EXPECT_TRUE(contents);
+  // No-op when prerendering is disabled.
+  manager.ObserveToolbarForRefill(contents.get());
 }
 
 }  // namespace

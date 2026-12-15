@@ -8,6 +8,7 @@
 #include <memory>
 
 #include "base/callback_list.h"
+#include "base/memory/raw_ptr.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 
 class BrowserWindowInterface;
@@ -57,6 +58,10 @@ class InitialWebUIManager {
   // have already been taken.
   std::unique_ptr<content::WebContents> TakeToolbarContents();
 
+  // Attaches an inline-built toolbar `WebContents` to a pending prerender
+  // refill when prerendering is enabled and a refill is awaiting a WebContents.
+  void ObserveToolbarForRefill(content::WebContents* toolbar_contents);
+
   content::WebContents* GetToolbarContentsForTesting() {
     return toolbar_web_contents_.get();
   }
@@ -68,6 +73,8 @@ class InitialWebUIManager {
   // True while the initial WebUI toolbar is still loading; becomes false once
   // `OnWebUIToolbarLoaded()` is called.
   bool is_initial_web_ui_pending_;
+
+  const raw_ptr<BrowserWindowInterface> browser_;
 
   ui::ScopedUnownedUserData<InitialWebUIManager> scoped_data_holder_;
 

@@ -335,6 +335,21 @@ TEST_F(InitialWebUIProfileServiceRefillTest,
   EXPECT_FALSE(prerenderer()->is_refill_pending_for_testing());
 }
 
+TEST_F(InitialWebUIProfileServiceRefillTest,
+       ObserveToolbarForRefillAdvancesOnInlinePaint) {
+  EXPECT_FALSE(service()->TakeToolbarContents(*profile()));
+  ASSERT_TRUE(prerenderer()->is_refill_pending_for_testing());
+
+  std::unique_ptr<content::WebContents> inline_toolbar = CreateTestContents();
+  service()->ObserveToolbarForRefill(inline_toolbar.get());
+  content::WebContentsTester::For(inline_toolbar.get())
+      ->TestDidFirstVisuallyNonEmptyPaint();
+
+  task_environment()->FastForwardBy(kRefillDelay);
+  EXPECT_TRUE(service()->has_toolbar_contents_for_testing());
+  EXPECT_FALSE(prerenderer()->is_refill_pending_for_testing());
+}
+
 class InitialWebUIProfileServiceStartupTest
     : public InitialWebUIProfileServiceRefillTest {
  public:

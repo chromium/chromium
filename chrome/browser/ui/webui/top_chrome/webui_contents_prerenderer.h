@@ -43,7 +43,7 @@ class WebUIContentsPrerenderer : public content::WebContentsObserver,
                                  public base::MemoryConsumer {
  public:
   struct Params {
-    // Upper bound on how long a refill waits for the taken contents to paint
+    // Upper bound on how long a refill waits for the watched contents to paint
     // before starting `delay` anyway.
     base::TimeDelta paint_deadline;
     // How long to wait after the paint or the paint deadline.
@@ -112,9 +112,16 @@ class WebUIContentsPrerenderer : public content::WebContentsObserver,
   TakeOutcome Take();
 
   // Builds the next spare after `taken_contents` paints. A null
-  // `taken_contents` (the consumer built its own WebContents) waits for the
-  // paint deadline only. Replaces any refill that is already pending.
+  // `taken_contents` (the consumer will build its own WebContents) waits for
+  // the paint deadline unless `ObservePendingRefill()` later attaches it.
+  // Replaces any refill that is already pending.
   void ScheduleRefill(content::WebContents* taken_contents);
+
+  // Attaches an inline-built `contents` to a pending refill that was scheduled
+  // with a null `taken_contents`, so the refill advances on its first paint
+  // instead of waiting for the full paint deadline. No-op if `contents` is
+  // null or no unwatched refill is awaiting a WebContents.
+  void ObservePendingRefill(content::WebContents* contents);
 
   // Builds a spare now, as a refill would, unless one exists. Cancels any
   // pending refill if a spare exists afterward.
@@ -155,6 +162,10 @@ class WebUIContentsPrerenderer : public content::WebContentsObserver,
   Params params_;
   std::unique_ptr<content::WebContents> spare_;
   base::OneShotTimer timer_;
+  // True after `ScheduleRefill(nullptr)` until `ObservePendingRefill()`
+  // attaches a WebContents, the paint deadline starts the delay, or the refill
+  // is cancelled.
+  bool awaiting_refill_contents_ = false;
   std::optional<base::MemoryConsumerRegistration> memory_consumer_registration_;
 };
 

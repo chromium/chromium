@@ -85,10 +85,25 @@ void WebUIContentsPrerenderer::ScheduleRefill(
     return;
   }
 
+  awaiting_refill_contents_ = !taken_contents;
   // Unretained is safe: `this` owns `timer_`.
   timer_.Start(FROM_HERE, params_.paint_deadline,
                base::BindOnce(&WebUIContentsPrerenderer::StartDelay,
                               base::Unretained(this)));
+}
+
+void WebUIContentsPrerenderer::ObservePendingRefill(
+    content::WebContents* contents) {
+  if (!contents || !awaiting_refill_contents_) {
+    return;
+  }
+  awaiting_refill_contents_ = false;
+  if (contents->CompletedFirstVisuallyNonEmptyPaint()) {
+    StartDelay();
+    return;
+  }
+  // Keep the existing `paint_deadline` timer running as the fallback.
+  Observe(contents);
 }
 
 void WebUIContentsPrerenderer::BuildSpareNow() {
@@ -128,6 +143,7 @@ void WebUIContentsPrerenderer::OnUpdateMemoryLimit() {
 }
 
 void WebUIContentsPrerenderer::StartDelay() {
+  awaiting_refill_contents_ = false;
   Observe(nullptr);
   // Unretained is safe: `this` owns `timer_`.
   timer_.Start(FROM_HERE, params_.delay,
@@ -148,6 +164,7 @@ void WebUIContentsPrerenderer::Refill() {
 }
 
 void WebUIContentsPrerenderer::CancelRefill() {
+  awaiting_refill_contents_ = false;
   Observe(nullptr);
   timer_.Stop();
 }

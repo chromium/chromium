@@ -113,6 +113,10 @@ class InitialWebUIProfileService : public KeyedService,
   std::unique_ptr<content::WebContents> TakeToolbarContents(
       Profile& window_profile);
 
+  // Attaches an inline-built toolbar `WebContents` to a pending unwatched
+  // refill, if prerendering is active and a refill is awaiting a WebContents.
+  void ObserveToolbarForRefill(content::WebContents* toolbar_contents);
+
   // KeyedService:
   void Shutdown() override;
 
