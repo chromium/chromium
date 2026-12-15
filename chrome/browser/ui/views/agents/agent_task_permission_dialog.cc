@@ -248,6 +248,7 @@ class TabPermissionsSectionView final : public views::BoxLayoutView {
           views::style::STYLE_BODY_3_MEDIUM);
       title_label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
       title_label->SetElideBehavior(gfx::ELIDE_TAIL);
+      title_label->SetSubpixelRenderingEnabled(false);
       text_column->AddChildView(std::move(title_label));
 
       const std::u16string origin_text =
@@ -260,6 +261,7 @@ class TabPermissionsSectionView final : public views::BoxLayoutView {
         origin_label->SetEnabledColor(ui::kColorLabelForegroundSecondary);
         origin_label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
         origin_label->SetElideBehavior(gfx::ELIDE_TAIL);
+        origin_label->SetSubpixelRenderingEnabled(false);
         text_column->AddChildView(std::move(origin_label));
       }
 
