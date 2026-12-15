@@ -56,6 +56,10 @@ BASE_FEATURE(kXboxUseGameControllerDataFetcherMac,
 // GameControllerDataFetcherMac
 BASE_FEATURE(kPlayStationUseGameControllerDataFetcherMac,
              base::FEATURE_ENABLED_BY_DEFAULT);
+// Disable the system action of the Home, Menu and Options buttons while a page
+// is using gamepads, so the page receives them.
+BASE_FEATURE(kGamepadDisableSystemGesturesMac,
+             base::FEATURE_ENABLED_BY_DEFAULT);
 #endif  // BUILDFLAG(IS_APPLE)
 
 #if BUILDFLAG(IS_WIN)

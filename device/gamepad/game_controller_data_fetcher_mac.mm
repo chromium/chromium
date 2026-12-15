@@ -185,6 +185,9 @@ void GameControllerDataFetcherMac::GameControllerDataFetcherMacImpl::
   controller_to_source_id_[controller] = source_id;
 
   auto gamepad = std::make_unique<GameControllerGamepad>(controller);
+  // Let pages receive the Home button only while gamepad data is being
+  // consumed; otherwise keep the OS behavior.
+  gamepad->SetSystemGesturesEnabled(owner_->paused_);
 
   if (base::FeatureList::IsEnabled(
           features::kClaimDuplicateGamepadsProductIdentifier)) {
@@ -300,6 +303,7 @@ GameControllerDataFetcherMac::~GameControllerDataFetcherMac() {
 
     for (auto& entry : impl_->gamepads_) {
       if (entry.second) {
+        entry.second->SetSystemGesturesEnabled(true);
         entry.second->Shutdown();
       }
     }
@@ -317,6 +321,20 @@ void GameControllerDataFetcherMac::OnAddedToProvider() {
         base::BindOnce(&GameControllerDataFetcherMacImpl::RegisterOnMainThread,
                        impl_->weak_factory_.GetWeakPtr(),
                        polling_task_runner_));
+  }
+}
+
+void GameControllerDataFetcherMac::PauseHint(bool paused) {
+  paused_ = paused;
+  // While a page is consuming gamepad data, ask macOS to deliver the Home,
+  // Menu and Options buttons to Chromium instead of running its system
+  // action, such as opening the Games app. Restore the OS behavior when no
+  // page is using gamepads so the buttons keep working for the user while
+  // browsing.
+  for (auto& [source_id, gamepad] : impl_->gamepads_) {
+    if (gamepad) {
+      gamepad->SetSystemGesturesEnabled(paused);
+    }
   }
 }
 

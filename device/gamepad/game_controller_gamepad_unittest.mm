@@ -8,10 +8,13 @@
 #import <GameController/GameController.h>
 
 #include "base/strings/sys_string_conversions.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "device/gamepad/public/cpp/gamepad_features.h"
 #include "device/gamepad/public/mojom/gamepad.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/ocmock/OCMock/OCMock.h"
+#include "third_party/ocmock/gtest_support.h"
 
 namespace device {
 namespace {
@@ -213,6 +216,130 @@ TEST_F(GameControllerGamepadTest, RefreshingEffectKeepsRequestedIntensity) {
   ASSERT_GE(multiplier, 0.0f);
 
   EXPECT_NEAR(event_intensity * multiplier, kRequestedIntensity, 1e-5);
+}
+
+// SetSystemGesturesEnabled(false) asks macOS to deliver the Home, Menu and
+// Options buttons to the page instead of running its system action.
+TEST_F(GameControllerGamepadTest, DisablingSystemGesturesSetsDisabledState) {
+  id mock_home = OCMClassMock([GCControllerButtonInput class]);
+  id mock_menu = OCMClassMock([GCControllerButtonInput class]);
+  id mock_options = OCMClassMock([GCControllerButtonInput class]);
+  id mock_extended_gamepad = OCMClassMock([GCExtendedGamepad class]);
+  OCMStub([mock_extended_gamepad buttonHome]).andReturn(mock_home);
+  OCMStub([mock_extended_gamepad buttonMenu]).andReturn(mock_menu);
+  OCMStub([mock_extended_gamepad buttonOptions]).andReturn(mock_options);
+  id mock_controller = OCMClassMock([GCController class]);
+  OCMStub([mock_controller extendedGamepad]).andReturn(mock_extended_gamepad);
+
+  OCMExpect(
+      [mock_home setPreferredSystemGestureState:GCSystemGestureStateDisabled]);
+  OCMExpect(
+      [mock_menu setPreferredSystemGestureState:GCSystemGestureStateDisabled]);
+  OCMExpect([mock_options
+      setPreferredSystemGestureState:GCSystemGestureStateDisabled]);
+
+  GameControllerGamepad gamepad(mock_controller);
+  gamepad.SetSystemGesturesEnabled(false);
+
+  EXPECT_OCMOCK_VERIFY(mock_home);
+  EXPECT_OCMOCK_VERIFY(mock_menu);
+  EXPECT_OCMOCK_VERIFY(mock_options);
+
+  gamepad.Shutdown();
+}
+
+// SetSystemGesturesEnabled(true) restores the macOS default.
+TEST_F(GameControllerGamepadTest, EnablingSystemGesturesRestoresEnabledState) {
+  id mock_home = OCMClassMock([GCControllerButtonInput class]);
+  id mock_menu = OCMClassMock([GCControllerButtonInput class]);
+  id mock_options = OCMClassMock([GCControllerButtonInput class]);
+  id mock_extended_gamepad = OCMClassMock([GCExtendedGamepad class]);
+  OCMStub([mock_extended_gamepad buttonHome]).andReturn(mock_home);
+  OCMStub([mock_extended_gamepad buttonMenu]).andReturn(mock_menu);
+  OCMStub([mock_extended_gamepad buttonOptions]).andReturn(mock_options);
+  id mock_controller = OCMClassMock([GCController class]);
+  OCMStub([mock_controller extendedGamepad]).andReturn(mock_extended_gamepad);
+
+  GameControllerGamepad gamepad(mock_controller);
+  gamepad.SetSystemGesturesEnabled(false);
+
+  OCMExpect(
+      [mock_home setPreferredSystemGestureState:GCSystemGestureStateEnabled]);
+  OCMExpect(
+      [mock_menu setPreferredSystemGestureState:GCSystemGestureStateEnabled]);
+  OCMExpect([mock_options
+      setPreferredSystemGestureState:GCSystemGestureStateEnabled]);
+
+  gamepad.SetSystemGesturesEnabled(true);
+
+  EXPECT_OCMOCK_VERIFY(mock_home);
+  EXPECT_OCMOCK_VERIFY(mock_menu);
+  EXPECT_OCMOCK_VERIFY(mock_options);
+
+  gamepad.Shutdown();
+}
+
+// A controller without an extended gamepad profile is ignored. The test passes
+// as long as it does not crash.
+TEST_F(GameControllerGamepadTest,
+       SetSystemGesturesEnabledWithoutExtendedGamepadDoesNotCrash) {
+  id mock_controller = OCMClassMock([GCController class]);
+  OCMStub([mock_controller extendedGamepad]).andReturn(nil);
+
+  GameControllerGamepad gamepad(mock_controller);
+  gamepad.SetSystemGesturesEnabled(false);
+  gamepad.SetSystemGesturesEnabled(true);
+
+  gamepad.Shutdown();
+}
+
+// Missing optional buttons are skipped; the buttons present are still set.
+TEST_F(GameControllerGamepadTest, SetSystemGesturesEnabledSkipsMissingButtons) {
+  id mock_home = OCMClassMock([GCControllerButtonInput class]);
+  id mock_extended_gamepad = OCMClassMock([GCExtendedGamepad class]);
+  OCMStub([mock_extended_gamepad buttonHome]).andReturn(mock_home);
+  OCMStub([mock_extended_gamepad buttonMenu]).andReturn(nil);
+  OCMStub([mock_extended_gamepad buttonOptions]).andReturn(nil);
+  id mock_controller = OCMClassMock([GCController class]);
+  OCMStub([mock_controller extendedGamepad]).andReturn(mock_extended_gamepad);
+
+  OCMExpect(
+      [mock_home setPreferredSystemGestureState:GCSystemGestureStateDisabled]);
+
+  GameControllerGamepad gamepad(mock_controller);
+  gamepad.SetSystemGesturesEnabled(false);
+
+  EXPECT_OCMOCK_VERIFY(mock_home);
+
+  gamepad.Shutdown();
+}
+
+// With kGamepadDisableSystemGesturesMac disabled, the system gesture state is
+// left untouched.
+TEST_F(GameControllerGamepadTest, SetSystemGesturesEnabledFeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kGamepadDisableSystemGesturesMac);
+
+  __block int state_changes = 0;
+  id mock_home = OCMClassMock([GCControllerButtonInput class]);
+  OCMStub([[mock_home ignoringNonObjectArgs]
+              setPreferredSystemGestureState:GCSystemGestureStateEnabled])
+      .andDo(^(NSInvocation*) {
+        ++state_changes;
+      });
+  id mock_extended_gamepad = OCMClassMock([GCExtendedGamepad class]);
+  OCMStub([mock_extended_gamepad buttonHome]).andReturn(mock_home);
+  id mock_controller = OCMClassMock([GCController class]);
+  OCMStub([mock_controller extendedGamepad]).andReturn(mock_extended_gamepad);
+
+  GameControllerGamepad gamepad(mock_controller);
+  gamepad.SetSystemGesturesEnabled(false);
+  gamepad.SetSystemGesturesEnabled(true);
+
+  EXPECT_EQ(state_changes, 0);
+
+  gamepad.Shutdown();
 }
 
 }  // namespace

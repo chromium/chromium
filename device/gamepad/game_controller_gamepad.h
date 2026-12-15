@@ -27,6 +27,13 @@ class DEVICE_GAMEPAD_EXPORT GameControllerGamepad
   void StartHaptics();
   void InitializeStaticData(Gamepad& pad);
 
+  // Enables or disables the macOS system action (such as opening the Games
+  // app) for the Home, Menu and Options buttons. Disabling it asks macOS to
+  // deliver presses on those buttons to Chromium instead. macOS honors this
+  // only when the user's settings allow it: on macOS 26, when "Enable Home
+  // Button Actions" is off in System Settings > Game Controllers.
+  void SetSystemGesturesEnabled(bool enabled);
+
   // AbstractHapticGamepad implementation
   void SetVibration(mojom::GamepadEffectParametersPtr params) override;
   void DoShutdown() override;

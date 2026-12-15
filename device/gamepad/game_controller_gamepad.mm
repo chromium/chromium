@@ -11,9 +11,11 @@
 #include <memory>
 
 #include "base/apple/foundation_util.h"
+#include "base/feature_list.h"
 #include "base/logging.h"
 #include "base/strings/sys_string_conversions.h"
 #include "device/gamepad/gamepad_standard_mappings.h"
+#include "device/gamepad/public/cpp/gamepad_features.h"
 
 namespace device {
 
@@ -141,6 +143,13 @@ void SetOptionalButton(Gamepad& pad,
   } else {
     pad.buttons[button_index].pressed = false;
     pad.buttons[button_index].value = 0.0f;
+  }
+}
+
+void SetSystemGestureState(GCControllerButtonInput* button,
+                           GCSystemGestureState state) {
+  if (button) {
+    button.preferredSystemGestureState = state;
   }
 }
 
@@ -364,6 +373,28 @@ void GameControllerGamepad::StartHaptics() {
                << base::SysNSStringToUTF8(exception.reason);
     haptics_started_ = false;
   }
+}
+
+void GameControllerGamepad::SetSystemGesturesEnabled(bool enabled) {
+  if (!base::FeatureList::IsEnabled(
+          features::kGamepadDisableSystemGesturesMac)) {
+    return;
+  }
+
+  GCExtendedGamepad* extended_gamepad = controller_.extendedGamepad;
+  if (!extended_gamepad) {
+    return;
+  }
+
+  // With the default GCSystemGestureStateEnabled, macOS holds back the Home
+  // button even when no system action is assigned to it, so pages never see
+  // BUTTON_INDEX_META. WebKit disables the system action for the same three
+  // buttons.
+  const GCSystemGestureState state =
+      enabled ? GCSystemGestureStateEnabled : GCSystemGestureStateDisabled;
+  SetSystemGestureState(extended_gamepad.buttonHome, state);
+  SetSystemGestureState(extended_gamepad.buttonMenu, state);
+  SetSystemGestureState(extended_gamepad.buttonOptions, state);
 }
 
 void GameControllerGamepad::InitializeStaticData(Gamepad& pad) {

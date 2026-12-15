@@ -31,6 +31,7 @@ class GameControllerDataFetcherMac : public GamepadDataFetcher {
   void OnAddedToProvider() override;
   GamepadSource source() override;
   void GetGamepadData(bool devices_changed_hint) override;
+  void PauseHint(bool paused) override;
   void PlayEffect(
       int source_id,
       mojom::GamepadHapticEffectType type,
@@ -51,6 +52,10 @@ class GameControllerDataFetcherMac : public GamepadDataFetcher {
 
   int next_source_id_ = 0;
   std::array<bool, Gamepads::kItemsLengthCap> connected_ = {};
+
+  // Mirrors the provider's pause state. The provider starts paused and is
+  // resumed while at least one visible page is using the Gamepad API.
+  bool paused_ = true;
 
   scoped_refptr<base::SingleThreadTaskRunner> polling_task_runner_;
   scoped_refptr<base::SingleThreadTaskRunner> main_task_runner_;
