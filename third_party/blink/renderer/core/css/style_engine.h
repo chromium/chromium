@@ -1083,6 +1083,12 @@ class CORE_EXPORT StyleEngine final : public GarbageCollected<StyleEngine>,
   void RebuildLayoutTreeForTraversalRootAncestors(Element* parent,
                                                   Element* container_parent);
 
+  void RecalcStyleAndRebuildLayoutTreeForDocument();
+  void RecalcStyleForOutOfFlow(Element& element,
+                               StyleRecalcChange change,
+                               const StyleRecalcContext& style_recalc_context);
+  void RebuildLayoutTreeForInterleavingRoot(Element& interleaving_root);
+
   // Separate path for layout tree rebuild for re-attaching children of a
   // fieldset size query container, or a size query container which must use
   // legacy layout fallback, during layout.

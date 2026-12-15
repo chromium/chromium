@@ -13,6 +13,7 @@
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
+#include "third_party/blink/renderer/core/animation/animation.h"
 #include "third_party/blink/renderer/core/css/properties/longhands.h"
 #include "third_party/blink/renderer/core/css/style_change_reason.h"
 #include "third_party/blink/renderer/core/css/style_engine.h"
@@ -48,6 +49,7 @@
 #include "third_party/blink/renderer/core/paint/timing/container_timing.h"
 #include "third_party/blink/renderer/core/paint/timing/container_timing_paint_attribution_tracker.h"
 #include "third_party/blink/renderer/core/style/computed_style.h"
+#include "third_party/blink/renderer/core/svg/svg_element.h"
 #include "third_party/blink/renderer/core/testing/core_unit_test_helper.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
 #include "third_party/blink/renderer/core/timing/soft_navigation_context.h"
@@ -208,6 +210,23 @@ class DisplayLockContextTest : public testing::Test {
   bool HasStashedScrollOffset(DisplayLockContext* context) {
     return context->HasStashedScrollOffset();
   }
+
+  Element* CreateInlineImage(const char* class_name) {
+    auto* img = GetDocument().CreateRawElement(html_names::kImgTag);
+    img->setAttribute(html_names::kClassAttr, AtomicString(class_name));
+    return img;
+  }
+
+  void ExpectForceUnlockedInlineImage(Element* img) {
+    const LayoutObject* layout_object = img->GetLayoutObject();
+    ASSERT_TRUE(layout_object);
+    EXPECT_TRUE(layout_object->IsLayoutInline());
+    DisplayLockContext* context = img->GetDisplayLockContext();
+    ASSERT_TRUE(context);
+    EXPECT_FALSE(context->IsLocked());
+    EXPECT_TRUE(context->IsForceUnlocked());
+    EXPECT_FALSE(img->GetComputedStyle()->SkipsContents());
+  }
   DisplayLockUtilities::ScopedForcedUpdate GetScopedForcedUpdate(
       const Node* node,
       DisplayLockContext::ForcedPhase phase,
@@ -217,6 +236,12 @@ class DisplayLockContextTest : public testing::Test {
 
   bool IsContextDirtyForPrePaint(DisplayLockContext* context) {
     return context->IsContextDirtyForPrePaint();
+  }
+
+  bool HasPendingContainmentValidation() {
+    return GetDocument()
+        .GetDisplayLockDocumentState()
+        .HasPendingContainmentValidation();
   }
 
   const int FAKE_FIND_ID = 1;
@@ -7192,6 +7217,537 @@ TEST_F(DisplayLockContextTest,
   slotted->setAttribute(html_names::kSlotAttr, AtomicString("b"));
   UpdateAllLifecyclePhasesForTest();
   EXPECT_EQ(rem_child->GetComputedStyle()->Width(), Length::Fixed(50));
+}
+
+TEST_F(DisplayLockContextTest,
+       ValidationLoopForceUnlocksIneligibleInlineImages) {
+  ResizeAndFocus();
+  SetHtmlInnerHTML(R"HTML(
+    <style>
+      .inline-img {
+        content: linear-gradient(red, blue) linear-gradient(red, blue);
+        content-visibility: hidden;
+      }
+    </style>
+    <div id="host"></div>
+  )HTML");
+
+  // Build nested `<img>` elements via DOM since the HTML parser treats `<img>`
+  // as a void element. Both produce `LayoutInline` and must be unlocked across
+  // loop iterations so the innermost child is styled and attached.
+  auto* host = GetDocument().getElementById(AtomicString("host"));
+  auto* outer = CreateInlineImage("inline-img");
+  auto* inner = CreateInlineImage("inline-img");
+  auto* child = GetDocument().CreateRawElement(html_names::kSpanTag);
+  child->setTextContent("visible");
+  inner->AppendChild(child);
+  outer->AppendChild(inner);
+  host->AppendChild(outer);
+
+  UpdateAllLifecyclePhasesForTest();
+
+  ExpectForceUnlockedInlineImage(outer);
+  ExpectForceUnlockedInlineImage(inner);
+  EXPECT_TRUE(child->GetComputedStyle());
+  EXPECT_TRUE(child->GetLayoutObject());
+
+  // Restyling while force-unlocked keeps it unlocked without clearing `state_`,
+  // and switching to `content-visibility: visible` clears force-unlocked.
+  DisplayLockContext* outer_context = outer->GetDisplayLockContext();
+  ASSERT_TRUE(outer_context);
+  outer->SetInlineStyleProperty(CSSPropertyID::kColor, "red");
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(outer_context->IsLocked());
+  EXPECT_TRUE(outer_context->IsForceUnlocked());
+  EXPECT_EQ(outer_context->GetState(), EContentVisibility::kHidden);
+
+  outer->SetInlineStyleProperty(CSSPropertyID::kContentVisibility, "visible");
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(outer_context->IsLocked());
+  EXPECT_FALSE(outer_context->IsForceUnlocked());
+  EXPECT_EQ(outer_context->GetState(), EContentVisibility::kVisible);
+}
+
+TEST_F(DisplayLockContextTest, ValidationDisabledByKillswitch) {
+  ScopedDisplayLockLayoutObjectEligibilityForTest disabled(false);
+  ResizeAndFocus();
+  SetHtmlInnerHTML(R"HTML(
+    <style>
+      .inline-img {
+        content: linear-gradient(red, blue) linear-gradient(red, blue);
+        content-visibility: hidden;
+      }
+    </style>
+    <div id="host"></div>
+  )HTML");
+
+  auto* host = GetDocument().getElementById(AtomicString("host"));
+  auto* img = CreateInlineImage("inline-img");
+  auto* child = GetDocument().CreateRawElement(html_names::kSpanTag);
+  child->setTextContent("skipped");
+  img->AppendChild(child);
+  host->AppendChild(img);
+
+  UpdateAllLifecyclePhasesForTest();
+
+  const LayoutObject* layout_object = img->GetLayoutObject();
+  ASSERT_TRUE(layout_object);
+  EXPECT_TRUE(layout_object->IsLayoutInline());
+  DisplayLockContext* context = img->GetDisplayLockContext();
+  ASSERT_TRUE(context);
+  EXPECT_TRUE(context->IsLocked());
+  EXPECT_FALSE(context->IsForceUnlocked());
+  EXPECT_TRUE(img->GetComputedStyle()->SkipsContents());
+  EXPECT_FALSE(child->GetComputedStyle());
+}
+
+TEST_F(DisplayLockContextTest, ValidationLoopTracksParentContentReplacement) {
+  ResizeAndFocus();
+  SetHtmlInnerHTML(R"HTML(
+    <style>
+      #parent.replaced {
+        content: linear-gradient(red, blue);
+      }
+      #child {
+        content-visibility: hidden;
+      }
+    </style>
+    <div id="parent">
+      <div id="child"><span id="inner">text</span></div>
+    </div>
+  )HTML");
+
+  auto* parent = GetDocument().getElementById(AtomicString("parent"));
+  auto* child = GetDocument().getElementById(AtomicString("child"));
+  auto* inner = GetDocument().getElementById(AtomicString("inner"));
+  auto* context = child->GetDisplayLockContext();
+  ASSERT_TRUE(context);
+  EXPECT_TRUE(context->IsLocked());
+  EXPECT_FALSE(inner->GetComputedStyle());
+
+  // Turning `#parent` into a replaced `LayoutImage` suppresses `#child`'s
+  // `LayoutObject` without restyling `#child`; detach-for-reattach validation
+  // must force-unlock `#child`.
+  parent->classList().Add(AtomicString("replaced"));
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(child->GetLayoutObject());
+  EXPECT_FALSE(context->IsLocked());
+  EXPECT_TRUE(context->IsForceUnlocked());
+  EXPECT_FALSE(child->GetComputedStyle()->SkipsContents());
+  EXPECT_TRUE(inner->GetComputedStyle());
+
+  // Restoring `#parent` reattaches `#child` as a `LayoutBlockFlow` and relocks.
+  parent->classList().Remove(AtomicString("replaced"));
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(child->GetLayoutObject());
+  EXPECT_TRUE(context->IsLocked());
+  EXPECT_FALSE(context->IsForceUnlocked());
+  EXPECT_TRUE(child->GetComputedStyle()->SkipsContents());
+}
+
+TEST_F(DisplayLockContextTest,
+       ValidationLoopClearsSkippedContainerUnderRelockedElement) {
+  ResizeAndFocus();
+  SetHtmlInnerHTML(R"HTML(
+    <style>
+      #parent.replaced {
+        content: linear-gradient(red, blue);
+      }
+      #target {
+        content-visibility: hidden;
+      }
+      #cq {
+        container-type: inline-size;
+      }
+    </style>
+    <div id="parent" class="replaced">
+      <div id="target">
+        <div>
+          <div id="cq"><span>text</span></div>
+        </div>
+      </div>
+    </div>
+  )HTML");
+
+  auto* parent = GetDocument().getElementById(AtomicString("parent"));
+  auto* target = GetDocument().getElementById(AtomicString("target"));
+  auto* context = target->GetDisplayLockContext();
+  ASSERT_TRUE(context);
+  EXPECT_FALSE(context->IsLocked());
+  EXPECT_TRUE(context->IsForceUnlocked());
+
+  // Removing `content` on `#parent` reattaches `#target` without changing
+  // `#target`'s style, so `#target` stays unlocked during pass 1 (leaving
+  // `#cq` skipped) and relocks via `ValidationLoopScope`, which must
+  // clear `#cq`'s skipped container state on the retry pass.
+  parent->classList().Remove(AtomicString("replaced"));
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(context->IsLocked());
+  EXPECT_FALSE(context->IsForceUnlocked());
+  EXPECT_TRUE(target->GetComputedStyle()->SkipsContents());
+  EXPECT_FALSE(GetDocument().GetStyleEngine().SkippedContainerRecalc());
+}
+
+TEST_F(DisplayLockContextTest,
+       InterleavedValidationDoesNotDirtyExternalTopLayerElements) {
+  ResizeAndFocus();
+  SetHtmlInnerHTML(R"HTML(
+    <style>
+      #outside_lock.locked {
+        content-visibility: hidden;
+      }
+      #cq {
+        container-type: inline-size;
+        width: 200px;
+      }
+      @container (width > 100px) {
+        .inline-img {
+          content: linear-gradient(red, blue) linear-gradient(red, blue);
+          content-visibility: hidden;
+        }
+      }
+    </style>
+    <div id="outside_lock">
+      <dialog id="outside_dialog"></dialog>
+    </div>
+    <div id="cq"></div>
+  )HTML");
+
+  // Show the dialog, then lock its ancestor so it remains in
+  // `Document::TopLayerElements()` without a `ComputedStyle` and without
+  // needing style recalc.
+  auto* outside_lock =
+      GetDocument().getElementById(AtomicString("outside_lock"));
+  auto* dialog = To<HTMLDialogElement>(
+      GetDocument().getElementById(AtomicString("outside_dialog")));
+  dialog->showModal(ASSERT_NO_EXCEPTION);
+  UpdateAllLifecyclePhasesForTest();
+  outside_lock->classList().Add(AtomicString("locked"));
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_TRUE(dialog->IsInTopLayer());
+  ASSERT_FALSE(dialog->GetComputedStyle());
+  ASSERT_FALSE(dialog->NeedsStyleRecalc());
+
+  // Trigger interleaved display-lock validation inside `#cq`; unlocking
+  // `.inline-img` must not dirty `#outside_dialog` outside `#cq`.
+  auto* cq = GetDocument().getElementById(AtomicString("cq"));
+  auto* img = CreateInlineImage("inline-img");
+  auto* child = GetDocument().CreateRawElement(html_names::kSpanTag);
+  child->setTextContent("inside");
+  img->AppendChild(child);
+  cq->AppendChild(img);
+
+  UpdateAllLifecyclePhasesForTest();
+
+  ExpectForceUnlockedInlineImage(img);
+  EXPECT_TRUE(child->GetComputedStyle());
+  EXPECT_TRUE(child->GetLayoutObject());
+  EXPECT_FALSE(dialog->NeedsStyleRecalc());
+}
+
+TEST_F(DisplayLockContextTest,
+       ValidationDefersUnderSkippedSizeContainerOnAncestorReattach) {
+  ResizeAndFocus();
+  SetHtmlInnerHTML(R"HTML(
+    <style>
+      #outer.flex { display: flex; }
+      #cq { container-type: inline-size; width: 200px; }
+      #locked { content-visibility: hidden; contain-intrinsic-size: 80px 60px; }
+    </style>
+    <div id="outer">
+      <div id="cq">
+        <div id="locked"><div id="secret">secret</div></div>
+      </div>
+    </div>
+  )HTML");
+
+  auto* outer = GetDocument().getElementById(AtomicString("outer"));
+  auto* cq = GetDocument().getElementById(AtomicString("cq"));
+  auto* locked = GetDocument().getElementById(AtomicString("locked"));
+  auto* secret = GetDocument().getElementById(AtomicString("secret"));
+  auto* context = locked->GetDisplayLockContext();
+  ASSERT_TRUE(context);
+  EXPECT_TRUE(context->IsLocked());
+  EXPECT_FALSE(secret->GetComputedStyle());
+
+  outer->classList().Add(AtomicString("flex"));
+  cq->SetInlineStyleProperty(CSSPropertyID::kWidth, "100px");
+  UpdateAllLifecyclePhasesForTest();
+
+  EXPECT_TRUE(locked->GetLayoutObject());
+  EXPECT_TRUE(context->IsLocked());
+  EXPECT_FALSE(context->IsForceUnlocked());
+  EXPECT_FALSE(secret->GetComputedStyle());
+}
+
+TEST_F(DisplayLockContextTest,
+       ValidationDefersUnderLockedAncestorOnAncestorReattach) {
+  ResizeAndFocus();
+  SetHtmlInnerHTML(R"HTML(
+    <style>
+      @keyframes m {
+        from { opacity: 0.5; }
+        to { opacity: 0.5; }
+      }
+      #outer.flex { display: flex; }
+      #outer_lock.hidden, #inner_lock { content-visibility: hidden; }
+      #leaf { animation: m 10s linear; }
+    </style>
+    <div id="outer">
+      <div id="outer_lock">
+        <div id="inner_lock"><div id="leaf"></div></div>
+      </div>
+    </div>
+  )HTML");
+
+  auto* outer = GetDocument().getElementById(AtomicString("outer"));
+  auto* outer_lock = GetDocument().getElementById(AtomicString("outer_lock"));
+  auto* inner_lock = GetDocument().getElementById(AtomicString("inner_lock"));
+  auto* leaf = GetDocument().getElementById(AtomicString("leaf"));
+  auto* inner_context = inner_lock->GetDisplayLockContext();
+  ASSERT_TRUE(inner_context);
+  EXPECT_TRUE(inner_context->IsLocked());
+  EXPECT_FALSE(leaf->GetComputedStyle());
+
+  outer_lock->classList().Add(AtomicString("hidden"));
+  UpdateAllLifecyclePhasesForTest();
+
+  // Reattaching `#outer` detaches `#inner_lock`, while attachment stops at the
+  // locked `#outer_lock`. `#inner_lock` must remain locked rather than being
+  // transiently force-unlocked.
+  outer->classList().Add(AtomicString("flex"));
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(inner_lock->GetLayoutObject());
+  EXPECT_TRUE(inner_context->IsLocked());
+  EXPECT_FALSE(inner_context->IsForceUnlocked());
+
+  outer_lock->classList().Remove(AtomicString("hidden"));
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(inner_lock->GetLayoutObject());
+  EXPECT_TRUE(inner_context->IsLocked());
+  EXPECT_FALSE(inner_context->IsForceUnlocked());
+  EXPECT_FALSE(leaf->GetComputedStyle());
+  EXPECT_TRUE(GetDocument().getAnimations().empty());
+}
+
+TEST_F(DisplayLockContextTest,
+       InterleavedValidationDoesNotDirtyExternalSVGUseInstances) {
+  ResizeAndFocus();
+  SetHtmlInnerHTML(R"HTML(
+    <style>
+      #cq { container-type: inline-size; width: 200px; }
+      @container (width > 100px) {
+        #replaced_parent { content: linear-gradient(red, blue); }
+        #s { content-visibility: hidden; }
+      }
+    </style>
+    <div id="cq">
+      <div id="replaced_parent">
+        <svg id="s" width="40" height="40">
+          <rect width="40" height="40" fill="green"></rect>
+        </svg>
+      </div>
+    </div>
+    <div id="outside">
+      <svg width="40" height="40"><use id="u" href="#s"></use></svg>
+    </div>
+  )HTML");
+
+  auto* svg = To<SVGElement>(GetDocument().getElementById(AtomicString("s")));
+  auto* context = svg->GetDisplayLockContext();
+  ASSERT_TRUE(context);
+  EXPECT_FALSE(svg->GetLayoutObject());
+  EXPECT_FALSE(context->IsLocked());
+  EXPECT_TRUE(context->IsForceUnlocked());
+
+  EXPECT_FALSE(svg->InstancesForElement().empty());
+  for (SVGElement* instance : svg->InstancesForElement()) {
+    EXPECT_FALSE(instance->NeedsStyleRecalc());
+    EXPECT_FALSE(instance->ChildNeedsStyleRecalc());
+  }
+}
+
+TEST_F(DisplayLockContextTest, TableCellContentVisibilityForceUnlocked) {
+  ResizeAndFocus();
+  SetHtmlInnerHTML(R"HTML(
+    <table>
+      <tr>
+        <td id="cell">
+          <div id="child">visible</div>
+        </td>
+      </tr>
+    </table>
+  )HTML");
+
+  auto* cell = GetDocument().getElementById(AtomicString("cell"));
+  auto* child = GetDocument().getElementById(AtomicString("child"));
+
+  // Adding `content-visibility: hidden` to a table cell should force-unlock in
+  // pass 1 (no validation retry pass on `cell`).
+  const unsigned before_count =
+      GetDocument().GetStyleEngine().StyleForElementCount();
+  cell->SetInlineStyleProperty(CSSPropertyID::kContentVisibility, "hidden");
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(
+      GetDocument().GetStyleEngine().StyleForElementCount() - before_count, 1u);
+
+  auto* context = cell->GetDisplayLockContext();
+  ASSERT_TRUE(context);
+  EXPECT_FALSE(context->IsLocked());
+  EXPECT_TRUE(context->IsForceUnlocked());
+  EXPECT_TRUE(child->GetComputedStyle());
+  EXPECT_TRUE(child->GetLayoutObject());
+}
+
+TEST_F(DisplayLockContextTest,
+       NewlyStyledElementDefersContainmentValidationUntilAttach) {
+  ResizeAndFocus();
+  SetHtmlInnerHTML(R"HTML(
+    <style>
+      #replaced { content: linear-gradient(red, blue); }
+    </style>
+    <div id="host"></div>
+    <div id="replaced"></div>
+  )HTML");
+
+  auto* host = GetDocument().getElementById(AtomicString("host"));
+  auto* target = GetDocument().CreateRawElement(html_names::kDivTag);
+  target->SetInlineStyleProperty(CSSPropertyID::kContentVisibility, "auto");
+  host->AppendChild(target);
+
+  // Newly styled elements need layout tree reattachment, so `DidStyleSelf()`
+  // defers containment validation until `DidAttachLayoutTree()`.
+  GetDocument().Lifecycle().AdvanceTo(DocumentLifecycle::kInStyleRecalc);
+  GetDocument().GetStyleEngine().RecalcStyle();
+  ASSERT_TRUE(target->GetDisplayLockContext());
+  EXPECT_TRUE(target->NeedsReattachLayoutTree());
+  EXPECT_FALSE(target->GetLayoutObject());
+  EXPECT_FALSE(HasPendingContainmentValidation());
+
+  GetDocument().GetStyleEngine().RebuildLayoutTree();
+  GetDocument().Lifecycle().AdvanceTo(DocumentLifecycle::kStyleClean);
+  EXPECT_TRUE(target->GetLayoutObject());
+  EXPECT_FALSE(HasPendingContainmentValidation());
+
+  UpdateAllLifecyclePhasesForTest();
+
+  // When a replaced parent suppresses the newly styled element's box,
+  // `DidStyleSelf()` still defers while `DidAttachLayoutTree()` queues
+  // validation and force-unlocks it.
+  auto* replaced = GetDocument().getElementById(AtomicString("replaced"));
+  auto* suppressed = GetDocument().CreateRawElement(html_names::kDivTag);
+  suppressed->SetInlineStyleProperty(CSSPropertyID::kContentVisibility,
+                                     "hidden");
+  replaced->AppendChild(suppressed);
+
+  GetDocument().Lifecycle().AdvanceTo(DocumentLifecycle::kInStyleRecalc);
+  GetDocument().GetStyleEngine().RecalcStyle();
+  ASSERT_TRUE(suppressed->GetDisplayLockContext());
+  EXPECT_TRUE(suppressed->NeedsReattachLayoutTree());
+  EXPECT_FALSE(HasPendingContainmentValidation());
+
+  GetDocument().GetStyleEngine().RebuildLayoutTree();
+  GetDocument().Lifecycle().AdvanceTo(DocumentLifecycle::kStyleClean);
+  EXPECT_FALSE(suppressed->GetLayoutObject());
+  EXPECT_TRUE(HasPendingContainmentValidation());
+
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(suppressed->GetDisplayLockContext()->IsLocked());
+  EXPECT_TRUE(suppressed->GetDisplayLockContext()->IsForceUnlocked());
+}
+
+TEST_F(DisplayLockContextTest,
+       AlreadyForceUnlockedBoxlessElementSkipsAncestorWalkInValidation) {
+  ResizeAndFocus();
+  GetDocument().body()->SetHTMLUnsafeWithoutTrustedTypes(R"HTML(
+    <div id="host">
+      <template shadowrootmode="open"><slot name="s"></slot></template>
+      <div id="target" slot="s"
+           style="display: contents; content-visibility: hidden">
+        <span>child</span>
+      </div>
+      <span id="other" slot="s">other</span>
+    </div>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  auto* host = GetDocument().getElementById(AtomicString("host"));
+  auto* target = GetDocument().getElementById(AtomicString("target"));
+  auto* other = GetDocument().getElementById(AtomicString("other"));
+  auto* context = target->GetDisplayLockContext();
+  ASSERT_TRUE(context);
+  ASSERT_FALSE(target->GetLayoutObject());
+  ASSERT_TRUE(context->IsForceUnlocked());
+  ASSERT_FALSE(context->IsLocked());
+
+  // Dirty slot assignment on `#host` without dirtying `#target`'s style.
+  // Checking `IsContainmentValid()` on an already-force-unlocked boxless
+  // element must return early before walking flat-tree ancestors (which would
+  // trigger slot assignment recalc).
+  other->setAttribute(html_names::kSlotAttr, AtomicString("other"));
+  ASSERT_TRUE(host->GetShadowRoot()->NeedsSlotAssignmentRecalc());
+  ASSERT_FALSE(target->NeedsStyleRecalc());
+
+  EXPECT_TRUE(context->IsContainmentValid());
+  EXPECT_TRUE(host->GetShadowRoot()->NeedsSlotAssignmentRecalc());
+}
+
+TEST_F(DisplayLockContextTest, ValidationLoopDropsChildAnimationsWhenRelocked) {
+  ResizeAndFocus();
+  SetHtmlInnerHTML(R"HTML(
+    <style>
+      @keyframes fade { from { opacity: 0.2; } to { opacity: 0.8; } }
+      #s {
+        content: linear-gradient(red, blue);
+        content-visibility: hidden;
+      }
+      #child { animation: fade 10s linear; }
+    </style>
+    <span id="s"><span id="child">text</span></span>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  auto* span = GetDocument().getElementById(AtomicString("s"));
+  ASSERT_TRUE(span->GetDisplayLockContext());
+  EXPECT_TRUE(span->GetDisplayLockContext()->IsLocked());
+  EXPECT_TRUE(GetDocument().getAnimations().empty());
+
+  // Reverting `content` unlocks `#s` as a non-atomic inline, so `#child`'s
+  // animation must start cleanly once unlocked.
+  span->SetInlineStyleProperty(CSSPropertyID::kContent, "normal");
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(span->GetDisplayLockContext()->IsLocked());
+  EXPECT_EQ(GetDocument().getAnimations().size(), 1u);
+}
+
+TEST_F(DisplayLockContextTest,
+       ValidationLoopDropsScrollMarkerAnimationsWhenRelocked) {
+  ResizeAndFocus();
+  SetHtmlInnerHTML(R"HTML(
+    <style>
+      @keyframes fade { from { opacity: 0.2; } to { opacity: 0.8; } }
+      #scroller { overflow: auto; scroll-marker-group: after; }
+      #s {
+        content: linear-gradient(red, blue);
+        content-visibility: hidden;
+      }
+      #item::scroll-marker { content: "m"; animation: fade 10s linear; }
+    </style>
+    <div id="scroller">
+      <span id="s"><span id="item"></span></span>
+    </div>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  auto* span = GetDocument().getElementById(AtomicString("s"));
+  ASSERT_TRUE(span->GetDisplayLockContext());
+  EXPECT_TRUE(span->GetDisplayLockContext()->IsLocked());
+  EXPECT_TRUE(GetDocument().getAnimations().empty());
+
+  span->SetInlineStyleProperty(CSSPropertyID::kContent, "normal");
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(span->GetDisplayLockContext()->IsLocked());
+  EXPECT_EQ(GetDocument().getAnimations().size(), 1u);
 }
 
 }  // namespace blink

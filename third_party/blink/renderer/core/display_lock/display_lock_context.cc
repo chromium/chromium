@@ -80,11 +80,27 @@ DisplayLockContext::DisplayLockContext(Element* element)
 
 void DisplayLockContext::UpdateStateForStyle(const ComputedStyle& style) {
   base::AutoReset<bool> scope(&set_requested_state_scope_, true);
+  const bool had_requested_lock = state_ != EContentVisibility::kVisible;
   SetRequestedState(style.ContentVisibility());
   if (!RequiresContainmentValidation()) {
     return;
   }
-  if (ShouldForceUnlockBasedOnStyle(style)) {
+
+  const bool should_force_unlock = ShouldForceUnlockBasedOnStyle(style);
+  if (had_requested_lock && !element_->GetForceReattachLayoutTree() &&
+      RuntimeEnabledFeatures::DisplayLockLayoutObjectEligibilityEnabled()) {
+    // Only apply the fast style-based estimate when gaining a lock, forcing a
+    // reattach, or when the style-based estimate itself changed. Otherwise keep
+    // the current `is_force_unlocked_` state, which may have been corrected by
+    // post-rebuild `LayoutObject` validation.
+    const ComputedStyle* old_style = element_->GetComputedStyle();
+    if (old_style &&
+        ShouldForceUnlockBasedOnStyle(*old_style) == should_force_unlock) {
+      return;
+    }
+  }
+
+  if (should_force_unlock) {
     MarkForceUnlockedDueToContainment();
   } else {
     ClearForceUnlockDueToContainment();
@@ -103,6 +119,10 @@ void DisplayLockContext::SetRequestedState(EContentVisibility state) {
   switch (state_) {
     case EContentVisibility::kVisible:
       is_force_unlocked_ = false;
+      if (document_) {
+        document_->GetDisplayLockDocumentState()
+            .RemovePendingContainmentValidation(this);
+      }
       RequestUnlock();
       break;
     case EContentVisibility::kAuto:
@@ -381,6 +401,12 @@ void DisplayLockContext::DidStyleSelf() {
   if (!element_->GetComputedStyle()) {
     SetRequestedState(EContentVisibility::kVisible);
     return;
+  }
+
+  // If `element_` needs layout tree reattachment, defer queueing containment
+  // validation until `DidAttachLayoutTree()` runs with the new LayoutObject.
+  if (!element_->NeedsReattachLayoutTree()) {
+    QueueContainmentValidationIfNeeded();
   }
 
   if (is_force_unlocked_) {
@@ -684,7 +710,13 @@ void DisplayLockContext::Unlock() {
 }
 
 bool DisplayLockContext::CanDirtyStyle() const {
-  return !set_requested_state_scope_ && !document_->InStyleRecalc();
+  return !set_requested_state_scope_ && !document_->InStyleRecalc() &&
+         !document_->GetDisplayLockDocumentState().InContainmentValidation();
+}
+
+bool DisplayLockContext::CanTransitionLockDuringStyleRecalc() const {
+  return set_requested_state_scope_ || is_in_did_style_self_ ||
+         document_->GetDisplayLockDocumentState().InContainmentValidation();
 }
 
 bool DisplayLockContext::MarkForStyleRecalcIfNeeded() {
@@ -1119,13 +1151,113 @@ void DisplayLockContext::ElementConnected() {
   ScheduleSubtreeChecks();
 }
 
-void DisplayLockContext::DetachLayoutTree() {
-  // When |element_| is removed from the flat tree, we need to set this context
+void DisplayLockContext::DidAttachLayoutTree() {
+  DCHECK(!element_->NeedsReattachLayoutTree());
+  QueueContainmentValidationIfNeeded();
+}
+
+void DisplayLockContext::QueueContainmentValidationIfNeeded() {
+  if (RequiresContainmentValidation() &&
+      RuntimeEnabledFeatures::DisplayLockLayoutObjectEligibilityEnabled() &&
+      !IsContainmentValid()) {
+    document_->GetDisplayLockDocumentState().AddPendingContainmentValidation(
+        this);
+  }
+}
+
+void DisplayLockContext::DetachLayoutTree(Node::DetachReason reason) {
+  // When `element_` is removed from the flat tree, we need to set this context
   // to visible.
   if (!element_->GetComputedStyle()) {
     SetRequestedState(EContentVisibility::kVisible);
     blocked_child_recalc_change_ = StyleRecalcChange();
+    return;
   }
+  // If `element_` itself needs reattachment, `DidAttachLayoutTree()` will run
+  // next and queue validation if needed. Only queue on detach when an ancestor
+  // reattaches over `element_`, since `AttachLayoutTree()` may stop before
+  // revisiting suppressed descendants.
+  if (reason == Node::DetachReason::kReattach &&
+      !element_->NeedsReattachLayoutTree() && RequiresContainmentValidation() &&
+      RuntimeEnabledFeatures::DisplayLockLayoutObjectEligibilityEnabled()) {
+    document_->GetDisplayLockDocumentState().AddPendingContainmentValidation(
+        this);
+  }
+}
+
+bool DisplayLockContext::ValidateContainment() {
+  CHECK(RuntimeEnabledFeatures::DisplayLockLayoutObjectEligibilityEnabled());
+  if (IsContainmentValid()) {
+    return false;
+  }
+  const bool was_locked = IsLocked();
+  if (HasEligibleLayoutObjectForContainment()) {
+    ClearForceUnlockDueToContainment();
+  } else {
+    MarkForceUnlockedDueToContainment();
+  }
+  const ComputedStyle* style = element_->GetComputedStyle();
+  const bool is_locked = IsLocked();
+  // Restyle if the lock state toggled (to style newly unlocked children or
+  // clean up newly locked subtrees) or if `SkipsContents()` disagrees with
+  // `IsLocked()`.
+  return style &&
+         (was_locked != is_locked || style->SkipsContents() != is_locked);
+}
+
+bool DisplayLockContext::HasEligibleLayoutObjectForContainment() const {
+  const LayoutObject* layout_object =
+      element_ ? element_->GetLayoutObject() : nullptr;
+  return layout_object && layout_object->IsEligibleForSizeContainment() &&
+         layout_object->ShouldApplyContentContainment();
+}
+
+bool DisplayLockContext::ShouldDeferNullLayoutObjectValidation() const {
+  DCHECK(element_);
+  DCHECK(!element_->GetLayoutObject());
+  // `::scroll-marker` pseudo-elements intentionally defer layout object
+  // creation until `BlockNode::PopulateScrollMarkerGroup()` during layout.
+  if (element_->IsScrollMarkerPseudoElement()) {
+    return true;
+  }
+  // If an ancestor blocked layout tree attachment (a skipped size container
+  // or a locked ancestor), defer validation until that ancestor resumes and
+  // reattaches its subtree.
+  for (const Element* ancestor = FlatTreeTraversal::ParentElement(*element_);
+       ancestor; ancestor = FlatTreeTraversal::ParentElement(*ancestor)) {
+    if (ancestor->SkippedContainerStyleRecalc() ||
+        ancestor->ChildStyleRecalcBlockedByDisplayLock()) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool DisplayLockContext::IsContainmentValid() const {
+  CHECK(RuntimeEnabledFeatures::DisplayLockLayoutObjectEligibilityEnabled());
+  // Validation does not apply when no lock is requested or when `element_` is
+  // not connected to `document_` with a `ComputedStyle`. If `element_` still
+  // `NeedsStyleRecalc()` (for example, blocked under a locked ancestor or a
+  // skipped size container), treat containment as valid for now; it will be
+  // validated once `element_` is actually styled and attached.
+  if (!RequiresContainmentValidation() || !element_ ||
+      !element_->isConnected() || &element_->GetDocument() != document_ ||
+      element_->NeedsStyleRecalc()) {
+    return true;
+  }
+  const ComputedStyle* style = element_->GetComputedStyle();
+  if (!style) {
+    return true;
+  }
+
+  const bool is_eligible = HasEligibleLayoutObjectForContainment();
+  if (is_force_unlocked_ != is_eligible &&
+      style->SkipsContents() == IsLocked()) {
+    return true;
+  }
+
+  return !element_->GetLayoutObject() &&
+         ShouldDeferNullLayoutObjectValidation();
 }
 
 void DisplayLockContext::ScheduleTopLayerCheck() {
@@ -1191,17 +1323,20 @@ bool DisplayLockContext::ShouldForceUnlockBasedOnStyle(
     return false;
   }
 
-  // From https://www.w3.org/TR/css-contain-1/#containment-layout:
+  // From https://www.w3.org/TR/css-contain-1/#containment-layout and
+  // https://github.com/w3c/csswg-drafts/issues/7658:
   // If the element does not generate a principal box (as is the case with
   // `display: contents` or `display: none`), or if the element is a table or
-  // internal table element other than `display: table-cell` (while
-  // `display: table-caption` is eligible), if the element is an internal ruby
-  // element, or if the element's principal box is a non-atomic inline-level
-  // box, containment has no effect.
+  // internal table element (while `display: table-caption` is eligible; under
+  // the killswitch `display: table-cell` remains exempted to preserve legacy
+  // behavior), if the element is an internal ruby element, or if the element's
+  // principal box is a non-atomic inline-level box, containment has no effect.
   // (Note we allow `display: none` here; `DidStyleSelf()` resets it when its
   // `ComputedStyle` is cleared.)
-  if ((style.IsDisplayTableType() && style.Display() != EDisplay::kTableCell &&
-       style.Display() != EDisplay::kTableCaption) ||
+  if ((style.IsDisplayTableType() &&
+       style.Display() != EDisplay::kTableCaption &&
+       (style.Display() != EDisplay::kTableCell ||
+        RuntimeEnabledFeatures::DisplayLockLayoutObjectEligibilityEnabled())) ||
       style.Display() == EDisplay::kRubyText ||
       style.IsNonAtomicInlineDisplayType()) {
     return true;

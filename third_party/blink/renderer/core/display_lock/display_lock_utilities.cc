@@ -893,9 +893,24 @@ Element* DisplayLockUtilities::LockedAncestorPreventingLayout(
 }
 
 Element* DisplayLockUtilities::LockedAncestorPreventingStyle(const Node& node) {
-  return LockedAncestorPreventingUpdate(node, [](DisplayLockContext* context) {
+  auto prevents_style = [](DisplayLockContext* context) {
     return !context->ShouldStyleChildren();
-  });
+  };
+  if (RuntimeEnabledFeatures::DisplayLockLayoutObjectEligibilityEnabled() &&
+      node.IsScrollMarkerPseudoElement()) {
+    if (!node.isConnected()) {
+      return nullptr;
+    }
+    // `::scroll-marker` is styled under its originating element rather than
+    // `ScrollMarkerGroup()`, which may be null when suppressed or live outside
+    // a locked `content-visibility: hidden` ancestor.
+    Element* originating = node.parentElement();
+    return originating
+               ? const_cast<Element*>(LockedInclusiveAncestorPreventingUpdate(
+                     *originating, prevents_style))
+               : nullptr;
+  }
+  return LockedAncestorPreventingUpdate(node, prevents_style);
 }
 
 #if DCHECK_IS_ON()

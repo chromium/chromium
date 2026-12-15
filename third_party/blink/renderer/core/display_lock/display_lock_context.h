@@ -12,6 +12,7 @@
 #include "base/numerics/checked_math.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/core/css/style_recalc_change.h"
+#include "third_party/blink/renderer/core/dom/node.h"
 #include "third_party/blink/renderer/core/dom/node_rare_data_field.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/paint/pre_paint_subtree_walk_reasons.h"
@@ -207,7 +208,29 @@ class CORE_EXPORT DisplayLockContext final
   void ElementDisconnected();
   void ElementConnected();
 
-  void DetachLayoutTree();
+  // Called after `element_` attaches a `LayoutObject` so containment
+  // eligibility can be validated once layout tree building finishes.
+  void DidAttachLayoutTree();
+
+  // Called when `element_` detaches its `LayoutObject`. Resets requested state
+  // to visible if `ComputedStyle` was cleared, or queues containment validation
+  // when `reason` is `kReattach` and a `ComputedStyle` remains (for example, if
+  // an ancestor reattachment suppresses `element_`'s `LayoutObject`).
+  void DetachLayoutTree(Node::DetachReason reason);
+
+  // Validates this context's force-unlock and `SkipsContents()` state against
+  // its `LayoutObject`, updating force-unlock state if needed. Returns true if
+  // `element_` needs a style recalc to apply the updated lock state.
+  bool ValidateContainment();
+
+  // Returns true if this context's force-unlock and `SkipsContents()` state
+  // match its `LayoutObject`'s containment eligibility (or if validation does
+  // not apply). Returns false if containment state needs an update.
+  bool IsContainmentValid() const;
+
+  // Returns true if `element_` currently has a `LayoutObject` eligible for
+  // display locking containment (size, style, layout, and paint containment).
+  bool HasEligibleLayoutObjectForContainment() const;
 
   // Marks or clears force-unlock due to containment eligibility without
   // modifying `state_`.
@@ -266,6 +289,7 @@ class CORE_EXPORT DisplayLockContext final
   }
 
   bool HasElement() const { return element_ != nullptr; }
+  Element* GetElement() { return element_; }
 
   // Top layer implementation.
   void NotifyHasTopLayerElement();
@@ -408,6 +432,16 @@ class CORE_EXPORT DisplayLockContext final
   // that visible contexts are never force-unlocked.
   bool RequiresContainmentValidation() const;
 
+  // Queues this context for post-rebuild/post-layout containment validation if
+  // validation is active and current containment state is invalid.
+  void QueueContainmentValidationIfNeeded();
+
+  // Returns true if a null `LayoutObject` should defer containment validation
+  // (for example, `::scroll-marker` boxes attached during layout, or elements
+  // whose attachment was blocked by a skipped size container or locked
+  // ancestor).
+  bool ShouldDeferNullLayoutObjectValidation() const;
+
   // Fast style-based estimate of whether this element lacks the containment
   // required for display locking and should be force-unlocked during style
   // recalc. This is accurate enough for most elements so containment checks
@@ -463,19 +497,17 @@ class CORE_EXPORT DisplayLockContext final
   void SetKeepUnlockedUntilLifecycleCount(int count);
 
   // Returns true if the context can dirty element's style in the current
-  // processing. Note that this returns false if the document is doing a style
-  // recalc, or if we're currently setting a new requested state which happens
-  // in style adjustment.
+  // processing. Note that this returns false during style recalc (including
+  // interleaved style recalc), during post-rebuild display-lock validation, or
+  // while setting a new requested state during style adjustment.
   bool CanDirtyStyle() const;
 
-  // Returns true if this context is currently updating its own style
-  // (`UpdateStateForStyle()`, `SetRequestedState()`, or `DidStyleSelf()`), in
-  // which case synchronous lock/unlock transitions during style recalculation
-  // are valid because this element's style and child traversal are currently
-  // being processed.
-  bool CanTransitionLockDuringStyleRecalc() const {
-    return set_requested_state_scope_ || is_in_did_style_self_;
-  }
+  // Returns true if synchronous lock/unlock transitions are valid while
+  // `CanDirtyStyle()` is false: either this context is updating its own style
+  // (`UpdateStateForStyle()`, `SetRequestedState()`, or `DidStyleSelf()`), or
+  // `DisplayLockDocumentState::ValidationLoopScope` is validating containment
+  // and will explicitly mark affected elements for the retry pass.
+  bool CanTransitionLockDuringStyleRecalc() const;
 
   // When a scroller becomes locked, we store off its current scroll offset, to
   // avoid losing the offset when the scroller becomes unlocked in the future.

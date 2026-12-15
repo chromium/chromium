@@ -7,6 +7,7 @@
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/trace_event/trace_event.h"
+#include "third_party/blink/renderer/core/css/style_change_reason.h"
 #include "third_party/blink/renderer/core/css/style_engine.h"
 #include "third_party/blink/renderer/core/display_lock/display_lock_context.h"
 #include "third_party/blink/renderer/core/display_lock/display_lock_utilities.h"
@@ -25,6 +26,7 @@
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_set.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/heap/member.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 
 namespace {
 
@@ -39,6 +41,18 @@ constexpr unsigned kMaxConsoleMessages = 500;
 
 namespace blink {
 
+namespace {
+
+bool IsOutsideInterleavingRoot(const Element& element,
+                               const Element* interleaving_root) {
+  return interleaving_root &&
+         (&element == interleaving_root ||
+          !FlatTreeTraversal::ContainsIncludingPseudoElement(*interleaving_root,
+                                                             element));
+}
+
+}  // namespace
+
 DisplayLockDocumentState::DisplayLockDocumentState(Document* document)
     : document_(document) {}
 
@@ -48,6 +62,7 @@ void DisplayLockDocumentState::Trace(Visitor* visitor) const {
   visitor->Trace(display_lock_contexts_);
   visitor->Trace(focused_display_lock_contexts_);
   visitor->Trace(view_transition_display_lock_contexts_);
+  visitor->Trace(pending_containment_validation_contexts_);
   visitor->Trace(forced_node_infos_);
   visitor->Trace(forced_range_infos_);
 }
@@ -85,13 +100,31 @@ void DisplayLockDocumentState::RemoveDisplayLockContext(
   if (focused_it != focused_display_lock_contexts_.end()) {
     focused_display_lock_contexts_.erase(focused_it);
   }
-
   auto vt_it = view_transition_display_lock_contexts_.find(context);
   CHECK_EQ(vt_it != view_transition_display_lock_contexts_.end(),
            context->DescendantIsViewTransitionElement());
   if (vt_it != view_transition_display_lock_contexts_.end()) {
     view_transition_display_lock_contexts_.erase(vt_it);
   }
+  pending_containment_validation_contexts_.erase(context);
+}
+
+void DisplayLockDocumentState::AddPendingContainmentValidation(
+    DisplayLockContext* context) {
+  pending_containment_validation_contexts_.insert(context);
+}
+
+void DisplayLockDocumentState::RemovePendingContainmentValidation(
+    DisplayLockContext* context) {
+  pending_containment_validation_contexts_.erase(context);
+}
+
+HeapVector<Member<DisplayLockContext>>
+DisplayLockDocumentState::TakePendingContainmentValidation() {
+  HeapVector<Member<DisplayLockContext>> pending_contexts(
+      pending_containment_validation_contexts_);
+  pending_containment_validation_contexts_.clear();
+  return pending_contexts;
 }
 
 void DisplayLockDocumentState::AddFocusedDisplayLockContext(
@@ -719,6 +752,110 @@ DisplayLockDocumentState::ScopedForceActivatableDisplayLocks::
     CHECK_GT(state->non_auto_display_locks_forced_, 0);
     --state->non_auto_display_locks_forced_;
   }
+}
+
+DisplayLockDocumentState::ValidationLoopScope::ValidationLoopScope(
+    Document& document)
+    : document_(document),
+      enabled_(
+          RuntimeEnabledFeatures::DisplayLockLayoutObjectEligibilityEnabled()) {
+  if (!enabled_) {
+    return;
+  }
+  // `ValidationLoopScope` instances may nest (for example, post-layout
+  // validation in `LocalFrameView::UpdateStyleAndLayoutInternal()` wraps the
+  // per-rebuild loop in `StyleEngine::RecalcStyleAndRebuildLayoutTree()`),
+  // but a new scope must never be created re-entrantly while
+  // `ValidatePendingDisplayLocks()` is actively running.
+  CHECK(!document_.GetDisplayLockDocumentState().InContainmentValidation());
+}
+
+DisplayLockDocumentState::ValidationLoopScope::~ValidationLoopScope() {
+  if (!enabled_) {
+    return;
+  }
+  CHECK(!is_retrying_)
+      << "ValidationLoopScope destroyed while a validation retry is pending";
+}
+
+bool DisplayLockDocumentState::ValidationLoopScope::ValidateAndContinue(
+    Element* interleaving_root) {
+  if (!enabled_) {
+    return false;
+  }
+  DisplayLockDocumentState& state = document_.GetDisplayLockDocumentState();
+  CHECK(!state.InContainmentValidation());
+
+  const bool needs_retry =
+      document_.IsActive() && ValidatePendingDisplayLocks(interleaving_root);
+  if (needs_retry) {
+    if (!is_retrying_) {
+      ++state.containment_validation_retry_count_;
+      is_retrying_ = true;
+    }
+    // Each retry must resolve at least one `DisplayLockContext`; bound
+    // conservatively by `2 * DisplayLockCount() + 1` to guard against an
+    // unbounded loop even if a context toggles twice (e.g. via ancestor
+    // reattachment).
+    const size_t max_iterations =
+        static_cast<size_t>(state.DisplayLockCount()) * 2 + 1;
+    CHECK_LE(++iterations_, max_iterations);
+    return true;
+  }
+
+  if (is_retrying_) {
+    CHECK_GT(state.containment_validation_retry_count_, 0);
+    --state.containment_validation_retry_count_;
+    is_retrying_ = false;
+  }
+  return false;
+}
+
+bool DisplayLockDocumentState::ValidationLoopScope::ValidatePendingDisplayLocks(
+    Element* interleaving_root) {
+  StyleEngine& style_engine = document_.GetStyleEngine();
+  CHECK(!style_engine.InRebuildLayoutTree());
+  DisplayLockDocumentState& state = document_.GetDisplayLockDocumentState();
+  if (!state.HasPendingContainmentValidation() ||
+      !RuntimeEnabledFeatures::DisplayLockLayoutObjectEligibilityEnabled()) {
+    return false;
+  }
+
+  base::AutoReset<bool> validation_scope(&state.in_containment_validation_,
+                                         true);
+
+  HeapVector<Member<DisplayLockContext>> pending_contexts =
+      state.TakePendingContainmentValidation();
+  bool did_dirty_style = false;
+  for (DisplayLockContext* context : pending_contexts) {
+    Element* element = context->GetElement();
+    if (!element) {
+      continue;
+    }
+    if (IsOutsideInterleavingRoot(*element, interleaving_root)) {
+      // Defer entries outside `interleaving_root` (for example,
+      // `interleaving_root` itself during out-of-flow @position-try recalc, or
+      // ::scroll-marker pseudo-elements attached during layout) so the owning
+      // or post-layout update validates them later.
+      state.AddPendingContainmentValidation(context);
+      continue;
+    }
+    if (context->ValidateContainment()) {
+      element->SetNeedsStyleRecalc(kLocalStyleChange,
+                                   StyleChangeReasonForTracing::Create(
+                                       style_change_reason::kDisplayLock));
+      did_dirty_style = true;
+    }
+  }
+  if (!did_dirty_style) {
+    return false;
+  }
+  if (interleaving_root) {
+    DCHECK(!style_engine.NeedsStyleRecalc());
+    return interleaving_root->ChildNeedsStyleRecalc() &&
+           !interleaving_root->ChildStyleRecalcBlockedByDisplayLock();
+  }
+  return style_engine.NeedsStyleRecalc();
 }
 
 void DisplayLockDocumentState::NotifyPrintingOrPreviewChanged() {

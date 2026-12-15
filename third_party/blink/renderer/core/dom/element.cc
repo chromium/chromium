@@ -5195,7 +5195,7 @@ void Element::DetachLayoutTree(DetachReason reason) {
   }
 
   if (context) {
-    context->DetachLayoutTree();
+    context->DetachLayoutTree(reason);
   }
 }
 
@@ -5301,6 +5301,9 @@ const ComputedStyle* Element::StyleForLayoutObject(
     // animated property flipped back to the old style with no change as the
     // result.
     DCHECK(GetDocument().GetStyleEngine().InInterleavedStyleRecalc() ||
+           GetDocument()
+               .GetDisplayLockDocumentState()
+               .InContainmentValidationRetry() ||
            PostStyleUpdateScope::InPendingPseudoUpdate() ||
            (GetDocument().View() && GetDocument().View()->IsBeingAutoSized()) ||
            element_animations->CssAnimations().PendingUpdate().IsEmpty());

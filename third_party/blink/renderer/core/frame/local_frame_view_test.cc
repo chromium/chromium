@@ -21,6 +21,7 @@
 #include "third_party/blink/public/mojom/scroll/scrollbar_mode.mojom-blink.h"
 #include "third_party/blink/public/web/web_plugin_params.h"
 #include "third_party/blink/public/web/web_script_source.h"
+#include "third_party/blink/renderer/core/animation/animation.h"
 #include "third_party/blink/renderer/core/css/css_style_declaration.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element.h"
@@ -31,6 +32,7 @@
 #include "third_party/blink/renderer/core/html/html_div_element.h"
 #include "third_party/blink/renderer/core/html/html_element.h"
 #include "third_party/blink/renderer/core/html/html_iframe_element.h"
+#include "third_party/blink/renderer/core/html/html_object_element.h"
 #include "third_party/blink/renderer/core/html/html_plugin_element.h"
 #include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/layout/layout_object.h"
@@ -997,6 +999,78 @@ TEST_F(LocalFrameViewSimTest, ForcedLayoutWithIncompleteSVGChildFrame) {
   GetDocument().UpdateStyleAndLayout(DocumentUpdateReason::kTest);
 
   svg_resource.Finish();
+}
+
+TEST_F(LocalFrameViewSimTest,
+       PostLayoutValidationPreservesEmbeddedSVGAnimations) {
+  SimRequest main_resource("https://example.com/test.html", "text/html");
+  SimRequest svg_resource("https://example.com/file.svg", "image/svg+xml");
+
+  LoadURL("https://example.com/test.html");
+  main_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>
+      #cq { container-type: inline-size; width: 200px; }
+      #obj { width: 100px; height: 100px; }
+      @container (width > 100px) { #obj.zoomed { zoom: 2; } }
+      #scroller {
+        width: 200px; height: 50px; overflow: auto;
+        scroll-marker-group: after;
+      }
+      #scroller::scroll-marker-group { position: absolute; display: block; }
+      #scroller.flex::scroll-marker-group { display: flex; }
+      #item { height: 200px; }
+      #item::scroll-marker {
+        content: "M"; display: block; content-visibility: hidden;
+        contain-intrinsic-size: 10px 10px;
+      }
+      #item.inline::scroll-marker { display: inline; }
+    </style>
+    <div id="cq"><object id="obj" data="file.svg"></object></div>
+    <div id="scroller"><div id="item"></div></div>
+  )HTML");
+  svg_resource.Complete(R"SVG(
+    <svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">
+      <style>
+        @keyframes fade { from { opacity: 0.2; } to { opacity: 0.8; } }
+        #r.anim { animation: fade 10s linear; }
+        #t { opacity: 1; transition: opacity 10s linear; }
+        #t.fade { opacity: 0; }
+      </style>
+      <rect id="r" width="50" height="50"></rect>
+      <rect id="t" width="50" height="50"></rect>
+    </svg>
+  )SVG");
+  Compositor().BeginFrame();
+
+  auto* obj =
+      To<HTMLObjectElement>(GetDocument().getElementById(AtomicString("obj")));
+  Document* svg_doc = obj->contentDocument();
+  ASSERT_TRUE(svg_doc && svg_doc->IsSVGDocument());
+
+  svg_doc->getElementById(AtomicString("r"))
+      ->classList()
+      .Add(AtomicString("anim"));
+  svg_doc->getElementById(AtomicString("t"))
+      ->classList()
+      .Add(AtomicString("fade"));
+  obj->classList().Add(AtomicString("zoomed"));
+  GetDocument()
+      .getElementById(AtomicString("cq"))
+      ->SetInlineStyleProperty(CSSPropertyID::kWidth, "250px");
+  GetDocument()
+      .getElementById(AtomicString("scroller"))
+      ->classList()
+      .Add(AtomicString("flex"));
+  GetDocument()
+      .getElementById(AtomicString("item"))
+      ->classList()
+      .Add(AtomicString("inline"));
+
+  GetDocument().UpdateStyleAndLayout(DocumentUpdateReason::kTest);
+  EXPECT_EQ(svg_doc->getAnimations().size(), 2u);
+  Compositor().BeginFrame();
+  EXPECT_EQ(svg_doc->getAnimations().size(), 2u);
 }
 
 TEST_F(LocalFrameViewTest, TogglePaintEligibility) {

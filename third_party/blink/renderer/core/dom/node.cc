@@ -43,6 +43,7 @@
 #include "third_party/blink/renderer/core/css/resolver/style_resolver.h"
 #include "third_party/blink/renderer/core/css/style_change_reason.h"
 #include "third_party/blink/renderer/core/css/style_engine.h"
+#include "third_party/blink/renderer/core/display_lock/display_lock_context.h"
 #include "third_party/blink/renderer/core/display_lock/display_lock_document_state.h"
 #include "third_party/blink/renderer/core/display_lock/display_lock_utilities.h"
 #include "third_party/blink/renderer/core/dom/attr.h"
@@ -1871,7 +1872,14 @@ void Node::SetNeedsStyleRecalc(StyleChangeType change_type,
   }
 
   if (auto* svg_element = DynamicTo<SVGElement>(this)) {
-    svg_element->SetNeedsStyleRecalcForInstances(change_type, reason);
+    // Display-lock containment validation only updates this element's own lock
+    // state and `SkipsContents()` flag, which `<use>` shadow instances compute
+    // independently (and may live outside an active interleaving root).
+    if (!GetDocument()
+             .GetDisplayLockDocumentState()
+             .InContainmentValidation()) {
+      svg_element->SetNeedsStyleRecalcForInstances(change_type, reason);
+    }
   }
 }
 
@@ -2146,6 +2154,15 @@ void Node::AttachLayoutTree(AttachContext& context) {
 
   if (context.performing_reattach) {
     ReattachHookScope::NotifyAttach(*this);
+  }
+
+  if (RuntimeEnabledFeatures::DisplayLockLayoutObjectEligibilityEnabled()) {
+    if (auto* element = DynamicTo<Element>(this)) {
+      if (DisplayLockContext* display_lock_context =
+              element->GetDisplayLockContext()) {
+        display_lock_context->DidAttachLayoutTree();
+      }
+    }
   }
 }
 

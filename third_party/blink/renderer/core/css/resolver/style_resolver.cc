@@ -179,11 +179,13 @@ bool IsPseudoElementWithUAStyle(PseudoId pseudo_id) {
 }
 
 bool ShouldStoreOldStyle(const StyleRecalcContext& style_recalc_context,
-                         StyleResolverState& state) {
+                         StyleResolverState& state,
+                         const Element& element) {
   // Storing the old style is only relevant if we risk computing the style
   // more than once for the same element. This can happen if we are currently
-  // inside a size query container, resolving position-try-fallbacks, or when
-  // auto-size mode may trigger another style recalc.
+  // inside a size query container, resolving position-try-fallbacks, retrying
+  // display-lock containment validation, or when auto-size mode may trigger
+  // another style recalc.
   //
   // For anchored elements that generate pseudo-elements, we also need to store
   // the old style for animating pseudo-elements because style recalc for the
@@ -210,7 +212,12 @@ bool ShouldStoreOldStyle(const StyleRecalcContext& style_recalc_context,
             state.IsForPseudoElement()) &&
            (state.ParentStyle()->HasAnchorFunctions() ||
             state.ParentStyle()->PositionAnchor().IsName())) ||
-          state.StyleBuilder().GetPositionTryFallbacks() != nullptr) &&
+          state.StyleBuilder().GetPositionTryFallbacks() != nullptr ||
+          ((state.StyleBuilder().ContentVisibility() !=
+                EContentVisibility::kVisible ||
+            element.GetDisplayLockContext()) &&
+           RuntimeEnabledFeatures::
+               DisplayLockLayoutObjectEligibilityEnabled())) &&
          state.CanAffectAnimations();
 }
 
@@ -234,7 +241,7 @@ void SetAnimationUpdateIfNeeded(const StyleRecalcContext& style_recalc_context,
                                 StyleResolverState& state,
                                 Element& element) {
   if (auto* data = PostStyleUpdateScope::CurrentAnimationData()) {
-    if (ShouldStoreOldStyle(style_recalc_context, state)) {
+    if (ShouldStoreOldStyle(style_recalc_context, state, element)) {
       data->StoreOldStyleIfNeeded(element);
     }
   }

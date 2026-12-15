@@ -5,6 +5,7 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_DISPLAY_LOCK_DISPLAY_LOCK_DOCUMENT_STATE_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_DISPLAY_LOCK_DISPLAY_LOCK_DOCUMENT_STATE_H_
 
+#include <cstddef>
 #include <utility>
 
 #include "base/auto_reset.h"
@@ -40,6 +41,42 @@ class CORE_EXPORT DisplayLockDocumentState final
   int DisplayLockCount() const;
   int FocusedDisplayLockCount() const;
   int DescendantIsViewTransitionElementDisplayLockCount() const;
+
+  // Returns true while `ValidationLoopScope` is validating pending display
+  // locks against their `LayoutObject`s.
+  bool InContainmentValidation() const { return in_containment_validation_; }
+
+  // Returns true while inside a retry pass triggered by `ValidationLoopScope`.
+  bool InContainmentValidationRetry() const {
+    return containment_validation_retry_count_ > 0;
+  }
+
+  // Drives a style/layout retry loop around post-rebuild or post-layout
+  // display-lock containment validation for a document, tracking
+  // validation/retry state on `DisplayLockDocumentState` and enforcing a
+  // conservative iteration bound.
+  class CORE_EXPORT ValidationLoopScope {
+    STACK_ALLOCATED();
+
+   public:
+    explicit ValidationLoopScope(Document& document);
+    ValidationLoopScope(const ValidationLoopScope&) = delete;
+    ValidationLoopScope& operator=(const ValidationLoopScope&) = delete;
+    ~ValidationLoopScope();
+
+    // Validates pending display locks (scoped to strict flat-tree descendants
+    // of `interleaving_root` when non-null). Returns true if another
+    // style/layout pass is needed, or false if validation is complete.
+    bool ValidateAndContinue(Element* interleaving_root = nullptr);
+
+   private:
+    bool ValidatePendingDisplayLocks(Element* interleaving_root);
+
+    Document& document_;
+    size_t iterations_ = 0;
+    const bool enabled_ = false;
+    bool is_retrying_ = false;
+  };
 
   // Bookkeeping: the count of all locked display locks.
   void AddLockedDisplayLock();
@@ -234,6 +271,7 @@ class CORE_EXPORT DisplayLockDocumentState final
 
  private:
   friend class DisplayLockContext;
+  friend class DisplayLockContextTest;
 
   // Bookkeeping for display lock contexts whose `SubtreeHasFocus()` or
   // `DescendantIsViewTransitionElement()` is true. Restricted to
@@ -243,6 +281,15 @@ class CORE_EXPORT DisplayLockDocumentState final
   void RemoveFocusedDisplayLockContext(DisplayLockContext*);
   void AddViewTransitionDisplayLockContext(DisplayLockContext*);
   void RemoveViewTransitionDisplayLockContext(DisplayLockContext*);
+
+  // Tracks display locks whose containment eligibility needs validation after
+  // layout tree building completes.
+  void AddPendingContainmentValidation(DisplayLockContext*);
+  void RemovePendingContainmentValidation(DisplayLockContext*);
+  bool HasPendingContainmentValidation() const {
+    return !pending_containment_validation_contexts_.empty();
+  }
+  HeapVector<Member<DisplayLockContext>> TakePendingContainmentValidation();
 #if DCHECK_IS_ON()
   void VerifyDisplayLockContextBookkeeping() const;
 #endif
@@ -278,6 +325,8 @@ class CORE_EXPORT DisplayLockDocumentState final
   // alongside `display_lock_contexts_`.
   HeapHashSet<WeakMember<DisplayLockContext>>
       view_transition_display_lock_contexts_;
+  HeapHashSet<WeakMember<DisplayLockContext>>
+      pending_containment_validation_contexts_;
 
   // Contains all of the currently forced node infos, each of which represents
   // the node that caused the scope to be created.
@@ -295,6 +344,8 @@ class CORE_EXPORT DisplayLockDocumentState final
 
   bool printing_ = false;
   bool detaching_top_layer_elements_ = false;
+  bool in_containment_validation_ = false;
+  int containment_validation_retry_count_ = 0;
 
   base::TimeTicks last_lock_update_timestamp_ = base::TimeTicks();
 

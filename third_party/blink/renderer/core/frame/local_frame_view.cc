@@ -4002,23 +4002,33 @@ void LocalFrameView::UpdateStyleAndLayout() {
 }
 
 bool LocalFrameView::UpdateStyleAndLayoutInternal() {
-  PostStyleUpdateScope post_style_update_scope(*frame_->GetDocument());
+  Document& document = *frame_->GetDocument();
+  PostStyleUpdateScope post_style_update_scope(document);
+  // Layout can attach boxes whose containment eligibility was deferred until
+  // layout (such as ::scroll-marker pseudo-elements).
+  DisplayLockDocumentState::ValidationLoopScope post_layout_validation(
+      document);
 
   bool layout_updated = false;
 
   do {
     {
-      frame_->GetDocument()->UpdateStyleAndLayoutTreeForThisDocument();
+      document.UpdateStyleAndLayoutTreeForThisDocument();
 
       // Update style for all embedded SVG documents underneath this frame, so
       // that intrinsic size computation for any embedded objects has up-to-date
-      // information before layout.
-      ForAllChildLocalFrameViews([](LocalFrameView& view) {
-        Document& document = *view.GetFrame().GetDocument();
-        if (document.IsSVGDocument()) {
-          document.UpdateStyleAndLayoutTreeForThisDocument();
-        }
-      });
+      // information before layout. Skip on containment validation retries so
+      // child SVG documents are not re-styled while their pass-1 pending
+      // animation updates are still queued in `post_style_update_scope`.
+      if (!document.GetDisplayLockDocumentState()
+               .InContainmentValidationRetry()) {
+        ForAllChildLocalFrameViews([](LocalFrameView& view) {
+          Document& child_document = *view.GetFrame().GetDocument();
+          if (child_document.IsSVGDocument()) {
+            child_document.UpdateStyleAndLayoutTreeForThisDocument();
+          }
+        });
+      }
     }
 
     UpdateCanCompositeBackgroundAttachmentFixed();
@@ -4029,7 +4039,12 @@ bool LocalFrameView::UpdateStyleAndLayoutInternal() {
       UpdateLayout();
       layout_updated = true;
     }
-  } while (post_style_update_scope.Apply());
+    // Intentionally short-circuit `post_style_update_scope.Apply()` while
+    // post-layout containment validation needs another pass: `Apply()` commits
+    // animations on the final styles and latches `ApplyPseudo()` so subsequent
+    // pending `::backdrop` updates would be dropped.
+  } while (post_layout_validation.ValidateAndContinue() ||
+           post_style_update_scope.Apply());
 
   return layout_updated;
 }
