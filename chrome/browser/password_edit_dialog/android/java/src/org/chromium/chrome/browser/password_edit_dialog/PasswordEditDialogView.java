@@ -14,16 +14,16 @@ import android.text.TextWatcher;
 import android.util.AttributeSet;
 import android.view.View;
 import android.widget.ArrayAdapter;
-import android.widget.AutoCompleteTextView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 
 import org.chromium.base.Callback;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.password_manager.shared_ui.AutoCompleteTextViewNoAutofill;
+import org.chromium.chrome.browser.password_manager.shared_ui.TextInputEditTextNoAutofill;
 import org.chromium.components.browser_ui.widget.FadingEdgeScrollView;
 import org.chromium.ui.text.EmptyTextWatcher;
 
@@ -35,9 +35,9 @@ import java.util.List;
  */
 @NullMarked
 class PasswordEditDialogView extends LinearLayout {
-    private AutoCompleteTextView mUsernameView;
+    private AutoCompleteTextViewNoAutofill mUsernameView;
     private TextInputLayout mUsernameInputLayout;
-    private TextInputEditText mPasswordField;
+    private TextInputEditTextNoAutofill mPasswordField;
     private TextInputLayout mPasswordInputLayout;
     private @Nullable Callback<String> mUsernameChangedCallback;
     private @Nullable Callback<String> mPasswordChangedCallback;
