@@ -97,6 +97,12 @@ BASE_DECLARE_FEATURE(kClankDefaultSearchApi);
 COMPONENT_EXPORT(SEARCH_ENGINES_SWITCHES)
 BASE_DECLARE_FEATURE(kKwdbRefreshDebugging);
 
+// When enabled, skips updating `TemplateURLData::last_visited` on URL visits
+// for prepopulated, DSP-policy, and regulatory-program engines, which do not
+// use `last_visited` for Settings ordering.
+COMPONENT_EXPORT(SEARCH_ENGINES_SWITCHES)
+BASE_DECLARE_FEATURE(kSkipPrepopulatedTemplateURLVisitTimeUpdate);
+
 #if !BUILDFLAG(IS_ANDROID)
 // Restructuring of the search settings pages.
 COMPONENT_EXPORT(SEARCH_ENGINES_SWITCHES)

@@ -57,6 +57,7 @@
 #include "components/search_engines/search_engine_split_metrics.h"
 #include "components/search_engines/search_engine_type.h"
 #include "components/search_engines/search_engines_pref_names.h"
+#include "components/search_engines/search_engines_switches.h"
 #include "components/search_engines/search_terms_data.h"
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_data.h"
@@ -2872,7 +2873,10 @@ void TemplateURLService::UpdateKeywordSearchTermsForURL(
       // later after iteration.
       // Note: Update() will replace the entry from the container of this
       // iterator, so update here directly will cause an error about it.
-      if (!IsCreatedByExtension(template_url)) {
+      if (!IsCreatedByExtension(template_url) &&
+          !(IsPrepopulatedOrDefaultProviderByPolicy(&template_url) &&
+            base::FeatureList::IsEnabled(
+                switches::kSkipPrepopulatedTemplateURLVisitTimeUpdate))) {
         visited_url = &template_url;
       }
     }
