@@ -34,9 +34,8 @@ source_set("ipcz") {
   public_configs = [ ":ipcz_include_dir" ]
   configs += [ ":ipcz_include_src_dir" ]
 
-  # ChromeOS profiling data indicates that ipcz consumes 1.5% of Chrome's
-  # cycles on that platform; per go/cr-os, it shouldn't be optimized for
-  # size on that platform.
+  # Profiling data indicates that ipcz consumes >2% of Chrome's cycles on
+  # ChromeOS; per go/cr-os, optimize for speed.
   if (is_chromeos) {
     configs -= [ "//build/config/compiler:default_optimization" ]
     configs += [ "//build/config/compiler:optimize_speed" ]
@@ -210,6 +209,13 @@ source_set("impl") {
   ]
   public_configs = [ ":ipcz_include_dir" ]
   configs += [ ":ipcz_include_src_dir" ]
+
+  # Profiling data indicates that ipcz consumes >2% of Chrome's cycles on
+  # ChromeOS; per go/cr-os, optimize for speed.
+  if (is_chromeos) {
+    configs -= [ "//build/config/compiler:default_optimization" ]
+    configs += [ "//build/config/compiler:optimize_speed" ]
+  }
 }
 
 source_set("ipcz_sources") {
