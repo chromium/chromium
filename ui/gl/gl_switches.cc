@@ -10,6 +10,7 @@
 
 #include "base/command_line.h"
 #include "base/compiler_specific.h"
+#include "base/feature_list.h"
 #include "base/logging.h"
 #include "base/strings/pattern.h"
 #include "base/strings/string_number_conversions.h"
@@ -428,6 +429,46 @@ BASE_FEATURE(kVulkan,
 VulkanPhysicalDeviceProperties::VulkanPhysicalDeviceProperties() = default;
 VulkanPhysicalDeviceProperties::~VulkanPhysicalDeviceProperties() = default;
 
+#if BUILDFLAG(ENABLE_VULKAN)
+namespace {
+
+uint32_t ReconstructVulkanDriverVersion(uint32_t vendor_id,
+                                        uint32_t major,
+                                        uint32_t minor,
+                                        uint32_t sub_minor,
+                                        uint32_t patch) {
+  if (vendor_id == angle::kVendorID_Qualcomm ||
+      vendor_id == angle::kVendorID_Qualcomm_DXGI) {
+    if (major == 0) {
+      // Legacy Qualcomm drivers store the raw 31-bit driverVersion in `minor`.
+      return minor;
+    }
+    return VK_MAKE_VERSION(major & 0x3FFU, minor & 0x3FFU, sub_minor & 0xFFFU);
+  }
+  if (vendor_id == angle::kVendorID_NVIDIA) {
+    return ((major & 0x3FFU) << 22) | ((minor & 0xFFU) << 14) |
+           ((sub_minor & 0xFFU) << 6) | (patch & 0x3FU);
+  }
+  if (vendor_id == angle::kVendorID_Apple) {
+    return major * 10000U + minor * 100U + patch;
+  }
+  // Other vendors (including Intel/Mesa on non-Windows) use standard
+  // VK_MAKE_VERSION encoding.
+  return VK_MAKE_VERSION(major & 0x3FFU, minor & 0x3FFU, sub_minor & 0xFFFU);
+}
+
+}  // namespace
+
+uint32_t ReconstructVulkanDriverVersionForTesting(uint32_t vendor_id,
+                                                  uint32_t major,
+                                                  uint32_t minor,
+                                                  uint32_t sub_minor,
+                                                  uint32_t patch) {
+  return ReconstructVulkanDriverVersion(vendor_id, major, minor, sub_minor,
+                                        patch);
+}
+#endif  // BUILDFLAG(ENABLE_VULKAN)
+
 bool IsInANGLEVulkanDeviceAllowList() {
   // To be populated as ANGLE/Vulkan launches on devices.
   return false;
@@ -489,6 +530,22 @@ bool ANGLEVulkanMeetsMinRequirements(angle::SystemInfo* system_info,
   // If |driverId| is 0, the driver lacks VK_KHR_driver_properties.
   // Consider this driver too old to be usable.
   if ((*active_gpu)->driverId == 0) {
+    return false;
+  }
+
+  // Ensure Skia/Vulkan (and Graphite/Dawn/Vulkan on Android) will not
+  // blocklist this device; otherwise Skia would fall back to GL, which is
+  // incompatible with ANGLE/Vulkan. https://crbug.com/577276072
+  VulkanPhysicalDeviceProperties device_properties;
+  device_properties.device_name = (*active_gpu)->deviceName;
+  device_properties.vendor_id = (*active_gpu)->vendorId;
+  device_properties.device_id = (*active_gpu)->deviceId;
+  device_properties.driver_version = ReconstructVulkanDriverVersion(
+      (*active_gpu)->vendorId, (*active_gpu)->detailedDriverVersion.major,
+      (*active_gpu)->detailedDriverVersion.minor,
+      (*active_gpu)->detailedDriverVersion.subMinor,
+      (*active_gpu)->detailedDriverVersion.patch);
+  if (!CheckVulkanCompatibilities(device_properties)) {
     return false;
   }
 #endif  // BUILDFLAG(ENABLE_VULKAN) && (BUILDFLAG(IS_LINUX) ||

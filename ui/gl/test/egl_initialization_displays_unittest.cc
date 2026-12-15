@@ -5,9 +5,13 @@
 #include <algorithm>
 
 #include "base/command_line.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "base/strings/strcat.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/gl/buildflags.h"
 #include "ui/gl/gl_display.h"
 #include "ui/gl/gl_features.h"
 #include "ui/gl/gl_switches.h"
@@ -51,6 +55,101 @@ TEST(EGLInitializationDisplaysTest, DisableD3D11) {
   EXPECT_FALSE(std::ranges::contains(displays, gl::ANGLE_D3D11));
 
   gl::SetGlWorkarounds(old_workarounds);
+}
+
+TEST(EGLInitializationDisplaysTest, DisableVulkan) {
+  base::ScopedClosureRunner reset_angle_vulkan(base::BindOnce(
+      &gl::SetANGLEVulkanDisabledForTesting, gl::IsANGLEVulkanDisabled()));
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitFromCommandLine(
+      base::StrCat(
+          {features::kVulkan.name, ",", features::kDefaultANGLEVulkan.name}),
+      /*disable_features=*/"");
+
+  const base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
+  std::vector<gl::DisplayType> displays;
+
+  // Disabling ANGLE/Vulkan with the default --use-angle should never return
+  // ANGLE_VULKAN, even when only Vulkan is supported or DefaultANGLEVulkan
+  // is enabled.
+  gl::SetANGLEVulkanDisabledForTesting(false);
+  EXPECT_FALSE(gl::IsANGLEVulkanDisabled());
+#if BUILDFLAG(ENABLE_VULKAN)
+  // Baseline: with DefaultANGLEVulkan enabled and ANGLE/Vulkan not disabled,
+  // ANGLE_VULKAN should be selected by default.
+  gl::init::GetEGLInitDisplaysForTesting(
+      /*supports_angle_d3d=*/false, /*supports_angle_opengl=*/true,
+      /*supports_angle_null=*/true, /*supports_angle_vulkan=*/true,
+      /*supports_angle_swiftshader=*/true, /*supports_angle_opengl_egl=*/true,
+      /*supports_angle_metal=*/false, &command_line, &displays);
+  EXPECT_TRUE(std::ranges::contains(displays, gl::ANGLE_VULKAN));
+  displays.clear();
+#endif  // BUILDFLAG(ENABLE_VULKAN)
+  gl::DisableANGLEVulkan();
+  EXPECT_TRUE(gl::IsANGLEVulkanDisabled());
+  gl::init::GetEGLInitDisplaysForTesting(
+      /*supports_angle_d3d=*/false, /*supports_angle_opengl=*/true,
+      /*supports_angle_null=*/true, /*supports_angle_vulkan=*/true,
+      /*supports_angle_swiftshader=*/true, /*supports_angle_opengl_egl=*/true,
+      /*supports_angle_metal=*/false, &command_line, &displays);
+  EXPECT_FALSE(std::ranges::contains(displays, gl::ANGLE_VULKAN));
+  EXPECT_TRUE(std::ranges::contains(displays, gl::ANGLE_OPENGLES));
+
+  displays.clear();
+  gl::init::GetEGLInitDisplaysForTesting(
+      /*supports_angle_d3d=*/false, /*supports_angle_opengl=*/false,
+      /*supports_angle_null=*/false, /*supports_angle_vulkan=*/true,
+      /*supports_angle_swiftshader=*/false, /*supports_angle_opengl_egl=*/false,
+      /*supports_angle_metal=*/false, &command_line, &displays);
+  EXPECT_TRUE(displays.empty());
+
+  // Requesting --use-angle=vulkan or --use-angle=vulkan-null when
+  // ANGLE/Vulkan is disabled should also fall back to default ANGLE OpenGL/GLES
+  // displays instead of selecting ANGLE_VULKAN or ANGLE_VULKAN_NULL.
+  {
+    base::CommandLine vulkan_command_line(base::CommandLine::NO_PROGRAM);
+    vulkan_command_line.AppendSwitchASCII(switches::kUseANGLE,
+                                          gl::kANGLEImplementationVulkanName);
+    displays.clear();
+    gl::init::GetEGLInitDisplaysForTesting(
+        /*supports_angle_d3d=*/false, /*supports_angle_opengl=*/true,
+        /*supports_angle_null=*/true, /*supports_angle_vulkan=*/true,
+        /*supports_angle_swiftshader=*/true, /*supports_angle_opengl_egl=*/true,
+        /*supports_angle_metal=*/false, &vulkan_command_line, &displays);
+    EXPECT_FALSE(std::ranges::contains(displays, gl::ANGLE_VULKAN));
+    EXPECT_TRUE(std::ranges::contains(displays, gl::ANGLE_OPENGLES));
+  }
+
+  {
+    base::CommandLine vulkan_null_command_line(base::CommandLine::NO_PROGRAM);
+    vulkan_null_command_line.AppendSwitchASCII(
+        switches::kUseANGLE, gl::kANGLEImplementationVulkanNULLName);
+    displays.clear();
+    gl::init::GetEGLInitDisplaysForTesting(
+        /*supports_angle_d3d=*/false, /*supports_angle_opengl=*/true,
+        /*supports_angle_null=*/true, /*supports_angle_vulkan=*/true,
+        /*supports_angle_swiftshader=*/true, /*supports_angle_opengl_egl=*/true,
+        /*supports_angle_metal=*/false, &vulkan_null_command_line, &displays);
+    EXPECT_FALSE(std::ranges::contains(displays, gl::ANGLE_VULKAN));
+    EXPECT_FALSE(std::ranges::contains(displays, gl::ANGLE_VULKAN_NULL));
+    EXPECT_TRUE(std::ranges::contains(displays, gl::ANGLE_OPENGLES));
+  }
+
+  // Requesting --use-angle=swiftshader should still select ANGLE_SWIFTSHADER
+  // when ANGLE/Vulkan is disabled.
+  {
+    base::CommandLine swiftshader_command_line(base::CommandLine::NO_PROGRAM);
+    swiftshader_command_line.AppendSwitchASCII(
+        switches::kUseANGLE, gl::kANGLEImplementationSwiftShaderName);
+    displays.clear();
+    gl::init::GetEGLInitDisplaysForTesting(
+        /*supports_angle_d3d=*/false, /*supports_angle_opengl=*/true,
+        /*supports_angle_null=*/true, /*supports_angle_vulkan=*/true,
+        /*supports_angle_swiftshader=*/true, /*supports_angle_opengl_egl=*/true,
+        /*supports_angle_metal=*/false, &swiftshader_command_line, &displays);
+    EXPECT_TRUE(std::ranges::contains(displays, gl::ANGLE_SWIFTSHADER));
+    EXPECT_EQ(displays.size(), 1u);
+  }
 }
 
 TEST(EGLInitializationDisplaysTest, DefaultRenderers) {

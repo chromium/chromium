@@ -35,6 +35,7 @@ namespace {
 // The global set of workarounds.
 GlWorkarounds g_workarounds;
 bool g_is_angle_enabled = true;
+bool g_is_angle_vulkan_disabled = false;
 
 int GetIntegerv(unsigned int name) {
   int value = 0;
@@ -89,6 +90,18 @@ void DisableANGLE() {
   g_is_angle_enabled = false;
 }
 #endif
+
+void DisableANGLEVulkan() {
+  g_is_angle_vulkan_disabled = true;
+}
+
+bool IsANGLEVulkanDisabled() {
+  return g_is_angle_vulkan_disabled;
+}
+
+void SetANGLEVulkanDisabledForTesting(bool disabled) {
+  g_is_angle_vulkan_disabled = disabled;
+}
 
 bool UsePassthroughCommandDecoder(const base::CommandLine* command_line) {
   if (!g_is_angle_enabled) {

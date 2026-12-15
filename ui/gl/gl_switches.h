@@ -168,6 +168,16 @@ GL_EXPORT bool IsUsingVulkan();
 GL_EXPORT bool CheckVulkanCompatibilities(
     const VulkanPhysicalDeviceProperties& device_properties);
 
+#if BUILDFLAG(ENABLE_VULKAN)
+// Reconstructs raw VkPhysicalDeviceProperties::driverVersion from ANGLE's
+// vendor-parsed VersionInfo fields. Exposed for unit testing.
+GL_EXPORT uint32_t ReconstructVulkanDriverVersionForTesting(uint32_t vendor_id,
+                                                            uint32_t major,
+                                                            uint32_t minor,
+                                                            uint32_t sub_minor,
+                                                            uint32_t patch);
+#endif  // BUILDFLAG(ENABLE_VULKAN)
+
 GL_EXPORT bool SupportsEGLDualGPURendering();
 
 }  // namespace features

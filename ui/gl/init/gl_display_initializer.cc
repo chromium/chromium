@@ -7,10 +7,12 @@
 #include <algorithm>
 
 #include "base/command_line.h"
+#include "base/logging.h"
 #include "base/trace_event/trace_event.h"
 #include "ui/gl/gl_bindings.h"
 #include "ui/gl/gl_features.h"
 #include "ui/gl/gl_implementation.h"
+#include "ui/gl/gl_switches.h"
 #include "ui/gl/gl_utils.h"
 #include "ui/gl/init/gl_factory.h"
 
@@ -37,12 +39,15 @@ void GetEGLInitDisplays(bool supports_angle,
                         const base::CommandLine* command_line,
                         std::vector<DisplayType>* init_displays) {
   TRACE_EVENT("gpu,startup", "gl_display_initializer::GetEGLInitDisplays");
+  const bool disable_vulkan = IsANGLEVulkanDisabled();
+
   // Check which experiment groups we're in. Check these early in the function
   // so that finch assigns a group before the final decision to use the API is
   // made. If we check too late, it will appear that some users are missing from
   // the group if they are falling back to another path due to crashes or
   // missing support.
-  bool default_angle_vulkan = features::IsDefaultANGLEVulkan();
+  bool default_angle_vulkan =
+      !disable_vulkan && features::IsDefaultANGLEVulkan();
 
   // If we're already requesting software GL, make sure we don't fallback to the
   // GPU
@@ -55,10 +60,20 @@ void GetEGLInitDisplays(bool supports_angle,
                 GetGLImplementationANGLEName(GetGLImplementationParts()))
           : command_line->GetSwitchValueASCII(switches::kUseANGLE);
 
+  bool disable_requested_angle_vulkan =
+      !force_software_gl && disable_vulkan &&
+      (requested_renderer == kANGLEImplementationVulkanName ||
+       requested_renderer == kANGLEImplementationVulkanNULLName);
+  if (disable_requested_angle_vulkan) {
+    DVLOG(1) << "Overriding --use-angle=" << requested_renderer
+             << " because ANGLE/Vulkan is disabled.";
+  }
+
   bool use_angle_default =
       !force_software_gl &&
       (!command_line->HasSwitch(switches::kUseANGLE) ||
-       requested_renderer == kANGLEImplementationDefaultName);
+       requested_renderer == kANGLEImplementationDefaultName ||
+       disable_requested_angle_vulkan);
 
   // Only allow falling back to requesting the default display if we're not
   // running on ANGLE. If we run on ANGLE we want to always explicitly request a
@@ -134,7 +149,7 @@ void GetEGLInitDisplays(bool supports_angle,
     }
   }
 
-  if (supports_angle_vulkan) {
+  if (supports_angle_vulkan && !disable_vulkan) {
     if (use_angle_default) {
       if (!supports_angle_d3d && !supports_angle_opengl) {
         AddInitDisplay(init_displays, ANGLE_VULKAN);

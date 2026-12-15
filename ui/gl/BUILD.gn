@@ -626,7 +626,12 @@ test("gl_unittests") {
     sources += [ "gl_surface_egl_surface_control_unittest.cc" ]
   }
 
+  if (enable_vulkan) {
+    sources += [ "gl_switches_unittest.cc" ]
+  }
+
   deps = [
+    ":buildflags",
     ":gl",
     ":gl_headers",
     ":gl_unittest_utils",

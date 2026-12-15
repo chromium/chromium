@@ -38,6 +38,11 @@ GL_EXPORT base::ScopedFD MergeFDs(base::ScopedFD a, base::ScopedFD b);
 GL_EXPORT void DisableANGLE();
 #endif
 
+// Disables ANGLE's Vulkan backend for this process (e.g. when Skia uses GL).
+GL_EXPORT void DisableANGLEVulkan();
+GL_EXPORT bool IsANGLEVulkanDisabled();
+GL_EXPORT void SetANGLEVulkanDisabledForTesting(bool disabled);
+
 GL_EXPORT bool UsePassthroughCommandDecoder(
     const base::CommandLine* command_line);
 
