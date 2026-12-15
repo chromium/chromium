@@ -6372,8 +6372,9 @@ StyleRecalcChange Element::RecalcOwnStyle(
     //
     // This means that during LayoutObject::SetStyle the parent may be null, but
     // typically we only need some additional nullptr checks to make this safe.
+    const ComputedStyle& old_layout_style = layout_object->Style();
     const bool needs_reinsert =
-        ComputedStyle::NeedsReinsertLayoutTree(*old_style, *layout_style);
+        ComputedStyle::NeedsReinsertLayoutTree(old_layout_style, *layout_style);
     if (needs_reinsert) {
       CHECK_EQ(apply_changes, LayoutObject::ApplyStyleChanges::kYes);
       layout_object->Remove();
@@ -6383,7 +6384,7 @@ StyleRecalcChange Element::RecalcOwnStyle(
       LayoutTreeBuilderTraversal::ParentLayoutObject(*this)->AddChild(
           layout_object,
           LayoutTreeBuilderTraversal::NextSiblingLayoutObject(*this));
-      layout_object->UpdateAfterReinsert(*old_style);
+      layout_object->UpdateAfterReinsert(old_layout_style);
     }
   }
 
