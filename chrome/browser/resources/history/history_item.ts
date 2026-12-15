@@ -394,18 +394,16 @@ export class HistoryItemElement extends HistoryItemElementBase {
     return !!action.serviceLinkoutUrl;
   }
 
+  // Whether the action's label should be a non-actionable FocusRow stop. This
+  // is the case when the row has no actionable control, so that keyboard and
+  // screen reader users can still reach and hear the action.
+  protected isLabelFocusStop_(action: CriticalAction): boolean {
+    return !this.hasServiceLinkout_(action);
+  }
+
   protected getServiceLinkoutAriaLabel_(action: CriticalAction): string {
     return loadTimeData.getStringF(
         'criticalActionServiceLinkoutA11yLabel', action.tooltip);
-  }
-
-  protected getCriticalActionAriaDescribedBy_(
-      action: CriticalAction, flatIndex: number, groupIndex: number): string {
-    const ids = [`critical-action-time-${groupIndex}`];
-    if (this.hasServiceLinkout_(action)) {
-      ids.push(`critical-action-icon-${flatIndex}`);
-    }
-    return ids.join(' ');
   }
 
   protected onServiceLinkoutClick_(e: Event) {
@@ -421,14 +419,6 @@ export class HistoryItemElement extends HistoryItemElementBase {
       window.open(action.serviceLinkoutUrl, '_blank', 'noopener,noreferrer');
     }
   }
-
-  protected onServiceLinkoutKeydown_(e: KeyboardEvent) {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      this.onServiceLinkoutClick_(e);
-    }
-  }
-
   /**
    * Remove bookmark of current item when bookmark-star is clicked.
    */

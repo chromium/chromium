@@ -126,30 +126,50 @@ export function getHtml(this: HistoryItemElement) {
                         </div>
                       ` : ''}
                       ${group.actions.map(({action, flatIndex}) => html`
-                        <div
-                            class="critical-action-row ${
-                                     this.hasServiceLinkout_(action) ?
-                                'with-linkout' :
-                                ''}"
-                            role="listitem" data-index="${flatIndex}"
-                            focus-row-control focus-type="critical-action"
-                            tabindex="0" aria-label="${action.label}"
-                            aria-describedby="${
-                                this.getCriticalActionAriaDescribedBy_(
-                                    action, flatIndex, groupIndex)}"
-                            @click="${this.onServiceLinkoutClick_}"
-                            @keydown="${this.onServiceLinkoutKeydown_}">
-                          <span class="critical-action-label">
-                            ${action.label}
-                          </span>
-                          ${this.hasServiceLinkout_(action) ? html`
-                            <cr-icon id="critical-action-icon-${flatIndex}"
-                                class="critical-action-button"
-                                icon="cr:open-in-new" role="img"
-                                title="${action.tooltip}" aria-label="${
-                                    this.getServiceLinkoutAriaLabel_(action)}">
-                            </cr-icon>
-                          ` : ''}
+                        <div class="critical-action-row" role="listitem">
+                          <!-- Rows without an actionable control expose their
+                            label as a non-actionable FocusRow stop, so that
+                            keyboard and screen reader users still reach them.
+                          -->
+                          ${this.isLabelFocusStop_(action) ? html`
+                            <span id="critical-action-label-${flatIndex}"
+                                class="critical-action-label" role="note"
+                                aria-label="${action.label}"
+                                aria-describedby="critical-action-time-${
+                                    groupIndex}"
+                                focus-row-control
+                                focus-type="critical-action-label">
+                              ${action.label}
+                            </span>
+                          ` : html`
+                            <span id="critical-action-label-${flatIndex}"
+                                class="critical-action-label">
+                              ${action.label}
+                            </span>
+                          `}
+                          <div class="critical-action-actions">
+                            <!-- Controls of the same kind share one focus-type
+                              across action rows on purpose: moving focus to an
+                              adjacent history row lands on that row's first
+                              control of the same kind. -->
+                            ${this.hasServiceLinkout_(action) ? html`
+                              <cr-icon-button
+                                  id="critical-action-service-linkout-${
+                                      flatIndex}"
+                                  class="critical-action-service-linkout-button"
+                                  iron-icon="cr:open-in-new"
+                                  data-index="${flatIndex}" focus-row-control
+                                  focus-type="critical-action-service-linkout"
+                                  title="${action.tooltip}" aria-label="${
+                                      this.getServiceLinkoutAriaLabel_(
+                                          action)}"
+                                  aria-describedby="critical-action-label-${
+                                      flatIndex} critical-action-time-${
+                                      groupIndex}"
+                                  @click="${this.onServiceLinkoutClick_}">
+                              </cr-icon-button>
+                            ` : ''}
+                          </div>
                         </div>
                       `)}
                     </div>

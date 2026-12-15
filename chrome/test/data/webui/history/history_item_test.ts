@@ -610,26 +610,37 @@ suite('<history-item> integration test', function() {
     actionRows.forEach((row, i) => {
       const expectedAction = expectedCriticalActions[i]!;
       assertEquals('listitem', row.getAttribute('role'));
-      assertEquals('critical-action', row.getAttribute('focus-type'));
-      assertEquals(expectedAction.label, row.getAttribute('aria-label'));
-      assertEquals(
-          `critical-action-time-0 critical-action-icon-${i}`,
-          row.getAttribute('aria-describedby'));
+      assertFalse(row.hasAttribute('focus-row-control'));
+      assertFalse(row.hasAttribute('focus-type'));
+      assertFalse(row.hasAttribute('tabindex'));
+      assertFalse(row.hasAttribute('aria-label'));
+      assertFalse(row.hasAttribute('aria-describedby'));
 
-      const label = row.querySelector('.critical-action-label');
+      const label = row.querySelector<HTMLElement>('.critical-action-label');
       assertTrue(!!label);
+      assertEquals(`critical-action-label-${i}`, label.id);
       assertEquals(expectedAction.label, label.textContent.trim());
+      // Rows with a linkout button don't make the label a focus stop.
+      assertFalse(label.hasAttribute('focus-row-control'));
+      assertFalse(label.hasAttribute('role'));
 
-      const icon = row.querySelector<HTMLElement>('.critical-action-button');
-      assertTrue(!!icon);
-      assertEquals('CR-ICON', icon.tagName);
-      assertEquals(`critical-action-icon-${i}`, icon.id);
-      assertEquals('cr:open-in-new', icon.getAttribute('icon'));
-      assertEquals('img', icon.getAttribute('role'));
-      assertEquals(expectedAction.tooltip, icon.getAttribute('title'));
+      const linkoutBtn = row.querySelector<HTMLElement>(
+          '.critical-action-service-linkout-button');
+      assertTrue(!!linkoutBtn);
+      assertEquals('CR-ICON-BUTTON', linkoutBtn.tagName);
+      assertEquals(`critical-action-service-linkout-${i}`, linkoutBtn.id);
+      assertTrue(linkoutBtn.hasAttribute('focus-row-control'));
+      assertEquals(
+          'critical-action-service-linkout',
+          linkoutBtn.getAttribute('focus-type'));
+      assertEquals('cr:open-in-new', linkoutBtn.getAttribute('iron-icon'));
+      assertEquals(expectedAction.tooltip, linkoutBtn.getAttribute('title'));
       assertEquals(
           `${expectedAction.tooltip}, opens in a new tab`,
-          icon.getAttribute('aria-label'));
+          linkoutBtn.getAttribute('aria-label'));
+      assertEquals(
+          `critical-action-label-${i} critical-action-time-0`,
+          linkoutBtn.getAttribute('aria-describedby'));
     });
 
     let openedUrl = '';
@@ -639,8 +650,18 @@ suite('<history-item> integration test', function() {
         openedUrl = url as string;
         return null;
       };
+      // Clicking the non-interactive row itself should do nothing.
       actionRows[0]!.click();
+      assertEquals('', openedUrl);
+      assertFalse(items[1]!.selected);
+
+      // Clicking the service linkout icon button opens the destination URL and
+      // records the click histogram.
+      const linkoutBtn = actionRows[0]!.querySelector<HTMLElement>(
+          '.critical-action-service-linkout-button')!;
+      linkoutBtn.click();
       assertEquals(expectedCriticalActions[0]!.serviceLinkoutUrl, openedUrl);
+      assertFalse(items[1]!.selected);
       assertEquals(
           1,
           testProxy.histogramMap['HistoryPage.CriticalAction.Click']!
@@ -708,55 +729,60 @@ suite('<history-item> integration test', function() {
             '.critical-action-row');
         assertEquals(2, actionRows.length);
 
-        // First row (FormFill) has linkout button and interactive attributes.
+        // First row (FormFill) is a non-interactive listitem with a focusable
+        // linkout button.
         const formFillRow = actionRows[0]!;
-        assertTrue(formFillRow.classList.contains('with-linkout'));
-        assertTrue(formFillRow.hasAttribute('focus-row-control'));
-        assertTrue(formFillRow.hasAttribute('tabindex'));
-        assertEquals('critical-action', formFillRow.getAttribute('focus-type'));
+        assertEquals('listitem', formFillRow.getAttribute('role'));
+        assertFalse(formFillRow.hasAttribute('focus-row-control'));
+        assertFalse(formFillRow.hasAttribute('tabindex'));
+        const formFillLinkoutBtn = formFillRow.querySelector<HTMLElement>(
+            '.critical-action-service-linkout-button');
+        assertTrue(!!formFillLinkoutBtn);
         assertEquals(
-            'Phone number filled', formFillRow.getAttribute('aria-label'));
+            'critical-action-service-linkout',
+            formFillLinkoutBtn.getAttribute('focus-type'));
         assertEquals(
-            'critical-action-time-0 critical-action-icon-0',
-            formFillRow.getAttribute('aria-describedby'));
-        assertEquals(null, formFillRow.getAttribute('title'));
-        assertTrue(!!formFillRow.querySelector('.critical-action-button'));
+            'critical-action-label-0 critical-action-time-0',
+            formFillLinkoutBtn.getAttribute('aria-describedby'));
 
-        // Second row (WebMcpTool) is keyboard-focusable and accessible, but
-        // has no linkout button.
+        // Second row (WebMcpTool) is a non-interactive listitem with no
+        // linkout button. Its label is a non-actionable focus stop so that it
+        // stays reachable by keyboard and screen reader users.
         const webMcpRow = actionRows[1]!;
-        assertFalse(webMcpRow.classList.contains('with-linkout'));
-        assertTrue(webMcpRow.hasAttribute('focus-row-control'));
-        assertTrue(webMcpRow.hasAttribute('tabindex'));
-        assertEquals('critical-action', webMcpRow.getAttribute('focus-type'));
+        assertEquals('listitem', webMcpRow.getAttribute('role'));
+        assertFalse(webMcpRow.hasAttribute('focus-row-control'));
+        assertFalse(webMcpRow.hasAttribute('tabindex'));
         assertEquals(
-            'Used a WebMCP tool', webMcpRow.getAttribute('aria-label'));
+            null,
+            webMcpRow.querySelector('.critical-action-service-linkout-button'));
+        const webMcpLabel =
+            webMcpRow.querySelector<HTMLElement>('.critical-action-label');
+        assertTrue(!!webMcpLabel);
+        assertEquals('Used a WebMCP tool', webMcpLabel.textContent.trim());
+        assertTrue(webMcpLabel.hasAttribute('focus-row-control'));
         assertEquals(
             'critical-action-time-0',
-            webMcpRow.getAttribute('aria-describedby'));
-        assertEquals(null, webMcpRow.getAttribute('title'));
+            webMcpLabel.getAttribute('aria-describedby'));
         assertEquals(
-            'Used a WebMCP tool',
-            webMcpRow.querySelector('.critical-action-label')!
-                .textContent.trim());
-        assertEquals(null, webMcpRow.querySelector('.critical-action-button'));
+            'critical-action-label', webMcpLabel.getAttribute('focus-type'));
+        assertEquals('note', webMcpLabel.getAttribute('role'));
+        assertEquals(
+            'Used a WebMCP tool', webMcpLabel.getAttribute('aria-label'));
+        assertTrue(webMcpLabel.hasAttribute('tabindex'));
 
-        let openedUrl = '';
-        const originalOpen = window.open;
-        try {
-          window.open = (url) => {
-            openedUrl = url as string;
-            return null;
-          };
-          webMcpRow.click();
-          assertEquals('', openedUrl);
-          assertEquals(
-              undefined,
-              testProxy.histogramMap['HistoryPage.CriticalAction.Click']
-                  ?.[CriticalActionType.kWebMcpTool]);
-        } finally {
-          window.open = originalOpen;
-        }
+        // FocusRow includes the linkout button and the WebMCP label when
+        // expanded.
+        assertDeepEquals(
+            [
+              'cr-checkbox',
+              'link',
+              'expand-button',
+              'critical-action-service-linkout',
+              'critical-action-label',
+              'cr-menu-button',
+            ],
+            items[1]!.getFocusRow().getFocusableElements().map(
+                el => el.getAttribute('focus-type')));
       });
 
   test(
@@ -926,13 +952,16 @@ suite('<history-item> integration test', function() {
               times.map(time => [time.id, time.textContent.trim()]));
           const rows = Array.from(item.shadowRoot.querySelectorAll<HTMLElement>(
               '.critical-action-row'));
+          const linkoutBtns =
+              Array.from(item.shadowRoot.querySelectorAll<HTMLElement>(
+                  '.critical-action-service-linkout-button'));
           assertDeepEquals(
               [
-                'critical-action-time-0 critical-action-icon-0',
-                'critical-action-time-0 critical-action-icon-1',
-                'critical-action-time-1 critical-action-icon-2',
+                'critical-action-label-0 critical-action-time-0',
+                'critical-action-label-1 critical-action-time-0',
+                'critical-action-label-2 critical-action-time-1',
               ],
-              rows.map(row => row.getAttribute('aria-describedby')));
+              linkoutBtns.map(btn => btn.getAttribute('aria-describedby')));
 
           // All labels line up after the widest time, which isn't truncated,
           // even in locales with long times.
@@ -943,7 +972,8 @@ suite('<history-item> integration test', function() {
             assertTrue(time.scrollWidth <= time.clientWidth);
           }
 
-          // Clicking an action in a later visit uses its flat index.
+          // Clicking an action's linkout button in a later visit uses its flat
+          // index.
           let openedUrl = '';
           const originalOpen = window.open;
           try {
@@ -951,7 +981,7 @@ suite('<history-item> integration test', function() {
               openedUrl = url as string;
               return null;
             };
-            rows[2]!.click();
+            linkoutBtns[2]!.click();
             assertEquals('chrome://downloads', openedUrl);
             assertEquals(
                 1,
@@ -1005,9 +1035,10 @@ suite('<history-item> integration test', function() {
               'critical-action-time-0',
               noActions.getAttribute('aria-describedby'));
           assertEquals(
-              'critical-action-time-1 critical-action-icon-0',
-              item.shadowRoot.querySelector('.with-linkout')!.getAttribute(
-                  'aria-describedby'));
+              'critical-action-label-0 critical-action-time-1',
+              item.shadowRoot
+                  .querySelector('.critical-action-service-linkout-button')!
+                  .getAttribute('aria-describedby'));
         });
   });
 
