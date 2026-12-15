@@ -4,9 +4,12 @@
 
 #include "chrome/browser/page_load_metrics/observers/foreground_duration_ukm_observer.h"
 
+#include <algorithm>
+
 #include "base/time/time.h"
 #include "components/page_load_metrics/browser/page_load_metrics_observer_delegate.h"
 #include "components/page_load_metrics/browser/page_load_metrics_util.h"
+#include "components/page_load_metrics/common/page_end_reason.h"
 #include "components/page_load_metrics/common/page_load_timing.h"
 #include "content/public/browser/navigation_handle.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
@@ -61,15 +64,30 @@ ForegroundDurationUKMObserver::OnShown() {
 
 void ForegroundDurationUKMObserver::OnComplete(
     const page_load_metrics::mojom::PageLoadTiming& timing) {
-  // If we have a page_end_time, use it as our end time, else fall back to the
-  // current time. Note that we expect page_end_time.has_value() to always be
-  // true in OnComplete (the PageLoadTracker destructor is supposed to guarantee
-  // it), but we use Now() as a graceful fallback just in case.
-  base::TimeTicks end_time =
-      GetDelegate().GetPageEndReason() != page_load_metrics::END_NONE
-          ? GetDelegate().GetPageEndTime()
-          : base::TimeTicks::Now();
-  RecordUkmIfInForeground(end_time);
+  // When a navigation replaces this page, the page end time is the start of
+  // that navigation. Ending the session there counts the time between
+  // navigation start and commit for the new page only (see `OnStart()`).
+  // `END_STOP` is the exception: stopping a load sets a page end time, but the
+  // page stays open, so that time does not end the session.
+  const page_load_metrics::PageEndReason page_end_reason =
+      GetDelegate().GetPageEndReason();
+  const bool use_page_end_time =
+      page_end_reason != page_load_metrics::END_NONE &&
+      page_end_reason != page_load_metrics::END_STOP;
+  if (!use_page_end_time) {
+    RecordUkmIfInForeground(base::TimeTicks::Now());
+    return;
+  }
+
+  // The page end time can precede `last_time_shown_`: the tab can be shown
+  // after the navigation that replaces this page has started. The new page
+  // counts the time from that show, so this page has no session to record.
+  const base::TimeTicks page_end_time = GetDelegate().GetPageEndTime();
+  if (currently_in_foreground_ && page_end_time < last_time_shown_) {
+    currently_in_foreground_ = false;
+    return;
+  }
+  RecordUkmIfInForeground(page_end_time);
 }
 
 void ForegroundDurationUKMObserver::RecordUkmIfInForeground(
@@ -82,7 +100,11 @@ void ForegroundDurationUKMObserver::RecordUkmIfInForeground(
     return;
   }
 
-  base::TimeDelta foreground_duration = end_time - last_time_shown_;
+  // `last_time_shown_` can be a `NavigationStart()` supplied by a renderer,
+  // whose clock is not guaranteed to match the browser's, so it can be later
+  // than `end_time`. Record a zero-length session in that case.
+  const base::TimeDelta foreground_duration =
+      std::max(end_time - last_time_shown_, base::TimeDelta());
   ukm::builders::PageForegroundSession ukm_builder(
       GetDelegate().GetPageUkmSourceId());
   ukm::UkmRecorder* ukm_recorder = ukm::UkmRecorder::Get();

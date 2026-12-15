@@ -245,6 +245,7 @@ source_set("unit_tests") {
     "observers/core/amp_page_load_metrics_observer_unittest.cc",
     "observers/core/ukm_page_load_metrics_observer_unittest.cc",
     "observers/document_write_page_load_metrics_observer_unittest.cc",
+    "observers/foreground_duration_ukm_observer_unittest.cc",
     "observers/from_gws_page_load_metrics_observer_unittest.cc",
     "observers/gws_page_load_metrics_observer_unittest.cc",
     "observers/gws_prewarm_page_load_metrics_observer_unittest.cc",

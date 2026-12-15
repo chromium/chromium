@@ -181,6 +181,10 @@ class PageLoadMetricsObserverDelegate {
   // * the tab hosting the page is closed
   // * the render process hosting the page goes away
   // * a new navigation which later commits is initiated in the same tab
+  // Note that a stop counts even though the page stays open: after
+  // `WebContents::Stop()`, this is the time of the stop, not the time at which
+  // the page was closed or replaced.
+  // TODO(crbug.com/40223827): Do not treat a stop as the end of the page.
   // This field will not be set if the page is still active and hasn't yet
   // finished.
   virtual std::optional<base::TimeDelta> GetTimeToPageEnd() const = 0;

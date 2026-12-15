@@ -4,6 +4,10 @@
 
 #include "chrome/browser/page_load_metrics/observers/foreground_duration_ukm_observer.h"
 
+#include <stdint.h>
+
+#include <vector>
+
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -18,6 +22,7 @@
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "services/metrics/public/cpp/ukm_source.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "url/gurl.h"
@@ -64,6 +69,22 @@ class ForegroundDurationUKMObserverBrowserTest : public InProcessBrowserTest {
     https_test_server_->ServeFilesFromSourceDirectory(GetChromeTestDataDir());
     ASSERT_TRUE(https_test_server_->Start());
   }
+
+  std::vector<int64_t> GetForegroundDurationsForUrl(const GURL& url) {
+    std::vector<int64_t> durations;
+    for (const ukm::mojom::UkmEntry* entry :
+         test_ukm_recorder_->GetEntriesByName(UkmEntry::kEntryName)) {
+      auto* source = test_ukm_recorder_->GetSourceForSourceId(entry->source_id);
+      if (source && source->url() == url) {
+        if (const int64_t* metric = test_ukm_recorder_->GetEntryMetric(
+                entry, UkmEntry::kForegroundDurationName)) {
+          durations.push_back(*metric);
+        }
+      }
+    }
+    return durations;
+  }
+
   void ExpectMetricCountForUrl(const GURL& url,
                                const char* metric_name,
                                const int expected_count) {
@@ -173,4 +194,34 @@ IN_PROC_BROWSER_TEST_F(ForegroundDurationUKMObserverBrowserTest, TabSwitching) {
   tab_strip_model->CloseAllTabs();
   ExpectMetricCountForUrl(url1, "ForegroundDuration", 3);
   ExpectMetricCountForUrl(url2, "ForegroundDuration", 3);
+}
+
+// Regression test for crbug.com/40223827. Stopping a load sets the page end
+// time, but the page stays open. A session that starts after the stop must not
+// record a negative duration when the tab closes.
+IN_PROC_BROWSER_TEST_F(ForegroundDurationUKMObserverBrowserTest,
+                       NonNegativeAfterStopAndTabSwitch) {
+  StartHttpsServer(net::EmbeddedTestServer::CERT_OK);
+  GURL url1 = https_test_server()->GetURL("/simple.html");
+  GURL url2 = https_test_server()->GetURL("/form.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url1));
+
+  // Set the page end time while the page stays open.
+  web_contents()->Stop();
+
+  // Open a second foreground tab, which hides tab 0, then switch back so that
+  // a new session starts after the stop.
+  ui_test_utils::NavigateToURLWithDisposition(
+      browser(), url2, ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+
+  TabStripModel* tab_strip_model = browser()->GetTabStripModel();
+  ASSERT_EQ(2, tab_strip_model->count());
+  tab_strip_model->ActivateTabAt(
+      0, TabStripUserGestureDetails(
+             TabStripUserGestureDetails::GestureType::kOther));
+  CloseAllTabs();
+
+  EXPECT_THAT(GetForegroundDurationsForUrl(url1),
+              testing::ElementsAre(testing::Ge(0), testing::Ge(0)));
 }
