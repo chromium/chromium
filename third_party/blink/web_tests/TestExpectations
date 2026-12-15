@@ -4653,6 +4653,9 @@ crbug.com/626703 external/wpt/screen-orientation/onchange-event-subframe.html [ 
 # overlay scrollbars have been fixed (crrev.com/c/3455024).
 crbug.com/1296816 virtual/overlay-scrollbar/plugin-overlay-scrollbar-mouse-capture.html [ Failure Pass ]
 
+# Windows Fluent overlay scrollbars (headless_shell follows OS DynamicScrollbars=1):
+crbug.com/591549417 [ Win ] external/wpt/html/rendering/widgets/textarea-scrollbar-sizing-002.html [ Failure ]
+
 crbug.com/964181 external/wpt/css/css-text/overflow-wrap/overflow-wrap-anywhere-inline-002.tentative.html [ Failure ]
 crbug.com/964181 external/wpt/css/css-text/overflow-wrap/overflow-wrap-anywhere-inline-003.tentative.html [ Failure ]
 crbug.com/964181 external/wpt/css/css-text/word-break/word-break-break-all-inline-004.tentative.html [ Failure ]
@@ -8784,10 +8787,12 @@ crbug.com/502777858 [ Linux ] external/wpt/largest-contentful-paint/multiple-ima
 crbug.com/407751293 http/tests/devtools/device-mode/device-mode-switching-devices.js [ Failure Pass ]
 
 # Gardener 2026-04-16
-# Skipped on Mac because native overlay scrollbars can hide before the second
-# drag, causing scrollPromise to time out. Coverage retained on other platforms
-# where classic scrollbars are used. see crbug.com/501810437.
+# Skipped on Mac and Win because overlay scrollbars are hidden and cannot be
+# dragged without first showing them, causing scrollPromise to time out.
+# Coverage retained on platforms where classic scrollbars are used. see
+# crbug.com/501810437.
 crbug.com/501810437 [ Mac ] external/wpt/inert/inert-scrollbar-hittest.html [ Skip Timeout ]
+crbug.com/501810437 [ Win ] external/wpt/inert/inert-scrollbar-hittest.html [ Skip Timeout ]
 
 # Gardener 2026-04-17
 crbug.com/501845333 [ Linux ] external/wpt/css/filter-effects/crashtests/fecomponenttransfer-tablevalues-crash.html [ Failure Pass ]
