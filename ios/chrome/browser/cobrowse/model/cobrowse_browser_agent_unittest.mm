@@ -420,9 +420,9 @@ TEST_F(CobrowseBrowserAgentTest,
       [[CobrowseContext alloc] initWithURL:GURL("https://www.google.com/search?"
                                                 "udm=50&q=hello")]);
 
-  // Opening a new active tab terminates the session.
+  // Opening a new active tab terminates the session with `kNewTab`.
   OCMExpect([mock_scene_handler
-      closeAssistantWithReason:AssistantAimDismissalReason::kTabSwitch]);
+      closeAssistantWithReason:AssistantAimDismissalReason::kNewTab]);
   web_state_list->InsertWebState(
       std::make_unique<web::FakeWebState>(),
       WebStateList::InsertionParams::Automatic().Activate());
@@ -431,7 +431,8 @@ TEST_F(CobrowseBrowserAgentTest,
   EXPECT_EQ(agent->GetCobrowseContext(), nil);
   [mock_scene_handler verify];
 
-  // Switching back to the first tab also terminates a new active session.
+  // Switching back to the first tab terminates a new active session with
+  // `kTabSwitch`.
   agent->SetSessionActive(true);
   OCMExpect([mock_scene_handler
       closeAssistantWithReason:AssistantAimDismissalReason::kTabSwitch]);
@@ -439,6 +440,70 @@ TEST_F(CobrowseBrowserAgentTest,
 
   EXPECT_FALSE(agent->IsSessionActive());
   [mock_scene_handler verify];
+
+  // Closing the active tab terminates a new active session with `kTabClosed`.
+  agent->SetSessionActive(true);
+  OCMExpect([mock_scene_handler
+      closeAssistantWithReason:AssistantAimDismissalReason::kTabClosed]);
+  web_state_list->CloseWebStateAt(0, WebStateList::ClosingReason::kDefault);
+
+  EXPECT_FALSE(agent->IsSessionActive());
+  EXPECT_OCMOCK_VERIFY(mock_scene_handler);
+
+  // Replacing the active tab (e.g. prerender activation) terminates a new
+  // active session with `kWebpageNavigation`.
+  agent->SetSessionActive(true);
+  OCMExpect(
+      [mock_scene_handler closeAssistantWithReason:AssistantAimDismissalReason::
+                                                       kWebpageNavigation]);
+  web_state_list->ReplaceWebStateAt(0, std::make_unique<web::FakeWebState>());
+
+  EXPECT_FALSE(agent->IsSessionActive());
+  EXPECT_OCMOCK_VERIFY(mock_scene_handler);
+
+  // Detaching the active tab without closing terminates a new active session
+  // with `kTabSwitch`.
+  agent->SetSessionActive(true);
+  OCMExpect([mock_scene_handler
+      closeAssistantWithReason:AssistantAimDismissalReason::kTabSwitch]);
+  std::unique_ptr<web::WebState> detached_web_state =
+      web_state_list->DetachWebStateAt(0);
+
+  EXPECT_TRUE(detached_web_state);
+  EXPECT_FALSE(agent->IsSessionActive());
+  EXPECT_OCMOCK_VERIFY(mock_scene_handler);
+}
+
+// Tests that background tab insertions and closures do not terminate the
+// session when `kEphemeralBottomSheet` is enabled.
+TEST_F(CobrowseBrowserAgentTest,
+       DoesNotTerminateSessionOnBackgroundTabChangesWhenEphemeralEnabled) {
+  base::test::ScopedFeatureList feature_list(kEphemeralBottomSheet);
+  id mock_scene_handler = RegisterMockSceneHandler();
+
+  CobrowseBrowserAgent::CreateForBrowser(browser_.get());
+  CobrowseBrowserAgent* agent =
+      CobrowseBrowserAgent::FromBrowser(browser_.get());
+
+  WebStateList* web_state_list = browser_->GetWebStateList();
+  web_state_list->InsertWebState(
+      std::make_unique<web::FakeWebState>(),
+      WebStateList::InsertionParams::Automatic().Activate());
+  agent->SetSessionActive(true);
+
+  [[[mock_scene_handler reject] ignoringNonObjectArgs]
+      closeAssistantWithReason:AssistantAimDismissalReason::kUnknown];
+
+  // Opening a background tab does not change the active tab.
+  web_state_list->InsertWebState(std::make_unique<web::FakeWebState>(),
+                                 WebStateList::InsertionParams::Automatic());
+  EXPECT_TRUE(agent->IsSessionActive());
+
+  // Closing the background tab does not change the active tab.
+  web_state_list->CloseWebStateAt(1, WebStateList::ClosingReason::kDefault);
+  EXPECT_TRUE(agent->IsSessionActive());
+
+  EXPECT_OCMOCK_VERIFY(mock_scene_handler);
 }
 
 // Tests that switching tabs does not terminate the session when

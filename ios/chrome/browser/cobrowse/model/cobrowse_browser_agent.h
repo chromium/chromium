@@ -6,10 +6,14 @@
 #define IOS_CHROME_BROWSER_COBROWSE_MODEL_COBROWSE_BROWSER_AGENT_H_
 
 #import "base/callback_list.h"
+#import "base/scoped_observation.h"
 #import "components/prefs/pref_change_registrar.h"
 #import "ios/chrome/browser/cobrowse/model/cobrowse_tab_helper.h"
 #import "ios/chrome/browser/shared/model/browser/browser_user_data.h"
+#import "ios/chrome/browser/shared/model/web_state_list/web_state_list_observer.h"
 #import "ios/chrome/browser/tabs/model/tabs_dependency_installer.h"
+
+class WebStateList;
 
 @class CobrowseContext;
 @class CobrowseSceneStateObserver;
@@ -17,7 +21,8 @@
 // Browser agent that manages the CobrowseTabHelper delegate.
 class CobrowseBrowserAgent : public BrowserUserData<CobrowseBrowserAgent>,
                              public CobrowseTabHelper::Delegate,
-                             public TabsDependencyInstaller {
+                             public TabsDependencyInstaller,
+                             public WebStateListObserver {
  public:
   // Interface to be implemented by the UI layer to provide state information.
   class UIStateProvider {
@@ -52,6 +57,12 @@ class CobrowseBrowserAgent : public BrowserUserData<CobrowseBrowserAgent>,
   void OnActiveWebStateChanged(web::WebState* old_active,
                                web::WebState* new_active) override;
 
+  // WebStateListObserver:
+  void WebStateListDidChange(WebStateList* web_state_list,
+                             const WebStateListChange& change,
+                             const WebStateListStatus& status) override;
+  void WebStateListDestroyed(WebStateList* web_state_list) override;
+
  private:
   friend class BrowserUserData<CobrowseBrowserAgent>;
 
@@ -76,6 +87,11 @@ class CobrowseBrowserAgent : public BrowserUserData<CobrowseBrowserAgent>,
 
   // Whether a cobrowse session is currently active for this browser.
   bool is_session_active_ = false;
+
+  // Observation of the browser's `WebStateList` to distinguish tab switches,
+  // new tabs, and closed tabs for dismissal metrics.
+  base::ScopedObservation<WebStateList, WebStateListObserver>
+      web_state_list_observation_{this};
 
   // Subscription for eligibility changes.
   base::CallbackListSubscription eligibility_subscription_;
