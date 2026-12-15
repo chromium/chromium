@@ -131,6 +131,7 @@ source_set("unit_tests") {
       "background/wallpaper_search/wallpaper_search_background_manager_unittest.cc",
       "most_visited_iframe_source_unittest.cc",
       "ntp_features_unittest.cc",
+      "search_engine_base_url_tracker_unittest.cc",
     ]
 
     deps += [
@@ -198,7 +199,6 @@ if (!is_android) {
       "instant_service_browsertest.cc",
       "ntp_custom_background_enabled_policy_handler_browsertest.cc",
       "search_browsertest.cc",
-      "search_engine_base_url_tracker_browsertest.cc",
     ]
 
     deps = [
