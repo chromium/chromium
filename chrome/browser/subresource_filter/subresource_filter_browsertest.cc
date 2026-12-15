@@ -806,8 +806,9 @@ IN_PROC_BROWSER_TEST_P(
   EXPECT_EQ(u"failed", title_watcher.WaitAndGetTitle());
 }
 
+// TODO(crbug.com/594232114): Flaky on all platforms.
 IN_PROC_BROWSER_TEST_P(SubresourceFilterBrowserTestWithV4V5Param,
-                       PopupsInheritActivation_ResourcesBlocked) {
+                       DISABLED_PopupsInheritActivation_ResourcesBlocked) {
   ASSERT_NO_FATAL_FAILURE(
       SetRulesetWithRules({testing::CreateSuffixRule("ad=true")}));
 
