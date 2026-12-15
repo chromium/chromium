@@ -6,19 +6,14 @@
 #define CHROME_BROWSER_ENTERPRISE_CONNECTORS_DEVICE_TRUST_NAVIGATION_THROTTLE_H_
 
 #include "base/callback_list.h"
-#include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/time/time.h"
 #include "base/values.h"
-#include "build/build_config.h"
 #include "content/public/browser/navigation_throttle.h"
 
 namespace device_signals {
 class UserPermissionService;
 }  // namespace device_signals
-
-#if !BUILDFLAG(IS_ANDROID)
-class ConsentRequester;
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 namespace enterprise_connectors {
 
@@ -41,9 +36,11 @@ class DeviceTrustNavigationThrottle : public content::NavigationThrottle {
   // enabled.  Returns nullptr if no throttling should be done.
   static void MaybeCreateAndAdd(content::NavigationThrottleRegistry& registry);
 
+  // `device_trust_service` and `user_permission_service` must outlive this
+  // throttle.
   DeviceTrustNavigationThrottle(
-      DeviceTrustService* device_trust_service,
-      device_signals::UserPermissionService* user_permission_service,
+      DeviceTrustService& device_trust_service,
+      device_signals::UserPermissionService& user_permission_service,
       content::NavigationThrottleRegistry& registry);
 
   DeviceTrustNavigationThrottle(const DeviceTrustNavigationThrottle&) = delete;
@@ -57,14 +54,13 @@ class DeviceTrustNavigationThrottle : public content::NavigationThrottle {
   const char* GetNameForLogging() override;
 
  private:
-  content::NavigationThrottle::ThrottleCheckResult MayTriggerConsentDialog();
   content::NavigationThrottle::ThrottleCheckResult AddHeadersIfNeeded();
 
   // Not owned, profile-keyed service.
-  const raw_ptr<DeviceTrustService> device_trust_service_;
+  const raw_ref<DeviceTrustService> device_trust_service_;
 
   // Not owned, profile-keyed service.
-  const raw_ptr<device_signals::UserPermissionService> user_permission_service_;
+  const raw_ref<device_signals::UserPermissionService> user_permission_service_;
 
   // Resumes the navigation by setting a value into the header
   // `X-Verified-Access-Challenge-Response` of the redirection request to the
@@ -76,14 +72,6 @@ class DeviceTrustNavigationThrottle : public content::NavigationThrottle {
 
   // Invoked when generation of the challenge response timed out.
   void OnResponseTimedOut(base::TimeTicks start_time);
-
-  // Callback function for when kDeviceSignalsConsentReceived is updated
-  // to true.
-  void OnConsentPrefUpdated();
-
-#if !BUILDFLAG(IS_ANDROID)
-  std::unique_ptr<ConsentRequester> consent_requester_;
-#endif  // !BUILDFLAG(IS_ANDROID)
 
   // Only set to true when a challenge response (or timeout) resumed the
   // throttled navigation.

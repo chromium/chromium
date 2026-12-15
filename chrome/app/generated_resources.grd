@@ -13809,29 +13809,6 @@ Check your passwords anytime in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google 
         <ph name="APP_NAME">$1<ex>GMail</ex></ph> (unsupported app)
       </message>
 
-      <!-- Device Trust Consent dialog -->
-      <if expr="is_win or is_macosx or is_linux or is_chromeos">
-        <message name="IDS_DEVICE_SIGNALS_CONSENT_DIALOG_TITLE" desc="Title of the dialog shown when user consent is required to share device signals.">
-          Share information about your device?
-        </message>
-        <message name="IDS_DEVICE_SIGNALS_CONSENT_DIALOG_PROCEED_BUTTON" desc="Button text on a dialog shown when user consent is required to share device signals. When clicked, the button will record user's consent, share device signals and continue navigation.">
-          Share
-        </message>
-        <message name="IDS_DEVICE_SIGNALS_CONSENT_DIALOG_CANCEL_BUTTON" desc="Button text on a dialog shown when user consent is required to share device signals. When clicked, the button will close all windows associated with current profile and return to profile picker.">
-          Decline and close profile
-        </message>
-        <message name="IDS_DEVICE_SIGNALS_CONSENT_DIALOG_BODY_TEXT" desc="Message shown when user consent is required to share device signals.">
-        To use your device with your <ph name="DOMAIN">$1<ex>example.com</ex></ph> profile, your organization needs information about the device.
-
-This can include information about installed software, files, your browser, the device’s operating system, and IP addresses.
-        </message>
-        <message name="IDS_DEVICE_SIGNALS_CONSENT_DIALOG_DEFAULT_BODY_TEXT" desc="Default message for device signals consent dialog when we are unable to retrieve the name of the managing organization.">
-        To use your device with your organization profile, your organization needs information about the device.
-
-This can include information about installed software, files, your browser, the device’s operating system, and IP addresses.
-        </message>
-      </if>
-
       <!--  Loading subscreen for History Sync Opt-in -->
       <message name="IDS_SYNC_LOADING_CONFIRMATION_TITLE" desc="Title of the sync confirmation dialog in the tab modal signin flow when Dice is enabled">
         Loading account information...

@@ -23,15 +23,12 @@
 #include "components/device_signals/test/signals_contract.h"
 #include "components/enterprise/device_trust/core/device_trust_service.h"
 #include "components/enterprise/device_trust/core/metrics_utils.h"
-#include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
-#include "content/public/test/browser_test_utils.h"
 #include "content/public/test/mock_navigation_handle.h"
 #include "content/public/test/mock_navigation_throttle_registry.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "ui/base/page_transition_types.h"
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -59,12 +56,7 @@
 #else
 #include "chrome/browser/enterprise/connectors/device_trust/key_management/browser/commands/scoped_key_rotation_command_factory.h"  // nogncheck
 #include "chrome/browser/enterprise/connectors/device_trust/key_management/core/persistence/scoped_key_persistence_delegate_factory.h"  // nogncheck
-#include "chrome/browser/ui/browser_element_identifiers.h"  // nogncheck
-#include "chrome/test/interaction/interactive_browser_test.h"
-#include "components/device_signals/core/browser/pref_names.h"
 #include "components/enterprise/device_trust/core/device_trust_key_manager.h"
-#include "components/prefs/pref_service.h"
-#include "ui/base/interaction/element_identifier.h"
 #endif
 
 using content::NavigationHandle;
@@ -538,20 +530,19 @@ IN_PROC_BROWSER_TEST_F(DeviceTrustKeyRotationBrowserTest,
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
-class DeviceTrustBrowserTestWithConsent
-    : public InteractiveBrowserTestMixin<DeviceTrustBrowserTest>,
+class DeviceTrustBrowserTestManagementStates
+    : public DeviceTrustBrowserTest,
       public testing::WithParamInterface<
-          /* Six boolean variables that define the general consent:
+          /* Five boolean variables that define the management and policy state:
           - if the managed profile and device are affiliated
           - if the user is managed
           - if user-level inline flow is enabled
           - if the device is managed
-          - if device-level inline flow is enabled
-          - if UnmanagedDeviceSignalsConsentFlowEnabled policy is enabled */
-          testing::tuple<bool, bool, bool, bool, bool, bool>> {
+          - if device-level inline flow is enabled */
+          testing::tuple<bool, bool, bool, bool, bool>> {
  protected:
-  DeviceTrustBrowserTestWithConsent()
-      : InteractiveBrowserTestMixin(DeviceTrustConnectorState({
+  DeviceTrustBrowserTestManagementStates()
+      : DeviceTrustBrowserTest(DeviceTrustConnectorState({
             .affiliated = testing::get<0>(GetParam()),
             .cloud_user_management_level = DeviceTrustManagementLevel({
                 .is_managed = testing::get<1>(GetParam()),
@@ -570,59 +561,31 @@ class DeviceTrustBrowserTestWithConsent
         /*disabled_features=*/{});
   }
 
-  void SetUpOnMainThread() override {
-    InteractiveBrowserTestMixin::SetUpOnMainThread();
-
-    browser()->GetProfile()->GetPrefs()->SetBoolean(
-        device_signals::prefs::kUnmanagedDeviceSignalsConsentFlowEnabled,
-        is_consent_policy_enabled());
+  bool is_affiliated() const { return testing::get<0>(GetParam()); }
+  bool is_profile_managed() const { return testing::get<1>(GetParam()); }
+  bool is_user_inline_flow_enabled() const {
+    return testing::get<2>(GetParam());
+  }
+  bool is_device_managed() const { return testing::get<3>(GetParam()); }
+  bool is_device_inline_flow_enabled() const {
+    return testing::get<4>(GetParam());
   }
 
-  void NavigateWithUserGesture() {
-    GURL redirect_url = GetRedirectUrl();
-    pending_navigation_.emplace(web_contents(), redirect_url);
-
-    content::NavigationController::LoadURLParams params(redirect_url);
-    params.transition_type =
-        ui::PageTransitionFromInt(ui::PAGE_TRANSITION_TYPED);
-    params.has_user_gesture = true;
-    web_contents()->GetController().LoadURLWithParams(params);
-  }
-
-  void WaitForNavigation() {
-    ASSERT_TRUE(pending_navigation_);
-    ASSERT_TRUE(pending_navigation_->WaitForNavigationFinished());
-  }
-
-  void AcceptConsentDialog() {
-    // Wait for consent dialog to be entirely ready.
-    base::RunLoop().RunUntilIdle();
-
-    RunTestSequence(
-        InAnyContext(WaitForShow(kDeviceSignalsConsentOkButtonElementId)),
-        InSameContext(PressButton(kDeviceSignalsConsentOkButtonElementId),
-                      WaitForHide(kDeviceSignalsConsentOkButtonElementId)));
-
-    WaitForNavigation();
-  }
-
-  bool is_affiliated() { return testing::get<0>(GetParam()); }
-  bool is_profile_managed() { return testing::get<1>(GetParam()); }
-  bool is_user_inline_flow_enabled() { return testing::get<2>(GetParam()); }
-  bool is_device_managed() { return testing::get<3>(GetParam()); }
-  bool is_device_inline_flow_enabled() { return testing::get<4>(GetParam()); }
-  bool is_consent_policy_enabled() { return testing::get<5>(GetParam()); }
-
-  virtual bool ShouldTriggerConsent() {
-    if ((is_device_managed() && is_affiliated()) || !is_profile_managed()) {
+  bool CanCollectSignalsWithoutConsent() const {
+    if (!is_device_managed()) {
       return false;
     }
-    return ((is_consent_policy_enabled() && !is_device_managed()) ||
-            is_user_inline_flow_enabled());
+    if (!is_profile_managed() || is_affiliated()) {
+      return true;
+    }
+    // In unaffiliated contexts on a managed device, signals can only be
+    // collected without consent if they are solely needed by a device-level
+    // policy.
+    return is_device_inline_flow_enabled() && !is_user_inline_flow_enabled();
   }
 
   std::optional<enterprise_connectors::DTAttestationPolicyLevel>
-  GetExpectedAttestationPolicyLevel() {
+  GetExpectedAttestationPolicyLevel() const {
     if (is_user_inline_flow_enabled() && is_device_inline_flow_enabled()) {
       return enterprise_connectors::DTAttestationPolicyLevel::kUserAndBrowser;
     }
@@ -634,13 +597,11 @@ class DeviceTrustBrowserTestWithConsent
     }
     return std::nullopt;
   }
-
-  std::optional<content::TestNavigationManager> pending_navigation_;
 };
 
-IN_PROC_BROWSER_TEST_P(DeviceTrustBrowserTestWithConsent,
-                       ConsentDialogWithPolicyAndAttestation) {
-  NavigateWithUserGesture();
+IN_PROC_BROWSER_TEST_P(DeviceTrustBrowserTestManagementStates,
+                       AttestationWithoutConsent) {
+  TriggerUrlNavigation();
 
   DTAttestationResult success_result =
       is_device_inline_flow_enabled()
@@ -650,94 +611,75 @@ IN_PROC_BROWSER_TEST_P(DeviceTrustBrowserTestWithConsent,
   std::optional<enterprise_connectors::DTAttestationPolicyLevel> policy_level =
       GetExpectedAttestationPolicyLevel();
 
-  if (ShouldTriggerConsent()) {
-    AcceptConsentDialog();
-    policy_level ? VerifyAttestationFlowSuccessful(success_result, policy_level)
-                 : VerifyNoInlineFlowOccurred();
-
-    ResetState();
-    NavigateWithUserGesture();
+  if (CanCollectSignalsWithoutConsent() && policy_level.has_value()) {
+    VerifyAttestationFlowSuccessful(success_result, policy_level);
+  } else {
+    VerifyNoInlineFlowOccurred();
   }
 
-  RunTestSequence(EnsureNotPresent(kDeviceSignalsConsentOkButtonElementId));
-  WaitForNavigation();
-
-  policy_level ? VerifyAttestationFlowSuccessful(success_result, policy_level)
-               : VerifyNoInlineFlowOccurred();
-
-  /* This section can be considered as an extra test case, it's implemented here
-  due to the high difficulty and large amount of codes required for a separate
-  test case set up.
-
-  In this test case, both user and device are unmanaged so
-  consent collection and attestation shouldn't happen. However, if a user
-  becomes managed with DTC enabled, consent collection should happen during the
-  next eligible navigation, and user-level attestation can be triggered.
-  */
+  // If an unmanaged user on an unmanaged device becomes managed with user-level
+  // DTC enabled without having granted consent, navigation proceeds without a
+  // pop-up dialog and no attestation occurs.
   if (!is_profile_managed() && !is_device_managed()) {
     device_trust_mixin_->ManageCloudUser();
     device_trust_mixin_->EnableUserInlinePolicy();
 
-    NavigateWithUserGesture();
-    AcceptConsentDialog();
-    VerifyAttestationFlowSuccessful(success_result, policy_level);
+    ResetState();
+    TriggerUrlNavigation();
+    VerifyNoInlineFlowOccurred();
   }
 }
 
 INSTANTIATE_TEST_SUITE_P(
     ManagedUserAndUnmanagedDevice,
-    DeviceTrustBrowserTestWithConsent,
+    DeviceTrustBrowserTestManagementStates,
     testing::Combine(/*is_affiliated=*/testing::Values(true),
                      /*is_profile_managed=*/testing::Values(true),
                      /*is_user_inline_flow_enabled=*/testing::Bool(),
                      /*is_device_managed=*/testing::Values(false),
-                     /*is_device_inline_flow_enabled=*/testing::Values(false),
-                     /*is_consent_policy_enabled=*/testing::Bool()));
+                     /*is_device_inline_flow_enabled=*/testing::Values(false)));
 
 INSTANTIATE_TEST_SUITE_P(
     ManagedUserAndManagedDevice,
-    DeviceTrustBrowserTestWithConsent,
+    DeviceTrustBrowserTestManagementStates,
     testing::Combine(/*is_affiliated=*/testing::Bool(),
                      /*is_profile_managed=*/testing::Values(true),
                      /*is_user_inline_flow_enabled=*/testing::Bool(),
                      /*is_device_managed=*/testing::Values(true),
-                     /*is_device_inline_flow_enabled=*/testing::Bool(),
-                     /*is_consent_policy_enabled=*/testing::Values(false)));
+                     /*is_device_inline_flow_enabled=*/testing::Bool()));
 
 INSTANTIATE_TEST_SUITE_P(
     UnmanagedUserAndManagedDevice,
-    DeviceTrustBrowserTestWithConsent,
+    DeviceTrustBrowserTestManagementStates,
     testing::Combine(/*is_affiliated=*/testing::Values(true),
                      /*is_profile_managed=*/testing::Values(false),
                      /*is_user_inline_flow_enabled=*/testing::Values(false),
                      /*is_device_managed=*/testing::Values(true),
-                     /*is_device_inline_flow_enabled=*/testing::Bool(),
-                     /*is_consent_policy_enabled=*/testing::Values(false)));
+                     /*is_device_inline_flow_enabled=*/testing::Bool()));
 
 INSTANTIATE_TEST_SUITE_P(
     UnmanagedUserAndUnmanagedDevice,
-    DeviceTrustBrowserTestWithConsent,
+    DeviceTrustBrowserTestManagementStates,
     testing::Combine(/*is_affiliated=*/testing::Values(true),
                      /*is_profile_managed=*/testing::Values(false),
                      /*is_user_inline_flow_enabled=*/testing::Values(false),
                      /*is_device_managed=*/testing::Values(false),
-                     /*is_device_inline_flow_enabled=*/testing::Values(false),
-                     /*is_consent_policy_enabled=*/testing::Values(false)));
+                     /*is_device_inline_flow_enabled=*/testing::Values(false)));
 
 class DeviceTrustBrowserTestWithPermanentConsent
-    : public DeviceTrustBrowserTestWithConsent {
+    : public DeviceTrustBrowserTestManagementStates {
  protected:
   DeviceTrustBrowserTestWithPermanentConsent() = default;
 
   void SetUpOnMainThread() override {
-    DeviceTrustBrowserTestWithConsent::SetUpOnMainThread();
+    DeviceTrustBrowserTestManagementStates::SetUpOnMainThread();
     device_trust_mixin_->SetPermanentConsentGiven(true);
   }
 };
 
 IN_PROC_BROWSER_TEST_P(DeviceTrustBrowserTestWithPermanentConsent,
-                       ConsentDialogWithPolicyAndAttestation) {
-  NavigateWithUserGesture();
+                       AttestationWithPermanentConsent) {
+  TriggerUrlNavigation();
 
   DTAttestationResult success_result =
       is_device_inline_flow_enabled()
@@ -746,9 +688,6 @@ IN_PROC_BROWSER_TEST_P(DeviceTrustBrowserTestWithPermanentConsent,
 
   std::optional<enterprise_connectors::DTAttestationPolicyLevel> policy_level =
       GetExpectedAttestationPolicyLevel();
-
-  RunTestSequence(EnsureNotPresent(kDeviceSignalsConsentOkButtonElementId));
-  WaitForNavigation();
 
   policy_level ? VerifyAttestationFlowSuccessful(success_result, policy_level)
                : VerifyNoInlineFlowOccurred();
@@ -758,9 +697,10 @@ IN_PROC_BROWSER_TEST_P(DeviceTrustBrowserTestWithPermanentConsent,
     device_trust_mixin_->ManageCloudUser();
     device_trust_mixin_->EnableUserInlinePolicy();
 
-    NavigateWithUserGesture();
-    WaitForNavigation();
-    VerifyAttestationFlowSuccessful(success_result, policy_level);
+    ResetState();
+    TriggerUrlNavigation();
+    VerifyAttestationFlowSuccessful(
+        success_result, enterprise_connectors::DTAttestationPolicyLevel::kUser);
   }
 }
 
@@ -771,8 +711,7 @@ INSTANTIATE_TEST_SUITE_P(
                      /*is_profile_managed=*/testing::Values(true),
                      /*is_user_inline_flow_enabled=*/testing::Bool(),
                      /*is_device_managed=*/testing::Values(false),
-                     /*is_device_inline_flow_enabled=*/testing::Values(false),
-                     /*is_consent_policy_enabled=*/testing::Values(false)));
+                     /*is_device_inline_flow_enabled=*/testing::Values(false)));
 
 INSTANTIATE_TEST_SUITE_P(
     ManagedUserAndManagedDevice,
@@ -781,8 +720,7 @@ INSTANTIATE_TEST_SUITE_P(
                      /*is_profile_managed=*/testing::Values(true),
                      /*is_user_inline_flow_enabled=*/testing::Bool(),
                      /*is_device_managed=*/testing::Values(true),
-                     /*is_device_inline_flow_enabled=*/testing::Bool(),
-                     /*is_consent_policy_enabled=*/testing::Values(false)));
+                     /*is_device_inline_flow_enabled=*/testing::Bool()));
 
 INSTANTIATE_TEST_SUITE_P(
     UnmanagedUserAndManagedDevice,
@@ -791,8 +729,7 @@ INSTANTIATE_TEST_SUITE_P(
                      /*is_profile_managed=*/testing::Values(false),
                      /*is_user_inline_flow_enabled=*/testing::Values(false),
                      /*is_device_managed=*/testing::Values(true),
-                     /*is_device_inline_flow_enabled=*/testing::Bool(),
-                     /*is_consent_policy_enabled=*/testing::Values(false)));
+                     /*is_device_inline_flow_enabled=*/testing::Bool()));
 
 INSTANTIATE_TEST_SUITE_P(
     UnmanagedUserAndUnmanagedDevice,
@@ -801,8 +738,7 @@ INSTANTIATE_TEST_SUITE_P(
                      /*is_profile_managed=*/testing::Values(false),
                      /*is_user_inline_flow_enabled=*/testing::Values(false),
                      /*is_device_managed=*/testing::Values(false),
-                     /*is_device_inline_flow_enabled=*/testing::Values(false),
-                     /*is_consent_policy_enabled=*/testing::Values(false)));
+                     /*is_device_inline_flow_enabled=*/testing::Values(false)));
 
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
@@ -880,8 +816,7 @@ INSTANTIATE_TEST_SUITE_P(
                      /*will_trigger_user_inline_flow=*/testing::Bool()));
 
 // Tests that a managed user's attestation flow doesn't start without consent
-// where consent is required, and starts once the user consents. Navigations
-// without a user gesture don't show the consent dialog on desktop.
+// where consent is required, and starts once the user consents.
 class DeviceTrustMissingConsentBrowserTest
     : public DeviceTrustBrowserTest,
       public testing::WithParamInterface<

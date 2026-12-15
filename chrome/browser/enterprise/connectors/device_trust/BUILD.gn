@@ -37,7 +37,6 @@ source_set("platform_browser_tests") {
     "//content/public/browser",
     "//content/test:test_support",
     "//testing/gtest",
-    "//ui/base",
   ]
 
   if (is_android) {
@@ -50,11 +49,7 @@ source_set("platform_browser_tests") {
     deps += [
       "//chrome/browser/enterprise/connectors/device_trust/key_management/browser/commands:test_support",
       "//chrome/browser/enterprise/connectors/device_trust/key_management/core/persistence:test_support",
-      "//chrome/browser/ui:browser_element_identifiers",
-      "//chrome/test/interaction",
-      "//components/device_signals/core/browser",
       "//components/enterprise/device_trust/core",
-      "//components/prefs",
     ]
   }
 
@@ -118,9 +113,5 @@ source_set("unit_tests") {
 
   if (!is_chromeos) {
     sources += [ "browser/signing_key_policy_observer_unittest.cc" ]
-  }
-
-  if (!is_android) {
-    deps += [ "//chrome/browser/ui/views/device_signals_consent" ]
   }
 }

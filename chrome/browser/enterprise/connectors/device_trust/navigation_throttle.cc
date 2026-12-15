@@ -13,7 +13,6 @@
 #include "chrome/browser/enterprise/connectors/device_trust/device_trust_service_factory.h"
 #include "chrome/browser/enterprise/signals/user_permission_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
-#include "components/device_signals/core/browser/pref_names.h"
 #include "components/device_signals/core/browser/user_permission_service.h"
 #include "components/enterprise/connectors/core/connectors_prefs.h"
 #include "components/enterprise/device_trust/core/common_types.h"
@@ -30,8 +29,6 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/enterprise/connectors/device_trust/device_trust_features.h"
-#else
-#include "chrome/browser/ui/views/device_signals_consent/consent_dialog_coordinator.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -115,41 +112,33 @@ void DeviceTrustNavigationThrottle::MaybeCreateAndAdd(
   auto* profile = GetProfile(navigation_handle);
   auto* device_trust_service =
       DeviceTrustServiceFactory::GetForProfile(profile);
+  if (!device_trust_service || !device_trust_service->IsEnabled()) {
+    return;
+  }
 
   auto* user_permission_service =
       enterprise_signals::UserPermissionServiceFactory::GetForProfile(profile);
-  if ((!device_trust_service || !device_trust_service->IsEnabled()) &&
-      (!user_permission_service ||
-       !user_permission_service->ShouldCollectConsent())) {
+  if (!user_permission_service) {
     return;
   }
 
   registry.AddThrottle(std::make_unique<DeviceTrustNavigationThrottle>(
-      device_trust_service, user_permission_service, registry));
+      *device_trust_service, *user_permission_service, registry));
 }
 
 DeviceTrustNavigationThrottle::DeviceTrustNavigationThrottle(
-    DeviceTrustService* device_trust_service,
-    device_signals::UserPermissionService* user_permission_service,
+    DeviceTrustService& device_trust_service,
+    device_signals::UserPermissionService& user_permission_service,
     content::NavigationThrottleRegistry& registry)
     : content::NavigationThrottle(registry),
       device_trust_service_(device_trust_service),
-      user_permission_service_(user_permission_service) {
-#if !BUILDFLAG(IS_ANDROID)
-  consent_requester_ = ConsentRequester::CreateConsentRequester(
-      GetProfile(registry.GetNavigationHandle()));
-#endif  // !BUILDFLAG(IS_ANDROID)
-}
+      user_permission_service_(user_permission_service) {}
 
 DeviceTrustNavigationThrottle::~DeviceTrustNavigationThrottle() = default;
 
 content::NavigationThrottle::ThrottleCheckResult
 DeviceTrustNavigationThrottle::WillStartRequest() {
-  auto consent_dialog_check_result = MayTriggerConsentDialog();
-
-  return (consent_dialog_check_result.action() == PROCEED)
-             ? AddHeadersIfNeeded()
-             : consent_dialog_check_result;
+  return AddHeadersIfNeeded();
 }
 
 content::NavigationThrottle::ThrottleCheckResult
@@ -162,47 +151,12 @@ const char* DeviceTrustNavigationThrottle::GetNameForLogging() {
 }
 
 content::NavigationThrottle::ThrottleCheckResult
-DeviceTrustNavigationThrottle::MayTriggerConsentDialog() {
-  const GURL& url = navigation_handle()->GetURL();
-  if (!user_permission_service_ ||
-      !user_permission_service_->ShouldCollectConsent() || !VerifyURL(url) ||
-      !navigation_handle()->HasUserGesture() ||
-      !navigation_handle()->IsInMainFrame()) {
-    return PROCEED;
-  }
-#if BUILDFLAG(IS_ANDROID)
-  // Android collects the user's consent through the enterprise signals
-  // disclaimer, so there is no in-flow dialog to show here.
-  return PROCEED;
-#else
-  if (!consent_requester_) {
-    return PROCEED;
-  }
-
-  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE,
-      base::BindOnce(
-          [](base::WeakPtr<DeviceTrustNavigationThrottle> throttler) {
-            if (throttler) {
-              throttler->consent_requester_->RequestConsent(base::BindRepeating(
-                  &DeviceTrustNavigationThrottle::OnConsentPrefUpdated,
-                  throttler));
-            }
-          },
-          weak_ptr_factory_.GetWeakPtr()));
-
-  return DEFER;
-#endif  // BUILDFLAG(IS_ANDROID)
-}
-
-content::NavigationThrottle::ThrottleCheckResult
 DeviceTrustNavigationThrottle::AddHeadersIfNeeded() {
   const GURL& url = navigation_handle()->GetURL();
   if (!VerifyURL(url)) {
     return PROCEED;
   }
-  if (!device_trust_service_ || !device_trust_service_->IsEnabled() ||
-      !user_permission_service_ ||
+  if (!device_trust_service_->IsEnabled() ||
       user_permission_service_->CanCollectSignals() !=
           device_signals::UserPermission::kGranted) {
     return PROCEED;
@@ -330,12 +284,6 @@ void DeviceTrustNavigationThrottle::OnResponseTimedOut(
   navigation_handle()->SetRequestHeader(
       kVerifiedAccessResponseHeader, CreateErrorJsonString(timeout_response));
   Resume();
-}
-
-void DeviceTrustNavigationThrottle::OnConsentPrefUpdated() {
-  if (AddHeadersIfNeeded().action() == PROCEED) {
-    Resume();
-  }
 }
 
 }  // namespace enterprise_connectors

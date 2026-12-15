@@ -11920,33 +11920,6 @@ should be able to be added at any place in this file.
   <description>Please enter the description of this user action.</description>
 </action>
 
-<action name="DeviceSignalsConsent_Accepted">
-  <owner>xzonghan@chromium.org</owner>
-  <description>User accepted device signals consent dialog.</description>
-</action>
-
-<action name="DeviceSignalsConsent_Cancelled">
-  <owner>xzonghan@chromium.org</owner>
-  <description>
-    User cancelled device signals consent dialog via either clicking cancel
-    button or pressing escape key.
-  </description>
-</action>
-
-<action name="DeviceSignalsConsent_EscPressed">
-  <owner>xzonghan@chromium.org</owner>
-  <description>
-    User cancelled device signals consent dialog via pressing escape key.
-  </description>
-</action>
-
-<action name="DeviceSignalsConsent_Shown">
-  <owner>xzonghan@chromium.org</owner>
-  <description>
-    The device signals consent dialog is triggered and shown to the user.
-  </description>
-</action>
-
 <action name="DevTools_Close">
   <owner>dsv@chromium.org</owner>
   <description>DevTools window is closed in any way.</description>
