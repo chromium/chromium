@@ -1,0 +1,52 @@
+Strip shopping carousels
+
+Add e-commerce words to unlikelyCandidates, in both files, so product
+carousels inside articles are removed. The regex becomes a joined
+string to keep the lines short.
+
+Apply after 0006, whose lines are in this patch's context.
+
+Chromium commit b1308c82d9d6a (crbug.com/441593356).
+
+diff --git a/src/Readability-readerable.js b/src/Readability-readerable.js
+index 2455456..a726ae5 100644
+--- a/src/Readability-readerable.js
++++ b/src/Readability-readerable.js
+@@ -22,8 +22,14 @@
+ var REGEXPS = {
+   // NOTE: These two regular expressions are duplicated in
+   // Readability.js. Please keep both copies in sync.
+-  unlikelyCandidates:
+-    /-ad-|ai2html|banner|breadcrumbs|combx|comment|community|cover-wrap|disqus|extra|footer|gdpr|header|legends|menu|related|remark|replies|rss|shoutbox|sidebar|skyscraper|social|sponsor|supplemental|ad-break|agegate|pagination|pager|popup|yom-remote/i,
++  unlikelyCandidates: new RegExp(
++    "-ad-|ai2html|banner|breadcrumbs|combx|comment|community|" +
++      "cover-wrap|disqus|extra|footer|gdpr|header|legends|menu|related|" +
++      "remark|replies|rss|shoutbox|sidebar|skyscraper|social|sponsor|" +
++      "shopping|shopper|retailer|supplemental|ad-break|agegate|" +
++      "pagination|pager|popup|yom-remote",
++    "i"
++  ),
+   okMaybeItsACandidate: new RegExp(
+     "and|article|body|column|content|main|mathjax|" +
+       "shadow|recipe|ingredients|instructions|" +
+diff --git a/src/Readability.js b/src/Readability.js
+index 758ade7..fdc2b57 100644
+--- a/src/Readability.js
++++ b/src/Readability.js
+@@ -137,8 +137,14 @@ Readability.prototype = {
+   REGEXPS: {
+     // NOTE: These two regular expressions are duplicated in
+     // Readability-readerable.js. Please keep both copies in sync.
+-    unlikelyCandidates:
+-      /-ad-|ai2html|banner|breadcrumbs|combx|comment|community|cover-wrap|disqus|extra|footer|gdpr|header|legends|menu|related|remark|replies|rss|shoutbox|sidebar|skyscraper|social|sponsor|supplemental|ad-break|agegate|pagination|pager|popup|yom-remote/i,
++    unlikelyCandidates: new RegExp(
++      "-ad-|ai2html|banner|breadcrumbs|combx|comment|community|" +
++        "cover-wrap|disqus|extra|footer|gdpr|header|legends|menu|related|" +
++        "remark|replies|rss|shoutbox|sidebar|skyscraper|social|sponsor|" +
++        "shopping|shopper|retailer|supplemental|ad-break|agegate|" +
++        "pagination|pager|popup|yom-remote",
++      "i"
++    ),
+     okMaybeItsACandidate: new RegExp(
+       "and|article|body|column|content|main|mathjax|" +
+         "shadow|recipe|ingredients|instructions|" +

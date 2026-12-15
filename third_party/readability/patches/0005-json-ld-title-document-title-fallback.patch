@@ -1,0 +1,91 @@
+Match JSON-LD name and headline against the document title
+
+When neither JSON-LD name nor headline is similar enough to the title
+Readability found, the headline won even when its text was not on the
+page, e.g. "decorated egg" instead of "Easter" on the Easter Wikipedia
+page. Check whether the document's own <title> contains them first.
+
+Apply after 0003, which adds the lines this patch changes.
+
+Chromium commit 3a1159118005c (crbug.com/487369435).
+
+diff --git a/src/Readability.js b/src/Readability.js
+index b7fc7b4..e81370c 100644
+--- a/src/Readability.js
++++ b/src/Readability.js
+@@ -566,28 +566,37 @@ Readability.prototype = {
+   },
+ 
+   /**
+-   * Get the article title as an H1.
++   * Get the document title.
+    *
+    * @return string
+    **/
+-  _getArticleTitle() {
++  _getDocTitle() {
+     var doc = this._doc;
+-    var curTitle = "";
+-    var origTitle = "";
++    var docTitle = "";
+ 
+     try {
+-      curTitle = origTitle = doc.title.trim();
+-
+-      // If they had an element with id "title" in their HTML
+-      if (typeof curTitle !== "string") {
+-        curTitle = origTitle = this._getInnerText(
+-          doc.getElementsByTagName("title")[0]
+-        );
+-      }
++      docTitle = typeof doc.title === "string" ?
++          doc.title.trim() :
++          this._getInnerText(doc.getElementsByTagName("title")[0]);
+     } catch (e) {
+       /* ignore exceptions setting the title. */
+     }
+ 
++    return docTitle;
++  },
++
++  /**
++   * Get the article title as an H1.
++   *
++   * @return string
++   **/
++  _getArticleTitle() {
++    var doc = this._doc;
++    var curTitle = "";
++    var origTitle = "";
++
++    curTitle = origTitle = this._getDocTitle();
++
+     var titleHadHierarchicalSeparators = false;
+     function wordCount(str) {
+       return str.split(/\s+/).length;
+@@ -1766,12 +1775,23 @@ Readability.prototype = {
+ 
+             const TITLE_SIMILARITY_THRESHOLD = 0.75;
+             const title = this._getArticleTitle();
+-            const nameMatches =
++            let nameMatches =
+                 this._textSimilarity(parsed.name, title) >
+                     TITLE_SIMILARITY_THRESHOLD;
+-            const headlineMatches =
++            let headlineMatches =
+                 this._textSimilarity(parsed.headline, title) >
+                     TITLE_SIMILARITY_THRESHOLD;
++
++            if (!nameMatches && !headlineMatches) {
++              let docTitle = this._getDocTitle();
++              if (docTitle) {
++                const docTitleLower = docTitle.toLowerCase();
++                nameMatches = docTitleLower.includes(parsed.name.toLowerCase());
++                headlineMatches =
++                    docTitleLower.includes(parsed.headline.toLowerCase());
++              }
++            }
++
+             const useName = (nameMatches !== headlineMatches) ? nameMatches :
+                 (parsed.name.length >= parsed.headline.length);
+             metadata.title = useName ? parsed.name : parsed.headline;

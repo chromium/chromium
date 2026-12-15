@@ -1,0 +1,32 @@
+Accept <cite> as an image caption
+
+Without a <figcaption>, the lead caption code joined every <p> near the
+image, which gave nonsense captions. A <cite> near an image is often its
+caption, so take its text first.
+
+Apply after 0002, which adds _rateLeadCaptionIn().
+
+Chromium commit 7485ea2e47851 (crbug.com/494366222).
+
+diff --git a/src/Readability.js b/src/Readability.js
+index fdc2b57..7834fe4 100644
+--- a/src/Readability.js
++++ b/src/Readability.js
+@@ -2101,6 +2101,17 @@ Readability.prototype = {
+       return {score: 100, captionFun: () => this._cloneElement(figcaption)};
+     }
+ 
++    // Also prefer <cite> as it is often used for image credits/captions.
++    const citeList = Array.from(el.getElementsByTagName('cite'));
++    const citeString = citeList.map((c) => c.textContent).join(' ');
++    if (citeString.length > 0) {
++      return {score: 95, captionFun: () => {
++        const figcaption = this._doc.createElement('figcaption');
++        figcaption.textContent = citeString;
++        return figcaption;
++      }};
++    }
++
+     // Synthesize caption from <p> tags.
+     const pList = Array.from(el.getElementsByTagName('p'));
+     let pString = pList.map((p) => p.textContent).join(' ');

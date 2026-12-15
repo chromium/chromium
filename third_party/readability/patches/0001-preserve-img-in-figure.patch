@@ -1,0 +1,23 @@
+Preserve <img> in <figure> during distillation
+
+_cleanConditionally() removed a <div> inside a <figure> when the <div>
+held only an image, so the figure lost its image. Keep such a <div>.
+
+Chromium commit 40f424c913d45 (crbug.com/457771156).
+
+diff --git a/src/Readability.js b/src/Readability.js
+index 5cff454..de768ba 100644
+--- a/src/Readability.js
++++ b/src/Readability.js
+@@ -2506,6 +2506,11 @@ Readability.prototype = {
+         return false;
+       }
+ 
++      // Handle <img> buried inside nested <div> layers in <figure>.
++      if (tag === "div" && this._hasAncestorTag(node, "figure") && this._isSingleImage(node)) {
++        return false;
++      }
++
+       var weight = this._getClassWeight(node);
+ 
+       this.log("Cleaning Conditionally", node);

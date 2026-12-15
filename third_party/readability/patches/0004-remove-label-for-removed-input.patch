@@ -1,0 +1,36 @@
+Remove <label for> whose input was removed
+
+A <label for="id"> whose <input> was already removed stays as stray text
+in the article. Remove it in _cleanConditionally(). The lookup uses
+getElementById(), which JSDOMParser supports.
+
+Chromium commits 4429989c94788 (crbug.com/483369387) and the label part
+of 1fa2973868f8d (crbug.com/502680909).
+
+diff --git a/src/Readability.js b/src/Readability.js
+index dc6b929..b7fc7b4 100644
+--- a/src/Readability.js
++++ b/src/Readability.js
+@@ -850,6 +850,7 @@ Readability.prototype = {
+     this._cleanConditionally(articleContent, "table");
+     this._cleanConditionally(articleContent, "ul");
+     this._cleanConditionally(articleContent, "div");
++    this._cleanConditionally(articleContent, "label");
+ 
+     // replace H1 with H2 as H1 should be only title that is displayed separately
+     this._replaceNodeTags(
+@@ -2728,6 +2729,14 @@ Readability.prototype = {
+         return false;
+       }
+ 
++      // Handle <label for="id-of-removed-input">.
++      if (tag === 'label') {
++        const forId = node.getAttribute('for');
++        if (forId && !this._doc.getElementById(forId)) {
++          return true;
++        }
++      }
++
+       var weight = this._getClassWeight(node);
+ 
+       this.log("Cleaning Conditionally", node);

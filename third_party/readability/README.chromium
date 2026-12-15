@@ -10,36 +10,25 @@ Shipped: yes
 Security Critical: no
 Description: A JavaScript library to distill the DOM.
 Local Modifications:
-
-Readability.js and Readability-readerable.js in src/ are edited in place,
-which keeps the develop cycle fast. Effort should be
-made to upstream changes to Readability. When rolling Readability, also
-update the list of changes below.
-
-- Preserve <img> in <figure> during distillation (crbug.com/457771156).
-  - Does not affect tests.
-- Add support for extracting a lead image and its caption when they appear
-  before the main article content. The affected containers are removed after
-  extraction to prevent duplication. The extracted data are added as a <figure>
-  element that's added to the start of returned content. Implementation is
-  hardened for JSDOMParser compatibility (crbug.com/424854317,
-  crbug.com/450069061).
-- When extracting title from JSON-LD, fix logic re. choosing name or headline
-  crbug.com/467368520): If these both match or both mismatch the title,
-  choose the longer string.
-- Remove <label for="id-of-removed-input">, using JSDOMParser-compatible
-  lookup (crbug.com/483369387).
-- When extracting title from JSON-LD, fallback to checking if the original
-  document title includes the name or headline (crbug.com/487369435).
-- Add recipe keywords to regexes, and refine single-child promotion to ignore
-  insignificant siblings and include all content. Fixed logic to ensure large
-  text blocks are never ignored (crbug.com/483735928).
-- Expand unlikelyCandidates regex with e-commerce keywords to strip interactive
-  shopping carousels (crbug.com/441593356).
-- Allow <cite> elements to be counted as potential image captions
+The patches are in patches/. Applied in this order to the upstream Revision,
+they give src/.
+Effort should be made to upstream these changes to Readability.
+- 0001-preserve-img-in-figure.patch: keep a single-image <div> inside
+  <figure> (crbug.com/457771156).
+- 0002-lead-image-and-caption.patch: extract a lead image and caption that
+  come before the article and add them as a <figure> at its start
+  (crbug.com/424854317, crbug.com/450069061, crbug.com/489739598).
+- 0003-json-ld-title-longer-match.patch: when JSON-LD name and headline tie
+  against the title, use the longer one (crbug.com/467368520).
+- 0004-remove-label-for-removed-input.patch: remove <label for> whose input
+  was removed (crbug.com/483369387).
+- 0005-json-ld-title-document-title-fallback.patch: also match JSON-LD name
+  and headline against the document <title> (crbug.com/487369435).
+- 0006-recipe-content.patch: keep recipe ingredients and steps
+  (crbug.com/483735928).
+- 0007-strip-shopping-carousels.patch: strip e-commerce carousels
+  (crbug.com/441593356).
+- 0008-cite-as-image-caption.patch: accept <cite> as an image caption
   (crbug.com/494366222).
-- Anchor the "ad-break" token in the unlikelyCandidates regex to a word
-  boundary. Unanchored, it also matches class names that merely end in "ad"
-  followed by "-break": MSN article paragraphs carry
-  class="continue-read-break", which _grabArticle deleted as an ad container
+- 0009-anchor-ad-break.patch: anchor "ad-break" in unlikelyCandidates
   (crbug.com/554109645).

@@ -1,0 +1,112 @@
+Keep recipe content
+
+Recipe pages lost their ingredients and steps. Add recipe words to the
+okMaybeItsACandidate and positive regexes. When _grabArticle() climbs
+from the top candidate to its parent, also treat the candidate as an
+only child when its siblings have no significant content. A sibling
+with more than 25 characters of text always counts as significant, so
+large text blocks are never dropped.
+
+Chromium commits 5a78e07c2b78c (crbug.com/483735928) and the
+_hasSignificantSibling() fix of 1fa2973868f8d (crbug.com/502680909).
+
+diff --git a/src/Readability-readerable.js b/src/Readability-readerable.js
+index fa24803..2455456 100644
+--- a/src/Readability-readerable.js
++++ b/src/Readability-readerable.js
+@@ -24,7 +24,12 @@ var REGEXPS = {
+   // Readability.js. Please keep both copies in sync.
+   unlikelyCandidates:
+     /-ad-|ai2html|banner|breadcrumbs|combx|comment|community|cover-wrap|disqus|extra|footer|gdpr|header|legends|menu|related|remark|replies|rss|shoutbox|sidebar|skyscraper|social|sponsor|supplemental|ad-break|agegate|pagination|pager|popup|yom-remote/i,
+-  okMaybeItsACandidate: /and|article|body|column|content|main|mathjax|shadow/i,
++  okMaybeItsACandidate: new RegExp(
++    "and|article|body|column|content|main|mathjax|" +
++      "shadow|recipe|ingredients|instructions|" +
++      "directions|steps",
++    "i"
++  ),
+ };
+ 
+ function isNodeVisible(node) {
+diff --git a/src/Readability.js b/src/Readability.js
+index e81370c..758ade7 100644
+--- a/src/Readability.js
++++ b/src/Readability.js
+@@ -139,11 +139,20 @@ Readability.prototype = {
+     // Readability-readerable.js. Please keep both copies in sync.
+     unlikelyCandidates:
+       /-ad-|ai2html|banner|breadcrumbs|combx|comment|community|cover-wrap|disqus|extra|footer|gdpr|header|legends|menu|related|remark|replies|rss|shoutbox|sidebar|skyscraper|social|sponsor|supplemental|ad-break|agegate|pagination|pager|popup|yom-remote/i,
+-    okMaybeItsACandidate:
+-      /and|article|body|column|content|main|mathjax|shadow/i,
+-
+-    positive:
+-      /article|body|content|entry|hentry|h-entry|main|page|pagination|post|text|blog|story/i,
++    okMaybeItsACandidate: new RegExp(
++      "and|article|body|column|content|main|mathjax|" +
++        "shadow|recipe|ingredients|instructions|" +
++        "directions|steps",
++      "i"
++    ),
++
++    positive: new RegExp(
++      "article|body|content|entry|hentry|h-entry|" +
++        "main|page|pagination|post|text|blog|story|" +
++        "recipe|ingredients|instructions|" +
++        "directions|steps",
++      "i"
++    ),
+     negative:
+       /-ad-|hidden|^hid$| hid$| hid |^hid |banner|combx|comment|com-|contact|footer|gdpr|masthead|media|meta|outbrain|promo|related|scroll|share|shoutbox|sidebar|skyscraper|sponsor|shopping|tags|widget/i,
+     extraneous:
+@@ -379,6 +388,25 @@ Readability.prototype = {
+     return Array.prototype.some.call(nodeList, fn, this);
+   },
+ 
++  /**
++   * Check if the provided candidate has any significant siblings.
++   *
++   * @param  Element candidate The candidate element.
++   * @param  Number  threshold The content score threshold.
++   * @return Boolean
++   */
++  _hasSignificantSibling(candidate, threshold) {
++    return this._someNode(candidate.parentNode.children, function (sibling) {
++      if (sibling === candidate) {
++        return false;
++      }
++      if (sibling.readability && sibling.readability.contentScore >= threshold) {
++        return true;
++      }
++      return sibling.textContent.trim().length > 25;
++    });
++  },
++
+   /**
+    * Iterate over a NodeList, return true if all of the provided iterate
+    * function calls return true, false otherwise.
+@@ -1449,13 +1477,19 @@ Readability.prototype = {
+           parentOfTopCandidate = parentOfTopCandidate.parentNode;
+         }
+ 
+-        // If the top candidate is the only child, use parent instead. This will help sibling
+-        // joining logic when adjacent content is actually located in parent's sibling node.
++        // If the top candidate is the only child (or only child with
++        // significant content), use parent instead. This will help sibling
++        // joining logic when adjacent content is actually located in parent's
++        // sibling node.
+         parentOfTopCandidate = topCandidate.parentNode;
+-        while (
+-          parentOfTopCandidate.tagName != "BODY" &&
+-          parentOfTopCandidate.children.length == 1
+-        ) {
++        const promotionThreshold = Math.max(
++          10,
++          topCandidate.readability.contentScore * 0.2
++        );
++        while (parentOfTopCandidate.tagName !== "BODY") {
++          if (this._hasSignificantSibling(topCandidate, promotionThreshold)) {
++            break;
++          }
+           topCandidate = parentOfTopCandidate;
+           parentOfTopCandidate = topCandidate.parentNode;
+         }
