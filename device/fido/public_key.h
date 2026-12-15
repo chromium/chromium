@@ -27,9 +27,11 @@ struct COMPONENT_EXPORT(DEVICE_FIDO) PublicKey {
       base::span<const uint8_t> cbor_bytes,
       const cbor::Value::MapValue& map);
 
-  // FromSpkiDer parses an ASN.1, DER, SubjectPublicKeyInfo.
+  // Parse an ASN.1, DER, SubjectPublicKeyInfo and infer the corresponding COSE
+  // algorithm identifier (using RS256 for RSA keys, matching
+  // `crypto::PublicKeyToCoseKey`). Return nullptr if the key is invalid or
+  // unsupported.
   static std::unique_ptr<PublicKey> FromSpkiDer(
-      int32_t algorithm,
       base::span<const uint8_t> spki_der);
 
   // FromU2fRegistrationResponse parses the public key from a U2F registration

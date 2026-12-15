@@ -189,4 +189,8 @@ BASE_FEATURE(kWebAuthnLargeBlobRustCompression,
 // Not yet enabled by default.
 COMPONENT_EXPORT(FIDO_PUBLIC)
 BASE_FEATURE(kWebAuthnGpmPasskeysP384Create, base::FEATURE_DISABLED_BY_DEFAULT);
+
+// Kill switch, enabled by default in M162. Remove in or after M165.
+COMPONENT_EXPORT(FIDO_PUBLIC)
+BASE_FEATURE(kWebAuthnGpmPasskeysP384Assert, base::FEATURE_ENABLED_BY_DEFAULT);
 }  // namespace device

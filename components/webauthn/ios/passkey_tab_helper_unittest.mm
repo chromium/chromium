@@ -44,6 +44,7 @@
 #import "components/webauthn/ios/ios_webauthn_credentials_delegate_factory.h"
 #import "components/webauthn/ios/passkey_java_script_feature.h"
 #import "components/webauthn/ios/passkey_test_util.h"
+#import "device/fido/public/fido_constants.h"
 #import "ios/web/public/js_messaging/script_message.h"
 #import "ios/web/public/navigation/navigation_item.h"
 #import "ios/web/public/navigation/navigation_manager.h"
@@ -251,7 +252,8 @@ class PasskeyTabHelperTest : public PlatformTest {
         passkey_model_utils::GeneratePasskeyAndEncryptSecrets(
             rp_id, {{1, 2, 3}, "test_user", "Test User"}, trusted_vault_key,
             /*device_authorization_key=*/std::nullopt,
-            /*extension_input_data=*/{}, /*extension_output_data=*/nullptr);
+            /*extension_input_data=*/{}, /*extension_output_data=*/nullptr,
+            device::CoseAlgorithmIdentifier::kEs256);
     passkey_model_->CreatePasskey(specifics);
     return specifics;
   }
@@ -2390,7 +2392,8 @@ TEST_F(PasskeyTabHelperTest,
       passkey_model_utils::GeneratePasskeyAndEncryptSecrets(
           kRpId, {{1, 2, 3}, "test_user", "Test User"}, key_v1,
           /*device_authorization_key=*/std::nullopt,
-          /*extension_input_data=*/{}, /*extension_output_data=*/nullptr);
+          /*extension_input_data=*/{}, /*extension_output_data=*/nullptr,
+          device::CoseAlgorithmIdentifier::kEs256);
   passkey.clear_key_version();
   passkey_model_->CreatePasskey(passkey);
 

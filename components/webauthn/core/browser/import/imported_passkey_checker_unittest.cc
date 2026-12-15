@@ -5,10 +5,12 @@
 #include "components/webauthn/core/browser/import/imported_passkey_checker.h"
 
 #include "base/rand_util.h"
+#include "base/test/scoped_feature_list.h"
 #include "components/sync/protocol/webauthn_credential_specifics.pb.h"
 #include "components/webauthn/core/browser/import/passkey_import_candidate.h"
 #include "components/webauthn/core/browser/passkey_model_utils.h"
 #include "crypto/keypair.h"
+#include "device/fido/public/features.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace webauthn {
@@ -82,6 +84,20 @@ TEST(ImportedPasskeyCheckerTest, ReturnsStatusForInvalidPrivateKey) {
             ImportedPasskeyStatus::kPrivateKeyInvalid);
 }
 
+// Importing a valid P-384 passkey should succeed when both P-384 creation and
+// assertion are enabled.
+TEST(ImportedPasskeyCheckerTest, ReturnsOkForValidP384Passkey) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({device::kWebAuthnGpmPasskeysP384Create,
+                                 device::kWebAuthnGpmPasskeysP384Assert},
+                                {});
+
+  PasskeyImportCandidate passkey = CreateValidPasskey();
+  passkey.private_key =
+      crypto::keypair::PrivateKey::GenerateEcP384().ToPrivateKeyInfo();
+  EXPECT_EQ(CheckImportedPasskey(passkey), ImportedPasskeyStatus::kOk);
+}
+
 TEST(ImportedPasskeyCheckerTest, ReturnsStatusForUnsupportedAlgorithm) {
   {
     PasskeyImportCandidate passkey = CreateValidPasskey();
@@ -91,6 +107,19 @@ TEST(ImportedPasskeyCheckerTest, ReturnsStatusForUnsupportedAlgorithm) {
               ImportedPasskeyStatus::kPrivateKeyUnsupportedAlgorithm);
   }
   {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures({device::kWebAuthnGpmPasskeysP384Assert},
+                                  {device::kWebAuthnGpmPasskeysP384Create});
+    PasskeyImportCandidate passkey = CreateValidPasskey();
+    passkey.private_key =
+        crypto::keypair::PrivateKey::GenerateEcP384().ToPrivateKeyInfo();
+    EXPECT_EQ(CheckImportedPasskey(passkey),
+              ImportedPasskeyStatus::kPrivateKeyUnsupportedAlgorithm);
+  }
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures({device::kWebAuthnGpmPasskeysP384Create},
+                                  {device::kWebAuthnGpmPasskeysP384Assert});
     PasskeyImportCandidate passkey = CreateValidPasskey();
     passkey.private_key =
         crypto::keypair::PrivateKey::GenerateEcP384().ToPrivateKeyInfo();

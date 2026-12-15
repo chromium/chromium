@@ -118,13 +118,13 @@ bool IsPasskeyValid(const sync_pb::WebauthnCredentialSpecifics& passkey);
 // Credential Exchange Protocol).
 bool IsGpmPasskeyValid(const sync_pb::WebauthnCredentialSpecifics& passkey);
 
-// Generates a passkey for the given RP ID and user. `trusted_vault_key` must be
-// the security domain secret and version of the `hw_protected` domain.
-// `device_authorization_key` must have the most recent version. Returns a
-// passkey sync entity with the sealed `encrypted` or
-// `security_domain_encrypted` member set, and the unsealed private key. If
-// `extension_input_data` has PRF enabled, the hmac_secret will be created as
-// part of the sealed `encrypted` member. If PRF is enabled and
+// Generates a passkey for the given RP ID and user using `algorithm` (must be
+// `kEs256` or `kEs384`). `trusted_vault_key` must be the security domain secret
+// and version of the `hw_protected` domain. `device_authorization_key` must
+// have the most recent version. Returns a passkey sync entity with the sealed
+// `encrypted` or `security_domain_encrypted` member set, and the SPKI DER
+// public key. If `extension_input_data` has PRF enabled, the hmac_secret will
+// be created as part of the sealed `encrypted` member. If PRF is enabled and
 // `extension_output_data` is non null, `extension_output_data` will be written
 // to.
 // TODO(crbug.com/570578262): Pass `device_authorization_key` using
@@ -136,7 +136,8 @@ GeneratePasskeyAndEncryptSecrets(
     const trusted_vault::TrustedVaultKeyAndVersion& trusted_vault_key,
     base::optional_ref<const DeviceAuthorizationKey> device_authorization_key,
     const ExtensionInputData& extension_input_data,
-    ExtensionOutputData* extension_output_data);
+    ExtensionOutputData* extension_output_data,
+    device::CoseAlgorithmIdentifier algorithm);
 
 // Attempts to decrypt data from the `encrypted_data` field of `in` and
 // deserialize it into `out`. The return value indicates whether decryption and

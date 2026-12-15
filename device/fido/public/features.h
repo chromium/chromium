@@ -193,9 +193,15 @@ BASE_DECLARE_FEATURE(kWebAuthnOmitExtensionsInSilentGetAssertion);
 COMPONENT_EXPORT(FIDO_PUBLIC)
 BASE_DECLARE_FEATURE(kWebAuthnLargeBlobRustCompression);
 
-// Support creating ECDSA P-384 (ES384) passkeys in Google Password Manager.
+// Support creating and importing ECDSA P-384 (ES384) passkeys in Google
+// Password Manager.
 COMPONENT_EXPORT(FIDO_PUBLIC)
 BASE_DECLARE_FEATURE(kWebAuthnGpmPasskeysP384Create);
+
+// Support local (non-enclave) assertion of ECDSA P-384 (ES384) passkeys in
+// Google Password Manager.
+COMPONENT_EXPORT(FIDO_PUBLIC)
+BASE_DECLARE_FEATURE(kWebAuthnGpmPasskeysP384Assert);
 }  // namespace device
 
 #endif  // DEVICE_FIDO_PUBLIC_FEATURES_H_

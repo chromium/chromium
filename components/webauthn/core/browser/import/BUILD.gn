@@ -19,6 +19,7 @@ source_set("import") {
     "//components/sync/protocol",
     "//components/webauthn/core/browser:passkey_model",
     "//crypto",
+    "//device/fido/public",
   ]
 }
 
@@ -39,6 +40,7 @@ source_set("unit_tests") {
       "//components/webauthn/core/browser:passkey_model",
       "//components/webauthn/core/browser:test_support",
       "//crypto",
+      "//device/fido/public",
       "//testing/gtest",
     ]
   }

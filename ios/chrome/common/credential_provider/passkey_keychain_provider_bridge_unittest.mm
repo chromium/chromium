@@ -23,6 +23,7 @@
 #import "components/webauthn/core/browser/passkey_model.h"
 #import "components/webauthn/core/browser/passkey_model_utils.h"
 #import "components/webauthn/ios/passkey_types.h"
+#import "device/fido/public/fido_constants.h"
 #import "ios/chrome/common/credential_provider/archivable_credential+passkey.h"
 #import "ios/chrome/common/credential_provider/archivable_credential.h"
 #import "ios/chrome/common/credential_provider/archivable_credential_test_util.h"
@@ -112,7 +113,8 @@ ArchivableCredential* TestEncryptedPasskeyCredential(
       webauthn::passkey_model_utils::GeneratePasskeyAndEncryptSecrets(
           base::SysNSStringToUTF8(kDefaultRpId), user_entity, trusted_vault_key,
           /*device_authorization_key=*/std::nullopt,
-          /*extension_input_data=*/{}, /*extension_output_data=*/nullptr);
+          /*extension_input_data=*/{}, /*extension_output_data=*/nullptr,
+          device::CoseAlgorithmIdentifier::kEs256);
   return [[ArchivableCredential alloc] initWithFavicon:kDefaultFavicon
                                                   gaia:kTestGaiaId
                                                passkey:generated_passkey.first];

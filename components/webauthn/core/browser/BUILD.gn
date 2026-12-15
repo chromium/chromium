@@ -68,6 +68,7 @@ source_set("passkey_model") {
   public_deps = [
     "//components/trusted_vault:trusted_vault_key_and_version",
     "//components/webauthn/core/browser/device_authorization:types",
+    "//device/fido/public",
   ]
   deps = [
     "//base",
@@ -169,10 +170,7 @@ source_set("unit_tests") {
         "passkey_change_quota_tracker_unittest.cc",
         "rate_limiter_slide_window_unittest.cc",
       ]
-      deps += [
-        "//base/test:test_support",
-        "//device/fido",
-      ]
+      deps += [ "//base/test:test_support" ]
     }
     deps += [
       ":passkey_model",
@@ -182,6 +180,7 @@ source_set("unit_tests") {
       "//components/trusted_vault:trusted_vault_key_and_version",
       "//components/webauthn/core/browser/device_authorization:features",
       "//crypto",
+      "//device/fido",
       "//device/fido/public",
       "//testing/gmock",
       "//testing/gtest",

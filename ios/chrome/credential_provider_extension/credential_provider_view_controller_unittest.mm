@@ -26,6 +26,7 @@
 #import "components/trusted_vault/trusted_vault_key_and_version.h"
 #import "components/webauthn/core/browser/passkey_model_utils.h"
 #import "components/webauthn/ios/passkey_types.h"
+#import "device/fido/public/fido_constants.h"
 #import "ios/chrome/common/app_group/app_group_constants.h"
 #import "ios/chrome/common/app_group/app_group_metrics.h"
 #import "ios/chrome/common/credential_provider/ASPasskeyCredentialIdentity+credential.h"
@@ -200,7 +201,8 @@ ArchivableCredential* TestEncryptedPasskeyCredential() {
           SysNSStringToUTF8(kDefaultRpId), user_entity,
           GetTestTrustedVaultKey(),
           /*device_authorization_key=*/std::nullopt,
-          /*extension_input_data=*/{}, /*extension_output_data=*/nullptr);
+          /*extension_input_data=*/{}, /*extension_output_data=*/nullptr,
+          device::CoseAlgorithmIdentifier::kEs256);
   return [[ArchivableCredential alloc] initWithFavicon:kDefaultFavicon
                                                   gaia:kDefaultGaia
                                                passkey:generated_passkey.first];

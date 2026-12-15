@@ -39,6 +39,7 @@
 #include "device/fido/attestation_statement.h"
 #include "device/fido/attested_credential_data.h"
 #include "device/fido/authenticator_data.h"
+#include "device/fido/public/features.h"
 #include "device/fido/public/fido_constants.h"
 #include "device/fido/public_key.h"
 
@@ -356,7 +357,8 @@ GeneratePasskeyAndEncryptSecrets(
     const trusted_vault::TrustedVaultKeyAndVersion& trusted_vault_key,
     base::optional_ref<const DeviceAuthorizationKey> device_authorization_key,
     const ExtensionInputData& extension_input_data,
-    ExtensionOutputData* extension_output_data) {
+    ExtensionOutputData* extension_output_data,
+    device::CoseAlgorithmIdentifier algorithm) {
   sync_pb::WebauthnCredentialSpecifics specifics;
   specifics.set_sync_id(base::RandBytesAsString(kSyncIdLength));
   specifics.set_credential_id(
@@ -368,7 +370,16 @@ GeneratePasskeyAndEncryptSecrets(
   specifics.set_creation_time(base::Time::Now().InMillisecondsSinceUnixEpoch());
 
   sync_pb::WebauthnCredentialSpecifics_Encrypted encrypted;
-  auto ec_key = crypto::keypair::PrivateKey::GenerateEcP256();
+  const crypto::keypair::PrivateKey ec_key = [&] {
+    switch (algorithm) {
+      case device::CoseAlgorithmIdentifier::kEs256:
+        return crypto::keypair::PrivateKey::GenerateEcP256();
+      case device::CoseAlgorithmIdentifier::kEs384:
+        return crypto::keypair::PrivateKey::GenerateEcP384();
+      default:
+        NOTREACHED();
+    }
+  }();
   std::vector<uint8_t> private_key_pkcs8 = ec_key.ToPrivateKeyInfo();
   encrypted.set_private_key(
       {private_key_pkcs8.begin(), private_key_pkcs8.end()});
@@ -572,9 +583,12 @@ device::AttestationObject MakeAttestationObjectForCreation(
 
   using Flag = device::AuthenticatorData::Flag;
   std::unique_ptr<device::PublicKey> public_key =
-      device::PublicKey::FromSpkiDer(
-          base::strict_cast<int32_t>(device::CoseAlgorithmIdentifier::kEs256),
-          public_key_spki_der);
+      device::PublicKey::FromSpkiDer(public_key_spki_der);
+  CHECK(public_key);
+  CHECK(public_key->algorithm == base::strict_cast<int32_t>(
+                                     device::CoseAlgorithmIdentifier::kEs256) ||
+        public_key->algorithm == base::strict_cast<int32_t>(
+                                     device::CoseAlgorithmIdentifier::kEs384));
   device::AttestedCredentialData attested_credential_data(
       kGpmAaguid, credential_id, std::move(public_key));
   uint8_t flags = base::strict_cast<uint8_t>(Flag::kTestOfUserPresence) |
@@ -597,12 +611,20 @@ std::optional<std::vector<uint8_t>> GenerateEcSignature(
     base::span<const uint8_t> signed_over_data) {
   auto ec_private_key =
       crypto::keypair::PrivateKey::FromPrivateKeyInfo(pkcs8_ec_private_key);
-  if (!ec_private_key || !ec_private_key->IsEcP256()) {
+  if (!ec_private_key) {
     return std::nullopt;
   }
 
-  return crypto::sign::Sign(crypto::sign::SignatureKind::ECDSA_SHA256,
-                            *ec_private_key, signed_over_data);
+  if (ec_private_key->IsEcP256()) {
+    return crypto::sign::Sign(crypto::sign::SignatureKind::ECDSA_SHA256,
+                              *ec_private_key, signed_over_data);
+  }
+  if (ec_private_key->IsEcP384() &&
+      base::FeatureList::IsEnabled(device::kWebAuthnGpmPasskeysP384Assert)) {
+    return crypto::sign::Sign(crypto::sign::SignatureKind::ECDSA_SHA384,
+                              *ec_private_key, signed_over_data);
+  }
+  return std::nullopt;
 }
 
 bool IsSupportedAlgorithm(int32_t algorithm) {

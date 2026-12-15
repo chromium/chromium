@@ -39,6 +39,7 @@
 #import "components/webauthn/ios/ios_webauthn_credentials_delegate_factory.h"
 #import "components/webauthn/ios/passkey_java_script_feature.h"
 #import "crypto/hash.h"
+#import "device/fido/public/fido_constants.h"
 #import "ios/web/public/browser_state.h"
 #import "ios/web/public/js_messaging/script_message.h"
 #import "ios/web/public/js_messaging/web_frames_manager.h"
@@ -107,7 +108,8 @@ CreatePasskeyAndAttestationObject(
   auto [passkey, public_key_spki_der] =
       passkey_model_utils::GeneratePasskeyAndEncryptSecrets(
           rp_id, user_entity, trusted_vault_key, device_authorization_key,
-          extension_input_data, &extension_output_data);
+          extension_input_data, &extension_output_data,
+          device::CoseAlgorithmIdentifier::kEs256);
 
   device::AttestationObject attestation_object =
       passkey_model_utils::MakeAttestationObjectForCreation(

@@ -4,10 +4,12 @@
 
 #include "components/webauthn/core/browser/import/imported_passkey_checker.h"
 
+#include "base/feature_list.h"
 #include "components/sync/protocol/webauthn_credential_specifics.pb.h"
 #include "components/webauthn/core/browser/import/passkey_import_candidate.h"
 #include "components/webauthn/core/browser/passkey_model_utils.h"
 #include "crypto/keypair.h"
+#include "device/fido/public/features.h"
 
 namespace webauthn {
 
@@ -40,7 +42,12 @@ ImportedPasskeyStatus CheckImportedPasskey(
   if (!private_key) {
     return ImportedPasskeyStatus::kPrivateKeyInvalid;
   }
-  if (!private_key->IsEcP256()) {
+  const bool is_supported_key =
+      private_key->IsEcP256() ||
+      (private_key->IsEcP384() &&
+       base::FeatureList::IsEnabled(device::kWebAuthnGpmPasskeysP384Create) &&
+       base::FeatureList::IsEnabled(device::kWebAuthnGpmPasskeysP384Assert));
+  if (!is_supported_key) {
     return ImportedPasskeyStatus::kPrivateKeyUnsupportedAlgorithm;
   }
 

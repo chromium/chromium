@@ -164,7 +164,8 @@ class GpmBrowserAuthenticatorControllerTest
             kTrustedVaultKey,
             /*device_authorization_key=*/std::nullopt,
             webauthn::passkey_model_utils::ExtensionInputData(),
-            /*extension_output_data=*/nullptr);
+            /*extension_output_data=*/nullptr,
+            device::CoseAlgorithmIdentifier::kEs256);
     passkey.set_hidden(hidden);
     PasskeyModelFactory::GetForProfile(profile())->CreatePasskey(passkey);
     return passkey;
@@ -221,7 +222,8 @@ TEST_F(GpmBrowserAuthenticatorControllerTest, MakeCredentialReady) {
           kTrustedVaultKey,
           /*device_authorization_key=*/std::nullopt,
           webauthn::passkey_model_utils::ExtensionInputData(),
-          /*extension_output_data=*/nullptr);
+          /*extension_output_data=*/nullptr,
+          device::CoseAlgorithmIdentifier::kEs256);
   request.save_passkey_callback.Run(new_passkey);
 
   std::vector<sync_pb::WebauthnCredentialSpecifics> saved =

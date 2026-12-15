@@ -208,16 +208,33 @@ std::unique_ptr<PublicKey> PublicKey::FromCOSEKey(
 
 // static
 std::unique_ptr<PublicKey> PublicKey::FromSpkiDer(
-    int32_t algorithm,
     base::span<const uint8_t> spki_der) {
-  auto key = crypto::keypair::PublicKey::FromSubjectPublicKeyInfo(spki_der);
-  if (!key || (!key->IsEcP256() && !key->IsEcP384() && !key->IsRsa() &&
-               !key->IsEd25519() && !key->IsMldsa44() && !key->IsMldsa65() &&
-               !key->IsMldsa87())) {
+  const std::optional<crypto::keypair::PublicKey> key =
+      crypto::keypair::PublicKey::FromSubjectPublicKeyInfo(spki_der);
+  if (!key) {
     return nullptr;
   }
-  return std::make_unique<PublicKey>(
-      algorithm, crypto::PublicKeyToCoseKey(*key), base::ToVector(spki_der));
+  CoseAlgorithmIdentifier algorithm;
+  if (key->IsEcP256()) {
+    algorithm = CoseAlgorithmIdentifier::kEs256;
+  } else if (key->IsEcP384()) {
+    algorithm = CoseAlgorithmIdentifier::kEs384;
+  } else if (key->IsRsa()) {
+    algorithm = CoseAlgorithmIdentifier::kRs256;
+  } else if (key->IsEd25519()) {
+    algorithm = CoseAlgorithmIdentifier::kEdDSA;
+  } else if (key->IsMldsa44()) {
+    algorithm = CoseAlgorithmIdentifier::kMlDsa44;
+  } else if (key->IsMldsa65()) {
+    algorithm = CoseAlgorithmIdentifier::kMlDsa65;
+  } else if (key->IsMldsa87()) {
+    algorithm = CoseAlgorithmIdentifier::kMlDsa87;
+  } else {
+    return nullptr;
+  }
+  return std::make_unique<PublicKey>(static_cast<int32_t>(algorithm),
+                                     crypto::PublicKeyToCoseKey(*key),
+                                     base::ToVector(spki_der));
 }
 
 // static

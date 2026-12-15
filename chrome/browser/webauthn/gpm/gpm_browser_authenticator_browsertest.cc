@@ -44,6 +44,7 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "device/fido/public/features.h"
+#include "device/fido/public/fido_constants.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -959,7 +960,8 @@ IN_PROC_BROWSER_TEST_F(GpmBrowserAuthenticatorBrowserTest,
           kTrustedVaultKey,
           /*device_authorization_key=*/std::nullopt,
           webauthn::passkey_model_utils::ExtensionInputData(),
-          /*extension_output_data=*/nullptr);
+          /*extension_output_data=*/nullptr,
+          device::CoseAlgorithmIdentifier::kEs256);
   auto [passkey2, public_key2] =
       webauthn::passkey_model_utils::GeneratePasskeyAndEncryptSecrets(
           "www.example.com",
@@ -967,7 +969,8 @@ IN_PROC_BROWSER_TEST_F(GpmBrowserAuthenticatorBrowserTest,
           kTrustedVaultKey,
           /*device_authorization_key=*/std::nullopt,
           webauthn::passkey_model_utils::ExtensionInputData(),
-          /*extension_output_data=*/nullptr);
+          /*extension_output_data=*/nullptr,
+          device::CoseAlgorithmIdentifier::kEs256);
   passkey_model().AddNewPasskeyForTesting(passkey1);
   passkey_model().AddNewPasskeyForTesting(passkey2);
 

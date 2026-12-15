@@ -176,7 +176,7 @@ void GpmBrowserAuthenticator::MakeCredential(
           /*device_authorization_key=*/std::nullopt,
           passkey_model_utils::ExtensionInputData(request.prf,
                                                   request.prf_input),
-          &extension_output_data);
+          &extension_output_data, device::CoseAlgorithmIdentifier::kEs256);
 
   device::AuthenticatorMakeCredentialResponse response(
       device::FidoTransportProtocol::kInternal,

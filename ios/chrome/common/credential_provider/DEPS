@@ -6,3 +6,11 @@ include_rules = [
   "+net/base/registry_controlled_domains",
   # keep-sorted end
 ]
+
+specific_include_rules = {
+  "passkey_keychain_provider_bridge_unittest\\.mm": [
+    # keep-sorted start
+    "+device/fido/public/fido_constants.h",
+    # keep-sorted end
+  ],
+}

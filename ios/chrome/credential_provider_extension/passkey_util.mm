@@ -16,6 +16,7 @@
 #import "components/trusted_vault/trusted_vault_key_and_version.h"
 #import "components/webauthn/core/browser/gpm_user_verification_policy.h"
 #import "components/webauthn/core/browser/passkey_model_utils.h"
+#import "device/fido/public/fido_constants.h"
 #import "device/fido/public/fido_types.h"
 #import "ios/chrome/common/app_group/app_group_constants.h"
 #import "ios/chrome/common/credential_provider/ASPasskeyCredentialIdentity+credential.h"
@@ -215,7 +216,7 @@ PasskeyCreationOutput PerformPasskeyCreation(
                                              user_name_str),
           trusted_vault_keys.back(),
           /*device_authorization_key=*/std::nullopt, extension_input_data,
-          &extension_output_data);
+          &extension_output_data, device::CoseAlgorithmIdentifier::kEs256);
 
   if (!webauthn::passkey_model_utils::IsPasskeyValid(passkey)) {
     return {};

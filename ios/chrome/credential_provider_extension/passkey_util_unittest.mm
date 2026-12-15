@@ -17,6 +17,7 @@
 #import "components/webauthn/core/browser/passkey_model_utils.h"
 #import "device/fido/attestation_object.h"
 #import "device/fido/authenticator_data.h"
+#import "device/fido/public/fido_constants.h"
 #import "ios/chrome/common/credential_provider/archivable_credential+passkey.h"
 #import "ios/chrome/credential_provider_extension/passkey_util_swift.h"
 #import "testing/gtest_mac.h"
@@ -86,7 +87,8 @@ ArchivableCredential* TestPasskeyCredential(
                   TrustedVaultKeys()[0].key, key_version.value_or(0)),
               /*device_authorization_key=*/std::nullopt,
               /*extension_input_data=*/{},
-              /*extension_output_data=*/nullptr);
+              /*extension_output_data=*/nullptr,
+              device::CoseAlgorithmIdentifier::kEs256);
   if (!key_version.has_value()) {
     generated_passkey.first.clear_key_version();
   }

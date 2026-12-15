@@ -22,6 +22,10 @@
 #include "components/webauthn/core/browser/passkey_model.h"
 #include "crypto/keypair.h"
 #include "crypto/sign.h"
+#include "device/fido/attested_credential_data.h"
+#include "device/fido/public/features.h"
+#include "device/fido/public/fido_constants.h"
+#include "device/fido/public_key.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -113,6 +117,18 @@ sync_pb::WebauthnCredentialSpecifics CreatePasskeyWithSecurityDomainEncrypted(
   sync_pb::WebauthnCredentialSpecifics passkey;
   passkey.set_security_domain_encrypted(base::as_string_view(encrypted));
   return passkey;
+}
+
+// Generate a test passkey encrypted with `kTestKeyAndVersion`.
+std::pair<sync_pb::WebauthnCredentialSpecifics, std::vector<uint8_t>>
+GenerateTestPasskey(const ExtensionInputData& extension_input_data = {},
+                    ExtensionOutputData* extension_output_data = nullptr,
+                    device::CoseAlgorithmIdentifier algorithm =
+                        device::CoseAlgorithmIdentifier::kEs256) {
+  return GeneratePasskeyAndEncryptSecrets(
+      kRpId, kTestUser, kTestKeyAndVersion,
+      /*device_authorization_key=*/std::nullopt, extension_input_data,
+      extension_output_data, algorithm);
 }
 
 // Test decryption of the `encrypted` case for
@@ -246,7 +262,8 @@ TEST(PasskeyModelUtilsTest, GeneratePasskeyAndEncryptSecrets) {
   auto [passkey, public_key_spki_der] = GeneratePasskeyAndEncryptSecrets(
       kRpId, kTestUser, kTestKeyAndVersion,
       /*device_authorization_key=*/std::nullopt, /*extension_input_data=*/{},
-      /*extension_output_data=*/nullptr);
+      /*extension_output_data=*/nullptr,
+      device::CoseAlgorithmIdentifier::kEs256);
   EXPECT_EQ(passkey.sync_id().size(), 16u);
   EXPECT_EQ(passkey.credential_id().size(), 16u);
   EXPECT_EQ(passkey.rp_id(), kRpId);
@@ -282,16 +299,69 @@ TEST(PasskeyModelUtilsTest, GeneratePasskeyAndEncryptSecrets) {
   EXPECT_EQ(encrypted_data.large_blob_uncompressed_size(), 0u);
 }
 
+// Generating a passkey with ES384 should produce a valid P-384 keypair.
+TEST(PasskeyModelUtilsTest, GeneratePasskeyAndEncryptSecrets_Es384) {
+  const auto [passkey, public_key_spki_der] =
+      GenerateTestPasskey(/*extension_input_data=*/{},
+                          /*extension_output_data=*/nullptr,
+                          device::CoseAlgorithmIdentifier::kEs384);
+  EXPECT_TRUE(IsGpmPasskeyValid(passkey));
+
+  sync_pb::WebauthnCredentialSpecifics_Encrypted encrypted_data;
+  ASSERT_TRUE(DecryptWebauthnCredentialSpecificsData(
+      kTestKeyAndVersion.key, /*device_authorization_key=*/{}, passkey,
+      &encrypted_data));
+  const auto ec_key = crypto::keypair::PrivateKey::FromPrivateKeyInfo(
+      base::as_byte_span(encrypted_data.private_key()));
+  ASSERT_TRUE(ec_key.has_value());
+  EXPECT_TRUE(ec_key->IsEcP384());
+  EXPECT_EQ(ec_key->ToSubjectPublicKeyInfo(), public_key_spki_der);
+}
+
+// Building an attestation object should preserve P-256 and P-384 keys and
+// algorithms.
+TEST(PasskeyModelUtilsTest, MakeAttestationObjectForCreation_P256AndP384) {
+  for (const auto algorithm : {device::CoseAlgorithmIdentifier::kEs256,
+                               device::CoseAlgorithmIdentifier::kEs384}) {
+    SCOPED_TRACE(static_cast<int32_t>(algorithm));
+    const auto [passkey, public_key_spki_der] =
+        GenerateTestPasskey(/*extension_input_data=*/{},
+                            /*extension_output_data=*/nullptr, algorithm);
+
+    const device::AttestationObject attestation_object =
+        MakeAttestationObjectForCreation(
+            kRpId, /*did_complete_uv=*/true,
+            base::as_byte_span(passkey.credential_id()), public_key_spki_der);
+    const std::optional<device::AttestedCredentialData>& attested_data =
+        attestation_object.authenticator_data().attested_data();
+    ASSERT_TRUE(attested_data.has_value());
+    ASSERT_TRUE(attested_data->public_key());
+    EXPECT_EQ(attested_data->public_key()->algorithm,
+              static_cast<int32_t>(algorithm));
+    EXPECT_EQ(attested_data->public_key()->der_bytes, public_key_spki_der);
+
+    // Round-trip through CBOR serialization to verify the encoded COSE_Key.
+    const std::optional<device::AttestationObject> parsed =
+        device::AttestationObject::Parse(attestation_object.AsCBOR());
+    ASSERT_TRUE(parsed.has_value());
+    const std::optional<device::AttestedCredentialData>& parsed_attested =
+        parsed->authenticator_data().attested_data();
+    ASSERT_TRUE(parsed_attested.has_value());
+    ASSERT_TRUE(parsed_attested->public_key());
+    EXPECT_EQ(parsed_attested->public_key()->algorithm,
+              static_cast<int32_t>(algorithm));
+    EXPECT_EQ(parsed_attested->public_key()->der_bytes, public_key_spki_der);
+  }
+}
+
 TEST(PasskeyModelUtilsTest, GeneratePasskeyWithPRFAndEncryptSecrets) {
   std::vector<uint8_t> prf_input1;
   prf_input1.emplace_back('a');
   ExtensionInputData extension_input_data(
       device::PRFInput::FromUnhashedInputs(prf_input1, std::nullopt));
   ExtensionOutputData extension_output_data;
-  auto [passkey, public_key_spki_der] = GeneratePasskeyAndEncryptSecrets(
-      kRpId, kTestUser, kTestKeyAndVersion,
-      /*device_authorization_key=*/std::nullopt, extension_input_data,
-      &extension_output_data);
+  auto [passkey, public_key_spki_der] =
+      GenerateTestPasskey(extension_input_data, &extension_output_data);
   EXPECT_EQ(passkey.sync_id().size(), 16u);
   EXPECT_EQ(passkey.credential_id().size(), 16u);
   EXPECT_EQ(passkey.rp_id(), kRpId);
@@ -336,10 +406,8 @@ TEST(PasskeyModelUtilsTest, GeneratePasskeyWithPRFWithoutEval) {
   ExtensionInputData extension_input_data(/*has_prf=*/true,
                                           /*prf_input=*/std::nullopt);
   ExtensionOutputData extension_output_data;
-  auto [passkey, public_key_spki_der] = GeneratePasskeyAndEncryptSecrets(
-      kRpId, kTestUser, kTestKeyAndVersion,
-      /*device_authorization_key=*/std::nullopt, extension_input_data,
-      &extension_output_data);
+  auto [passkey, public_key_spki_der] =
+      GenerateTestPasskey(extension_input_data, &extension_output_data);
 
   sync_pb::WebauthnCredentialSpecifics_Encrypted encrypted_data;
   ASSERT_TRUE(DecryptWebauthnCredentialSpecificsData(
@@ -360,10 +428,8 @@ TEST(PasskeyModelUtilsTest, PRFInputsEmptyVSMissing) {
       device::PRFInput::FromUnhashedInputs(prf_empty_input, std::nullopt);
   EXPECT_TRUE(input_data_0X.input1.empty());
   EXPECT_FALSE(input_data_0X.input2.has_value());
-  GeneratePasskeyAndEncryptSecrets(kRpId, kTestUser, kTestKeyAndVersion,
-                                   /*device_authorization_key=*/std::nullopt,
-                                   ExtensionInputData(input_data_0X),
-                                   &extension_output_data);
+  GenerateTestPasskey(ExtensionInputData(input_data_0X),
+                      &extension_output_data);
   EXPECT_EQ(extension_output_data.prf_result.size(), 32u);
 
   // First input non empty, 2nd input missing, 1 PRF output.
@@ -371,10 +437,8 @@ TEST(PasskeyModelUtilsTest, PRFInputsEmptyVSMissing) {
       device::PRFInput::FromUnhashedInputs(prf_non_empty_input, std::nullopt);
   EXPECT_FALSE(input_data_1X.input1.empty());
   EXPECT_FALSE(input_data_1X.input2.has_value());
-  GeneratePasskeyAndEncryptSecrets(kRpId, kTestUser, kTestKeyAndVersion,
-                                   /*device_authorization_key=*/std::nullopt,
-                                   ExtensionInputData(input_data_1X),
-                                   &extension_output_data);
+  GenerateTestPasskey(ExtensionInputData(input_data_1X),
+                      &extension_output_data);
   EXPECT_EQ(extension_output_data.prf_result.size(), 32u);
 
   // First input empty, 2nd input empty, 2 PRF outputs.
@@ -383,10 +447,8 @@ TEST(PasskeyModelUtilsTest, PRFInputsEmptyVSMissing) {
   EXPECT_TRUE(input_data_00.input1.empty());
   EXPECT_TRUE(input_data_00.input2.has_value());
   EXPECT_TRUE(input_data_00.input2->empty());
-  GeneratePasskeyAndEncryptSecrets(kRpId, kTestUser, kTestKeyAndVersion,
-                                   /*device_authorization_key=*/std::nullopt,
-                                   ExtensionInputData(input_data_00),
-                                   &extension_output_data);
+  GenerateTestPasskey(ExtensionInputData(input_data_00),
+                      &extension_output_data);
   EXPECT_EQ(extension_output_data.prf_result.size(), 64u);
 
   // First input empty, 2nd input non empty, 2 PRF output2.
@@ -395,10 +457,8 @@ TEST(PasskeyModelUtilsTest, PRFInputsEmptyVSMissing) {
   EXPECT_TRUE(input_data_01.input1.empty());
   EXPECT_TRUE(input_data_01.input2.has_value());
   EXPECT_FALSE(input_data_01.input2->empty());
-  GeneratePasskeyAndEncryptSecrets(kRpId, kTestUser, kTestKeyAndVersion,
-                                   /*device_authorization_key=*/std::nullopt,
-                                   ExtensionInputData(input_data_01),
-                                   &extension_output_data);
+  GenerateTestPasskey(ExtensionInputData(input_data_01),
+                      &extension_output_data);
   EXPECT_EQ(extension_output_data.prf_result.size(), 64u);
 
   // First input non empty, 2nd input empty, 2 PRF outputs.
@@ -407,10 +467,8 @@ TEST(PasskeyModelUtilsTest, PRFInputsEmptyVSMissing) {
   EXPECT_FALSE(input_data_10.input1.empty());
   EXPECT_TRUE(input_data_10.input2.has_value());
   EXPECT_TRUE(input_data_10.input2->empty());
-  GeneratePasskeyAndEncryptSecrets(kRpId, kTestUser, kTestKeyAndVersion,
-                                   /*device_authorization_key=*/std::nullopt,
-                                   ExtensionInputData(input_data_10),
-                                   &extension_output_data);
+  GenerateTestPasskey(ExtensionInputData(input_data_10),
+                      &extension_output_data);
   EXPECT_EQ(extension_output_data.prf_result.size(), 64u);
 
   // First input non empty, 2nd input non empty, 2 PRF outputs.
@@ -419,10 +477,8 @@ TEST(PasskeyModelUtilsTest, PRFInputsEmptyVSMissing) {
   EXPECT_FALSE(input_data_11.input1.empty());
   EXPECT_TRUE(input_data_11.input2.has_value());
   EXPECT_FALSE(input_data_11.input2->empty());
-  GeneratePasskeyAndEncryptSecrets(kRpId, kTestUser, kTestKeyAndVersion,
-                                   /*device_authorization_key=*/std::nullopt,
-                                   ExtensionInputData(input_data_11),
-                                   &extension_output_data);
+  GenerateTestPasskey(ExtensionInputData(input_data_11),
+                      &extension_output_data);
   EXPECT_EQ(extension_output_data.prf_result.size(), 64u);
 }
 
@@ -504,7 +560,44 @@ TEST(PasskeyModelUtilsTest, GenerateEcSignature_ValidP256) {
                                    public_key, data, *signature));
 }
 
-TEST(PasskeyModelUtilsTest, GenerateEcSignature_NonP256Key) {
+// Signing with a P-384 private key should produce a valid ECDSA-SHA384
+// signature even when P-384 creation is disabled.
+TEST(PasskeyModelUtilsTest, GenerateEcSignature_ValidP384) {
+  ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({device::kWebAuthnGpmPasskeysP384Assert},
+                                {device::kWebAuthnGpmPasskeysP384Create});
+
+  const auto ec_p384_key = crypto::keypair::PrivateKey::GenerateEcP384();
+  const std::vector<uint8_t> pkcs8 = ec_p384_key.ToPrivateKeyInfo();
+  const std::vector<uint8_t> data = {1, 2, 3, 4, 5};
+
+  const std::optional<std::vector<uint8_t>> signature =
+      GenerateEcSignature(pkcs8, data);
+  ASSERT_TRUE(signature.has_value());
+
+  const auto public_key =
+      crypto::keypair::PublicKey::FromPrivateKey(ec_p384_key);
+  EXPECT_TRUE(crypto::sign::Verify(crypto::sign::SignatureKind::ECDSA_SHA384,
+                                   public_key, data, *signature));
+}
+
+// Signing with a P-384 private key should fail when P-384 assertion is
+// disabled.
+TEST(PasskeyModelUtilsTest, GenerateEcSignature_P384Disabled) {
+  ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(device::kWebAuthnGpmPasskeysP384Assert);
+
+  const std::vector<uint8_t> data = {1, 2, 3, 4, 5};
+  const auto ec_p384_key = crypto::keypair::PrivateKey::GenerateEcP384();
+  EXPECT_FALSE(
+      GenerateEcSignature(ec_p384_key.ToPrivateKeyInfo(), data).has_value());
+
+  const auto ec_p256_key = crypto::keypair::PrivateKey::GenerateEcP256();
+  EXPECT_TRUE(
+      GenerateEcSignature(ec_p256_key.ToPrivateKeyInfo(), data).has_value());
+}
+
+TEST(PasskeyModelUtilsTest, GenerateEcSignature_UnsupportedKey) {
   const std::vector<uint8_t> data = {1, 2, 3, 4, 5};
 
   // RSA key should be rejected.
@@ -516,11 +609,6 @@ TEST(PasskeyModelUtilsTest, GenerateEcSignature_NonP256Key) {
   auto ed25519_key = crypto::keypair::PrivateKey::GenerateEd25519();
   EXPECT_FALSE(
       GenerateEcSignature(ed25519_key.ToPrivateKeyInfo(), data).has_value());
-
-  // EC P-384 key should be rejected (only P-256 is supported for ES256).
-  auto ec_p384_key = crypto::keypair::PrivateKey::GenerateEcP384();
-  EXPECT_FALSE(
-      GenerateEcSignature(ec_p384_key.ToPrivateKeyInfo(), data).has_value());
 
   // Invalid bytes should be rejected.
   const std::vector<uint8_t> invalid_bytes = {0x01, 0x02, 0x03};

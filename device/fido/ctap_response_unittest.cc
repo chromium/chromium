@@ -1228,7 +1228,7 @@ TEST(CTAPResponseTest, MldsaPublicKey) {
 
     // Test FromSpkiDer.
     std::unique_ptr<PublicKey> pubkey_from_spki =
-        PublicKey::FromSpkiDer(static_cast<int32_t>(test.algo), expected_spki);
+        PublicKey::FromSpkiDer(expected_spki);
     ASSERT_TRUE(pubkey_from_spki);
     EXPECT_EQ(pubkey_from_spki->algorithm, static_cast<int32_t>(test.algo));
     EXPECT_EQ(pubkey_from_spki->cose_key_bytes, cose_bytes);
@@ -1309,7 +1309,7 @@ TEST(CTAPResponseTest, EcPublicKey) {
 
     // Test FromSpkiDer.
     std::unique_ptr<PublicKey> pubkey_from_spki =
-        PublicKey::FromSpkiDer(static_cast<int32_t>(test.algo), expected_spki);
+        PublicKey::FromSpkiDer(expected_spki);
     ASSERT_TRUE(pubkey_from_spki);
     EXPECT_EQ(pubkey_from_spki->algorithm, static_cast<int32_t>(test.algo));
     EXPECT_EQ(pubkey_from_spki->cose_key_bytes, test.cose_bytes);

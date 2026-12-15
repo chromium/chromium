@@ -104,7 +104,8 @@ CreatePasskey(const trusted_vault::TrustedVaultKeyAndVersion& trusted_vault_key,
       trusted_vault_key,
       /*device_authorization_key=*/std::nullopt,
       passkey_model_utils::ExtensionInputData(with_prf, std::nullopt),
-      /*extension_output_data=*/nullptr);
+      /*extension_output_data=*/nullptr,
+      device::CoseAlgorithmIdentifier::kEs256);
 }
 
 class GpmBrowserAuthenticatorTest : public testing::Test {
