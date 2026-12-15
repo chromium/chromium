@@ -140,6 +140,10 @@ class MEDIA_GPU_EXPORT MediaFoundationVideoEncodeAccelerator
   void TriggerMediaEventForTesting(MediaEventType event_type,
                                    HRESULT status = S_OK);
 
+  void set_gop_length_for_testing(uint32_t gop_length) {
+    gop_length_ = gop_length;
+  }
+
  private:
   // Holds output buffers coming from the client ready to be filled.
   struct BitstreamBufferRef;
@@ -162,6 +166,7 @@ class MEDIA_GPU_EXPORT MediaFoundationVideoEncodeAccelerator
     base::TimeDelta timestamp;
     base::TimeTicks frame_encode_start_time;
     bool keyframe_request = false;
+    bool implicit_first_frame = false;
   };
 
   // Encoder state.
@@ -486,6 +491,16 @@ class MEDIA_GPU_EXPORT MediaFoundationVideoEncodeAccelerator
   // FeedInputs() skips stale `discard_output` padding frames queued before the
   // restart and forces a keyframe on the first real frame.
   bool force_keyframe_after_color_space_restart_ = false;
+
+  // True until the first non-dropped frame is accepted by `encoder_` after
+  // initialization or resize. Used strictly for read-only telemetry to exclude
+  // implicit initial keyframes.
+  bool expect_implicit_keyframe_ = true;
+
+  // Per-session telemetry for Intel VP9 unsolicited keyframes (outputs with
+  // MFSampleExtension_CleanPoint set when no keyframe was expected).
+  bool has_intel_vp9_non_keyframe_output_ = false;
+  int intel_vp9_unsolicited_keyframe_count_ = 0;
 
   // Max supported framerate and resolution combinations.
   std::vector<FramerateAndResolution> max_framerate_and_resolutions_;

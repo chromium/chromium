@@ -9364,6 +9364,22 @@ chromium-metrics-reviews@google.com.
   <token key="DbOperation" variants="DbOperation"/>
 </histogram>
 
+<histogram name="Media.VideoEncode.MFVEA.Intel.VP9.UnsolicitedKeyFrameCount"
+    units="frames" expires_after="2027-06-08">
+  <owner>mikaeln@google.com</owner>
+  <owner>media-dev-uma@chromium.org</owner>
+  <summary>
+    Count of Intel MediaFoundation VP9 encoder output frames (including
+    internally discarded padding outputs) in a session where
+    MFSampleExtension_CleanPoint was set even though no key frame was expected
+    (neither requested, periodic-GOP, nor the implicit first frame after start
+    or resize), with counts &gt;= 1000 grouped in the overflow bucket. A
+    CleanPoint emitted on the first frame after client Flush() is counted as
+    unsolicited. Recorded once on encoder destruction for Intel VP9 sessions
+    that produced at least one output frame for which no key frame was expected.
+  </summary>
+</histogram>
+
 <histogram
     name="Media.VideoEncode.MFVEA.KeyFrameRequestFullfilled.{VideoCodec}"
     enum="Boolean" expires_after="2027-10-04">

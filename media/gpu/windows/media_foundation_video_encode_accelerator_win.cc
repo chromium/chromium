@@ -409,6 +409,12 @@ MediaFoundationVideoEncodeAccelerator::
     ~MediaFoundationVideoEncodeAccelerator() {
   DVLOG(3) << __func__;
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (codec_ == VideoCodec::kVP9 && vendor_ == DriverVendor::kIntel &&
+      has_intel_vp9_non_keyframe_output_) {
+    base::UmaHistogramCounts1000(
+        "Media.VideoEncode.MFVEA.Intel.VP9.UnsolicitedKeyFrameCount",
+        intel_vp9_unsolicited_keyframe_count_);
+  }
   pending_input_queue_.clear();
 }
 
@@ -1371,6 +1377,7 @@ bool MediaFoundationVideoEncodeAccelerator::UpdateFrameSize(
   // Reset the input frame counter since MFT was notified to end the streaming
   // and restart with new frame size.
   input_since_keyframe_count_ = 0;
+  expect_implicit_keyframe_ = true;
   client_->RequireBitstreamBuffers(kNumInputBuffers, input_visible_size_,
                                    bitstream_buffer_size_);
 
@@ -2250,6 +2257,7 @@ void MediaFoundationVideoEncodeAccelerator::FeedInputs() {
     if (!is_drop_frame) {
       has_encoded_frames_ = true;
       force_keyframe_after_color_space_restart_ = false;
+      expect_implicit_keyframe_ = false;
     }
     input_since_keyframe_count_++;
   } while (is_drop_frame);
@@ -2374,7 +2382,9 @@ HRESULT MediaFoundationVideoEncodeAccelerator::ProcessInput(
         .frame_id = input_since_keyframe_count_,
         .timestamp = input.timestamp,
         .frame_encode_start_time = input.frame_encode_start_time,
-        .keyframe_request = input.options.key_frame});
+        .keyframe_request = input.options.key_frame,
+        .implicit_first_frame =
+            expect_implicit_keyframe_ && !input.options.key_frame});
   }
 
   {
@@ -2946,6 +2956,17 @@ void MediaFoundationVideoEncodeAccelerator::ProcessOutput() {
   }
   const auto metadata = sample_metadata_queue_.front();
   sample_metadata_queue_.pop_front();
+
+  const bool keyframe = MFGetAttributeUINT32(
+      output_data_buffer.pSample, MFSampleExtension_CleanPoint, false);
+  if (codec_ == VideoCodec::kVP9 && vendor_ == DriverVendor::kIntel &&
+      !metadata.keyframe_request && !metadata.implicit_first_frame) {
+    has_intel_vp9_non_keyframe_output_ = true;
+    if (keyframe) {
+      ++intel_vp9_unsolicited_keyframe_count_;
+    }
+  }
+
   if (metadata.discard_output) {
     return;
   }
@@ -2981,9 +3002,6 @@ void MediaFoundationVideoEncodeAccelerator::ProcessOutput() {
   if (should_notify_reports_average_qp_change) {
     client_->NotifyEncoderInfoChange(encoder_info_);
   }
-
-  const bool keyframe = MFGetAttributeUINT32(
-      output_data_buffer.pSample, MFSampleExtension_CleanPoint, false);
 
   if (metadata.keyframe_request) {
     base::UmaHistogramBoolean(
