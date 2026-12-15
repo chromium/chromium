@@ -13,7 +13,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/containers/flat_set.h"
 #include "base/feature_list.h"
 #include "base/files/file_enumerator.h"
 #include "base/files/file_path.h"
@@ -41,6 +40,7 @@ namespace component_updater {
 namespace {
 
 using ::on_device_translation::LanguagePackKey;
+using ::on_device_translation::LanguagePackKeySet;
 
 // The manifest name prefix of the TranslateKit language pack component.
 constexpr char kTranslateKitLanguagePackManifestNamePrefix[] =
@@ -330,7 +330,7 @@ void RegisterTranslateKitLanguagePackComponentsForAutoDownload(
     return;
   }
 
-  base::flat_set<LanguagePackKey> keys_to_register;
+  LanguagePackKeySet keys_to_register;
   for (std::string_view pair :
        base::SplitStringPiece(language_pairs_str, ",", base::TRIM_WHITESPACE,
                               base::SPLIT_WANT_NONEMPTY)) {
@@ -346,13 +346,13 @@ void RegisterTranslateKitLanguagePackComponentsForAutoDownload(
          on_device_translation::kLanguagePackComponentConfigMap) {
       if ((language1 == config->language1 && language2 == config->language2) ||
           (language1 == config->language2 && language2 == config->language1)) {
-        keys_to_register.insert(key);
+        keys_to_register.Put(key);
         break;
       }
     }
   }
 
-  for (const auto& key : keys_to_register) {
+  for (LanguagePackKey key : keys_to_register) {
     RegisterTranslateKitLanguagePackComponent(
         cus, pref_service, key, base::OnceClosure(), base::RepeatingClosure());
   }
