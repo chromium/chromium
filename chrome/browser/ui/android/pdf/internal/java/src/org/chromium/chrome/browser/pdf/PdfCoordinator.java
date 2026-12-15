@@ -200,6 +200,10 @@ public class PdfCoordinator
      */
     private boolean mIsPdfLoaded;
 
+    /**
+     * Whether a PDF file path is ready to be loaded once the view attaches. Cleared once a load is
+     * initiated or fails, or when the load state is reset.
+     */
     private boolean mHasPendingLoad;
 
     /**
@@ -220,8 +224,17 @@ public class PdfCoordinator
      */
     private @Nullable String mRenderedDocumentUrl;
 
+    /**
+     * Whether any edits have been applied to the currently loaded PDF document. Reset when loading
+     * a document, discarding changes, or resetting load state.
+     */
     private boolean mHasMadeAnyChanges;
 
+    /**
+     * Whether mChromePdfViewerFragment was restored from FragmentManager rather than newly created.
+     * Used to record URI-match metrics on the next load, then cleared (or cleared when the load
+     * state is reset).
+     */
     private boolean mIsFragmentRestored;
 
     boolean mIsInitialZoomPass = true;
