@@ -1592,6 +1592,8 @@ generated_interface_sources_in_core = [
   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_scheduler.h",
   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_scheduling.cc",
   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_scheduling.h",
+  "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_sandbox_world_node.cc",
+  "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_sandbox_world_node.h",
   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_sanitizer.cc",
   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_sanitizer.h",
   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_screen.cc",

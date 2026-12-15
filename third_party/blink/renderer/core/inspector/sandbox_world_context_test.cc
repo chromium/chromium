@@ -1,0 +1,238 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#include "third_party/blink/renderer/core/inspector/sandbox_world_context.h"
+
+#include <algorithm>
+#include <string>
+#include <vector>
+
+#include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
+#include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/dom/element.h"
+#include "third_party/blink/renderer/core/dom/node.h"
+#include "third_party/blink/renderer/core/frame/local_dom_window.h"
+#include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/testing/page_test_base.h"
+#include "third_party/blink/renderer/platform/bindings/script_state.h"
+#include "third_party/blink/renderer/platform/bindings/v8_binding.h"
+#include "third_party/blink/renderer/platform/heap/persistent.h"
+#include "third_party/blink/renderer/platform/heap/thread_state.h"
+#include "third_party/blink/renderer/platform/weborigin/kurl.h"
+#include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
+#include "v8/include/v8.h"
+
+namespace blink {
+
+// An inspector protocol test cannot cover a destroyed world: CDP cannot
+// evaluate in a destroyed context. These tests run script directly in the
+// v8::Context.
+class SandboxWorldContextTest : public PageTestBase {
+ protected:
+  // Runs `source` in `context` and returns the result as a string. Returns
+  // "exception: <message>" if the script throws.
+  String Run(v8::Local<v8::Context> context, const char* source) {
+    v8::Isolate* isolate = v8::Isolate::GetCurrent();
+    v8::Context::Scope context_scope(context);
+    v8::MicrotasksScope microtasks_scope(
+        context, v8::MicrotasksScope::kDoNotRunMicrotasks);
+    v8::TryCatch try_catch(isolate);
+    v8::Local<v8::Value> result;
+    v8::Local<v8::Script> script;
+    if (!v8::Script::Compile(context, V8String(isolate, source))
+             .ToLocal(&script) ||
+        !script->Run(context).ToLocal(&result)) {
+      v8::Local<v8::Message> message = try_catch.Message();
+      return StrCat(
+          {"exception: ", message.IsEmpty()
+                              ? String("unknown")
+                              : ToCoreString(isolate, message->Get())});
+    }
+    v8::Local<v8::String> string;
+    if (!result->ToString(context).ToLocal(&string)) {
+      return "exception: toString failed";
+    }
+    return ToCoreString(isolate, string);
+  }
+};
+
+// Returns the sorted names of the own string-keyed properties of the global
+// object of `context`. The list includes non-enumerable properties.
+std::vector<std::string> GlobalPropertyNames(v8::Local<v8::Context> context) {
+  v8::Isolate* isolate = v8::Isolate::GetCurrent();
+  v8::Context::Scope context_scope(context);
+  v8::Local<v8::Array> names =
+      context->Global()
+          ->GetPropertyNames(context, v8::KeyCollectionMode::kOwnOnly,
+                             static_cast<v8::PropertyFilter>(
+                                 v8::ALL_PROPERTIES | v8::SKIP_SYMBOLS),
+                             v8::IndexFilter::kIncludeIndices,
+                             v8::KeyConversionMode::kConvertToString)
+          .ToLocalChecked();
+  std::vector<std::string> result;
+  for (uint32_t i = 0; i < names->Length(); ++i) {
+    v8::Local<v8::Value> name = names->Get(context, i).ToLocalChecked();
+    result.push_back(ToCoreString(isolate, name.As<v8::String>()).Utf8());
+  }
+  std::sort(result.begin(), result.end());
+  return result;
+}
+
+// Calls each accessor and each method of the SandboxWorldNode prototype on a
+// saved node. The script finds the members by reflection, so the test also
+// covers members that are added later. Returns "<count>:<failures>".
+const char kCallEachMember[] = R"JS(
+  (function() {
+    const proto = globalThis.savedPrototype;
+    const failures = [];
+    let count = 0;
+    for (const name of Object.getOwnPropertyNames(proto)) {
+      const descriptor = Object.getOwnPropertyDescriptor(proto, name);
+      const member = descriptor.get ||
+          (typeof descriptor.value === 'function' ? descriptor.value : null);
+      if (!member) {
+        continue;
+      }
+      count++;
+      try {
+        member.call(globalThis.saved, 'div');
+        failures.push(name + ' did not throw');
+      } catch (e) {
+        const expected = e instanceof TypeError &&
+            e.message.includes('The sandbox world is destroyed.');
+        if (!expected) {
+          failures.push(name + ' threw ' + e);
+        }
+      }
+    }
+    return count + ':' + failures.join(', ');
+  })()
+)JS";
+
+TEST_F(SandboxWorldContextTest, MembersWorkWhileWorldIsAlive) {
+  SetBodyInnerHTML("<div id='target' data-x='1'>text</div>");
+  SandboxWorldContext* sandbox_context =
+      SandboxWorldContext::Create(GetFrame(), "test world");
+  ASSERT_TRUE(sandbox_context);
+  ASSERT_TRUE(sandbox_context->IsAlive());
+
+  v8::Isolate* isolate = GetFrame().DomWindow()->GetIsolate();
+  v8::HandleScope handle_scope(isolate);
+  v8::Local<v8::Context> context =
+      sandbox_context->GetScriptState()->GetContext();
+
+  EXPECT_EQ("DIV:1:text",
+            Run(context,
+                "const node = document.querySelector('#target');"
+                "node.nodeName + ':' + node.getAttribute('data-x') + ':' +"
+                "    node.textContent"));
+  EXPECT_EQ("undefined:undefined",
+            Run(context, "typeof window + ':' + typeof WebAssembly"));
+}
+
+TEST_F(SandboxWorldContextTest, MembersThrowAfterWorldIsDestroyed) {
+  SetBodyInnerHTML("<div id='target' data-x='1'>text</div>");
+  Persistent<SandboxWorldContext> sandbox_context =
+      SandboxWorldContext::Create(GetFrame(), "test world");
+  ASSERT_TRUE(sandbox_context);
+
+  v8::Isolate* isolate = GetFrame().DomWindow()->GetIsolate();
+  v8::HandleScope handle_scope(isolate);
+  // This handle keeps the context alive after the world is destroyed. Script
+  // of the world can do the same with a pending promise reaction.
+  v8::Local<v8::Context> context =
+      sandbox_context->GetScriptState()->GetContext();
+
+  EXPECT_EQ("saved",
+            Run(context,
+                "globalThis.saved = document.querySelector('#target');"
+                "globalThis.savedPrototype = Object.getPrototypeOf(saved);"
+                "'saved'"));
+  // While the world is alive, no member throws the destroyed-world error.
+  // Each member is then reported as "did not throw". The count of members is
+  // the text before the colon.
+  String alive_result = Run(context, kCallEachMember);
+  auto colon = alive_result.find(':');
+  ASSERT_NE(String::npos, colon) << alive_result;
+  String member_count = alive_result.substr(0, colon);
+  EXPECT_NE("0", member_count);
+  EXPECT_FALSE(alive_result.contains("threw")) << alive_result;
+
+  // A cross-origin navigation destroys the window of the world.
+  NavigateTo(KURL("https://other.example/"));
+  ASSERT_FALSE(sandbox_context->IsAlive());
+
+  // Each member throws. A member without the check fails this expectation.
+  // The count must be the same as before, so the script found each member.
+  EXPECT_EQ(StrCat({member_count, ":"}), Run(context, kCallEachMember));
+  EXPECT_EQ("TypeError: The sandbox world is destroyed.",
+            Run(context, "try { document; 'no error' } catch (e) { e }"));
+  // The world still has no access to the new window.
+  EXPECT_EQ("undefined", Run(context, "typeof window"));
+}
+
+// The global object of a sandbox world has the properties of a plain V8
+// context, without `WebAssembly` and with `document`. The test compares with a
+// plain context and has no fixed list, so a V8 change that adds or removes a
+// built-in does not break the test. A change that gives a sandbox world a
+// different extra global breaks the test.
+TEST_F(SandboxWorldContextTest, GlobalsMatchPlainV8Context) {
+  SandboxWorldContext* sandbox_context =
+      SandboxWorldContext::Create(GetFrame(), "test world");
+  ASSERT_TRUE(sandbox_context);
+
+  v8::Isolate* isolate = GetFrame().DomWindow()->GetIsolate();
+  v8::HandleScope handle_scope(isolate);
+  std::vector<std::string> expected =
+      GlobalPropertyNames(v8::Context::New(isolate));
+  ASSERT_FALSE(expected.empty());
+  auto web_assembly = std::ranges::find(expected, "WebAssembly");
+  ASSERT_NE(expected.end(), web_assembly);
+  expected.erase(web_assembly);
+  ASSERT_EQ(expected.end(), std::ranges::find(expected, "document"));
+  expected.push_back("document");
+  std::sort(expected.begin(), expected.end());
+
+  EXPECT_EQ(expected, GlobalPropertyNames(
+                          sandbox_context->GetScriptState()->GetContext()));
+}
+
+// A destroyed world drops its node references. A retained wrapper then does
+// not keep a node alive that is no longer in the document.
+TEST_F(SandboxWorldContextTest, DestroyedWorldDropsNodes) {
+  SetBodyInnerHTML("<div id='target'>text</div>");
+  Persistent<SandboxWorldContext> sandbox_context =
+      SandboxWorldContext::Create(GetFrame(), "test world");
+  ASSERT_TRUE(sandbox_context);
+  WeakPersistent<Element> target =
+      GetDocument().getElementById(AtomicString("target"));
+  ASSERT_TRUE(target);
+
+  v8::Isolate* isolate = GetFrame().DomWindow()->GetIsolate();
+  v8::HandleScope handle_scope(isolate);
+  v8::Local<v8::Context> context =
+      sandbox_context->GetScriptState()->GetContext();
+  // The global object of the sandbox world retains the wrapper.
+  EXPECT_EQ("saved", Run(context,
+                         "globalThis.saved = document.querySelector('#target');"
+                         "'saved'"));
+
+  // Only the wrapper refers to the node after this point.
+  target->remove();
+  ThreadState::Current()->CollectAllGarbageForTesting(
+      ThreadState::StackState::kNoHeapPointers);
+  ASSERT_TRUE(target);
+
+  NavigateTo(KURL("https://other.example/"));
+  ASSERT_FALSE(sandbox_context->IsAlive());
+  ThreadState::Current()->CollectAllGarbageForTesting(
+      ThreadState::StackState::kNoHeapPointers);
+
+  EXPECT_FALSE(target);
+  // The wrapper is still reachable from the global object.
+  EXPECT_EQ("object", Run(context, "typeof saved"));
+}
+
+}  // namespace blink

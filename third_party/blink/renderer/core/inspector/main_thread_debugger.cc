@@ -56,6 +56,7 @@
 #include "third_party/blink/renderer/core/inspector/console_message_storage.h"
 #include "third_party/blink/renderer/core/inspector/identifiers_factory.h"
 #include "third_party/blink/renderer/core/inspector/inspected_frames.h"
+#include "third_party/blink/renderer/core/inspector/sandbox_world_context.h"
 #include "third_party/blink/renderer/core/inspector/v8_inspector_string.h"
 #include "third_party/blink/renderer/core/loader/document_loader.h"
 #include "third_party/blink/renderer/core/page/page.h"
@@ -131,6 +132,10 @@ void MainThreadDebugger::ContextCreated(ScriptState* script_state,
   aux_data_builder.Append(world.IsMainWorld() ? "true" : "false");
   if (world.IsMainWorld()) {
     aux_data_builder.Append(",\"type\":\"default\"");
+  } else if (world.IsInspectorSandboxWorld()) {
+    // Clients must not treat this world as a regular isolated world: it has
+    // no Window and no Web API.
+    aux_data_builder.Append(",\"type\":\"sandbox\"");
   } else if (world.IsIsolatedWorld()) {
     aux_data_builder.Append(",\"type\":\"isolated\"");
   } else if (world.IsWorkerOrWorkletWorld()) {
@@ -147,7 +152,9 @@ void MainThreadDebugger::ContextCreated(ScriptState* script_state,
       ToV8InspectorStringView(human_readable_name));
   context_info.origin = ToV8InspectorStringView(origin_string);
   context_info.auxData = ToV8InspectorStringView(aux_data_builder);
-  context_info.hasMemoryOnConsole = LocalDOMWindow::From(script_state);
+  // MemoryInfo is a real binding. A sandbox world must not get it.
+  context_info.hasMemoryOnConsole =
+      !world.IsInspectorSandboxWorld() && LocalDOMWindow::From(script_state);
   GetV8Inspector()->contextCreated(context_info);
 }
 
@@ -164,8 +171,14 @@ void MainThreadDebugger::ExceptionThrown(ExecutionContext* context,
     frame = window->GetFrame();
     if (!frame)
       return;
-    script_state =
-        event->World() ? ToScriptState(frame, *event->World()) : nullptr;
+    if (DOMWrapperWorld* world = event->World()) {
+      // A sandbox world has no WindowProxy, so ToScriptState() returns
+      // nullptr for it. SandboxWorldContext owns the context of the world.
+      script_state =
+          world->IsInspectorSandboxWorld()
+              ? SandboxWorldContext::ScriptStateForWorld(*window, *world)
+              : ToScriptState(frame, *world);
+    }
   } else if (context->IsMainThreadWorkletGlobalScope()) {
     auto* scope = To<WorkletGlobalScope>(context);
     frame = scope->GetFrame();
@@ -373,6 +386,13 @@ v8::MaybeLocal<v8::Value> MainThreadDebugger::memoryInfo(
 void MainThreadDebugger::installAdditionalCommandLineAPI(
     v8::Local<v8::Context> context,
     v8::Local<v8::Object> object) {
+  // The Blink command line API ($, $$, $x, getEventListeners and others)
+  // returns wrappers of real nodes. A sandbox world must not get it.
+  if (ScriptState::From(v8::Isolate::GetCurrent(), context)
+          ->World()
+          .IsInspectorSandboxWorld()) {
+    return;
+  }
   ThreadDebuggerCommonImpl::installAdditionalCommandLineAPI(context, object);
   CreateFunctionProperty(
       context, object, "$", MainThreadDebugger::QuerySelectorCallback,

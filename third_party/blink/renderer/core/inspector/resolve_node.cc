@@ -25,6 +25,11 @@ v8::Local<v8::Value> NodeV8Value(v8::Local<v8::Context> context, Node* node) {
     return v8::Null(isolate);
   }
   ScriptState* script_state = ScriptState::From(isolate, context);
+  // A sandbox world must not get a wrapper of a real node. This check
+  // applies to `$0` and to DOM.resolveNode.
+  if (script_state->World().IsInspectorSandboxWorld()) {
+    return v8::Null(isolate);
+  }
   if (auto* pseudo_element = DynamicTo<PseudoElement>(node)) {
     CSSPseudoElement* css_pseudo = CSSPseudoElement::From(pseudo_element);
     if (css_pseudo) {

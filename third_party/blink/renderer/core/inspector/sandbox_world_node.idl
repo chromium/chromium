@@ -1,0 +1,33 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+// A read-only view of a DOM node of the main world. This is a prototype.
+// Blink creates wrappers of this interface only in a sandbox world. See
+// SandboxWorldContext. No world has an interface object for this interface.
+// Each member throws a TypeError after the world is destroyed.
+// Each wrapper is non-extensible. A write to a property that does not exist
+// fails: it throws a TypeError in strict mode and does nothing in sloppy mode.
+[
+    Exposed=Window,
+    LegacyNoInterfaceObject
+] interface SandboxWorldNode {
+    [RaisesException] readonly attribute unsigned short nodeType;
+    [RaisesException] readonly attribute DOMString nodeName;
+    [RaisesException] readonly attribute DOMString? nodeValue;
+    [RaisesException] readonly attribute DOMString? textContent;
+
+    [RaisesException] readonly attribute SandboxWorldNode? parentNode;
+    [RaisesException] readonly attribute SandboxWorldNode? firstChild;
+    [RaisesException] readonly attribute SandboxWorldNode? lastChild;
+    [RaisesException] readonly attribute SandboxWorldNode? previousSibling;
+    [RaisesException] readonly attribute SandboxWorldNode? nextSibling;
+    [RaisesException] sequence<SandboxWorldNode> getChildNodes();
+
+    [RaisesException] boolean hasAttribute(DOMString name);
+    [RaisesException] DOMString? getAttribute(DOMString name);
+    [RaisesException] sequence<DOMString> getAttributeNames();
+
+    [RaisesException] SandboxWorldNode? querySelector(DOMString selectors);
+    [RaisesException] sequence<SandboxWorldNode> querySelectorAll(DOMString selectors);
+};
