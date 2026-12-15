@@ -316,7 +316,7 @@ public class AndroidTaskUtils {
         if (am == null) return null;
 
         for (var appTask : am.getAppTasks()) {
-            var taskInfo = appTask.getTaskInfo();
+            var taskInfo = getTaskInfoFromTask(appTask);
             if (taskInfo == null) continue;
             int taskInfoId = taskInfo.taskId;
             if (taskInfoId == taskId) {
