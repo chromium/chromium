@@ -2,7 +2,7 @@ Name: web-platform-tests - Test Suites for Web Platform specifications
 Short Name: wpt
 URL: https://github.com/web-platform-tests/wpt/
 Version: N/A
-Revision: 014392209697fc89f5faa223d41aab8b5122f2eb
+Revision: 50ef8bc2b830689f21732e2637150ca4754c315e
 Update Mechanism: Manual (https://crbug.com/492538741)
 License: BSD-3-Clause
 License File: src/LICENSE.md

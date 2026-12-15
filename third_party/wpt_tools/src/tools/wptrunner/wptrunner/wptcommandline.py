@@ -454,7 +454,7 @@ scheme host and port.""")
 
     commandline.add_logging_group(parser)
 
-    for product_name in products.get_all_products():
+    for product_name in product_choices:
         try:
             product = products.Product.from_product_name(product_name)
         except Exception as e:
