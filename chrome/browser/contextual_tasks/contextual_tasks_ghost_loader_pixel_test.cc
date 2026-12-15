@@ -13,6 +13,8 @@
 #include "chrome/browser/ui/views/profiles/profiles_pixel_test_utils.h"
 #include "chrome/common/webui_url_constants.h"
 #include "components/contextual_tasks/public/features.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -110,14 +112,15 @@ class ContextualTasksGhostLoaderPixelTest
           }
           const anims = container.getAnimations({subtree: true});
           for (const anim of anims) {
-            anim.currentTime = 0;
             anim.pause();
+            anim.currentTime = 0;
           }
           const style = document.createElement('style');
           style.textContent =
               '*, *::before, *::after { '
               'animation-play-state: paused !important; }';
           el.shadowRoot.appendChild(style);
+          await Promise.all(anims.map(anim => anim.ready));
           await new Promise(resolve => {
             requestAnimationFrame(() => requestAnimationFrame(resolve));
           });
@@ -125,6 +128,11 @@ class ContextualTasksGhostLoaderPixelTest
         })();
         )")
                         .ExtractBool());
+    content::WebContents* const web_contents = ghost_loader_ptr->web_contents();
+    content::MainThreadFrameObserver(
+        web_contents->GetPrimaryMainFrame()->GetRenderWidgetHost())
+        .Wait();
+    content::WaitForCopyableViewInWebContents(web_contents);
   }
 
   bool VerifyUi() override {
