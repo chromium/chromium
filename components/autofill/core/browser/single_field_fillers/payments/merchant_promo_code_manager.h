@@ -32,10 +32,10 @@ class MerchantPromoCodeManager : public AutofillManager::Observer {
   ~MerchantPromoCodeManager() override;
 
   // AutofillManager::Observer:
-  void OnFieldTypesDetermined(AutofillManager& manager,
-                              FormGlobalId form,
-                              AutofillManager::Observer::FieldTypeSource source,
-                              bool small_forms_were_parsed) override;
+  void OnFieldTypesDetermined(
+      AutofillManager& manager,
+      FormGlobalId form,
+      AutofillManager::Observer::FieldTypeSource source) override;
   void OnBeforeFormSubmitted(AutofillManager& manager,
                              const FormData& form) override;
 

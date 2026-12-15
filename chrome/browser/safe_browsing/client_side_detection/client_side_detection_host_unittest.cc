@@ -3792,8 +3792,7 @@ TEST_F(ClientSideDetectionHostCreditCardFormTest,
   autofill_manager()->NotifyObservers(
       &autofill::AutofillManager::Observer::OnFieldTypesDetermined,
       form_data.global_id(),
-      autofill::AutofillManager::Observer::FieldTypeSource::kAutofillServer,
-      /*small_forms_were_parsed=*/false);
+      autofill::AutofillManager::Observer::FieldTypeSource::kAutofillServer);
 
   WaitUntilHighConfidenceAllowlistCheckDone();
   WaitAndCheckPreClassificationChecks();
@@ -3829,8 +3828,7 @@ TEST_F(ClientSideDetectionHostCreditCardFormTest,
   autofill_manager()->NotifyObservers(
       &autofill::AutofillManager::Observer::OnFieldTypesDetermined,
       form_data.global_id(),
-      autofill::AutofillManager::Observer::FieldTypeSource::kAutofillServer,
-      /*small_forms_were_parsed=*/false);
+      autofill::AutofillManager::Observer::FieldTypeSource::kAutofillServer);
 
   WaitUntilHighConfidenceAllowlistCheckDone();
   WaitAndCheckPreClassificationChecks();

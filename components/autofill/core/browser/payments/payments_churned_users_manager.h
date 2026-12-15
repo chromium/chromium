@@ -28,10 +28,10 @@ class PaymentsChurnedUsersManager : public AutofillManager::Observer {
   ~PaymentsChurnedUsersManager() override;
 
   // AutofillManager::Observer:
-  void OnFieldTypesDetermined(AutofillManager& manager,
-                              FormGlobalId form,
-                              AutofillManager::Observer::FieldTypeSource source,
-                              bool small_forms_were_parsed) override;
+  void OnFieldTypesDetermined(
+      AutofillManager& manager,
+      FormGlobalId form,
+      AutofillManager::Observer::FieldTypeSource source) override;
 
   PaymentsChurnedUsersStrikeDatabase* GetStrikeDatabaseForTesting() {
     return strike_database_.get();

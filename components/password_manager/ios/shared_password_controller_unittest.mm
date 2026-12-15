@@ -663,8 +663,7 @@ TEST_F(SharedPasswordControllerTest,
   using Observer = autofill::AutofillManager::Observer;
   manager->NotifyObservers(&Observer::OnFieldTypesDetermined,
                            main_form.global_id(),
-                           Observer::FieldTypeSource::kAutofillServer,
-                           /*small_forms_were_parsed=*/false);
+                           Observer::FieldTypeSource::kAutofillServer);
 }
 
 // Tests that the password manager is notified about model predictions for a
@@ -3449,8 +3448,7 @@ TEST_F(SharedPasswordControllerTest,
   using Observer = autofill::AutofillManager::Observer;
   manager->NotifyObservers(&Observer::OnFieldTypesDetermined,
                            main_form.global_id(),
-                           Observer::FieldTypeSource::kAutofillServer,
-                           /*small_forms_were_parsed=*/false);
+                           Observer::FieldTypeSource::kAutofillServer);
 }
 
 // Tests that public, bridge, observer, and async generation entry points are

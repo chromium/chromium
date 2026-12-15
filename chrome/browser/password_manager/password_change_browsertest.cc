@@ -519,8 +519,7 @@ class PasswordChangeBrowserTest : public base::test::WithFeatureOverride,
         &TestAutofillManager::Observer::OnFieldTypesDetermined,
         form.global_id(),
         TestAutofillManager::Observer::FieldTypeSource::
-            kHeuristicsOrAutocomplete,
-        /*small_forms_were_parsed=*/false);
+            kHeuristicsOrAutocomplete);
   }
 
  private:

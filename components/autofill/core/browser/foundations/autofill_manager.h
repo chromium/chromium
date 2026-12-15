@@ -221,8 +221,7 @@ class AutofillManager
     using FieldTypeSource = autofill::FieldTypeSource;
     virtual void OnFieldTypesDetermined(AutofillManager& manager,
                                         FormGlobalId form,
-                                        FieldTypeSource source,
-                                        bool small_forms_were_parsed) {}
+                                        FieldTypeSource source) {}
 
     // Fired when the suggestions are *actually* shown or hidden.
     virtual void OnSuggestionsShown(AutofillManager& manager,
@@ -673,7 +672,6 @@ class AutofillManager
   // local predictions in `context`.
   void OnFormsParsed(
       bool triggered_by_forms_seen,
-      bool small_forms_were_parsed,
       base::OnceCallback<void(AutofillManager&, const std::vector<FormData>&)>
           callback,
       PredictionContext context);
@@ -683,8 +681,7 @@ class AutofillManager
   // types, and notifies `Observer::OnFieldTypesDetermined` with `source`.
   void OnFieldTypesDetermined(PredictionContext& context,
                               FieldTypeSource source,
-                              bool triggered_by_forms_seen,
-                              bool small_forms_were_parsed);
+                              bool triggered_by_forms_seen);
 
   // Updates `form_structures_` with the information in `forms` and `context`
   // (for `source`), if available. `forms` might contain forms that are not in

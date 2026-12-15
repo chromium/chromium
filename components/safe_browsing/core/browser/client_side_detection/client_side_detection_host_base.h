@@ -224,8 +224,7 @@ class ClientSideDetectionHostBase : public autofill::AutofillManager::Observer,
                                autofill::FieldGlobalId field_id) override;
   void OnFieldTypesDetermined(autofill::AutofillManager& manager,
                               autofill::FormGlobalId form,
-                              FieldTypeSource source,
-                              bool small_forms_were_parsed) override;
+                              FieldTypeSource source) override;
 
   void SetAndObserveHistoryServiceForTesting(history::HistoryService* service);
 

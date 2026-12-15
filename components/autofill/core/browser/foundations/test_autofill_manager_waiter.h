@@ -541,10 +541,8 @@ class TestAutofillManagerSingleEventWaiter::Impl
   }
   void OnFieldTypesDetermined(AutofillManager& manager,
                               FormGlobalId form,
-                              FieldTypeSource source,
-                              bool small_forms_were_parsed) override {
-    MaybeQuit(&Observer::OnFieldTypesDetermined, manager, form, source,
-              small_forms_were_parsed);
+                              FieldTypeSource source) override {
+    MaybeQuit(&Observer::OnFieldTypesDetermined, manager, form, source);
   }
   void OnSuggestionsShown(AutofillManager& manager,
                           base::span<const Suggestion> suggestions) override {

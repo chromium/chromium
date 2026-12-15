@@ -41,8 +41,7 @@ PaymentsChurnedUsersManager::~PaymentsChurnedUsersManager() = default;
 void PaymentsChurnedUsersManager::OnFieldTypesDetermined(
     AutofillManager& manager,
     FormGlobalId form,
-    AutofillManager::Observer::FieldTypeSource source,
-    bool small_forms_were_parsed) {
+    AutofillManager::Observer::FieldTypeSource source) {
   if (client_->IsOffTheRecord()) {
     autofill_metrics::LogPaymentsChurnedUsersUiShowResult(
         autofill_metrics::PaymentsChurnedUsersUiShowResult::kOffTheRecord);

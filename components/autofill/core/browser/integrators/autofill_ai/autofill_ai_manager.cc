@@ -498,8 +498,7 @@ void AutofillAiManager::OnEditedAutofilledField(const FormStructure& form,
 
 void AutofillAiManager::OnFieldTypesDetermined(AutofillManager& manager,
                                                FormGlobalId form_id,
-                                               FieldTypeSource source,
-                                               bool small_forms_were_parsed) {
+                                               FieldTypeSource source) {
   if (const FormStructure* form = manager.FindCachedFormById(form_id)) {
     UpdateLoggerReadinessData(*form);
   }

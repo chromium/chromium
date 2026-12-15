@@ -60,7 +60,7 @@ class MockAutofillAiManager : public AutofillAiManager {
               (override));
   MOCK_METHOD(void,
               OnFieldTypesDetermined,
-              (AutofillManager&, FormGlobalId, FieldTypeSource, bool),
+              (AutofillManager&, FormGlobalId, FieldTypeSource),
               (override));
   MOCK_METHOD(void,
               OnAfterLoadedServerPredictions,

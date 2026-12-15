@@ -120,7 +120,7 @@ class MockAutofillManagerObserver : public AutofillManager::Observer {
 
   MOCK_METHOD(void,
               OnFieldTypesDetermined,
-              (AutofillManager&, FormGlobalId, FieldTypeSource, bool),
+              (AutofillManager&, FormGlobalId, FieldTypeSource),
               (override));
 
   MOCK_METHOD(void,

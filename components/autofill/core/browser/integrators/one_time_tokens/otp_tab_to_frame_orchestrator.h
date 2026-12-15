@@ -54,10 +54,10 @@ class OtpTabToFrameOrchestrator : public OtpManager,
   void OnAfterFormsSeen(AutofillManager& manager,
                         base::span<const FormGlobalId> updated_forms,
                         base::span<const FormGlobalId> removed_forms) override;
-  void OnFieldTypesDetermined(AutofillManager& manager,
-                              FormGlobalId form_id,
-                              AutofillManager::Observer::FieldTypeSource source,
-                              bool small_forms_were_parsed) override;
+  void OnFieldTypesDetermined(
+      AutofillManager& manager,
+      FormGlobalId form_id,
+      AutofillManager::Observer::FieldTypeSource source) override;
   void OnBeforeFocusOnFormField(AutofillManager& manager,
                                 FormGlobalId form_id,
                                 FieldGlobalId field_id) override;

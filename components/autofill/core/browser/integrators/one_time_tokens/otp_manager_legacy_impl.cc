@@ -150,8 +150,7 @@ void OtpManagerLegacyImpl::CancelPendingGetSuggestionsCallbackAsync() {
 void OtpManagerLegacyImpl::OnFieldTypesDetermined(
     AutofillManager& manager,
     FormGlobalId form_id,
-    AutofillManager::Observer::FieldTypeSource source,
-    bool small_forms_were_parsed) {
+    AutofillManager::Observer::FieldTypeSource source) {
   // On non-Android platforms and in tests the backend may be not initialized.
   // Furthermore, do not retrieve or subscribe to OTPs for embedded or inactive
   // frames (such as fenced frames, GuestViews, BFCache, or prerender).

@@ -26,17 +26,12 @@ void AutofillManagerObserverBridge::OnAutofillManagerStateChanged(
 void AutofillManagerObserverBridge::OnFieldTypesDetermined(
     AutofillManager& manager,
     FormGlobalId form,
-    FieldTypeSource source,
-    bool small_forms_were_parsed) {
-  const SEL selector = @selector
-      (onFieldTypesDetermined:forForm:fromSource:smallFormsWereParsed:);
+    FieldTypeSource source) {
+  const SEL selector = @selector(onFieldTypesDetermined:forForm:fromSource:);
   if (![observer_ respondsToSelector:selector]) {
     return;
   }
-  [observer_ onFieldTypesDetermined:manager
-                            forForm:form
-                         fromSource:source
-               smallFormsWereParsed:small_forms_were_parsed];
+  [observer_ onFieldTypesDetermined:manager forForm:form fromSource:source];
 }
 
 void AutofillManagerObserverBridge::OnAfterFormSubmitted(

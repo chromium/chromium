@@ -23,10 +23,10 @@ class WebOtpMetricsLogger final : public AutofillManager::Observer {
   ~WebOtpMetricsLogger() override;
 
   // AutofillManager::Observer:
-  void OnFieldTypesDetermined(AutofillManager& manager,
-                              FormGlobalId form_id,
-                              AutofillManager::Observer::FieldTypeSource source,
-                              bool small_forms_were_parsed) override;
+  void OnFieldTypesDetermined(
+      AutofillManager& manager,
+      FormGlobalId form_id,
+      AutofillManager::Observer::FieldTypeSource source) override;
 
  private:
   const raw_ref<AutofillManager> owner_;

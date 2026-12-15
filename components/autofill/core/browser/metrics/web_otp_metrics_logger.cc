@@ -49,8 +49,7 @@ WebOtpMetricsLogger::~WebOtpMetricsLogger() {
 void WebOtpMetricsLogger::OnFieldTypesDetermined(
     AutofillManager& manager,
     FormGlobalId form_id,
-    AutofillManager::Observer::FieldTypeSource source,
-    bool small_forms_were_parsed) {
+    AutofillManager::Observer::FieldTypeSource source) {
   const FormStructure* form = manager.FindCachedFormById(form_id);
   if (!form) {
     return;

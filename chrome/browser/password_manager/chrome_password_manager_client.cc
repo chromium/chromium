@@ -2254,8 +2254,7 @@ void ChromePasswordManagerClient::OnNonPasswordLoginDetected() {
 void ChromePasswordManagerClient::OnFieldTypesDetermined(
     autofill::AutofillManager& manager,
     autofill::FormGlobalId form_id,
-    FieldTypeSource source,
-    bool small_forms_were_parsed) {
+    FieldTypeSource source) {
   PropagatePredictionsToPasswordManager(manager, form_id, source);
 }
 

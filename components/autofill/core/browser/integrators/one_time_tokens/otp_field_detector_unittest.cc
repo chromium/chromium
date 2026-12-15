@@ -193,8 +193,7 @@ class OtpFieldDetectorAutofillManagerObserverTest
         &TestBrowserAutofillManager::Observer::OnFieldTypesDetermined,
         form.global_id(),
         TestBrowserAutofillManager::Observer::FieldTypeSource::
-            kHeuristicsOrAutocomplete,
-        /*small_forms_were_parsed=*/false);
+            kHeuristicsOrAutocomplete);
   }
 
   void RemoveOtpFromThePage(FormData form) {
@@ -379,8 +378,7 @@ TEST_F(OtpFieldDetectorAutofillManagerObserverTest,
   autofill_manager().NotifyObservers(
       &TestBrowserAutofillManager::Observer::OnFieldTypesDetermined,
       form.global_id(),
-      TestBrowserAutofillManager::Observer::FieldTypeSource::kAutofillServer,
-      /*small_forms_were_parsed=*/false);
+      TestBrowserAutofillManager::Observer::FieldTypeSource::kAutofillServer);
   EXPECT_FALSE(otp_field_detector().IsOtpFieldPresent());
 
   // Reactivation must respect the updated classification.

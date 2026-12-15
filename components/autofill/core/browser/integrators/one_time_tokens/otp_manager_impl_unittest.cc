@@ -145,8 +145,8 @@ class OtpManagerImplTest
     // injected via the test API.
     manager.NotifyObservers(
         &TestBrowserAutofillManager::Observer::OnFieldTypesDetermined, form_id,
-        TestBrowserAutofillManager::Observer::FieldTypeSource::kAutofillAiModel,
-        /*small_forms_were_parsed=*/false);
+        TestBrowserAutofillManager::Observer::FieldTypeSource::
+            kAutofillAiModel);
     const FormStructure* cached_form = manager.FindCachedFormById(form_id);
     if (cached_form && !cached_form->fields().empty()) {
       test_field_ = *cached_form->field(0);
@@ -4533,8 +4533,7 @@ TEST_F(
   autofill_manager().NotifyObservers(
       &TestBrowserAutofillManager::Observer::OnFieldTypesDetermined,
       otp_form_3_id,
-      TestBrowserAutofillManager::Observer::FieldTypeSource::kAutofillServer,
-      /*small_forms_were_parsed=*/false);
+      TestBrowserAutofillManager::Observer::FieldTypeSource::kAutofillServer);
 
   EXPECT_EQ(test_api(otp_manager).gmail_otp_retriever(), nullptr);
   EXPECT_FALSE(test_api(otp_manager).SelectMostRecentToken().has_value());

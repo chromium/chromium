@@ -97,8 +97,7 @@ bool OtpFieldDetector::IsOtpFieldPresent() const {
 
 void OtpFieldDetector::OnFieldTypesDetermined(AutofillManager& manager,
                                               FormGlobalId form,
-                                              FieldTypeSource source,
-                                              bool small_forms_were_parsed) {
+                                              FieldTypeSource source) {
   if (!IsActiveNonEmbeddedDriver(manager.driver())) {
     RemoveFormAndNotifyIfNecessary(form);
     return;

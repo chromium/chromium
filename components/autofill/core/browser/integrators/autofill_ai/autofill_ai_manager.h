@@ -111,8 +111,7 @@ class AutofillAiManager
   // AutofillManager::Observer:
   void OnFieldTypesDetermined(AutofillManager& manager,
                               FormGlobalId form_id,
-                              FieldTypeSource source,
-                              bool small_forms_were_parsed) override;
+                              FieldTypeSource source) override;
   void OnAfterLoadedServerPredictions(
       AutofillManager& manager,
       base::span<const FormGlobalId> forms) override;

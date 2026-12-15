@@ -59,9 +59,9 @@ class FormPredictionsTracker : public AutofillManager::Observer {
   // Maps a form identifier to the number of started but not completed
   // operations. This enables support for interleaved parsing operations.
   // E.g.
-  // OnBeforeFormsSeen({f}, {});  // with `!small_forms_were_parsed`
-  // OnBeforeFormsSeen({f}, {});  // with `small_forms_were_parsed`
-  // OnAfterFormsSeen({f}, {});  // with `!small_forms_were_parsed`
+  // OnBeforeFormsSeen({f}, {});  // first parse
+  // OnBeforeFormsSeen({f}, {});  // second parse
+  // OnAfterFormsSeen({f}, {});   // first parse finishes
   // Now forms_in_parsing_state_ would contain (f, 1) as one more
   // OnAfterFormsSeen call is pending.
   absl::flat_hash_map<FormGlobalId, int> forms_in_parsing_state_;

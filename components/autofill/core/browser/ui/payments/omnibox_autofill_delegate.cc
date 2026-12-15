@@ -130,8 +130,7 @@ OmniboxAutofillDelegate::~OmniboxAutofillDelegate() = default;
 void OmniboxAutofillDelegate::OnFieldTypesDetermined(
     AutofillManager& manager,
     FormGlobalId form_id,
-    AutofillManager::Observer::FieldTypeSource source,
-    bool small_forms_were_parsed) {
+    AutofillManager::Observer::FieldTypeSource source) {
   if (candidate_form_found_) {
     // Candidate already found and awaiting user action asynchronously.
     return;

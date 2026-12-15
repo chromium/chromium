@@ -1515,8 +1515,7 @@ ClipboardExtractedData ClientSideDetectionHostBase::ExtractClipboardData(
 void ClientSideDetectionHostBase::OnFieldTypesDetermined(
     autofill::AutofillManager& manager,
     autofill::FormGlobalId form,
-    FieldTypeSource source,
-    bool small_forms_were_parsed) {
+    FieldTypeSource source) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   MaybeTriggerCreditCardFormPing(
       manager, form, std::nullopt, "OnFieldTypesDetermined",

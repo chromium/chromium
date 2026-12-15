@@ -465,7 +465,7 @@ TEST_F(PaymentsChurnedUsersManagerTest, Metrics_NotShownReason_NoCachedForm) {
   // Trigger OnFieldTypesDetermined with an invalid form id that doesn't exist.
   manager_->OnFieldTypesDetermined(
       autofill_manager(), FormGlobalId(),
-      AutofillManager::Observer::FieldTypeSource::kAutofillServer, false);
+      AutofillManager::Observer::FieldTypeSource::kAutofillServer);
 
   histogram_tester.ExpectUniqueSample(
       "Autofill.PaymentsChurnedUsersUi.ShowResult",

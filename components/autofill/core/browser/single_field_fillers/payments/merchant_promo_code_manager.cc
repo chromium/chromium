@@ -52,8 +52,7 @@ MerchantPromoCodeManager::~MerchantPromoCodeManager() = default;
 void MerchantPromoCodeManager::OnFieldTypesDetermined(
     AutofillManager& manager,
     FormGlobalId form,
-    AutofillManager::Observer::FieldTypeSource source,
-    bool small_forms_were_parsed) {
+    AutofillManager::Observer::FieldTypeSource source) {
   const FormStructure* form_structure = manager.FindCachedFormById(form);
   if (!form_structure) {
     return;

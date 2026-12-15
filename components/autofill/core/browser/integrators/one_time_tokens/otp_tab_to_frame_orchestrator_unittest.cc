@@ -182,8 +182,7 @@ class OtpTabToFrameOrchestratorTest
 
     autofill_manager().NotifyObservers(
         &AutofillManager::Observer::OnFieldTypesDetermined, form_id,
-        AutofillManager::Observer::FieldTypeSource::kAutofillServer,
-        /*small_forms_were_parsed=*/false);
+        AutofillManager::Observer::FieldTypeSource::kAutofillServer);
     return *autofill_manager().FindCachedFormById(form_id);
   }
 
@@ -466,8 +465,7 @@ TEST_F(OtpTabToFrameOrchestratorTest,
   test_api(const_cast<FormStructure&>(form)).SetFieldTypes({NAME_FIRST});
   autofill_manager().NotifyObservers(
       &AutofillManager::Observer::OnFieldTypesDetermined, form.global_id(),
-      AutofillManager::Observer::FieldTypeSource::kAutofillServer,
-      /*small_forms_were_parsed=*/false);
+      AutofillManager::Observer::FieldTypeSource::kAutofillServer);
   EXPECT_EQ(sms_otp_service_->num_subscribers(), 0u);
 
   const FormStructure& form2 = AddOtpForm();
@@ -648,16 +646,14 @@ TEST_F(OtpTabToFrameOrchestratorTest,
   autofill_client().set_last_committed_primary_main_frame_url(GURL(kTestUrl));
   autofill_manager().NotifyObservers(
       &AutofillManager::Observer::OnFieldTypesDetermined, form.global_id(),
-      AutofillManager::Observer::FieldTypeSource::kAutofillServer,
-      /*small_forms_were_parsed=*/false);
+      AutofillManager::Observer::FieldTypeSource::kAutofillServer);
   ASSERT_EQ(sms_otp_service_->num_subscribers(), 1u);
 
   autofill_client().set_last_committed_primary_main_frame_url(
       GURL("http://example.test"));
   autofill_manager().NotifyObservers(
       &AutofillManager::Observer::OnFieldTypesDetermined, form.global_id(),
-      AutofillManager::Observer::FieldTypeSource::kAutofillServer,
-      /*small_forms_were_parsed=*/false);
+      AutofillManager::Observer::FieldTypeSource::kAutofillServer);
   EXPECT_EQ(sms_otp_service_->num_subscribers(), 0u);
 }
 

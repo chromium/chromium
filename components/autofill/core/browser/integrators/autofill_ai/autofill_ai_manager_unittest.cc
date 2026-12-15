@@ -362,8 +362,7 @@ TEST_F(AutofillAiManagerTest, OnFieldTypesDetermined_UpdatesLoggerReadiness) {
 
   autofill_manager().NotifyObservers(
       &AutofillManager::Observer::OnFieldTypesDetermined, form->global_id(),
-      AutofillManager::Observer::FieldTypeSource::kHeuristicsOrAutocomplete,
-      /*small_forms_were_parsed=*/false);
+      AutofillManager::Observer::FieldTypeSource::kHeuristicsOrAutocomplete);
 
   base::HistogramTester histogram_tester;
   manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}, /*allow_prompt=*/true);

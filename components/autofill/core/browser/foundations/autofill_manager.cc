@@ -759,9 +759,7 @@ void AutofillManager::ParseFormsAsyncCommon(
   // To be run on the main thread (accesses member variables).
   auto update_cache = base::BindOnce(
       &AutofillManager::OnFormsParsed, parsing_weak_ptr_factory_.GetWeakPtr(),
-      triggered_by_forms_seen,
-      /*small_forms_were_parsed=*/client().IsTabInActorMode(),
-      std::move(callback));
+      triggered_by_forms_seen, std::move(callback));
 
   // To be run on the main thread (accesses member variables).
   auto run_heuristics_and_update_cache = base::BindOnce(
@@ -918,10 +916,8 @@ void AutofillManager::OnLoadedServerPredictions(
       !form_server_predictions.empty()) {
     PredictionContext context(*this, std::move(forms));
     context.server_predictions = std::move(form_server_predictions);
-    OnFieldTypesDetermined(
-        context, FieldTypeSource::kAutofillServer,
-        /*triggered_by_forms_seen=*/true,
-        /*small_forms_were_parsed=*/client().IsTabInActorMode());
+    OnFieldTypesDetermined(context, FieldTypeSource::kAutofillServer,
+                           /*triggered_by_forms_seen=*/true);
     queried_forms.reserve(context.forms.size());
     for (const FormData& form : context.forms) {
       if (FormStructure* form_structure =
@@ -973,27 +969,23 @@ void AutofillManager::AddCachedAutofillAiPredictions(
   PredictionContext context(*this, {form.ToFormData()});
   context.autofill_ai_predictions = {
       AutofillAiModelPredictions(std::move(predictions))};
-  OnFieldTypesDetermined(
-      context, FieldTypeSource::kAutofillAiModel,
-      /*triggered_by_forms_seen=*/true,
-      /*small_forms_were_parsed=*/client().IsTabInActorMode());
+  OnFieldTypesDetermined(context, FieldTypeSource::kAutofillAiModel,
+                         /*triggered_by_forms_seen=*/true);
 }
 
 void AutofillManager::OnFormsParsed(
     bool triggered_by_forms_seen,
-    bool small_forms_were_parsed,
     base::OnceCallback<void(AutofillManager&, const std::vector<FormData>&)>
         callback,
     PredictionContext context) {
   OnFieldTypesDetermined(context, FieldTypeSource::kHeuristicsOrAutocomplete,
-                         triggered_by_forms_seen, small_forms_were_parsed);
+                         triggered_by_forms_seen);
   std::move(callback).Run(*this, context.forms);
 }
 
 void AutofillManager::OnFieldTypesDetermined(PredictionContext& context,
                                              FieldTypeSource source,
-                                             bool triggered_by_forms_seen,
-                                             bool small_forms_were_parsed) {
+                                             bool triggered_by_forms_seen) {
   switch (source) {
     case FieldTypeSource::kHeuristicsOrAutocomplete:
       CHECK_EQ(context.regex_predictions.size(), context.forms.size());
@@ -1033,8 +1025,7 @@ void AutofillManager::OnFieldTypesDetermined(PredictionContext& context,
       if (const FormStructure* form_structure = FindCachedFormById(form_id)) {
         LogCurrentFieldTypes(form_structure);
       }
-      NotifyObservers(&Observer::OnFieldTypesDetermined, form_id, source,
-                      small_forms_were_parsed);
+      NotifyObservers(&Observer::OnFieldTypesDetermined, form_id, source);
     }
   }
 }

@@ -95,8 +95,7 @@ void OtpTabToFrameOrchestrator::OnAfterFormsSeen(
 void OtpTabToFrameOrchestrator::OnFieldTypesDetermined(
     AutofillManager& manager,
     FormGlobalId form_id,
-    AutofillManager::Observer::FieldTypeSource source,
-    bool small_forms_were_parsed) {
+    AutofillManager::Observer::FieldTypeSource source) {
   if (!owner_->driver().IsActive()) {
     return;
   }
