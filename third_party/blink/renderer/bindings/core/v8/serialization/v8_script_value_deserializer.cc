@@ -76,7 +76,6 @@
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/bindings/v8_per_isolate_data.h"
 #include "third_party/blink/renderer/platform/file_metadata.h"
-#include "third_party/blink/renderer/platform/graphics/dom_node_id.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/text/layout_locale.h"
@@ -797,25 +796,30 @@ ScriptWrappable* V8ScriptValueDeserializer::ReadDOMObject(
           std::move(serialized_script_value_->MojoHandles()[index]));
     }
     case kOffscreenCanvasTransferTag: {
-      uint32_t width = 0, height = 0, canvas_id = 0, client_id = 0, sink_id = 0;
+      uint32_t width = 0, height = 0, has_placeholder = 0;
       SerializedTextDirection serialized_direction =
           SerializedTextDirection::kLtr;
       String locale_string;
       if (!ReadUint32(&width) || !ReadUint32(&height) ||
           !ReadUTF8String(&locale_string) ||
           !ReadUint32Enum<SerializedTextDirection>(&serialized_direction) ||
-          !ReadUint32(&canvas_id) || !ReadUint32(&client_id) ||
-          !ReadUint32(&sink_id)) {
+          !ReadUint32(&has_placeholder)) {
         return nullptr;
       }
-      DOMNodeId placeholder_canvas_id = kInvalidDOMNodeId;
-      if (!base::CheckedNumeric<uint32_t>(canvas_id).AssignIfValid(
-              &placeholder_canvas_id)) {
-        return nullptr;
+      SerializedScriptValue::OffscreenCanvasPlaceholderIds placeholder_ids;
+      if (has_placeholder) {
+        uint32_t index = 0;
+        if (has_placeholder != 1 || !ReadUint32(&index) ||
+            index >= serialized_script_value_->OffscreenCanvasPlaceholders()
+                         .size()) {
+          return nullptr;
+        }
+        placeholder_ids =
+            serialized_script_value_->OffscreenCanvasPlaceholders()[index];
       }
-      OffscreenCanvas* canvas =
-          OffscreenCanvas::Create(GetScriptState(), width, height, client_id,
-                                  sink_id, placeholder_canvas_id);
+      OffscreenCanvas* canvas = OffscreenCanvas::Create(
+          GetScriptState(), width, height, placeholder_ids.client_id,
+          placeholder_ids.sink_id, placeholder_ids.canvas_id);
       canvas->SetLocale(LayoutLocale::Get(AtomicString(locale_string)));
       SerializedTextDirectionSettings direction_setting(serialized_direction);
       canvas->SetTextDirection(direction_setting.GetTextDirection());

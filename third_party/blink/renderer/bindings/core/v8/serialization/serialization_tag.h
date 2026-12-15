@@ -73,10 +73,12 @@ enum SerializationTag : uint8_t {
       'G',  // index:uint32_t -> ImageBitmap. For ImageBitmap transfer
   kElementImageTransferTag =
       'J',  // index:uint32_t -> ElementImage. For ElementImage transfer
-  kOffscreenCanvasTransferTag = 'H',  // index, width, height, id,
-                                      // filter_quality::uint32_t ->
-                                      // OffscreenCanvas. For OffscreenCanvas
-                                      // transfer
+  kOffscreenCanvasTransferTag =
+      'H',  // width:uint32_t, height:uint32_t, locale:WebCoreString,
+            // direction:Uint32Enum, has_placeholder:uint32_t (0 or 1),
+            // [if has_placeholder=1: index:uint32_t into
+            // SerializedScriptValue's offscreen_canvas_placeholders_] ->
+            // OffscreenCanvas. For OffscreenCanvas transfer.
   kReadableStreamTransferTag = 'r',   // index:uint32_t
   kTransformStreamTransferTag = 'm',  // index:uint32_t
   kWritableStreamTransferTag = 'w',   // index:uint32_t

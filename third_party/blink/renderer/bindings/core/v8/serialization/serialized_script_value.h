@@ -52,6 +52,7 @@
 #include "third_party/blink/renderer/core/typed_arrays/array_buffer/array_buffer_contents.h"
 #include "third_party/blink/renderer/platform/bindings/v8_external_memory_accounter.h"
 #include "third_party/blink/renderer/platform/graphics/canvas_drawable_paint_record.h"
+#include "third_party/blink/renderer/platform/graphics/dom_node_id.h"
 #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
 #include "third_party/blink/renderer/platform/wtf/allocator/partitions.h"
 #include "third_party/blink/renderer/platform/wtf/hash_map.h"
@@ -83,6 +84,14 @@ class CORE_EXPORT SerializedScriptValue
   USING_FAST_MALLOC(SerializedScriptValue);
 
  public:
+  // Process-local placeholder DOMNodeId and compositor frame sink IDs stored
+  // out-of-band for same-process OffscreenCanvas transfers.
+  struct OffscreenCanvasPlaceholderIds {
+    DOMNodeId canvas_id = kInvalidDOMNodeId;
+    uint32_t client_id = 0;
+    uint32_t sink_id = 0;
+  };
+
   class Stream final {
     DISALLOW_NEW();
 
@@ -332,6 +341,10 @@ class CORE_EXPORT SerializedScriptValue
   void SetElementImageContentsArray(ElementImageContentsArray contents);
 
   StreamArray& GetStreams() { return streams_; }
+  const Vector<OffscreenCanvasPlaceholderIds>& OffscreenCanvasPlaceholders()
+      const {
+    return offscreen_canvas_placeholders_;
+  }
 
   const v8::SharedValueConveyor* MaybeGetSharedValueConveyor() const;
 
@@ -482,6 +495,7 @@ class CORE_EXPORT SerializedScriptValue
   SharedImmutableArrayBufferContentsArray
       shared_immutable_array_buffers_contents_;
   FileSystemAccessTokensArray file_system_access_tokens_;
+  Vector<OffscreenCanvasPlaceholderIds> offscreen_canvas_placeholders_;
   HashMap<const void* const*, std::unique_ptr<Attachment>> attachments_;
 
   std::optional<v8::SharedValueConveyor> shared_value_conveyor_;

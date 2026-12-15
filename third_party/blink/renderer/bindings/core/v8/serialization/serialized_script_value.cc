@@ -676,7 +676,8 @@ SerializedScriptValue::MaybeGetSharedValueConveyor() const {
 }
 
 bool SerializedScriptValue::IsLockedToAgentCluster() const {
-  return !wasm_modules_.empty() || !shared_array_buffers_contents_.empty() ||
+  return !offscreen_canvas_placeholders_.empty() || !wasm_modules_.empty() ||
+         !shared_array_buffers_contents_.empty() ||
          !shared_immutable_array_buffers_contents_.empty() ||
          std::ranges::any_of(attachments_,
                              [](const auto& entry) {

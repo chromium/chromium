@@ -6,6 +6,7 @@
 
 #include "base/feature_list.h"
 #include "base/numerics/byte_conversions.h"
+#include "base/numerics/safe_conversions.h"
 #include "third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom-blink.h"
 #include "third_party/blink/public/platform/web_blob_info.h"
 #include "third_party/blink/renderer/bindings/core/v8/native_value_traits_impl.h"
@@ -749,9 +750,18 @@ bool V8ScriptValueSerializer::WriteDOMObject(ScriptWrappable* wrappable,
     WriteUint32(canvas->height());
     WriteUTF8String(canvas->GetLocale()->LocaleString());
     WriteUint32Enum(serialized_direction.GetSerializedTextDirection());
-    WriteUint64(canvas->PlaceholderCanvasId());
-    WriteUint32(canvas->ClientId());
-    WriteUint32(canvas->SinkId());
+    const bool has_placeholder = canvas->HasPlaceholderCanvas();
+    WriteUint32(has_placeholder ? 1 : 0);
+    if (has_placeholder) {
+      WriteUint32(base::checked_cast<uint32_t>(
+          serialized_script_value_->offscreen_canvas_placeholders_.size()));
+      serialized_script_value_->offscreen_canvas_placeholders_.push_back(
+          SerializedScriptValue::OffscreenCanvasPlaceholderIds{
+              .canvas_id = canvas->PlaceholderCanvasId(),
+              .client_id = canvas->ClientId(),
+              .sink_id = canvas->SinkId(),
+          });
+    }
     return true;
   }
   if (auto* stream = dispatcher.ToMostDerived<ReadableStream>()) {

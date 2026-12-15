@@ -6,7 +6,6 @@
 
 #include <array>
 #include <limits>
-#include <vector>
 
 #include "base/containers/span.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -87,8 +86,8 @@
 namespace blink {
 namespace {
 
-using ::testing::TestWithParam;
-using ::testing::ValuesIn;
+using ::testing::IsEmpty;
+using ::testing::SizeIs;
 
 v8::Local<v8::Value> RoundTrip(v8::Local<v8::Value> value,
                                V8TestingScope& scope,
@@ -2660,52 +2659,102 @@ TEST(V8ScriptValueSerializerTest, TransferOffscreenCanvasWithMaxPlaceholderId) {
       deserialized);
 }
 
-scoped_refptr<SerializedScriptValue> MakeOffscreenCanvasTransferPayload(
-    base::span<const uint8_t> encoded_canvas_id) {
-  Vector<uint8_t> bytes = {
-      0xff, 0x12,  // Blink version 18
-      0xff, 0x0d,  // V8 version 13
-      0x5c,        // kHostObject
-      0x48,        // kOffscreenCanvasTransferTag ('H')
-      0x0a,        // width = 10
-      0x07,        // height = 7
-      0x00,        // locale = ""
-      0x00,        // direction = kLtr
-  };
-  bytes.append_range(encoded_canvas_id);  // canvas_id (varint)
-  bytes.push_back(0x00);                  // client_id = 0
-  bytes.push_back(0x00);                  // sink_id = 0
-  return SerializedValue(bytes);
+scoped_refptr<SerializedScriptValue> SerializeOffscreenCanvas(
+    V8TestingScope& scope,
+    OffscreenCanvas* canvas) {
+  ScriptState* script_state = scope.GetScriptState();
+  v8::Local<v8::Value> wrapper =
+      ToV8Traits<OffscreenCanvas>::ToV8(script_state, canvas);
+  Transferables transferables;
+  transferables.offscreen_canvases.push_back(canvas);
+
+  V8ScriptValueSerializer::Options serialize_options;
+  serialize_options.transferables = &transferables;
+  V8ScriptValueSerializer serializer(script_state, serialize_options);
+  return serializer.Serialize(wrapper, scope.GetExceptionState());
 }
 
-TEST(V8ScriptValueSerializerTest, DeserializeOffscreenCanvasValidId) {
+TEST(V8ScriptValueSerializerTest,
+     TransferOffscreenCanvasSameProcessPreservesFrameSinkIds) {
   test::TaskEnvironment task_environment;
   V8TestingScope scope;
+  scoped_refptr<SerializedScriptValue> serialized = SerializeOffscreenCanvas(
+      scope, OffscreenCanvas::Create(scope.GetScriptState(), 10, 7,
+                                     /*client_id=*/2, /*sink_id=*/1,
+                                     /*canvas_id=*/519));
+  ASSERT_NE(serialized, nullptr);
+
+  V8ScriptValueDeserializer deserializer(scope.GetScriptState(), serialized);
+  OffscreenCanvas* deserialized = V8OffscreenCanvas::ToWrappable(
+      scope.GetIsolate(), deserializer.Deserialize());
+  ASSERT_NE(deserialized, nullptr);
+  EXPECT_EQ(deserialized->Size(), gfx::Size(10, 7));
+  EXPECT_EQ(deserialized->PlaceholderCanvasId(), 519);
+  EXPECT_EQ(deserialized->ClientId(), 2u);
+  EXPECT_EQ(deserialized->SinkId(), 1u);
+}
+
+TEST(V8ScriptValueSerializerTest,
+     TransferStandaloneOffscreenCanvasNotLockedToAgentCluster) {
+  test::TaskEnvironment task_environment;
+  V8TestingScope scope;
+  scoped_refptr<SerializedScriptValue> serialized = SerializeOffscreenCanvas(
+      scope, OffscreenCanvas::Create(scope.GetScriptState(), 10, 7));
+  ASSERT_NE(serialized, nullptr);
+  EXPECT_FALSE(serialized->IsLockedToAgentCluster());
+  EXPECT_THAT(serialized->OffscreenCanvasPlaceholders(), IsEmpty());
+}
+
+TEST(V8ScriptValueSerializerTest,
+     TransferPlaceholderOffscreenCanvasLocksToAgentCluster) {
+  test::TaskEnvironment task_environment;
+  V8TestingScope scope;
+  scoped_refptr<SerializedScriptValue> serialized = SerializeOffscreenCanvas(
+      scope, OffscreenCanvas::Create(scope.GetScriptState(), 10, 7,
+                                     /*client_id=*/2, /*sink_id=*/1,
+                                     /*canvas_id=*/519));
+  ASSERT_NE(serialized, nullptr);
+  EXPECT_TRUE(serialized->IsLockedToAgentCluster());
+  EXPECT_THAT(serialized->OffscreenCanvasPlaceholders(), SizeIs(1));
+}
+
+TEST(V8ScriptValueSerializerTest,
+     DeserializeWireOnlyStandaloneOffscreenCanvas) {
+  test::TaskEnvironment task_environment;
+  V8TestingScope scope;
+  scoped_refptr<SerializedScriptValue> serialized = SerializeOffscreenCanvas(
+      scope, OffscreenCanvas::Create(scope.GetScriptState(), 10, 7));
+  ASSERT_NE(serialized, nullptr);
+
   V8ScriptValueDeserializer deserializer(
-      scope.GetScriptState(), MakeOffscreenCanvasTransferPayload({0x01}));
+      scope.GetScriptState(),
+      SerializedScriptValue::Create(serialized->GetWireData()));
   OffscreenCanvas* deserialized = V8OffscreenCanvas::ToWrappable(
       scope.GetIsolate(), deserializer.Deserialize());
   EXPECT_FALSE(deserializer.HasError());
   ASSERT_NE(deserialized, nullptr);
   EXPECT_EQ(deserialized->Size(), gfx::Size(10, 7));
-  EXPECT_EQ(deserialized->PlaceholderCanvasId(), 1);
+  EXPECT_EQ(deserialized->PlaceholderCanvasId(), kInvalidDOMNodeId);
+  EXPECT_FALSE(deserialized->HasPlaceholderCanvas());
+  EXPECT_EQ(deserialized->ClientId(), 0u);
+  EXPECT_EQ(deserialized->SinkId(), 0u);
 }
 
-using DeserializeOffscreenCanvasInvalidIdTest =
-    TestWithParam<std::vector<uint8_t>>;
-INSTANTIATE_TEST_SUITE_P(
-    ,
-    DeserializeOffscreenCanvasInvalidIdTest,
-    ValuesIn<std::vector<uint8_t>>({
-        {0xff, 0xff, 0xff, 0xff, 0x0f},  // 0xffffffff (-1, deleted sentinel)
-        {0xfe, 0xff, 0xff, 0xff, 0x0f},  // 0xfffffffe (-2)
-        {0x80, 0x80, 0x80, 0x80, 0x08},  // 0x80000000 (INT_MIN)
-    }));
-TEST_P(DeserializeOffscreenCanvasInvalidIdTest, ReturnsNullWithError) {
+TEST(V8ScriptValueSerializerTest,
+     DeserializeWireOnlyPlaceholderOffscreenCanvasReturnsNullWithError) {
   test::TaskEnvironment task_environment;
   V8TestingScope scope;
+  scoped_refptr<SerializedScriptValue> serialized = SerializeOffscreenCanvas(
+      scope, OffscreenCanvas::Create(scope.GetScriptState(), 10, 7,
+                                     /*client_id=*/2, /*sink_id=*/1,
+                                     /*canvas_id=*/519));
+  ASSERT_NE(serialized, nullptr);
+
+  // Reconstructing from raw wire bytes drops out-of-band placeholder entries,
+  // simulating receipt from another renderer process.
   V8ScriptValueDeserializer deserializer(
-      scope.GetScriptState(), MakeOffscreenCanvasTransferPayload(GetParam()));
+      scope.GetScriptState(),
+      SerializedScriptValue::Create(serialized->GetWireData()));
   EXPECT_TRUE(deserializer.Deserialize()->IsNull());
   EXPECT_TRUE(deserializer.HasError());
 }
