@@ -256,6 +256,9 @@ export class SettingsUiElement extends SettingsUiElementBase {
   protected onSearchChanged_(e: CustomEvent<string>) {
     if (this.isSettingsSearch2026Enabled_) {
       this.lastSearchQuery_ = e.detail;
+      if (this.$.toolbar.getSearchField().isSearchFocused()) {
+        this.getSearchDropdown_().show();
+      }
       return;
     }
 
@@ -275,6 +278,48 @@ export class SettingsUiElement extends SettingsUiElementBase {
     const dropdown = this.shadowRoot.querySelector('settings-search-dropdown');
     assert(dropdown);
     return dropdown;
+  }
+
+  /**
+   * Reopens the search dropdown when the search field is clicked while it
+   * already has focus, e.g. after navigating to a result.
+   */
+  protected onToolbarClick_(e: Event) {
+    if (this.isSettingsSearch2026Enabled_ &&
+        this.$.toolbar.getSearchField().isSearchFocused()) {
+      this.showSearchDropdownIfInSearchField_(e);
+    }
+  }
+
+  /**
+   * Reopens the search dropdown when focus enters the search field. Focus
+   * moving between the search field's own controls doesn't fire 'focusin' on
+   * the toolbar, so this also covers focus that enters through the clear
+   * button on Shift+Tab.
+   */
+  protected onToolbarFocusin_(e: Event) {
+    if (this.isSettingsSearch2026Enabled_) {
+      this.showSearchDropdownIfInSearchField_(e);
+    }
+  }
+
+  /**
+   * Hides the search dropdown when focus leaves the toolbar, e.g. on a click
+   * outside or on Tab. Focus moving between the toolbar's own controls doesn't
+   * fire 'focusout' on the toolbar.
+   */
+  protected onToolbarFocusout_() {
+    if (this.isSettingsSearch2026Enabled_) {
+      this.getSearchDropdown_().hide();
+    }
+  }
+
+  /** Shows the search dropdown if `e` comes from the search field. */
+  private showSearchDropdownIfInSearchField_(e: Event) {
+    assert(this.isSettingsSearch2026Enabled_);
+    if (e.composedPath().includes(this.$.toolbar.getSearchField())) {
+      this.getSearchDropdown_().show();
+    }
   }
 
   /**
