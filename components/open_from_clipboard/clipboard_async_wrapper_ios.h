@@ -11,9 +11,9 @@
 
 using PasteboardCallback = base::OnceCallback<void(UIPasteboard*)>;
 
-// Asynchronously retrieves `UIPasteboard.generalPasteboard` on a
+// Asynchronously retrieves `UIPasteboard.generalPasteboard` on a shared
 // `base::MayBlock()` sequenced task runner and invokes `callback` with the
-// pasteboard on the calling sequence.
+// pasteboard on the calling sequence in FIFO order.
 void GetGeneralPasteboard(PasteboardCallback callback);
 
 #endif  // COMPONENTS_OPEN_FROM_CLIPBOARD_CLIPBOARD_ASYNC_WRAPPER_IOS_H_

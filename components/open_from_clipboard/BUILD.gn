@@ -101,6 +101,9 @@ source_set("unit_tests") {
       "//ui/base/clipboard:clipboard_test_support",
     ]
   } else {
-    sources += [ "clipboard_recent_content_ios_unittest.mm" ]
+    sources += [
+      "clipboard_async_wrapper_ios_unittest.mm",
+      "clipboard_recent_content_ios_unittest.mm",
+    ]
   }
 }
