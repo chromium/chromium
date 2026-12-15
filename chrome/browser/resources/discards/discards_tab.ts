@@ -2,21 +2,20 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://resources/js/action_link.js';
+import 'ui/webui/resources/js/action_link.js';
 import '/strings.m.js';
 
 import {LifecycleUnitDiscardReason, LifecycleUnitLoadingState, LifecycleUnitState} from 'chrome/browser/resource_coordinator/lifecycle_unit_state.mojom-webui.js';
+import {boolToString, durationToString, getOrCreateDetailsProvider} from 'chrome/browser/resources/discards/discards.js';
+import {getCss} from 'chrome/browser/resources/discards/discards_tab.css.js';
+import {getHtml} from 'chrome/browser/resources/discards/discards_tab.html.js';
+import {SortedTableMixinLit} from 'chrome/browser/resources/discards/sorted_table_mixin_lit.js';
 import type {DetailsProviderRemote, TabDiscardsInfo} from 'chrome/browser/ui/webui/discards/discards.mojom-webui.js';
 import {CanFreeze, LifecycleUnitVisibility} from 'chrome/browser/ui/webui/discards/discards.mojom-webui.js';
-import {assertNotReached, assertNotReachedCase} from 'chrome://resources/js/assert.js';
-import {getFaviconForPageURL} from 'chrome://resources/js/icon.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import {boolToString, durationToString, getOrCreateDetailsProvider} from './discards.js';
-import {getCss} from './discards_tab.css.js';
-import {getHtml} from './discards_tab.html.js';
-import {SortedTableMixinLit} from './sorted_table_mixin_lit.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import {assertNotReached, assertNotReachedCase} from 'ui/webui/resources/js/assert.js';
+import {getFaviconForPageURL} from 'ui/webui/resources/js/icon.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
 
 function compareByTitle(a: TabDiscardsInfo, b: TabDiscardsInfo): number {
   const val1 = a.title.toLowerCase();

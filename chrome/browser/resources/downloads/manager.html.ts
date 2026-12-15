@@ -2,11 +2,10 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {CrInfiniteListElement} from '//resources/cr_elements/cr_infinite_list/cr_infinite_list.js';
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
-
-import type {MojomData} from './data.js';
-import type {DownloadsManagerElement} from './manager.js';
+import type {MojomData} from 'chrome/browser/resources/downloads/data.js';
+import type {DownloadsManagerElement} from 'chrome/browser/resources/downloads/manager.js';
+import {html} from 'third_party/lit/v3_0/lit.rollup.js';
+import type {CrInfiniteListElement} from 'ui/webui/resources/cr_elements/cr_infinite_list/cr_infinite_list.js';
 
 export interface TemplatizedDomNodes {
   downloadsList: CrInfiniteListElement<MojomData>;

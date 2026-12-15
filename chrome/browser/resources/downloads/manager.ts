@@ -2,33 +2,32 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import 'chrome/browser/resources/downloads/bypass_warning_confirmation_dialog.js';
+import 'chrome/browser/resources/downloads/item.js';
+import 'chrome/browser/resources/downloads/toolbar.js';
+import 'ui/webui/resources/cr_components/managed_footnote/managed_footnote.js';
+import 'ui/webui/resources/cr_elements/cr_button/cr_button.js';
+import 'ui/webui/resources/cr_elements/cr_infinite_list/cr_infinite_list.js';
 import '/strings.m.js';
-import './bypass_warning_confirmation_dialog.js';
-import './item.js';
-import './toolbar.js';
-import 'chrome://resources/cr_components/managed_footnote/managed_footnote.js';
-import 'chrome://resources/cr_elements/cr_button/cr_button.js';
-import 'chrome://resources/cr_elements/cr_infinite_list/cr_infinite_list.js';
 
+import type {MojomData} from 'chrome/browser/resources/downloads/data.js';
+import {getCss} from 'chrome/browser/resources/downloads/manager.css.js';
+import {getHtml} from 'chrome/browser/resources/downloads/manager.html.js';
+import {SearchService} from 'chrome/browser/resources/downloads/search_service.js';
+import type {DownloadsToolbarElement} from 'chrome/browser/resources/downloads/toolbar.js';
 import {browserProxyFactory} from 'chrome/browser/ui/webui/downloads/downloads.mojom-webui.js';
 import type {BrowserProxy} from 'chrome/browser/ui/webui/downloads/downloads.mojom-webui.js';
-import {ColorChangeUpdater, COLORS_CSS_SELECTOR} from 'chrome://resources/cr_components/color_change_listener/colors_css_updater.js';
-import {getInstance as getAnnouncerInstance} from 'chrome://resources/cr_elements/cr_a11y_announcer/cr_a11y_announcer.js';
-import type {CrInfiniteListElement} from 'chrome://resources/cr_elements/cr_infinite_list/cr_infinite_list.js';
-import {getToastManager} from 'chrome://resources/cr_elements/cr_toast/cr_toast_manager.js';
-import {FindShortcutMixinLit} from 'chrome://resources/cr_elements/find_shortcut_mixin_lit.js';
-import {assert} from 'chrome://resources/js/assert.js';
-import {EventTracker} from 'chrome://resources/js/event_tracker.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import type {MojomData} from './data.js';
-import {getCss} from './manager.css.js';
-import {getHtml} from './manager.html.js';
-import {SearchService} from './search_service.js';
-import type {DownloadsToolbarElement} from './toolbar.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
+import {ColorChangeUpdater, COLORS_CSS_SELECTOR} from 'ui/webui/resources/cr_components/color_change_listener/colors_css_updater.js';
+import {getInstance as getAnnouncerInstance} from 'ui/webui/resources/cr_elements/cr_a11y_announcer/cr_a11y_announcer.js';
+import type {CrInfiniteListElement} from 'ui/webui/resources/cr_elements/cr_infinite_list/cr_infinite_list.js';
+import {getToastManager} from 'ui/webui/resources/cr_elements/cr_toast/cr_toast_manager.js';
+import {FindShortcutMixinLit} from 'ui/webui/resources/cr_elements/find_shortcut_mixin_lit.js';
+import {assert} from 'ui/webui/resources/js/assert.js';
+import {EventTracker} from 'ui/webui/resources/js/event_tracker.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
+import {PromiseResolver} from 'ui/webui/resources/js/promise_resolver.js';
 
 export interface DownloadsManagerElement {
   $: {

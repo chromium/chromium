@@ -2,19 +2,18 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://resources/cr_elements/cr_page_selector/cr_page_selector.js';
-import 'chrome://resources/cr_elements/cr_tabs/cr_tabs.js';
-import './database_tab.js';
-import './discards_tab.js';
-import './graph_tab.js';
-import './memory_tab.js';
+import 'chrome/browser/resources/discards/database_tab.js';
+import 'chrome/browser/resources/discards/discards_tab.js';
+import 'chrome/browser/resources/discards/graph_tab.js';
+import 'chrome/browser/resources/discards/memory_tab.js';
+import 'ui/webui/resources/cr_elements/cr_page_selector/cr_page_selector.js';
+import 'ui/webui/resources/cr_elements/cr_tabs/cr_tabs.js';
 
-import {CrRouter} from 'chrome://resources/js/cr_router.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import {getCss} from './discards_main.css.js';
-import {getHtml} from './discards_main.html.js';
+import {getCss} from 'chrome/browser/resources/discards/discards_main.css.js';
+import {getHtml} from 'chrome/browser/resources/discards/discards_main.html.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
+import {CrRouter} from 'ui/webui/resources/js/cr_router.js';
 
 export class DiscardsMainElement extends CrLitElement {
   static get is() {

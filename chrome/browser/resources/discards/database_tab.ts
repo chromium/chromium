@@ -2,19 +2,18 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://resources/cr_elements/cr_input/cr_input.js';
-import 'chrome://resources/cr_elements/icons.html.js';
-import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
+import 'ui/webui/resources/cr_elements/cr_icon/cr_icon.js';
+import 'ui/webui/resources/cr_elements/cr_input/cr_input.js';
+import 'ui/webui/resources/cr_elements/icons.html.js';
 
+import {getCss} from 'chrome/browser/resources/discards/database_tab.css.js';
+import {getHtml} from 'chrome/browser/resources/discards/database_tab.html.js';
+import {boolToString, durationToString, getOrCreateSiteDataProvider, secondsToString} from 'chrome/browser/resources/discards/discards.js';
+import {SortedTableMixinLit} from 'chrome/browser/resources/discards/sorted_table_mixin_lit.js';
 import type {SiteDataDatabaseSize, SiteDataEntry, SiteDataFeature, SiteDataProviderRemote} from 'chrome/browser/ui/webui/discards/site_data.mojom-webui.js';
-import type {CrInputElement} from 'chrome://resources/cr_elements/cr_input/cr_input.js';
-import {assert, assertNotReached} from 'chrome://resources/js/assert.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import {getCss} from './database_tab.css.js';
-import {getHtml} from './database_tab.html.js';
-import {boolToString, durationToString, getOrCreateSiteDataProvider, secondsToString} from './discards.js';
-import {SortedTableMixinLit} from './sorted_table_mixin_lit.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import type {CrInputElement} from 'ui/webui/resources/cr_elements/cr_input/cr_input.js';
+import {assert, assertNotReached} from 'ui/webui/resources/js/assert.js';
 
 /**
  * Compares two db rows by their origin.

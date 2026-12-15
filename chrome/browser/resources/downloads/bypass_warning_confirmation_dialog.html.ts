@@ -2,9 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
-
-import type {DownloadsBypassWarningConfirmationDialogElement} from './bypass_warning_confirmation_dialog.js';
+import type {DownloadsBypassWarningConfirmationDialogElement} from 'chrome/browser/resources/downloads/bypass_warning_confirmation_dialog.js';
+import {html} from 'third_party/lit/v3_0/lit.rollup.js';
 
 export function getHtml(this: DownloadsBypassWarningConfirmationDialogElement) {
   return html`<!--_html_template_start_-->

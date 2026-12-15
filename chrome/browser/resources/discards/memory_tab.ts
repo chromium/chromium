@@ -2,18 +2,17 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://resources/cr_elements/cr_button/cr_button.js';
+import 'ui/webui/resources/cr_elements/cr_button/cr_button.js';
 
+import {getOrCreateDetailsProvider} from 'chrome/browser/resources/discards/discards.js';
+import type {MetricDef} from 'chrome/browser/resources/discards/memory_section_defs.js';
+import {SECTION_DEFS} from 'chrome/browser/resources/discards/memory_section_defs.js';
+import {getCss} from 'chrome/browser/resources/discards/memory_tab.css.js';
+import {getHtml} from 'chrome/browser/resources/discards/memory_tab.html.js';
+import {SortedTableMixinLit} from 'chrome/browser/resources/discards/sorted_table_mixin_lit.js';
 import type {DetailsProviderRemote, ProcessDescription} from 'chrome/browser/ui/webui/discards/discards.mojom-webui.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {ProcessMemoryDump} from 'services/resource_coordinator/public/mojom/memory_instrumentation/memory_instrumentation.mojom-webui.js';
-
-import {getOrCreateDetailsProvider} from './discards.js';
-import type {MetricDef} from './memory_section_defs.js';
-import {SECTION_DEFS} from './memory_section_defs.js';
-import {getCss} from './memory_tab.css.js';
-import {getHtml} from './memory_tab.html.js';
-import {SortedTableMixinLit} from './sorted_table_mixin_lit.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
 
 /**
  * Represents a single row in the expanded metric breakdown table for a process

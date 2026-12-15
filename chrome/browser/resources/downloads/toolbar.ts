@@ -2,26 +2,25 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://resources/cr_elements/cr_button/cr_button.js';
-import 'chrome://resources/cr_elements/cr_toolbar/cr_toolbar.js';
-import 'chrome://resources/cr_elements/icons.html.js';
-import 'chrome://resources/cr_elements/cr_shared_vars.css.js';
-import 'chrome://resources/js/util.js';
+import 'ui/webui/resources/cr_elements/cr_button/cr_button.js';
+import 'ui/webui/resources/cr_elements/cr_shared_vars.css.js';
+import 'ui/webui/resources/cr_elements/cr_toolbar/cr_toolbar.js';
+import 'ui/webui/resources/cr_elements/icons.html.js';
+import 'ui/webui/resources/js/util.js';
 import '/strings.m.js';
 
+import type {MojomData} from 'chrome/browser/resources/downloads/data.js';
+import {SearchService} from 'chrome/browser/resources/downloads/search_service.js';
+import {getCss} from 'chrome/browser/resources/downloads/toolbar.css.js';
+import {getHtml} from 'chrome/browser/resources/downloads/toolbar.html.js';
 import {browserProxyFactory} from 'chrome/browser/ui/webui/downloads/downloads.mojom-webui.js';
 import type {BrowserProxy} from 'chrome/browser/ui/webui/downloads/downloads.mojom-webui.js';
-import {getToastManager} from 'chrome://resources/cr_elements/cr_toast/cr_toast_manager.js';
-import type {CrToolbarElement} from 'chrome://resources/cr_elements/cr_toolbar/cr_toolbar.js';
-import {assert} from 'chrome://resources/js/assert.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import type {MojomData} from './data.js';
-import {SearchService} from './search_service.js';
-import {getCss} from './toolbar.css.js';
-import {getHtml} from './toolbar.html.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
+import {getToastManager} from 'ui/webui/resources/cr_elements/cr_toast/cr_toast_manager.js';
+import type {CrToolbarElement} from 'ui/webui/resources/cr_elements/cr_toolbar/cr_toolbar.js';
+import {assert} from 'ui/webui/resources/js/assert.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
 
 export interface DownloadsToolbarElement {
   $: {

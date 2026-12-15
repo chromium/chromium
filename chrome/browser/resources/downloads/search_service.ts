@@ -4,7 +4,7 @@
 
 import {browserProxyFactory} from 'chrome/browser/ui/webui/downloads/downloads.mojom-webui.js';
 import type {BrowserProxy} from 'chrome/browser/ui/webui/downloads/downloads.mojom-webui.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
 
 export class SearchService {
   private searchTerms_: string[] = [];
