@@ -439,6 +439,11 @@ class MEDIA_EXPORT AudioRendererImpl
 
   bool render_muted_audio_ = false;
 
+  // Initialized once in the constructor so audio-thread callbacks can copy it
+  // without calling `weak_factory_.GetWeakPtr()`. Must be declared before
+  // `weak_factory_`.
+  base::WeakPtr<AudioRendererImpl> weak_this_;
+
   // NOTE: Weak pointers must be invalidated before all other member variables.
   base::WeakPtrFactory<AudioRendererImpl> weak_factory_{this};
 };

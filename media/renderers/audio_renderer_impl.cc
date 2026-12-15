@@ -281,12 +281,17 @@ AudioRendererImpl::AudioRendererImpl(
       speech_recognition_client_(speech_recognition_client) {
 #endif
   DCHECK(create_audio_decoders_cb_);
+  // Initialize `weak_this_` before exposing `this` to PowerMonitor or any
+  // callbacks; `weak_factory_` is only invalidated in `~AudioRendererImpl()`
+  // after both sinks have stopped, so copying `weak_this_` on the audio
+  // thread is safe.
+  weak_this_ = weak_factory_.GetWeakPtr();
+
   // PowerObserver's must be added and removed from the same thread, but we
   // won't remove the observer until we're destructed on |task_runner_| so we
   // must post it here if we're on the wrong thread.
   if (task_runner_->RunsTasksInCurrentSequence()) {
-    base::PowerMonitor::GetInstance()->GetInstance()->AddPowerSuspendObserver(
-        this);
+    base::PowerMonitor::GetInstance()->AddPowerSuspendObserver(this);
   } else {
     // Safe to post this without a WeakPtr because this class must be destructed
     // on the same thread and construction has not completed yet.
@@ -304,8 +309,7 @@ AudioRendererImpl::AudioRendererImpl(
 AudioRendererImpl::~AudioRendererImpl() {
   DVLOG(1) << __func__;
   DCHECK(task_runner_->RunsTasksInCurrentSequence());
-  base::PowerMonitor::GetInstance()->GetInstance()->RemovePowerSuspendObserver(
-      this);
+  base::PowerMonitor::GetInstance()->RemovePowerSuspendObserver(this);
 
   // If Render() is in progress, this call will wait for Render() to finish.
   // After this call, the |sink_| will not call back into |this| anymore.
@@ -394,11 +398,13 @@ void AudioRendererImpl::StopRendering_Locked(
     return;
   }
 
-  base::AutoUnlock auto_unlock(lock_);
-  if (volume_ || render_muted_audio_) {
-    sink_->Pause(pause_reason);
-  } else {
-    null_sink_->Pause(pause_reason);
+  {
+    base::AutoUnlock auto_unlock(lock_);
+    if (volume_ || render_muted_audio_) {
+      sink_->Pause(pause_reason);
+    } else {
+      null_sink_->Pause(pause_reason);
+    }
   }
 
   stop_rendering_time_ = last_render_time_;
@@ -543,8 +549,8 @@ void AudioRendererImpl::DoFlush_Locked() {
   DCHECK_EQ(state_, kFlushed);
 
   ended_timestamp_ = kInfiniteDuration;
-  audio_decoder_stream_->Reset(base::BindOnce(
-      &AudioRendererImpl::ResetDecoderDone, weak_factory_.GetWeakPtr()));
+  audio_decoder_stream_->Reset(
+      base::BindOnce(&AudioRendererImpl::ResetDecoderDone, weak_this_));
 }
 
 void AudioRendererImpl::ResetDecoderDone() {
@@ -617,15 +623,14 @@ void AudioRendererImpl::Initialize(DemuxerStream* stream,
   // Retrieve hardware device parameters asynchronously so we don't block the
   // media thread on synchronous IPC.
   sink_->GetOutputDeviceInfoAsync(
-      base::BindOnce(&AudioRendererImpl::OnDeviceInfoReceived,
-                     weak_factory_.GetWeakPtr(), demuxer_stream_, cdm_context));
+      base::BindOnce(&AudioRendererImpl::OnDeviceInfoReceived, weak_this_,
+                     demuxer_stream_, cdm_context));
 
 #if !BUILDFLAG(IS_ANDROID)
   if (speech_recognition_client_) {
     speech_recognition_client_->SetOnReadyCallback(
-        base::BindPostTaskToCurrentDefault(
-            base::BindOnce(&AudioRendererImpl::EnableSpeechRecognition,
-                           weak_factory_.GetWeakPtr())));
+        base::BindPostTaskToCurrentDefault(base::BindOnce(
+            &AudioRendererImpl::EnableSpeechRecognition, weak_this_)));
   }
 #endif
 }
@@ -780,8 +785,8 @@ void AudioRendererImpl::OnDeviceInfoReceived(
           output_config.target_output_sample_format),
       task_runner_, create_audio_decoders_cb_, media_log_);
 
-  audio_decoder_stream_->set_config_change_observer(base::BindRepeating(
-      &AudioRendererImpl::OnConfigChange, weak_factory_.GetWeakPtr()));
+  audio_decoder_stream_->set_config_change_observer(
+      base::BindRepeating(&AudioRendererImpl::OnConfigChange, weak_this_));
 
   DVLOG(1) << __func__ << ": is_passthrough_=" << is_passthrough_
            << " codec=" << codec
@@ -811,12 +816,10 @@ void AudioRendererImpl::OnDeviceInfoReceived(
   audio_decoder_stream_->Initialize(
       stream,
       base::BindOnce(&AudioRendererImpl::OnAudioDecoderStreamInitialized,
-                     weak_factory_.GetWeakPtr()),
+                     weak_this_),
       cdm_context,
-      base::BindRepeating(&AudioRendererImpl::OnStatisticsUpdate,
-                          weak_factory_.GetWeakPtr()),
-      base::BindRepeating(&AudioRendererImpl::OnWaiting,
-                          weak_factory_.GetWeakPtr()));
+      base::BindRepeating(&AudioRendererImpl::OnStatisticsUpdate, weak_this_),
+      base::BindRepeating(&AudioRendererImpl::OnWaiting, weak_this_));
 }
 
 void AudioRendererImpl::OnAudioDecoderStreamInitialized(bool success) {
@@ -1109,9 +1112,8 @@ void AudioRendererImpl::DecodedAudioReady(
     // Asynchronously reconfigure the sink with the new parameters.
     {
       base::AutoUnlock auto_unlock(lock_);
-      sink_->GetOutputDeviceInfoAsync(
-          base::BindOnce(&AudioRendererImpl::OnSourceChannelCountChanged,
-                         weak_factory_.GetWeakPtr()));
+      sink_->GetOutputDeviceInfoAsync(base::BindOnce(
+          &AudioRendererImpl::OnSourceChannelCountChanged, weak_this_));
     }
   }
 
@@ -1280,7 +1282,7 @@ bool AudioRendererImpl::HandleDecodedBuffer_Locked(
   last_audio_memory_usage_ = memory_usage;
   task_runner_->PostTask(FROM_HERE,
                          base::BindOnce(&AudioRendererImpl::OnStatisticsUpdate,
-                                        weak_factory_.GetWeakPtr(), stats));
+                                        weak_this_, stats));
 
   switch (state_) {
     case kUninitialized:
@@ -1301,8 +1303,8 @@ bool AudioRendererImpl::HandleDecodedBuffer_Locked(
         // proper state transitions for higher levels.
         if (should_render_end_of_stream) {
           task_runner_->PostTask(
-              FROM_HERE, base::BindOnce(&AudioRendererImpl::OnPlaybackEnded,
-                                        weak_factory_.GetWeakPtr()));
+              FROM_HERE,
+              base::BindOnce(&AudioRendererImpl::OnPlaybackEnded, weak_this_));
         }
         return false;
       }
@@ -1329,8 +1331,8 @@ void AudioRendererImpl::AttemptRead_Locked() {
   // block audio rendering for an extended period of time.
   // |audio_decoder_stream_| is only accessed on |task_runner_| so this is safe.
   base::AutoUnlock auto_unlock(lock_);
-  audio_decoder_stream_->Read(base::BindOnce(
-      &AudioRendererImpl::DecodedAudioReady, weak_factory_.GetWeakPtr()));
+  audio_decoder_stream_->Read(
+      base::BindOnce(&AudioRendererImpl::DecodedAudioReady, weak_this_));
 }
 
 bool AudioRendererImpl::CanRead_Locked() {
@@ -1643,17 +1645,17 @@ int AudioRendererImpl::Render(base::TimeDelta delay,
     }
 
     if (CanRead_Locked()) {
-      task_runner_->PostTask(FROM_HERE,
-                             base::BindOnce(&AudioRendererImpl::AttemptRead,
-                                            weak_factory_.GetWeakPtr()));
+      task_runner_->PostTask(
+          FROM_HERE,
+          base::BindOnce(&AudioRendererImpl::AttemptRead, weak_this_));
     }
 
     if (audio_clock_->front_timestamp() >= ended_timestamp_ &&
         !rendered_end_of_stream_) {
       rendered_end_of_stream_ = true;
-      task_runner_->PostTask(FROM_HERE,
-                             base::BindOnce(&AudioRendererImpl::OnPlaybackEnded,
-                                            weak_factory_.GetWeakPtr()));
+      task_runner_->PostTask(
+          FROM_HERE,
+          base::BindOnce(&AudioRendererImpl::OnPlaybackEnded, weak_this_));
     }
   }
 
@@ -1666,9 +1668,8 @@ void AudioRendererImpl::OnRenderError() {
 
   // Post to |task_runner_| as this is called on the audio callback thread.
   task_runner_->PostTask(
-      FROM_HERE,
-      base::BindOnce(&AudioRendererImpl::OnPlaybackError,
-                     weak_factory_.GetWeakPtr(), AUDIO_RENDERER_ERROR));
+      FROM_HERE, base::BindOnce(&AudioRendererImpl::OnPlaybackError, weak_this_,
+                                AUDIO_RENDERER_ERROR));
 }
 
 void AudioRendererImpl::HandleAbortedReadOrDecodeError(PipelineStatus status) {
@@ -1740,7 +1741,7 @@ void AudioRendererImpl::SetBufferingState_Locked(
 
   task_runner_->PostTask(
       FROM_HERE, base::BindOnce(&AudioRendererImpl::OnBufferingStateChange,
-                                weak_factory_.GetWeakPtr(), buffering_state_));
+                                weak_this_, buffering_state_));
 }
 
 void AudioRendererImpl::ConfigureChannelMask() {
@@ -1779,8 +1780,8 @@ void AudioRendererImpl::EnableSpeechRecognition() {
 #if !BUILDFLAG(IS_ANDROID)
   DCHECK(task_runner_->RunsTasksInCurrentSequence());
   MEDIA_LOG(INFO, media_log_) << "Enabling transcription.";
-  transcribe_audio_callback_ = base::BindRepeating(
-      &AudioRendererImpl::TranscribeAudio, weak_factory_.GetWeakPtr());
+  transcribe_audio_callback_ =
+      base::BindRepeating(&AudioRendererImpl::TranscribeAudio, weak_this_);
 #endif
 }
 
