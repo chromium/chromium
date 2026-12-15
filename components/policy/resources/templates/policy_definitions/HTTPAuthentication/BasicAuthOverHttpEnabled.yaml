@@ -24,6 +24,7 @@ owners:
 schema:
   type: boolean
 supported_on:
+- android:161-
 - chrome.*:88-
 - chrome_os:88-
 tags: []
