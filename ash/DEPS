@@ -16,7 +16,6 @@ include_rules = [
   "+components/discardable_memory/public",
   "+components/discardable_memory/service/discardable_shared_memory_manager.h",
   "+components/feedback",
-  "+components/fullscreen_control",
   "+components/global_media_controls",
   "+components/language/core/browser/pref_names.h",
   "+components/language/core/common/locale_util.h",

@@ -709,14 +709,6 @@ BASE_FEATURE(kForceOnDeviceAppControlsForAllRegions,
 // For more info, see go/crosforest.
 BASE_FEATURE(kForestFeature, base::FEATURE_ENABLED_BY_DEFAULT);
 
-// When enabled, there will be an alert bubble showing up when the device
-// returns from low brightness (e.g., sleep, closed cover) without a lock screen
-// and the active window is in fullscreen.
-// TODO(crbug.com/40140761): Remove this after the feature is launched.
-BASE_FEATURE(kFullscreenAlertBubble,
-             "EnableFullscreenBubble",
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
 // Controls whether the fwupd dbus client should be active. This is used only
 // for testing to prevent the fwupd service from spooling and re-activating
 // powerd service.
@@ -2071,10 +2063,6 @@ bool ShouldForceEnableServerSideSpeechRecognition() {
 #else
   return false;
 #endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING);
-}
-
-bool IsFullscreenAlertBubbleEnabled() {
-  return base::FeatureList::IsEnabled(kFullscreenAlertBubble);
 }
 
 bool IsBlockFwupdClientEnabled() {

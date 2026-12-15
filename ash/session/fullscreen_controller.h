@@ -8,7 +8,6 @@
 #include <memory>
 
 #include "base/memory/raw_ptr.h"
-#include "base/time/time.h"
 #include "chromeos/dbus/power/power_manager_client.h"
 
 class PrefRegistrySimple;
@@ -20,7 +19,6 @@ class KeepFullscreenForUrlChecker;
 namespace ash {
 
 class SessionControllerImpl;
-class FullscreenNotificationBubble;
 
 class FullscreenController : public chromeos::PowerManagerClient::Observer {
  public:
@@ -39,26 +37,15 @@ class FullscreenController : public chromeos::PowerManagerClient::Observer {
   void MaybeExitFullscreenBeforeLock(base::OnceClosure callback);
 
  private:
-  void MaybeShowNotification();
-
   // chromeos::PowerManagerClient::Observer:
   void SuspendImminent(power_manager::SuspendImminent_Reason reason) override;
   void ScreenIdleStateChanged(
       const power_manager::ScreenIdleState& proto) override;
-  void ScreenBrightnessChanged(
-      const power_manager::BacklightBrightnessChange& change) override;
-  void LidEventReceived(chromeos::PowerManagerClient::LidState state,
-                        base::TimeTicks timestamp) override;
 
   const raw_ptr<const SessionControllerImpl> session_controller_;
 
-  std::unique_ptr<FullscreenNotificationBubble> bubble_;
-
   std::unique_ptr<chromeos::KeepFullscreenForUrlChecker>
       keep_fullscreen_checker_;
-
-  // Whether the screen brightness is low enough to make display dark.
-  bool device_in_dark_ = false;
 };
 
 }  // namespace ash
