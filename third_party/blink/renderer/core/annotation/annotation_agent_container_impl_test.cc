@@ -13,6 +13,7 @@
 #include "components/shared_highlighting/core/common/shared_highlighting_metrics.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 #include "third_party/blink/public/mojom/annotation/annotation.mojom-blink.h"
 #include "third_party/blink/public/mojom/dom/dom_node_id.mojom-blink.h"
 #include "third_party/blink/renderer/core/annotation/annotation_agent_impl.h"
@@ -25,8 +26,36 @@
 #include "third_party/blink/renderer/core/html/html_element.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
+#include "third_party/blink/renderer/platform/heap/process_heap.h"
 
 namespace blink {
+
+namespace {
+
+// A MockAnnotationSelector that runs a callback when FindRange is called,
+// before returning its result. Used to simulate script running during the
+// synchronous search performed by AnnotationAgentImpl::Attach().
+class CallbackAnnotationSelector : public MockAnnotationSelector {
+ public:
+  void SetFindRangeCallback(base::OnceClosure callback) {
+    callback_ = std::move(callback);
+  }
+
+  void FindRange(Range& search_range,
+                 SearchType type,
+                 FinishedCallback finished_cb) override {
+    if (callback_) {
+      std::move(callback_).Run();
+    }
+    MockAnnotationSelector::FindRange(search_range, type,
+                                      std::move(finished_cb));
+  }
+
+ private:
+  base::OnceClosure callback_;
+};
+
+}  // namespace
 
 class AnnotationAgentContainerImplTest : public SimTest {
  public:
@@ -845,6 +874,103 @@ TEST_F(AnnotationAgentContainerImplTest, RemoveAgentsOfType) {
   EXPECT_TRUE(agent_hosts[0].host.did_disconnect_);
   EXPECT_FALSE(agent_hosts[1].host.did_disconnect_);
   EXPECT_TRUE(agent_hosts[2].host.did_disconnect_);
+}
+
+// Attaching an agent can run script (e.g. via a style/layout update during the
+// synchronous search). Ensure that removing an agent from the container while
+// PerformInitialAttachments() is iterating is handled safely.
+TEST_F(AnnotationAgentContainerImplTest, RemoveAgentDuringAttachment) {
+  SimRequest request("https://example.com/test.html", "text/html");
+  LoadURL("https://example.com/test.html");
+  request.Complete(R"HTML(
+    <!DOCTYPE html>
+    TEST PAGE
+  )HTML");
+  Compositor().BeginFrame();
+
+  auto* container = AnnotationAgentContainerImpl::CreateIfNeeded(GetDocument());
+  ASSERT_TRUE(container);
+
+  auto* selector = MakeGarbageCollected<CallbackAnnotationSelector>();
+  auto* agent1 = container->CreateUnboundAgent(
+      mojom::blink::AnnotationType::kSharedHighlight, *selector);
+  auto* agent2 = container->CreateUnboundAgent(
+      mojom::blink::AnnotationType::kSharedHighlight,
+      *MakeGarbageCollected<MockAnnotationSelector>());
+  auto* agent3 = container->CreateUnboundAgent(
+      mojom::blink::AnnotationType::kSharedHighlight,
+      *MakeGarbageCollected<MockAnnotationSelector>());
+  ASSERT_EQ(GetAgentCount(*container), 3ul);
+
+  // While agent1 is being attached, remove agent3, which hasn't been attached
+  // yet.
+  selector->SetFindRangeCallback(
+      base::BindLambdaForTesting([&]() { container->RemoveAgent(*agent3); }));
+
+  Compositor().BeginFrame();
+
+  EXPECT_TRUE(agent1->IsAttached());
+  EXPECT_TRUE(agent2->IsAttached());
+  EXPECT_FALSE(agent3->IsAttached());
+  EXPECT_FALSE(IsInContainer(*agent3, *container));
+  EXPECT_EQ(GetAgentCount(*container), 2ul);
+}
+
+// Attaching an agent can run script (e.g. via a style/layout update during the
+// synchronous search). Ensure that adding agents to the container (which may
+// reallocate its storage) while PerformInitialAttachments() is iterating is
+// handled safely, and that the new agents are attached in a later frame.
+TEST_F(AnnotationAgentContainerImplTest, AddAgentsDuringAttachment) {
+  // Make sure growing the agents vector promptly frees its old backing (as in
+  // production), so iterating the stale backing would be caught.
+  const bool promptly_free_was_enabled =
+      ProcessHeap::IsHeapVectorPromptlyFreeEnabled();
+  ProcessHeap::SetHeapVectorPromptlyFreeEnabledForTesting(true);
+  absl::Cleanup restore_promptly_free = [promptly_free_was_enabled] {
+    ProcessHeap::SetHeapVectorPromptlyFreeEnabledForTesting(
+        promptly_free_was_enabled);
+  };
+
+  SimRequest request("https://example.com/test.html", "text/html");
+  LoadURL("https://example.com/test.html");
+  request.Complete(R"HTML(
+    <!DOCTYPE html>
+    TEST PAGE
+  )HTML");
+  Compositor().BeginFrame();
+
+  auto* container = AnnotationAgentContainerImpl::CreateIfNeeded(GetDocument());
+  ASSERT_TRUE(container);
+
+  auto* selector = MakeGarbageCollected<CallbackAnnotationSelector>();
+  auto* agent1 = container->CreateUnboundAgent(
+      mojom::blink::AnnotationType::kSharedHighlight, *selector);
+  auto* agent2 = container->CreateUnboundAgent(
+      mojom::blink::AnnotationType::kSharedHighlight,
+      *MakeGarbageCollected<MockAnnotationSelector>());
+
+  // While agent1 is being attached, add enough agents to force the container's
+  // backing storage to be reallocated.
+  constexpr wtf_size_t kNumAddedAgents = 32;
+  selector->SetFindRangeCallback(base::BindLambdaForTesting([&]() {
+    for (wtf_size_t i = 0; i < kNumAddedAgents; ++i) {
+      container->CreateUnboundAgent(
+          mojom::blink::AnnotationType::kSharedHighlight,
+          *MakeGarbageCollected<MockAnnotationSelector>());
+    }
+  }));
+
+  Compositor().BeginFrame();
+
+  EXPECT_TRUE(agent1->IsAttached());
+  EXPECT_TRUE(agent2->IsAttached());
+  ASSERT_EQ(GetAgentCount(*container), 2u + kNumAddedAgents);
+
+  // The agents added during attachment are attached in the next frame.
+  Compositor().BeginFrame();
+  for (wtf_size_t i = 0; i < GetAgentCount(*container); ++i) {
+    EXPECT_TRUE(GetAgentAt(*container, i)->IsAttached()) << i;
+  }
 }
 
 }  // namespace blink
