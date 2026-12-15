@@ -8331,4 +8331,56 @@ suite('OmniboxEverywhereContextMenuTest', () => {
           });
         }
       });
+
+  test(
+      'composebox uses shared context menu for unbounded and Views fallback',
+      async () => {
+        document.body.innerHTML = window.trustedTypes!.emptyHTML;
+        loadTimeData.overrideValues({
+          omniboxEverywhereUnboundedEnabled: true,
+        });
+        try {
+          const composebox =
+              document.createElement('omnibox-everywhere-composebox');
+          document.body.appendChild(composebox);
+          await composebox.updateComplete;
+          await microtasksFinished();
+          // Set inputState after connectedCallback's initial getInputState()
+          // resolves so the mock default empty state does not overwrite it.
+          composebox.inputState = createTestInputState();
+          await composebox.updateComplete;
+          await microtasksFinished();
+
+          const unboundedEntrypoint = composebox.shadowRoot.querySelector<
+              HTMLElement>(
+              'cr-composebox-contextual-entrypoint-and-menu#contextEntrypoint');
+          assertTrue(!!unboundedEntrypoint);
+          assertTrue((unboundedEntrypoint as unknown as {
+                       unboundedMenuEnabled: boolean,
+                     }).unboundedMenuEnabled);
+
+          composebox.omniboxEverywhereUnboundedEnabled = false;
+          await composebox.updateComplete;
+          await microtasksFinished();
+
+          const fallbackEntrypoint = composebox.shadowRoot.querySelector<
+              HTMLElement>(
+              'cr-composebox-contextual-entrypoint-button#contextEntrypoint');
+          assertTrue(!!fallbackEntrypoint);
+          fallbackEntrypoint.dispatchEvent(
+              new CustomEvent('context-menu-entrypoint-click', {
+                bubbles: true,
+                composed: true,
+                detail: {anchorRect: {x: 10, y: 20, width: 30, height: 40}},
+              }));
+          const rect =
+              await testEverywhereHandler.whenCalled('showContextActionMenu');
+          assertEquals(10, rect.x);
+          assertEquals(20, rect.y);
+        } finally {
+          loadTimeData.overrideValues({
+            omniboxEverywhereUnboundedEnabled: false,
+          });
+        }
+      });
 });
