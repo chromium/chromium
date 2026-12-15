@@ -95,7 +95,8 @@ class ScopedNullOutputVolumeMonitor {
 // Installs a deterministic test `optimization_guide::PageContextEligibility`
 // singleton for the lifetime of this object. Hosts or paths containing
 // "ineligible" and frames with a `block-context=true` meta tag are marked
-// ineligible.
+// ineligible; hosts containing "conditional" return `kConditionalOnMetaTags`
+// from `CheckPageEligibility()`.
 class ScopedTestPageContextEligibility {
  public:
   ScopedTestPageContextEligibility();

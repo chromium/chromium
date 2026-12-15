@@ -34,12 +34,14 @@ std::optional<PageRestrictionReason> GetPageRestrictionForUrlSync(
 //
 // Unlike `GetPageRestrictionForUrlSync()`, this also checks the actor safety
 // lists (`actor::SafetyListManager`, evaluated as a navigation from `url` to
-// itself) asynchronously. When `page_metadata` is non-null, it also evaluates
-// `optimization_guide::PageContextEligibility` (`IsPageContextEligible()`)
-// across the main frame, subframes, and any meta tags present in
-// `page_metadata`. Both checks fail open when their backing data or library is
-// unavailable. Pass `nullptr` for `page_metadata` when no extracted page
-// metadata is available (which skips `PageContextEligibility`).
+// itself) and `optimization_guide::PageContextEligibility` asynchronously.
+// When `page_metadata` is non-null, `IsPageContextEligible()` evaluates the
+// main frame, subframes, and any meta tags present in `page_metadata`. When
+// `page_metadata` is null (e.g. PDFs, failed APC fetches, or
+// `PointerSnapshotCache`), `CheckPageEligibility()` evaluates `url` and fails
+// open on `kConditionalOnMetaTags` (matching current HTML behavior while meta
+// tags are not extracted). Both checks fail open when their backing data or
+// library is unavailable.
 void GetPageRestrictionForUrl(
     const GURL& url,
     const actor::EnterprisePolicyChecker* enterprise_policy_checker,

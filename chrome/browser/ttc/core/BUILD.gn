@@ -234,6 +234,7 @@ source_set("impl") {
     "//components/lookalikes/core",
     "//components/optimization_guide/content/browser",
     "//components/optimization_guide/content/browser:page_context_eligibility",
+    "//components/optimization_guide/content/browser:page_context_eligibility_api",
     "//components/page_content_annotations/content",
     "//components/page_content_annotations/core:features",
     "//components/pdf/common:constants",

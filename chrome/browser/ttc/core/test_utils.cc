@@ -30,6 +30,10 @@ bool IsIneligibleTestUrl(std::string_view host, std::string_view path) {
   return host.contains("ineligible") || path.contains("ineligible");
 }
 
+bool IsConditionalTestHost(std::string_view host) {
+  return host.contains("conditional");
+}
+
 bool HasBlockingFrameMetadata(
     const std::vector<optimization_guide::FrameMetadata>& frame_metadata) {
   for (const optimization_guide::FrameMetadata& frame : frame_metadata) {
@@ -80,6 +84,12 @@ constexpr optimization_guide::PageContextEligibilityAPI kTestEligibilityApi = {
               })) {
             return optimization_guide::PageEligibilityResult{
                 .status = optimization_guide::PageEligibility::kIneligible};
+          }
+          if (std::ranges::any_of(frames, &IsConditionalTestHost,
+                                  &optimization_guide::FrameUrl::host)) {
+            return optimization_guide::PageEligibilityResult{
+                .status = optimization_guide::PageEligibility::
+                    kConditionalOnMetaTags};
           }
           return optimization_guide::PageEligibilityResult{
               .status = optimization_guide::PageEligibility::kEligible};

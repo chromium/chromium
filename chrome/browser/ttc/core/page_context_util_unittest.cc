@@ -198,34 +198,56 @@ TEST_F(PageContextUtilTest, EnterprisePolicyAndSafetyListInteraction) {
             PageRestrictionReason::kUnsupportedScheme);
 }
 
-// Passing extracted `PageMetadata` checks main-frame host/path and subframes
-// via `IsPageContextEligible()`, while enterprise policy still takes
-// precedence.
-TEST_F(PageContextUtilTest,
-       PageContextEligibilityBlocksIneligibleFrameAndPathWithMetadata) {
+// `GetPageRestrictionForUrl()` checks `PageContextEligibility` for both
+// null-metadata (`CheckPageEligibility()`) and extracted-metadata
+// (`IsPageContextEligible()`) calls, failing open on `kConditionalOnMetaTags`
+// and deferring to enterprise policy precedence.
+class PageContextEligibilityUrlAndPolicyTest
+    : public PageContextUtilTest,
+      public testing::WithParamInterface<bool> {
+ protected:
+  blink::mojom::PageMetadataPtr MakeMetadata() const {
+    return GetParam() ? blink::mojom::PageMetadata::New() : nullptr;
+  }
+};
+
+TEST_P(PageContextEligibilityUrlAndPolicyTest,
+       ChecksEligibilityAndRespectsEnterprisePolicy) {
   const GURL allowed_url("https://allowed.com/page");
+  const GURL conditional_url("https://conditional.com/page");
   const GURL ineligible_url("https://ineligible.com/page");
   const GURL ineligible_path_url("https://allowed.com/ineligible-path");
 
   EXPECT_EQ(GetPageRestrictionForUrlSync(ineligible_url, nullptr),
             std::nullopt);
-  EXPECT_EQ(GetRestrictionWithMetadata(allowed_url,
-                                       blink::mojom::PageMetadata::New()),
+  EXPECT_EQ(GetRestrictionWithMetadata(allowed_url, MakeMetadata()),
             std::nullopt);
-  EXPECT_EQ(GetRestrictionWithMetadata(ineligible_url,
-                                       blink::mojom::PageMetadata::New()),
+  EXPECT_EQ(GetRestrictionWithMetadata(conditional_url, MakeMetadata()),
+            std::nullopt);
+  EXPECT_EQ(GetRestrictionWithMetadata(ineligible_url, MakeMetadata()),
             PageRestrictionReason::kSafetyPolicy);
-  EXPECT_EQ(GetRestrictionWithMetadata(ineligible_path_url,
-                                       blink::mojom::PageMetadata::New()),
+  EXPECT_EQ(GetRestrictionWithMetadata(ineligible_path_url, MakeMetadata()),
             PageRestrictionReason::kSafetyPolicy);
 
   actor::MockPolicyChecker policy_checker(
       actor::EnterprisePolicyChecker::UrlBlockReason::kExplicitlyBlocked);
-  EXPECT_EQ(
-      GetRestrictionWithMetadata(
-          ineligible_url, blink::mojom::PageMetadata::New(), &policy_checker),
-      PageRestrictionReason::kEnterprisePolicy);
+  EXPECT_EQ(GetRestrictionWithMetadata(ineligible_url, MakeMetadata(),
+                                       &policy_checker),
+            PageRestrictionReason::kEnterprisePolicy);
+}
 
+INSTANTIATE_TEST_SUITE_P(All,
+                         PageContextEligibilityUrlAndPolicyTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "WithMetadata" : "NullMetadata";
+                         });
+
+// Passing extracted `PageMetadata` blocks an otherwise allowed main frame when
+// it contains an ineligible subframe.
+TEST_F(PageContextUtilTest,
+       PageContextEligibilityBlocksIneligibleSubframeWithMetadata) {
+  const GURL allowed_url("https://allowed.com/page");
   auto subframe_ineligible = blink::mojom::PageMetadata::New();
   auto main_frame = blink::mojom::FrameMetadata::New();
   main_frame->url = allowed_url;
@@ -239,12 +261,9 @@ TEST_F(PageContextUtilTest,
 }
 
 // Passing extracted `PageMetadata` evaluates meta tags via
-// `IsPageContextEligible()`, while a null `PageMetadataPtr` skips
-// `PageContextEligibility`.
-TEST_F(PageContextUtilTest,
-       PageContextEligibilityEvaluatesMetaTagsAndSkipsNullMetadata) {
+// `IsPageContextEligible()`.
+TEST_F(PageContextUtilTest, PageContextEligibilityEvaluatesMetaTags) {
   const GURL allowed_url("https://allowed.com/page");
-  const GURL ineligible_url("https://ineligible.com/page");
 
   auto blocked_meta = blink::mojom::PageMetadata::New();
   auto blocked_frame = blink::mojom::FrameMetadata::New();
@@ -263,10 +282,6 @@ TEST_F(PageContextUtilTest,
   allowed_meta->frame_metadata.push_back(std::move(allowed_frame));
   EXPECT_EQ(GetRestrictionWithMetadata(allowed_url, std::move(allowed_meta)),
             std::nullopt);
-
-  // Null metadata skips `PageContextEligibility`.
-  EXPECT_EQ(GetRestrictionWithMetadata(allowed_url, nullptr), std::nullopt);
-  EXPECT_EQ(GetRestrictionWithMetadata(ineligible_url, nullptr), std::nullopt);
 }
 
 // Actor safety-list allow rules do not bypass `PageContextEligibility`, and
@@ -290,7 +305,8 @@ TEST_F(PageContextUtilTest, SafetyListAndPageContextEligibilityInteraction) {
   const GURL blocked_but_eligible(
       "https://safetylist-blocked-eligible.com/path");
 
-  EXPECT_EQ(GetRestriction(allowed_but_ineligible), std::nullopt);
+  EXPECT_EQ(GetRestriction(allowed_but_ineligible),
+            PageRestrictionReason::kSafetyPolicy);
   EXPECT_EQ(GetRestrictionWithMetadata(allowed_but_ineligible,
                                        blink::mojom::PageMetadata::New()),
             PageRestrictionReason::kSafetyPolicy);

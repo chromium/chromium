@@ -653,6 +653,8 @@ IN_PROC_BROWSER_TEST_F(PageContextMonitorEligibilityBrowserTest,
       embedded_test_server()->GetURL("ineligible.com", "/simple.html");
   const GURL allowed_url =
       embedded_test_server()->GetURL("allowed.com", "/simple.html");
+  ASSERT_FALSE(IsUrlSupported(ineligible_url));
+  ASSERT_TRUE(IsUrlSupported(allowed_url));
 
   ASSERT_TRUE(content::NavigateToURL(web_contents(), ineligible_url));
 
@@ -702,6 +704,68 @@ IN_PROC_BROWSER_TEST_F(
                            /*expect_fetch=*/true);
   SpeakExpectingNoUpdate();
 }
+
+// A failed APC extraction on a live ineligible page must still emit
+// `kSafetyPolicy` via `GetPageRestrictionForUrl()` instead of sharing tab
+// metadata.
+IN_PROC_BROWSER_TEST_F(
+    PageContextMonitorEligibilityBrowserTest,
+    ServerUploadIneligibleFailedFetchSendsSafetyPolicyRestriction) {
+  const GURL ineligible_url =
+      embedded_test_server()->GetURL("ineligible.com", "/simple.html");
+  ASSERT_FALSE(IsUrlSupported(ineligible_url));
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), ineligible_url));
+
+  optimization_guide::NoResponseAIPageContentAgent agent(
+      web_contents()->GetPrimaryMainFrame());
+
+  StartSession();
+
+  auto restricted =
+      ExpectRestrictedUpdate(PageRestrictionReason::kSafetyPolicy);
+  TriggerUserSpeech();
+  ASSERT_TRUE(page_context_monitor()->IsFetchingForTesting());
+  agent.WaitForRequest();
+  agent.Disconnect();
+  EXPECT_TRUE(restricted.Wait());
+  EXPECT_FALSE(page_context_monitor()->IsFetchingForTesting());
+  FlushMessageLoop();
+  ttc_service().session_controller()->OnSpeakerChanged(Speaker::kIdle);
+  EXPECT_TRUE(testing::Mock::VerifyAndClearExpectations(conversation()));
+
+  SpeakExpectingNoUpdate();
+}
+
+#if BUILDFLAG(ENABLE_PDF)
+// PDFs on a server-upload-ineligible host must emit `kSafetyPolicy` via
+// `GetPageRestrictionForUrl()` instead of sharing tab metadata, while eligible
+// PDFs continue to share tab metadata and MIME type.
+IN_PROC_BROWSER_TEST_F(PageContextMonitorEligibilityBrowserTest,
+                       ServerUploadIneligiblePdfSendsSafetyPolicyRestriction) {
+  const GURL ineligible_pdf_url =
+      embedded_test_server()->GetURL("ineligible.com", "/pdf/test.pdf");
+  ASSERT_FALSE(IsUrlSupported(ineligible_pdf_url));
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), ineligible_pdf_url));
+
+  StartSession();
+  SpeakExpectingRestricted(PageRestrictionReason::kSafetyPolicy,
+                           /*expect_fetch=*/false);
+  SpeakExpectingNoUpdate();
+
+  const GURL allowed_pdf_url =
+      embedded_test_server()->GetURL("allowed.com", "/pdf/test.pdf");
+  ASSERT_TRUE(IsUrlSupported(allowed_pdf_url));
+  ASSERT_NO_FATAL_FAILURE(NavigateExpectingInvalidation(allowed_pdf_url));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return web_contents()->GetTitle() == u"test.pdf"; }));
+
+  const auto empty_apc = testing::Property(
+      "ByteSizeLong",
+      &optimization_guide::proto::AnnotatedPageContent::ByteSizeLong, 0u);
+  SpeakExpectingContext(
+      TabContextIs(allowed_pdf_url, "test.pdf", "application/pdf"), empty_apc);
+}
+#endif  // BUILDFLAG(ENABLE_PDF)
 
 // Extracted page context includes the content of a cross-site iframe.
 IN_PROC_BROWSER_TEST_F(PageContextMonitorBrowserTest,

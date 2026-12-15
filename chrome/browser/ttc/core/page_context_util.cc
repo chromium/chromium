@@ -7,16 +7,17 @@
 #include <optional>
 #include <utility>
 
-#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/location.h"
+#include "base/notreached.h"
 #include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/actor/enterprise_policy_checker.h"
 #include "chrome/browser/search/search.h"
 #include "components/actor/core/safety_list_manager.h"
 #include "components/optimization_guide/content/browser/page_content_proto_provider.h"
 #include "components/optimization_guide/content/browser/page_context_eligibility.h"
+#include "components/optimization_guide/content/browser/page_context_eligibility_api.h"
 #include "components/page_content_annotations/core/page_content_annotations_features.h"
 #include "components/ttc/app/public/page_context_types.h"
 #include "third_party/blink/public/mojom/content_extraction/ai_page_content.mojom.h"
@@ -51,16 +52,30 @@ std::optional<PageRestrictionReason> EvaluatePageContextEligibility(
     const GURL& url,
     blink::mojom::PageMetadataPtr page_metadata,
     optimization_guide::PageContextEligibility* page_context_eligibility) {
-  CHECK(page_metadata);
-  optimization_guide::AIPageContentResult content_for_metadata;
-  content_for_metadata.metadata = std::move(page_metadata);
-  return optimization_guide::IsPageContextEligible(
-             url.GetHost(), url.GetPath(),
-             optimization_guide::GetFrameMetadataFromPageContent(
-                 content_for_metadata),
-             page_context_eligibility)
-             ? std::nullopt
-             : std::make_optional(PageRestrictionReason::kSafetyPolicy);
+  if (page_metadata) {
+    optimization_guide::AIPageContentResult content_for_metadata;
+    content_for_metadata.metadata = std::move(page_metadata);
+    return optimization_guide::IsPageContextEligible(
+               url.GetHost(), url.GetPath(),
+               optimization_guide::GetFrameMetadataFromPageContent(
+                   content_for_metadata),
+               page_context_eligibility)
+               ? std::nullopt
+               : std::make_optional(PageRestrictionReason::kSafetyPolicy);
+  }
+
+  const optimization_guide::PageEligibilityResult result =
+      optimization_guide::CheckPageEligibility(
+          {optimization_guide::FrameUrl(url.GetHost(), url.GetPath())},
+          page_context_eligibility);
+  switch (result.status) {
+    case optimization_guide::PageEligibility::kEligible:
+    case optimization_guide::PageEligibility::kConditionalOnMetaTags:
+      return std::nullopt;
+    case optimization_guide::PageEligibility::kIneligible:
+      return PageRestrictionReason::kSafetyPolicy;
+  }
+  NOTREACHED();
 }
 
 }  // namespace
@@ -92,8 +107,7 @@ void GetPageRestrictionForUrl(
   }
 
   // Ask the actor safety lists whether a navigation from `url` to itself is
-  // allowed, then check `PageContextEligibility` if `page_metadata` was
-  // provided.
+  // allowed, then check `PageContextEligibility` if allowed.
   // This mirrors how the actor's safety list gating predicate (see
   // `CreateSafetyListPredicate()` in chrome/browser/actor/execution_engine.cc)
   // evaluates an event that has no distinct source URL: the destination is used
@@ -108,10 +122,6 @@ void GetPageRestrictionForUrl(
              actor::SafetyListManager::Decision decision) {
             if (decision == actor::SafetyListManager::Decision::kBlock) {
               std::move(callback).Run(PageRestrictionReason::kSafetyPolicy);
-              return;
-            }
-            if (!page_metadata) {
-              std::move(callback).Run(std::nullopt);
               return;
             }
             optimization_guide::PageContextEligibility::GetAsync(
