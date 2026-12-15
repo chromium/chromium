@@ -126,7 +126,7 @@ NSArray* g_last_excluded_windows = nil;
   base::apple::ScopedCFTypeRef<CGContextRef> context(CGBitmapContextCreate(
       data.data(), width, height, 8, bytes_per_row, color_space.get(),
       static_cast<uint32_t>(kCGImageAlphaPremultipliedLast) |
-          static_cast<uint32_t>(kCGBitmapByteOrder32Big)));
+          static_cast<uint32_t>(kCGImageByteOrder32Big)));
   base::apple::ScopedCFTypeRef<CGImageRef> image(
       CGBitmapContextCreateImage(context.get()));
 
