@@ -3450,7 +3450,7 @@ void WebGL2RenderingContextBase::clearBufferiv(GLenum buffer,
     return;
   }
 
-  ScopedRGBEmulationColorMask emulation_color_mask(this, color_mask_.data(),
+  ScopedRGBEmulationColorMask emulation_color_mask(this, color_mask_,
                                                    drawing_buffer_.get());
 
   // Flush any pending implicit clears. This cannot be done after the
@@ -3470,7 +3470,7 @@ void WebGL2RenderingContextBase::clearBufferuiv(GLenum buffer,
     return;
   }
 
-  ScopedRGBEmulationColorMask emulation_color_mask(this, color_mask_.data(),
+  ScopedRGBEmulationColorMask emulation_color_mask(this, color_mask_,
                                                    drawing_buffer_.get());
 
   // This call is not applicable to the default framebuffer attachments
@@ -3495,7 +3495,7 @@ void WebGL2RenderingContextBase::clearBufferfv(GLenum buffer,
   // needed here. However, as support for extended color spaces is
   // added, the type of the back buffer might change, so do the
   // emulation for all clearBuffer entry points instead of just here.
-  ScopedRGBEmulationColorMask emulation_color_mask(this, color_mask_.data(),
+  ScopedRGBEmulationColorMask emulation_color_mask(this, color_mask_,
                                                    drawing_buffer_.get());
 
   // Flush any pending implicit clears. This cannot be done after the

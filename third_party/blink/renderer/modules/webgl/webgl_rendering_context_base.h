@@ -133,7 +133,7 @@ class ScopedRGBEmulationColorMask {
 
  public:
   ScopedRGBEmulationColorMask(WebGLRenderingContextBase*,
-                              GLboolean* color_mask,
+                              const std::array<GLboolean, 4>& color_mask,
                               DrawingBuffer*);
   ~ScopedRGBEmulationColorMask();
 
@@ -786,7 +786,7 @@ class MODULES_EXPORT WebGLRenderingContextBase
       return;
     }
 
-    ScopedRGBEmulationColorMask emulation_color_mask(this, color_mask_.data(),
+    ScopedRGBEmulationColorMask emulation_color_mask(this, color_mask_,
                                                      drawing_buffer_.get());
     OnBeforeDrawCall(draw_type);
     draw_func();

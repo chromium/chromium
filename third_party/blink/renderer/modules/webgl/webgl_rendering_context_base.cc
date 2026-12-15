@@ -427,13 +427,13 @@ WebGLRenderingContextBaseMap& ForciblyEvictedContexts() {
 
 ScopedRGBEmulationColorMask::ScopedRGBEmulationColorMask(
     WebGLRenderingContextBase* context,
-    GLboolean* color_mask,
+    const std::array<GLboolean, 4>& color_mask,
     DrawingBuffer* drawing_buffer)
     : context_(context),
       requires_emulation_(drawing_buffer->RequiresAlphaChannelToBePreserved()) {
   if (requires_emulation_) {
     context_->active_scoped_rgb_emulation_color_masks_++;
-    UNSAFE_TODO(memcpy(color_mask_.data(), color_mask, 4 * sizeof(GLboolean)));
+    color_mask_ = color_mask;
     context_->ContextGL()->ColorMask(color_mask_[0], color_mask_[1],
                                      color_mask_[2], false);
   }
@@ -3101,7 +3101,7 @@ void WebGLRenderingContextBase::clear(GLbitfield mask) {
     // effects even without the user requesting to clear any buffers.
   }
 
-  ScopedRGBEmulationColorMask emulation_color_mask(this, color_mask_.data(),
+  ScopedRGBEmulationColorMask emulation_color_mask(this, color_mask_,
                                                    drawing_buffer_.get());
 
   HowToClear how_to_clear = ClearIfComposited(kClearCallerDrawOrClear, mask);
