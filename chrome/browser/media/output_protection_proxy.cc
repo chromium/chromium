@@ -20,7 +20,9 @@ namespace {
 gfx::NativeView GetRenderFrameView(int render_process_id, int render_frame_id) {
   auto* host =
       content::RenderFrameHost::FromID(render_process_id, render_frame_id);
-  return host ? host->GetNativeView() : gfx::NativeView();
+  // Cross-origin subframes have no top-level widget view.
+  return host ? host->GetOutermostMainFrame()->GetNativeView()
+              : gfx::NativeView();
 }
 }  // namespace
 

@@ -46,6 +46,7 @@
 #include "ui/gfx/geometry/size.h"
 
 #if BUILDFLAG(ENABLE_LIBRARY_CDMS)
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/service_process_host.h"
 #include "content/public/browser/service_process_info.h"
 #include "media/mojo/mojom/cdm_service.mojom.h"
@@ -1374,6 +1375,61 @@ IN_PROC_BROWSER_TEST_P(ECKEncryptedMediaOutputProtectionTest,
 IN_PROC_BROWSER_TEST_P(ECKEncryptedMediaOutputProtectionTest,
                        MAYBE_AfterMediaKeys) {
   TestOutputProtection(/*create_recorder_before_media_keys=*/false);
+}
+
+IN_PROC_BROWSER_TEST_P(ECKEncryptedMediaTest,
+                       CrossOriginIframeOutputProtection) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  content::WebContents* web_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("127.0.0.1", "/empty.html")));
+
+  // 127.0.0.1 and a.localhost are distinct sites and loopback secure contexts.
+  ASSERT_TRUE(content::ExecJs(
+      web_contents, content::JsReplace(R"(
+  new Promise((resolve, reject) => {
+    const f = document.createElement('iframe');
+    f.allow = 'encrypted-media';
+    f.onload = () => resolve(true);
+    f.onerror = () => reject('iframe load failed');
+    f.src = $1;
+    document.body.appendChild(f);
+  });)",
+                                       embedded_test_server()->GetURL(
+                                           "a.localhost", "/empty.html"))));
+
+  content::RenderFrameHost* child =
+      content::ChildFrameAt(web_contents->GetPrimaryMainFrame(), 0);
+  ASSERT_TRUE(child);
+  ASSERT_TRUE(child->IsCrossProcessSubframe());
+  ASSERT_FALSE(child->GetNativeView());
+
+  const std::string status =
+      content::EvalJs(
+          child, content::JsReplace(
+                     R"(
+  (async () => {
+    const cfg = [{
+      initDataTypes: ['webm'],
+      videoCapabilities: [{contentType: 'video/webm; codecs="vp8"'}],
+    }];
+    const access = await navigator.requestMediaKeySystemAccess($1, cfg);
+    const session = (await access.createMediaKeys()).createSession();
+    const ready = new Promise(r => session.addEventListener(
+        'keystatuseschange',
+        () => r(session.keyStatuses.values().next().value)));
+    await session.generateRequest('webm', new Uint8Array(16));
+    return ready;
+  })();)",
+                     media::kExternalClearKeyOutputProtectionTestKeySystem))
+          .ExtractString();
+#if BUILDFLAG(IS_CHROMEOS)
+  // QueryOutputProtectionStatus() is known to fail on Linux Chrome OS builds.
+  EXPECT_EQ("internal-error", status);
+#else
+  EXPECT_EQ("usable", status);
+#endif
 }
 
 // Incognito tests. Ideally we would run all above tests in incognito mode to

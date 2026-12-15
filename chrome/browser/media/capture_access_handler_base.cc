@@ -282,7 +282,11 @@ bool CaptureAccessHandlerBase::MatchesSession(const Session& session,
       if (!host)
         return false;
 
-      gfx::NativeWindow window = host->GetNativeView()->GetRootWindow();
+      // Cross-origin subframes have no top-level widget view, so resolve the
+      // window through the outermost main frame.
+      gfx::NativeView view = host->GetOutermostMainFrame()->GetNativeView();
+      gfx::NativeWindow window =
+          view ? view->GetRootWindow() : gfx::NativeWindow();
       return window && window == session.target_window;
     }
 #else

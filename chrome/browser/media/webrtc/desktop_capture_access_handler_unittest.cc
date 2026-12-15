@@ -60,8 +60,13 @@
 #include "components/user_manager/test_helper.h"
 #include "components/user_manager/user_manager.h"
 #include "testing/gmock/include/gmock/gmock.h"
-#include "ui/aura/window.h"
 #endif  // BUILDFLAG(IS_CHROMEOS)
+
+#if defined(USE_AURA)
+#include "content/public/test/mock_render_process_host.h"
+#include "content/public/test/test_renderer_host.h"
+#include "ui/aura/window.h"
+#endif  // defined(USE_AURA)
 
 #if BUILDFLAG(IS_MAC)
 #include "base/mac/mac_util.h"
@@ -724,6 +729,38 @@ TEST_F(DesktopCaptureAccessHandlerTest,
   EXPECT_TRUE(access_handler_->IsInsecureCapturingInProgress(
       other_rfh->GetProcess()->GetDeprecatedID(), other_rfh->GetRoutingID()));
 }
+
+#if defined(USE_AURA)
+TEST_F(DesktopCaptureAccessHandlerTest,
+       WindowCaptureReportsInsecureCaptureForCrossOriginSubframes) {
+  root_window()->AddChild(main_rfh()->GetNativeView());
+
+  const GURL origin(kOrigin);
+  const std::string id = RegisterStream(
+      origin, content::DesktopMediaID::RegisterNativeWindow(
+                  content::DesktopMediaID::TYPE_WINDOW, root_window()));
+  blink::mojom::MediaStreamRequestResult result;
+  blink::mojom::StreamDevices devices;
+  ProcessGenerateStreamRequest({id}, origin, /*extension=*/nullptr, &result,
+                               &devices);
+  ASSERT_EQ(blink::mojom::MediaStreamRequestResult::OK, result);
+
+  content::RenderFrameHost* child =
+      content::RenderFrameHostTester::For(main_rfh())->AppendChild("child");
+  child = content::NavigationSimulator::NavigateAndCommitFromDocument(
+      GURL("https://cross-origin.example/"), child);
+  ASSERT_TRUE(child->IsCrossProcessSubframe());
+  EXPECT_TRUE(access_handler_->IsInsecureCapturingInProgress(
+      child->GetProcess()->GetDeprecatedID(), child->GetRoutingID()));
+
+  // A crashed frame with a null NativeView must return false without crashing.
+  static_cast<content::MockRenderProcessHost*>(main_rfh()->GetProcess())
+      ->SimulateCrash();
+  ASSERT_FALSE(main_rfh()->GetNativeView());
+  EXPECT_FALSE(access_handler_->IsInsecureCapturingInProgress(
+      main_rfh()->GetProcess()->GetDeprecatedID(), main_rfh()->GetRoutingID()));
+}
+#endif  // defined(USE_AURA)
 
 TEST_F(DesktopCaptureAccessHandlerTest, ScreenCaptureAccessSuccess) {
   base::CommandLine::ForCurrentProcess()->AppendSwitch(
