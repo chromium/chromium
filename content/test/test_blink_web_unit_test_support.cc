@@ -88,6 +88,10 @@ TestBlinkWebUnitTestSupport::TestBlinkWebUnitTestSupport(
   std::string v8_flags("--expose-gc --no-freeze-flags-after-init");
   v8_flags += additional_v8_flags;
 
+  // Makes Mojo calls to the browser. This is called inside
+  // blink::Initialize so it needs to be set first.
+  blink::WebRuntimeFeatures::EnableAndroidDownloadableFontsMatching(false);
+
   blink::Platform::InitializeBlink();
   scoped_refptr<base::SingleThreadTaskRunner> dummy_task_runner;
   std::unique_ptr<base::SingleThreadTaskRunner::CurrentDefaultHandle>

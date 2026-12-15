@@ -251,6 +251,8 @@ void SetRuntimeFeaturesFromChromiumFeatures() {
            attribution_reporting::features::kConversionMeasurement},
           {"ApproximateGeolocationPermission",
            content_settings::features::kApproximateGeolocationPermission},
+          {"AndroidDownloadableFontsMatching",
+           features::kAndroidDownloadableFontsMatching},
 #if BUILDFLAG(IS_ANDROID)
           {"CCTNewRFMPushBehavior", blink::features::kCCTNewRFMPushBehavior},
 #endif

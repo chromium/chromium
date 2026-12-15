@@ -11,7 +11,6 @@
 #include "third_party/blink/public/mojom/android_font_lookup/android_font_lookup.mojom-blink.h"
 #include "third_party/blink/public/mojom/font_unique_name_lookup/font_unique_name_lookup.mojom-blink.h"
 #include "third_party/blink/renderer/platform/fonts/font_unique_name_lookup.h"
-#include "third_party/blink/renderer/platform/platform_export.h"
 #include "third_party/blink/renderer/platform/wtf/deque.h"
 
 namespace blink {
@@ -38,11 +37,6 @@ class FontUniqueNameLookupAndroid : public FontUniqueNameLookup {
   sk_sp<SkTypeface> MatchUniqueName(const String& font_unique_name) override;
 
   void Init() override;
-
-  // Stops Init() from connecting to the browser's font services. Unit tests
-  // that initialize Blink without a browser process call this before Blink
-  // initialization.
-  PLATFORM_EXPORT static void DisableStartupPrefetchForTesting();
 
  private:
   void EnsureServiceConnected();
