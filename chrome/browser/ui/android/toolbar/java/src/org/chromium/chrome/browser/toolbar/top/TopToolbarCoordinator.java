@@ -18,9 +18,9 @@ import android.widget.ImageButton;
 import androidx.annotation.ColorInt;
 
 import org.chromium.base.Callback;
+import org.chromium.base.CallbackController;
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.Log;
-import org.chromium.base.shared_preferences.SharedPreferenceObserver;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.NullableObservableSupplier;
@@ -54,8 +54,6 @@ import org.chromium.chrome.browser.layouts.LayoutType;
 import org.chromium.chrome.browser.omnibox.LocationBar;
 import org.chromium.chrome.browser.omnibox.OmniboxStub;
 import org.chromium.chrome.browser.omnibox.styles.OmniboxResourceProvider;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabObscuringHandler;
@@ -94,6 +92,7 @@ import org.chromium.components.browser_ui.desktop_windowing.DesktopWindowStateMa
 import org.chromium.components.browser_ui.device_lock.DeviceLockActivityLauncher;
 import org.chromium.components.browser_ui.widget.ClipDrawableProgressBar.DrawingInfo;
 import org.chromium.components.feature_engagement.Tracker;
+import org.chromium.components.prefs.PrefChangeRegistrar;
 import org.chromium.ui.base.ActivityResultTracker;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.base.WindowAndroid;
@@ -190,7 +189,11 @@ public class TopToolbarCoordinator implements Toolbar, TopControlLayer {
     private final TtcEntryPoint.Observer mTtcEntryPointObserver = this::updateTtcButton;
 
     /** Follows the toolbar shortcut settings, which decide whether TTC is pinned. */
-    private @Nullable SharedPreferenceObserver mTtcPinnedObserver;
+    private @Nullable PrefChangeRegistrar mTtcPinnedObserver;
+
+    private @Nullable Profile mTtcProfile;
+
+    private final CallbackController mCallbackController = new CallbackController();
 
     /**
      * Creates a new {@link TopToolbarCoordinator}.
@@ -415,16 +418,10 @@ public class TopToolbarCoordinator implements Toolbar, TopControlLayer {
             // button should show and handles its clicks.
             mTtcEntryPoint = TtcEntryPoint.from(windowAndroid);
             mTtcEntryPoint.addObserver(mTtcEntryPointObserver);
-            mTtcPinnedObserver =
-                    ChromeSharedPreferences.getInstance()
-                            .observe(
-                                    List.of(
-                                            ChromePreferenceKeys
-                                                    .ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTINGS,
-                                            ChromePreferenceKeys
-                                                    .ADAPTIVE_TOOLBAR_CUSTOMIZATION_ENABLED),
-                                    key -> updateTtcButton());
             updateTtcButton();
+            new OneShotCallback<>(
+                    profileSupplier,
+                    mCallbackController.makeCancelable(this::onTtcProfileAvailable));
         }
         controlContainer.setPostInitializationDependencies(
                 this,
@@ -672,13 +669,22 @@ public class TopToolbarCoordinator implements Toolbar, TopControlLayer {
         mOverlayCoordinator.setBookmarkBarHeightSupplier(bookmarkBarHeightSupplier);
     }
 
+    private void onTtcProfileAvailable(Profile profile) {
+        Profile originalProfile = profile.getOriginalProfile();
+        mTtcProfile = originalProfile;
+        mTtcPinnedObserver = AdaptiveToolbarPrefs.observe(originalProfile, this::updateTtcButton);
+        updateTtcButton();
+    }
+
     private void updateTtcButton() {
         TtcEntryPoint entryPoint = mTtcEntryPoint;
         if (entryPoint == null || !(mToolbarLayout instanceof ToolbarTablet toolbarTablet)) return;
-        // TTC is pinned by choosing it as the toolbar shortcut.
+        // TTC is pinned by choosing it as the toolbar shortcut. The toolbar shortcut setting is
+        // per-profile, so TTC is treated as unpinned until the profile is available.
         boolean isPinned =
-                AdaptiveToolbarPrefs.isCustomizationPreferenceEnabled()
-                        && AdaptiveToolbarPrefs.getCustomizationSetting()
+                mTtcProfile != null
+                        && AdaptiveToolbarPrefs.isCustomizationPreferenceEnabled(mTtcProfile)
+                        && AdaptiveToolbarPrefs.getCustomizationSetting(mTtcProfile)
                                 == AdaptiveToolbarButtonVariant.TTC;
         toolbarTablet.setTtcButtonState(
                 entryPoint.shouldShow() && isPinned,
@@ -701,6 +707,8 @@ public class TopToolbarCoordinator implements Toolbar, TopControlLayer {
             mTtcPinnedObserver.destroy();
             mTtcPinnedObserver = null;
         }
+        mTtcProfile = null;
+        mCallbackController.destroy();
         if (mOverlayCoordinator != null) {
             mOverlayCoordinator.destroy();
             mOverlayCoordinator = null;

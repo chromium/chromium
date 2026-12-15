@@ -44,6 +44,11 @@ constexpr int kDefaultBookmarkRowDisplay = 1;
 //     //chrome/browser/bookmarks/android/java/src/org/chromium/chrome/browser/bookmarks/BookmarkUiPrefs.java:BookmarkRowSortOrder,
 // )
 
+// AdaptiveToolbarButtonVariant::kAuto from
+// chrome/browser/ui/android/toolbar/adaptive_toolbar_enums.h, which is not a
+// dependency of this target. The enum values are persisted and never change.
+constexpr int kAdaptiveToolbarButtonVariantAuto = 5;
+
 }  // namespace
 
 void RegisterPrefs(PrefRegistrySimple* registry) {
@@ -55,6 +60,10 @@ void RegisterPrefs(PrefRegistrySimple* registry) {
 void RegisterUserProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   NotificationPlatformBridgeAndroid::RegisterProfilePrefs(registry);
   // Keep sorted by pref name, so that CLs adding prefs rarely conflict.
+  registry->RegisterBooleanPref(prefs::kAdaptiveToolbarCustomizationEnabled,
+                                true);
+  registry->RegisterIntegerPref(prefs::kAdaptiveToolbarCustomizationSetting,
+                                kAdaptiveToolbarButtonVariantAuto);
   // Device (tablet) bookmark bar prefs, deliberately not synced. Defaults match
   // BookmarkBarUtils.java.
   registry->RegisterBooleanPref(
@@ -150,6 +159,12 @@ base::span<const MigratedPref> GetMigratedPrefs() {
       // Added 12/2026.
       {"Chrome.AccountPickerBottomSheet.ConsecutiveActiveDismissalCount",
        prefs::kWebSigninAccountPickerActiveDismissalCount, kInt},
+      // Added 12/2026.
+      {"Chrome.AdaptiveToolbarCustomization.Enabled",
+       prefs::kAdaptiveToolbarCustomizationEnabled, kBoolean},
+      // Added 12/2026.
+      {"Chrome.AdaptiveToolbarCustomization.Settings",
+       prefs::kAdaptiveToolbarCustomizationSetting, kInt},
       // Added 12/2026.
       {"Chrome.Bookmarks.BookmarkRowDisplay",
        bookmarks::prefs::kBookmarksRowDisplay, kInt},

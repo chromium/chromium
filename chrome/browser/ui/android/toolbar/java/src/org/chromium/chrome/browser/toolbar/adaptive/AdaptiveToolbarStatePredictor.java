@@ -214,12 +214,12 @@ public class AdaptiveToolbarStatePredictor {
     @VisibleForTesting
     @AdaptiveToolbarButtonVariant
     int readManualOverrideFromPrefs() {
-        return AdaptiveToolbarPrefs.getCustomizationSetting();
+        return AdaptiveToolbarPrefs.getCustomizationSetting(mProfile);
     }
 
     @VisibleForTesting
     boolean readToolbarToggleStateFromPrefs() {
-        return AdaptiveToolbarPrefs.isCustomizationPreferenceEnabled();
+        return AdaptiveToolbarPrefs.isCustomizationPreferenceEnabled(mProfile);
     }
 
     /**

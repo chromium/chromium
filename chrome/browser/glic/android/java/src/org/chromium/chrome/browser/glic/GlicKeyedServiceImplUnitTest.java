@@ -31,14 +31,14 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.glic.GlicKeyedService.GlicInvocationSource;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.toolbar.adaptive.AdaptiveToolbarButtonVariant;
+import org.chromium.chrome.browser.toolbar.adaptive.AdaptiveToolbarPrefs;
 import org.chromium.chrome.browser.ui.browser_window.NativeBrowserWindowInterface;
 import org.chromium.components.feature_engagement.EventConstants;
 import org.chromium.components.feature_engagement.Tracker;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.content_public.browser.RenderFrameHost;
 import org.chromium.url.GURL;
 
@@ -67,11 +67,13 @@ public class GlicKeyedServiceImplUnitTest {
         GlicKeyedServiceImplJni.setInstanceForTesting(mNativesMock);
         TrackerFactory.setTrackerForTests(mTrackerMock);
         mService = new GlicKeyedServiceImpl(NATIVE_PTR);
+        when(mProfileMock.getOriginalProfile()).thenReturn(mProfileMock);
+        UserPrefs.setPrefServiceForTesting(
+                mProfileMock, AdaptiveToolbarPrefs.createPrefServiceForTesting());
     }
 
-    private static void setAdaptiveToolbarButton(@AdaptiveToolbarButtonVariant int variant) {
-        ChromeSharedPreferences.getInstance()
-                .writeInt(ChromePreferenceKeys.ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTINGS, variant);
+    private void setAdaptiveToolbarButton(@AdaptiveToolbarButtonVariant int variant) {
+        AdaptiveToolbarPrefs.saveToolbarButtonManualOverride(mProfileMock, variant);
     }
 
     @Test

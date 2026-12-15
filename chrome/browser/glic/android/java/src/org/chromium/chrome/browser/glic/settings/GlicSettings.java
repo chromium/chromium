@@ -605,7 +605,7 @@ public class GlicSettings extends ChromeBaseSettingsFragment {
     }
 
     private void updateButtonPreference(Preference preference) {
-        int currentSetting = AdaptiveToolbarPrefs.getCustomizationSetting();
+        int currentSetting = AdaptiveToolbarPrefs.getCustomizationSetting(getProfile());
         int titleId;
         int summaryId;
         if (currentSetting == AdaptiveToolbarButtonVariant.GLIC) {
@@ -679,8 +679,8 @@ public class GlicSettings extends ChromeBaseSettingsFragment {
                     ? R.string.settings_show_gemini_shortcut_in_toolbar
                     : R.string.text_off;
         }
-        return AdaptiveToolbarPrefs.isCustomizationPreferenceEnabled()
-                        && AdaptiveToolbarPrefs.getCustomizationSetting()
+        return AdaptiveToolbarPrefs.isCustomizationPreferenceEnabled(profile)
+                        && AdaptiveToolbarPrefs.getCustomizationSetting(profile)
                                 == AdaptiveToolbarButtonVariant.GLIC
                 ? R.string.settings_show_gemini_shortcut_in_address_bar
                 : R.string.text_off;
@@ -1001,7 +1001,8 @@ public class GlicSettings extends ChromeBaseSettingsFragment {
                         if (BottomBarConfigUtils.isBottomBarEnabled(context)) {
                             indexData.removeEntryForKey(prefFrag, PREFERENCE_BUTTON);
                         } else {
-                            int currentSetting = AdaptiveToolbarPrefs.getCustomizationSetting();
+                            int currentSetting =
+                                    AdaptiveToolbarPrefs.getCustomizationSetting(profile);
                             if (currentSetting == AdaptiveToolbarButtonVariant.GLIC) {
                                 indexData.updateEntryForKey(
                                         prefFrag,

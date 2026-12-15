@@ -20,9 +20,6 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.ADAPTIVE_TOOLBAR_CUSTOMIZATION_ENABLED;
-import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTINGS;
-
 import android.Manifest;
 import android.app.Activity;
 import android.content.Context;
@@ -41,6 +38,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
@@ -56,7 +54,6 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher.ActivityState;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
@@ -108,9 +105,10 @@ public class TtcSessionMediatorTest {
     @Mock private ModalDialogManager mModalDialogManager;
     @Mock private SettingsNavigation mSettingsNavigation;
     @Mock private UserPrefs.Natives mUserPrefsJni;
-    @Mock private PrefService mPrefService;
     @Mock private TtcShortcutHandler.Natives mShortcutHandlerJni;
     @Mock private CustomTabLauncher mCustomTabLauncher;
+
+    @Spy private PrefService mPrefService = AdaptiveToolbarPrefs.createPrefServiceForTesting();
 
     private PropertyModel mModel;
     private SettableMonotonicObservableSupplier<Profile> mProfileSupplier;
@@ -414,22 +412,21 @@ public class TtcSessionMediatorTest {
 
     @Test
     public void testPinnedToToolbarFollowsToolbarShortcut() {
-        ChromeSharedPreferences.getInstance().removeKey(ADAPTIVE_TOOLBAR_CUSTOMIZATION_ENABLED);
-        ChromeSharedPreferences.getInstance().removeKey(ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTINGS);
         TtcSessionMediator mediator = createMediator();
         assertFalse(mModel.get(TtcSessionProperties.PINNED_TO_TOOLBAR));
 
         // Chosen as the toolbar shortcut in its settings, while the window is open.
-        AdaptiveToolbarPrefs.saveToolbarButtonManualOverride(AdaptiveToolbarButtonVariant.TTC);
+        AdaptiveToolbarPrefs.saveToolbarButtonManualOverride(
+                mProfile, AdaptiveToolbarButtonVariant.TTC);
         assertTrue(mModel.get(TtcSessionProperties.PINNED_TO_TOOLBAR));
 
         // The toolbar shortcut is turned off.
-        AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(false);
+        AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(mProfile, false);
         assertFalse(mModel.get(TtcSessionProperties.PINNED_TO_TOOLBAR));
 
         // A destroyed window stops following it.
         mediator.destroy();
-        AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(true);
+        AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(mProfile, true);
         assertFalse(mModel.get(TtcSessionProperties.PINNED_TO_TOOLBAR));
     }
 
@@ -536,7 +533,9 @@ public class TtcSessionMediatorTest {
         createMediator();
 
         // A different profile object that maps to the same service.
-        mProfileSupplier.set(mock(Profile.class));
+        Profile otherProfile = mock(Profile.class);
+        when(otherProfile.getOriginalProfile()).thenReturn(mProfile);
+        mProfileSupplier.set(otherProfile);
         verify(mService, never()).endSession();
         assertTrue(mModel.get(TtcSessionProperties.VISIBLE));
     }

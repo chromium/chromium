@@ -11,6 +11,19 @@
 // CLs adding prefs rarely conflict.
 namespace prefs {
 
+// Boolean indicating whether the user has enabled the adaptive toolbar button
+// (the toolbar shortcut) in settings. Migrated from the Android
+// SharedPreferences key "Chrome.AdaptiveToolbarCustomization.Enabled".
+inline constexpr char kAdaptiveToolbarCustomizationEnabled[] =
+    "adaptive_toolbar.customization_enabled";
+
+// Integer containing the AdaptiveToolbarButtonVariant that the user chose for
+// the adaptive toolbar button (the toolbar shortcut), or kAuto to let Chrome
+// choose. Migrated from the Android SharedPreferences key
+// "Chrome.AdaptiveToolbarCustomization.Settings".
+inline constexpr char kAdaptiveToolbarCustomizationSetting[] =
+    "adaptive_toolbar.customization_setting";
+
 // Boolean that is true once the Clear browsing data dialog about other forms
 // of browsing history has been shown. Migrated from the Android
 // SharedPreferences key

@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.ttc;
 
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.toolbar.adaptive.AdaptiveToolbarButtonVariant;
 import org.chromium.chrome.browser.toolbar.adaptive.AdaptiveToolbarPrefs;
 
@@ -16,10 +17,12 @@ public final class TtcToolbarUtils {
     /**
      * Returns whether TTC is pinned to the toolbar. There's no separate pin: TTC is pinned when the
      * user chooses it as the toolbar shortcut.
+     *
+     * @param profile The {@link Profile} whose toolbar shortcut setting is read.
      */
-    public static boolean isPinnedToToolbar() {
-        return AdaptiveToolbarPrefs.isCustomizationPreferenceEnabled()
-                && AdaptiveToolbarPrefs.getCustomizationSetting()
+    public static boolean isPinnedToToolbar(Profile profile) {
+        return AdaptiveToolbarPrefs.isCustomizationPreferenceEnabled(profile)
+                && AdaptiveToolbarPrefs.getCustomizationSetting(profile)
                         == AdaptiveToolbarButtonVariant.TTC;
     }
 }

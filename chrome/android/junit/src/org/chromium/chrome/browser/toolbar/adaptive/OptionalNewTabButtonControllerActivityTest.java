@@ -42,6 +42,7 @@ import org.chromium.chrome.browser.toolbar.top.OptionalBrowsingModeButtonControl
 import org.chromium.chrome.browser.toolbar.top.TopToolbarCoordinator;
 import org.chromium.chrome.test.util.browser.tabmodel.MockTabCreatorManager;
 import org.chromium.chrome.test.util.browser.tabmodel.MockTabModelSelector;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.url.JUnitTestGURLs;
 
@@ -70,6 +71,9 @@ public class OptionalNewTabButtonControllerActivityTest {
         Profile incognitoProfile = mock(Profile.class);
         when(originalProfile.getOriginalProfile()).thenReturn(originalProfile);
         when(incognitoProfile.isOffTheRecord()).thenReturn(true);
+        when(incognitoProfile.getOriginalProfile()).thenReturn(originalProfile);
+        UserPrefs.setPrefServiceForTesting(
+                originalProfile, AdaptiveToolbarPrefs.createPrefServiceForTesting());
 
         PriceTrackingFeatures.setPriceAnnotationsEnabledForTesting(false);
 

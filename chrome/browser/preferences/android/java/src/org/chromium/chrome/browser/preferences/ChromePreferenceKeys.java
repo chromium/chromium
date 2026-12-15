@@ -48,14 +48,6 @@ public final class ChromePreferenceKeys {
     public static final String ACTOR_NOTIFICATION_OPT_IN_MESSAGE_LAST_SHOWN_TIME_MS =
             "Chrome.Actor.NotificationOptInMessageLastShownTimeMs";
 
-    /** Whether the current adaptive toolbar customization is enabled. */
-    public static final String ADAPTIVE_TOOLBAR_CUSTOMIZATION_ENABLED =
-            "Chrome.AdaptiveToolbarCustomization.Enabled";
-
-    /** The current adaptive toolbar customization setting in the preferences. */
-    public static final String ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTINGS =
-            "Chrome.AdaptiveToolbarCustomization.Settings";
-
     /** The language code to override application language with. */
     public static final String APPLICATION_OVERRIDE_LANGUAGE =
             "Chrome.Language.ApplicationOverrideLanguage";
@@ -871,8 +863,10 @@ public final class ChromePreferenceKeys {
         return Arrays.asList(
                 ACTOR_NOTIFICATION_OPT_IN_MESSAGE_IMPRESSION_COUNT,
                 ACTOR_NOTIFICATION_OPT_IN_MESSAGE_LAST_SHOWN_TIME_MS,
-                ADAPTIVE_TOOLBAR_CUSTOMIZATION_ENABLED,
-                ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTINGS,
+                // Migrated 12/2026 to prefs::kAdaptiveToolbarCustomizationEnabled.
+                "Chrome.AdaptiveToolbarCustomization.Enabled",
+                // Migrated 12/2026 to prefs::kAdaptiveToolbarCustomizationSetting.
+                "Chrome.AdaptiveToolbarCustomization.Settings",
                 AUTOFILL_THIRD_PARTY_MODE_STATE,
                 AUXILIARY_SEARCH_CONSUMER_SCHEMA_FOUND,
                 AUXILIARY_SEARCH_IS_SCHEMA_SET,

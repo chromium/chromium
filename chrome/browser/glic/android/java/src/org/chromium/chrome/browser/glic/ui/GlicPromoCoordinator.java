@@ -154,7 +154,8 @@ public class GlicPromoCoordinator {
         }
 
         // The promo state is shared with incognito, so use the original profile's prefs.
-        PrefService prefService = UserPrefs.get(profile.getOriginalProfile());
+        Profile originalProfile = profile.getOriginalProfile();
+        PrefService prefService = UserPrefs.get(originalProfile);
         boolean hasEvaluatedGlicPromo = prefService.hasPrefPath(Pref.GLIC_PROMO_ACCEPTED);
 
         if (!GlicEnabling.isEnabledByFlags() && hasEvaluatedGlicPromo) {
@@ -179,9 +180,11 @@ public class GlicPromoCoordinator {
             return null;
         }
         boolean isGlicPinned =
-                AdaptiveToolbarPrefs.getCustomizationSetting() == AdaptiveToolbarButtonVariant.GLIC;
+                AdaptiveToolbarPrefs.getCustomizationSetting(originalProfile)
+                        == AdaptiveToolbarButtonVariant.GLIC;
         boolean isToolbarPinned =
-                AdaptiveToolbarPrefs.getCustomizationSetting() != AdaptiveToolbarButtonVariant.AUTO;
+                AdaptiveToolbarPrefs.getCustomizationSetting(originalProfile)
+                        != AdaptiveToolbarButtonVariant.AUTO;
         // We use wouldTriggerHelpUi and notifyEvent manually instead of shouldTriggerHelpUi
         // to avoid locking the IPH session and blocking other IPHs from showing.
         Tracker tracker = TrackerFactory.getTrackerForProfile(profile);
@@ -196,7 +199,7 @@ public class GlicPromoCoordinator {
         //    manually customized the toolbar with a different button (to avoid overriding
         //    the user's explicit preference).
         if (isGlicPinned || (shouldPinGlic && !isToolbarPinned)) {
-            enableGlicButton(prefService);
+            enableGlicButton(originalProfile);
             return null;
         }
 
@@ -205,16 +208,14 @@ public class GlicPromoCoordinator {
             return null;
         }
 
-        return showPromo(activity, bottomSheetController, prefService);
+        return showPromo(activity, originalProfile, bottomSheetController);
     }
 
     private static GlicPromoCoordinator showPromo(
-            Activity activity,
-            BottomSheetController bottomSheetController,
-            PrefService prefService) {
-        prefService.setBoolean(Pref.GLIC_PROMO_ACCEPTED, false);
+            Activity activity, Profile profile, BottomSheetController bottomSheetController) {
+        UserPrefs.get(profile).setBoolean(Pref.GLIC_PROMO_ACCEPTED, false);
 
-        Runnable onAccepted = () -> enableGlicButton(prefService);
+        Runnable onAccepted = () -> enableGlicButton(profile);
         Runnable onDismissed = CallbackUtils.emptyRunnable();
 
         GlicPromoCoordinator coordinator =
@@ -223,9 +224,10 @@ public class GlicPromoCoordinator {
         return coordinator;
     }
 
-    private static void enableGlicButton(PrefService prefService) {
-        prefService.setBoolean(Pref.GLIC_PROMO_ACCEPTED, true);
-        AdaptiveToolbarPrefs.saveToolbarButtonManualOverride(AdaptiveToolbarButtonVariant.GLIC);
+    private static void enableGlicButton(Profile profile) {
+        UserPrefs.get(profile).setBoolean(Pref.GLIC_PROMO_ACCEPTED, true);
+        AdaptiveToolbarPrefs.saveToolbarButtonManualOverride(
+                profile, AdaptiveToolbarButtonVariant.GLIC);
     }
 
     @NullMarked
