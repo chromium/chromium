@@ -373,6 +373,52 @@ TEST_P(BluetoothTestWinrt, DevicePairRequestPinCodeCancelPairing) {
   EXPECT_FALSE(device->ExpectingPinCode());
 }
 
+TEST_P(BluetoothTestWinrt, DevicePairCancelBeforePairingRequested) {
+  InitWithFakeAdapter();
+  StartLowEnergyDiscoverySession();
+  BluetoothDevice* device = SimulateLowEnergyDevice(1);
+
+  ASSERT_TRUE(ConnectGatt(device));
+  EXPECT_FALSE(device->IsPaired());
+
+  SimulatePairingPinCode(device, "123456");
+  StrictMock<MockPairingDelegate> pairing_delegate;
+  base::test::TestFuture<std::optional<BluetoothDevice::ConnectErrorCode>>
+      error_code_future;
+  device->Pair(&pairing_delegate, error_code_future.GetCallback());
+  device->CancelPairing();
+
+  EXPECT_EQ(error_code_future.Get(), BluetoothDevice::ERROR_AUTH_CANCELED);
+  EXPECT_FALSE(device->IsPaired());
+  EXPECT_FALSE(device->ExpectingPinCode());
+}
+
+TEST_P(BluetoothTestWinrt, DevicePairCancelPairingTwice) {
+  InitWithFakeAdapter();
+  StartLowEnergyDiscoverySession();
+  BluetoothDevice* device = SimulateLowEnergyDevice(1);
+
+  ASSERT_TRUE(ConnectGatt(device));
+  EXPECT_FALSE(device->IsPaired());
+
+  SimulatePairingPinCode(device, "123456");
+  StrictMock<MockPairingDelegate> pairing_delegate;
+  EXPECT_CALL(pairing_delegate, RequestPinCode)
+      .WillOnce([](BluetoothDevice* device) {
+        ASSERT_NE(device, nullptr);
+        device->CancelPairing();
+        device->CancelPairing();
+      });
+
+  base::test::TestFuture<std::optional<BluetoothDevice::ConnectErrorCode>>
+      error_code_future;
+  device->Pair(&pairing_delegate, error_code_future.GetCallback());
+
+  EXPECT_EQ(error_code_future.Get(), BluetoothDevice::ERROR_AUTH_CANCELED);
+  EXPECT_FALSE(device->IsPaired());
+  EXPECT_FALSE(device->ExpectingPinCode());
+}
+
 TEST_P(BluetoothTestWinrt, DevicePairRequestConfirmOnlyAccept) {
   InitWithFakeAdapter();
   StartLowEnergyDiscoverySession();

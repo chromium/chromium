@@ -279,7 +279,6 @@ void BluetoothPairingWinrt::OnCancelPairing(HRESULT hr) {
 void BluetoothPairingWinrt::CancelPairing() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DVLOG(2) << "BluetoothPairingWinrt::CancelPairing()";
-  DCHECK(pairing_deferral_);
   // There is no way to explicitly cancel an in-progress pairing as
   // DevicePairingRequestedEventArgs has no Cancel() method. Our approach is to
   // complete the deferral, without accepting, which results in a
@@ -287,6 +286,11 @@ void BluetoothPairingWinrt::CancelPairing() {
   // which is called when the deferral is completed, will know that cancellation
   // was the actual result.
   was_cancelled_ = true;
+  expecting_pin_code_ = false;
+  pairing_delegate_ = nullptr;
+  if (!pairing_deferral_) {
+    return;
+  }
   base::ThreadPool::PostTaskAndReplyWithResult(
       FROM_HERE, {base::MayBlock()},
       base::BindOnce(&CompleteDeferral, std::move(pairing_deferral_)),
@@ -299,6 +303,19 @@ void BluetoothPairingWinrt::OnPairingRequested(
     IDevicePairingRequestedEventArgs* pairing_requested) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DVLOG(2) << "BluetoothPairingWinrt::OnPairingRequested()";
+
+  if (was_cancelled_) {
+    HRESULT hr = pairing_requested->GetDeferral(&pairing_deferral_);
+    if (FAILED(hr)) {
+      DVLOG(2) << "Getting Pairing Deferral failed: "
+               << logging::SystemErrorCodeToString(hr);
+      std::move(callback_).Run(
+          BluetoothDevice::ConnectErrorCode::ERROR_AUTH_CANCELED);
+      return;
+    }
+    CancelPairing();
+    return;
+  }
 
   DevicePairingKinds pairing_kind;
   HRESULT hr = pairing_requested->get_PairingKind(&pairing_kind);

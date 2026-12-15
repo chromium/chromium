@@ -258,6 +258,7 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothDeviceFloss
                               DBusResult<Void> ret);
   void OnCreateBond(DBusResult<bool> ret);
   void OnCreateBond(DBusResult<FlossDBusClient::BtifStatus> ret);
+  void OnCancelBondProcess(DBusResult<bool> ret);
 
 #if BUILDFLAG(IS_CHROMEOS)
   void OnExecuteWrite(base::OnceClosure callback,

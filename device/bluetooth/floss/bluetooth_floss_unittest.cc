@@ -8,6 +8,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
+#include "base/test/run_until.h"
 #include "base/test/task_environment.h"
 #include "device/bluetooth/bluetooth_adapter.h"
 #include "device/bluetooth/bluetooth_device.h"
@@ -557,6 +558,50 @@ TEST_F(BluetoothFlossTest, PairRequestPinCodeSucceeded) {
   run_loop.Run();
 
   EXPECT_TRUE(device->IsPaired());
+}
+
+TEST_F(BluetoothFlossTest, CancelPairingIgnoresLateSspAndPinEvents) {
+  InitializeAndEnableAdapter();
+  DiscoverDevices();
+
+  BluetoothDevice* device =
+      adapter_->GetDevice(FakeFlossAdapterClient::kJustWorksAddress);
+  ASSERT_TRUE(device != nullptr);
+  ASSERT_FALSE(device->IsPaired());
+
+  auto* floss_device = static_cast<BluetoothDeviceFloss*>(device);
+  StrictMock<MockPairingDelegate> pairing_delegate;
+  ASSERT_TRUE(floss_device->BeginPairing(&pairing_delegate));
+  ASSERT_TRUE(floss_device->pairing());
+  EXPECT_TRUE(floss_device->pairing()->active());
+
+  floss_device->CancelPairing();
+  ASSERT_TRUE(floss_device->pairing());
+  EXPECT_FALSE(floss_device->pairing()->active());
+  EXPECT_EQ(floss_device->pairing()->pairing_delegate(), nullptr);
+
+  // Late SSP and PIN events arriving before CancelBondProcess completes must be
+  // ignored without invoking the pairing delegate or auto-accepting bonding.
+  FlossDeviceId floss_device_id{.address = device->GetAddress(), .name = ""};
+  GetFakeAdapterClient()->NotifyObservers(base::BindLambdaForTesting(
+      [&floss_device_id](FlossAdapterClient::Observer* observer) {
+        observer->AdapterSspRequest(
+            floss_device_id, /*cod=*/0,
+            FlossAdapterClient::BluetoothSspVariant::kConsent, /*passkey=*/0);
+        observer->AdapterSspRequest(
+            floss_device_id, /*cod=*/0,
+            FlossAdapterClient::BluetoothSspVariant::kPasskeyConfirmation,
+            /*passkey=*/123456);
+        observer->AdapterPinRequest(floss_device_id, /*cod=*/0,
+                                    /*min_16_digit=*/false);
+        observer->AdapterPinDisplay(floss_device_id, "123456");
+      }));
+
+  // Once the async CancelBondProcess callback runs, `pairing_` is reset so
+  // future incoming pairings are not blocked.
+  EXPECT_TRUE(base::test::RunUntil(
+      [floss_device]() { return floss_device->pairing() == nullptr; }));
+  EXPECT_FALSE(device->IsPaired());
 }
 
 TEST_F(BluetoothFlossTest, Disconnect) {

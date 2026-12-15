@@ -82,6 +82,9 @@ class WebBluetoothPairingManager {
           client,
       blink::mojom::WebBluetoothService::
           RemoteCharacteristicStartNotificationsCallback callback) = 0;
+
+  // Cancels any in-progress pairing operations.
+  virtual void CancelPendingPairings() = 0;
 };
 
 }  // namespace content

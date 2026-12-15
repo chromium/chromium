@@ -373,8 +373,25 @@ void BluetoothDeviceFloss::RejectPairing() {
 }
 
 void BluetoothDeviceFloss::CancelPairing() {
+  if (pairing_) {
+    pairing_->Cancel();
+  }
   FlossDBusManager::Get()->GetAdapterClient()->CancelBondProcess(
-      base::DoNothing(), AsFlossDeviceId());
+      base::BindOnce(&BluetoothDeviceFloss::OnCancelBondProcess,
+                     weak_ptr_factory_.GetWeakPtr()),
+      AsFlossDeviceId());
+}
+
+void BluetoothDeviceFloss::OnCancelBondProcess(DBusResult<bool> ret) {
+  if (!ret.has_value()) {
+    BLUETOOTH_LOG(ERROR) << "Failed to cancel bond process: " << ret.error();
+  } else if (!*ret) {
+    BLUETOOTH_LOG(ERROR) << "CancelBondProcess returned failure";
+  }
+
+  if (pairing_ && !pairing_->active()) {
+    ResetPairing();
+  }
 }
 
 void BluetoothDeviceFloss::Disconnect(base::OnceClosure callback,

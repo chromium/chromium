@@ -18,4 +18,10 @@ BluetoothPairingFloss::BluetoothPairingFloss(
 
 BluetoothPairingFloss::~BluetoothPairingFloss() = default;
 
+void BluetoothPairingFloss::Cancel() {
+  is_active_ = false;
+  pairing_delegate_ = nullptr;
+  pairing_expectation_ = PairingExpectation::kNone;
+}
+
 }  // namespace floss

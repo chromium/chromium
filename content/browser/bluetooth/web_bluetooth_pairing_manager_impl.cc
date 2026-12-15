@@ -115,10 +115,7 @@ WebBluetoothPairingManagerImpl::WebBluetoothPairingManagerImpl(
 }
 
 WebBluetoothPairingManagerImpl::~WebBluetoothPairingManagerImpl() {
-  auto pending_pair_device_ids = std::move(pending_pair_device_ids_);
-  for (const auto& device_id : pending_pair_device_ids) {
-    pairing_manager_delegate_->CancelPairing(device_id);
-  }
+  WebBluetoothPairingManagerImpl::CancelPendingPairings();
 }
 
 void WebBluetoothPairingManagerImpl::PairForCharacteristicReadValue(
@@ -224,6 +221,14 @@ void WebBluetoothPairingManagerImpl::PairForCharacteristicStartNotifications(
                             pairing_manager_delegate_, std::move(callback)));
 }
 
+void WebBluetoothPairingManagerImpl::CancelPendingPairings() {
+  prompt_weak_ptr_factory_.InvalidateWeakPtrs();
+  auto pending_pair_device_ids = std::exchange(pending_pair_device_ids_, {});
+  for (const auto& device_id : pending_pair_device_ids) {
+    pairing_manager_delegate_->CancelPairing(device_id);
+  }
+}
+
 void WebBluetoothPairingManagerImpl::PairDevice(
     blink::WebBluetoothDeviceId device_id,
     int num_pair_attempts,
@@ -264,10 +269,14 @@ void WebBluetoothPairingManagerImpl::OnPairDevice(
 void WebBluetoothPairingManagerImpl::RequestPinCode(BluetoothDevice* device) {
   blink::WebBluetoothDeviceId device_id =
       pairing_manager_delegate_->GetWebBluetoothDeviceId(device->GetAddress());
+  if (!device_id.IsValid()) {
+    device->CancelPairing();
+    return;
+  }
   pairing_manager_delegate_->PromptForBluetoothPairing(
       device::ContainStringForDisplay(device->GetNameForDisplay()),
       base::BindOnce(&WebBluetoothPairingManagerImpl::OnPinCodeResult,
-                     weak_ptr_factory_.GetWeakPtr(), device_id),
+                     prompt_weak_ptr_factory_.GetWeakPtr(), device_id),
       BluetoothDelegate::PairingKind::kProvidePin, std::nullopt);
 }
 
@@ -325,6 +334,10 @@ void WebBluetoothPairingManagerImpl::ConfirmPasskey(BluetoothDevice* device,
                                                     uint32_t passkey) {
   blink::WebBluetoothDeviceId device_id =
       pairing_manager_delegate_->GetWebBluetoothDeviceId(device->GetAddress());
+  if (!device_id.IsValid()) {
+    device->CancelPairing();
+    return;
+  }
 
   // In HstringToUint32() we have validated original uint32_t passkey range from
   // 0 to 999999 before conversion. So here we can safely always assume
@@ -334,17 +347,21 @@ void WebBluetoothPairingManagerImpl::ConfirmPasskey(BluetoothDevice* device,
   pairing_manager_delegate_->PromptForBluetoothPairing(
       device::ContainStringForDisplay(device->GetNameForDisplay()),
       base::BindOnce(&WebBluetoothPairingManagerImpl::OnPairConfirmResult,
-                     weak_ptr_factory_.GetWeakPtr(), device_id),
+                     prompt_weak_ptr_factory_.GetWeakPtr(), device_id),
       BluetoothDelegate::PairingKind::kConfirmPinMatch, pin);
 }
 
 void WebBluetoothPairingManagerImpl::AuthorizePairing(BluetoothDevice* device) {
   blink::WebBluetoothDeviceId device_id =
       pairing_manager_delegate_->GetWebBluetoothDeviceId(device->GetAddress());
+  if (!device_id.IsValid()) {
+    device->CancelPairing();
+    return;
+  }
   pairing_manager_delegate_->PromptForBluetoothPairing(
       device::ContainStringForDisplay(device->GetNameForDisplay()),
       base::BindOnce(&WebBluetoothPairingManagerImpl::OnPairConfirmResult,
-                     weak_ptr_factory_.GetWeakPtr(), device_id),
+                     prompt_weak_ptr_factory_.GetWeakPtr(), device_id),
       BluetoothDelegate::PairingKind::kConfirmOnly, std::nullopt);
 }
 

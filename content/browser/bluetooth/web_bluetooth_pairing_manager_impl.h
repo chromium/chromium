@@ -67,6 +67,7 @@ class CONTENT_EXPORT WebBluetoothPairingManagerImpl
           client,
       blink::mojom::WebBluetoothService::
           RemoteCharacteristicStartNotificationsCallback callback) override;
+  void CancelPendingPairings() override;
 
  private:
   FRIEND_TEST_ALL_PREFIXES(BluetoothPairingManagerTest,
@@ -131,6 +132,11 @@ class CONTENT_EXPORT WebBluetoothPairingManagerImpl
   // contract is that the delegate provider is responsible for ensuring it
   // outlives the manager to which it is provided.
   raw_ptr<WebBluetoothPairingManagerDelegate> pairing_manager_delegate_;
+  // Weak pointers for prompt callbacks, invalidated by CancelPendingPairings()
+  // so stale modal dialog closures cannot cancel pairing a second time while
+  // keeping `weak_ptr_factory_` alive for OnPairDevice() completion callbacks.
+  base::WeakPtrFactory<WebBluetoothPairingManagerImpl> prompt_weak_ptr_factory_{
+      this};
   base::WeakPtrFactory<WebBluetoothPairingManagerImpl> weak_ptr_factory_{this};
 };
 

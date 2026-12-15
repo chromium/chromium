@@ -12,6 +12,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "base/containers/flat_map.h"
 #include "base/functional/callback.h"
 #include "base/gtest_prod_util.h"
 #include "base/scoped_observation.h"
@@ -23,6 +24,7 @@
 #include "content/public/browser/bluetooth_delegate.h"
 #include "content/public/browser/bluetooth_scanning_prompt.h"
 #include "content/public/browser/document_user_data.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "device/bluetooth/bluetooth_adapter.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
@@ -218,6 +220,11 @@ class CONTENT_EXPORT WebBluetoothServiceImpl
   class ScanningClient;
   struct DeferredStartNotificationData;
 
+  // Checks that Web Bluetooth is allowed and the owning document is active.
+  // Returns BLUETOOTH_NOT_ALLOWED when permission is denied, or
+  // DOCUMENT_NOT_ACTIVE when the document is no longer active.
+  blink::mojom::WebBluetoothResult CheckBluetoothAllowedAndActive();
+
   // Returns false if `this` is already bound.
   bool Bind(mojo::PendingReceiver<blink::mojom::WebBluetoothService> receiver);
 
@@ -226,6 +233,10 @@ class CONTENT_EXPORT WebBluetoothServiceImpl
   // is this->render_frame_host() and not some other frame in the same tab.
   void OnVisibilityChanged(Visibility visibility) override;
   void OnWebContentsLostFocus(RenderWidgetHost* render_widget_host) override;
+  void RenderFrameHostStateChanged(
+      RenderFrameHost* render_frame_host,
+      RenderFrameHost::LifecycleState old_state,
+      RenderFrameHost::LifecycleState new_state) override;
 
   // BluetoothAdapter::Observer:
   void AdapterPoweredChanged(device::BluetoothAdapter* adapter,
@@ -492,7 +503,9 @@ class CONTENT_EXPORT WebBluetoothServiceImpl
   bool AreScanFiltersAllowed(const std::optional<ScanFilters>& filters) const;
 
   // Clears state associated with Bluetooth LE Scanning.
-  void ClearAdvertisementClients();
+  void ClearAdvertisementClients(
+      blink::mojom::WebBluetoothResult pending_watch_result =
+          blink::mojom::WebBluetoothResult::WATCH_ADVERTISEMENTS_ABORTED);
 
   // Cleans up active GATT connections, notify sessions, and watch
   // advertisement clients associated with `device_id`.
@@ -621,6 +634,12 @@ class CONTENT_EXPORT WebBluetoothServiceImpl
   std::unordered_set<blink::WebBluetoothDeviceId,
                      blink::WebBluetoothDeviceIdHash>
       pending_connection_device_ids_;
+
+  // Maps device IDs with an in-flight pairing operation to their Bluetooth
+  // device address so CancelPairing() can still cancel OS pairing if device
+  // permission is revoked or forgotten while pairing is in progress.
+  base::flat_map<blink::WebBluetoothDeviceId, std::string>
+      pending_pairing_device_addresses_;
 
   base::WeakPtrFactory<WebBluetoothServiceImpl> weak_ptr_factory_{this};
 };

@@ -55,6 +55,10 @@ class BluetoothPairingFloss {
     return is_active_;
   }
 
+  // Marks this pairing inactive and clears the delegate pointer so late D-Bus
+  // pairing events are ignored without risking a dangling delegate pointer.
+  void Cancel();
+
  private:
   // UI Pairing Delegate to make method calls on, this must live as long as
   // the object capturing the PairingContext.
