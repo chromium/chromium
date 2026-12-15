@@ -432,10 +432,13 @@ public class PrivacySettingsFragmentTest {
         PrivacySettings fragment = mSettingsActivityTestRule.getFragment();
         assertEquals(
                 siteSettings, fragment.findPreference(MainSettings.PREF_CONTENT_SETTINGS) != null);
-        // Safety check is never shown on automotive.
+        // Safety check is never shown on automotive. Its section header is shown with it.
+        boolean showsSafetyCheck = safetyCheck && !DeviceInfo.isAutomotive();
         assertEquals(
-                safetyCheck && !DeviceInfo.isAutomotive(),
-                fragment.findPreference(MainSettings.PREF_SAFETY_HUB) != null);
+                showsSafetyCheck, fragment.findPreference(MainSettings.PREF_SAFETY_HUB) != null);
+        assertEquals(
+                showsSafetyCheck,
+                fragment.findPreference(PrivacySettings.PREF_SAFETY_CHECK_SECTION) != null);
     }
 
     @Test

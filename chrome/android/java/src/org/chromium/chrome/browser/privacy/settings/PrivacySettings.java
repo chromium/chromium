@@ -106,6 +106,7 @@ public class PrivacySettings extends ChromeBaseSettingsFragment
     @VisibleForTesting static final String PREF_UNIVERSAL_OPT_OUT = "universal_opt_out";
     @VisibleForTesting static final String PREF_THIRD_PARTY_COOKIES = "third_party_cookies";
     private static final String PREF_ADVANCED_PROTECTION_INFO = "advanced_protection_info";
+    @VisibleForTesting static final String PREF_SAFETY_CHECK_SECTION = "safety_check_section";
     private static final int SECURE_CONNECTIONS_MESSAGE_ID =
             R.string.settings_privacy_and_security_advanced_protection_secure_connections_bullet;
     private static final int JAVASCRIPT_OPTIMIZER_MESSAGE_ID =
@@ -296,7 +297,7 @@ public class PrivacySettings extends ChromeBaseSettingsFragment
     // TODO(crbug.com/581503633): Clean up after the SettingsIaReorganization experiment has run.
     /**
      * Shows the rows that SettingsIaReorganization moves here from the top level, and removes the
-     * others.
+     * others. Safety check has its own section, which is removed with it.
      */
     private void setUpNestedRows() {
         if (!SettingsIaArmHelper.isNestedInPrivacy(MainSettings.PREF_CONTENT_SETTINGS)) {
@@ -307,6 +308,7 @@ public class PrivacySettings extends ChromeBaseSettingsFragment
         Preference safetyHub = findPreference(MainSettings.PREF_SAFETY_HUB);
         if (!shouldShowNestedSafetyHub()) {
             getPreferenceScreen().removePreference(safetyHub);
+            getPreferenceScreen().removePreference(findPreference(PREF_SAFETY_CHECK_SECTION));
             return;
         }
         // Same metric as the top-level row, so the arms stay comparable.

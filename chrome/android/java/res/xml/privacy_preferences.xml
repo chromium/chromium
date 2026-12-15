@@ -7,6 +7,15 @@ found in the LICENSE file.
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
+    <!-- Shown only when SettingsIaReorganization nests safety check here. -->
+    <org.chromium.components.browser_ui.settings.ChromeBasePreferenceCategory
+        android:key="safety_check_section"
+        android:title="@string/prefs_safety_check" />
+    <org.chromium.components.browser_ui.settings.ChromeBasePreference
+        android:key="safety_hub"
+        android:title="@string/prefs_safety_check"
+        android:fragment="org.chromium.chrome.browser.safety_hub.SafetyHubFragment" />
+
     <org.chromium.components.browser_ui.settings.ChromeBasePreferenceCategory
         android:key="privacy_section"
         android:title="@string/privacy_section_title" />
@@ -24,6 +33,11 @@ found in the LICENSE file.
         android:key="third_party_cookies"
         android:title="@string/third_party_cookies_link_row_label"
         android:fragment="org.chromium.components.browser_ui.site_settings.SingleCategorySettings" />
+    <!-- Shown only when SettingsIaReorganization nests site settings here. -->
+    <org.chromium.components.browser_ui.settings.ChromeBasePreference
+        android:key="content_settings"
+        android:title="@string/prefs_site_settings"
+        android:fragment="org.chromium.components.browser_ui.site_settings.SiteSettings" />
     <org.chromium.components.browser_ui.settings.ChromeBasePreference
         android:key="do_not_track"
         android:title="@string/do_not_track_title"
@@ -42,11 +56,6 @@ found in the LICENSE file.
         android:title="@string/settings_incognito_tab_lock_title"
         android:summary="@string/settings_incognito_tab_lock_summary_android_setting_off"
         android:persistent="false" />
-    <!-- Shown only when SettingsIaReorganization nests site settings here. -->
-    <org.chromium.components.browser_ui.settings.ChromeBasePreference
-        android:key="content_settings"
-        android:title="@string/prefs_site_settings"
-        android:fragment="org.chromium.components.browser_ui.site_settings.SiteSettings" />
 
     <org.chromium.components.browser_ui.settings.ChromeBasePreferenceCategory
         android:key="security_section"
@@ -54,11 +63,6 @@ found in the LICENSE file.
      <org.chromium.chrome.browser.safety_hub.SafetyHubExpandablePreference
             android:key="advanced_protection_info"
             android:title="@string/settings_privacy_and_security_advanced_protection_section_title"/>
-    <!-- Shown only when SettingsIaReorganization nests safety check here. -->
-    <org.chromium.components.browser_ui.settings.ChromeBasePreference
-        android:key="safety_hub"
-        android:title="@string/prefs_safety_check"
-        android:fragment="org.chromium.chrome.browser.safety_hub.SafetyHubFragment" />
     <org.chromium.components.browser_ui.settings.ChromeBasePreference
         android:key="safe_browsing"
         android:title="@string/prefs_safe_browsing_title"
