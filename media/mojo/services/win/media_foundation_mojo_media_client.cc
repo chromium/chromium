@@ -2,15 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "media/mojo/services/media_foundation_mojo_media_client.h"
+#include "media/mojo/services/win/media_foundation_mojo_media_client.h"
 
 #include "base/task/single_thread_task_runner.h"
 #include "media/base/media_log.h"
 #include "media/base/win/mf_helpers.h"
 #include "media/cdm/win/media_foundation_cdm_factory.h"
 #include "media/filters/win/media_foundation_audio_decoder.h"
-#include "media/mojo/services/media_foundation_renderer_wrapper.h"
 #include "media/mojo/services/mojo_cdm_helper.h"
+#include "media/mojo/services/win/media_foundation_renderer_wrapper.h"
 
 namespace media {
 

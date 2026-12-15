@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef MEDIA_MOJO_SERVICES_MEDIA_FOUNDATION_SERVICE_H_
-#define MEDIA_MOJO_SERVICES_MEDIA_FOUNDATION_SERVICE_H_
+#ifndef MEDIA_MOJO_SERVICES_WIN_MEDIA_FOUNDATION_SERVICE_H_
+#define MEDIA_MOJO_SERVICES_WIN_MEDIA_FOUNDATION_SERVICE_H_
 
 #include "base/files/file_path.h"
 #include "base/functional/callback.h"
@@ -13,8 +13,8 @@
 #include "media/mojo/mojom/interface_factory.mojom.h"
 #include "media/mojo/mojom/media_foundation_service.mojom.h"
 #include "media/mojo/services/deferred_destroy_unique_receiver_set.h"
-#include "media/mojo/services/media_foundation_mojo_media_client.h"
 #include "media/mojo/services/media_mojo_export.h"
+#include "media/mojo/services/win/media_foundation_mojo_media_client.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
@@ -56,4 +56,4 @@ class MEDIA_MOJO_EXPORT MediaFoundationService final
 
 }  // namespace media
 
-#endif  // MEDIA_MOJO_SERVICES_MEDIA_FOUNDATION_SERVICE_H_
+#endif  // MEDIA_MOJO_SERVICES_WIN_MEDIA_FOUNDATION_SERVICE_H_

@@ -183,18 +183,18 @@ component("services") {
 
   if (is_win) {
     sources += [
-      "media_foundation_gpu_info_monitor.cc",
-      "media_foundation_gpu_info_monitor.h",
-      "media_foundation_mojo_media_client.cc",
-      "media_foundation_mojo_media_client.h",
-      "media_foundation_preferences.cc",
-      "media_foundation_preferences.h",
-      "media_foundation_renderer_wrapper.cc",
-      "media_foundation_renderer_wrapper.h",
-      "media_foundation_service.cc",
-      "media_foundation_service.h",
-      "media_foundation_service_broker.cc",
-      "media_foundation_service_broker.h",
+      "win/media_foundation_gpu_info_monitor.cc",
+      "win/media_foundation_gpu_info_monitor.h",
+      "win/media_foundation_mojo_media_client.cc",
+      "win/media_foundation_mojo_media_client.h",
+      "win/media_foundation_preferences.cc",
+      "win/media_foundation_preferences.h",
+      "win/media_foundation_renderer_wrapper.cc",
+      "win/media_foundation_renderer_wrapper.h",
+      "win/media_foundation_service.cc",
+      "win/media_foundation_service.h",
+      "win/media_foundation_service_broker.cc",
+      "win/media_foundation_service_broker.h",
     ]
     deps += [ "//ui/gfx/mojom:dxgi_info" ]
   }

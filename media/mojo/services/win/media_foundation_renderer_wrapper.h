@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef MEDIA_MOJO_SERVICES_MEDIA_FOUNDATION_RENDERER_WRAPPER_H_
-#define MEDIA_MOJO_SERVICES_MEDIA_FOUNDATION_RENDERER_WRAPPER_H_
+#ifndef MEDIA_MOJO_SERVICES_WIN_MEDIA_FOUNDATION_RENDERER_WRAPPER_H_
+#define MEDIA_MOJO_SERVICES_WIN_MEDIA_FOUNDATION_RENDERER_WRAPPER_H_
 
 #include "base/callback_list.h"
 #include "base/functional/callback.h"
@@ -100,4 +100,4 @@ class MediaFoundationRendererWrapper final
 
 }  // namespace media
 
-#endif  // MEDIA_MOJO_SERVICES_MEDIA_FOUNDATION_RENDERER_WRAPPER_H_
+#endif  // MEDIA_MOJO_SERVICES_WIN_MEDIA_FOUNDATION_RENDERER_WRAPPER_H_

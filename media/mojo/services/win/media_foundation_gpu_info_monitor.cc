@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "media/mojo/services/media_foundation_gpu_info_monitor.h"
+#include "media/mojo/services/win/media_foundation_gpu_info_monitor.h"
 
 namespace media {
 

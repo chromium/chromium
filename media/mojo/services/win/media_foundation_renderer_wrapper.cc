@@ -2,15 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "media/mojo/services/media_foundation_renderer_wrapper.h"
+#include "media/mojo/services/win/media_foundation_renderer_wrapper.h"
 
 #include "base/functional/callback_helpers.h"
 #include "base/task/sequenced_task_runner.h"
 #include "media/base/media_switches.h"
 #include "media/base/win/mf_helpers.h"
 #include "media/mojo/mojom/renderer_extensions.mojom.h"
-#include "media/mojo/services/media_foundation_gpu_info_monitor.h"
 #include "media/mojo/services/mojo_media_log.h"
+#include "media/mojo/services/win/media_foundation_gpu_info_monitor.h"
 #include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "mojo/public/cpp/system/platform_handle.h"
 #include "ui/gfx/gpu_memory_buffer_handle.h"
@@ -22,8 +22,9 @@ namespace {
 bool HasAudio(MediaResource* media_resource) {
   const auto media_streams = media_resource->GetAllStreams();
   for (const media::DemuxerStream* stream : media_streams) {
-    if (stream->type() == media::DemuxerStream::Type::AUDIO)
+    if (stream->type() == media::DemuxerStream::Type::AUDIO) {
       return true;
+    }
   }
 
   return false;
@@ -64,8 +65,9 @@ MediaFoundationRendererWrapper::MediaFoundationRendererWrapper(
 
 MediaFoundationRendererWrapper::~MediaFoundationRendererWrapper() {
   DVLOG_FUNC(1);
-  if (!dcomp_surface_token_.is_empty())
+  if (!dcomp_surface_token_.is_empty()) {
     dcomp_surface_registry_->UnregisterDCOMPSurfaceHandle(dcomp_surface_token_);
+  }
 }
 
 void MediaFoundationRendererWrapper::Initialize(
@@ -161,8 +163,9 @@ void MediaFoundationRendererWrapper::SetOutputRect(
 void MediaFoundationRendererWrapper::OnMuteStateChange(bool muted) {
   DVLOG_FUNC(2) << ": muted=" << muted;
 
-  if (muted == muted_)
+  if (muted == muted_) {
     return;
+  }
 
   muted_ = muted;
   renderer_->SetVolume(muted_ ? 0 : volume_);

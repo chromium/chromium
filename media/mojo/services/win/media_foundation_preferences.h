@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef MEDIA_MOJO_SERVICES_MEDIA_FOUNDATION_PREFERENCES_H_
-#define MEDIA_MOJO_SERVICES_MEDIA_FOUNDATION_PREFERENCES_H_
+#ifndef MEDIA_MOJO_SERVICES_WIN_MEDIA_FOUNDATION_PREFERENCES_H_
+#define MEDIA_MOJO_SERVICES_WIN_MEDIA_FOUNDATION_PREFERENCES_H_
 
 #include "base/functional/callback_forward.h"
 #include "media/mojo/mojom/media_foundation_preferences.mojom.h"
@@ -39,4 +39,4 @@ class MEDIA_MOJO_EXPORT MediaFoundationPreferencesImpl final
   IsHardwareSecureDecryptionAllowedCB is_hardware_secure_decryption_allowed_cb_;
 };
 
-#endif  // MEDIA_MOJO_SERVICES_MEDIA_FOUNDATION_PREFERENCES_H_
+#endif  // MEDIA_MOJO_SERVICES_WIN_MEDIA_FOUNDATION_PREFERENCES_H_

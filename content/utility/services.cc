@@ -94,7 +94,7 @@ extern sandbox::TargetServices* g_utility_target_services;
 
 #if BUILDFLAG(IS_WIN)
 #include "media/mojo/mojom/media_foundation_service.mojom.h"  // nogncheck
-#include "media/mojo/services/media_foundation_service_broker.h"  // nogncheck
+#include "media/mojo/services/win/media_foundation_service_broker.h"  // nogncheck
 #endif  // BUILDFLAG(IS_WIN)
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_APPLE)

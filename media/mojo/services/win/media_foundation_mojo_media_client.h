@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef MEDIA_MOJO_SERVICES_MEDIA_FOUNDATION_MOJO_MEDIA_CLIENT_H_
-#define MEDIA_MOJO_SERVICES_MEDIA_FOUNDATION_MOJO_MEDIA_CLIENT_H_
+#ifndef MEDIA_MOJO_SERVICES_WIN_MEDIA_FOUNDATION_MOJO_MEDIA_CLIENT_H_
+#define MEDIA_MOJO_SERVICES_WIN_MEDIA_FOUNDATION_MOJO_MEDIA_CLIENT_H_
 
 #include "base/files/file_path.h"
 #include "base/task/sequenced_task_runner.h"
@@ -44,4 +44,4 @@ class MediaFoundationMojoMediaClient final : public MojoMediaClient {
 
 }  // namespace media
 
-#endif  // MEDIA_MOJO_SERVICES_MEDIA_FOUNDATION_MOJO_MEDIA_CLIENT_H_
+#endif  // MEDIA_MOJO_SERVICES_WIN_MEDIA_FOUNDATION_MOJO_MEDIA_CLIENT_H_

@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef MEDIA_MOJO_SERVICES_MEDIA_FOUNDATION_GPU_INFO_MONITOR_H_
-#define MEDIA_MOJO_SERVICES_MEDIA_FOUNDATION_GPU_INFO_MONITOR_H_
+#ifndef MEDIA_MOJO_SERVICES_WIN_MEDIA_FOUNDATION_GPU_INFO_MONITOR_H_
+#define MEDIA_MOJO_SERVICES_WIN_MEDIA_FOUNDATION_GPU_INFO_MONITOR_H_
 
 #include "base/callback_list.h"
 #include "base/functional/callback.h"
@@ -41,4 +41,4 @@ class MEDIA_MOJO_EXPORT MediaFoundationGpuInfoMonitor {
 
 }  // namespace media
 
-#endif  // MEDIA_MOJO_SERVICES_MEDIA_FOUNDATION_GPU_INFO_MONITOR_H_
+#endif  // MEDIA_MOJO_SERVICES_WIN_MEDIA_FOUNDATION_GPU_INFO_MONITOR_H_

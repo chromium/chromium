@@ -2,13 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "media/mojo/services/media_foundation_service_broker.h"
+#include "media/mojo/services/win/media_foundation_service_broker.h"
 
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/task/single_thread_task_runner.h"
 #include "media/cdm/win/media_foundation_cdm_module.h"
-#include "media/mojo/services/media_foundation_gpu_info_monitor.h"
+#include "media/mojo/services/win/media_foundation_gpu_info_monitor.h"
 
 namespace media {
 MediaFoundationServiceBroker::MediaFoundationServiceBroker(

@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "media/mojo/services/media_foundation_service.h"
+#include "media/mojo/services/win/media_foundation_service.h"
 
 #include <map>
 #include <memory>
@@ -159,8 +159,9 @@ std::string GetFourCCString(VideoCodec codec) {
 // Returns an "ext-profile" feature query (with ending comma) for a video codec.
 // Returns an empty string if "ext-profile" is not needed.
 std::string GetExtProfile(VideoCodec codec) {
-  if (codec == VideoCodec::kDolbyVision)
+  if (codec == VideoCodec::kDolbyVision) {
     return "ext-profile=dvhe.05,";
+  }
 
   return "";
 }
@@ -220,8 +221,9 @@ std::string GetTypeString(VideoCodec video_codec,
                           std::optional<AudioCodec> audio_codec,
                           const FeatureMap& extra_features) {
   auto codec_string = GetFourCCString(video_codec);
-  if (audio_codec.has_value())
+  if (audio_codec.has_value()) {
     codec_string += "," + GetFourCCString(audio_codec.value());
+  }
 
   auto feature_string = GetExtProfile(video_codec) + kDefaultFeatures;
   DCHECK(!feature_string.empty()) << "default feature cannot be empty";
