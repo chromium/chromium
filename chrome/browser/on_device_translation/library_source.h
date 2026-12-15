@@ -71,6 +71,10 @@ class TranslateKitLibrarySource {
   // library is never installed on demand inherit the default no-op.
   virtual void Install();
 
+  // Drops the client pointer and stops observing globals or running in-flight
+  // callbacks before Local State and `ComponentUpdateService` tear down.
+  virtual void Shutdown();
+
  protected:
   Client* client() const { return client_; }
 
@@ -110,6 +114,7 @@ class BundledLibrarySource : public TranslateKitLibrarySource {
   bool IsSupported() const override;
   base::FilePath GetLibraryPath() const override;
   void Load(base::OnceClosure callback) override;
+  void Shutdown() override;
 
  private:
   void OnPathResolved(base::FilePath library_path);
@@ -117,6 +122,7 @@ class BundledLibrarySource : public TranslateKitLibrarySource {
   PathResolver path_resolver_;
   base::FilePath library_path_;
   bool loaded_ = false;
+  bool is_shut_down_ = false;
   std::vector<base::OnceClosure> load_callbacks_;
   base::WeakPtrFactory<BundledLibrarySource> weak_ptr_factory_{this};
 };

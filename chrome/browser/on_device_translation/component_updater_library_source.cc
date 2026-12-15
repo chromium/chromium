@@ -53,11 +53,15 @@ base::FilePath ComponentUpdaterLibrarySource::GetLibraryPath() const {
 
 void ComponentUpdaterLibrarySource::Install() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (update_in_progress_) {
+  PrefService* local_state = pref_change_registrar_.prefs();
+  if (update_in_progress_ || !local_state) {
     return;
   }
   component_updater::ComponentUpdateService* cus =
       g_browser_process->component_updater();
+  if (!cus) {
+    return;
+  }
   if (std::ranges::contains(
           cus->GetComponentIDs(),
           component_updater::TranslateKitComponentInstallerPolicy::
@@ -68,8 +72,6 @@ void ComponentUpdaterLibrarySource::Install() {
     UpdateOnDemand();
     return;
   }
-  PrefService* local_state = pref_change_registrar_.prefs();
-  CHECK(local_state);
   // `update_in_progress_` makes sure that only one on-demand update runs
   // until registration finishes.
   update_in_progress_ = true;
@@ -87,6 +89,14 @@ void ComponentUpdaterLibrarySource::Install() {
           weak_ptr_factory_.GetWeakPtr()),
       // The client learns about the installed library from the pref change.
       /*on_ready_callback=*/base::DoNothing());
+}
+
+void ComponentUpdaterLibrarySource::Shutdown() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  weak_ptr_factory_.InvalidateWeakPtrs();
+  pref_change_registrar_.Reset();
+  update_in_progress_ = false;
+  TranslateKitLibrarySource::Shutdown();
 }
 
 void ComponentUpdaterLibrarySource::UpdateOnDemand() {

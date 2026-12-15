@@ -27,6 +27,7 @@ class ComponentUpdaterLibrarySource : public TranslateKitLibrarySource {
   // TranslateKitLibrarySource:
   base::FilePath GetLibraryPath() const override;
   void Install() override;
+  void Shutdown() override;
 
  private:
   void UpdateOnDemand();

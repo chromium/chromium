@@ -419,6 +419,16 @@ void GlobalFeatures::PostDestroyThreads() {
   // since its infobar manager observes GlobalBrowserCollection.
   startup_launch_manager_.reset();
 #endif  // BUILDFLAG(IS_WIN)
+#if BUILDFLAG(ENABLE_ON_DEVICE_TRANSLATION)
+  // Shut down the installer before Local State and ComponentUpdateService tear
+  // down so its component manager, pref registrar, and download progress
+  // trackers drop raw_ptrs, while keeping the installer and observer list alive
+  // until `~GlobalFeatures()` so late profile teardown can still call
+  // `RemoveObserver()`.
+  if (on_device_translation_installer_) {
+    on_device_translation_installer_->Shutdown();
+  }
+#endif  // BUILDFLAG(ENABLE_ON_DEVICE_TRANSLATION)
 }
 
 std::unique_ptr<system_permission_settings::PlatformHandle>

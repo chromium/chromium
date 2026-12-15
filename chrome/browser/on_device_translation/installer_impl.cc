@@ -332,6 +332,11 @@ class OnDeviceTranslationInstallerImpl::Notifier {
   void RemoveObserver(Observer* observer) {
     observers_.RemoveObserver(observer);
   }
+  void Shutdown() {
+    weak_ptr_factory_.InvalidateWeakPtrs();
+    installations_.clear();
+    pref_registrar_.Reset();
+  }
 
  private:
   PrefChangeRegistrar pref_registrar_;
@@ -362,6 +367,17 @@ OnDeviceTranslationInstallerImpl::OnDeviceTranslationInstallerImpl(
 }
 
 OnDeviceTranslationInstallerImpl::~OnDeviceTranslationInstallerImpl() = default;
+
+void OnDeviceTranslationInstallerImpl::Shutdown() {
+  weak_ptr_factory_.InvalidateWeakPtrs();
+  on_ready_callbacks_.clear();
+  language_pack_updates_in_progress_.Clear();
+  language_pack_checks_in_progress_.Clear();
+  library_source_->Shutdown();
+  language_pack_manager_.Shutdown();
+  notifier_->Shutdown();
+  component_updater_ = nullptr;
+}
 
 component_updater::ComponentUpdateService*
 OnDeviceTranslationInstallerImpl::GetComponentUpdater() {
@@ -659,7 +675,7 @@ void OnDeviceTranslationInstallerImpl::DownloadLanguagePack(
                         GetTargetLanguageCode(language_pack));
   notifier_->StartProgressTracking(cus, language_pack, {component_id});
   language_pack_updates_in_progress_.Put(language_pack);
-  component_updater::RegisterTranslateKitLanguagePackComponent(
+  language_pack_manager_.Register(
       cus, g_browser_process->local_state(), language_pack,
       base::BindOnce(
           [](base::WeakPtr<OnDeviceTranslationInstallerImpl> installer,
@@ -712,7 +728,7 @@ void OnDeviceTranslationInstallerImpl::OnLanguagePackUpdateFinished(
 void OnDeviceTranslationInstallerImpl::UnInstallLanguagePack(
     LanguagePackKey language_pack) {
   // Uninstalls the TranslateKit language pack component.
-  component_updater::UninstallTranslateKitLanguagePackComponent(
+  language_pack_manager_.Uninstall(
       GetComponentUpdater(), g_browser_process->local_state(), language_pack);
 }
 

@@ -105,8 +105,8 @@ class IPAddressSpaceOverridesPrefsObserver;
 }  // namespace local_network_access
 
 namespace on_device_translation {
-class OnDeviceTranslationInstaller;
-}
+class OnDeviceTranslationInstallerImpl;
+}  // namespace on_device_translation
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 namespace child_module {
@@ -317,6 +317,13 @@ class GlobalFeatures {
 #endif
 #endif
 
+#if BUILDFLAG(ENABLE_ON_DEVICE_TRANSLATION)
+  on_device_translation::OnDeviceTranslationInstallerImpl*
+  on_device_translation_installer() {
+    return on_device_translation_installer_.get();
+  }
+#endif  // BUILDFLAG(ENABLE_ON_DEVICE_TRANSLATION)
+
   enterprise_reporting::BrowserHistogramReportingCoordinator*
   browser_histogram_reporting_coordinator() {
     return browser_histogram_reporting_coordinator_.get();
@@ -425,7 +432,7 @@ class GlobalFeatures {
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(ENABLE_ON_DEVICE_TRANSLATION)
-  std::unique_ptr<on_device_translation::OnDeviceTranslationInstaller>
+  std::unique_ptr<on_device_translation::OnDeviceTranslationInstallerImpl>
       on_device_translation_installer_;
 #endif  // BUILDFLAG(ENABLE_ON_DEVICE_TRANSLATION)
 

@@ -16,6 +16,7 @@
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "chrome/browser/component_updater/translate_kit_language_pack_component_installer.h"
 #include "chrome/browser/on_device_translation/library_source.h"
 #include "components/on_device_translation/installer.h"
 #include "components/on_device_translation/public/language_pack.h"
@@ -40,6 +41,16 @@ class OnDeviceTranslationInstallerImpl
   explicit OnDeviceTranslationInstallerImpl(
       std::unique_ptr<TranslateKitLibrarySource> library_source);
   ~OnDeviceTranslationInstallerImpl() override;
+
+  // Releases `ComponentUpdateService` and Local State references during browser
+  // shutdown. Must be called from `GlobalFeatures::PostDestroyThreads()` before
+  // those globals are destroyed.
+  void Shutdown();
+
+  component_updater::TranslateKitLanguagePackComponentManager&
+  language_pack_manager() {
+    return language_pack_manager_;
+  }
 
   // OnDeviceTranslationInstaller:
   bool IsSupported() const override;
@@ -98,7 +109,7 @@ class OnDeviceTranslationInstallerImpl
   LanguagePackKeySet GetLanguagePackKeysFromCommandLine() const;
 
   const std::unique_ptr<TranslateKitLibrarySource> library_source_;
-  const raw_ptr<component_updater::ComponentUpdateService> component_updater_ =
+  raw_ptr<component_updater::ComponentUpdateService> component_updater_ =
       nullptr;
   // Callbacks passed to `Init()` that wait for the library.
   std::vector<base::RepeatingClosure> on_ready_callbacks_;
@@ -115,6 +126,8 @@ class OnDeviceTranslationInstallerImpl
 
   // Language packs that wait for the checks before the download.
   LanguagePackKeySet language_pack_checks_in_progress_;
+  component_updater::TranslateKitLanguagePackComponentManager
+      language_pack_manager_;
   // We hide away the logic to notify observers.
   class Notifier;
   std::unique_ptr<Notifier> notifier_;

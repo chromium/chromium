@@ -5,7 +5,9 @@
 #include "chrome/browser/on_device_translation/installer_impl.h"
 
 #include <memory>
+#include <string>
 #include <string_view>
+#include <utility>
 
 #include "base/command_line.h"
 #include "base/files/file_path.h"
@@ -38,6 +40,7 @@
 #include "chrome/common/chrome_paths.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "components/component_updater/component_updater_paths.h"
+#include "components/component_updater/component_updater_service.h"
 #include "components/component_updater/mock_component_updater_service.h"
 #include "components/crx_file/id_util.h"
 #include "components/on_device_translation/features.h"
@@ -70,6 +73,11 @@ using ::testing::_;
 using ::testing::DoAll;
 using ::testing::Return;
 using ::testing::ReturnRef;
+
+std::string GetPackComponentId(LanguagePackKey key) {
+  return crx_file::id_util::GenerateIdFromHash(
+      GetLanguagePackComponentConfig(key).public_key_sha);
+}
 
 class MockOnDemandUpdater : public component_updater::OnDemandUpdater {
  public:
@@ -188,6 +196,24 @@ class OnDeviceTranslationInstallerTest : public ::testing::Test {
     }
   }
 
+  component_updater::Callback StartInstallAndCaptureUpdate(
+      LanguagePackKey key) {
+    component_updater::Callback update_cb;
+    base::RunLoop loop;
+    EXPECT_CALL(mock_ondemand_updater_,
+                OnDemandUpdate(GetPackComponentId(key), _, _))
+        .WillOnce(
+            [&update_cb, &loop](const std::string&,
+                                component_updater::OnDemandUpdater::Priority,
+                                component_updater::Callback cb) {
+              update_cb = std::move(cb);
+              loop.Quit();
+            });
+    installer_->InstallLanguagePack(key);
+    loop.Run();
+    return update_cb;
+  }
+
   void InitLibrary() {
 #if !BUILDFLAG(IS_ANDROID)
     CreateFakeInstallation(install_dir_.GetPath());
@@ -235,7 +261,7 @@ class OnDeviceTranslationInstallerTest : public ::testing::Test {
 #endif
   raw_ptr<testing::NiceMock<component_updater::MockComponentUpdateService>>
       mock_cus_ = nullptr;
-  std::unique_ptr<OnDeviceTranslationInstaller> installer_;
+  std::unique_ptr<OnDeviceTranslationInstallerImpl> installer_;
   raw_ptr<PrefService> local_state_ = nullptr;
   testing::NiceMock<MockOnDemandUpdater> mock_ondemand_updater_;
   base::ScopedTempDir install_dir_;
@@ -1412,6 +1438,35 @@ TEST_F(OnDeviceTranslationInstallerTest,
 
   histogram_tester.ExpectTotalCount(
       "Translate.OnDeviceTranslation.FreeDiskSpaceAtInstall", 0);
+}
+
+TEST_F(OnDeviceTranslationInstallerTest,
+       ShutdownClearsActiveStateAndAllowsObserverRemoval) {
+  InitLibrary();
+  testing::NiceMock<MockObserver> observer;
+  installer_->AddObserver(&observer);
+
+  component_updater::Callback in_flight_update_cb =
+      StartInstallAndCaptureUpdate(LanguagePackKey::kEn_Es);
+
+  // `Shutdown()` drops `ComponentUpdateService` and Local State references
+  // while keeping the observer list alive for late profile teardown.
+  installer_->Shutdown();
+
+  captured_installer_.reset();
+  mock_cus_ = nullptr;
+  TestingBrowserProcess::GetGlobal()->SetComponentUpdater(nullptr);
+
+  EXPECT_CALL(observer, OnLanguagePackInstallationChanged).Times(0);
+  EXPECT_CALL(observer, OnLanguagePackInstallFailed).Times(0);
+  local_state_->SetFilePath(
+      GetComponentPathPrefName(
+          GetLanguagePackComponentConfig(LanguagePackKey::kEn_Es)),
+      install_dir_.GetPath().AppendASCII("en_es"));
+  std::move(in_flight_update_cb).Run(update_client::Error::UPDATE_DISABLED);
+  task_environment_.RunUntilIdle();
+
+  installer_->RemoveObserver(&observer);
 }
 
 }  // namespace

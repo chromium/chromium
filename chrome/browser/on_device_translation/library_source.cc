@@ -56,6 +56,10 @@ void TranslateKitLibrarySource::Load(base::OnceClosure callback) {
 
 void TranslateKitLibrarySource::Install() {}
 
+void TranslateKitLibrarySource::Shutdown() {
+  client_ = nullptr;
+}
+
 FixedPathLibrarySource::FixedPathLibrarySource(base::FilePath library_path)
     : library_path_(std::move(library_path)) {}
 
@@ -85,6 +89,9 @@ base::FilePath BundledLibrarySource::GetLibraryPath() const {
 }
 
 void BundledLibrarySource::Load(base::OnceClosure callback) {
+  if (is_shut_down_) {
+    return;
+  }
   if (loaded_) {
     std::move(callback).Run();
     return;
@@ -101,6 +108,14 @@ void BundledLibrarySource::Load(base::OnceClosure callback) {
         base::BindOnce(&BundledLibrarySource::OnPathResolved,
                        weak_ptr_factory_.GetWeakPtr()));
   }
+}
+
+void BundledLibrarySource::Shutdown() {
+  is_shut_down_ = true;
+  weak_ptr_factory_.InvalidateWeakPtrs();
+  load_callbacks_.clear();
+  path_resolver_.Reset();
+  TranslateKitLibrarySource::Shutdown();
 }
 
 void BundledLibrarySource::OnPathResolved(base::FilePath library_path) {

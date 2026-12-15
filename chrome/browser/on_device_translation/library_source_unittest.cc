@@ -396,6 +396,22 @@ TEST_F(TranslateKitLibrarySourceTest,
   local_state.reset();
   EXPECT_TRUE(source.GetLibraryPath().empty());
 }
+
+TEST_F(TranslateKitLibrarySourceTest,
+       ComponentUpdaterSourceShutdownDropsPrefObserver) {
+  PrefService* local_state = TestingBrowserProcess::GetGlobal()->local_state();
+  installer_ = std::make_unique<OnDeviceTranslationInstallerImpl>(
+      std::make_unique<ComponentUpdaterLibrarySource>(local_state));
+  MockObserver observer;
+  installer_->AddObserver(&observer);
+
+  installer_->Shutdown();
+  EXPECT_CALL(observer, OnInstallationChanged()).Times(0);
+  local_state->SetFilePath(prefs::kTranslateKitBinaryPath,
+                           base::FilePath(kLibraryPath));
+  EXPECT_FALSE(installer_->IsInit());
+  installer_->RemoveObserver(&observer);
+}
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace

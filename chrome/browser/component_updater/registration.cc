@@ -32,6 +32,7 @@
 #include "chrome/browser/component_updater/ssl_error_assistant_component_installer.h"
 #include "chrome/browser/component_updater/subresource_filter_component_installer.h"
 #include "chrome/browser/component_updater/trust_token_key_commitments_component_installer.h"
+#include "chrome/browser/global_features.h"
 #include "chrome/common/buildflags.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/chrome_paths.h"
@@ -84,6 +85,7 @@
 
 #if BUILDFLAG(ENABLE_ON_DEVICE_TRANSLATION)
 #include "chrome/browser/component_updater/translate_kit_language_pack_component_installer.h"
+#include "chrome/browser/on_device_translation/installer_impl.h"
 #if BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/on_device_translation/component_update_util.h"
 #else
@@ -197,27 +199,34 @@ void RegisterComponentsForUpdate() {
   RegisterCommerceHeuristicsComponent(cus);
 
 #if BUILDFLAG(ENABLE_ON_DEVICE_TRANSLATION)
-#if BUILDFLAG(IS_ANDROID)
-  // On Android, the TranslateKit library ships in Chrome's base APK and
-  // language packs are only downloaded on demand. Skip registering pack
-  // updates while the API is disabled so control and rollback groups do no
-  // background update work.
-  if (on_device_translation::ShouldRegisterLanguagePackUpdates()) {
-    RegisterTranslateKitLanguagePackComponentsForUpdate(
-        cus, g_browser_process->local_state(),
-        /*resume_unfinished_downloads=*/false);
-  }
-#else
+#if !BUILDFLAG(IS_ANDROID)
   RegisterTranslateKitComponent(cus, g_browser_process->local_state(),
                                 /*force_install=*/false,
                                 /*registered_callback=*/base::OnceClosure(),
                                 /*on_ready_callback=*/base::DoNothing());
-  RegisterTranslateKitLanguagePackComponentsForUpdate(
-      cus, g_browser_process->local_state(),
-      /*resume_unfinished_downloads=*/true);
-  RegisterTranslateKitLanguagePackComponentsForAutoDownload(
-      cus, g_browser_process->local_state());
+#endif  // !BUILDFLAG(IS_ANDROID)
+  if (GlobalFeatures* features = g_browser_process->GetFeatures();
+      features && features->on_device_translation_installer()) {
+    TranslateKitLanguagePackComponentManager& language_pack_manager =
+        features->on_device_translation_installer()->language_pack_manager();
+#if BUILDFLAG(IS_ANDROID)
+    // On Android, the TranslateKit library ships in Chrome's base APK and
+    // language packs are only downloaded on demand. Skip registering pack
+    // updates while the API is disabled so control and rollback groups do no
+    // background update work.
+    if (on_device_translation::ShouldRegisterLanguagePackUpdates()) {
+      language_pack_manager.RegisterComponentsForUpdate(
+          cus, g_browser_process->local_state(),
+          /*resume_unfinished_downloads=*/false);
+    }
+#else
+    language_pack_manager.RegisterComponentsForUpdate(
+        cus, g_browser_process->local_state(),
+        /*resume_unfinished_downloads=*/true);
+    language_pack_manager.RegisterComponentsForAutoDownload(
+        cus, g_browser_process->local_state());
 #endif  // BUILDFLAG(IS_ANDROID)
+  }
 #endif  // BUILDFLAG(ENABLE_ON_DEVICE_TRANSLATION)
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
