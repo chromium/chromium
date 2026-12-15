@@ -22,6 +22,10 @@
       var(--cr-fallback-color-on-surface));
 }
 
+:host-context([webui-refresh-2027]) {
+  --cr-menu-shadow: var(--cr-elevation-3);
+}
+
 :host dialog {
   background-color: var(--cr-menu-background-color);
   border: none;
@@ -33,6 +37,10 @@
   overflow: var(--cr-action-menu-overflow, auto);
   padding: 0;
   position: absolute;
+}
+
+:host-context([webui-refresh-2027]) dialog {
+  border-radius: var(--cr-menu-border-radius, 12px);
 }
 
 /* Clears the negative 'margin-block-start' offset applied for default
@@ -85,6 +93,11 @@
   width: 100%;
 }
 
+:host-context([webui-refresh-2027]) ::slotted(.dropdown-item) {
+  min-height: 28px;
+  padding: 4px 16px;
+}
+
 :host ::slotted(.dropdown-item:not([hidden])) {
   align-items: center;
   display: flex;
@@ -125,4 +138,8 @@
 .item-wrapper {
   outline: none;
   padding: var(--cr-action-menu-padding, 8px 0);
+}
+
+:host-context([webui-refresh-2027]) .item-wrapper {
+  padding: var(--cr-action-menu-padding, 12px 0);
 }
