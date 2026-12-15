@@ -101,8 +101,8 @@ class StrictPreferenceKeyChecker implements PreferenceKeyChecker {
 
     @Override
     public void checkIsPrefixInUse(KeyPrefix prefix) {
-        if (mRegistry.mLegacyPrefixes.contains(prefix)) {
-            return;
+        for (KeyPrefix legacyPrefix : mRegistry.mLegacyPrefixes) {
+            if (legacyPrefix.pattern().equals(prefix.pattern())) return;
         }
 
         if (mRegistry.mKeysInUse.contains(prefix.pattern())) {

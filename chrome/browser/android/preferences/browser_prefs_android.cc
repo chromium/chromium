@@ -269,6 +269,12 @@ base::span<const MigratedPref> GetMigratedPrefs() {
   return kMigratedPrefs;
 }
 
+base::span<const MigratedPrefixPref> GetMigratedPrefixPrefs() {
+  // Keep sorted by SharedPreferences prefix. Mark each entry with the date it
+  // was added, and remove it after about a year.
+  return {};
+}
+
 void MigrateSharedPreferencesToProfilePrefs(
     PrefService* profile_prefs,
     const base::FilePath& profile_path) {
@@ -288,6 +294,10 @@ void MigrateSharedPreferencesToProfilePrefs(
   for (const MigratedPref& pref : GetMigratedPrefs()) {
     migrator.Migrate(pref.shared_preference_key, pref.pref_name, pref.type,
                      pref.copy_default_value, pref.overwrite_existing);
+  }
+  for (const MigratedPrefixPref& pref : GetMigratedPrefixPrefs()) {
+    migrator.MigratePrefixToDict(pref.shared_preference_prefix, pref.pref_name,
+                                 pref.type);
   }
 }
 

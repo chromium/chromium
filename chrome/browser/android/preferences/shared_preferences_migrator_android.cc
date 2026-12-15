@@ -14,14 +14,39 @@
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/json/values_util.h"
+#include "base/notreached.h"
 #include "base/values.h"
 #include "chrome/browser/preferences/android/chrome_shared_preferences.h"
 #include "chrome/common/chrome_constants.h"
 #include "components/prefs/pref_service.h"
+#include "components/prefs/scoped_user_pref_update.h"
 
 using base::android::SharedPreferencesManager;
 
 namespace android::shared_preferences {
+
+namespace {
+
+base::Value ReadValue(SharedPreferencesManager& shared_prefs,
+                      const std::string& key,
+                      SharedPreferenceType type) {
+  switch (type) {
+    case SharedPreferenceType::kBoolean:
+      return base::Value(
+          shared_prefs.ReadBoolean(key, /*default_value=*/false));
+    case SharedPreferenceType::kInt:
+      return base::Value(shared_prefs.ReadInt(key, /*default_value=*/0));
+    case SharedPreferenceType::kLong:
+      return base::Int64ToValue(
+          shared_prefs.ReadLong(key, /*default_value=*/0));
+    case SharedPreferenceType::kString:
+      return base::Value(
+          shared_prefs.ReadString(key, /*default_value=*/std::string()));
+  }
+  NOTREACHED();
+}
+
+}  // namespace
 
 void ClearKey(const std::string& shared_preference_key) {
   SharedPreferencesManager shared_prefs = GetChromeSharedPreferences();
@@ -154,6 +179,30 @@ void SharedPreferencesMigrator::Migrate(
       break;
     }
   }
+}
+
+void SharedPreferencesMigrator::MigratePrefixToDict(
+    const std::string& shared_preference_prefix,
+    const std::string& pref_name,
+    SharedPreferenceType type) {
+  if (!is_initial_profile_) {
+    return;
+  }
+  SharedPreferencesManager shared_prefs = GetChromeSharedPreferences();
+  std::vector<std::string> keys =
+      shared_prefs.ReadKeysWithPrefix(shared_preference_prefix);
+  if (keys.empty()) {
+    return;
+  }
+  // As in Migrate(), a user value means the keys were copied before.
+  if (!profile_prefs_->GetUserPrefValue(pref_name)) {
+    ScopedDictPrefUpdate update(profile_prefs_, pref_name);
+    for (const std::string& key : keys) {
+      update->Set(key.substr(shared_preference_prefix.size()),
+                  ReadValue(shared_prefs, key, type));
+    }
+  }
+  keys_to_clear_.insert(keys_to_clear_.end(), keys.begin(), keys.end());
 }
 
 }  // namespace android::shared_preferences

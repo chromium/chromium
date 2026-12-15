@@ -42,6 +42,19 @@ struct MigratedPref {
 // MigrateSharedPreferencesToProfilePrefs(). Add new migrations here.
 base::span<const MigratedPref> GetMigratedPrefs();
 
+// SharedPreferences keys that start with `shared_preference_prefix`, which
+// MigrateSharedPreferencesToProfilePrefs() copies into the dictionary pref
+// `pref_name`. See SharedPreferencesMigrator::MigratePrefixToDict().
+struct MigratedPrefixPref {
+  const char* shared_preference_prefix;
+  const char* pref_name;
+  shared_preferences::SharedPreferenceType type;
+};
+
+// Returns the prefix migrations done by
+// MigrateSharedPreferencesToProfilePrefs(). Add new migrations here.
+base::span<const MigratedPrefixPref> GetMigratedPrefixPrefs();
+
 // Moves values from Android SharedPreferences into the prefs of the profile at
 // `profile_path`, using android::shared_preferences::SharedPreferencesMigrator.
 // Called from MigrateObsoleteProfilePrefs(). Like the migrations there, each

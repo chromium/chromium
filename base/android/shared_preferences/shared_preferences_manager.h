@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include "base/android/jni_android.h"
 #include "base/base_export.h"
@@ -25,6 +26,9 @@ class BASE_EXPORT SharedPreferencesManager {
 
   void RemoveKey(const std::string& shared_preference_key);
   bool ContainsKey(const std::string& shared_preference_key);
+  // Returns the keys that start with `prefix`, which must be a registered
+  // KeyPrefix without the trailing '*'.
+  std::vector<std::string> ReadKeysWithPrefix(const std::string& prefix);
   bool ReadBoolean(const std::string& shared_preference_key,
                    bool default_value);
   int ReadInt(const std::string& shared_preference_key, int default_value);

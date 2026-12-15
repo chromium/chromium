@@ -90,6 +90,12 @@ void SharedPreferencesManager::WriteLong(
                                           shared_preference_key, value);
 }
 
+std::vector<std::string> SharedPreferencesManager::ReadKeysWithPrefix(
+    const std::string& prefix) {
+  return Java_SharedPreferencesManager_readKeysWithPrefix(env_, java_obj_,
+                                                          prefix);
+}
+
 }  // namespace base::android
 
 DEFINE_JNI(SharedPreferencesManager)

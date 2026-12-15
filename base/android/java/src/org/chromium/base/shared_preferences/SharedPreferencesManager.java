@@ -930,6 +930,16 @@ public class SharedPreferencesManager {
         return getSharedPrefs().contains(key);
     }
 
+    /**
+     * Returns the keys that start with {@code prefix}, for native code, which has no {@link
+     * KeyPrefix}.
+     */
+    @CalledByNative
+    @JniType("std::vector<std::string>")
+    String[] readKeysWithPrefix(@JniType("std::string") String prefix) {
+        return readAllKeysWithPrefix(new KeyPrefix(prefix + "*")).toArray(new String[0]);
+    }
+
     private Set<String> readAllKeysWithPrefix(KeyPrefix prefix) {
         checkIsPrefixInUse(prefix);
         Map<String, ?> allPrefs = getSharedPrefs().getAll();

@@ -4,11 +4,14 @@
 
 #include "chrome/browser/android/preferences/browser_prefs_android.h"
 
+#include <string>
+
 #include "base/android/shared_preferences/shared_preferences_manager.h"
 #include "base/files/file_path.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/json/values_util.h"
 #include "base/run_loop.h"
+#include "base/strings/strcat.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/task_environment.h"
 #include "chrome/browser/android/preferences/pref_names.h"
@@ -51,6 +54,32 @@ class BrowserPrefsAndroidTest : public testing::Test {
     for (const MigratedPref& pref : GetMigratedPrefs()) {
       shared_prefs_.RemoveKey(pref.shared_preference_key);
     }
+    for (const MigratedPrefixPref& pref : GetMigratedPrefixPrefs()) {
+      for (const std::string& key :
+           shared_prefs_.ReadKeysWithPrefix(pref.shared_preference_prefix)) {
+        shared_prefs_.RemoveKey(key);
+      }
+    }
+  }
+
+  // Writes a key with `pref`'s prefix, which is copied whatever its value.
+  void WritePrefixedKey(const MigratedPrefixPref& pref) {
+    const std::string key =
+        base::StrCat({pref.shared_preference_prefix, "app"});
+    switch (pref.type) {
+      case SharedPreferenceType::kBoolean:
+        shared_prefs_.WriteBoolean(key, true);
+        break;
+      case SharedPreferenceType::kInt:
+        shared_prefs_.WriteInt(key, 1);
+        break;
+      case SharedPreferenceType::kLong:
+        shared_prefs_.WriteLong(key, 1);
+        break;
+      case SharedPreferenceType::kString:
+        shared_prefs_.WriteString(key, "x");
+        break;
+    }
   }
 
   // Writes a value that differs from the pref's default, so that it is copied.
@@ -87,17 +116,23 @@ class BrowserPrefsAndroidTest : public testing::Test {
       shared_preferences::GetChromeSharedPreferences();
 };
 
-// Migrates every key in GetMigratedPrefs(), to check that the SharedPreferences
-// and pref types match and nothing crashes.
+// Migrates every key in GetMigratedPrefs() and GetMigratedPrefixPrefs(), to
+// check that the SharedPreferences and pref types match and nothing crashes.
 TEST_F(BrowserPrefsAndroidTest, Integration) {
   for (const MigratedPref& pref : GetMigratedPrefs()) {
     WriteNonDefaultValue(pref);
+  }
+  for (const MigratedPrefixPref& pref : GetMigratedPrefixPrefs()) {
+    WritePrefixedKey(pref);
   }
 
   MigrateSharedPreferencesToProfilePrefs(&prefs_, initial_profile_path_);
   RunPostedTasks();
 
   for (const MigratedPref& pref : GetMigratedPrefs()) {
+    EXPECT_TRUE(prefs_.HasPrefPath(pref.pref_name)) << pref.pref_name;
+  }
+  for (const MigratedPrefixPref& pref : GetMigratedPrefixPrefs()) {
     EXPECT_TRUE(prefs_.HasPrefPath(pref.pref_name)) << pref.pref_name;
   }
 }

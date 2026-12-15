@@ -81,6 +81,14 @@ class SharedPreferencesMigrator {
                bool copy_default_value = false,
                bool overwrite_existing = false);
 
+  // Copies every key that starts with `shared_preference_prefix` into the
+  // dictionary pref `pref_name`, keyed by the rest of the key. Values of type
+  // kLong are stored with base::Int64ToValue(). Like Migrate(), nothing is
+  // copied if `pref_name` already has a user value.
+  void MigratePrefixToDict(const std::string& shared_preference_prefix,
+                           const std::string& pref_name,
+                           SharedPreferenceType type);
+
  private:
   const raw_ptr<PrefService> profile_prefs_;
   const bool is_initial_profile_;

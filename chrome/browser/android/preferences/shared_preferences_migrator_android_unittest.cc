@@ -11,7 +11,9 @@
 #include "base/android/shared_preferences/shared_preferences_manager.h"
 #include "base/files/file_path.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/json/values_util.h"
 #include "base/run_loop.h"
+#include "base/strings/strcat.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/task_environment.h"
 #include "base/values.h"
@@ -29,10 +31,15 @@ namespace {
 constexpr char kSharedPreferenceKey[] =
     "Chrome.Sharing.LastSharedComponentName";
 
+// A registered KeyPrefix, without the trailing '*'.
+constexpr char kSharedPreferencePrefix[] =
+    "Chrome.TabPersistence.CurrentAuthoritativeStore.";
+
 constexpr char kBooleanPref[] = "test.boolean";
 constexpr char kIntPref[] = "test.int";
 constexpr char kLongPref[] = "test.long";
 constexpr char kStringPref[] = "test.string";
+constexpr char kDictPref[] = "test.dict";
 
 class SharedPreferencesMigratorAndroidTest : public testing::Test {
  protected:
@@ -46,13 +53,16 @@ class SharedPreferencesMigratorAndroidTest : public testing::Test {
     prefs_.registry()->RegisterIntegerPref(kIntPref, 0);
     prefs_.registry()->RegisterInt64Pref(kLongPref, 0);
     prefs_.registry()->RegisterStringPref(kStringPref, std::string());
+    prefs_.registry()->RegisterDictionaryPref(kDictPref);
 
     shared_prefs_.RemoveKey(kSharedPreferenceKey);
+    ClearPrefixKeys();
   }
 
   void TearDown() override {
     RunPostedTasks();
     shared_prefs_.RemoveKey(kSharedPreferenceKey);
+    ClearPrefixKeys();
   }
 
   // Runs tasks posted so far, such as the write's reply.
@@ -61,6 +71,13 @@ class SharedPreferencesMigratorAndroidTest : public testing::Test {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, run_loop.QuitClosure());
     run_loop.Run();
+  }
+
+  void ClearPrefixKeys() {
+    for (const std::string& key :
+         shared_prefs_.ReadKeysWithPrefix(kSharedPreferencePrefix)) {
+      shared_prefs_.RemoveKey(key);
+    }
   }
 
   bool ContainsSharedPreference() {
@@ -325,6 +342,55 @@ TEST_F(SharedPreferencesMigratorAndroidTest, CopiesAgainIfNotWritten) {
   SharedPreferencesMigrator migrator(&prefs_, initial_profile_path_);
   migrator.Migrate(kSharedPreferenceKey, kIntPref, SharedPreferenceType::kInt);
   EXPECT_EQ(42, prefs_.GetInteger(kIntPref));
+}
+
+TEST_F(SharedPreferencesMigratorAndroidTest, MigratesPrefixToDict) {
+  shared_prefs_.WriteLong(base::StrCat({kSharedPreferencePrefix, "a.b"}), 5);
+  shared_prefs_.WriteLong(base::StrCat({kSharedPreferencePrefix, "c"}), 0);
+
+  {
+    SharedPreferencesMigrator migrator(&prefs_, initial_profile_path_);
+    migrator.MigratePrefixToDict(kSharedPreferencePrefix, kDictPref,
+                                 SharedPreferenceType::kLong);
+  }
+  RunPostedTasks();
+  // Keys with dots aren't split into paths, and default values are copied.
+  const base::DictValue& dict = prefs_.GetDict(kDictPref);
+  EXPECT_EQ(2u, dict.size());
+  EXPECT_EQ(5, base::ValueToInt64(dict.Find("a.b")));
+  EXPECT_EQ(0, base::ValueToInt64(dict.Find("c")));
+  EXPECT_TRUE(
+      shared_prefs_.ReadKeysWithPrefix(kSharedPreferencePrefix).empty());
+}
+
+TEST_F(SharedPreferencesMigratorAndroidTest,
+       PrefixClearsKeysIfUserValueExists) {
+  prefs_.SetDict(kDictPref, base::DictValue().Set("a", 7));
+  shared_prefs_.WriteInt(base::StrCat({kSharedPreferencePrefix, "b"}), 42);
+
+  {
+    SharedPreferencesMigrator migrator(&prefs_, initial_profile_path_);
+    migrator.MigratePrefixToDict(kSharedPreferencePrefix, kDictPref,
+                                 SharedPreferenceType::kInt);
+  }
+  RunPostedTasks();
+  EXPECT_EQ(base::DictValue().Set("a", 7), prefs_.GetDict(kDictPref));
+  EXPECT_TRUE(
+      shared_prefs_.ReadKeysWithPrefix(kSharedPreferencePrefix).empty());
+}
+
+TEST_F(SharedPreferencesMigratorAndroidTest, PrefixIgnoresOtherProfiles) {
+  shared_prefs_.WriteInt(base::StrCat({kSharedPreferencePrefix, "b"}), 42);
+
+  {
+    SharedPreferencesMigrator migrator(&prefs_, other_profile_path_);
+    migrator.MigratePrefixToDict(kSharedPreferencePrefix, kDictPref,
+                                 SharedPreferenceType::kInt);
+  }
+  RunPostedTasks();
+  EXPECT_FALSE(prefs_.GetUserPrefValue(kDictPref));
+  EXPECT_EQ(1u,
+            shared_prefs_.ReadKeysWithPrefix(kSharedPreferencePrefix).size());
 }
 
 }  // namespace
