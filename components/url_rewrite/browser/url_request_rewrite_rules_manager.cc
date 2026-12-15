@@ -4,13 +4,17 @@
 
 #include "components/url_rewrite/browser/url_request_rewrite_rules_manager.h"
 
+#include <utility>
+
+#include "base/functional/bind.h"
 #include "components/url_rewrite/browser/url_request_rewrite_rules_validation.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
 
 namespace url_rewrite {
 
-UrlRequestRewriteRulesManager::UrlRequestRewriteRulesManager() = default;
+UrlRequestRewriteRulesManager::UrlRequestRewriteRulesManager()
+    : cached_rules_holder_(base::MakeRefCounted<CachedRulesHolder>()) {}
 
 UrlRequestRewriteRulesManager::~UrlRequestRewriteRulesManager() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -25,7 +29,8 @@ bool UrlRequestRewriteRulesManager::AddWebContents(
     return false;
   }
 
-  auto updater = std::make_unique<Updater>(web_contents, cached_rules_);
+  auto updater =
+      std::make_unique<Updater>(web_contents, cached_rules_holder_->data);
   updaters_.emplace(web_contents, std::move(updater));
   return true;
 }
@@ -52,12 +57,12 @@ bool UrlRequestRewriteRulesManager::OnRulesUpdated(
     return false;
   }
 
-  cached_rules_ =
+  cached_rules_holder_->data =
       base::MakeRefCounted<UrlRequestRewriteRules>(std::move(rules));
 
   // Send the updated rules to the receivers.
   for (const auto& updater_pair : updaters_) {
-    updater_pair.second->OnRulesUpdated(cached_rules_);
+    updater_pair.second->OnRulesUpdated(cached_rules_holder_->data);
   }
 
   return true;
@@ -66,7 +71,26 @@ bool UrlRequestRewriteRulesManager::OnRulesUpdated(
 const scoped_refptr<UrlRequestRewriteRules>&
 UrlRequestRewriteRulesManager::GetCachedRules() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  return cached_rules_;
+  return cached_rules_holder_->data;
+}
+
+UrlRequestRewriteRulesManager::URLLoaderThrottleFactory
+UrlRequestRewriteRulesManager::CreateURLLoaderThrottleFactory(
+    URLLoaderThrottle::IsHeaderCorsExemptCallback is_header_cors_exempt_cb)
+    const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return base::BindRepeating(
+      [](scoped_refptr<CachedRulesHolder> holder,
+         URLLoaderThrottle::IsHeaderCorsExemptCallback is_cors_exempt_cb)
+          -> std::vector<std::unique_ptr<blink::URLLoaderThrottle>> {
+        std::vector<std::unique_ptr<blink::URLLoaderThrottle>> throttles;
+        if (holder->data) {
+          throttles.emplace_back(std::make_unique<URLLoaderThrottle>(
+              holder->data, is_cors_exempt_cb));
+        }
+        return throttles;
+      },
+      cached_rules_holder_, std::move(is_header_cors_exempt_cb));
 }
 
 size_t UrlRequestRewriteRulesManager::GetUpdatersSizeForTesting() const {

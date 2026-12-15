@@ -35,8 +35,10 @@ source_set("unit_tests") {
     ":browser",
     "//base/test:test_support",
     "//components/url_rewrite/mojom",
+    "//services/network/public/cpp:cpp_base",
     "//testing/gmock",
     "//testing/gtest",
     "//third_party/blink/public/common",
+    "//url",
   ]
 }

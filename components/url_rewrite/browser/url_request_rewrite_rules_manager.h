@@ -5,9 +5,15 @@
 #ifndef COMPONENTS_URL_REWRITE_BROWSER_URL_REQUEST_REWRITE_RULES_MANAGER_H_
 #define COMPONENTS_URL_REWRITE_BROWSER_URL_REQUEST_REWRITE_RULES_MANAGER_H_
 
+#include <memory>
+#include <vector>
+
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/ref_counted.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/sequence_checker.h"
+#include "components/url_rewrite/common/url_loader_throttle.h"
 #include "components/url_rewrite/common/url_request_rewrite_rules.h"
 #include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/web_contents_observer.h"
@@ -43,6 +49,17 @@ class UrlRequestRewriteRulesManager {
   bool OnRulesUpdated(mojom::UrlRequestRewriteRulesPtr rules);
 
   const scoped_refptr<UrlRequestRewriteRules>& GetCachedRules() const;
+
+  using URLLoaderThrottleFactory = base::RepeatingCallback<
+      std::vector<std::unique_ptr<blink::URLLoaderThrottle>>()>;
+
+  // Returns a callback that creates a `url_rewrite::URLLoaderThrottle` using
+  // the latest cached rules (or an empty vector if no rules are cached). Must
+  // be invoked on the same sequence as `this`. Remains safe to invoke after
+  // `this` is destroyed, using the last rules cached before destruction.
+  URLLoaderThrottleFactory CreateURLLoaderThrottleFactory(
+      URLLoaderThrottle::IsHeaderCorsExemptCallback is_header_cors_exempt_cb)
+      const;
 
   // Used for testing.
   size_t GetUpdatersSizeForTesting() const;
@@ -83,7 +100,12 @@ class UrlRequestRewriteRulesManager {
     SEQUENCE_CHECKER(sequence_checker_);
   };
 
-  scoped_refptr<UrlRequestRewriteRules> cached_rules_;
+  // Ref-counted indirection holding the latest rules so callbacks returned by
+  // `CreateURLLoaderThrottleFactory()` observe dynamic rule updates while
+  // `this` is alive and retain the last cached rules after `this` is destroyed.
+  using CachedRulesHolder =
+      base::RefCountedData<scoped_refptr<UrlRequestRewriteRules>>;
+  scoped_refptr<CachedRulesHolder> cached_rules_holder_;
 
   // Map of WebContent to their URL request rewrite rules updater.
   std::map<raw_ptr<content::WebContents, DanglingUntriaged>,

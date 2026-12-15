@@ -80,6 +80,10 @@ class KeepAliveURLLoadersTestObserver {
   // `error_codes.size()` times, and the error codes from all previous calls to
   // that method should match `error_codes`.
   void WaitForTotalOnCompleteProcessed(const std::vector<int>& error_codes);
+  // Waits for `KeepAliveURLLoader::CancelWithStatus()` to be called
+  // `error_codes.size()` times, and the error codes from all previous calls to
+  // that method should match `error_codes`.
+  void WaitForTotalOnCancelWithStatus(const std::vector<int>& error_codes);
 
  private:
   std::unique_ptr<KeepAliveURLLoadersTestObserverImpl> impl_;

@@ -4,6 +4,7 @@
 
 #include "content/browser/loader/keep_alive_url_loader_service.h"
 
+#include <iterator>
 #include <map>
 
 #include "base/feature_list.h"
@@ -23,6 +24,7 @@
 #include "content/public/browser/runtime_feature_state/runtime_feature_state_document_data.h"
 #include "content/public/browser/url_loader_throttles.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/common/content_client.h"
 #include "mojo/public/cpp/bindings/associated_receiver_set.h"
 #include "mojo/public/cpp/bindings/message.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
@@ -310,7 +312,7 @@ class KeepAliveURLLoaderService::KeepAliveURLLoaderFactoriesBase {
         context->network_isolation_key, context->ukm_source_id,
         service_->storage_partition_,
         base::BindRepeating(&KeepAliveURLLoaderFactoriesBase::CreateThrottles,
-                            base::Unretained(this)),
+                            base::Unretained(this), context->throttle_factory),
         base::PassKey<KeepAliveURLLoaderService>());
     // Adds a new loader receiver to the set held by `this`, binding the pending
     // `receiver` from a renderer to `raw_loader` with `loader` as its context.
@@ -338,10 +340,17 @@ class KeepAliveURLLoaderService::KeepAliveURLLoaderFactoriesBase {
   }
 
  private:
-  std::vector<std::unique_ptr<blink::URLLoaderThrottle>> CreateThrottles() {
+  std::vector<std::unique_ptr<blink::URLLoaderThrottle>> CreateThrottles(
+      const ContentBrowserClient::FetchLaterURLLoaderThrottleFactory&
+          throttle_factory) {
     if (service_->url_loader_throttles_getter_for_testing_) {
       return service_->url_loader_throttles_getter_for_testing_
           .Run();  // IN-TEST
+    }
+
+    std::vector<std::unique_ptr<blink::URLLoaderThrottle>> throttles;
+    if (throttle_factory) {
+      throttles = throttle_factory.Run();
     }
 
     // These throttles are also run by `blink::ThrottlingURLLoader`. However,
@@ -350,8 +359,12 @@ class KeepAliveURLLoaderService::KeepAliveURLLoaderFactoriesBase {
     // in `SearchPrefetchRequest::StartPrefetchRequest()`. The review discussion
     // in https://crrev.com/c/2552723/3 suggests that running them again in
     // browser is fine.
-    return CreateContentBrowserURLLoaderThrottlesForKeepAlive(
+    auto browser_throttles = CreateContentBrowserURLLoaderThrottlesForKeepAlive(
         service_->storage_partition_->browser_context(), FrameTreeNodeId());
+    throttles.insert(throttles.end(),
+                     std::make_move_iterator(browser_throttles.begin()),
+                     std::make_move_iterator(browser_throttles.end()));
+    return throttles;
   }
 
   void OnLoaderDisconnected() {
@@ -560,7 +573,8 @@ class KeepAliveURLLoaderService::FetchLaterLoaderFactories final
       mojo::PendingAssociatedReceiver<blink::mojom::FetchLaterLoaderFactory>
           receiver,
       scoped_refptr<network::SharedURLLoaderFactory> shared_url_loader_factory,
-      scoped_refptr<PolicyContainerHost> policy_container_host) {
+      scoped_refptr<PolicyContainerHost> policy_container_host,
+      WebContents* web_contents) {
     CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M160);
     CHECK(policy_container_host);
     TRACE_EVENT("loading", "FetchLaterLoaderFactories::BindFactory");
@@ -570,6 +584,12 @@ class KeepAliveURLLoaderService::FetchLaterLoaderFactories final
     // reference to `shared_url_loader_factory`.
     auto context = base::MakeRefCounted<FactoryContext>(
         std::move(shared_url_loader_factory), std::move(policy_container_host));
+    if (web_contents) {
+      context->throttle_factory =
+          GetContentClient()
+              ->browser()
+              ->CreateFetchLaterURLLoaderThrottleFactory(web_contents);
+    }
     auto weak_context = context->weak_ptr_factory.GetWeakPtr();
     loader_factory_receivers_.Add(this, std::move(receiver),
                                   std::move(context));
@@ -661,14 +681,15 @@ KeepAliveURLLoaderService::BindFetchLaterLoaderFactory(
         receiver,
     scoped_refptr<network::SharedURLLoaderFactory>
         subresource_proxying_factory_bundle,
-    scoped_refptr<PolicyContainerHost> policy_container_host) {
+    scoped_refptr<PolicyContainerHost> policy_container_host,
+    WebContents* web_contents) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M160);
   CHECK(subresource_proxying_factory_bundle);
   CHECK(policy_container_host);
 
   return fetch_later_loader_factories_->BindFactory(
       std::move(receiver), std::move(subresource_proxying_factory_bundle),
-      std::move(policy_container_host));
+      std::move(policy_container_host), web_contents);
 }
 
 void KeepAliveURLLoaderService::Shutdown() {

@@ -169,6 +169,14 @@ class TestObserverImpl : public KeepAliveURLLoader::TestObserver {
     EXPECT_THAT(on_complete_processed_status_,
                 testing::Pointwise(ErrorCodeEq(), error_codes));
   }
+  // Waits for `CancelWithStatus()` to be called `error_codes.size()` times,
+  // and the error codes from `on_cancel_with_status_` should match
+  // `error_codes`.
+  void WaitForTotalOnCancelWithStatus(const std::vector<int>& error_codes) {
+    on_cancel_with_status_count_.WaitUntil(error_codes.size());
+    EXPECT_THAT(on_cancel_with_status_,
+                testing::Pointwise(ErrorCodeEq(), error_codes));
+  }
 
  private:
   ~TestObserverImpl() override = default;
@@ -207,6 +215,12 @@ class TestObserverImpl : public KeepAliveURLLoader::TestObserver {
     on_complete_processed_status_.push_back(completion_status);
     on_complete_processed_count_.Increment();
   }
+  void OnCancelWithStatus(
+      KeepAliveURLLoader* loader,
+      const network::URLLoaderCompletionStatus& completion_status) override {
+    on_cancel_with_status_.push_back(completion_status);
+    on_cancel_with_status_count_.Increment();
+  }
 
   // OnReceiveRedirect*:
   AtomicCounter on_receive_redirect_forwarded_count_;
@@ -219,10 +233,13 @@ class TestObserverImpl : public KeepAliveURLLoader::TestObserver {
   AtomicCounter on_complete_count_;
   AtomicCounter on_complete_forwarded_count_;
   AtomicCounter on_complete_processed_count_;
+  // OnCancelWithStatus:
+  AtomicCounter on_cancel_with_status_count_;
 
   std::vector<network::URLLoaderCompletionStatus> on_complete_status_;
   std::vector<network::URLLoaderCompletionStatus> on_complete_forwarded_status_;
   std::vector<network::URLLoaderCompletionStatus> on_complete_processed_status_;
+  std::vector<network::URLLoaderCompletionStatus> on_cancel_with_status_;
 };
 
 class KeepAliveURLLoadersTestObserverImpl {
@@ -289,6 +306,11 @@ void KeepAliveURLLoadersTestObserver::WaitForTotalOnCompleteForwarded(
 void KeepAliveURLLoadersTestObserver::WaitForTotalOnCompleteProcessed(
     const std::vector<int>& error_codes) {
   impl_->get()->WaitForTotalOnCompleteProcessed(error_codes);
+}
+
+void KeepAliveURLLoadersTestObserver::WaitForTotalOnCancelWithStatus(
+    const std::vector<int>& error_codes) {
+  impl_->get()->WaitForTotalOnCancelWithStatus(error_codes);
 }
 
 KeepAliveRequestUkmMatcher::CommonUkm::CommonUkm(

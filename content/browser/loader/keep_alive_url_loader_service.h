@@ -14,6 +14,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "content/browser/loader/keep_alive_url_loader.h"
 #include "content/common/content_export.h"
+#include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/storage_partition.h"
 #include "content/public/browser/weak_document_ptr.h"
 #include "mojo/public/cpp/bindings/pending_associated_receiver.h"
@@ -31,6 +32,7 @@ namespace content {
 
 class NavigationHandle;
 class PolicyContainerHost;
+class WebContents;
 
 // A service that stores bound SharedURLLoaderFactory mojo pipes from renderers
 // of the same storage partition, and the intermediate URLLoader receivers, i.e.
@@ -120,6 +122,11 @@ class CONTENT_EXPORT KeepAliveURLLoaderService {
     // will become null whenever the document navigates away.
     WeakDocumentPtr weak_document_ptr;
 
+    // Embedder-supplied throttle factory created for `FetchLaterLoaderFactory`
+    // contexts when bound. Remains safe to invoke after the initiating
+    // `WebContents` is destroyed.
+    ContentBrowserClient::FetchLaterURLLoaderThrottleFactory throttle_factory;
+
     // Upon NavigationRequest::DidCommitNavigation(), `ukm_source_id` will
     // be set to the PageUkmSourceId of the document that this `BindContext` is
     // associated with. This includes UkmSourceId for prerendered page
@@ -203,7 +210,8 @@ class CONTENT_EXPORT KeepAliveURLLoaderService {
           receiver,
       scoped_refptr<network::SharedURLLoaderFactory>
           subresource_proxying_factory_bundle,
-      scoped_refptr<PolicyContainerHost> policy_container_host);
+      scoped_refptr<PolicyContainerHost> policy_container_host,
+      WebContents* web_contents);
 
   // Called when the `browser_context_` that owns this instance is shutting
   // down.
@@ -243,10 +251,8 @@ class CONTENT_EXPORT KeepAliveURLLoaderService {
 
  private:
   template <typename Interface,
-            template <typename>
-            class PendingReceiverType,
-            template <typename, typename>
-            class ReceiverSetType>
+            template <typename> class PendingReceiverType,
+            template <typename, typename> class ReceiverSetType>
   class KeepAliveURLLoaderFactoriesBase;
   class KeepAliveURLLoaderFactories;
   class FetchLaterLoaderFactories;

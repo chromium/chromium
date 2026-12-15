@@ -4,8 +4,18 @@
 
 #include "components/url_rewrite/browser/url_request_rewrite_rules_manager.h"
 
+#include <memory>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "base/functional/bind.h"
+#include "services/network/public/cpp/resource_request.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/loader/url_loader_throttle.h"
+#include "url/gurl.h"
 
 namespace url_rewrite {
 namespace {
@@ -145,6 +155,70 @@ TEST(UrlRequestRewriteRulesManagerTest, OnRulesRenewal) {
                 ->get_substitute_query_pattern()
                 ->substitution,
             "Sub");
+}
+
+class TestThrottleDelegate final : public blink::URLLoaderThrottle::Delegate {
+ public:
+  TestThrottleDelegate() = default;
+  ~TestThrottleDelegate() override = default;
+
+  bool canceled() const { return canceled_; }
+
+  void CancelWithError(int error_code,
+                       std::string_view custom_reason) override {
+    canceled_ = true;
+  }
+  void Resume() override {}
+
+ private:
+  bool canceled_ = false;
+};
+
+bool IsRequestBlocked(
+    const UrlRequestRewriteRulesManager::URLLoaderThrottleFactory& factory,
+    const std::string& url) {
+  auto throttles = factory.Run();
+  EXPECT_EQ(throttles.size(), 1u);
+  TestThrottleDelegate delegate;
+  throttles[0]->set_delegate(&delegate);
+  network::ResourceRequest request;
+  request.url = GURL(url);
+  bool defer = false;
+  throttles[0]->WillStartRequest(&request, &defer);
+  return delegate.canceled();
+}
+
+TEST(UrlRequestRewriteRulesManagerTest,
+     CreateURLLoaderThrottleFactoryTracksUpdatesAndSurvivesDestruction) {
+  auto manager = std::make_unique<UrlRequestRewriteRulesManager>();
+  auto throttle_factory = manager->CreateURLLoaderThrottleFactory(
+      base::BindRepeating([](std::string_view) { return false; }));
+  EXPECT_TRUE(throttle_factory.Run().empty());
+
+  auto make_deny_rule = [](std::string host) {
+    auto rule = mojom::UrlRequestRule::New();
+    rule->hosts_filter.emplace(std::vector<std::string>{std::move(host)});
+    rule->actions.push_back(mojom::UrlRequestAction::NewPolicy(
+        mojom::UrlRequestAccessPolicy::kDeny));
+    auto rules = mojom::UrlRequestRewriteRules::New();
+    rules->rules.push_back(std::move(rule));
+    return rules;
+  };
+
+  ASSERT_TRUE(manager->OnRulesUpdated(make_deny_rule("first.example")));
+  EXPECT_TRUE(IsRequestBlocked(throttle_factory, "https://first.example/a"));
+  EXPECT_FALSE(IsRequestBlocked(throttle_factory, "https://second.example/a"));
+
+  // Dynamic rule updates are observed by already-created factories.
+  ASSERT_TRUE(manager->OnRulesUpdated(make_deny_rule("second.example")));
+  EXPECT_FALSE(IsRequestBlocked(throttle_factory, "https://first.example/a"));
+  EXPECT_TRUE(IsRequestBlocked(throttle_factory, "https://second.example/a"));
+
+  // After destruction, the factory remains safe to invoke and enforces the last
+  // cached rules.
+  manager.reset();
+  EXPECT_FALSE(IsRequestBlocked(throttle_factory, "https://first.example/a"));
+  EXPECT_TRUE(IsRequestBlocked(throttle_factory, "https://second.example/a"));
 }
 
 }  // namespace

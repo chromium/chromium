@@ -1858,6 +1858,33 @@ class CONTENT_EXPORT ContentBrowserClient {
   CreateURLLoaderThrottlesForKeepAlive(BrowserContext* browser_context,
                                        FrameTreeNodeId frame_tree_node_id);
 
+  // Creates browser-side throttles for a `fetchLater()` request associated
+  // with a previously bound `FetchLaterLoaderFactory`. Invoked on the UI
+  // thread once per request start and once per retry. May be invoked after the
+  // initiating `WebContents` has been destroyed, so callbacks returned by
+  // `CreateFetchLaterURLLoaderThrottleFactory()` must not retain raw pointers
+  // to `WebContents` or frame-scoped objects.
+  using FetchLaterURLLoaderThrottleFactory = base::RepeatingCallback<
+      std::vector<std::unique_ptr<blink::URLLoaderThrottle>>()>;
+
+  // Allows the embedder to return a per-factory callback for creating
+  // browser-side `URLLoaderThrottle`s for `fetchLater()` requests initiated
+  // from `web_contents`.
+  //
+  // Called on the UI thread when `FetchLaterLoaderFactory` is bound, while
+  // `web_contents` is alive.
+  // Unlike `CreateURLLoaderThrottlesForKeepAlive()`, this is scoped strictly to
+  // `fetchLater()` (which bypasses renderer throttles) and lets embedders bind
+  // lifetime-safe state (such as ref-counted policy rules) while `web_contents`
+  // is alive so deferred requests still enforce rules after `web_contents` is
+  // destroyed.
+  //
+  // Throttles returned by the callback run before any throttles from
+  // `CreateURLLoaderThrottlesForKeepAlive()`. Returns a null callback by
+  // default.
+  virtual FetchLaterURLLoaderThrottleFactory
+  CreateFetchLaterURLLoaderThrottleFactory(WebContents* web_contents);
+
   // Allows the embedder to register per-scheme URLLoaderFactory implementations
   // to handle navigation URL requests for schemes not handled by the Network
   // Service.

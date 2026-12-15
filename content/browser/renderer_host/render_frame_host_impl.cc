@@ -13948,7 +13948,8 @@ void RenderFrameHostImpl::CommitNavigation(
                   fetch_later_loader_factory
                       .InitWithNewEndpointAndPassReceiver(),
                   subresource_proxying_factory_bundle,
-                  navigation_request->GetPolicyContainerHost());
+                  navigation_request->GetPolicyContainerHost(),
+                  WebContents::FromRenderFrameHost(this));
       navigation_request->set_fetch_later_loader_factory_context(context);
     }
 

@@ -1363,6 +1363,10 @@ void KeepAliveURLLoader::CancelWithStatus(
     request_tracker->AdvanceToNextStage(
         KeepAliveRequestTracker::RequestStageType::kRequestFailed, status);
   }
+  if (observer_for_testing_) {
+    CHECK_IS_TEST();
+    observer_for_testing_->OnCancelWithStatus(this, status);
+  }
 
   if (RetryOrDelayErrorIfNeeded(
           status, base::BindOnce(&KeepAliveURLLoader::CancelWithStatusInternal,

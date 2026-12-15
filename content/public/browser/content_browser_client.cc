@@ -1098,6 +1098,12 @@ ContentBrowserClient::CreateURLLoaderThrottlesForKeepAlive(
   return std::vector<std::unique_ptr<blink::URLLoaderThrottle>>();
 }
 
+ContentBrowserClient::FetchLaterURLLoaderThrottleFactory
+ContentBrowserClient::CreateFetchLaterURLLoaderThrottleFactory(
+    WebContents* web_contents) {
+  return base::NullCallback();
+}
+
 mojo::PendingRemote<network::mojom::URLLoaderFactory>
 ContentBrowserClient::CreateNonNetworkNavigationURLLoaderFactory(
     const std::string& scheme,

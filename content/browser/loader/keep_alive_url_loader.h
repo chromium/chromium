@@ -222,6 +222,9 @@ class CONTENT_EXPORT KeepAliveURLLoader
     virtual void OnCompleteProcessed(
         KeepAliveURLLoader* loader,
         const network::URLLoaderCompletionStatus& completion_status) = 0;
+    virtual void OnCancelWithStatus(
+        KeepAliveURLLoader* loader,
+        const network::URLLoaderCompletionStatus& completion_status) = 0;
 
    protected:
     virtual ~TestObserver() = default;
