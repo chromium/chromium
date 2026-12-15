@@ -1608,6 +1608,20 @@ class DelegatedSourceListTest : public DesktopMediaPickerViewsTestBase {
   }
 };
 
+#if !BUILDFLAG(IS_MAC)
+// Covers the legacy preview-and-confirm mode when the
+// kDesktopMediaPickerPortalButton kill switch is disabled.
+class DelegatedSourceListLegacyTest : public DelegatedSourceListTest {
+ public:
+  DelegatedSourceListLegacyTest() {
+    feature_list_.InitAndDisableFeature(kDesktopMediaPickerPortalButton);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+#endif
+
 // Ensures that Focus/Hide View events get plumbed correctly to the source lists
 // upon the view being selected or not.
 TEST_F(DelegatedSourceListTest, EnsureFocus) {
@@ -1660,7 +1674,7 @@ TEST_F(DelegatedSourceListTest, TestSelection) {
 
 // Ensures that the first (only) source from a delegated source list is selected
 // after being notified that it has made a selection.
-TEST_F(DelegatedSourceListTest, TestSelection) {
+TEST_F(DelegatedSourceListLegacyTest, TestSelection) {
   SetSourceTypes(
       {DesktopMediaList::Type::kWebContents},
       {DesktopMediaList::Type::kScreen, DesktopMediaList::Type::kWindow});
@@ -1696,6 +1710,7 @@ TEST_F(DelegatedSourceListTest, SinglePaneReject) {
                     /*screen_exclude_system_audio=*/true,
                     blink::mojom::WindowAudioPreference::kExclude);
 
+  test_api_.PressDelegatedButton();
   media_lists_[DesktopMediaList::Type::kScreen]
       ->OnDelegatedSourceListDismissed();
 
@@ -1716,6 +1731,7 @@ TEST_F(DelegatedSourceListTest, NoFallbackPaneReject) {
                     /*screen_exclude_system_audio=*/true,
                     blink::mojom::WindowAudioPreference::kExclude);
 
+  test_api_.PressDelegatedButton();
   media_lists_[DesktopMediaList::Type::kScreen]
       ->OnDelegatedSourceListDismissed();
   EXPECT_EQ(
@@ -1777,7 +1793,7 @@ TEST_F(DelegatedSourceListTest, ReselectButtonAbsent) {
 // Creates a picker with the default fallback pane and verifies that when it
 // gets notified that the delegated source list is dismissed that it switches
 // to that pane.
-TEST_F(DelegatedSourceListTest, SwitchToWebContents) {
+TEST_F(DelegatedSourceListLegacyTest, SwitchToWebContents) {
   // WebContents is the fallback type, so need to have a picker with it and
   // one other type.
   SetSourceTypes({DesktopMediaList::Type::kWebContents},
@@ -1799,7 +1815,7 @@ TEST_F(DelegatedSourceListTest, SwitchToWebContents) {
 // Creates a picker with the default fallback pane and verifies that when it
 // gets notified that the delegated source list is dismissed that it switches
 // to that pane and clears any previous selection.
-TEST_F(DelegatedSourceListTest, EnsureNoWebContentsSelected) {
+TEST_F(DelegatedSourceListLegacyTest, EnsureNoWebContentsSelected) {
   // Ensure that we have the (Fallback) WebContents type and a different type
   SetSourceTypes({DesktopMediaList::Type::kWebContents},
                  {DesktopMediaList::Type::kScreen});
@@ -1835,7 +1851,7 @@ TEST_F(DelegatedSourceListTest, EnsureNoWebContentsSelected) {
 
 // Verify that the reselect button is only present on the delegated source list
 // type panes.
-TEST_F(DelegatedSourceListTest, ReselectButtonEnabled) {
+TEST_F(DelegatedSourceListLegacyTest, ReselectButtonEnabled) {
   SetSourceTypes(
       {DesktopMediaList::Type::kWebContents},
       {DesktopMediaList::Type::kScreen, DesktopMediaList::Type::kWindow});
@@ -1868,7 +1884,7 @@ TEST_F(DelegatedSourceListTest, ReselectButtonEnabled) {
 // Verifies that the reselect button is disabled until a selection has been
 // made in the delegated source list, and then disables itself again after a
 // click.
-TEST_F(DelegatedSourceListTest, ReselectButtonEnabledState) {
+TEST_F(DelegatedSourceListLegacyTest, ReselectButtonEnabledState) {
   SetSourceTypes(
       {DesktopMediaList::Type::kWebContents},
       {DesktopMediaList::Type::kScreen, DesktopMediaList::Type::kWindow});
@@ -1908,7 +1924,7 @@ TEST_F(DelegatedSourceListTest, ReselectButtonEnabledState) {
 
 // Verifies that clicking the Reselect button will cause the delegated source
 // list to be triggered to show again.
-TEST_F(DelegatedSourceListTest, ReselectTriggersShowDelegatedSourceList) {
+TEST_F(DelegatedSourceListLegacyTest, ReselectTriggersShowDelegatedSourceList) {
   SetSourceTypes(
       {DesktopMediaList::Type::kWebContents},
       {DesktopMediaList::Type::kScreen, DesktopMediaList::Type::kWindow});
@@ -1941,13 +1957,10 @@ TEST_F(DelegatedSourceListTest, ReselectTriggersShowDelegatedSourceList) {
 }
 
 // Delegated source lists (such as the xdg-desktop-portal picker for PipeWire
-// capture) shown as a button that opens the system picker, as on macOS.
+// capture) shown as a button that opens the system picker by default, as on
+// macOS.
 class DelegatedSourceListButtonTest : public DelegatedSourceListTest {
  public:
-  DelegatedSourceListButtonTest() {
-    feature_list_.InitAndEnableFeature(kDesktopMediaPickerPortalButton);
-  }
-
   void SetUp() override {
     DelegatedSourceListTest::SetUp();
     SetSourceTypes(
@@ -1957,9 +1970,6 @@ class DelegatedSourceListButtonTest : public DelegatedSourceListTest {
                       /*screen_exclude_system_audio=*/true,
                       blink::mojom::WindowAudioPreference::kExclude);
   }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
 };
 
 // Selecting a delegated pane shows a button instead of starting the source
