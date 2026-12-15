@@ -80,6 +80,12 @@ class COMPONENT_EXPORT(UI_BASE_INTERACTION) ElementTrackerAndroidProxy {
   [[nodiscard]] virtual base::ScopedClosureRunner
   ForceElementVisibilityForTesting(ui::ElementIdentifier id) = 0;
 
+  // Simulates a click on the element with the given identifiers.
+  // Returns true on success, false on failure.
+  virtual bool ClickElementForTesting(
+      ui::ElementIdentifier native_identifier,
+      std::string_view secondary_identifier) = 0;
+
   void set_delegate(Delegate* delegate) {
     CHECK(!delegate || !delegate_);
     delegate_ = delegate;
@@ -162,6 +168,9 @@ class COMPONENT_EXPORT(UI_BASE_INTERACTION) ElementTrackerAndroid
 
   // Returns the default context for testing purposes.
   ui::ElementContext GetDefaultContextForTesting() const;
+
+  // Simulates a click on the element.
+  bool ClickElementForTesting(TrackedElementAndroid* el);
 
  private:
   friend class TrackedElementAndroid;

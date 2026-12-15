@@ -53,6 +53,7 @@ source_set("android_browsertests") {
     "//chrome/browser/ui:browser_element_identifiers",
     "//chrome/test/base:android_browser_test",
     "//chrome/test/base:chrome_test_utils",
+    "//chrome/test/interaction:android",
     "//testing/gtest",
     "//ui/base/interaction",
     "//ui/base/interaction:test_support",

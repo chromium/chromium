@@ -175,6 +175,13 @@ ui::ElementContext ElementTrackerAndroid::GetDefaultContextForTesting() const {
   return proxy_->GetDefaultContextForTesting();  // IN-TEST
 }
 
+bool ElementTrackerAndroid::ClickElementForTesting(TrackedElementAndroid* el) {
+  CHECK(proxy_);
+  CHECK(el);
+  return proxy_->ClickElementForTesting(  // IN-TEST
+      el->identifier(), el->GetSecondaryIdentifier());
+}
+
 void ElementTrackerAndroid::OnElementRegistered(
     ui::ElementIdentifier native_identifier,
     std::string_view secondary_identifier,

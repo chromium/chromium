@@ -6,32 +6,21 @@
 
 #include "base/strings/stringprintf.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
-#include "chrome/test/base/android/android_browser_test.h"
+#include "chrome/test/interaction/interactive_android_test.h"
 #include "content/public/test/browser_test.h"
+#include "testing/gmock/include/gmock/gmock.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/interaction/element_identifier.h"
+#include "ui/base/interaction/element_tracker.h"
+#include "ui/base/interaction/expect_call_in_scope.h"
 #include "ui/base/interaction/interactive_test.h"
 
 namespace ui {
 
-class ElementTrackerAndroidBrowserTest : public AndroidBrowserTest,
-                                         public ui::test::InteractiveTestApi {
+class ElementTrackerAndroidBrowserTest : public InteractiveAndroidTest {
  public:
   ElementTrackerAndroidBrowserTest() = default;
   ~ElementTrackerAndroidBrowserTest() override = default;
-
-  void SetUpOnMainThread() override {
-    AndroidBrowserTest::SetUpOnMainThread();
-    private_test_impl().DoTestSetUp();
-
-    private_test_impl().SetDefaultContext(
-        ElementTrackerAndroid::GetInstance()->GetDefaultContextForTesting(),
-        nullptr);
-  }
-
-  void TearDownOnMainThread() override {
-    private_test_impl().DoTestTearDown();
-    AndroidBrowserTest::TearDownOnMainThread();
-  }
 
   bool IsVisible(ui::ElementIdentifier id) {
     return ElementTracker::GetElementTracker()->IsElementVisible(
@@ -49,6 +38,21 @@ class ElementTrackerAndroidBrowserTest : public AndroidBrowserTest,
 IN_PROC_BROWSER_TEST_F(ElementTrackerAndroidBrowserTest,
                        CanWaitForAndroidElement) {
   RunTestSequence(WaitForShow(kLocationBarElementId));
+}
+
+IN_PROC_BROWSER_TEST_F(ElementTrackerAndroidBrowserTest,
+                       CanClickAndroidElement) {
+  // This button may be non-visible or disabled; force it to interactable.
+  auto force_visibility =
+      ui::ElementTrackerAndroid::GetInstance()
+          ->ForceElementVisibilityForTesting(kToolbarBackButtonElementId);
+
+  UNCALLED_MOCK_CALLBACK(ui::ElementTracker::Callback, activated);
+  auto subscription = ui::ElementTracker::GetElementTracker()
+                          ->AddElementActivatedInAnyContextCallback(
+                              kToolbarBackButtonElementId, activated.Get());
+  EXPECT_CALL(activated, Run);
+  RunTestSequence(PressButton(kToolbarBackButtonElementId));
 }
 
 IN_PROC_BROWSER_TEST_F(ElementTrackerAndroidBrowserTest,

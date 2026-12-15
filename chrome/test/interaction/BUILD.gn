@@ -4,6 +4,22 @@
 
 import("//ui/views/features.gni")
 
+if (is_android) {
+  source_set("android") {
+    testonly = true
+    sources = [
+      "interaction_test_util_android.cc",
+      "interaction_test_util_android.h",
+      "interactive_android_test.cc",
+      "interactive_android_test.h",
+    ]
+    public_deps = [
+      "//chrome/test/base:android_browser_test",
+      "//ui/base/interaction:test_support",
+    ]
+  }
+}
+
 if (!is_android) {
   source_set("interaction") {
     testonly = true

@@ -113,6 +113,14 @@ ui::ElementContext ElementTrackerAndroidJniProxy::GetDefaultContextForTesting()
                             base::PassKey<ElementTrackerAndroidJniProxy>());
 }
 
+bool ElementTrackerAndroidJniProxy::ClickElementForTesting(
+    ui::ElementIdentifier native_identifier,
+    std::string_view secondary_identifier) {
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  return ui::Java_ElementTrackerProxy_clickElementForTesting(  // IN-TEST
+      env, native_identifier.GetName(), secondary_identifier);
+}
+
 namespace ui {
 
 static void JNI_ElementTrackerProxy_Init() {

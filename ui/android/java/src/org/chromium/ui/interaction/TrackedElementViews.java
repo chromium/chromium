@@ -90,6 +90,9 @@ public class TrackedElementViews extends TrackedElement
     /**
      * Computes the visibility based on the attached `View` and its ancestor chain.
      *
+     * <p>In tests, if visibility is being forced, this will not be called; see {@link
+     * ElementTracker#setForceElementVisibilityForTesting}.
+     *
      * <p>TODO(https://crbug.com/595594761): Does not (yet) consider window visibility.
      */
     @Override
@@ -194,5 +197,14 @@ public class TrackedElementViews extends TrackedElement
             }
         }
         return false;
+    }
+
+    /** Simulate a click on the view; it must be clickable. */
+    @Override
+    public boolean clickForTesting(boolean forceVisible) {
+        if (!forceVisible && (!mView.isClickable() || !mView.isEnabled())) {
+            return false;
+        }
+        return mView.performClick();
     }
 }

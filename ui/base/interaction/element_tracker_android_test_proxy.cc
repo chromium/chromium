@@ -79,4 +79,10 @@ ElementTrackerAndroidTestProxy::ForceElementVisibilityForTesting(
   return base::ScopedClosureRunner();
 }
 
+bool ElementTrackerAndroidTestProxy::ClickElementForTesting(
+    ui::ElementIdentifier native_identifier,
+    std::string_view secondary_identifier) {
+  return false;
+}
+
 }  // namespace ui::test

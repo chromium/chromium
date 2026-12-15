@@ -107,6 +107,9 @@ public abstract class TrackedElement {
     /**
      * Computes and returns the visibility of the UI element based on its implementation. Default is
      * true.
+     *
+     * <p>In tests, if visibility is being forced, this will not be called; see {@link
+     * ElementTracker#setForceElementVisibilityForTesting}.
      */
     protected boolean computeFrameworkVisibility() {
         return true;
@@ -161,5 +164,13 @@ public abstract class TrackedElement {
      */
     public void sendCustomEvent(String event) {
         ElementTracker.getInstance().notifyCustomEvent(this, event);
+    }
+
+    /**
+     * Simulate a click on the element. If `forceVisible` is true, things like visibility, enabled
+     * state, etc. will not be considered.
+     */
+    public boolean clickForTesting(boolean forceVisible) {
+        return false;
     }
 }

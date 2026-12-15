@@ -48,6 +48,8 @@ class ElementTrackerAndroidTestProxy
   ui::ElementContext GetDefaultContextForTesting() const override;
   [[nodiscard]] base::ScopedClosureRunner ForceElementVisibilityForTesting(
       ui::ElementIdentifier id) override;
+  bool ClickElementForTesting(ui::ElementIdentifier native_identifier,
+                              std::string_view secondary_identifier) override;
 
   // Sets a value to be returned by `GetScreenBounds()`. If no value is set, an
   // empty rectangle is returned.

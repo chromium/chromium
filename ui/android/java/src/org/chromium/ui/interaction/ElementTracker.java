@@ -372,6 +372,16 @@ public class ElementTracker
     }
 
     /**
+     * Simulates a click on the element with the given properties. Returns true on success; false on
+     * failure.
+     */
+    public boolean clickElementForTesting(String nativeIdentifier, String secondaryIdentifier) {
+        final TrackedElement el = getElement(nativeIdentifier, secondaryIdentifier, true);
+        final boolean forceVisible = mForceVisibility.containsKey(nativeIdentifier);
+        return el != null && el.clickForTesting(forceVisible); // IN-TEST
+    }
+
+    /**
      * Discards the current Tracker instance. Useful when cleaning up after tests to avoid polluting
      * the global singleton with old elements.
      */

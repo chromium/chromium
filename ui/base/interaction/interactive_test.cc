@@ -18,6 +18,7 @@
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/scoped_run_loop_timeout.h"
+#include "build/build_config.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/interaction/element_state_observers.h"
@@ -59,7 +60,12 @@ InteractionSequence::StepBuilder InteractiveTestApi::PressButton(
 InteractionSequence::StepBuilder InteractiveTestApi::SelectMenuItem(
     ElementSpecifier menu_item,
     InputType input_type) {
+#if !BUILDFLAG(IS_ANDROID)
+  // Android only has `android_browsertests`, which does not count as an
+  // interactive test. However, menus should be able to be shown on this
+  // platform.
   RequireInteractiveTest();
+#endif
   StepBuilder builder;
   builder.SetDescription("SelectMenuItem()");
   builder.SetElement(menu_item);

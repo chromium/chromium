@@ -28,6 +28,8 @@ class ElementTrackerAndroidJniProxy
   ui::ElementContext GetDefaultContextForTesting() const override;
   [[nodiscard]] base::ScopedClosureRunner ForceElementVisibilityForTesting(
       ui::ElementIdentifier id) override;
+  bool ClickElementForTesting(ui::ElementIdentifier native_identifier,
+                              std::string_view secondary_identifier) override;
 
   // Returns a default context for elements; in this implementation, there is
   // only one context for elements regardless of activity.

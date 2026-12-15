@@ -158,4 +158,13 @@ public class ElementTrackerProxy implements ElementTrackerListener {
                 .setForceElementVisibilityForTesting( // IN-TEST
                         nativeId, forceVisible);
     }
+
+    @CalledByNativeForTesting
+    public static boolean clickElementForTesting(
+            @JniType("std::string") String nativeId,
+            @JniType("std::string_view") String secondaryId) {
+        return ElementTracker.getInstance()
+                .clickElementForTesting( // IN-TEST
+                        nativeId, secondaryId);
+    }
 }
