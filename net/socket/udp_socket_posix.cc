@@ -1144,8 +1144,8 @@ base::expected<DatagramsMetadata, Error> UDPSocketPosix::InternalRecvMmsg(
   int messages_read = HANDLE_EINTR(
       recvmmsg(socket_, mmsg.data(), messages_to_read, 0, nullptr));
 
-  if (messages_read < 0) {
-    int result = MapSystemError(errno);
+  if (messages_read <= 0) {
+    int result = messages_read < 0 ? MapSystemError(errno) : ERR_IO_PENDING;
     if (result != ERR_IO_PENDING) {
       LogRead(result, nullptr, 0, nullptr);
     }
