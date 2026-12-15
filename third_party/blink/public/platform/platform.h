@@ -888,9 +888,11 @@ class BLINK_PLATFORM_EXPORT Platform {
       std::vector<WebContentSecurityPolicyHeader>* csp) {}
 
   // Cross-origin subframes are generally not allowed to display a file picker
-  // for security reasons. This method allows content embedders to specify
-  // whether a cross-origin subframe of a particular origin should be allowed to
-  // display the file picker.
+  // for security reasons. Contexts where
+  // `blink::StorageKey::IsThirdPartyContext()` is true are rejected
+  // unconditionally before this hook is consulted. Returns true if a
+  // cross-origin subframe of `origin` with a first-party `StorageKey` is
+  // allowed to display the file picker.
   //
   // For example, Chrome's built-in PDF viewer may be hosted in a cross-origin
   // subframe. To allow this viewer to function correctly, Chrome uses this

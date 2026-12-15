@@ -3203,11 +3203,13 @@ class CONTENT_EXPORT ContentBrowserClient {
 
   // Browser-side authoritative permission check, allowing embedders to grant
   // a file picker exemption to a known-trusted cross-origin subframe.
-  // Called only when `render_frame_host`'s `requesting_origin` differs from
-  // the outermost main frame's origin; the same-origin case is allowed by
-  // default and never reaches this hook. Returns true if the embedder
-  // considers `render_frame_host` exempt (e.g., a MIME handler extension
-  // frame). Default: false.
+  // Contexts where `blink::StorageKey::IsThirdPartyContext()` is true are
+  // rejected unconditionally before this hook is reached. Called only when
+  // `render_frame_host`'s `StorageKey` is first-party and `requesting_origin`
+  // differs from the outermost main frame's origin (same-origin first-party
+  // contexts are allowed by default and never reach this hook). Returns true
+  // if the embedder considers `render_frame_host` exempt (e.g., a MIME handler
+  // extension frame). Default: false.
   virtual bool IsCrossOriginSubframeAllowedToShowFilePicker(
       RenderFrameHost* render_frame_host,
       const url::Origin& requesting_origin);
